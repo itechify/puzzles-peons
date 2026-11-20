@@ -1,7 +1,18 @@
 # Working notes
 
-## Status
-First playable milestone in progress on branch `feat/first-playable`.
+## Status (2026-11-19)
+The first playable loop works end to end in the emulator: starter → Elwynn (tutorial floor) → Hogger → results →
+rewards → team → next run. 86 Lua tests and 16 emulator tests pass. `tools/qa/playthrough.mjs` plays whole runs
+with real drags and checks /reload, Esc mid-drag, rewards-once and combat hide. Nothing has been verified in the real client yet.
+
+## How to verify
+- `bash scripts/test.sh`: lint plus Lua 5.1 unit tests.
+- `node --test tools/emulator/test/`: the emulator's own tests.
+- `node tools/qa/playthrough.mjs kobold elwynn 2`: a headless end-to-end run that prints the input-lock time per move.
+- `node tools/emulator/build.mjs && node tools/qa/shots.mjs _scratch/shots murloc`: headless screenshots.
+- `bash scripts/lua.sh tools/sim/sim.lua 100 200`: the balance table.
+- `python -I tools/check_paths.py`: every art path the addon uses must be in the client listfile (it needs the
+  listfile cache at `_scratch/extract/net/listfile.csv`; re-create it with `tools/extract`).
 
 ## Decisions
 - **Target client:** WoW Forever 1.60.1.70959, `## Interface: 16001`, the modern 12.x client with Retail-style APIs. Source:
@@ -18,4 +29,8 @@ First playable milestone in progress on branch `feat/first-playable`.
 - **RNG:** Park–Miller, giving identical results on Lua 5.1 doubles and 5.3 integers. Its state is saved in the run.
 
 ## Known issues / next
-- (filled in as work lands)
+- The input lock after a move has a median of 4–5 s, which is too slow. Target: ≤ 2.5 s at full animation, plus a click to fast-forward.
+- Design Revision 1 (dual leader, leaders that ask something of the board, pity, no dead picks) is being applied.
+- Critiques are in progress: drag feel (Sol), combat clarity and UI polish (Sonnet), fit alongside WoW (Fable 5.1).
+- In the emulator, creature models are placeholders. Real models, animations and sounds are unverified (docs/CLIENT_CHECKS.md).
+- Next ideas: medals per dungeon (replay goals), a team switcher, more dungeons once the loop feels great.
