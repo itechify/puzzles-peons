@@ -1,6 +1,6 @@
 local ADDON, ns = ...
 -- Reusable shell widgets: animation helpers, text, panels, buttons, creature cards, progress bars, tooltips,
--- an in-window confirmation dialog, a pooled scroll list, checkboxes and segmented choices.
+-- an in-window confirmation dialog, a pooled scroll list, checkboxes, segmented choices and a hint callout.
 --
 -- Rules every widget here follows:
 --   * Other modules (ns.Game, ns.Sound, ns.Models, ns.UI.Data ...) are looked up when a function runs, never when
@@ -686,7 +686,7 @@ end
 ---------------------------------------------------------------------------------------------------
 
 -- A recessed bar whose fill glides to new values. bar:SetValue(fraction, animate), :SetColor(key),
--- :SetText(text).
+-- :SetText(text), :Resize(width, height).
 function W.ProgressBar(parent, width, height, colorKey)
   local bar = CreateFrame("Frame", nil, parent)
   bar:SetSize(width, height)
@@ -729,6 +729,12 @@ function W.ProgressBar(parent, width, height, colorKey)
 
   function bar:SetText(text)
     self.text:SetText(text or "")
+  end
+
+  function bar:Resize(w, h)
+    self:SetSize(w, h)
+    self.ppWidth = w - 2
+    draw(self.shown or 0)
   end
 
   -- Draws a fraction immediately without changing the target (used by scripted presentations).
@@ -1302,6 +1308,52 @@ function W.Message(parent, width)
 end
 
 ---------------------------------------------------------------------------------------------------
+-- Callout (a one-time hint with a button to dismiss it)
+---------------------------------------------------------------------------------------------------
+
+-- A bright-bordered strip: an icon, one or two lines of text and a small button.
+-- opts: width, height (32), icon, text, button ("Got it"), onDismiss(callout), tooltip, tooltipBody
+-- callout:SetText(text)
+function W.Callout(parent, opts)
+  opts = opts or {}
+  local width, height = opts.width or 384, opts.height or 32
+  local c = W.Panel(parent, "dark")
+  c:SetSize(width, height)
+  local edge = Theme.colors.borderBright
+  c:SetBackdropBorderColor(edge[1], edge[2], edge[3], 1)
+  c.fill:SetColorTexture(0.20, 0.14, 0.04, 0.96)
+  c:EnableMouse(true)   -- the hint never lets a click through to what it covers
+
+  local bw = 58
+  c.icon = c:CreateTexture(nil, "ARTWORK")
+  c.icon:SetSize(height - 12, height - 12)
+  c.icon:SetPoint("LEFT", 7, 0)
+  c.icon:SetTexture(opts.icon or Theme.Icon("helper"))
+  c.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+
+  c.text = W.Text(c, "small", opts.text, "goldBright")
+  c.text:SetPoint("LEFT", c.icon, "RIGHT", 6, 0)
+  c.text:SetWidth(width - (height - 12) - bw - 28)
+  c.text:SetJustifyH("LEFT")
+  if c.text.SetWordWrap then c.text:SetWordWrap(true) end
+
+  c.dismiss = W.Button(c, {
+    text = opts.button or "Got it", width = bw, height = height - 10, font = "small",
+    tooltip = opts.tooltip, tooltipBody = opts.tooltipBody,
+    onClick = function()
+      if opts.onDismiss then opts.onDismiss(c) end
+    end,
+  })
+  c.dismiss:SetPoint("RIGHT", -5, 0)
+
+  function c:SetText(text)
+    self.text:SetText(text or "")
+  end
+
+  return c
+end
+
+---------------------------------------------------------------------------------------------------
 -- ns.UI.Data: the one place the shell reads the core's data shapes
 ---------------------------------------------------------------------------------------------------
 -- Screens ask this adapter instead of reaching into db, ns.Creatures, ns.Progression and so on, so a change
@@ -1371,7 +1423,7 @@ local REASONS = {
   maxLevel = "Already at maximum level.",
   gold = "Not enough gold.",
   noEvolution = "This creature does not evolve.",
-  notMaxLevel = "It must reach its maximum level first.",
+  notMaxLevel = "Its level is too low to evolve.",
   missingItem = "You need the boss trophy first.",
   badSlot = "That is not a team slot.",
   badTeam = "That is not a team.",
@@ -1633,12 +1685,25 @@ end
 
 ------------------------------------------------------------------------ training and evolution
 
--- The core's one-line evolution requirement ("Needs: max level + Hogger's Trophy Paw") and its gold cost
+-- The core's one-line evolution requirement ("Needs: level 12 + Hogger's Trophy Paw") and its gold cost
 -- ("500 gold" or nil). nil when the creature does not evolve.
 function D.evolveNeeds(key)
   local Describe = ns.Describe
   if Describe and Describe.evolveNeeds then return Describe.evolveNeeds(key) end
   return nil
+end
+
+-- The level a creature must reach to evolve: the core's rule, else the level its requirement line names,
+-- else its level cap (the rule before Revision 2).
+function D.evolveLevel(key)
+  local P = ns.Progression
+  if P and P.evolveLevel then
+    local ok, level = pcall(P.evolveLevel, key)
+    if ok and type(level) == "number" then return level end
+  end
+  local needs = D.evolveNeeds(key)
+  local named = type(needs) == "string" and tonumber(needs:match("level (%d+)")) or nil
+  return named or D.maxLevel(key)
 end
 
 function D.itemName(key)
@@ -1651,12 +1716,22 @@ function D.itemIcon(key)
   return it and it.icon or Theme.Icon("chest")
 end
 
--- { cost, can, reason } for one Training level, or nil when the creature is unknown.
+-- { cost, can, reason, catchUp, full } for one Training level, or nil when the creature is unknown.
+-- The price is the core's own (Game.trainCost: the one Game.train charges). catchUp = the cheaper price for
+-- a creature well below the collection's highest level; full = the normal price it replaces.
 function D.train(uid)
   local entry, P = D.entry(uid), ns.Progression
   if not entry or not (P and P.trainCost) then return nil end
   local level = entry.level or 1
-  local info = { cost = P.trainCost(level), can = true, level = level }
+  local cost, catchUp
+  local Game, db = ns.Game, ns.db
+  if Game and Game.trainCost and db then
+    local ok, c, cheap = pcall(Game.trainCost, db, uid)
+    if ok and type(c) == "number" then cost, catchUp = c, cheap and true or false end
+  end
+  local full = P.trainCost(level)
+  if cost == nil then cost = full end   -- a core without catch-up prices, or a creature at its cap
+  local info = { cost = cost, can = true, level = level, catchUp = catchUp and cost < full or false, full = full }
   if level >= D.maxLevel(entry.key) then
     info.can, info.reason, info.cost = false, D.reason("maxLevel"), nil
   else
@@ -1680,7 +1755,7 @@ function D.evolve(uid)
   local p = D.profile()
   local info = {
     to = def.evolvesTo, toName = D.name(def.evolvesTo),
-    needLevel = D.maxLevel(entry.key), level = entry.level or 1,
+    needLevel = D.evolveLevel(entry.key), level = entry.level or 1,
     item = def.evolveItem, gold = def.evolveGold or 0, lines = {},
   }
   info.needs, info.needsGold = D.evolveNeeds(entry.key)
@@ -1698,7 +1773,10 @@ function D.evolve(uid)
   if P and P.canEvolve and p then
     local ok, reason = P.canEvolve(p, entry)
     info.can = ok and true or false
-    if not ok then info.reason = D.reason(reason) end
+    if not ok then
+      -- The core's code for a low level is still "notMaxLevel", whatever the level it asks for.
+      info.reason = (not levelMet) and ("It must reach level " .. fmtInt(info.needLevel) .. " first.") or D.reason(reason)
+    end
   else
     info.can, info.reason = false, D.reason("noCore")
   end
@@ -1814,6 +1892,228 @@ function D.statusLine()
   return nil
 end
 
+------------------------------------------------------------------------ contracts and medals (Revision 2)
+-- Every function here tolerates a core without Revision 2: the screens then hide the feature.
+
+local CONTRACT_REASONS = {
+  locked = "Contracts are still locked.",
+  unknown = "That creature does not exist.",
+  notContractable = "That creature can't be a contract target.",
+}
+
+-- "2 / 3 victories"
+function D.victories(progress, need)
+  return fmtInt(progress or 0) .. " / " .. fmtInt(need or 0) .. ((need or 0) == 1 and " victory" or " victories")
+end
+
+-- Victories a contract needs: for a normal creature, and for a 3-star one.
+function D.contractNeeds()
+  local P = ns.Progression
+  return P and P.CONTRACT_NEED or 3, P and P.CONTRACT_NEED_BOSS or 5
+end
+
+-- true / false, or nil when this core has no contracts at all.
+function D.contractsUnlocked()
+  local Game, db = ns.Game, ns.db
+  if not (Game and Game.contractsUnlocked and Game.contractOptions and Game.setContract and db and db.profile) then
+    return nil
+  end
+  local ok, unlocked = pcall(Game.contractsUnlocked, db)
+  if not ok then return nil end
+  return unlocked and true or false
+end
+
+-- The dungeon whose first clear unlocks contracts (the core's rule: Westfall).
+function D.contractUnlockName()
+  return D.dungeonName("westfall")
+end
+
+-- The contract in progress: { key, name, progress, need, left, frac, text = "2 / 3 victories" }, or nil.
+-- A target this build does not know counts as no contract.
+function D.contract()
+  local p = D.profile()
+  local c = p and p.contract
+  if type(c) ~= "table" or type(c.key) ~= "string" or not D.def(c.key) then return nil end
+  local need = floor(tonumber(c.need) or 0)
+  if need < 1 then
+    local P = ns.Progression
+    need = P and P.contractNeed and P.contractNeed(c.key) or 3
+  end
+  local progress = max(0, min(need, floor(tonumber(c.progress) or 0)))
+  return { key = c.key, name = D.name(c.key), progress = progress, need = need, left = need - progress,
+    frac = progress / need, text = D.victories(progress, need) }
+end
+
+-- The creatures a contract can target, in the core's order (rarity, then name):
+-- { { key, name, need, owned, skill, skillCap, rarity, maxed, level, current } }.
+function D.contractOptions()
+  local Game, db = ns.Game, ns.db
+  if not (Game and Game.contractOptions and db and db.profile) then return {} end
+  local ok, list = pcall(Game.contractOptions, db)
+  if not ok or type(list) ~= "table" then return {} end
+  local cur = D.contract()
+  local Profile = ns.Profile
+  local out = {}
+  for _, o in ipairs(list) do
+    if type(o) == "table" and D.def(o.key) then
+      local skill, cap = tonumber(o.skill) or 0, tonumber(o.skillCap) or 0
+      -- The owned creature of this line (an evolved form counts), for its level in the tooltip.
+      local entry = o.owned and Profile and Profile.lineEntry and Profile.lineEntry(db.profile, o.key) or nil
+      out[#out + 1] = {
+        key = o.key, name = o.name or D.name(o.key), need = tonumber(o.need) or 3,
+        owned = o.owned and true or false, skill = skill, skillCap = cap,
+        maxed = (o.owned and skill >= cap) and true or false,
+        rarity = tonumber(o.rarity) or 1, level = entry and entry.level or nil,
+        current = cur ~= nil and cur.key == o.key,
+      }
+    end
+  end
+  return out
+end
+
+-- What finishing a contract on this option gives: text, colour key.
+function D.contractOutcome(o)
+  if not o.owned then return "New: it joins your collection.", "good" end
+  if o.maxed then
+    local P = ns.Progression
+    local gold = P and P.duplicateGold and P.duplicateGold(o.key) or nil
+    return "Owned at its highest skill level: it pays " .. (gold and (fmtInt(gold) .. " gold") or "gold") .. " instead.", "gold"
+  end
+  return "Owned: its skill level rises to " .. fmtInt(o.skill + 1) .. " (the active recharges one turn sooner).", "skill"
+end
+
+-- Sets the contract target. Returns true, or false and a sentence.
+function D.setContract(key)
+  local ok, reason = D.game("setContract", key)
+  if ok then return true end
+  return false, CONTRACT_REASONS[reason] or D.reason(reason)
+end
+
+function D.medalIcon(id)
+  return Theme.Icon(Theme.MEDAL_ICON[id] or "chest")
+end
+
+-- A dungeon's medals in display order: { { id, name, desc, gold, earned, icon } }. {} when this core has none.
+function D.medals(key)
+  local Game, db = ns.Game, ns.db
+  if not (Game and Game.dungeonMedals and db and db.profile and key) then return {} end
+  local ok, list = pcall(Game.dungeonMedals, db, key)
+  if not ok or type(list) ~= "table" then return {} end
+  local out = {}
+  for _, m in ipairs(list) do
+    if type(m) == "table" and m.id then
+      out[#out + 1] = { id = m.id, name = m.name or tostring(m.id), desc = m.desc or "",
+        gold = tonumber(m.gold) or 0, earned = m.earned and true or false, icon = D.medalIcon(m.id) }
+    end
+  end
+  return out
+end
+
+-- Tooltip for a medal: title, body. `m` is a D.medals entry (earned may be nil: no earned line then).
+function D.medalTooltip(m)
+  local body = {}
+  if m.desc and m.desc ~= "" then body[#body + 1] = m.desc .. "." end
+  local pay = (m.gold and m.gold > 0) and ("+" .. ns.Util.fmtThousands(m.gold) .. " gold, ") or ""
+  body[#body + 1] = { pay .. "+1 contract progress", "gold" }
+  if m.earned == true then
+    body[#body + 1] = { "Earned.", "good" }
+  elseif m.earned == false then
+    body[#body + 1] = { "Not earned yet. A medal pays once.", "dim" }
+  end
+  return m.name .. " medal", body
+end
+
+------------------------------------------------------------------------ leader skills and the helper
+
+-- "Tidehunter" for "Murloc Tidehunter" (the family is already on the card); other names as they are.
+function D.shortName(key)
+  local def = D.def(key)
+  local name = D.name(key)
+  local family = def and D.familyName(def.family) or ""
+  if family ~= "" and #name > #family + 1 and name:sub(1, #family + 1) == family .. " " then
+    return name:sub(#family + 2)
+  end
+  return name
+end
+
+-- Which team members a leader skill's multipliers apply to: "the whole team", "no one on this team" or
+-- "Tidehunter, Forager x2", and a colour key. members = Game.teamPreview().members. nil when it cannot be
+-- worked out (no ns.Skills) or when the skill has no per-creature part (move time, damage reduction).
+function D.affects(leaderKey, members)
+  local def = leaderKey and ns.Leaders and ns.Leaders[leaderKey]
+  local Skills = ns.Skills
+  if not (def and type(def.effects) == "table" and Skills and Skills.matches and type(members) == "table") then
+    return nil
+  end
+  local conditional = Skills.CONDITIONAL or {}
+  local targeted = false
+  local total, hit, names, counts = 0, 0, {}, {}
+  for _, m in ipairs(members) do
+    if type(m) == "table" then
+      total = total + 1
+      local on = false
+      for _, e in ipairs(def.effects) do
+        local filter = nil
+        if e.kind == "stat" then
+          filter = e
+        elseif conditional[e.kind] then
+          -- As Skills.condAtkMult does: a conditional effect's own `attr` is the combo colour, not a filter.
+          filter = { family = e.family, families = e.families, attr = e.forAttr }
+        end
+        if filter then
+          targeted = true
+          local ok, match = pcall(Skills.matches, filter, m)
+          if ok and match then on = true end
+        end
+      end
+      if on then
+        hit = hit + 1
+        local short = D.shortName(m.key)
+        if not counts[short] then names[#names + 1] = short end
+        counts[short] = (counts[short] or 0) + 1
+      end
+    end
+  end
+  if not targeted or total == 0 then return nil end
+  if hit == 0 then return "no one on this team", "warn" end
+  if hit == total then return "the whole team", "good" end
+  for i = 1, #names do
+    if counts[names[i]] > 1 then names[i] = names[i] .. " x" .. fmtInt(counts[names[i]]) end
+  end
+  return table.concat(names, ", "), "text"
+end
+
+-- " Affects: Tidehunter, Forager." painted for a skill line, or "" when D.affects has nothing to say.
+function D.affectsSuffix(leaderKey, members)
+  local text, colorKey = D.affects(leaderKey, members)
+  if not text then return "" end
+  return " " .. Theme.Paint("dim", "Affects: ") .. Theme.Paint(colorKey, text) .. Theme.Paint("dim", ".")
+end
+
+D.HELPER_HINT = "Slot 5 is your Helper: its leader skill also applies."
+D.HELPER_HINT_AT = 5
+
+-- The one-time helper hint is due: the collection has reached five creatures and the hint has not been
+-- dismissed. The flag (profile.tutorial.helperHint) is the shell's own, like a setting.
+function D.helperHintDue()
+  local p = D.profile()
+  if not p or type(p.tutorial) ~= "table" or p.tutorial.helperHint then return false end
+  if type(p.collection) ~= "table" then return false end
+  local n = 0
+  for _ in pairs(p.collection) do
+    n = n + 1
+    if n >= D.HELPER_HINT_AT then return true end
+  end
+  return false
+end
+
+function D.helperHintDone()
+  local p = D.profile()
+  if not p then return end
+  if type(p.tutorial) ~= "table" then p.tutorial = {} end
+  p.tutorial.helperHint = true
+end
+
 ------------------------------------------------------------------------ starters
 
 -- { { key, name, blurb, leader, members = { creature keys } }, ... } in display order.
@@ -1848,7 +2148,9 @@ end
 --     levelUps = { {uid, key, from, level} }, recruits = { {uid, key, duplicate, skill, gold, cdFrom, cdTo} },
 --     items = { itemKey }, unlocked = dungeonKey | nil, lostDrops = { creatureKey } | nil, corrupt,
 --     recap = { bestCombo, totalDamage, bestHit, lowestHp, mvp = { slot, key, uid, damage },
---               lastHit = { enemy = name, text, amount, floor, boss } } }
+--               lastHit = { enemy = name, text, amount, floor, boss } },
+--     contract = { key, progress, need, gained, completed, recruit = <recruit entry> } | nil,
+--     camp = { xp, count, levelUps = { {uid, key, from, level} } }, medals = { {id, name, gold, dungeon} } }
 -- Returns nil when there is no result. The XP "before" state is rebuilt from the "after" state, because
 -- the core stores only the amount and the level-ups. Every recap field is optional: a result saved by an
 -- older build has no recap, and an abandoned or unresumable run may have an empty one.
@@ -1940,20 +2242,78 @@ function D.result()
     end
   end
 
-  for _, rec in ipairs(type(r.recruits) == "table" and r.recruits or {}) do
-    if type(rec) == "table" and rec.key then
-      local entry = D.entry(rec.uid)
+  local function recruitItem(rec)
+    local entry = D.entry(rec.uid)
+    local Describe = ns.Describe
+    local item = {
+      key = rec.key, uid = rec.uid, name = D.name(rec.key),
+      duplicate = rec.duplicate and true or false,
+      skill = rec.skill or 0, gold = rec.gold, cdFrom = rec.cdFrom, cdTo = rec.cdTo,
+      level = entry and entry.level or 1,
+    }
+    -- The core's wording: "New recruit", "Skill Lv 2: cd 5->3", "Max skill: +100 gold".
+    item.text = Describe and Describe.recruit and Describe.recruit(item) or
+      (item.duplicate and "Duplicate" or "New recruit")
+    return item
+  end
+
+  -- Revision 2, all optional (a result saved by an older build has none of it).
+  -- Medals earned by this run: { id, name, gold, icon, desc }.
+  out.medals = {}
+  for _, m in ipairs(type(r.medals) == "table" and r.medals or {}) do
+    if type(m) == "table" and m.id then
       local Describe = ns.Describe
-      local item = {
-        key = rec.key, uid = rec.uid, name = D.name(rec.key),
-        duplicate = rec.duplicate and true or false,
-        skill = rec.skill or 0, gold = rec.gold, cdFrom = rec.cdFrom, cdTo = rec.cdTo,
-        level = entry and entry.level or 1,
+      out.medals[#out.medals + 1] = {
+        id = m.id, name = m.name or tostring(m.id), gold = tonumber(m.gold) or 0, icon = D.medalIcon(m.id),
+        desc = Describe and Describe.medalDesc and Describe.medalDesc(m.dungeon or r.dungeon, m.id) or "",
       }
-      -- The core's wording: "New recruit", "Skill Lv 2: cd 5->3", "Max skill: +100 gold".
-      item.text = Describe and Describe.recruit and Describe.recruit(item) or
-        (item.duplicate and "Duplicate" or "New recruit")
+    end
+  end
+
+  -- Camp XP for the creatures that stayed behind: { xp, count, levelUps = { {key, name, from, level} } }.
+  local camp = type(r.camp) == "table" and r.camp or nil
+  if camp and (tonumber(camp.xp) or 0) > 0 and (tonumber(camp.count) or 0) > 0 then
+    out.camp = { xp = tonumber(camp.xp), count = tonumber(camp.count), levelUps = {} }
+    for _, lu in ipairs(type(camp.levelUps) == "table" and camp.levelUps or {}) do
+      if type(lu) == "table" and lu.key and D.def(lu.key) then
+        out.camp.levelUps[#out.camp.levelUps + 1] = { key = lu.key, name = D.name(lu.key),
+          from = tonumber(lu.from) or 1, level = tonumber(lu.level) or 1 }
+      end
+    end
+  end
+
+  -- The contract this run advanced: { key, name, need, from, progress, gained, completed, recruit }.
+  -- The core reports where the progress stands and how much this run added (the victory and one per new
+  -- medal); a result without `gained` gets the same sum worked out here.
+  local contract = type(r.contract) == "table" and r.contract or nil
+  local contractRecruit = nil
+  if contract and contract.key and D.def(contract.key) then
+    -- math.floor by name: `floor` is this function's local for the run's floor number.
+    local need = max(1, math.floor(tonumber(contract.need) or 1))
+    local progress = max(0, min(need, math.floor(tonumber(contract.progress) or 0)))
+    local completed = contract.completed and true or false
+    if completed then progress = need end
+    local gained = tonumber(contract.gained) or (1 + #out.medals)
+    local from = max(0, min(progress, progress - gained))
+    out.contract = { key = contract.key, name = D.name(contract.key), need = need, from = from,
+      progress = progress, gained = progress - from, completed = completed }
+    if completed and type(contract.recruit) == "table" then
+      contractRecruit = contract.recruit
+      local item = recruitItem({ key = contractRecruit.key or contract.key, uid = contractRecruit.uid,
+        duplicate = contractRecruit.duplicate, skill = contractRecruit.skill, gold = contractRecruit.gold,
+        cdFrom = contractRecruit.cdFrom, cdTo = contractRecruit.cdTo })
+      item.contract = true
+      out.contract.recruit = item
+      -- First in the row, so the six-tile limit can never cut it.
       out.recruits[#out.recruits + 1] = item
+    end
+  end
+
+  for _, rec in ipairs(type(r.recruits) == "table" and r.recruits or {}) do
+    -- The core keeps the contract's recruit out of `recruits`; should a core ever list it there too
+    -- (the same table, or an entry it marks), it is still shown once.
+    if type(rec) == "table" and rec.key and rec ~= contractRecruit and not (contractRecruit and rec.contract) then
+      out.recruits[#out.recruits + 1] = recruitItem(rec)
     end
   end
   for _, key in ipairs(type(r.items) == "table" and r.items or {}) do

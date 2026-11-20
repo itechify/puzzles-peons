@@ -6,6 +6,8 @@
 //    intentDamage), so they are reported instead of silently swallowed;
 //  - pins run seeds (Home passes time()) so a scenario plays the same way every time;
 //  - exposes PP.center(region) so clicks are computed from the real layout and then hit-tested by the emulator.
+// Revision 2 (contracts, medals, camp XP) runs against the real core. The `norev2` scenario removes those core
+// functions instead (QA.removeRev2), to prove the shell hides each feature when a core lacks it.
 // Input is always real mouse/keyboard events at screen coordinates; Lua is used only to read state and to set
 // up profiles (levels, unlocks, gold, items, teams) or a specific intent.
 import path from 'node:path';
@@ -116,6 +118,12 @@ end
 loud(G, "teamPreview", "Game.teamPreview")
 loud(G, "likelyDrops", "Game.likelyDrops")
 loud(ns.Combat, "intentDamage", "Combat.intentDamage")
+-- Revision 2 read-only calls the shell also runs inside a pcall (ns.UI.Data).
+for _, name in ipairs({ "contractsUnlocked", "contractOptions", "dungeonMedals", "trainCost" }) do
+  if G[name] then loud(G, name, "Game." .. name) end
+end
+if ns.Progression.evolveLevel then loud(ns.Progression, "evolveLevel", "Progression.evolveLevel") end
+if ns.Skills.matches then loud(ns.Skills, "matches", "Skills.matches") end
 
 -- Presentation: a log counts as presented when its sequence ran to the end without FinishAll (skip).
 local B = ns.Screens.battle
@@ -258,6 +266,26 @@ export class QA {
     this.check(missing.length === 0, `no unexpected missing globals during ${where}: ${missing.join(', ')}`);
   }
 
+  // Makes the core look like one from before Revision 2 to the shell: the Game and Describe functions the
+  // shell calls for contracts, medals and training prices are gone, and results carry no contract / camp /
+  // medals fields. Progression keeps its Revision 2 rules (the core's own code calls them). In memory only;
+  // the addon's files are not touched.
+  removeRev2() {
+    this.lua1(`local ns = PP_NS; local G = ns.Game
+      for _, name in ipairs({ "contractsUnlocked", "contractOptions", "setContract", "dungeonMedals", "trainCost" }) do G[name] = nil end
+      ns.Describe.medalDesc, ns.Describe.contractLine = nil, nil
+      for _, name in ipairs({ "submitMove", "abandonRun" }) do
+        local orig = G[name]
+        G[name] = function(db, ...)
+          local a, b, c = orig(db, ...)
+          local r = db.lastResult
+          if r then r.contract, r.camp, r.medals = nil, nil, nil end
+          return a, b, c
+        end
+      end
+      return 1`);
+  }
+
   screen() { return this.lua1('return PP_NS.UI.current'); }
   shown() { return this.lua1('return PuzzlesPeonsFrame:IsShown()'); }
   runExists() { return this.lua1('return PuzzlesPeonsDB.run ~= nil'); }
@@ -310,6 +338,22 @@ export class QA {
     return n;
   }
   unhover() { this.w.mouseMove(2, 2); this.w.advance(32); }
+  // The tooltip now showing, as one string of its lines (colour codes stripped); '' when hidden.
+  tip() {
+    const t = this.w.getFrame('GameTooltip');
+    if (!t || !t.isVisible() || !t.lines) return '';
+    return t.lines.map((l) => String(l.left || '').replace(/\|c[0-9a-fA-F]{8}|\|r/g, '')).join(' | ');
+  }
+  // Hovers a region and returns its tooltip text.
+  tipOf(expr) { return this.hoverRegion(expr) ? this.tip() : ''; }
+  // Mouse wheel over a region: delta < 0 scrolls down, `n` notches.
+  wheel(expr, delta, n = 1) {
+    if (!this.hoverRegion(expr)) return false;
+    for (let k = 0; k < n; k++) { this.w.mouseWheel(delta); this.w.advance(16); }
+    return true;
+  }
+  // Visible font strings whose text contains `s`.
+  containing(s) { return this.w.findRegions((r) => r.objectType === 'FontString' && r.isVisible() && r.plainText().includes(s)); }
   exact(s) { return this.w.findRegions((r) => r.objectType === 'FontString' && r.isVisible() && r.plainText() === s); }
   clickText(s, nth = 0) {
     const hits = this.exact(s);

@@ -17,10 +17,12 @@ ns.Screens = ns.Screens or {}
 local G = Theme.GRID
 local LINE = Theme.LINE
 local INNER = 400 - G * 2            -- 384
-local SLOT, SLOT_GAP = 56, 16
-local SLOTS_Y = -30
-local SKILLS_Y = -104                -- leader and helper skill lines: up to two lines each
-local DETAIL_Y, DETAIL_H = -162, 264
+local SLOT, SLOT_GAP = 52, 18
+local SLOTS_Y = -28
+local SKILLS_Y = -96                 -- leader and helper skill lines: five lines between them
+local SKILL_LINES = 5
+local DETAIL_Y, DETAIL_H = -164, 262
+local CALLOUT_H = 32
 local MESSAGE_Y = DETAIL_Y - DETAIL_H - 2
 local TITLE_Y = MESSAGE_Y - 18
 local GRID_Y = TITLE_Y - 20
@@ -294,14 +296,22 @@ local function updateDetail(f, animateXp)
   local train = D.train(entry.uid)
   if train and train.cost then
     local gain = train.gain or { hp = 0, atk = 0, rcv = 0 }
-    local result = "Lv " .. fmtInt(train.level) .. " -> " .. fmtInt(train.toLevel) .. ":  HP +" .. fmt(gain.hp) ..
-      "  ATK +" .. fmt(gain.atk) .. "  RCV +" .. fmt(gain.rcv)
+    local gains = "HP +" .. fmt(gain.hp) .. "  ATK +" .. fmt(gain.atk) .. "  RCV +" .. fmt(gain.rcv)
+    local result = "Lv " .. fmtInt(train.level) .. " -> " .. fmtInt(train.toLevel) .. ":  " .. gains
     d.train:SetLabel("Train " .. fmt(train.cost))
-    d.train:SetTip("Train", { "Gain one level right away for " .. fmt(train.cost) .. " gold.", result,
-      { "You have " .. fmt(D.gold()) .. " gold.", "dim" } })
+    local tip = { "Gain one level right away for " .. fmt(train.cost) .. " gold.", result }
+    if train.catchUp then
+      -- The core's catch-up discount: a creature well below the collection's highest level trains cheaply.
+      tip[#tip + 1] = { "Catch-up price: this creature is well below your highest level (normally " ..
+        fmt(train.full) .. " gold).", "good" }
+    end
+    tip[#tip + 1] = { "XP already earned toward the next level is kept.", "dim" }
+    tip[#tip + 1] = { "You have " .. fmt(D.gold()) .. " gold.", "dim" }
+    d.train:SetTip("Train", tip)
     d.train:SetOn(train.can, train.reason)
     d.trainLine:SetText(Theme.Paint("gold", "Train - ") .. Theme.Paint(train.can and "text" or "bad", fmt(train.cost) .. " gold") ..
-      "  for  " .. result)
+      -- One line, no wrap: with the catch-up note the levels are left to the button's tooltip.
+      (train.catchUp and (Theme.Paint("good", " (catch-up price)") .. "  for  " .. gains) or ("  for  " .. result)))
   else
     d.train:SetLabel("Train")
     d.train:SetTip("Train", "Gain one level right away for gold.")
@@ -319,7 +329,9 @@ local function updateDetail(f, animateXp)
     d.evolveLine:SetText(Theme.Paint("gold", "Evolve - ") .. Theme.Paint(evo.can and "good" or "text", needs) ..
       (evo.can and Theme.Paint("good", "  (ready)") or ""))
   else
-    d.evolve:SetTip("Evolve", "Starter leaders evolve at maximum level with a boss trophy.")
+    local P = ns.Progression
+    d.evolve:SetTip("Evolve", "Starter leaders evolve" ..
+      ((P and P.EVOLVE_LEVEL) and (" at level " .. fmtInt(P.EVOLVE_LEVEL)) or "") .. " with a boss trophy.")
     d.evolve:SetOn(false, D.reason("noEvolution"))
     d.evolve:SetStyle("default")
     d.evolveLine:SetText("")
@@ -362,7 +374,19 @@ local function create(parent)
   f.leaderLine = W.TextBlock(f, "small", INNER, nil, "text")
   f.leaderLine:SetPoint("TOPLEFT", G, SKILLS_Y)
   f.helperLine = W.TextBlock(f, "small", INNER, nil, "text")
-  f.helperLine:SetPoint("TOPLEFT", f.leaderLine, "BOTTOMLEFT", 0, -2)
+  f.helperLine:SetPoint("TOPLEFT", f.leaderLine, "BOTTOMLEFT", 0, -1)
+
+  -- The one-time helper hint takes the helper line's place until it is dismissed (or slot 5 is filled here).
+  f.helperHint = W.Callout(f, {
+    width = INNER, height = CALLOUT_H, text = UI.Data.HELPER_HINT,
+    tooltip = "Got it", tooltipBody = "Hides this hint for good. To fill slot 5, click it and then a creature below.",
+    onDismiss = function()
+      UI.Data.helperHintDone()
+      f:Refresh()
+    end,
+  })
+  f.helperHint:SetPoint("TOPLEFT", f.leaderLine, "BOTTOMLEFT", 0, -3)
+  f.helperHint:Hide()
 
   f.detail = createDetail(f)
   f.detail:SetPoint("TOPLEFT", G, DETAIL_Y)
@@ -630,6 +654,14 @@ local function create(parent)
     self.gold:SetAmount(D.gold())
     self:RefreshSlots()
 
+    -- The helper hint: filling slot 5 while it shows is as good as "Got it".
+    local helperFilled = D.team()[D.helperSlot()] ~= nil
+    if D.helperHintDue() and self.helperWasEmpty and helperFilled then D.helperHintDone() end
+    self.helperWasEmpty = not helperFilled
+    local hintDue = D.helperHintDue()
+    self.helperHint:SetShown(hintDue)
+    self.helperLine:SetShown(not hintDue)
+
     local preview = D.teamPreview()
     if preview then
       local text = "HP " .. fmt(preview.hp) .. "    RCV " .. fmt(preview.rcv)
@@ -637,13 +669,16 @@ local function create(parent)
         text = text .. "    Move " .. ns.Describe.seconds(preview.moveTime)
       end
       self.totals:SetText(text)
+      -- Each skill line ends with the members its multipliers reach ("Affects: Tidehunter, Forager.").
       if preview.leaderText and preview.leaderText ~= "" then
-        self.leaderLine:SetText(Theme.Paint("gold", "Leader skill - ") .. preview.leaderText)
+        self.leaderLine:SetText(Theme.Paint("gold", "Leader skill - ") .. preview.leaderText ..
+          D.affectsSuffix(preview.leader, preview.members))
       else
         self.leaderLine:SetText(Theme.Paint("dim", "No leader skill. Put a creature in the leader slot."))
       end
       if preview.helperText and preview.helperText ~= "" then
-        self.helperLine:SetText(Theme.Paint("gold", "Helper skill - ") .. preview.helperText)
+        self.helperLine:SetText(Theme.Paint("gold", "Helper skill - ") .. preview.helperText ..
+          D.affectsSuffix(preview.helper, preview.members))
       else
         self.helperLine:SetText(Theme.Paint("dim", "Helper skill - none yet. Slot 5 is the helper: its leader skill also applies."))
       end
@@ -652,11 +687,11 @@ local function create(parent)
       self.leaderLine:SetText("")
       self.helperLine:SetText("")
     end
-    -- Four lines between them (two each as a rule): the leader's skill takes up to three, the helper's
-    -- what is left.
-    local leaderH = W.TextHeight(self.leaderLine, 3)
+    -- Five lines between them: the leader's skill takes up to three, the helper's what is left. While the
+    -- helper hint shows in the helper line's place, the leader's skill has two.
+    local leaderH = W.TextHeight(self.leaderLine, hintDue and 2 or 3)
     self.leaderLine:SetHeight(math.max(LINE, leaderH))
-    self.helperLine:SetHeight(W.TextHeight(self.helperLine, math.max(1, 4 - math.floor(leaderH / LINE + 0.5))))
+    self.helperLine:SetHeight(W.TextHeight(self.helperLine, math.max(1, SKILL_LINES - math.floor(leaderH / LINE + 0.5))))
 
     local collection = D.collection()
     self.collectionTitle:SetText("Collection (" .. fmtInt(#collection) .. ")")
@@ -682,6 +717,7 @@ local function show(f)
   local D = UI.Data
   f.message:Clear()
   f.armed = nil
+  f.helperWasEmpty = false   -- set by Refresh: only a slot 5 filled on this visit dismisses the helper hint
   -- Start on the leader, so the panel is never empty for a player who has a team.
   if not (f.selected and D.entry(f.selected)) then
     local team = D.team()

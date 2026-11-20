@@ -5,9 +5,12 @@ local ADDON, ns = ...
 -- at no cost.
 --
 -- Top to bottom: banner, recap ("why": what finished the team or how the clear went, a tip after a defeat,
--- best combo, HP, MVP), gold and XP, the team's XP bars, recruits, news (first clear, unlock, trophy).
+-- best combo, HP, MVP), gold and XP, the team's XP bars with the camp line under them, the contract's
+-- progress, recruits (a finished contract's creature first), new medals, news (first clear, unlock, trophy).
 -- The sections are stacked by a cursor in Present(), so a section that has nothing to show takes no room:
--- a four-member team, a run with no XP or a run with no recruits leave no hole.
+-- a four-member team, a run with no XP or a run with no recruits leave no hole. When everything shows at
+-- once the stack is too tall for the window, so Present() falls back to one-line team rows, then to
+-- tighter gaps (DENSITY).
 
 local Theme = ns.Theme
 local W = ns.Widgets
@@ -22,12 +25,21 @@ local INNER = 400 - G * 2
 local BANNER_H = 66
 local TOTALS_H = 26
 local HEADER_H = 20
-local MEMBER_H = 36
+local MEMBER_H, MEMBER_COMPACT_H = 36, 24
+local CAMP_H, CAMP_LEVELS_H = 18, 14
+local CONTRACT_H = 24
+local MEDALS_H = 22
+local MEDAL_CHIP_X, MEDAL_CHIP_W = 56, 109
+-- Layouts from roomy to tight; the first that fits the window is used.
+local DENSITY = {
+  { memberH = MEMBER_H, compact = false, gap = 6 },
+  { memberH = MEMBER_COMPACT_H, compact = true, gap = 6 },
+  { memberH = MEMBER_COMPACT_H, compact = true, gap = 3 },
+}
 local MAX_RECRUITS = 6
 local RECRUIT_W, RECRUIT_CARD = 62, 46
 local RECRUIT_H = RECRUIT_CARD + 4 + LINE * 2
 local NEWS_H = 18
-local SECTION_GAP = 6
 local BUTTONS_H = 38 + G + 4        -- the buttons and the margin under them
 local RECAP_PAD = 8
 local RECAP_W = INNER - RECAP_PAD * 2 - 4
@@ -170,6 +182,7 @@ local function createMemberRow(parent)
   row.name = W.Text(row, "highlight", nil, "text")
   row.name:SetPoint("TOPLEFT", 40, -3)
   row.name:SetJustifyH("LEFT")
+  if row.name.SetWordWrap then row.name:SetWordWrap(false) end
 
   row.level = W.Text(row, "normalSmall", nil, "gold")
   row.level:SetPoint("TOPRIGHT", -4, -4)
@@ -182,6 +195,57 @@ local function createMemberRow(parent)
   row.bar:SetPoint("BOTTOMLEFT", 40, 4)
 
   return row
+end
+
+-- Two lines (name over a full-width bar) or, compact, one line: small tile, name, bar, level.
+local function layoutMemberRow(row, compact)
+  row.compact = compact
+  row:SetHeight(compact and MEMBER_COMPACT_H or MEMBER_H)
+  row.card:SetScale(compact and 0.66 or 1)
+  row.name:ClearAllPoints()
+  row.level:ClearAllPoints()
+  row.bar:ClearAllPoints()
+  if compact then
+    row.name:SetPoint("LEFT", 30, 0)
+    row.name:SetWidth(138)
+    row.level:SetPoint("RIGHT", -4, 0)
+    row.bar:Resize(INNER - 172 - 48, 12)
+    row.bar:SetPoint("LEFT", 172, 0)
+  else
+    row.name:SetPoint("TOPLEFT", 40, -3)
+    row.name:SetWidth(INNER - 44 - 120)
+    row.level:SetPoint("TOPRIGHT", -4, -4)
+    row.bar:Resize(INNER - 44, 11)
+    row.bar:SetPoint("BOTTOMLEFT", 40, 4)
+  end
+end
+
+-- "LEVEL UP!" beside the level, or (one-line rows have no room there) as the bar's own text.
+local function setLevelUp(row, on, restText)
+  if row.compact then
+    row.pop:Hide()
+    row.bar:SetText(on and "Level up!" or (restText or ""))
+  else
+    row.pop:SetShown(on)
+    row.pop:SetAlpha(1)
+    row.bar:SetText(restText or "")
+  end
+end
+
+-- "Timber Wolf Lv 3, Boar Lv 2 and 3 more": as many names as fit on one line.
+local function campLevelsText(levelUps)
+  local D = UI.Data
+  local text, shown = "", 0
+  for i = 1, #levelUps do
+    local lu = levelUps[i]
+    local part = D.shortName(lu.key) .. " Lv " .. fmtInt(lu.level)
+    if shown > 0 and #text + #part > 46 then break end
+    text = text .. (shown > 0 and ", " or "") .. part
+    shown = shown + 1
+  end
+  local more = #levelUps - shown
+  if more > 0 then text = text .. " and " .. fmtInt(more) .. " more" end
+  return text
 end
 
 local function createRecruit(parent)
@@ -292,6 +356,93 @@ local function create(parent)
     local row = createMemberRow(members)
     row:SetPoint("TOPLEFT", 0, -HEADER_H - (i - 1) * MEMBER_H)
     f.members[i] = row
+  end
+
+  -- Camp XP: one line under the team (and a second when someone at camp gained a level).
+  local camp = CreateFrame("Frame", nil, members)
+  camp:SetSize(INNER, CAMP_H)
+  f.camp = camp
+  camp.icon = camp:CreateTexture(nil, "ARTWORK")
+  camp.icon:SetSize(16, 16)
+  camp.icon:SetPoint("TOPLEFT", 9, -1)
+  camp.icon:SetTexture(Theme.Icon("camp"))
+  camp.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+  camp.text = W.Text(camp, "small", nil, "text")
+  camp.text:SetPoint("TOPLEFT", 40, -3)
+  camp.text:SetJustifyH("LEFT")
+  camp.levels = W.Text(camp, "small", nil, "goldBright")
+  camp.levels:SetPoint("TOPLEFT", 40, -3 - CAMP_LEVELS_H)
+  camp.levels:SetJustifyH("LEFT")
+  camp.levels:SetWidth(INNER - 44)
+  if camp.levels.SetWordWrap then camp.levels:SetWordWrap(false) end
+  W.Tooltip.Attach(camp, function(self)
+    local c = self.data
+    if not c then return nil end
+    local P = ns.Progression
+    local share = P and P.CAMP_SHARE and (fmtInt(math.floor(P.CAMP_SHARE * 100 + 0.5)) .. "%") or "a share"
+    local lines = { "Every creature you own that was not on the team earns " .. share ..
+      " of the run's XP, so your bench keeps up while you play." }
+    for _, lu in ipairs(c.levelUps) do
+      lines[#lines + 1] = { lu.name .. ": level " .. fmtInt(lu.from) .. " -> " .. fmtInt(lu.level), "goldBright" }
+    end
+    return "Camp XP", lines
+  end)
+
+  -- Contract progress: the target, its name and a bar that fills from where it was to where it is.
+  local contract = CreateFrame("Frame", nil, f)
+  contract:SetSize(INNER, CONTRACT_H)
+  f.contract = contract
+  contract.icon = contract:CreateTexture(nil, "ARTWORK")
+  contract.icon:SetSize(20, 20)
+  contract.icon:SetPoint("LEFT", 7, 0)
+  contract.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+  contract.text = W.Text(contract, "highlight", nil, "text")
+  contract.text:SetPoint("LEFT", 40, 0)
+  contract.text:SetJustifyH("LEFT")
+  contract.text:SetWidth(INNER - 40 - 150 - 10)
+  if contract.text.SetWordWrap then contract.text:SetWordWrap(false) end
+  contract.bar = W.ProgressBar(contract, 150, 14, "contract")
+  contract.bar:SetPoint("RIGHT", -4, 0)
+  W.Tooltip.Attach(contract, function(self)
+    local c = self.data
+    if not c then return nil end
+    local lines = { "This run added " .. fmtInt(c.gained) .. " progress: 1 for the victory" ..
+      (c.gained > 1 and (" and " .. fmtInt(c.gained - 1) .. " for new medals") or "") .. "." }
+    if c.completed then
+      lines[#lines + 1] = { c.name .. " is with you now. Pick your next contract on the Dungeons screen.", "good" }
+    else
+      local left = c.need - c.progress
+      lines[#lines + 1] = { fmtInt(left) .. (left == 1 and " more victory" or " more victories") .. " and " ..
+        c.name .. " joins you.", "dim" }
+    end
+    return "Recruitment contract", lines
+  end)
+
+  -- Medals earned by this run: up to three chips on one line.
+  local medals = CreateFrame("Frame", nil, f)
+  medals:SetSize(INNER, MEDALS_H)
+  f.medalsBox = medals
+  medals.label = W.Text(medals, "normalSmall", "Medals", "gold")
+  medals.label:SetPoint("LEFT", 8, 0)
+  f.medals = {}
+  for i = 1, 3 do
+    local chip = CreateFrame("Frame", nil, medals)
+    chip:SetSize(MEDAL_CHIP_W - 3, MEDALS_H)
+    chip:SetPoint("LEFT", MEDAL_CHIP_X + (i - 1) * MEDAL_CHIP_W, 0)
+    chip.icon = chip:CreateTexture(nil, "ARTWORK")
+    chip.icon:SetSize(18, 18)
+    chip.icon:SetPoint("LEFT", 0, 0)
+    chip.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+    chip.text = W.Text(chip, "small", nil, "text")
+    chip.text:SetPoint("LEFT", 22, 0)
+    chip.text:SetJustifyH("LEFT")
+    W.Tooltip.Attach(chip, function(self)
+      if not self.medal then return nil end
+      local title, body = UI.Data.medalTooltip(self.medal)
+      body[#body + 1] = { "Earned in this run.", "good" }
+      return title, body
+    end)
+    f.medals[i] = chip
   end
 
   -- Recruits.
@@ -461,9 +612,32 @@ local function create(parent)
     -- Team XP rows: only when XP was earned.
     local memberCount = res.xp > 0 and math.min(#res.members, 5) or 0
     self.membersBox:SetShown(memberCount > 0)
-    local membersH = memberCount > 0 and (HEADER_H + memberCount * MEMBER_H) or 0
-    self.membersBox:SetHeight(math.max(1, membersH))
     self.memberHeader:SetText(won and "Your team" or "Your team (half XP: the run was not cleared)")
+
+    -- Camp XP, under the team rows (it is a share of the team's XP, so it never shows without them).
+    local camp = memberCount > 0 and res.camp or nil
+    local campH = 0
+    self.camp.data = camp
+    self.camp:SetShown(camp ~= nil)
+    if camp then
+      self.camp.text:SetText(Theme.Paint("gold", "Camp: ") .. "+" .. fmt(camp.xp) .. " XP to " .. fmtInt(camp.count) ..
+        (camp.count == 1 and " creature" or " creatures"))
+      local leveled = #camp.levelUps > 0
+      self.camp.levels:SetShown(leveled)
+      if leveled then
+        self.camp.levels:SetText(Theme.Paint("dim", "Level up: ") .. campLevelsText(camp.levelUps))
+      end
+      campH = CAMP_H + (leveled and CAMP_LEVELS_H or 0)
+      self.camp:SetHeight(campH)
+    end
+
+    -- Contract progress and new medals.
+    local contract = res.contract
+    self.contract.data = contract
+    self.contract:SetShown(contract ~= nil)
+    if contract then self.contract.icon:SetTexture(UI.Data.icon(contract.key)) end
+    local medalCount = math.min(#res.medals, #self.medals)
+    self.medalsBox:SetShown(medalCount > 0)
 
     -- Recruits.
     local shown = math.min(#res.recruits, MAX_RECRUITS)
@@ -504,18 +678,39 @@ local function create(parent)
     self.newsBox:SetShown(newsCount > 0)
     self.newsBox:SetHeight(math.max(1, newsCount * NEWS_H))
 
-    -- Stack the sections. Whatever room is left over is shared between the gaps (up to a point), so a
-    -- short result is not crammed against the top.
-    local sections = {
-      { self.banner, BANNER_H }, { self.recap, recapH }, { self.totals, TOTALS_H },
-    }
-    if memberCount > 0 then sections[#sections + 1] = { self.membersBox, membersH } end
-    sections[#sections + 1] = { self.recruitsBox, recruitsH }
-    if newsCount > 0 then sections[#sections + 1] = { self.newsBox, newsCount * NEWS_H } end
-    local needed = G
-    for i = 1, #sections do needed = needed + sections[i][2] end
-    needed = needed + SECTION_GAP * (#sections - 1)
-    local room = UI.CONTENT_H - BUTTONS_H - G - needed
+    -- Stack the sections, in the roomiest layout that fits above the buttons. Whatever room is left over
+    -- is shared between the gaps (up to a point), so a short result is not crammed against the top.
+    local limit = UI.CONTENT_H - BUTTONS_H - G
+    local function stack(density)
+      local membersH = memberCount > 0 and (HEADER_H + memberCount * density.memberH + campH) or 0
+      local sections = {
+        { self.banner, BANNER_H }, { self.recap, recapH }, { self.totals, TOTALS_H },
+      }
+      if memberCount > 0 then sections[#sections + 1] = { self.membersBox, membersH } end
+      if contract then sections[#sections + 1] = { self.contract, CONTRACT_H } end
+      sections[#sections + 1] = { self.recruitsBox, recruitsH }
+      if medalCount > 0 then sections[#sections + 1] = { self.medalsBox, MEDALS_H } end
+      if newsCount > 0 then sections[#sections + 1] = { self.newsBox, newsCount * NEWS_H } end
+      local needed = G
+      for i = 1, #sections do needed = needed + sections[i][2] end
+      return sections, needed + density.gap * (#sections - 1), membersH
+    end
+    local density, sections, needed, membersH
+    for i = 1, #DENSITY do
+      density = DENSITY[i]
+      sections, needed, membersH = stack(density)
+      if needed <= limit then break end
+    end
+    self.membersBox:SetHeight(math.max(1, membersH))
+    for i = 1, 5 do
+      local row = self.members[i]
+      layoutMemberRow(row, density.compact)
+      row:ClearAllPoints()
+      row:SetPoint("TOPLEFT", 0, -HEADER_H - (i - 1) * density.memberH)
+    end
+    self.camp:ClearAllPoints()
+    self.camp:SetPoint("TOPLEFT", 0, -HEADER_H - memberCount * density.memberH)
+    local room = limit - needed
     local extra = 0
     if room > 0 then extra = math.min(14, math.floor(room / (#sections - 1))) end
     local y = -G
@@ -523,8 +718,10 @@ local function create(parent)
       local frame, height = sections[i][1], sections[i][2]
       frame:ClearAllPoints()
       frame:SetPoint("TOPLEFT", self, "TOPLEFT", G, y)
-      y = y - height - SECTION_GAP - extra
+      y = y - height - density.gap - extra
     end
+    -- For the QA harness: which layout was used, and how far it is from the buttons (negative = overlap).
+    self.layout = { compact = density.compact, gap = density.gap, room = room }
 
     ------------------------------------------------------------------ the reveal
     local t = 0
@@ -569,17 +766,14 @@ local function create(parent)
         local to = m.atCap and m.level or (m.level + m.frac)
         if to < from then to = from end
         local shownLevel = m.fromLevel
-        row.pop:Hide()
+        setLevelUp(row, false)
         row.level:SetText("Lv " .. fmtInt(m.fromLevel))
         row.bar:Draw(m.fromFrac)
-        row.bar:SetText("")
         tl:Add(t, 0.8, function(p)
           if p >= 1 then
             row.level:SetText("Lv " .. fmtInt(m.level))
             row.bar:Draw(m.atCap and 1 or m.frac)
-            row.bar:SetText(m.atCap and "Max level" or "")
-            row.pop:SetShown(m.level > m.fromLevel)
-            row.pop:SetAlpha(1)
+            setLevelUp(row, m.level > m.fromLevel, m.atCap and "Max level" or "")
             if m.level > shownLevel then sound("levelup") end
             shownLevel = m.level
             return
@@ -589,7 +783,7 @@ local function create(parent)
           if level > m.level then level = m.level end
           if level > shownLevel then
             shownLevel = level
-            row.pop:Show()
+            setLevelUp(row, true)
             sound("levelup")
           end
           row.level:SetText("Lv " .. fmtInt(level))
@@ -600,6 +794,42 @@ local function create(parent)
     end
     if memberCount > 0 then t = t + 0.75 end
 
+    if camp then
+      self.camp:SetAlpha(0)
+      tl:Add(t, 0.25, function(p) self.camp:SetAlpha(p) end)
+      t = t + 0.25
+    end
+
+    -- Contract: the bar fills from where it stood before the run to where it stands now. A finished
+    -- contract says so, and its creature is the first tile of the recruits that follow.
+    if contract then
+      local c = contract
+      local box, bar = self.contract, self.contract.bar
+      local function label(done)
+        if done then return Theme.Paint("goldBright", "Contract complete! ") .. c.name end
+        return Theme.Paint("gold", "Contract: ") .. c.name
+      end
+      box.text:SetText(label(false))
+      bar:Draw(c.from / c.need)
+      bar:SetText(UI.Data.victories(c.from, c.need))
+      box:SetAlpha(0)
+      tl:Add(t, 0.25, function(p) box:SetAlpha(p) end)
+      t = t + 0.25
+      tl:Add(t, 0.6, function(p)
+        if p >= 1 then
+          bar:Draw(c.progress / c.need)
+          bar:SetText(UI.Data.victories(c.progress, c.need))
+          box.text:SetText(label(c.completed))
+          if c.completed then sound("levelup") end
+          return
+        end
+        local cur = c.from + (c.progress - c.from) * W.EaseOut(p)
+        bar:Draw(cur / c.need)
+        bar:SetText(UI.Data.victories(math.floor(cur + 0.001), c.need))
+      end)
+      t = t + 0.7
+    end
+
     -- Recruits, one at a time.
     for i = 1, MAX_RECRUITS do
       local r, rec = self.recruits[i], res.recruits[i]
@@ -608,7 +838,22 @@ local function create(parent)
         r.card:SetCreature({ key = rec.key, level = rec.level, skill = rec.skill })
         -- The core's wording, broken after the colon so it fits under the tile.
         r.tag:SetText((rec.text:gsub(": ", ":\n", 1)))
-        if not rec.duplicate then
+        -- The contract's creature is outlined: it did not drop, it was earned.
+        r.card:SetSelected(rec.contract == true)
+        if rec.contract then
+          local what = "New recruit"
+          local tip = "Your contract is complete: it joined your collection."
+          if rec.duplicate and rec.gold then
+            what = "+" .. fmt(rec.gold) .. " gold"
+            tip = "Your contract is complete. Its skill was already at maximum, so it paid gold."
+          elseif rec.duplicate then
+            what = "Skill Lv " .. fmtInt(rec.skill)
+            tip = "Your contract is complete: its active skill now recharges one turn sooner."
+          end
+          r.tag:SetText("Contract:\n" .. what)
+          Theme.SetColor(r.tag, "goldBright")
+          r.card.extraTip = tip
+        elseif not rec.duplicate then
           Theme.SetColor(r.tag, "good")
           r.card.extraTip = "Added to your collection."
         elseif rec.gold then
@@ -629,6 +874,33 @@ local function create(parent)
           r.card:SetScale(0.6 + 0.4 * W.EaseBack(p))
         end)
         t = t + 0.35
+      end
+    end
+
+    -- New medals: a chip each.
+    if medalCount > 0 then
+      local label = self.medalsBox.label
+      label:SetAlpha(0)
+      tl:Add(t, 0.2, function(p) label:SetAlpha(p) end)
+    end
+    for i = 1, #self.medals do
+      local chip, m = self.medals[i], i <= medalCount and res.medals[i] or nil
+      chip.medal = m
+      chip:SetShown(m ~= nil)
+      if m then
+        chip.icon:SetTexture(m.icon)
+        chip.text:SetText(m.name .. (m.gold > 0 and (Theme.Paint("gold", "  +" .. fmt(m.gold)) ..
+          " |T" .. Theme.Icon("gold") .. ":11:11|t") or ""))
+        chip:SetAlpha(0)
+        local played = false
+        tl:Add(t, 0.25, function(p)
+          if not played then
+            played = true
+            sound("coin")
+          end
+          chip:SetAlpha(p)
+        end)
+        t = t + 0.25
       end
     end
 

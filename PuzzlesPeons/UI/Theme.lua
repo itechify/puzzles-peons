@@ -47,6 +47,7 @@ Theme.colors = {
   white = { 1, 1, 1, 1 },
   victory = { 1.00, 0.85, 0.25 },
   defeat = { 0.85, 0.22, 0.18 },
+  contract = { 0.82, 0.54, 0.12 },       -- contract progress bars
   skill = { 0.80, 0.65, 1.00 },          -- skill levels and XP amounts
   warn = { 1.00, 0.72, 0.25 },           -- "a little under-levelled", cautions
 }
@@ -134,7 +135,18 @@ local ICON_FALLBACK = {
   unknown = "Interface\\Icons\\INV_Misc_QuestionMark",
   addon = "Interface\\Icons\\INV_Misc_Head_Murloc_01",
   gold = "Interface\\Icons\\INV_Misc_Coin_01",
+  -- Revision 2 (contracts, medals, camp, helper hint). Each path is in this client's listfile
+  -- (tools/check_paths.py); they are written out in full so that tool and the art exporter see them.
+  contract = "Interface\\Icons\\INV_Scroll_03",
+  medalCleared = "Interface\\Icons\\Achievement_Dungeon_ClassicDungeonMaster",
+  medalSwift = "Interface\\Icons\\INV_Misc_PocketWatch_01",
+  medalRestricted = "Interface\\Icons\\Spell_Frost_ChainsOfIce",
+  camp = "Interface\\Icons\\Spell_Fire_Fire",
+  helper = "Interface\\Icons\\INV_Misc_GroupNeedMore",
 }
+
+-- Medal id ("cleared" | "swift" | "restricted") -> Theme.Icon key.
+Theme.MEDAL_ICON = { cleared = "medalCleared", swift = "medalSwift", restricted = "medalRestricted" }
 
 function Theme.Tex(key)
   local verified = ns.AssetIds and ns.AssetIds.textures

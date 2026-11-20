@@ -738,6 +738,323 @@ scenario('selfcheck-timeout', 'the self-check when no model ever fires OnModelLo
 });
 
 // ---------------------------------------------------------------------------------------------------------------
+// Revision 2 shell UI: contracts, medals, camp XP, the helper hint, catch-up training. Real core, real UI.
+const HOME = 'PP_PROBE.screens.home', TEAMS = 'PP_PROBE.screens.team', RES = 'PP_PROBE.screens.results';
+const contractOf = (qa) => qa.lua1('local c = PuzzlesPeonsDB.profile.contract; return c and (c.key .. ":" .. c.progress .. "/" .. c.need) or "none"');
+const goHome = (qa) => { qa.clickText('Dungeons'); qa.advance(200); };
+const pickerShown = (qa) => qa.lua1(`local p = ${HOME}.picker; return p ~= nil and p:IsShown()`) === true;
+// Scrolls the picker until the creature's card is on screen; returns its cell index.
+function pickerCell(qa, key) {
+  const idx = qa.lua1(`for i, o in ipairs(${HOME}.picker.list.items) do if o.key == "${key}" then return i end end return nil`);
+  if (!qa.check(!!idx, `the picker lists ${key}`)) return null;
+  qa.lua1(`${HOME}.picker.list:ScrollTo(${idx} - 2); return 1`);
+  return qa.lua1(`for i, c in ipairs(${HOME}.picker.list.cells) do if c:IsVisible() and c.option and c.option.key == "${key}" then return i end end return nil`);
+}
+// Waits for the results reveal to finish by itself, then checks the Revision 2 lines against db.lastResult.
+function checkResults(qa, where) {
+  qa.check(qa.screen() === 'results', `${where}: results screen (got ${qa.screen()})`);
+  let t = 0;
+  for (; t < 30000 && qa.lua1(`return ${RES}.timeline:IsPlaying()`); t += 100) qa.advance(100);
+  qa.check(t < 30000, `${where}: the reveal finishes on its own (${t} ms)`);
+  const want = qa.lua1(`local r = PuzzlesPeonsDB.lastResult; local c = r.contract
+    return table.concat({ c and (c.progress .. "/" .. c.need .. (c.completed and "!" or "")) or "none",
+      (r.camp and r.camp.xp > 0 and r.camp.count > 0) and (r.camp.xp .. "x" .. r.camp.count) or "none", #(r.medals or {}) }, ";")`);
+  const [contract, camp, medals] = want.split(';');
+  const room = qa.lua1(`return ${RES}.layout.room`);
+  qa.check(room >= 0, `${where}: every section fits above the buttons (room ${room} px, compact ${qa.lua1(`return ${RES}.layout.compact`)})`);
+  // Contract line.
+  const shown = qa.lua1(`return ${RES}.contract:IsVisible()`) === true;
+  qa.check(shown === (contract !== 'none'), `${where}: contract line shown = ${contract !== 'none'} (rewards.contract ${contract})`);
+  if (contract !== 'none') {
+    const [p, n] = contract.replace('!', '').split('/');
+    const bar = qa.lua1(`return ${RES}.contract.bar.text:GetText()`);
+    qa.check(bar === `${p} / ${n} victories`, `${where}: the contract bar ends on "${p} / ${n} victories" (got "${bar}")`);
+    qa.check(Math.abs(qa.lua1(`return ${RES}.contract.bar.shown`) - Number(p) / Number(n)) < 0.01, `${where}: the contract bar is filled to ${p}/${n}`);
+    const done = contract.endsWith('!');
+    qa.check((qa.containing('Contract complete!').length > 0) === done, `${where}: "Contract complete!" shown = ${done}`);
+    if (done) {
+      qa.check(qa.lua1(`local r = ${RES}.recruits[1]; return r:IsVisible() and r.card.info ~= nil and r.card.info.key == PuzzlesPeonsDB.lastResult.contract.key`) === true,
+        `${where}: the contract's creature is the first recruit tile`);
+      qa.check(/^Contract:/.test(qa.lua1(`return ${RES}.recruits[1].tag:GetText()`) || ''), `${where}: its tile is tagged "Contract:"`);
+      qa.check(/contract is complete/.test(qa.tipOf(`${RES}.recruits[1].card`)), `${where}: its tooltip says the contract is complete`);
+    }
+    qa.check(/This run added \d+ progress/.test(qa.tipOf(`${RES}.contract`)), `${where}: the contract line has a tooltip (${qa.tip()})`);
+  }
+  // Camp line.
+  const campShown = qa.lua1(`return ${RES}.camp:IsVisible()`) === true;
+  qa.check(campShown === (camp !== 'none'), `${where}: camp line shown = ${camp !== 'none'} (rewards.camp ${camp})`);
+  if (camp !== 'none') {
+    const [xp, n] = camp.split('x');
+    const text = (qa.lua1(`return ${RES}.camp.text:GetText()`) || '').replace(/\|c[0-9a-fA-F]{8}|\|r/g, '');
+    qa.check(text === `Camp: +${xp} XP to ${n} creature${n === '1' ? '' : 's'}`, `${where}: camp line reads "Camp: +${xp} XP to ${n} creatures" (got "${text}")`);
+    qa.check(/^Camp XP/.test(qa.tipOf(`${RES}.camp`)), `${where}: the camp line has a tooltip`);
+  }
+  // Medal chips.
+  const chips = qa.lua1(`local n = 0 for _, c in ipairs(${RES}.medals) do if c:IsVisible() then n = n + 1 end end return n`);
+  qa.check(chips === Number(medals), `${where}: ${medals} new medal chip(s) (got ${chips})`);
+  for (let i = 1; i <= chips; i++) {
+    const tip = qa.tipOf(`${RES}.medals[${i}]`);
+    qa.check(/medal/.test(tip) && /contract progress/.test(tip) && /Earned in this run/.test(tip), `${where}: medal chip ${i} tooltip (${tip})`);
+  }
+  qa.unhover();
+  qa.harvest(where);
+  return { contract, camp, medals: Number(medals) };
+}
+
+scenario('contracts', 'Revision 2 UI on the real core: contract panel locked -> picker -> progress -> complete, medals, camp XP, helper hint, catch-up training', (ctx) => {
+  const qa = ctx.make({ seed: 303 });
+  qa.chooseStarter('kobold');
+
+  // --- A new save: contracts locked, medals unearned.
+  qa.check(qa.exact('Recruitment contracts: clear Westfall to unlock').length === 1, 'Home says contracts unlock with Westfall');
+  qa.check(qa.exact('Choose a contract').length === 0, 'no Choose button while contracts are locked');
+  qa.check(/Unlocks when you clear Westfall/.test(qa.tipOf(`${HOME}.contract`)), `the locked panel's tooltip explains contracts (${qa.tip()})`);
+  qa.check(qa.lua1(`local n = 0 for _, m in ipairs(${HOME}.list.cells[1].medals) do if m:IsVisible() then n = n + 1 end end return n`) === 3, 'three medal icons on the Elwynn card');
+  const names = ['Cleared', 'Swift', 'Restricted'];
+  for (let i = 1; i <= 3; i++) {
+    const tip = qa.tipOf(`${HOME}.list.cells[1].medals[${i}]`);
+    const gold = qa.lua1(`return PP_NS.Dungeons.elwynn.medals.${names[i - 1].toLowerCase()}.gold`);
+    qa.check(tip.startsWith(`${names[i - 1]} medal`) && tip.includes(`+${gold} gold, +1 contract progress`) && /Not earned yet/.test(tip),
+      `medal ${i} tooltip: name, goal, +${gold} gold, +1 contract progress, not earned (${tip})`);
+    qa.check(qa.lua1(`return ${HOME}.list.cells[1].medals[${i}].icon:IsDesaturated()`) === true, `unearned medal ${i} is grey`);
+  }
+  qa.check(qa.exact(qa.lua1('return PP_NS.UI.Data.HELPER_HINT')).length === 0, 'no helper hint with four creatures');
+  qa.unhover();
+  qa.checkIdle('home, contracts locked', 500);
+
+  // --- Westfall cleared (state set-up), a levelled five-creature team: contracts unlock, the helper hint is due.
+  setupTeam(qa, ['kobold_geomancer', 'kobold_tunneler', 'kobold_vermin', 'kobold_laborer', 'murloc_forager'], 15,
+    'p.dungeons.westfall.clears = 1; p.gold = 500');
+  goHome(qa);
+  qa.check(qa.exact('Choose a contract').length === 1, 'Westfall cleared: the Choose a contract button shows');
+  const HINT = qa.lua1('return PP_NS.UI.Data.HELPER_HINT');
+  qa.check(HINT === 'Slot 5 is your Helper: its leader skill also applies.', 'helper hint wording');
+  qa.check(qa.exact(HINT).length === 1, 'five creatures: the helper hint shows on Home');
+  qa.check(qa.containing('Affects:').length >= 1, 'the leader skill line names who it affects');
+
+  // --- The picker.
+  qa.mustClickText('Choose a contract');
+  qa.advance(100);
+  qa.check(pickerShown(qa), 'the picker opens');
+  const options = qa.lua1(`return #${HOME}.picker.list.items`);
+  qa.check(options === qa.lua1('return #PP_NS.Game.contractOptions(PuzzlesPeonsDB)') && options > 9, `the picker lists every contract option (${options})`);
+  qa.check(qa.lua1(`for _, o in ipairs(${HOME}.picker.list.items) do if PP_NS.Creatures[o.key].evolvedFrom then return false end end return true`) === true, 'no evolved form is offered');
+  // Each visible card: tooltip with the creature's active and leader text and what the contract gives.
+  const visible = qa.lua1(`local n = 0 for _, c in ipairs(${HOME}.picker.list.cells) do if c:IsVisible() then n = n + 1 end end return n`);
+  for (let i = 1; i <= visible; i++) {
+    const tip = qa.tipOf(`${HOME}.picker.list.cells[${i}]`);
+    qa.check(/Active: /.test(tip) && /Leader skill: /.test(tip) && /Contract: \d+ victories/.test(tip), `picker card ${i} tooltip has active, leader and contract lines`);
+  }
+  // Owned and new cards say so.
+  const ownedText = qa.lua1(`for _, c in ipairs(${HOME}.picker.list.cells) do if c:IsVisible() and c.option.owned then return c.status:GetText() end end return ""`);
+  qa.check(/^Owned/.test(ownedText), `an owned creature's card starts with "Owned" (${ownedText})`);
+  qa.check(qa.exact('New!').length > 0, 'unowned creatures are marked New!');
+  // Mouse wheel.
+  qa.wheel(`${HOME}.picker.list`, -1, 4);
+  qa.check(qa.lua1(`return ${HOME}.picker.list.offset`) === 4, 'the mouse wheel scrolls the picker down');
+  qa.wheel(`${HOME}.picker.list`, 1, 50);
+  qa.check(qa.lua1(`return ${HOME}.picker.list.offset`) === 0, 'and back up to the top');
+  qa.wheel(`${HOME}.picker.list`, -1, 100);
+  qa.check(qa.lua1(`local l = ${HOME}.picker.list; return l.cells[#l.cells].option == l.items[#l.items]`) === true, 'scrolling ends on the last creature');
+  // Cancel changes nothing.
+  qa.mustClickText('Cancel');
+  qa.check(!pickerShown(qa) && contractOf(qa) === 'none', 'Cancel closes the picker without a contract');
+  // Pick the Timber Wolf (3 victories).
+  qa.mustClickText('Choose a contract');
+  let cell = pickerCell(qa, 'timber_wolf');
+  qa.clickRegion(`${HOME}.picker.list.cells[${cell}]`, 'Timber Wolf card');
+  qa.check(contractOf(qa) === 'timber_wolf:0/3', `clicking a card sets the contract (${contractOf(qa)})`);
+  qa.check(!pickerShown(qa), 'the picker closes after the pick');
+  qa.check(qa.lua1(`return ${HOME}.contract.bar.text:GetText()`) === '0 / 3 victories' && qa.exact('Change').length === 1, 'Home shows the target, "0 / 3 victories" and Change');
+  qa.check(/Contract set: Timber Wolf/.test(qa.lua1(`return ${HOME}.message.text:GetText()`) || ''), 'the message line confirms the pick');
+  qa.check(/Your contract target: 3 more victories/.test(qa.tipOf(`${HOME}.contract.card`)), 'the target tile has the creature tooltip plus the contract line');
+  // Change with no progress: no confirm.
+  qa.mustClickText('Change');
+  qa.check(qa.lua1(`for _, c in ipairs(${HOME}.picker.list.cells) do if c:IsVisible() and c.option.current then return true end end return false`) === true, 'the picker opens on the current target');
+  cell = pickerCell(qa, 'kobold_miner');
+  qa.clickRegion(`${HOME}.picker.list.cells[${cell}]`, 'Kobold Miner card');
+  qa.check(contractOf(qa) === 'kobold_miner:0/3' && qa.exact('Change contract?').length === 0, 'with no progress the target changes at once');
+  // Change with progress (state set-up): the confirm, Keep it, then Change.
+  qa.lua1('PuzzlesPeonsDB.profile.contract.progress = 2; return 1');
+  goHome(qa);
+  qa.check(qa.lua1(`return ${HOME}.contract.bar.text:GetText()`) === '2 / 3 victories', 'Home shows "2 / 3 victories"');
+  qa.mustClickText('Change');
+  cell = pickerCell(qa, 'hogger');
+  qa.clickRegion(`${HOME}.picker.list.cells[${cell}]`, 'Hogger card');
+  qa.check(qa.exact('Change contract?').length === 1 && qa.containing('(2 / 3 victories) will be lost').length === 1, 'switching with progress asks first and says what is lost');
+  qa.check(contractOf(qa) === 'kobold_miner:2/3', 'nothing changes while the confirm is up');
+  qa.mustClickText('Keep it');
+  qa.check(contractOf(qa) === 'kobold_miner:2/3' && pickerShown(qa), 'Keep it leaves the contract alone and the picker open');
+  cell = pickerCell(qa, 'hogger');
+  qa.clickRegion(`${HOME}.picker.list.cells[${cell}]`, 'Hogger card again');
+  qa.clickTopText('Change');
+  qa.check(contractOf(qa) === 'hogger:0/5', `Change switches to Hogger at 0 of 5 (${contractOf(qa)})`);
+  qa.check(!pickerShown(qa), 'and closes the picker');
+  // Esc with the picker open closes the window; reopening shows Home without it.
+  qa.mustClickText('Change');
+  qa.esc();
+  qa.open();
+  qa.check(qa.screen() === 'home' && !pickerShown(qa), 'Esc closes the window; the picker is gone on reopen');
+  qa.harvest('contract picker');
+
+  // --- Helper hint: on Team too; Got it there hides it everywhere and survives /reload.
+  qa.mustClickText('Team');
+  qa.advance(200);
+  qa.check(qa.exact(HINT).length === 1, 'the helper hint shows on the Team screen');
+  qa.check(qa.containing('Affects:').length >= 1, 'Team: the leader skill line names who it affects');
+  // The Geomancer leads (Kobold Fire ATK): the names are exactly the members ns.Skills says its effects match,
+  // which leaves out the murloc helper.
+  const affects = qa.lua1('local D = PP_NS.UI.Data; local p = D.teamPreview(); return (D.affects(p.leader, p.members))');
+  const expected = qa.lua1(`local ns = PP_NS; local p = ns.Game.teamPreview(PuzzlesPeonsDB); local out = {}
+    for _, m in ipairs(p.members) do
+      local on = false
+      for _, e in ipairs(ns.Leaders[p.leader].effects) do
+        local f = ns.Skills.CONDITIONAL[e.kind] and { family = e.family, families = e.families, attr = e.forAttr } or (e.kind == "stat" and e or nil)
+        if f and ns.Skills.matches(f, m) then on = true end
+      end
+      if on then out[#out + 1] = (ns.Creatures[m.key].name:gsub("^Kobold ", "")) end
+    end
+    return table.concat(out, ", ")`);
+  qa.check(affects === expected && affects.includes('Geomancer') && !affects.includes('Forager'), `the leader skill line names the members it matches (${affects}; expected ${expected})`);
+  qa.check(qa.containing(`Affects: ${affects}.`).length === 1, 'and the Team screen shows them');
+  qa.mustClickText('Got it');
+  qa.check(qa.lua1('return PuzzlesPeonsDB.profile.tutorial.helperHint') === true && qa.exact(HINT).length === 0, 'Got it dismisses the hint and sets profile.tutorial.helperHint');
+  // The other way out: with the hint up and slot 5 empty, filling slot 5 on this screen dismisses it too.
+  const helper = qa.lua1('return PuzzlesPeonsDB.profile.teams[1][5]');
+  qa.lua1('PuzzlesPeonsDB.profile.tutorial.helperHint = nil; PuzzlesPeonsDB.profile.teams[1][5] = nil; return 1');
+  qa.clickText('Team'); qa.advance(200);
+  qa.check(qa.exact(HINT).length === 1 && qa.containing('Helper skill - ').length === 0, 'hint up again with slot 5 empty: it stands in for the helper line');
+  qa.clickRegion(`${TEAMS}.slots[5]`, 'team slot 5');
+  const hcell = qa.lua1(`for i, c in ipairs(${TEAMS}.grid.cells) do if c:IsVisible() and c.info and c.info.uid == ${helper} then return i end end return nil`);
+  qa.clickRegion(`${TEAMS}.grid.cells[${hcell}]`, 'the helper-to-be');
+  qa.check(qa.lua1('return PuzzlesPeonsDB.profile.teams[1][5]') === helper, 'slot 5 filled through the Team screen');
+  qa.check(qa.lua1('return PuzzlesPeonsDB.profile.tutorial.helperHint') === true && qa.exact(HINT).length === 0, 'filling slot 5 with the hint up dismisses it');
+  qa.check(qa.containing('Helper skill - ').length === 1, 'the helper skill line is back in its place');
+
+  // --- Catch-up training: a level 1 creature next to level 15s trains at the catch-up price; the button's
+  // price is what the click takes.
+  const low = qa.lua1('return PP_PROBE.give("timber_wolf", 1)');
+  qa.clickText('Team'); qa.advance(200);
+  qa.lua1(`${TEAMS}:Select(${low}); return 1`);
+  const price = qa.lua1(`return (PP_NS.Game.trainCost(PuzzlesPeonsDB, ${low}))`);
+  qa.check(price === 15 && qa.lua1(`return select(2, PP_NS.Game.trainCost(PuzzlesPeonsDB, ${low}))`) === true, `the core charges the catch-up price for it (${price})`);
+  qa.check(qa.lua1(`return ${TEAMS}.detail.train.label:GetText()`) === `Train ${price}`, 'the Train button shows the catch-up price');
+  qa.check(qa.containing('(catch-up price)').length === 1, 'the Train line says "catch-up price"');
+  qa.check(/Catch-up price/.test(qa.tipOf(`${TEAMS}.detail.train`)), 'and so does the tooltip');
+  const gold0 = qa.lua1('return PuzzlesPeonsDB.profile.gold');
+  qa.clickRegion(`${TEAMS}.detail.train`, 'Train');
+  qa.check(gold0 - qa.lua1('return PuzzlesPeonsDB.profile.gold') === price, `Train took exactly the price shown (${price})`);
+  // A level 15 creature pays the normal price, with no catch-up note.
+  // (The team's creatures, by slot: the starter's own level 1 copies are still in the collection.)
+  qa.lua1(`${TEAMS}:Select(PuzzlesPeonsDB.profile.teams[1][2]); return 1`);
+  qa.check(qa.containing('Train - ').length === 1 && qa.containing('(catch-up price)').length === 0, 'no catch-up note at the top level');
+  // Evolution asks for level 12 now.
+  qa.lua1(`${TEAMS}:Select(PuzzlesPeonsDB.profile.teams[1][1]); return 1`);
+  qa.check(qa.containing('Needs: level 12').length === 1, 'the Evolve line says level 12');
+  qa.check(/Level 12 \(now 15\)/.test(qa.tipOf(`${TEAMS}.detail.evolve`)), `the Evolve tooltip checks level 12 (${qa.tip()})`);
+  qa.unhover();
+  qa.reload(cov);
+  qa.open();
+  qa.check(qa.lua1('return PuzzlesPeonsDB.profile.tutorial.helperHint') === true && qa.exact(HINT).length === 0, 'the helper hint stays dismissed after /reload');
+  qa.check(contractOf(qa) === 'hogger:0/5', 'the contract survives /reload');
+
+  // --- A real win: the contract advances, medals are earned, the camp gets XP.
+  goHome(qa);
+  qa.startDungeon('elwynn');
+  const r1 = qa.playRun({ stats: ctx.stats });
+  qa.check(r1.result === 'victory', `Elwynn won (${r1.result} in ${r1.moves} moves)`);
+  const seen1 = checkResults(qa, 'results after a win');
+  ctx.info.push(`win: contract ${seen1.contract}, camp ${seen1.camp}, ${seen1.medals} medal(s)`);
+  qa.check(seen1.contract !== 'none' && seen1.medals >= 1 && seen1.camp !== 'none', 'the first win moved the contract, earned a medal and paid camp XP');
+  qa.leaveResults('Continue');
+  qa.check(qa.lua1(`return ${HOME}.contract.bar.text:GetText()`) === `${seen1.contract.split('/')[0]} / 5 victories`, 'Home shows the new contract progress');
+  qa.check(qa.lua1(`return ${HOME}.list.cells[1].medals[1].medal.earned == true and not ${HOME}.list.cells[1].medals[1].icon:IsDesaturated()`) === true, 'the Cleared medal is bright on the Elwynn card');
+  qa.check(/Earned\./.test(qa.tipOf(`${HOME}.list.cells[1].medals[1]`)), 'and its tooltip says Earned');
+  qa.check(/Medals: \d of 3 earned/.test(qa.tipOf(`${HOME}.list.cells[1]`)), 'the card tooltip counts the medals');
+  qa.unhover();
+
+  // --- The run that completes the contract (progress set one short).
+  qa.lua1('local c = PuzzlesPeonsDB.profile.contract; c.progress = c.need - 1; return 1');
+  qa.startDungeon('elwynn');
+  const r2 = qa.playRun({ stats: ctx.stats });
+  qa.check(r2.result === 'victory', `Elwynn won again (${r2.result})`);
+  const seen2 = checkResults(qa, 'results when the contract completes');
+  qa.check(seen2.contract === '5/5!', `the contract completed (${seen2.contract})`);
+  qa.check(qa.lua1('return PP_PROBE.uidOf("hogger") ~= nil and PuzzlesPeonsDB.profile.contract == nil') === true, 'Hogger joined and the contract is cleared');
+  qa.leaveResults('Continue');
+  qa.check(qa.exact('Choose a contract').length === 1, 'Home asks for the next contract');
+  qa.checkIdle('home after a completed contract', 1000);
+
+  // --- The fullest result there can be (fixture in the core's shape): it still fits the window.
+  qa.lua1(`local ns = PP_NS; local p = PuzzlesPeonsDB.profile
+    ns.Game.setContract(PuzzlesPeonsDB, "kobold_miner")
+    local team = p.teams[p.activeTeam]
+    local rec = ns.Profile.recruit(p, "kobold_miner", "r990")
+    local a = ns.Profile.recruit(p, "defias_pillager", "r990"); a.key = "defias_pillager"
+    local b = ns.Profile.recruit(p, "black_whelp", "r990"); b.key = "black_whelp"
+    PuzzlesPeonsDB.lastResult = { result = "victory", runId = "r990", dungeon = "deadmines", floor = 6, floors = 6, turns = 12,
+      hp = 900, maxHp = 2000, xp = 300, gold = 700, firstClear = true, items = { "vancleef_bandana" }, unlocked = "westfall",
+      levelUps = { { uid = team[1], key = p.collection[team[1]].key, from = 14, level = 15 } },
+      recruits = { a, b },
+      recap = { bestCombo = 8, totalDamage = 50000, bestHit = 9000, lowestHp = 200, mvp = { slot = 1, key = p.collection[team[1]].key, uid = team[1], damage = 20000 } },
+      contract = { key = "kobold_miner", progress = 3, need = 3, gained = 3, completed = true, recruit = rec },
+      camp = { xp = 90, count = 4, levelUps = { { uid = a.uid, key = "defias_pillager", from = 1, level = 3 }, { uid = b.uid, key = "black_whelp", from = 1, level = 2 } } },
+      medals = { { id = "cleared", name = "Cleared", gold = 150, dungeon = "deadmines" }, { id = "swift", name = "Swift", gold = 250, dungeon = "deadmines" },
+        { id = "restricted", name = "Restricted", gold = 250, dungeon = "deadmines" } } }
+    p.contract = nil
+    ns.UI.Show("results"); return 1`);
+  qa.advance(200);
+  const full = checkResults(qa, 'the fullest results screen');
+  qa.check(full.medals === 3 && full.contract === '3/3!', 'fixture shown: three medals and a completed contract');
+  qa.check(qa.lua1(`return ${RES}.layout.compact`) === true, 'the fullest result uses the one-line team rows');
+  qa.check(qa.containing('Level up: ').length === 1, 'camp level-ups are listed');
+  // Every stacked section ends above the buttons (measured, not computed).
+  const overlap = qa.lua1(`local f = ${RES}; local top = f.continue:GetTop(); local worst = 1000
+    for _, s in ipairs({ f.banner, f.recap, f.totals, f.membersBox, f.contract, f.recruitsBox, f.medalsBox, f.newsBox }) do
+      if s:IsVisible() then worst = math.min(worst, s:GetBottom() - top) end
+    end
+    return worst`);
+  qa.check(overlap >= 0, `no section reaches the buttons (closest ${Math.round(overlap)} px above them)`);
+  qa.hoverSweep();
+  qa.leaveResults('Continue');
+  qa.harvest('contracts scenario');
+});
+
+scenario('norev2', 'a core WITHOUT Revision 2 (functions removed in memory): contract panel, medals, camp and contract lines hide, nothing errors', (ctx) => {
+  const qa = ctx.make({ seed: 404 });
+  qa.removeRev2();
+  qa.chooseStarter('murloc');
+  qa.check(qa.lua1(`return ${HOME}.contract:IsShown()`) === false, 'no contract panel without Game.contractsUnlocked');
+  qa.check(qa.containing('Recruitment contract').length === 0, 'and no contract text');
+  qa.check(qa.lua1(`local n = 0 for _, row in ipairs(${HOME}.list.cells) do for _, m in ipairs(row.medals) do if m:IsShown() then n = n + 1 end end end return n`) === 0, 'no medal icons without Game.dungeonMedals');
+  qa.check(qa.exact('Start').length === 1, 'the dungeon list still works');
+  qa.hoverSweep();
+  // Team: plain training price and the evolve line from the core's own text.
+  setupTeam(qa, ['murloc_tidehunter', 'murloc_forager', 'murloc_oracle', 'murloc_coastrunner', 'timber_wolf'], 12, 'p.gold = 900');
+  qa.mustClickText('Team');
+  qa.advance(200);
+  qa.lua1(`${TEAMS}:Select(PuzzlesPeonsDB.profile.teams[1][1]); return 1`);
+  const label = qa.lua1(`return ${TEAMS}.detail.train.label:GetText()`);
+  qa.check(label === `Train ${qa.lua1('return (PP_NS.Progression.trainCost(12))')}`, `Train shows the plain price (${label})`);
+  qa.check(qa.containing('(catch-up price)').length === 0, 'no catch-up note');
+  qa.check(qa.containing('Evolve - Needs: level 12').length === 1, 'the Evolve line is still the core\'s text');
+  qa.check(/Level 12 \(now 12\)/.test(qa.tipOf(`${TEAMS}.detail.evolve`)), `the Evolve tooltip still checks level 12 (${qa.tip()})`);
+  const g0 = qa.lua1('return PuzzlesPeonsDB.profile.gold');
+  qa.clickRegion(`${TEAMS}.detail.train`, 'Train');
+  qa.check(qa.lua1('return PuzzlesPeonsDB.profile.gold') < g0, 'Train still works');
+  qa.hoverSweep();
+  // A win: the results screen has none of the Revision 2 lines.
+  qa.startDungeon('elwynn');
+  const r = qa.playRun({ stats: ctx.stats });
+  qa.check(r.result === 'victory', `Elwynn won (${r.result})`);
+  qa.check(qa.lua1('local r = PuzzlesPeonsDB.lastResult; return r.contract == nil and r.camp == nil and r.medals == nil') === true, 'the result has no Revision 2 fields');
+  qa.check(qa.lua1(`local f = ${RES}; return not f.contract:IsShown() and not f.camp:IsShown() and not f.medalsBox:IsShown()`) === true, 'no contract, camp or medal lines');
+  qa.leaveResults('Continue', { watch: true });
+  qa.check(qa.screen() === 'home', 'back on Home');
+  qa.harvest('no Revision 2 core');
+});
+
+// ---------------------------------------------------------------------------------------------------------------
 const finish = () => {
   console.log('\n== coverage (presented in full / committed)');
   const missing = [];
