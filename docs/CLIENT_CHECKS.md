@@ -1,0 +1,35 @@
+# Checks that need the real WoW Forever client
+
+Nothing in this file has been verified in-client yet. The user has not granted access to the running client.
+Everything below was verified only offline (Lua tests, the Fengari emulator, Blizzard UI source, CASC data).
+
+How to run a session: `tools/install.sh "<WoW>/_forever_/Interface/AddOns"`. Then restart the client, because a
+brand-new addon folder may not be picked up by `/reload`, and type `/pp`.
+
+## Load and persistence
+- [ ] The addon appears in the AddOn list (interface 16001) and loads without Lua errors (BugSack/BugGrabber are installed).
+- [ ] Does a brand-new addon folder load after `/reload`, or does it need a full client restart?
+- [ ] `/pp` and `/peons` toggle the window. The AddonCompartment entry opens it.
+- [ ] Choose a starter, start Elwynn, make 2 moves, `/reload`: the run resumes on the same board, HP and countdowns.
+- [ ] Win a run, `/reload` on the results screen: rewards are not granted twice.
+- [ ] Log out and back in: the collection, team, gold and settings persist.
+
+## Input
+- [ ] Dragging an orb tracks the cursor exactly at UI scale 0.64, 1.0 and with the window scaled 0.7 and 1.4.
+- [ ] Fast flicks across the board don't skip cells or produce invalid paths.
+- [ ] Releasing the mouse outside the window ends the move (OnMouseUp, or the `IsMouseButtonDown` fallback).
+- [ ] Esc while dragging after a swap: the move resolves. Esc before any swap: nothing happens.
+- [ ] Entering combat mid-drag: the window hides and the board is restored. Keyboard and mouse input return to the game.
+
+## Visuals and audio
+- [ ] Custom orb TGAs render with alpha (check orientation and whether the size is accepted).
+- [ ] PlayerModel `SetDisplayInfo` renders each creature in `Content/AssetIds.lua`, with sensible camera framing.
+- [ ] `SetAnimation` ids (Stand, Attack, Wound, Death, SpellCast) play on murloc, kobold, gnoll, Defias, VanCleef and whelp models.
+- [ ] Model load failures fall back to portraits.
+- [ ] SoundKit and FileDataID sounds play, and they are silent when sound is off.
+- [ ] The fonts and texture paths used by Theme/Widgets exist, with no green "missing texture" boxes.
+
+## Session fit and performance
+- [ ] With the window hidden, the addon's CPU is ~0 (`/run C_AddOnProfiler` or the AddOn performance panel).
+- [ ] During a cascade, frame time stays smooth. Memory stays modest (`collectgarbage("count")` before and after 10 runs).
+- [ ] Combat auto-hide prints one line and doesn't reopen unless that is enabled. No taint errors from the window in combat.

@@ -176,3 +176,28 @@ A full clear unlocks the next dungeon. Clears are repeatable for XP, gold, drops
 
 - A normal floor takes 1–3 turns and a boss 4–7 turns, so a full dungeon is 12–20 turns, about 5–8 minutes.
 - A greedy bot using a fresh starter clears Elwynn ≥ 80% of the time, with Westfall needing roughly level 6–8 and the Deadmines roughly level 12+.
+
+## Revision 1 (after the design critique; these override the sections above)
+
+1. **Dual leader.** Slot 5 is the *helper*, and its leader skill also applies, multiplied with slot 1's. Balance caps the stacked ATK at about ×6–8.
+2. **Leaders ask something of the board**, rather than being flat always-on multipliers:
+   - *Mrglglgl!*: Murloc ATK ×1.5, rising to ×2.5 when Frost and Nature are both matched; HP ×1.3.
+   - *You No Take Candle!*: +1.5 s; Fire ATK ×2.5 when a Fire combo has 4+ orbs.
+   - *Zug Zug* scales with the number of attributes matched: 3 → ×1.5, 4 → ×2.5, 5 → ×3.5. RCV ×1.5.
+   - *Elemental Fury*: Elemental ATK ×3 when Fire, Frost and Nature are all matched.
+   - *Pack Hunter*: Beast and Gnoll ATK ×1.5 (pairs with Hogger).
+   - *Dragon's Hunger*: ATK ×2 at 5+ orbs.
+   - Heal and Blight never count toward rainbow conditions.
+3. **Kobold squad fix:** the Kobold Tunneler becomes Frost, so the squad has an answer to Nature enemies. Re-check every starter against each dungeon's attributes.
+4. **No dead picks:**
+   - Riverpaw Brute gets *Rampage*: Gnoll ATK ×1.5 for 2 turns (cd 6).
+   - Kobold Miner gets *Mine Gems*: Blight→Fire (cd 5).
+   - The Human Peasant's active becomes *Rally*: team ATK ×1.5 for 2 turns (cd 6).
+   - Murloc Forager: heal 2× RCV and cure.
+5. **Actives start charged** at max(1, cd − 2).
+6. **Every creature has a source.** The Elemental trio drops in Westfall and the Black Whelp in the Deadmines. Skeleton is cut.
+7. **Recruit pity:** +5% drop chance per miss for each recruitable, reset when it drops. Dungeon cards show their likely drops.
+8. **Duplicates** show their effect ("Skill Lv 2: cd 5→3"). Once a creature is at max skill, a duplicate converts to gold.
+9. **Medals per dungeon** (a later iteration). Each pays gold once: Cleared, Swift (≤ N turns), and Restricted (for example "no Fire creatures").
+10. **Trophies** come from the first clear only. Evolution for milestone 1 can ship for one leader, Tidehunter → Tidecaller, and the evolved
+    leader skill must beat the Hogger-class leaders.
