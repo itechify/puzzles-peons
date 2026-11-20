@@ -25,7 +25,7 @@ local Battle = {}
 ns.Screens = ns.Screens or {}
 ns.Screens.battle = Battle
 
--- The screen is split by area into UI/Screens/Battle/*.lua (Effects, Stage, Team, Supplies, Hints, Sync,
+-- The screen is split by area into UI/Screens/Battle/*.lua (Effects, Shadow, Stage, Team, Supplies, Hints, Sync,
 -- Present, PresentFlow, Board, Screen), loaded in that order after this file. This file holds the shared
 -- constants, helpers and small widgets; the parts share them, and the screen state S, through ns.BattleUI.
 local BU = {}
@@ -54,6 +54,7 @@ local ZONE_TINT = {
   elwynn = { 0.50, 0.78, 0.45 },
   westfall = { 0.92, 0.76, 0.45 },
   deadmines = { 0.55, 0.52, 0.68 },
+  shadowfang = { 0.36, 0.48, 0.62 },
 }
 
 local ACTION_ICON = {
@@ -77,7 +78,7 @@ local SOUND_PREFIX = {
   { "golem", "harvestGolem" }, { "ogre", "ogre" }, { "rhahk", "ogre" }, { "fire_elemental", "fireElemental" },
   { "water_elemental", "waterElemental" }, { "coastal", "waterElemental" }, { "earth_elemental", "earthElemental" },
   { "dust_devil", "airElemental" }, { "skeleton", "skeleton" }, { "whelp", "whelp" }, { "vancleef", "vanCleef" },
-  { "defias", "humanMale" },
+  { "defias", "humanMale" }, { "worg", "wolf" }, { "voidwalker", "voidwalker" },
 }
 
 ------------------------------------------------------------------------ helpers

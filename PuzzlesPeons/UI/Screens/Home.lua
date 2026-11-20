@@ -1,13 +1,14 @@
 local ADDON, ns = ...
 -- Home: the hub. Top to bottom: the header row (Supplies button, the two supply slots, gold), a "Continue
--- run" banner while a run is in progress, the dungeon list (state or the next medal's goal, likely drops,
+-- run" banner while a run is in progress, the dungeon list (three cards at a time, scrolled with the mouse
+-- wheel or the "N more" tabs on its edges; each card has its state or the next medal's goal, likely drops,
 -- the medals and a Start button each; a card whose Heroic version is open also has a Normal/Heroic switch,
 -- and its Heroic face shows the modifier instead of the drops), the recruitment contract panel (locked / choose / target with
 -- progress), the "Next:" goal line, the one-time helper hint, and a summary of the current team with its
 -- leader and helper skills. The contract picker and the Supplies shop are modal panels over the content area.
 -- The dungeons screen is this screen (see UI/Screens/Dungeons.lua).
 
--- The screen is split into UI/Screens/Home/*.lua (Dungeons, Contracts, Supplies, Next, Screen), loaded in
+-- The screen is split into UI/Screens/Home/*.lua (Dungeons, List, Contracts, Supplies, Next, Screen), loaded in
 -- that order after this file, which holds the layout constants they share through ns.HomeUI.
 local HU = {}
 ns.HomeUI = HU

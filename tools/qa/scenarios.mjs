@@ -20,6 +20,8 @@ const REQUIRED = [
   'statusTick:absorb', 'statusTick:comboShield', 'statusTick:shield', 'statusTick:buff',
   'active', 'active:convert', 'active:spawn', 'active:delay', 'active:shield', 'active:heal', 'active:cure',
   'active:buff', 'active:moveTime', 'active:gravity', 'active:strike', 'active:reroll',
+  // Revision 5 (Shadowfang Keep): the curse, Shadow Port and the veil, and the two statuses running out.
+  'enemyAction:convert', 'enemyAction:phase', 'enemyAction:veil', 'statusTick:phased', 'statusTick:veil',
 ];
 
 // Orthogonal paths: each must reach the core exactly as dragged.
@@ -655,7 +657,7 @@ scenario('selfcheck', '/pp check and /pp check sound: async report in PuzzlesPeo
   const summary = lines.filter((l) => /^\s+\w+:/.test(l)).map((l) => l.trim());
   ctx.info.push('summary: ' + summary.join(' | '));
   qa.check(state() === before, `the check changed no game state (${before} -> ${state()})`);
-  qa.check(qa.lua1('local r = PuzzlesPeonsDB.selfCheck; return r.build == "1.60.1.70959" and type(r.time) == "number" and #r.results.models.items == 57'), 'report has build, time and one row per creature display plus the control');
+  qa.check(qa.lua1('local r = PuzzlesPeonsDB.selfCheck; return r.build == "1.60.1.70959" and type(r.time) == "number" and #r.results.models.items == 78'), 'report has build, time and one row per creature display plus the control (77 + 1)');
   qa.check(qa.lua1('local c = PuzzlesPeonsDB.selfCheck.results.textures; return c.pass + c.fail + c.skip') >= 40, 'report has a row per texture');
   qa.check(qa.lua1('local s = PuzzlesPeonsDB.selfCheck.results.sounds; return s.skip == 1 and s.pass == 0'), 'sounds are skipped without "sound"');
   qa.esc();
@@ -698,8 +700,11 @@ scenario('forced', 'FORCED intents (state set-up, not natural play): every enemy
   const pres = (k) => qa.coverage().pres[k] || 0;
   const forced = [['mystic_mend', 'enemyAction:heal'], ['poison_bite', 'enemyAction:poison'], ['hide_up', 'enemyAction:shield'],
     ['overheat', 'enemyAction:absorb'], ['vancleef_vanish', 'enemyAction:comboShield'], ['rally', 'enemyAction:haste'],
-    ['net', 'enemyAction:bind'], ['blight_dust', 'enemyAction:blight'], ['blade_flurry', 'enemyAction:multiHit']];
-  const ticks = ['statusTick:poison', 'statusTick:haste', 'statusTick:bind', 'statusTick:enemyShield', 'statusTick:absorb', 'statusTick:comboShield'];
+    ['net', 'enemyAction:bind'], ['blight_dust', 'enemyAction:blight'], ['blade_flurry', 'enemyAction:multiHit'],
+    // Revision 5. Shadow Port lasts one move, so enemy 1 is back in reach well before the threshold move below.
+    ['curse_of_the_worgen', 'enemyAction:convert'], ['shadow_port', 'enemyAction:phase'], ['veil_of_shadow', 'enemyAction:veil']];
+  const ticks = ['statusTick:poison', 'statusTick:haste', 'statusTick:bind', 'statusTick:enemyShield', 'statusTick:absorb', 'statusTick:comboShield',
+    'statusTick:phased', 'statusTick:veil'];
   const tick0 = Object.fromEntries(ticks.map((k) => [k, pres(k)]));
   for (const [key, k] of forced) {
     if (!qa.runExists()) break;
@@ -732,10 +737,10 @@ scenario('selfcheck-timeout', 'the self-check when no model ever fires OnModelLo
   for (; t < 180000 && !qa.lua1('return PuzzlesPeonsDB.selfCheck.done'); t += 500) qa.advance(500);
   qa.check(t < 180000, `the check finishes with every model timing out (${t} ms)`);
   const rows = qa.lua1('return #PuzzlesPeonsDB.selfCheck.results.models.items');
-  qa.check(rows === 57, `one model row per display plus the control (${rows})`);
+  qa.check(rows === 78, `one model row per display plus the control (${rows})`);
   const slow = qa.lua1(`local n = 0 for _, it in ipairs(PuzzlesPeonsDB.selfCheck.results.models.items) do
     if not it.control and it.loaded == false and (it.seconds or 0) >= 2.9 then n = n + 1 end end return n`);
-  qa.check(slow === 56, `every display waited for the timeout and is marked not loaded (${slow})`);
+  qa.check(slow === 77, `every display waited for the timeout and is marked not loaded (${slow})`);
   ctx.info.push(`all-timeout check took ${t} ms emulated`);
   qa.checkIdle('after the timed-out check', 500);
 });
@@ -814,14 +819,14 @@ scenario('contracts', 'Revision 2 UI on the real core: contract panel locked -> 
   qa.check(/Unlocks when you clear Westfall/.test(qa.tipOf(`${HOME}.contract`)), `the locked panel's tooltip explains contracts (${qa.tip()})`);
   // Three medals, plus the Heroic medal on a core with Revision 4.
   const medalTotal = qa.lua1('return #PP_NS.Game.dungeonMedals(PuzzlesPeonsDB, "elwynn")');
-  qa.check(qa.lua1(`local n = 0 for _, m in ipairs(${HOME}.list.cells[1].medals) do if m:IsVisible() then n = n + 1 end end return n`) === medalTotal && medalTotal >= 3, `a medal icon for each of the ${medalTotal} medals on the Elwynn card`);
+  qa.check(qa.lua1(`local n = 0 for _, m in ipairs(${HOME}.list.cells[${qa.homeCell('elwynn')}].medals) do if m:IsVisible() then n = n + 1 end end return n`) === medalTotal && medalTotal >= 3, `a medal icon for each of the ${medalTotal} medals on the Elwynn card`);
   const names = ['Cleared', 'Swift', 'Restricted'];
   for (let i = 1; i <= 3; i++) {
-    const tip = qa.tipOf(`${HOME}.list.cells[1].medals[${i}]`);
+    const tip = qa.tipOf(`${HOME}.list.cells[${qa.homeCell('elwynn')}].medals[${i}]`);
     const gold = qa.lua1(`return PP_NS.Dungeons.elwynn.medals.${names[i - 1].toLowerCase()}.gold`);
     qa.check(tip.startsWith(`${names[i - 1]} medal`) && tip.includes(`+${gold} gold, +1 contract progress`) && /Not earned yet/.test(tip),
       `medal ${i} tooltip: name, goal, +${gold} gold, +1 contract progress, not earned (${tip})`);
-    qa.check(qa.lua1(`return ${HOME}.list.cells[1].medals[${i}].icon:IsDesaturated()`) === true, `unearned medal ${i} is grey`);
+    qa.check(qa.lua1(`return ${HOME}.list.cells[${qa.homeCell('elwynn')}].medals[${i}].icon:IsDesaturated()`) === true, `unearned medal ${i} is grey`);
   }
   qa.check(qa.exact(qa.lua1('return PP_NS.UI.Data.HELPER_HINT')).length === 0, 'no helper hint with four creatures');
   qa.unhover();
@@ -973,9 +978,9 @@ scenario('contracts', 'Revision 2 UI on the real core: contract panel locked -> 
   qa.check(seen1.contract !== 'none' && seen1.medals >= 1 && seen1.camp !== 'none', 'the first win moved the contract, earned a medal and paid camp XP');
   qa.leaveResults('Continue');
   qa.check(qa.lua1(`return ${HOME}.contract.bar.text:GetText()`) === `${seen1.contract.split('/')[0]} / 5 victories`, 'Home shows the new contract progress');
-  qa.check(qa.lua1(`return ${HOME}.list.cells[1].medals[1].medal.earned == true and not ${HOME}.list.cells[1].medals[1].icon:IsDesaturated()`) === true, 'the Cleared medal is bright on the Elwynn card');
-  qa.check(/Earned\./.test(qa.tipOf(`${HOME}.list.cells[1].medals[1]`)), 'and its tooltip says Earned');
-  qa.check(new RegExp(`Medals: \\d of ${medalTotal} earned`).test(qa.tipOf(`${HOME}.list.cells[1]`)), 'the card tooltip counts the medals');
+  qa.check(qa.lua1(`return ${HOME}.list.cells[${qa.homeCell('elwynn')}].medals[1].medal.earned == true and not ${HOME}.list.cells[${qa.homeCell('elwynn')}].medals[1].icon:IsDesaturated()`) === true, 'the Cleared medal is bright on the Elwynn card');
+  qa.check(/Earned\./.test(qa.tipOf(`${HOME}.list.cells[${qa.homeCell('elwynn')}].medals[1]`)), 'and its tooltip says Earned');
+  qa.check(new RegExp(`Medals: \\d of ${medalTotal} earned`).test(qa.tipOf(`${HOME}.list.cells[${qa.homeCell('elwynn')}]`)), 'the card tooltip counts the medals');
   qa.unhover();
 
   // --- The run that completes the contract (progress set one short).
@@ -1079,7 +1084,7 @@ function checkHintClear(qa, where) {
   if (!qa.check(!!hint, `${where}: a hint is showing`)) return;
   for (let i = 1; i <= 3; i++) {
     // The hint may sit over a model (it is only art) but never over a label, bar or plate.
-    for (const part of ['name', 'badge', 'hp', 'intentText', 'shieldPlate', 'absorbPlate']) {
+    for (const part of ['name', 'badge', 'hp', 'intentText', 'shieldPlate', 'absorbPlate', 'phasePlate']) {
       const r = rectOf(qa, `${BS}.slots[${i}].${part}`);
       qa.check(!overlaps(hint, r), `${where}: the hint does not cover enemy ${i}'s ${part}`);
     }
@@ -1397,13 +1402,13 @@ scenario('supplies', 'Revision 3 shell on the real core: Supplies shop (buy, bri
   qa.check(/Click to see which dungeon/.test(qa.tipOf(`${HOME}.next`)), `the Next line's tooltip says what a click does (${qa.tip()})`);
   qa.clickRegion(`${HOME}.next`, 'the Next line');
   qa.check(qa.lua1(`return ${HOME}.highlight`) === 'elwynn', 'clicking a dungeon goal marks that dungeon\'s card');
-  qa.check(qa.lua1(`local r, g, b = ${HOME}.list.cells[1]:GetBackdropBorderColor(); return r > 0.9 and g > 0.7`) === true, 'the Elwynn card has the bright border');
+  qa.check(qa.lua1(`local r, g, b = ${HOME}.list.cells[${qa.homeCell('elwynn')}]:GetBackdropBorderColor(); return r > 0.9 and g > 0.7`) === true, 'the Elwynn card has the bright border');
   qa.check(plain(qa.lua1(`return ${HOME}.message.text:GetText()`)) === text, 'and the message line repeats the goal');
   checkHomeLayout(qa, 'new save');
   qa.checkIdle('home after the card flash', 7000);
   qa.check(qa.lua1(`return ${HOME}.supplyButton:IsVisible() and ${HOME}.wells[1]:IsVisible() and ${HOME}.wells[2]:IsVisible()`) === true, 'the Supplies button and two supply slots are in the header row');
   qa.check(/Empty supply slot/.test(qa.tipOf(`${HOME}.wells[1]`)) && /Costs no turn/.test(qa.tip()), `an empty slot explains itself (${qa.tip()})`);
-  qa.check(/Bringing no supplies/.test(qa.tipOf(`${HOME}.list.cells[1].start`)), `the Start tooltip says no supplies are packed (${qa.tip()})`);
+  qa.check(/Bringing no supplies/.test(qa.tipOf(`${HOME}.list.cells[${qa.homeCell('elwynn')}].start`)), `the Start tooltip says no supplies are packed (${qa.tip()})`);
   qa.unhover();
   qa.mustClickText('Supplies');
   qa.advance(100);
@@ -1470,7 +1475,7 @@ scenario('supplies', 'Revision 3 shell on the real core: Supplies shop (buy, bri
   qa.check(qa.lua1(`return ${HOME}.wells[1].icon:IsVisible() and ${HOME}.wells[2].icon:IsVisible()`) === true, 'both header slots show a supply');
   tip = qa.tipOf(`${HOME}.wells[1]`);
   qa.check(/^Frost Oil/.test(tip) && /Delay all enemies by 1 turn/.test(tip) && /Costs no turn/.test(tip) && /Packed for your next run/.test(tip), `a packed slot's tooltip (${tip})`);
-  qa.check(/Bringing: Frost Oil, Minor Healing Potion\./.test(qa.tipOf(`${HOME}.list.cells[1].start`)), `the Start tooltip names what comes along (${qa.tip()})`);
+  qa.check(/Bringing: Frost Oil, Minor Healing Potion\./.test(qa.tipOf(`${HOME}.list.cells[${qa.homeCell('elwynn')}].start`)), `the Start tooltip names what comes along (${qa.tip()})`);
   qa.unhover();
   // Esc with the shop open closes the window; it is gone on reopen.
   qa.mustClickText('Supplies');
@@ -1564,7 +1569,7 @@ scenario('supplies', 'Revision 3 shell on the real core: Supplies shop (buy, bri
   toHome(qa);
   qa.check(/^Frost Oil/.test(qa.tipOf(`${HOME}.wells[1]`)) && /Out of stock/.test(qa.tip()), `the header slot says its supply is out of stock (${qa.tip()})`);
   qa.check(qa.lua1(`return ${HOME}.wells[1].icon:IsDesaturated()`) === true, 'and shows it greyed');
-  qa.check(/Bringing: Minor Healing Potion\./.test(qa.tipOf(`${HOME}.list.cells[1].start`)), `the Start tooltip names only what the bag holds (${qa.tip()})`);
+  qa.check(/Bringing: Minor Healing Potion\./.test(qa.tipOf(`${HOME}.list.cells[${qa.homeCell('elwynn')}].start`)), `the Start tooltip names only what the bag holds (${qa.tip()})`);
   qa.unhover();
   qa.mustClickText('Supplies');
   qa.check(qa.lua1(`return ${HOME}.shop.slots[1].sub:GetText()`) === 'Out: click to clear', 'the shop slot reads "Out: click to clear"');
@@ -1736,12 +1741,12 @@ scenario('supplies', 'Revision 3 shell on the real core: Supplies shop (buy, bri
   checkHomeLayout(qa, 'home with a helper');
 
   // --- Dungeon cards: a cleared dungeon's card says its next medal in words; the tooltip lists all three.
-  const elwynnState = plain(qa.lua1(`return ${HOME}.list.cells[1].state:GetText()`));
+  const elwynnState = plain(qa.lua1(`return ${HOME}.list.cells[${qa.homeCell('elwynn')}].state:GetText()`));
   const nextMedal = qa.lua1('for _, m in ipairs(PP_NS.Game.dungeonMedals(PuzzlesPeonsDB, "elwynn")) do if not m.earned then return m.name end end return nil');
   if (nextMedal) qa.check(elwynnState.startsWith(`${nextMedal}: `), `the Elwynn card names its next medal's goal ("${elwynnState}")`);
   else qa.check(/^Cleared \d+ time/.test(elwynnState), `with every medal earned the card shows the clears ("${elwynnState}")`);
-  qa.check(qa.lua1(`local s = ${HOME}.list.cells[1].state; return s:GetStringWidth() <= s:GetWidth() + 0.5`) === true, 'and the line fits beside the Start button');
-  tip = qa.tipOf(`${HOME}.list.cells[1]`);
+  qa.check(qa.lua1(`local s = ${HOME}.list.cells[${qa.homeCell('elwynn')}].state; return s:GetStringWidth() <= s:GetWidth() + 0.5`) === true, 'and the line fits beside the Start button');
+  tip = qa.tipOf(`${HOME}.list.cells[${qa.homeCell('elwynn')}]`);
   // Three medals, plus the Heroic medal on a core with Revision 4.
   const medalTotal = qa.lua1('return #PP_NS.Game.dungeonMedals(PuzzlesPeonsDB, "elwynn")');
   qa.check(new RegExp(`Medals: \\d of ${medalTotal} earned`).test(tip) && (tip.match(/(Earned|To earn): /g) || []).length === medalTotal && /Cleared \d+ time/.test(tip), `the card tooltip lists the ${medalTotal} medals and the clears (${tip})`);
@@ -1944,7 +1949,7 @@ scenario('norev3', 'a core WITHOUT Revision 3 (functions and fields removed in m
   qa.check(qa.lua1(`local f = ${HOME}; return not f.supplyButton:IsShown() and not f.wells[1]:IsShown() and not f.wells[2]:IsShown()`) === true, 'no Supplies button or slots without Game.buySupply');
   qa.check(qa.lua1(`return ${HOME}.next:IsShown()`) === false && qa.containing('Next: ').length === 0, 'no Next line without Game.nextGoal');
   qa.check(qa.containing('Pick a dungeon to start a run').length === 1, 'the "pick a dungeon" paragraph is back in its place');
-  qa.check(!/Bringing/.test(qa.tipOf(`${HOME}.list.cells[1].start`)), 'the Start tooltip says nothing about supplies');
+  qa.check(!/Bringing/.test(qa.tipOf(`${HOME}.list.cells[${qa.homeCell('elwynn')}].start`)), 'the Start tooltip says nothing about supplies');
   checkHomeLayout(qa, 'home without Revision 3');
   qa.hoverSweep();
   // Team with a helper that reaches only itself: the shell works the wording out from the skill's own filters.
@@ -1980,7 +1985,8 @@ scenario('norev3', 'a core WITHOUT Revision 3 (functions and fields removed in m
 });
 
 // --- Revision 4: Heroic dungeons --------------------------------------------------------------------------------
-const homeCell = (qa, key) => qa.lua1(`for i, row in ipairs(${HOME}.list.cells) do if row:IsVisible() and row.key == "${key}" then return i end end return nil`);
+// The list shows three cards at a time: qa.homeCell wheels it until the card is on screen.
+const homeCell = (qa, key) => qa.homeCell(key);
 const blightOn = (qa) => qa.lua1('local r = PuzzlesPeonsDB.run; if not r then return 0 end local n = 0 for i = 1, 30 do if r.board.cells[i] == "blight" then n = n + 1 end end return n');
 // A card's name row, measured: the name ends before the switch, the switch before the first medal, and
 // the last medal inside the card.
@@ -2043,7 +2049,7 @@ scenario('heroic', 'Revision 4 on the real core: Heroic locked (tooltip only) ->
   qa.check(/Heroic unlocks with the Cleared medal\./.test(qa.tipOf(e)), `the card's tooltip says "Heroic unlocks with the Cleared medal." (${qa.tip().slice(-160)})`);
   qa.check(/Win the Heroic version\..*Heroic unlocks with the Cleared medal\./.test(qa.tipOf(`${e}.medals[4]`)), `so does the Heroic medal's tooltip (${qa.tip()})`);
   qa.unhover();
-  for (const k of ['elwynn', 'westfall', 'deadmines']) checkNameRow(qa, k, 'locked');
+  for (const k of ['shadowfang', 'elwynn', 'westfall', 'deadmines']) checkNameRow(qa, k, 'locked');
   checkHomeLayout(qa, 'home, Heroic locked');
   qa.check(qa.lua1(`local D = PP_NS.UI.Data; local run, why = D.startRun("elwynn", true)
     return run == nil and PuzzlesPeonsDB.run == nil and D.reason(why)`) === 'Heroic is still locked. Earn this dungeon\'s Cleared medal first.',
@@ -2068,7 +2074,7 @@ scenario('heroic', 'Revision 4 on the real core: Heroic locked (tooltip only) ->
   qa.check(qa.lua1(`return ${e}.mode:IsShown()`) === true, 'the Elwynn card has the Normal/Heroic switch now');
   qa.check(qa.lua1(`return ${HOME}.list.cells[${homeCell(qa, 'westfall')}].mode:IsShown()`) === false, 'Westfall (no Cleared medal) has none');
   qa.check(qa.lua1(`return ${e}.face == nil and ${e}.dropLabel:IsShown() and ${e}.state:IsShown() and not ${e}.modText:IsShown()`) === true, 'the card opens on its normal face');
-  for (const k of ['elwynn', 'westfall', 'deadmines']) checkNameRow(qa, k, 'Heroic open');
+  for (const k of ['shadowfang', 'elwynn', 'westfall', 'deadmines']) checkNameRow(qa, k, 'Heroic open');   // Shadowfang first: reaching it scrolls the list, the others scroll it back
   qa.check(qa.tipOf(`${e}.mode.halves[1]`).startsWith('Normal'), `the Normal half has a tooltip (${qa.tip()})`);
   qa.check(qa.tipOf(`${e}.mode.halves[2]`).startsWith(`Heroic: ${elwynnName} | ${elwynnText}`), `the Heroic half names the modifier and what it does (${qa.tip()})`);
   qa.check(new RegExp(`Heroic is open: ${elwynnName}`).test(qa.tipOf(e)), 'the normal face\'s tooltip says Heroic is open');
@@ -2327,6 +2333,342 @@ scenario('noheroic', 'a core WITHOUT Revision 4 (Game.heroicUnlocked, Describe.m
   qa.leaveResults('Continue');
   qa.check(qa.screen() === 'home', 'back on Home');
   qa.harvest('no Revision 4 core');
+});
+
+// --- Revision 5: Shadowfang Keep --------------------------------------------------------------------------------
+// The "N more" tabs on the dungeon list's edges must not cover a card's name, lines or buttons.
+function checkTabsClear(qa, where) {
+  for (const t of [1, 2]) {
+    const tab = rectOf(qa, `${HOME}.list.more[${t}]`);
+    if (!tab) continue;
+    for (let i = 1; i <= 3; i++) {
+      for (const part of ['name', 'info', 'state', 'start', 'mode', 'modText']) {
+        qa.check(!overlaps(tab, rectOf(qa, `${HOME}.list.cells[${i}].${part}`)), `${where}: tab ${t} does not cover card ${i}'s ${part}`);
+      }
+    }
+    qa.check(!overlaps(tab, rectOf(qa, `${HOME}.contract.title`)) && !overlaps(tab, rectOf(qa, `${HOME}.header`)), `${where}: tab ${t} stays clear of the texts around the list`);
+  }
+}
+
+scenario('shadowfang', 'Revision 5 on the real core: Home with four dungeons (wheel, "N more" tabs, the locked card and its unlock rule, where the list opens) -> Shadowfang Keep through the real UI with an evolved leader and a helper (the curse, the veil and its tagged heal, Shadow Port: plate, ghost, no target marks, click clears, refused skill, attacks pass by) -> Blood Moon (Heroic face, header, hint, enrage marks)', (ctx) => {
+  const qa = ctx.make({ seed: 909 });
+  qa.chooseStarter('kobold');
+  if (!qa.check(qa.lua1('return PP_NS.Dungeons.shadowfang ~= nil and PP_NS.Combat.targetable ~= nil and PP_NS.Combat.healOrbMult ~= nil') === true,
+    'the core has Shadowfang Keep (Revision 5)')) return;
+  const pres = (k) => qa.coverage().pres[k] || 0;
+  const L = `${HOME}.list`;
+  const onScreen = (key) => qa.lua1(`for _, c in ipairs(${L}.cells) do if c:IsVisible() and c.key == "${key}" then return true end end return false`) === true;
+  // An evolved leader (the Candlekeeper) and a helper (Hogger, whose Savage Rend only hits), at their level caps.
+  // Shadowfang starts locked, as on a save that has not cleared the Deadmines.
+  setupTeam(qa, ['kobold_candlekeeper', 'kobold_tunneler', 'riverpaw_mystic', 'kobold_laborer', 'hogger'], 20,
+    'PP_PROBE.setLevels(99); p.dungeons.shadowfang = nil; p.dungeons.deadmines.clears = 0');
+
+  // --- Home: four dungeons, three cards on screen.
+  toHome(qa);
+  qa.check(qa.lua1(`return #${L}.items`) === 4 && qa.lua1(`local n = 0 for _, c in ipairs(${L}.cells) do if c:IsVisible() then n = n + 1 end end return n`) === 3,
+    'the list holds four dungeons and shows three cards');
+  qa.check(qa.lua1(`return ${L}.offset`) === 0 && onScreen('elwynn') && !onScreen('shadowfang'), 'with Shadowfang locked the list opens at the top');
+  qa.check(qa.lua1(`return ${L}.more[2]:IsVisible() and ${L}.more[2].label:GetText()`) === '1 more' && qa.lua1(`return ${L}.more[1]:IsVisible()`) === false,
+    'a "1 more" tab sits on the bottom edge, none on the top');
+  qa.check(qa.lua1(`return ${L}.track:IsVisible()`) === true, 'the scroll rail shows');
+  let tip = qa.tipOf(`${L}.more[2]`);
+  qa.check(/^More dungeons below \| Shadowfang Keep: locked\. Clear The Deadmines first\./.test(tip), `the tab's tooltip names the hidden dungeon and its lock (${tip})`);
+  qa.unhover();
+  checkTabsClear(qa, 'list at the top');
+  checkHomeLayout(qa, 'home, four dungeons');
+  // One notch of the wheel: the locked card, with its unlock rule and a dead Start button.
+  qa.wheel(L, -1); qa.unhover();
+  qa.check(qa.lua1(`return ${L}.offset`) === 1 && onScreen('shadowfang') && !onScreen('elwynn'), 'one wheel notch brings Shadowfang Keep on screen');
+  qa.check(qa.lua1(`return ${L}.more[1]:IsVisible() and ${L}.more[1].label:GetText()`) === '1 more' && qa.lua1(`return ${L}.more[2]:IsVisible()`) === false,
+    'the tab moves to the top edge');
+  checkTabsClear(qa, 'list scrolled');
+  let sf = `${L}.cells[${homeCell(qa, 'shadowfang')}]`;
+  qa.check(plain(qa.lua1(`return ${sf}.state:GetText()`)) === 'Locked: clear The Deadmines first', `the locked card says how it unlocks (${plain(qa.lua1(`return ${sf}.state:GetText()`))})`);
+  qa.check(qa.lua1(`return ${sf}.start.label:GetText()`) === 'Locked' && qa.lua1(`return ${sf}.start:IsOn()`) === false, 'its button reads Locked and is off');
+  qa.clickRegion(`${sf}.start`, 'the Locked button');
+  qa.check(!qa.runExists() && qa.screen() === 'home', 'a click on it starts nothing');
+  const startL = rectOf(qa, `${sf}.start`).l;
+  qa.check(qa.lua1(`local n = 0 for _, d in ipairs(${sf}.drops) do if d.text:IsVisible() then n = n + 1 end end return n`) === 3 && qa.lua1(`return ${sf}.dropMore:IsVisible() and ${sf}.dropMore:GetText()`) === '+1',
+    'four recruits show as three and "+1"');
+  for (let i = 1; i <= 3; i++) qa.check(rectOf(qa, `${sf}.drops[${i}].text`).r <= startL + 0.5, `drop ${i} ends before the button`);
+  qa.check(rectOf(qa, `${sf}.dropMore`).r <= startL + 0.5, 'and so does the "+1"');
+  checkNameRow(qa, 'shadowfang', 'locked Shadowfang');
+  tip = qa.tipOf(sf);
+  qa.check(/^Shadowfang Keep \|/.test(tip) && /6 floors, ending in a boss\./.test(tip), `the locked card still has its tooltip (${tip.slice(0, 120)})`);
+  qa.unhover();
+  qa.clickRegion(`${L}.more[1]`, 'the top tab'); qa.unhover();
+  qa.check(qa.lua1(`return ${L}.offset`) === 0, 'a click on the top tab scrolls back up');
+  qa.hoverSweep();
+
+  // --- Shadowfang opens (state set-up, as a Deadmines clear does): the list opens on it, then stays put.
+  qa.lua1('local p = PuzzlesPeonsDB.profile; p.dungeons.deadmines.clears = 1; p.dungeons.shadowfang = { unlocked = true, clears = 0 }; return 1');
+  toHome(qa);
+  qa.check(onScreen('shadowfang'), 'once Shadowfang is open, Home opens with its card on screen');
+  qa.wheel(L, 1); qa.unhover();
+  qa.mustClickText('Team'); qa.advance(200);
+  toHome(qa);
+  qa.check(qa.lua1(`return ${L}.offset`) === 0, 'after that the list stays where the player left it');
+  sf = `${L}.cells[${homeCell(qa, 'shadowfang')}]`;
+  tip = qa.tipOf(sf);
+  qa.check(/Curse of the Worgen turns Heal orbs to Shadow/.test(tip) && /Recommended level 18\./.test(tip), `the card's tooltip has the dungeon's rule and level (${tip.slice(0, 200)})`);
+  qa.check(/First clear trophy: Arugal's Gnarled Staff\. \|/.test(tip), 'it names the trophy without promising an evolution (no creature evolves with it yet)');
+  qa.check(qa.lua1('local D = PP_NS.UI.Data; return D.itemEvolves("vancleef_bandana") == true and D.itemEvolves("arugal_staff") == false') === true,
+    'a trophy that does evolve a leader (the Bandana) is still told apart');
+  qa.check(/Curse of the Worgen turns Heal orbs to Shadow/.test(qa.tipOf(`${sf}.start`)), 'the Start tooltip repeats the rule');
+  qa.unhover();
+  qa.check(qa.lua1(`return ${sf}.icon:GetTexture() ~= nil and ${sf}.icon:GetTexture() ~= ""`) === true, 'the card has an icon');
+  checkNameRow(qa, 'shadowfang', 'Shadowfang open');
+
+  // --- The run, through the real UI.
+  if (!qa.startDungeon('shadowfang')) return;
+  qa.check(teamShape(qa) === '5:kobold_candlekeeper,kobold_tunneler,riverpaw_mystic,kobold_laborer,hogger*', `evolved leader and helper in the run (${teamShape(qa)})`);
+  qa.check(qa.lua1(`local r, g, b = ${BS}.stageBg:GetVertexColor(); return string.format("%.2f,%.2f,%.2f", r, g, b)`) === '0.36,0.48,0.62', 'the stage has the Shadowfang tint');
+  qa.check(plain(qa.lua1(`return ${BS}.zoneText:GetText()`)) === 'Shadowfang Keep', 'the header names the dungeon');
+  const state = () => {
+    const s = qa.lua1(`local run = PuzzlesPeonsDB.run; if not run then return "0|0|0|0|0" end
+      local ph, cv, vs = 0, 0, 0
+      for i, e in ipairs(run.enemies) do
+        if not e.dead and e.status and e.status.phased then ph = i end
+        if not e.dead and e.intent and e.intent.action == "convert" then cv = i end
+        if not e.dead and e.intent and e.intent.action == "veil" and e.cd <= 1 then vs = i end
+      end
+      return run.floor .. "|" .. ph .. "|" .. cv .. "|" .. (run.status.veil and run.status.veil.turns or 0) .. "|" .. ((run.hp * 2 > run.maxHp) and 1 or 0) .. "|" .. vs`);
+    const [floor, phased, curse, veil, healthy, veilSoon] = s.split('|').map(Number);
+    return { floor, phased, curse, veil, healthy, veilSoon };
+  };
+  // Makes a move and watches its presentation: true when `cond` (a Lua expression) held while it was still playing,
+  // which is what the event log put on screen (the sync after the presentation would show it regardless).
+  const moveAndWatch = (cells, cond) => {
+    qa.drag(cells);
+    let held = false;
+    for (let t = 0; t < 12000 && qa.battleBusy(); t += 50) {
+      qa.advance(50);
+      if (qa.lua1(`return ${BS}.busy == true and (${cond})`) === true) held = true;
+    }
+    qa.settle();
+    return held;
+  };
+  const viewHeal = () => qa.lua1(`local c = ${BS}.view:GetCells(); local n = 0 for i = 1, 30 do if c[i] == "heal" then n = n + 1 end end return n`);
+  const seen = { curseIntent: false, curse: false, veilCast: false, veil: false, targeted: false, port: false, portCast: null };
+  const r = qa.playRun({
+    stats: ctx.stats, maxMoves: 200,
+    onTurn: () => {
+      const s = state();
+      // The curse: its intent line and hint, then (weak moves while the team is healthy) the board when it lands.
+      if (s.curse && !seen.curseIntent) {
+        seen.curseIntent = true;
+        const slot = `${BS}.slots[${s.curse}]`;
+        const line = qa.lua1(`return ${slot}.intentText:GetText()`);
+        qa.check(/^Curse of the Worgen: (every Heal orb turns Shadow|Heal to Shadow)$/.test(line), `the curse's intent line says what it does (${line})`);
+        qa.check(wholeText(qa, `${slot}.intentText`), 'and fits its two rows');
+        qa.check(/Curse of the Worgen: every Heal orb turns Shadow/.test(qa.tipOf(slot)), 'the enemy tooltip has the whole sentence');
+        qa.unhover();
+        if (qa.check(qa.lua1(`return ${BS}.hintKey`) === 'curse', `the one-time curse hint shows (${qa.lua1(`return ${BS}.hintKey`)})`)) checkHintClear(qa, 'curse hint');
+      }
+      if (s.curse && !seen.curse && s.healthy) {
+        const before = pres('enemyAction:convert');
+        qa.drag(qa.plan({ weak: true })); qa.settle();
+        if (pres('enemyAction:convert') > before) {
+          seen.curse = true;
+          qa.check(viewHeal() === 0 && viewBoard(qa) === modelBoard(qa), `after the curse no Heal orb is left on the board (${viewHeal()})`);
+        }
+        return 'moved';
+      }
+      // The move the veil is cast on: the chip comes from the enemyAction event, while the log still plays.
+      if (s.veilSoon && !s.veil && !seen.veilCast) {
+        seen.veilCast = true;
+        const line = qa.lua1(`return ${BS}.slots[${s.veilSoon}].intentText:GetText()`);
+        qa.check(/^Veil of Shadow: (Heal orbs heal 50% less, 2 turns|Heal -50%)$/.test(line) && wholeText(qa, `${BS}.slots[${s.veilSoon}].intentText`), `the veil's intent line fits its two rows (${line})`);
+        const early = moveAndWatch(qa.plan(), `(function() for _, c in ipairs(${BS}.debuffChips.chips) do if c:IsVisible() and c.text:GetText() == "Veiled 2" then return true end end return false end)()`);
+        qa.check(early, 'the Veiled chip appears as the veil is cast, before the presentation ends');
+        return 'moved';
+      }
+      // The veil: chip, tooltip, hint, and a Heal match (orbs placed by state set-up) whose number is tagged.
+      if (s.veil && !seen.veil) {
+        seen.veil = true;
+        qa.check(qa.exact(`Veiled ${s.veil}`).length === 1, `the team HP bar has a "Veiled ${s.veil}" chip`);
+        qa.check(/Veiled: Heal orbs heal 50% less/.test(qa.tipOf(`${BS}.hp`)), `the team tooltip explains it (${qa.tip()})`);
+        qa.unhover();
+        if (qa.check(qa.lua1(`return ${BS}.hintKey`) === 'veil', `the one-time veil hint shows (${qa.lua1(`return ${BS}.hintKey`)})`)) checkHintClear(qa, 'veil hint');
+        qa.lua1(`local run = PuzzlesPeonsDB.run; run.hp = math.floor(run.maxHp * 0.6)
+          run.board.cells[25], run.board.cells[26], run.board.cells[27] = "heal", "heal", "heal"
+          PP_NS.Screens.battle._sync(false); return 1`);
+        const heals = pres('heal');
+        qa.drag([1, 2]);
+        let tagged = false;
+        for (let t = 0; t < 12000 && qa.battleBusy(); t += 50) { qa.advance(50); if (qa.containing('VEILED -50%').length) tagged = true; }
+        qa.settle();
+        qa.check(pres('heal') > heals && tagged, 'a Heal match under the veil shows its number tagged "VEILED -50%"');
+        return 'moved';
+      }
+      // Shadow Port: Arugal (the middle enemy) is targeted first, then the team waits for him to port.
+      if (s.floor === 6 && !seen.port) {
+        const A = `${BS}.slots[2]`;
+        if (!s.phased) {
+          // Until he ports the team fights his voidwalkers (so he lives to cast it). On the move he ports, he
+          // is the target: the port lands at the end of that move.
+          const [porting, adds, target] = qa.lua1(`local run = PuzzlesPeonsDB.run; local e = run.enemies[2]; local adds = 0
+            for i, x in ipairs(run.enemies) do if i ~= 2 and not x.dead then adds = i end end
+            return ((e.intent and e.intent.action == "phase" and e.cd <= 1) and 1 or 0) .. "|" .. adds .. "|" .. tostring(run.target)`).split('|');
+          if (porting === '1') {
+            seen.targeted = true;
+            qa.check(qa.lua1('return PuzzlesPeonsDB.run.enemies[2].key') === 'archmage_arugal', 'Arugal stands between his voidwalkers');
+            qa.check(/^Shadow Port: (can't be hit, 1 turn|out of reach)$/.test(qa.lua1(`return ${A}.intentText:GetText()`)) && wholeText(qa, `${A}.intentText`),
+              `the Shadow Port intent line fits its two rows (${qa.lua1(`return ${A}.intentText:GetText()`)})`);
+            if (target !== '2') qa.clickRegion(A, 'Arugal');
+            qa.check(qa.lua1('return PuzzlesPeonsDB.run.target') === 2 && qa.lua1(`return ${A}.targetRing:IsVisible() and ${A}.targetMark:IsVisible()`) === true, 'Arugal is targeted and marked');
+          } else if (adds !== '0' && target === '2') {
+            qa.clickRegion(`${BS}.slots[${adds}]`, 'a voidwalker');
+          }
+          qa.useReadyActives(ctx.stats);
+          if (!qa.runExists() || state().floor !== 6) return 'moved';
+          // With the voidwalkers gone, weak moves keep him alive until the port.
+          const cells = qa.plan({ weak: adds === '0' && porting !== '1' && s.healthy === 1 });
+          if (porting === '1') {
+            // The plate and the ghost come from the enemyAction event, while the log still plays.
+            seen.portCast = moveAndWatch(cells, `${A}.phasePlate:IsVisible() and ${A}.model.portrait:GetAlpha() < 0.5`);
+          } else {
+            qa.drag(cells); qa.settle();
+          }
+          return 'moved';
+        }
+        qa.check(seen.targeted, 'Arugal was targeted on the move he ported');
+        qa.check(qa.lua1('return PuzzlesPeonsDB.run.target') === 2, 'the core keeps him as the chosen target while he is away');
+        seen.port = true;
+        qa.check(s.phased === 2, `Arugal is the one out of reach (enemy ${s.phased})`);
+        qa.check(qa.lua1(`local p = ${A}.phasePlate; return p:IsVisible() and p.line1:GetText() .. "|" .. p.line2:GetText()`) === 'Out of reach|for 1 turn', 'his plate reads "Out of reach / for 1 turn"');
+        qa.check(seen.portCast === true, 'the plate and the ghost appeared as the port was cast, before the presentation ended');
+        qa.check(qa.lua1(`return ${A}.ghostShown == true and ${A}.model.portrait:GetAlpha() < 0.5`) === true, `his model is ghosted (alpha ${qa.lua1(`return ${A}.model.portrait:GetAlpha()`)})`);
+        qa.check(qa.lua1(`return ${A}.targetRing:IsVisible() or ${A}.targetMark:IsVisible()`) === false, 'he shows no target ring or mark');
+        qa.check(qa.lua1(`return ${A}.badge:IsVisible() and ${A}.intentText:IsVisible() and ${A}.hp:IsVisible()`) === true, 'his countdown, intent and HP bar stay');
+        if (qa.check(qa.lua1(`return ${BS}.hintKey`) === 'phased', `the one-time Shadow Port hint shows (${qa.lua1(`return ${BS}.hintKey`)})`)) checkHintClear(qa, 'Shadow Port hint');
+        const t = qa.tipOf(A);
+        qa.check(/Out of reach: can't be hit \(1 turn\)/.test(t) && /It can't be targeted until it comes back\./.test(t), `his tooltip says so (${t})`);
+        qa.unhover();
+        // A click on him clears the target and says why.
+        qa.clickRegion(A, 'Arugal, out of reach');
+        qa.check(qa.lua1('return PuzzlesPeonsDB.run.target') == null && qa.lua1(`return ${BS}.vm.target`) == null, 'a click on him clears the target');
+        qa.check(qa.exact('Out of reach').length === 2, 'and "Out of reach" floats over him');
+        qa.advance(1500);
+        qa.clickRegion(A, 'Arugal again');
+        qa.check(qa.lua1('return PuzzlesPeonsDB.run.target') == null && qa.lua1(`return ${BS}.vm.target`) == null
+          && qa.lua1(`return ${A}.targetRing:IsVisible() or ${A}.targetMark:IsVisible()`) === false, 'a second click does not target him either');
+        qa.advance(1500);
+        // Every living enemy out of reach (state set-up): a skill that only hits is refused and stays READY.
+        qa.lua1(`local run = PuzzlesPeonsDB.run; PP_KEEP = {}
+          for i, e in ipairs(run.enemies) do
+            if PP_NS.Combat.targetable(e) then PP_KEEP[#PP_KEEP + 1] = i; e.status = e.status or {}; e.status.phased = { turns = 1 } end
+          end
+          for _, m in ipairs(run.team) do if m.active == "savage_rend" then m.cd = 0; m.bound = 0 end end
+          PP_NS.Screens.battle._sync(false); return 1`);
+        const refused = qa.refusedActives();
+        if (qa.check(refused.length === 1 && qa.lua1(`return PuzzlesPeonsDB.run.team[${refused[0]}].active`) === 'savage_rend', `Savage Rend is the one skill the core would refuse (${refused})`)) {
+          const used = qa.lua1('return PP_PROBE.actives');
+          qa.clickRegion(`${BS}.cards[${refused[0]}]`, 'the Savage Rend card');
+          qa.check(qa.lua1('return PP_PROBE.actives') === used && qa.lua1(`return PuzzlesPeonsDB.run.team[${refused[0]}].cd`) === 0, 'the click spends nothing: the skill is still ready');
+          qa.check(qa.exact('No enemy can be hit right now.').length === 1, 'and the reason shows over the card');
+          qa.check(qa.lua1(`return ${BS}.cards[${refused[0]}].ready:IsVisible()`) === true, 'which still says READY');
+          qa.advance(2000);
+        }
+        qa.lua1(`local run = PuzzlesPeonsDB.run
+          for _, i in ipairs(PP_KEEP) do run.enemies[i].status.phased = nil end
+          for _, m in ipairs(run.team) do if m.active == "savage_rend" then m.cd = 3 end end
+          run.board.cells[28], run.board.cells[29], run.board.cells[30] = "fire", "fire", "fire"
+          PP_KEEP = nil; PP_NS.Screens.battle._sync(false); return 1`);
+        // A move with a Fire match (orbs placed by state set-up): the attacks pass him by, then he is back.
+        const hp = qa.lua1('return PuzzlesPeonsDB.run.enemies[2].hp');
+        const ticks = pres('statusTick:phased');
+        qa.drag([1, 2]);
+        let cue = false;
+        for (let t2 = 0; t2 < 12000 && qa.battleBusy(); t2 += 50) {
+          qa.advance(50);
+          if (qa.lua1(`local rs = ${BS}.ruleShown; return rs ~= nil and rs.p2 == true`) === true) cue = true;
+        }
+        qa.settle();
+        qa.check(cue, 'the move shows "Out of reach" over him as the attacks fly past');
+        if (qa.runExists()) {
+          qa.check(qa.lua1('return PuzzlesPeonsDB.run.enemies[2].hp') >= hp, 'no attack touched him');
+          qa.check(pres('statusTick:phased') > ticks, 'his return was presented');
+          qa.check(qa.lua1(`return ${A}.phasePlate:IsVisible()`) === false && qa.lua1(`return ${A}.ghostShown == false and ${A}.model.portrait:GetAlpha() > 0.99`) === true, 'after that move the plate is gone and the model is solid again');
+        }
+        return 'moved';
+      }
+      return null;
+    },
+  });
+  ctx.info.push(`Shadowfang ${r.result} in ${r.moves} moves`);
+  qa.check(seen.curse, 'the curse landed during the run');
+  qa.check(seen.veil, 'the veil landed during the run');
+  qa.check(seen.port, 'Arugal used Shadow Port during the run');
+  qa.check(r.result === 'victory', `Shadowfang Keep won (got ${r.result})`);
+  // A first clear: trophy, the boss recruit and the Cleared medal all on one results screen.
+  if (qa.screen() === 'results') {
+    qa.lua1(`${RES}.timeline:Finish(); return 1`);
+    checkResultsFit(qa, 'Shadowfang first clear');
+    if (r.result === 'victory') qa.check(qa.containing("Arugal's Gnarled Staff").length >= 1, 'the results name the trophy');
+  }
+  qa.leaveResults('Continue', { watch: true });
+
+  // --- Blood Moon: the Cleared medal opened the Heroic version.
+  if (r.result !== 'victory') return;
+  toHome(qa);
+  sf = `${L}.cells[${homeCell(qa, 'shadowfang')}]`;
+  if (!qa.check(qa.lua1(`return ${sf}.mode:IsShown()`) === true, 'the Shadowfang card has the Normal/Heroic switch after the clear')) return;
+  const [moonName, moonText] = qa.lua1('local m = PP_NS.Dungeons.shadowfang.heroic.modifier; return m.name .. "|" .. m.text').split('|');
+  qa.clickRegion(`${sf}.mode.halves[2]`, 'the Heroic half'); qa.advance(100); qa.unhover();
+  qa.check(qa.lua1(`return ${sf}.face ~= nil`) === true && plain(qa.lua1(`return ${sf}.info:GetText()`)).startsWith(moonName), `the Heroic face leads with "${moonName}"`);
+  qa.check(qa.lua1(`return ${sf}.info:GetStringWidth() <= 304.5`) === true, 'its info row fits');
+  qa.check(wholeText(qa, `${sf}.modText`) && moonText.startsWith(qa.lua1(`return ${sf}.modText:GetText()`)), `the modifier's text is whole (${qa.lua1(`return ${sf}.modText:GetText()`)})`);
+  checkNameRow(qa, 'shadowfang', 'Blood Moon face');
+  checkHomeLayout(qa, 'home, Blood Moon face');
+  checkTabsClear(qa, 'Blood Moon face');
+  qa.clickRegion(`${sf}.start`, 'Shadowfang Heroic Start');
+  qa.advance(1500);
+  if (!qa.check(qa.screen() === 'battle' && qa.lua1('local run = PuzzlesPeonsDB.run; return run ~= nil and run.heroic == true and run.dungeon == "shadowfang"') === true, 'the Blood Moon run started')) return;
+  qa.settle();
+  qa.check(plain(qa.lua1(`return ${BS}.zoneText:GetText()`)).endsWith(`Heroic: ${moonName}`), `the header shows "Heroic: ${moonName}" (${plain(qa.lua1(`return ${BS}.zoneText:GetText()`))})`);
+  checkHeader(qa, 'Blood Moon');
+  const moonHint = qa.lua1(`return ${BS}.hint:IsShown() and ${BS}.hint.text:GetText() or ""`);
+  qa.check(moonHint === `Heroic: ${moonName}. ${moonText}`, `the modifier gets its one-time hint (${moonHint})`);
+  qa.check(wholeText(qa, `${BS}.hint.text`) || qa.lua1(`return ${BS}.hint.text:IsTruncated()`) === false, 'and the hint is not cut short');
+  checkHintClear(qa, 'Blood Moon hint');
+  qa.check(new RegExp(moonText.slice(0, 40).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).test(qa.tipOf(`${BS}.modTip`)), `the header's tooltip explains it (${qa.tip().slice(0, 120)})`);
+  qa.unhover();
+  const living = qa.lua1('local n = 0 for _, e in ipairs(PuzzlesPeonsDB.run.enemies) do if not e.dead then n = n + 1 end end return n');
+  for (let i = 1; i <= living; i++) {
+    const at = qa.lua1(`local s = ${BS}.slots[${i}]; local m = s.enrageMark
+      if not (m and m:IsVisible()) then return "none" end
+      return string.format("%.0f", (m:GetLeft() + m:GetRight()) / 2 - s.hp:GetLeft())`);
+    qa.check(at === '90', `enemy ${i}'s HP bar is marked at three quarters (${at} of 120)`);
+    qa.check(/Blood Moon: enrages below 75% HP\./.test(qa.tipOf(`${BS}.slots[${i}]`)), `enemy ${i}'s tooltip names its enrage point`);
+  }
+  // An enemy that enrages by its own rule (state set-up: enemy 1 at half, as Nandos is) is not credited to the moon.
+  qa.lua1(`local e = PuzzlesPeonsDB.run.enemies[1]; PP_KEEP = e.thresholds; e.thresholds = { { below = 0.5, enrage = true } }
+    PP_NS.Screens.battle._sync(false); return 1`);
+  tip = qa.tipOf(`${BS}.slots[1]`);
+  qa.check(/\| Enrages below 50% HP\./.test(tip) && !/Blood Moon/.test(tip), `an enemy with its own enrage rule keeps it, and the moon is not named (${tip})`);
+  qa.check(qa.lua1(`local s = ${BS}.slots[1]; local m = s.enrageMark; return string.format("%.0f", (m:GetLeft() + m:GetRight()) / 2 - s.hp:GetLeft())`) === '60', 'and its mark sits at half');
+  qa.lua1('PuzzlesPeonsDB.run.enemies[1].thresholds = PP_KEEP; PP_KEEP = nil; PP_NS.Screens.battle._sync(false); return 1');
+  qa.unhover();
+  // Enemy 1 just above three quarters (state set-up), a Fire match and a real move: it enrages, its mark goes.
+  qa.lua1(`local run = PuzzlesPeonsDB.run; local e = run.enemies[1]; e.hp = math.floor(e.maxHp * 0.76)
+    for _, x in ipairs(run.enemies) do x.cd = 3 end
+    run.board.cells[28], run.board.cells[29], run.board.cells[30] = "fire", "fire", "fire"
+    PP_NS.Screens.battle._sync(false); return 1`);
+  qa.clickRegion(`${BS}.slots[1]`, 'enemy 1');
+  const enraged = pres('enemyStatus:enraged');
+  qa.drag([1, 2]); qa.settle();
+  if (qa.runExists() && qa.lua1('local e = PuzzlesPeonsDB.run.enemies[1]; return not e.dead and PuzzlesPeonsDB.run.floor == 1') === true) {
+    qa.check(pres('enemyStatus:enraged') > enraged && qa.lua1('return PuzzlesPeonsDB.run.enemies[1].status.enraged') === true, 'the hit took it under three quarters and it enraged');
+    qa.check(qa.lua1(`local m = ${BS}.slots[1].enrageMark; return m ~= nil and m:IsVisible()`) === false, 'its mark is gone');
+    qa.check(qa.exact('Enraged').length >= 1, 'and it has the Enraged chip');
+  } else {
+    qa.note('enemy 1 died to the enrage move: the mark and chip were not checked');
+  }
+  qa.hoverBattle();
+  abandonRun(qa);
+  qa.leaveResults('Continue');
+  qa.harvest('shadowfang');
 });
 
 // ---------------------------------------------------------------------------------------------------------------

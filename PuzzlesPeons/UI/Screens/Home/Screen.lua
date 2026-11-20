@@ -7,8 +7,6 @@ local UI = ns.UI
 local G = HU.G
 local LINE = HU.LINE
 local INNER = HU.INNER
-local ROW_H = HU.ROW_H
-local ROW_GAP = HU.ROW_GAP
 local LIST_H = HU.LIST_H
 local BANNER_H = HU.BANNER_H
 local TEAM_H = HU.TEAM_H
@@ -23,8 +21,8 @@ local MESSAGE_H = HU.MESSAGE_H
 local WELL = HU.WELL
 local fmtInt = ns.Util.fmtInt
 local fmt = HU.fmt
-local createRow = HU.createRow
-local updateRow = HU.updateRow
+local createList = HU.createList
+local focusList = HU.focusList
 local createContract = HU.createContract
 local updateContract = HU.updateContract
 local loadoutSlots = HU.loadoutSlots
@@ -83,11 +81,7 @@ local function create(parent)
     onClick = function() UI.Show("battle") end,
   })
 
-  f.list = W.ScrollList(f, {
-    width = INNER + G, height = LIST_H, rowHeight = ROW_H, gap = ROW_GAP, colWidth = INNER,
-    create = function(listParent) return createRow(listParent, f) end,
-    update = updateRow,
-  })
+  f.list = createList(f)
 
   f.contract = createContract(f)
 
@@ -416,6 +410,7 @@ local function show(f)
   local run = UI.Data.run()
   if run and run.heroic and run.key then f.heroicOn[run.key] = true end
   f:Refresh()
+  focusList(f)
 end
 
 local function hide(f)

@@ -111,7 +111,8 @@ local function rewardLines(def, key, face)
         lines[#lines + 1] = { "First clear bonus: " .. fmt(rw.firstClearXp) .. " XP, " .. fmt(rw.firstClearGold) .. " gold.", "good" }
       end
       if rw.trophy then
-        lines[#lines + 1] = { "First clear trophy: " .. D.itemName(rw.trophy) .. " (evolves a starter leader).", "gold" }
+        local use = D.itemEvolves(rw.trophy) and " (evolves a starter leader)." or "."
+        lines[#lines + 1] = { "First clear trophy: " .. D.itemName(rw.trophy) .. use, "gold" }
       end
     end
   end
@@ -395,8 +396,8 @@ local function updateDrops(row, key, locked, hidden)
   local drops = hidden and {} or D.drops(key)
   local shown = #drops
   local more = 0
-  if shown > MAX_DROPS then
-    -- The last place goes to the "+N" note.
+  if shown >= MAX_DROPS then
+    -- Three fit beside the Start button; the fourth place goes to the "+N" note.
     shown = MAX_DROPS - 1
     more = #drops - shown
   end

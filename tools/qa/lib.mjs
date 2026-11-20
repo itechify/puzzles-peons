@@ -479,8 +479,7 @@ export class QA {
       for i, row in ipairs(f and f.list.cells or {}) do if row:IsVisible() then n = i end end return n`) || 0;
     for (let i = 1; i <= rows; i++) { this.hoverRegion(`PP_PROBE.screens.home.list.cells[${i}]`); this.w.advance(100); }
     this.unhover();
-    const idx = this.lua1(`local f = PP_PROBE.screens.home
-      for i, row in ipairs(f.list.cells) do if row:IsVisible() and row.key == "${key}" then return i end end return nil`);
+    const idx = this.homeCell(key);
     if (!this.check(!!idx, `dungeon row ${key} is listed`)) return false;
     this.clickRegion(`PP_PROBE.screens.home.list.cells[${idx}].start`, `${key} Start`);
     this.w.advance(1500);
@@ -490,15 +489,38 @@ export class QA {
     return ok;
   }
 
-  readyActives() {
+  // The Home dungeon list shows three cards at a time: wheels it (real mouse wheel events) until this
+  // dungeon's card is on screen. Returns the card's cell index, or null when the dungeon is not listed.
+  homeCell(key) {
+    const H = 'PP_PROBE.screens.home';
+    const find = () => this.lua1(`for i, row in ipairs(${H}.list.cells) do if row:IsVisible() and row.key == "${key}" then return i end end return nil`);
+    let idx = find();
+    if (idx) return idx;
+    for (let k = 0; !idx && k < 12; k++) {
+      const dir = this.lua1(`local l = ${H}.list
+        for i, d in ipairs(l.items) do if PP_NS.UI.Data.dungeonKey(d) == "${key}" then return (i - 1 < l.offset) and 1 or -1 end end return 0`);
+      if (!dir || !this.wheel(`${H}.list`, dir)) break;
+      idx = find();
+    }
+    this.unhover();
+    return idx || null;
+  }
+
+  // Ready cards the core will accept. A skill that only hits is refused while every living enemy is out of
+  // reach (Revision 5, reason "noTarget"): those are listed apart, by refusedActives().
+  readyActives(refused = false) {
     const s = this.lua1(`local run = PuzzlesPeonsDB.run; if not run then return "" end
       local S = PP_NS.Screens.battle._state(); local out = {}
       for i, m in ipairs(run.team) do
-        if m.active and PP_NS.Actives[m.active] and (m.cd or 0) <= 0 and (m.bound or 0) <= 0 and S.cards[i]:IsVisible() then out[#out + 1] = i end
+        if m.active and PP_NS.Actives[m.active] and (m.cd or 0) <= 0 and (m.bound or 0) <= 0 and S.cards[i]:IsVisible() then
+          local ok = PP_NS.Skills.canUse(run, i)
+          if (ok and true or false) == ${refused ? 'false' : 'true'} then out[#out + 1] = i end
+        end
       end
       return table.concat(out, ",")`);
     return s ? s.split(',').filter(Boolean).map(Number) : [];
   }
+  refusedActives() { return this.readyActives(true); }
 
   // Clicks every ready card (one click = use). Checks each click reached the core.
   useReadyActives(stats) {
@@ -516,8 +538,9 @@ export class QA {
 
   // Clicks an enemy other than the current target and checks the target follows; sometimes clears it again.
   switchTarget(n) {
+    // Enemies that can be targeted: alive and not out of reach (Revision 5, Shadow Port).
     const s = this.lua1(`local run = PuzzlesPeonsDB.run; local out = {}
-      for i, e in ipairs(run.enemies) do if not e.dead then out[#out + 1] = i end end
+      for i, e in ipairs(run.enemies) do if PP_NS.Combat.targetable(e) then out[#out + 1] = i end end
       return table.concat(out, ",") .. "|" .. tostring(run.target)`);
     const [alive, target] = s.split('|');
     const list = alive.split(',').filter(Boolean).map(Number);

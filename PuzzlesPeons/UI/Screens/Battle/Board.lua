@@ -72,7 +72,7 @@ function Battle._onPickup(t)
   if vm and ns.Orbs then
     for i, e in ipairs(vm.enemies) do
       local slot = s.slots[i]
-      local mult = (not e.dead) and ns.Orbs.mult(t, e.attr) or 1
+      local mult = (not e.dead and not BU.phased(e)) and ns.Orbs.mult(t, e.attr) or 1
       if mult ~= 1 then
         local up = mult > 1
         slot.arrow.tex:SetVertexColor(up and 0.3 or 1, up and 1 or 0.35, up and 0.3 or 0.3)
@@ -156,7 +156,9 @@ function Battle._onEnemyClick(i)
   if s.vm.target == i then new = nil end
   if ns.Game and ns.db then ns.Game.setTarget(ns.db, new) end
   local run = ns.db and ns.db.run
-  s.vm.target = run and run.target or new
+  -- The core has the last word: it refuses an enemy that is out of reach and clears the target.
+  if run then s.vm.target = run.target else s.vm.target = new end
+  if BU.phased(e) then BU.phaseCue(i) end
   play("click")
   if s.hintKey == "target" then hideHint() end
   for k = 1, #s.vm.enemies do refreshEnemy(k) end
@@ -179,6 +181,8 @@ function Battle._onCardClick(slotIdx)
   local ok, events = ns.Game.useActive(ns.db, slotIdx)
   if not ok then
     Battle._sync(false)
+    -- A skill that only hits is refused while nothing can be hit (it stays READY): say so over the card.
+    if events == "noTarget" then BU.refusal(slotIdx, events) end
     return
   end
   Battle._present(events)

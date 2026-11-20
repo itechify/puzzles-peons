@@ -43,6 +43,7 @@ local function hintTop(h)
       local rows = slot.chips and slot.chips.rows or 0
       if rows > 0 then used = max(used, 180 + rows * CHIP_H + (rows - 1) * 2) end
       local top = 132
+      if slot.phasePlate:IsShown() then top = top - 33 end
       if slot.shieldPlate:IsShown() then top = top - 33 end
       if slot.absorbPlate:IsShown() then top = top - 21 end
       plateTop = min(plateTop, top)
@@ -104,6 +105,19 @@ end
 -- One-time contextual hints, the first time each element shows up in a battle. Flags live in
 -- db.profile.tutorial (cosmetic: the UI writes them directly). Order = priority.
 local HINTS = {
+  -- Revision 5 (Shadowfang Keep). These come first: what they explain lasts a move or two.
+  { key = "phased", text = "An enemy that is out of reach can't be hit or targeted. It still counts down, so heal, shield or attack another enemy.",
+    when = function(vm)
+      for _, e in ipairs(vm.enemies) do if BU.phased(e) then return true end end
+    end },
+  { key = "veil", text = "You are Veiled: Heal orbs heal less until the veil lifts. Skills and supplies still heal in full.",
+    when = function(vm) return vm.status ~= nil and vm.status.veil ~= nil end },
+  { key = "curse", text = "Curse of the Worgen turns every Heal orb on the board to Shadow when its countdown reaches 0. Match your Heal orbs first.",
+    when = function(vm)
+      for _, e in ipairs(vm.enemies) do
+        if not e.dead and e.intent and e.intent.action == "convert" then return true end
+      end
+    end },
   { key = "active", text = "A creature's skill is READY (glowing card). Click the card to use it; it doesn't use up your move.",
     when = function(vm)
       for _, m in ipairs(vm.team) do

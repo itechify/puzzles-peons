@@ -53,6 +53,7 @@ local DUNGEON_ADVICE = {
   elwynn = "Match 3 or more orbs, chain combos, and keep Heal orbs coming.",
   westfall = "The Watchman's Smoke Bomb needs 3 combos per move. The Foe Reaper absorbs Fire, so match other colours.",
   deadmines = "Bosses need 3-4 combos per move (Rhahk'Zor 3, VanCleef 4). Chain several small matches.",
+  shadowfang = "Curse of the Worgen turns Heal orbs to Shadow, so heal before it lands. Arugal ports out of reach right before his biggest hit.",
 }
 
 function D.dungeonAdvice(key)
@@ -61,7 +62,7 @@ function D.dungeonAdvice(key)
   return DUNGEON_ADVICE[key]
 end
 
-local DUNGEON_ICON = { elwynn = "gnoll", westfall = "golem", deadmines = "defias" }
+local DUNGEON_ICON = { elwynn = "gnoll", westfall = "golem", deadmines = "defias", shadowfang = "worgen" }
 
 function D.dungeonIcon(def)
   if def and def.art and def.art.icon then return def.art.icon end

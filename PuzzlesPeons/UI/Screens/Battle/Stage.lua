@@ -28,6 +28,7 @@ local solid = BU.solid
 local newHpBar = BU.newHpBar
 local newChips = BU.newChips
 local slotLayout = BU.slotLayout
+local phased = BU.phased
 
 ------------------------------------------------------------------------ construction
 
@@ -170,9 +171,11 @@ function Battle._buildEnemySlot(s, parent, i)
   slot.hp:SetPoint("TOP", slot, "TOP", 0, -134)
 
   -- Rule plates over the foot of the model, just above the HP bar: the combo shield ("Needs 4 combos" /
-  -- "you have N", live during the drag and the resolve) and the absorb ("Absorbs Fire" in its colour).
+  -- "you have N", live during the drag and the resolve), the absorb ("Absorbs Fire" in its colour) and,
+  -- under both, "Out of reach" while the enemy cannot be hit (Revision 5, Battle/Shadow.lua).
   slot.shieldPlate = Battle._newPlate(slot, 2)
   slot.absorbPlate = Battle._newPlate(slot, 1)
+  slot.phasePlate = Battle._newPlate(slot, 2)
 
   -- Intent: icon + text (two lines). Lethal intents turn red with a skull.
   local ii = slot:CreateTexture(nil, "OVERLAY")
@@ -336,10 +339,15 @@ local function paintPlates(i)
   if not e then
     slot.shieldPlate:Hide()
     slot.absorbPlate:Hide()
+    slot.phasePlate:Hide()
     return
   end
+  -- Bottom up: out of reach, the combo shield, the absorb.
+  local base = BU.paintPhasePlate(slot, e) and slot.phasePlate or slot.hp
+  slot.shieldPlate:ClearAllPoints()
+  slot.shieldPlate:SetPoint("BOTTOM", base, "TOP", 0, 2)
   local shielded = paintShieldPlate(slot, e)
-  paintAbsorbPlate(slot, e, shielded and slot.shieldPlate or slot.hp)
+  paintAbsorbPlate(slot, e, shielded and slot.shieldPlate or base)
 end
 
 -- Repaints the combo shield plates only (called on every swap while dragging and on every combo pop).
@@ -401,7 +409,7 @@ local function refreshIntent(i)
     end
     slot.lethal = lethal
     slot.intentIcon:Show()
-    slot.intentText:SetText(txt)
+    BU.setIntentText(slot.intentText, it, txt)
     slot.intentText:Show()
   else
     slot.lethal = false
@@ -436,14 +444,17 @@ local function refreshEnemy(i)
   refreshIntent(i)
   slot.chips:Set(e.dead and {} or statusEntries(e))
   paintPlates(i)
+  BU.paintEnrageMark(slot, e)
+  -- An enemy that is out of reach shows no target marks: attacks go elsewhere until it is back.
   local target = S.vm.target
-  local isTarget = (target == i) and not e.dead
+  local isTarget = (target == i) and not e.dead and not phased(e)
   slot.targetMark:SetShown(isTarget)
   slot.targetRing:SetShown(isTarget)
   if slot.deadShown ~= (e.dead and true or false) then
     slot.deadShown = e.dead and true or false
     slot.model:SetDead(slot.deadShown, false)
   end
+  BU.paintGhost(slot, e)
   slot:SetAlpha(e.dead and 0.35 or 1)
 end
 
@@ -471,14 +482,16 @@ local function layoutEnemies(animateIn)
       slot.intentText:SetWidth(w - 22)
       slot.chips:SetWidth(floor((w + 120) / 2) - 3) -- from the HP bar's left edge to the slot's right
       slot.shieldPlate:SetWidth(min(w - 6, 132))
-      slot.shieldPlate:ClearAllPoints()
-      slot.shieldPlate:SetPoint("BOTTOM", slot.hp, "TOP", 0, 2)
       slot.absorbPlate:SetWidth(min(w - 6, 132))
+      slot.phasePlate:SetWidth(min(w - 6, 132))
+      slot.phasePlate:ClearAllPoints()
+      slot.phasePlate:SetPoint("BOTTOM", slot.hp, "TOP", 0, 2)
       local e = vm.enemies[i]
       local d = enemyDef(e.key)
       if slot.modelKey ~= e.key or animateIn then
         slot.modelKey = e.key
         slot.deadShown = false
+        slot.ghostShown = nil
         slot.model:SetCreature(d and d.asset or e.key, d and d.icon)
       end
       refreshEnemy(i)
@@ -552,10 +565,11 @@ function Battle._enemyTooltip(owner, i)
   end
   if D then
     for _, l in ipairs(D.enemyStatus(e)) do lines[#lines + 1] = l end
+    for _, l in ipairs(BU.enemyNotes(e)) do lines[#lines + 1] = l end
     local drop = D.dropChance(e, ns.db and ns.db.run)
     if drop then lines[#lines + 1] = { drop, "good" } end
   end
-  lines[#lines + 1] = { (s.vm.target == i) and "Targeted. Click to clear." or "Click to target.", "dim" }
+  lines[#lines + 1] = { BU.targetLine(e, s.vm.target == i), "dim" }
   tooltipShow(owner, e.name or e.key, lines)
 end
 

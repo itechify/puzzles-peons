@@ -83,6 +83,7 @@ local REASONS = {
   badTeam = "That is not a team.",
   leaderRequired = "A team needs a leader. Put another creature in the leader slot first.",
   inRun = "You can't change the team during a run.",
+  noTarget = "No enemy can be hit right now.",
 }
 
 function D.reason(code)
@@ -390,6 +391,14 @@ end
 function D.itemIcon(key)
   local it = ns.Items and ns.Items[key]
   return it and it.icon or Theme.Icon("chest")
+end
+
+-- Does any creature evolve with this item? (Shadowfang's trophy has no use yet.)
+function D.itemEvolves(key)
+  for _, c in pairs(ns.Creatures or {}) do
+    if type(c) == "table" and c.evolveItem == key then return true end
+  end
+  return false
 end
 
 -- { cost, can, reason, catchUp, full } for one Training level, or nil when the creature is unknown.

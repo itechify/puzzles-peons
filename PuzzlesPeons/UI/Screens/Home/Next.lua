@@ -116,7 +116,7 @@ local function addNextMethods(f)
     self.highlight = key
     local items = self.list.items
     for i = 1, #items do
-      if UI.Data.dungeonKey(items[i]) == key then self.list:ScrollTo(i - 2) end
+      if UI.Data.dungeonKey(items[i]) == key then self.list:EnsureVisible(i) end
     end
     self.list:Refresh()
     for _, row in ipairs(self.list.cells) do

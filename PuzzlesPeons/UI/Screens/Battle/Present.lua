@@ -53,6 +53,7 @@ local function afterAttacks(k) return 0.2 * k + 0.08 * k end  -- last flight + a
 local function buildPlan(events)
   local plan = { inc = {}, total = {}, comboMult = 1, healInc = {}, defeat = {}, attached = {}, leaderCond = 1 }
   local combos = {}
+  plan.combos = combos   -- every combo of the move (read by Battle/Shadow.lua passCue)
   local Combat = ns.Combat
   local function factor(c)
     local n = c.count or (c.cells and #c.cells) or 3
@@ -207,6 +208,7 @@ function Present.comboTotal(ev, seq)
     S.comboLive = ev.combos or 0
     paintComboCount()
     if instant or (ev.combos or 0) <= 0 then return end
+    BU.passCue()   -- attacks are about to fly past any enemy that is out of reach
     banner(fmtInt(ev.combos) .. (ev.combos == 1 and " Combo" or " Combos"), comboSubline(ev, S.plan), 1, 0.85, 0.3, 0.3 + 0.6 * k, "board")
     for slotIdx, total in pairs(S.plan and S.plan.total or {}) do
       local c = S.cards[slotIdx]
@@ -259,6 +261,7 @@ function Battle._showDefeat(ev)
   slot.chips:Set({})
   slot.shieldPlate:Hide()
   slot.absorbPlate:Hide()
+  if slot.enrageMark then slot.enrageMark:Hide() end   -- Blood Moon (Battle/Shadow.lua)
   slot.targetMark:Hide()
   slot.targetRing:Hide()
   if slot.fadeTween then slot.fadeTween.dead = true end
@@ -375,7 +378,7 @@ function Present.heal(ev, seq)
     S.healPreview = 0
     local x, y = hpCenter()
     if (ev.amount or 0) > 0 then
-      floatText("+" .. fmtInt(ev.amount), x, y - 4, { size = 20, r = 0.45, g = 1, b = 0.5, rise = 30 })
+      floatText("+" .. fmtInt(ev.amount), x, y - 4, BU.healStyle(S.vm.status))   -- tagged under the veil
       burst(x, y, 0.4, 1, 0.5, 120, 0.4)
     end
     if ev.cured then floatText("Cured", x + 90, y - 4, { size = 13, r = 0.7, g = 1, b = 0.7 }) end
@@ -401,6 +404,7 @@ function Present.statusTick(ev, seq)
       elseif ev.what == "moveBonus" then st.moveBonus = nil
       elseif ev.what == "shield" then st.shield = nil
       elseif ev.what == "buff" then st.buffs = {}
+      elseif ev.what == "veil" then st.veil = nil
       elseif ev.what == "bind" and ev.slot and vm.team[ev.slot] then
         vm.team[ev.slot].bound = 0
         refreshCard(ev.slot)
@@ -409,7 +413,12 @@ function Present.statusTick(ev, seq)
         e.status = e.status or {}
         if ev.what == "enemyShield" then e.status.shield = nil
         elseif ev.what == "absorb" then e.status.absorb = nil
-        elseif ev.what == "comboShield" then e.status.comboShield = nil end
+        elseif ev.what == "comboShield" then e.status.comboShield = nil
+        elseif ev.what == "phased" then
+          -- Back in reach: the plate goes, the model and any target mark return.
+          e.status.phased = nil
+          BU.phaseBurst(ev.enemy)
+        end
         refreshEnemy(ev.enemy)
       end
       refreshTeamHp(false)
@@ -509,6 +518,15 @@ function Present.enemyAction(ev, seq)
         if st.comboShield then e.status.comboShield = st.comboShield end
         if st.poison then vm.status.poison = st.poison end
         if st.haste then vm.status.haste = st.haste end
+        if st.phased then
+          e.status.phased = st.phased
+          BU.phaseBurst(ev.enemy)
+        end
+        if st.veil then
+          vm.status.veil = st.veil
+          local hx, hy = hpCenter()
+          floatText("Veiled", hx, hy - 10, { size = 15, r = 0.80, g = 0.66, b = 1 })
+        end
         if st.bind and vm.team[st.bind.slot] then
           vm.team[st.bind.slot].bound = st.bind.turns
           refreshCard(st.bind.slot)

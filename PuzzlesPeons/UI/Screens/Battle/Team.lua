@@ -196,6 +196,8 @@ local function teamStatusEntries(vm)
   if st.haste then
     bad[#bad + 1] = { icons.lightningBolt or ACTION_ICON.haste, "Rushed " .. fmtInt(st.haste.turns), fmtInt(st.haste.turns), debuff = true }
   end
+  local veil = BU.veilEntry(st)   -- Revision 5: Veil of Shadow
+  if veil then bad[#bad + 1] = veil end
   if st.shield then
     good[#good + 1] = { icons.powerWordShield or ACTION_ICON.shield, "Shield " .. fmtInt(st.shield.turns), fmtInt(st.shield.turns) }
   end

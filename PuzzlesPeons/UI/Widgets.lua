@@ -794,8 +794,9 @@ end
 
 -- A pooled list or grid scrolled a row at a time with the mouse wheel or by clicking the track.
 -- opts: width, height, rowHeight, columns (1), colWidth, gap (row gap), colGap,
---       create(parent) -> cell frame, update(cell, item, index)
--- list:SetItems(items) · list:Refresh() · list:ScrollTo(row)
+--       create(parent) -> cell frame, update(cell, item, index),
+--       trackWidth (6), onRefresh(list) (after every repaint, the first one included)
+-- list:SetItems(items) · list:Refresh() · list:ScrollTo(row) · list:EnsureVisible(index) · list:Hidden()
 function W.ScrollList(parent, opts)
   local f = CreateFrame("Frame", nil, parent)
   f:SetSize(opts.width, opts.height)
@@ -804,10 +805,10 @@ function W.ScrollList(parent, opts)
   local colGap = opts.colGap or 0
   local rowH = opts.rowHeight
   local visible = max(1, floor((opts.height + gap) / (rowH + gap)))
-  local trackW = 6
+  local trackW = opts.trackWidth or 6
   local colW = opts.colWidth or floor((opts.width - trackW - 4 - colGap * (cols - 1)) / cols)
 
-  f.items, f.offset, f.cells = {}, 0, {}
+  f.items, f.offset, f.cells, f.visible = {}, 0, {}, visible
   for r = 1, visible do
     for col = 1, cols do
       local cell = opts.create(f)
@@ -865,6 +866,12 @@ function W.ScrollList(parent, opts)
     else
       track:Hide()
     end
+    if opts.onRefresh then opts.onRefresh(self) end
+  end
+
+  -- Rows hidden above and below the visible ones.
+  function f:Hidden()
+    return self.offset, max(0, rowCount() - visible - self.offset)
   end
 
   function f:SetItems(items)
@@ -881,6 +888,16 @@ function W.ScrollList(parent, opts)
   function f:ScrollTo(row)
     self.offset = max(0, min(maxOffset(), row or 0))
     self:Refresh()
+  end
+
+  -- Scrolls just far enough to bring item `index` on screen (not at all when it already is).
+  function f:EnsureVisible(index)
+    local row = math.ceil(index / cols) - 1
+    if row < self.offset then
+      self:ScrollTo(row)
+    elseif row > self.offset + visible - 1 then
+      self:ScrollTo(row - visible + 1)
+    end
   end
 
   f:EnableMouseWheel(true)
