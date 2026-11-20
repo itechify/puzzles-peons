@@ -679,6 +679,7 @@ T.test("the result carries a recap: who finished the team, MVP, best combo", fun
   T.eq(recap.lastHit.text, "Bite")
   T.eq(recap.lastHit.enemy, ns.Enemies[e.key].name)
   T.eq(recap.lastHit.floor, 2)
+  T.eq(recap.lastHit.hpBefore, 1, "the team had 1 HP before the fatal bite")
   T.ok(recap.bestCombo >= 3)
   T.ok(recap.mvp and recap.mvp.damage > 0 and recap.mvp.key, "MVP from floor 1 damage")
   T.ok(recap.lowestHp <= 0)

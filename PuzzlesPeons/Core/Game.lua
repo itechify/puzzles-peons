@@ -101,7 +101,8 @@ local function trackStats(run, events, from)
       local e = run.enemies[ev.enemy]
       local def = e and ns.Enemies[e.key]
       st.lastHit = { enemy = def and def.name or (e and e.key) or "?", text = ev.text, amount = amount,
-        floor = run.floor, boss = def and def.boss or nil, key = ev.key, hits = #ev.hits }
+        floor = run.floor, boss = def and def.boss or nil, key = ev.key, hits = #ev.hits,
+        hpBefore = ev.hpBefore } -- team HP just before this action landed
       local pctHit = amount / math.max(1, tonumber(run.maxHp) or 1)
       if not fc.big or pctHit > (fc.big.pct or 0) then
         fc.big = { pct = pctHit, amount = amount, enemy = st.lastHit.enemy, key = e and e.key or nil, text = ev.text }

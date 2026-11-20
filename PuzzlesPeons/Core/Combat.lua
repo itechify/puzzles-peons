@@ -389,7 +389,7 @@ function Combat.enemyAct(run, i, rng, events, preemptive)
   local e = run.enemies[i]
   local it = e.intent
   local ev = { type = "enemyAction", enemy = i, action = it.action, key = it.key, text = it.text,
-    preemptive = preemptive or nil }
+    preemptive = preemptive or nil, hpBefore = run.hp }
   local a = it.action
   if a == "attack" then
     local keep = damageKeep(run)
