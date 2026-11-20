@@ -577,6 +577,7 @@ export class QA {
   // watch: let the reveal play to its end (no skip clicks), hover the whole screen, check it goes idle.
   leaveResults(button = 'Continue', { watch = false } = {}) {
     this.check(this.screen() === 'results', `results screen (got ${this.screen()})`);
+    this.unhover(); // a tooltip titled like the button must not be the click target
     if (watch) {
       let t = 0;
       for (; t < 30000 && this.lua1('return PP_PROBE.screens.results.timeline:IsPlaying()'); t += 100) this.w.advance(100);

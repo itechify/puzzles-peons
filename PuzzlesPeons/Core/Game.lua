@@ -884,7 +884,7 @@ function Game.nextGoal(db)
   local recent = p.lastSpend ~= nil and (p.nextRunId - p.lastSpend) < Game.GOAL_RECENT_RUNS
   if p.gold >= Game.GOAL_GOLD and not recent then
     return { kind = "gold", gold = p.gold,
-      text = fmtInt(p.gold) .. " gold to spend: buy Supplies for your next run or train your team." }
+      text = ns.Util.fmtThousands(p.gold) .. " gold to spend: buy Supplies for your next run or train your team." }
   end
   -- 3. The next locked dungeon.
   for _, key in ipairs(ns.DungeonOrder) do
