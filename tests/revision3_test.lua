@@ -817,3 +817,20 @@ T.test("the next goal, medal and supply texts render cleanly", function()
     T.ok(not s:find("%d%.0[^%d]") and not s:find("%d%.0$"), "no 5.3-style floats: " .. s)
   end
 end)
+
+T.test("a loadout entry whose stock ran out doesn't block editing the other slot", function()
+  local db = ns.Game.init(nil)
+  ns.Game.chooseStarter(db, "murloc")
+  db.profile.gold = 1000
+  local keys = {}
+  for _, k in ipairs(ns.SupplyOrder) do keys[#keys + 1] = k end
+  T.ok(ns.Game.buySupply(db, keys[1], 1))
+  T.ok(ns.Game.buySupply(db, keys[2], 1))
+  T.ok(ns.Game.setLoadout(db, { keys[1], keys[2] }))
+  db.profile.bag[keys[1]] = 0 -- used up
+  T.ok(ns.Game.buySupply(db, keys[3], 1))
+  T.ok(ns.Game.setLoadout(db, { keys[1], keys[3] }), "kept entry stays allowed")
+  local ok, why = ns.Game.setLoadout(db, { keys[1], keys[1] })
+  T.eq(ok, false); T.eq(why, "notOwned")
+  T.ok(ns.Game.setLoadout(db, { keys[3] }))
+end)

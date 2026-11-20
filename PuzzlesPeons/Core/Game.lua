@@ -852,9 +852,13 @@ function Game.setLoadout(db, list)
       return false, "badLoadout"
     end
   end
+  -- Only newly added entries must be in the bag: a kept entry whose stock ran out stays as a preference
+  -- (run start takes only what the bag holds), so the player can always edit the other slot.
   local bag = type(p.bag) == "table" and p.bag or {}
+  local kept = {}
+  for _, k in ipairs(type(p.loadout) == "table" and p.loadout or {}) do kept[k] = (kept[k] or 0) + 1 end
   for k, n in pairs(need) do
-    if (tonumber(bag[k]) or 0) < n then return false, "notOwned" end
+    if n > math.max(tonumber(bag[k]) or 0, kept[k] or 0) then return false, "notOwned" end
   end
   p.loadout = keys
   return true
