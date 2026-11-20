@@ -81,3 +81,7 @@ brand-new addon folder may not be picked up by `/reload`, and type `/pp`.
 - [ ] The middle dot in "Owned · Skill 1/2" renders in the client font (else replace it with " - ").
 - [ ] The contract picker draws over the nav and under its confirm dialog. The mouse wheel scrolls it over its rows.
 - [ ] Text fits in the real font: Team's leader/helper lines with "Affects: …", the Train line, the Home contract panel, the Results camp line.
+
+## From the offline API audit (`python -I tools/qa/api_audit/audit.py`)
+- [ ] `/pp check sound`: `PlaySoundFile` exists and plays (it is confirmed only by installed addons, not by the API docs). SoundKit sounds still play without it.
+- [ ] `C_AddOns.GetAddOnMetadata("PuzzlesPeons", "Version")` returns the version. A nil legacy `GetAddOnMetadata` is fine.
