@@ -1,2 +1,311 @@
 local ADDON, ns = ...
--- Stub: not implemented yet (see docs/ARCHITECTURE.md for the owner and contract).
+-- Home: the hub. Dungeon list with state and a Start button each, a "Continue run" banner when a run is
+-- in progress, and a summary of the current team. The dungeons screen is this screen (see Dungeons.lua).
+
+local Theme = ns.Theme
+local W = ns.Widgets
+local UI = ns.UI
+local Util = ns.Util
+
+ns.Screens = ns.Screens or {}
+
+local G = Theme.GRID
+local WIDTH = 400
+local INNER = WIDTH - G * 2          -- 384
+local ROW_H, ROW_GAP = 104, 8
+local LIST_H = ROW_H * 3 + ROW_GAP * 2
+local BANNER_H = 44
+local TEAM_H = 172
+
+local function fmt(n) return Util.fmtThousands(n or 0) end
+
+---------------------------------------------------------------------------------------------------
+-- Dungeon row
+---------------------------------------------------------------------------------------------------
+
+local function rewardLines(def)
+  local lines = {}
+  local floors = type(def.floors) == "table" and #def.floors or 0
+  lines[#lines + 1] = Util.fmtInt(floors) .. " floors, ending in a boss."
+  local rw = def.rewards
+  if type(rw) == "table" then
+    if rw.floorXp or rw.floorGold then
+      lines[#lines + 1] = "Each floor: " .. fmt(rw.floorXp) .. " XP, " .. fmt(rw.floorGold) .. " gold."
+    end
+    if rw.bossXp or rw.bossGold then
+      lines[#lines + 1] = "Boss: " .. fmt(rw.bossXp) .. " XP, " .. fmt(rw.bossGold) .. " gold."
+    end
+    if rw.firstClearXp or rw.firstClearGold then
+      lines[#lines + 1] = { "First clear bonus: " .. fmt(rw.firstClearXp) .. " XP, " .. fmt(rw.firstClearGold) .. " gold.", "good" }
+    end
+    if rw.trophy then
+      lines[#lines + 1] = { "Trophy: " .. UI.Data.itemName(rw.trophy), "gold" }
+    end
+  end
+  lines[#lines + 1] = { "Defeated enemies can join you. Losing keeps half the floor rewards.", "dim" }
+  return lines
+end
+
+local function createRow(parent, screen)
+  local row = W.Panel(parent, "leather")
+  row:SetSize(INNER, ROW_H)
+
+  local well = W.Panel(row, "inset")
+  well:SetSize(60, 60)
+  well:SetPoint("TOPLEFT", G + 2, -G - 2)
+  row.icon = well:CreateTexture(nil, "ARTWORK")
+  row.icon:SetPoint("TOPLEFT", 3, -3)
+  row.icon:SetPoint("BOTTOMRIGHT", -3, 3)
+  row.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+  row.well = well
+
+  row.name = W.Text(row, "header", nil, "gold")
+  row.name:SetPoint("TOPLEFT", 80, -G - 1)
+  row.name:SetJustifyH("LEFT")
+
+  row.blurb = W.TextBlock(row, "small", 196, 24, "text")
+  row.blurb:SetPoint("TOPLEFT", 80, -30)
+
+  row.info = W.Text(row, "small", nil, "dim")
+  row.info:SetPoint("TOPLEFT", 80, -60)
+  row.info:SetJustifyH("LEFT")
+
+  row.state = W.Text(row, "small", nil, "good")
+  row.state:SetPoint("TOPLEFT", 80, -76)
+  row.state:SetJustifyH("LEFT")
+  row.state:SetWidth(290)
+  if row.state.SetWordWrap then row.state:SetWordWrap(false) end
+
+  row.start = W.Button(row, {
+    text = "Start", width = 88, height = 32, style = "primary",
+    onClick = function() screen:StartRun(row.key) end,
+    onBlocked = function(_, reason)
+      if reason then screen.message:Say(reason) end
+    end,
+  })
+  row.start:SetPoint("TOPRIGHT", -G - 2, -G - 2)
+
+  -- The whole card explains the dungeon's rewards on hover.
+  W.Tooltip.Attach(row, function(self)
+    if not self.def then return nil end
+    return self.def.name, rewardLines(self.def)
+  end, nil, "ANCHOR_RIGHT")
+
+  return row
+end
+
+local function updateRow(row, def)
+  local D = UI.Data
+  local key = D.dungeonKey(def)
+  local state = D.dungeonState(key)
+  local run = D.run()
+  row.key, row.def = key, def
+
+  row.icon:SetTexture(D.dungeonIcon(def))
+  row.name:SetText(def.name or key)
+  row.blurb:SetText(def.blurb or def.zone or "")
+  local floors = type(def.floors) == "table" and #def.floors or 0
+  row.info:SetText(Util.fmtInt(floors) .. " floors   Recommended level " .. Util.fmtInt(def.recommended or 1))
+
+  local locked = not state.unlocked
+  if row.icon.SetDesaturated then row.icon:SetDesaturated(locked) end
+  row.icon:SetAlpha(locked and 0.5 or 1)
+  W.TintPanel(row, locked and "leatherDark" or "leather")
+  Theme.SetColor(row.name, locked and "dim" or "gold")
+  Theme.SetColor(row.blurb, locked and "dim" or "text")
+
+  if locked then
+    row.state:SetText("Locked. Clear " .. (state.unlockedBy or "the previous dungeon") .. " to open it.")
+    Theme.SetColor(row.state, "bad")
+  elseif state.clears > 0 then
+    local text = "Cleared " .. Util.fmtInt(state.clears) .. (state.clears == 1 and " time" or " times")
+    if state.best then text = text .. "   Best: " .. Util.fmtInt(state.best) .. " turns" end
+    row.state:SetText(text)
+    Theme.SetColor(row.state, "good")
+  else
+    row.state:SetText("Not cleared yet. First clear pays a bonus.")
+    Theme.SetColor(row.state, "goldBright")
+  end
+
+  row.start:SetTip("Start " .. (def.name or key), "Begins a run with your current team. You can leave at any time and come back to the same turn.")
+  if locked then
+    row.start:SetLabel("Locked")
+    row.start:SetOn(false, "Clear " .. (state.unlockedBy or "the previous dungeon") .. " first.")
+  elseif run then
+    row.start:SetLabel("Start")
+    row.start:SetOn(false, "Finish or abandon your current run first (" .. run.dungeonName .. ").")
+  else
+    row.start:SetLabel(state.clears > 0 and "Replay" or "Start")
+    row.start:SetOn(true)
+  end
+end
+
+---------------------------------------------------------------------------------------------------
+-- Screen
+---------------------------------------------------------------------------------------------------
+
+local function create(parent)
+  local f = CreateFrame("Frame", nil, parent)
+  f:SetAllPoints(parent)
+  f:Hide()
+
+  f.header = W.Header(f, "Dungeons", INNER)
+  f.header:SetPoint("TOPLEFT", G, -G)
+
+  f.gold = W.Gold(f, "highlight")
+  f.gold:SetPoint("TOPRIGHT", -G, -G + 2)
+  W.Tooltip.Attach(f.gold, "Gold", "Earned in dungeons. Pays for Training and evolutions on the Team screen.", "ANCHOR_LEFT")
+
+  -- Continue banner: only while a run is in progress.
+  f.continue = W.Button(f, {
+    text = "Continue run", width = INNER, height = BANNER_H, style = "primary", font = "header",
+    tooltip = "Continue run", tooltipBody = "Back to the battle, exactly where you left it.",
+    onClick = function() UI.Show("battle") end,
+  })
+
+  f.list = W.ScrollList(f, {
+    width = INNER + G, height = LIST_H, rowHeight = ROW_H, gap = ROW_GAP, colWidth = INNER,
+    create = function(listParent) return createRow(listParent, f) end,
+    update = updateRow,
+  })
+
+  f.message = W.Message(f, INNER)
+
+  -- Fills the space the Continue banner takes while a run is in progress.
+  f.hint = W.TextBlock(f, "small", INNER - G * 4, 40, "dim")
+  f.hint:SetJustifyH("CENTER")
+  f.hint:SetText("Pick a dungeon to start a run. You can close the window at any time: the run is saved after every move and waits for you.")
+
+  -- Team summary.
+  local team = W.Panel(f, "leather")
+  team:SetSize(INNER, TEAM_H)
+  team:SetPoint("BOTTOMLEFT", G, UI.NAV_H + G)
+  f.team = team
+
+  team.title = W.Text(team, "normal", "Your team", "gold")
+  team.title:SetPoint("TOPLEFT", G + 4, -G - 2)
+
+  team.edit = W.Button(team, {
+    text = "Edit team", width = 96, height = 24, font = "small",
+    tooltip = "Edit team", tooltipBody = "Change the leader and members, train and evolve creatures.",
+    onClick = function() UI.Show("team") end,
+  })
+  team.edit:SetPoint("TOPRIGHT", -G - 2, -G)
+
+  team.cards = {}
+  local size, gap = 52, 12
+  local total = size * 5 + gap * 4
+  local x0 = math.floor((INNER - total) / 2)
+  for slot = 1, 5 do
+    local card = W.CreatureCard(team, size, { label = true, onClick = function() UI.Show("team") end })
+    card:SetPoint("TOPLEFT", x0 + (slot - 1) * (size + gap), -36)
+    card.emptyTip, card.emptyTipBody = "Empty slot", "Add a creature on the Team screen."
+    team.cards[slot] = card
+  end
+
+  team.totals = W.Text(team, "highlight", nil, "text")
+  team.totals:SetPoint("TOP", team, "TOP", 0, -110)
+
+  team.leader = W.TextBlock(team, "small", INNER - G * 3, 26, "dim")
+  team.leader:SetPoint("TOP", team, "TOP", 0, -130)
+  team.leader:SetJustifyH("CENTER")
+
+  -- Shown instead of everything else when the saved game could not be loaded.
+  f.problem = W.TextBlock(f, "highlight", INNER - G * 2, 120, "bad")
+  f.problem:SetPoint("TOP", 0, -120)
+  f.problem:SetJustifyH("CENTER")
+  f.problem:Hide()
+
+  function f:StartRun(key)
+    local D = UI.Data
+    local seed = time and time() or nil
+    local run, reason = D.game("startRun", key, seed)
+    if run then
+      UI.Show("battle")
+    else
+      self.message:Say(D.reason(reason))
+      W.Sound("error")
+      self:Refresh()
+    end
+  end
+
+  function f:Refresh()
+    local D = UI.Data
+    local hasCore = ns.db ~= nil and ns.db.profile ~= nil and ns.Game ~= nil
+    self.problem:SetShown(not hasCore)
+    self.list:SetShown(hasCore)
+    self.team:SetShown(hasCore)
+    self.gold:SetShown(hasCore)
+    if not hasCore then
+      self.continue:Hide()
+      self.hint:Hide()
+      self.problem:SetText("Puzzles & Peons could not load its game data.\n\n" .. tostring(ns.loadError or "") ..
+        "\n\nYour saved progress was not changed.")
+      return
+    end
+
+    self.gold:SetAmount(D.gold())
+
+    local run = D.run()
+    local y = -G - 28
+    if run then
+      self.continue:SetLabel("Continue run: " .. run.dungeonName .. " (floor " ..
+        Util.fmtInt(run.floor) .. " of " .. Util.fmtInt(run.floors) .. ")")
+      self.continue:ClearAllPoints()
+      self.continue:SetPoint("TOPLEFT", G, y)
+      self.continue:Show()
+      -- With no battle screen in this build the button would lead nowhere.
+      local battle = ns.Screens.battle
+      self.continue:SetOn(battle ~= nil and battle.create ~= nil, "The battle screen is not available in this build.")
+      y = y - BANNER_H - G
+    else
+      self.continue:Hide()
+    end
+    self.list:ClearAllPoints()
+    self.list:SetPoint("TOPLEFT", G, y)
+    self.list:SetItems(D.dungeons())
+    self.hint:SetShown(run == nil)
+    self.hint:ClearAllPoints()
+    self.hint:SetPoint("TOP", self, "TOP", 0, y - LIST_H - G)
+    self.message:ClearAllPoints()
+    self.message:SetPoint("BOTTOM", self.team, "TOP", 0, 2)
+
+    -- Team summary.
+    local teamUids = D.team()
+    for slot = 1, 5 do
+      local card = self.team.cards[slot]
+      card:SetCreature(D.entry(teamUids[slot]))
+      card:SetCaption(slot == 1 and "Leader" or nil, "gold")
+      card.extraTip = "Click to open the Team screen."
+    end
+    local preview = D.teamPreview()
+    if preview then
+      local text = "HP " .. fmt(preview.hp) .. "     RCV " .. fmt(preview.rcv)
+      if preview.moveTime and ns.Describe and ns.Describe.seconds then
+        text = text .. "     Move " .. ns.Describe.seconds(preview.moveTime)
+      end
+      self.team.totals:SetText(text)
+      if preview.leaderText and preview.leaderText ~= "" then
+        self.team.leader:SetText("Leader skill - " .. preview.leaderText)
+      else
+        self.team.leader:SetText("No leader skill. Put a creature in the leader slot.")
+      end
+    else
+      self.team.totals:SetText("")
+      self.team.leader:SetText("")
+    end
+  end
+
+  return f
+end
+
+local function show(f)
+  f.message:Clear()
+  f:Refresh()
+end
+
+local function hide(f)
+  f.message:Clear()
+end
+
+ns.Screens.home = { create = create, show = show, hide = hide }
