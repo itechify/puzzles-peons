@@ -21,6 +21,34 @@ end
 
 -- The one place rewards are granted. Guarded by profile.claimed[run.id]. Tolerates partial runs.
 -- result = "victory" | "defeat" | "abandoned". Appends events; sets db.lastResult; clears db.run.
+-- Running numbers for the results recap, folded from a move's events (plain fields, saved with the run).
+local function trackStats(run, events)
+  local st = type(run.stats) == "table" and run.stats or {}
+  run.stats = st
+  st.damage = type(st.damage) == "table" and st.damage or {}
+  for _, ev in ipairs(events) do
+    if ev.type == "comboTotal" then
+      if (ev.combos or 0) > (st.bestCombo or 0) then st.bestCombo = ev.combos end
+    elseif ev.type == "attack" then
+      local total = 0
+      for _, t in ipairs(ev.targets or {}) do total = total + (tonumber(t.amount) or 0) end
+      st.damage[ev.slot] = (st.damage[ev.slot] or 0) + total
+      st.totalDamage = (st.totalDamage or 0) + total
+      if total > (st.bestHit or 0) then st.bestHit, st.bestHitSlot = total, ev.slot end
+    elseif ev.type == "enemyAction" and type(ev.hits) == "table" and #ev.hits > 0 then
+      local amount = 0
+      for _, h in ipairs(ev.hits) do amount = amount + (tonumber(h) or 0) end
+      local e = run.enemies[ev.enemy]
+      local def = e and ns.Enemies[e.key]
+      st.lastHit = { enemy = def and def.name or (e and e.key) or "?", text = ev.text, amount = amount,
+        floor = run.floor, boss = def and def.boss or nil }
+    end
+    if ev.hp and (ev.type == "enemyAction" or ev.type == "statusTick") then
+      if not st.lowestHp or ev.hp < st.lowestHp then st.lowestHp = ev.hp end
+    end
+  end
+end
+
 local function finishRun(db, result, events, opts)
   opts = opts or {}
   local run, p = db.run, db.profile
@@ -28,7 +56,17 @@ local function finishRun(db, result, events, opts)
   if type(run) ~= "table" then return nil end
   local id = type(run.id) == "string" and run.id or nil
   if id and p.claimed[id] then return nil end -- already granted: never twice
-  if id then p.claimed[id] = true end
+  if id then
+    p.claimed[id] = true
+    -- Run ids only grow (profile.nextRunId), so old claims can be dropped: keep the last 50.
+    local n = tonumber(id:match("^r(%d+)$"))
+    if n then
+      for k in pairs(p.claimed) do
+        local m = type(k) == "string" and tonumber(k:match("^r(%d+)$"))
+        if m and m < n - 50 then p.claimed[k] = nil end
+      end
+    end
+  end
 
   local dungeon = ns.Dungeons[run.dungeon]
   local rw = dungeon and dungeon.rewards or {}
@@ -53,6 +91,17 @@ local function finishRun(db, result, events, opts)
     hp = tonumber(run.hp), maxHp = tonumber(run.maxHp),
     levelUps = {}, recruits = {}, items = {}, unlocked = nil, corrupt = opts.corrupt or nil,
   }
+  -- Recap: why the run ended. mvp = { slot, key, damage }; lastHit = the enemy action that landed last.
+  local st = type(run.stats) == "table" and run.stats or {}
+  local recap = { bestCombo = st.bestCombo, totalDamage = st.totalDamage, lowestHp = st.lowestHp,
+    bestHit = st.bestHit, lastHit = st.lastHit }
+  local bestSlot, bestDmg
+  for slot, dmg in pairs(type(st.damage) == "table" and st.damage or {}) do
+    if not bestDmg or dmg > bestDmg then bestSlot, bestDmg = slot, dmg end
+  end
+  local m = bestSlot and type(run.team) == "table" and run.team[bestSlot]
+  if m then recap.mvp = { slot = bestSlot, key = m.key, uid = m.uid, damage = bestDmg } end
+  rewards.recap = recap
   local after = {}
 
   p.gold = p.gold + gold
@@ -307,6 +356,8 @@ function Game.submitMove(db, path)
     run.tutorial.path = nil
     if not d or run.tutorial.step > #d.hints then run.tutorial = nil end
   end
+
+  trackStats(run, events)
 
   -- 6. defeat, 7. floor clear
   if run.hp <= 0 then

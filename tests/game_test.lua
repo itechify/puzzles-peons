@@ -658,3 +658,34 @@ T.test("duplicates report the cooldown change; at max skill they become gold", f
   for _, r in ipairs(ns.Util.deepCopy(db.lastResult.recruits)) do if r.key == "murloc_oracle" then ev = r end end
   T.eq({ ev.duplicate, ev.skill, ev.cdFrom, ev.cdTo }, { true, 1, 6, 5 })
 end)
+
+T.test("the result carries a recap: who finished the team, MVP, best combo", function()
+  local db = newDb("murloc")
+  Game.startRun(db, "elwynn", 77)
+  winFloor(db)
+  T.ok(db.run.stats.bestCombo >= 3, "best combo tracked")
+  db.run.hp = 1
+  local e = db.run.enemies[1]
+  e.cd = 1
+  e.intent = { key = "bite", action = "attack", text = "Bite", amount = 50, hits = 1 }
+  db.run.board = Board.fill(Board.new(6, 5), RNG.new(5))
+  for _, en in ipairs(db.run.enemies) do en.hp, en.maxHp = 100000, 100000 end
+  Game.submitMove(db, idlePath(db.run.board))
+  local recap = db.lastResult.recap
+  T.ok(recap, "recap present")
+  T.eq(recap.lastHit.text, "Bite")
+  T.eq(recap.lastHit.enemy, ns.Enemies[e.key].name)
+  T.eq(recap.lastHit.floor, 2)
+  T.ok(recap.bestCombo >= 3)
+  T.ok(recap.mvp and recap.mvp.damage > 0 and recap.mvp.key, "MVP from floor 1 damage")
+  T.ok(recap.lowestHp <= 0)
+end)
+
+T.test("attack events name their multipliers", function()
+  local db = newDb("murloc")
+  Game.startRun(db, "elwynn", 5)
+  local events = winFloor(db)
+  local atk = ofType(events, "attack")[1]
+  T.ok(atk.breakdown, "breakdown")
+  T.ok(atk.breakdown.combo >= 1 and atk.breakdown.leader >= 1)
+end)

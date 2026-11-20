@@ -104,7 +104,7 @@ turn), and finally `defeat`, or `floorClear` + (`floorStart` + preemptives | `vi
 - `{type="board", before=<serialized board after the path>, steps=<Board.resolve steps>, after=<serialized final board>, swaps=n}`: the board view animates the matches.
   Each combo in `steps[k].combos[j]` has `.n` = its running combo number (1-based across cascades).
 - `{type="comboTotal", combos=n, mult=x}`
-- `{type="attack", slot=s, attr=, raw=n, targets={ {enemy=i, amount=n, hp=hpAfter, mult="weak"|"strong"|nil, absorbed=bool, nullified=bool, killed=bool} }, mass=bool, sub=bool}`
+- `{type="attack", slot=s, attr=, raw=n, targets={ {enemy=i, amount=n, hp=hpAfter, mult="weak"|"strong"|nil, absorbed=bool, nullified=bool, killed=bool} }, mass=bool, sub=bool, breakdown={combo=x, leader=x, cond=x, buff=x}, leaderFired=true|nil}`. `leader` is every leader/helper multiplier together; `cond` is the board-conditional part; `leaderFired` means a condition was met this turn.
   `raw` = damage before attribute, shields and DEF. For `absorbed` targets `amount` is the HP the enemy *gained*.
 - `{type="heal", amount=n, hp=hpAfter, cured=bool}`: only when a Heal combo was matched.
 - `{type="enemyDefeated", enemy=i, drop=nil|creatureKey, chance=nil|p}`: `chance` is the drop chance that was rolled,
@@ -134,6 +134,8 @@ turn), and finally `defeat`, or `floorClear` + (`floorStart` + preemptives | `vi
 - `{type="levelUp", uid=, key=, level=, from=, cost=?}` (`cost` when from Training) · `{type="recruit", uid=, key=, duplicate=bool, skill=n, gold=?, cdFrom=?, cdTo=?, starter=true|nil}`:
   a duplicate below its skill cap raises the skill level and carries the active's base cooldown and its new one (`cdFrom`, `cdTo`;
   `Describe.recruit` renders "Skill Lv 2: cd 5->3"). At the cap (`Progression.skillCap`) it becomes `gold` (50 × rarity) instead.
+  `rewards.recap = { bestCombo, totalDamage, bestHit, lowestHp, mvp={slot,key,uid,damage}, lastHit={enemy=name, text, amount, floor, boss} }`
+  explains the run (folded from each move's events into `run.stats`).
   `rewards.recruits` entries carry the same fields. `rewards.items` holds the dungeon trophy on the first clear only.
 - `{type="evolve", uid=, from=oldKey, key=newKey}` (from `Game.evolve`)
 

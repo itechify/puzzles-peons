@@ -70,10 +70,15 @@ function Combat.planAttacks(run, summary)
     local m = run.team[slot]
     if m and (m.bound or 0) <= 0 then
       local staticAtk = Skills.staticMults(def, m)
-      local mult = comboMult * staticAtk * Skills.condAtkMult(def, m, summary) * Skills.buffMult(run, m)
+      local condAtk = Skills.condAtkMult(def, m, summary)
+      local buff = Skills.buffMult(run, m)
+      local mult = comboMult * staticAtk * condAtk * buff
+      -- What multiplied this attack, for the UI ("x1.75 combo, Leader x2"). leader = all leader/helper multipliers.
+      local breakdown = { combo = comboMult, leader = staticAtk * condAtk, cond = condAtk, buff = buff }
       local f, mass = attrFactor(summary, m.attr)
       if f > 0 then
-        plan[#plan + 1] = { slot = slot, attr = m.attr, raw = m.atk * f * mult, mass = mass, sub = false }
+        plan[#plan + 1] = { slot = slot, attr = m.attr, raw = m.atk * f * mult, mass = mass, sub = false,
+          breakdown = breakdown }
       end
       if m.sub then
         local sf, smass
@@ -84,7 +89,8 @@ function Combat.planAttacks(run, summary)
           sf = sf / 3
         end
         if sf > 0 then
-          plan[#plan + 1] = { slot = slot, attr = m.sub, raw = m.atk * sf * mult, mass = smass, sub = true }
+          plan[#plan + 1] = { slot = slot, attr = m.sub, raw = m.atk * sf * mult, mass = smass, sub = true,
+            breakdown = breakdown }
         end
       end
     end
@@ -217,7 +223,8 @@ function Combat.applyAttacks(run, summary, rng, events)
       if t.killed then killed[1] = i end
     end
     events[#events + 1] = { type = "attack", slot = a.slot, attr = a.attr, raw = floor(a.raw),
-      targets = targets, mass = a.mass, sub = a.sub }
+      targets = targets, mass = a.mass, sub = a.sub, breakdown = a.breakdown,
+      leaderFired = a.breakdown and a.breakdown.cond > 1 or nil }
     for _, i in ipairs(killed) do Combat.defeatEnemy(run, i, rng, events) end
   end
 end
