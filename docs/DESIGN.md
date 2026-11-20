@@ -222,3 +222,32 @@ A full clear unlocks the next dungeon. Clears are repeatable for XP, gold, drops
 - **Duplicates** stop at the skill level where the cooldown stops falling (cooldown floor 2). After that they pay 50 × rarity gold.
 - **Pacing:** the Deadmines keep six floors so in-progress saves stay valid. They are shorter because floors 1 and 4 hold 1–2
   enemies, pool and add scale is lower, and the three bosses have less HP.
+
+## Revision 2: reasons to experiment (from the progression critique, measured with the sim)
+
+The problems: a starter choice locked out two thirds of the playstyles (starter-only creatures have no source). Rebuilding a team
+cost about 6,000 gold (≈30 Westfall clears). Targeted drops could take 12–16 clears at the 95th percentile, and replay had no goals.
+
+1. **Recruitment contracts** (unlock after the first Westfall clear). On the Home screen, pick one *contract target*
+   from every non-evolved creature (starter-only creatures included). Each victory in any dungeon adds 1 progress. At 3
+   (5 for a ★3 boss creature) the creature joins, or a duplicate gives a skill level or gold as usual. Then pick the next one.
+   Random drops and pity stay as a bonus. Dungeon cards show "encounter chance" separately from "expected clears".
+2. **Camp XP.** Every owned creature that is not on the team gets 30% of the run's XP, so a bench catches up while you
+   play. There is no extra UI. The results screen shows "Camp: +N XP to 7 creatures".
+3. **Cheaper catch-up training.** Below (the collection's highest level − 2), training costs `10 + 5 × level` gold. Training
+   keeps the XP already earned toward the next level, fixing the bug where it reset it.
+4. **Evolution at level 12 plus trophy** (was the max level), with the current gold costs. The evolved form keeps level, XP and skill.
+5. **Tuning:**
+   - *Elemental Fury*: Elemental ATK ×1.5, rising to ×3.5 when Fire, Frost and Nature are matched. This cuts the 27-turn Deadmines clears.
+   - *Mine Gems*: convert Blight to Fire **and** create 3 Fire orbs, so it is useful where it's recruited (Elwynn).
+6. **Medals per dungeon**, each paying gold once and one contract progress:
+   - **Cleared**: win the dungeon.
+   - **Swift**: win in ≤ N turns, with N per dungeon from the sim (about the 25th percentile of bot turns).
+   - **Restricted**: win under a dungeon-specific rule shown on the card, such as Elwynn "no Fire creatures",
+     Westfall "one family only" and the Deadmines "no Heal-orb healers"
+     (no creature whose active heals).
+   Medals are evaluated inside the commit from the run's team and turn count, and shown on the dungeon cards and results.
+7. **Teach the helper.** The first time a profile owns 5+ creatures, Home and Team show a one-time hint: "Slot 5 is your
+   Helper: its leader skill also applies". Each leader and helper skill names the members it affects.
+
+Next milestone (not now): Heroic versions of the three dungeons, with visible tactical modifiers and guaranteed contract progress.
