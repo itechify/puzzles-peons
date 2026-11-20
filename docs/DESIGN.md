@@ -283,3 +283,17 @@ Next milestone (not now): Heroic versions of the three dungeons, with visible ta
    ones that don't.
 7. **Small fixes.** A helper whose skill affects only itself says "Works best with: Gnolls, Beasts". "Pick below" no longer shows
    under a filled slot after evolving.
+
+## Revision 4 (planned): Heroic dungeons
+
+Purpose: give a collected team somewhere purposeful to play. Each Heroic changes *how* you solve the board; it's not a stat check.
+- **Unlock:** a dungeon's Heroic opens after its normal Cleared medal. The card gets a Normal/Heroic toggle.
+- **Same floors and enemies,** with HP ×1.6, ATK ×1.35, plus one **visible modifier** shown on the card, in the battle header
+  and in a one-time hint:
+  - *Elwynn Heroic, "Kobold Candlesmoke":* skyfall includes Blight orbs (weight 0.6 of a normal orb), so clearing junk matters.
+  - *Westfall Heroic, "Restless Harvest":* enemy countdowns are 1 lower (minimum 1), so tempo, delays and heals matter.
+  - *Deadmines Heroic, "Fog of the Foundry":* move time −1 s and every boss shield needs +1 combo. This one rewards planning.
+- **Rewards:** XP and gold ×1.5, +2 contract progress on victory (instead of 1), boss recruit chance 50% after the first clear, and a
+  *Heroic* medal per dungeon (gold, once). The medal shows on the card next to the other three.
+- The balance target is that a level-appropriate team with a sensible leader/helper wins 60–80% (sim), and the modifier is the
+  thing players talk about.
