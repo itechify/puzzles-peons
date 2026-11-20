@@ -1,2 +1,131 @@
 local ADDON, ns = ...
--- Stub: not implemented yet (see docs/ARCHITECTURE.md for the owner and contract).
+-- Sound effects. ns.Sound.Play(key [, n]) plays a short UI sound on the SFX channel.
+--
+-- Lookup order for a key:
+--   1. ns.AssetIds.soundKits[key]  -> PlaySound(kitId, "SFX")
+--   2. ns.AssetIds.sounds[key]     -> PlaySoundFile(fileDataID, "SFX")
+--   2b. the same two tables under the key's ALIAS names (e.g. swap -> sounds.orbTick)
+--   3. a built-in SOUNDKIT fallback (named constants from the client's SoundKitConstants), if present.
+-- Values may also be lists; Play(key, n) then picks entry n (clamped), which is how the rising combo
+-- chime works: WoW can't change pitch, so combo n plays the n-th chime of a list.
+-- Silent no-op when sound is disabled (db.settings.sound == false) or nothing is found.
+
+local Sound = {}
+ns.Sound = Sound
+
+-- Fallbacks by SOUNDKIT constant name (resolved lazily; missing names are skipped).
+local FALLBACK = {
+  click = { "IG_MAINMENU_OPTION_CHECKBOX_ON" },
+  pickup = { "IG_ABILITY_ICON_DROP" },
+  swap = { "IG_MAINMENU_OPTION_CHECKBOX_OFF" },
+  drop = { "PUT_DOWN_GEMS" },
+  combo = { "UI_70_ARTIFACT_FORGE_TRAIT_FIRST_TRAIT", "UI_70_ARTIFACT_FORGE_TRAIT_RANKUP",
+            "UI_70_ARTIFACT_FORGE_TRAIT_GOLD_TRAIT", "UI_70_ARTIFACT_FORGE_TRAIT_FINALRANK" },
+  timerWarn = { "UI_BATTLEGROUND_COUNTDOWN_TIMER" },
+  timeUp = { "UI_BATTLEGROUND_COUNTDOWN_FINISHED" },
+  convert = { "IG_SPELLBOOK_OPEN" },
+  active = { "UI_70_ARTIFACT_FORGE_TRAIT_GOLD_TRAIT" },
+  hit = { "IG_CHARACTER_INFO_TAB" },
+  enemyAttack = { "RAID_WARNING" },
+  heal = { "IG_QUEST_LIST_OPEN" },
+  victory = { "READY_CHECK" },
+  defeat = { "IG_SPELLBOOK_CLOSE" },
+  coin = { "LOOT_WINDOW_COIN_SOUND" },
+}
+
+-- Semantic keys -> candidate keys in ns.AssetIds.sounds / soundKits (first hit wins).
+-- A list value of a candidate (e.g. sounds.comboChime = {id1, id2, ...}) is indexed by n.
+local ALIAS = {
+  swap = { "orbTick", "U_CHAT_SCROLL_BUTTON" },
+  pickup = { "IG_CHARACTER_INFO_TAB" },
+  drop = { "orbTick" },
+  combo = { "comboChime" },
+  click = { "U_CHAT_SCROLL_BUTTON" },
+  timerWarn = { "ALARM_CLOCK_WARNING_3" },
+  enemyAttack = { "RAID_WARNING" },
+  victory = { "victory", "UI_RAID_BOSS_DEFEATED" },
+  defeat = { "defeat" },
+  coin = { "coin", "LOOT_WINDOW_COIN_SOUND" },
+  levelUp = { "levelUp" },
+  active = { "UI_EPICLOOT_TOAST" },
+  bossDefeated = { "UI_RAID_BOSS_DEFEATED" },
+  floorClear = { "IG_QUEST_LIST_COMPLETE", "questComplete" },
+  hitFire = { "fireImpact" }, hitFrost = { "frostImpact" }, hitNature = { "natureImpact" },
+  hitHoly = { "holyImpact" }, hitShadow = { "shadowImpact" },
+}
+
+-- Minimum seconds between two plays of the same key (swap ticks during a fast flick).
+local THROTTLE = { swap = 0.035, hit = 0.05, timerWarn = 0.5 }
+local lastPlayed = {}
+
+local function enabled()
+  local db = ns.db
+  if db and db.settings and db.settings.sound == false then return false end
+  return true
+end
+
+local function pick(v, n)
+  if type(v) == "table" then
+    if #v == 0 then return nil end
+    n = n or 1
+    if n < 1 then n = 1 end
+    if n > #v then n = #v end
+    return v[n]
+  end
+  return v
+end
+
+local function now()
+  return GetTime and GetTime() or 0
+end
+
+-- Resolves a key to ("kit", id) or ("file", id), or nil.
+function Sound.Resolve(key, n)
+  local ids = ns.AssetIds
+  -- File IDs need PlaySoundFile (not in the generated API docs for this client): skip them if absent.
+  local files = PlaySoundFile ~= nil and ids and ids.sounds or nil
+  if ids then
+    local kit = ids.soundKits and pick(ids.soundKits[key], n)
+    if kit then return "kit", kit end
+    local file = files and pick(files[key], n)
+    if file then return "file", file end
+    local alias = ALIAS[key]
+    if alias then
+      for _, a in ipairs(alias) do
+        kit = ids.soundKits and pick(ids.soundKits[a], n)
+        if kit then return "kit", kit end
+        file = files and pick(files[a], n)
+        if file then return "file", file end
+      end
+    end
+  end
+  local names = FALLBACK[key]
+  if names and SOUNDKIT then
+    local name = pick(names, n)
+    local id = name and SOUNDKIT[name]
+    if id then return "kit", id end
+  end
+  return nil
+end
+
+function Sound.Play(key, n)
+  if not key or not enabled() then return end
+  local gap = THROTTLE[key]
+  if gap then
+    local t = now()
+    if lastPlayed[key] and t - lastPlayed[key] < gap then return end
+    lastPlayed[key] = t
+  end
+  local kind, id = Sound.Resolve(key, n)
+  if not kind then return end
+  if kind == "kit" then
+    if PlaySound then pcall(PlaySound, id, "SFX") end
+  elseif PlaySoundFile then
+    pcall(PlaySoundFile, id, "SFX")
+  end
+end
+
+-- Rising chime for the n-th combo of a turn.
+function Sound.Combo(n)
+  Sound.Play("combo", n)
+end

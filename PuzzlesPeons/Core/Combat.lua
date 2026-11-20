@@ -1,2 +1,447 @@
 local ADDON, ns = ...
--- Stub: not implemented yet (see docs/ARCHITECTURE.md for the owner and contract).
+-- Combat rules: damage and healing formulas, statuses, enemy intents and enemy actions. Pure.
+-- Functions take a run (or a hand-built run-like table in tests) and mutate it; events are appended
+-- to the `events` list passed in. Content is read at call time.
+--
+-- Turn summary (Combat.summarize): { total, distinct, maxCount, maxByType = {type=n},
+--   byType = {type = {counts...}}, orbs = {type = orbs matched} }
+
+local Combat = {}
+ns.Combat = Combat
+
+local floor = math.floor
+
+Combat.ENRAGE_MULT = 1.5
+Combat.MIN_MOVE_TIME = 2
+Combat.MOVE_TIMES = { relaxed = 7, standard = 5, brisk = 4 }
+
+------------------------------------------------------------------------ formulas
+
+function Combat.summarize(combos)
+  local s = { total = 0, distinct = 0, maxCount = 0, maxByType = {}, byType = {}, orbs = {} }
+  for _, c in ipairs(combos) do
+    s.total = s.total + 1
+    local t = c.type
+    if not s.byType[t] then
+      s.byType[t] = {}
+      if t ~= "blight" then s.distinct = s.distinct + 1 end
+    end
+    table.insert(s.byType[t], c.count)
+    s.orbs[t] = (s.orbs[t] or 0) + c.count
+    if c.count > (s.maxByType[t] or 0) then s.maxByType[t] = c.count end
+    if t ~= "blight" and c.count > s.maxCount then s.maxCount = c.count end
+  end
+  return s
+end
+
+-- 1 + 0.25 x (combos - 1)
+function Combat.comboMult(total)
+  if total <= 1 then return 1 end
+  return 1 + 0.25 * (total - 1)
+end
+
+-- ATK x (1 + 0.25 x (orbs - 3))
+function Combat.orbFactor(count)
+  return 1 + 0.25 * (count - 3)
+end
+
+-- Sum of orb factors and the mass flag for one attribute's combos.
+local function attrFactor(summary, attr)
+  local list = summary.byType[attr]
+  if not list then return 0, false end
+  local f, mass = 0, false
+  for _, n in ipairs(list) do
+    f = f + Combat.orbFactor(n)
+    if n >= 5 then mass = true end
+  end
+  return f, mass
+end
+
+-- The attacks of the turn, before targets: { {slot, attr, raw, mass, sub}, ... } in slot order,
+-- main attack then sub attack. Bound members do not attack. Pure (does not mutate the run).
+function Combat.planAttacks(run, summary)
+  local plan = {}
+  local Skills = ns.Skills
+  local def = Skills.leaderDef(run)
+  local comboMult = Combat.comboMult(summary.total)
+  for slot = 1, #run.team do
+    local m = run.team[slot]
+    if m and (m.bound or 0) <= 0 then
+      local staticAtk = Skills.staticMults(def, m)
+      local mult = comboMult * staticAtk * Skills.condAtkMult(def, m, summary) * Skills.buffMult(run, m)
+      local f, mass = attrFactor(summary, m.attr)
+      if f > 0 then
+        plan[#plan + 1] = { slot = slot, attr = m.attr, raw = m.atk * f * mult, mass = mass, sub = false }
+      end
+      if m.sub then
+        local sf, smass
+        if m.sub == m.attr then
+          sf, smass = f * 0.1, mass
+        else
+          sf, smass = attrFactor(summary, m.sub)
+          sf = sf / 3
+        end
+        if sf > 0 then
+          plan[#plan + 1] = { slot = slot, attr = m.sub, raw = m.atk * sf * mult, mass = smass, sub = true }
+        end
+      end
+    end
+  end
+  return plan
+end
+
+-- Heal of the turn (before the max-HP cap) and whether it cures poison.
+function Combat.planHeal(run, summary)
+  local list = summary.byType.heal
+  if not list then return 0, false end
+  local f = 0
+  for _, n in ipairs(list) do f = f + Combat.orbFactor(n) end
+  local amount = floor(run.rcv * f * Combat.comboMult(summary.total) * ns.Skills.healMult(ns.Skills.leaderDef(run)))
+  return amount, (summary.orbs.heal or 0) >= 4
+end
+
+------------------------------------------------------------------------ targets
+
+function Combat.alive(run)
+  local n = 0
+  for _, e in ipairs(run.enemies) do if not e.dead then n = n + 1 end end
+  return n
+end
+
+-- The selected target if it is alive, else the leftmost living enemy.
+function Combat.currentTarget(run)
+  local t = run.target
+  if t and run.enemies[t] and not run.enemies[t].dead then return t end
+  for i, e in ipairs(run.enemies) do
+    if not e.dead then return i end
+  end
+  return nil
+end
+
+-- One hit of `raw` damage of `attr` on enemy i. Mutates the enemy's HP (not its dead flag).
+-- summary = the turn summary (nil for actives: a combo shield nullifies them).
+-- Returns { enemy, amount, hp, mult, absorbed, nullified, killed }.
+function Combat.hitEnemy(run, i, raw, attr, summary)
+  local e = run.enemies[i]
+  local am = ns.Orbs.mult(attr, e.attr)
+  local res = { enemy = i, mult = am > 1 and "strong" or (am < 1 and "weak" or nil) }
+  local st = e.status or {}
+  if st.comboShield and (summary and summary.total or 0) < st.comboShield.combos then
+    res.amount, res.hp, res.nullified = 0, e.hp, true
+    return res
+  end
+  if st.absorb and st.absorb.attr == attr then
+    local heal = floor(raw * am)
+    local before = e.hp
+    e.hp = math.min(e.maxHp, e.hp + heal)
+    res.amount, res.hp, res.absorbed = e.hp - before, e.hp, true
+    return res
+  end
+  local dmg = raw * am
+  if st.shield then dmg = dmg * (1 - st.shield.reduce) end
+  dmg = floor(dmg - (e.def or 0))
+  if dmg < 1 then dmg = 1 end
+  if dmg > e.hp then dmg = e.hp end -- damage beyond the enemy's HP is lost
+  e.hp = e.hp - dmg
+  res.amount, res.hp = dmg, e.hp
+  if e.hp <= 0 then res.killed = true end
+  return res
+end
+
+-- Marks enemy i defeated, rolls its drop and appends an enemyDefeated event.
+function Combat.defeatEnemy(run, i, rng, events)
+  local e = run.enemies[i]
+  if e.dead then return end
+  e.dead, e.hp, e.intent = true, 0, nil
+  local drop
+  if e.recruit and (e.dropRate or 0) > 0 and rng:chance(e.dropRate) then
+    drop = e.recruit
+    run.earned = run.earned or { xp = 0, gold = 0, drops = {}, items = {} }
+    table.insert(run.earned.drops, drop)
+  end
+  if run.target == i then run.target = nil end
+  events[#events + 1] = { type = "enemyDefeated", enemy = i, drop = drop }
+end
+
+-- Runs the turn's attacks: attack events (slot order), enemyDefeated events after the killing hit.
+function Combat.applyAttacks(run, summary, rng, events)
+  local plan = Combat.planAttacks(run, summary)
+  for _, a in ipairs(plan) do
+    if Combat.alive(run) == 0 then break end
+    local targets, killed = {}, {}
+    if a.mass then
+      for i, e in ipairs(run.enemies) do
+        if not e.dead then
+          local t = Combat.hitEnemy(run, i, a.raw, a.attr, summary)
+          targets[#targets + 1] = t
+          if t.killed then killed[#killed + 1] = i end
+        end
+      end
+    else
+      local i = Combat.currentTarget(run)
+      local t = Combat.hitEnemy(run, i, a.raw, a.attr, summary)
+      targets[1] = t
+      if t.killed then killed[1] = i end
+    end
+    events[#events + 1] = { type = "attack", slot = a.slot, attr = a.attr, raw = floor(a.raw),
+      targets = targets, mass = a.mass, sub = a.sub }
+    for _, i in ipairs(killed) do Combat.defeatEnemy(run, i, rng, events) end
+  end
+end
+
+-- Heals the team from heal combos. Appends a heal event when there was a heal combo.
+function Combat.applyHeal(run, summary, events)
+  local amount, cures = Combat.planHeal(run, summary)
+  if not summary.byType.heal then return end
+  local before = run.hp
+  run.hp = math.min(run.maxHp, run.hp + amount)
+  local cured = false
+  if cures and run.status.poison then run.status.poison = nil; cured = true end
+  events[#events + 1] = { type = "heal", amount = run.hp - before, hp = run.hp, cured = cured }
+end
+
+------------------------------------------------------------------------ statuses
+
+local function tickTurns(holder, field, what, events, extra)
+  local s = holder[field]
+  if s then
+    s.turns = s.turns - 1
+    if s.turns <= 0 then
+      holder[field] = nil
+      local ev = { type = "statusTick", what = what, expired = true }
+      if extra then for k, v in pairs(extra) do ev[k] = v end end
+      events[#events + 1] = ev
+    end
+  end
+end
+
+-- Step 4 of the turn: poison, player buffs and timers, binds, active cooldowns, enemy statuses.
+-- (The player's damage shield ticks at the end of the turn instead: see Combat.tickEndOfTurn.)
+function Combat.tickStatuses(run, events)
+  local st = run.status
+  if st.poison then
+    local dmg = st.poison.dmg
+    local before = run.hp
+    run.hp = math.max(1, run.hp - dmg) -- poison never kills
+    st.poison.turns = st.poison.turns - 1
+    local ev = { type = "statusTick", what = "poison", amount = before - run.hp, hp = run.hp }
+    if st.poison.turns <= 0 then st.poison = nil; ev.expired = true end
+    events[#events + 1] = ev
+  end
+  tickTurns(st, "haste", "haste", events)
+  tickTurns(st, "moveBonus", "moveBonus", events)
+  if st.buffs then
+    local keep = {}
+    for _, b in ipairs(st.buffs) do
+      b.turns = b.turns - 1
+      if b.turns > 0 then keep[#keep + 1] = b
+      else events[#events + 1] = { type = "statusTick", what = "buff", expired = true, attr = b.attr, family = b.family } end
+    end
+    st.buffs = keep
+  end
+  local cds = {}
+  for slot, m in ipairs(run.team) do
+    if (m.bound or 0) > 0 then
+      m.bound = m.bound - 1
+      if m.bound <= 0 then
+        m.bound = 0
+        events[#events + 1] = { type = "statusTick", what = "bind", slot = slot, expired = true }
+      end
+    end
+    if (m.cd or 0) > 0 then m.cd = m.cd - 1 end
+    cds[slot] = m.cd or 0
+  end
+  events[#events + 1] = { type = "cooldowns", cds = cds }
+  for i, e in ipairs(run.enemies) do
+    if not e.dead and e.status then
+      tickTurns(e.status, "shield", "enemyShield", events, { enemy = i })
+      tickTurns(e.status, "absorb", "absorb", events, { enemy = i })
+      tickTurns(e.status, "comboShield", "comboShield", events, { enemy = i })
+    end
+  end
+end
+
+-- After the enemy phase: the player's damage shield loses a turn.
+function Combat.tickEndOfTurn(run, events)
+  tickTurns(run.status, "shield", "shield", events)
+end
+
+------------------------------------------------------------------------ enemies
+
+-- Builds the intent of an enemy's next action with all numbers fixed now (honest preview).
+-- Returns intent, spec.
+function Combat.makeIntent(run, e, rng)
+  local key = e.override or e.pattern[e.step] or e.pattern[1]
+  local spec = ns.EnemyActions[key]
+  local intent = { key = key, action = spec.action, text = spec.name, icon = spec.icon,
+    override = e.override and true or nil }
+  local atk = e.atk * ((e.status and e.status.enraged) and Combat.ENRAGE_MULT or 1)
+  local a = spec.action
+  if a == "attack" then
+    intent.amount = floor(atk * (spec.mult or 1) + 0.5)
+    intent.hits = spec.hits or 1
+  elseif a == "poison" then
+    intent.amount = math.max(1, floor(atk * (spec.mult or 0.3) + 0.5))
+    intent.turns = spec.turns
+  elseif a == "bind" then
+    local slots = {}
+    for slot, m in ipairs(run.team) do
+      if m then slots[#slots + 1] = slot end
+    end
+    intent.slot = slots[rng:int(1, #slots)]
+    intent.turns = spec.turns
+  elseif a == "blight" then
+    intent.n = spec.n
+  elseif a == "shield" then
+    intent.reduce, intent.turns = spec.reduce, spec.turns
+  elseif a == "absorb" then
+    intent.attr, intent.turns = spec.attr, spec.turns
+  elseif a == "comboShield" then
+    intent.combos, intent.turns = spec.combos, spec.turns
+  elseif a == "haste" then
+    intent.seconds, intent.turns = spec.seconds, spec.turns
+  elseif a == "heal" then
+    intent.pct = spec.pct
+    intent.amount = floor(e.maxHp * spec.pct)
+  end
+  return intent, spec
+end
+
+-- Sets the next intent and resets the countdown to that action's countdown.
+function Combat.setNextIntent(run, e, rng)
+  local intent, spec = Combat.makeIntent(run, e, rng)
+  e.intent = intent
+  e.cd = spec.cd or e.cdMax
+  return intent
+end
+
+-- Performs enemy i's current intent. Appends an enemyAction event. Mutates run.
+function Combat.enemyAct(run, i, rng, events, preemptive)
+  local e = run.enemies[i]
+  local it = e.intent
+  local ev = { type = "enemyAction", enemy = i, action = it.action, key = it.key, text = it.text,
+    preemptive = preemptive or nil }
+  local a = it.action
+  if a == "attack" then
+    local keep = 1
+    if run.status.shield then keep = keep * (1 - run.status.shield.reduce) end
+    keep = keep * (1 - ns.Skills.damageReduction(ns.Skills.leaderDef(run)))
+    ev.hits = {}
+    for _ = 1, it.hits or 1 do
+      if run.hp <= 0 then break end
+      local dmg = math.max(1, floor(it.amount * keep))
+      run.hp = math.max(0, run.hp - dmg)
+      table.insert(ev.hits, dmg)
+    end
+  elseif a == "blight" then
+    ev.changed = ns.Board.convertRandom(run.board, rng, it.n, "blight")
+    ev.to = "blight"
+  elseif a == "poison" then
+    run.status.poison = { dmg = it.amount, turns = it.turns }
+    ev.status = { poison = { dmg = it.amount, turns = it.turns } }
+  elseif a == "bind" then
+    local m = run.team[it.slot]
+    if m then
+      m.bound = math.max(m.bound or 0, it.turns)
+      ev.slot = it.slot
+      ev.status = { bind = { slot = it.slot, turns = m.bound } }
+    end
+  elseif a == "shield" then
+    e.status.shield = { reduce = it.reduce, turns = it.turns }
+    ev.status = { shield = { reduce = it.reduce, turns = it.turns } }
+  elseif a == "absorb" then
+    e.status.absorb = { attr = it.attr, turns = it.turns }
+    ev.status = { absorb = { attr = it.attr, turns = it.turns } }
+  elseif a == "comboShield" then
+    e.status.comboShield = { combos = it.combos, turns = it.turns }
+    ev.status = { comboShield = { combos = it.combos, turns = it.turns } }
+  elseif a == "haste" then
+    run.status.haste = { seconds = it.seconds, turns = it.turns }
+    ev.status = { haste = { seconds = it.seconds, turns = it.turns } }
+  elseif a == "heal" then
+    local before = e.hp
+    e.hp = math.min(e.maxHp, e.hp + it.amount)
+    ev.amount = e.hp - before
+    ev.enemyHp = e.hp
+  end
+  ev.hp = run.hp
+  events[#events + 1] = ev
+  -- Advance the pattern (an override replaces one action without advancing).
+  if it.override then e.override = nil
+  else e.step = (e.step % #e.pattern) + 1 end
+end
+
+-- HP thresholds: called after the player's damage. A fired threshold changes what the enemy does
+-- NEXT, never what lands this turn: an override waits for the current intent to finish, and enrage
+-- only raises numbers computed afterwards. Marks the enemy dirty so its intent is refreshed.
+function Combat.checkThresholds(run, events)
+  for i, e in ipairs(run.enemies) do
+    if not e.dead and e.thresholds then
+      for k, th in ipairs(e.thresholds) do
+        e.fired = e.fired or {}
+        if not e.fired[k] and e.hp < e.maxHp * th.below then
+          e.fired[k] = true
+          if th.enrage then
+            e.status.enraged = true
+            events[#events + 1] = { type = "enemyStatus", enemy = i, status = "enraged", mult = Combat.ENRAGE_MULT }
+          end
+          if th.action then
+            e.override = th.action
+            events[#events + 1] = { type = "enemyStatus", enemy = i, status = "threshold", action = th.action }
+          end
+          e.dirty = true
+        end
+      end
+    end
+  end
+end
+
+-- Step 5: countdowns, then actions in left-to-right order. Stops if the team falls.
+function Combat.enemyPhase(run, rng, events)
+  local acted = {}
+  for i, e in ipairs(run.enemies) do
+    if not e.dead then
+      e.cd = e.cd - 1
+      events[#events + 1] = { type = "countdown", enemy = i, cd = math.max(0, e.cd) }
+    end
+  end
+  for i, e in ipairs(run.enemies) do
+    if run.hp <= 0 then break end
+    if not e.dead and e.cd <= 0 then
+      Combat.enemyAct(run, i, rng, events)
+      acted[i] = true
+      local intent = Combat.setNextIntent(run, e, rng)
+      e.dirty = nil
+      events[#events + 1] = { type = "intent", enemy = i, intent = ns.Util.deepCopy(intent), cd = e.cd }
+    end
+  end
+  Combat.refreshDirty(run, rng, events)
+end
+
+-- Enemies whose state changed without acting get a fresh intent (same countdown).
+function Combat.refreshDirty(run, rng, events)
+  for i, e in ipairs(run.enemies) do
+    if e.dirty then
+      e.dirty = nil
+      if not e.dead then
+        e.intent = Combat.makeIntent(run, e, rng)
+        events[#events + 1] = { type = "intent", enemy = i, intent = ns.Util.deepCopy(e.intent), cd = e.cd }
+      end
+    end
+  end
+end
+
+------------------------------------------------------------------------ move time
+
+-- Seconds for this turn's move: setting + leader + bonuses - haste.
+function Combat.moveTime(run, settingKey)
+  local t = Combat.MOVE_TIMES[settingKey or "standard"] or Combat.MOVE_TIMES.standard
+  if run then
+    t = t + ns.Skills.leaderMoveTime(ns.Skills.leaderDef(run))
+    local st = run.status or {}
+    if st.moveBonus then t = t + st.moveBonus.seconds end
+    if st.haste then t = t - st.haste.seconds end
+  end
+  if t < Combat.MIN_MOVE_TIME then t = Combat.MIN_MOVE_TIME end
+  return t
+end

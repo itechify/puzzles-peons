@@ -1,2 +1,392 @@
 local ADDON, ns = ...
--- Stub: not implemented yet (see docs/ARCHITECTURE.md for the owner and contract).
+-- The commit layer: the only code that mutates db. Every function mutates db synchronously and
+-- returns an event log (see docs/ARCHITECTURE.md). Pure: no WoW API, no clock.
+-- Randomness comes only from the run's RNG (run.rng); every function that draws writes it back.
+
+local Game = {}
+ns.Game = Game
+
+local Util = ns.Util
+local fmtInt = ns.Util.fmtInt
+
+------------------------------------------------------------------------ helpers
+
+local function newRng(run) return ns.RNG.new(run.rng) end
+local function saveRng(run, rng) run.rng = rng.state end
+
+local function isFirstClear(profile, dungeonKey)
+  local d = profile.dungeons[dungeonKey]
+  return not d or (d.clears or 0) == 0
+end
+
+-- The one place rewards are granted. Guarded by profile.claimed[run.id]. Tolerates partial runs.
+-- result = "victory" | "defeat" | "abandoned". Appends events; sets db.lastResult; clears db.run.
+local function finishRun(db, result, events, opts)
+  opts = opts or {}
+  local run, p = db.run, db.profile
+  db.run = nil
+  if type(run) ~= "table" then return nil end
+  local id = type(run.id) == "string" and run.id or nil
+  if id and p.claimed[id] then return nil end -- already granted: never twice
+  if id then p.claimed[id] = true end
+
+  local dungeon = ns.Dungeons[run.dungeon]
+  local rw = dungeon and dungeon.rewards or {}
+  local earned = type(run.earned) == "table" and run.earned or {}
+  local floorXp = tonumber(earned.xp) or 0
+  local floorGold = tonumber(earned.gold) or 0
+  local victory = result == "victory"
+  local firstClear = victory and isFirstClear(p, run.dungeon)
+
+  local xp, gold
+  if victory then
+    xp = floorXp + (rw.bossXp or 0) + (firstClear and (rw.firstClearXp or 0) or 0)
+    gold = floorGold + (rw.bossGold or 0) + (firstClear and (rw.firstClearGold or 0) or 0)
+  else
+    xp = math.floor(floorXp * ns.Progression.DEFEAT_SHARE)
+    gold = math.floor(floorGold * ns.Progression.DEFEAT_SHARE)
+  end
+
+  local rewards = {
+    result = result, runId = id, dungeon = run.dungeon, floor = run.floor, floors = run.floors,
+    turns = run.turn, xp = xp, gold = gold, firstClear = firstClear or false,
+    hp = tonumber(run.hp), maxHp = tonumber(run.maxHp),
+    levelUps = {}, recruits = {}, items = {}, unlocked = nil, corrupt = opts.corrupt or nil,
+  }
+  local after = {}
+
+  p.gold = p.gold + gold
+  -- XP to every team member still in the collection (slot order).
+  if type(run.team) == "table" then
+    for _, m in ipairs(run.team) do
+      local entry = type(m) == "table" and p.collection[m.uid] or nil
+      if entry then
+        local levels = ns.Progression.addXp(entry, xp)
+        if #levels > 0 then
+          local lv = levels[#levels]
+          table.insert(rewards.levelUps, { uid = entry.uid, key = entry.key, from = levels[1] - 1, level = lv })
+          after[#after + 1] = { type = "levelUp", uid = entry.uid, key = entry.key, level = lv, from = levels[1] - 1 }
+        end
+      end
+    end
+  end
+
+  if victory then
+    -- Drops (rolled when each enemy fell), in order.
+    for _, key in ipairs(type(earned.drops) == "table" and earned.drops or {}) do
+      if ns.Creatures[key] then
+        local r = ns.Profile.recruit(p, key, id)
+        table.insert(rewards.recruits, r)
+        after[#after + 1] = { type = "recruit", uid = r.uid, key = key, duplicate = r.duplicate,
+          skill = r.skill, gold = r.gold }
+      end
+    end
+    -- Trophy and other items.
+    local items = {}
+    if rw.trophy then items[#items + 1] = rw.trophy end
+    for _, it in ipairs(type(earned.items) == "table" and earned.items or {}) do items[#items + 1] = it end
+    for _, it in ipairs(items) do
+      p.items[it] = (p.items[it] or 0) + 1
+      table.insert(rewards.items, it)
+    end
+    local prog = p.dungeons[run.dungeon] or { unlocked = true, clears = 0 }
+    p.dungeons[run.dungeon] = prog
+    prog.clears = (prog.clears or 0) + 1
+    if not prog.best or (run.turn or 0) < prog.best then prog.best = run.turn end
+    if dungeon and dungeon.unlock then
+      local nxt = p.dungeons[dungeon.unlock] or { clears = 0 }
+      if not nxt.unlocked then
+        nxt.unlocked = true
+        rewards.unlocked = dungeon.unlock
+      end
+      p.dungeons[dungeon.unlock] = nxt
+    end
+  else
+    rewards.lostDrops = Util.deepCopy(type(earned.drops) == "table" and earned.drops or {})
+  end
+
+  db.lastResult = rewards
+  events[#events + 1] = { type = result == "victory" and "victory" or "defeat", result = result,
+    rewards = Util.deepCopy(rewards) }
+  for _, ev in ipairs(after) do events[#events + 1] = ev end
+  return rewards
+end
+Game._finishRun = finishRun
+
+-- If every enemy is dead: floor clear, then the next floor or victory. Shared by moves and actives.
+local function advanceIfCleared(db, rng, events)
+  local run = db.run
+  if ns.Combat.alive(run) > 0 then return false end
+  local rw = ns.Dungeons[run.dungeon].rewards or {}
+  run.earned.xp = run.earned.xp + (rw.floorXp or 0)
+  run.earned.gold = run.earned.gold + (rw.floorGold or 0)
+  run.earned.floors = (run.earned.floors or 0) + 1
+  events[#events + 1] = { type = "floorClear", floor = run.floor, floors = run.floors,
+    xp = run.earned.xp, gold = run.earned.gold }
+  if run.floor >= run.floors then
+    saveRng(run, rng)
+    finishRun(db, "victory", events)
+    return true
+  end
+  run.floor = run.floor + 1
+  -- Floor-scoped statuses on the team carry over; enemy-side state is per floor.
+  ns.Run.spawnFloor(run, rng, events, run.firstClear)
+  return true
+end
+
+------------------------------------------------------------------------ API
+
+-- Migrates and repairs db. A run that cannot be resumed is abandoned safely (rewards guarded).
+function Game.init(db)
+  db = ns.Save.migrate(db)
+  if db.run ~= nil then
+    local ok = ns.Run.validate(db.run)
+    if ok and db.profile.claimed[db.run.id] then ok = false end
+    if not ok then
+      local events = {}
+      finishRun(db, "abandoned", events, { corrupt = true })
+      db.run = nil
+    end
+  end
+  return db
+end
+
+function Game.chooseStarter(db, starterKey)
+  local p = db.profile
+  if p.starter then return {}, "alreadyChosen" end
+  local squad = ns.Starters[starterKey]
+  if not squad then return {}, "unknownStarter" end
+  p.starter = starterKey
+  local events, team = {}, {}
+  for slot, key in ipairs(squad.members) do
+    local uid = ns.Profile.addCreature(p, key, 0)
+    team[slot] = uid
+    events[#events + 1] = { type = "recruit", uid = uid, key = key, duplicate = false, skill = 0, starter = true }
+  end
+  p.teams[1] = team
+  p.activeTeam = 1
+  return events
+end
+
+-- Starts a run. seed is optional (the UI passes time(); the default is derived from the run id).
+-- Returns run, events  or  nil, reason.
+function Game.startRun(db, dungeonKey, seed)
+  local p = db.profile
+  if db.run then return nil, "runInProgress" end
+  local dungeon = ns.Dungeons[dungeonKey]
+  if not dungeon then return nil, "unknownDungeon" end
+  if not ns.Profile.isUnlocked(p, dungeonKey) then return nil, "locked" end
+  if #ns.Profile.teamUids(p) == 0 then return nil, "noTeam" end
+  -- Never reuse a claimed id (a repaired profile may have lost nextRunId).
+  local id = "r" .. fmtInt(p.nextRunId)
+  while p.claimed[id] do
+    p.nextRunId = p.nextRunId + 1
+    id = "r" .. fmtInt(p.nextRunId)
+  end
+  p.nextRunId = p.nextRunId + 1
+  seed = seed or ns.RNG.seedFrom(dungeonKey, id, fmtInt(p.nextUid))
+  local tutorial = (not p.tutorial.drag) and dungeon.tutorial ~= nil
+  local run = ns.Run.new(p, dungeonKey, seed, { id = id, tutorial = tutorial,
+    firstClear = isFirstClear(p, dungeonKey) })
+  db.run = run
+  db.lastResult = nil
+  local events = {}
+  local rng = newRng(run)
+  ns.Run.spawnFloor(run, rng, events, run.firstClear)
+  saveRng(run, rng)
+  table.insert(events, 1, { type = "runStart", runId = id, dungeon = dungeonKey,
+    board = ns.Board.serialize(run.board), hp = run.hp, maxHp = run.maxHp, tutorial = run.tutorial and true or nil })
+  return run, events
+end
+
+-- Uses the active of team slot `slot`. Costs no turn. Returns true, events  or  false, reason.
+function Game.useActive(db, slot)
+  local run = db.run
+  if not run then return false, "noRun" end
+  local ok, reason = ns.Skills.canUse(run, slot)
+  if not ok then return false, reason end
+  local rng = newRng(run)
+  local member = run.team[slot]
+  local effects, after = ns.Skills.useActive(run, slot, rng)
+  local events = { { type = "active", slot = slot, skill = member.active, effects = effects,
+    cd = member.cd, hp = run.hp } }
+  for _, ev in ipairs(after) do events[#events + 1] = ev end
+  ns.Combat.checkThresholds(run, events)
+  if not advanceIfCleared(db, rng, events) then
+    ns.Combat.refreshDirty(run, rng, events)
+  end
+  if db.run then saveRng(db.run, rng) end
+  return true, events
+end
+
+function Game.setTarget(db, enemyIndex)
+  local run = db.run
+  if not run then return end
+  local e = enemyIndex and run.enemies[enemyIndex]
+  if e and not e.dead then run.target = enemyIndex else run.target = nil end
+end
+
+function Game.moveTime(db)
+  return ns.Combat.moveTime(db.run, db.settings and db.settings.moveTime)
+end
+
+-- Validates a drag path against the board without touching it. Returns swaps or nil, reason.
+local function checkPath(board, path)
+  if type(path) ~= "table" or #path < 2 then return nil, "noSwap" end
+  local n = ns.Board.size(board)
+  for k = 1, #path do
+    local i = path[k]
+    if type(i) ~= "number" or i < 1 or i > n or i ~= math.floor(i) then return nil, "badPath" end
+  end
+  local swaps = 0
+  for k = 2, #path do
+    if path[k] ~= path[k - 1] then
+      if not ns.Board.adjacent(board, path[k - 1], path[k]) then return nil, "badPath" end
+      swaps = swaps + 1
+    end
+  end
+  if swaps == 0 then return nil, "noSwap" end
+  return swaps
+end
+
+-- Plays one turn. Returns events (empty plus a reason when the move was rejected: no turn passes).
+function Game.submitMove(db, path)
+  local run = db.run
+  if not run then return {}, "noRun" end
+  local swaps, why = checkPath(run.board, path)
+  if not swaps then return {}, why end
+
+  local Board, Combat = ns.Board, ns.Combat
+  local events = {}
+  local rng = newRng(run)
+  Board.applyPath(run.board, path)
+  local before = Board.serialize(run.board)
+  local res = Board.resolve(run.board, rng)
+  local n = 0
+  for _, step in ipairs(res.steps) do
+    for _, c in ipairs(step.combos) do n = n + 1; c.n = n end
+  end
+  run.turn = run.turn + 1
+  events[#events + 1] = { type = "board", before = before, steps = res.steps, after = Board.serialize(run.board),
+    swaps = swaps }
+  local summary = Combat.summarize(res.combos)
+  events[#events + 1] = { type = "comboTotal", combos = summary.total, mult = Combat.comboMult(summary.total) }
+
+  -- 2. attacks, 3. heal
+  Combat.applyAttacks(run, summary, rng, events)
+  Combat.checkThresholds(run, events)
+  Combat.applyHeal(run, summary, events)
+  -- 4. statuses
+  Combat.tickStatuses(run, events)
+  -- 5. enemies
+  if Combat.alive(run) > 0 then
+    Combat.enemyPhase(run, rng, events)
+  end
+  Combat.tickEndOfTurn(run, events)
+
+  -- Tutorial progress: the first real move teaches the drag.
+  if not db.profile.tutorial.drag then db.profile.tutorial.drag = true end
+  -- One hint per move (hints[step] is shown before move `step`); the tutorial ends after the last.
+  if run.tutorial then
+    local d = ns.Dungeons[run.dungeon].tutorial
+    run.tutorial.step = (run.tutorial.step or 1) + 1
+    run.tutorial.path = nil
+    if not d or run.tutorial.step > #d.hints then run.tutorial = nil end
+  end
+
+  -- 6. defeat, 7. floor clear
+  if run.hp <= 0 then
+    saveRng(run, rng)
+    finishRun(db, "defeat", events)
+    return events
+  end
+  advanceIfCleared(db, rng, events)
+  if db.run then saveRng(db.run, rng) end
+  return events
+end
+
+function Game.abandonRun(db)
+  if not db.run then return {}, "noRun" end
+  local events = {}
+  finishRun(db, "abandoned", events)
+  return events
+end
+
+function Game.ackResult(db)
+  db.lastResult = nil
+end
+
+-- Training: one instant level for gold.
+function Game.train(db, uid)
+  local p = db.profile
+  local e = p.collection[uid]
+  if not e then return false, "unknown" end
+  if e.level >= ns.Progression.maxLevel(e.key) then return false, "maxLevel" end
+  local cost = ns.Progression.trainCost(e.level)
+  if p.gold < cost then return false, "gold" end
+  p.gold = p.gold - cost
+  e.level = e.level + 1
+  e.xp = 0
+  return true, { { type = "levelUp", uid = uid, key = e.key, level = e.level, from = e.level - 1, cost = cost } }
+end
+
+function Game.evolve(db, uid)
+  local p = db.profile
+  local e = p.collection[uid]
+  if not e then return false, "unknown" end
+  local ok, reason = ns.Progression.canEvolve(p, e)
+  if not ok then return false, reason end
+  local c = ns.Creatures[e.key]
+  p.gold = p.gold - (c.evolveGold or 0)
+  if c.evolveItem then p.items[c.evolveItem] = p.items[c.evolveItem] - 1 end
+  local from = e.key
+  e.key = c.evolvesTo
+  -- The new form keeps level, XP and skill level; its higher cap leaves room to grow.
+  return true, { { type = "evolve", uid = uid, from = from, key = e.key } }
+end
+
+-- Puts uid (or nil to clear) into a team slot. The leader slot cannot be emptied. A uid already
+-- in the team swaps places with the slot's current member.
+function Game.setTeamSlot(db, teamIdx, slot, uid)
+  local p = db.profile
+  if type(slot) ~= "number" or slot < 1 or slot > ns.Profile.TEAM_SIZE or slot ~= math.floor(slot) then
+    return false, "badSlot"
+  end
+  if type(teamIdx) ~= "number" or teamIdx < 1 or teamIdx ~= math.floor(teamIdx) then return false, "badTeam" end
+  if teamIdx > #p.teams + 1 then return false, "badTeam" end
+  local team = p.teams[teamIdx] or {}
+  if uid == nil then
+    if slot == 1 then return false, "leaderRequired" end
+    team[slot] = nil
+    p.teams[teamIdx] = team
+    return true
+  end
+  if not p.collection[uid] then return false, "unknown" end
+  local current = team[slot]
+  for s = 1, ns.Profile.TEAM_SIZE do
+    if team[s] == uid and s ~= slot then
+      if s == 1 and current == nil then return false, "leaderRequired" end
+      team[s] = current
+    end
+  end
+  team[slot] = uid
+  p.teams[teamIdx] = team
+  return true
+end
+
+-- Team preview for the team screen: { hp, rcv, moveTime, members = {...}, leaderName, leaderText }.
+function Game.teamPreview(db, teamIdx)
+  local p = db.profile
+  local uids = ns.Profile.teamUids(p, teamIdx or p.activeTeam)
+  local members = ns.Run.members(p, uids)
+  local hp, rcv = ns.Run.teamTotals(members)
+  local leaderKey = members[1] and members[1].leader
+  local fake = { team = members, status = {} }
+  return {
+    hp = hp, rcv = rcv, members = members,
+    moveTime = ns.Combat.moveTime(fake, db.settings and db.settings.moveTime),
+    leader = leaderKey,
+    leaderName = leaderKey and ns.Leaders[leaderKey] and ns.Leaders[leaderKey].name or nil,
+    leaderText = leaderKey and ns.Describe and ns.Describe.leader(leaderKey) or nil,
+  }
+end

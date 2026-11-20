@@ -92,21 +92,49 @@ Unknown fields are preserved.
 | `Game.teamPreview(db, teamIdx)` | `{ hp, rcv, members={...stats}, leaderText }` |
 
 ## Event log (returned by Game.*; presented in order)
-Each event is a table with `type`:
-- `{type="board", before=<serialized board after the path>, steps=<Board.resolve steps>}`: the board view animates the matches.
+Each event is a table with `type`. Events are copies: changing one never changes `db`. Numbers in events are the
+values *after* that step, so the UI can present them without reading the final state.
+
+Turn order inside `submitMove`: `board`, `comboTotal`, `attack`/`enemyDefeated` (slot order), `enemyStatus`
+(thresholds), `heal`, `statusTick`/`cooldowns` (step 4), `countdown` ×living enemies, then per acting enemy
+`enemyAction` + `intent`, then `intent` for enemies refreshed without acting, `statusTick{what="shield"}` (end of
+turn), and finally `defeat`, or `floorClear` + (`floorStart` + preemptives | `victory` + `levelUp`/`recruit`).
+
+- `{type="runStart", runId=, dungeon=, board=<serialized>, hp=, maxHp=, tutorial=true|nil}`: first event of `startRun`.
+- `{type="board", before=<serialized board after the path>, steps=<Board.resolve steps>, after=<serialized final board>, swaps=n}`: the board view animates the matches.
   Each combo in `steps[k].combos[j]` has `.n` = its running combo number (1-based across cascades).
 - `{type="comboTotal", combos=n, mult=x}`
-- `{type="attack", slot=s, attr=, targets={ {enemy=i, amount=n, hp=hpAfter, mult="weak"|"strong"|nil, absorbed=bool, nullified=bool} }, mass=bool, sub=bool}`
-- `{type="heal", amount=n, hp=hpAfter, cured=bool}`
+- `{type="attack", slot=s, attr=, raw=n, targets={ {enemy=i, amount=n, hp=hpAfter, mult="weak"|"strong"|nil, absorbed=bool, nullified=bool, killed=bool} }, mass=bool, sub=bool}`
+  `raw` = damage before attribute, shields and DEF. For `absorbed` targets `amount` is the HP the enemy *gained*.
+- `{type="heal", amount=n, hp=hpAfter, cured=bool}`: only when a Heal combo was matched.
 - `{type="enemyDefeated", enemy=i, drop=nil|creatureKey}`
-- `{type="statusTick", what="poison"|..., amount=, hp=}`
+- `{type="enemyStatus", enemy=i, status="enraged", mult=1.5}` · `{type="enemyStatus", enemy=i, status="threshold", action=key}`:
+  an HP threshold fired. It changes what the enemy does *next*, never what lands this turn; a refreshed `intent` follows.
+- `{type="statusTick", what="poison", amount=n, hp=hpAfter, expired=bool}` (poison never takes the team below 1 HP) ·
+  `{type="statusTick", what="shield"|"haste"|"moveBonus"|"buff"|"bind"|"enemyShield"|"absorb"|"comboShield", expired=true, slot=|enemy=|attr=|family=}`
+- `{type="cooldowns", cds={ [slot]=cd, ... }}`: active cooldowns after this turn's tick.
 - `{type="countdown", enemy=i, cd=n}`
-- `{type="enemyAction", enemy=i, action=, text=, hits={ amount1, ... }, hp=teamHpAfter, changed={cells}|nil, to=orbType|nil, status=...}`
-- `{type="intent", enemy=i, intent={...}}`: the new intent after acting
-- `{type="active", slot=s, skill=key, effects={ {kind="convert", changed={...}, to="fire"}, {kind="delay", ...}, ... }}`
-- `{type="floorClear", floor=n}` · `{type="floorStart", floor=n, enemies=<copy>}`
-- `{type="victory", rewards=...}` · `{type="defeat", rewards=...}`
-- `{type="levelUp", uid=, level=}` · `{type="recruit", uid=, key=, duplicate=bool, skill=n}`
+- `{type="enemyAction", enemy=i, action=, key=, text=, preemptive=true|nil, hp=teamHpAfter, ...}` with, by action:
+  attack `hits={dmg1, ...}` (after the team shield and leader reduction); blight `changed={cells}, to="blight"`;
+  poison/bind/shield/absorb/comboShield/haste `status={<name>={...}}` (bind also `slot=`); heal `amount=, enemyHp=`.
+- `{type="intent", enemy=i, intent={...}, cd=n}`: the enemy's new intent and countdown. Intent fields:
+  `{key, action, text, icon, amount=, hits=, n=, turns=, slot=, attr=, combos=, reduce=, seconds=, pct=, override=true|nil}`.
+  `intent.amount` is per hit and **pre-mitigation** (before the team shield and leader damage reduction).
+- `{type="active", slot=s, skill=key, cd=n, hp=teamHp, effects={...}}` with effect records
+  `{kind="convert", from=, to=, changed={cells}}`, `{kind="spawn", to=, changed=}`, `{kind="delay", turns=, enemies={ {enemy=i, cd=n} }}`,
+  `{kind="shield", reduce=, turns=}`, `{kind="heal", amount=, hp=}`, `{kind="cure", cured=bool}`, `{kind="cleanse", to="heal", changed=, cured=}`,
+  `{kind="buff", attr=|family=, atkMult=, turns=}`, `{kind="moveTime", seconds=, turns=}`,
+  `{kind="gravity", pct=, targets={ {enemy, amount, hp, killed} }}`, `{kind="strike", attr=, targets={<attack target>}}`,
+  `{kind="reroll", board=<serialized>}`. `enemyDefeated` (and possibly `floorClear`...) events follow it.
+- `{type="floorClear", floor=n, floors=n, xp=runXpSoFar, gold=runGoldSoFar}` · `{type="floorStart", floor=n, floors=n, enemies=<copy>}`
+- `{type="victory", result="victory", rewards=...}` · `{type="defeat", result="defeat"|"abandoned", rewards=...}`. `rewards` (also stored as
+  `db.lastResult`) = `{result, runId, dungeon, floor, floors, turns, hp, maxHp, xp, gold, firstClear, levelUps={ {uid,key,from,level} },
+  recruits={ {uid,key,duplicate,skill,gold?} }, items={keys}, unlocked=dungeonKey|nil, lostDrops={keys}|nil, corrupt=true|nil}`.
+- `{type="levelUp", uid=, key=, level=, from=, cost=?}` (`cost` when from Training) · `{type="recruit", uid=, key=, duplicate=bool, skill=n, gold=?, starter=true|nil}`
+- `{type="evolve", uid=, from=oldKey, key=newKey}` (from `Game.evolve`)
+
+Rejected calls return an empty event list plus a reason (`submitMove`: `"noRun"`, `"noSwap"`, `"badPath"`; no turn
+passes and no RNG is drawn). `useActive`/`train`/`evolve`/`setTeamSlot` return `false, reason`.
 
 ## Content
 - `Content/Orbs.lua`: `ns.Orbs.info[type] = {name, color={r,g,b}, glow={r,g,b}, icon, short}`; `ns.Orbs.mult(atkAttr, defAttr)`.

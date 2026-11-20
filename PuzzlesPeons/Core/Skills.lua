@@ -1,2 +1,237 @@
 local ADDON, ns = ...
--- Stub: not implemented yet (see docs/ARCHITECTURE.md for the owner and contract).
+-- Leader skill evaluation and active skill effects. Pure.
+-- Reads ns.Leaders / ns.Actives at call time. Mutates only the run passed in.
+
+local Skills = {}
+ns.Skills = Skills
+
+local floor = math.floor
+
+------------------------------------------------------------------------ leader skills
+
+function Skills.leaderDef(run)
+  local leader = run.team and run.team[1]
+  return leader and ns.Leaders and ns.Leaders[leader.leader] or nil
+end
+
+-- Does a leader/buff effect apply to this member? (family / families / attr filters; none = everyone)
+function Skills.matches(effect, member)
+  if effect.family and member.family ~= effect.family then return false end
+  if effect.families then
+    local ok = false
+    for _, f in ipairs(effect.families) do if f == member.family then ok = true end end
+    if not ok then return false end
+  end
+  if effect.attr and member.attr ~= effect.attr and member.sub ~= effect.attr then return false end
+  return true
+end
+
+-- Static multipliers: atk, hp, rcv for a member under a leader def.
+function Skills.staticMults(def, member)
+  local atk, hp, rcv = 1, 1, 1
+  if def then
+    for _, e in ipairs(def.effects) do
+      if e.kind == "stat" and Skills.matches(e, member) then
+        atk = atk * (e.atk or 1)
+        hp = hp * (e.hp or 1)
+        rcv = rcv * (e.rcv or 1)
+      end
+    end
+  end
+  return atk, hp, rcv
+end
+
+-- Conditional ATK multiplier for a member given the turn summary (see Combat.summarize).
+function Skills.condAtkMult(def, member, summary)
+  local mult = 1
+  if not def then return mult end
+  for _, e in ipairs(def.effects) do
+    local m = 1
+    if e.kind == "combos" and summary.total >= e.n then
+      m = e.atk + (e.step or 0) * (summary.total - e.n)
+      if e.max and m > e.max then m = e.max end
+    elseif e.kind == "bigMatch" then
+      local biggest = e.attr and (summary.maxByType[e.attr] or 0) or summary.maxCount
+      if biggest >= e.n then m = e.atk end
+    elseif e.kind == "rainbow" and summary.distinct >= e.n then
+      m = e.atk
+    end
+    if m ~= 1 and (e.kind == "combos" or e.kind == "bigMatch" or e.kind == "rainbow") then
+      local filtered = { family = e.family, families = e.families, attr = e.forAttr }
+      if Skills.matches(filtered, member) then mult = mult * m end
+    end
+  end
+  return mult
+end
+
+local function sumKind(def, kind, field)
+  local total = 0
+  if def then
+    for _, e in ipairs(def.effects) do
+      if e.kind == kind then total = total + (e[field] or 0) end
+    end
+  end
+  return total
+end
+
+function Skills.leaderMoveTime(def) return sumKind(def, "moveTime", "seconds") end
+
+function Skills.damageReduction(def)
+  local keep = 1
+  if def then
+    for _, e in ipairs(def.effects) do
+      if e.kind == "damageReduction" then keep = keep * (1 - e.pct) end
+    end
+  end
+  return 1 - keep
+end
+
+function Skills.healMult(def)
+  local m = 1
+  if def then
+    for _, e in ipairs(def.effects) do
+      if e.kind == "healMult" then m = m * e.mult end
+    end
+  end
+  return m
+end
+
+-- Active buffs (run.status.buffs) that apply to this member.
+function Skills.buffMult(run, member)
+  local m = 1
+  local buffs = run.status and run.status.buffs
+  if buffs then
+    for _, b in ipairs(buffs) do
+      if Skills.matches(b, member) then m = m * (b.atkMult or 1) end
+    end
+  end
+  return m
+end
+
+------------------------------------------------------------------------ actives
+
+-- Can `slot` use its active right now? Returns ok, reason.
+function Skills.canUse(run, slot)
+  local m = run.team and run.team[slot]
+  if not m then return false, "noMember" end
+  if not m.active or not (ns.Actives and ns.Actives[m.active]) then return false, "noActive" end
+  if (m.bound or 0) > 0 then return false, "bound" end
+  if (m.cd or 0) > 0 then return false, "cooldown" end
+  return true
+end
+
+local function asSet(from)
+  if type(from) == "table" then
+    local s = {}
+    for _, t in ipairs(from) do s[t] = true end
+    return s
+  end
+  return nil
+end
+
+-- Applies one effect. Returns the effect record for the event log; may append enemyDefeated
+-- events to `after`.
+local function applyEffect(run, member, e, rng, after)
+  local Board, Combat = ns.Board, ns.Combat
+  local k = e.kind
+  if k == "convert" then
+    local changed
+    local set = asSet(e.from)
+    if set then
+      changed = {}
+      for i = 1, Board.size(run.board) do
+        local t = run.board.cells[i]
+        if t and set[t] and t ~= e.to then
+          run.board.cells[i] = e.to
+          changed[#changed + 1] = i
+        end
+      end
+    else
+      changed = Board.convert(run.board, e.from, e.to)
+    end
+    return { kind = "convert", from = e.from, to = e.to, changed = changed }
+  elseif k == "spawn" then
+    local changed = Board.convertRandom(run.board, rng, e.n, e.type)
+    return { kind = "spawn", to = e.type, changed = changed }
+  elseif k == "delay" then
+    local list = {}
+    for i, en in ipairs(run.enemies) do
+      if not en.dead then
+        en.cd = en.cd + e.turns
+        list[#list + 1] = { enemy = i, cd = en.cd }
+      end
+    end
+    return { kind = "delay", turns = e.turns, enemies = list }
+  elseif k == "shield" then
+    local cur = run.status.shield
+    if not cur or cur.reduce <= e.reduce then
+      run.status.shield = { reduce = e.reduce, turns = math.max(e.turns, cur and cur.turns or 0) }
+    end
+    return { kind = "shield", reduce = run.status.shield.reduce, turns = run.status.shield.turns }
+  elseif k == "heal" or k == "healPct" then
+    local amount
+    if k == "heal" then amount = floor(run.rcv * e.rcvMult) else amount = floor(run.maxHp * e.pct) end
+    local before = run.hp
+    run.hp = math.min(run.maxHp, run.hp + amount)
+    return { kind = "heal", amount = run.hp - before, hp = run.hp }
+  elseif k == "cure" then
+    local cured = run.status.poison ~= nil
+    run.status.poison = nil
+    return { kind = "cure", cured = cured }
+  elseif k == "cleanse" then
+    local changed = Board.convert(run.board, "blight", "heal")
+    local cured = run.status.poison ~= nil
+    run.status.poison = nil
+    return { kind = "cleanse", to = "heal", changed = changed, cured = cured }
+  elseif k == "buff" then
+    run.status.buffs = run.status.buffs or {}
+    local b = { attr = e.attr, family = e.family, atkMult = e.atkMult, turns = e.turns }
+    table.insert(run.status.buffs, b)
+    return { kind = "buff", attr = e.attr, family = e.family, atkMult = e.atkMult, turns = e.turns }
+  elseif k == "moveTime" then
+    local cur = run.status.moveBonus
+    if not cur or cur.seconds <= e.seconds then
+      run.status.moveBonus = { seconds = e.seconds, turns = math.max(e.turns, cur and cur.turns or 0) }
+    end
+    return { kind = "moveTime", seconds = e.seconds, turns = e.turns }
+  elseif k == "gravity" then
+    local targets = {}
+    for i, en in ipairs(run.enemies) do
+      if not en.dead then
+        local dmg = math.max(1, floor(en.hp * e.pct))
+        en.hp = en.hp - dmg
+        local t = { enemy = i, amount = dmg, hp = math.max(0, en.hp) }
+        targets[#targets + 1] = t
+        if en.hp <= 0 then t.killed = true; Combat.defeatEnemy(run, i, rng, after) end
+      end
+    end
+    return { kind = "gravity", pct = e.pct, targets = targets }
+  elseif k == "strike" then
+    local attr = e.attr or member.attr
+    local i = Combat.currentTarget(run)
+    local targets = {}
+    if i then
+      local t = Combat.hitEnemy(run, i, member.atk * e.atkMult, attr, nil)
+      targets[1] = t
+      if t.killed then Combat.defeatEnemy(run, i, rng, after) end
+    end
+    return { kind = "strike", attr = attr, targets = targets }
+  elseif k == "reroll" then
+    Board.reroll(run.board, rng)
+    return { kind = "reroll", board = Board.serialize(run.board) }
+  end
+  return { kind = k }
+end
+
+-- Uses the active of `slot`: applies its effects, resets the cooldown.
+-- Returns effects (list of records) and `after` (enemyDefeated events). Call Skills.canUse first.
+function Skills.useActive(run, slot, rng)
+  local member = run.team[slot]
+  local def = ns.Actives[member.active]
+  local effects, after = {}, {}
+  for _, e in ipairs(def.effects) do
+    effects[#effects + 1] = applyEffect(run, member, e, rng, after)
+  end
+  member.cd = member.cdMax
+  return effects, after
+end

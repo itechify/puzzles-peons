@@ -1,2 +1,129 @@
 local ADDON, ns = ...
--- Stub: not implemented yet (see docs/ARCHITECTURE.md for the owner and contract).
+-- Orb textures. Custom art lives in Media\Orbs\<type>.tga (made by tools/art/make_orbs.py);
+-- the spell icon in ns.Orbs.info[t].icon is the fallback (db.settings.orbStyle == "icons", or a
+-- type without custom art).
+--
+--   OrbArt.Apply(texture, t)          -- set a texture region to orb type t
+--   OrbArt.Media(name)                -- full path of a shared effect texture (glow, ring, flash, ...)
+--   OrbArt.Color(t) / OrbArt.Glow(t)  -- r, g, b of the orb colour / glow colour
+--   OrbArt.CreateOrb(parent, size)    -- a pooled-friendly orb widget (Frame) with art, glow, shadow, flash
+
+local OrbArt = {}
+ns.OrbArt = OrbArt
+
+local function mediaRoot()
+  local base = (ns.Theme and ns.Theme.MEDIA) or "Interface\\AddOns\\PuzzlesPeons\\Media\\"
+  return base .. "Orbs\\"
+end
+
+-- Types that have custom art.
+OrbArt.CUSTOM = { fire = true, frost = true, nature = true, holy = true, shadow = true, heal = true, blight = true }
+
+function OrbArt.Media(name)
+  return mediaRoot() .. name
+end
+
+local function info(t)
+  return ns.Orbs and ns.Orbs.info and ns.Orbs.info[t]
+end
+
+function OrbArt.Color(t)
+  local i = info(t)
+  local c = i and i.color or { 1, 1, 1 }
+  return c[1], c[2], c[3]
+end
+
+function OrbArt.Glow(t)
+  local i = info(t)
+  local c = i and (i.glow or i.color) or { 1, 1, 1 }
+  return c[1], c[2], c[3]
+end
+
+local function useIcons()
+  local db = ns.db
+  return db and db.settings and db.settings.orbStyle == "icons"
+end
+
+-- Sets `tex` to show orb type `t`. Returns true when custom art was used.
+function OrbArt.Apply(tex, t)
+  if not t then
+    tex:SetTexture(nil)
+    return false
+  end
+  if OrbArt.CUSTOM[t] and not useIcons() then
+    tex:SetTexture(mediaRoot() .. t)
+    tex:SetTexCoord(0, 1, 0, 1)
+    tex:SetVertexColor(1, 1, 1)
+    return true
+  end
+  local i = info(t)
+  tex:SetTexture(i and i.icon or "Interface\\Icons\\INV_Misc_QuestionMark")
+  tex:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+  tex:SetVertexColor(1, 1, 1)
+  return false
+end
+
+-- Orb widget: a Frame so it can be moved, raised and faded as one piece.
+--   orb.art, orb.glow (ADD, hidden by default), orb.shadow (hidden), orb.flash (ADD, alpha 0)
+--   orb:SetType(t), orb:SetOrbSize(px), orb.type
+local OrbMixin = {}
+
+function OrbMixin:SetType(t)
+  self.type = t
+  local custom = OrbArt.Apply(self.art, t)
+  if custom then
+    self.iconRing:Hide()
+  else
+    self.iconRing:Show()
+  end
+  local r, g, b = OrbArt.Glow(t)
+  self.glow:SetVertexColor(r, g, b)
+  self.flash:SetVertexColor(1, 1, 1)
+end
+
+-- Sets the drawn size (the frame itself is resized; never use SetScale on positioned orbs).
+function OrbMixin:SetOrbSize(px)
+  self.size = px
+  self:SetSize(px, px)
+  self.art:SetSize(px * 0.94, px * 0.94)
+  self.iconRing:SetSize(px * 0.98, px * 0.98)
+  self.glow:SetSize(px * 1.7, px * 1.7)
+  self.shadow:SetSize(px * 1.05, px * 1.05)
+  self.flash:SetSize(px * 1.5, px * 1.5)
+end
+
+function OrbArt.CreateOrb(parent, size)
+  local f = CreateFrame("Frame", nil, parent)
+  for k, v in pairs(OrbMixin) do f[k] = v end
+  f:EnableMouse(false)
+
+  f.shadow = f:CreateTexture(nil, "BACKGROUND", nil, 0)
+  f.shadow:SetTexture(OrbArt.Media("dropshadow"))
+  f.shadow:SetPoint("CENTER", f, "CENTER", 3, -5)
+  f.shadow:Hide()
+
+  f.glow = f:CreateTexture(nil, "BACKGROUND", nil, 1)
+  f.glow:SetTexture(OrbArt.Media("glow"))
+  f.glow:SetBlendMode("ADD")
+  f.glow:SetPoint("CENTER")
+  f.glow:Hide()
+
+  f.art = f:CreateTexture(nil, "ARTWORK")
+  f.art:SetPoint("CENTER")
+
+  -- Ring drawn over icon fallbacks so they still read as round orbs.
+  f.iconRing = f:CreateTexture(nil, "ARTWORK", nil, 2)
+  f.iconRing:SetTexture(OrbArt.Media("ring"))
+  f.iconRing:SetPoint("CENTER")
+  f.iconRing:SetVertexColor(0.9, 0.8, 0.5, 0.9)
+  f.iconRing:Hide()
+
+  f.flash = f:CreateTexture(nil, "OVERLAY")
+  f.flash:SetTexture(OrbArt.Media("flash"))
+  f.flash:SetBlendMode("ADD")
+  f.flash:SetPoint("CENTER")
+  f.flash:SetAlpha(0)
+
+  f:SetOrbSize(size or 60)
+  return f
+end

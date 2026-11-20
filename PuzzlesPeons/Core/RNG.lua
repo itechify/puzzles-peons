@@ -7,8 +7,10 @@ local RNG = {}
 RNG.__index = RNG
 ns.RNG = RNG
 
-local M = 2147483647
-local A = 16807
+-- Float constants on purpose: Fengari's integers are 32-bit, so integer products would overflow there.
+-- As floats every product stays below 2^53 and is exact on both runtimes.
+local M = 2147483647.0
+local A = 16807.0
 
 local function normalizeSeed(seed)
   seed = math.floor(tonumber(seed) or 1) % M
@@ -22,13 +24,13 @@ end
 
 -- Mixes an arbitrary string or number into a seed, e.g. RNG.seedFrom("deadmines", runCount).
 function RNG.seedFrom(...)
-  local h = 5381
+  local h = 5381.0
   for i = 1, select("#", ...) do
     local s = tostring(select(i, ...))
     for j = 1, #s do
-      h = (h * 33 + s:byte(j)) % M
+      h = (h * 33.0 + s:byte(j)) % M
     end
-    h = (h * 31 + 7) % M
+    h = (h * 31.0 + 7) % M
   end
   return normalizeSeed(h)
 end

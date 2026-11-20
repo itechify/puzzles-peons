@@ -1,0 +1,240 @@
+-- Balance simulator: plays dungeons headlessly through the real Game.* commit path with a greedy bot.
+-- Usage: bash scripts/lua.sh tools/sim/sim.lua [runs] [samples] [filter]
+--   runs     runs per configuration (default 40)
+--   samples  random drag paths tried per turn (default 160)
+--   filter   only configurations whose label contains this text (e.g. "westfall")
+-- Same seeds every invocation, so tables are comparable between tuning passes.
+local root = (arg and arg[0] or ""):gsub("[/\\]?tools[/\\]sim[/\\]sim%.lua$", "")
+if root == "" then root = "." end
+local loadCore = assert(loadfile(root .. "/tests/loader.lua"))(root)
+local ns = loadCore()
+local Board, RNG, Combat, Game, Util = ns.Board, ns.RNG, ns.Combat, ns.Game, ns.Util
+
+local RUNS = tonumber(arg and arg[1]) or 40
+local SAMPLES = tonumber(arg and arg[2]) or 160
+local FILTER = arg and arg[3]
+
+------------------------------------------------------------------------ bot
+
+local DIRS = { { -1, -1 }, { 0, -1 }, { 1, -1 }, { -1, 0 }, { 1, 0 }, { -1, 1 }, { 0, 1 }, { 1, 1 } }
+
+-- maxLen: longest path the bot tries; it scales with the move window (14 steps at the standard 5 s).
+local function randomPath(b, rng, maxLen)
+  local start = rng:int(1, 30)
+  local len = rng:int(4, maxLen or 14)
+  local path = { start }
+  local prev
+  local cur = start
+  for _ = 1, len do
+    local c, r = Board.cr(b, cur)
+    local opts = {}
+    for _, d in ipairs(DIRS) do
+      local nc, nr = c + d[1], r + d[2]
+      if Board.inBounds(b, nc, nr) then
+        local j = Board.idx(b, nc, nr)
+        if j ~= prev then opts[#opts + 1] = j end
+      end
+    end
+    local nxt = opts[rng:int(1, #opts)]
+    path[#path + 1] = nxt
+    prev, cur = cur, nxt
+  end
+  return path
+end
+
+-- Expected value of a set of combos for this run (leader-aware via Combat.planAttacks).
+local function scoreCombos(run, combos)
+  local summary = Combat.summarize(combos)
+  local plan = Combat.planAttacks(run, summary)
+  local remaining, totalHp = {}, 0
+  for i, e in ipairs(run.enemies) do
+    remaining[i] = e.dead and 0 or e.hp
+    totalHp = totalHp + remaining[i]
+  end
+  local target = Combat.currentTarget(run)
+  local dealt, kills = 0, 0
+  local function hit(i, a)
+    local e = run.enemies[i]
+    if remaining[i] <= 0 then return end
+    local st = e.status or {}
+    if st.comboShield and summary.total < st.comboShield.combos then return end
+    local am = ns.Orbs.mult(a.attr, e.attr)
+    if st.absorb and st.absorb.attr == a.attr then
+      dealt = dealt - a.raw * am
+      return
+    end
+    local d = a.raw * am
+    if st.shield then d = d * (1 - st.shield.reduce) end
+    d = math.max(1, d - (e.def or 0))
+    if d >= remaining[i] then
+      dealt = dealt + remaining[i]
+      remaining[i] = 0
+      kills = kills + 1
+    else
+      dealt = dealt + d
+      remaining[i] = remaining[i] - d
+    end
+  end
+  for _, a in ipairs(plan) do
+    if a.mass then
+      for i = 1, #run.enemies do hit(i, a) end
+    else
+      if not target or remaining[target] <= 0 then
+        target = nil
+        for i = 1, #run.enemies do if remaining[i] > 0 then target = i break end end
+      end
+      if target then hit(target, a) end
+    end
+  end
+  local heal = Combat.planHeal(run, summary)
+  local missing = run.maxHp - run.hp
+  local used = math.min(heal, missing)
+  local frac = run.hp / run.maxHp
+  local w = frac < 0.4 and 2.5 or (frac < 0.7 and 1 or 0.15)
+  return (dealt / math.max(1, totalHp)) * 100 + kills * 15 + (used / run.maxHp) * 100 * w + summary.total * 1.5
+end
+
+local function choosePath(db, rng)
+  local run = db.run
+  local maxLen = math.floor(14 * Game.moveTime(db) / 5 + 0.5)
+  local best, bestScore
+  for _ = 1, SAMPLES do
+    local path = randomPath(run.board, rng, maxLen)
+    local b = Board.copy(run.board)
+    Board.applyPath(b, path)
+    local res = Board.resolve(b, rng, { noSkyfall = true })
+    local s = scoreCombos(run, res.combos)
+    if not bestScore or s > bestScore then best, bestScore = path, s end
+  end
+  return best
+end
+
+local function incomingThisTurn(run)
+  local dmg = 0
+  for _, e in ipairs(run.enemies) do
+    if not e.dead and e.cd <= 1 and e.intent and e.intent.action == "attack" then
+      dmg = dmg + e.intent.amount * (e.intent.hits or 1)
+    end
+  end
+  return dmg
+end
+
+local function useActives(db)
+  local run = db.run
+  for slot = 1, #run.team do
+    run = db.run
+    if not run then return end
+    local m = run.team[slot]
+    if ns.Skills.canUse(run, slot) then
+      local def = ns.Actives[m.active]
+      local frac = run.hp / run.maxHp
+      local incoming = incomingThisTurn(run)
+      local use = true
+      for _, e in ipairs(def.effects) do
+        if e.kind == "heal" or e.kind == "healPct" then use = use and frac < 0.55
+        elseif e.kind == "shield" then use = use and incoming >= run.hp * 0.3
+        elseif e.kind == "delay" then use = use and incoming > 0
+        elseif e.kind == "cure" then use = use and (run.status.poison ~= nil or frac < 0.55)
+        elseif e.kind == "cleanse" then use = use and ((Board.counts(run.board).blight or 0) >= 3 or run.status.poison ~= nil)
+        elseif e.kind == "convert" then
+          local counts = Board.counts(run.board)
+          local from = type(e.from) == "table" and e.from or { e.from }
+          local n = 0
+          for _, t in ipairs(from) do n = n + (counts[t] or 0) end
+          if e.from == "heal" or e.to ~= "heal" then use = use and n >= 3 end
+          if e.from == "heal" then use = use and frac > 0.6 end
+          if e.from == "blight" then use = use and (n >= 2 or frac < 0.6) end
+        elseif e.kind == "reroll" then use = use and true
+        end
+      end
+      if use then Game.useActive(db, slot) end
+    end
+  end
+end
+
+------------------------------------------------------------------------ runner
+
+local function setupDb(starter, level, dungeonKey)
+  local db = Game.init(nil)
+  Game.chooseStarter(db, starter)
+  db.profile.tutorial.drag = true
+  for _, e in pairs(db.profile.collection) do e.level = level end
+  for _, k in ipairs(ns.DungeonOrder) do
+    db.profile.dungeons[k] = db.profile.dungeons[k] or { clears = 0 }
+    db.profile.dungeons[k].unlocked = true
+  end
+  return db
+end
+
+local function pad(s, n) s = tostring(s); return s .. string.rep(" ", math.max(0, n - #s)) end
+local function f1(x) return string.format("%.1f", x) end
+
+local CONFIGS = {}
+for _, starter in ipairs({ "murloc", "kobold", "peon" }) do
+  for _, c in ipairs({
+    { "elwynn", 1 }, { "elwynn", 3 },
+    { "westfall", 4 }, { "westfall", 6 }, { "westfall", 8 },
+    { "deadmines", 9 }, { "deadmines", 12 }, { "deadmines", 14 },
+  }) do
+    CONFIGS[#CONFIGS + 1] = { starter = starter, dungeon = c[1], level = c[2] }
+  end
+end
+
+print(string.format("runs=%d samples=%d", RUNS, SAMPLES))
+print(pad("config", 24) .. pad("win%", 7) .. pad("turns", 7) .. pad("floor", 7) .. pad("mini", 7) .. pad("boss", 7)
+  .. pad("hpLeft", 8) .. pad("diedOn", 10))
+for _, cfg in ipairs(CONFIGS) do
+  local label = cfg.starter .. " " .. cfg.dungeon .. " L" .. cfg.level
+  if not FILTER or label:find(FILTER, 1, true) then
+    local wins, turnSum, normalTurns, normalN, bossTurns, bossN, hpSum = 0, 0, 0, 0, 0, 0, 0
+    local miniTurns, miniN = 0, 0
+    local died = {}
+    local nFloors = #ns.Dungeons[cfg.dungeon].floors
+    local bossFloors = {}
+    for f, spec in ipairs(ns.Dungeons[cfg.dungeon].floors) do if spec.boss then bossFloors[f] = true end end
+    for k = 1, RUNS do
+      local seed = 1000 + k * 7919
+      local db = setupDb(cfg.starter, cfg.level, cfg.dungeon)
+      Game.startRun(db, cfg.dungeon, seed)
+      local bot = RNG.new(seed * 7 + 3)
+      local turns, floorStart, guard = 0, 0, 0
+      local lastHpFrac = 0
+      while db.run and guard < 300 do
+        guard = guard + 1
+        useActives(db)
+        if not db.run then break end
+        lastHpFrac = db.run.hp / db.run.maxHp
+        local events = Game.submitMove(db, choosePath(db, bot))
+        turns = turns + 1
+        for _, ev in ipairs(events) do
+          if ev.type == "floorClear" then
+            local t = turns - floorStart
+            floorStart = turns
+            if ev.floor == nFloors then bossTurns = bossTurns + t; bossN = bossN + 1
+            elseif bossFloors[ev.floor] then miniTurns = miniTurns + t; miniN = miniN + 1
+            else normalTurns = normalTurns + t; normalN = normalN + 1 end
+          end
+        end
+        if db.run then lastHpFrac = db.run.hp / db.run.maxHp end
+      end
+      local res = db.lastResult
+      if res and res.result == "victory" then
+        wins = wins + 1
+        turnSum = turnSum + turns
+        hpSum = hpSum + res.hp / res.maxHp
+      else
+        local f = res and res.floor or 0
+        died[f] = (died[f] or 0) + 1
+      end
+    end
+    local diedTxt = {}
+    for f = 1, nFloors do if died[f] then diedTxt[#diedTxt + 1] = "F" .. f .. ":" .. died[f] end end
+    print(pad(label, 24) .. pad(string.format("%d", math.floor(wins / RUNS * 100 + 0.5)), 7)
+      .. pad(wins > 0 and f1(turnSum / wins) or "-", 7)
+      .. pad(normalN > 0 and f1(normalTurns / normalN) or "-", 7)
+      .. pad(miniN > 0 and f1(miniTurns / miniN) or "-", 7)
+      .. pad(bossN > 0 and f1(bossTurns / bossN) or "-", 7)
+      .. pad(wins > 0 and (string.format("%d", math.floor(hpSum / wins * 100 + 0.5)) .. "%") or "-", 8)
+      .. table.concat(diedTxt, " "))
+  end
+end

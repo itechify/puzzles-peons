@@ -1,2 +1,81 @@
 local ADDON, ns = ...
--- Stub: not implemented yet (see docs/ARCHITECTURE.md for the owner and contract).
+-- Dungeons: a fixed sequence of floors. A floor is either
+--   { pool = {enemy keys}, count = {min, max}, scale = x }   enemies picked from the pool by the run RNG
+--   { boss = key, adds = {enemy keys}, scale = x }            fixed boss (adds are scaled, the boss is not)
+-- `scale` multiplies HP and ATK of pool enemies and adds.
+-- rewards: floorXp/floorGold per cleared floor, bossXp/bossGold for the final boss (victory only),
+-- firstClearXp/firstClearGold on the first victory, trophy = item key granted on every victory.
+
+local I = "Interface\\Icons\\"
+
+ns.DungeonOrder = { "elwynn", "westfall", "deadmines" }
+
+ns.Dungeons = {
+  elwynn = {
+    name = "Elwynn Forest", zone = "Elwynn Forest", order = 1, recommended = 1,
+    blurb = "Kobolds, wolves and a very famous gnoll.",
+    floors = {
+      { pool = { "kobold_vermin", "timber_wolf" }, count = { 1, 2 }, scale = 1.3 },
+      { pool = { "kobold_vermin", "kobold_worker", "timber_wolf", "murloc_streamrunner" }, count = { 2, 2 }, scale = 1.6 },
+      { pool = { "timber_wolf", "stonetusk_boar", "young_forest_bear", "kobold_worker" }, count = { 2, 3 }, scale = 1.8 },
+      { boss = "hogger", adds = { "riverpaw_runt" }, scale = 1.6 },
+    },
+    unlock = "westfall",
+    rewards = { floorXp = 40, bossXp = 60, firstClearXp = 120, floorGold = 15, bossGold = 40, firstClearGold = 150,
+                trophy = "hogger_paw" },
+    art = { background = "elwynn", icon = I .. "INV_Misc_Head_Gnoll_01" },
+    tutorial = {
+      -- An obvious first move: drag the Heal orb at row 3, column 1 straight up to the top row.
+      -- The column shifts down and lines up Fire, Frost and Holy: three combos at once.
+      board = {
+        "FDLDII",
+        "IFFDIF",
+        "HIIFFI",
+        "INLFLL",
+        "FFLHNI",
+      },
+      path = { 13, 7, 1 },
+      -- Floor 1 of the first run only: two weak enemies (hints[step] shows before move `step`).
+      enemies = { "kobold_vermin", "timber_wolf" },
+      scale = 0.5,
+      hints = {
+        "Drag the glowing orb along the arrow and let go. Lines of 3 or more orbs of one colour are a combo.",
+        "Each creature attacks when its colour is matched. More combos in one move multiply all damage.",
+        "Watch the number beside an enemy: it attacks when the countdown reaches zero. Match Heal orbs to recover.",
+      },
+    },
+  },
+  westfall = {
+    name = "Westfall", zone = "Westfall", order = 2, recommended = 7,
+    blurb = "Golems in the fields, gnolls on the hills and the Brotherhood in the shadows.",
+    floors = {
+      { pool = { "harvest_golem", "riverpaw_brute", "murloc_coastrunner" }, count = { 2, 2 }, scale = 0.9 },
+      { pool = { "riverpaw_brute", "riverpaw_mystic", "dust_devil" }, count = { 2, 2 }, scale = 1.0 },
+      { pool = { "defias_trapper", "coastal_elemental", "murloc_coastrunner" }, count = { 2, 3 }, scale = 1.0 },
+      { pool = { "harvest_golem", "defias_trapper", "riverpaw_mystic", "dust_devil" }, count = { 2, 3 }, scale = 1.1 },
+      { boss = "foe_reaper_4000" },
+    },
+    unlock = "deadmines",
+    rewards = { floorXp = 70, bossXp = 120, firstClearXp = 250, floorGold = 25, bossGold = 80, firstClearGold = 300,
+                trophy = "foe_reaper_core" },
+    art = { background = "westfall", icon = I .. "INV_Misc_Gear_01" },
+  },
+  deadmines = {
+    name = "The Deadmines", zone = "Westfall", order = 3, recommended = 12,
+    blurb = "Down the mine, past the foundry, onto the Brotherhood's secret ship.",
+    floors = {
+      { pool = { "defias_pillager", "goblin_engineer", "mine_skeleton" }, count = { 2, 2 }, scale = 0.9 },
+      { pool = { "defias_evoker", "defias_overseer", "mine_skeleton", "black_whelp" }, count = { 2, 3 }, scale = 1.0 },
+      { boss = "rhahkzor", adds = { "mine_skeleton" } },
+      { pool = { "goblin_engineer", "defias_pillager", "black_whelp", "defias_overseer" }, count = { 2, 3 }, scale = 1.0 },
+      { boss = "gilnid", adds = { "goblin_engineer" } },
+      { boss = "edwin_vancleef" },
+    },
+    unlock = nil,
+    rewards = { floorXp = 110, bossXp = 200, firstClearXp = 400, floorGold = 40, bossGold = 150, firstClearGold = 500,
+                trophy = "vancleef_bandana" },
+    art = { background = "deadmines", icon = I .. "INV_Misc_Bandana_03" }, -- verify
+  },
+}
+
+for key, d in pairs(ns.Dungeons) do d.key = key end

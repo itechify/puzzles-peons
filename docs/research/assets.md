@@ -1,0 +1,159 @@
+# Verified client assets
+
+Extracted 2026-11-19 from **wowf 1.60.1.70959 / Interface 16001**. No game process interaction and no writes under the WoW install. This is static data verification, not an in-client visual/audio test.
+
+## Reproduce
+
+From the repository root (Python 3.10+; Pillow required for BLP conversion):
+
+```powershell
+python -I tools/extract/prepare.py
+python -I tools/extract/common.py
+python -I tools/extract/fetch_classic.py
+python -I tools/extract/parse_reference.py
+python -I tools/extract/build_assets.py
+python -I tools/extract/export_art.py
+python -I tools/extract/write_report.py
+```
+
+`prepare.py` copies public listfile/DBD/TACTKeys caches from the read-only BiSpector prior art when available; otherwise it downloads public listfile/keys. All caches go to `_scratch/extract/`. DBD definitions are fetched on demand. `export_art.py` accepts extra Interface paths as arguments, parses Lua string paths, rejects traversal, and writes lowercase PNG paths under `tools/emulator/client-art/` (gitignored). No server is needed.
+
+## Method and authority
+
+- Reader modules (`casc.py`, `wdc.py`, `dbd.py`, `tables.py`, `salsa20.py`) copied with credit from BiSpector. CASC chain: `.build.info` → wowf build config → encoding → local indices → BLTE → root. File reads verify content MD5 and reject missing-key chunks.
+- File names: wowdev community listfile filtered against **this build's root**. Display → `CreatureDisplayInfo.ModelID` → `CreatureModelData.FileDataID` → listfile path. Each selected model was decoded locally; texture variation references are checked against the root. Some skin payloads are not downloaded locally, so root existence is not a guarantee of offline rendering.
+- Every DB2 below matched its exact build and layout in [WoWDBDefs](https://github.com/wowdev/WoWDBDefs). No nearest-build schema fallback was used. No hotfix overlay was applied; these are shipped base-table values.
+- Names are not in these DB2s. NPC associations use [CMaNGOS Classic-DB, Full_DB/ClassicDB_1_12_1_z2815.sql.gz](https://github.com/cmangos/classic-db/blob/master/Full_DB/ClassicDB_1_12_1_z2815.sql.gz), `creature_template.Entry/Name/ModelId1`. This public Classic reference cross-check covers **all named bosses below**, but does not prove Forever server NPC assignments. Only the corresponding display/model existence is verified locally.
+- AnimationData no longer contains names. Names are cross-referenced to the [CMaNGOS Anim enum](https://github.com/cmangos/mangos-classic/blob/master/src/game/Globals/SharedDefines.h); numeric rows are checked locally. `Attack2H` means `Attack2HTight` (18), `BattleRoar` means `SpellBattleRoar` (55), `Birth` is 127. Do not confuse spell cast 32 with directed cast 53.
+- Sound kits come from **this build's own** `Interface/AddOns/Blizzard_SharedXML/Mainline/SoundKitConstants.lua` (discovered using BiSpector's 70938 UI source), and must also exist in SoundKit.db2. Sound files are read locally, not merely found by name.
+- [Machine evidence](../../tools/extract/verified-assets.json) records input SHA256s, DB2 layouts, every decoded asset's FDID/path/hash, creature joins, and complete M2 sequence ID sets. `AssetIds.lua` comments give each sound path and each icon/texture FDID.
+
+| DB2 | FileDataID | Rows | Layout |
+|---|---:|---:|---|
+| CreatureDisplayInfo | 1108759 | 14227 | `7275F5F6` |
+| CreatureModelData | 1365368 | 1197 | `0F5449F8` |
+| AnimationData | 1375431 | 1806 | `BBF66A3C` |
+| SoundKit | 1237434 | 23522 | `A7FB0451` |
+| SoundKitEntry | 1237435 | 91847 | `8F82FF7D` |
+
+## Creature mappings
+
+Classic look is retained for creature models below unless noted. **Existing numeric IDs do not imply classic geometry:** Defias and VanCleef now use human HD; Smite uses tauren HD. Character displays require ExtendedDisplayInfo customization/equipment, so use `SetDisplayInfo(display)`, not just `SetModel(model)`. `scale` is the client display scale, not the server NPC scale. Icons are thematic UI choices; candle/claw/gear icons are substitutes where no exact portrait was identified.
+
+Each row is independently checked in CDI/CMD/root. “NPC” is the public Classic reference entry; “—” means archetype selected by model/skin, without an NPC-name claim. Skins are TextureVariationFileDataID listfile names (zero entries omitted).
+
+| Key / NPC name | NPC | Display | ModelID → model FDID | Model path; skin; caveat |
+|---|---:|---:|---|---|
+| `murloc` / Murloc | 285 | 617 | 31 → 125024 | `creature/murloc/murloc.m2`; sahauginskinblue.blp. |
+| `murlocForager` / Murloc Forager | 46 | 441 | 31 → 125024 | `creature/murloc/murloc.m2`; sahauginskin.blp. |
+| `murlocCoastrunner` / Murloc Coastrunner | 126 | 983 | 31 → 125024 | `creature/murloc/murloc.m2`; sahauginskinblue.blp. |
+| `murlocTidehunter` / Murloc Tidehunter | 127 | 1995 | 31 → 125024 | `creature/murloc/murloc.m2`; sahauginskin.blp. Green/base skin here; use Coastrunner for blue. |
+| `murlocOracle` / Murloc Oracle | 517 | 1079 | 31 → 125024 | `creature/murloc/murloc.m2`; sahauginskinblue.blp. |
+| `murlocMinorOracle` / Murloc Minor Oracle | 456 | 486 | 31 → 125024 | `creature/murloc/murloc.m2`; sahauginskinblue.blp. |
+| `murlocWarrior` / Murloc Warrior | 171 | 1305 | 31 → 125024 | `creature/murloc/murloc.m2`; sahauginskinblue.blp. |
+| `oldMurkEye` / Old Murk-Eye | 391 | 5243 | 31 → 125024 | `creature/murloc/murloc.m2`; sahauginskingray.blp. Shares Nightcrawler display; size in Lua is CDI only. |
+| `koboldVermin` / Kobold Vermin | 6 | 10913 | 26 → 124691 | `creature/kobold/kobold.m2`; koboldskinnormal.blp. |
+| `koboldMiner` / Kobold Miner | 40 | 373 | 26 → 124691 | `creature/kobold/kobold.m2`; koboldskinnormal.blp. |
+| `koboldTunneler` / Kobold Tunneler | 475 | 139 | 26 → 124691 | `creature/kobold/kobold.m2`; koboldskinnormal.blp. |
+| `koboldGeomancer` / Kobold Geomancer | 476 | 163 | 26 → 124691 | `creature/kobold/kobold.m2`; koboldskinalbino.blp. |
+| `goldtooth` / Goldtooth | 327 | 2299 | 26 → 124691 | `creature/kobold/kobold.m2`; koboldskinalbino.blp. Albino skin; not a unique boss mesh. |
+| `riverpawGnoll` / Riverpaw Gnoll | 117 | 175 | 123 → 124192 | `creature/gnollmelee/gnollmelee.m2`; riverpawgnollfighterskin.blp. |
+| `gnollMystic` / Riverpaw Mystic | 453 | 502 | 122 → 124186 | `creature/gnollcaster/gnollcaster.m2`; riverpawgnollcasterskin.blp. |
+| `gnollShaman` / Riverpaw Shaman | 1065 | 204 | 122 → 124186 | `creature/gnollcaster/gnollcaster.m2`; riverpawgnollcasterskin.blp. |
+| `hogger` / Hogger | 448 | 384 | 123 → 124192 | `creature/gnollmelee/gnollmelee.m2`; riverpawgnollfighterskin.blp. |
+| `timberWolf` / Timber Wolf | 69 | 604 | 43 → 126487 | `creature/wolf/wolf.m2`; wolfskintimber.blp, wolfskintimberalpha.blp. |
+| `prowler` / Prowler | 118 | 11415 | 73 → 123388 | `creature/direwolf/direwolf.m2`; direwolfskinlightgrey.blp, direwolfskinlightgreyalpha.blp. |
+| `youngForestBear` / Young Forest Bear | 822 | 1006 | 83 → 123040 | `creature/bear/bear.m2`; bearskinbrown.blp. |
+| `princess` / Princess | 330 | 8871 | 66 → 123090 | `creature/boar/boar.m2`; boarskinyellow.blp. |
+| `mineSpider` / Mine Spider | 43 | 368 | 30 → 124903 | `creature/minespider/minespider.m2`; minespiderskinsteel.blp. |
+| `harvestGolem` / Harvest Golem | 36 | 367 | 71 → 124235 | `creature/golemharvest/golemharvest.m2`; harvestgolemskinbrown.blp, harvestgolembitsbrown.blp. |
+| `defiasBandit` / Defias Bandit | 116 | 2357 | 7661 → 1011653 | `character/human/male/humanmale_hd.m2`; character customization / embedded textures. **HD**. ExtendedDisplayInfo 3265. |
+| `defiasThug` / Defias Thug | 38 | 5035 | 7661 → 1011653 | `character/human/male/humanmale_hd.m2`; character customization / embedded textures. **HD**. ExtendedDisplayInfo 883. |
+| `defiasPillager` / Defias Pillager | 589 | 2338 | 7661 → 1011653 | `character/human/male/humanmale_hd.m2`; character customization / embedded textures. **HD**. ExtendedDisplayInfo 865. |
+| `defiasConjurer` / Defias Conjurer | 619 | 2329 | 7661 → 1011653 | `character/human/male/humanmale_hd.m2`; character customization / embedded textures. **HD**. ExtendedDisplayInfo 858. |
+| `defiasWatchman` / Defias Watchman | 1725 | 184 | 16 → 124553 | `creature/humanthief/humanthief.m2`; humanthiefskin_var2.blp. |
+| `edwinVanCleef` / Edwin VanCleef | 639 | 2029 | 7661 → 1011653 | `character/human/male/humanmale_hd.m2`; character customization / embedded textures. **HD**. ExtendedDisplayInfo 641. |
+| `mrSmite` / Mr. Smite | 646 | 2026 | 7399 → 968705 | `character/tauren/male/taurenmale_hd.m2`; character customization / embedded textures. **HD**. ExtendedDisplayInfo 638. |
+| `rhahkZor` / Rhahk'Zor | 644 | 14403 | 32 → 125263 | `creature/ogre/ogre.m2`; ogreskinbeige.blp. |
+| `sneedsShredder` / Sneed's Shredder | 642 | 1269 | 176 → 124225 | `creature/goblin/goblinshredder.m2`; goblin.blp, goblinshredderskin01.blp, goblinshredderskin02.blp. |
+| `sneed` / Sneed | 643 | 7125 | 831 → 119376 | `character/goblin/male/goblinmale.m2`; character customization / embedded textures. ExtendedDisplayInfo 4823. |
+| `gilnid` / Gilnid | 1763 | 7124 | 831 → 119376 | `character/goblin/male/goblinmale.m2`; character customization / embedded textures. ExtendedDisplayInfo 4819. |
+| `captainGreenskin` / Captain Greenskin | 647 | 7113 | 831 → 119376 | `character/goblin/male/goblinmale.m2`; character customization / embedded textures. ExtendedDisplayInfo 4808. |
+| `cookie` / Cookie | 645 | 1305 | 31 → 125024 | `creature/murloc/murloc.m2`; sahauginskinblue.blp. Shares Warrior display; no unique cook model. |
+| `fireElemental` / Fire Elemental | 575 | 1405 | 160 → 123934 | `creature/fireelemental/fireelemental.m2`; fireelementalskin.blp. |
+| `waterElemental` / Water Elemental | 510 | 525 | 110 → 126426 | `creature/waterelemental/waterelemental.m2`; waterelementalskin.blp. |
+| `felhunter` / Felhunter | 417 | 850 | 139 → 123878 | `creature/felhound/felhound.m2`; felhoundskin.blp. |
+| `blackWhelp` / Black Dragon Whelp | 441 | 387 | 6 → 123610 | `creature/dragonwhelp/dragonwhelp.m2`; dragonwhelpskinblack.blp. |
+| `greenWhelp` / Dreaming Whelp | 741 | 621 | 6 → 123610 | `creature/dragonwhelp/dragonwhelp.m2`; dragonwhelpskingreen.blp. |
+| `redWhelp` / Red Whelp | 1042 | 9583 | 6 → 123610 | `creature/dragonwhelp/dragonwhelp.m2`; dragonwhelpskinred.blp. |
+| `blackDrake` / Black Drake | 7044 | 6374 | 571 → 123636 | `creature/drake/drake.m2`; drakeskinblack1.blp, drakeskinblack2.blp, drakeskinblack3.blp. |
+| `orcPeon` / Peon | 14901 | 10038 | 6838 → 917116 | `character/orc/male/orcmale_hd.m2`; character customization / embedded textures. **HD**. ExtendedDisplayInfo 6957. |
+| `footman` / Hillsbrad Footman | 2268 | 4125 | 7661 → 1011653 | `character/human/male/humanmale_hd.m2`; character customization / embedded textures. **HD**. ExtendedDisplayInfo 1874. |
+| `earthElemental` / archetype (path/skin only) | — | 69 | 69 → 123747 | `creature/elementalearth/elementalearth.m2`; rockelementalskinbrown.blp. |
+| `airElemental` / archetype (path/skin only) | — | 5187 | 591 → 122877 | `creature/airelemental/airelemental.m2`; airelementalskin.blp. |
+| `skeleton` / archetype (path/skin only) | — | 158 | 70 → 125942 | `creature/skeleton/skeleton.m2`; skeletonskin.blp. |
+| `ghoul` / archetype (path/skin only) | — | 137 | 45 → 124160 | `creature/ghoul/ghoul.m2`; ghoulskingrey.blp. |
+| `zombie` / archetype (path/skin only) | — | 1200 | 168 → 126570 | `creature/zombie/zombie.m2`; zombieskinblack.blp. |
+| `banshee` / archetype (path/skin only) | — | 915 | 144 → 123014 | `creature/banshee/banshee.m2`; bansheeskin.blp. |
+| `imp` / archetype (path/skin only) | — | 4449 | 371 → 124622 | `creature/imp/imp.m2`; impskinblack.blp. |
+| `voidwalker` / archetype (path/skin only) | — | 1130 | 162 → 126369 | `creature/voidwalker/voidwalker.m2`; voidwalkerskin.blp. |
+| `succubus` / archetype (path/skin only) | — | 159 | 37 → 126081 | `creature/succubus/succubus.m2`; succubusnewskinmagenta.blp, succubusskinwingmagenta.blp, succubushairmagenta.blp. |
+| `humanPeasant` / archetype (path/skin only) | — | 308 | 74 → 124507 | `creature/humanmalepeasant/humanmalepeasant.m2`; humanmalepeasantlightskin.blp. |
+| `gnome` / archetype (path/skin only) | — | 352 | 131 → 124198 | `creature/gnome/gnome.m2`; gnomeskin.blp. |
+
+No verified NPC named “Defias Captain” was found in the reference; use the verified Watchman/Pirate archetypes or Captain Greenskin as appropriate, without relabeling them as a distinct NPC.
+
+## Per-model animations
+
+M2 sequence metadata was read from MD20 headers (unwrapped from MD21 when present), sequence array at header offset 28, 64-byte entries. These are **declared sequence IDs**, not proof of usable animation tracks: aliases, external `.anim` payloads, flags, frame blending and PlayerModel behavior still require client confirmation. Missing IDs must not be assumed playable. [Complete sets for all selected models](../../tools/extract/verified-assets.json) are under `sequences`.
+
+For the requested key models, the table lists **all declared IDs** for compact classic meshes; the human HD row lists requested IDs only because its complete set is much larger. VanCleef and Defias share that same M2, with different character customization.
+
+| Model | Declared IDs |
+|---|---|
+| `creature/murloc/murloc.m2` | 0, 1, 4, 5, 8, 9, 10, 14, 15, 16, 17, 18, 25, 32, 41, 42, 57, 58, 107, 108, 111, 112, 118, 131, 132, 143, 225 |
+| `creature/kobold/kobold.m2` | 0, 1, 4, 5, 9, 10, 16, 17, 32, 48, 49, 62, 106, 110, 136 |
+| `creature/gnollmelee/gnollmelee.m2` | 0, 1, 4, 5, 9, 10, 14, 16, 17, 18, 19, 25, 26, 27, 32, 41, 42, 48, 49, 62, 100, 106, 110, 131, 132, 136 |
+| `creature/gnollcaster/gnollcaster.m2` | 0, 1, 4, 5, 9, 10, 14, 16, 17, 18, 19, 25, 26, 27, 32, 41, 42, 48, 49, 62, 100, 106, 110, 131, 132, 136 |
+| `character/human/male/humanmale_hd.m2` (363 total unique IDs; requested subset) | 0, 1, 4, 5, 8, 9, 10, 14, 16, 17, 18, 19, 25, 26, 51, 52, 53, 54, 55, 60, 67, 68, 69, 74 |
+| `creature/dragonwhelp/dragonwhelp.m2` | 0, 1, 4, 5, 9, 10, 16, 32, 51, 52 |
+
+<details><summary>Complete human HD sequence IDs (Defias and VanCleef)</summary>
+
+0, 1, 3, 4, 5, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 73, 74, 75, 76, 77, 78, 79, 80, 81, 82, 83, 84, 85, 87, 88, 89, 90, 91, 95, 96, 97, 98, 99, 100, 101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111, 112, 113, 114, 115, 116, 118, 119, 120, 121, 123, 124, 125, 126, 128, 129, 131, 132, 133, 134, 136, 137, 138, 139, 140, 141, 142, 143, 181, 185, 186, 187, 193, 195, 199, 208, 209, 210, 211, 212, 215, 216, 223, 225, 474, 476, 477, 478, 482, 484, 486, 500, 502, 503, 508, 510, 512, 514, 516, 518, 520, 522, 524, 526, 584, 588, 590, 592, 600, 602, 604, 618, 646, 650, 654, 656, 660, 662, 664, 666, 668, 670, 672, 674, 676, 678, 680, 682, 684, 686, 688, 690, 692, 696, 698, 702, 704, 706, 716, 718, 720, 722, 724, 726, 728, 730, 732, 734, 736, 774, 778, 804, 806, 808, 810, 812, 814, 816, 818, 820, 822, 824, 826, 828, 830, 836, 838, 840, 842, 852, 854, 858, 860, 862, 874, 876, 878, 880, 882, 888, 890, 896, 898, 900, 904, 918, 920, 922, 926, 940, 942, 944, 948, 962, 964, 966, 968, 970, 972, 978, 982, 984, 988, 992, 994, 996, 998, 1000, 1002, 1004, 1006, 1034, 1064, 1074, 1076, 1078, 1080, 1088, 1092, 1102, 1104, 1106, 1108, 1110, 1112, 1114, 1116, 1118, 1120, 1122, 1128, 1130, 1132, 1134, 1136, 1138, 1140, 1142, 1144, 1146, 1148, 1150, 1154, 1156, 1158, 1160, 1162, 1178, 1194, 1196, 1200, 1202, 1206, 1208, 1210, 1212, 1214, 1216, 1220, 1222, 1232, 1234, 1236, 1238, 1240, 1242, 1244, 1260, 1272, 1284, 1296, 1300, 1304, 1306, 1308, 1310, 1312, 1314, 1316, 1318, 1320, 1322, 1326, 1330, 1332, 1334, 1338, 1342, 1388, 1392, 1394, 1448, 1488, 1490, 1492, 1716, 1738, 1740, 1742, 1744, 1770, 1772, 1776, 1778, 1780, 1782, 1784, 1786
+
+</details>
+
+### Requested animation names available on key models
+
+| Model | Supported requested names (metadata) |
+|---|---|
+| murloc | Stand 0, Death 1, Walk 4, Run 5, StandWound 8, CombatWound 9, CombatCritical 10, Stun 14, AttackUnarmed 16, Attack1H 17, Attack2H 18, ReadyUnarmed 25, SpellCast 32 |
+| kobold | Stand 0, Death 1, Walk 4, Run 5, CombatWound 9, CombatCritical 10, AttackUnarmed 16, Attack1H 17, SpellCast 32 |
+| gnoll melee | Stand 0, Death 1, Walk 4, Run 5, CombatWound 9, CombatCritical 10, Stun 14, AttackUnarmed 16, Attack1H 17, Attack2H 18, Attack2HLoose 19, ReadyUnarmed 25, Ready1H 26, SpellCast 32 |
+| Defias / VanCleef | Stand 0, Death 1, Walk 4, Run 5, StandWound 8, CombatWound 9, CombatCritical 10, Stun 14, AttackUnarmed 16, Attack1H 17, Attack2H 18, Attack2HLoose 19, ReadyUnarmed 25, Ready1H 26, SpellPrecastDirected 51, SpellPrecastOmni 52, SpellCastDirected 53, SpellCastOmni 54, BattleRoar 55, EmoteTalk 60, EmoteWave 67, EmoteCheer 68, EmoteDance 69, EmoteRoar 74 |
+| whelp | Stand 0, Death 1, Walk 4, Run 5, CombatWound 9, CombatCritical 10, AttackUnarmed 16, SpellCast 32, SpellPrecastDirected 51, SpellPrecastOmni 52 |
+
+Notably, the classic whelp declares no `Dead` 6 or dedicated `Fly` 135; it animates using its own Stand/Walk/Run sequences. The existence of Fly in AnimationData does not add it to the whelp.
+
+## Sounds, icons and UI art
+
+Catalog totals: **56 creatures, 32 animation constants, 92 sound files, 15 sound kits, 44 icon keys, 10 texture keys**. Shared paths export once; the export manifest is `_scratch/extract/art-export.json`.
+
+Creature audio keys cover aggro/attack/wound/death for murloc, kobold, gnoll, wolf, bear, boar, harvest golem, ogre, air/earth/fire/water elementals, skeleton, ghoul, zombie, voidwalker, whelp and dragon. Imp samples use the modern **demonfelimp** voice set, not a verified classic imp linkage. Human male attack/wound/death use character combat sounds. VanCleef has verified aggro and slay lines. Hogger has no separately named sound found; use gnoll audio as a deliberate substitute, not a claim of unique Hogger voice.
+
+Murloc aggro is the classic `mmurlocaggroa.ogg` candidate (not auditioned). `frostImpact` uses the modern revamp Frostbolt impact; `shadowImpact` is a generic warlock shadow impact, **not a positively linked Shadow Bolt spell effect**. Fireball and lightning impact paths name the spell explicitly. UI tick/coin files are resolved from the corresponding SoundKitEntry rows. `comboChime`, `victory`, and `defeat` are chosen reusable effects; suitability/volume has not been auditioned. `LEVELUPSOUND` / `LEVEL_UP` are absent from the selected SoundKitConstants source; use verified `sounds.levelUp` instead.
+
+All seven orb symbols, creature/ability/currency/reward icons and ten UI texture files in the Lua catalog decode with Pillow. Backdrop borders/backgrounds, parchment, portrait mask, status bar, action glow, star, casting spark and highlight are file textures. **No atlas-only texture is used**, so `textures.atlas` is intentionally absent; no unverified atlas names are exported. The prior-art atlases.json remains read-only and is not proof of a 70959 atlas assignment.
+
+## Custom texture format evidence
+
+Prefer **TGA (simple custom RGBA art)** or **BLP (native/compressed game art)**. Read-only installed-addon inventory found 3,630 TGA, 11,986 BLP and 423 PNG files. PNG files alone would not establish support, but installed `EllesmereUIBags/EllesmereUIBags_Bank.lua:216` explicitly calls `bgAtlas:SetTexture("Interface\\AddOns\\EllesmereUI\\media\\modern_blizz.png")`; `EllesmereUIBags_OfflineView.lua:197` similarly calls `SetTexture` on `eui-person.png`. This is evidence of intended PNG use in installed modern addons, **not observed successful rendering in this client**. Do not claim PNG unsupported; keep emulator PNGs separate from production addon art until a user-run client check confirms it. No matching PNG texture usage was found in the extracted Blizzard UI source.
+
+## Remaining client checks
+
+- Render the selected displays, framing/scales, HD character customization/equipment, kobold candle visibility, and named-boss likeness. Client-only data cannot prove the current Forever server uses these same display assignments.
+- Test each chosen animation on its actual model; sequence presence does not prove a playable track. Confirm transitions, missing-ID fallback and external animation payload availability.
+- Audition sounds, especially murloc aggro, modern imp/Frostbolt/shadow substitutes, chime lengths and victory/defeat volume. Confirm PlaySoundFile/PlaySound behavior and user sound-channel settings.
+- Check border insets, parchment tiling, portrait alpha masking, texture blending and custom PNG/TGA/BLP rendering. Emulator PNG decoding does not prove client rendering fidelity.
+- `scripts/test.sh`: 18 passed, 0 failed at extraction completion. It checks Lua 5.1 syntax/globals and the existing pure-core tests; it does not verify the game renderer.
