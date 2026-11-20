@@ -1,0 +1,564 @@
+local ADDON, ns = ...
+-- Battle screen: presenting a turn's event log (board, combos, attacks, heals, enemy actions).
+local BU = ns.BattleUI
+local Battle = ns.Screens.battle
+local sin = math.sin
+local pi = math.pi
+local max = math.max
+local STAGE_Y = BU.STAGE_Y
+local fmtInt = BU.fmtInt
+local fmtMult = BU.fmtMult
+local animK = BU.animK
+local showNumbers = BU.showNumbers
+local S
+BU.onState(function(s) S = s end)
+local play = BU.play
+local orbGlow = BU.orbGlow
+local enemyDef = BU.enemyDef
+local creatureDef = BU.creatureDef
+local creatureSound = BU.creatureSound
+local floatText = BU.floatText
+local burst = BU.burst
+local projectile = BU.projectile
+local banner = BU.banner
+local shake = BU.shake
+local enemyCenter = BU.enemyCenter
+local cardCenter = BU.cardCenter
+local hpCenter = BU.hpCenter
+local paintComboCount = BU.paintComboCount
+local refreshEnemy = BU.refreshEnemy
+local refreshIntents = BU.refreshIntents
+local refreshCard = BU.refreshCard
+local refreshTeamHp = BU.refreshTeamHp
+
+------------------------------------------------------------------------ presentation
+
+local Present = {}
+
+local ATTACK_STAGGER = 0.06                         -- between team attacks (projectiles overlap)
+local function flightTime(k) return 0.2 * k end     -- projectile flight
+local function afterAttacks(k) return 0.2 * k + 0.08 * k end  -- last flight + a beat to read the numbers
+
+-- The per-turn plan, built from the event log before it plays. Every number comes from the core:
+--   inc[combo][slot] = the slot's share of its attack total revealed when that combo pops
+--                      (attack raw split over its colour's combos by the core's orb factor)
+--   total[slot]      = the slot's attack total this turn (sum of its attack events' raw)
+--   comboMult        = the turn's combo multiplier (card numbers show total / comboMult until the
+--                      combo banner, then jump to the total)
+--   healInc[combo]   = the heal event's amount split the same way over heal combos
+--   defeat[target]   = the enemyDefeated event caused by that hit (it plays when the hit lands)
+--   leaderCond       = on a turn where a board-conditional leader/helper skill fired, the largest
+--                      leader multiplier of the attacks it boosted (attack.breakdown.leader, which
+--                      includes the always-on part, so it matches the skill's own text), else 1
+local function buildPlan(events)
+  local plan = { inc = {}, total = {}, comboMult = 1, healInc = {}, defeat = {}, attached = {}, leaderCond = 1 }
+  local combos = {}
+  local Combat = ns.Combat
+  local function factor(c)
+    local n = c.count or (c.cells and #c.cells) or 3
+    if Combat and Combat.orbFactor then return Combat.orbFactor(n) end
+    return 1
+  end
+  local function spread(attr, amount, into, key)
+    local wsum = 0
+    for _, c in ipairs(combos) do if c.type == attr then wsum = wsum + factor(c) end end
+    if wsum <= 0 or not amount or amount <= 0 then return end
+    for _, c in ipairs(combos) do
+      if c.type == attr then
+        if key then
+          local row = into[c] or {}
+          into[c] = row
+          row[key] = (row[key] or 0) + amount * factor(c) / wsum
+        else
+          into[c] = (into[c] or 0) + amount * factor(c) / wsum
+        end
+      end
+    end
+  end
+  local lastHit = {}
+  local function noteTargets(targets)
+    for _, t in ipairs(targets or {}) do
+      if t.killed and t.enemy then lastHit[t.enemy] = t end
+    end
+  end
+  for _, ev in ipairs(events) do
+    local ty = ev.type
+    if ty == "board" then
+      for _, step in ipairs(ev.steps or {}) do
+        for _, c in ipairs(step.combos or {}) do combos[#combos + 1] = c end
+      end
+    elseif ty == "comboTotal" then
+      plan.comboMult = ev.mult or 1
+    elseif ty == "attack" and ev.slot then
+      plan.total[ev.slot] = (plan.total[ev.slot] or 0) + (ev.raw or 0)
+      spread(ev.attr, ev.raw, plan.inc, ev.slot)
+      noteTargets(ev.targets)
+      local bd = ev.breakdown
+      local lm = type(bd) == "table" and (bd.leader or bd.cond)
+      if ev.leaderFired and type(lm) == "number" and lm > plan.leaderCond then
+        plan.leaderCond = lm
+      end
+    elseif ty == "heal" then
+      spread("heal", ev.amount, plan.healInc)
+    elseif ty == "active" then
+      for _, eff in ipairs(ev.effects or {}) do noteTargets(eff.targets) end
+    elseif ty == "enemyDefeated" then
+      local t = lastHit[ev.enemy]
+      if t then
+        plan.defeat[t] = ev
+        plan.attached[ev] = true
+        lastHit[ev.enemy] = nil
+      end
+    end
+  end
+  if plan.comboMult <= 0 then plan.comboMult = 1 end
+  return plan
+end
+
+-- Card preview for one combo popping: each member's number grows by its share of the real total.
+local function onCombo(combo, n)
+  local vm, plan = S.vm, S.plan
+  if not vm or not plan then return end
+  if type(n) == "number" and S.comboLive then
+    S.comboLive = max(S.comboLive, n)
+    paintComboCount()
+  end
+  local k = animK()
+  local row = plan.inc[combo]
+  if row then
+    local r, g, b = orbGlow(combo.type)
+    for slotIdx, v in pairs(row) do
+      S.previews[slotIdx] = (S.previews[slotIdx] or 0) + v
+      local c = S.cards[slotIdx]
+      if c then
+        c.preview:SetText(fmtInt(S.previews[slotIdx] / plan.comboMult))
+        c.preview:SetTextColor(r, g, b)
+        c.preview:Show()
+        c.glow:SetVertexColor(r, g, b)
+        if c.glowTween then c.glowTween.dead = true end
+        c.glowTween = S.tw:Add(0.5 * k, function(p) c.glow:SetAlpha(1 - p * 0.55) end, nil, nil, true)
+        S.tw:Add(0.12, function(p)
+          c:SetPoint("TOPLEFT", S.inner, "TOPLEFT", c.baseX, c.baseY + 4 * sin(p * pi))
+        end, nil, nil, true)
+      end
+    end
+  end
+  local h = plan.healInc[combo]
+  if h then
+    S.healPreview = (S.healPreview or 0) + h
+    local x, y = hpCenter()
+    floatText("+" .. fmtInt(S.healPreview / plan.comboMult), x + 120, y - 6,
+      { size = 13, r = 1, g = 0.6, b = 0.8, rise = 8, hold = 0.25 })
+  end
+end
+
+local function clearPreviews()
+  S.previews = {}
+  S.healPreview = 0
+  for _, c in ipairs(S.cards) do
+    c.preview:Hide()
+    c.preview:SetScale(1)
+    c.glow:SetAlpha(0)
+  end
+end
+
+function Present.board(ev, seq)
+  seq:AddAsync(function(done, instant)
+    if instant then done() return end
+    S.view:HideGuide()
+    clearPreviews()
+    S.view:PlaySteps(ev.steps, { before = ev.before }, onCombo, done)
+  end, function() S.view:FinishAnimations() end)
+end
+
+-- "x1.75 combo · Leader x2": the combo multiplier, plus the board-conditional leader/helper
+-- multiplier when one fired this turn. Read from the comboTotal event when it carries a breakdown
+-- (ev.breakdown = { leader = x | {mult, fired}, helper = ... } or ev.leaderFired / ev.leaderMult),
+-- else from the attack events (plan.leaderCond).
+local function multPart(label, v)
+  if type(v) == "table" then
+    if v.fired == false then return nil end
+    v = v.mult or v.atk or v.value
+  end
+  if v == true then return label .. " active" end
+  if type(v) == "number" and v ~= 1 then return label .. " " .. fmtMult(v) end
+  return nil
+end
+
+local function comboSubline(ev, plan)
+  local parts = { fmtMult(ev.mult or 1) .. " combo" }
+  local bd = ev.breakdown
+  if type(bd) == "table" then
+    parts[#parts + 1] = multPart("Leader", bd.leader)
+    parts[#parts + 1] = multPart("Helper", bd.helper)
+  elseif ev.leaderFired or ev.helperFired then
+    if ev.leaderFired then parts[#parts + 1] = multPart("Leader", ev.leaderMult or true) end
+    if ev.helperFired then parts[#parts + 1] = multPart("Helper", ev.helperMult or true) end
+  elseif plan and (plan.leaderCond or 1) > 1 then
+    parts[#parts + 1] = multPart("Leader", plan.leaderCond)
+  end
+  return table.concat(parts, "  ·  ")
+end
+
+function Present.comboTotal(ev, seq)
+  local k = animK()
+  seq:Add(function(instant)
+    -- The turn's real total (cascades included) lands on the combo shield plates even when skipped.
+    S.comboLive = ev.combos or 0
+    paintComboCount()
+    if instant or (ev.combos or 0) <= 0 then return end
+    banner(fmtInt(ev.combos) .. (ev.combos == 1 and " Combo" or " Combos"), comboSubline(ev, S.plan), 1, 0.85, 0.3, 0.3 + 0.6 * k, "board")
+    for slotIdx, total in pairs(S.plan and S.plan.total or {}) do
+      local c = S.cards[slotIdx]
+      if c and total > 0 then
+        c.preview:SetText(fmtInt(total))
+        c.preview:Show()
+        S.tw:Add(0.18, function(p) c.preview:SetScale(1 + 0.35 * sin(p * pi)) end, nil, nil, true)
+      end
+    end
+  end, (ev.combos or 0) > 0 and 0.1 * k or 0)
+end
+
+-- Text and style for a hit number. Overkill ("540 (+120)") needs the core's per-target overkill
+-- (t.overkill, or t.raw = the hit before the HP clamp); without it only the applied damage shows.
+local function hitText(t, attr)
+  local r, g, b = orbGlow(attr)
+  if t.absorbed then
+    -- Tag above the number (not beside it): it stays inside the enemy's own column.
+    return "+" .. fmtInt(t.amount), { size = 20, r = 0.4, g = 1, b = 0.4, tag = "ABSORBED", tagSize = 14,
+      tagColor = { 0.55, 1, 0.45 }, tagSide = "top" }
+  end
+  local str = fmtInt(t.amount)
+  local over = t.overkill
+  if over == nil and type(t.raw) == "number" and t.killed then over = t.raw - (t.amount or 0) end
+  if type(over) == "number" and over >= 1 then str = str .. " (+" .. fmtInt(over) .. ")" end
+  if t.mult == "strong" then
+    return str, { size = 24, r = 1, g = 0.85, b = 0.25, tag = "WEAK!", tagColor = { 1, 0.5, 0.2 } }
+  elseif t.mult == "weak" then
+    return str, { size = 16, r = 0.75, g = 0.75, b = 0.8, tag = "RESIST", tagColor = { 0.6, 0.6, 0.7 } }
+  end
+  return str, { size = 20, r = r, g = g, b = b }
+end
+
+-- An enemy's death: model, sounds, fade and the recruit note. Cosmetic past the vm update.
+function Battle._showDefeat(ev)
+  local k = animK()
+  local slot = S.slots[ev.enemy]
+  local e = S.vm and S.vm.enemies[ev.enemy]
+  if not slot or not e then return end
+  e.dead, e.hp, e.intent = true, 0, nil
+  local d = enemyDef(e.key)
+  creatureSound(d and d.asset, "Death")
+  slot.model:SetDead(true, true)
+  slot.deadShown = true
+  slot.badge:Hide()
+  slot.bossTag:Hide()
+  slot.hp.label:Hide()   -- "0 / N" says nothing once it is dead, and the recruit note goes there
+  slot.intentIcon:Hide()
+  slot.intentText:Hide()
+  slot.chips:Set({})
+  slot.shieldPlate:Hide()
+  slot.absorbPlate:Hide()
+  slot.targetMark:Hide()
+  slot.targetRing:Hide()
+  if slot.fadeTween then slot.fadeTween.dead = true end
+  slot.fadeTween = S.tw:Add(0.5 * k, function(p) slot:SetAlpha(1 - 0.65 * p) end, nil, 0.2 * k, true)
+  if ev.drop then
+    local c = creatureDef(ev.drop)
+    local x, y = enemyCenter(ev.enemy)
+    -- Low on the dead enemy (over its emptied HP bar and intent), clear of every name on the stage.
+    floatText("Recruit!", x, STAGE_Y + 160, { size = 15, r = 0.5, g = 1, b = 0.5, hold = 1.0, rise = 8,
+      tag = c and c.name or ev.drop, tagColor = { 1, 1, 1 } })
+    play("coin")
+  end
+end
+
+-- A hit stopped by a rule: the plate flashes; BLOCKED shows once per enemy per turn, above the plate.
+-- An absorbed hit already shows "+N ABSORBED" with damage numbers on; with them off, ABSORBED shows once.
+function Battle._ruleCue(t, slot)
+  local plate = t.nullified and slot.shieldPlate or slot.absorbPlate
+  if plate:IsShown() then
+    if plate.flashTween then plate.flashTween.dead = true end
+    local fr, fg, fb = 1, 0.3, 0.2
+    if t.absorbed then fr, fg, fb = 0.4, 1, 0.4 end
+    plate.flash:SetColorTexture(fr, fg, fb, 1)
+    plate.flashTween = S.tw:Add(0.45, function(p) plate.flash:SetAlpha(0.55 * (1 - p)) end, nil, nil, true)
+  end
+  S.ruleShown = S.ruleShown or {}
+  local key = (t.nullified and "b" or "a") .. tostring(t.enemy)
+  if S.ruleShown[key] then return end
+  if t.absorbed and showNumbers() then return end
+  S.ruleShown[key] = true
+  local x = enemyCenter(t.enemy)
+  local y = STAGE_Y + 84
+  -- Sized to stay inside a 130 px enemy column; the plate just below says what was missing.
+  if t.nullified then
+    floatText("BLOCKED", x, y, { size = 19, r = 1, g = 0.42, b = 0.3, rise = 10, hold = 0.8 })
+  else
+    floatText("ABSORBED", x, y, { size = 18, r = 0.45, g = 1, b = 0.4, rise = 10, hold = 0.8 })
+  end
+end
+
+-- Lands one hit on enemy t.enemy: HP bar, flash, wound anim, number (offset by attacker slot so
+-- several hits on one enemy stay readable), and the kill when this hit was the killing one.
+local function landHit(t, attr, slotIdx)
+  local slot = S.slots[t.enemy]
+  local e = S.vm and S.vm.enemies[t.enemy]
+  if not slot or not e then return end
+  e.hp = t.hp or e.hp
+  slot.hp:Set(e.hp, e.maxHp, true)
+  local r, g, b = orbGlow(attr)
+  slot.model:Flash(r, g, b)
+  if not t.nullified and not t.absorbed then slot.model:PlayAnim("CombatWound") end
+  local x, y = enemyCenter(t.enemy)
+  burst(x, y, r, g, b, 90, 0.3)
+  if t.nullified or t.absorbed then Battle._ruleCue(t, slot) end
+  if t.nullified then
+    -- One big BLOCKED per enemy per turn (a rule cue: shown even with damage numbers off).
+  elseif showNumbers() then
+    local str, style = hitText(t, attr)
+    -- One line per attacker slot (22 px steps), tag beside the number: hits on a shared target
+    -- never overlap.
+    local si = slotIdx or 3
+    style.tagSide = style.tagSide or "left"
+    style.rise = 14
+    floatText(str, x + ((si % 2 == 0) and 10 or -10), y + 44 - si * 22, style)
+  end
+  play("hit" .. (attr and (attr:sub(1, 1):upper() .. attr:sub(2)) or ""))
+  local dEv = S.plan and S.plan.defeat[t]
+  if dEv then Battle._showDefeat(dEv) end
+end
+
+function Present.attack(ev, seq)
+  local k = animK()
+  seq:Add(function(instant)
+    if instant then return end
+    local c = S.cards[ev.slot]
+    if c then
+      S.tw:Add(0.16 * k, function(p)
+        c:SetPoint("TOPLEFT", S.inner, "TOPLEFT", c.baseX, c.baseY + 10 * sin(p * pi))
+      end, nil, nil, true)
+      c.preview:Hide()
+      c.glow:SetAlpha(0)
+    end
+    -- One creature voice per turn: overlapping attacks would otherwise stack five sounds.
+    if not S.attackVoiced then
+      local m = S.vm and S.vm.team[ev.slot]
+      if m and creatureSound(creatureDef(m.key) and creatureDef(m.key).asset, "Attack") then S.attackVoiced = true end
+    end
+    local x0, y0 = cardCenter(ev.slot)
+    local r, g, b = orbGlow(ev.attr)
+    for _, t in ipairs(ev.targets or {}) do
+      local x1, y1 = enemyCenter(t.enemy)
+      projectile(x0, y0 - 20, x1, y1, r, g, b, flightTime(k), 0, function() landHit(t, ev.attr, ev.slot) end)
+    end
+  end, ATTACK_STAGGER * k)
+end
+
+-- Kills from attacks play when the killing projectile lands (see landHit); others play here.
+function Present.enemyDefeated(ev, seq)
+  if S.plan and S.plan.attached[ev] then return end
+  local k = animK()
+  seq:Add(function(instant)
+    if instant then return end
+    Battle._showDefeat(ev)
+  end, 0.2 * k)
+end
+
+function Present.heal(ev, seq)
+  local k = animK()
+  seq:Add(function(instant)
+    if instant then return end
+    S.vm.hp = ev.hp or S.vm.hp
+    refreshTeamHp(true)
+    refreshIntents()
+    S.healPreview = 0
+    local x, y = hpCenter()
+    if (ev.amount or 0) > 0 then
+      floatText("+" .. fmtInt(ev.amount), x, y - 4, { size = 20, r = 0.45, g = 1, b = 0.5, rise = 30 })
+      burst(x, y, 0.4, 1, 0.5, 120, 0.4)
+    end
+    if ev.cured then floatText("Cured", x + 90, y - 4, { size = 13, r = 0.7, g = 1, b = 0.7 }) end
+    play("heal")
+  end, 0.15 * k)
+end
+
+function Present.statusTick(ev, seq)
+  local k = animK()
+  seq:Add(function(instant)
+    if instant then return end
+    local vm = S.vm
+    if ev.what == "poison" and ev.amount then
+      vm.hp = ev.hp or vm.hp
+      refreshTeamHp(true)
+      local x, y = hpCenter()
+      floatText("-" .. fmtInt(ev.amount), x, y - 4, { size = 16, r = 0.7, g = 0.4, b = 1, tag = "POISON", tagColor = { 0.6, 1, 0.4 } })
+    end
+    if ev.expired then
+      local st = vm.status
+      if ev.what == "poison" then st.poison = nil
+      elseif ev.what == "haste" then st.haste = nil
+      elseif ev.what == "moveBonus" then st.moveBonus = nil
+      elseif ev.what == "shield" then st.shield = nil
+      elseif ev.what == "buff" then st.buffs = {}
+      elseif ev.what == "bind" and ev.slot and vm.team[ev.slot] then
+        vm.team[ev.slot].bound = 0
+        refreshCard(ev.slot)
+      elseif ev.enemy and vm.enemies[ev.enemy] then
+        local e = vm.enemies[ev.enemy]
+        e.status = e.status or {}
+        if ev.what == "enemyShield" then e.status.shield = nil
+        elseif ev.what == "absorb" then e.status.absorb = nil
+        elseif ev.what == "comboShield" then e.status.comboShield = nil end
+        refreshEnemy(ev.enemy)
+      end
+      refreshTeamHp(false)
+    end
+  end, (ev.what == "poison" and ev.amount) and 0.3 * k or 0)
+end
+
+function Present.cooldowns(ev, seq)
+  seq:Add(function(instant)
+    if instant then return end
+    for slotIdx, cd in pairs(ev.cds or {}) do
+      local m = S.vm.team[slotIdx]
+      if m then
+        m.cd = cd
+        refreshCard(slotIdx)
+      end
+    end
+  end, 0)
+end
+
+function Present.countdown(ev, seq)
+  local k = animK()
+  seq:Add(function(instant)
+    if instant then return end
+    local e = S.vm.enemies[ev.enemy]
+    local slot = S.slots[ev.enemy]
+    if not e or not slot then return end
+    e.cd = ev.cd
+    slot.badge.text:SetText(fmtInt(ev.cd))
+    if ev.cd <= 1 then slot.badge.text:SetTextColor(1, 0.3, 0.2) end
+    local g = slot.badge.glow
+    S.tw:Add(0.3 * k, function(p)
+      slot.badge.text:SetScale(1 + 0.45 * sin(p * pi))
+      g:SetAlpha((ev.cd <= 0 and 0.9 or 0.45) * sin(p * pi))
+    end, nil, nil, true)
+  end, 0.04 * k)
+end
+
+-- The team takes a hit: the leader's own wound sound when it has one.
+local function teamHitSound()
+  local lead = S.vm and S.vm.team[1]
+  local d = lead and creatureDef(lead.key)
+  if not creatureSound(d and d.asset, "Wound") then play("teamHit") end
+end
+
+function Present.enemyAction(ev, seq)
+  local k = animK()
+  local hits = ev.hits or {}
+  local nHits = max(1, #hits)
+  local first, gap = 0.1 * k, 0.15 * k
+  local dur = 0.35 * k + (nHits - 1) * gap
+  seq:Add(function(instant)
+    if instant then return end
+    local vm = S.vm
+    local e = vm.enemies[ev.enemy]
+    local slot = S.slots[ev.enemy]
+    if not e or not slot then return end
+    local d = enemyDef(e.key)
+    local ex, ey = enemyCenter(ev.enemy)
+    if ev.preemptive then floatText("Ambush!", ex, ey - 50, { size = 14, r = 1, g = 0.5, b = 0.3 }) end
+    if ev.action == "attack" then
+      slot.model:PlayAnim("Attack1H")
+      if not creatureSound(d and d.asset, "Attack") then play("enemyAttack") end
+      -- Lunge toward the team.
+      S.tw:Add(0.22 * k, function(p)
+        slot:SetPoint("TOP", S.stage, "TOPLEFT", slot.cx or ex, -14 * sin(p * pi))
+      end, nil, nil, true)
+      -- Each hit lowers the team HP inside this step (state); the last re-asserts the committed HP.
+      for h, dmg in ipairs(hits) do
+        local last = (h == #hits)
+        S.tw:Add(0.01, function() end, function()
+          shake(5, 0.25)
+          local x, y = hpCenter()
+          floatText("-" .. fmtInt(dmg), x - 40 + h * 18, y - 6, { size = 20, r = 1, g = 0.3, b = 0.25 })
+          burst(x, y - 30, 1, 0.25, 0.15, 160, 0.3)
+          teamHitSound()
+          vm.hp = max(0, S.hp.value - dmg)
+          if last then vm.hp = ev.hp or vm.hp end
+          refreshTeamHp(true)
+          refreshIntents()
+        end, first + (h - 1) * gap)
+      end
+    else
+      slot.model:PlayAnim("SpellCastOmni")
+      local label = ev.text or ev.action
+      floatText(label, ex, ey - 46, { size = 13, r = 1, g = 0.85, b = 0.5, hold = 0.6 })
+      if ev.action == "heal" and ev.enemyHp then
+        e.hp = ev.enemyHp
+        slot.hp:Set(e.hp, e.maxHp, true)
+        floatText("+" .. fmtInt(ev.amount or 0), ex, ey - 10, { size = 18, r = 0.4, g = 1, b = 0.4 })
+      end
+      local st = ev.status
+      if st then
+        e.status = e.status or {}
+        if st.shield then e.status.shield = st.shield end
+        if st.absorb then e.status.absorb = st.absorb end
+        if st.comboShield then e.status.comboShield = st.comboShield end
+        if st.poison then vm.status.poison = st.poison end
+        if st.haste then vm.status.haste = st.haste end
+        if st.bind and vm.team[st.bind.slot] then
+          vm.team[st.bind.slot].bound = st.bind.turns
+          refreshCard(st.bind.slot)
+          local cx, cy = cardCenter(st.bind.slot)
+          floatText("Bound!", cx, cy - 10, { size = 13, r = 1, g = 0.4, b = 0.4 })
+        end
+        refreshEnemy(ev.enemy)
+        refreshTeamHp(false)
+      end
+      if ev.changed and #ev.changed > 0 then
+        S.view:PlayChanged(ev.changed, ev.to or "blight")
+      end
+    end
+  end, dur, function() S.view:FinishAnimations() end)
+end
+
+function Present.intent(ev, seq)
+  seq:Add(function(instant)
+    if instant then return end
+    local e = S.vm.enemies[ev.enemy]
+    if not e then return end
+    e.intent = ev.intent
+    if ev.cd then e.cd = ev.cd end
+    refreshEnemy(ev.enemy)
+  end, 0)
+end
+
+function Present.enemyStatus(ev, seq)
+  local k = animK()
+  seq:Add(function(instant)
+    if instant then return end
+    local e = S.vm.enemies[ev.enemy]
+    if not e then return end
+    local x, y = enemyCenter(ev.enemy)
+    if ev.status == "enraged" then
+      e.status = e.status or {}
+      e.status.enraged = true
+      S.slots[ev.enemy].model:PlayAnim("BattleRoar")
+      floatText("ENRAGED!", x, y - 40, { size = 18, r = 1, g = 0.3, b = 0.2, hold = 0.7 })
+      refreshEnemy(ev.enemy)
+    else
+      floatText("!", x, y - 50, { size = 22, r = 1, g = 0.8, b = 0.2 })
+    end
+  end, 0.3 * k)
+end
+
+
+BU.Present = Present
+BU.flightTime = flightTime
+BU.afterAttacks = afterAttacks
+BU.buildPlan = buildPlan
+BU.clearPreviews = clearPreviews
+BU.landHit = landHit

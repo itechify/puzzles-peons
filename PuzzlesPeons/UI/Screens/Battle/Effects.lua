@@ -1,0 +1,294 @@
+local ADDON, ns = ...
+-- Battle screen: the effects layer (floating numbers, bursts, projectiles, banners, shake) and layout helpers.
+local BU = ns.BattleUI
+local Battle = ns.Screens.battle
+local min = math.min
+local max = math.max
+local abs = math.abs
+local sin = math.sin
+local pi = math.pi
+local FONT = BU.FONT
+local MIN_FONT = BU.MIN_FONT
+local CW = BU.CW
+local STAGE_Y = BU.STAGE_Y
+local STAGE_H = BU.STAGE_H
+local CARD_W = BU.CARD_W
+local TEAM_Y = BU.TEAM_Y
+local HP_Y = BU.HP_Y
+local HP_H = BU.HP_H
+local BOARD_Y = BU.BOARD_Y
+local S
+BU.onState(function(s) S = s end)
+local outQuad = BU.outQuad
+local outBack = BU.outBack
+local text = BU.text
+local solid = BU.solid
+
+local function buildFx(s)
+  local fx = CreateFrame("Frame", nil, s.inner)
+  fx:SetAllPoints(s.inner)
+  fx:SetFrameLevel(s.inner:GetFrameLevel() + 60)
+  s.fx = fx
+  s.fxTex, s.fxText = {}, {}
+  -- Banner (combo total, floor clear, boss, victory).
+  local b = CreateFrame("Frame", nil, fx)
+  b:SetSize(CW, 46)
+  -- Low in the stage (over the intent row, which doesn't matter while a turn plays out), so the
+  -- hit numbers over the enemies stay clear.
+  b:SetPoint("CENTER", s.inner, "TOPLEFT", CW / 2, -(STAGE_Y + 172))
+  local bbg = b:CreateTexture(nil, "BACKGROUND")
+  bbg:SetTexture(ns.OrbArt.Media("glow"))
+  bbg:SetVertexColor(0, 0, 0, 0.92)
+  bbg:SetPoint("CENTER", 0, -4)
+  bbg:SetSize(CW * 1.2, 96)
+  local bt = text(b, 26, "THICKOUTLINE")
+  bt:SetPoint("CENTER", 0, 4)
+  local bs = text(b, 13, "OUTLINE")
+  bs:SetPoint("TOP", bt, "BOTTOM", 0, -2)
+  bs:SetTextColor(1, 0.95, 0.8)
+  b.text, b.sub = bt, bs
+  b:Hide()
+  s.banner = b
+  -- Tutorial / one-time hint panel. It never sits over the orbs while you plan a move: showHint puts it in
+  -- the stage (free space under the intents, else over the models), hidden as soon as an orb is picked
+  -- up. Not mouse-enabled, so the board under it still takes the press.
+  local hint = CreateFrame("Frame", nil, fx)
+  hint:SetSize(CW - 24, 36)
+  hint:SetPoint("BOTTOM", s.inner, "TOPLEFT", CW / 2, -(STAGE_Y + STAGE_H - 3))
+  local hbg = solid(hint, "BACKGROUND", 0.05, 0.04, 0.02, 0.88)
+  hbg:SetAllPoints()
+  local hedge = solid(hint, "BORDER", 0.8, 0.62, 0.25, 1)
+  hedge:SetPoint("TOPLEFT", -1, 1)
+  hedge:SetPoint("BOTTOMRIGHT", 1, -1)
+  hbg:SetDrawLayer("BORDER", 1)
+  -- A fixed width and only a top anchor: the wrapped height is measured, never clipped by the panel.
+  local ht = text(hint, 12, "OUTLINE")
+  ht:SetPoint("TOP", 0, -6)
+  ht:SetWidth(CW - 24 - 16)
+  ht:SetJustifyH("CENTER")
+  ht:SetJustifyV("TOP")
+  ht:SetTextColor(1, 0.95, 0.75)
+  hint.text = ht
+  hint:Hide()
+  s.hint = hint
+  -- Click-to-skip catcher over everything above the board, shown only while a presentation plays.
+  -- The board itself handles its own mouse-down (skip + start the drag in one press).
+  local skip = CreateFrame("Button", nil, s.inner)
+  skip:SetPoint("TOPLEFT", s.inner, "TOPLEFT", 0, 0)
+  skip:SetPoint("BOTTOMRIGHT", s.inner, "TOPRIGHT", 0, -(BOARD_Y - 1))
+  skip:SetFrameLevel(s.inner:GetFrameLevel() + 70)
+  skip:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+  skip:SetScript("OnClick", function() Battle._skip() end)
+  skip:Hide()
+  s.skip = skip
+  -- "No run" message.
+  local empty = text(s.inner, 14, "OUTLINE")
+  empty:SetPoint("CENTER", s.inner, "CENTER", 0, 0)
+  empty:SetText("No dungeon run in progress.")
+  empty:Hide()
+  s.emptyText = empty
+end
+
+------------------------------------------------------------------------ effects
+
+local function fxTexture()
+  local s = S
+  local t = table.remove(s.fxTex)
+  if not t then t = s.fx:CreateTexture(nil, "OVERLAY") end
+  t:SetBlendMode("ADD")
+  t:SetAlpha(1)
+  t:Show()
+  return t
+end
+
+local function fxTextureRelease(t)
+  t:Hide()
+  t:ClearAllPoints()
+  S.fxTex[#S.fxTex + 1] = t
+end
+
+local function placeScaled(f, x, y, sc)
+  f:SetScale(sc)
+  f:SetPoint("CENTER", S.inner, "TOPLEFT", x / sc, -y / sc)
+end
+
+-- Floating number/text at (x, y) in content pixels (y down). style: { size, r, g, b, rise, hold, tag, tagColor }
+local function floatText(str, x, y, style)
+  local s = S
+  style = style or {}
+  local f = table.remove(s.fxText)
+  if not f then
+    f = CreateFrame("Frame", nil, s.fx)
+    f:SetSize(10, 10)
+    f.text = f:CreateFontString(nil, "OVERLAY")
+    f.text:SetPoint("CENTER")
+    f.tag = f:CreateFontString(nil, "OVERLAY")
+    f.tag:SetPoint("BOTTOM", f.text, "TOP", 0, -2)
+  end
+  f:SetFrameLevel(s.fx:GetFrameLevel() + 2)
+  f.text:SetFont(FONT, max(MIN_FONT, style.size or 20), "THICKOUTLINE")
+  f.text:SetText(str)
+  f.text:SetTextColor(style.r or 1, style.g or 1, style.b or 1)
+  if style.tag then
+    -- tagSide = "left": "WEAK! 540" on one line (hit numbers stack by line); default: tag above.
+    f.tag:ClearAllPoints()
+    if style.tagSide == "left" then
+      f.tag:SetPoint("RIGHT", f.text, "LEFT", -3, 0)
+    else
+      f.tag:SetPoint("BOTTOM", f.text, "TOP", 0, -2)
+    end
+    f.tag:SetFont(FONT, max(MIN_FONT, style.tagSize or 12), "THICKOUTLINE")
+    f.tag:SetText(style.tag)
+    local tc = style.tagColor or { 1, 0.8, 0.2 }
+    f.tag:SetTextColor(tc[1], tc[2], tc[3])
+    f.tag:Show()
+  else
+    f.tag:Hide()
+  end
+  f:SetAlpha(0)
+  f:Show()
+  local rise = style.rise or 26
+  local hold = style.hold or 0.5
+  local life = 0.18 + hold + 0.3
+  s.tw:Add(life, function(p)
+    local t = p * life
+    local sc, a
+    if t < 0.18 then
+      local q = t / 0.18
+      sc = 0.6 + 0.6 * outBack(q)
+      a = q
+    else
+      sc = 1.2 - min(0.2, (t - 0.18) * 1.2)
+      a = (t < 0.18 + hold) and 1 or max(0, 1 - (t - 0.18 - hold) / 0.3)
+    end
+    f:SetAlpha(a)
+    placeScaled(f, x, y - rise * outQuad(p), sc)
+  end, function()
+    f:Hide()
+    f:ClearAllPoints()
+    s.fxText[#s.fxText + 1] = f
+  end, style.delay, true)
+end
+
+local function burst(x, y, r, g, b, size, dur, delay)
+  local t = fxTexture()
+  t:SetTexture(ns.OrbArt.Media("flash"))
+  t:SetVertexColor(r, g, b)
+  t:SetPoint("CENTER", S.inner, "TOPLEFT", x, -y)
+  t:SetAlpha(0)
+  S.tw:Add(dur, function(p)
+    local sz = size * (0.4 + 0.9 * outQuad(p))
+    t:SetSize(sz, sz)
+    t:SetAlpha(p < 0.2 and p / 0.2 or (1 - p) / 0.8)
+  end, function() fxTextureRelease(t) end, delay, true)
+end
+
+-- A glowing orb flying from (x0, y0) to (x1, y1) with a slight arc. onHit fires on arrival.
+local function projectile(x0, y0, x1, y1, r, g, b, dur, delay, onHit)
+  local core = fxTexture()
+  core:SetTexture(ns.OrbArt.Media("spark"))
+  core:SetVertexColor(1, 1, 1)
+  local halo = fxTexture()
+  halo:SetTexture(ns.OrbArt.Media("glow"))
+  halo:SetVertexColor(r, g, b)
+  core:SetSize(18, 18)
+  halo:SetSize(46, 46)
+  core:SetAlpha(0)
+  halo:SetAlpha(0)
+  local arc = min(40, abs(x1 - x0) * 0.25 + 14)
+  S.tw:Add(dur, function(p)
+    local e = p * p * (3 - 2 * p)
+    local x = x0 + (x1 - x0) * e
+    local y = y0 + (y1 - y0) * e - arc * sin(p * pi)
+    core:SetPoint("CENTER", S.inner, "TOPLEFT", x, -y)
+    halo:SetPoint("CENTER", S.inner, "TOPLEFT", x, -y)
+    core:SetAlpha(1)
+    halo:SetAlpha(0.9)
+  end, function()
+    fxTextureRelease(core)
+    fxTextureRelease(halo)
+    if onHit then onHit() end
+  end, delay)
+end
+
+-- where = "board": over the board's top rows (the board is idle while a turn's attacks play), so the
+-- stage's intents, plates and chips stay readable. Default: low in the stage.
+local function banner(str, sub, r, g, b, dur, where)
+  local bn = S.banner
+  bn:ClearAllPoints()
+  if where == "board" then
+    bn:SetPoint("CENTER", S.inner, "TOPLEFT", CW / 2, -(BOARD_Y + 72))
+  else
+    bn:SetPoint("CENTER", S.inner, "TOPLEFT", CW / 2, -(STAGE_Y + 172))
+  end
+  bn.text:SetText(str)
+  bn.text:SetTextColor(r or 1, g or 0.85, b or 0.3)
+  bn.sub:SetText(sub or "")
+  bn:Show()
+  bn:SetAlpha(0)
+  if bn.tween then bn.tween.dead = true end
+  dur = dur or 0.9
+  bn.tween = S.tw:Add(dur, function(p)
+    local t = p * dur
+    local a
+    if t < 0.15 then a = t / 0.15
+    elseif t > dur - 0.25 then a = max(0, (dur - t) / 0.25)
+    else a = 1 end
+    bn:SetAlpha(a)
+    local sc = t < 0.15 and (0.7 + 0.3 * outBack(t / 0.15)) or 1
+    bn.text:SetScale(sc)
+  end, function() bn:Hide() end, nil, true)
+end
+
+-- Small offsets on the inner frame. Hidden frames don't update, and hide() finishes tweens.
+local function shake(strength, dur)
+  local inner = S.inner
+  if S.shakeTween then S.shakeTween.dead = true end
+  S.shakeTween = S.tw:Add(dur or 0.25, function(p)
+    local amp = (strength or 4) * (1 - p)
+    local x = sin(p * 47) * amp
+    local y = sin(p * 61 + 1) * amp * 0.6
+    if p >= 1 then x, y = 0, 0 end
+    inner:SetPoint("TOPLEFT", S.frame, "TOPLEFT", x, y)
+  end, nil, nil, true)
+end
+
+------------------------------------------------------------------------ layout helpers
+
+local function slotLayout(n)
+  -- Returns the x centre of each enemy slot and the slot width.
+  n = max(1, min(3, n))
+  local w = (n == 1) and 170 or ((n == 2) and 160 or 130)
+  local gap = (CW - n * w) / (n + 1)
+  local xs = {}
+  for i = 1, n do xs[i] = gap * i + w * (i - 0.5) end
+  return xs, w
+end
+
+-- Centre of enemy i's model in content pixels (y down).
+local function enemyCenter(i)
+  local slot = S.slots[i]
+  if not slot or not slot.cx then return CW / 2, STAGE_Y + 80 end
+  return slot.cx, STAGE_Y + 18 + 57
+end
+
+local function cardCenter(slotIdx)
+  local c = S.cards[slotIdx]
+  return c.baseX + CARD_W / 2, TEAM_Y + 34
+end
+
+local function hpCenter()
+  return CW / 2, HP_Y + HP_H / 2
+end
+
+
+BU.buildFx = buildFx
+BU.floatText = floatText
+BU.burst = burst
+BU.projectile = projectile
+BU.banner = banner
+BU.shake = shake
+BU.slotLayout = slotLayout
+BU.enemyCenter = enemyCenter
+BU.cardCenter = cardCenter
+BU.hpCenter = hpCenter

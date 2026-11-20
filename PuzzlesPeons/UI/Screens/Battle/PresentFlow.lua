@@ -1,0 +1,269 @@
+local ADDON, ns = ...
+-- Battle screen: presenting actives, supplies and floor changes, and Battle._present, which plays a log.
+local BU = ns.BattleUI
+local Battle = ns.Screens.battle
+local CW = BU.CW
+local STAGE_Y = BU.STAGE_Y
+local HP_Y = BU.HP_Y
+local SUP = BU.SUP
+local fmtInt = BU.fmtInt
+local deepCopy = BU.deepCopy
+local animK = BU.animK
+local S
+BU.onState(function(s) S = s end)
+local play = BU.play
+local orbGlow = BU.orbGlow
+local enemyDef = BU.enemyDef
+local creatureDef = BU.creatureDef
+local creatureSound = BU.creatureSound
+local floatText = BU.floatText
+local burst = BU.burst
+local projectile = BU.projectile
+local banner = BU.banner
+local enemyCenter = BU.enemyCenter
+local cardCenter = BU.cardCenter
+local hpCenter = BU.hpCenter
+local refreshHeader = BU.refreshHeader
+local paintComboCount = BU.paintComboCount
+local refreshEnemy = BU.refreshEnemy
+local refreshIntents = BU.refreshIntents
+local layoutEnemies = BU.layoutEnemies
+local refreshCard = BU.refreshCard
+local refreshTeamHp = BU.refreshTeamHp
+local refreshSupplies = BU.refreshSupplies
+local hideHint = BU.hideHint
+local setBusy = BU.setBusy
+local Present = BU.Present
+local flightTime = BU.flightTime
+local afterAttacks = BU.afterAttacks
+local buildPlan = BU.buildPlan
+local clearPreviews = BU.clearPreviews
+local landHit = BU.landHit
+
+-- The effect records of an active or a supply (Skills effect vocabulary): board conversions, heal, damage,
+-- delays and the status notes. (x0, y0) = where projectiles start; ownAttr = the user's attribute;
+-- slotIdx = the user's team slot (nil for a supply).
+function Battle._presentEffects(effects, seq, x0, y0, ownAttr, slotIdx)
+  local k = animK()
+  for _, eff in ipairs(effects or {}) do
+    local kind = eff.kind
+    if (kind == "convert" or kind == "spawn" or kind == "cleanse") and eff.changed then
+      seq:AddAsync(function(done, instant)
+        if instant then done() return end
+        S.view:PlayChanged(eff.changed, eff.to, done)
+      end, function() S.view:FinishAnimations() end)
+      if eff.cured then
+        seq:Add(function(instant)
+          if instant then return end
+          local x, y = hpCenter()
+          floatText("Cured", x, y - 10, { size = 15, r = 0.7, g = 1, b = 0.7 })
+        end, 0)
+      end
+    elseif kind == "reroll" and eff.board then
+      seq:AddAsync(function(done, instant)
+        if instant then done() return end
+        local b = ns.Board.deserialize(eff.board)
+        local cur = S.view:GetCells()
+        local changed = {}
+        for i = 1, #b.cells do
+          if cur[i] ~= b.cells[i] then changed[#changed + 1] = i end
+        end
+        S.view:PlayChanged(changed, b.cells, done)
+      end, function() S.view:FinishAnimations() end)
+    elseif kind == "heal" then
+      seq:Add(function(instant)
+        if instant then return end
+        S.vm.hp = eff.hp or S.vm.hp
+        refreshTeamHp(true)
+        refreshIntents()
+        local x, y = hpCenter()
+        floatText("+" .. fmtInt(eff.amount or 0), x, y - 4, { size = 20, r = 0.45, g = 1, b = 0.5 })
+      end, 0.3 * k)
+    elseif kind == "gravity" or kind == "strike" then
+      seq:Add(function(instant)
+        if instant then return end
+        local attr = eff.attr or ownAttr
+        local r, g, b = orbGlow(attr)
+        for _, t in ipairs(eff.targets or {}) do
+          local x1, y1 = enemyCenter(t.enemy)
+          projectile(x0, y0, x1, y1, r, g, b, flightTime(k), 0, function() landHit(t, attr, slotIdx) end)
+        end
+      end, afterAttacks(k))
+    elseif kind == "delay" then
+      seq:Add(function(instant)
+        if instant then return end
+        for _, en in ipairs(eff.enemies or {}) do
+          local e = S.vm.enemies[en.enemy]
+          if e then
+            e.cd = en.cd
+            refreshEnemy(en.enemy)
+            -- Just under the countdown badge it changed (clear of the name row above).
+            local slot = S.slots[en.enemy]
+            local bx = (slot and slot.cx and slot:GetWidth()) and (slot.cx + slot:GetWidth() / 2 - 22) or (enemyCenter(en.enemy) + 40)
+            floatText("+" .. fmtInt(eff.turns or 1), bx, STAGE_Y + 70, { size = 16, r = 0.6, g = 0.85, b = 1,
+              tag = "DELAY", tagSide = "left", rise = 8 })
+          end
+        end
+      end, 0.3 * k)
+    else
+      -- shield / buff / moveTime / cure: status chips come from the final sync.
+      seq:Add(function(instant)
+        if instant then return end
+        local x, y = hpCenter()
+        local label = (kind == "shield" and "Shielded") or (kind == "buff" and "Empowered")
+          or (kind == "moveTime" and "+Time") or (kind == "cure" and "Cured")
+          or (kind == "cleanse" and (eff.cured and "Cured" or "Purified")) or kind
+        floatText(label, x, y - 10, { size = 15, r = 0.7, g = 0.9, b = 1 })
+      end, 0.25 * k)
+    end
+  end
+end
+
+function Present.active(ev, seq)
+  local k = animK()
+  local m = S.vm and S.vm.team[ev.slot]
+  local def = ns.Actives and ns.Actives[ev.skill]
+  seq:Add(function(instant)
+    if instant then return end
+    if m then m.cd = ev.cd or m.cdMax end
+    refreshCard(ev.slot)
+    local c = S.cards[ev.slot]
+    local r, g, b = orbGlow(m and m.attr)
+    c.glow:SetVertexColor(r, g, b)
+    S.tw:Add(0.6 * k, function(p) c.glow:SetAlpha(1 - p) end, nil, nil, true)
+    banner(def and def.name or ev.skill, m and creatureDef(m.key) and creatureDef(m.key).name or "", r, g, b, 0.4 + 0.5 * k)
+    play("active")
+  end, 0.3 * k)
+  local x0, y0 = cardCenter(ev.slot)
+  Battle._presentEffects(ev.effects, seq, x0, y0 - 20, m and m.attr, ev.slot)
+end
+
+-- A supply used from its button (Revision 3): the button greys, a banner names it, then its effects play
+-- like an active's.
+function Present.supply(ev, seq)
+  local k = animK()
+  local def = ns.Supplies and ns.Supplies[ev.key]
+  local x0, y0 = hpCenter()
+  if ev.index == 1 or ev.index == 2 then
+    x0 = (ev.index == 1) and (6 + SUP / 2) or (CW - 6 - SUP / 2)
+    y0 = HP_Y - 2 + SUP / 2
+  end
+  seq:Add(function(instant)
+    local list = S.vm and S.vm.supplies
+    if list and list[ev.index] then list[ev.index].used = true end
+    refreshSupplies()
+    if instant then return end
+    banner(def and def.name or tostring(ev.key), "Supply", 0.7, 0.9, 1, 0.4 + 0.5 * k)
+    burst(x0, y0, 0.7, 0.9, 1, 70, 0.35)
+    play("active")
+  end, 0.3 * k)
+  Battle._presentEffects(ev.effects, seq, x0, y0, nil, nil)
+end
+
+-- Floor transitions are short: a note on the stage, then the next enemies slide in. Only a boss
+-- floor gets a banner, and it does not hold the input.
+function Present.floorClear(ev, seq)
+  local k = animK()
+  seq:Add(function(instant)
+    if instant then return end
+    floatText("Floor " .. fmtInt(ev.floor) .. " cleared", CW / 2, STAGE_Y + 96,
+      { size = 18, r = 1, g = 0.85, b = 0.3, rise = 14, hold = 0.35 })
+    play("floorClear")
+  end, 0.25 * k)
+end
+
+function Present.floorStart(ev, seq)
+  local k = animK()
+  seq:Add(function(instant)
+    if instant then return end
+    local vm = S.vm
+    vm.floor = ev.floor
+    vm.floors = ev.floors or vm.floors
+    vm.enemies = deepCopy(ev.enemies or {})
+    vm.target = nil
+    refreshHeader()
+    layoutEnemies(true)
+    local boss
+    for _, e in ipairs(vm.enemies) do if e.boss then boss = e end end
+    if boss then
+      banner("BOSS", boss.name or "", 1, 0.3, 0.2, 0.5 + 0.7 * k)
+      local d = enemyDef(boss.key)
+      creatureSound(d and d.asset, "Aggro")
+    end
+  end, 0.35 * k)
+end
+
+function Present.victory(ev, seq)
+  local k = animK()
+  seq:Add(function(instant)
+    if instant then return end
+    banner("Victory!", "", 1, 0.85, 0.3, 0.3 + 1.1 * k)
+    play("victory")
+  end, 0.2 + 0.8 * k)
+end
+
+function Present.defeat(ev, seq)
+  local k = animK()
+  seq:Add(function(instant)
+    if instant then return end
+    banner("Defeat", "Your team has fallen", 0.9, 0.3, 0.25, 0.3 + 1.1 * k)
+    play("defeat")
+  end, 0.2 + 0.8 * k)
+end
+
+-- Plays an event log. onDone runs after the sequence (or after it is skipped).
+function Battle._present(events)
+  local s = S
+  events = events or {}
+  s.seq:Clear()
+  setBusy(true)
+  clearPreviews()
+  hideHint()
+  s.plan = buildPlan(events)
+  s.attackVoiced = false
+  s.ruleShown = {}
+  -- A move counts its combos up from 0 on the shield plates as they pop (an active leaves them idle).
+  local hasBoard = false
+  for _, ev in ipairs(events) do if ev.type == "board" then hasBoard = true end end
+  s.comboLive = hasBoard and 0 or nil
+  paintComboCount()
+  local k = animK()
+  -- Consecutive attacks overlap; one wait after the group lets the last projectiles land.
+  local inAttacks = false
+  for _, ev in ipairs(events) do
+    local grouped = ev.type == "attack" or (ev.type == "enemyDefeated" and s.plan.attached[ev])
+    if inAttacks and not grouped then
+      s.seq:Wait(afterAttacks(k))
+      inAttacks = false
+    end
+    local fn = Present[ev.type]
+    if fn then fn(ev, s.seq) end
+    if ev.type == "attack" then inAttacks = true end
+  end
+  if inAttacks then s.seq:Wait(afterAttacks(k)) end
+  s.seq:Run(function() Battle._presentDone() end)
+end
+
+function Battle._presentDone()
+  local s = S
+  -- Hits and HP changes finish now; numbers, banners and fades may play out on their own.
+  s.tw:FlushState()
+  s.view:FinishAnimations()
+  clearPreviews()
+  s.plan = nil
+  local db = ns.db
+  if not s.hiding and s.frame:IsVisible() and db and not db.run and db.lastResult and ns.UI and ns.UI.Show then
+    ns.UI.Show("results")
+    return
+  end
+  if not s.hiding then Battle._sync(false) end
+end
+
+function Battle._skip()
+  if S.busy then
+    S.tw:FinishAll()
+    S.seq:FinishAll()
+    S.inner:SetPoint("TOPLEFT", S.frame, "TOPLEFT", 0, 0)
+  end
+end
+

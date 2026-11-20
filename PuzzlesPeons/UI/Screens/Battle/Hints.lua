@@ -1,0 +1,171 @@
+local ADDON, ns = ...
+-- Battle screen: the floor-1 tutorial and the one-time contextual hints.
+local BU = ns.BattleUI
+local Battle = ns.Screens.battle
+local max = math.max
+local min = math.min
+local floor = math.floor
+local CW = BU.CW
+local STAGE_Y = BU.STAGE_Y
+local STAGE_H = BU.STAGE_H
+local S
+BU.onState(function(s) S = s end)
+local CHIP_H = BU.CHIP_H
+
+------------------------------------------------------------------------ tutorial and hints
+
+-- The floor-1 tutorial (guide path + scripted hints). Returns true when a tutorial hint is showing.
+-- While a hint about the countdown shows, the enemies' countdown badges glow (static: no idle OnUpdate).
+function Battle._hintFocus(str)
+  local on = type(str) == "string" and str:lower():find("countdown", 1, true) ~= nil
+  for i = 1, 3 do
+    local slot = S.slots[i]
+    local e = S.vm and S.vm.enemies[i]
+    if slot then slot.badge.glow:SetAlpha((on and e and not e.dead) and 0.75 or 0) end
+  end
+end
+
+-- Where the hint panel goes, as an inner y (top edge) for a panel h tall. Never over the board while
+-- input is allowed, and never over enemy names, HP bars, intents, status chips or plates, or the
+-- countdown badges. First choice: the free strip at the foot of the stage, under the lowest intent or
+-- chip row. Else the band over the models, above the highest plate and below the badges. The plate and
+-- chip heights mirror buildEnemySlot (HP bar at slot y 134, intent text at 150, chips at 180).
+local function hintTop(h)
+  local used, plateTop = 0, 132
+  for i = 1, 3 do
+    local slot = S.slots[i]
+    if slot and slot:IsShown() then
+      if slot.intentText:IsShown() then
+        local th = slot.intentText.GetStringHeight and slot.intentText:GetStringHeight() or 0
+        if not th or th <= 0 then th = 27 end
+        used = max(used, 150 + min(27, th))
+      end
+      local rows = slot.chips and slot.chips.rows or 0
+      if rows > 0 then used = max(used, 180 + rows * CHIP_H + (rows - 1) * 2) end
+      local top = 132
+      if slot.shieldPlate:IsShown() then top = top - 33 end
+      if slot.absorbPlate:IsShown() then top = top - 21 end
+      plateTop = min(plateTop, top)
+    end
+  end
+  local footBottom = STAGE_Y + STAGE_H - 3
+  if footBottom - (STAGE_Y + used + 3) >= h then return footBottom - h end
+  local bandTop = STAGE_Y + 58
+  if (STAGE_Y + plateTop - 2) - bandTop >= h then return bandTop end
+  -- Tight stage (plates and chips together): over the top of the models, still clear of every label.
+  return STAGE_Y + 38
+end
+
+-- Shows the hint panel in the stage (see hintTop), sized to its text. The tutorial's guide path is on the
+-- board, so the panel and the path never overlap.
+local function showHint(str)
+  local s = S
+  local hint = s.hint
+  hint.text:SetText(str)
+  local h = hint.text.GetStringHeight and hint.text:GetStringHeight() or 0
+  if not h or h <= 0 then h = 28 end
+  local ph = max(30, min(64, floor(h + 12)))
+  hint:SetHeight(ph)
+  hint:ClearAllPoints()
+  hint:SetPoint("TOP", s.inner, "TOPLEFT", CW / 2, -hintTop(ph))
+  hint:Show()
+  Battle._hintFocus(str)
+end
+
+-- The first-run tutorial (guide path on move 1, then one hint before each scripted move:
+-- run.tutorial.step indexes Dungeons[d].tutorial.hints). The core ends it after the last hint, and
+-- it shows on whatever floor the run is on, so hints 2 and 3 are never skipped by a quick floor clear.
+local function refreshTutorial()
+  local s = S
+  local run = ns.db and ns.db.run
+  local tut = run and run.tutorial
+  local d = run and ns.Dungeons and ns.Dungeons[run.dungeon]
+  local def = d and d.tutorial
+  s.hintKey = nil
+  if type(tut) ~= "table" or type(def) ~= "table" then
+    s.view:HideGuide()
+    s.hint:Hide()
+    Battle._hintFocus(nil)
+    return false
+  end
+  local step = tut.step or 1
+  local hintText = def.hints and def.hints[step]
+  local path = (step == 1 and run.floor == 1) and (tut.path or def.path) or nil
+  if path then s.view:ShowGuide(path) else s.view:HideGuide() end
+  if hintText then
+    showHint(hintText)
+    return true
+  end
+  s.hint:Hide()
+  Battle._hintFocus(nil)
+  return false
+end
+
+-- One-time contextual hints, the first time each element shows up in a battle. Flags live in
+-- db.profile.tutorial (cosmetic: the UI writes them directly). Order = priority.
+local HINTS = {
+  { key = "active", text = "A creature's skill is READY (glowing card). Click the card to use it; it doesn't use up your move.",
+    when = function(vm)
+      for _, m in ipairs(vm.team) do
+        if m.active and ns.Actives and ns.Actives[m.active] and (m.cd or 0) <= 0 and (m.bound or 0) <= 0 then return true end
+      end
+    end },
+  { key = "bind", text = "A Bound creature can't attack or use its skill until the count on its card runs out.",
+    when = function(vm)
+      for _, m in ipairs(vm.team) do if (m.bound or 0) > 0 then return true end end
+    end },
+  { key = "comboShield", text = "A combo shield blocks every hit unless you make at least that many combos this turn.",
+    when = function(vm)
+      for _, e in ipairs(vm.enemies) do if not e.dead and e.status and e.status.comboShield then return true end end
+    end },
+  { key = "absorb", text = "This enemy absorbs one colour: hits of that colour heal it. Attack with the others.",
+    when = function(vm)
+      for _, e in ipairs(vm.enemies) do if not e.dead and e.status and e.status.absorb then return true end end
+    end },
+  { key = "blight", text = "Blight orbs (grey skulls) do nothing when matched. Clear them out of the way, or let a skill turn them into something useful.",
+    when = function(_, board)
+      for _, t in pairs(board and board.cells or {}) do if t == "blight" then return true end end
+    end },
+  { key = "target", text = "Several enemies: click one to focus every attack on it. Click it again to clear the focus.",
+    when = function(vm)
+      local n = 0
+      for _, e in ipairs(vm.enemies) do if not e.dead then n = n + 1 end end
+      return n >= 2
+    end },
+}
+
+local function showContextHint()
+  local s = S
+  local db = ns.db
+  local p = db and db.profile
+  local run = db and db.run
+  if not (p and run and s.vm) or type(p.tutorial) ~= "table" then return end
+  -- A Heroic modifier met for the first time comes before everything else (Revision 4). The flag is
+  -- profile.tutorial["heroic_" .. modifier key]; UI.Data.heroicHint sets it and gives the text once.
+  local D = ns.UI and ns.UI.Data
+  local heroicHint = run.heroic == true and D and D.heroicHint and D.heroicHint() or nil
+  if heroicHint then
+    showHint(heroicHint)
+    s.hintKey = "heroic"
+    return
+  end
+  for _, h in ipairs(HINTS) do
+    if not p.tutorial[h.key] and h.when(s.vm, run.board) then
+      p.tutorial[h.key] = true
+      showHint(h.text)
+      s.hintKey = h.key
+      return
+    end
+  end
+end
+
+local function hideHint()
+  S.hint:Hide()
+  S.hintKey = nil
+  Battle._hintFocus(nil)
+end
+
+
+BU.refreshTutorial = refreshTutorial
+BU.showContextHint = showContextHint
+BU.hideHint = hideHint

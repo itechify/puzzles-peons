@@ -1,0 +1,588 @@
+local ADDON, ns = ...
+-- Home screen: the dungeon cards (state, drops, medals, the Normal/Heroic switch, Start).
+local HU = ns.HomeUI
+local Theme = ns.Theme
+local W = ns.Widgets
+local UI = ns.UI
+local G = HU.G
+local LINE = HU.LINE
+local INNER = HU.INNER
+local ROW_H = HU.ROW_H
+local TEXT_X = HU.TEXT_X
+local TEXT_W = HU.TEXT_W
+local START_W = HU.START_W
+local SIDE_W = HU.SIDE_W
+local MAX_DROPS = HU.MAX_DROPS
+local MEDAL = HU.MEDAL
+local MEDAL_GAP = HU.MEDAL_GAP
+local MEDAL_SMALL_GAP = HU.MEDAL_SMALL_GAP
+local MEDAL_SMALL = HU.MEDAL_SMALL
+local MAX_MEDALS = HU.MAX_MEDALS
+local MODE_W = HU.MODE_W
+local MODE_H = HU.MODE_H
+local fmtInt = ns.Util.fmtInt
+local fmt = HU.fmt
+
+---------------------------------------------------------------------------------------------------
+-- Dungeon row
+---------------------------------------------------------------------------------------------------
+
+-- Colour for the team's level against a dungeon's recommended level.
+local function levelColor(teamLevel, recommended)
+  if teamLevel >= recommended then return "good" end
+  if teamLevel >= recommended - 2 then return "warn" end
+  return "bad"
+end
+
+local function dropDetail(drop)
+  local D = UI.Data
+  local text = drop.name .. "  " .. D.percent(drop.chance)
+  local notes = {}
+  if drop.boss and drop.firstClear then
+    notes[#notes + 1] = "guaranteed on the first clear"
+  elseif drop.boss then
+    notes[#notes + 1] = "boss"
+  end
+  local bonus = math.floor(((drop.chance or 0) - (drop.base or 0)) * 100 + 0.5)
+  if bonus > 0 and not (drop.boss and drop.firstClear) then
+    notes[#notes + 1] = "+" .. fmtInt(bonus) .. "% from earlier misses"
+  end
+  if not drop.owned then
+    notes[#notes + 1] = "new"
+  elseif drop.maxed then
+    notes[#notes + 1] = "owned, max skill: becomes gold"
+  else
+    notes[#notes + 1] = "owned: raises its skill level"
+  end
+  return text .. "  (" .. table.concat(notes, ", ") .. ")", drop.owned and "text" or "good"
+end
+
+-- face: the Heroic info (UI.Data.heroic) when the card shows its Heroic side, else nil.
+local function rewardLines(def, key, face)
+  local D = UI.Data
+  local lines = {}
+  local floors = type(def.floors) == "table" and #def.floors or 0
+  -- The card has no room for the blurb: it opens the tooltip.
+  if def.blurb and def.blurb ~= "" then lines[#lines + 1] = { def.blurb, "dim" } end
+  lines[#lines + 1] = fmtInt(floors) .. " floors, ending in a boss."
+  -- What beats a team in this dungeon comes first; the level comparison is the second, smaller guide.
+  -- On the Heroic face that is the modifier (the normal advice counts combos the modifier may change).
+  local advice = D.dungeonAdvice(key)
+  if face then
+    lines[#lines + 1] = { "Heroic: " .. face.modifier.name, "heroic" }
+    if face.modifier.text ~= "" then lines[#lines + 1] = { face.modifier.text, "goldBright" } end
+  elseif advice then
+    lines[#lines + 1] = { advice, "goldBright" }
+  end
+  local teamLevel, members = D.teamLevel()
+  -- When the content names no level for Heroic there is no level line: the card says what changes.
+  local recommended = def.recommended or 1
+  if face then recommended = face.recommended end
+  if members > 0 and recommended then
+    local color = levelColor(teamLevel, recommended)
+    local verdict = ""
+    if color == "warn" then verdict = " A little under level, so you take more damage."
+    elseif color == "bad" then verdict = " Under level: you take more damage and deal less." end
+    lines[#lines + 1] = { "Recommended level " .. fmtInt(recommended) .. ". Your team averages level " ..
+      fmtInt(teamLevel) .. "." .. verdict, color == "good" and "dim" or color }
+  end
+  local rw = def.rewards
+  if type(rw) == "table" then
+    if rw.floorXp or rw.floorGold then
+      lines[#lines + 1] = "Each floor: " .. fmt(rw.floorXp) .. " XP, " .. fmt(rw.floorGold) .. " gold."
+    end
+    if rw.bossXp or rw.bossGold then
+      lines[#lines + 1] = "Boss: " .. fmt(rw.bossXp) .. " XP, " .. fmt(rw.bossGold) .. " gold."
+    end
+    if face then
+      local summary = face.summary
+      if summary == "" then
+        summary = "Enemy HP " .. D.mult(face.hpMult) .. ", attack " .. D.mult(face.atkMult) .. ". XP and gold " ..
+          D.mult(face.rewardMult) .. "."
+      end
+      lines[#lines + 1] = { "On Heroic: " .. summary:sub(1, 1):lower() .. summary:sub(2), "heroic" }
+      if face.contractGain > 1 then
+        lines[#lines + 1] = { "Each Heroic win adds " .. fmtInt(face.contractGain) .. " contract progress.", "gold" }
+      end
+    end
+    local state = D.dungeonState(key)
+    if state.clears == 0 then
+      if rw.firstClearXp or rw.firstClearGold then
+        lines[#lines + 1] = { "First clear bonus: " .. fmt(rw.firstClearXp) .. " XP, " .. fmt(rw.firstClearGold) .. " gold.", "good" }
+      end
+      if rw.trophy then
+        lines[#lines + 1] = { "First clear trophy: " .. D.itemName(rw.trophy) .. " (evolves a starter leader).", "gold" }
+      end
+    end
+  end
+  local drops, dropsLine = D.drops(key, face)
+  if #drops > 0 then
+    lines[#lines + 1] = " "
+    -- The core's own summary first, then every recruit with what its drop would mean for this save.
+    if dropsLine ~= "" then lines[#lines + 1] = { dropsLine, "gold" } end
+    lines[#lines + 1] = { "Chance for each defeated enemy that can join:", "dim" }
+    for i = 1, #drops do
+      local text, color = dropDetail(drops[i])
+      lines[#lines + 1] = { text, color }
+    end
+    lines[#lines + 1] = { "Each miss adds " .. D.pityStep() .. " to that creature's chance until it joins you.", "dim" }
+  end
+  lines[#lines + 1] = { "Recruits join you when you clear the dungeon. Losing keeps half the floor rewards.", "dim" }
+  local state = D.dungeonState(key)
+  if state.clears > 0 then
+    local text = "Cleared " .. fmtInt(state.clears) .. (state.clears == 1 and " time." or " times.")
+    if state.best then text = text .. " Best: " .. fmtInt(state.best) .. " turns." end
+    lines[#lines + 1] = { text, "good" }
+  end
+  -- Heroic: its own clears, or (on the normal face) whether it is open yet.
+  local heroic = face or D.heroic(key)
+  if heroic and heroic.clears > 0 then
+    local text = "Heroic: cleared " .. fmtInt(heroic.clears) .. (heroic.clears == 1 and " time." or " times.")
+    if heroic.best then text = text .. " Best: " .. fmtInt(heroic.best) .. " turns." end
+    lines[#lines + 1] = { text, "heroic" }
+  elseif heroic and not heroic.unlocked then
+    lines[#lines + 1] = { D.HEROIC_LOCKED, "dim" }
+  elseif heroic and not face then
+    lines[#lines + 1] = { "Heroic is open: " .. heroic.modifier.name .. ". Switch with Normal / Heroic on this card.", "heroic" }
+  end
+  local medals = D.medals(key)
+  if #medals > 0 then
+    local earned = 0
+    for i = 1, #medals do
+      if medals[i].earned then earned = earned + 1 end
+    end
+    lines[#lines + 1] = " "
+    lines[#lines + 1] = { "Medals: " .. fmtInt(earned) .. " of " .. fmtInt(#medals) ..
+      " earned. Each pays gold once and adds 1 contract progress.", earned == #medals and "good" or "gold" }
+    -- Every medal with its goal, so the icons need no second hover to be understood.
+    for i = 1, #medals do
+      local m = medals[i]
+      local pay = m.gold > 0 and (", +" .. fmt(m.gold) .. " gold") or ""
+      lines[#lines + 1] = { (m.earned and "Earned: " or "To earn: ") .. m.name .. ". " .. D.medalGoal(m.desc) ..
+        (m.earned and "" or pay) .. ".", m.earned and "good" or "text" }
+    end
+  end
+  return lines
+end
+
+-- The first medal still to earn, or nil.
+local function nextMedal(medals)
+  for i = 1, #medals do
+    if not medals[i].earned then return medals[i] end
+  end
+  return nil
+end
+
+-- "Swift: 10 turns or fewer (best 14)" for the card's state line: the goal in as few words as fit beside
+-- the Start button.
+local function medalGoalLine(medal, state)
+  local goal = UI.Data.medalGoal(medal.desc, true)
+  if medal.id == "swift" then
+    goal = goal:gsub("^Win in ", "")
+    if state.best then goal = goal .. " (best " .. fmtInt(state.best) .. ")" end
+  end
+  return "|T" .. medal.icon .. ":12:12|t " .. Theme.Paint("gold", medal.name .. ": ") .. goal
+end
+
+-- One medal on a dungeon card: bright when earned, grey when not. Its tooltip names the goal and the reward.
+local function createMedal(parent)
+  local m = CreateFrame("Frame", nil, parent)
+  m:SetSize(MEDAL, MEDAL)
+  m.edge = m:CreateTexture(nil, "BACKGROUND")
+  m.edge:SetAllPoints()
+  m.icon = m:CreateTexture(nil, "ARTWORK")
+  m.icon:SetPoint("TOPLEFT", 1, -1)
+  m.icon:SetPoint("BOTTOMRIGHT", -1, 1)
+  m.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+  -- Lights up under the mouse, so it reads as something to point at.
+  m.hover = m:CreateTexture(nil, "OVERLAY")
+  m.hover:SetAllPoints()
+  m.hover:SetColorTexture(1, 1, 1, 0.22)
+  m.hover:Hide()
+  m:EnableMouse(true)
+  m:SetScript("OnEnter", function(self)
+    self.hover:Show()
+    if self.medal then W.Tooltip.Show(self, UI.Data.medalTooltip(self.medal)) end
+  end)
+  m:SetScript("OnLeave", function(self)
+    self.hover:Hide()
+    W.Tooltip.Hide()
+  end)
+  m:SetScript("OnHide", function(self) self.hover:Hide() end)
+  return m
+end
+
+-- Returns the width the medals take in the name row. small: the tighter size (see updateRow).
+local function updateMedals(row, key, locked, small)
+  local medals = UI.Data.medals(key)
+  local shown = math.min(#medals, #row.medals)
+  local size, gap = MEDAL, MEDAL_GAP
+  if small then size, gap = MEDAL_SMALL, MEDAL_SMALL_GAP end
+  for i = 1, #row.medals do
+    local m, medal = row.medals[i], medals[i]
+    m.medal = medal
+    m:SetShown(medal ~= nil)
+    if medal then
+      m.icon:SetTexture(medal.icon)
+      if m.icon.SetDesaturated then m.icon:SetDesaturated(not medal.earned) end
+      m.icon:SetAlpha(medal.earned and 1 or (locked and 0.3 or 0.5))
+      local c = medal.earned and Theme.colors.borderBright or Theme.colors.borderDim
+      m.edge:SetColorTexture(c[1], c[2], c[3], medal.earned and 1 or 0.7)
+      -- Right-aligned: the last medal sits in the card's corner whatever their number.
+      m:ClearAllPoints()
+      m:SetSize(size, size)
+      m:SetPoint("TOPRIGHT", row, "TOPRIGHT", -G - 2 - (shown - i) * (size + gap), -7 - (MEDAL - size) / 2)
+    end
+  end
+  return shown > 0 and (shown * size + (shown - 1) * gap) or 0
+end
+
+-- The Normal/Heroic switch of a dungeon card: two halves, the lit one is the face the card shows. The
+-- choice belongs to the screen (screen.heroicOn[dungeon key]), because list rows are reused.
+local MODES = { { key = "normal", label = "Normal" }, { key = "heroic", label = "Heroic" } }
+
+local function paintMode(t)
+  for i = 1, #t.halves do
+    local b = t.halves[i]
+    local lit = (b.mode == "heroic") == (t.heroicOn == true)
+    local c = { 0.10, 0.08, 0.06 }
+    if lit then c = b.mode == "heroic" and Theme.colors.heroicFill or { 0.50, 0.34, 0.10 }
+    elseif b.over then c = { 0.21, 0.16, 0.10 } end
+    b.bg:SetColorTexture(c[1], c[2], c[3], 1)
+    Theme.SetColor(b.label, lit and "white" or (b.over and "text" or "dim"))
+  end
+  local edge = t.heroicOn and Theme.colors.heroic or Theme.colors.border
+  t.edge:SetColorTexture(edge[1], edge[2], edge[3], 1)
+end
+
+local function createMode(row, screen)
+  local t = CreateFrame("Frame", nil, row)
+  t:SetSize(MODE_W, MODE_H)
+  t.edge = t:CreateTexture(nil, "BACKGROUND")
+  t.edge:SetAllPoints()
+  t.halves = {}
+  local half = (MODE_W - 3) / 2
+  for i = 1, #MODES do
+    local b = CreateFrame("Button", nil, t)
+    b.mode = MODES[i].key
+    b:SetSize(half, MODE_H - 2)
+    b:SetPoint("LEFT", 1 + (i - 1) * (half + 1), 0)
+    b.bg = b:CreateTexture(nil, "BORDER")
+    b.bg:SetAllPoints()
+    b.label = W.Text(b, "small", MODES[i].label, "dim")
+    b.label:SetPoint("CENTER", 0, 0)
+    b:SetScript("OnEnter", function(self)
+      self.over = true
+      paintMode(t)
+      local heroic = row.key and UI.Data.heroic(row.key) or nil
+      if self.mode == "normal" or not heroic then
+        W.Tooltip.Show(self, "Normal", "The dungeon as you first cleared it.")
+        return
+      end
+      local body = {}
+      if heroic.modifier.text ~= "" then body[#body + 1] = { heroic.modifier.text, "goldBright" } end
+      if heroic.summary ~= "" then body[#body + 1] = heroic.summary end
+      if heroic.contractGain > 1 then
+        body[#body + 1] = { "Each Heroic win adds " .. fmtInt(heroic.contractGain) .. " contract progress.", "gold" }
+      end
+      W.Tooltip.Show(self, "Heroic: " .. heroic.modifier.name, body)
+    end)
+    b:SetScript("OnLeave", function(self)
+      self.over = false
+      paintMode(t)
+      W.Tooltip.Hide()
+    end)
+    b:SetScript("OnHide", function(self) self.over = false end)
+    b:SetScript("OnClick", function(self)
+      if not row.key then return end
+      W.Sound("tab")
+      W.Tooltip.Hide()
+      screen:SetHeroic(row.key, self.mode == "heroic")
+    end)
+    t.halves[i] = b
+  end
+  t:Hide()
+  return t
+end
+
+local function createRow(parent, screen)
+  local row = W.Panel(parent, "leather")
+  row:SetSize(INNER, ROW_H)
+  row.screen = screen
+
+  -- The "Next:" line points at a card by lighting it up (screen:Highlight).
+  row.glow = row:CreateTexture(nil, "BACKGROUND", nil, 1)
+  row.glow:SetPoint("TOPLEFT", 3, -3)
+  row.glow:SetPoint("BOTTOMRIGHT", -3, 3)
+  row.glow:SetColorTexture(1, 0.85, 0.35, 1)
+  row.glow:SetBlendMode("ADD")
+  row.glow:SetAlpha(0)
+
+  local well = W.Panel(row, "inset")
+  well:SetSize(52, 52)
+  well:SetPoint("TOPLEFT", G, -G)
+  row.icon = well:CreateTexture(nil, "ARTWORK")
+  row.icon:SetPoint("TOPLEFT", 3, -3)
+  row.icon:SetPoint("BOTTOMRIGHT", -3, 3)
+  row.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+  row.well = well
+
+  row.name = W.Text(row, "header", nil, "gold")
+  row.name:SetPoint("TOPLEFT", TEXT_X, -7)
+  row.name:SetJustifyH("LEFT")
+
+  -- Medals (Cleared, Swift, Restricted, and Heroic when the dungeon has one) in the card's top right corner.
+  row.medals = {}
+  for i = 1, MAX_MEDALS do row.medals[i] = createMedal(row) end
+  if row.name.SetWordWrap then row.name:SetWordWrap(false) end
+
+  -- The Normal/Heroic switch, left of the medals (shown once Heroic is open).
+  row.mode = createMode(row, screen)
+
+  -- The Heroic face: the modifier's text takes the place of the drops and the state line.
+  row.modText = W.TextBlock(row, "small", SIDE_W, LINE * 2, "text")
+  row.modText:SetPoint("TOPLEFT", TEXT_X, -45)
+  row.modText:Hide()
+
+  row.info = W.Text(row, "small", nil, "dim")
+  row.info:SetPoint("TOPLEFT", TEXT_X, -28)
+  row.info:SetJustifyH("LEFT")
+  row.info:SetWidth(TEXT_W)
+  if row.info.SetWordWrap then row.info:SetWordWrap(false) end
+
+  -- Likely drops: a label, then up to four recruit icons with their chance.
+  row.dropLabel = W.Text(row, "small", "Drops", "dim")
+  row.dropLabel:SetPoint("TOPLEFT", TEXT_X, -46)
+  row.drops = {}
+  for i = 1, MAX_DROPS do
+    local d = {}
+    d.icon = row:CreateTexture(nil, "ARTWORK")
+    d.icon:SetSize(16, 16)
+    d.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+    d.text = W.Text(row, "small", nil, "text")
+    d.text:SetJustifyH("LEFT")
+    row.drops[i] = d
+  end
+  row.dropMore = W.Text(row, "small", nil, "dim")
+
+  row.state = W.Text(row, "small", nil, "good")
+  row.state:SetPoint("TOPLEFT", TEXT_X, -62)
+  row.state:SetJustifyH("LEFT")
+  row.state:SetWidth(SIDE_W)
+  if row.state.SetWordWrap then row.state:SetWordWrap(false) end
+
+  row.start = W.Button(row, {
+    text = "Start", width = START_W, height = 28, style = "primary",
+    onClick = function() screen:StartRun(row.key, row.face ~= nil) end,
+    onBlocked = function(_, reason)
+      if reason then screen.message:Say(reason) end
+    end,
+  })
+  row.start:SetPoint("BOTTOMRIGHT", -G - 2, G)
+
+  -- The whole card explains the dungeon on hover: blurb, level check, rewards and every drop with its chance.
+  W.Tooltip.Attach(row, function(self)
+    if not self.def then return nil end
+    return self.def.name .. (self.face and ", Heroic" or ""), rewardLines(self.def, self.key, self.face)
+  end)
+
+  return row
+end
+
+-- hidden: the card shows its Heroic face, which has the modifier's text here (the drops are in the tooltip).
+local function updateDrops(row, key, locked, hidden)
+  local D = UI.Data
+  local drops = hidden and {} or D.drops(key)
+  local shown = #drops
+  local more = 0
+  if shown > MAX_DROPS then
+    -- The last place goes to the "+N" note.
+    shown = MAX_DROPS - 1
+    more = #drops - shown
+  end
+  row.dropLabel:SetShown(#drops > 0)
+  local x = TEXT_X + 38
+  for i = 1, MAX_DROPS do
+    local d, drop = row.drops[i], drops[i]
+    local on = drop ~= nil and i <= shown
+    d.icon:SetShown(on)
+    d.text:SetShown(on)
+    if on then
+      d.icon:SetTexture(D.icon(drop.key))
+      d.icon:ClearAllPoints()
+      d.icon:SetPoint("TOPLEFT", row, "TOPLEFT", x, -44)
+      if d.icon.SetDesaturated then d.icon:SetDesaturated(locked) end
+      d.icon:SetAlpha(locked and 0.6 or 1)
+      d.text:SetText(D.percent(drop.chance))
+      -- A guaranteed drop is green; a chance raised by pity is gold; the rest are plain.
+      local color = "text"
+      if locked then color = "dim"
+      elseif (drop.chance or 0) >= 0.995 then color = "good"
+      elseif (drop.chance or 0) > (drop.base or 0) + 0.004 then color = "goldBright" end
+      Theme.SetColor(d.text, color)
+      d.text:ClearAllPoints()
+      d.text:SetPoint("LEFT", d.icon, "RIGHT", 2, 0)
+      x = x + 18 + 34
+    end
+  end
+  row.dropMore:SetShown(more > 0)
+  if more > 0 then
+    row.dropMore:SetText("+" .. fmtInt(more))
+    row.dropMore:ClearAllPoints()
+    row.dropMore:SetPoint("TOPLEFT", row, "TOPLEFT", x, -46)
+  end
+end
+
+local function updateRow(row, def)
+  local D = UI.Data
+  local key = D.dungeonKey(def)
+  local state = D.dungeonState(key)
+  local run = D.run()
+  row.key, row.def = key, def
+  local screen = row.screen
+
+  row.icon:SetTexture(D.dungeonIcon(def))
+  row.name:SetText(def.name or key)
+
+  local locked = not state.unlocked
+  -- Heroic (Revision 4): the switch shows once the Heroic version is open, and `face` is its info while
+  -- the card shows that side.
+  local heroic = D.heroic(key)
+  local open = heroic ~= nil and heroic.unlocked and not locked
+  local face = (open and screen ~= nil and screen.heroicOn[key] == true) and heroic or nil
+  row.face = face
+
+  local floors = type(def.floors) == "table" and #def.floors or 0
+  local recommended = def.recommended or 1
+  local teamLevel, members = D.teamLevel()
+  if face then
+    -- The modifier's name leads; then the Heroic level when the content names one, else what changes.
+    local lead = Theme.Paint("heroic", face.modifier.name)
+    if face.recommended then
+      local need = "Recommended Lv " .. fmtInt(face.recommended)
+      local color = levelColor(teamLevel, face.recommended)
+      -- The first wording that fits the row. The tooltip always has the whole comparison.
+      local tries = { lead .. "    " .. need }
+      if members > 0 then
+        tries = {
+          lead .. "    " .. need .. "    " .. Theme.Paint(color, "Your team: Lv " .. fmtInt(teamLevel)),
+          lead .. "   " .. need .. "   " .. Theme.Paint(color, "Yours: Lv " .. fmtInt(teamLevel)),
+          tries[1],
+        }
+      end
+      for i = 1, #tries do
+        row.info:SetText(tries[i])
+        if (row.info.GetStringWidth and row.info:GetStringWidth() or 0) <= TEXT_W then break end
+      end
+    else
+      row.info:SetText(lead .. "    Enemy HP " .. D.mult(face.hpMult) .. ", ATK " .. D.mult(face.atkMult))
+    end
+  else
+    local info = fmtInt(floors) .. " floors    Recommended Lv " .. fmtInt(recommended)
+    if members > 0 then
+      local mine = "Your team: Lv " .. fmtInt(teamLevel)
+      info = info .. "    " .. (locked and mine or Theme.Paint(levelColor(teamLevel, recommended), mine))
+    end
+    row.info:SetText(info)
+  end
+
+  if row.icon.SetDesaturated then row.icon:SetDesaturated(locked) end
+  row.icon:SetAlpha(locked and 0.5 or 1)
+  W.TintPanel(row, locked and "leatherDark" or (face and "leatherHeroic" or "leather"))
+  Theme.SetColor(row.name, locked and "dim" or "gold")
+  local wc = face and Theme.colors.heroic or Theme.colors.borderDim
+  row.well:SetBackdropBorderColor(wc[1], wc[2], wc[3], 1)
+  -- The card the "Next:" line pointed at keeps a bright border until the screen is left.
+  local marked = screen ~= nil and screen.highlight == key
+  local bc = marked and Theme.colors.borderBright or Theme.colors.border
+  row:SetBackdropBorderColor(bc[1], bc[2], bc[3], 1)
+  if not marked then
+    W.StopAnimations(row)
+    row.glow:SetAlpha(0)
+  end
+
+  updateDrops(row, key, locked, face ~= nil)
+  local medalsW = updateMedals(row, key, locked)
+
+  -- The name row, right to left: medals, the switch, and the name in what is left. A name too long for
+  -- that (a wider font, a longer dungeon name) gets the room back from smaller medals.
+  local function nameRoom(w) return TEXT_W - w - 6 - (open and (MODE_W + 6) or 0) end
+  local nameNeeds = row.name.GetStringWidth and row.name:GetStringWidth() or 0
+  if open and nameNeeds > nameRoom(medalsW) then medalsW = updateMedals(row, key, locked, true) end
+  row.mode:SetShown(open)
+  if open then
+    row.mode.heroicOn = face ~= nil
+    paintMode(row.mode)
+    row.mode:ClearAllPoints()
+    row.mode:SetPoint("TOPRIGHT", row, "TOPRIGHT", -G - 2 - medalsW - 6, -8)
+  end
+  row.name:SetWidth(nameRoom(medalsW))
+
+  row.modText:SetShown(face ~= nil)
+  row.state:SetShown(face == nil)
+  if face then
+    -- Two lines beside the Start button. A text that needs more gives its first sentence; the tooltip
+    -- has all of it.
+    local text = face.modifier.text
+    row.modText:SetText(text)
+    if W.TextHeight(row.modText) > LINE * 2 then
+      local first = text:match("^(.-[%.!?])%s")
+      if first then row.modText:SetText(first) end
+    end
+    row.modText:SetHeight(LINE * 2)
+  end
+
+  local medal = (not locked and state.clears > 0) and nextMedal(D.medals(key)) or nil
+  -- The Heroic medal is not a goal for the normal face's state line.
+  if medal and medal.id == "heroic" then medal = nil end
+  if locked then
+    row.state:SetText("Locked: clear " .. (state.unlockedBy or "the previous dungeon") .. " first")
+    Theme.SetColor(row.state, "bad")
+  elseif medal then
+    -- Cleared, with a medal still to earn: its goal in words (the clears and the best time are in the tooltip).
+    row.state:SetText(medalGoalLine(medal, state))
+    Theme.SetColor(row.state, "text")
+  elseif state.clears > 0 then
+    local text = "Cleared " .. fmtInt(state.clears) .. (state.clears == 1 and " time" or " times")
+    if state.best then text = text .. "    Best: " .. fmtInt(state.best) .. " turns" end
+    row.state:SetText(text)
+    Theme.SetColor(row.state, "good")
+  else
+    -- The trophy's icon stands for it here; the tooltip names it.
+    local trophy = type(def.rewards) == "table" and def.rewards.trophy or nil
+    if trophy then
+      row.state:SetText("|T" .. D.itemIcon(trophy) .. ":13:13|t First clear: trophy + bonus")
+    else
+      row.state:SetText("First clear pays a bonus")
+    end
+    Theme.SetColor(row.state, "goldBright")
+  end
+
+  local startTip = { (face and "Begins a Heroic run" or "Begins a run") ..
+    " with your current team. You can leave at any time and come back to the same turn." }
+  local advice = D.dungeonAdvice(key)
+  if face then
+    startTip[#startTip + 1] = { face.modifier.name .. ": " .. face.modifier.text, "heroic" }
+  elseif advice then
+    startTip[#startTip + 1] = { advice, "goldBright" }
+  end
+  local bringing, bringColor = D.loadoutLine()
+  if bringing then startTip[#startTip + 1] = { bringing, bringColor } end
+  row.start:SetTip("Start " .. (def.name or key) .. (face and ", Heroic" or ""), startTip)
+  if locked then
+    row.start:SetLabel("Locked")
+    row.start:SetOn(false, "Clear " .. (state.unlockedBy or "the previous dungeon") .. " first.")
+  elseif run then
+    row.start:SetLabel("Start")
+    row.start:SetOn(false, "Finish or abandon your current run first (" .. run.title .. ").")
+  else
+    local played = state.clears > 0
+    if face then played = face.clears > 0 end
+    row.start:SetLabel(played and "Replay" or "Start")
+    row.start:SetOn(true)
+  end
+end
+
+
+HU.createRow = createRow
+HU.updateRow = updateRow
