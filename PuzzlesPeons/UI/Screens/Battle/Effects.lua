@@ -112,7 +112,22 @@ local function placeScaled(f, x, y, sc)
   f:SetPoint("CENTER", S.inner, "TOPLEFT", x / sc, -y / sc)
 end
 
--- Floating number/text at (x, y) in content pixels (y down). style: { size, r, g, b, rise, hold, tag, tagColor }
+-- Floating number/text at (x, y) in content pixels (y down). style: { size, r, g, b, rise, hold, tag, tagColor,
+-- tagSide, delay, box, lanes }.
+-- box = { left, right, top }: the text stays inside it for its whole life. It pops gently (no 1.2 overshoot),
+-- shrinks when its widest moment would not fit between left and right, slides sideways to stay inside, and
+-- starts low enough that its rise never takes it above top (Revision 6: enemy names stay readable).
+-- lanes (with a box): a list shared by the texts over one enemy. Each text reserves the rows it moves
+-- through and takes the first free place from the top down, so two labels at once never overlap.
+local BOX_PEAK = 1.02   -- the boxed pop: 0.8 -> 1.02 -> 1
+local BOX_FLOOR = 0.7   -- never shrink a boxed text below this
+
+local function measure(fs)
+  local w = fs.GetStringWidth and fs:GetStringWidth() or 0
+  local h = fs.GetStringHeight and fs:GetStringHeight() or 0
+  return w or 0, h or 0
+end
+
 local function floatText(str, x, y, style)
   local s = S
   style = style or {}
@@ -126,7 +141,9 @@ local function floatText(str, x, y, style)
     f.tag:SetPoint("BOTTOM", f.text, "TOP", 0, -2)
   end
   f:SetFrameLevel(s.fx:GetFrameLevel() + 2)
-  f.text:SetFont(FONT, max(MIN_FONT, style.size or 20), "THICKOUTLINE")
+  f.useId = (f.useId or 0) + 1
+  local size = max(MIN_FONT, style.size or 20)
+  f.text:SetFont(FONT, size, "THICKOUTLINE")
   f.text:SetText(str)
   f.text:SetTextColor(style.r or 1, style.g or 1, style.b or 1)
   if style.tag then
@@ -145,9 +162,51 @@ local function floatText(str, x, y, style)
   else
     f.tag:Hide()
   end
+  local rise = style.rise or 26
+  local box = style.box
+  local k, lane = 1, nil
+  if box then
+    -- Extents around the text's centre (the frame's anchor), at scale 1.
+    local tw, th = measure(f.text)
+    if th <= 0 then th = size end
+    local left, right, up, down = tw / 2, tw / 2, th / 2, th / 2
+    if style.tag then
+      local gw, gh = measure(f.tag)
+      if style.tagSide == "left" then left = left + 3 + gw else up = up + gh - 2 end
+    end
+    local room = box.right - box.left
+    if (left + right) * BOX_PEAK > room then k = max(BOX_FLOOR, room / ((left + right) * BOX_PEAK)) end
+    local m = BOX_PEAK * k
+    local lo, hi = box.left + left * m, box.right - right * m
+    if lo <= hi then x = min(hi, max(lo, x)) else x = (box.left + box.right) / 2 + (left - right) * m / 2 end
+    local top = box.top
+    local height = (up + down) * m + rise
+    if style.lanes then
+      -- The first top position whose rows [top, top + height] no other text over this enemy is using.
+      -- A lane whose text was dropped without finishing (its frame reused or hidden) is free again.
+      for j = #style.lanes, 1, -1 do
+        local r = style.lanes[j]
+        if r.f.useId ~= r.id or not r.f:IsShown() then table.remove(style.lanes, j) end
+      end
+      local moved = true
+      while moved do
+        moved = false
+        for _, r in ipairs(style.lanes) do
+          if top < r.bottom and top + height > r.top then
+            top = r.bottom + 1
+            moved = true
+          end
+        end
+      end
+      if box.bottom and top + height > box.bottom then top = box.top end   -- full: share the top row
+      lane = { top = top, bottom = top + height, f = f, id = f.useId }
+      style.lanes[#style.lanes + 1] = lane
+    end
+    -- The rise ends with the text's top on `top`, never above it.
+    y = max(y, top + rise + up * m)
+  end
   f:SetAlpha(0)
   f:Show()
-  local rise = style.rise or 26
   local hold = style.hold or 0.5
   local life = 0.18 + hold + 0.3
   s.tw:Add(life, function(p)
@@ -155,19 +214,48 @@ local function floatText(str, x, y, style)
     local sc, a
     if t < 0.18 then
       local q = t / 0.18
-      sc = 0.6 + 0.6 * outBack(q)
+      sc = box and (0.8 + 0.2 * outBack(q)) or (0.6 + 0.6 * outBack(q))
       a = q
     else
-      sc = 1.2 - min(0.2, (t - 0.18) * 1.2)
+      sc = box and 1 or (1.2 - min(0.2, (t - 0.18) * 1.2))
       a = (t < 0.18 + hold) and 1 or max(0, 1 - (t - 0.18 - hold) / 0.3)
     end
     f:SetAlpha(a)
-    placeScaled(f, x, y - rise * outQuad(p), sc)
+    placeScaled(f, x, y - rise * outQuad(p), sc * k)
   end, function()
     f:Hide()
     f:ClearAllPoints()
     s.fxText[#s.fxText + 1] = f
+    if lane and style.lanes then
+      for i = #style.lanes, 1, -1 do
+        if style.lanes[i] == lane then table.remove(style.lanes, i) end
+      end
+    end
   end, style.delay, true)
+end
+
+-- The callout area of enemy i: inside its column, under the name row and under the countdown badge and BOSS
+-- tag beside it (Stage: name 3..18 px under the slot's top, badge 20..56), above the rule plates and HP bar.
+local CALLOUT_TOP = 58
+local CALLOUT_BOTTOM = 108
+local function enemyBox(i)
+  local slot = S.slots[i]
+  local cx = slot and slot.cx or CW / 2
+  local w = (slot and slot.GetWidth and slot:GetWidth()) or 130
+  return { left = cx - w / 2 + 3, right = cx + w / 2 - 3, top = STAGE_Y + CALLOUT_TOP, bottom = STAGE_Y + CALLOUT_BOTTOM }
+end
+
+-- A label about enemy i (its action, "Ambush!", "ENRAGED!", a heal, a delay): in the enemy's callout area,
+-- stacked under any label already showing there. x defaults to the enemy's centre.
+local function enemyCallout(i, str, style, x)
+  style = style or {}
+  S.calloutLanes = S.calloutLanes or {}
+  S.calloutLanes[i] = S.calloutLanes[i] or {}
+  style.box = enemyBox(i)
+  style.lanes = S.calloutLanes[i]
+  if style.rise == nil then style.rise = 8 end
+  local cx = (S.slots[i] and S.slots[i].cx) or CW / 2
+  floatText(str, x or cx, style.box.top, style)
 end
 
 local function burst(x, y, r, g, b, size, dur, delay)
@@ -284,6 +372,8 @@ end
 
 BU.buildFx = buildFx
 BU.floatText = floatText
+BU.enemyCallout = enemyCallout
+BU.enemyBox = enemyBox
 BU.burst = burst
 BU.projectile = projectile
 BU.banner = banner

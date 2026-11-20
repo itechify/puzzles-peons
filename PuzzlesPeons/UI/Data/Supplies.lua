@@ -207,7 +207,38 @@ function D.nextGoal()
   if not ok or type(g) ~= "table" or not GOAL_KINDS[g.kind] then return nil end
   if type(g.text) ~= "string" or g.text == "" then return nil end
   return { kind = g.kind, text = g.text, target = g.target, key = g.key, medal = g.medal, unlocks = g.unlocks,
-    contract = g.contract, gold = tonumber(g.gold) }
+    contract = g.contract, gold = tonumber(g.gold), ready = g.ready, dungeon = g.dungeon, heroic = g.heroic }
+end
+
+-- The advice for hard content (Shadowfang, Heroic faces) when the team's leader is not an evolved form, or
+-- nil (no core support, no leader, or an evolved leader): { leaderName, evolvesTo, toName, needs, needsGold,
+-- readyUid, readyName }. readyUid/readyName = a creature that can evolve right now (D.evolveReady).
+function D.leaderNote()
+  local Game, db = ns.Game, ns.db
+  if not (Game and Game.leaderEvolution and db and db.profile) then return nil end
+  local ok, lead = pcall(Game.leaderEvolution, db)
+  if not ok or type(lead) ~= "table" or lead.evolved then return nil end
+  local note = { leaderName = D.name(lead.key), evolvesTo = lead.evolvesTo }
+  if lead.evolvesTo then
+    note.toName = D.name(lead.evolvesTo)
+    note.needs, note.needsGold = D.evolveNeeds(lead.key)
+  end
+  note.readyUid, note.readyName = D.evolveReady()
+  return note
+end
+
+-- Tooltip lines for D.leaderNote: why, and what to do about it.
+function D.leaderNoteLines(note)
+  local lines = { "Shadowfang Keep and the Heroic dungeons are tuned for an evolved leader with a helper." }
+  if note.readyName then
+    lines[#lines + 1] = { note.readyName .. " can evolve now. Click to open Team.", "good" }
+  elseif note.evolvesTo then
+    lines[#lines + 1] = { note.leaderName .. " evolves into " .. note.toName .. ". " .. (note.needs or "") ..
+      (note.needsGold and (" + " .. note.needsGold) or "") .. ".", "goldBright" }
+  else
+    lines[#lines + 1] = { note.leaderName .. " has no evolution. Starter leaders and Wolf Master Nandos evolve with a boss trophy.", "dim" }
+  end
+  return lines
 end
 
 -- The first creature that can evolve right now (team first, then the collection in its display order):

@@ -5,6 +5,7 @@ local Battle = ns.Screens.battle
 local sin = math.sin
 local pi = math.pi
 local max = math.max
+local min = math.min
 local STAGE_Y = BU.STAGE_Y
 local fmtInt = BU.fmtInt
 local fmtMult = BU.fmtMult
@@ -18,6 +19,7 @@ local enemyDef = BU.enemyDef
 local creatureDef = BU.creatureDef
 local creatureSound = BU.creatureSound
 local floatText = BU.floatText
+local enemyCallout = BU.enemyCallout
 local burst = BU.burst
 local projectile = BU.projectile
 local banner = BU.banner
@@ -320,12 +322,12 @@ local function landHit(t, attr, slotIdx)
     -- One big BLOCKED per enemy per turn (a rule cue: shown even with damage numbers off).
   elseif showNumbers() then
     local str, style = hitText(t, attr)
-    -- One line per attacker slot (22 px steps), tag beside the number: hits on a shared target
-    -- never overlap.
-    local si = slotIdx or 3
+    -- One line per attacker slot (19 px steps), tag beside the number: hits on a shared target never
+    -- overlap. Slot 5's line ends its rise just under the name row (Revision 6), slot 1's just over the HP bar.
+    local si = max(1, min(5, slotIdx or 3))
     style.tagSide = style.tagSide or "left"
     style.rise = 14
-    floatText(str, x + ((si % 2 == 0) and 10 or -10), y + 44 - si * 22, style)
+    floatText(str, x + ((si % 2 == 0) and 10 or -10), STAGE_Y + 47 + (5 - si) * 19, style)
   end
   play("hit" .. (attr and (attr:sub(1, 1):upper() .. attr:sub(2)) or ""))
   local dEv = S.plan and S.plan.defeat[t]
@@ -478,7 +480,7 @@ function Present.enemyAction(ev, seq)
     if not e or not slot then return end
     local d = enemyDef(e.key)
     local ex, ey = enemyCenter(ev.enemy)
-    if ev.preemptive then floatText("Ambush!", ex, ey - 50, { size = 14, r = 1, g = 0.5, b = 0.3 }) end
+    if ev.preemptive then enemyCallout(ev.enemy, "Ambush!", { size = 14, r = 1, g = 0.5, b = 0.3 }) end
     if ev.action == "attack" then
       slot.model:PlayAnim("Attack1H")
       if not creatureSound(d and d.asset, "Attack") then play("enemyAttack") end
@@ -504,11 +506,12 @@ function Present.enemyAction(ev, seq)
     else
       slot.model:PlayAnim("SpellCastOmni")
       local label = ev.text or ev.action
-      floatText(label, ex, ey - 46, { size = 13, r = 1, g = 0.85, b = 0.5, hold = 0.6 })
+      -- In the enemy's callout area under its name (Revision 6): "Curse of the Worgen" never covers a name.
+      enemyCallout(ev.enemy, label, { size = 13, r = 1, g = 0.85, b = 0.5, hold = 0.6 })
       if ev.action == "heal" and ev.enemyHp then
         e.hp = ev.enemyHp
         slot.hp:Set(e.hp, e.maxHp, true)
-        floatText("+" .. fmtInt(ev.amount or 0), ex, ey - 10, { size = 18, r = 0.4, g = 1, b = 0.4 })
+        enemyCallout(ev.enemy, "+" .. fmtInt(ev.amount or 0), { size = 18, r = 0.4, g = 1, b = 0.4 })
       end
       local st = ev.status
       if st then
@@ -565,10 +568,10 @@ function Present.enemyStatus(ev, seq)
       e.status = e.status or {}
       e.status.enraged = true
       S.slots[ev.enemy].model:PlayAnim("BattleRoar")
-      floatText("ENRAGED!", x, y - 40, { size = 18, r = 1, g = 0.3, b = 0.2, hold = 0.7 })
+      enemyCallout(ev.enemy, "ENRAGED!", { size = 18, r = 1, g = 0.3, b = 0.2, hold = 0.7 })
       refreshEnemy(ev.enemy)
     else
-      floatText("!", x, y - 50, { size = 22, r = 1, g = 0.8, b = 0.2 })
+      enemyCallout(ev.enemy, "!", { size = 22, r = 1, g = 0.8, b = 0.2 })
     end
   end, 0.3 * k)
 end

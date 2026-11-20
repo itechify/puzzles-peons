@@ -76,14 +76,15 @@ local function setLevelUp(row, on, restText)
   end
 end
 
--- "Timber Wolf Lv 3, Boar Lv 2 and 3 more": as many names as fit on one line.
-local function campLevelsText(levelUps)
+-- "Timber Wolf Lv 3, Boar Lv 2 and 3 more": as many names as fit on one line. maxChars (default 46) is the
+-- first guess; the caller measures and asks again with fewer when the line is still too wide.
+local function campLevelsText(levelUps, maxChars)
   local D = UI.Data
   local text, shown = "", 0
   for i = 1, #levelUps do
     local lu = levelUps[i]
     local part = D.shortName(lu.key) .. " Lv " .. fmtInt(lu.level)
-    if shown > 0 and #text + #part > 46 then break end
+    if shown > 0 and #text + #part > (maxChars or 46) then break end
     text = text .. (shown > 0 and ", " or "") .. part
     shown = shown + 1
   end

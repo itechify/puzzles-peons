@@ -17,6 +17,7 @@ local enemyDef = BU.enemyDef
 local creatureDef = BU.creatureDef
 local creatureSound = BU.creatureSound
 local floatText = BU.floatText
+local enemyCallout = BU.enemyCallout
 local burst = BU.burst
 local projectile = BU.projectile
 local banner = BU.banner
@@ -97,11 +98,11 @@ function Battle._presentEffects(effects, seq, x0, y0, ownAttr, slotIdx)
           if e then
             e.cd = en.cd
             refreshEnemy(en.enemy)
-            -- Just under the countdown badge it changed (clear of the name row above).
+            -- In the callout area, toward the countdown badge it changed (never over the name row).
             local slot = S.slots[en.enemy]
             local bx = (slot and slot.cx and slot:GetWidth()) and (slot.cx + slot:GetWidth() / 2 - 22) or (enemyCenter(en.enemy) + 40)
-            floatText("+" .. fmtInt(eff.turns or 1), bx, STAGE_Y + 70, { size = 16, r = 0.6, g = 0.85, b = 1,
-              tag = "DELAY", tagSide = "left", rise = 8 })
+            enemyCallout(en.enemy, "+" .. fmtInt(eff.turns or 1), { size = 16, r = 0.6, g = 0.85, b = 1,
+              tag = "DELAY", tagSide = "left", rise = 8 }, bx)
           end
         end
       end, 0.3 * k)

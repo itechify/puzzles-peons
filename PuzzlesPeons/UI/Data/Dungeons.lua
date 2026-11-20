@@ -56,6 +56,18 @@ local DUNGEON_ADVICE = {
   shadowfang = "Curse of the Worgen turns Heal orbs to Shadow, so heal before it lands. Arugal ports out of reach right before his biggest hit.",
 }
 
+-- What to bring, for a dungeon that punishes a team that comes unprepared (Revision 6). No Shadowfang
+-- enemy makes Blight, so the Purification Draught is not named: only full heals and the curse's answer.
+local DUNGEON_PREP = {
+  shadowfang = "The curse and the veil cut your healing: pack a Minor Healing Potion, or bring Shadowfang Darksoul.",
+}
+
+function D.dungeonPrep(key)
+  local def = D.dungeon(key)
+  if def and type(def.prep) == "string" and def.prep ~= "" then return def.prep end
+  return DUNGEON_PREP[key]
+end
+
 function D.dungeonAdvice(key)
   local def = D.dungeon(key)
   if def and type(def.advice) == "string" and def.advice ~= "" then return def.advice end

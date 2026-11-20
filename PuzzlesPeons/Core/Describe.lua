@@ -257,6 +257,29 @@ function Describe.intent(intent, run)
   return name .. ": " .. body
 end
 
+-- The same intent in fewer words, for an intent line too narrow for Describe.intent ("Hunker Down: -50% damage,
+-- 2 turns"). bodyOnly = without the action's name (the icon beside it still says what it is).
+function Describe.intentShort(intent, run, bodyOnly)
+  if not intent then return "" end
+  local a, name = intent.action, intent.text or ""
+  local body
+  if a == "attack" or a == "blight" or a == "heal" then
+    body = Describe.intent(intent, run):sub(#name + 3)
+  elseif a == "poison" then body = "poison " .. fmtInt(intent.amount) .. "/turn"
+  elseif a == "bind" then body = "bind, " .. turns(intent.turns)
+  elseif a == "shield" then body = "-" .. pct(intent.reduce) .. " damage, " .. turns(intent.turns)
+  elseif a == "absorb" then body = "absorbs " .. orbName(intent.attr)
+  elseif a == "comboShield" then body = "needs " .. fmtInt(intent.combos) .. " combos"
+  elseif a == "haste" then body = "-" .. seconds(intent.seconds) .. " move time"
+  elseif a == "convert" then body = orbName(intent.from) .. " to " .. orbName(intent.to)
+  elseif a == "phase" then body = "out of reach"
+  elseif a == "veil" then body = "Heal -" .. pct(1 - (intent.mult or 1))
+  elseif a == "wait" then return name
+  else body = a end
+  if bodyOnly then return body end
+  return name .. ": " .. body
+end
+
 ------------------------------------------------------------------------ statuses
 
 -- Team status lines: { "Poisoned: 30/turn (2 turns)", ... }
@@ -341,8 +364,17 @@ function Describe.evolveNeeds(key)
   if not c or not c.evolvesTo then return nil end
   local item = c.evolveItem and ns.Items and ns.Items[c.evolveItem]
   local text = "Needs: level " .. fmtInt(ns.Progression.evolveLevel(key)) .. (item and (" + " .. item.name) or "")
-  local gold = (c.evolveGold or 0) > 0 and (fmtInt(c.evolveGold) .. " gold") or nil
+  local gold = (c.evolveGold or 0) > 0 and (Util.fmtThousands(c.evolveGold) .. " gold") or nil
   return text, gold
+end
+
+-- What a trophy is for: "Evolves Wolf Master Nandos", or nil when no creature evolves with it.
+function Describe.itemUse(itemKey)
+  local keys = ns.Progression.evolvesWith(itemKey)
+  if #keys == 0 then return nil end
+  local names = {}
+  for i, key in ipairs(keys) do names[i] = ns.Creatures[key].name end
+  return "Evolves " .. table.concat(names, " or ")
 end
 
 -- Full tooltip lines for a creature (collection entry or key + level).

@@ -142,6 +142,7 @@ local function create(parent)
   f.xpIcon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
   f.xpText = W.Text(totals, "header", nil, "skill")
   f.xpText:SetPoint("LEFT", f.xpIcon, "RIGHT", 6, 0)
+  f.xpFont = { f.xpText:GetFont() }
 
   -- Instead of the two numbers when the run paid nothing.
   f.nothing = W.Text(totals, "highlight", nil, "dim")
@@ -470,8 +471,17 @@ local function create(parent)
       rc.mvpIcon:ClearAllPoints()
       rc.mvpIcon:SetPoint("TOPLEFT", RECAP_PAD + 2, y)
       local text = Theme.Paint("gold", "MVP ") .. mvp.name .. Theme.Paint("dim", "  dealt ") .. fmt(mvp.damage) .. " damage"
-      if mvp.share then text = text .. Theme.Paint("dim", " (" .. percent(mvp.share) .. " of the team's)") end
-      rc.mvp:SetText(text)
+      -- The share in as many words as fit inside the recap (5% spare): "(57% of the team's)", "(57%)", none.
+      local tries = { text }
+      if mvp.share then
+        tries = { text .. Theme.Paint("dim", " (" .. percent(mvp.share) .. " of the team's)"),
+          text .. Theme.Paint("dim", " (" .. percent(mvp.share) .. ")"), text }
+      end
+      local room = (INNER - 2 * RECAP_PAD - 28) * 0.95
+      for _, t in ipairs(tries) do
+        rc.mvp:SetText(t)
+        if (rc.mvp:GetStringWidth() or 0) <= room then break end
+      end
       y = y - 20 - 3
     end
 
@@ -508,6 +518,17 @@ local function create(parent)
     self.goldText:SetShown(paid)
     self.xpIcon:SetShown(paid and res.xp > 0)
     self.xpText:SetShown(paid)
+    -- "+980 XP each" sits right of the centre; "No XP: the run ended on floor 1" is a sentence, so it takes the
+    -- smaller font and ends at the row's right edge instead of running past it.
+    self.xpText:ClearAllPoints()
+    local xf = self.xpFont
+    if res.xp > 0 then
+      if xf[1] then self.xpText:SetFont(xf[1], xf[2], xf[3]) end
+      self.xpText:SetPoint("LEFT", self.xpIcon, "RIGHT", 6, 0)
+    else
+      if xf[1] then self.xpText:SetFont(xf[1], 12, xf[3]) end
+      self.xpText:SetPoint("RIGHT", self.totals, "RIGHT", -10, 0)
+    end
     self.goldTip:SetShown(paid)
     self.xpTip:SetShown(paid)
     self.nothing:SetShown(not paid)
@@ -537,7 +558,12 @@ local function create(parent)
       local leveled = #camp.levelUps > 0
       campLeveled = leveled
       if leveled then
-        self.camp.levels:SetText(Theme.Paint("dim", "Level up: ") .. campLevelsText(camp.levelUps))
+        -- Fewer names until the line fits its box with 5% to spare (the rest become "and N more").
+        local fs = self.camp.levels
+        for _, n in ipairs({ 46, 40, 34, 28, 0 }) do
+          fs:SetText(Theme.Paint("dim", "Level up: ") .. campLevelsText(camp.levelUps, n))
+          if (fs:GetStringWidth() or 0) <= (fs:GetWidth() or 0) * 0.95 then break end
+        end
       end
     end
 
@@ -640,7 +666,11 @@ local function create(parent)
       news[#news + 1] = { icon = UI.Data.dungeonIcon(UI.Data.dungeon(res.unlocked)), text = "New dungeon unlocked: " .. res.unlockedName, color = "good" }
     end
     for _, item in ipairs(res.items) do
-      news[#news + 1] = { icon = item.icon, text = "Trophy: " .. item.name, color = "gold" }
+      -- What it is for, in the most words that fit ("Trophy: Arugal's Gnarled Staff. Evolves Wolf Master Nandos",
+      -- then "Arugal's Gnarled Staff: evolves Wolf Master Nandos", then the plain trophy line).
+      news[#news + 1] = { icon = item.icon, text = "Trophy: " .. item.name, color = "gold",
+        long = item.use and { "Trophy: " .. item.name .. ". " .. item.use,
+          item.name .. ": " .. item.use:sub(1, 1):lower() .. item.use:sub(2) } or nil }
     end
     -- The Cleared medal opens the dungeon's Heroic version (Revision 4). The line is the last one and is
     -- the first thing to go when the window is full (the dungeon's card says the same).
@@ -843,9 +873,14 @@ local function create(parent)
     if contract then
       local c = contract
       local box, bar = self.contract, self.contract.bar
+      -- A long name gives its short form ("Miner" for Kobold Miner) rather than run past the box (5% spare).
       local function label(done)
-        if done then return Theme.Paint("goldBright", "Contract complete! ") .. c.name end
-        return Theme.Paint("gold", "Contract: ") .. c.name
+        local lead = done and Theme.Paint("goldBright", "Contract complete! ") or Theme.Paint("gold", "Contract: ")
+        for _, name in ipairs({ c.name, c.key and UI.Data.shortName(c.key) or c.name }) do
+          box.text:SetText(lead .. name)
+          if (box.text:GetStringWidth() or 0) <= (box.text:GetWidth() or 0) * 0.95 then break end
+        end
+        return box.text:GetText()
       end
       box.text:SetText(label(false))
       bar:Draw(c.from / c.need)
@@ -935,8 +970,17 @@ local function create(parent)
       chip:SetShown(m ~= nil)
       if m then
         chip.icon:SetTexture(m.icon)
-        chip.text:SetText(m.name .. (m.gold > 0 and (Theme.Paint("gold", "  +" .. fmt(m.gold)) ..
-          " |T" .. Theme.Icon("gold") .. ":11:11|t") or ""))
+        -- The gold in as many marks as fit the chip (5% spare); the chip's tooltip always has it.
+        local tries = { m.name }
+        if m.gold > 0 then
+          tries = { m.name .. Theme.Paint("gold", "  +" .. fmt(m.gold)) .. " |T" .. Theme.Icon("gold") .. ":11:11|t",
+            m.name .. Theme.Paint("gold", " +" .. fmt(m.gold)), m.name }
+        end
+        local room = (MEDAL_CHIP_W - 3 - 22) * 0.95
+        for _, tx in ipairs(tries) do
+          chip.text:SetText(tx)
+          if (chip.text:GetStringWidth() or 0) <= room then break end
+        end
         chip:SetAlpha(0)
         local played = false
         tl:Add(t, 0.25, function(p)
@@ -965,6 +1009,11 @@ local function create(parent)
       if n then
         line.icon:SetTexture(n.icon)
         line.text:SetText(n.text)
+        for _, t in ipairs(n.long or {}) do
+          line.text:SetText(t)
+          if (line.text.GetStringWidth and line.text:GetStringWidth() or 0) <= (INNER - 38) * 0.95 then break end
+          line.text:SetText(n.text)
+        end
         Theme.SetColor(line.text, n.color)
         line:SetAlpha(0)
         tl:Add(t, 0.25, function(p) line:SetAlpha(p) end)

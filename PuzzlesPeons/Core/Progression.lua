@@ -142,6 +142,16 @@ function Progression.canEvolve(profile, entry)
   return true
 end
 
+-- The creatures that evolve with an item, sorted by key ({} for an item no evolution uses).
+function Progression.evolvesWith(itemKey)
+  local out = {}
+  for key, c in pairs(ns.Creatures or {}) do
+    if c.evolveItem == itemKey and itemKey ~= nil then out[#out + 1] = key end
+  end
+  table.sort(out)
+  return out
+end
+
 ------------------------------------------------------------------------ contracts (Revision 2)
 
 -- Can a contract target this creature? Every creature that is not an evolved form and not retired

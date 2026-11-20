@@ -925,6 +925,63 @@ end
 Game.GOAL_GOLD = 300          -- unspent gold worth a "Next:" nudge...
 Game.GOAL_RECENT_RUNS = 2     -- ...unless gold was spent within this many runs
 
+-- The active team's leader and its evolution: { uid, key, evolved, evolvesTo, ready, reason } or nil when
+-- slot 1 is empty. evolved = it is an evolved form; ready/reason come from Progression.canEvolve.
+function Game.leaderEvolution(db)
+  local p = db.profile
+  local team = p.teams and p.teams[p.activeTeam or 1]
+  local uid = team and team[1]
+  local e = uid and p.collection[uid]
+  local c = e and ns.Creatures[e.key]
+  if not c then return nil end
+  local info = { uid = uid, key = e.key, evolved = c.evolvedFrom ~= nil, evolvesTo = c.evolvesTo }
+  if c.evolvesTo then
+    local ok, reason = ns.Progression.canEvolve(p, e)
+    info.ready, info.reason = ok and true or false, reason
+  end
+  return info
+end
+
+-- The hard content a team is heading for, where an evolved leader matters (the sim's cliff, Revision 6):
+-- Shadowfang while it is open and uncleared, else (every dungeon open) the first open Heroic not yet won.
+-- Returns dungeonKey, heroic, or nil.
+function Game.hardTarget(db)
+  local p = db.profile
+  local sf = p.dungeons and p.dungeons.shadowfang
+  if ns.Dungeons.shadowfang and ns.Profile.isUnlocked(p, "shadowfang") and (sf and sf.clears or 0) == 0 then
+    return "shadowfang", false
+  end
+  for _, key in ipairs(ns.DungeonOrder) do
+    if not ns.Profile.isUnlocked(p, key) then return nil end
+  end
+  for _, key in ipairs(ns.DungeonOrder) do
+    local d = p.dungeons[key]
+    if Game.heroicUnlocked(db, key) and (d and d.heroicClears or 0) == 0 then return key, true end
+  end
+  return nil
+end
+
+-- "Evolve Orc Peon before Shadowfang Keep: it needs level 12 and 800 gold." Only when the leader is not
+-- evolved, hard content is next, and its trophy is in the bag (the rest, level and gold, is in reach).
+local function evolvePrepGoal(db)
+  local lead = Game.leaderEvolution(db)
+  if not (lead and lead.evolvesTo and not lead.ready) then return nil end
+  local dungeon, heroic = Game.hardTarget(db)
+  if not dungeon then return nil end
+  local p = db.profile
+  local c = ns.Creatures[lead.key]
+  if c.evolveItem and (p.items[c.evolveItem] or 0) < 1 then return nil end
+  local needs = {}
+  local e = p.collection[lead.uid]
+  local level = ns.Progression.evolveLevel(lead.key)
+  if (e.level or 1) < level then needs[#needs + 1] = "level " .. fmtInt(level) end
+  if (p.gold or 0) < (c.evolveGold or 0) then needs[#needs + 1] = ns.Util.fmtThousands(c.evolveGold) .. " gold" end
+  if #needs == 0 then return nil end
+  local where = heroic and "Heroic runs" or ns.Dungeons[dungeon].name
+  return { kind = "evolve", ready = false, target = lead.uid, key = lead.key, dungeon = dungeon, heroic = heroic or nil,
+    text = "Evolve " .. c.name .. " before " .. where .. ": it needs " .. table.concat(needs, " and ") .. "." }
+end
+
 -- The one "Next:" line for Home (Revision 3): { kind, text, target, ... }. target is a uid (evolve),
 -- a dungeonKey (dungeon, medal) or nil. See docs/ARCHITECTURE.md for the priority order and extras.
 function Game.nextGoal(db)
@@ -935,9 +992,13 @@ function Game.nextGoal(db)
     local e = p.collection[uid]
     local c = ns.Creatures[e.key]
     if c and ns.Progression.canEvolve(p, e) then
-      return { kind = "evolve", target = uid, key = e.key, text = c.name .. " can evolve! Open Team to evolve it." }
+      return { kind = "evolve", ready = true, target = uid, key = e.key, text = c.name .. " can evolve! Open Team to evolve it." }
     end
   end
+  -- 1b. Hard content next (Shadowfang, or the Heroics once every dungeon is open) and the leader is not
+  -- evolved yet: what its evolution still needs (Revision 6).
+  local prep = evolvePrepGoal(db)
+  if prep then return prep end
   -- 2. A pile of unspent gold.
   local recent = p.lastSpend ~= nil and (p.nextRunId - p.lastSpend) < Game.GOAL_RECENT_RUNS
   if p.gold >= Game.GOAL_GOLD and not recent then

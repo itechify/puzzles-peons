@@ -105,6 +105,9 @@ end
 -- One-time contextual hints, the first time each element shows up in a battle. Flags live in
 -- db.profile.tutorial (cosmetic: the UI writes them directly). Order = priority.
 local HINTS = {
+  -- Revision 6: the first floor of Shadowfang says what helps against its healing tricks (run = db.run).
+  { key = "shadowfang", text = "The curse and the veil cut your healing here. Healing potions heal in full, and Shadowfang Darksoul turns Shadow back into Heal.",
+    when = function(_, _, run) return run ~= nil and run.dungeon == "shadowfang" and run.floor == 1 end },
   -- Revision 5 (Shadowfang Keep). These come first: what they explain lasts a move or two.
   { key = "phased", text = "An enemy that is out of reach can't be hit or targeted. It still counts down, so heal, shield or attack another enemy.",
     when = function(vm)
@@ -164,7 +167,7 @@ local function showContextHint()
     return
   end
   for _, h in ipairs(HINTS) do
-    if not p.tutorial[h.key] and h.when(s.vm, run.board) then
+    if not p.tutorial[h.key] and h.when(s.vm, run.board, run) then
       p.tutorial[h.key] = true
       showHint(h.text)
       s.hintKey = h.key

@@ -13,7 +13,7 @@ ns.Items = {
   vancleef_bandana = { name = "VanCleef's Bandana", kind = "trophy", dungeon = "deadmines", icon = I .. "INV_Misc_Bandana_03",
     flavor = "The red bandana of the Defias Brotherhood, slightly singed." },
   arugal_staff = { name = "Arugal's Gnarled Staff", kind = "trophy", dungeon = "shadowfang", icon = I .. "INV_Staff_13",
-    flavor = "It still hums when the moon is up. Best not to hold it then." },
+    flavor = "It still hums when the moon is up. Wolf Master Nandos wants it, and so does his pack." },
 }
 
 for key, it in pairs(ns.Items) do it.key = key end

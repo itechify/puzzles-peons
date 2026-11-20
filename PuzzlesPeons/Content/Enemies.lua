@@ -138,11 +138,11 @@ ns.Enemies = {
   -- The curse theme: Curse of the Worgen turns every Heal orb on the board to Shadow (action "convert"),
   -- Baron Silverlaine's Veil of Shadow halves Heal-orb healing (action "veil"), and Archmage Arugal's
   -- Shadow Port takes him out of reach for one move while his voidwalkers keep fighting (action "phase").
-  shadowfang_moonwalker = { name = "Shadowfang Moonwalker", attr = "shadow", hp = 3450, atk = 535, def = 20, cd = 2,
+  shadowfang_moonwalker = { name = "Shadowfang Moonwalker", short = "Moonwalker", attr = "shadow", hp = 3450, atk = 535, def = 20, cd = 2,
     pattern = { "claw", "bite", "maul" }, recruit = "shadowfang_moonwalker", dropRate = 0.15,
     asset = "shadowfang_moonwalker", icon = I .. "Ability_Worgen_DarkFlight",
     flavor = "Once a Gilnean guard, now a very loyal, very hairy one." },
-  shadowfang_darksoul = { name = "Shadowfang Darksoul", attr = "shadow", hp = 3040, atk = 495, def = 15, cd = 2,
+  shadowfang_darksoul = { name = "Shadowfang Darksoul", short = "Darksoul", attr = "shadow", hp = 3040, atk = 495, def = 15, cd = 2,
     pattern = { "shadow_bolt", "curse_of_the_worgen", "shadow_bolt" }, recruit = "shadowfang_darksoul", dropRate = 0.12,
     asset = "shadowfang_darksoul", icon = I .. "Spell_Shadow_ShadowMend",
     flavor = "Learned his healing from Arugal. It works, mostly in the wrong direction." },
@@ -169,7 +169,7 @@ ns.Enemies = {
     thresholds = { { below = 0.5, action = "veil_of_shadow" } },
     asset = "baron_silverlaine", icon = I .. "Spell_Shadow_Twilight",
     flavor = "The Keep was his before it was Arugal's. He has not stopped hosting." },
-  commander_springvale = { name = "Commander Springvale", attr = "holy", hp = 5240, atk = 515, def = 30, cd = 2, elite = true,
+  commander_springvale = { name = "Commander Springvale", short = "Springvale", attr = "holy", hp = 5240, atk = 515, def = 30, cd = 2, elite = true,
     pattern = { "crusader_strike", "hammer_of_justice", "holy_light", "crusader_strike" },
     asset = "commander_springvale", icon = I .. "Ability_Paladin_HammeroftheRighteous",
     flavor = "A paladin of Lordaeron who swore a darker oath. He still prays, just not to the Light." },

@@ -112,7 +112,7 @@ condition fails), so "x1.5, rising to x2.5" is one effect. Each leader skill nam
 
 ## Roster (`Content/Creatures.lua`)
 
-35 entries: 3 starter squads (4 starters + 1 evolved form each), 15 recruits, 4 Shadowfang recruits and 1 retired creature
+36 entries: 3 starter squads (4 starters + 1 evolved form each), 15 recruits, 4 Shadowfang recruits, 1 evolved Shadowfang form and 1 retired creature
 (Mine Skeleton: it no longer drops but saves that own one keep a working creature). Evolved forms are not contract targets.
 
 **Starter squads** (pick one; leader first). Starter creatures have no drop source except where noted, but every starter
@@ -152,7 +152,7 @@ The evolved leaders match Hogger's flat x2 when their condition fails and beat i
 | Shadowfang Moonwalker | Shadowfang: Moonwalker 15%, Rethilgore elite 20% (*Moonlit Hunt*: Shadow ATK x2 at 2+ separate Shadow combos) |
 | Shadowfang Darksoul | Shadowfang 12% (*Dark Mending*: Shadow to Heal, the answer to the curse; *Twilight Pact*: Worgen HP x1.3, RCV x1.5, Heal x1.25) |
 | Tormented Spirit | Shadowfang 15% (*Spectral Wail*: delay 1 and cleanse; *Chill of the Grave*: +1 s, 15% less damage) |
-| Wolf Master Nandos (3 stars) | Shadowfang floor-5 boss (*Master of the Pack*: Worgen HP x1.3, ATK x2.5, x3.5 at 2+ Shadow combos) |
+| Wolf Master Nandos (3 stars) | Shadowfang floor-5 boss (*Master of the Pack*: Worgen HP x1.3, ATK x2.5, x3.5 at 2+ Shadow combos). Evolves to **Packleader Nandos** (needs Arugal's Gnarled Staff, level 12, 1,000 gold; *Lord of the Pack*: Worgen HP x1.5, ATK x3, x4 at 2+ Shadow combos; *Lupine Howl*: delay every enemy 1 and 5 Shadow orbs, cooldown 7) |
 
 Foe Reaper 4000 and Gilnid drop nothing. Recruit **pity**: each miss adds 5% to that creature's chance until it drops. A defeat or
 abandon keeps its misses but never resets pity.
@@ -171,7 +171,9 @@ Team HP, cooldowns and statuses carry over; floors do not heal you. A win unlock
 
 The lessons are staged: countdowns and mass attacks (Hogger), reading intents and switching colours (Foe Reaper), combo shields at 3
 before VanCleef asks for 4, and in Shadowfang an enemy that turns your own healing against you. Arugal's *Shadow Port* lands at the end of
-a move and makes him unreachable for exactly the next move, which is also the move before his biggest hit (Thundershock x2.6). Normal Shadowfang
+a move and makes him unreachable for exactly the next move, which is also the move before his biggest hit (Thundershock x2.6). The card, the Start
+tooltip and the first floor's hint say what helps: a Minor Healing Potion heals in full under the veil, and Shadowfang Darksoul turns Shadow back into
+Heal. (No Shadowfang enemy makes Blight, so the Purification Draught is not suggested.) Normal Shadowfang
 is tuned against evolved leaders with a helper, so every starter should have evolved by then.
 
 **Heroic versions** unlock with a dungeon's Cleared medal. Same floors and enemies with scaled stats, one visible modifier, x1.5 XP and
@@ -196,7 +198,11 @@ numbers are already tuned for evolved leaders. A spare modifier `restless` (enem
   more than 2 levels below the collection's highest. Training keeps the XP already earned toward the next level.
 - **Evolution:** a starter leader at level 12 plus its trophy and gold becomes its evolved form, keeping level, XP and skill.
   The trophy is cross-dungeon: Tidehunter needs Foe Reaper Core (Westfall), Geomancer Hogger's Paw (Elwynn), Orc Peon VanCleef's Bandana (Deadmines).
-  Trophies drop on a dungeon's first normal clear only. Shadowfang's `arugal_staff` exists but no evolution uses it yet.
+  Trophies drop on a dungeon's first normal clear only. Shadowfang's Arugal's Gnarled Staff evolves Wolf Master Nandos into Packleader Nandos by the same
+  rule (level 12, the staff, 1,000 gold). The dungeon cards and the Results trophy line name the creature a trophy evolves.
+- **Evolved leader before hard content (Revision 6):** the Shadowfang card and every Heroic face say "Best with an evolved leader" while the team's leader
+  is not an evolved form; when some creature can evolve right now the note is a link to Team. The sim shows why: Heroic Westfall and later, and normal
+  Shadowfang, are 20 to 60 points easier with the evolved leader.
 - **Recruitment contracts** (unlock after the first Westfall clear): choose one creature (any non-evolved, non-retired one,
   starters included). Every victory in any dungeon adds 1 progress, and 3 (5 for a 3-star) completes it: the creature joins, or a
   duplicate gives a skill level, or gold. Medals add +1 each when earned; Heroic victories add +2. Random drops and pity continue alongside.
@@ -213,7 +219,8 @@ numbers are already tuned for evolved leaders. A spare modifier `restless` (enem
 - **Supplies** (a gold sink with tactical choice): buy with gold, bring up to 2 on a run, use one for no turn; used ones are consumed
   and unused ones return to the bag. Minor Healing Potion 60 g (heal 30% max HP), Elixir of the Mongoose 90 g (team ATK x1.5, 2 turns),
   Swiftness Potion 50 g (+2 s, 2 turns), Purification Draught 70 g (Blight to Heal, cure poison), Frost Oil 80 g (delay all enemies 1).
-- **Next goal:** Home always shows one "Next:" line (an evolve ready, unspent gold, the next locked dungeon, a missing medal, then the
+- **Next goal:** Home always shows one "Next:" line (an evolve ready; then, when Shadowfang is open and uncleared or every dungeon is open and a Heroic
+  is unwon, what the unevolved leader's evolution still needs if its trophy is in the bag; unspent gold, the next locked dungeon, a missing medal, then the
   contract). Defeat recaps name the cause (combo shield, absorb, one big hit, poison, attrition) and the tip is written for it.
 - There are no energy timers, dailies or premium currency.
 
@@ -224,7 +231,8 @@ with a sensible leader and helper should win Heroic runs roughly 60 to 80% of th
 (`bash scripts/lua.sh tools/sim/sim.lua [runs] [samples] [filter]`, same seeds every run), not by the unit tests; `tests/balance_test.lua` only
 checks the leader multiplier cap. Figures last measured with the sim (Revision 4 and 5; rerun before relying on them): Heroic pooled win rates at the
 recommended levels about 70% Elwynn, 75% Westfall and 64% Deadmines; Shadowfang at level 18 about 82 to 94% for an evolved leader plus helper
-and 26 to 66% unevolved.
+and 26 to 66% unevolved. Revision 6 (30 runs, 160 samples): the worgen roster wins 57% at 18 and 77% at 20 with Wolf Master Nandos, 83% and 90%
+with Packleader Nandos.
 
 ## History
 
@@ -243,3 +251,6 @@ One line per revision, with its reason.
 - **Revision 5:** Shadowfang Keep: Curse of the Worgen, Veil of Shadow, Shadow Port, Blood Moon, four recruits, the `multiCombo` leader condition. Reason: a fourth dungeon
   built on a mechanic that turns your own resources against you. Blood Moon was first set at half HP and had no measurable effect, so it is 3/4.
 - **UI split (no design change):** big screens became folders of small files; 109 of 109 screenshots stayed pixel-identical.
+- **Revision 6 (late-game playtest):** "Best with an evolved leader" on hard cards and an evolve-prep Next goal, Packleader Nandos as the use for Arugal's staff,
+  Shadowfang preparation advice, enemy action labels in a callout area under the enemy names. Reason: evolution was a hidden power cliff before Heroic,
+  labels such as "Shadow Port" rose into the names, the staff had no use and Shadowfang cut healing twice without warning.

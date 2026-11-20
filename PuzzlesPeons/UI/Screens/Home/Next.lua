@@ -36,6 +36,9 @@ local function goalShort(goal)
       end
     end
   end
+  if goal.kind == "evolve" and goal.key and goal.ready == false then
+    return "Evolve " .. D.name(goal.key) .. " before " .. (goal.heroic and "Heroic runs" or D.dungeonName(goal.dungeon)) .. "."
+  end
   if goal.kind == "evolve" and goal.key then return D.name(goal.key) .. " can evolve! Open Team." end
   if goal.kind == "contract" and not goal.contract then return "Pick a recruitment contract." end
   if goal.kind == "dungeon" and goal.target then return "Clear " .. D.dungeonName(goal.target) .. "." end

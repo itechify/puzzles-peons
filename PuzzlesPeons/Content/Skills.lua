@@ -117,6 +117,8 @@ ns.Actives = {
     effects = { { kind = "delay", turns = 1 }, { kind = "cleanse" } } },
   call_of_the_pack = { name = "Call of the Pack", cd = 7, icon = I .. "Ability_Warlock_HowlOfTerror",
     effects = { { kind = "buff", family = "worgen", atkMult = 1.5, turns = 2 }, { kind = "spawn", type = "shadow", n = 3 } } },
+  lupine_howl = { name = "Lupine Howl", cd = 7, icon = I .. "Spell_Nature_SpiritWolf",
+    effects = { { kind = "delay", turns = 1 }, { kind = "spawn", type = "shadow", n = 5 } } },
 }
 
 ns.Leaders = {
@@ -205,6 +207,11 @@ ns.Leaders = {
   master_of_the_pack = { name = "Master of the Pack",
     effects = { { kind = "stat", family = "worgen", hp = 1.3 },
                 { kind = "multiCombo", attr = "shadow", n = 2, family = "worgen", base = 2.5, atk = 3.5 } } },
+  -- Packleader Nandos (evolved with Arugal's staff). x4 at its condition: with a x2 helper (Moonlit Hunt,
+  -- Dragon's Hunger) a Shadow worgen reaches the x8 cap exactly (tests/balance_test.lua).
+  lord_of_the_pack = { name = "Lord of the Pack",
+    effects = { { kind = "stat", family = "worgen", hp = 1.5 },
+                { kind = "multiCombo", attr = "shadow", n = 2, family = "worgen", base = 3, atk = 4 } } },
 }
 
 -- Enemy actions. `action` is the rule; the rest are its numbers. `cd` = turns between the intent

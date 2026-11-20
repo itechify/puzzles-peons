@@ -217,10 +217,6 @@ local function setupDb(starter, level, dungeonKey, helper, roster, evolve, heroi
   local db = Game.init(nil)
   Game.chooseStarter(db, starter)
   db.profile.tutorial.drag = true
-  if evolve then
-    local lead = db.profile.collection[db.profile.teams[1][1]]
-    lead.key = ns.Creatures[lead.key].evolvesTo or lead.key
-  end
   if roster then
     local p = db.profile
     p.collection, p.teams[1], p.nextUid = {}, {}, 1
@@ -228,6 +224,11 @@ local function setupDb(starter, level, dungeonKey, helper, roster, evolve, heroi
   elseif helper then
     local uid = ns.Profile.addCreature(db.profile, helper, 0)
     db.profile.teams[1][5] = uid
+  end
+  -- After the roster: a roster's leader evolves too ("worgen*": Packleader Nandos).
+  if evolve then
+    local lead = db.profile.collection[db.profile.teams[1][1]]
+    lead.key = ns.Creatures[lead.key].evolvesTo or lead.key
   end
   for _, e in pairs(db.profile.collection) do
     e.level = math.min(level, ns.Creatures[e.key].maxLevel)
@@ -331,8 +332,12 @@ else
       end
     end
   end
-  for _, level in ipairs({ 16, 18, 20 }) do
-    CONFIGS[#CONFIGS + 1] = { starter = "peon", roster = ROSTERS.worgen, name = "worgen", dungeon = "shadowfang", level = level }
+  -- The worgen roster with Wolf Master Nandos, then with Packleader Nandos ("worgen*", Arugal's staff).
+  for _, evolve in ipairs({ false, true }) do
+    for _, level in ipairs({ 16, 18, 20 }) do
+      CONFIGS[#CONFIGS + 1] = { starter = "peon", roster = ROSTERS.worgen, name = "worgen", dungeon = "shadowfang", level = level,
+        evolve = evolve or nil }
+    end
   end
 end
 

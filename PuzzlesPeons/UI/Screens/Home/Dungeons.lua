@@ -74,6 +74,13 @@ local function rewardLines(def, key, face)
   elseif advice then
     lines[#lines + 1] = { advice, "goldBright" }
   end
+  local prep = D.dungeonPrep(key)
+  if prep then lines[#lines + 1] = { prep, "goldBright" } end
+  local note = (face or key == "shadowfang") and D.leaderNote() or nil
+  if note then
+    local why = D.leaderNoteLines(note)
+    lines[#lines + 1] = { "Best with an evolved leader. " .. why[2][1], "warn" }
+  end
   local teamLevel, members = D.teamLevel()
   -- When the content names no level for Heroic there is no level line: the card says what changes.
   local recommended = def.recommended or 1
@@ -111,7 +118,8 @@ local function rewardLines(def, key, face)
         lines[#lines + 1] = { "First clear bonus: " .. fmt(rw.firstClearXp) .. " XP, " .. fmt(rw.firstClearGold) .. " gold.", "good" }
       end
       if rw.trophy then
-        local use = D.itemEvolves(rw.trophy) and " (evolves a starter leader)." or "."
+        local use = D.itemUse(rw.trophy)
+        use = use and (" (" .. use:sub(1, 1):lower() .. use:sub(2) .. ")." ) or "."
         lines[#lines + 1] = { "First clear trophy: " .. D.itemName(rw.trophy) .. use, "gold" }
       end
     end
@@ -329,6 +337,7 @@ local function createRow(parent, screen)
   row.well = well
 
   row.name = W.Text(row, "header", nil, "gold")
+  row.nameFont = { row.name:GetFont() }
   row.name:SetPoint("TOPLEFT", TEXT_X, -7)
   row.name:SetJustifyH("LEFT")
 
@@ -350,6 +359,8 @@ local function createRow(parent, screen)
   row.info:SetJustifyH("LEFT")
   row.info:SetWidth(TEXT_W)
   if row.info.SetWordWrap then row.info:SetWordWrap(false) end
+
+  row.evo = HU.createLeaderNote(row)
 
   -- Likely drops: a label, then up to four recruit icons with their chance.
   row.dropLabel = W.Text(row, "small", "Drops", "dim")
@@ -434,6 +445,9 @@ local function updateDrops(row, key, locked, hidden)
   end
 end
 
+local NOTE = HU.LEADER_NOTE
+local placeNote = HU.placeLeaderNote
+
 local function updateRow(row, def)
   local D = UI.Data
   local key = D.dungeonKey(def)
@@ -443,6 +457,7 @@ local function updateRow(row, def)
   local screen = row.screen
 
   row.icon:SetTexture(D.dungeonIcon(def))
+  if row.nameFont[1] then row.name:SetFont(row.nameFont[1], row.nameFont[2], row.nameFont[3]) end
   row.name:SetText(def.name or key)
 
   local locked = not state.unlocked
@@ -456,7 +471,24 @@ local function updateRow(row, def)
   local floors = type(def.floors) == "table" and #def.floors or 0
   local recommended = def.recommended or 1
   local teamLevel, members = D.teamLevel()
-  if face then
+  local note = (not locked and (face or key == "shadowfang")) and D.leaderNote() or nil
+  row.evo:Hide()
+  row.evo.uid, row.evo.note = nil, nil
+  if note then
+    -- The note takes the place of the level comparison (the tooltip keeps it).
+    if face then
+      -- The Heroic face always leads with its modifier and keeps its level (the note gives up words first).
+      local lead = Theme.Paint("heroic", face.modifier.name)
+      local prefixes = { lead }
+      if face.recommended then
+        prefixes = { lead .. "    Recommended Lv " .. fmtInt(face.recommended), lead .. "   Lv " .. fmtInt(face.recommended) }
+      end
+      placeNote(row, note, prefixes)
+    else
+      placeNote(row, note, { fmtInt(floors) .. " floors    Recommended Lv " .. fmtInt(recommended),
+        "Recommended Lv " .. fmtInt(recommended), "Lv " .. fmtInt(recommended), "" })
+    end
+  elseif face then
     -- The modifier's name leads; then the Heroic level when the content names one, else what changes.
     local lead = Theme.Paint("heroic", face.modifier.name)
     if face.recommended then
@@ -509,7 +541,13 @@ local function updateRow(row, def)
   -- that (a wider font, a longer dungeon name) gets the room back from smaller medals.
   local function nameRoom(w) return TEXT_W - w - 6 - (open and (MODE_W + 6) or 0) end
   local nameNeeds = row.name.GetStringWidth and row.name:GetStringWidth() or 0
-  if open and nameNeeds > nameRoom(medalsW) then medalsW = updateMedals(row, key, locked, true) end
+  if nameNeeds > nameRoom(medalsW) * 0.95 then medalsW = updateMedals(row, key, locked, true) end   -- 5% spare
+  -- Still too long beside the small medals and the switch: a point or two smaller.
+  local size = row.nameFont[2]
+  while size and size > 14 and (row.name:GetStringWidth() or 0) > nameRoom(medalsW) * 0.95 do
+    size = size - 1
+    row.name:SetFont(row.nameFont[1], size, row.nameFont[3])
+  end
   row.mode:SetShown(open)
   if open then
     row.mode.heroicOn = face ~= nil
@@ -567,6 +605,9 @@ local function updateRow(row, def)
   elseif advice then
     startTip[#startTip + 1] = { advice, "goldBright" }
   end
+  local prep = D.dungeonPrep(key)
+  if prep then startTip[#startTip + 1] = { prep, "goldBright" } end
+  if note then startTip[#startTip + 1] = { NOTE .. ". " .. D.leaderNoteLines(note)[2][1], "warn" } end
   local bringing, bringColor = D.loadoutLine()
   if bringing then startTip[#startTip + 1] = { bringing, bringColor } end
   row.start:SetTip("Start " .. (def.name or key) .. (face and ", Heroic" or ""), startTip)

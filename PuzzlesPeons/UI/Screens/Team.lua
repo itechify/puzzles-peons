@@ -333,7 +333,7 @@ local function updateDetail(f, animateXp)
       (evo.can and Theme.Paint("good", "  (ready)") or ""))
   else
     local P = ns.Progression
-    d.evolve:SetTip("Evolve", "Starter leaders evolve" ..
+    d.evolve:SetTip("Evolve", "Starter leaders and Wolf Master Nandos evolve" ..
       ((P and P.EVOLVE_LEVEL) and (" at level " .. fmtInt(P.EVOLVE_LEVEL)) or "") .. " with a boss trophy.")
     d.evolve:SetOn(false, D.reason("noEvolution"))
     d.evolve:SetStyle("default")

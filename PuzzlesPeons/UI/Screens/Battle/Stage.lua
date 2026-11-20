@@ -14,6 +14,8 @@ local SKULL = BU.SKULL
 local ZONE_TINT = BU.ZONE_TINT
 local ACTION_ICON = BU.ACTION_ICON
 local fmtInt = BU.fmtInt
+local FONT = BU.FONT
+local MIN_FONT = BU.MIN_FONT
 local animK = BU.animK
 local S
 BU.onState(function(s) S = s end)
@@ -424,7 +426,16 @@ local function refreshEnemy(i)
   if not slot then return end
   if not e then slot:Hide() return end
   slot:Show()
-  slot.name:SetText(e.name or (enemyDef(e.key) and enemyDef(e.key).name) or e.key)
+  -- A long name steps down a size or two, then gives its short form (content `short`); 5% headroom.
+  local def = enemyDef(e.key)
+  local full = e.name or (def and def.name) or e.key
+  local tries = { { full, 12 }, { full, 11 } }
+  if def and def.short then tries[3], tries[4] = { def.short, 12 }, { def.short, 11 } end
+  for _, t in ipairs(tries) do
+    slot.name:SetFont(FONT, max(MIN_FONT, t[2]), "OUTLINE")
+    slot.name:SetText(t[1])
+    if (slot.name:GetStringWidth() or 0) <= slot.name:GetWidth() * 0.95 then break end
+  end
   if e.boss then slot.name:SetTextColor(1, 0.55, 0.3) else slot.name:SetTextColor(1, 1, 1) end
   -- BOSS, or ELITE for a floor's named elite (Revision 3: e.elite).
   local tag = (e.boss and "BOSS") or (e.elite and "ELITE") or nil
@@ -479,7 +490,8 @@ local function layoutEnemies(animateIn)
       slot:ClearAllPoints()
       slot:SetPoint("TOP", S.stage, "TOPLEFT", xs[i], 0)
       slot.model.frame:SetWidth(w)
-      slot.intentText:SetWidth(w - 22)
+      -- The chips' rule (HP bar's left edge to the slot's right, 3 px in), less the icon's 18 px.
+      slot.intentText:SetWidth(floor((w + 120) / 2) - 3 - 18)
       slot.chips:SetWidth(floor((w + 120) / 2) - 3) -- from the HP bar's left edge to the slot's right
       slot.shieldPlate:SetWidth(min(w - 6, 132))
       slot.absorbPlate:SetWidth(min(w - 6, 132))

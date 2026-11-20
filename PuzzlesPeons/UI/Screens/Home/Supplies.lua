@@ -405,8 +405,8 @@ local function addSupplyMethods(f)
     self:ClosePicker()
     if not self.shop then self.shop = createSupplies(self) end
     local shop = self.shop
-    shop.intro:SetText("Bring up to " .. fmtInt(D.loadoutMax()) .. " into a dungeon. Using one costs no turn: press it on the " ..
-      "battle screen when you need it. What you don't use comes back.")
+    shop.intro:SetText("Bring up to " .. fmtInt(D.loadoutMax()) .. " into a dungeon and use one on the battle screen. " ..
+      "It costs no turn, and what you don't use comes back.")
     W.Tooltip.Hide()
     shop:Show()
     if D.run() then

@@ -393,12 +393,20 @@ function D.itemIcon(key)
   return it and it.icon or Theme.Icon("chest")
 end
 
--- Does any creature evolve with this item? (Shadowfang's trophy has no use yet.)
+-- Does any creature evolve with this item?
 function D.itemEvolves(key)
   for _, c in pairs(ns.Creatures or {}) do
     if type(c) == "table" and c.evolveItem == key then return true end
   end
   return false
+end
+
+-- What an item is for, from the core ("Evolves Wolf Master Nandos"), or nil.
+function D.itemUse(key)
+  local Describe = ns.Describe
+  if not (Describe and Describe.itemUse) then return nil end
+  local ok, text = pcall(Describe.itemUse, key)
+  return ok and type(text) == "string" and text or nil
 end
 
 -- { cost, can, reason, catchUp, full } for one Training level, or nil when the creature is unknown.

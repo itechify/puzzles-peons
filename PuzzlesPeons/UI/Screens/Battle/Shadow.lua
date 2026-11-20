@@ -208,15 +208,26 @@ local function shortIntent(it)
   return nil
 end
 
--- Sets an intent line (two rows of text). A sentence that needs a third row gives way to the shorter one.
+-- Sets an intent line (two rows of text). A sentence that needs a third row gives way to the core's shorter
+-- wording (Describe.intentShort), then to that without the action's name; the tooltip has all of it.
 local function setIntentText(fs, it, full)
   fs:SetText(full)
-  local short = shortIntent(it)
   local W = ns.Widgets
-  if not (short and W and W.TextHeight and ns.Theme and ns.Theme.LINE) then return end
+  if not (W and W.TextHeight and ns.Theme and ns.Theme.LINE) then return end
+  local Describe = ns.Describe
+  local run = ns.db and ns.db.run
+  local tries = {}
+  if Describe and Describe.intentShort then
+    tries[1] = Describe.intentShort(it, run)
+    tries[2] = Describe.intentShort(it, run, true)
+  else
+    tries[1] = shortIntent(it)
+  end
   local h = fs:GetHeight()
-  local lines = W.TextHeight(fs) / ns.Theme.LINE
-  if lines > 2 then fs:SetText(short) end
+  for _, t in ipairs(tries) do
+    if W.TextHeight(fs) <= 2 * ns.Theme.LINE then break end
+    if t and t ~= "" then fs:SetText(t) end
+  end
   fs:SetHeight(h)
 end
 

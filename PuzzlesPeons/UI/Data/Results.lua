@@ -272,7 +272,7 @@ function D.result()
     end
   end
   for _, key in ipairs(type(r.items) == "table" and r.items or {}) do
-    out.items[#out.items + 1] = { key = key, name = D.itemName(key), icon = D.itemIcon(key) }
+    out.items[#out.items + 1] = { key = key, name = D.itemName(key), icon = D.itemIcon(key), use = D.itemUse(key) }
   end
   for _, key in ipairs(type(r.lostDrops) == "table" and r.lostDrops or {}) do
     out.lost[#out.lost + 1] = { key = key, name = D.name(key) }

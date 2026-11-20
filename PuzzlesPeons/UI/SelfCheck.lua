@@ -8,6 +8,8 @@ local ADDON, ns = ...
 --   build     GetBuildInfo and the addon's own metadata
 --   api       the client APIs the addon relies on exist
 --   scale     UI scale, window scale and the board's cell size in physical pixels, cursor maths
+--   fonts     GameFontNormal text metrics (one string's width and line height, and a wrapped string's height and
+--             line count), to calibrate the emulator's text measurement (docs/EMULATOR.md, "Text metrics")
 --   textures  every texture file the addon draws (orb art, shared effects, client textures, icons), with a
 --             deliberately missing file as a control, so the report shows whether the signals discriminate
 --   models    every display in ns.AssetIds.creatures in a tiny PlayerModel: OnModelLoaded within a timeout,
@@ -30,7 +32,11 @@ local MODEL_POOL = 4         -- models loading at once
 local MODEL_TIMEOUT = 3      -- seconds before a model counts as not loaded
 local CONTROL_DISPLAY = 999999   -- a creature display id that does not exist (the models control row)
 local EXPECTED_INTERFACE = 16001
-local ORDER = { "build", "api", "scale", "textures", "models", "sounds", "memory" }
+local ORDER = { "build", "api", "scale", "fonts", "textures", "models", "sounds", "memory" }
+-- What the emulator measures for the fonts probe (docs/EMULATOR.md, "Text metrics"): the client's numbers beside
+-- these calibrate it.
+local FONT_PROBE = { text = "AVATAR Ty To Wa 1234567890", wrapText = "Hello World again", wrapWidth = 60,
+  expected = { width = 184.632, lineHeight = 12, wrapHeight = 36, wrapLines = 3 } }
 
 -- Animations the addon asks for (Models.lua) are listed first in the report.
 local USED_ANIMS = { "Stand", "Attack1H", "AttackUnarmed", "Attack2H", "CombatWound", "SpellCastOmni",
@@ -485,6 +491,35 @@ function steps.sounds(done)
   batch()
 end
 
+local fontProbe   -- one FontString, reused by later runs
+
+function steps.fonts(done)
+  if not fontProbe then
+    fontProbe = holder:CreateFontString(nil, "ARTWORK", "GameFontNormal")
+    fontProbe:SetPoint("BOTTOMLEFT", holder, "BOTTOMLEFT", 0, 0)
+  end
+  local fs = fontProbe
+  fs:SetAlpha(0)
+  fs:Hide()
+  fs:SetFontObject("GameFontNormal")
+  fs:SetWidth(0)
+  fs:SetText(FONT_PROBE.text)
+  local wok, width = try(fs.GetStringWidth, fs)
+  local lok, lineHeight = try(fs.GetLineHeight, fs)
+  local e = FONT_PROBE.expected
+  record("fonts", wok and type(width) == "number", { what = "GameFontNormal width and line height", text = FONT_PROBE.text,
+    width = wok and width or nil, lineHeight = lok and lineHeight or nil, expectedWidth = e.width, expectedLineHeight = e.lineHeight })
+  if fs.SetWordWrap then fs:SetWordWrap(true) end
+  fs:SetWidth(FONT_PROBE.wrapWidth)
+  fs:SetText(FONT_PROBE.wrapText)
+  local hok, height = try(fs.GetStringHeight, fs)
+  local nok, lines = try(fs.GetNumLines, fs)
+  record("fonts", hok and type(height) == "number", { what = "wrapped at " .. FONT_PROBE.wrapWidth .. " px", text = FONT_PROBE.wrapText,
+    height = hok and height or nil, lines = nok and lines or nil, expectedHeight = e.wrapHeight, expectedLines = e.wrapLines })
+  fs:SetText("")
+  done()
+end
+
 function steps.memory(done)
   local item = { what = "memory" }
   if UpdateAddOnMemoryUsage then pcall(UpdateAddOnMemoryUsage) end
@@ -508,6 +543,18 @@ local function summaryLine(name)
   local text = string.format("  %s: %d ok", name, c.pass)
   if c.fail > 0 then text = text .. string.format(", |cffff5555%d failed|r", c.fail) end
   if c.skip > 0 then text = text .. string.format(", %d skipped", c.skip) end
+  if name == "fonts" then
+    -- The numbers themselves, beside the emulator's, so the first in-client run can calibrate it.
+    local a, b = c.items[1] or {}, c.items[2] or {}
+    local function n(v)
+      if type(v) ~= "number" then return "?" end
+      if v == math.floor(v) then return string.format("%d", v) end
+      return string.format("%.1f", v)
+    end
+    text = text .. string.format(" (width %s, emulator %s; line %s, %s; wrapped %s px / %s lines, %s / %s)",
+      n(a.width), n(a.expectedWidth), n(a.lineHeight), n(a.expectedLineHeight), n(b.height), n(b.lines),
+      n(b.expectedHeight), n(b.expectedLines))
+  end
   if (name == "textures" or name == "models") and c.discriminates == false then
     text = text .. " (the missing control was not flagged, so these results prove little)"
   end

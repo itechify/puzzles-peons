@@ -5,7 +5,7 @@ Four dungeons (Elwynn, Westfall, Deadmines, Shadowfang Keep), their Heroic versi
 dual leader all work end to end in the emulator: starter, Elwynn tutorial, Hogger, results, rewards, team, next run, up to Arugal.
 Save version 6. **Nothing has been verified in the real client**; the emulator is not proof of client fidelity.
 
-Measured on this tree: `bash scripts/test.sh` passes 179 Lua tests; `node --test tools/emulator/test/` passes 16; `tools/qa/scenarios.mjs` holds 24 scenarios
+Measured on this tree: `bash scripts/test.sh` passes 186 Lua tests; `node --test tools/emulator/test/` passes 16; `tools/qa/scenarios.mjs` holds 25 scenarios
 (`grep -c "^scenario(" tools/qa/scenarios.mjs`); `tools/qa/shots_all.sh` produces 170 screenshots in 8 sets, and a second run of a set is pixel-identical.
 Recount these when you change them; do not trust this paragraph.
 
@@ -43,17 +43,17 @@ Recount these when you change them; do not trust this paragraph.
 
 ## Known issues
 - Unverified in the real client: drag feel, models, animations, sounds, TGA rendering, text fit and CPU. The first session follows `docs/CLIENT_CHECKS.md`, "First five minutes".
-- Floating action labels in battle can cover enemy names.
-- `arugal_staff` (the Shadowfang trophy) drops on a first clear but no evolution uses it yet.
+- Text fit is measured with the client's fonts in the emulator but not yet calibrated: `/pp check` now records GameFontNormal metrics (the `fonts`
+  category) beside the emulator's, so the first in-client run can confirm them. Marginal fits left (a few pixels over; they fit if glyphs are 5% narrower):
+  the Shadowfang card name beside its medals, the camp level-up line and the contract line on Results.
 - Dungeon cards show the per-encounter drop chance but not "expected clears".
 - The simulator's win rates in `docs/DESIGN.md` were measured at Revisions 4 and 5; rerun before tuning from them.
 
 ## Next priorities
 1. Run `docs/CLIENT_CHECKS.md` in the real client (first five minutes, then the groups) and fix what it finds: model framing, text fit, sounds.
 2. A team switcher: saved teams per dungeon (`profile.teams` and `activeTeam` already exist; the UI only edits the active team and has no way to switch).
-3. Floating action labels that do not cover enemy names.
-4. A use for the Shadowfang trophy (a 3-star evolution or a new leader line), or drop the item.
-5. A sound pass in the client.
+3. A sound pass in the client.
+4. Packleader Nandos is only reachable after the first Shadowfang clear (the staff is its trophy), so it is a Heroic tool; watch whether players miss it.
 
 ## Where things are
 - `docs/DESIGN.md` the game as built; `docs/ARCHITECTURE.md` module contracts, data shapes, event log, save versions; `docs/EMULATOR.md` the browser harness;

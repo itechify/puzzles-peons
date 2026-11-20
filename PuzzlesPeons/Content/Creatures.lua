@@ -196,8 +196,16 @@ ns.Creatures = {
   wolf_master_nandos = { name = "Wolf Master Nandos", family = "worgen", attr = "nature", sub = "shadow", rarity = 3,
     hp = { 240, 720 }, atk = { 86, 260 }, rcv = { 12, 36 },
     active = "call_of_the_pack", leader = "master_of_the_pack",
+    evolvesTo = "packleader_nandos", evolveItem = "arugal_staff", evolveGold = 1000,
     asset = "wolf_master_nandos", icon = I .. "Ability_Mount_BlackDireWolf",
     flavor = "Arugal's kennel master. He trains the worgen, and the worgen let him think so." },
+  -- Nandos with Arugal's staff (the Shadowfang trophy): the same worgen model, a stronger leader and an active
+  -- for Arugal's floor (a delay against the hit after Shadow Port, and Shadow orbs for the leader's two combos).
+  packleader_nandos = { name = "Packleader Nandos", family = "worgen", attr = "nature", sub = "shadow", rarity = 3,
+    hp = { 260, 780 }, atk = { 94, 285 }, rcv = { 14, 42 },
+    active = "lupine_howl", leader = "lord_of_the_pack",
+    asset = "wolf_master_nandos", icon = I .. "Spell_Beastmaster_wolf",
+    flavor = "He holds Arugal's staff now, and every worgen in the Keep comes when he howls." },
 }
 
 -- The three starter squads, leader first.

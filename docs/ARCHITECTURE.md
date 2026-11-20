@@ -32,7 +32,7 @@ state. Reloading mid-presentation shows the committed state. Rewards are granted
   BoardView, MainFrame, SelfCheck`, then `Screens/*`, then `Main.lua`.
   - `UI/Data.lua` (`ns.UI.Data`) is the **only** UI code that reads core data shapes; `Data/*` add to the same table.
   - Big screens are folders that share one table each, never globals: `ns.WidgetKit` (Widgets/Cards), `ns.BattleUI` (`Screens/Battle/*`: Effects, Shadow,
-    Stage, Team, Supplies, Hints, Sync, Present, PresentFlow, Board, Screen), `ns.HomeUI` (`Screens/Home/*`: Dungeons, List, Contracts, Supplies, Next,
+    Stage, Team, Supplies, Hints, Sync, Present, PresentFlow, Board, Screen), `ns.HomeUI` (`Screens/Home/*`: LeaderNote, Dungeons, List, Contracts, Supplies, Next,
     Screen), `ns.ResultsUI` (`Screens/Results/*`: Recap, Rows, Screen). `Battle.lua`, `Home.lua` and `Results.lua` create the table; the folder files extend it.
   - `Screens/Dungeons.lua` is the Home screen under a second name; the others are `Starter`, `Team`, `Battle`, `Results`, `Settings`.
   - `Main.lua` wires events, slash commands, SavedVariables, the AddonCompartment entry and combat auto-hide.
@@ -81,7 +81,7 @@ profile = {
   items = { hogger_paw = 1 },                                      -- trophies
   dungeons = { [key] = { unlocked, clears, best, heroicClears, heroicBest } },
   claimed = { r12 = true },                                        -- run ids already paid out
-  tutorial = { drag, active, target, helperHint, heroic_<modifierKey> },   -- UI-owned flags
+  tutorial = { drag, active, target, helperHint, heroic_<modifierKey>, shadowfang, curse, veil, phased, ... },   -- UI-owned hint flags
   pity = { [creatureKey] = misses },
   contract = nil | { key, progress, need = 3|5 },
   medals = { [dungeonKey] = { cleared, swift, restricted, heroic } },
@@ -129,7 +129,9 @@ newer build keeps its version and only gets what this build needs repaired. A sh
 | `Game.heroicUnlocked(db, key)` | true when the dungeon has a Heroic spec and `profile.medals[key].cleared` |
 | `Game.dungeonMedals(db, key)` | medals in `ns.MedalOrder`, plus `heroic` when the dungeon has one |
 | `Game.supplies(db)`, `Game.buySupply(db, key, n?)`, `Game.setLoadout(db, list)` | see Supplies |
-| `Game.nextGoal(db)` | `{ kind = "evolve"|"gold"|"dungeon"|"medal"|"contract"|"none", text, target, ... }` |
+| `Game.nextGoal(db)` | `{ kind = "evolve"|"gold"|"dungeon"|"medal"|"contract"|"none", text, target, ... }`; an evolve goal has `ready` (false: the evolve-prep goal, with `dungeon`, `heroic`) |
+| `Game.leaderEvolution(db)` | `{ uid, key, evolved, evolvesTo, ready, reason }` for the active team's slot 1, or nil |
+| `Game.hardTarget(db)` | `dungeonKey, heroic`: Shadowfang while open and uncleared, else (every dungeon open) the first open Heroic not yet won; nil |
 
 ## Event log (returned by `Game.*`, presented in order)
 
@@ -184,7 +186,7 @@ medals (medal gold goes to `profile.gold` but is not in `rewards.gold`); `reward
 
 ## Progression, contracts, medals, supplies
 
-- **Evolution:** `Progression.evolveLevel(key)` (12, or the cap if lower; nil when the creature does not evolve), `canEvolve` returns `notMaxLevel` for a low level
+- **Evolution:** `Progression.evolveLevel(key)` (12, or the cap if lower; nil when the creature does not evolve), `Progression.evolvesWith(itemKey)` lists the creatures an item evolves (`Describe.itemUse` renders "Evolves Wolf Master Nandos"); `canEvolve` returns `notMaxLevel` for a low level
   (the UI words it as "level 12"), `missingItem`, `gold`. The evolved form keeps level, XP and skill. `Describe.evolveNeeds(key)` renders the requirement.
 - **Training:** `Progression.trainCost(level, highest)`; below `highestLevel - CATCHUP_GAP (2)` it is `10 + 5 x level`, else `20 + 15 x level`. Training keeps earned XP.
 - **Contracts:** `Game.contractsUnlocked` (`profile.dungeons.westfall.clears >= 1`); `Game.contractOptions` lists every non-evolved, non-retired creature
@@ -200,7 +202,8 @@ medals (medal gold goes to `profile.gold` but is not in `rewards.gold`); `reward
   and takes them from the bag only after every refusal has passed (it brings what the bag holds, in loadout order). Unused supplies return in `finishRun`.
 - **Defeat cause** (`rewards.recap.cause`, defeat only), judged from the floor the team fell on, in this precedence: `comboShield` (hits nullified on 2+ turns by one enemy), `absorb`, `bigHit`
   (one action >= 40% of max HP), `poison` (ticks >= 15% of max HP), `attrition`. `causeInfo` carries detail for the tip. `rewards.medalsMissed[i].met` says whether this run met that medal's own condition.
-- **`Game.nextGoal`** priority: an evolve ready, unspent gold (>= `Game.GOAL_GOLD` 300 with no gold spent in the last `GOAL_RECENT_RUNS` 2 runs), the next locked dungeon, a missing medal, then the contract.
+- **`Game.nextGoal`** priority: an evolve ready, the evolve prep (Revision 6: `Game.hardTarget` is set, the leader has an evolution that is not ready and its trophy is in the bag;
+  the text names the missing level and gold), unspent gold (>= `Game.GOAL_GOLD` 300 with no gold spent in the last `GOAL_RECENT_RUNS` 2 runs), the next locked dungeon, a missing medal, then the contract.
   `target` is only a uid (evolve), a dungeon key, or nil. The Heroic medal is skipped.
 - **Elites and the tutorial:** a pool floor may name `elite = enemyKey` (spawns first, flagged `elite = true`). The Elwynn tutorial (`Dungeons.elwynn.tutorial`) has a scripted board and path,
   `enemiesBy[leader attribute]`, `hpScale`/`atkScale`, `firstCd`, `endure`, `leftHp`/`rightHp`, and `Run.calibrateTutorial` sizes the two enemies' HP from an exact dry run of the scripted move so floor 1
@@ -219,7 +222,8 @@ medals (medal gold goes to `profile.gold` but is not in `rewards.gold`); `reward
 
 - `Orbs.lua`: `ns.Orbs.info[type] = {name, color, glow, icon, short}`; `ns.Orbs.mult(atkAttr, defAttr)`.
 - `Creatures.lua`: `ns.Creatures[key] = { name, family, attr, sub, rarity, maxLevel, hp = {l1, max}, atk, rcv, active, leader, evolvesTo, evolveItem, evolveGold, asset, icon, flavor, retired? }`; `ns.Starters`; `ns.RarityCap`.
-- `Enemies.lua`: `ns.Enemies[key] = { name, attr, hp, atk, def, cd, pattern = {actionKeys}, preemptive, thresholds = {{below, enrage|action}}, recruit, dropRate, asset, icon, boss?, elite? }`; `ns.BOSS_REPEAT_DROP = 0.25`.
+- `Enemies.lua`: `ns.Enemies[key] = { name, short?, attr, hp, atk, def, cd, pattern = {actionKeys}, preemptive, thresholds = {{below, enrage|action}}, recruit, dropRate, asset, icon, boss?, elite? }`
+  (`short`: the battle name when the full one does not fit its 120 px row at 11 pt); `ns.BOSS_REPEAT_DROP = 0.25`.
 - `Skills.lua`: `ns.Actives[key]`, `ns.Leaders[key]`, `ns.EnemyActions[key]`; effect vocabularies are in the file header.
 - `Dungeons.lua`: `ns.Dungeons[key] = { name, zone, order, recommended, floors = { {pool, count, scale, elite?} | {boss, adds, scale} }, unlock, rewards, medals, heroic, tutorial?, art }`; `ns.DungeonOrder`, `ns.MedalOrder` (the three normal medals), `ns.MedalNames`.
 - `Items.lua`: trophies (`ns.Items`), supplies. `AssetIds.lua`: verified client ids (evidence in `docs/research/assets.md`). Every enemy and creature `asset` key is the snake_case form of an `ns.AssetIds.creatures` entry.
@@ -233,10 +237,14 @@ medals (medal gold goes to `profile.gold` but is not in `rewards.gold`); `reward
 - Screens: `ns.Screens[name] = { create(parent) -> frame, show(frame, ...), hide(frame) }`; `ns.UI.Show(name, ...)` switches. Screen names: `home` (also `dungeons`), `starter`, `team`, `battle`, `results`, `settings`.
 - `ns.Models`: creature models with a portrait fallback. `ns.Sound.Play(key[, n])` plays through `AssetIds.soundKits` then `sounds` then a SOUNDKIT fallback and never maps to a raid or ready-check alert. `ns.OrbArt` uses custom TGAs with a spell-icon fallback.
 - `ns.SelfCheck` (`/pp check`): see `CLIENT_CHECKS.md`. It never touches the run, profile or window; its report is `PuzzlesPeonsDB.selfCheck`.
+  Its `fonts` category measures GameFontNormal (a string's width and line height, a wrapped string's height and lines) beside the emulator's numbers,
+  to calibrate the emulator's text metrics (`docs/EMULATOR.md`, "Text metrics").
 - Window: `PuzzlesPeonsFrame` (in `UISpecialFrames`), content 400 x 660 px unscaled, movable by the title bar, scaled by a corner grip from `UI.MinScale()` (a board cell stays >= 36 physical px) to 1.4. Position and scale are saved.
   Battle layout top to bottom: scene about 250 px, team strip about 74 px, team HP bar about 18 px, board 6 x 5 cells of 64 px = 384 x 320. The window swallows the mouse wheel so it never zooms the camera; lists have their own handler.
 - Home: three dungeon cards at a time in a list that scrolls one card per wheel notch (rail plus "N more" tabs), opening on the newest open dungeon or the run in progress. Cards whose Heroic is open get a Normal/Heroic switch.
   A Supplies header button opens the shop; the clickable `Next:` line comes from `Game.nextGoal`; `UI.RefreshNav()` shows the Team badge when an evolve is ready.
+- Battle: floating labels about an enemy (its action, Ambush!, ENRAGED!, a heal, DELAY) go through `BU.enemyCallout`: a box inside the enemy's column under the name row and the
+  countdown badge, stacked in lanes so two never overlap, shrunk to fit; hit numbers end their rise under the name row. Intent lines fall back to `Describe.intentShort`.
 - Battle: combo-shield and absorb plates over enemy portraits (live combo count while dragging), supply buttons at the ends of the team HP bar, the Heroic header and one-time modifier hint, and `Screens/Battle/Shadow.lua` for the
   curse intent, phased enemies (ghosted, an "Out of reach" plate, no target), the veil chip and tagged heals, and Blood Moon marks on HP bars.
 - Results read `db.lastResult` only through `ns.UI.Data.result()`; they show a defeat tip from `recap.cause`, medals still to earn, a supplies line, camp XP and contract lines, and the Heroic badge.

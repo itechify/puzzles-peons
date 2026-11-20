@@ -16,6 +16,9 @@ installed addons). Tick an item when it is seen working, and note anything that 
 every texture file (with a deliberately missing file as a control), every display in `AssetIds.creatures` in a tiny PlayerModel (OnModelLoaded, model file id, which
 animations exist), sounds (only with `sound`), and memory. Items below say "covered by `/pp check`" where the report answers them.
 
+- [ ] Read `/pp check`'s **fonts** line. The emulator assumes width 184.6, line 12, wrapped 36 px / 3 lines. Different client numbers
+      mean the emulator's text metrics (em size, kerning, line height) need recalibrating; see docs/EMULATOR.md, "Text metrics".
+
 ## Load and persistence
 - [ ] The addon appears in the AddOn list (interface 16001) and loads without Lua errors (BugSack/BugGrabber are installed). Version metadata: `C_AddOns.GetAddOnMetadata("PuzzlesPeons", "Version")` returns the version (a nil legacy `GetAddOnMetadata` is fine).
 - [ ] Does a brand-new addon folder load after `/reload`, or does it need a full restart?

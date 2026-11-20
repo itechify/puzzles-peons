@@ -650,7 +650,7 @@ scenario('selfcheck', '/pp check and /pp check sound: async report in PuzzlesPeo
   const ms = wait('/pp check');
   ctx.info.push(`self-check took ${ms} ms emulated`);
   const lines = qa.w.getChat().slice(chat1).map((c) => c.text.replace(/\|c[0-9a-f]{8}|\|r/gi, ''));
-  for (const cat of ['build', 'api', 'scale', 'textures', 'models', 'sounds', 'memory']) {
+  for (const cat of ['build', 'api', 'scale', 'fonts', 'textures', 'models', 'sounds', 'memory']) {
     qa.check(lines.some((l) => l.trim().startsWith(cat + ':')), `chat summary has a ${cat} line`);
   }
   qa.check(lines.some((l) => l.includes('safe to /reload')), 'chat says when it is safe to /reload');
@@ -659,6 +659,17 @@ scenario('selfcheck', '/pp check and /pp check sound: async report in PuzzlesPeo
   qa.check(state() === before, `the check changed no game state (${before} -> ${state()})`);
   qa.check(qa.lua1('local r = PuzzlesPeonsDB.selfCheck; return r.build == "1.60.1.70959" and type(r.time) == "number" and #r.results.models.items == 78'), 'report has build, time and one row per creature display plus the control (77 + 1)');
   qa.check(qa.lua1('local c = PuzzlesPeonsDB.selfCheck.results.textures; return c.pass + c.fail + c.skip') >= 40, 'report has a row per texture');
+  // The fonts probe (calibrates the emulator's text metrics against the client): the emulator must measure what the
+  // probe says it expects, so the client's first report is a like-for-like comparison.
+  const fonts = qa.lua1(`local c = PuzzlesPeonsDB.selfCheck.results.fonts; if not c then return "none" end
+    local a, b = c.items[1] or {}, c.items[2] or {}
+    return string.format("%d|%s|%s|%s|%s|%s|%s|%s|%s", c.pass, tostring(a.width), tostring(a.lineHeight), tostring(b.height), tostring(b.lines),
+      tostring(a.expectedWidth), tostring(a.expectedLineHeight), tostring(b.expectedHeight), tostring(b.expectedLines))`);
+  ctx.info.push(`fonts ${fonts}`);
+  const fv = fonts.split('|').map(Number);
+  qa.check(fonts !== 'none' && fv[0] === 2, `the report has a fonts category with two rows (${fonts})`);
+  qa.check(Math.abs(fv[1] - fv[5]) < 0.5 && fv[2] === fv[6] && fv[3] === fv[7] && fv[4] === fv[8], `the emulator measures what the probe expects (${fonts})`);
+  qa.check(lines.some((l) => /fonts: 2 ok \(width [\d.]+, emulator [\d.]+; line \d+, \d+; wrapped \d+ px \/ \d+ lines, \d+ \/ \d+\)/.test(l)), 'the chat summary gives the numbers');
   qa.check(qa.lua1('local s = PuzzlesPeonsDB.selfCheck.results.sounds; return s.skip == 1 and s.pass == 0'), 'sounds are skipped without "sound"');
   qa.esc();
   qa.checkIdle('after the self-check, window closed', 1000);
@@ -2085,7 +2096,10 @@ scenario('heroic', 'Revision 4 on the real core: Heroic locked (tooltip only) ->
   qa.check(plain(qa.lua1(`return ${e}.info:GetText()`)).startsWith(elwynnName), `the info row leads with the modifier's name (${plain(qa.lua1(`return ${e}.info:GetText()`))})`);
   qa.check(qa.lua1(`return ${e}.info:GetStringWidth() <= 304.5`) === true, 'and fits the row');
   const recommended = qa.lua1('return PP_NS.Dungeons.elwynn.heroic.recommended');
-  if (recommended) qa.check(new RegExp(`Recommended Lv ${recommended}`).test(plain(qa.lua1(`return ${e}.info:GetText()`))), `the info row gives the Heroic level (${recommended})`);
+  // Revision 6: with an unevolved leader the "Best with an evolved leader" note shares the row, which may then say "Lv 8".
+  const heroicNote = qa.lua1(`return ${e}.evo:IsShown()`) === true;
+  if (recommended) qa.check(new RegExp(`${heroicNote ? '' : 'Recommended '}Lv ${recommended}`).test(plain(qa.lua1(`return ${e}.info:GetText()`))), `the info row gives the Heroic level (${recommended})`);
+  if (heroicNote) qa.check(rectOf(qa, `${e}.evo`).r <= rectOf(qa, e).r - 8, 'the evolved-leader note fits the row');
   else qa.note('the content names no Heroic recommended level: the card shows the enemy multipliers instead');
   qa.check(qa.lua1(`return ${e}.modText:IsVisible() and not ${e}.dropLabel:IsShown() and not ${e}.state:IsShown() and not ${e}.drops[1].icon:IsShown()`) === true, 'the modifier\'s text takes the place of the drops and the state line');
   qa.check(elwynnText.startsWith(qa.lua1(`return ${e}.modText:GetText()`)), `the text is the modifier's own (${qa.lua1(`return ${e}.modText:GetText()`)})`);
@@ -2179,7 +2193,7 @@ scenario('heroic', 'Revision 4 on the real core: Heroic locked (tooltip only) ->
   const chip = qa.lua1(`for i, c in ipairs(${RES}.medals) do if c:IsVisible() and c.medal and c.medal.id == "heroic" then return i end end return nil`);
   qa.check(!!chip, 'it has a chip on the results');
   if (chip) {
-    qa.check(plain(qa.lua1(`return ${RES}.medals[${chip}].text:GetText()`)).startsWith('Heroic  +'), `"Heroic +gold" (${plain(qa.lua1(`return ${RES}.medals[${chip}].text:GetText()`))})`);
+    qa.check(plain(qa.lua1(`return ${RES}.medals[${chip}].text:GetText()`)).startsWith('Heroic'), `"Heroic" with its gold when it fits (${plain(qa.lua1(`return ${RES}.medals[${chip}].text:GetText()`))})`);
     qa.check(/^Heroic medal \| Win the Heroic version\./.test(qa.tipOf(`${RES}.medals[${chip}]`)), `its tooltip says how it was won (${qa.tip()})`);
   }
   qa.check(qa.lua1('return PuzzlesPeonsDB.profile.medals.elwynn.heroic') === true, 'profile.medals.elwynn.heroic is set');
@@ -2411,9 +2425,13 @@ scenario('shadowfang', 'Revision 5 on the real core: Home with four dungeons (wh
   sf = `${L}.cells[${homeCell(qa, 'shadowfang')}]`;
   tip = qa.tipOf(sf);
   qa.check(/Curse of the Worgen turns Heal orbs to Shadow/.test(tip) && /Recommended level 18\./.test(tip), `the card's tooltip has the dungeon's rule and level (${tip.slice(0, 200)})`);
-  qa.check(/First clear trophy: Arugal's Gnarled Staff\. \|/.test(tip), 'it names the trophy without promising an evolution (no creature evolves with it yet)');
-  qa.check(qa.lua1('local D = PP_NS.UI.Data; return D.itemEvolves("vancleef_bandana") == true and D.itemEvolves("arugal_staff") == false') === true,
-    'a trophy that does evolve a leader (the Bandana) is still told apart');
+  qa.check(/First clear trophy: Arugal's Gnarled Staff \(evolves Wolf Master Nandos\)\. \|/.test(tip), `it names the trophy and what it evolves (${(tip.match(/First clear trophy[^|]*/) || [''])[0]})`);
+  qa.check(qa.lua1('local D = PP_NS.UI.Data; return D.itemUse("vancleef_bandana") == "Evolves Orc Peon" and D.itemUse("arugal_staff") == "Evolves Wolf Master Nandos"') === true,
+    'each trophy names the creature it evolves');
+  qa.check(/pack a Minor Healing Potion, or bring Shadowfang Darksoul/.test(tip), 'the card says what to bring (Revision 6)');
+  qa.check(/pack a Minor Healing Potion, or bring Shadowfang Darksoul/.test(qa.tipOf(`${sf}.start`)), 'and so does the Start tooltip');
+  qa.unhover();
+  qa.check(qa.lua1(`return ${sf}.evo:IsShown()`) === false, 'an evolved leader gets no "Best with an evolved leader" note');
   qa.check(/Curse of the Worgen turns Heal orbs to Shadow/.test(qa.tipOf(`${sf}.start`)), 'the Start tooltip repeats the rule');
   qa.unhover();
   qa.check(qa.lua1(`return ${sf}.icon:GetTexture() ~= nil and ${sf}.icon:GetTexture() ~= ""`) === true, 'the card has an icon');
@@ -2424,6 +2442,11 @@ scenario('shadowfang', 'Revision 5 on the real core: Home with four dungeons (wh
   qa.check(teamShape(qa) === '5:kobold_candlekeeper,kobold_tunneler,riverpaw_mystic,kobold_laborer,hogger*', `evolved leader and helper in the run (${teamShape(qa)})`);
   qa.check(qa.lua1(`local r, g, b = ${BS}.stageBg:GetVertexColor(); return string.format("%.2f,%.2f,%.2f", r, g, b)`) === '0.36,0.48,0.62', 'the stage has the Shadowfang tint');
   qa.check(plain(qa.lua1(`return ${BS}.zoneText:GetText()`)) === 'Shadowfang Keep', 'the header names the dungeon');
+  qa.advance(600);
+  if (qa.check(qa.lua1(`return ${BS}.hintKey`) === 'shadowfang', `the first floor's hint says what helps (${qa.lua1(`return ${BS}.hintKey`)})`)) {
+    qa.check(qa.containing('Healing potions heal in full, and Shadowfang Darksoul').length > 0, 'and names potions and the Darksoul');
+    checkHintClear(qa, 'Shadowfang hint');
+  }
   const state = () => {
     const s = qa.lua1(`local run = PuzzlesPeonsDB.run; if not run then return "0|0|0|0|0" end
       local ph, cv, vs = 0, 0, 0
@@ -2669,6 +2692,127 @@ scenario('shadowfang', 'Revision 5 on the real core: Home with four dungeons (wh
   abandonRun(qa);
   qa.leaveResults('Continue');
   qa.harvest('shadowfang');
+});
+
+scenario('rev6', 'Revision 6 on the real core: the evolve-prep Next goal, "Best with an evolved leader" on the Shadowfang card and a Heroic face (a link to Team when an evolution is ready), Packleader Nandos from Arugal\'s staff, and the Arugal floor\'s action labels kept under the enemy names', (ctx) => {
+  const qa = ctx.make({ seed: 606 });
+  qa.chooseStarter('peon');
+  if (!qa.check(qa.lua1('return PP_NS.Game.leaderEvolution ~= nil and PP_NS.Creatures.packleader_nandos ~= nil') === true, 'the core has Revision 6')) return;
+  setupTeam(qa, ['orc_peon', 'human_peasant', 'gnome_tinker', 'forsaken_gravedigger'], 18,
+    `p.dungeons.shadowfang = { unlocked = true, clears = 0 }
+     for _, k in ipairs({ "elwynn", "westfall", "deadmines" }) do p.dungeons[k].clears = 2; p.medals[k] = { cleared = true } end
+     p.collection[t[1]].level = 11; p.items.vancleef_bandana = 1; p.gold = 900
+     for _, k in ipairs({ "active", "bind", "comboShield", "absorb", "blight", "target", "helperHint" }) do p.tutorial[k] = true end`);
+  const L = `${HOME}.list`;
+  const lead = qa.lua1('local p = PuzzlesPeonsDB.profile; return p.teams[p.activeTeam][1]');
+  // --- Level 11 with the Bandana: the Next line asks for the level before Shadowfang.
+  toHome(qa);
+  let [kind, text] = goalOf(qa);
+  qa.check(kind === 'evolve' && text === 'Evolve Orc Peon before Shadowfang Keep: it needs level 12.', `the goal is the leader's evolution, not ready yet (${kind}: ${text})`);
+  qa.check(qa.lua1('return PP_NS.Game.nextGoal(PuzzlesPeonsDB).ready') === false, 'and it says it is not ready');
+  qa.check(/^Next: Evolve Orc Peon before Shadowfang Keep/.test(nextLine(qa)), `Home shows it (${nextLine(qa)})`);
+  let sf = `${L}.cells[${homeCell(qa, 'shadowfang')}]`;
+  qa.check(qa.lua1(`return ${sf}.evo:IsShown() and ${sf}.evo.label:GetText()`) === 'Best with an evolved leader', 'the Shadowfang card says "Best with an evolved leader"');
+  qa.check(qa.lua1(`return ${sf}.evo:IsMouseEnabled()`) === false, 'as plain text it leaves the card\'s tooltip reachable');
+  const nameR = rectOf(qa, `${sf}.name`), evoR = rectOf(qa, `${sf}.evo`), startR = rectOf(qa, `${sf}.start`), cardR = rectOf(qa, sf);
+  qa.check(evoR.t <= nameR.b + 0.5 && evoR.r <= cardR.r - 8 && !overlaps(evoR, startR), 'the note sits on the info line, inside the card');
+  let tip = qa.tipOf(sf);
+  qa.check(/Best with an evolved leader\. Orc Peon evolves into Peon Foreman\. Needs: level 12 \+ VanCleef's Bandana \+ 800 gold\./.test(tip), `the card's tooltip says what the evolution needs (${(tip.match(/Best with[^|]*/) || [''])[0]})`);
+  qa.unhover();
+  checkHomeLayout(qa, 'home, evolved-leader note');
+  // --- Level 12: the evolution is ready, the note turns into a link to Team.
+  qa.lua1(`local p = PuzzlesPeonsDB.profile; p.collection[${lead}].level = 12; return 1`);
+  toHome(qa);
+  [kind, text] = goalOf(qa);
+  qa.check(kind === 'evolve' && qa.lua1('return PP_NS.Game.nextGoal(PuzzlesPeonsDB).ready') === true, `an evolution that is ready still comes first (${text})`);
+  sf = `${L}.cells[${homeCell(qa, 'shadowfang')}]`;
+  qa.check(qa.lua1(`return ${sf}.evo:IsShown() and ${sf}.evo.uid`) === lead, 'the note is a link to the leader');
+  qa.check(/^Best with an evolved leader/.test(qa.lua1(`return ${sf}.evo.label:GetText()`)), `and keeps its words (${qa.lua1(`return ${sf}.evo.label:GetText()`)})`);
+  qa.check(/can evolve now\. Click to open Team\./.test(qa.tipOf(`${sf}.evo`)), `its tooltip says what a click does (${qa.tip()})`);
+  qa.check(qa.tipOf(sf).startsWith('Shadowfang Keep'), `the card's centre still shows the card's tooltip (${qa.tip().slice(0, 60)})`);
+  qa.unhover();
+  qa.clickRegion(`${sf}.evo`, 'the evolved-leader link');
+  qa.advance(200);
+  qa.check(qa.screen() === 'team' && qa.lua1(`return ${TEAMS}.selected`) === lead, 'it opens Team with the leader selected');
+  // --- A Heroic face (Shadowfang cleared): the modifier leads, the note follows.
+  qa.lua1(`local p = PuzzlesPeonsDB.profile; p.collection[${lead}].level = 11; p.dungeons.shadowfang.clears = 1; p.medals.shadowfang = { cleared = true }; return 1`);
+  toHome(qa);
+  sf = `${L}.cells[${homeCell(qa, 'shadowfang')}]`;
+  qa.clickRegion(`${sf}.mode.halves[2]`, 'the Shadowfang Heroic half');
+  qa.advance(100); qa.unhover();
+  qa.check(plain(qa.lua1(`return ${sf}.info:GetText()`)).startsWith('Blood Moon') && qa.lua1(`return ${sf}.evo:IsShown()`) === true, `the Heroic face leads with Blood Moon and has the note (${plain(qa.lua1(`return ${sf}.info:GetText()`))})`);
+  qa.check(rectOf(qa, `${sf}.evo`).r <= rectOf(qa, sf).r - 8, 'and the note fits the row');
+  [kind, text] = goalOf(qa);
+  qa.check(kind === 'evolve' && /before Heroic runs: it needs level 12\.$/.test(text), `with every dungeon cleared the goal points at the Heroics (${text})`);
+  qa.clickRegion(`${sf}.mode.halves[1]`, 'the Shadowfang Normal half');
+  qa.unhover();
+
+  // --- Packleader Nandos: Arugal's staff, level 12 and gold, through the core.
+  qa.check(qa.lua1(`local p = PuzzlesPeonsDB.profile; local uid = PP_PROBE.give("wolf_master_nandos", 12); p.items.arugal_staff = 1; p.gold = 5000
+    local ok = PP_NS.Game.evolve(PuzzlesPeonsDB, uid); return ok and p.collection[uid].key == "packleader_nandos" and (p.items.arugal_staff or 0) == 0`) === true,
+    'Wolf Master Nandos evolves into Packleader Nandos with the staff');
+
+  // --- Arugal's floor: three enemies act in one move. No floating label ever covers an enemy name.
+  qa.lua1(`local p = PuzzlesPeonsDB.profile; p.collection[${lead}].level = 18
+    for _, k in ipairs({ "shadowfang", "curse", "veil", "phased" }) do p.tutorial[k] = true end
+    return 1`);
+  if (!qa.startDungeon('shadowfang')) return;
+  qa.lua1(`local run = PuzzlesPeonsDB.run
+    run.floor = 6; run.status = { buffs = {} }; run.hp = run.maxHp
+    PP_NS.Run.spawnFloor(run, PP_NS.RNG.new(906), {}, false)
+    for _, e in ipairs(run.enemies) do e.hp = e.maxHp end
+    PP_PROBE.forceIntent(1, "curse_of_the_worgen", 1); PP_PROBE.forceIntent(2, "shadow_port", 1); PP_PROBE.forceIntent(3, "veil_of_shadow", 1)
+    PP_NS.Screens.battle._sync(true)
+    return 1`);
+  qa.advance(400);
+  qa.check(qa.lua1('return #PuzzlesPeonsDB.run.enemies') === 3, 'three enemies on the floor');
+  const overNames = () => qa.lua1(`local S = ${BS}; local hits, n = {}, 0
+    local function rect(r)
+      local k = r:GetEffectiveScale() / UIParent:GetEffectiveScale()
+      local l, rr, b, t = r:GetLeft(), r:GetRight(), r:GetBottom(), r:GetTop()
+      if not (l and rr and b and t) then return nil end
+      return l * k, rr * k, b * k, t * k
+    end
+    local names = {}
+    for _, slot in ipairs(S.slots) do
+      if slot:IsVisible() and (slot.name:GetText() or "") ~= "" then
+        local l, r, b, t = rect(slot.name)
+        local w = slot.name:GetStringWidth() * slot.name:GetEffectiveScale() / UIParent:GetEffectiveScale()
+        if l then names[#names + 1] = { (l + r) / 2 - w / 2, (l + r) / 2 + w / 2, b, t, slot.name:GetText() } end
+      end
+    end
+    for _, f in ipairs({ S.fx:GetChildren() }) do
+      if f:IsVisible() and f.text and f:GetAlpha() > 0.05 then
+        n = n + 1
+        for _, fs in ipairs({ f.text, f.tag }) do
+          if fs:IsVisible() and (fs:GetText() or "") ~= "" then
+            local l, r, b, t = rect(fs)
+            for _, nm in ipairs(names) do
+              if l and l < nm[2] - 1 and r > nm[1] + 1 and b < nm[4] - 1 and t > nm[3] + 1 then hits[#hits + 1] = fs:GetText() .. " over " .. nm[5] end
+            end
+          end
+        end
+      end
+    end
+    return n .. "|" .. table.concat(hits, "; ")`);
+  const acted = () => ['convert', 'phase', 'veil'].map((k) => qa.coverage().pres[`enemyAction:${k}`] || 0).join(',');
+  const before = acted();
+  qa.drag(qa.plan({ weak: true }));
+  let sampled = 0, worst = '';
+  for (let t = 0; t < 12000 && qa.battleBusy(); t += 40) {
+    qa.advance(40);
+    const [n, hits] = overNames().split('|');
+    if (+n > 0) sampled++;
+    if (hits && !worst) worst = `${t} ms: ${hits}`;
+  }
+  qa.settle();
+  qa.check(sampled > 3, `floating labels were sampled while the turn played (${sampled} frames)`);
+  qa.check(!worst, `no floating label covers an enemy name (${worst || 'none'})`);
+  qa.note(`enemy actions presented (convert, phase, veil): ${before} -> ${acted()}`);
+  qa.hoverBattle();
+  abandonRun(qa);
+  qa.leaveResults('Continue');
+  qa.harvest('rev6');
 });
 
 // ---------------------------------------------------------------------------------------------------------------

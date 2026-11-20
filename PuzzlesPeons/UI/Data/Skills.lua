@@ -157,7 +157,10 @@ function D.skillLines(leaderFs, helperFs, preview, lines, leaderMax)
   end
   if preview.leaderText and preview.leaderText ~= "" then
     local suffix = D.affectsSuffix(preview.leader, preview.members)
-    leaderFs:SetText(Theme.Paint("gold", "Leader · ") .. preview.leaderText .. suffix)
+    local head = Theme.Paint("gold", "Leader · ") .. preview.leaderText
+    leaderFs:SetText(head .. suffix)
+    -- No room for "Affects: ..." in the lines the leader has: the skill itself first (the slots show who it reaches).
+    if suffix ~= "" and W.TextHeight(leaderFs) > (leaderMax or 3) * LINE then leaderFs:SetText(head) end
   else
     leaderFs:SetText(Theme.Paint("dim", "No leader skill. Put a creature in the leader slot."))
   end
