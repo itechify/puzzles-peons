@@ -144,6 +144,8 @@ local ICON_FALLBACK = {
   camp = "Interface\\Icons\\Spell_Fire_Fire",
   helper = "Interface\\Icons\\INV_Misc_GroupNeedMore",
 }
+Theme.ICON_FALLBACK = ICON_FALLBACK -- read by /pp check
+Theme.TEXTURE_FALLBACK = TEXTURE_FALLBACK
 
 -- Medal id ("cleared" | "swift" | "restricted") -> Theme.Icon key.
 Theme.MEDAL_ICON = { cleared = "medalCleared", swift = "medalSwift", restricted = "medalRestricted" }

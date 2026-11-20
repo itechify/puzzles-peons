@@ -216,6 +216,13 @@ local function texturePaths()
   for _, k in ipairs(sortedKeys(ids.textures)) do add("client", ids.textures[k]) end
   for _, k in ipairs(sortedKeys(ids.icons)) do add("icon", ids.icons[k]) end
   for _, t in ipairs(sortedKeys(ns.Orbs and ns.Orbs.info)) do add("orbIcon", ns.Orbs.info[t].icon) end
+  -- What the player actually sees: portraits of every creature and enemy, item icons, the shell's own icons.
+  for _, k in ipairs(sortedKeys(ns.Creatures)) do add("creatureIcon", ns.Creatures[k].icon) end
+  for _, k in ipairs(sortedKeys(ns.Enemies)) do add("enemyIcon", ns.Enemies[k].icon) end
+  for _, k in ipairs(sortedKeys(ns.Items)) do add("itemIcon", type(ns.Items[k]) == "table" and ns.Items[k].icon) end
+  local Theme = ns.Theme or {}
+  for _, k in ipairs(sortedKeys(Theme.ICON_FALLBACK)) do add("uiIcon", Theme.ICON_FALLBACK[k]) end
+  for _, k in ipairs(sortedKeys(Theme.TEXTURE_FALLBACK)) do add("uiTexture", Theme.TEXTURE_FALLBACK[k]) end
   return list
 end
 

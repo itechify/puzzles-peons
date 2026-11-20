@@ -9,7 +9,7 @@ with real drags and checks /reload, Esc mid-drag, rewards-once and combat hide. 
 - `bash scripts/test.sh`: lint plus Lua 5.1 unit tests.
 - `node --test tools/emulator/test/`: the emulator's own tests.
 - `node tools/qa/playthrough.mjs kobold elwynn 2`: a headless end-to-end run that prints the input-lock time per move.
-- `node tools/qa/scenarios.mjs [name ...]`: 11 scenarios through the real UI (all dungeons, actives, helper teams, the Team screen, interrupts, scales, /pp check). They fail on any Lua error or on an event type that was never presented.
+- `node tools/qa/scenarios.mjs [name ...]`: 13 scenarios through the real UI (incl. `contracts`, and `norev2` for graceful degradation) (all dungeons, actives, helper teams, the Team screen, interrupts, scales, /pp check). They fail on any Lua error or on an event type that was never presented.
 - `node tools/emulator/build.mjs && node tools/qa/shots.mjs _scratch/shots murloc`: headless screenshots.
 - `bash scripts/lua.sh tools/sim/sim.lua 100 200`: the balance table.
 - `python -I tools/check_paths.py`: every art path the addon uses must be in the client listfile (it needs the
@@ -36,6 +36,7 @@ with real drags and checks /reload, Esc mid-drag, rewards-once and combat hide. 
   Forever addon Curator uses the same PlayerModel calls (`SetDisplayInfo` in a pcall, `OnModelLoaded`, `HasAnimation`, camera setters).
 - Pacing: the input lock after a move is about 2 s at full (it was 4–5 s), 1.2 s reduced and 0.4 s minimal.
 - Team cards use icons, not 3D portraits (to keep CPU low).
-- In progress: wider QA coverage (Westfall, the Deadmines, actives, helper teams, Team-screen actions) plus `/pp check`,
-  and a critique of team choices and progression against the built game.
-- Next ideas: medals per dungeon (Cleared, Swift, Restricted) as replay goals, a team switcher, a 4th dungeon.
+- Revision 2 is done: recruitment contracts (after Westfall), camp XP, catch-up training, evolution at level 12, medals
+  (Cleared, Swift, Restricted), and a ×8 leader ATK cap. Save version 3.
+- Not done: dungeon cards don't yet show "expected clears" next to the per-encounter drop chance (Revision 2 item 1).
+- Next ideas: Heroic versions of the three dungeons (visible modifiers, guaranteed contract progress), a team switcher, a 4th dungeon.
