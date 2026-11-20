@@ -95,3 +95,7 @@ brand-new addon folder may not be picked up by `/reload`, and type `/pp`.
 ## Revision 4 (Heroic)
 - [ ] The Heroic medal icon (`Achievement_Dungeon_GloryoftheHero`) renders. "Normal" and "Heroic" fit their 41 px halves of the card switch.
 - [ ] "The Deadmines" fits beside the switch (it has about 5% headroom in the emulator). The Heroic colour is readable on the red card.
+
+## Revision 5 (Shadowfang Keep)
+- [ ] The worgen models (displays 729, 657, 11179) look right. The Keep's ghosts are HD humans whose ghostly look comes from a server aura,
+      so check whether they render as plain humans and, if so, prefer the banshee display (9534) for them.

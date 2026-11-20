@@ -318,3 +318,15 @@ Its theme is curses: a mechanic that turns your own resources against you, reada
 the Heal orbs on the board into Shadow orbs, and Archmage Arugal's *Shadow Port* makes him untargetable for one turn while his adds act.
 It adds 3–4 recruitable creatures (a worgen family leader, a ghost or banshee, a Shadowfang "dark" healer) that open new team ideas, plus
 medals and a Heroic version. Pacing follows the existing targets.
+
+## Revision 5 as built: Shadowfang Keep
+- Shadowfang Keep is the 4th dungeon, recommended at level 18, unlocked by a Deadmines victory, 6 floors. Rethilgore (elite) opens with Curse of the Worgen
+  (Heal orbs turn to Shadow). Baron Silverlaine casts Veil of Shadow (Heal-orb healing halved). Springvale binds and heals.
+  Nandos enrages. Archmage Arugal uses the curse, Void Bolt, Shadow Port (out of reach for one move, the move before his
+  biggest hit) and Thundershock.
+- New recruits: Shadowfang Moonwalker, Shadowfang Darksoul (Shadow to Heal, which undoes the curse), Tormented Spirit, and Wolf Master Nandos (★3 worgen leader).
+  The new leader condition `multiCombo` pays for 2+ separate combos of one attribute.
+- Medals: Swift is 14 turns. Restricted is "No Shadow creatures". Heroic is **Blood Moon** (every enemy enrages the first time it drops below 3/4 HP),
+  with HP ×1.25 and ATK ×1.15, because normal Shadowfang is already tuned against evolved leaders.
+- Balance at L18: an evolved leader plus helper wins 82–94% and an unevolved leader plus helper 26–66%. The dungeon expects an evolved leader,
+  and all three trophies exist by then. Master of the Pack was raised to ×2.5 / ×3.5 so the worgen team wins about 53% at L18 and 76% at L20.

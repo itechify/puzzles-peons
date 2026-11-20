@@ -204,7 +204,7 @@ ns.Leaders = {
     effects = { { kind = "moveTime", seconds = 1 }, { kind = "damageReduction", pct = 0.15 } } },
   master_of_the_pack = { name = "Master of the Pack",
     effects = { { kind = "stat", family = "worgen", hp = 1.3 },
-                { kind = "multiCombo", attr = "shadow", n = 2, family = "worgen", base = 2, atk = 3 } } },
+                { kind = "multiCombo", attr = "shadow", n = 2, family = "worgen", base = 2.5, atk = 3.5 } } },
 }
 
 -- Enemy actions. `action` is the rule; the rest are its numbers. `cd` = turns between the intent

@@ -476,7 +476,7 @@ statuses; there is no new event type and nothing above is renamed.
   the answer to the curse; Twilight Pact: Worgen HP x1.3, RCV x1.5, Heal x1.25), Tormented Spirit (2-star Undead,
   Frost/Shadow; Spectral Wail: delay 1 and cleanse; Chill of the Grave: +1 s, 15% less damage), Wolf Master Nandos (3-star
   Worgen, Nature/Shadow, floor-5 boss drop, 100% on the first clear; Call of the Pack: Worgen ATK x1.5 for 2 turns and 3
-  Shadow orbs; Master of the Pack: Worgen HP x1.3, Worgen ATK x2, x3 at 2+ Shadow combos). All four are contract targets.
+  Shadow orbs; Master of the Pack: Worgen HP x1.3, Worgen ATK x2.5, x3.5 at 2+ Shadow combos). All four are contract targets.
   The best obtainable lead/helper pairs stay at or under x8 (`tests/balance_test.lua`; Nandos plus Moonwalker reaches x6).
 - **Medals**: Cleared 200 g, Swift 14 turns 350 g (the pooled p25 of `sim.lua ... medals`, which for Shadowfang also pools
   evolved leaders), Restricted `noShadow` 350 g. Heroic: Blood Moon at 0.75, HP x1.25, ATK x1.15, x1.5 rewards, +2 contract,

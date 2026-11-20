@@ -277,17 +277,17 @@ T.test("multiCombo: separate combos of one attribute (cascades count); the worge
     local m = { key = memberKey, attr = c.attr, sub = c.sub, family = c.family }
     return Skills.staticMults(ns.Leaders[leader], m) * Skills.condAtkMult(ns.Leaders[leader], m, summary(list))
   end
-  -- Master of the Pack: Worgen ATK x2, x3 at 2+ Shadow combos
-  T.eq(x("master_of_the_pack", "shadowfang_darksoul", { { "shadow", 5 } }), 2, "one big combo is not two")
-  T.eq(x("master_of_the_pack", "shadowfang_darksoul", { { "shadow", 3 }, { "shadow", 3 } }), 3)
-  T.eq(x("master_of_the_pack", "wolf_master_nandos", { { "shadow", 3 }, { "shadow", 3 } }), 3, "a Nature worgen too")
+  -- Master of the Pack: Worgen ATK x2.5, x3.5 at 2+ Shadow combos (tuned up from x2/x3 by the sim)
+  T.eq(x("master_of_the_pack", "shadowfang_darksoul", { { "shadow", 5 } }), 2.5, "one big combo is not two")
+  T.eq(x("master_of_the_pack", "shadowfang_darksoul", { { "shadow", 3 }, { "shadow", 3 } }), 3.5)
+  T.eq(x("master_of_the_pack", "wolf_master_nandos", { { "shadow", 3 }, { "shadow", 3 } }), 3.5, "a Nature worgen too")
   T.eq(x("master_of_the_pack", "tormented_spirit", { { "shadow", 3 }, { "shadow", 3 } }), 1, "not a worgen")
   -- Moonlit Hunt: Shadow ATK x2 at 2+ Shadow combos, for any Shadow creature (main or sub)
   T.eq(x("moonlit_hunt", "forsaken_gravedigger", { { "shadow", 3 } }), 1)
   T.eq(x("moonlit_hunt", "forsaken_gravedigger", { { "shadow", 3 }, { "shadow", 4 } }), 2)
   T.eq(x("moonlit_hunt", "tormented_spirit", { { "shadow", 3 }, { "shadow", 4 } }), 2, "a Shadow sub counts")
   T.eq(x("moonlit_hunt", "murloc_oracle", { { "shadow", 3 }, { "shadow", 4 } }), 1)
-  T.eq(Describe.leaderEffects("master_of_the_pack"), "Worgen HP x1.3. Worgen ATK x2, x3 at 2+ separate Shadow combos.")
+  T.eq(Describe.leaderEffects("master_of_the_pack"), "Worgen HP x1.3. Worgen ATK x2.5, x3.5 at 2+ separate Shadow combos.")
   T.eq(Describe.leaderEffects("moonlit_hunt"), "Shadow ATK x2 at 2+ separate Shadow combos.")
   T.eq(Describe.leaderAffinity("master_of_the_pack"), { "Worgen" })
   local conds = Skills.conditions(ns.Leaders.master_of_the_pack, summary({ { "shadow", 3 }, { "shadow", 3 } }))
