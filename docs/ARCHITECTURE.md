@@ -200,3 +200,20 @@ passes and no RNG is drawn). `useActive`/`train`/`evolve`/`setTeamSlot` return `
   The measured input lock after a move is about 2 s at full, 1.2 s reduced and 0.4 s minimal (`tools/qa/playthrough.mjs`).
 - A mouse-down on the board during presentation fast-forwards it and starts the drag. Per-frame loops are pcall-guarded.
 - `Combat.intentDamage(run, intent)` is the mitigated damage an attack intent would deal now, used for lethal warnings.
+
+## Revision 2 contract (contracts, camp XP, medals)
+Core (pure, in `Core/Game.lua` / `Core/Progression.lua` / `Core/Describe.lua`; data in `Content/Dungeons.lua`):
+- `profile.contract = nil | { key = creatureKey, progress = n, need = 3|5 }`, plus `profile.medals = { [dungeonKey] = { cleared = true, swift = true, restricted = true } }`.
+- `Game.contractsUnlocked(db)` → bool (after the first Westfall clear).
+- `Game.contractOptions(db)` → list of `{ key, name, need, owned = bool, skill = n, skillCap = n, rarity }`, sorted by rarity then name.
+- `Game.setContract(db, key)` → `true` or `false, reason`. Switching target keeps no progress, and the UI must confirm it.
+- `Game.dungeonMedals(db, dungeonKey)` → list of `{ id = "cleared"|"swift"|"restricted", name, desc, gold, earned = bool }`.
+  The desc for Swift is "Win in N turns or fewer", and for Restricted it is the rule text.
+- `rewards` (`db.lastResult`) gains:
+  - `contract = { key, progress, need, completed = bool, recruit = <recruit entry>|nil }`, present when a contract advanced.
+  - `camp = { xp = n, count = n, levelUps = { {uid, key, from, level} } }`.
+  - `medals = { {id, name, gold, dungeon} }`, newly earned only.
+- `Describe.contractLine(contract)` gives "Murloc Tidehunter: 2 / 3 victories". `Describe.evolveNeeds(key)` reflects level 12.
+UI (shell): a Home contract panel (current target and progress, a "Choose contract" picker with owned and skill info, a locked state
+explaining "Clear Westfall to unlock contracts"), three medal icons per dungeon card with tooltips, and Results lines for contract progress,
+camp XP and new medals. There is also a one-time helper hint when the collection reaches 5 creatures (`profile.tutorial.helperHint`; UI-owned flag).
