@@ -128,6 +128,8 @@ Each event is a table with `type`:
   `:IsDragging()`, `:FinishAnimations()`. `OnUpdate` runs only while dragging or animating.
 - Screens: `ns.Screens[name] = { create(parent) -> frame, show(frame, ...), hide(frame) }`. `ns.UI.Show(name, ...)` switches.
   Screens: `home`, `starter`, `team`, `dungeons`, `battle`, `results`, `settings`.
+- Window geometry: `MainFrame` exposes `frame.content`, 400 × 660 px (unscaled). The battle screen lays out top to bottom: a
+  scene of about 250 px (enemies), a team strip of about 74 px, a team HP bar of about 18 px, and the board at 6 × 5 cells of 64 px = 384 × 320.
 - The window is `PuzzlesPeonsFrame` (in `UISpecialFrames`). It is movable by its title bar, scaled with a corner grip (0.7–1.4),
   and its position and scale are saved.
 
