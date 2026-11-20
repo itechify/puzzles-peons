@@ -29,8 +29,12 @@ with real drags and checks /reload, Esc mid-drag, rewards-once and combat hide. 
 - **RNG:** Park–Miller, giving identical results on Lua 5.1 doubles and 5.3 integers. Its state is saved in the run.
 
 ## Known issues / next
-- The input lock after a move has a median of 4–5 s, which is too slow. Target: ≤ 2.5 s at full animation, plus a click to fast-forward.
-- Design Revision 1 (dual leader, leaders that ask something of the board, pity, no dead picks) is being applied.
-- Critiques are in progress: drag feel (Sol), combat clarity and UI polish (Sonnet), fit alongside WoW (Fable 5.1).
-- In the emulator, creature models are placeholders. Real models, animations and sounds are unverified (docs/CLIENT_CHECKS.md).
-- Next ideas: medals per dungeon (replay goals), a team switcher, more dungeons once the loop feels great.
+- **Unverified in the real client:** drag feel, models, animations, sounds, TGA rendering and CPU. The first session should
+  follow `docs/CLIENT_CHECKS.md`, "First five minutes", and `/pp check`.
+  Offline evidence: our TGAs match the format of 2,758 working TGAs in installed addons (type 2, 32 bpp, 8-bit alpha). The installed
+  Forever addon Curator uses the same PlayerModel calls (`SetDisplayInfo` in a pcall, `OnModelLoaded`, `HasAnimation`, camera setters).
+- Pacing: the input lock after a move is about 2 s at full (it was 4–5 s), 1.2 s reduced and 0.4 s minimal.
+- Team cards use icons, not 3D portraits (to keep CPU low).
+- In progress: wider QA coverage (Westfall, the Deadmines, actives, helper teams, Team-screen actions) plus `/pp check`,
+  and a critique of team choices and progression against the built game.
+- Next ideas: medals per dungeon (Cleared, Swift, Restricted) as replay goals, a team switcher, a 4th dungeon.
