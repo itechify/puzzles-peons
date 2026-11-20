@@ -141,6 +141,21 @@ function Skills.condAtkMult(defs, member, summary)
   return mult, fired
 end
 
+-- The stacked leader and helper ATK multiplier never exceeds this. Contracts (Revision 2) let one save
+-- own every creature line, so some lead/helper pairs would stack past it (Work Complete x4 with
+-- You No Take Candle x2.5 on a Fire Peon reaches x10); the cap keeps the x6-8 design target.
+Skills.LEADER_ATK_CAP = 8
+
+-- A member's leader ATK multiplier for a turn: static x conditional, capped at LEADER_ATK_CAP.
+-- Returns mult, condMult (uncapped conditional part), fired (a condition was met).
+function Skills.leaderAtk(defs, member, summary)
+  local staticAtk = Skills.staticMults(defs, member)
+  local condAtk, fired = Skills.condAtkMult(defs, member, summary)
+  local m = staticAtk * condAtk
+  if m > Skills.LEADER_ATK_CAP then m = Skills.LEADER_ATK_CAP end
+  return m, condAtk, fired
+end
+
 -- Which leader conditions does this summary meet? List of { def, effect, met } for the UI
 -- ("Frost + Nature: x2.5"). Pure.
 function Skills.conditions(defs, summary)

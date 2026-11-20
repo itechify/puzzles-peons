@@ -69,12 +69,12 @@ function Combat.planAttacks(run, summary)
   for slot = 1, #run.team do
     local m = run.team[slot]
     if m and (m.bound or 0) <= 0 then
-      local staticAtk = Skills.staticMults(def, m)
-      local condAtk, fired = Skills.condAtkMult(def, m, summary)
+      local leaderAtk, condAtk, fired = Skills.leaderAtk(def, m, summary)
       local buff = Skills.buffMult(run, m)
-      local mult = comboMult * staticAtk * condAtk * buff
-      -- What multiplied this attack, for the UI ("x1.75 combo, Leader x2"). leader = all leader/helper multipliers.
-      local breakdown = { combo = comboMult, leader = staticAtk * condAtk, cond = condAtk, buff = buff, fired = fired }
+      local mult = comboMult * leaderAtk * buff
+      -- What multiplied this attack, for the UI ("x1.75 combo, Leader x2"). leader = all leader/helper
+      -- multipliers together (after Skills.LEADER_ATK_CAP).
+      local breakdown = { combo = comboMult, leader = leaderAtk, cond = condAtk, buff = buff, fired = fired }
       local f, mass = attrFactor(summary, m.attr)
       if f > 0 then
         plan[#plan + 1] = { slot = slot, attr = m.attr, raw = m.atk * f * mult, mass = mass, sub = false,

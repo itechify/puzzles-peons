@@ -251,3 +251,5 @@ cost about 6,000 gold (≈30 Westfall clears). Targeted drops could take 12–16
    Helper: its leader skill also applies". Each leader and helper skill names the members it affects.
 
 Next milestone (not now): Heroic versions of the three dungeons, with visible tactical modifiers and guaranteed contract progress.
+
+- **Leader ATK cap ×8** (`Skills.LEADER_ATK_CAP`). With contracts a save can own every leader line; a few leader×helper pairs reached ×8.75–×10. The breakdown reports the capped value.

@@ -75,7 +75,7 @@ ns.Actives = {
 
   -- Recruitables
   mine_gems = { name = "Mine Gems", cd = 5, icon = I .. "INV_Misc_Gem_Ruby_01",
-    effects = { { kind = "convert", from = "blight", to = "fire" } } },
+    effects = { { kind = "convert", from = "blight", to = "fire" }, { kind = "spawn", type = "fire", n = 3 } } },
   howl = { name = "Howl", cd = 6, icon = I .. "Ability_Hunter_Pet_Wolf",
     effects = { { kind = "buff", family = "beast", atkMult = 1.5, turns = 2 } } },
   thick_hide = { name = "Thick Hide", cd = 7, icon = I .. "Ability_Hunter_Pet_Bear",
@@ -170,7 +170,7 @@ ns.Leaders = {
   torch_the_fields = { name = "Torch the Fields",
     effects = { { kind = "stat", attr = "fire", atk = 1.5 }, { kind = "stat", attr = "shadow", atk = 1.5 } } },
   elemental_fury = { name = "Elemental Fury",
-    effects = { { kind = "attrsAll", attrs = { "fire", "frost", "nature" }, family = "elemental", atk = 3 } } },
+    effects = { { kind = "attrsAll", attrs = { "fire", "frost", "nature" }, family = "elemental", base = 1.5, atk = 3.5 } } },
   rising_tide = { name = "Rising Tide",
     effects = { { kind = "combos", n = 4, forAttr = "frost", atk = 2 }, { kind = "stat", rcv = 1.2 } } },
   bedrock = { name = "Bedrock",

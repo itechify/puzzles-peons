@@ -131,7 +131,8 @@ turn), and finally `defeat`, or `floorClear` + (`floorStart` + preemptives | `vi
 - `{type="victory", result="victory", rewards=...}` · `{type="defeat", result="defeat"|"abandoned", rewards=...}`. `rewards` (also stored as
   `db.lastResult`) = `{result, runId, dungeon, floor, floors, turns, hp, maxHp, xp, gold, firstClear, levelUps={ {uid,key,from,level} },
   recruits={ {uid,key,duplicate,skill,gold?} }, items={keys}, unlocked=dungeonKey|nil, lostDrops={keys}|nil, corrupt=true|nil}`.
-- `{type="levelUp", uid=, key=, level=, from=, cost=?}` (`cost` when from Training) · `{type="recruit", uid=, key=, duplicate=bool, skill=n, gold=?, cdFrom=?, cdTo=?, starter=true|nil}`:
+- `{type="levelUp", uid=, key=, level=, from=, cost=?, catchUp=true|nil}` (`cost` when from Training; `catchUp` when the
+  Revision 2 catch-up price applied) · `{type="recruit", uid=, key=, duplicate=bool, skill=n, gold=?, cdFrom=?, cdTo=?, starter=true|nil}`:
   a duplicate below its skill cap raises the skill level and carries the active's base cooldown and its new one (`cdFrom`, `cdTo`;
   `Describe.recruit` renders "Skill Lv 2: cd 5->3"). At the cap (`Progression.skillCap`) it becomes `gold` (50 × rarity) instead.
   `rewards.recap = { bestCombo, totalDamage, bestHit, lowestHp, mvp={slot,key,uid,damage}, lastHit={enemy=name, text, key=actionKey, hits=n, amount, floor, boss} }`
@@ -151,6 +152,9 @@ Revision 1 additions (all optional fields, so a presenter written for the old lo
   skill, maxed, enemies, floors}`, best first) and `Describe.dropsLine(list)`; `Describe.dropChance(e, run?)`,
   `Describe.skillLevel(key, skill)`, `Describe.recruit(r)`, `Describe.evolveNeeds(key)`; `Skills.conditions(defs, summary)`
   says which leader conditions a turn met.
+- Revision 2 (optional fields again, no new event types): a `recruit` event with `contract=true` follows `victory` when a
+  contract completed (its fields mirror `rewards.contract.recruit`). Camp XP level-ups and medals are not events; they are
+  only in `rewards.camp` / `rewards.medals`.
 - Save v2 (`Save.MIGRATIONS[2]`): adds `profile.pity`, and a v1 run in progress re-snapshots each member's creature fields
   (reworked actives, the Tunneler's attribute), flags its slot-5 helper, gains `pity`/`misses`, and its spawned enemies stop
   recruiting retired creatures (the Skeleton).
@@ -202,18 +206,45 @@ passes and no RNG is drawn). `useActive`/`train`/`evolve`/`setTeamSlot` return `
 - `Combat.intentDamage(run, intent)` is the mitigated damage an attack intent would deal now, used for lethal warnings.
 
 ## Revision 2 contract (contracts, camp XP, medals)
-Core (pure, in `Core/Game.lua` / `Core/Progression.lua` / `Core/Describe.lua`; data in `Content/Dungeons.lua`):
+Core (pure, in `Core/Game.lua` / `Core/Progression.lua` / `Core/Describe.lua`; data in `Content/Dungeons.lua`). As implemented:
 - `profile.contract = nil | { key = creatureKey, progress = n, need = 3|5 }`, plus `profile.medals = { [dungeonKey] = { cleared = true, swift = true, restricted = true } }`.
-- `Game.contractsUnlocked(db)` → bool (after the first Westfall clear).
+  `Profile.repair` keeps an unknown (newer build's) contract key but never advances it.
+- `Game.contractsUnlocked(db)` → bool (`profile.dungeons.westfall.clears >= 1`).
 - `Game.contractOptions(db)` → list of `{ key, name, need, owned = bool, skill = n, skillCap = n, rarity }`, sorted by rarity then name.
-- `Game.setContract(db, key)` → `true` or `false, reason`. Switching target keeps no progress, and the UI must confirm it.
-- `Game.dungeonMedals(db, dungeonKey)` → list of `{ id = "cleared"|"swift"|"restricted", name, desc, gold, earned = bool }`.
-  The desc for Swift is "Win in N turns or fewer", and for Restricted it is the rule text.
+  Every creature that is not an evolved form and not retired (`Progression.contractable`), starter-only creatures included.
+  `owned`/`skill` describe the owned creature line (an evolved form counts); `need` is `Progression.contractNeed(key)` (5 for ★3, else 3).
+- `Game.setContract(db, key)` → `true` or `false, reason` (`"locked"`, `"unknown"`, `"notContractable"`). Picking the current
+  target again keeps its progress; switching starts at 0, and the UI must confirm it.
+- `Game.dungeonMedals(db, dungeonKey)` → list of `{ id = "cleared"|"swift"|"restricted", name, desc, gold, earned = bool }` in
+  `ns.MedalOrder`. `desc` comes from `Describe.medalDesc(dungeonKey, id)`: "Win the dungeon", "Win in N turns or fewer", or the rule text.
+- `Game.trainCost(db, uid)` → `cost, catchUp` (nil at the cap or for an unknown uid). **Use this for the Train button**: the one-argument
+  `Progression.trainCost(level)` still works but always returns the normal price. Catch-up: below `Progression.highestLevel(profile) - 2`
+  the price is `10 + 5 × level` (`Progression.trainCost(level, highest)`, `Progression.trainCostFor(profile, entry)`). Training keeps the XP
+  already earned toward the next level (cleared only on reaching the cap).
+- Evolution: `Progression.evolveLevel(key)` (12, `Progression.EVOLVE_LEVEL`, or the cap if lower; nil when the creature does not evolve).
+  `canEvolve` still returns the reason code `"notMaxLevel"` for a low level (the UI should word it as "level 12").
+  `Describe.evolveNeeds(key)` → "Needs: level 12 + Foe Reaper Core", "600 gold". The evolved form keeps level, XP and skill.
 - `rewards` (`db.lastResult`) gains:
-  - `contract = { key, progress, need, completed = bool, recruit = <recruit entry>|nil }`, present when a contract advanced.
-  - `camp = { xp = n, count = n, levelUps = { {uid, key, from, level} } }`.
-  - `medals = { {id, name, gold, dungeon} }`, newly earned only.
-- `Describe.contractLine(contract)` gives "Murloc Tidehunter: 2 / 3 victories". `Describe.evolveNeeds(key)` reflects level 12.
+  - `contract = { key, progress, need, gained, completed = bool, recruit = <recruit entry>|nil }`, present when a contract advanced
+    (victories only). `gained` = 1 for the victory + 1 per new medal; progress past `need` is dropped. On completion the creature joins
+    through `Profile.recruit` (new, duplicate skill level, or gold at the skill cap), `profile.contract` becomes nil, and the recruit is
+    *not* repeated in `rewards.recruits`.
+  - `camp = { xp = n, count = n, levelUps = { {uid, key, from, level} } }`, always present. `xp = floor(rewards.xp × 0.3)` (victory or
+    defeat, the same XP the team got); `count` = owned creatures off the run's team (by `run.team` uids) below their cap. Creatures
+    recruited by this run join after camp XP.
+  - `medals = { {id, name, gold, dungeon} }`, newly earned only (empty on defeat). Medal gold is added to `profile.gold` but **not**
+    included in `rewards.gold`.
+- Medals are judged in the commit by `Progression.medalsMet(dungeonKey, run)` from `run.team` (the start-of-run snapshot, helper
+  included, empty slots absent) and `run.turn`. Content: `ns.Dungeons[key].medals = { cleared = {gold}, swift = {turns, gold},
+  restricted = {rule, text, gold} }`, rule ids in `Progression.RESTRICTIONS`: `noFire` (no member with Fire as main or sub attribute),
+  `oneFamily`, `noHealers` (no member whose active has a `heal`/`healPct` effect). Swift N: Elwynn 10, Westfall 10, the Deadmines 13
+  (`bash scripts/lua.sh tools/sim/sim.lua 40 160 medals`, pooled 25th percentile at the recommended level).
+- Contract progress, medals and camp XP are all granted inside `finishRun`, after the `profile.claimed[run.id]` guard.
+- `Describe.contractLine(contract)` gives "Murloc Tidehunter: 2 / 3 victories".
+- Leader cap: `Skills.LEADER_ATK_CAP = 8` clamps the stacked leader × helper ATK multiplier (`Skills.leaderAtk`; `attack.breakdown.leader`
+  is the capped value). Contracts make every creature line ownable by one save, and a few pairs would otherwise stack to ×8.75–×10.
+- Save v3 (`Save.MIGRATIONS[3]`): adds `profile.medals = {}` (no retroactive medals or gold: a dungeon cleared before v3 earns Cleared
+  on its next win); a run in progress is unchanged.
 UI (shell): a Home contract panel (current target and progress, a "Choose contract" picker with owned and skill info, a locked state
 explaining "Clear Westfall to unlock contracts"), three medal icons per dungeon card with tooltips, and Results lines for contract progress,
 camp XP and new medals. There is also a one-time helper hint when the collection reaches 5 creatures (`profile.tutorial.helperHint`; UI-owned flag).

@@ -5,10 +5,20 @@ local ADDON, ns = ...
 -- `scale` multiplies HP and ATK of pool enemies and adds.
 -- rewards: floorXp/floorGold per cleared floor, bossXp/bossGold for the final boss (victory only),
 -- firstClearXp/firstClearGold on the first victory, trophy = item key granted on the first victory only.
+-- medals (Revision 2): each pays `gold` once and 1 contract progress, judged when a run is won:
+--   cleared    = win the dungeon
+--   swift      = win in `turns` moves or fewer (about the 25th percentile of the balance sim's bot
+--                turns at the dungeon's recommended level: tools/sim/sim.lua ... medals)
+--   restricted = win under `rule` (a Progression.RESTRICTIONS id), described by `text`. The rule is
+--                checked against the run's team snapshot: every member counts, the helper included.
 
 local I = "Interface\\Icons\\"
 
 ns.DungeonOrder = { "elwynn", "westfall", "deadmines" }
+
+-- Medal ids in display order, and their names.
+ns.MedalOrder = { "cleared", "swift", "restricted" }
+ns.MedalNames = { cleared = "Cleared", swift = "Swift", restricted = "Restricted" }
 
 ns.Dungeons = {
   elwynn = {
@@ -23,6 +33,11 @@ ns.Dungeons = {
     unlock = "westfall",
     rewards = { floorXp = 40, bossXp = 60, firstClearXp = 120, floorGold = 15, bossGold = 40, firstClearGold = 150,
                 trophy = "hogger_paw" },
+    medals = {
+      cleared = { gold = 50 },
+      swift = { turns = 10, gold = 75 },
+      restricted = { rule = "noFire", text = "No Fire creatures (main or sub attribute, helper included)", gold = 75 },
+    },
     art = { background = "elwynn", icon = I .. "INV_Misc_Head_Gnoll_01" },
     tutorial = {
       -- An obvious first move: drag the Heal orb at row 3, column 1 straight up to the top row.
@@ -58,6 +73,11 @@ ns.Dungeons = {
     unlock = "deadmines",
     rewards = { floorXp = 70, bossXp = 120, firstClearXp = 250, floorGold = 25, bossGold = 80, firstClearGold = 300,
                 trophy = "foe_reaper_core" },
+    medals = {
+      cleared = { gold = 100 },
+      swift = { turns = 10, gold = 150 },
+      restricted = { rule = "oneFamily", text = "One family only (helper included)", gold = 150 },
+    },
     art = { background = "westfall", icon = I .. "INV_Misc_Gear_01" },
   },
   deadmines = {
@@ -74,6 +94,11 @@ ns.Dungeons = {
     unlock = nil,
     rewards = { floorXp = 110, bossXp = 200, firstClearXp = 400, floorGold = 40, bossGold = 150, firstClearGold = 500,
                 trophy = "vancleef_bandana" },
+    medals = {
+      cleared = { gold = 150 },
+      swift = { turns = 13, gold = 250 },
+      restricted = { rule = "noHealers", text = "No healers: no creature whose active heals (helper included)", gold = 250 },
+    },
     art = { background = "deadmines", icon = I .. "INV_Misc_Bandana_03" },
   },
 }

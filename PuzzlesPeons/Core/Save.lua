@@ -6,7 +6,7 @@ local ADDON, ns = ...
 local Save = {}
 ns.Save = Save
 
-Save.CURRENT = 2
+Save.CURRENT = 3
 
 Save.DEFAULT_SETTINGS = {
   sound = true,
@@ -79,6 +79,18 @@ Save.MIGRATIONS = {
         e.recruit, e.dropRate, e.chance = nil, nil, nil
       end
     end
+  end,
+
+  [3] = function(db)
+    -- v2 -> v3 (Revision 2): contracts and medals in the profile. No medal is granted here: medals
+    -- (and their gold) are only ever granted inside a run's guarded commit, so a dungeon cleared
+    -- before v3 earns its Cleared medal on its next victory. A run in progress needs nothing new:
+    -- medals are judged from its existing team snapshot and turn count, camp XP from its team uids,
+    -- and the reworked Elemental Fury / Mine Gems are read from content by key at call time.
+    local p = db.profile
+    if type(p) ~= "table" then return end
+    if type(p.medals) ~= "table" then p.medals = {} end
+    if p.contract ~= nil and type(p.contract) ~= "table" then p.contract = nil end
   end,
 }
 

@@ -1,10 +1,16 @@
 -- Balance simulator: plays dungeons headlessly through the real Game.* commit path with a greedy bot.
 -- Usage: bash scripts/lua.sh tools/sim/sim.lua [runs] [samples] [filter]
 -- Configurations: each starter squad alone (4 creatures) and with a recruited slot-5 helper
--- ("+helper"), whose leader skill applies alongside the leader's (Revision 1).
+-- ("+helper"), whose leader skill applies alongside the leader's (Revision 1), plus recruited
+-- rosters ("elemental": Fire Elemental lead, Harvest Golem, Water Elemental, Riverpaw Mystic,
+-- Earth Elemental helper; the progression critique's team).
 --   runs     runs per configuration (default 40)
 --   samples  random drag paths tried per turn (default 160)
---   filter   only configurations whose label contains this text (e.g. "westfall")
+--   filter   only configurations whose label contains this text (e.g. "westfall"), or "medals":
+--            the Swift medal table (turn percentiles of every squad at each dungeon's recommended
+--            level, pooled; Revision 2 picks Swift N at about the pooled 25th percentile)
+-- Columns: win%, mean turns of a win, p25/p50 turns of wins, mean turns per normal floor,
+-- mini-boss and boss floor, mean HP left on a win, and the floors where losses happened.
 -- Same seeds every invocation, so tables are comparable between tuning passes.
 local root = (arg and arg[0] or ""):gsub("[/\\]?tools[/\\]sim[/\\]sim%.lua$", "")
 if root == "" then root = "." end
@@ -129,6 +135,9 @@ local function useActives(db)
     local m = run.team[slot]
     if ns.Skills.canUse(run, slot) then
       local def = ns.Actives[m.active]
+      -- Does it also create orbs of the colour it converts Blight into (Mine Gems)? Not Heal (Haul).
+      local spawns = {}
+      for _, e in ipairs(def.effects) do if e.kind == "spawn" and e.type ~= "heal" then spawns[e.type] = true end end
       local frac = run.hp / run.maxHp
       local incoming = incomingThisTurn(run)
       local use = true
@@ -143,9 +152,13 @@ local function useActives(db)
           local from = type(e.from) == "table" and e.from or { e.from }
           local n = 0
           for _, t in ipairs(from) do n = n + (counts[t] or 0) end
-          if e.from == "heal" or e.to ~= "heal" then use = use and n >= 3 end
-          if e.from == "heal" then use = use and frac > 0.6 end
-          if e.from == "blight" then use = use and (n >= 2 or frac < 0.6) end
+          -- Blight -> X that also creates X orbs (Mine Gems) is always worth it; the gates below wait
+          -- for enough orbs to convert.
+          if not (e.from == "blight" and spawns[e.to]) then
+            if e.from == "heal" or e.to ~= "heal" then use = use and n >= 3 end
+            if e.from == "heal" then use = use and frac > 0.6 end
+            if e.from == "blight" then use = use and (n >= 2 or frac < 0.6) end
+          end
         elseif e.kind == "reroll" then use = use and true
         elseif e.kind == "buff" then use = use and Combat.alive(run) > 0
         end
@@ -157,11 +170,15 @@ end
 
 ------------------------------------------------------------------------ runner
 
-local function setupDb(starter, level, dungeonKey, helper)
+local function setupDb(starter, level, dungeonKey, helper, roster)
   local db = Game.init(nil)
   Game.chooseStarter(db, starter)
   db.profile.tutorial.drag = true
-  if helper then
+  if roster then
+    local p = db.profile
+    p.collection, p.teams[1], p.nextUid = {}, {}, 1
+    for i, key in ipairs(roster) do p.teams[1][i] = ns.Profile.addCreature(p, key, 0) end
+  elseif helper then
     local uid = ns.Profile.addCreature(db.profile, helper, 0)
     db.profile.teams[1][5] = uid
   end
@@ -185,35 +202,71 @@ local HELPERS = {
   deadmines = { murloc = "water_elemental", kobold = "kobold_miner", peon = "kobold_miner" },
 }
 
+local ROSTERS = {
+  elemental = { "fire_elemental", "harvest_golem", "water_elemental", "riverpaw_mystic", "earth_elemental" },
+}
+
 local CONFIGS = {}
-for _, starter in ipairs({ "murloc", "kobold", "peon" }) do
-  for _, c in ipairs({
-    { "elwynn", 1 }, { "elwynn", 3 },
-    { "westfall", 4 }, { "westfall", 6 }, { "westfall", 8 },
-    { "deadmines", 9 }, { "deadmines", 12 }, { "deadmines", 14 },
-  }) do
-    CONFIGS[#CONFIGS + 1] = { starter = starter, dungeon = c[1], level = c[2] }
+local MEDALS = FILTER == "medals"
+if MEDALS then
+  -- Each dungeon at its recommended level: every squad alone and with its helper (Elwynn: alone).
+  for _, d in ipairs(ns.DungeonOrder) do
+    local level = ns.Dungeons[d].recommended
+    for _, starter in ipairs({ "murloc", "kobold", "peon" }) do
+      CONFIGS[#CONFIGS + 1] = { starter = starter, dungeon = d, level = level }
+      if HELPERS[d] then
+        CONFIGS[#CONFIGS + 1] = { starter = starter, dungeon = d, level = level, helper = HELPERS[d][starter] }
+      end
+    end
   end
-  for _, c in ipairs({ { "westfall", 6 }, { "deadmines", 12 } }) do
-    CONFIGS[#CONFIGS + 1] = { starter = starter, dungeon = c[1], level = c[2], helper = HELPERS[c[1]][starter] }
+  FILTER = nil
+else
+  for _, starter in ipairs({ "murloc", "kobold", "peon" }) do
+    for _, c in ipairs({
+      { "elwynn", 1 }, { "elwynn", 3 },
+      { "westfall", 4 }, { "westfall", 6 }, { "westfall", 7 }, { "westfall", 8 },
+      { "deadmines", 9 }, { "deadmines", 12 }, { "deadmines", 14 },
+    }) do
+      CONFIGS[#CONFIGS + 1] = { starter = starter, dungeon = c[1], level = c[2] }
+    end
+    for _, c in ipairs({ { "westfall", 6 }, { "deadmines", 12 } }) do
+      CONFIGS[#CONFIGS + 1] = { starter = starter, dungeon = c[1], level = c[2], helper = HELPERS[c[1]][starter] }
+    end
+  end
+  for _, name in ipairs({ "elemental" }) do
+    for _, c in ipairs({ { "westfall", 6 }, { "deadmines", 12 } }) do
+      CONFIGS[#CONFIGS + 1] = { starter = "peon", roster = ROSTERS[name], name = name, dungeon = c[1], level = c[2] }
+    end
   end
 end
 
+-- The p-th percentile (0..1) of a list of numbers (nearest rank). nil when empty.
+local function percentile(list, p)
+  if #list == 0 then return nil end
+  local s = {}
+  for i, v in ipairs(list) do s[i] = v end
+  table.sort(s)
+  local k = math.max(1, math.min(#s, math.ceil(p * #s)))
+  return s[k]
+end
+local pooled = {} -- [dungeon] = turns of every win (medals mode)
+
 print(string.format("runs=%d samples=%d", RUNS, SAMPLES))
-print(pad("config", 31) .. pad("win%", 7) .. pad("turns", 7) .. pad("floor", 7) .. pad("mini", 7) .. pad("boss", 7)
-  .. pad("hpLeft", 8) .. pad("diedOn", 10))
+print(pad("config", 31) .. pad("win%", 7) .. pad("turns", 7) .. pad("p25", 6) .. pad("p50", 6) .. pad("floor", 7)
+  .. pad("mini", 7) .. pad("boss", 7) .. pad("hpLeft", 8) .. pad("diedOn", 10))
 for _, cfg in ipairs(CONFIGS) do
-  local label = cfg.starter .. (cfg.helper and "+helper" or "") .. " " .. cfg.dungeon .. " L" .. cfg.level
+  local label = (cfg.name or cfg.starter) .. (cfg.helper and "+helper" or "") .. " " .. cfg.dungeon .. " L" .. cfg.level
   if not FILTER or label:find(FILTER, 1, true) then
     local wins, turnSum, normalTurns, normalN, bossTurns, bossN, hpSum = 0, 0, 0, 0, 0, 0, 0
     local miniTurns, miniN = 0, 0
     local died = {}
+    local winTurns = {}
     local nFloors = #ns.Dungeons[cfg.dungeon].floors
     local bossFloors = {}
     for f, spec in ipairs(ns.Dungeons[cfg.dungeon].floors) do if spec.boss then bossFloors[f] = true end end
     for k = 1, RUNS do
       local seed = 1000 + k * 7919
-      local db = setupDb(cfg.starter, cfg.level, cfg.dungeon, cfg.helper)
+      local db = setupDb(cfg.starter, cfg.level, cfg.dungeon, cfg.helper, cfg.roster)
       Game.startRun(db, cfg.dungeon, seed)
       local bot = RNG.new(seed * 7 + 3)
       local turns, floorStart, guard = 0, 0, 0
@@ -240,6 +293,9 @@ for _, cfg in ipairs(CONFIGS) do
       if res and res.result == "victory" then
         wins = wins + 1
         turnSum = turnSum + turns
+        winTurns[#winTurns + 1] = turns
+        pooled[cfg.dungeon] = pooled[cfg.dungeon] or {}
+        table.insert(pooled[cfg.dungeon], turns)
         hpSum = hpSum + res.hp / res.maxHp
       else
         local f = res and res.floor or 0
@@ -250,10 +306,24 @@ for _, cfg in ipairs(CONFIGS) do
     for f = 1, nFloors do if died[f] then diedTxt[#diedTxt + 1] = "F" .. f .. ":" .. died[f] end end
     print(pad(label, 31) .. pad(string.format("%d", math.floor(wins / RUNS * 100 + 0.5)), 7)
       .. pad(wins > 0 and f1(turnSum / wins) or "-", 7)
+      .. pad(wins > 0 and string.format("%d", percentile(winTurns, 0.25)) or "-", 6)
+      .. pad(wins > 0 and string.format("%d", percentile(winTurns, 0.5)) or "-", 6)
       .. pad(normalN > 0 and f1(normalTurns / normalN) or "-", 7)
       .. pad(miniN > 0 and f1(miniTurns / miniN) or "-", 7)
       .. pad(bossN > 0 and f1(bossTurns / bossN) or "-", 7)
       .. pad(wins > 0 and (string.format("%d", math.floor(hpSum / wins * 100 + 0.5)) .. "%") or "-", 8)
       .. table.concat(diedTxt, " "))
+  end
+end
+
+if MEDALS then
+  print("")
+  print("Swift medal: pooled turns of every win above (p25 is the suggested N; Content/Dungeons.lua medals.swift.turns)")
+  for _, d in ipairs(ns.DungeonOrder) do
+    local list = pooled[d] or {}
+    local cur = ns.Dungeons[d].medals and ns.Dungeons[d].medals.swift
+    print(string.format("%-10s wins=%-4d p10=%-4s p25=%-4s p50=%-4s current N=%s", d, #list,
+      tostring(percentile(list, 0.1)), tostring(percentile(list, 0.25)), tostring(percentile(list, 0.5)),
+      cur and string.format("%d", cur.turns) or "-"))
   end
 end

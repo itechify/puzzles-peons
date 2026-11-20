@@ -298,13 +298,13 @@ function Describe.recruit(r)
   return "Skill Lv " .. fmtInt(r.skill or 0)
 end
 
--- Evolution card text: "Needs: max level + Hogger's Trophy Paw", or nil when the creature does
+-- Evolution card text: "Needs: level 12 + Hogger's Trophy Paw", or nil when the creature does
 -- not evolve. Second return: the gold cost ("500 gold"), or nil when free.
 function Describe.evolveNeeds(key)
   local c = ns.Creatures[key]
   if not c or not c.evolvesTo then return nil end
   local item = c.evolveItem and ns.Items and ns.Items[c.evolveItem]
-  local text = "Needs: max level" .. (item and (" + " .. item.name) or "")
+  local text = "Needs: level " .. fmtInt(ns.Progression.evolveLevel(key)) .. (item and (" + " .. item.name) or "")
   local gold = (c.evolveGold or 0) > 0 and (fmtInt(c.evolveGold) .. " gold") or nil
   return text, gold
 end
@@ -399,4 +399,26 @@ function Describe.dropsLine(list, max)
   end
   if #parts == 0 then return "" end
   return "Likely drops: " .. table.concat(parts, ", ")
+end
+
+------------------------------------------------------------------------ contracts and medals (Revision 2)
+
+-- "Murloc Tidehunter: 2 / 3 victories" for profile.contract or a rewards.contract. "" for nil.
+function Describe.contractLine(contract)
+  if type(contract) ~= "table" or not contract.key then return "" end
+  local c = ns.Creatures[contract.key]
+  local need = contract.need or ns.Progression.contractNeed(contract.key)
+  return (c and c.name or contract.key) .. ": " .. fmtInt(contract.progress or 0) .. " / " .. fmtInt(need) ..
+    (need == 1 and " victory" or " victories")
+end
+
+-- A medal's description for a dungeon card: "Win the dungeon", "Win in 14 turns or fewer", or
+-- the restricted rule text. "" when the dungeon has no such medal.
+function Describe.medalDesc(dungeonKey, id)
+  local d = ns.Dungeons[dungeonKey]
+  local m = d and d.medals and d.medals[id]
+  if not m then return "" end
+  if id == "cleared" then return "Win the dungeon" end
+  if id == "swift" then return "Win in " .. fmtInt(m.turns or 0) .. " turns or fewer" end
+  return m.text or ""
 end

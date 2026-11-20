@@ -17,9 +17,37 @@ function Profile.new()
     items = {},
     dungeons = { elwynn = { unlocked = true, clears = 0 } },
     claimed = {},
-    tutorial = { drag = false, active = false, target = false },
+    tutorial = { drag = false, active = false, target = false, helperHint = false }, -- helperHint: UI-owned (Revision 2)
     pity = {},   -- [creatureKey] = recruit drop misses since its last drop (see Combat.PITY_STEP)
+    contract = nil, -- nil | { key = creatureKey, progress = n, need = 3|5 } (Revision 2)
+    medals = {},    -- [dungeonKey] = { cleared = true, swift = true, restricted = true } (Revision 2)
   }
+end
+
+-- Cleans a contract: nil unless it is a table with a string key. A key this build does not know
+-- (a newer build's creature) is kept; game code skips it. Returns the contract or nil.
+function Profile.repairContract(c)
+  if type(c) ~= "table" or type(c.key) ~= "string" then return nil end
+  c.progress = math.max(0, math.floor(tonumber(c.progress) or 0))
+  local need = math.floor(tonumber(c.need) or 0)
+  if need < 1 then need = ns.Progression.contractNeed(c.key) end
+  c.need = need
+  return c
+end
+
+-- Cleans the medals table: string dungeon keys, tables of `id = true`. Unknown ids are kept.
+function Profile.repairMedals(m)
+  if type(m) ~= "table" then return {} end
+  for k, v in pairs(m) do
+    if type(k) ~= "string" or type(v) ~= "table" then
+      m[k] = nil
+    else
+      for id, flag in pairs(v) do
+        if flag ~= true then v[id] = nil end
+      end
+    end
+  end
+  return m
 end
 
 -- A clean copy of the pity table (string keys, non-negative integer values only).
@@ -83,6 +111,8 @@ function Profile.repair(p)
   p.dungeons.elwynn.unlocked = true
   if type(p.claimed) ~= "table" then p.claimed = {} end
   p.pity = Profile.pityCopy(p)
+  p.contract = Profile.repairContract(p.contract)
+  p.medals = Profile.repairMedals(p.medals)
   if type(p.tutorial) ~= "table" then p.tutorial = d.tutorial end
   for k, v in pairs(d.tutorial) do if type(p.tutorial[k]) ~= "boolean" then p.tutorial[k] = v end end
   -- An unknown starter key is kept (it still means "a starter was chosen").

@@ -147,6 +147,29 @@ local function finishRun(db, result, events, opts)
     end
   end
 
+  -- Camp XP (Revision 2): every owned creature that was not on this run's team gets CAMP_SHARE of
+  -- the XP the team got (victory or defeat alike). Membership comes from the run's snapshot.
+  local campXp = math.floor(xp * ns.Progression.CAMP_SHARE)
+  local camp = { xp = campXp, count = 0, levelUps = {} }
+  rewards.camp = camp
+  if campXp > 0 and type(run.team) == "table" then
+    local onTeam = {}
+    for _, m in ipairs(run.team) do
+      if type(m) == "table" and m.uid ~= nil then onTeam[m.uid] = true end
+    end
+    for _, uid in ipairs(ns.Profile.uids(p)) do
+      local entry = p.collection[uid]
+      if not onTeam[uid] and ns.Creatures[entry.key] and entry.level < ns.Progression.maxLevel(entry.key) then
+        camp.count = camp.count + 1
+        local levels = ns.Progression.addXp(entry, campXp)
+        if #levels > 0 then
+          table.insert(camp.levelUps, { uid = uid, key = entry.key, from = levels[1] - 1, level = levels[#levels] })
+        end
+      end
+    end
+  end
+
+  rewards.medals = {}
   if victory then
     -- Drops (rolled when each enemy fell), in order.
     for _, key in ipairs(type(earned.drops) == "table" and earned.drops or {}) do
@@ -176,6 +199,37 @@ local function finishRun(db, result, events, opts)
         rewards.unlocked = dungeon.unlock
       end
       p.dungeons[dungeon.unlock] = nxt
+    end
+    -- Medals (Revision 2): each pays its gold once, judged from the run's team and turn count.
+    local defs = dungeon and dungeon.medals or {}
+    local have = type(p.medals[run.dungeon]) == "table" and p.medals[run.dungeon] or {}
+    for _, mid in ipairs(ns.Progression.medalsMet(run.dungeon, run)) do
+      if not have[mid] then
+        have[mid] = true
+        local g = math.floor(tonumber(defs[mid] and defs[mid].gold) or 0)
+        p.gold = p.gold + g
+        table.insert(rewards.medals, { id = mid, name = ns.MedalNames and ns.MedalNames[mid] or mid, gold = g,
+          dungeon = run.dungeon })
+      end
+    end
+    if next(have) ~= nil then p.medals[run.dungeon] = have end
+    -- Contract (Revision 2): +1 for the victory and +1 per new medal. On completion the creature
+    -- joins through the normal recruit path (a duplicate gives a skill level or gold), and the
+    -- contract is cleared so the player picks the next one. Progress past `need` is dropped.
+    local c = p.contract
+    if type(c) == "table" and ns.Progression.contractable(c.key) then
+      local gained = 1 + #rewards.medals
+      c.progress = math.min(c.need, c.progress + gained)
+      local info = { key = c.key, progress = c.progress, need = c.need, gained = gained, completed = false }
+      if c.progress >= c.need then
+        local r = ns.Profile.recruit(p, c.key, id)
+        info.completed = true
+        info.recruit = r
+        p.contract = nil
+        after[#after + 1] = { type = "recruit", uid = r.uid, key = c.key, duplicate = r.duplicate,
+          skill = r.skill, gold = r.gold, cdFrom = r.cdFrom, cdTo = r.cdTo, contract = true }
+      end
+      rewards.contract = info
     end
   else
     rewards.lostDrops = Util.deepCopy(type(earned.drops) == "table" and earned.drops or {})
@@ -402,18 +456,29 @@ function Game.ackResult(db)
   db.lastResult = nil
 end
 
--- Training: one instant level for gold.
+-- Gold for one Training level of a collection entry: cost, catchUp (bool), or nil when the creature
+-- is unknown or at its cap. Below the collection's highest level - 2 the catch-up price applies.
+function Game.trainCost(db, uid)
+  local p = db.profile
+  local e = p.collection[uid]
+  if not e or not ns.Creatures[e.key] or e.level >= ns.Progression.maxLevel(e.key) then return nil end
+  return ns.Progression.trainCostFor(p, e)
+end
+
+-- Training: one instant level for gold. XP already earned toward the next level is kept.
 function Game.train(db, uid)
   local p = db.profile
   local e = p.collection[uid]
   if not e then return false, "unknown" end
   if e.level >= ns.Progression.maxLevel(e.key) then return false, "maxLevel" end
-  local cost = ns.Progression.trainCost(e.level)
+  local cost, catchUp = ns.Progression.trainCostFor(p, e)
   if p.gold < cost then return false, "gold" end
   p.gold = p.gold - cost
   e.level = e.level + 1
-  e.xp = 0
-  return true, { { type = "levelUp", uid = uid, key = e.key, level = e.level, from = e.level - 1, cost = cost } }
+  -- e.xp stays: it was below xpToNext(old level), which is below xpToNext(new level).
+  if e.level >= ns.Progression.maxLevel(e.key) then e.xp = 0 end
+  return true, { { type = "levelUp", uid = uid, key = e.key, level = e.level, from = e.level - 1, cost = cost,
+    catchUp = catchUp or nil } }
 end
 
 function Game.evolve(db, uid)
@@ -487,4 +552,61 @@ end
 -- Describe.dungeonDrops. For the dungeon cards ("Likely drops").
 function Game.likelyDrops(db, dungeonKey)
   return ns.Describe.dungeonDrops(dungeonKey, db.profile)
+end
+
+------------------------------------------------------------------------ Revision 2: contracts and medals
+
+-- Contracts unlock with the first Westfall clear.
+function Game.contractsUnlocked(db)
+  local w = db.profile.dungeons.westfall
+  return type(w) == "table" and (tonumber(w.clears) or 0) >= 1
+end
+
+-- Every creature a contract can target: { key, name, need, owned, skill, skillCap, rarity }, sorted
+-- by rarity then name. owned/skill describe the owned creature line (an evolved form counts).
+function Game.contractOptions(db)
+  local p = db.profile
+  local out = {}
+  for key, c in pairs(ns.Creatures) do
+    if ns.Progression.contractable(key) then
+      local entry = ns.Profile.lineEntry(p, key)
+      out[#out + 1] = { key = key, name = c.name, need = ns.Progression.contractNeed(key), owned = entry ~= nil,
+        skill = entry and entry.skill or 0, skillCap = ns.Progression.skillCap(entry and entry.key or key),
+        rarity = c.rarity or 1 }
+    end
+  end
+  table.sort(out, function(a, b)
+    if a.rarity ~= b.rarity then return a.rarity < b.rarity end
+    return a.name < b.name
+  end)
+  return out
+end
+
+-- Picks the contract target. Choosing the current target again keeps its progress; switching to
+-- another starts at 0 (the UI confirms first). Returns true or false, reason
+-- ("locked" | "unknown" | "notContractable").
+function Game.setContract(db, key)
+  local p = db.profile
+  if not Game.contractsUnlocked(db) then return false, "locked" end
+  if type(key) ~= "string" or not ns.Creatures[key] then return false, "unknown" end
+  if not ns.Progression.contractable(key) then return false, "notContractable" end
+  if type(p.contract) == "table" and p.contract.key == key then return true end
+  p.contract = { key = key, progress = 0, need = ns.Progression.contractNeed(key) }
+  return true
+end
+
+-- The medals of a dungeon for its card: { {id, name, desc, gold, earned}, ... } in display order.
+function Game.dungeonMedals(db, dungeonKey)
+  local d = ns.Dungeons[dungeonKey]
+  local out = {}
+  if not d or not d.medals then return out end
+  local have = db.profile.medals[dungeonKey] or {}
+  for _, mid in ipairs(ns.MedalOrder) do
+    local m = d.medals[mid]
+    if m then
+      out[#out + 1] = { id = mid, name = ns.MedalNames[mid] or mid, desc = ns.Describe.medalDesc(dungeonKey, mid),
+        gold = m.gold or 0, earned = have[mid] == true }
+    end
+  end
+  return out
 end

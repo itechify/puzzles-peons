@@ -153,7 +153,10 @@ T.test("floors advance with new enemies; the last floor is the boss; victory cla
   local rw = ns.Dungeons.elwynn.rewards
   local xp = rw.floorXp * floors + rw.bossXp + rw.firstClearXp
   T.eq(v.rewards.xp, xp)
-  T.eq(db.profile.gold, rw.floorGold * floors + rw.bossGold + rw.firstClearGold)
+  local medalGold = 0
+  for _, m in ipairs(v.rewards.medals) do medalGold = medalGold + m.gold end
+  T.ok(medalGold > 0, "the first clear earns at least the Cleared medal")
+  T.eq(db.profile.gold, rw.floorGold * floors + rw.bossGold + rw.firstClearGold + medalGold)
   T.ok(db.profile.claimed[runId])
   T.eq(db.profile.items.hogger_paw, 1)
   T.eq(db.profile.dungeons.elwynn.clears, 1)

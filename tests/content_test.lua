@@ -152,12 +152,12 @@ T.test("descriptions render for every active, leader, intent and creature", func
     "Mrglglgl!: Murloc HP x1.3. Murloc ATK x1.5, x2.5 when Frost and Nature are both matched.")
   T.eq(Describe.leaderEffects("zug_zug"), "Peon ATK x1.5 / x2.5 / x3.5 at 3 / 4 / 5 attributes matched. Team RCV x1.5.")
   T.eq(Describe.leaderEffects("you_no_take_candle"), "+1.5 s move time. Fire ATK x2.5 when a Fire combo has 4+ orbs.")
-  T.eq(Describe.leaderEffects("elemental_fury"), "Elemental ATK x3 when Fire, Frost and Nature are all matched.")
+  T.eq(Describe.leaderEffects("elemental_fury"), "Elemental ATK x1.5, x3.5 when Fire, Frost and Nature are all matched.")
   T.eq(Describe.leaderEffects("pack_hunter"), "Beast and Gnoll ATK x1.5.")
   T.eq(Describe.leaderEffects("dragons_hunger"), "Team ATK x2 when a combo has 5+ orbs.")
   T.eq(Describe.activeEffects("rally"), "Team ATK x1.5 for 2 turns.")
   T.eq(Describe.activeEffects("rampage"), "Gnoll ATK x1.5 for 2 turns.")
-  T.eq(Describe.activeEffects("mine_gems"), "Turn Blight orbs into Fire.")
+  T.eq(Describe.activeEffects("mine_gems"), "Turn Blight orbs into Fire. Create 3 Fire orbs.")
   T.eq(Describe.active("tide_call"), "Tide Call: Create 4 Frost orbs. Cooldown 5.")
   T.eq(Describe.active("tide_call", { skill = 2 }), "Tide Call: Create 4 Frost orbs. Cooldown 3.")
   local lines = Describe.teamStatus({ status = { poison = { dmg = 30, turns = 2 }, shield = { reduce = 0.5, turns = 1 },
@@ -274,7 +274,7 @@ T.test("no dead picks: every creature has its own active and leader skill", func
 end)
 
 T.test("evolution card text names the level, trophy and gold", function()
-  T.eq({ Describe.evolveNeeds("murloc_tidehunter") }, { "Needs: max level + Foe Reaper Core", "600 gold" })
+  T.eq({ Describe.evolveNeeds("murloc_tidehunter") }, { "Needs: level 12 + Foe Reaper Core", "600 gold" })
   T.eq(Describe.evolveNeeds("timber_wolf"), nil)
   T.eq({ Describe.skillLevel("murloc_tidehunter", 2) }, { "Skill Lv 2: cd 5->3", true })
   T.eq({ Describe.skillLevel("murloc_tidehunter", 1) }, { "Skill Lv 1: cd 5->4", false })

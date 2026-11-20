@@ -1,6 +1,9 @@
 local T, ns = ...
 -- Leader balance (Revision 1): the slot-1 leader and the slot-5 helper multiply, so every pair a
 -- single save can own is enumerated and its best-case ATK multiplier must stay near x6-8.
+-- Revision 2: contracts let one save own every creature line, and Skills.LEADER_ATK_CAP (x8) clamps
+-- the stacked multiplier, so the few pairs that would exceed it (e.g. Work Complete + You No Take
+-- Candle on a Fire Peon) are capped instead of retuned.
 local Skills, Combat = ns.Skills, ns.Combat
 
 local CAP, TOP_MIN = 8, 6
@@ -22,17 +25,10 @@ local function saturated()
   return Combat.summarize(list)
 end
 
--- Creatures one save can own: its starter squad, the squad leader's evolution, every recruit
--- that drops in a dungeon, and retired creatures (old saves may still own them).
-local function obtainable(starterKey)
-  local set = {}
-  local squad = ns.Starters[starterKey]
-  for _, k in ipairs(squad.members) do set[k] = true end
-  local evo = ns.Creatures[squad.leader].evolvesTo
-  if evo then set[evo] = true end
-  for _, e in pairs(ns.Enemies) do if e.recruit then set[e.recruit] = true end end
-  for k, c in pairs(ns.Creatures) do if c.retired then set[k] = true end end
-  return sortedKeys(set)
+-- Creatures one save can own. Since contracts (Revision 2) target any non-evolved creature, that is
+-- every creature line: all creatures, evolutions and retired ones (old saves may still own them).
+local function obtainable()
+  return sortedKeys(ns.Creatures)
 end
 
 -- One creature line (a creature and its evolution) cannot be owned twice.
@@ -46,32 +42,59 @@ local function asMember(key)
   return { key = key, attr = c.attr, sub = c.sub, family = c.family, leader = c.leader }
 end
 
+-- The uncapped stacked multiplier (what the leader effects alone give).
 local function atkMult(defs, member, summary)
   return Skills.staticMults(defs, member) * Skills.condAtkMult(defs, member, summary)
 end
 
-T.test("every obtainable lead/helper pair stays at or under x8 ATK, and the best pairs reach x6+", function()
-  local sum = saturated()
-  local best, over = 0, {}
-  for _, starter in ipairs(ns.Starters.order) do
-    local keys = obtainable(starter)
-    for _, lead in ipairs(keys) do
-      for _, helper in ipairs(keys) do
-        if not sameLine(lead, helper) then
-          local defs = { ns.Leaders[ns.Creatures[lead].leader], ns.Leaders[ns.Creatures[helper].leader] }
-          for _, m in ipairs(keys) do
-            local x = atkMult(defs, asMember(m), sum)
-            if x > best then best = x end
-            if x > CAP + 1e-9 then
-              over[#over + 1] = string.format("%s + %s on %s: x%.2f", lead, helper, m, x)
-            end
-          end
+-- Every ordered lead/helper pair of different creature lines, on every member: calls
+-- fn(lead, helper, memberKey, uncapped, capped).
+local function eachPair(summary, fn)
+  local keys = obtainable()
+  for _, lead in ipairs(keys) do
+    for _, helper in ipairs(keys) do
+      if not sameLine(lead, helper) then
+        local defs = { ns.Leaders[ns.Creatures[lead].leader], ns.Leaders[ns.Creatures[helper].leader] }
+        for _, m in ipairs(keys) do
+          local member = asMember(m)
+          fn(lead, helper, m, atkMult(defs, member, summary), (Skills.leaderAtk(defs, member, summary)))
         end
       end
     end
   end
+end
+
+T.test("every obtainable lead/helper pair stays at or under x8 ATK, and the best pairs reach x6+", function()
+  T.eq(Skills.LEADER_ATK_CAP, CAP)
+  local best, over, wild = 0, {}, {}
+  eachPair(saturated(), function(lead, helper, m, raw, capped)
+    if capped > best then best = capped end
+    if capped > CAP + 1e-9 then over[#over + 1] = string.format("%s + %s on %s: x%.2f", lead, helper, m, capped) end
+    -- The cap is a safety net, not the tuning: no pair may need it by much.
+    if raw > 10 + 1e-9 then wild[#wild + 1] = string.format("%s + %s on %s: x%.2f", lead, helper, m, raw) end
+  end)
   T.ok(#over == 0, "pairs over the cap:\n  " .. table.concat(over, "\n  ", 1, math.min(#over, 12)))
+  T.ok(#wild == 0, "pairs far over the cap before clamping:\n  " .. table.concat(wild, "\n  ", 1, math.min(#wild, 12)))
   T.ok(best >= TOP_MIN, string.format("best pair only reaches x%.2f", best))
+end)
+
+T.test("the leader ATK cap clamps the stacked multiplier in real attacks", function()
+  -- Foreman (Work Complete x4 at 5 attributes) + Geomancer helper (Fire x2.5 at a 4+ Fire combo)
+  -- on the Gnome Tinker (a Fire Peon): x10 uncapped.
+  local function member(key, slot)
+    local m = asMember(key)
+    m.atk, m.hp, m.rcv, m.bound = 100, 100, 10, 0
+    if slot == 5 then m.helper = true end
+    return m
+  end
+  local run = { team = { member("peon_foreman"), member("gnome_tinker"), member("kobold_geomancer", 5) }, status = {} }
+  local sum = Combat.summarize({ { type = "fire", count = 4 }, { type = "frost", count = 3 }, { type = "nature", count = 3 },
+    { type = "holy", count = 3 }, { type = "shadow", count = 3 } })
+  T.eq(atkMult(Skills.leaderDefs(run), run.team[2], sum), 10)
+  local plan = Combat.planAttacks(run, sum)
+  for _, a in ipairs(plan) do
+    if a.slot == 2 and not a.sub then T.eq(a.breakdown.leader, 8) end
+  end
 end)
 
 T.test("each evolved leader beats the Hogger-class leaders (flat x2 for a family)", function()
@@ -115,9 +138,10 @@ T.test("Revision 1 leader numbers", function()
   T.eq(x("zug_zug", peon, { { "fire", 3 }, { "holy", 3 }, { "frost", 3 } }), 1.5)
   T.eq(x("zug_zug", peon, { { "fire", 3 }, { "holy", 3 }, { "frost", 3 }, { "nature", 3 } }), 2.5)
   T.eq(x("zug_zug", peon, { { "fire", 3 }, { "holy", 3 }, { "frost", 3 }, { "nature", 3 }, { "shadow", 3 } }), 3.5)
-  -- Elemental Fury: Fire + Frost + Nature
-  T.eq(x("elemental_fury", "water_elemental", { { "fire", 3 }, { "frost", 3 } }), 1)
-  T.eq(x("elemental_fury", "water_elemental", { { "fire", 3 }, { "frost", 3 }, { "nature", 3 } }), 3)
+  -- Elemental Fury (Revision 2): Elemental x1.5, x3.5 with Fire + Frost + Nature
+  T.eq(x("elemental_fury", "water_elemental", { { "fire", 3 }, { "frost", 3 } }), 1.5)
+  T.eq(x("elemental_fury", "water_elemental", { { "fire", 3 }, { "frost", 3 }, { "nature", 3 } }), 3.5)
+  T.eq(x("elemental_fury", "murloc_oracle", { { "fire", 3 }, { "frost", 3 }, { "nature", 3 } }), 1)
   -- Pack Hunter: Beast and Gnoll x1.5
   T.eq(x("pack_hunter", "hogger", {}), 1.5)
   T.eq(x("pack_hunter", "timber_wolf", {}), 1.5)
