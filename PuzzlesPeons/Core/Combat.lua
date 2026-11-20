@@ -70,11 +70,11 @@ function Combat.planAttacks(run, summary)
     local m = run.team[slot]
     if m and (m.bound or 0) <= 0 then
       local staticAtk = Skills.staticMults(def, m)
-      local condAtk = Skills.condAtkMult(def, m, summary)
+      local condAtk, fired = Skills.condAtkMult(def, m, summary)
       local buff = Skills.buffMult(run, m)
       local mult = comboMult * staticAtk * condAtk * buff
       -- What multiplied this attack, for the UI ("x1.75 combo, Leader x2"). leader = all leader/helper multipliers.
-      local breakdown = { combo = comboMult, leader = staticAtk * condAtk, cond = condAtk, buff = buff }
+      local breakdown = { combo = comboMult, leader = staticAtk * condAtk, cond = condAtk, buff = buff, fired = fired }
       local f, mass = attrFactor(summary, m.attr)
       if f > 0 then
         plan[#plan + 1] = { slot = slot, attr = m.attr, raw = m.atk * f * mult, mass = mass, sub = false,
@@ -149,7 +149,10 @@ function Combat.hitEnemy(run, i, raw, attr, summary)
   if st.shield then dmg = dmg * (1 - st.shield.reduce) end
   dmg = floor(dmg - (e.def or 0))
   if dmg < 1 then dmg = 1 end
-  if dmg > e.hp then dmg = e.hp end -- damage beyond the enemy's HP is lost
+  if dmg > e.hp then
+    res.overkill = dmg - e.hp -- shown as "540 (+120)"; the excess is lost
+    dmg = e.hp
+  end
   e.hp = e.hp - dmg
   res.amount, res.hp = dmg, e.hp
   if e.hp <= 0 then res.killed = true end
@@ -224,7 +227,7 @@ function Combat.applyAttacks(run, summary, rng, events)
     end
     events[#events + 1] = { type = "attack", slot = a.slot, attr = a.attr, raw = floor(a.raw),
       targets = targets, mass = a.mass, sub = a.sub, breakdown = a.breakdown,
-      leaderFired = a.breakdown and a.breakdown.cond > 1 or nil }
+      leaderFired = a.breakdown and a.breakdown.fired or nil }
     for _, i in ipairs(killed) do Combat.defeatEnemy(run, i, rng, events) end
   end
 end
@@ -356,6 +359,20 @@ function Combat.setNextIntent(run, e, rng)
 end
 
 -- Performs enemy i's current intent. Appends an enemyAction event. Mutates run.
+-- Fraction of an enemy attack the team takes right now (team shield and leader damage reduction).
+local function damageKeep(run)
+  local keep = 1
+  if run.status and run.status.shield then keep = keep * (1 - run.status.shield.reduce) end
+  return keep * (1 - ns.Skills.damageReduction(ns.Skills.leaderDefs(run)))
+end
+
+-- Total damage an attack intent would deal to the team if it landed now (all hits, mitigated). The UI
+-- uses it for the lethal warning, so casting a shield clears the warning at once.
+function Combat.intentDamage(run, it)
+  if not it or it.action ~= "attack" then return 0 end
+  return math.max(1, floor((it.amount or 0) * damageKeep(run))) * (it.hits or 1)
+end
+
 function Combat.enemyAct(run, i, rng, events, preemptive)
   local e = run.enemies[i]
   local it = e.intent
@@ -363,9 +380,7 @@ function Combat.enemyAct(run, i, rng, events, preemptive)
     preemptive = preemptive or nil }
   local a = it.action
   if a == "attack" then
-    local keep = 1
-    if run.status.shield then keep = keep * (1 - run.status.shield.reduce) end
-    keep = keep * (1 - ns.Skills.damageReduction(ns.Skills.leaderDefs(run)))
+    local keep = damageKeep(run)
     ev.hits = {}
     for _ = 1, it.hits or 1 do
       if run.hp <= 0 then break end

@@ -124,15 +124,21 @@ function Skills.condValue(e, summary)
 end
 
 -- Conditional ATK multiplier for a member given the turn summary (see Combat.summarize).
+-- Returns the conditional ATK multiplier for this member, and whether any condition was actually met
+-- (a leader's always-on `base` tier does not count as met).
 function Skills.condAtkMult(defs, member, summary)
-  local mult = 1
+  local mult, fired = 1, false
   for e in eachEffect(defs) do
     if CONDITIONAL[e.kind] then
       local filtered = { family = e.family, families = e.families, attr = e.forAttr }
-      if Skills.matches(filtered, member) then mult = mult * Skills.condValue(e, summary) end
+      if Skills.matches(filtered, member) then
+        local m, met = Skills.condValue(e, summary)
+        mult = mult * m
+        if met then fired = true end
+      end
     end
   end
-  return mult
+  return mult, fired
 end
 
 -- Which leader conditions does this summary meet? List of { def, effect, met } for the UI

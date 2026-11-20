@@ -231,7 +231,7 @@ function Describe.teamStatus(run)
   local st = run and run.status or {}
   if st.poison then out[#out + 1] = "Poisoned: " .. fmtInt(st.poison.dmg) .. "/turn (" .. turns(st.poison.turns) .. ")" end
   if st.shield then out[#out + 1] = "Shielded: " .. pct(st.shield.reduce) .. " less damage (" .. turns(st.shield.turns) .. ")" end
-  if st.haste then out[#out + 1] = "Hasted: -" .. seconds(st.haste.seconds) .. " move time (" .. turns(st.haste.turns) .. ")" end
+  if st.haste then out[#out + 1] = "Rushed: -" .. seconds(st.haste.seconds) .. " move time (" .. turns(st.haste.turns) .. ")" end
   if st.moveBonus then out[#out + 1] = "Focused: +" .. seconds(st.moveBonus.seconds) .. " move time (" .. turns(st.moveBonus.turns) .. ")" end
   for _, b in ipairs(st.buffs or {}) do
     local subject = who(b)

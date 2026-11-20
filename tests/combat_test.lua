@@ -452,3 +452,29 @@ T.test("recruit pity: each miss adds 5% for that creature; a drop resets it", fu
   T.eq(ns.Describe.dropChance(e), "Recruit Timber Wolf: 25% (+10% pity)")
   T.eq(ns.Describe.dropChance(e, { pity = {} }), "Recruit Timber Wolf: 15%")
 end)
+
+T.test("intentDamage matches what the attack deals, shield included; overkill is reported", function()
+  local db = ns.Game.init(nil)
+  ns.Game.chooseStarter(db, "murloc")
+  db.profile.tutorial.drag = true
+  ns.Game.startRun(db, "elwynn", 3)
+  local run = db.run
+  local it = { action = "attack", amount = 100, hits = 2, text = "Bite" }
+  local base = ns.Combat.intentDamage(run, it)
+  run.status.shield = { reduce = 0.5, turns = 1 }
+  T.ok(ns.Combat.intentDamage(run, it) < base, "shield lowers the expected damage")
+  run.status.shield = nil
+  local e = run.enemies[1]
+  e.hp, e.def, e.status = 10, 0, {}
+  local res = ns.Combat.hitEnemy(run, 1, 500, "holy", { total = 1 })
+  T.eq(res.amount, 10)
+  T.ok(res.overkill and res.overkill > 0, "overkill reported")
+  -- the same numbers the enemy phase applies
+  run.hp = 100000
+  e.intent = { action = "attack", amount = 77, hits = 3, text = "x" }
+  e.hp = 50
+  local expected = ns.Combat.intentDamage(run, e.intent)
+  local before = run.hp
+  ns.Combat.enemyAct(run, 1, ns.RNG.new(1), {})
+  T.eq(before - run.hp, expected)
+end)
