@@ -48,7 +48,7 @@ function Battle._presentEffects(effects, seq, x0, y0, ownAttr, slotIdx)
   local k = animK()
   for _, eff in ipairs(effects or {}) do
     local kind = eff.kind
-    if (kind == "convert" or kind == "spawn" or kind == "cleanse") and eff.changed then
+    if (kind == "convert" or kind == "spawn" or kind == "cleanse" or kind == "defuse") and eff.changed then
       seq:AddAsync(function(done, instant)
         if instant then done() return end
         S.view:PlayChanged(eff.changed, eff.to, done)
@@ -60,6 +60,13 @@ function Battle._presentEffects(effects, seq, x0, y0, ownAttr, slotIdx)
           floatText("Cured", x, y - 10, { size = 15, r = 0.7, g = 1, b = 0.7 })
         end, 0)
       end
+    elseif kind == "drain" then
+      -- Rising Water: every flooded cell drains.
+      seq:Add(function(instant)
+        if instant then return end
+        S.view:PlayDrain(eff.cells or {})
+        play("convert")
+      end, (eff.cells and #eff.cells > 0) and 0.35 * k or 0.1 * k)
     elseif kind == "reroll" and eff.board then
       seq:AddAsync(function(done, instant)
         if instant then done() return end

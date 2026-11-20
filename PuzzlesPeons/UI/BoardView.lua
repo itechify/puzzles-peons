@@ -30,6 +30,14 @@ local ADDON, ns = ...
 --   view:CellCenter(i) -> x, y       -- board pixels from the top-left, y down
 --   view:GetTimerFrame()             -- re-anchor the timer bar (e.g. over the team HP bar)
 --
+-- Board mechanics (UI/BoardHazards.lua): the view keeps two maps beside its cells, filled by SetBoard
+-- from board.fx / board.meta and moved by the drag and the resolve steps like the core moves them:
+--   self.flood[i] = turns (Rising Water; drawn as a water overlay over the orbs, under the held orb)
+--   self.meta[i]  = fuse  (Volatile Bombs; drawn as a number on the orb, so it travels with the sprite)
+--   view:PlayFlood(cells, turns) / view:PlayFloodTick(flooded, receded) / view:PlayDrain(cells)
+--   view:SetFuses(list) / view:PlayExplode(cells, onDone) -> seconds / view:GetFx() (board.fx shape)
+--   view:PlayChanged(cells, toType, onDone, fuses)   -- fuses: cell -> fuse when toType is "bomb"
+--
 -- OnUpdate runs only while dragging, animating or showing the guide (the guide's pointer loops a few
 -- times and then parks until the cursor enters the board). Animation speed follows
 -- db.settings.anim ("full" | "reduced" | "minimal"); the drag itself is never slowed.
@@ -43,6 +51,7 @@ ns.BoardView = BoardView
 
 local View = {}
 View.__index = View
+BoardView._View = View   -- UI/BoardHazards.lua adds the board-mechanic methods
 
 local floor, min, max, sqrt, abs, sin, pi = math.floor, math.min, math.max, math.sqrt, math.abs, math.sin, math.pi
 local atan2 = math.atan2 or function(y, x) return math.atan(y, x) end
@@ -130,6 +139,8 @@ function BoardView.new(parent, opts)
   self.inputEnabled = true
   self.moveTime = 5
   self.pendingDone = {}
+  self.flood = {}   -- cell -> turns (Rising Water)
+  self.meta = {}    -- cell -> fuse (Volatile Bombs)
 
   local f = CreateFrame("Frame", nil, parent)
   self.frame = f
@@ -188,6 +199,9 @@ function BoardView.new(parent, opts)
   drag:SetAllPoints(f)
   drag:SetFrameLevel(base + 20)
   self.dragLayer = drag
+
+  -- Flooded cells: water over the orbs, under the effects and the held orb (UI/BoardHazards.lua).
+  self:_buildWater(base + 8)
 
   self:_buildTimer()
 
@@ -302,6 +316,7 @@ function View:_acquire(t)
   orb.flash:SetAlpha(0)
   orb.tween = nil
   orb:SetType(t)
+  orb:SetFuse(nil)
   orb:Show()
   return orb
 end
@@ -329,6 +344,7 @@ function View:SetBoard(board)
   for i = 1, self.cols * self.rows do
     self.cells[i] = board.cells[i]
   end
+  self:_readMaps(board)
   self:_layout()
 end
 
@@ -358,11 +374,13 @@ function View:_layout()
       end
       local x, y = self:CellCenter(i)
       place(orb, self.clip, x, y)
+      orb:SetFuse(t == "bomb" and self.meta[i] or nil)
     elseif orb then
       self:_release(orb)
       self.orbs[i] = nil
     end
   end
+  self:_paintWater()
   -- Stray sprites (popped orbs, skyfall in flight) go back to the pool.
   if self.loose then
     for orb in pairs(self.loose) do self:_release(orb) end
@@ -688,6 +706,8 @@ function View:_beginDrag()
   self.warned = false
   self.startCells = {}
   for i = 1, self.cols * self.rows do self.startCells[i] = self.cells[i] end
+  self.startMeta = {}
+  for i, v in pairs(self.meta) do self.startMeta[i] = v end
   self.tracker = ns.DragPath.new(self.cols, self.rows, cell, x / self.cs, y / self.cs)
   self.held = orb
   self.heldCell = cell
@@ -776,6 +796,7 @@ function View:_swapInto(cell)
   self.orbs[from] = displaced
   self.orbs[cell] = self.held
   self.cells[from], self.cells[cell] = self.cells[cell], self.cells[from]
+  self.meta[from], self.meta[cell] = self.meta[cell], self.meta[from]   -- a fuse rides on its orb
   self.heldCell = cell
   if displaced then
     local x, y = self:CellCenter(from)
@@ -867,6 +888,8 @@ function View:CancelDrag(restore)
   self:_dropHeld(false)
   if swaps == 0 or restore then
     for i = 1, self.cols * self.rows do self.cells[i] = self.startCells[i] end
+    self.meta = {}
+    for i, v in pairs(self.startMeta or {}) do self.meta[i] = v end
     self:_killAnimations()
     self:_layout()
   end
@@ -950,17 +973,19 @@ end
 -- --------------------------------------------------------------- resolve animation
 
 -- Applies the steps to self.cells (the model) without animating.
+-- Fuses move like the core moves them: a matched bomb loses its fuse, a falling orb takes its fuse along.
 function View:_applySteps(steps)
-  local cells = self.cells
+  local cells, meta = self.cells, self.meta
   for _, step in ipairs(steps) do
     for _, combo in ipairs(step.combos or {}) do
-      for _, i in ipairs(combo.cells) do cells[i] = nil end
+      for _, i in ipairs(combo.cells) do cells[i] = nil; meta[i] = nil end
     end
     for _, f in ipairs(step.falls or {}) do
       cells[f.to] = f.type or cells[f.from]
       cells[f.from] = nil
+      meta[f.to], meta[f.from] = meta[f.from], nil
     end
-    for _, s in ipairs(step.spawns or {}) do cells[s.to] = s.type end
+    for _, s in ipairs(step.spawns or {}) do cells[s.to] = s.type; meta[s.to] = nil end
   end
 end
 
@@ -968,7 +993,7 @@ function View:_sameAs(board)
   for i = 1, self.cols * self.rows do
     if self.cells[i] ~= board.cells[i] then return false end
   end
-  return true
+  return self:_sameMaps(board)
 end
 
 function View:PlaySteps(steps, opts, onCombo, onDone)
@@ -1028,6 +1053,7 @@ function View:_popCombo(combo, n, k, mode, onCombo)
       self.loose[orb] = true
       if orb.tween then orb.tween.dead = true; orb.tween = nil end
       orb:SetFrameLevel(self.clip:GetFrameLevel() + 3)
+      orb:SetFuse(nil)
       orb.glow:Show()
       orb.glow:SetVertexColor(r, g, b)
       local size0 = self.orbSize
@@ -1057,6 +1083,9 @@ function View:_popCombo(combo, n, k, mode, onCombo)
   local cx, cy = sx / max(cnt, 1), sy / max(cnt, 1)
   play("combo", n)
   self:_floatText(string.format("%d Combo!", n), cx, cy, 1, 0.86, 0.3, 24, 0.2 + 0.2 * k, 0)
+  if combo.type == "bomb" then
+    self:_floatText("Defused", cx, cy + 24, 0.55, 0.9, 1, 18, 0.35 + 0.2 * k, 0.06)
+  end
   if onCombo then onCombo(combo, n, cx, cy) end
 end
 
@@ -1128,8 +1157,9 @@ end
 
 -- --------------------------------------------------------------- conversions
 
--- toType is one orb type, or a table cell -> type (e.g. a board reroll).
-function View:PlayChanged(cells, toType, onDone)
+-- toType is one orb type, or a table cell -> type (e.g. a board reroll). fuses (optional): cell -> fuse
+-- for cells that become bombs. A cell that becomes anything else loses its fuse.
+function View:PlayChanged(cells, toType, onDone, fuses)
   self:FinishAnimations()
   if onDone then self.pendingDone[#self.pendingDone + 1] = onDone end
   cells = cells or {}
@@ -1140,6 +1170,7 @@ function View:PlayChanged(cells, toType, onDone)
     local to = map and map[i] or toType
     local r, g, b = ns.OrbArt.Glow(to)
     self.cells[i] = to
+    self.meta[i] = (to == "bomb" and fuses) and fuses[i] or nil
     local orb = self.orbs[i]
     if not orb then
       orb = self:_acquire(to)
@@ -1163,6 +1194,7 @@ function View:PlayChanged(cells, toType, onDone)
         if not swapped then
           swapped = true
           orb:SetType(to)
+          orb:SetFuse(self.meta[i])
           orb.glow:SetVertexColor(r, g, b)
         end
         local q = (p - 0.45) / 0.55
@@ -1171,7 +1203,7 @@ function View:PlayChanged(cells, toType, onDone)
         orb.glow:SetAlpha(0.8 * (1 - q))
       end
     end, function()
-      if not swapped then orb:SetType(to) end
+      if not swapped then orb:SetType(to); orb:SetFuse(self.meta[i]) end
       orb:SetOrbSize(size0)
       orb.flash:SetAlpha(0)
       orb.glow:Hide()

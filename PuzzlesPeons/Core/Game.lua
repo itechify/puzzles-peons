@@ -115,11 +115,21 @@ local function trackStats(run, events, from)
       if not fc.big or pctHit > (fc.big.pct or 0) then
         fc.big = { pct = pctHit, amount = amount, enemy = st.lastHit.enemy, key = e and e.key or nil, text = ev.text }
       end
+    elseif ev.type == "explode" and (tonumber(ev.amount) or 0) > 0 then
+      -- Volatile Bombs: an explosion is a hit from the enemy that planted the bombs.
+      local def = ev.from and ns.Enemies[ev.from]
+      local name = def and def.name or "Bomb"
+      st.lastHit = { enemy = name, text = ev.text, amount = ev.amount, floor = run.floor, boss = def and def.boss or nil,
+        key = ev.key, hits = #(ev.hits or {}), hpBefore = ev.hpBefore }
+      local pctHit = ev.amount / math.max(1, tonumber(run.maxHp) or 1)
+      if not fc.big or pctHit > (fc.big.pct or 0) then
+        fc.big = { pct = pctHit, amount = ev.amount, enemy = name, key = ev.from, text = ev.text }
+      end
     elseif ev.type == "statusTick" and ev.what == "poison" then
       fc.poison.amount = fc.poison.amount + (tonumber(ev.amount) or 0)
       fc.poison.ticks = fc.poison.ticks + 1
     end
-    if ev.hp and (ev.type == "enemyAction" or ev.type == "statusTick") then
+    if ev.hp and (ev.type == "enemyAction" or ev.type == "statusTick" or ev.type == "explode") then
       if not st.lowestHp or ev.hp < st.lowestHp then st.lowestHp = ev.hp end
     end
   end
@@ -631,10 +641,12 @@ function Game.submitMove(db, path)
   Combat.applyAttacks(run, summary, rng, events)
   Combat.checkThresholds(run, events)
   Combat.applyHeal(run, summary, events)
-  -- 4. statuses
+  -- 4. statuses, then the board's hazards (floods recede, fuses burn, bombs go off) while the floor
+  -- is still being fought. After poison, so poison's 1 HP floor never undoes an explosion.
   Combat.tickStatuses(run, events)
-  -- 5. enemies
-  if Combat.alive(run) > 0 then
+  if Combat.alive(run) > 0 then Combat.tickBoard(run, events) end
+  -- 5. enemies (not when an explosion already felled the team)
+  if Combat.alive(run) > 0 and run.hp > 0 then
     Combat.enemyPhase(run, rng, events)
   end
   Combat.tickEndOfTurn(run, events)

@@ -243,7 +243,44 @@ end
 ------------------------------------------------------------------------ validation
 
 local VALID_ORB = {}
-for _, t in ipairs({ "fire", "frost", "nature", "holy", "shadow", "heal", "blight" }) do VALID_ORB[t] = true end
+for _, t in ipairs({ "fire", "frost", "nature", "holy", "shadow", "heal", "blight", "bomb" }) do VALID_ORB[t] = true end
+
+-- Repairs the optional board maps (Core/Board.lua): drops malformed flood records, gives a bomb with no
+-- state a short fuse and no damage (it still has to be dealt with, but cannot hurt), and drops state on
+-- orbs that are not bombs. A board without the maps is left exactly as it is.
+local function repairBoardMaps(b)
+  local n = Run.COLS * Run.ROWS
+  if b.fx ~= nil then
+    if type(b.fx) ~= "table" then b.fx = nil
+    else
+      for i, e in pairs(b.fx) do
+        local ok = type(i) == "number" and i >= 1 and i <= n and type(e) == "table" and e.kind == "flooded"
+          and type(e.turns) == "number" and e.turns >= 1
+        if not ok then b.fx[i] = nil end
+      end
+      if next(b.fx) == nil then b.fx = nil end
+    end
+  end
+  if b.meta ~= nil and type(b.meta) ~= "table" then b.meta = nil end
+  for i = 1, n do
+    local m = b.meta and b.meta[i]
+    if b.cells[i] == "bomb" then
+      if type(m) ~= "table" or type(m.fuse) ~= "number" or m.fuse < 1 then
+        b.meta = b.meta or {}
+        b.meta[i] = { fuse = 2, dmg = type(m) == "table" and tonumber(m.dmg) or 0 }
+      elseif type(m.dmg) ~= "number" then m.dmg = 0 end
+    elseif m ~= nil then
+      b.meta[i] = nil
+    end
+  end
+  if b.meta then
+    for i in pairs(b.meta) do
+      if type(i) ~= "number" or i < 1 or i > n then b.meta[i] = nil end
+    end
+    if next(b.meta) == nil then b.meta = nil end
+  end
+end
+Run._repairBoardMaps = repairBoardMaps
 
 -- Is this run structurally sound enough to resume? Returns ok, reason.
 function Run.validate(run)
@@ -264,6 +301,7 @@ function Run.validate(run)
   for i = 1, Run.COLS * Run.ROWS do
     if not VALID_ORB[b.cells[i]] then return false, "board" end
   end
+  repairBoardMaps(b)
   if type(run.team) ~= "table" or #run.team == 0 then return false, "team" end
   for _, m in ipairs(run.team) do
     if type(m) ~= "table" or not ns.Creatures[m.key] then return false, "team" end

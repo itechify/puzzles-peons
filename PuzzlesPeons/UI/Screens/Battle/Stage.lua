@@ -376,7 +376,9 @@ local function liveCombos()
   local Board = ns.Board
   local view = S.view
   if not (Board and Board.findCombos and view) then return 0 end
-  local ok, list = pcall(Board.findCombos, { cols = view.cols or 6, rows = view.rows or 5, cells = view:GetCells() })
+  -- Flooded cells (Rising Water) never match: the count reads the view's water too.
+  local ok, list = pcall(Board.findCombos, { cols = view.cols or 6, rows = view.rows or 5, cells = view:GetCells(),
+    fx = view.GetFx and view:GetFx() or nil })
   return ok and type(list) == "table" and #list or 0
 end
 

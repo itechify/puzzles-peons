@@ -5,7 +5,7 @@ local ADDON, ns = ...
 local Orbs = {}
 ns.Orbs = Orbs
 
-Orbs.list = { "fire", "frost", "nature", "holy", "shadow", "heal", "blight" }
+Orbs.list = { "fire", "frost", "nature", "holy", "shadow", "heal", "blight", "bomb" }
 Orbs.attackers = { "fire", "frost", "nature", "holy", "shadow" }
 
 Orbs.info = {
@@ -23,6 +23,9 @@ Orbs.info = {
              icon = "Interface\\Icons\\Spell_Holy_Heal" },
   blight = { name = "Blight", short = "Blight", color = { 0.55, 0.60, 0.45 }, glow = { 0.70, 0.80, 0.50 }, hex = "8c9973",
              icon = "Interface\\Icons\\Spell_Shadow_CallofBone" },
+  -- Volatile Bombs: an enemy-made orb with a fuse (Core/Board.lua b.meta). Never falls from the sky.
+  bomb   = { name = "Bomb",   short = "Bomb",   color = { 0.42, 0.40, 0.44 }, glow = { 1.00, 0.55, 0.20 }, hex = "b0a8b8",
+             icon = "Interface\\Icons\\INV_Misc_Bomb_02" },
 }
 
 -- Fire > Frost > Nature > Fire; Holy and Shadow are strong against each other.

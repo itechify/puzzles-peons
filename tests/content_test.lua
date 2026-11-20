@@ -24,8 +24,8 @@ T.test("creatures reference real skills, items and evolutions", function()
   for _, key in ipairs(sortedKeys(ns.Creatures)) do
     local c = ns.Creatures[key]
     presentable("creature", key, c)
-    T.ok(ORB[c.attr] and c.attr ~= "heal" and c.attr ~= "blight", key .. " attr")
-    T.ok(c.sub == nil or ORB[c.sub], key .. " sub")
+    T.ok(ORB[c.attr] and c.attr ~= "heal" and c.attr ~= "blight" and c.attr ~= "bomb", key .. " attr")
+    T.ok(c.sub == nil or (ORB[c.sub] and c.sub ~= "bomb"), key .. " sub")
     T.ok(ns.Actives[c.active], key .. " active " .. tostring(c.active))
     T.ok(ns.Leaders[c.leader], key .. " leader " .. tostring(c.leader))
     T.ok(c.maxLevel == ns.RarityCap[c.rarity], key .. " maxLevel")
@@ -55,7 +55,8 @@ end)
 
 T.test("enemies reference real actions and recruits; every action is well formed", function()
   local ACTION = { attack = true, blight = true, poison = true, bind = true, shield = true, absorb = true,
-    comboShield = true, haste = true, heal = true, wait = true, convert = true, phase = true, veil = true }
+    comboShield = true, haste = true, heal = true, wait = true, convert = true, phase = true, veil = true,
+    flood = true, bombs = true }
   for _, key in ipairs(sortedKeys(ns.EnemyActions)) do
     local a = ns.EnemyActions[key]
     T.ok(ACTION[a.action], key .. " action")

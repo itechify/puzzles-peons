@@ -70,6 +70,7 @@ local function keysOf(events)
         for _, c in ipairs(step.combos or {}) do
           if c.type == "blight" then add("board:blightCombo") end
           if c.type == "heal" then add("board:healCombo") end
+          if c.type == "bomb" then add("board:bombCombo") end
         end
       end
     elseif t == "recruit" and e.duplicate then

@@ -390,6 +390,21 @@ end
 
 function Present.statusTick(ev, seq)
   local k = animK()
+  -- Board mechanics: the water ticks down or recedes, fuses burn down (numbers on the bombs).
+  if ev.what == "flood" then
+    seq:Add(function(instant)
+      if instant then return end
+      S.view:PlayFloodTick(ev.flooded, ev.receded)
+      if ev.receded and #ev.receded > 0 then play("convert") end
+    end, (ev.receded and #ev.receded > 0) and 0.3 * k or 0.05 * k)
+    return
+  elseif ev.what == "fuse" then
+    seq:Add(function(instant)
+      if instant then return end
+      S.view:SetFuses(ev.fuses)
+    end, (ev.fuses and #ev.fuses > 0) and 0.2 * k or 0)
+    return
+  end
   seq:Add(function(instant)
     if instant then return end
     local vm = S.vm
@@ -540,10 +555,54 @@ function Present.enemyAction(ev, seq)
         refreshTeamHp(false)
       end
       if ev.changed and #ev.changed > 0 then
-        S.view:PlayChanged(ev.changed, ev.to or "blight")
+        local fuses
+        if ev.to == "bomb" then
+          fuses = {}
+          for _, i in ipairs(ev.changed) do fuses[i] = ev.fuse end
+        end
+        S.view:PlayChanged(ev.changed, ev.to or "blight", nil, fuses)
+      end
+      if ev.action == "flood" and ev.cells then
+        S.view:PlayFlood(ev.cells, ev.turns)
       end
     end
   end, dur, function() S.view:FinishAnimations() end)
+end
+
+-- Volatile Bombs going off (after the move, before the enemies act): each bomb flashes and turns to
+-- Blight, a blast flies from it to the team HP bar, and the damage lands there.
+function Present.explode(ev, seq)
+  local k = animK()
+  local blastT = 0.22 * k
+  seq:Add(function(instant)
+    if instant then return end
+    local vm = S.vm
+    S.view:PlayExplode(ev.cells or {})
+    play("teamHit")
+    local hx, hy = hpCenter()
+    local n = #(ev.cells or {})
+    for idx, i in ipairs(ev.cells or {}) do
+      local bx, by = S.view:CellCenter(i)
+      local x0, y0 = BU.BOARD_X + bx, BU.BOARD_Y + by
+      local last = (idx == n)
+      local dmg = ev.hits and ev.hits[idx] or 0
+      projectile(x0, y0, hx + (idx - (n + 1) / 2) * 30, hy, 1, 0.5, 0.15, blastT, 0.04 * (idx - 1), function()
+        if dmg > 0 then
+          floatText("-" .. fmtInt(dmg), hx - 60 + idx * 26, hy - 6, { size = 20, r = 1, g = 0.45, b = 0.15,
+            tag = (idx == 1) and "BOOM" or nil, tagColor = { 1, 0.75, 0.3 }, tagSide = "left" })
+        end
+        burst(hx, hy - 20, 1, 0.5, 0.15, 150, 0.3)
+        vm.hp = max(0, S.hp.value - dmg)
+        if last then
+          vm.hp = ev.hp or vm.hp
+          shake(6, 0.3)
+          teamHitSound()
+        end
+        refreshTeamHp(true)
+        refreshIntents()
+      end)
+    end
+  end, 0.45 * k + blastT, function() S.view:FinishAnimations() end)
 end
 
 function Present.intent(ev, seq)

@@ -49,6 +49,7 @@ UI\Sound.lua
 UI\OrbArt.lua
 UI\Models.lua
 UI\BoardView.lua
+UI\BoardHazards.lua
 UI\MainFrame.lua
 UI\SelfCheck.lua
 UI\Screens\Home.lua

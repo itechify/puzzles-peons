@@ -7,6 +7,8 @@ local ADDON, ns = ...
 --   OrbArt.Media(name)                -- full path of a shared effect texture (glow, ring, flash, ...)
 --   OrbArt.Color(t) / OrbArt.Glow(t)  -- r, g, b of the orb colour / glow colour
 --   OrbArt.CreateOrb(parent, size)    -- a pooled-friendly orb widget (Frame) with art, glow, shadow, flash
+--   orb:SetFuse(n)                    -- Volatile Bombs: the fuse count drawn on the orb (nil hides it);
+--                                        at 1 a red ring pulses (an AnimationGroup: no OnUpdate)
 
 local OrbArt = {}
 ns.OrbArt = OrbArt
@@ -17,7 +19,11 @@ local function mediaRoot()
 end
 
 -- Types that have custom art.
-OrbArt.CUSTOM = { fire = true, frost = true, nature = true, holy = true, shadow = true, heal = true, blight = true }
+OrbArt.CUSTOM = { fire = true, frost = true, nature = true, holy = true, shadow = true, heal = true, blight = true,
+  bomb = true }
+
+-- The client's standard font (follows font-replacing UI skins), else Friz Quadrata.
+local FONT = (GameFontNormal and GameFontNormal.GetFont and GameFontNormal:GetFont()) or "Fonts\\FRIZQT__.TTF"
 
 function OrbArt.Media(name)
   return mediaRoot() .. name
@@ -70,6 +76,7 @@ local OrbMixin = {}
 
 function OrbMixin:SetType(t)
   self.type = t
+  if t ~= "bomb" then self:SetFuse(nil) end
   local custom = OrbArt.Apply(self.art, t)
   if custom then
     self.iconRing:Hide()
@@ -90,6 +97,38 @@ function OrbMixin:SetOrbSize(px)
   self.glow:SetSize(px * 1.7, px * 1.7)
   self.shadow:SetSize(px * 1.05, px * 1.05)
   self.flash:SetSize(px * 1.5, px * 1.5)
+  self.urgent:SetSize(px * 1.12, px * 1.12)
+end
+
+-- The fuse count on a bomb (nil or 0 hides it). Fuse 1 is the last move: red number, pulsing ring.
+function OrbMixin:SetFuse(n)
+  n = tonumber(n)
+  if not n or n <= 0 then
+    if self.fuseN ~= nil then
+      self.fuseN = nil
+      self.fuse:Hide()
+      self.urgent:Hide()
+      if self.urgentAnim then self.urgentAnim:Stop() end
+    end
+    return
+  end
+  if self.fuseN == n then
+    -- Same number (e.g. a re-layout after the window was hidden): make sure the last-move pulse runs.
+    if n <= 1 and self.urgentAnim and not self.urgentAnim:IsPlaying() then self.urgentAnim:Play() end
+    return
+  end
+  self.fuseN = n
+  self.fuse:SetText(string.format("%d", math.floor(n)))
+  self.fuse:Show()
+  if n <= 1 then
+    self.fuse:SetTextColor(1, 0.35, 0.25)
+    self.urgent:Show()
+    if self.urgentAnim then self.urgentAnim:Play() end
+  else
+    self.fuse:SetTextColor(1, 0.92, 0.7)
+    self.urgent:Hide()
+    if self.urgentAnim then self.urgentAnim:Stop() end
+  end
 end
 
 function OrbArt.CreateOrb(parent, size)
@@ -123,6 +162,27 @@ function OrbArt.CreateOrb(parent, size)
   f.flash:SetBlendMode("ADD")
   f.flash:SetPoint("CENTER")
   f.flash:SetAlpha(0)
+
+  -- Bomb fuse: a number on the orb's centre plate, and a red ring that pulses at fuse 1.
+  f.urgent = f:CreateTexture(nil, "OVERLAY", nil, 1)
+  f.urgent:SetTexture(OrbArt.Media("ring"))
+  f.urgent:SetBlendMode("ADD")
+  f.urgent:SetVertexColor(1, 0.25, 0.15)
+  f.urgent:SetPoint("CENTER")
+  f.urgent:Hide()
+  if f.urgent.CreateAnimationGroup then
+    local ag = f.urgent:CreateAnimationGroup()
+    local a = ag:CreateAnimation("Alpha")
+    a:SetFromAlpha(0.25)
+    a:SetToAlpha(1)
+    a:SetDuration(0.35)
+    ag:SetLooping("BOUNCE")
+    f.urgentAnim = ag
+  end
+  f.fuse = f:CreateFontString(nil, "OVERLAY", nil, 2)
+  f.fuse:SetFont(FONT, 22, "THICKOUTLINE")
+  f.fuse:SetPoint("CENTER", f, "CENTER", 0, -1)
+  f.fuse:Hide()
 
   f:SetOrbSize(size or 60)
   return f

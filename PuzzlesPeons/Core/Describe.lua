@@ -86,6 +86,8 @@ local function effectText(e, ctx)
     end
     return "Strike the target for " .. fmtMult(e.atkMult) .. " ATK " .. attr .. "damage"
   elseif k == "reroll" then return "Replace the whole board"
+  elseif k == "drain" then return "Drain the water from every flooded cell"
+  elseif k == "defuse" then return "Defuse every bomb into a " .. orbName(e.to or "fire") .. " orb"
   end
   return k
 end
@@ -252,9 +254,22 @@ function Describe.intent(intent, run)
   elseif a == "convert" then body = "every " .. orbName(intent.from) .. " orb turns " .. orbName(intent.to)
   elseif a == "phase" then body = "can't be hit, " .. turns(intent.turns)
   elseif a == "veil" then body = "Heal orbs heal " .. pct(1 - (intent.mult or 1)) .. " less, " .. turns(intent.turns)
+  elseif a == "flood" then body = "floods " .. Describe.floodWhere(intent) .. ", " .. turns(intent.turns or 1)
+  elseif a == "bombs" then
+    body = fmtInt(intent.n or 0) .. (intent.n == 1 and " bomb, " or " bombs, ") .. fmtInt(intent.amount or 0)
+      .. " dmg each after " .. turns(intent.fuse or 1)
   elseif a == "wait" then return name
   else body = a end
   return name .. ": " .. body
+end
+
+-- Where a flood intent lands: "the bottom row", "the bottom 2 rows", "6 cells".
+function Describe.floodWhere(intent)
+  if intent.rows then
+    if intent.rows == 1 then return "the bottom row" end
+    return "the bottom " .. fmtInt(intent.rows) .. " rows"
+  end
+  return fmtInt(intent.n or 0) .. " cells"
 end
 
 -- The same intent in fewer words, for an intent line too narrow for Describe.intent ("Hunker Down: -50% damage,
@@ -274,6 +289,11 @@ function Describe.intentShort(intent, run, bodyOnly)
   elseif a == "convert" then body = orbName(intent.from) .. " to " .. orbName(intent.to)
   elseif a == "phase" then body = "out of reach"
   elseif a == "veil" then body = "Heal -" .. pct(1 - (intent.mult or 1))
+  elseif a == "flood" then
+    body = (intent.rows and (intent.rows == 1 and "bottom row" or ("bottom " .. fmtInt(intent.rows) .. " rows"))
+      or (fmtInt(intent.n or 0) .. " cells")) .. ", " .. turns(intent.turns or 1)
+  elseif a == "bombs" then
+    body = fmtInt(intent.n or 0) .. " bombs, " .. fmtInt(intent.amount or 0) .. " dmg in " .. turns(intent.fuse or 1)
   elseif a == "wait" then return name
   else body = a end
   if bodyOnly then return body end

@@ -121,6 +121,21 @@ local HINTS = {
         if not e.dead and e.intent and e.intent.action == "convert" then return true end
       end
     end },
+  -- Board mechanics (Rising Water, Volatile Bombs): what they do, the first time either shows up.
+  { key = "flood", text = "Orbs under water can't match until it drains. You can still drag them through it. The number shows the turns left.",
+    when = function(vm, board)
+      if board and type(board.fx) == "table" and next(board.fx) then return true end
+      for _, e in ipairs(vm.enemies) do
+        if not e.dead and e.intent and e.intent.action == "flood" then return true end
+      end
+    end },
+  { key = "bombs", text = "Bombs explode when their number runs out: they hit your team and turn to Blight. Match three in a line to defuse them.",
+    when = function(vm, board)
+      for _, t in pairs(board and board.cells or {}) do if t == "bomb" then return true end end
+      for _, e in ipairs(vm.enemies) do
+        if not e.dead and e.intent and e.intent.action == "bombs" then return true end
+      end
+    end },
   { key = "active", text = "A creature's skill is READY (glowing card). Click the card to use it; it doesn't use up your move.",
     when = function(vm)
       for _, m in ipairs(vm.team) do

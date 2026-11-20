@@ -254,7 +254,7 @@ local function applyEffect(run, member, e, rng, after)
       for i = 1, Board.size(run.board) do
         local t = run.board.cells[i]
         if t and set[t] and t ~= e.to then
-          run.board.cells[i] = e.to
+          Board.setType(run.board, i, e.to) -- a converted bomb loses its fuse
           changed[#changed + 1] = i
         end
       end
@@ -331,6 +331,13 @@ local function applyEffect(run, member, e, rng, after)
   elseif k == "reroll" then
     Board.reroll(run.board, rng)
     return { kind = "reroll", board = Board.serialize(run.board) }
+  elseif k == "drain" then
+    -- Rising Water: every flooded cell is dry again. No RNG.
+    return { kind = "drain", cells = Board.drain(run.board) }
+  elseif k == "defuse" then
+    -- Volatile Bombs: every bomb becomes `to` (default Fire) and its fuse goes. No RNG.
+    local to = e.to or "fire"
+    return { kind = "defuse", to = to, changed = Board.convert(run.board, "bomb", to) }
   end
   return { kind = k }
 end

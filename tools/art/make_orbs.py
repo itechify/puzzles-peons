@@ -1,6 +1,7 @@
 """Generates the board art for Puzzles & Peons.
 
-Run from the repo root:  python -I tools/art/make_orbs.py
+Run from the repo root:  python -I tools/art/make_orbs.py [name ...]
+(names limit the run to those textures, e.g. "bomb water"; no names = all of them)
 
 Writes PuzzlesPeons/Media/Orbs/*.tga (32-bit uncompressed BGRA with alpha, bottom-left origin,
 power-of-two sizes, the format the WoW client reads) and a .png twin of each (the browser
@@ -8,6 +9,9 @@ emulator shows PNGs). Pillow is the only dependency; numpy is not needed.
 
 Textures:
   <orb>.tga        128x128 glossy gem per orb type, with a distinct symbol (colour-blind safe)
+  bomb.tga         128x128 iron bomb orb (Volatile Bombs): fuse cap and spark, a dark centre plate where
+                   the UI draws the fuse count
+  water.tga        64x64   flooded-cell overlay (Rising Water): translucent water with wave lines
   glow.tga         128x128 soft white halo (tint + ADD blend)
   ring.tga         128x128 white selection ring (tint)
   flash.tga        128x128 white four-point sparkle for match flashes (tint + ADD)
@@ -423,6 +427,90 @@ def composite_symbol(base, mask, pal):
     return out
 
 
+BOMB = {"body": (74, 72, 84), "light": (178, 176, 196), "sym": (255, 236, 200)}
+
+
+def make_bomb():
+    """Iron bomb: a glossy dark sphere, a riveted band, a brass fuse cap with a spark (upper right) and a
+    dark centre plate that keeps the UI's fuse number readable."""
+    N = 128 * SS
+    base = render_body(N // 2, BOMB, matte=False, seed=11).resize((N, N), Image.BICUBIC)
+    out = base.copy()
+    c = N / 2
+    # Centre plate: dark recess with a light lower rim (the number sits here).
+    plate = Image.new("L", (N, N), 0)
+    R = N * 0.215
+    ImageDraw.Draw(plate).ellipse([c - R, c - R + N * 0.02, c + R, c + R + N * 0.02], fill=255)
+    rim = plate.filter(ImageFilter.MaxFilter(int(N * 0.03) | 1))
+    out.alpha_composite(alpha_only(ImageChops.offset(rim, 0, int(N * 0.012)).point(lambda v: int(v * 0.55)), (190, 186, 205)))
+    out.alpha_composite(alpha_only(plate.point(lambda v: int(v * 0.92)), (22, 20, 28)))
+    # Rivets around the plate.
+    rv = Image.new("L", (N, N), 0)
+    d = ImageDraw.Draw(rv)
+    for k in range(8):
+        a = k * math.pi / 4 + math.pi / 8
+        x, y = c + math.cos(a) * N * 0.30, c + N * 0.02 + math.sin(a) * N * 0.30
+        r = N * 0.022
+        d.ellipse([x - r, y - r, x + r, y + r], fill=255)
+    out.alpha_composite(alpha_only(rv.point(lambda v: int(v * 0.8)), (150, 148, 165)))
+    # Fuse cap (brass) at the upper right, inside the silhouette.
+    cap = Image.new("L", (N, N), 0)
+    d = ImageDraw.Draw(cap)
+    cx, cy = c + N * 0.235, c - N * 0.255
+    pts = rotate_pts([(cx - N * 0.07, cy - N * 0.05), (cx + N * 0.07, cy - N * 0.05), (cx + N * 0.07, cy + N * 0.05),
+                      (cx - N * 0.07, cy + N * 0.05)], math.pi / 4, cx, cy)
+    d.polygon(pts, fill=255)
+    out.alpha_composite(alpha_only(cap.filter(ImageFilter.MaxFilter(int(N * 0.016) | 1)), (40, 28, 12)))
+    out.alpha_composite(alpha_only(cap, (214, 168, 74)))
+    # Spark at the cap's tip: an orange-yellow star with a soft glow.
+    sx, sy = cx + N * 0.06, cy - N * 0.06
+    glow = Image.new("L", (N, N), 0)
+    gr = N * 0.09
+    ImageDraw.Draw(glow).ellipse([sx - gr, sy - gr, sx + gr, sy + gr], fill=255)
+    glow = glow.filter(ImageFilter.GaussianBlur(N * 0.035))
+    out.alpha_composite(alpha_only(glow.point(lambda v: int(v * 0.9)), (255, 150, 40)))
+    star = Image.new("L", (N, N), 0)
+    d = ImageDraw.Draw(star)
+    for j in range(4):
+        a = j * math.pi / 2 + math.pi / 4 * (j % 2)
+        tip = (sx + N * 0.075 * math.cos(a), sy + N * 0.075 * math.sin(a))
+        s1 = (sx + N * 0.018 * math.cos(a + math.pi / 2), sy + N * 0.018 * math.sin(a + math.pi / 2))
+        s2 = (sx + N * 0.018 * math.cos(a - math.pi / 2), sy + N * 0.018 * math.sin(a - math.pi / 2))
+        d.polygon([s1, tip, s2], fill=255)
+    out.alpha_composite(alpha_only(star, (255, 236, 150)))
+    # Keep the sphere's silhouette except where the spark glows past it.
+    return down(out, 128)
+
+
+def make_water():
+    """Flooded-cell overlay: translucent blue water filling the cell slot, lighter wave lines, a bright
+    surface edge at the top. Drawn over the orbs, under the held orb."""
+    N = 64 * SS
+    img = Image.new("RGBA", (N, N), (0, 0, 0, 0))
+    body = Image.new("L", (N, N), 0)
+    inset = N * 0.035
+    ImageDraw.Draw(body).rounded_rectangle([inset, inset, N - inset, N - inset], radius=int(N * 0.12), fill=255)
+    grad = Image.linear_gradient("L").resize((N, N))  # 0 top -> 255 bottom
+    alpha = ImageChops.multiply(body, grad.point(lambda v: int(60 + v * 0.26)))
+    img.alpha_composite(alpha_only(alpha, (40, 120, 210)))
+    waves = Image.new("L", (N, N), 0)
+    d = ImageDraw.Draw(waves)
+    for k, y0 in enumerate((0.30, 0.55, 0.80)):
+        pts = []
+        for s in range(41):
+            x = inset + (N - 2 * inset) * s / 40
+            y = N * y0 + math.sin(s / 40 * math.pi * 3 + k * 1.3) * N * 0.025
+            pts.append((x, y))
+        d.line(pts, fill=150 - k * 30, width=int(N * 0.022))
+    waves = ImageChops.multiply(waves.filter(ImageFilter.GaussianBlur(N * 0.006)), body)
+    img.alpha_composite(alpha_only(waves, (190, 230, 255)))
+    edge = Image.new("L", (N, N), 0)
+    ImageDraw.Draw(edge).rounded_rectangle([inset, inset, N - inset, N - inset], radius=int(N * 0.12), outline=200, width=int(N * 0.03))
+    edge = ImageChops.multiply(edge, grad.point(lambda v: 255 - v))
+    img.alpha_composite(alpha_only(edge, (170, 225, 255)))
+    return down(img, 64)
+
+
 def make_orb(name):
     N = 128 * SS
     pal = ORBS[name]
@@ -626,20 +714,22 @@ def make_stage():
 
 
 def main():
-    for name in ORBS:
-        save(make_orb(name), name)
-    save(make_glow(), "glow")
-    save(make_ring(), "ring")
-    save(make_flash(), "flash")
-    save(make_spark(), "spark")
-    save(make_shadow(), "dropshadow")
-    save(make_cell(), "cell")
-    save(make_portrait_ring(), "portrait_ring")
-    save(make_badge(), "badge")
-    save(make_pointer(), "pointer")
-    save(make_chevron(), "chevron")
-    save(make_bar(), "bar")
-    save(make_stage(), "stage")
+    jobs = [(name, (lambda n=name: make_orb(n))) for name in ORBS]
+    jobs += [
+        ("bomb", make_bomb), ("water", make_water),
+        ("glow", make_glow), ("ring", make_ring), ("flash", make_flash), ("spark", make_spark),
+        ("dropshadow", make_shadow), ("cell", make_cell), ("portrait_ring", make_portrait_ring),
+        ("badge", make_badge), ("pointer", make_pointer), ("chevron", make_chevron), ("bar", make_bar),
+        ("stage", make_stage),
+    ]
+    only = set(sys.argv[1:])
+    unknown = only - {name for name, _ in jobs}
+    if unknown:
+        print("unknown texture(s):", " ".join(sorted(unknown)))
+        return 1
+    for name, fn in jobs:
+        if not only or name in only:
+            save(fn(), name)
 
 
 if __name__ == "__main__":

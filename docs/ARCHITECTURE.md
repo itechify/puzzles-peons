@@ -44,6 +44,20 @@ state. Reloading mid-presentation shows the committed state. Rewards are granted
 `{ steps = { {combos, falls, spawns}, ... }, combos = {...} }`; `opts = { weights, unmatchable, noSkyfall, maxSteps }`. Normal skyfall uses
 `Board.DEFAULT_WEIGHTS` (six orbs, equal, no Blight).
 
+Board mechanics (DESIGN.md, "Next content"). Two optional maps ride on the board. Both are nil on a board that never used them, and they go back to nil when emptied,
+so a normal run's board keeps exactly `{cols, rows, cells}`:
+- `fx[i] = { kind = "flooded", turns = n }` (Rising Water) belongs to the **cell**. Swaps, gravity and refill move orbs through it; it never moves. `Board.findCombos`
+  treats a flooded cell like an empty one, so an orb there never counts and breaks a line: `FFF~F` (cell 4 flooded) is one 3-match of cells 1-3, and a line needs
+  three dry orbs in a row. `Board.flood(b, cells, turns)` (an already flooded cell keeps the longer count), `Board.bottomRows(b, n)`, `Board.randomDryCells(b, rng, n)`,
+  `Board.drain(b)`, `Board.tickFlood(b) -> flooded {{cell, turns}}, receded {cells}`, `Board.flooded(b, i)`.
+- `meta[i] = { fuse, dmg, src = actionKey, from = enemyKey }` (Volatile Bombs) belongs to the **orb** of type `"bomb"`. Every Board function that moves an orb moves it
+  (`swap`/`applyPath`, `gravity`); every one that changes the type away from bomb drops it (`setType`, `convert`, `convertRandom`, `clear` = a matched bomb is defused,
+  `reroll`). `Board.placeBombs(b, rng, n, fuse, dmg, src, from)` draws like `convertRandom`; `Board.tickFuses(b) -> fuses {{cell, fuse}}, exploded {{cell, dmg, src, from}}`
+  (an exploded bomb becomes Blight). Bombs never fall: `fill` and `refill` draw from `Board.SKY_TYPES` (the seven old types), whatever the weights say. `Board.ALL_TYPES`
+  has eight types (bomb letter `X`).
+- `Board.serialize` writes a plain board exactly as before (`"FFINLH/..."`) and adds `;w=<cell>:<turns>,...` and `;m=<cell>:<fuse>:<dmg>:<src>:<from>,...` sections only
+  when the maps exist; `deserialize` reads both forms. `Board.copy` deep-copies the maps.
+
 ### Run (resumable dungeon state, `db.run`; plain tables only)
 ```lua
 run = {
@@ -52,7 +66,7 @@ run = {
   tutorial = nil | { step = 1, path = {...} },
   heroic = nil | true, modifier = nil | { key, name, text, ...params },   -- deep copy of the dungeon's modifier
   firstClear = nil | true,
-  board = { cols, rows, cells },
+  board = { cols, rows, cells, fx = nil | {...}, meta = nil | {...} },   -- see Board above; saved as the table itself
   hp, maxHp, rcv,
   team = { { uid, key, level, hp, atk, rcv, attr, sub, family, active, cd, cdMax, bound, helper = true|nil }, ... },  -- snapshot at start, slot 1 = leader
   target = nil | enemyIndex,
@@ -68,7 +82,8 @@ run = {
   result = nil | "victory" | "defeat" | "abandoned",
 }
 ```
-`Run.validate(run)` decides whether a saved run can resume; an invalid one is abandoned safely. A run that is Heroic for a dungeon without a Heroic
+`Run.validate(run)` decides whether a saved run can resume (it accepts bomb cells and repairs the board maps: malformed or off-board flood
+records are dropped, a bomb with no state gets `{fuse = 2, dmg = 0}`, state on a non-bomb cell is dropped); an invalid one is abandoned safely. A run that is Heroic for a dungeon without a Heroic
 spec is rejected (reason `"heroic"`), a non-`true` heroic flag is dropped with its modifier, and a lost modifier is re-copied.
 
 ### Profile (`db.profile`, `Profile.new`)
@@ -112,6 +127,7 @@ newer build keeps its version and only gets what this build needs repaired. A sh
 - v4: `profile.bag`, `profile.loadout`, and `run.supplies = {}`.
 - v5: nothing is written; Heroic fields (`heroicClears`, `heroicBest`, `medals[key].heroic`) appear with the first Heroic win. A run in progress stays a normal run.
 - v6: a dungeon whose `unlock` target is closed opens it if the profile has `clears >= 1` (a save that beat the Deadmines finds Shadowfang open, with no notice and nothing granted).
+- (no version) Board mechanics add only the optional `board.fx` / `board.meta` fields, so no migration: an old run has neither and plays as before.
 - v7: saved teams. `profile.teams` is padded to five team tables and `activeTeam` is made an integer 1..5. Team 1 and any other team table the save had are kept as they are; a run in progress is untouched.
 
 ## Core/Game API (the commit layer; pure, takes `db`)
@@ -150,7 +166,8 @@ Events are copies: changing one never changes `db`. Numbers are the values *afte
 Every field added after the first version is optional, so an older presenter keeps working.
 
 Order inside `submitMove`: `board`, `comboTotal`, `attack` / `enemyDefeated` (slot order), `enemyStatus` (thresholds), `heal`, `statusTick` / `cooldowns` (step 4),
-`countdown` for each living enemy, then per acting enemy `enemyAction` + `intent`, then `intent` for enemies refreshed without acting,
+then, while an enemy is still alive, the board hazards (`Combat.tickBoard`: `statusTick{what="flood"}`, `statusTick{what="fuse"}`, `explode`; nothing at all on a board
+without the maps), then (unless an explosion felled the team) `countdown` for each living enemy, then per acting enemy `enemyAction` + `intent`, then `intent` for enemies refreshed without acting,
 `statusTick{what="shield"}` (end of turn), and finally `defeat`, or `floorClear` + (`floorStart` + preemptives | `victory` + `levelUp` / `recruit`).
 
 - `runStart {runId, dungeon, board, hp, maxHp, tutorial?, heroic?, modifier?}`: first event of `startRun`.
@@ -165,14 +182,24 @@ Order inside `submitMove`: `board`, `comboTotal`, `attack` / `enemyDefeated` (sl
 - `enemyStatus {enemy, status = "enraged", mult}` or `{enemy, status = "threshold", action}`: changes what the enemy does next, never what lands this turn; a refreshed `intent` follows.
 - `statusTick {what = "poison", amount, hp, expired}` (poison never takes the team below 1 HP) or `{what = "shield"|"haste"|"moveBonus"|"buff"|"bind"|"enemyShield"|"absorb"|"comboShield"|"veil"|"phased", expired = true, slot|enemy|attr|family}`.
 - `cooldowns {cds = { [slot] = cd }}`, `countdown {enemy, cd}`.
+- Board hazards (after the step-4 statuses, so poison's 1 HP floor never undoes a blast; skipped on a move that clears the floor, which stops the clock):
+  `statusTick {what = "flood", flooded = { {cell, turns} }, receded = { cells }, expired = true|nil}` every turn the board has water;
+  `statusTick {what = "fuse", fuses = { {cell, fuse} }}` every turn it has bombs (still-ticking ones);
+  `explode {cells, hits = {dmg per bomb}, amount, hp, hpBefore, to = "blight", key = actionKey, text, from = enemyKey}` when a fuse reached 0. Each bomb deals its stored
+  `dmg` through the team shield and leader damage reduction (minimum 1, like an attack hit) and can defeat the team; the enemy phase is then skipped. Stats fold it in
+  like an enemy hit (`lastHit`, the `bigHit` defeat cause, lowest HP).
+  Water and bombs are board state, so they carry to the next floor with the orbs (a floor-clearing move does not tick them).
+  Timing: a flood cast with `turns = n` (in the enemy phase or as a preemptive) blocks exactly the next n moves; a bomb with `fuse = n` explodes after the n-th move
+  that follows it, unless matched or converted first.
 - `enemyAction {enemy, action, key, text, preemptive?, hp = teamHpAfter, ...}`, by action: `attack` `hits = {dmg, ...}` (after the team shield and reduction);
-  `blight` `changed = {cells}, to = "blight"`; `convert` `changed, from, to` (the list may be empty); `poison` / `bind` / `shield` / `absorb` / `comboShield` / `haste`
+  `blight` `changed = {cells}, to = "blight"`; `flood` `cells, turns` (every cell the water now covers); `bombs` `changed, to = "bomb", fuse, dmg`; `convert` `changed, from, to` (the list may be empty); `poison` / `bind` / `shield` / `absorb` / `comboShield` / `haste`
   `status = {<name> = {...}}` (bind also `slot`); `phase` `status = {phased = {turns}}`; `veil` `status = {veil = {mult, turns}}`; `heal` `amount, enemyHp`.
-- `intent {enemy, intent, cd}`: the next intent and countdown. Intent fields: `{key, action, text, icon, amount, hits, n, turns, slot, attr, combos, reduce, seconds, pct, from, to, mult, override}`.
+- `intent {enemy, intent, cd}`: the next intent and countdown. Intent fields: `{key, action, text, icon, amount, hits, n, turns, slot, attr, combos, reduce, seconds, pct, from, to, mult, rows, fuse, override}`.
+  Flood: `rows` (bottom rows, no RNG) or `n` (random dry cells, picked when it lands), `turns`. Bombs: `n`, `fuse`, `amount` (per bomb, pre-mitigation: spec `dmg`, else ATK x `mult`, enrage applies).
   `intent.amount` is per hit and **pre-mitigation**. Convert intents carry no count (the board changes before it lands).
 - `active {slot, skill, cd, hp, effects}` and `supply {index, key, effects, hp}` share effect records: `{kind = "convert", from, to, changed}`, `spawn`, `delay {turns, enemies}`,
   `shield {reduce, turns}`, `heal {amount, hp}`, `cure`, `cleanse {to, changed, cured}`, `buff {attr|family, atkMult, turns}`, `moveTime {seconds, turns}`,
-  `gravity {pct, targets}`, `strike {attr, targets}`, `reroll {board}`. `enemyDefeated`, `floorClear` and friends can follow.
+  `gravity {pct, targets}`, `strike {attr, targets}`, `reroll {board}`, `drain {cells}` (every flooded cell dries), `defuse {to, changed}` (every bomb becomes `to`, default Fire). `enemyDefeated`, `floorClear` and friends can follow.
 - `floorClear {floor, floors, xp, gold}` (a Heroic run: the totals are already x`rewardMult`, floored) and `floorStart {floor, floors, enemies}`.
 - `victory {result, rewards}` and `defeat {result = "defeat"|"abandoned", rewards}`; `rewards` is also `db.lastResult`.
 - `levelUp {uid, key, level, from, cost?, catchUp?}` (`cost` when from Training), `recruit {uid, key, duplicate, skill, gold?, cdFrom?, cdTo?, starter?, contract?}`
@@ -239,7 +266,8 @@ medals (medal gold goes to `profile.gold` but is not in `rewards.gold`); `reward
 - `Creatures.lua`: `ns.Creatures[key] = { name, family, attr, sub, rarity, maxLevel, hp = {l1, max}, atk, rcv, active, leader, evolvesTo, evolveItem, evolveGold, asset, icon, flavor, retired? }`; `ns.Starters`; `ns.RarityCap`.
 - `Enemies.lua`: `ns.Enemies[key] = { name, short?, attr, hp, atk, def, cd, pattern = {actionKeys}, preemptive, thresholds = {{below, enrage|action}}, recruit, dropRate, asset, icon, boss?, elite? }`
   (`short`: the battle name when the full one does not fit its 120 px row at 11 pt); `ns.BOSS_REPEAT_DROP = 0.25`.
-- `Skills.lua`: `ns.Actives[key]`, `ns.Leaders[key]`, `ns.EnemyActions[key]`; effect vocabularies are in the file header.
+- `Skills.lua`: `ns.Actives[key]`, `ns.Leaders[key]`, `ns.EnemyActions[key]`; effect vocabularies are in the file header. Board-mechanic templates no enemy uses yet:
+  `rising_water` (bottom row, 2 turns), `rising_tide` (bottom 2 rows), `flash_flood` (6 random cells), `bomb_toss` (3 bombs, fuse 3, ATK x1), `bomb_volley` (5, fuse 2, x0.7).
 - `Dungeons.lua`: `ns.Dungeons[key] = { name, zone, order, recommended, floors = { {pool, count, scale, elite?} | {boss, adds, scale} }, unlock, rewards, medals, heroic, tutorial?, art }`; `ns.DungeonOrder`, `ns.MedalOrder` (the three normal medals), `ns.MedalNames`.
 - `Items.lua`: trophies (`ns.Items`), supplies. `AssetIds.lua`: verified client ids (evidence in `docs/research/assets.md`). Every enemy and creature `asset` key is the snake_case form of an `ns.AssetIds.creatures` entry.
 
@@ -247,6 +275,11 @@ medals (medal gold goes to `profile.gold` but is not in `rewards.gold`); `reward
 
 - `ns.Theme`: colours, fonts, `Theme.ApplyBackdrop(frame, style)`, `Theme.ANIM = { full = 1, reduced = 0.6, minimal = 0.15 }`.
 - `ns.Sequencer`: `seq = Sequencer.new(owner)`; `seq:Add(fn, duration)`, `seq:Wait(t)`, `seq:Run(onDone)`, `seq:FinishAll()` (runs every remaining step with `instant = true`), `seq:Clear()`. One OnUpdate, removed when idle.
+- `ns.BoardView` keeps `view.flood[i] = turns` and `view.meta[i] = fuse` beside its cells (from `SetBoard`, moved by the drag and resolve steps like the core moves
+  them). `UI/BoardHazards.lua` draws them: a water overlay per flooded cell on its own layer (over the orbs, under the effects and the held orb) with the turn count, and
+  the fuse as a FontString on the orb sprite (`orb:SetFuse(n)`, a pulsing red ring at 1 via an AnimationGroup, no OnUpdate). `:PlayFlood(cells, turns)`,
+  `:PlayFloodTick(flooded, receded)`, `:PlayDrain(cells)`, `:SetFuses(list)`, `:PlayExplode(cells, onDone)`, `:GetFx()`, `:PlayChanged(cells, toType, onDone, fuses)`.
+  Water animations are cosmetic; `_layout` repaints the water from the model, so a skip ends on the committed board.
 - `ns.BoardView.new(parent, opts)`: `:SetBoard`, `:SetInputEnabled`, `:SetMoveTime`; callbacks `onMoveFinished(path)`, `onPickup()`, `onSwap(n)`; `:PlaySteps(steps, opts, onCombo, onDone)`, `:PlayChanged(cells, toType, onDone)`,
   `:CancelDrag()` (restores the board if no swap happened; returns the path or nil), `:IsDragging()`, `:FinishAnimations()`. OnUpdate runs only while dragging or animating.
 - Screens: `ns.Screens[name] = { create(parent) -> frame, show(frame, ...), hide(frame) }`; `ns.UI.Show(name, ...)` switches. Screen names: `home` (also `dungeons`), `starter`, `team`, `battle`, `results`, `settings`.

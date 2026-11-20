@@ -5,7 +5,9 @@ local ADDON, ns = ...
 --
 -- Turn summary (Combat.summarize): { total, distinct, maxCount, maxByType = {type=n},
 --   byType = {type = {counts...}}, orbs = {type = orbs matched} }
--- `distinct` counts attributes (Fire, Frost, Nature, Holy, Shadow): Heal and Blight never count.
+-- `distinct` counts attributes (Fire, Frost, Nature, Holy, Shadow): Heal, Blight and Bomb never count.
+-- A bomb match is a combo like any other (it raises the combo count and multiplier) but never
+-- counts toward `maxCount` (big-match leader skills), like Blight.
 
 local Combat = {}
 ns.Combat = Combat
@@ -80,7 +82,7 @@ function Combat.summarize(combos)
     table.insert(s.byType[t], c.count)
     s.orbs[t] = (s.orbs[t] or 0) + c.count
     if c.count > (s.maxByType[t] or 0) then s.maxByType[t] = c.count end
-    if t ~= "blight" and c.count > s.maxCount then s.maxCount = c.count end
+    if t ~= "blight" and t ~= "bomb" and c.count > s.maxCount then s.maxCount = c.count end
   end
   return s
 end
@@ -442,6 +444,17 @@ function Combat.makeIntent(run, e, rng)
     intent.turns = spec.turns
   elseif a == "veil" then
     intent.mult, intent.turns = spec.mult, spec.turns
+  elseif a == "flood" then
+    -- Rising Water: the bottom `rows` rows, or `cells` random dry cells picked when it lands (the
+    -- preview promises the count, never which cells).
+    intent.rows = spec.rows
+    if not spec.rows then intent.n = spec.cells end
+    intent.turns = spec.turns
+  elseif a == "bombs" then
+    -- Volatile Bombs: `n` random orbs become bombs with `fuse`; each one that goes off deals `amount`
+    -- (pre-mitigation, like an attack's per-hit amount): spec.dmg when given, else ATK x spec.mult.
+    intent.n, intent.fuse = spec.n, spec.fuse
+    intent.amount = spec.dmg or floor(atk * (spec.mult or 1) + 0.5)
   end
   return intent, spec
 end
@@ -467,6 +480,47 @@ end
 function Combat.intentDamage(run, it)
   if not it or it.action ~= "attack" then return 0 end
   return math.max(1, floor((it.amount or 0) * damageKeep(run))) * (it.hits or 1)
+end
+
+-- Board hazards (Rising Water, Volatile Bombs), step 4b of a move: after the player's matches resolved
+-- and the statuses ticked, before the enemies act. Game.submitMove calls it only while an enemy is
+-- still alive (a move that clears the floor stops the clock). Draws no RNG. Emits nothing on a board
+-- with neither map, so normal runs keep their exact event log.
+--   statusTick { what = "flood", flooded = { {cell, turns} }, receded = { cells }, expired = true|nil }
+--   statusTick { what = "fuse", fuses = { {cell, fuse} } }                  (bombs still ticking)
+--   explode { cells, hits = {dmg per bomb}, amount, hp, hpBefore, to = "blight", key, text, from }
+-- A bomb deals its stored damage through the team shield and leader damage reduction, like an attack
+-- hit (minimum 1, never below 0 HP). The explosion can defeat the team.
+function Combat.tickBoard(run, events)
+  local b = run.board
+  if type(b) ~= "table" then return end
+  if b.fx then
+    local flooded, receded = ns.Board.tickFlood(b)
+    events[#events + 1] = { type = "statusTick", what = "flood", flooded = flooded, receded = receded,
+      expired = (#flooded == 0) or nil }
+  end
+  if b.meta then
+    local fuses, exploded = ns.Board.tickFuses(b)
+    events[#events + 1] = { type = "statusTick", what = "fuse", fuses = fuses }
+    if #exploded > 0 then
+      local keep = damageKeep(run)
+      local ev = { type = "explode", cells = {}, hits = {}, to = "blight", hpBefore = run.hp }
+      local total = 0
+      for _, x in ipairs(exploded) do
+        local dmg = (x.dmg or 0) > 0 and math.max(1, floor(x.dmg * keep)) or 0
+        run.hp = math.max(0, run.hp - dmg)
+        total = total + dmg
+        ev.cells[#ev.cells + 1] = x.cell
+        ev.hits[#ev.hits + 1] = dmg
+        ev.key = ev.key or x.src
+        ev.from = ev.from or x.from
+      end
+      local spec = ev.key and ns.EnemyActions and ns.EnemyActions[ev.key]
+      ev.text = spec and spec.name or nil
+      ev.amount, ev.hp = total, run.hp
+      events[#events + 1] = ev
+    end
+  end
 end
 
 function Combat.enemyAct(run, i, rng, events, preemptive)
@@ -526,6 +580,16 @@ function Combat.enemyAct(run, i, rng, events, preemptive)
   elseif a == "veil" then
     run.status.veil = { mult = it.mult, turns = it.turns }
     ev.status = { veil = { mult = it.mult, turns = it.turns } }
+  elseif a == "flood" then
+    -- Rows: no RNG. Random cells: drawn now, from the dry cells.
+    local cells
+    if it.rows then cells = ns.Board.bottomRows(run.board, it.rows)
+    else cells = ns.Board.randomDryCells(run.board, rng, it.n or 0) end
+    ev.cells = ns.Board.flood(run.board, cells, it.turns)
+    ev.turns = it.turns
+  elseif a == "bombs" then
+    ev.changed = ns.Board.placeBombs(run.board, rng, it.n or 0, it.fuse, it.amount, it.key, e.key)
+    ev.to, ev.fuse, ev.dmg = "bomb", it.fuse, it.amount
   end
   ev.hp = run.hp
   events[#events + 1] = ev

@@ -15,6 +15,8 @@ local ADDON, ns = ...
 --   gravity{pct}                          pct of each living enemy's current HP as damage
 --   strike{atkMult, attr?}                the user's ATK x atkMult at the target (attribute applies)
 --   reroll{}                              a fresh board with no matches
+--   drain{}                               every flooded cell is dry again (Rising Water)
+--   defuse{to?}                           every bomb becomes `to` (default fire) and its fuse goes (Volatile Bombs)
 --
 -- Leader effect kinds. The slot-1 leader's skill applies, and so does the slot-5 helper's: their
 -- multipliers multiply. Balance keeps the best obtainable lead/helper pair at about x6-8 ATK
@@ -222,6 +224,11 @@ ns.Leaders = {
 --   convert{from, to}   every `from` orb on the board becomes `to` (Curse of the Worgen: Heal -> Shadow)
 --   phase{turns}        the enemy cannot be hit or selected for `turns` of the team's moves (Shadow Port)
 --   veil{mult, turns}   the team's Heal-orb healing is multiplied by `mult` for `turns` moves
+-- Board mechanics (docs/DESIGN.md, "Next content"):
+--   flood{rows | cells, turns}   Rising Water: the bottom `rows` rows, or `cells` random dry cells, are
+--                                flooded for `turns` of the team's moves (orbs there never match)
+--   bombs{n, fuse, mult | dmg}   Volatile Bombs: n random orbs become bombs; each one still on the board
+--                                after `fuse` moves explodes for ATK x mult (or a flat `dmg`) and turns Blight
 ns.EnemyActions = {
   -- Generic attacks
   bite = { action = "attack", name = "Bite", mult = 1, icon = I .. "Ability_Hunter_Pet_Wolf" },
@@ -298,6 +305,13 @@ ns.EnemyActions = {
   void_bolt = { action = "attack", name = "Void Bolt", mult = 1.6, icon = I .. "Spell_Shadow_ShadowBolt" },
   thundershock = { action = "attack", name = "Thundershock", mult = 2.6, icon = I .. "Spell_Shadow_ShadowFury" },
   void_slam = { action = "attack", name = "Void Slam", mult = 1, icon = I .. "Spell_Shadow_SummonVoidwalker" },
+
+  -- Board mechanics: reusable templates for the dungeons that bring them (no enemy uses them yet).
+  rising_water = { action = "flood", name = "Rising Water", rows = 1, turns = 2, icon = I .. "Spell_Shaman_TidalWaves" },
+  rising_tide = { action = "flood", name = "Rising Tide", rows = 2, turns = 2, icon = I .. "Spell_Shaman_TidalWaves" },
+  flash_flood = { action = "flood", name = "Flash Flood", cells = 6, turns = 2, icon = I .. "Spell_Frost_SummonWaterElemental" },
+  bomb_toss = { action = "bombs", name = "Bomb Toss", n = 3, fuse = 3, mult = 1, icon = I .. "INV_Misc_Bomb_01" },
+  bomb_volley = { action = "bombs", name = "Bomb Volley", n = 5, fuse = 2, mult = 0.7, icon = I .. "INV_Misc_Bomb_02" },
 }
 
 for key, a in pairs(ns.Actives) do a.key = key end

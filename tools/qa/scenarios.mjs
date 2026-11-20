@@ -22,6 +22,9 @@ const REQUIRED = [
   'active:buff', 'active:moveTime', 'active:gravity', 'active:strike', 'active:reroll',
   // Revision 5 (Shadowfang Keep): the curse, Shadow Port and the veil, and the two statuses running out.
   'enemyAction:convert', 'enemyAction:phase', 'enemyAction:veil', 'statusTick:phased', 'statusTick:veil',
+  // Board mechanics (Rising Water, Volatile Bombs) and their counters.
+  'enemyAction:flood', 'enemyAction:bombs', 'statusTick:flood', 'statusTick:fuse', 'explode', 'board:bombCombo',
+  'active:drain', 'active:defuse',
 ];
 
 // Orthogonal paths: each must reach the core exactly as dragged.
@@ -657,7 +660,9 @@ scenario('selfcheck', '/pp check and /pp check sound: async report in PuzzlesPeo
   const summary = lines.filter((l) => /^\s+\w+:/.test(l)).map((l) => l.trim());
   ctx.info.push('summary: ' + summary.join(' | '));
   qa.check(state() === before, `the check changed no game state (${before} -> ${state()})`);
-  qa.check(qa.lua1('local r = PuzzlesPeonsDB.selfCheck; return r.build == "1.60.1.70959" and type(r.time) == "number" and #r.results.models.items == 78'), 'report has build, time and one row per creature display plus the control (77 + 1)');
+  // One row per creature display in AssetIds (SelfCheck reads the same table) plus the control row.
+  const displays = qa.lua1(`local n = 0 for _, c in pairs(PP_NS.AssetIds.creatures) do if type(c) == 'table' and c.display then n = n + 1 end end return n`);
+  qa.check(qa.lua1(`local r = PuzzlesPeonsDB.selfCheck; return r.build == "1.60.1.70959" and type(r.time) == "number" and #r.results.models.items == ${displays + 1}`), `report has build, time and one row per creature display plus the control (${displays} + 1)`);
   qa.check(qa.lua1('local c = PuzzlesPeonsDB.selfCheck.results.textures; return c.pass + c.fail + c.skip') >= 40, 'report has a row per texture');
   // The fonts probe (calibrates the emulator's text metrics against the client): the emulator must measure what the
   // probe says it expects, so the client's first report is a like-for-like comparison.
@@ -740,6 +745,181 @@ scenario('forced', 'FORCED intents (state set-up, not natural play): every enemy
   ctx.info.push('forced: ' + forced.map(([key]) => key).join(' ') + ', thresholds');
 });
 
+// Board mechanics (Rising Water, Volatile Bombs): both enemy actions forced through the real UI, the water
+// blocking a real drag, recede, fuses burning down to an explosion, a bomb match, and the two counters.
+// Lua sets up state only (intents, a known board, two test-only actives); every move is a real drag.
+const VIEW_MAPS = `local S = PP_NS.Screens.battle._state(); local r = PuzzlesPeonsDB.run; local b = r.board
+  local bad = {}
+  for i = 1, 30 do
+    local e = b.fx and b.fx[i]; local want = e and e.turns or nil
+    if S.view.flood[i] ~= want then bad[#bad + 1] = "water" .. i end
+    local m = b.meta and b.meta[i]; local fuse = m and m.fuse or nil
+    if S.view.meta[i] ~= fuse then bad[#bad + 1] = "fuse" .. i end
+    local orb = S.view.orbs[i]
+    if orb and orb.fuseN ~= fuse then bad[#bad + 1] = "label" .. i end
+    local w = S.view.water and S.view.water[i]
+    local shown = w and w.tex:IsShown() or false
+    if shown ~= (want ~= nil) then bad[#bad + 1] = "overlay" .. i end
+  end
+  return table.concat(bad, ",")`;
+// Row 5 F F H F N L on a quiet board: dragging 28 into 27 lines up F F F on 25-27, and nothing else matches.
+const QUIET_ROWS = ['INLDIN', 'LDINLD', 'NLDINL', 'DINLDI', 'FFHFNL'];
+const setBoard = (qa, rows, keepMaps = true) => qa.lua1(`local r = PuzzlesPeonsDB.run; local b = PP_NS.Board.fromRows({ "${rows.join('","')}" })
+  if ${keepMaps ? 'true' : 'false'} then b.fx = r.board.fx; b.meta = r.board.meta end
+  if b.meta then for i in pairs(b.meta) do if b.cells[i] ~= "bomb" then b.cells[i] = "bomb" end end end
+  r.board = b; PP_NS.Screens.battle._sync(false); return 1`);
+
+scenario('boardmech', 'BOARD MECHANICS (forced intents): Rising Water and Volatile Bombs through the real UI, drain and defuse', (ctx) => {
+  const qa = ctx.make({ seed: 1201 });
+  qa.chooseStarter('kobold');
+  setupTeam(qa, ['kobold_geomancer', 'kobold_tunneler', 'kobold_vermin', 'kobold_laborer', 'murloc_forager'], 15);
+  qa.startDungeon('elwynn');
+  qa.settle();
+  qa.lua1('for _, e in ipairs(PuzzlesPeonsDB.run.enemies) do e.hp, e.maxHp = 50000, 60000 end PP_NS.Screens.battle._sync(false) return 1');
+  const topUp = () => qa.lua1('local r = PuzzlesPeonsDB.run; r.hp = r.maxHp; PP_NS.Screens.battle._sync(false); return 1');
+  const pres = (k) => qa.coverage().pres[k] || 0;
+  const turn = () => qa.lua1('return PuzzlesPeonsDB.run.turn');
+  const lastCombos = () => qa.lua1('return PP_PROBE.lastCombos');
+  qa.lua1(`local G = PP_NS.Game; local orig = G.submitMove
+    G.submitMove = function(db, path)
+      local ev, why = orig(db, path)
+      PP_PROBE.lastCombos = nil
+      for _, e in ipairs(ev or {}) do if e.type == "comboTotal" then PP_PROBE.lastCombos = e.combos end end
+      return ev, why
+    end return 1`);
+  const quietEnemy = () => qa.lua1(`for i, e in ipairs(PuzzlesPeonsDB.run.enemies) do
+      if not e.dead then e.pattern = { "sniff" }; e.step = 1; e.override = nil; e.cd = 9
+        e.intent = PP_NS.Combat.makeIntent(PuzzlesPeonsDB.run, e, PP_NS.RNG.new(1)) end end
+    PP_NS.Screens.battle._sync(false) return 1`);
+
+  // Rising Water: the bottom two rows flood for 2 turns.
+  topUp();
+  const f0 = pres('enemyAction:flood');
+  qa.lua1('PP_PROBE.forceIntent(1, "rising_tide", 1); PP_NS.Screens.battle._sync(false); return 1');
+  qa.advance(50);
+  qa.check(/bottom 2 rows, 2 turns/.test(qa.lua1('return PP_NS.Describe.intent(PuzzlesPeonsDB.run.enemies[1].intent)')), 'the flood intent says where and for how long');
+  qa.drag(qa.plan({ weak: true }));
+  qa.settle();
+  qa.check(pres('enemyAction:flood') > f0, 'the flood was presented');
+  qa.check(qa.lua1('local n = 0 for _ in pairs(PuzzlesPeonsDB.run.board.fx or {}) do n = n + 1 end return n') === 12, 'twelve cells are under water');
+  qa.check(qa.lua1(VIEW_MAPS) === '', `the view shows exactly the committed water (${qa.lua1(VIEW_MAPS)})`);
+  quietEnemy();
+  // A real drag through the water: the line it makes on the flooded bottom row does not match.
+  for (let move = 1; move <= 2; move++) {
+    topUp();
+    setBoard(qa, QUIET_ROWS);
+    const t0 = turn();
+    qa.drag([28, 22, 27]);
+    qa.settle();
+    qa.check(turn() === t0 + 1 && lastCombos() === 0, `move ${move} under water: the drag passed a turn with no match (${lastCombos()})`);
+    qa.check(qa.lua1(VIEW_MAPS) === '', `after move ${move} the view matches the committed water`);
+  }
+  qa.check(pres('statusTick:flood') >= 2, 'the water ticked and receded on screen');
+  qa.check(qa.lua1('return PuzzlesPeonsDB.run.board.fx == nil'), 'the water is gone after two moves');
+  topUp();
+  setBoard(qa, QUIET_ROWS);
+  qa.drag([28, 22, 27]);
+  qa.settle();
+  qa.check(lastCombos() >= 1, `dry again: the same drag matches (${lastCombos()})`);
+
+  // Volatile Bombs: three bombs with a 3-turn fuse, then three weak moves until they go off.
+  topUp();
+  const b0 = pres('enemyAction:bombs'), x0 = pres('explode');
+  qa.lua1('PP_PROBE.forceIntent(1, "bomb_toss", 1); PP_NS.Screens.battle._sync(false); return 1');
+  qa.advance(50);
+  qa.drag(qa.plan({ weak: true }));
+  qa.settle();
+  qa.check(pres('enemyAction:bombs') > b0, 'the bombs were presented');
+  qa.check(qa.lua1('local n = 0 for _, t in pairs(PuzzlesPeonsDB.run.board.cells) do if t == "bomb" then n = n + 1 end end return n') === 3, 'three bombs on the board');
+  qa.check(qa.lua1(VIEW_MAPS) === '', `every bomb shows its fuse (${qa.lua1(VIEW_MAPS)})`);
+  quietEnemy();
+  for (let n = 0; n < 3 && qa.runExists(); n++) {
+    topUp();
+    // Weak moves that leave the bombs alone (the plan prefers few combos; a matched bomb would be defused).
+    qa.drag(qa.plan({ weak: true }));
+    qa.settle();
+    qa.check(qa.lua1(VIEW_MAPS) === '', `after move ${n + 1} every fuse on screen matches the core`);
+  }
+  qa.check(pres('statusTick:fuse') > 0, 'the fuses burned down on screen');
+  qa.check(pres('explode') > x0, 'the explosion was presented');
+  qa.check(qa.lua1('return PuzzlesPeonsDB.run and PuzzlesPeonsDB.run.board.meta == nil'), 'no bomb left after the blast');
+
+  // A bomb match through the real UI: three bombs, a swap lines them up, they are defused.
+  topUp();
+  qa.lua1(`local r = PuzzlesPeonsDB.run; local b = PP_NS.Board.fromRows({ "INLDIN", "LDINLD", "XXIXLD", "DINLDI", "LDINLD" })
+    b.meta = { [13] = { fuse = 2, dmg = 50 }, [14] = { fuse = 2, dmg = 50 }, [16] = { fuse = 1, dmg = 50 } }
+    r.board = b; PP_NS.Screens.battle._sync(false) return 1`);
+  const bc0 = pres('board:bombCombo');
+  qa.drag([16, 15]);
+  qa.settle();
+  qa.check(pres('board:bombCombo') > bc0, 'the bomb match was presented');
+  qa.check(qa.lua1('return PuzzlesPeonsDB.run.board.meta == nil'), 'the matched bombs were defused');
+
+  // A bomb above a match falls with its fuse (column 1: the match on row 3 drops it one row).
+  topUp();
+  qa.lua1(`local r = PuzzlesPeonsDB.run; local b = PP_NS.Board.fromRows({ "XNLDIN", "LDINLD", "FFHFNL", "DINLDI", "LDINLD" })
+    b.meta = { [1] = { fuse = 3, dmg = 10 } }
+    r.board = b; PP_NS.Screens.battle._sync(false) return 1`);
+  qa.drag([16, 15]);
+  qa.settle();
+  qa.check(qa.lua1('local n = 0 for i, m in pairs(PuzzlesPeonsDB.run.board.meta or {}) do n = n + 1 end return n') === 1 && qa.lua1('return PuzzlesPeonsDB.run.board.cells[1] ~= "bomb"'),
+    'the bomb fell and kept its fuse');
+  qa.check(qa.lua1(VIEW_MAPS) === '', `the fallen fuse shows where the core has it (${qa.lua1(VIEW_MAPS)})`);
+  // A bomb held through a combat hide: the drag is cancelled and the board, fuse included, is restored.
+  const bombAt = qa.lua1('for i = 1, 30 do if PuzzlesPeonsDB.run.board.cells[i] == "bomb" then return i end end');
+  const t1 = turn();
+  qa.drag([bombAt, bombAt % 6 === 0 ? bombAt - 1 : bombAt + 1], { stopAfter: 1 });
+  qa.w.setCombat(true); qa.advance(100);
+  qa.w.setCombat(false); qa.advance(100);
+  qa.w.mouseUp(0, 0); qa.advance(50);
+  qa.open();
+  qa.settle();
+  qa.check(turn() === t1 && qa.lua1(VIEW_MAPS) === '', `a bomb held through a combat hide goes back with its fuse (${qa.lua1(VIEW_MAPS)})`);
+
+  // Water and bombs set up on the board, then /reload: the battle rebuilds both from the saved run.
+  qa.lua1(`local r = PuzzlesPeonsDB.run
+    PP_NS.Board.flood(r.board, PP_NS.Board.bottomRows(r.board, 1), 3)
+    PP_NS.Board.placeBombs(r.board, PP_NS.RNG.new(5), 2, 3, 40, "bomb_toss", "kobold_vermin")
+    PP_NS.Screens.battle._sync(false) return 1`);
+  qa.check(qa.lua1(VIEW_MAPS) === '', 'set-up water and bombs show on the board');
+  qa.reload(cov);
+  qa.open();
+  qa.settle();
+  qa.check(qa.screen() === 'battle', 'back in the battle after /reload');
+  qa.check(qa.lua1('return PuzzlesPeonsDB.run.board.fx ~= nil and PuzzlesPeonsDB.run.board.meta ~= nil'), 'the saved run kept its water and bombs');
+  qa.check(qa.lua1(VIEW_MAPS) === '', `after /reload the view shows the saved water and fuses (${qa.lua1(VIEW_MAPS)})`);
+  // The counters: two test-only actives on the leader's card, clicked through the UI. (Added after the
+  // reload: a saved run whose team names an unknown active is abandoned, as it should be.)
+  qa.lua1(`local ns = PP_NS
+    ns.Actives.qa_drain = { key = "qa_drain", name = "Ebb", cd = 1, icon = "Interface\\\\Icons\\\\Spell_Shaman_TidalWaves", effects = { { kind = "drain" } } }
+    ns.Actives.qa_defuse = { key = "qa_defuse", name = "Tinker", cd = 1, icon = "Interface\\\\Icons\\\\INV_Misc_Bomb_01", effects = { { kind = "defuse", to = "fire" } } }
+    local r = PuzzlesPeonsDB.run
+    r.team[1].active, r.team[1].cd = "qa_drain", 0
+    PP_NS.Screens.battle._sync(false) return 1`);
+  const d0 = pres('active:drain');
+  qa.clickRegion('PP_NS.Screens.battle._state().cards[1]', 'the leader card (drain)');
+  qa.settle();
+  qa.check(pres('active:drain') > d0, 'the drain was presented');
+  qa.check(qa.lua1('return PuzzlesPeonsDB.run.board.fx == nil') && qa.lua1(VIEW_MAPS) === '', 'the water is drained on the board and on screen');
+  qa.lua1('local r = PuzzlesPeonsDB.run; r.team[1].active, r.team[1].cd = "qa_defuse", 0; PP_NS.Screens.battle._sync(false) return 1');
+  const df0 = pres('active:defuse');
+  qa.clickRegion('PP_NS.Screens.battle._state().cards[1]', 'the leader card (defuse)');
+  qa.settle();
+  qa.check(pres('active:defuse') > df0, 'the defuse was presented');
+  qa.check(qa.lua1('return PuzzlesPeonsDB.run.board.meta == nil') && qa.lua1(VIEW_MAPS) === '', 'no bombs left, and no stale fuse label');
+  // Three enemies (the narrowest intent column) with long board-mechanic intents and four-digit numbers,
+  // so textfit measures them (state set-up only).
+  qa.lua1(`local ns = PP_NS; local run = PuzzlesPeonsDB.run; local base = run.enemies[1]
+    for k = 1, 3 do local c = ns.Util.deepCopy(base); c.dead = false; c.status = {}; c.atk = 2400; run.enemies[k] = c end
+    PP_PROBE.forceIntent(1, "bomb_volley", 2); PP_PROBE.forceIntent(2, "rising_tide", 2); PP_PROBE.forceIntent(3, "flash_flood", 2)
+    ns.Screens.battle._sync(false) return 1`);
+  qa.advance(300);
+  qa.check(qa.lua1('return PuzzlesPeonsDB.run.enemies[1].intent.amount') >= 1000, 'a four-digit bomb intent is on screen');
+  qa.checkIdle('after the board mechanics');
+  qa.harvest('board mechanics');
+  ctx.info.push('flood, recede, bombs, explode, bomb match, drain, defuse, /reload');
+});
+
 scenario('selfcheck-timeout', 'the self-check when no model ever fires OnModelLoaded (the timeout path, in memory)', (ctx) => {
   const qa = ctx.make({ mutate: [['UI/SelfCheck.lua', 'if m.HasScript and m:HasScript("OnModelLoaded") then', 'if false then']] });
   qa.open(); qa.esc();
@@ -748,10 +928,11 @@ scenario('selfcheck-timeout', 'the self-check when no model ever fires OnModelLo
   for (; t < 180000 && !qa.lua1('return PuzzlesPeonsDB.selfCheck.done'); t += 500) qa.advance(500);
   qa.check(t < 180000, `the check finishes with every model timing out (${t} ms)`);
   const rows = qa.lua1('return #PuzzlesPeonsDB.selfCheck.results.models.items');
-  qa.check(rows === 78, `one model row per display plus the control (${rows})`);
+  const displays = qa.lua1(`local n = 0 for _, c in pairs(PP_NS.AssetIds.creatures) do if type(c) == 'table' and c.display then n = n + 1 end end return n`);
+  qa.check(rows === displays + 1, `one model row per display plus the control (${rows} = ${displays} + 1)`);
   const slow = qa.lua1(`local n = 0 for _, it in ipairs(PuzzlesPeonsDB.selfCheck.results.models.items) do
     if not it.control and it.loaded == false and (it.seconds or 0) >= 2.9 then n = n + 1 end end return n`);
-  qa.check(slow === 77, `every display waited for the timeout and is marked not loaded (${slow})`);
+  qa.check(slow === displays, `every display waited for the timeout and is marked not loaded (${slow})`);
   ctx.info.push(`all-timeout check took ${t} ms emulated`);
   qa.checkIdle('after the timed-out check', 500);
 });
