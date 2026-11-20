@@ -359,7 +359,7 @@ T.test("leader conditions: family, attribute, combos, bigMatch, rainbow, move ti
   T.eq(out, { 375 })
   local _, r = raw("t_time", { member("fire", 100) }, { { "fire", 3 } })
   T.eq(Combat.moveTime(r, "standard"), 6.5)
-  T.eq(Combat.moveTime(r, "brisk"), 5.5)
+  T.eq(Combat.moveTime(r, "brisk"), 6)
   r.status.haste = { seconds = 9, turns = 1 }
   T.eq(Combat.moveTime(r, "standard"), Combat.MIN_MOVE_TIME)
 end)

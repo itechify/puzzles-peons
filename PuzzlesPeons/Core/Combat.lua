@@ -14,7 +14,7 @@ local floor = math.floor
 
 Combat.ENRAGE_MULT = 1.5
 Combat.MIN_MOVE_TIME = 2
-Combat.MOVE_TIMES = { relaxed = 7, standard = 5, brisk = 4 }
+Combat.MOVE_TIMES = { relaxed = 8, standard = 6, brisk = 4.5 }
 Combat.ATTRS = { fire = true, frost = true, nature = true, holy = true, shadow = true }
 
 ------------------------------------------------------------------------ formulas

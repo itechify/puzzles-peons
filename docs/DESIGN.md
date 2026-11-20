@@ -31,8 +31,8 @@ Holy and Shadow each beat the other. Advantage deals ×2, disadvantage deals ×0
 - The board has 6 columns × 5 rows. A new board never contains a ready match.
 - **Pick up** any orb with the left mouse button. As the cursor moves, the held orb swaps with each cell it enters,
   diagonals included. Moving back over a cell swaps back.
-- **The move window** starts on the *first swap*, not on pickup, so you can pick up and think. The standard window is 5.0 s,
-  with an options setting of Relaxed 7 s / Standard 5 s / Brisk 4 s. Some skills and leaders add time.
+- **The move window** starts on the *first swap*, not on pickup, so you can pick up and think. The standard window is 6.0 s (PAD's current base),
+  with an options setting of Relaxed 8 s / Standard 6 s / Brisk 4.5 s. Some skills and leaders add time.
 - The move ends on mouse release or when the timer expires. If the cursor leaves the board, the held orb clamps to the
   nearest edge cell instead of ending the move, because mouse drift is common and ending a move by accident feels bad.
   Releasing with no swaps cancels the move, so no turn passes.

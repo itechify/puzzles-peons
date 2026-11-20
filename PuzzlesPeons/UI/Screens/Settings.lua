@@ -77,9 +77,9 @@ local function create(parent)
   f.moveTime = W.Choice(play, {
     width = ROW_W, height = 26,
     options = {
-      { key = "relaxed", label = "Relaxed 7 s", tooltip = "Seven seconds to drag. Good for learning long paths." },
-      { key = "standard", label = "Standard 5 s", tooltip = "Five seconds: the classic pace." },
-      { key = "brisk", label = "Brisk 4 s", tooltip = "Four seconds, for players who want the pressure." },
+      { key = "relaxed", label = "Relaxed 8 s", tooltip = "Eight seconds to drag. Good for learning long paths." },
+      { key = "standard", label = "Standard 6 s", tooltip = "Six seconds: the classic pace." },
+      { key = "brisk", label = "Brisk 4.5 s", tooltip = "Four and a half seconds, for players who want the pressure." },
     },
     get = get("moveTime"), set = set("moveTime"),
   })
