@@ -297,3 +297,9 @@ Purpose: give a collected team somewhere purposeful to play. Each Heroic changes
   *Heroic* medal per dungeon (gold, once). The medal shows on the card next to the other three.
 - The balance target is that a level-appropriate team with a sensible leader/helper wins 60–80% (sim), and the modifier is the
   thing players talk about.
+
+## Revision 3.1 (second playtest)
+- The tutorial floor picks its enemy pair from the leader's attribute (`Dungeons.elwynn.tutorial.enemiesBy`), so move 1 never reads RESIST.
+- Rhahk'Zor opens behind Ogre Wall (a preemptive 3-combo shield), so burst teams still meet the lesson before VanCleef.
+- Hints sit in the stage and never cover the board while you plan. Bring replaces an out-of-stock slot. Recruits are named on results.
+  Defeat tips mention an unused potion that would have saved you and the team's own shield skill.
