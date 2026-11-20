@@ -13,11 +13,8 @@ installed addons). Tick an item when it is seen working, and note anything that 
 5. Send `<WoW>\_forever_\WTF\Account\<account>\SavedVariables\PuzzlesPeons.lua`, plus any BugSack errors. `PuzzlesPeonsDB.selfCheck` in that file holds the full report.
 
 `/pp check` (`UI/SelfCheck.lua`) covers, with raw values stored: the build, the APIs the addon needs, UI and window scale and the board cell size in physical pixels,
-every texture file (with a deliberately missing file as a control), every display in `AssetIds.creatures` in a tiny PlayerModel (OnModelLoaded, model file id, which
-animations exist), sounds (only with `sound`), and memory. Items below say "covered by `/pp check`" where the report answers them.
-
-- [ ] Read `/pp check`'s **fonts** line. The emulator assumes width 184.6, line 12, wrapped 36 px / 3 lines. Different client numbers
-      mean the emulator's text metrics (em size, kerning, line height) need recalibrating; see docs/EMULATOR.md, "Text metrics".
+every texture file the addon references (with a deliberately missing file as a control), every display in `AssetIds.creatures` in a tiny PlayerModel (OnModelLoaded, model file id, which
+animations exist), sounds (only with `sound`), font metrics, and memory. Items below say "covered by `/pp check`" where the report answers them.
 
 ## Load and persistence
 - [ ] The addon appears in the AddOn list (interface 16001) and loads without Lua errors (BugSack/BugGrabber are installed). Version metadata: `C_AddOns.GetAddOnMetadata("PuzzlesPeons", "Version")` returns the version (a nil legacy `GetAddOnMetadata` is fine).
@@ -61,9 +58,12 @@ animations exist), sounds (only with `sound`), and memory. Items below say "cove
 - [ ] Five combat pulls with the window open give one chat line in total and no open or close sounds.
 
 ## Text fit (needs the real font)
+- [ ] Read `/pp check`'s **fonts** line. The emulator assumes width 184.6, line 12, wrapped 36 px / 3 lines. Different client numbers
+      mean the emulator's text metrics (em size, kerning, line height) need recalibrating; see docs/EMULATOR.md, "Text metrics".
 - [x] The middle dot renders: BiSpector and Blackthornes_Farmer, installed on this client, ship it in tooltip text (checked offline 2026-11-20). The lint allows only ASCII plus that dot in player text.
 - [ ] Team's leader and helper lines with "Affects: ...", the Train line, the Home contract panel and the Results camp line fit.
 - [ ] The dungeon card state line beside Start, the one-row Next line, a defeat tip of 3+ lines, and the Home header (Supplies button, two slots, six-digit gold) fit.
+- [ ] Team tabs (Team screen and Home title row) are readable and clickable, their leader icons render, and the Restricted medal tooltip's "Team N qualifies" line fits.
 - [ ] "Normal" and "Heroic" fit their 41 px halves of the card switch, and "The Deadmines" fits beside it (about 5% headroom in the emulator).
 
 ## Session fit and performance
@@ -82,6 +82,3 @@ animations exist), sounds (only with `sound`), and memory. Items below say "cove
 ## API audit
 `python -I tools/qa/api_audit/audit.py` checks the addon's API use offline against the Forever docs and loaded UI source; its open items are folded into the groups above
 (`PlaySoundFile`, `C_AddOns.GetAddOnMetadata`). Add any new API the addon starts using to that audit and to the relevant group here.
-
-- [ ] Team tabs (Team screen and Home title row) are readable and clickable, the leader icons on the tabs render, and the
-      Restricted medal tooltip's "Team N qualifies" line fits.

@@ -1,11 +1,11 @@
 # Working notes
 
 ## Status (2026-11-20)
-Four dungeons (Elwynn, Westfall, Deadmines, Shadowfang Keep), their Heroic versions, supplies, contracts, medals, camp XP, evolutions and the
-dual leader all work end to end in the emulator: starter, Elwynn tutorial, Hogger, results, rewards, team, next run, up to Arugal.
-Save version 6. **Nothing has been verified in the real client**; the emulator is not proof of client fidelity.
+Four dungeons (Elwynn, Westfall, Deadmines, Shadowfang Keep), their Heroic versions, supplies, contracts, medals, camp XP, evolutions
+(including Packleader Nandos), up to five saved teams and the dual leader all work end to end in the emulator: starter, Elwynn tutorial,
+Hogger, results, rewards, team, next run, up to Arugal. Save version 7. **Nothing has been verified in the real client**; the emulator is not proof of client fidelity.
 
-Measured on this tree: `bash scripts/test.sh` passes 186 Lua tests; `node --test tools/emulator/test/` passes 16; `tools/qa/scenarios.mjs` holds 25 scenarios
+Measured on this tree: `bash scripts/test.sh` passes 200 Lua tests; `node --test tools/emulator/test/` passes 20; `tools/qa/scenarios.mjs` holds 26 scenarios
 (`grep -c "^scenario(" tools/qa/scenarios.mjs`); `tools/qa/shots_all.sh` produces 170 screenshots in 8 sets, and a second run of a set is pixel-identical.
 Recount these when you change them; do not trust this paragraph.
 
@@ -21,6 +21,8 @@ Recount these when you change them; do not trust this paragraph.
 - `bash scripts/lua.sh tools/sim/sim.lua 100 200 [filter]`: the balance table (`medals`, `heroic`, `shadowfang` filters); `tools/sim/tutorial.lua 200` for the tutorial floor. Same seeds every run.
 - `python -I tools/check_paths.py`: every art path the addon uses must be in the client listfile. It needs the cache at `_scratch/extract/net/listfile.csv`; re-create it with `tools/extract`.
 - `python -I tools/qa/api_audit/audit.py`: the offline WoW API audit.
+- `node tools/qa/textfit.mjs`: text fit with the client's real fonts. `node tools/qa/selfcheck_coverage.mjs`: `/pp check` probes every referenced texture.
+- `bash tools/install.sh <dir> && python -I tools/qa/check_install.py <dir>/PuzzlesPeons`: the installed copy is complete.
 
 ## Decisions
 - **Target client:** WoW Forever 1.60.1.70959, `## Interface: 16001`, the modern 12.x client with Retail-style APIs. Source: `.build.info`, the installed addons, and the sibling BiSpector project's `docs/research/addon-api.md`.
@@ -41,20 +43,18 @@ Recount these when you change them; do not trust this paragraph.
 - **Offline evidence for client assumptions:** our TGAs match the format of 2,758 working TGAs in installed addons (type 2, 32 bpp, 8-bit alpha), and the installed Forever addon Curator uses the same PlayerModel calls
   (`SetDisplayInfo` in a pcall, `OnModelLoaded`, `HasAnimation`, camera setters). The middle dot renders in installed addons, so player text may use it.
 
-- Saved teams (up to 5) with tabs on Team and Home; Restricted medal tooltips say which team qualifies. Save version 7.
-
 ## Known issues
 - Unverified in the real client: drag feel, models, animations, sounds, TGA rendering, text fit and CPU. The first session follows `docs/CLIENT_CHECKS.md`, "First five minutes".
 - Text fit is measured with the client's fonts in the emulator but not yet calibrated: `/pp check` now records GameFontNormal metrics (the `fonts`
-  category) beside the emulator's, so the first in-client run can confirm them. Marginal fits left (a few pixels over; they fit if glyphs are 5% narrower):
-  the Shadowfang card name beside its medals, the camp level-up line and the contract line on Results.
+  category) beside the emulator's, so the first in-client run can confirm them. `node tools/qa/textfit.mjs` reports nothing cut off;
+  a handful of strings sit within 5% of their box and may need a trim once the client's numbers are known.
 - Dungeon cards show the per-encounter drop chance but not "expected clears".
 - The simulator's win rates in `docs/DESIGN.md` were measured at Revisions 4 and 5; rerun before tuning from them.
 
 ## Next priorities
 1. Run `docs/CLIENT_CHECKS.md` in the real client (first five minutes, then the groups) and fix what it finds: model framing, text fit, sounds.
-3. A sound pass in the client.
-4. Packleader Nandos is only reachable after the first Shadowfang clear (the staff is its trophy), so it is a Heroic tool; watch whether players miss it.
+2. A sound pass in the client.
+3. Packleader Nandos is only reachable after the first Shadowfang clear (the staff is its trophy), so it is a Heroic tool; watch whether players miss it.
 
 ## Where things are
 - `docs/DESIGN.md` the game as built; `docs/ARCHITECTURE.md` module contracts, data shapes, event log, save versions; `docs/EMULATOR.md` the browser harness;
