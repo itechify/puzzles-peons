@@ -110,10 +110,13 @@ function Models.Create(parent, w, h, opts)
   icon:SetPoint("CENTER")
   icon:SetSize(ps * 0.84, ps * 0.84)
   if icon.SetMask then
-    -- Blizzard's own circular portrait mask (used the same way in Blizzard_EncounterJournal).
+    -- Blizzard's own circular portrait mask (used the same way in Blizzard_EncounterJournal). The client
+    -- refuses SetTexCoord on a masked texture ("Cannot set tex coords when texture has mask"), and the
+    -- circle already hides the icon's square border, so masked icons are never cropped.
     icon:SetMask("Interface\\CharacterFrame\\TempPortraitAlphaMask")
+  else
+    icon:SetTexCoord(0.06, 0.94, 0.06, 0.94)
   end
-  icon:SetTexCoord(0.06, 0.94, 0.06, 0.94)
   local ring = p:CreateTexture(nil, "OVERLAY")
   ring:SetTexture(ns.OrbArt and ns.OrbArt.Media("portrait_ring") or nil)
   ring:SetPoint("CENTER")

@@ -443,6 +443,9 @@ export class Texture extends LayeredRegion {
   GetTextureFilePath() { return this.tex && this.tex.kind === 'file' ? (this.tex.path ?? this.tex.fileId) : undefined; }
   GetTextureFileID() { return this.tex && this.tex.kind === 'file' && this.tex.fileId !== undefined ? this.tex.fileId : undefined; }
   SetTexCoord(...a) {
+    // Seen in the real client (2026-11-20): a texture masked with the legacy SetMask() refuses tex coords.
+    // (Blizzard code does set tex coords on textures masked through MaskTexture objects, so those stay allowed.)
+    if (this.legacyMask) throw new ApiError('Texture:SetTexCoord(): Cannot set tex coords when texture has mask.');
     if (a.length >= 8) this.texCoord = a.slice(0, 8).map((v) => num(v));
     else if (a.length >= 4) {
       const [l, r, t, b] = a.map((v) => num(v));
@@ -478,7 +481,8 @@ export class Texture extends LayeredRegion {
   GetNumMaskTextures() { return this.masks.length; }
   GetMaskTexture(i) { return this.masks[i - 1]; }
   SetMask(path) {
-    if (!path) { this.masks = []; return; }
+    if (!path) { this.masks = []; this.legacyMask = false; return; }
+    this.legacyMask = true;
     const m = new MaskTexture(this.world, null, this.parent, 'ARTWORK');
     m.SetTexture(path); m.SetAllPoints(this);
     this.masks = [m];
