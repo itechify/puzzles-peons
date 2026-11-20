@@ -38,3 +38,6 @@ A Puzzle & Dragons–style orb-matching RPG that runs as a native addon inside t
   the user asks. Never modify other projects (for example `../bispector`); you may read them.
 - Scratch files go in `_scratch/` (gitignored), never the home directory.
 - Tests: `scripts/test.sh` must pass before you report completion.
+- **Player-facing text** (game strings, tooltips, hints, flavor, README) goes through the installed `humanizer` skill
+  (load it with the Skill tool). Use no em or en dashes and no curly quotes or ellipsis characters, since the client font may lack them.
+  Keep strings no longer than the box they sit in. Keep QA-matched labels stable, or update `tools/qa` in the same change.
