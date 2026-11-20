@@ -116,6 +116,8 @@ ns.Enemies = {
     pattern = { "slash", "rhahkzor_smash", "ogre_guard" },
     -- Revision 3: a 3-combo shield phase below 60% HP (VanCleef asks for 4).
     thresholds = { { below = 0.6, action = "ogre_wall" }, { below = 0.5, enrage = true } },
+    -- Playtest 2: burst teams killed him before the shield phase, so he opens behind the wall too.
+    preemptive = "ogre_wall",
     recruit = "rhahkzor",
     asset = "rhahkzor", icon = I .. "INV_Misc_MonsterHead_02", 
     flavor = "VanCleef pay big for you heads!" },

@@ -60,6 +60,15 @@ ns.Dungeons = {
       -- endure: the right enemy keeps 1 HP through move 2 (Combat.endureCap), so that hit always lands
       -- and hint 3 always shows; most players then finish the floor on move 3.
       enemies = { "kobold_vermin", "timber_wolf" },
+      -- Playtest 2: move 1 hits the left enemy, so nothing the squad matches there may RESIST (a Frost
+      -- team read RESIST on the Fire kobold). enemiesBy[leader attribute] swaps the pair. The scripted
+      -- move matches Fire, Frost and Holy: Frost leaders get the Nature wolf on the left; Fire leaders
+      -- and the Peon crew (whose Nature leader is not matched) get the Frost murloc, which Fire beats.
+      enemiesBy = {
+        frost = { "timber_wolf", "kobold_vermin" },
+        fire = { "murloc_streamrunner", "timber_wolf" },
+        nature = { "murloc_streamrunner", "kobold_vermin" },
+      },
       scale = 1, hpScale = 0.5, atkScale = 1.5,
       leftHp = 1.1, rightHp = 0.3,
       firstCd = { 4, 2 },

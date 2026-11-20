@@ -91,7 +91,9 @@ function Run.floorEnemies(run, rng, firstClear)
     -- The tutorial floor (Revision 3): sturdier but weak enemies with scripted first countdowns.
     local tut = dungeon.tutorial
     local out = {}
-    for k, key in ipairs(tut.enemies) do
+    local leader = run.team and run.team[1]
+    local pair = tut.enemiesBy and leader and tut.enemiesBy[leader.attr] or tut.enemies
+    for k, key in ipairs(pair) do
       local e = Run.makeEnemy(key, tut.hpScale or tut.scale or 1, firstClear, tut.atkScale or tut.scale or 1)
       e.firstCd = tut.firstCd and tut.firstCd[k] or nil
       e.endure = tut.endure and tut.endure[k] or nil

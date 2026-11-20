@@ -120,6 +120,10 @@ T.test("the tutorial board has no ready match and its path makes 2+ combos", fun
   T.ok(#res.combos >= 2)
   T.ok(#tut.hints >= 2)
   for _, e in ipairs(tut.enemies) do T.ok(ns.Enemies[e]) end
+  for attr, pair in pairs(tut.enemiesBy or {}) do
+    T.eq(#pair, #tut.enemies, attr .. " pair keeps the floor size")
+    for _, e in ipairs(pair) do T.ok(ns.Enemies[e], e) end
+  end
 end)
 
 local function cleanText(s, what)

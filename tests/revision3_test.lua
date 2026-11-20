@@ -700,6 +700,25 @@ T.test("Westfall floor 4: the elite spawns first with a telegraphed 3-combo Smok
   T.eq(ns.Describe.dungeonDrops("westfall")[1] ~= nil, true)
 end)
 
+T.test("Rhahk'Zor opens behind Ogre Wall: a preemptive 3-combo shield, so burst teams meet the lesson", function()
+  local db = newDb("murloc")
+  Game.startRun(db, "deadmines", 9)
+  winFloor(db)
+  local events = winFloor(db)
+  local run = db.run
+  local bi
+  for i, e in ipairs(run.enemies) do if e.key == "rhahkzor" then bi = i end end
+  local boss = run.enemies[bi]
+  T.ok(boss and boss.status.comboShield, "he spawns shielded")
+  T.eq(boss.status.comboShield.combos, 3)
+  local seen = false
+  for _, ev in ipairs(events or {}) do
+    if ev.type == "enemyAction" and ev.enemy == bi and ev.preemptive and ev.status and ev.status.comboShield then seen = true end
+  end
+  T.ok(seen or events == nil, "the spawn shield is announced as a preemptive action")
+  T.ok(boss.intent and boss.intent.key ~= "ogre_wall", "his real first intent is untouched")
+end)
+
 T.test("Rhahk'Zor: below 60% HP the next intent is Ogre Wall (3-combo shield), then he enrages at 50%", function()
   local db = newDb("murloc")
   Game.startRun(db, "deadmines", 9)
@@ -759,6 +778,30 @@ T.test("tutorial: every squad survives the scripted move on floor 1, gets hit on
       T.eq(db.run.tutorial.step, 3, "hint 3 shows before move 3")
       Game.submitMove(db, idlePath(db.run.board))
       T.eq(db.run.tutorial, nil, "the tutorial ends after its last hint")
+    end
+  end
+end)
+
+T.test("tutorial: move 1 never teaches RESIST: no attack of the scripted move is weak on the default target", function()
+  for _, st in ipairs(ns.Starters.order) do
+    for seed = 1, 10 do
+      local db = tutorialDb(st)
+      local run = Game.startRun(db, "elwynn", seed * 7919)
+      local lead = run.team[1]
+      local events = Game.submitMove(db, TUTORIAL_PATH)
+      local seen, leaderSeen = 0, 0
+      for _, ev in ipairs(ofType(events, "attack")) do
+        for _, t in ipairs(ev.targets) do
+          seen = seen + 1
+          T.ok(t.mult ~= "weak", st .. " seed " .. seed .. ": slot " .. ev.slot .. " " .. ev.attr .. " reads RESIST")
+          if ev.slot == 1 and not ev.sub then leaderSeen = leaderSeen + 1 end
+        end
+      end
+      T.ok(seen >= 1, st .. ": something hits on move 1")
+      -- A leader whose main attribute is on the scripted board hits an enemy it is strong against.
+      if lead.attr == "frost" or lead.attr == "fire" then
+        T.ok(leaderSeen >= 1, st .. ": the leader hits on move 1")
+      end
     end
   end
 end)
