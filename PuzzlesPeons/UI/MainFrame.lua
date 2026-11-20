@@ -3,7 +3,8 @@ local ADDON, ns = ...
 --
 --   ns.UI.frame            the window; ns.UI.frame.content is the 400 x 660 area screens are built in
 --   ns.UI.Show(name, ...)  switch screens (opens the window if it is closed)
---   ns.UI.Open() / Close() / Toggle() / IsShown()
+--   ns.UI.Open(quiet) / Close() / Toggle() / IsShown()   quiet = no open sound (reopening after combat)
+--   ns.UI.MinScale()       the smallest window scale allowed right now (depends on the UI scale)
 --   ns.UI.Refresh()        re-run show() on the current screen
 --   ns.UI.Route()          which screen the saved state calls for
 --   ns.UI.ResetWindow()    default position and scale
@@ -14,6 +15,10 @@ local ADDON, ns = ...
 --
 -- The window size never changes. The saved geometry is db.window = { x, y, scale, screen }: x, y is the
 -- top-left corner in UIParent units, so the corner stays put while the grip changes the scale.
+--
+-- Scale limits: SCALE_FLOOR..MAX_SCALE is what a saved scale may be at all; anything else is not a scale
+-- this window ever saved, so it is replaced by the default. Inside that range the window is also kept at
+-- or above UI.MinScale(), the scale at which a 64 px board cell is still MIN_CELL_PX screen pixels wide.
 
 local Theme = ns.Theme
 local W = ns.Widgets
@@ -27,11 +32,12 @@ local PAD = 12          -- the dialog border's thickness around the content
 local TITLE_H = 28
 local FRAME_W = CONTENT_W + PAD * 2
 local FRAME_H = CONTENT_H + TITLE_H + PAD * 2
-local MIN_SCALE, MAX_SCALE = 0.7, 1.4
+local SCALE_FLOOR, MAX_SCALE = 0.7, 1.4
+local BOARD_CELL, MIN_CELL_PX = 64, 36
 
 UI.CONTENT_W, UI.CONTENT_H = CONTENT_W, CONTENT_H
 UI.NAV_H = 40
-UI.MIN_SCALE, UI.MAX_SCALE = MIN_SCALE, MAX_SCALE
+UI.MIN_SCALE, UI.MAX_SCALE = SCALE_FLOOR, MAX_SCALE
 
 -- Screens that show the nav strip, and are remembered as "where the player was".
 local NAV_SCREENS = { home = true, dungeons = true, team = true, settings = true }
@@ -56,6 +62,10 @@ frame:SetToplevel(true)        -- a click anywhere on the window raises it
 frame:EnableMouse(true)        -- and never falls through to the world
 frame:SetMovable(true)
 frame:SetClampedToScreen(true)
+-- The wheel over the window must not zoom the game camera. Scroll lists have their own handler, which
+-- takes the wheel first because they are children; everywhere else it stops here and does nothing.
+frame:EnableMouseWheel(true)
+frame:SetScript("OnMouseWheel", function() end)
 
 -- Fill: the parchment grain, tinted to dark wood. The border is the classic dialog border. Both fill
 -- textures stay on the BACKGROUND layer: the backdrop's edge pieces are on BORDER and must draw over them.
@@ -90,10 +100,20 @@ local function parentSize()
   return w, h
 end
 
+-- The smallest scale the window may have: a board cell must stay at least MIN_CELL_PX pixels wide, so the
+-- floor rises as the game's UI scale drops (0.88 at UI scale 0.64). Never above 1.0. Asked for when it is
+-- needed, never cached: UIParent's scale is not final while the addon loads and the player can change it.
+function UI.MinScale()
+  local es = UIParent:GetEffectiveScale()
+  if not es or es <= 0 then return SCALE_FLOOR end
+  local s = math.ceil(MIN_CELL_PX / (BOARD_CELL * es) * 100 - 0.001) / 100
+  return clamp(s, SCALE_FLOOR, 1)
+end
+
 -- The largest scale up to 1 at which the whole window fits on screen.
 local function defaultScale()
   local _, h = parentSize()
-  return clamp(math.floor((h - 40) / FRAME_H * 100) / 100, MIN_SCALE, 1)
+  return clamp(math.floor((h - 40) / FRAME_H * 100) / 100, UI.MinScale(), 1)
 end
 
 -- Puts the window's top-left corner at (x, y) UIParent units, at scale s.
@@ -133,13 +153,24 @@ end
 
 -- Restores the saved position and scale. A position that would leave the title bar off screen (a smaller
 -- monitor, a different UI scale) falls back to the centre.
-function UI.ApplyWindow()
+-- final: UIParent has its real size and scale (the first show), so a corrected scale may be written back.
+-- The call at ADDON_LOADED only positions the frame.
+function UI.ApplyWindow(final)
   local win = windowTable()
   local x, y, s = win and tonumber(win.x), win and tonumber(win.y), win and tonumber(win.scale)
-  if not s then
+  -- A missing or impossible scale (hand-edited or damaged data) is not clamped to the nearest limit: the
+  -- player never chose 1.4, so they get the default. A real saved scale that is now too small for the
+  -- current UI scale is raised to the minimum.
+  if not s or s ~= s or s < SCALE_FLOOR - 0.001 or s > MAX_SCALE + 0.001 then
     s = defaultScale()
   end
-  s = clamp(s, MIN_SCALE, MAX_SCALE)
+  s = clamp(s, UI.MinScale(), MAX_SCALE)
+  if final and win then
+    if win.scale ~= nil then win.scale = s end
+    -- settings.scale (in the save schema) mirrors the scale in use.
+    local db = ns.db
+    if db and type(db.settings) == "table" then db.settings.scale = s end
+  end
   local pw, ph = parentSize()
   if x and y and x > -FRAME_W * s + 120 and x < pw - 120 and y > 120 and y < ph + 8 then
     place(x, y, s)
@@ -147,7 +178,8 @@ function UI.ApplyWindow()
     frame:SetScale(s)
     frame:ClearAllPoints()
     frame:SetPoint("CENTER", UIParent, "CENTER", 0, 0)
-    if win then win.x, win.y = nil, nil end
+    -- Forget the position only once the screen size is known for sure.
+    if win and final then win.x, win.y = nil, nil end
   end
   UI.windowApplied = true
 end
@@ -258,7 +290,7 @@ function UI.SetStatus(text)
 end
 
 ---------------------------------------------------------------------------------------------------
--- Scale grip (bottom-right corner): drag to scale between 0.7 and 1.4, top-left corner fixed
+-- Scale grip (bottom-right corner): drag to scale between UI.MinScale() and 1.4, top-left corner fixed
 ---------------------------------------------------------------------------------------------------
 
 -- The grip sits on the border's corner and reaches only a few pixels into the content area, so it can
@@ -311,7 +343,7 @@ local function gripUpdate()
   if not cx then return end
   -- Distance of the cursor from the fixed corner, relative to where the drag started.
   local reach = (cx - st.x) + (st.y - cy)
-  local s = clamp(st.scale * reach / st.reach, MIN_SCALE, MAX_SCALE)
+  local s = clamp(st.scale * reach / st.reach, UI.MinScale(), MAX_SCALE)
   s = math.floor(s * 100 + 0.5) / 100
   if s ~= st.last then
     st.last = s
@@ -343,8 +375,9 @@ grip:SetScript("OnHide", stopScaling)
 grip:SetScript("OnEnter", function(self)
   paintGrip(true)
   W.Tooltip.Show(self, "Resize", {
-    "Drag to scale the window (70% to 140%).",
-    { "Settings has a reset button.", "dim" },
+    "Drag to scale the window (" .. string.format("%d", math.floor(UI.MinScale() * 100 + 0.5)) .. "% to " ..
+      string.format("%d", math.floor(MAX_SCALE * 100 + 0.5)) .. "%).",
+    { "The smallest size keeps the orbs big enough to drag. Settings has a reset button.", "dim" },
   }, "ANCHOR_TOPLEFT")
 end)
 grip:SetScript("OnLeave", function()
@@ -496,8 +529,12 @@ function UI.Refresh()
   end
 end
 
-function UI.Open()
-  if not frame:IsShown() then frame:Show() end
+-- quiet: no open sound. Main.lua passes it when the window comes back by itself after combat.
+function UI.Open(quiet)
+  if frame:IsShown() then return end
+  UI.quietShow = quiet and true or nil
+  frame:Show()
+  UI.quietShow = nil
 end
 
 function UI.Close()
@@ -521,10 +558,16 @@ frame:SetScript("OnShow", function()
   -- the off-screen check use real numbers.
   if not UI.windowApplied or not UI.windowChecked then
     UI.windowChecked = true
-    UI.ApplyWindow()
+    UI.ApplyWindow(true)
+  elseif frame:GetScale() < UI.MinScale() - 0.001 then
+    -- The game's UI scale dropped since the window was last placed: grow back to a draggable size.
+    local x, y = corner()
+    if x then place(x, y, UI.MinScale()) else frame:SetScale(UI.MinScale()) end
+    saveWindow()
   end
   frame:Raise()
-  W.Sound("open")
+  -- Coming back by itself after combat is not something the player did: no sound for it.
+  if not UI.quietShow then W.Sound("open") end
   local want = pending
   pending = nil
   if want and available(want.name) then
@@ -545,5 +588,6 @@ frame:SetScript("OnHide", function()
     active = false
     if current.def.hide then W.Safe(current.def.hide, current.frame) end
   end
-  W.Sound("close")
+  -- Hidden by combat: the player is busy, and a click sound for something they did not do is noise.
+  if UI.hideReason ~= "combat" then W.Sound("close") end
 end)

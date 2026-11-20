@@ -44,6 +44,11 @@ local function caption(parent, text, y)
   return fs
 end
 
+-- "50%": the duration multiplier of an animation intensity, from the one table that defines it.
+local function percentOf(mode)
+  return Util.fmtInt((Theme.ANIM[mode] or 1) * 100) .. "%"
+end
+
 local function addonVersion()
   local getter = C_AddOns and C_AddOns.GetAddOnMetadata
   if getter then
@@ -85,15 +90,17 @@ local function create(parent)
   })
   f.moveTime:SetPoint("TOPLEFT", PAD, -46)
 
-  caption(play, "Animations", -82)
+  f.animCaption = caption(play, "Animations", -82)
   f.anim = W.Choice(play, {
     width = ROW_W, height = 26,
     options = {
-      { key = "full", label = "Full", tooltip = "Every combo, hit and reward plays at its normal speed." },
-      { key = "reduced", label = "Reduced", tooltip = "The same animations at twice the speed." },
-      { key = "minimal", label = "Minimal", tooltip = "Results appear at once, with as little motion as possible." },
+      { key = "full", label = "Full", tooltip = "Every combo, hit and reward plays at its normal length." },
+      { key = "reduced", label = "Reduced", tooltip = "The same animations, shorter: each takes about " ..
+        percentOf("reduced") .. " of its normal time." },
+      { key = "minimal", label = "Minimal", tooltip = "Near-instant: a move resolves in a fraction of a second, with " ..
+        "flat portraits instead of 3D models and no sparkle effects." },
     },
-    get = get("anim"), set = set("anim"),
+    get = get("anim"), set = set("anim", function() f:Refresh() end),
   })
   f.anim:SetPoint("TOPLEFT", PAD, -98)
 
@@ -142,7 +149,7 @@ local function create(parent)
   window:SetPoint("TOPLEFT", G, y)
   y = y - 84 - G
 
-  f.scaleText = W.TextBlock(window, "small", 200, 40, "text")
+  f.scaleText = W.TextBlock(window, "small", 210, 40, "text")
   f.scaleText:SetPoint("TOPLEFT", PAD, -32)
   f.resetWindow = W.Button(window, {
     text = "Reset window", width = 140, height = 28,
@@ -159,7 +166,7 @@ local function create(parent)
   run:SetPoint("TOPLEFT", G, y)
   y = y - 84 - G
 
-  f.runText = W.TextBlock(run, "small", 200, 40, "text")
+  f.runText = W.TextBlock(run, "small", 210, 40, "text")
   f.runText:SetPoint("TOPLEFT", PAD, -32)
   f.abandon = W.Button(run, {
     text = "Abandon run", width = 140, height = 28, style = "danger",
@@ -205,8 +212,18 @@ local function create(parent)
     self.combat:Refresh()
     self.reopen:SetOn(D.setting("combat") == "hide", "Only applies when the window hides for combat.")
 
+    -- The caption says what the chosen intensity does, so the choice needs no hover to understand.
+    local anim = D.setting("anim")
+    local what = "normal length"
+    if anim == "reduced" then what = "about " .. percentOf("reduced") .. " of normal length"
+    elseif anim == "minimal" then what = "near-instant" end
+    self.animCaption:SetText("Animations: " .. what)
+
     local scale = UI.GetScale and UI.GetScale() or 1
-    self.scaleText:SetText("Size: " .. Util.fmtInt(scale * 100) .. "%\nDrag the corner grip to resize.")
+    local lo = UI.MinScale and UI.MinScale() or 0.7
+    local hi = UI.MAX_SCALE or 1.4
+    self.scaleText:SetText("Size: " .. Util.fmtInt(scale * 100) .. "%\nDrag the corner grip to resize (" ..
+      Util.fmtInt(lo * 100) .. "% to " .. Util.fmtInt(hi * 100) .. "%).")
 
     local info = D.run()
     if info then

@@ -9,6 +9,13 @@ Theme.MEDIA = "Interface\\AddOns\\PuzzlesPeons\\Media\\"
 -- Layout grid: every gap and padding in the shell is a multiple of this.
 Theme.GRID = 8
 
+-- Animation intensity (db.settings.anim) as a duration multiplier. These are the numbers the Settings
+-- screen describes to the player ("about 50% of the normal time"), so they are written once, here.
+-- The battle screen and the board keep their own copies of the same numbers (Battle.lua animK,
+-- BoardView.lua intensity): change all three together, or better, have those two read this table.
+-- The shell's own reveals (results, starter) treat "minimal" as instant.
+Theme.ANIM = { full = 1, reduced = 0.5, minimal = 0.15 }
+
 Theme.colors = {
   gold = { 1.00, 0.82, 0.00 },
   text = { 0.95, 0.92, 0.85 },
@@ -40,6 +47,8 @@ Theme.colors = {
   white = { 1, 1, 1, 1 },
   victory = { 1.00, 0.85, 0.25 },
   defeat = { 0.85, 0.22, 0.18 },
+  skill = { 0.80, 0.65, 1.00 },          -- skill levels and XP amounts
+  warn = { 1.00, 0.72, 0.25 },           -- "a little under-levelled", cautions
 }
 
 -- Font objects that exist in every modern client.
@@ -57,6 +66,22 @@ Theme.fonts = {
   normalSmall = "GameFontNormalSmall",
   disabledSmall = "GameFontDisableSmall",
 }
+
+-- Body text is never smaller than this at window scale 1. The stock "Small" font objects are 10 px, so
+-- Theme.FloorFont raises a font string that inherits one of them, keeping the object's own font file, flags,
+-- colour and shadow (a font-replacing UI skin still applies).
+Theme.MIN_TEXT = 11
+-- Line height of body text: use it for the height of wrapped blocks (lines * Theme.LINE).
+Theme.LINE = 13
+
+function Theme.FloorFont(fs, minSize)
+  if not (fs and fs.GetFont and fs.SetFont) then return end
+  minSize = minSize or Theme.MIN_TEXT
+  local path, size, flags = fs:GetFont()
+  if path and size and size < minSize - 0.05 then
+    pcall(fs.SetFont, fs, path, minSize, flags or "")
+  end
+end
 
 Theme.backdrops = {
   window = {

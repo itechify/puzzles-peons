@@ -132,20 +132,32 @@ function handlers.ADDON_LOADED(name)
   if UI.RegisterBlizzardOptions then pcall(UI.RegisterBlizzardOptions) end
 end
 
--- Entering combat: get out of the way. The run is already saved, so nothing is lost.
+-- The chat hint about the combat auto-hide is said once per session (login or /reload): after that the
+-- player knows, and a line per pull would only be noise in the chat frame.
+local combatHintSaid = false
+
+-- Entering combat: get out of the way, quietly. The run is already saved, so nothing is lost.
+-- MainFrame plays no close sound for hideReason "combat".
 function handlers.PLAYER_REGEN_DISABLED()
   if not (UI.IsShown and UI.IsShown()) then return end
   if setting("combat") ~= "hide" then return end
   UI.hideReason = "combat"
   UI.Close()
   UI.hiddenByCombat = true   -- cleared by any later show, so a manual reopen is never undone
-  say("Puzzles & Peons hidden for combat - your run is saved. /pp to return.")
+  if not combatHintSaid then
+    combatHintSaid = true
+    if setting("reopenAfterCombat") == true then
+      say(NAME .. " hidden for combat - your run is saved. It reopens when the fight ends.")
+    else
+      say(NAME .. " hidden for combat - your run is saved. /pp to return.")
+    end
+  end
 end
 
 function handlers.PLAYER_REGEN_ENABLED()
   local reopen = UI.hiddenByCombat and setting("reopenAfterCombat") == true
   UI.hiddenByCombat = false
-  if reopen and UI.Open then UI.Open() end
+  if reopen and UI.Open then UI.Open(true) end   -- true: no open sound for a show the player did not ask for
 end
 
 events:SetScript("OnEvent", function(_, event, ...)

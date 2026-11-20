@@ -10,8 +10,10 @@ local Util = ns.Util
 ns.Screens = ns.Screens or {}
 
 local G = Theme.GRID
+local LINE = Theme.LINE
 local INNER = 400 - G * 2
-local CARD_H, CARD_GAP = 188, 8
+local CARD_H, CARD_GAP = 196, 6
+local CARDS_Y = -46
 local TEXT_X = 104
 local TEXT_W = INNER - TEXT_X - G
 
@@ -30,25 +32,26 @@ local function createCard(parent, screen)
   card.name:SetPoint("TOPLEFT", TEXT_X, -G - 1)
   card.name:SetJustifyH("LEFT")
 
-  card.blurb = W.TextBlock(card, "small", TEXT_W, 24, "text")
-  card.blurb:SetPoint("TOPLEFT", TEXT_X, -30)
+  card.blurb = W.TextBlock(card, "small", TEXT_W, LINE * 2, "text")
+  card.blurb:SetPoint("TOPLEFT", TEXT_X, -28)
 
+  -- Leader and active: a gold title line and up to two lines of the core's own description each.
   card.leaderName = W.Text(card, "normalSmall", nil, "gold")
-  card.leaderName:SetPoint("TOPLEFT", TEXT_X, -60)
+  card.leaderName:SetPoint("TOPLEFT", TEXT_X, -58)
   card.leaderName:SetJustifyH("LEFT")
-  card.leaderText = W.TextBlock(card, "small", TEXT_W, 24, "text")
-  card.leaderText:SetPoint("TOPLEFT", TEXT_X, -73)
+  card.leaderText = W.TextBlock(card, "small", TEXT_W, LINE * 2, "text")
+  card.leaderText:SetPoint("TOPLEFT", TEXT_X, -71)
 
   card.activeName = W.Text(card, "normalSmall", nil, "gold")
   card.activeName:SetPoint("TOPLEFT", TEXT_X, -100)
   card.activeName:SetJustifyH("LEFT")
-  card.activeText = W.TextBlock(card, "small", TEXT_W, 24, "text")
+  card.activeText = W.TextBlock(card, "small", TEXT_W, LINE * 2, "text")
   card.activeText:SetPoint("TOPLEFT", TEXT_X, -113)
 
   card.members = {}
   for i = 1, 4 do
     local m = W.CreatureCard(card, 40, { compact = true })
-    m:SetPoint("BOTTOMLEFT", G + (i - 1) * 46, G + 2)
+    m:SetPoint("BOTTOMLEFT", G + (i - 1) * 46, G + 4)
     card.members[i] = m
   end
 
@@ -56,7 +59,7 @@ local function createCard(parent, screen)
     text = "Choose", width = 124, height = 34, style = "primary",
     onClick = function() screen:Ask(card.squad) end,
   })
-  card.choose:SetPoint("BOTTOMRIGHT", -G - 2, G + 4)
+  card.choose:SetPoint("BOTTOMRIGHT", -G - 2, G + 6)
 
   function card:SetSquad(squad)
     local D = UI.Data
@@ -114,8 +117,12 @@ local function createReveal(screen)
     r.slots[i] = { holder = holder, card = card, name = name }
   end
 
-  r.hint = W.TextBlock(r, "highlight", 320, 48, "text")
-  r.hint:SetPoint("TOP", 0, -330)
+  -- The leader's skill in the core's words, then what the two special slots are.
+  r.leader = W.TextBlock(r, "highlight", 340, 46, "text")
+  r.leader:SetPoint("TOP", 0, -322)
+  r.leader:SetJustifyH("CENTER")
+  r.hint = W.TextBlock(r, "small", 340, LINE * 3, "dim")
+  r.hint:SetPoint("TOP", 0, -374)
   r.hint:SetJustifyH("CENTER")
 
   r.go = W.Button(r, {
@@ -123,7 +130,7 @@ local function createReveal(screen)
     tooltip = "To the dungeons!", tooltipBody = "Elwynn Forest is open. Its first floor teaches the basics.",
     onClick = function() UI.Show("home") end,
   })
-  r.go:SetPoint("TOP", 0, -400)
+  r.go:SetPoint("TOP", 0, -430)
 
   r.timeline = W.Timeline(r)
   -- A click anywhere skips to the end of the reveal.
@@ -136,7 +143,13 @@ local function createReveal(screen)
   function r:Play(squad, recruits)
     self.timeline:Stop()
     self.title:SetText(squad.name .. "!")
-    self.hint:SetText("The first one leads the team. Its leader skill is always on.")
+    local D = UI.Data
+    local leaderDef = D.def(squad.leader)
+    local leader = leaderDef and D.leader(leaderDef.leader)
+    self.leader:SetText(leader and (Theme.Paint("gold", "Leader skill - " .. leader.name .. ": ") .. leader.text) or "")
+    self.hint:SetText("The first one leads the team: its leader skill rewards the matches it asks for. " ..
+      "A fifth recruit goes in the helper slot. " .. D.HELPER_TIP .. ".")
+    self.leader:SetAlpha(0)
     self.hint:SetAlpha(0)
     self.go:SetAlpha(0)
     self.go:SetOn(false)
@@ -173,6 +186,7 @@ local function createReveal(screen)
       end
     end
     tl:Add(t + 0.1, 0.3, function(p)
+      self.leader:SetAlpha(p)
       self.hint:SetAlpha(p)
       self.go:SetAlpha(p)
       if p >= 1 then self.go:SetOn(true) end
@@ -193,19 +207,19 @@ local function create(parent)
   f:Hide()
 
   f.title = W.Text(f, "header", "Choose your squad", "gold")
-  f.title:SetPoint("TOP", 0, -G - 2)
+  f.title:SetPoint("TOP", 0, -G)
   f.sub = W.Text(f, "small", "Three crews, three ways to play. This choice is for keeps.", "dim")
-  f.sub:SetPoint("TOP", f.title, "BOTTOM", 0, -4)
+  f.sub:SetPoint("TOP", f.title, "BOTTOM", 0, -3)
 
   f.cards = {}
   for i = 1, 3 do
     local card = createCard(f, f)
-    card:SetPoint("TOPLEFT", G, -56 - (i - 1) * (CARD_H + CARD_GAP))
+    card:SetPoint("TOPLEFT", G, CARDS_Y - (i - 1) * (CARD_H + CARD_GAP))
     f.cards[i] = card
   end
 
   f.message = W.Message(f, INNER)
-  f.message:SetPoint("BOTTOM", 0, 6)
+  f.message:SetPoint("BOTTOM", 0, 2)
 
   f.empty = W.TextBlock(f, "highlight", INNER - G * 2, 80, "bad")
   f.empty:SetPoint("TOP", 0, -140)

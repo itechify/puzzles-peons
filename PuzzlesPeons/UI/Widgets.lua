@@ -81,13 +81,13 @@ end
 -- Animation
 ---------------------------------------------------------------------------------------------------
 
--- Duration multiplier from the animation-intensity setting: full 1, reduced 0.5, minimal 0.
+-- Duration multiplier from the animation-intensity setting (Theme.ANIM, which the Settings screen
+-- describes): full 1, reduced 0.5. Minimal is 0 here: the shell's reveals simply appear.
 function W.AnimSpeed()
   local data = UI.Data
   local mode = data and data.setting("anim") or "full"
   if mode == "minimal" then return 0 end
-  if mode == "reduced" then return 0.5 end
-  return 1
+  return Theme.ANIM[mode] or 1
 end
 
 function W.EaseOut(p)
@@ -260,19 +260,42 @@ end
 -- font: a Theme.fonts key or a font object name. colorKey: a Theme.colors key or {r,g,b}.
 function W.Text(parent, font, text, colorKey, layer)
   local fs = parent:CreateFontString(nil, layer or "OVERLAY", Theme.fonts[font] or font or Theme.fonts.highlight)
+  Theme.FloorFont(fs)   -- the stock "Small" fonts are 10 px: body text is never below Theme.MIN_TEXT
   if colorKey then Theme.SetColor(fs, colorKey) end
   if text then fs:SetText(text) end
   return fs
 end
 
--- A left-aligned, top-aligned text block that wraps inside w x h.
+-- A left-aligned, top-aligned text block that wraps inside w x h. Without h the block is as tall as its
+-- text (use W.TextHeight to lay out what follows it).
 function W.TextBlock(parent, font, w, h, colorKey)
   local fs = W.Text(parent, font, nil, colorKey)
-  fs:SetSize(w, h)
+  if h then fs:SetSize(w, h) else fs:SetWidth(w) end
   fs:SetJustifyH("LEFT")
   fs:SetJustifyV("TOP")
   if fs.SetWordWrap then fs:SetWordWrap(true) end
   return fs
+end
+
+-- Height of a wrapped font string's current text, for flow layouts. `maxLines` caps the answer; an empty
+-- string is 0 high.
+function W.TextHeight(fs, maxLines)
+  local text = fs:GetText()
+  if not text or text == "" then return 0 end
+  -- Measure the text, not the box: drop the height a previous layout gave the string, so a longer text
+  -- is counted in full. The caller sets the new height from the answer.
+  fs:SetHeight(0)
+  -- Whole lines of Theme.LINE, so a block is the same height in the client and in the emulator.
+  local lines = fs.GetNumLines and fs:GetNumLines() or nil
+  if not lines or lines < 1 then
+    local h = fs.GetStringHeight and fs:GetStringHeight() or 0
+    local _, size = fs:GetFont()
+    lines = math.floor(h / ((size and size > 0) and size or Theme.MIN_TEXT) + 0.5)
+  end
+  lines = math.floor(lines + 0.5)
+  if lines < 1 then lines = 1 end
+  if maxLines and lines > maxLines then lines = maxLines end
+  return lines * Theme.LINE
 end
 
 function W.Line(parent, colorKey, alpha, layer)
@@ -325,11 +348,49 @@ end
 
 W.Tooltip = {}
 
+-- Room a tooltip needs beside the window before it is put on the other side (tooltip units).
+local TIP_ROOM = 260
+
+local function insideWindow(owner)
+  local win = UI.frame
+  local f = owner
+  for _ = 1, 12 do
+    if not f then return false end
+    if f == win then return true end
+    f = f.GetParent and f:GetParent() or nil
+  end
+  return false
+end
+
+-- Places the tooltip outside the window, level with the widget it describes, so it never covers the
+-- widget, its neighbours or the text the player is reading. Right of the window when the screen has
+-- room there, otherwise left. Returns false when it cannot (the caller falls back to a stock anchor).
+local function dockTooltip(tip, owner)
+  local win = UI.frame
+  if not (win and win:IsShown() and insideWindow(owner)) then return false end
+  local ts, os, ws = tip:GetEffectiveScale(), owner:GetEffectiveScale(), win:GetEffectiveScale()
+  local top, left, right = owner:GetTop(), win:GetLeft(), win:GetRight()
+  if not (ts and ts > 0 and os and ws and top and left and right) then return false end
+  local screenW = (UIParent:GetWidth() or 0) * (UIParent:GetEffectiveScale() or 1) / ts
+  local y = top * os / ts
+  tip:SetOwner(owner, "ANCHOR_NONE")
+  tip:ClearAllPoints()
+  if right * ws / ts + TIP_ROOM <= screenW or left * ws / ts < TIP_ROOM then
+    tip:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", right * ws / ts + 2, y)
+  else
+    tip:SetPoint("TOPRIGHT", UIParent, "BOTTOMLEFT", left * ws / ts - 2, y)
+  end
+  return true
+end
+
 -- body: nil, a string, or a list whose items are strings or { text, colorKey }.
+-- anchor: a stock "ANCHOR_*" name to use exactly that; nil docks the tooltip beside the window.
 function W.Tooltip.Show(owner, title, body, anchor)
   local tip = GameTooltip
   if not tip or not owner then return end
-  tip:SetOwner(owner, anchor or "ANCHOR_RIGHT")
+  if anchor or not dockTooltip(tip, owner) then
+    tip:SetOwner(owner, anchor or "ANCHOR_RIGHT")
+  end
   local g = Theme.colors.gold
   tip:SetText(title or "", g[1], g[2], g[3], 1, true)
   if type(body) == "string" then
@@ -927,7 +988,7 @@ function W.CreatureCard(parent, size, opts)
     paintEdges(mainColor, subColor)
     local rarity = def and def.rarity or 1
     for i = 1, 3 do self.stars[i]:SetShown(i <= rarity) end
-    local skill, skillMax = info.skill or 0, data.skillMax(info.key)
+    local skill, skillMax = info.skill or 0, data.skillCap(info.key)
     for i = 1, 2 do
       local pip = self.pips[i]
       pip:SetShown(i <= skillMax and not compact)
@@ -950,13 +1011,17 @@ function W.CreatureCard(parent, size, opts)
     self.badgeBg:SetShown(text ~= nil and text ~= "")
   end
 
-  -- A fixed caption (for example "Leader") instead of the family name.
+  -- A fixed caption (for example "Leader") instead of the family name; nil goes back to the family name.
   function c:SetCaption(text, colorKey)
     if not self.caption then return end
     self.captionFixed = text ~= nil
     if text then
       self.caption:SetText(text)
       Theme.SetColor(self.caption, colorKey or "dim")
+    else
+      local def = self.info and UI.Data.def(self.info.key)
+      self.caption:SetText(def and UI.Data.familyName(def.family) or "")
+      Theme.SetColor(self.caption, "dim")
     end
   end
 
@@ -1382,9 +1447,24 @@ function D.maxLevel(key)
   return def and def.maxLevel or 1
 end
 
-function D.skillMax()
+-- The highest skill level this creature can reach (0 when its cooldown cannot drop any further).
+function D.skillCap(key)
   local P = ns.Progression
-  return P and P.SKILL_MAX or 2
+  if P and P.skillCap then return P.skillCap(key) end
+  return 0
+end
+
+-- Skill level of a collection entry: { level, cap, maxed, text }. text is the core's wording
+-- ("Skill Lv 2: cd 5->3"), or "Skill Lv 0" before the first duplicate; nil when the creature has no cap.
+function D.skill(entry)
+  if not entry then return nil end
+  local cap = D.skillCap(entry.key)
+  local level = entry.skill or 0
+  if cap <= 0 and level <= 0 then return nil end
+  local Describe = ns.Describe
+  local text = Describe and Describe.skillLevel and Describe.skillLevel(entry.key, level) or nil
+  if not text then text = "Skill Lv " .. fmtInt(level) end
+  return { level = level, cap = cap, maxed = level >= cap, text = text }
 end
 
 -- { hp, atk, rcv } at a level.
@@ -1480,7 +1560,27 @@ function D.teamSlotOf(uid)
   return nil
 end
 
--- { hp, rcv, moveTime, leaderName, leaderText } for the active team, or nil.
+-- Average level of the active team's members (rounded to the nearest level), and how many there are.
+function D.teamLevel()
+  local team = D.team()
+  local sum, n = 0, 0
+  for slot = 1, D.teamSize() do
+    local entry = D.entry(team[slot])
+    if entry then sum, n = sum + (entry.level or 1), n + 1 end
+  end
+  if n == 0 then return 0, 0 end
+  return floor(sum / n + 0.5), n
+end
+
+D.HELPER_TIP = "Slot 5's leader skill also applies"
+
+function D.helperSlot()
+  return ns.Profile and ns.Profile.HELPER_SLOT or 5
+end
+
+-- { hp, rcv, moveTime, leader, leaderName, leaderText, helper, helperName, helperText, helperSlot,
+--   helperUid } for the active team, or nil. leaderText / helperText are the core's full sentences
+-- ("Mrglglgl!: Murloc HP x1.3. ..."); helper* are nil while slot 5 is empty.
 function D.teamPreview()
   local Game, db = ns.Game, ns.db
   if not (Game and Game.teamPreview and db and db.profile) then return nil end
@@ -1505,12 +1605,23 @@ function D.creatureTooltip(info)
     body[#body + 1] = " "
     body[#body + 1] = { "Active: " .. active.name .. " (cooldown " .. fmtInt(active.cd or 0) .. ")", "gold" }
     body[#body + 1] = active.text
+    local skill = D.skill(info)
+    if skill then
+      body[#body + 1] = { skill.text .. (skill.maxed and " (max)" or (" (max Lv " .. fmtInt(skill.cap) .. ")")), "skill" }
+    end
   end
   local leader = D.leader(def.leader)
   if leader then
     body[#body + 1] = " "
-    body[#body + 1] = { "Leader: " .. leader.name, "gold" }
+    body[#body + 1] = { "Leader skill: " .. leader.name, "gold" }
     body[#body + 1] = leader.text
+    body[#body + 1] = { "Applies in the Leader slot and in the Helper slot (slot 5).", "dim" }
+  end
+  local evoText, evoGold = D.evolveNeeds(info.key)
+  if evoText then
+    body[#body + 1] = " "
+    body[#body + 1] = { "Evolves into " .. D.name(def.evolvesTo) .. ". " .. evoText ..
+      (evoGold and (" + " .. evoGold) or "") .. ".", "goldBright" }
   end
   if def.flavor then
     body[#body + 1] = " "
@@ -1521,6 +1632,14 @@ function D.creatureTooltip(info)
 end
 
 ------------------------------------------------------------------------ training and evolution
+
+-- The core's one-line evolution requirement ("Needs: max level + Hogger's Trophy Paw") and its gold cost
+-- ("500 gold" or nil). nil when the creature does not evolve.
+function D.evolveNeeds(key)
+  local Describe = ns.Describe
+  if Describe and Describe.evolveNeeds then return Describe.evolveNeeds(key) end
+  return nil
+end
 
 function D.itemName(key)
   local it = ns.Items and ns.Items[key]
@@ -1536,11 +1655,18 @@ end
 function D.train(uid)
   local entry, P = D.entry(uid), ns.Progression
   if not entry or not (P and P.trainCost) then return nil end
-  local info = { cost = P.trainCost(entry.level or 1), can = true }
-  if (entry.level or 1) >= D.maxLevel(entry.key) then
+  local level = entry.level or 1
+  local info = { cost = P.trainCost(level), can = true, level = level }
+  if level >= D.maxLevel(entry.key) then
     info.can, info.reason, info.cost = false, D.reason("maxLevel"), nil
-  elseif D.gold() < info.cost then
-    info.can, info.reason = false, D.reason("gold")
+  else
+    -- What the level buys: the next level and the stats it adds.
+    local now, nxt = D.stats(entry.key, level), D.stats(entry.key, level + 1)
+    info.toLevel = level + 1
+    info.gain = { hp = nxt.hp - now.hp, atk = nxt.atk - now.atk, rcv = nxt.rcv - now.rcv }
+    if D.gold() < info.cost then
+      info.can, info.reason = false, D.reason("gold")
+    end
   end
   return info
 end
@@ -1557,6 +1683,7 @@ function D.evolve(uid)
     needLevel = D.maxLevel(entry.key), level = entry.level or 1,
     item = def.evolveItem, gold = def.evolveGold or 0, lines = {},
   }
+  info.needs, info.needsGold = D.evolveNeeds(entry.key)
   local levelMet = info.level >= info.needLevel
   info.lines[#info.lines + 1] = { "Level " .. fmtInt(info.needLevel) .. " (now " .. fmtInt(info.level) .. ")", levelMet }
   if info.item then
@@ -1642,6 +1769,29 @@ function D.dungeonState(key)
   return state
 end
 
+-- The recruits a dungeon can give, best chance first (pity and the boss's first-clear guarantee included):
+-- { { key, name, chance, base, pity, boss, firstClear, owned, skill, maxed, ... } }, and the core's one-line
+-- summary ("Likely drops: Hogger 100%, Timber Wolf 20%").
+function D.drops(key)
+  local Game, db, Describe = ns.Game, ns.db, ns.Describe
+  if not (Game and Game.likelyDrops and db and db.profile) then return {}, "" end
+  local ok, list = pcall(Game.likelyDrops, db, key)
+  if not ok or type(list) ~= "table" then return {}, "" end
+  local line = Describe and Describe.dropsLine and Describe.dropsLine(list) or ""
+  return list, line
+end
+
+-- "25%" for a 0..1 chance.
+function D.percent(x)
+  return fmtInt(floor((x or 0) * 100 + 0.5)) .. "%"
+end
+
+-- "5%": what one missed recruit roll adds to that creature's drop chance (the core's pity step).
+function D.pityStep()
+  local Combat = ns.Combat
+  return D.percent(Combat and Combat.PITY_STEP or 0.05)
+end
+
 -- { key, dungeonName, floor, floors } for the run in progress, or nil.
 function D.run()
   local db = ns.db
@@ -1694,11 +1844,14 @@ end
 
 -- db.lastResult, normalized for the results screen. This is the only code that knows the core's
 -- reward shape (Core/Game.lua finishRun):
---   { result, runId, dungeon, floor, floors, turns, xp, gold, firstClear,
---     levelUps = { {uid, key, from, level} }, recruits = { {uid, key, duplicate, skill, gold} },
---     items = { itemKey }, unlocked = dungeonKey | nil, lostDrops = { creatureKey } | nil, corrupt }
+--   { result, runId, dungeon, floor, floors, turns, hp, maxHp, xp, gold, firstClear,
+--     levelUps = { {uid, key, from, level} }, recruits = { {uid, key, duplicate, skill, gold, cdFrom, cdTo} },
+--     items = { itemKey }, unlocked = dungeonKey | nil, lostDrops = { creatureKey } | nil, corrupt,
+--     recap = { bestCombo, totalDamage, bestHit, lowestHp, mvp = { slot, key, uid, damage },
+--               lastHit = { enemy = name, text, amount, floor, boss } } }
 -- Returns nil when there is no result. The XP "before" state is rebuilt from the "after" state, because
--- the core stores only the amount and the level-ups.
+-- the core stores only the amount and the level-ups. Every recap field is optional: a result saved by an
+-- older build has no recap, and an abandoned or unresumable run may have an empty one.
 function D.result()
   local db = ns.db
   local r = db and db.lastResult
@@ -1712,8 +1865,10 @@ function D.result()
     dungeon = r.dungeon,
     dungeonName = D.dungeonName(r.dungeon),
     floors = floors,
+    floor = max(1, min(floors > 0 and floors or 1, floor)),
     floorsCleared = outcome == "victory" and floors or max(0, min(floors, floor - 1)),
     turns = tonumber(r.turns) or 0,
+    hp = tonumber(r.hp), maxHp = tonumber(r.maxHp),
     gold = tonumber(r.gold) or 0,
     xp = tonumber(r.xp) or 0,
     firstClear = r.firstClear and true or false,
@@ -1721,6 +1876,35 @@ function D.result()
     members = {}, recruits = {}, items = {}, lost = {},
     unlocked = r.unlocked, unlockedName = r.unlocked and D.dungeonName(r.unlocked) or nil,
   }
+
+  -- Recap: why the run went the way it did.
+  local rc = type(r.recap) == "table" and r.recap or {}
+  local recap = {
+    bestCombo = tonumber(rc.bestCombo), totalDamage = tonumber(rc.totalDamage),
+    bestHit = tonumber(rc.bestHit), lowestHp = tonumber(rc.lowestHp),
+  }
+  local mvp = type(rc.mvp) == "table" and rc.mvp or nil
+  if mvp and (tonumber(mvp.damage) or 0) > 0 then
+    -- By uid first: the slot is a run slot, which says nothing once the run is gone.
+    local entry = D.entry(mvp.uid)
+    local key = entry and entry.key or mvp.key
+    if key and D.def(key) then
+      local damage = tonumber(mvp.damage)
+      recap.mvp = { key = key, name = D.name(key), damage = damage, level = entry and entry.level or nil,
+        share = (recap.totalDamage and recap.totalDamage > 0) and min(1, damage / recap.totalDamage) or nil }
+    end
+  end
+  -- The last enemy hit that landed. It is what finished the team only when the outcome is a defeat.
+  local hit = type(rc.lastHit) == "table" and rc.lastHit or nil
+  if hit and (hit.text or hit.enemy) then
+    recap.lastHit = {
+      enemy = hit.enemy and tostring(hit.enemy) or nil, text = hit.text and tostring(hit.text) or nil,
+      amount = tonumber(hit.amount) or 0, floor = tonumber(hit.floor), boss = hit.boss and true or false,
+      -- Optional (not in the core's recap yet): the action key and its hit count.
+      key = type(hit.key) == "string" and hit.key or nil, hits = tonumber(hit.hits),
+    }
+  end
+  out.recap = recap
 
   local leveled = {}
   for _, lu in ipairs(type(r.levelUps) == "table" and r.levelUps or {}) do
@@ -1759,12 +1943,17 @@ function D.result()
   for _, rec in ipairs(type(r.recruits) == "table" and r.recruits or {}) do
     if type(rec) == "table" and rec.key then
       local entry = D.entry(rec.uid)
-      out.recruits[#out.recruits + 1] = {
+      local Describe = ns.Describe
+      local item = {
         key = rec.key, uid = rec.uid, name = D.name(rec.key),
         duplicate = rec.duplicate and true or false,
-        skill = rec.skill or 0, gold = rec.gold,
+        skill = rec.skill or 0, gold = rec.gold, cdFrom = rec.cdFrom, cdTo = rec.cdTo,
         level = entry and entry.level or 1,
       }
+      -- The core's wording: "New recruit", "Skill Lv 2: cd 5->3", "Max skill: +100 gold".
+      item.text = Describe and Describe.recruit and Describe.recruit(item) or
+        (item.duplicate and "Duplicate" or "New recruit")
+      out.recruits[#out.recruits + 1] = item
     end
   end
   for _, key in ipairs(type(r.items) == "table" and r.items or {}) do
