@@ -425,6 +425,45 @@ do
     b:SetPoint("BOTTOMLEFT", gap + (i - 1) * (bw + gap), 5)
     nav.buttons[item.key] = b
   end
+
+  -- Team: a badge in the button's corner while a creature can evolve, and a line in its tooltip.
+  local team = nav.buttons.team
+  local badge = CreateFrame("Frame", nil, team)
+  badge:SetSize(16, 16)
+  badge:SetPoint("TOPRIGHT", 3, 4)
+  badge:SetFrameLevel(team:GetFrameLevel() + 2)
+  local edge = badge:CreateTexture(nil, "BACKGROUND")
+  edge:SetAllPoints()
+  edge:SetColorTexture(0.10, 0.06, 0.02, 1)
+  local fill = badge:CreateTexture(nil, "BORDER")
+  fill:SetPoint("TOPLEFT", 1, -1)
+  fill:SetPoint("BOTTOMRIGHT", -1, 1)
+  local c = Theme.colors.goldBright
+  fill:SetColorTexture(c[1], c[2], c[3], 1)
+  local mark = W.Text(badge, "normalSmall", "!", { 0.25, 0.10, 0.02 })
+  mark:SetPoint("CENTER", 0, 0)
+  badge:Hide()
+  nav.teamBadge = badge
+  team:SetTip(function()
+    local body = { NAV_ITEMS[2].tip }
+    if nav.evolveName then
+      body[#body + 1] = { nav.evolveName .. " can evolve now: pick it and press Evolve.", "goldBright" }
+    end
+    return NAV_ITEMS[2].label, body
+  end)
+end
+
+-- Re-reads what the nav strip shows about the saved game (the Team badge). Screens call it after anything
+-- that can make an evolution ready or use one up: training, evolving, spending gold.
+function UI.RefreshNav()
+  local uid, name = nil, nil
+  local data = UI.Data
+  if data and data.evolveReady then
+    local ok, a, b = pcall(data.evolveReady)
+    if ok then uid, name = a, b end
+  end
+  nav.evolveUid, nav.evolveName = uid, name
+  nav.teamBadge:SetShown(uid ~= nil)
 end
 
 ---------------------------------------------------------------------------------------------------
@@ -477,6 +516,7 @@ local function enter(name, ...)
     for k, b in pairs(nav.buttons) do b:SetSelected(k == key) end
     local win = windowTable()
     if win then win.screen = key end
+    UI.RefreshNav()
   end
 
   screen:Show()

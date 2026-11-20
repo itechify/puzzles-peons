@@ -275,6 +275,9 @@ scenario('holes', 'team 1,2,_,4,5 with a helper: play, /reload mid-presentation 
   ctx.info.push(`Westfall ${r.result} in ${r.moves} moves, ${reloads} reloads`);
   qa.check(reloads === 2, 'both reloads happened');
   qa.check(r.result === 'victory', `finished the run (got ${r.result})`);
+  // The last drag can end on the board's bottom-left cells, which is where the results screen puts Continue:
+  // the stationary mouse then raises that button's tooltip, whose title is also "Continue".
+  qa.unhover();
   qa.leaveResults('Continue');
 });
 
@@ -1052,6 +1055,825 @@ scenario('norev2', 'a core WITHOUT Revision 2 (functions removed in memory): con
   qa.leaveResults('Continue', { watch: true });
   qa.check(qa.screen() === 'home', 'back on Home');
   qa.harvest('no Revision 2 core');
+});
+
+// ---------------------------------------------------------------------------------------------------------------
+// Revision 3, battle screen: rule plates (combo shield live count, absorb), hint placement, the 3-move tutorial,
+// supply buttons. Profiles and statuses are set up from Lua; every input is a real click or drag.
+const BS = 'PP_NS.Screens.battle._state()';
+// Rect of a region in UIParent units, or null when hidden.
+const rectOf = (qa, expr) => {
+  const s = qa.lua1(`local r = ${expr}; if not (r and r:IsVisible()) then return nil end
+    local k = r:GetEffectiveScale() / UIParent:GetEffectiveScale()
+    return string.format("%f,%f,%f,%f", r:GetLeft() * k, r:GetRight() * k, r:GetBottom() * k, r:GetTop() * k)`);
+  if (!s) return null;
+  const [l, r, b, t] = s.split(',').map(Number);
+  return { l, r, b, t };
+};
+const overlaps = (a, b) => a && b && a.l < b.r - 0.5 && b.l < a.r - 0.5 && a.b < b.t - 0.5 && b.b < a.t - 0.5;
+// The hint panel must never cover an enemy's model, name or countdown.
+function checkHintClear(qa, where) {
+  const hint = rectOf(qa, `${BS}.hint`);
+  if (!qa.check(!!hint, `${where}: a hint is showing`)) return;
+  for (let i = 1; i <= 3; i++) {
+    for (const part of ['model.frame', 'name', 'badge']) {
+      const r = rectOf(qa, `${BS}.slots[${i}].${part}`);
+      qa.check(!overlaps(hint, r), `${where}: the hint does not cover enemy ${i}'s ${part}`);
+    }
+  }
+}
+
+scenario('rev3tutorial', 'first run: hints 1, 2 and 3 show before moves 1, 2 and 3, over the board edge, never over the enemies', (ctx) => {
+  const qa = ctx.make({ seed: 303 });
+  qa.chooseStarter('kobold');
+  qa.startDungeon('elwynn');
+  qa.settle();
+  const hints = qa.lua1('return #PP_NS.Dungeons.elwynn.tutorial.hints');
+  for (let step = 1; step <= hints; step++) {
+    if (!qa.runExists()) break;
+    qa.settle();
+    const want = qa.lua1(`return PP_NS.Dungeons.elwynn.tutorial.hints[${step}]`);
+    const tut = qa.lua1('local t = PuzzlesPeonsDB.run.tutorial; return t and t.step');
+    qa.check(tut === step, `before move ${step}: run.tutorial.step is ${step} (got ${tut})`);
+    qa.check(qa.lua1(`return ${BS}.hint.text:GetText()`) === want, `before move ${step}: hint ${step} is the text shown`);
+    checkHintClear(qa, `tutorial hint ${step}`);
+    if (step === 1) {
+      const path = qa.lua1('local t = PuzzlesPeonsDB.run.tutorial; return table.concat(t.path or PP_NS.Dungeons.elwynn.tutorial.path, ",")').split(',').map(Number);
+      qa.drag(path, { stopAfter: 1 });
+      qa.check(qa.lua1(`return ${BS}.hint:IsShown()`) === false, 'the hint hides while an orb is held');
+      qa.w.mouseUp(...qa.cellCenter(qa.boardRect(), path[1])); qa.advance(16);
+    } else {
+      qa.drag(qa.plan());
+    }
+    ctx.info.push(`move ${step} on floor ${qa.lua1('local r = PuzzlesPeonsDB.run or PuzzlesPeonsDB.lastResult; return r.floor')}`);
+  }
+  qa.settle();
+  qa.check(qa.lua1('return PuzzlesPeonsDB.run == nil or PuzzlesPeonsDB.run.tutorial == nil') === true, 'the tutorial ends after the last hint');
+  qa.harvest('rev3 tutorial');
+});
+
+scenario('rev3plates', 'combo shield plate counts combos live (drag, resolve = committed total), absorb plate, BLOCKED presented, hint clear of enemies', (ctx) => {
+  const qa = ctx.make({ seed: 304 });
+  qa.chooseStarter('murloc');
+  setupTeam(qa, ['murloc_tidehunter', 'murloc_forager', 'murloc_oracle', 'murloc_coastrunner'], 6);
+  qa.startDungeon('westfall');
+  qa.settle();
+  // Record the committed combo total of each move.
+  qa.lua1(`local G = PP_NS.Game; local orig = G.submitMove
+    G.submitMove = function(...) local ev, why = orig(...)
+      for _, e in ipairs(ev or {}) do if e.type == "comboTotal" then PP_LAST_COMBOS = e.combos end end
+      return ev, why end
+    return 1`);
+  let checked = 0, blocked = 0;
+  for (let move = 0; move < 6 && qa.runExists(); move++) {
+    qa.settle();
+    // Live enemies are unkillable for the check: the first has a combo shield (need 4), the second absorbs
+    // the leader's colour (and has no shield, so its hits are absorbed, not blocked).
+    const n = qa.lua1(`local ns = PP_NS; local run = PuzzlesPeonsDB.run; local n = 0
+      for i, e in ipairs(run.enemies) do if not e.dead then n = n + 1
+        e.maxHp, e.hp = 999999, 999999; e.cd = 5
+        if n == 1 then e.status = { comboShield = { combos = 4, turns = 3 } }
+        elseif n == 2 then e.status = { absorb = { attr = run.team[1].attr, turns = 3 } }
+        else e.status = {} end
+      end end
+      PuzzlesPeonsDB.profile.tutorial.target = false
+      ns.Screens.battle._sync(false); return n`);
+    qa.check(qa.lua1(`return ${BS}.slots[1].shieldPlate:IsShown() and ${BS}.slots[1].shieldPlate.line1:GetText()`) === 'Needs 4 combos', 'idle: the shield plate says "Needs 4 combos"');
+    qa.check(qa.lua1(`return ${BS}.slots[1].shieldPlate.line2:GetText()`) === 'you have 0', 'idle: "you have 0"');
+    qa.check(qa.lua1(`return #${BS}.slots[1].chips.chips == 0 or not ${BS}.slots[1].chips.chips[1]:IsShown()`) === true, 'no shield chip under the plate (the plate replaces it)');
+    if (n >= 2) {
+      const want = qa.lua1('local a = PuzzlesPeonsDB.run.team[1].attr; return "Absorbs " .. PP_NS.Orbs.info[a].name');
+      qa.check(qa.lua1(`return ${BS}.slots[2].absorbPlate:IsShown() and ${BS}.slots[2].absorbPlate.line1:GetText()`) === want, `the absorb plate says "${want}"`);
+      if (move === 0) checkHintClear(qa, 'the target hint');
+      // Alternate the focus (real clicks): odd moves hit the absorber, even moves the shielded enemy.
+      const want2 = move % 2 === 1 ? 2 : 1;
+      if (qa.lua1('return PuzzlesPeonsDB.run.target') !== want2) qa.clickRegion(`${BS}.slots[${want2}]`, `enemy ${want2}`);
+    }
+    const cells = qa.plan();
+    qa.drag(cells, { stopAfter: cells.length - 1 });
+    if (!qa.lua1(`return ${BS}.slots[1].shieldPlate:IsShown()`)) { qa.w.mouseUp(...qa.cellCenter(qa.boardRect(), cells[cells.length - 1])); qa.settle(); continue; }
+    const live = qa.lua1(`local S = ${BS}; local v = S.view; local list = PP_NS.Board.findCombos({ cols = 6, rows = 5, cells = v:GetCells() })
+      return #list .. "|" .. tostring(S.comboLive) .. "|" .. S.slots[1].shieldPlate.line2:GetText()`).split('|');
+    qa.check(live[0] === live[1] && live[2] === `you have ${live[0]}`, `mid-drag: the plate shows the board's combos (${live.join(' / ')})`);
+    qa.w.mouseUp(...qa.cellCenter(qa.boardRect(), cells[cells.length - 1])); qa.advance(16);
+    let last = null;
+    for (let t = 0; t < 15000 && qa.battleBusy(); t += 16) {
+      qa.advance(16);
+      const v = qa.lua1(`local S = ${BS}; return S.busy and S.slots[1].shieldPlate:IsShown() and S.slots[1].shieldPlate.line2:GetText() or nil`);
+      if (v) last = v;
+    }
+    const total = qa.lua1('return PP_LAST_COMBOS');
+    if (last) { qa.check(last === `you have ${total}`, `after the resolve the plate shows the committed total (${last}, total ${total})`); checked++; }
+    if (total < 4) blocked++;
+    qa.check(qa.lua1(`return ${BS}.slots[1].shieldPlate.line2:GetText()`) === 'you have 0' || !qa.runExists(), 'idle again: back to "you have 0"');
+  }
+  ctx.info.push(`${checked} moves checked, ${blocked} blocked`);
+  qa.check(checked >= 3, `the committed total was compared on 3+ moves (${checked})`);
+  const pres = qa.coverage().pres;
+  qa.check((pres['attack:nullified'] || 0) > 0, 'a nullified (BLOCKED) attack was presented in full');
+  qa.check((pres['attack:absorbed'] || 0) > 0, 'an absorbed attack was presented in full');
+  qa.harvest('rev3 plates');
+});
+
+scenario('rev3supplies', 'two supplies bought and loaded through the core: buttons beside the team HP bar, tooltip, click uses one (presented), used greys, busy clicks skip', (ctx) => {
+  const qa = ctx.make({ seed: 305 });
+  qa.chooseStarter('peon');
+  if (!qa.lua1('return PP_NS.Game.useSupply ~= nil and PP_NS.Supplies ~= nil')) { qa.check(false, 'the core has Game.useSupply and ns.Supplies'); return; }
+  setupTeam(qa, ['orc_peon', 'human_peasant', 'gnome_tinker', 'forsaken_gravedigger'], 4, 'p.gold = 1000');
+  const setup = qa.lua1(`local db, G = PuzzlesPeonsDB, PP_NS.Game
+    local a = G.buySupply(db, "minor_healing_potion", 1); local b = G.buySupply(db, "frost_oil", 1)
+    local c = G.setLoadout(db, { "minor_healing_potion", "frost_oil" })
+    PP_SUPPLY_CALLS = 0
+    local orig = G.useSupply
+    G.useSupply = function(...) PP_SUPPLY_CALLS = PP_SUPPLY_CALLS + 1; return orig(...) end
+    return tostring(a) .. tostring(b) .. tostring(c)`);
+  qa.check(setup === 'truetruetrue', `bought two supplies and set the loadout (${setup})`);
+  qa.startDungeon('elwynn');
+  qa.settle();
+  qa.check(qa.lua1('return #PuzzlesPeonsDB.run.supplies') === 2, 'the run carries 2 supplies');
+  qa.check(qa.lua1(`return ${BS}.supplyBtns[1]:IsVisible() and ${BS}.supplyBtns[2]:IsVisible()`) === true, 'two supply buttons are shown');
+  const hp = rectOf(qa, `${BS}.hp`), b1 = rectOf(qa, `${BS}.supplyBtns[1]`), b2 = rectOf(qa, `${BS}.supplyBtns[2]`);
+  qa.check(!overlaps(hp, b1) && !overlaps(hp, b2), 'the buttons sit beside the HP bar, not on it');
+  for (let k = 1; k <= 5; k++) {
+    const c = rectOf(qa, `${BS}.cards[${k}]`);
+    qa.check(!overlaps(c, b1) && !overlaps(c, b2), `the buttons don't touch team card ${k}`);
+  }
+  const tip = qa.tipOf(`${BS}.supplyBtns[1]`);
+  qa.check(/Minor Healing Potion/.test(tip) && /Heal 30% of max HP/.test(tip) && /doesn't use up your move/.test(tip), `the tooltip names it and its effect (${tip})`);
+  qa.unhover();
+  // Use the potion while hurt.
+  qa.lua1(`local run = PuzzlesPeonsDB.run; run.hp = math.floor(run.maxHp * 0.4); PP_NS.Screens.battle._sync(false); return 1`);
+  const hp0 = qa.lua1('return PuzzlesPeonsDB.run.hp');
+  const turn0 = qa.lua1('return PuzzlesPeonsDB.run.turn');
+  qa.clickRegion(`${BS}.supplyBtns[1]`, 'supply 1');
+  qa.check(qa.lua1('return PP_SUPPLY_CALLS') === 1, 'one click reached Game.useSupply');
+  qa.settle();
+  qa.check(qa.lua1('return PuzzlesPeonsDB.run.hp') > hp0, 'the potion healed');
+  qa.check(qa.lua1('return PuzzlesPeonsDB.run.turn') === turn0, 'no turn passed');
+  qa.check(qa.lua1('return PuzzlesPeonsDB.run.supplies[1].used') === true, 'supply 1 is used');
+  qa.check(qa.lua1(`return ${BS}.supplyBtns[1].shade:IsShown() and ${BS}.supplyBtns[1].icon:IsDesaturated()`) === true, 'its button is greyed');
+  qa.check((qa.coverage().pres.supply || 0) === 1, 'the supply event was presented in full');
+  qa.check(/Used this run/.test(qa.tipOf(`${BS}.supplyBtns[1]`)), 'the used tooltip says so');
+  qa.unhover();
+  qa.clickRegion(`${BS}.supplyBtns[1]`, 'used supply 1');
+  qa.check(qa.lua1('return PP_SUPPLY_CALLS') === 1, 'clicking a used supply does nothing');
+  // During a presentation, a click on a supply only skips the presentation.
+  qa.drag(qa.plan());
+  qa.advance(100);
+  if (qa.battleBusy()) {
+    qa.clickRegion(`${BS}.supplyBtns[2]`, 'supply 2 while busy');
+    qa.check(qa.lua1('return PP_SUPPLY_CALLS') === 1 && qa.lua1('return PuzzlesPeonsDB.run == nil or not PuzzlesPeonsDB.run.supplies[2].used') === true, 'a click while the turn plays does not use the supply');
+  }
+  qa.settle();
+  if (qa.runExists()) {
+    qa.clickRegion(`${BS}.supplyBtns[2]`, 'supply 2');
+    qa.settle();
+    qa.check(qa.lua1('return PuzzlesPeonsDB.run == nil or PuzzlesPeonsDB.run.supplies[2].used') === true, 'Frost Oil used when idle');
+  }
+  // /reload keeps the used state.
+  qa.reload();
+  qa.open();
+  qa.advance(500);
+  if (qa.runExists()) {
+    qa.check(qa.lua1(`return ${BS}.supplyBtns[1].shade:IsShown() and ${BS}.supplyBtns[2].shade:IsShown()`) === true, 'after /reload both buttons are still greyed');
+  }
+  const r = qa.playRun({ stats: ctx.stats });
+  ctx.info.push(`Elwynn ${r.result} in ${r.moves} moves`);
+  qa.harvest('rev3 supplies');
+});
+
+scenario('rev3allsupplies', 'every supply in ns.SupplyOrder used from its button (Purification Draught with and without Blight and poison): presented in full, idle again, no errors', (ctx) => {
+  const qa = ctx.make({ seed: 307 });
+  qa.chooseStarter('kobold');
+  if (!qa.lua1('return PP_NS.Game.useSupply ~= nil and PP_NS.SupplyOrder ~= nil')) { qa.check(false, 'the core has supplies'); return; }
+  setupTeam(qa, ['kobold_geomancer', 'kobold_tunneler', 'kobold_vermin', 'kobold_laborer'], 8);
+  qa.startDungeon('westfall');
+  qa.settle();
+  const keys = qa.lua1('return table.concat(PP_NS.SupplyOrder, ",")').split(',');
+  const cases = keys.map((k) => ({ key: k, blight: false }));
+  cases.push({ key: 'purification_draught', blight: true });
+  let used = 0;
+  for (const c of cases) {
+    if (!qa.runExists()) break;
+    qa.settle();
+    // State set-up: this supply in slot 1; for the Draught's second case, Blight orbs on the board and poison.
+    qa.lua1(`local ns = PP_NS; local run = PuzzlesPeonsDB.run
+      run.supplies = { { key = "${c.key}", used = false } }
+      run.hp = math.floor(run.maxHp * 0.5)
+      run.status.poison = ${c.blight ? '{ dmg = 10, turns = 3 }' : 'nil'}
+      for i = 1, 30 do if run.board.cells[i] == "blight" then run.board.cells[i] = "heal" end end
+      if ${c.blight} then for _, i in ipairs({ 2, 9, 17, 30 }) do run.board.cells[i] = "blight" end end
+      for _, e in ipairs(run.enemies) do if not e.dead then e.cd = math.max(e.cd or 1, 2) end end
+      ns.Screens.battle._sync(false); return 1`);
+    const before = qa.coverage().pres.supply || 0;
+    qa.clickRegion(`${BS}.supplyBtns[1]`, `supply ${c.key}`);
+    const waited = qa.settle();
+    qa.check(waited < 15000, `${c.key}${c.blight ? ' (Blight + poison)' : ''}: the screen is idle again (${waited} ms)`);
+    qa.check(qa.lua1('return PuzzlesPeonsDB.run == nil or PuzzlesPeonsDB.run.supplies[1].used') === true, `${c.key}: used`);
+    qa.check((qa.coverage().pres.supply || 0) === before + 1, `${c.key}: its supply log was presented in full`);
+    if (c.blight) {
+      qa.check(qa.lua1('local n = 0 for i = 1, 30 do if PuzzlesPeonsDB.run.board.cells[i] == "blight" then n = n + 1 end end return n') === 0, 'the Draught turned every Blight orb');
+      qa.check(qa.lua1('return PuzzlesPeonsDB.run.status.poison == nil') === true, 'and cured the poison');
+      qa.check(qa.lua1(`local S = ${BS}; for i = 1, 30 do if S.view:GetCells()[i] ~= PuzzlesPeonsDB.run.board.cells[i] then return false end end return true`) === true, 'the board shows the converted orbs');
+    }
+    qa.harvest(`supply ${c.key}`);
+    used++;
+  }
+  ctx.info.push(`${used} supply uses`);
+  qa.check(used === cases.length, `every case ran (${used} of ${cases.length})`);
+});
+
+scenario('nosupplies', 'a core WITHOUT supplies (ns.Supplies, Game.useSupply removed in memory): no buttons, full-width HP bar, nothing errors', (ctx) => {
+  const qa = ctx.make({ seed: 306 });
+  qa.lua1('PP_NS.Supplies = nil; PP_NS.Game.useSupply = nil; return 1');
+  qa.chooseStarter('murloc');
+  qa.startDungeon('elwynn');
+  qa.settle();
+  qa.lua1('PuzzlesPeonsDB.run.supplies = { { key = "minor_healing_potion", used = false } }; PP_NS.Screens.battle._sync(false); return 1');
+  qa.check(qa.lua1(`return ${BS}.supplyBtns[1]:IsShown() or ${BS}.supplyBtns[2]:IsShown()`) === false, 'no supply buttons');
+  qa.check(Math.abs(qa.lua1(`return ${BS}.hp:GetWidth()`) - 388) < 0.5, 'the HP bar keeps its full width');
+  qa.hoverBattle();
+  const r = qa.playRun({ stats: ctx.stats });
+  ctx.info.push(`Elwynn ${r.result} in ${r.moves} moves`);
+  qa.harvest('no supplies');
+});
+
+// ---------------------------------------------------------------------------------------------------------------
+// Revision 3, shell: the Supplies shop and loadout, the "Next:" line, the Team badge, results (cause tips, medals
+// still to earn, the supplies line), where a contract creature also drops, "Works best with". Real core, real UI.
+const NAV = 'PuzzlesPeonsFrame.nav';
+// Re-enters Home through its nav button. The mouse is parked first: resting on that button (where a results
+// Continue or the shop's Done leaves it) raises its tooltip, whose title is also "Dungeons".
+const toHome = (qa) => { qa.unhover(); goHome(qa); };
+const plain = (s) => String(s || '').replace(/\|c[0-9a-fA-F]{8}|\|r/g, '').replace(/\|T[^|]*\|t ?/g, '');
+const shopShown = (qa) => qa.lua1(`local s = ${HOME}.shop; return s ~= nil and s:IsShown()`) === true;
+const shopRow = (qa, key) => qa.lua1(`for i, r in ipairs(${HOME}.shop.list.cells) do if r:IsVisible() and r.supply and r.supply.key == "${key}" then return i end end return nil`);
+const shopNote = (qa) => plain(qa.lua1(`return ${HOME}.shop.note:GetText()`));
+const bagOf = (qa) => qa.lua1(`local t = {} for _, k in ipairs(PP_NS.SupplyOrder) do t[#t + 1] = tostring(PuzzlesPeonsDB.profile.bag[k] or 0) end return table.concat(t, ",")`);
+const loadoutOf = (qa) => qa.lua1('return table.concat(PuzzlesPeonsDB.profile.loadout, ",")');
+const nextLine = (qa) => (qa.lua1(`return ${HOME}.next:IsVisible()`) ? plain(qa.lua1(`return ${HOME}.next.text:GetText()`)) : '');
+const goalOf = (qa) => qa.lua1('local g = PP_NS.Game.nextGoal(PuzzlesPeonsDB); return g.kind .. "|" .. g.text .. "|" .. tostring(g.target)').split('|');
+// Home's stacked pieces must not touch each other (measured, at whatever state the screen is in).
+function checkHomeLayout(qa, where) {
+  const parts = ['continue', 'list', 'contract', 'next', 'helperHint', 'team'];
+  const rects = parts.map((p) => [p, rectOf(qa, `${HOME}.${p}`)]).filter(([, r]) => r);
+  for (let i = 0; i < rects.length; i++) {
+    for (let j = i + 1; j < rects.length; j++) {
+      qa.check(!overlaps(rects[i][1], rects[j][1]), `${where}: ${rects[i][0]} and ${rects[j][0]} do not overlap`);
+    }
+  }
+  const content = rectOf(qa, 'PuzzlesPeonsFrame.content');
+  for (const p of ['supplyButton', 'wells[1]', 'wells[2]', 'gold']) {
+    const r = rectOf(qa, `${HOME}.${p}`);
+    if (r) qa.check(r.l >= content.l - 0.5 && r.r <= content.r + 0.5 && r.t <= content.t + 0.5, `${where}: ${p} is inside the window`);
+  }
+  const b = rectOf(qa, `${HOME}.supplyButton`), g = rectOf(qa, `${HOME}.gold.text`);
+  if (b && g) qa.check(!overlaps(b, g) && !overlaps(rectOf(qa, `${HOME}.wells[2]`), g), `${where}: the supplies controls clear the gold amount`);
+}
+// A results fixture in the core's shape, shown through the real screen with the reveal finished.
+function showResult(qa, extra) {
+  qa.lua1(`local ns = PP_NS; local p = PuzzlesPeonsDB.profile
+    local team = p.teams[p.activeTeam]
+    PP_FIX_N = (rawget(_G, "PP_FIX_N") or 500) + 1
+    local r = { result = "defeat", runId = "fx" .. PP_FIX_N, dungeon = "deadmines", floor = 6, floors = 6, turns = 14,
+      hp = 0, maxHp = 2000, xp = 120, gold = 80, firstClear = false, levelUps = {}, recruits = {}, items = {},
+      recap = { bestCombo = 5, totalDamage = 9000, bestHit = 2000, lowestHp = 0,
+        mvp = { slot = 1, key = p.collection[team[1]].key, uid = team[1], damage = 4000 },
+        lastHit = { enemy = "Edwin VanCleef", text = "Blade Flurry", amount = 700, floor = 6, boss = true } },
+      camp = { xp = 36, count = 2, levelUps = {} }, medals = {}, medalsMissed = {}, supplies = { used = {}, returned = {} } }
+    ${extra}
+    PuzzlesPeonsDB.lastResult = r
+    ns.UI.Show("results"); return 1`);
+  qa.advance(200);
+  qa.lua1(`${RES}.timeline:Finish(); return 1`);
+  qa.advance(50);
+  qa.unhover();   // a stationary mouse over the new screen would raise a button tooltip
+}
+const tipLine = (qa) => plain(qa.lua1(`return ${RES}.recap.tip:IsVisible() and ${RES}.recap.tip:GetText() or ""`));
+// Every stacked results section ends above the buttons (measured).
+function checkResultsFit(qa, where) {
+  const room = qa.lua1(`return ${RES}.layout.room`);
+  qa.check(room >= 0, `${where}: the sections fit above the buttons (room ${room} px, compact ${qa.lua1(`return ${RES}.layout.compact`)}, brief ${qa.lua1(`return ${RES}.layout.brief`)})`);
+  const worst = qa.lua1(`local f = ${RES}; local top = f.continue:GetTop(); local worst = 1000
+    for _, s in ipairs({ f.banner, f.recap, f.totals, f.membersBox, f.contract, f.recruitsBox, f.medalsBox, f.newsBox, f.suppliesBox }) do
+      if s:IsVisible() then worst = math.min(worst, s:GetBottom() - top) end
+    end
+    return worst`);
+  qa.check(worst >= 0, `${where}: no section reaches the buttons (closest ${Math.round(worst)} px above them)`);
+  const tipFits = qa.lua1(`local f = ${RES}; if not f.recap.tip:IsVisible() then return true end
+    return f.recap.tip:GetBottom() >= f.recap:GetBottom() - 0.5`);
+  qa.check(tipFits === true, `${where}: the tip stays inside the recap panel`);
+  qa.check(wholeText(qa, `${RES}.recap.tip`), `${where}: the tip is not cut short`);
+  for (let i = 1; i <= 3; i++) {
+    if (qa.lua1(`return ${RES}.missed[${i}]:IsVisible()`)) qa.check(wholeText(qa, `${RES}.missed[${i}].text`), `${where}: medal line ${i} is not cut short`);
+  }
+  if (qa.lua1(`return ${RES}.suppliesBox:IsVisible()`)) qa.check(wholeText(qa, `${RES}.suppliesBox.text`), `${where}: the supplies line is not cut short`);
+}
+// A wrapped font string shows all of its text (its lines fit the height it was given).
+function wholeText(qa, expr) {
+  return qa.lua1(`local fs = ${expr}; if not fs:IsVisible() then return true end
+    local h = fs:GetHeight(); fs:SetHeight(0); local n = fs:GetNumLines(); fs:SetHeight(h)
+    return n * 13 <= h + 0.5`) === true;
+}
+
+scenario('supplies', 'Revision 3 shell on the real core: Supplies shop (buy, bring, leave behind), loadout into the run and back, Next line and its clicks, Team badge, results tips/medals/supplies, picker drops', (ctx) => {
+  const qa = ctx.make({ seed: 505 });
+  qa.chooseStarter('kobold');
+  if (!qa.check(qa.lua1('local G = PP_NS.Game; return G.buySupply ~= nil and G.setLoadout ~= nil and G.nextGoal ~= nil and PP_NS.Supplies ~= nil') === true,
+    'the core has Game.buySupply, Game.setLoadout, Game.nextGoal and ns.Supplies (Revision 3)')) return;
+
+  // --- A new save: the Next line names the dungeon to clear; the shop is there but nothing is affordable.
+  let [kind, text] = goalOf(qa);
+  qa.check(kind === 'dungeon', `a new save's goal is the next dungeon (${kind}: ${text})`);
+  qa.check(nextLine(qa) === `Next: ${text}`, `Home shows "Next: ${text}" (got "${nextLine(qa)}")`);
+  qa.check(/Click to see which dungeon/.test(qa.tipOf(`${HOME}.next`)), `the Next line's tooltip says what a click does (${qa.tip()})`);
+  qa.clickRegion(`${HOME}.next`, 'the Next line');
+  qa.check(qa.lua1(`return ${HOME}.highlight`) === 'elwynn', 'clicking a dungeon goal marks that dungeon\'s card');
+  qa.check(qa.lua1(`local r, g, b = ${HOME}.list.cells[1]:GetBackdropBorderColor(); return r > 0.9 and g > 0.7`) === true, 'the Elwynn card has the bright border');
+  qa.check(plain(qa.lua1(`return ${HOME}.message.text:GetText()`)) === text, 'and the message line repeats the goal');
+  checkHomeLayout(qa, 'new save');
+  qa.checkIdle('home after the card flash', 7000);
+  qa.check(qa.lua1(`return ${HOME}.supplyButton:IsVisible() and ${HOME}.wells[1]:IsVisible() and ${HOME}.wells[2]:IsVisible()`) === true, 'the Supplies button and two supply slots are in the header row');
+  qa.check(/Empty supply slot/.test(qa.tipOf(`${HOME}.wells[1]`)) && /Costs no turn/.test(qa.tip()), `an empty slot explains itself (${qa.tip()})`);
+  qa.check(/Bringing no supplies/.test(qa.tipOf(`${HOME}.list.cells[1].start`)), `the Start tooltip says no supplies are packed (${qa.tip()})`);
+  qa.unhover();
+  qa.mustClickText('Supplies');
+  qa.advance(100);
+  qa.check(shopShown(qa), 'the Supplies button opens the shop');
+  const rows = qa.lua1(`local n = 0 for _, r in ipairs(${HOME}.shop.list.cells) do if r:IsVisible() then n = n + 1 end end return n`);
+  qa.check(rows === qa.lua1('return #PP_NS.SupplyOrder') && rows === 5, `the shop lists every supply (${rows})`);
+  let row = shopRow(qa, 'minor_healing_potion');
+  let tip = qa.tipOf(`${HOME}.shop.list.cells[${row}]`);
+  qa.check(/Minor Healing Potion/.test(tip) && /Heal 30% of max HP/.test(tip) && /Costs no turn\. Use it from the battle screen, once\./.test(tip) && /comes back to your bag/.test(tip),
+    `a supply's tooltip has its effect, "costs no turn, used from the battle screen" and that it comes back (${tip})`);
+  qa.clickRegion(`${HOME}.shop.list.cells[${row}].buy`, 'Buy with no gold');
+  qa.check(bagOf(qa) === '0,0,0,0,0' && /Not enough gold/.test(shopNote(qa)), `Buy without gold does nothing and says why (${shopNote(qa)})`);
+  qa.clickRegion(`${HOME}.shop.list.cells[${row}].bring`, 'Bring with none');
+  qa.check(loadoutOf(qa) === '' && /Buy one first/.test(shopNote(qa)), `Bring with none in the bag says to buy one (${shopNote(qa)})`);
+  qa.mustClickText('Done');
+  qa.check(!shopShown(qa), 'Done closes the shop');
+
+  // --- 400 gold (state set-up): the goal becomes the gold, and its click opens the shop.
+  qa.lua1('PuzzlesPeonsDB.profile.gold = 400; return 1');
+  toHome(qa);
+  [kind, text] = goalOf(qa);
+  qa.check(kind === 'gold', `with 400 unspent gold the goal is the gold (${kind})`);
+  // The gold line is the longest goal: it wraps to a second line when the strip has the room.
+  qa.check(nextLine(qa) === `Next: ${text}`, `Home shows the gold goal (got "${nextLine(qa)}")`);
+  checkHomeLayout(qa, 'gold goal');
+  qa.clickRegion(`${HOME}.next`, 'the Next line (gold)');
+  qa.advance(100);
+  qa.check(shopShown(qa), 'clicking the gold goal opens Supplies');
+  // Buy a potion and an oil; bring both.
+  row = shopRow(qa, 'minor_healing_potion');
+  qa.check(qa.lua1(`return ${HOME}.shop.list.cells[${row}].buy.label:GetText()`) === 'Buy 60', 'the Buy button shows the cost');
+  qa.clickRegion(`${HOME}.shop.list.cells[${row}].buy`, 'Buy potion');
+  qa.check(bagOf(qa) === '1,0,0,0,0' && qa.lua1('return PuzzlesPeonsDB.profile.gold') === 340, `Buy took 60 gold and put one in the bag (${bagOf(qa)})`);
+  qa.check(/Bought Minor Healing Potion\. Press Bring/.test(shopNote(qa)), `the note says what to do next (${shopNote(qa)})`);
+  qa.check(qa.lua1(`return ${HOME}.shop.list.cells[${row}].count:GetText()`) === 'x1', 'the row counts what the bag holds');
+  qa.check(qa.lua1(`return ${HOME}.shop.gold.text:GetText()`) === '340' && qa.lua1(`return ${HOME}.gold.text:GetText()`) === '340', 'the gold in the shop and on Home follows');
+  qa.check(qa.lua1(`return ${HOME}.shop.list.cells[${row}].bring.ppStyle`) === 'primary', 'Bring is the highlighted next click');
+  qa.clickRegion(`${HOME}.shop.list.cells[${row}].bring`, 'Bring potion');
+  qa.check(loadoutOf(qa) === 'minor_healing_potion', `Bring packs it (${loadoutOf(qa)})`);
+  qa.check(qa.lua1(`return ${HOME}.shop.slots[1].name:GetText()`) === 'Minor Healing Potion', 'slot 1 of the shop shows it');
+  qa.clickRegion(`${HOME}.shop.list.cells[${row}].bring`, 'Bring potion again');
+  qa.check(loadoutOf(qa) === 'minor_healing_potion' && /already packed/.test(shopNote(qa)), `a second Bring with one in the bag says it is already packed (${shopNote(qa)})`);
+  row = shopRow(qa, 'frost_oil');
+  qa.clickRegion(`${HOME}.shop.list.cells[${row}].buy`, 'Buy oil');
+  qa.clickRegion(`${HOME}.shop.list.cells[${row}].bring`, 'Bring oil');
+  qa.check(loadoutOf(qa) === 'minor_healing_potion,frost_oil' && qa.lua1('return PuzzlesPeonsDB.profile.gold') === 260, `two supplies packed (${loadoutOf(qa)})`);
+  // A third: bought, but both slots are taken.
+  row = shopRow(qa, 'swiftness_potion');
+  qa.clickRegion(`${HOME}.shop.list.cells[${row}].buy`, 'Buy swiftness');
+  qa.check(/waits in your bag/.test(shopNote(qa)), `with both slots taken a buy says it waits in the bag (${shopNote(qa)})`);
+  qa.clickRegion(`${HOME}.shop.list.cells[${row}].bring`, 'Bring a third');
+  qa.check(loadoutOf(qa) === 'minor_healing_potion,frost_oil' && /slots are taken/.test(shopNote(qa)), `a third Bring is refused with the reason (${shopNote(qa)})`);
+  // Leave the potion behind, then bring it back: the order changes, the bag does not.
+  qa.check(/Click to leave it behind/.test(qa.tipOf(`${HOME}.shop.slots[1]`)), 'a packed slot says a click leaves it behind');
+  qa.clickRegion(`${HOME}.shop.slots[1]`, 'shop slot 1');
+  qa.check(loadoutOf(qa) === 'frost_oil' && bagOf(qa) === '1,0,1,0,1', `a click on a packed slot leaves it behind, still in the bag (${loadoutOf(qa)}; bag ${bagOf(qa)})`);
+  row = shopRow(qa, 'minor_healing_potion');
+  qa.clickRegion(`${HOME}.shop.list.cells[${row}].bring`, 'Bring potion back');
+  qa.check(loadoutOf(qa) === 'frost_oil,minor_healing_potion', `and Bring packs it again (${loadoutOf(qa)})`);
+  for (let i = 1; i <= 5; i++) { qa.hoverRegion(`${HOME}.shop.list.cells[${i}].buy`); qa.hoverRegion(`${HOME}.shop.list.cells[${i}].bring`); }
+  qa.hoverSweep();
+  qa.mustClickText('Done');
+  // Home: the two slots show what is packed; the Start tooltip names it.
+  qa.check(qa.lua1(`return ${HOME}.wells[1].icon:IsVisible() and ${HOME}.wells[2].icon:IsVisible()`) === true, 'both header slots show a supply');
+  tip = qa.tipOf(`${HOME}.wells[1]`);
+  qa.check(/^Frost Oil/.test(tip) && /Delay all enemies by 1 turn/.test(tip) && /Costs no turn/.test(tip) && /Packed for your next run/.test(tip), `a packed slot's tooltip (${tip})`);
+  qa.check(/Bringing: Frost Oil, Minor Healing Potion\./.test(qa.tipOf(`${HOME}.list.cells[1].start`)), `the Start tooltip names what comes along (${qa.tip()})`);
+  qa.unhover();
+  // Esc with the shop open closes the window; it is gone on reopen.
+  qa.mustClickText('Supplies');
+  qa.esc();
+  qa.open();
+  qa.check(qa.screen() === 'home' && !shopShown(qa), 'Esc closes the window; the shop is gone on reopen');
+  qa.reload(cov);
+  qa.open();
+  qa.check(loadoutOf(qa) === 'frost_oil,minor_healing_potion' && bagOf(qa) === '1,0,1,0,1', 'bag and loadout survive /reload');
+
+  // --- Into a run: the loadout leaves the bag for run.supplies.
+  qa.lua1('PuzzlesPeonsDB.profile.tutorial.drag = true; return 1');
+  qa.startDungeon('elwynn');
+  qa.settle();
+  qa.check(qa.lua1('local o = {} for i, s in ipairs(PuzzlesPeonsDB.run.supplies) do o[i] = s.key .. ":" .. tostring(s.used) end return table.concat(o, ",")') === 'frost_oil:false,minor_healing_potion:false',
+    'run.supplies holds the two packed supplies, unused, in loadout order');
+  qa.check(bagOf(qa) === '0,0,1,0,0', `they left the bag (${bagOf(qa)})`);
+  // Home during the run: the slots say the supplies are with the run, not that they ran out.
+  qa.mustClickText('Menu');
+  qa.advance(300);
+  qa.check(/With you on the run in progress/.test(qa.tipOf(`${HOME}.wells[1]`)), `during the run a slot says its supply is with the run (${qa.tip()})`);
+  qa.unhover();
+  qa.mustClickText('Supplies');
+  qa.check(/Run in progress/.test(shopNote(qa)) && qa.lua1(`return ${HOME}.shop.slots[1].sub:GetText()`) === 'On the run in progress', 'the shop says the same');
+  qa.mustClickText('Done');
+
+  // --- Home at its fullest (run + active contract + helper hint, state set-up): the goal line still fits, and
+  // the message line borrows its place.
+  qa.lua1(`local p = PuzzlesPeonsDB.profile
+    p.dungeons.westfall = { unlocked = true, clears = 1 }
+    PP_PROBE.give("hogger", 3)
+    p.contract = { key = "timber_wolf", progress = 1, need = 3 }
+    p.tutorial.helperHint = nil
+    return 1`);
+  toHome(qa);
+  qa.check(qa.lua1(`return ${HOME}.continue:IsVisible() and ${HOME}.helperHint:IsVisible() and ${HOME}.contract.bar:IsVisible()`) === true, 'run banner, active contract and helper hint are all up');
+  qa.check(qa.lua1(`return ${HOME}.nextShared`) === true && nextLine(qa).startsWith('Next: '), `the goal line is still shown, in its one-line form (${nextLine(qa)})`);
+  checkHomeLayout(qa, 'fullest home');
+  qa.clickRegion(`${HOME}.list.cells[2].start`, 'a Start button during a run');
+  qa.check(/Finish or abandon your current run first/.test(plain(qa.lua1(`return ${HOME}.message.text:GetText()`))) && nextLine(qa) === '', 'a message takes the goal line\'s place while it shows');
+  qa.advance(6000);
+  qa.check(nextLine(qa).startsWith('Next: '), 'and the goal line is back when the message has faded');
+  qa.unhover();
+  qa.lua1('PuzzlesPeonsDB.settings.anim = "minimal"; return 1');
+  qa.clickRegion(`${HOME}.list.cells[2].start`, 'a Start button during a run (animations minimal)');
+  qa.check(nextLine(qa) === '', 'with animations minimal the message takes the line too');
+  qa.advance(5000);
+  qa.check(nextLine(qa).startsWith('Next: '), 'and gives it back by itself, with nothing to fade');
+  qa.checkIdle('home after the timed message', 500);
+  qa.lua1('PuzzlesPeonsDB.settings.anim = "full"; return 1');
+  qa.unhover();
+  qa.lua1('PuzzlesPeonsDB.profile.tutorial.helperHint = true; return 1');
+
+  // --- Win without touching the supplies: both come back, and the results say so.
+  qa.clickText('Continue run: Elwynn Forest (floor 1 of 5)') || qa.clickRegion(`${HOME}.continue`, 'Continue run');
+  qa.advance(500);
+  const r1 = qa.playRun({ stats: ctx.stats });
+  qa.check(r1.result === 'victory', `Elwynn won (${r1.result} in ${r1.moves} moves)`);
+  qa.lua1(`${RES}.timeline:Finish(); return 1`);
+  qa.advance(50);
+  const used = qa.lua1('return #PuzzlesPeonsDB.lastResult.supplies.used'), back = qa.lua1('return #PuzzlesPeonsDB.lastResult.supplies.returned');
+  qa.check(used + back === 2, `the result accounts for both supplies (${used} used, ${back} returned)`);
+  qa.check(qa.lua1(`return ${RES}.suppliesBox:IsVisible()`) === true, 'the results screen has a supplies line');
+  const supLine = plain(qa.lua1(`return ${RES}.suppliesBox.text:GetText()`));
+  if (back > 0) qa.check(/back in your bag\.$/.test(supLine), `it says what came back (${supLine})`);
+  if (used > 0) qa.check(/ used\./.test(supLine), `it says what was used (${supLine})`);
+  qa.check(/^Supplies/.test(qa.tipOf(`${RES}.suppliesBox`)), `the supplies line has a tooltip (${qa.tip()})`);
+  const bagAfter = qa.lua1('local b = PuzzlesPeonsDB.profile.bag; return (b.frost_oil or 0) + (b.minor_healing_potion or 0)');
+  qa.check(bagAfter === back, `the bag got back exactly the unused ones (${bagAfter})`);
+  // Medals still to earn after this win: one line each, with what this run did.
+  const missed = qa.lua1(`local n = 0 for _, m in ipairs(PuzzlesPeonsDB.lastResult.medalsMissed or {}) do if not m.met then n = n + 1 end end return n`);
+  const lines = qa.lua1(`local n = 0 for _, l in ipairs(${RES}.missed) do if l:IsVisible() then n = n + 1 end end return n`);
+  qa.check(lines === missed, `one line per medal still to earn (${lines} of ${missed})`);
+  for (let i = 1; i <= lines; i++) {
+    const t = plain(qa.lua1(`return ${RES}.missed[${i}].text:GetText()`));
+    qa.check(/^(Swift: \d+ turns or fewer \(you took \d+\)|Restricted: .+|Cleared: .+)$/.test(t), `missed medal line ${i}: "${t}"`);
+    qa.check(/medal/.test(qa.tipOf(`${RES}.missed[${i}]`)) && /This run: /.test(qa.tip()), `missed medal line ${i} has a tooltip (${qa.tip()})`);
+  }
+  ctx.info.push(`win: ${used} used, ${back} returned, ${missed} medal(s) still to earn`);
+  checkResultsFit(qa, 'results after the win');
+  qa.unhover();
+  qa.leaveResults('Continue');
+  qa.check(qa.screen() === 'home', 'home after the results');
+
+  // --- A slot whose supply ran out (state set-up: the oil is gone from the bag) keeps its place, says so,
+  // and does not block edits to the other slot.
+  qa.lua1(`local p = PuzzlesPeonsDB.profile
+    p.bag = { minor_healing_potion = 1, swiftness_potion = 1 }
+    p.loadout = { "frost_oil", "minor_healing_potion" }; p.gold = 200
+    return 1`);
+  toHome(qa);
+  qa.check(/^Frost Oil/.test(qa.tipOf(`${HOME}.wells[1]`)) && /Out of stock/.test(qa.tip()), `the header slot says its supply is out of stock (${qa.tip()})`);
+  qa.check(qa.lua1(`return ${HOME}.wells[1].icon:IsDesaturated()`) === true, 'and shows it greyed');
+  qa.check(/Bringing: Minor Healing Potion\./.test(qa.tipOf(`${HOME}.list.cells[1].start`)), `the Start tooltip names only what the bag holds (${qa.tip()})`);
+  qa.unhover();
+  qa.mustClickText('Supplies');
+  qa.check(qa.lua1(`return ${HOME}.shop.slots[1].sub:GetText()`) === 'None left: buy one', 'the shop slot reads "None left: buy one"');
+  qa.check(/Out of stock/.test(qa.tipOf(`${HOME}.shop.slots[1]`)) && /click to free the slot/.test(qa.tip()), `its tooltip says how to restock or free it (${qa.tip()})`);
+  row = shopRow(qa, 'frost_oil');
+  qa.clickRegion(`${HOME}.shop.list.cells[${row}].bring`, 'Bring the run-out oil');
+  qa.check(/has a slot but you have none left/.test(shopNote(qa)), `Bring on the run-out supply says to buy one (${shopNote(qa)})`);
+  // The other slot can still be changed: leave the potion behind, bring the swiftness potion.
+  qa.clickRegion(`${HOME}.shop.slots[2]`, 'shop slot 2');
+  qa.check(loadoutOf(qa) === 'frost_oil', `leaving the other supply behind keeps the run-out slot (${loadoutOf(qa)})`);
+  row = shopRow(qa, 'swiftness_potion');
+  qa.clickRegion(`${HOME}.shop.list.cells[${row}].bring`, 'Bring swiftness');
+  qa.check(loadoutOf(qa) === 'frost_oil,swiftness_potion', `and another supply can take the free slot (${loadoutOf(qa)})`);
+  // Buying the oil fills its slot again without another click.
+  row = shopRow(qa, 'frost_oil');
+  qa.clickRegion(`${HOME}.shop.list.cells[${row}].buy`, 'Buy oil again');
+  qa.check(/It is packed for your next run/.test(shopNote(qa)) && qa.lua1(`return ${HOME}.shop.slots[1].sub:GetText()`) === 'Click to leave it behind',
+    `buying one restocks the slot (${shopNote(qa)})`);
+  // A click on a run-out slot frees it.
+  qa.lua1('PuzzlesPeonsDB.profile.bag.frost_oil = nil; return 1');
+  qa.mustClickText('Done');
+  qa.mustClickText('Supplies');
+  qa.clickRegion(`${HOME}.shop.slots[1]`, 'the run-out slot');
+  qa.check(loadoutOf(qa) === 'swiftness_potion', `a click on a run-out slot frees it (${loadoutOf(qa)})`);
+  qa.mustClickText('Done');
+
+  // --- Results fixtures (the core's shape): a tip for each cause, the friendlier recruits line, the fullest win.
+  const CAUSES = [
+    ['comboShield', '{ enemy = "Edwin VanCleef", key = "edwin_vancleef", turns = 3, combos = 4 }', /Edwin VanCleef's shield stops every move with fewer than 4 combos: 3 of your moves did nothing\. Go for 4 small matches/],
+    ['absorb', '{ enemy = "Gilnid", key = "gilnid", attr = "fire", turns = 2, amount = 640 }', /Gilnid absorbs Fire damage: your Fire hits healed it for 640\. While "Absorbs Fire" shows/],
+    ['bigHit', '{ enemy = "Foe Reaper 4000", key = "foe_reaper", text = "Harvest", amount = 900, pct = 0.45 }', /Foe Reaper 4000's Harvest took 45% of your HP in one go\. Its countdown says when it lands/],
+    ['poison', '{ amount = 420, ticks = 4 }', /Poison took 420 HP over 4 turns\. It bites every turn/],
+    ['attrition', '{}', /No single hit did it: your HP ran down over the fight\. Match Heal orbs/],
+  ];
+  qa.lua1('PP_PROBE.setLevels(14); return 1');
+  for (const [cause, info, want] of CAUSES) {
+    showResult(qa, `r.recap.cause = "${cause}"; r.recap.causeInfo = ${info}; r.lostDrops = { "defias_bandit", "black_whelp" }
+      r.supplies = { used = { "frost_oil" }, returned = {} }
+      r.medalsMissed = { { id = "cleared", name = "Cleared", desc = "Win the dungeon" },
+        { id = "swift", name = "Swift", desc = "Win in 13 turns or fewer", need = 13, got = 14, met = false },
+        { id = "restricted", name = "Restricted", desc = "No healers: no creature whose active heals (helper included)",
+          need = "No healers", got = {}, met = true } }`);
+    const t = tipLine(qa);
+    qa.check(want.test(t) && t.startsWith('Tip: '), `${cause}: the tip names the cause ("${t}")`);
+    qa.check(!/worn down a little at a time/.test(t), `${cause}: the old catch-all tip is gone`);
+    checkResultsFit(qa, `defeat (${cause})`);
+    if (cause === 'comboShield') {
+      qa.check(qa.containing('These recruits got away. Win to keep the ones you find.').length === 1, 'the lost recruits line is the friendlier one');
+      qa.check(qa.containing('Defias Bandit, Black Whelp').length === 1, 'and still names them');
+      qa.check(qa.containing('Recruits only join you when you win').length === 0 && qa.containing('Lost with the run').length === 0, 'the old wording is gone');
+      qa.check(qa.lua1(`local n = 0 for _, l in ipairs(${RES}.missed) do if l:IsVisible() then n = n + 1 end end return n`) === 2, 'a defeat lists the medals still to earn, without Cleared');
+      qa.check(qa.containing('Swift: win in 13 turns or fewer').length === 1 && qa.containing('you took').length === 0, 'Swift is worded as a goal, with no "you took" for a lost run');
+      qa.check(qa.containing('Restricted: No healers (your team qualifies)').length === 1, 'Restricted says the team already qualifies');
+      qa.check(/Only a win earns a medal/.test(qa.tipOf(`${RES}.missed[1]`)), `the line's tooltip says only a win earns it (${qa.tip()})`);
+      qa.unhover();
+      qa.check(/Frost Oil used\./.test(plain(qa.lua1(`return ${RES}.suppliesBox.text:GetText()`))), 'a used supply is named after a defeat too');
+      qa.hoverSweep();
+    }
+    qa.leaveResults('Continue');
+  }
+  // Under level: the big-hit tip trades its supply sentence for the level note, and still fits.
+  qa.lua1('PP_PROBE.setLevels(3); return 1');
+  showResult(qa, 'r.recap.cause = "bigHit"; r.recap.causeInfo = { enemy = "Edwin VanCleef", text = "Blade Flurry", amount = 900, pct = 0.62 }');
+  qa.check(/took 62% of your HP/.test(tipLine(qa)) && /recommends 12: train, or replay an earlier dungeon\./.test(tipLine(qa)), `an under-level team is told so (${tipLine(qa)})`);
+  checkResultsFit(qa, 'defeat (bigHit, under level)');
+  qa.leaveResults('Continue');
+  for (const [cause, info] of [
+    ['bigHit', '{ enemy = "Murloc Streamrunner", text = "Rally the Brotherhood", amount = 1900, pct = 0.95 }'],
+    ['comboShield', '{ enemy = "Murloc Streamrunner", turns = 12, combos = 4 }'],
+    ['absorb', '{ enemy = "Murloc Streamrunner", attr = "shadow", turns = 12, amount = 12345 }'],
+    ['poison', '{ amount = 12345, ticks = 12 }'],
+    ['attrition', '{}'],
+  ]) {
+    showResult(qa, `r.recap.cause = "${cause}"; r.recap.causeInfo = ${info}
+      r.recap.lastHit = { enemy = "Murloc Streamrunner", text = "Rally the Brotherhood", amount = 1900, floor = 6 }
+      r.lostDrops = { "defias_bandit", "black_whelp" }
+      r.medalsMissed = { { id = "swift", name = "Swift", desc = "Win in 13 turns or fewer", need = 13, got = 14, met = false },
+        { id = "restricted", name = "Restricted", desc = "No healers: no creature whose active heals (helper included)", need = "No healers", got = { "Murloc Oracle" }, met = false } }
+      r.supplies = { used = { "elixir_of_the_mongoose" }, returned = { "purification_draught" } }`);
+    checkResultsFit(qa, `defeat (${cause}, longest names, under level)`);
+    qa.leaveResults('Continue');
+  }
+  // A result without a cause (an older core's): the earlier tip logic still answers.
+  showResult(qa, 'r.recap.lastHit.amount = 100');
+  qa.check(tipLine(qa).startsWith('Tip: ') && tipLine(qa).length > 20, `no cause: a tip is still shown (${tipLine(qa)})`);
+  qa.leaveResults('Continue');
+  qa.lua1('PP_PROBE.setLevels(14); return 1');
+  // The fullest win: a five-member team, first clear with one new medal and two still to earn, a completed
+  // contract, recruits, trophy and unlock news, camp level-ups and the supplies line.
+  qa.lua1(`local p = PuzzlesPeonsDB.profile; PP_NS.Game.setTeamSlot(PuzzlesPeonsDB, p.activeTeam, 5, PP_PROBE.uidOf("hogger")); return 1`);
+  showResult(qa, `r.result = "victory"; r.hp = 900; r.xp = 300; r.gold = 700; r.firstClear = true; r.turns = 19
+    r.items = { "vancleef_bandana" }; r.unlocked = "westfall"
+    ns.Game.setContract(PuzzlesPeonsDB, "kobold_miner")
+    local rec = ns.Profile.recruit(p, "kobold_miner", r.runId)
+    local a = ns.Profile.recruit(p, "defias_pillager", r.runId); a.key = "defias_pillager"
+    local b = ns.Profile.recruit(p, "black_whelp", r.runId); b.key = "black_whelp"
+    r.recruits = { a, b }
+    r.levelUps = { { uid = team[1], key = p.collection[team[1]].key, from = 13, level = 14 } }
+    r.contract = { key = "kobold_miner", progress = 3, need = 3, gained = 2, completed = true, recruit = rec }
+    p.contract = nil
+    r.camp = { xp = 90, count = 4, levelUps = { { uid = a.uid, key = "defias_pillager", from = 1, level = 3 } } }
+    r.medals = { { id = "cleared", name = "Cleared", gold = 150, dungeon = "deadmines" } }
+    r.medalsMissed = { { id = "swift", name = "Swift", desc = "Win in 13 turns or fewer", need = 13, got = 19, met = false },
+      { id = "restricted", name = "Restricted", desc = "No healers: no creature whose active heals (helper included)",
+        need = "No healers", got = { "Kobold Geomancer", "Murloc Oracle", "Riverpaw Mystic" }, met = false } }
+    r.supplies = { used = { "elixir_of_the_mongoose" }, returned = { "purification_draught" } }`);
+  qa.check(qa.containing('Swift: 13 turns or fewer (you took 19)').length + qa.containing('Still to earn: Swift, Restricted').length === 1,
+    'the fullest win says what Swift needed and what the run took (or folds the two medals into one line)');
+  if (qa.lua1(`return ${RES}.layout.brief`) !== true) {
+    qa.check(qa.containing('Restricted: No healers (you brought Kobold Geomancer, Murloc Oracle and 1 more)').length === 1, 'and who broke the Restricted rule');
+  } else {
+    qa.check(/Swift: 13 turns or fewer \(you took 19\)\./.test(qa.tipOf(`${RES}.missed[1]`)) && /Restricted: No healers/.test(qa.tip()), `the folded line's tooltip lists both (${qa.tip()})`);
+  }
+  qa.unhover();
+  const terse = qa.lua1(`return ${RES}.layout.terse`) === true;
+  ctx.info.push(`fullest win: room ${qa.lua1(`return ${RES}.layout.room`)} px, brief ${qa.lua1(`return ${RES}.layout.brief`)}, terse ${terse}`);
+  qa.check(qa.lua1(`return ${RES}.layout.brief`) === true && terse, 'five members and every section: the tightest layout is the one in use');
+  const supText = plain(qa.lua1(`return ${RES}.suppliesBox.text:GetText()`));
+  qa.check(/^Supplies: Elixir of the Mongoose used\. Purification Draught back\.$/.test(supText), `the supplies line is in its short form (${supText})`);
+  qa.check(qa.lua1(`return ${RES}.camp.levels:IsVisible()`) === false && /Defias Pillager: level 1 -> 3/.test(qa.tipOf(`${RES}.camp`)), 'the camp level-ups moved to the camp line\'s tooltip');
+  qa.check(qa.lua1(`local n = 0 for _, m in ipairs(${RES}.members) do if m:IsVisible() then n = n + 1 end end return n`) === 5, 'all five members are listed');
+  checkResultsFit(qa, 'the fullest win');
+  qa.hoverSweep();
+  qa.leaveResults('Continue');
+
+  // --- The evolve goal, the Team badge, and "Pick below" after evolving.
+  qa.lua1(`local p = PuzzlesPeonsDB.profile
+    local t = p.teams[p.activeTeam]
+    for s = 1, 5 do local e = t[s] and p.collection[t[s]]; if e then e.level = 12 end end
+    p.items.hogger_paw = 1; p.gold = 900
+    return 1`);
+  toHome(qa);
+  [kind, text] = goalOf(qa);
+  const evoUid = qa.lua1('return PP_NS.Game.nextGoal(PuzzlesPeonsDB).target');
+  qa.check(kind === 'evolve' && nextLine(qa) === `Next: ${text}`, `an evolution that is ready is the goal (${kind}: ${nextLine(qa)})`);
+  qa.check(qa.lua1(`return ${NAV}.teamBadge:IsVisible()`) === true, 'the Team nav button has its badge');
+  qa.check(/can evolve now/.test(qa.tipOf(`${NAV}.buttons.team`)), `and its tooltip says who can evolve (${qa.tip()})`);
+  qa.clickRegion(`${HOME}.next`, 'the Next line (evolve)');
+  qa.advance(200);
+  qa.check(qa.screen() === 'team' && qa.lua1(`return ${TEAMS}.selected`) === evoUid, 'clicking the evolve goal opens Team with that creature selected');
+  qa.check(/is ready: press Evolve/.test(plain(qa.lua1(`return ${TEAMS}.message.text:GetText()`))), 'and the message line says it is ready');
+  qa.check(/\(ready\)/.test(plain(qa.lua1(`return ${TEAMS}.detail.evolveLine:GetText()`))), 'the Evolve line says ready');
+  // A click on the leader's slot selects and arms it; Evolve must not leave "Pick below" under the filled slot.
+  qa.clickRegion(`${TEAMS}.slots[1]`, 'the leader slot');
+  qa.check(qa.exact('Pick below').length === 1, 'a clicked slot is armed ("Pick below")');
+  qa.clickRegion(`${TEAMS}.detail.evolve`, 'Evolve');
+  qa.check(qa.exact('Pick below').length === 0, 'pressing Evolve disarms the slot');
+  qa.clickTopText('Evolve');
+  qa.advance(200);
+  qa.check(qa.lua1(`return PuzzlesPeonsDB.profile.collection[${evoUid}].key`) === 'kobold_candlekeeper', 'the leader evolved');
+  qa.check(qa.exact('Pick below').length === 0 && qa.exact('Leader').length === 1 && qa.lua1(`return ${TEAMS}.armed == nil`) === true, 'no "Pick below" under the evolved leader: the slot reads "Leader"');
+  qa.check(qa.lua1(`return ${NAV}.teamBadge:IsVisible()`) === false, 'the Team badge is gone once nothing can evolve');
+  // Training disarms too.
+  qa.clickRegion(`${TEAMS}.slots[2]`, 'team slot 2');
+  qa.clickRegion(`${TEAMS}.detail.train`, 'Train');
+  qa.check(qa.exact('Pick below').length === 0, 'Train disarms the slot as well');
+
+  // --- "Works best with": Hogger as the helper of a kobold team reaches only himself.
+  qa.lua1(`local p = PuzzlesPeonsDB.profile; PP_NS.Game.setTeamSlot(PuzzlesPeonsDB, p.activeTeam, 5, PP_PROBE.uidOf("hogger")); return 1`);
+  qa.clickText('Team'); qa.advance(200);
+  const helperLine = plain(qa.lua1(`return ${TEAMS}.helperLine:GetText()`));
+  qa.check(/Affects: Hogger\. Works best with: Gnolls, Beasts\.$/.test(helperLine), `the helper line says what Hogger's skill is for (${helperLine})`);
+  qa.check(qa.lua1(`return ${TEAMS}.helperLine:GetBottom() >= ${TEAMS}.detail:GetTop() - 0.5`) === true, 'and the two skill lines still end above the detail panel');
+  const leaderLine = plain(qa.lua1(`return ${TEAMS}.leaderLine:GetText()`));
+  qa.check(!/Works best with/.test(leaderLine), `a leader skill that reaches most of the team does not (${leaderLine})`);
+  toHome(qa);
+  qa.check(/Works best with: Gnolls, Beasts\./.test(plain(qa.lua1(`return ${HOME}.team.helper:GetText()`))), 'Home\'s team summary says it too');
+  qa.check(qa.lua1(`return ${HOME}.team.helper:GetBottom() >= ${HOME}.team:GetBottom() + 2`) === true, 'inside the team panel');
+  checkHomeLayout(qa, 'home with a helper');
+
+  // --- Dungeon cards: a cleared dungeon's card says its next medal in words; the tooltip lists all three.
+  const elwynnState = plain(qa.lua1(`return ${HOME}.list.cells[1].state:GetText()`));
+  const nextMedal = qa.lua1('for _, m in ipairs(PP_NS.Game.dungeonMedals(PuzzlesPeonsDB, "elwynn")) do if not m.earned then return m.name end end return nil');
+  if (nextMedal) qa.check(elwynnState.startsWith(`${nextMedal}: `), `the Elwynn card names its next medal's goal ("${elwynnState}")`);
+  else qa.check(/^Cleared \d+ time/.test(elwynnState), `with every medal earned the card shows the clears ("${elwynnState}")`);
+  qa.check(qa.lua1(`local s = ${HOME}.list.cells[1].state; return s:GetStringWidth() <= s:GetWidth() + 0.5`) === true, 'and the line fits beside the Start button');
+  tip = qa.tipOf(`${HOME}.list.cells[1]`);
+  qa.check(/Medals: \d of 3 earned/.test(tip) && (tip.match(/(Earned|To earn): /g) || []).length === 3 && /Cleared \d+ time/.test(tip), `the card tooltip lists the three medals and the clears (${tip})`);
+  qa.unhover();
+  const legendShown = qa.lua1(`return ${HOME}.legend:IsVisible()`) === true;
+  ctx.info.push(`medal legend line ${legendShown ? 'shown' : 'hidden (no spare line)'}`);
+  if (legendShown) qa.check(/^Medals: +Cleared +Swift +Restricted/.test(plain(qa.lua1(`return ${HOME}.legend:GetText()`))), 'the legend names the three medals');
+
+  // --- The picker says where a creature also drops.
+  qa.check(qa.exact('Choose a contract').length === 1, 'contracts are unlocked and none is set');
+  qa.mustClickText('Choose a contract');
+  qa.advance(100);
+  const drops = qa.lua1(`local n, none, some = 0, 0, 0
+    for _, o in ipairs(${HOME}.picker.list.items) do
+      n = n + 1
+      if o.drops and #o.drops == 0 then none = none + 1 elseif o.drops then some = some + 1 end
+    end
+    return n .. "," .. none .. "," .. some`).split(',').map(Number);
+  qa.check(drops[1] + drops[2] === drops[0] && drops[1] > 0 && drops[2] > 0, `every option says where it drops (${drops[2]} drop somewhere, ${drops[1]} nowhere)`);
+  let cell = pickerCell(qa, 'timber_wolf');
+  const wolf = qa.lua1(`return ${HOME}.picker.list.cells[${cell}].drops:GetText()`);
+  const wolfWant = qa.lua1(`local D = PP_NS.UI.Data
+    for _, o in ipairs(PP_NS.Game.contractOptions(PuzzlesPeonsDB)) do
+      if o.key == "timber_wolf" then
+        local best
+        for _, d in ipairs(o.drops) do if not best or d.chance > best.chance then best = d end end
+        return "Also drops in " .. PP_NS.Dungeons[best.dungeon].name .. " (" .. D.percent(best.chance) .. ")" .. (#o.drops > 1 and (" and " .. (#o.drops - 1) .. " more") or "")
+      end
+    end`);
+  qa.check(wolf === wolfWant && /^Also drops in .+ \(\d+%\)/.test(wolf), `the Timber Wolf card: "${wolf}" (the core's best chance: "${wolfWant}")`);
+  qa.check(/Also drops in \(chance for each one you defeat\)/.test(qa.tipOf(`${HOME}.picker.list.cells[${cell}]`)), `and its tooltip lists the places (${qa.tip()})`);
+  const lonely = qa.lua1(`for _, o in ipairs(${HOME}.picker.list.items) do if o.drops and #o.drops == 0 then return o.key end end`);
+  qa.unhover();
+  cell = pickerCell(qa, lonely);
+  qa.check(qa.lua1(`return ${HOME}.picker.list.cells[${cell}].drops:GetText()`) === 'Only from a contract', `a creature that drops nowhere (${lonely}) reads "Only from a contract"`);
+  qa.check(/a contract is the only way to get it/.test(qa.tipOf(`${HOME}.picker.list.cells[${cell}]`)), 'and its tooltip says so');
+  const overflow = qa.lua1(`for _, c in ipairs(${HOME}.picker.list.cells) do
+      if c:IsVisible() and c.drops:GetBottom() < c:GetBottom() + 2 then return c.option.key end
+    end
+    return nil`);
+  qa.check(!overflow, `the third line stays inside its card (${overflow || 'all fit'})`);
+  qa.wheel(`${HOME}.picker.list`, -1, 100);
+  qa.hoverSweep();
+  qa.mustClickText('Cancel');
+  // The contract goal: with none picked, its click opens the picker.
+  qa.lua1(`local p = PuzzlesPeonsDB.profile; p.gold = 0
+    for _, k in ipairs(PP_NS.DungeonOrder) do p.dungeons[k] = { unlocked = true, clears = 1 }; p.medals[k] = { cleared = true, swift = true, restricted = true } end
+    return 1`);
+  toHome(qa);
+  [kind, text] = goalOf(qa);
+  qa.check(kind === 'contract' && nextLine(qa) === `Next: ${text}`, `with everything else done the goal is the contract (${kind}: ${nextLine(qa)})`);
+  qa.clickRegion(`${HOME}.next`, 'the Next line (contract)');
+  qa.advance(100);
+  qa.check(pickerShown(qa), 'clicking it opens the contract picker');
+  qa.mustClickText('Cancel');
+  // A medal goal: its click marks the card and shows that medal's tooltip.
+  qa.lua1('PuzzlesPeonsDB.profile.medals.westfall.swift = nil; return 1');
+  toHome(qa);
+  [kind, text] = goalOf(qa);
+  qa.check(kind === 'medal' && nextLine(qa) === `Next: ${text}`, `an unearned medal is the goal (${nextLine(qa)})`);
+  qa.clickRegion(`${HOME}.next`, 'the Next line (medal)');
+  qa.check(qa.lua1(`return ${HOME}.highlight`) === 'westfall' && /^Swift medal/.test(qa.tip()), `clicking it marks Westfall and shows the Swift medal's tooltip (${qa.tip()})`);
+  qa.unhover();
+  // --- A long pairing: a three-line leader skill and a helper that reaches only itself.
+  setupTeam(qa, ['murloc_tidehunter', 'murloc_forager', 'murloc_oracle', 'murloc_coastrunner', 'kobold_geomancer'], 12);
+  qa.clickText('Team'); qa.advance(200);
+  const longHelper = plain(qa.lua1(`return ${TEAMS}.helperLine:GetText()`));
+  qa.check(/Works best with: Fire creatures\.$/.test(longHelper), `a helper that reaches only itself says what it is for (${longHelper})`);
+  qa.check(wholeText(qa, `${TEAMS}.helperLine`) && wholeText(qa, `${TEAMS}.leaderLine`), 'Team: neither skill line is cut short');
+  qa.check(qa.lua1(`return ${TEAMS}.helperLine:GetBottom() >= ${TEAMS}.detail:GetTop() - 0.5`) === true, 'Team: the lines end above the detail panel');
+  toHome(qa);
+  const homeHelper = plain(qa.lua1(`return ${HOME}.team.helper:GetText()`));
+  qa.check(/Works best with: Fire creatures\.$/.test(homeHelper) && wholeText(qa, `${HOME}.team.helper`) && wholeText(qa, `${HOME}.team.leader`), `Home: the same, uncut (${homeHelper})`);
+  qa.check(qa.lua1(`return ${HOME}.team.helper:GetBottom() >= ${HOME}.team:GetBottom() + 2`) === true, 'Home: inside the team panel');
+  ctx.info.push(`long pairing: helper line ${/Affects: /.test(longHelper) ? 'kept' : 'dropped'} "Affects"`);
+  qa.checkIdle('home at the end of the supplies scenario', 7000);
+  qa.hoverSweep();
+  qa.harvest('supplies scenario');
+});
+
+scenario('norev3', 'a core WITHOUT Revision 3 (functions and fields removed in memory): no Supplies, no Next line, no drops line, no badge errors; results fall back', (ctx) => {
+  const qa = ctx.make({ seed: 506 });
+  qa.lua1(`local ns = PP_NS; local G = ns.Game
+    for _, name in ipairs({ "buySupply", "setLoadout", "supplies", "useSupply", "nextGoal" }) do G[name] = nil end
+    ns.Supplies, ns.SupplyOrder = nil, nil
+    ns.Describe.leaderAffinity, ns.Describe.supply = nil, nil
+    local options = G.contractOptions
+    G.contractOptions = function(db)
+      local list = options(db)
+      for _, o in ipairs(list) do o.drops = nil end
+      return list
+    end
+    for _, name in ipairs({ "submitMove", "abandonRun" }) do
+      local orig = G[name]
+      G[name] = function(db, ...)
+        local a, b, c = orig(db, ...)
+        local r = db.lastResult
+        if r then
+          r.medalsMissed, r.supplies = nil, nil
+          if r.recap then r.recap.cause, r.recap.causeInfo = nil, nil end
+        end
+        return a, b, c
+      end
+    end
+    return 1`);
+  qa.chooseStarter('peon');
+  qa.check(qa.lua1(`local f = ${HOME}; return not f.supplyButton:IsShown() and not f.wells[1]:IsShown() and not f.wells[2]:IsShown()`) === true, 'no Supplies button or slots without Game.buySupply');
+  qa.check(qa.lua1(`return ${HOME}.next:IsShown()`) === false && qa.containing('Next: ').length === 0, 'no Next line without Game.nextGoal');
+  qa.check(qa.containing('Pick a dungeon to start a run').length === 1, 'the "pick a dungeon" paragraph is back in its place');
+  qa.check(!/Bringing/.test(qa.tipOf(`${HOME}.list.cells[1].start`)), 'the Start tooltip says nothing about supplies');
+  checkHomeLayout(qa, 'home without Revision 3');
+  qa.hoverSweep();
+  // Team with a helper that reaches only itself: the shell works the wording out from the skill's own filters.
+  setupTeam(qa, ['orc_peon', 'human_peasant', 'gnome_tinker', 'forsaken_gravedigger', 'hogger'], 12, 'p.dungeons.westfall.clears = 1; p.gold = 900');
+  qa.mustClickText('Team');
+  qa.advance(200);
+  qa.check(/Affects: Hogger\. Works best with: Gnolls, Beasts\.$/.test(plain(qa.lua1(`return ${TEAMS}.helperLine:GetText()`))), 'the helper line still says "Works best with: Gnolls, Beasts"');
+  qa.check(qa.lua1(`return ${NAV}.teamBadge:IsShown()`) === false, 'no Team badge when nothing can evolve');
+  qa.hoverSweep();
+  // The picker: no third line.
+  toHome(qa);
+  qa.mustClickText('Choose a contract');
+  qa.advance(100);
+  qa.check(qa.lua1(`for _, c in ipairs(${HOME}.picker.list.cells) do if c:IsVisible() and (c.drops:GetText() or "") ~= "" then return false end end return true`) === true, 'picker cards have no drops line');
+  qa.check(!/drops in/.test(qa.tipOf(`${HOME}.picker.list.cells[1]`)), 'nor do their tooltips');
+  qa.hoverSweep();
+  qa.mustClickText('Cancel');
+  // A win and a defeat: none of the Revision 3 lines, and the earlier tip.
+  qa.startDungeon('elwynn');
+  const r = qa.playRun({ stats: ctx.stats });
+  qa.check(r.result === 'victory', `Elwynn won (${r.result})`);
+  qa.lua1(`${RES}.timeline:Finish(); return 1`);
+  qa.check(qa.lua1(`local f = ${RES}; local n = 0 for _, l in ipairs(f.missed) do if l:IsShown() then n = n + 1 end end return n == 0 and not f.suppliesBox:IsShown()`) === true, 'no missed-medal lines and no supplies line');
+  qa.leaveResults('Continue', { watch: true });
+  showResult(qa, 'r.medalsMissed, r.supplies = nil, nil; r.lostDrops = { "black_whelp" }');
+  qa.check(tipLine(qa).startsWith('Tip: '), `a defeat without a cause still gets a tip (${tipLine(qa)})`);
+  qa.check(qa.containing('These recruits got away. Win to keep the ones you find.').length === 1, 'and the friendlier recruits line');
+  checkResultsFit(qa, 'defeat without Revision 3');
+  qa.hoverSweep();
+  qa.leaveResults('Continue');
+  qa.check(qa.screen() === 'home', 'back on Home');
+  qa.harvest('no Revision 3 core');
 });
 
 // ---------------------------------------------------------------------------------------------------------------

@@ -143,6 +143,8 @@ local ICON_FALLBACK = {
   medalRestricted = "Interface\\Icons\\Spell_Frost_ChainsOfIce",
   camp = "Interface\\Icons\\Spell_Fire_Fire",
   helper = "Interface\\Icons\\INV_Misc_GroupNeedMore",
+  -- Revision 3 (the Supplies button and an empty supply slot).
+  supplies = "Interface\\Icons\\INV_Misc_Bag_08",
 }
 Theme.ICON_FALLBACK = ICON_FALLBACK -- read by /pp check
 Theme.TEXTURE_FALLBACK = TEXTURE_FALLBACK

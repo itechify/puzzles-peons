@@ -1,8 +1,9 @@
 local ADDON, ns = ...
--- Home: the hub. Top to bottom: a "Continue run" banner while a run is in progress, the dungeon list (state,
--- likely drops, three medals and a Start button each), the recruitment contract panel (locked / choose /
--- target with progress), the one-time helper hint, and a summary of the current team with its leader and
--- helper skills. The contract picker is a modal list over the content area.
+-- Home: the hub. Top to bottom: the header row (Supplies button, the two supply slots, gold), a "Continue
+-- run" banner while a run is in progress, the dungeon list (state or the next medal's goal, likely drops,
+-- three medals and a Start button each), the recruitment contract panel (locked / choose / target with
+-- progress), the "Next:" goal line, the one-time helper hint, and a summary of the current team with its
+-- leader and helper skills. The contract picker and the Supplies shop are modal panels over the content area.
 -- The dungeons screen is this screen (see Dungeons.lua).
 
 local Theme = ns.Theme
@@ -29,14 +30,27 @@ local MAX_DROPS = 4
 local MEDAL, MEDAL_GAP = 20, 3
 local CONTRACT_H, CONTRACT_LOCKED_H = 58, 28
 local CALLOUT_H = 32
-local SECTION_GAP = 6
+local SECTION_GAP, TIGHT_GAP = 6, 4
+local NEXT_H, NEXT_TIGHT_H = 22, 18  -- the "Next:" line: one line of text (two add a line's height)
+local MESSAGE_H = 16
+local WELL = 20                      -- a supply slot in the header row
 
 -- Contract picker (a modal over the content area).
-local PICK_W, PICK_H = 368, 580
-local PICK_ROW_H, PICK_ROW_GAP, PICK_ROWS = 48, 4, 9
-local PICK_LIST_H = PICK_ROW_H * PICK_ROWS + PICK_ROW_GAP * (PICK_ROWS - 1)   -- 464
+local PICK_W, PICK_H = 368, 592
+local PICK_ROW_H, PICK_ROW_GAP, PICK_ROWS = 56, 4, 8
+local PICK_LIST_H = PICK_ROW_H * PICK_ROWS + PICK_ROW_GAP * (PICK_ROWS - 1)   -- 476
 local PICK_COL_W = PICK_W - 16 - 12                                           -- 340: beside the scroll track
 local PICK_LEVEL = 25                -- above the nav strip (+20), below the confirm dialog (+40)
+
+-- Supplies shop (a modal like the picker).
+local SUP_W = 368
+local SUP_ROW_H, SUP_ROW_GAP, SUP_ROWS = 54, 4, 5
+local SUP_LIST_H = SUP_ROW_H * SUP_ROWS + SUP_ROW_GAP * (SUP_ROWS - 1)        -- 286
+local SUP_COL_W = SUP_W - 16 - 12                                             -- 340
+local SUP_SLOT_H = 40
+local SUP_LIST_Y = -134
+local SUP_H = -SUP_LIST_Y + SUP_LIST_H + 8 + 28 + 10                          -- 466
+local SUP_BUTTON_W = 82
 
 local fmtInt = Util.fmtInt
 local function fmt(n) return Util.fmtThousands(n or 0) end
@@ -123,6 +137,12 @@ local function rewardLines(def, key)
     lines[#lines + 1] = { "Each miss adds " .. D.pityStep() .. " to that creature's chance until it joins you.", "dim" }
   end
   lines[#lines + 1] = { "Recruits join you when you clear the dungeon. Losing keeps half the floor rewards.", "dim" }
+  local state = D.dungeonState(key)
+  if state.clears > 0 then
+    local text = "Cleared " .. fmtInt(state.clears) .. (state.clears == 1 and " time." or " times.")
+    if state.best then text = text .. " Best: " .. fmtInt(state.best) .. " turns." end
+    lines[#lines + 1] = { text, "good" }
+  end
   local medals = D.medals(key)
   if #medals > 0 then
     local earned = 0
@@ -131,9 +151,35 @@ local function rewardLines(def, key)
     end
     lines[#lines + 1] = " "
     lines[#lines + 1] = { "Medals: " .. fmtInt(earned) .. " of " .. fmtInt(#medals) ..
-      " earned. Point at a medal to see its goal.", earned == #medals and "good" or "gold" }
+      " earned. Each pays gold once and adds 1 contract progress.", earned == #medals and "good" or "gold" }
+    -- Every medal with its goal, so the three icons need no second hover to be understood.
+    for i = 1, #medals do
+      local m = medals[i]
+      local pay = m.gold > 0 and (", +" .. fmt(m.gold) .. " gold") or ""
+      lines[#lines + 1] = { (m.earned and "Earned: " or "To earn: ") .. m.name .. " - " .. D.medalGoal(m.desc) ..
+        (m.earned and "" or pay) .. ".", m.earned and "good" or "text" }
+    end
   end
   return lines
+end
+
+-- The first medal still to earn, or nil.
+local function nextMedal(medals)
+  for i = 1, #medals do
+    if not medals[i].earned then return medals[i] end
+  end
+  return nil
+end
+
+-- "Swift: 10 turns or fewer (best 14)" for the card's state line: the goal in as few words as fit beside
+-- the Start button.
+local function medalGoalLine(medal, state)
+  local goal = UI.Data.medalGoal(medal.desc, true)
+  if medal.id == "swift" then
+    goal = goal:gsub("^Win in ", "")
+    if state.best then goal = goal .. " (best " .. fmtInt(state.best) .. ")" end
+  end
+  return "|T" .. medal.icon .. ":12:12|t " .. Theme.Paint("gold", medal.name .. ": ") .. goal
 end
 
 -- One medal on a dungeon card: bright when earned, grey when not. Its tooltip names the goal and the reward.
@@ -146,10 +192,21 @@ local function createMedal(parent)
   m.icon:SetPoint("TOPLEFT", 1, -1)
   m.icon:SetPoint("BOTTOMRIGHT", -1, 1)
   m.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
-  W.Tooltip.Attach(m, function(self)
-    if not self.medal then return nil end
-    return UI.Data.medalTooltip(self.medal)
+  -- Lights up under the mouse, so it reads as something to point at.
+  m.hover = m:CreateTexture(nil, "OVERLAY")
+  m.hover:SetAllPoints()
+  m.hover:SetColorTexture(1, 1, 1, 0.22)
+  m.hover:Hide()
+  m:EnableMouse(true)
+  m:SetScript("OnEnter", function(self)
+    self.hover:Show()
+    if self.medal then W.Tooltip.Show(self, UI.Data.medalTooltip(self.medal)) end
   end)
+  m:SetScript("OnLeave", function(self)
+    self.hover:Hide()
+    W.Tooltip.Hide()
+  end)
+  m:SetScript("OnHide", function(self) self.hover:Hide() end)
   return m
 end
 
@@ -175,6 +232,15 @@ end
 local function createRow(parent, screen)
   local row = W.Panel(parent, "leather")
   row:SetSize(INNER, ROW_H)
+  row.screen = screen
+
+  -- The "Next:" line points at a card by lighting it up (screen:Highlight).
+  row.glow = row:CreateTexture(nil, "BACKGROUND", nil, 1)
+  row.glow:SetPoint("TOPLEFT", 3, -3)
+  row.glow:SetPoint("BOTTOMRIGHT", -3, 3)
+  row.glow:SetColorTexture(1, 0.85, 0.35, 1)
+  row.glow:SetBlendMode("ADD")
+  row.glow:SetAlpha(0)
 
   local well = W.Panel(row, "inset")
   well:SetSize(52, 52)
@@ -306,13 +372,27 @@ local function updateRow(row, def)
   row.icon:SetAlpha(locked and 0.5 or 1)
   W.TintPanel(row, locked and "leatherDark" or "leather")
   Theme.SetColor(row.name, locked and "dim" or "gold")
+  -- The card the "Next:" line pointed at keeps a bright border until the screen is left.
+  local screen = row.screen
+  local marked = screen ~= nil and screen.highlight == key
+  local bc = marked and Theme.colors.borderBright or Theme.colors.border
+  row:SetBackdropBorderColor(bc[1], bc[2], bc[3], 1)
+  if not marked then
+    W.StopAnimations(row)
+    row.glow:SetAlpha(0)
+  end
 
   updateDrops(row, key, locked)
   updateMedals(row, key, locked)
 
+  local medal = (not locked and state.clears > 0) and nextMedal(D.medals(key)) or nil
   if locked then
     row.state:SetText("Locked: clear " .. (state.unlockedBy or "the previous dungeon") .. " first")
     Theme.SetColor(row.state, "bad")
+  elseif medal then
+    -- Cleared, with a medal still to earn: its goal in words (the clears and the best time are in the tooltip).
+    row.state:SetText(medalGoalLine(medal, state))
+    Theme.SetColor(row.state, "text")
   elseif state.clears > 0 then
     local text = "Cleared " .. fmtInt(state.clears) .. (state.clears == 1 and " time" or " times")
     if state.best then text = text .. "    Best: " .. fmtInt(state.best) .. " turns" end
@@ -329,7 +409,10 @@ local function updateRow(row, def)
     Theme.SetColor(row.state, "goldBright")
   end
 
-  row.start:SetTip("Start " .. (def.name or key), "Begins a run with your current team. You can leave at any time and come back to the same turn.")
+  local startTip = { "Begins a run with your current team. You can leave at any time and come back to the same turn." }
+  local bringing, bringColor = D.loadoutLine()
+  if bringing then startTip[#startTip + 1] = { bringing, bringColor } end
+  row.start:SetTip("Start " .. (def.name or key), startTip)
   if locked then
     row.start:SetLabel("Locked")
     row.start:SetOn(false, "Clear " .. (state.unlockedBy or "the previous dungeon") .. " first.")
@@ -498,6 +581,17 @@ local function optionTooltip(o)
   body[#body + 1] = { "Contract: " .. fmtInt(o.need) .. " victories.", "gold" }
   local text, color = D.contractOutcome(o)
   body[#body + 1] = { text, color }
+  -- Where it also drops: a creature that drops nowhere is the one a contract is really for.
+  if o.drops then
+    if #o.drops == 0 then
+      body[#body + 1] = { "It drops in no dungeon: a contract is the only way to get it.", "good" }
+    else
+      body[#body + 1] = { "Also drops in (chance for each one you defeat):", "dim" }
+      for _, d in ipairs(o.drops) do
+        body[#body + 1] = { "  " .. d.name .. "  " .. D.percent(d.chance), "text" }
+      end
+    end
+  end
   if o.current then
     body[#body + 1] = { "This is your current contract.", "goldBright" }
   else
@@ -534,20 +628,27 @@ local function createOption(parent, f)
   row.card:EnableMouse(false)
 
   row.name = W.Text(row, "highlight", nil, "text")
-  row.name:SetPoint("TOPLEFT", 50, -8)
+  row.name:SetPoint("TOPLEFT", 50, -6)
   row.name:SetJustifyH("LEFT")
 
   row.kind = W.Text(row, "small", nil, "text")
-  row.kind:SetPoint("TOPLEFT", 50, -27)
+  row.kind:SetPoint("TOPLEFT", 50, -23)
   row.kind:SetJustifyH("LEFT")
 
   row.status = W.Text(row, "small", nil, "good")
-  row.status:SetPoint("TOPRIGHT", -8, -9)
+  row.status:SetPoint("TOPRIGHT", -8, -7)
   row.status:SetJustifyH("RIGHT")
 
   row.need = W.Text(row, "small", nil, "dim")
-  row.need:SetPoint("TOPRIGHT", -8, -27)
+  row.need:SetPoint("TOPRIGHT", -8, -23)
   row.need:SetJustifyH("RIGHT")
+
+  -- Third line: where the creature also drops ("Also drops in Westfall (15%)" / "Only from a contract").
+  row.drops = W.Text(row, "small", nil, "dim")
+  row.drops:SetPoint("TOPLEFT", 50, -38)
+  row.drops:SetJustifyH("LEFT")
+  row.drops:SetWidth(PICK_COL_W - 50 - 8)
+  if row.drops.SetWordWrap then row.drops:SetWordWrap(false) end
 
   row:SetScript("OnEnter", function(self)
     self.ppHover = true
@@ -590,6 +691,9 @@ local function updateOption(row, o)
     row.need:SetText(fmtInt(o.need) .. " victories")
     Theme.SetColor(row.need, "dim")
   end
+  local dropText, dropColor = D.dropPlacesLine(o.drops)
+  row.drops:SetText(dropText or "")
+  if dropText then Theme.SetColor(row.drops, dropColor) end
   paintOption(row)
 end
 
@@ -645,6 +749,432 @@ local function createPicker(f)
 end
 
 ---------------------------------------------------------------------------------------------------
+-- Supplies: the slots in the header row and the shop
+---------------------------------------------------------------------------------------------------
+
+-- What a supply slot says about itself: tooltip title and body. `s` is a D.loadoutSlots entry or false.
+local function slotTooltip(s, inShop)
+  local D = UI.Data
+  if not s then
+    return "Empty supply slot", {
+      "Bring up to " .. fmtInt(D.loadoutMax()) .. " supplies into a dungeon: potions and oils for the hard moments.",
+      { D.SUPPLY_HOW, "goldBright" },
+      { inShop and "Press Bring on a supply below." or "Click to open Supplies.", "good" } }
+  end
+  local extra
+  if s.stocked then
+    extra = { inShop and "Packed for your next run. Click to leave it behind." or "Packed for your next run. Click to change it.", "good" }
+  elseif s.onRun then
+    extra = { "With you on the run in progress. If you don't use it, it comes back to your bag.", "dim" }
+  else
+    extra = { "Out of stock: you have none left, so it stays behind. Buy one and it comes along again" ..
+      (inShop and ", or click to free the slot." or "."), "bad" }
+  end
+  return D.supplyTooltip(s, extra)
+end
+
+-- Marks the slots whose supply is out of stock only because the run in progress is carrying it.
+local function loadoutSlots()
+  local D = UI.Data
+  local slots = D.loadoutSlots()
+  local db = ns.db
+  local run = db and db.run
+  local carried = {}
+  for _, s in ipairs(run and type(run.supplies) == "table" and run.supplies or {}) do
+    if type(s) == "table" and s.key and not s.used then carried[s.key] = (carried[s.key] or 0) + 1 end
+  end
+  for i = 1, #slots do
+    local s = slots[i]
+    if s and not s.stocked and (carried[s.key] or 0) > 0 then
+      carried[s.key] = carried[s.key] - 1
+      s.onRun = true
+    end
+  end
+  return slots
+end
+
+-- A small square showing one loadout slot (header row).
+local function createWell(f, index)
+  local w = CreateFrame("Button", nil, f)
+  w:SetSize(WELL, WELL)
+  w.edge = w:CreateTexture(nil, "BACKGROUND")
+  w.edge:SetAllPoints()
+  w.bg = w:CreateTexture(nil, "BORDER")
+  w.bg:SetPoint("TOPLEFT", 1, -1)
+  w.bg:SetPoint("BOTTOMRIGHT", -1, 1)
+  w.bg:SetColorTexture(0.04, 0.03, 0.02, 1)
+  w.icon = w:CreateTexture(nil, "ARTWORK")
+  w.icon:SetPoint("TOPLEFT", 1, -1)
+  w.icon:SetPoint("BOTTOMRIGHT", -1, 1)
+  w.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+  w.plus = W.Text(w, "small", "+", "dim")
+  w.plus:SetPoint("CENTER", 0, 0)
+  w.hover = w:CreateTexture(nil, "OVERLAY")
+  w.hover:SetAllPoints()
+  w.hover:SetColorTexture(1, 1, 1, 0.18)
+  w.hover:Hide()
+  w:SetScript("OnEnter", function(self)
+    self.hover:Show()
+    W.Tooltip.Show(self, slotTooltip(self.slot, false))
+  end)
+  w:SetScript("OnLeave", function(self)
+    self.hover:Hide()
+    W.Tooltip.Hide()
+  end)
+  w:SetScript("OnHide", function(self) self.hover:Hide() end)
+  w:SetScript("OnClick", function()
+    W.Sound("click")
+    W.Safe(f.OpenSupplies, f)
+  end)
+  w.index = index
+  return w
+end
+
+local function updateWell(w, s)
+  w.slot = s
+  w.icon:SetShown(s and true or false)
+  w.plus:SetShown(not s)
+  local c = Theme.colors.borderDim
+  if s then
+    w.icon:SetTexture(s.icon)
+    local dimmed = not s.stocked
+    if w.icon.SetDesaturated then w.icon:SetDesaturated(dimmed) end
+    w.icon:SetAlpha(dimmed and 0.45 or 1)
+    c = s.stocked and Theme.colors.borderBright or (s.onRun and Theme.colors.border or Theme.colors.bad)
+  end
+  w.edge:SetColorTexture(c[1], c[2], c[3], 1)
+end
+
+-- One of the shop's two "bringing" slots: the icon, the name and what a click does.
+local function createShopSlot(parent, f, index, width)
+  local b = CreateFrame("Button", nil, parent, "BackdropTemplate")
+  b:SetSize(width, SUP_SLOT_H)
+  Theme.ApplyBackdrop(b, "thin", nil, Theme.colors.borderDim)
+  b.bg = b:CreateTexture(nil, "BACKGROUND")
+  b.bg:SetPoint("TOPLEFT", 2, -2)
+  b.bg:SetPoint("BOTTOMRIGHT", -2, 2)
+  b.icon = b:CreateTexture(nil, "ARTWORK")
+  b.icon:SetSize(28, 28)
+  b.icon:SetPoint("LEFT", 6, 0)
+  b.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+  b.name = W.Text(b, "small", nil, "text")
+  b.name:SetPoint("TOPLEFT", 40, -6)
+  b.name:SetJustifyH("LEFT")
+  b.name:SetWidth(width - 46)
+  if b.name.SetWordWrap then b.name:SetWordWrap(false) end
+  b.sub = W.Text(b, "small", nil, "dim")
+  b.sub:SetPoint("TOPLEFT", 40, -21)
+  b.sub:SetJustifyH("LEFT")
+  b.sub:SetWidth(width - 46)
+  if b.sub.SetWordWrap then b.sub:SetWordWrap(false) end
+  local function paint(self)
+    local s = self.slot
+    local c = Theme.colors.borderDim
+    if s and s.stocked then c = Theme.colors.borderBright elseif s and not s.onRun then c = Theme.colors.bad end
+    if self.ppHover and s then c = Theme.colors.white end
+    self:SetBackdropBorderColor(c[1], c[2], c[3], 1)
+    if s then self.bg:SetColorTexture(0.20, 0.15, 0.08, 0.95) else self.bg:SetColorTexture(0.06, 0.05, 0.04, 0.9) end
+  end
+  b.Paint = paint
+  b:SetScript("OnEnter", function(self)
+    self.ppHover = true
+    paint(self)
+    W.Tooltip.Show(self, slotTooltip(self.slot, true))
+  end)
+  b:SetScript("OnLeave", function(self)
+    self.ppHover = false
+    paint(self)
+    W.Tooltip.Hide()
+  end)
+  b:SetScript("OnHide", function(self) self.ppHover = false end)
+  b:SetScript("OnClick", function(self)
+    if not self.slot then return end
+    W.Sound("click")
+    W.Safe(f.Unpack, f, index)
+  end)
+  return b
+end
+
+local function updateShopSlot(b, s)
+  b.slot = s
+  b.icon:SetShown(s and true or false)
+  if s then
+    b.icon:SetTexture(s.icon)
+    if b.icon.SetDesaturated then b.icon:SetDesaturated(not s.stocked) end
+    b.icon:SetAlpha(s.stocked and 1 or 0.45)
+    b.name:SetText(s.name)
+    Theme.SetColor(b.name, s.stocked and "text" or "dim")
+    if s.stocked then
+      b.sub:SetText("Click to leave it behind")
+      Theme.SetColor(b.sub, "dim")
+    elseif s.onRun then
+      b.sub:SetText("On the run in progress")
+      Theme.SetColor(b.sub, "dim")
+    else
+      b.sub:SetText("None left: buy one")
+      Theme.SetColor(b.sub, "bad")
+    end
+  else
+    b.name:SetText("Empty slot")
+    Theme.SetColor(b.name, "dim")
+    b.sub:SetText("Press Bring on a supply")
+    Theme.SetColor(b.sub, "dim")
+  end
+  b.name:ClearAllPoints()
+  b.name:SetPoint("TOPLEFT", s and 40 or 10, -6)
+  b.sub:ClearAllPoints()
+  b.sub:SetPoint("TOPLEFT", s and 40 or 10, -21)
+  b:Paint()
+end
+
+-- One supply in the shop: icon, name, what it does, how many are in the bag, Buy and Bring.
+local function createSupplyRow(parent, f)
+  local row = CreateFrame("Frame", nil, parent, "BackdropTemplate")
+  row:SetSize(SUP_COL_W, SUP_ROW_H)
+  Theme.ApplyBackdrop(row, "thin", nil, Theme.colors.borderDim)
+  row.bg = row:CreateTexture(nil, "BACKGROUND")
+  row.bg:SetPoint("TOPLEFT", 2, -2)
+  row.bg:SetPoint("BOTTOMRIGHT", -2, 2)
+  row.bg:SetColorTexture(0.09, 0.07, 0.05, 0.92)
+
+  row.icon = row:CreateTexture(nil, "ARTWORK")
+  row.icon:SetSize(38, 38)
+  row.icon:SetPoint("LEFT", 7, 0)
+  row.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+  -- How many the bag holds, on the icon's corner.
+  row.countBg = row:CreateTexture(nil, "OVERLAY")
+  row.countBg:SetSize(20, 13)
+  row.countBg:SetPoint("BOTTOMRIGHT", row.icon, "BOTTOMRIGHT", 0, 0)
+  row.countBg:SetColorTexture(0, 0, 0, 0.8)
+  row.count = W.Text(row, "small", nil, "white")
+  row.count:SetPoint("CENTER", row.countBg, "CENTER", 0, 0)
+
+  local textW = SUP_COL_W - 52 - SUP_BUTTON_W - 14
+  row.name = W.Text(row, "highlight", nil, "text")
+  row.name:SetPoint("TOPLEFT", 52, -6)
+  row.name:SetJustifyH("LEFT")
+  row.name:SetWidth(textW)
+  if row.name.SetWordWrap then row.name:SetWordWrap(false) end
+  row.text = W.TextBlock(row, "small", textW, LINE * 2, "text")
+  row.text:SetPoint("TOPLEFT", 52, -22)
+
+  local function blocked(_, reason)
+    if reason then f:SupplyNote(reason, "bad") end
+  end
+  row.buy = W.Button(row, {
+    text = "Buy", width = SUP_BUTTON_W, height = 22, font = "small", icon = Theme.Icon("gold"),
+    onClick = function() f:Buy(row.supply) end, onBlocked = blocked,
+  })
+  row.buy:SetPoint("TOPRIGHT", -5, -4)
+  row.bring = W.Button(row, {
+    text = "Bring", width = SUP_BUTTON_W, height = 22, font = "small",
+    onClick = function() f:Pack(row.supply) end, onBlocked = blocked,
+  })
+  row.bring:SetPoint("BOTTOMRIGHT", -5, 4)
+
+  -- The row itself explains the supply on hover.
+  W.Tooltip.Attach(row, function(self)
+    if not self.supply then return nil end
+    return UI.Data.supplyTooltip(self.supply)
+  end)
+  return row
+end
+
+local function updateSupplyRow(row, s)
+  local D = UI.Data
+  row.supply = s
+  row.icon:SetTexture(s.icon)
+  row.count:SetText("x" .. fmtInt(s.count))
+  Theme.SetColor(row.count, s.count > 0 and "white" or "dim")
+  row.name:SetText(s.name)
+  row.text:SetText(s.text)
+
+  row.buy:SetLabel("Buy " .. fmt(s.cost))
+  row.buy:SetTip("Buy " .. s.name, {
+    fmt(s.cost) .. " gold for one. It goes into your bag and stays there until you use it in a dungeon.",
+    { "You have " .. fmt(D.gold()) .. " gold and " .. fmtInt(s.count) .. " of these.", "dim" } })
+  row.buy:SetOn(s.afford, "Not enough gold: it costs " .. fmt(s.cost) .. " and you have " .. fmt(D.gold()) .. ".")
+
+  -- A slot whose supply has run out still holds its place (it fills again when one is bought), so every
+  -- slot counts; a click on it in the row above frees it.
+  local packedCount, cap = #D.loadout(), D.loadoutMax()
+  row.bring:SetTip("Bring " .. s.name, {
+    "Packs one for your next run. You can bring up to " .. fmtInt(cap) .. " supplies, and the same one twice.",
+    { D.SUPPLY_HOW, "goldBright" }, { D.SUPPLY_BACK, "dim" } })
+  if s.free <= 0 then
+    local why = "You have none in your bag. Buy one first."
+    if s.count > 0 then
+      why = "Every one you have is already packed. Buy another to bring two."
+    elseif s.packed > 0 then
+      why = "It has a slot but you have none left. Buy one and it comes along."
+    end
+    row.bring:SetOn(false, why)
+  elseif packedCount >= cap then
+    row.bring:SetOn(false, "Your supply slots are taken. Click one above to leave it behind.")
+  else
+    row.bring:SetOn(true)
+  end
+  -- Bought but not packed: Bring is the next click.
+  row.bring:SetStyle((row.bring:IsOn() and s.packed == 0) and "primary" or "default")
+end
+
+local function createSupplies(f)
+  local host = (UI.frame and UI.frame.content) or f
+  local shade = CreateFrame("Button", nil, host)
+  shade:SetAllPoints(host)
+  shade:SetFrameLevel(host:GetFrameLevel() + PICK_LEVEL)
+  local dim = shade:CreateTexture(nil, "BACKGROUND")
+  dim:SetAllPoints()
+  local sc = Theme.colors.shade
+  dim:SetColorTexture(sc[1], sc[2], sc[3], sc[4])
+
+  local box = W.Panel(shade, "leather")
+  box:SetSize(SUP_W, SUP_H)
+  box:SetPoint("CENTER", 0, 10)
+  box:EnableMouse(true)
+  W.TintPanel(box, "leatherDark")
+  shade.box = box
+
+  shade.title = W.Text(box, "header", "Supplies", "gold")
+  shade.title:SetPoint("TOPLEFT", G + 4, -12)
+  shade.gold = W.Gold(box, "highlight")
+  shade.gold:SetPoint("TOPRIGHT", -G - 4, -13)
+  W.Tooltip.Attach(shade.gold, "Gold", "Earned in dungeons and from medals.")
+
+  shade.intro = W.TextBlock(box, "small", SUP_W - 28, LINE * 2, "text")
+  shade.intro:SetPoint("TOPLEFT", G + 4, -36)
+
+  shade.bringing = W.Text(box, "normalSmall", "Bringing on your next run", "gold")
+  shade.bringing:SetPoint("TOPLEFT", G + 4, -70)
+  shade.slots = {}
+  local slotGap = 6
+  local slotW = math.floor((SUP_COL_W - slotGap) / 2)
+  for i = 1, 2 do
+    local slot = createShopSlot(box, f, i, slotW)
+    slot:SetPoint("TOPLEFT", G + (i - 1) * (slotW + slotGap), -86)
+    shade.slots[i] = slot
+  end
+
+  shade.list = W.ScrollList(box, {
+    width = SUP_COL_W + 12, height = SUP_LIST_H, rowHeight = SUP_ROW_H, gap = SUP_ROW_GAP, colWidth = SUP_COL_W,
+    create = function(listParent) return createSupplyRow(listParent, f) end,
+    update = updateSupplyRow,
+  })
+  shade.list:SetPoint("TOPLEFT", G, SUP_LIST_Y)
+
+  -- What the last click did, or why it did nothing.
+  shade.note = W.Text(box, "small", nil, "dim")
+  shade.note:SetPoint("BOTTOMLEFT", G + 4, G + 9)
+  shade.note:SetJustifyH("LEFT")
+  shade.note:SetWidth(SUP_W - 96 - G * 3)
+  if shade.note.SetWordWrap then shade.note:SetWordWrap(false) end
+
+  shade.done = W.Button(box, {
+    text = "Done", width = 96, height = 28,
+    tooltip = "Done", tooltipBody = "Back to the dungeon list. What you packed goes with your next run.",
+    onClick = function() f:CloseSupplies() end,
+  })
+  shade.done:SetPoint("BOTTOMRIGHT", -G, G + 2)
+
+  shade:SetScript("OnClick", function() f:CloseSupplies() end)
+  shade:Hide()
+  return shade
+end
+
+---------------------------------------------------------------------------------------------------
+-- The "Next:" goal line
+---------------------------------------------------------------------------------------------------
+
+-- What a click on the line does, for its tooltip.
+local GOAL_HINT = {
+  evolve = "Click to open the Team screen with it selected.",
+  gold = "Click to open Supplies. Training on the Team screen is the other way to spend gold.",
+  dungeon = "Click to see which dungeon that is.",
+  medal = "Click to see the medal and what it asks for.",
+  contract = "Click to see your contract.",
+  none = "Click to look at your collection on the Team screen.",
+}
+
+-- A goal in fewer words, for when the line has room for one line only and the core's sentence needs two.
+-- nil when there is no shorter way to say it (the line is then cut, and its tooltip has it in full).
+local function goalShort(goal)
+  local D = UI.Data
+  if goal.kind == "gold" and goal.gold then
+    return fmt(goal.gold) .. " gold to spend: buy Supplies or train your team."
+  end
+  if goal.kind == "medal" and goal.target and goal.medal then
+    for _, m in ipairs(D.medals(goal.target)) do
+      if m.id == goal.medal then
+        return D.dungeonName(goal.target) .. " medal " .. m.name .. ": " .. D.medalGoal(m.desc, true) .. "."
+      end
+    end
+  end
+  if goal.kind == "evolve" and goal.key then return D.name(goal.key) .. " can evolve! Open Team." end
+  if goal.kind == "contract" and not goal.contract then return "Pick a recruitment contract." end
+  if goal.kind == "dungeon" and goal.target then return "Clear " .. D.dungeonName(goal.target) .. "." end
+  return nil
+end
+
+local function goalIcon(goal)
+  local D = UI.Data
+  if goal.kind == "evolve" and goal.key then return D.icon(goal.key) end
+  if goal.kind == "gold" then return Theme.Icon("gold") end
+  if goal.kind == "dungeon" and goal.target then return D.dungeonIcon(D.dungeon(goal.target)) end
+  if goal.kind == "medal" and goal.medal then return D.medalIcon(goal.medal) end
+  if goal.kind == "contract" then
+    if goal.contract then return D.icon(goal.contract) end
+    return Theme.Icon("contract")
+  end
+  return Theme.Icon("camp")
+end
+
+local function createNext(f)
+  local b = CreateFrame("Button", nil, f)
+  b:SetSize(INNER, NEXT_H)
+  b.bg = b:CreateTexture(nil, "BACKGROUND")
+  b.bg:SetAllPoints()
+  b.bar = b:CreateTexture(nil, "BORDER")
+  b.bar:SetPoint("TOPLEFT", 0, 0)
+  b.bar:SetPoint("BOTTOMLEFT", 0, 0)
+  b.bar:SetWidth(3)
+  local gc = Theme.colors.goldBright
+  b.bar:SetColorTexture(gc[1], gc[2], gc[3], 1)
+  b.icon = b:CreateTexture(nil, "ARTWORK")
+  b.icon:SetSize(14, 14)
+  b.icon:SetPoint("TOPLEFT", 9, -4)
+  b.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+  b.text = W.TextBlock(b, "small", INNER - 30 - 22, nil, "text")
+  b.text:SetPoint("TOPLEFT", 29, -4)
+  b.arrow = W.Text(b, "normalSmall", ">", "gold")
+  b.arrow:SetPoint("RIGHT", -8, 0)
+  local function paint(self)
+    if self.ppHover then self.bg:SetColorTexture(0.42, 0.30, 0.08, 0.95) else self.bg:SetColorTexture(0.24, 0.17, 0.05, 0.9) end
+  end
+  b.Paint = paint
+  b:SetScript("OnEnter", function(self)
+    self.ppHover = true
+    paint(self)
+    local goal = self.goal
+    if goal then
+      W.Tooltip.Show(self, "Next", { goal.text, { GOAL_HINT[goal.kind] or "", "good" } })
+    end
+  end)
+  b:SetScript("OnLeave", function(self)
+    self.ppHover = false
+    paint(self)
+    W.Tooltip.Hide()
+  end)
+  b:SetScript("OnHide", function(self) self.ppHover = false end)
+  b:SetScript("OnClick", function()
+    W.Sound("click")
+    W.Safe(f.FollowGoal, f)
+  end)
+  paint(b)
+  b:Hide()
+  return b
+end
+
+---------------------------------------------------------------------------------------------------
 -- Screen
 ---------------------------------------------------------------------------------------------------
 
@@ -658,7 +1188,30 @@ local function create(parent)
 
   f.gold = W.Gold(f, "highlight")
   f.gold:SetPoint("TOPRIGHT", -G, -G + 2)
-  W.Tooltip.Attach(f.gold, "Gold", "Earned in dungeons and from medals. Pays for Training and evolutions on the Team screen.")
+  W.Tooltip.Attach(f.gold, function()
+    if UI.Data.suppliesOn() then
+      return "Gold", "Earned in dungeons and from medals. Pays for Supplies here, and for Training and evolutions on the Team screen."
+    end
+    return "Gold", "Earned in dungeons and from medals. Pays for Training and evolutions on the Team screen."
+  end)
+
+  -- Supplies: the two slots for the next run and the button that opens the shop, left of the gold.
+  f.wells = {}
+  for i = 2, 1, -1 do
+    local well = createWell(f, i)
+    well:SetPoint("TOPRIGHT", -G - 74 - (2 - i) * (WELL + 3), -G + 4)
+    f.wells[i] = well
+  end
+  f.supplyButton = W.Button(f, {
+    text = "Supplies", width = 84, height = WELL, font = "small", icon = Theme.Icon("supplies"),
+    tooltip = "Supplies", tooltipBody = {
+      "Potions and oils for the hard moments. Buy them with gold and bring up to two into a dungeon.",
+      { UI.Data.SUPPLY_HOW, "goldBright" }, { UI.Data.SUPPLY_BACK, "dim" } },
+    onClick = function() f:OpenSupplies() end,
+  })
+  f.supplyButton:SetPoint("RIGHT", f.wells[1], "LEFT", -4, 0)
+
+  f.next = createNext(f)
 
   -- Continue banner: only while a run is in progress.
   f.continue = W.Button(f, {
@@ -676,11 +1229,20 @@ local function create(parent)
   f.contract = createContract(f)
 
   f.message = W.Message(f, INNER)
+  -- Where the window is at its fullest the message line borrows the "Next:" line's place for a moment.
+  f.message.onChange = function() f:ShowNext() end
 
   -- Fills the free space under the contract panel when there is some (no run in progress).
   f.hint = W.TextBlock(f, "small", INNER - G * 4, nil, "dim")
   f.hint:SetJustifyH("CENTER")
   f.hint:SetText("Pick a dungeon to start a run. You can close the window at any time: the run is saved after every move and waits for you.")
+
+  -- The three medal icons, named once (shown when there is a spare line).
+  f.legend = W.Text(f, "small", nil, "dim")
+  f.legend:SetJustifyH("CENTER")
+  f.legend:SetWidth(INNER)
+  if f.legend.SetWordWrap then f.legend:SetWordWrap(false) end
+  f.legend:Hide()
 
   -- Team summary.
   local team = W.Panel(f, "leather")
@@ -754,6 +1316,7 @@ local function create(parent)
   function f:OpenPicker()
     local D = UI.Data
     if D.contractsUnlocked() ~= true then return end
+    self:CloseSupplies()
     if not self.picker then self.picker = createPicker(self) end
     local picker = self.picker
     local options = D.contractOptions()
@@ -824,6 +1387,189 @@ local function create(parent)
     end
   end
 
+  -------------------------------------------------------------------------------------------- supplies
+
+  function f:SuppliesShown()
+    return self.shop ~= nil and self.shop:IsShown()
+  end
+
+  function f:SupplyNote(text, colorKey)
+    if not self.shop then return end
+    self.shop.note:SetText(text or "")
+    Theme.SetColor(self.shop.note, colorKey or "dim")
+  end
+
+  -- Re-reads the shop from the saved game (after a buy, a pack, or anything else that moved gold).
+  function f:RefreshSupplies()
+    if not self:SuppliesShown() then return end
+    local D = UI.Data
+    local shop = self.shop
+    shop.gold:SetAmount(D.gold())
+    local slots = loadoutSlots()
+    for i = 1, #shop.slots do updateShopSlot(shop.slots[i], slots[i] or false) end
+    shop.list:SetItems(D.supplies())
+  end
+
+  function f:OpenSupplies()
+    local D = UI.Data
+    if not D.suppliesOn() then return end
+    self:ClosePicker()
+    if not self.shop then self.shop = createSupplies(self) end
+    local shop = self.shop
+    shop.intro:SetText("Bring up to " .. fmtInt(D.loadoutMax()) .. " into a dungeon. Using one costs no turn: press it on the " ..
+      "battle screen when you need it. What you don't use comes back.")
+    W.Tooltip.Hide()
+    shop:Show()
+    if D.run() then
+      self:SupplyNote("Run in progress: what you pack is for the next run.", "dim")
+    else
+      self:SupplyNote("Point at a supply to see what it does.", "dim")
+    end
+    self:RefreshSupplies()
+  end
+
+  function f:CloseSupplies()
+    if self:SuppliesShown() then
+      W.Tooltip.Hide()
+      self.shop:Hide()
+    end
+  end
+
+  -- Buy one. The gold, the goal line and the Team badge can all change with it.
+  function f:Buy(s)
+    local D = UI.Data
+    if not s then return end
+    local ok, reason = D.buySupply(s.key)
+    if ok then
+      W.Sound("coin")
+      self:Refresh()
+      local free = #D.loadout() < D.loadoutMax()
+      local packed = false
+      for _, key in ipairs(D.loadout()) do
+        if key == s.key then packed = true end
+      end
+      if packed then
+        self:SupplyNote("Bought " .. s.name .. ". It is packed for your next run.", "good")
+      elseif free then
+        self:SupplyNote("Bought " .. s.name .. ". Press Bring to take it along.", "good")
+      else
+        self:SupplyNote("Bought " .. s.name .. ". It waits in your bag.", "good")
+      end
+    else
+      W.Sound("error")
+      self:SupplyNote(reason, "bad")
+      self:Refresh()
+    end
+  end
+
+  -- Bring one more of a supply on the next run. The other slot is kept as it is, stocked or not: the
+  -- core lets a slot whose supply ran out stay as a preference.
+  function f:Pack(s)
+    local D = UI.Data
+    if not s then return end
+    local keys = D.loadout()
+    if #keys >= D.loadoutMax() then
+      self:SupplyNote("Your supply slots are taken. Click one above to leave it behind.", "bad")
+      W.Sound("error")
+      return
+    end
+    keys[#keys + 1] = s.key
+    local ok, reason = D.setLoadout(keys)
+    if ok then
+      self:Refresh()
+      self:SupplyNote(s.name .. " is packed for your next run.", "good")
+    else
+      W.Sound("error")
+      self:SupplyNote(reason, "bad")
+      self:Refresh()
+    end
+  end
+
+  -- Leave the supply in loadout slot `index` behind (it stays in the bag).
+  function f:Unpack(index)
+    local D = UI.Data
+    local slots = D.loadoutSlots()
+    local gone = slots[index]
+    if not gone then return end
+    local keys = {}
+    for i, slot in ipairs(slots) do
+      if i ~= index and slot then keys[#keys + 1] = slot.key end
+    end
+    local ok, reason = D.setLoadout(keys)
+    if ok then
+      self:Refresh()
+      self:SupplyNote(gone.name .. " stays behind. It is still in your bag.", "dim")
+    else
+      W.Sound("error")
+      self:SupplyNote(reason, "bad")
+      self:Refresh()
+    end
+  end
+
+  -------------------------------------------------------------------------------------------- next goal
+
+  -- The line is shown when there is a goal, unless the message line is using its place (nextShared).
+  function f:ShowNext()
+    local on = self.goal ~= nil and not (self.nextShared and self.message:IsSaying())
+    self.next:SetShown(on)
+  end
+
+  -- Lights up a dungeon's card: a flash that fades, and a bright border that stays until the screen is left.
+  function f:Highlight(key)
+    self.highlight = key
+    local items = self.list.items
+    for i = 1, #items do
+      if UI.Data.dungeonKey(items[i]) == key then self.list:ScrollTo(i - 2) end
+    end
+    self.list:Refresh()
+    for _, row in ipairs(self.list.cells) do
+      if row:IsShown() and row.key == key then
+        W.StopAnimations(row)
+        row.glow:SetAlpha(0.3)
+        W.Animate(row, 1.2, function(p) row.glow:SetAlpha(0.3 * (1 - p)) end)
+        return row
+      end
+    end
+    return nil
+  end
+
+  -- A click on the "Next:" line.
+  function f:FollowGoal()
+    local D = UI.Data
+    local goal = self.goal
+    if not goal then return end
+    if goal.kind == "evolve" then
+      UI.Show("team", goal.target)
+    elseif goal.kind == "gold" then
+      if D.suppliesOn() then self:OpenSupplies() else UI.Show("team") end
+    elseif goal.kind == "dungeon" then
+      local row = self:Highlight(goal.target)
+      if row then self.message:Say(goal.text, "gold") end
+    elseif goal.kind == "medal" then
+      local row = self:Highlight(goal.target)
+      if row then
+        -- The medal's own tooltip, as if it were pointed at.
+        for _, m in ipairs(row.medals) do
+          if m:IsShown() and m.medal and m.medal.id == goal.medal then
+            W.Tooltip.Show(m, D.medalTooltip(m.medal))
+          end
+        end
+      end
+    elseif goal.kind == "contract" then
+      if D.contractsUnlocked() == true and not D.contract() then
+        self:OpenPicker()
+      else
+        local c = self.contract
+        W.StopAnimations(c)
+        local bright, normal = Theme.colors.borderBright, Theme.colors.border
+        c:SetBackdropBorderColor(bright[1], bright[2], bright[3], 1)
+        W.Animate(c, 1.2, nil, function() c:SetBackdropBorderColor(normal[1], normal[2], normal[3], 1) end)
+      end
+    else
+      UI.Show("team")
+    end
+  end
+
   -------------------------------------------------------------------------------------------- team
 
   function f:RefreshTeam()
@@ -854,8 +1600,7 @@ local function create(parent)
     local preview = D.teamPreview()
     if not preview then
       team.totals:SetText("")
-      team.leader:SetText("")
-      team.helper:SetText("")
+      D.skillLines(team.leader, team.helper, nil)
       return
     end
     local text = "HP " .. fmt(preview.hp) .. "    RCV " .. fmt(preview.rcv)
@@ -863,23 +1608,10 @@ local function create(parent)
       text = text .. "    Move " .. ns.Describe.seconds(preview.moveTime)
     end
     team.totals:SetText(text)
-    -- Each skill line ends with the members its multipliers reach ("Affects: Tidehunter, Forager.").
-    if preview.leaderText and preview.leaderText ~= "" then
-      team.leader:SetText(Theme.Paint("gold", "Leader skill - ") .. preview.leaderText ..
-        D.affectsSuffix(preview.leader, preview.members))
-    else
-      team.leader:SetText(Theme.Paint("dim", "No leader skill. Put a creature in the leader slot."))
-    end
-    if preview.helperText and preview.helperText ~= "" then
-      team.helper:SetText(Theme.Paint("gold", "Helper skill - ") .. preview.helperText ..
-        D.affectsSuffix(preview.helper, preview.members))
-    else
-      team.helper:SetText(Theme.Paint("dim", "Helper skill - none yet. Slot 5 is the helper: its leader skill also applies."))
-    end
+    -- Each skill line ends with the members its multipliers reach ("Affects: Tidehunter, Forager."), and a
+    -- skill that reaches one member or none with what it is for ("Works best with: Gnolls, Beasts.").
     -- Five lines between them: the leader's skill takes up to three, the helper's what is left.
-    local leaderH = W.TextHeight(team.leader, 3)
-    team.leader:SetHeight(leaderH)
-    team.helper:SetHeight(W.TextHeight(team.helper, 5 - math.floor(leaderH / LINE + 0.5)))
+    D.skillLines(team.leader, team.helper, preview, 5, 3)
   end
 
   function f:Refresh()
@@ -889,11 +1621,18 @@ local function create(parent)
     self.list:SetShown(hasCore)
     self.team:SetShown(hasCore)
     self.gold:SetShown(hasCore)
+    local suppliesOn = hasCore and D.suppliesOn()
+    self.supplyButton:SetShown(suppliesOn)
+    for i = 1, #self.wells do self.wells[i]:SetShown(suppliesOn) end
+    if not suppliesOn then self:CloseSupplies() end
     if not hasCore then
       self.continue:Hide()
       self.hint:Hide()
+      self.legend:Hide()
       self.contract:Hide()
       self.helperHint:Hide()
+      self.goal = nil
+      self.next:Hide()
       self:ClosePicker()
       self.problem:SetText("Puzzles & Peons could not load its game data.\n\n" .. tostring(ns.loadError or "") ..
         "\n\nYour saved progress was not changed.")
@@ -901,53 +1640,132 @@ local function create(parent)
     end
 
     self.gold:SetAmount(D.gold())
+    if suppliesOn then
+      local slots = loadoutSlots()
+      for i = 1, #self.wells do updateWell(self.wells[i], slots[i] or false) end
+    end
+    self:RefreshSupplies()
+    if UI.RefreshNav then UI.RefreshNav() end   -- gold spent here can use up a ready evolution
 
-    -- Top down: banner, dungeon list, contract panel.
     local run = D.run()
-    local y = -G - 26
-    if run then
-      self.continue:SetLabel("Continue run: " .. run.dungeonName .. " (floor " ..
-        fmtInt(run.floor) .. " of " .. fmtInt(run.floors) .. ")")
-      self.continue:ClearAllPoints()
-      self.continue:SetPoint("TOPLEFT", G, y)
-      self.continue:Show()
-      -- With no battle screen in this build the button would lead nowhere.
-      local battle = ns.Screens.battle
-      self.continue:SetOn(battle ~= nil and battle.create ~= nil, "The battle screen is not available in this build.")
-      y = y - BANNER_H - 4
-    else
-      self.continue:Hide()
-    end
-    self.list:ClearAllPoints()
-    self.list:SetPoint("TOPLEFT", G, y)
-    self.list:SetItems(D.dungeons())
-    y = y - LIST_H - SECTION_GAP
-
+    local goal = D.nextGoal()
+    self.goal = goal
     local contractH = updateContract(self)
-    if contractH > 0 then
-      self.contract:ClearAllPoints()
-      self.contract:SetPoint("TOPLEFT", G, y)
-      y = y - contractH - SECTION_GAP
-    end
     if self:PickerShown() and D.contractsUnlocked() ~= true then self:ClosePicker() end
 
-    -- Bottom up: the team summary (fixed), the helper hint on top of it, the message line above that.
+    -- Bottom up: the team summary (fixed) and the helper hint on top of it.
     local hintDue = D.helperHintDue()
     self.helperHint:SetShown(hintDue)
     local floorY = -(UI.CONTENT_H - UI.NAV_H - 6 - TEAM_H)     -- y of the team panel's top edge
     if hintDue then floorY = floorY + CALLOUT_H + 4 end
-    self.message:ClearAllPoints()
-    self.message:SetPoint("BOTTOM", self, "TOP", 0, floorY)
 
-    -- What is left between the two holds the "pick a dungeon" paragraph when it fits.
-    local room = (y - floorY) - 16
+    -- Top down: banner, dungeon list, contract panel. Returns where each starts and where the stack ends.
+    local function stack(gap)
+      local y = -G - 26
+      local bannerY = y
+      if run then y = y - BANNER_H - 4 end
+      local listY = y
+      y = y - LIST_H - gap
+      local contractY = y
+      if contractH > 0 then y = y - contractH - gap end
+      return bannerY, listY, contractY, y
+    end
+    -- With a run in progress, an active contract and the helper hint all up, the strip between the two
+    -- stacks is one line high: the gaps tighten, the goal line takes it, and the message line borrows it.
+    local gap = SECTION_GAP
+    local bannerY, listY, contractY, y = stack(gap)
+    local tight = goal ~= nil and (y - floorY) < NEXT_H + gap + MESSAGE_H
+    if tight then
+      gap = TIGHT_GAP
+      bannerY, listY, contractY, y = stack(gap)
+    end
+
+    if run then
+      self.continue:SetLabel("Continue run: " .. run.dungeonName .. " (floor " ..
+        fmtInt(run.floor) .. " of " .. fmtInt(run.floors) .. ")")
+      self.continue:ClearAllPoints()
+      self.continue:SetPoint("TOPLEFT", G, bannerY)
+      self.continue:Show()
+      -- With no battle screen in this build the button would lead nowhere.
+      local battle = ns.Screens.battle
+      self.continue:SetOn(battle ~= nil and battle.create ~= nil, "The battle screen is not available in this build.")
+    else
+      self.continue:Hide()
+    end
+    self.list:ClearAllPoints()
+    self.list:SetPoint("TOPLEFT", G, listY)
+    self.list:SetItems(D.dungeons())
+    if contractH > 0 then
+      self.contract:ClearAllPoints()
+      self.contract:SetPoint("TOPLEFT", G, contractY)
+    end
+
+    -- The "Next:" line, right under the contract panel.
+    local nextBar = self.next
+    self.nextShared = false
+    self.message:ClearAllPoints()
+    if goal then
+      nextBar.goal = goal
+      nextBar.icon:SetTexture(goalIcon(goal))
+      nextBar.text:SetText(Theme.Paint("gold", "Next: ") .. Theme.Paint("goldBright", goal.text))
+      local free = y - floorY
+      local textH = W.TextHeight(nextBar.text, 2)
+      -- A second line of text when the goal needs it and the strip has the room; otherwise the goal in
+      -- fewer words (the tooltip always has the core's full sentence).
+      if textH > LINE and (tight or free < NEXT_H + LINE + gap + MESSAGE_H) then
+        local short = goalShort(goal)
+        if short then nextBar.text:SetText(Theme.Paint("gold", "Next: ") .. Theme.Paint("goldBright", short)) end
+        textH = LINE
+      end
+      nextBar.text:SetHeight(textH)
+      local h = (tight and NEXT_TIGHT_H or NEXT_H) + (textH - LINE)
+      local pad = math.floor((h - textH) / 2)
+      nextBar:SetHeight(h)
+      nextBar.text:ClearAllPoints()
+      nextBar.text:SetPoint("TOPLEFT", 29, -pad)
+      nextBar.icon:ClearAllPoints()
+      nextBar.icon:SetPoint("TOPLEFT", 9, -math.floor((h - 14) / 2))
+      nextBar:ClearAllPoints()
+      nextBar:SetPoint("TOPLEFT", self, "TOPLEFT", G, y)
+      nextBar:Paint()
+      if tight then
+        self.nextShared = true
+        self.message:SetPoint("CENTER", nextBar, "CENTER", 0, 0)
+      else
+        y = y - h - gap
+      end
+    end
+    if not self.nextShared then self.message:SetPoint("BOTTOM", self, "TOP", 0, floorY) end
+    self.message.autoClear = self.nextShared   -- a message in the goal line's place must give it back
+    self:ShowNext()
+
+    -- What is left above the message line holds the medal legend, then the "pick a dungeon" paragraph.
+    local room = (y - floorY) - MESSAGE_H
+    local extras, extrasH = {}, 0
+    local function offer(fs, h)
+      local on = h > 0 and room - extrasH >= h + 6
+      fs:SetShown(on)
+      if on then
+        extras[#extras + 1] = { fs, h }
+        extrasH = extrasH + h + (#extras > 1 and 4 or 0)
+      end
+    end
+    local medals = D.medals(D.dungeonKey(D.dungeons()[1] or {}) or "")
+    local legend = {}
+    for i = 1, #medals do
+      legend[#legend + 1] = "|T" .. medals[i].icon .. ":12:12|t " .. Theme.Paint("text", medals[i].name)
+    end
+    self.legend:SetText(#legend > 0 and ("Medals:   " .. table.concat(legend, "   ") .. "   (each pays gold once)") or "")
+    offer(self.legend, (#legend > 0 and not tight) and LINE or 0)
     local hintH = W.TextHeight(self.hint, 3)
-    local showHint = run == nil and room >= hintH + 6
-    self.hint:SetShown(showHint)
-    if showHint then
-      self.hint:SetHeight(hintH)
-      self.hint:ClearAllPoints()
-      self.hint:SetPoint("TOP", self, "TOP", 0, y - math.floor((room - hintH) / 2))
+    offer(self.hint, run == nil and hintH or 0)
+    local at = y - math.floor((room - extrasH) / 2)
+    for i = 1, #extras do
+      local fs, h = extras[i][1], extras[i][2]
+      fs:SetHeight(h)
+      fs:ClearAllPoints()
+      fs:SetPoint("TOP", self, "TOP", 0, at)
+      at = at - h - 4
     end
 
     self:RefreshTeam()
@@ -956,15 +1774,31 @@ local function create(parent)
   return f
 end
 
+-- Drops the "Next:" line's pointer (the bright card) and any flash still fading.
+local function clearHighlight(f)
+  f.highlight = nil
+  for _, row in ipairs(f.list.cells) do
+    W.StopAnimations(row)
+    row.glow:SetAlpha(0)
+  end
+  W.StopAnimations(f.contract)
+  local c = Theme.colors.border
+  f.contract:SetBackdropBorderColor(c[1], c[2], c[3], 1)
+end
+
 local function show(f)
   f.message:Clear()
   f:ClosePicker()
+  f:CloseSupplies()
+  clearHighlight(f)
   f:Refresh()
 end
 
 local function hide(f)
   f.message:Clear()
   f:ClosePicker()
+  f:CloseSupplies()
+  clearHighlight(f)
 end
 
 ns.Screens.home = { create = create, show = show, hide = hide }

@@ -429,6 +429,12 @@ local function create(parent)
       else
         card.extraTip = nil
       end
+      if not f.armed then
+        local evo = D.evolve(entry.uid)
+        if evo and evo.can then
+          card.extraTip = (card.extraTip and (card.extraTip .. " ") or "") .. "Ready to evolve into " .. evo.toName .. "."
+        end
+      end
     end,
   })
   f.grid:SetPoint("TOPLEFT", gridX, GRID_Y)
@@ -574,6 +580,9 @@ local function create(parent)
     local D = UI.Data
     local entry = D.entry(self.selected)
     if not entry then return end
+    -- A slot click both selects and arms; acting on the creature is not placing one, so the slot disarms
+    -- (otherwise "Pick below" stays under a filled slot).
+    self.armed = nil
     local name = D.name(entry.key)
     if self:Act(nil, "train", entry.uid) then
       W.Sound("levelup")
@@ -587,14 +596,17 @@ local function create(parent)
     local entry = D.entry(self.selected)
     local evo = entry and D.evolve(entry.uid)
     if not evo then return end
+    self.armed = nil
     if not evo.can then
       self.message:Say(evo.reason or D.reason("noEvolution"))
+      self:Refresh()
       return
     end
     local cost = {}
     if evo.gold > 0 then cost[#cost + 1] = fmt(evo.gold) .. " gold" end
     if evo.itemName then cost[#cost + 1] = "1 " .. evo.itemName end
     local uid, fromName = entry.uid, D.name(entry.key)
+    self:Refresh()
     W.Confirm({
       title = "Evolve " .. fromName .. "?",
       text = "It becomes " .. evo.toName .. ". This uses " .. table.concat(cost, " and ") .. " and can't be undone.",
@@ -652,6 +664,7 @@ local function create(parent)
     if inRun then self.armed = nil end
 
     self.gold:SetAmount(D.gold())
+    if UI.RefreshNav then UI.RefreshNav() end   -- training and evolving change what the Team badge says
     self:RefreshSlots()
 
     -- The helper hint: filling slot 5 while it shows is as good as "Got it".
@@ -669,29 +682,15 @@ local function create(parent)
         text = text .. "    Move " .. ns.Describe.seconds(preview.moveTime)
       end
       self.totals:SetText(text)
-      -- Each skill line ends with the members its multipliers reach ("Affects: Tidehunter, Forager.").
-      if preview.leaderText and preview.leaderText ~= "" then
-        self.leaderLine:SetText(Theme.Paint("gold", "Leader skill - ") .. preview.leaderText ..
-          D.affectsSuffix(preview.leader, preview.members))
-      else
-        self.leaderLine:SetText(Theme.Paint("dim", "No leader skill. Put a creature in the leader slot."))
-      end
-      if preview.helperText and preview.helperText ~= "" then
-        self.helperLine:SetText(Theme.Paint("gold", "Helper skill - ") .. preview.helperText ..
-          D.affectsSuffix(preview.helper, preview.members))
-      else
-        self.helperLine:SetText(Theme.Paint("dim", "Helper skill - none yet. Slot 5 is the helper: its leader skill also applies."))
-      end
     else
       self.totals:SetText("")
-      self.leaderLine:SetText("")
-      self.helperLine:SetText("")
     end
+    -- Each skill line ends with the members its multipliers reach ("Affects: Tidehunter, Forager."), and a
+    -- skill that reaches one member or none with what it is for ("Works best with: Gnolls, Beasts.").
     -- Five lines between them: the leader's skill takes up to three, the helper's what is left. While the
     -- helper hint shows in the helper line's place, the leader's skill has two.
-    local leaderH = W.TextHeight(self.leaderLine, hintDue and 2 or 3)
-    self.leaderLine:SetHeight(math.max(LINE, leaderH))
-    self.helperLine:SetHeight(W.TextHeight(self.helperLine, math.max(1, SKILL_LINES - math.floor(leaderH / LINE + 0.5))))
+    D.skillLines(self.leaderLine, self.helperLine, preview, SKILL_LINES, hintDue and 2 or 3)
+    if not preview then self.leaderLine:SetHeight(LINE) end
 
     local collection = D.collection()
     self.collectionTitle:SetText("Collection (" .. fmtInt(#collection) .. ")")
@@ -713,17 +712,29 @@ local function create(parent)
   return f
 end
 
-local function show(f)
+-- uid (optional): the creature to open on (Home's "Next:" line sends the one that can evolve).
+local function show(f, uid)
   local D = UI.Data
   f.message:Clear()
   f.armed = nil
   f.helperWasEmpty = false   -- set by Refresh: only a slot 5 filled on this visit dismisses the helper hint
+  if uid and D.entry(uid) then f.selected = uid end
   -- Start on the leader, so the panel is never empty for a player who has a team.
   if not (f.selected and D.entry(f.selected)) then
     local team = D.team()
     f.selected = team[1]
   end
   f:Refresh()
+  -- Bring the chosen creature's card into view in the collection, and say why it was chosen.
+  if uid and f.selected == uid then
+    for i, entry in ipairs(f.grid.items) do
+      if entry.uid == uid then f.grid:ScrollTo(math.floor((i - 1) / GRID_COLS) - 1) end
+    end
+    local evo = D.evolve(uid)
+    if evo and evo.can then
+      f.message:Say(D.name(D.entry(uid).key) .. " is ready: press Evolve to make it " .. evo.toName .. ".", "goldBright")
+    end
+  end
 end
 
 local function hide(f)

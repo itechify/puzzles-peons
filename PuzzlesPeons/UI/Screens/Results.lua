@@ -30,11 +30,17 @@ local CAMP_H, CAMP_LEVELS_H = 18, 14
 local CONTRACT_H = 24
 local MEDALS_H = 22
 local MEDAL_CHIP_X, MEDAL_CHIP_W = 56, 109
--- Layouts from roomy to tight; the first that fits the window is used.
+local MISSED_H = 16                  -- one medal still to earn: what it needs and what this run did
+local SUPPLY_PAD = 4                 -- the supplies line: its text plus this
+-- Layouts from roomy to tight; the first that fits the window is used. `brief` folds the medals still to
+-- earn into one line (their details stay in its tooltip). `terse` also keeps the supplies line to one
+-- short line and leaves the camp's level-ups to the camp line's tooltip.
 local DENSITY = {
   { memberH = MEMBER_H, compact = false, gap = 6 },
   { memberH = MEMBER_COMPACT_H, compact = true, gap = 6 },
   { memberH = MEMBER_COMPACT_H, compact = true, gap = 3 },
+  { memberH = MEMBER_COMPACT_H, compact = true, gap = 3, brief = true },
+  { memberH = MEMBER_COMPACT_H, compact = true, gap = 3, brief = true, terse = true },
 }
 local MAX_RECRUITS = 6
 local RECRUIT_W, RECRUIT_CARD = 62, 46
@@ -106,10 +112,108 @@ end
 -- respect that countdown. Below it the team was worn down, and the lesson is healing.
 local BIG_HIT = 0.25
 
+-- The name of the supply whose effect is of this kind ("delay" -> "Frost Oil"), or nil when this core
+-- sells none: a tip only names a supply the player can really buy.
+local function supplyFor(kind)
+  local D = UI.Data
+  if not D.suppliesOn() then return nil end
+  for _, s in ipairs(D.supplies()) do
+    local def = ns.Supplies[s.key]
+    for _, e in ipairs(type(def.effects) == "table" and def.effects or {}) do
+      if type(e) == "table" and e.kind == kind then return s.name end
+    end
+  end
+  return nil
+end
+
+-- "Your team is level 5 and Westfall recommends 7: ..." when the team is clearly under level, else nil.
+local function levelNote(res)
+  local D = UI.Data
+  local def = D.dungeon(res.dungeon)
+  local recommended = def and def.recommended or 1
+  local teamLevel, members = D.teamLevel()
+  if members > 0 and teamLevel < recommended - 1 then
+    return "Your team is level " .. fmtInt(teamLevel) .. " and " .. res.dungeonName .. " recommends " ..
+      fmtInt(recommended) .. ": train, or replay an earlier dungeon."
+  end
+  return nil
+end
+
+-- The tip for the core's cause of the defeat (recap.cause): what happened, what to do about it, and one
+-- more thing that helps (levels when the team is under level, otherwise a supply). nil for a cause this
+-- build does not know.
+local function causeTip(res)
+  local rc = res.recap
+  local info = rc.causeInfo or {}
+  local enemy = info.enemy
+  local cause = rc.cause
+  if cause == "comboShield" then
+    local who = enemy and (enemy .. "'s shield") or "A combo shield"
+    local need = info.combos and fmtInt(info.combos) or nil
+    local text = who .. " stops every move with fewer than " .. (need and (need .. " combos") or "the combos it asks for")
+    if info.turns and info.turns > 0 then
+      text = text .. ": " .. fmtInt(info.turns) .. " of your moves did nothing"
+    end
+    text = text .. ". Go for " .. (need or "more") .. " small matches in one move; the banner on its portrait counts them."
+    local potion = supplyFor("moveTime")
+    if potion then text = text .. " A " .. potion .. " gives you more time to do it." end
+    return text
+  elseif cause == "absorb" then
+    local attr = info.attr and UI.Data.attrName(info.attr) or nil
+    local text
+    if attr then
+      text = (enemy or "An enemy") .. " absorbs " .. attr .. " damage: your " .. attr .. " hits healed it"
+      if info.amount and info.amount > 0 then text = text .. " for " .. fmt(info.amount) end
+      text = text .. ". While \"Absorbs " .. attr .. "\" shows on its portrait, match your other colours" ..
+        " and keep the " .. attr .. " orbs for later."
+    else
+      text = (enemy or "An enemy") .. " absorbed your damage and healed from it. While \"Absorbs\" shows on its " ..
+        "portrait, match the colours it does not name."
+    end
+    return text
+  elseif cause == "bigHit" then
+    local what = "One enemy attack"
+    if enemy and info.text then what = enemy .. "'s " .. info.text elseif enemy then what = enemy .. "'s attack" end
+    local text = what .. " took " .. (info.pct and percent(info.pct) or "most") .. " of your HP in one go. " ..
+      "Its countdown says when it lands: be near full HP by then, or use a shield skill."
+    local extra = levelNote(res)
+    local oil = supplyFor("delay")
+    if extra then text = text .. " " .. extra
+    elseif oil then text = text .. " " .. oil .. " pushes every enemy back a turn." end
+    return text
+  elseif cause == "poison" then
+    local text = "Poison did it"
+    if info.amount and info.amount > 0 then
+      text = "Poison took " .. fmt(info.amount) .. " HP"
+      if info.ticks and info.ticks > 1 then text = text .. " over " .. fmtInt(info.ticks) .. " turns" end
+    end
+    text = text .. ". It bites every turn until it wears off, so match Heal orbs early instead of waiting."
+    local draught = supplyFor("cleanse")
+    local extra = levelNote(res)
+    if draught then text = text .. " A " .. draught .. " cures it on the spot."
+    elseif extra then text = text .. " " .. extra end
+    return text
+  elseif cause == "attrition" then
+    local text = "No single hit did it: your HP ran down over the fight. Match Heal orbs before you drop " ..
+      "below half, and take out the enemy with the lowest countdown first."
+    local extra = levelNote(res)
+    local potion = supplyFor("healPct")
+    if extra then text = text .. " " .. extra
+    elseif potion then text = text .. " A " .. potion .. " covers one bad turn." end
+    return text
+  end
+  return nil
+end
+
 -- One line of advice after a defeat, from what the result says about it. nil for other outcomes.
 local function tipText(res)
   if res.outcome ~= "defeat" then return nil end
   local D = UI.Data
+  -- The core's own verdict on why the team fell comes first (Revision 3).
+  if res.recap.cause then
+    local tip = causeTip(res)
+    if tip then return tip end
+  end
   local hit = res.recap.lastHit
   local maxHp = res.maxHp or 0
   local share = (hit and maxHp > 0) and (hit.amount / maxHp) or 0
@@ -428,7 +532,7 @@ local function create(parent)
   for i = 1, 3 do
     local chip = CreateFrame("Frame", nil, medals)
     chip:SetSize(MEDAL_CHIP_W - 3, MEDALS_H)
-    chip:SetPoint("LEFT", MEDAL_CHIP_X + (i - 1) * MEDAL_CHIP_W, 0)
+    chip:SetPoint("TOPLEFT", MEDAL_CHIP_X + (i - 1) * MEDAL_CHIP_W, 0)
     chip.icon = chip:CreateTexture(nil, "ARTWORK")
     chip.icon:SetSize(18, 18)
     chip.icon:SetPoint("LEFT", 0, 0)
@@ -443,6 +547,40 @@ local function create(parent)
       return title, body
     end)
     f.medals[i] = chip
+  end
+  -- Medals still to earn, under the chips: a grey icon and "Swift: 10 turns or fewer (you took 13)".
+  f.missed = {}
+  for i = 1, 3 do
+    local line = CreateFrame("Frame", nil, medals)
+    line:SetSize(INNER - MEDAL_CHIP_X, MISSED_H)
+    line.icon = line:CreateTexture(nil, "ARTWORK")
+    line.icon:SetSize(14, 14)
+    line.icon:SetPoint("TOPLEFT", 2, -1)
+    line.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+    if line.icon.SetDesaturated then line.icon:SetDesaturated(true) end
+    line.icon:SetAlpha(0.7)
+    -- One line as a rule; a long rule with its note wraps to a second.
+    line.text = W.TextBlock(line, "small", INNER - MEDAL_CHIP_X - 26, nil, "dim")
+    line.text:SetPoint("TOPLEFT", 22, -1)
+    W.Tooltip.Attach(line, function(self)
+      local list = self.list
+      if not list or #list == 0 then return nil end
+      if #list == 1 then
+        local title, body = UI.Data.medalTooltip(list[1])
+        if self.won then
+          body[#body + 1] = { "This run: " .. list[1].text .. ".", "goldBright" }
+        else
+          body[#body + 1] = { "Only a win earns a medal. Next time: " .. list[1].text .. ".", "goldBright" }
+        end
+        return title, body
+      end
+      -- The folded line: every medal still to earn.
+      local body = {}
+      for _, m in ipairs(list) do body[#body + 1] = m.text .. "." end
+      body[#body + 1] = { "Each pays gold once and adds 1 contract progress.", "gold" }
+      return "Medals still to earn", body
+    end)
+    f.missed[i] = line
   end
 
   -- Recruits.
@@ -459,6 +597,22 @@ local function create(parent)
   end
   f.recruitNote = W.TextBlock(recruits, "small", INNER - G * 2, LINE * 2, "dim")
   f.recruitNote:SetPoint("TOPLEFT", G, -HEADER_H - 2)
+
+  -- Supplies (Revision 3): what was used and what came back to the bag.
+  local supplies = CreateFrame("Frame", nil, f)
+  supplies:SetWidth(INNER)
+  f.suppliesBox = supplies
+  supplies.text = W.TextBlock(supplies, "small", INNER - G * 2, nil, "text")
+  supplies.text:SetPoint("TOPLEFT", G, -2)
+  W.Tooltip.Attach(supplies, function(self)
+    local s = self.data
+    if not s then return nil end
+    local lines = {}
+    for _, item in ipairs(s.used) do lines[#lines + 1] = { item.name .. ": used up in this run.", "text" } end
+    for _, item in ipairs(s.returned) do lines[#lines + 1] = { item.name .. ": not used, so it is back in your bag.", "good" } end
+    lines[#lines + 1] = { "Pack supplies for the next run with the Supplies button on the Dungeons screen.", "dim" }
+    return "Supplies", lines
+  end)
 
   -- Trophies, unlocks and other news.
   local newsBox = CreateFrame("Frame", nil, f)
@@ -546,7 +700,7 @@ local function create(parent)
       rc.tip:SetText("Tip: " .. tip)
       rc.tip:ClearAllPoints()
       rc.tip:SetPoint("TOPLEFT", RECAP_PAD + 2, y)
-      h = W.TextHeight(rc.tip, 3)
+      h = W.TextHeight(rc.tip, 5)
       rc.tip:SetHeight(h)
       y = y - h - 4
     end
@@ -616,19 +770,17 @@ local function create(parent)
 
     -- Camp XP, under the team rows (it is a share of the team's XP, so it never shows without them).
     local camp = memberCount > 0 and res.camp or nil
-    local campH = 0
+    local campLeveled = false
     self.camp.data = camp
     self.camp:SetShown(camp ~= nil)
     if camp then
       self.camp.text:SetText(Theme.Paint("gold", "Camp: ") .. "+" .. fmt(camp.xp) .. " XP to " .. fmtInt(camp.count) ..
         (camp.count == 1 and " creature" or " creatures"))
       local leveled = #camp.levelUps > 0
-      self.camp.levels:SetShown(leveled)
+      campLeveled = leveled
       if leveled then
         self.camp.levels:SetText(Theme.Paint("dim", "Level up: ") .. campLevelsText(camp.levelUps))
       end
-      campH = CAMP_H + (leveled and CAMP_LEVELS_H or 0)
-      self.camp:SetHeight(campH)
     end
 
     -- Contract progress and new medals.
@@ -637,7 +789,27 @@ local function create(parent)
     self.contract:SetShown(contract ~= nil)
     if contract then self.contract.icon:SetTexture(UI.Data.icon(contract.key)) end
     local medalCount = math.min(#res.medals, #self.medals)
-    self.medalsBox:SetShown(medalCount > 0)
+    local missed = res.medalsMissed or {}
+    local missedCount = math.min(#missed, #self.missed)
+    self.medalsBox:SetShown(medalCount > 0 or missedCount > 0)
+    -- Each line's height with its own text (one or two lines of it).
+    local missedHs, missedFullH = {}, 0
+    for i = 1, missedCount do
+      local line = self.missed[i]
+      line.text:SetText(missed[i].text)
+      local textH = W.TextHeight(line.text, 2)
+      line.text:SetHeight(textH)
+      missedHs[i] = math.max(MISSED_H, textH + 3)
+      missedFullH = missedFullH + missedHs[i]
+    end
+    -- The tightest layouts fold two or three of them into one line.
+    local function missedHeight(density)
+      if missedCount > 1 and density.brief then return MISSED_H end
+      return missedFullH
+    end
+    local medalLabel = self.medalsBox.label
+    medalLabel:ClearAllPoints()
+    medalLabel:SetPoint("LEFT", self.medalsBox, "TOPLEFT", 8, -(medalCount > 0 and MEDALS_H or MISSED_H) / 2)
 
     -- Recruits.
     local shown = math.min(#res.recruits, MAX_RECRUITS)
@@ -646,19 +818,50 @@ local function create(parent)
       if #res.lost > 0 then
         local names = {}
         for i = 1, #res.lost do names[i] = res.lost[i].name end
-        note = "Lost with the run: " .. table.concat(names, ", ") .. ". Recruits only join you when you win."
+        -- The names on their own line, then the sentence about them.
+        note = Theme.Paint("text", table.concat(names, ", ")) .. "\nThese recruits got away. Win to keep the ones you find."
       elseif won then
         note = "No one joined this time. Every miss raises that creature's chance by " .. UI.Data.pityStep() ..
           " for the next run."
       else
-        note = "Recruits only join you when you clear the dungeon."
+        note = "No recruits this time. The ones you find join you when you win."
       end
     end
     self.recruitNote:SetText(note)
     self.recruitHeader:SetText(#res.recruits > MAX_RECRUITS and
       ("Recruits (" .. fmtInt(#res.recruits) .. ", first " .. fmtInt(MAX_RECRUITS) .. " shown)") or "Recruits")
-    local recruitsH = HEADER_H + 2 + (shown > 0 and RECRUIT_H or W.TextHeight(self.recruitNote, 2))
+    local noteH = shown > 0 and 0 or W.TextHeight(self.recruitNote, 3)
+    if shown == 0 then self.recruitNote:SetHeight(noteH) end
+    local recruitsH = HEADER_H + 2 + (shown > 0 and RECRUIT_H or noteH)
     self.recruitsBox:SetHeight(recruitsH)
+
+    -- Supplies: what was used, what came back.
+    local sup = res.supplies or { used = {}, returned = {} }
+    local supplyH = 0
+    local hasSupplies = #sup.used + #sup.returned > 0
+    self.suppliesBox.data = hasSupplies and sup or nil
+    self.suppliesBox:SetShown(hasSupplies)
+    if hasSupplies then
+      local function names(list)
+        local parts = {}
+        for i, item in ipairs(list) do parts[i] = "|T" .. item.icon .. ":12:12|t " .. item.name end
+        return table.concat(parts, ", ")
+      end
+      local text = Theme.Paint("gold", "Supplies: ")
+      local short = text
+      if #sup.used > 0 then
+        text = text .. names(sup.used) .. Theme.Paint("dim", " used.")
+        short = short .. names(sup.used) .. Theme.Paint("dim", " used.")
+      end
+      if #sup.returned > 0 then
+        text = text .. (#sup.used > 0 and " " or "") .. names(sup.returned) ..
+          Theme.Paint("good", #sup.returned == 1 and " is back in your bag." or " are back in your bag.")
+        short = short .. (#sup.used > 0 and " " or "") .. names(sup.returned) .. Theme.Paint("good", " back.")
+      end
+      self.suppliesBox.full, self.suppliesBox.short = text, short
+      self.suppliesBox.text:SetText(text)
+      supplyH = W.TextHeight(self.suppliesBox.text, 2) + SUPPLY_PAD
+    end
 
     -- News lines.
     local news = {}
@@ -682,6 +885,7 @@ local function create(parent)
     -- is shared between the gaps (up to a point), so a short result is not crammed against the top.
     local limit = UI.CONTENT_H - BUTTONS_H - G
     local function stack(density)
+      local campH = camp and (CAMP_H + ((campLeveled and not density.terse) and CAMP_LEVELS_H or 0)) or 0
       local membersH = memberCount > 0 and (HEADER_H + memberCount * density.memberH + campH) or 0
       local sections = {
         { self.banner, BANNER_H }, { self.recap, recapH }, { self.totals, TOTALS_H },
@@ -689,8 +893,10 @@ local function create(parent)
       if memberCount > 0 then sections[#sections + 1] = { self.membersBox, membersH } end
       if contract then sections[#sections + 1] = { self.contract, CONTRACT_H } end
       sections[#sections + 1] = { self.recruitsBox, recruitsH }
-      if medalCount > 0 then sections[#sections + 1] = { self.medalsBox, MEDALS_H } end
+      local medalsH = (medalCount > 0 and MEDALS_H or 0) + missedHeight(density)
+      if medalsH > 0 then sections[#sections + 1] = { self.medalsBox, medalsH } end
       if newsCount > 0 then sections[#sections + 1] = { self.newsBox, newsCount * NEWS_H } end
+      if hasSupplies then sections[#sections + 1] = { self.suppliesBox, density.terse and (LINE + SUPPLY_PAD) or supplyH } end
       local needed = G
       for i = 1, #sections do needed = needed + sections[i][2] end
       return sections, needed + density.gap * (#sections - 1), membersH
@@ -710,6 +916,47 @@ local function create(parent)
     end
     self.camp:ClearAllPoints()
     self.camp:SetPoint("TOPLEFT", 0, -HEADER_H - memberCount * density.memberH)
+    if camp then
+      local levels = campLeveled and not density.terse
+      self.camp.levels:SetShown(levels)
+      self.camp:SetHeight(CAMP_H + (levels and CAMP_LEVELS_H or 0))
+    end
+    if hasSupplies then
+      local box = self.suppliesBox
+      box.text:SetText(density.terse and box.short or box.full)
+      local textH = density.terse and LINE or (supplyH - SUPPLY_PAD)
+      box.text:SetHeight(textH)
+      box:SetHeight(textH + SUPPLY_PAD)
+    end
+    -- Medals still to earn: a line each, or (the tightest layout) one line that names them all.
+    local folded = missedCount > 1 and density.brief and true or false
+    local missedLines = folded and 1 or missedCount
+    self.medalsBox:SetHeight(math.max(1, (medalCount > 0 and MEDALS_H or 0) + missedHeight(density)))
+    local missedY = -(medalCount > 0 and MEDALS_H or 0)
+    for i = 1, #self.missed do
+      local line = self.missed[i]
+      local on = i <= missedLines
+      line:SetShown(on)
+      if on then
+        local height = missedHs[i]
+        if folded then
+          local names = {}
+          for k = 1, missedCount do names[k] = missed[k].name end
+          line.list = missed
+          line.text:SetText("Still to earn: " .. table.concat(names, ", ") .. " (point here)")
+          line.text:SetHeight(LINE)
+          height = MISSED_H
+        else
+          line.list = { missed[i] }
+        end
+        line.won = won
+        line.icon:SetTexture(missed[i].icon)
+        line:SetHeight(height)
+        line:ClearAllPoints()
+        line:SetPoint("TOPLEFT", self.medalsBox, "TOPLEFT", MEDAL_CHIP_X, missedY)
+        missedY = missedY - height
+      end
+    end
     local room = limit - needed
     local extra = 0
     if room > 0 then extra = math.min(14, math.floor(room / (#sections - 1))) end
@@ -721,7 +968,8 @@ local function create(parent)
       y = y - height - density.gap - extra
     end
     -- For the QA harness: which layout was used, and how far it is from the buttons (negative = overlap).
-    self.layout = { compact = density.compact, gap = density.gap, room = room }
+    self.layout = { compact = density.compact, gap = density.gap, room = room, brief = density.brief and true or false,
+      terse = density.terse and true or false }
 
     ------------------------------------------------------------------ the reveal
     local t = 0
@@ -878,7 +1126,7 @@ local function create(parent)
     end
 
     -- New medals: a chip each.
-    if medalCount > 0 then
+    if medalCount > 0 or missedCount > 0 then
       local label = self.medalsBox.label
       label:SetAlpha(0)
       tl:Add(t, 0.2, function(p) label:SetAlpha(p) end)
@@ -904,6 +1152,15 @@ local function create(parent)
       end
     end
 
+    for i = 1, #self.missed do
+      local line = self.missed[i]
+      if line:IsShown() then
+        line:SetAlpha(0)
+        tl:Add(t, 0.25, function(p) line:SetAlpha(p) end)
+        t = t + 0.15
+      end
+    end
+
     for i = 1, #self.news do
       local line, n = self.news[i], news[i]
       line:SetShown(n ~= nil)
@@ -915,6 +1172,13 @@ local function create(parent)
         tl:Add(t, 0.25, function(p) line:SetAlpha(p) end)
         t = t + 0.2
       end
+    end
+
+    if hasSupplies then
+      local box = self.suppliesBox
+      box:SetAlpha(0)
+      tl:Add(t, 0.25, function(p) box:SetAlpha(p) end)
+      t = t + 0.2
     end
 
     -- The skip hint sits in the free strip above the buttons; a full screen has no such strip.

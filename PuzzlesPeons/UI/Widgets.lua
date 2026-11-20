@@ -1272,7 +1272,10 @@ end
 -- Inline message line (validation feedback)
 ---------------------------------------------------------------------------------------------------
 
--- msg:Say(text, colorKey) shows a line that fades after a few seconds; msg:Clear().
+-- msg:Say(text, colorKey) shows a line that fades after a few seconds; msg:Clear(); msg:IsSaying().
+-- msg.onChange(saying) is called when a line appears and when it has gone (a screen that lends the line
+-- another widget's place uses it to hide that widget meanwhile). msg.autoClear = true makes the line go
+-- away by itself even with animations off (when it would otherwise stay until the screen is left).
 function W.Message(parent, width)
   local f = CreateFrame("Frame", nil, parent)
   f:SetSize(width, 16)
@@ -1280,11 +1283,22 @@ function W.Message(parent, width)
   f.text:SetPoint("CENTER", 0, 0)
   f.text:SetWidth(width)
 
+  local function changed(saying)
+    if f.saying == saying then return end
+    f.saying = saying
+    if f.onChange then W.Safe(f.onChange, saying) end
+  end
+
+  function f:IsSaying()
+    return self.saying == true
+  end
+
   function f:Say(text, colorKey)
     W.StopAnimations(self)
     self.text:SetText(text or "")
     Theme.SetColor(self.text, colorKey or "bad")
     self:SetAlpha(1)
+    changed(text ~= nil and text ~= "")
     if text and text ~= "" then
       -- Unscaled by the animation setting: this is reading time, not decoration.
       local speed = W.AnimSpeed()
@@ -1293,7 +1307,16 @@ function W.Message(parent, width)
         W.Animate(self, 0.6, function(p) self:SetAlpha(1 - p) end, function()
           self.text:SetText("")
           self:SetAlpha(1)
+          changed(false)
         end, hold)
+      elseif self.autoClear then
+        -- Animations are off, so nothing fades. A line that sits in another widget's place still has to
+        -- give it back: a plain timer (W.StopAnimations, which Say and Clear call, removes it).
+        local left = 4
+        self:SetScript("OnUpdate", function(frame, elapsed)
+          left = left - (elapsed or 0)
+          if left <= 0 then frame:Clear() end
+        end)
       end
     end
   end
@@ -1302,6 +1325,7 @@ function W.Message(parent, width)
     W.StopAnimations(self)
     self.text:SetText("")
     self:SetAlpha(1)
+    changed(false)
   end
 
   return f
@@ -1945,7 +1969,9 @@ function D.contract()
 end
 
 -- The creatures a contract can target, in the core's order (rarity, then name):
--- { { key, name, need, owned, skill, skillCap, rarity, maxed, level, current } }.
+-- { { key, name, need, owned, skill, skillCap, rarity, maxed, level, current, drops } }.
+-- drops (Revision 3) = where the creature also drops, best chance first: { { dungeon, name, chance } }.
+-- An empty list means "only from a contract"; nil means this core does not say.
 function D.contractOptions()
   local Game, db = ns.Game, ns.db
   if not (Game and Game.contractOptions and db and db.profile) then return {} end
@@ -1965,10 +1991,38 @@ function D.contractOptions()
         maxed = (o.owned and skill >= cap) and true or false,
         rarity = tonumber(o.rarity) or 1, level = entry and entry.level or nil,
         current = cur ~= nil and cur.key == o.key,
+        drops = D.dropPlaces(o.drops),
       }
     end
   end
   return out
+end
+
+-- The core's { { dungeon = key, chance = p } } as { { dungeon, name, chance } }, best chance first. nil when
+-- the core gave no list; entries for dungeons this build does not know are dropped.
+function D.dropPlaces(list)
+  if type(list) ~= "table" then return nil end
+  local out = {}
+  for _, d in ipairs(list) do
+    if type(d) == "table" and type(d.dungeon) == "string" and D.dungeon(d.dungeon) then
+      out[#out + 1] = { dungeon = d.dungeon, name = D.dungeonName(d.dungeon), chance = tonumber(d.chance) or 0 }
+    end
+  end
+  table.sort(out, function(a, b)
+    if a.chance ~= b.chance then return a.chance > b.chance end
+    return a.name < b.name
+  end)
+  return out
+end
+
+-- One line for a picker card: "Also drops in Westfall (15%)", "... and 1 more", or "Only from a contract";
+-- and a colour key. nil when the core does not say where a creature drops.
+function D.dropPlacesLine(places)
+  if type(places) ~= "table" then return nil end
+  if #places == 0 then return "Only from a contract", "good" end
+  local text = "Also drops in " .. places[1].name .. " (" .. D.percent(places[1].chance) .. ")"
+  if #places > 1 then text = text .. " and " .. fmtInt(#places - 1) .. " more" end
+  return text, "dim"
 end
 
 -- What finishing a contract on this option gives: text, colour key.
@@ -2075,19 +2129,122 @@ function D.affects(leaderKey, members)
     end
   end
   if not targeted or total == 0 then return nil end
-  if hit == 0 then return "no one on this team", "warn" end
-  if hit == total then return "the whole team", "good" end
+  if hit == 0 then return "no one on this team", "warn", hit, total end
+  if hit == total then return "the whole team", "good", hit, total end
   for i = 1, #names do
     if counts[names[i]] > 1 then names[i] = names[i] .. " x" .. fmtInt(counts[names[i]]) end
   end
-  return table.concat(names, ", "), "text"
+  return table.concat(names, ", "), "text", hit, total
+end
+
+-- "Gnolls, Beasts": the kinds of creature a leader skill is written for, or nil when it has no such filter.
+-- The core's wording (Describe.leaderAffinity) when it has one; otherwise read from the skill's own family
+-- and attribute filters.
+function D.leaderAffinity(leaderKey)
+  local def = leaderKey and ns.Leaders and ns.Leaders[leaderKey]
+  if not def then return nil end
+  local Describe = ns.Describe
+  if Describe and Describe.leaderAffinity then
+    local ok, res = pcall(Describe.leaderAffinity, leaderKey)
+    if ok and type(res) == "string" then
+      if res ~= "" then return res end
+      return nil
+    elseif ok and type(res) == "table" then
+      -- The core lists plural families ("Gnolls") and bare attribute names ("Fire").
+      local attrs = {}
+      for _, info in pairs(ns.Orbs and ns.Orbs.info or {}) do
+        if type(info) == "table" and info.name then attrs[info.name] = true end
+      end
+      local listed = {}
+      for _, v in ipairs(res) do
+        if type(v) == "string" and v ~= "" then listed[#listed + 1] = attrs[v] and (v .. " creatures") or v end
+      end
+      if #listed > 0 then return table.concat(listed, ", ") end
+      return nil
+    elseif ok then
+      return nil
+    end
+  end
+  if type(def.effects) ~= "table" then return nil end
+  local conditional = ns.Skills and ns.Skills.CONDITIONAL or {}
+  local parts, seen = {}, {}
+  local function add(text)
+    if text and text ~= "" and not seen[text] then
+      seen[text] = true
+      parts[#parts + 1] = text
+    end
+  end
+  local function family(f)
+    if type(f) ~= "string" then return end
+    local name = D.familyName(f)
+    -- "Defias", "Undead" and "Dragonkin" are their own plurals.
+    if name:sub(-1) == "s" or name == "Undead" or name == "Dragonkin" then add(name) else add(name .. "s") end
+  end
+  for _, e in ipairs(def.effects) do
+    if type(e) == "table" and (e.kind == "stat" or conditional[e.kind]) then
+      family(e.family)
+      if type(e.families) == "table" then
+        for _, f in ipairs(e.families) do family(f) end
+      end
+      -- A conditional effect's own `attr` is the combo colour; its creature filter is `forAttr`.
+      local attr = e.forAttr
+      if e.kind == "stat" then attr = e.attr end
+      if type(attr) == "string" then add(D.attrName(attr) .. " creatures") end
+    end
+  end
+  if #parts > 0 then return table.concat(parts, ", ") end
+  return nil
 end
 
 -- " Affects: Tidehunter, Forager." painted for a skill line, or "" when D.affects has nothing to say.
+-- A skill that reaches no one, or one member of several (a helper that only boosts itself), also says what
+-- it is for: " Works best with: Gnolls, Beasts." The second result is then that sentence alone, for a line
+-- with no room for both (see D.skillLines); nil otherwise.
 function D.affectsSuffix(leaderKey, members)
-  local text, colorKey = D.affects(leaderKey, members)
-  if not text then return "" end
-  return " " .. Theme.Paint("dim", "Affects: ") .. Theme.Paint(colorKey, text) .. Theme.Paint("dim", ".")
+  local text, colorKey, hit, total = D.affects(leaderKey, members)
+  if not text then return "", nil end
+  local out = " " .. Theme.Paint("dim", "Affects: ") .. Theme.Paint(colorKey, text) .. Theme.Paint("dim", ".")
+  if hit <= 1 and total >= 2 then
+    local best = D.leaderAffinity(leaderKey)
+    if best then
+      local works = " " .. Theme.Paint("dim", "Works best with: ") .. Theme.Paint("goldBright", best) ..
+        Theme.Paint("dim", ".")
+      return out .. works, works
+    end
+  end
+  return out, nil
+end
+
+-- Sets the team's two skill lines (font strings) from a Game.teamPreview and sizes them to share `lines`
+-- lines: the leader's takes up to `leaderMax`, the helper's what is left. A helper line too long for its
+-- share keeps "Works best with" and drops "Affects". preview = nil clears both.
+function D.skillLines(leaderFs, helperFs, preview, lines, leaderMax)
+  local LINE = Theme.LINE
+  if not preview then
+    leaderFs:SetText("")
+    helperFs:SetText("")
+    return
+  end
+  if preview.leaderText and preview.leaderText ~= "" then
+    local suffix = D.affectsSuffix(preview.leader, preview.members)
+    leaderFs:SetText(Theme.Paint("gold", "Leader skill - ") .. preview.leaderText .. suffix)
+  else
+    leaderFs:SetText(Theme.Paint("dim", "No leader skill. Put a creature in the leader slot."))
+  end
+  local helperShort = nil
+  if preview.helperText and preview.helperText ~= "" then
+    local head = Theme.Paint("gold", "Helper skill - ") .. preview.helperText
+    local suffix, works = D.affectsSuffix(preview.helper, preview.members)
+    helperFs:SetText(head .. suffix)
+    if works then helperShort = head .. works end
+  else
+    helperFs:SetText(Theme.Paint("dim", "Helper skill - none yet. Slot 5 is the helper: its leader skill also applies."))
+  end
+  local leaderH = W.TextHeight(leaderFs, leaderMax or 3)
+  leaderFs:SetHeight(max(LINE, leaderH))
+  local room = max(1, lines - floor(leaderH / LINE + 0.5))
+  if helperShort and W.TextHeight(helperFs) > room * LINE then helperFs:SetText(helperShort) end
+  helperFs:SetHeight(W.TextHeight(helperFs, room))
 end
 
 D.HELPER_HINT = "Slot 5 is your Helper: its leader skill also applies."
@@ -2112,6 +2269,276 @@ function D.helperHintDone()
   if not p then return end
   if type(p.tutorial) ~= "table" then p.tutorial = {} end
   p.tutorial.helperHint = true
+end
+
+------------------------------------------------------------------------ supplies and goals (Revision 3)
+-- As with Revision 2: a core without these functions gives nil / empty answers and the screens hide the feature.
+
+local SUPPLY_REASONS = {
+  unknown = "That supply does not exist.",
+  badCount = "That is not an amount you can buy.",
+  gold = "Not enough gold.",
+  full = "Your bag can't hold any more of that supply.",
+  badLoadout = "That is not a list of supplies.",
+  tooMany = "You can bring only so many supplies on a run.",
+  notOwned = "You have none of that supply left in your bag. Buy one first.",
+}
+
+-- How to use a supply, for every tooltip that names one.
+D.SUPPLY_HOW = "Costs no turn. Use it from the battle screen, once."
+D.SUPPLY_BACK = "A supply you don't use comes back to your bag after the run."
+
+-- true when this core sells supplies at all.
+function D.suppliesOn()
+  local Game, db = ns.Game, ns.db
+  if not (Game and Game.buySupply and Game.setLoadout and db and db.profile) then return false end
+  return type(ns.Supplies) == "table" and next(ns.Supplies) ~= nil
+end
+
+-- How many supplies a run can bring.
+function D.loadoutMax()
+  local P = ns.Profile
+  local n = P and tonumber(P.LOADOUT_MAX) or 2
+  if n < 1 then n = 1 end
+  return math.floor(n)
+end
+
+-- "Heal 30% of max HP." for a supply key ("" when unknown).
+function D.supplyText(key)
+  local def = type(ns.Supplies) == "table" and ns.Supplies[key] or nil
+  if type(def) ~= "table" then return "" end
+  if type(def.desc) == "string" and def.desc ~= "" then return def.desc end
+  local Describe = ns.Describe
+  if Describe and Describe.supply then
+    local ok, text = pcall(Describe.supply, key)
+    if ok and type(text) == "string" then
+      -- The core's line starts with the name ("Frost Oil: Delay all enemies by 1 turn.").
+      local name = tostring(def.name or "")
+      if name ~= "" and text:sub(1, #name + 2) == name .. ": " then text = text:sub(#name + 3) end
+      return text
+    end
+  end
+  return ""
+end
+
+-- { key, name, icon, cost, text } for a supply key, or nil when this build does not know it.
+function D.supply(key)
+  local def = type(key) == "string" and type(ns.Supplies) == "table" and ns.Supplies[key] or nil
+  if type(def) ~= "table" then return nil end
+  return { key = key, name = def.name or key, icon = def.icon or Theme.Icon("supplies"),
+    cost = max(0, floor(tonumber(def.cost) or 0)), text = D.supplyText(key) }
+end
+
+-- How many of a supply the bag holds.
+function D.bagCount(key)
+  local p = D.profile()
+  local bag = p and p.bag
+  local n = type(bag) == "table" and tonumber(bag[key]) or 0
+  if not n or n < 0 then return 0 end
+  return floor(n)
+end
+
+-- The supplies picked for the next run: a dense list of known keys, at most D.loadoutMax() long.
+-- The loadout is a preference: a key can be listed while the bag holds none of it (see D.loadoutSlots).
+function D.loadout()
+  local p = D.profile()
+  local list = p and p.loadout
+  local out = {}
+  if type(list) ~= "table" then return out end
+  local cap = D.loadoutMax()
+  for i = 1, cap + 4 do
+    local key = list[i]
+    if type(key) == "string" and D.supply(key) and #out < cap then out[#out + 1] = key end
+  end
+  return out
+end
+
+-- The loadout slot by slot: { { key, name, icon, text, stocked } | false }, D.loadoutMax() entries.
+-- stocked = the bag holds one for this slot (two slots with the same key need two in the bag): the run
+-- brings only what is stocked.
+function D.loadoutSlots()
+  local list = D.loadout()
+  local used, out = {}, {}
+  for i = 1, D.loadoutMax() do
+    local key = list[i]
+    local s = key and D.supply(key) or nil
+    if s then
+      used[key] = (used[key] or 0) + 1
+      s.stocked = D.bagCount(key) >= used[key]
+      out[i] = s
+    else
+      out[i] = false
+    end
+  end
+  return out
+end
+
+-- The shop's rows in the content's order: { { key, name, icon, cost, text, count, packed, free, afford } }.
+-- count = in the bag, packed = times it is in the loadout, free = in the bag and not yet packed.
+function D.supplies()
+  local out = {}
+  if type(ns.Supplies) ~= "table" then return out end
+  local order = {}
+  if type(ns.SupplyOrder) == "table" then
+    for _, key in ipairs(ns.SupplyOrder) do
+      if type(key) == "string" and ns.Supplies[key] then order[#order + 1] = key end
+    end
+  end
+  if #order == 0 then
+    for key, def in pairs(ns.Supplies) do
+      if type(key) == "string" and type(def) == "table" then order[#order + 1] = key end
+    end
+    table.sort(order, function(a, b)
+      local ca, cb = tonumber(ns.Supplies[a].cost) or 0, tonumber(ns.Supplies[b].cost) or 0
+      if ca ~= cb then return ca < cb end
+      return a < b
+    end)
+  end
+  local packed = {}
+  for _, key in ipairs(D.loadout()) do packed[key] = (packed[key] or 0) + 1 end
+  local gold = D.gold()
+  for _, key in ipairs(order) do
+    local s = D.supply(key)
+    if s then
+      s.count = D.bagCount(key)
+      s.packed = packed[key] or 0
+      s.free = max(0, s.count - s.packed)
+      s.afford = gold >= s.cost
+      out[#out + 1] = s
+    end
+  end
+  return out
+end
+
+-- Buys one of a supply. Returns true, or false and a sentence.
+function D.buySupply(key)
+  local ok, reason = D.game("buySupply", key, 1)
+  if ok then return true end
+  return false, SUPPLY_REASONS[reason] or D.reason(reason)
+end
+
+-- Sets the loadout to `list` (keys; holes are closed up). Returns true, or false and a sentence.
+function D.setLoadout(list)
+  local dense = {}
+  for i = 1, D.loadoutMax() + 4 do
+    if type(list[i]) == "string" then dense[#dense + 1] = list[i] end
+  end
+  local ok, reason = D.game("setLoadout", dense)
+  if ok then return true end
+  return false, SUPPLY_REASONS[reason] or D.reason(reason)
+end
+
+-- Tooltip for a supply: title, body. `s` is a D.supply / D.supplies / D.loadoutSlots entry.
+function D.supplyTooltip(s, extra)
+  local body = {}
+  if s.text and s.text ~= "" then body[#body + 1] = s.text end
+  body[#body + 1] = { D.SUPPLY_HOW, "goldBright" }
+  body[#body + 1] = { D.SUPPLY_BACK, "dim" }
+  if s.cost and s.cost > 0 then
+    body[#body + 1] = { "Costs " .. ns.Util.fmtThousands(s.cost) .. " gold. In your bag: " .. fmtInt(D.bagCount(s.key)) .. ".", "gold" }
+  end
+  if extra then
+    body[#body + 1] = " "
+    body[#body + 1] = extra
+  end
+  return s.name, body
+end
+
+-- "Bringing: Frost Oil, Swiftness Potion." for the Start button's tooltip (only what the bag really holds),
+-- and a colour key. nil when this core has no supplies.
+function D.loadoutLine()
+  if not D.suppliesOn() then return nil end
+  local names, missing = {}, 0
+  for _, s in ipairs(D.loadoutSlots()) do
+    if s and s.stocked then names[#names + 1] = s.name elseif s then missing = missing + 1 end
+  end
+  if #names == 0 then
+    if missing > 0 then return "Bringing no supplies: the ones you picked have run out.", "warn" end
+    return "Bringing no supplies. The Supplies button sells potions for the fight.", "dim"
+  end
+  return "Bringing: " .. table.concat(names, ", ") .. ".", "good"
+end
+
+-- The one thing to do next, from the core: { kind, text, target, key, medal, unlocks, contract, gold }, or
+-- nil (no such core, nothing to say, or a kind this build does not know). kind "none" still carries a
+-- line (the collection count) once every other goal is met.
+local GOAL_KINDS = { evolve = true, gold = true, dungeon = true, medal = true, contract = true, none = true }
+function D.nextGoal()
+  local Game, db = ns.Game, ns.db
+  if not (Game and Game.nextGoal and db and db.profile) then return nil end
+  local ok, g = pcall(Game.nextGoal, db)
+  if not ok or type(g) ~= "table" or not GOAL_KINDS[g.kind] then return nil end
+  if type(g.text) ~= "string" or g.text == "" then return nil end
+  return { kind = g.kind, text = g.text, target = g.target, key = g.key, medal = g.medal, unlocks = g.unlocks,
+    contract = g.contract, gold = tonumber(g.gold) }
+end
+
+-- The first creature that can evolve right now (team first, then the collection in its display order):
+-- uid, name. nil when there is none.
+function D.evolveReady()
+  local p = D.profile()
+  if not p or type(p.collection) ~= "table" or not (ns.Progression and ns.Progression.canEvolve) then return nil end
+  local seen = {}
+  local function ready(entry)
+    if not entry or seen[entry.uid] then return false end
+    seen[entry.uid] = true
+    local def = D.def(entry.key)
+    if not (def and def.evolvesTo) then return false end
+    local ok, can = pcall(ns.Progression.canEvolve, p, entry)
+    return ok and can and true or false
+  end
+  local team = D.team()
+  for slot = 1, D.teamSize() do
+    local entry = D.entry(team[slot])
+    if ready(entry) then return entry.uid, D.name(entry.key) end
+  end
+  for _, entry in ipairs(D.collection()) do
+    if ready(entry) then return entry.uid, D.name(entry.key) end
+  end
+  return nil
+end
+
+-- A medal's goal without its small print: "Win in 10 turns or fewer", "No Fire creatures".
+-- brief = also cut at the first colon ("No healers").
+function D.medalGoal(desc, brief)
+  local text = tostring(desc or ""):gsub("%s*%b()", "")
+  if brief then text = text:gsub("%s*:.*$", "") end
+  return text
+end
+
+-- One line for a medal this run did not earn: "Swift: 10 turns or fewer (you took 13)",
+-- "Restricted: No Fire creatures (you brought Geomancer)". `m` is a D.result().medalsMissed entry.
+-- won = false (the run was lost): the goal as something still to do, "Swift: win in 10 turns or fewer",
+-- "Restricted: No Fire creatures (your team qualifies)"; a lost run's turn count is not a time to beat.
+function D.medalMissedText(m, won)
+  local text = m.name .. ": "
+  if m.id == "swift" and type(m.need) == "number" then
+    if won == false then return text .. "win in " .. fmtInt(m.need) .. " turns or fewer" end
+    text = text .. fmtInt(m.need) .. " turns or fewer"
+    if type(m.got) == "number" then text = text .. " (you took " .. fmtInt(m.got) .. ")" end
+    return text
+  end
+  -- With a note after it the rule is given in brief ("No healers"); its tooltip has it in full.
+  local noted = type(m.got) == "table" and (#m.got > 0 or (won == false and m.id == "restricted"))
+  text = text .. D.medalGoal(m.desc, noted)
+  if won == false and m.id == "restricted" and type(m.got) == "table" and #m.got == 0 then
+    return text .. " (your team qualifies)"
+  end
+  if type(m.got) == "table" and #m.got > 0 then
+    local names, counts = {}, {}
+    for _, name in ipairs(m.got) do
+      if type(name) == "string" then
+        if not counts[name] then names[#names + 1] = name end
+        counts[name] = (counts[name] or 0) + 1
+      end
+    end
+    local shown = {}
+    for i = 1, min(2, #names) do shown[i] = names[i] end
+    local list = table.concat(shown, ", ")
+    if #names > 2 then list = list .. " and " .. fmtInt(#names - 2) .. " more" end
+    if list ~= "" then text = text .. " (you brought " .. list .. ")" end
+  end
+  return text
 end
 
 ------------------------------------------------------------------------ starters
@@ -2206,7 +2633,29 @@ function D.result()
       key = type(hit.key) == "string" and hit.key or nil, hits = tonumber(hit.hits),
     }
   end
+  -- Revision 3: why the team fell ("comboShield" | "absorb" | "bigHit" | "poison" | "attrition"; defeats
+  -- only) and the core's detail for it: { enemy, key, turns, combos, attr, text, amount, pct, ticks }.
+  if outcome == "defeat" and type(rc.cause) == "string" then
+    recap.cause = rc.cause
+    local ci = type(rc.causeInfo) == "table" and rc.causeInfo or {}
+    recap.causeInfo = {
+      enemy = type(ci.enemy) == "string" and ci.enemy or nil, key = type(ci.key) == "string" and ci.key or nil,
+      turns = tonumber(ci.turns), combos = tonumber(ci.combos),
+      attr = type(ci.attr) == "string" and ci.attr or nil, text = type(ci.text) == "string" and ci.text or nil,
+      amount = tonumber(ci.amount), pct = tonumber(ci.pct), ticks = tonumber(ci.ticks),
+    }
+  end
   out.recap = recap
+
+  -- Revision 3: the supplies the run brought: { used = { {key, name, icon} }, returned = { ... } }.
+  out.supplies = { used = {}, returned = {} }
+  local sup = type(r.supplies) == "table" and r.supplies or {}
+  for _, which in ipairs({ "used", "returned" }) do
+    for _, key in ipairs(type(sup[which]) == "table" and sup[which] or {}) do
+      local s = D.supply(key)
+      if s then out.supplies[which][#out.supplies[which] + 1] = s end
+    end
+  end
 
   local leveled = {}
   for _, lu in ipairs(type(r.levelUps) == "table" and r.levelUps or {}) do
@@ -2267,6 +2716,34 @@ function D.result()
         id = m.id, name = m.name or tostring(m.id), gold = tonumber(m.gold) or 0, icon = D.medalIcon(m.id),
         desc = Describe and Describe.medalDesc and Describe.medalDesc(m.dungeon or r.dungeon, m.id) or "",
       }
+    end
+  end
+
+  -- Revision 3: the dungeon's medals still to earn, with what each needs and what this run did:
+  -- { id, name, desc, need, got, icon, text }. After a win, the ones the run missed. After a defeat,
+  -- every one but Cleared (which only says "win"), worded as goals for the next try. An abandoned run
+  -- lists none.
+  out.medalsMissed = {}
+  if outcome == "victory" or outcome == "defeat" then
+    local won = outcome == "victory"
+    for _, m in ipairs(type(r.medalsMissed) == "table" and r.medalsMissed or {}) do
+      local listed = type(m) == "table" and type(m.id) == "string"
+      if listed and won then listed = not m.met end
+      if listed and not won then listed = m.id ~= "cleared" end
+      if listed then
+        local Describe = ns.Describe
+        local item = {
+          id = m.id, name = type(m.name) == "string" and m.name or m.id,
+          desc = type(m.desc) == "string" and m.desc or
+            (Describe and Describe.medalDesc and Describe.medalDesc(r.dungeon, m.id) or ""),
+          need = m.need, got = m.got, icon = D.medalIcon(m.id), earned = false,
+        }
+        local def = D.dungeon(r.dungeon)
+        local spec = def and type(def.medals) == "table" and def.medals[m.id] or nil
+        item.gold = type(spec) == "table" and tonumber(spec.gold) or 0
+        item.text = D.medalMissedText(item, won)
+        out.medalsMissed[#out.medalsMissed + 1] = item
+      end
     end
   end
 
