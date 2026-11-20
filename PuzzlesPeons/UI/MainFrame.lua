@@ -277,7 +277,7 @@ local menuButton = W.Button(titleBar, {
   text = "Menu", width = 54, height = 22, style = "quiet", font = "small", sound = "tab",
   tooltip = "Menu", tooltipBody = {
     "Dungeons, team and settings.",
-    { "Your run stays exactly as it is. \"Continue run\" brings you back.", "dim" },
+    { "Your run stays as it is. \"Continue run\" brings you back.", "dim" },
   },
   onClick = function() UI.Show("home") end,
 })

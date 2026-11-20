@@ -309,14 +309,14 @@ local function updateDetail(f, animateXp)
     tip[#tip + 1] = { "You have " .. fmt(D.gold()) .. " gold.", "dim" }
     d.train:SetTip("Train", tip)
     d.train:SetOn(train.can, train.reason)
-    d.trainLine:SetText(Theme.Paint("gold", "Train - ") .. Theme.Paint(train.can and "text" or "bad", fmt(train.cost) .. " gold") ..
+    d.trainLine:SetText(Theme.Paint("gold", "Train: ") .. Theme.Paint(train.can and "text" or "bad", fmt(train.cost) .. " gold") ..
       -- One line, no wrap: with the catch-up note the levels are left to the button's tooltip.
       (train.catchUp and (Theme.Paint("good", " (catch-up price)") .. "  for  " .. gains) or ("  for  " .. result)))
   else
     d.train:SetLabel("Train")
     d.train:SetTip("Train", "Gain one level right away for gold.")
     d.train:SetOn(false, train and train.reason or D.reason("noCore"))
-    d.trainLine:SetText(Theme.Paint("gold", "Train - ") .. Theme.Paint("dim", "already at maximum level."))
+    d.trainLine:SetText(Theme.Paint("gold", "Train: ") .. Theme.Paint("dim", "already at maximum level."))
   end
 
   -- Evolution: the core's requirement line.
@@ -326,7 +326,10 @@ local function updateDetail(f, animateXp)
     d.evolve:SetOn(evo.can, evo.reason)
     d.evolve:SetStyle(evo.can and "primary" or "default")
     local needs = (evo.needs or "") .. (evo.needsGold and (" + " .. evo.needsGold) or "")
-    d.evolveLine:SetText(Theme.Paint("gold", "Evolve - ") .. Theme.Paint(evo.can and "good" or "text", needs) ..
+    -- The core's line starts "Needs: "; the label takes that word over so the line has one colon.
+    local rest, cut = needs:gsub("^Needs: ", "")
+    d.evolveLine:SetText(Theme.Paint("gold", cut > 0 and "Evolve needs: " or "Evolve: ") ..
+      Theme.Paint(evo.can and "good" or "text", rest) ..
       (evo.can and Theme.Paint("good", "  (ready)") or ""))
   else
     local P = ns.Progression

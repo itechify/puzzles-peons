@@ -341,10 +341,10 @@ function Describe.creature(key, level, skill)
   local c = ns.Creatures[key]
   if not c then return {} end
   local lines = { c.name, Describe.creatureLine(key), Describe.statLine(key, level or 1) }
-  lines[#lines + 1] = "Active - " .. Describe.active(c.active, { skill = skill })
+  lines[#lines + 1] = "Active skill " .. Describe.active(c.active, { skill = skill })
   local sl = Describe.skillLevel(key, skill)
   if sl then lines[#lines + 1] = sl end
-  lines[#lines + 1] = "Leader - " .. Describe.leader(c.leader)
+  lines[#lines + 1] = "Leader skill " .. Describe.leader(c.leader)
   local evo, evoGold = Describe.evolveNeeds(key)
   if evo then
     local to = ns.Creatures[c.evolvesTo]

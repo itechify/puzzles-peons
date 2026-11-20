@@ -187,14 +187,14 @@ local function causeTip(res)
       text = "Poison took " .. fmt(info.amount) .. " HP"
       if info.ticks and info.ticks > 1 then text = text .. " over " .. fmtInt(info.ticks) .. " turns" end
     end
-    text = text .. ". It bites every turn until it wears off, so match Heal orbs early instead of waiting."
+    text = text .. ". It bites every turn until it wears off, so match Heal orbs early."
     local draught = supplyFor("cleanse")
     local extra = levelNote(res)
     if draught then text = text .. " A " .. draught .. " cures it on the spot."
     elseif extra then text = text .. " " .. extra end
     return text
   elseif cause == "attrition" then
-    local text = "No single hit did it: your HP ran down over the fight. Match Heal orbs before you drop " ..
+    local text = "Your HP ran down over the whole fight. Match Heal orbs before you drop " ..
       "below half, and take out the enemy with the lowest countdown first."
     local extra = levelNote(res)
     local potion = supplyFor("healPct")

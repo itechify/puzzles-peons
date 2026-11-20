@@ -156,7 +156,7 @@ local function rewardLines(def, key)
     for i = 1, #medals do
       local m = medals[i]
       local pay = m.gold > 0 and (", +" .. fmt(m.gold) .. " gold") or ""
-      lines[#lines + 1] = { (m.earned and "Earned: " or "To earn: ") .. m.name .. " - " .. D.medalGoal(m.desc) ..
+      lines[#lines + 1] = { (m.earned and "Earned: " or "To earn: ") .. m.name .. ". " .. D.medalGoal(m.desc) ..
         (m.earned and "" or pay) .. ".", m.earned and "good" or "text" }
     end
   end
@@ -444,7 +444,7 @@ local function contractTip(state)
   elseif state == "active" then
     lines[#lines + 1] = { "Changing the target loses the progress made on this one.", "dim" }
   else
-    lines[#lines + 1] = { "You have no contract: every victory without one is progress lost.", "goldBright" }
+    lines[#lines + 1] = { "You have no contract, so your victories add no progress.", "goldBright" }
   end
   return lines
 end
@@ -1216,7 +1216,7 @@ local function create(parent)
   -- Continue banner: only while a run is in progress.
   f.continue = W.Button(f, {
     text = "Continue run", width = INNER, height = BANNER_H, style = "primary",
-    tooltip = "Continue run", tooltipBody = "Back to the battle, exactly where you left it.",
+    tooltip = "Continue run", tooltipBody = "Back to the battle where you left it.",
     onClick = function() UI.Show("battle") end,
   })
 

@@ -2661,10 +2661,10 @@ function Battle._cardTooltip(owner, slotIdx)
     lines[#lines + 1] = D.creatureLine(m.key)
     lines[#lines + 1] = "Lv " .. fmtInt(m.level or 1) .. "  HP " .. fmtInt(m.hp or 0) .. "  ATK " .. fmtInt(m.atk or 0) .. "  RCV " .. fmtInt(m.rcv or 0)
     if m.active then
-      lines[#lines + 1] = { "Active - " .. D.active(m.active, { skill = m.skill, member = m }), "gold" }
+      lines[#lines + 1] = { "Active skill " .. D.active(m.active, { skill = m.skill, member = m }), "gold" }
     end
-    if slotIdx == 1 and m.leader then lines[#lines + 1] = { "Leader - " .. D.leader(m.leader), "good" } end
-    if m.helper and m.leader then lines[#lines + 1] = { "Helper - " .. D.leader(m.leader), "good" } end
+    if slotIdx == 1 and m.leader then lines[#lines + 1] = { "Leader · " .. D.leader(m.leader), "good" } end
+    if m.helper and m.leader then lines[#lines + 1] = { "Helper · " .. D.leader(m.leader), "good" } end
   end
   if (m.bound or 0) > 0 then
     lines[#lines + 1] = { "Bound for " .. fmtInt(m.bound) .. " more turn(s): no attacks, no skill.", "bad" }

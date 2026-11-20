@@ -2227,18 +2227,18 @@ function D.skillLines(leaderFs, helperFs, preview, lines, leaderMax)
   end
   if preview.leaderText and preview.leaderText ~= "" then
     local suffix = D.affectsSuffix(preview.leader, preview.members)
-    leaderFs:SetText(Theme.Paint("gold", "Leader skill - ") .. preview.leaderText .. suffix)
+    leaderFs:SetText(Theme.Paint("gold", "Leader · ") .. preview.leaderText .. suffix)
   else
     leaderFs:SetText(Theme.Paint("dim", "No leader skill. Put a creature in the leader slot."))
   end
   local helperShort = nil
   if preview.helperText and preview.helperText ~= "" then
-    local head = Theme.Paint("gold", "Helper skill - ") .. preview.helperText
+    local head = Theme.Paint("gold", "Helper · ") .. preview.helperText
     local suffix, works = D.affectsSuffix(preview.helper, preview.members)
     helperFs:SetText(head .. suffix)
     if works then helperShort = head .. works end
   else
-    helperFs:SetText(Theme.Paint("dim", "Helper skill - none yet. Slot 5 is the helper: its leader skill also applies."))
+    helperFs:SetText(Theme.Paint("dim", "No helper skill yet. Slot 5 is the helper: its leader skill also applies."))
   end
   local leaderH = W.TextHeight(leaderFs, leaderMax or 3)
   leaderFs:SetHeight(max(LINE, leaderH))

@@ -942,7 +942,7 @@ function View:_updateTimer()
     elseif self.timerCompact then
       t.text:SetText(string.format("%.1fs", total))
     else
-      t.text:SetText(string.format("%.1fs  -  the timer starts on your first move", total))
+      t.text:SetText(string.format("%.1fs (starts on your first move)", total))
     end
   end
 end

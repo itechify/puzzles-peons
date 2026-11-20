@@ -146,7 +146,7 @@ local function createReveal(screen)
     local D = UI.Data
     local leaderDef = D.def(squad.leader)
     local leader = leaderDef and D.leader(leaderDef.leader)
-    self.leader:SetText(leader and (Theme.Paint("gold", "Leader skill - " .. leader.name .. ": ") .. leader.text) or "")
+    self.leader:SetText(leader and (Theme.Paint("gold", "Leader · " .. leader.name .. ": ") .. leader.text) or "")
     self.hint:SetText("The first one leads the team: its leader skill rewards the matches it asks for. " ..
       "A fifth recruit goes in the helper slot. " .. D.HELPER_TIP .. ".")
     self.leader:SetAlpha(0)
@@ -208,7 +208,7 @@ local function create(parent)
 
   f.title = W.Text(f, "header", "Choose your squad", "gold")
   f.title:SetPoint("TOP", 0, -G)
-  f.sub = W.Text(f, "small", "Three crews, three ways to play. This choice is for keeps.", "dim")
+  f.sub = W.Text(f, "small", "Each crew plays differently. You keep the one you pick.", "dim")
   f.sub:SetPoint("TOP", f.title, "BOTTOM", 0, -3)
 
   f.cards = {}

@@ -2,7 +2,7 @@
 
 # Puzzles & Peons
 
-A Puzzle & Dragons–style orb puzzle RPG that runs inside the **WoW Forever** client. Collect murlocs, kobolds,
+A Puzzle & Dragons-style orb puzzle RPG that runs inside the WoW Forever client. Collect murlocs, kobolds,
 gnolls, elementals, Defias and dragons, build a team, and fight through miniature dungeons by dragging one orb
 through the board. Every orb it passes swaps along the way, and matches, cascades and combos power your creatures' attacks.
 
@@ -23,7 +23,7 @@ tools/install.sh "/c/Program Files (x86)/World of Warcraft/_forever_/Interface/A
 Then **restart the client** (a brand-new addon folder may not appear after `/reload`), and type `/pp`.
 
 To update, run the same command again. Your progress lives in `WTF\Account\<account>\SavedVariables\PuzzlesPeons.lua`
-and is migrated forward, never wiped.
+and carries over to the new version.
 
 ## Play
 

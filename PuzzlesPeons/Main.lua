@@ -56,10 +56,10 @@ end
 
 local function printHelp()
   say(NAME .. " commands:")
-  say("  |cffffd100/pp|r or |cffffd100/peons|r - open or close the window")
-  say("  |cffffd100/pp reset window|r - put the window back in the middle at its default size")
-  say("  |cffffd100/pp check|r - test this client (art, models, APIs) and save a report; |cffffd100/pp check sound|r also tests sounds")
-  say("  |cffffd100/pp help|r - this list")
+  say("  |cffffd100/pp|r or |cffffd100/peons|r: open or close the window")
+  say("  |cffffd100/pp reset window|r: put the window back in the middle at its default size")
+  say("  |cffffd100/pp check|r: test this client (art, models, APIs) and save a report; |cffffd100/pp check sound|r also tests sounds")
+  say("  |cffffd100/pp help|r: this list")
   say("  Esc closes the window. A run in progress is always saved.")
 end
 
@@ -158,9 +158,9 @@ function handlers.PLAYER_REGEN_DISABLED()
   if not combatHintSaid then
     combatHintSaid = true
     if setting("reopenAfterCombat") == true then
-      say(NAME .. " hidden for combat - your run is saved. It reopens when the fight ends.")
+      say(NAME .. " hidden for combat. Your run is saved, and it reopens when the fight ends.")
     else
-      say(NAME .. " hidden for combat - your run is saved. /pp to return.")
+      say(NAME .. " hidden for combat. Your run is saved. /pp brings it back.")
     end
   end
 end

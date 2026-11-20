@@ -926,13 +926,13 @@ scenario('contracts', 'Revision 2 UI on the real core: contract panel locked -> 
   const helper = qa.lua1('return PuzzlesPeonsDB.profile.teams[1][5]');
   qa.lua1('PuzzlesPeonsDB.profile.tutorial.helperHint = nil; PuzzlesPeonsDB.profile.teams[1][5] = nil; return 1');
   qa.clickText('Team'); qa.advance(200);
-  qa.check(qa.exact(HINT).length === 1 && qa.containing('Helper skill - ').length === 0, 'hint up again with slot 5 empty: it stands in for the helper line');
+  qa.check(qa.exact(HINT).length === 1 && qa.containing('Helper · ').length === 0 && qa.containing('No helper skill yet').length === 0, 'hint up again with slot 5 empty: it stands in for the helper line');
   qa.clickRegion(`${TEAMS}.slots[5]`, 'team slot 5');
   const hcell = qa.lua1(`for i, c in ipairs(${TEAMS}.grid.cells) do if c:IsVisible() and c.info and c.info.uid == ${helper} then return i end end return nil`);
   qa.clickRegion(`${TEAMS}.grid.cells[${hcell}]`, 'the helper-to-be');
   qa.check(qa.lua1('return PuzzlesPeonsDB.profile.teams[1][5]') === helper, 'slot 5 filled through the Team screen');
   qa.check(qa.lua1('return PuzzlesPeonsDB.profile.tutorial.helperHint') === true && qa.exact(HINT).length === 0, 'filling slot 5 with the hint up dismisses it');
-  qa.check(qa.containing('Helper skill - ').length === 1, 'the helper skill line is back in its place');
+  qa.check(qa.containing('Helper · ').length === 1, 'the helper skill line is back in its place');
 
   // --- Catch-up training: a level 1 creature next to level 15s trains at the catch-up price; the button's
   // price is what the click takes.
@@ -950,10 +950,10 @@ scenario('contracts', 'Revision 2 UI on the real core: contract panel locked -> 
   // A level 15 creature pays the normal price, with no catch-up note.
   // (The team's creatures, by slot: the starter's own level 1 copies are still in the collection.)
   qa.lua1(`${TEAMS}:Select(PuzzlesPeonsDB.profile.teams[1][2]); return 1`);
-  qa.check(qa.containing('Train - ').length === 1 && qa.containing('(catch-up price)').length === 0, 'no catch-up note at the top level');
+  qa.check(qa.containing('Train: ').length === 1 && qa.containing('(catch-up price)').length === 0, 'no catch-up note at the top level');
   // Evolution asks for level 12 now.
   qa.lua1(`${TEAMS}:Select(PuzzlesPeonsDB.profile.teams[1][1]); return 1`);
-  qa.check(qa.containing('Needs: level 12').length === 1, 'the Evolve line says level 12');
+  qa.check(qa.containing('Evolve needs: level 12').length === 1, 'the Evolve line says level 12');
   qa.check(/Level 12 \(now 15\)/.test(qa.tipOf(`${TEAMS}.detail.evolve`)), `the Evolve tooltip checks level 12 (${qa.tip()})`);
   qa.unhover();
   qa.reload(cov);
@@ -1040,7 +1040,7 @@ scenario('norev2', 'a core WITHOUT Revision 2 (functions removed in memory): con
   const label = qa.lua1(`return ${TEAMS}.detail.train.label:GetText()`);
   qa.check(label === `Train ${qa.lua1('return (PP_NS.Progression.trainCost(12))')}`, `Train shows the plain price (${label})`);
   qa.check(qa.containing('(catch-up price)').length === 0, 'no catch-up note');
-  qa.check(qa.containing('Evolve - Needs: level 12').length === 1, 'the Evolve line is still the core\'s text');
+  qa.check(qa.containing('Evolve needs: level 12').length === 1, 'the Evolve line is still the core\'s text');
   qa.check(/Level 12 \(now 12\)/.test(qa.tipOf(`${TEAMS}.detail.evolve`)), `the Evolve tooltip still checks level 12 (${qa.tip()})`);
   const g0 = qa.lua1('return PuzzlesPeonsDB.profile.gold');
   qa.clickRegion(`${TEAMS}.detail.train`, 'Train');
@@ -1589,7 +1589,7 @@ scenario('supplies', 'Revision 3 shell on the real core: Supplies shop (buy, bri
     ['absorb', '{ enemy = "Gilnid", key = "gilnid", attr = "fire", turns = 2, amount = 640 }', /Gilnid absorbs Fire damage: your Fire hits healed it for 640\. While "Absorbs Fire" shows/],
     ['bigHit', '{ enemy = "Foe Reaper 4000", key = "foe_reaper", text = "Harvest", amount = 900, pct = 0.45 }', /Foe Reaper 4000's Harvest took 45% of your HP in one go\. Its countdown says when it lands/],
     ['poison', '{ amount = 420, ticks = 4 }', /Poison took 420 HP over 4 turns\. It bites every turn/],
-    ['attrition', '{}', /No single hit did it: your HP ran down over the fight\. Match Heal orbs/],
+    ['attrition', '{}', /Your HP ran down over the whole fight\. Match Heal orbs/],
   ];
   qa.lua1('PP_PROBE.setLevels(14); return 1');
   for (const [cause, info, want] of CAUSES) {
