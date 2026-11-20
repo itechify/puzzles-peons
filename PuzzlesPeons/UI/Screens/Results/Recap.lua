@@ -133,7 +133,7 @@ local function causeTip(res)
     local what = "One enemy attack"
     if enemy and info.text then what = enemy .. "'s " .. info.text elseif enemy then what = enemy .. "'s attack" end
     local text = what .. " took " .. (info.pct and percent(info.pct) or "most") .. " of your HP in one go. " ..
-      "Its countdown says when it lands: be near full HP by then"
+      "Its countdown says when it lands. Be near full HP by then"
     -- Name the shield the team really owns ("Thick Hide"), else the general advice.
     local shield = UI.Data.teamShield()
     if shield then

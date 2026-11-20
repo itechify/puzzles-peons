@@ -141,7 +141,7 @@ ns.Enemies = {
   shadowfang_moonwalker = { name = "Shadowfang Moonwalker", attr = "shadow", hp = 3450, atk = 535, def = 20, cd = 2,
     pattern = { "claw", "bite", "maul" }, recruit = "shadowfang_moonwalker", dropRate = 0.15,
     asset = "shadowfang_moonwalker", icon = I .. "Ability_Worgen_DarkFlight",
-    flavor = "Once a Gilnean guard. Now a very loyal, very hairy one." },
+    flavor = "Once a Gilnean guard, now a very loyal, very hairy one." },
   shadowfang_darksoul = { name = "Shadowfang Darksoul", attr = "shadow", hp = 3040, atk = 495, def = 15, cd = 2,
     pattern = { "shadow_bolt", "curse_of_the_worgen", "shadow_bolt" }, recruit = "shadowfang_darksoul", dropRate = 0.12,
     asset = "shadowfang_darksoul", icon = I .. "Spell_Shadow_ShadowMend",

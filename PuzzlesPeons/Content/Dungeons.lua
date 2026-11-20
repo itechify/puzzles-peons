@@ -124,7 +124,7 @@ ns.Dungeons = {
     art = { background = "westfall", icon = I .. "INV_Misc_Gear_01" },
     heroic = {
       modifier = { key = "scorched", name = "Scorched Fields", heal = 0.5,
-        text = "Heal orbs fall half as often. Spend the ones you get well." },
+        text = "Heal orbs fall half as often. Don't waste any." },
       recommended = 12,
       hpMult = 4, atkMult = 1.35, rewardMult = 1.5, contractGain = 2, bossDrop = 0.5,
       medal = { gold = 300 },
