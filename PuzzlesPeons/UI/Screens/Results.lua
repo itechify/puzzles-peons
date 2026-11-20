@@ -44,7 +44,7 @@ local DENSITY = {
 }
 local MAX_RECRUITS = 6
 local RECRUIT_W, RECRUIT_CARD = 62, 46
-local RECRUIT_H = RECRUIT_CARD + 4 + LINE * 2
+local RECRUIT_H = RECRUIT_CARD + 4 + LINE * 3   -- icon, a name of up to two lines, one tag line
 local NEWS_H = 18
 local BUTTONS_H = 38 + G + 4        -- the buttons and the margin under them
 local RECAP_PAD = 8
@@ -126,6 +126,26 @@ local function supplyFor(kind)
   return nil
 end
 
+-- The name of a heal supply the run packed and never used (rewards.supplies.returned) when the hit that
+-- finished the team was small enough for it to have kept the team standing, else nil. The core does not
+-- record the team's HP before the hit (an optional `hpBefore` on the last hit is used when it does): without
+-- it, the heal has to cover the whole hit.
+local function savingPotion(res)
+  local hit = res.recap.lastHit
+  local maxHp = res.maxHp or 0
+  if not (hit and hit.amount > 0 and maxHp > 0 and res.supplies and ns.Supplies) then return nil end
+  for _, s in ipairs(res.supplies.returned) do
+    local def = ns.Supplies[s.key]
+    for _, e in ipairs(def and type(def.effects) == "table" and def.effects or {}) do
+      if type(e) == "table" and e.kind == "healPct" then
+        local heal = (tonumber(e.pct) or 0) * maxHp
+        if (hit.hpBefore or 0) + heal > hit.amount then return s.name end
+      end
+    end
+  end
+  return nil
+end
+
 -- "Your team is level 5 and Westfall recommends 7: ..." when the team is clearly under level, else nil.
 local function levelNote(res)
   local D = UI.Data
@@ -175,7 +195,14 @@ local function causeTip(res)
     local what = "One enemy attack"
     if enemy and info.text then what = enemy .. "'s " .. info.text elseif enemy then what = enemy .. "'s attack" end
     local text = what .. " took " .. (info.pct and percent(info.pct) or "most") .. " of your HP in one go. " ..
-      "Its countdown says when it lands: be near full HP by then, or use a shield skill."
+      "Its countdown says when it lands: be near full HP by then"
+    -- Name the shield the team really owns ("Thick Hide"), else the general advice.
+    local shield = UI.Data.teamShield()
+    if shield then
+      text = text .. ", or press " .. shield.skill .. " first: it " .. shield.text .. "."
+    else
+      text = text .. ", or use a shield skill."
+    end
     local extra = levelNote(res)
     local oil = supplyFor("delay")
     if extra then text = text .. " " .. extra
@@ -199,15 +226,24 @@ local function causeTip(res)
     local extra = levelNote(res)
     local potion = supplyFor("healPct")
     if extra then text = text .. " " .. extra
-    elseif potion then text = text .. " A " .. potion .. " covers one bad turn." end
+    elseif potion and not savingPotion(res) then text = text .. " A " .. potion .. " covers one bad turn." end
     return text
   end
   return nil
 end
 
 -- One line of advice after a defeat, from what the result says about it. nil for other outcomes.
+local tipBody
 local function tipText(res)
   if res.outcome ~= "defeat" then return nil end
+  local tip = tipBody(res)
+  -- A packed heal that was never used and would have covered the last hit: say so (poison is no single hit).
+  local saver = res.recap.cause ~= "poison" and savingPotion(res) or nil
+  if saver then tip = tip .. " Your unused " .. saver .. " would have kept you standing." end
+  return tip
+end
+
+function tipBody(res)
   local D = UI.Data
   -- The core's own verdict on why the team fell comes first (Revision 3).
   if res.recap.cause then
@@ -357,10 +393,16 @@ local function createRecruit(parent)
   r:SetSize(RECRUIT_W, RECRUIT_H)
   r.card = W.CreatureCard(r, RECRUIT_CARD)
   r.card:SetPoint("CENTER", r, "TOP", 0, -RECRUIT_CARD / 2)
-  -- Two lines: "Skill Lv 2:" over "cd 5->3", "Max skill:" over "+100 gold".
-  r.tag = W.TextBlock(r, "small", RECRUIT_W + 4, LINE * 2, "good")
-  r.tag:SetPoint("TOP", r, "TOP", 0, -RECRUIT_CARD - 4)
+  -- The creature's name under the icon (two lines at most), coloured by rarity, then one short tag line:
+  -- "New recruit", "Skill Lv 2", "+100 gold", "Contract". The tooltip has the core's full wording.
+  r.name = W.TextBlock(r, "small", RECRUIT_W + 2, LINE * 2, "text")
+  r.name:SetPoint("TOP", r, "TOP", 0, -RECRUIT_CARD - 3)
+  r.name:SetJustifyH("CENTER")
+  r.tag = W.Text(r, "small", nil, "good")
+  r.tag:SetPoint("TOP", r, "TOP", 0, -RECRUIT_CARD - 4 - LINE * 2)
+  r.tag:SetWidth(RECRUIT_W + 4)
   r.tag:SetJustifyH("CENTER")
+  if r.tag.SetWordWrap then r.tag:SetWordWrap(false) end
   return r
 end
 
@@ -1084,33 +1126,41 @@ local function create(parent)
       r:SetShown(rec ~= nil)
       if rec then
         r.card:SetCreature({ key = rec.key, level = rec.level, skill = rec.skill })
-        -- The core's wording, broken after the colon so it fits under the tile.
-        r.tag:SetText((rec.text:gsub(": ", ":\n", 1)))
+        -- Name first (rarity colour: 3-star and boss creatures stand out), then one short tag.
+        local def = UI.Data.def(rec.key)
+        local rarity = def and def.rarity or 1
+        r.name:SetText(rec.name)
+        Theme.SetColor(r.name, Theme.rarity[rarity] or "text")
+        local detail = "Added to your collection."
+        if rec.gold then
+          r.tag:SetText("+" .. fmt(rec.gold) .. " gold")
+        elseif rec.duplicate then
+          r.tag:SetText("Skill Lv " .. fmtInt(rec.skill))
+        elseif rec.contract then
+          r.tag:SetText("Contract")
+        else
+          r.tag:SetText("New recruit")
+        end
         -- The contract's creature is outlined: it did not drop, it was earned.
         r.card:SetSelected(rec.contract == true)
         if rec.contract then
-          local what = "New recruit"
-          local tip = "Your contract is complete: it joined your collection."
-          if rec.duplicate and rec.gold then
-            what = "+" .. fmt(rec.gold) .. " gold"
-            tip = "Your contract is complete. Its skill was already at maximum, so it paid gold."
-          elseif rec.duplicate then
-            what = "Skill Lv " .. fmtInt(rec.skill)
-            tip = "Your contract is complete: its active skill now recharges one turn sooner."
-          end
-          r.tag:SetText("Contract:\n" .. what)
           Theme.SetColor(r.tag, "goldBright")
-          r.card.extraTip = tip
+          detail = "Your contract is complete: it joined your collection."
+          if rec.duplicate and rec.gold then
+            detail = "Your contract is complete. Its skill was already at maximum, so it paid gold."
+          elseif rec.duplicate then
+            detail = "Your contract is complete: its active skill now recharges one turn sooner."
+          end
         elseif not rec.duplicate then
           Theme.SetColor(r.tag, "good")
-          r.card.extraTip = "Added to your collection."
         elseif rec.gold then
           Theme.SetColor(r.tag, "gold")
-          r.card.extraTip = "A duplicate. Its skill is already at maximum, so it became gold."
+          detail = "A duplicate. Its skill is already at maximum, so it became gold."
         else
           Theme.SetColor(r.tag, "skill")
-          r.card.extraTip = "A duplicate: its active skill now recharges one turn sooner."
+          detail = "A duplicate: its active skill now recharges one turn sooner."
         end
+        r.card.extraTip = detail
         r:SetAlpha(0)
         local played = false
         tl:Add(t, 0.3, function(p)

@@ -778,7 +778,7 @@ function checkResults(qa, where) {
     if (done) {
       qa.check(qa.lua1(`local r = ${RES}.recruits[1]; return r:IsVisible() and r.card.info ~= nil and r.card.info.key == PuzzlesPeonsDB.lastResult.contract.key`) === true,
         `${where}: the contract's creature is the first recruit tile`);
-      qa.check(/^Contract:/.test(qa.lua1(`return ${RES}.recruits[1].tag:GetText()`) || ''), `${where}: its tile is tagged "Contract:"`);
+      qa.check(/^(Contract|Skill Lv \d+|\+[\d,]+ gold)$/.test(qa.lua1(`return ${RES}.recruits[1].tag:GetText()`) || ''), `${where}: its tile is tagged with the contract result`);
       qa.check(/contract is complete/.test(qa.tipOf(`${RES}.recruits[1].card`)), `${where}: its tooltip says the contract is complete`);
     }
     qa.check(/This run added \d+ progress/.test(qa.tipOf(`${RES}.contract`)), `${where}: the contract line has a tooltip (${qa.tip()})`);
@@ -1076,10 +1076,16 @@ function checkHintClear(qa, where) {
   const hint = rectOf(qa, `${BS}.hint`);
   if (!qa.check(!!hint, `${where}: a hint is showing`)) return;
   for (let i = 1; i <= 3; i++) {
-    for (const part of ['model.frame', 'name', 'badge']) {
+    // The hint may sit over a model (it is only art) but never over a label, bar or plate.
+    for (const part of ['name', 'badge', 'hp', 'intentText', 'shieldPlate', 'absorbPlate']) {
       const r = rectOf(qa, `${BS}.slots[${i}].${part}`);
       qa.check(!overlaps(hint, r), `${where}: the hint does not cover enemy ${i}'s ${part}`);
     }
+  }
+  // The whole board is visible while a move is planned: the hint never reaches it or the team strip.
+  qa.check(!overlaps(hint, rectOf(qa, `${BS}.view.frame`)), `${where}: the hint does not cover the board`);
+  for (let k = 1; k <= 5; k++) {
+    qa.check(!overlaps(hint, rectOf(qa, `${BS}.cards[${k}]`)), `${where}: the hint does not cover team card ${k}`);
   }
 }
 
@@ -1559,7 +1565,7 @@ scenario('supplies', 'Revision 3 shell on the real core: Supplies shop (buy, bri
   qa.check(/Bringing: Minor Healing Potion\./.test(qa.tipOf(`${HOME}.list.cells[1].start`)), `the Start tooltip names only what the bag holds (${qa.tip()})`);
   qa.unhover();
   qa.mustClickText('Supplies');
-  qa.check(qa.lua1(`return ${HOME}.shop.slots[1].sub:GetText()`) === 'None left: buy one', 'the shop slot reads "None left: buy one"');
+  qa.check(qa.lua1(`return ${HOME}.shop.slots[1].sub:GetText()`) === 'Out: click to clear', 'the shop slot reads "Out: click to clear"');
   qa.check(/Out of stock/.test(qa.tipOf(`${HOME}.shop.slots[1]`)) && /click to free the slot/.test(qa.tip()), `its tooltip says how to restock or free it (${qa.tip()})`);
   row = shopRow(qa, 'frost_oil');
   qa.clickRegion(`${HOME}.shop.list.cells[${row}].bring`, 'Bring the run-out oil');
@@ -1810,6 +1816,99 @@ scenario('supplies', 'Revision 3 shell on the real core: Supplies shop (buy, bri
   qa.checkIdle('home at the end of the supplies scenario', 7000);
   qa.hoverSweep();
   qa.harvest('supplies scenario');
+});
+
+scenario('rev3polish', 'playtest 2 fixes: Bring replaces a run-out slot and every refusal reads on the button, dungeon cards warn by rule not level, named recruits, defeat tips (unused potion, owned shield)', (ctx) => {
+  const qa = ctx.make({ seed: 507 });
+  qa.chooseStarter('kobold');
+  qa.lua1(`local p = PuzzlesPeonsDB.profile
+    p.bag = { minor_healing_potion = 1, frost_oil = 1 }
+    p.loadout = { "minor_healing_potion", "elixir_of_the_mongoose" }; p.gold = 500
+    return 1`);
+  toHome(qa);
+  qa.mustClickText('Supplies');
+  qa.advance(100);
+  // --- A slot whose supply ran out reads short text that fits, and Bring still works.
+  const out = qa.lua1(`return ${HOME}.shop.slots[2].sub:GetText()`);
+  qa.check(out === 'Out: click to clear', `the run-out slot reads "${out}"`);
+  qa.check(qa.lua1(`local s = ${HOME}.shop.slots[2].sub; return s:GetStringWidth() <= s:GetWidth() + 0.5`) === true, 'and the text fits its slot');
+  let row = shopRow(qa, 'frost_oil');
+  qa.check(qa.lua1(`return ${HOME}.shop.list.cells[${row}].bring:IsOn()`) === true && qa.lua1(`return ${HOME}.shop.list.cells[${row}].bring.label:GetText()`) === 'Bring',
+    'Bring is on for a supply in the bag although both slots are filled, one of them run out');
+  qa.clickRegion(`${HOME}.shop.list.cells[${row}].bring`, 'Bring oil over the run-out slot');
+  qa.check(loadoutOf(qa) === 'minor_healing_potion,frost_oil', `Bring replaced the run-out slot (${loadoutOf(qa)})`);
+  qa.check(/^Frost Oil replaces Elixir of the Mongoose, which ran out\.$/.test(shopNote(qa)) && wholeText(qa, `${HOME}.shop.note`), `the note says what happened, uncut (${shopNote(qa)})`);
+  // --- Every refusal reads on the button without hovering.
+  const label = (key) => { const r = shopRow(qa, key); return qa.lua1(`return ${HOME}.shop.list.cells[${r}].bring.label:GetText()`); };
+  qa.check(label('minor_healing_potion') === 'Packed', `all packed: the button reads "${label('minor_healing_potion')}"`);
+  qa.check(label('swiftness_potion') === 'Buy first', `none in the bag: the button reads "${label('swiftness_potion')}"`);
+  qa.lua1('PuzzlesPeonsDB.profile.bag.swiftness_potion = 1; return 1');
+  qa.mustClickText('Done');
+  toHome(qa); qa.mustClickText('Supplies'); qa.advance(100);
+  qa.check(label('swiftness_potion') === 'Slots full', `both slots stocked: the button reads "${label('swiftness_potion')}"`);
+  row = shopRow(qa, 'swiftness_potion');
+  qa.clickRegion(`${HOME}.shop.list.cells[${row}].bring`, 'Bring with slots full');
+  qa.check(/slots are taken/.test(shopNote(qa)) && wholeText(qa, `${HOME}.shop.note`), `the click still says why, uncut (${shopNote(qa)})`);
+  qa.mustClickText('Done');
+
+  // --- Dungeon cards: the rule that beats the team comes first, the level is the second line.
+  qa.lua1('PP_PROBE.setLevels(5); return 1');
+  toHome(qa);
+  const mines = qa.lua1(`for i, c in ipairs(${HOME}.list.cells) do if c.key == "deadmines" then return i end end return 0`);
+  const tipM = qa.tipOf(`${HOME}.list.cells[${mines}]`);
+  qa.check(/Bosses need 3-4 combos per move/.test(tipM), `the Deadmines card names the combo rule (${tipM})`);
+  qa.check(!/Too low|train your team/.test(tipM) && /Recommended level 12\. Your team averages level 5\./.test(tipM), 'the level comparison stays, without "Too low: train your team"');
+  qa.check(/Bosses need 3-4 combos/.test(qa.tipOf(`${HOME}.list.cells[${mines}].start`)), 'the Start tooltip repeats the rule');
+  qa.unhover();
+
+  // --- Results: recruits are named under their icon.
+  qa.lua1('PP_PROBE.setLevels(14); return 1');
+  showResult(qa, `r.result = "victory"; r.hp = 900; r.turns = 19
+    local a = ns.Profile.recruit(p, "hogger", r.runId); a.key = "hogger"
+    local b = ns.Profile.recruit(p, "edwin_vancleef", r.runId); b.key = "edwin_vancleef"
+    local c = ns.Profile.recruit(p, "rhahkzor", r.runId); c.key = "rhahkzor"
+    r.recruits = { a, b, c }`);
+  const want = [['Hogger', 'New recruit'], ['Edwin VanCleef', 'New recruit'], ["Rhahk'Zor", 'New recruit']];
+  for (let i = 1; i <= 3; i++) {
+    const nm = plain(qa.lua1(`return ${RES}.recruits[${i}].name:GetText()`)), tg = plain(qa.lua1(`return ${RES}.recruits[${i}].tag:GetText()`));
+    qa.check(nm === want[i - 1][0] && tg === want[i - 1][1], `recruit ${i} reads "${nm}" over "${tg}"`);
+    qa.check(wholeText(qa, `${RES}.recruits[${i}].name`), `recruit ${i}: the name is not cut short`);
+  }
+  checkResultsFit(qa, 'victory with named recruits');
+  qa.leaveResults('Continue');
+  // The contract's creature is named too, and its tag does not wrap into the Lv badge.
+  showResult(qa, `r.result = "victory"; r.hp = 900; r.turns = 6; r.dungeon = "elwynn"; r.floors = 4; r.floor = 4
+    ns.Game.setContract(PuzzlesPeonsDB, "kobold_miner")
+    local rec = ns.Profile.recruit(p, "kobold_miner", r.runId)
+    r.contract = { key = "kobold_miner", progress = 3, need = 3, gained = 1, completed = true, recruit = rec }
+    p.contract = nil`);
+  qa.check(plain(qa.lua1(`return ${RES}.recruits[1].name:GetText()`)) === 'Kobold Miner' && plain(qa.lua1(`return ${RES}.recruits[1].tag:GetText()`)) === 'Contract', 'the contract recruit reads "Kobold Miner" over "Contract"');
+  qa.check(qa.lua1(`local r = ${RES}.recruits[1]; return r.tag:GetStringWidth() <= r.tag:GetWidth() + 0.5`) === true, 'the contract tag is one line that fits the tile');
+  checkResultsFit(qa, 'victory with a contract recruit');
+  qa.leaveResults('Continue');
+
+  // --- Defeat tips: an unused potion, and the shield the team owns.
+  setupTeam(qa, ['young_forest_bear', 'murloc_forager', 'murloc_oracle', 'murloc_coastrunner', 'kobold_geomancer'], 14);
+  showResult(qa, `r.maxHp = 2000; r.recap.cause = "attrition"; r.recap.causeInfo = {}
+    r.recap.lastHit = { enemy = "Edwin VanCleef", text = "Cutthroat", amount = 450, floor = 6, boss = true }
+    r.supplies = { used = {}, returned = { "minor_healing_potion", "frost_oil" } }`);
+  let tip2 = tipLine(qa);
+  qa.check(/Your unused Minor Healing Potion would have kept you standing\./.test(tip2) && !/covers one bad turn/.test(tip2), `the tip names the unused potion (${tip2})`);
+  checkResultsFit(qa, 'defeat (unused potion)');
+  qa.leaveResults('Continue');
+  showResult(qa, `r.maxHp = 2000; r.recap.cause = "bigHit"; r.recap.causeInfo = { enemy = "Edwin VanCleef", text = "Cutthroat", amount = 900, pct = 0.45 }
+    r.recap.lastHit = { enemy = "Edwin VanCleef", text = "Cutthroat", amount = 900, floor = 6, boss = true }
+    r.supplies = { used = {}, returned = { "minor_healing_potion" } }`);
+  tip2 = tipLine(qa);
+  qa.check(/press Thick Hide first: it cuts the damage you take by 40% for 3 turns\./.test(tip2), `the big-hit tip names the shield the team owns (${tip2})`);
+  qa.check(!/unused Minor/.test(tip2), 'a hit bigger than the potion heals gets no potion promise');
+  checkResultsFit(qa, 'defeat (bigHit with a shield)');
+  qa.leaveResults('Continue');
+  setupTeam(qa, ['murloc_tidehunter', 'murloc_forager', 'murloc_oracle', 'murloc_coastrunner', 'kobold_geomancer'], 14);
+  showResult(qa, `r.maxHp = 2000; r.recap.cause = "bigHit"; r.recap.causeInfo = { enemy = "Edwin VanCleef", text = "Cutthroat", amount = 900, pct = 0.45 }`);
+  qa.check(/or use a shield skill\./.test(tipLine(qa)), `a team with no shield gets the general advice (${tipLine(qa)})`);
+  qa.leaveResults('Continue');
+  qa.harvest('rev3polish scenario');
 });
 
 scenario('norev3', 'a core WITHOUT Revision 3 (functions and fields removed in memory): no Supplies, no Next line, no drops line, no badge errors; results fall back', (ctx) => {

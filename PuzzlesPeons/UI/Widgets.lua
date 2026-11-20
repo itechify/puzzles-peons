@@ -1648,6 +1648,28 @@ function D.teamLevel()
   return floor(sum / n + 0.5), n
 end
 
+-- The first member of the active team whose active skill is a damage shield, as
+-- { skill = "Thick Hide", creature = "Young Forest Bear", text = "cuts the damage you take by 40% for 3 turns" },
+-- or nil when no one has one.
+function D.teamShield()
+  local team = D.team()
+  for slot = 1, D.teamSize() do
+    local entry = D.entry(team[slot])
+    local def = entry and D.def(entry.key)
+    local active = def and def.active and ns.Actives and ns.Actives[def.active]
+    for _, e in ipairs(active and type(active.effects) == "table" and active.effects or {}) do
+      if type(e) == "table" and e.kind == "shield" and (tonumber(e.reduce) or 0) > 0 then
+        local pct = floor((tonumber(e.reduce) or 0) * 100 + 0.5)
+        local turns = tonumber(e.turns) or 1
+        local text = pct >= 50 and "halves the damage you take" or ("cuts the damage you take by " .. fmtInt(pct) .. "%")
+        text = text .. " for " .. fmtInt(turns) .. (turns == 1 and " turn" or " turns")
+        return { skill = active.name or def.active, creature = D.name(entry.key), text = text }
+      end
+    end
+  end
+  return nil
+end
+
 D.HELPER_TIP = "Slot 5's leader skill also applies"
 
 function D.helperSlot()
@@ -1845,6 +1867,20 @@ end
 function D.dungeonName(key)
   local def = D.dungeon(key)
   return def and def.name or tostring(key or "?")
+end
+
+-- What matters in a dungeon, in one sentence: the rule that beats the team, not the level number. A
+-- dungeon's own `advice` field wins when the content has one.
+local DUNGEON_ADVICE = {
+  elwynn = "Match 3 or more orbs, chain combos, and keep Heal orbs coming.",
+  westfall = "The Watchman's Smoke Bomb needs 3 combos per move. The Foe Reaper absorbs Fire, so match other colours.",
+  deadmines = "Bosses need 3-4 combos per move (Rhahk'Zor 3, VanCleef 4). Chain several small matches.",
+}
+
+function D.dungeonAdvice(key)
+  local def = D.dungeon(key)
+  if def and type(def.advice) == "string" and def.advice ~= "" then return def.advice end
+  return DUNGEON_ADVICE[key]
 end
 
 local DUNGEON_ICON = { elwynn = "gnoll", westfall = "golem", deadmines = "defias" }
@@ -2631,6 +2667,8 @@ function D.result()
       amount = tonumber(hit.amount) or 0, floor = tonumber(hit.floor), boss = hit.boss and true or false,
       -- Optional (not in the core's recap yet): the action key and its hit count.
       key = type(hit.key) == "string" and hit.key or nil, hits = tonumber(hit.hits),
+      -- Optional: the team's HP just before the hit (the core does not record it yet).
+      hpBefore = tonumber(hit.hpBefore),
     }
   end
   -- Revision 3: why the team fell ("comboShield" | "absorb" | "bigHit" | "poison" | "attrition"; defeats

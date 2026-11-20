@@ -96,15 +96,18 @@ local function rewardLines(def, key)
   -- The card has no room for the blurb: it opens the tooltip.
   if def.blurb and def.blurb ~= "" then lines[#lines + 1] = { def.blurb, "dim" } end
   lines[#lines + 1] = fmtInt(floors) .. " floors, ending in a boss."
+  -- What beats a team in this dungeon comes first; the level comparison is the second, smaller guide.
+  local advice = D.dungeonAdvice(key)
+  if advice then lines[#lines + 1] = { advice, "goldBright" } end
   local teamLevel, members = D.teamLevel()
   local recommended = def.recommended or 1
   if members > 0 then
     local color = levelColor(teamLevel, recommended)
-    local verdict = "Your team is ready."
-    if color == "warn" then verdict = "A little low: expect a hard boss."
-    elseif color == "bad" then verdict = "Too low: train your team or replay an earlier dungeon first." end
+    local verdict = ""
+    if color == "warn" then verdict = " A little under level, so you take more damage."
+    elseif color == "bad" then verdict = " Under level: you take more damage and deal less." end
     lines[#lines + 1] = { "Recommended level " .. fmtInt(recommended) .. ". Your team averages level " ..
-      fmtInt(teamLevel) .. ". " .. verdict, color }
+      fmtInt(teamLevel) .. "." .. verdict, color == "good" and "dim" or color }
   end
   local rw = def.rewards
   if type(rw) == "table" then
@@ -410,6 +413,8 @@ local function updateRow(row, def)
   end
 
   local startTip = { "Begins a run with your current team. You can leave at any time and come back to the same turn." }
+  local advice = D.dungeonAdvice(key)
+  if advice then startTip[#startTip + 1] = { advice, "goldBright" } end
   local bringing, bringColor = D.loadoutLine()
   if bringing then startTip[#startTip + 1] = { bringing, bringColor } end
   row.start:SetTip("Start " .. (def.name or key), startTip)
@@ -911,7 +916,7 @@ local function updateShopSlot(b, s)
       b.sub:SetText("On the run in progress")
       Theme.SetColor(b.sub, "dim")
     else
-      b.sub:SetText("None left: buy one")
+      b.sub:SetText("Out: click to clear")
       Theme.SetColor(b.sub, "bad")
     end
   else
@@ -980,6 +985,22 @@ local function createSupplyRow(parent, f)
   return row
 end
 
+-- The loadout slot a new supply replaces when both are taken: the first whose supply ran out (one that is
+-- only with the run in progress goes last, since it comes back to the bag). nil when every slot is stocked.
+local function replaceableSlot()
+  local slots = loadoutSlots()
+  local fallback
+  for i = 1, #slots do
+    local slot = slots[i]
+    if slot and not slot.stocked then
+      if not slot.onRun then return i, slot end
+      fallback = fallback or i
+    end
+  end
+  if fallback then return fallback, slots[fallback] end
+  return nil
+end
+
 local function updateSupplyRow(row, s)
   local D = UI.Data
   row.supply = s
@@ -995,25 +1016,31 @@ local function updateSupplyRow(row, s)
     { "You have " .. fmt(D.gold()) .. " gold and " .. fmtInt(s.count) .. " of these.", "dim" } })
   row.buy:SetOn(s.afford, "Not enough gold: it costs " .. fmt(s.cost) .. " and you have " .. fmt(D.gold()) .. ".")
 
-  -- A slot whose supply has run out still holds its place (it fills again when one is bought), so every
-  -- slot counts; a click on it in the row above frees it.
+  -- A slot whose supply has run out still holds its place (it fills again when one is bought). Bring takes
+  -- an empty slot, or else replaces a slot that ran out. The label says why it is off, no hovering needed.
   local packedCount, cap = #D.loadout(), D.loadoutMax()
   row.bring:SetTip("Bring " .. s.name, {
     "Packs one for your next run. You can bring up to " .. fmtInt(cap) .. " supplies, and the same one twice.",
+    { "It takes an empty slot, or replaces one whose supply ran out.", "dim" },
     { D.SUPPLY_HOW, "goldBright" }, { D.SUPPLY_BACK, "dim" } })
+  local label = "Bring"
   if s.free <= 0 then
     local why = "You have none in your bag. Buy one first."
+    label = "Buy first"
     if s.count > 0 then
       why = "Every one you have is already packed. Buy another to bring two."
+      label = "Packed"
     elseif s.packed > 0 then
       why = "It has a slot but you have none left. Buy one and it comes along."
     end
     row.bring:SetOn(false, why)
-  elseif packedCount >= cap then
+  elseif packedCount >= cap and not replaceableSlot() then
+    label = "Slots full"
     row.bring:SetOn(false, "Your supply slots are taken. Click one above to leave it behind.")
   else
     row.bring:SetOn(true)
   end
+  row.bring:SetLabel(label)
   -- Bought but not packed: Bring is the next click.
   row.bring:SetStyle((row.bring:IsOn() and s.packed == 0) and "primary" or "default")
 end
@@ -1063,11 +1090,10 @@ local function createSupplies(f)
   shade.list:SetPoint("TOPLEFT", G, SUP_LIST_Y)
 
   -- What the last click did, or why it did nothing.
-  shade.note = W.Text(box, "small", nil, "dim")
-  shade.note:SetPoint("BOTTOMLEFT", G + 4, G + 9)
-  shade.note:SetJustifyH("LEFT")
-  shade.note:SetWidth(SUP_W - 96 - G * 3)
-  if shade.note.SetWordWrap then shade.note:SetWordWrap(false) end
+  -- Two lines, never cut: the reason a Bring is refused has to be readable without hovering.
+  shade.note = W.TextBlock(box, "small", SUP_W - 96 - G * 3, LINE * 2, "dim")
+  shade.note:SetPoint("BOTTOMLEFT", G + 4, G + 4)
+  shade.note:SetJustifyV("MIDDLE")
 
   shade.done = W.Button(box, {
     text = "Done", width = 96, height = 28,
@@ -1462,22 +1488,41 @@ local function create(parent)
     end
   end
 
-  -- Bring one more of a supply on the next run. The other slot is kept as it is, stocked or not: the
-  -- core lets a slot whose supply ran out stay as a preference.
+  -- Bring one more of a supply on the next run. With a slot free it goes there; with both taken it replaces
+  -- the first slot whose supply ran out. A stocked slot is never replaced: that is a click on the slot.
   function f:Pack(s)
     local D = UI.Data
     if not s then return end
-    local keys = D.loadout()
-    if #keys >= D.loadoutMax() then
-      self:SupplyNote("Your supply slots are taken. Click one above to leave it behind.", "bad")
-      W.Sound("error")
-      return
+    local slots = loadoutSlots()
+    local keys, replaced = {}, nil
+    for i = 1, #slots do
+      if slots[i] then keys[#keys + 1] = slots[i].key end
     end
-    keys[#keys + 1] = s.key
+    if #keys >= D.loadoutMax() then
+      local index, gone = replaceableSlot()
+      if not index then
+        self:SupplyNote("Your supply slots are taken. Click one above to leave it behind.", "bad")
+        W.Sound("error")
+        return
+      end
+      -- `keys` is dense, so find the entry by walking the slots in order.
+      local at = 0
+      for i = 1, index do
+        if slots[i] then at = at + 1 end
+      end
+      keys[at] = s.key
+      replaced = gone
+    else
+      keys[#keys + 1] = s.key
+    end
     local ok, reason = D.setLoadout(keys)
     if ok then
       self:Refresh()
-      self:SupplyNote(s.name .. " is packed for your next run.", "good")
+      if replaced then
+        self:SupplyNote(s.name .. " replaces " .. replaced.name .. ", which ran out.", "good")
+      else
+        self:SupplyNote(s.name .. " is packed for your next run.", "good")
+      end
     else
       W.Sound("error")
       self:SupplyNote(reason, "bad")
