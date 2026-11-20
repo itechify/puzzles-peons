@@ -1,5 +1,7 @@
 -- Balance simulator: plays dungeons headlessly through the real Game.* commit path with a greedy bot.
 -- Usage: bash scripts/lua.sh tools/sim/sim.lua [runs] [samples] [filter]
+-- Configurations: each starter squad alone (4 creatures) and with a recruited slot-5 helper
+-- ("+helper"), whose leader skill applies alongside the leader's (Revision 1).
 --   runs     runs per configuration (default 40)
 --   samples  random drag paths tried per turn (default 160)
 --   filter   only configurations whose label contains this text (e.g. "westfall")
@@ -145,6 +147,7 @@ local function useActives(db)
           if e.from == "heal" then use = use and frac > 0.6 end
           if e.from == "blight" then use = use and (n >= 2 or frac < 0.6) end
         elseif e.kind == "reroll" then use = use and true
+        elseif e.kind == "buff" then use = use and Combat.alive(run) > 0
         end
       end
       if use then Game.useActive(db, slot) end
@@ -154,11 +157,17 @@ end
 
 ------------------------------------------------------------------------ runner
 
-local function setupDb(starter, level, dungeonKey)
+local function setupDb(starter, level, dungeonKey, helper)
   local db = Game.init(nil)
   Game.chooseStarter(db, starter)
   db.profile.tutorial.drag = true
-  for _, e in pairs(db.profile.collection) do e.level = level end
+  if helper then
+    local uid = ns.Profile.addCreature(db.profile, helper, 0)
+    db.profile.teams[1][5] = uid
+  end
+  for _, e in pairs(db.profile.collection) do
+    e.level = math.min(level, ns.Creatures[e.key].maxLevel)
+  end
   for _, k in ipairs(ns.DungeonOrder) do
     db.profile.dungeons[k] = db.profile.dungeons[k] or { clears = 0 }
     db.profile.dungeons[k].unlocked = true
@@ -169,6 +178,13 @@ end
 local function pad(s, n) s = tostring(s); return s .. string.rep(" ", math.max(0, n - #s)) end
 local function f1(x) return string.format("%.1f", x) end
 
+-- A realistic helper per squad and dungeon: a recruit from an earlier dungeon whose leader skill
+-- helps that squad (Kobold Miner: x2 at a 5+ Fire combo; Water Elemental: Frost x2 at 4+ combos).
+local HELPERS = {
+  westfall = { murloc = "kobold_miner", kobold = "kobold_miner", peon = "kobold_miner" },
+  deadmines = { murloc = "water_elemental", kobold = "kobold_miner", peon = "kobold_miner" },
+}
+
 local CONFIGS = {}
 for _, starter in ipairs({ "murloc", "kobold", "peon" }) do
   for _, c in ipairs({
@@ -178,13 +194,16 @@ for _, starter in ipairs({ "murloc", "kobold", "peon" }) do
   }) do
     CONFIGS[#CONFIGS + 1] = { starter = starter, dungeon = c[1], level = c[2] }
   end
+  for _, c in ipairs({ { "westfall", 6 }, { "deadmines", 12 } }) do
+    CONFIGS[#CONFIGS + 1] = { starter = starter, dungeon = c[1], level = c[2], helper = HELPERS[c[1]][starter] }
+  end
 end
 
 print(string.format("runs=%d samples=%d", RUNS, SAMPLES))
-print(pad("config", 24) .. pad("win%", 7) .. pad("turns", 7) .. pad("floor", 7) .. pad("mini", 7) .. pad("boss", 7)
+print(pad("config", 31) .. pad("win%", 7) .. pad("turns", 7) .. pad("floor", 7) .. pad("mini", 7) .. pad("boss", 7)
   .. pad("hpLeft", 8) .. pad("diedOn", 10))
 for _, cfg in ipairs(CONFIGS) do
-  local label = cfg.starter .. " " .. cfg.dungeon .. " L" .. cfg.level
+  local label = cfg.starter .. (cfg.helper and "+helper" or "") .. " " .. cfg.dungeon .. " L" .. cfg.level
   if not FILTER or label:find(FILTER, 1, true) then
     local wins, turnSum, normalTurns, normalN, bossTurns, bossN, hpSum = 0, 0, 0, 0, 0, 0, 0
     local miniTurns, miniN = 0, 0
@@ -194,7 +213,7 @@ for _, cfg in ipairs(CONFIGS) do
     for f, spec in ipairs(ns.Dungeons[cfg.dungeon].floors) do if spec.boss then bossFloors[f] = true end end
     for k = 1, RUNS do
       local seed = 1000 + k * 7919
-      local db = setupDb(cfg.starter, cfg.level, cfg.dungeon)
+      local db = setupDb(cfg.starter, cfg.level, cfg.dungeon, cfg.helper)
       Game.startRun(db, cfg.dungeon, seed)
       local bot = RNG.new(seed * 7 + 3)
       local turns, floorStart, guard = 0, 0, 0
@@ -229,7 +248,7 @@ for _, cfg in ipairs(CONFIGS) do
     end
     local diedTxt = {}
     for f = 1, nFloors do if died[f] then diedTxt[#diedTxt + 1] = "F" .. f .. ":" .. died[f] end end
-    print(pad(label, 24) .. pad(string.format("%d", math.floor(wins / RUNS * 100 + 0.5)), 7)
+    print(pad(label, 31) .. pad(string.format("%d", math.floor(wins / RUNS * 100 + 0.5)), 7)
       .. pad(wins > 0 and f1(turnSum / wins) or "-", 7)
       .. pad(normalN > 0 and f1(normalTurns / normalN) or "-", 7)
       .. pad(miniN > 0 and f1(miniTurns / miniN) or "-", 7)

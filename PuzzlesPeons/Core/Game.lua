@@ -56,6 +56,20 @@ local function finishRun(db, result, events, opts)
   local after = {}
 
   p.gold = p.gold + gold
+  -- Recruit pity. Victory: the run's pity table (misses counted, drops reset). Otherwise the drops
+  -- are lost, so only this run's misses are added.
+  if type(p.pity) ~= "table" then p.pity = {} end
+  if victory then
+    for k, v in pairs(type(run.pity) == "table" and run.pity or {}) do
+      local n = tonumber(v)
+      if type(k) == "string" and n then p.pity[k] = n > 0 and math.floor(n) or nil end
+    end
+  else
+    for k, v in pairs(type(run.misses) == "table" and run.misses or {}) do
+      local n = tonumber(v)
+      if type(k) == "string" and n and n > 0 then p.pity[k] = (tonumber(p.pity[k]) or 0) + math.floor(n) end
+    end
+  end
   -- XP to every team member still in the collection (slot order).
   if type(run.team) == "table" then
     for _, m in ipairs(run.team) do
@@ -78,12 +92,12 @@ local function finishRun(db, result, events, opts)
         local r = ns.Profile.recruit(p, key, id)
         table.insert(rewards.recruits, r)
         after[#after + 1] = { type = "recruit", uid = r.uid, key = key, duplicate = r.duplicate,
-          skill = r.skill, gold = r.gold }
+          skill = r.skill, gold = r.gold, cdFrom = r.cdFrom, cdTo = r.cdTo }
       end
     end
-    -- Trophy and other items.
+    -- Trophy (first clear only) and other items.
     local items = {}
-    if rw.trophy then items[#items + 1] = rw.trophy end
+    if rw.trophy and firstClear then items[#items + 1] = rw.trophy end
     for _, it in ipairs(type(earned.items) == "table" and earned.items or {}) do items[#items + 1] = it end
     for _, it in ipairs(items) do
       p.items[it] = (p.items[it] or 0) + 1
@@ -374,19 +388,31 @@ function Game.setTeamSlot(db, teamIdx, slot, uid)
   return true
 end
 
--- Team preview for the team screen: { hp, rcv, moveTime, members = {...}, leaderName, leaderText }.
+-- Team preview for the team screen: { hp, rcv, moveTime, members = {...}, leader, leaderName,
+-- leaderText, helper, helperName, helperText, helperSlot, helperUid }. The helper is the slot-5
+-- creature (members[i].helper == true); its leader skill applies alongside the leader's.
 function Game.teamPreview(db, teamIdx)
   local p = db.profile
-  local uids = ns.Profile.teamUids(p, teamIdx or p.activeTeam)
-  local members = ns.Run.members(p, uids)
+  teamIdx = teamIdx or p.activeTeam
+  local members = ns.Run.teamMembers(p, teamIdx)
   local hp, rcv = ns.Run.teamTotals(members)
   local leaderKey = members[1] and members[1].leader
+  local helper = ns.Skills.helperOf(members)
+  local helperKey = helper and helper.leader
   local fake = { team = members, status = {} }
+  local function name(k) return k and ns.Leaders[k] and ns.Leaders[k].name or nil end
+  local function text(k) return k and ns.Describe and ns.Describe.leader(k) or nil end
   return {
     hp = hp, rcv = rcv, members = members,
     moveTime = ns.Combat.moveTime(fake, db.settings and db.settings.moveTime),
-    leader = leaderKey,
-    leaderName = leaderKey and ns.Leaders[leaderKey] and ns.Leaders[leaderKey].name or nil,
-    leaderText = leaderKey and ns.Describe and ns.Describe.leader(leaderKey) or nil,
+    leader = leaderKey, leaderName = name(leaderKey), leaderText = text(leaderKey),
+    helper = helperKey, helperName = name(helperKey), helperText = text(helperKey),
+    helperSlot = helper and ns.Profile.HELPER_SLOT or nil, helperUid = helper and helper.uid or nil,
   }
+end
+
+-- The recruits a dungeon can give, with their current chance (pity included): see
+-- Describe.dungeonDrops. For the dungeon cards ("Likely drops").
+function Game.likelyDrops(db, dungeonKey)
+  return ns.Describe.dungeonDrops(dungeonKey, db.profile)
 end

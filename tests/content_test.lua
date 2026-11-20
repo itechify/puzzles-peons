@@ -148,19 +148,29 @@ T.test("descriptions render for every active, leader, intent and creature", func
   T.eq(Describe.intent({ action = "attack", text = "Blade Flurry", amount = 96, hits = 4 }), "Blade Flurry: 4x 96 dmg")
   T.eq(Describe.intent({ action = "blight", text = "Molten Slag", n = 5 }), "Molten Slag: 5 Blight orbs")
   T.eq(Describe.intent({ action = "absorb", text = "Overheat", attr = "fire", turns = 2 }), "Overheat: absorbs Fire, 2 turns")
-  T.eq(Describe.leader("mrglglgl"), "Mrglglgl!: Murloc ATK x2, HP x1.3.")
+  T.eq(Describe.leader("mrglglgl"),
+    "Mrglglgl!: Murloc HP x1.3. Murloc ATK x1.5, x2.5 when Frost and Nature are both matched.")
+  T.eq(Describe.leaderEffects("zug_zug"), "Peon ATK x1.5 / x2.5 / x3.5 at 3 / 4 / 5 attributes matched. Team RCV x1.5.")
+  T.eq(Describe.leaderEffects("you_no_take_candle"), "+1.5 s move time. Fire ATK x2.5 when a Fire combo has 4+ orbs.")
+  T.eq(Describe.leaderEffects("elemental_fury"), "Elemental ATK x3 when Fire, Frost and Nature are all matched.")
+  T.eq(Describe.leaderEffects("pack_hunter"), "Beast and Gnoll ATK x1.5.")
+  T.eq(Describe.leaderEffects("dragons_hunger"), "Team ATK x2 when a combo has 5+ orbs.")
+  T.eq(Describe.activeEffects("rally"), "Team ATK x1.5 for 2 turns.")
+  T.eq(Describe.activeEffects("rampage"), "Gnoll ATK x1.5 for 2 turns.")
+  T.eq(Describe.activeEffects("mine_gems"), "Turn Blight orbs into Fire.")
   T.eq(Describe.active("tide_call"), "Tide Call: Create 4 Frost orbs. Cooldown 5.")
   T.eq(Describe.active("tide_call", { skill = 2 }), "Tide Call: Create 4 Frost orbs. Cooldown 3.")
   local lines = Describe.teamStatus({ status = { poison = { dmg = 30, turns = 2 }, shield = { reduce = 0.5, turns = 1 },
-    buffs = { { family = "beast", atkMult = 1.5, turns = 2 } } }, team = { { key = "orc_peon", bound = 1 } } })
+    buffs = { { family = "beast", atkMult = 1.5, turns = 2 }, { atkMult = 1.5, turns = 1 } } },
+    team = { { key = "orc_peon", bound = 1 } } })
   T.eq(lines, { "Poisoned: 30/turn (2 turns)", "Shielded: 50% less damage (1 turn)",
-    "Empowered: Beast ATK x1.5 (2 turns)", "Bound: Orc Peon (1 turn)" })
+    "Empowered: Beast ATK x1.5 (2 turns)", "Empowered: Team ATK x1.5 (1 turn)", "Bound: Orc Peon (1 turn)" })
   T.eq(Describe.enemyStatus({ status = { comboShield = { combos = 4, turns = 3 }, enraged = true } }),
     { "Immune below 4 combos (3 turns)", "Enraged: ATK x1.5" })
   local peon = ns.Creatures.orc_peon
   T.eq(Describe.statLine("orc_peon", 1), "Lv 1  HP " .. peon.hp[1] .. "  ATK " .. peon.atk[1] .. "  RCV " .. peon.rcv[1])
-  T.eq(Describe.activeEffects("forage", nil, 110), "Heal 440 HP. Cure poison.")
-  T.eq(Describe.activeEffects("forage"), "Heal x4 team RCV. Cure poison.")
+  T.eq(Describe.activeEffects("forage", nil, 110), "Heal 220 HP. Cure poison.")
+  T.eq(Describe.activeEffects("forage"), "Heal x2 team RCV. Cure poison.")
 end)
 
 T.test("progression: linear stats, XP curve, cooldown floor", function()
@@ -178,5 +188,125 @@ T.test("progression: linear stats, XP curve, cooldown floor", function()
   T.eq(entry.xp, 0)
   T.eq(P.cdMax("tide_call", 0), 5)
   T.eq(P.cdMax("tide_call", 2), 3)
-  T.eq(P.cdMax("more_work", 2), 2, "never below the floor")
+  ns.Actives.t_short = { name = "Short", cd = 3, effects = {} }
+  T.eq(P.cdMax("t_short", 2), 2, "never below the floor")
+end)
+
+-- Enemy keys that can appear in a dungeon run: floor pools, boss adds and bosses (not the tutorial).
+local function reachableEnemies()
+  local set = {}
+  for _, dk in ipairs(ns.DungeonOrder) do
+    for _, spec in ipairs(ns.Dungeons[dk].floors) do
+      if spec.boss then set[spec.boss] = dk end
+      for _, k in ipairs(spec.adds or {}) do set[k] = dk end
+      for _, k in ipairs(spec.pool or {}) do set[k] = dk end
+    end
+  end
+  return set
+end
+
+T.test("every creature has a source: starters, evolutions, or the recruit of a reachable enemy", function()
+  local reach = reachableEnemies()
+  local starter = {}
+  for _, k in ipairs(ns.Starters.order) do
+    for _, m in ipairs(ns.Starters[k].members) do starter[m] = true end
+  end
+  local dropped = {}
+  for ek, dk in pairs(reach) do
+    local e = ns.Enemies[ek]
+    if e.recruit then dropped[e.recruit] = dk end
+  end
+  for _, key in ipairs(sortedKeys(ns.Creatures)) do
+    local c = ns.Creatures[key]
+    if not starter[key] and not c.evolvedFrom and not c.retired then
+      T.ok(dropped[key], key .. " is not the recruit of any enemy reachable in a dungeon")
+    end
+    if c.retired then T.ok(not dropped[key], key .. " is retired but still drops") end
+  end
+  T.eq(dropped.fire_elemental, "westfall")
+  T.eq(dropped.water_elemental, "westfall")
+  T.eq(dropped.earth_elemental, "westfall")
+  T.eq(dropped.black_whelp, "deadmines")
+  T.eq(dropped.skeleton, nil, "Skeleton is cut")
+end)
+
+T.test("every creature and enemy has a distinct icon", function()
+  local byIcon = {}
+  for _, key in ipairs(sortedKeys(ns.Creatures)) do
+    local icon = ns.Creatures[key].icon
+    T.ok(not byIcon[icon], key .. " shares its icon with " .. tostring(byIcon[icon]))
+    byIcon[icon] = key
+  end
+  local enemyIcon = {}
+  for _, key in ipairs(sortedKeys(ns.Enemies)) do
+    local e = ns.Enemies[key]
+    T.ok(not enemyIcon[e.icon], key .. " shares its icon with enemy " .. tostring(enemyIcon[e.icon]))
+    enemyIcon[e.icon] = key
+    -- An enemy may wear the icon of the creature it is (same model, or the creature it recruits).
+    local owner = byIcon[e.icon]
+    if owner then
+      T.ok(owner == e.recruit or ns.Creatures[owner].asset == e.asset,
+        key .. " uses " .. owner .. "'s icon but is not that creature")
+    end
+  end
+end)
+
+T.test("no dead picks: every creature has its own active and leader skill", function()
+  local actives, leaders = {}, {}
+  for _, key in ipairs(sortedKeys(ns.Creatures)) do
+    local c = ns.Creatures[key]
+    if not c.retired then
+      local a = ns.Actives[c.active]
+      T.ok(a and #a.effects > 0, key .. " active has effects")
+      T.ok(not actives[c.active], key .. " shares active " .. c.active .. " with " .. tostring(actives[c.active]))
+      T.ok(not leaders[c.leader], key .. " shares leader " .. c.leader .. " with " .. tostring(leaders[c.leader]))
+      actives[c.active], leaders[c.leader] = key, key
+    end
+  end
+  T.eq(ns.Creatures.kobold_tunneler.attr, "frost")
+  T.eq(ns.Actives[ns.Creatures.riverpaw_brute.active].effects[1], { kind = "buff", family = "gnoll", atkMult = 1.5, turns = 2 })
+  T.eq(ns.Actives[ns.Creatures.riverpaw_brute.active].cd, 6)
+  T.eq(ns.Actives[ns.Creatures.kobold_miner.active].effects[1], { kind = "convert", from = "blight", to = "fire" })
+  T.eq(ns.Actives[ns.Creatures.kobold_miner.active].cd, 5)
+  T.eq(ns.Actives[ns.Creatures.human_peasant.active].effects[1], { kind = "buff", atkMult = 1.5, turns = 2 })
+  T.eq(ns.Actives[ns.Creatures.human_peasant.active].cd, 6)
+  T.eq(ns.Actives[ns.Creatures.murloc_forager.active].effects, { { kind = "heal", rcvMult = 2 }, { kind = "cure" } })
+end)
+
+T.test("evolution card text names the level, trophy and gold", function()
+  T.eq({ Describe.evolveNeeds("murloc_tidehunter") }, { "Needs: max level + Foe Reaper Core", "600 gold" })
+  T.eq(Describe.evolveNeeds("timber_wolf"), nil)
+  T.eq({ Describe.skillLevel("murloc_tidehunter", 2) }, { "Skill Lv 2: cd 5->3", true })
+  T.eq({ Describe.skillLevel("murloc_tidehunter", 1) }, { "Skill Lv 1: cd 5->4", false })
+  T.eq(Describe.skillLevel("murloc_tidehunter", 0), nil)
+  T.eq(Describe.recruit({ duplicate = true, skill = 2, cdFrom = 5, cdTo = 3 }), "Skill Lv 2: cd 5->3")
+  T.eq(Describe.recruit({ duplicate = true, skill = 2, gold = 100 }), "Max skill: +100 gold")
+  T.eq(Describe.recruit({ duplicate = false }), "New recruit")
+end)
+
+T.test("dungeon likely drops: every recruit with its chance, boss first on a first clear", function()
+  local drops = Describe.dungeonDrops("elwynn", nil)
+  T.eq(drops[1].key, "hogger")
+  T.eq(drops[1].chance, 1)
+  T.ok(drops[1].boss and drops[1].firstClear)
+  local keys = {}
+  for _, r in ipairs(drops) do keys[r.key] = r end
+  for _, k in ipairs({ "kobold_vermin", "kobold_miner", "timber_wolf", "young_forest_bear", "murloc_forager", "riverpaw_brute" }) do
+    T.ok(keys[k], "elwynn drops " .. k)
+  end
+  local p = ns.Profile.new()
+  p.dungeons.elwynn.clears = 1
+  p.pity = { timber_wolf = 3 }
+  local again = Describe.dungeonDrops("elwynn", p)
+  local wolf, hog
+  for _, r in ipairs(again) do
+    if r.key == "timber_wolf" then wolf = r end
+    if r.key == "hogger" then hog = r end
+  end
+  T.near(wolf.chance, ns.Enemies.timber_wolf.dropRate + 0.15, 1e-9)
+  T.eq(wolf.pity, 3)
+  T.eq(hog.chance, ns.BOSS_REPEAT_DROP)
+  T.eq(again[1].key, "timber_wolf", "pity can lift a recruit above the boss")
+  cleanText(Describe.dropsLine(again), "drops line")
+  T.ok(Describe.dropsLine(again):find("^Likely drops: Timber Wolf 30%%"), Describe.dropsLine(again))
 end)

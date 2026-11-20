@@ -107,7 +107,8 @@ turn), and finally `defeat`, or `floorClear` + (`floorStart` + preemptives | `vi
 - `{type="attack", slot=s, attr=, raw=n, targets={ {enemy=i, amount=n, hp=hpAfter, mult="weak"|"strong"|nil, absorbed=bool, nullified=bool, killed=bool} }, mass=bool, sub=bool}`
   `raw` = damage before attribute, shields and DEF. For `absorbed` targets `amount` is the HP the enemy *gained*.
 - `{type="heal", amount=n, hp=hpAfter, cured=bool}`: only when a Heal combo was matched.
-- `{type="enemyDefeated", enemy=i, drop=nil|creatureKey}`
+- `{type="enemyDefeated", enemy=i, drop=nil|creatureKey, chance=nil|p}`: `chance` is the drop chance that was rolled,
+  recruit pity included (nil when the enemy recruits nothing).
 - `{type="enemyStatus", enemy=i, status="enraged", mult=1.5}` · `{type="enemyStatus", enemy=i, status="threshold", action=key}`:
   an HP threshold fired. It changes what the enemy does *next*, never what lands this turn; a refreshed `intent` follows.
 - `{type="statusTick", what="poison", amount=n, hp=hpAfter, expired=bool}` (poison never takes the team below 1 HP) ·
@@ -130,8 +131,27 @@ turn), and finally `defeat`, or `floorClear` + (`floorStart` + preemptives | `vi
 - `{type="victory", result="victory", rewards=...}` · `{type="defeat", result="defeat"|"abandoned", rewards=...}`. `rewards` (also stored as
   `db.lastResult`) = `{result, runId, dungeon, floor, floors, turns, hp, maxHp, xp, gold, firstClear, levelUps={ {uid,key,from,level} },
   recruits={ {uid,key,duplicate,skill,gold?} }, items={keys}, unlocked=dungeonKey|nil, lostDrops={keys}|nil, corrupt=true|nil}`.
-- `{type="levelUp", uid=, key=, level=, from=, cost=?}` (`cost` when from Training) · `{type="recruit", uid=, key=, duplicate=bool, skill=n, gold=?, starter=true|nil}`
+- `{type="levelUp", uid=, key=, level=, from=, cost=?}` (`cost` when from Training) · `{type="recruit", uid=, key=, duplicate=bool, skill=n, gold=?, cdFrom=?, cdTo=?, starter=true|nil}`:
+  a duplicate below its skill cap raises the skill level and carries the active's base cooldown and its new one (`cdFrom`, `cdTo`;
+  `Describe.recruit` renders "Skill Lv 2: cd 5->3"). At the cap (`Progression.skillCap`) it becomes `gold` (50 × rarity) instead.
+  `rewards.recruits` entries carry the same fields. `rewards.items` holds the dungeon trophy on the first clear only.
 - `{type="evolve", uid=, from=oldKey, key=newKey}` (from `Game.evolve`)
+
+Revision 1 additions (all optional fields, so a presenter written for the old log keeps working):
+- `enemyDefeated.chance`, `recruit.cdFrom`/`cdTo` (above). No new event types.
+- State the events refer to: `run.team[i].helper = true` marks the slot-5 helper, whose leader skill multiplies with
+  the leader's (`Skills.leaderDefs(run)`). `run.pity` / `profile.pity` = `{ [creatureKey] = misses since its last drop }`;
+  each miss adds 5% (`Combat.PITY_STEP`). `run.misses` counts this run's misses: a victory commits `run.pity`, and a defeat or
+  abandon adds only `run.misses` (the lost drops never reset pity). Enemy instances carry `chance` (current drop chance with
+  pity), kept up to date for living enemies, so a `floorStart` copy shows it. Actives start a run at `max(1, cdMax - 2)`.
+- Read-only helpers for presenters: `Game.teamPreview` adds `helper`, `helperName`, `helperText`, `helperSlot`, `helperUid`;
+  `Game.likelyDrops(db, dungeonKey)` → `Describe.dungeonDrops` (`{key, name, chance, base, pity, boss, firstClear, owned,
+  skill, maxed, enemies, floors}`, best first) and `Describe.dropsLine(list)`; `Describe.dropChance(e, run?)`,
+  `Describe.skillLevel(key, skill)`, `Describe.recruit(r)`, `Describe.evolveNeeds(key)`; `Skills.conditions(defs, summary)`
+  says which leader conditions a turn met.
+- Save v2 (`Save.MIGRATIONS[2]`): adds `profile.pity`, and a v1 run in progress re-snapshots each member's creature fields
+  (reworked actives, the Tunneler's attribute), flags its slot-5 helper, gains `pity`/`misses`, and its spawned enemies stop
+  recruiting retired creatures (the Skeleton).
 
 Rejected calls return an empty event list plus a reason (`submitMove`: `"noRun"`, `"noSwap"`, `"badPath"`; no turn
 passes and no RNG is drawn). `useActive`/`train`/`evolve`/`setTeamSlot` return `false, reason`.

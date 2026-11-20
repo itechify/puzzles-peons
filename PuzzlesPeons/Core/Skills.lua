@@ -8,11 +8,63 @@ ns.Skills = Skills
 local floor = math.floor
 
 ------------------------------------------------------------------------ leader skills
+-- Two leader skills apply: the slot-1 leader's and the slot-5 helper's (the member flagged
+-- `helper = true` by Run.members). Their multipliers multiply. Every function below takes `defs`:
+-- a list of leader defs (Skills.leaderDefs), a single def, or nil.
 
+-- The helper member of a team list, or nil. Never the leader itself.
+function Skills.helperOf(team)
+  if type(team) ~= "table" then return nil end
+  for i = 2, #team do
+    local m = team[i]
+    if type(m) == "table" and m.helper then return m, i end
+  end
+  return nil
+end
+
+-- Leader defs of a team list (leader first, then the helper).
+function Skills.teamLeaderDefs(team)
+  local defs = {}
+  local Leaders = ns.Leaders or {}
+  local leader = type(team) == "table" and team[1] or nil
+  if type(leader) == "table" and Leaders[leader.leader] then defs[#defs + 1] = Leaders[leader.leader] end
+  local helper = Skills.helperOf(team)
+  if helper and Leaders[helper.leader] then defs[#defs + 1] = Leaders[helper.leader] end
+  return defs
+end
+
+function Skills.leaderDefs(run)
+  return Skills.teamLeaderDefs(run and run.team)
+end
+
+-- The slot-1 leader's def only (kept for callers that describe one skill).
 function Skills.leaderDef(run)
   local leader = run.team and run.team[1]
   return leader and ns.Leaders and ns.Leaders[leader.leader] or nil
 end
+
+-- Normalizes defs (nil | def | {def, ...}) into a list.
+local function asList(defs)
+  if defs == nil then return {} end
+  if defs.effects then return { defs } end
+  return defs
+end
+
+-- Every leader effect of every def, in order.
+local function eachEffect(defs)
+  local list = asList(defs)
+  local d, k = 1, 0
+  return function()
+    while list[d] do
+      k = k + 1
+      local e = list[d].effects and list[d].effects[k]
+      if e then return e end
+      d, k = d + 1, 0
+    end
+    return nil
+  end
+end
+Skills.eachEffect = eachEffect
 
 -- Does a leader/buff effect apply to this member? (family / families / attr filters; none = everyone)
 function Skills.matches(effect, member)
@@ -26,72 +78,100 @@ function Skills.matches(effect, member)
   return true
 end
 
--- Static multipliers: atk, hp, rcv for a member under a leader def.
-function Skills.staticMults(def, member)
+-- Static multipliers: atk, hp, rcv for a member under the leader defs.
+function Skills.staticMults(defs, member)
   local atk, hp, rcv = 1, 1, 1
-  if def then
-    for _, e in ipairs(def.effects) do
-      if e.kind == "stat" and Skills.matches(e, member) then
-        atk = atk * (e.atk or 1)
-        hp = hp * (e.hp or 1)
-        rcv = rcv * (e.rcv or 1)
-      end
+  for e in eachEffect(defs) do
+    if e.kind == "stat" and Skills.matches(e, member) then
+      atk = atk * (e.atk or 1)
+      hp = hp * (e.hp or 1)
+      rcv = rcv * (e.rcv or 1)
     end
   end
   return atk, hp, rcv
 end
 
--- Conditional ATK multiplier for a member given the turn summary (see Combat.summarize).
-function Skills.condAtkMult(def, member, summary)
-  local mult = 1
-  if not def then return mult end
-  for _, e in ipairs(def.effects) do
-    local m = 1
-    if e.kind == "combos" and summary.total >= e.n then
-      m = e.atk + (e.step or 0) * (summary.total - e.n)
+local CONDITIONAL = { combos = true, bigMatch = true, rainbow = true, attrsAll = true }
+Skills.CONDITIONAL = CONDITIONAL
+
+-- The multiplier of one conditional effect for a turn summary (base when the condition fails).
+-- `scaled` = the value before `max`, for effects that step up (combos, rainbow).
+function Skills.condValue(e, summary)
+  local k = e.kind
+  if k == "combos" then
+    if summary.total >= e.n then
+      local m = e.atk + (e.step or 0) * (summary.total - e.n)
       if e.max and m > e.max then m = e.max end
-    elseif e.kind == "bigMatch" then
-      local biggest = e.attr and (summary.maxByType[e.attr] or 0) or summary.maxCount
-      if biggest >= e.n then m = e.atk end
-    elseif e.kind == "rainbow" and summary.distinct >= e.n then
-      m = e.atk
+      return m, true
     end
-    if m ~= 1 and (e.kind == "combos" or e.kind == "bigMatch" or e.kind == "rainbow") then
+  elseif k == "bigMatch" then
+    local biggest = e.attr and (summary.maxByType[e.attr] or 0) or summary.maxCount
+    if biggest >= e.n then return e.atk, true end
+  elseif k == "rainbow" then
+    if summary.distinct >= e.n then
+      local m = e.atk + (e.step or 0) * (summary.distinct - e.n)
+      if e.max and m > e.max then m = e.max end
+      return m, true
+    end
+  elseif k == "attrsAll" then
+    local all = true
+    for _, t in ipairs(e.attrs or {}) do
+      if not summary.byType[t] then all = false end
+    end
+    if all then return e.atk, true end
+  end
+  return e.base or 1, false
+end
+
+-- Conditional ATK multiplier for a member given the turn summary (see Combat.summarize).
+function Skills.condAtkMult(defs, member, summary)
+  local mult = 1
+  for e in eachEffect(defs) do
+    if CONDITIONAL[e.kind] then
       local filtered = { family = e.family, families = e.families, attr = e.forAttr }
-      if Skills.matches(filtered, member) then mult = mult * m end
+      if Skills.matches(filtered, member) then mult = mult * Skills.condValue(e, summary) end
     end
   end
   return mult
 end
 
-local function sumKind(def, kind, field)
-  local total = 0
-  if def then
+-- Which leader conditions does this summary meet? List of { def, effect, met } for the UI
+-- ("Frost + Nature: x2.5"). Pure.
+function Skills.conditions(defs, summary)
+  local out = {}
+  for _, def in ipairs(asList(defs)) do
     for _, e in ipairs(def.effects) do
-      if e.kind == kind then total = total + (e[field] or 0) end
+      if CONDITIONAL[e.kind] then
+        local m, met = Skills.condValue(e, summary)
+        out[#out + 1] = { leader = def.key, effect = e, met = met, mult = m }
+      end
     end
+  end
+  return out
+end
+
+local function sumKind(defs, kind, field)
+  local total = 0
+  for e in eachEffect(defs) do
+    if e.kind == kind then total = total + (e[field] or 0) end
   end
   return total
 end
 
-function Skills.leaderMoveTime(def) return sumKind(def, "moveTime", "seconds") end
+function Skills.leaderMoveTime(defs) return sumKind(defs, "moveTime", "seconds") end
 
-function Skills.damageReduction(def)
+function Skills.damageReduction(defs)
   local keep = 1
-  if def then
-    for _, e in ipairs(def.effects) do
-      if e.kind == "damageReduction" then keep = keep * (1 - e.pct) end
-    end
+  for e in eachEffect(defs) do
+    if e.kind == "damageReduction" then keep = keep * (1 - e.pct) end
   end
   return 1 - keep
 end
 
-function Skills.healMult(def)
+function Skills.healMult(defs)
   local m = 1
-  if def then
-    for _, e in ipairs(def.effects) do
-      if e.kind == "healMult" then m = m * e.mult end
-    end
+  for e in eachEffect(defs) do
+    if e.kind == "healMult" then m = m * e.mult end
   end
   return m
 end

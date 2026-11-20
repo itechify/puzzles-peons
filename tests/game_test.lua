@@ -66,7 +66,7 @@ T.test("starter choice gives four creatures once, leader first", function()
   T.eq(select(2, Game.chooseStarter(db2, "dragons")), "unknownStarter")
 end)
 
-T.test("startRun builds a run with intents, full cooldowns and a team snapshot", function()
+T.test("startRun builds a run with intents, partly charged actives and a team snapshot", function()
   local db = newDb("murloc")
   local run, events = Game.startRun(db, "elwynn", 1234)
   T.ok(run and db.run == run)
@@ -74,7 +74,7 @@ T.test("startRun builds a run with intents, full cooldowns and a team snapshot",
   T.eq(events[1].type, "runStart")
   T.eq(ofType(events, "floorStart")[1].floor, 1)
   T.eq(#run.team, 4)
-  for _, m in ipairs(run.team) do T.eq(m.cd, m.cdMax) end
+  for _, m in ipairs(run.team) do T.eq(m.cd, math.max(1, m.cdMax - 2), "starts charged: max(1, cd - 2)") end
   for _, e in ipairs(run.enemies) do
     T.ok(e.intent and e.intent.text, "intent shown before the first move")
   end
@@ -122,7 +122,7 @@ T.test("a move resolves the board and emits events in turn order", function()
   T.ok(text:find("attack") < text:find("cooldowns"), "attacks before statuses")
   T.ok(text:find("cooldowns") < text:find("countdown"), "statuses before countdowns")
   T.eq(db.run.turn, 1)
-  for _, m in ipairs(db.run.team) do T.eq(m.cd, m.cdMax - 1) end
+  for _, m in ipairs(db.run.team) do T.eq(m.cd, math.max(1, m.cdMax - 2) - 1) end
 end)
 
 T.test("floors advance with new enemies; the last floor is the boss; victory claims rewards", function()
@@ -262,6 +262,7 @@ end
 T.test("mid-run reload is equivalent: a saved copy continues identically, across floors", function()
   local db = newDb("peon")
   Game.startRun(db, "elwynn", 2024)
+  db.run.hp, db.run.maxHp = 50000, 50000 -- random moves must not lose the run before it changes floors
   local pr = RNG.new(31)
   play(db, pr, 4)
   local copy = Util.deepCopy(db)
@@ -421,7 +422,7 @@ T.test("actives: convert, spawn, delay, shield and heal change the run as descri
   run.hp = 1
   run.status.poison = { dmg = 5, turns = 2 }
   ok, ev = Game.useActive(db, 2)
-  T.eq(ev[1].effects[1].amount, run.rcv * 4)
+  T.eq(ev[1].effects[1].amount, run.rcv * 2)
   T.eq(run.status.poison, nil)
   -- a shield active from the kobold squad halves the next enemy phase
   local db2 = newDb("kobold")
@@ -545,4 +546,115 @@ T.test("team slots: valid uids only, leader required, moving swaps", function()
   -- a second team can be created
   T.ok(Game.setTeamSlot(db, 2, 1, 3))
   T.eq(p.teams[2][1], 3)
+end)
+
+T.test("helper: the slot-5 creature's leader skill applies, even with holes in slots 2-4", function()
+  local db = newDb("murloc")
+  local p = db.profile
+  local whelp = ns.Profile.addCreature(p, "black_whelp", 0)
+  local before = Game.teamPreview(db)
+  T.eq(before.helper, nil)
+  T.eq(before.helperText, nil)
+  T.ok(Game.setTeamSlot(db, 1, 5, whelp))
+  T.ok(Game.setTeamSlot(db, 1, 3, nil))
+  T.ok(Game.setTeamSlot(db, 1, 4, nil))
+  local preview = Game.teamPreview(db)
+  T.eq(preview.leader, "mrglglgl")
+  T.eq(preview.helper, "dragons_hunger")
+  T.eq(preview.helperName, "Dragon's Hunger")
+  T.ok(preview.helperText:find("^Dragon's Hunger: "), preview.helperText)
+  T.eq(preview.helperSlot, 5)
+  T.eq(preview.helperUid, whelp)
+  T.eq(#preview.members, 3)
+  T.eq(preview.members[3].helper, true)
+  local run = Game.startRun(db, "elwynn", 5)
+  T.eq(run.maxHp, preview.hp, "the preview's HP is the run's")
+  T.eq(run.rcv, preview.rcv)
+  T.eq(Game.moveTime(db), preview.moveTime)
+  T.eq(run.team[3].key, "black_whelp")
+  T.eq(run.team[3].helper, true)
+  T.eq(#ns.Skills.leaderDefs(run), 2)
+  -- a creature in slot 4 is a plain member, not a helper
+  Game.abandonRun(db)
+  T.ok(Game.setTeamSlot(db, 1, 4, whelp))
+  T.eq(p.teams[1][5], nil)
+  T.eq(Game.teamPreview(db).helper, nil)
+end)
+
+T.test("pity is committed with the run: victory keeps resets, defeat keeps only the misses", function()
+  local db = newDb("kobold")
+  db.profile.pity = { timber_wolf = 2, kobold_miner = 1 }
+  Game.startRun(db, "elwynn", 21)
+  T.eq(db.run.pity, { timber_wolf = 2, kobold_miner = 1 })
+  db.run.pity.timber_wolf, db.run.misses.timber_wolf = 0, 1 -- missed once, then dropped
+  db.run.pity.young_forest_bear, db.run.misses.young_forest_bear = 2, 2
+  table.insert(db.run.earned.drops, "timber_wolf")
+  for _ = 1, db.run.floors do winFloor(db) end
+  T.eq(db.lastResult.result, "victory")
+  T.eq(db.profile.pity, { kobold_miner = 1, young_forest_bear = 2 })
+  -- defeat: the drop is lost, so its pity is not reset; misses still count
+  Game.ackResult(db)
+  Game.startRun(db, "elwynn", 22)
+  db.run.pity.kobold_miner, db.run.misses.kobold_miner = 0, 3
+  db.run.pity.young_forest_bear, db.run.misses.young_forest_bear = 3, 1
+  Game.abandonRun(db)
+  T.eq(db.profile.pity, { kobold_miner = 4, young_forest_bear = 3 })
+  -- a partial run does not break the commit
+  db.run = { id = "r99" }
+  Game.abandonRun(db)
+  T.eq(db.profile.pity, { kobold_miner = 4, young_forest_bear = 3 })
+  -- dungeon cards read the committed pity
+  local drops = Game.likelyDrops(db, "elwynn")
+  for _, r in ipairs(drops) do
+    if r.key == "kobold_miner" then T.near(r.chance, ns.Enemies.kobold_worker.dropRate + 0.2, 1e-9) end
+  end
+end)
+
+T.test("trophies come from the first clear only; boss recruits drop 100% on it", function()
+  local db = newDb("murloc")
+  Game.startRun(db, "elwynn", 4)
+  local hogger
+  for _ = 1, db.run.floors - 1 do winFloor(db) end
+  for _, e in ipairs(db.run.enemies) do if e.key == "hogger" then hogger = e end end
+  T.eq(hogger.dropRate, 1)
+  winFloor(db)
+  T.eq(db.lastResult.items, { "hogger_paw" })
+  T.eq(db.profile.items.hogger_paw, 1)
+  Game.ackResult(db)
+  Game.startRun(db, "elwynn", 5)
+  for _ = 1, db.run.floors do winFloor(db) end
+  T.eq(db.lastResult.firstClear, false)
+  T.eq(db.lastResult.items, {})
+  T.eq(db.profile.items.hogger_paw, 1)
+end)
+
+T.test("duplicates report the cooldown change; at max skill they become gold", function()
+  local db = newDb("murloc")
+  local p = db.profile
+  local r1 = ns.Profile.recruit(p, "murloc_forager", "r1") -- forage cd 4: 4 -> 3 -> 2
+  T.eq({ r1.duplicate, r1.skill, r1.cdFrom, r1.cdTo }, { true, 1, 4, 3 })
+  local r2 = ns.Profile.recruit(p, "murloc_forager", "r2")
+  T.eq({ r2.skill, r2.cdFrom, r2.cdTo }, { 2, 4, 2 })
+  T.eq(ns.Describe.recruit(r2), "Skill Lv 2: cd 4->2")
+  local gold = p.gold
+  local r3 = ns.Profile.recruit(p, "murloc_forager", "r3")
+  T.eq(r3.gold, ns.Progression.DUPLICATE_GOLD * ns.Creatures.murloc_forager.rarity)
+  T.eq(r3.skill, 2)
+  T.eq(p.gold, gold + r3.gold)
+  -- a creature whose cooldown floor is reached sooner caps sooner
+  ns.Actives.t_cd3 = { name = "Quick", cd = 3, effects = { { kind = "cure" } } }
+  ns.Creatures.t_quick = { name = "Quick", family = "beast", attr = "fire", rarity = 1, maxLevel = 15,
+    hp = { 1, 2 }, atk = { 1, 2 }, rcv = { 1, 2 }, active = "t_cd3", leader = "pack_hunter" }
+  T.eq(ns.Progression.skillCap("t_quick"), 1)
+  ns.Profile.addCreature(p, "t_quick", 0)
+  T.eq(ns.Profile.recruit(p, "t_quick", "r4").skill, 1)
+  T.ok(ns.Profile.recruit(p, "t_quick", "r5").gold, "skill 1 is already this creature's max")
+  ns.Creatures.t_quick, ns.Actives.t_cd3 = nil, nil
+  -- the recruit event carries the cooldown change
+  Game.startRun(db, "elwynn", 6)
+  table.insert(db.run.earned.drops, "murloc_oracle")
+  for _ = 1, db.run.floors do winFloor(db) end
+  local ev
+  for _, r in ipairs(ns.Util.deepCopy(db.lastResult.recruits)) do if r.key == "murloc_oracle" then ev = r end end
+  T.eq({ ev.duplicate, ev.skill, ev.cdFrom, ev.cdTo }, { true, 1, 6, 5 })
 end)

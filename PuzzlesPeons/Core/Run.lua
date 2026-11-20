@@ -10,6 +10,13 @@ local Util = ns.Util
 
 Run.COLS, Run.ROWS = 6, 5
 
+-- Actives start a run partly charged: cd = max(1, cdMax - START_CHARGE).
+Run.START_CHARGE = 2
+
+function Run.startCd(cdMax)
+  return math.max(1, (cdMax or 0) - Run.START_CHARGE)
+end
+
 -- Snapshot of one collection entry as a team member.
 function Run.member(entry)
   local c = ns.Creatures[entry.key]
@@ -19,26 +26,36 @@ function Run.member(entry)
     uid = entry.uid, key = entry.key, level = entry.level or 1, skill = entry.skill or 0,
     hp = s.hp, atk = s.atk, rcv = s.rcv,
     attr = c.attr, sub = c.sub, family = c.family,
-    active = c.active, leader = c.leader, cd = cdMax, cdMax = cdMax, bound = 0,
+    active = c.active, leader = c.leader, cd = Run.startCd(cdMax), cdMax = cdMax, bound = 0,
   }
 end
 
--- Members for a list of uids (leader first). Missing uids are skipped.
-function Run.members(profile, uids)
+-- Members for a list of uids (leader first). Missing uids are skipped. helperUid (optional) is
+-- the slot-5 helper: its member is flagged `helper = true` and its leader skill also applies.
+function Run.members(profile, uids, helperUid)
   local out = {}
   for _, uid in ipairs(uids) do
     local entry = profile.collection[uid]
-    if entry and ns.Creatures[entry.key] then out[#out + 1] = Run.member(entry) end
+    if entry and ns.Creatures[entry.key] then
+      local m = Run.member(entry)
+      if helperUid ~= nil and uid == helperUid and #out > 0 then m.helper = true end
+      out[#out + 1] = m
+    end
   end
   return out
 end
 
--- Team totals under the leader's static multipliers: maxHp, rcv (both integers).
+-- The members of a profile team (leader first, helper flagged).
+function Run.teamMembers(profile, teamIdx)
+  return Run.members(profile, ns.Profile.teamUids(profile, teamIdx), ns.Profile.helperUid(profile, teamIdx))
+end
+
+-- Team totals under the leader and helper static multipliers: maxHp, rcv (both integers).
 function Run.teamTotals(members)
-  local def = members[1] and ns.Leaders[members[1].leader] or nil
+  local defs = ns.Skills.teamLeaderDefs(members)
   local hp, rcv = 0, 0
   for _, m in ipairs(members) do
-    local _, hm, rm = ns.Skills.staticMults(def, m)
+    local _, hm, rm = ns.Skills.staticMults(defs, m)
     hp = hp + floor(m.hp * hm)
     rcv = rcv + m.rcv * rm
   end
@@ -57,7 +74,7 @@ function Run.makeEnemy(key, scale, firstClear)
     hp = hp, maxHp = hp, atk = floor(d.atk * scale + 0.5), def = d.def or 0,
     cd = d.cd or 2, cdMax = d.cd or 2, step = 1, dead = false,
     pattern = Util.deepCopy(d.pattern), thresholds = d.thresholds and Util.deepCopy(d.thresholds) or nil,
-    recruit = d.recruit, dropRate = dropRate,
+    recruit = d.recruit, dropRate = dropRate, chance = d.recruit and dropRate or nil,
     status = {},
   }
   return e
@@ -99,6 +116,7 @@ function Run.spawnFloor(run, rng, events, firstClear)
   run.enemies = Run.floorEnemies(run, rng, firstClear)
   run.target = nil
   local Combat = ns.Combat
+  Combat.refreshChances(run)
   for _, e in ipairs(run.enemies) do
     Combat.setNextIntent(run, e, rng)
     local d = ns.Enemies[e.key]
@@ -123,7 +141,7 @@ end
 function Run.new(profile, dungeonKey, seed, opts)
   opts = opts or {}
   local dungeon = ns.Dungeons[dungeonKey]
-  local team = Run.members(profile, ns.Profile.teamUids(profile))
+  local team = Run.teamMembers(profile)
   local maxHp, rcv = Run.teamTotals(team)
   local run = {
     id = opts.id, dungeon = dungeonKey, floor = 1, floors = #dungeon.floors, turn = 0,
@@ -133,6 +151,7 @@ function Run.new(profile, dungeonKey, seed, opts)
     team = team, target = nil, enemies = {},
     status = { buffs = {} },
     earned = { xp = 0, gold = 0, drops = {}, items = {}, floors = 0 },
+    pity = ns.Profile.pityCopy(profile), misses = {},
     firstClear = opts.firstClear or nil,
   }
   local rng = ns.RNG.new(run.rng)
@@ -205,5 +224,7 @@ function Run.validate(run)
   run.earned.gold = tonumber(run.earned.gold) or 0
   if type(run.earned.drops) ~= "table" then run.earned.drops = {} end
   if type(run.earned.items) ~= "table" then run.earned.items = {} end
+  if type(run.pity) ~= "table" then run.pity = {} end
+  if type(run.misses) ~= "table" then run.misses = {} end
   return true
 end

@@ -42,16 +42,19 @@ local function orbList(from)
   return orbName(from)
 end
 
+-- "Murloc ", "Beast and Gnoll ", "Fire ", "Kobold Fire " or "" (everyone).
 local function who(e)
+  local s = ""
   if e.families then
     local names = {}
     for _, f in ipairs(e.families) do names[#names + 1] = Describe.family(f) end
-    return table.concat(names, " and ") .. " "
+    s = table.concat(names, " and ") .. " "
+  elseif e.family then
+    s = Describe.family(e.family) .. " "
   end
-  if e.family then return Describe.family(e.family) .. " " end
-  if e.attr then return orbName(e.attr) .. " " end
-  if e.forAttr then return orbName(e.forAttr) .. " " end
-  return ""
+  local attr = e.attr or e.forAttr
+  if attr then s = s .. orbName(attr) .. " " end
+  return s
 end
 
 ------------------------------------------------------------------------ actives
@@ -69,7 +72,10 @@ local function effectText(e, ctx)
   elseif k == "healPct" then return "Heal " .. pct(e.pct) .. " of max HP"
   elseif k == "cure" then return "Cure poison"
   elseif k == "cleanse" then return "Turn Blight orbs into Heal and cure poison"
-  elseif k == "buff" then return who(e) .. "ATK " .. fmtMult(e.atkMult) .. " for " .. turns(e.turns)
+  elseif k == "buff" then
+    local subject = who(e)
+    if subject == "" then subject = "Team " end
+    return subject .. "ATK " .. fmtMult(e.atkMult) .. " for " .. turns(e.turns)
   elseif k == "moveTime" then return "+" .. seconds(e.seconds) .. " move time for " .. turns(e.turns)
   elseif k == "gravity" then return "Deal " .. pct(e.pct) .. " of every enemy's current HP"
   elseif k == "strike" then
@@ -110,6 +116,29 @@ end
 
 ------------------------------------------------------------------------ leaders
 
+-- Who a conditional leader effect applies to (bigMatch's own `attr` is the combo, not a filter).
+local function condWho(e)
+  return who({ family = e.family, families = e.families, attr = e.forAttr })
+end
+
+local function joinAnd(list)
+  if #list <= 1 then return list[1] or "" end
+  return table.concat(list, ", ", 1, #list - 1) .. " and " .. list[#list]
+end
+
+-- "x1.5 / x2.5 / x3.5 at 3 / 4 / 5" for an effect that steps up from n, until max or `top`.
+local function steps(e, top)
+  local mults, counts = {}, {}
+  for n = e.n, top do
+    local m = e.atk + (e.step or 0) * (n - e.n)
+    if e.max and m > e.max then m = e.max end
+    mults[#mults + 1] = fmtMult(m)
+    counts[#counts + 1] = fmtInt(n)
+    if e.max and m >= e.max then break end
+  end
+  return table.concat(mults, " / ") .. " at " .. table.concat(counts, " / ")
+end
+
 local function leaderEffectText(e)
   local k = e.kind
   if k == "stat" then
@@ -120,16 +149,26 @@ local function leaderEffectText(e)
     local subject = who(e)
     if subject == "" then subject = "Team " end
     return subject .. table.concat(bits, ", ")
-  elseif k == "combos" then
-    local s = who(e) .. "ATK " .. fmtMult(e.atk) .. " at " .. fmtInt(e.n) .. "+ combos"
-    if e.step then s = s .. " (+" .. fmtMult(e.step):sub(2) .. " per extra combo" ..
-      (e.max and (", up to " .. fmtMult(e.max)) or "") .. ")" end
-    return s
-  elseif k == "bigMatch" then
-    return "ATK " .. fmtMult(e.atk) .. " when matching " .. fmtInt(e.n) .. "+ " ..
-      (e.attr and (orbName(e.attr) .. " ") or "") .. "orbs at once"
-  elseif k == "rainbow" then
-    return "ATK " .. fmtMult(e.atk) .. " when " .. fmtInt(e.n) .. "+ orb types are matched"
+  elseif k == "combos" or k == "bigMatch" or k == "rainbow" or k == "attrsAll" then
+    local subject = condWho(e)
+    if subject == "" then subject = "Team " end
+    local head = subject .. "ATK " .. ((e.base and e.base ~= 1) and (fmtMult(e.base) .. ", ") or "")
+    if k == "combos" then
+      local s = head .. fmtMult(e.atk) .. " at " .. fmtInt(e.n) .. "+ combos"
+      if e.step then s = s .. " (+" .. fmtMult(e.step):sub(2) .. " per extra combo" ..
+        (e.max and (", up to " .. fmtMult(e.max)) or "") .. ")" end
+      return s
+    elseif k == "bigMatch" then
+      return head .. fmtMult(e.atk) .. " when a " .. (e.attr and (orbName(e.attr) .. " ") or "") ..
+        "combo has " .. fmtInt(e.n) .. "+ orbs"
+    elseif k == "rainbow" then
+      if e.step then return head .. steps(e, 5) .. " attributes matched" end
+      return head .. fmtMult(e.atk) .. " when " .. fmtInt(e.n) .. "+ attributes are matched"
+    end
+    local names = {}
+    for _, t in ipairs(e.attrs or {}) do names[#names + 1] = orbName(t) end
+    return head .. fmtMult(e.atk) .. " when " .. joinAnd(names) ..
+      (#names == 2 and " are both matched" or " are all matched")
   elseif k == "moveTime" then return "+" .. seconds(e.seconds) .. " move time"
   elseif k == "damageReduction" then return "Take " .. pct(e.pct) .. " less damage"
   elseif k == "healMult" then return "Heal " .. fmtMult(e.mult)
@@ -195,7 +234,9 @@ function Describe.teamStatus(run)
   if st.haste then out[#out + 1] = "Hasted: -" .. seconds(st.haste.seconds) .. " move time (" .. turns(st.haste.turns) .. ")" end
   if st.moveBonus then out[#out + 1] = "Focused: +" .. seconds(st.moveBonus.seconds) .. " move time (" .. turns(st.moveBonus.turns) .. ")" end
   for _, b in ipairs(st.buffs or {}) do
-    out[#out + 1] = "Empowered: " .. who(b) .. "ATK " .. fmtMult(b.atkMult) .. " (" .. turns(b.turns) .. ")"
+    local subject = who(b)
+    if subject == "" then subject = "Team " end
+    out[#out + 1] = "Empowered: " .. subject .. "ATK " .. fmtMult(b.atkMult) .. " (" .. turns(b.turns) .. ")"
   end
   for _, m in ipairs(run and run.team or {}) do
     if (m.bound or 0) > 0 then
@@ -234,21 +275,128 @@ function Describe.creatureLine(key)
   return attrs .. "  " .. Describe.family(c.family) .. "  " .. fmtInt(c.rarity) .. "-star"
 end
 
+-- "Skill Lv 2: cd 5->3" (the active's base cooldown and its cooldown now). nil at skill 0.
+-- Second return: true when the creature is at its skill cap (further duplicates become gold).
+function Describe.skillLevel(key, skill)
+  local c = ns.Creatures[key]
+  skill = skill or 0
+  if not c or skill <= 0 then return nil end
+  local P = ns.Progression
+  return "Skill Lv " .. fmtInt(skill) .. ": cd " .. fmtInt(P.cdMax(c.active, 0)) .. "->" ..
+    fmtInt(P.cdMax(c.active, skill)), skill >= P.skillCap(key)
+end
+
+-- What a recruit did, for the results screen: "New recruit", "Skill Lv 2: cd 5->3",
+-- "Max skill: +100 gold". r = a rewards.recruits entry or a recruit event.
+function Describe.recruit(r)
+  if not r then return "" end
+  if not r.duplicate then return "New recruit" end
+  if r.gold then return "Max skill: +" .. fmtInt(r.gold) .. " gold" end
+  if r.cdFrom and r.cdTo then
+    return "Skill Lv " .. fmtInt(r.skill or 0) .. ": cd " .. fmtInt(r.cdFrom) .. "->" .. fmtInt(r.cdTo)
+  end
+  return "Skill Lv " .. fmtInt(r.skill or 0)
+end
+
+-- Evolution card text: "Needs: max level + Hogger's Trophy Paw", or nil when the creature does
+-- not evolve. Second return: the gold cost ("500 gold"), or nil when free.
+function Describe.evolveNeeds(key)
+  local c = ns.Creatures[key]
+  if not c or not c.evolvesTo then return nil end
+  local item = c.evolveItem and ns.Items and ns.Items[c.evolveItem]
+  local text = "Needs: max level" .. (item and (" + " .. item.name) or "")
+  local gold = (c.evolveGold or 0) > 0 and (fmtInt(c.evolveGold) .. " gold") or nil
+  return text, gold
+end
+
 -- Full tooltip lines for a creature (collection entry or key + level).
 function Describe.creature(key, level, skill)
   local c = ns.Creatures[key]
   if not c then return {} end
   local lines = { c.name, Describe.creatureLine(key), Describe.statLine(key, level or 1) }
   lines[#lines + 1] = "Active - " .. Describe.active(c.active, { skill = skill })
-  if (skill or 0) > 0 then lines[#lines + 1] = "Skill level " .. fmtInt(skill) end
+  local sl = Describe.skillLevel(key, skill)
+  if sl then lines[#lines + 1] = sl end
   lines[#lines + 1] = "Leader - " .. Describe.leader(c.leader)
+  local evo, evoGold = Describe.evolveNeeds(key)
+  if evo then
+    local to = ns.Creatures[c.evolvesTo]
+    lines[#lines + 1] = "Evolves into " .. (to and to.name or c.evolvesTo) .. ". " .. evo ..
+      (evoGold and (" (" .. evoGold .. ")") or "")
+  end
   if c.flavor then lines[#lines + 1] = c.flavor end
   return lines
 end
 
--- "Drop chance 15%" for an enemy instance or def.
-function Describe.dropChance(e)
+-- "Recruit Timber Wolf: 25% (+10% pity)" for an enemy instance or def. run (optional) supplies the
+-- pity table; without it the instance's own `chance` (kept current by Combat) is used.
+function Describe.dropChance(e, run)
   if not e.recruit or not e.dropRate or e.dropRate <= 0 then return nil end
   local c = ns.Creatures[e.recruit]
-  return "Recruit " .. (c and c.name or e.recruit) .. ": " .. pct(e.dropRate)
+  local chance = run and ns.Combat.dropChance(run, e) or e.chance or e.dropRate
+  local text = "Recruit " .. (c and c.name or e.recruit) .. ": " .. pct(chance)
+  local bonus = math.floor((chance - e.dropRate) * 100 + 0.5)
+  if bonus > 0 then text = text .. " (+" .. fmtInt(bonus) .. "% pity)" end
+  return text
+end
+
+-- The recruits a dungeon can give: a list of { key, name, chance, base, pity, boss, firstClear,
+-- owned, skill, maxed, enemies = {enemyKeys}, floors = {n} }, best chance first. `chance` includes
+-- pity and the boss's first-clear guarantee. profile (optional) supplies pity, clears and ownership.
+function Describe.dungeonDrops(dungeonKey, profile)
+  local d = ns.Dungeons[dungeonKey]
+  if not d then return {} end
+  local pity = profile and ns.Profile.pityCopy(profile) or {}
+  local prog = profile and type(profile.dungeons) == "table" and profile.dungeons[dungeonKey]
+  local firstClear = not prog or (prog.clears or 0) == 0
+  local byKey, order = {}, {}
+  local function add(enemyKey, f)
+    local en = ns.Enemies[enemyKey]
+    if not (en and en.recruit and ns.Creatures[en.recruit]) then return end
+    local base = en.dropRate or 0
+    if en.boss then base = firstClear and 1 or ns.BOSS_REPEAT_DROP end
+    if base <= 0 then return end
+    local key = en.recruit
+    local chance = math.min(1, base + ns.Combat.PITY_STEP * (pity[key] or 0))
+    local r = byKey[key]
+    if not r then
+      local entry = profile and type(profile.collection) == "table" and ns.Profile.lineEntry(profile, key) or nil
+      r = { key = key, name = ns.Creatures[key].name, chance = 0, base = 0, pity = pity[key] or 0,
+        boss = false, firstClear = false, owned = entry ~= nil, skill = entry and entry.skill or 0,
+        enemies = {}, floors = {} }
+      r.maxed = entry ~= nil and r.skill >= ns.Progression.skillCap(entry.key)
+      byKey[key] = r
+      order[#order + 1] = key
+    end
+    if chance > r.chance then r.chance = chance end
+    if base > r.base then r.base = base end
+    if en.boss then r.boss, r.firstClear = true, firstClear end
+    local seen = false
+    for _, k in ipairs(r.enemies) do if k == enemyKey then seen = true end end
+    if not seen then r.enemies[#r.enemies + 1] = enemyKey end
+    if r.floors[#r.floors] ~= f then r.floors[#r.floors + 1] = f end
+  end
+  for f, spec in ipairs(d.floors) do
+    if spec.boss then add(spec.boss, f) end
+    for _, k in ipairs(spec.adds or {}) do add(k, f) end
+    for _, k in ipairs(spec.pool or {}) do add(k, f) end
+  end
+  local out = {}
+  for _, key in ipairs(order) do out[#out + 1] = byKey[key] end
+  table.sort(out, function(a, b)
+    if a.chance ~= b.chance then return a.chance > b.chance end
+    return a.name < b.name
+  end)
+  return out
+end
+
+-- "Likely drops: Hogger 100%, Timber Wolf 20%, Kobold Miner 15%" (at most `max` entries, default 4).
+function Describe.dropsLine(list, max)
+  local parts = {}
+  for i, r in ipairs(list or {}) do
+    if i > (max or 4) then break end
+    parts[#parts + 1] = r.name .. " " .. pct(r.chance)
+  end
+  if #parts == 0 then return "" end
+  return "Likely drops: " .. table.concat(parts, ", ")
 end

@@ -6,6 +6,7 @@ local Profile = {}
 ns.Profile = Profile
 
 Profile.TEAM_SIZE = 5
+Profile.HELPER_SLOT = 5   -- the helper: its leader skill applies alongside the slot-1 leader's
 
 function Profile.new()
   return {
@@ -17,7 +18,20 @@ function Profile.new()
     dungeons = { elwynn = { unlocked = true, clears = 0 } },
     claimed = {},
     tutorial = { drag = false, active = false, target = false },
+    pity = {},   -- [creatureKey] = recruit drop misses since its last drop (see Combat.PITY_STEP)
   }
+end
+
+-- A clean copy of the pity table (string keys, non-negative integer values only).
+function Profile.pityCopy(p)
+  local out = {}
+  if type(p) == "table" and type(p.pity) == "table" then
+    for k, v in pairs(p.pity) do
+      local n = tonumber(v)
+      if type(k) == "string" and n and n > 0 then out[k] = math.floor(n) end
+    end
+  end
+  return out
 end
 
 -- Fills missing or wrongly typed fields with defaults; keeps everything else. Returns profile.
@@ -68,6 +82,7 @@ function Profile.repair(p)
   if not p.dungeons.elwynn then p.dungeons.elwynn = d.dungeons.elwynn end
   p.dungeons.elwynn.unlocked = true
   if type(p.claimed) ~= "table" then p.claimed = {} end
+  p.pity = Profile.pityCopy(p)
   if type(p.tutorial) ~= "table" then p.tutorial = d.tutorial end
   for k, v in pairs(d.tutorial) do if type(p.tutorial[k]) ~= "boolean" then p.tutorial[k] = v end end
   -- An unknown starter key is kept (it still means "a starter was chosen").
@@ -99,11 +114,12 @@ function Profile.uids(p)
   return out
 end
 
--- A recruit: a new creature, or a duplicate that raises the skill level (or becomes gold at max).
--- Returns { uid, key, duplicate, skill, gold }.
-function Profile.recruit(p, key, runId)
+-- A recruit: a new creature, or a duplicate that raises the skill level (or becomes gold once the
+-- creature's skill is maxed, see Progression.skillCap). Returns { uid, key, duplicate, skill, gold,
+-- cdFrom, cdTo } (cdFrom/cdTo: the active's base cooldown and its cooldown at the new skill level).
+-- The owned entry of a creature line: the creature itself, or its evolved form. nil if not owned.
+function Profile.lineEntry(p, key)
   local existing = Profile.findByKey(p, key)
-  -- An evolved form counts as the same creature line for duplicates.
   if not existing and ns.Creatures then
     for _, uid in ipairs(Profile.uids(p)) do
       local e = p.collection[uid]
@@ -111,13 +127,25 @@ function Profile.recruit(p, key, runId)
       if c and c.evolvedFrom == key then existing = e break end
     end
   end
+  return existing
+end
+
+function Profile.recruit(p, key, runId)
+  -- An evolved form counts as the same creature line for duplicates.
+  local existing = Profile.lineEntry(p, key)
   if existing then
-    if (existing.skill or 0) < ns.Progression.SKILL_MAX then
-      existing.skill = (existing.skill or 0) + 1
-      return { uid = existing.uid, key = key, duplicate = true, skill = existing.skill }
+    local P = ns.Progression
+    local skill = existing.skill or 0
+    local c = ns.Creatures and ns.Creatures[existing.key]
+    local active = c and c.active
+    if skill < P.skillCap(existing.key) then
+      existing.skill = skill + 1
+      return { uid = existing.uid, key = key, duplicate = true, skill = existing.skill,
+        cdFrom = P.cdMax(active, 0), cdTo = P.cdMax(active, existing.skill) }
     end
-    p.gold = p.gold + ns.Progression.DUPLICATE_GOLD
-    return { uid = existing.uid, key = key, duplicate = true, skill = existing.skill, gold = ns.Progression.DUPLICATE_GOLD }
+    local gold = P.duplicateGold(existing.key)
+    p.gold = p.gold + gold
+    return { uid = existing.uid, key = key, duplicate = true, skill = skill, gold = gold }
   end
   local uid = Profile.addCreature(p, key, runId)
   return { uid = uid, key = key, duplicate = false, skill = 0 }
@@ -133,6 +161,21 @@ function Profile.teamUids(p, teamIdx)
     if e and ns.Creatures and ns.Creatures[e.key] then out[#out + 1] = uid end
   end
   return out
+end
+
+-- The uid in the helper slot (slot 5) of a team, when it holds a known creature and the team has
+-- a leader in slot 1. nil otherwise.
+function Profile.helperUid(p, teamIdx)
+  local team = p.teams and p.teams[teamIdx or p.activeTeam]
+  if type(team) ~= "table" then return nil end
+  local uid = team[Profile.HELPER_SLOT]
+  local lead = team[1]
+  local function known(u)
+    local e = u and p.collection[u]
+    return e and ns.Creatures and ns.Creatures[e.key] and true or false
+  end
+  if known(uid) and known(lead) and uid ~= lead then return uid end
+  return nil
 end
 
 function Profile.isUnlocked(p, dungeonKey)

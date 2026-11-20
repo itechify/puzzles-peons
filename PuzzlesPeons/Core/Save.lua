@@ -6,7 +6,7 @@ local ADDON, ns = ...
 local Save = {}
 ns.Save = Save
 
-Save.CURRENT = 1
+Save.CURRENT = 2
 
 Save.DEFAULT_SETTINGS = {
   sound = true,
@@ -42,6 +42,43 @@ Save.MIGRATIONS = {
     end
     if db.run == nil and type(db.currentRun) == "table" then db.run = db.currentRun end
     db.currentRun = nil
+  end,
+
+  [2] = function(db)
+    -- v1 -> v2 (Revision 1): recruit pity in the profile; a run in progress re-snapshots each
+    -- member's creature-defined fields (actives and leaders were reworked, the Kobold Tunneler
+    -- changed attribute), keeps its cooldown progress, flags the slot-5 helper and gains pity.
+    local p = db.profile
+    if type(p) == "table" and type(p.pity) ~= "table" then p.pity = {} end
+    local run = db.run
+    if type(run) ~= "table" or type(run.team) ~= "table" then return end
+    local helperUid
+    if type(p) == "table" and type(p.teams) == "table" then
+      local team = p.teams[tonumber(p.activeTeam) or 1]
+      if type(team) == "table" then helperUid = team[5] end
+    end
+    for i, m in ipairs(run.team) do
+      local c = type(m) == "table" and ns.Creatures and ns.Creatures[m.key]
+      if c then
+        m.attr, m.sub, m.family, m.leader = c.attr, c.sub, c.family, c.leader
+        if m.active ~= c.active then
+          m.active = c.active
+          m.cdMax = ns.Progression.cdMax(c.active, tonumber(m.skill) or 0)
+          m.cd = math.min(tonumber(m.cd) or 0, m.cdMax)
+        end
+        if i > 1 and helperUid ~= nil and m.uid == helperUid then m.helper = true end
+      end
+    end
+    if type(run.pity) ~= "table" then
+      run.pity = (type(p) == "table" and ns.Profile.pityCopy(p)) or {}
+    end
+    if type(run.misses) ~= "table" then run.misses = {} end
+    -- The Skeleton no longer drops: strip it from enemies already spawned.
+    for _, e in ipairs(type(run.enemies) == "table" and run.enemies or {}) do
+      if type(e) == "table" and ns.Creatures and ns.Creatures[e.recruit] and ns.Creatures[e.recruit].retired then
+        e.recruit, e.dropRate, e.chance = nil, nil, nil
+      end
+    end
   end,
 }
 

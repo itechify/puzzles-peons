@@ -5,6 +5,7 @@ local ADDON, ns = ...
 --
 -- Turn summary (Combat.summarize): { total, distinct, maxCount, maxByType = {type=n},
 --   byType = {type = {counts...}}, orbs = {type = orbs matched} }
+-- `distinct` counts attributes (Fire, Frost, Nature, Holy, Shadow): Heal and Blight never count.
 
 local Combat = {}
 ns.Combat = Combat
@@ -14,6 +15,7 @@ local floor = math.floor
 Combat.ENRAGE_MULT = 1.5
 Combat.MIN_MOVE_TIME = 2
 Combat.MOVE_TIMES = { relaxed = 7, standard = 5, brisk = 4 }
+Combat.ATTRS = { fire = true, frost = true, nature = true, holy = true, shadow = true }
 
 ------------------------------------------------------------------------ formulas
 
@@ -24,7 +26,7 @@ function Combat.summarize(combos)
     local t = c.type
     if not s.byType[t] then
       s.byType[t] = {}
-      if t ~= "blight" then s.distinct = s.distinct + 1 end
+      if Combat.ATTRS[t] then s.distinct = s.distinct + 1 end
     end
     table.insert(s.byType[t], c.count)
     s.orbs[t] = (s.orbs[t] or 0) + c.count
@@ -62,7 +64,7 @@ end
 function Combat.planAttacks(run, summary)
   local plan = {}
   local Skills = ns.Skills
-  local def = Skills.leaderDef(run)
+  local def = Skills.leaderDefs(run)
   local comboMult = Combat.comboMult(summary.total)
   for slot = 1, #run.team do
     local m = run.team[slot]
@@ -96,7 +98,7 @@ function Combat.planHeal(run, summary)
   if not list then return 0, false end
   local f = 0
   for _, n in ipairs(list) do f = f + Combat.orbFactor(n) end
-  local amount = floor(run.rcv * f * Combat.comboMult(summary.total) * ns.Skills.healMult(ns.Skills.leaderDef(run)))
+  local amount = floor(run.rcv * f * Combat.comboMult(summary.total) * ns.Skills.healMult(ns.Skills.leaderDefs(run)))
   return amount, (summary.orbs.heal or 0) >= 4
 end
 
@@ -148,19 +150,50 @@ function Combat.hitEnemy(run, i, raw, attr, summary)
   return res
 end
 
+-- Recruit pity: each miss adds PITY_STEP to that creature's drop chance until it drops.
+-- run.pity[creatureKey] = misses since the last drop (a copy of profile.pity taken at run start);
+-- run.misses[creatureKey] = misses during this run (a defeat commits only these, see Game).
+Combat.PITY_STEP = 0.05
+
+-- The drop chance of an enemy instance right now, pity included (0 when it recruits nothing).
+function Combat.dropChance(run, e)
+  if not e.recruit or (e.dropRate or 0) <= 0 then return 0 end
+  local misses = run and type(run.pity) == "table" and tonumber(run.pity[e.recruit]) or 0
+  local p = e.dropRate + Combat.PITY_STEP * misses
+  if p > 1 then p = 1 end
+  return p
+end
+
+-- Refreshes the displayed chance (e.chance) of every living enemy.
+function Combat.refreshChances(run)
+  for _, e in ipairs(run.enemies or {}) do
+    if not e.dead and e.recruit then e.chance = Combat.dropChance(run, e) end
+  end
+end
+
 -- Marks enemy i defeated, rolls its drop and appends an enemyDefeated event.
 function Combat.defeatEnemy(run, i, rng, events)
   local e = run.enemies[i]
   if e.dead then return end
   e.dead, e.hp, e.intent = true, 0, nil
-  local drop
-  if e.recruit and (e.dropRate or 0) > 0 and rng:chance(e.dropRate) then
-    drop = e.recruit
-    run.earned = run.earned or { xp = 0, gold = 0, drops = {}, items = {} }
-    table.insert(run.earned.drops, drop)
+  local drop, chance
+  if e.recruit and (e.dropRate or 0) > 0 then
+    chance = Combat.dropChance(run, e)
+    if type(run.pity) ~= "table" then run.pity = {} end
+    if type(run.misses) ~= "table" then run.misses = {} end
+    if rng:chance(chance) then
+      drop = e.recruit
+      run.earned = run.earned or { xp = 0, gold = 0, drops = {}, items = {} }
+      table.insert(run.earned.drops, drop)
+      run.pity[e.recruit] = 0
+    else
+      run.pity[e.recruit] = (tonumber(run.pity[e.recruit]) or 0) + 1
+      run.misses[e.recruit] = (tonumber(run.misses[e.recruit]) or 0) + 1
+    end
+    Combat.refreshChances(run)
   end
   if run.target == i then run.target = nil end
-  events[#events + 1] = { type = "enemyDefeated", enemy = i, drop = drop }
+  events[#events + 1] = { type = "enemyDefeated", enemy = i, drop = drop, chance = chance }
 end
 
 -- Runs the turn's attacks: attack events (slot order), enemyDefeated events after the killing hit.
@@ -325,7 +358,7 @@ function Combat.enemyAct(run, i, rng, events, preemptive)
   if a == "attack" then
     local keep = 1
     if run.status.shield then keep = keep * (1 - run.status.shield.reduce) end
-    keep = keep * (1 - ns.Skills.damageReduction(ns.Skills.leaderDef(run)))
+    keep = keep * (1 - ns.Skills.damageReduction(ns.Skills.leaderDefs(run)))
     ev.hits = {}
     for _ = 1, it.hits or 1 do
       if run.hp <= 0 then break end
@@ -437,7 +470,7 @@ end
 function Combat.moveTime(run, settingKey)
   local t = Combat.MOVE_TIMES[settingKey or "standard"] or Combat.MOVE_TIMES.standard
   if run then
-    t = t + ns.Skills.leaderMoveTime(ns.Skills.leaderDef(run))
+    t = t + ns.Skills.leaderMoveTime(ns.Skills.leaderDefs(run))
     local st = run.status or {}
     if st.moveBonus then t = t + st.moveBonus.seconds end
     if st.haste then t = t - st.haste.seconds end

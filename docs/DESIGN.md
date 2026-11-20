@@ -201,3 +201,24 @@ A full clear unlocks the next dungeon. Clears are repeatable for XP, gold, drops
 9. **Medals per dungeon** (a later iteration). Each pays gold once: Cleared, Swift (≤ N turns), and Restricted (for example "no Fire creatures").
 10. **Trophies** come from the first clear only. Evolution for milestone 1 can ship for one leader, Tidehunter → Tidecaller, and the evolved
     leader skill must beat the Hogger-class leaders.
+
+### Revision 1 as implemented (deviations and clarifications)
+
+- **Zug Zug and Work Complete! apply to Peons** (the whole starter squad is Peon). Revision 1 doesn't say whom Zug Zug
+  multiplies. Applied to the whole team, Zug Zug ×3.5 with an Elemental Fury helper gives Elementals ×10.5, beyond the ×6–8
+  stacking target. Scoping it keeps every Revision 1 number unchanged without a hard clamp. For the same reason, *Candle Is Mine!*
+  is Kobold Fire, and *The Brotherhood Rises* is "Defias ATK ×1.5, ×3 at 5+ combos". `tests/balance_test.lua` enumerates every
+  lead and helper pair one save can own: the best reach ×6–8 and none exceed ×8. The alternative is team-wide Zug Zug plus an
+  ×8 clamp on stacked leader ATK.
+- **Elemental Fury is the Fire Elemental's alone.** The Water Elemental leads with *Rising Tide* (Frost ATK ×2 at 4+ combos) and the
+  Earth Elemental with *Bedrock* (Elemental HP ×1.5, 15% less damage). Two Elemental Furies would stack to ×9, and the trio
+  would otherwise be redundant picks.
+- **Evolved leaders** (all three evolutions kept) match Hogger's flat ×2 when their condition fails and beat it when it holds:
+  *Mrglglgl Tide!* Murloc ×2 → ×3 with Frost and Nature, HP ×1.5. *Candle Is Mine!* Kobold Fire ×2 → ×3 at a 4+ Fire combo.
+  *Work Complete!* Peon ×2 → ×2.5 / ×3.5 / ×4 at 3 / 4 / 5 attributes.
+- **Skeleton is retired, not deleted.** It no longer drops (the Mine Skeleton stays as a non-recruitable enemy), but saves that own one
+  keep a working creature.
+- **Pity on defeat:** misses still count, and a drop lost to defeat does not reset its pity.
+- **Duplicates** stop at the skill level where the cooldown stops falling (cooldown floor 2). After that they pay 50 × rarity gold.
+- **Pacing:** the Deadmines keep six floors so in-progress saves stay valid. They are shorter because floors 1 and 4 hold 1–2
+  enemies, pool and add scale is lower, and the three bosses have less HP.

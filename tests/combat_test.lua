@@ -61,7 +61,7 @@ T.test("combo multiplier and orb-count bonus", function()
   T.eq(Combat.orbFactor(5), 1.5)
   local s = combos({ { "fire", 3 }, { "fire", 4 }, { "heal", 3 }, { "blight", 3 } })
   T.eq(s.total, 4)
-  T.eq(s.distinct, 2, "blight is not an attribute for rainbow")
+  T.eq(s.distinct, 1, "Heal and Blight are not attributes for rainbow")
   T.eq(s.maxByType.fire, 4)
 end)
 
@@ -354,6 +354,8 @@ T.test("leader conditions: family, attribute, combos, bigMatch, rainbow, move ti
   out = raw("t_rainbow", { member("fire", 100) }, { { "fire", 3 }, { "heal", 3 }, { "blight", 3 } })
   T.eq(out, { 150 }, "blight does not count")
   out = raw("t_rainbow", { member("fire", 100) }, { { "fire", 3 }, { "heal", 3 }, { "holy", 3 } })
+  T.eq(out, { 150 }, "Heal does not count")
+  out = raw("t_rainbow", { member("fire", 100) }, { { "fire", 3 }, { "frost", 3 }, { "holy", 3 } })
   T.eq(out, { 375 })
   local _, r = raw("t_time", { member("fire", 100) }, { { "fire", 3 } })
   T.eq(Combat.moveTime(r, "standard"), 6.5)
@@ -368,4 +370,85 @@ T.test("defeated enemies roll drops from the run RNG", function()
   Combat.applyAttacks(run, combos({ { "fire", 3 } }), RNG.new(1), events)
   T.eq(ofType(events, "enemyDefeated")[1].drop, "timber_wolf")
   T.eq(run.earned.drops, { "timber_wolf" })
+end)
+
+T.test("dual leader: the helper's leader skill multiplies with the leader's", function()
+  ns.Leaders.t_lead = { name = "L", effects = { { kind = "stat", family = "murloc", atk = 2, hp = 1.5 },
+    { kind = "damageReduction", pct = 0.2 }, { kind = "moveTime", seconds = 1 } } }
+  ns.Leaders.t_help = { name = "H", effects = { { kind = "attrsAll", attrs = { "fire", "holy" }, base = 1.5, atk = 3 },
+    { kind = "damageReduction", pct = 0.5 }, { kind = "moveTime", seconds = 0.5 }, { kind = "stat", hp = 2 } } }
+  local function team(helperFlag)
+    return { member("fire", 100, { leader = "t_lead" }), member("holy", 100, { family = "beast" }),
+      member("frost", 100, { leader = "t_help", helper = helperFlag }) }
+  end
+  local run = mkRun(team(true), { enemy("nature", 1000) })
+  local defs = ns.Skills.leaderDefs(run)
+  T.eq(#defs, 2)
+  T.eq(ns.Skills.helperOf(run.team), run.team[3])
+  local plan = Combat.planAttacks(run, combos({ { "fire", 3 } }))
+  T.eq(plan[1].raw, 300, "leader x2 x helper base x1.5")
+  plan = Combat.planAttacks(run, combos({ { "fire", 3 }, { "holy", 3 } }))
+  T.eq({ plan[1].raw, plan[2].raw }, { 100 * 2 * 3 * 1.25, 100 * 3 * 1.25 }, "condition met: x2 x3, x combo mult")
+  T.near(ns.Skills.damageReduction(defs), 0.6, 1e-9)
+  T.eq(Combat.moveTime(run, "standard"), 6.5)
+  -- HP: the leader's murloc x1.5 and the helper's team x2 multiply
+  local hp = ns.Run.teamTotals(run.team)
+  T.eq(hp, 100 * 1.5 * 2 + 100 * 2 + 100 * 1.5 * 2)
+  -- without the helper flag only the leader applies
+  local solo = mkRun(team(nil), { enemy("nature", 1000) })
+  T.eq(#ns.Skills.leaderDefs(solo), 1)
+  T.eq(Combat.planAttacks(solo, combos({ { "fire", 3 }, { "holy", 3 } }))[1].raw, 100 * 2 * 1.25)
+  -- the leader itself is never its own helper
+  local self = mkRun({ member("fire", 100, { leader = "t_lead", helper = true }) }, { enemy("nature", 1000) })
+  T.eq(#ns.Skills.leaderDefs(self), 1)
+end)
+
+T.test("conditional leaders: base value, scaling rainbow, attrsAll", function()
+  ns.Leaders.t_scale = { name = "S", effects = { { kind = "rainbow", n = 3, atk = 1.5, step = 1, max = 3.5, base = 1.2 } } }
+  local run = mkRun({ member("fire", 100, { leader = "t_scale" }) }, { enemy("holy", 100000) })
+  local function raw(list) return Combat.planAttacks(run, combos(list))[1].raw / Combat.comboMult(#list) end
+  T.near(raw({ { "fire", 3 }, { "heal", 3 }, { "blight", 3 } }), 120, 1e-9)
+  T.near(raw({ { "fire", 3 }, { "frost", 3 }, { "nature", 3 } }), 150, 1e-9)
+  T.near(raw({ { "fire", 3 }, { "frost", 3 }, { "nature", 3 }, { "holy", 3 } }), 250, 1e-9)
+  T.near(raw({ { "fire", 3 }, { "frost", 3 }, { "nature", 3 }, { "holy", 3 }, { "shadow", 3 } }), 350, 1e-9)
+  local conds = ns.Skills.conditions(ns.Skills.leaderDefs(run), combos({ { "fire", 3 }, { "frost", 3 }, { "nature", 3 } }))
+  T.eq(#conds, 1)
+  T.eq(conds[1].met, true)
+  T.eq(conds[1].mult, 1.5)
+end)
+
+T.test("recruit pity: each miss adds 5% for that creature; a drop resets it", function()
+  local function fight(pity, rate, seed)
+    local run = mkRun({ member("fire", 1000) }, { enemy("frost", 10, { recruit = "timber_wolf", dropRate = rate }) })
+    run.pity = pity
+    local events = {}
+    Combat.applyAttacks(run, combos({ { "fire", 3 } }), RNG.new(seed), events)
+    return run, ofType(events, "enemyDefeated")[1]
+  end
+  -- RNG.new(12345)'s first roll is about 0.097
+  local run, ev = fight({}, 0.0001, 12345)
+  T.eq(ev.drop, nil)
+  T.eq(run.pity.timber_wolf, 1)
+  T.eq(run.misses.timber_wolf, 1)
+  T.near(ev.chance, 0.0001, 1e-12)
+  run, ev = fight({ timber_wolf = 1 }, 0.0001, 12345)
+  T.near(ev.chance, 0.0501, 1e-9)
+  T.eq(ev.drop, nil)
+  T.eq(run.pity.timber_wolf, 2)
+  run, ev = fight({ timber_wolf = 2 }, 0.0001, 12345)
+  T.near(ev.chance, 0.1001, 1e-9)
+  T.eq(ev.drop, "timber_wolf", "the same roll lands once pity lifts the chance past it")
+  run, ev = fight({ timber_wolf = 30 }, 0.15, 12345)
+  T.eq(ev.chance, 1, "capped at 100%")
+  T.eq(ev.drop, "timber_wolf")
+  T.eq(run.pity.timber_wolf, 0)
+  T.eq(run.misses.timber_wolf, nil)
+  -- the shown chance of living enemies follows pity
+  local e = enemy("frost", 10, { recruit = "timber_wolf", dropRate = 0.15 })
+  local r2 = mkRun({ member("fire", 1) }, { e })
+  r2.pity = { timber_wolf = 2 }
+  Combat.refreshChances(r2)
+  T.near(e.chance, 0.25, 1e-9)
+  T.eq(ns.Describe.dropChance(e), "Recruit Timber Wolf: 25% (+10% pity)")
+  T.eq(ns.Describe.dropChance(e, { pity = {} }), "Recruit Timber Wolf: 15%")
 end)

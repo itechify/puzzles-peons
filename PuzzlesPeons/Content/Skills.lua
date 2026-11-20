@@ -16,16 +16,21 @@ local ADDON, ns = ...
 --   strike{atkMult, attr?}                the user's ATK x atkMult at the target (attribute applies)
 --   reroll{}                              a fresh board with no matches
 --
--- Leader effect kinds (only the slot-1 leader's skill applies):
+-- Leader effect kinds. The slot-1 leader's skill applies, and so does the slot-5 helper's: their
+-- multipliers multiply. Balance keeps the best obtainable lead/helper pair at about x6-8 ATK
+-- (tests/balance_test.lua enumerates every pair).
 --   stat{family|families|attr|nil, atk, hp, rcv}   static multipliers for matching members (nil = everyone)
---   combos{n, atk, step?, max?}           ATK x when the turn reaches n combos (+step per extra combo, up to max)
---   bigMatch{n, atk, attr?}               ATK x when any combo (of attr, if given) has n+ orbs
---   rainbow{n, atk}                       ATK x when n+ different orb types (Heal included, Blight not) are matched
+--   combos{n, atk, step?, max?, base?}    ATK x when the turn reaches n combos (+step per extra combo, up to max)
+--   bigMatch{n, atk, attr?, base?}        ATK x when any combo (of attr, if given) has n+ orbs
+--   rainbow{n, atk, step?, max?, base?}   ATK x when n+ attributes are matched (+step per extra attribute,
+--                                         up to max). Heal and Blight never count as attributes.
+--   attrsAll{attrs={...}, atk, base?}     ATK x when every listed orb type is matched this turn
 --   moveTime{seconds}                     longer move window
 --   damageReduction{pct}                  enemy hits deal (1 - pct)
 --   healMult{mult}                        heal combos heal x mult
--- Conditional effects (combos, bigMatch, rainbow) may also carry a family/families/forAttr filter
--- (forAttr, because bigMatch's own `attr` means "a combo of this attribute").
+-- Conditional effects (combos, bigMatch, rainbow, attrsAll) may carry a family/families/forAttr filter
+-- (forAttr, because bigMatch's own `attr` means "a combo of this attribute") and a `base`: the
+-- multiplier when the condition is NOT met (default x1), so "x1.5, rising to x2.5" is one effect.
 
 local I = "Interface\\Icons\\"
 
@@ -34,7 +39,7 @@ ns.Actives = {
   tide_call = { name = "Tide Call", cd = 5, icon = I .. "Spell_Frost_FrostNova",
     effects = { { kind = "spawn", type = "frost", n = 4 } } },
   forage = { name = "Forage", cd = 4, icon = I .. "INV_Misc_Fish_02",
-    effects = { { kind = "heal", rcvMult = 4 }, { kind = "cure" } } },
+    effects = { { kind = "heal", rcvMult = 2 }, { kind = "cure" } } },
   frost_shock = { name = "Frost Shock", cd = 6, icon = I .. "Spell_Frost_FrostShock",
     effects = { { kind = "delay", turns = 1 } } },
   riptide = { name = "Riptide", cd = 5, icon = I .. "Spell_Frost_SummonWaterElemental",
@@ -58,8 +63,8 @@ ns.Actives = {
   work_work = { name = "Work Work", cd = 5, icon = I .. "INV_Pick_02",
     effects = { { kind = "moveTime", seconds = 2, turns = 1 }, { kind = "spawn", type = "fire", n = 2 },
                 { kind = "spawn", type = "holy", n = 2 } } },
-  more_work = { name = "More Work?", cd = 3, icon = I .. "Spell_Holy_Renew",
-    effects = { { kind = "heal", rcvMult = 3 } } },
+  rally = { name = "Rally", cd = 6, icon = I .. "Ability_Warrior_BattleShout",
+    effects = { { kind = "buff", atkMult = 1.5, turns = 2 } } },
   overclock = { name = "Overclock", cd = 5, icon = I .. "Trade_Engineering",
     effects = { { kind = "convert", from = "shadow", to = "fire" } } },
   exhume = { name = "Exhume", cd = 5, icon = I .. "Spell_Shadow_RaiseDead",
@@ -69,16 +74,16 @@ ns.Actives = {
                 { kind = "spawn", type = "holy", n = 3 }, { kind = "spawn", type = "shadow", n = 3 } } },
 
   -- Recruitables
-  rich_vein = { name = "Rich Vein", cd = 4, icon = I .. "INV_Ore_Copper_01",
-    effects = { { kind = "spawn", type = "fire", n = 3 } } },
+  mine_gems = { name = "Mine Gems", cd = 5, icon = I .. "INV_Misc_Gem_Ruby_01",
+    effects = { { kind = "convert", from = "blight", to = "fire" } } },
   howl = { name = "Howl", cd = 6, icon = I .. "Ability_Hunter_Pet_Wolf",
     effects = { { kind = "buff", family = "beast", atkMult = 1.5, turns = 2 } } },
   thick_hide = { name = "Thick Hide", cd = 7, icon = I .. "Ability_Hunter_Pet_Bear",
     effects = { { kind = "shield", reduce = 0.4, turns = 3 } } },
   healing_wave = { name = "Healing Wave", cd = 5, icon = I .. "Spell_Nature_HealingWaveGreater",
     effects = { { kind = "heal", rcvMult = 5 } } },
-  gnoll_smash = { name = "Gnoll Smash", cd = 5, icon = I .. "Ability_Warrior_Cleave",
-    effects = { { kind = "strike", atkMult = 4 } } },
+  rampage = { name = "Rampage", cd = 6, icon = I .. "Ability_Warrior_Rampage",
+    effects = { { kind = "buff", family = "gnoll", atkMult = 1.5, turns = 2 } } },
   savage_rend = { name = "Savage Rend", cd = 6, icon = I .. "Ability_Druid_Maul",
     effects = { { kind = "strike", atkMult = 6 } } },
   thresh = { name = "Thresh", cd = 5, icon = I .. "INV_Misc_Gear_01",
@@ -104,25 +109,30 @@ ns.Actives = {
 }
 
 ns.Leaders = {
-  -- Starter leaders and their evolved forms
+  -- Starter leaders and their evolved forms. Each evolved form beats the Hogger-class leaders
+  -- (flat x2 ATK for a family) once its board condition is met, and matches them when it is not.
   mrglglgl = { name = "Mrglglgl!",
-    effects = { { kind = "stat", family = "murloc", atk = 2, hp = 1.3 } } },
+    effects = { { kind = "stat", family = "murloc", hp = 1.3 },
+                { kind = "attrsAll", attrs = { "frost", "nature" }, family = "murloc", base = 1.5, atk = 2.5 } } },
   mrglglgl_tide = { name = "Mrglglgl Tide!",
-    effects = { { kind = "stat", family = "murloc", atk = 2.5, hp = 1.5 } } },
+    effects = { { kind = "stat", family = "murloc", hp = 1.5 },
+                { kind = "attrsAll", attrs = { "frost", "nature" }, family = "murloc", base = 2, atk = 3 } } },
   you_no_take_candle = { name = "You No Take Candle!",
-    effects = { { kind = "moveTime", seconds = 1.5 }, { kind = "stat", attr = "fire", atk = 1.75 } } },
+    effects = { { kind = "moveTime", seconds = 1.5 },
+                { kind = "bigMatch", n = 4, attr = "fire", forAttr = "fire", atk = 2.5 } } },
   candle_is_mine = { name = "Candle Is Mine!",
-    effects = { { kind = "moveTime", seconds = 2 }, { kind = "stat", attr = "fire", atk = 2 },
-                { kind = "bigMatch", n = 5, atk = 1.5 } } },
+    effects = { { kind = "moveTime", seconds = 2 }, { kind = "stat", family = "kobold", hp = 1.3 },
+                { kind = "bigMatch", n = 4, attr = "fire", family = "kobold", forAttr = "fire", base = 2, atk = 3 } } },
   zug_zug = { name = "Zug Zug",
-    effects = { { kind = "rainbow", n = 3, atk = 2.5 }, { kind = "stat", rcv = 1.5 } } },
+    effects = { { kind = "rainbow", n = 3, family = "peon", atk = 1.5, step = 1, max = 3.5 },
+                { kind = "stat", rcv = 1.5 } } },
   work_complete = { name = "Work Complete!",
-    effects = { { kind = "rainbow", n = 3, atk = 3 }, { kind = "rainbow", n = 5, atk = 1.5 },
-                { kind = "stat", rcv = 1.5, hp = 1.2 } } },
+    effects = { { kind = "rainbow", n = 3, family = "peon", base = 2, atk = 2.5, step = 1, max = 4 },
+                { kind = "stat", rcv = 1.5, hp = 1.3 } } },
 
   -- Starter companions
   shore_gatherer = { name = "Shore Gatherer",
-    effects = { { kind = "stat", family = "murloc", rcv = 2 } } },
+    effects = { { kind = "stat", family = "murloc", rcv = 2, hp = 1.2 } } },
   oracle_sight = { name = "Oracle's Sight",
     effects = { { kind = "moveTime", seconds = 1 }, { kind = "stat", attr = "frost", atk = 1.5 } } },
   coastrunner = { name = "Run the Coast",
@@ -141,8 +151,10 @@ ns.Leaders = {
     effects = { { kind = "stat", attr = "shadow", atk = 1.75 } } },
 
   -- Recruitables
+  mother_lode = { name = "Mother Lode",
+    effects = { { kind = "stat", family = "kobold", hp = 1.2 }, { kind = "bigMatch", n = 5, attr = "fire", atk = 2 } } },
   pack_hunter = { name = "Pack Hunter",
-    effects = { { kind = "stat", family = "beast", atk = 2 } } },
+    effects = { { kind = "stat", families = { "beast", "gnoll" }, atk = 1.5 } } },
   thick_fur = { name = "Thick Fur",
     effects = { { kind = "stat", family = "beast", hp = 1.75 }, { kind = "damageReduction", pct = 0.1 } } },
   riverpaw_totem = { name = "Riverpaw Totem",
@@ -152,21 +164,25 @@ ns.Leaders = {
   big_bad_hogger = { name = "Big Bad Hogger",
     effects = { { kind = "stat", families = { "gnoll", "beast" }, hp = 1.5, atk = 2 } } },
   harvest_time = { name = "Harvest Time",
-    effects = { { kind = "stat", hp = 1.25 }, { kind = "healMult", mult = 1.5 } } },
+    effects = { { kind = "stat", family = "elemental", hp = 1.5 }, { kind = "healMult", mult = 1.5 } } },
   brotherhood = { name = "Brotherhood",
     effects = { { kind = "stat", family = "defias", atk = 2 }, { kind = "moveTime", seconds = 1 } } },
   torch_the_fields = { name = "Torch the Fields",
     effects = { { kind = "stat", attr = "fire", atk = 1.5 }, { kind = "stat", attr = "shadow", atk = 1.5 } } },
   elemental_fury = { name = "Elemental Fury",
-    effects = { { kind = "rainbow", n = 3, atk = 3 } } },
+    effects = { { kind = "attrsAll", attrs = { "fire", "frost", "nature" }, family = "elemental", atk = 3 } } },
+  rising_tide = { name = "Rising Tide",
+    effects = { { kind = "combos", n = 4, forAttr = "frost", atk = 2 }, { kind = "stat", rcv = 1.2 } } },
+  bedrock = { name = "Bedrock",
+    effects = { { kind = "stat", family = "elemental", hp = 1.5 }, { kind = "damageReduction", pct = 0.15 } } },
   dragons_hunger = { name = "Dragon's Hunger",
-    effects = { { kind = "bigMatch", n = 5, atk = 2.5 } } },
+    effects = { { kind = "bigMatch", n = 5, atk = 2 } } },
   restless_dead = { name = "Restless Dead",
     effects = { { kind = "stat", family = "undead", atk = 1.5, hp = 1.5 } } },
   slow_and_steady = { name = "Me Smash Slow",
     effects = { { kind = "damageReduction", pct = 0.25 }, { kind = "stat", attr = "nature", atk = 1.5 } } },
   brotherhood_rises = { name = "The Brotherhood Rises",
-    effects = { { kind = "combos", n = 5, atk = 3 } } },
+    effects = { { kind = "combos", n = 5, family = "defias", base = 1.5, atk = 3 } } },
 }
 
 -- Enemy actions. `action` is the rule; the rest are its numbers. `cd` = turns between the intent
@@ -226,3 +242,6 @@ ns.EnemyActions = {
   vancleef_bind = { action = "bind", name = "Kidney Shot", turns = 2, icon = I .. "Ability_Rogue_KidneyShot" },
   vancleef_rally = { action = "haste", name = "Rally the Brotherhood", seconds = 1.5, turns = 2, icon = I .. "Ability_Warrior_BattleShout" },
 }
+
+for key, a in pairs(ns.Actives) do a.key = key end
+for key, l in pairs(ns.Leaders) do l.key = key end

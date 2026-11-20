@@ -4,7 +4,7 @@ local ADDON, ns = ...
 --   { boss = key, adds = {enemy keys}, scale = x }            fixed boss (adds are scaled, the boss is not)
 -- `scale` multiplies HP and ATK of pool enemies and adds.
 -- rewards: floorXp/floorGold per cleared floor, bossXp/bossGold for the final boss (victory only),
--- firstClearXp/firstClearGold on the first victory, trophy = item key granted on every victory.
+-- firstClearXp/firstClearGold on the first victory, trophy = item key granted on the first victory only.
 
 local I = "Interface\\Icons\\"
 
@@ -51,7 +51,7 @@ ns.Dungeons = {
     floors = {
       { pool = { "harvest_golem", "riverpaw_brute", "murloc_coastrunner" }, count = { 2, 2 }, scale = 0.9 },
       { pool = { "riverpaw_brute", "riverpaw_mystic", "dust_devil" }, count = { 2, 2 }, scale = 1.0 },
-      { pool = { "defias_trapper", "coastal_elemental", "murloc_coastrunner" }, count = { 2, 3 }, scale = 1.0 },
+      { pool = { "defias_trapper", "coastal_elemental", "defias_evoker" }, count = { 2, 3 }, scale = 1.0 },
       { pool = { "harvest_golem", "defias_trapper", "riverpaw_mystic", "dust_devil" }, count = { 2, 3 }, scale = 1.1 },
       { boss = "foe_reaper_4000" },
     },
@@ -64,11 +64,11 @@ ns.Dungeons = {
     name = "The Deadmines", zone = "Westfall", order = 3, recommended = 12,
     blurb = "Down the mine, past the foundry, onto the Brotherhood's secret ship.",
     floors = {
-      { pool = { "defias_pillager", "goblin_engineer", "mine_skeleton" }, count = { 2, 2 }, scale = 0.9 },
-      { pool = { "defias_evoker", "defias_overseer", "mine_skeleton", "black_whelp" }, count = { 2, 3 }, scale = 1.0 },
-      { boss = "rhahkzor", adds = { "mine_skeleton" } },
-      { pool = { "goblin_engineer", "defias_pillager", "black_whelp", "defias_overseer" }, count = { 2, 3 }, scale = 1.0 },
-      { boss = "gilnid", adds = { "goblin_engineer" } },
+      { pool = { "defias_pillager", "goblin_engineer", "mine_skeleton" }, count = { 1, 2 }, scale = 0.85 },
+      { pool = { "defias_overseer", "mine_skeleton", "black_whelp" }, count = { 2, 2 }, scale = 0.85 },
+      { boss = "rhahkzor", adds = { "mine_skeleton" }, scale = 0.8 },
+      { pool = { "goblin_engineer", "defias_pillager", "black_whelp", "defias_overseer" }, count = { 1, 2 }, scale = 0.9 },
+      { boss = "gilnid", adds = { "goblin_engineer" }, scale = 0.8 },
       { boss = "edwin_vancleef" },
     },
     unlock = nil,
