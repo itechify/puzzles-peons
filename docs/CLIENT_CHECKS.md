@@ -91,3 +91,7 @@ brand-new addon folder may not be picked up by `/reload`, and type `/pp`.
 - [ ] Text fits in the real font: the dungeon card state line beside Start, the one-row Next line, the defeat tip at 3+ lines,
       the Home header (Supplies button, two slots, six-digit gold), and inline `|T…|t` icons in the state, legend and supplies lines.
 - [ ] Combo-shield and absorb plates stay legible over real 3D models. The countdown badge highlight on tutorial hint 3 is visible.
+
+## Revision 4 (Heroic)
+- [ ] The Heroic medal icon (`Achievement_Dungeon_GloryoftheHero`) renders. "Normal" and "Heroic" fit their 41 px halves of the card switch.
+- [ ] "The Deadmines" fits beside the switch (it has about 5% headroom in the emulator). The Heroic colour is readable on the red card.

@@ -408,3 +408,9 @@ Everything below only adds optional fields and reason codes; nothing above is re
   (`dungeons[key].heroicClears`/`heroicBest`, `medals[key].heroic`; read them as `tonumber(x) or 0` / nil). A v4 run in progress
   stays normal (stray `heroic`/`modifier` are dropped) and finishes with ×1 rewards. `Profile.repair` normalizes `heroicClears` and
   `heroicBest` when present. `profile.tutorial["heroic_" .. key]` is UI-owned and not defaulted (nil = not shown yet).
+
+## UI additions (Revision 4)
+- Home cards whose Heroic is open get a Normal/Heroic switch. The Heroic face shows the modifier and the Heroic recommended level,
+  Start passes `{ heroic = true }`, and a fourth medal icon appears. Battle shows "Heroic: <modifier>" in the header and a one-time hint
+  (`profile.tutorial["heroic_" .. modifier.key]`). Results show a Heroic badge and the ×1.5. The UI applies `bossDrop` and pity itself
+  in the Heroic drop tooltip, since `Game.likelyDrops` has no Heroic option.
