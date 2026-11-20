@@ -1,0 +1,14 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "overused-font",
+        "value": "arial",
+        "createdAt": "2026-11-20T02:55:41.048Z",
+        "reason": "Claude (integrator): tools/emulator page.css is internal dev-tool chrome for the WoW UI emulator, not shipped addon UI; addon uses WoW font objects"
+      }
+    ]
+  }
+}

@@ -25,7 +25,10 @@ end
 local function loadSaved()
   local Game = ns.Game
   if Game and Game.init then
-    local ok, db = pcall(Game.init, PuzzlesPeonsDB)
+    -- Migrate a copy: if any stage throws, the saved table is left exactly as it was read.
+    local input = PuzzlesPeonsDB
+    if type(input) == "table" and ns.Util and ns.Util.deepCopy then input = ns.Util.deepCopy(input) end
+    local ok, db = pcall(Game.init, input)
     if ok and type(db) == "table" then
       PuzzlesPeonsDB = db
       ns.db = db
