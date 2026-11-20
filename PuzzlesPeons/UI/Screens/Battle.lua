@@ -495,6 +495,8 @@ local function newChips(parent, width, maxRows, align)
       c:Show()
     end
     for k = #pos + 1, #o.chips do o.chips[k]:Hide() end
+    o.rows = 0
+    for _, p in ipairs(pos) do if p[2] > o.rows then o.rows = p[2] end end
     return true
   end
   function o:SetWidth(w)
@@ -506,6 +508,7 @@ local function newChips(parent, width, maxRows, align)
     local n = #entries
     if n == 0 then
       for _, c in ipairs(self.chips) do c:Hide() end
+      self.rows = 0
       return
     end
     -- Full labels; else shorten from the last chip back; else drop chips into a "+N".
@@ -933,12 +936,12 @@ local function buildFx(s)
   b.text, b.sub = bt, bs
   b:Hide()
   s.banner = b
-  -- Tutorial / one-time hint panel over the bottom (or top) edge of the idle board, never over the
-  -- enemies: placed by showHint, hidden as soon as an orb is picked up. Not mouse-enabled, so the board
-  -- under it still takes the press.
+  -- Tutorial / one-time hint panel. It never sits over the orbs while you plan a move: showHint puts it in
+  -- the stage (free space under the intents, else over the models), hidden as soon as an orb is picked
+  -- up. Not mouse-enabled, so the board under it still takes the press.
   local hint = CreateFrame("Frame", nil, fx)
   hint:SetSize(CW - 24, 36)
-  hint:SetPoint("BOTTOM", s.inner, "TOPLEFT", CW / 2, -(BOARD_Y + 316))
+  hint:SetPoint("BOTTOM", s.inner, "TOPLEFT", CW / 2, -(STAGE_Y + STAGE_H - 3))
   local hbg = solid(hint, "BACKGROUND", 0.05, 0.04, 0.02, 0.88)
   hbg:SetAllPoints()
   local hedge = solid(hint, "BORDER", 0.8, 0.62, 0.25, 1)
@@ -1567,25 +1570,49 @@ function Battle._hintFocus(str)
   end
 end
 
--- Shows the hint panel over the board edge away from the guide path (bottom unless the path uses the
--- bottom row), sized to its text.
-local function showHint(str, guidePath)
+-- Where the hint panel goes, as an inner y (top edge) for a panel h tall. Never over the board while
+-- input is allowed, and never over enemy names, HP bars, intents, status chips or plates, or the
+-- countdown badges. First choice: the free strip at the foot of the stage, under the lowest intent or
+-- chip row. Else the band over the models, above the highest plate and below the badges. The plate and
+-- chip heights mirror buildEnemySlot (HP bar at slot y 134, intent text at 150, chips at 180).
+local function hintTop(h)
+  local used, plateTop = 0, 132
+  for i = 1, 3 do
+    local slot = S.slots[i]
+    if slot and slot:IsShown() then
+      if slot.intentText:IsShown() then
+        local th = slot.intentText.GetStringHeight and slot.intentText:GetStringHeight() or 0
+        if not th or th <= 0 then th = 27 end
+        used = max(used, 150 + min(27, th))
+      end
+      local rows = slot.chips and slot.chips.rows or 0
+      if rows > 0 then used = max(used, 180 + rows * CHIP_H + (rows - 1) * 2) end
+      local top = 132
+      if slot.shieldPlate:IsShown() then top = top - 33 end
+      if slot.absorbPlate:IsShown() then top = top - 21 end
+      plateTop = min(plateTop, top)
+    end
+  end
+  local footBottom = STAGE_Y + STAGE_H - 3
+  if footBottom - (STAGE_Y + used + 3) >= h then return footBottom - h end
+  local bandTop = STAGE_Y + 58
+  if (STAGE_Y + plateTop - 2) - bandTop >= h then return bandTop end
+  -- Tight stage (plates and chips together): over the top of the models, still clear of every label.
+  return STAGE_Y + 38
+end
+
+-- Shows the hint panel in the stage (see hintTop), sized to its text. The tutorial's guide path is on the
+-- board, so the panel and the path never overlap.
+local function showHint(str)
   local s = S
   local hint = s.hint
-  local bottomRow = false
-  for _, i in ipairs(guidePath or {}) do
-    if type(i) == "number" and i > 24 then bottomRow = true end
-  end
   hint.text:SetText(str)
   local h = hint.text.GetStringHeight and hint.text:GetStringHeight() or 0
   if not h or h <= 0 then h = 28 end
-  hint:SetHeight(max(30, min(64, floor(h + 12))))
+  local ph = max(30, min(64, floor(h + 12)))
+  hint:SetHeight(ph)
   hint:ClearAllPoints()
-  if bottomRow then
-    hint:SetPoint("TOP", s.inner, "TOPLEFT", CW / 2, -(BOARD_Y + 4))
-  else
-    hint:SetPoint("BOTTOM", s.inner, "TOPLEFT", CW / 2, -(BOARD_Y + 316))
-  end
+  hint:SetPoint("TOP", s.inner, "TOPLEFT", CW / 2, -hintTop(ph))
   hint:Show()
   Battle._hintFocus(str)
 end
@@ -1611,7 +1638,7 @@ local function refreshTutorial()
   local path = (step == 1 and run.floor == 1) and (tut.path or def.path) or nil
   if path then s.view:ShowGuide(path) else s.view:HideGuide() end
   if hintText then
-    showHint(hintText, path)
+    showHint(hintText)
     return true
   end
   s.hint:Hide()
