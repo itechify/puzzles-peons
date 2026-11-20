@@ -13,6 +13,9 @@ A Puzzle & Dragons–style orb-matching RPG that runs as a native addon inside t
   - `Content/`: pure data tables: orbs, creatures, skills, dungeons, asset IDs.
   - `UI/`: presentation, which uses the WoW API. It reads core state and plays core event logs and never
     changes game state directly. It calls core functions that return new state plus events.
+    Big screens are split by responsibility into folders (`UI/Screens/Battle/*`, `Home/*`, `Results/*`, `UI/Data/*`).
+    The pieces share helpers through one table each (`ns.BattleUI`, `ns.HomeUI`, `ns.ResultsUI`, `ns.WidgetKit`), never globals.
+    `UI/Data.lua` (`ns.UI.Data`) is the only UI code that reads core data shapes. Keep files under ~600 lines where practical.
   - `Main.lua`: wiring: events, slash commands, SavedVariables, combat auto-hide.
 - `tests/`: Lua unit tests (`scripts/test.sh`). `tests/run.lua` is the runner and `tests/loader.lua` loads the pure modules.
 - `tools/emulator/`: the browser harness that runs the real addon Lua (Fengari) against an emulated
