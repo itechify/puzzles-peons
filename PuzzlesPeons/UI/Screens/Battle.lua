@@ -16,7 +16,8 @@ local ADDON, ns = ...
 --   0-20    floor header (floor n/N, dungeon, turn)
 --   20-236  stage: up to 3 enemy slots (name, model, countdown badge, HP bar, intent, status chips)
 --   238-310 team strip: 5 cards of 76 x 72 (portrait, level / READY footer)
---   312-330 team HP bar with status chips (debuffs left, buffs right)
+--   312-330 team HP bar with status chips (debuffs left, buffs right); with supplies in the run,
+--           the bar is inset and two 24 px supply buttons sit at its ends (310-334)
 --   332-338 move timer, a thin bar shown while you drag (the HP bar stays visible)
 --   340-660 board: 6 x 5 cells of 64 px (384 x 320), x = 8
 
@@ -35,6 +36,7 @@ local STAGE_Y, STAGE_H = 20, 216
 local TEAM_Y, CARD_W, CARD_H, CARD_GAP = 238, 76, 72, 2
 local HP_Y, HP_H = 312, 18
 local TIMER_H = 7
+local SUP = 24                                       -- supply button size (Revision 3)
 local BOARD_Y, BOARD_X = 340, 8
 local SKULL = "Interface\\Icons\\INV_Misc_Bone_HumanSkull_01"
 
@@ -348,7 +350,7 @@ local function newHpBar(parent, w, h, tw, fontSize)
   b.value, b.maxValue, b.shown, b.lagValue = 1, 1, 1, 1
 
   local function widthFor(v)
-    return max(0.001, (w - 2) * max(0, min(1, v / max(1, b.maxValue))))
+    return max(0.001, (b.w - 2) * max(0, min(1, v / max(1, b.maxValue))))
   end
   local function paint()
     local frac = max(0, min(1, b.shown / max(1, b.maxValue)))
@@ -365,6 +367,14 @@ local function newHpBar(parent, w, h, tw, fontSize)
     label:SetText(fmtInt(b.shown) .. " / " .. fmtInt(b.maxValue))
   end
   b.Paint = paint
+
+  -- Resizes the bar (the fill is measured from b.w).
+  function b:SetBarWidth(nw)
+    if self.w == nw then return end
+    self.w = nw
+    self:SetWidth(nw)
+    paint()
+  end
 
   function b:Set(v, maxV, animate)
     if maxV then self.maxValue = maxV end
@@ -575,6 +585,7 @@ function Battle._buildEnemySlot(s, parent, i)
   boss:SetPoint("CENTER", 0, 0)
   boss:SetText("BOSS")
   boss:SetTextColor(1, 0.85, 0.6)
+  bossTag.label, bossTag.bg = boss, bossBg
   bossTag:Hide()
   slot.bossTag = bossTag
 
@@ -638,6 +649,11 @@ function Battle._buildEnemySlot(s, parent, i)
   slot.hp = newHpBar(slot, 120, 14, s.tw, 11)
   slot.hp:SetPoint("TOP", slot, "TOP", 0, -134)
 
+  -- Rule plates over the foot of the model, just above the HP bar: the combo shield ("Needs 4 combos" /
+  -- "you have N", live during the drag and the resolve) and the absorb ("Absorbs Fire" in its colour).
+  slot.shieldPlate = Battle._newPlate(slot, 2)
+  slot.absorbPlate = Battle._newPlate(slot, 1)
+
   -- Intent: icon + text (two lines). Lethal intents turn red with a skull.
   local ii = slot:CreateTexture(nil, "OVERLAY")
   ii:SetSize(15, 15)
@@ -662,6 +678,43 @@ function Battle._buildEnemySlot(s, parent, i)
   slot:SetScript("OnLeave", tooltipHide)
   slot:Hide()
   return slot
+end
+
+-- A plate: coloured edge, dark fill, an icon and one or two centred lines. lines = 1 | 2.
+function Battle._newPlate(slot, lines)
+  local p = CreateFrame("Frame", nil, slot)
+  p:SetFrameLevel(slot:GetFrameLevel() + 11)
+  p:SetHeight(lines == 2 and 31 or 19)
+  p.edge = solid(p, "BACKGROUND", 1, 1, 1, 1)
+  p.edge:SetAllPoints()
+  p.bg = solid(p, "BORDER", 0.05, 0.03, 0.02, 0.92)
+  p.bg:SetPoint("TOPLEFT", 1, -1)
+  p.bg:SetPoint("BOTTOMRIGHT", -1, 1)
+  p.flash = solid(p, "ARTWORK", 1, 1, 1, 1, 1)
+  p.flash:SetPoint("TOPLEFT", 1, -1)
+  p.flash:SetPoint("BOTTOMRIGHT", -1, 1)
+  p.flash:SetAlpha(0)
+  local isz = lines == 2 and 20 or 15
+  p.icon = p:CreateTexture(nil, "ARTWORK", nil, 2)
+  p.icon:SetSize(isz, isz)
+  p.icon:SetPoint("LEFT", 3, 0)
+  p.line1 = text(p, lines == 2 and 12 or 11, "OUTLINE")
+  p.line1:SetWordWrap(false)
+  p.line1:SetJustifyH("CENTER")
+  if lines == 2 then
+    p.line1:SetPoint("LEFT", p.icon, "RIGHT", 1, 6)
+    p.line1:SetPoint("RIGHT", p, "RIGHT", -3, 6)
+    p.line2 = text(p, 11, "OUTLINE")
+    p.line2:SetWordWrap(false)
+    p.line2:SetJustifyH("CENTER")
+    p.line2:SetPoint("LEFT", p.icon, "RIGHT", 1, -7)
+    p.line2:SetPoint("RIGHT", p, "RIGHT", -3, -7)
+  else
+    p.line1:SetPoint("LEFT", p.icon, "RIGHT", 1, 0)
+    p.line1:SetPoint("RIGHT", p, "RIGHT", -3, 0)
+  end
+  p:Hide()
+  return p
 end
 
 local function buildTeam(s)
@@ -791,6 +844,37 @@ local function buildHp(s)
   status:SetScript("OnLeave", tooltipHide)
 end
 
+-- Up to two supply buttons at the ends of the team HP bar (refreshSupplies shows them and insets the bar).
+local function buildSupplies(s)
+  s.supplyBtns = {}
+  for idx = 1, 2 do
+    local b = CreateFrame("Button", nil, s.inner)
+    b:SetSize(SUP, SUP)
+    if idx == 1 then
+      b:SetPoint("TOPLEFT", s.inner, "TOPLEFT", 6, -(HP_Y - 2))
+    else
+      b:SetPoint("TOPRIGHT", s.inner, "TOPLEFT", CW - 6, -(HP_Y - 2))
+    end
+    b:RegisterForClicks("LeftButtonUp")
+    b.edge = solid(b, "BACKGROUND", 0.85, 0.66, 0.28, 1)
+    b.edge:SetAllPoints()
+    b.icon = b:CreateTexture(nil, "ARTWORK")
+    b.icon:SetPoint("TOPLEFT", 1, -1)
+    b.icon:SetPoint("BOTTOMRIGHT", -1, 1)
+    b.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+    b.shade = solid(b, "OVERLAY", 0, 0, 0, 0.5)
+    b.shade:SetPoint("TOPLEFT", 1, -1)
+    b.shade:SetPoint("BOTTOMRIGHT", -1, 1)
+    b.shade:Hide()
+    b.index = idx
+    b:SetScript("OnClick", function() Battle._onSupplyClick(idx) end)
+    b:SetScript("OnEnter", function(self) Battle._supplyTooltip(self, idx) end)
+    b:SetScript("OnLeave", tooltipHide)
+    b:Hide()
+    s.supplyBtns[idx] = b
+  end
+end
+
 local function buildBoard(s)
   local view = ns.BoardView.new(s.inner, { cols = 6, rows = 5, cell = 64 })
   view.frame:SetPoint("TOPLEFT", s.inner, "TOPLEFT", BOARD_X, -BOARD_Y)
@@ -806,11 +890,19 @@ local function buildBoard(s)
   view:SetTimerWidth(CW - 12)
   view:SetTimerCompact(true)
   -- A mouse-down on the board during a presentation skips it, so the same press starts the drag.
+  -- The re-sync after that skip shows no one-time hint: the same press picks up an orb, which would
+  -- hide it in the same frame and spend its flag unseen. It shows at the next idle instead.
   view.onBoardMouseDown = function()
-    if S.busy then Battle._skip() end
+    if S.busy then
+      S.pressSkip = true
+      local ok, err = pcall(Battle._skip)
+      S.pressSkip = false
+      if not ok then error(err, 0) end
+    end
   end
 
   view.onPickup = function(cell, t) Battle._onPickup(t) end
+  view.onSwap = function() Battle._onSwap() end
   view.onMoveFinished = function(path) Battle._onMoveFinished(path) end
   view.onDragCancelled = function() Battle._onDragEnd(true) end
   view.onHideDuringDrag = function() Battle._handleDragInterrupt() end
@@ -841,22 +933,24 @@ local function buildFx(s)
   b.text, b.sub = bt, bs
   b:Hide()
   s.banner = b
-  -- Tutorial / one-time hint panel across the middle of the stage: over the enemy models, clear of
-  -- names, countdowns, strong/weak arrows, HP, intents and status chips.
+  -- Tutorial / one-time hint panel over the bottom (or top) edge of the idle board, never over the
+  -- enemies: placed by showHint, hidden as soon as an orb is picked up. Not mouse-enabled, so the board
+  -- under it still takes the press.
   local hint = CreateFrame("Frame", nil, fx)
-  hint:SetSize(CW - 20, 34)
-  hint:SetPoint("TOP", s.inner, "TOPLEFT", CW / 2, -(STAGE_Y + 62))
+  hint:SetSize(CW - 24, 36)
+  hint:SetPoint("BOTTOM", s.inner, "TOPLEFT", CW / 2, -(BOARD_Y + 316))
   local hbg = solid(hint, "BACKGROUND", 0.05, 0.04, 0.02, 0.88)
   hbg:SetAllPoints()
   local hedge = solid(hint, "BORDER", 0.8, 0.62, 0.25, 1)
   hedge:SetPoint("TOPLEFT", -1, 1)
   hedge:SetPoint("BOTTOMRIGHT", 1, -1)
   hbg:SetDrawLayer("BORDER", 1)
+  -- A fixed width and only a top anchor: the wrapped height is measured, never clipped by the panel.
   local ht = text(hint, 12, "OUTLINE")
-  ht:SetPoint("TOPLEFT", 8, -4)
-  ht:SetPoint("BOTTOMRIGHT", -8, 4)
+  ht:SetPoint("TOP", 0, -6)
+  ht:SetWidth(CW - 24 - 16)
   ht:SetJustifyH("CENTER")
-  ht:SetJustifyV("MIDDLE")
+  ht:SetJustifyV("TOP")
   ht:SetTextColor(1, 0.95, 0.75)
   hint.text = ht
   hint:Hide()
@@ -895,6 +989,7 @@ function Battle.create(parent)
   buildStage(s)
   buildTeam(s)
   buildHp(s)
+  buildSupplies(s)
   buildBoard(s)
   buildFx(s)
   -- Esc / combat hide the window without a screen switch: the shell calls hide(), but make sure.
@@ -950,7 +1045,7 @@ local function floatText(str, x, y, style)
     else
       f.tag:SetPoint("BOTTOM", f.text, "TOP", 0, -2)
     end
-    f.tag:SetFont(FONT, 12, "THICKOUTLINE")
+    f.tag:SetFont(FONT, max(MIN_FONT, style.tagSize or 12), "THICKOUTLINE")
     f.tag:SetText(style.tag)
     local tc = style.tagColor or { 1, 0.8, 0.2 }
     f.tag:SetTextColor(tc[1], tc[2], tc[3])
@@ -1024,8 +1119,16 @@ local function projectile(x0, y0, x1, y1, r, g, b, dur, delay, onHit)
   end, delay)
 end
 
-local function banner(str, sub, r, g, b, dur)
+-- where = "board": over the board's top rows (the board is idle while a turn's attacks play), so the
+-- stage's intents, plates and chips stay readable. Default: low in the stage.
+local function banner(str, sub, r, g, b, dur, where)
   local bn = S.banner
+  bn:ClearAllPoints()
+  if where == "board" then
+    bn:SetPoint("CENTER", S.inner, "TOPLEFT", CW / 2, -(BOARD_Y + 72))
+  else
+    bn:SetPoint("CENTER", S.inner, "TOPLEFT", CW / 2, -(STAGE_Y + 172))
+  end
   bn.text:SetText(str)
   bn.text:SetTextColor(r or 1, g or 0.85, b or 0.3)
   bn.sub:SetText(sub or "")
@@ -1106,19 +1209,100 @@ local function statusEntries(e)
     out[#out + 1] = { ACTION_ICON.shield, "Guard " .. fmtInt(st.shield.turns), fmtInt(st.shield.turns),
       color = { 0.7, 0.85, 1 } }
   end
-  if st.absorb then
-    local info = ns.Orbs and ns.Orbs.info[st.absorb.attr]
-    out[#out + 1] = { ns.OrbArt.Media(st.absorb.attr), "Absorb " .. fmtInt(st.absorb.turns), fmtInt(st.absorb.turns),
-      full = true, color = { 0.6, 1, 0.6 }, name = info and info.name }
-  end
-  if st.comboShield then
-    out[#out + 1] = { ACTION_ICON.comboShield, fmtInt(st.comboShield.combos) .. "+ combo " .. fmtInt(st.comboShield.turns),
-      fmtInt(st.comboShield.combos) .. "+", color = { 1, 0.8, 0.4 } }
-  end
+  -- Absorb and the combo shield are rules the player must act on: they get plates on the model
+  -- (paintPlates), not chips.
   if st.enraged then
     out[#out + 1] = { ACTION_ICON.enraged, "Enraged", "!", color = { 1, 0.45, 0.35 } }
   end
   return out
+end
+
+-- The combo shield plate: "Needs 4 combos" / "you have N". N is S.comboLive: the combos on the board
+-- while you drag (first step, no cascades), then the running count as combos pop, then the turn's
+-- total; nil when idle (shown as 0). Green once N reaches the need.
+local function paintShieldPlate(slot, e)
+  local p = slot.shieldPlate
+  local cs = (not e.dead) and e.status and e.status.comboShield
+  if not cs then p:Hide() return false end
+  local need = cs.combos or 0
+  local have = S.comboLive
+  p.icon:SetTexture(ACTION_ICON.comboShield)
+  p.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+  p.line1:SetText("Needs " .. fmtInt(need) .. " combos")
+  p.line2:SetText("you have " .. fmtInt(have or 0))
+  if have and have >= need then
+    p.edge:SetColorTexture(0.3, 0.9, 0.3, 1)
+    p.line1:SetTextColor(0.65, 1, 0.6)
+    p.line2:SetTextColor(0.5, 1, 0.45)
+  elseif have and have > 0 then
+    p.edge:SetColorTexture(1, 0.55, 0.15, 1)
+    p.line1:SetTextColor(1, 0.85, 0.4)
+    p.line2:SetTextColor(1, 0.92, 0.75)
+  else
+    p.edge:SetColorTexture(0.85, 0.4, 0.12, 1)
+    p.line1:SetTextColor(1, 0.82, 0.3)
+    p.line2:SetTextColor(0.78, 0.74, 0.68)
+  end
+  p.met = have and have >= need or false
+  p:Show()
+  return true
+end
+
+-- The absorb plate: "Absorbs Fire" with the attribute's icon, edge and text colour.
+local function paintAbsorbPlate(slot, e, above)
+  local p = slot.absorbPlate
+  local ab = (not e.dead) and e.status and e.status.absorb
+  if not ab then p:Hide() return end
+  ns.OrbArt.Apply(p.icon, ab.attr)
+  local r, g, b = orbColor(ab.attr)
+  local info = ns.Orbs and ns.Orbs.info and ns.Orbs.info[ab.attr]
+  p.line1:SetText("Absorbs " .. (info and info.name or tostring(ab.attr)))
+  p.line1:SetTextColor(0.55 + 0.45 * r, 0.55 + 0.45 * g, 0.55 + 0.45 * b)
+  p.edge:SetColorTexture(r, g, b, 1)
+  p:ClearAllPoints()
+  p:SetPoint("BOTTOM", above, "TOP", 0, 2)
+  p:Show()
+end
+
+local function paintPlates(i)
+  local slot = S.slots[i]
+  local e = S.vm and S.vm.enemies[i]
+  if not slot then return end
+  if not e then
+    slot.shieldPlate:Hide()
+    slot.absorbPlate:Hide()
+    return
+  end
+  local shielded = paintShieldPlate(slot, e)
+  paintAbsorbPlate(slot, e, shielded and slot.shieldPlate or slot.hp)
+end
+
+-- Repaints the combo shield plates only (called on every swap while dragging and on every combo pop).
+local function paintComboCount()
+  local vm = S.vm
+  if not vm then return end
+  for i = 1, #vm.enemies do
+    local e = vm.enemies[i]
+    if e and not e.dead and e.status and e.status.comboShield then paintShieldPlate(S.slots[i], e) end
+  end
+end
+
+local function anyComboShield()
+  local vm = S.vm
+  if not vm then return false end
+  for _, e in ipairs(vm.enemies) do
+    if not e.dead and e.status and e.status.comboShield then return true end
+  end
+  return false
+end
+
+-- Combos on the board the view shows now (first step only, as the core would find them).
+local function liveCombos()
+  local Board = ns.Board
+  local view = S.view
+  if not (Board and Board.findCombos and view) then return 0 end
+  local ok, list = pcall(Board.findCombos, { cols = view.cols or 6, rows = view.rows or 5, cells = view:GetCells() })
+  return ok and type(list) == "table" and #list or 0
 end
 
 -- Damage the intent would deal to the team (all hits). Uses the core's mitigated figure when it
@@ -1169,14 +1353,24 @@ local function refreshEnemy(i)
   slot:Show()
   slot.name:SetText(e.name or (enemyDef(e.key) and enemyDef(e.key).name) or e.key)
   if e.boss then slot.name:SetTextColor(1, 0.55, 0.3) else slot.name:SetTextColor(1, 1, 1) end
-  slot.bossTag:SetShown(e.boss and not e.dead and true or false)
+  -- BOSS, or ELITE for a floor's named elite (Revision 3: e.elite).
+  local tag = (e.boss and "BOSS") or (e.elite and "ELITE") or nil
+  if tag then
+    slot.bossTag.label:SetText(tag)
+    slot.bossTag:SetWidth(tag == "ELITE" and 44 or 38)
+    if e.boss then slot.bossTag.bg:SetColorTexture(0.45, 0.05, 0.03, 0.92)
+    else slot.bossTag.bg:SetColorTexture(0.4, 0.25, 0.04, 0.92) end
+  end
+  slot.bossTag:SetShown(tag ~= nil and not e.dead)
   ns.OrbArt.Apply(slot.attr, e.attr)
   slot.hp:Set(e.hp, e.maxHp, false)
+  slot.hp.label:SetShown(not e.dead)
   slot.badge.text:SetText(fmtInt(e.cd or 0))
   if (e.cd or 0) <= 1 then slot.badge.text:SetTextColor(1, 0.3, 0.2) else slot.badge.text:SetTextColor(1, 0.92, 0.7) end
   slot.badge:SetShown(not e.dead)
   refreshIntent(i)
   slot.chips:Set(e.dead and {} or statusEntries(e))
+  paintPlates(i)
   local target = S.vm.target
   local isTarget = (target == i) and not e.dead
   slot.targetMark:SetShown(isTarget)
@@ -1211,6 +1405,10 @@ local function layoutEnemies(animateIn)
       slot.model.frame:SetWidth(w)
       slot.intentText:SetWidth(w - 22)
       slot.chips:SetWidth(floor((w + 120) / 2) - 3) -- from the HP bar's left edge to the slot's right
+      slot.shieldPlate:SetWidth(min(w - 6, 132))
+      slot.shieldPlate:ClearAllPoints()
+      slot.shieldPlate:SetPoint("BOTTOM", slot.hp, "TOP", 0, 2)
+      slot.absorbPlate:SetWidth(min(w - 6, 132))
       local e = vm.enemies[i]
       local d = enemyDef(e.key)
       if slot.modelKey ~= e.key or animateIn then
@@ -1301,10 +1499,45 @@ local function refreshTeamHp(animate)
   S.buffChips:Set(good)
 end
 
+-- The supply buttons from vm.supplies (nil when the core has no supplies): the HP bar is inset while
+-- the run carries any, so the buttons never crowd the team strip or the bar's label.
+local function refreshSupplies()
+  local s = S
+  local list = s.vm and s.vm.supplies
+  local n = list and min(2, #list) or 0
+  local barW = CW - 12
+  if n > 0 then barW = CW - 12 - 2 * (SUP + 4) end
+  s.hp:SetBarWidth(barW)
+  s.hp:ClearAllPoints()
+  s.hp:SetPoint("TOPLEFT", s.inner, "TOPLEFT", floor((CW - barW) / 2), -HP_Y)
+  local side = floor((barW - 96) / 2)
+  s.debuffChips:SetWidth(side)
+  s.buffChips:SetWidth(side)
+  s.view:SetTimerWidth(barW)
+  for idx = 1, 2 do
+    local b = s.supplyBtns[idx]
+    local entry = list and list[idx]
+    if entry then
+      local def = ns.Supplies and ns.Supplies[entry.key]
+      local usable = def and not entry.used
+      b.icon:SetTexture(def and def.icon or "Interface\\Icons\\INV_Misc_QuestionMark")
+      b.icon:SetDesaturated(not usable)
+      b.shade:SetShown(not usable)
+      if usable then b.edge:SetColorTexture(0.85, 0.66, 0.28, 1) else b.edge:SetColorTexture(0.35, 0.33, 0.3, 1) end
+      b.usable = usable and true or false
+      b:Show()
+    else
+      b.usable = false
+      b:Hide()
+    end
+  end
+end
+
 local function refreshAll(animateEnemies)
   refreshHeader()
   layoutEnemies(animateEnemies)
   for k = 1, 5 do refreshCard(k) end
+  refreshSupplies()
   refreshTeamHp(false)
 end
 
@@ -1315,12 +1548,51 @@ local function vmFromRun(run)
     hp = run.hp, maxHp = run.maxHp, rcv = run.rcv,
     team = deepCopy(run.team or {}), enemies = deepCopy(run.enemies or {}),
     status = deepCopy(run.status or {}), target = run.target,
+    -- Supplies only when this core can use them (Revision 3), else no buttons at all.
+    supplies = (ns.Supplies and ns.Game and ns.Game.useSupply and type(run.supplies) == "table")
+      and deepCopy(run.supplies) or nil,
   }
 end
 
 ------------------------------------------------------------------------ tutorial and hints
 
 -- The floor-1 tutorial (guide path + scripted hints). Returns true when a tutorial hint is showing.
+-- While a hint about the countdown shows, the enemies' countdown badges glow (static: no idle OnUpdate).
+function Battle._hintFocus(str)
+  local on = type(str) == "string" and str:lower():find("countdown", 1, true) ~= nil
+  for i = 1, 3 do
+    local slot = S.slots[i]
+    local e = S.vm and S.vm.enemies[i]
+    if slot then slot.badge.glow:SetAlpha((on and e and not e.dead) and 0.75 or 0) end
+  end
+end
+
+-- Shows the hint panel over the board edge away from the guide path (bottom unless the path uses the
+-- bottom row), sized to its text.
+local function showHint(str, guidePath)
+  local s = S
+  local hint = s.hint
+  local bottomRow = false
+  for _, i in ipairs(guidePath or {}) do
+    if type(i) == "number" and i > 24 then bottomRow = true end
+  end
+  hint.text:SetText(str)
+  local h = hint.text.GetStringHeight and hint.text:GetStringHeight() or 0
+  if not h or h <= 0 then h = 28 end
+  hint:SetHeight(max(30, min(64, floor(h + 12))))
+  hint:ClearAllPoints()
+  if bottomRow then
+    hint:SetPoint("TOP", s.inner, "TOPLEFT", CW / 2, -(BOARD_Y + 4))
+  else
+    hint:SetPoint("BOTTOM", s.inner, "TOPLEFT", CW / 2, -(BOARD_Y + 316))
+  end
+  hint:Show()
+  Battle._hintFocus(str)
+end
+
+-- The first-run tutorial (guide path on move 1, then one hint before each scripted move:
+-- run.tutorial.step indexes Dungeons[d].tutorial.hints). The core ends it after the last hint, and
+-- it shows on whatever floor the run is on, so hints 2 and 3 are never skipped by a quick floor clear.
 local function refreshTutorial()
   local s = S
   local run = ns.db and ns.db.run
@@ -1328,24 +1600,22 @@ local function refreshTutorial()
   local d = run and ns.Dungeons and ns.Dungeons[run.dungeon]
   local def = d and d.tutorial
   s.hintKey = nil
-  if not tut or not def or run.floor ~= 1 then
+  if type(tut) ~= "table" or type(def) ~= "table" then
     s.view:HideGuide()
     s.hint:Hide()
+    Battle._hintFocus(nil)
     return false
   end
   local step = tut.step or 1
   local hintText = def.hints and def.hints[step]
-  if step == 1 and def.path then
-    s.view:ShowGuide(def.path)
-  else
-    s.view:HideGuide()
-  end
+  local path = (step == 1 and run.floor == 1) and (tut.path or def.path) or nil
+  if path then s.view:ShowGuide(path) else s.view:HideGuide() end
   if hintText then
-    s.hint.text:SetText(hintText)
-    s.hint:Show()
+    showHint(hintText, path)
     return true
   end
   s.hint:Hide()
+  Battle._hintFocus(nil)
   return false
 end
 
@@ -1391,8 +1661,7 @@ local function showContextHint()
   for _, h in ipairs(HINTS) do
     if not p.tutorial[h.key] and h.when(s.vm, run.board) then
       p.tutorial[h.key] = true
-      s.hint.text:SetText(h.text)
-      s.hint:Show()
+      showHint(h.text)
       s.hintKey = h.key
       return
     end
@@ -1402,6 +1671,7 @@ end
 local function hideHint()
   S.hint:Hide()
   S.hintKey = nil
+  Battle._hintFocus(nil)
 end
 
 ------------------------------------------------------------------------ sync and input state
@@ -1424,6 +1694,7 @@ function Battle._sync(animateEnemies)
     for i = 1, 3 do s.slots[i]:Hide() end
     for k = 1, 5 do s.cards[k]:Hide() end
     s.hp:Hide()
+    for idx = 1, 2 do s.supplyBtns[idx]:Hide() end
     s.view.frame:Hide()
     s.hint:Hide()
     return
@@ -1433,11 +1704,12 @@ function Battle._sync(animateEnemies)
   s.hp:Show()
   s.view.frame:Show()
   s.vm = vmFromRun(run)
+  s.comboLive = nil
   refreshAll(animateEnemies)
   if not s.view:IsDragging() then s.view:SetBoard(run.board) end
   local mt = ns.Game and ns.Game.moveTime and ns.Game.moveTime(db) or 5
   s.view:SetMoveTime(mt)
-  if not refreshTutorial() then showContextHint() end
+  if not refreshTutorial() and not s.pressSkip then showContextHint() end
   setBusy(false)
 end
 
@@ -1529,6 +1801,10 @@ end
 local function onCombo(combo, n)
   local vm, plan = S.vm, S.plan
   if not vm or not plan then return end
+  if type(n) == "number" and S.comboLive then
+    S.comboLive = max(S.comboLive, n)
+    paintComboCount()
+  end
   local k = animK()
   local row = plan.inc[combo]
   if row then
@@ -1607,11 +1883,13 @@ local function comboSubline(ev, plan)
 end
 
 function Present.comboTotal(ev, seq)
-  if (ev.combos or 0) <= 0 then return end
   local k = animK()
   seq:Add(function(instant)
-    if instant then return end
-    banner(fmtInt(ev.combos) .. (ev.combos == 1 and " Combo" or " Combos"), comboSubline(ev, S.plan), 1, 0.85, 0.3, 0.3 + 0.6 * k)
+    -- The turn's real total (cascades included) lands on the combo shield plates even when skipped.
+    S.comboLive = ev.combos or 0
+    paintComboCount()
+    if instant or (ev.combos or 0) <= 0 then return end
+    banner(fmtInt(ev.combos) .. (ev.combos == 1 and " Combo" or " Combos"), comboSubline(ev, S.plan), 1, 0.85, 0.3, 0.3 + 0.6 * k, "board")
     for slotIdx, total in pairs(S.plan and S.plan.total or {}) do
       local c = S.cards[slotIdx]
       if c and total > 0 then
@@ -1620,16 +1898,17 @@ function Present.comboTotal(ev, seq)
         S.tw:Add(0.18, function(p) c.preview:SetScale(1 + 0.35 * sin(p * pi)) end, nil, nil, true)
       end
     end
-  end, 0.1 * k)
+  end, (ev.combos or 0) > 0 and 0.1 * k or 0)
 end
 
 -- Text and style for a hit number. Overkill ("540 (+120)") needs the core's per-target overkill
 -- (t.overkill, or t.raw = the hit before the HP clamp); without it only the applied damage shows.
 local function hitText(t, attr)
-  if t.nullified then return "BLOCKED", { size = 16, r = 0.7, g = 0.7, b = 0.7 } end
   local r, g, b = orbGlow(attr)
   if t.absorbed then
-    return "+" .. fmtInt(t.amount), { size = 18, r = 0.4, g = 1, b = 0.4, tag = "ABSORBED", tagColor = { 0.4, 1, 0.4 } }
+    -- Tag above the number (not beside it): it stays inside the enemy's own column.
+    return "+" .. fmtInt(t.amount), { size = 20, r = 0.4, g = 1, b = 0.4, tag = "ABSORBED", tagSize = 14,
+      tagColor = { 0.55, 1, 0.45 }, tagSide = "top" }
   end
   local str = fmtInt(t.amount)
   local over = t.overkill
@@ -1656,9 +1935,12 @@ function Battle._showDefeat(ev)
   slot.deadShown = true
   slot.badge:Hide()
   slot.bossTag:Hide()
+  slot.hp.label:Hide()   -- "0 / N" says nothing once it is dead, and the recruit note goes there
   slot.intentIcon:Hide()
   slot.intentText:Hide()
   slot.chips:Set({})
+  slot.shieldPlate:Hide()
+  slot.absorbPlate:Hide()
   slot.targetMark:Hide()
   slot.targetRing:Hide()
   if slot.fadeTween then slot.fadeTween.dead = true end
@@ -1666,9 +1948,36 @@ function Battle._showDefeat(ev)
   if ev.drop then
     local c = creatureDef(ev.drop)
     local x, y = enemyCenter(ev.enemy)
-    floatText("Recruit!", x, y - 30, { size = 15, r = 0.5, g = 1, b = 0.5, hold = 1.0,
+    -- Low on the dead enemy (over its emptied HP bar and intent), clear of every name on the stage.
+    floatText("Recruit!", x, STAGE_Y + 160, { size = 15, r = 0.5, g = 1, b = 0.5, hold = 1.0, rise = 8,
       tag = c and c.name or ev.drop, tagColor = { 1, 1, 1 } })
     play("coin")
+  end
+end
+
+-- A hit stopped by a rule: the plate flashes; BLOCKED shows once per enemy per turn, above the plate.
+-- An absorbed hit already shows "+N ABSORBED" with damage numbers on; with them off, ABSORBED shows once.
+function Battle._ruleCue(t, slot)
+  local plate = t.nullified and slot.shieldPlate or slot.absorbPlate
+  if plate:IsShown() then
+    if plate.flashTween then plate.flashTween.dead = true end
+    local fr, fg, fb = 1, 0.3, 0.2
+    if t.absorbed then fr, fg, fb = 0.4, 1, 0.4 end
+    plate.flash:SetColorTexture(fr, fg, fb, 1)
+    plate.flashTween = S.tw:Add(0.45, function(p) plate.flash:SetAlpha(0.55 * (1 - p)) end, nil, nil, true)
+  end
+  S.ruleShown = S.ruleShown or {}
+  local key = (t.nullified and "b" or "a") .. tostring(t.enemy)
+  if S.ruleShown[key] then return end
+  if t.absorbed and showNumbers() then return end
+  S.ruleShown[key] = true
+  local x = enemyCenter(t.enemy)
+  local y = STAGE_Y + 84
+  -- Sized to stay inside a 130 px enemy column; the plate just below says what was missing.
+  if t.nullified then
+    floatText("BLOCKED", x, y, { size = 19, r = 1, g = 0.42, b = 0.3, rise = 10, hold = 0.8 })
+  else
+    floatText("ABSORBED", x, y, { size = 18, r = 0.45, g = 1, b = 0.4, rise = 10, hold = 0.8 })
   end
 end
 
@@ -1685,12 +1994,16 @@ local function landHit(t, attr, slotIdx)
   if not t.nullified and not t.absorbed then slot.model:PlayAnim("CombatWound") end
   local x, y = enemyCenter(t.enemy)
   burst(x, y, r, g, b, 90, 0.3)
-  if showNumbers() then
+  if t.nullified or t.absorbed then Battle._ruleCue(t, slot) end
+  if t.nullified then
+    -- One big BLOCKED per enemy per turn (a rule cue: shown even with damage numbers off).
+  elseif showNumbers() then
     local str, style = hitText(t, attr)
     -- One line per attacker slot (22 px steps), tag beside the number: hits on a shared target
     -- never overlap.
     local si = slotIdx or 3
-    style.tagSide, style.rise = "left", 14
+    style.tagSide = style.tagSide or "left"
+    style.rise = 14
     floatText(str, x + ((si % 2 == 0) and 10 or -10), y + 44 - si * 22, style)
   end
   play("hit" .. (attr and (attr:sub(1, 1):upper() .. attr:sub(2)) or ""))
@@ -1924,28 +2237,25 @@ function Present.enemyStatus(ev, seq)
   end, 0.3 * k)
 end
 
-function Present.active(ev, seq)
+-- The effect records of an active or a supply (Skills effect vocabulary): board conversions, heal, damage,
+-- delays and the status notes. (x0, y0) = where projectiles start; ownAttr = the user's attribute;
+-- slotIdx = the user's team slot (nil for a supply).
+function Battle._presentEffects(effects, seq, x0, y0, ownAttr, slotIdx)
   local k = animK()
-  local m = S.vm and S.vm.team[ev.slot]
-  local def = ns.Actives and ns.Actives[ev.skill]
-  seq:Add(function(instant)
-    if instant then return end
-    if m then m.cd = ev.cd or m.cdMax end
-    refreshCard(ev.slot)
-    local c = S.cards[ev.slot]
-    local r, g, b = orbGlow(m and m.attr)
-    c.glow:SetVertexColor(r, g, b)
-    S.tw:Add(0.6 * k, function(p) c.glow:SetAlpha(1 - p) end, nil, nil, true)
-    banner(def and def.name or ev.skill, m and creatureDef(m.key) and creatureDef(m.key).name or "", r, g, b, 0.4 + 0.5 * k)
-    play("active")
-  end, 0.3 * k)
-  for _, eff in ipairs(ev.effects or {}) do
+  for _, eff in ipairs(effects or {}) do
     local kind = eff.kind
     if (kind == "convert" or kind == "spawn" or kind == "cleanse") and eff.changed then
       seq:AddAsync(function(done, instant)
         if instant then done() return end
         S.view:PlayChanged(eff.changed, eff.to, done)
       end, function() S.view:FinishAnimations() end)
+      if eff.cured then
+        seq:Add(function(instant)
+          if instant then return end
+          local x, y = hpCenter()
+          floatText("Cured", x, y - 10, { size = 15, r = 0.7, g = 1, b = 0.7 })
+        end, 0)
+      end
     elseif kind == "reroll" and eff.board then
       seq:AddAsync(function(done, instant)
         if instant then done() return end
@@ -1969,12 +2279,11 @@ function Present.active(ev, seq)
     elseif kind == "gravity" or kind == "strike" then
       seq:Add(function(instant)
         if instant then return end
-        local x0, y0 = cardCenter(ev.slot)
-        local attr = eff.attr or (m and m.attr)
+        local attr = eff.attr or ownAttr
         local r, g, b = orbGlow(attr)
         for _, t in ipairs(eff.targets or {}) do
           local x1, y1 = enemyCenter(t.enemy)
-          projectile(x0, y0 - 20, x1, y1, r, g, b, flightTime(k), 0, function() landHit(t, attr, ev.slot) end)
+          projectile(x0, y0, x1, y1, r, g, b, flightTime(k), 0, function() landHit(t, attr, slotIdx) end)
         end
       end, afterAttacks(k))
     elseif kind == "delay" then
@@ -1985,8 +2294,11 @@ function Present.active(ev, seq)
           if e then
             e.cd = en.cd
             refreshEnemy(en.enemy)
-            local x, y = enemyCenter(en.enemy)
-            floatText("+" .. fmtInt(eff.turns or 1), x + 40, y - 50, { size = 16, r = 0.6, g = 0.85, b = 1, tag = "DELAY" })
+            -- Just under the countdown badge it changed (clear of the name row above).
+            local slot = S.slots[en.enemy]
+            local bx = (slot and slot.cx and slot:GetWidth()) and (slot.cx + slot:GetWidth() / 2 - 22) or (enemyCenter(en.enemy) + 40)
+            floatText("+" .. fmtInt(eff.turns or 1), bx, STAGE_Y + 70, { size = 16, r = 0.6, g = 0.85, b = 1,
+              tag = "DELAY", tagSide = "left", rise = 8 })
           end
         end
       end, 0.3 * k)
@@ -1996,11 +2308,53 @@ function Present.active(ev, seq)
         if instant then return end
         local x, y = hpCenter()
         local label = (kind == "shield" and "Shielded") or (kind == "buff" and "Empowered")
-          or (kind == "moveTime" and "+Time") or (kind == "cure" and "Cured") or kind
+          or (kind == "moveTime" and "+Time") or (kind == "cure" and "Cured")
+          or (kind == "cleanse" and (eff.cured and "Cured" or "Purified")) or kind
         floatText(label, x, y - 10, { size = 15, r = 0.7, g = 0.9, b = 1 })
       end, 0.25 * k)
     end
   end
+end
+
+function Present.active(ev, seq)
+  local k = animK()
+  local m = S.vm and S.vm.team[ev.slot]
+  local def = ns.Actives and ns.Actives[ev.skill]
+  seq:Add(function(instant)
+    if instant then return end
+    if m then m.cd = ev.cd or m.cdMax end
+    refreshCard(ev.slot)
+    local c = S.cards[ev.slot]
+    local r, g, b = orbGlow(m and m.attr)
+    c.glow:SetVertexColor(r, g, b)
+    S.tw:Add(0.6 * k, function(p) c.glow:SetAlpha(1 - p) end, nil, nil, true)
+    banner(def and def.name or ev.skill, m and creatureDef(m.key) and creatureDef(m.key).name or "", r, g, b, 0.4 + 0.5 * k)
+    play("active")
+  end, 0.3 * k)
+  local x0, y0 = cardCenter(ev.slot)
+  Battle._presentEffects(ev.effects, seq, x0, y0 - 20, m and m.attr, ev.slot)
+end
+
+-- A supply used from its button (Revision 3): the button greys, a banner names it, then its effects play
+-- like an active's.
+function Present.supply(ev, seq)
+  local k = animK()
+  local def = ns.Supplies and ns.Supplies[ev.key]
+  local x0, y0 = hpCenter()
+  if ev.index == 1 or ev.index == 2 then
+    x0 = (ev.index == 1) and (6 + SUP / 2) or (CW - 6 - SUP / 2)
+    y0 = HP_Y - 2 + SUP / 2
+  end
+  seq:Add(function(instant)
+    local list = S.vm and S.vm.supplies
+    if list and list[ev.index] then list[ev.index].used = true end
+    refreshSupplies()
+    if instant then return end
+    banner(def and def.name or tostring(ev.key), "Supply", 0.7, 0.9, 1, 0.4 + 0.5 * k)
+    burst(x0, y0, 0.7, 0.9, 1, 70, 0.35)
+    play("active")
+  end, 0.3 * k)
+  Battle._presentEffects(ev.effects, seq, x0, y0, nil, nil)
 end
 
 -- Floor transitions are short: a note on the stage, then the next enemies slide in. Only a boss
@@ -2064,6 +2418,12 @@ function Battle._present(events)
   hideHint()
   s.plan = buildPlan(events)
   s.attackVoiced = false
+  s.ruleShown = {}
+  -- A move counts its combos up from 0 on the shield plates as they pop (an active leaves them idle).
+  local hasBoard = false
+  for _, ev in ipairs(events) do if ev.type == "board" then hasBoard = true end end
+  s.comboLive = hasBoard and 0 or nil
+  paintComboCount()
   local k = animK()
   -- Consecutive attacks overlap; one wait after the group lets the last projectiles land.
   local inAttacks = false
@@ -2109,7 +2469,14 @@ end
 function Battle._onPickup(t)
   local s = S
   tooltipHide()
-  if s.hintKey then hideHint() end
+  -- Hints never sit over the board while you drag: a context hint is spent, a tutorial hint comes back
+  -- if the drag ends without a move.
+  if s.hintKey then hideHint() else s.hint:Hide() end
+  Battle._hintFocus(nil)
+  if anyComboShield() then
+    s.comboLive = liveCombos()
+    paintComboCount()
+  end
   -- Strong / weak arrows against each enemy for the held orb's attribute.
   local vm = s.vm
   if vm and ns.Orbs then
@@ -2141,12 +2508,22 @@ function Battle._onPickup(t)
   end
 end
 
+-- The held orb entered a new cell: recount the combos for the shield plates (cheap; only when shielded).
+function Battle._onSwap()
+  if not anyComboShield() then return end
+  S.comboLive = liveCombos()
+  paintComboCount()
+end
+
 -- showHints: only for a drag that ended without a move (the board is idle again). After a move,
 -- hints wait for the idle sync, so a flag is never spent on a hint nobody saw.
 function Battle._onDragEnd(showHints)
   for i = 1, 3 do S.slots[i].arrow:Hide() end
   for _, c in ipairs(S.cards) do c.glow:SetAlpha(0) end
   if showHints then
+    -- Cancelled (no swap): back to idle.
+    S.comboLive = nil
+    paintComboCount()
     if not refreshTutorial() and not S.busy then showContextHint() end
   end
 end
@@ -2217,7 +2594,60 @@ function Battle._onCardClick(slotIdx)
   Battle._present(events)
 end
 
+-- One click uses a supply (no confirm, like an active) while the board is idle.
+function Battle._onSupplyClick(idx)
+  local s = S
+  if s.busy or s.view:IsDragging() or not s.vm then return end
+  local entry = s.vm.supplies and s.vm.supplies[idx]
+  if not entry or entry.used or not (ns.Game and ns.Game.useSupply and ns.Supplies and ns.Supplies[entry.key]) then
+    play("click")
+    return
+  end
+  tooltipHide()
+  local ok, events = ns.Game.useSupply(ns.db, idx)
+  if not ok or type(events) ~= "table" then
+    play("click")
+    Battle._sync(false)
+    return
+  end
+  Battle._present(events)
+end
+
 ------------------------------------------------------------------------ tooltips
+
+-- "Heal 30% of max HP." from Describe.supply ("Name: effect.") when the core has it, else the data's desc.
+local function supplyText(key, def)
+  local D = ns.Describe
+  if D and D.supply then
+    local ok, v = pcall(D.supply, key)
+    if ok and type(v) == "string" and v ~= "" then
+      local name = def and def.name
+      if name and v:sub(1, #name + 2) == name .. ": " then v = v:sub(#name + 3) end
+      return v
+    end
+  end
+  return def and def.desc
+end
+
+function Battle._supplyTooltip(owner, idx)
+  local s = S
+  if s.view:IsDragging() then return end
+  local entry = s.vm and s.vm.supplies and s.vm.supplies[idx]
+  if not entry then return end
+  local def = ns.Supplies and ns.Supplies[entry.key]
+  local lines = {}
+  local desc = supplyText(entry.key, def)
+  if desc then lines[#lines + 1] = { desc, "gold" } end
+  if not def then
+    lines[#lines + 1] = { "This supply is from a newer version and can't be used here.", "bad" }
+  elseif entry.used then
+    lines[#lines + 1] = { "Used this run.", "dim" }
+  else
+    lines[#lines + 1] = { "Click to use it now. It doesn't use up your move.", "good" }
+    lines[#lines + 1] = { "Unused supplies go back to your bag after the run.", "dim" }
+  end
+  tooltipShow(owner, def and def.name or tostring(entry.key), lines)
+end
 
 function Battle._cardTooltip(owner, slotIdx)
   local s = S
