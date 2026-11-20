@@ -1,0 +1,258 @@
+{
+  "creatures": [
+    {
+      "key": "blackfathomMyrmidon",
+      "name": "Blackfathom Myrmidon",
+      "icon": "naga",
+      "npc": 4807,
+      "display": 4762
+    },
+    {
+      "key": "blackfathomSeaWitch",
+      "name": "Blackfathom Sea Witch",
+      "icon": "nagaFemale",
+      "npc": 4805,
+      "display": 4982
+    },
+    {
+      "key": "blackfathomTidePriestess",
+      "name": "Blackfathom Tide Priestess",
+      "icon": "nagaFemale",
+      "npc": 4802,
+      "display": 4983
+    },
+    {
+      "key": "twilightAcolyte",
+      "name": "Twilight Acolyte",
+      "icon": "shadow",
+      "npc": 4809,
+      "display": 2882
+    },
+    {
+      "key": "twilightAquamancer",
+      "name": "Twilight Aquamancer",
+      "icon": "flood",
+      "npc": 4811,
+      "display": 2886
+    },
+    {
+      "key": "murkshallowSnapclaw",
+      "name": "Murkshallow Snapclaw",
+      "icon": "crab",
+      "npc": 4815,
+      "display": 2835
+    },
+    {
+      "key": "akumaiFisher",
+      "name": "Aku'mai Fisher",
+      "icon": "turtle",
+      "npc": 4824,
+      "display": 1244
+    },
+    {
+      "key": "akumaiSnapjaw",
+      "name": "Aku'mai Snapjaw",
+      "icon": "turtle",
+      "npc": 4825,
+      "display": 5026
+    },
+    {
+      "key": "ghamooRa",
+      "name": "Ghamoo-ra",
+      "icon": "turtle",
+      "npc": 4887,
+      "display": 5027
+    },
+    {
+      "key": "ladySarevess",
+      "name": "Lady Sarevess",
+      "icon": "nagaFemale",
+      "npc": 4831,
+      "display": 4979
+    },
+    {
+      "key": "gelihast",
+      "name": "Gelihast",
+      "icon": "murloc",
+      "npc": 6243,
+      "display": 1773
+    },
+    {
+      "key": "twilightLordKelris",
+      "name": "Twilight Lord Kelris",
+      "icon": "shadow",
+      "npc": 4832,
+      "display": 4939
+    },
+    {
+      "key": "oldSerrakis",
+      "name": "Old Serra'kis",
+      "icon": "threshadon",
+      "npc": 4830,
+      "display": 1816
+    },
+    {
+      "key": "akumai",
+      "name": "Aku'mai",
+      "icon": "hydra",
+      "npc": 4829,
+      "display": 2837
+    },
+    {
+      "key": "leperGnome",
+      "name": "Leper Gnome",
+      "icon": "gnomePortrait",
+      "npc": 1211,
+      "display": 6921
+    },
+    {
+      "key": "irradiatedPillager",
+      "name": "Irradiated Pillager",
+      "icon": "trogg",
+      "npc": 6329,
+      "display": 976
+    },
+    {
+      "key": "caverndeepBurrower",
+      "name": "Caverndeep Burrower",
+      "icon": "trogg",
+      "npc": 6206,
+      "display": 830
+    },
+    {
+      "key": "mechanoTank",
+      "name": "Mechano-Tank",
+      "icon": "mechanical",
+      "npc": 6225,
+      "display": 5926
+    },
+    {
+      "key": "darkIronAgent",
+      "name": "Dark Iron Agent",
+      "icon": "darkIron",
+      "npc": 6212,
+      "display": 3456
+    },
+    {
+      "key": "grubbis",
+      "name": "Grubbis",
+      "icon": "trogg",
+      "npc": 7361,
+      "display": 6533
+    },
+    {
+      "key": "chomper",
+      "name": "Chomper",
+      "icon": "basilisk",
+      "npc": 6215,
+      "display": 4906
+    },
+    {
+      "key": "viscousFallout",
+      "name": "Viscous Fallout",
+      "icon": "ooze",
+      "npc": 7079,
+      "display": 5497
+    },
+    {
+      "key": "electrocutioner6000",
+      "name": "Electrocutioner 6000",
+      "icon": "electricShock",
+      "npc": 6235,
+      "display": 6915
+    },
+    {
+      "key": "crowdPummeler960",
+      "name": "Crowd Pummeler 9-60",
+      "icon": "mechanical",
+      "npc": 6229,
+      "display": 6774
+    },
+    {
+      "key": "mekgineerThermaplugg",
+      "name": "Mekgineer Thermaplugg",
+      "icon": "mechanical",
+      "npc": 7800,
+      "display": 6980
+    },
+    {
+      "key": "mechanizedSentry",
+      "name": "Mechanized Sentry",
+      "icon": "mechanical",
+      "npc": 6233,
+      "display": 6978
+    }
+  ],
+  "icons": {
+    "naga": "inv_misc_nagamale",
+    "nagaFemale": "inv_misc_nagafemale",
+    "turtle": "ability_hunter_pet_turtle",
+    "turtleShell": "inv_misc_fish_turtle_01",
+    "hydra": "achievement_boss_bazil_akumai",
+    "hydraFigurine": "trade_archaeology_whitehydrafigurine",
+    "trogg": "inv_misc_monsterclaw_04",
+    "troggWeapon": "inv_mace_1h_troggking_c_01",
+    "mechanical": "inv_gizmo_01",
+    "mechanicalGear": "inv_misc_gear_01",
+    "ooze": "inv_misc_slime_01",
+    "oozeGreen": "inv_misc_slime_02",
+    "bomb": "inv_misc_bomb_01",
+    "bombBundle": "inv_misc_bomb_02",
+    "flood": "spell_frost_summonwaterelemental",
+    "electricShock": "spell_nature_lightningshield",
+    "crab": "ability_hunter_pet_crab",
+    "threshadon": "ability_hunter_pet_crocolisk",
+    "gnomePortrait": "achievement_character_gnome_male",
+    "darkIron": "achievement_character_dwarf_male",
+    "basilisk": "inv_misc_monsterscales_03"
+  },
+  "sounds": {
+    "nagaAggro": "sound/creature/naga/nagaaggro.ogg",
+    "nagaAttack": "sound/creature/naga/nagaattacka.ogg",
+    "nagaDeath": "sound/creature/naga/nagadeath.ogg",
+    "nagaFemaleAggro": "sound/creature/nagafemale/nagafemaleaggro.ogg",
+    "nagaFemaleAttack": "sound/creature/nagafemale/nagafemaleattacka.ogg",
+    "nagaFemaleDeath": "sound/creature/nagafemale/nagafemaledeatha.ogg",
+    "turtleAggro": "sound/creature/seaturtle/seaturtleaggroa.ogg",
+    "turtleAttack": "sound/creature/seaturtle/seaturtleattacka.ogg",
+    "turtleDeath": "sound/creature/seaturtle/seaturtledeatha.ogg",
+    "hydraAggro": "sound/creature/hydra/mhydraaggroa.ogg",
+    "hydraAttack": "sound/creature/hydra/mhydraattacka.ogg",
+    "hydraDeath": "sound/creature/hydra/mhydradeatha.ogg",
+    "troggAggro": "sound/creature/troglodyte/mtroglodyteaggroa.ogg",
+    "troggAttack": "sound/creature/troglodyte/mtroglodyteattacka.ogg",
+    "troggDeath": "sound/creature/troglodyte/mtroglodytedeatha.ogg",
+    "gnomeAggro": "sound/creature/gnome/gnomeaggroa.ogg",
+    "gnomeAttack": "sound/creature/gnome/gnomeattacka.ogg",
+    "gnomeDeath": "sound/creature/gnome/gnomedeatha.ogg",
+    "mechanicalAttack": "sound/creature/gnomepounder/gnomepounderattacka.ogg",
+    "mechanicalDeath": "sound/creature/gnomepounder/gnomepounderdeath.ogg",
+    "oozeAggro": "sound/creature/slime/mslimeaggroa.ogg",
+    "oozeAttack": "sound/creature/slime/mslimeattacka.ogg",
+    "oozeDeath": "sound/creature/slime/mslimedeatha.ogg",
+    "explosion": "sound/spells/smallexplosions_generic_01.ogg",
+    "waterSplash": "sound/character/footsteps/enterwatersplash/enterwatermediuma.ogg",
+    "electricShock": "sound/doodad/fx_electricitysparkmedium_01.ogg"
+  },
+  "notes": {
+    "leperGnome": "ModelId1 is the male variant; the reference also lists 6922, 6923 and 6924. This NPC is entry 1211, not the distinct Captured Leper Gnome.",
+    "twilightAcolyte": "ModelId1 selected; reference alternatives are 2883, 2884 and 2885.",
+    "twilightAquamancer": "ModelId1 selected; reference alternatives are 2887, 2888 and 2889.",
+    "chomper": "Basilisk companion of Grubbis, not a trogg.",
+    "akumaiFisher": "A turtle despite its name, not a humanoid fisher.",
+    "akumaiSnapjaw": "Turtle model; shares its mesh with the other turtles.",
+    "oldSerrakis": "Optional threshadon boss; icon is a thematic crocolisk substitute.",
+    "trogg": "Claw icon is a thematic substitute, not a trogg portrait.",
+    "mechanical": "Gnome pounder attack/death samples are reusable robot effects, not verified voice assignments for every machine.",
+    "gnome": "Creature gnome audio, not player character exertions or a named Leper Gnome voice assignment.",
+    "electricShock": "Electricity spark effect, not a verified spell-to-sound link.",
+    "waterSplash": "Medium water-entry footstep splash reused for flood feedback.",
+    "hydraFigurine": "Archaeology figurine icon, a stylized hydra fallback.",
+    "murkshallowSnapclaw": "Classic reference display resolves to the lobstrok (lobster-like crab) mesh, not creature/crab. The crab icon is thematic.",
+    "viscousFallout": "Classic reference display resolves to a green water elemental, not the slime mesh. Ooze icon/audio are thematic feedback.",
+    "blackfathomSeaWitch": "Sea Witch and Tide Priestess use the same siren mesh and purple skin with distinct display rows.",
+    "blackfathomTidePriestess": "Shares purple siren mesh/skin with Sea Witch, not a unique priestess model.",
+    "ghamooRa": "Shares red sea turtle mesh/skin with Akumai Snapjaw, with a distinct display scale.",
+    "grubbis": "Shares green troglodyte mesh/skin with Irradiated Pillager, with a distinct display scale."
+  }
+}

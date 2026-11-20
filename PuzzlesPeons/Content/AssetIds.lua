@@ -69,6 +69,32 @@ ns.AssetIds = {
         tormentedOfficer = { display = 3225, model = "character\\human\\male\\humanmale_hd.m2", scale = 1, icon = "interface\\icons\\achievement_halloween_ghost_01" }, -- CDI -> CMD; character\human\male\humanmale_hd.m2
         deathswornCaptain = { display = 3224, model = "character\\human\\male\\humanmale_hd.m2", scale = 1, icon = "interface\\icons\\achievement_halloween_ghost_01" }, -- CDI -> CMD; character\human\male\humanmale_hd.m2
         tormentedSpirit = { display = 9534, model = "creature\\banshee\\banshee.m2", scale = 0.899999976, icon = "interface\\icons\\achievement_halloween_ghost_01" }, -- CDI -> CMD; creature\banshee\banshee.m2
+        blackfathomMyrmidon = { display = 4762, model = "creature\\nagamale\\nagamale.m2", scale = 1, icon = "interface\\icons\\inv_misc_nagamale" }, -- CDI -> CMD; creature\nagamale\nagamale.m2
+        blackfathomSeaWitch = { display = 4982, model = "creature\\nagafemale\\siren.m2", scale = 1.14999998, icon = "interface\\icons\\inv_misc_nagafemale" }, -- CDI -> CMD; creature\nagafemale\siren.m2
+        blackfathomTidePriestess = { display = 4983, model = "creature\\nagafemale\\siren.m2", scale = 0.850000024, icon = "interface\\icons\\inv_misc_nagafemale" }, -- CDI -> CMD; creature\nagafemale\siren.m2
+        twilightAcolyte = { display = 2882, model = "character\\dwarf\\male\\dwarfmale_hd.m2", scale = 1, icon = "interface\\icons\\spell_shadow_shadowbolt" }, -- CDI -> CMD; character\dwarf\male\dwarfmale_hd.m2
+        twilightAquamancer = { display = 2886, model = "character\\orc\\female\\orcfemale_hd.m2", scale = 1, icon = "interface\\icons\\spell_frost_summonwaterelemental" }, -- CDI -> CMD; character\orc\female\orcfemale_hd.m2
+        murkshallowSnapclaw = { display = 2835, model = "creature\\lobstrok\\lobstrok.m2", scale = 0.850000024, icon = "interface\\icons\\ability_hunter_pet_crab" }, -- CDI -> CMD; creature\lobstrok\lobstrok.m2
+        akumaiFisher = { display = 1244, model = "creature\\seaturtle\\seaturtle.m2", scale = 1, icon = "interface\\icons\\ability_hunter_pet_turtle" }, -- CDI -> CMD; creature\seaturtle\seaturtle.m2
+        akumaiSnapjaw = { display = 5026, model = "creature\\seaturtle\\seaturtle.m2", scale = 1, icon = "interface\\icons\\ability_hunter_pet_turtle" }, -- CDI -> CMD; creature\seaturtle\seaturtle.m2
+        ghamooRa = { display = 5027, model = "creature\\seaturtle\\seaturtle.m2", scale = 1.5, icon = "interface\\icons\\ability_hunter_pet_turtle" }, -- CDI -> CMD; creature\seaturtle\seaturtle.m2
+        ladySarevess = { display = 4979, model = "creature\\nagafemale\\siren.m2", scale = 1.29999995, icon = "interface\\icons\\inv_misc_nagafemale" }, -- CDI -> CMD; creature\nagafemale\siren.m2
+        gelihast = { display = 1773, model = "creature\\murloc\\murloc.m2", scale = 2, icon = "interface\\icons\\inv_misc_head_murloc_01" }, -- CDI -> CMD; creature\murloc\murloc.m2
+        twilightLordKelris = { display = 4939, model = "character\\orc\\male\\orcmale_hd.m2", scale = 1.20000005, icon = "interface\\icons\\spell_shadow_shadowbolt" }, -- CDI -> CMD; character\orc\male\orcmale_hd.m2
+        oldSerrakis = { display = 1816, model = "creature\\threshadon\\threshadon.m2", scale = 1.29999995, icon = "interface\\icons\\ability_hunter_pet_crocolisk" }, -- CDI -> CMD; creature\threshadon\threshadon.m2
+        akumai = { display = 2837, model = "creature\\hydra\\hydra.m2", scale = 2, icon = "interface\\icons\\achievement_boss_bazil_akumai" }, -- CDI -> CMD; creature\hydra\hydra.m2
+        leperGnome = { display = 6921, model = "character\\gnome\\male\\gnomemale_hd.m2", scale = 1, icon = "interface\\icons\\achievement_character_gnome_male" }, -- CDI -> CMD; character\gnome\male\gnomemale_hd.m2
+        irradiatedPillager = { display = 976, model = "creature\\troglodyte\\troglodyte.m2", scale = 1, icon = "interface\\icons\\inv_misc_monsterclaw_04" }, -- CDI -> CMD; creature\troglodyte\troglodyte.m2
+        caverndeepBurrower = { display = 830, model = "creature\\troglodyte\\troglodyte.m2", scale = 1.14999998, icon = "interface\\icons\\inv_misc_monsterclaw_04" }, -- CDI -> CMD; creature\troglodyte\troglodyte.m2
+        mechanoTank = { display = 5926, model = "creature\\gnomespidertank\\gnomespidertank.m2", scale = 1, icon = "interface\\icons\\inv_gizmo_01" }, -- CDI -> CMD; creature\gnomespidertank\gnomespidertank.m2
+        darkIronAgent = { display = 3456, model = "character\\dwarf\\male\\dwarfmale_hd.m2", scale = 1, icon = "interface\\icons\\achievement_character_dwarf_male" }, -- CDI -> CMD; character\dwarf\male\dwarfmale_hd.m2
+        grubbis = { display = 6533, model = "creature\\troglodyte\\troglodyte.m2", scale = 1.5, icon = "interface\\icons\\inv_misc_monsterclaw_04" }, -- CDI -> CMD; creature\troglodyte\troglodyte.m2
+        chomper = { display = 4906, model = "creature\\basilisk\\basilisk.m2", scale = 0.550000012, icon = "interface\\icons\\inv_misc_monsterscales_03" }, -- CDI -> CMD; creature\basilisk\basilisk.m2
+        viscousFallout = { display = 5497, model = "creature\\waterelemental\\waterelemental.m2", scale = 1.29999995, icon = "interface\\icons\\inv_misc_slime_01" }, -- CDI -> CMD; creature\waterelemental\waterelemental.m2
+        electrocutioner6000 = { display = 6915, model = "creature\\gnomespidertank\\gnomespidertank.m2", scale = 1.20000005, icon = "interface\\icons\\spell_nature_lightningshield" }, -- CDI -> CMD; creature\gnomespidertank\gnomespidertank.m2
+        crowdPummeler960 = { display = 6774, model = "creature\\gnomespidertank\\gnomebot.m2", scale = 1.10000002, icon = "interface\\icons\\inv_gizmo_01" }, -- CDI -> CMD; creature\gnomespidertank\gnomebot.m2
+        mekgineerThermaplugg = { display = 6980, model = "creature\\gnomespidertank\\gnomepounder.m2", scale = 1, icon = "interface\\icons\\inv_gizmo_01" }, -- CDI -> CMD; creature\gnomespidertank\gnomepounder.m2
+        mechanizedSentry = { display = 6978, model = "creature\\mechastrider\\gnomemechastrider.m2", scale = 1, icon = "interface\\icons\\inv_gizmo_01" }, -- CDI -> CMD; creature\mechastrider\gnomemechastrider.m2
         earthElemental = { display = 69, model = "creature\\elementalearth\\elementalearth.m2", scale = 1, icon = "interface\\icons\\spell_nature_earthelemental_totem" }, -- CDI -> CMD; creature\elementalearth\elementalearth.m2
         airElemental = { display = 5187, model = "creature\\airelemental\\airelemental.m2", scale = 1, icon = "interface\\icons\\spell_nature_invisibilitytotem" }, -- CDI -> CMD; creature\airelemental\airelemental.m2
         skeleton = { display = 158, model = "creature\\skeleton\\skeleton.m2", scale = 1, icon = "interface\\icons\\spell_shadow_raisedead" }, -- CDI -> CMD; creature\skeleton\skeleton.m2
@@ -203,6 +229,32 @@ ns.AssetIds = {
         victory = 567408, -- sound/interface/pvpvictoryalliancemono.ogg
         defeat = 648421, -- sound/interface/ui_petbattle_defeat01.ogg
         comboChime = 568608, -- sound/spells/fx_chimeelemental_sun_01.ogg
+        nagaAggro = 556119, -- sound/creature/naga/nagaaggro.ogg
+        nagaAttack = 556109, -- sound/creature/naga/nagaattacka.ogg
+        nagaDeath = 556121, -- sound/creature/naga/nagadeath.ogg
+        nagaFemaleAggro = 556122, -- sound/creature/nagafemale/nagafemaleaggro.ogg
+        nagaFemaleAttack = 556125, -- sound/creature/nagafemale/nagafemaleattacka.ogg
+        nagaFemaleDeath = 556130, -- sound/creature/nagafemale/nagafemaledeatha.ogg
+        turtleAggro = 559878, -- sound/creature/seaturtle/seaturtleaggroa.ogg
+        turtleAttack = 559876, -- sound/creature/seaturtle/seaturtleattacka.ogg
+        turtleDeath = 559874, -- sound/creature/seaturtle/seaturtledeatha.ogg
+        hydraAggro = 552315, -- sound/creature/hydra/mhydraaggroa.ogg
+        hydraAttack = 552309, -- sound/creature/hydra/mhydraattacka.ogg
+        hydraDeath = 552313, -- sound/creature/hydra/mhydradeatha.ogg
+        troggAggro = 562772, -- sound/creature/troglodyte/mtroglodyteaggroa.ogg
+        troggAttack = 562778, -- sound/creature/troglodyte/mtroglodyteattacka.ogg
+        troggDeath = 562780, -- sound/creature/troglodyte/mtroglodytedeatha.ogg
+        gnomeAggro = 550357, -- sound/creature/gnome/gnomeaggroa.ogg
+        gnomeAttack = 550360, -- sound/creature/gnome/gnomeattacka.ogg
+        gnomeDeath = 550358, -- sound/creature/gnome/gnomedeatha.ogg
+        mechanicalAttack = 550483, -- sound/creature/gnomepounder/gnomepounderattacka.ogg
+        mechanicalDeath = 550487, -- sound/creature/gnomepounder/gnomepounderdeath.ogg
+        oozeAggro = 560696, -- sound/creature/slime/mslimeaggroa.ogg
+        oozeAttack = 560699, -- sound/creature/slime/mslimeattacka.ogg
+        oozeDeath = 560700, -- sound/creature/slime/mslimedeatha.ogg
+        explosion = 568528, -- sound/spells/smallexplosions_generic_01.ogg
+        waterSplash = 540233, -- sound/character/footsteps/enterwatersplash/enterwatermediuma.ogg
+        electricShock = 566331, -- sound/doodad/fx_electricitysparkmedium_01.ogg
         orbTick = 567407, -- sound/interface/uchatscrollbutton.ogg
         coin = 567428, -- sound/interface/lootcoinsmall.ogg
         humanMaleAttack = 540732, -- sound/character/human/male/humanmaleattacka.ogg
@@ -275,6 +327,27 @@ ns.AssetIds = {
         ghost = "interface\\icons\\achievement_halloween_ghost_01", -- CASC file 236548
         arugal = "interface\\icons\\achievement_boss_archmagearugal", -- CASC file 254646
         paladin = "interface\\icons\\ability_paladin_hammeroftherighteous", -- CASC file 236253
+        naga = "interface\\icons\\inv_misc_nagamale", -- CASC file 1391617
+        nagaFemale = "interface\\icons\\inv_misc_nagafemale", -- CASC file 1391616
+        turtle = "interface\\icons\\ability_hunter_pet_turtle", -- CASC file 132199
+        turtleShell = "interface\\icons\\inv_misc_fish_turtle_01", -- CASC file 133935
+        hydra = "interface\\icons\\achievement_boss_bazil_akumai", -- CASC file 236403
+        hydraFigurine = "interface\\icons\\trade_archaeology_whitehydrafigurine", -- CASC file 463493
+        trogg = "interface\\icons\\inv_misc_monsterclaw_04", -- CASC file 134297
+        troggWeapon = "interface\\icons\\inv_mace_1h_troggking_c_01", -- CASC file 2564349
+        mechanical = "interface\\icons\\inv_gizmo_01", -- CASC file 132995
+        mechanicalGear = "interface\\icons\\inv_misc_gear_01", -- CASC file 134063
+        ooze = "interface\\icons\\inv_misc_slime_01", -- CASC file 134437
+        oozeGreen = "interface\\icons\\inv_misc_slime_02", -- CASC file 134438
+        bomb = "interface\\icons\\inv_misc_bomb_01", -- CASC file 133709
+        bombBundle = "interface\\icons\\inv_misc_bomb_02", -- CASC file 133710
+        flood = "interface\\icons\\spell_frost_summonwaterelemental", -- CASC file 135861
+        electricShock = "interface\\icons\\spell_nature_lightningshield", -- CASC file 136051
+        crab = "interface\\icons\\ability_hunter_pet_crab", -- CASC file 132186
+        threshadon = "interface\\icons\\ability_hunter_pet_crocolisk", -- CASC file 132187
+        gnomePortrait = "interface\\icons\\achievement_character_gnome_male", -- CASC file 236446
+        darkIron = "interface\\icons\\achievement_character_dwarf_male", -- CASC file 236444
+        basilisk = "interface\\icons\\inv_misc_monsterscales_03", -- CASC file 134305
     },
     textures = {
         dialogBorder = "interface\\dialogframe\\ui-dialogbox-border", -- CASC file 131072

@@ -5,9 +5,9 @@ sys.path.insert(0,str(Path(__file__).resolve().parent))
 from common import OUT,REPO
 E=json.loads((OUT/'evidence.json').read_text()); status=json.loads((OUT/'table-status.json').read_text())
 E['tables']=status
-E['inputHashes']={p.name:hashlib.sha256(p.read_bytes()).hexdigest() for p in [OUT/'net/listfile.csv',OUT/'classic.sql.gz',OUT/'anims.txt']}
+E['inputHashes']={p.name:hashlib.sha256(p.read_bytes()).hexdigest() for p in [OUT/'net/listfile.csv',OUT/'classic.sql.gz',OUT/'anims.txt',REPO/'tools/extract/dungeon_assets.json']}
 (REPO/'tools/extract/verified-assets.json').write_text(json.dumps(E,indent=2),encoding='utf8')
-lines=['# Verified client assets', '', 'Extracted 2026-11-19 from **wowf 1.60.1.70959 / Interface 16001**. No game process interaction and no writes under the WoW install. This is static data verification, not an in-client visual/audio test.', '',
+lines=['# Verified client assets', '', 'Extracted 2026-11-19; dungeon extension verified 2026-11-20 from **wowf 1.60.1.70959 / Interface 16001**. No game process interaction and no writes under the WoW install. This is static data verification, not an in-client visual/audio test.', '',
 '## Reproduce', '', 'From the repository root (Python 3.10+; Pillow required for BLP conversion):', '', '```powershell', 'python -I tools/extract/prepare.py', 'python -I tools/extract/common.py', 'python -I tools/extract/fetch_classic.py', 'python -I tools/extract/parse_reference.py', 'python -I tools/extract/build_assets.py', 'python -I tools/extract/export_art.py', 'python -I tools/extract/write_report.py', '```', '',
 '`prepare.py` copies public listfile/DBD/TACTKeys caches from the read-only BiSpector prior art when available; otherwise it downloads public listfile/keys. All caches go to `_scratch/extract/`. DBD definitions are fetched on demand. `export_art.py` accepts extra Interface paths as arguments, parses Lua string paths, rejects traversal, and writes lowercase PNG paths under `tools/emulator/client-art/` (gitignored). No server is needed.', '',
 '## Method and authority', '',
@@ -62,6 +62,31 @@ f"Catalog totals: **{len(E['creatures'])} creatures, {len(E['anims'])} animation
 '- Test each chosen animation on its actual model; sequence presence does not prove a playable track. Confirm transitions, missing-ID fallback and external animation payload availability.',
 '- Audition sounds, especially murloc aggro, modern imp/Frostbolt/shadow substitutes, chime lengths and victory/defeat volume. Confirm PlaySoundFile/PlaySound behavior and user sound-channel settings.',
 '- Check border insets, parchment tiling, portrait alpha masking, texture blending and custom PNG/TGA/BLP rendering. Emulator PNG decoding does not prove client rendering fidelity.',
-'- `scripts/test.sh`: 18 passed, 0 failed at extraction completion. It checks Lua 5.1 syntax/globals and the existing pure-core tests; it does not verify the game renderer.', '']
+'- `scripts/test.sh`: 200 passed, 0 failed at the 2026-11-20 dungeon extension verification. It checks Lua 5.1 syntax/globals and the existing pure-core tests; it does not verify the game renderer.', '']
+# Keep dungeon evidence reproducible alongside the general catalog.
+extra=E['dungeonInputs']; keys={r['key'] for r in extra['creatures']}
+lines += ['', '## Blackfathom Deeps and Gnomeregan additions', '',
+'All 26 requested NPC names, including optional Old Serra\'kis and Mechanized Sentry, occur in the pinned Classic reference. No requested NPC was missing. ModelId1 is selected; this is not evidence of the Forever server assignment. All selected display rows join to CreatureModelData and locally decoded MD20/MD21 models, with no sequence-parser errors. Every icon and sound below has a root/listfile match and locally read payload recorded by SHA256 in the machine evidence. Icons additionally decode to emulator PNGs. Audio was not auditioned.', '',
+'HD characters in this addition: Twilight Acolyte (dwarf male), Twilight Aquamancer (orc female), Twilight Lord Kelris (orc male), Leper Gnome (gnome male), and Dark Iron Agent (dwarf male). Use SetDisplayInfo for customization/equipment. Other selected meshes use classic creature paths. Creature skins can be shared across distinct displays; scale is only the client display scale.', '',
+'Icon names below omit the common interface/icons/ prefix and .blp suffix. Creature evidence gives Classic NPC entry, CMD model ID, and decoded model FileDataID; the main table above includes the skin and ExtendedDisplayInfo values.', '',
+'| Key | Display | Model path | Icon | Evidence |', '|---|---:|---|---|---|']
+for key,name,npc,display,mid,fdid,model,skins,extended in E['creatures']:
+ if key in keys:
+  icon=next(x['icon'] for x in extra['creatures'] if x['key']==key)
+  icon=E['icons'][icon].replace('\\','/').split('/')[-1]
+  lines.append(f'| `{key}` | {display} | `{model}` | `{icon}` | NPC {npc}; CMD {mid}; model FDID {fdid} |')
+lines += ['', '### Family and effect icons', '', '| Key | Icon path | FileDataID | Evidence |', '|---|---|---:|---|']
+by_path={v['path']:f for f,v in E['verified'].items()}
+for key in extra['icons']:
+ path=E['icons'][key].replace('\\','/')+'.blp'
+ lines.append(f'| `{key}` | `{path}` | {by_path[path]} | Build root, listfile, decoded BLP/PNG |')
+lines += ['', '### Family and effect sounds', '',
+'Existing murlocAggro and murlocAttack remain available with their original values; see AssetIds.lua for the exact paths and IDs. New family sounds use the original named creature folders. Mechanical uses gnomepounder robot samples; this does not establish each robot NPC\'s sound linkage. Ooze uses classic slime samples even though Viscous Fallout has a water-elemental model. Explosion, waterSplash and electricShock are reusable effects, not verified dungeon spell-to-sound assignments.', '',
+'| Key | FileDataID | Path | Evidence |', '|---|---:|---|---|']
+for key,path in extra['sounds'].items():
+ lines.append(f"| `{key}` | {E['sounds'][key]} | `{path}` | Build root, listfile, decoded CASC payload/hash |")
+lines += ['', '### Selection caveats', '']
+for key,note in extra['notes'].items(): lines.append(f'- `{key}`: {note}')
+lines += ['', 'No running client interaction was used. Remaining checks are in-client framing, character customization, animation playback, and audio suitability/volume.', '']
 dest=REPO/'docs/research/assets.md';dest.parent.mkdir(parents=True,exist_ok=True);dest.write_text('\n'.join(lines),encoding='utf8')
 print('Wrote',dest)

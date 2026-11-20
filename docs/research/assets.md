@@ -1,6 +1,6 @@
 # Verified client assets
 
-Extracted 2026-11-19 from **wowf 1.60.1.70959 / Interface 16001**. No game process interaction and no writes under the WoW install. This is static data verification, not an in-client visual/audio test.
+Extracted 2026-11-19; dungeon extension verified 2026-11-20 from **wowf 1.60.1.70959 / Interface 16001**. No game process interaction and no writes under the WoW install. This is static data verification, not an in-client visual/audio test.
 
 ## Reproduce
 
@@ -110,6 +110,32 @@ Each row is independently checked in CDI/CMD/root. “NPC” is the public Class
 | `tormentedOfficer` / Tormented Officer | 3873 | 3225 | 7661 → 1011653 | `character/human/male/humanmale_hd.m2`; character customization / embedded textures. **HD**. ExtendedDisplayInfo 1473. Ghost look is a server aura in game; the bare display may render as a plain human. |
 | `deathswornCaptain` / Deathsworn Captain | 3872 | 3224 | 7661 → 1011653 | `character/human/male/humanmale_hd.m2`; character customization / embedded textures. **HD**. ExtendedDisplayInfo 1472. Ghost look is a server aura in game; the bare display may render as a plain human. |
 | `tormentedSpirit` / Tormented Spirit | 1533 | 9534 | 144 → 123014 | `creature/banshee/banshee.m2`; bansheeskin.blp. A Silverpine Forest ghost, not a Keep NPC; chosen because the banshee mesh reads as a ghost by itself. |
+| `blackfathomMyrmidon` / Blackfathom Myrmidon | 4807 | 4762 | 332 → 125078 | `creature/nagamale/nagamale.m2`; nagamaleskinblack.blp, sirenreflect.blp. |
+| `blackfathomSeaWitch` / Blackfathom Sea Witch | 4805 | 4982 | 531 → 125069 | `creature/nagafemale/siren.m2`; sirenskinpurple.blp. |
+| `blackfathomTidePriestess` / Blackfathom Tide Priestess | 4802 | 4983 | 531 → 125069 | `creature/nagafemale/siren.m2`; sirenskinpurple.blp. |
+| `twilightAcolyte` / Twilight Acolyte | 4809 | 2882 | 5408 → 878772 | `character/dwarf/male/dwarfmale_hd.m2`; character customization / embedded textures. **HD**. ExtendedDisplayInfo 1187. |
+| `twilightAquamancer` / Twilight Aquamancer | 4811 | 2886 | 7200 → 949470 | `character/orc/female/orcfemale_hd.m2`; character customization / embedded textures. **HD**. ExtendedDisplayInfo 1191. |
+| `murkshallowSnapclaw` / Murkshallow Snapclaw | 4815 | 2835 | 172 → 124790 | `creature/lobstrok/lobstrok.m2`; lobstrokbluegreen.blp. |
+| `akumaiFisher` / Aku'mai Fisher | 4824 | 1244 | 173 → 125837 | `creature/seaturtle/seaturtle.m2`; seaturtleskin.blp. |
+| `akumaiSnapjaw` / Aku'mai Snapjaw | 4825 | 5026 | 173 → 125837 | `creature/seaturtle/seaturtle.m2`; seaturtleskinred.blp. |
+| `ghamooRa` / Ghamoo-ra | 4887 | 5027 | 173 → 125837 | `creature/seaturtle/seaturtle.m2`; seaturtleskinred.blp. |
+| `ladySarevess` / Lady Sarevess | 4831 | 4979 | 531 → 125069 | `creature/nagafemale/siren.m2`; sirenskinorange.blp. |
+| `gelihast` / Gelihast | 6243 | 1773 | 31 → 125024 | `creature/murloc/murloc.m2`; sahauginskinorange.blp. |
+| `twilightLordKelris` / Twilight Lord Kelris | 4832 | 4939 | 6838 → 917116 | `character/orc/male/orcmale_hd.m2`; character customization / embedded textures. **HD**. ExtendedDisplayInfo 3165. |
+| `oldSerrakis` / Old Serra'kis | 4830 | 1816 | 133 → 126153 | `creature/threshadon/threshadon.m2`; threshadonskingreen.blp. |
+| `akumai` / Aku'mai | 4829 | 2837 | 62 → 124581 | `creature/hydra/hydra.m2`; hydraskinsilver.blp. |
+| `leperGnome` / Leper Gnome | 1211 | 6921 | 6837 → 900914 | `character/gnome/male/gnomemale_hd.m2`; character customization / embedded textures. **HD**. ExtendedDisplayInfo 4654. |
+| `irradiatedPillager` / Irradiated Pillager | 6329 | 976 | 41 → 126239 | `creature/troglodyte/troglodyte.m2`; troglodyteskingreen.blp. |
+| `caverndeepBurrower` / Caverndeep Burrower | 6206 | 830 | 41 → 126239 | `creature/troglodyte/troglodyte.m2`; troglodyteskinpurple.blp. |
+| `mechanoTank` / Mechano-Tank | 6225 | 5926 | 671 → 124210 | `creature/gnomespidertank/gnomespidertank.m2`; gnomespidertankskingreen.blp, pilotskin_yellow_01.blp. |
+| `darkIronAgent` / Dark Iron Agent | 6212 | 3456 | 5408 → 878772 | `character/dwarf/male/dwarfmale_hd.m2`; character customization / embedded textures. **HD**. ExtendedDisplayInfo 1712. |
+| `grubbis` / Grubbis | 7361 | 6533 | 41 → 126239 | `creature/troglodyte/troglodyte.m2`; troglodyteskingreen.blp. |
+| `chomper` / Chomper | 6215 | 4906 | 1 → 123020 | `creature/basilisk/basilisk.m2`; basiliskskinwhite.blp, basiliskcrystalskinjade.blp. |
+| `viscousFallout` / Viscous Fallout | 7079 | 5497 | 110 → 126426 | `creature/waterelemental/waterelemental.m2`; waterelementalgreenskin.blp. |
+| `electrocutioner6000` / Electrocutioner 6000 | 6235 | 6915 | 671 → 124210 | `creature/gnomespidertank/gnomespidertank.m2`; gnomespidertankskinblack.blp, pilotskin_yellow_01.blp, pilotskin_yellow_01.blp, pilotskin_yellow_01.blp. |
+| `crowdPummeler960` / Crowd Pummeler 9-60 | 6229 | 6774 | 771 → 124208 | `creature/gnomespidertank/gnomebot.m2`; gnomespidertankskinred.blp. |
+| `mekgineerThermaplugg` / Mekgineer Thermaplugg | 7800 | 6980 | 853 → 124209 | `creature/gnomespidertank/gnomepounder.m2`; gnomespidertankskinred.blp, pilotskin_yellow_01.blp, pilotgoggles_yellow_01.blp. |
+| `mechanizedSentry` / Mechanized Sentry | 6233 | 6978 | 852 → 124865 | `creature/mechastrider/gnomemechastrider.m2`; gnomemechastriderskinred.blp. |
 | `earthElemental` / archetype (path/skin only) | — | 69 | 69 → 123747 | `creature/elementalearth/elementalearth.m2`; rockelementalskinbrown.blp. |
 | `airElemental` / archetype (path/skin only) | — | 5187 | 591 → 122877 | `creature/airelemental/airelemental.m2`; airelementalskin.blp. |
 | `skeleton` / archetype (path/skin only) | — | 158 | 70 → 125942 | `creature/skeleton/skeleton.m2`; skeletonskin.blp. |
@@ -161,7 +187,7 @@ Notably, the classic whelp declares no `Dead` 6 or dedicated `Fly` 135; it anima
 
 ## Sounds, icons and UI art
 
-Catalog totals: **77 creatures, 32 animation constants, 92 sound files, 15 sound kits, 48 icon keys, 10 texture keys**. Shared paths export once; the export manifest is `_scratch/extract/art-export.json`.
+Catalog totals: **103 creatures, 32 animation constants, 118 sound files, 15 sound kits, 69 icon keys, 10 texture keys**. Shared paths export once; the export manifest is `_scratch/extract/art-export.json`.
 
 Creature audio keys cover aggro/attack/wound/death for murloc, kobold, gnoll, wolf, bear, boar, harvest golem, ogre, air/earth/fire/water elementals, skeleton, ghoul, zombie, voidwalker, whelp and dragon. Imp samples use the modern **demonfelimp** voice set, not a verified classic imp linkage. Human male attack/wound/death use character combat sounds. VanCleef has verified aggro and slay lines. Hogger has no separately named sound found; use gnoll audio as a deliberate substitute, not a claim of unique Hogger voice.
 
@@ -179,4 +205,125 @@ Prefer **TGA (simple custom RGBA art)** or **BLP (native/compressed game art)**.
 - Test each chosen animation on its actual model; sequence presence does not prove a playable track. Confirm transitions, missing-ID fallback and external animation payload availability.
 - Audition sounds, especially murloc aggro, modern imp/Frostbolt/shadow substitutes, chime lengths and victory/defeat volume. Confirm PlaySoundFile/PlaySound behavior and user sound-channel settings.
 - Check border insets, parchment tiling, portrait alpha masking, texture blending and custom PNG/TGA/BLP rendering. Emulator PNG decoding does not prove client rendering fidelity.
-- `scripts/test.sh`: 18 passed, 0 failed at extraction completion. It checks Lua 5.1 syntax/globals and the existing pure-core tests; it does not verify the game renderer.
+- `scripts/test.sh`: 200 passed, 0 failed at the 2026-11-20 dungeon extension verification. It checks Lua 5.1 syntax/globals and the existing pure-core tests; it does not verify the game renderer.
+
+
+## Blackfathom Deeps and Gnomeregan additions
+
+All 26 requested NPC names, including optional Old Serra'kis and Mechanized Sentry, occur in the pinned Classic reference. No requested NPC was missing. ModelId1 is selected; this is not evidence of the Forever server assignment. All selected display rows join to CreatureModelData and locally decoded MD20/MD21 models, with no sequence-parser errors. Every icon and sound below has a root/listfile match and locally read payload recorded by SHA256 in the machine evidence. Icons additionally decode to emulator PNGs. Audio was not auditioned.
+
+HD characters in this addition: Twilight Acolyte (dwarf male), Twilight Aquamancer (orc female), Twilight Lord Kelris (orc male), Leper Gnome (gnome male), and Dark Iron Agent (dwarf male). Use SetDisplayInfo for customization/equipment. Other selected meshes use classic creature paths. Creature skins can be shared across distinct displays; scale is only the client display scale.
+
+Icon names below omit the common interface/icons/ prefix and .blp suffix. Creature evidence gives Classic NPC entry, CMD model ID, and decoded model FileDataID; the main table above includes the skin and ExtendedDisplayInfo values.
+
+| Key | Display | Model path | Icon | Evidence |
+|---|---:|---|---|---|
+| `blackfathomMyrmidon` | 4762 | `creature/nagamale/nagamale.m2` | `inv_misc_nagamale` | NPC 4807; CMD 332; model FDID 125078 |
+| `blackfathomSeaWitch` | 4982 | `creature/nagafemale/siren.m2` | `inv_misc_nagafemale` | NPC 4805; CMD 531; model FDID 125069 |
+| `blackfathomTidePriestess` | 4983 | `creature/nagafemale/siren.m2` | `inv_misc_nagafemale` | NPC 4802; CMD 531; model FDID 125069 |
+| `twilightAcolyte` | 2882 | `character/dwarf/male/dwarfmale_hd.m2` | `spell_shadow_shadowbolt` | NPC 4809; CMD 5408; model FDID 878772 |
+| `twilightAquamancer` | 2886 | `character/orc/female/orcfemale_hd.m2` | `spell_frost_summonwaterelemental` | NPC 4811; CMD 7200; model FDID 949470 |
+| `murkshallowSnapclaw` | 2835 | `creature/lobstrok/lobstrok.m2` | `ability_hunter_pet_crab` | NPC 4815; CMD 172; model FDID 124790 |
+| `akumaiFisher` | 1244 | `creature/seaturtle/seaturtle.m2` | `ability_hunter_pet_turtle` | NPC 4824; CMD 173; model FDID 125837 |
+| `akumaiSnapjaw` | 5026 | `creature/seaturtle/seaturtle.m2` | `ability_hunter_pet_turtle` | NPC 4825; CMD 173; model FDID 125837 |
+| `ghamooRa` | 5027 | `creature/seaturtle/seaturtle.m2` | `ability_hunter_pet_turtle` | NPC 4887; CMD 173; model FDID 125837 |
+| `ladySarevess` | 4979 | `creature/nagafemale/siren.m2` | `inv_misc_nagafemale` | NPC 4831; CMD 531; model FDID 125069 |
+| `gelihast` | 1773 | `creature/murloc/murloc.m2` | `inv_misc_head_murloc_01` | NPC 6243; CMD 31; model FDID 125024 |
+| `twilightLordKelris` | 4939 | `character/orc/male/orcmale_hd.m2` | `spell_shadow_shadowbolt` | NPC 4832; CMD 6838; model FDID 917116 |
+| `oldSerrakis` | 1816 | `creature/threshadon/threshadon.m2` | `ability_hunter_pet_crocolisk` | NPC 4830; CMD 133; model FDID 126153 |
+| `akumai` | 2837 | `creature/hydra/hydra.m2` | `achievement_boss_bazil_akumai` | NPC 4829; CMD 62; model FDID 124581 |
+| `leperGnome` | 6921 | `character/gnome/male/gnomemale_hd.m2` | `achievement_character_gnome_male` | NPC 1211; CMD 6837; model FDID 900914 |
+| `irradiatedPillager` | 976 | `creature/troglodyte/troglodyte.m2` | `inv_misc_monsterclaw_04` | NPC 6329; CMD 41; model FDID 126239 |
+| `caverndeepBurrower` | 830 | `creature/troglodyte/troglodyte.m2` | `inv_misc_monsterclaw_04` | NPC 6206; CMD 41; model FDID 126239 |
+| `mechanoTank` | 5926 | `creature/gnomespidertank/gnomespidertank.m2` | `inv_gizmo_01` | NPC 6225; CMD 671; model FDID 124210 |
+| `darkIronAgent` | 3456 | `character/dwarf/male/dwarfmale_hd.m2` | `achievement_character_dwarf_male` | NPC 6212; CMD 5408; model FDID 878772 |
+| `grubbis` | 6533 | `creature/troglodyte/troglodyte.m2` | `inv_misc_monsterclaw_04` | NPC 7361; CMD 41; model FDID 126239 |
+| `chomper` | 4906 | `creature/basilisk/basilisk.m2` | `inv_misc_monsterscales_03` | NPC 6215; CMD 1; model FDID 123020 |
+| `viscousFallout` | 5497 | `creature/waterelemental/waterelemental.m2` | `inv_misc_slime_01` | NPC 7079; CMD 110; model FDID 126426 |
+| `electrocutioner6000` | 6915 | `creature/gnomespidertank/gnomespidertank.m2` | `spell_nature_lightningshield` | NPC 6235; CMD 671; model FDID 124210 |
+| `crowdPummeler960` | 6774 | `creature/gnomespidertank/gnomebot.m2` | `inv_gizmo_01` | NPC 6229; CMD 771; model FDID 124208 |
+| `mekgineerThermaplugg` | 6980 | `creature/gnomespidertank/gnomepounder.m2` | `inv_gizmo_01` | NPC 7800; CMD 853; model FDID 124209 |
+| `mechanizedSentry` | 6978 | `creature/mechastrider/gnomemechastrider.m2` | `inv_gizmo_01` | NPC 6233; CMD 852; model FDID 124865 |
+
+### Family and effect icons
+
+| Key | Icon path | FileDataID | Evidence |
+|---|---|---:|---|
+| `naga` | `interface/icons/inv_misc_nagamale.blp` | 1391617 | Build root, listfile, decoded BLP/PNG |
+| `nagaFemale` | `interface/icons/inv_misc_nagafemale.blp` | 1391616 | Build root, listfile, decoded BLP/PNG |
+| `turtle` | `interface/icons/ability_hunter_pet_turtle.blp` | 132199 | Build root, listfile, decoded BLP/PNG |
+| `turtleShell` | `interface/icons/inv_misc_fish_turtle_01.blp` | 133935 | Build root, listfile, decoded BLP/PNG |
+| `hydra` | `interface/icons/achievement_boss_bazil_akumai.blp` | 236403 | Build root, listfile, decoded BLP/PNG |
+| `hydraFigurine` | `interface/icons/trade_archaeology_whitehydrafigurine.blp` | 463493 | Build root, listfile, decoded BLP/PNG |
+| `trogg` | `interface/icons/inv_misc_monsterclaw_04.blp` | 134297 | Build root, listfile, decoded BLP/PNG |
+| `troggWeapon` | `interface/icons/inv_mace_1h_troggking_c_01.blp` | 2564349 | Build root, listfile, decoded BLP/PNG |
+| `mechanical` | `interface/icons/inv_gizmo_01.blp` | 132995 | Build root, listfile, decoded BLP/PNG |
+| `mechanicalGear` | `interface/icons/inv_misc_gear_01.blp` | 134063 | Build root, listfile, decoded BLP/PNG |
+| `ooze` | `interface/icons/inv_misc_slime_01.blp` | 134437 | Build root, listfile, decoded BLP/PNG |
+| `oozeGreen` | `interface/icons/inv_misc_slime_02.blp` | 134438 | Build root, listfile, decoded BLP/PNG |
+| `bomb` | `interface/icons/inv_misc_bomb_01.blp` | 133709 | Build root, listfile, decoded BLP/PNG |
+| `bombBundle` | `interface/icons/inv_misc_bomb_02.blp` | 133710 | Build root, listfile, decoded BLP/PNG |
+| `flood` | `interface/icons/spell_frost_summonwaterelemental.blp` | 135861 | Build root, listfile, decoded BLP/PNG |
+| `electricShock` | `interface/icons/spell_nature_lightningshield.blp` | 136051 | Build root, listfile, decoded BLP/PNG |
+| `crab` | `interface/icons/ability_hunter_pet_crab.blp` | 132186 | Build root, listfile, decoded BLP/PNG |
+| `threshadon` | `interface/icons/ability_hunter_pet_crocolisk.blp` | 132187 | Build root, listfile, decoded BLP/PNG |
+| `gnomePortrait` | `interface/icons/achievement_character_gnome_male.blp` | 236446 | Build root, listfile, decoded BLP/PNG |
+| `darkIron` | `interface/icons/achievement_character_dwarf_male.blp` | 236444 | Build root, listfile, decoded BLP/PNG |
+| `basilisk` | `interface/icons/inv_misc_monsterscales_03.blp` | 134305 | Build root, listfile, decoded BLP/PNG |
+
+### Family and effect sounds
+
+Existing murlocAggro and murlocAttack remain available with their original values; see AssetIds.lua for the exact paths and IDs. New family sounds use the original named creature folders. Mechanical uses gnomepounder robot samples; this does not establish each robot NPC's sound linkage. Ooze uses classic slime samples even though Viscous Fallout has a water-elemental model. Explosion, waterSplash and electricShock are reusable effects, not verified dungeon spell-to-sound assignments.
+
+| Key | FileDataID | Path | Evidence |
+|---|---:|---|---|
+| `nagaAggro` | 556119 | `sound/creature/naga/nagaaggro.ogg` | Build root, listfile, decoded CASC payload/hash |
+| `nagaAttack` | 556109 | `sound/creature/naga/nagaattacka.ogg` | Build root, listfile, decoded CASC payload/hash |
+| `nagaDeath` | 556121 | `sound/creature/naga/nagadeath.ogg` | Build root, listfile, decoded CASC payload/hash |
+| `nagaFemaleAggro` | 556122 | `sound/creature/nagafemale/nagafemaleaggro.ogg` | Build root, listfile, decoded CASC payload/hash |
+| `nagaFemaleAttack` | 556125 | `sound/creature/nagafemale/nagafemaleattacka.ogg` | Build root, listfile, decoded CASC payload/hash |
+| `nagaFemaleDeath` | 556130 | `sound/creature/nagafemale/nagafemaledeatha.ogg` | Build root, listfile, decoded CASC payload/hash |
+| `turtleAggro` | 559878 | `sound/creature/seaturtle/seaturtleaggroa.ogg` | Build root, listfile, decoded CASC payload/hash |
+| `turtleAttack` | 559876 | `sound/creature/seaturtle/seaturtleattacka.ogg` | Build root, listfile, decoded CASC payload/hash |
+| `turtleDeath` | 559874 | `sound/creature/seaturtle/seaturtledeatha.ogg` | Build root, listfile, decoded CASC payload/hash |
+| `hydraAggro` | 552315 | `sound/creature/hydra/mhydraaggroa.ogg` | Build root, listfile, decoded CASC payload/hash |
+| `hydraAttack` | 552309 | `sound/creature/hydra/mhydraattacka.ogg` | Build root, listfile, decoded CASC payload/hash |
+| `hydraDeath` | 552313 | `sound/creature/hydra/mhydradeatha.ogg` | Build root, listfile, decoded CASC payload/hash |
+| `troggAggro` | 562772 | `sound/creature/troglodyte/mtroglodyteaggroa.ogg` | Build root, listfile, decoded CASC payload/hash |
+| `troggAttack` | 562778 | `sound/creature/troglodyte/mtroglodyteattacka.ogg` | Build root, listfile, decoded CASC payload/hash |
+| `troggDeath` | 562780 | `sound/creature/troglodyte/mtroglodytedeatha.ogg` | Build root, listfile, decoded CASC payload/hash |
+| `gnomeAggro` | 550357 | `sound/creature/gnome/gnomeaggroa.ogg` | Build root, listfile, decoded CASC payload/hash |
+| `gnomeAttack` | 550360 | `sound/creature/gnome/gnomeattacka.ogg` | Build root, listfile, decoded CASC payload/hash |
+| `gnomeDeath` | 550358 | `sound/creature/gnome/gnomedeatha.ogg` | Build root, listfile, decoded CASC payload/hash |
+| `mechanicalAttack` | 550483 | `sound/creature/gnomepounder/gnomepounderattacka.ogg` | Build root, listfile, decoded CASC payload/hash |
+| `mechanicalDeath` | 550487 | `sound/creature/gnomepounder/gnomepounderdeath.ogg` | Build root, listfile, decoded CASC payload/hash |
+| `oozeAggro` | 560696 | `sound/creature/slime/mslimeaggroa.ogg` | Build root, listfile, decoded CASC payload/hash |
+| `oozeAttack` | 560699 | `sound/creature/slime/mslimeattacka.ogg` | Build root, listfile, decoded CASC payload/hash |
+| `oozeDeath` | 560700 | `sound/creature/slime/mslimedeatha.ogg` | Build root, listfile, decoded CASC payload/hash |
+| `explosion` | 568528 | `sound/spells/smallexplosions_generic_01.ogg` | Build root, listfile, decoded CASC payload/hash |
+| `waterSplash` | 540233 | `sound/character/footsteps/enterwatersplash/enterwatermediuma.ogg` | Build root, listfile, decoded CASC payload/hash |
+| `electricShock` | 566331 | `sound/doodad/fx_electricitysparkmedium_01.ogg` | Build root, listfile, decoded CASC payload/hash |
+
+### Selection caveats
+
+- `leperGnome`: ModelId1 is the male variant; the reference also lists 6922, 6923 and 6924. This NPC is entry 1211, not the distinct Captured Leper Gnome.
+- `twilightAcolyte`: ModelId1 selected; reference alternatives are 2883, 2884 and 2885.
+- `twilightAquamancer`: ModelId1 selected; reference alternatives are 2887, 2888 and 2889.
+- `chomper`: Basilisk companion of Grubbis, not a trogg.
+- `akumaiFisher`: A turtle despite its name, not a humanoid fisher.
+- `akumaiSnapjaw`: Turtle model; shares its mesh with the other turtles.
+- `oldSerrakis`: Optional threshadon boss; icon is a thematic crocolisk substitute.
+- `trogg`: Claw icon is a thematic substitute, not a trogg portrait.
+- `mechanical`: Gnome pounder attack/death samples are reusable robot effects, not verified voice assignments for every machine.
+- `gnome`: Creature gnome audio, not player character exertions or a named Leper Gnome voice assignment.
+- `electricShock`: Electricity spark effect, not a verified spell-to-sound link.
+- `waterSplash`: Medium water-entry footstep splash reused for flood feedback.
+- `hydraFigurine`: Archaeology figurine icon, a stylized hydra fallback.
+- `murkshallowSnapclaw`: Classic reference display resolves to the lobstrok (lobster-like crab) mesh, not creature/crab. The crab icon is thematic.
+- `viscousFallout`: Classic reference display resolves to a green water elemental, not the slime mesh. Ooze icon/audio are thematic feedback.
+- `blackfathomSeaWitch`: Sea Witch and Tide Priestess use the same siren mesh and purple skin with distinct display rows.
+- `blackfathomTidePriestess`: Shares purple siren mesh/skin with Sea Witch, not a unique priestess model.
+- `ghamooRa`: Shares red sea turtle mesh/skin with Akumai Snapjaw, with a distinct display scale.
+- `grubbis`: Shares green troglodyte mesh/skin with Irradiated Pillager, with a distinct display scale.
+
+No running client interaction was used. Remaining checks are in-client framing, character customization, animation playback, and audio suitability/volume.

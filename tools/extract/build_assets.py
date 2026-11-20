@@ -7,6 +7,7 @@ from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parent))
 from common import context, OUT, REPO
 c,P=context(); D=json.loads((OUT/'tables.json').read_text()); P={int(f):p for f,p in P.items()}; bypath={p:f for f,p in P.items()}
+EXTRA=json.loads((Path(__file__).resolve().parent/'dungeon_assets.json').read_text())
 verified={}
 def read(f):
  r=c.read_fdid(f)
@@ -25,6 +26,7 @@ choices={
 # Revision 5 (Shadowfang Keep)
 'worgen':'ability_worgen_darkflight','ghost':'achievement_halloween_ghost_01','arugal':'achievement_boss_archmagearugal','paladin':'ability_paladin_hammeroftherighteous'}
 fallbacks={'kobold':'inv_misc_candle_01','ogre':'inv_misc_monsterhead_02','xp':'inv_misc_book_09','peon':'inv_axe_04','golem':'inv_misc_gear_01'}
+choices.update(EXTRA['icons'])
 for k,n in choices.items():
  p=path('interface/icons/'+n)
  if not p and k in fallbacks: p=path('interface/icons/'+fallbacks[k])
@@ -66,6 +68,16 @@ for key,name,icon in [
 # Officer, Captain) get their translucent look from a server aura in game, so the bare display may render as a
 # plain human; Tormented Spirit (Silverpine) is the banshee mesh and reads as a ghost on its own.
 for key,name,icon in [('shadowfangMoonwalker','Shadowfang Moonwalker','worgen'),('shadowfangDarksoul','Shadowfang Darksoul','worgen'),('shadowfangWolfguard','Shadowfang Wolfguard','worgen'),('shadowfangRagetooth','Shadowfang Ragetooth','worgen'),('bleakWorg','Bleak Worg','wolf'),('slaveringWorg','Slavering Worg','wolf'),('lupineHorror','Lupine Horror','wolf'),('rethilgore','Rethilgore','worgen'),('razorclawTheButcher','Razorclaw the Butcher','worgen'),('baronSilverlaine','Baron Silverlaine','ghost'),('commanderSpringvale','Commander Springvale','paladin'),('odoTheBlindwatcher','Odo the Blindwatcher','worgen'),('wolfMasterNandos','Wolf Master Nandos','worgen'),('fenrusTheDevourer','Fenrus the Devourer','wolf'),('archmageArugal','Archmage Arugal','arugal'),('arugalVoidwalker',"Arugal's Voidwalker",'voidwalker'),('hauntedServitor','Haunted Servitor','ghost'),('wailingGuardsman','Wailing Guardsman','ghost'),('tormentedOfficer','Tormented Officer','ghost'),('deathswornCaptain','Deathsworn Captain','ghost'),('tormentedSpirit','Tormented Spirit','ghost')]: creature(key,name,icon=icon)
+for entry in EXTRA['creatures']:
+ if entry['name'] not in N: raise ValueError(('missing reference NPC',entry))
+ if N[entry['name']][0:3:2] != [entry['npc'],entry['display']]:
+  raise ValueError(('changed Classic reference assignment',entry))
+ if entry['key'] in creatures: raise ValueError(('duplicate creature key',entry['key']))
+ creature(entry['key'],entry['name'],icon=entry['icon'])
+ if entry['key'] not in creatures or not creatures[entry['key']]['icon']:
+  raise ValueError(('unverified requested creature/icon',entry))
+ model=creatures[entry['key']]['model'].replace('\\','/')
+ if 'error' in sequences[model]: raise ValueError(('invalid requested model',entry,sequences[model]))
 for k,id,icon in [('earthElemental',69,'earthElemental'),('airElemental',5187,'airElemental'),('skeleton',158,'skeleton'),('ghoul',137,'undead'),('zombie',1200,'undead'),('banshee',915,'undead'),('imp',4449,'imp'),('voidwalker',1130,'voidwalker'),('succubus',159,'succubus'),('humanPeasant',308,'defias'),('gnome',352,'peon')]: creature(k,id=id,icon=icon)
 anims={'Stand':0,'Death':1,'Spell':2,'Walk':4,'Run':5,'Dead':6,'StandWound':8,'CombatWound':9,'CombatCritical':10,'Stun':14,'AttackUnarmed':16,'Attack1H':17,'Attack2H':18,'Attack2HLoose':19,'ReadyUnarmed':25,'Ready1H':26,'SpellPrecast':31,'SpellCast':32,'SpellCastArea':33,'SpellPrecastDirected':51,'SpellPrecastOmni':52,'SpellCastDirected':53,'SpellCastOmni':54,'BattleRoar':55,'EmoteTalk':60,'EmoteWave':67,'EmoteCheer':68,'EmoteDance':69,'EmoteRoar':74,'Birth':127,'Fly':135,'DragonSpitFly':184}
 anims={k:v for k,v in anims.items() if str(v) in D['AnimationData']}
@@ -81,6 +93,9 @@ for key,folder in {'murloc':'murloc','kobold':'kobold','gnoll':'gnoll','wolf':'w
   match=[p for p in files if action in p.split('/')[-1] and not any(t in p.split('/')[-1] for t in ['critical','crit','preaggro','stage'])]
   if match:sound(key+action.title(),match[0])
 for k,p in {'vanCleefAggro':'sound/creature/edwinvancleef/edwinvancleefaggro01.ogg','vanCleefSlay':'sound/creature/edwinvancleef/edwinvancleefslay01.ogg','fireImpact':'sound/spells/fireballimpacta.ogg','frostImpact':'sound/spells/spell_ma_revamp_frostbolt_impact_01.ogg','natureImpact':'sound/spells/lightningboltimpact.ogg','holyImpact':'sound/spells/holylight_low_head.ogg','shadowImpact':'sound/spells/spell_wl_shadow_impact_01.ogg','levelUp':'sound/interface/levelup.ogg','questComplete':'sound/interface/iquestcomplete.ogg','victory':'sound/interface/pvpvictoryalliancemono.ogg','defeat':'sound/interface/ui_petbattle_defeat01.ogg','comboChime':'sound/spells/fx_chimeelemental_sun_01.ogg'}.items(): sound(k,p)
+for k,p in EXTRA['sounds'].items():
+ sound(k,p)
+ if k not in sounds: raise ValueError(('unverified requested sound',k,p))
 # UI constants: read this build's own file; prior art supplies discovery, not authority.
 skpath='interface/addons/blizzard_sharedxml/mainline/soundkitconstants.lua'
 sk=read(bypath[skpath]).decode('utf8')
@@ -109,7 +124,7 @@ for section,values in [('anims',anims),('sounds',sounds),('soundKits',kits),('ic
 lines+=['}','']
 (REPO/'PuzzlesPeons/Content').mkdir(parents=True,exist_ok=True)
 (REPO/'PuzzlesPeons/Content/AssetIds.lua').write_text('\n'.join(lines),encoding='utf8')
-(OUT/'evidence.json').write_text(json.dumps({'build':c.version,'creatures':evidence,'sequences':sequences,'verified':verified,'anims':anims,'sounds':sounds,'soundKits':kits,'icons':icons,'textures':textures},indent=2))
+(OUT/'evidence.json').write_text(json.dumps({'build':c.version,'creatures':evidence,'sequences':sequences,'verified':verified,'anims':anims,'sounds':sounds,'soundKits':kits,'icons':icons,'textures':textures,'dungeonInputs':EXTRA},indent=2))
 print('CREATURES',len(creatures),'ANIMS',len(anims),'SOUNDS',len(sounds),'KITS',len(kits),'ICONS',len(icons),'TEXTURES',len(textures))
 print('SEQUENCE ERRORS',[(m,r) for m,r in sequences.items() if 'error' in r])
 
