@@ -185,6 +185,33 @@ function Describe.leader(key)
   return l.name .. ": " .. table.concat(parts, ". ") .. "."
 end
 
+-- Who a leader skill favours, for the helper line "Works best with: Gnolls, Beasts" (Revision 3): the
+-- family (plural) and attribute names its effects filter on, in effect order, without repeats. Empty
+-- when every effect applies to the whole team. bigMatch's own `attr` is the combo, not a filter.
+local FAMILY_PLURAL = {
+  murloc = "Murlocs", kobold = "Kobolds", gnoll = "Gnolls", beast = "Beasts", elemental = "Elementals",
+  undead = "Undead", dragonkin = "Dragonkin", defias = "Defias", peon = "Peons", ogre = "Ogres",
+}
+function Describe.familyPlural(f)
+  return FAMILY_PLURAL[f] or (Describe.family(f) .. "s")
+end
+
+function Describe.leaderAffinity(key)
+  local l = ns.Leaders and ns.Leaders[key]
+  local out, seen = {}, {}
+  local function add(name)
+    if name and name ~= "" and not seen[name] then seen[name] = true; out[#out + 1] = name end
+  end
+  for _, e in ipairs(l and l.effects or {}) do
+    if e.families then for _, f in ipairs(e.families) do add(Describe.familyPlural(f)) end end
+    if e.family then add(Describe.familyPlural(e.family)) end
+    local attr = e.forAttr
+    if e.kind == "stat" then attr = e.attr end
+    if attr then add(orbName(attr)) end
+  end
+  return out
+end
+
 function Describe.leaderEffects(key)
   local l = ns.Leaders[key]
   if not l then return "" end
@@ -378,6 +405,7 @@ function Describe.dungeonDrops(dungeonKey, profile)
   end
   for f, spec in ipairs(d.floors) do
     if spec.boss then add(spec.boss, f) end
+    if spec.elite then add(spec.elite, f) end
     for _, k in ipairs(spec.adds or {}) do add(k, f) end
     for _, k in ipairs(spec.pool or {}) do add(k, f) end
   end
@@ -421,4 +449,15 @@ function Describe.medalDesc(dungeonKey, id)
   if id == "cleared" then return "Win the dungeon" end
   if id == "swift" then return "Win in " .. fmtInt(m.turns or 0) .. " turns or fewer" end
   return m.text or ""
+end
+
+------------------------------------------------------------------------ supplies (Revision 3)
+
+-- "Minor Healing Potion: Heal 30% of max HP." (the same wording as actives). "" for an unknown key.
+function Describe.supply(key)
+  local sp = ns.Supplies and ns.Supplies[key]
+  if not sp then return "" end
+  local parts = {}
+  for _, e in ipairs(sp.effects or {}) do parts[#parts + 1] = effectText(e) end
+  return sp.name .. ": " .. table.concat(parts, ". ") .. "."
 end

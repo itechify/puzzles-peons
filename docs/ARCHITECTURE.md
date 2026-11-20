@@ -155,6 +155,15 @@ Revision 1 additions (all optional fields, so a presenter written for the old lo
 - Revision 2 (optional fields again, no new event types): a `recruit` event with `contract=true` follows `victory` when a
   contract completed (its fields mirror `rewards.contract.recruit`). Camp XP level-ups and medals are not events; they are
   only in `rewards.camp` / `rewards.medals`.
+- Revision 3 (one new event type; every other change is an optional field):
+  - `{type="supply", index=i, key=supplyKey, effects={...}, hp=teamHp}` from `Game.useSupply`: effect records exactly as in
+    `active` events, followed by the same events an active can produce. No turn passes.
+  - Attack and strike target records may carry `need = n` (when `nullified`: the combos the shield asked for) and
+    `endured = true` (the hit was capped so the enemy kept 1 HP; only the tutorial's right-hand enemy endures, through move 2).
+  - Enemy instances (and `floorStart` copies) may carry `elite = true` and `endure = n` (cannot drop below 1 HP while
+    `run.turn <= n`, `Combat.endureCap`).
+  - `rewards` gains `supplies`, `medalsMissed`, `recap.cause` and `recap.causeInfo` (see "Revision 3 as implemented").
+    `recap.totalDamage` and the MVP no longer count HP an enemy gained from an absorbed hit as damage.
 - Save v2 (`Save.MIGRATIONS[2]`): adds `profile.pity`, and a v1 run in progress re-snapshots each member's creature fields
   (reworked actives, the Tunneler's attribute), flags its slot-5 helper, gains `pity`/`misses`, and its spawned enemies stop
   recruiting retired creatures (the Skeleton).
@@ -262,3 +271,76 @@ camp XP and new medals. There is also a one-time helper hint when the collection
 - `Game.nextGoal(db)` → `{ kind = "evolve"|"gold"|"dungeon"|"medal"|"contract"|"none", text, target }` (target: uid or dungeonKey).
 - `Game.contractOptions` entries gain `drops = { {dungeon=key, chance=p} }`.
 - Enemy statuses: `status.comboShield = {combos, turns}` (already); the UI computes "you have N" from the live combo count.
+
+### Revision 3 as implemented (core details; the lines above are unchanged)
+Everything below only adds optional fields and reason codes; nothing above is renamed.
+- **Supplies data**: `ns.Supplies[key] = { key, name, icon, cost, effects, desc }` and `ns.SupplyOrder` (display order):
+  `minor_healing_potion` (60 g, `healPct 0.3`), `elixir_of_the_mongoose` (90 g, team `buff ×1.5, 2 turns`),
+  `swiftness_potion` (50 g, `moveTime +2 s, 2 turns`), `purification_draught` (70 g, `cleanse`), `frost_oil` (80 g, `delay 1`).
+  `Describe.supply(key)` → "Minor Healing Potion: Heal 30% of max HP." (same wording as actives).
+- **Bag and loadout**: `profile.bag[key]` is a non-negative integer, at most `Profile.BAG_MAX` (99); `profile.loadout` is a list
+  of at most `Profile.LOADOUT_MAX` (2) keys, the same key may appear twice. The loadout is a *preference*: it is kept when the bag
+  runs out, and `startRun` brings only what the bag holds (in loadout order). `Game.supplies(db)` → list in `ns.SupplyOrder` of
+  `{ key, name, icon, cost, desc, count, loadout = n }` (`loadout` = times it is in the loadout) for the shop and picker.
+- `Game.buySupply(db, key, n)`: `n` defaults to 1. Reasons: `"unknown"`, `"badCount"` (not a positive integer), `"gold"`, `"full"`
+  (would pass `BAG_MAX`). Spends `cost × n` gold.
+- `Game.setLoadout(db, list)`: `list` = `{}` (clear), `{k1}` or `{k1, k2}`. Reasons: `"badLoadout"` (not a table), `"tooMany"`,
+  `"unknown"`, `"notOwned"` (the bag holds fewer than the number of times a key is listed). A run in progress is unaffected.
+- `Game.startRun` copies the loadout into `run.supplies = { {key, used=false} }` and takes them from the bag, only after every
+  rejection has passed (a rejected start never touches the bag).
+- `Game.useSupply(db, index)`: reasons `"noRun"`, `"badIndex"`, `"used"`, `"unknown"` (a supply this build does not know).
+  Returns `true, events` with `{type="supply", index=i, key=, effects={...}, hp=teamHp}` first (effect records exactly as in
+  `active` events), then the same follow-ups an active can produce (`enemyStatus`, `intent`, `enemyDefeated`, `floorClear`...).
+  The entry stays in `run.supplies` with `used = true`. No turn passes and no cooldown ticks.
+- `rewards.supplies = { used = {keys}, returned = {keys} }` (present on every result committed by this build; a v3 result
+  still pending in `db.lastResult` after the upgrade has neither `supplies` nor `medalsMissed`, so read both defensively). Unused supplies go back to the bag inside
+  `finishRun`, after the `profile.claimed[run.id]` guard, so a second finish (double call, reload, corrupt-run repair) returns nothing.
+- `profile.lastSpend` = the value of `profile.nextRunId` when gold was last spent (train, evolve, buySupply); `nextGoal` reads it.
+- **Save v4** (`Save.MIGRATIONS[4]`): adds `profile.bag = {}`, `profile.loadout = {}`; a run in progress gains `run.supplies = {}`.
+- **Defeat cause** (`rewards.recap.cause`, only when `result == "defeat"`; nil on victory and abandon). Judged from the floor the team
+  fell on (per-enemy counters reset at each `floorStart`, because enemy indices repeat). Precedence is the DESIGN order:
+  1. `comboShield`: one enemy had hits nullified by its combo shield on 2+ separate turns (an active's strike counts).
+  2. `absorb`: at least one hit was absorbed on that floor.
+  3. `bigHit`: one enemy action dealt ≥ 40% of max HP (all hits of the action together).
+  4. `poison`: poison ticks on that floor added up to ≥ 15% of max HP (narrowed: a single small tick is not the cause).
+  5. `attrition`: anything else.
+  `rewards.recap.causeInfo` (optional detail for the tip): comboShield `{enemy=name, key=enemyKey, turns=n, combos=need}`,
+  absorb `{enemy=name, key=, attr=, turns=n, amount=hpGained}`, bigHit `{enemy=name, key=, text=actionName, amount=, pct=0..1}`,
+  poison `{amount=, ticks=n}`, attrition `{}`.
+- **Missed medals** (`rewards.medalsMissed`, present for every result this build commits, possibly empty): the dungeon's medals the profile still lacks
+  after the commit, in `ns.MedalOrder`, as `{ id, name, desc, need, got, met }`. `met` = whether this run met the medal's own condition
+  (a defeat can meet Swift's turn count or Restricted's rule and still miss the medal because only a win earns it).
+  - `cleared`: `need`, `got` nil (listed after a defeat or abandon only).
+  - `swift`: `need = N` turns, `got = run.turn` (turns played, also on a defeat).
+  - `restricted`: `need` = the rule text, `got` = list of the offending members' creature names (empty when the team met the rule).
+    Offenders: `noFire` members with Fire as main or sub; `oneFamily` members whose family differs from the leader's (slot 1);
+    `noHealers` members whose active heals. `Progression.restrictionOffenders(rule, team)` returns the member list.
+- **`Game.nextGoal(db)`** → `{ kind, text, target, ... }`. `target` is only ever a uid (evolve), a dungeonKey (dungeon, medal) or nil.
+  Priority: `evolve` (an owned creature can evolve now; `target` = uid, `key` = its creature key) → `gold` (`profile.gold` ≥
+  `Game.GOAL_GOLD` (300) and no gold spent in the last `Game.GOAL_RECENT_RUNS` (2) runs; `gold` = amount; text suggests Supplies or
+  Training) → `dungeon` (the next locked dungeon: `target` = the unlocked dungeon to clear, `unlocks` = the locked one) → `medal`
+  (first unlocked dungeon in order with an unearned medal: `target` = dungeonKey, `medal` = id) → `contract` (contracts unlocked:
+  `contract` = the target creature key or nil when none is picked) → `none`. No starter yet → `{kind="none", text=""}`.
+- **`Game.contractOptions`** entries gain `drops = { {dungeon=key, chance=p} }` in `ns.DungeonOrder`, empty when the creature never
+  drops. `chance` = the best base drop chance in that dungeon *without pity*; for a boss it is the real current value (1 before the
+  profile's first clear of that dungeon, `ns.BOSS_REPEAT_DROP` after).
+- **`Describe.leaderAffinity(leaderKey)`** → list of display names the leader skill filters on, in effect order, deduplicated:
+  plural family names ("Gnolls", "Beasts", "Undead", "Defias") and attribute names ("Fire"). Empty when every effect applies to the
+  whole team (or the key is unknown).
+- **Elite enemies**: a pool floor may name `elite = enemyKey`, which always spawns first (leftmost) next to `count` pool picks. The
+  instance (and so the `floorStart` copy) carries `elite = true`. Westfall floor 4: the Defias Watchman (`defias_watchman`) whose
+  first intent is Smoke Bomb (`comboShield` 3 combos, 2 turns, countdown 1, so it is telegraphed for one move before it lands).
+  Rhahk'Zor gains a threshold phase below 60% HP: Ogre Wall (`comboShield` 3 combos, 2 turns), announced by the usual
+  `enemyStatus{status="threshold"}` + `intent`.
+- **Tutorial** (`ns.Dungeons.elwynn.tutorial`, same `board`, `path`, `enemies`, `hints` fields): adds `hpScale`, `atkScale`
+  (`scale` remains the fallback for both), `firstCd = { cd per enemy }`, `endure = { turns per enemy }` and `leftHp`/`rightHp`.
+  The scripted move's damage differs 3–5× between squads and with skyfall, so `Run.calibrateTutorial` sizes the two enemies' HP
+  from an exact dry run of that move at spawn (same board, path and RNG state): the left enemy keeps `leftHp` (1.1) × what the
+  scripted move does to it, the right one gets `rightHp` (0.3) × a whole move's damage. Result for every squad and seed: the
+  scripted move never clears floor 1; the right-hand Timber Wolf (countdown 2, endures through move 2) always hits on move 2 for
+  about 10% of max HP; hints 2 and 3 always show before moves 2 and 3 (`run.tutorial.step`, unchanged mechanism); the floor
+  can never end before move 3; eight idle moves leave every squad above 35% HP. How often it ends *on* move 3 depends on play
+  (`bash scripts/lua.sh tools/sim/tutorial.lua 200`): 68–86% for a strong bot, about 50% for a middling one, about 25% for a
+  weak one; the QA playthrough's planner averages 3.1–3.4 moves on floor 1 and leaves it with about 95% HP.
+- Westfall floor 4 is the elite plus one pool pick (was 2–3 pool picks), which keeps the sim's Westfall win rates at the
+  recommended level within noise of Revision 2 (100-run comparison in the Revision 3 report).

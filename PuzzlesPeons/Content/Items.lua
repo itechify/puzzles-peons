@@ -15,3 +15,29 @@ ns.Items = {
 }
 
 for key, it in pairs(ns.Items) do it.key = key end
+
+-- Supplies (Revision 3): bought with gold, kept in profile.bag, up to Profile.LOADOUT_MAX brought on a run
+-- (profile.loadout). Using one costs no turn, like an active, and consumes it; unused ones go back to the
+-- bag when the run ends. `effects` use the active-skill vocabulary (Content/Skills.lua header) and are
+-- applied by the same code (Skills.applyEffects).
+ns.SupplyOrder = { "minor_healing_potion", "elixir_of_the_mongoose", "swiftness_potion", "purification_draught", "frost_oil" }
+
+ns.Supplies = {
+  minor_healing_potion = { name = "Minor Healing Potion", icon = I .. "INV_Potion_50", cost = 60,
+    effects = { { kind = "healPct", pct = 0.3 } },
+    desc = "Heal 30% of max HP." },
+  elixir_of_the_mongoose = { name = "Elixir of the Mongoose", icon = I .. "INV_Potion_32", cost = 90,
+    effects = { { kind = "buff", atkMult = 1.5, turns = 2 } },
+    desc = "Team ATK x1.5 for 2 turns." },
+  swiftness_potion = { name = "Swiftness Potion", icon = I .. "INV_Potion_95", cost = 50,
+    effects = { { kind = "moveTime", seconds = 2, turns = 2 } },
+    desc = "+2 s move time for 2 turns." },
+  purification_draught = { name = "Purification Draught", icon = I .. "INV_Potion_26", cost = 70,
+    effects = { { kind = "cleanse" } },
+    desc = "Turn Blight orbs into Heal and cure poison." },
+  frost_oil = { name = "Frost Oil", icon = I .. "INV_Potion_20", cost = 80,
+    effects = { { kind = "delay", turns = 1 } },
+    desc = "Delay all enemies by 1 turn." },
+}
+
+for key, s in pairs(ns.Supplies) do s.key = key end

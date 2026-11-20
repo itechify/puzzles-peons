@@ -1,6 +1,7 @@
 local ADDON, ns = ...
 -- Dungeons: a fixed sequence of floors. A floor is either
 --   { pool = {enemy keys}, count = {min, max}, scale = x }   enemies picked from the pool by the run RNG
+--     optional elite = enemy key: always spawned first, next to the `count` pool picks (Revision 3)
 --   { boss = key, adds = {enemy keys}, scale = x }            fixed boss (adds are scaled, the boss is not)
 -- `scale` multiplies HP and ATK of pool enemies and adds.
 -- rewards: floorXp/floorGold per cleared floor, bossXp/bossGold for the final boss (victory only),
@@ -50,9 +51,19 @@ ns.Dungeons = {
         "FFLHNI",
       },
       path = { 13, 7, 1 },
-      -- Floor 1 of the first run only: two weak enemies (hints[step] shows before move `step`).
+      -- Floor 1 of the first run only (hints[step] shows before move `step`). Revision 3: it lasts 2-3
+      -- moves. Two sturdy but weak enemies; their HP is sized from a dry run of the scripted move
+      -- (Run.calibrateTutorial: the left one keeps leftHp x what that move does to it, the right one
+      -- rightHp x what a whole move would do to it), so the scripted move never clears the floor
+      -- whatever the squad. firstCd: the right enemy's countdown starts at 2, so its small hit lands
+      -- on move 2 and hint 3 (countdown, Heal) has something to heal; the left one waits until move 4.
+      -- endure: the right enemy keeps 1 HP through move 2 (Combat.endureCap), so that hit always lands
+      -- and hint 3 always shows; most players then finish the floor on move 3.
       enemies = { "kobold_vermin", "timber_wolf" },
-      scale = 0.5,
+      scale = 1, hpScale = 0.5, atkScale = 1.5,
+      leftHp = 1.1, rightHp = 0.3,
+      firstCd = { 4, 2 },
+      endure = { nil, 2 },
       hints = {
         "Drag the glowing orb along the arrow and let go. Lines of 3 or more orbs of one colour are a combo.",
         "Each creature attacks when its colour is matched. More combos in one move multiply all damage.",
@@ -67,7 +78,8 @@ ns.Dungeons = {
       { pool = { "harvest_golem", "riverpaw_brute", "murloc_coastrunner" }, count = { 2, 2 }, scale = 0.9 },
       { pool = { "riverpaw_brute", "riverpaw_mystic", "dust_devil" }, count = { 2, 2 }, scale = 1.0 },
       { pool = { "defias_trapper", "coastal_elemental", "defias_evoker" }, count = { 2, 3 }, scale = 1.0 },
-      { pool = { "harvest_golem", "defias_trapper", "riverpaw_mystic", "dust_devil" }, count = { 2, 3 }, scale = 1.1 },
+      { elite = "defias_watchman", pool = { "harvest_golem", "defias_trapper", "riverpaw_mystic", "dust_devil" },
+        count = { 1, 1 }, scale = 1.1 },
       { boss = "foe_reaper_4000" },
     },
     unlock = "deadmines",

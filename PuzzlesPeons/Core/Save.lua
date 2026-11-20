@@ -6,7 +6,7 @@ local ADDON, ns = ...
 local Save = {}
 ns.Save = Save
 
-Save.CURRENT = 3
+Save.CURRENT = 4
 
 Save.DEFAULT_SETTINGS = {
   sound = true,
@@ -91,6 +91,19 @@ Save.MIGRATIONS = {
     if type(p) ~= "table" then return end
     if type(p.medals) ~= "table" then p.medals = {} end
     if p.contract ~= nil and type(p.contract) ~= "table" then p.contract = nil end
+  end,
+
+  [4] = function(db)
+    -- v3 -> v4 (Revision 3): supplies. The profile gains an empty bag and loadout; a run in progress
+    -- brought nothing. Its stats gain the defeat-cause counters lazily (Game tolerates their absence),
+    -- and new enemy actions and floors (the Westfall elite, Rhahk'Zor's Ogre Wall) only add content:
+    -- an enemy already spawned keeps its saved pattern and thresholds.
+    local p = db.profile
+    if type(p) == "table" then
+      if type(p.bag) ~= "table" then p.bag = {} end
+      if type(p.loadout) ~= "table" then p.loadout = {} end
+    end
+    if type(db.run) == "table" and type(db.run.supplies) ~= "table" then db.run.supplies = {} end
   end,
 }
 

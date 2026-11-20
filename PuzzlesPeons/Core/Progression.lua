@@ -219,3 +219,74 @@ function Progression.medalsMet(dungeonKey, run)
   end
   return out
 end
+
+-- The members that break a restricted-medal rule (Revision 3: "Restricted: No Fire creatures, you
+-- brought Fire Elemental"). Same team shape as RESTRICTIONS. oneFamily: members whose family differs
+-- from the leader's (slot 1). nil for an unknown rule.
+Progression.OFFENDERS = {
+  noFire = function(team)
+    local out = {}
+    for _, m in ipairs(team) do
+      if m.attr == "fire" or m.sub == "fire" then out[#out + 1] = m end
+    end
+    return out
+  end,
+  oneFamily = function(team)
+    local out = {}
+    local fam = team[1] and team[1].family
+    for _, m in ipairs(team) do
+      if m.family ~= fam then out[#out + 1] = m end
+    end
+    return out
+  end,
+  noHealers = function(team)
+    local out = {}
+    for _, m in ipairs(team) do
+      if activeHeals(m.active) then out[#out + 1] = m end
+    end
+    return out
+  end,
+}
+
+function Progression.restrictionOffenders(rule, team)
+  local f = Progression.OFFENDERS[rule]
+  if not f then return nil end
+  return f(type(team) == "table" and team or {})
+end
+
+-- Every medal of a dungeon with what it needs and what this run got, in ns.MedalOrder order:
+-- { {id, need, got, met} }. met = the run met the medal's own condition (a defeat may meet Swift's turn
+-- count and still not earn it). cleared: need/got nil, met = false (only a victory clears).
+-- swift: need = N turns, got = run.turn. restricted: need = rule text, got = offending creature names.
+function Progression.medalProgress(dungeonKey, run)
+  local d = ns.Dungeons and ns.Dungeons[dungeonKey]
+  local medals = d and d.medals
+  local out = {}
+  if not medals or type(run) ~= "table" then return out end
+  local team = {}
+  for _, m in ipairs(type(run.team) == "table" and run.team or {}) do
+    if type(m) == "table" then team[#team + 1] = m end
+  end
+  for _, id in ipairs(ns.MedalOrder or {}) do
+    local m = medals[id]
+    if m then
+      local rec = { id = id, met = false }
+      if id == "swift" then
+        rec.need = m.turns or 0
+        rec.got = math.floor(tonumber(run.turn) or 0)
+        rec.met = rec.got <= rec.need
+      elseif id == "restricted" then
+        rec.need = m.text or ""
+        local offenders = Progression.restrictionOffenders(m.rule, team) or {}
+        rec.got = {}
+        for _, member in ipairs(offenders) do
+          local c = Progression.creature(member.key)
+          rec.got[#rec.got + 1] = c and c.name or tostring(member.key)
+        end
+        rec.met = #team > 0 and Progression.RESTRICTIONS[m.rule] ~= nil and #offenders == 0
+      end
+      out[#out + 1] = rec
+    end
+  end
+  return out
+end

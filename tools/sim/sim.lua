@@ -263,7 +263,8 @@ for _, cfg in ipairs(CONFIGS) do
     local winTurns = {}
     local nFloors = #ns.Dungeons[cfg.dungeon].floors
     local bossFloors = {}
-    for f, spec in ipairs(ns.Dungeons[cfg.dungeon].floors) do if spec.boss then bossFloors[f] = true end end
+    -- "mini" = mid-dungeon bosses and elite floors (Revision 3: Westfall floor 4).
+    for f, spec in ipairs(ns.Dungeons[cfg.dungeon].floors) do if spec.boss or spec.elite then bossFloors[f] = true end end
     for k = 1, RUNS do
       local seed = 1000 + k * 7919
       local db = setupDb(cfg.starter, cfg.level, cfg.dungeon, cfg.helper, cfg.roster)

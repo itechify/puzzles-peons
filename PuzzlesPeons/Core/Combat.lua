@@ -128,7 +128,7 @@ end
 
 -- One hit of `raw` damage of `attr` on enemy i. Mutates the enemy's HP (not its dead flag).
 -- summary = the turn summary (nil for actives: a combo shield nullifies them).
--- Returns { enemy, amount, hp, mult, absorbed, nullified, killed }.
+-- Returns { enemy, amount, hp, mult, absorbed, nullified, need (combos, when nullified), endured, killed }.
 function Combat.hitEnemy(run, i, raw, attr, summary)
   local e = run.enemies[i]
   local am = ns.Orbs.mult(attr, e.attr)
@@ -136,6 +136,7 @@ function Combat.hitEnemy(run, i, raw, attr, summary)
   local st = e.status or {}
   if st.comboShield and (summary and summary.total or 0) < st.comboShield.combos then
     res.amount, res.hp, res.nullified = 0, e.hp, true
+    res.need = st.comboShield.combos -- combos the shield asked for (defeat-cause detail)
     return res
   end
   if st.absorb and st.absorb.attr == attr then
@@ -149,6 +150,8 @@ function Combat.hitEnemy(run, i, raw, attr, summary)
   if st.shield then dmg = dmg * (1 - st.shield.reduce) end
   dmg = floor(dmg - (e.def or 0))
   if dmg < 1 then dmg = 1 end
+  local capped = Combat.endureCap(run, e, dmg)
+  if capped < dmg then dmg, res.endured = capped, true end
   if dmg > e.hp then
     res.overkill = dmg - e.hp -- shown as "540 (+120)"; the excess is lost
     dmg = e.hp
@@ -157,6 +160,15 @@ function Combat.hitEnemy(run, i, raw, attr, summary)
   res.amount, res.hp = dmg, e.hp
   if e.hp <= 0 then res.killed = true end
   return res
+end
+
+-- Endure (Revision 3, the tutorial): an enemy with `endure = n` cannot drop below 1 HP while
+-- run.turn <= n (moves 1..n, and actives used before move n+1). Returns the damage it may take.
+function Combat.endureCap(run, e, dmg)
+  if e.endure and (tonumber(run.turn) or 0) <= e.endure and dmg >= e.hp then
+    return math.max(0, e.hp - 1)
+  end
+  return dmg
 end
 
 -- Recruit pity: each miss adds PITY_STEP to that creature's drop chance until it drops.

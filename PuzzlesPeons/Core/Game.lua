@@ -29,24 +29,71 @@ local function addDamage(st, slot, total)
   if total > (st.bestHit or 0) then st.bestHit, st.bestHitSlot = total, slot end
 end
 
+-- Defeat-cause counters (Revision 3) for the current floor: st.fc = { floor, blocked = {[enemy] =
+-- {turns, last, combos}}, absorbed = {[enemy] = {turns, last, amount}}, big = {pct, amount, enemy, key,
+-- text}, poison = {amount, ticks} }. Reset whenever the run is on another floor (enemy indices repeat).
+local function floorCounters(st, run)
+  local fc = st.fc
+  if type(fc) ~= "table" or fc.floor ~= run.floor then
+    fc = { floor = run.floor, blocked = {}, absorbed = {}, poison = { amount = 0, ticks = 0 } }
+    st.fc = fc
+  end
+  if type(fc.blocked) ~= "table" then fc.blocked = {} end
+  if type(fc.absorbed) ~= "table" then fc.absorbed = {} end
+  if type(fc.poison) ~= "table" then fc.poison = { amount = 0, ticks = 0 } end
+  return fc
+end
+
+-- One hit record (attack or strike target) into the floor counters: nullified by a combo shield
+-- (counted once per turn and enemy), absorbed.
+local function countTarget(fc, run, t)
+  local i = tonumber(t.enemy)
+  if not i then return end
+  local turn = tonumber(run.turn) or 0
+  if t.nullified then
+    local b = fc.blocked[i] or { turns = 0 }
+    fc.blocked[i] = b
+    if b.last ~= turn then b.turns, b.last = b.turns + 1, turn end
+    if t.need then b.combos = t.need end
+  elseif t.absorbed then
+    local a = fc.absorbed[i] or { turns = 0, amount = 0 }
+    fc.absorbed[i] = a
+    if a.last ~= turn then a.turns, a.last = a.turns + 1, turn end
+    a.amount = a.amount + (tonumber(t.amount) or 0)
+  end
+end
+
+local function enemyName(run, i)
+  local e = run.enemies and run.enemies[i]
+  local def = e and ns.Enemies[e.key]
+  return def and def.name or (e and e.key) or "?", e and e.key or nil
+end
+
 -- Folds events[from..] into run.stats (call before a run can finish, then again for events added later).
 local function trackStats(run, events, from)
   local st = type(run.stats) == "table" and run.stats or {}
   run.stats = st
   st.damage = type(st.damage) == "table" and st.damage or {}
+  local fc = floorCounters(st, run)
   for k = from or 1, #events do
     local ev = events[k]
-    if ev.type == "active" then
+    if ev.type == "active" or ev.type == "supply" then
       local total = 0
       for _, fx in ipairs(ev.effects or {}) do
-        for _, t in ipairs(type(fx.targets) == "table" and fx.targets or {}) do total = total + (tonumber(t.amount) or 0) end
+        for _, t in ipairs(type(fx.targets) == "table" and fx.targets or {}) do
+          total = total + (tonumber(t.amount) or 0)
+          countTarget(fc, run, t)
+        end
       end
-      addDamage(st, ev.slot, total)
+      if ev.type == "active" then addDamage(st, ev.slot, total) end
     elseif ev.type == "comboTotal" then
       if (ev.combos or 0) > (st.bestCombo or 0) then st.bestCombo = ev.combos end
     elseif ev.type == "attack" then
       local total = 0
-      for _, t in ipairs(ev.targets or {}) do total = total + (tonumber(t.amount) or 0) end
+      for _, t in ipairs(ev.targets or {}) do
+        if not t.absorbed then total = total + (tonumber(t.amount) or 0) end
+        countTarget(fc, run, t)
+      end
       addDamage(st, ev.slot, total)
     elseif ev.type == "enemyAction" and type(ev.hits) == "table" and #ev.hits > 0 then
       local amount = 0
@@ -55,11 +102,83 @@ local function trackStats(run, events, from)
       local def = e and ns.Enemies[e.key]
       st.lastHit = { enemy = def and def.name or (e and e.key) or "?", text = ev.text, amount = amount,
         floor = run.floor, boss = def and def.boss or nil, key = ev.key, hits = #ev.hits }
+      local pctHit = amount / math.max(1, tonumber(run.maxHp) or 1)
+      if not fc.big or pctHit > (fc.big.pct or 0) then
+        fc.big = { pct = pctHit, amount = amount, enemy = st.lastHit.enemy, key = e and e.key or nil, text = ev.text }
+      end
+    elseif ev.type == "statusTick" and ev.what == "poison" then
+      fc.poison.amount = fc.poison.amount + (tonumber(ev.amount) or 0)
+      fc.poison.ticks = fc.poison.ticks + 1
     end
     if ev.hp and (ev.type == "enemyAction" or ev.type == "statusTick") then
       if not st.lowestHp or ev.hp < st.lowestHp then st.lowestHp = ev.hp end
     end
   end
+end
+
+-- Why the team fell (Revision 3), from the counters of the floor it fell on. Precedence follows
+-- docs/DESIGN.md: comboShield, absorb, bigHit, poison, attrition. Returns cause, info.
+Game.CAUSE_SHIELD_TURNS = 2   -- a combo-shielded enemy blocked hits on this many turns
+Game.CAUSE_BIG_HIT = 0.4      -- one enemy action took this share of max HP
+Game.CAUSE_POISON = 0.15      -- poison ticks on the floor added up to this share of max HP
+local function defeatCause(run, st)
+  local fc = type(st) == "table" and st.fc or nil
+  if type(fc) ~= "table" or fc.floor ~= run.floor then return "attrition", {} end
+  local maxHp = math.max(1, tonumber(run.maxHp) or 1)
+  -- The enemy with the most blocked (or absorbed) turns, lowest index on a tie.
+  local function most(list, minTurns)
+    local bestI, best
+    for i, rec in pairs(type(list) == "table" and list or {}) do
+      local n = tonumber(rec.turns) or 0
+      if type(i) == "number" and n >= minTurns and (not best or n > best.turns or (n == best.turns and i < bestI)) then
+        bestI, best = i, rec
+      end
+    end
+    return bestI, best
+  end
+  local i, b = most(fc.blocked, Game.CAUSE_SHIELD_TURNS)
+  if i then
+    local name, key = enemyName(run, i)
+    return "comboShield", { enemy = name, key = key, turns = b.turns, combos = b.combos }
+  end
+  local ai, a = most(fc.absorbed, 1)
+  if ai then
+    local name, key = enemyName(run, ai)
+    local e = run.enemies and run.enemies[ai]
+    local attr = e and type(e.status) == "table" and e.status.absorb and e.status.absorb.attr or nil
+    if not attr and e and type(e.pattern) == "table" then
+      for _, k in ipairs(e.pattern) do
+        local spec = ns.EnemyActions[k]
+        if spec and spec.action == "absorb" then attr = spec.attr end
+      end
+    end
+    return "absorb", { enemy = name, key = key, attr = attr, turns = a.turns, amount = a.amount }
+  end
+  local big = fc.big
+  if type(big) == "table" and (tonumber(big.pct) or 0) >= Game.CAUSE_BIG_HIT then
+    return "bigHit", { enemy = big.enemy, key = big.key, text = big.text, amount = big.amount, pct = big.pct }
+  end
+  local poison = fc.poison
+  if type(poison) == "table" and (tonumber(poison.amount) or 0) >= maxHp * Game.CAUSE_POISON then
+    return "poison", { amount = poison.amount, ticks = poison.ticks }
+  end
+  return "attrition", {}
+end
+Game._defeatCause = defeatCause
+
+-- The dungeon's medals the profile still lacks, with what each needs and what this run got
+-- (rewards.medalsMissed; see docs/ARCHITECTURE.md, Revision 3).
+local function medalsMissed(p, run, result)
+  local out = {}
+  local have = type(p.medals[run.dungeon]) == "table" and p.medals[run.dungeon] or {}
+  for _, m in ipairs(ns.Progression.medalProgress(run.dungeon, run)) do
+    if not have[m.id] and (m.id ~= "cleared" or result ~= "victory") then
+      m.name = ns.MedalNames and ns.MedalNames[m.id] or m.id
+      m.desc = ns.Describe.medalDesc(run.dungeon, m.id)
+      out[#out + 1] = m
+    end
+  end
+  return out
 end
 
 local function finishRun(db, result, events, opts)
@@ -114,8 +233,22 @@ local function finishRun(db, result, events, opts)
   end
   local m = bestSlot and type(run.team) == "table" and run.team[bestSlot]
   if m then recap.mvp = { slot = bestSlot, key = m.key, uid = m.uid, damage = bestDmg } end
+  if result == "defeat" then recap.cause, recap.causeInfo = defeatCause(run, st) end
   rewards.recap = recap
   local after = {}
+
+  -- Supplies (Revision 3): unused ones go back to the bag. Inside the claimed guard, so exactly once.
+  if type(p.bag) ~= "table" then p.bag = {} end
+  local supplies = { used = {}, returned = {} }
+  for _, s in ipairs(ns.Run.repairSupplies(run.supplies)) do
+    if s.used then
+      supplies.used[#supplies.used + 1] = s.key
+    else
+      p.bag[s.key] = math.min(ns.Profile.BAG_MAX, (tonumber(p.bag[s.key]) or 0) + 1)
+      supplies.returned[#supplies.returned + 1] = s.key
+    end
+  end
+  rewards.supplies = supplies
 
   p.gold = p.gold + gold
   -- Recruit pity. Victory: the run's pity table (misses counted, drops reset). Otherwise the drops
@@ -234,6 +367,7 @@ local function finishRun(db, result, events, opts)
   else
     rewards.lostDrops = Util.deepCopy(type(earned.drops) == "table" and earned.drops or {})
   end
+  rewards.medalsMissed = (dungeon and type(p.medals) == "table") and medalsMissed(p, run, result) or {}
 
   db.lastResult = rewards
   events[#events + 1] = { type = result == "victory" and "victory" or "defeat", result = result,
@@ -262,6 +396,22 @@ local function advanceIfCleared(db, rng, events)
   -- Floor-scoped statuses on the team carry over; enemy-side state is per floor.
   ns.Run.spawnFloor(run, rng, events, run.firstClear)
   return true
+end
+
+-- The tail shared by actives and supplies (no turn passes): `after` (enemyDefeated events) follow
+-- the first event, then thresholds, stats, a floor clear (or victory), refreshed intents, the RNG.
+local function settleEffects(db, rng, events, after)
+  local run = db.run
+  for _, ev in ipairs(after or {}) do events[#events + 1] = ev end
+  ns.Combat.checkThresholds(run, events)
+  trackStats(run, events)
+  local mark = #events
+  local cleared = advanceIfCleared(db, rng, events)
+  if db.run then trackStats(db.run, events, mark + 1) end
+  if not cleared then
+    ns.Combat.refreshDirty(run, rng, events)
+  end
+  if db.run then saveRng(db.run, rng) end
 end
 
 ------------------------------------------------------------------------ API
@@ -318,6 +468,16 @@ function Game.startRun(db, dungeonKey, seed)
   local tutorial = (not p.tutorial.drag) and dungeon.tutorial ~= nil
   local run = ns.Run.new(p, dungeonKey, seed, { id = id, tutorial = tutorial,
     firstClear = isFirstClear(p, dungeonKey) })
+  -- Supplies (Revision 3): the loadout, as far as the bag holds it, leaves the bag for the run.
+  run.supplies = {}
+  if type(p.bag) ~= "table" then p.bag = {} end
+  for _, key in ipairs(type(p.loadout) == "table" and p.loadout or {}) do
+    local n = tonumber(p.bag[key]) or 0
+    if ns.Supplies and ns.Supplies[key] and n >= 1 then
+      p.bag[key] = n > 1 and (n - 1) or nil
+      run.supplies[#run.supplies + 1] = { key = key, used = false }
+    end
+  end
   db.run = run
   db.lastResult = nil
   local events = {}
@@ -340,16 +500,26 @@ function Game.useActive(db, slot)
   local effects, after = ns.Skills.useActive(run, slot, rng)
   local events = { { type = "active", slot = slot, skill = member.active, effects = effects,
     cd = member.cd, hp = run.hp } }
-  for _, ev in ipairs(after) do events[#events + 1] = ev end
-  ns.Combat.checkThresholds(run, events)
-  trackStats(run, events)
-  local mark = #events
-  local cleared = advanceIfCleared(db, rng, events)
-  if db.run then trackStats(db.run, events, mark + 1) end
-  if not cleared then
-    ns.Combat.refreshDirty(run, rng, events)
-  end
-  if db.run then saveRng(db.run, rng) end
+  settleEffects(db, rng, events, after)
+  return true, events
+end
+
+-- Uses supply `index` of run.supplies (Revision 3). Costs no turn, like an active, and is consumed.
+-- Returns true, events  or  false, reason ("noRun" | "badIndex" | "used" | "unknown").
+function Game.useSupply(db, index)
+  local run = db.run
+  if not run then return false, "noRun" end
+  local list = type(run.supplies) == "table" and run.supplies or {}
+  local s = type(index) == "number" and list[index] or nil
+  if type(s) ~= "table" then return false, "badIndex" end
+  if s.used then return false, "used" end
+  local def = ns.Supplies and ns.Supplies[s.key]
+  if not def then return false, "unknown" end
+  local rng = newRng(run)
+  s.used = true
+  local effects, after = ns.Skills.applyEffects(run, def.effects, rng)
+  local events = { { type = "supply", index = index, key = s.key, effects = effects, hp = run.hp } }
+  settleEffects(db, rng, events, after)
   return true, events
 end
 
@@ -474,6 +644,7 @@ function Game.train(db, uid)
   local cost, catchUp = ns.Progression.trainCostFor(p, e)
   if p.gold < cost then return false, "gold" end
   p.gold = p.gold - cost
+  p.lastSpend = p.nextRunId
   e.level = e.level + 1
   -- e.xp stays: it was below xpToNext(old level), which is below xpToNext(new level).
   if e.level >= ns.Progression.maxLevel(e.key) then e.xp = 0 end
@@ -489,6 +660,7 @@ function Game.evolve(db, uid)
   if not ok then return false, reason end
   local c = ns.Creatures[e.key]
   p.gold = p.gold - (c.evolveGold or 0)
+  if (c.evolveGold or 0) > 0 then p.lastSpend = p.nextRunId end
   if c.evolveItem then p.items[c.evolveItem] = p.items[c.evolveItem] - 1 end
   local from = e.key
   e.key = c.evolvesTo
@@ -567,12 +739,21 @@ end
 function Game.contractOptions(db)
   local p = db.profile
   local out = {}
+  -- Where each creature also drops (Revision 3): the best base chance per dungeon, without pity
+  -- (a boss: 1 before the profile's first clear, BOSS_REPEAT_DROP after).
+  local dropsBy = {}
+  for _, dk in ipairs(ns.DungeonOrder) do
+    for _, r in ipairs(ns.Describe.dungeonDrops(dk, p)) do
+      dropsBy[r.key] = dropsBy[r.key] or {}
+      table.insert(dropsBy[r.key], { dungeon = dk, chance = r.base })
+    end
+  end
   for key, c in pairs(ns.Creatures) do
     if ns.Progression.contractable(key) then
       local entry = ns.Profile.lineEntry(p, key)
       out[#out + 1] = { key = key, name = c.name, need = ns.Progression.contractNeed(key), owned = entry ~= nil,
         skill = entry and entry.skill or 0, skillCap = ns.Progression.skillCap(entry and entry.key or key),
-        rarity = c.rarity or 1 }
+        rarity = c.rarity or 1, drops = dropsBy[key] or {} }
     end
   end
   table.sort(out, function(a, b)
@@ -609,4 +790,133 @@ function Game.dungeonMedals(db, dungeonKey)
     end
   end
   return out
+end
+
+------------------------------------------------------------------------ Revision 3: supplies and goals
+
+-- The shop and loadout picker: { key, name, icon, cost, desc, count, loadout = times in the loadout }
+-- in ns.SupplyOrder.
+function Game.supplies(db)
+  local p = db.profile
+  local bag = type(p.bag) == "table" and p.bag or {}
+  local inLoadout = {}
+  for _, k in ipairs(type(p.loadout) == "table" and p.loadout or {}) do inLoadout[k] = (inLoadout[k] or 0) + 1 end
+  local out = {}
+  for _, key in ipairs(ns.SupplyOrder or {}) do
+    local s = ns.Supplies[key]
+    if s then
+      out[#out + 1] = { key = key, name = s.name, icon = s.icon, cost = s.cost, desc = s.desc,
+        count = tonumber(bag[key]) or 0, loadout = inLoadout[key] or 0 }
+    end
+  end
+  return out
+end
+
+-- Buys n (default 1) of a supply into the bag. Returns true or false, reason
+-- ("unknown" | "badCount" | "gold" | "full").
+function Game.buySupply(db, key, n)
+  local p = db.profile
+  local s = type(key) == "string" and ns.Supplies and ns.Supplies[key] or nil
+  if not s then return false, "unknown" end
+  n = n == nil and 1 or n
+  if type(n) ~= "number" or n < 1 or n ~= math.floor(n) then return false, "badCount" end
+  if type(p.bag) ~= "table" then p.bag = {} end
+  local have = tonumber(p.bag[key]) or 0
+  if have + n > ns.Profile.BAG_MAX then return false, "full" end
+  local cost = s.cost * n
+  if p.gold < cost then return false, "gold" end
+  p.gold = p.gold - cost
+  p.bag[key] = have + n
+  p.lastSpend = p.nextRunId
+  return true
+end
+
+-- Sets the supplies brought on the next run: {} (none), {k1} or {k1, k2} (a key may repeat). Every key
+-- must be in the bag as many times as it is listed. Returns true or false, reason
+-- ("badLoadout" | "tooMany" | "unknown" | "notOwned").
+function Game.setLoadout(db, list)
+  local p = db.profile
+  if type(list) ~= "table" then return false, "badLoadout" end
+  local keys, need = {}, {}
+  for i = 1, ns.Profile.LOADOUT_MAX + 1 do
+    local k = list[i]
+    if k ~= nil then
+      if #keys >= ns.Profile.LOADOUT_MAX then return false, "tooMany" end
+      if type(k) ~= "string" or not ns.Supplies[k] then return false, "unknown" end
+      keys[#keys + 1] = k
+      need[k] = (need[k] or 0) + 1
+    end
+  end
+  for k in pairs(list) do
+    if type(k) ~= "number" or k < 1 or k > ns.Profile.LOADOUT_MAX + 1 or k ~= math.floor(k) then
+      return false, "badLoadout"
+    end
+  end
+  local bag = type(p.bag) == "table" and p.bag or {}
+  for k, n in pairs(need) do
+    if (tonumber(bag[k]) or 0) < n then return false, "notOwned" end
+  end
+  p.loadout = keys
+  return true
+end
+
+Game.GOAL_GOLD = 300          -- unspent gold worth a "Next:" nudge...
+Game.GOAL_RECENT_RUNS = 2     -- ...unless gold was spent within this many runs
+
+-- The one "Next:" line for Home (Revision 3): { kind, text, target, ... }. target is a uid (evolve),
+-- a dungeonKey (dungeon, medal) or nil. See docs/ARCHITECTURE.md for the priority order and extras.
+function Game.nextGoal(db)
+  local p = db.profile
+  if not p.starter then return { kind = "none", text = "" } end
+  -- 1. An evolution that is ready now.
+  for _, uid in ipairs(ns.Profile.uids(p)) do
+    local e = p.collection[uid]
+    local c = ns.Creatures[e.key]
+    if c and ns.Progression.canEvolve(p, e) then
+      return { kind = "evolve", target = uid, key = e.key, text = c.name .. " can evolve! Open Team to evolve it." }
+    end
+  end
+  -- 2. A pile of unspent gold.
+  local recent = p.lastSpend ~= nil and (p.nextRunId - p.lastSpend) < Game.GOAL_RECENT_RUNS
+  if p.gold >= Game.GOAL_GOLD and not recent then
+    return { kind = "gold", gold = p.gold,
+      text = fmtInt(p.gold) .. " gold to spend: buy Supplies for your next run or train your team." }
+  end
+  -- 3. The next locked dungeon.
+  for _, key in ipairs(ns.DungeonOrder) do
+    local d = ns.Dungeons[key]
+    local nxt = d and d.unlock and ns.Dungeons[d.unlock]
+    if nxt and ns.Profile.isUnlocked(p, key) and not ns.Profile.isUnlocked(p, d.unlock) then
+      return { kind = "dungeon", target = key, unlocks = d.unlock,
+        text = "Clear " .. d.name .. " to unlock " .. nxt.name .. "." }
+    end
+  end
+  -- 4. A missing medal, with its rule.
+  for _, key in ipairs(ns.DungeonOrder) do
+    if ns.Profile.isUnlocked(p, key) then
+      for _, m in ipairs(Game.dungeonMedals(db, key)) do
+        if not m.earned then
+          return { kind = "medal", target = key, medal = m.id,
+            text = ns.Dungeons[key].name .. " medal " .. m.name .. ": " .. m.desc .. "." }
+        end
+      end
+    end
+  end
+  -- 5. The contract.
+  if Game.contractsUnlocked(db) then
+    local c = p.contract
+    if type(c) == "table" and c.key then
+      return { kind = "contract", contract = c.key, text = "Contract: " .. ns.Describe.contractLine(c) .. "." }
+    end
+    return { kind = "contract", text = "Pick a recruitment contract: win runs to recruit any creature." }
+  end
+  -- 6. Nothing left but collecting.
+  local owned, total = 0, 0
+  for key in pairs(ns.Creatures) do
+    if ns.Progression.contractable(key) then
+      total = total + 1
+      if ns.Profile.lineEntry(p, key) then owned = owned + 1 end
+    end
+  end
+  return { kind = "none", text = "Collection: " .. fmtInt(owned) .. " / " .. fmtInt(total) .. " creatures." }
 end

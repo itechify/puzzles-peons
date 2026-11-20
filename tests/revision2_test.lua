@@ -503,7 +503,7 @@ T.test("v2 -> v3: a v2 save mid-run keeps everything, gains contract and medal f
   local profileBefore = Util.deepCopy(db.profile)
   Game.init(db)
   T.eq(db.version, Save.CURRENT)
-  T.eq(Save.CURRENT, 3)
+  T.ok(Save.CURRENT >= 3)
   T.eq(db.run, run, "the run is untouched")
   T.eq(db.profile.medals, {})
   T.eq(db.profile.contract, nil)

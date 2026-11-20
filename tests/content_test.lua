@@ -98,6 +98,9 @@ T.test("dungeons: floors resolve, bosses are fixed, unlocks chain, trophies exis
       else
         T.ok(spec.count[1] >= 1 and spec.count[2] >= spec.count[1], key .. " count")
         for _, p in ipairs(spec.pool) do T.ok(ns.Enemies[p], key .. " pool " .. p) end
+        if spec.elite then
+          T.ok(ns.Enemies[spec.elite] and ns.Enemies[spec.elite].elite, key .. " floor " .. f .. " elite")
+        end
       end
     end
     if d.unlock then T.ok(ns.Dungeons[d.unlock], key .. " unlock") end
@@ -143,6 +146,26 @@ T.test("descriptions render for every active, leader, intent and creature", func
   end
   for _, key in ipairs(sortedKeys(ns.Creatures)) do
     for _, line in ipairs(Describe.creature(key, 7, 1)) do cleanText(line, key) end
+  end
+  -- Threshold and preemptive actions are not in the pattern (Rhahk'Zor's Ogre Wall, Revision 3).
+  for _, key in ipairs(sortedKeys(ns.Enemies)) do
+    local d = ns.Enemies[key]
+    local extra = { d.preemptive }
+    for _, th in ipairs(d.thresholds or {}) do extra[#extra + 1] = th.action end
+    for _, a in ipairs(extra) do
+      T.ok(ns.EnemyActions[a], key .. " action " .. a)
+      local e = ns.Run.makeEnemy(key, 1, true)
+      e.override = a
+      cleanText(Describe.intent(ns.Combat.makeIntent(run, e, RNG.new(2)), run), key .. "/" .. a)
+    end
+  end
+  -- Supplies (Revision 3).
+  for _, key in ipairs(sortedKeys(ns.Supplies)) do
+    cleanText(Describe.supply(key), key)
+    cleanText(ns.Supplies[key].desc, key .. " desc")
+  end
+  for _, key in ipairs(sortedKeys(ns.Leaders)) do
+    for _, name in ipairs(Describe.leaderAffinity(key)) do cleanText(name, key .. " affinity") end
   end
   T.eq(Describe.intent({ action = "attack", text = "Savage Maul", amount = 540, hits = 1 }), "Savage Maul: 540 dmg")
   T.eq(Describe.intent({ action = "attack", text = "Blade Flurry", amount = 96, hits = 4 }), "Blade Flurry: 4x 96 dmg")
@@ -192,12 +215,13 @@ T.test("progression: linear stats, XP curve, cooldown floor", function()
   T.eq(P.cdMax("t_short", 2), 2, "never below the floor")
 end)
 
--- Enemy keys that can appear in a dungeon run: floor pools, boss adds and bosses (not the tutorial).
+-- Enemy keys that can appear in a dungeon run: floor pools, elites, boss adds and bosses (not the tutorial).
 local function reachableEnemies()
   local set = {}
   for _, dk in ipairs(ns.DungeonOrder) do
     for _, spec in ipairs(ns.Dungeons[dk].floors) do
       if spec.boss then set[spec.boss] = dk end
+      if spec.elite then set[spec.elite] = dk end
       for _, k in ipairs(spec.adds or {}) do set[k] = dk end
       for _, k in ipairs(spec.pool or {}) do set[k] = dk end
     end

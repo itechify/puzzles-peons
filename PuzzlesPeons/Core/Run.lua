@@ -62,16 +62,18 @@ function Run.teamTotals(members)
   return hp, floor(rcv + 0.5)
 end
 
--- One enemy instance. scale multiplies HP and ATK. firstClear: bosses drop at 100%.
-function Run.makeEnemy(key, scale, firstClear)
+-- One enemy instance. scale multiplies HP and ATK (atkScale, when given, replaces it for ATK).
+-- firstClear: bosses drop at 100%.
+function Run.makeEnemy(key, scale, firstClear, atkScale)
   local d = ns.Enemies[key]
   scale = scale or 1
+  atkScale = atkScale or scale
   local hp = floor(d.hp * scale + 0.5)
   local dropRate = d.dropRate
   if d.boss and d.recruit then dropRate = firstClear and 1 or ns.BOSS_REPEAT_DROP end
   local e = {
     key = key, name = d.name, attr = d.attr, boss = d.boss or nil,
-    hp = hp, maxHp = hp, atk = floor(d.atk * scale + 0.5), def = d.def or 0,
+    hp = hp, maxHp = hp, atk = floor(d.atk * atkScale + 0.5), def = d.def or 0, elite = d.elite or nil,
     cd = d.cd or 2, cdMax = d.cd or 2, step = 1, dead = false,
     pattern = Util.deepCopy(d.pattern), thresholds = d.thresholds and Util.deepCopy(d.thresholds) or nil,
     recruit = d.recruit, dropRate = dropRate, chance = d.recruit and dropRate or nil,
@@ -86,10 +88,16 @@ function Run.floorEnemies(run, rng, firstClear)
   local spec = dungeon.floors[run.floor]
   local keys, scales = {}, {}
   if run.floor == 1 and run.tutorial and dungeon.tutorial then
-    for _, k in ipairs(dungeon.tutorial.enemies) do
-      keys[#keys + 1] = k
-      scales[#scales + 1] = dungeon.tutorial.scale or 1
+    -- The tutorial floor (Revision 3): sturdier but weak enemies with scripted first countdowns.
+    local tut = dungeon.tutorial
+    local out = {}
+    for k, key in ipairs(tut.enemies) do
+      local e = Run.makeEnemy(key, tut.hpScale or tut.scale or 1, firstClear, tut.atkScale or tut.scale or 1)
+      e.firstCd = tut.firstCd and tut.firstCd[k] or nil
+      e.endure = tut.endure and tut.endure[k] or nil
+      out[k] = e
     end
+    return out
   elseif spec.boss then
     for _, k in ipairs(spec.adds or {}) do
       keys[#keys + 1] = k
@@ -99,6 +107,11 @@ function Run.floorEnemies(run, rng, firstClear)
     table.insert(keys, (#keys >= 2) and 2 or 1, spec.boss)
     table.insert(scales, (#scales >= 2) and 2 or 1, 1)
   else
+    -- An elite (Revision 3) always spawns first, next to the pool picks.
+    if spec.elite then
+      keys[#keys + 1] = spec.elite
+      scales[#scales + 1] = spec.scale or 1
+    end
     local n = rng:int(spec.count[1], spec.count[2])
     for _ = 1, n do
       keys[#keys + 1] = spec.pool[rng:int(1, #spec.pool)]
@@ -120,7 +133,11 @@ function Run.spawnFloor(run, rng, events, firstClear)
   for _, e in ipairs(run.enemies) do
     Combat.setNextIntent(run, e, rng)
     local d = ns.Enemies[e.key]
-    if d.firstCd then e.cd = d.firstCd end
+    if e.firstCd then e.cd = e.firstCd; e.firstCd = nil
+    elseif d.firstCd then e.cd = d.firstCd end
+  end
+  if run.floor == 1 and run.tutorial and ns.Dungeons[run.dungeon].tutorial then
+    Run.calibrateTutorial(run, rng.state)
   end
   events[#events + 1] = { type = "floorStart", floor = run.floor, floors = run.floors,
     enemies = Util.deepCopy(run.enemies) }
@@ -134,6 +151,42 @@ function Run.spawnFloor(run, rng, events, firstClear)
       e.intent, e.cd = keepIntent, keepCd
       events[#events + 1] = { type = "intent", enemy = i, intent = Util.deepCopy(e.intent), cd = e.cd }
     end
+  end
+end
+
+-- The tutorial floor's HP (Revision 3). The scripted first move's damage differs 3-5x between the
+-- starter squads (and with the skyfall it happens to get), so the enemies' HP is sized from an exact
+-- dry run of that move: the same board, path and RNG state submitMove will use. The left enemy (the
+-- default target) keeps `tutorial.leftHp` (> 1) times what the scripted move does to it, so
+-- move 1 never clears the floor; the right enemy, which hits on move 2, gets `tutorial.rightHp` times
+-- what the whole move would do to it. Never below the enemy's own scaled HP. rngState = the run's
+-- RNG state at the end of the spawn (spawning tutorial enemies draws nothing).
+function Run.calibrateTutorial(run, rngState)
+  local tut = ns.Dungeons[run.dungeon].tutorial
+  if not (tut and tut.path and tut.leftHp and tut.rightHp) then return end
+  local Board, Combat = ns.Board, ns.Combat
+  local b = Board.copy(run.board)
+  Board.applyPath(b, tut.path)
+  local res = Board.resolve(b, ns.RNG.new(rngState))
+  local summary = Combat.summarize(res.combos)
+  local plan = Combat.planAttacks(run, summary)
+  -- Damage each enemy would take with endless HP: single-target attacks hit the leftmost enemy.
+  local function onEnemy(i, singleToo)
+    local e = run.enemies[i]
+    local total = 0
+    for _, a in ipairs(plan) do
+      if a.mass or singleToo then
+        total = total + math.max(1, floor(a.raw * ns.Orbs.mult(a.attr, e.attr) - (e.def or 0)))
+      end
+    end
+    return total
+  end
+  for i, e in ipairs(run.enemies) do
+    local hp
+    if i == 1 then hp = onEnemy(1, true) * tut.leftHp
+    else hp = onEnemy(i, true) * tut.rightHp + onEnemy(i, false) end
+    hp = math.max(e.maxHp, floor(hp + 0.5))
+    e.hp, e.maxHp = hp, hp
   end
 end
 
@@ -226,5 +279,19 @@ function Run.validate(run)
   if type(run.earned.items) ~= "table" then run.earned.items = {} end
   if type(run.pity) ~= "table" then run.pity = {} end
   if type(run.misses) ~= "table" then run.misses = {} end
+  run.supplies = Run.repairSupplies(run.supplies)
   return true
+end
+
+-- Cleans run.supplies: a list of { key = string, used = bool } (malformed entries dropped). A key this
+-- build does not know is kept (it still goes back to the bag) but cannot be used.
+function Run.repairSupplies(list)
+  local out = {}
+  if type(list) ~= "table" then return out end
+  for _, s in ipairs(list) do
+    if type(s) == "table" and type(s.key) == "string" then
+      out[#out + 1] = { key = s.key, used = s.used == true }
+    end
+  end
+  return out
 end

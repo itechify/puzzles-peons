@@ -230,7 +230,11 @@ ns.EnemyActions = {
   reaper_thresh = { action = "attack", name = "Thresh", mult = 2.5, cd = 2, icon = I .. "INV_Misc_Gear_01" },
   oil_slick = { action = "blight", name = "Oil Spill", n = 4, icon = I .. "Spell_Shadow_CallofBone" },
 
+  -- Westfall elite (Revision 3: the combo shield is taught before VanCleef)
+  smoke_bomb = { action = "comboShield", name = "Smoke Bomb", combos = 3, turns = 2, cd = 1, icon = I .. "Ability_Rogue_Smoke" },
+
   -- Deadmines
+  ogre_wall = { action = "comboShield", name = "Ogre Wall", combos = 3, turns = 2, icon = I .. "Ability_Warrior_ShieldWall" },
   rhahkzor_smash = { action = "attack", name = "Rhahk'Zor Smash", mult = 2.2, cd = 2, icon = I .. "Ability_Warrior_Cleave" },
   ogre_guard = { action = "shield", name = "Big Guard", reduce = 0.5, turns = 2, icon = I .. "Ability_Warrior_DefensiveStance" },
   molten_slag = { action = "blight", name = "Molten Slag", n = 5, icon = I .. "Spell_Fire_Incinerate" },

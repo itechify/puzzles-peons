@@ -299,7 +299,7 @@ local function applyEffect(run, member, e, rng, after)
     local targets = {}
     for i, en in ipairs(run.enemies) do
       if not en.dead then
-        local dmg = math.max(1, floor(en.hp * e.pct))
+        local dmg = Combat.endureCap(run, en, math.max(1, floor(en.hp * e.pct)))
         en.hp = en.hp - dmg
         local t = { enemy = i, amount = dmg, hp = math.max(0, en.hp) }
         targets[#targets + 1] = t
@@ -324,15 +324,24 @@ local function applyEffect(run, member, e, rng, after)
   return { kind = k }
 end
 
+-- Applies a list of effect specs (an active's or a supply's) in order. member (optional) is the
+-- user, for `strike` (no member: strike uses ATK 0). Returns effects (list of records) and `after`
+-- (enemyDefeated events).
+function Skills.applyEffects(run, specs, rng, member)
+  local effects, after = {}, {}
+  member = member or { atk = 0 }
+  for _, e in ipairs(specs or {}) do
+    effects[#effects + 1] = applyEffect(run, member, e, rng, after)
+  end
+  return effects, after
+end
+
 -- Uses the active of `slot`: applies its effects, resets the cooldown.
 -- Returns effects (list of records) and `after` (enemyDefeated events). Call Skills.canUse first.
 function Skills.useActive(run, slot, rng)
   local member = run.team[slot]
   local def = ns.Actives[member.active]
-  local effects, after = {}, {}
-  for _, e in ipairs(def.effects) do
-    effects[#effects + 1] = applyEffect(run, member, e, rng, after)
-  end
+  local effects, after = Skills.applyEffects(run, def.effects, rng, member)
   member.cd = member.cdMax
   return effects, after
 end

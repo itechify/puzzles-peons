@@ -80,6 +80,12 @@ ns.Enemies = {
     pattern = { "fireball", "hide_up" }, recruit = "fire_elemental", dropRate = 0.12,
     asset = "defias_evoker", icon = I .. "Spell_Fire_SealOfFire",
     flavor = "His bound fire spirit is looking for a better employer." },
+  -- The floor-4 elite (Revision 3): opens with a telegraphed 3-combo shield, so the rule VanCleef
+  -- enforces at 4 combos is met here first. `elite` = always spawned by its floor (see Dungeons).
+  defias_watchman = { name = "Defias Watchman", attr = "shadow", hp = 680, atk = 115, def = 10, cd = 2, elite = true,
+    pattern = { "smoke_bomb", "stab", "stab", "double_slash" }, recruit = "defias_bandit", dropRate = 0.2,
+    asset = "defias_watchman", icon = I .. "Ability_Stealth",
+    flavor = "Keeps watch over the Brotherhood's farms. Throws smoke first, asks questions never." },
   foe_reaper_4000 = { name = "Foe Reaper 4000", attr = "fire", hp = 5000, atk = 250, def = 30, cd = 1, boss = true,
     pattern = { "reaper_harvest", "overheat", "reaper_thresh", "reaper_harvest", "oil_slick" },
     asset = "foe_reaper_4000", icon = I .. "INV_Misc_Gear_03",
@@ -108,7 +114,8 @@ ns.Enemies = {
     flavor = "Escaped from a smuggler's crate. Very small. Very on fire." },
   rhahkzor = { name = "Rhahk'Zor", attr = "nature", hp = 2300, atk = 280, def = 40, cd = 1, boss = true,
     pattern = { "slash", "rhahkzor_smash", "ogre_guard" },
-    thresholds = { { below = 0.5, enrage = true } },
+    -- Revision 3: a 3-combo shield phase below 60% HP (VanCleef asks for 4).
+    thresholds = { { below = 0.6, action = "ogre_wall" }, { below = 0.5, enrage = true } },
     recruit = "rhahkzor",
     asset = "rhahkzor", icon = I .. "INV_Misc_MonsterHead_02", 
     flavor = "VanCleef pay big for you heads!" },

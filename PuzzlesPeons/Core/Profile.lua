@@ -21,7 +21,39 @@ function Profile.new()
     pity = {},   -- [creatureKey] = recruit drop misses since its last drop (see Combat.PITY_STEP)
     contract = nil, -- nil | { key = creatureKey, progress = n, need = 3|5 } (Revision 2)
     medals = {},    -- [dungeonKey] = { cleared = true, swift = true, restricted = true } (Revision 2)
+    bag = {},       -- [supplyKey] = count (Revision 3)
+    loadout = {},   -- up to LOADOUT_MAX supply keys brought on the next run (a preference, Revision 3)
+    lastSpend = nil, -- profile.nextRunId when gold was last spent (Game.nextGoal)
   }
+end
+
+Profile.LOADOUT_MAX = 2  -- supplies brought on a run
+Profile.BAG_MAX = 99     -- of each supply in the bag
+
+-- Cleans the bag: string keys, positive integer counts (capped at BAG_MAX). Unknown keys (a newer
+-- build's supply) are kept.
+function Profile.repairBag(bag)
+  if type(bag) ~= "table" then return {} end
+  for k, v in pairs(bag) do
+    local n = tonumber(v)
+    if type(k) ~= "string" or not n or n < 1 then
+      bag[k] = nil
+    else
+      bag[k] = math.min(Profile.BAG_MAX, math.floor(n))
+    end
+  end
+  return bag
+end
+
+-- Cleans the loadout: a list of at most LOADOUT_MAX string keys (holes and non-strings dropped).
+function Profile.repairLoadout(list)
+  local out = {}
+  if type(list) ~= "table" then return out end
+  for i = 1, Profile.LOADOUT_MAX + 4 do
+    local k = list[i]
+    if type(k) == "string" and #out < Profile.LOADOUT_MAX then out[#out + 1] = k end
+  end
+  return out
 end
 
 -- Cleans a contract: nil unless it is a table with a string key. A key this build does not know
@@ -113,6 +145,12 @@ function Profile.repair(p)
   p.pity = Profile.pityCopy(p)
   p.contract = Profile.repairContract(p.contract)
   p.medals = Profile.repairMedals(p.medals)
+  p.bag = Profile.repairBag(p.bag)
+  p.loadout = Profile.repairLoadout(p.loadout)
+  if p.lastSpend ~= nil then
+    local n = tonumber(p.lastSpend)
+    p.lastSpend = n and math.floor(n) or nil
+  end
   if type(p.tutorial) ~= "table" then p.tutorial = d.tutorial end
   for k, v in pairs(d.tutorial) do if type(p.tutorial[k]) ~= "boolean" then p.tutorial[k] = v end end
   -- An unknown starter key is kept (it still means "a starter was chosen").
