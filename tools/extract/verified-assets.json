@@ -572,6 +572,268 @@
       1874
     ],
     [
+      "shadowfangMoonwalker",
+      "Shadowfang Moonwalker",
+      3853,
+      729,
+      44,
+      126511,
+      "creature/worgen/worgen.m2",
+      [
+        "creature/worgen/wargenskinwhite.blp"
+      ],
+      0
+    ],
+    [
+      "shadowfangDarksoul",
+      "Shadowfang Darksoul",
+      3855,
+      657,
+      44,
+      126511,
+      "creature/worgen/worgen.m2",
+      [
+        "creature/worgen/wargenskinblack.blp"
+      ],
+      0
+    ],
+    [
+      "shadowfangWolfguard",
+      "Shadowfang Wolfguard",
+      3854,
+      203,
+      44,
+      126511,
+      "creature/worgen/worgen.m2",
+      [
+        "creature/worgen/wargenskinblack.blp"
+      ],
+      0
+    ],
+    [
+      "shadowfangRagetooth",
+      "Shadowfang Ragetooth",
+      3859,
+      736,
+      44,
+      126511,
+      "creature/worgen/worgen.m2",
+      [
+        "creature/worgen/wargenskinblack.blp"
+      ],
+      0
+    ],
+    [
+      "bleakWorg",
+      "Bleak Worg",
+      3861,
+      801,
+      43,
+      126487,
+      "creature/wolf/wolf.m2",
+      [
+        "creature/wolf/wolfskinarctic.blp",
+        "creature/wolf/wolfskinarcticalpha.blp"
+      ],
+      0
+    ],
+    [
+      "slaveringWorg",
+      "Slavering Worg",
+      3862,
+      11421,
+      73,
+      123388,
+      "creature/direwolf/direwolf.m2",
+      [
+        "creature/direwolf/direwolfskindarkblack.blp",
+        "creature/direwolf/direwolfskindarkblackalpha.blp"
+      ],
+      0
+    ],
+    [
+      "lupineHorror",
+      "Lupine Horror",
+      3863,
+      2446,
+      171,
+      126488,
+      "creature/wolf/wolf_ghost.m2",
+      [
+        "creature/wolf/wolfskin_ghost.blp"
+      ],
+      0
+    ],
+    [
+      "rethilgore",
+      "Rethilgore",
+      3914,
+      524,
+      44,
+      126511,
+      "creature/worgen/worgen.m2",
+      [
+        "creature/worgen/wargenskinbrown.blp"
+      ],
+      0
+    ],
+    [
+      "razorclawTheButcher",
+      "Razorclaw the Butcher",
+      3886,
+      524,
+      44,
+      126511,
+      "creature/worgen/worgen.m2",
+      [
+        "creature/worgen/wargenskinbrown.blp"
+      ],
+      0
+    ],
+    [
+      "baronSilverlaine",
+      "Baron Silverlaine",
+      3887,
+      3222,
+      7661,
+      1011653,
+      "character/human/male/humanmale_hd.m2",
+      [],
+      1470
+    ],
+    [
+      "commanderSpringvale",
+      "Commander Springvale",
+      4278,
+      3223,
+      7661,
+      1011653,
+      "character/human/male/humanmale_hd.m2",
+      [],
+      1471
+    ],
+    [
+      "odoTheBlindwatcher",
+      "Odo the Blindwatcher",
+      4279,
+      522,
+      44,
+      126511,
+      "creature/worgen/worgen.m2",
+      [
+        "creature/worgen/wargenskinblack.blp"
+      ],
+      0
+    ],
+    [
+      "wolfMasterNandos",
+      "Wolf Master Nandos",
+      3927,
+      11179,
+      44,
+      126511,
+      "creature/worgen/worgen.m2",
+      [
+        "creature/worgen/wargenskinbrown.blp"
+      ],
+      0
+    ],
+    [
+      "fenrusTheDevourer",
+      "Fenrus the Devourer",
+      4274,
+      2352,
+      73,
+      123388,
+      "creature/direwolf/direwolf.m2",
+      [
+        "creature/direwolf/direwolfskindarkblack.blp",
+        "creature/direwolf/direwolfskindarkblackalpha.blp"
+      ],
+      0
+    ],
+    [
+      "archmageArugal",
+      "Archmage Arugal",
+      4275,
+      2353,
+      7661,
+      1011653,
+      "character/human/male/humanmale_hd.m2",
+      [],
+      879
+    ],
+    [
+      "arugalVoidwalker",
+      "Arugal's Voidwalker",
+      4627,
+      1131,
+      162,
+      126369,
+      "creature/voidwalker/voidwalker.m2",
+      [
+        "creature/voidwalker/voidwalkerskin.blp"
+      ],
+      0
+    ],
+    [
+      "hauntedServitor",
+      "Haunted Servitor",
+      3875,
+      3229,
+      7661,
+      1011653,
+      "character/human/male/humanmale_hd.m2",
+      [],
+      1477
+    ],
+    [
+      "wailingGuardsman",
+      "Wailing Guardsman",
+      3877,
+      3226,
+      7661,
+      1011653,
+      "character/human/male/humanmale_hd.m2",
+      [],
+      1474
+    ],
+    [
+      "tormentedOfficer",
+      "Tormented Officer",
+      3873,
+      3225,
+      7661,
+      1011653,
+      "character/human/male/humanmale_hd.m2",
+      [],
+      1473
+    ],
+    [
+      "deathswornCaptain",
+      "Deathsworn Captain",
+      3872,
+      3224,
+      7661,
+      1011653,
+      "character/human/male/humanmale_hd.m2",
+      [],
+      1472
+    ],
+    [
+      "tormentedSpirit",
+      "Tormented Spirit",
+      1533,
+      9534,
+      144,
+      123014,
+      "creature/banshee/banshee.m2",
+      [
+        "creature/banshee/bansheeskin.blp"
+      ],
+      0
+    ],
+    [
       "earthElemental",
       "archetype (path/skin only)",
       null,
@@ -2344,6 +2606,192 @@
       ],
       "subsequenceCount": 369
     },
+    "creature/worgen/worgen.m2": {
+      "fdid": 126511,
+      "ids": [
+        0,
+        1,
+        4,
+        5,
+        9,
+        10,
+        13,
+        14,
+        15,
+        16,
+        17,
+        18,
+        19,
+        20,
+        21,
+        22,
+        23,
+        26,
+        27,
+        28,
+        29,
+        30,
+        32,
+        37,
+        38,
+        39,
+        40,
+        41,
+        42,
+        46,
+        48,
+        49,
+        50,
+        51,
+        52,
+        53,
+        54,
+        57,
+        58,
+        59,
+        60,
+        61,
+        62,
+        66,
+        67,
+        70,
+        75,
+        84,
+        87,
+        89,
+        90,
+        91,
+        96,
+        97,
+        98,
+        99,
+        100,
+        101,
+        105,
+        106,
+        107,
+        108,
+        109,
+        110,
+        113,
+        114,
+        115,
+        116,
+        123,
+        124,
+        125,
+        126,
+        128,
+        129,
+        130,
+        131,
+        132,
+        137,
+        140,
+        141,
+        142,
+        143,
+        181,
+        187,
+        199
+      ],
+      "subsequenceCount": 92
+    },
+    "creature/wolf/wolf_ghost.m2": {
+      "fdid": 126488,
+      "ids": [
+        0,
+        1,
+        4,
+        5,
+        9,
+        10,
+        11,
+        12,
+        13,
+        16,
+        37,
+        38,
+        39,
+        40,
+        41,
+        42,
+        43,
+        44,
+        45,
+        50,
+        62,
+        63,
+        69,
+        75,
+        96,
+        97,
+        98,
+        99,
+        100,
+        101,
+        114,
+        115,
+        116,
+        118,
+        123,
+        128,
+        130,
+        131,
+        132
+      ],
+      "subsequenceCount": 43
+    },
+    "creature/voidwalker/voidwalker.m2": {
+      "fdid": 126369,
+      "ids": [
+        0,
+        1,
+        4,
+        5,
+        9,
+        10,
+        16,
+        32,
+        41,
+        42,
+        43,
+        44,
+        45,
+        51,
+        53,
+        54,
+        124,
+        125,
+        131,
+        132,
+        135,
+        193
+      ],
+      "subsequenceCount": 25
+    },
+    "creature/banshee/banshee.m2": {
+      "fdid": 123014,
+      "ids": [
+        0,
+        1,
+        4,
+        5,
+        9,
+        10,
+        14,
+        16,
+        17,
+        19,
+        51,
+        52,
+        53,
+        54,
+        124,
+        125
+      ],
+      "subsequenceCount": 18
+    },
     "creature/elementalearth/elementalearth.m2": {
       "fdid": 123747,
       "ids": [
@@ -2485,28 +2933,6 @@
       ],
       "subsequenceCount": 19
     },
-    "creature/banshee/banshee.m2": {
-      "fdid": 123014,
-      "ids": [
-        0,
-        1,
-        4,
-        5,
-        9,
-        10,
-        14,
-        16,
-        17,
-        19,
-        51,
-        52,
-        53,
-        54,
-        124,
-        125
-      ],
-      "subsequenceCount": 18
-    },
     "creature/imp/imp.m2": {
       "fdid": 124622,
       "ids": [
@@ -2532,34 +2958,6 @@
         131,
         132,
         213
-      ],
-      "subsequenceCount": 25
-    },
-    "creature/voidwalker/voidwalker.m2": {
-      "fdid": 126369,
-      "ids": [
-        0,
-        1,
-        4,
-        5,
-        9,
-        10,
-        16,
-        32,
-        41,
-        42,
-        43,
-        44,
-        45,
-        51,
-        53,
-        54,
-        124,
-        125,
-        131,
-        132,
-        135,
-        193
       ],
       "subsequenceCount": 25
     },
@@ -2824,6 +3222,26 @@
       "bytes": 6660,
       "sha256": "69e2d0fd817bc222249c530a4ba805c0ce68a41fa185bbe64358a20909f1f0ae"
     },
+    "528692": {
+      "path": "interface/icons/ability_worgen_darkflight.blp",
+      "bytes": 6660,
+      "sha256": "6114204b4b6dbdf625f1360a1299bfd01cfd5d422d9e8da50f177bafb0a6d0ed"
+    },
+    "236548": {
+      "path": "interface/icons/achievement_halloween_ghost_01.blp",
+      "bytes": 6660,
+      "sha256": "668dec0832e554a73b62ccf954bb1cdc70f68132b5770ff8c2c32c4f18ea9cf2"
+    },
+    "254646": {
+      "path": "interface/icons/achievement_boss_archmagearugal.blp",
+      "bytes": 6660,
+      "sha256": "57f39cf99b73774dc7ed817c1a6bffe6d467b359826d1072bbc3715e24147b22"
+    },
+    "236253": {
+      "path": "interface/icons/ability_paladin_hammeroftherighteous.blp",
+      "bytes": 6660,
+      "sha256": "f4a4bd4110fef8c7b3824d7881dbe381b62c589bba8d81ff1db38d3729c8355a"
+    },
     "131072": {
       "path": "interface/dialogframe/ui-dialogbox-border.blp",
       "bytes": 12132,
@@ -2984,6 +3402,26 @@
       "bytes": 31739842,
       "sha256": "cfacfae74ed23ab1dbde16c70b13668f15b7a29442f30d32a9b4b123ab9f7274"
     },
+    "126511": {
+      "path": "creature/worgen/worgen.m2",
+      "bytes": 799684,
+      "sha256": "a5803f0dad28729a92a558bb2a5bf27a7caf8a42f3c0b3c33c46aacef89b1eb4"
+    },
+    "126488": {
+      "path": "creature/wolf/wolf_ghost.m2",
+      "bytes": 520052,
+      "sha256": "81a47d07f6b5713200d042e0dde1fa2c50eeaf607893f73cff18b19ecff15928"
+    },
+    "126369": {
+      "path": "creature/voidwalker/voidwalker.m2",
+      "bytes": 608098,
+      "sha256": "e8f0a71147963e3856dab00625f2e43832c4762787a89116a9cd2371f8cd1bb9"
+    },
+    "123014": {
+      "path": "creature/banshee/banshee.m2",
+      "bytes": 457432,
+      "sha256": "7db5fbe6af2ca7363379107861c6908de95dd5b663c2b3ac779bdba8c0139cec"
+    },
     "123747": {
       "path": "creature/elementalearth/elementalearth.m2",
       "bytes": 515850,
@@ -3009,20 +3447,10 @@
       "bytes": 356152,
       "sha256": "553737be47f48437fec791d760e98382d67c072fadb572d2c3d65054446e3f44"
     },
-    "123014": {
-      "path": "creature/banshee/banshee.m2",
-      "bytes": 457432,
-      "sha256": "7db5fbe6af2ca7363379107861c6908de95dd5b663c2b3ac779bdba8c0139cec"
-    },
     "124622": {
       "path": "creature/imp/imp.m2",
       "bytes": 336026,
       "sha256": "c93ca5f02d1cabb808502ab51b75c052d3b94d3dacda54a82e9113b1d8700e28"
-    },
-    "126369": {
-      "path": "creature/voidwalker/voidwalker.m2",
-      "bytes": 608098,
-      "sha256": "e8f0a71147963e3856dab00625f2e43832c4762787a89116a9cd2371f8cd1bb9"
     },
     "126081": {
       "path": "creature/succubus/succubus.m2",
@@ -3694,7 +4122,11 @@
     "curse": "interface\\icons\\spell_shadow_curseofmannoroth",
     "poison": "interface\\icons\\spell_nature_corrosivebreath",
     "shieldWall": "interface\\icons\\ability_warrior_shieldwall",
-    "battleShout": "interface\\icons\\ability_warrior_battleshout"
+    "battleShout": "interface\\icons\\ability_warrior_battleshout",
+    "worgen": "interface\\icons\\ability_worgen_darkflight",
+    "ghost": "interface\\icons\\achievement_halloween_ghost_01",
+    "arugal": "interface\\icons\\achievement_boss_archmagearugal",
+    "paladin": "interface\\icons\\ability_paladin_hammeroftherighteous"
   },
   "textures": {
     "dialogBorder": "interface\\dialogframe\\ui-dialogbox-border",

@@ -176,6 +176,28 @@ ns.Creatures = {
     active = "cutthroat", leader = "brotherhood_rises",
     asset = "edwin_vancleef", icon = I .. "INV_Misc_Bandana_03",
     flavor = "Stonemason, guild master, rebel. Still sends Stormwind the bill." },
+
+  ---------------------------------------------------------------- Shadowfang Keep (Revision 5)
+  shadowfang_moonwalker = { name = "Shadowfang Moonwalker", family = "worgen", attr = "shadow", sub = "nature", rarity = 2,
+    hp = { 150, 450 }, atk = { 64, 192 }, rcv = { 10, 30 },
+    active = "moonlit_prowl", leader = "moonlit_hunt",
+    asset = "shadowfang_moonwalker", icon = I .. "Ability_Worgen_DarkFlight",
+    flavor = "Prowls the walls of the Keep every night. Arugal insists every night has a moon." },
+  shadowfang_darksoul = { name = "Shadowfang Darksoul", family = "worgen", attr = "shadow", sub = "holy", rarity = 2,
+    hp = { 140, 420 }, atk = { 50, 150 }, rcv = { 24, 72 },
+    active = "dark_mending", leader = "twilight_pact",
+    asset = "shadowfang_darksoul", icon = I .. "Spell_Shadow_ShadowMend",
+    flavor = "Stitches wounds shut with shadow. The patients have learned not to ask how." },
+  tormented_spirit = { name = "Tormented Spirit", family = "undead", attr = "frost", sub = "shadow", rarity = 2,
+    hp = { 150, 450 }, atk = { 52, 156 }, rcv = { 16, 48 },
+    active = "spectral_wail", leader = "chill_of_the_grave",
+    asset = "tormented_spirit", icon = I .. "Achievement_Halloween_Ghost_01",
+    flavor = "A Silverpine ghost with unfinished business. Your business will do." },
+  wolf_master_nandos = { name = "Wolf Master Nandos", family = "worgen", attr = "nature", sub = "shadow", rarity = 3,
+    hp = { 240, 720 }, atk = { 86, 260 }, rcv = { 12, 36 },
+    active = "call_of_the_pack", leader = "master_of_the_pack",
+    asset = "wolf_master_nandos", icon = I .. "Ability_Mount_BlackDireWolf",
+    flavor = "Arugal's kennel master. He trains the worgen, and the worgen let him think so." },
 }
 
 -- The three starter squads, leader first.

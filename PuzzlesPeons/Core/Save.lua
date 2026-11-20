@@ -6,7 +6,7 @@ local ADDON, ns = ...
 local Save = {}
 ns.Save = Save
 
-Save.CURRENT = 5
+Save.CURRENT = 6
 
 Save.DEFAULT_SETTINGS = {
   sound = true,
@@ -113,6 +113,27 @@ Save.MIGRATIONS = {
     -- open. A run in progress was started by a build without Heroic, so it stays a normal run (stray
     -- heroic fields are dropped) and finishes with normal rewards.
     if type(db.run) == "table" then db.run.heroic, db.run.modifier = nil, nil end
+  end,
+
+  [6] = function(db)
+    -- v5 -> v6 (Revision 5): a fourth dungeon, Shadowfang Keep, opened by a Deadmines victory. A profile
+    -- that has already cleared a dungeon gets the dungeon that clear now unlocks, so a save that beat the
+    -- Deadmines before this build finds Shadowfang open; one that has not still has to. Nothing else is
+    -- granted (no gold, medal or rewards.unlocked notice). A run in progress needs nothing: it keeps its
+    -- spawned enemies, and the new enemy actions and statuses only appear in Shadowfang.
+    local p = db.profile
+    if type(p) ~= "table" or type(p.dungeons) ~= "table" then return end
+    for _, key in ipairs(ns.DungeonOrder or {}) do
+      local prog, d = p.dungeons[key], ns.Dungeons and ns.Dungeons[key]
+      if type(prog) == "table" and d and d.unlock and (tonumber(prog.clears) or 0) >= 1 then
+        local nxt = p.dungeons[d.unlock]
+        if type(nxt) ~= "table" then
+          nxt = { clears = 0 }
+          p.dungeons[d.unlock] = nxt
+        end
+        nxt.unlocked = true
+      end
+    end
   end,
 }
 

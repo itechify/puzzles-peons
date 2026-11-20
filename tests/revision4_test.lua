@@ -77,13 +77,16 @@ end
 ------------------------------------------------------------------------ content and unlock
 
 T.test("content: every dungeon has a Heroic version with the DESIGN numbers and a modifier", function()
-  local keys = { elwynn = "blightSkyfall", westfall = "scorched", deadmines = "fog" }
+  local keys = { elwynn = "blightSkyfall", westfall = "scorched", deadmines = "fog", shadowfang = "bloodmoon" }
   for _, d in ipairs(ns.DungeonOrder) do
     local h = ns.Dungeons[d].heroic
     T.ok(type(h) == "table", d)
-    -- tuned per dungeon (tools/sim/sim.lua ... heroic), never softer than DESIGN's x1.6 / x1.35
-    T.ok(h.hpMult >= 1.6, d .. " hpMult")
-    T.ok(h.atkMult >= 1.35, d .. " atkMult")
+    -- tuned per dungeon (tools/sim/sim.lua ... heroic), never softer than DESIGN's x1.6 / x1.35. Shadowfang
+    -- (Revision 5) tunes its normal mode against evolved leaders, so its Heroic only adds x1.25 / x1.15.
+    local minHp, minAtk = 1.6, 1.35
+    if d == "shadowfang" then minHp, minAtk = 1.2, 1.1 end
+    T.ok(h.hpMult >= minHp, d .. " hpMult")
+    T.ok(h.atkMult >= minAtk, d .. " atkMult")
     T.eq(h.rewardMult, 1.5, d)
     T.ok(h.recommended > ns.Dungeons[d].recommended, d .. " recommended level")
     T.eq(h.contractGain, 2, d)
@@ -544,7 +547,7 @@ T.test("v4 -> v5: a v4 save mid-run is unchanged, finishes as a normal run, and 
   local saved = Util.deepCopy(db)
   local m = Game.init(Util.deepCopy(saved))
   T.eq(m.version, Save.CURRENT)
-  T.eq(Save.CURRENT, 5)
+  T.ok(Save.CURRENT >= 5, "v5 or later (Revision 5 adds v6)")
   T.eq(m.profile, saved.profile, "the profile gains nothing until a Heroic win")
   T.eq(m.run, saved.run, "the run is untouched")
   while m.run do winFloor(m) end

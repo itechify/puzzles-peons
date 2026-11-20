@@ -89,6 +89,27 @@ Each row is independently checked in CDI/CMD/root. “NPC” is the public Class
 | `blackDrake` / Black Drake | 7044 | 6374 | 571 → 123636 | `creature/drake/drake.m2`; drakeskinblack1.blp, drakeskinblack2.blp, drakeskinblack3.blp. |
 | `orcPeon` / Peon | 14901 | 10038 | 6838 → 917116 | `character/orc/male/orcmale_hd.m2`; character customization / embedded textures. **HD**. ExtendedDisplayInfo 6957. |
 | `footman` / Hillsbrad Footman | 2268 | 4125 | 7661 → 1011653 | `character/human/male/humanmale_hd.m2`; character customization / embedded textures. **HD**. ExtendedDisplayInfo 1874. |
+| `shadowfangMoonwalker` / Shadowfang Moonwalker | 3853 | 729 | 44 → 126511 | `creature/worgen/worgen.m2`; wargenskinwhite.blp. |
+| `shadowfangDarksoul` / Shadowfang Darksoul | 3855 | 657 | 44 → 126511 | `creature/worgen/worgen.m2`; wargenskinblack.blp. |
+| `shadowfangWolfguard` / Shadowfang Wolfguard | 3854 | 203 | 44 → 126511 | `creature/worgen/worgen.m2`; wargenskinblack.blp. |
+| `shadowfangRagetooth` / Shadowfang Ragetooth | 3859 | 736 | 44 → 126511 | `creature/worgen/worgen.m2`; wargenskinblack.blp. |
+| `bleakWorg` / Bleak Worg | 3861 | 801 | 43 → 126487 | `creature/wolf/wolf.m2`; wolfskinarctic.blp, wolfskinarcticalpha.blp. |
+| `slaveringWorg` / Slavering Worg | 3862 | 11421 | 73 → 123388 | `creature/direwolf/direwolf.m2`; direwolfskindarkblack.blp, direwolfskindarkblackalpha.blp. |
+| `lupineHorror` / Lupine Horror | 3863 | 2446 | 171 → 126488 | `creature/wolf/wolf_ghost.m2`; wolfskin_ghost.blp. |
+| `rethilgore` / Rethilgore | 3914 | 524 | 44 → 126511 | `creature/worgen/worgen.m2`; wargenskinbrown.blp. Rethilgore and Razorclaw share this display; not a unique boss mesh. |
+| `razorclawTheButcher` / Razorclaw the Butcher | 3886 | 524 | 44 → 126511 | `creature/worgen/worgen.m2`; wargenskinbrown.blp. Rethilgore and Razorclaw share this display; not a unique boss mesh. |
+| `baronSilverlaine` / Baron Silverlaine | 3887 | 3222 | 7661 → 1011653 | `character/human/male/humanmale_hd.m2`; character customization / embedded textures. **HD**. ExtendedDisplayInfo 1470. Ghost look is a server aura in game; the bare display may render as a plain human. |
+| `commanderSpringvale` / Commander Springvale | 4278 | 3223 | 7661 → 1011653 | `character/human/male/humanmale_hd.m2`; character customization / embedded textures. **HD**. ExtendedDisplayInfo 1471. |
+| `odoTheBlindwatcher` / Odo the Blindwatcher | 4279 | 522 | 44 → 126511 | `creature/worgen/worgen.m2`; wargenskinblack.blp. |
+| `wolfMasterNandos` / Wolf Master Nandos | 3927 | 11179 | 44 → 126511 | `creature/worgen/worgen.m2`; wargenskinbrown.blp. |
+| `fenrusTheDevourer` / Fenrus the Devourer | 4274 | 2352 | 73 → 123388 | `creature/direwolf/direwolf.m2`; direwolfskindarkblack.blp, direwolfskindarkblackalpha.blp. |
+| `archmageArugal` / Archmage Arugal | 4275 | 2353 | 7661 → 1011653 | `character/human/male/humanmale_hd.m2`; character customization / embedded textures. **HD**. ExtendedDisplayInfo 879. |
+| `arugalVoidwalker` / Arugal's Voidwalker | 4627 | 1131 | 162 → 126369 | `creature/voidwalker/voidwalker.m2`; voidwalkerskin.blp. |
+| `hauntedServitor` / Haunted Servitor | 3875 | 3229 | 7661 → 1011653 | `character/human/male/humanmale_hd.m2`; character customization / embedded textures. **HD**. ExtendedDisplayInfo 1477. Ghost look is a server aura in game; the bare display may render as a plain human. |
+| `wailingGuardsman` / Wailing Guardsman | 3877 | 3226 | 7661 → 1011653 | `character/human/male/humanmale_hd.m2`; character customization / embedded textures. **HD**. ExtendedDisplayInfo 1474. Ghost look is a server aura in game; the bare display may render as a plain human. |
+| `tormentedOfficer` / Tormented Officer | 3873 | 3225 | 7661 → 1011653 | `character/human/male/humanmale_hd.m2`; character customization / embedded textures. **HD**. ExtendedDisplayInfo 1473. Ghost look is a server aura in game; the bare display may render as a plain human. |
+| `deathswornCaptain` / Deathsworn Captain | 3872 | 3224 | 7661 → 1011653 | `character/human/male/humanmale_hd.m2`; character customization / embedded textures. **HD**. ExtendedDisplayInfo 1472. Ghost look is a server aura in game; the bare display may render as a plain human. |
+| `tormentedSpirit` / Tormented Spirit | 1533 | 9534 | 144 → 123014 | `creature/banshee/banshee.m2`; bansheeskin.blp. A Silverpine Forest ghost, not a Keep NPC; chosen because the banshee mesh reads as a ghost by itself. |
 | `earthElemental` / archetype (path/skin only) | — | 69 | 69 → 123747 | `creature/elementalearth/elementalearth.m2`; rockelementalskinbrown.blp. |
 | `airElemental` / archetype (path/skin only) | — | 5187 | 591 → 122877 | `creature/airelemental/airelemental.m2`; airelementalskin.blp. |
 | `skeleton` / archetype (path/skin only) | — | 158 | 70 → 125942 | `creature/skeleton/skeleton.m2`; skeletonskin.blp. |
@@ -102,6 +123,8 @@ Each row is independently checked in CDI/CMD/root. “NPC” is the public Class
 | `gnome` / archetype (path/skin only) | — | 352 | 131 → 124198 | `creature/gnome/gnome.m2`; gnomeskin.blp. |
 
 No verified NPC named “Defias Captain” was found in the reference; use the verified Watchman/Pirate archetypes or Captain Greenskin as appropriate, without relabeling them as a distinct NPC.
+
+Shadowfang Keep (Revision 5): every NPC requested for the dungeon resolves in this build. The names "Shadowfang Darkweaver" and "Shadowfang Ragefang" are not in the reference; the real Keep worgen are Moonwalker, Darksoul, Wolfguard, Ragetooth, Whitescalp, Glutton and Bloodhowler, so `shadowfangDarksoul` and `shadowfangRagetooth` are used. The ghosts in the Keep (Silverlaine, Haunted Servitor, Wailing Guardsman, Tormented Officer, Deathsworn Captain) are HD human characters whose ghostly look in the live game comes from a server-side aura, so the bare display may show an ordinary human: confirm in the client before relying on it. The voidwalker add uses the voidwalker mesh at display scale 0.6.
 
 ## Per-model animations
 
@@ -138,7 +161,7 @@ Notably, the classic whelp declares no `Dead` 6 or dedicated `Fly` 135; it anima
 
 ## Sounds, icons and UI art
 
-Catalog totals: **56 creatures, 32 animation constants, 92 sound files, 15 sound kits, 44 icon keys, 10 texture keys**. Shared paths export once; the export manifest is `_scratch/extract/art-export.json`.
+Catalog totals: **77 creatures, 32 animation constants, 92 sound files, 15 sound kits, 48 icon keys, 10 texture keys**. Shared paths export once; the export manifest is `_scratch/extract/art-export.json`.
 
 Creature audio keys cover aggro/attack/wound/death for murloc, kobold, gnoll, wolf, bear, boar, harvest golem, ogre, air/earth/fire/water elementals, skeleton, ghoul, zombie, voidwalker, whelp and dragon. Imp samples use the modern **demonfelimp** voice set, not a verified classic imp linkage. Human male attack/wound/death use character combat sounds. VanCleef has verified aggro and slay lines. Hogger has no separately named sound found; use gnoll audio as a deliberate substitute, not a claim of unique Hogger voice.
 

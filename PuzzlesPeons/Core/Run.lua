@@ -134,6 +134,7 @@ function Run.floorEnemies(run, rng, firstClear)
   local out = {}
   for k, key in ipairs(keys) do
     out[k] = Run.makeEnemy(key, scales[k] * hpMult, firstClear, scales[k] * atkMult, h and h.bossDrop or nil)
+    ns.Combat.applyBloodmoon(run, out[k]) -- Heroic "bloodmoon" (Revision 5); a no-op otherwise
   end
   return out
 end

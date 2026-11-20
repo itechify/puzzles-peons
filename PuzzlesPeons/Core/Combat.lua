@@ -53,6 +53,19 @@ function Combat.countdown(run, cd)
   return cd
 end
 
+-- "bloodmoon" (Revision 5, Shadowfang Heroic): every enemy enrages (Combat.ENRAGE_MULT) the first time
+-- it drops below `below` (default 0.5) of its max HP. Run.floorEnemies calls this at spawn; an enemy
+-- that already enrages from a threshold keeps its own. No RNG.
+function Combat.applyBloodmoon(run, e)
+  local on, m = Combat.hasModifier(run, "bloodmoon")
+  if not on or type(e) ~= "table" then return end
+  e.thresholds = e.thresholds or {}
+  for _, th in ipairs(e.thresholds) do
+    if th.enrage then return end
+  end
+  e.thresholds[#e.thresholds + 1] = { below = tonumber(m.below) or 0.5, enrage = true }
+end
+
 ------------------------------------------------------------------------ formulas
 
 function Combat.summarize(combos)
@@ -140,8 +153,18 @@ function Combat.planHeal(run, summary)
   if not list then return 0, false end
   local f = 0
   for _, n in ipairs(list) do f = f + Combat.orbFactor(n) end
-  local amount = floor(run.rcv * f * Combat.comboMult(summary.total) * ns.Skills.healMult(ns.Skills.leaderDefs(run)))
+  local amount = floor(run.rcv * f * Combat.comboMult(summary.total) * ns.Skills.healMult(ns.Skills.leaderDefs(run))
+    * Combat.healOrbMult(run))
   return amount, (summary.orbs.heal or 0) >= 4
+end
+
+-- Veil of Shadow (Revision 5): Heal-orb healing is multiplied by run.status.veil.mult while it lasts.
+-- Only Heal-orb matches: actives, supplies and leader text keep their own numbers, so every heal the
+-- UI previews ("Heal 440 HP") stays true under the veil.
+function Combat.healOrbMult(run)
+  local v = type(run) == "table" and type(run.status) == "table" and run.status.veil or nil
+  if type(v) == "table" and tonumber(v.mult) then return v.mult end
+  return 1
 end
 
 ------------------------------------------------------------------------ targets
@@ -152,12 +175,19 @@ function Combat.alive(run)
   return n
 end
 
--- The selected target if it is alive, else the leftmost living enemy.
+-- Can the team hit this enemy? Living and not phased out (Revision 5, Shadow Port: status.phased).
+function Combat.targetable(e)
+  if type(e) ~= "table" or e.dead then return false end
+  return not (type(e.status) == "table" and e.status.phased)
+end
+
+-- The selected target if it can be hit, else the leftmost enemy that can. nil when every living
+-- enemy is phased (or none is alive): that turn's attacks and strikes hit nothing.
 function Combat.currentTarget(run)
   local t = run.target
-  if t and run.enemies[t] and not run.enemies[t].dead then return t end
+  if t and Combat.targetable(run.enemies[t]) then return t end
   for i, e in ipairs(run.enemies) do
-    if not e.dead then return i end
+    if Combat.targetable(e) then return i end
   end
   return nil
 end
@@ -261,7 +291,7 @@ function Combat.applyAttacks(run, summary, rng, events)
     local targets, killed = {}, {}
     if a.mass then
       for i, e in ipairs(run.enemies) do
-        if not e.dead then
+        if Combat.targetable(e) then
           local t = Combat.hitEnemy(run, i, a.raw, a.attr, summary)
           targets[#targets + 1] = t
           if t.killed then killed[#killed + 1] = i end
@@ -269,13 +299,18 @@ function Combat.applyAttacks(run, summary, rng, events)
       end
     else
       local i = Combat.currentTarget(run)
-      local t = Combat.hitEnemy(run, i, a.raw, a.attr, summary)
-      targets[1] = t
-      if t.killed then killed[1] = i end
+      if i then
+        local t = Combat.hitEnemy(run, i, a.raw, a.attr, summary)
+        targets[1] = t
+        if t.killed then killed[1] = i end
+      end
     end
-    events[#events + 1] = { type = "attack", slot = a.slot, attr = a.attr, raw = floor(a.raw),
-      targets = targets, mass = a.mass, sub = a.sub, breakdown = a.breakdown,
-      leaderFired = a.breakdown and a.breakdown.fired or nil }
+    -- Nothing to hit (every living enemy is phased): no attack event for this attack.
+    if #targets > 0 then
+      events[#events + 1] = { type = "attack", slot = a.slot, attr = a.attr, raw = floor(a.raw),
+        targets = targets, mass = a.mass, sub = a.sub, breakdown = a.breakdown,
+        leaderFired = a.breakdown and a.breakdown.fired or nil }
+    end
     for _, i in ipairs(killed) do Combat.defeatEnemy(run, i, rng, events) end
   end
 end
@@ -321,6 +356,7 @@ function Combat.tickStatuses(run, events)
   end
   tickTurns(st, "haste", "haste", events)
   tickTurns(st, "moveBonus", "moveBonus", events)
+  tickTurns(st, "veil", "veil", events)
   if st.buffs then
     local keep = {}
     for _, b in ipairs(st.buffs) do
@@ -348,6 +384,7 @@ function Combat.tickStatuses(run, events)
       tickTurns(e.status, "shield", "enemyShield", events, { enemy = i })
       tickTurns(e.status, "absorb", "absorb", events, { enemy = i })
       tickTurns(e.status, "comboShield", "comboShield", events, { enemy = i })
+      tickTurns(e.status, "phased", "phased", events, { enemy = i })
     end
   end
 end
@@ -397,6 +434,14 @@ function Combat.makeIntent(run, e, rng)
   elseif a == "heal" then
     intent.pct = spec.pct
     intent.amount = floor(e.maxHp * spec.pct)
+  elseif a == "convert" then
+    -- Revision 5 (curses): every orb of `from` becomes `to` when it lands. No count in the preview: the
+    -- board changes before then, so the UI says "all".
+    intent.from, intent.to = spec.from, spec.to
+  elseif a == "phase" then
+    intent.turns = spec.turns
+  elseif a == "veil" then
+    intent.mult, intent.turns = spec.mult, spec.turns
   end
   return intent, spec
 end
@@ -469,6 +514,18 @@ function Combat.enemyAct(run, i, rng, events, preemptive)
     e.hp = math.min(e.maxHp, e.hp + it.amount)
     ev.amount = e.hp - before
     ev.enemyHp = e.hp
+  elseif a == "convert" then
+    -- Revision 5: no RNG; every `from` orb on the board becomes `to`.
+    ev.changed = ns.Board.convert(run.board, it.from, it.to)
+    ev.from, ev.to = it.from, it.to
+  elseif a == "phase" then
+    -- Revision 5 (Shadow Port): the team cannot hit this enemy until the status ticks out (step 4 of
+    -- a later turn), so turns = 1 covers exactly the next move. It still counts down and acts.
+    e.status.phased = { turns = it.turns }
+    ev.status = { phased = { turns = it.turns } }
+  elseif a == "veil" then
+    run.status.veil = { mult = it.mult, turns = it.turns }
+    ev.status = { veil = { mult = it.mult, turns = it.turns } }
   end
   ev.hp = run.hp
   events[#events + 1] = ev

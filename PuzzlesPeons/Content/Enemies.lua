@@ -133,6 +133,63 @@ ns.Enemies = {
     recruit = "edwin_vancleef",
     asset = "edwin_vancleef", icon = I .. "INV_Misc_Bandana_03",
     flavor = "None may challenge the Brotherhood!" },
+
+  ---------------------------------------------------------------- Shadowfang Keep (Revision 5)
+  -- The curse theme: Curse of the Worgen turns every Heal orb on the board to Shadow (action "convert"),
+  -- Baron Silverlaine's Veil of Shadow halves Heal-orb healing (action "veil"), and Archmage Arugal's
+  -- Shadow Port takes him out of reach for one move while his voidwalkers keep fighting (action "phase").
+  shadowfang_moonwalker = { name = "Shadowfang Moonwalker", attr = "shadow", hp = 3450, atk = 535, def = 20, cd = 2,
+    pattern = { "claw", "bite", "maul" }, recruit = "shadowfang_moonwalker", dropRate = 0.15,
+    asset = "shadowfang_moonwalker", icon = I .. "Ability_Worgen_DarkFlight",
+    flavor = "Once a Gilnean guard. Now a very loyal, very hairy one." },
+  shadowfang_darksoul = { name = "Shadowfang Darksoul", attr = "shadow", hp = 3040, atk = 495, def = 15, cd = 2,
+    pattern = { "shadow_bolt", "curse_of_the_worgen", "shadow_bolt" }, recruit = "shadowfang_darksoul", dropRate = 0.12,
+    asset = "shadowfang_darksoul", icon = I .. "Spell_Shadow_ShadowMend",
+    flavor = "Learned his healing from Arugal. It works, mostly in the wrong direction." },
+  tormented_spirit = { name = "Tormented Spirit", attr = "frost", hp = 2900, atk = 475, def = 10, cd = 2,
+    pattern = { "chill_touch", "spirit_wail" }, recruit = "tormented_spirit", dropRate = 0.15,
+    asset = "tormented_spirit", icon = I .. "Achievement_Halloween_Ghost_01",
+    flavor = "Wanders the halls asking for someone it lost. It will settle for you." },
+  bleak_worg = { name = "Bleak Worg", attr = "nature", hp = 3170, atk = 550, def = 15, cd = 2,
+    pattern = { "bite", "bite", "maul" },
+    asset = "bleak_worg", icon = I .. "Ability_Mount_WhiteDireWolf",
+    flavor = "The kennels are full of them. Nandos calls them his good boys." },
+  haunted_servitor = { name = "Haunted Servitor", attr = "frost", hp = 3590, atk = 475, def = 20, cd = 2,
+    pattern = { "haunting", "chill_touch", "chill_touch" },
+    asset = "haunted_servitor", icon = I .. "Ability_Warlock_Haunt",
+    flavor = "Still serving dinner in the great hall. Nobody has eaten in years." },
+  -- The floor-2 elite: its first intent is the curse, telegraphed for two moves, so the team meets it
+  -- with time to spend its Heal orbs first.
+  rethilgore = { name = "Rethilgore", attr = "nature", hp = 4690, atk = 495, def = 20, cd = 2, elite = true,
+    pattern = { "curse_of_the_worgen", "soul_drain", "slash" }, recruit = "shadowfang_moonwalker", dropRate = 0.2,
+    asset = "rethilgore", icon = I .. "INV_Misc_Key_11",
+    flavor = "Keeper of the cells. He has the keys, and he plans to keep them." },
+  baron_silverlaine = { name = "Baron Silverlaine", attr = "frost", hp = 8830, atk = 595, def = 30, cd = 1, boss = true,
+    pattern = { "veil_of_shadow", "spectral_blade", "chill_touch", "spectral_blade" },
+    thresholds = { { below = 0.5, action = "veil_of_shadow" } },
+    asset = "baron_silverlaine", icon = I .. "Spell_Shadow_Twilight",
+    flavor = "The Keep was his before it was Arugal's. He has not stopped hosting." },
+  commander_springvale = { name = "Commander Springvale", attr = "holy", hp = 5240, atk = 515, def = 30, cd = 2, elite = true,
+    pattern = { "crusader_strike", "hammer_of_justice", "holy_light", "crusader_strike" },
+    asset = "commander_springvale", icon = I .. "Ability_Paladin_HammeroftheRighteous",
+    flavor = "A paladin of Lordaeron who swore a darker oath. He still prays, just not to the Light." },
+  wolf_master_nandos = { name = "Wolf Master Nandos", attr = "nature", hp = 9940, atk = 580, def = 30, cd = 1, boss = true,
+    pattern = { "pack_frenzy", "call_the_pack", "feral_maul", "pack_frenzy" },
+    thresholds = { { below = 0.5, enrage = true } },
+    recruit = "wolf_master_nandos",
+    asset = "wolf_master_nandos", icon = I .. "Ability_Mount_BlackDireWolf",
+    flavor = "Release the pack!" },
+  archmage_arugal = { name = "Archmage Arugal", attr = "shadow", hp = 14350, atk = 715, def = 40, cd = 1, boss = true,
+    pattern = { "curse_of_the_worgen", "void_bolt", "shadow_port", "thundershock" },
+    -- Below half HP he curses the board again. (A Shadow Port here could land right after his pattern's
+    -- port and keep him out of reach for two moves in a row.)
+    thresholds = { { below = 0.5, action = "curse_of_the_worgen" } },
+    asset = "archmage_arugal", icon = I .. "Achievement_Boss_ArchmageArugal",
+    flavor = "Who dares interfere with the Sons of Arugal?" },
+  arugal_voidwalker = { name = "Arugal's Voidwalker", attr = "shadow", hp = 3860, atk = 435, def = 30, cd = 2,
+    pattern = { "void_slam", "hide_up" },
+    asset = "arugal_voidwalker", icon = I .. "Spell_Shadow_SummonVoidwalker",
+    flavor = "Summoned to guard the archmage. Mostly it guards his good mood." },
 }
 
 for key, e in pairs(ns.Enemies) do e.key = key end

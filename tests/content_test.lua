@@ -55,7 +55,7 @@ end)
 
 T.test("enemies reference real actions and recruits; every action is well formed", function()
   local ACTION = { attack = true, blight = true, poison = true, bind = true, shield = true, absorb = true,
-    comboShield = true, haste = true, heal = true, wait = true }
+    comboShield = true, haste = true, heal = true, wait = true, convert = true, phase = true, veil = true }
   for _, key in ipairs(sortedKeys(ns.EnemyActions)) do
     local a = ns.EnemyActions[key]
     T.ok(ACTION[a.action], key .. " action")
@@ -86,7 +86,8 @@ T.test("enemies reference real actions and recruits; every action is well formed
 end)
 
 T.test("dungeons: floors resolve, bosses are fixed, unlocks chain, trophies exist", function()
-  local expected = { elwynn = { 4, "hogger" }, westfall = { 5, "foe_reaper_4000" }, deadmines = { 6, "edwin_vancleef" } }
+  local expected = { elwynn = { 4, "hogger" }, westfall = { 5, "foe_reaper_4000" }, deadmines = { 6, "edwin_vancleef" },
+    shadowfang = { 6, "archmage_arugal" } }
   for _, key in ipairs(ns.DungeonOrder) do
     local d = ns.Dungeons[key]
     T.eq(#d.floors, expected[key][1], key .. " floors")

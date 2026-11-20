@@ -12,6 +12,8 @@
 --            filter containing "heroic" (Revision 4): the Heroic configurations, each squad with its
 --            helper at two levels per dungeon, with the starter leader and with its evolved form
 --            ("murloc*"), e.g. "heroic", "westfall heroic", "*+helper deadmines heroic L18"
+--            Revision 5: "shadowfang" (normal rows at L16-20, plain, with a helper, evolved, and the
+--            "worgen" roster of the new recruits) and "shadowfang heroic"
 -- Columns: win%, mean turns of a win, p25/p50 turns of wins, mean turns per normal floor,
 -- mini-boss and boss floor, mean HP left on a win, and the floors where losses happened.
 -- Same seeds every invocation, so tables are comparable between tuning passes.
@@ -26,6 +28,33 @@ local Board, RNG, Combat, Game, Util = ns.Board, ns.RNG, ns.Combat, ns.Game, ns.
 for d, hp, atk in (os.getenv("HEROIC_MULT") or ""):gmatch("(%a+)=([%d%.]+)/([%d%.]+)") do
   local h = ns.Dungeons[d] and ns.Dungeons[d].heroic
   if h then h.hpMult, h.atkMult = tonumber(hp), tonumber(atk) end
+end
+-- Tuning knob (Revision 5): DUNGEON_MULT="shadowfang=2.5/1.9" multiplies the base HP/ATK of every enemy that
+-- appears on those dungeons' floors, for this process only.
+for d, hp, atk in (os.getenv("DUNGEON_MULT") or ""):gmatch("(%a+)=([%d%.]+)/([%d%.]+)") do
+  local seen = {}
+  for _, spec in ipairs(ns.Dungeons[d] and ns.Dungeons[d].floors or {}) do
+    local keys = { spec.boss, spec.elite }
+    for _, k in ipairs(spec.adds or {}) do keys[#keys + 1] = k end
+    for _, k in ipairs(spec.pool or {}) do keys[#keys + 1] = k end
+    for _, k in pairs(keys) do
+      local e = ns.Enemies[k]
+      if e and not seen[k] then
+        seen[k] = true
+        e.hp, e.atk = math.floor(e.hp * tonumber(hp) + 0.5), math.floor(e.atk * tonumber(atk) + 0.5)
+      end
+    end
+  end
+end
+-- Tuning knob (Revision 5): HEROIC_MODPARAM="shadowfang.below=0.75" sets one numeric heroic modifier parameter.
+for d, k, v in (os.getenv("HEROIC_MODPARAM") or ""):gmatch("(%a+)%.(%a+)=([%d%.]+)") do
+  local h = ns.Dungeons[d] and ns.Dungeons[d].heroic
+  if h and h.modifier then h.modifier[k] = tonumber(v) end
+end
+-- A/B knob (Revision 5): HEROIC_NOMOD="shadowfang" turns those dungeons' heroic modifier off (same HP/ATK).
+for d in (os.getenv("HEROIC_NOMOD") or ""):gmatch("(%a+)") do
+  local h = ns.Dungeons[d] and ns.Dungeons[d].heroic
+  if h then h.modifier = { key = "none", name = "None", text = "" } end
 end
 
 local RUNS = tonumber(arg and arg[1]) or 40
@@ -66,7 +95,8 @@ local function scoreCombos(run, combos)
   local plan = Combat.planAttacks(run, summary)
   local remaining, totalHp = {}, 0
   for i, e in ipairs(run.enemies) do
-    remaining[i] = e.dead and 0 or e.hp
+    -- A phased enemy (Revision 5, Shadow Port) cannot be hit this move: it counts as out of play.
+    remaining[i] = Combat.targetable(e) and e.hp or 0
     totalHp = totalHp + remaining[i]
   end
   local target = Combat.currentTarget(run)
@@ -168,6 +198,9 @@ local function useActives(db)
             if e.from == "heal" or e.to ~= "heal" then use = use and n >= 3 end
             if e.from == "heal" then use = use and frac > 0.6 end
             if e.from == "blight" then use = use and (n >= 2 or frac < 0.6) end
+            -- Shadow -> Heal (Dark Mending, Revision 5): spends attack orbs, so only when hurt and
+            -- there are enough to matter.
+            if e.to == "heal" and e.from ~= "blight" then use = use and n >= 4 and frac < 0.6 end
           end
         elseif e.kind == "reroll" then use = use and true
         elseif e.kind == "buff" then use = use and Combat.alive(run) > 0
@@ -218,10 +251,15 @@ local function f1(x) return string.format("%.1f", x) end
 local HELPERS = {
   westfall = { murloc = "kobold_miner", kobold = "kobold_miner", peon = "kobold_miner" },
   deadmines = { murloc = "water_elemental", kobold = "kobold_miner", peon = "kobold_miner" },
+  -- Revision 5: helpers that are not capped below the level band (the Kobold Miner is 1-star, cap 15).
+  -- Water Elemental: Frost x2 at 4+ combos; Black Whelp: x2 at a 5+ orb combo (Kobold Fire, Peon rainbow).
+  shadowfang = { murloc = "water_elemental", kobold = "black_whelp", peon = "black_whelp" },
 }
 
 local ROSTERS = {
   elemental = { "fire_elemental", "harvest_golem", "water_elemental", "riverpaw_mystic", "earth_elemental" },
+  -- Revision 5: a team of the Shadowfang recruits (Nandos leads, the Moonwalker helps).
+  worgen = { "wolf_master_nandos", "shadowfang_darksoul", "tormented_spirit", "forsaken_gravedigger", "shadowfang_moonwalker" },
 }
 
 local CONFIGS = {}
@@ -231,7 +269,7 @@ local HEROIC = FILTER ~= nil and FILTER:find("heroic", 1, true) ~= nil
 -- Deadmines 16-18), every squad with a helper it could own by then (the Deadmines helpers: Water
 -- Elemental for Murlocs, Kobold Miner otherwise), with the starter leader and, from the evolve level
 -- on, its evolved form ("*").
-local HEROIC_LEVELS = { elwynn = { 8, 10 }, westfall = { 12, 14 }, deadmines = { 16, 18 } }
+local HEROIC_LEVELS = { elwynn = { 8, 10 }, westfall = { 12, 14 }, deadmines = { 16, 18 }, shadowfang = { 20, 22 } }
 if HEROIC then
   for _, d in ipairs(ns.DungeonOrder) do
     for _, level in ipairs(HEROIC_LEVELS[d]) do
@@ -242,7 +280,7 @@ if HEROIC then
         for _, evolve in ipairs({ false, true }) do
           if canEvolve or not evolve then
             CONFIGS[#CONFIGS + 1] = { starter = starter, dungeon = d, level = level, heroic = true,
-              helper = HELPERS.deadmines[starter], evolve = evolve or nil }
+              helper = (d == "shadowfang" and HELPERS.shadowfang or HELPERS.deadmines)[starter], evolve = evolve or nil }
           end
         end
       end
@@ -256,6 +294,10 @@ elseif MEDALS then
       CONFIGS[#CONFIGS + 1] = { starter = starter, dungeon = d, level = level }
       if HELPERS[d] then
         CONFIGS[#CONFIGS + 1] = { starter = starter, dungeon = d, level = level, helper = HELPERS[d][starter] }
+      end
+      -- Revision 5: by Shadowfang every starter leader can be evolved (the Deadmines trophy is in hand).
+      if d == "shadowfang" then
+        CONFIGS[#CONFIGS + 1] = { starter = starter, dungeon = d, level = level, helper = HELPERS[d][starter], evolve = true }
       end
     end
   end
@@ -277,6 +319,20 @@ else
     for _, c in ipairs({ { "westfall", 6 }, { "deadmines", 12 } }) do
       CONFIGS[#CONFIGS + 1] = { starter = "peon", roster = ROSTERS[name], name = name, dungeon = c[1], level = c[2] }
     end
+  end
+  -- Revision 5: Shadowfang Keep (recommended 18). Each squad alone at 18, with its helper at 16/18/20, and
+  -- with its evolved leader ("*", evolve level 12) and helper at 16/18/20; then the worgen roster.
+  for _, starter in ipairs({ "murloc", "kobold", "peon" }) do
+    CONFIGS[#CONFIGS + 1] = { starter = starter, dungeon = "shadowfang", level = 18 }
+    for _, evolve in ipairs({ false, true }) do
+      for _, level in ipairs({ 16, 18, 20 }) do
+        CONFIGS[#CONFIGS + 1] = { starter = starter, dungeon = "shadowfang", level = level,
+          helper = HELPERS.shadowfang[starter], evolve = evolve or nil }
+      end
+    end
+  end
+  for _, level in ipairs({ 16, 18, 20 }) do
+    CONFIGS[#CONFIGS + 1] = { starter = "peon", roster = ROSTERS.worgen, name = "worgen", dungeon = "shadowfang", level = level }
   end
 end
 

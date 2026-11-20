@@ -25,10 +25,11 @@ local ADDON, ns = ...
 --   rainbow{n, atk, step?, max?, base?}   ATK x when n+ attributes are matched (+step per extra attribute,
 --                                         up to max). Heal and Blight never count as attributes.
 --   attrsAll{attrs={...}, atk, base?}     ATK x when every listed orb type is matched this turn
+--   multiCombo{attr, n, atk, base?}       ATK x when the turn has n+ separate combos of `attr` (Revision 5)
 --   moveTime{seconds}                     longer move window
 --   damageReduction{pct}                  enemy hits deal (1 - pct)
 --   healMult{mult}                        heal combos heal x mult
--- Conditional effects (combos, bigMatch, rainbow, attrsAll) may carry a family/families/forAttr filter
+-- Conditional effects (combos, bigMatch, rainbow, attrsAll, multiCombo) may carry a family/families/forAttr filter
 -- (forAttr, because bigMatch's own `attr` means "a combo of this attribute") and a `base`: the
 -- multiplier when the condition is NOT met (default x1), so "x1.5, rising to x2.5" is one effect.
 
@@ -106,6 +107,16 @@ ns.Actives = {
     effects = { { kind = "strike", atkMult = 4 }, { kind = "delay", turns = 1 } } },
   cutthroat = { name = "Cut-throat", cd = 6, icon = I .. "Ability_BackStab",
     effects = { { kind = "spawn", type = "shadow", n = 5 }, { kind = "moveTime", seconds = 1, turns = 1 } } },
+
+  -- Shadowfang Keep (Revision 5)
+  moonlit_prowl = { name = "Moonlit Prowl", cd = 5, icon = I .. "ArtifactAbility_BalanceDruid_FullMoon",
+    effects = { { kind = "spawn", type = "shadow", n = 4 } } },
+  dark_mending = { name = "Dark Mending", cd = 5, icon = I .. "Spell_Shadow_DarkRitual",
+    effects = { { kind = "convert", from = "shadow", to = "heal" } } },
+  spectral_wail = { name = "Spectral Wail", cd = 7, icon = I .. "Spell_Shadow_Haunting",
+    effects = { { kind = "delay", turns = 1 }, { kind = "cleanse" } } },
+  call_of_the_pack = { name = "Call of the Pack", cd = 7, icon = I .. "Ability_Warlock_HowlOfTerror",
+    effects = { { kind = "buff", family = "worgen", atkMult = 1.5, turns = 2 }, { kind = "spawn", type = "shadow", n = 3 } } },
 }
 
 ns.Leaders = {
@@ -183,12 +194,27 @@ ns.Leaders = {
     effects = { { kind = "damageReduction", pct = 0.25 }, { kind = "stat", attr = "nature", atk = 1.5 } } },
   brotherhood_rises = { name = "The Brotherhood Rises",
     effects = { { kind = "combos", n = 5, family = "defias", base = 1.5, atk = 3 } } },
+
+  -- Shadowfang Keep (Revision 5)
+  moonlit_hunt = { name = "Moonlit Hunt",
+    effects = { { kind = "multiCombo", attr = "shadow", n = 2, forAttr = "shadow", atk = 2 } } },
+  twilight_pact = { name = "Twilight Pact",
+    effects = { { kind = "stat", family = "worgen", hp = 1.3, rcv = 1.5 }, { kind = "healMult", mult = 1.25 } } },
+  chill_of_the_grave = { name = "Chill of the Grave",
+    effects = { { kind = "moveTime", seconds = 1 }, { kind = "damageReduction", pct = 0.15 } } },
+  master_of_the_pack = { name = "Master of the Pack",
+    effects = { { kind = "stat", family = "worgen", hp = 1.3 },
+                { kind = "multiCombo", attr = "shadow", n = 2, family = "worgen", base = 2, atk = 3 } } },
 }
 
 -- Enemy actions. `action` is the rule; the rest are its numbers. `cd` = turns between the intent
 -- appearing and the action landing (defaults to the enemy's cd).
 --   attack{mult, hits}  blight{n}  poison{mult, turns}  bind{turns}  shield{reduce, turns}
 --   absorb{attr, turns}  comboShield{combos, turns}  haste{seconds, turns}  heal{pct}  wait{}
+-- Revision 5 (curses):
+--   convert{from, to}   every `from` orb on the board becomes `to` (Curse of the Worgen: Heal -> Shadow)
+--   phase{turns}        the enemy cannot be hit or selected for `turns` of the team's moves (Shadow Port)
+--   veil{mult, turns}   the team's Heal-orb healing is multiplied by `mult` for `turns` moves
 ns.EnemyActions = {
   -- Generic attacks
   bite = { action = "attack", name = "Bite", mult = 1, icon = I .. "Ability_Hunter_Pet_Wolf" },
@@ -245,6 +271,26 @@ ns.EnemyActions = {
   vancleef_stab = { action = "attack", name = "Cutthroat", mult = 1.4, icon = I .. "Ability_BackStab" },
   vancleef_bind = { action = "bind", name = "Kidney Shot", turns = 2, icon = I .. "Ability_Rogue_KidneyShot" },
   vancleef_rally = { action = "haste", name = "Rally the Brotherhood", seconds = 1.5, turns = 2, icon = I .. "Ability_Warrior_BattleShout" },
+
+  -- Shadowfang Keep (Revision 5)
+  curse_of_the_worgen = { action = "convert", name = "Curse of the Worgen", from = "heal", to = "shadow",
+    icon = I .. "Ability_Creature_Cursed_02" },
+  shadow_port = { action = "phase", name = "Shadow Port", turns = 1, icon = I .. "Spell_Shadow_Teleport" },
+  veil_of_shadow = { action = "veil", name = "Veil of Shadow", mult = 0.5, turns = 2, icon = I .. "Spell_Shadow_GatherShadows" },
+  soul_drain = { action = "attack", name = "Soul Drain", mult = 1.6, icon = I .. "Spell_Shadow_LifeDrain02" },
+  chill_touch = { action = "attack", name = "Chilling Touch", mult = 1.1, icon = I .. "Spell_Shadow_ChillTouch" },
+  spirit_wail = { action = "haste", name = "Mournful Wail", seconds = 1, turns = 2, icon = I .. "Spell_Shadow_PsychicScream" },
+  haunting = { action = "poison", name = "Haunting", mult = 0.35, turns = 3, icon = I .. "Ability_Warlock_Haunt" },
+  spectral_blade = { action = "attack", name = "Spectral Blade", mult = 1.6, icon = I .. "Spell_Frost_ChainsOfIce" },
+  hammer_of_justice = { action = "bind", name = "Hammer of Justice", turns = 1, icon = I .. "Ability_Paladin_HammeroftheRighteous" },
+  holy_light = { action = "heal", name = "Holy Light", pct = 0.2, icon = I .. "Spell_Holy_FlashHeal" },
+  crusader_strike = { action = "attack", name = "Crusader Strike", mult = 1.4, icon = I .. "Spell_Holy_HolySmite" },
+  pack_frenzy = { action = "attack", name = "Pack Frenzy", mult = 0.6, hits = 3, icon = I .. "Ability_Druid_Mangle" },
+  call_the_pack = { action = "haste", name = "Call the Pack", seconds = 1, turns = 2, icon = I .. "Ability_Hunter_BeastCall" },
+  feral_maul = { action = "attack", name = "Feral Maul", mult = 2, cd = 2, icon = I .. "Ability_Druid_FerociousBite" },
+  void_bolt = { action = "attack", name = "Void Bolt", mult = 1.6, icon = I .. "Spell_Shadow_ShadowBolt" },
+  thundershock = { action = "attack", name = "Thundershock", mult = 2.6, icon = I .. "Spell_Shadow_ShadowFury" },
+  void_slam = { action = "attack", name = "Void Slam", mult = 1, icon = I .. "Spell_Shadow_SummonVoidwalker" },
 }
 
 for key, a in pairs(ns.Actives) do a.key = key end

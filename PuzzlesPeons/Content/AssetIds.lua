@@ -48,6 +48,27 @@ ns.AssetIds = {
         blackDrake = { display = 6374, model = "creature\\drake\\drake.m2", scale = 1, icon = "interface\\icons\\inv_misc_head_dragon_01" }, -- CDI -> CMD; creature\drake\drake.m2
         orcPeon = { display = 10038, model = "character\\orc\\male\\orcmale_hd.m2", scale = 0.800000012, icon = "interface\\icons\\achievement_character_orc_male" }, -- CDI -> CMD; character\orc\male\orcmale_hd.m2
         footman = { display = 4125, model = "character\\human\\male\\humanmale_hd.m2", scale = 1, icon = "interface\\icons\\ability_warrior_shieldwall" }, -- CDI -> CMD; character\human\male\humanmale_hd.m2
+        shadowfangMoonwalker = { display = 729, model = "creature\\worgen\\worgen.m2", scale = 1, icon = "interface\\icons\\ability_worgen_darkflight" }, -- CDI -> CMD; creature\worgen\worgen.m2
+        shadowfangDarksoul = { display = 657, model = "creature\\worgen\\worgen.m2", scale = 0.850000024, icon = "interface\\icons\\ability_worgen_darkflight" }, -- CDI -> CMD; creature\worgen\worgen.m2
+        shadowfangWolfguard = { display = 203, model = "creature\\worgen\\worgen.m2", scale = 1, icon = "interface\\icons\\ability_worgen_darkflight" }, -- CDI -> CMD; creature\worgen\worgen.m2
+        shadowfangRagetooth = { display = 736, model = "creature\\worgen\\worgen.m2", scale = 1.14999998, icon = "interface\\icons\\ability_worgen_darkflight" }, -- CDI -> CMD; creature\worgen\worgen.m2
+        bleakWorg = { display = 801, model = "creature\\wolf\\wolf.m2", scale = 0.850000024, icon = "interface\\icons\\ability_hunter_pet_wolf" }, -- CDI -> CMD; creature\wolf\wolf.m2
+        slaveringWorg = { display = 11421, model = "creature\\direwolf\\direwolf.m2", scale = 0.850000024, icon = "interface\\icons\\ability_hunter_pet_wolf" }, -- CDI -> CMD; creature\direwolf\direwolf.m2
+        lupineHorror = { display = 2446, model = "creature\\wolf\\wolf_ghost.m2", scale = 1, icon = "interface\\icons\\ability_hunter_pet_wolf" }, -- CDI -> CMD; creature\wolf\wolf_ghost.m2
+        rethilgore = { display = 524, model = "creature\\worgen\\worgen.m2", scale = 1.14999998, icon = "interface\\icons\\ability_worgen_darkflight" }, -- CDI -> CMD; creature\worgen\worgen.m2
+        razorclawTheButcher = { display = 524, model = "creature\\worgen\\worgen.m2", scale = 1.14999998, icon = "interface\\icons\\ability_worgen_darkflight" }, -- CDI -> CMD; creature\worgen\worgen.m2
+        baronSilverlaine = { display = 3222, model = "character\\human\\male\\humanmale_hd.m2", scale = 1.20000005, icon = "interface\\icons\\achievement_halloween_ghost_01" }, -- CDI -> CMD; character\human\male\humanmale_hd.m2
+        commanderSpringvale = { display = 3223, model = "character\\human\\male\\humanmale_hd.m2", scale = 1, icon = "interface\\icons\\ability_paladin_hammeroftherighteous" }, -- CDI -> CMD; character\human\male\humanmale_hd.m2
+        odoTheBlindwatcher = { display = 522, model = "creature\\worgen\\worgen.m2", scale = 1.29999995, icon = "interface\\icons\\ability_worgen_darkflight" }, -- CDI -> CMD; creature\worgen\worgen.m2
+        wolfMasterNandos = { display = 11179, model = "creature\\worgen\\worgen.m2", scale = 1.5, icon = "interface\\icons\\ability_worgen_darkflight" }, -- CDI -> CMD; creature\worgen\worgen.m2
+        fenrusTheDevourer = { display = 2352, model = "creature\\direwolf\\direwolf.m2", scale = 2, icon = "interface\\icons\\ability_hunter_pet_wolf" }, -- CDI -> CMD; creature\direwolf\direwolf.m2
+        archmageArugal = { display = 2353, model = "character\\human\\male\\humanmale_hd.m2", scale = 1.20000005, icon = "interface\\icons\\achievement_boss_archmagearugal" }, -- CDI -> CMD; character\human\male\humanmale_hd.m2
+        arugalVoidwalker = { display = 1131, model = "creature\\voidwalker\\voidwalker.m2", scale = 0.600000024, icon = "interface\\icons\\spell_shadow_summonvoidwalker" }, -- CDI -> CMD; creature\voidwalker\voidwalker.m2
+        hauntedServitor = { display = 3229, model = "character\\human\\male\\humanmale_hd.m2", scale = 1, icon = "interface\\icons\\achievement_halloween_ghost_01" }, -- CDI -> CMD; character\human\male\humanmale_hd.m2
+        wailingGuardsman = { display = 3226, model = "character\\human\\male\\humanmale_hd.m2", scale = 1, icon = "interface\\icons\\achievement_halloween_ghost_01" }, -- CDI -> CMD; character\human\male\humanmale_hd.m2
+        tormentedOfficer = { display = 3225, model = "character\\human\\male\\humanmale_hd.m2", scale = 1, icon = "interface\\icons\\achievement_halloween_ghost_01" }, -- CDI -> CMD; character\human\male\humanmale_hd.m2
+        deathswornCaptain = { display = 3224, model = "character\\human\\male\\humanmale_hd.m2", scale = 1, icon = "interface\\icons\\achievement_halloween_ghost_01" }, -- CDI -> CMD; character\human\male\humanmale_hd.m2
+        tormentedSpirit = { display = 9534, model = "creature\\banshee\\banshee.m2", scale = 0.899999976, icon = "interface\\icons\\achievement_halloween_ghost_01" }, -- CDI -> CMD; creature\banshee\banshee.m2
         earthElemental = { display = 69, model = "creature\\elementalearth\\elementalearth.m2", scale = 1, icon = "interface\\icons\\spell_nature_earthelemental_totem" }, -- CDI -> CMD; creature\elementalearth\elementalearth.m2
         airElemental = { display = 5187, model = "creature\\airelemental\\airelemental.m2", scale = 1, icon = "interface\\icons\\spell_nature_invisibilitytotem" }, -- CDI -> CMD; creature\airelemental\airelemental.m2
         skeleton = { display = 158, model = "creature\\skeleton\\skeleton.m2", scale = 1, icon = "interface\\icons\\spell_shadow_raisedead" }, -- CDI -> CMD; creature\skeleton\skeleton.m2
@@ -250,6 +271,10 @@ ns.AssetIds = {
         poison = "interface\\icons\\spell_nature_corrosivebreath", -- CASC file 136016
         shieldWall = "interface\\icons\\ability_warrior_shieldwall", -- CASC file 132362
         battleShout = "interface\\icons\\ability_warrior_battleshout", -- CASC file 132333
+        worgen = "interface\\icons\\ability_worgen_darkflight", -- CASC file 528692
+        ghost = "interface\\icons\\achievement_halloween_ghost_01", -- CASC file 236548
+        arugal = "interface\\icons\\achievement_boss_archmagearugal", -- CASC file 254646
+        paladin = "interface\\icons\\ability_paladin_hammeroftherighteous", -- CASC file 236253
     },
     textures = {
         dialogBorder = "interface\\dialogframe\\ui-dialogbox-border", -- CASC file 131072

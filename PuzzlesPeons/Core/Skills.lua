@@ -91,7 +91,7 @@ function Skills.staticMults(defs, member)
   return atk, hp, rcv
 end
 
-local CONDITIONAL = { combos = true, bigMatch = true, rainbow = true, attrsAll = true }
+local CONDITIONAL = { combos = true, bigMatch = true, rainbow = true, attrsAll = true, multiCombo = true }
 Skills.CONDITIONAL = CONDITIONAL
 
 -- The multiplier of one conditional effect for a turn summary (base when the condition fails).
@@ -119,6 +119,10 @@ function Skills.condValue(e, summary)
       if not summary.byType[t] then all = false end
     end
     if all then return e.atk, true end
+  elseif k == "multiCombo" then
+    -- Revision 5: n+ separate combos of one attribute this turn (cascades count).
+    local list = summary.byType[e.attr]
+    if list and #list >= e.n then return e.atk, true end
   end
   return e.base or 1, false
 end
@@ -218,6 +222,13 @@ function Skills.canUse(run, slot)
   if not m.active or not (ns.Actives and ns.Actives[m.active]) then return false, "noActive" end
   if (m.bound or 0) > 0 then return false, "bound" end
   if (m.cd or 0) > 0 then return false, "cooldown" end
+  -- Revision 5: an active that only hits (strike, gravity) is refused while no enemy can be hit (every
+  -- living enemy is phased), so it is not spent for nothing.
+  local onlyHits = true
+  for _, e in ipairs(ns.Actives[m.active].effects or {}) do
+    if e.kind ~= "strike" and e.kind ~= "gravity" then onlyHits = false end
+  end
+  if onlyHits and ns.Combat.currentTarget(run) == nil then return false, "noTarget" end
   return true
 end
 
@@ -298,7 +309,7 @@ local function applyEffect(run, member, e, rng, after)
   elseif k == "gravity" then
     local targets = {}
     for i, en in ipairs(run.enemies) do
-      if not en.dead then
+      if Combat.targetable(en) then -- a phased enemy (Revision 5) cannot be hit
         local dmg = Combat.endureCap(run, en, math.max(1, floor(en.hp * e.pct)))
         en.hp = en.hp - dmg
         local t = { enemy = i, amount = dmg, hp = math.max(0, en.hp) }

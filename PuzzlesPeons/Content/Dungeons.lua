@@ -24,10 +24,12 @@ local ADDON, ns = ...
 --     blightSkyfall { weight }      skyfall includes Blight at `weight` x a normal orb's weight
 --     restless      { cd }          enemy countdowns are `cd` lower (minimum 1), at spawn and on every reset
 --     fog           { seconds, combos }  move time `seconds` shorter; boss combo shields need `combos` more
+--     bloodmoon     { below }       every enemy enrages (x1.5 ATK) the first time it drops below `below` of its
+--                                   max HP (Revision 5, Shadowfang, 0.75; Combat.applyBloodmoon at spawn)
 
 local I = "Interface\\Icons\\"
 
-ns.DungeonOrder = { "elwynn", "westfall", "deadmines" }
+ns.DungeonOrder = { "elwynn", "westfall", "deadmines", "shadowfang" }
 
 -- Medal ids in display order, and their names.
 ns.MedalOrder = { "cleared", "swift", "restricted" }
@@ -139,7 +141,7 @@ ns.Dungeons = {
       { boss = "gilnid", adds = { "goblin_engineer" }, scale = 0.8 },
       { boss = "edwin_vancleef" },
     },
-    unlock = nil,
+    unlock = "shadowfang", -- Revision 5 (Save v6 opens it for a profile that already cleared the Deadmines)
     rewards = { floorXp = 110, bossXp = 200, firstClearXp = 400, floorGold = 40, bossGold = 150, firstClearGold = 500,
                 trophy = "vancleef_bandana" },
     medals = {
@@ -154,6 +156,41 @@ ns.Dungeons = {
       recommended = 16,
       hpMult = 2.5, atkMult = 1.9, rewardMult = 1.5, contractGain = 2, bossDrop = 0.5,
       medal = { gold = 500 },
+    },
+  },
+  -- Revision 5. Floors 2 and 4 open with an elite, floors 3, 5 and 6 are boss fights. Rethilgore (floor 2)
+  -- teaches the curse before Arugal uses it; Silverlaine (3) brings the Veil; Arugal (6) adds Shadow Port.
+  shadowfang = {
+    name = "Shadowfang Keep", zone = "Silverpine Forest", order = 4, recommended = 18,
+    blurb = "Arugal's worgen, the Keep's restless dead, and a curse that turns your healing to shadow.",
+    floors = {
+      { pool = { "shadowfang_moonwalker", "bleak_worg", "tormented_spirit" }, count = { 2, 2 }, scale = 0.75 },
+      { elite = "rethilgore", pool = { "shadowfang_moonwalker", "shadowfang_darksoul", "haunted_servitor" },
+        count = { 1, 1 }, scale = 0.85 },
+      { boss = "baron_silverlaine", adds = { "haunted_servitor" }, scale = 0.8 },
+      { elite = "commander_springvale", pool = { "shadowfang_darksoul", "tormented_spirit", "bleak_worg" },
+        count = { 1, 1 }, scale = 0.9 },
+      { boss = "wolf_master_nandos", adds = { "bleak_worg" }, scale = 0.8 },
+      { boss = "archmage_arugal", adds = { "arugal_voidwalker", "arugal_voidwalker" }, scale = 0.8 },
+    },
+    unlock = nil,
+    rewards = { floorXp = 150, bossXp = 280, firstClearXp = 550, floorGold = 55, bossGold = 200, firstClearGold = 700,
+                trophy = "arugal_staff" },
+    medals = {
+      cleared = { gold = 200 },
+      swift = { turns = 14, gold = 350 },
+      restricted = { rule = "noShadow", text = "No Shadow creatures (main or sub attribute, helper included)", gold = 350 },
+    },
+    art = { background = "shadowfang", icon = I .. "Achievement_Boss_ArchmageArugal" },
+    heroic = {
+      -- below 0.75 (not 0.5): at half HP most enemies died before the enrage mattered (sim A/B: no change).
+      modifier = { key = "bloodmoon", name = "Blood Moon", below = 0.75,
+        text = "Every enemy enrages the first time it drops below three quarters of its HP. Finish what you start." },
+      -- Normal Shadowfang is already tuned against evolved leaders at 18, so its Heroic needs far less on
+      -- top: x1.25 / x1.15 puts evolved leaders with a helper at about 60-70% at levels 20-22 (sim, Revision 5).
+      recommended = 20,
+      hpMult = 1.25, atkMult = 1.15, rewardMult = 1.5, contractGain = 2, bossDrop = 0.5,
+      medal = { gold = 700 },
     },
   },
 }

@@ -44,10 +44,12 @@ run = {
     { key = "kobold_vermin", hp = 350, maxHp = 350, atk = 120, def = 0, attr = "fire",
       cd = 2, cdMax = 2, step = 1, dead = false,
       intent = { action = "attack", text = "Bite", icon = "...", amount = 120, hits = 1 },
-      status = { shield = nil|{turns,reduce}, absorb = nil|{attr,turns}, comboShield = nil|{combos,turns}, enraged = bool } },
+      status = { shield = nil|{turns,reduce}, absorb = nil|{attr,turns}, comboShield = nil|{combos,turns}, enraged = bool,
+                 phased = nil|{turns} } },   -- phased: Revision 5
   },
   status = { shield = nil|{reduce,turns}, poison = nil|{dmg,turns}, haste = nil|{seconds,turns},
-             moveBonus = nil|{seconds,turns}, buffs = { {attr|family, atkMult, turns} } },
+             moveBonus = nil|{seconds,turns}, buffs = { {attr|family, atkMult, turns} },
+             veil = nil|{mult,turns} },     -- veil: Revision 5
   earned = { xp = 0, gold = 0, drops = { "timber_wolf" }, items = {} },
   result = nil | "victory" | "defeat" | "abandoned",
 }
@@ -107,6 +109,8 @@ turn), and finally `defeat`, or `floorClear` + (`floorStart` + preemptives | `vi
 - `{type="comboTotal", combos=n, mult=x}`
 - `{type="attack", slot=s, attr=, raw=n, targets={ {enemy=i, amount=n, hp=hpAfter, mult="weak"|"strong"|nil, absorbed=bool, nullified=bool, killed=bool} }, mass=bool, sub=bool, breakdown={combo=x, leader=x, cond=x, buff=x}, leaderFired=true|nil}`. `leader` is every leader/helper multiplier together; `cond` is the board-conditional part; `leaderFired` means a condition was met this turn.
   `raw` = damage before attribute, shields and DEF. For `absorbed` targets `amount` is the HP the enemy *gained*.
+  Revision 5: a phased enemy is never in `targets` (mass attacks skip it, single attacks retarget), and an attack
+  with nothing to hit (every living enemy phased) emits no `attack` event at all.
 - `{type="heal", amount=n, hp=hpAfter, cured=bool}`: only when a Heal combo was matched.
 - `{type="enemyDefeated", enemy=i, drop=nil|creatureKey, chance=nil|p}`: `chance` is the drop chance that was rolled,
   recruit pity included (nil when the enemy recruits nothing).
@@ -114,13 +118,17 @@ turn), and finally `defeat`, or `floorClear` + (`floorStart` + preemptives | `vi
   an HP threshold fired. It changes what the enemy does *next*, never what lands this turn; a refreshed `intent` follows.
 - `{type="statusTick", what="poison", amount=n, hp=hpAfter, expired=bool}` (poison never takes the team below 1 HP) ·
   `{type="statusTick", what="shield"|"haste"|"moveBonus"|"buff"|"bind"|"enemyShield"|"absorb"|"comboShield", expired=true, slot=|enemy=|attr=|family=}`
+  Revision 5 adds `what="veil"` (team) and `what="phased"` (with `enemy=`), both `expired=true`.
 - `{type="cooldowns", cds={ [slot]=cd, ... }}`: active cooldowns after this turn's tick.
 - `{type="countdown", enemy=i, cd=n}`
 - `{type="enemyAction", enemy=i, action=, key=, text=, preemptive=true|nil, hp=teamHpAfter, ...}` with, by action:
   attack `hits={dmg1, ...}` (after the team shield and leader reduction); blight `changed={cells}, to="blight"`;
   poison/bind/shield/absorb/comboShield/haste `status={<name>={...}}` (bind also `slot=`); heal `amount=, enemyHp=`.
+  Revision 5: convert `changed={cells}, from=, to=` (every `from` orb became `to`; the list may be empty);
+  phase `status={phased={turns=n}}` (the acting enemy is out of reach); veil `status={veil={mult=x, turns=n}}` (on the team).
 - `{type="intent", enemy=i, intent={...}, cd=n}`: the enemy's new intent and countdown. Intent fields:
-  `{key, action, text, icon, amount=, hits=, n=, turns=, slot=, attr=, combos=, reduce=, seconds=, pct=, override=true|nil}`.
+  `{key, action, text, icon, amount=, hits=, n=, turns=, slot=, attr=, combos=, reduce=, seconds=, pct=, from=, to=, mult=, override=true|nil}`
+  (`from`/`to`: convert, Revision 5, with no count because the board changes before it lands; `mult`: veil).
   `intent.amount` is per hit and **pre-mitigation** (before the team shield and leader damage reduction).
 - `{type="active", slot=s, skill=key, cd=n, hp=teamHp, effects={...}}` with effect records
   `{kind="convert", from=, to=, changed={cells}}`, `{kind="spawn", to=, changed=}`, `{kind="delay", turns=, enemies={ {enemy=i, cd=n} }}`,
@@ -414,3 +422,76 @@ Everything below only adds optional fields and reason codes; nothing above is re
   Start passes `{ heroic = true }`, and a fourth medal icon appears. Battle shows "Heroic: <modifier>" in the header and a one-time hint
   (`profile.tutorial["heroic_" .. modifier.key]`). Results show a Heroic badge and the ×1.5. The UI applies `bossDrop` and pity itself
   in the Heroic drop tooltip, since `Game.likelyDrops` has no Heroic option.
+
+## Revision 5 contract (Shadowfang Keep)
+A fourth dungeon, `shadowfang`, after the Deadmines. Everything below adds content, optional fields, enemy actions and
+statuses; there is no new event type and nothing above is renamed.
+- `ns.DungeonOrder = { "elwynn", "westfall", "deadmines", "shadowfang" }`. `ns.Dungeons.deadmines.unlock = "shadowfang"`, so a
+  Deadmines victory sets `rewards.unlocked = "shadowfang"` the first time. Shadowfang unlocks nothing.
+- Three new enemy actions (`ns.EnemyActions[key].action`), each with an honest intent and an `enemyAction` event (see the event log):
+  - `convert { from, to }`: every `from` orb on the board becomes `to`. Curse of the Worgen is Heal to Shadow. The intent has
+    `from`/`to` and no count. The event carries `changed`, `from`, `to`, so a presenter that plays `changed` with `to` (as the
+    Blight path does) already shows it. No RNG is drawn.
+  - `phase { turns }`: Shadow Port. Sets `enemy.status.phased = { turns }`. A phased enemy is alive and still counts down and
+    acts, but the team cannot hit or select it: `Combat.targetable(e)` is false, `Combat.currentTarget` skips it (the player's
+    `run.target` is kept for later), mass attacks, gravity and strikes pass it by, and `Game.setTarget` on it clears the target.
+    It ticks at step 4 like the other enemy statuses (`statusTick{what="phased", enemy=i, expired=true}`), so `turns = 1`
+    means exactly the team's next move. When every living enemy is phased, that move's attacks emit no `attack` events,
+    and `Game.useActive` refuses an active whose effects are all `strike`/`gravity` with the new reason `"noTarget"`
+    (`Skills.canUse`), so it is not spent for nothing. An active that also does something else still works.
+  - `veil { mult, turns }`: Veil of Shadow. Sets `run.status.veil = { mult, turns }`. Heal-orb healing (`Combat.planHeal`) is
+    multiplied by `Combat.healOrbMult(run)` while it lasts. Actives, supplies and leader text are not affected, so every heal
+    the UI previews stays true. It ticks at step 4 (`statusTick{what="veil", expired=true}`), so `turns = 2` covers two moves.
+- Statuses for the UI: `Describe.enemyStatus(e)` adds "Out of reach: can't be hit (1 turn)"; `Describe.teamStatus(run)` adds
+  "Veiled: Heal orbs heal 50% less (2 turns)". `Describe.intent` renders "Curse of the Worgen: every Heal orb turns Shadow",
+  "Shadow Port: can't be hit, 1 turn" and "Veil of Shadow: Heal orbs heal 50% less, 2 turns".
+- A new leader condition, `multiCombo { attr, n, atk, base?, family/families/forAttr? }`: ATK x when the turn has `n`+ separate
+  combos of `attr` (cascades count; one big combo is one). In `Skills.CONDITIONAL`, so `Skills.conditions` lists it.
+  `Describe.leader` gives "Worgen ATK x2, x3 at 2+ separate Shadow combos".
+- A new family, `worgen` ("Worgen", plural "Worgen").
+- A new restricted-medal rule, `noShadow` (no member with Shadow as main or sub attribute; `Progression.RESTRICTIONS` and
+  `OFFENDERS`).
+- A new Heroic modifier, `bloodmoon { below }`: every enemy of a Heroic run gets an enrage threshold at `below` (0.75) of its max
+  HP at spawn (`Combat.applyBloodmoon`, called by `Run.floorEnemies`), unless it already enrages. It fires through the existing
+  `enemyStatus{status="enraged"}` path. No RNG.
+- Save v6.
+
+### Revision 5 as implemented
+- **Floors** (`ns.Dungeons.shadowfang`, recommended 18, Heroic 20): 1 pool (Shadowfang Moonwalker, Bleak Worg, Tormented
+  Spirit, 2 picks); 2 elite **Rethilgore** + 1 pick (Moonwalker, Darksoul, Haunted Servitor); 3 boss **Baron Silverlaine** +
+  Haunted Servitor; 4 elite **Commander Springvale** + 1 pick (Darksoul, Spirit, Worg); 5 boss **Wolf Master Nandos** + Bleak
+  Worg; 6 boss **Archmage Arugal** between two of Arugal's Voidwalkers. Rewards 150/280/550 XP, 55/200/700 gold (floor, boss,
+  first clear), trophy `arugal_staff` (first clear; no evolution uses it yet).
+- **Mechanics in the fights**:
+  - Rethilgore (floor 2) opens with Curse of the Worgen on a countdown of 2, so the curse is shown two moves before it first lands.
+    Shadowfang Darksouls repeat it, and Arugal opens with it.
+  - Silverlaine opens with Veil of Shadow (countdown 1), and casts it again below half HP (threshold override).
+  - Arugal's pattern is Curse, Void Bolt, Shadow Port, Thundershock (x2.6). The port lands at the end of a move. Thundershock is
+    then on a countdown of 1, so the move he spends out of reach is the move before his biggest hit: kill a voidwalker, heal or
+    shield. Below half HP he casts the curse again (a threshold Shadow Port could land right after the pattern's
+    port and keep him out of reach for two moves in a row).
+  - Springvale binds one member (Hammer of Justice) and heals 20% (Holy Light). Nandos enrages below half.
+- **Recruits** (`ns.Creatures`): Shadowfang Moonwalker (2-star Worgen, Shadow/Nature; Moonlit Prowl: 4 Shadow orbs; Moonlit
+  Hunt: Shadow ATK x2 at 2+ Shadow combos), Shadowfang Darksoul (2-star Worgen, Shadow/Holy; Dark Mending: Shadow to Heal,
+  the answer to the curse; Twilight Pact: Worgen HP x1.3, RCV x1.5, Heal x1.25), Tormented Spirit (2-star Undead,
+  Frost/Shadow; Spectral Wail: delay 1 and cleanse; Chill of the Grave: +1 s, 15% less damage), Wolf Master Nandos (3-star
+  Worgen, Nature/Shadow, floor-5 boss drop, 100% on the first clear; Call of the Pack: Worgen ATK x1.5 for 2 turns and 3
+  Shadow orbs; Master of the Pack: Worgen HP x1.3, Worgen ATK x2, x3 at 2+ Shadow combos). All four are contract targets.
+  The best obtainable lead/helper pairs stay at or under x8 (`tests/balance_test.lua`; Nandos plus Moonwalker reaches x6).
+- **Medals**: Cleared 200 g, Swift 14 turns 350 g (the pooled p25 of `sim.lua ... medals`, which for Shadowfang also pools
+  evolved leaders), Restricted `noShadow` 350 g. Heroic: Blood Moon at 0.75, HP x1.25, ATK x1.15, x1.5 rewards, +2 contract,
+  medal 700 g. Blood Moon was first set at half HP; a 100-run A/B showed no change in win rate (most enemies fell from above
+  half to dead before the enrage counted). At three quarters it costs evolved teams about 5-9 points, so bursting an enemy
+  from full to dead in one or two moves matters.
+  **Balance deviation:** Shadowfang's normal numbers are tuned against evolved leaders with a helper (every starter can evolve
+  once the Deadmines trophy is in hand), so its Heroic adds far less than the other three dungeons' (the Revision 4 floor of
+  x1.6 / x1.35 would put evolved teams near 30%). `tests/revision4_test.lua` holds Shadowfang to x1.2 / x1.1.
+- **Assets**: every Shadowfang enemy and creature `asset` key is the snake_case form of a verified `ns.AssetIds.creatures`
+  entry (camelCase), so `Models.Entry` resolves them without a UI alias. Evidence: `docs/research/assets.md`.
+- **Save v6** (`Save.MIGRATIONS[6]`): for every dungeon with `clears >= 1` whose `unlock` target is not open, it opens that
+  target (`{ unlocked = true, clears = 0 }`). A save that cleared the Deadmines before this build finds Shadowfang open, with no
+  `rewards.unlocked` notice and nothing granted; a save that has not cleared it still has to. A run in progress is untouched.
+- **Sim** (`tools/sim/sim.lua`): the bot treats phased enemies as out of play and uses Dark Mending (Shadow to Heal) only when
+  it is hurt and has 4+ Shadow orbs. Knobs: `DUNGEON_MULT="shadowfang=hp/atk"` scales a dungeon's enemies and
+  `HEROIC_NOMOD="shadowfang"` turns its Heroic modifier off for an A/B. Normal rows for the other dungeons are byte-identical
+  to Revision 4.

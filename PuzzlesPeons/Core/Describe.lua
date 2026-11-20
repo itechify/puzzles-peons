@@ -16,6 +16,7 @@ end
 local FAMILY = {
   murloc = "Murloc", kobold = "Kobold", gnoll = "Gnoll", beast = "Beast", elemental = "Elemental",
   undead = "Undead", dragonkin = "Dragonkin", defias = "Defias", peon = "Peon", ogre = "Ogre",
+  worgen = "Worgen",
 }
 function Describe.family(f) return FAMILY[f] or (f and (f:sub(1, 1):upper() .. f:sub(2)) or "") end
 
@@ -149,7 +150,7 @@ local function leaderEffectText(e)
     local subject = who(e)
     if subject == "" then subject = "Team " end
     return subject .. table.concat(bits, ", ")
-  elseif k == "combos" or k == "bigMatch" or k == "rainbow" or k == "attrsAll" then
+  elseif k == "combos" or k == "bigMatch" or k == "rainbow" or k == "attrsAll" or k == "multiCombo" then
     local subject = condWho(e)
     if subject == "" then subject = "Team " end
     local head = subject .. "ATK " .. ((e.base and e.base ~= 1) and (fmtMult(e.base) .. ", ") or "")
@@ -164,6 +165,8 @@ local function leaderEffectText(e)
     elseif k == "rainbow" then
       if e.step then return head .. steps(e, 5) .. " attributes matched" end
       return head .. fmtMult(e.atk) .. " when " .. fmtInt(e.n) .. "+ attributes are matched"
+    elseif k == "multiCombo" then
+      return head .. fmtMult(e.atk) .. " at " .. fmtInt(e.n) .. "+ separate " .. orbName(e.attr) .. " combos"
     end
     local names = {}
     for _, t in ipairs(e.attrs or {}) do names[#names + 1] = orbName(t) end
@@ -191,6 +194,7 @@ end
 local FAMILY_PLURAL = {
   murloc = "Murlocs", kobold = "Kobolds", gnoll = "Gnolls", beast = "Beasts", elemental = "Elementals",
   undead = "Undead", dragonkin = "Dragonkin", defias = "Defias", peon = "Peons", ogre = "Ogres",
+  worgen = "Worgen",
 }
 function Describe.familyPlural(f)
   return FAMILY_PLURAL[f] or (Describe.family(f) .. "s")
@@ -245,6 +249,9 @@ function Describe.intent(intent, run)
   elseif a == "comboShield" then body = "immune below " .. fmtInt(intent.combos) .. " combos, " .. turns(intent.turns)
   elseif a == "haste" then body = "-" .. seconds(intent.seconds) .. " move time, " .. turns(intent.turns)
   elseif a == "heal" then body = "heals " .. fmtInt(intent.amount) .. " HP"
+  elseif a == "convert" then body = "every " .. orbName(intent.from) .. " orb turns " .. orbName(intent.to)
+  elseif a == "phase" then body = "can't be hit, " .. turns(intent.turns)
+  elseif a == "veil" then body = "Heal orbs heal " .. pct(1 - (intent.mult or 1)) .. " less, " .. turns(intent.turns)
   elseif a == "wait" then return name
   else body = a end
   return name .. ": " .. body
@@ -260,6 +267,7 @@ function Describe.teamStatus(run)
   if st.shield then out[#out + 1] = "Shielded: " .. pct(st.shield.reduce) .. " less damage (" .. turns(st.shield.turns) .. ")" end
   if st.haste then out[#out + 1] = "Rushed: -" .. seconds(st.haste.seconds) .. " move time (" .. turns(st.haste.turns) .. ")" end
   if st.moveBonus then out[#out + 1] = "Focused: +" .. seconds(st.moveBonus.seconds) .. " move time (" .. turns(st.moveBonus.turns) .. ")" end
+  if st.veil then out[#out + 1] = "Veiled: Heal orbs heal " .. pct(1 - (st.veil.mult or 1)) .. " less (" .. turns(st.veil.turns) .. ")" end
   for _, b in ipairs(st.buffs or {}) do
     local subject = who(b)
     if subject == "" then subject = "Team " end
@@ -281,6 +289,7 @@ function Describe.enemyStatus(e)
   if st.shield then out[#out + 1] = "Guarded: takes " .. pct(st.shield.reduce) .. " less damage (" .. turns(st.shield.turns) .. ")" end
   if st.absorb then out[#out + 1] = "Absorbs " .. orbName(st.absorb.attr) .. " (" .. turns(st.absorb.turns) .. ")" end
   if st.comboShield then out[#out + 1] = "Immune below " .. fmtInt(st.comboShield.combos) .. " combos (" .. turns(st.comboShield.turns) .. ")" end
+  if st.phased then out[#out + 1] = "Out of reach: can't be hit (" .. turns(st.phased.turns) .. ")" end
   if st.enraged then out[#out + 1] = "Enraged: ATK " .. fmtMult(ns.Combat.ENRAGE_MULT) end
   return out
 end

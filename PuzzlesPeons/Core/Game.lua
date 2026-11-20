@@ -577,7 +577,8 @@ function Game.setTarget(db, enemyIndex)
   local run = db.run
   if not run then return end
   local e = enemyIndex and run.enemies[enemyIndex]
-  if e and not e.dead then run.target = enemyIndex else run.target = nil end
+  -- A phased enemy (Revision 5, Shadow Port) cannot be selected.
+  if e and ns.Combat.targetable(e) then run.target = enemyIndex else run.target = nil end
 end
 
 function Game.moveTime(db)

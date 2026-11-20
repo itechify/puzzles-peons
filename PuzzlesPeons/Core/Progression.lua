@@ -194,6 +194,13 @@ Progression.RESTRICTIONS = {
     end
     return true
   end,
+  -- No member whose main or sub attribute is Shadow (Revision 5, Shadowfang Keep).
+  noShadow = function(team)
+    for _, m in ipairs(team) do
+      if m.attr == "shadow" or m.sub == "shadow" then return false end
+    end
+    return true
+  end,
 }
 
 -- The medal ids a won run earns (whether or not already owned), in ns.MedalOrder order.
@@ -243,6 +250,13 @@ Progression.OFFENDERS = {
     local out = {}
     for _, m in ipairs(team) do
       if activeHeals(m.active) then out[#out + 1] = m end
+    end
+    return out
+  end,
+  noShadow = function(team)
+    local out = {}
+    for _, m in ipairs(team) do
+      if m.attr == "shadow" or m.sub == "shadow" then out[#out + 1] = m end
     end
     return out
   end,
