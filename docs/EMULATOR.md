@@ -11,6 +11,7 @@ client. Anything that depends on exact client behaviour belongs in `docs/CLIENT_
 
 ```sh
 cd tools/emulator && pnpm install && cd ../..        # once: fengari + esbuild
+python -I tools/extract/export_fonts.py               # once: the client's fonts, for real text metrics (optional)
 node tools/emulator/build.mjs                         # writes tools/emulator/dist/
 # open tools/emulator/dist/index.html directly (file://), no server needed
 node --test tools/emulator/test/                      # headless smoke tests
@@ -71,6 +72,8 @@ console.log(w.dumpTree({ visibleOnly: true }));
 - `savedVariables`: starting saved data, as Lua text or `{ VarName: jsValue }`.
 - `store`: `{ get(addon), set(addon, text) }`. Defaults to in memory. `savedVariablesFile: 'x.json'` persists to disk.
 - `uiScale` (default 0.64), `screen: { width, height }` (default 1920x1080), `frameMs` (default 1000/60).
+- `fonts: 'approx'` measures text with the old approximate width table instead of the client's fonts. `kerning: true`
+  applies the fonts' pair kerning. See "Text metrics".
 - `printErrors: true` logs Lua errors to stderr as they happen. `onLog(kind, payload)` receives error, warning, chat and sound events.
 
 World methods:
@@ -82,6 +85,7 @@ World methods:
 - `keyDown(key)` (`'Escape'`, `'ENTER'`, `'A'`, ...), `keyUp(key)`, `typeText(str)`, `setModifiers({ shift, ctrl, alt })`
 - `runSlash(text)`, `reload()`, `logout()`, `saveVariables()`, `lua(code)`
 - `getErrors()`, `clearErrors()`, `getWarnings()`, `getChat()`, `getSounds()`, `getMissingGlobals()`, `getMissingArt()`
+- `textFit({ tightPct })`: the visible strings the client would cut off (see "Text metrics")
 - `getFrame(name)`, `findFrames(pred)`, `findRegions(pred)`, `findText(substring)`, `dumpTree({ visibleOnly, regions })`
 - `animEffects`: a `Map` of region to the current `{ alpha, matrix }` animation effect.
 
@@ -117,6 +121,8 @@ node tools/emulator/run.mjs my-check.mjs                             # export de
 - anchor errors
 - client-style error messages
 - Lua 5.3-only syntax being rejected
+- font objects from the client XML, advance widths and kerning from the client fonts, the approximate fallback, and
+  the text-fit audit (`fonts.test.mjs`; the metric tests are skipped if the fonts are not extracted)
 
 `lua51-oracle.test.mjs` runs `test/lua/numeric-probe.lua` under the repo's real Lua 5.1 (`_scratch/lua`, see
 `scripts/setup-lua.sh`) and under the emulator, and requires identical output. It is skipped if no Lua 5.1 binary exists.
@@ -220,8 +226,9 @@ Calling `SetBackdrop` on a frame without BackdropTemplate fails as in the modern
 - Style: `SetTextColor`, `SetJustifyH/V`, `SetWordWrap`, `SetMaxLines`, `SetSpacing`, `SetShadowOffset/Color`, `SetTextScale`.
 - Measuring: `GetStringWidth`, `GetStringHeight`, `GetNumLines`, `IsTruncated`.
 - Markup: `|cAARRGGBB...|r`, `|T path:h:w|t`, `|A atlas|a`, `|n`, `||` and hyperlinks.
-- About 150 global font objects (GameFontNormal/Highlight/Disable in every size, NumberFont*, GameTooltipText,
-  SystemFont_*, Fancy*, Game<N>Font), plus `CreateFont`.
+- The client's 427 global font objects (GameFont*, NumberFont*, SystemFont_*, GameTooltipText, Fancy*, Game<N>Font
+  and so on) with the file, height, flags, colour, shadow and justification from the client's XML (see "Text
+  metrics"), plus `CreateFont`.
 
 **Animations:** AnimationGroup and these animation types:
 
@@ -286,6 +293,126 @@ Texture paths are lowercased, given forward slashes and stripped of the extensio
 Missing files draw a magenta checkerboard labelled with the file name. Missing atlases draw a colored box labelled with the
 atlas name. Both are listed under Warnings.
 
+## Text metrics
+
+When the client's fonts have been extracted, text is measured and drawn with them, so you can judge whether text fits
+without the client.
+
+### Fonts and font objects
+
+`python -I tools/extract/export_fonts.py` reads the fonts read-only from the install's CASC storage. It writes them to
+`tools/emulator/client-art/fonts/` (gitignored), with a `fonts.json` manifest. The client's `_forever_/Fonts/*.slug`
+files are a compiled glyph cache, not fonts. Blizzard fonts get `<FileDataID>.slug` and `.slugo` (outlined), and fonts
+that addons load from their own folders get `override_<hash>.slugo`.
+
+| Font file | FileDataID | Emulator family | Used by |
+|---|---|---|---|
+| `Fonts\FRIZQT__.TTF` | 615960 | `friz` | GameFont*, SystemFont_*, GameTooltip*, the addon's `SetFont` calls |
+| `Fonts\ARIALN.TTF` | 615958 | `narrow` | NumberFont*, ChatFont* |
+| `Fonts\MORPHEUS.TTF` | 615962 | `morpheus` | Fancy*, QuestTitleFont, the quest fonts |
+| `Fonts\SKURRI.TTF` | 615961 | `skurri` | CombatTextFont and other damage-text fonts |
+
+`FRIZQT___CYR.ttf` and `NIM_____.ttf` are exported as well, but nothing measures with them yet. A font path the emulator
+does not know is measured as `friz`.
+
+The global font objects are generated from Blizzard's `Blizzard_Fonts_Shared` XML. The generator follows the TOC's load
+order for the in-game client and takes the roman member of each FontFamily. Its output, `src/core/fontdefs.generated.js`,
+is checked in, so the UI source is not needed at run time. To regenerate it (the defaults read
+`../bispector/_scratch/extract/interface/`):
+
+```sh
+node tools/emulator/scripts/gen-fontdefs.mjs [<ui-source dir>] [<globalcolors.json>]
+```
+
+No name is defined twice in that XML. The hand-written list in `fonts.js` now only covers names the XML lacks. The font
+objects the addon uses:
+
+| Font object | File | Height | Flags | Shadow | Colour |
+|---|---|---|---|---|---|
+| GameFontNormal | FRIZQT__ | 12 | | 1,-1 black | NORMAL_FONT_COLOR (1, 0.82, 0) |
+| GameFontHighlight | FRIZQT__ | 12 | | 1,-1 black | white |
+| GameFontDisable | FRIZQT__ | 12 | | 1,-1 black | grey 0.5 |
+| GameFontNormalSmall | FRIZQT__ | 10 | | 1,-1 black | NORMAL_FONT_COLOR |
+| GameFontHighlightSmall | FRIZQT__ | 10 | | 1,-1 black | white |
+| GameFontDisableSmall | FRIZQT__ | 10 | | 1,-1 black | DISABLED_FONT_COLOR (grey 0.5) |
+| GameFontNormalLarge | FRIZQT__ | 16 | | 1,-1 black | 1, 0.82, 0 |
+| GameFontHighlightLarge | FRIZQT__ | 16 | | 1,-1 black | white |
+| GameFontNormalHuge | FRIZQT__ | 20 | | 1,-1 black | 1, 0.82, 0 |
+| NumberFontNormal | ARIALN | 14 | OUTLINE | none | white |
+
+### How width is computed
+
+`src/core/ttf.js` reads each TTF's `cmap`, `hmtx` and pair kerning (the `kern` table, or GPOS PairPos).
+`src/core/fontmetrics.js` turns them into a single `measureText(str, height, family)`:
+
+```
+width = sum over characters of (advance + kerning with the previous character, if on) / unitsPerEm * height
+```
+
+Headless runs (`createWorld`) and the page use the same tables. `build.mjs` embeds the fonts (base64, about 470 KB) and
+their tables in `dist/fonts.js`. Browsers block fonts loaded from `file://` URLs as cross-origin, so the page registers
+them with `FontFace` as "WoW friz", "WoW narrow" and so on. The renderer draws the line breaks the core computed, not the
+browser's own wrapping, so a screenshot wraps exactly where a headless check measured. In headless Edge, canvas
+`measureText` with the loaded face matches the tables to three decimals. CSS kerning and ligatures are off to match.
+
+Wrapping breaks at spaces. Line height is the font height plus `SetSpacing`.
+
+### Not verified against the client
+
+- The font's height (the XML `height` or the `SetFont` size) is taken as its em size.
+- Kerning is off by default. The fonts carry kern tables (FRIZQT__ has about 1000 pairs, all negative), so leaving them
+  out measures slightly wide, the safe side for "does it fit". Kerning makes strings 0 to 4% narrower. Turn it on with
+  `PP_EMU_KERNING=1`, `createWorld({ kerning: true })` or `?kerning=1` on the page.
+- Line height equals the font height. The font's own ascender plus descender is 1.215 em for FRIZQT__.
+- Outlines add no width.
+- Truncation is drawn as a CSS ellipsis.
+
+Two lines in the client settle all of these. The emulator's output is in the comment:
+
+```
+/run F=F or UIParent:CreateFontString(nil,nil,"GameFontNormal")F:SetPoint("CENTER")F:SetText("AVATAR Ty To Wa 1234567890")print(F:GetStringWidth(),F:GetLineHeight())
+/run F:SetWidth(60)F:SetText("Hello World again")print(F:GetStringHeight(),F:GetNumLines())F:Hide()
+-- emulator, no kerning: 184.632 12, then 36 3. With kerning: 176.94 12, then 36 3.
+```
+
+If the client prints about 176.9, it kerns. If it prints another width, the em scale differs: multiply `EM_PER_HEIGHT`
+in `fontmetrics.js` by the client's width divided by 184.632. If the height for 3 lines is not 36, a third of it is the
+line height.
+
+### Fallback
+
+Without extracted fonts, text is measured with the old per-character table and Node prints a warning once. The page then
+measures and draws with fallback CSS fonts on a canvas. `PP_EMU_FONTS=approx`, `createWorld({ fonts: 'approx' })` and
+`?fonts=approx` force the same thing. The font tests skip when the fonts are absent.
+
+### Text-fit sweep
+
+```sh
+node tools/qa/textfit.mjs [scenario ...] [--tight=5] [--kerning] [--approx] [--json=path]
+```
+
+This runs `tools/qa/scenarios.mjs` with an audit hooked into every emulated client: `createWorld` calls
+`globalThis.__EMU_ON_WORLD` when it is set. The audit runs after an emulated frame, at most every 100 ms of game time and
+only when layout or text changed. It checks every visible FontString (`src/core/textfit.js`) and reports:
+
+- **width**: a line that does not wrap (or has no space to break at) is wider than its box, so the client cuts it off.
+- **height**: the wrapped lines are taller than the box, or there are more of them than `SetMaxLines` allows.
+- **word**: a single word is wider than its wrapping box.
+- **outside**: the drawn text goes past its parent frame. This covers auto-sized strings, button labels and boxes wider
+  than their panel. Parents narrower than 24 units count as anchors and are skipped. Some of these are by design, so
+  review them by hand.
+- **tight**: the string fits now but would not if every glyph were `--tight` percent wider (default 5). The axis says
+  what would happen: `width` (cut off), `height` (one more line than the box holds), or `parent` (past the parent's
+  edge). Auto-sized boxes grow with the text. Tooltip lines are skipped, because a tooltip sizes itself to its lines.
+
+A cut-off finding is marked **marginal** when it would fit with glyphs `--tight` percent narrower. Its verdict depends
+on the calibration (kerning, em scale), so check those in the client first.
+
+Each finding names the screen (`PP_NS.UI.current`) and the key path (for example `team.leaderLine` or
+`results.camp.levels`). It also gives the font, the space needed against the space available, the box size and the
+scenarios that reached it. The report goes to stdout and to `_scratch/textfit/report.json`. The exit status is 1 if
+anything is cut off. The sweep covers only the screens and states the scenarios reach.
+
 ## Known fidelity gaps
 
 These are emulator choices, not verified client facts. Check anything that matters in the client.
@@ -299,12 +426,8 @@ These are emulator choices, not verified client facts. Check anything that matte
   - Errors carry the same `file:line:` prefix, but tracebacks are Fengari's.
 - **No XML, no secure or protected frames.** Combat lockdown is only a flag. Taint and secure templates do nothing.
   `RegisterEvent` does not check event names.
-- **Text metrics:**
-  - The browser measures with fallback fonts (Friz Quadrata if installed, else Palatino or Georgia; Arial Narrow for
-    `ARIALN`). Headless measuring uses a per-character width table, so string widths differ slightly between the two
-    and from the client.
-  - Line height equals font size.
-  - Truncation uses CSS ellipsis.
+- **Text metrics:** see "Text metrics: not verified against the client". Without extracted fonts, widths come from an
+  approximate table.
 - **Drawing:**
   - Backdrop edges are CSS borders, not the 8-piece edge files.
   - `SetTexCoord` with 8 arguments uses the bounding box, so it cannot rotate.

@@ -3,6 +3,7 @@
 import fengari from 'fengari';
 import { World } from '../core/world.js';
 import { DomRenderer, FONT_CSS } from './renderer.js';
+import { createMeasurer } from '../core/fontmetrics.js';
 
 const bundle = window.__EMU_BUNDLE;
 const params = new URLSearchParams(location.search);
@@ -23,11 +24,34 @@ const store = {
   set: (name, text) => { try { localStorage.setItem(svKey(name), text); } catch { /* storage unavailable */ } },
 };
 
-// ---------------------------------------------------------------- text measurement with the same fonts the DOM uses
+// ---------------------------------------------------------------- text measurement
+// With the client's fonts embedded by build.mjs (window.__EMU_FONTS), the page measures from the same advance-width
+// tables as the headless runs and draws with the same TTFs. Without them (or with ?fonts=approx), it measures the
+// fallback CSS fonts on a canvas.
+const embedded = window.__EMU_FONTS;
+const useClientFonts = !!(embedded && Object.keys(embedded.metrics || {}).length && params.get('fonts') !== 'approx');
+const kerning = params.get('kerning') === '1';
+let fontsReady = Promise.resolve([]);
+if (useClientFonts) {
+  const faces = [];
+  for (const [fam, b64] of Object.entries(embedded.files || {})) {
+    const bin = atob(b64); const bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    const face = new FontFace(`WoW ${fam}`, bytes.buffer);
+    document.fonts.add(face);
+    faces.push(face.load());
+  }
+  fontsReady = Promise.all(faces);
+} else if (embedded) {
+  console.warn('[emulator] ?fonts=approx: measuring with fallback fonts');
+} else {
+  console.warn('[emulator] client fonts not embedded (run python -I tools/extract/export_fonts.py, then rebuild): measuring with fallback fonts');
+}
 const canvas = document.createElement('canvas');
 const ctx = canvas.getContext('2d');
 const measureCache = new Map();
-function measureText(str, size, family) {
+const measureText = useClientFonts ? createMeasurer(embedded.metrics, { kerning }) : measureCanvas;
+function measureCanvas(str, size, family) {
   const key = `${family}|${str}`;
   let w = measureCache.get(key);
   if (w === undefined) {
@@ -76,6 +100,7 @@ document.body.innerHTML = `
     </div>
   </div>
 </div>`;
+if (kerning) document.body.classList.add('emu-kerning');
 const $ = (id) => document.getElementById(id);
 const stage = $('stage');
 const viewport = $('viewport');
@@ -100,7 +125,7 @@ function makeWorld() {
 }
 const dirty = { logs: true, chat: true, sounds: true };
 // For agents driving the page: window.emu.world is the same World API the headless runner exposes.
-window.emu = { renderer, get world() { return world; } };
+window.emu = { renderer, get world() { return world; }, fontsReady, fonts: useClientFonts ? 'client' : 'fallback', kerning };
 makeWorld();
 
 // ---------------------------------------------------------------- stage fit + input

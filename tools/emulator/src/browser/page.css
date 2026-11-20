@@ -45,6 +45,9 @@ button.danger.on { background: #3a1414; border-color: var(--red); color: #ffb3ad
 .emu-texture .emu-inner { position: absolute; inset: 0; }
 .emu-missing { color: #ffd6f6; font: 9px/1.1 ui-monospace, Consolas, monospace; overflow: hidden; display: flex; align-items: flex-end; padding: 1px; text-shadow: 0 0 2px #000, 0 0 2px #000; outline: 1px dashed rgba(255, 120, 230, .6); outline-offset: -1px; }
 .emu-text { display: flex; flex-direction: column; overflow: visible; }
+/* Match the measurer: no kerning (unless ?kerning=1) and no ligatures, so drawn widths equal measured ones. */
+.emu-text { font-kerning: none; font-variant-ligatures: none; font-feature-settings: "kern" 0, "liga" 0; }
+body.emu-kerning .emu-text { font-kerning: normal; font-feature-settings: "liga" 0; }
 .emu-text .emu-textline { display: block; width: 100%; }
 .emu-text.emu-wrap { overflow: hidden; }
 .emu-text:not(.emu-wrap) .emu-textline { overflow: hidden; text-overflow: ellipsis; }

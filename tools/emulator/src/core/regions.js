@@ -601,7 +601,7 @@ export class FontString extends LayeredRegion {
     if (!this.wordWrap && maxWidth > 0) nLines = Math.min(nLines, runs.filter((r) => r.t === 'br').length + 1);
     const width = Math.max(0, ...widths);
     const height = this.text === '' ? 0 : nLines * f.size + Math.max(0, nLines - 1) * f.spacing;
-    return { width, height, lines: nLines, font: f, runs };
+    return { width, height, lines: nLines, font: f, runs, lineRuns: lines.slice(0, nLines), widths };
   }
   intrinsicWidth() {
     if (this.width > 0) return this.width;

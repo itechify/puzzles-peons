@@ -6,6 +6,7 @@ import { PRELUDE } from '../lua/prelude.js';
 import { parseToc } from './toc.js';
 import { Media } from './media.js';
 import { approxTextWidth } from './text.js';
+import { textFit } from './textfit.js';
 import { ScriptObject, Region, LayeredRegion, Texture, MaskTexture, FontString, Font, STRATA, LAYERS, POINTS } from './regions.js';
 import {
   Frame, Button, CheckButton, StatusBar, Slider, EditBox, Cooldown, ScrollFrame, ModelBase, PlayerModel, DressUpModel,
@@ -767,6 +768,8 @@ export class World {
     for (const f of this.frames) for (const r of f.regions) if (pred(r)) out.push(r);
     return out;
   }
+  /** Visible FontStrings the client would cut off with the current metrics (see textfit.js). */
+  textFit(opts) { return textFit(this, opts); }
   findText(str) { return this.findRegions((r) => r instanceof FontString && r.isVisible() && r.plainText().includes(str)); }
   /** Rect in UIParent coordinates { left, bottom, width, height, right, top, cx, cy } or null. */
   uiRect(region) {

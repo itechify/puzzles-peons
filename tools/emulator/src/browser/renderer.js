@@ -6,11 +6,12 @@ import { Frame, Button, CheckButton, StatusBar, Slider, EditBox, Cooldown, Model
 import { parseMarkup } from '../core/text.js';
 import { mul, IDENTITY } from '../core/animation.js';
 
+// "WoW <family>" faces are the client's own TTFs, registered by main.js when the build embedded them.
 export const FONT_CSS = {
-  friz: '"Friz Quadrata TT", "Friz Quadrata", "Palatino Linotype", "Book Antiqua", Palatino, Georgia, serif',
-  narrow: '"Arial Narrow", "Roboto Condensed", "Liberation Sans Narrow", Arial, sans-serif',
-  morpheus: '"Morpheus", "Cinzel", "Trajan Pro", "Times New Roman", serif',
-  skurri: '"Skurri", "Cinzel", Georgia, serif',
+  friz: '"WoW friz", "Friz Quadrata TT", "Friz Quadrata", "Palatino Linotype", "Book Antiqua", Palatino, Georgia, serif',
+  narrow: '"WoW narrow", "Arial Narrow", "Roboto Condensed", "Liberation Sans Narrow", Arial, sans-serif',
+  morpheus: '"WoW morpheus", "Morpheus", "Cinzel", "Trajan Pro", "Times New Roman", serif',
+  skurri: '"WoW skurri", "Skurri", "Cinzel", Georgia, serif',
 };
 
 const H_UNITS = 768;
@@ -315,9 +316,11 @@ export class DomRenderer {
     return { fam, px, shadow: shadows.join(',') || 'none' };
   }
 
-  markupHtml(text, baseColor, px) {
+  markupHtml(text, baseColor, px) { return this.runsHtml(parseMarkup(text), px); }
+
+  runsHtml(runs, px) {
     let html = '';
-    for (const run of parseMarkup(text)) {
+    for (const run of runs) {
       if (run.t === 'br') html += '<br>';
       else if (run.t === 'tex') {
         const size = (run.h || 0) > 0 ? run.h / 12 * px : px;
@@ -349,10 +352,13 @@ export class DomRenderer {
       const s = e.el.style;
       s.fontFamily = fam; s.fontSize = `${px}px`; s.lineHeight = `${px + f.spacing * scale * k}px`;
       s.textShadow = shadow; s.color = color; s.justifyContent = jv; s.textAlign = jh;
-      s.whiteSpace = wrap ? 'normal' : 'nowrap';
+      s.whiteSpace = 'pre';
       e.el.classList.toggle('emu-wrap', wrap);
     }
-    const html = this.markupHtml(fs.text, f.color, px);
+    // Draw the core's own line breaks (the same metrics the headless checks use), not the browser's wrapping.
+    const rr = fs.rect();
+    const m = fs.measure(wrap && rr ? rr.w / scale : 0);
+    const html = m.lineRuns.map((runs) => this.runsHtml(runs, px)).join('<br>');
     if (html !== e.html) { e.html = html; e.el.innerHTML = `<span class="emu-textline">${html}</span>`; }
   }
 

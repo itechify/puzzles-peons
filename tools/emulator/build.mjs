@@ -11,7 +11,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import * as esbuild from 'esbuild';
-import { loadAddonDir, buildManifest } from './src/node/index.js';
+import { loadAddonDir, buildManifest, loadClientFontMetrics, CLIENT_FONTS_DIR } from './src/node/index.js';
+import { FAMILY_FILES } from './src/core/fontmetrics.js';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const REPO = path.resolve(HERE, '..', '..');
@@ -69,6 +70,13 @@ async function build() {
   const clientCount = Object.keys(Object.values(out.addons)[0].manifest.client).length;
   console.log(`  client-art: ${clientCount} PNGs`);
   fs.writeFileSync(path.join(DIST, 'addons.js'), `window.__EMU_BUNDLE = ${JSON.stringify(out)};\n`);
+  // The client's fonts (tools/extract/export_fonts.py), embedded as base64 with their metric tables: fonts loaded
+  // from file:// URLs are blocked as cross-origin, and the page must measure exactly what the headless runs do.
+  const metrics = loadClientFontMetrics();
+  const files = {};
+  for (const fam of Object.keys(metrics)) files[fam] = fs.readFileSync(path.join(CLIENT_FONTS_DIR, FAMILY_FILES[fam])).toString('base64');
+  fs.writeFileSync(path.join(DIST, 'fonts.js'), `window.__EMU_FONTS = ${JSON.stringify({ metrics, files })};\n`);
+  console.log(Object.keys(metrics).length ? `  client fonts: ${Object.keys(metrics).join(', ')}` : '  client fonts: not extracted (the page will use fallback fonts; run python -I tools/extract/export_fonts.py)');
 
   await esbuild.build({
     entryPoints: [path.join(HERE, 'src', 'browser', 'main.js')],
@@ -92,6 +100,7 @@ ${cssText}
 <body>
 <noscript>The emulator needs JavaScript.</noscript>
 <script src="addons.js"></script>
+<script src="fonts.js"></script>
 <script src="emulator.js"></script>
 </body>
 </html>

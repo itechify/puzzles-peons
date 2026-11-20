@@ -1,5 +1,8 @@
-// Global font objects (approximations of the client's FrameXML fonts).
+// Global font objects. FONT_DEFS (generated from the client's Blizzard_Fonts_Shared XML by
+// scripts/gen-fontdefs.mjs) gives file, height, flags, colour, shadow and justification; DEFS below is the older
+// hand-written list, used only for names the XML does not define.
 import { Font } from './regions.js';
+import { FONT_DEFS } from './fontdefs.generated.js';
 
 const FRIZ = 'Fonts\\FRIZQT__.TTF';
 const ARIALN = 'Fonts\\ARIALN.TTF';
@@ -52,11 +55,17 @@ export function createFonts(world) {
     world.vm.setGlobal(name, f);
     return f;
   };
-  for (const d of DEFS) make(...d);
+  for (const [name, [font, size, flags, color, shadowOffset, shadowColor, justifyH, justifyV, spacing]] of Object.entries(FONT_DEFS)) {
+    const f = new Font(world, name, { font, size, flags, color: color.slice(), shadowOffset: shadowOffset.slice(), shadowColor: shadowColor.slice(), justifyH, justifyV });
+    f.spacing = spacing || 0;
+    world.fonts.set(name, f);
+    world.vm.setGlobal(name, f);
+  }
+  for (const d of DEFS) if (!world.fonts.has(d[0])) make(...d);
   for (const n of [10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 22, 24, 25, 27, 28, 30, 32, 36, 40, 46, 48, 52, 58, 64, 69, 72]) {
-    make(`Game${n}Font`, FRIZ, n, '', WHITE);
-    make(`Game${n}Font_Shadow`, FRIZ, n, '', WHITE);
-    make(`Game${n}Font_Outline`, FRIZ, n, 'OUTLINE', WHITE);
+    if (!world.fonts.has(`Game${n}Font`)) make(`Game${n}Font`, FRIZ, n, '', WHITE);
+    if (!world.fonts.has(`Game${n}Font_Shadow`)) make(`Game${n}Font_Shadow`, FRIZ, n, '', WHITE);
+    if (!world.fonts.has(`Game${n}Font_Outline`)) make(`Game${n}Font_Outline`, FRIZ, n, 'OUTLINE', WHITE);
   }
 }
 
