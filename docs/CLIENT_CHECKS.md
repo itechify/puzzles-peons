@@ -78,7 +78,7 @@ brand-new addon folder may not be picked up by `/reload`, and type `/pp`.
 - [ ] Inline `|T...:13:13|t` icons render in dungeon rows.
 
 ## Revision 2 screens
-- [ ] The middle dot in "Owned · Skill 1/2" renders in the client font (else replace it with " - ").
+- [x] The middle dot renders: BiSpector and Blackthornes_Farmer, installed on this client, ship it in tooltip text (checked offline 2026-11-20).
 - [ ] The contract picker draws over the nav and under its confirm dialog. The mouse wheel scrolls it over its rows.
 - [ ] Text fits in the real font: Team's leader/helper lines with "Affects: …", the Train line, the Home contract panel, the Results camp line.
 

@@ -25,5 +25,19 @@ while IFS= read -r line; do
   [ -f "$path" ] || { echo "TOC lists missing file: $path"; status=1; }
 done < PuzzlesPeons/PuzzlesPeons.toc
 
+# Font rule: player text may use only ASCII plus the middle dot (U+00B7, which other Forever addons render).
+if command -v python >/dev/null 2>&1; then
+  python -I - <<'PY' || status=1
+import glob, sys
+bad = []
+for f in glob.glob('PuzzlesPeons/**/*.lua', recursive=True):
+    for n, line in enumerate(open(f, encoding='utf-8'), 1):
+        if any(ord(ch) > 127 and ch != '·' for ch in line):
+            bad.append(f'{f}:{n}: non-ASCII character the client font may lack')
+print('
+'.join(bad)) if bad else None
+sys.exit(1 if bad else 0)
+PY
+fi
 "$root/scripts/lua.sh" tests/run.lua tests/*_test.lua || status=1
 exit $status
