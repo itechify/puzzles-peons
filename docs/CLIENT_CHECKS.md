@@ -99,3 +99,5 @@ brand-new addon folder may not be picked up by `/reload`, and type `/pp`.
 ## Revision 5 (Shadowfang Keep)
 - [ ] The worgen models (displays 729, 657, 11179) look right. The Keep's ghosts are HD humans whose ghostly look comes from a server aura,
       so check whether they render as plain humans and, if so, prefer the banshee display (9534) for them.
+- [ ] A phased (Shadow Port) enemy's model ghosts through `SetModelAlpha`. The dungeon list's "N more" tab chevrons rotate correctly,
+      sit above the contract panel and modals, and the mouse wheel over a tab scrolls the list.

@@ -45,4 +45,6 @@ with real drags and checks /reload, Esc mid-drag, rewards-once and combat hide. 
 - QA note: the kobold playthrough bot sometimes loses its first run now. That is variance (88% vs 87% first-run win rate over 240 seeds).
 - Revision 4 is done: Heroic versions of all three dungeons (Candlesmoke Blight skyfall, Scorched Fields, Fog of the Foundry), ×1.5
   rewards, +2 contract progress, a Heroic medal. Save version 5. Tests: 167 Lua and 23 UI scenarios.
-- Next ideas: a team switcher (saved teams per dungeon), a 4th dungeon (e.g. Shadowfang Keep or Wailing Caverns), sound pass in client.
+- Revision 5 is done: Shadowfang Keep (4th dungeon: Curse of the Worgen, Veil of Shadow, Arugal's Shadow Port, Blood Moon heroic,
+  four worgen/undead recruits). Save version 6. The UI was split into smaller files (pixel-identical). Tests: 179 Lua, 24+ UI scenarios.
+- Next ideas: a team switcher (saved teams per dungeon), floating action labels that don't cover enemy names, a sound pass in the client.

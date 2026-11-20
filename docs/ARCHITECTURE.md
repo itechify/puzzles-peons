@@ -495,3 +495,9 @@ statuses; there is no new event type and nothing above is renamed.
   it is hurt and has 4+ Shadow orbs. Knobs: `DUNGEON_MULT="shadowfang=hp/atk"` scales a dungeon's enemies and
   `HEROIC_NOMOD="shadowfang"` turns its Heroic modifier off for an A/B. Normal rows for the other dungeons are byte-identical
   to Revision 4.
+
+## UI additions (Revision 5)
+- Home's dungeon list (`UI/Screens/Home/List.lua`) shows three cards at a time. It scrolls one card per wheel notch, with a rail and
+  "N more" edge tabs, and opens on the newest open dungeon or the run in progress.
+- `UI/Screens/Battle/Shadow.lua` presents the Shadowfang mechanics: the curse intent, phased enemies (ghosted, an "Out of reach" plate,
+  no target), the Veiled chip and "VEILED -50%" heal numbers, and Blood Moon enrage marks on HP bars.
