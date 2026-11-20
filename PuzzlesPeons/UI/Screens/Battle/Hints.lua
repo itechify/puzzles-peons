@@ -108,6 +108,11 @@ local HINTS = {
   -- Revision 6: the first floor of Shadowfang says what helps against its healing tricks (run = db.run).
   { key = "shadowfang", text = "The curse and the veil cut your healing here. Healing potions heal in full, and Shadowfang Darksoul turns Shadow back into Heal.",
     when = function(_, _, run) return run ~= nil and run.dungeon == "shadowfang" and run.floor == 1 end },
+  -- The same for the two board-mechanic dungeons: what the water and the bombs do, and what answers them.
+  { key = "blackfathom", text = "The water rises here. Orbs under water can't match until it drains, and a Blackfathom Sea Witch drains it at once.",
+    when = function(_, _, run) return run ~= nil and run.dungeon == "blackfathom" and run.floor == 1 end },
+  { key = "gnomeregan", text = "Bombs tick down on the board here. Match three in a line to defuse them, or let a Mechano-Tank defuse them all.",
+    when = function(_, _, run) return run ~= nil and run.dungeon == "gnomeregan" and run.floor == 1 end },
   -- Revision 5 (Shadowfang Keep). These come first: what they explain lasts a move or two.
   { key = "phased", text = "An enemy that is out of reach can't be hit or targeted. It still counts down, so heal, shield or attack another enemy.",
     when = function(vm)

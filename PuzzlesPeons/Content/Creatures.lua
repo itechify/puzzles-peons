@@ -78,7 +78,9 @@ ns.Creatures = {
     active = "rally", leader = "for_the_alliance",
     asset = "human_peasant", icon = I .. "INV_Misc_Head_Human_01",
     flavor = "More work? Yes, milord. Right away, milord. Sigh." },
-  gnome_tinker = { name = "Gnome Tinker", family = "peon", attr = "fire", sub = "frost", rarity = 2,
+  -- family2 (Gnomeregan): also a Gnome, so King of Gnomeregan counts it. No leader before Gnomeregan
+  -- names gnomes, so the Peon squad's numbers elsewhere are unchanged; the oneFamily medal reads `family` only.
+  gnome_tinker = { name = "Gnome Tinker", family = "peon", family2 = "gnome", attr = "fire", sub = "frost", rarity = 2,
     hp = { 160, 480 }, atk = { 62, 186 }, rcv = { 14, 42 },
     active = "overclock", leader = "tinker_time",
     asset = "gnome_tinker", icon = I .. "INV_Misc_Head_Gnome_01",
@@ -206,6 +208,69 @@ ns.Creatures = {
     active = "lupine_howl", leader = "lord_of_the_pack",
     asset = "wolf_master_nandos", icon = I .. "Spell_Beastmaster_wolf",
     flavor = "He holds Arugal's staff now, and every worgen in the Keep comes when he howls." },
+
+  ---------------------------------------------------------------- Blackfathom Deeps
+  -- Gelihast is the late-game Murloc leader: x2.5, x3.25 with Frost and Nature. With a Tidecaller helper (x3) a
+  -- Murloc reaches x9.75 before the x8 cap (tests/balance_test.lua keeps every pair at x10 or less).
+  gelihast = { name = "Gelihast", family = "murloc", attr = "frost", sub = "nature", rarity = 3,
+    hp = { 230, 700 }, atk = { 84, 255 }, rcv = { 16, 48 },
+    active = "warlord_rally", leader = "murloc_warlord",
+    asset = "gelihast", icon = I .. "Achievement_Reputation_MurlocOracle",
+    flavor = "Warlord of the Blackfathom murlocs. He keeps the nets mended and the shrine full of shiny things." },
+  ghamoo_ra = { name = "Ghamoo-ra", family = "beast", attr = "nature", rarity = 3,
+    hp = { 300, 900 }, atk = { 64, 195 }, rcv = { 12, 36 },
+    active = "shell_ward", leader = "ancient_shell",
+    asset = "ghamoo_ra", icon = I .. "Ability_Hunter_Pet_Turtle",
+    flavor = "A turtle the size of a cart. Arrows bounce off, and so do most opinions." },
+  blackfathom_sea_witch = { name = "Blackfathom Sea Witch", family = "naga", attr = "frost", sub = "shadow", rarity = 2,
+    hp = { 140, 420 }, atk = { 60, 180 }, rcv = { 18, 54 },
+    active = "ebb_tide", leader = "siren_song",
+    evolvesTo = "lady_sarevess", evolveItem = "fathom_core", evolveGold = 1200,
+    asset = "blackfathom_sea_witch", icon = I .. "INV_Misc_NagaFemale",
+    flavor = "She sings the water up and sings it down again. Mostly down, if you ask nicely." },
+  twilight_acolyte = { name = "Twilight Acolyte", family = "twilight", attr = "shadow", sub = "holy", rarity = 2,
+    hp = { 150, 450 }, atk = { 62, 186 }, rcv = { 16, 48 },
+    active = "twilight_rite", leader = "dark_devotion",
+    asset = "twilight_acolyte", icon = I .. "Ability_Druid_TwilightsWrath",
+    flavor = "Joined the Twilight's Hammer for the robes. Stayed because leaving is complicated." },
+  -- The Sea Witch with the Fathom Core (the Blackfathom trophy), on the same siren mesh. Her leader skill counts
+  -- Naga and Murlocs, the sea folk of the Deeps; it is scoped by family so no Peon pair goes past x10.
+  lady_sarevess = { name = "Lady Sarevess", family = "naga", attr = "frost", sub = "shadow", rarity = 3,
+    hp = { 220, 660 }, atk = { 88, 265 }, rcv = { 18, 54 },
+    active = "frost_volley", leader = "call_of_the_deep",
+    asset = "lady_sarevess", icon = I .. "INV_POLEARM_2H_NAGA_A_01",
+    flavor = "The Fathom Core answers to her now. So does every naga in the Deeps." },
+
+  ---------------------------------------------------------------- Gnomeregan
+  -- King of Gnomeregan stays at x2.5 for Gnomes: Work Complete! (x4) also counts the Gnome Tinker, a Peon.
+  mekgineer_thermaplugg = { name = "Mekgineer Thermaplugg", family = "gnome", family2 = "mechanical", attr = "fire", sub = "nature", rarity = 3,
+    hp = { 240, 720 }, atk = { 88, 268 }, rcv = { 14, 42 },
+    active = "overdrive", leader = "king_of_gnomeregan",
+    asset = "mekgineer_thermaplugg", icon = I .. "INV_Misc_Head_ClockworkGnome_01",
+    flavor = "He flooded Gnomeregan with radiation to save it. He would like you to stop bringing that up." },
+  mechano_tank = { name = "Mechano-Tank", short = "Mechano Tank", family = "mechanical", attr = "fire", rarity = 2,
+    hp = { 200, 600 }, atk = { 56, 168 }, rcv = { 10, 30 },
+    active = "defusal_kit", leader = "armor_plating",
+    evolvesTo = "crowd_pummeler_9_60", evolveItem = "thermaplugg_gyro_core", evolveGold = 1400,
+    asset = "mechano_tank", icon = I .. "INV_Gizmo_02",
+    flavor = "Eight legs, two cannons and a bomb disposal arm that someone added later and never labelled." },
+  -- short: the name where a card's caption is too narrow for the full one (the Results recruit row).
+  electrocutioner_6000 = { name = "Electrocutioner 6000", short = "Electro 6000", family = "mechanical", attr = "nature", rarity = 3,
+    hp = { 220, 660 }, atk = { 86, 262 }, rcv = { 12, 36 },
+    active = "megavolt", leader = "high_voltage",
+    asset = "electrocutioner_6000", icon = I .. "Spell_Nature_LightningShield",
+    flavor = "Built to guard the city. Now it guards whoever keeps it charged." },
+  leper_gnome = { name = "Leper Gnome", family = "gnome", attr = "nature", sub = "shadow", rarity = 2,
+    hp = { 150, 450 }, atk = { 58, 174 }, rcv = { 20, 60 },
+    active = "scrub_down", leader = "survivors",
+    asset = "leper_gnome", icon = I .. "Achievement_Character_Gnome_Male",
+    flavor = "Glows a little in the dark. Says it is fine. It is mostly fine." },
+  -- The Mechano-Tank with Thermaplugg's Gyro-Core (the Gnomeregan trophy). Its leader skill counts machines only.
+  crowd_pummeler_9_60 = { name = "Crowd Pummeler 9-60", family = "mechanical", attr = "fire", rarity = 3,
+    hp = { 250, 760 }, atk = { 90, 275 }, rcv = { 12, 36 },
+    active = "coin_operated", leader = "pummel_protocol",
+    asset = "crowd_pummeler_960", icon = I .. "Achievement_Dungeon_CoinOperatedCrowdPummeler",
+    flavor = "Insert one coin to start. Nobody has found the slot that makes it stop." },
 }
 
 -- The three starter squads, leader first.

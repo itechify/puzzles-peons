@@ -36,14 +36,14 @@ function Combat.hasModifier(run, key)
 end
 
 -- Skyfall weights for Board.resolve: nil (the Board defaults, so the RNG stream of a normal run is
--- unchanged) unless the run has "blightSkyfall", which adds Blight at `weight` x a normal orb.
--- "scorched" makes Heal orbs fall at `heal` x their normal rate.
+-- unchanged) unless the run has "blightSkyfall" or "fallout" (Gnomeregan), which add Blight at `weight`
+-- x a normal orb. "scorched" makes Heal orbs fall at `heal` x their normal rate.
 function Combat.skyfallWeights(run)
   local m = Combat.modifier(run)
-  if not m or (m.key ~= "blightSkyfall" and m.key ~= "scorched") then return nil end
+  if not m or (m.key ~= "blightSkyfall" and m.key ~= "scorched" and m.key ~= "fallout") then return nil end
   local w = {}
   for k, v in pairs(ns.Board.DEFAULT_WEIGHTS) do w[k] = v end
-  if m.key == "blightSkyfall" then w.blight = tonumber(m.weight) or 0.6 end
+  if m.key == "blightSkyfall" or m.key == "fallout" then w.blight = tonumber(m.weight) or 0.6 end
   if m.key == "scorched" then w.heal = (w.heal or 1) * (tonumber(m.heal) or 0.5) end
   return w
 end
@@ -420,6 +420,20 @@ function Combat.makeIntent(run, e, rng)
     end
     intent.slot = slots[rng:int(1, #slots)]
     intent.turns = spec.turns
+    -- Blackfathom (Kelris's Sleep): `n` members at once. The first pick is the same single draw as a
+    -- one-member bind; each further member is drawn from the rest, and never more than the team has.
+    -- `slots` (every bound slot, the first one included) is set only when more than one is bound.
+    local n = math.min(tonumber(spec.n) or 1, #slots)
+    if n > 1 then
+      local rest = {}
+      for _, s in ipairs(slots) do if s ~= intent.slot then rest[#rest + 1] = s end end
+      intent.slots = { intent.slot }
+      for _ = 2, n do
+        local k = rng:int(1, #rest)
+        intent.slots[#intent.slots + 1] = table.remove(rest, k)
+      end
+      table.sort(intent.slots)
+    end
   elseif a == "blight" then
     intent.n = spec.n
   elseif a == "shield" then
@@ -450,11 +464,17 @@ function Combat.makeIntent(run, e, rng)
     intent.rows = spec.rows
     if not spec.rows then intent.n = spec.cells end
     intent.turns = spec.turns
+    -- Heroic "tide" (Blackfathom, The Tide Rises): every flood lasts `turns` longer.
+    local tide, m = Combat.hasModifier(run, "tide")
+    if tide then intent.turns = (intent.turns or 1) + (tonumber(m.turns) or 1) end
   elseif a == "bombs" then
     -- Volatile Bombs: `n` random orbs become bombs with `fuse`; each one that goes off deals `amount`
     -- (pre-mitigation, like an attack's per-hit amount): spec.dmg when given, else ATK x spec.mult.
     intent.n, intent.fuse = spec.n, spec.fuse
     intent.amount = spec.dmg or floor(atk * (spec.mult or 1) + 0.5)
+    -- Heroic "fallout" (Gnomeregan): every fuse is `fuse` shorter, never below 1.
+    local fallout, m = Combat.hasModifier(run, "fallout")
+    if fallout then intent.fuse = math.max(1, (intent.fuse or 1) - (tonumber(m.fuse) or 1)) end
   end
   return intent, spec
 end
@@ -551,6 +571,20 @@ function Combat.enemyAct(run, i, rng, events, preemptive)
       ev.slot = it.slot
       ev.status = { bind = { slot = it.slot, turns = m.bound } }
     end
+    -- A bind of several members (intent.slots): every one is bound; `slots` and `status.binds` list them
+    -- all, while `slot` and `status.bind` keep the first one for an older presenter.
+    if type(it.slots) == "table" and #it.slots > 1 then
+      ev.slots, ev.status = {}, ev.status or {}
+      ev.status.binds = {}
+      for _, s in ipairs(it.slots) do
+        local mm = run.team[s]
+        if mm then
+          mm.bound = math.max(mm.bound or 0, it.turns)
+          ev.slots[#ev.slots + 1] = s
+          ev.status.binds[#ev.status.binds + 1] = { slot = s, turns = mm.bound }
+        end
+      end
+    end
   elseif a == "shield" then
     e.status.shield = { reduce = it.reduce, turns = it.turns }
     ev.status = { shield = { reduce = it.reduce, turns = it.turns } }
@@ -594,7 +628,9 @@ function Combat.enemyAct(run, i, rng, events, preemptive)
   ev.hp = run.hp
   events[#events + 1] = ev
   -- Advance the pattern (an override replaces one action without advancing).
-  if it.override then e.override = nil
+  -- After a threshold swapped the pattern (e.fresh), the step stays on the new pattern's first action.
+  if it.override then e.override, e.fresh = nil, nil
+  elseif e.fresh then e.fresh = nil
   else e.step = (e.step % #e.pattern) + 1 end
 end
 
@@ -612,9 +648,18 @@ function Combat.checkThresholds(run, events)
             e.status.enraged = true
             events[#events + 1] = { type = "enemyStatus", enemy = i, status = "enraged", mult = Combat.ENRAGE_MULT }
           end
+          -- A new pattern (Blackfathom and Gnomeregan bosses: a second phase): the enemy cycles through it
+          -- from its first action once the current one (or the threshold's own action) has gone.
+          if type(th.pattern) == "table" and #th.pattern > 0 then
+            e.pattern = ns.Util.deepCopy(th.pattern)
+            e.step, e.fresh = 1, true
+          end
           if th.action then
             e.override = th.action
-            events[#events + 1] = { type = "enemyStatus", enemy = i, status = "threshold", action = th.action }
+            events[#events + 1] = { type = "enemyStatus", enemy = i, status = "threshold", action = th.action,
+              phase = (type(th.pattern) == "table") or nil }
+          elseif type(th.pattern) == "table" and #th.pattern > 0 then
+            events[#events + 1] = { type = "enemyStatus", enemy = i, status = "threshold", action = th.pattern[1], phase = true }
           end
           e.dirty = true
         end

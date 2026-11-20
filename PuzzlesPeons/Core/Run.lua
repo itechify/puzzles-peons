@@ -25,7 +25,7 @@ function Run.member(entry)
   return {
     uid = entry.uid, key = entry.key, level = entry.level or 1, skill = entry.skill or 0,
     hp = s.hp, atk = s.atk, rcv = s.rcv,
-    attr = c.attr, sub = c.sub, family = c.family,
+    attr = c.attr, sub = c.sub, family = c.family, family2 = c.family2,
     active = c.active, leader = c.leader, cd = Run.startCd(cdMax), cdMax = cdMax, bound = 0,
   }
 end

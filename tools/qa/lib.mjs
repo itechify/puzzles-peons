@@ -51,8 +51,10 @@ local function keysOf(events)
       add("enemyAction:" .. tostring(e.action))
       if e.preemptive then add("enemyAction:preemptive") end
       if type(e.hits) == "table" and #e.hits > 1 then add("enemyAction:multiHit") end
+      if type(e.slots) == "table" and #e.slots > 1 then add("enemyAction:bindMany") end
     elseif t == "enemyStatus" then
       add("enemyStatus:" .. tostring(e.status))
+      if e.phase then add("enemyStatus:phase") end
     elseif t == "statusTick" then
       add("statusTick:" .. tostring(e.what))
     elseif t == "active" then

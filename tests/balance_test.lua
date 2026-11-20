@@ -39,7 +39,7 @@ end
 
 local function asMember(key)
   local c = ns.Creatures[key]
-  return { key = key, attr = c.attr, sub = c.sub, family = c.family, leader = c.leader }
+  return { key = key, attr = c.attr, sub = c.sub, family = c.family, family2 = c.family2, leader = c.leader }
 end
 
 -- The uncapped stacked multiplier (what the leader effects alone give).

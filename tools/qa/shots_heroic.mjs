@@ -131,6 +131,13 @@ try {
     for _, e in pairs(p.collection) do e.level = 12 end
     local function give(key, level) local uid = ns.Profile.addCreature(p, key, 0); p.collection[uid].level = level; return uid end
     PP_HOGGER = give("hogger", 12)
+    -- Pinned run seeds (the UI passes time(), which differs between runs): the same boards every time, so the
+    -- fixed drags below always find matches and Blight falls in.
+    if not PP_SEEDED then
+      PP_SEEDED, PP_SEED = true, 4242
+      local orig = ns.Game.startRun
+      ns.Game.startRun = function(db, key, seed, ...) PP_SEED = PP_SEED + 1; return orig(db, key, PP_SEED, ...) end
+    end
     p.tutorial.helperHint = true; p.tutorial.drag = true
     for _, k in ipairs({ "active", "bind", "comboShield", "absorb", "blight", "target" }) do p.tutorial[k] = true end
     ns.Game.setTeamSlot(ns.db, p.activeTeam, 5, PP_HOGGER)
@@ -211,7 +218,7 @@ try {
 
   // The Deadmines Heroic: the fog (a shorter timer) and the header.
   await goHome();
-  await lua(`${H}.list:ScrollTo(3); return 1`);
+  await lua(`${H}.list:EnsureVisible(3); return 1`);
   await repaint('home');
   await click(`${H}.list.cells[${await cell('deadmines')}].start`);
   await sleep(1800);

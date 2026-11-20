@@ -14,6 +14,10 @@ ns.Items = {
     flavor = "The red bandana of the Defias Brotherhood, slightly singed." },
   arugal_staff = { name = "Arugal's Gnarled Staff", kind = "trophy", dungeon = "shadowfang", icon = I .. "INV_Staff_13",
     flavor = "It still hums when the moon is up. Wolf Master Nandos wants it, and so does his pack." },
+  fathom_core = { name = "Fathom Core", kind = "trophy", dungeon = "blackfathom", icon = I .. "INV_Misc_Gem_Pearl_04",
+    flavor = "A pearl that holds the tide. A Blackfathom Sea Witch would know what to do with it." },
+  thermaplugg_gyro_core = { name = "Thermaplugg's Gyro-Core", kind = "trophy", dungeon = "gnomeregan", icon = I .. "INV_Gizmo_KhoriumPowerCore",
+    flavor = "Still spinning. Bolt it into a Mechano-Tank and stand well back." },
 }
 
 for key, it in pairs(ns.Items) do it.key = key end

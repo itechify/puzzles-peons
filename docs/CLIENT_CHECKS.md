@@ -47,6 +47,15 @@ animations exist), sounds (only with `sound`), font metrics, and memory. Items b
 - [ ] The Defias Watchman elite's model (`defias_watchman`) and the supply icons (INV_Potion_50/32/95/26/20) render (`/pp check` probes them).
 - [ ] The worgen models (displays 729, 657, 11179) look right. The Keep's ghosts are HD humans whose ghostly look comes from a server aura: check whether they render as plain humans and, if so, prefer the banshee display (9534).
 - [ ] A phased (Shadow Port) enemy's model ghosts through `SetModelAlpha`.
+- [ ] Blackfathom Deeps and Gnomeregan models (`docs/research/assets.md`, "Blackfathom Deeps and Gnomeregan additions"). Look hardest at:
+  - Viscous Fallout: the reference display is a green water-elemental mesh, not a slime. Check that it reads as radiation ooze.
+  - Murkshallow Snapclaw: the reference display is a lobstrok (a lobster-like crab), not `creature/crab`.
+  - The HD humanoids, which take their look from customization data: Twilight Acolyte (dwarf), Twilight Aquamancer (orc female),
+    Twilight Lord Kelris (orc male), Leper Gnome and Dark Iron Agent. Check they are dressed, not bare default characters.
+  - The shared meshes: the sea turtle (Aku'mai Fisher, Ghamoo-ra), the siren (Sea Witch, Tide Priestess, Lady Sarevess) and the
+    spider tank (Mechano-Tank, Electrocutioner 6000). Check that the display scale tells them apart.
+  - Aku'mai (hydra), Thermaplugg (gnome pounder) and Crowd Pummeler 9-60 (gnome bot) in the 130 px enemy column: framing and scale.
+- [ ] The water overlay and its turn count on flooded cells, and the fuse number on bomb orbs, are readable over the real orb art.
 - [ ] The fonts and texture paths used by Theme and Widgets exist, with no green "missing texture" boxes. The Heroic medal icon (`Achievement_Dungeon_GloryoftheHero`) renders. Inline `|T...:13:13|t` icons render in dungeon rows, state, legend and supplies lines.
 - [ ] Combo-shield and absorb plates stay legible over real 3D models, and the countdown badge highlight on tutorial hint 3 is visible. The Heroic colour is readable on the red Deadmines card.
 - [ ] `FontString:SetFont` after inheriting a font object keeps its colour and shadow (`Theme.FloorFont`). Battle text is at least 11 px.
@@ -55,6 +64,8 @@ animations exist), sounds (only with `sound`), font metrics, and memory. Items b
 - [ ] SoundKit and FileDataID sounds play, and are silent when sound is off (`/pp check sound`).
 - [ ] `PlaySoundFile` exists and plays. It is confirmed only by installed addons, not by the API docs; SoundKit sounds still play without it (`/pp check sound`).
 - [ ] The combo chime rises across combos, and enemy attacks use creature voices, never raid-warning or ready-check sounds.
+- [ ] The Blackfathom and Gnomeregan enemies use family sounds (naga, sea turtle, hydra, trogg, gnome, gnome pounder for the machines, slime for
+  Viscous Fallout; `SOUND_PREFIX` in `UI/Screens/Battle.lua`). None was auditioned: check that each one suits its enemy and is not too loud.
 - [ ] Five combat pulls with the window open give one chat line in total and no open or close sounds.
 
 ## Text fit (needs the real font)

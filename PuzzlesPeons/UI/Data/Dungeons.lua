@@ -54,12 +54,16 @@ local DUNGEON_ADVICE = {
   westfall = "The Watchman's Smoke Bomb needs 3 combos per move. The Foe Reaper absorbs Fire, so match other colours.",
   deadmines = "Bosses need 3-4 combos per move (Rhahk'Zor 3, VanCleef 4). Chain several small matches.",
   shadowfang = "Curse of the Worgen turns Heal orbs to Shadow, so heal before it lands. Arugal ports out of reach right before his biggest hit.",
+  blackfathom = "Orbs under water can't match. Aku'mai floods the bottom row, then two rows below half HP, so build your lines higher up.",
+  gnomeregan = "Bombs go off when their count runs out and hit the whole team. Match three in a line to defuse them.",
 }
 
 -- What to bring, for a dungeon that punishes a team that comes unprepared (Revision 6). No Shadowfang
 -- enemy makes Blight, so the Purification Draught is not named: only full heals and the curse's answer.
 local DUNGEON_PREP = {
   shadowfang = "The curse and the veil cut your healing: pack a Minor Healing Potion, or bring Shadowfang Darksoul.",
+  blackfathom = "Water blocks the bottom of the board: bring a Blackfathom Sea Witch to drain it.",
+  gnomeregan = "Bombs leave Blight behind: pack a Purification Draught, or bring a Mechano-Tank to defuse them.",
 }
 
 function D.dungeonPrep(key)
@@ -74,7 +78,14 @@ function D.dungeonAdvice(key)
   return DUNGEON_ADVICE[key]
 end
 
-local DUNGEON_ICON = { elwynn = "gnoll", westfall = "golem", deadmines = "defias", shadowfang = "worgen" }
+local DUNGEON_ICON = { elwynn = "gnoll", westfall = "golem", deadmines = "defias", shadowfang = "worgen",
+  blackfathom = "hydra", gnomeregan = "mechanical" }
+
+-- A dungeon tuned against evolved leaders (Shadowfang and later): its card says "Best with an evolved leader".
+function D.dungeonHard(key)
+  local def = D.dungeon(key)
+  return def ~= nil and def.hard == true
+end
 
 function D.dungeonIcon(def)
   if def and def.art and def.art.icon then return def.art.icon end

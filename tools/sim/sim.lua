@@ -14,6 +14,10 @@
 --            ("murloc*"), e.g. "heroic", "westfall heroic", "*+helper deadmines heroic L18"
 --            Revision 5: "shadowfang" (normal rows at L16-20, plain, with a helper, evolved, and the
 --            "worgen" roster of the new recruits) and "shadowfang heroic"
+--            Blackfathom and Gnomeregan: "blackfathom" / "gnomeregan" (each squad with its helper, plain and
+--            evolved, around the recommended level, and the rosters of the new recruits: "gelihast", "gnomes")
+--            and "blackfathom heroic" / "gnomeregan heroic". Levels stop at the rarity caps (2-star 20, 3-star 25),
+--            so an L25 row has every 2-star member at 20.
 -- Columns: win%, mean turns of a win, p25/p50 turns of wins, mean turns per normal floor,
 -- mini-boss and boss floor, mean HP left on a win, and the floors where losses happened.
 -- Same seeds every invocation, so tables are comparable between tuning passes.
@@ -139,7 +143,13 @@ local function scoreCombos(run, combos)
   local used = math.min(heal, missing)
   local frac = run.hp / run.maxHp
   local w = frac < 0.4 and 2.5 or (frac < 0.7 and 1 or 0.15)
-  return (dealt / math.max(1, totalHp)) * 100 + kills * 15 + (used / run.maxHp) * 100 * w + summary.total * 1.5
+  local defused = 0
+  if summary.orbs.bomb and run.board.meta then
+    local sum, n = 0, 0
+    for _, m in pairs(run.board.meta) do sum, n = sum + (m.dmg or 0), n + 1 end
+    if n > 0 then defused = summary.orbs.bomb * (sum / n) / run.maxHp * 100 * 1.2 end
+  end
+  return (dealt / math.max(1, totalHp)) * 100 + kills * 15 + (used / run.maxHp) * 100 * w + summary.total * 1.5 + defused
 end
 
 local function choosePath(db, rng)
@@ -206,6 +216,18 @@ local function useActives(db)
         elseif e.kind == "buff" then use = use and Combat.alive(run) > 0
         end
       end
+      -- Board mechanics (Blackfathom, Gnomeregan): these decide on their own, whatever the other effects say.
+      for _, e in ipairs(def.effects) do
+        if e.kind == "drain" then
+          local n = 0
+          for _ in pairs(run.board.fx or {}) do n = n + 1 end
+          use = n >= 6
+        elseif e.kind == "defuse" then
+          local n, soon = 0, false
+          for _, m in pairs(run.board.meta or {}) do n = n + 1; if (m.fuse or 9) <= 1 then soon = true end end
+          use = n >= 2 or soon
+        end
+      end
       if use then Game.useActive(db, slot) end
     end
   end
@@ -255,12 +277,21 @@ local HELPERS = {
   -- Revision 5: helpers that are not capped below the level band (the Kobold Miner is 1-star, cap 15).
   -- Water Elemental: Frost x2 at 4+ combos; Black Whelp: x2 at a 5+ orb combo (Kobold Fire, Peon rainbow).
   shadowfang = { murloc = "water_elemental", kobold = "black_whelp", peon = "black_whelp" },
+  blackfathom = { murloc = "water_elemental", kobold = "black_whelp", peon = "black_whelp" },
+  gnomeregan = { murloc = "water_elemental", kobold = "black_whelp", peon = "black_whelp" },
 }
 
 local ROSTERS = {
   elemental = { "fire_elemental", "harvest_golem", "water_elemental", "riverpaw_mystic", "earth_elemental" },
   -- Revision 5: a team of the Shadowfang recruits (Nandos leads, the Moonwalker helps).
   worgen = { "wolf_master_nandos", "shadowfang_darksoul", "tormented_spirit", "forsaken_gravedigger", "shadowfang_moonwalker" },
+  -- Blackfathom: Gelihast leads the Murloc squad with the Tidecaller as helper (the late-game Murloc home).
+  gelihast = { "gelihast", "murloc_oracle", "murloc_forager", "murloc_coastrunner", "murloc_tidecaller" },
+  -- The same comparison as murloc*+helper (the squad's members and its Water Elemental helper) with Gelihast leading
+  -- instead of the Tidecaller: does the new leader beat the evolved one on equal terms?
+  gelihastw = { "gelihast", "murloc_forager", "murloc_oracle", "murloc_coastrunner", "water_elemental" },
+  -- Gnomeregan: Thermaplugg leads gnomes and machines (the Gnome Tinker counts), Electrocutioner 6000 helps.
+  gnomes = { "mekgineer_thermaplugg", "mechano_tank", "leper_gnome", "gnome_tinker", "electrocutioner_6000" },
 }
 
 local CONFIGS = {}
@@ -270,7 +301,8 @@ local HEROIC = FILTER ~= nil and FILTER:find("heroic", 1, true) ~= nil
 -- Deadmines 16-18), every squad with a helper it could own by then (the Deadmines helpers: Water
 -- Elemental for Murlocs, Kobold Miner otherwise), with the starter leader and, from the evolve level
 -- on, its evolved form ("*").
-local HEROIC_LEVELS = { elwynn = { 8, 10 }, westfall = { 12, 14 }, deadmines = { 16, 18 }, shadowfang = { 20, 22 } }
+local HEROIC_LEVELS = { elwynn = { 8, 10 }, westfall = { 12, 14 }, deadmines = { 16, 18 }, shadowfang = { 20, 22 },
+  blackfathom = { 24, 25 }, gnomeregan = { 25 } }
 if HEROIC then
   for _, d in ipairs(ns.DungeonOrder) do
     for _, level in ipairs(HEROIC_LEVELS[d]) do
@@ -281,7 +313,7 @@ if HEROIC then
         for _, evolve in ipairs({ false, true }) do
           if canEvolve or not evolve then
             CONFIGS[#CONFIGS + 1] = { starter = starter, dungeon = d, level = level, heroic = true,
-              helper = (d == "shadowfang" and HELPERS.shadowfang or HELPERS.deadmines)[starter], evolve = evolve or nil }
+              helper = (ns.Dungeons[d].hard and HELPERS[d] or HELPERS.deadmines)[starter], evolve = evolve or nil }
           end
         end
       end
@@ -297,7 +329,7 @@ elseif MEDALS then
         CONFIGS[#CONFIGS + 1] = { starter = starter, dungeon = d, level = level, helper = HELPERS[d][starter] }
       end
       -- Revision 5: by Shadowfang every starter leader can be evolved (the Deadmines trophy is in hand).
-      if d == "shadowfang" then
+      if ns.Dungeons[d].hard then
         CONFIGS[#CONFIGS + 1] = { starter = starter, dungeon = d, level = level, helper = HELPERS[d][starter], evolve = true }
       end
     end
@@ -337,6 +369,23 @@ else
     for _, level in ipairs({ 16, 18, 20 }) do
       CONFIGS[#CONFIGS + 1] = { starter = "peon", roster = ROSTERS.worgen, name = "worgen", dungeon = "shadowfang", level = level,
         evolve = evolve or nil }
+    end
+  end
+  -- Blackfathom Deeps (recommended 22) and Gnomeregan (24): each squad with its helper, its leader plain at the
+  -- recommended level and evolved two levels either side; then the new recruit rosters.
+  for _, dl in ipairs({ { "blackfathom", { 20, 22, 24 } }, { "gnomeregan", { 22, 24, 25 } } }) do
+    local d, levels = dl[1], dl[2]
+    for _, starter in ipairs({ "murloc", "kobold", "peon" }) do
+      CONFIGS[#CONFIGS + 1] = { starter = starter, dungeon = d, level = levels[2], helper = HELPERS[d][starter] }
+      for _, level in ipairs(levels) do
+        CONFIGS[#CONFIGS + 1] = { starter = starter, dungeon = d, level = level, helper = HELPERS[d][starter], evolve = true }
+      end
+    end
+    for _, name in ipairs({ "worgen", "gelihast", "gelihastw", "gnomes" }) do
+      for _, level in ipairs({ levels[2], levels[3] }) do
+        CONFIGS[#CONFIGS + 1] = { starter = "peon", roster = ROSTERS[name], name = name, dungeon = d, level = level,
+          evolve = (name == "worgen") or nil }
+      end
     end
   end
 end

@@ -6,7 +6,7 @@ How the design got here is in "History" at the end, and the playtest and critiqu
 
 A short, replayable orb-matching RPG that keeps the feel of Puzzle & Dragons: plan, drag one orb through the board in a single
 gesture, then watch the combos and cascades pay off. The theme is Warcraft: you collect murlocs, kobolds, gnolls, elementals,
-undead, worgen, beasts, dragonkin and Defias, and their abilities follow who they are.
+undead, worgen, beasts, dragonkin, Defias, naga, gnomes and machines, and their abilities follow who they are.
 
 Pillars:
 1. **The drag is the game.** It must be responsive and readable, and the time pressure fair.
@@ -25,6 +25,7 @@ Pillars:
 | Shadow | `shadow` | shadow, death, fel and curses |
 | Heal | `heal` | restores the team, attacks nothing |
 | Blight | `blight` | a jammer: enemies create it; it matches and clears but does nothing |
+| Bomb | `bomb` | Volatile Bombs (Gnomeregan): an enemy turns orbs into bombs with a fuse; never falls from the sky |
 
 Advantage cycle: Fire beats Frost, Frost beats Nature, Nature beats Fire; Holy and Shadow beat each other. Advantage deals
 x2, disadvantage x0.5 (`Orbs.mult`). The battle UI shows a strong/weak arrow over each enemy while you aim. Normal skyfall draws the
@@ -54,7 +55,10 @@ six real orbs at equal weight and never Blight.
   The same creature can be on several teams. Teams have no names: a tab shows the team's number, and on the Team screen its leader's icon.
 - A creature has a main attribute, an optional sub attribute, a family, HP/ATK/RCV (linear from level 1 to its cap), one active
   skill and one leader skill. Rarity sets the level cap: 1 star 15, 2 stars 20, 3 stars 25.
-- Families: murloc, kobold, peon (peon, peasant, laborer-type folk), gnoll, beast, elemental, undead, defias, dragonkin, worgen.
+- Families: murloc, kobold, peon (peon, peasant, laborer-type folk), gnoll, beast, elemental, undead, defias, dragonkin, worgen, naga,
+  twilight (the Twilight's Hammer), gnome and mechanical (shown as Machine). A creature may have a second family that leader skills also
+  count: the Peon squad's Gnome Tinker is a Peon and a Gnome, and Mekgineer Thermaplugg a Gnome and a Machine. The one-family medal
+  reads the first family only.
 
 ## Damage and healing (per turn)
 
@@ -85,7 +89,7 @@ actions, plus optional HP-threshold overrides that fire once and an optional pre
 | `attack` | ATK x mult, optionally several hits |
 | `blight` | converts N random orbs to Blight |
 | `poison` | damage per turn for N turns (never kills: leaves 1 HP) |
-| `bind` | a team member cannot attack or use its active for N turns |
+| `bind` | a team member cannot attack or use its active for N turns; with `n` (Kelris's Sleep), that many different members |
 | `shield` | the enemy takes less damage for N turns |
 | `absorb` | one attribute heals the enemy instead of hurting it for N turns |
 | `comboShield` | damage is nullified unless the turn reaches N+ combos |
@@ -94,7 +98,10 @@ actions, plus optional HP-threshold overrides that fire once and an optional pre
 | `convert` | every orb of one type on the board becomes another (Curse of the Worgen: Heal to Shadow) |
 | `phase` | Shadow Port: the enemy cannot be hit or selected for N moves, but still counts down and acts |
 | `veil` | Veil of Shadow: Heal-orb healing is multiplied by 0.5 for N moves (actives and supplies are not affected) |
+| `flood` | Rising Water: the bottom rows, or N random dry cells, are under water for N moves (see "Board mechanics") |
+| `bombs` | Volatile Bombs: N random orbs become bombs with a fuse; each one left when its fuse runs out explodes (see "Board mechanics") |
 | `enrage` (threshold) | ATK x1.5 once, below a HP fraction |
+| `pattern` (threshold) | a second phase: below a HP fraction the enemy plays its threshold action, then a new cycle (Aku'mai, Thermaplugg) |
 
 Elite enemies (a floor's `elite`) always spawn first. The tutorial floor uses `endure`: an enemy that cannot drop below 1 HP
 until a given move.
@@ -107,7 +114,8 @@ levels, cooldown never below 2). A duplicate of a creature at its skill cap conv
 
 Active effects (combinable): `convert`, `spawn`, `delay`, `shield`, `heal` / `healPct`, `cure`, `buff` (by attribute or family),
 `moveTime`, `cleanse` (Blight to Heal and cure poison), `gravity` (percent of current HP to all enemies), `strike` (fixed attack at
-the target, attribute applies), `reroll` (new board). Supplies reuse this vocabulary.
+the target, attribute applies), `reroll` (new board), `drain` (every flooded cell dries), `defuse` (every bomb becomes an orb, Fire by
+default). Supplies reuse this vocabulary.
 
 Leader effects: `stat` (static multipliers by family or attribute), `combos` (n combos), `bigMatch` (a combo of n+ orbs),
 `rainbow` (n+ attributes matched; Heal and Blight never count), `attrsAll` (every listed type matched), `multiCombo` (n+ separate combos
@@ -116,8 +124,9 @@ condition fails), so "x1.5, rising to x2.5" is one effect. Each leader skill nam
 
 ## Roster (`Content/Creatures.lua`)
 
-36 entries: 3 starter squads (4 starters + 1 evolved form each), 15 recruits, 4 Shadowfang recruits, 1 evolved Shadowfang form and 1 retired creature
-(Mine Skeleton: it no longer drops but saves that own one keep a working creature). Evolved forms are not contract targets.
+46 entries: 3 starter squads (4 starters + 1 evolved form each), 15 recruits, 4 Shadowfang recruits and 1 evolved form, 4 Blackfathom recruits
+and 1 evolved form, 4 Gnomeregan recruits and 1 evolved form, and 1 retired creature (Mine Skeleton: it no longer drops but saves that own one
+keep a working creature). Evolved forms are not contract targets.
 
 **Starter squads** (pick one; leader first). Starter creatures have no drop source except where noted, but every starter
 creature is a contract target (see Progression), so no pick locks you out of anything.
@@ -135,7 +144,8 @@ creature is a contract target (see Progression), so no pick locks you out of any
   (needs VanCleef's Bandana, level 12, 800 gold; *Work Complete!*: Peon ATK x2, x2.5 / x3.5 / x4 at 3 / 4 / 5 attributes).
 
 Zug Zug and Work Complete! apply to Peons only, and Candle Is Mine! to Kobold Fire, because applied team-wide they stack past the x8
-cap with an Elemental Fury helper. `tests/balance_test.lua` enumerates every lead and helper pair one save can own and checks the cap.
+cap with an Elemental Fury helper. For the same reason the later leaders are scoped by family, and no leader that counts Gnomes goes past
+x2.5: Work Complete! (x4) also counts the Gnome Tinker. `tests/balance_test.lua` enumerates every lead and helper pair one save can own and checks the cap.
 The evolved leaders match Hogger's flat x2 when their condition fails and beat it when it holds.
 
 **Recruits and where they drop** (chance per defeated enemy, before pity; bosses are certain on a first clear):
@@ -157,6 +167,14 @@ The evolved leaders match Hogger's flat x2 when their condition fails and beat i
 | Shadowfang Darksoul | Shadowfang 12% (*Dark Mending*: Shadow to Heal, the answer to the curse; *Twilight Pact*: Worgen HP x1.3, RCV x1.5, Heal x1.25) |
 | Tormented Spirit | Shadowfang 15% (*Spectral Wail*: delay 1 and cleanse; *Chill of the Grave*: +1 s, 15% less damage) |
 | Wolf Master Nandos (3 stars) | Shadowfang floor-5 boss (*Master of the Pack*: Worgen HP x1.3, ATK x2.5, x3.5 at 2+ Shadow combos). Evolves to **Packleader Nandos** (needs Arugal's Gnarled Staff, level 12, 1,000 gold; *Lord of the Pack*: Worgen HP x1.5, ATK x3, x4 at 2+ Shadow combos; *Lupine Howl*: delay every enemy 1 and 5 Shadow orbs, cooldown 7) |
+| Ghamoo-ra (3 stars) | Blackfathom floor-2 boss (Beast, Nature; *Ancient Shell*: team HP x1.3, 30% less damage; *Shell Ward*: 60% shield for 2 turns) |
+| Gelihast (3 stars) | Blackfathom floor-4 boss (Murloc, Frost/Nature; *Murloc Warlord*: Murloc HP x1.3, ATK x2.5, x3.25 at 5+ combos; *Warlord's Rally*: Murloc ATK x1.5 for 2 turns and 3 Nature orbs). The late-game Murloc leader: with the Tidecaller as helper a Murloc reaches the x8 cap |
+| Blackfathom Sea Witch | Blackfathom: Sea Witch 12%, Lady Sarevess elite 20% (Naga, Frost/Shadow; *Ebb Tide*: drain the water and 3 Frost orbs; *Siren Song*: Frost ATK x1.5, Heal x1.25). Evolves to **Lady Sarevess** (needs the Fathom Core, level 12, 1,200 gold; *Call of the Deep*: Naga and Murloc HP x1.3, ATK x2, x3 with Frost and Nature; *Frost Volley*: drain and a x5 Frost strike) |
+| Twilight Acolyte | Blackfathom: Acolyte 15%, Twilight Lord Kelris elite 20% (Twilight, Shadow/Holy; *Twilight Rite*: Frost to Shadow; *Dark Devotion*: Shadow and Holy ATK x1.5) |
+| Electrocutioner 6000 (3 stars) | Gnomeregan floor-4 boss (Machine, Nature; *Megavolt*: 20% of every enemy's current HP; *High Voltage*: Nature ATK x1.5, x2.5 at 4+ combos) |
+| Mekgineer Thermaplugg (3 stars) | Gnomeregan final boss (Gnome and Machine, Fire/Nature; *King of Gnomeregan*: Gnome and Machine ATK x2, x2.5 at 5+ combos, 15% less damage; *Overdrive*: +2 s, 3 Fire and 3 Nature orbs) |
+| Mechano-Tank | Gnomeregan: Mechano-Tank 15%, Crowd Pummeler 9-60 elite 20% (Machine, Fire; *Defusal Kit*: every bomb and Blight orb to Fire; *Armor Plating*: Machine HP x1.5, 10% less damage). Evolves to **Crowd Pummeler 9-60** (needs Thermaplugg's Gyro-Core, level 12, 1,400 gold; *Pummel Protocol*: Machine HP x1.3, ATK x2, x3 at 4+ combos; *Pummel*: defuse and a x5 Fire strike) |
+| Leper Gnome | Gnomeregan: Leper Gnome 15% (Gnome, Nature/Shadow; *Scrub Down*: cleanse and 3 Nature orbs; *Survivors*: Gnome HP x1.5, RCV x1.5) |
 
 Foe Reaper 4000 and Gilnid drop nothing. Recruit **pity**: each miss adds 5% to that creature's chance until it drops. A defeat or
 abandon keeps its misses but never resets pity.
@@ -172,13 +190,17 @@ Team HP, cooldowns and statuses carry over; floors do not heal you. A win unlock
 | Westfall | 5 | 7 | Floor 4 elite **Defias Watchman** opens with Smoke Bomb (3-combo shield). **Foe Reaper 4000**: *Overheat* absorbs Fire, then *Oil Spill* makes Blight |
 | The Deadmines | 6 | 12 | Floor 3 **Rhahk'Zor** (opens behind a 3-combo Ogre Wall, enrages at 50%), floor 5 **Gilnid** (*Molten Slag* Blight, poison), floor 6 **Edwin VanCleef** (4-combo Cloak of Shadows, multi-hit *Blade Flurry*, Kidney Shot) |
 | Shadowfang Keep | 6 | 18 | Floor 2 elite **Rethilgore** (Curse of the Worgen), floor 3 **Baron Silverlaine** (Veil of Shadow), floor 4 elite **Springvale** (binds, heals), floor 5 **Wolf Master Nandos**, floor 6 **Archmage Arugal** (curse, Void Bolt, Shadow Port, Thundershock) |
+| Blackfathom Deeps | 6 | 22 | Floor 2 **Ghamoo-ra** (opens behind Shell Guard, Shell Crush), floor 3 elite **Lady Sarevess** (three-hit Frost Arrows) with a Tide Priestess that floods the bottom row, floor 4 **Gelihast** (Net), floor 5 elite **Twilight Lord Kelris** (Sleep binds two members), floor 6 **Aku'mai** (floods the bottom row, two rows below half HP, frenzies below a quarter) |
+| Gnomeregan | 6 | 24 | Floor 2 **Grubbis** with Chomper, floor 3 elite **Viscous Fallout** (Radiation Burst Blight, Irradiate poison) beside Dark Iron Agents that throw bombs, floor 4 **Electrocutioner 6000** (Megavolt, Chain Bolt), floor 5 elite **Crowd Pummeler 9-60** (four-hit Pummel), floor 6 **Mekgineer Thermaplugg** (bombs on a 4-turn fuse, then five on a 3-turn fuse below half HP) |
 
 The lessons are staged: countdowns and mass attacks (Hogger), reading intents and switching colours (Foe Reaper), combo shields at 3
 before VanCleef asks for 4, and in Shadowfang an enemy that turns your own healing against you. Arugal's *Shadow Port* lands at the end of
 a move and makes him unreachable for exactly the next move, which is also the move before his biggest hit (Thundershock x2.6). The card, the Start
 tooltip and the first floor's hint say what helps: a Minor Healing Potion heals in full under the veil, and Shadowfang Darksoul turns Shadow back into
 Heal. (No Shadowfang enemy makes Blight, so the Purification Draught is not suggested.) Normal Shadowfang
-is tuned against evolved leaders with a helper, so every starter should have evolved by then.
+is tuned against evolved leaders with a helper, so every starter should have evolved by then. Blackfathom Deeps and Gnomeregan are tuned the
+same way, and each brings a board mechanic (next section). Gnomeregan's recommended level is 24, not the 26 once planned, because 25 is the
+level cap: a 3-star stops at 25 and a 2-star at 20, so a recommended level above 24 would leave no room for its Heroic.
 
 **Heroic versions** unlock with a dungeon's Cleared medal. Same floors and enemies with scaled stats, one visible modifier, x1.5 XP and
 gold, +2 contract progress on a victory, a 50% boss recruit chance after the first clear, and a Heroic medal. They are never a first clear and give no trophy.
@@ -189,9 +211,14 @@ gold, +2 contract progress on a victory, a 50% boss recruit chance after the fir
 | Westfall | **Scorched Fields**: Heal orbs fall half as often | x4 / x1.35 | 12 | 300 |
 | Deadmines | **Fog of the Foundry**: -1 s move time, boss combo shields need +1 combo | x2.5 / x1.9 | 16 | 500 |
 | Shadowfang | **Blood Moon**: every enemy enrages the first time it drops below 3/4 HP | x1.25 / x1.15 | 20 | 700 |
+| Blackfathom | **The Tide Rises**: every flood lasts one turn longer | x1.1 / x1.05 | 24 | 850 |
+| Gnomeregan | **Fallout**: Blight falls in at 0.15 weight, and every bomb fuse is 1 turn shorter (never below 1) | x1.1 / x1.05 | 25 | 1,000 |
 
 The multipliers are per dungeon, set from the balance sim, not a flat x1.6 / x1.35. Shadowfang's is small because its normal
-numbers are already tuned for evolved leaders. A spare modifier `restless` (enemy countdowns 1 lower) exists in the engine but no dungeon uses it.
+numbers are already tuned for evolved leaders, and Blackfathom's and Gnomeregan's are smaller still because their modifiers do more: the sim's
+Peon squad loses 20 to 30 points to Fallout's Blight alone. The Tide Rises adds a turn rather than a row because the count on every flooded cell
+shows it, and it works the same for the Aquamancer's random cells. A spare modifier `restless` (enemy countdowns 1 lower) exists in the engine
+but no dungeon uses it.
 
 ## Progression and rewards
 
@@ -203,8 +230,9 @@ numbers are already tuned for evolved leaders. A spare modifier `restless` (enem
 - **Evolution:** a starter leader at level 12 plus its trophy and gold becomes its evolved form, keeping level, XP and skill.
   The trophy is cross-dungeon: Tidehunter needs Foe Reaper Core (Westfall), Geomancer Hogger's Paw (Elwynn), Orc Peon VanCleef's Bandana (Deadmines).
   Trophies drop on a dungeon's first normal clear only. Shadowfang's Arugal's Gnarled Staff evolves Wolf Master Nandos into Packleader Nandos by the same
-  rule (level 12, the staff, 1,000 gold). The dungeon cards and the Results trophy line name the creature a trophy evolves.
-- **Evolved leader before hard content (Revision 6):** the Shadowfang card and every Heroic face say "Best with an evolved leader" while the team's leader
+  rule (level 12, the staff, 1,000 gold). Blackfathom's Fathom Core evolves the Blackfathom Sea Witch into Lady Sarevess (1,200 gold), and Gnomeregan's
+  Thermaplugg's Gyro-Core evolves the Mechano-Tank into Crowd Pummeler 9-60 (1,400 gold). The dungeon cards and the Results trophy line name the creature a trophy evolves.
+- **Evolved leader before hard content (Revision 6):** the Shadowfang, Blackfathom and Gnomeregan cards and every Heroic face say "Best with an evolved leader" while the team's leader
   is not an evolved form; when some creature can evolve right now the note is a link to Team. The sim shows why: Heroic Westfall and later, and normal
   Shadowfang, are 20 to 60 points easier with the evolved leader.
 - **Recruitment contracts** (unlock after the first Westfall clear): choose one creature (any non-evolved, non-retired one,
@@ -220,11 +248,13 @@ numbers are already tuned for evolved leaders. A spare modifier `restless` (enem
   | Westfall | 10 | one family only | 100 / 150 / 150 |
   | Deadmines | 13 | no healers (no creature whose active heals) | 150 / 250 / 250 |
   | Shadowfang | 14 | no Shadow creatures | 200 / 350 / 350 |
+  | Blackfathom | 15 | no Frost creatures | 250 / 400 / 400 |
+  | Gnomeregan | 13 | bring at most 3 creatures (helper included) | 300 / 450 / 450 |
 
 - **Supplies** (a gold sink with tactical choice): buy with gold, bring up to 2 on a run, use one for no turn; used ones are consumed
   and unused ones return to the bag. Minor Healing Potion 60 g (heal 30% max HP), Elixir of the Mongoose 90 g (team ATK x1.5, 2 turns),
   Swiftness Potion 50 g (+2 s, 2 turns), Purification Draught 70 g (Blight to Heal, cure poison), Frost Oil 80 g (delay all enemies 1).
-- **Next goal:** Home always shows one "Next:" line (an evolve ready; then, when Shadowfang is open and uncleared or every dungeon is open and a Heroic
+- **Next goal:** Home always shows one "Next:" line (an evolve ready; then, when Shadowfang, Blackfathom Deeps or Gnomeregan is open and uncleared or every dungeon is open and a Heroic
   is unwon, what the unevolved leader's evolution still needs if its trophy is in the bag; unspent gold, the next locked dungeon, a missing medal, then the
   contract). Defeat recaps name the cause (combo shield, absorb, one big hit, poison, attrition) and the tip is written for it.
 - There are no energy timers, dailies or premium currency.
@@ -237,52 +267,38 @@ with a sensible leader and helper should win Heroic runs roughly 60 to 80% of th
 checks the leader multiplier cap. Figures last measured with the sim (Revision 4 and 5; rerun before relying on them): Heroic pooled win rates at the
 recommended levels about 70% Elwynn, 75% Westfall and 64% Deadmines; Shadowfang at level 18 about 82 to 94% for an evolved leader plus helper
 and 26 to 66% unevolved. Revision 6 (30 runs, 160 samples): the worgen roster wins 57% at 18 and 77% at 20 with Wolf Master Nandos, 83% and 90%
-with Packleader Nandos.
+with Packleader Nandos. Blackfathom and Gnomeregan (40 runs, 160 samples): at the recommended level the evolved starter leaders
+with a helper win 65 to 80% (Blackfathom, level 22) and 65 to 93% (Gnomeregan, level 24) in 13 to 18 turns, while unevolved leaders win 5 to 43%.
+The Murloc squad's 93% in Gnomeregan is the one row above the target: Frost and Nature beat most of its enemies. Gelihast leading the same Murlocs and
+Water Elemental wins 83% in Blackfathom against the Tidecaller's 65% (88% against 93% in Gnomeregan, within the noise). With the Tidecaller as his
+helper both leaders count every member, the pair reaches the x8 cap and wins 95 to 100% in 9 to 13 turns: the strongest team in the game.
+Thermaplugg's gnomes and machines win 73 to 85%, the worgen 43% in Blackfathom and 78% in Gnomeregan. Heroic at levels 24 and 25: Blackfathom
+35 to 65%, Gnomeregan 23 to 63%. The Peon squad is lowest in both Heroics; in Gnomeregan the falling Blight cuts into its five-colour matches.
 
-## Next content (planned): Blackfathom Deeps and Gnomeregan
+## Board mechanics (Blackfathom Deeps and Gnomeregan)
 
-Two dungeons after Shadowfang Keep. Each one brings a new **board** mechanic, something that changes where and how you drag rather than a
-new number on an enemy. Unlock chain: a Shadowfang victory opens Blackfathom Deeps, and a Blackfathom victory opens Gnomeregan.
+Each of the last two dungeons brings a **board** mechanic, something that changes where and how you drag rather than a new number on an enemy.
+A Shadowfang victory opens Blackfathom Deeps, and a Blackfathom victory opens Gnomeregan.
 
-**Board mechanic 1, Rising Water (cell effect).** An enemy action floods cells (whole rows from the bottom, or a set of cells) for N turns.
-Orbs on a flooded cell still move and swap normally, but they never count toward a match while they sit there. The water stays put and the
-orbs move through it. The flood shows on its cells with a turn count and recedes on its own. The intent says what floods and for how long.
+**Rising Water (cell effect).** An enemy action floods cells, either whole rows from the bottom or a number of random dry cells, for N moves.
+Orbs on a flooded cell still move and swap normally, but they never count toward a match while they sit there, and they break a line. The water
+stays put and the orbs move through it. The flood shows on its cells with a turn count and recedes on its own; the intent says what floods and for
+how long. Answers: build lines higher up, or drain it (the Blackfathom Sea Witch's Ebb Tide, Lady Sarevess's Frost Volley).
 
-**Board mechanic 2, Volatile Bombs (orb with state).** An enemy action turns N random orbs into bombs with a fuse (for example 3). A bomb is its own
-orb type: three or more bombs in a line clear like any match and are defused, so they deal nothing. Each fuse ticks down once per player turn,
-and a bomb that reaches 0 explodes for a set amount of team damage and leaves a Blight orb. Fuses travel with their orb through swaps, gravity
-and the drag, and the number is drawn on the orb.
+**Volatile Bombs (orb with state).** An enemy action turns N random orbs into bombs with a fuse. A bomb is its own orb type: three or more bombs in
+a line clear like any match and are defused, so they deal nothing. Each fuse ticks down once per move, and a bomb that reaches 0 explodes for its
+stored damage (ATK x mult when thrown, through the team's shield and damage reduction) and leaves a Blight orb. Fuses travel with their orb through
+swaps, gravity and the drag, and the number is drawn on the orb. Answers: match bombs in a line, defuse them (the Mechano-Tank's Defusal Kit, the
+Crowd Pummeler's Pummel), and clear the Blight they leave (a Purification Draught, the Leper Gnome's Scrub Down).
 
-**Blackfathom Deeps** (recommended about level 22, 6 floors): naga, the Twilight's Hammer, and murlocs.
-- Enemies: Blackfathom Myrmidon, Sea Witch, Tide Priestess, Twilight Acolyte, Twilight Aquamancer, Murkshallow Snapclaw, Aku'mai Fisher.
-- Bosses:
-  - **Ghamoo-ra**: an armoured turtle that shields itself.
-  - **Lady Sarevess**: multi-hit frost arrows.
-  - **Gelihast**: the murloc warlord, who nets a member.
-  - **Twilight Lord Kelris**: Sleep binds two members.
-  - **Aku'mai** (final): floods the bottom row, and two rows below half HP, then frenzies.
-- Recruits, about 4. Gelihast is a ★3 Murloc leader (the late-game home for the Murloc squad). The rest are a naga Sea Witch whose active drains a flood,
-  Ghamoo-ra as a sturdy damage-reduction leader, and a Twilight caster.
-- Heroic modifier: *The Tide Rises* (every flood is one row deeper, or lasts one turn longer).
-- Restricted medal: no Frost creatures.
+**Blackfathom Deeps** (recommended level 22, 6 floors): naga, the Twilight's Hammer and the murlocs of a drowned temple. The Tide Priestess (floor 3)
+floods the bottom row and the Twilight Aquamancer (floor 5) six random cells before Aku'mai leans on the water: his opening flood covers the bottom
+row, and below half HP he floods two rows. Twilight Lord Kelris's Sleep binds two members at once. Restricted medal: no Frost creatures. Heroic:
+The Tide Rises.
 
-**Gnomeregan** (recommended about level 26, 6 floors): leper gnomes, irradiated troggs and Thermaplugg's machines.
-- Enemies: Leper Gnome, Irradiated Pillager, Caverndeep Burrower, Mechano-Tank, Dark Iron Agent (who throws bombs).
-- Bosses:
-  - **Grubbis** and Chomper.
-  - **Viscous Fallout**: radiation, meaning Blight and poison.
-  - **Electrocutioner 6000**.
-  - **Crowd Pummeler 9-60**: multi-hit.
-  - **Mekgineer Thermaplugg** (final): bombs, with more and shorter fuses below half HP.
-- Recruits, about 4:
-  - Mekgineer Thermaplugg, a ★3 leader for gnomes and machines (the Peon squad's Gnome Tinker gets a family).
-  - A Mechano-Tank whose active defuses bombs and Blight into Fire.
-  - Electrocutioner 6000, whose active does gravity damage.
-  - A Leper Gnome.
-- Heroic modifier: *Fallout* (Blight falls in, and fuses are 1 shorter).
-- Restricted medal: bring at most 3 creatures.
-
-Both dungeons follow the pacing targets, get medals, a Heroic version, contracts for their recruits, verified creature models and sim rows.
+**Gnomeregan** (recommended level 24, 6 floors): leper gnomes, irradiated troggs and Thermaplugg's machines. Dark Iron Agents (floors 3 and 5) throw
+three bombs on a 3-turn fuse; Thermaplugg throws three on a 4-turn fuse, and below half HP five on a 3-turn fuse. Viscous Fallout spills Blight and
+poison. Restricted medal: bring at most 3 creatures. Heroic: Fallout.
 
 ## History
 
@@ -306,3 +322,8 @@ One line per revision, with its reason.
   labels such as "Shadow Port" rose into the names, the staff had no use and Shadowfang cut healing twice without warning.
 - **Saved teams:** five team places with tabs on Team and Home, and the Restricted medal's verdict on the current team. Reason: Restricted medals, Heroic modifiers
   and contracts each want a different team, and every swap meant placing the creatures again.
+- **Revision 7:** Blackfathom Deeps and Gnomeregan with the Rising Water and Volatile Bombs board mechanics, eight recruits and two evolved forms, two-member
+  binds, threshold patterns (a boss's second phase), second families, The Tide Rises and Fallout, and the noFrost and smallTeam medals. Reason: a collected team
+  needed late content that changes the drag itself. Gelihast's leader was first x2.5, x3.25 with Frost and Nature: with a Tidecaller helper that hit the cap on an
+  easy two-colour condition and won every sim run in 11 turns, so it now asks for 5 combos. Leper Gnome and Viscous Fallout are Shadow, not Nature, so Frost
+  does not double against almost every Gnomeregan enemy.

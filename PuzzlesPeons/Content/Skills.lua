@@ -121,6 +121,31 @@ ns.Actives = {
     effects = { { kind = "buff", family = "worgen", atkMult = 1.5, turns = 2 }, { kind = "spawn", type = "shadow", n = 3 } } },
   lupine_howl = { name = "Lupine Howl", cd = 7, icon = I .. "Spell_Nature_SpiritWolf",
     effects = { { kind = "delay", turns = 1 }, { kind = "spawn", type = "shadow", n = 5 } } },
+
+  -- Blackfathom Deeps (Rising Water: the Sea Witch line drains it)
+  warlord_rally = { name = "Warlord's Rally", cd = 7, icon = I .. "INV_Misc_Head_Murloc_01",
+    effects = { { kind = "buff", family = "murloc", atkMult = 1.5, turns = 2 }, { kind = "spawn", type = "nature", n = 3 } } },
+  shell_ward = { name = "Shell Ward", cd = 7, icon = I .. "INV_Misc_Fish_Turtle_01",
+    effects = { { kind = "shield", reduce = 0.6, turns = 2 } } },
+  ebb_tide = { name = "Ebb Tide", cd = 5, icon = I .. "Spell_Frost_SummonWaterElemental",
+    effects = { { kind = "drain" }, { kind = "spawn", type = "frost", n = 3 } } },
+  twilight_rite = { name = "Twilight Rite", cd = 5, icon = I .. "Spell_Shadow_Twilight",
+    effects = { { kind = "convert", from = "frost", to = "shadow" } } },
+  frost_volley = { name = "Frost Volley", cd = 6, icon = I .. "Spell_Frost_FrostBolt02",
+    effects = { { kind = "drain" }, { kind = "strike", atkMult = 5, attr = "frost" } } },
+
+  -- Gnomeregan (Volatile Bombs: the Mechano-Tank line defuses them)
+  overdrive = { name = "Overdrive", cd = 6, icon = I .. "INV_Gizmo_05",
+    effects = { { kind = "moveTime", seconds = 2, turns = 1 }, { kind = "spawn", type = "fire", n = 3 },
+                { kind = "spawn", type = "nature", n = 3 } } },
+  defusal_kit = { name = "Defusal Kit", cd = 5, icon = I .. "INV_Misc_Bomb_05",
+    effects = { { kind = "defuse", to = "fire" }, { kind = "convert", from = "blight", to = "fire" } } },
+  megavolt = { name = "Megavolt", cd = 7, icon = I .. "Spell_Nature_LightningOverload",
+    effects = { { kind = "gravity", pct = 0.2 } } },
+  scrub_down = { name = "Scrub Down", cd = 5, icon = I .. "Spell_Nature_NullifyDisease",
+    effects = { { kind = "cleanse" }, { kind = "spawn", type = "nature", n = 3 } } },
+  coin_operated = { name = "Pummel", cd = 6, icon = I .. "Ability_Warrior_PunishingBlow",
+    effects = { { kind = "defuse", to = "fire" }, { kind = "strike", atkMult = 5, attr = "fire" } } },
 }
 
 ns.Leaders = {
@@ -214,6 +239,35 @@ ns.Leaders = {
   lord_of_the_pack = { name = "Lord of the Pack",
     effects = { { kind = "stat", family = "worgen", hp = 1.5 },
                 { kind = "multiCombo", attr = "shadow", n = 2, family = "worgen", base = 3, atk = 4 } } },
+
+  -- Blackfathom Deeps
+  murloc_warlord = { name = "Murloc Warlord",
+    effects = { { kind = "stat", family = "murloc", hp = 1.3 }, { kind = "combos", n = 5, family = "murloc", base = 2.5, atk = 3.25 } } },
+  ancient_shell = { name = "Ancient Shell",
+    effects = { { kind = "stat", hp = 1.3 }, { kind = "damageReduction", pct = 0.3 } } },
+  siren_song = { name = "Siren Song",
+    effects = { { kind = "stat", attr = "frost", atk = 1.5 }, { kind = "healMult", mult = 1.25 } } },
+  dark_devotion = { name = "Dark Devotion",
+    effects = { { kind = "stat", attr = "shadow", atk = 1.5 }, { kind = "stat", attr = "holy", atk = 1.5 } } },
+  -- Lady Sarevess (the Sea Witch evolved with the Fathom Core).
+  call_of_the_deep = { name = "Call of the Deep",
+    effects = { { kind = "stat", families = { "naga", "murloc" }, hp = 1.3 },
+                { kind = "attrsAll", attrs = { "frost", "nature" }, families = { "naga", "murloc" }, base = 2, atk = 3 } } },
+
+  -- Gnomeregan
+  king_of_gnomeregan = { name = "King of Gnomeregan",
+    effects = { { kind = "combos", n = 5, families = { "gnome", "mechanical" }, base = 2, atk = 2.5 },
+                { kind = "damageReduction", pct = 0.15 } } },
+  armor_plating = { name = "Armor Plating",
+    effects = { { kind = "stat", family = "mechanical", hp = 1.5 }, { kind = "damageReduction", pct = 0.1 } } },
+  high_voltage = { name = "High Voltage",
+    effects = { { kind = "combos", n = 4, forAttr = "nature", base = 1.5, atk = 2.5 } } },
+  survivors = { name = "Survivors",
+    effects = { { kind = "stat", family = "gnome", hp = 1.5, rcv = 1.5 } } },
+  -- Crowd Pummeler 9-60 (the Mechano-Tank evolved with Thermaplugg's Gyro-Core).
+  pummel_protocol = { name = "Pummel Protocol",
+    effects = { { kind = "stat", family = "mechanical", hp = 1.3 },
+                { kind = "combos", n = 4, family = "mechanical", base = 2, atk = 3 } } },
 }
 
 -- Enemy actions. `action` is the rule; the rest are its numbers. `cd` = turns between the intent
@@ -224,11 +278,12 @@ ns.Leaders = {
 --   convert{from, to}   every `from` orb on the board becomes `to` (Curse of the Worgen: Heal -> Shadow)
 --   phase{turns}        the enemy cannot be hit or selected for `turns` of the team's moves (Shadow Port)
 --   veil{mult, turns}   the team's Heal-orb healing is multiplied by `mult` for `turns` moves
--- Board mechanics (docs/DESIGN.md, "Next content"):
+-- Board mechanics (docs/DESIGN.md, "Board mechanics"):
 --   flood{rows | cells, turns}   Rising Water: the bottom `rows` rows, or `cells` random dry cells, are
 --                                flooded for `turns` of the team's moves (orbs there never match)
 --   bombs{n, fuse, mult | dmg}   Volatile Bombs: n random orbs become bombs; each one still on the board
 --                                after `fuse` moves explodes for ATK x mult (or a flat `dmg`) and turns Blight
+-- bind{turns, n}: `n` (default 1) members at once (Blackfathom, Kelris's Sleep).
 ns.EnemyActions = {
   -- Generic attacks
   bite = { action = "attack", name = "Bite", mult = 1, icon = I .. "Ability_Hunter_Pet_Wolf" },
@@ -306,12 +361,47 @@ ns.EnemyActions = {
   thundershock = { action = "attack", name = "Thundershock", mult = 2.6, icon = I .. "Spell_Shadow_ShadowFury" },
   void_slam = { action = "attack", name = "Void Slam", mult = 1, icon = I .. "Spell_Shadow_SummonVoidwalker" },
 
-  -- Board mechanics: reusable templates for the dungeons that bring them (no enemy uses them yet).
+  -- Board mechanics: Blackfathom Deeps floods (Tide Priestess, Twilight Aquamancer, Aku'mai), Gnomeregan
+  -- throws bombs (Dark Iron Agent here, Thermaplugg's own below).
   rising_water = { action = "flood", name = "Rising Water", rows = 1, turns = 2, icon = I .. "Spell_Shaman_TidalWaves" },
   rising_tide = { action = "flood", name = "Rising Tide", rows = 2, turns = 2, icon = I .. "Spell_Shaman_TidalWaves" },
   flash_flood = { action = "flood", name = "Flash Flood", cells = 6, turns = 2, icon = I .. "Spell_Frost_SummonWaterElemental" },
   bomb_toss = { action = "bombs", name = "Bomb Toss", n = 3, fuse = 3, mult = 1, icon = I .. "INV_Misc_Bomb_01" },
   bomb_volley = { action = "bombs", name = "Bomb Volley", n = 5, fuse = 2, mult = 0.7, icon = I .. "INV_Misc_Bomb_02" },
+
+  -- Blackfathom Deeps
+  trident_thrust = { action = "attack", name = "Trident Thrust", mult = 1.3, icon = I .. "INV_Spear_04" },
+  crushing_pinch = { action = "attack", name = "Crushing Pinch", mult = 0.7, hits = 2, icon = I .. "Ability_Hunter_Pet_Crab" },
+  snapping_bite = { action = "attack", name = "Snapping Bite", mult = 1.2, icon = I .. "Ability_Hunter_Pet_Turtle" },
+  shell_guard = { action = "shield", name = "Shell Guard", reduce = 0.6, turns = 2, icon = I .. "INV_Misc_Fish_Turtle_01" },
+  ghamoo_crush = { action = "attack", name = "Shell Crush", mult = 2, cd = 2, icon = I .. "Ability_Warrior_Cleave" },
+  frost_bolt = { action = "attack", name = "Frost Bolt", mult = 1.3, icon = I .. "Spell_Frost_FrostBolt02" },
+  tidal_mend = { action = "heal", name = "Tidal Mend", pct = 0.2, icon = I .. "Spell_Nature_HealingWaveGreater" },
+  frost_arrows = { action = "attack", name = "Frost Arrows", mult = 0.6, hits = 3, icon = I .. "INV_Ammo_Arrow_02" },
+  dark_mend = { action = "heal", name = "Dark Mending", pct = 0.2, icon = I .. "Spell_Shadow_ShadowMend" },
+  murloc_spear = { action = "attack", name = "Murloc Spear", mult = 1.3, icon = I .. "INV_Spear_02" },
+  kelris_sleep = { action = "bind", name = "Sleep", n = 2, turns = 2, icon = I .. "Spell_Nature_Sleep" },
+  mind_blast = { action = "attack", name = "Mind Blast", mult = 1.5, icon = I .. "Spell_Shadow_UnholyFrenzy" },
+  akumai_bite = { action = "attack", name = "Hydra Bite", mult = 1.2, icon = I .. "Ability_Hunter_Pet_Crocolisk" },
+  akumai_crush = { action = "attack", name = "Crushing Coils", mult = 2.2, cd = 2, icon = I .. "Ability_Warrior_Cleave" },
+
+  -- Gnomeregan
+  irradiate = { action = "poison", name = "Irradiate", mult = 0.4, turns = 3, icon = I .. "Spell_Shadow_CreepingPlague" },
+  toxic_spill = { action = "blight", name = "Toxic Spill", n = 4, icon = I .. "Ability_Creature_Disease_02" },
+  radiation_burst = { action = "blight", name = "Radiation Burst", n = 5, icon = I .. "Spell_Shadow_PlagueCloud" },
+  ooze_slam = { action = "attack", name = "Ooze Slam", mult = 1.3, icon = I .. "INV_Misc_Slime_01" },
+  cannon_blast = { action = "attack", name = "Cannon Blast", mult = 1.4, icon = I .. "INV_Gizmo_GnomishFlameTurret" },
+  chomp = { action = "attack", name = "Chomp", mult = 1.5, icon = I .. "Hunter_PVP_DireBeastBasilisk" },
+  trogg_roar = { action = "haste", name = "Trogg Roar", seconds = 1, turns = 2, icon = I .. "Ability_Warrior_BattleShout" },
+  megavolt_bolt = { action = "attack", name = "Megavolt", mult = 1.6, icon = I .. "Spell_Nature_LightningBolt" },
+  chain_bolt = { action = "attack", name = "Chain Bolt", mult = 0.7, hits = 2, icon = I .. "Spell_Nature_ChainLightning" },
+  static_field = { action = "haste", name = "Static Field", seconds = 1, turns = 2, icon = I .. "Spell_Nature_LightningOverload" },
+  pummel = { action = "attack", name = "Pummel", mult = 0.55, hits = 4, cd = 2, icon = I .. "Ability_Warrior_PunishingBlow" },
+  arcing_smash = { action = "attack", name = "Arcing Smash", mult = 1.5, icon = I .. "Ability_Warrior_Cleave" },
+  thermaplugg_bombs = { action = "bombs", name = "Activate Bombs", n = 3, fuse = 4, mult = 0.8, icon = I .. "INV_Misc_Bomb_01" },
+  thermaplugg_volley = { action = "bombs", name = "Bomb Frenzy", n = 5, fuse = 3, mult = 0.6, icon = I .. "INV_Misc_Bomb_02" },
+  knockout_punch = { action = "attack", name = "Knock Away", mult = 1.6, icon = I .. "INV_Gauntlets_04" },
+  steam_blast = { action = "attack", name = "Steam Blast", mult = 1.1, icon = I .. "Spell_Fire_Fire" },
 }
 
 for key, a in pairs(ns.Actives) do a.key = key end

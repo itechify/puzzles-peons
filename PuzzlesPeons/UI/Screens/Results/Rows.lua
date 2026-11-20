@@ -100,7 +100,8 @@ local function createRecruit(parent)
   r.card:SetPoint("CENTER", r, "TOP", 0, -RECRUIT_CARD / 2)
   -- The creature's name under the icon (two lines at most), coloured by rarity, then one short tag line:
   -- "New recruit", "Skill Lv 2", "+100 gold", "Contract". The tooltip has the core's full wording.
-  r.name = W.TextBlock(r, "small", RECRUIT_W + 2, LINE * 2, "text")
+  -- A little wider than the slot (the slots are 1 px apart and names are centred): "Thermaplugg" fits.
+  r.name = W.TextBlock(r, "small", RECRUIT_W + 8, LINE * 2, "text")
   r.name:SetPoint("TOP", r, "TOP", 0, -RECRUIT_CARD - 3)
   r.name:SetJustifyH("CENTER")
   r.tag = W.Text(r, "small", nil, "good")

@@ -912,7 +912,7 @@ local function create(parent)
         -- Name first (rarity colour: 3-star and boss creatures stand out), then one short tag.
         local def = UI.Data.def(rec.key)
         local rarity = def and def.rarity or 1
-        r.name:SetText(rec.name)
+        r.name:SetText((def and def.short) or rec.name)
         Theme.SetColor(r.name, Theme.rarity[rarity] or "text")
         local detail = "Added to your collection."
         if rec.gold then

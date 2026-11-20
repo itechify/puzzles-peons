@@ -67,11 +67,18 @@ end
 Skills.eachEffect = eachEffect
 
 -- Does a leader/buff effect apply to this member? (family / families / attr filters; none = everyone)
+-- A member may have a second family (`family2`, Gnomeregan: the Gnome Tinker is a Peon and a Gnome);
+-- a family filter matches either one.
+local function inFamily(member, f)
+  return member.family == f or (member.family2 ~= nil and member.family2 == f)
+end
+Skills.inFamily = inFamily
+
 function Skills.matches(effect, member)
-  if effect.family and member.family ~= effect.family then return false end
+  if effect.family and not inFamily(member, effect.family) then return false end
   if effect.families then
     local ok = false
-    for _, f in ipairs(effect.families) do if f == member.family then ok = true end end
+    for _, f in ipairs(effect.families) do if inFamily(member, f) then ok = true end end
     if not ok then return false end
   end
   if effect.attr and member.attr ~= effect.attr and member.sub ~= effect.attr then return false end

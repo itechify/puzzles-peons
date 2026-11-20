@@ -44,7 +44,7 @@ state. Reloading mid-presentation shows the committed state. Rewards are granted
 `{ steps = { {combos, falls, spawns}, ... }, combos = {...} }`; `opts = { weights, unmatchable, noSkyfall, maxSteps }`. Normal skyfall uses
 `Board.DEFAULT_WEIGHTS` (six orbs, equal, no Blight).
 
-Board mechanics (DESIGN.md, "Next content"). Two optional maps ride on the board. Both are nil on a board that never used them, and they go back to nil when emptied,
+Board mechanics (DESIGN.md, "Board mechanics"). Two optional maps ride on the board. Both are nil on a board that never used them, and they go back to nil when emptied,
 so a normal run's board keeps exactly `{cols, rows, cells}`:
 - `fx[i] = { kind = "flooded", turns = n }` (Rising Water) belongs to the **cell**. Swaps, gravity and refill move orbs through it; it never moves. `Board.findCombos`
   treats a flooded cell like an empty one, so an orb there never counts and breaks a line: `FFF~F` (cell 4 flooded) is one 3-match of cells 1-3, and a line needs
@@ -68,10 +68,10 @@ run = {
   firstClear = nil | true,
   board = { cols, rows, cells, fx = nil | {...}, meta = nil | {...} },   -- see Board above; saved as the table itself
   hp, maxHp, rcv,
-  team = { { uid, key, level, hp, atk, rcv, attr, sub, family, active, cd, cdMax, bound, helper = true|nil }, ... },  -- snapshot at start, slot 1 = leader
+  team = { { uid, key, level, hp, atk, rcv, attr, sub, family, family2?, active, cd, cdMax, bound, helper = true|nil }, ... },  -- snapshot at start, slot 1 = leader
   target = nil | enemyIndex,
   enemies = { { key, hp, maxHp, atk, def, attr, cd, cdMax, step, dead, elite = true|nil, endure = n|nil, chance = p|nil,
-                intent = { action, text, icon, ... }, thresholds = {...},
+                intent = { action, text, icon, ... }, thresholds = {...}, pattern = {...}, fired = {k = true}, fresh = true|nil,
                 status = { shield, absorb, comboShield, enraged, phased } } },
   status = { shield = {reduce,turns}, poison = {dmg,turns}, haste = {seconds,turns}, moveBonus = {seconds,turns},
              buffs = { {attr|family, atkMult, turns} }, veil = {mult,turns} },
@@ -118,7 +118,7 @@ settings = { sound, anim = "full"|"reduced"|"minimal", moveTime = "relaxed"|"sta
              reopenAfterCombat, scale, showDamageNumbers }          -- optional orbStyle = "icons" selects the icon fallback art
 ```
 
-### Save versions (`Core/Save.lua`, `Save.CURRENT = 7`)
+### Save versions (`Core/Save.lua`, `Save.CURRENT = 8`)
 `Save.migrate(db)` takes nil or any older version and returns a valid current db without wiping data; unknown fields are preserved, and a db from a
 newer build keeps its version and only gets what this build needs repaired. A shipped migration is never edited. Each one only adds optional fields:
 - v1: early builds kept profile fields at the top level and called the run `currentRun`; move them into `db.profile` / `db.run`.
@@ -129,6 +129,9 @@ newer build keeps its version and only gets what this build needs repaired. A sh
 - v6: a dungeon whose `unlock` target is closed opens it if the profile has `clears >= 1` (a save that beat the Deadmines finds Shadowfang open, with no notice and nothing granted).
 - (no version) Board mechanics add only the optional `board.fx` / `board.meta` fields, so no migration: an old run has neither and plays as before.
 - v7: saved teams. `profile.teams` is padded to five team tables and `activeTeam` is made an integer 1..5. Team 1 and any other team table the save had are kept as they are; a run in progress is untouched.
+- v8: Blackfathom Deeps and Gnomeregan. The v6 rule again: a dungeon whose `unlock` target is closed opens it if the profile has `clears >= 1`, so a save that beat
+  Shadowfang finds Blackfathom open and Gnomeregan still locked. Nothing is granted; a run in progress is untouched (its team snapshot has no `family2`, which only
+  King of Gnomeregan reads, and no old run can hold him).
 
 ## Core/Game API (the commit layer; pure, takes `db`)
 
@@ -158,7 +161,7 @@ newer build keeps its version and only gets what this build needs repaired. A sh
 | `Game.supplies(db)`, `Game.buySupply(db, key, n?)`, `Game.setLoadout(db, list)` | see Supplies |
 | `Game.nextGoal(db)` | `{ kind = "evolve"|"gold"|"dungeon"|"medal"|"contract"|"none", text, target, ... }`; an evolve goal has `ready` (false: the evolve-prep goal, with `dungeon`, `heroic`) |
 | `Game.leaderEvolution(db)` | `{ uid, key, evolved, evolvesTo, ready, reason }` for the active team's slot 1, or nil |
-| `Game.hardTarget(db)` | `dungeonKey, heroic`: Shadowfang while open and uncleared, else (every dungeon open) the first open Heroic not yet won; nil |
+| `Game.hardTarget(db)` | `dungeonKey, heroic`: the first `hard` dungeon (Shadowfang, Blackfathom, Gnomeregan) open and uncleared, else (every dungeon open) the first open Heroic not yet won; nil |
 
 ## Event log (returned by `Game.*`, presented in order)
 
@@ -179,7 +182,8 @@ without the maps), then (unless an explosion felled the team) `countdown` for ea
   A phased enemy is never in `targets`; an attack with nothing to hit emits no `attack` event.
 - `heal {amount, hp, cured}`: only when a Heal combo matched (the veil multiplies it).
 - `enemyDefeated {enemy, drop?, chance?}`: `chance` is the drop chance that was rolled, pity included.
-- `enemyStatus {enemy, status = "enraged", mult}` or `{enemy, status = "threshold", action}`: changes what the enemy does next, never what lands this turn; a refreshed `intent` follows.
+- `enemyStatus {enemy, status = "enraged", mult}` or `{enemy, status = "threshold", action, phase?}`: changes what the enemy does next, never what lands this turn; a refreshed `intent` follows.
+  `phase = true` when the threshold also swapped the enemy's pattern (a second phase: the threshold action first, then the new pattern from its first action).
 - `statusTick {what = "poison", amount, hp, expired}` (poison never takes the team below 1 HP) or `{what = "shield"|"haste"|"moveBonus"|"buff"|"bind"|"enemyShield"|"absorb"|"comboShield"|"veil"|"phased", expired = true, slot|enemy|attr|family}`.
 - `cooldowns {cds = { [slot] = cd }}`, `countdown {enemy, cd}`.
 - Board hazards (after the step-4 statuses, so poison's 1 HP floor never undoes a blast; skipped on a move that clears the floor, which stops the clock):
@@ -193,8 +197,9 @@ without the maps), then (unless an explosion felled the team) `countdown` for ea
   that follows it, unless matched or converted first.
 - `enemyAction {enemy, action, key, text, preemptive?, hp = teamHpAfter, ...}`, by action: `attack` `hits = {dmg, ...}` (after the team shield and reduction);
   `blight` `changed = {cells}, to = "blight"`; `flood` `cells, turns` (every cell the water now covers); `bombs` `changed, to = "bomb", fuse, dmg`; `convert` `changed, from, to` (the list may be empty); `poison` / `bind` / `shield` / `absorb` / `comboShield` / `haste`
-  `status = {<name> = {...}}` (bind also `slot`); `phase` `status = {phased = {turns}}`; `veil` `status = {veil = {mult, turns}}`; `heal` `amount, enemyHp`.
-- `intent {enemy, intent, cd}`: the next intent and countdown. Intent fields: `{key, action, text, icon, amount, hits, n, turns, slot, attr, combos, reduce, seconds, pct, from, to, mult, rows, fuse, override}`.
+  `status = {<name> = {...}}` (bind also `slot`; a bind of several members also `slots` and `status.binds = { {slot, turns} }`, while `slot` and `status.bind` keep the first); `phase` `status = {phased = {turns}}`; `veil` `status = {veil = {mult, turns}}`; `heal` `amount, enemyHp`.
+- `intent {enemy, intent, cd}`: the next intent and countdown. Intent fields: `{key, action, text, icon, amount, hits, n, turns, slot, slots, attr, combos, reduce, seconds, pct, from, to, mult, rows, fuse, override}`.
+  Bind: `slot`; with the spec's `n > 1`, `slots` (sorted, the first pick included, never more than the team has). The first pick is the same single RNG draw a one-member bind makes.
   Flood: `rows` (bottom rows, no RNG) or `n` (random dry cells, picked when it lands), `turns`. Bombs: `n`, `fuse`, `amount` (per bomb, pre-mitigation: spec `dmg`, else ATK x `mult`, enrage applies).
   `intent.amount` is per hit and **pre-mitigation**. Convert intents carry no count (the board changes before it lands).
 - `active {slot, skill, cd, hp, effects}` and `supply {index, key, effects, hp}` share effect records: `{kind = "convert", from, to, changed}`, `spawn`, `delay {turns, enemies}`,
@@ -220,7 +225,9 @@ medals (medal gold goes to `profile.gold` but is not in `rewards.gold`); `reward
 - **Rewards once:** XP, gold, drops, contract progress, camp XP, medals and unused-supply returns are all granted in `finishRun`, after the `claimed[run.id]` guard.
   A Heroic win never touches the normal `clears` / `best` (they drive first clear and contract unlock).
 - **Medals** are judged in the commit by `Progression.medalsMet(dungeonKey, run)` from `run.team` (the start snapshot, helper included) and `run.turn`.
-  Restricted rules are `Progression.RESTRICTIONS`: `noFire`, `oneFamily`, `noHealers`, `noShadow`; `Progression.restrictionOffenders(rule, team)` lists who broke one.
+  Restricted rules are `Progression.RESTRICTIONS`: `noFire`, `oneFamily` (the first family only), `noHealers`, `noShadow`, `noFrost`, `smallTeam` (at most `Progression.SMALL_TEAM` = 3
+  members); `Progression.restrictionOffenders(rule, team)` lists who broke one (`smallTeam`: every member after the third, in slot order). The cards' verdict reads the offenders, so each
+  rule's offender list is empty exactly when the rule holds.
   `Game.restrictedCheck` runs the same judgement (`Progression.medalProgress`) on a saved team's members before a run, so the cards can say whether a team qualifies.
 - **The active team:** `Run.new`, `Profile.teamUids` / `helperUid`, `Game.teamPreview`, `Game.leaderEvolution` and through it `Game.nextGoal` all read `profile.activeTeam`.
   A run plays from its own snapshot (`run.team`); while one is in progress `setActiveTeam`, `copyTeam` and `clearTeam` refuse (`setTeamSlot` does not: the Team screen locks slot edits itself).
@@ -254,21 +261,30 @@ medals (medal gold goes to `profile.gold` but is not in `rewards.gold`); `reward
   (`Run.makeEnemy`); rewards x`rewardMult` once in `finishRun` (camp XP follows; medal and duplicate gold are not scaled); `rewards.heroic = true`, `firstClear = false`, no trophy; a win bumps
   `profile.dungeons[key].heroicClears` and lowers `heroicBest`. Modifiers live in `Core/Combat.lua` and each is nil-safe for hand-built runs:
   `blightSkyfall {weight}` and `scorched {heal}` via `Combat.skyfallWeights(run)`; `restless {cd}` via `Combat.countdown`; `fog {seconds, combos}` in `Combat.moveTime` and `Combat.makeIntent` (boss combo shields only);
-  `bloodmoon {below}` via `Combat.applyBloodmoon` at spawn. `Describe.modifier(x)` and `Describe.heroic(x)` give the card text; UI text never carries a literal multiplier.
+  `bloodmoon {below}` via `Combat.applyBloodmoon` at spawn; `tide {turns}` (Blackfathom) in `Combat.makeIntent` (every flood intent `turns` longer); `fallout {weight, fuse}` (Gnomeregan) in
+  `Combat.skyfallWeights` (Blight at `weight`) and `Combat.makeIntent` (every bomb fuse `fuse` shorter, minimum 1). `Describe.modifier(x)` and `Describe.heroic(x)` give the card text; UI text never carries a literal multiplier.
+- **Hard dungeons:** `dungeon.hard = true` (Shadowfang, Blackfathom, Gnomeregan) marks content tuned against evolved leaders: `Game.hardTarget` and the cards' "Best with an evolved leader" note (`D.dungeonHard`) read it.
 - **Shadowfang mechanics:** `convert`, `phase` and `veil` enemy actions. `Combat.targetable(e)` is false for a phased enemy (`Combat.currentTarget` skips it; mass attacks, gravity and strikes pass it by; `Skills.canUse` refuses an
   all-strike active when nothing is targetable). `Combat.healOrbMult(run)` multiplies only Heal-orb healing, so every preview of an active or supply stays true. Phase and veil tick at step 4, so `turns = 1`
   means exactly the team's next move. `Describe.enemyStatus(e)`, `Describe.teamStatus(run)` and `Describe.intent` render them. The `multiCombo` leader condition is in `Skills.CONDITIONAL`.
 - `Combat.intentDamage(run, intent)` is the mitigated damage an attack intent would deal now (used for lethal warnings).
+- **Threshold patterns** (Blackfathom, Gnomeregan): a threshold may carry `pattern` next to its `action`. When it fires the enemy's `pattern` is replaced (a deep copy) and `step` reset;
+  `e.fresh` keeps the next landing from advancing the step, so the order is the threshold action, then the new pattern from its first action. Content keeps the action out of the
+  new pattern's first place (Aku'mai's Rising Tide, Thermaplugg's Bomb Frenzy come last in theirs), so a phase never casts it twice in a row (`tests/revision7_test.lua`).
+- **Second families:** a creature's optional `family2` (the Gnome Tinker: Peon and Gnome; Thermaplugg: Gnome and Machine) is copied into the run snapshot; `Skills.matches` (leaders, buffs)
+  matches a family filter on either one. `Describe.familyText(c)` / `D.familyText(def)` render "Peon/Gnome". `tests/balance_test.lua` reads it, so the x10 pair bound counts it.
 
 ## Content contracts
 
 - `Orbs.lua`: `ns.Orbs.info[type] = {name, color, glow, icon, short}`; `ns.Orbs.mult(atkAttr, defAttr)`.
-- `Creatures.lua`: `ns.Creatures[key] = { name, family, attr, sub, rarity, maxLevel, hp = {l1, max}, atk, rcv, active, leader, evolvesTo, evolveItem, evolveGold, asset, icon, flavor, retired? }`; `ns.Starters`; `ns.RarityCap`.
-- `Enemies.lua`: `ns.Enemies[key] = { name, short?, attr, hp, atk, def, cd, pattern = {actionKeys}, preemptive, thresholds = {{below, enrage|action}}, recruit, dropRate, asset, icon, boss?, elite? }`
+- `Creatures.lua`: `ns.Creatures[key] = { name, short?, family, family2?, attr, sub, rarity, maxLevel, hp = {l1, max}, atk, rcv, active, leader, evolvesTo, evolveItem, evolveGold, asset, icon, flavor, retired? }`;
+  `short` is the name on the Results recruit row when the full one does not fit; `ns.Starters`; `ns.RarityCap`.
+- `Enemies.lua`: `ns.Enemies[key] = { name, short?, attr, hp, atk, def, cd, pattern = {actionKeys}, preemptive, thresholds = {{below, enrage|action, pattern?}}, recruit, dropRate, asset, icon, boss?, elite? }`
   (`short`: the battle name when the full one does not fit its 120 px row at 11 pt); `ns.BOSS_REPEAT_DROP = 0.25`.
-- `Skills.lua`: `ns.Actives[key]`, `ns.Leaders[key]`, `ns.EnemyActions[key]`; effect vocabularies are in the file header. Board-mechanic templates no enemy uses yet:
-  `rising_water` (bottom row, 2 turns), `rising_tide` (bottom 2 rows), `flash_flood` (6 random cells), `bomb_toss` (3 bombs, fuse 3, ATK x1), `bomb_volley` (5, fuse 2, x0.7).
-- `Dungeons.lua`: `ns.Dungeons[key] = { name, zone, order, recommended, floors = { {pool, count, scale, elite?} | {boss, adds, scale} }, unlock, rewards, medals, heroic, tutorial?, art }`; `ns.DungeonOrder`, `ns.MedalOrder` (the three normal medals), `ns.MedalNames`.
+- `Skills.lua`: `ns.Actives[key]`, `ns.Leaders[key]`, `ns.EnemyActions[key]`; effect vocabularies are in the file header. Board-mechanic actions: `rising_water` (bottom row, 2 turns:
+  Tide Priestess, Aku'mai), `rising_tide` (bottom 2 rows: Aku'mai below half HP), `flash_flood` (6 random cells: Twilight Aquamancer), `bomb_toss` (3 bombs, fuse 3, ATK x1: Dark Iron Agent),
+  `thermaplugg_bombs` (3, fuse 4, x0.8), `thermaplugg_volley` (5, fuse 3, x0.6); `bomb_volley` (5, fuse 2, x0.7) is a template no enemy uses. `kelris_sleep` is a bind with `n = 2`.
+- `Dungeons.lua`: `ns.Dungeons[key] = { name, zone, order, recommended, hard?, floors = { {pool, count, scale, elite?} | {boss, adds, scale} }, unlock, rewards, medals, heroic, tutorial?, art }`; `ns.DungeonOrder` (six dungeons), `ns.MedalOrder` (the three normal medals), `ns.MedalNames`.
 - `Items.lua`: trophies (`ns.Items`), supplies. `AssetIds.lua`: verified client ids (evidence in `docs/research/assets.md`). Every enemy and creature `asset` key is the snake_case form of an `ns.AssetIds.creatures` entry.
 
 ## UI contracts
@@ -297,7 +313,11 @@ medals (medal gold goes to `profile.gold` but is not in `rewards.gold`); `reward
 - Home: three dungeon cards at a time in a list that scrolls one card per wheel notch (rail plus "N more" tabs), opening on the newest open dungeon or the run in progress. Cards whose Heroic is open get a Normal/Heroic switch.
   A Supplies header button opens the shop; the clickable `Next:` line comes from `Game.nextGoal`; `UI.RefreshNav()` shows the Team badge when an evolve is ready.
 - Battle: floating labels about an enemy (its action, Ambush!, ENRAGED!, a heal, DELAY) go through `BU.enemyCallout`: a box inside the enemy's column under the name row and the
-  countdown badge, stacked in lanes so two never overlap, shrunk to fit; hit numbers end their rise under the name row. Intent lines fall back to `Describe.intentShort`.
+  countdown badge, stacked in lanes so two never overlap, shrunk to fit. Hit numbers go through `BU.enemyHitText`: their own lanes in the enemy's column (rows 20 to 140 of the stage),
+  starting on the attacker's row and moving down past anything showing there. Callout and hit lanes keep out of each other's rows; when a callout finds no room, the hit numbers under it
+  fade out at once (`f.gone`), so a callout is never covered (`tools/qa/scenarios.mjs lanes` measures it, and shows the old placement overlapping). Intent lines fall back to `Describe.intentShort`.
+- Battle: a bind of several members marks every bound card from `status.binds`. Dungeon tints (`ZONE_TINT`), creature sound families (`SOUND_PREFIX`) and the first-floor hints for
+  Shadowfang, Blackfathom and Gnomeregan live in `Screens/Battle.lua` and `Screens/Battle/Hints.lua`; dungeon advice, preparation and icons in `UI/Data/Dungeons.lua`.
 - Battle: combo-shield and absorb plates over enemy portraits (live combo count while dragging), supply buttons at the ends of the team HP bar, the Heroic header and one-time modifier hint, and `Screens/Battle/Shadow.lua` for the
   curse intent, phased enemies (ghosted, an "Out of reach" plate, no target), the veil chip and tagged heals, and Blood Moon marks on HP bars.
 - Results read `db.lastResult` only through `ns.UI.Data.result()`; they show a defeat tip from `recap.cause`, medals still to earn, a supplies line, camp XP and contract lines, and the Heroic badge.

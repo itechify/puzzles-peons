@@ -26,10 +26,15 @@ local ADDON, ns = ...
 --     fog           { seconds, combos }  move time `seconds` shorter; boss combo shields need `combos` more
 --     bloodmoon     { below }       every enemy enrages (x1.5 ATK) the first time it drops below `below` of its
 --                                   max HP (Revision 5, Shadowfang, 0.75; Combat.applyBloodmoon at spawn)
+--     tide          { turns }       every flood lasts `turns` longer (Blackfathom; Combat.makeIntent)
+--     fallout       { weight, fuse } Blight falls in at `weight`, and every bomb fuse is `fuse` shorter, never
+--                                   below 1 (Gnomeregan; Combat.skyfallWeights and Combat.makeIntent)
+-- hard = true: a dungeon tuned against evolved leaders with a helper (Game.hardTarget, the cards'
+--   "Best with an evolved leader" note).
 
 local I = "Interface\\Icons\\"
 
-ns.DungeonOrder = { "elwynn", "westfall", "deadmines", "shadowfang" }
+ns.DungeonOrder = { "elwynn", "westfall", "deadmines", "shadowfang", "blackfathom", "gnomeregan" }
 
 -- Medal ids in display order, and their names.
 ns.MedalOrder = { "cleared", "swift", "restricted" }
@@ -161,7 +166,7 @@ ns.Dungeons = {
   -- Revision 5. Floors 2 and 4 open with an elite, floors 3, 5 and 6 are boss fights. Rethilgore (floor 2)
   -- teaches the curse before Arugal uses it; Silverlaine (3) brings the Veil; Arugal (6) adds Shadow Port.
   shadowfang = {
-    name = "Shadowfang Keep", zone = "Silverpine Forest", order = 4, recommended = 18,
+    name = "Shadowfang Keep", zone = "Silverpine Forest", order = 4, recommended = 18, hard = true,
     blurb = "Arugal's worgen, the Keep's restless dead, and a curse that turns your healing to shadow.",
     floors = {
       { pool = { "shadowfang_moonwalker", "bleak_worg", "tormented_spirit" }, count = { 2, 2 }, scale = 0.75 },
@@ -173,7 +178,7 @@ ns.Dungeons = {
       { boss = "wolf_master_nandos", adds = { "bleak_worg" }, scale = 0.8 },
       { boss = "archmage_arugal", adds = { "arugal_voidwalker", "arugal_voidwalker" }, scale = 0.8 },
     },
-    unlock = nil,
+    unlock = "blackfathom", -- Save v8 opens it for a profile that already cleared Shadowfang
     rewards = { floorXp = 150, bossXp = 280, firstClearXp = 550, floorGold = 55, bossGold = 200, firstClearGold = 700,
                 trophy = "arugal_staff" },
     medals = {
@@ -191,6 +196,71 @@ ns.Dungeons = {
       recommended = 20,
       hpMult = 1.25, atkMult = 1.15, rewardMult = 1.5, contractGain = 2, bossDrop = 0.5,
       medal = { gold = 700 },
+    },
+  },
+  -- Rising Water. Floor 2 and 4 are bosses (Ghamoo-ra, Gelihast), floors 3 and 5 open with an elite (Lady
+  -- Sarevess, Twilight Lord Kelris), and Aku'mai floods the board on floor 6. The Tide Priestess on floor 3
+  -- floods the bottom row first, so the water is met before the boss leans on it.
+  blackfathom = {
+    name = "Blackfathom Deeps", zone = "Ashenvale", order = 5, recommended = 22, hard = true,
+    blurb = "Naga, the Twilight's Hammer and the murlocs of a drowned temple, and water that rises around your orbs.",
+    floors = {
+      { pool = { "blackfathom_myrmidon", "murkshallow_snapclaw", "akumai_fisher" }, count = { 2, 2 }, scale = 0.75 },
+      { boss = "ghamoo_ra", adds = { "murkshallow_snapclaw" }, scale = 0.8 },
+      { elite = "lady_sarevess", pool = { "blackfathom_tide_priestess", "blackfathom_sea_witch", "blackfathom_myrmidon" },
+        count = { 1, 1 }, scale = 0.85 },
+      { boss = "gelihast", adds = { "akumai_fisher" }, scale = 0.8 },
+      { elite = "twilight_lord_kelris", pool = { "twilight_acolyte", "twilight_aquamancer" }, count = { 1, 1 }, scale = 0.9 },
+      { boss = "akumai" },
+    },
+    unlock = "gnomeregan",
+    rewards = { floorXp = 180, bossXp = 330, firstClearXp = 650, floorGold = 65, bossGold = 240, firstClearGold = 850,
+                trophy = "fathom_core" },
+    medals = {
+      cleared = { gold = 250 },
+      swift = { turns = 15, gold = 400 },
+      restricted = { rule = "noFrost", text = "No Frost creatures (main or sub attribute, helper included)", gold = 400 },
+    },
+    art = { background = "blackfathom", icon = I .. "Achievement_Boss_Bazil_Akumai" },
+    heroic = {
+      -- One turn longer, not one row deeper: the count on every flooded cell says it, and it works the same for
+      -- the Aquamancer's random cells.
+      modifier = { key = "tide", name = "The Tide Rises", turns = 1,
+        text = "Every flood lasts one turn longer." },
+      recommended = 24,
+      hpMult = 1.1, atkMult = 1.05, rewardMult = 1.5, contractGain = 2, bossDrop = 0.5,
+      medal = { gold = 850 },
+    },
+  },
+  -- Volatile Bombs. Floor 2 and 4 are bosses (Grubbis with Chomper, Electrocutioner 6000), floors 3 and 5 open
+  -- with an elite (Viscous Fallout, Crowd Pummeler 9-60), and Thermaplugg ends it. Dark Iron Agents throw the
+  -- first bombs on floor 3.
+  gnomeregan = {
+    name = "Gnomeregan", zone = "Dun Morogh", order = 6, recommended = 24, hard = true,
+    blurb = "Leper gnomes, irradiated troggs, Thermaplugg's machines, and bombs that tick down on your board.",
+    floors = {
+      { pool = { "leper_gnome", "irradiated_pillager", "caverndeep_burrower" }, count = { 2, 2 }, scale = 0.75 },
+      { boss = "grubbis", adds = { "chomper" }, scale = 0.8 },
+      { elite = "viscous_fallout", pool = { "leper_gnome", "dark_iron_agent", "irradiated_pillager" }, count = { 1, 1 }, scale = 0.85 },
+      { boss = "electrocutioner_6000", adds = { "leper_gnome" }, scale = 0.8 },
+      { elite = "crowd_pummeler_9_60", pool = { "dark_iron_agent", "mechano_tank", "caverndeep_burrower" }, count = { 1, 1 }, scale = 0.9 },
+      { boss = "mekgineer_thermaplugg" },
+    },
+    unlock = nil,
+    rewards = { floorXp = 210, bossXp = 380, firstClearXp = 750, floorGold = 75, bossGold = 280, firstClearGold = 1000,
+                trophy = "thermaplugg_gyro_core" },
+    medals = {
+      cleared = { gold = 300 },
+      swift = { turns = 13, gold = 450 },
+      restricted = { rule = "smallTeam", text = "Bring at most 3 creatures (helper included)", gold = 450 },
+    },
+    art = { background = "gnomeregan", icon = I .. "INV_Misc_Bomb_04" },
+    heroic = {
+      modifier = { key = "fallout", name = "Fallout", weight = 0.15, fuse = 1,
+        text = "Blight orbs fall in with the rest, and every bomb's fuse is 1 turn shorter." },
+      recommended = 25,
+      hpMult = 1.1, atkMult = 1.05, rewardMult = 1.5, contractGain = 2, bossDrop = 0.5,
+      medal = { gold = 1000 },
     },
   },
 }

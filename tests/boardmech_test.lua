@@ -1,5 +1,5 @@
 local T, ns = ...
--- Board mechanics (docs/DESIGN.md, "Next content"): Rising Water (cell effects, board.fx) and
+-- Board mechanics (docs/DESIGN.md, "Board mechanics"): Rising Water (cell effects, board.fx) and
 -- Volatile Bombs (orb state, board.meta). Board rules, enemy actions, the turn order and saves.
 local Board, RNG, Combat, Game, Skills, Describe = ns.Board, ns.RNG, ns.Combat, ns.Game, ns.Skills, ns.Describe
 

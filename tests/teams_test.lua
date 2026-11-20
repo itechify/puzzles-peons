@@ -312,10 +312,10 @@ local function v6Db(midRun)
 end
 
 T.test("v6 -> v7: team 1 is kept as it is, four empty places are added, nothing else changes", function()
-  T.eq(Save.CURRENT, 7)
+  T.ok(Save.CURRENT >= 7, "v7 or later (Blackfathom and Gnomeregan add v8)")
   local saved, whelp = v6Db(true)
   local db = Game.init(Util.deepCopy(saved))
-  T.eq(db.version, 7)
+  T.eq(db.version, Save.CURRENT)
   T.eq(db.profile.activeTeam, 1)
   T.eq(#db.profile.teams, 5)
   local t = db.profile.teams[1]
@@ -361,7 +361,7 @@ T.test("v6 -> v7: odd team data is repaired without losing a team", function()
   T.eq(none.profile.activeTeam, 1)
   -- a v6 save whose profile is gone migrates to a fresh one
   local lost = Game.init({ version = 6, profile = "gone" })
-  T.eq(lost.version, 7)
+  T.eq(lost.version, Save.CURRENT)
   T.eq(lost.profile.teams, { {}, {}, {}, {}, {} })
 end)
 

@@ -1,5 +1,5 @@
 local ADDON, ns = ...
--- BoardView, part 2: the board mechanics' presentation (docs/DESIGN.md, "Next content").
+-- BoardView, part 2: the board mechanics' presentation (docs/DESIGN.md, "Board mechanics").
 --   Rising Water: self.flood[i] = turns. A water overlay per cell on its own layer, above the orbs and
 --   below the effects and the held orb, so a dragged orb shows normally over the water and the orbs
 --   under it read as submerged. The turn count sits in the cell's lower right corner.

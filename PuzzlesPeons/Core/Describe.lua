@@ -16,9 +16,17 @@ end
 local FAMILY = {
   murloc = "Murloc", kobold = "Kobold", gnoll = "Gnoll", beast = "Beast", elemental = "Elemental",
   undead = "Undead", dragonkin = "Dragonkin", defias = "Defias", peon = "Peon", ogre = "Ogre",
-  worgen = "Worgen",
+  worgen = "Worgen", naga = "Naga", twilight = "Twilight", gnome = "Gnome", mechanical = "Machine",
 }
 function Describe.family(f) return FAMILY[f] or (f and (f:sub(1, 1):upper() .. f:sub(2)) or "") end
+
+-- A creature's family, and its second family when it has one: "Peon/Gnome".
+function Describe.familyText(c)
+  if type(c) ~= "table" then return "" end
+  local s = Describe.family(c.family)
+  if c.family2 then s = s .. "/" .. Describe.family(c.family2) end
+  return s
+end
 
 local function pct(x) return fmtInt(x * 100) .. "%" end
 
@@ -196,7 +204,7 @@ end
 local FAMILY_PLURAL = {
   murloc = "Murlocs", kobold = "Kobolds", gnoll = "Gnolls", beast = "Beasts", elemental = "Elementals",
   undead = "Undead", dragonkin = "Dragonkin", defias = "Defias", peon = "Peons", ogre = "Ogres",
-  worgen = "Worgen",
+  worgen = "Worgen", naga = "Naga", twilight = "Twilight", gnome = "Gnomes", mechanical = "Machines",
 }
 function Describe.familyPlural(f)
   return FAMILY_PLURAL[f] or (Describe.family(f) .. "s")
@@ -228,6 +236,12 @@ end
 
 ------------------------------------------------------------------------ enemy intents
 
+-- "A and B", "A, B and C".
+local function joinAndNames(list)
+  if #list <= 1 then return list[1] or "" end
+  return table.concat(list, ", ", 1, #list - 1) .. " and " .. list[#list]
+end
+
 -- Short intent text: "Savage Maul: 540 dmg", "Twin Slash: 2x 60 dmg", "Plague: 3 Blight orbs".
 -- run (optional) names the bound team member.
 function Describe.intent(intent, run)
@@ -243,9 +257,17 @@ function Describe.intent(intent, run)
   elseif a == "blight" then body = fmtInt(intent.n) .. " Blight orbs"
   elseif a == "poison" then body = "poison " .. fmtInt(intent.amount) .. "/turn, " .. turns(intent.turns)
   elseif a == "bind" then
-    local m = run and run.team and run.team[intent.slot]
-    local target = m and ns.Creatures[m.key] and ns.Creatures[m.key].name or ("slot " .. fmtInt(intent.slot or 0))
-    body = "binds " .. target .. ", " .. turns(intent.turns)
+    local function nameOf(slot)
+      local m = run and run.team and run.team[slot]
+      return m and ns.Creatures[m.key] and ns.Creatures[m.key].name or ("slot " .. fmtInt(slot or 0))
+    end
+    if type(intent.slots) == "table" and #intent.slots > 1 then
+      local names = {}
+      for _, slot in ipairs(intent.slots) do names[#names + 1] = nameOf(slot) end
+      body = "binds " .. joinAndNames(names) .. ", " .. turns(intent.turns)
+    else
+      body = "binds " .. nameOf(intent.slot) .. ", " .. turns(intent.turns)
+    end
   elseif a == "shield" then body = "takes " .. pct(intent.reduce) .. " less damage, " .. turns(intent.turns)
   elseif a == "absorb" then body = "absorbs " .. orbName(intent.attr) .. ", " .. turns(intent.turns)
   elseif a == "comboShield" then body = "immune below " .. fmtInt(intent.combos) .. " combos, " .. turns(intent.turns)
@@ -281,7 +303,9 @@ function Describe.intentShort(intent, run, bodyOnly)
   if a == "attack" or a == "blight" or a == "heal" then
     body = Describe.intent(intent, run):sub(#name + 3)
   elseif a == "poison" then body = "poison " .. fmtInt(intent.amount) .. "/turn"
-  elseif a == "bind" then body = "bind, " .. turns(intent.turns)
+  elseif a == "bind" then
+    local n = type(intent.slots) == "table" and #intent.slots or 1
+    body = (n > 1 and ("binds " .. fmtInt(n) .. ", ") or "bind, ") .. turns(intent.turns)
   elseif a == "shield" then body = "-" .. pct(intent.reduce) .. " damage, " .. turns(intent.turns)
   elseif a == "absorb" then body = "absorbs " .. orbName(intent.attr)
   elseif a == "comboShield" then body = "needs " .. fmtInt(intent.combos) .. " combos"
@@ -351,7 +375,7 @@ function Describe.creatureLine(key)
   if not c then return "" end
   local attrs = orbName(c.attr)
   if c.sub then attrs = attrs .. " / " .. orbName(c.sub) end
-  return attrs .. "  " .. Describe.family(c.family) .. "  " .. fmtInt(c.rarity) .. "-star"
+  return attrs .. "  " .. Describe.familyText(c) .. "  " .. fmtInt(c.rarity) .. "-star"
 end
 
 -- "Skill Lv 2: cd 5->3" (the active's base cooldown and its cooldown now). nil at skill 0.

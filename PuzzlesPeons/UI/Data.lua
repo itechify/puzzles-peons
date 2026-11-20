@@ -130,6 +130,14 @@ function D.familyName(family)
   return family:sub(1, 1):upper() .. family:sub(2)
 end
 
+-- A creature's family with its second one, if any: "Peon/Gnome" (the Gnome Tinker).
+function D.familyText(def)
+  if type(def) ~= "table" then return "" end
+  local s = D.familyName(def.family)
+  if def.family2 then s = s .. "/" .. D.familyName(def.family2) end
+  return s
+end
+
 function D.attrName(attr)
   local info = ns.Orbs and ns.Orbs.info and ns.Orbs.info[attr]
   return info and info.name or tostring(attr or "")
@@ -326,7 +334,7 @@ function D.creatureTooltip(info)
   local level = info.level or 1
   local s = D.stats(info.key, level)
   local stars = string.rep("*", def.rarity or 1)
-  body[#body + 1] = D.attrText(def) .. "  " .. D.familyName(def.family) .. "  " .. Theme.Paint("gold", stars)
+  body[#body + 1] = D.attrText(def) .. "  " .. D.familyText(def) .. "  " .. Theme.Paint("gold", stars)
   body[#body + 1] = { "Level " .. fmtInt(level) .. " / " .. fmtInt(D.maxLevel(info.key)), "dim" }
   body[#body + 1] = "HP " .. fmtInt(s.hp) .. "   ATK " .. fmtInt(s.atk) .. "   RCV " .. fmtInt(s.rcv)
   local active = D.active(def.active, info.skill)

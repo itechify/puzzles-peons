@@ -1044,13 +1044,15 @@ function Game.leaderEvolution(db)
 end
 
 -- The hard content a team is heading for, where an evolved leader matters (the sim's cliff, Revision 6):
--- Shadowfang while it is open and uncleared, else (every dungeon open) the first open Heroic not yet won.
--- Returns dungeonKey, heroic, or nil.
+-- the first `hard` dungeon (Shadowfang, Blackfathom, Gnomeregan) that is open and uncleared, else (every
+-- dungeon open) the first open Heroic not yet won. Returns dungeonKey, heroic, or nil.
 function Game.hardTarget(db)
   local p = db.profile
-  local sf = p.dungeons and p.dungeons.shadowfang
-  if ns.Dungeons.shadowfang and ns.Profile.isUnlocked(p, "shadowfang") and (sf and sf.clears or 0) == 0 then
-    return "shadowfang", false
+  for _, key in ipairs(ns.DungeonOrder) do
+    local d, prog = ns.Dungeons[key], p.dungeons and p.dungeons[key]
+    if d and d.hard and ns.Profile.isUnlocked(p, key) and (prog and prog.clears or 0) == 0 then
+      return key, false
+    end
   end
   for _, key in ipairs(ns.DungeonOrder) do
     if not ns.Profile.isUnlocked(p, key) then return nil end

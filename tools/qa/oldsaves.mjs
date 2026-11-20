@@ -35,6 +35,7 @@ const VERSIONS = [
   { v: 4, commit: '565e070', what: 'Revision 3 (supplies, three-move tutorial)' },
   { v: 5, commit: '8e837b7', what: 'Revision 4 (Heroic dungeons)' },
   { v: 6, commit: 'a4ee060', what: 'Revision 5 (Shadowfang Keep)' },
+  { v: 7, commit: '464f51c', what: 'saved teams and the board mechanics, before Blackfathom Deeps and Gnomeregan' },
 ];
 const OUT = path.join(REPO_ROOT, '_scratch', 'oldsaves');
 const argv = process.argv.slice(2);
@@ -159,6 +160,14 @@ class OldClient {
     this.label = label;
     this.problems = [];
     const addon = loadAddonDir(path.join(dir, 'PuzzlesPeons'));
+    // Old builds cropped the masked portrait icon with SetTexCoord, which the client refuses ("Cannot set tex coords
+    // when texture has mask"; fixed in 464f51c, and the emulator raises it since). The crop is cosmetic and has nothing
+    // to do with the save, so the old build gets the same guard in memory before it plays.
+    for (const [name, src] of Object.entries(addon.files)) {
+      if (/Models\.lua$/.test(name) && src.includes('SetMask(')) {
+        addon.files[name] = src.replace(/^(\s*)icon:SetTexCoord\(([^)]*)\)\s*$/m, '$1if not icon.SetMask then icon:SetTexCoord($2) end');
+      }
+    }
     addon.toc += '\n_OldProbe.lua\n';
     addon.files['_OldProbe.lua'] = `local ADDON, ns = ...
 PP_NS = ns

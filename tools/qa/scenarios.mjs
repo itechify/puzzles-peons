@@ -25,6 +25,9 @@ const REQUIRED = [
   // Board mechanics (Rising Water, Volatile Bombs) and their counters.
   'enemyAction:flood', 'enemyAction:bombs', 'statusTick:flood', 'statusTick:fuse', 'explode', 'board:bombCombo',
   'active:drain', 'active:defuse',
+  // Blackfathom Deeps and Gnomeregan: Kelris's Sleep binds two members; a threshold that swaps the pattern
+  // (Aku'mai's two-row flood, Thermaplugg's bomb frenzy).
+  'enemyAction:bindMany', 'enemyStatus:phase',
 ];
 
 // Orthogonal paths: each must reach the core exactly as dragged.
@@ -718,7 +721,9 @@ scenario('forced', 'FORCED intents (state set-up, not natural play): every enemy
     ['overheat', 'enemyAction:absorb'], ['vancleef_vanish', 'enemyAction:comboShield'], ['rally', 'enemyAction:haste'],
     ['net', 'enemyAction:bind'], ['blight_dust', 'enemyAction:blight'], ['blade_flurry', 'enemyAction:multiHit'],
     // Revision 5. Shadow Port lasts one move, so enemy 1 is back in reach well before the threshold move below.
-    ['curse_of_the_worgen', 'enemyAction:convert'], ['shadow_port', 'enemyAction:phase'], ['veil_of_shadow', 'enemyAction:veil']];
+    ['curse_of_the_worgen', 'enemyAction:convert'], ['shadow_port', 'enemyAction:phase'], ['veil_of_shadow', 'enemyAction:veil'],
+    // Blackfathom: Sleep binds two members at once.
+    ['kelris_sleep', 'enemyAction:bindMany']];
   const ticks = ['statusTick:poison', 'statusTick:haste', 'statusTick:bind', 'statusTick:enemyShield', 'statusTick:absorb', 'statusTick:comboShield',
     'statusTick:phased', 'statusTick:veil'];
   const tick0 = Object.fromEntries(ticks.map((k) => [k, pres(k)]));
@@ -735,12 +740,14 @@ scenario('forced', 'FORCED intents (state set-up, not natural play): every enemy
   for (let n = 0; n < 4 && qa.runExists(); n++) { topUp(); qa.drag(qa.plan({ weak: true })); qa.settle(); }
   for (const k of ticks) qa.check(pres(k) > tick0[k], `forced statuses expire: ${k} presented`);
   // Thresholds: enrage and an action override fire on the next hit.
-  const en0 = pres('enemyStatus:enraged'), th0 = pres('enemyStatus:threshold');
+  const en0 = pres('enemyStatus:enraged'), th0 = pres('enemyStatus:threshold'), ph0 = pres('enemyStatus:phase');
   topUp();
-  qa.lua1('local e = PuzzlesPeonsDB.run.enemies[1]; e.thresholds = { { below = 0.9999, enrage = true }, { below = 0.9998, action = "rally" } }; e.fired = nil; e.hp = 49000; return 1');
+  qa.lua1('local e = PuzzlesPeonsDB.run.enemies[1]; e.thresholds = { { below = 0.9999, enrage = true }, { below = 0.9998, action = "rally", pattern = { "sniff", "rally" } } }; e.fired = nil; e.hp = 49000; return 1');
   qa.drag(qa.plan()); qa.settle();
   qa.check(pres('enemyStatus:enraged') > en0, 'forced threshold: enrage presented');
   qa.check(pres('enemyStatus:threshold') > th0, 'forced threshold: action override presented');
+  qa.check(pres('enemyStatus:phase') > ph0 && qa.lua1('local e = PuzzlesPeonsDB.run.enemies[1]; return e.dead or e.pattern[1] == "sniff"') === true,
+    'forced threshold: a new pattern (a second phase) presented and kept');
   qa.harvest('forced intents');
   ctx.info.push('forced: ' + forced.map(([key]) => key).join(' ') + ', thresholds');
 });
@@ -2556,26 +2563,28 @@ scenario('shadowfang', 'Revision 5 on the real core: Home with four dungeons (wh
   // An evolved leader (the Candlekeeper) and a helper (Hogger, whose Savage Rend only hits), at their level caps.
   // Shadowfang starts locked, as on a save that has not cleared the Deadmines.
   setupTeam(qa, ['kobold_candlekeeper', 'kobold_tunneler', 'riverpaw_mystic', 'kobold_laborer', 'hogger'], 20,
-    'PP_PROBE.setLevels(99); p.dungeons.shadowfang = nil; p.dungeons.deadmines.clears = 0');
+    'PP_PROBE.setLevels(99); p.dungeons.shadowfang = nil; p.dungeons.blackfathom = nil; p.dungeons.gnomeregan = nil; p.dungeons.deadmines.clears = 0');
 
-  // --- Home: four dungeons, three cards on screen.
+  // --- Home: six dungeons (Blackfathom Deeps and Gnomeregan follow Shadowfang), three cards on screen.
+  const nItems = qa.lua1('return #PP_NS.DungeonOrder');
   toHome(qa);
-  qa.check(qa.lua1(`return #${L}.items`) === 4 && qa.lua1(`local n = 0 for _, c in ipairs(${L}.cells) do if c:IsVisible() then n = n + 1 end end return n`) === 3,
-    'the list holds four dungeons and shows three cards');
+  qa.check(qa.lua1(`return #${L}.items`) === nItems && qa.lua1(`local n = 0 for _, c in ipairs(${L}.cells) do if c:IsVisible() then n = n + 1 end end return n`) === 3,
+    `the list holds every dungeon (${nItems}) and shows three cards`);
   qa.check(qa.lua1(`return ${L}.offset`) === 0 && onScreen('elwynn') && !onScreen('shadowfang'), 'with Shadowfang locked the list opens at the top');
-  qa.check(qa.lua1(`return ${L}.more[2]:IsVisible() and ${L}.more[2].label:GetText()`) === '1 more' && qa.lua1(`return ${L}.more[1]:IsVisible()`) === false,
-    'a "1 more" tab sits on the bottom edge, none on the top');
+  qa.check(qa.lua1(`return ${L}.more[2]:IsVisible() and ${L}.more[2].label:GetText()`) === `${nItems - 3} more` && qa.lua1(`return ${L}.more[1]:IsVisible()`) === false,
+    `a "${nItems - 3} more" tab sits on the bottom edge, none on the top`);
   qa.check(qa.lua1(`return ${L}.track:IsVisible()`) === true, 'the scroll rail shows');
   let tip = qa.tipOf(`${L}.more[2]`);
-  qa.check(/^More dungeons below \| Shadowfang Keep: locked\. Clear The Deadmines first\./.test(tip), `the tab's tooltip names the hidden dungeon and its lock (${tip})`);
+  qa.check(/^More dungeons below \| Shadowfang Keep: locked\. Clear The Deadmines first\./.test(tip) && /Gnomeregan: locked\. Clear Blackfathom Deeps first\./.test(tip),
+    `the tab's tooltip names the hidden dungeons and their locks (${tip})`);
   qa.unhover();
   checkTabsClear(qa, 'list at the top');
   checkHomeLayout(qa, 'home, four dungeons');
   // One notch of the wheel: the locked card, with its unlock rule and a dead Start button.
   qa.wheel(L, -1); qa.unhover();
   qa.check(qa.lua1(`return ${L}.offset`) === 1 && onScreen('shadowfang') && !onScreen('elwynn'), 'one wheel notch brings Shadowfang Keep on screen');
-  qa.check(qa.lua1(`return ${L}.more[1]:IsVisible() and ${L}.more[1].label:GetText()`) === '1 more' && qa.lua1(`return ${L}.more[2]:IsVisible()`) === false,
-    'the tab moves to the top edge');
+  qa.check(qa.lua1(`return ${L}.more[1]:IsVisible() and ${L}.more[1].label:GetText()`) === '1 more' && qa.lua1(`return ${L}.more[2]:IsVisible() and ${L}.more[2].label:GetText()`) === `${nItems - 4} more`,
+    'a tab on each edge once the list has moved');
   checkTabsClear(qa, 'list scrolled');
   let sf = `${L}.cells[${homeCell(qa, 'shadowfang')}]`;
   qa.check(plain(qa.lua1(`return ${sf}.state:GetText()`)) === 'Locked: clear The Deadmines first', `the locked card says how it unlocks (${plain(qa.lua1(`return ${sf}.state:GetText()`))})`);
@@ -2916,7 +2925,8 @@ scenario('rev6', 'Revision 6 on the real core: the evolve-prep Next goal, "Best 
   qa.advance(200);
   qa.check(qa.screen() === 'team' && qa.lua1(`return ${TEAMS}.selected`) === lead, 'it opens Team with the leader selected');
   // --- A Heroic face (Shadowfang cleared): the modifier leads, the note follows.
-  qa.lua1(`local p = PuzzlesPeonsDB.profile; p.collection[${lead}].level = 11; p.dungeons.shadowfang.clears = 1; p.medals.shadowfang = { cleared = true }; return 1`);
+  qa.lua1(`local p = PuzzlesPeonsDB.profile; p.collection[${lead}].level = 11; p.dungeons.shadowfang.clears = 1; p.medals.shadowfang = { cleared = true }
+    for _, k in ipairs({ "blackfathom", "gnomeregan" }) do if p.dungeons[k] then p.dungeons[k].clears = 1 end end; return 1`);
   toHome(qa);
   sf = `${L}.cells[${homeCell(qa, 'shadowfang')}]`;
   qa.clickRegion(`${sf}.mode.halves[2]`, 'the Shadowfang Heroic half');
@@ -3037,6 +3047,254 @@ function checkHomeTeamRow(qa, where) {
   qa.check(totalsL + totalsW <= edit.l + 0.5, `${where}: the totals end before the Edit button (${(edit.l - totalsL - totalsW).toFixed(1)} px spare)`);
   checkHomeLayout(qa, where);
 }
+
+// Blackfathom Deeps and Gnomeregan (state set-up: levels, unlocks and the team; every move, click and hover is real).
+// Watches the board mechanics as they come up in natural play: the water and fuses on screen match the core.
+function newDungeonRun(qa, ctx, key, o) {
+  const L = `${HOME}.list`;
+  const pres = (k) => qa.coverage().pres[k] || 0;
+  // --- Locked: the card says which dungeon opens it.
+  toHome(qa);
+  let cell = `${L}.cells[${homeCell(qa, key)}]`;
+  qa.check(plain(qa.lua1(`return ${cell}.state:GetText()`)) === `Locked: clear ${o.before} first`, `the locked ${key} card names its unlock (${plain(qa.lua1(`return ${cell}.state:GetText()`))})`);
+  qa.check(qa.lua1(`return ${cell}.start:IsOn()`) === false, 'its button is off');
+  checkNameRow(qa, key, `locked ${key}`);
+  // --- Open it, as clearing the dungeon before does.
+  qa.lua1(`local p = PuzzlesPeonsDB.profile; p.dungeons.${o.prev}.clears = 1; p.dungeons.${key} = { unlocked = true, clears = 0 }; return 1`);
+  toHome(qa);
+  cell = `${L}.cells[${homeCell(qa, key)}]`;
+  const tip = qa.tipOf(cell);
+  qa.check(tip.includes(o.advice) && tip.includes(`Recommended level ${o.level}.`), `the card's tooltip has the rule and the level (${tip.slice(0, 220)})`);
+  qa.check(tip.includes(o.trophy), `it names the trophy and what it evolves (${(tip.match(/First clear trophy[^|]*/) || [''])[0]})`);
+  qa.check(tip.includes(o.prep), 'and what to bring');
+  qa.check(tip.includes(o.restricted), `and the Restricted medal's rule (${o.restricted})`);
+  qa.unhover();
+  qa.check(qa.lua1(`return ${cell}.icon:GetTexture() ~= nil and ${cell}.icon:GetTexture() ~= ""`) === true, 'the card has an icon');
+  qa.check(qa.lua1(`return ${cell}.evo:IsShown()`) === false, 'an evolved leader gets no "Best with an evolved leader" note');
+  checkNameRow(qa, key, `open ${key}`);
+  // --- The run.
+  if (!qa.startDungeon(key)) return null;
+  qa.check(teamShape(qa) === o.shape, `evolved leader and helper in the run (${teamShape(qa)})`);
+  qa.check(qa.lua1(`local r, g, b = ${BS}.stageBg:GetVertexColor(); return string.format("%.2f,%.2f,%.2f", r, g, b)`) === o.tint, `the stage has the ${key} tint`);
+  qa.check(plain(qa.lua1(`return ${BS}.zoneText:GetText()`)) === o.name, 'the header names the dungeon');
+  checkHeader(qa, `${key} header`);
+  qa.advance(600);
+  if (qa.check(qa.lua1(`return ${BS}.hintKey`) === key, `the first floor's hint says what helps (${qa.lua1(`return ${BS}.hintKey`)})`)) {
+    qa.check(qa.containing(o.hint).length > 0, `and names the answer (${o.hint})`);
+    checkHintClear(qa, `${key} hint`);
+  }
+  const seen = { fx: 0, meta: 0, mismatch: 0, binds: 0, phase: false, maxClash: 0 };
+  const r = qa.playRun({
+    stats: ctx.stats, maxMoves: 220,
+    onTurn: () => {
+      const s = qa.lua1(`local b = PuzzlesPeonsDB.run.board; local f, m = 0, 0
+        for _ in pairs(b.fx or {}) do f = f + 1 end for _ in pairs(b.meta or {}) do m = m + 1 end return f .. "|" .. m`);
+      const [f, m] = s.split('|').map(Number);
+      if (f > 0 || m > 0) {
+        if (f > 0) seen.fx++;
+        if (m > 0) seen.meta++;
+        if (qa.lua1(VIEW_MAPS) !== '') seen.mismatch++;
+      }
+      const bound = qa.lua1('local n = 0 for _, m in ipairs(PuzzlesPeonsDB.run.team) do if (m.bound or 0) > 0 then n = n + 1 end end return n');
+      if (bound >= 2) {
+        const shown = qa.lua1(`local n = 0 for i, c in ipairs(${BS}.cards) do if c.boundText and c.boundText:IsShown() then n = n + 1 end end return n`);
+        if (shown >= 2) seen.binds++;
+      }
+      if (!seen.phase && qa.lua1(o.phaseCheck) === true) {
+        seen.phase = true;
+        const line = qa.lua1(`for i, e in ipairs(PuzzlesPeonsDB.run.enemies) do if e.key == "${o.boss}" then return ${BS}.slots[i].intentText:GetText() end end`);
+        ctx.info.push(`${o.boss} second phase: "${line}"`);
+      }
+      // FORCED (once): an enemy whose pattern binds two members casts it on the next move, which a strong team
+      // would otherwise never see (Kelris dies before his countdown runs out).
+      if (!seen.sleepForced) {
+        const i = qa.lua1(`for i, e in ipairs(PuzzlesPeonsDB.run.enemies) do
+          if not e.dead then for _, a in ipairs(e.pattern) do local x = PP_NS.EnemyActions[a]
+            if x and x.action == "bind" and (x.n or 1) > 1 then return i .. ":" .. a end end end end return ""`);
+        if (i) {
+          const [idx, act] = i.split(':');
+          seen.sleepForced = true;
+          qa.lua1(`PP_PROBE.forceIntent(${idx}, "${act}", 1); PP_NS.Screens.battle._sync(false) return 1`);
+          qa.advance(50);
+          qa.drag(qa.plan({ weak: true })); qa.settle();
+          ctx.info.push(`forced ${act}`);
+          return 'moved';
+        }
+      }
+      // FORCED (once): the boss starts just above half HP, so one weak move shows its second phase without a long
+      // stall (giving a boss free turns at full HP loses runs, which proves nothing about the phase).
+      if (!seen.bossForced && qa.lua1(`for _, e in ipairs(PuzzlesPeonsDB.run.enemies) do if e.key == "${o.boss}" and not e.dead then return true end end return false`) === true) {
+        seen.bossForced = true;
+        // o.bossPool x the HP pool, at 51% of it: one weak move crosses half without killing him (Blackfathom's team
+        // reaches the x8 cap, so Aku'mai gets twice his pool there).
+        qa.lua1(`for _, e in ipairs(PuzzlesPeonsDB.run.enemies) do if e.key == "${o.boss}" then e.maxHp = e.maxHp * ${o.bossPool || 1}; e.hp = math.floor(e.maxHp * 0.51) end end
+          PP_NS.Screens.battle._sync(false) return 1`);
+        ctx.info.push(`forced ${o.boss} to 51% of ${o.bossPool || 1}x his HP`);
+      }
+      // Weak moves while the team is healthy until the boss's second phase (a strong team ends the floor first).
+      const want = qa.lua1(`local run = PuzzlesPeonsDB.run; if run.hp * 2 <= run.maxHp then return false end
+        for _, e in ipairs(run.enemies) do
+          if not e.dead and e.key == "${o.boss}" and ${seen.phase ? 'false' : 'true'} then return true end
+        end
+        return false`);
+      if (want === true) { qa.drag(qa.plan({ weak: true })); qa.settle(); return 'moved'; }
+      return null;
+    },
+  });
+  ctx.info.push(`${o.name} ${r.result} in ${r.moves} moves (floor ${qa.lua1('local r = PuzzlesPeonsDB.lastResult; return r and r.floor or 0')})`);
+  qa.check(r.result === 'victory', `${o.name} won (got ${r.result})`);
+  qa.check(seen.mismatch === 0, `the water and fuses on screen always matched the core (${seen.mismatch} mismatches)`);
+  qa.check(seen[o.mech] > 0, `the board mechanic came up in natural play (${o.mech} on ${seen[o.mech]} turns)`);
+  qa.check(seen.phase, `${o.boss} reached its second phase`);
+  qa.check(pres('enemyStatus:phase') > 0, 'and it was presented');
+  const res = qa.lua1('local r = PuzzlesPeonsDB.lastResult; return (r.items[1] or "") .. "|" .. tostring(r.unlocked)');
+  qa.check(res === `${o.item}|${o.unlocks}`, `the first clear pays its trophy and ${o.unlocks === 'nil' ? 'unlocks nothing more' : 'opens ' + o.unlocks} (${res})`);
+  qa.check(qa.containing(o.itemName).length > 0, `the results show ${o.itemName}`);
+  qa.leaveResults('Continue');
+  qa.checkIdle(`home after ${key}`);
+  return seen;
+}
+
+scenario('blackfathom', 'Blackfathom Deeps on the real core: the locked card and its unlock, the open card (rule, prep, trophy, Restricted rule, icon) -> a full run with an evolved leader and a helper (tint, header, first-floor hint, natural floods matching the core, Kelris\'s Sleep on two cards, Aku\'mai\'s two-row phase) -> trophy and the Gnomeregan unlock', (ctx) => {
+  const qa = ctx.make({ seed: 1301 });
+  qa.chooseStarter('murloc');
+  if (!qa.check(qa.lua1('return PP_NS.Dungeons.blackfathom ~= nil') === true, 'the core has Blackfathom Deeps')) return;
+  setupTeam(qa, ['murloc_tidecaller', 'murloc_oracle', 'blackfathom_sea_witch', 'murloc_forager', 'gelihast'], 25,
+    `PP_PROBE.setLevels(99); p.dungeons.blackfathom = nil; p.dungeons.gnomeregan = nil; p.dungeons.shadowfang.clears = 0
+     for _, k in ipairs({ "active", "bind", "comboShield", "absorb", "blight", "target", "helperHint" }) do p.tutorial[k] = true end`);
+  const seen = newDungeonRun(qa, ctx, 'blackfathom', {
+    before: 'Shadowfang Keep', prev: 'shadowfang', name: 'Blackfathom Deeps', level: 22, tint: '0.28,0.56,0.60',
+    advice: "Orbs under water can't match.", prep: 'bring a Blackfathom Sea Witch to drain it',
+    trophy: 'First clear trophy: Fathom Core (evolves Blackfathom Sea Witch).', restricted: 'No Frost creatures',
+    shape: '5:murloc_tidecaller,murloc_oracle,blackfathom_sea_witch,murloc_forager,gelihast*',
+    hint: 'a Blackfathom Sea Witch drains it at once', mech: 'fx', boss: 'akumai', bossPool: 2,
+    phaseCheck: 'for _, e in ipairs(PuzzlesPeonsDB.run.enemies) do if e.key == "akumai" and not e.dead and e.fired and e.fired[1] then return true end end return false',
+    item: 'fathom_core', unlocks: 'gnomeregan', itemName: 'Fathom Core',
+  });
+  if (!seen) return;
+  qa.check(seen.binds > 0, `Sleep showed two bound cards (${seen.binds} turns)`);
+  qa.check(ctx.stats.actives.has('ebb_tide'), "the Sea Witch's Ebb Tide was clicked in the run");
+  qa.check(qa.lua1('return PP_NS.Profile.isUnlocked(PuzzlesPeonsDB.profile, "gnomeregan")') === true, 'Gnomeregan is open');
+});
+
+scenario('gnomeregan', 'Gnomeregan on the real core: the locked card and its unlock, the open card (rule, prep, trophy, Restricted rule, icon) -> a full run with an evolved leader, a Mechano-Tank and a helper (tint, header, first-floor hint, natural bombs matching the core, Defusal Kit, Thermaplugg\'s bomb frenzy) -> trophy, nothing more to unlock', (ctx) => {
+  const qa = ctx.make({ seed: 1401 });
+  qa.chooseStarter('murloc');
+  if (!qa.check(qa.lua1('return PP_NS.Dungeons.gnomeregan ~= nil') === true, 'the core has Gnomeregan')) return;
+  setupTeam(qa, ['murloc_tidecaller', 'murloc_oracle', 'mechano_tank', 'murloc_forager', 'water_elemental'], 25,
+    `PP_PROBE.setLevels(99); p.dungeons.gnomeregan = nil; p.dungeons.blackfathom.clears = 0
+     for _, k in ipairs({ "active", "bind", "comboShield", "absorb", "blight", "target", "helperHint" }) do p.tutorial[k] = true end`);
+  const pres = (k) => qa.coverage().pres[k] || 0;
+  const seen = newDungeonRun(qa, ctx, 'gnomeregan', {
+    before: 'Blackfathom Deeps', prev: 'blackfathom', name: 'Gnomeregan', level: 24, tint: '0.56,0.62,0.38',
+    advice: 'Bombs go off when their count runs out', prep: 'pack a Purification Draught, or bring a Mechano-Tank',
+    trophy: "First clear trophy: Thermaplugg's Gyro-Core (evolves Mechano-Tank).", restricted: 'Bring at most 3 creatures',
+    shape: '5:murloc_tidecaller,murloc_oracle,mechano_tank,murloc_forager,water_elemental*',
+    hint: 'let a Mechano-Tank defuse them all', mech: 'meta', boss: 'mekgineer_thermaplugg',
+    phaseCheck: 'for _, e in ipairs(PuzzlesPeonsDB.run.enemies) do if e.key == "mekgineer_thermaplugg" and not e.dead and e.fired and e.fired[1] then return true end end return false',
+    item: 'thermaplugg_gyro_core', unlocks: 'nil', itemName: "Thermaplugg's Gyro-Core",
+  });
+  if (!seen) return;
+  qa.check(ctx.stats.actives.has('defusal_kit'), 'the Mechano-Tank\'s Defusal Kit was clicked in the run');
+  qa.check(pres('active:defuse') > 0, 'and its defuse presented');
+  qa.check(qa.lua1('local c = PP_NS.Game.restrictedCheck(PuzzlesPeonsDB, "gnomeregan"); return c.met == false and #c.offenders == 2') === true,
+    'the Restricted verdict: five creatures do not qualify, and the last two are named');
+});
+
+// Hit numbers and action callouts over one enemy keep to separate lanes (the "WEAK! 32" over "Bomb Toss" wart).
+// The same moves are played on a copy with the old hit-number placement first, so the check is shown to see it.
+const LANE_CLASH = `local S = PP_NS.Screens.battle._state(); local inner = S.inner
+  local function box(f)
+    if not f:IsShown() or f.gone or (f:GetAlpha() or 0) < 0.05 or not f.text then return nil end
+    local function r(fs)
+      if not (fs and fs:IsShown()) then return nil end
+      local l, rr, t, b = fs:GetLeft(), fs:GetRight(), fs:GetTop(), fs:GetBottom()
+      if not l then return nil end
+      local e = fs:GetEffectiveScale()
+      return l * e, rr * e, t * e, b * e
+    end
+    local l, rr, t, b = r(f.text)
+    if not l then return nil end
+    local l2, r2, t2, b2 = r(f.tag)
+    if l2 then l, rr, t, b = math.min(l, l2), math.max(rr, r2), math.max(t, t2), math.min(b, b2) end
+    return { l, rr, t, b, f.text:GetText() or "", f }
+  end
+  -- A callout is a text in an enemy's callout lanes; a hit number is any other number (the old placement has no hit lanes).
+  local callout = {}
+  for _, lanes in pairs(S.calloutLanes or {}) do
+    for _, r in ipairs(lanes) do if r.f.useId == r.id then callout[r.f] = true end end
+  end
+  local list = {}
+  for _, f in ipairs({ S.fx:GetChildren() }) do
+    local b = box(f)
+    if b then
+      if callout[f] then b.kind = "c" elseif b[5]:find("^%-?%d") then b.kind = "h" end
+      if b.kind then list[#list + 1] = b end
+    end
+  end
+  local hits, calls, pair = 0, 0, ""
+  for i = 1, #list do for j = i + 1, #list do
+    local a, b = list[i], list[j]
+    if a[1] < b[2] - 0.5 and b[1] < a[2] - 0.5 and a[4] < b[3] - 0.5 and b[4] < a[3] - 0.5 then
+      if a.kind ~= b.kind then hits = hits + 1; pair = a[5] .. " / " .. b[5]
+      elseif a.kind == "c" then calls = calls + 1; pair = a[5] .. " / " .. b[5] end
+    end
+  end end
+  return hits .. "|" .. calls .. "|" .. pair`;
+function laneClashes(qa, moves) {
+  qa.settle();
+  qa.lua1('for _, e in ipairs(PuzzlesPeonsDB.run.enemies) do e.hp, e.maxHp, e.def = 60000, 60000, 0 end PP_NS.Screens.battle._sync(false) return 1');
+  let worst = 0, example = '', stacked = 0;
+  // Bomb Toss (one callout) and Healing Wave (two: the label, then "+N" on a hurt enemy) land on the move that hits.
+  for (let k = 0; k < moves && qa.runExists(); k++) {
+    const act = k % 2 === 0 ? 'bomb_toss' : 'mystic_mend';
+    qa.lua1(`local r = PuzzlesPeonsDB.run; r.hp = r.maxHp
+      for i, e in ipairs(r.enemies) do if not e.dead then e.hp = 30000; PP_PROBE.forceIntent(i, "${act}", 1) end end
+      r.board = PP_NS.Board.fromRows({ "${['FFDFLL', 'DLIHHN', 'LNNDIH', 'NDLIDN', 'FDDLFN'].join('","')}" })
+      PP_NS.Screens.battle._sync(false) return 1`);
+    qa.advance(50);
+    qa.drag([4, 3]);   // F F D F -> F F F D on the top row: a Fire match that hits every enemy column's target
+    for (let t = 0; t < 8000 && qa.battleBusy(); t += 20) {
+      qa.advance(20);
+      const [n, c, pair] = String(qa.lua1(LANE_CLASH)).split('|');
+      if (Number(n) > worst) { worst = Number(n); example = pair; }
+      if (Number(c) > stacked) { stacked = Number(c); if (!example) example = pair; }
+    }
+    qa.settle();
+  }
+  return { worst, example, stacked };
+}
+
+scenario('lanes', 'hit numbers and enemy action callouts never overlap (bomb intents landing on the move that hits), at full and minimal animation; the same check sees the overlap with the old hit-number placement', (ctx) => {
+  const setup = (q) => {
+    q.chooseStarter('kobold');
+    setupTeam(q, ['kobold_candlekeeper', 'kobold_vermin', 'kobold_miner', 'kobold_laborer', 'fire_elemental'], 25, 'PP_PROBE.setLevels(99)');
+    q.startDungeon('gnomeregan');
+  };
+  // The old placement: every slot's hit number on its fixed row, ignoring the callouts.
+  const old = new QA('lanes-old', { seed: 1501, anim: 'minimal', mutate: [['UI/Screens/Battle/Present.lua',
+    'BU.enemyHitText(t.enemy, str, style, STAGE_Y + 23 + (5 - si) * 19)', 'floatText(str, style.x, STAGE_Y + 47 + (5 - si) * 19, style)']] });
+  setup(old);
+  const before = laneClashes(old, 6);
+  ctx.info.push(`old placement: ${before.worst} overlap(s), e.g. ${before.example}`);
+  // Minimal animation on its own world first; its numbers are checked on the full-animation world below, the one
+  // the harness counts.
+  const quick = new QA('lanes-minimal', { seed: 1501, anim: 'minimal' });
+  setup(quick);
+  const fast = laneClashes(quick, 6);
+  quick.harvest('lanes minimal');
+  cov.add(quick.coverage(), 'lanes');
+  const qa = ctx.make({ seed: 1501, anim: 'full' });
+  setup(qa);
+  const slow = laneClashes(qa, 6);
+  for (const [anim, r] of [['minimal', fast], ['full', slow]]) {
+    qa.check(r.worst === 0, `${anim} animation: no hit number overlaps a callout (${r.worst}: ${r.example})`);
+    qa.check(r.stacked === 0, `${anim} animation: no callout lands on another (${r.stacked}: ${r.example})`);
+    ctx.info.push(`${anim}: ${r.worst}/${r.stacked}`);
+  }
+  qa.check(quick.failed === 0, `the minimal-animation world ran clean (${quick.failures.join('; ')})`);
+  qa.check(before.worst > 0, `the check sees the old overlap (${before.worst}: ${before.example})`);
+});
 
 scenario('teams', 'saved teams through the real UI: "+" saves a copy, edits stay in the copy, tabs switch on Team and on Home, the Restricted medal says which team qualifies, a run takes the active team, nothing switches mid-run, /reload keeps it all, Clear frees a place', (ctx) => {
   const qa = ctx.make({ seed: 707 });

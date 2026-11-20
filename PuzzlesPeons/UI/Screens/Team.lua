@@ -188,7 +188,7 @@ local function updateDetail(f, animateXp)
   d.name:SetText(def.name or entry.key)
   Theme.SetColor(d.name, Theme.rarity[def.rarity or 1] or "text")
   for i = 1, 3 do d.stars[i]:SetShown(i <= (def.rarity or 1)) end
-  d.kind:SetText(D.attrText(def) .. "   " .. D.familyName(def.family))
+  d.kind:SetText(D.attrText(def) .. "   " .. D.familyText(def))
   d.level:SetText("Level " .. fmtInt(level) .. " / " .. fmtInt(maxLevel))
 
   local xp, need = D.xp(entry)

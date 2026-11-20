@@ -190,7 +190,8 @@ clickText('To the dungeons!');
 w.advance(300);
 check(screen() === 'home', 'home, got ' + screen());
 
-const dungeonName = { elwynn: 'Elwynn Forest', westfall: 'Westfall', deadmines: 'The Deadmines', shadowfang: 'Shadowfang Keep' }[DUNGEON];
+const dungeonName = { elwynn: 'Elwynn Forest', westfall: 'Westfall', deadmines: 'The Deadmines', shadowfang: 'Shadowfang Keep',
+  blackfathom: 'Blackfathom Deeps', gnomeregan: 'Gnomeregan' }[DUNGEON];
 const totals = [];
 const allLocks = [], allFloorLocks = [];
 for (let runNo = 1; runNo <= RUNS; runNo++) {

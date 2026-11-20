@@ -76,7 +76,7 @@ local function rewardLines(def, key, face)
   end
   local prep = D.dungeonPrep(key)
   if prep then lines[#lines + 1] = { prep, "goldBright" } end
-  local note = (face or key == "shadowfang") and D.leaderNote() or nil
+  local note = (face or D.dungeonHard(key)) and D.leaderNote() or nil
   if note then
     local why = D.leaderNoteLines(note)
     lines[#lines + 1] = { "Best with an evolved leader. " .. why[2][1], "warn" }
@@ -471,7 +471,7 @@ local function updateRow(row, def)
   local floors = type(def.floors) == "table" and #def.floors or 0
   local recommended = def.recommended or 1
   local teamLevel, members = D.teamLevel()
-  local note = (not locked and (face or key == "shadowfang")) and D.leaderNote() or nil
+  local note = (not locked and (face or D.dungeonHard(key))) and D.leaderNote() or nil
   row.evo:Hide()
   row.evo.uid, row.evo.note = nil, nil
   if note then

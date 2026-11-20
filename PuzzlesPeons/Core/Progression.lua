@@ -211,7 +211,19 @@ Progression.RESTRICTIONS = {
     end
     return true
   end,
+  -- No member whose main or sub attribute is Frost (Blackfathom Deeps).
+  noFrost = function(team)
+    for _, m in ipairs(team) do
+      if m.attr == "frost" or m.sub == "frost" then return false end
+    end
+    return true
+  end,
+  -- At most Progression.SMALL_TEAM members, the helper included (Gnomeregan).
+  smallTeam = function(team)
+    return #team <= Progression.SMALL_TEAM
+  end,
 }
+Progression.SMALL_TEAM = 3
 
 -- The medal ids a won run earns (whether or not already owned), in ns.MedalOrder order.
 -- run = the finished run (its team snapshot and turn count).
@@ -267,6 +279,21 @@ Progression.OFFENDERS = {
     local out = {}
     for _, m in ipairs(team) do
       if m.attr == "shadow" or m.sub == "shadow" then out[#out + 1] = m end
+    end
+    return out
+  end,
+  noFrost = function(team)
+    local out = {}
+    for _, m in ipairs(team) do
+      if m.attr == "frost" or m.sub == "frost" then out[#out + 1] = m end
+    end
+    return out
+  end,
+  -- smallTeam: every member after the third, in slot order (the ones to leave behind).
+  smallTeam = function(team)
+    local out = {}
+    for i, m in ipairs(team) do
+      if i > Progression.SMALL_TEAM then out[#out + 1] = m end
     end
     return out
   end,

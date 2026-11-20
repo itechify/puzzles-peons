@@ -6,7 +6,7 @@ local ADDON, ns = ...
 local Save = {}
 ns.Save = Save
 
-Save.CURRENT = 7
+Save.CURRENT = 8
 
 Save.DEFAULT_SETTINGS = {
   sound = true,
@@ -148,6 +148,26 @@ Save.MIGRATIONS = {
       if type(p.teams[t]) ~= "table" then p.teams[t] = {} end
     end
     if not ns.Profile.validTeam(p.activeTeam) then p.activeTeam = 1 end
+  end,
+
+  [8] = function(db)
+    -- v7 -> v8: two more dungeons, Blackfathom Deeps (opened by a Shadowfang victory) and Gnomeregan (opened
+    -- by a Blackfathom victory). The same rule as v6: a profile that has already cleared a dungeon gets the
+    -- dungeon that clear now unlocks, so a save that beat Shadowfang finds Blackfathom open and Gnomeregan
+    -- still locked. Nothing is granted, and a run in progress needs nothing.
+    local p = db.profile
+    if type(p) ~= "table" or type(p.dungeons) ~= "table" then return end
+    for _, key in ipairs(ns.DungeonOrder or {}) do
+      local prog, d = p.dungeons[key], ns.Dungeons and ns.Dungeons[key]
+      if type(prog) == "table" and d and d.unlock and (tonumber(prog.clears) or 0) >= 1 then
+        local nxt = p.dungeons[d.unlock]
+        if type(nxt) ~= "table" then
+          nxt = { clears = 0 }
+          p.dungeons[d.unlock] = nxt
+        end
+        nxt.unlocked = true
+      end
+    end
   end,
 }
 

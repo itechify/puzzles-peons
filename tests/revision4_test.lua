@@ -77,14 +77,16 @@ end
 ------------------------------------------------------------------------ content and unlock
 
 T.test("content: every dungeon has a Heroic version with the DESIGN numbers and a modifier", function()
-  local keys = { elwynn = "blightSkyfall", westfall = "scorched", deadmines = "fog", shadowfang = "bloodmoon" }
+  local keys = { elwynn = "blightSkyfall", westfall = "scorched", deadmines = "fog", shadowfang = "bloodmoon",
+    blackfathom = "tide", gnomeregan = "fallout" }
   for _, d in ipairs(ns.DungeonOrder) do
     local h = ns.Dungeons[d].heroic
     T.ok(type(h) == "table", d)
     -- tuned per dungeon (tools/sim/sim.lua ... heroic), never softer than DESIGN's x1.6 / x1.35. Shadowfang
     -- (Revision 5) tunes its normal mode against evolved leaders, so its Heroic only adds x1.25 / x1.15.
     local minHp, minAtk = 1.6, 1.35
-    if d == "shadowfang" then minHp, minAtk = 1.2, 1.1 end
+    -- Shadowfang and later are tuned against evolved leaders, so their Heroics add only a little on top.
+    if ns.Dungeons[d].hard then minHp, minAtk = 1.1, 1.05 end
     T.ok(h.hpMult >= minHp, d .. " hpMult")
     T.ok(h.atkMult >= minAtk, d .. " atkMult")
     T.eq(h.rewardMult, 1.5, d)

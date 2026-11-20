@@ -55,6 +55,8 @@ local ZONE_TINT = {
   westfall = { 0.92, 0.76, 0.45 },
   deadmines = { 0.55, 0.52, 0.68 },
   shadowfang = { 0.36, 0.48, 0.62 },
+  blackfathom = { 0.28, 0.56, 0.60 },
+  gnomeregan = { 0.56, 0.62, 0.38 },
 }
 
 local ACTION_ICON = {
@@ -79,6 +81,12 @@ local SOUND_PREFIX = {
   { "water_elemental", "waterElemental" }, { "coastal", "waterElemental" }, { "earth_elemental", "earthElemental" },
   { "dust_devil", "airElemental" }, { "skeleton", "skeleton" }, { "whelp", "whelp" }, { "vancleef", "vanCleef" },
   { "defias", "humanMale" }, { "worg", "wolf" }, { "voidwalker", "voidwalker" },
+  -- Blackfathom Deeps and Gnomeregan (docs/research/assets.md: family sounds, not per-NPC voices).
+  { "gelihast", "murloc" }, { "sea_witch", "nagaFemale" }, { "tide_priestess", "nagaFemale" }, { "sarevess", "nagaFemale" },
+  { "myrmidon", "naga" }, { "ghamoo", "turtle" }, { "akumai_fisher", "turtle" }, { "akumai", "hydra" },
+  { "irradiated", "trogg" }, { "burrower", "trogg" }, { "grubbis", "trogg" }, { "leper", "gnome" },
+  { "thermaplugg", "mechanical" }, { "mechano", "mechanical" }, { "electrocutioner", "mechanical" },
+  { "pummeler", "mechanical" }, { "viscous", "ooze" },
 }
 
 ------------------------------------------------------------------------ helpers

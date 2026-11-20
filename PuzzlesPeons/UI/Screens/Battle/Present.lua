@@ -322,12 +322,14 @@ local function landHit(t, attr, slotIdx)
     -- One big BLOCKED per enemy per turn (a rule cue: shown even with damage numbers off).
   elseif showNumbers() then
     local str, style = hitText(t, attr)
-    -- One line per attacker slot (19 px steps), tag beside the number: hits on a shared target never
-    -- overlap. Slot 5's line ends its rise just under the name row (Revision 6), slot 1's just over the HP bar.
+    -- One row per attacker slot (19 px steps), tag beside the number, in the enemy's hit lane: hit numbers
+    -- never overlap each other or an action callout (BU.enemyHitText). Slot 5's row is just under the name
+    -- row (Revision 6), slot 1's just over the HP bar.
     local si = max(1, min(5, slotIdx or 3))
     style.tagSide = style.tagSide or "left"
     style.rise = 14
-    floatText(str, x + ((si % 2 == 0) and 10 or -10), STAGE_Y + 47 + (5 - si) * 19, style)
+    style.x = x + ((si % 2 == 0) and 10 or -10)
+    BU.enemyHitText(t.enemy, str, style, STAGE_Y + 23 + (5 - si) * 19)
   end
   play("hit" .. (attr and (attr:sub(1, 1):upper() .. attr:sub(2)) or ""))
   local dEv = S.plan and S.plan.defeat[t]
@@ -545,11 +547,15 @@ function Present.enemyAction(ev, seq)
           local hx, hy = hpCenter()
           floatText("Veiled", hx, hy - 10, { size = 15, r = 0.80, g = 0.66, b = 1 })
         end
-        if st.bind and vm.team[st.bind.slot] then
-          vm.team[st.bind.slot].bound = st.bind.turns
-          refreshCard(st.bind.slot)
-          local cx, cy = cardCenter(st.bind.slot)
-          floatText("Bound!", cx, cy - 10, { size = 13, r = 1, g = 0.4, b = 0.4 })
+        -- status.binds (a bind of several members) lists every bound slot; status.bind is the first of them.
+        local binds = type(st.binds) == "table" and st.binds or (st.bind and { st.bind }) or {}
+        for _, bd in ipairs(binds) do
+          if vm.team[bd.slot] then
+            vm.team[bd.slot].bound = bd.turns
+            refreshCard(bd.slot)
+            local cx, cy = cardCenter(bd.slot)
+            floatText("Bound!", cx, cy - 10, { size = 13, r = 1, g = 0.4, b = 0.4 })
+          end
         end
         refreshEnemy(ev.enemy)
         refreshTeamHp(false)

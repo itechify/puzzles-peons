@@ -119,6 +119,10 @@ end
 -- starts low enough that its rise never takes it above top (Revision 6: enemy names stay readable).
 -- lanes (with a box): a list shared by the texts over one enemy. Each text reserves the rows it moves
 -- through and takes the first free place from the top down, so two labels at once never overlap.
+-- avoid (with lanes): another such list whose rows this text also keeps out of (hit numbers and callouts each
+-- have their own lanes and avoid the other's). prefTop: where the search starts (default box.top).
+-- yields: when the only free place overlaps an `avoid` text, that text fades out at once (a callout makes a
+-- hit number give way; hit numbers never push a callout).
 local BOX_PEAK = 1.02   -- the boxed pop: 0.8 -> 1.02 -> 1
 local BOX_FLOOR = 0.7   -- never shrink a boxed text below this
 
@@ -179,26 +183,59 @@ local function floatText(str, x, y, style)
     local m = BOX_PEAK * k
     local lo, hi = box.left + left * m, box.right - right * m
     if lo <= hi then x = min(hi, max(lo, x)) else x = (box.left + box.right) / 2 + (left - right) * m / 2 end
-    local top = box.top
+    local top = style.prefTop or box.top
     local height = (up + down) * m + rise
     if style.lanes then
-      -- The first top position whose rows [top, top + height] no other text over this enemy is using.
       -- A lane whose text was dropped without finishing (its frame reused or hidden) is free again.
-      for j = #style.lanes, 1, -1 do
-        local r = style.lanes[j]
-        if r.f.useId ~= r.id or not r.f:IsShown() then table.remove(style.lanes, j) end
-      end
-      local moved = true
-      while moved do
-        moved = false
-        for _, r in ipairs(style.lanes) do
-          if top < r.bottom and top + height > r.top then
-            top = r.bottom + 1
-            moved = true
-          end
+      local function prune(list)
+        for j = #list, 1, -1 do
+          local r = list[j]
+          if r.f.useId ~= r.id or not r.f:IsShown() or r.f.gone then table.remove(list, j) end
         end
       end
-      if box.bottom and top + height > box.bottom then top = box.top end   -- full: share the top row
+      prune(style.lanes)
+      if style.avoid then prune(style.avoid) end
+      -- The first top position, from `from` down, whose rows [top, top + height] none of `lists` is using.
+      local function search(from, lists)
+        local t = from
+        local moved = true
+        while moved do
+          moved = false
+          for _, list in ipairs(lists) do
+            for _, r in ipairs(list) do
+              if t < r.bottom and t + height > r.top then
+                t = r.bottom + 1
+                moved = true
+              end
+            end
+          end
+        end
+        if box.bottom and t + height > box.bottom then return nil end
+        return t
+      end
+      local both = { style.lanes, style.avoid }
+      local found = search(top, both) or search(box.top, both)
+      if not found and style.avoid then
+        if style.yields then
+          -- A callout outranks hit numbers: it keeps clear of the other callouts, and the hit numbers in the rows
+          -- it takes fade out now.
+          found = search(top, { style.lanes }) or search(box.top, { style.lanes })
+          if not found then
+            -- Not even room among the callouts: the newest one takes the top row and the older ones there fade.
+            found = box.top
+            for _, r in ipairs(style.lanes) do
+              if found < r.bottom and found + height > r.top then r.f.gone = true end
+            end
+          end
+          for _, r in ipairs(style.avoid) do
+            if found < r.bottom and found + height > r.top then r.f.gone = true end
+          end
+        else
+          -- A hit number keeps clear of the callouts and shares rows with the other hit numbers instead.
+          found = search(top, { style.avoid }) or search(box.top, { style.avoid })
+        end
+      end
+      top = found or top   -- full: share the preferred row
       lane = { top = top, bottom = top + height, f = f, id = f.useId }
       style.lanes[#style.lanes + 1] = lane
     end
@@ -206,6 +243,7 @@ local function floatText(str, x, y, style)
     y = max(y, top + rise + up * m)
   end
   f:SetAlpha(0)
+  f.gone = nil
   f:Show()
   local hold = style.hold or 0.5
   local life = 0.18 + hold + 0.3
@@ -220,7 +258,7 @@ local function floatText(str, x, y, style)
       sc = box and 1 or (1.2 - min(0.2, (t - 0.18) * 1.2))
       a = (t < 0.18 + hold) and 1 or max(0, 1 - (t - 0.18 - hold) / 0.3)
     end
-    f:SetAlpha(a)
+    f:SetAlpha(f.gone and 0 or a)
     placeScaled(f, x, y - rise * outQuad(p), sc * k)
   end, function()
     f:Hide()
@@ -251,8 +289,12 @@ local function enemyCallout(i, str, style, x)
   style = style or {}
   S.calloutLanes = S.calloutLanes or {}
   S.calloutLanes[i] = S.calloutLanes[i] or {}
+  S.hitLanes = S.hitLanes or {}
+  S.hitLanes[i] = S.hitLanes[i] or {}
   style.box = enemyBox(i)
   style.lanes = S.calloutLanes[i]
+  style.avoid = S.hitLanes[i]
+  style.yields = true
   if style.rise == nil then style.rise = 8 end
   local cx = (S.slots[i] and S.slots[i].cx) or CW / 2
   floatText(str, x or cx, style.box.top, style)
@@ -373,6 +415,26 @@ end
 BU.buildFx = buildFx
 BU.floatText = floatText
 BU.enemyCallout = enemyCallout
+
+-- A hit number over enemy i (Present's landHit). Its own lane, separate from the callouts: it starts on its
+-- attacker's row (slot 5 just under the name row, slot 1 just over the HP bar) and moves down past any
+-- callout or other hit number showing there, so "WEAK! 32" never covers "Bomb Toss". prefRow is that row's top.
+local HIT_TOP, HIT_BOTTOM = 20, 140   -- slot 1's row holds a 24 pt "WEAK!" number with its rise
+local function enemyHitText(i, str, style, prefRow)
+  style = style or {}
+  S.calloutLanes = S.calloutLanes or {}
+  S.calloutLanes[i] = S.calloutLanes[i] or {}
+  S.hitLanes = S.hitLanes or {}
+  S.hitLanes[i] = S.hitLanes[i] or {}
+  local b = enemyBox(i)
+  style.box = { left = b.left, right = b.right, top = STAGE_Y + HIT_TOP, bottom = STAGE_Y + HIT_BOTTOM }
+  style.lanes = S.hitLanes[i]
+  style.avoid = S.calloutLanes[i]
+  style.prefTop = prefRow
+  local cx = (S.slots[i] and S.slots[i].cx) or CW / 2
+  floatText(str, style.x or cx, 0, style)
+end
+BU.enemyHitText = enemyHitText
 BU.enemyBox = enemyBox
 BU.burst = burst
 BU.projectile = projectile
