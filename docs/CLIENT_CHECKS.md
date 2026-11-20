@@ -85,3 +85,9 @@ brand-new addon folder may not be picked up by `/reload`, and type `/pp`.
 ## From the offline API audit (`python -I tools/qa/api_audit/audit.py`)
 - [ ] `/pp check sound`: `PlaySoundFile` exists and plays (it is confirmed only by installed addons, not by the API docs). SoundKit sounds still play without it.
 - [ ] `C_AddOns.GetAddOnMetadata("PuzzlesPeons", "Version")` returns the version. A nil legacy `GetAddOnMetadata` is fine.
+
+## Revision 3
+- [ ] The supply icons (INV_Potion_50/32/95/26/20) and the Defias Watchman elite's model (`defias_watchman`) render. `/pp check` probes them.
+- [ ] Text fits in the real font: the dungeon card state line beside Start, the one-row Next line, the defeat tip at 3+ lines,
+      the Home header (Supplies button, two slots, six-digit gold), and inline `|T…|t` icons in the state, legend and supplies lines.
+- [ ] Combo-shield and absorb plates stay legible over real 3D models. The countdown badge highlight on tutorial hint 3 is visible.

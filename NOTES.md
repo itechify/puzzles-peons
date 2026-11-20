@@ -9,7 +9,7 @@ with real drags and checks /reload, Esc mid-drag, rewards-once and combat hide. 
 - `bash scripts/test.sh`: lint plus Lua 5.1 unit tests.
 - `node --test tools/emulator/test/`: the emulator's own tests.
 - `node tools/qa/playthrough.mjs kobold elwynn 2`: a headless end-to-end run that prints the input-lock time per move.
-- `node tools/qa/scenarios.mjs [name ...]`: 13 scenarios through the real UI (incl. `contracts`, and `norev2` for graceful degradation) (all dungeons, actives, helper teams, the Team screen, interrupts, scales, /pp check). They fail on any Lua error or on an event type that was never presented.
+- `node tools/qa/scenarios.mjs [name ...]`: 21 scenarios through the real UI (incl. `contracts`, and `norev2` for graceful degradation) (all dungeons, actives, helper teams, the Team screen, interrupts, scales, /pp check). They fail on any Lua error or on an event type that was never presented.
 - `node tools/emulator/build.mjs && node tools/qa/shots.mjs _scratch/shots murloc`: headless screenshots.
 - `bash scripts/lua.sh tools/sim/sim.lua 100 200`: the balance table.
 - `python -I tools/check_paths.py`: every art path the addon uses must be in the client listfile (it needs the
@@ -39,4 +39,8 @@ with real drags and checks /reload, Esc mid-drag, rewards-once and combat hide. 
 - Revision 2 is done: recruitment contracts (after Westfall), camp XP, catch-up training, evolution at level 12, medals
   (Cleared, Swift, Restricted), and a ×8 leader ATK cap. Save version 3.
 - Not done: dungeon cards don't yet show "expected clears" next to the per-encounter drop chance (Revision 2 item 1).
+- Revision 3 (from the first-hour playtest) is done: supplies (a gold sink with tactical choice), a three-move tutorial,
+  earlier 3-combo shields (Westfall elite, Rhahk'Zor), live shield and absorb plates, defeat tips by cause, medals to earn, a
+  Next goal line and an evolve badge. Save version 4. Tests: 150 Lua and 21 UI scenarios.
+- QA note: the kobold playthrough bot sometimes loses its first run now. That is variance (88% vs 87% first-run win rate over 240 seeds).
 - Next ideas: Heroic versions of the three dungeons (visible modifiers, guaranteed contract progress), a team switcher, a 4th dungeon.

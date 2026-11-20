@@ -344,3 +344,10 @@ Everything below only adds optional fields and reason codes; nothing above is re
   weak one; the QA playthrough's planner averages 3.1–3.4 moves on floor 1 and leaves it with about 95% HP.
 - Westfall floor 4 is the elite plus one pool pick (was 2–3 pool picks), which keeps the sim's Westfall win rates at the
   recommended level within noise of Revision 2 (100-run comparison in the Revision 3 report).
+
+## UI additions (Revision 3)
+- Home: a `Supplies` header button opens the shop modal (bag, buy, two loadout slots). The `Next:` line comes from `Game.nextGoal` and
+  is clickable. The Team nav badge (`UI.RefreshNav()`) shows when an evolve is ready.
+- Battle: combo-shield and absorb plates on enemy portraits (with a live combo count while dragging). Supply buttons sit at the ends
+  of the team HP bar and play their effects through the active-skill presentation path.
+- Results: a defeat tip chosen from `recap.cause`/`causeInfo`, medals still to earn (`medalsMissed`), and a supplies line.
