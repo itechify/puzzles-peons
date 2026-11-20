@@ -311,3 +311,10 @@ Purpose: give a collected team somewhere purposeful to play. Each Heroic changes
   countdown is already 1, so it changed nothing in the fight where Westfall runs are lost. `restless` stays in the engine as a spare.
 - Sim: at the recommended levels, pooled win rates are about 70% / 75% / 64%. Evolved leaders clear Westfall Heroic almost always,
   which rewards evolving. Peon rows are low partly because the sim lends them the Kobold Miner as helper.
+
+## Revision 5 (planned): Shadowfang Keep
+A fourth dungeon after the Deadmines, recommended around level 18, 6 floors, with worgen, Arugal's undead servants and the Keep's ghosts.
+Its theme is curses: a mechanic that turns your own resources against you, readable and telegraphed. For example, *Curse of the Worgen* turns
+the Heal orbs on the board into Shadow orbs, and Archmage Arugal's *Shadow Port* makes him untargetable for one turn while his adds act.
+It adds 3–4 recruitable creatures (a worgen family leader, a ghost or banshee, a Shadowfang "dark" healer) that open new team ideas, plus
+medals and a Heroic version. Pacing follows the existing targets.
