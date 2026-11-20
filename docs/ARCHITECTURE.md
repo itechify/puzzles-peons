@@ -134,7 +134,7 @@ turn), and finally `defeat`, or `floorClear` + (`floorStart` + preemptives | `vi
 - `{type="levelUp", uid=, key=, level=, from=, cost=?}` (`cost` when from Training) · `{type="recruit", uid=, key=, duplicate=bool, skill=n, gold=?, cdFrom=?, cdTo=?, starter=true|nil}`:
   a duplicate below its skill cap raises the skill level and carries the active's base cooldown and its new one (`cdFrom`, `cdTo`;
   `Describe.recruit` renders "Skill Lv 2: cd 5->3"). At the cap (`Progression.skillCap`) it becomes `gold` (50 × rarity) instead.
-  `rewards.recap = { bestCombo, totalDamage, bestHit, lowestHp, mvp={slot,key,uid,damage}, lastHit={enemy=name, text, amount, floor, boss} }`
+  `rewards.recap = { bestCombo, totalDamage, bestHit, lowestHp, mvp={slot,key,uid,damage}, lastHit={enemy=name, text, key=actionKey, hits=n, amount, floor, boss} }`
   explains the run (folded from each move's events into `run.stats`).
   `rewards.recruits` entries carry the same fields. `rewards.items` holds the dungeon trophy on the first clear only.
 - `{type="evolve", uid=, from=oldKey, key=newKey}` (from `Game.evolve`)

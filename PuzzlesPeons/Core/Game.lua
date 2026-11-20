@@ -41,7 +41,7 @@ local function trackStats(run, events)
       local e = run.enemies[ev.enemy]
       local def = e and ns.Enemies[e.key]
       st.lastHit = { enemy = def and def.name or (e and e.key) or "?", text = ev.text, amount = amount,
-        floor = run.floor, boss = def and def.boss or nil }
+        floor = run.floor, boss = def and def.boss or nil, key = ev.key, hits = #ev.hits }
     end
     if ev.hp and (ev.type == "enemyAction" or ev.type == "statusTick") then
       if not st.lowestHp or ev.hp < st.lowestHp then st.lowestHp = ev.hp end
