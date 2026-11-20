@@ -42,6 +42,7 @@ UI\OrbArt.lua
 UI\Models.lua
 UI\BoardView.lua
 UI\MainFrame.lua
+UI\SelfCheck.lua
 UI\Screens\Home.lua
 UI\Screens\Starter.lua
 UI\Screens\Team.lua
