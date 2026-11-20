@@ -2,15 +2,25 @@
 
 # Puzzles & Peons
 
-A Puzzle & Dragons-style orb puzzle RPG that runs inside the WoW Forever client. Collect murlocs, kobolds,
-gnolls, elementals, Defias and dragons, build a team, and fight through miniature dungeons by dragging one orb
-through the board. Every orb it passes swaps along the way, and matches, cascades and combos power your creatures' attacks.
+A Puzzle & Dragons style orb puzzle RPG that runs inside the WoW Forever client. Collect murlocs, kobolds, gnolls,
+elementals, Defias, worgen and dragons, build a team of five, and fight through miniature dungeons by dragging one orb
+across the board. Every orb it passes swaps along the way, and matches, cascades and combos power your creatures' attacks.
 
-- Dungeons: Elwynn Forest (Hogger), Westfall (Foe Reaper 4000) and the Deadmines (Rhahk'Zor, Gilnid, Edwin VanCleef).
-- Three starter squads that play differently: Murloc family stacking, Kobold big fire matches, and Peon rainbow matches.
-- Leader and helper skills, actives, recruits that drop from defeated enemies, training, evolutions.
-- Built for interruptions: close it any time, even mid-drag. Your run is saved after every move and survives `/reload`
-  and logout. It hides itself when you enter combat.
+## What is in it
+
+- Four dungeons: Elwynn Forest (Hogger), Westfall (Foe Reaper 4000), the Deadmines (Rhahk'Zor, Gilnid, Edwin VanCleef) and
+  Shadowfang Keep (Arugal and his curses). Each one you beat opens the next.
+- A Heroic version of every dungeon. It opens when you earn the Cleared medal and adds one visible twist, such as Blight
+  orbs falling in or a shorter move timer, for 1.5 times the XP and gold.
+- Three starter squads that play differently: Murloc family stacking, Kobold big Fire matches, and Peon rainbow matches.
+- Leader and helper skills (slot 1 and slot 5 both count), actives, and recruits that drop from defeated enemies. Evolve a
+  starter leader at level 12 with a boss trophy and some gold.
+- Recruitment contracts (after Westfall) let you pick the creature you want. Win runs to complete it, with no luck needed.
+- Medals for each dungeon (Cleared, Swift, Restricted and Heroic) pay gold and count toward your contract.
+- Camp XP: creatures left off your team still earn a share of every run, so your bench keeps up.
+- Supplies: potions you buy with gold and bring on a run. Using one costs no turn.
+- Built for interruptions: close it any time, even mid-drag. Your run is saved after every move and survives `/reload` and
+  logout. It hides itself when you enter combat.
 
 ## Install
 
@@ -20,31 +30,38 @@ Copy the `PuzzlesPeons` folder into `World of Warcraft\_forever_\Interface\AddOn
 tools/install.sh "/c/Program Files (x86)/World of Warcraft/_forever_/Interface/AddOns"     # --dry-run to preview
 ```
 
-Then **restart the client** (a brand-new addon folder may not appear after `/reload`), and type `/pp`.
+Then restart the client (a brand-new addon folder may not appear after `/reload`) and type `/pp`.
 
-To update, run the same command again. Your progress lives in `WTF\Account\<account>\SavedVariables\PuzzlesPeons.lua`
+To update, run the same command again and `/reload`. Your progress lives in `WTF\Account\<account>\SavedVariables\PuzzlesPeons.lua`
 and carries over to the new version.
 
-## Play
+## Commands
 
 | | |
 |---|---|
-| `/pp` or `/peons` | open or close (also the AddOn compartment button on the minimap) |
-| `/pp check` | self-test: textures, creature models, animations, APIs. The report is saved for troubleshooting |
+| `/pp` or `/peons` | open or close the window (also the AddOn compartment button on the minimap) |
+| `/pp check` | self-test of textures, creature models, animations and APIs. The report is saved for troubleshooting |
+| `/pp check sound` | the same, plus a test of each sound (you will hear short clips) |
 | `/pp reset window` | recentre the window and reset its scale |
-| Drag the title bar / the corner grip | move / scale the window |
-| Esc | close (a drag in progress is committed if you already swapped an orb) |
+| Drag the title bar or the corner grip | move or scale the window |
+| Esc | close. A drag in progress is committed if you already swapped an orb |
 
-Hold the left mouse button on an orb and move: it swaps with every orb it passes, diagonals included. The timer
-starts on the first swap. Let go to resolve: three or more in a line match, touching matches of one colour are one combo,
-and every combo multiplies damage. Heal orbs heal, and Blight orbs are junk from enemies. Watch each enemy's countdown
-and intent, click an enemy to target it, and click a creature card with a glowing border to use its skill (it costs no turn).
+## How to play
+
+Hold the left mouse button on an orb and move: it swaps with every orb it passes, diagonals included. The timer starts on
+the first swap. Let go to resolve. Three or more in a line match, touching matches of one colour are one combo, and every
+extra combo raises your damage. Each creature attacks when its own colour is matched, and 5 or more orbs in one match hits
+every enemy. Heal orbs heal, and Blight orbs are junk that enemies make.
+
+Watch each enemy's countdown and its intent, click an enemy to target it, and click a creature card with a glowing border to
+use its skill. Skills and supplies cost no turn.
 
 ## Status
 
-This is the first playable milestone. It has been verified offline with Lua unit tests, a browser/Node emulator that
-runs the addon's real Lua against an emulated WoW UI API, and end-to-end scripted playthroughs. **It has not yet been
-played in the real client.** 3D models, sounds and the true drag feel are unverified there; see `docs/CLIENT_CHECKS.md`.
+This is the first playable milestone. It has been verified offline with Lua unit tests, a browser and Node emulator that
+runs the addon's real Lua against an emulated WoW UI API, and scripted end-to-end playthroughs. It has never been run in the
+real WoW Forever client. 3D models, sounds, text fit and the true drag feel are unverified there. `docs/CLIENT_CHECKS.md` is
+the checklist for the first real session, and it starts with a five-minute smoke test.
 
 ## Development
 
@@ -52,8 +69,10 @@ played in the real client.** 3D models, sounds and the true drag feel are unveri
 bash scripts/test.sh                                  # lint + Lua 5.1 unit tests
 cd tools/emulator && pnpm install && cd ../..         # once
 node --test tools/emulator/test/                      # emulator tests
+node tools/qa/scenarios.mjs                           # UI scenarios through the real screens
 node tools/qa/playthrough.mjs kobold elwynn 2         # headless end-to-end runs with real drags
 node tools/emulator/build.mjs                         # then open tools/emulator/dist/index.html (file://)
+bash tools/qa/shots_all.sh <name>                     # screenshots into _scratch/out/<name>/
 bash scripts/lua.sh tools/sim/sim.lua 100 200         # balance simulator
 ```
 

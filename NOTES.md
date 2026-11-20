@@ -1,50 +1,60 @@
 # Working notes
 
-## Status (2026-11-19)
-The first playable loop works end to end in the emulator: starter → Elwynn (tutorial floor) → Hogger → results →
-rewards → team → next run. 86 Lua tests and 16 emulator tests pass. `tools/qa/playthrough.mjs` plays whole runs
-with real drags and checks /reload, Esc mid-drag, rewards-once and combat hide. Nothing has been verified in the real client yet.
+## Status (2026-11-20)
+Four dungeons (Elwynn, Westfall, Deadmines, Shadowfang Keep), their Heroic versions, supplies, contracts, medals, camp XP, evolutions and the
+dual leader all work end to end in the emulator: starter, Elwynn tutorial, Hogger, results, rewards, team, next run, up to Arugal.
+Save version 6. **Nothing has been verified in the real client**; the emulator is not proof of client fidelity.
+
+Measured on this tree: `bash scripts/test.sh` passes 179 Lua tests; `node --test tools/emulator/test/` passes 16; `tools/qa/scenarios.mjs` holds 24 scenarios
+(`grep -c "^scenario(" tools/qa/scenarios.mjs`); `tools/qa/shots_all.sh` produces 170 screenshots in 8 sets, and a second run of a set is pixel-identical.
+Recount these when you change them; do not trust this paragraph.
 
 ## How to verify
-- `bash scripts/test.sh`: lint plus Lua 5.1 unit tests.
-- `node --test tools/emulator/test/`: the emulator's own tests.
-- `node tools/qa/playthrough.mjs kobold elwynn 2`: a headless end-to-end run that prints the input-lock time per move.
-- `node tools/qa/scenarios.mjs [name ...]`: 23 scenarios through the real UI (incl. `contracts`, and `norev2` for graceful degradation) (all dungeons, actives, helper teams, the Team screen, interrupts, scales, /pp check). They fail on any Lua error or on an event type that was never presented.
-- `node tools/emulator/build.mjs && node tools/qa/shots.mjs _scratch/shots murloc`: headless screenshots.
-- `bash scripts/lua.sh tools/sim/sim.lua 100 200`: the balance table.
-- `python -I tools/check_paths.py`: every art path the addon uses must be in the client listfile (it needs the
-  listfile cache at `_scratch/extract/net/listfile.csv`; re-create it with `tools/extract`).
+- `bash scripts/test.sh`: syntax, accidental globals, TOC files exist, the font lint (ASCII plus the middle dot), and the Lua 5.1 unit tests.
+- `node --test tools/emulator/test/`: the emulator's own tests (setup: `cd tools/emulator && pnpm install`).
+- `node tools/qa/scenarios.mjs [name ...]`: end-to-end scenarios through the real UI with hit-tested clicks and drags (all four dungeons, actives, helpers, Team, contracts,
+  supplies, Heroic, Shadowfang, interrupts, scales, `/pp check`, and "no feature" runs for graceful degradation). It fails on any Lua error or on an event type that was never presented.
+- `node tools/qa/playthrough.mjs kobold elwynn 2`: headless end-to-end runs that print the input lock per move and check `/reload`, Esc mid-drag, rewards once and combat hide.
+  `PP_ADDON_DIR` runs it against an installed copy.
+- `node tools/emulator/build.mjs`, then `bash tools/qa/shots_all.sh <name>`: screenshots into `_scratch/out/<name>/<set>/`. To check a refactor is visual-only, run it before and after
+  and `python -I tools/qa/compare_shots.py _scratch/out/before _scratch/out/after` (needs Pillow). A single set: `node tools/qa/shots_<set>.mjs <outDir>`.
+- `bash scripts/lua.sh tools/sim/sim.lua 100 200 [filter]`: the balance table (`medals`, `heroic`, `shadowfang` filters); `tools/sim/tutorial.lua 200` for the tutorial floor. Same seeds every run.
+- `python -I tools/check_paths.py`: every art path the addon uses must be in the client listfile. It needs the cache at `_scratch/extract/net/listfile.csv`; re-create it with `tools/extract`.
+- `python -I tools/qa/api_audit/audit.py`: the offline WoW API audit.
 
 ## Decisions
-- **Target client:** WoW Forever 1.60.1.70959, `## Interface: 16001`, the modern 12.x client with Retail-style APIs. Source:
-  `.build.info`, the installed addons, and BiSpector's `docs/research/addon-api.md`.
-- **No live-client access** (the user's choice). Verification is offline: Lua 5.1 unit tests, a Fengari browser/Node
-  emulator of a WoW API subset (`tools/emulator`), Blizzard UI source and CASC data. Real-client items are tracked in `docs/CLIENT_CHECKS.md`.
-- **Commit layer:** `Core/Game.lua` mutates `db` synchronously and returns an event log, and the UI only presents it.
-  Interrupting or skipping presentation can't change the outcome. Rewards are guarded by `profile.claimed[run.id]`.
-- **Mid-drag close:** a deliberate close after ≥1 swap commits the move. With no swap, or on combat auto-hide, the drag
-  is cancelled and the board restored. Cancelling every close would have made Esc a free undo.
+- **Target client:** WoW Forever 1.60.1.70959, `## Interface: 16001`, the modern 12.x client with Retail-style APIs. Source: `.build.info`, the installed addons, and the sibling BiSpector project's `docs/research/addon-api.md`.
+- **No live-client access** (the user's choice). Verification is offline: Lua 5.1 unit tests, the Fengari emulator, Blizzard UI source and CASC data. Real-client items live in `docs/CLIENT_CHECKS.md`.
+- **Commit layer:** `Core/Game.lua` mutates `db` synchronously and returns an event log, and the UI only presents it. Interrupting or skipping presentation cannot change the outcome.
+  Rewards are guarded by `profile.claimed[run.id]`.
+- **Mid-drag close:** a deliberate close after at least one swap commits the move. With no swap, or on combat auto-hide, the drag is cancelled and the board restored. Cancelling every close would make Esc a free undo.
 - **Cursor leaving the board** clamps the held orb at the edge rather than ending the move.
-- **Orb attributes:** Fire, Frost, Nature, Holy, Shadow, plus Heal and Blight (a jammer).
-  The cycle is Fire > Frost > Nature > Fire, and Holy and Shadow beat each other.
-- **RNG:** Park–Miller, giving identical results on Lua 5.1 doubles and 5.3 integers. Its state is saved in the run.
+- **Orbs:** Fire, Frost, Nature, Holy, Shadow, plus Heal and Blight (a jammer). Fire beats Frost beats Nature beats Fire; Holy and Shadow beat each other.
+- **RNG:** Park-Miller with **float constants on purpose**. Fengari's integers are 32-bit, so integer products would overflow; as floats every product stays below 2^53 and is exact on Lua 5.1 and 5.3.
+  The state is one number saved in `run.rng`.
+- **Leader cap:** stacked leader and helper ATK is clamped at x8 (`Skills.LEADER_ATK_CAP`); `tests/balance_test.lua` enumerates every pair a save can own. Zug Zug, Work Complete! and Candle Is Mine!
+  are scoped to their own family so the cap rarely bites.
+- **Heroic multipliers are per dungeon** from the sim, not a flat x1.6 / x1.35. Westfall's modifier is Scorched Fields because the planned Restless Harvest changed nothing against Foe Reaper
+  (`restless` stays in the engine, unused). Shadowfang's Heroic is small because normal Shadowfang is already tuned for evolved leaders.
+- **Medal Swift turns** are the pooled 25th percentile of the sim at each dungeon's recommended level; rerun `sim.lua ... medals` if the balance changes.
+- **Pacing:** the input lock after a move is about 2 s at full animation, 1.2 s reduced, 0.4 s minimal. Team cards use icons, not 3D portraits, to keep CPU low.
+- **Offline evidence for client assumptions:** our TGAs match the format of 2,758 working TGAs in installed addons (type 2, 32 bpp, 8-bit alpha), and the installed Forever addon Curator uses the same PlayerModel calls
+  (`SetDisplayInfo` in a pcall, `OnModelLoaded`, `HasAnimation`, camera setters). The middle dot renders in installed addons, so player text may use it.
 
-## Known issues / next
-- **Unverified in the real client:** drag feel, models, animations, sounds, TGA rendering and CPU. The first session should
-  follow `docs/CLIENT_CHECKS.md`, "First five minutes", and `/pp check`.
-  Offline evidence: our TGAs match the format of 2,758 working TGAs in installed addons (type 2, 32 bpp, 8-bit alpha). The installed
-  Forever addon Curator uses the same PlayerModel calls (`SetDisplayInfo` in a pcall, `OnModelLoaded`, `HasAnimation`, camera setters).
-- Pacing: the input lock after a move is about 2 s at full (it was 4–5 s), 1.2 s reduced and 0.4 s minimal.
-- Team cards use icons, not 3D portraits (to keep CPU low).
-- Revision 2 is done: recruitment contracts (after Westfall), camp XP, catch-up training, evolution at level 12, medals
-  (Cleared, Swift, Restricted), and a ×8 leader ATK cap. Save version 3.
-- Not done: dungeon cards don't yet show "expected clears" next to the per-encounter drop chance (Revision 2 item 1).
-- Revision 3 (from the first-hour playtest) is done: supplies (a gold sink with tactical choice), a three-move tutorial,
-  earlier 3-combo shields (Westfall elite, Rhahk'Zor), live shield and absorb plates, defeat tips by cause, medals to earn, a
-  Next goal line and an evolve badge. Save version 4. Tests: 150 Lua and 21 UI scenarios.
-- QA note: the kobold playthrough bot sometimes loses its first run now. That is variance (88% vs 87% first-run win rate over 240 seeds).
-- Revision 4 is done: Heroic versions of all three dungeons (Candlesmoke Blight skyfall, Scorched Fields, Fog of the Foundry), ×1.5
-  rewards, +2 contract progress, a Heroic medal. Save version 5. Tests: 167 Lua and 23 UI scenarios.
-- Revision 5 is done: Shadowfang Keep (4th dungeon: Curse of the Worgen, Veil of Shadow, Arugal's Shadow Port, Blood Moon heroic,
-  four worgen/undead recruits). Save version 6. The UI was split into smaller files (pixel-identical). Tests: 179 Lua, 24+ UI scenarios.
-- Next ideas: a team switcher (saved teams per dungeon), floating action labels that don't cover enemy names, a sound pass in the client.
+## Known issues
+- Unverified in the real client: drag feel, models, animations, sounds, TGA rendering, text fit and CPU. The first session follows `docs/CLIENT_CHECKS.md`, "First five minutes".
+- Floating action labels in battle can cover enemy names.
+- `arugal_staff` (the Shadowfang trophy) drops on a first clear but no evolution uses it yet.
+- Dungeon cards show the per-encounter drop chance but not "expected clears".
+- The simulator's win rates in `docs/DESIGN.md` were measured at Revisions 4 and 5; rerun before tuning from them.
+
+## Next priorities
+1. Run `docs/CLIENT_CHECKS.md` in the real client (first five minutes, then the groups) and fix what it finds: model framing, text fit, sounds.
+2. A team switcher: saved teams per dungeon (`profile.teams` and `activeTeam` already exist; the UI only edits the active team and has no way to switch).
+3. Floating action labels that do not cover enemy names.
+4. A use for the Shadowfang trophy (a 3-star evolution or a new leader line), or drop the item.
+5. A sound pass in the client.
+
+## Where things are
+- `docs/DESIGN.md` the game as built; `docs/ARCHITECTURE.md` module contracts, data shapes, event log, save versions; `docs/EMULATOR.md` the browser harness;
+  `docs/research/assets.md` where asset ids come from; `docs/research/critiques/` playtest and critique reports (index in its README).
