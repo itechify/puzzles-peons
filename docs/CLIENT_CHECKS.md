@@ -73,6 +73,7 @@ animations exist), sounds (only with `sound`), font metrics, and memory. Items b
 - [ ] Combat auto-hide prints one line and does not reopen unless that setting is on. A thrown error inside a tween or animation tick reports once (BugSack) and does not repeat every frame.
 
 ## Emulator assumptions to confirm (behaviour the emulator chose without client proof)
+- [ ] `/run print(1/0, 0/0, string.format('%.1f', 1/0))` prints what the emulator assumes (`inf`, `nan`); stock 5.1 on Windows would print `1.#INF`.
 - [ ] On mouse release the order is OnMouseUp then OnClick, with no OnClick after a drag started. The emulator's drag threshold is about 3 px.
 - [ ] After `StopMovingOrSizing`, `GetPoint()` returns a single anchor chosen by screen third, with relativeTo nil. The window position save depends on this.
 - [ ] A plain Frame gets no mouse input from OnMouseDown or OnEnter scripts without `EnableMouse(true)`.

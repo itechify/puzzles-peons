@@ -5,7 +5,7 @@ Four dungeons (Elwynn, Westfall, Deadmines, Shadowfang Keep), their Heroic versi
 (including Packleader Nandos), up to five saved teams and the dual leader all work end to end in the emulator: starter, Elwynn tutorial,
 Hogger, results, rewards, team, next run, up to Arugal. Save version 7. **Nothing has been verified in the real client**; the emulator is not proof of client fidelity.
 
-Measured on this tree: `bash scripts/test.sh` passes 200 Lua tests; `node --test tools/emulator/test/` passes 20; `tools/qa/scenarios.mjs` holds 26 scenarios
+Measured on this tree: `bash scripts/test.sh` passes 200 Lua tests; `node --test tools/emulator/test/` passes 27; `tools/qa/scenarios.mjs` holds 26 scenarios
 (`grep -c "^scenario(" tools/qa/scenarios.mjs`); `tools/qa/shots_all.sh` produces 170 screenshots in 8 sets, and a second run of a set is pixel-identical.
 Recount these when you change them; do not trust this paragraph.
 
@@ -21,6 +21,7 @@ Recount these when you change them; do not trust this paragraph.
 - `bash scripts/lua.sh tools/sim/sim.lua 100 200 [filter]`: the balance table (`medals`, `heroic`, `shadowfang` filters); `tools/sim/tutorial.lua 200` for the tutorial floor. Same seeds every run.
 - `python -I tools/check_paths.py`: every art path the addon uses must be in the client listfile. It needs the cache at `_scratch/extract/net/listfile.csv`; re-create it with `tools/extract`.
 - `python -I tools/qa/api_audit/audit.py`: the offline WoW API audit.
+- `node tools/qa/oldsaves.mjs`: real saves from every past save version load at HEAD and finish their runs.
 - `node tools/qa/textfit.mjs`: text fit with the client's real fonts. `node tools/qa/selfcheck_coverage.mjs`: `/pp check` probes every referenced texture.
 - `bash tools/install.sh <dir> && python -I tools/qa/check_install.py <dir>/PuzzlesPeons`: the installed copy is complete.
 

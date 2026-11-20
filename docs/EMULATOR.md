@@ -459,3 +459,12 @@ These are emulator choices, not verified client facts. Check anything that matte
 - **Models** are placeholders. **Sounds** are logged, never played. **Tooltips** wrap at about 200 units.
   **Scroll frames** have no scroll bar.
 - `dist/` uses relative art URLs, so it must stay inside the repository. There is no other server dependency.
+
+## Lua 5.1 strictness and old saves
+- The emulator behaves like stock Lua 5.1 where Fengari (5.3) would be more forgiving: `\x`/`\z`/`\u{}` escapes are load errors,
+  `string.rep` ignores a separator, `math.log`/`math.atan` ignore a second argument, `ipairs`/`pairs` use raw access, `__len`/`__pairs`
+  metamethods are refused, and `xpcall` passes extra arguments as this client does. `test/lua/stdlib-probe.lua` is compared line by line
+  with the repo's real Lua 5.1 (`test/lua51-oracle.test.mjs`, `test/lua51-strict.test.mjs`). The 200-local and 60-upvalue limits are
+  enforced only by `luac5.1 -p` in `scripts/test.sh` (Fengari allows 255 upvalues).
+- Old-save migration: `node tools/qa/oldsaves.mjs [v1 ...]` extracts each historical save version from git, plays it through its own UI
+  to mid-run, and loads that SavedVariables text at HEAD (zero errors, identical state, the run resumes and finishes once).
