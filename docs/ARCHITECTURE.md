@@ -180,7 +180,8 @@ passes and no RNG is drawn). `useActive`/`train`/`evolve`/`setTeamSlot` return `
   Screens: `home`, `starter`, `team`, `dungeons`, `battle`, `results`, `settings`.
 - Window geometry: `MainFrame` exposes `frame.content`, 400 × 660 px (unscaled). The battle screen lays out top to bottom: a
   scene of about 250 px (enemies), a team strip of about 74 px, a team HP bar of about 18 px, and the board at 6 × 5 cells of 64 px = 384 × 320.
-- The window is `PuzzlesPeonsFrame` (in `UISpecialFrames`). It is movable by its title bar, scaled with a corner grip (0.7–1.4),
+- The window is `PuzzlesPeonsFrame` (in `UISpecialFrames`). It is movable by its title bar, scaled with a corner grip from `UI.MinScale()`
+  (so a board cell is ≥ 36 physical px) up to 1.4,
   and its position and scale are saved.
 
 ## Interruption policy
@@ -190,3 +191,12 @@ passes and no RNG is drawn). `useActive`/`train`/`evolve`/`setTeamSlot` return `
 - **Combat** (`PLAYER_REGEN_DISABLED`) hides the window when `settings.combat == "hide"`, prints one chat line, and does not
   reopen unless `reopenAfterCombat` is set. Hidden frames have no OnUpdate.
 - `/reload` mid-run: `db.run` is restored and the battle screen rebuilds from it. A pending `db.lastResult` shows the results screen.
+
+## Input and pacing contracts (after the polish pass)
+- `DragPath.moveTo` steps exactly where the gesture crosses a hysteresis or corner line (CORNER 0.33, MARGIN 0.12), so the same
+  gesture gives the same swaps however it is sampled. On release, BoardView samples the final cursor position before ending the move.
+- The move timer is a deadline (`GetTime()` at the first swap plus the move time), and expiry is checked before new movement counts.
+- Animation intensity comes from `Theme.ANIM = { full = 1, reduced = 0.6, minimal = 0.15 }` (read by BoardView, Battle and Settings).
+  The measured input lock after a move is about 2 s at full, 1.2 s reduced and 0.4 s minimal (`tools/qa/playthrough.mjs`).
+- A mouse-down on the board during presentation fast-forwards it and starts the drag. Per-frame loops are pcall-guarded.
+- `Combat.intentDamage(run, intent)` is the mitigated damage an attack intent would deal now, used for lethal warnings.

@@ -84,9 +84,10 @@ end
 local function intensity()
   local db = ns.db
   local a = db and db.settings and db.settings.anim
-  if a == "minimal" then return 0.15, "minimal" end
-  if a == "reduced" then return 0.6, "reduced" end
-  return 1, "full"
+  local K = ns.Theme and ns.Theme.ANIM or { full = 1, reduced = 0.6, minimal = 0.15 }
+  if a == "minimal" then return K.minimal, "minimal" end
+  if a == "reduced" then return K.reduced, "reduced" end
+  return K.full, "full"
 end
 
 local function now()

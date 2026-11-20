@@ -14,7 +14,7 @@ Theme.GRID = 8
 -- The battle screen and the board keep their own copies of the same numbers (Battle.lua animK,
 -- BoardView.lua intensity): change all three together, or better, have those two read this table.
 -- The shell's own reveals (results, starter) treat "minimal" as instant.
-Theme.ANIM = { full = 1, reduced = 0.5, minimal = 0.15 }
+Theme.ANIM = { full = 1, reduced = 0.6, minimal = 0.15 } -- read by Battle, BoardView, Settings
 
 Theme.colors = {
   gold = { 1.00, 0.82, 0.00 },

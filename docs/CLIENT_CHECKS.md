@@ -55,3 +55,14 @@ brand-new addon folder may not be picked up by `/reload`, and type `/pp`.
       `SetKeepModelOnHide(true)`); the emulator cannot measure it.
 - [ ] After moving the window and `/reload`, the position comes from `db.window` only; deleting `db.window` recentres it.
 - [ ] With EllesmereUI (installed) enabled: window renders unskinned, tooltips and Esc still work, no errors.
+
+## From the polish passes (2026-11-19)
+- [ ] The combo chime rises across combos (client SoundKit list); enemy attacks use creature voices, never raid-warning or ready-check.
+- [ ] Battle and shell tooltips dock beside the window (ANCHOR_NONE + SetPoint), flip near the right screen edge, and clamp at the bottom.
+- [ ] A thrown error inside a tween or animation tick reports once (BugSack) and doesn't repeat every frame.
+- [ ] A parked tutorial pointer uses ~0 CPU. It loops three times and wakes when the cursor enters the board.
+- [ ] `FontString:SetFont` after inheriting a font object keeps its colour and shadow (Theme.FloorFont). Battle text is ≥ 11 px.
+- [ ] Mouse wheel over the window does not zoom the camera, and the lists still scroll.
+- [ ] Minimum window scale: a board cell is ≥ 36 physical px at the real UI scale, and a saved smaller scale is raised on open.
+- [ ] Five pulls with the window open give one chat line in total and no open or close sounds.
+- [ ] Inline `|T...:13:13|t` icons render in dungeon rows.
