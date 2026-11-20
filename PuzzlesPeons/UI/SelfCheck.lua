@@ -226,6 +226,28 @@ local function texturePaths()
   for _, k in ipairs(sortedKeys(ns.Creatures)) do add("creatureIcon", ns.Creatures[k].icon) end
   for _, k in ipairs(sortedKeys(ns.Enemies)) do add("enemyIcon", ns.Enemies[k].icon) end
   for _, k in ipairs(sortedKeys(ns.Items)) do add("itemIcon", type(ns.Items[k]) == "table" and ns.Items[k].icon) end
+  -- Every other client path in content and theme tables (skill, action, supply, medal, dungeon and backdrop art).
+  -- Recursive over plain tables only (frames are skipped), sorted for a stable report.
+  local function walk(kind, t, seen, depth)
+    if type(t) ~= "table" or seen[t] or depth > 6 or t.GetObjectType then return end
+    seen[t] = true
+    for _, k in ipairs(sortedKeys(t)) do
+      local v = t[k]
+      if type(v) == "string" then
+        local low = v:lower()
+        if low:find("^interface\\", 1, false) and not low:find("interface\\addons\\", 1, true) then add(kind, v) end
+      elseif type(v) == "table" then
+        walk(kind, v, seen, depth + 1)
+      end
+    end
+  end
+  local seenTables = {}
+  for _, name in ipairs({ "Actives", "Leaders", "EnemyActions", "Supplies", "Items", "Dungeons", "Creatures", "Enemies",
+                          "Orbs", "Theme", "MedalIcons" }) do
+    walk("content", ns[name], seenTables, 0)
+  end
+  if ns.UI and ns.UI.Data then walk("content", ns.UI.Data, seenTables, 0) end
+  add("uiIcon", "Interface\\Icons\\INV_Sword_04") -- the battle screen's generic attack icon (a local constant)
   local Theme = ns.Theme or {}
   for _, k in ipairs(sortedKeys(Theme.ICON_FALLBACK)) do add("uiIcon", Theme.ICON_FALLBACK[k]) end
   for _, k in ipairs(sortedKeys(Theme.TEXTURE_FALLBACK)) do add("uiTexture", Theme.TEXTURE_FALLBACK[k]) end
