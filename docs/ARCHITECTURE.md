@@ -248,3 +248,17 @@ Core (pure, in `Core/Game.lua` / `Core/Progression.lua` / `Core/Describe.lua`; d
 UI (shell): a Home contract panel (current target and progress, a "Choose contract" picker with owned and skill info, a locked state
 explaining "Clear Westfall to unlock contracts"), three medal icons per dungeon card with tooltips, and Results lines for contract progress,
 camp XP and new medals. There is also a one-time helper hint when the collection reaches 5 creatures (`profile.tutorial.helperHint`; UI-owned flag).
+
+## Revision 3 contract (supplies, goals, causes)
+- `profile.bag = { [supplyKey] = count }`, `profile.loadout = { supplyKey, supplyKey }` (max 2; the UI edits it with Game calls).
+  `run.supplies = { {key=, used=false}, ... }` is copied from the loadout at run start and removed from the bag. At the
+  end of the run, unused supplies return to the bag inside the guarded commit.
+- `ns.Supplies[key] = { name, icon, cost, effects = { <active effect specs> }, desc }` (Content/Items.lua). Effects use the
+  active-skill vocabulary (heal pct, buff, moveTime, cleanse, delay).
+- `Game.buySupply(db, key, n)` → `true` or `false, reason`. `Game.setLoadout(db, {k1, k2})` → `true` or `false, reason`.
+  `Game.useSupply(db, index)` → `true, events` (event `{type="supply", index, key, effects}` plus the same follow-up events as an
+  active) or `false, reason`. It costs no turn.
+- `rewards.recap.cause = "comboShield"|"absorb"|"bigHit"|"poison"|"attrition"` (defeat only), `rewards.medalsMissed = { {id, name, desc, need, got} }`.
+- `Game.nextGoal(db)` → `{ kind = "evolve"|"gold"|"dungeon"|"medal"|"contract"|"none", text, target }` (target: uid or dungeonKey).
+- `Game.contractOptions` entries gain `drops = { {dungeon=key, chance=p} }`.
+- Enemy statuses: `status.comboShield = {combos, turns}` (already); the UI computes "you have N" from the live combo count.

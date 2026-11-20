@@ -253,3 +253,33 @@ cost about 6,000 gold (≈30 Westfall clears). Targeted drops could take 12–16
 Next milestone (not now): Heroic versions of the three dungeons, with visible tactical modifiers and guaranteed contract progress.
 
 - **Leader ATK cap ×8** (`Skills.LEADER_ATK_CAP`). With contracts a save can own every leader line; a few leader×helper pairs reached ×8.75–×10. The breakdown reports the capped value.
+
+## Revision 3: the first hour (from the playtest, `_scratch/playtest/REPORT.md`)
+
+1. **Rules you can't miss.** A combo-shielded enemy shows a banner on its portrait: "Needs 4 combos (you have N)", with N live
+   during the drag and after the board resolves. A comboShield with combos 3 is introduced earlier, on Westfall floor 4
+   (an elite) and on Rhahk'Zor, so VanCleef's 4 isn't a surprise. Absorb gets the same treatment ("Absorbs Fire").
+2. **A tutorial that teaches over three moves.** Floor 1 of the first run lasts 2–3 moves: a scripted board, weak but
+   sturdier enemies, and one enemy hit that lands on move 2 (countdown 2) so the heal hint has something to heal. Hints 2 and 3
+   then show. The hint banner never covers enemy portraits, and the floating "Recruit!" never collides with names.
+3. **Supplies: a gold sink with tactical choice.** Before a run, bring up to **2 supplies**, bought with gold and kept in the bag.
+   Using one costs no turn, like an active. Supplies are consumed on use, and unused ones go back to the bag at the end of the run.
+   - *Minor Healing Potion* (60 g): heal 30% max HP.
+   - *Elixir of the Mongoose* (90 g): team ATK ×1.5 for 2 turns.
+   - *Swiftness Potion* (50 g): +2 s move time for 2 turns.
+   - *Purification Draught* (70 g): Blight → Heal orbs and cure poison.
+   - *Frost Oil* (80 g): delay all enemies by 1 turn.
+4. **The defeat tip names the cause.** The recap classifies why the team fell:
+   - `comboShield`: a shielded enemy took 0 damage on 2 or more turns.
+   - `absorb`: damage was absorbed.
+   - `bigHit`: one action took ≥ 40% of max HP.
+   - `poison`.
+   - `attrition`: anything else.
+   The results tip is written for that cause. The lost-recruits line becomes "These recruits got away. Win to keep the ones you find."
+5. **Always a next goal.** Home shows one "Next:" line from `Game.nextGoal(db)`. In priority order: an evolve that is ready, an unspent
+   pile of gold (suggest Supplies or Training), the next locked dungeon, a missing medal (with its rule), then the contract. The
+   Team nav button shows a badge when an evolve is ready. Results show what the unearned medals need ("Swift: 10 turns or fewer, you took 13").
+6. **Smarter contract picks.** Picker cards say where a creature also drops ("Drops in Westfall, 15%"), so the player can prefer the
+   ones that don't.
+7. **Small fixes.** A helper whose skill affects only itself says "Works best with: Gnolls, Beasts". "Pick below" no longer shows
+   under a filled slot after evolving.
