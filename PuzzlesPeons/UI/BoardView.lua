@@ -22,13 +22,21 @@ local ADDON, ns = ...
 --   view:PlayChanged(cells, toType, onDone) -> seconds   (conversions: morph flash; toType may be
 --                                    a table cell -> type, e.g. for a reroll)
 --   view:SetTimerWidth(w)            -- when the timer frame is re-anchored at another width
+--   view:SetTimerCompact(bool)       -- thin-bar timer: short label, small spark
+--   view.onBoardMouseDown()          -- called on every left mouse-down on the board, before a drag can
+--                                    -- start (e.g. to fast-forward a presentation so the drag starts)
 --   view:FinishAnimations()          -- snap to the final state and fire pending onDone callbacks
 --   view:ShowGuide(path [, text]) / view:HideGuide()   -- tutorial ghost path with a pointer
 --   view:CellCenter(i) -> x, y       -- board pixels from the top-left, y down
 --   view:GetTimerFrame()             -- re-anchor the timer bar (e.g. over the team HP bar)
 --
--- OnUpdate runs only while dragging, animating or showing the guide. Animation speed follows
+-- OnUpdate runs only while dragging, animating or showing the guide (the guide's pointer loops a few
+-- times and then parks until the cursor enters the board). Animation speed follows
 -- db.settings.anim ("full" | "reduced" | "minimal"); the drag itself is never slowed.
+-- The move timer is a deadline (GetTime() + move time, set on the first swap), so frame hitches
+-- count in full. Sparkles and floating text are cosmetic: they never delay onDone or IsAnimating().
+-- An error inside the per-frame tick is reported once through geterrorhandler(); the view then
+-- snaps to its model, fires pending onDone callbacks and goes idle instead of erroring every frame.
 
 local BoardView = {}
 ns.BoardView = BoardView
@@ -39,23 +47,27 @@ View.__index = View
 local floor, min, max, sqrt, abs, sin, pi = math.floor, math.min, math.max, math.sqrt, math.abs, math.sin, math.pi
 local atan2 = math.atan2 or function(y, x) return math.atan(y, x) end
 
-local FONT = "Fonts\\FRIZQT__.TTF"
+-- The client's standard font (follows font-replacing UI skins), else Friz Quadrata.
+local FONT = (GameFontNormal and GameFontNormal.GetFont and GameFontNormal:GetFont()) or "Fonts\\FRIZQT__.TTF"
 
 -- Timings (seconds, at "full" intensity).
 local T = {
   swapSlide = 0.07,
   drop = 0.07,
-  flash = 0.10,
-  pop = 0.16,
-  comboStagger = 0.16,
-  afterCombos = 0.10,
-  fallBase = 0.10,
-  fallPerCell = 0.05,
-  bounce = 0.07,
-  afterStep = 0.06,
-  morph = 0.22,
-  morphStagger = 0.035,
+  flash = 0.08,
+  pop = 0.10,
+  comboStagger = 0.08,
+  afterCombos = 0.04,
+  fallBase = 0.07,
+  fallPerCell = 0.035,
+  bounce = 0.05,
+  afterStep = 0.03,
+  morph = 0.20,
+  morphStagger = 0.03,
 }
+-- Each cascade step plays faster than the one before (step 1, 2, 3, 4+).
+local CASCADE_SPEED = { 1.0, 0.85, 0.7, 0.6 }
+local GUIDE_LOOPS = 3   -- tutorial pointer loops before it parks (resumes when the cursor enters)
 
 local HELD_SCALE = 1.14
 
@@ -72,10 +84,24 @@ end
 local function intensity()
   local db = ns.db
   local a = db and db.settings and db.settings.anim
-  if a == "minimal" then return 0.35, "minimal" end
-  if a == "reduced" then return 0.65, "reduced" end
+  if a == "minimal" then return 0.15, "minimal" end
+  if a == "reduced" then return 0.6, "reduced" end
   return 1, "full"
 end
+
+local function now()
+  return GetTime and GetTime() or 0
+end
+
+-- Errors inside OnUpdate are reported through the client's handler a few times per session at most.
+local reported = 0
+local function report(err)
+  reported = reported + 1
+  if reported > 3 then return end
+  local h = geterrorhandler and geterrorhandler()
+  if h then pcall(h, err) end
+end
+BoardView._report = report
 
 local function play(key, n)
   if ns.Sound and ns.Sound.Play then ns.Sound.Play(key, n) end
@@ -97,6 +123,7 @@ function BoardView.new(parent, opts)
   self.fxPool = {}
   self.textPool = {}
   self.tweens = {}
+  self.fxTweens = {}
   self.timeline = {}
   self.clock = 0
   self.inputEnabled = true
@@ -164,7 +191,17 @@ function BoardView.new(parent, opts)
   self:_buildTimer()
 
   f:SetScript("OnMouseDown", function(_, button)
-    if button == "LeftButton" then self:_beginDrag() end
+    if button ~= "LeftButton" then return end
+    if self.onBoardMouseDown then self.onBoardMouseDown() end
+    self:_beginDrag()
+  end)
+  -- A parked tutorial pointer starts moving again when the cursor comes over the board.
+  f:SetScript("OnEnter", function()
+    if self.guideActive and self.guideParked then
+      self.guideParked = false
+      self:_resetGuidePointer()
+      self:_wake()
+    end
   end)
   f:SetScript("OnMouseUp", function(_, button)
     if button == "LeftButton" and self.dragging then self:_endDrag("release") end
@@ -200,6 +237,23 @@ function View:_buildTimer()
   text:SetTextColor(1, 1, 1)
   t.fill, t.spark, t.text, t.bg = fill, spark, text, bg
   self.timer = t
+end
+
+-- Compact = a thin bar: the label shrinks to the seconds left at the bar's right end.
+function View:SetTimerCompact(b)
+  local t = self.timer
+  self.timerCompact = b and true or false
+  t.text:ClearAllPoints()
+  if b then
+    t.text:SetFont(FONT, 11, "OUTLINE")
+    t.text:SetPoint("RIGHT", t, "RIGHT", -2, 0)
+    t.spark:SetSize(10, 14)
+  else
+    t.text:SetFont(FONT, 12, "OUTLINE")
+    t.text:SetPoint("CENTER", t, "CENTER", 0, 0)
+    t.spark:SetSize(18, 26)
+  end
+  self.timerTextKey = nil
 end
 
 function View:GetTimerFrame() return self.timer end
@@ -329,6 +383,7 @@ end
 
 function View:IsDragging() return self.dragging and true or false end
 
+-- True while orbs move or a resolve/morph is scheduled. Cosmetic fx (sparkles, text) don't count.
 function View:IsAnimating()
   return #self.tweens > 0 or #self.timeline > 0
 end
@@ -343,23 +398,15 @@ function View:_wake()
 end
 
 function View:_sleepIfIdle()
-  if self.awake and not self.dragging and not self.guideActive and not self:IsAnimating() then
+  if self.awake and not self.dragging and not (self.guideActive and not self.guideParked)
+    and not self:IsAnimating() and #self.fxTweens == 0 then
     self.awake = false
     self.frame:SetScript("OnUpdate", nil)
   end
 end
 
-function View:_tick(elapsed)
-  if elapsed > 0.1 then elapsed = 0.1 end -- a hitch must not teleport animations
-  self.clock = self.clock + elapsed
-  if self.dragging then self:_updateDrag(elapsed) end
-  -- Timeline actions due now (they may schedule more).
-  while #self.timeline > 0 and self.timeline[1].at <= self.clock do
-    local a = table.remove(self.timeline, 1)
-    a.fn()
-  end
-  -- Tweens.
-  local tw = self.tweens
+-- Advances one tween list by `elapsed`.
+local function runTweens(tw, elapsed)
   local k = 1
   while k <= #tw do
     local w = tw[k]
@@ -383,17 +430,55 @@ function View:_tick(elapsed)
       end
     end
   end
-  if self.guideActive then self:_updateGuide(elapsed) end
+end
+
+function View:_tickBody(elapsed)
+  if elapsed > 0.1 then elapsed = 0.1 end -- a hitch must not teleport animations (the move timer uses GetTime)
+  self.clock = self.clock + elapsed
+  if self.dragging then self:_updateDrag() end
+  -- Timeline actions due now (they may schedule more).
+  while #self.timeline > 0 and self.timeline[1].at <= self.clock do
+    local a = table.remove(self.timeline, 1)
+    a.fn()
+  end
+  runTweens(self.tweens, elapsed)
+  runTweens(self.fxTweens, elapsed)
+  if self.guideActive and not self.guideParked then self:_updateGuide(elapsed) end
   if #self.timeline == 0 and #self.tweens == 0 and #self.pendingDone > 0 and not self.dragging then
     self:_firePendingDone()
   end
   self:_sleepIfIdle()
 end
 
+function View:_tick(elapsed)
+  local ok, err = pcall(self._tickBody, self, elapsed)
+  if not ok then self:_tickFailed(err) end
+end
+
+-- After an error in the tick: report it, snap to the model, fire pending callbacks, go idle.
+function View:_tickFailed(err)
+  report(err)
+  if self.dragging then
+    pcall(self.CancelDrag, self, true)
+    if self.onDragCancelled then pcall(self.onDragCancelled) end
+  end
+  self.dragging = false
+  pcall(self._killAnimations, self)
+  pcall(self._layout, self)
+  local list = self.pendingDone
+  self.pendingDone = {}
+  for _, cb in ipairs(list) do pcall(cb) end
+  self.guideParked = true
+  self.awake = false
+  self.frame:SetScript("OnUpdate", nil)
+end
+
 -- Starts a tween: fn(p) with p in 0..1 over `dur` seconds after `delay`. Returns the tween.
-function View:_tween(dur, fn, done, delay)
+-- cosmetic = true: an effect that never delays onDone and is not counted by IsAnimating().
+function View:_tween(dur, fn, done, delay, cosmetic)
   local w = { t = -(delay or 0), dur = max(dur, 0.001), fn = fn, done = done }
-  self.tweens[#self.tweens + 1] = w
+  local list = cosmetic and self.fxTweens or self.tweens
+  list[#list + 1] = w
   self:_wake()
   return w
 end
@@ -429,7 +514,9 @@ end
 
 function View:_killAnimations()
   for _, w in ipairs(self.tweens) do w.dead = true end
+  for _, w in ipairs(self.fxTweens) do w.dead = true end
   self.tweens = {}
+  self.fxTweens = {}
   self.timeline = {}
   self.resolving = false
   for i = 1, self.cols * self.rows do
@@ -479,10 +566,17 @@ function View:_text()
   if not f then
     f = CreateFrame("Frame", nil, self.fx)
     f:SetSize(10, 10)
+    -- A soft dark backing keeps the text readable over bright orbs.
+    f.back = f:CreateTexture(nil, "BACKGROUND")
+    f.back:SetTexture(ns.OrbArt.Media("glow"))
+    f.back:SetVertexColor(0, 0, 0, 0.75)
+    f.back:SetPoint("CENTER")
     f.text = f:CreateFontString(nil, "OVERLAY")
     f.text:SetFont(FONT, 22, "THICKOUTLINE")
     f.text:SetPoint("CENTER")
   end
+  -- Above every orb layer (orbs, the held orb and the guide), whatever levels the client assigned.
+  f:SetFrameLevel(self.dragLayer:GetFrameLevel() + 5)
   f:SetScale(1)
   f:SetAlpha(1)
   f:Show()
@@ -536,7 +630,7 @@ function View:_sparkle(x, y, r, g, b, size, dur, delay)
     t:SetSize(s, s)
     t:SetAlpha(p < 0.25 and p / 0.25 or (1 - p) / 0.75)
     if t.SetRotation then t:SetRotation(rot0 + e * 0.8) end
-  end, function() self:_fxRelease(t) end, delay)
+  end, function() self:_fxRelease(t) end, delay, true)
 end
 
 -- Floating text: pops in with an overshoot, rises, fades.
@@ -545,6 +639,9 @@ function View:_floatText(str, x, y, r, g, b, size, hold, delay)
   f.text:SetFont(FONT, size or 22, "THICKOUTLINE")
   f.text:SetText(str)
   f.text:SetTextColor(r, g, b)
+  local tw = f.text.GetStringWidth and f.text:GetStringWidth() or 80
+  if not tw or tw <= 0 then tw = 80 end
+  f.back:SetSize(max(60, tw * 1.5), (size or 22) * 2.2)
   f:SetAlpha(0)
   placeScaled(f, self.fx, x, y, 0.5)
   local life = 0.22 + (hold or 0.45) + 0.25
@@ -564,7 +661,7 @@ function View:_floatText(str, x, y, r, g, b, size, hold, delay)
     end
     f:SetAlpha(a)
     placeScaled(f, self.fx, x, y - dy, s)
-  end, function() self:_textRelease(f) end, delay)
+  end, function() self:_textRelease(f) end, delay, true)
 end
 
 -- --------------------------------------------------------------- drag
@@ -585,6 +682,7 @@ function View:_beginDrag()
   self.dragging = true
   self.swaps = 0
   self.timerRunning = false
+  self.deadline = nil
   self.timeLeft = self.moveTime
   self.warned = false
   self.startCells = {}
@@ -628,12 +726,14 @@ function View:_placeHeld(x, y)
   place(self.held, self.dragLayer, x, y)
 end
 
-function View:_updateDrag(elapsed)
-  -- Fallback for a missed OnMouseUp (released outside the client, focus changes, ...).
-  if IsMouseButtonDown and not IsMouseButtonDown("LeftButton") then
-    self:_endDrag("release")
-    return
-  end
+-- True once the move window has closed (the timer runs from the first swap).
+function View:_expired()
+  return self.timerRunning and self.deadline ~= nil and now() >= self.deadline
+end
+
+-- Feeds the cursor position to the tracker: the held orb follows it and entered cells swap.
+-- Shared by the per-frame update and the release (so the last movement before mouse-up counts).
+function View:_sampleCursor()
   local x, y = self:_cursor()
   if not x then return end
   self:_placeHeld(x, y)
@@ -641,13 +741,30 @@ function View:_updateDrag(elapsed)
   for k = 1, #entered do
     self:_swapInto(entered[k])
   end
+end
+
+function View:_timeUp()
+  self.timeLeft = 0
+  self:_updateTimer()
+  play("timeUp")
+  self:_endDrag("timeout")
+end
+
+function View:_updateDrag()
+  -- Movement after the deadline never counts: check expiry before sampling.
+  if self:_expired() then
+    self:_timeUp()
+    return
+  end
+  -- Fallback for a missed OnMouseUp (released outside the client, focus changes, ...).
+  if IsMouseButtonDown and not IsMouseButtonDown("LeftButton") then
+    self:_endDrag("release")
+    return
+  end
+  self:_sampleCursor()
   if self.timerRunning then
-    self.timeLeft = self.timeLeft - elapsed
+    self.timeLeft = self.deadline - now()
     self:_updateTimer()
-    if self.timeLeft <= 0 then
-      play("timeUp")
-      self:_endDrag("timeout")
-    end
   end
 end
 
@@ -668,6 +785,8 @@ function View:_swapInto(cell)
   play("swap")
   if self.swaps == 1 then
     self.timerRunning = true
+    self.deadline = now() + self.moveTime
+    self.timeLeft = self.moveTime
     self:_showTimer(true)
   end
   if self.onSwap then self.onSwap(self.swaps, cell) end
@@ -676,6 +795,16 @@ end
 -- Ends the drag: the held orb settles into its slot. reason = "release" | "timeout".
 function View:_endDrag(reason)
   if not self.dragging then return end
+  if reason == "release" then
+    if self:_expired() then
+      -- Released after the window closed: the move ends where it was at the deadline.
+      reason = "timeout"
+      play("timeUp")
+    else
+      -- The cursor may have moved since the last frame: count that movement before the path is taken.
+      self:_sampleCursor()
+    end
+  end
   local path = self.tracker and self.tracker.path
   local swaps = self.swaps or 0
   self:_dropHeld(true)
@@ -697,6 +826,7 @@ function View:_dropHeld(animate)
   self.tracker = nil
   self.held = nil
   self.timerRunning = false
+  self.deadline = nil
   self:_hideTimer()
   self.ghost:Hide()
   self.ghostRing:Hide()
@@ -808,6 +938,8 @@ function View:_updateTimer()
     self.timerTextKey = key
     if self.timerRunning then
       t.text:SetText(string.format("%.1f", tenths / 10))
+    elseif self.timerCompact then
+      t.text:SetText(string.format("%.1fs", total))
     else
       t.text:SetText(string.format("%.1fs  -  the timer starts on your first move", total))
     end
@@ -857,7 +989,9 @@ function View:PlaySteps(steps, opts, onCombo, onDone)
   local t = 0
   local comboN = 0
   self.resolving = true
-  for _, step in ipairs(steps) do
+  local base = k
+  for si, step in ipairs(steps) do
+    k = base * CASCADE_SPEED[min(si, #CASCADE_SPEED)]
     local combos = step.combos or {}
     local stagger = T.comboStagger * k
     if #combos > 6 then stagger = stagger * 6 / #combos end
@@ -921,7 +1055,7 @@ function View:_popCombo(combo, n, k, mode, onCombo)
   end
   local cx, cy = sx / max(cnt, 1), sy / max(cnt, 1)
   play("combo", n)
-  self:_floatText(string.format("%d Combo!", n), cx, cy, 1, 0.95, 0.75, 20, 0.35 * k, 0)
+  self:_floatText(string.format("%d Combo!", n), cx, cy, 1, 0.86, 0.3, 24, 0.2 + 0.2 * k, 0)
   if onCombo then onCombo(combo, n, cx, cy) end
 end
 
@@ -1129,12 +1263,27 @@ function View:ShowGuide(path, text)
   self.guideText:SetShown(text ~= nil and text ~= "")
   self.guide:Show()
   self.guideActive = true
+  self.guideParked = false
   self:_resetGuidePointer()
   self:_wake()
 end
 
 function View:_resetGuidePointer()
   self.guideT = 0
+end
+
+-- Parks the pointer at the start of the path; OnUpdate can sleep until the cursor enters the board.
+function View:_parkGuide()
+  self.guideParked = true
+  local x, y = self:CellCenter(self.guidePath[1])
+  self.guideGhost:SetPoint("CENTER", self.guide, "TOPLEFT", x, -y)
+  self.guidePointer:SetPoint("TOPLEFT", self.guide, "TOPLEFT", x - 6, -(y + 2))
+  self.guideGhost:Show()
+  self.guidePointer:Show()
+  if self.guideRing then
+    self.guideRing:SetSize(self.cs, self.cs)
+    self.guideRing:SetAlpha(0.9)
+  end
 end
 
 function View:HideGuide()
@@ -1164,6 +1313,10 @@ function View:_updateGuide(elapsed)
   local perStep = 0.32
   local hold = 0.6
   local total = hold + perStep * (#path - 1) + hold
+  if self.guideT >= total * GUIDE_LOOPS and not self.dragging then
+    self:_parkGuide()
+    return
+  end
   local t = self.guideT % total
   local x, y
   if t < hold then

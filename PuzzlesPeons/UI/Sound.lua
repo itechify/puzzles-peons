@@ -9,6 +9,9 @@ local ADDON, ns = ...
 -- Values may also be lists; Play(key, n) then picks entry n (clamped), which is how the rising combo
 -- chime works: WoW can't change pitch, so combo n plays the n-th chime of a list.
 -- Silent no-op when sound is disabled (db.settings.sound == false) or nothing is found.
+-- Never map a key to a raid/group alert kit (RAID_WARNING, READY_CHECK, ...): players hear those
+-- as real group cues. Enemy attacks use the attacking creature's own voice (Battle.lua) and the
+-- team-hit key uses the leader's wound sound, or nothing.
 
 local Sound = {}
 ns.Sound = Sound
@@ -26,9 +29,8 @@ local FALLBACK = {
   convert = { "IG_SPELLBOOK_OPEN" },
   active = { "UI_70_ARTIFACT_FORGE_TRAIT_GOLD_TRAIT" },
   hit = { "IG_CHARACTER_INFO_TAB" },
-  enemyAttack = { "RAID_WARNING" },
   heal = { "IG_QUEST_LIST_OPEN" },
-  victory = { "READY_CHECK" },
+  victory = { "IG_QUEST_LIST_COMPLETE" },
   defeat = { "IG_SPELLBOOK_CLOSE" },
   coin = { "LOOT_WINDOW_COIN_SOUND" },
 }
@@ -42,7 +44,6 @@ local ALIAS = {
   combo = { "comboChime" },
   click = { "U_CHAT_SCROLL_BUTTON" },
   timerWarn = { "ALARM_CLOCK_WARNING_3" },
-  enemyAttack = { "RAID_WARNING" },
   victory = { "victory", "UI_RAID_BOSS_DEFEATED" },
   defeat = { "defeat" },
   coin = { "coin", "LOOT_WINDOW_COIN_SOUND" },
@@ -79,8 +80,26 @@ local function now()
   return GetTime and GetTime() or 0
 end
 
+-- Keys whose built-in SOUNDKIT list wins over a single asset id: the combo chime rises with n
+-- (WoW can't change pitch), which a single file can't do.
+local PREFER_FALLBACK = { combo = true }
+
+local function fallback(key, n)
+  local names = FALLBACK[key]
+  if names and SOUNDKIT then
+    local name = pick(names, n)
+    local id = name and SOUNDKIT[name]
+    if id then return "kit", id end
+  end
+  return nil
+end
+
 -- Resolves a key to ("kit", id) or ("file", id), or nil.
 function Sound.Resolve(key, n)
+  if PREFER_FALLBACK[key] then
+    local kind, id = fallback(key, n)
+    if kind then return kind, id end
+  end
   local ids = ns.AssetIds
   -- File IDs need PlaySoundFile (not in the generated API docs for this client): skip them if absent.
   local files = PlaySoundFile ~= nil and ids and ids.sounds or nil
@@ -99,13 +118,7 @@ function Sound.Resolve(key, n)
       end
     end
   end
-  local names = FALLBACK[key]
-  if names and SOUNDKIT then
-    local name = pick(names, n)
-    local id = name and SOUNDKIT[name]
-    if id then return "kit", id end
-  end
-  return nil
+  return fallback(key, n)
 end
 
 function Sound.Play(key, n)

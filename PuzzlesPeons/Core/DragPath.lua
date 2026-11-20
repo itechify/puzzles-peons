@@ -13,7 +13,9 @@ local ADDON, ns = ...
 --
 -- Guarantees:
 --  * Every step is to an 8-adjacent cell (never the same cell), so Board.applyPath never errors.
---  * Fast movement is sampled along the segment (at most SAMPLE cells apart), so no cell is skipped.
+--  * Movement is followed exactly along each straight segment: a step happens where the segment
+--    crosses a hysteresis or corner line, never at a sample point. Fast movement skips no cell, and
+--    the same gesture gives the same path however many segments (frames) it is cut into.
 --  * Points outside the board are clamped to it: the move continues along the nearest edge cell.
 --  * Hysteresis: a neighbour is entered only once the point is MARGIN deep into it on every axis
 --    that changes, so jitter on a border does not swap back and forth.
@@ -27,12 +29,11 @@ local ADDON, ns = ...
 local DragPath = {}
 ns.DragPath = DragPath
 
-DragPath.SAMPLE = 0.05     -- max distance between samples along a segment, in cells
 DragPath.MARGIN = 0.12     -- depth into a neighbour needed to enter it (inner region = 1 - 2 * MARGIN)
-DragPath.CORNER = 0.4      -- corner triangle where orthogonal steps wait for a diagonal (see _target)
+DragPath.CORNER = 0.33     -- corner triangle where orthogonal steps wait for a diagonal (see _target)
 DragPath.EPS = 1e-6
 
-local floor, sqrt, ceil = math.floor, math.sqrt, math.ceil
+local floor = math.floor
 
 local Tracker = {}
 Tracker.__index = Tracker
@@ -54,6 +55,7 @@ function DragPath.new(cols, rows, startCell, x, y)
     entered = {},
   }, Tracker)
   if x and y then
+    t.rawX, t.rawY = x, y
     t.lastX, t.lastY = t:clamp(x, y)
   end
   return t
@@ -117,33 +119,129 @@ function Tracker:_target(x, y)
   return tc, tr
 end
 
-function Tracker:_sample(x, y)
+-- Walks one 8-adjacent step at a time towards the target of point (x, y) (normally one step).
+function Tracker:_walkTo(x, y)
   local tc, tr = self:_target(x, y)
-  -- Walk one 8-adjacent step at a time towards the target (normally a single step).
   while tc ~= self.c or tr ~= self.r do
     self:_step(self.c + sign(tc - self.c), self.r + sign(tr - self.r))
   end
+end
+
+-- Every line that can change _target's answer for the current cell, as { a, b, d } meaning a*x + b*y = d
+-- (written into the reused scratch table; returns the count). Between two consecutive crossings of
+-- these lines along a straight segment, the target is constant.
+--   * cell borders one and two cells out (which neighbour the point is in, and "more than one away"),
+--   * the hysteresis lines MARGIN past each border,
+--   * the four corner-triangle diagonals (x + y and x - y at +/- CORNER around the cell's corner lines).
+local LINES = {}
+for k = 1, 16 do LINES[k] = { 0, 0, 0 } end
+local function put(n, a, b, d)
+  local l = LINES[n]
+  l[1], l[2], l[3] = a, b, d
+end
+function Tracker:_lines()
+  local c, r, m, k = self.c, self.r, DragPath.MARGIN, DragPath.CORNER
+  put(1, 1, 0, c - 2); put(2, 1, 0, c - 1 - m); put(3, 1, 0, c - 1)
+  put(4, 1, 0, c); put(5, 1, 0, c + m); put(6, 1, 0, c + 1)
+  put(7, 0, 1, r - 2); put(8, 0, 1, r - 1 - m); put(9, 0, 1, r - 1)
+  put(10, 0, 1, r); put(11, 0, 1, r + m); put(12, 0, 1, r + 1)
+  put(13, 1, 1, c + r - 1 + k); put(14, 1, 1, c + r - 1 - k)
+  put(15, 1, -1, c - r + k); put(16, 1, -1, c - r - k)
+  return 16
+end
+
+local CROSS = {}  -- reused list of crossing parameters
+
+-- Follows the straight segment (x0, y0) -> (x1, y1) (already inside the board) from t = 0 to 1,
+-- stepping exactly where the target changes. The result depends only on the line, not on how
+-- a gesture is cut into segments.
+function Tracker:_segment(x0, y0, x1, y1)
+  local dx, dy = x1 - x0, y1 - y0
+  local t0 = 0
+  for _ = 1, 64 do -- each pass steps at least once or ends; 64 is far more than a board needs
+    local n = self:_lines()
+    local nc = 0
+    for i = 1, n do
+      local l = LINES[i]
+      local den = l[1] * dx + l[2] * dy
+      if den ~= 0 then
+        local t = (l[3] - l[1] * x0 - l[2] * y0) / den
+        if t > t0 and t < 1 then
+          nc = nc + 1
+          CROSS[nc] = t
+        end
+      end
+    end
+    for k = #CROSS, nc + 1, -1 do CROSS[k] = nil end
+    table.sort(CROSS)
+    nc = nc + 1
+    CROSS[nc] = 1
+    -- The first open interval (prev, CROSS[i]) whose target differs from the current cell.
+    local prev, stepped = t0, false
+    for i = 1, nc do
+      local t = CROSS[i]
+      if t > prev then
+        local mid = (prev + t) * 0.5
+        local px, py = x0 + dx * mid, y0 + dy * mid
+        local tc, tr = self:_target(px, py)
+        if tc ~= self.c or tr ~= self.r then
+          self:_walkTo(px, py)
+          t0, stepped = prev, true
+          break
+        end
+        prev = t
+      end
+    end
+    if not stepped then
+      -- The end point itself (a segment may stop exactly on a line).
+      if t0 < 1 then self:_walkTo(x1, y1) end
+      return
+    end
+  end
+end
+
+local SPLIT = {}  -- reused list of board-edge crossing parameters
+local function cut(ns, den, num)
+  if den ~= 0 then
+    local t = num / den
+    if t > 0 and t < 1 then ns = ns + 1; SPLIT[ns] = t end
+  end
+  return ns
 end
 
 -- Moves the cursor to (x, y). Returns the reused list of cells entered by this move.
 function Tracker:moveTo(x, y)
   local e = self.entered
   for k = #e, 1, -1 do e[k] = nil end
-  x, y = self:clamp(x, y)
-  local lx, ly = self.lastX, self.lastY
+  local lx, ly = self.rawX, self.rawY
   if not lx then
-    -- First point: treat the start cell's centre as where the drag came from.
-    lx, ly = self.c - 0.5, self.r - 0.5
+    lx, ly = self.lastX, self.lastY
+    if not lx then
+      -- First point: treat the start cell's centre as where the drag came from.
+      lx, ly = self.c - 0.5, self.r - 0.5
+    end
   end
+  -- Points outside the board are clamped. Clamping is linear on each piece of the segment between
+  -- its crossings of the clamp lines, so split there and follow each clamped piece exactly.
+  local eps = DragPath.EPS
   local dx, dy = x - lx, y - ly
-  local dist = sqrt(dx * dx + dy * dy)
-  local n = ceil(dist / DragPath.SAMPLE)
-  if n < 1 then n = 1 end
-  for s = 1, n do
-    local f = s / n
-    self:_sample(lx + dx * f, ly + dy * f)
+  local ns = 0
+  ns = cut(ns, dx, eps - lx); ns = cut(ns, dx, self.cols - eps - lx)
+  ns = cut(ns, dy, eps - ly); ns = cut(ns, dy, self.rows - eps - ly)
+  for k = #SPLIT, ns + 1, -1 do SPLIT[k] = nil end
+  table.sort(SPLIT)
+  ns = ns + 1
+  SPLIT[ns] = 1
+  local px, py = self:clamp(lx, ly)
+  for i = 1, ns do
+    local t = SPLIT[i]
+    local qx, qy = self:clamp(lx + dx * t, ly + dy * t)
+    if i == ns then qx, qy = self:clamp(x, y) end
+    self:_segment(px, py, qx, qy)
+    px, py = qx, qy
   end
-  self.lastX, self.lastY = x, y
+  self.rawX, self.rawY = x, y
+  self.lastX, self.lastY = self:clamp(x, y)
   return e
 end
 

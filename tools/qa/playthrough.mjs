@@ -2,6 +2,10 @@
 // play whole runs by dragging orbs at the board's screen coordinates, /reload mid-run and mid-presentation,
 // finish on the results screen and check rewards were granted exactly once.
 // Usage (repo root): node tools/qa/playthrough.mjs [starter=kobold] [dungeon=elwynn] [runs=2] [--scale=0.64]
+//                    [--anim=full|reduced|minimal]
+// Input lock = ms from mouse-up until the battle is idle again (not busy, not dragging, board not animating),
+// polled every 100 ms. Moves that change floor are reported apart; moves followed by a /reload or an Esc
+// (their presentation is dropped) and the skip-then-drag probe are excluded.
 import path from 'node:path';
 import { createWorld, loadAddonDir, memoryStore, REPO_ROOT } from '../emulator/src/node/index.js';
 
@@ -11,10 +15,33 @@ const STARTER = args[0] || 'kobold';
 const DUNGEON = args[1] || 'elwynn';
 const RUNS = Number(args[2] || 2);
 const UI_SCALE = Number(flags.scale || 0.64);
+const ANIM = flags.anim || 'full';
 
 const addon = loadAddonDir(path.join(REPO_ROOT, 'PuzzlesPeons'));
 addon.toc += '\n_Probe.lua\n';
-addon.files['_Probe.lua'] = 'local ADDON, ns = ...\nPP_NS = ns\n';
+addon.files['_Probe.lua'] = `local ADDON, ns = ...
+PP_NS = ns
+-- Trace hooks (read by --trace): board resolve seconds and the event types of the last move.
+local G = ns.Game
+if G and G.submitMove then
+  local orig = G.submitMove
+  G.submitMove = function(...)
+    local ev, why = orig(...)
+    local t = {}
+    for _, e in ipairs(ev or {}) do t[#t + 1] = e.type end
+    PP_EVENTS = table.concat(t, " ")
+    PP_BOARD_T = 0
+    local S = ns.Screens.battle._state and ns.Screens.battle._state()
+    local V = S and S.view and getmetatable(S.view).__index
+    if V and not V.ppHooked then
+      V.ppHooked = true
+      local ps = V.PlaySteps
+      V.PlaySteps = function(...) local d = ps(...); PP_BOARD_T = (PP_BOARD_T or 0) + d; return d end
+    end
+    return ev, why
+  end
+end
+`;
 
 const store = memoryStore();
 const w = createWorld({ addon, store, uiScale: UI_SCALE });
@@ -39,10 +66,32 @@ const clickText = (s, nth = 0) => {
   return true;
 };
 const screen = () => lua1('return PP_NS.UI.current');
+// One-time hint flags (profile.tutorial) may only flip while that hint is on screen: a flag that flips
+// while the hint is hidden (e.g. spent and hidden in the same frame) is a hint the player never saw.
+let hintFlags = null;
+const hintsSeen = new Set();
+const pollHints = (where) => {
+  const s = lua1(`local t = PuzzlesPeonsDB.profile and PuzzlesPeonsDB.profile.tutorial or {}; local S = PP_NS.Screens.battle._state and PP_NS.Screens.battle._state()
+    local keys = {} for k, v in pairs(t) do if v == true then keys[#keys + 1] = k end end table.sort(keys)
+    return table.concat(keys, ",") .. "|" .. tostring(S and S.hintKey) .. "|" .. tostring(S and S.hint:IsShown())`);
+  if (!s) return;
+  const [flagStr, key, shown] = s.split('|');
+  const flags = new Set(flagStr ? flagStr.split(',') : []);
+  if (hintFlags) {
+    for (const f of flags) {
+      if (!hintFlags.has(f) && f !== 'drag') {
+        hintsSeen.add(f);
+        check(key === f && shown === 'true', `hint '${f}' was on screen when its flag was set (${where}; showing '${key}', ${shown})`);
+      }
+    }
+  }
+  hintFlags = flags;
+};
 const settle = (ms = 6000) => {
   // Advance until the battle screen reports idle (no drag, no animation, no queued presentation) or ms elapse.
   for (let t = 0; t < ms; t += 100) {
     w.advance(100);
+    pollHints('settle');
     const busy = lua1('local S = PP_NS.Screens.battle._state and PP_NS.Screens.battle._state(); if not S then return false end; return (S.busy or (S.view and (S.view:IsDragging() or S.view:IsAnimating()))) and true or false');
     if (busy === false && t > 300) return t;
   }
@@ -135,12 +184,15 @@ clickText('Recruit them');
 w.advance(3000);
 errorsSince('starter');
 check(lua1('return PuzzlesPeonsDB.profile.starter') === STARTER, 'starter committed');
+lua1(`PuzzlesPeonsDB.settings.anim = "${ANIM}"; return 1`);
+console.log(`   anim = ${lua1('return PuzzlesPeonsDB.settings.anim')}`);
 clickText('To the dungeons!');
 w.advance(300);
 check(screen() === 'home', 'home, got ' + screen());
 
 const dungeonName = { elwynn: 'Elwynn Forest', westfall: 'Westfall', deadmines: 'The Deadmines' }[DUNGEON];
 const totals = [];
+const allLocks = [], allFloorLocks = [];
 for (let runNo = 1; runNo <= RUNS; runNo++) {
   console.log(`== run ${runNo}: ${dungeonName}`);
   const goldBefore = lua1('return PuzzlesPeonsDB.profile.gold');
@@ -151,11 +203,18 @@ for (let runNo = 1; runNo <= RUNS; runNo++) {
   errorsSince('start run');
   check(screen() === 'battle', 'battle screen, got ' + screen());
   const runId = lua1('return PuzzlesPeonsDB.run and PuzzlesPeonsDB.run.id');
-  let turns = 0, reloaded = false, cancelled = false, escaped = false;
-  const locks = [];
+  let turns = 0, reloaded = false, cancelled = false, escaped = false, skipProbed = false;
+  const locks = [], floorLocks = [];
+  let prev = null; // { kind: 'move' | 'excluded', floor }
+  const floorNow = () => lua1('return PuzzlesPeonsDB.run and PuzzlesPeonsDB.run.floor or -1');
   while (lua1('return PuzzlesPeonsDB.run ~= nil') && turns < 80) {
     const lockMs = settle(20000);
-    if (turns > 0) locks.push(lockMs);
+    if (prev && prev.kind === 'move') {
+      const f = floorNow();
+      if (f !== -1) (f !== prev.floor ? floorLocks : locks).push(lockMs);
+      if ('trace' in flags) console.log(`   move ${turns}: lock ${lockMs} ms, board ${lua1('return string.format("%d", (PP_BOARD_T or 0) * 1000)')} ms, events: ${lua1('return PP_EVENTS or ""')}${f !== prev.floor ? ' (floor change)' : ''}`);
+    }
+    prev = null;
     const plan = lua1(PLAN);
     if (!plan) break;
     const cells = plan.split(',').map(Number);
@@ -164,6 +223,7 @@ for (let runNo = 1; runNo <= RUNS; runNo++) {
       // Pick up and release without moving: no turn passes.
       drag([cells[0]]);
       w.advance(200);
+      pollHints('after a cancelled pickup');
       check(lua1('return PuzzlesPeonsDB.run.turn') === turnBefore, 'zero-swap pickup does not consume a turn');
       cancelled = true;
     }
@@ -186,8 +246,45 @@ for (let runNo = 1; runNo <= RUNS; runNo++) {
       errorsSince('esc mid-drag');
       continue;
     }
+    const floorBefore = floorNow();
     drag(cells, { fast: turns % 3 === 2 });
     turns++;
+    prev = { kind: 'move', floor: floorBefore };
+    if (!skipProbed && turns === 5 && lua1('return PuzzlesPeonsDB.run ~= nil')) {
+      // A mouse-down on the board mid-presentation skips it and starts a drag on the committed board.
+      // (+300 ms is in the attack phase at full speed; minimal is over by then, so probe it earlier.)
+      w.advance(ANIM === 'minimal' ? 32 : 300);
+      const busy = lua1('return PP_NS.Screens.battle._state().busy == true');
+      const snap = lua1('local r = PuzzlesPeonsDB.run; return r.turn .. ":" .. PP_NS.Board.serialize(r.board)');
+      const rect = boardRect();
+      const [x, y] = cellCenter(rect, 15);
+      w.mouseMove(x, y); w.mouseDown(x, y); w.advance(16);
+      const st = lua1('local S = PP_NS.Screens.battle._state(); return tostring(S.view:IsDragging()) .. " busy=" .. tostring(S.busy) .. " seq=" .. tostring(S.seq:IsRunning())');
+      const snap2 = lua1('local r = PuzzlesPeonsDB.run; return r.turn .. ":" .. PP_NS.Board.serialize(r.board)');
+      const shown = lua1('local S = PP_NS.Screens.battle._state(); local b = {} for i = 1, 30 do b[i] = S.view:GetCells()[i] or "-" end return table.concat(b, ",")');
+      const model = lua1('local r = PuzzlesPeonsDB.run; local b = {} for i = 1, 30 do b[i] = r.board.cells[i] or "-" end return table.concat(b, ",")');
+      check(busy === true, 'skip probe: presentation was still playing at +300 ms');
+      check(st === 'true busy=false seq=false', 'mouse-down on the board mid-presentation skips and starts a drag, got ' + st);
+      check(snap === snap2, 'skip + drag leaves the committed run unchanged');
+      check(shown === model, 'the drag starts on the committed board');
+      w.mouseUp(x, y); w.advance(16); // zero-swap release: no turn
+      check(lua1('return PuzzlesPeonsDB.run.turn') === Number(snap.split(':')[0]), 'zero-swap release after the skip passes no turn');
+      skipProbed = true;
+      prev = null;
+      errorsSince('skip then drag');
+    }
+    if (lua1('return PuzzlesPeonsDB.run == nil')) {
+      // The run ended on this move: a mouse-down on the board mid-presentation must not start a drag.
+      w.advance(200);
+      const rect = boardRect();
+      if (rect) {
+        const [x, y] = cellCenter(rect, 15);
+        w.mouseMove(x, y); w.mouseDown(x, y); w.advance(16);
+        check(lua1('local S = PP_NS.Screens.battle._state(); return S.view:IsDragging()') === false, 'no drag once the run has ended');
+        w.mouseUp(x, y); w.advance(16);
+      }
+      errorsSince('mouse-down after the last move');
+    }
     if (!reloaded && turns === 2) {
       // Reload in the middle of the presentation: the committed state must survive unchanged.
       w.advance(250);
@@ -200,13 +297,20 @@ for (let runNo = 1; runNo <= RUNS; runNo++) {
       check(after === snapshot, `run identical across /reload\n   before ${snapshot}\n   after  ${after}`);
       check(screen() === 'battle' || screen() === 'results', 'resumed into battle/results, got ' + screen());
       reloaded = true;
+      prev = null;
     }
     errorsSince(`turn ${turns}`);
   }
   settle(15000);
   w.advance(3000);
-  locks.sort((a, b) => a - b);
-  console.log(`   input lock after a move (ms): median ${locks[locks.length >> 1]}, p90 ${locks[Math.floor(locks.length * 0.9)]}, max ${locks[locks.length - 1]}`);
+  const stats = (xs) => {
+    const s = [...xs].sort((a, b) => a - b);
+    if (!s.length) return 'n=0';
+    return `n=${s.length} median ${s[s.length >> 1]}, p90 ${s[Math.floor(s.length * 0.9)]}, max ${s[s.length - 1]}`;
+  };
+  console.log(`   input lock after a move (ms) [anim ${ANIM}]: ${stats(locks)}`);
+  console.log(`   input lock after a floor change (ms) [anim ${ANIM}]: ${stats(floorLocks)}`);
+  allLocks.push(...locks); allFloorLocks.push(...floorLocks);
   const result = lua1('local r = PuzzlesPeonsDB.lastResult; return r and (r.result or r.outcome or "?") or "none"');
   console.log(`   finished after ${turns} moves: ${result}; screen ${screen()}`);
   check(result !== 'none', 'a result is pending');
@@ -226,6 +330,7 @@ for (let runNo = 1; runNo <= RUNS; runNo++) {
   errorsSince('results');
 }
 
+console.log(`   one-time hints shown: ${[...hintsSeen].join(', ') || 'none'}`);
 console.log('== combat auto-hide');
 w.runSlash('/pp'); w.advance(200);
 w.setCombat(true); w.advance(100);
@@ -234,6 +339,14 @@ w.setCombat(false); w.advance(100);
 check(lua1('return PuzzlesPeonsFrame:IsShown()') === false, 'stays hidden after combat by default');
 errorsSince('combat');
 
+{
+  const stats = (xs) => {
+    const s = [...xs].sort((a, b) => a - b);
+    if (!s.length) return 'n=0';
+    return `n=${s.length} median ${s[s.length >> 1]}, p90 ${s[Math.floor(s.length * 0.9)]}, max ${s[s.length - 1]}`;
+  };
+  console.log(`LOCK all runs [anim ${ANIM}] moves: ${stats(allLocks)} | floor changes: ${stats(allFloorLocks)}`);
+}
 console.log(JSON.stringify(totals));
 console.log(`${checks - failed}/${checks} checks passed`);
 process.exit(failed ? 1 : 0);

@@ -14,6 +14,8 @@ local ADDON, ns = ...
 --
 -- Re-entrancy: steps may call Add, FinishAll or Clear from inside fn. FinishAll from inside a step
 -- finishes the rest of the queue instantly; onDone still fires exactly once.
+-- Errors: a step that throws while the sequencer advances is reported once through
+-- geterrorhandler(); the queue is dropped and onDone still fires (so the owner can re-sync).
 
 local Sequencer = {}
 ns.Sequencer = Sequencer
@@ -86,13 +88,35 @@ function Seq:_advance()
   end
 end
 
+local reported = 0
+local function report(err)
+  reported = reported + 1
+  if reported > 3 then return end
+  local h = geterrorhandler and geterrorhandler()
+  if h then pcall(h, err) end
+end
+
+-- Runs _advance protected. On error: report, drop the queue, fire onDone once, stop ticking.
+function Seq:_safeAdvance()
+  local ok, err = pcall(self._advance, self)
+  if ok then return end
+  report(err)
+  local cb = self.onDone
+  self.finishing = false
+  self:Clear()
+  if cb then
+    local ok2, err2 = pcall(cb)
+    if not ok2 then report(err2) end
+  end
+end
+
 function Seq:_tick(elapsed)
   if not self.running then self.driver:Hide() return end
   local step = self.current
   if step and not step.async then
     self.remaining = (self.remaining or 0) - elapsed
   end
-  self:_advance()
+  self:_safeAdvance()
 end
 
 function Seq:_done()
@@ -110,7 +134,7 @@ function Seq:Run(onDone)
   if self.running then return self end
   self.running = true
   self.driver:Show()
-  self:_advance()
+  self:_safeAdvance()
   return self
 end
 

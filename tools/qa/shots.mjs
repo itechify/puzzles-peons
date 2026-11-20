@@ -1,5 +1,6 @@
 // Screenshots of the addon as the emulator's browser renderer draws it, driven over the DevTools protocol in a
-// headless Edge/Chrome: starter, home, team, battle idle, mid-drag, mid-cascade, enemy turn, results.
+// headless Edge/Chrome: starter, home, team, battle tutorial, then (page clock paused and stepped) mid-drag, cascade,
+// combo totals, hits, idle, a fixture with every status chip / boss / lethal intent / READY, tooltips, a later floor.
 // Usage (repo root): node tools/emulator/build.mjs && node tools/qa/shots.mjs [outDir=_scratch/shots] [starter=murloc]
 // Emulator rendering only: models are placeholders and fonts approximate the client's.
 import fs from 'node:fs';
@@ -109,14 +110,33 @@ try {
       errors: () => window.emu.world.getErrors().map((e) => e.message),
     };
     true`);
-  const shot = async (name, waitMs = 250) => {
+  // shot(name, waitMs, pad): pad > 6 widens the clip sideways (tooltips sit beside the window).
+  const shot = async (name, waitMs = 250, pad = 6) => {
     await sleep(waitMs);
     const r = await evaluate('T.rect()');
     if (!r) throw new Error('window not in the DOM for ' + name);
-    const clip = { x: Math.max(0, r.x - 6), y: Math.max(0, r.y - 6), width: r.width + 12, height: r.height + 12, scale: 1 };
+    const clip = { x: Math.max(0, r.x - pad), y: Math.max(0, r.y - 6), width: r.width + 2 * pad, height: r.height + 12, scale: 1 };
     const res = await send('Page.captureScreenshot', { format: 'png', clip });
     fs.writeFileSync(path.join(OUT, name + '.png'), Buffer.from(res.result.data, 'base64'));
     console.log('shot ' + name);
+  };
+  const lua = (c) => evaluate(`T.lua(${JSON.stringify(c)})`);
+  // The page's clock: paused, it only moves with adv(ms), so battle frames are exact whatever the pacing.
+  const setPaused = (on) => evaluate(`(() => { const b = document.getElementById('pause'); const isOn = b.classList.contains('on'); if (isOn !== ${on}) b.click(); return true; })()`);
+  const adv = async (ms) => { await evaluate(`T.w().advance(${ms}); true`); await sleep(60); };
+  const advUntil = async (cond, maxMs = 4000, step = 50) => {
+    for (let t = 0; t < maxMs; t += step) { if (await lua(cond)) return t; await adv(step); }
+    return maxMs;
+  };
+  // The addon namespace is private: borrow it from the slash handler's upvalues (debug library, page only).
+  const GRAB = `
+    local function find(f) local i = 1 while true do local n, v = debug.getupvalue(f, i); if not n then break end; if n == "ns" then return v end; i = i + 1 end end
+    local UI = select(2, debug.getupvalue(SlashCmdList.PUZZLESPEONS, 2))
+    for k, v in pairs(UI) do if type(v) == "function" then local ns = find(v); if ns then PP_NS = ns; break end end end
+    return PP_NS ~= nil`;
+  const centerOf = async (expr) => {
+    const s = await lua(`local f = ${expr}; local x, y = f:GetCenter(); local sc = f:GetEffectiveScale() / UIParent:GetEffectiveScale(); return string.format("%f,%f", x * sc, y * sc)`);
+    return s.split(',').map(Number);
   };
   const squad = { murloc: 0, kobold: 1, peon: 2 }[STARTER];
   await evaluate(`localStorage.clear(); T.w().runSlash('/pp')`);
@@ -127,27 +147,75 @@ try {
   await shot('03-home', 400);
   await evaluate(`T.clickText('Team')`);
   await shot('04-team', 400);
-  await evaluate(`T.lua('local run = PP_START and PP_START(); return 1')`);
   await evaluate(`T.clickText('Dungeons'); T.clickText('Start')`);
   await shot('05-battle-tutorial', 1800);
+  const grabbed = await lua(GRAB);
   const plan = await evaluate(`T.lua(${JSON.stringify(PLAN)})`);
   const cells = plan.split(',').map(Number);
-  await evaluate(`T.w().pause && T.w().pause(); window.QA_UP = T.dragTo(${JSON.stringify(cells)}, ${Math.max(1, cells.length - 3)}); true`);
-  await shot('06-mid-drag', 50);
+  await setPaused(true);
+  await evaluate(`window.QA_UP = T.dragTo(${JSON.stringify(cells)}, ${Math.max(1, cells.length - 3)}); true`);
+  await shot('06-mid-drag', 80);
   await evaluate(`{ T.dragTo(${JSON.stringify(cells)}, ${cells.length}); const p = T.cell(${cells[cells.length - 1]}); T.w().mouseUp(p[0], p[1]); } true`);
-  await shot('07-cascade', 450);
-  await shot('08-attacks', 1300);
-  await shot('09-enemy-turn', 1800);
+  await adv(260);
+  await shot('07-cascade', 0);
+  if (grabbed) {
+    // Board done -> combo banner and the cards' real totals; then the hits land.
+    await advUntil('local S = PP_NS.Screens.battle._state(); return not S.view:IsAnimating()');
+    await adv(80);
+    await shot('08-combo-totals', 0);
+    await adv(370);
+    await shot('09-hits', 0);
+    await advUntil('local S = PP_NS.Screens.battle._state(); return not S.busy', 4000);
+    await shot('10-idle-after-move', 0);
+    // Fixture: three attackers on one enemy (WEAK!, RESIST, a killing hit with overkill), presented through the
+    // real screen; the committed run is untouched and re-synced afterwards.
+    await lua(`local ns = PP_NS; local run = ns.db.run; local e = run.enemies[1]; local hp = e.hp
+      ns.Screens.battle._present({
+        { type = "comboTotal", combos = 3, mult = 1.5 },
+        { type = "attack", slot = 1, attr = "frost", raw = 300, targets = { { enemy = 1, amount = math.floor(hp * 0.4), hp = hp - math.floor(hp * 0.4), mult = "strong" } } },
+        { type = "attack", slot = 2, attr = "fire", raw = 200, targets = { { enemy = 1, amount = math.floor(hp * 0.2), hp = hp - math.floor(hp * 0.6), mult = "weak" } } },
+        { type = "attack", slot = 3, attr = "nature", raw = 400, targets = { { enemy = 1, amount = hp - math.floor(hp * 0.6), hp = 0, killed = true, overkill = 120 } } },
+      }); return 1`);
+    await adv(470);
+    await shot('09b-hits-three-attackers', 0);
+    await advUntil('local S = PP_NS.Screens.battle._state(); return not S.busy', 4000);
+    await adv(600);
+    // Fixture: every status chip, a boss with four statuses, a lethal intent, READY and Bound cards, a hint.
+    await lua(`local ns = PP_NS; local run = ns.db.run
+      run.tutorial = nil
+      run.status = { buffs = { { attr = "frost", atkMult = 1.5, turns = 2 } }, poison = { dmg = 30, turns = 2 },
+        shield = { reduce = 0.4, turns = 3 }, haste = { seconds = 1, turns = 2 }, moveBonus = { seconds = 1, turns = 1 } }
+      local e = run.enemies[1]; e.boss = true; e.cd = 1
+      e.status = { shield = { reduce = 0.5, turns = 2 }, absorb = { attr = "fire", turns = 3 }, comboShield = { combos = 3, turns = 2 }, enraged = true }
+      e.intent = { key = "x", action = "attack", text = "Cleave", amount = 120, hits = 2 }
+      run.hp = 150
+      if run.team[2] then run.team[2].cd = 0; run.team[2].bound = 0 end
+      if run.team[3] then run.team[3].bound = 2 end
+      ns.db.profile.tutorial.target = false
+      ns.db.profile.tutorial.active = true
+      ns.Screens.battle._sync(false); return 1`);
+    await adv(400);
+    await shot('11-statuses-boss-lethal-ready', 0);
+    const [sx, sy] = await centerOf('PP_NS.Screens.battle._state().slots[1].model.frame');
+    await evaluate(`T.w().mouseMove(${sx}, ${sy}); T.w().advance(150); true`);
+    await shot('12-enemy-tooltip', 120, 340);
+    const [cx, cy] = await centerOf('PP_NS.Screens.battle._state().cards[2]');
+    await evaluate(`T.w().mouseMove(${cx}, ${cy}); T.w().advance(150); true`);
+    await shot('13-card-tooltip', 120, 340);
+    await evaluate(`T.w().mouseMove(5, 5); T.w().advance(50); true`);
+    await lua(`PP_NS.db.run.hp = PP_NS.db.run.maxHp; PP_NS.db.run.status = { buffs = {} }; PP_NS.Screens.battle._sync(false); return 1`);
+  }
+  await setPaused(false);
   for (let k = 0; k < 3; k++) {
     for (let t = 0; t < 30; t++) { if (await evaluate(`T.lua('return PuzzlesPeonsDB.run ~= nil')`) !== true) break;
       const busy = await evaluate(`(() => { const f = T.board(); return !f; })()`); if (!busy) break; await sleep(200); }
-    await sleep(3500);
+    await sleep(2500);
     const p2 = await evaluate(`T.lua(${JSON.stringify(PLAN)})`);
     if (!p2) break;
     const c2 = p2.split(',').map(Number);
     await evaluate(`{ T.dragTo(${JSON.stringify(c2)}, ${c2.length}); const p = T.cell(${c2[c2.length - 1]}); T.w().mouseUp(p[0], p[1]); } true`);
   }
-  await shot('10-later-floor', 5000);
+  await shot('14-later-floor', 3500);
   const errs = await evaluate('T.errors()');
   console.log(JSON.stringify({ out: OUT, errs }));
 } finally {

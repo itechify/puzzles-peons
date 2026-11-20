@@ -127,7 +127,14 @@ T.test("the cursor outside the board clamps to the nearest edge cell and the mov
   assertAdjacentPath(t.path)
 end)
 
-T.test("one big move and many small moves along the same line agree", function()
+-- Cuts the straight line (x0, y0) -> (x1, y1) at the given increasing fractions (the last must be 1).
+local function cutAt(t, x0, y0, x1, y1, fracs)
+  for _, f in ipairs(fracs) do
+    t:moveTo(x0 + (x1 - x0) * f, y0 + (y1 - y0) * f)
+  end
+end
+
+T.test("one big move and many small moves along the same line give the same path", function()
   local lines = {
     { 0.5, 0.5, 5.5, 4.5 }, { 5.5, 0.5, 0.5, 3.7 }, { 0.2, 2.5, 5.9, 2.4 },
     { 3.5, 4.5, 3.6, 0.1 }, { 0.5, 4.5, 4.2, 0.3 },
@@ -136,17 +143,81 @@ T.test("one big move and many small moves along the same line agree", function()
     local start = DragPath.cellAt(COLS, ROWS, l[1], l[2])
     local a = DragPath.new(COLS, ROWS, start, l[1], l[2])
     a:moveTo(l[3], l[4])
-    -- The result must not depend much on the frame rate: same end cell, valid steps, and the
-    -- same number of swaps give or take one (sample points land differently near corners).
-    for _, calls in ipairs({ 3, 7, 23, 47, 101 }) do
+    for _, calls in ipairs({ 2, 3, 7, 23, 47, 101, 600 }) do
       local b = DragPath.new(COLS, ROWS, start, l[1], l[2])
       sweep(b, l[1], l[2], l[3], l[4], calls)
-      local label = "line " .. table.concat(l, ",") .. " in " .. calls .. " calls"
-      T.eq(b.cell, a.cell, label)
-      assertAdjacentPath(b.path, label)
-      T.ok(math.abs(#b.path - #a.path) <= 1, label .. ": " .. T.show(b.path) .. " vs " .. T.show(a.path))
+      T.eq(b.path, a.path, "line " .. table.concat(l, ",") .. " in " .. calls .. " calls")
     end
   end
+end)
+
+-- Property: for random straight gestures (start inside the board, end anywhere, also far outside),
+-- cutting the line into 1 or N pieces at random points never changes the path.
+T.test("property: a straight gesture's path does not depend on how it is cut into frames", function()
+  local rng = RNG.new(131)
+  for trial = 1, 1500 do
+    local x0, y0 = rng:float() * 5.8 + 0.1, rng:float() * 4.8 + 0.1
+    local x1, y1
+    if trial % 3 == 0 then
+      x1, y1 = rng:float() * 16 - 5, rng:float() * 14 - 5   -- often outside the board
+    else
+      x1, y1 = rng:float() * 5.8 + 0.1, rng:float() * 4.8 + 0.1
+    end
+    local start = DragPath.cellAt(COLS, ROWS, x0, y0)
+    local a = DragPath.new(COLS, ROWS, start, x0, y0)
+    a:moveTo(x1, y1)
+    -- Uniform cuts (60 frames, as in the critique's repro) and random non-uniform cuts.
+    local b = DragPath.new(COLS, ROWS, start, x0, y0)
+    sweep(b, x0, y0, x1, y1, 60)
+    local fracs = {}
+    for k = 1, rng:int(1, 25) do fracs[k] = rng:float() end
+    table.sort(fracs)
+    fracs[#fracs + 1] = 1
+    local c = DragPath.new(COLS, ROWS, start, x0, y0)
+    cutAt(c, x0, y0, x1, y1, fracs)
+    local label = string.format("trial %d (%.4f,%.4f)->(%.4f,%.4f)", trial, x0, y0, x1, y1)
+    T.eq(b.path, a.path, label .. " in 60 frames")
+    T.eq(c.path, a.path, label .. " in " .. #fracs .. " random cuts")
+    assertAdjacentPath(a.path, label)
+  end
+end)
+
+T.test("property: a multi-leg gesture gives the same path at any frame rate", function()
+  -- Fixed polylines (zig-zags, a lap around the board, a flick out and back) sampled at different rates.
+  local rng = RNG.new(77)
+  for trial = 1, 200 do
+    local pts = { { rng:float() * 5.8 + 0.1, rng:float() * 4.8 + 0.1 } }
+    for k = 2, rng:int(2, 6) do pts[k] = { rng:float() * 8 - 1, rng:float() * 7 - 1 } end
+    local start = DragPath.cellAt(COLS, ROWS, pts[1][1], pts[1][2])
+    local ref
+    for _, calls in ipairs({ 1, 4, 33 }) do
+      local t = DragPath.new(COLS, ROWS, start, pts[1][1], pts[1][2])
+      for k = 2, #pts do sweep(t, pts[k - 1][1], pts[k - 1][2], pts[k][1], pts[k][2], calls) end
+      assertAdjacentPath(t.path, "trial " .. trial)
+      if ref then T.eq(t.path, ref, "trial " .. trial .. " at " .. calls .. " calls per leg") else ref = t.path end
+    end
+  end
+end)
+
+T.test("a clearly horizontal move 35% into the next cell enters it, even hugging a row border", function()
+  for _, fy in ipairs({ 0.02, 0.05, 0.1, 0.3, 0.5, 0.7, 0.9, 0.95, 0.97, 0.98 }) do
+    local t = DragPath.new(COLS, ROWS, idx(2, 2), 1.5, 1 + fy)
+    t:moveTo(2.35, 1 + fy)
+    T.eq(t.path, { idx(2, 2), idx(3, 2) }, "right at fy " .. fy)
+    local u = DragPath.new(COLS, ROWS, idx(3, 2), 2.5, 1 + fy)
+    u:moveTo(1.65, 1 + fy)
+    T.eq(u.path, { idx(3, 2), idx(2, 2) }, "left at fy " .. fy)
+    -- And vertically, hugging a column border.
+    local v = DragPath.new(COLS, ROWS, idx(2, 2), 1 + fy, 1.5)
+    v:moveTo(1 + fy, 2.35)
+    T.eq(v.path, { idx(2, 2), idx(2, 3) }, "down at fx " .. fy)
+  end
+  -- The feel critique's case: (1.5, 1.97) -> x = 2.2 waits (could still be a diagonal), x = 2.35 enters.
+  local t = DragPath.new(COLS, ROWS, idx(2, 2), 1.5, 1.97)
+  t:moveTo(2.2, 1.97)
+  T.eq(t.path, { idx(2, 2) }, "close to the corner it still waits")
+  t:moveTo(2.35, 1.97)
+  T.eq(t.path, { idx(2, 2), idx(3, 2) }, "35% in, it enters")
 end)
 
 T.test("random walks: every step is 8-adjacent and applyPath never errors", function()
