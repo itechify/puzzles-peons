@@ -15,6 +15,8 @@ function Profile.new()
     collection = {},
     teams = { {} }, activeTeam = 1,
     items = {},
+    -- [dungeonKey] = { unlocked, clears, best, heroicClears, heroicBest } (heroic*: Revision 4, set by the
+    -- first Heroic win; read them as `tonumber(prog.heroicClears) or 0`)
     dungeons = { elwynn = { unlocked = true, clears = 0 } },
     claimed = {},
     tutorial = { drag = false, active = false, target = false, helperHint = false }, -- helperHint: UI-owned (Revision 2)
@@ -137,7 +139,16 @@ function Profile.repair(p)
   if type(p.dungeons) ~= "table" then p.dungeons = {} end
   for key, prog in pairs(p.dungeons) do
     if type(prog) ~= "table" then p.dungeons[key] = nil
-    else prog.clears = math.max(0, math.floor(tonumber(prog.clears) or 0)) end
+    else
+      prog.clears = math.max(0, math.floor(tonumber(prog.clears) or 0))
+      if prog.heroicClears ~= nil then
+        prog.heroicClears = math.max(0, math.floor(tonumber(prog.heroicClears) or 0))
+      end
+      if prog.heroicBest ~= nil then
+        local n = tonumber(prog.heroicBest)
+        prog.heroicBest = n and math.floor(n) or nil
+      end
+    end
   end
   if not p.dungeons.elwynn then p.dungeons.elwynn = d.dungeons.elwynn end
   p.dungeons.elwynn.unlocked = true

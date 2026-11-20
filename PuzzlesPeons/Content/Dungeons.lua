@@ -12,6 +12,18 @@ local ADDON, ns = ...
 --                turns at the dungeon's recommended level: tools/sim/sim.lua ... medals)
 --   restricted = win under `rule` (a Progression.RESTRICTIONS id), described by `text`. The rule is
 --                checked against the run's team snapshot: every member counts, the helper included.
+-- heroic (Revision 4): the Heroic version of the dungeon, unlocked by the Cleared medal. Same floors and
+--   enemies with every enemy's HP x hpMult and ATK x atkMult (applied at spawn), one modifier, run XP and
+--   gold x rewardMult, contractGain contract progress per victory (medals still add theirs), bossDrop =
+--   the boss recruit chance (Heroic never counts as a first clear), medal = the Heroic medal (gold once).
+--   recommended = the Heroic's recommended team level (the low end of its sim band).
+--   hpMult/atkMult are tuned per dungeon for a team at the Heroic level band (Elwynn 8-10, Westfall 12-14,
+--   Deadmines 16-18) with a helper to win about 60-80% in 12-22 moves: bash scripts/lua.sh
+--   tools/sim/sim.lua 100 160 heroic. DESIGN's x1.6 / x1.35 was far too soft at those levels.
+--   modifier = { key, name, text, ...params }:
+--     blightSkyfall { weight }      skyfall includes Blight at `weight` x a normal orb's weight
+--     restless      { cd }          enemy countdowns are `cd` lower (minimum 1), at spawn and on every reset
+--     fog           { seconds, combos }  move time `seconds` shorter; boss combo shields need `combos` more
 
 local I = "Interface\\Icons\\"
 
@@ -19,7 +31,8 @@ ns.DungeonOrder = { "elwynn", "westfall", "deadmines" }
 
 -- Medal ids in display order, and their names.
 ns.MedalOrder = { "cleared", "swift", "restricted" }
-ns.MedalNames = { cleared = "Cleared", swift = "Swift", restricted = "Restricted" }
+-- The Heroic medal (Revision 4) is listed after these three by Game.dungeonMedals; it is not in MedalOrder.
+ns.MedalNames = { cleared = "Cleared", swift = "Swift", restricted = "Restricted", heroic = "Heroic" }
 
 ns.Dungeons = {
   elwynn = {
@@ -40,6 +53,13 @@ ns.Dungeons = {
       restricted = { rule = "noFire", text = "No Fire creatures (main or sub attribute, helper included)", gold = 75 },
     },
     art = { background = "elwynn", icon = I .. "INV_Misc_Head_Gnoll_01" },
+    heroic = {
+      modifier = { key = "blightSkyfall", name = "Kobold Candlesmoke", weight = 0.6,
+        text = "Blight orbs fall in with the rest. Match them away before they clog the board." },
+      recommended = 8,
+      hpMult = 4.5, atkMult = 3.5, rewardMult = 1.5, contractGain = 2, bossDrop = 0.5,
+      medal = { gold = 150 },
+    },
     tutorial = {
       -- An obvious first move: drag the Heal orb at row 3, column 1 straight up to the top row.
       -- The column shifts down and lines up Fire, Frost and Holy: three combos at once.
@@ -100,6 +120,13 @@ ns.Dungeons = {
       restricted = { rule = "oneFamily", text = "One family only (helper included)", gold = 150 },
     },
     art = { background = "westfall", icon = I .. "INV_Misc_Gear_01" },
+    heroic = {
+      modifier = { key = "restless", name = "Restless Harvest", cd = 1,
+        text = "Enemy countdowns are 1 lower, to a minimum of 1." },
+      recommended = 12,
+      hpMult = 4, atkMult = 1.35, rewardMult = 1.5, contractGain = 2, bossDrop = 0.5,
+      medal = { gold = 300 },
+    },
   },
   deadmines = {
     name = "The Deadmines", zone = "Westfall", order = 3, recommended = 12,
@@ -121,6 +148,13 @@ ns.Dungeons = {
       restricted = { rule = "noHealers", text = "No healers: no creature whose active heals (helper included)", gold = 250 },
     },
     art = { background = "deadmines", icon = I .. "INV_Misc_Bandana_03" },
+    heroic = {
+      modifier = { key = "fog", name = "Fog of the Foundry", seconds = 1, combos = 1,
+        text = "You get 1 s less to move, and boss shields need 1 more combo." },
+      recommended = 16,
+      hpMult = 2.5, atkMult = 1.9, rewardMult = 1.5, contractGain = 2, bossDrop = 0.5,
+      medal = { gold = 500 },
+    },
   },
 }
 

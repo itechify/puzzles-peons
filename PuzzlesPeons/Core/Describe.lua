@@ -444,6 +444,9 @@ end
 -- the restricted rule text. "" when the dungeon has no such medal.
 function Describe.medalDesc(dungeonKey, id)
   local d = ns.Dungeons[dungeonKey]
+  if id == "heroic" then
+    return (d and type(d.heroic) == "table" and d.heroic.medal) and "Win the Heroic version" or ""
+  end
   local m = d and d.medals and d.medals[id]
   if not m then return "" end
   if id == "cleared" then return "Win the dungeon" end
@@ -460,4 +463,38 @@ function Describe.supply(key)
   local parts = {}
   for _, e in ipairs(sp.effects or {}) do parts[#parts + 1] = effectText(e) end
   return sp.name .. ": " .. table.concat(parts, ". ") .. "."
+end
+
+------------------------------------------------------------------------ heroic dungeons (Revision 4)
+
+-- The heroic modifier ({ key, name, text, ... }) of a run, a rewards table (heroic = true, dungeon = key),
+-- a dungeon definition or a dungeon key. nil for a normal run or a dungeon without a Heroic version.
+local function heroicModifier(x)
+  if type(x) == "string" then x = ns.Dungeons[x] end
+  if type(x) ~= "table" then return nil end
+  if type(x.heroic) == "table" then return x.heroic.modifier end -- a dungeon definition
+  if x.heroic == true then                                        -- a run or a result
+    if type(x.modifier) == "table" then return x.modifier end
+    local d = ns.Dungeons[x.dungeon]
+    return d and type(d.heroic) == "table" and d.heroic.modifier or nil
+  end
+  return nil
+end
+
+-- "Kobold Candlesmoke: Blight orbs fall in with the rest. ..." for a Heroic run, result, dungeon or
+-- dungeon key. "" for a normal run or a dungeon without a Heroic version.
+function Describe.modifier(x)
+  local m = heroicModifier(x)
+  if type(m) ~= "table" or not m.name then return "" end
+  return m.name .. ": " .. (m.text or "")
+end
+
+-- "Enemy HP x4.5 and attack x3.5. XP and gold x1.5." for a dungeon (definition or key), from its heroic
+-- numbers. "" when it has no Heroic version.
+function Describe.heroic(x)
+  local d = type(x) == "string" and ns.Dungeons[x] or x
+  local h = type(d) == "table" and type(d.heroic) == "table" and d.heroic or nil
+  if not h then return "" end
+  return "Enemy HP " .. fmtMult(h.hpMult or 1) .. " and attack " .. fmtMult(h.atkMult or 1) ..
+    ". XP and gold " .. fmtMult(h.rewardMult or 1) .. "."
 end

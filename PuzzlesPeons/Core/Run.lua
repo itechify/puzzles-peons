@@ -63,14 +63,15 @@ function Run.teamTotals(members)
 end
 
 -- One enemy instance. scale multiplies HP and ATK (atkScale, when given, replaces it for ATK).
--- firstClear: bosses drop at 100%.
-function Run.makeEnemy(key, scale, firstClear, atkScale)
+-- firstClear: bosses drop at 100%. bossDrop (optional): a recruiting boss's chance otherwise
+-- (default ns.BOSS_REPEAT_DROP; Heroic runs pass dungeon.heroic.bossDrop).
+function Run.makeEnemy(key, scale, firstClear, atkScale, bossDrop)
   local d = ns.Enemies[key]
   scale = scale or 1
   atkScale = atkScale or scale
   local hp = floor(d.hp * scale + 0.5)
   local dropRate = d.dropRate
-  if d.boss and d.recruit then dropRate = firstClear and 1 or ns.BOSS_REPEAT_DROP end
+  if d.boss and d.recruit then dropRate = firstClear and 1 or (bossDrop or ns.BOSS_REPEAT_DROP) end
   local e = {
     key = key, name = d.name, attr = d.attr, boss = d.boss or nil,
     hp = hp, maxHp = hp, atk = floor(d.atk * atkScale + 0.5), def = d.def or 0, elite = d.elite or nil,
@@ -82,7 +83,15 @@ function Run.makeEnemy(key, scale, firstClear, atkScale)
   return e
 end
 
+-- The dungeon's heroic spec when the run is a Heroic run (Revision 4), else nil.
+function Run.heroicSpec(run)
+  if type(run) ~= "table" or run.heroic ~= true then return nil end
+  local d = ns.Dungeons[run.dungeon]
+  return d and type(d.heroic) == "table" and d.heroic or nil
+end
+
 -- Picks and builds the enemies of the run's current floor. Returns the list (without intents).
+-- A Heroic run multiplies every enemy's HP and ATK (bosses included) by the heroic hpMult/atkMult.
 function Run.floorEnemies(run, rng, firstClear)
   local dungeon = ns.Dungeons[run.dungeon]
   local spec = dungeon.floors[run.floor]
@@ -120,8 +129,12 @@ function Run.floorEnemies(run, rng, firstClear)
       scales[#scales + 1] = spec.scale or 1
     end
   end
+  local h = Run.heroicSpec(run)
+  local hpMult, atkMult = h and h.hpMult or 1, h and h.atkMult or 1
   local out = {}
-  for k, key in ipairs(keys) do out[k] = Run.makeEnemy(key, scales[k], firstClear) end
+  for k, key in ipairs(keys) do
+    out[k] = Run.makeEnemy(key, scales[k] * hpMult, firstClear, scales[k] * atkMult, h and h.bossDrop or nil)
+  end
   return out
 end
 
@@ -135,8 +148,9 @@ function Run.spawnFloor(run, rng, events, firstClear)
   for _, e in ipairs(run.enemies) do
     Combat.setNextIntent(run, e, rng)
     local d = ns.Enemies[e.key]
-    if e.firstCd then e.cd = e.firstCd; e.firstCd = nil
-    elseif d.firstCd then e.cd = d.firstCd end
+    -- setNextIntent already applied Combat.countdown (Heroic "restless"); a first countdown replaces it.
+    if e.firstCd then e.cd = Combat.countdown(run, e.firstCd); e.firstCd = nil
+    elseif d.firstCd then e.cd = Combat.countdown(run, d.firstCd) end
   end
   if run.floor == 1 and run.tutorial and ns.Dungeons[run.dungeon].tutorial then
     Run.calibrateTutorial(run, rng.state)
@@ -193,6 +207,7 @@ function Run.calibrateTutorial(run, rngState)
 end
 
 -- A new run (state only; Game.startRun handles ids, the profile and events).
+-- opts: { id, tutorial, firstClear, heroic } (heroic: the dungeon's Heroic version, Revision 4).
 function Run.new(profile, dungeonKey, seed, opts)
   opts = opts or {}
   local dungeon = ns.Dungeons[dungeonKey]
@@ -209,6 +224,10 @@ function Run.new(profile, dungeonKey, seed, opts)
     pity = ns.Profile.pityCopy(profile), misses = {},
     firstClear = opts.firstClear or nil,
   }
+  if opts.heroic and type(dungeon.heroic) == "table" then
+    run.heroic = true
+    run.modifier = Util.deepCopy(dungeon.heroic.modifier or {})
+  end
   local rng = ns.RNG.new(run.rng)
   if run.tutorial and dungeon.tutorial then
     run.board = ns.Board.fromRows(dungeon.tutorial.board)
@@ -272,6 +291,16 @@ function Run.validate(run)
     if type(e.status) ~= "table" then e.status = {} end
   end
   if living == 0 then return false, "enemies" end
+  -- Heroic (Revision 4): only `true` counts; the modifier is re-copied from content when it was lost.
+  if run.heroic ~= nil and run.heroic ~= true then run.heroic = nil end
+  if run.heroic then
+    if type(d.heroic) ~= "table" then return false, "heroic" end
+    if type(run.modifier) ~= "table" or type(run.modifier.key) ~= "string" then
+      run.modifier = Util.deepCopy(d.heroic.modifier or {})
+    end
+  else
+    run.modifier = nil
+  end
   if type(run.status) ~= "table" then run.status = {} end
   if type(run.status.buffs) ~= "table" then run.status.buffs = {} end
   if type(run.earned) ~= "table" then run.earned = {} end

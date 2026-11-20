@@ -100,7 +100,8 @@ Turn order inside `submitMove`: `board`, `comboTotal`, `attack`/`enemyDefeated` 
 `enemyAction` + `intent`, then `intent` for enemies refreshed without acting, `statusTick{what="shield"}` (end of
 turn), and finally `defeat`, or `floorClear` + (`floorStart` + preemptives | `victory` + `levelUp`/`recruit`).
 
-- `{type="runStart", runId=, dungeon=, board=<serialized>, hp=, maxHp=, tutorial=true|nil}`: first event of `startRun`.
+- `{type="runStart", runId=, dungeon=, board=<serialized>, hp=, maxHp=, tutorial=true|nil, heroic=true|nil, modifier=<copy>|nil}`:
+  first event of `startRun` (`heroic`/`modifier`: Revision 4, a Heroic run).
 - `{type="board", before=<serialized board after the path>, steps=<Board.resolve steps>, after=<serialized final board>, swaps=n}`: the board view animates the matches.
   Each combo in `steps[k].combos[j]` has `.n` = its running combo number (1-based across cascades).
 - `{type="comboTotal", combos=n, mult=x}`
@@ -127,7 +128,7 @@ turn), and finally `defeat`, or `floorClear` + (`floorStart` + preemptives | `vi
   `{kind="buff", attr=|family=, atkMult=, turns=}`, `{kind="moveTime", seconds=, turns=}`,
   `{kind="gravity", pct=, targets={ {enemy, amount, hp, killed} }}`, `{kind="strike", attr=, targets={<attack target>}}`,
   `{kind="reroll", board=<serialized>}`. `enemyDefeated` (and possibly `floorClear`...) events follow it.
-- `{type="floorClear", floor=n, floors=n, xp=runXpSoFar, gold=runGoldSoFar}` · `{type="floorStart", floor=n, floors=n, enemies=<copy>}`
+- `{type="floorClear", floor=n, floors=n, xp=runXpSoFar, gold=runGoldSoFar}` (a Heroic run: the totals already ×`rewardMult`, floored) · `{type="floorStart", floor=n, floors=n, enemies=<copy>}`
 - `{type="victory", result="victory", rewards=...}` · `{type="defeat", result="defeat"|"abandoned", rewards=...}`. `rewards` (also stored as
   `db.lastResult`) = `{result, runId, dungeon, floor, floors, turns, hp, maxHp, xp, gold, firstClear, levelUps={ {uid,key,from,level} },
   recruits={ {uid,key,duplicate,skill,gold?} }, items={keys}, unlocked=dungeonKey|nil, lostDrops={keys}|nil, corrupt=true|nil}`.
@@ -362,3 +363,48 @@ Everything below only adds optional fields and reason codes; nothing above is re
   `profile.medals[key].heroic`, and `rewards.heroic = true`.
 - `Describe.modifier(run or dungeon)` gives a one-line explanation. Heroic runs show the modifier in the battle header and once as a hint
   (`profile.tutorial["heroic_" .. key]`).
+
+### Revision 4 as implemented (core details; the lines above are unchanged)
+Everything below only adds optional fields and reason codes; nothing above is renamed.
+- **Data** (`Content/Dungeons.lua`, every dungeon): `heroic = { modifier, recommended, hpMult, atkMult, rewardMult = 1.5,
+  contractGain = 2, bossDrop = 0.5, medal = { gold } }`. Modifier params: `blightSkyfall { weight = 0.6 }`, `restless { cd = 1 }`,
+  `fog { seconds = 1, combos = 1 }`. `recommended` = the Heroic's team level (Elwynn 8, Westfall 12, Deadmines 16).
+  **Balance deviation:** at the DESIGN level bands, ×1.6 HP / ×1.35 ATK lose almost no runs and last 6-12 moves, so
+  `hpMult`/`atkMult` are per dungeon: Elwynn 4.5 / 3.5, Westfall 4 / 1.35, Deadmines 2.5 / 1.9
+  (`bash scripts/lua.sh tools/sim/sim.lua 100 160 heroic`). UI text should come from `Describe.heroic`, never a literal.
+  `ns.MedalNames.heroic = "Heroic"`; `ns.MedalOrder` stays the three normal medals.
+- **Run**: `run.heroic = true` and `run.modifier` = a deep copy of the dungeon's modifier (params included) on a Heroic run; both
+  nil otherwise. `Run.heroicSpec(run)` → the dungeon's `heroic` table or nil. `Run.validate` drops a non-`true` flag and the
+  modifier with it, re-copies a lost modifier, and rejects (`"heroic"`, the run is abandoned safely) a Heroic run of a dungeon
+  without one. Heroic runs never have a tutorial floor and are never a first clear (`run.firstClear` nil).
+- **Stats**: every enemy (pool picks, elites, adds and the boss) spawns with HP ×`hpMult` and ATK ×`atkMult` on top of the floor's
+  `scale` (`Run.makeEnemy(key, scale × hpMult, firstClear, scale × atkMult, bossDrop)`), so `floorStart` copies and every intent
+  show the scaled numbers. A recruiting boss drops at `bossDrop` (pity still adds).
+- **Modifiers** (`Core/Combat.lua`; each reads `Combat.modifier(run)`, nil-safe for hand-built runs and `moveTime(nil)`):
+  - `Combat.skyfallWeights(run)` → nil, or the default weights plus `blight = weight`. `submitMove` passes it to
+    `Board.resolve(..., { weights })`; nil keeps a normal run's RNG stream identical. Floor boards and rerolls stay clean.
+  - `Combat.countdown(run, cd)` → `max(1, cd − modifier.cd)` under `restless`, else `cd`. Applied in `Combat.setNextIntent` (every
+    reset) and to a spawn's `firstCd` in `Run.spawnFloor`, once each. Delays from actives and supplies add on top.
+  - `fog`: `Combat.moveTime` subtracts `seconds` before the `MIN_MOVE_TIME` clamp; `Combat.makeIntent` adds `combos` to a
+    **boss's** `comboShield` intent (preemptive, pattern and threshold alike), and the status copies the intent: Rhahk'Zor's
+    Ogre Wall 4, VanCleef's Cloak of Shadows 5. Non-boss shields (the Westfall elite's Smoke Bomb) are unchanged.
+- **`Game.heroicUnlocked(db, key)`** → true when the dungeon has `heroic` and `profile.medals[key].cleared == true` (clears alone do
+  not count). **`Game.startRun(db, key, seed, opts)`**: `opts.heroic == true` → refused with `"heroicLocked"` (also for a dungeon
+  without a Heroic version) after `"runInProgress"`, `"unknownDungeon"` and `"locked"`, before `"noTeam"`; a refusal spends no run
+  id and leaves the bag alone. `opts` nil or `heroic = false` is a normal run.
+- **Rewards** (`finishRun`, inside the claimed guard): the run's final `xp`/`gold` (victory, defeat share or abandon) ×`rewardMult`,
+  floored, once; camp XP follows from `xp`; medal and duplicate gold are not scaled. `rewards.heroic = true` (nil on normal runs),
+  `rewards.firstClear = false`, no trophy. A Heroic victory increments `profile.dungeons[key].heroicClears` and lowers `heroicBest`
+  (turns) and never touches `clears`/`best` (first clear and the contract unlock read those). Normal medals are judged as on any
+  victory (a Heroic win can earn Swift or Restricted), and the Heroic medal is added once: `{ id = "heroic", name = "Heroic", gold,
+  dungeon, heroic = true }` with its gold. Contract gain = `contractGain` (2) + new medals.
+- **Medals**: `Game.dungeonMedals` appends `{ id = "heroic", name, desc = "Win the Heroic version", gold, earned, heroic = true,
+  unlocked = Game.heroicUnlocked(...) }`. `rewards.medalsMissed` lists the Heroic medal (`{id, name, desc, met = false}`) only for a
+  Heroic run. `Game.nextGoal` skips the Heroic medal (its order and texts are unchanged).
+- **Describe**: `Describe.modifier(x)` → `"<name>: <text>"` for a Heroic run, a Heroic result (`heroic = true, dungeon`), a dungeon
+  definition or key; `""` for a normal run or a dungeon without Heroic. `Describe.heroic(dungeon or key)` → `"Enemy HP x4.5 and attack
+  x3.5. XP and gold x1.5."`. `Describe.medalDesc(key, "heroic")` → `"Win the Heroic version"`.
+- **Save v5** (`Save.MIGRATIONS[5]`): the profile gains only optional fields, written by the first Heroic win
+  (`dungeons[key].heroicClears`/`heroicBest`, `medals[key].heroic`; read them as `tonumber(x) or 0` / nil). A v4 run in progress
+  stays normal (stray `heroic`/`modifier` are dropped) and finishes with ×1 rewards. `Profile.repair` normalizes `heroicClears` and
+  `heroicBest` when present. `profile.tutorial["heroic_" .. key]` is UI-owned and not defaulted (nil = not shown yet).

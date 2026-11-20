@@ -297,7 +297,10 @@ T.test("medals: each is awarded once, only when earned, and pays its gold", func
   T.eq(db2.profile.medals, {})
   -- the card view
   local list = Game.dungeonMedals(db, "elwynn")
-  T.eq(#list, 3)
+  T.eq(#list, 4, "three medals plus Heroic (Revision 4)")
+  T.eq(list[4].id, "heroic")
+  T.eq(list[4].earned, false)
+  table.remove(list, 4)
   T.eq(list[2].id, "swift")
   T.eq(list[2].desc, "Win in " .. ns.Util.fmtInt(swiftN("elwynn")) .. " turns or fewer")
   T.eq(list[3].desc, defs.restricted.text)

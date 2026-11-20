@@ -328,7 +328,7 @@ T.test("v3 -> v4: a v3 save mid-Deadmines (Rhahk'Zor spawned) keeps its run, gai
 
   local m = Game.init(Util.deepCopy(saved))
   T.eq(m.version, Save.CURRENT)
-  T.eq(Save.CURRENT, 4)
+  T.ok(Save.CURRENT >= 4)
   T.eq(m.profile.bag, {})
   T.eq(m.profile.loadout, {})
   T.eq(m.profile.gold, 321)

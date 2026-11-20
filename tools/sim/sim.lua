@@ -8,7 +8,10 @@
 --   samples  random drag paths tried per turn (default 160)
 --   filter   only configurations whose label contains this text (e.g. "westfall"), or "medals":
 --            the Swift medal table (turn percentiles of every squad at each dungeon's recommended
---            level, pooled; Revision 2 picks Swift N at about the pooled 25th percentile)
+--            level, pooled; Revision 2 picks Swift N at about the pooled 25th percentile), or any
+--            filter containing "heroic" (Revision 4): the Heroic configurations, each squad with its
+--            helper at two levels per dungeon, with the starter leader and with its evolved form
+--            ("murloc*"), e.g. "heroic", "westfall heroic", "*+helper deadmines heroic L18"
 -- Columns: win%, mean turns of a win, p25/p50 turns of wins, mean turns per normal floor,
 -- mini-boss and boss floor, mean HP left on a win, and the floors where losses happened.
 -- Same seeds every invocation, so tables are comparable between tuning passes.
@@ -17,6 +20,13 @@ if root == "" then root = "." end
 local loadCore = assert(loadfile(root .. "/tests/loader.lua"))(root)
 local ns = loadCore()
 local Board, RNG, Combat, Game, Util = ns.Board, ns.RNG, ns.Combat, ns.Game, ns.Util
+
+-- Tuning knob (Revision 4): HEROIC_MULT="elwynn=4/3.5,westfall=3/2" overrides those dungeons' heroic
+-- hpMult/atkMult for this process only (content is not touched).
+for d, hp, atk in (os.getenv("HEROIC_MULT") or ""):gmatch("(%a+)=([%d%.]+)/([%d%.]+)") do
+  local h = ns.Dungeons[d] and ns.Dungeons[d].heroic
+  if h then h.hpMult, h.atkMult = tonumber(hp), tonumber(atk) end
+end
 
 local RUNS = tonumber(arg and arg[1]) or 40
 local SAMPLES = tonumber(arg and arg[2]) or 160
@@ -170,10 +180,14 @@ end
 
 ------------------------------------------------------------------------ runner
 
-local function setupDb(starter, level, dungeonKey, helper, roster)
+local function setupDb(starter, level, dungeonKey, helper, roster, evolve, heroic)
   local db = Game.init(nil)
   Game.chooseStarter(db, starter)
   db.profile.tutorial.drag = true
+  if evolve then
+    local lead = db.profile.collection[db.profile.teams[1][1]]
+    lead.key = ns.Creatures[lead.key].evolvesTo or lead.key
+  end
   if roster then
     local p = db.profile
     p.collection, p.teams[1], p.nextUid = {}, {}, 1
@@ -188,6 +202,10 @@ local function setupDb(starter, level, dungeonKey, helper, roster)
   for _, k in ipairs(ns.DungeonOrder) do
     db.profile.dungeons[k] = db.profile.dungeons[k] or { clears = 0 }
     db.profile.dungeons[k].unlocked = true
+    if heroic then -- Heroic needs the Cleared medal (and has cleared the dungeon before)
+      db.profile.dungeons[k].clears = math.max(1, db.profile.dungeons[k].clears or 0)
+      db.profile.medals[k] = { cleared = true }
+    end
   end
   return db
 end
@@ -208,7 +226,29 @@ local ROSTERS = {
 
 local CONFIGS = {}
 local MEDALS = FILTER == "medals"
-if MEDALS then
+local HEROIC = FILTER ~= nil and FILTER:find("heroic", 1, true) ~= nil
+-- Heroic (Revision 4): two levels per dungeon inside the DESIGN band (Elwynn 8-10, Westfall 12-14,
+-- Deadmines 16-18), every squad with a helper it could own by then (the Deadmines helpers: Water
+-- Elemental for Murlocs, Kobold Miner otherwise), with the starter leader and, from the evolve level
+-- on, its evolved form ("*").
+local HEROIC_LEVELS = { elwynn = { 8, 10 }, westfall = { 12, 14 }, deadmines = { 16, 18 } }
+if HEROIC then
+  for _, d in ipairs(ns.DungeonOrder) do
+    for _, level in ipairs(HEROIC_LEVELS[d]) do
+      for _, starter in ipairs({ "murloc", "kobold", "peon" }) do
+        -- an evolved leader only where it could be evolved (Progression.evolveLevel, 12)
+        local lead = ns.Starters[starter].leader
+        local canEvolve = level >= ns.Progression.evolveLevel(lead)
+        for _, evolve in ipairs({ false, true }) do
+          if canEvolve or not evolve then
+            CONFIGS[#CONFIGS + 1] = { starter = starter, dungeon = d, level = level, heroic = true,
+              helper = HELPERS.deadmines[starter], evolve = evolve or nil }
+          end
+        end
+      end
+    end
+  end
+elseif MEDALS then
   -- Each dungeon at its recommended level: every squad alone and with its helper (Elwynn: alone).
   for _, d in ipairs(ns.DungeonOrder) do
     local level = ns.Dungeons[d].recommended
@@ -255,7 +295,8 @@ print(string.format("runs=%d samples=%d", RUNS, SAMPLES))
 print(pad("config", 31) .. pad("win%", 7) .. pad("turns", 7) .. pad("p25", 6) .. pad("p50", 6) .. pad("floor", 7)
   .. pad("mini", 7) .. pad("boss", 7) .. pad("hpLeft", 8) .. pad("diedOn", 10))
 for _, cfg in ipairs(CONFIGS) do
-  local label = (cfg.name or cfg.starter) .. (cfg.helper and "+helper" or "") .. " " .. cfg.dungeon .. " L" .. cfg.level
+  local label = (cfg.name or cfg.starter) .. (cfg.evolve and "*" or "") .. (cfg.helper and "+helper" or "") .. " "
+    .. cfg.dungeon .. (cfg.heroic and " heroic" or "") .. " L" .. cfg.level
   if not FILTER or label:find(FILTER, 1, true) then
     local wins, turnSum, normalTurns, normalN, bossTurns, bossN, hpSum = 0, 0, 0, 0, 0, 0, 0
     local miniTurns, miniN = 0, 0
@@ -267,8 +308,8 @@ for _, cfg in ipairs(CONFIGS) do
     for f, spec in ipairs(ns.Dungeons[cfg.dungeon].floors) do if spec.boss or spec.elite then bossFloors[f] = true end end
     for k = 1, RUNS do
       local seed = 1000 + k * 7919
-      local db = setupDb(cfg.starter, cfg.level, cfg.dungeon, cfg.helper, cfg.roster)
-      Game.startRun(db, cfg.dungeon, seed)
+      local db = setupDb(cfg.starter, cfg.level, cfg.dungeon, cfg.helper, cfg.roster, cfg.evolve, cfg.heroic)
+      assert(Game.startRun(db, cfg.dungeon, seed, cfg.heroic and { heroic = true } or nil))
       local bot = RNG.new(seed * 7 + 3)
       local turns, floorStart, guard = 0, 0, 0
       local lastHpFrac = 0

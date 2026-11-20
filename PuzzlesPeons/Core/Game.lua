@@ -14,6 +14,14 @@ local fmtInt = ns.Util.fmtInt
 local function newRng(run) return ns.RNG.new(run.rng) end
 local function saveRng(run, rng) run.rng = rng.state end
 
+-- XP and gold multiplier of a run (Revision 4: Heroic rewardMult, else 1). Applied once, to the run's
+-- final XP and gold in finishRun (camp XP follows; medal and duplicate gold are not scaled).
+local function rewardMult(run)
+  local h = ns.Run.heroicSpec(run)
+  return h and tonumber(h.rewardMult) or 1
+end
+Game._rewardMult = rewardMult
+
 local function isFirstClear(profile, dungeonKey)
   local d = profile.dungeons[dungeonKey]
   return not d or (d.clears or 0) == 0
@@ -179,6 +187,12 @@ local function medalsMissed(p, run, result)
       out[#out + 1] = m
     end
   end
+  -- A Heroic run (Revision 4) also lists the Heroic medal while the profile lacks it.
+  local h = ns.Run.heroicSpec(run)
+  if h and type(h.medal) == "table" and not have.heroic then
+    out[#out + 1] = { id = "heroic", name = ns.MedalNames and ns.MedalNames.heroic or "heroic",
+      desc = ns.Describe.medalDesc(run.dungeon, "heroic"), met = false }
+  end
   return out
 end
 
@@ -207,7 +221,8 @@ local function finishRun(db, result, events, opts)
   local floorXp = tonumber(earned.xp) or 0
   local floorGold = tonumber(earned.gold) or 0
   local victory = result == "victory"
-  local firstClear = victory and isFirstClear(p, run.dungeon)
+  local heroic = ns.Run.heroicSpec(run) -- Revision 4: the dungeon's heroic spec on a Heroic run, else nil
+  local firstClear = victory and (not heroic) and isFirstClear(p, run.dungeon)
 
   local xp, gold
   if victory then
@@ -217,12 +232,15 @@ local function finishRun(db, result, events, opts)
     xp = math.floor(floorXp * ns.Progression.DEFEAT_SHARE)
     gold = math.floor(floorGold * ns.Progression.DEFEAT_SHARE)
   end
+  local mult = rewardMult(run)
+  if mult ~= 1 then xp, gold = math.floor(xp * mult), math.floor(gold * mult) end
 
   local rewards = {
     result = result, runId = id, dungeon = run.dungeon, floor = run.floor, floors = run.floors,
     turns = run.turn, xp = xp, gold = gold, firstClear = firstClear or false,
     hp = tonumber(run.hp), maxHp = tonumber(run.maxHp),
     levelUps = {}, recruits = {}, items = {}, unlocked = nil, corrupt = opts.corrupt or nil,
+    heroic = heroic and true or nil,
   }
   -- Recap: why the run ended. mvp = { slot, key, damage }; lastHit = the enemy action that landed last.
   local st = type(run.stats) == "table" and run.stats or {}
@@ -324,8 +342,14 @@ local function finishRun(db, result, events, opts)
     end
     local prog = p.dungeons[run.dungeon] or { unlocked = true, clears = 0 }
     p.dungeons[run.dungeon] = prog
-    prog.clears = (prog.clears or 0) + 1
-    if not prog.best or (run.turn or 0) < prog.best then prog.best = run.turn end
+    if heroic then
+      -- Heroic clears count separately (Revision 4); clears/best (first clear, contracts) are untouched.
+      prog.heroicClears = (tonumber(prog.heroicClears) or 0) + 1
+      if not prog.heroicBest or (run.turn or 0) < prog.heroicBest then prog.heroicBest = run.turn end
+    else
+      prog.clears = (prog.clears or 0) + 1
+      if not prog.best or (run.turn or 0) < prog.best then prog.best = run.turn end
+    end
     if dungeon and dungeon.unlock then
       local nxt = p.dungeons[dungeon.unlock] or { clears = 0 }
       if not nxt.unlocked then
@@ -346,13 +370,21 @@ local function finishRun(db, result, events, opts)
           dungeon = run.dungeon })
       end
     end
+    -- The Heroic medal (Revision 4): won once, on any Heroic victory.
+    if heroic and type(heroic.medal) == "table" and not have.heroic then
+      have.heroic = true
+      local g = math.floor(tonumber(heroic.medal.gold) or 0)
+      p.gold = p.gold + g
+      table.insert(rewards.medals, { id = "heroic", name = ns.MedalNames and ns.MedalNames.heroic or "heroic", gold = g,
+        dungeon = run.dungeon, heroic = true })
+    end
     if next(have) ~= nil then p.medals[run.dungeon] = have end
-    -- Contract (Revision 2): +1 for the victory and +1 per new medal. On completion the creature
+    -- Contract (Revision 2): +1 for the victory (Heroic: heroic.contractGain) and +1 per new medal. On completion the creature
     -- joins through the normal recruit path (a duplicate gives a skill level or gold), and the
     -- contract is cleared so the player picks the next one. Progress past `need` is dropped.
     local c = p.contract
     if type(c) == "table" and ns.Progression.contractable(c.key) then
-      local gained = 1 + #rewards.medals
+      local gained = (heroic and math.floor(tonumber(heroic.contractGain) or 1) or 1) + #rewards.medals
       c.progress = math.min(c.need, c.progress + gained)
       local info = { key = c.key, progress = c.progress, need = c.need, gained = gained, completed = false }
       if c.progress >= c.need then
@@ -386,8 +418,10 @@ local function advanceIfCleared(db, rng, events)
   run.earned.xp = run.earned.xp + (rw.floorXp or 0)
   run.earned.gold = run.earned.gold + (rw.floorGold or 0)
   run.earned.floors = (run.earned.floors or 0) + 1
+  -- xp/gold: the running totals so far, with the Heroic multiplier (what a victory would pay for them).
+  local mult = rewardMult(run)
   events[#events + 1] = { type = "floorClear", floor = run.floor, floors = run.floors,
-    xp = run.earned.xp, gold = run.earned.gold }
+    xp = math.floor(run.earned.xp * mult), gold = math.floor(run.earned.gold * mult) }
   if run.floor >= run.floors then
     saveRng(run, rng)
     finishRun(db, "victory", events)
@@ -449,14 +483,27 @@ function Game.chooseStarter(db, starterKey)
   return events
 end
 
+-- Whether the Heroic version of a dungeon is open (Revision 4): the dungeon has one and the profile
+-- holds its Cleared medal.
+function Game.heroicUnlocked(db, dungeonKey)
+  local d = ns.Dungeons[dungeonKey]
+  if not (d and type(d.heroic) == "table") then return false end
+  local have = db.profile.medals and db.profile.medals[dungeonKey]
+  return type(have) == "table" and have.cleared == true
+end
+
 -- Starts a run. seed is optional (the UI passes time(); the default is derived from the run id).
+-- opts (optional): { heroic = true } starts the Heroic version (Revision 4).
 -- Returns run, events  or  nil, reason.
-function Game.startRun(db, dungeonKey, seed)
+function Game.startRun(db, dungeonKey, seed, opts)
   local p = db.profile
+  opts = type(opts) == "table" and opts or {}
+  local heroic = opts.heroic == true
   if db.run then return nil, "runInProgress" end
   local dungeon = ns.Dungeons[dungeonKey]
   if not dungeon then return nil, "unknownDungeon" end
   if not ns.Profile.isUnlocked(p, dungeonKey) then return nil, "locked" end
+  if heroic and not Game.heroicUnlocked(db, dungeonKey) then return nil, "heroicLocked" end
   if #ns.Profile.teamUids(p) == 0 then return nil, "noTeam" end
   -- Never reuse a claimed id (a repaired profile may have lost nextRunId).
   local id = "r" .. fmtInt(p.nextRunId)
@@ -466,9 +513,10 @@ function Game.startRun(db, dungeonKey, seed)
   end
   p.nextRunId = p.nextRunId + 1
   seed = seed or ns.RNG.seedFrom(dungeonKey, id, fmtInt(p.nextUid))
-  local tutorial = (not p.tutorial.drag) and dungeon.tutorial ~= nil
-  local run = ns.Run.new(p, dungeonKey, seed, { id = id, tutorial = tutorial,
-    firstClear = isFirstClear(p, dungeonKey) })
+  local tutorial = (not heroic) and (not p.tutorial.drag) and dungeon.tutorial ~= nil
+  -- A Heroic run is never a first clear (no 100% boss drop, no first-clear bonus or trophy).
+  local run = ns.Run.new(p, dungeonKey, seed, { id = id, tutorial = tutorial, heroic = heroic,
+    firstClear = (not heroic) and isFirstClear(p, dungeonKey) or nil })
   -- Supplies (Revision 3): the loadout, as far as the bag holds it, leaves the bag for the run.
   run.supplies = {}
   if type(p.bag) ~= "table" then p.bag = {} end
@@ -486,7 +534,8 @@ function Game.startRun(db, dungeonKey, seed)
   ns.Run.spawnFloor(run, rng, events, run.firstClear)
   saveRng(run, rng)
   table.insert(events, 1, { type = "runStart", runId = id, dungeon = dungeonKey,
-    board = ns.Board.serialize(run.board), hp = run.hp, maxHp = run.maxHp, tutorial = run.tutorial and true or nil })
+    board = ns.Board.serialize(run.board), hp = run.hp, maxHp = run.maxHp, tutorial = run.tutorial and true or nil,
+    heroic = run.heroic, modifier = run.modifier and Util.deepCopy(run.modifier) or nil })
   return run, events
 end
 
@@ -566,7 +615,7 @@ function Game.submitMove(db, path)
   local rng = newRng(run)
   Board.applyPath(run.board, path)
   local before = Board.serialize(run.board)
-  local res = Board.resolve(run.board, rng)
+  local res = Board.resolve(run.board, rng, { weights = Combat.skyfallWeights(run) })
   local n = 0
   for _, step in ipairs(res.steps) do
     for _, c in ipairs(step.combos) do n = n + 1; c.n = n end
@@ -790,6 +839,13 @@ function Game.dungeonMedals(db, dungeonKey)
         gold = m.gold or 0, earned = have[mid] == true }
     end
   end
+  -- Revision 4: the Heroic medal last, when the dungeon has a Heroic version. unlocked = Heroic is open.
+  local h = d.heroic
+  if type(h) == "table" and type(h.medal) == "table" then
+    out[#out + 1] = { id = "heroic", name = ns.MedalNames.heroic or "Heroic",
+      desc = ns.Describe.medalDesc(dungeonKey, "heroic"), gold = h.medal.gold or 0, earned = have.heroic == true,
+      heroic = true, unlocked = Game.heroicUnlocked(db, dungeonKey) }
+  end
   return out
 end
 
@@ -900,7 +956,7 @@ function Game.nextGoal(db)
   for _, key in ipairs(ns.DungeonOrder) do
     if ns.Profile.isUnlocked(p, key) then
       for _, m in ipairs(Game.dungeonMedals(db, key)) do
-        if not m.earned then
+        if not m.earned and m.id ~= "heroic" then -- Heroic medals are not a "Next:" goal (Revision 4)
           return { kind = "medal", target = key, medal = m.id,
             text = ns.Dungeons[key].name .. " medal " .. m.name .. ": " .. m.desc .. "." }
         end

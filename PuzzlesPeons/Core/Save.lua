@@ -6,7 +6,7 @@ local ADDON, ns = ...
 local Save = {}
 ns.Save = Save
 
-Save.CURRENT = 4
+Save.CURRENT = 5
 
 Save.DEFAULT_SETTINGS = {
   sound = true,
@@ -104,6 +104,15 @@ Save.MIGRATIONS = {
       if type(p.loadout) ~= "table" then p.loadout = {} end
     end
     if type(db.run) == "table" and type(db.run.supplies) ~= "table" then db.run.supplies = {} end
+  end,
+
+  [5] = function(db)
+    -- v4 -> v5 (Revision 4): Heroic dungeons. The profile only gains optional fields, written by the
+    -- first Heroic win: profile.dungeons[key].heroicClears / heroicBest and profile.medals[key].heroic
+    -- (absent = 0 / none). Nothing is granted here: a profile with a Cleared medal simply finds Heroic
+    -- open. A run in progress was started by a build without Heroic, so it stays a normal run (stray
+    -- heroic fields are dropped) and finishes with normal rewards.
+    if type(db.run) == "table" then db.run.heroic, db.run.modifier = nil, nil end
   end,
 }
 

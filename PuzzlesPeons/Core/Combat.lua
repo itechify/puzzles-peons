@@ -17,6 +17,40 @@ Combat.MIN_MOVE_TIME = 2
 Combat.MOVE_TIMES = { relaxed = 8, standard = 6, brisk = 4.5 }
 Combat.ATTRS = { fire = true, frost = true, nature = true, holy = true, shadow = true }
 
+------------------------------------------------------------------------ heroic modifiers (Revision 4)
+
+-- The run's heroic modifier ({ key, name, text, ...params }, copied from the dungeon at run start) or nil.
+-- Tolerates nil and hand-built runs.
+function Combat.modifier(run)
+  if type(run) == "table" and run.heroic == true and type(run.modifier) == "table" then return run.modifier end
+  return nil
+end
+
+-- Whether the run has the modifier `key`; also returns the modifier.
+function Combat.hasModifier(run, key)
+  local m = Combat.modifier(run)
+  if m and m.key == key then return true, m end
+  return false, nil
+end
+
+-- Skyfall weights for Board.resolve: nil (the Board defaults, so the RNG stream of a normal run is
+-- unchanged) unless the run has "blightSkyfall", which adds Blight at `weight` x a normal orb.
+function Combat.skyfallWeights(run)
+  local on, m = Combat.hasModifier(run, "blightSkyfall")
+  if not on then return nil end
+  local w = {}
+  for k, v in pairs(ns.Board.DEFAULT_WEIGHTS) do w[k] = v end
+  w.blight = tonumber(m.weight) or 0.6
+  return w
+end
+
+-- An enemy countdown as set at spawn or on reset: "restless" makes it `cd` lower, minimum 1.
+function Combat.countdown(run, cd)
+  local on, m = Combat.hasModifier(run, "restless")
+  if on and type(cd) == "number" then return math.max(1, cd - (tonumber(m.cd) or 1)) end
+  return cd
+end
+
 ------------------------------------------------------------------------ formulas
 
 function Combat.summarize(combos)
@@ -353,6 +387,9 @@ function Combat.makeIntent(run, e, rng)
     intent.attr, intent.turns = spec.attr, spec.turns
   elseif a == "comboShield" then
     intent.combos, intent.turns = spec.combos, spec.turns
+    -- Heroic "fog" (Revision 4): a boss's combo shield asks for more combos. The status copies the intent.
+    local fog, m = Combat.hasModifier(run, "fog")
+    if fog and e.boss then intent.combos = intent.combos + (tonumber(m.combos) or 1) end
   elseif a == "haste" then
     intent.seconds, intent.turns = spec.seconds, spec.turns
   elseif a == "heal" then
@@ -366,7 +403,7 @@ end
 function Combat.setNextIntent(run, e, rng)
   local intent, spec = Combat.makeIntent(run, e, rng)
   e.intent = intent
-  e.cd = spec.cd or e.cdMax
+  e.cd = Combat.countdown(run, spec.cd or e.cdMax)
   return intent
 end
 
@@ -508,6 +545,8 @@ function Combat.moveTime(run, settingKey)
     local st = run.status or {}
     if st.moveBonus then t = t + st.moveBonus.seconds end
     if st.haste then t = t - st.haste.seconds end
+    local fog, m = Combat.hasModifier(run, "fog")
+    if fog then t = t - (tonumber(m.seconds) or 1) end
   end
   if t < Combat.MIN_MOVE_TIME then t = Combat.MIN_MOVE_TIME end
   return t
