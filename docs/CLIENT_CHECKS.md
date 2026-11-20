@@ -40,3 +40,18 @@ brand-new addon folder may not be picked up by `/reload`, and type `/pp`.
 - [ ] A plain Frame does not get mouse input from OnMouseDown or OnEnter scripts without `EnableMouse(true)`.
 - [ ] Animation groups pause while their owner is hidden, and an Alpha animation replaces the region's alpha.
 - [ ] A frame's OnShow and OnHide fire before its children's.
+
+## From the WoW-fit critique (2026-11-19)
+- [ ] `/pp` is not already registered by another installed addon; `/peons` works regardless.
+- [ ] Esc with the left button still held after >=1 swap: window hides and, after `/pp`, the turn counter is +1. Before any
+      swap: turn and board unchanged.
+- [ ] Combat hide while a tooltip from the window is showing: no `ADDON_ACTION_BLOCKED`, and no "Interface action failed
+      because of an AddOn" when opening Blizzard panels later in the session.
+- [ ] Settings > AddOns > Puzzles & Peons renders, and its "Open" button raises the window above `SettingsPanel` (both HIGH
+      strata and toplevel).
+- [ ] Battle screen open, tutorial finished, no input: C_AddOnProfiler shows ~0 CPU (emulator: 0 OnUpdate frames).
+- [ ] Mouse wheel over the board zooms the camera (finding 7).
+- [ ] `collectgarbage("count")` before and after 10 runs and 20 Menu/Continue switches (PlayerModel uses
+      `SetKeepModelOnHide(true)`); the emulator cannot measure it.
+- [ ] After moving the window and `/reload`, the position comes from `db.window` only; deleting `db.window` recentres it.
+- [ ] With EllesmereUI (installed) enabled: window renders unskinned, tooltips and Esc still work, no errors.
