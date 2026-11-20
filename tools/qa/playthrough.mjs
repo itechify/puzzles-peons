@@ -17,7 +17,7 @@ const RUNS = Number(args[2] || 2);
 const UI_SCALE = Number(flags.scale || 0.64);
 const ANIM = flags.anim || 'full';
 
-const addon = loadAddonDir(path.join(REPO_ROOT, 'PuzzlesPeons'));
+const addon = loadAddonDir(process.env.PP_ADDON_DIR || path.join(REPO_ROOT, 'PuzzlesPeons'));
 addon.toc += '\n_Probe.lua\n';
 addon.files['_Probe.lua'] = `local ADDON, ns = ...
 PP_NS = ns
