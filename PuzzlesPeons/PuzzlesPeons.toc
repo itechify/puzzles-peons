@@ -1,0 +1,52 @@
+## Interface: 16001
+## Title: Puzzles & Peons
+## Notes: Collect Warcraft creatures, build a team and match orbs through miniature dungeons.
+## Author: Puzzles & Peons contributors
+## Version: 0.1.0
+## Category: Minigames
+## IconTexture: Interface\Icons\INV_Misc_Head_Murloc_01
+## SavedVariables: PuzzlesPeonsDB
+## AddonCompartmentFunc: PuzzlesPeons_OnCompartmentClick
+## AddonCompartmentFuncOnEnter: PuzzlesPeons_OnCompartmentEnter
+## AddonCompartmentFuncOnLeave: PuzzlesPeons_OnCompartmentLeave
+
+# Pure core (no WoW API; loaded by tests/loader.lua in this order)
+Core\Util.lua
+Core\RNG.lua
+Core\Board.lua
+Core\DragPath.lua
+Core\Combat.lua
+Core\Skills.lua
+Core\Run.lua
+Core\Profile.lua
+Core\Progression.lua
+Core\Save.lua
+Core\Describe.lua
+Core\Game.lua
+
+# Content (pure data)
+Content\AssetIds.lua
+Content\Orbs.lua
+Content\Skills.lua
+Content\Creatures.lua
+Content\Enemies.lua
+Content\Dungeons.lua
+Content\Items.lua
+
+# Presentation
+UI\Theme.lua
+UI\Widgets.lua
+UI\Sequencer.lua
+UI\Sound.lua
+UI\OrbArt.lua
+UI\Models.lua
+UI\BoardView.lua
+UI\MainFrame.lua
+UI\Screens\Home.lua
+UI\Screens\Starter.lua
+UI\Screens\Team.lua
+UI\Screens\Dungeons.lua
+UI\Screens\Battle.lua
+UI\Screens\Results.lua
+UI\Screens\Settings.lua
+Main.lua

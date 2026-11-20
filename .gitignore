@@ -1,0 +1,5 @@
+_scratch/
+node_modules/
+tools/emulator/client-art/
+tools/emulator/dist/
+__pycache__/

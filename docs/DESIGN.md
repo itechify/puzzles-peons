@@ -1,0 +1,177 @@
+# Puzzles & Peons: game design
+
+The goal is a short, replayable orb-matching RPG that keeps the feel of Puzzle & Dragons: plan, then drag one orb
+through the board in a single gesture, then watch the combos and cascades pay off. The theme comes from Warcraft: you collect
+murlocs, kobolds, gnolls, elementals, undead, beasts, dragonkin and Defias, and their abilities follow who they are.
+
+Design pillars:
+1. **The drag is the game.** It must be responsive and readable, and the time pressure should be fair.
+2. **Readable cause and effect.** Every match shows which creature it fired, and every enemy shows what it will do and when.
+3. **Short sessions.** A dungeon takes 5 to 8 minutes. You can leave at any moment and return to the exact same state.
+4. **New creatures mean new strategies.** Leaders, actives and families change *how* you play, not only how big the numbers get.
+
+## Orbs (attributes)
+
+| Orb | Key | Colour | Symbol | Theme |
+|---|---|---|---|---|
+| Fire | `fire` | red-orange | flame | Fire magic, explosives, candles |
+| Frost | `frost` | ice blue | snowflake / crystal | Frost and water magic, the tides |
+| Nature | `nature` | green | leaf / lightning | Earth, storms, beasts, poison |
+| Holy | `holy` | gold | sun / radiant star | The Light |
+| Shadow | `shadow` | violet | skull / void eye | Shadow, death, fel and curses |
+| Heal | `heal` | pink-white | heart-cross | Restoration. Heals the team and attacks nothing |
+| Blight | `blight` | sickly grey-green | plague skull | A jammer. Enemies create it. It matches and clears but does nothing |
+
+**Advantage cycle:** Fire beats Frost (melts), Frost beats Nature (freezes), Nature beats Fire (smothers).
+Holy and Shadow each beat the other. Advantage deals ×2, disadvantage deals ×0.5. The battle UI shows this as a small
+"strong/weak" arrow over each enemy while you aim.
+
+## Board and the move
+
+- The board has 6 columns × 5 rows. A new board never contains a ready match.
+- **Pick up** any orb with the left mouse button. As the cursor moves, the held orb swaps with each cell it enters,
+  diagonals included. Moving back over a cell swaps back.
+- **The move window** starts on the *first swap*, not on pickup, so you can pick up and think. The standard window is 5.0 s,
+  with an options setting of Relaxed 7 s / Standard 5 s / Brisk 4 s. Some skills and leaders add time.
+- The move ends on mouse release, when the timer expires, or when the cursor leaves the board for more than 0.25 s.
+  Releasing with no swaps cancels the move, so no turn passes.
+- **Resolution:** find matches → clear → gravity → skyfall refill → repeat while new matches form (cascades).
+  - A match is a line of 3+ same-type orbs, horizontal or vertical.
+  - Matched orbs of one type that touch orthogonally form **one combo** (an L, a T or stacked lines).
+  - Skyfall is random (seeded) and can cascade. Each cascade is another combo.
+
+## Team
+
+- There are 5 slots. **Slot 1 is the leader**, and its leader skill applies.
+- Team HP is the sum of member HP and Team RCV is the sum of member RCV, then leader multipliers apply.
+- Each creature has a main attribute, an optional sub attribute, a family, ATK/HP/RCV, an active skill and a leader skill.
+
+## Damage and healing (per turn)
+
+For each creature and each combo of its **main** attribute:
+`base = ATK × (1 + 0.25 × (orbs − 3))`.
+Its **sub** attribute, if any, deals 1/3 of that amount (1/10 when sub == main).
+
+Then multiply the creature's sum by:
+- **Combo multiplier** `1 + 0.25 × (totalCombos − 1)`, where totalCombos counts all combos of every type including cascades.
+- Leader multipliers (conditional, see below) and active buffs.
+- **Attribute multiplier** against the target: ×2, ×1 or ×0.5.
+
+Finally subtract the target's DEF, with a minimum of 1 damage when the hit lands.
+
+Targeting:
+- Each creature attacks the current target: the player-selected enemy, or else the leftmost living enemy.
+- **Mass attack:** if any combo of the creature's attribute has 5+ orbs, its whole attack hits *every* enemy, each calculated separately.
+- Damage beyond an enemy's HP is lost. When the target dies, the remaining attackers retarget to the next living enemy in order.
+
+Healing: for each Heal combo, `teamRCV × (1 + 0.25 × (orbs − 3))`, × the combo multiplier, × the heal multipliers.
+HP cannot exceed max. Matching 4+ heal orbs also cures poison.
+
+Order of play inside a turn:
+1. Board resolution.
+2. Team attacks in slot order. The leader goes first, and hits are presented one after another.
+3. The team heals.
+4. Statuses tick (poison damage, the turn count of shields and buffs).
+5. Enemy countdowns decrement. Enemies at 0 act in left-to-right order, then reset their countdown.
+6. Defeat check.
+7. Floor clear → next floor.
+
+## Enemies
+
+- Each enemy has HP, ATK, DEF, an attribute, and a **countdown** (turns until it acts, shown as a big number beside it).
+- Its **intent is always visible**: the icon and text of its next action ("Bite 180", "Plague: 3 Blight orbs", "Ward: absorbs Fire").
+- Actions:
+  - `attack`: ATK × mult, optionally multiple hits.
+  - `blight`: converts N random orbs to Blight.
+  - `poison`: X damage per turn for N turns.
+  - `bind`: a team member cannot attack or use its active for N turns.
+  - `shield`: the enemy takes −50% damage for N turns.
+  - `absorb`: the enemy is healed instead of damaged by one attribute for N turns.
+  - `comboShield`: damage is nullified unless the turn reaches N+ combos.
+  - `enrage`: ATK ×1.5 below 50% HP, triggered once.
+  - `haste`: the move window shrinks by N seconds for M turns.
+  - `heal`: the enemy restores a % of its HP.
+  - `preemptive`: an action taken on spawn.
+- A pattern is a cyclic list of actions, plus optional HP-threshold overrides that fire once.
+
+Status rules: an action's numbers are fixed when its intent is shown, so the preview is honest and never lies.
+
+## Actives and leaders
+
+Active skills cost no turn. Each has a cooldown in turns that starts at the full cooldown when a run begins, ticks once
+per player turn and carries across floors. A **skill level** (from duplicates) reduces the cooldown by 1 per level, down to a floor.
+
+Effect vocabulary (combinable):
+`convert{from,to}`, `spawn{type,n}`, `delay{turns}`, `shield{reduce,turns}`, `heal{rcvMult}` / `healPct`,
+`buff{attr|family, atkMult, turns}`, `moveTime{seconds, turns}`, `cleanse` (blight→heal, cures poison),
+`gravity{pct}` (% current HP to all enemies), `strike{atkMult}` (fixed attack on the target, attribute applies),
+`reroll` (new board).
+
+Leader conditions:
+- `family` (ATK/HP/RCV × for a family)
+- `attr` (× for an attribute)
+- `combos ≥ N` (ATK × when the turn reaches N combos, optionally scaling)
+- `bigMatch ≥ N` (ATK × when any combo has N+ orbs)
+- `rainbow ≥ N` (ATK × when N+ different attributes are matched)
+- `moveTime +s`, `damageReduction pct`, `healMult`
+
+## Families (synergy tags)
+
+Murloc, Kobold, Gnoll, Beast, Elemental, Undead, Dragonkin, Defias, Peon (the working folk: peon, peasant, laborer).
+
+## Roster (first milestone, about 18 creatures)
+
+Rarity sets the level cap: ★1 = 15, ★2 = 20, ★3 = 25.
+
+**Starter squads.** You pick one; each is four creatures, leader first:
+- **Murloc Tide** (family stacking). The leader is the Murloc Tidehunter (Frost, ★2). Leader skill *Mrglglgl!*: Murloc ATK ×2 and HP ×1.3.
+  Active *Tide Call*: create 4 Frost orbs (cd 5). With: Murloc Forager (Nature, active *Forage*: heal 4× RCV and cure poison, cd 4),
+  Murloc Oracle (Frost/Nature, active *Frost Shock*: delay all enemies by 1 turn, cd 6), Murloc Coastrunner (Nature, active *Riptide*: convert Heal→Nature, cd 5).
+- **Kobold Candle Crew** (long paths, big fire matches). The leader is the Kobold Geomancer (Fire, ★2). Leader skill *You No Take Candle!*: +1.5 s move time and Fire ATK ×1.75.
+  Active *Fire Ward*: convert Nature→Fire (cd 5). With: Kobold Tunneler (Nature, active *Dig In*: 50% shield for 2 turns, cd 7),
+  Kobold Vermin (Fire, active *Candle Flare*: strike ×3 Fire, cd 4), Kobold Laborer (Holy/Fire, active *Haul*: Blight→Heal and +3 Heal orbs, cd 5).
+- **Peon Work Crew** (rainbow: many attributes). The leader is the Orc Peon (Nature, ★2). Leader skill *Zug Zug*: ATK ×2.5 when 3+ attributes are matched, and RCV ×1.5.
+  Active *Work Work*: +2 s move time next turn and create 2 orbs each of Fire and Holy (cd 5). With: Human Peasant (Holy, active *More Work?*: heal 3× RCV, cd 3),
+  Gnome Tinker (Fire/Frost, active *Overclock*: convert Shadow→Fire, cd 5), Forsaken Gravedigger (Shadow, active *Exhume*: convert Heal→Shadow, cd 5).
+
+**Recruitable** (dropped by defeated enemies):
+- Kobold Miner (Fire), Timber Wolf (Nature, Beast; leader *Pack Hunter*: Beast ATK ×2), Young Forest Bear (Nature, Beast; active *Thick Hide*: 40% shield for 3 turns)
+- Riverpaw Mystic (Nature/Holy, Gnoll; active *Healing Wave*: heal 5× RCV), Riverpaw Brute (Nature, Gnoll)
+- Hogger (Nature, Gnoll, ★3; leader *Big Bad Hogger*: Gnoll and Beast HP ×1.5 and ATK ×2; active *Savage Rend*: strike ×6)
+- Harvest Golem (Fire/Nature; active *Thresh*: reroll the board)
+- Defias Bandit (Shadow, Defias; leader *Brotherhood*: Defias ATK ×2 and +1 s), Defias Pillager (Fire/Shadow; active *Fireball*: strike ×5 Fire)
+- Fire, Water and Earth Elementals (Fire / Frost / Nature, Elemental; leader *Elemental Fury*: rainbow 3+ ATK ×3)
+- Black Whelp (Fire/Shadow, Dragonkin; leader *Dragon's Hunger*: ATK ×2.5 when matching 5+ orbs; active *Flame Breath*: gravity 15%)
+- Skeleton (Shadow, Undead), Rhahk'Zor (Nature, ★3), Edwin VanCleef (Shadow, Defias, ★3; leader *The Brotherhood Rises*: ATK ×3 at 5+ combos)
+
+## Dungeons
+
+Each dungeon is a fixed sequence of floors. Each floor picks its enemies from a small pool by the run's seed. Bosses are fixed.
+Team HP, active cooldowns and statuses carry between floors. Floors do not heal you.
+
+1. **Elwynn Forest**, 4 floors. Kobolds, wolves and a boar. Boss **Hogger**: big telegraphed *Savage Maul* (×3 ATK on a 3-turn
+   countdown), *Enrage* at 50%. It teaches countdowns, mass attacks and healing. The first floor is the guided tutorial.
+2. **Westfall**, 5 floors. Harvest golems, Riverpaw gnolls, Defias trappers. Boss **Foe Reaper 4000**: *Overheat* absorbs Fire
+   for 2 turns, telegraphed. It teaches reading intents and switching colours.
+3. **The Deadmines**, 6 floors. Defias, goblins, Rhahk'Zor (floor 3 mini-boss), Gilnid (floor 5: *Molten Slag* creates Blight orbs),
+   and the final boss **Edwin VanCleef**: a *combo shield* (damage only lands at 4+ combos) plus multi-hit *Blade Flurry*. It
+   tests everything.
+
+A full clear unlocks the next dungeon. Clears are repeatable for XP, gold, drops and duplicates.
+
+## Rewards and progression
+
+- **XP** goes to every team member at the end of a run: per floor cleared, with a bonus for a boss and the first clear. Defeat
+  keeps 50% of the floor XP. Levels raise stats linearly from the level-1 values to the max-level values.
+- **Gold** pays for evolutions and for *Training*, an instant level-up that costs gold and is the catch-up path for a new recruit.
+- **Recruits**: each defeated recruitable enemy has a drop chance, shown on its card (normal 12–20%, boss 100% on the
+  first clear and 25% afterwards). A duplicate gives the existing creature a **skill level**: −1 active cooldown, up to −2.
+- **Evolution**: a starter leader at max level, plus the trophy from its dungeon's boss, evolves into a stronger form
+  with an upgraded leader skill. For example Murloc Tidehunter → **Murloc Tidecaller** (Murloc ATK ×2.5, HP ×1.5).
+  Trophies: Hogger's Trophy Paw, a Foe Reaper Core and VanCleef's Bandana.
+- There are no energy timers, dailies or premium currency.
+
+## Pacing targets (balance tests check these)
+
+- A normal floor takes 1–3 turns and a boss 4–7 turns, so a full dungeon is 12–20 turns, about 5–8 minutes.
+- A greedy bot using a fresh starter clears Elwynn ≥ 80% of the time, with Westfall needing roughly level 6–8 and the Deadmines roughly level 12+.

@@ -1,0 +1,140 @@
+# Architecture and module contracts
+
+```
+SavedVariables PuzzlesPeonsDB ── Core/Save (migrate) ──> db
+                                                   │
+UI (screens) ── calls ──> Core/Game (commit layer: the only code that mutates db)
+     ▲                         │ uses Run / Combat / Skills / Progression / Board / RNG
+     └──── event log ◄─────────┘
+```
+
+**Golden rule:** UI never mutates game state. It calls a `Game.*` function, which mutates `db` synchronously
+(the commit) and returns an **event log**. The UI then *presents* the log. Presentation can be skipped at any time
+(`Sequencer:FinishAll()`) and then re-syncs widgets from state. Reloading mid-presentation shows the committed
+state. Rewards are granted inside the commit and guarded by `run.id` (`profile.claimed[run.id]`).
+
+## Load order (TOC)
+`Core/Util, RNG, Board, DragPath, Combat, Skills, Run, Profile, Progression, Save, Describe, Game` →
+`Content/AssetIds, Orbs, Skills, Creatures, Enemies, Dungeons, Items` → `UI/Theme, Widgets, Sequencer, OrbArt,
+BoardView, MainFrame, Screens/*` → `Main.lua`. Content files only *define* tables. Core functions read `ns.Content*`
+lazily at call time, so the load order between Core and Content is free.
+
+## Data shapes
+
+### Board (`Core/Board.lua`, done)
+`{ cols=6, rows=5, cells={ [i]="fire"|... } }`, where `i = (r-1)*cols + c` and r=1 is the top row. API: see the file header.
+`Board.resolve(b, rng, opts)` returns `{ steps = { {combos, falls, spawns}, ... }, combos = {...} }`.
+
+### Run (resumable dungeon state, stored at `db.run`; plain tables only)
+```lua
+run = {
+  id = "r12",                 -- unique per run (profile.nextRunId)
+  dungeon = "elwynn", floor = 1, floors = 4, turn = 0,
+  rng = 123456,               -- RNG state number (RNG.new(run.rng) ... run.rng = r.state)
+  tutorial = nil | { step = 1 },
+  board = { cols=6, rows=5, cells={...} },
+  hp = 1800, maxHp = 1800, rcv = 110,
+  team = {                    -- snapshot at run start, slot 1 = leader
+    { uid = 3, key = "murloc_tidehunter", level = 5, hp = 420, atk = 95, rcv = 30,
+      attr = "frost", sub = nil, family = "murloc",
+      active = "tide_call", cd = 5, cdMax = 5, bound = 0 },
+  },
+  target = nil | enemyIndex,
+  enemies = {
+    { key = "kobold_vermin", hp = 350, maxHp = 350, atk = 120, def = 0, attr = "fire",
+      cd = 2, cdMax = 2, step = 1, dead = false,
+      intent = { action = "attack", text = "Bite", icon = "...", amount = 120, hits = 1 },
+      status = { shield = nil|{turns,reduce}, absorb = nil|{attr,turns}, comboShield = nil|{combos,turns}, enraged = bool } },
+  },
+  status = { shield = nil|{reduce,turns}, poison = nil|{dmg,turns}, haste = nil|{seconds,turns},
+             moveBonus = nil|{seconds,turns}, buffs = { {attr|family, atkMult, turns} } },
+  earned = { xp = 0, gold = 0, drops = { "timber_wolf" }, items = {} },
+  result = nil | "victory" | "defeat" | "abandoned",
+}
+```
+
+### Profile (stored at `db.profile`)
+```lua
+profile = {
+  starter = nil | "murloc" | "kobold" | "peon",
+  gold = 0, nextUid = 1, nextRunId = 1,
+  collection = { [uid] = { uid=, key=, level=1, xp=0, skill=0, acquired=<runId or 0> } },
+  teams = { { 1, 2, 3, 4, nil } }, activeTeam = 1,   -- uids by slot
+  items = { hogger_paw = 1 },
+  dungeons = { elwynn = { unlocked = true, clears = 0, best = nil } },
+  claimed = { r12 = true },
+  tutorial = { drag = false, active = false, target = false },
+}
+```
+
+### db (SavedVariables `PuzzlesPeonsDB`)
+```lua
+db = { version = Save.CURRENT, settings = {...}, profile = profile, run = run|nil, lastResult = rewards|nil, window = {...} }
+settings = { sound = true, anim = "full"|"reduced"|"minimal", moveTime = "standard"|"relaxed"|"brisk",
+             combat = "hide"|"stay", reopenAfterCombat = false, scale = 1.0, showDamageNumbers = true }
+```
+`Save.migrate(db)` takes nil or any older version and returns a valid current db, never wiping existing data.
+Unknown fields are preserved.
+
+## Core/Game API (commit layer, pure, takes db)
+| Function | Returns |
+|---|---|
+| `Game.init(db)` | db (migrated); repairs invalid run/profile |
+| `Game.chooseStarter(db, starterKey)` | events (`{type="recruit",...}` ×4) |
+| `Game.startRun(db, dungeonKey, seed?)` | run, events (`floorStart`) |
+| `Game.useActive(db, slot)` | ok, events or false, reason |
+| `Game.setTarget(db, enemyIndex)` | — |
+| `Game.moveTime(db)` | seconds for this turn (settings + leader + statuses) |
+| `Game.submitMove(db, path)` | events. Applies the path, resolves, attacks, enemy turn, floor change, and on victory/defeat claims rewards into the profile and sets `db.lastResult` and `db.run = nil` |
+| `Game.abandonRun(db)` | events (defeat-like result, 50% floor XP) |
+| `Game.ackResult(db)` | clears `db.lastResult` |
+| `Game.train(db, uid)` / `Game.evolve(db, uid)` / `Game.setTeamSlot(db, teamIdx, slot, uid)` | ok, reason |
+| `Game.teamPreview(db, teamIdx)` | `{ hp, rcv, members={...stats}, leaderText }` |
+
+## Event log (returned by Game.*; presented in order)
+Each event is a table with `type`:
+- `{type="board", before=<serialized board after the path>, steps=<Board.resolve steps>}`: the board view animates the matches.
+  Each combo in `steps[k].combos[j]` has `.n` = its running combo number (1-based across cascades).
+- `{type="comboTotal", combos=n, mult=x}`
+- `{type="attack", slot=s, attr=, targets={ {enemy=i, amount=n, hp=hpAfter, mult="weak"|"strong"|nil, absorbed=bool, nullified=bool} }, mass=bool, sub=bool}`
+- `{type="heal", amount=n, hp=hpAfter, cured=bool}`
+- `{type="enemyDefeated", enemy=i, drop=nil|creatureKey}`
+- `{type="statusTick", what="poison"|..., amount=, hp=}`
+- `{type="countdown", enemy=i, cd=n}`
+- `{type="enemyAction", enemy=i, action=, text=, hits={ amount1, ... }, hp=teamHpAfter, changed={cells}|nil, to=orbType|nil, status=...}`
+- `{type="intent", enemy=i, intent={...}}`: the new intent after acting
+- `{type="active", slot=s, skill=key, effects={ {kind="convert", changed={...}, to="fire"}, {kind="delay", ...}, ... }}`
+- `{type="floorClear", floor=n}` · `{type="floorStart", floor=n, enemies=<copy>}`
+- `{type="victory", rewards=...}` · `{type="defeat", rewards=...}`
+- `{type="levelUp", uid=, level=}` · `{type="recruit", uid=, key=, duplicate=bool, skill=n}`
+
+## Content
+- `Content/Orbs.lua`: `ns.Orbs.info[type] = {name, color={r,g,b}, glow={r,g,b}, icon, short}`; `ns.Orbs.mult(atkAttr, defAttr)`.
+- `Content/Creatures.lua`: `ns.Creatures[key] = { name, family, attr, sub, rarity, maxLevel, hp={l1,max}, atk={...}, rcv={...},
+  active=skillKey, leader=leaderKey, evolvesTo=, evolveItem=, asset=<AssetIds.creatures key>, icon=<fallback path>, flavor }`
+- `Content/Enemies.lua`: `ns.Enemies[key] = { name, attr, hp, atk, def, cd, pattern={...}, preemptive=, thresholds={...},
+  recruit=creatureKey, dropRate=, asset=, icon=, boss=bool }`
+- `Content/Skills.lua`: `ns.Actives[key]`, `ns.Leaders[key]`, `ns.EnemyActions[key]` (effect specs and text templates).
+- `Content/Dungeons.lua`: `ns.Dungeons[key] = { name, zone, order, recommended, floors = { {pool={keys}, count={min,max}} | {boss=key} }, unlock=, rewards={...}, art={...} }`
+- `Content/AssetIds.lua`: verified client IDs (display IDs, anims, sounds, icons); written by the extraction tool.
+
+## UI contracts
+- `ns.Theme` (UI/Theme.lua): colours, fonts, and `Theme.ApplyBackdrop(frame, style)`.
+- `ns.Sequencer`: `seq = Sequencer.new(owner)`; `seq:Add(fn, duration)` and `seq:Wait(t)`; `seq:Run(onDone)`; `seq:FinishAll()` runs
+  every remaining step with `instant=true`; `seq:Clear()`. Driven by one OnUpdate that is removed when idle.
+- `ns.BoardView.new(parent, opts)` returns a view: `:SetBoard(board)`, `:SetInputEnabled(b)`, `:SetMoveTime(s)`,
+  callbacks `onMoveFinished(path)`, `onPickup()`, `onSwap(n)`. `:PlaySteps(steps, opts, onCombo, onDone)`,
+  `:PlayChanged(changedCells, toType, onDone)`, `:CancelDrag()` (restores the board if no swap happened; returns the path or nil),
+  `:IsDragging()`, `:FinishAnimations()`. `OnUpdate` runs only while dragging or animating.
+- Screens: `ns.Screens[name] = { create(parent) -> frame, show(frame, ...), hide(frame) }`. `ns.UI.Show(name, ...)` switches.
+  Screens: `home`, `starter`, `team`, `dungeons`, `battle`, `results`, `settings`.
+- The window is `PuzzlesPeonsFrame` (in `UISpecialFrames`). It is movable by its title bar, scaled with a corner grip (0.7–1.4),
+  and its position and scale are saved.
+
+## Interruption policy
+- **Hide during a drag:** a deliberate close (button or Esc) after ≥1 swap commits the move (`Game.submitMove`) and its
+  presentation is skipped. With no swap, the drag is cancelled. An involuntary hide (combat auto-hide) cancels the drag and restores the board.
+- **Hide during presentation:** `Sequencer:FinishAll()`, then sync. The state was already committed.
+- **Combat** (`PLAYER_REGEN_DISABLED`) hides the window when `settings.combat == "hide"`, prints one chat line, and does not
+  reopen unless `reopenAfterCombat` is set. Hidden frames have no OnUpdate.
+- `/reload` mid-run: `db.run` is restored and the battle screen rebuilds from it. A pending `db.lastResult` shows the results screen.
