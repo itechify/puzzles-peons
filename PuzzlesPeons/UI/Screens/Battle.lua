@@ -2184,7 +2184,9 @@ function Battle._onEnemyClick(i)
   if s.busy or s.view:IsDragging() or not s.vm then return end
   local e = s.vm.enemies[i]
   if not e or e.dead then return end
-  local new = (s.vm.target == i) and nil or i
+  -- Clicking the current target clears it. (Not `cond and nil or i`: that is always i in Lua.)
+  local new = i
+  if s.vm.target == i then new = nil end
   if ns.Game and ns.db then ns.Game.setTarget(ns.db, new) end
   local run = ns.db and ns.db.run
   s.vm.target = run and run.target or new

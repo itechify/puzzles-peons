@@ -1,2 +1,575 @@
 local ADDON, ns = ...
--- Stub: /pp check self-test (see docs/ARCHITECTURE.md).
+-- /pp check: an in-client self-test for the first session in the real client.
+--
+--   ns.SelfCheck.Run({ sound = bool })   start (returns false, reason if one is already running)
+--   ns.SelfCheck.IsRunning()
+--
+-- It checks, in small batches driven by C_Timer so nothing hitches:
+--   build     GetBuildInfo and the addon's own metadata
+--   api       the client APIs the addon relies on exist
+--   scale     UI scale, window scale and the board's cell size in physical pixels, cursor maths
+--   textures  every texture file the addon draws (orb art, shared effects, client textures, icons), with a
+--             deliberately missing file as a control, so the report shows whether the signals discriminate
+--   models    every display in ns.AssetIds.creatures in a tiny PlayerModel: OnModelLoaded within a timeout,
+--             GetModelFileID, and which animations it has (HasAnimation)
+--   sounds    only with `/pp check sound`, and only when game sound and the addon's sound are on:
+--             PlaySound / PlaySoundFile report whether each id will play (each is stopped at once)
+--   memory    the addon's memory (GetAddOnMemoryUsage) and the Lua heap (collectgarbage)
+-- It never touches the run, the profile or the window. Every raw value is stored, because nobody has yet
+-- verified which signal this client honours. The report is PuzzlesPeonsDB.selfCheck = { build, time, done,
+-- sound, results = { <category> = { pass, fail, skip, items = { ... } } } }; it is written as each category
+-- finishes, so it survives /reload, and done = true marks a complete run.
+
+local SelfCheck = {}
+ns.SelfCheck = SelfCheck
+
+local NAME = "|cffffd100Puzzles & Peons|r"
+local TICK = 0.05            -- seconds between batches
+local BATCH = 6              -- textures / sounds per batch
+local MODEL_POOL = 4         -- models loading at once
+local MODEL_TIMEOUT = 3      -- seconds before a model counts as not loaded
+local CONTROL_DISPLAY = 999999   -- a creature display id that does not exist (the models control row)
+local EXPECTED_INTERFACE = 16001
+local ORDER = { "build", "api", "scale", "textures", "models", "sounds", "memory" }
+
+-- Animations the addon asks for (Models.lua) are listed first in the report.
+local USED_ANIMS = { "Stand", "Attack1H", "AttackUnarmed", "Attack2H", "CombatWound", "SpellCastOmni",
+  "SpellCastDirected", "BattleRoar", "Death", "Dead", "EmoteCheer", "Stun", "Ready1H" }
+-- Sound kits that players hear as real alerts: never played by the check.
+local ALERT_KITS = { READY_CHECK = true, RAID_WARNING = true, ALARM_CLOCK_WARNING_3 = true,
+  PVP_THROUGH_QUEUE = true, UI_RAID_BOSS_DEFEATED = true }
+
+local running = false
+local report, holder
+local texturePool, controlTexture, modelPool = {}, nil, nil   -- reused by later runs
+
+local function say(text) if print then print(text) end end
+
+local function after(t, fn)
+  if C_Timer and C_Timer.After then
+    C_Timer.After(t, fn)
+    return true
+  end
+  return false
+end
+
+local function now() return GetTime and GetTime() or 0 end
+
+local function sortedKeys(t)
+  local keys = {}
+  for k in pairs(t or {}) do keys[#keys + 1] = k end
+  table.sort(keys, function(a, b) return tostring(a) < tostring(b) end)
+  return keys
+end
+
+-- pcall that also returns every value as a list.
+local function try(fn, ...)
+  if type(fn) ~= "function" then return false, "missing" end
+  return pcall(fn, ...)
+end
+
+local function category(name)
+  local c = report.results[name]
+  if not c then
+    c = { pass = 0, fail = 0, skip = 0, items = {} }
+    report.results[name] = c
+  end
+  return c
+end
+
+-- ok: true = pass, false = fail, nil = skipped. item: plain data stored in the report.
+local function record(name, ok, item)
+  local c = category(name)
+  if ok == true then c.pass = c.pass + 1
+  elseif ok == false then c.fail = c.fail + 1
+  else c.skip = c.skip + 1 end
+  item.ok = ok
+  c.items[#c.items + 1] = item
+end
+
+local function db()
+  return ns.db or PuzzlesPeonsDB
+end
+
+-- Runs fn after t seconds, protected: an error is recorded in the category and the category ends, so the
+-- check always reaches its summary.
+local function later(name, done, t, fn)
+  local function guarded()
+    local ok, err = pcall(fn)
+    if not ok then
+      record(name, false, { what = "the check itself failed", error = tostring(err) })
+      done()
+    end
+  end
+  if not after(t, guarded) then done() end
+end
+
+---------------------------------------------------------------------------------------------------
+-- Categories. Each is function(done): it calls done() when finished (possibly much later).
+---------------------------------------------------------------------------------------------------
+
+local steps = {}
+
+function steps.build(done)
+  local ok, version, build, date, toc = try(GetBuildInfo)
+  record("build", ok and toc == EXPECTED_INTERFACE or false, { what = "GetBuildInfo", version = ok and version or nil,
+    build = ok and build or nil, date = ok and date or nil, interface = ok and toc or nil, expected = EXPECTED_INTERFACE })
+  report.build = ok and (tostring(version) .. "." .. tostring(build)) or "unknown"
+  local getMeta = (C_AddOns and C_AddOns.GetAddOnMetadata) or GetAddOnMetadata
+  local mok, addonVersion = try(getMeta, ADDON, "Version")
+  record("build", mok and addonVersion ~= nil, { what = "addon version", value = mok and addonVersion or nil })
+  record("build", ns.db ~= nil and not ns.loadError, { what = "saved game loaded", error = ns.loadError })
+  done()
+end
+
+function steps.api(done)
+  local function has(path)
+    local cur = _G
+    for part in path:gmatch("[^%.]+") do
+      if type(cur) ~= "table" then return false end
+      cur = cur[part]
+    end
+    return cur ~= nil, type(cur)
+  end
+  local REQUIRED = { "CreateFrame", "C_Timer.After", "C_Timer.NewTimer", "GetCursorPosition", "IsMouseButtonDown",
+    "GetTime", "UISpecialFrames", "InCombatLockdown", "PlaySound", "StopSound", "GetBuildInfo", "geterrorhandler",
+    "Settings.RegisterCanvasLayoutCategory", "Settings.RegisterAddOnCategory", "C_EventUtils.IsEventValid",
+    "UIParent", "GameTooltip", "SlashCmdList" }
+  -- Optional: the addon works without them (it checks first), but the report says which exist.
+  local OPTIONAL = { "PlaySoundFile", "C_Sound.PlaySound", "C_AddOns.GetAddOnMetadata", "GetPhysicalScreenSize",
+    "UpdateAddOnMemoryUsage", "GetAddOnMemoryUsage", "C_AddOnProfiler", "Settings.OpenToCategory" }
+  for _, path in ipairs(REQUIRED) do
+    local ok, kind = has(path)
+    record("api", ok, { what = path, type = kind, required = true })
+  end
+  for _, path in ipairs(OPTIONAL) do
+    local ok, kind = has(path)
+    record("api", ok and true or nil, { what = path, type = kind, required = false })
+  end
+  local listed = false
+  if type(UISpecialFrames) == "table" then
+    for _, n in ipairs(UISpecialFrames) do if n == "PuzzlesPeonsFrame" then listed = true end end
+  end
+  record("api", listed, { what = "PuzzlesPeonsFrame in UISpecialFrames (Esc closes it)" })
+  if C_EventUtils and C_EventUtils.IsEventValid then
+    for _, ev in ipairs({ "ADDON_LOADED", "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED" }) do
+      local ok, valid = try(C_EventUtils.IsEventValid, ev)
+      local item = { what = "event " .. ev }
+      if ok then item.valid = valid else item.error = tostring(valid) end
+      record("api", ok and valid == true, item)
+    end
+  end
+  done()
+end
+
+function steps.scale(done)
+  local UI = ns.UI or {}
+  local item = { what = "scale" }
+  local ok, es = try(UIParent.GetEffectiveScale, UIParent)
+  item.uiParentScale = ok and es or nil
+  local wok, w = try(UIParent.GetWidth, UIParent)
+  local hok, h = try(UIParent.GetHeight, UIParent)
+  item.uiParentWidth, item.uiParentHeight = wok and w or nil, hok and h or nil
+  local pok, pw, ph = try(GetPhysicalScreenSize)
+  item.physicalWidth, item.physicalHeight = pok and pw or nil, pok and ph or nil
+  local sok, s = try(UI.GetScale)
+  item.windowScale = sok and s or nil
+  local mok, m = try(UI.MinScale)
+  item.minScale = mok and m or nil
+  local frame = UI.frame
+  local fok, fes = try(frame and frame.GetEffectiveScale, frame)
+  item.windowEffectiveScale = fok and fes or nil
+  -- One unit at effective scale 1 is (physical height / 768) pixels.
+  if item.windowEffectiveScale and item.physicalHeight then
+    item.cellPx = 64 * item.windowEffectiveScale * item.physicalHeight / 768
+  end
+  local cok, cx, cy = try(GetCursorPosition)
+  if cok and cx and es and es > 0 then
+    item.cursorX, item.cursorY = cx, cy
+    item.cursorUiX, item.cursorUiY = cx / es, cy / es
+  end
+  local okScale = item.uiParentScale ~= nil and item.uiParentScale > 0 and item.windowScale ~= nil
+    and item.minScale ~= nil and item.windowScale >= item.minScale - 0.001
+  record("scale", okScale, item)
+  if item.cellPx then
+    record("scale", item.cellPx >= 35.5, { what = "board cell size in pixels at the current window scale", px = item.cellPx })
+  end
+  done()
+end
+
+-- Textures: SetTexture's return, GetTextureFileID, GetTextureFilePath and IsObjectLoaded for each file.
+local function texturePaths()
+  local list, seen = {}, {}
+  local function add(kind, path)
+    if type(path) == "string" and path ~= "" and not seen[path:lower()] then
+      seen[path:lower()] = true
+      list[#list + 1] = { kind = kind, path = path }
+    end
+  end
+  local OA = ns.OrbArt
+  for _, t in ipairs(sortedKeys(OA and OA.CUSTOM)) do add("orb", OA.Media(t)) end
+  for _, n in ipairs({ "badge", "bar", "cell", "chevron", "dropshadow", "flash", "glow", "pointer",
+                       "portrait_ring", "ring", "spark", "stage" }) do
+    if OA then add("effect", OA.Media(n)) end
+  end
+  local ids = ns.AssetIds or {}
+  for _, k in ipairs(sortedKeys(ids.textures)) do add("client", ids.textures[k]) end
+  for _, k in ipairs(sortedKeys(ids.icons)) do add("icon", ids.icons[k]) end
+  for _, t in ipairs(sortedKeys(ns.Orbs and ns.Orbs.info)) do add("orbIcon", ns.Orbs.info[t].icon) end
+  return list
+end
+
+-- (Explicit ifs: `ok and v or nil` would turn a false v into nil.)
+local function probeTexture(tex, path)
+  local item = { path = path }
+  local ok, set = try(tex.SetTexture, tex, path)
+  if ok then item.setOk = set else item.error = tostring(set) end
+  local idOk, id = try(tex.GetTextureFileID, tex)
+  if idOk then item.fileID = id end
+  local pOk, p = try(tex.GetTextureFilePath, tex)
+  if pOk then item.filePath = p end
+  local lOk, loaded = try(tex.IsObjectLoaded, tex)
+  if lOk then item.loaded = loaded end
+  return item
+end
+
+-- A file counts as found when SetTexture said true, or (if it returns nothing) the client knows a file
+-- for it. The control row shows whether these signals tell a missing file apart.
+local function textureFound(item)
+  if item.error then return false end
+  if item.setOk ~= nil then return item.setOk == true end
+  if item.fileID ~= nil then return item.fileID ~= 0 end
+  return nil
+end
+
+function steps.textures(done)
+  local list = texturePaths()
+  local textures = texturePool
+  controlTexture = controlTexture or holder:CreateTexture(nil, "ARTWORK")
+  local control = probeTexture(controlTexture,
+    "Interface\\AddOns\\" .. ADDON .. "\\Media\\Orbs\\__selfcheck_missing__")
+  local controlFound = textureFound(control)
+  control.what = "control: a file that does not exist"
+  local items = {}
+  local i = 0
+  -- Textures load asynchronously: IsObjectLoaded is sampled again once every file has been set.
+  local function resample()
+    for k, item in ipairs(items) do
+      local ok, loaded = try(textures[k].IsObjectLoaded, textures[k])
+      if ok then item.loadedLater = loaded end
+    end
+    local ok, loaded = try(controlTexture.IsObjectLoaded, controlTexture)
+    if ok then control.loadedLater = loaded end
+    done()
+  end
+  local function batch()
+    for _ = 1, BATCH do
+      i = i + 1
+      local entry = list[i]
+      if not entry then
+        -- The control passes when the check can tell a missing file apart.
+        local discriminates = controlFound == false
+        record("textures", discriminates and true or nil, control)
+        category("textures").discriminates = discriminates
+        later("textures", done, 0.5, resample)
+        return
+      end
+      textures[i] = textures[i] or holder:CreateTexture(nil, "ARTWORK")
+      local item = probeTexture(textures[i], entry.path)
+      item.kind = entry.kind
+      items[i] = item
+      record("textures", textureFound(item), item)
+    end
+    later("textures", done, TICK, batch)
+  end
+  batch()
+end
+
+-- Models: a small pool of tiny PlayerModels; each display gets OnModelLoaded or MODEL_TIMEOUT seconds.
+function steps.models(done)
+  local list = {}
+  local creatures = ns.AssetIds and ns.AssetIds.creatures or {}
+  for _, k in ipairs(sortedKeys(creatures)) do
+    if type(creatures[k]) == "table" and creatures[k].display then
+      list[#list + 1] = { key = k, display = creatures[k].display }
+    end
+  end
+  -- Control: a display that does not exist. It passes when the check reports it as not loaded.
+  list[#list + 1] = { key = "control: display " .. CONTROL_DISPLAY .. " does not exist", display = CONTROL_DISPLAY,
+    control = true }
+  local animIds = ns.AssetIds and ns.AssetIds.anims or {}
+  local animNames = {}
+  for _, n in ipairs(USED_ANIMS) do if animIds[n] then animNames[#animNames + 1] = n end end
+  for _, n in ipairs(sortedKeys(animIds)) do
+    local used = false
+    for _, u in ipairs(USED_ANIMS) do if u == n then used = true end end
+    if not used then animNames[#animNames + 1] = n end
+  end
+
+  if not modelPool then
+    modelPool = {}
+    for _ = 1, MODEL_POOL do
+      local ok, m = pcall(CreateFrame, "PlayerModel", nil, holder)
+      if ok and m then
+        m:SetSize(2, 2)
+        m:SetPoint("BOTTOMLEFT", holder, "BOTTOMLEFT", 0, 0)
+        local slot = { model = m, key = nil }
+        if m.HasScript and m:HasScript("OnModelLoaded") then
+          m:SetScript("OnModelLoaded", function() if slot.key then slot.loaded = true end end)
+        end
+        modelPool[#modelPool + 1] = slot
+      end
+    end
+  end
+  local pool = modelPool
+  for _, slot in ipairs(pool) do
+    slot.key, slot.loaded = nil, false
+    pcall(slot.model.Show, slot.model)
+  end
+  if #pool == 0 then
+    record("models", false, { what = "CreateFrame(\"PlayerModel\")", error = "could not create a model frame" })
+    done()
+    return
+  end
+
+  local function finish(slot)
+    local m = slot.model
+    local entry = slot.entry
+    local item = { key = entry.key, display = entry.display, loaded = slot.loaded and true or false,
+      seconds = math.floor((now() - slot.started) * 100 + 0.5) / 100 }
+    local ok, fileID = try(m.GetModelFileID, m)
+    if ok then item.fileID = fileID end
+    local dok, displayInfo = try(m.GetDisplayInfo, m)
+    if dok then item.displayInfo = displayInfo end
+    local has, lacks = {}, {}
+    if m.HasAnimation then
+      for _, n in ipairs(animNames) do
+        local aok, yes = pcall(m.HasAnimation, m, animIds[n])
+        if aok and yes then has[#has + 1] = n else lacks[#lacks + 1] = n end
+      end
+      item.anims = table.concat(has, " ")
+      item.lacksUsed = {}
+      for _, n in ipairs(USED_ANIMS) do
+        for _, l in ipairs(lacks) do if l == n then item.lacksUsed[#item.lacksUsed + 1] = n end end
+      end
+      item.lacksUsed = table.concat(item.lacksUsed, " ")
+    end
+    local found = item.loaded or (item.fileID ~= nil and item.fileID ~= 0)
+    if entry.control then
+      item.control = true
+      category("models").discriminates = not found
+      record("models", (not found) and true or nil, item)
+    else
+      record("models", found, item)
+    end
+    slot.key, slot.entry, slot.loaded = nil, nil, false
+    pcall(m.ClearModel, m)
+  end
+
+  local i = 0
+  local function tick()
+    local busy = false
+    for _, slot in ipairs(pool) do
+      if slot.key then
+        if slot.loaded or now() - slot.started >= MODEL_TIMEOUT then
+          local ok, err = pcall(finish, slot)
+          if not ok then
+            record("models", false, { key = slot.key, error = tostring(err) })
+            slot.key, slot.entry = nil, nil
+          end
+        else
+          busy = true
+        end
+      end
+      if not slot.key and list[i + 1] then
+        i = i + 1
+        local entry = list[i]
+        slot.key, slot.entry, slot.loaded, slot.started = entry.key, entry, false, now()
+        local ok, err = pcall(slot.model.SetDisplayInfo, slot.model, entry.display)
+        if not ok then
+          -- An error for the control display is the client saying it does not exist: a pass.
+          record("models", entry.control and true or false, { key = entry.key, display = entry.display,
+            control = entry.control, error = tostring(err) })
+          slot.key, slot.entry = nil, nil
+        else
+          busy = true
+        end
+      end
+    end
+    if busy or list[i + 1] then
+      later("models", done, 0.1, tick)
+    else
+      for _, slot in ipairs(pool) do pcall(slot.model.Hide, slot.model) end
+      done()
+    end
+  end
+  tick()
+end
+
+-- Sounds: only on request, only when they would be audible anyway.
+local function cvar(name)
+  local get = (C_CVar and C_CVar.GetCVar) or GetCVar
+  local ok, v = try(get, name)
+  return ok and v or nil
+end
+
+function steps.sounds(done)
+  if not report.sound then
+    record("sounds", nil, { what = "not requested (type /pp check sound)" })
+    done()
+    return
+  end
+  local settings = db() and db().settings or {}
+  if settings.sound == false or cvar("Sound_EnableAllSound") == "0" or cvar("Sound_EnableSFX") == "0" then
+    record("sounds", nil, { what = "skipped: sound is off (game sound effects or the addon's Sound setting)" })
+    say(NAME .. ": sound check skipped because sound is off.")
+    done()
+    return
+  end
+  local list = {}
+  local ids = ns.AssetIds or {}
+  for _, k in ipairs(sortedKeys(ids.soundKits)) do
+    local v = ids.soundKits[k]
+    if type(v) == "table" then
+      for n, id in ipairs(v) do list[#list + 1] = { kind = "kit", key = k .. "#" .. n, id = id, alert = ALERT_KITS[k] } end
+    else
+      list[#list + 1] = { kind = "kit", key = k, id = v, alert = ALERT_KITS[k] }
+    end
+  end
+  for _, k in ipairs(sortedKeys(ids.sounds)) do
+    local v = ids.sounds[k]
+    if type(v) == "table" then
+      for n, id in ipairs(v) do list[#list + 1] = { kind = "file", key = k .. "#" .. n, id = id } end
+    else
+      list[#list + 1] = { kind = "file", key = k, id = v }
+    end
+  end
+  local i = 0
+  local function batch()
+    for _ = 1, 2 do
+      i = i + 1
+      local s = list[i]
+      if not s then
+        done()
+        return
+      end
+      local item = { kind = s.kind, key = s.key, id = s.id }
+      if s.alert then
+        item.what = "not played: players hear it as a real alert"
+        record("sounds", nil, item)
+      else
+        local fn = s.kind == "kit" and PlaySound or PlaySoundFile
+        if not fn then
+          -- A missing PlaySound is a failure; a missing PlaySoundFile only means file ids can't be checked.
+          item.what = s.kind == "kit" and "PlaySound is missing" or "PlaySoundFile is missing"
+          local ok = nil
+          if s.kind == "kit" then ok = false end
+          record("sounds", ok, item)
+        else
+          local ok, willPlay, handle = try(fn, s.id, "SFX")
+          if ok then item.willPlay = willPlay else item.error = tostring(willPlay) end
+          if ok and handle and StopSound then pcall(StopSound, handle) end
+          record("sounds", ok and willPlay == true, item)
+        end
+      end
+    end
+    later("sounds", done, TICK, batch)
+  end
+  batch()
+end
+
+function steps.memory(done)
+  local item = { what = "memory" }
+  if UpdateAddOnMemoryUsage then pcall(UpdateAddOnMemoryUsage) end
+  if GetAddOnMemoryUsage then
+    local ok, kb = try(GetAddOnMemoryUsage, ADDON)
+    if ok then item.addonKB = kb end
+  end
+  local ok, total = try(collectgarbage, "count")
+  if ok then item.luaHeapKB = total end
+  record("memory", item.addonKB ~= nil or item.luaHeapKB ~= nil, item)
+  done()
+end
+
+---------------------------------------------------------------------------------------------------
+-- Driver
+---------------------------------------------------------------------------------------------------
+
+local function summaryLine(name)
+  local c = report.results[name]
+  if not c then return nil end
+  local text = string.format("  %s: %d ok", name, c.pass)
+  if c.fail > 0 then text = text .. string.format(", |cffff5555%d failed|r", c.fail) end
+  if c.skip > 0 then text = text .. string.format(", %d skipped", c.skip) end
+  if (name == "textures" or name == "models") and c.discriminates == false then
+    text = text .. " (the missing control was not flagged, so these results prove little)"
+  end
+  return text
+end
+
+local function finishAll()
+  running = false
+  report.done = true
+  report.finished = time and time() or nil
+  if holder then holder:Hide() end
+  say(NAME .. " self-check finished (" .. tostring(report.build) .. "):")
+  for _, name in ipairs(ORDER) do
+    local line = summaryLine(name)
+    if line then say(line) end
+  end
+  say(NAME .. ": the full report is saved. It is now safe to /reload or log out.")
+end
+
+local function runCategory(k)
+  local name = ORDER[k]
+  if not name then
+    local ok, err = pcall(finishAll)
+    if not ok then
+      running = false
+      report.error = tostring(err)
+    end
+    return
+  end
+  local called = false
+  local function done()
+    if called then return end
+    called = true
+    if not after(TICK, function() runCategory(k + 1) end) then runCategory(k + 1) end
+  end
+  local ok, err = pcall(steps[name], done)
+  if not ok then
+    record(name, false, { what = "the check itself failed", error = tostring(err) })
+    done()
+  end
+end
+
+function SelfCheck.IsRunning() return running end
+
+function SelfCheck.Run(opts)
+  if running then return false, "running" end
+  -- Without a loaded game (ns.loadError) the report still goes into the saved table, beside the data as read.
+  if type(db()) ~= "table" then PuzzlesPeonsDB = {} end
+  local saved = db()
+  opts = opts or {}
+  running = true
+  if not holder then
+    -- A 2 x 2 frame in the bottom-left corner: shown (a hidden model may never load) but out of the way.
+    holder = CreateFrame("Frame", nil, UIParent)
+    holder:SetSize(2, 2)
+    holder:SetPoint("BOTTOMLEFT", UIParent, "BOTTOMLEFT", 0, 0)
+    holder:SetFrameStrata("BACKGROUND")
+  end
+  holder:Show()
+  report = { build = "unknown", time = time and time() or nil, done = false, sound = opts.sound and true or false,
+    results = {} }
+  saved.selfCheck = report
+  say(NAME .. ": running the self-check" .. (report.sound and " (with sounds)" or "") ..
+    ". It takes a few seconds; keep playing if you like.")
+  local ok, err = pcall(runCategory, 1)
+  if not ok then
+    running = false
+    report.error = tostring(err)
+    say(NAME .. ": the self-check stopped: " .. tostring(err))
+  end
+  return true
+end

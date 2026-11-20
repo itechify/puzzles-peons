@@ -9,6 +9,7 @@ with real drags and checks /reload, Esc mid-drag, rewards-once and combat hide. 
 - `bash scripts/test.sh`: lint plus Lua 5.1 unit tests.
 - `node --test tools/emulator/test/`: the emulator's own tests.
 - `node tools/qa/playthrough.mjs kobold elwynn 2`: a headless end-to-end run that prints the input-lock time per move.
+- `node tools/qa/scenarios.mjs [name ...]`: 11 scenarios through the real UI (all dungeons, actives, helper teams, the Team screen, interrupts, scales, /pp check). They fail on any Lua error or on an event type that was never presented.
 - `node tools/emulator/build.mjs && node tools/qa/shots.mjs _scratch/shots murloc`: headless screenshots.
 - `bash scripts/lua.sh tools/sim/sim.lua 100 200`: the balance table.
 - `python -I tools/check_paths.py`: every art path the addon uses must be in the client listfile (it needs the

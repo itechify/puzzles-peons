@@ -58,6 +58,7 @@ local function printHelp()
   say(NAME .. " commands:")
   say("  |cffffd100/pp|r or |cffffd100/peons|r - open or close the window")
   say("  |cffffd100/pp reset window|r - put the window back in the middle at its default size")
+  say("  |cffffd100/pp check|r - test this client (art, models, APIs) and save a report; |cffffd100/pp check sound|r also tests sounds")
   say("  |cffffd100/pp help|r - this list")
   say("  Esc closes the window. A run in progress is always saved.")
 end
@@ -75,6 +76,16 @@ local function slash(msg)
     if UI.Open then UI.Open() end
   elseif msg == "hide" or msg == "close" then
     if UI.Close then UI.Close() end
+  elseif msg == "check" or msg == "check sound" or msg == "selfcheck" then
+    local check = ns.SelfCheck
+    if not check then
+      say(NAME .. ": the self-check is not in this build.")
+    elseif check.IsRunning() then
+      say(NAME .. ": the self-check is already running.")
+    else
+      local ok, started, why = pcall(check.Run, { sound = msg == "check sound" })
+      if not ok or not started then say(NAME .. ": the self-check could not start (" .. tostring(ok and why or started) .. ").") end
+    end
   else
     printHelp()
   end

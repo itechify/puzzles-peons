@@ -1,5 +1,15 @@
 # Checks that need the real WoW Forever client
 
+## First five minutes
+1. Install: `tools/install.sh "<WoW>/_forever_/Interface/AddOns"`.
+2. Restart the client completely (a brand-new addon folder may not load on `/reload`) and log in.
+3. Type `/pp`, pick a squad and play Elwynn Forest's first floor (the tutorial floor).
+4. Type `/pp check`. It runs for a few seconds; wait for the chat line "It is now safe to /reload". (`/pp check sound`
+   also asks each sound whether it would play. Use it only with sound on, because you will hear short clips.)
+5. Type `/reload`. This writes the report to disk.
+6. Send `<WoW>\_forever_\WTF\Account\<account>\SavedVariables\PuzzlesPeons.lua`, plus any BugSack errors.
+   `PuzzlesPeonsDB.selfCheck` in that file holds the full report: textures, models and animations, APIs, scale, memory.
+
 Nothing in this file has been verified in-client yet. The user has not granted access to the running client.
 Everything below was verified only offline (Lua tests, the Fengari emulator, Blizzard UI source, CASC data).
 
