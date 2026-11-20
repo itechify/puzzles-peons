@@ -302,7 +302,10 @@ ns.Enemies = {
     pattern = { "pummel", "arcing_smash", "arcing_smash" }, recruit = "mechano_tank", dropRate = 0.2,
     asset = "crowd_pummeler_960", icon = I .. "Achievement_Dungeon_CoinOperatedCrowdPummeler",
     flavor = "Built for crowd control. The crowd was never consulted." },
-  mekgineer_thermaplugg = { name = "Mekgineer Thermaplugg", short = "Thermaplugg", attr = "fire", hp = 15750, atk = 770, def = 45, cd = 1, boss = true,
+  -- Revision 7.1: 18500 HP and 850 ATK (was 15750 and 770), a final boss with more HP than Aku'mai. The normal squads
+  -- were all high (Murlocs 94%) and the new numbers put them at 73 to 87%. The ATK stays at 850 or less because
+  -- the scripted Gnomeregan scenario (tools/qa) loses to the bomb frenzy at 900.
+  mekgineer_thermaplugg = { name = "Mekgineer Thermaplugg", short = "Thermaplugg", attr = "fire", hp = 18500, atk = 850, def = 45, cd = 1, boss = true,
     pattern = { "thermaplugg_bombs", "knockout_punch", "steam_blast", "knockout_punch" },
     thresholds = {
       { below = 0.5, action = "thermaplugg_volley", pattern = { "knockout_punch", "steam_blast", "thermaplugg_volley" } },

@@ -211,12 +211,13 @@ gold, +2 contract progress on a victory, a 50% boss recruit chance after the fir
 | Westfall | **Scorched Fields**: Heal orbs fall half as often | x4 / x1.35 | 12 | 300 |
 | Deadmines | **Fog of the Foundry**: -1 s move time, boss combo shields need +1 combo | x2.5 / x1.9 | 16 | 500 |
 | Shadowfang | **Blood Moon**: every enemy enrages the first time it drops below 3/4 HP | x1.25 / x1.15 | 20 | 700 |
-| Blackfathom | **The Tide Rises**: every flood lasts one turn longer | x1.1 / x1.05 | 24 | 850 |
-| Gnomeregan | **Fallout**: Blight falls in at 0.15 weight, and every bomb fuse is 1 turn shorter (never below 1) | x1.1 / x1.05 | 25 | 1,000 |
+| Blackfathom | **The Tide Rises**: every flood lasts one turn longer | x1.05 / x1 | 24 | 850 |
+| Gnomeregan | **Fallout**: Blight falls in at 0.04 weight, and every bomb fuse is 1 turn shorter (never below 1) | x1 / x1 | 25 | 1,000 |
 
 The multipliers are per dungeon, set from the balance sim, not a flat x1.6 / x1.35. Shadowfang's is small because its normal
-numbers are already tuned for evolved leaders, and Blackfathom's and Gnomeregan's are smaller still because their modifiers do more: the sim's
-Peon squad loses 20 to 30 points to Fallout's Blight alone. The Tide Rises adds a turn rather than a row because the count on every flooded cell
+numbers are already tuned for evolved leaders, and Blackfathom's and Gnomeregan's are smaller still because their modifiers do more: a x1.1 / x1.05
+bump alone cost the sim's Kobold and Murloc squads 10 to 20 points, and Fallout's Blight cost the Peon squad 25 (Revision 7.1: the Blackfathom Heroic is x1.05 / x1 and
+Gnomeregan's x1 / x1, so its modifier is the whole Heroic). The Tide Rises adds a turn rather than a row because the count on every flooded cell
 shows it, and it works the same for the Aquamancer's random cells. A spare modifier `restless` (enemy countdowns 1 lower) exists in the engine
 but no dungeon uses it.
 
@@ -249,7 +250,7 @@ but no dungeon uses it.
   | Deadmines | 13 | no healers (no creature whose active heals) | 150 / 250 / 250 |
   | Shadowfang | 14 | no Shadow creatures | 200 / 350 / 350 |
   | Blackfathom | 15 | no Frost creatures | 250 / 400 / 400 |
-  | Gnomeregan | 13 | bring at most 3 creatures (helper included) | 300 / 450 / 450 |
+  | Gnomeregan | 12 | bring at most 3 creatures (helper included) | 300 / 450 / 450 |
 
 - **Supplies** (a gold sink with tactical choice): buy with gold, bring up to 2 on a run, use one for no turn; used ones are consumed
   and unused ones return to the bag. Minor Healing Potion 60 g (heal 30% max HP), Elixir of the Mongoose 90 g (team ATK x1.5, 2 turns),
@@ -267,13 +268,29 @@ with a sensible leader and helper should win Heroic runs roughly 60 to 80% of th
 checks the leader multiplier cap. Figures last measured with the sim (Revision 4 and 5; rerun before relying on them): Heroic pooled win rates at the
 recommended levels about 70% Elwynn, 75% Westfall and 64% Deadmines; Shadowfang at level 18 about 82 to 94% for an evolved leader plus helper
 and 26 to 66% unevolved. Revision 6 (30 runs, 160 samples): the worgen roster wins 57% at 18 and 77% at 20 with Wolf Master Nandos, 83% and 90%
-with Packleader Nandos. Blackfathom and Gnomeregan (40 runs, 160 samples): at the recommended level the evolved starter leaders
-with a helper win 65 to 80% (Blackfathom, level 22) and 65 to 93% (Gnomeregan, level 24) in 13 to 18 turns, while unevolved leaders win 5 to 43%.
-The Murloc squad's 93% in Gnomeregan is the one row above the target: Frost and Nature beat most of its enemies. Gelihast leading the same Murlocs and
-Water Elemental wins 83% in Blackfathom against the Tidecaller's 65% (88% against 93% in Gnomeregan, within the noise). With the Tidecaller as his
-helper both leaders count every member, the pair reaches the x8 cap and wins 95 to 100% in 9 to 13 turns: the strongest team in the game.
-Thermaplugg's gnomes and machines win 73 to 85%, the worgen 43% in Blackfathom and 78% in Gnomeregan. Heroic at levels 24 and 25: Blackfathom
-35 to 65%, Gnomeregan 23 to 63%. The Peon squad is lowest in both Heroics; in Gnomeregan the falling Blight cuts into its five-colour matches.
+with Packleader Nandos. Blackfathom and Gnomeregan (Revision 7.1, 100 runs, 160 samples): at the recommended level the evolved starter leaders
+with a helper win 63 to 76% in Blackfathom (level 22) and 73 to 87% in Gnomeregan (level 24) in 13 to 18 turns, while unevolved leaders win 3 to 24%.
+Gelihast leading the same Murlocs and Water Elemental wins 72% in Blackfathom and 85% in Gnomeregan, level with the Tidecaller. With the Tidecaller as his
+helper both leaders count every member, the pair reaches the x8 cap and wins 98 to 100% in 9 to 12 turns: the strongest team in the game.
+Thermaplugg's gnomes and machines win 62 to 66% in Blackfathom and 73 to 80% in Gnomeregan. Heroic at levels 24 and 25: Blackfathom 67 to 81%,
+Gnomeregan 68 to 77% (evolved leaders with a helper).
+
+Revision 7.1 (the sim's outliers) and what caused them:
+- **Peon squad in Heroic (35 to 41% in Blackfathom, 29% in Gnomeregan).** Mostly the helper. The sim lent the Peon squad the Black Whelp, whose x2 needs one
+  5-orb match, while Work Complete! wants matches of many colours. The Twilight Acolyte (Dark Devotion: Shadow and Holy ATK x1.5, two of the squad's
+  colours) is worth 20 points or more. The sim now lends it in Heroic Blackfathom and in Gnomeregan, normal and Heroic (a Blackfathom recruit). The
+  Tide Rises changed nothing for the squad (38% with the modifier off). In Gnomeregan the whole modifier cost was the Blight: 48% with it off against 23%,
+  and the shorter fuse changed nothing for this squad. Fallout's Blight weight is 0.04 (was 0.15). The Heroic multipliers of both dungeons came down because a x1.1 / x1.05 bump alone
+  cost the Kobold and Murloc squads 10 to 20 points: Blackfathom x1.05 / x1, Gnomeregan x1 / x1 (the modifier is the Heroic there).
+- **Murloc squad in normal Gnomeregan (93%).** Not an attribute mix: recolouring any single enemy, or all the Nature ones, moved it by at most 2 points.
+  The squad's x3 two-colour condition is easy to meet and it rarely loses a floor before Thermaplugg.
+  The fix is the final boss: 18,500 HP and 850 ATK (was 15,750 and 770), now more HP than Aku'mai. The ATK stays at 850 or less because the scripted
+  Gnomeregan scenario in `tools/qa` cannot win against the bomb frenzy at 900. Murlocs now win 85 to 89% (87% at level 24, still a point or two over the target).
+- **Worgen roster in normal Blackfathom (41 to 43%): left as it is.** The roster is the Shadowfang recruits, so its numbers are frozen by the Shadowfang
+  rows, and no Blackfathom change moves it without moving the others past the target first. A Frost-neutral dungeon (every Frost enemy recoloured Shadow)
+  gets it to 56 to 58%. Taking 10% off the HP and ATK of the three bosses (60 runs) gets it to 57% while the Murlocs and Kobolds go to 87%. Easing Ghamoo-ra and Lady Sarevess gets
+  49%, and adding Gelihast 53% with the Kobolds at 89%. Without Rising Water it wins 52%, and the other squads gain as much. The roster has no Fire, its leader is Nature in a Frost dungeon and two of its
+  five members are not Worgen, so Lord of the Pack skips them. Swapping the Gravedigger for a Black Whelp, or the Moonwalker helper for one, made it worse (34 to 35%).
 
 ## Board mechanics (Blackfathom Deeps and Gnomeregan)
 
@@ -327,3 +344,6 @@ One line per revision, with its reason.
   needed late content that changes the drag itself. Gelihast's leader was first x2.5, x3.25 with Frost and Nature: with a Tidecaller helper that hit the cap on an
   easy two-colour condition and won every sim run in 11 turns, so it now asks for 5 combos. Leper Gnome and Viscous Fallout are Shadow, not Nature, so Frost
   does not double against almost every Gnomeregan enemy.
+- **Revision 7.1 (balance pass):** the sim lends the Peon squad the Twilight Acolyte instead of the Black Whelp in Heroic Blackfathom and in Gnomeregan; Thermaplugg is 18,500 HP and 850 ATK;
+  Fallout's Blight weight is 0.04 and the two Heroics' multipliers are x1.05 / x1 (Blackfathom) and x1 / x1 (Gnomeregan). Gnomeregan's Swift medal is 12 turns (the pooled sim p25 moved from 13). Reason: the Peon squad won 29% of Heroic Gnomeregan
+  and 35 to 41% of Heroic Blackfathom, and the Murloc squad 93% of normal Gnomeregan. The Worgen roster's 41% in Blackfathom is left (see the pacing section).

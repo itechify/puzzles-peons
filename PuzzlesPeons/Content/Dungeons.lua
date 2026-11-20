@@ -227,8 +227,10 @@ ns.Dungeons = {
       -- the Aquamancer's random cells.
       modifier = { key = "tide", name = "The Tide Rises", turns = 1,
         text = "Every flood lasts one turn longer." },
+      -- Revision 7.1: x1.05 / x1.0 (was x1.1 / x1.05). The sim lost 10 to 20 points to the old bump on top of the tide,
+      -- which left the Murloc squad at 57% and the Peon squad (with the Whelp) at 41%.
       recommended = 24,
-      hpMult = 1.1, atkMult = 1.05, rewardMult = 1.5, contractGain = 2, bossDrop = 0.5,
+      hpMult = 1.05, atkMult = 1.0, rewardMult = 1.5, contractGain = 2, bossDrop = 0.5,
       medal = { gold = 850 },
     },
   },
@@ -251,15 +253,18 @@ ns.Dungeons = {
                 trophy = "thermaplugg_gyro_core" },
     medals = {
       cleared = { gold = 300 },
-      swift = { turns = 13, gold = 450 },
+      swift = { turns = 12, gold = 450 },
       restricted = { rule = "smallTeam", text = "Bring at most 3 creatures (helper included)", gold = 450 },
     },
     art = { background = "gnomeregan", icon = I .. "INV_Misc_Bomb_04" },
     heroic = {
-      modifier = { key = "fallout", name = "Fallout", weight = 0.15, fuse = 1,
+      modifier = { key = "fallout", name = "Fallout", weight = 0.04, fuse = 1,
         text = "Blight orbs fall in with the rest, and every bomb's fuse is 1 turn shorter." },
+      -- Revision 7.1: Blight at 0.04 (was 0.15) and x1 HP / x1 ATK (was x1.1 / x1.05): the modifier carries this Heroic.
+      -- The old numbers put the Peon squad at 29% (the Blight alone cost it 25 points) and the Kobold squad near 55%; the
+      -- sim lost 10 to 20 points to the bump alone.
       recommended = 25,
-      hpMult = 1.1, atkMult = 1.05, rewardMult = 1.5, contractGain = 2, bossDrop = 0.5,
+      hpMult = 1.0, atkMult = 1.0, rewardMult = 1.5, contractGain = 2, bossDrop = 0.5,
       medal = { gold = 1000 },
     },
   },

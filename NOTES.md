@@ -6,7 +6,7 @@ camp XP, evolutions (including Packleader Nandos, Lady Sarevess and Crowd Pummel
 to end in the emulator: starter, Elwynn tutorial, Hogger, results, rewards, team, next run, up to Thermaplugg. Blackfathom and Gnomeregan bring the
 board mechanics (Rising Water, Volatile Bombs). Save version 8. **Nothing has been verified in the real client**; the emulator is not proof of client fidelity.
 
-Measured on this tree: `bash scripts/test.sh` passes 234 Lua tests; `node --test tools/emulator/test/` passes 27; `tools/qa/scenarios.mjs` holds 30 scenarios
+Measured on this tree: `bash scripts/test.sh` passes 235 Lua tests; `node --test tools/emulator/test/` passes 27; `tools/qa/scenarios.mjs` holds 30 scenarios
 (`grep -c "^scenario(" tools/qa/scenarios.mjs`); the 9 sets of `tools/qa/shots_all.sh` produce 189 screenshots (`shots_deeps` makes 19 of them).
 `shots_heroic` pins its run seeds, so its boards no longer depend on the clock. Recount these when you change them; do not trust this paragraph.
 
@@ -20,7 +20,10 @@ Measured on this tree: `bash scripts/test.sh` passes 234 Lua tests; `node --test
 - `node tools/emulator/build.mjs`, then `bash tools/qa/shots_all.sh <name>`: screenshots into `_scratch/out/<name>/<set>/`. To check a refactor is visual-only, run it before and after
   and `python -I tools/qa/compare_shots.py _scratch/out/before _scratch/out/after` (needs Pillow). A single set: `node tools/qa/shots_<set>.mjs <outDir>`.
 - `bash scripts/lua.sh tools/sim/sim.lua 100 200 [filter]`: the balance table (`medals`, `heroic`, `shadowfang`, `blackfathom`, `gnomeregan` filters); `tools/sim/tutorial.lua 200` for the tutorial floor.
-  Same seeds every run. The full 40-run table takes about 8 minutes; to check that a change leaves a dungeon alone, run it per dungeon (`" westfall L"`) and diff the rows.
+  Same seeds every run. The full 40-run table takes about 8 minutes; to check that a change leaves a dungeon alone, run it per dungeon (`" westfall "`) and diff the rows.
+  A filter may list alternatives with `|` (`"murloc*+helper gnomeregan|peon*+helper gnomeregan"`). Process-local knobs, none of which touch content: `HEROIC_MULT`, `HEROIC_MODPARAM`,
+  `HEROIC_NOMOD`, `DUNGEON_MULT`, `ENEMY="grubbis.hp=1.1,dark_iron_agent.attr=shadow"`, `HELPER="gnomeregan.peon=twilight_acolyte"` and `DIAG=1` (adds the team HP and the defeat causes per floor).
+  One row at 100 runs has a standard error of about 5 points, so 40-run rows cannot separate changes under about 10.
 - `python -I tools/check_paths.py`: every art path the addon uses must be in the client listfile. It needs the cache at `_scratch/extract/net/listfile.csv`; re-create it with `tools/extract`.
 - `python -I tools/qa/api_audit/audit.py`: the offline WoW API audit.
 - `node tools/qa/oldsaves.mjs`: real saves from every past save version (v1 to v7) load at HEAD and finish their runs. The old builds get one in-memory guard: their
@@ -40,6 +43,10 @@ Measured on this tree: `bash scripts/test.sh` passes 234 Lua tests; `node --test
   The state is one number saved in `run.rng`.
 - **Leader cap:** stacked leader and helper ATK is clamped at x8 (`Skills.LEADER_ATK_CAP`); `tests/balance_test.lua` enumerates every pair a save can own. Zug Zug, Work Complete! and Candle Is Mine!
   are scoped to their own family so the cap rarely bites.
+- **Balance pass (Revision 7.1).** Heroic Peon rows were mostly a sim helper problem: the Black Whelp's 5-orb x2 fights Work Complete!, so Heroic Blackfathom and all of Gnomeregan lend the Peon squad the
+  Twilight Acolyte (`HEROIC_HELPERS` and `HELPERS.gnomeregan` in `tools/sim/sim.lua`; Shadowfang and earlier keep the Whelp, their rows are byte-identical). Fallout's Blight weight is 0.04, Blackfathom's Heroic is
+  x1.05 / x1 and Gnomeregan's x1 / x1 (tests allow x1 for hard dungeons), and Thermaplugg is 18,500 HP and 850 ATK. The scripted Gnomeregan scenario in `tools/qa` loses to the bomb frenzy
+  when his ATK is 900 or more, so keep it at 850 or less (or give that scenario a `bossPool`). Details and what was ruled out are in `docs/DESIGN.md`, "Pacing targets".
 - **Heroic multipliers are per dungeon** from the sim, not a flat x1.6 / x1.35. Westfall's modifier is Scorched Fields because the planned Restless Harvest changed nothing against Foe Reaper
   (`restless` stays in the engine, unused). Shadowfang's Heroic is small because normal Shadowfang is already tuned for evolved leaders.
 - **Medal Swift turns** are the pooled 25th percentile of the sim at each dungeon's recommended level; rerun `sim.lua ... medals` if the balance changes.
@@ -61,11 +68,13 @@ Measured on this tree: `bash scripts/test.sh` passes 234 Lua tests; `node --test
   category) beside the emulator's, so the first in-client run can confirm them. `node tools/qa/textfit.mjs` reports nothing cut off;
   a handful of strings sit within 5% of their box and may need a trim once the client's numbers are known.
 - Dungeon cards show the per-encounter drop chance but not "expected clears".
-- The simulator's win rates in `docs/DESIGN.md` were measured at Revisions 4 and 5 (Blackfathom and Gnomeregan at Revision 7); rerun before tuning from them.
-- Gelihast leading the Murlocs with the Tidecaller as helper still wins 95 to 100% of sim runs in Blackfathom and Gnomeregan (9 to 13 turns): the late-game Murloc home
-  is the strongest team in the game. Watch it in play before tuning it down. The Murloc squad (Tidecaller and Water Elemental) wins 93% in normal Gnomeregan, above the
-  60-85% target, because Frost and Nature beat most of its enemies.
-- Heroic Gnomeregan is the hardest content: the sim's Peon squad wins about 23% at the level cap (Fallout's Blight cuts into its five-colour matches), Kobold 53%, Murloc 63%.
+- The simulator's win rates in `docs/DESIGN.md` were measured at Revisions 4 and 5 for the first four dungeons and at Revision 7.1 for Blackfathom and Gnomeregan (100 runs); rerun before tuning from them.
+- Gelihast leading the Murlocs with the Tidecaller as helper still wins 98 to 100% of sim runs in Blackfathom and Gnomeregan (9 to 12 turns): the late-game Murloc home
+  is the strongest team in the game. Watch it in play before tuning it down. The Murloc squad (Tidecaller and Water Elemental) now wins 85 to 89% in normal Gnomeregan (it was 93 to 95%),
+  still a point or two over the 60-85% target; it loses almost nothing before Thermaplugg, and recolouring enemies does not move it.
+- The Worgen roster wins 41 to 43% in normal Blackfathom and was left alone: its recruits are frozen by the Shadowfang rows, and every Blackfathom change that lifts it past 55% pushes the Murloc or Kobold squad over 85%
+  (`docs/DESIGN.md`, "Pacing targets", has the experiments). Decide whether that roster should be a target at all, or ease Blackfathom as a whole and accept Kobolds near 87%.
+- Heroic at 100 runs (Revision 7.1): Blackfathom (levels 24 and 25) Murloc 67 to 68%, Kobold 74 to 81%, Peon 77 to 78%; Gnomeregan (level 25) Murloc 77%, Kobold 68%, Peon 74%. The unevolved leaders still win under 20%.
 - The Blackfathom and Gnomeregan models, HD humanoids and family sounds are unchecked in the client (`docs/CLIENT_CHECKS.md`, "Visuals and models" and "Sound").
 
 ## Next priorities
@@ -78,3 +87,4 @@ Measured on this tree: `bash scripts/test.sh` passes 234 Lua tests; `node --test
 ## Where things are
 - `docs/DESIGN.md` the game as built; `docs/ARCHITECTURE.md` module contracts, data shapes, event log, save versions; `docs/EMULATOR.md` the browser harness;
   `docs/research/assets.md` where asset ids come from; `docs/research/critiques/` playtest and critique reports (index in its README).
+- Decision (2026-11-20): Worgen at about 41% in normal Blackfathom is accepted as roster-bound. A Nature-led team without Fire in a Frost dungeon should struggle, and easing the dungeon would push the other squads near 87%.

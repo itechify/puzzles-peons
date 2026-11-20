@@ -50,6 +50,15 @@ for d, hp, atk in (os.getenv("DUNGEON_MULT") or ""):gmatch("(%a+)=([%d%.]+)/([%d
     end
   end
 end
+-- Tuning knob (Revision 7.1): ENEMY="dark_iron_agent.attr=shadow,grubbis.hp=1.1,grubbis.atk=0.95" changes single
+-- enemies for this process only: attr= replaces the attribute, hp= and atk= multiply the base stat.
+for k, field, v in (os.getenv("ENEMY") or ""):gmatch("([%w_]+)%.(%a+)=([%w%.]+)") do
+  local e = ns.Enemies[k]
+  if e then
+    if field == "attr" then e.attr = v
+    elseif field == "hp" or field == "atk" then e[field] = math.floor(e[field] * tonumber(v) + 0.5) end
+  end
+end
 -- Tuning knob (Revision 5): HEROIC_MODPARAM="shadowfang.below=0.75" sets one numeric heroic modifier parameter.
 for d, k, v in (os.getenv("HEROIC_MODPARAM") or ""):gmatch("(%a+)%.(%a+)=([%d%.]+)") do
   local h = ns.Dungeons[d] and ns.Dungeons[d].heroic
@@ -64,6 +73,14 @@ end
 local RUNS = tonumber(arg and arg[1]) or 40
 local SAMPLES = tonumber(arg and arg[2]) or 160
 local FILTER = arg and arg[3]
+-- A filter may list several alternatives separated by "|" (a row is kept when its label contains any of them).
+local function labelMatches(label)
+  if not FILTER then return true end
+  for term in (FILTER .. "|"):gmatch("([^|]*)|") do
+    if term ~= "" and label:find(term, 1, true) then return true end
+  end
+  return false
+end
 
 ------------------------------------------------------------------------ bot
 
@@ -278,8 +295,24 @@ local HELPERS = {
   -- Water Elemental: Frost x2 at 4+ combos; Black Whelp: x2 at a 5+ orb combo (Kobold Fire, Peon rainbow).
   shadowfang = { murloc = "water_elemental", kobold = "black_whelp", peon = "black_whelp" },
   blackfathom = { murloc = "water_elemental", kobold = "black_whelp", peon = "black_whelp" },
-  gnomeregan = { murloc = "water_elemental", kobold = "black_whelp", peon = "black_whelp" },
+  -- Revision 7.1: the Whelp's x2 needs one 5-orb match, which fights Work Complete!'s many-colour matches (a Peon squad
+  -- with it won 57% here and 29% in Heroic). The Twilight Acolyte (Dark Devotion: Shadow and Holy ATK x1.5, two of the
+  -- squad's colours) is a Blackfathom recruit, so it is in hand by Gnomeregan.
+  gnomeregan = { murloc = "water_elemental", kobold = "black_whelp", peon = "twilight_acolyte" },
 }
+-- Heroic helpers that differ from the normal dungeon's: Heroic needs the Cleared medal, so the dungeon's own recruits are
+-- in the collection by then. Blackfathom's normal row keeps the Whelp (the Acolyte would make it 88%, and it is only a
+-- 15% drop on the floor that first needs it).
+local HEROIC_HELPERS = {
+  blackfathom = { peon = "twilight_acolyte" },
+}
+
+-- Tuning knob (Revision 7.1): HELPER="gnomeregan.peon=ghamoo_ra,blackfathom.peon=twilight_acolyte" swaps the helper
+-- a squad is lent in those dungeons, for this process only (to test whether a low row is the helper's fault).
+for d, s, k in (os.getenv("HELPER") or ""):gmatch("(%a+)%.(%a+)=([%w_]+)") do
+  if HELPERS[d] then HELPERS[d][s] = k end
+  if HEROIC_HELPERS[d] then HEROIC_HELPERS[d][s] = k end
+end
 
 local ROSTERS = {
   elemental = { "fire_elemental", "harvest_golem", "water_elemental", "riverpaw_mystic", "earth_elemental" },
@@ -313,7 +346,8 @@ if HEROIC then
         for _, evolve in ipairs({ false, true }) do
           if canEvolve or not evolve then
             CONFIGS[#CONFIGS + 1] = { starter = starter, dungeon = d, level = level, heroic = true,
-              helper = (ns.Dungeons[d].hard and HELPERS[d] or HELPERS.deadmines)[starter], evolve = evolve or nil }
+              helper = (HEROIC_HELPERS[d] and HEROIC_HELPERS[d][starter])
+                or (ns.Dungeons[d].hard and HELPERS[d] or HELPERS.deadmines)[starter], evolve = evolve or nil }
           end
         end
       end
@@ -407,10 +441,12 @@ print(pad("config", 31) .. pad("win%", 7) .. pad("turns", 7) .. pad("p25", 6) ..
 for _, cfg in ipairs(CONFIGS) do
   local label = (cfg.name or cfg.starter) .. (cfg.evolve and "*" or "") .. (cfg.helper and "+helper" or "") .. " "
     .. cfg.dungeon .. (cfg.heroic and " heroic" or "") .. " L" .. cfg.level
-  if not FILTER or label:find(FILTER, 1, true) then
+  if labelMatches(label) then
     local wins, turnSum, normalTurns, normalN, bossTurns, bossN, hpSum = 0, 0, 0, 0, 0, 0, 0
     local miniTurns, miniN = 0, 0
     local died = {}
+    local startHp
+    local causes = {} -- DIAG=1: "F<floor>/<cause>" counts of the defeats (Game's recap)
     local winTurns = {}
     local nFloors = #ns.Dungeons[cfg.dungeon].floors
     local bossFloors = {}
@@ -420,6 +456,7 @@ for _, cfg in ipairs(CONFIGS) do
       local seed = 1000 + k * 7919
       local db = setupDb(cfg.starter, cfg.level, cfg.dungeon, cfg.helper, cfg.roster, cfg.evolve, cfg.heroic)
       assert(Game.startRun(db, cfg.dungeon, seed, cfg.heroic and { heroic = true } or nil))
+      if k == 1 then startHp = db.run.maxHp end
       local bot = RNG.new(seed * 7 + 3)
       local turns, floorStart, guard = 0, 0, 0
       local lastHpFrac = 0
@@ -452,6 +489,10 @@ for _, cfg in ipairs(CONFIGS) do
       else
         local f = res and res.floor or 0
         died[f] = (died[f] or 0) + 1
+        if os.getenv("DIAG") then
+          local ck = "F" .. f .. "/" .. tostring(res and res.recap and res.recap.cause or "?")
+          causes[ck] = (causes[ck] or 0) + 1
+        end
       end
     end
     local diedTxt = {}
@@ -465,6 +506,13 @@ for _, cfg in ipairs(CONFIGS) do
       .. pad(bossN > 0 and f1(bossTurns / bossN) or "-", 7)
       .. pad(wins > 0 and (string.format("%d", math.floor(hpSum / wins * 100 + 0.5)) .. "%") or "-", 8)
       .. table.concat(diedTxt, " "))
+    if os.getenv("DIAG") then
+      local keys = {}
+      for k in pairs(causes) do keys[#keys + 1] = k end
+      table.sort(keys)
+      for i, k in ipairs(keys) do keys[i] = k .. ":" .. causes[k] end
+      print(string.format("    team HP %d; causes: %s", math.floor(startHp or 0), table.concat(keys, " ")))
+    end
   end
 end
 
