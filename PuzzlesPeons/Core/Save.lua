@@ -6,7 +6,7 @@ local ADDON, ns = ...
 local Save = {}
 ns.Save = Save
 
-Save.CURRENT = 6
+Save.CURRENT = 7
 
 Save.DEFAULT_SETTINGS = {
   sound = true,
@@ -134,6 +134,20 @@ Save.MIGRATIONS = {
         nxt.unlocked = true
       end
     end
+  end,
+
+  [7] = function(db)
+    -- v6 -> v7: saved teams. profile.teams always holds Profile.MAX_TEAMS team tables (an empty one is a
+    -- free place) and profile.activeTeam is an integer in that range. Team 1 is kept as it is, and so is
+    -- any other team table the save already had; the rest start empty. Nothing is granted. A run in
+    -- progress needs nothing: it plays from its own team snapshot.
+    local p = db.profile
+    if type(p) ~= "table" then return end
+    if type(p.teams) ~= "table" then p.teams = {} end
+    for t = 1, ns.Profile.MAX_TEAMS do
+      if type(p.teams[t]) ~= "table" then p.teams[t] = {} end
+    end
+    if not ns.Profile.validTeam(p.activeTeam) then p.activeTeam = 1 end
   end,
 }
 

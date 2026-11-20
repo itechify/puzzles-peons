@@ -723,11 +723,11 @@ end
 -- in the team swaps places with the slot's current member.
 function Game.setTeamSlot(db, teamIdx, slot, uid)
   local p = db.profile
+  if db.run then return false, "runInProgress" end -- the run keeps its own team snapshot
   if type(slot) ~= "number" or slot < 1 or slot > ns.Profile.TEAM_SIZE or slot ~= math.floor(slot) then
     return false, "badSlot"
   end
-  if type(teamIdx) ~= "number" or teamIdx < 1 or teamIdx ~= math.floor(teamIdx) then return false, "badTeam" end
-  if teamIdx > #p.teams + 1 then return false, "badTeam" end
+  if not ns.Profile.validTeam(teamIdx) then return false, "badTeam" end
   local team = p.teams[teamIdx] or {}
   if uid == nil then
     if slot == 1 then return false, "leaderRequired" end
@@ -746,6 +746,95 @@ function Game.setTeamSlot(db, teamIdx, slot, uid)
   team[slot] = uid
   p.teams[teamIdx] = team
   return true
+end
+
+------------------------------------------------------------------------ saved teams
+
+-- The saved teams for the team tabs, one record per place (Profile.MAX_TEAMS of them):
+-- { index, active, empty, count, leader = creatureKey|nil, members = { { slot, uid, key } } }.
+-- members are in slot order and hold only creatures this build knows; leader is the slot-1 creature.
+function Game.teams(db)
+  local p = db.profile
+  local out = {}
+  for t = 1, ns.Profile.MAX_TEAMS do
+    local team = type(p.teams[t]) == "table" and p.teams[t] or {}
+    local rec = { index = t, active = t == p.activeTeam, empty = ns.Profile.teamEmpty(p, t), members = {} }
+    for slot = 1, ns.Profile.TEAM_SIZE do
+      local e = team[slot] and p.collection[team[slot]]
+      if e and ns.Creatures[e.key] then
+        rec.members[#rec.members + 1] = { slot = slot, uid = e.uid, key = e.key }
+        if slot == 1 then rec.leader = e.key end
+      end
+    end
+    rec.count = #rec.members
+    out[t] = rec
+  end
+  return out
+end
+
+-- Makes a saved team the one runs use. Refused during a run ("inRun": the screens show the profile team
+-- beside a run that plays its own snapshot) and for an empty team ("emptyTeam": once a starter is chosen
+-- the active team always has someone in it). Returns true or false, reason.
+function Game.setActiveTeam(db, teamIdx)
+  local p = db.profile
+  if not ns.Profile.validTeam(teamIdx) then return false, "badTeam" end
+  if teamIdx == p.activeTeam then return true end
+  if db.run then return false, "inRun" end
+  if ns.Profile.teamEmpty(p, teamIdx) then return false, "emptyTeam" end
+  p.activeTeam = teamIdx
+  return true
+end
+
+-- Copies team `from` over team `to`, slot for slot (holes included); whatever `to` held is replaced.
+-- Returns true or false, reason ("badTeam", also for from == to; "inRun"; "emptyTeam" when `from` is empty).
+function Game.copyTeam(db, from, to)
+  local p = db.profile
+  if not (ns.Profile.validTeam(from) and ns.Profile.validTeam(to)) or from == to then return false, "badTeam" end
+  if db.run then return false, "inRun" end
+  if ns.Profile.teamEmpty(p, from) then return false, "emptyTeam" end
+  local src, copy = p.teams[from], {}
+  for slot = 1, ns.Profile.TEAM_SIZE do copy[slot] = src[slot] end
+  p.teams[to] = copy
+  return true
+end
+
+-- Empties a saved team (its creatures stay in the collection). Clearing the active team hands over to the
+-- nearest saved team, the one before it first; the last saved team cannot be cleared ("lastTeam").
+-- Returns true or false, reason ("badTeam" | "inRun" | "lastTeam").
+function Game.clearTeam(db, teamIdx)
+  local p = db.profile
+  if not ns.Profile.validTeam(teamIdx) then return false, "badTeam" end
+  if db.run then return false, "inRun" end
+  if teamIdx == p.activeTeam then
+    local nxt
+    for t = teamIdx - 1, 1, -1 do
+      if not ns.Profile.teamEmpty(p, t) then nxt = t break end
+    end
+    for t = teamIdx + 1, ns.Profile.MAX_TEAMS do
+      if nxt then break end
+      if not ns.Profile.teamEmpty(p, t) then nxt = t end
+    end
+    if not nxt then return false, "lastTeam" end
+    p.activeTeam = nxt
+  end
+  p.teams[teamIdx] = {}
+  return true
+end
+
+-- Would a saved team (default: the active one) earn this dungeon's Restricted medal if it won now?
+-- { rule, need = the rule's text, met, offenders = { creature names } }, or nil when the dungeon has no
+-- such medal. The same judgement as the commit's (Progression.medalProgress on the team's members).
+function Game.restrictedCheck(db, dungeonKey, teamIdx)
+  local d = ns.Dungeons[dungeonKey]
+  local m = d and d.medals and d.medals.restricted
+  if not m then return nil end
+  local members = ns.Run.teamMembers(db.profile, teamIdx)
+  for _, rec in ipairs(ns.Progression.medalProgress(dungeonKey, { team = members, turn = 0 })) do
+    if rec.id == "restricted" then
+      return { rule = m.rule, need = rec.need, met = rec.met, offenders = rec.got }
+    end
+  end
+  return nil
 end
 
 -- Team preview for the team screen: { hp, rcv, moveTime, members = {...}, leader, leaderName,

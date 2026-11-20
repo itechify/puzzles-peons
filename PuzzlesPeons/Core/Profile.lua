@@ -7,13 +7,14 @@ ns.Profile = Profile
 
 Profile.TEAM_SIZE = 5
 Profile.HELPER_SLOT = 5   -- the helper: its leader skill applies alongside the slot-1 leader's
+Profile.MAX_TEAMS = 5     -- saved teams: profile.teams always holds this many tables (an empty one is a free place)
 
 function Profile.new()
   return {
     starter = nil,
     gold = 0, nextUid = 1, nextRunId = 1,
     collection = {},
-    teams = { {} }, activeTeam = 1,
+    teams = { {}, {}, {}, {}, {} }, activeTeam = 1,   -- MAX_TEAMS teams; activeTeam is the one runs use
     items = {},
     -- [dungeonKey] = { unlocked, clears, best, heroicClears, heroicBest } (heroic*: Revision 4, set by the
     -- first Heroic win; read them as `tonumber(prog.heroicClears) or 0`)
@@ -96,6 +97,22 @@ function Profile.pityCopy(p)
   return out
 end
 
+-- Is this a saved-team index (an integer from 1 to MAX_TEAMS)?
+function Profile.validTeam(teamIdx)
+  return type(teamIdx) == "number" and teamIdx >= 1 and teamIdx <= Profile.MAX_TEAMS and teamIdx == math.floor(teamIdx)
+end
+
+-- A team with no creature of the collection in any slot is empty: a free place for a new team.
+function Profile.teamEmpty(p, teamIdx)
+  local team = type(p.teams) == "table" and p.teams[teamIdx] or nil
+  if type(team) ~= "table" then return true end
+  for slot = 1, Profile.TEAM_SIZE do
+    local uid = team[slot]
+    if uid ~= nil and p.collection[uid] then return false end
+  end
+  return true
+end
+
 -- Fills missing or wrongly typed fields with defaults; keeps everything else. Returns profile.
 function Profile.repair(p)
   if type(p) ~= "table" then p = Profile.new() end
@@ -121,7 +138,9 @@ function Profile.repair(p)
   if type(p.nextUid) ~= "number" or p.nextUid <= maxUid then p.nextUid = maxUid + 1 end
   if type(p.nextRunId) ~= "number" or p.nextRunId < 1 then p.nextRunId = 1 end
   if type(p.teams) ~= "table" then p.teams = {} end
-  if type(p.teams[1]) ~= "table" then p.teams[1] = {} end
+  for t = 1, Profile.MAX_TEAMS do
+    if type(p.teams[t]) ~= "table" then p.teams[t] = {} end
+  end
   for t, team in pairs(p.teams) do
     if type(team) ~= "table" then
       p.teams[t] = {}
@@ -134,7 +153,7 @@ function Profile.repair(p)
       end
     end
   end
-  if type(p.activeTeam) ~= "number" or type(p.teams[p.activeTeam]) ~= "table" then p.activeTeam = 1 end
+  if not Profile.validTeam(p.activeTeam) then p.activeTeam = 1 end
   if type(p.items) ~= "table" then p.items = {} end
   if type(p.dungeons) ~= "table" then p.dungeons = {} end
   for key, prog in pairs(p.dungeons) do

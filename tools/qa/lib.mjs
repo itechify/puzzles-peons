@@ -122,6 +122,10 @@ loud(ns.Combat, "intentDamage", "Combat.intentDamage")
 for _, name in ipairs({ "contractsUnlocked", "contractOptions", "dungeonMedals", "trainCost" }) do
   if G[name] then loud(G, name, "Game." .. name) end
 end
+-- Saved teams: the tabs and the Restricted medal's verdict are read inside a pcall too.
+for _, name in ipairs({ "teams", "restrictedCheck" }) do
+  if G[name] then loud(G, name, "Game." .. name) end
+end
 if ns.Progression.evolveLevel then loud(ns.Progression, "evolveLevel", "Progression.evolveLevel") end
 if ns.Skills.matches then loud(ns.Skills, "matches", "Skills.matches") end
 

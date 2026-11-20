@@ -41,6 +41,8 @@ Recount these when you change them; do not trust this paragraph.
 - **Offline evidence for client assumptions:** our TGAs match the format of 2,758 working TGAs in installed addons (type 2, 32 bpp, 8-bit alpha), and the installed Forever addon Curator uses the same PlayerModel calls
   (`SetDisplayInfo` in a pcall, `OnModelLoaded`, `HasAnimation`, camera setters). The middle dot renders in installed addons, so player text may use it.
 
+- Saved teams (up to 5) with tabs on Team and Home; Restricted medal tooltips say which team qualifies. Save version 7.
+
 ## Known issues
 - Unverified in the real client: drag feel, models, animations, sounds, TGA rendering, text fit and CPU. The first session follows `docs/CLIENT_CHECKS.md`, "First five minutes".
 - Text fit is measured with the client's fonts in the emulator but not yet calibrated: `/pp check` now records GameFontNormal metrics (the `fonts`
@@ -51,7 +53,6 @@ Recount these when you change them; do not trust this paragraph.
 
 ## Next priorities
 1. Run `docs/CLIENT_CHECKS.md` in the real client (first five minutes, then the groups) and fix what it finds: model framing, text fit, sounds.
-2. A team switcher: saved teams per dungeon (`profile.teams` and `activeTeam` already exist; the UI only edits the active team and has no way to switch).
 3. A sound pass in the client.
 4. Packleader Nandos is only reachable after the first Shadowfang clear (the staff is its trophy), so it is a Heroic tool; watch whether players miss it.
 

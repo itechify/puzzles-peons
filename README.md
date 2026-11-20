@@ -19,6 +19,7 @@ across the board. Every orb it passes swaps along the way, and matches, cascades
 - Medals for each dungeon (Cleared, Swift, Restricted and Heroic) pay gold and count toward your contract.
 - Camp XP: creatures left off your team still earn a share of every run, so your bench keeps up.
 - Supplies: potions you buy with gold and bring on a run. Using one costs no turn.
+- Up to five saved teams. Switch between them on the Team screen or Home; the Restricted medal tooltip says which team qualifies.
 - Built for interruptions: close it any time, even mid-drag. Your run is saved after every move and survives `/reload` and
   logout. It hides itself when you enter combat.
 

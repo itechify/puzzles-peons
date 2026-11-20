@@ -496,8 +496,8 @@ T.test("v5 -> v6: Shadowfang opens for a save that cleared the Deadmines, stays 
   local cleared = v5(1)
   local saved = Util.deepCopy(cleared)
   local m = Game.init(Util.deepCopy(saved))
-  T.eq(m.version, 6)
-  T.eq(Save.CURRENT, 6)
+  T.eq(m.version, Save.CURRENT)
+  T.ok(Save.CURRENT >= 6, "v6 or later (saved teams add v7)")
   T.eq(m.profile.dungeons.shadowfang, { unlocked = true, clears = 0 })
   T.eq(m.run, saved.run, "the run in progress is untouched")
   T.eq(m.profile.gold, saved.profile.gold, "nothing granted")
@@ -510,6 +510,6 @@ T.test("v5 -> v6: Shadowfang opens for a save that cleared the Deadmines, stays 
   T.eq(again.profile, m.profile)
   -- A garbage dungeons table does not break the migration.
   local junk = Save.migrate({ version = 5, profile = { dungeons = { deadmines = "x" } } })
-  T.eq(junk.version, 6)
+  T.eq(junk.version, Save.CURRENT)
   T.eq(junk.profile.dungeons.shadowfang, nil)
 end)

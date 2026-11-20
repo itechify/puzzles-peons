@@ -110,12 +110,22 @@ local function create(parent)
   team.title = W.Text(team, "normal", "Your team", "gold")
   team.title:SetPoint("TOPLEFT", G + 4, -G - 4)
 
+  -- Saved teams: once there is a second one, its tabs take the title's place (one click switches).
+  team.tabs = W.TeamTabs(team, {
+    tabW = 20, tabH = 18, gap = 2,
+    onPick = function(picked) f:PickTeam(picked) end,
+  })
+  team.tabs:SetPoint("TOPLEFT", G + 4, -G - 2)
+  team.tabs:Hide()
+
   team.totals = W.Text(team, "highlight", nil, "text")
   team.totals:SetPoint("LEFT", team.title, "RIGHT", 14, 0)
 
   team.edit = W.Button(team, {
     text = "Edit team", width = 84, height = 24, font = "small",
-    tooltip = "Edit team", tooltipBody = "Change the leader, the helper and the members; train and evolve creatures.",
+    tooltip = "Edit team", tooltipBody = {
+      "Change the leader, the helper and the members; train and evolve creatures.",
+      { "You can save up to five teams there and switch between them.", "dim" } },
     onClick = function() UI.Show("team") end,
   })
   team.edit:SetPoint("TOPRIGHT", -G - 2, -G)
@@ -183,9 +193,35 @@ local function create(parent)
 
   -------------------------------------------------------------------------------------------- team
 
+  -- A click on a team tab: that team is the one dungeons get from now on.
+  function f:PickTeam(picked)
+    local D = UI.Data
+    if picked.active then return end
+    local ok, why = D.switchTeam(picked.index)
+    if ok then
+      W.Sound("tab")
+    else
+      self.message:Say(why)
+      W.Sound("error")
+    end
+    -- Everything that reads the team follows: the cards' level check, the leader note, the "Next:" line.
+    self:Refresh()
+  end
+
   function f:RefreshTeam()
     local D = UI.Data
     local team = self.team
+    local tabs = team.tabs
+    tabs:Refresh()
+    local several = tabs.saved > 1
+    tabs:SetShown(several)
+    team.title:SetShown(not several)
+    team.totals:ClearAllPoints()
+    if several then
+      team.totals:SetPoint("LEFT", tabs, "RIGHT", 10, 0)
+    else
+      team.totals:SetPoint("LEFT", team.title, "RIGHT", 14, 0)
+    end
     local teamUids = D.team()
     local helperSlot = D.helperSlot()
     for slot = 1, 5 do
@@ -214,11 +250,19 @@ local function create(parent)
       D.skillLines(team.leader, team.helper, nil)
       return
     end
-    local text = "HP " .. fmt(preview.hp) .. "    RCV " .. fmt(preview.rcv)
-    if preview.moveTime and ns.Describe and ns.Describe.seconds then
-      text = text .. "    Move " .. ns.Describe.seconds(preview.moveTime)
+    local move = (preview.moveTime and ns.Describe and ns.Describe.seconds) and
+      ("Move " .. ns.Describe.seconds(preview.moveTime)) or nil
+    -- The totals share their row with the title or the tabs and the Edit button: the first wording that
+    -- fits (closer together, then without the move time, which the Team screen also shows).
+    local left = several and (tabs:GetWidth() + 10) or ((team.title:GetStringWidth() or 0) + 14)
+    local room = INNER - (G + 4) - left - 84 - (G + 2) - 6
+    local hp, rcv = "HP " .. fmt(preview.hp), "RCV " .. fmt(preview.rcv)
+    local tries = { hp .. "    " .. rcv .. (move and ("    " .. move) or ""),
+      hp .. "  " .. rcv .. (move and ("  " .. move) or ""), hp .. "  " .. rcv }
+    for i = 1, #tries do
+      team.totals:SetText(tries[i])
+      if (team.totals:GetStringWidth() or 0) <= room then break end
     end
-    team.totals:SetText(text)
     -- Each skill line ends with the members its multipliers reach ("Affects: Tidehunter, Forager."), and a
     -- skill that reaches one member or none with what it is for ("Works best with: Gnolls, Beasts.").
     -- Five lines between them: the leader's skill takes up to three, the helper's what is left.

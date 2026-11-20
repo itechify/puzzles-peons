@@ -301,6 +301,7 @@ function D.medalIcon(id)
 end
 
 -- A dungeon's medals in display order: { { id, name, desc, gold, earned, icon } }. {} when this core has none.
+-- A Restricted medal still to earn also has teamLines: whether the active team qualifies (D.restrictedLines).
 function D.medals(key)
   local Game, db = ns.Game, ns.db
   if not (Game and Game.dungeonMedals and db and db.profile and key) then return {} end
@@ -312,7 +313,8 @@ function D.medals(key)
       out[#out + 1] = { id = m.id, name = m.name or tostring(m.id), desc = m.desc or "",
         gold = tonumber(m.gold) or 0, earned = m.earned and true or false, icon = D.medalIcon(m.id),
         -- Revision 4: the Heroic medal while Heroic is still closed.
-        locked = m.id == "heroic" and m.unlocked == false }
+        locked = m.id == "heroic" and m.unlocked == false,
+        teamLines = (m.id == "restricted" and not m.earned and D.restrictedLines) and D.restrictedLines(key) or nil }
     end
   end
   return out
@@ -324,6 +326,7 @@ function D.medalTooltip(m)
   if m.desc and m.desc ~= "" then body[#body + 1] = m.desc .. "." end
   local pay = (m.gold and m.gold > 0) and ("+" .. ns.Util.fmtThousands(m.gold) .. " gold, ") or ""
   body[#body + 1] = { pay .. "+1 contract progress", "gold" }
+  for _, line in ipairs(m.teamLines or {}) do body[#body + 1] = line end
   if m.earned == true then
     body[#body + 1] = { "Earned.", "good" }
   elseif m.earned == false then

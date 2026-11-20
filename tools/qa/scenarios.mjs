@@ -2816,6 +2816,210 @@ scenario('rev6', 'Revision 6 on the real core: the evolve-prep Next goal, "Best 
 });
 
 // ---------------------------------------------------------------------------------------------------------------
+// Saved teams. Every team change is a real click on a tab or a button; Lua only reads state and skips the tutorial.
+const teamOf = (qa, i) => qa.lua1(`local t = PuzzlesPeonsDB.profile.teams[${i}]; local o = {} for s = 1, 5 do o[s] = tostring(t[s]) end return table.concat(o, ",")`);
+const activeTeam = (qa) => qa.lua1('return PuzzlesPeonsDB.profile.activeTeam');
+const teamTab = (i) => `${TEAMS}.tabs:TabOf(${i})`;
+const homeTab = (i) => `${HOME}.team.tabs:TabOf(${i})`;
+const teamMessage = (qa) => plain(qa.lua1(`return ${TEAMS}.message.text:GetText()`));
+// The Restricted medal on a dungeon's Home card (the list is wheeled to the card first).
+function restrictedMedal(qa, key) {
+  const c = qa.homeCell(key);
+  const i = qa.lua1(`for i, m in ipairs(${HOME}.list.cells[${c}].medals) do if m:IsShown() and m.medal and m.medal.id == "restricted" then return i end end return nil`);
+  qa.check(!!i, `${key}: the card shows its Restricted medal`);
+  return `${HOME}.list.cells[${c}].medals[${i}]`;
+}
+// The tab row, the slots and the grid of the Team screen keep clear of each other and of the nav strip.
+function checkTeamLayout(qa, where) {
+  const tabs = rectOf(qa, `${TEAMS}.tabs`), slot = rectOf(qa, `${TEAMS}.slots[1]`), head = rectOf(qa, `${TEAMS}.header`);
+  const grid = rectOf(qa, `${TEAMS}.grid`), nav = rectOf(qa, NAV), detail = rectOf(qa, `${TEAMS}.detail`);
+  const content = rectOf(qa, 'PuzzlesPeonsFrame.content');
+  qa.check(!!tabs && !!slot && !!head && !!grid && !!nav && !!detail, `${where}: the Team screen's pieces are on screen`);
+  qa.check(tabs.t <= head.b + 0.5 && tabs.b >= slot.t + 3, `${where}: the tabs sit between the header and the slots (a selected slot's outline is 3 px)`);
+  qa.check(tabs.l >= content.l && tabs.r <= content.r, `${where}: the tabs are inside the window`);
+  qa.check(grid.b >= nav.t + 6, `${where}: the collection grid ends above the nav strip with room for a selected card's outline (${(grid.b - nav.t).toFixed(1)} px)`);
+  qa.check(!overlaps(detail, grid) && !overlaps(detail, rectOf(qa, `${TEAMS}.leaderLine`)), `${where}: the detail panel touches neither the skills nor the grid`);
+  for (const p of ['clearTeam', 'tabsHint']) {
+    const r = rectOf(qa, `${TEAMS}.${p}`);
+    if (r) qa.check(!overlaps(r, tabs) && r.r <= content.r + 0.5 && !overlaps(r, slot), `${where}: ${p} is beside the tabs, inside the window`);
+  }
+  const cap = rectOf(qa, `${TEAMS}.slots[1].caption`);
+  qa.check(!!cap && qa.lua1(`local c = ${TEAMS}.slots[1].caption; return c:GetStringWidth() <= c:GetWidth() + 0.5`) === true, `${where}: slot 1's caption fits`);
+}
+// Home's team row: tabs, totals and the Edit button side by side.
+function checkHomeTeamRow(qa, where) {
+  const tabs = rectOf(qa, `${HOME}.team.tabs`), edit = rectOf(qa, `${HOME}.team.edit`), panel = rectOf(qa, `${HOME}.team`);
+  const totalsW = qa.lua1(`return ${HOME}.team.totals:GetStringWidth() * ${HOME}.team.totals:GetEffectiveScale() / UIParent:GetEffectiveScale()`);
+  const totalsL = qa.lua1(`return ${HOME}.team.totals:GetLeft() * ${HOME}.team.totals:GetEffectiveScale() / UIParent:GetEffectiveScale()`);
+  qa.check(!!edit && !!panel, `${where}: the team panel is on screen`);
+  if (tabs) qa.check(tabs.l >= panel.l && tabs.r <= totalsL + 0.5, `${where}: the team tabs end before the totals`);
+  qa.check(totalsL + totalsW <= edit.l + 0.5, `${where}: the totals end before the Edit button (${(edit.l - totalsL - totalsW).toFixed(1)} px spare)`);
+  checkHomeLayout(qa, where);
+}
+
+scenario('teams', 'saved teams through the real UI: "+" saves a copy, edits stay in the copy, tabs switch on Team and on Home, the Restricted medal says which team qualifies, a run takes the active team, nothing switches mid-run, /reload keeps it all, Clear frees a place', (ctx) => {
+  const qa = ctx.make({ seed: 707 });
+  qa.chooseStarter('peon');
+  if (!qa.check(qa.lua1('local G = PP_NS.Game; return G.setActiveTeam ~= nil and G.copyTeam ~= nil and G.clearTeam ~= nil and G.restrictedCheck ~= nil') === true, 'the core has saved teams')) return;
+  qa.lua1('PuzzlesPeonsDB.profile.tutorial.drag = true; return 1');
+  qa.check(qa.lua1('return #PuzzlesPeonsDB.profile.teams') === 5 && activeTeam(qa) === 1, 'a new save has five team places and team 1 active');
+  const squad = teamOf(qa, 1);
+
+  // --- One team: Home keeps its "Your team" title, and the Restricted medal judges that team.
+  toHome(qa);
+  qa.check(qa.lua1(`return ${HOME}.team.tabs:IsShown()`) === false && qa.exact('Your team').length === 1, 'with one team Home shows the title, no tabs');
+  let tip = qa.tipOf(restrictedMedal(qa, 'elwynn'));
+  qa.check(/No Fire creatures/.test(tip) && /Your team does not qualify: Gnome Tinker\./.test(tip), `the Restricted medal names who breaks the rule (${tip})`);
+  qa.check(!/qualifies/.test(tip), 'and offers no other team while there is none');
+  qa.unhover();
+  checkHomeTeamRow(qa, 'home, one team');
+
+  // --- Team screen: five tabs, the first lit, the rest free; "+" saves a copy and switches to it.
+  qa.mustClickText('Team'); qa.advance(300);
+  qa.check(qa.lua1(`local n = 0 for _, t in ipairs(${TEAMS}.tabs.tabs) do if t:IsVisible() then n = n + 1 end end return n`) === 5, 'the Team screen shows five team tabs');
+  qa.check(qa.lua1(`return ${teamTab(1)}.label:GetText() .. ${teamTab(2)}.label:GetText() .. ${teamTab(5)}.label:GetText()`) === '1++', 'team 1 is numbered, free places read "+"');
+  qa.check(qa.lua1(`return ${TEAMS}.tabsHint:IsVisible() and not ${TEAMS}.clearTeam:IsVisible()`) === true, 'one team: the hint shows, Clear does not');
+  checkTeamLayout(qa, 'team, one team');
+  tip = qa.tipOf(teamTab(1));
+  qa.check(tip.startsWith('Team 1 | Leader: Orc Peon') && /This is the team you take into dungeons\./.test(tip), `the current tab's tooltip lists the team (${tip})`);
+  tip = qa.tipOf(teamTab(2));
+  qa.check(tip.startsWith('Team 2 (empty)') && /Click to save a copy of Team 1 here and switch to the copy\./.test(tip), `a free tab's tooltip says what a click does (${tip})`);
+  qa.clickRegion(teamTab(2), 'the + tab of team 2');
+  qa.unhover();
+  qa.check(activeTeam(qa) === 2 && teamOf(qa, 2) === squad && teamOf(qa, 1) === squad, `team 2 is a copy of team 1 and is active (${teamOf(qa, 2)})`);
+  qa.check(teamMessage(qa) === 'Team 2 starts as a copy of Team 1. Change it as you like.', `the message says so (${teamMessage(qa)})`);
+  qa.check(qa.lua1(`return ${teamTab(2)}.label:GetText()`) === '2' && qa.lua1(`return ${teamTab(2)}.team.active`) === true, 'tab 2 is numbered and lit');
+  qa.check(qa.lua1(`return ${TEAMS}.clearTeam:IsVisible() and not ${TEAMS}.tabsHint:IsVisible()`) === true, 'two teams: Clear shows, the hint is gone');
+  qa.check(qa.lua1(`return ${TEAMS}.selected`) === Number(squad.split(',')[0]), 'the panel shows the new team\'s leader');
+
+  // --- Edit the copy: the Gnome Tinker (Fire) leaves team 2 only.
+  const tinker = qa.lua1('return PP_PROBE.uidOf("gnome_tinker")');
+  const tinkerSlot = squad.split(',').indexOf(String(tinker)) + 1;
+  qa.clickRegion(`${TEAMS}.slots[${tinkerSlot}]`, 'the Gnome Tinker\'s slot');
+  qa.clickRegion(`${TEAMS}.detail.addRemove`, 'Remove');
+  qa.unhover();
+  qa.check(teamOf(qa, 2).split(',')[tinkerSlot - 1] === 'nil' && teamOf(qa, 1) === squad, `the Tinker left team 2, team 1 is untouched (${teamOf(qa, 2)} / ${teamOf(qa, 1)})`);
+  const team2 = teamOf(qa, 2);
+  // An armed slot is forgotten when the team changes.
+  qa.clickRegion(`${TEAMS}.slots[${tinkerSlot}]`, 'the empty slot');
+  qa.check(qa.lua1(`return ${TEAMS}.armed`) === tinkerSlot, 'the empty slot is armed');
+  checkTeamLayout(qa, 'team, two teams, a slot armed');
+  qa.clickRegion(teamTab(1), 'tab 1');
+  qa.unhover();
+  qa.check(activeTeam(qa) === 1 && qa.lua1(`return ${TEAMS}.armed`) == null, 'tab 1 switches to team 1 and disarms the slot');
+  qa.check(qa.lua1(`return ${TEAMS}.slots[${tinkerSlot}].info.uid`) === tinker && teamMessage(qa) === 'Team 1 is your team now.', `the slots show team 1 again (${teamMessage(qa)})`);
+  qa.check(teamOf(qa, 1) === squad && teamOf(qa, 2) === team2, 'switching changes neither team');
+  qa.clickRegion(teamTab(2), 'tab 2');
+  qa.check(activeTeam(qa) === 2 && qa.lua1(`return ${TEAMS}.slots[${tinkerSlot}].info`) == null, 'tab 2 switches back; its slot is empty');
+  qa.unhover();
+
+  // --- Home: tabs in the team panel; the medal's verdict follows the active team.
+  toHome(qa);
+  qa.check(qa.lua1(`return ${HOME}.team.tabs:IsVisible() and not ${HOME}.team.title:IsVisible()`) === true, 'with two teams Home shows tabs in the title\'s place');
+  qa.check(qa.lua1(`return ${homeTab(2)}.team.active`) === true && qa.lua1(`return ${HOME}.team.tabs:TabOf(3)`) == null, 'tab 2 is lit; free places are not listed on Home');
+  checkHomeTeamRow(qa, 'home, two teams');
+  tip = qa.tipOf(restrictedMedal(qa, 'elwynn'));
+  qa.check(/Team 2 qualifies\./.test(tip) && !/does not qualify/.test(tip), `team 2 qualifies for No Fire (${tip})`);
+  qa.check(qa.lua1('return PP_NS.Game.restrictedCheck(PuzzlesPeonsDB, "elwynn").met') === true, 'and the core agrees');
+  tip = qa.tipOf(homeTab(1));
+  qa.check(tip.startsWith('Team 1 | Leader: Orc Peon') && /Click to switch to this team\./.test(tip), `a Home tab's tooltip lists that team (${tip})`);
+  qa.clickRegion(homeTab(1), 'Home tab 1');
+  qa.unhover();
+  qa.check(activeTeam(qa) === 1 && qa.lua1(`return ${HOME}.team.cards[${tinkerSlot}].info.uid`) === tinker, 'Home tab 1 switches at once: the panel shows team 1');
+  tip = qa.tipOf(restrictedMedal(qa, 'elwynn'));
+  qa.check(/Team 1 does not qualify: Gnome Tinker\./.test(tip) && /Team 2 qualifies\. Switch to it in the team panel\./.test(tip), `the medal now points at team 2 (${tip})`);
+  qa.unhover();
+  qa.clickRegion(homeTab(2), 'Home tab 2');
+  qa.unhover();
+  qa.check(activeTeam(qa) === 2, 'Home tab 2 switches back');
+
+  // --- A run takes the active team, and would earn the medal the tooltip promised.
+  if (!qa.startDungeon('elwynn')) return;
+  const shape = teamShape(qa);
+  qa.check(shape === '3:orc_peon,human_peasant,forsaken_gravedigger', `the run is team 2 (${shape})`);
+  qa.check(qa.lua1(`for _, id in ipairs(PP_NS.Progression.medalsMet("elwynn", PuzzlesPeonsDB.run)) do if id == "restricted" then return true end end return false`) === true, 'a win with this run earns Restricted');
+  qa.drag(qa.plan()); qa.settle();
+
+  // --- Mid-run nothing switches: Home's tab, the Team tabs, "+" and Clear all refuse.
+  qa.mustClickText('Menu'); qa.advance(200);
+  toHome(qa);
+  qa.clickRegion(homeTab(1), 'Home tab 1 during the run');
+  qa.check(activeTeam(qa) === 2 && /You can't change the team during a run\./.test(plain(qa.lua1(`return ${HOME}.message.text:GetText()`))), 'Home refuses the switch and says why');
+  qa.unhover();
+  checkHomeTeamRow(qa, 'home, two teams, run in progress');
+  qa.mustClickText('Team'); qa.advance(300);
+  tip = qa.tipOf(teamTab(1));
+  qa.check(/You can't change the team during a run\./.test(tip), `the other tab's tooltip says why it is locked (${tip})`);
+  qa.clickRegion(teamTab(1), 'tab 1 during the run');
+  qa.clickRegion(teamTab(3), 'the + tab during the run');
+  qa.check(activeTeam(qa) === 2 && teamOf(qa, 3) === 'nil,nil,nil,nil,nil', 'the Team tabs refuse too: no switch, no new team');
+  qa.check(teamMessage(qa) === "You can't change the team during a run.", `and say why (${teamMessage(qa)})`);
+  qa.check(qa.lua1(`return ${TEAMS}.clearTeam:IsOn()`) === false, 'Clear is off during a run');
+  qa.clickRegion(`${TEAMS}.clearTeam`, 'Clear during the run');
+  qa.check(qa.lua1('return PP_NS.Widgets.ConfirmShown()') === false && teamOf(qa, 2) === team2, 'a click on it asks nothing and clears nothing');
+  qa.unhover();
+
+  // --- /reload mid-run: the teams, the active team and the run's team are all there.
+  qa.reload(cov);
+  qa.check(activeTeam(qa) === 2 && teamOf(qa, 1) === squad && teamOf(qa, 2) === team2, `teams survive /reload (active ${activeTeam(qa)}: ${teamOf(qa, 1)} / ${teamOf(qa, 2)})`);
+  qa.check(qa.runExists() && teamShape(qa) === shape, `and so does the run's team (${qa.runExists() ? teamShape(qa) : 'no run'})`);
+  qa.check(qa.lua1('local p, ok = PuzzlesPeonsDB.profile, true; for i, m in ipairs(PuzzlesPeonsDB.run.team) do ok = ok and PP_NS.Profile.teamUids(p)[i] == m.uid end return ok') === true, 'the run\'s members are the active team\'s');
+  qa.open();
+  abandonRun(qa);
+  qa.leaveResults('Continue');
+
+  // --- Five teams: every place filled from the tabs, then Home with five tabs.
+  qa.mustClickText('Team'); qa.advance(300);
+  for (const i of [3, 4, 5]) { qa.clickRegion(teamTab(i), `the + tab of team ${i}`); qa.unhover(); }
+  qa.check(activeTeam(qa) === 5 && teamOf(qa, 5) === team2 && teamOf(qa, 3) === team2, 'three more copies, each of the team that was current');
+  qa.check(qa.lua1(`return ${TEAMS}.tabs.saved`) === 5 && qa.exact('+').filter((r) => r.parent && r.parent.team).length === 0, 'five numbered tabs, no free place left');
+  checkTeamLayout(qa, 'team, five teams');
+  qa.hoverSweep();
+  toHome(qa);
+  qa.check(qa.lua1(`local n = 0 for _, t in ipairs(${HOME}.team.tabs.tabs) do if t:IsVisible() then n = n + 1 end end return n`) === 5, 'Home shows five tabs');
+  checkHomeTeamRow(qa, 'home, five teams');
+  tip = qa.tipOf(restrictedMedal(qa, 'elwynn'));
+  qa.check(/Team 5 qualifies\./.test(tip), `the active copy qualifies (${tip})`);
+  qa.clickRegion(homeTab(1), 'Home tab 1');
+  tip = qa.tipOf(restrictedMedal(qa, 'elwynn'));
+  qa.check(/Team 2, Team 3, Team 4 and Team 5 qualify\. Switch to one in the team panel\./.test(tip), `from team 1 the medal lists every team that would do (${tip})`);
+  qa.unhover();
+  qa.hoverSweep();
+
+  // --- Clear: asks first, frees the place, hands over to the nearest saved team.
+  qa.mustClickText('Team'); qa.advance(300);
+  qa.clickRegion(teamTab(4), 'tab 4');
+  qa.unhover();
+  qa.clickRegion(`${TEAMS}.clearTeam`, 'Clear');
+  qa.check(qa.lua1('return PP_NS.Widgets.ConfirmShown()') === true && qa.exact('Clear Team 4?').length === 1, 'Clear asks first');
+  qa.clickTopText('Keep it'); qa.advance(100);
+  qa.check(teamOf(qa, 4) === team2 && activeTeam(qa) === 4, '"Keep it" keeps the team');
+  qa.clickRegion(`${TEAMS}.clearTeam`, 'Clear');
+  qa.clickTopText('Clear'); qa.advance(100);
+  qa.unhover();
+  qa.check(teamOf(qa, 4) === 'nil,nil,nil,nil,nil' && activeTeam(qa) === 3, `team 4 is free and team 3 took over (active ${activeTeam(qa)})`);
+  qa.check(teamMessage(qa) === 'Team 4 cleared. Team 3 is your team now.', `the message says so (${teamMessage(qa)})`);
+  qa.check(qa.lua1(`return ${teamTab(4)}.label:GetText()`) === '+', 'tab 4 reads "+" again');
+  qa.check(qa.lua1('local n = 0 for _ in pairs(PuzzlesPeonsDB.profile.collection) do n = n + 1 end return n') === 4, 'the creatures are still in the collection');
+  for (const i of [3, 5, 2]) {
+    qa.clickRegion(teamTab(i), `tab ${i}`);
+    qa.clickRegion(`${TEAMS}.clearTeam`, `Clear team ${i}`);
+    qa.clickTopText('Clear'); qa.advance(100);
+    qa.unhover();
+  }
+  qa.check(activeTeam(qa) === 1 && teamOf(qa, 1) === squad && [2, 3, 4, 5].every((i) => teamOf(qa, i) === 'nil,nil,nil,nil,nil'), 'cleared down to team 1, which is as it was at the start');
+  qa.check(qa.lua1(`return ${TEAMS}.tabsHint:IsVisible() and not ${TEAMS}.clearTeam:IsVisible()`) === true, 'one team again: the hint is back, Clear is gone');
+  qa.check(qa.lua1('return select(2, PP_NS.Game.clearTeam(PuzzlesPeonsDB, 1))') === 'lastTeam', 'the core would not clear the last team anyway');
+  qa.reload(cov);
+  qa.check(activeTeam(qa) === 1 && teamOf(qa, 1) === squad && qa.lua1('return #PuzzlesPeonsDB.profile.teams') === 5, 'the cleared places survive /reload as free places');
+  qa.open();
+  toHome(qa);
+  qa.check(qa.lua1(`return ${HOME}.team.tabs:IsShown()`) === false && qa.exact('Your team').length === 1, 'Home is back to "Your team"');
+  qa.checkIdle('home after the team changes');
+  qa.harvest('teams');
+});
+
+// ---------------------------------------------------------------------------------------------------------------
 const finish = () => {
   console.log('\n== coverage (presented in full / committed)');
   const missing = [];

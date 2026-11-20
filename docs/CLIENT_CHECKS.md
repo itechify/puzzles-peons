@@ -82,3 +82,6 @@ animations exist), sounds (only with `sound`), and memory. Items below say "cove
 ## API audit
 `python -I tools/qa/api_audit/audit.py` checks the addon's API use offline against the Forever docs and loaded UI source; its open items are folded into the groups above
 (`PlaySoundFile`, `C_AddOns.GetAddOnMetadata`). Add any new API the addon starts using to that audit and to the relevant group here.
+
+- [ ] Team tabs (Team screen and Home title row) are readable and clickable, the leader icons on the tabs render, and the
+      Restricted medal tooltip's "Team N qualifies" line fits.

@@ -28,7 +28,7 @@ state. Reloading mid-presentation shows the committed state. Rewards are granted
 - **Content (pure data tables)**, defined after Core, read lazily by Core at call time so the order between Core and Content is free:
   `AssetIds` (verified client ids, written by the extraction tool), `Orbs`, `Skills` (actives, leaders, enemy actions), `Creatures` (and
   `Starters`), `Enemies`, `Dungeons` (and medals, Heroic specs, tutorial), `Items` (trophies and supplies).
-- **UI (presentation)**, in this order: `Theme, Widgets, Cards, Data, Data/{Dungeons,Skills,Supplies,Results}, Sequencer, Sound, OrbArt, Models,
+- **UI (presentation)**, in this order: `Theme, Widgets, Cards, TeamTabs, Data, Data/{Dungeons,Skills,Supplies,Results,Teams}, Sequencer, Sound, OrbArt, Models,
   BoardView, MainFrame, SelfCheck`, then `Screens/*`, then `Main.lua`.
   - `UI/Data.lua` (`ns.UI.Data`) is the **only** UI code that reads core data shapes; `Data/*` add to the same table.
   - Big screens are folders that share one table each, never globals: `ns.WidgetKit` (Widgets/Cards), `ns.BattleUI` (`Screens/Battle/*`: Effects, Shadow,
@@ -77,7 +77,9 @@ profile = {
   starter = nil | "murloc" | "kobold" | "peon",
   gold = 0, nextUid = 1, nextRunId = 1,
   collection = { [uid] = { uid, key, level, xp, skill, acquired } },
-  teams = { { uid1, uid2, ... uid5 } }, activeTeam = 1,           -- uids by slot (holes allowed); slot 5 is the helper
+  teams = { {uid1, ... uid5}, {}, {}, {}, {} }, activeTeam = 1,   -- saved teams: always Profile.MAX_TEAMS (5) tables of uids by slot
+                                                                   -- (holes allowed; slot 5 is the helper; {} is a free place);
+                                                                   -- activeTeam (1..5) is the team runs, previews and goals use
   items = { hogger_paw = 1 },                                      -- trophies
   dungeons = { [key] = { unlocked, clears, best, heroicClears, heroicBest } },
   claimed = { r12 = true },                                        -- run ids already paid out
@@ -90,6 +92,9 @@ profile = {
 }
 ```
 `Profile.repair(p)` keeps unknown fields and unknown keys from newer builds (an unknown contract key or supply key is kept, never advanced).
+It pads `teams` to five tables, drops unknown and repeated uids from every team, and resets an `activeTeam` outside 1..5 to 1.
+`Profile.teamEmpty(p, i)` is true for a team with no collection creature in any slot; `Profile.validTeam(i)` for an integer 1..5.
+Teams have numbers, not names (the shell calls them "Team 1" to "Team 5").
 
 ### db (SavedVariables `PuzzlesPeonsDB`)
 ```lua
@@ -98,7 +103,7 @@ settings = { sound, anim = "full"|"reduced"|"minimal", moveTime = "relaxed"|"sta
              reopenAfterCombat, scale, showDamageNumbers }          -- optional orbStyle = "icons" selects the icon fallback art
 ```
 
-### Save versions (`Core/Save.lua`, `Save.CURRENT = 6`)
+### Save versions (`Core/Save.lua`, `Save.CURRENT = 7`)
 `Save.migrate(db)` takes nil or any older version and returns a valid current db without wiping data; unknown fields are preserved, and a db from a
 newer build keeps its version and only gets what this build needs repaired. A shipped migration is never edited. Each one only adds optional fields:
 - v1: early builds kept profile fields at the top level and called the run `currentRun`; move them into `db.profile` / `db.run`.
@@ -107,6 +112,7 @@ newer build keeps its version and only gets what this build needs repaired. A sh
 - v4: `profile.bag`, `profile.loadout`, and `run.supplies = {}`.
 - v5: nothing is written; Heroic fields (`heroicClears`, `heroicBest`, `medals[key].heroic`) appear with the first Heroic win. A run in progress stays a normal run.
 - v6: a dungeon whose `unlock` target is closed opens it if the profile has `clears >= 1` (a save that beat the Deadmines finds Shadowfang open, with no notice and nothing granted).
+- v7: saved teams. `profile.teams` is padded to five team tables and `activeTeam` is made an integer 1..5. Team 1 and any other team table the save had are kept as they are; a run in progress is untouched.
 
 ## Core/Game API (the commit layer; pure, takes `db`)
 
@@ -121,9 +127,14 @@ newer build keeps its version and only gets what this build needs repaired. A sh
 | `Game.moveTime(db)` | seconds for this turn (settings + leader + statuses - haste - fog, minimum 2) |
 | `Game.submitMove(db, path)` | events. Applies the path, resolves, attacks, enemy turn, floor change; on victory/defeat claims rewards into the profile, sets `db.lastResult`, sets `db.run = nil`. Rejections return no events plus a reason: `"noRun"`, `"noSwap"`, `"badPath"` (no turn, no RNG drawn) |
 | `Game.abandonRun(db)` / `Game.ackResult(db)` | events (defeat-like result, 50% floor XP) / clears `db.lastResult` |
-| `Game.train(db, uid)` / `Game.evolve(db, uid)` / `Game.setTeamSlot(db, teamIdx, slot, uid)` | ok, reason |
+| `Game.train(db, uid)` / `Game.evolve(db, uid)` / `Game.setTeamSlot(db, teamIdx, slot, uid)` | ok, reason (`setTeamSlot`: `teamIdx` 1..5, else `"badTeam"`) |
+| `Game.teams(db)` | the five team places: `{ index, active, empty, count, leader = creatureKey, members = { {slot, uid, key} } }` |
+| `Game.setActiveTeam(db, i)` | `true` or `false, reason`: `"badTeam"`, `"inRun"` (never during a run), `"emptyTeam"`; choosing the active team again is `true` |
+| `Game.copyTeam(db, from, to)` | `true` or `false, reason`: `"badTeam"` (also `from == to`), `"inRun"`, `"emptyTeam"`. Copies slot for slot into a new table and replaces `to` |
+| `Game.clearTeam(db, i)` | `true` or `false, reason`: `"badTeam"`, `"inRun"`, `"lastTeam"`. Clearing the active team makes the nearest saved team active (the one before it first) |
+| `Game.restrictedCheck(db, dungeonKey, teamIdx?)` | `{ rule, need, met, offenders = {names} }` for a saved team (default: the active one), or nil when the dungeon has no Restricted medal |
 | `Game.trainCost(db, uid)` | `cost, catchUp` (nil at the cap). The UI must use this, not the one-argument `Progression.trainCost(level)` |
-| `Game.teamPreview(db, teamIdx)` | `{ hp, rcv, members, leaderText, helper, helperName, helperText, helperSlot, helperUid }` |
+| `Game.teamPreview(db, teamIdx?)` | `{ hp, rcv, members, leaderText, helper, helperName, helperText, helperSlot, helperUid }` (default: the active team) |
 | `Game.likelyDrops(db, dungeonKey)` | the dungeon's drops with chances (`Describe.dungeonDrops`, `Describe.dropsLine`) |
 | `Game.contractsUnlocked(db)`, `Game.contractOptions(db)`, `Game.setContract(db, key)` | see Progression |
 | `Game.heroicUnlocked(db, key)` | true when the dungeon has a Heroic spec and `profile.medals[key].cleared` |
@@ -183,6 +194,10 @@ medals (medal gold goes to `profile.gold` but is not in `rewards.gold`); `reward
   A Heroic win never touches the normal `clears` / `best` (they drive first clear and contract unlock).
 - **Medals** are judged in the commit by `Progression.medalsMet(dungeonKey, run)` from `run.team` (the start snapshot, helper included) and `run.turn`.
   Restricted rules are `Progression.RESTRICTIONS`: `noFire`, `oneFamily`, `noHealers`, `noShadow`; `Progression.restrictionOffenders(rule, team)` lists who broke one.
+  `Game.restrictedCheck` runs the same judgement (`Progression.medalProgress`) on a saved team's members before a run, so the cards can say whether a team qualifies.
+- **The active team:** `Run.new`, `Profile.teamUids` / `helperUid`, `Game.teamPreview`, `Game.leaderEvolution` and through it `Game.nextGoal` all read `profile.activeTeam`.
+  A run plays from its own snapshot (`run.team`); while one is in progress `setActiveTeam`, `copyTeam` and `clearTeam` refuse (`setTeamSlot` does not: the Team screen locks slot edits itself).
+  Once a starter is chosen the active team is never empty through these calls: an empty team cannot be made active and the last saved team cannot be cleared.
 
 ## Progression, contracts, medals, supplies
 
@@ -241,6 +256,11 @@ medals (medal gold goes to `profile.gold` but is not in `rewards.gold`); `reward
   to calibrate the emulator's text metrics (`docs/EMULATOR.md`, "Text metrics").
 - Window: `PuzzlesPeonsFrame` (in `UISpecialFrames`), content 400 x 660 px unscaled, movable by the title bar, scaled by a corner grip from `UI.MinScale()` (a board cell stays >= 36 physical px) to 1.4. Position and scale are saved.
   Battle layout top to bottom: scene about 250 px, team strip about 74 px, team HP bar about 18 px, board 6 x 5 cells of 64 px = 384 x 320. The window swallows the mouse wheel so it never zooms the camera; lists have their own handler.
+- Saved teams: `W.TeamTabs(parent, opts)` (`UI/TeamTabs.lua`) draws the tabs and reports clicks (`onPick(team)`); `ns.UI.Data` (`Data/Teams.lua`) has `teams`, `teamCount`, `teamName`,
+  `switchTeam`, `newTeam` (copy the active team into a free place and switch), `clearTeam`, `teamTooltip`, `restricted` and `restrictedLines`.
+  Team shows all five places in a row between the header and the slots (number plus leader icon, "+" for a free place: a click saves a copy of the current team there), and a Clear button once
+  there is a second team (it asks first). Home shows the saved teams as number tabs in the team panel's title row once there is a second one ("Your team" until then); a click switches and refreshes the screen.
+  A Restricted medal still to earn carries `teamLines` in its `D.medals` entry: whether the active team qualifies, who breaks the rule, and which other saved teams would qualify.
 - Home: three dungeon cards at a time in a list that scrolls one card per wheel notch (rail plus "N more" tabs), opening on the newest open dungeon or the run in progress. Cards whose Heroic is open get a Normal/Heroic switch.
   A Supplies header button opens the shop; the clickable `Next:` line comes from `Game.nextGoal`; `UI.RefreshNav()` shows the Team badge when an evolve is ready.
 - Battle: floating labels about an enemy (its action, Ambush!, ENRAGED!, a heal, DELAY) go through `BU.enemyCallout`: a box inside the enemy's column under the name row and the

@@ -48,6 +48,10 @@ six real orbs at equal weight and never Blight.
 - Five slots. **Slot 1 is the leader. Slot 5 is the helper**: its leader skill also applies and multiplies with the leader's.
   The stacked ATK multiplier is capped at x8 (`Skills.LEADER_ATK_CAP`).
 - Team HP is the sum of member HP and team RCV the sum of RCV, after leader multipliers. Empty slots are allowed.
+- **Saved teams:** up to five, numbered Team 1 to Team 5. One is the current team, the one dungeons take. On the Team screen a row of five tabs
+  switches between them; "+" on a free place saves a copy of the current team there and switches to it, and Clear frees the current team's place
+  (the last team cannot be cleared). Home has tabs for the saved teams in its team panel once a second team exists. Teams are locked during a run.
+  The same creature can be on several teams. Teams have no names: a tab shows the team's number, and on the Team screen its leader's icon.
 - A creature has a main attribute, an optional sub attribute, a family, HP/ATK/RCV (linear from level 1 to its cap), one active
   skill and one leader skill. Rarity sets the level cap: 1 star 15, 2 stars 20, 3 stars 25.
 - Families: murloc, kobold, peon (peon, peasant, laborer-type folk), gnoll, beast, elemental, undead, defias, dragonkin, worgen.
@@ -208,6 +212,7 @@ numbers are already tuned for evolved leaders. A spare modifier `restless` (enem
   duplicate gives a skill level, or gold. Medals add +1 each when earned; Heroic victories add +2. Random drops and pity continue alongside.
 - **Medals** (one gold payout each, once, and 1 contract progress): **Cleared** (win), **Swift** (win in N turns or fewer, N about the
   25th percentile of bot turns at the recommended level) and **Restricted** (win under a rule shown on the card), plus **Heroic**.
+  The Restricted medal's tooltip says whether the current team qualifies, names the creatures that break the rule, and lists the saved teams that would qualify.
 
   | Dungeon | Swift | Restricted rule | Gold (cleared / swift / restricted) |
   |---|---|---|---|
@@ -254,3 +259,5 @@ One line per revision, with its reason.
 - **Revision 6 (late-game playtest):** "Best with an evolved leader" on hard cards and an evolve-prep Next goal, Packleader Nandos as the use for Arugal's staff,
   Shadowfang preparation advice, enemy action labels in a callout area under the enemy names. Reason: evolution was a hidden power cliff before Heroic,
   labels such as "Shadow Port" rose into the names, the staff had no use and Shadowfang cut healing twice without warning.
+- **Saved teams:** five team places with tabs on Team and Home, and the Restricted medal's verdict on the current team. Reason: Restricted medals, Heroic modifiers
+  and contracts each want a different team, and every swap meant placing the creatures again.

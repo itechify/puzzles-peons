@@ -1,5 +1,7 @@
 local ADDON, ns = ...
--- Team: the five team slots (slot 1 is the leader, slot 5 the helper), the team's leader and helper skills,
+-- Team: the saved-team tabs (five places: a click switches teams, "+" saves a copy of the current one in a
+-- free place, Clear frees the current one), the five team slots (slot 1 is the leader, slot 5 the helper),
+-- the team's leader and helper skills,
 -- a detail panel for the selected creature with its actions (set as leader, add, remove, train, evolve),
 -- and the scrollable collection grid.
 --
@@ -17,16 +19,17 @@ ns.Screens = ns.Screens or {}
 local G = Theme.GRID
 local LINE = Theme.LINE
 local INNER = 400 - G * 2            -- 384
-local SLOT, SLOT_GAP = 52, 18
-local SLOTS_Y = -28
-local SKILLS_Y = -96                 -- leader and helper skill lines: five lines between them
+local TABS_Y, TAB_W, TAB_H, TAB_GAP = -24, 38, 18, 3   -- the saved-team tabs, between the header and the slots
+local SLOT, SLOT_GAP = 48, 22
+local SLOTS_Y = TABS_Y - TAB_H - 5   -- a selected slot's outline reaches 3 px above it
+local SKILLS_Y = SLOTS_Y - SLOT - 15 -- leader and helper skill lines: five lines between them
 local SKILL_LINES = 5
-local DETAIL_Y, DETAIL_H = -164, 262
+local DETAIL_Y, DETAIL_H = SKILLS_Y - 67, 262
 local CALLOUT_H = 32
 local MESSAGE_Y = DETAIL_Y - DETAIL_H - 2
-local TITLE_Y = MESSAGE_Y - 18
-local GRID_Y = TITLE_Y - 20
-local CELL, CELL_GAP_X, CELL_GAP_Y = 44, 9, 6
+local TITLE_Y = MESSAGE_Y - 16
+local GRID_Y = TITLE_Y - 18
+local CELL, CELL_GAP_X, CELL_GAP_Y = 44, 9, 3   -- three rows end 7 px above the nav strip (a selected card's outline is 3)
 local GRID_COLS, GRID_ROWS = 7, 3
 local GRID_H = CELL * GRID_ROWS + CELL_GAP_Y * (GRID_ROWS - 1)
 
@@ -360,6 +363,24 @@ local function create(parent)
   f.totals = W.Text(f, "highlight", nil, "text")
   f.totals:SetPoint("TOP", 0, -G + 1)
 
+  -- Saved teams: five tabs above the slots. The hint beside them goes once there is a second team, and
+  -- Clear comes then (with one team there is nothing to clear).
+  f.tabs = W.TeamTabs(f, {
+    tabW = TAB_W, tabH = TAB_H, gap = TAB_GAP, icons = true, empties = true,
+    onPick = function(team) f:PickTeam(team) end,
+  })
+  f.tabs:SetPoint("TOPLEFT", G, TABS_Y)
+  f.tabsHint = W.Text(f, "small", "+ saves a copy of this team", "dim")
+  f.tabsHint:SetPoint("LEFT", f.tabs, "RIGHT", 8, 0)
+  f.clearTeam = W.Button(f, {
+    text = "Clear", width = 52, height = TAB_H + 2, font = "small", style = "quiet",
+    onClick = function() f:ClearTeam() end,
+    onBlocked = function(_, reason)
+      if reason then f.message:Say(reason) end
+    end,
+  })
+  f.clearTeam:SetPoint("TOPRIGHT", -G, TABS_Y + 1)
+
   -- Team slots.
   f.slots = {}
   local total = SLOT * 5 + SLOT_GAP * 4
@@ -370,6 +391,8 @@ local function create(parent)
       onClick = function() f:ClickSlot(slot) end,
     })
     card:SetPoint("TOPLEFT", x0 + (slot - 1) * (SLOT + SLOT_GAP), SLOTS_Y)
+    -- The caption may use most of the gap to the next slot ("Pick below", a long family name).
+    card.caption:SetWidth(SLOT + SLOT_GAP - 4)
     f.slots[slot] = card
   end
 
@@ -453,6 +476,60 @@ local function create(parent)
   function f:Select(uid)
     self.selected = uid
     self:Refresh()
+  end
+
+  -- After the active team changed (a switch, a new team, a cleared one): nothing stays armed, the panel
+  -- shows the new team's leader, and a slot 5 that is filled on the new team is no answer to the helper hint.
+  function f:TeamChanged()
+    local team, index = UI.Data.team()
+    self.armed = nil
+    self.helperWasEmpty = false
+    self.selected, self.teamIndex = team[1], index
+    self:Refresh()
+  end
+
+  -- A click on a team tab: a saved team becomes the team; a free place gets a copy of the current team.
+  function f:PickTeam(team)
+    local D = UI.Data
+    if team.active then return end
+    local ok, extra
+    if team.empty then
+      ok, extra = D.newTeam(team.index)
+      if ok then self.message:Say(team.name .. " starts as a copy of " .. extra .. ". Change it as you like.", "good") end
+    else
+      ok, extra = D.switchTeam(team.index)
+      if ok then self.message:Say(team.name .. " is your team now.", "good") end
+    end
+    if not ok then
+      -- Refused (a run in progress): the team and what the panel shows stay as they are.
+      self.message:Say(extra)
+      W.Sound("error")
+      self:Refresh()
+      return
+    end
+    W.Sound("tab")
+    self:TeamChanged()
+  end
+
+  function f:ClearTeam()
+    local D = UI.Data
+    local _, index = D.team()
+    local name = D.teamName(index)
+    W.Confirm({
+      title = "Clear " .. name .. "?",
+      text = "Its place becomes free for a new team. The creatures stay in your collection.",
+      acceptText = "Clear", cancelText = "Keep it", danger = true,
+      onAccept = function()
+        local ok, why = D.clearTeam(index)
+        if ok then
+          self.message:Say(name .. " cleared. " .. D.teamName(select(2, D.team())) .. " is your team now.", "good")
+        else
+          self.message:Say(why)
+          W.Sound("error")
+        end
+        self:TeamChanged()
+      end,
+    })
   end
 
   -- Runs a Game call that returns ok, reason and reports the outcome inline.
@@ -668,6 +745,18 @@ local function create(parent)
 
     self.gold:SetAmount(D.gold())
     if UI.RefreshNav then UI.RefreshNav() end   -- training and evolving change what the Team badge says
+    local shown = self.tabs:Refresh()
+    local several = self.tabs.saved > 1
+    self.tabs:SetShown(shown > 0)
+    self.tabsHint:SetShown(shown > 0 and not several and not inRun)
+    self.clearTeam:SetShown(several)
+    if several then
+      local name = D.teamName(select(2, D.team()))
+      self.clearTeam:SetTip("Clear " .. name, {
+        "Frees this team's place for a new one. The creatures stay in your collection.",
+        { "Another saved team becomes your team.", "dim" } })
+      self.clearTeam:SetOn(not inRun, D.reason("inRun"))
+    end
     self:RefreshSlots()
 
     -- The helper hint: filling slot 5 while it shows is as good as "Got it".
@@ -721,12 +810,13 @@ local function show(f, uid)
   f.message:Clear()
   f.armed = nil
   f.helperWasEmpty = false   -- set by Refresh: only a slot 5 filled on this visit dismisses the helper hint
+  -- Another team than on the last visit (switched on Home): the panel starts on its leader again.
+  local team, index = D.team()
+  if f.teamIndex ~= index then f.selected = nil end
+  f.teamIndex = index
   if uid and D.entry(uid) then f.selected = uid end
   -- Start on the leader, so the panel is never empty for a player who has a team.
-  if not (f.selected and D.entry(f.selected)) then
-    local team = D.team()
-    f.selected = team[1]
-  end
+  if not (f.selected and D.entry(f.selected)) then f.selected = team[1] end
   f:Refresh()
   -- Bring the chosen creature's card into view in the collection, and say why it was chosen.
   if uid and f.selected == uid then
