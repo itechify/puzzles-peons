@@ -13,7 +13,7 @@ local ADDON, ns = ...
 -- Tweens that carry state (projectile hits, enemy hits on the team HP) finish inside their step.
 --
 -- Pixel budget of the 400 x 660 content area (top to bottom):
---   0-20    floor header (floor n/N, dungeon, turn)
+--   0-20    floor header (floor n/N, dungeon, turn; a Heroic run adds "Heroic: <modifier>", with a tooltip)
 --   20-236  stage: up to 3 enemy slots (name, model, countdown badge, HP bar, intent, status chips)
 --   238-310 team strip: 5 cards of 76 x 72 (portrait, level / READY footer)
 --   312-330 team HP bar with status chips (debuffs left, buffs right); with supplies in the run,
@@ -205,6 +205,20 @@ end
 
 local function tooltipHide()
   if GameTooltip then GameTooltip:Hide() end
+end
+
+-- The Heroic modifier of the run in progress ({ key, name, text }), or nil: a normal run, or a core
+-- without Heroic dungeons (Revision 4).
+local function runModifier()
+  local D = ns.UI and ns.UI.Data
+  if D and D.runModifier then return D.runModifier() end
+  return nil
+end
+
+local function heroicPaint(str)
+  local Theme = ns.Theme
+  if Theme and Theme.Paint and Theme.colors and Theme.colors.heroic then return Theme.Paint("heroic", str) end
+  return "|cffff8f61" .. str .. "|r"
 end
 
 local function after(t, fn)
@@ -539,6 +553,16 @@ local function buildHeader(s)
   s.turnText = text(h, 11, "OUTLINE")
   s.turnText:SetPoint("RIGHT", -8, 0)
   s.turnText:SetTextColor(0.7, 0.66, 0.58)
+  -- Heroic runs: the centre text names the modifier, and pointing at it explains it. The frame covers the
+  -- text only, and sits under the click-to-skip catcher, so it never takes a skip click.
+  local tip = CreateFrame("Frame", nil, h)
+  tip:SetPoint("TOPLEFT", s.zoneText, "TOPLEFT", -4, 3)
+  tip:SetPoint("BOTTOMRIGHT", s.zoneText, "BOTTOMRIGHT", 4, -3)
+  tip:EnableMouse(true)
+  tip:SetScript("OnEnter", function(self) Battle._modifierTooltip(self) end)
+  tip:SetScript("OnLeave", tooltipHide)
+  tip:Hide()
+  s.modTip = tip
   s.header = h
 end
 
@@ -1198,8 +1222,25 @@ local function refreshHeader()
   local vm = S.vm
   local d = ns.Dungeons and vm and ns.Dungeons[vm.dungeon]
   S.floorText:SetText(vm and ("Floor " .. fmtInt(vm.floor or 1) .. "/" .. fmtInt(vm.floors or 1)) or "")
-  S.zoneText:SetText(d and d.name or "")
   S.turnText:SetText(vm and ("Turn " .. fmtInt((vm.turn or 0) + 1)) or "")
+  local name = d and d.name or ""
+  local mod = vm and vm.heroic
+  if mod then
+    -- "The Deadmines  Heroic: Fog of the Foundry". When the three texts would touch, the dungeon's name
+    -- goes first (the stage shows where you are), then the modifier's (the tooltip still has it).
+    local side = max(S.floorText.GetStringWidth and S.floorText:GetStringWidth() or 70,
+      S.turnText.GetStringWidth and S.turnText:GetStringWidth() or 60)
+    local room = CW - 2 * (side + 8 + 10)
+    local function fits(str)
+      S.zoneText:SetText(str)
+      return (S.zoneText.GetStringWidth and S.zoneText:GetStringWidth() or 0) <= room
+    end
+    local tag = heroicPaint("Heroic: " .. mod.name)
+    if not fits(name .. "  " .. tag) and not fits(tag) then S.zoneText:SetText(heroicPaint("Heroic")) end
+  else
+    S.zoneText:SetText(name)
+  end
+  S.modTip:SetShown(mod ~= nil)
   local tint = ZONE_TINT[d and d.art and d.art.background or ""] or ZONE_TINT[vm and vm.dungeon or ""] or { 0.7, 0.7, 0.7 }
   S.stageBg:SetVertexColor(tint[1], tint[2], tint[3])
 end
@@ -1551,6 +1592,8 @@ local function vmFromRun(run)
     hp = run.hp, maxHp = run.maxHp, rcv = run.rcv,
     team = deepCopy(run.team or {}), enemies = deepCopy(run.enemies or {}),
     status = deepCopy(run.status or {}), target = run.target,
+    -- Revision 4: the modifier of a Heroic run ({ key, name, text }), nil for a normal run.
+    heroic = run.heroic == true and runModifier() or nil,
     -- Supplies only when this core can use them (Revision 3), else no buttons at all.
     supplies = (ns.Supplies and ns.Game and ns.Game.useSupply and type(run.supplies) == "table")
       and deepCopy(run.supplies) or nil,
@@ -1685,6 +1728,15 @@ local function showContextHint()
   local p = db and db.profile
   local run = db and db.run
   if not (p and run and s.vm) or type(p.tutorial) ~= "table" then return end
+  -- A Heroic modifier met for the first time comes before everything else (Revision 4). The flag is
+  -- profile.tutorial["heroic_" .. modifier key]; UI.Data.heroicHint sets it and gives the text once.
+  local D = ns.UI and ns.UI.Data
+  local heroicHint = run.heroic == true and D and D.heroicHint and D.heroicHint() or nil
+  if heroicHint then
+    showHint(heroicHint)
+    s.hintKey = "heroic"
+    return
+  end
   for _, h in ipairs(HINTS) do
     if not p.tutorial[h.key] and h.when(s.vm, run.board) then
       p.tutorial[h.key] = true
@@ -2674,6 +2726,23 @@ function Battle._supplyTooltip(owner, idx)
     lines[#lines + 1] = { "Unused supplies go back to your bag after the run.", "dim" }
   end
   tooltipShow(owner, def and def.name or tostring(entry.key), lines)
+end
+
+-- The Heroic tag in the header: what the modifier does, and what Heroic changes besides.
+function Battle._modifierTooltip(owner)
+  local mod = S.vm and S.vm.heroic
+  if not mod then return end
+  local lines = {}
+  if mod.text ~= "" then lines[#lines + 1] = { mod.text, "goldBright" } end
+  local D = ns.UI and ns.UI.Data
+  local h = D and D.heroic and D.heroic(S.vm.dungeon) or nil
+  if h then
+    if h.summary ~= "" then lines[#lines + 1] = h.summary end
+    if h.contractGain > 1 then
+      lines[#lines + 1] = { "A win adds " .. fmtInt(h.contractGain) .. " contract progress.", "gold" }
+    end
+  end
+  tooltipShow(owner, "Heroic: " .. mod.name, lines)
 end
 
 function Battle._cardTooltip(owner, slotIdx)

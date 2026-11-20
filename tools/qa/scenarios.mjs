@@ -812,7 +812,9 @@ scenario('contracts', 'Revision 2 UI on the real core: contract panel locked -> 
   qa.check(qa.exact('Recruitment contracts: clear Westfall to unlock').length === 1, 'Home says contracts unlock with Westfall');
   qa.check(qa.exact('Choose a contract').length === 0, 'no Choose button while contracts are locked');
   qa.check(/Unlocks when you clear Westfall/.test(qa.tipOf(`${HOME}.contract`)), `the locked panel's tooltip explains contracts (${qa.tip()})`);
-  qa.check(qa.lua1(`local n = 0 for _, m in ipairs(${HOME}.list.cells[1].medals) do if m:IsVisible() then n = n + 1 end end return n`) === 3, 'three medal icons on the Elwynn card');
+  // Three medals, plus the Heroic medal on a core with Revision 4.
+  const medalTotal = qa.lua1('return #PP_NS.Game.dungeonMedals(PuzzlesPeonsDB, "elwynn")');
+  qa.check(qa.lua1(`local n = 0 for _, m in ipairs(${HOME}.list.cells[1].medals) do if m:IsVisible() then n = n + 1 end end return n`) === medalTotal && medalTotal >= 3, `a medal icon for each of the ${medalTotal} medals on the Elwynn card`);
   const names = ['Cleared', 'Swift', 'Restricted'];
   for (let i = 1; i <= 3; i++) {
     const tip = qa.tipOf(`${HOME}.list.cells[1].medals[${i}]`);
@@ -973,7 +975,7 @@ scenario('contracts', 'Revision 2 UI on the real core: contract panel locked -> 
   qa.check(qa.lua1(`return ${HOME}.contract.bar.text:GetText()`) === `${seen1.contract.split('/')[0]} / 5 victories`, 'Home shows the new contract progress');
   qa.check(qa.lua1(`return ${HOME}.list.cells[1].medals[1].medal.earned == true and not ${HOME}.list.cells[1].medals[1].icon:IsDesaturated()`) === true, 'the Cleared medal is bright on the Elwynn card');
   qa.check(/Earned\./.test(qa.tipOf(`${HOME}.list.cells[1].medals[1]`)), 'and its tooltip says Earned');
-  qa.check(/Medals: \d of 3 earned/.test(qa.tipOf(`${HOME}.list.cells[1]`)), 'the card tooltip counts the medals');
+  qa.check(new RegExp(`Medals: \\d of ${medalTotal} earned`).test(qa.tipOf(`${HOME}.list.cells[1]`)), 'the card tooltip counts the medals');
   qa.unhover();
 
   // --- The run that completes the contract (progress set one short).
@@ -1740,7 +1742,9 @@ scenario('supplies', 'Revision 3 shell on the real core: Supplies shop (buy, bri
   else qa.check(/^Cleared \d+ time/.test(elwynnState), `with every medal earned the card shows the clears ("${elwynnState}")`);
   qa.check(qa.lua1(`local s = ${HOME}.list.cells[1].state; return s:GetStringWidth() <= s:GetWidth() + 0.5`) === true, 'and the line fits beside the Start button');
   tip = qa.tipOf(`${HOME}.list.cells[1]`);
-  qa.check(/Medals: \d of 3 earned/.test(tip) && (tip.match(/(Earned|To earn): /g) || []).length === 3 && /Cleared \d+ time/.test(tip), `the card tooltip lists the three medals and the clears (${tip})`);
+  // Three medals, plus the Heroic medal on a core with Revision 4.
+  const medalTotal = qa.lua1('return #PP_NS.Game.dungeonMedals(PuzzlesPeonsDB, "elwynn")');
+  qa.check(new RegExp(`Medals: \\d of ${medalTotal} earned`).test(tip) && (tip.match(/(Earned|To earn): /g) || []).length === medalTotal && /Cleared \d+ time/.test(tip), `the card tooltip lists the ${medalTotal} medals and the clears (${tip})`);
   qa.unhover();
   const legendShown = qa.lua1(`return ${HOME}.legend:IsVisible()`) === true;
   ctx.info.push(`medal legend line ${legendShown ? 'shown' : 'hidden (no spare line)'}`);
@@ -1973,6 +1977,356 @@ scenario('norev3', 'a core WITHOUT Revision 3 (functions and fields removed in m
   qa.leaveResults('Continue');
   qa.check(qa.screen() === 'home', 'back on Home');
   qa.harvest('no Revision 3 core');
+});
+
+// --- Revision 4: Heroic dungeons --------------------------------------------------------------------------------
+const homeCell = (qa, key) => qa.lua1(`for i, row in ipairs(${HOME}.list.cells) do if row:IsVisible() and row.key == "${key}" then return i end end return nil`);
+const blightOn = (qa) => qa.lua1('local r = PuzzlesPeonsDB.run; if not r then return 0 end local n = 0 for i = 1, 30 do if r.board.cells[i] == "blight" then n = n + 1 end end return n');
+// A card's name row, measured: the name ends before the switch, the switch before the first medal, and
+// the last medal inside the card.
+function checkNameRow(qa, key, where) {
+  const i = homeCell(qa, key);
+  if (!qa.check(!!i, `${where}: the ${key} card is listed`)) return;
+  const row = `${HOME}.list.cells[${i}]`;
+  const s = qa.lua1(`local row = ${row}; local k = row:GetEffectiveScale() / UIParent:GetEffectiveScale()
+    local first, last = nil, nil
+    for _, m in ipairs(row.medals) do if m:IsShown() then first = first or m; last = m end end
+    return string.format("%f,%f,%f,%f,%f,%f", row.name:GetLeft() * k + row.name:GetStringWidth() * k,
+      row.mode:IsShown() and row.mode:GetLeft() * k or -1, row.mode:IsShown() and row.mode:GetRight() * k or -1,
+      first and first:GetLeft() * k or -1, last and last:GetRight() * k or -1, row:GetRight() * k)`);
+  const [nameEnd, modeL, modeR, medalL, medalR, rowR] = s.split(',').map(Number);
+  if (modeL >= 0) {
+    qa.check(nameEnd <= modeL + 0.5, `${where}: the ${key} name ends before the switch (${nameEnd.toFixed(1)} <= ${modeL.toFixed(1)})`);
+    qa.check(modeR <= medalL + 0.5, `${where}: the ${key} switch ends before the medals (${modeR.toFixed(1)} <= ${medalL.toFixed(1)})`);
+  } else {
+    qa.check(medalL < 0 || nameEnd <= medalL + 0.5, `${where}: the ${key} name ends before the medals`);
+  }
+  qa.check(medalR <= rowR + 0.5, `${where}: the ${key} medals stay inside the card`);
+}
+// The battle header: floor, dungeon / Heroic tag and turn never touch.
+function checkHeader(qa, where) {
+  const a = rectOf(qa, `${BS}.floorText`), b = rectOf(qa, `${BS}.zoneText`), c = rectOf(qa, `${BS}.turnText`);
+  qa.check(!!a && !!b && !!c && !overlaps(a, b) && !overlaps(b, c), `${where}: the header texts do not touch`);
+  const h = rectOf(qa, `${BS}.header`);
+  qa.check(!!b && !!h && b.l >= h.l && b.r <= h.r, `${where}: the header's centre text is inside the header`);
+}
+// Abandons the run through Menu > Settings > Abandon run (the real buttons).
+function abandonRun(qa) {
+  if (qa.screen() === 'battle') qa.mustClickText('Menu');
+  qa.advance(200);
+  if (qa.screen() !== 'settings') { qa.clickText('Settings'); qa.advance(200); }
+  qa.clickRegion('PP_PROBE.screens.settings.abandon', 'Abandon run');
+  qa.clickTopText('Abandon'); qa.advance(600);
+  qa.check(!qa.runExists(), 'the run was abandoned');
+}
+
+scenario('heroic', 'Revision 4 on the real core: Heroic locked (tooltip only) -> the Cleared medal opens the switch -> Heroic card face -> Heroic run (header, one-time hint, Blight skyfall, /reload) -> results (badge, x1.5, Heroic medal, contract) -> fourth medal on the card -> Run again -> the Deadmines fog timer -> a lost Heroic run', (ctx) => {
+  const qa = ctx.make({ seed: 508 });
+  qa.chooseStarter('kobold');
+  if (!qa.check(qa.lua1(`local ns = PP_NS; local h = ns.Dungeons.elwynn.heroic
+    return ns.Game.heroicUnlocked ~= nil and ns.Describe.modifier ~= nil and type(h) == "table" and type(h.modifier) == "table"`) === true,
+    'the core has Game.heroicUnlocked, Describe.modifier and dungeon.heroic (Revision 4)')) return;
+  // A team well above Elwynn's Heroic level, so the scenario does not hang on the balance of the day.
+  setupTeam(qa, ['murloc_tidehunter', 'murloc_forager', 'murloc_oracle', 'murloc_coastrunner', 'kobold_geomancer'], 18,
+    'p.dungeons.westfall.clears = 1; p.gold = 300');
+  const mod = (key) => qa.lua1(`local m = PP_NS.Dungeons.${key}.heroic.modifier; return m.key .. "|" .. m.name .. "|" .. m.text`).split('|');
+  const [elwynnKey, elwynnName, elwynnText] = mod('elwynn');
+  const mult = qa.lua1('return PP_NS.Util.fmtMult(PP_NS.Dungeons.elwynn.heroic.rewardMult)');
+
+  // --- Locked: no switch, a grey fourth medal, and the unlock rule in tooltips only.
+  toHome(qa);
+  let e = `${HOME}.list.cells[${homeCell(qa, 'elwynn')}]`;
+  qa.check(qa.lua1(`return ${e}.mode:IsShown()`) === false, 'no Normal/Heroic switch before the Cleared medal');
+  qa.check(qa.lua1(`local n = 0 for _, m in ipairs(${e}.medals) do if m:IsShown() then n = n + 1 end end return n`) === 4, 'the card shows four medals');
+  qa.check(qa.lua1(`local m = ${e}.medals[4].medal; return m.id == "heroic" and m.earned == false and m.locked == true`) === true, 'the fourth is the Heroic medal, not earned and locked');
+  qa.check(qa.containing('Heroic unlocks').length === 0, 'nothing on the screen itself says how Heroic unlocks');
+  qa.check(/Heroic unlocks with the Cleared medal\./.test(qa.tipOf(e)), `the card's tooltip says "Heroic unlocks with the Cleared medal." (${qa.tip().slice(-160)})`);
+  qa.check(/Win the Heroic version\..*Heroic unlocks with the Cleared medal\./.test(qa.tipOf(`${e}.medals[4]`)), `so does the Heroic medal's tooltip (${qa.tip()})`);
+  qa.unhover();
+  for (const k of ['elwynn', 'westfall', 'deadmines']) checkNameRow(qa, k, 'locked');
+  checkHomeLayout(qa, 'home, Heroic locked');
+  qa.check(qa.lua1(`local D = PP_NS.UI.Data; local run, why = D.startRun("elwynn", true)
+    return run == nil and PuzzlesPeonsDB.run == nil and D.reason(why)`) === 'Heroic is still locked. Earn this dungeon\'s Cleared medal first.',
+    'asking for Heroic while it is locked starts nothing, and the refusal has a sentence');
+
+  // --- A normal clear earns the Cleared medal, and the results say Heroic is open.
+  qa.startDungeon('elwynn');
+  let r = qa.playRun({ stats: ctx.stats });
+  qa.check(r.result === 'victory', `Elwynn (normal) won (${r.result})`);
+  // What a normal clear pays without its first-clear bonus: the Heroic run must pay this x the multiplier.
+  const normalXp = qa.lua1(`local r = PuzzlesPeonsDB.lastResult; local rw = PP_NS.Dungeons.elwynn.rewards
+    return r.xp - (r.firstClear and (rw.firstClearXp or 0) or 0)`);
+  qa.lua1(`${RES}.timeline:Finish(); return 1`);
+  qa.check(qa.lua1(`return ${RES}.badge:IsShown()`) === false && qa.lua1(`return ${RES}.multText:IsShown()`) === false, 'a normal result has no Heroic badge and no multiplier');
+  qa.check(qa.containing(`Heroic unlocked: ${elwynnName}`).length === 1, `the results say "Heroic unlocked: ${elwynnName}"`);
+  checkResultsFit(qa, 'normal clear that opens Heroic');
+  qa.leaveResults('Continue', { watch: true });
+
+  // --- The switch, and the card's Heroic face.
+  toHome(qa);
+  e = `${HOME}.list.cells[${homeCell(qa, 'elwynn')}]`;
+  qa.check(qa.lua1(`return ${e}.mode:IsShown()`) === true, 'the Elwynn card has the Normal/Heroic switch now');
+  qa.check(qa.lua1(`return ${HOME}.list.cells[${homeCell(qa, 'westfall')}].mode:IsShown()`) === false, 'Westfall (no Cleared medal) has none');
+  qa.check(qa.lua1(`return ${e}.face == nil and ${e}.dropLabel:IsShown() and ${e}.state:IsShown() and not ${e}.modText:IsShown()`) === true, 'the card opens on its normal face');
+  for (const k of ['elwynn', 'westfall', 'deadmines']) checkNameRow(qa, k, 'Heroic open');
+  qa.check(qa.tipOf(`${e}.mode.halves[1]`).startsWith('Normal'), `the Normal half has a tooltip (${qa.tip()})`);
+  qa.check(qa.tipOf(`${e}.mode.halves[2]`).startsWith(`Heroic: ${elwynnName} | ${elwynnText}`), `the Heroic half names the modifier and what it does (${qa.tip()})`);
+  qa.check(new RegExp(`Heroic is open: ${elwynnName}`).test(qa.tipOf(e)), 'the normal face\'s tooltip says Heroic is open');
+  qa.clickRegion(`${e}.mode.halves[2]`, 'the Heroic half');
+  qa.advance(100);
+  qa.unhover();
+  qa.check(qa.lua1(`return ${e}.face ~= nil and ${HOME}.heroicOn.elwynn == true`) === true, 'a click on Heroic turns the card to its Heroic face');
+  qa.check(plain(qa.lua1(`return ${e}.info:GetText()`)).startsWith(elwynnName), `the info row leads with the modifier's name (${plain(qa.lua1(`return ${e}.info:GetText()`))})`);
+  qa.check(qa.lua1(`return ${e}.info:GetStringWidth() <= 304.5`) === true, 'and fits the row');
+  const recommended = qa.lua1('return PP_NS.Dungeons.elwynn.heroic.recommended');
+  if (recommended) qa.check(new RegExp(`Recommended Lv ${recommended}`).test(plain(qa.lua1(`return ${e}.info:GetText()`))), `the info row gives the Heroic level (${recommended})`);
+  else qa.note('the content names no Heroic recommended level: the card shows the enemy multipliers instead');
+  qa.check(qa.lua1(`return ${e}.modText:IsVisible() and not ${e}.dropLabel:IsShown() and not ${e}.state:IsShown() and not ${e}.drops[1].icon:IsShown()`) === true, 'the modifier\'s text takes the place of the drops and the state line');
+  qa.check(elwynnText.startsWith(qa.lua1(`return ${e}.modText:GetText()`)), `the text is the modifier's own (${qa.lua1(`return ${e}.modText:GetText()`)})`);
+  qa.check(wholeText(qa, `${e}.modText`), 'and it is not cut short');
+  qa.check(!overlaps(rectOf(qa, `${e}.modText`), rectOf(qa, `${e}.start`)), 'it stays clear of the Start button');
+  qa.check(new RegExp(`^Start Elwynn Forest, Heroic \\| Begins a Heroic run.*${elwynnName}: `).test(qa.tipOf(`${e}.start`)), `the Start tooltip says it is a Heroic run (${qa.tip().slice(0, 120)})`);
+  const cardTip = qa.tipOf(e);
+  qa.check(cardTip.startsWith('Elwynn Forest, Heroic') && cardTip.includes(`Heroic: ${elwynnName}`) && cardTip.includes(elwynnText), 'the card\'s tooltip is the Heroic one');
+  qa.check(new RegExp(`XP and gold ${mult}`).test(cardTip), `it gives the reward multiplier (${mult})`);
+  qa.check(/Hogger {2}50% {2}\(boss/.test(cardTip), `and the Heroic boss chance (${(cardTip.match(/Hogger[^|]*/) || [''])[0]})`);
+  qa.unhover();
+  checkNameRow(qa, 'elwynn', 'Heroic face');
+  checkHomeLayout(qa, 'home, Heroic face');
+  qa.hoverSweep();
+  // Back and forth: the normal face returns whole.
+  qa.clickRegion(`${e}.mode.halves[1]`, 'the Normal half');
+  qa.advance(100);
+  qa.check(qa.lua1(`return ${e}.face == nil and ${e}.dropLabel:IsShown() and ${e}.state:IsShown() and not ${e}.modText:IsShown()`) === true, 'Normal brings the drops and the state line back');
+  qa.clickRegion(`${e}.mode.halves[2]`, 'the Heroic half');
+  qa.advance(100);
+  qa.unhover();
+
+  // --- A contract, so the results can show what a Heroic win adds to it.
+  const contractKey = qa.lua1(`local G = PP_NS.Game; for _, o in ipairs(G.contractOptions(PuzzlesPeonsDB)) do
+    if o.need >= 5 and not o.owned then G.setContract(PuzzlesPeonsDB, o.key); return o.key end end return nil`);
+  qa.check(!!contractKey, `a 5-victory contract is set (${contractKey})`);
+
+  // --- Start from the Heroic face: a Heroic run.
+  const normalTime = qa.lua1('return PP_NS.Game.teamPreview(PuzzlesPeonsDB).moveTime');
+  qa.clickRegion(`${e}.start`, 'Elwynn Heroic Start');
+  qa.advance(1500);
+  qa.check(qa.screen() === 'battle' && qa.lua1('local r = PuzzlesPeonsDB.run; return r ~= nil and r.heroic == true and r.dungeon == "elwynn"') === true, 'Start on the Heroic face starts a Heroic run');
+  qa.check(qa.lua1('return PuzzlesPeonsDB.run.modifier.key') === elwynnKey, `the run carries the modifier (${elwynnKey})`);
+  qa.check(plain(qa.lua1(`return ${BS}.zoneText:GetText()`)).endsWith(`Heroic: ${elwynnName}`), `the header shows "Heroic: ${elwynnName}" (${plain(qa.lua1(`return ${BS}.zoneText:GetText()`))})`);
+  checkHeader(qa, 'Elwynn Heroic');
+  const hint = qa.lua1(`return ${BS}.hint:IsShown() and ${BS}.hint.text:GetText() or ""`);
+  qa.check(hint === `Heroic: ${elwynnName}. ${elwynnText}`, `the first Heroic run with this modifier opens with its hint (${hint})`);
+  checkHintClear(qa, 'Heroic hint');
+  qa.check(qa.lua1(`local h = ${BS}.hint; return h.text:GetStringHeight() <= h:GetHeight()`) === true, 'the hint text fits its panel');
+  qa.check(qa.lua1(`return PuzzlesPeonsDB.profile.tutorial["heroic_${elwynnKey}"]`) === true, `profile.tutorial.heroic_${elwynnKey} is set`);
+  qa.check(qa.tipOf(`${BS}.modTip`).startsWith(`Heroic: ${elwynnName} | ${elwynnText}`), `pointing at the header tag gives the full text (${qa.tip()})`);
+  qa.unhover();
+  qa.check(qa.lua1(`return ${BS}.view.moveTime == PP_NS.Game.moveTime(PuzzlesPeonsDB)`) === true && qa.lua1(`return ${BS}.view.moveTime`) === normalTime, 'the move timer is the core\'s (unchanged in Elwynn)');
+  // /reload: still Heroic, and the hint is not spent twice.
+  qa.reload(cov); qa.open(); qa.settle();
+  qa.check(qa.lua1('local r = PuzzlesPeonsDB.run; return r ~= nil and r.heroic == true') === true, 'the run is still Heroic after /reload');
+  qa.check(plain(qa.lua1(`return ${BS}.zoneText:GetText()`)).endsWith(`Heroic: ${elwynnName}`), 'and so is the header');
+  qa.check(!String(qa.lua1(`return ${BS}.hint:IsShown() and ${BS}.hint.text:GetText() or ""`)).startsWith('Heroic:'), 'the modifier hint does not come back');
+  // Home during the run: the banner names the difficulty and the card shows the side being played.
+  qa.mustClickText('Menu'); qa.advance(200);
+  toHome(qa);
+  qa.check(qa.containing('Continue run: Elwynn Forest, Heroic (floor').length === 1, 'the Continue banner says "Elwynn Forest, Heroic"');
+  qa.check(qa.lua1(`return ${HOME}.list.cells[${homeCell(qa, 'elwynn')}].face ~= nil`) === true, 'after /reload the card of the run in progress shows its Heroic face');
+  checkHomeLayout(qa, 'home, Heroic run in progress');
+  qa.clickRegion(`${HOME}.continue`, 'Continue run');
+  qa.advance(600);
+  qa.check(qa.screen() === 'battle', `Continue goes back to the battle (${qa.screen()})`);
+
+  // --- Play it out. Blight falls in with the rest and the board on screen always matches the run's.
+  let most = 0, mismatched = 0, skyfallen = false;
+  r = qa.playRun({ stats: ctx.stats, onTurn: () => {
+    const n = blightOn(qa);
+    if (n > most) most = n;
+    if (viewBoard(qa) !== modelBoard(qa)) mismatched++;
+    return null;
+  } });
+  qa.check(most > 0, `Blight orbs fell in during the Heroic run (up to ${most} on the board; no Elwynn enemy makes Blight)`);
+  qa.check(mismatched === 0, `the board on screen matched the run's before every move (${mismatched} mismatches)`);
+  if (!qa.check(r.result === 'victory', `Elwynn Heroic won by a level-18 team (${r.result}, ${r.moves} moves)`)) { qa.leaveResults('Continue'); return; }
+
+  // --- Results: badge, multiplier, the Heroic medal, the contract.
+  qa.lua1(`${RES}.timeline:Finish(); return 1`);
+  qa.unhover();
+  qa.check(qa.lua1('local r = PuzzlesPeonsDB.lastResult; return r.heroic == true') === true, 'rewards.heroic is true');
+  qa.check(qa.lua1(`return ${RES}.badge:IsVisible()`) === true && qa.exact('Heroic').length >= 1, 'the banner has the Heroic badge');
+  const banner = rectOf(qa, `${RES}.banner`), badge = rectOf(qa, `${RES}.badge`), dname = rectOf(qa, `${RES}.dungeon`), title = rectOf(qa, `${RES}.title`);
+  qa.check(badge.l >= banner.l && badge.r <= banner.r && badge.b >= banner.b && badge.t <= banner.t, 'the badge is inside the banner');
+  qa.check(!overlaps(badge, dname) && !overlaps(badge, title), 'and touches neither the dungeon\'s name nor the title');
+  qa.check(Math.abs((dname.l + badge.r) / 2 - (banner.l + banner.r) / 2) <= 1.5, 'the name and the badge are centred together');
+  qa.check(qa.tipOf(`${RES}.badge`).startsWith(`Heroic: ${elwynnName} | ${elwynnText}`), `the badge's tooltip explains the modifier (${qa.tip()})`);
+  qa.check(qa.lua1(`return ${RES}.multText:IsVisible() and ${RES}.multText:GetText()`) === mult, `the totals row shows ${mult}`);
+  qa.check(!overlaps(rectOf(qa, `${RES}.multText`), rectOf(qa, `${RES}.goldIcon`)), 'clear of the gold');
+  qa.check(new RegExp(`pays ${mult} XP and gold`).test(qa.tipOf(`${RES}.multTip`)), `and its tooltip says what it is (${qa.tip()})`);
+  qa.check(new RegExp(`Heroic: ${mult} XP and gold`).test(qa.tipOf(`${RES}.goldTip`)), 'the gold tooltip mentions it too');
+  qa.unhover();
+  const paid = qa.lua1(`local r = PuzzlesPeonsDB.lastResult
+    return r.xp .. "|" .. math.floor(${normalXp} * PP_NS.Dungeons.elwynn.heroic.rewardMult)`).split('|').map(Number);
+  qa.check(paid[0] === paid[1], `the XP paid is the normal run's ${normalXp} ${mult} (${paid[0]} = ${paid[1]})`);
+  qa.check(qa.lua1(`return ${RES}.xpText:GetText()`) === `+${paid[0]} XP each`, `and that is the number on screen (${qa.lua1(`return ${RES}.xpText:GetText()`)})`);
+  qa.check(qa.lua1('local t = {} for _, m in ipairs(PuzzlesPeonsDB.lastResult.medals) do t[#t + 1] = m.id end return table.concat(t, ",")').split(',').includes('heroic'), 'the run earned the Heroic medal');
+  const chip = qa.lua1(`for i, c in ipairs(${RES}.medals) do if c:IsVisible() and c.medal and c.medal.id == "heroic" then return i end end return nil`);
+  qa.check(!!chip, 'it has a chip on the results');
+  if (chip) {
+    qa.check(plain(qa.lua1(`return ${RES}.medals[${chip}].text:GetText()`)).startsWith('Heroic  +'), `"Heroic +gold" (${plain(qa.lua1(`return ${RES}.medals[${chip}].text:GetText()`))})`);
+    qa.check(/^Heroic medal \| Win the Heroic version\./.test(qa.tipOf(`${RES}.medals[${chip}]`)), `its tooltip says how it was won (${qa.tip()})`);
+  }
+  qa.check(qa.lua1('return PuzzlesPeonsDB.profile.medals.elwynn.heroic') === true, 'profile.medals.elwynn.heroic is set');
+  const gain = qa.lua1('return PP_NS.Dungeons.elwynn.heroic.contractGain');
+  if (qa.check(qa.lua1(`return ${RES}.contract:IsVisible()`) === true, 'the contract line shows')) {
+    qa.check(new RegExp(`${gain} for the Heroic victory`).test(qa.tipOf(`${RES}.contract`)), `its tooltip counts ${gain} for the Heroic victory (${qa.tip()})`);
+  }
+  qa.check(/on Heroic again/.test(qa.tipOf(`${RES}.again`)), `"Run again" says it stays on Heroic (${qa.tip()})`);
+  qa.unhover();
+  checkResultsFit(qa, 'Heroic victory');
+  qa.hoverSweep();
+
+  // --- Run again: Heroic again, and no second hint for the same modifier.
+  qa.leaveResults('Run again');
+  qa.advance(1200);
+  qa.check(qa.screen() === 'battle' && qa.lua1('local r = PuzzlesPeonsDB.run; return r ~= nil and r.heroic == true') === true, '"Run again" after a Heroic result starts a Heroic run');
+  qa.check(!String(qa.lua1(`return ${BS}.hint:IsShown() and ${BS}.hint.text:GetText() or ""`)).startsWith('Heroic:'), 'the modifier hint shows once only');
+  abandonRun(qa);
+  qa.check(qa.screen() === 'results' && qa.exact('RUN ABANDONED').length === 1 && qa.lua1(`return ${RES}.badge:IsVisible()`) === true, 'an abandoned Heroic run still has the badge');
+  qa.lua1(`${RES}.timeline:Finish(); return 1`);
+  qa.check(!overlaps(rectOf(qa, `${RES}.badge`), rectOf(qa, `${RES}.title`)), 'which stays clear of the long title');
+  checkResultsFit(qa, 'abandoned Heroic run');
+  qa.leaveResults('Continue');
+
+  // --- Home: the fourth medal is lit, and the Heroic face says Replay.
+  toHome(qa);
+  e = `${HOME}.list.cells[${homeCell(qa, 'elwynn')}]`;
+  qa.check(qa.lua1(`local m = ${e}.medals[4].medal; return m.id == "heroic" and m.earned == true`) === true, 'the Heroic medal on the card is earned');
+  qa.check(/Earned\./.test(qa.tipOf(`${e}.medals[4]`)), 'and its tooltip says so');
+  qa.check(qa.lua1(`return ${e}.face ~= nil and ${e}.start.label:GetText()`) === 'Replay', 'the Heroic face is still up and its button says Replay');
+  qa.check(/Heroic: cleared 1 time\./.test(qa.tipOf(e)), `the tooltip counts the Heroic clear (${(qa.tip().match(/Heroic: cleared[^|]*/) || [''])[0]})`);
+  qa.unhover();
+
+  // --- The Deadmines Heroic (Cleared medal by state set-up): the fog shortens the move timer.
+  qa.lua1('local p = PuzzlesPeonsDB.profile; p.medals.deadmines = { cleared = true }; p.medals.westfall = { cleared = true }; p.dungeons.deadmines.clears = 1; return 1');
+  toHome(qa);
+  for (const k of ['elwynn', 'westfall', 'deadmines']) checkNameRow(qa, k, 'three switches');
+  let d = `${HOME}.list.cells[${homeCell(qa, 'deadmines')}]`;
+  qa.clickRegion(`${d}.mode.halves[2]`, 'the Deadmines Heroic half');
+  qa.clickRegion(`${HOME}.list.cells[${homeCell(qa, 'westfall')}].mode.halves[2]`, 'the Westfall Heroic half');
+  qa.advance(100);
+  qa.unhover();
+  for (const k of ['elwynn', 'westfall', 'deadmines']) {
+    const row = `${HOME}.list.cells[${homeCell(qa, k)}]`;
+    const [, name, text] = mod(k);
+    qa.check(qa.lua1(`return ${row}.face ~= nil`) === true && plain(qa.lua1(`return ${row}.info:GetText()`)).startsWith(name), `${k}: the Heroic face leads with "${name}"`);
+    qa.check(qa.lua1(`return ${row}.info:GetStringWidth() <= 304.5`) === true, `${k}: the info row fits`);
+    qa.check(wholeText(qa, `${row}.modText`) && text.startsWith(qa.lua1(`return ${row}.modText:GetText()`)), `${k}: the modifier's text is whole (${qa.lua1(`return ${row}.modText:GetText()`)})`);
+    checkNameRow(qa, k, 'three Heroic faces');
+  }
+  checkHomeLayout(qa, 'home, three Heroic faces');
+  qa.hoverSweep();
+  // Forced (content changed in memory): a text too long for two lines gives its first sentence, whole; and
+  // a name too long for the row shrinks the medals instead of running under the switch.
+  qa.lua1(`local d = PP_NS.Dungeons.westfall; PP_KEEP = { d.heroic.modifier.text, d.name }
+    d.heroic.modifier.text = "Enemies act a turn sooner. " .. string.rep("They do not wait for you to line up a second and a third combo. ", 3)
+    d.name = "The Deadmines II"
+    ${HOME}:Refresh(); return 1`);
+  const w = `${HOME}.list.cells[${homeCell(qa, 'westfall')}]`;
+  qa.check(qa.lua1(`return ${w}.modText:GetText()`) === 'Enemies act a turn sooner.', `a long modifier text shows its first sentence (${qa.lua1(`return ${w}.modText:GetText()`)})`);
+  qa.check(wholeText(qa, `${w}.modText`), 'and that sentence is whole');
+  qa.check(/They do not wait for you/.test(qa.tipOf(w)), 'the tooltip still has all of it');
+  qa.unhover();
+  qa.check(qa.lua1(`return ${w}.medals[1]:GetWidth() < ${HOME}.list.cells[${homeCell(qa, 'elwynn')}].medals[1]:GetWidth()`) === true, 'a long dungeon name makes the medals smaller');
+  qa.check(qa.lua1(`return ${w}.name:GetStringWidth() <= ${w}.name:GetWidth() + 0.5`) === true, 'so the name is not cut short');
+  checkNameRow(qa, 'westfall', 'long name');
+  qa.lua1(`local d = PP_NS.Dungeons.westfall; d.heroic.modifier.text, d.name = PP_KEEP[1], PP_KEEP[2]; PP_KEEP = nil; ${HOME}:Refresh(); return 1`);
+  const [fogKey, fogName, fogText] = mod('deadmines');
+  const seconds = qa.lua1('return PP_NS.Dungeons.deadmines.heroic.modifier.seconds') || 0;
+  d = `${HOME}.list.cells[${homeCell(qa, 'deadmines')}]`;
+  qa.clickRegion(`${d}.start`, 'Deadmines Heroic Start');
+  qa.advance(1500);
+  if (qa.check(qa.screen() === 'battle' && qa.lua1('local r = PuzzlesPeonsDB.run; return r ~= nil and r.heroic == true and r.dungeon == "deadmines"') === true, 'the Deadmines Heroic run started')) {
+    qa.check(plain(qa.lua1(`return ${BS}.zoneText:GetText()`)).endsWith(`Heroic: ${fogName}`), `the header shows "Heroic: ${fogName}" (${plain(qa.lua1(`return ${BS}.zoneText:GetText()`))})`);
+    checkHeader(qa, 'Deadmines Heroic');
+    const fogHint = qa.lua1(`return ${BS}.hint:IsShown() and ${BS}.hint.text:GetText() or ""`);
+    qa.check(fogHint === `Heroic: ${fogName}. ${fogText}`, `a new modifier gets its own hint (${fogHint})`);
+    checkHintClear(qa, 'fog hint');
+    qa.check(qa.lua1(`return PuzzlesPeonsDB.profile.tutorial["heroic_${fogKey}"]`) === true, `profile.tutorial.heroic_${fogKey} is set`);
+    const t = qa.lua1(`return ${BS}.view.moveTime`);
+    qa.check(t === qa.lua1('return PP_NS.Game.moveTime(PuzzlesPeonsDB)'), `the move timer is the core's (${t} s)`);
+    qa.check(seconds > 0 && Math.abs(t - (normalTime - seconds)) < 1e-6, `and the fog makes it ${seconds} s shorter than normal (${normalTime} s -> ${t} s)`);
+    // A move under the fog: the timer bar runs on the shorter time, and the move still commits.
+    exactDrag(qa, PATHS[0], 'a move in the fog');
+    abandonRun(qa);
+    qa.leaveResults('Continue');
+  }
+
+  // --- A lost Heroic run (fixture in the core's shape): the Heroic medal is still to earn.
+  showResult(qa, `r.heroic = true; r.medalsMissed = {
+    { id = "swift", name = "Swift", desc = "Win in 13 turns or fewer", need = 13, got = 14, met = false },
+    { id = "heroic", name = "Heroic", desc = "Win the Heroic version", met = false } }`);
+  qa.check(qa.exact('DEFEAT').length === 1 && qa.lua1(`return ${RES}.badge:IsVisible()`) === true, 'a lost Heroic run has the badge');
+  qa.check(qa.containing('Heroic: win the Heroic version').length === 1, 'and lists the Heroic medal as still to earn');
+  qa.check(qa.lua1(`return ${RES}.multText:IsVisible()`) === true, 'what it paid is still marked with the multiplier');
+  const missedTip = qa.lua1(`for i, l in ipairs(${RES}.missed) do if l:IsVisible() and l.list and l.list[1].id == "heroic" then return i end end return nil`);
+  if (qa.check(!!missedTip, 'the Heroic line is its own line')) {
+    qa.check(/^Heroic medal \| Win the Heroic version\. \| \+500 gold/.test(qa.tipOf(`${RES}.missed[${missedTip}]`)), `its tooltip gives the medal's gold (${qa.tip()})`);
+  }
+  qa.unhover();
+  checkResultsFit(qa, 'Heroic defeat');
+  qa.hoverSweep();
+  qa.leaveResults('Continue');
+  // The same fixture as a normal run: the Heroic medal is not listed.
+  showResult(qa, `r.medalsMissed = {
+    { id = "swift", name = "Swift", desc = "Win in 13 turns or fewer", need = 13, got = 14, met = false },
+    { id = "heroic", name = "Heroic", desc = "Win the Heroic version", met = false } }`);
+  qa.check(qa.lua1(`return ${RES}.badge:IsShown()`) === false && qa.containing('Heroic: win the Heroic version').length === 0, 'a normal result never lists the Heroic medal or shows the badge');
+  qa.leaveResults('Continue');
+  qa.check(qa.screen() === 'home', 'back on Home');
+  qa.checkIdle('home idle after the Heroic scenario');
+  qa.harvest('heroic scenario');
+});
+
+scenario('noheroic', 'a core WITHOUT Revision 4 (Game.heroicUnlocked, Describe.modifier and dungeon.heroic removed in memory): no switch, three medals, no tag, badge or hint, nothing errors', (ctx) => {
+  const qa = ctx.make({ seed: 509 });
+  qa.lua1(`local ns = PP_NS
+    ns.Game.heroicUnlocked = nil
+    ns.Describe.modifier, ns.Describe.heroic = nil, nil
+    for _, d in pairs(ns.Dungeons) do if type(d) == "table" then d.heroic = nil end end
+    return 1`);
+  qa.chooseStarter('murloc');
+  setupTeam(qa, ['murloc_tidehunter', 'murloc_forager', 'murloc_oracle', 'murloc_coastrunner', 'kobold_geomancer'], 14);
+  qa.lua1('local p = PuzzlesPeonsDB.profile; p.medals = { elwynn = { cleared = true } }; p.dungeons.elwynn.clears = 1; return 1');
+  toHome(qa);
+  const e = `${HOME}.list.cells[${homeCell(qa, 'elwynn')}]`;
+  qa.check(qa.lua1(`return ${e}.mode:IsShown()`) === false, 'no Normal/Heroic switch without the core\'s Heroic');
+  qa.check(qa.lua1(`local n = 0 for _, m in ipairs(${e}.medals) do if m:IsShown() then n = n + 1 end end return n`) === 3, 'three medals, as before');
+  qa.check(!/Heroic/.test(qa.tipOf(e)), 'the card\'s tooltip says nothing about Heroic');
+  qa.unhover();
+  qa.check(qa.containing('Heroic').length === 0, 'the word Heroic is nowhere on Home');
+  for (const k of ['elwynn', 'westfall', 'deadmines']) checkNameRow(qa, k, 'no Heroic');
+  checkHomeLayout(qa, 'home without Revision 4');
+  qa.hoverSweep();
+  // A switch state left over from a build that had Heroic must not start anything special.
+  qa.lua1(`${HOME}.heroicOn.elwynn = true; ${HOME}:Refresh(); return 1`);
+  qa.check(qa.lua1(`return ${e}.face == nil`) === true, 'a stale Heroic choice shows the normal face');
+  qa.startDungeon('elwynn');
+  qa.check(qa.lua1('return PuzzlesPeonsDB.run.heroic == nil') === true, 'the run is a normal one');
+  qa.check(plain(qa.lua1(`return ${BS}.zoneText:GetText()`)) === 'Elwynn Forest' && qa.lua1(`return ${BS}.modTip:IsShown()`) === false, 'the header is the dungeon\'s name only');
+  const r = qa.playRun({ stats: ctx.stats });
+  qa.check(r.result === 'victory', `Elwynn won (${r.result})`);
+  qa.lua1(`${RES}.timeline:Finish(); return 1`);
+  qa.check(qa.lua1(`return ${RES}.badge:IsShown() or ${RES}.multText:IsShown()`) === false && qa.containing('Heroic').length === 0, 'the results have no badge, no multiplier and no Heroic line');
+  checkResultsFit(qa, 'victory without Revision 4');
+  qa.leaveResults('Continue', { watch: true });
+  // A Heroic result left in the save by a build that had it: shown as a plain result.
+  showResult(qa, 'r.heroic = true; r.medals = { { id = "heroic", name = "Heroic", gold = 150, dungeon = "deadmines", heroic = true } }');
+  qa.check(qa.lua1(`return ${RES}.badge:IsShown() or ${RES}.multText:IsShown()`) === false, 'a leftover Heroic result shows without the badge');
+  qa.hoverSweep();
+  qa.leaveResults('Continue');
+  qa.check(qa.screen() === 'home', 'back on Home');
+  qa.harvest('no Revision 4 core');
 });
 
 // ---------------------------------------------------------------------------------------------------------------

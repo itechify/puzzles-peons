@@ -1441,6 +1441,7 @@ local REASONS = {
   runInProgress = "A run is already in progress.",
   unknownDungeon = "That dungeon does not exist.",
   locked = "That dungeon is still locked.",
+  heroicLocked = "Heroic is still locked. Earn this dungeon's Cleared medal first.",
   noTeam = "Your team is empty. Add a creature first.",
   noRun = "There is no run in progress.",
   unknown = "That creature is not in your collection.",
@@ -1910,11 +1911,33 @@ end
 -- The recruits a dungeon can give, best chance first (pity and the boss's first-clear guarantee included):
 -- { { key, name, chance, base, pity, boss, firstClear, owned, skill, maxed, ... } }, and the core's one-line
 -- summary ("Likely drops: Hogger 100%, Timber Wolf 20%").
-function D.drops(key)
+-- heroic (optional): a D.heroic entry. The list is then the Heroic run's: the boss recruits at the Heroic
+-- bossDrop chance (plus pity) and never as a first clear, as Run.makeEnemy sets it for a Heroic run.
+function D.drops(key, heroic)
   local Game, db, Describe = ns.Game, ns.db, ns.Describe
   if not (Game and Game.likelyDrops and db and db.profile) then return {}, "" end
   local ok, list = pcall(Game.likelyDrops, db, key)
   if not ok or type(list) ~= "table" then return {}, "" end
+  if heroic and heroic.bossDrop then
+    local step = ns.Combat and tonumber(ns.Combat.PITY_STEP) or 0.05
+    local copy = {}
+    for i, drop in ipairs(list) do
+      local d = drop
+      if type(drop) == "table" and drop.boss then
+        d = {}
+        for k, v in pairs(drop) do d[k] = v end
+        d.base = heroic.bossDrop
+        d.chance = min(1, heroic.bossDrop + step * (tonumber(drop.pity) or 0))
+        d.firstClear = false
+      end
+      copy[i] = d
+    end
+    list = copy
+    table.sort(list, function(a, b)
+      if (a.chance or 0) ~= (b.chance or 0) then return (a.chance or 0) > (b.chance or 0) end
+      return tostring(a.name) < tostring(b.name)
+    end)
+  end
   local line = Describe and Describe.dropsLine and Describe.dropsLine(list) or ""
   return list, line
 end
@@ -1930,12 +1953,16 @@ function D.pityStep()
   return D.percent(Combat and Combat.PITY_STEP or 0.05)
 end
 
--- { key, dungeonName, floor, floors } for the run in progress, or nil.
+-- { key, dungeonName, floor, floors, heroic, title } for the run in progress, or nil. title = the name
+-- with its difficulty: "The Deadmines" or "The Deadmines, Heroic".
 function D.run()
   local db = ns.db
   local run = db and db.run
   if type(run) ~= "table" then return nil end
-  return { key = run.dungeon, dungeonName = D.dungeonName(run.dungeon), floor = run.floor or 1, floors = run.floors or 1 }
+  local name = D.dungeonName(run.dungeon)
+  local heroic = run.heroic == true
+  return { key = run.dungeon, dungeonName = name, floor = run.floor or 1, floors = run.floors or 1,
+    heroic = heroic, title = heroic and (name .. ", Heroic") or name }
 end
 
 -- One line about what is waiting, for the AddonCompartment tooltip. nil when there is nothing to say.
@@ -1945,7 +1972,7 @@ function D.statusLine()
   if db.lastResult then return "Rewards are waiting for you." end
   local run = D.run()
   if run then
-    return "Run in progress: " .. run.dungeonName .. ", floor " .. fmtInt(run.floor) .. " of " .. fmtInt(run.floors) .. "."
+    return "Run in progress: " .. run.title .. ", floor " .. fmtInt(run.floor) .. " of " .. fmtInt(run.floors) .. "."
   end
   local p = db.profile
   if p and not p.starter then return "Pick your starter squad to begin." end
@@ -2093,7 +2120,9 @@ function D.medals(key)
   for _, m in ipairs(list) do
     if type(m) == "table" and m.id then
       out[#out + 1] = { id = m.id, name = m.name or tostring(m.id), desc = m.desc or "",
-        gold = tonumber(m.gold) or 0, earned = m.earned and true or false, icon = D.medalIcon(m.id) }
+        gold = tonumber(m.gold) or 0, earned = m.earned and true or false, icon = D.medalIcon(m.id),
+        -- Revision 4: the Heroic medal while Heroic is still closed.
+        locked = m.id == "heroic" and m.unlocked == false }
     end
   end
   return out
@@ -2109,8 +2138,105 @@ function D.medalTooltip(m)
     body[#body + 1] = { "Earned.", "good" }
   elseif m.earned == false then
     body[#body + 1] = { "Not earned yet. A medal pays once.", "dim" }
+    if m.locked then body[#body + 1] = { D.HEROIC_LOCKED, "dim" } end
   end
   return m.name .. " medal", body
+end
+
+------------------------------------------------------------------------ Heroic dungeons (Revision 4)
+D.HEROIC_LOCKED = "Heroic unlocks with the Cleared medal."
+-- A core without Game.heroicUnlocked, or a dungeon without a `heroic` table, answers nil here, and the
+-- screens then show no Heroic at all (no toggle, no tag, no badge).
+
+-- "x1.5" for a multiplier (an ASCII x: the client font may lack the multiplication sign).
+function D.mult(x)
+  local Util = ns.Util
+  if Util and Util.fmtMult then return Util.fmtMult(x) end
+  return "x" .. string.format("%.1f", x)
+end
+
+-- A modifier table from the core as { key, name, text }, or nil. `source` is what Describe.modifier takes
+-- (a run, a result or a dungeon def); its line is "Name: text", and the text alone is what the shell shows
+-- next to the name.
+local function modifierInfo(m, source)
+  if type(m) ~= "table" or type(m.name) ~= "string" or m.name == "" then return nil end
+  local text = type(m.text) == "string" and m.text or ""
+  local Describe = ns.Describe
+  if Describe and Describe.modifier and source ~= nil then
+    local ok, line = pcall(Describe.modifier, source)
+    if ok and type(line) == "string" and line ~= "" then
+      if line:sub(1, #m.name + 2) == m.name .. ": " then line = line:sub(#m.name + 3) end
+      if line ~= "" then text = line end
+    end
+  end
+  return { key = type(m.key) == "string" and m.key or "", name = m.name, text = text }
+end
+
+-- The Heroic version of a dungeon: { unlocked, modifier = { key, name, text }, recommended (or nil: the
+-- content names no level), hpMult, atkMult, rewardMult, contractGain, bossDrop, medalGold, clears, best,
+-- summary ("Enemies have 60% more HP ...", "" when the core has no such line) }, or nil.
+function D.heroic(key)
+  local Game, db = ns.Game, ns.db
+  local def = D.dungeon(key)
+  local h = def and def.heroic
+  if not (Game and Game.heroicUnlocked and db and db.profile and type(h) == "table") then return nil end
+  local modifier = modifierInfo(h.modifier, def)
+  if not modifier then return nil end
+  local ok, unlocked = pcall(Game.heroicUnlocked, db, key)
+  local prog = db.profile.dungeons and db.profile.dungeons[key] or nil
+  local summary = ""
+  local Describe = ns.Describe
+  if Describe and Describe.heroic then
+    local okLine, line = pcall(Describe.heroic, def)
+    if okLine and type(line) == "string" then summary = line end
+  end
+  local recommended = tonumber(h.recommended)
+  return {
+    unlocked = ok and unlocked == true, modifier = modifier,
+    recommended = recommended and floor(recommended) or nil,
+    hpMult = tonumber(h.hpMult) or 1, atkMult = tonumber(h.atkMult) or 1,
+    rewardMult = tonumber(h.rewardMult) or 1, contractGain = max(1, floor(tonumber(h.contractGain) or 1)),
+    bossDrop = tonumber(h.bossDrop), medalGold = type(h.medal) == "table" and tonumber(h.medal.gold) or 0,
+    clears = type(prog) == "table" and max(0, floor(tonumber(prog.heroicClears) or 0)) or 0,
+    best = type(prog) == "table" and tonumber(prog.heroicBest) or nil,
+    summary = summary,
+  }
+end
+
+-- The modifier of the run in progress, when it is a Heroic run: { key, name, text }, or nil.
+function D.runModifier()
+  local db = ns.db
+  local run = db and db.run
+  if type(run) ~= "table" or run.heroic ~= true then return nil end
+  local m = run.modifier
+  if type(m) ~= "table" or not m.name then
+    local def = D.dungeon(run.dungeon)
+    m = def and type(def.heroic) == "table" and def.heroic.modifier or nil
+  end
+  return modifierInfo(m, run)
+end
+
+-- Starts a run (Heroic when asked for and this core has one for the dungeon). Returns what Game.startRun
+-- returns: run, events or nil, reason.
+function D.startRun(key, heroic)
+  local seed = time and time() or nil
+  if heroic and D.heroic(key) then return D.game("startRun", key, seed, { heroic = true }) end
+  return D.game("startRun", key, seed)
+end
+
+-- The one-time hint for a Heroic modifier (profile.tutorial["heroic_" .. modifier key], the shell's own
+-- flag like the other hints): the text to show once, or nil when it has been shown or there is no modifier.
+-- Asking marks it as shown.
+function D.heroicHint()
+  local p = D.profile()
+  local m = D.runModifier()
+  if not (p and m) or m.key == "" or type(p.tutorial) ~= "table" then return nil end
+  local flag = "heroic_" .. m.key
+  if p.tutorial[flag] then return nil end
+  p.tutorial[flag] = true
+  local text = "Heroic: " .. m.name .. "."
+  if m.text ~= "" then text = text .. " " .. m.text end
+  return text
 end
 
 ------------------------------------------------------------------------ leader skills and the helper
@@ -2554,6 +2680,11 @@ function D.medalMissedText(m, won)
     if type(m.got) == "number" then text = text .. " (you took " .. fmtInt(m.got) .. ")" end
     return text
   end
+  if m.id == "heroic" then
+    local goal = D.medalGoal(m.desc)
+    if goal == "" then goal = "Win the Heroic version" end
+    return text .. goal:sub(1, 1):lower() .. goal:sub(2)
+  end
   -- With a note after it the rule is given in brief ("No healers"); its tooltip has it in full.
   local noted = type(m.got) == "table" and (#m.got > 0 or (won == false and m.id == "restricted"))
   text = text .. D.medalGoal(m.desc, noted)
@@ -2641,6 +2772,14 @@ function D.result()
     members = {}, recruits = {}, items = {}, lost = {},
     unlocked = r.unlocked, unlockedName = r.unlocked and D.dungeonName(r.unlocked) or nil,
   }
+  -- Revision 4: a Heroic run. heroic = { modifier = { key, name, text }, rewardMult, contractGain }; nil for
+  -- a normal run, and for a Heroic result this build's content no longer has a Heroic version for.
+  if r.heroic == true then
+    local h = D.heroic(r.dungeon)
+    if h then
+      out.heroic = { modifier = h.modifier, rewardMult = h.rewardMult, contractGain = h.contractGain, summary = h.summary }
+    end
+  end
 
   -- Recap: why the run went the way it did.
   local rc = type(r.recap) == "table" and r.recap or {}
@@ -2768,6 +2907,8 @@ function D.result()
       local listed = type(m) == "table" and type(m.id) == "string"
       if listed and won then listed = not m.met end
       if listed and not won then listed = m.id ~= "cleared" end
+      -- The Heroic medal is a goal of Heroic runs only.
+      if listed and m.id == "heroic" then listed = out.heroic ~= nil end
       if listed then
         local Describe = ns.Describe
         local item = {
@@ -2778,6 +2919,7 @@ function D.result()
         }
         local def = D.dungeon(r.dungeon)
         local spec = def and type(def.medals) == "table" and def.medals[m.id] or nil
+        if m.id == "heroic" then spec = def and type(def.heroic) == "table" and def.heroic.medal or nil end
         item.gold = type(spec) == "table" and tonumber(spec.gold) or 0
         item.text = D.medalMissedText(item, won)
         out.medalsMissed[#out.medalsMissed + 1] = item
@@ -2808,10 +2950,12 @@ function D.result()
     local progress = max(0, min(need, math.floor(tonumber(contract.progress) or 0)))
     local completed = contract.completed and true or false
     if completed then progress = need end
-    local gained = tonumber(contract.gained) or (1 + #out.medals)
+    -- What the victory itself is worth: 1, or the Heroic contractGain.
+    local victoryGain = out.heroic and out.heroic.contractGain or 1
+    local gained = tonumber(contract.gained) or (victoryGain + #out.medals)
     local from = max(0, min(progress, progress - gained))
     out.contract = { key = contract.key, name = D.name(contract.key), need = need, from = from,
-      progress = progress, gained = progress - from, completed = completed }
+      progress = progress, gained = progress - from, completed = completed, victoryGain = victoryGain }
     if completed and type(contract.recruit) == "table" then
       contractRecruit = contract.recruit
       local item = recruitItem({ key = contractRecruit.key or contract.key, uid = contractRecruit.uid,

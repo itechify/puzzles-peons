@@ -188,7 +188,7 @@ local function create(parent)
     end
     W.Confirm({
       title = "Abandon this run?",
-      text = info.dungeonName .. ", floor " .. Util.fmtInt(info.floor) .. " of " .. Util.fmtInt(info.floors) ..
+      text = info.title .. ", floor " .. Util.fmtInt(info.floor) .. " of " .. Util.fmtInt(info.floors) ..
         ". You keep half the XP and gold earned so far. Recruits are lost.",
       acceptText = "Abandon", cancelText = "Keep playing", danger = true,
       onAccept = function()
@@ -227,7 +227,7 @@ local function create(parent)
 
     local info = D.run()
     if info then
-      self.runText:SetText(info.dungeonName .. "\nFloor " .. Util.fmtInt(info.floor) .. " of " .. Util.fmtInt(info.floors))
+      self.runText:SetText(info.title .. "\nFloor " .. Util.fmtInt(info.floor) .. " of " .. Util.fmtInt(info.floors))
       self.abandon:SetOn(true)
     else
       self.runText:SetText("No run in progress.")

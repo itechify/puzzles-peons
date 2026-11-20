@@ -50,6 +50,9 @@ Theme.colors = {
   contract = { 0.82, 0.54, 0.12 },       -- contract progress bars
   skill = { 0.80, 0.65, 1.00 },          -- skill levels and XP amounts
   warn = { 1.00, 0.72, 0.25 },           -- "a little under-levelled", cautions
+  heroic = { 1.00, 0.56, 0.38 },         -- Heroic dungeons (Revision 4): tags, the toggle, the modifier's name
+  heroicFill = { 0.52, 0.16, 0.10, 1 },  -- the lit half of the Normal/Heroic toggle, the results badge
+  leatherHeroic = { 0.52, 0.25, 0.19, 1 }, -- a dungeon card showing its Heroic face
 }
 
 -- Font objects that exist in every modern client.
@@ -145,12 +148,15 @@ local ICON_FALLBACK = {
   helper = "Interface\\Icons\\INV_Misc_GroupNeedMore",
   -- Revision 3 (the Supplies button and an empty supply slot).
   supplies = "Interface\\Icons\\INV_Misc_Bag_08",
+  -- Revision 4 (Heroic dungeons): the fourth medal, and the skull that tags a Heroic run.
+  medalHeroic = "Interface\\Icons\\Achievement_Dungeon_GloryoftheHero",
+  heroic = "Interface\\Icons\\INV_Misc_Bone_HumanSkull_01",
 }
 Theme.ICON_FALLBACK = ICON_FALLBACK -- read by /pp check
 Theme.TEXTURE_FALLBACK = TEXTURE_FALLBACK
 
--- Medal id ("cleared" | "swift" | "restricted") -> Theme.Icon key.
-Theme.MEDAL_ICON = { cleared = "medalCleared", swift = "medalSwift", restricted = "medalRestricted" }
+-- Medal id ("cleared" | "swift" | "restricted" | "heroic") -> Theme.Icon key.
+Theme.MEDAL_ICON = { cleared = "medalCleared", swift = "medalSwift", restricted = "medalRestricted", heroic = "medalHeroic" }
 
 function Theme.Tex(key)
   local verified = ns.AssetIds and ns.AssetIds.textures

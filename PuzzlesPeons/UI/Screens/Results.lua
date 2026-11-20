@@ -47,6 +47,7 @@ local RECRUIT_W, RECRUIT_CARD = 62, 46
 local RECRUIT_H = RECRUIT_CARD + 4 + LINE * 3   -- icon, a name of up to two lines, one tag line
 local NEWS_H = 18
 local BUTTONS_H = 38 + G + 4        -- the buttons and the margin under them
+local BADGE_W, BADGE_H = 64, 18     -- the Heroic badge beside the dungeon's name (Revision 4)
 local RECAP_PAD = 8
 local RECAP_W = INNER - RECAP_PAD * 2 - 4
 
@@ -438,6 +439,36 @@ local function create(parent)
   f.dungeon = W.Text(banner, "normal", nil, "text")
   f.dungeon:SetPoint("BOTTOM", 0, G + 1)
 
+  -- Heroic runs (Revision 4): a badge right of the dungeon's name; the two are centred together.
+  local badge = CreateFrame("Frame", nil, banner)
+  badge:SetSize(BADGE_W, BADGE_H)
+  badge:SetPoint("LEFT", f.dungeon, "RIGHT", 8, 0)
+  badge.edge = badge:CreateTexture(nil, "BORDER")
+  badge.edge:SetAllPoints()
+  Theme.SetColor(badge.edge, "heroic")
+  badge.edge:SetColorTexture(Theme.colors.heroic[1], Theme.colors.heroic[2], Theme.colors.heroic[3], 1)
+  badge.fill = badge:CreateTexture(nil, "ARTWORK")
+  badge.fill:SetPoint("TOPLEFT", 1, -1)
+  badge.fill:SetPoint("BOTTOMRIGHT", -1, 1)
+  badge.fill:SetColorTexture(Theme.colors.heroicFill[1], Theme.colors.heroicFill[2], Theme.colors.heroicFill[3], 1)
+  badge.icon = badge:CreateTexture(nil, "OVERLAY")
+  badge.icon:SetSize(12, 12)
+  badge.icon:SetPoint("LEFT", 4, 0)
+  badge.icon:SetTexture(Theme.Icon("heroic"))
+  badge.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+  badge.text = W.Text(badge, "small", "Heroic", "white")
+  badge.text:SetPoint("LEFT", 20, 0)
+  W.Tooltip.Attach(badge, function()
+    local h = f.result and f.result.heroic
+    if not h then return nil end
+    local body = {}
+    if h.modifier.text ~= "" then body[#body + 1] = { h.modifier.text, "goldBright" } end
+    if h.summary ~= "" then body[#body + 1] = h.summary end
+    return "Heroic: " .. h.modifier.name, body
+  end)
+  badge:Hide()
+  f.badge = badge
+
   -- Recap: why the run ended the way it did.
   local recap = W.Panel(f, "inset")
   recap:SetWidth(INNER)
@@ -480,16 +511,48 @@ local function create(parent)
   f.nothing = W.Text(totals, "highlight", nil, "dim")
   f.nothing:SetPoint("CENTER", 0, 0)
 
+  -- Heroic runs: the multiplier the two numbers already include, at the left end of the row.
+  f.multText = W.Text(totals, "normal", nil, "heroic")
+  f.multText:SetPoint("RIGHT", totals, "LEFT", 48, 0)
+  f.multText:Hide()
+  f.multIcon = totals:CreateTexture(nil, "ARTWORK")
+  f.multIcon:SetSize(14, 14)
+  f.multIcon:SetPoint("RIGHT", f.multText, "LEFT", -3, 0)
+  f.multIcon:SetTexture(Theme.Icon("heroic"))
+  f.multIcon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+  f.multIcon:Hide()
+  f.multTip = CreateFrame("Frame", nil, totals)
+  f.multTip:SetPoint("TOPLEFT", 0, 0)
+  f.multTip:SetPoint("BOTTOMRIGHT", totals, "BOTTOMLEFT", 48, 0)
+  W.Tooltip.Attach(f.multTip, function()
+    local h = f.result and f.result.heroic
+    if not h then return nil end
+    return "Heroic rewards", "A Heroic run pays " .. UI.Data.mult(h.rewardMult) ..
+      " XP and gold. The numbers beside this already include it."
+  end)
+  f.multTip:Hide()
+
+  local function heroicLine(body)
+    local h = f.result and f.result.heroic
+    if h and h.rewardMult ~= 1 then
+      body[#body + 1] = { "Heroic: " .. UI.Data.mult(h.rewardMult) .. " XP and gold, already counted here.", "heroic" }
+    end
+    return body
+  end
   f.goldTip = CreateFrame("Frame", nil, totals)
-  f.goldTip:SetPoint("TOPLEFT", 40, 0)
+  f.goldTip:SetPoint("TOPLEFT", 48, 0)
   f.goldTip:SetPoint("BOTTOMRIGHT", totals, "BOTTOM", 0, 0)
-  W.Tooltip.Attach(f.goldTip, "Gold earned", "Already in your purse. Spend it on Training and evolutions on the Team screen.")
+  W.Tooltip.Attach(f.goldTip, function()
+    return "Gold earned", heroicLine({ "Already in your purse. Spend it on Training and evolutions on the Team screen." })
+  end)
   f.xpTip = CreateFrame("Frame", nil, totals)
   f.xpTip:SetPoint("TOPLEFT", totals, "TOP", 0, 0)
   f.xpTip:SetPoint("BOTTOMRIGHT", -40, 0)
-  W.Tooltip.Attach(f.xpTip, "Experience", {
-    "Every member of the team earned this much.",
-    { "A lost or abandoned run keeps half of the XP and gold from the floors it cleared.", "dim" } })
+  W.Tooltip.Attach(f.xpTip, function()
+    return "Experience", heroicLine({
+      "Every member of the team earned this much.",
+      { "A lost or abandoned run keeps half of the XP and gold from the floors it cleared.", "dim" } })
+  end)
 
   -- Team XP.
   local members = CreateFrame("Frame", nil, f)
@@ -552,8 +615,14 @@ local function create(parent)
   W.Tooltip.Attach(contract, function(self)
     local c = self.data
     if not c then return nil end
-    local lines = { "This run added " .. fmtInt(c.gained) .. " progress: 1 for the victory" ..
-      (c.gained > 1 and (" and " .. fmtInt(c.gained - 1) .. " for new medals") or "") .. "." }
+    -- A Heroic victory is worth more than 1 (victoryGain); a contract that filled up may have taken less.
+    local win = c.victoryGain or 1
+    local lines = { "This run added " .. fmtInt(c.gained) .. " progress." }
+    if c.gained >= win then
+      lines[1] = "This run added " .. fmtInt(c.gained) .. " progress: " .. fmtInt(win) ..
+        (win > 1 and " for the Heroic victory" or " for the victory") ..
+        (c.gained > win and (" and " .. fmtInt(c.gained - win) .. " for new medals") or "") .. "."
+    end
     if c.completed then
       lines[#lines + 1] = { c.name .. " is with you now. Pick your next contract on the Dungeons screen.", "good" }
     else
@@ -564,7 +633,8 @@ local function create(parent)
     return "Recruitment contract", lines
   end)
 
-  -- Medals earned by this run: up to three chips on one line.
+  -- Medals earned by this run: up to three chips on one line (a Heroic win can add Swift, Restricted and
+  -- Heroic at once; Cleared is what opened Heroic, so four never come together).
   local medals = CreateFrame("Frame", nil, f)
   medals:SetSize(INNER, MEDALS_H)
   f.medalsBox = medals
@@ -713,8 +783,8 @@ local function create(parent)
     D.game("ackResult")
     self.result = nil
     if again and res and res.dungeon then
-      local seed = time and time() or nil
-      local run = D.game("startRun", res.dungeon, seed)
+      -- The same dungeon at the same difficulty.
+      local run = D.startRun(res.dungeon, res.heroic ~= nil)
       if run then
         UI.Show("battle")
         return
@@ -788,6 +858,11 @@ local function create(parent)
     Theme.SetColor(self.burst, look.color)
     self.burst:SetShown(won)
     self.dungeon:SetText(res.dungeonName)
+    -- Heroic: the badge sits right of the name, and the pair is centred.
+    local heroic = res.heroic
+    self.badge:SetShown(heroic ~= nil)
+    self.dungeon:ClearAllPoints()
+    self.dungeon:SetPoint("BOTTOM", heroic and -math.floor((BADGE_W + 8) / 2) or 0, G + 1)
 
     local recapH = self:FillRecap(res)
 
@@ -800,6 +875,11 @@ local function create(parent)
     self.goldTip:SetShown(paid)
     self.xpTip:SetShown(paid)
     self.nothing:SetShown(not paid)
+    local boosted = paid and heroic ~= nil and heroic.rewardMult ~= 1
+    self.multText:SetShown(boosted)
+    self.multIcon:SetShown(boosted)
+    self.multTip:SetShown(boosted)
+    if boosted then self.multText:SetText(UI.Data.mult(heroic.rewardMult)) end
     local where = (res.outcome == "abandoned" and "you left on floor " or "the run ended on floor ") .. fmtInt(res.floor)
     if not paid then
       self.nothing:SetText("No XP or gold: " .. where .. ".")
@@ -830,7 +910,14 @@ local function create(parent)
     self.contract.data = contract
     self.contract:SetShown(contract ~= nil)
     if contract then self.contract.icon:SetTexture(UI.Data.icon(contract.key)) end
-    local medalCount = math.min(#res.medals, #self.medals)
+    -- More medals than chips: the last ones stay (the Heroic medal is listed last).
+    local earned = res.medals
+    if #earned > #self.medals then
+      local last = {}
+      for i = #earned - #self.medals + 1, #earned do last[#last + 1] = earned[i] end
+      earned = last
+    end
+    local medalCount = math.min(#earned, #self.medals)
     local missed = res.medalsMissed or {}
     local missedCount = math.min(#missed, #self.missed)
     self.medalsBox:SetShown(medalCount > 0 or missedCount > 0)
@@ -919,6 +1006,20 @@ local function create(parent)
     for _, item in ipairs(res.items) do
       news[#news + 1] = { icon = item.icon, text = "Trophy: " .. item.name, color = "gold" }
     end
+    -- The Cleared medal opens the dungeon's Heroic version (Revision 4). The line is the last one and is
+    -- the first thing to go when the window is full (the dungeon's card says the same).
+    local heroicNews = nil
+    if not heroic then
+      local opened = false
+      for _, m in ipairs(res.medals) do
+        if m.id == "cleared" then opened = true end
+      end
+      local h = opened and UI.Data.heroic(res.dungeon) or nil
+      if h and h.unlocked and #news < #self.news then
+        news[#news + 1] = { icon = Theme.Icon("heroic"), text = "Heroic unlocked: " .. h.modifier.name, color = "heroic" }
+        heroicNews = #news
+      end
+    end
     local newsCount = math.min(#news, #self.news)
     self.newsBox:SetShown(newsCount > 0)
     self.newsBox:SetHeight(math.max(1, newsCount * NEWS_H))
@@ -944,10 +1045,21 @@ local function create(parent)
       return sections, needed + density.gap * (#sections - 1), membersH
     end
     local density, sections, needed, membersH
-    for i = 1, #DENSITY do
-      density = DENSITY[i]
-      sections, needed, membersH = stack(density)
-      if needed <= limit then break end
+    local function choose()
+      for i = 1, #DENSITY do
+        density = DENSITY[i]
+        sections, needed, membersH = stack(density)
+        if needed <= limit then break end
+      end
+    end
+    choose()
+    -- The "Heroic unlocked" line never costs the medal lines their detail: without room for both, it goes.
+    if heroicNews and (density.brief or needed > limit) then
+      table.remove(news, heroicNews)
+      newsCount = math.min(#news, #self.news)
+      self.newsBox:SetShown(newsCount > 0)
+      self.newsBox:SetHeight(math.max(1, newsCount * NEWS_H))
+      choose()
     end
     self.membersBox:SetHeight(math.max(1, membersH))
     for i = 1, 5 do
@@ -1182,7 +1294,7 @@ local function create(parent)
       tl:Add(t, 0.2, function(p) label:SetAlpha(p) end)
     end
     for i = 1, #self.medals do
-      local chip, m = self.medals[i], i <= medalCount and res.medals[i] or nil
+      local chip, m = self.medals[i], i <= medalCount and earned[i] or nil
       chip.medal = m
       chip:SetShown(m ~= nil)
       if m then
@@ -1236,6 +1348,8 @@ local function create(parent)
     tl:Add(t + 0.2, 0, function() self.hint:Hide() end)
 
     self.again:SetOn(res.dungeon ~= nil and UI.Data.dungeon(res.dungeon) ~= nil, "That dungeon is not available.")
+    self.again:SetTip("Run again", heroic and "Start the same dungeon on Heroic again with the same team." or
+      "Start the same dungeon again with the same team.")
 
     if instant then
       self.muted = true
