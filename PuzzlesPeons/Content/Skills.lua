@@ -33,11 +33,11 @@ ns.Actives = {
   -- Murloc Tide
   tide_call = { name = "Tide Call", cd = 5, icon = I .. "Spell_Frost_FrostNova",
     effects = { { kind = "spawn", type = "frost", n = 4 } } },
-  forage = { name = "Forage", cd = 4, icon = I .. "INV_Misc_Fish_02", -- verify
+  forage = { name = "Forage", cd = 4, icon = I .. "INV_Misc_Fish_02",
     effects = { { kind = "heal", rcvMult = 4 }, { kind = "cure" } } },
   frost_shock = { name = "Frost Shock", cd = 6, icon = I .. "Spell_Frost_FrostShock",
     effects = { { kind = "delay", turns = 1 } } },
-  riptide = { name = "Riptide", cd = 5, icon = I .. "Spell_Frost_SummonWaterElemental", -- verify
+  riptide = { name = "Riptide", cd = 5, icon = I .. "Spell_Frost_SummonWaterElemental",
     effects = { { kind = "convert", from = "heal", to = "nature" } } },
   tidal_wave = { name = "Tidal Wave", cd = 6, icon = I .. "Spell_Frost_FrostNova",
     effects = { { kind = "spawn", type = "frost", n = 5 }, { kind = "spawn", type = "nature", n = 3 } } },
@@ -49,7 +49,7 @@ ns.Actives = {
     effects = { { kind = "shield", reduce = 0.5, turns = 2 } } },
   candle_flare = { name = "Candle Flare", cd = 4, icon = I .. "Spell_Fire_Flare",
     effects = { { kind = "strike", atkMult = 3, attr = "fire" } } },
-  haul = { name = "Haul", cd = 5, icon = I .. "INV_Crate_01", -- verify
+  haul = { name = "Haul", cd = 5, icon = I .. "INV_Crate_01",
     effects = { { kind = "convert", from = "blight", to = "heal" }, { kind = "spawn", type = "heal", n = 3 } } },
   candle_hoard = { name = "Candle Hoard", cd = 6, icon = I .. "Spell_Fire_SealOfFire",
     effects = { { kind = "convert", from = { "nature", "frost" }, to = "fire" } } },
@@ -89,7 +89,7 @@ ns.Actives = {
     effects = { { kind = "strike", atkMult = 5, attr = "fire" } } },
   living_flame = { name = "Living Flame", cd = 6, icon = I .. "Spell_Fire_Fire",
     effects = { { kind = "buff", attr = "fire", atkMult = 1.5, turns = 2 } } },
-  tidal_surge = { name = "Tidal Surge", cd = 5, icon = I .. "Spell_Frost_SummonWaterElemental", -- verify
+  tidal_surge = { name = "Tidal Surge", cd = 5, icon = I .. "Spell_Frost_SummonWaterElemental",
     effects = { { kind = "convert", from = "fire", to = "frost" } } },
   stoneskin = { name = "Stoneskin", cd = 5, icon = I .. "Spell_Nature_StoneSkinTotem",
     effects = { { kind = "shield", reduce = 0.5, turns = 1 }, { kind = "spawn", type = "nature", n = 2 } } },

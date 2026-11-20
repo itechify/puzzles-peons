@@ -14,7 +14,7 @@ ns.Enemies = {
   ---------------------------------------------------------------- Elwynn Forest
   kobold_vermin = { name = "Kobold Vermin", attr = "fire", hp = 170, atk = 34, def = 0, cd = 2,
     pattern = { "candle_burn", "pickaxe" }, recruit = "kobold_vermin", dropRate = 0.15,
-    asset = "kobold_vermin", icon = I .. "INV_Misc_Head_Kobold_01", -- verify
+    asset = "kobold_vermin", icon = I .. "INV_Misc_Head_Kobold_01",
     flavor = "You no take candle! ...Fine, you take candle." },
   kobold_worker = { name = "Kobold Worker", attr = "fire", hp = 210, atk = 38, def = 5, cd = 2,
     pattern = { "pickaxe", "pickaxe", "hide_up" }, recruit = "kobold_miner", dropRate = 0.15,
@@ -62,7 +62,7 @@ ns.Enemies = {
     flavor = "Heals his friends. Has few friends. Heals himself a lot." },
   defias_trapper = { name = "Defias Trapper", attr = "shadow", hp = 460, atk = 141, def = 5, cd = 2,
     pattern = { "net", "stab", "stab" }, recruit = "defias_bandit", dropRate = 0.15,
-    asset = "defias_trapper", icon = I .. "INV_Misc_Bandana_01", -- verify
+    asset = "defias_trapper", icon = I .. "INV_Misc_Bandana_01",
     flavor = "Sets snares in the fields. Forgets where. Steps in them." },
   murloc_coastrunner = { name = "Murloc Coastrunner", attr = "nature", hp = 400, atk = 110, def = 0, cd = 1,
     pattern = { "bite" }, recruit = "murloc_coastrunner", dropRate = 0.15,
@@ -74,7 +74,7 @@ ns.Enemies = {
     flavor = "A small tornado with a big attitude." },
   coastal_elemental = { name = "Brine Elemental", attr = "frost", hp = 500, atk = 132, def = 10, cd = 2,
     pattern = { "wave_crash", "wave_crash", "hide_up" }, recruit = "water_elemental", dropRate = 0.12,
-    asset = "water_elemental", icon = I .. "Spell_Frost_SummonWaterElemental", -- verify
+    asset = "water_elemental", icon = I .. "Spell_Frost_SummonWaterElemental",
     flavor = "Salty in every sense." },
   foe_reaper_4000 = { name = "Foe Reaper 4000", attr = "fire", hp = 5600, atk = 290, def = 30, cd = 1, boss = true,
     pattern = { "reaper_harvest", "overheat", "reaper_thresh", "reaper_harvest", "oil_slick" },
@@ -96,7 +96,7 @@ ns.Enemies = {
     flavor = "Time is money, friend! Your time, his money." },
   defias_overseer = { name = "Defias Overseer", attr = "shadow", hp = 980, atk = 220, def = 20, cd = 2,
     pattern = { "slash", "rally" }, recruit = "defias_bandit", dropRate = 0.12,
-    asset = "defias_overseer", icon = I .. "INV_Misc_Bandana_01", -- verify
+    asset = "defias_overseer", icon = I .. "INV_Misc_Bandana_01",
     flavor = "Back to work, you lot! The ship won't build itself." },
   mine_skeleton = { name = "Mine Skeleton", attr = "shadow", hp = 760, atk = 198, def = 10, cd = 2,
     pattern = { "bone_rattle" }, recruit = "skeleton", dropRate = 0.15,
@@ -110,7 +110,7 @@ ns.Enemies = {
     pattern = { "slash", "rhahkzor_smash", "ogre_guard" },
     thresholds = { { below = 0.5, enrage = true } },
     recruit = "rhahkzor",
-    asset = "rhahkzor", icon = I .. "INV_Misc_Head_Ogre_01", -- verify
+    asset = "rhahkzor", icon = I .. "INV_Misc_MonsterHead_02", 
     flavor = "VanCleef pay big for you heads!" },
   gilnid = { name = "Gilnid", attr = "fire", hp = 3000, atk = 260, def = 30, cd = 1, boss = true,
     pattern = { "molten_slag", "gilnid_hammer", "slag_burn", "gilnid_hammer" },
@@ -122,7 +122,7 @@ ns.Enemies = {
     preemptive = "vancleef_vanish",
     thresholds = { { below = 0.5, action = "vancleef_rally" } },
     recruit = "edwin_vancleef",
-    asset = "edwin_vancleef", icon = I .. "INV_Misc_Bandana_03", -- verify
+    asset = "edwin_vancleef", icon = I .. "INV_Misc_Bandana_03",
     flavor = "None may challenge the Brotherhood!" },
 }
 

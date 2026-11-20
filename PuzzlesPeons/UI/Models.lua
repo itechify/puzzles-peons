@@ -44,10 +44,22 @@ local function after(t, fn)
   if C_Timer and C_Timer.After then C_Timer.After(t, fn) end
 end
 
+-- Content asset keys with no extracted display of their own borrow the closest verified model.
+local ALIAS = {
+  defias_evoker = "defiasConjurer", defias_overseer = "defiasThug", defias_trapper = "defiasBandit",
+  dust_devil = "airElemental", edwin_vancleef = "edwinVanCleef", forsaken_gravedigger = "zombie",
+  gnome_tinker = "gnome", goblin_engineer = "sneed", kobold_candlekeeper = "goldtooth",
+  kobold_laborer = "koboldMiner", murloc_tidecaller = "oldMurkEye", peon_foreman = "orcPeon",
+  rhahkzor = "rhahkZor", riverpaw_brute = "riverpawGnoll", riverpaw_mystic = "gnollMystic",
+  riverpaw_runt = "riverpawGnoll", stonetusk_boar = "princess",
+}
+Models.ALIAS = ALIAS
+
 -- ns.AssetIds.creatures entry for an asset key; accepts snake_case keys for camelCase entries.
 function Models.Entry(assetKey)
   local list = ns.AssetIds and ns.AssetIds.creatures
   if not list or not assetKey then return nil end
+  if ALIAS[assetKey] and list[ALIAS[assetKey]] then return list[ALIAS[assetKey]] end
   local e = list[assetKey]
   if e then return e end
   local camel = assetKey:gsub("_(%w)", function(ch) return ch:upper() end)

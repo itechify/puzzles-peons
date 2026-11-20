@@ -74,7 +74,7 @@ ns.Dungeons = {
     unlock = nil,
     rewards = { floorXp = 110, bossXp = 200, firstClearXp = 400, floorGold = 40, bossGold = 150, firstClearGold = 500,
                 trophy = "vancleef_bandana" },
-    art = { background = "deadmines", icon = I .. "INV_Misc_Bandana_03" }, -- verify
+    art = { background = "deadmines", icon = I .. "INV_Misc_Bandana_03" },
   },
 }
 

@@ -1,0 +1,85 @@
+:root {
+  --bg: #121214; --panel: #1b1b1f; --panel2: #232329; --line: #34343c; --text: #e6e3da; --muted: #9a968c;
+  --gold: #f2c94c; --red: #e5534b; --green: #57ab5a; --accent: #6cb6ff;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text); font: 13px/1.35 system-ui, -apple-system, "Segoe UI", sans-serif; }
+#app { display: grid; grid-template-rows: auto 1fr; height: 100vh; }
+#toolbar { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding: 6px 10px; background: var(--panel); border-bottom: 1px solid var(--line); }
+#toolbar .group { display: flex; gap: 4px; align-items: center; padding-right: 8px; border-right: 1px solid var(--line); }
+#toolbar .group:last-child { border-right: 0; }
+#toolbar label { color: var(--muted); font-size: 12px; }
+button, select, input { font: inherit; color: var(--text); background: var(--panel2); border: 1px solid var(--line); border-radius: 5px; padding: 3px 8px; }
+button:hover { border-color: #55555f; }
+button.on { background: #3a2a10; border-color: var(--gold); color: var(--gold); }
+button.danger.on { background: #3a1414; border-color: var(--red); color: #ffb3ad; }
+#slash { width: 220px; font-family: ui-monospace, Consolas, monospace; }
+.badge { display: inline-block; min-width: 18px; padding: 0 5px; border-radius: 9px; background: var(--line); color: var(--text); font-size: 11px; text-align: center; }
+.badge.err { background: var(--red); color: #fff; }
+#main { display: grid; grid-template-columns: 1fr 360px; min-height: 0; }
+#viewport { position: relative; overflow: hidden; background: #050507; }
+#stage {
+  position: absolute; left: 0; top: 0; transform-origin: 0 0; overflow: hidden; user-select: none;
+  background: radial-gradient(ellipse at 50% 40%, #2b3a2a 0%, #18201a 55%, #0c0f0c 100%);
+}
+#stage.world-hidden { background: #0c0c0e; }
+#side { display: grid; grid-template-rows: auto 1fr; min-height: 0; border-left: 1px solid var(--line); background: var(--panel); }
+#tabs { display: flex; gap: 2px; padding: 6px 6px 0; border-bottom: 1px solid var(--line); }
+#tabs button { border-radius: 5px 5px 0 0; border-bottom: 0; }
+#tabs button.active { background: var(--bg); border-color: var(--line); }
+.tabpane { display: none; overflow: auto; padding: 8px; min-height: 0; }
+.tabpane.active { display: block; }
+.log-item { border-bottom: 1px solid var(--line); padding: 5px 2px; word-break: break-word; }
+.log-item .meta { color: var(--muted); font-size: 11px; }
+.err-item .msg { color: #ffb3ad; font-family: ui-monospace, Consolas, monospace; font-size: 12px; white-space: pre-wrap; }
+.err-item pre { margin: 4px 0 0; color: var(--muted); font-size: 11px; white-space: pre-wrap; }
+.chat-item { font-family: "Arial Narrow", Arial, sans-serif; font-size: 14px; }
+.kv { display: grid; grid-template-columns: 90px 1fr; gap: 2px 8px; font-size: 12px; }
+.kv div:nth-child(odd) { color: var(--muted); }
+.empty { color: var(--muted); font-style: italic; padding: 8px 2px; }
+.pane-actions { display: flex; gap: 6px; margin-bottom: 6px; }
+
+/* ---------------------------------------------------------------- emulated UI */
+#stage > div { position: absolute; pointer-events: none; }
+.emu-texture .emu-inner { position: absolute; inset: 0; }
+.emu-missing { color: #ffd6f6; font: 9px/1.1 ui-monospace, Consolas, monospace; overflow: hidden; display: flex; align-items: flex-end; padding: 1px; text-shadow: 0 0 2px #000, 0 0 2px #000; outline: 1px dashed rgba(255, 120, 230, .6); outline-offset: -1px; }
+.emu-text { display: flex; flex-direction: column; overflow: visible; }
+.emu-text .emu-textline { display: block; width: 100%; }
+.emu-text.emu-wrap { overflow: hidden; }
+.emu-text:not(.emu-wrap) .emu-textline { overflow: hidden; text-overflow: ellipsis; }
+.emu-inline-tex { display: inline-block; vertical-align: middle; }
+.emu-missing-inline { background: repeating-conic-gradient(#b0379b 0% 25%, #2a0f28 0% 50%) 50% / 6px 6px; }
+.emu-backdrop-bg, .emu-backdrop-edge { position: absolute; }
+.emu-backdrop-edge { inset: 0; }
+.emu-model { border: 1px dashed rgba(140, 200, 255, .7); background: repeating-linear-gradient(45deg, rgba(40, 70, 110, .35) 0 8px, rgba(20, 35, 60, .35) 8px 16px); display: flex; align-items: flex-end; justify-content: center; }
+.emu-model-label { color: #cfe6ff; font: 11px/1.2 ui-monospace, Consolas, monospace; padding: 2px 4px; background: rgba(0, 0, 0, .55); border-radius: 3px; margin: 3px; text-align: center; }
+.emu-cooldown { border-radius: 2px; overflow: hidden; }
+.emu-cooldown-swipe { position: absolute; inset: 0; }
+.emu-editbox { display: flex; overflow: hidden; white-space: pre; }
+.emu-caret { display: inline-block; width: 1px; height: 1em; background: currentColor; animation: emu-blink 1s steps(1) infinite; vertical-align: middle; }
+@keyframes emu-blink { 50% { opacity: 0; } }
+
+/* template skins, sized with --s (screen px per frame unit) */
+.emu-skin-panelButton { border-radius: calc(3px * var(--s)); border: max(1px, calc(1px * var(--s))) solid #b8892c; background: linear-gradient(#a3221b, #6b0f0b 55%, #520b08); box-shadow: inset 0 1px 0 rgba(255, 200, 150, .25), 0 1px 2px rgba(0, 0, 0, .6); }
+.emu-skin-panelButton.hover { filter: brightness(1.25); }
+.emu-skin-panelButton.pushed { background: linear-gradient(#5a0d09, #7b1510); box-shadow: inset 0 2px 3px rgba(0, 0, 0, .6); }
+.emu-skin-panelButton.disabled { background: linear-gradient(#4a4a4a, #2c2c2c); border-color: #666; }
+.emu-skin-closeButton { border-radius: calc(4px * var(--s)); background: linear-gradient(#b3261e, #6d0f0a); border: max(1px, calc(1px * var(--s))) solid #d4a23a; }
+.emu-skin-closeButton::after { content: "\2715"; position: absolute; inset: 0; display: grid; place-items: center; color: #ffd27a; font: bold calc(12px * var(--s)) / 1 system-ui, sans-serif; }
+.emu-skin-closeButton.hover { filter: brightness(1.3); }
+.emu-skin-closeButton.pushed { filter: brightness(.8); }
+.emu-skin-checkbox { border-radius: calc(3px * var(--s)); background: #111; border: max(1px, calc(1px * var(--s))) solid #a07c2c; transform: scale(.7); }
+.emu-skin-checkbox.checked::after { content: "\2714"; position: absolute; inset: 0; display: grid; place-items: center; color: var(--gold); font: bold calc(16px * var(--s)) / 1 system-ui, sans-serif; }
+.emu-skin-slider { background: linear-gradient(#0b0b0b, #262626); border: max(1px, calc(1px * var(--s))) solid #555; border-radius: calc(6px * var(--s)); transform: scaleY(.45); }
+.emu-skin-inputBox { background: rgba(0, 0, 0, .55); border: max(1px, calc(1px * var(--s))) solid #5a5a5a; border-radius: calc(3px * var(--s)); }
+.emu-skin-basicFrame { background: rgba(10, 10, 12, .92); border: max(1px, calc(2px * var(--s))) solid #4d4537; border-radius: calc(4px * var(--s)); box-shadow: inset 0 calc(22px * var(--s)) 0 rgba(60, 50, 35, .55); }
+.emu-skin-inset { background: rgba(0, 0, 0, .45); border: max(1px, calc(1px * var(--s))) solid #2c2a26; }
+.emu-skin-minimap { border-radius: 50%; background: radial-gradient(circle at 40% 35%, #4d6b45, #23361f 70%); border: max(2px, calc(3px * var(--s))) solid #6b5a3a; opacity: .6; }
+
+/* inspector */
+.emu-inspect-layer { position: absolute; inset: 0; z-index: 1000000; pointer-events: none; }
+.emu-inspect-box { position: absolute; outline: 1px dashed rgba(108, 182, 255, .35); }
+.emu-inspect-box.mouse { outline-color: rgba(242, 201, 76, .45); }
+.emu-inspect-hover { position: absolute; z-index: 1000001; outline: 2px solid #6cb6ff; background: rgba(108, 182, 255, .12); pointer-events: none; }
+.emu-inspect-hover::after { content: attr(data-label); position: absolute; left: 0; top: -18px; white-space: nowrap; font: 11px/16px ui-monospace, Consolas, monospace; background: #6cb6ff; color: #04121f; padding: 0 4px; border-radius: 3px; }

@@ -1,7 +1,7 @@
 local ADDON, ns = ...
 -- The creature roster. Pure data. Stats grow linearly from level 1 to maxLevel (Core/Progression.lua).
 -- `asset` is a key into ns.AssetIds.creatures (display IDs, reconciled by the integrator);
--- `icon` is a fallback portrait. Icons marked `-- verify` are not confirmed to exist in the client.
+-- `icon` is a fallback portrait. All icon paths are checked against the client listfile (_scratch/checkpaths.py, 2026-11-19).
 
 local I = "Interface\\Icons\\"
 
@@ -42,27 +42,27 @@ ns.Creatures = {
     hp = { 156, 468 }, atk = { 72, 215 }, rcv = { 14, 42 },
     active = "fire_ward", leader = "you_no_take_candle",
     evolvesTo = "kobold_candlekeeper", evolveItem = "hogger_paw", evolveGold = 500,
-    asset = "kobold_geomancer", icon = I .. "INV_Misc_Head_Kobold_01", -- verify
+    asset = "kobold_geomancer", icon = I .. "INV_Misc_Head_Kobold_01",
     flavor = "Speaks to the earth. The earth mostly says 'dig here'." },
   kobold_tunneler = { name = "Kobold Tunneler", family = "kobold", attr = "nature", rarity = 2,
     hp = { 210, 630 }, atk = { 49, 148 }, rcv = { 14, 42 },
     active = "dig_in", leader = "hold_the_tunnel",
-    asset = "kobold_tunneler", icon = I .. "INV_Misc_Head_Kobold_01", -- verify
+    asset = "kobold_tunneler", icon = I .. "INV_Misc_Head_Kobold_01",
     flavor = "Has dug through Elwynn twice. Still has not found the surface on purpose." },
   kobold_vermin = { name = "Kobold Vermin", family = "kobold", attr = "fire", rarity = 1,
     hp = { 138, 360 }, atk = { 69, 190 }, rcv = { 10, 26 },
     active = "candle_flare", leader = "candle_light",
-    asset = "kobold_vermin", icon = I .. "INV_Misc_Head_Kobold_01", -- verify
+    asset = "kobold_vermin", icon = I .. "INV_Misc_Head_Kobold_01",
     flavor = "Small, smelly and absolutely certain the candle is his." },
   kobold_laborer = { name = "Kobold Laborer", family = "kobold", attr = "holy", sub = "fire", rarity = 2,
     hp = { 180, 540 }, atk = { 49, 148 }, rcv = { 24, 72 },
     active = "haul", leader = "heavy_lifting",
-    asset = "kobold_laborer", icon = I .. "INV_Misc_Head_Kobold_01", -- verify
+    asset = "kobold_laborer", icon = I .. "INV_Misc_Head_Kobold_01",
     flavor = "Carries twice his weight in ore and three times his weight in grudges." },
   kobold_candlekeeper = { name = "Kobold Candlekeeper", family = "kobold", attr = "fire", sub = "holy", rarity = 3,
     hp = { 185, 560 }, atk = { 90, 270 }, rcv = { 18, 54 },
     active = "candle_hoard", leader = "candle_is_mine",
-    asset = "kobold_candlekeeper", icon = I .. "INV_Misc_Head_Kobold_01", -- verify
+    asset = "kobold_candlekeeper", icon = I .. "INV_Misc_Head_Kobold_01",
     flavor = "Keeper of the Great Candle, wearer of the Great Wax Beard." },
 
   ---------------------------------------------------------------- Peon Work Crew
@@ -132,7 +132,7 @@ ns.Creatures = {
   defias_bandit = { name = "Defias Bandit", family = "defias", attr = "shadow", rarity = 2,
     hp = { 130, 390 }, atk = { 60, 180 }, rcv = { 12, 36 },
     active = "sap", leader = "brotherhood",
-    asset = "defias_bandit", icon = I .. "INV_Misc_Bandana_01", -- verify
+    asset = "defias_bandit", icon = I .. "INV_Misc_Bandana_01",
     flavor = "The red bandana means business. The business is your coin purse." },
   defias_pillager = { name = "Defias Pillager", family = "defias", attr = "fire", sub = "shadow", rarity = 2,
     hp = { 125, 375 }, atk = { 62, 186 }, rcv = { 14, 42 },
@@ -147,12 +147,12 @@ ns.Creatures = {
   water_elemental = { name = "Water Elemental", family = "elemental", attr = "frost", rarity = 2,
     hp = { 155, 465 }, atk = { 56, 168 }, rcv = { 16, 48 },
     active = "tidal_surge", leader = "elemental_fury",
-    asset = "water_elemental", icon = I .. "Spell_Frost_SummonWaterElemental", -- verify
+    asset = "water_elemental", icon = I .. "Spell_Frost_SummonWaterElemental",
     flavor = "Washed up on the Westfall coast. Keeps asking for directions to the sea." },
   earth_elemental = { name = "Earth Elemental", family = "elemental", attr = "nature", rarity = 2,
     hp = { 200, 600 }, atk = { 50, 150 }, rcv = { 10, 30 },
     active = "stoneskin", leader = "elemental_fury",
-    asset = "earth_elemental", icon = I .. "Spell_Nature_EarthElemental_Totem", -- verify
+    asset = "earth_elemental", icon = I .. "Spell_Nature_EarthElemental_Totem",
     flavor = "Once a dust devil. Settled down. Literally." },
   black_whelp = { name = "Black Whelp", family = "dragonkin", attr = "fire", sub = "shadow", rarity = 2,
     hp = { 125, 375 }, atk = { 62, 186 }, rcv = { 12, 36 },
@@ -167,12 +167,12 @@ ns.Creatures = {
   rhahkzor = { name = "Rhahk'Zor", family = "defias", attr = "nature", rarity = 3,
     hp = { 280, 840 }, atk = { 70, 210 }, rcv = { 10, 30 },
     active = "rhahkzor_slam", leader = "slow_and_steady",
-    asset = "rhahkzor", icon = I .. "INV_Misc_Head_Ogre_01", -- verify
+    asset = "rhahkzor", icon = I .. "INV_Misc_MonsterHead_02", 
     flavor = "VanCleef pay big for you heads! Rhahk'Zor pay nothing. Rhahk'Zor smash." },
   edwin_vancleef = { name = "Edwin VanCleef", family = "defias", attr = "shadow", rarity = 3,
     hp = { 200, 600 }, atk = { 90, 270 }, rcv = { 14, 42 },
     active = "cutthroat", leader = "brotherhood_rises",
-    asset = "edwin_vancleef", icon = I .. "INV_Misc_Bandana_03", -- verify
+    asset = "edwin_vancleef", icon = I .. "INV_Misc_Bandana_03",
     flavor = "Stonemason, guild master, rebel. Still sends Stormwind the bill." },
 }
 

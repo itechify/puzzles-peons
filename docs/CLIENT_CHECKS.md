@@ -33,3 +33,10 @@ brand-new addon folder may not be picked up by `/reload`, and type `/pp`.
 - [ ] With the window hidden, the addon's CPU is ~0 (`/run C_AddOnProfiler` or the AddOn performance panel).
 - [ ] During a cascade, frame time stays smooth. Memory stays modest (`collectgarbage("count")` before and after 10 runs).
 - [ ] Combat auto-hide prints one line and doesn't reopen unless that is enabled. No taint errors from the window in combat.
+
+## Emulator assumptions to confirm (behaviour the emulator chose without client proof)
+- [ ] On mouse release the order is OnMouseUp then OnClick, with no OnClick after a drag started. The emulator's drag threshold is about 3 px.
+- [ ] After `StopMovingOrSizing`, `GetPoint()` returns a single anchor chosen by screen third, with relativeTo nil. The window position save depends on this.
+- [ ] A plain Frame does not get mouse input from OnMouseDown or OnEnter scripts without `EnableMouse(true)`.
+- [ ] Animation groups pause while their owner is hidden, and an Alpha animation replaces the region's alpha.
+- [ ] A frame's OnShow and OnHide fire before its children's.
