@@ -239,6 +239,51 @@ recommended levels about 70% Elwynn, 75% Westfall and 64% Deadmines; Shadowfang 
 and 26 to 66% unevolved. Revision 6 (30 runs, 160 samples): the worgen roster wins 57% at 18 and 77% at 20 with Wolf Master Nandos, 83% and 90%
 with Packleader Nandos.
 
+## Next content (planned): Blackfathom Deeps and Gnomeregan
+
+Two dungeons after Shadowfang Keep. Each one brings a new **board** mechanic, something that changes where and how you drag rather than a
+new number on an enemy. Unlock chain: a Shadowfang victory opens Blackfathom Deeps, and a Blackfathom victory opens Gnomeregan.
+
+**Board mechanic 1, Rising Water (cell effect).** An enemy action floods cells (whole rows from the bottom, or a set of cells) for N turns.
+Orbs on a flooded cell still move and swap normally, but they never count toward a match while they sit there. The water stays put and the
+orbs move through it. The flood shows on its cells with a turn count and recedes on its own. The intent says what floods and for how long.
+
+**Board mechanic 2, Volatile Bombs (orb with state).** An enemy action turns N random orbs into bombs with a fuse (for example 3). A bomb is its own
+orb type: three or more bombs in a line clear like any match and are defused, so they deal nothing. Each fuse ticks down once per player turn,
+and a bomb that reaches 0 explodes for a set amount of team damage and leaves a Blight orb. Fuses travel with their orb through swaps, gravity
+and the drag, and the number is drawn on the orb.
+
+**Blackfathom Deeps** (recommended about level 22, 6 floors): naga, the Twilight's Hammer, and murlocs.
+- Enemies: Blackfathom Myrmidon, Sea Witch, Tide Priestess, Twilight Acolyte, Twilight Aquamancer, Murkshallow Snapclaw, Aku'mai Fisher.
+- Bosses:
+  - **Ghamoo-ra**: an armoured turtle that shields itself.
+  - **Lady Sarevess**: multi-hit frost arrows.
+  - **Gelihast**: the murloc warlord, who nets a member.
+  - **Twilight Lord Kelris**: Sleep binds two members.
+  - **Aku'mai** (final): floods the bottom row, and two rows below half HP, then frenzies.
+- Recruits, about 4. Gelihast is a ★3 Murloc leader (the late-game home for the Murloc squad). The rest are a naga Sea Witch whose active drains a flood,
+  Ghamoo-ra as a sturdy damage-reduction leader, and a Twilight caster.
+- Heroic modifier: *The Tide Rises* (every flood is one row deeper, or lasts one turn longer).
+- Restricted medal: no Frost creatures.
+
+**Gnomeregan** (recommended about level 26, 6 floors): leper gnomes, irradiated troggs and Thermaplugg's machines.
+- Enemies: Leper Gnome, Irradiated Pillager, Caverndeep Burrower, Mechano-Tank, Dark Iron Agent (who throws bombs).
+- Bosses:
+  - **Grubbis** and Chomper.
+  - **Viscous Fallout**: radiation, meaning Blight and poison.
+  - **Electrocutioner 6000**.
+  - **Crowd Pummeler 9-60**: multi-hit.
+  - **Mekgineer Thermaplugg** (final): bombs, with more and shorter fuses below half HP.
+- Recruits, about 4:
+  - Mekgineer Thermaplugg, a ★3 leader for gnomes and machines (the Peon squad's Gnome Tinker gets a family).
+  - A Mechano-Tank whose active defuses bombs and Blight into Fire.
+  - Electrocutioner 6000, whose active does gravity damage.
+  - A Leper Gnome.
+- Heroic modifier: *Fallout* (Blight falls in, and fuses are 1 shorter).
+- Restricted medal: bring at most 3 creatures.
+
+Both dungeons follow the pacing targets, get medals, a Heroic version, contracts for their recruits, verified creature models and sim rows.
+
 ## History
 
 One line per revision, with its reason.
