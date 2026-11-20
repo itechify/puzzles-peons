@@ -34,8 +34,7 @@ for f in glob.glob('PuzzlesPeons/**/*.lua', recursive=True):
     for n, line in enumerate(open(f, encoding='utf-8'), 1):
         if any(ord(ch) > 127 and ch != '·' for ch in line):
             bad.append(f'{f}:{n}: non-ASCII character the client font may lack')
-print('
-'.join(bad)) if bad else None
+if bad: print(chr(10).join(bad))
 sys.exit(1 if bad else 0)
 PY
 fi
