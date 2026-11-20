@@ -22,19 +22,32 @@ end
 -- The one place rewards are granted. Guarded by profile.claimed[run.id]. Tolerates partial runs.
 -- result = "victory" | "defeat" | "abandoned". Appends events; sets db.lastResult; clears db.run.
 -- Running numbers for the results recap, folded from a move's events (plain fields, saved with the run).
-local function trackStats(run, events)
+local function addDamage(st, slot, total)
+  if not slot or total <= 0 then return end
+  st.damage[slot] = (st.damage[slot] or 0) + total
+  st.totalDamage = (st.totalDamage or 0) + total
+  if total > (st.bestHit or 0) then st.bestHit, st.bestHitSlot = total, slot end
+end
+
+-- Folds events[from..] into run.stats (call before a run can finish, then again for events added later).
+local function trackStats(run, events, from)
   local st = type(run.stats) == "table" and run.stats or {}
   run.stats = st
   st.damage = type(st.damage) == "table" and st.damage or {}
-  for _, ev in ipairs(events) do
-    if ev.type == "comboTotal" then
+  for k = from or 1, #events do
+    local ev = events[k]
+    if ev.type == "active" then
+      local total = 0
+      for _, fx in ipairs(ev.effects or {}) do
+        for _, t in ipairs(type(fx.targets) == "table" and fx.targets or {}) do total = total + (tonumber(t.amount) or 0) end
+      end
+      addDamage(st, ev.slot, total)
+    elseif ev.type == "comboTotal" then
       if (ev.combos or 0) > (st.bestCombo or 0) then st.bestCombo = ev.combos end
     elseif ev.type == "attack" then
       local total = 0
       for _, t in ipairs(ev.targets or {}) do total = total + (tonumber(t.amount) or 0) end
-      st.damage[ev.slot] = (st.damage[ev.slot] or 0) + total
-      st.totalDamage = (st.totalDamage or 0) + total
-      if total > (st.bestHit or 0) then st.bestHit, st.bestHitSlot = total, ev.slot end
+      addDamage(st, ev.slot, total)
     elseif ev.type == "enemyAction" and type(ev.hits) == "table" and #ev.hits > 0 then
       local amount = 0
       for _, h in ipairs(ev.hits) do amount = amount + (tonumber(h) or 0) end
@@ -275,7 +288,11 @@ function Game.useActive(db, slot)
     cd = member.cd, hp = run.hp } }
   for _, ev in ipairs(after) do events[#events + 1] = ev end
   ns.Combat.checkThresholds(run, events)
-  if not advanceIfCleared(db, rng, events) then
+  trackStats(run, events)
+  local mark = #events
+  local cleared = advanceIfCleared(db, rng, events)
+  if db.run then trackStats(db.run, events, mark + 1) end
+  if not cleared then
     ns.Combat.refreshDirty(run, rng, events)
   end
   if db.run then saveRng(db.run, rng) end
@@ -365,8 +382,12 @@ function Game.submitMove(db, path)
     finishRun(db, "defeat", events)
     return events
   end
+  local mark = #events
   advanceIfCleared(db, rng, events)
-  if db.run then saveRng(db.run, rng) end
+  if db.run then
+    trackStats(db.run, events, mark + 1) -- preemptive actions on the next floor
+    saveRng(db.run, rng)
+  end
   return events
 end
 

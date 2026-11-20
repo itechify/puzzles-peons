@@ -689,3 +689,19 @@ T.test("attack events name their multipliers", function()
   T.ok(atk.breakdown, "breakdown")
   T.ok(atk.breakdown.combo >= 1 and atk.breakdown.leader >= 1)
 end)
+
+T.test("active damage counts toward the recap", function()
+  local db = newDb("kobold")
+  Game.startRun(db, "elwynn", 9)
+  local slot
+  for i, m in ipairs(db.run.team) do
+    local a = ns.Actives[m.active]
+    for _, e in ipairs(a and a.effects or {}) do if e.kind == "strike" then slot = i end end
+  end
+  T.ok(slot, "kobold squad has a strike active")
+  db.run.team[slot].cd = 0
+  for _, e in ipairs(db.run.enemies) do e.hp, e.maxHp = 100000, 100000 end
+  local ok, events = Game.useActive(db, slot)
+  T.ok(ok, tostring(events))
+  T.ok((db.run.stats.damage[slot] or 0) > 0, "strike damage tracked")
+end)
