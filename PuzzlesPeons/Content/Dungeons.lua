@@ -121,8 +121,8 @@ ns.Dungeons = {
     },
     art = { background = "westfall", icon = I .. "INV_Misc_Gear_01" },
     heroic = {
-      modifier = { key = "restless", name = "Restless Harvest", cd = 1,
-        text = "Enemy countdowns are 1 lower, to a minimum of 1." },
+      modifier = { key = "scorched", name = "Scorched Fields", heal = 0.5,
+        text = "Heal orbs fall half as often. Spend the ones you get well." },
       recommended = 12,
       hpMult = 4, atkMult = 1.35, rewardMult = 1.5, contractGain = 2, bossDrop = 0.5,
       medal = { gold = 300 },

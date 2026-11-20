@@ -35,12 +35,14 @@ end
 
 -- Skyfall weights for Board.resolve: nil (the Board defaults, so the RNG stream of a normal run is
 -- unchanged) unless the run has "blightSkyfall", which adds Blight at `weight` x a normal orb.
+-- "scorched" makes Heal orbs fall at `heal` x their normal rate.
 function Combat.skyfallWeights(run)
-  local on, m = Combat.hasModifier(run, "blightSkyfall")
-  if not on then return nil end
+  local m = Combat.modifier(run)
+  if not m or (m.key ~= "blightSkyfall" and m.key ~= "scorched") then return nil end
   local w = {}
   for k, v in pairs(ns.Board.DEFAULT_WEIGHTS) do w[k] = v end
-  w.blight = tonumber(m.weight) or 0.6
+  if m.key == "blightSkyfall" then w.blight = tonumber(m.weight) or 0.6 end
+  if m.key == "scorched" then w.heal = (w.heal or 1) * (tonumber(m.heal) or 0.5) end
   return w
 end
 

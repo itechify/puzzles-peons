@@ -77,7 +77,7 @@ end
 ------------------------------------------------------------------------ content and unlock
 
 T.test("content: every dungeon has a Heroic version with the DESIGN numbers and a modifier", function()
-  local keys = { elwynn = "blightSkyfall", westfall = "restless", deadmines = "fog" }
+  local keys = { elwynn = "blightSkyfall", westfall = "scorched", deadmines = "fog" }
   for _, d in ipairs(ns.DungeonOrder) do
     local h = ns.Dungeons[d].heroic
     T.ok(type(h) == "table", d)
@@ -253,49 +253,57 @@ T.test("blightSkyfall: Blight falls only on Heroic Elwynn; the starting board st
   T.eq((blightSpawns("deadmines", true, 21)), 0, "Heroic Deadmines")
 end)
 
-T.test("restless: Westfall Heroic countdowns are 1 lower at spawn and on reset, minimum 1", function()
-  local restless = { heroic = true, modifier = { key = "restless", cd = 1 } }
-  T.eq(Combat.countdown(restless, 3), 2)
-  T.eq(Combat.countdown(restless, 2), 1)
-  T.eq(Combat.countdown(restless, 1), 1, "minimum 1")
-  T.eq(Combat.countdown({ heroic = true, modifier = { key = "fog" } }, 3), 3)
-  T.eq(Combat.countdown(nil, 3), 3)
-  local sawOne, sawLower = false, false
-  for seed = 1, 6 do
-    local normal, heroic = heroicDb(), heroicDb()
-    Game.startRun(normal, "westfall", seed)
-    Game.startRun(heroic, "westfall", seed, { heroic = true })
-    while normal.run and heroic.run do
-      for i, e in ipairs(heroic.run.enemies) do
-        local n = normal.run.enemies[i]
-        T.eq(e.cd, math.max(1, n.cd - 1), "spawn countdown of " .. e.key)
-        if n.cd == 1 then sawOne = true end
-        if n.cd > 1 then sawLower = true end
+T.test("restless (a spare modifier): countdowns are 1 lower at spawn and on reset, minimum 1", function()
+  -- No dungeon uses "restless" now (Westfall Heroic is "scorched"), so lend it to Westfall for this test.
+  local h = ns.Dungeons.westfall.heroic
+  local saved = h.modifier
+  h.modifier = { key = "restless", name = "Restless Harvest", cd = 1, text = "Enemy countdowns are 1 lower." }
+  local ok, err = pcall(function()
+    local restless = { heroic = true, modifier = { key = "restless", cd = 1 } }
+    T.eq(Combat.countdown(restless, 3), 2)
+    T.eq(Combat.countdown(restless, 2), 1)
+    T.eq(Combat.countdown(restless, 1), 1, "minimum 1")
+    T.eq(Combat.countdown({ heroic = true, modifier = { key = "fog" } }, 3), 3)
+    T.eq(Combat.countdown(nil, 3), 3)
+    local sawOne, sawLower = false, false
+    for seed = 1, 6 do
+      local normal, heroic = heroicDb(), heroicDb()
+      Game.startRun(normal, "westfall", seed)
+      Game.startRun(heroic, "westfall", seed, { heroic = true })
+      while normal.run and heroic.run do
+        for i, e in ipairs(heroic.run.enemies) do
+          local n = normal.run.enemies[i]
+          T.eq(e.cd, math.max(1, n.cd - 1), "spawn countdown of " .. e.key)
+          if n.cd == 1 then sawOne = true end
+          if n.cd > 1 then sawLower = true end
+        end
+        winFloor(normal)
+        winFloor(heroic)
       end
-      winFloor(normal)
-      winFloor(heroic)
     end
-  end
-  T.ok(sawOne and sawLower, "covers both a countdown of 1 and a longer one")
-  -- on reset: the next intent's countdown after an action
-  local db = heroicDb()
-  Game.startRun(db, "westfall", 4, { heroic = true })
-  local run = db.run
-  for _, e in ipairs(run.enemies) do
-    local intent = Combat.setNextIntent(run, e, ns.RNG.new(1))
-    local base = ns.EnemyActions[intent.key].cd or e.cdMax
-    T.eq(e.cd, math.max(1, base - 1), "reset countdown of " .. e.key)
-  end
-  -- and through a real enemy phase: an enemy that acts gets a reduced countdown in its intent event
-  run.hp = 1e9
-  for _, e in ipairs(run.enemies) do e.cd = 1 end
-  local events = Game.submitMove(db, idlePath(run.board))
-  local intents = ofType(events, "intent")
-  T.ok(#intents > 0)
-  for _, ev in ipairs(intents) do
-    local base = ns.EnemyActions[ev.intent.key].cd or db.run.enemies[ev.enemy].cdMax
-    T.eq(ev.cd, math.max(1, base - 1))
-  end
+    T.ok(sawOne and sawLower, "covers both a countdown of 1 and a longer one")
+    -- on reset: the next intent's countdown after an action
+    local db = heroicDb()
+    Game.startRun(db, "westfall", 4, { heroic = true })
+    local run = db.run
+    for _, e in ipairs(run.enemies) do
+      local intent = Combat.setNextIntent(run, e, ns.RNG.new(1))
+      local base = ns.EnemyActions[intent.key].cd or e.cdMax
+      T.eq(e.cd, math.max(1, base - 1), "reset countdown of " .. e.key)
+    end
+    -- and through a real enemy phase: an enemy that acts gets a reduced countdown in its intent event
+    run.hp = 1e9
+    for _, e in ipairs(run.enemies) do e.cd = 1 end
+    local events = Game.submitMove(db, idlePath(run.board))
+    local intents = ofType(events, "intent")
+    T.ok(#intents > 0)
+    for _, ev in ipairs(intents) do
+      local base = ns.EnemyActions[ev.intent.key].cd or db.run.enemies[ev.enemy].cdMax
+      T.eq(ev.cd, math.max(1, base - 1))
+    end
+  end)
+  h.modifier = saved
+  if not ok then error(err, 0) end
 end)
 
 T.test("fog: Deadmines Heroic has 1 s less move time and boss combo shields need 1 more combo", function()
@@ -562,4 +570,21 @@ T.test("v4 -> v5: a v4 save mid-run is unchanged, finishes as a normal run, and 
   r = Game.init(r)
   T.eq(r.profile.dungeons.elwynn.heroicClears, 3)
   T.eq(r.profile.dungeons.elwynn.heroicBest, 12)
+end)
+
+
+T.test("scorched: Westfall Heroic skyfall drops Heal orbs at half rate, normal runs unchanged", function()
+  local w = ns.Combat.skyfallWeights({ heroic = true, modifier = { key = "scorched", heal = 0.5 } })
+  T.eq(w.heal, 0.5)
+  T.eq(w.fire, 1)
+  T.eq(w.blight, nil)
+  T.eq(ns.Combat.skyfallWeights({ heroic = false }), nil)
+  -- Over many refills, heal share is about half of an ordinary orb's.
+  local rng = ns.RNG.new(4)
+  local counts = {}
+  for _ = 1, 4000 do
+    local t = rng:pickWeighted(ns.Board.ALL_TYPES, w)
+    counts[t] = (counts[t] or 0) + 1
+  end
+  T.ok(counts.heal < counts.fire * 0.65 and counts.heal > counts.fire * 0.35, "heal about half as common")
 end)

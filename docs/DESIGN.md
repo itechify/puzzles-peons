@@ -303,3 +303,11 @@ Purpose: give a collected team somewhere purposeful to play. Each Heroic changes
 - Rhahk'Zor opens behind Ogre Wall (a preemptive 3-combo shield), so burst teams still meet the lesson before VanCleef.
 - Hints sit in the stage and never cover the board while you plan. Bring replaces an out-of-stock slot. Recruits are named on results.
   Defeat tips mention an unused potion that would have saved you and the team's own shield skill.
+
+## Revision 4 as built (Heroic)
+- The multipliers are set per dungeon from the sim (the planned ×1.6 / ×1.35 was nearly unlosable). Elwynn uses HP ×4.5 / ATK ×3.5,
+  Westfall ×4 / ×1.35, and the Deadmines ×2.5 / ×1.9. The recommended levels are 8, 12 and 16.
+- Westfall's modifier is **Scorched Fields** (Heal orbs fall half as often). *Restless Harvest* was dropped because Foe Reaper's
+  countdown is already 1, so it changed nothing in the fight where Westfall runs are lost. `restless` stays in the engine as a spare.
+- Sim: at the recommended levels, pooled win rates are about 70% / 75% / 64%. Evolved leaders clear Westfall Heroic almost always,
+  which rewards evolving. Peon rows are low partly because the sim lends them the Kobold Miner as helper.

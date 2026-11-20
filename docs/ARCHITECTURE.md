@@ -355,7 +355,7 @@ Everything below only adds optional fields and reason codes; nothing above is re
 
 ## Revision 4 contract (Heroic dungeons)
 - `Content/Dungeons.lua`: `dungeon.heroic = { modifier = { key, name, text }, hpMult = 1.6, atkMult = 1.35, rewardMult = 1.5,
-  contractGain = 2, bossDrop = 0.5, medal = { gold } }`. The modifier keys are `blightSkyfall` (with `weight`), `restless` (countdowns −1,
+  contractGain = 2, bossDrop = 0.5, medal = { gold } }`. The modifier keys are `blightSkyfall` (with `weight`), `scorched` (Heal skyfall × `heal`; Westfall), `restless` (spare, unused: countdowns −1,
   minimum 1) and `fog` (move time −1 s, boss combo shields +1).
 - `Game.heroicUnlocked(db, key)` → bool (after that dungeon's Cleared medal). `Game.startRun(db, key, seed, { heroic = true })`
   sets `run.heroic = true`. `run.modifier = { key, name, text }` is copied so the UI can show it.
