@@ -164,7 +164,7 @@ export class DomRenderer {
     }
     for (const [key, e] of this.els) {
       if (e.used !== frameCount) {
-        if (e.used < frameCount - 600) { e.el.remove(); this.els.delete(key); } else if (e.el.style.display !== 'none') e.el.style.display = 'none';
+        if (e.used < frameCount - 600) { e.el.remove(); this.els.delete(key); } else if (e.el.style.display !== 'none') { e.el.style.display = 'none'; e.sig = null; } // re-show on reuse even if unchanged
       }
     }
     if (this.inspect) this.renderInspector(k);
