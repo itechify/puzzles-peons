@@ -4,7 +4,8 @@
 //    LUA_COMPAT_FLOATSTRING (tostring(3.0) == "3") and float-returning math wrappers in the prelude, arithmetic
 //    no longer wraps at 2^31 and integral values still print without ".0".
 // 2. Syntax that Lua 5.3 accepts but WoW's Lua 5.1 rejects is reported as a load error:
-//    `//`, `&`, `|`, `~` (bitwise), `<<`, `>>`, `goto`, `::label::`.
+//    `//`, `&`, `|`, `~` (bitwise), `<<`, `>>`, `goto`, `::label::`, and the string escapes `\x..`, `\z`, `\u{..}`
+//    (5.1 does not reject those: it silently drops the backslash, so "\x41" is "x41". Flagging them is stricter).
 // Line numbers are preserved (only same-line insertions).
 
 export function rewriteLuaSource(src) {
@@ -55,7 +56,14 @@ export function rewriteLuaSource(src) {
     if (c === '"' || c === "'") {
       i++;
       while (i < n && src[i] !== c) {
-        if (src[i] === '\\') { if (src[i + 1] === '\n') line++; i += 2; continue; }
+        if (src[i] === '\\') {
+          const e = src[i + 1];
+          if (e === '\n') line++;
+          else if (e === 'x' || e === 'z' || e === 'u') {
+            problems.push({ line, message: `string escape '\\${e}' is Lua 5.2+; WoW's Lua 5.1 drops the backslash ("\\${e}" reads as "${e}")` });
+          }
+          i += 2; continue;
+        }
         if (src[i] === '\n') { line++; break; } // unfinished string; let the parser complain
         i++;
       }

@@ -21,8 +21,14 @@ math.random = function(m, n)
   return F(rnd(mfloor(m), mfloor(n)))
 end
 local tonumber_ = tonumber
-tonumber = function(v, base) local r = tonumber_(v, base); if r == nil then return nil end return F(r) end
+-- 5.1 treats base 10 like no base (so "1e1" and " 5 " still parse); 5.3 parses digits only when a base is given.
+tonumber = function(v, base) if base == 10 then base = nil end local r = tonumber_(v, base); if r == nil then return nil end return F(r) end
 G.tonumber = tonumber
+-- Lua 5.1's math.log and math.atan take one argument; 5.3's take an optional base / x. Keep the 5.3 versions
+-- for the prelude's own log10/atan2 and make the public ones ignore the extra argument like 5.1 does.
+local mlog53, matan53 = math.log, math.atan
+math.log = function(x) return mlog53(x) end
+math.atan = function(x) return matan53(x) end
 local abs_ = math.abs
 math.abs = function(x) return F(abs_(x)) end
 local mmax, mmin = math.max, math.min
@@ -30,11 +36,11 @@ math.max = function(...) return F(mmax(...)) end
 math.min = function(...) return F(mmin(...)) end
 math.mod = math.fmod
 math.pow = function(a, b) return a ^ b end
-math.log10 = function(x) return math.log(x, 10) end
+math.log10 = function(x) return mlog53(x, 10) end
 math.ldexp = function(m, e) return m * 2.0 ^ e end
 math.frexp = function(x)
   if x == 0 then return 0.0, 0.0 end
-  local e = mfloor(math.log(abs_(x), 2)) + 1
+  local e = mfloor(mlog53(abs_(x), 2)) + 1
   local m = x / 2.0 ^ e
   if abs_(m) >= 1 then m = m / 2; e = e + 1 end
   return m, F(e)
@@ -45,7 +51,8 @@ string.len = function(s) return F(slen_(s)) end
 local function I(x) if type(x) == "number" and x ~= mfloor(x) and x == x then if x >= 0 then return mfloor(x) end return mceil(x) end return x end
 local ssub_, srep_, schar_, sfind_, smatch_ = string.sub, string.rep, string.char, string.find, string.match
 string.sub = function(s, i, j) return ssub_(s, I(i), I(j)) end
-string.rep = function(s, n, sep) return srep_(s, I(n), sep) end
+-- 5.1's string.rep has no separator argument (5.2+): a third argument is ignored.
+string.rep = function(s, n) return srep_(s, I(n)) end
 string.char = function(...) local a = { ... } for k = 1, select("#", ...) do a[k] = I(a[k]) end return schar_(tunpack(a, 1, select("#", ...))) end
 string.find = function(s, pat, init, plain) local r = { sfind_(s, pat, I(init), plain) } for k = 1, 2 do if r[k] then r[k] = r[k] + 0.0 end end return tunpack(r) end
 string.match = function(s, pat, init) return smatch_(s, pat, I(init)) end
@@ -133,6 +140,8 @@ string.format = function(fmt, ...)
         out[#out + 1] = sfmt(spec .. conv, v)
       elseif conv == "" then
         error("invalid option '%' to 'format'", 2)
+      elseif (conv == "f" or conv == "F") and type(v) == "number" and (v ~= v or v == math.huge or v == -math.huge) then
+        out[#out + 1] = fmtfloat(flags, width, prec, "g", v) -- not JavaScript's "Infinity"
       else
         out[#out + 1] = sfmt(spec .. conv, v)
       end
@@ -158,6 +167,37 @@ select = function(n, ...)
 end
 G.select = select
 
+-- 5.1's ipairs/pairs read the table raw and accept only tables; 5.3's ipairs goes through __index (so it also
+-- "works" on strings) and pairs honours __pairs. One shared iterator keeps ipairs as cheap as the builtin.
+local function ipairsIter(t, i)
+  i = i + 1
+  local v = rawget(t, i)
+  if v == nil then return nil end
+  return i, v
+end
+local function checkTable(t, fname)
+  if type(t) ~= "table" then
+    error("bad argument #1 to '" .. fname .. "' (table expected, got " .. (t == nil and "nil" or type(t)) .. ")", 3)
+  end
+end
+ipairs = function(t) checkTable(t, "ipairs") return ipairsIter, t, 0.0 end
+pairs = function(t) checkTable(t, "pairs") return next, t, nil end
+G.ipairs, G.pairs = ipairs, pairs
+-- 5.1 ignores __len on tables and has no __pairs/__ipairs, so code that relies on them would silently do
+-- something else in the client. The emulator refuses them instead.
+local setmetatable_ = setmetatable
+setmetatable = function(t, mt)
+  if type(mt) == "table" then
+    local k = (rawget(mt, "__len") ~= nil and "__len") or (rawget(mt, "__pairs") ~= nil and "__pairs") or (rawget(mt, "__ipairs") ~= nil and "__ipairs")
+    if k then error("metamethod " .. k .. " does not work on tables in WoW's Lua 5.1", 2) end
+  end
+  return setmetatable_(t, mt)
+end
+G.setmetatable = setmetatable
+-- 5.1's coroutine.running returns nil on the main thread (5.3 returns the main coroutine and true).
+local crunning = coroutine.running
+coroutine.running = function() local co, main = crunning() if main then return nil end return co end
+
 -- Things Lua 5.3 has but WoW's Lua 5.1 does not: remove so the emulator fails like the client would.
 table.pack, table.unpack, table.move = nil, nil, nil
 math.type, math.tointeger, math.ult, math.maxinteger, math.mininteger = nil, nil, nil, nil, nil
@@ -178,8 +218,8 @@ abs, ceil, floor, max, min, sqrt, exp, log, log10, mod, fmod, random, sin, cos, 
   math.abs, math.ceil, math.floor, math.max, math.min, math.sqrt, math.exp, math.log, math.log10, math.fmod, math.fmod, math.random,
   function(d) return math.sin(math.rad(d)) end, function(d) return math.cos(math.rad(d)) end, function(d) return math.tan(math.rad(d)) end,
   function(x) return math.deg(math.asin(x)) end, function(x) return math.deg(math.acos(x)) end, function(x) return math.deg(math.atan(x)) end,
-  function(y, x) return math.deg(math.atan(y, x)) end, math.deg, math.rad, math.frexp, math.ldexp, math.pi
-math.atan2 = function(y, x) return math.atan(y, x) end
+  function(y, x) return math.deg(matan53(y, x)) end, math.deg, math.rad, math.frexp, math.ldexp, math.pi
+math.atan2 = function(y, x) return matan53(y, x) end
 tinsert, tremove, sort, getn, foreach, foreachi = table.insert, table.remove, table.sort, table.getn, table.foreach, table.foreachi
 fastrandom = math.random
 

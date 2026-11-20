@@ -1,0 +1,422 @@
+// Save migration with REAL old saves: each historical build of the addon (extracted from git) is played in the
+// emulator through its own UI, saved mid-run (PLAYER_LOGOUT -> SavedVariables text), and that exact text is then
+// loaded by the HEAD addon, which must resume the same run on the battle screen and finish it.
+//
+// Usage (repo root): node tools/qa/oldsaves.mjs [v1 v2 ...] [--case=first|veteran]   (no names = every version)
+//
+// Per version, two cases:
+//  - first:   starter chosen, 3 moves into the first Elwynn run (the tutorial run).
+//  - veteran: a whole Elwynn run played to its result and acknowledged (gold, XP, maybe a recruit), then a
+//             contract (save v3+: the contract needs a Westfall clear, which is set from Lua the way the
+//             scenarios set up unlocks; the contract itself is made by that build's Game.setContract) and a
+//             supply bought and packed (save v4+: that build's Game.buySupply / Game.setLoadout), then 3 moves into
+//             a second Elwynn run.
+// Dungeons are started with the Elwynn card's Start/Replay button and moves are real drags. Run seeds are
+// pinned (the UI passes time()), so every run of this script plays the same.
+//
+// HEAD side (tools/qa/lib.mjs QA: LOUD patches, probe, missing-global checks), with the old text as SavedVariables:
+//  - loads with no Lua error and no load error; the db is version Save.CURRENT;
+//  - before any input: starter, gold, collection, contract, bag and the run (id, dungeon, floor, turn, HP, board,
+//    enemies, team, supplies, earnings) equal the old build's;
+//  - /pp opens on the battle screen; 3 more moves; a /reload mid-run keeps it; the run plays to its result;
+//  - rewards are granted once: claimed[run id] is set, and gold does not change across a /reload on the results
+//    screen or the Continue click.
+// The old text and a JSON report are written to _scratch/oldsaves/vN/.
+import fs from 'node:fs';
+import path from 'node:path';
+import { spawnSync } from 'node:child_process';
+import { QA, createWorld, loadAddonDir, memoryStore, REPO_ROOT } from './lib.mjs';
+
+// The last commit at each save version (the shell UI for a version lands after its core bump).
+const VERSIONS = [
+  { v: 1, commit: 'f17503b', what: 'last v1 build (8bcee50, the v1 core commit, has no starter or home screen yet)' },
+  { v: 2, commit: '48ac90b', what: 'Design revision 1 (dual leader, pity)' },
+  { v: 3, commit: '81e2bee', what: 'Revision 2 (contracts, medals, camp XP)' },
+  { v: 4, commit: '565e070', what: 'Revision 3 (supplies, three-move tutorial)' },
+  { v: 5, commit: '8e837b7', what: 'Revision 4 (Heroic dungeons)' },
+  { v: 6, commit: 'a4ee060', what: 'Revision 5 (Shadowfang Keep)' },
+];
+const OUT = path.join(REPO_ROOT, '_scratch', 'oldsaves');
+const argv = process.argv.slice(2);
+const pick = argv.filter((a) => !a.startsWith('--'));
+const flags = Object.fromEntries(argv.filter((a) => a.startsWith('--')).map((a) => a.slice(2).split('=')));
+const CASES = flags.case ? [flags.case] : ['first', 'veteran'];
+const SEED = 4242;
+
+// ------------------------------------------------------------------------------------------- old builds
+function extract({ v, commit }) {
+  const dir = path.join(OUT, `v${v}`);
+  const marker = path.join(dir, 'COMMIT');
+  if (fs.existsSync(marker) && fs.readFileSync(marker, 'utf8').trim() === commit && fs.existsSync(path.join(dir, 'PuzzlesPeons', 'PuzzlesPeons.toc'))) return dir;
+  fs.rmSync(path.join(dir, 'PuzzlesPeons'), { recursive: true, force: true });
+  fs.mkdirSync(dir, { recursive: true });
+  const tar = spawnSync('git', ['archive', '--format=tar', commit, 'PuzzlesPeons'], { cwd: REPO_ROOT, maxBuffer: 1 << 30 });
+  if (tar.status !== 0) throw new Error(`git archive ${commit}: ${tar.stderr}`);
+  const x = spawnSync('tar', ['-x', '-f', '-'], { cwd: dir, input: tar.stdout, maxBuffer: 1 << 30 }); // cwd, not -C: GNU tar reads C: as a host
+  if (x.status !== 0) throw new Error(`tar -x into ${dir}: ${x.stderr}`);
+  fs.writeFileSync(marker, commit + '\n');
+  return dir;
+}
+
+// Snapshot of what a migration must keep, as "key\tvalue" lines. Runs in either build.
+const SNAPSHOT = `
+local db = PuzzlesPeonsDB
+local function ser(v)
+  if type(v) ~= "table" then return tostring(v) end
+  local keys = {}
+  for k in pairs(v) do keys[#keys + 1] = k end
+  table.sort(keys, function(a, b) local ta, tb = type(a), type(b) if ta ~= tb then return ta < tb end return a < b end)
+  local out = {}
+  for _, k in ipairs(keys) do out[#out + 1] = tostring(k) .. "=" .. ser(v[k]) end
+  return "{" .. table.concat(out, ",") .. "}"
+end
+local s = {}
+local function put(k, v) s[#s + 1] = k .. "\\t" .. tostring(v) end
+local p, run = type(db.profile) == "table" and db.profile or {}, db.run
+put("version", db.version)
+put("starter", p.starter)
+put("gold", p.gold)
+local coll = {}
+for uid, c in pairs(type(p.collection) == "table" and p.collection or {}) do
+  coll[#coll + 1] = tostring(uid) .. ":" .. tostring(c.key) .. ":L" .. tostring(c.level) .. ":xp" .. tostring(c.xp) .. ":s" .. tostring(c.skill)
+end
+table.sort(coll)
+put("collection", table.concat(coll, " "))
+put("contract", ser(p.contract))
+put("bag", ser(p.bag))
+put("team1", ser(type(p.teams) == "table" and p.teams[1] or nil))
+put("activeTeam", p.activeTeam)
+put("lastResult", db.lastResult and "yes" or "no")
+put("run", run and "yes" or "no")
+if run then
+  put("run.id", run.id) put("run.dungeon", run.dungeon) put("run.floor", run.floor) put("run.turn", run.turn)
+  put("run.hp", run.hp) put("run.maxHp", run.maxHp) put("run.rcv", run.rcv) put("run.rng", run.rng)
+  put("run.board", ser(run.board))
+  local en = {}
+  for i, e in ipairs(run.enemies or {}) do en[i] = tostring(e.key) .. ":" .. tostring(e.hp) .. "/" .. tostring(e.maxHp) end
+  put("run.enemies", table.concat(en, " "))
+  local tm = {}
+  for i, m in ipairs(run.team or {}) do tm[i] = tostring(m.uid) .. ":" .. tostring(m.key) .. ":L" .. tostring(m.level) end
+  put("run.team", table.concat(tm, " "))
+  put("run.supplies", ser(run.supplies))
+  put("run.earned", ser(run.earned))
+end
+return table.concat(s, "\\n")`;
+const parseSnap = (s) => Object.fromEntries(String(s || '').split('\n').filter(Boolean).map((l) => { const i = l.indexOf('\t'); return [l.slice(0, i), l.slice(i + 1)]; }));
+
+// Fields a migration may change on purpose, by the version that changes them (see Core/Save.lua MIGRATIONS).
+function expectedChange(key, fromV, oldVal, newVal) {
+  if (key === 'version') return true;
+  // v3 -> v4: the bag and a run's supplies start empty.
+  if (fromV < 4 && key === 'bag' && oldVal === 'nil' && newVal === '{}') return true;
+  if (fromV < 4 && key === 'run.supplies' && oldVal === 'nil' && newVal === '{}') return true;
+  return false;
+}
+
+const BATTLE_BUSY = `local B = PP_NS.Screens.battle; local S = B._state and B._state(); if not S then return false end
+  return (S.busy or (S.view and (S.view:IsDragging() or S.view:IsAnimating()))) and true or false`;
+const PLAN = `local ns = PP_NS
+  local Board, RNG = ns.Board, ns.RNG
+  local run = PuzzlesPeonsDB.run
+  if not run then return nil end
+  PP_PLAN_SEED = (PP_PLAN_SEED or 7) + 101
+  local rng = RNG.new(PP_PLAN_SEED)
+  local attrs = {}
+  for _, m in ipairs(run.team) do attrs[m.attr] = true; if m.sub then attrs[m.sub] = true end end
+  local lowHp = run.hp < run.maxHp * 0.5
+  local best, bestScore = nil, -1
+  for k = 1, 300 do
+    local b = Board.copy(run.board)
+    local start = rng:int(1, 30)
+    local path = { start }
+    local cur = start
+    for s = 1, rng:int(3, 12) do
+      local c, r = Board.cr(b, cur)
+      local nc, nr = c + rng:int(-1, 1), r + rng:int(-1, 1)
+      if Board.inBounds(b, nc, nr) then
+        local nxt = Board.idx(b, nc, nr)
+        if nxt ~= cur and nxt ~= path[#path - 1] then path[#path + 1] = nxt; cur = nxt end
+      end
+    end
+    if #path >= 2 then
+      Board.applyPath(b, path)
+      local res = Board.resolve(b, RNG.new(1), { noSkyfall = true })
+      local score = 0
+      for _, combo in ipairs(res.combos) do
+        score = score + 10
+        if attrs[combo.type] then score = score + 4 + combo.count end
+        if combo.type == "heal" and lowHp then score = score + 15 end
+      end
+      if score > bestScore then best, bestScore = path, score end
+    end
+  end
+  return table.concat(best, ",")`;
+
+// One emulated client running an old build. Input is real mouse events; Lua is used to read state, pin the run
+// seed and (veteran case) make that build's own core calls for a contract and supplies.
+class OldClient {
+  constructor(dir, label) {
+    this.label = label;
+    this.problems = [];
+    const addon = loadAddonDir(path.join(dir, 'PuzzlesPeons'));
+    addon.toc += '\n_OldProbe.lua\n';
+    addon.files['_OldProbe.lua'] = `local ADDON, ns = ...
+PP_NS = ns
+local G = ns.Game
+local orig = G.startRun
+PP_SEED = ${SEED}
+G.startRun = function(db, key, seed, ...)
+  local s = PP_SEED
+  PP_SEED = PP_SEED + 1
+  return orig(db, key, s, ...)
+end`;
+    this.store = memoryStore();
+    this.w = createWorld({ addon, store: this.store });
+    this.harvest('load');
+  }
+  lua1(code) { const out = this.w.lua(code); return out ? out[0] : undefined; }
+  fail(what) { this.problems.push(what); console.log(`  FAIL [${this.label}] ${what}`); }
+  check(cond, what) { if (!cond) this.fail(what); return !!cond; }
+  harvest(where) {
+    const errs = this.w.getErrors();
+    for (const e of errs.slice(0, 3)) this.fail(`old build Lua error during ${where}: ${e.message}`);
+    this.w.clearErrors();
+  }
+  screen() { return this.lua1('return PP_NS.UI.current'); }
+  exact(s) { return this.w.findRegions((r) => r.objectType === 'FontString' && r.isVisible() && r.plainText() === s); }
+  clickText(s, nth = 0) {
+    const hits = this.exact(s);
+    if (!hits[nth]) return false;
+    this.w.click(...this.w.centerOf(hits[nth].parent));
+    this.w.advance(16);
+    return true;
+  }
+  mustClick(s, nth = 0) { return this.check(this.clickText(s, nth), `button "${s}" on screen (${this.screen()})`); }
+  unhover() { this.w.mouseMove(2, 2); this.w.advance(32); }
+  settle(ms = 15000) {
+    for (let t = 0; t < ms; t += 100) {
+      this.w.advance(100);
+      if (t >= 300 && this.lua1(BATTLE_BUSY) === false) return t;
+    }
+    return ms;
+  }
+  boardRect() {
+    const f = this.w.findFrames((x) => x.isVisible && x.isVisible() && x.mouseEnabled && Math.abs(x.GetWidth() - 384) < 0.5 && Math.abs(x.GetHeight() - 320) < 0.5)[0];
+    return f ? this.w.uiRect(f) : null;
+  }
+  drag(cells) {
+    const rect = this.boardRect();
+    if (!this.check(!!rect, 'a board on screen')) return false;
+    const at = (i) => { const c = (i - 1) % 6, r = Math.floor((i - 1) / 6), cs = rect.width / 6; return [rect.left + (c + 0.5) * cs, rect.top - (r + 0.5) * cs]; };
+    let [x, y] = at(cells[0]);
+    this.w.mouseMove(x, y); this.w.mouseDown(x, y); this.w.advance(16);
+    for (let k = 1; k < cells.length; k++) {
+      const [tx, ty] = at(cells[k]);
+      for (let s = 1; s <= 4; s++) { this.w.mouseMove(x + (tx - x) * s / 4, y + (ty - y) * s / 4); this.w.advance(16); }
+      x = tx; y = ty;
+    }
+    this.w.mouseUp(x, y); this.w.advance(16);
+    return true;
+  }
+  move() {
+    this.settle();
+    const plan = this.lua1(PLAN);
+    if (!plan) return false;
+    this.drag(plan.split(',').map(Number));
+    this.settle();
+    return true;
+  }
+
+  open() { this.w.runSlash('/pp'); this.w.advance(400); }
+  chooseStarter() {
+    this.open();
+    this.check(this.screen() === 'starter', `starter screen first (got ${this.screen()})`);
+    this.mustClick('Choose', 1); // the Kobold squad
+    this.w.advance(100);
+    this.mustClick('Recruit them');
+    this.w.advance(3000);
+    this.check(this.lua1('return PuzzlesPeonsDB.profile.starter') === 'kobold', 'starter committed');
+    this.mustClick('To the dungeons!');
+    this.w.advance(300);
+    this.harvest('starter');
+  }
+  // The Elwynn card is the first card: its button is the topmost Start/Replay label.
+  startElwynn() {
+    if (this.screen() !== 'home') this.clickText('Dungeons');
+    this.w.advance(200);
+    const btns = [...this.exact('Start'), ...this.exact('Replay')]
+      .map((r) => ({ r, top: this.w.uiRect(r).top })).sort((a, b) => b.top - a.top);
+    if (!this.check(btns.length > 0, `a Start button on ${this.screen()}`)) return false;
+    this.w.click(...this.w.centerOf(btns[0].r.parent));
+    this.w.advance(1500);
+    this.harvest('start Elwynn');
+    return this.check(this.screen() === 'battle' && this.lua1('return PuzzlesPeonsDB.run and PuzzlesPeonsDB.run.dungeon') === 'elwynn',
+      `Elwynn run started from its Start button (screen ${this.screen()})`);
+  }
+  playToEnd(max = 150) {
+    let n = 0;
+    while (this.lua1('return PuzzlesPeonsDB.run ~= nil') && n < max) { if (!this.move()) break; n++; }
+    this.settle(); this.w.advance(2500);
+    this.harvest('first run');
+    return { moves: n, result: this.lua1('local r = PuzzlesPeonsDB.lastResult; return r and r.result or "none"') };
+  }
+  leaveResults() {
+    this.check(this.screen() === 'results', `results screen (got ${this.screen()})`);
+    this.unhover();
+    for (let k = 0; k < 20 && !this.exact('Continue').length; k++) { this.w.click(...this.w.centerOf('PuzzlesPeonsFrame')); this.w.advance(400); }
+    this.mustClick('Continue');
+    this.w.advance(800);
+    this.check(this.lua1('return PuzzlesPeonsDB.lastResult == nil') === true, 'result acknowledged');
+    this.harvest('results');
+  }
+}
+
+// ------------------------------------------------------------------------------------------- one case
+function runCase(ver, dir, kind) {
+  const label = `v${ver.v}/${kind}`;
+  const rep = { version: ver.v, commit: ver.commit, case: kind, old: {}, head: {}, problems: [], notes: [] };
+  console.log(`== ${label} (${ver.commit}: ${ver.what})`);
+
+  // ---- old build: play to a mid-run state and log out
+  const old = new OldClient(dir, label);
+  old.chooseStarter();
+  if (kind === 'veteran') {
+    old.startElwynn();
+    const r = old.playToEnd();
+    rep.notes.push(`old build: first Elwynn run ${r.result} in ${r.moves} moves`);
+    old.leaveResults();
+    if (old.lua1('return PP_NS.Game.setContract ~= nil')) {
+      // A contract needs a Westfall clear. Set that up like the scenarios set unlocks; the contract is the build's own.
+      const c = old.lua1(`local db = PuzzlesPeonsDB; local d = db.profile.dungeons
+        d.westfall = type(d.westfall) == "table" and d.westfall or {}
+        d.westfall.clears = math.max(1, tonumber(d.westfall.clears) or 0); d.westfall.unlocked = true
+        local opts = PP_NS.Game.contractOptions(db)
+        local ok, why = PP_NS.Game.setContract(db, opts[1].key)
+        return ok and opts[1].key or ("refused " .. tostring(why))`);
+      rep.notes.push(`old build: contract ${c}`);
+      old.check(!String(c).startsWith('refused'), `contract set (${c})`);
+    }
+    if (old.lua1('return PP_NS.Game.buySupply ~= nil')) {
+      const s = old.lua1(`local db = PuzzlesPeonsDB; local best
+        for key, s in pairs(PP_NS.Supplies) do if not best or s.cost < PP_NS.Supplies[best].cost or (s.cost == PP_NS.Supplies[best].cost and key < best) then best = key end end
+        local ok, why = PP_NS.Game.buySupply(db, best, 1)
+        if not ok then return "refused " .. tostring(why) .. " (" .. best .. ", gold " .. tostring(db.profile.gold) .. ")" end
+        local ok2, why2 = PP_NS.Game.setLoadout(db, { best })
+        return ok2 and best or ("loadout refused " .. tostring(why2))`);
+      rep.notes.push(`old build: supply ${s}`);
+      old.check(!String(s).includes('refused'), `supply bought and packed (${s})`);
+    }
+    // Re-enter Home so the cards show the state set up from Lua.
+    old.clickText('Team'); old.w.advance(200); old.clickText('Dungeons'); old.w.advance(200);
+  }
+  old.startElwynn();
+  for (let k = 0; k < 3; k++) old.move();
+  old.check(old.lua1('return PuzzlesPeonsDB.run ~= nil') === true && old.screen() === 'battle', `still mid-run after 3 moves (screen ${old.screen()})`);
+  old.w.logout();
+  old.harvest('logout');
+  const text = old.store.get('PuzzlesPeons');
+  const before = parseSnap(old.lua1(SNAPSHOT));
+  rep.old = before;
+  old.check(before.version === String(ver.v), `the old save is version ${ver.v} (got ${before.version})`);
+  old.check(before.run === 'yes' && Number(before['run.turn']) >= 1, `the old save has a run in progress (turn ${before['run.turn']})`);
+  fs.writeFileSync(path.join(dir, `${kind}.SavedVariables.lua`), text);
+  rep.problems.push(...old.problems.map((p) => `old build: ${p}`));
+
+  // ---- HEAD: load that exact text
+  const qa = new QA(label, { savedVariables: text, seed: SEED });
+  qa.check(qa.lua1('return PP_NS.loadError') === undefined, `HEAD loaded the save (loadError ${qa.lua1('return tostring(PP_NS.loadError)')})`);
+  const after = parseSnap(qa.lua1(SNAPSHOT));
+  const current = String(qa.lua1('return PP_NS.Save.CURRENT'));
+  qa.check(after.version === current, `migrated to version ${current} (got ${after.version})`);
+  const keys = [...new Set([...Object.keys(before), ...Object.keys(after)])];
+  const changed = [];
+  for (const k of keys) {
+    if (before[k] === after[k]) continue;
+    if (expectedChange(k, ver.v, before[k], after[k])) { changed.push(k); continue; }
+    qa.check(false, `${k} kept by the migration: ${before[k]}  ->  ${after[k]}`);
+  }
+  rep.head.expectedChanges = changed;
+  qa.open();
+  qa.check(qa.screen() === 'battle', `/pp resumes on the battle screen (got ${qa.screen()})`);
+  qa.harvest('open');
+  const opened = parseSnap(qa.lua1(SNAPSHOT));
+  qa.check(opened['run.board'] === before['run.board'] && opened['run.hp'] === before['run.hp'] && opened['run.turn'] === before['run.turn'],
+    'opening the window changed nothing in the run');
+
+  // A few more moves.
+  const turn0 = Number(after['run.turn']);
+  for (let k = 0; k < 3 && qa.runExists(); k++) { qa.settle(); const cells = qa.plan(); if (cells) qa.drag(cells); qa.settle(); }
+  const mid = parseSnap(qa.lua1(SNAPSHOT));
+  qa.check(mid.run !== 'yes' || Number(mid['run.turn']) > turn0 || mid['run.floor'] !== after['run.floor'], `moves after the migration advance the run (turn ${turn0} -> ${mid['run.turn']})`);
+  qa.harvest('moves after migration');
+  // /reload mid-run on HEAD: the migrated save round-trips.
+  if (qa.runExists()) {
+    qa.reload();
+    qa.open();
+    const re = parseSnap(qa.lua1(SNAPSHOT));
+    qa.check(qa.screen() === 'battle' && re['run.board'] === mid['run.board'] && re['run.turn'] === mid['run.turn'] && re.gold === mid.gold,
+      `a /reload after the migration keeps the run (screen ${qa.screen()})`);
+  }
+  // Finish the run.
+  const runId = qa.lua1('return PuzzlesPeonsDB.run and PuzzlesPeonsDB.run.id');
+  const gold0 = Number(qa.lua1('return PuzzlesPeonsDB.profile.gold'));
+  const r = qa.playRun({ hover: false, targets: false });
+  rep.head.finish = `${r.result} in ${r.moves} more moves`;
+  qa.check(r.result === 'victory' || r.result === 'defeat', `the run reaches a result (${r.result})`);
+  qa.check(qa.lua1(`return PuzzlesPeonsDB.profile.claimed["${runId}"] == true`) === true, `rewards for ${runId} are claimed`);
+  // The old build's contract and packed supply are honoured by the HEAD commit.
+  const oldContract = /key=([a-z_]+)/.exec(before.contract || '');
+  if (oldContract && r.result === 'victory') {
+    const c = qa.lua1('local c = PuzzlesPeonsDB.lastResult and PuzzlesPeonsDB.lastResult.contract; return c and (c.key .. " " .. c.progress .. "/" .. c.need) or "none"');
+    rep.notes.push(`HEAD: contract after the victory ${c}`);
+    qa.check(c.startsWith(oldContract[1] + ' ') && Number(c.split(' ')[1].split('/')[0]) >= 1, `the old contract (${oldContract[1]}) gains progress (${c})`);
+  }
+  const packed = (/key=([a-z_]+)/.exec(before['run.supplies'] || '') || [])[1];
+  if (packed) {
+    const s = qa.lua1(`local s = PuzzlesPeonsDB.lastResult and PuzzlesPeonsDB.lastResult.supplies or {}
+      return #(s.used or {}) .. " used, " .. #(s.returned or {}) .. " returned, bag " .. tostring(PuzzlesPeonsDB.profile.bag["${packed}"])`);
+    rep.notes.push(`HEAD: packed ${packed}: ${s}`);
+    qa.check(/^(1 used, 0|0 used, 1) returned/.test(s), `the packed ${packed} is used or returned to the bag once (${s})`);
+  }
+  const gold1 = Number(qa.lua1('return PuzzlesPeonsDB.profile.gold'));
+  const resGold = Number(qa.lua1('return PuzzlesPeonsDB.lastResult and PuzzlesPeonsDB.lastResult.gold or 0'));
+  qa.check(gold1 >= gold0 + resGold, `gold granted (${gold0} + ${resGold} reward -> ${gold1})`);
+  qa.check(qa.screen() === 'results', `results screen (got ${qa.screen()})`);
+  qa.reload();
+  qa.open();
+  qa.check(Number(qa.lua1('return PuzzlesPeonsDB.profile.gold')) === gold1, 'a /reload on the results screen grants nothing more');
+  qa.check(qa.screen() === 'results', `the results screen is back after /reload (got ${qa.screen()})`);
+  qa.leaveResults('Continue');
+  qa.check(Number(qa.lua1('return PuzzlesPeonsDB.profile.gold')) === gold1, 'Continue grants nothing more');
+  qa.harvest('end');
+  rep.head.gold = `${gold0} -> ${gold1}`;
+  rep.head.checks = qa.checks;
+  rep.problems.push(...qa.failures.map((f) => `HEAD: ${f}`));
+  console.log(`  old: v${before.version} turn ${before['run.turn']} floor ${before['run.floor']} hp ${before['run.hp']}/${before['run.maxHp']} gold ${before.gold} collection ${before.collection.split(' ').length}` +
+    `${before.contract !== 'nil' ? ` contract ${before.contract}` : ''}${before.bag && before.bag !== 'nil' && before.bag !== '{}' ? ` bag ${before.bag}` : ''}`);
+  console.log(`  HEAD: v${after.version}, ${changed.length ? `changed as expected: ${changed.join(', ')}; ` : ''}run ${rep.head.finish}, gold ${rep.head.gold}; ${qa.checks - qa.failed}/${qa.checks} checks`);
+  for (const n of rep.notes) console.log(`  - ${n}`);
+  return rep;
+}
+
+// ------------------------------------------------------------------------------------------- main
+const todo = VERSIONS.filter((x) => !pick.length || pick.includes(`v${x.v}`));
+if (!todo.length) { console.log(`no such version: ${pick.join(' ')} (have ${VERSIONS.map((x) => `v${x.v}`).join(' ')})`); process.exit(1); }
+const reports = [];
+for (const ver of todo) {
+  const dir = extract(ver);
+  for (const kind of CASES) {
+    try {
+      reports.push(runCase(ver, dir, kind));
+    } catch (e) {
+      console.log(`  FAIL [v${ver.v}/${kind}] ${e.stack}`);
+      reports.push({ version: ver.v, commit: ver.commit, case: kind, problems: [`exception: ${e.message}`] });
+    }
+  }
+  fs.writeFileSync(path.join(dir, 'report.json'), JSON.stringify(reports.filter((r) => r.version === ver.v), null, 2));
+}
+const bad = reports.filter((r) => r.problems.length);
+console.log('\n== old saves');
+for (const r of reports) console.log(`  ${r.problems.length ? 'FAIL' : 'ok  '} v${r.version}/${r.case.padEnd(8)} ${r.problems.length ? r.problems.length + ' problem(s)' : (r.head && r.head.finish) || ''}`);
+console.log(bad.length ? '\nFAILED' : '\nALL PASSED');
+process.exit(bad.length ? 1 : 0);
