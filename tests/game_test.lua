@@ -436,11 +436,11 @@ end)
 T.test("moveTime combines the setting, the leader and statuses", function()
   local db = newDb("kobold")
   Game.startRun(db, "elwynn", 8)
-  T.eq(Game.moveTime(db), 6.5)
-  db.settings.moveTime = "relaxed"
-  T.eq(Game.moveTime(db), 8.5)
-  db.run.status.haste = { seconds = 1, turns = 1 }
   T.eq(Game.moveTime(db), 7.5)
+  db.settings.moveTime = "relaxed"
+  T.eq(Game.moveTime(db), 9.5)
+  db.run.status.haste = { seconds = 1, turns = 1 }
+  T.eq(Game.moveTime(db), 8.5)
 end)
 
 T.test("setTarget picks a living enemy and ignores dead or missing ones", function()

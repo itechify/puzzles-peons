@@ -358,7 +358,7 @@ T.test("leader conditions: family, attribute, combos, bigMatch, rainbow, move ti
   out = raw("t_rainbow", { member("fire", 100) }, { { "fire", 3 }, { "frost", 3 }, { "holy", 3 } })
   T.eq(out, { 375 })
   local _, r = raw("t_time", { member("fire", 100) }, { { "fire", 3 } })
-  T.eq(Combat.moveTime(r, "standard"), 6.5)
+  T.eq(Combat.moveTime(r, "standard"), 7.5)
   T.eq(Combat.moveTime(r, "brisk"), 6)
   r.status.haste = { seconds = 9, turns = 1 }
   T.eq(Combat.moveTime(r, "standard"), Combat.MIN_MOVE_TIME)
@@ -390,7 +390,7 @@ T.test("dual leader: the helper's leader skill multiplies with the leader's", fu
   plan = Combat.planAttacks(run, combos({ { "fire", 3 }, { "holy", 3 } }))
   T.eq({ plan[1].raw, plan[2].raw }, { 100 * 2 * 3 * 1.25, 100 * 3 * 1.25 }, "condition met: x2 x3, x combo mult")
   T.near(ns.Skills.damageReduction(defs), 0.6, 1e-9)
-  T.eq(Combat.moveTime(run, "standard"), 6.5)
+  T.eq(Combat.moveTime(run, "standard"), 7.5)
   -- HP: the leader's murloc x1.5 and the helper's team x2 multiply
   local hp = ns.Run.teamTotals(run.team)
   T.eq(hp, 100 * 1.5 * 2 + 100 * 2 + 100 * 1.5 * 2)
