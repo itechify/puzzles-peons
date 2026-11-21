@@ -91,6 +91,12 @@ local function trackStats(run, events, from)
   local fc = floorCounters(st, run)
   for k = from or 1, #events do
     local ev = events[k]
+    if ev.swapSlot then
+      local slot = ev.swapSlot
+      st.damage[1], st.damage[slot] = st.damage[slot], st.damage[1]
+      if st.bestHitSlot == 1 then st.bestHitSlot = slot
+      elseif st.bestHitSlot == slot then st.bestHitSlot = 1 end
+    end
     if ev.type == "active" or ev.type == "supply" then
       local total = 0
       for _, fx in ipairs(ev.effects or {}) do

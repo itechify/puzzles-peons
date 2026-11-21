@@ -278,6 +278,11 @@ function Describe.intent(intent, run)
   elseif a == "heal" then body = "heals " .. fmtInt(intent.amount) .. " HP"
   elseif a == "convert" then body = "every " .. orbName(intent.from) .. " orb turns " .. orbName(intent.to)
   elseif a == "phase" then body = "can't be hit, " .. turns(intent.turns)
+  elseif a == "skillDelay" then body = "skills delayed " .. turns(intent.amount)
+  elseif a == "leaderSwap" then body = "swaps leader, " .. turns(intent.turns)
+  elseif a == "atkDown" then body = "ATK -" .. pct(intent.reduce) .. ", " .. turns(intent.turns)
+  elseif a == "rcvDown" then body = "RCV -" .. pct(intent.reduce) .. ", " .. turns(intent.turns)
+  elseif a == "attributeChange" then body = "team becomes " .. (intent.attr or "shadow") .. ", " .. turns(intent.turns)
   elseif a == "veil" then body = "Heal orbs heal " .. pct(1 - (intent.mult or 1)) .. " less, " .. turns(intent.turns)
   elseif a == "flood" then body = "floods " .. Describe.floodWhere(intent) .. ", " .. turns(intent.turns or 1)
   elseif a == "bombs" then
@@ -318,6 +323,11 @@ function Describe.intentShort(intent, run, bodyOnly)
   elseif a == "haste" then body = "-" .. seconds(intent.seconds) .. " move time"
   elseif a == "convert" then body = orbName(intent.from) .. " to " .. orbName(intent.to)
   elseif a == "phase" then body = "out of reach"
+  elseif a == "skillDelay" then body = "skills delayed " .. turns(intent.amount)
+  elseif a == "leaderSwap" then body = "swaps leader, " .. turns(intent.turns)
+  elseif a == "atkDown" then body = "ATK -" .. pct(intent.reduce) .. ", " .. turns(intent.turns)
+  elseif a == "rcvDown" then body = "RCV -" .. pct(intent.reduce) .. ", " .. turns(intent.turns)
+  elseif a == "attributeChange" then body = "team becomes " .. (intent.attr or "shadow") .. ", " .. turns(intent.turns)
   elseif a == "veil" then body = "Heal -" .. pct(1 - (intent.mult or 1))
   elseif a == "flood" then
     body = (intent.rows and (intent.rows == 1 and "bottom row" or ("bottom " .. fmtInt(intent.rows) .. " rows"))
@@ -340,6 +350,14 @@ function Describe.teamStatus(run)
   if st.shield then out[#out + 1] = "Shielded: " .. pct(st.shield.reduce) .. " less damage (" .. turns(st.shield.turns) .. ")" end
   if st.haste then out[#out + 1] = "Rushed: -" .. seconds(st.haste.seconds) .. " move time (" .. turns(st.haste.turns) .. ")" end
   if st.moveBonus then out[#out + 1] = "Focused: +" .. seconds(st.moveBonus.seconds) .. " move time (" .. turns(st.moveBonus.turns) .. ")" end
+  for _, key in ipairs({ "atkDown", "rcvDown" }) do
+    local effect = st[key]
+    if effect then out[#out + 1] = (key == "atkDown" and "ATK -" or "RCV -") .. pct(effect.reduce) .. " (" .. turns(effect.turns) .. ")" end
+  end
+  if st.leaderSwap then out[#out + 1] = "Leader swapped (" .. turns(st.leaderSwap.turns) .. ")" end
+  for slot, m in ipairs(run.team or {}) do
+    if m.attributeChange then out[#out + 1] = "Slot " .. fmtInt(slot) .. ": " .. m.attr .. " (" .. turns(m.attributeChange.turns) .. ")" end
+  end
   if st.veil then out[#out + 1] = "Veiled: Heal orbs heal " .. pct(1 - (st.veil.mult or 1)) .. " less (" .. turns(st.veil.turns) .. ")" end
   for _, b in ipairs(st.buffs or {}) do
     local subject = who(b)

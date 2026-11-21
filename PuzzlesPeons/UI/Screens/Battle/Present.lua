@@ -455,6 +455,11 @@ function Present.statusTick(ev, seq)
   seq:Add(function(instant)
     if instant then return end
     local vm = S.vm
+    if ev.team then
+      vm.team, vm.status = BU.deepCopy(ev.team), BU.deepCopy(ev.teamStatus)
+      vm.hp, vm.maxHp, vm.rcv = ev.hp, ev.maxHp, ev.rcv
+      for slot = 1, 5 do refreshCard(slot) end
+    end
     if ev.what == "poison" and ev.amount then
       vm.hp = ev.hp or vm.hp
       refreshTeamHp(true)
@@ -469,6 +474,10 @@ function Present.statusTick(ev, seq)
       elseif ev.what == "shield" then st.shield = nil
       elseif ev.what == "buff" then st.buffs = {}
       elseif ev.what == "veil" then st.veil = nil
+      elseif ev.what == "atkDown" or ev.what == "rcvDown" then st[ev.what] = nil
+      elseif ev.what == "attributeChange" and vm.team[ev.slot] then
+        vm.team[ev.slot].attr, vm.team[ev.slot].attributeChange = ev.attr, nil
+        refreshCard(ev.slot)
       elseif ev.what == "bind" and ev.slot and vm.team[ev.slot] then
         vm.team[ev.slot].bound = 0
         refreshCard(ev.slot)
@@ -580,6 +589,15 @@ function Present.enemyAction(ev, seq)
         slot.hp:Set(e.hp, e.maxHp, true)
         enemyCallout(ev.enemy, "+" .. fmtInt(ev.amount or 0), { size = 18, r = 0.4, g = 1, b = 0.4 })
       end
+      if ev.team then
+        vm.team, vm.status = BU.deepCopy(ev.team), BU.deepCopy(ev.teamStatus)
+        vm.hp, vm.maxHp, vm.rcv = ev.hp, ev.maxHp, ev.rcv
+        for idx = 1, 5 do
+          refreshCard(idx)
+          if ev.action == "skillDelay" and vm.team[idx] then BU.delayCue(idx) end
+        end
+        refreshTeamHp(false)
+      end
       local st = ev.status
       if st then
         e.status = e.status or {}
@@ -589,6 +607,8 @@ function Present.enemyAction(ev, seq)
         if st.comboShield then e.status.comboShield = st.comboShield end
         if st.poison then vm.status.poison = st.poison end
         if st.haste then vm.status.haste = st.haste end
+        if st.atkDown then vm.status.atkDown = st.atkDown end
+        if st.rcvDown then vm.status.rcvDown = st.rcvDown end
         if st.phased then
           e.status.phased = st.phased
           BU.phaseBurst(ev.enemy)

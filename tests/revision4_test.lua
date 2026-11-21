@@ -38,6 +38,9 @@ local function winFloor(db)
       end
     end
   end
+  for _, m in ipairs(run.team) do
+    if m.attributeChange then m.attr, m.attributeChange = m.attributeChange.original, nil end
+  end
   run.board = Board.fromRows(TUTORIAL_BOARD)
   return Game.submitMove(db, TUTORIAL_PATH)
 end

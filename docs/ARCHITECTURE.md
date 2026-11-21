@@ -353,3 +353,16 @@ a save-version change. Content's optional `heroicPreemptive` replaces `preemptiv
 Expiry events use each status key. The committed event log drives plates, chips, HP and cues; skip/reload
 rebuilds them from the committed state. Defeat recap tracks damageVoid (2 blocked moves), damageAbsorb
 and resolve separately after combo shields and before attribute absorb. No new WoW API is used.
+
+## Team-side enemy effects (#13-16)
+
+Optional run.status.atkDown/rcvDown = {reduce, turns}; leaderSwap = {slot, turns} records the slot
+holding the original leader while run.team is physically swapped. Optional member.attributeChange =
+{original, turns} stores restoration data; member.attr is the effective main attribute. Run.validate
+repairs malformed optional records without a save-version change. Delayed cd can exceed cdMax.
+Combat.skillDelay/swapLeader/teamDebuff/attributeChange centralize application for future resistance.
+Enemy intents store unique target slots using the saved RNG. No resist mechanic is implemented.
+Team-changing enemyAction and swap-expiry statusTick events carry team/teamStatus/maxHp/rcv/hp
+snapshots for presentation. Presentation copies them and rebuilds cards; final sync handles skip/reload.
+Game.trackStats remaps per-slot damage on swap events in event order to preserve recap identity.
+Heroic-only heroicTeamAction supplements an enemy's normal/heroic preemptive without replacing it.

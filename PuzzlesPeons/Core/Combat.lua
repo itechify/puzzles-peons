@@ -122,7 +122,7 @@ function Combat.planAttacks(run, summary)
     if m and (m.bound or 0) <= 0 then
       local leaderAtk, condAtk, fired = Skills.leaderAtk(def, m, summary)
       local buff = Skills.buffMult(run, m)
-      local mult = comboMult * leaderAtk * buff
+      local mult = comboMult * leaderAtk * buff * (1 - ((run.status or {}).atkDown and run.status.atkDown.reduce or 0))
       -- What multiplied this attack, for the UI ("x1.75 combo, Leader x2"). leader = all leader/helper
       -- multipliers together (after Skills.LEADER_ATK_CAP).
       local breakdown = { combo = comboMult, leader = leaderAtk, cond = condAtk, buff = buff, fired = fired }
@@ -156,7 +156,7 @@ function Combat.planHeal(run, summary)
   local f = 0
   for _, n in ipairs(list) do f = f + Combat.orbFactor(n) end
   local amount = floor(run.rcv * f * Combat.comboMult(summary.total) * ns.Skills.healMult(ns.Skills.leaderDefs(run))
-    * Combat.healOrbMult(run))
+    * Combat.healOrbMult(run) * (1 - ((run.status or {}).rcvDown and run.status.rcvDown.reduce or 0)))
   return amount, (summary.orbs.heal or 0) >= 4
 end
 
@@ -352,6 +352,37 @@ end
 
 ------------------------------------------------------------------------ statuses
 
+-- Team-side enemy mechanics share one application point per rule (future resistance hooks).
+function Combat.skillDelay(run, slots, amount)
+  for _, slot in ipairs(slots) do
+    local m = run.team[slot]
+    if m and m.active then m.cd = (m.cd or 0) + amount end
+  end
+end
+
+function Combat.swapLeader(run, slot)
+  run.team[1], run.team[slot] = run.team[slot], run.team[1]
+  run.maxHp, run.rcv = ns.Run.teamTotals(run.team)
+  run.hp = math.min(run.hp, run.maxHp)
+end
+
+function Combat.teamDebuff(run, key, reduce, turns)
+  run.status[key] = { reduce = reduce, turns = turns }
+end
+
+function Combat.attributeChange(run, slots, attr, turns)
+  for _, slot in ipairs(slots) do
+    local m = run.team[slot]
+    m.attributeChange = { original = m.attributeChange and m.attributeChange.original or m.attr, turns = turns }
+    m.attr = attr
+  end
+end
+
+local function teamSnapshot(run, ev)
+  ev.team, ev.teamStatus = ns.Util.deepCopy(run.team), ns.Util.deepCopy(run.status)
+  ev.maxHp, ev.rcv, ev.hp = run.maxHp, run.rcv, run.hp
+end
+
 local function tickTurns(holder, field, what, events, extra)
   local s = holder[field]
   if s then
@@ -381,6 +412,8 @@ function Combat.tickStatuses(run, events)
   tickTurns(st, "haste", "haste", events)
   tickTurns(st, "moveBonus", "moveBonus", events)
   tickTurns(st, "veil", "veil", events)
+  tickTurns(st, "atkDown", "atkDown", events)
+  tickTurns(st, "rcvDown", "rcvDown", events)
   if st.buffs then
     local keep = {}
     for _, b in ipairs(st.buffs) do
@@ -390,6 +423,17 @@ function Combat.tickStatuses(run, events)
     end
     st.buffs = keep
   end
+  if st.leaderSwap then
+    st.leaderSwap.turns = st.leaderSwap.turns - 1
+    if st.leaderSwap.turns <= 0 then
+      local slot = st.leaderSwap.slot
+      Combat.swapLeader(run, slot)
+      st.leaderSwap = nil
+      local ev = { type = "statusTick", what = "leaderSwap", expired = true, swapSlot = slot }
+      teamSnapshot(run, ev)
+      events[#events + 1] = ev
+    end
+  end
   local cds = {}
   for slot, m in ipairs(run.team) do
     if (m.bound or 0) > 0 then
@@ -397,6 +441,13 @@ function Combat.tickStatuses(run, events)
       if m.bound <= 0 then
         m.bound = 0
         events[#events + 1] = { type = "statusTick", what = "bind", slot = slot, expired = true }
+      end
+    end
+    if m.attributeChange then
+      m.attributeChange.turns = m.attributeChange.turns - 1
+      if m.attributeChange.turns <= 0 then
+        m.attr, m.attributeChange = m.attributeChange.original, nil
+        events[#events + 1] = { type = "statusTick", what = "attributeChange", slot = slot, attr = m.attr, expired = true }
       end
     end
     if (m.cd or 0) > 0 then m.cd = m.cd - 1 end
@@ -432,7 +483,22 @@ function Combat.makeIntent(run, e, rng)
     override = e.override and true or nil }
   local atk = e.atk * ((e.status and e.status.enraged) and Combat.ENRAGE_MULT or 1)
   local a = spec.action
-  if a == "attack" then
+  if a == "skillDelay" or a == "attributeChange" or a == "leaderSwap" then
+    local slots = {}
+    for slot, m in ipairs(run.team) do
+      if a ~= "leaderSwap" or (slot > 1 and not m.helper) then slots[#slots + 1] = slot end
+    end
+    intent.slots = {}
+    local n = a == "leaderSwap" and 1 or (spec.n or #slots)
+    for _ = 1, math.min(n, #slots) do
+      local k = spec.n or a == "leaderSwap"
+      k = k and rng:int(1, #slots) or 1
+      intent.slots[#intent.slots + 1] = table.remove(slots, k)
+    end
+    intent.amount, intent.attr, intent.turns = spec.amount, spec.attr, spec.turns
+  elseif a == "atkDown" or a == "rcvDown" then
+    intent.reduce, intent.turns = spec.reduce, spec.turns
+  elseif a == "attack" then
     intent.amount = floor(atk * (spec.mult or 1) + 0.5)
     intent.hits = spec.hits or 1
   elseif a == "poison" then
@@ -576,7 +642,27 @@ function Combat.enemyAct(run, i, rng, events, preemptive)
   local ev = { type = "enemyAction", enemy = i, action = it.action, key = it.key, text = it.text,
     preemptive = preemptive or nil, hpBefore = run.hp }
   local a = it.action
-  if a == "attack" then
+  if a == "skillDelay" then
+    Combat.skillDelay(run, it.slots or {}, it.amount)
+    teamSnapshot(run, ev)
+  elseif a == "leaderSwap" then
+    local slot = it.slots and it.slots[1]
+    -- Recasts refresh the current swap; never nest swaps or move the helper.
+    if run.status.leaderSwap then
+      run.status.leaderSwap.turns = math.max(run.status.leaderSwap.turns, it.turns)
+    elseif slot and slot > 1 and run.team[slot] and not run.team[slot].helper then
+      Combat.swapLeader(run, slot)
+      run.status.leaderSwap = { slot = slot, turns = it.turns }
+      ev.swapSlot = slot
+    end
+    teamSnapshot(run, ev)
+  elseif a == "atkDown" or a == "rcvDown" then
+    Combat.teamDebuff(run, a, it.reduce, it.turns)
+    ev.status = { [a] = ns.Util.deepCopy(run.status[a]) }
+  elseif a == "attributeChange" then
+    Combat.attributeChange(run, it.slots or {}, it.attr, it.turns)
+    teamSnapshot(run, ev)
+  elseif a == "attack" then
     local keep = damageKeep(run)
     ev.hits = {}
     for _ = 1, it.hits or 1 do
