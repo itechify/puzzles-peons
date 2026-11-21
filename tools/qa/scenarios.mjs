@@ -28,6 +28,8 @@ const REQUIRED = [
   // Blackfathom Deeps and Gnomeregan: Kelris's Sleep binds two members; a threshold that swaps the pattern
   // (Aku'mai's two-row flood, Thermaplugg's bomb frenzy).
   'enemyAction:bindMany', 'enemyStatus:phase',
+  'enemyAction:skillDelay', 'enemyAction:leaderSwap', 'enemyAction:atkDown', 'enemyAction:rcvDown', 'enemyAction:attributeChange',
+  'statusTick:leaderSwap', 'statusTick:atkDown', 'statusTick:rcvDown', 'statusTick:attributeChange',
 ];
 
 // Orthogonal paths: each must reach the core exactly as dragged.
@@ -778,6 +780,41 @@ for (const [name, action, flag] of [['damageVoid', 'damage_void', 'voided'], ['d
     qa.drag(qa.plan({ weak: true })); qa.settle();
     qa.check(qa.lua1(`return PuzzlesPeonsDB.run.enemies[1].status.${name} == nil`), `${name} expired`);
     qa.check(qa.lua1(`return not PP_NS.Screens.battle._state().slots[1].rulePlates.${name}:IsShown()`), `${name} expired plate hidden`);
+  });
+}
+
+// Team effects: forced intents are the only state setup after starting the battle.
+for (const [name, action] of [['skillDelay', 'skill_drain'], ['leaderSwap', 'scramble_leader'], ['atkDown', 'weaken_team'], ['rcvDown', 'wither_team'], ['attributeChange', 'shadow_team']]) {
+  scenario(name, 'forced team effect, presentation, reload and expiry', (ctx) => {
+    const qa = ctx.make({ seed: 1501 });
+    qa.chooseStarter('kobold');
+    setupTeam(qa, ['kobold_geomancer', 'kobold_miner', 'orc_peon', 'murloc_tidehunter', 'hogger'], 15);
+    qa.startDungeon('elwynn'); qa.settle();
+    const original = teamShape(qa);
+    qa.lua1(`local r = PuzzlesPeonsDB.run; local e = r.enemies[1]
+      r.enemies = {e}; e.hp, e.maxHp, e.atk, e.endure = 999999, 999999, 0, nil
+      PP_PROBE.forceIntent(1, "${action}", 1); PP_NS.Screens.battle._sync(false); return 1`);
+    qa.drag(qa.plan({ weak: true })); qa.settle();
+    qa.check((qa.coverage().pres[`enemyAction:${name}`] || 0) > 0, `${name} presented`);
+    qa.check(qa.lua1(`local S = PP_NS.Screens.battle._state(); local r = PuzzlesPeonsDB.run
+      return S.vm.team[1].attr == r.team[1].attr and S.vm.team[1].cd == r.team[1].cd and S.vm.team[1].uid == r.team[1].uid`), '${name} view matches commit');
+    if (name === 'atkDown' || name === 'rcvDown') qa.check(qa.exact(`${name === 'atkDown' ? 'ATK' : 'RCV'} -25% 2`).length === 1, 'debuff chip shows percentage and turns');
+    if (name === 'leaderSwap') qa.check(qa.exact('Lead 2').length === 1 && teamShape(qa) !== original, `swapped leader and timer visible: ${qa.lua1('return PP_NS.Screens.battle._state().cards[1].lead:GetText()')} ${original} -> ${teamShape(qa)}`);
+    if (name === 'attributeChange') qa.check(qa.lua1('return PuzzlesPeonsDB.run.team[1].attr') === 'shadow', 'changed main attribute');
+    const shape = teamShape(qa);
+    qa.reload(cov); qa.open(); qa.settle();
+    qa.check(teamShape(qa) === shape, 'reload preserves member order');
+    qa.lua1('PuzzlesPeonsDB.run.enemies[1].cd = 99; PP_NS.Screens.battle._sync(false); return 1');
+    for (let turn = 0; turn < 2; turn++) { qa.drag(qa.plan({ weak: true })); qa.settle(); }
+    if (name === 'leaderSwap') qa.check(teamShape(qa) === original, 'original leader restored');
+    if (name === 'atkDown' || name === 'rcvDown' || name === 'leaderSwap') qa.check(qa.lua1(`return PuzzlesPeonsDB.run.status.${name} == nil`), '${name} expired');
+    if (name === 'attributeChange') qa.check(qa.lua1('return PuzzlesPeonsDB.run.team[1].attributeChange == nil'), 'attribute expired');
+    qa.checkIdle('team effect expiry');
+    qa.lua1(`PP_PROBE.forceIntent(1, "${action}", 1); PP_NS.Screens.battle._sync(false); return 1`);
+    qa.drag(qa.plan({ weak: true }));
+    qa.clickRegion('PP_NS.Screens.battle._state().skip', 'skip team effect'); qa.settle();
+    qa.check(qa.lua1(`local S = PP_NS.Screens.battle._state(); local r = PuzzlesPeonsDB.run
+      return S.vm.team[1].uid == r.team[1].uid and S.vm.team[1].cd == r.team[1].cd and S.vm.team[1].attr == r.team[1].attr`), 'skip ends on committed team');
   });
 }
 

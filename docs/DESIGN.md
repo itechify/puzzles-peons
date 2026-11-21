@@ -403,3 +403,54 @@ Winning move counts remain in the existing session band. No base HP, ATK or norm
 | kobold*+helper westfall heroic L14 | 100 | 100 | 12.6 | 13.5 |
 | peon+helper westfall heroic L14 | 50 | 43 | 14.2 | 15.0 |
 | peon*+helper westfall heroic L14 | 97 | 97 | 11.7 | 13.2 |
+
+## Enemy actions on the team (#13-16)
+
+Skill Drain delays every active by 2 moves, including ready and bound members. Cooldowns can exceed
+cdMax. The skillDelay action also accepts n to select distinct random members with the saved run RNG;
+targets are fixed in the intent. Cooldowns still charge once per move. No resistance rolls yet.
+
+Scramble swaps the leader with a random non-helper member for 2 moves. All member state travels with
+the card, and the replacement's leader skill applies. The helper stays put. As with an ordinary bound
+leader, binding the replacement blocks its attacks and active, but keeps its leader skill. Team max HP
+and RCV are recalculated on swap and restoration; current HP is capped, never healed by the change.
+Recasts extend the current swap instead of nesting. A one-member team or leader plus helper cannot swap.
+
+Weaken lowers match ATK by 25% for 2 moves. Wither lowers Heal-orb recovery by 25% for 2 moves.
+Both multiply with existing buffs, leader effects and Veil; fixed active/supply effects keep their stated
+amounts. A recast replaces that debuff's strength and duration. The HP bar shows percentage and moves.
+
+Shadow Shift changes every member's main attribute to Shadow for 1 move. Sub attributes stay unchanged.
+Match damage (including the same-attribute sub factor), attribute-filtered attack bonuses, held-orb
+highlights and card borders use the changed attribute. Recasts retain the original attribute for expiry.
+Starting HP/RCV snapshots stay unchanged by attribute shifts.
+
+All timers tick after the team's attacks and healing, before enemies act, including floor-clearing moves.
+The optional statuses persist across floors and reload; swaps restore exactly once on expiry. Damage
+recap totals follow the member across swaps. The new Heroic-only preemptives supplement existing ones:
+Rhahk'Zor uses Skill Drain, Gilnid uses Scramble, VanCleef uses Weaken, Rethilgore uses Wither and
+Baron Silverlaine uses Shadow Shift. Normal content and RNG draws are unchanged.
+
+### Team-effect pacing sample
+
+30 runs per row, 160 candidate paths, identical seeds. The full Heroic sweep was repeated; after the
+first sample put evolved Shadowfang L20 at 58%, Shadow Shift was shortened to one move and all
+12 Shadowfang rows were rerun. At the recommended preparation levels, evolved leaders with helpers
+win 74% in Deadmines L16 and 70% in Shadowfang L20, inside the 60-80% target. Shadowfang L22 wins
+73%. No base enemy HP/ATK or normal content changed. Individual squads still vary, especially teams
+without an evolved leader. Upper-level Deadmines L18 remains easier (84% evolved, previously 95%).
+
+| Heroic team (helper included) | Win % before | Win % final | Winning moves before | Winning moves final |
+|---|---:|---:|---:|---:|
+| Evolved Murloc, Deadmines L16 | 87 | 63 | 14.5 | 16.5 |
+| Evolved Kobold, Deadmines L16 | 100 | 100 | 13.5 | 15.4 |
+| Evolved Peon, Deadmines L16 | 90 | 60 | 13.6 | 14.0 |
+| Evolved Murloc, Shadowfang L20 | 77 | 77 | 15.8 | 15.8 |
+| Evolved Kobold, Shadowfang L20 | 53 | 53 | 17.1 | 17.0 |
+| Evolved Peon, Shadowfang L20 | 67 | 80 | 13.7 | 13.7 |
+| Evolved Murloc, Shadowfang L22 | 80 | 87 | 16.2 | 16.3 |
+| Evolved Kobold, Shadowfang L22 | 50 | 50 | 16.5 | 16.5 |
+| Evolved Peon, Shadowfang L22 | 73 | 83 | 13.0 | 13.6 |
+
+The full normal-mode sweep (102 rows, 30 runs per row, 160 candidate paths) is byte-identical to the
+base commit. The new team effects therefore leave the normal-mode balance guard unchanged.

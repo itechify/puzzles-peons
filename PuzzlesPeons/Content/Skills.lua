@@ -285,6 +285,12 @@ ns.Leaders = {
 --                                after `fuse` moves explodes for ATK x mult (or a flat `dmg`) and turns Blight
 -- bind{turns, n}: `n` (default 1) members at once (Blackfathom, Kelris's Sleep).
 ns.EnemyActions = {
+  skill_drain = { action = "skillDelay", name = "Skill Drain", amount = 2, icon = I .. "Spell_Nature_Sleep" },
+  scramble_leader = { action = "leaderSwap", name = "Scramble", turns = 2, icon = I .. "Spell_Nature_Sleep" },
+  weaken_team = { action = "atkDown", name = "Weaken", reduce = 0.25, turns = 2, icon = I .. "Spell_Shadow_ShadowBolt" },
+  wither_team = { action = "rcvDown", name = "Wither", reduce = 0.25, turns = 2, icon = I .. "Spell_Shadow_ShadowMend" },
+  shadow_team = { action = "attributeChange", name = "Shadow Shift", attr = "shadow", turns = 1, icon = I .. "Spell_Shadow_ShadowBolt" },
+
   damage_void = { action = "damageVoid", name = "Damage Void", threshold = 3000, turns = 2, icon = I .. "Ability_Warrior_ShieldWall" },
   damage_absorb = { action = "damageAbsorb", name = "Damage Absorb", threshold = 3000, turns = 2, icon = I .. "Spell_Holy_PowerWordShield" },
   last_stand = { action = "resolve", name = "Last Stand", threshold = 0.5, turns = 3, icon = I .. "Ability_Warrior_ShieldWall" },

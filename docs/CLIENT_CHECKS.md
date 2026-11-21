@@ -117,3 +117,14 @@ animations exist), sounds (only with `sound`), font metrics, and memory. Items b
   presentation restores committed HP and statuses. Check defeat advice names the correct rule.
 - Emulator evidence: `shots_enemy_rules.mjs` captures each forced intent, plate and hit cue through real
   clicks and drags. These checks use existing frame/font/model APIs; no new API needs an audit entry.
+
+## Team enemy effects (#13-16)
+
+- Heroic Rhahk'Zor: Skill Drain raises cooldown badges, including READY and bound cards. Check the badge pop.
+- Heroic Gilnid: Scramble moves portraits and leader skill for two moves; helper stays. Bind the replacement,
+  reload during playback, clear a floor, then confirm exactly one restoration and correct HP/RCV totals.
+- Heroic VanCleef and Rethilgore: check ATK/RCV penalty chips, percentage and countdown beside HP.
+- Heroic Silverlaine: Shadow Shift changes main borders and held-Shadow highlights, preserves sub markers,
+  then restores colours after one move, including across reload/floor changes.
+- Skip each action's presentation and compare the final cards, chips and cooldowns with uninterrupted play.
+  Defeat after a swap should name the correct damage MVP. No new WoW APIs were introduced.
