@@ -128,3 +128,12 @@ animations exist), sounds (only with `sound`), font metrics, and memory. Items b
   then restores colours after one move, including across reload/floor changes.
 - Skip each action's presentation and compare the final cards, chips and cooldowns with uninterrupted play.
   Defeat after a swap should name the correct damage MVP. No new WoW APIs were introduced.
+
+## Contract leaders (#30-31)
+
+- Inspect all eight new contract recruits on Team: generated leader text, distinct icons and model identity.
+- Make a row, connected match, cross and L; check the Leader multiplier against the attack that lands.
+- Check both HP leaders just above, exactly at and just below half HP, including a multi-hit enemy action.
+- Match three combos with Prowler and observe FOLLOW-UP after member hits; skip/reload must preserve HP.
+- Match without Heal with Murloc Minor Oracle; confirm flat healing before enemy actions and no poison cure.
+- No new WoW API was introduced. Emulator images use model placeholders and cannot verify client meshes.

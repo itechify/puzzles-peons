@@ -182,6 +182,22 @@ local function leaderEffectText(e)
     for _, t in ipairs(e.attrs or {}) do names[#names + 1] = orbName(t) end
     return head .. fmtMult(e.atk) .. " when " .. joinAnd(names) ..
       (#names == 2 and " are both matched" or " are all matched")
+  elseif k == "rows" or k == "connected" or k == "shape" or k == "hpAbove" or k == "hpBelow" then
+    local condition
+    if k == "rows" then condition = fmtInt(e.n) .. "+ full " .. orbName(e.attr) .. " rows"
+    elseif k == "connected" then condition = fmtInt(e.n) .. "+ connected " .. orbName(e.attr) .. " orbs"
+    elseif k == "shape" then condition = "a " .. orbName(e.attr) .. " " .. e.shape
+    else condition = "HP " .. (k == "hpAbove" and "above " or "below ") .. pct(e.pct) end
+    if e.reduce then
+      return "Take " .. pct(e.reduce) .. " less damage with " .. condition ..
+        (e.base and ("; otherwise " .. pct(e.base) .. " less") or "")
+    end
+    local subject = condWho(e)
+    if subject == "" then subject = "Team " end
+    return subject .. "ATK " .. fmtMult(e.base or 1) .. ", " .. fmtMult(e.atk) .. " with " .. condition
+  elseif k == "followUp" then
+    return "Deal " .. fmtInt(e.amount) .. (e.attr and (" " .. orbName(e.attr)) or " fixed") .. " damage after " .. fmtInt(e.n) .. "+ combos"
+  elseif k == "autoHeal" then return "Heal " .. fmtInt(e.amount) .. " HP after a turn with a match"
   elseif k == "moveTime" then return "+" .. seconds(e.seconds) .. " move time"
   elseif k == "damageReduction" then return "Take " .. pct(e.pct) .. " less damage"
   elseif k == "healMult" then return "Heal " .. fmtMult(e.mult)

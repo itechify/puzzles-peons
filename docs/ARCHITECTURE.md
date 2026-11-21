@@ -366,3 +366,16 @@ Team-changing enemyAction and swap-expiry statusTick events carry team/teamStatu
 snapshots for presentation. Presentation copies them and rebuilds cards; final sync handles skip/reload.
 Game.trackStats remaps per-slot damage on swap events in event order to preserve recap identity.
 Heroic-only heroicTeamAction supplements an enemy's normal/heroic preemptive without replacing it.
+
+## Contract leader evaluation (#30-31)
+
+Board combos add optional `fullRows` alongside `fullRow`; Combat.summarize adds `rows` and
+`shapes` maps. Skills.condValue evaluates rows, connected, shape and strict hpAbove/hpBelow.
+Combat.planAttacks evaluates against a private summary with hpFraction from the current run,
+leaving caller data untouched. Leader ATK breakdown/fired flags use the same condition result.
+HP reduction evaluates at incoming attack start, with a single keep factor for multi-hit actions.
+Follow-up plans are appended after member plans and carry `followUp=true`; their fixed hits
+pass through Combat.finishHit and emit standard attack/enemyDefeated events. The presenter
+adds a FOLLOW-UP tag. Combat.planHeal includes flat auto-heal, shared by simulator and commit.
+No new saved state, migrations or WoW APIs. `contractOnly` is content metadata; contract
+eligibility already includes every non-retired, non-evolved recruit.

@@ -250,9 +250,10 @@ T.test("every creature has a source: starters, evolutions, or the recruit of a r
   end
   for _, key in ipairs(sortedKeys(ns.Creatures)) do
     local c = ns.Creatures[key]
-    if not starter[key] and not c.evolvedFrom and not c.retired then
+    if not starter[key] and not c.evolvedFrom and not c.retired and not c.contractOnly then
       T.ok(dropped[key], key .. " is not the recruit of any enemy reachable in a dungeon")
     end
+    if c.contractOnly then T.ok(ns.Progression.contractable(key), key .. " is contractable") end
     if c.retired then T.ok(not dropped[key], key .. " is retired but still drops") end
   end
   T.eq(dropped.fire_elemental, "westfall")

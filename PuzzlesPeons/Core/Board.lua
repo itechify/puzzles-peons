@@ -377,7 +377,7 @@ function Board.findCombos(b, unmatchable)
     local combo = comboOf[run[1]]
     combo.lines = combo.lines + 1
     hRuns[combo][#hRuns[combo] + 1] = run
-    if #run == cols then combo.fullRow = true end
+    if #run == cols then combo.fullRow = true; combo.fullRows = (combo.fullRows or 0) + 1 end
   end
   for _, run in ipairs(verticalRuns) do
     local combo = comboOf[run[1]]

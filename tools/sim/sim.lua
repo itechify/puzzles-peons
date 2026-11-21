@@ -126,15 +126,15 @@ local function scoreCombos(run, combos)
     local e = run.enemies[i]
     if remaining[i] <= 0 then return end
     local st = e.status or {}
-    if st.comboShield and summary.total < st.comboShield.combos then return end
+    if not a.followUp and st.comboShield and summary.total < st.comboShield.combos then return end
     local am = ns.Orbs.mult(a.attr, e.attr)
     if st.absorb and st.absorb.attr == a.attr then
       dealt = dealt - a.raw * am
       return
     end
-    local d = a.raw * am
-    if st.shield then d = d * (1 - st.shield.reduce) end
-    d = math.max(1, d - (e.def or 0))
+    local d = a.raw * (a.followUp and 1 or am)
+    if not a.followUp and st.shield then d = d * (1 - st.shield.reduce) end
+    d = math.max(1, d - (a.followUp and 0 or (e.def or 0)))
     if st.damageVoid or st.damageAbsorb or st.resolve then
       local proxy = { hp = remaining[i], maxHp = e.maxHp, status = st }
       local t = Combat.finishHit({ enemies = { proxy }, turn = run.turn }, 1, math.floor(d), nil, a)
@@ -432,6 +432,18 @@ else
   end
 end
 
+-- Extra configurations are opt-in so the normal balance table stays identical.
+if FILTER and FILTER:find("leaders", 1, true) then
+  for _, key in ipairs({ "murloc_warrior", "red_whelp", "gnoll_shaman", "defias_conjurer",
+    "footman", "shadowfang_ragetooth", "prowler", "murloc_minor_oracle" }) do
+    CONFIGS[#CONFIGS + 1] = { name = "leaders " .. key, starter = "peon", dungeon = "westfall",
+      level = (key == "footman" or key == "murloc_minor_oracle") and 12 or 14, heroic = true,
+      roster = key == "murloc_warrior" and
+        { key, "murloc_oracle", "murloc_tidehunter", "murloc_forager", "water_elemental" } or
+        { key, "human_peasant", "gnome_tinker", "forsaken_gravedigger", "kobold_miner" } }
+  end
+end
+
 -- The p-th percentile (0..1) of a list of numbers (nearest rank). nil when empty.
 local function percentile(list, p)
   if #list == 0 then return nil end
@@ -444,7 +456,8 @@ end
 local pooled = {} -- [dungeon] = turns of every win (medals mode)
 
 print(string.format("runs=%d samples=%d", RUNS, SAMPLES))
-print(pad("config", 31) .. pad("win%", 7) .. pad("turns", 7) .. pad("p25", 6) .. pad("p50", 6) .. pad("floor", 7)
+local configWidth = FILTER and FILTER:find("leaders", 1, true) and 58 or 31
+print(pad("config", configWidth) .. pad("win%", 7) .. pad("turns", 7) .. pad("p25", 6) .. pad("p50", 6) .. pad("floor", 7)
   .. pad("mini", 7) .. pad("boss", 7) .. pad("hpLeft", 8) .. pad("diedOn", 10))
 for _, cfg in ipairs(CONFIGS) do
   local label = (cfg.name or cfg.starter) .. (cfg.evolve and "*" or "") .. (cfg.helper and "+helper" or "") .. " "
@@ -505,7 +518,7 @@ for _, cfg in ipairs(CONFIGS) do
     end
     local diedTxt = {}
     for f = 1, nFloors do if died[f] then diedTxt[#diedTxt + 1] = "F" .. f .. ":" .. died[f] end end
-    print(pad(label, 31) .. pad(string.format("%d", math.floor(wins / RUNS * 100 + 0.5)), 7)
+    print(pad(label, configWidth) .. pad(string.format("%d", math.floor(wins / RUNS * 100 + 0.5)), 7)
       .. pad(wins > 0 and f1(turnSum / wins) or "-", 7)
       .. pad(wins > 0 and string.format("%d", percentile(winTurns, 0.25)) or "-", 6)
       .. pad(wins > 0 and string.format("%d", percentile(winTurns, 0.5)) or "-", 6)
