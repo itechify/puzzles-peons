@@ -19,6 +19,7 @@ local enemyDef = BU.enemyDef
 local creatureDef = BU.creatureDef
 local creatureSound = BU.creatureSound
 local floatText = BU.floatText
+local hpText = BU.hpText
 local enemyCallout = BU.enemyCallout
 local burst = BU.burst
 local projectile = BU.projectile
@@ -36,6 +37,9 @@ local refreshTeamHp = BU.refreshTeamHp
 ------------------------------------------------------------------------ presentation
 
 local Present = {}
+local CW = BU.CW
+local HP_Y = BU.HP_Y
+local HEAL_SIZE = 18   -- the heal number over the HP bar (the combo preview and the heal share one label)
 
 local ATTACK_STAGGER = 0.06                         -- between team attacks (projectiles overlap)
 local function flightTime(k) return 0.2 * k end     -- projectile flight
@@ -52,8 +56,10 @@ local function afterAttacks(k) return 0.2 * k + 0.08 * k end  -- last flight + a
 --   leaderCond       = on a turn where a board-conditional leader/helper skill fired, the largest
 --                      leader multiplier of the attacks it boosted (attack.breakdown.leader, which
 --                      includes the always-on part, so it matches the skill's own text), else 1
+--   hitSum[enemy .. kind] = the running total of the hits shown on that enemy so far (landHit)
 local function buildPlan(events)
-  local plan = { inc = {}, total = {}, comboMult = 1, healInc = {}, defeat = {}, attached = {}, leaderCond = 1 }
+  local plan = { inc = {}, total = {}, comboMult = 1, healInc = {}, defeat = {}, attached = {}, leaderCond = 1,
+    hitSum = {} }
   local combos = {}
   plan.combos = combos   -- every combo of the move (read by Battle/Shadow.lua passCue)
   local Combat = ns.Combat
@@ -148,10 +154,10 @@ local function onCombo(combo, n)
   end
   local h = plan.healInc[combo]
   if h then
+    -- The heal so far, over the HP bar; the heal event later turns the same number into the real amount.
     S.healPreview = (S.healPreview or 0) + h
-    local x, y = hpCenter()
-    floatText("+" .. fmtInt(S.healPreview / plan.comboMult), x + 120, y - 6,
-      { size = 13, r = 1, g = 0.6, b = 0.8, rise = 8, hold = 0.25 })
+    hpText("+" .. fmtInt(S.healPreview / plan.comboMult), { size = HEAL_SIZE, r = 1, g = 0.6, b = 0.8, hold = 0.35,
+      merge = "heal" }, CW / 2 + 90)
   end
 end
 
@@ -211,6 +217,8 @@ function Present.comboTotal(ev, seq)
     paintComboCount()
     if instant or (ev.combos or 0) <= 0 then return end
     BU.passCue()   -- attacks are about to fly past any enemy that is out of reach
+    -- The total replaces the per-combo labels still fading on the board (they never sit under it).
+    S.view:ClearLabels()
     banner(fmtInt(ev.combos) .. (ev.combos == 1 and " Combo" or " Combos"), comboSubline(ev, S.plan), 1, 0.85, 0.3, 0.3 + 0.6 * k, "board")
     for slotIdx, total in pairs(S.plan and S.plan.total or {}) do
       local c = S.cards[slotIdx]
@@ -223,25 +231,47 @@ function Present.comboTotal(ev, seq)
   end, (ev.combos or 0) > 0 and 0.1 * k or 0)
 end
 
--- Text and style for a hit number. Overkill ("540 (+120)") needs the core's per-target overkill
--- (t.overkill, or t.raw = the hit before the HP clamp); without it only the applied damage shows.
-local function hitText(t, attr)
-  local r, g, b = orbGlow(attr)
-  if t.absorbed then
-    -- Tag above the number (not beside it): it stays inside the enemy's own column.
-    return "+" .. fmtInt(t.amount), { size = 20, r = 0.4, g = 1, b = 0.4, tag = "ABSORBED", tagSize = 14,
-      tagColor = { 0.55, 1, 0.45 }, tagSide = "top" }
-  end
-  local str = fmtInt(t.amount)
+-- Overkill of one hit: the core's per-target overkill (t.overkill, or t.raw = the hit before the HP clamp).
+local function overkill(t)
   local over = t.overkill
   if over == nil and type(t.raw) == "number" and t.killed then over = t.raw - (t.amount or 0) end
-  if type(over) == "number" and over >= 1 then str = str .. " (+" .. fmtInt(over) .. ")" end
-  if t.mult == "strong" then
-    return str, { size = 24, r = 1, g = 0.85, b = 0.25, tag = "WEAK!", tagColor = { 1, 0.5, 0.2 } }
-  elseif t.mult == "weak" then
-    return str, { size = 16, r = 0.75, g = 0.75, b = 0.8, tag = "RESIST", tagColor = { 0.6, 0.6, 0.7 } }
+  return (type(over) == "number" and over >= 1) and over or 0
+end
+
+-- The running total on enemy t.enemy this turn, this hit included: damage and absorbed heals apart.
+local function hitSum(t)
+  local plan = S.plan
+  if not plan then return t.amount or 0, overkill(t) end
+  plan.hitSum = plan.hitSum or {}
+  local key = tostring(t.enemy) .. (t.absorbed and "a" or "d")
+  local sum = plan.hitSum[key] or { amount = 0, over = 0 }
+  plan.hitSum[key] = sum
+  sum.amount = sum.amount + (t.amount or 0)
+  sum.over = sum.over + overkill(t)
+  return sum.amount, sum.over
+end
+
+-- Text and style for an enemy's hit number: the running total of the turn's hits on it ("540 (+120)" with the
+-- overkill), tagged and coloured by the hit that just landed. One size for every hit, so the merged number
+-- always fits its row; WEAK! and RESIST stand out by tag and colour. The orb colour is lifted toward white so a
+-- dark attribute (Wood, Shadow) still reads over the stage.
+local HIT_SIZE = 21
+local function hitText(t, attr)
+  local amount, over = hitSum(t)
+  if t.absorbed then
+    return "+" .. fmtInt(amount), { size = HIT_SIZE, r = 0.4, g = 1, b = 0.4, tag = "ABSORBED", tagSize = 12,
+      tagColor = { 0.55, 1, 0.45 }, merge = "absorbed" }
   end
-  return str, { size = 20, r = r, g = g, b = b }
+  local str = fmtInt(amount)
+  if over >= 1 then str = str .. " (+" .. fmtInt(over) .. ")" end
+  if t.mult == "strong" then
+    return str, { size = HIT_SIZE, r = 1, g = 0.88, b = 0.3, tag = "WEAK!", tagColor = { 1, 0.55, 0.2 }, merge = "hit" }
+  elseif t.mult == "weak" then
+    return str, { size = HIT_SIZE, r = 0.82, g = 0.82, b = 0.88, tag = "RESIST", tagColor = { 0.72, 0.72, 0.82 },
+      merge = "hit" }
+  end
+  local r, g, b = orbGlow(attr)
+  return str, { size = HIT_SIZE, r = 0.45 + 0.55 * r, g = 0.45 + 0.55 * g, b = 0.45 + 0.55 * b, merge = "hit" }
 end
 
 -- An enemy's death: model, sounds, fade and the recruit note. Cosmetic past the vm update.
@@ -322,12 +352,13 @@ local function landHit(t, attr, slotIdx)
     -- One big BLOCKED per enemy per turn (a rule cue: shown even with damage numbers off).
   elseif showNumbers() then
     local str, style = hitText(t, attr)
-    -- One row per attacker slot (19 px steps), tag beside the number, in the enemy's hit lane: hit numbers
-    -- never overlap each other or an action callout (BU.enemyHitText). Slot 5's row is just under the name
-    -- row (Revision 6), slot 1's just over the HP bar.
+    -- The first hit's row comes from its attacker slot (19 px steps), tag beside the number, in the enemy's hit
+    -- lane; later hits turn that number into the running total, so hit numbers never overlap each other or an
+    -- action callout (BU.enemyHitText). Slot 5's row is just under the name row (Revision 6), slot 1's just
+    -- over the HP bar.
     local si = max(1, min(5, slotIdx or 3))
     style.tagSide = style.tagSide or "left"
-    style.rise = 14
+    style.rise = 10
     style.x = x + ((si % 2 == 0) and 10 or -10)
     BU.enemyHitText(t.enemy, str, style, STAGE_Y + 23 + (5 - si) * 19)
   end
@@ -380,12 +411,14 @@ function Present.heal(ev, seq)
     refreshTeamHp(true)
     refreshIntents()
     S.healPreview = 0
-    local x, y = hpCenter()
     if (ev.amount or 0) > 0 then
-      floatText("+" .. fmtInt(ev.amount), x, y - 4, BU.healStyle(S.vm.status))   -- tagged under the veil
-      burst(x, y, 0.4, 1, 0.5, 120, 0.4)
+      -- Over the HP bar (the combo preview's label turns into the real amount), tagged under the veil.
+      local style = BU.healStyle(S.vm.status)
+      style.size, style.merge = HEAL_SIZE, "heal"
+      hpText("+" .. fmtInt(ev.amount), style, CW / 2 + 90)
+      burst(CW / 2 + 90, HP_Y - 14, 0.4, 1, 0.5, 90, 0.4)
     end
-    if ev.cured then floatText("Cured", x + 90, y - 4, { size = 13, r = 0.7, g = 1, b = 0.7 }) end
+    if ev.cured then hpText("Cured", { size = 13, r = 0.7, g = 1, b = 0.7 }, CW / 2 - 90) end
     play("heal")
   end, 0.15 * k)
 end
@@ -413,8 +446,8 @@ function Present.statusTick(ev, seq)
     if ev.what == "poison" and ev.amount then
       vm.hp = ev.hp or vm.hp
       refreshTeamHp(true)
-      local x, y = hpCenter()
-      floatText("-" .. fmtInt(ev.amount), x, y - 4, { size = 16, r = 0.7, g = 0.4, b = 1, tag = "POISON", tagColor = { 0.6, 1, 0.4 } })
+      hpText("-" .. fmtInt(ev.amount), { size = 16, r = 0.75, g = 0.5, b = 1, tag = "POISON", tagColor = { 0.6, 1, 0.4 },
+        merge = "poison" }, CW / 2 - 90)
     end
     if ev.expired then
       local st = vm.status
@@ -505,13 +538,17 @@ function Present.enemyAction(ev, seq)
       S.tw:Add(0.22 * k, function(p)
         slot:SetPoint("TOP", S.stage, "TOPLEFT", slot.cx or ex, -14 * sin(p * pi))
       end, nil, nil, true)
-      -- Each hit lowers the team HP inside this step (state); the last re-asserts the committed HP.
+      -- Each hit lowers the team HP inside this step (state); the last re-asserts the committed HP. The number
+      -- over the HP bar counts this action's hits up (one label per action, never one per hit).
+      local hurt = 0
       for h, dmg in ipairs(hits) do
         local last = (h == #hits)
         S.tw:Add(0.01, function() end, function()
           shake(5, 0.25)
           local x, y = hpCenter()
-          floatText("-" .. fmtInt(dmg), x - 40 + h * 18, y - 6, { size = 20, r = 1, g = 0.3, b = 0.25 })
+          hurt = hurt + dmg
+          hpText("-" .. fmtInt(hurt), { size = 20, r = 1, g = 0.32, b = 0.26, merge = "hurt" .. tostring(ev.enemy) },
+            CW / 2 - 90)
           burst(x, y - 30, 1, 0.25, 0.15, 160, 0.3)
           teamHitSound()
           vm.hp = max(0, S.hp.value - dmg)
@@ -544,8 +581,7 @@ function Present.enemyAction(ev, seq)
         end
         if st.veil then
           vm.status.veil = st.veil
-          local hx, hy = hpCenter()
-          floatText("Veiled", hx, hy - 10, { size = 15, r = 0.80, g = 0.66, b = 1 })
+          hpText("Veiled", { size = 15, r = 0.80, g = 0.66, b = 1 })
         end
         -- status.binds (a bind of several members) lists every bound slot; status.bind is the first of them.
         local binds = type(st.binds) == "table" and st.binds or (st.bind and { st.bind }) or {}
@@ -553,8 +589,7 @@ function Present.enemyAction(ev, seq)
           if vm.team[bd.slot] then
             vm.team[bd.slot].bound = bd.turns
             refreshCard(bd.slot)
-            local cx, cy = cardCenter(bd.slot)
-            floatText("Bound!", cx, cy - 10, { size = 13, r = 1, g = 0.4, b = 0.4 })
+            BU.boundCue(bd.slot)   -- the card's own Bound ribbon pops (no extra label on the portrait)
           end
         end
         refreshEnemy(ev.enemy)
@@ -587,6 +622,7 @@ function Present.explode(ev, seq)
     play("teamHit")
     local hx, hy = hpCenter()
     local n = #(ev.cells or {})
+    local boom = 0
     for idx, i in ipairs(ev.cells or {}) do
       local bx, by = S.view:CellCenter(i)
       local x0, y0 = BU.BOARD_X + bx, BU.BOARD_Y + by
@@ -594,8 +630,10 @@ function Present.explode(ev, seq)
       local dmg = ev.hits and ev.hits[idx] or 0
       projectile(x0, y0, hx + (idx - (n + 1) / 2) * 30, hy, 1, 0.5, 0.15, blastT, 0.04 * (idx - 1), function()
         if dmg > 0 then
-          floatText("-" .. fmtInt(dmg), hx - 60 + idx * 26, hy - 6, { size = 20, r = 1, g = 0.45, b = 0.15,
-            tag = (idx == 1) and "BOOM" or nil, tagColor = { 1, 0.75, 0.3 }, tagSide = "left" })
+          -- One "BOOM -N" over the HP bar that counts the blasts up.
+          boom = boom + dmg
+          hpText("-" .. fmtInt(boom), { size = 20, r = 1, g = 0.45, b = 0.15, tag = "BOOM", tagColor = { 1, 0.75, 0.3 },
+            merge = "boom" }, CW / 2 + 90)
         end
         burst(hx, hy - 20, 1, 0.5, 0.15, 150, 0.3)
         vm.hp = max(0, S.hp.value - dmg)

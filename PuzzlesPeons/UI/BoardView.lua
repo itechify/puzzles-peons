@@ -28,6 +28,7 @@ local ADDON, ns = ...
 --   view:FinishAnimations()          -- snap to the final state and fire pending onDone callbacks
 --   view:ShowGuide(path [, text]) / view:HideGuide()   -- tutorial ghost path with a pointer
 --   view:CellCenter(i) -> x, y       -- board pixels from the top-left, y down
+--   view:ClearLabels()               -- the combo labels still showing go now (e.g. when the turn's total shows)
 --   view:GetTimerFrame()             -- re-anchor the timer bar (e.g. over the team HP bar)
 --
 -- Board mechanics (UI/BoardHazards.lua): the view keeps two maps beside its cells, filled by SetBoard
@@ -43,6 +44,9 @@ local ADDON, ns = ...
 -- db.settings.anim ("full" | "reduced" | "minimal"); the drag itself is never slowed.
 -- The move timer is a deadline (GetTime() + move time, set on the first swap), so frame hitches
 -- count in full. Sparkles and floating text are cosmetic: they never delay onDone or IsAnimating().
+-- Board labels ("3 Combo!", "Defused") each take a spot of their own on the board (self.labels): a new label
+-- moves off the ones still showing, and only when the board has no free spot does it take the place of the
+-- older labels there (they go at once). FinishAnimations and ClearLabels leave none behind.
 -- An error inside the per-frame tick is reported once through geterrorhandler(); the view then
 -- snaps to its model, fires pending onDone callbacks and goes idle instead of erroring every frame.
 
@@ -139,6 +143,7 @@ function BoardView.new(parent, opts)
   self.inputEnabled = true
   self.moveTime = 5
   self.pendingDone = {}
+  self.labels = {}  -- board labels showing: { f, w (tween), l, r, t, b } in board pixels
   self.flood = {}   -- cell -> turns (Rising Water)
   self.meta = {}    -- cell -> fuse (Volatile Bombs)
 
@@ -250,18 +255,28 @@ function View:_buildTimer()
   text:SetFont(FONT, 12, "OUTLINE")
   text:SetPoint("CENTER", t, "CENTER", 0, 0)
   text:SetTextColor(1, 1, 1)
-  t.fill, t.spark, t.text, t.bg = fill, spark, text, bg
+  -- Compact mode: the seconds sit on a small dark plate at the bar's right end, past the fill.
+  local plate = t:CreateTexture(nil, "BORDER")
+  plate:SetColorTexture(0.03, 0.02, 0.01, 0.97)
+  plate:Hide()
+  t.fill, t.spark, t.text, t.bg, t.plate = fill, spark, text, bg, plate
   self.timer = t
 end
 
--- Compact = a thin bar: the label shrinks to the seconds left at the bar's right end.
+-- Compact = a thin bar: the label shrinks to the seconds left, on a plate at the bar's right end (the fill
+-- stops short of it, so the number never sits on the bar's edge or the moving spark).
+local TIMER_PLATE_W = 34
 function View:SetTimerCompact(b)
   local t = self.timer
   self.timerCompact = b and true or false
   t.text:ClearAllPoints()
+  t.plate:ClearAllPoints()
+  t.plate:SetShown(self.timerCompact)
   if b then
-    t.text:SetFont(FONT, 11, "OUTLINE")
-    t.text:SetPoint("RIGHT", t, "RIGHT", -2, 0)
+    t.text:SetFont(FONT, 12, "OUTLINE")
+    t.plate:SetPoint("RIGHT", t, "RIGHT", 0, 0)
+    t.plate:SetSize(TIMER_PLATE_W, 14)
+    t.text:SetPoint("CENTER", t.plate, "CENTER", 0, 0)
     t.spark:SetSize(10, 14)
   else
     t.text:SetFont(FONT, 12, "OUTLINE")
@@ -626,6 +641,55 @@ function View:_releaseFx()
     end
     self.textActive = {}
   end
+  self.labels = {}
+end
+
+-- The board labels still showing go now.
+function View:ClearLabels()
+  local list = self.labels or {}
+  self.labels = {}
+  for _, rec in ipairs(list) do
+    if rec.w then rec.w.dead = true end
+    if self.textActive and self.textActive[rec.f] then self:_textRelease(rec.f) end
+  end
+end
+
+-- A spot for a board label of half-size (hw, hh) that rises by `rise`, near (x, y): the first spot, from the
+-- one asked for outward, that no label still showing uses. Every spot keeps the label inside the board. With
+-- no free spot, the labels at (x, y) go now and the new one takes their place.
+local LABEL_PEAK = 1.27   -- the pop's widest moment (0.5 + 0.7 * outBack's peak)
+function View:_labelSpot(x, y, hw, hh, rise)
+  local W, H = self.width, self.height
+  local function clamp(v, lo, hi) if lo > hi then return (lo + hi) / 2 end return min(hi, max(lo, v)) end
+  local function rectAt(cx, cy)
+    cx = clamp(cx, hw, W - hw)
+    cy = clamp(cy, rise + hh, H - hh)
+    return { l = cx - hw, r = cx + hw, t = cy - rise - hh, b = cy + hh, x = cx, y = cy }
+  end
+  local function clash(a, b) return a.l < b.r and b.l < a.r and a.t < b.b and b.t < a.b end
+  local step = 2 * hh + 2
+  for _, dy in ipairs({ 0, -1, 1, -2, 2, -3, 3, -4, 4 }) do
+    for _, dx in ipairs({ 0, -1, 1, -2, 2 }) do
+      local rc = rectAt(x + dx * self.cs, y + dy * step)
+      local free = true
+      for _, rec in ipairs(self.labels) do
+        if clash(rc, rec) then free = false break end
+      end
+      if free then return rc end
+    end
+  end
+  local rc = rectAt(x, y)
+  local keep = {}
+  for _, rec in ipairs(self.labels) do
+    if clash(rc, rec) then
+      if rec.w then rec.w.dead = true end
+      if self.textActive and self.textActive[rec.f] then self:_textRelease(rec.f) end
+    else
+      keep[#keep + 1] = rec
+    end
+  end
+  self.labels = keep
+  return rc
 end
 
 -- A frame positioned at (x, y) in board pixels at scale s (offsets are in the scaled frame's units).
@@ -660,11 +724,17 @@ function View:_floatText(str, x, y, r, g, b, size, hold, delay)
   f.text:SetTextColor(r, g, b)
   local tw = f.text.GetStringWidth and f.text:GetStringWidth() or 80
   if not tw or tw <= 0 then tw = 80 end
+  local th = f.text.GetStringHeight and f.text:GetStringHeight() or 0
+  if not th or th <= 0 then th = size or 22 end
   f.back:SetSize(max(60, tw * 1.5), (size or 22) * 2.2)
   f:SetAlpha(0)
-  placeScaled(f, self.fx, x, y, 0.5)
   local life = 0.22 + (hold or 0.45) + 0.25
-  self:_tween(life, function(p)
+  local spot = self:_labelSpot(x, y, tw * LABEL_PEAK / 2, th * LABEL_PEAK / 2, (life - 0.22) * 22)
+  x, y = spot.x, spot.y
+  spot.f = f
+  self.labels[#self.labels + 1] = spot
+  placeScaled(f, self.fx, x, y, 0.5)
+  spot.w = self:_tween(life, function(p)
     local t = p * life
     local s, a, dy
     if t < 0.22 then
@@ -680,7 +750,12 @@ function View:_floatText(str, x, y, r, g, b, size, hold, delay)
     end
     f:SetAlpha(a)
     placeScaled(f, self.fx, x, y - dy, s)
-  end, function() self:_textRelease(f) end, delay, true)
+  end, function()
+    self:_textRelease(f)
+    for i = #self.labels, 1, -1 do
+      if self.labels[i] == spot then table.remove(self.labels, i) end
+    end
+  end, delay, true)
 end
 
 -- --------------------------------------------------------------- drag
@@ -927,7 +1002,7 @@ function View:_updateTimer()
   local total = max(self.moveTime, 0.01)
   local left = max(0, self.timeLeft or total)
   local frac = left / total
-  local w = max(1, ((self.timerWidth or self.width) - 2) * frac)
+  local w = max(1, ((self.timerWidth or self.width) - 2 - (self.timerCompact and TIMER_PLATE_W or 0)) * frac)
   t.fill:SetWidth(w)
   t.fill:SetTexCoord(0, frac, 0, 1)
   -- Green -> yellow -> red, with a pulse in the final second.

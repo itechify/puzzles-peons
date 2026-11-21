@@ -3231,27 +3231,33 @@ const LANE_CLASH = `local S = PP_NS.Screens.battle._state(); local inner = S.inn
   for _, lanes in pairs(S.calloutLanes or {}) do
     for _, r in ipairs(lanes) do if r.f.useId == r.id then callout[r.f] = true end end
   end
+  local hitOf = {}
+  for i, lanes in pairs(S.hitLanes or {}) do
+    for _, r in ipairs(lanes) do if r.f.useId == r.id then hitOf[r.f] = i end end
+  end
   local list = {}
   for _, f in ipairs({ S.fx:GetChildren() }) do
     local b = box(f)
     if b then
       if callout[f] then b.kind = "c" elseif b[5]:find("^%-?%d") then b.kind = "h" end
+      b.enemy = hitOf[f]
       if b.kind then list[#list + 1] = b end
     end
   end
-  local hits, calls, pair = 0, 0, ""
+  local hits, calls, pair, hh = 0, 0, "", 0
   for i = 1, #list do for j = i + 1, #list do
     local a, b = list[i], list[j]
     if a[1] < b[2] - 0.5 and b[1] < a[2] - 0.5 and a[4] < b[3] - 0.5 and b[4] < a[3] - 0.5 then
       if a.kind ~= b.kind then hits = hits + 1; pair = a[5] .. " / " .. b[5]
-      elseif a.kind == "c" then calls = calls + 1; pair = a[5] .. " / " .. b[5] end
+      elseif a.kind == "c" then calls = calls + 1; pair = a[5] .. " / " .. b[5]
+      elseif a.enemy and a.enemy == b.enemy then hh = hh + 1; pair = a[5] .. " / " .. b[5] end
     end
   end end
-  return hits .. "|" .. calls .. "|" .. pair`;
+  return hits .. "|" .. calls .. "|" .. pair .. "|" .. hh`;
 function laneClashes(qa, moves) {
   qa.settle();
   qa.lua1('for _, e in ipairs(PuzzlesPeonsDB.run.enemies) do e.hp, e.maxHp, e.def = 60000, 60000, 0 end PP_NS.Screens.battle._sync(false) return 1');
-  let worst = 0, example = '', stacked = 0;
+  let worst = 0, example = '', stacked = 0, hitOnHit = 0;
   // Bomb Toss (one callout) and Healing Wave (two: the label, then "+N" on a hurt enemy) land on the move that hits.
   for (let k = 0; k < moves && qa.runExists(); k++) {
     const act = k % 2 === 0 ? 'bomb_toss' : 'mystic_mend';
@@ -3263,13 +3269,14 @@ function laneClashes(qa, moves) {
     qa.drag([4, 3]);   // F F D F -> F F F D on the top row: a Fire match that hits every enemy column's target
     for (let t = 0; t < 8000 && qa.battleBusy(); t += 20) {
       qa.advance(20);
-      const [n, c, pair] = String(qa.lua1(LANE_CLASH)).split('|');
+      const [n, c, pair, hh] = String(qa.lua1(LANE_CLASH)).split('|');
       if (Number(n) > worst) { worst = Number(n); example = pair; }
       if (Number(c) > stacked) { stacked = Number(c); if (!example) example = pair; }
+      if (Number(hh) > hitOnHit) { hitOnHit = Number(hh); if (!example) example = pair; }
     }
     qa.settle();
   }
-  return { worst, example, stacked };
+  return { worst, example, stacked, hitOnHit };
 }
 
 scenario('lanes', 'hit numbers and enemy action callouts never overlap (bomb intents landing on the move that hits), at full and minimal animation; the same check sees the overlap with the old hit-number placement', (ctx) => {
@@ -3297,10 +3304,227 @@ scenario('lanes', 'hit numbers and enemy action callouts never overlap (bomb int
   for (const [anim, r] of [['minimal', fast], ['full', slow]]) {
     qa.check(r.worst === 0, `${anim} animation: no hit number overlaps a callout (${r.worst}: ${r.example})`);
     qa.check(r.stacked === 0, `${anim} animation: no callout lands on another (${r.stacked}: ${r.example})`);
+    qa.check(r.hitOnHit === 0, `${anim} animation: no hit number lands on another over one enemy (${r.hitOnHit}: ${r.example})`);
     ctx.info.push(`${anim}: ${r.worst}/${r.stacked}`);
   }
   qa.check(quick.failed === 0, `the minimal-animation world ran clean (${quick.failures.join('; ')})`);
   qa.check(before.worst > 0, `the check sees the old overlap (${before.worst}: ${before.example})`);
+});
+
+// Battle overlays (UI polish 2): the per-combo board labels, the merged hit numbers, the team HP row and the
+// team cards. One sample per frame while a turn plays:
+//   hh      pairs of hit numbers over one enemy that overlap (several attackers on one enemy)
+//   most    hit numbers showing at once over enemy 1; txt = enemy 1's damage number (the running total)
+//   board   board labels showing; bb = pairs of them that overlap; onBanner = labels under the combo total
+//   banner  1 while the board banner shows; hpc = pairs of team-row texts that overlap; onBar = team-row texts
+//           on the HP bar's own "N / M"
+const OVERLAY_SAMPLE = `local S = PP_NS.Screens.battle._state()
+  local function rect(fs)
+    if not (fs and fs:IsVisible()) then return nil end
+    local l, r, t, b = fs:GetLeft(), fs:GetRight(), fs:GetTop(), fs:GetBottom()
+    if not l then return nil end
+    local e = fs:GetEffectiveScale()
+    return { l * e, r * e, t * e, b * e }
+  end
+  local function union(a, b)
+    if not a then return b end
+    if not b then return a end
+    return { math.min(a[1], b[1]), math.max(a[2], b[2]), math.max(a[3], b[3]), math.min(a[4], b[4]) }
+  end
+  local function clash(a, b) return a and b and a[1] < b[2] - 0.5 and b[1] < a[2] - 0.5 and a[4] < b[3] - 0.5 and b[4] < a[3] - 0.5 end
+  local function count(list) local n = 0 for i = 1, #list do for j = i + 1, #list do if clash(list[i], list[j]) then n = n + 1 end end end return n end
+  local function laneRects(list)
+    local out = {}
+    for _, r in ipairs(list or {}) do
+      local f = r.f
+      if f.useId == r.id and f:IsShown() and not f.gone and (f:GetAlpha() or 0) >= 0.05 then
+        local rc = union(rect(f.text), rect(f.tag))
+        if rc then rc.key = r.key; rc.txt = f.text:GetText() or ""; out[#out + 1] = rc end
+      end
+    end
+    return out
+  end
+  local hh, most, txt = 0, 0, ""
+  for i, lanes in pairs(S.hitLanes or {}) do
+    local l = laneRects(lanes)
+    hh = hh + count(l)
+    if i == 1 then
+      most = #l
+      for _, rc in ipairs(l) do if rc.key == "hit" then txt = rc.txt end end
+    end
+  end
+  local board = {}
+  for f in pairs(S.view.textActive or {}) do
+    if f:IsShown() and (f:GetAlpha() or 0) >= 0.05 then
+      local rc = rect(f.text)
+      if rc then board[#board + 1] = rc end
+    end
+  end
+  local bn = S.banner
+  local banner = nil
+  if bn:IsShown() and (bn:GetAlpha() or 0) >= 0.05 then
+    banner = union(rect(bn.text), (bn.sub:GetText() or "") ~= "" and rect(bn.sub) or nil)
+  end
+  local onBanner = 0
+  for _, rc in ipairs(board) do if clash(rc, banner) then onBanner = onBanner + 1 end end
+  local hp = laneRects(S.hpLanes)
+  local label = rect(S.hp.label)
+  local onBar = 0
+  for _, rc in ipairs(hp) do if clash(rc, label) then onBar = onBar + 1 end end
+  return table.concat({ hh, most, txt, #board, count(board), onBanner, banner and 1 or 0, count(hp), onBar }, "|")`;
+
+// Five vertical matches side by side (Fire, Frost, Nature, Holy, Shadow), so five combo labels pop next to one
+// another, and the five-colour team sends five attacks at enemy 1 (the target). Dragging 30 -> 29 keeps them.
+const FIVE_COLUMNS = ['FINLDH', 'FINLDL', 'FINLDH', 'HDLNIF', 'DLHIFN'];
+function overlayTurn(qa) {
+  qa.lua1(`local G = PP_NS.Game
+    if not PP_PROBE.moveWrapped then
+      PP_PROBE.moveWrapped = true
+      local orig = G.submitMove
+      G.submitMove = function(...) local a, b, c = orig(...); PP_PROBE.lastEvents = a; return a, b, c end
+    end
+    local r = PuzzlesPeonsDB.run; r.hp = r.maxHp; r.tutorial = nil
+    for _, e in ipairs(r.enemies) do if not e.dead then e.hp, e.maxHp, e.def = 60000, 60000, 0 end end
+    r.board = PP_NS.Board.fromRows({ "${FIVE_COLUMNS.join('","')}" })
+    G.setTarget(PuzzlesPeonsDB, 1)
+    PP_NS.Screens.battle._sync(false) return 1`);
+  qa.advance(50);
+  qa.drag([30, 29]);
+  const o = { hh: 0, most: 0, txt: '', board: 0, bb: 0, onBanner: 0, banner: 0, hpc: 0, onBar: 0, left: null };
+  for (let t = 0; t < 10000; t += 20) {
+    qa.advance(20);
+    const busy = qa.battleBusy();
+    const v = String(qa.lua1(OVERLAY_SAMPLE)).split('|');
+    const n = v.map(Number);
+    o.hh = Math.max(o.hh, n[0]); o.most = Math.max(o.most, n[1]); if (v[2]) o.txt = v[2];
+    o.board = Math.max(o.board, n[3]); o.bb = Math.max(o.bb, n[4]); o.onBanner = Math.max(o.onBanner, n[5]);
+    o.banner = Math.max(o.banner, n[6]); o.hpc = Math.max(o.hpc, n[7]); o.onBar = Math.max(o.onBar, n[8]);
+    if (!busy) { o.left = { labels: n[3], banner: n[6] }; break; }
+  }
+  // What the core says landed on enemy 1: hits, their total, and whether WEAK! or RESIST hits were among them.
+  const [hits, total, tags] = String(qa.lua1(`local n, sum, tags = 0, 0, ""
+    for _, ev in ipairs(PP_PROBE.lastEvents or {}) do
+      if ev.type == "attack" then
+        for _, t in ipairs(ev.targets or {}) do
+          if t.enemy == 1 and not t.absorbed and not t.nullified then
+            n = n + 1; sum = sum + (t.amount or 0)
+            if t.mult == "strong" and not tags:find("W") then tags = tags .. "W" end
+            if t.mult == "weak" and not tags:find("R") then tags = tags .. "R" end
+          end
+        end
+      end
+    end
+    return n .. "|" .. PP_NS.Util.fmtInt(sum) .. "|" .. tags`)).split('|');
+  o.hits = Number(hits); o.total = total; o.tags = tags;
+  qa.settle();
+  return o;
+}
+
+function overlaySetup(q) {
+  q.chooseStarter('kobold');
+  setupTeam(q, ['fire_elemental', 'water_elemental', 'earth_elemental', 'human_peasant', 'defias_bandit'], 30);
+  q.startDungeon('elwynn');
+}
+
+// The team HP bar with four status chips at 20% HP, and a bound card and a ready card (state set-up), measured
+// as the screen shows it (setup = false: measure only, e.g. right after a /reload).
+function hpRowAndCards(qa, setup = true) {
+  if (setup) {
+    qa.lua1(`local r = PuzzlesPeonsDB.run
+      r.status = { buffs = { { attr = "frost", atkMult = 1.5, turns = 2 } }, poison = { dmg = 30, turns = 2 },
+        shield = { reduce = 0.4, turns = 3 }, haste = { seconds = 1, turns = 2 } }
+      r.hp = math.floor(r.maxHp * 0.2)
+      r.team[1].cd = 0; r.team[1].bound = 0
+      r.team[2].cd = 3; r.team[2].bound = 2
+      PP_NS.Screens.battle._sync(false) return 1`);
+    qa.advance(100);
+  }
+  return String(qa.lua1(`local S = ${BS}
+    local function rect(fs)
+      if not (fs and fs:IsVisible()) then return nil end
+      local e = fs:GetEffectiveScale()
+      return { fs:GetLeft() * e, fs:GetRight() * e, fs:GetTop() * e, fs:GetBottom() * e }
+    end
+    local function clash(a, b) return a and b and a[1] < b[2] - 0.5 and b[1] < a[2] - 0.5 and a[4] < b[3] - 0.5 and b[4] < a[3] - 0.5 end
+    local chips, onFill, onLabel = 0, 0, 0
+    local fill, label = rect(S.hp.fill), rect(S.hp.label)
+    for _, set in ipairs({ S.debuffChips, S.buffChips }) do
+      for _, c in ipairs(set.chips) do
+        local rc = rect(c)
+        if rc then
+          chips = chips + 1
+          if clash(rc, fill) then onFill = onFill + 1 end
+          if clash(rc, label) then onLabel = onLabel + 1 end
+        end
+      end
+    end
+    local bar = rect(S.hp)
+    local off = (label and bar) and math.abs((label[1] + label[2]) / 2 - (bar[1] + bar[2]) / 2) or 99
+    local fillW = fill and (fill[2] - fill[1]) or 0
+    -- Cards: the ribbon (READY or Bound) never sits on the tag, the level or the countdown badge.
+    local cardClash = 0
+    for k = 1, 2 do
+      local c = S.cards[k]
+      local ribbon = rect(c.ready) or rect(c.boundBar)
+      for _, part in ipairs({ c.lead, c.level, c.cdbg, c.sub }) do
+        if clash(ribbon, rect(part)) then cardClash = cardClash + 1 end
+      end
+      if clash(rect(c.lead), rect(c.level)) then cardClash = cardClash + 1 end
+    end
+    local ribbons = (S.cards[1].ready:IsVisible() and 1 or 0) + (S.cards[2].boundBar:IsVisible() and 1 or 0)
+    return table.concat({ chips, onFill, onLabel, string.format("%.1f", off), string.format("%.1f", fillW / S.hp:GetEffectiveScale()),
+      cardClash, ribbons }, "|")`)).split('|').map(Number);
+}
+
+scenario('overlays', 'battle overlays at full and minimal animation: five combo labels side by side never overlap each other or the combo total, and none is left when the board takes input again; five attackers on one enemy make one running total (no stacked numbers), equal to the core\'s; team-row numbers stay off the HP bar\'s numbers; with four chips at 20% HP the fill and the numbers stay clear of the chips; a bound and a ready card keep their ribbon off the tag, level and badges. The same checks see the overlaps with the old placement', (ctx) => {
+  // The old placement: no merged hit numbers (they share rows when full) and board labels where they pop.
+  const old = new QA('overlays-old', { seed: 1601, anim: 'minimal', mutate: [
+    ['UI/Screens/Battle/Effects.lua', 'if style.merge and style.lanes and box then', 'if false then'],
+    ['UI/Screens/Battle/Effects.lua', 'if found then clear(style.lanes, found) else hidden = true end', 'found = found or top'],
+    ['UI/BoardView.lua', 'local spot = self:_labelSpot(x, y, tw * LABEL_PEAK / 2, th * LABEL_PEAK / 2, (life - 0.22) * 22)',
+      'local spot = { x = x, y = y, l = 0, r = 0, t = 0, b = 0 }'],
+  ] });
+  overlaySetup(old);
+  const before = overlayTurn(old);
+  ctx.info.push(`old: ${before.hh} hit/hit, ${before.bb} label/label`);
+  const quick = new QA('overlays-minimal', { seed: 1601, anim: 'minimal' });
+  overlaySetup(quick);
+  const fast = overlayTurn(quick);
+  quick.harvest('overlays minimal');
+  cov.add(quick.coverage(), 'overlays');
+  const qa = ctx.make({ seed: 1601, anim: 'full' });
+  overlaySetup(qa);
+  const slow = overlayTurn(qa);
+  for (const [anim, o] of [['minimal', fast], ['full', slow]]) {
+    qa.check(o.hits >= 4, `${anim}: at least four attacks hit enemy 1 (${o.hits}, tags ${o.tags || 'none'})`);
+    qa.check(o.hh === 0, `${anim}: no two hit numbers over one enemy overlap (${o.hh}, at most ${o.most} showing over enemy 1)`);
+    qa.check(o.txt === o.total, `${anim}: enemy 1's number ends on the turn's total from the core (${o.txt} vs ${o.total})`);
+    qa.check(o.board >= 2, `${anim}: several combo labels showed at once (${o.board})`);
+    qa.check(o.bb === 0, `${anim}: no two combo labels overlap (${o.bb})`);
+    qa.check(o.banner === 1 && o.onBanner === 0, `${anim}: the combo total showed with no label under it (${o.banner}, ${o.onBanner})`);
+    qa.check(o.left && o.left.labels === 0 && o.left.banner === 0, `${anim}: nothing is left on the board when it takes input again (${JSON.stringify(o.left)})`);
+    qa.check(o.hpc === 0 && o.onBar === 0, `${anim}: team-row texts never overlap each other or the HP numbers (${o.hpc}, ${o.onBar})`);
+    ctx.info.push(`${anim}: ${o.hits} hits ${o.tags}, labels ${o.board}`);
+  }
+  qa.check(quick.failed === 0, `the minimal-animation world ran clean (${quick.failures.join('; ')})`);
+  qa.check(before.hh > 0 && before.bb > 0, `the checks see the old overlaps (${before.hh} hit/hit, ${before.bb} label/label)`);
+  const [chips, onFill, onLabel, off, fillW, cardClash, ribbons] = hpRowAndCards(qa);
+  qa.check(chips === 4, `four status chips on the HP bar (${chips})`);
+  qa.check(onFill === 0 && onLabel === 0, `no chip covers the fill or the HP numbers (${onFill}, ${onLabel})`);
+  qa.check(fillW >= 12, `the 20% fill is visible (${fillW} px)`);
+  qa.check(off <= 2, `the HP numbers stay centred on the bar (${off} px off)`);
+  qa.check(ribbons === 2 && cardClash === 0, `the READY and Bound ribbons show and touch no tag, level or badge (${ribbons}, ${cardClash})`);
+  // The same with a supply in the run (the bar is inset for the buttons), as the first screen after a /reload.
+  qa.lua1('PuzzlesPeonsDB.run.supplies = { { key = "minor_healing_potion", used = false } } return 1');
+  qa.reload(cov);
+  qa.open();
+  qa.advance(300);
+  const [chips2, onFill2, onLabel2, off2, fillW2] = hpRowAndCards(qa, false);
+  qa.check(qa.lua1(`return ${BS}.supplyBtns[1]:IsVisible()`) === true && chips2 === 4,
+    `after /reload with a supply: the button and four chips show (${chips2})`);
+  qa.check(onFill2 === 0 && onLabel2 === 0 && fillW2 >= 8 && off2 <= 2,
+    `with the supply button the chips still keep off the fill and the numbers (${onFill2}, ${onLabel2}, fill ${fillW2} px, ${off2} px off)`);
+  qa.checkIdle('battle after the overlay checks');
 });
 
 scenario('collection', 'the Team screen\'s collection toolbar through the real UI: a colour filter keeps creatures of that first or second colour and counts them in the title, a second click shows all, Sort steps through its orders (each one checked against the data), both survive a /reload, an empty filter says so, and a creature opened from Home\'s Next line lifts a filter that hides it', (ctx) => {

@@ -15,9 +15,12 @@ local ADDON, ns = ...
 -- Pixel budget of the 400 x 660 content area (top to bottom):
 --   0-20    floor header (floor n/N, dungeon, turn; a Heroic run adds "Heroic: <modifier>", with a tooltip)
 --   20-236  stage: up to 3 enemy slots (name, model, countdown badge, HP bar, intent, status chips)
---   238-310 team strip: 5 cards of 76 x 72 (portrait, level / READY footer)
---   312-330 team HP bar with status chips (debuffs left, buffs right); with supplies in the run,
---           the bar is inset and two 24 px supply buttons sit at its ends (310-334)
+--   238-310 team strip: 5 cards of 76 x 72 (portrait with one ribbon on its bottom edge, READY or
+--           Bound; a "Lead Lv12" footer); an empty slot shows a dim frame. Texts about the team (hits
+--           taken, heals, "Veiled") float in a lane over the strip, just above the HP bar.
+--   312-330 team HP bar with status chips at its ends (debuffs left, buffs right), outside the bar's
+--           track, which is pulled in past them; with supplies in the run, the bar is inset and two
+--           24 px supply buttons sit at its ends (310-334)
 --   332-338 move timer, a thin bar shown while you drag (the HP bar stays visible)
 --   340-660 board: 6 x 5 cells of 64 px (384 x 320), x = 8
 
@@ -363,28 +366,38 @@ local function newHpBar(parent, w, h, tw, fontSize)
   local b = CreateFrame("Frame", nil, parent)
   b:SetSize(w, h)
   b.w = w
+  b.inset = 0   -- SetInset: the track (frame, fill, label) keeps this far from both ends (room for chips)
   local bg = solid(b, "BACKGROUND", 0, 0, 0, 0.8)
-  bg:SetAllPoints()
   local edge = solid(b, "BORDER", 0.45, 0.36, 0.2, 1)
-  edge:SetPoint("TOPLEFT", -1, 1)
-  edge:SetPoint("BOTTOMRIGHT", 1, -1)
   bg:SetDrawLayer("BORDER", 1)
   local lag = b:CreateTexture(nil, "ARTWORK", nil, 0)
   lag:SetTexture(ns.OrbArt.Media("bar"))
   lag:SetVertexColor(1, 0.85, 0.5)
-  lag:SetPoint("TOPLEFT", 1, -1)
-  lag:SetPoint("BOTTOMLEFT", 1, 1)
   local fill = b:CreateTexture(nil, "ARTWORK", nil, 1)
   fill:SetTexture(ns.OrbArt.Media("bar"))
-  fill:SetPoint("TOPLEFT", 1, -1)
-  fill:SetPoint("BOTTOMLEFT", 1, 1)
   local label = text(b, fontSize or 10, "OUTLINE")
-  label:SetPoint("CENTER", 0, 0)
   b.fill, b.lag, b.label = fill, lag, label
   b.value, b.maxValue, b.shown, b.lagValue = 1, 1, 1, 1
+  local function anchorTrack()
+    local i = b.inset
+    bg:ClearAllPoints()
+    bg:SetPoint("TOPLEFT", i, 0)
+    bg:SetPoint("BOTTOMRIGHT", -i, 0)
+    edge:ClearAllPoints()
+    edge:SetPoint("TOPLEFT", i - 1, 1)
+    edge:SetPoint("BOTTOMRIGHT", 1 - i, -1)
+    for _, t in ipairs({ lag, fill }) do
+      t:ClearAllPoints()
+      t:SetPoint("TOPLEFT", i + 1, -1)
+      t:SetPoint("BOTTOMLEFT", i + 1, 1)
+    end
+    label:ClearAllPoints()
+    label:SetPoint("CENTER", 0, 0)
+  end
+  anchorTrack()
 
   local function widthFor(v)
-    return max(0.001, (b.w - 2) * max(0, min(1, v / max(1, b.maxValue))))
+    return max(0.001, (b.w - 2 - 2 * b.inset) * max(0, min(1, v / max(1, b.maxValue))))
   end
   local function paint()
     local frac = max(0, min(1, b.shown / max(1, b.maxValue)))
@@ -407,6 +420,16 @@ local function newHpBar(parent, w, h, tw, fontSize)
     if self.w == nw then return end
     self.w = nw
     self:SetWidth(nw)
+    paint()
+  end
+
+  -- Pulls the track in from both ends by `px` (status chips sit in the freed ends, never on the fill),
+  -- so the bar and its centred label stay centred on the frame.
+  function b:SetInset(px)
+    px = max(0, floor(px or 0))
+    if self.inset == px then return end
+    self.inset = px
+    anchorTrack()
     paint()
   end
 
@@ -452,12 +475,13 @@ end
 -- rows. When they still do not fit, labels shrink to the turn count; anything left over is shown
 -- as a "+N" chip, so nothing is ever dropped silently.
 -- entry = { icon, label, short, debuff = bool, full = bool (icon texture needs no crop) }
+-- o.used: the width the shown chips take (0 when none), measured from the aligned edge.
 
 local CHIP_H = 15
 
 local function newChips(parent, width, maxRows, align)
   local o = { frame = CreateFrame("Frame", nil, parent), chips = {}, width = width, maxRows = maxRows or 1,
-    align = align or "LEFT" }
+    align = align or "LEFT", used = 0 }
   o.frame:SetSize(width, CHIP_H * o.maxRows + 2 * (o.maxRows - 1))
   local function chip(k)
     local c = o.chips[k]
@@ -530,7 +554,11 @@ local function newChips(parent, width, maxRows, align)
     end
     for k = #pos + 1, #o.chips do o.chips[k]:Hide() end
     o.rows = 0
-    for _, p in ipairs(pos) do if p[2] > o.rows then o.rows = p[2] end end
+    o.used = 0
+    for k, p in ipairs(pos) do
+      if p[2] > o.rows then o.rows = p[2] end
+      o.used = max(o.used, p[1] + (o.chips[k]:GetWidth() or 0))
+    end
     return true
   end
   function o:SetWidth(w)
@@ -543,6 +571,7 @@ local function newChips(parent, width, maxRows, align)
     if n == 0 then
       for _, c in ipairs(self.chips) do c:Hide() end
       self.rows = 0
+      self.used = 0
       return
     end
     -- Full labels; else shorten from the last chip back; else drop chips into a "+N".
