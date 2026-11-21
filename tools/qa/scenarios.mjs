@@ -3036,6 +3036,13 @@ function checkTeamLayout(qa, where) {
   }
   const cap = rectOf(qa, `${TEAMS}.slots[1].caption`);
   qa.check(!!cap && qa.lua1(`local c = ${TEAMS}.slots[1].caption; return c:GetStringWidth() <= c:GetWidth() + 0.5`) === true, `${where}: slot 1's caption fits`);
+  // The collection toolbar: beside the title, above the grid, inside the window, clear of the detail panel.
+  const bar = rectOf(qa, `${TEAMS}.collectionBar`), title = rectOf(qa, `${TEAMS}.collectionTitle`);
+  if (qa.check(!!bar && !!title, `${where}: the collection title and toolbar are on screen`)) {
+    const titleR = title.l + qa.lua1(`local t = ${TEAMS}.collectionTitle; return t:GetStringWidth() * t:GetEffectiveScale() / UIParent:GetEffectiveScale()`);
+    qa.check(bar.l >= titleR + 4 && bar.r <= content.r + 0.5, `${where}: the toolbar sits right of the title text, inside the window (${(bar.l - titleR).toFixed(1)} px gap)`);
+    qa.check(bar.b >= grid.t - 0.5 && !overlaps(bar, detail), `${where}: the toolbar is above the grid and clear of the detail panel`);
+  }
 }
 // Home's team row: tabs, totals and the Edit button side by side.
 function checkHomeTeamRow(qa, where) {
@@ -3294,6 +3301,105 @@ scenario('lanes', 'hit numbers and enemy action callouts never overlap (bomb int
   }
   qa.check(quick.failed === 0, `the minimal-animation world ran clean (${quick.failures.join('; ')})`);
   qa.check(before.worst > 0, `the check sees the old overlap (${before.worst}: ${before.example})`);
+});
+
+scenario('collection', 'the Team screen\'s collection toolbar through the real UI: a colour filter keeps creatures of that first or second colour and counts them in the title, a second click shows all, Sort steps through its orders (each one checked against the data), both survive a /reload, an empty filter says so, and a creature opened from Home\'s Next line lifts a filter that hides it', (ctx) => {
+  const qa = ctx.make({ seed: 909 });
+  qa.chooseStarter('murloc');
+  qa.lua1(`PuzzlesPeonsDB.profile.tutorial.drag = true
+    for _, k in ipairs({ "hogger", "kobold_miner", "defias_pillager", "black_whelp", "riverpaw_runt" }) do
+      if PP_NS.Creatures[k] then PP_PROBE.give(k, 3) end
+    end
+    return 1`);
+  qa.mustClickText('Team'); qa.advance(300);
+  const T = 'PP_PROBE.screens.team';
+  const owned = qa.lua1('local n = 0 for _ in pairs(PuzzlesPeonsDB.profile.collection) do n = n + 1 end return n');
+  const title = () => qa.lua1(`return ${T}.collectionTitle:GetText()`);
+  const shownCells = () => qa.lua1(`local n = 0 for _, c in ipairs(${T}.grid.cells) do if c:IsVisible() then n = n + 1 end end return n`);
+  qa.check(title() === `Collection (${owned})`, `the title counts the whole collection (${title()})`);
+  qa.check(qa.lua1('return PuzzlesPeonsDB.settings.collectionSort .. "/" .. PuzzlesPeonsDB.settings.collectionFilter') === 'rarity/all', 'a new save sorts by rarity with no filter');
+  checkTeamLayout(qa, 'collection toolbar');
+
+  // Filter: Frost. Every creature left has Frost as its first or second colour, and the title counts them.
+  const chip = (i) => `${T}.collectionBar.chips[${i}]`;
+  let tip = qa.tipOf(chip(2));
+  qa.check(/^Show Frost only/.test(tip), `the Frost orb's tooltip says what it does (${tip})`);
+  qa.clickRegion(chip(2), 'the Frost filter');
+  qa.unhover();
+  const frost = qa.lua1(`local n, bad = 0, 0 for _, e in ipairs(${T}.grid.items) do local d = PP_NS.Creatures[e.key]
+    n = n + 1 if d.attr ~= "frost" and d.sub ~= "frost" then bad = bad + 1 end end return n .. "/" .. bad`);
+  const [nFrost, bad] = frost.split('/').map(Number);
+  qa.check(nFrost > 0 && nFrost < owned && bad === 0, `the Frost filter keeps only Frost creatures (${frost} of ${owned})`);
+  qa.check(title() === `Collection (${nFrost} of ${owned})`, `the title says how many are shown (${title()})`);
+  qa.check(shownCells() === Math.min(nFrost, 21), `the grid shows exactly those (${shownCells()})`);
+  tip = qa.tipOf(chip(2));
+  qa.check(/^Frost only/.test(tip) && /show every creature again/.test(tip), `the lit orb's tooltip says a click clears it (${tip})`);
+  qa.unhover();
+
+  // Sort: every order is checked against the creature data, with the filter still on.
+  const sorts = qa.lua1('local o = {} for _, s in ipairs(PP_NS.UI.Data.COLLECTION_SORTS) do o[#o + 1] = s.key .. "=" .. s.label end return table.concat(o, ",")').split(',');
+  for (let k = 1; k <= sorts.length; k++) {
+    qa.clickRegion(`${T}.collectionBar.sort`, 'Sort');
+    qa.unhover();
+    const [key, label] = sorts[k % sorts.length].split('=');
+    qa.check(qa.lua1('return PuzzlesPeonsDB.settings.collectionSort') === key, `Sort steps to ${key}`);
+    qa.check(qa.lua1(`return ${T}.collectionBar.sort.label:GetText()`) === `Sort: ${label}`, `the button reads "Sort: ${label}"`);
+    const ok = qa.lua1(`local items = ${T}.grid.items local C = PP_NS.Creatures
+      local R = { fire = 1, frost = 2, nature = 3, holy = 4, shadow = 5 }
+      for i = 2, #items do local a, b = items[i - 1], items[i] local da, db = C[a.key], C[b.key]
+        local good
+        if "${key}" == "level" then good = (a.level or 1) >= (b.level or 1)
+        elseif "${key}" == "attr" then good = R[da.attr] <= R[db.attr]
+        elseif "${key}" == "family" then good = PP_NS.UI.Data.familyName(da.family) <= PP_NS.UI.Data.familyName(db.family)
+        elseif "${key}" == "new" then good = a.uid > b.uid
+        else good = (da.rarity or 0) >= (db.rarity or 0) end
+        if not good then return a.key .. " before " .. b.key end
+        if da.attr ~= "frost" and da.sub ~= "frost" then return "filter lost" end
+      end return "ok"`);
+    qa.check(ok === 'ok', `the grid follows "${label}" and keeps the filter (${ok})`);
+  }
+  // Both choices are settings: they survive a reload.
+  qa.lua1('PuzzlesPeonsDB.settings.collectionSort = "level"; return 1');
+  qa.reload();
+  qa.open(); qa.mustClickText('Team'); qa.advance(300);
+  qa.check(qa.lua1('return PuzzlesPeonsDB.settings.collectionFilter') === 'frost' && title() === `Collection (${nFrost} of ${owned})`, `after /reload the Frost filter is still on (${title()})`);
+  qa.check(qa.lua1(`return ${T}.collectionBar.sort.label:GetText()`) === 'Sort: Level', 'and the order is still Level');
+
+  // A second click on the lit orb shows everything again.
+  qa.clickRegion(chip(2), 'the Frost filter again');
+  qa.unhover();
+  qa.check(title() === `Collection (${owned})` && qa.lua1('return PuzzlesPeonsDB.settings.collectionFilter') === 'all', `a second click clears the filter (${title()})`);
+
+  // A colour nobody has: the grid is empty and the how-to line says so.
+  const none = qa.lua1(`local have = {} for _, e in pairs(PuzzlesPeonsDB.profile.collection) do local d = PP_NS.Creatures[e.key]
+    have[d.attr] = true if d.sub then have[d.sub] = true end end
+    for i, a in ipairs(PP_NS.UI.Data.COLLECTION_FILTERS) do if not have[a] then return i end end return 0`);
+  if (none > 0) {
+    qa.clickRegion(chip(none), 'a colour with no creatures');
+    qa.unhover();
+    qa.check(shownCells() === 0, 'the grid is empty');
+    const hint = qa.lua1(`return ${T}.collectionHint:IsVisible() and ${T}.collectionHint:GetText() or ""`);
+    qa.check(/^No \w+ creatures yet\. Click the lit orb to see them all\.$/.test(hint), `and the how-to line says so (${hint})`);
+    qa.clickRegion(chip(none), 'the same colour again');
+    qa.unhover();
+  } else {
+    ctx.info.push('collection: every colour is owned, the empty-filter line was not shown');
+  }
+
+  // An armed slot changes the how-to line.
+  qa.clickRegion(`${T}.slots[2]`, 'team slot 2');
+  qa.check(qa.lua1(`return ${T}.collectionHint:IsVisible() and ${T}.collectionHint:GetText()`) === 'Pick a creature for slot 2', 'an armed slot changes the how-to line');
+  qa.clickRegion(`${T}.slots[2]`, 'team slot 2 again');
+
+  // Opened on a creature that the filter hides (Home's Next line does this): the filter is lifted.
+  const hogger = qa.lua1('return PP_PROBE.uidOf("hogger")');
+  qa.lua1('PuzzlesPeonsDB.settings.collectionFilter = "frost"; return 1');
+  qa.mustClickText('Dungeons'); qa.advance(300);
+  qa.lua1(`PP_NS.UI.Show("team", ${hogger}); return 1`);
+  qa.advance(200);
+  qa.check(qa.lua1('return PuzzlesPeonsDB.settings.collectionFilter') === 'all' && qa.lua1(`return ${T}.selected`) === hogger, 'opening the Team screen on Hogger lifts the Frost filter and selects him');
+  qa.check(qa.lua1(`for _, c in ipairs(${T}.grid.cells) do if c:IsVisible() and c.info and c.info.uid == ${hogger} then return true end end return false`) === true, 'and his card is in view');
+  qa.hoverSweep();
 });
 
 scenario('teams', 'saved teams through the real UI: "+" saves a copy, edits stay in the copy, tabs switch on Team and on Home, the Restricted medal says which team qualifies, a run takes the active team, nothing switches mid-run, /reload keeps it all, Clear frees a place', (ctx) => {

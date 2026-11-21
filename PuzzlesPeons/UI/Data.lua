@@ -21,6 +21,7 @@ local fmtInt = ns.Util.fmtInt
 local SETTING_DEFAULTS = {
   sound = true, anim = "full", moveTime = "standard", combat = "hide",
   reopenAfterCombat = false, showDamageNumbers = true,
+  collectionSort = "rarity", collectionFilter = "all",
 }
 
 function D.setting(key)
@@ -238,21 +239,86 @@ function D.entry(uid)
 end
 
 -- The collection as a list: highest rarity first, then by name, then oldest first.
-function D.collection()
+-- The collection's sort orders and attribute filters, in the order the Team screen's buttons cycle them.
+D.COLLECTION_SORTS = {
+  { key = "rarity", label = "Rarity", tip = "Rarest first, then by name." },
+  { key = "level", label = "Level", tip = "Highest level first." },
+  { key = "attr", label = "Colour", tip = "Grouped by colour: Fire, Frost, Nature, Holy, Shadow." },
+  { key = "family", label = "Family", tip = "Grouped by family: Murlocs together, Gnolls together, and so on." },
+  { key = "new", label = "Newest", tip = "Most recently recruited first." },
+}
+D.COLLECTION_FILTERS = { "fire", "frost", "nature", "holy", "shadow" }
+
+local ATTR_RANK = { fire = 1, frost = 2, nature = 3, holy = 4, shadow = 5 }
+
+-- All owned creatures. sortKey (default "rarity") is a D.COLLECTION_SORTS key; filterAttr (optional) keeps
+-- only creatures of that colour, as main or second colour. Every order ends on name, then uid, so it is stable.
+function D.collection(sortKey, filterAttr)
   local p = D.profile()
   local out = {}
+  if filterAttr == "all" then filterAttr = nil end
   if p and type(p.collection) == "table" then
-    for _, entry in pairs(p.collection) do out[#out + 1] = entry end
+    for _, entry in pairs(p.collection) do
+      local def = D.def(entry.key)
+      if not filterAttr or (def and (def.attr == filterAttr or def.sub == filterAttr)) then
+        out[#out + 1] = entry
+      end
+    end
   end
-  table.sort(out, function(a, b)
-    local defA, defB = D.def(a.key), D.def(b.key)
-    local ra, rb = defA and defA.rarity or 0, defB and defB.rarity or 0
-    if ra ~= rb then return ra > rb end
+  local function rarity(e) local d = D.def(e.key); return d and d.rarity or 0 end
+  local function tail(a, b)
     local na, nb = D.name(a.key), D.name(b.key)
     if na ~= nb then return na < nb end
     return (a.uid or 0) < (b.uid or 0)
-  end)
+  end
+  local less
+  if sortKey == "level" then
+    less = function(a, b)
+      local la, lb = a.level or 1, b.level or 1
+      if la ~= lb then return la > lb end
+      local ra, rb = rarity(a), rarity(b)
+      if ra ~= rb then return ra > rb end
+      return tail(a, b)
+    end
+  elseif sortKey == "attr" then
+    less = function(a, b)
+      local da, db = D.def(a.key), D.def(b.key)
+      local xa, xb = ATTR_RANK[da and da.attr or ""] or 9, ATTR_RANK[db and db.attr or ""] or 9
+      if xa ~= xb then return xa < xb end
+      local ra, rb = rarity(a), rarity(b)
+      if ra ~= rb then return ra > rb end
+      return tail(a, b)
+    end
+  elseif sortKey == "family" then
+    less = function(a, b)
+      local da, db = D.def(a.key), D.def(b.key)
+      local fa, fb = D.familyName(da and da.family), D.familyName(db and db.family)
+      if fa ~= fb then return fa < fb end
+      local ra, rb = rarity(a), rarity(b)
+      if ra ~= rb then return ra > rb end
+      return tail(a, b)
+    end
+  elseif sortKey == "new" then
+    less = function(a, b) return (a.uid or 0) > (b.uid or 0) end
+  else
+    less = function(a, b)
+      local ra, rb = rarity(a), rarity(b)
+      if ra ~= rb then return ra > rb end
+      return tail(a, b)
+    end
+  end
+  table.sort(out, less)
   return out
+end
+
+-- The number of creatures owned (the filter does not change it).
+function D.collectionCount()
+  local p = D.profile()
+  local n = 0
+  if p and type(p.collection) == "table" then
+    for _ in pairs(p.collection) do n = n + 1 end
+  end
+  return n
 end
 
 function D.teamSize()

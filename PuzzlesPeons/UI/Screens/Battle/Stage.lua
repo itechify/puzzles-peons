@@ -244,17 +244,54 @@ end
 
 ------------------------------------------------------------------------ refresh from the view-model
 
+-- One pip per floor after "Floor 2/4": cleared floors gold, the current one bright and larger, the ones
+-- ahead dim, and the last (the boss floor) red. Returns the pips' width, for the centre text's room.
+local PIP, PIP_CUR, PIP_GAP = 6, 8, 3
+local function refreshPips(vm)
+  local n = vm and floor(vm.floors or 0) or 0
+  if n > 12 then n = 0 end
+  local cur = vm and floor(vm.floor or 1) or 1
+  local pips = S.floorPips
+  if not pips then pips = {}; S.floorPips = pips end
+  local x = 7
+  for i = 1, max(n, #pips) do
+    local p = pips[i]
+    if i <= n then
+      if not p then
+        p = S.header:CreateTexture(nil, "ARTWORK")
+        pips[i] = p
+      end
+      local size = (i == cur) and PIP_CUR or PIP
+      p:SetSize(size, size)
+      p:ClearAllPoints()
+      p:SetPoint("LEFT", S.floorText, "RIGHT", x, 0)
+      x = x + size + PIP_GAP
+      local boss = (i == n)
+      if i < cur then p:SetColorTexture(1, 0.82, 0.2, 0.95)
+      elseif i == cur then
+        if boss then p:SetColorTexture(1, 0.38, 0.28, 1) else p:SetColorTexture(1, 0.97, 0.85, 1) end
+      elseif boss then p:SetColorTexture(0.72, 0.18, 0.14, 0.95)
+      else p:SetColorTexture(0.42, 0.37, 0.3, 0.9) end
+      p:Show()
+    elseif p then
+      p:Hide()
+    end
+  end
+  return n > 0 and (x - PIP_GAP) or 0
+end
+
 local function refreshHeader()
   local vm = S.vm
   local d = ns.Dungeons and vm and ns.Dungeons[vm.dungeon]
   S.floorText:SetText(vm and ("Floor " .. fmtInt(vm.floor or 1) .. "/" .. fmtInt(vm.floors or 1)) or "")
+  local pipW = refreshPips(vm)
   S.turnText:SetText(vm and ("Turn " .. fmtInt((vm.turn or 0) + 1)) or "")
   local name = d and d.name or ""
   local mod = vm and vm.heroic
   if mod then
     -- "The Deadmines  Heroic: Fog of the Foundry". When the three texts would touch, the dungeon's name
     -- goes first (the stage shows where you are), then the modifier's (the tooltip still has it).
-    local side = max(S.floorText.GetStringWidth and S.floorText:GetStringWidth() or 70,
+    local side = max((S.floorText.GetStringWidth and S.floorText:GetStringWidth() or 70) + pipW,
       S.turnText.GetStringWidth and S.turnText:GetStringWidth() or 60)
     local room = CW - 2 * (side + 8 + 10)
     local function fits(str)

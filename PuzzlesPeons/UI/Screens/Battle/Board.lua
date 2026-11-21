@@ -63,6 +63,12 @@ function Battle._onPickup(t)
   -- if the drag ends without a move.
   if s.hintKey then hideHint() else s.hint:Hide() end
   Battle._hintFocus(nil)
+  -- The last turn's combo banner may still be fading over the board: it goes as soon as an orb is held.
+  local bn = s.banner
+  if bn and bn:IsShown() then
+    if bn.tween then bn.tween.dead = true; bn.tween = nil end
+    bn:Hide()
+  end
   if anyComboShield() then
     s.comboLive = liveCombos()
     paintComboCount()

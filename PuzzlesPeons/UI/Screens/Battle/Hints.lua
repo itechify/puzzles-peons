@@ -29,7 +29,8 @@ end
 -- input is allowed, and never over enemy names, HP bars, intents, status chips or plates, or the
 -- countdown badges. First choice: the free strip at the foot of the stage, under the lowest intent or
 -- chip row. Else the band over the models, above the highest plate and below the badges. The plate and
--- chip heights mirror buildEnemySlot (HP bar at slot y 134, intent text at 150, chips at 180).
+-- chip heights mirror buildEnemySlot (HP bar at slot y 134, intent text at 150, chips at 180). When neither
+-- fits, over the team's cards.
 local function hintTop(h)
   local used, plateTop = 0, 132
   for i = 1, 3 do
@@ -53,8 +54,10 @@ local function hintTop(h)
   if footBottom - (STAGE_Y + used + 3) >= h then return footBottom - h end
   local bandTop = STAGE_Y + 58
   if (STAGE_Y + plateTop - 2) - bandTop >= h then return bandTop end
-  -- Tight stage (plates and chips together): over the top of the models, still clear of every label.
-  return STAGE_Y + 38
+  -- Tight stage (a boss with plates, enemies with status chips): no free band in the stage, and the hint
+  -- must not hide the countdowns it may be about. It goes over the team's cards instead (it takes no
+  -- mouse, so a ready card under it still fires, and it goes when an orb is picked up).
+  return BU.TEAM_Y + max(0, floor((BU.CARD_H - h) / 2))
 end
 
 -- Shows the hint panel in the stage (see hintTop), sized to its text. The tutorial's guide path is on the

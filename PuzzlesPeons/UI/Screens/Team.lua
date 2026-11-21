@@ -167,6 +167,37 @@ local function evolveTooltip(evo)
   return lines
 end
 
+-- The skill blocks flow: a one-line active or leader skill gives its second line to the space above the
+-- action buttons instead of leaving a gap mid-panel. Two lines each still end 4 px above the buttons.
+local FLOW_TOP, FLOW_GAP = -110, 3
+local function flowDetail(d)
+  local PADX = G + 2
+  local y = FLOW_TOP
+  local function place(fs, h)
+    fs:ClearAllPoints()
+    fs:SetPoint("TOPLEFT", PADX, y)
+    if h then fs:SetHeight(h) end
+    y = y - (h or LINE)
+  end
+  d.activeName:ClearAllPoints()
+  d.activeName:SetPoint("TOPLEFT", PADX, y)
+  d.skillHit:ClearAllPoints()
+  d.skillHit:SetPoint("TOPRIGHT", -PADX, y)
+  y = y - 14
+  place(d.activeText, math.max(LINE, W.TextHeight(d.activeText, 2)))
+  y = y - FLOW_GAP
+  d.leaderName:ClearAllPoints()
+  d.leaderName:SetPoint("TOPLEFT", PADX, y)
+  d.leaderNote:ClearAllPoints()
+  d.leaderNote:SetPoint("TOPRIGHT", -PADX, y)
+  y = y - 14
+  place(d.leaderText, math.max(LINE, W.TextHeight(d.leaderText, 2)))
+  y = y - FLOW_GAP
+  place(d.trainLine)
+  y = y - 1
+  place(d.evolveLine)
+end
+
 local function updateDetail(f, animateXp)
   local D = UI.Data
   local d = f.detail
@@ -342,6 +373,7 @@ local function updateDetail(f, animateXp)
     d.evolve:SetStyle("default")
     d.evolveLine:SetText("")
   end
+  flowDetail(d)
 end
 
 ---------------------------------------------------------------------------------------------------
@@ -420,10 +452,20 @@ local function create(parent)
   f.message = W.Message(f, INNER)
   f.message:SetPoint("TOPLEFT", G, MESSAGE_Y)
 
+  -- The collection's how-to line shares the message line: a message covers it while it shows.
+  f.collectionHint = W.Text(f, "small", nil, "dim")
+  f.collectionHint:SetPoint("CENTER", f.message, "CENTER", 0, 0)
+  f.collectionHint:SetWidth(INNER)
+  f.message.onChange = function(saying) f.collectionHint:SetShown(not saying) end
+
   f.collectionTitle = W.Text(f, "normal", "Collection", "gold")
   f.collectionTitle:SetPoint("TOPLEFT", G, TITLE_Y)
-  f.collectionHint = W.Text(f, "small", nil, "dim")
-  f.collectionHint:SetPoint("TOPRIGHT", -G, TITLE_Y - 2)
+  -- Colour filters and the sort order (like a monster box's): settings, so the grid opens as it was left.
+  f.collectionBar = W.CollectionBar(f, function()
+    f:Refresh()
+    f.grid:ScrollTo(0)
+  end)
+  f.collectionBar:SetPoint("TOPRIGHT", -G, TITLE_Y + 2)
 
   local gridW = CELL * GRID_COLS + CELL_GAP_X * (GRID_COLS - 1)
   local gridX = math.floor((400 - gridW) / 2)
@@ -784,8 +826,15 @@ local function create(parent)
     D.skillLines(self.leaderLine, self.helperLine, preview, SKILL_LINES, hintDue and 2 or 3)
     if not preview then self.leaderLine:SetHeight(LINE) end
 
-    local collection = D.collection()
-    self.collectionTitle:SetText("Collection (" .. fmtInt(#collection) .. ")")
+    local filter = D.setting("collectionFilter")
+    local collection = D.collection(D.setting("collectionSort"), filter)
+    local owned = D.collectionCount()
+    if filter ~= "all" and #collection ~= owned then
+      self.collectionTitle:SetText("Collection (" .. fmtInt(#collection) .. " of " .. fmtInt(owned) .. ")")
+    else
+      self.collectionTitle:SetText("Collection (" .. fmtInt(owned) .. ")")
+    end
+    self.collectionBar:Refresh()
     if inRun then
       self.collectionHint:SetText("Run in progress: the team is locked")
       Theme.SetColor(self.collectionHint, "bad")
@@ -796,6 +845,12 @@ local function create(parent)
       self.collectionHint:SetText("Click a slot, then a creature, to place it")
       Theme.SetColor(self.collectionHint, "dim")
     end
+    if #collection == 0 and owned > 0 then
+      local info = ns.Orbs and ns.Orbs.info and ns.Orbs.info[filter]
+      self.collectionHint:SetText("No " .. (info and info.name or "such") .. " creatures yet. Click the lit orb to see them all.")
+      Theme.SetColor(self.collectionHint, "dim")
+    end
+    self.collectionHint:SetShown(not self.message:IsSaying())
     self.grid:SetItems(collection)
 
     updateDetail(self, animateXp)
@@ -814,7 +869,15 @@ local function show(f, uid)
   local team, index = D.team()
   if f.teamIndex ~= index then f.selected = nil end
   f.teamIndex = index
-  if uid and D.entry(uid) then f.selected = uid end
+  if uid and D.entry(uid) then
+    f.selected = uid
+    -- Opened on a creature (Home's "Next:" line): a colour filter that hides it is lifted.
+    local filter = D.setting("collectionFilter")
+    local def = D.def(D.entry(uid).key)
+    if filter ~= "all" and not (def and (def.attr == filter or def.sub == filter)) then
+      D.setSetting("collectionFilter", "all")
+    end
+  end
   -- Start on the leader, so the panel is never empty for a player who has a team.
   if not (f.selected and D.entry(f.selected)) then f.selected = team[1] end
   f:Refresh()

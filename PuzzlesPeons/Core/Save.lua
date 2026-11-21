@@ -16,12 +16,16 @@ Save.DEFAULT_SETTINGS = {
   reopenAfterCombat = false,
   scale = 1.0,
   showDamageNumbers = true,
+  collectionSort = "rarity",  -- the Team screen's collection order (UI.Data.COLLECTION_SORTS)
+  collectionFilter = "all",   -- "all" or one colour
 }
 
 local ENUMS = {
   anim = { full = true, reduced = true, minimal = true },
   moveTime = { relaxed = true, standard = true, brisk = true },
   combat = { hide = true, stay = true },
+  collectionSort = { rarity = true, level = true, attr = true, family = true, new = true },
+  collectionFilter = { all = true, fire = true, frost = true, nature = true, holy = true, shadow = true },
 }
 
 -- Migrations: MIGRATIONS[v] upgrades a db from version v-1 to v, in place.
