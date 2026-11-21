@@ -1,7 +1,9 @@
 local ADDON, ns = ...
 -- The saved-team tabs on ns.Widgets: W.TeamTabs (see Widgets.lua for the rules widgets follow).
--- The Team screen shows all five places (a saved team is its number and its leader's icon, a free place is
--- "+"); Home shows the saved teams only, as numbers. The strip only draws and reports clicks: the screen
+-- The Team screen shows all five places (a saved team is its number and its leader's icon; the first free
+-- place reads "+ New", a click there saves a copy of the current team; the other free places are blank, so
+-- the strip shows how many teams fit without a row of identical "+" signs); Home shows the saved teams
+-- only, as numbers. The strip only draws and reports clicks: the screen
 -- decides what a click does, through ns.UI.Data.
 local Theme = ns.Theme
 local UI = ns.UI
@@ -15,7 +17,7 @@ local FACE_LIT = { 0.50, 0.34, 0.10 }   -- the lit half of a segmented choice: t
 local function paint(tab)
   local team = tab.team
   local lit = team ~= nil and team.active
-  local empty = team == nil or team.empty
+  local empty = (team == nil or team.empty) and not tab.isNew
   local over = tab.over and not tab.locked
   local face = lit and FACE_LIT or (over and FACE_OVER or FACE)
   tab.bg:SetColorTexture(face[1], face[2], face[3], 1)
@@ -83,7 +85,7 @@ function W.TeamTabs(parent, opts)
     local D = UI.Data
     local teams = D.teams()
     local locked = D.run() ~= nil
-    local shown, saved = 0, 0
+    local shown, saved, x, newShown = 0, 0, 0, false
     for i = 1, #teams do
       local team = teams[i]
       if not team.empty then saved = saved + 1 end
@@ -95,9 +97,17 @@ function W.TeamTabs(parent, opts)
           self.tabs[shown] = tab
         end
         tab.team, tab.locked = team, locked
+        tab.isNew = team.empty and not newShown
+        if tab.isNew then newShown = true end
+        local label = fmtInt(team.index)
+        if team.empty then label = tab.isNew and "+ New" or "" end
+        tab.label:SetText(label)
+        local w = tabW
+        if tab.isNew then w = math.max(tabW, math.ceil((tab.label.GetStringWidth and tab.label:GetStringWidth() or 30) + 10)) end
+        tab:SetWidth(w)
         tab:ClearAllPoints()
-        tab:SetPoint("TOPLEFT", (shown - 1) * (tabW + gap), 0)
-        tab.label:SetText(team.empty and "+" or fmtInt(team.index))
+        tab:SetPoint("TOPLEFT", x, 0)
+        x = x + w + gap
         tab.label:ClearAllPoints()
         local icon = tab.icon and not team.empty and team.leader and D.icon(team.leader) or nil
         if tab.icon then
@@ -115,7 +125,7 @@ function W.TeamTabs(parent, opts)
       self.tabs[i]:Hide()
     end
     self.saved = saved
-    self:SetWidth(math.max(tabW, shown * tabW + math.max(0, shown - 1) * gap))
+    self:SetWidth(math.max(tabW, x - gap))
     return shown
   end
 

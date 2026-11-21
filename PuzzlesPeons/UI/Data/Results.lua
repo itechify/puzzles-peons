@@ -160,6 +160,7 @@ function D.result()
         fromFrac = (fromLevel < cap and needBefore and needBefore > 0) and (xpBefore / needBefore) or 1,
         frac = (needAfter and needAfter > 0) and ((entry.xp or 0) / needAfter) or 1,
         gained = (fromLevel < cap) and out.xp or 0,
+        xp = entry.xp or 0, need = needAfter,   -- where it stands in its level now (need nil at the cap)
       }
     end
   end

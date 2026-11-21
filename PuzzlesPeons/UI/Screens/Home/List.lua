@@ -1,7 +1,9 @@
 local ADDON, ns = ...
 -- Home screen: the dungeon list. Three cards show at a time, whatever the number of dungeons. The mouse
--- wheel moves the list one card; a slim rail in the right gutter shows where it is, and a small "N more"
--- tab on an edge with cards beyond it says how many there are and moves the list when clicked.
+-- wheel moves the list one card; a slim rail in the right gutter shows where it is, and small "N more" tabs
+-- in the header row, beside the "Dungeons" title, say how many cards are above and below and move the list
+-- when clicked. They sit in that row because the gaps around the list are too thin to hold them without
+-- covering a card's border (the fullest Home has about 20 px to spare in all).
 -- The list opens on the dungeon the player is up to and then stays where the player leaves it (focusList).
 local HU = ns.HomeUI
 local Theme = ns.Theme
@@ -14,8 +16,13 @@ local ROW_GAP = HU.ROW_GAP
 local LIST_H = HU.LIST_H
 local fmtInt = ns.Util.fmtInt
 
-local MORE_W, MORE_H = 72, 14
+local MORE_W, MORE_H = 52, 16
+local MORE_GAP = 3
 local RAIL_W = 4
+-- The header row's free stretch: from the title to the Supplies button (or, without supplies, to the
+-- gold amount), in the screen's own x.
+local SUPPLIES_LEFT = 400 - G - 74 - (HU.WELL + 3) - HU.WELL - 4 - HU.SUPPLY_BUTTON_W
+local GOLD_LEFT = 400 - G - 96
 
 -- One line for a card that is off screen: its name and whether it can be played.
 local function hiddenLine(def)
@@ -51,13 +58,13 @@ local function createMore(list, dir)
   b.bg:SetPoint("BOTTOMRIGHT", -1, 1)
   b.arrow = b:CreateTexture(nil, "ARTWORK")
   b.arrow:SetTexture(ns.OrbArt.Media("chevron"))
-  b.arrow:SetSize(10, 10)
-  b.arrow:SetPoint("LEFT", 6, 0)
+  b.arrow:SetSize(9, 9)
+  b.arrow:SetPoint("LEFT", 3, 0)
   -- The chevron art points right: a quarter turn makes it point up or down.
   if b.arrow.SetRotation then b.arrow:SetRotation(dir < 0 and math.pi / 2 or -math.pi / 2) end
   b.arrow:SetVertexColor(1, 0.85, 0.3)
   b.label = W.Text(b, "small", nil, "goldBright")
-  b.label:SetPoint("LEFT", b.arrow, "RIGHT", 4, 0)
+  b.label:SetPoint("LEFT", b.arrow, "RIGHT", 2, 0)
   b:SetScript("OnEnter", function(self)
     self.over = true
     paintMore(self)
@@ -82,23 +89,49 @@ local function createMore(list, dir)
   return b
 end
 
--- Shows each tab when cards are hidden on its side, with their number. Runs after every repaint of the list.
+-- Shows each tab when cards are hidden on its side, with their number, side by side right of the title.
+-- When the two do not fit the row's free stretch they drop the word "more" (the tooltip names the cards).
+-- Runs after every repaint of the list.
 local function updateMore(list)
   if not list.more then return end
   local above, below = list:Hidden()
   local items = list.items
+  local screen = list.screen
+  local title = screen and screen.header
+  local x0 = G + ((title and title.GetStringWidth) and title:GetStringWidth() or 64) + 6
+  local x1 = (screen and screen.supplyButton and screen.supplyButton:IsShown()) and (SUPPLIES_LEFT - 4) or GOLD_LEFT
+  local function size(b, n, short)
+    b.label:SetText(short and fmtInt(n) or (fmtInt(n) .. " more"))
+    local w = 3 + 9 + 2 + (b.label.GetStringWidth and b.label:GetStringWidth() or 40) + 4
+    b:SetWidth(math.max(short and 0 or MORE_W, math.ceil(w)))
+    return b:GetWidth()
+  end
+  local shown = {}
   for _, b in ipairs(list.more) do
     local n = b.dir < 0 and above or below
     b:SetShown(n > 0)
     if n > 0 then
-      b.hidden = {}
+      b.hidden, b.count = {}, n
       local first = b.dir < 0 and 1 or (#items - n + 1)
       for i = first, first + n - 1 do b.hidden[#b.hidden + 1] = items[i] end
-      b.label:SetText(fmtInt(n) .. " more")
-      local w = 6 + 10 + 4 + (b.label.GetStringWidth and b.label:GetStringWidth() or 40) + 7
-      b:SetWidth(math.max(MORE_W, math.floor(w + 0.5)))
-      paintMore(b)
+      shown[#shown + 1] = b
     end
+  end
+  for _, short in ipairs({ false, true }) do
+    local total = 0
+    for i, b in ipairs(shown) do total = total + size(b, b.count, short) + (i > 1 and MORE_GAP or 0) end
+    if x0 + total <= x1 then break end
+  end
+  local x = x0
+  for _, b in ipairs(shown) do
+    b:ClearAllPoints()
+    if title then
+      b:SetPoint("LEFT", title, "LEFT", x - G, 0)
+    else
+      b:SetPoint("TOPLEFT", list, "TOPLEFT", x - G, MORE_H + 6)
+    end
+    x = x + b:GetWidth() + MORE_GAP
+    paintMore(b)
   end
 end
 
@@ -110,30 +143,46 @@ local function createList(screen)
     update = HU.updateRow,
     onRefresh = updateMore,
   })
+  list.screen = screen
   list.more = { createMore(list, -1), createMore(list, 1) }
-  -- Each tab straddles its edge of the list, in the middle of the gap to the next section: it covers
-  -- card and panel borders only.
-  list.more[1]:SetPoint("CENTER", list, "TOPLEFT", INNER / 2, 2)
-  list.more[2]:SetPoint("CENTER", list, "BOTTOMLEFT", INNER / 2, -3)
   updateMore(list)
   return list
 end
 
--- Where the list opens (called when the screen is shown, after its Refresh). The newest open dungeon is
--- brought on screen the first time and again whenever another one opens; a run in progress always has its
--- card on screen. Otherwise the list stays where the player left it.
+-- The card the list should open on: the dungeon the "Next:" line names (a dungeon to clear, a medal to
+-- earn), else the first open dungeon not cleared yet. P&D opens on its newest content; here the newest
+-- card is often locked or long done, so the list opens on the player's next step. With nothing to point
+-- at (everything open is cleared) it returns nil: the list opens at the top, the easiest dungeon, and then
+-- stays where the player leaves it. Returns the key and its index.
+local function focusTarget(screen)
+  local D = UI.Data
+  local items = screen.list.items
+  local goal = screen.goal
+  local want = goal and (goal.kind == "dungeon" or goal.kind == "medal") and goal.target or nil
+  local first
+  for i = 1, #items do
+    local key = D.dungeonKey(items[i])
+    if key and key == want then return key, i end
+    if key and not first then
+      local state = D.dungeonState(key)
+      if state.unlocked and state.clears == 0 then first = i end
+    end
+  end
+  if first then return D.dungeonKey(items[first]), first end
+  return nil   -- nothing new to point at: the list opens at the top, then stays where the player leaves it
+end
+
+-- Where the list opens (called when the screen is shown, after its Refresh). The card of focusTarget is
+-- brought on screen the first time and again whenever the target changes; a run in progress always has
+-- its card on screen. Otherwise the list stays where the player left it.
 local function focusList(screen)
   local D = UI.Data
   local list = screen.list
   local items = list.items
-  local frontier, frontierAt
-  for i = 1, #items do
-    local key = D.dungeonKey(items[i])
-    if key and D.dungeonState(key).unlocked then frontier, frontierAt = key, i end
-  end
-  if frontier and frontier ~= screen.frontier then
-    screen.frontier = frontier
-    list:EnsureVisible(frontierAt)
+  local target, at = focusTarget(screen)
+  if target and target ~= screen.frontier then
+    screen.frontier = target
+    list:EnsureVisible(at)
   end
   local run = D.run()
   if run then

@@ -34,49 +34,70 @@ local function levelColor(teamLevel, recommended)
   return "bad"
 end
 
+-- One drop for the card's tooltip: "Hogger  50%  (boss, new)". Short notes: the tooltip must fit the screen.
 local function dropDetail(drop)
   local D = UI.Data
   local text = drop.name .. "  " .. D.percent(drop.chance)
   local notes = {}
   if drop.boss and drop.firstClear then
-    notes[#notes + 1] = "guaranteed on the first clear"
+    notes[#notes + 1] = "sure on the first clear"
   elseif drop.boss then
     notes[#notes + 1] = "boss"
   end
   local bonus = math.floor(((drop.chance or 0) - (drop.base or 0)) * 100 + 0.5)
   if bonus > 0 and not (drop.boss and drop.firstClear) then
-    notes[#notes + 1] = "+" .. fmtInt(bonus) .. "% from earlier misses"
+    notes[#notes + 1] = "+" .. fmtInt(bonus) .. "% from misses"
   end
   if not drop.owned then
     notes[#notes + 1] = "new"
   elseif drop.maxed then
-    notes[#notes + 1] = "owned, max skill: becomes gold"
+    notes[#notes + 1] = "owned, max skill: gold"
   else
-    notes[#notes + 1] = "owned: raises its skill level"
+    notes[#notes + 1] = "owned: skill up"
   end
   return text .. "  (" .. table.concat(notes, ", ") .. ")", drop.owned and "text" or "good"
 end
 
+-- The card's tooltip, short enough to fit the screen: what the dungeon is, what beats a team there, whether
+-- the team is ready, what it pays and who can join, then progress. Rules that are the same on every card
+-- (what a medal pays) are in the medal icons' own tooltips.
 -- face: the Heroic info (UI.Data.heroic) when the card shows its Heroic side, else nil.
 local function rewardLines(def, key, face)
   local D = UI.Data
   local lines = {}
   local floors = type(def.floors) == "table" and #def.floors or 0
+  local rw = type(def.rewards) == "table" and def.rewards or nil
   -- The card has no room for the blurb: it opens the tooltip.
   if def.blurb and def.blurb ~= "" then lines[#lines + 1] = { def.blurb, "dim" } end
-  lines[#lines + 1] = fmtInt(floors) .. " floors, ending in a boss."
+  local length = fmtInt(floors) .. " floors, ending in a boss."
+  if rw and (rw.floorXp or rw.floorGold) then
+    length = length .. " Each floor: " .. fmt(rw.floorXp) .. " XP, " .. fmt(rw.floorGold) .. " gold."
+  end
+  if rw and (rw.bossXp or rw.bossGold) then
+    length = length .. " Boss: " .. fmt(rw.bossXp) .. " XP, " .. fmt(rw.bossGold) .. " gold."
+  end
+  lines[#lines + 1] = length
   -- What beats a team in this dungeon comes first; the level comparison is the second, smaller guide.
   -- On the Heroic face that is the modifier (the normal advice counts combos the modifier may change).
   local advice = D.dungeonAdvice(key)
   if face then
     lines[#lines + 1] = { "Heroic: " .. face.modifier.name, "heroic" }
     if face.modifier.text ~= "" then lines[#lines + 1] = { face.modifier.text, "goldBright" } end
+    local summary = face.summary
+    if summary == "" then
+      summary = "Enemy HP " .. D.mult(face.hpMult) .. ", attack " .. D.mult(face.atkMult) .. ". XP and gold " ..
+        D.mult(face.rewardMult) .. "."
+    end
+    local gain = face.contractGain > 1 and (" Each win adds " .. fmtInt(face.contractGain) .. " contract progress.") or ""
+    lines[#lines + 1] = { "On Heroic: " .. summary:sub(1, 1):lower() .. summary:sub(2) .. gain, "heroic" }
   elseif advice then
     lines[#lines + 1] = { advice, "goldBright" }
   end
   local prep = D.dungeonPrep(key)
   if prep then lines[#lines + 1] = { prep, "goldBright" } end
-  local note = (face or D.dungeonHard(key)) and D.leaderNote() or nil
+  local state = D.dungeonState(key)
+  -- A locked card leaves the evolved-leader advice to the day it opens.
+  local note = (state.unlocked and (face or D.dungeonHard(key))) and D.leaderNote() or nil
   if note then
     local why = D.leaderNoteLines(note)
     lines[#lines + 1] = { "Best with an evolved leader. " .. why[2][1], "warn" }
@@ -93,51 +114,25 @@ local function rewardLines(def, key, face)
     lines[#lines + 1] = { "Recommended level " .. fmtInt(recommended) .. ". Your team averages level " ..
       fmtInt(teamLevel) .. "." .. verdict, color == "good" and "dim" or color }
   end
-  local rw = def.rewards
-  if type(rw) == "table" then
-    if rw.floorXp or rw.floorGold then
-      lines[#lines + 1] = "Each floor: " .. fmt(rw.floorXp) .. " XP, " .. fmt(rw.floorGold) .. " gold."
+  if rw and state.clears == 0 then
+    if rw.firstClearXp or rw.firstClearGold then
+      lines[#lines + 1] = { "First clear bonus: " .. fmt(rw.firstClearXp) .. " XP, " .. fmt(rw.firstClearGold) .. " gold.", "good" }
     end
-    if rw.bossXp or rw.bossGold then
-      lines[#lines + 1] = "Boss: " .. fmt(rw.bossXp) .. " XP, " .. fmt(rw.bossGold) .. " gold."
-    end
-    if face then
-      local summary = face.summary
-      if summary == "" then
-        summary = "Enemy HP " .. D.mult(face.hpMult) .. ", attack " .. D.mult(face.atkMult) .. ". XP and gold " ..
-          D.mult(face.rewardMult) .. "."
-      end
-      lines[#lines + 1] = { "On Heroic: " .. summary:sub(1, 1):lower() .. summary:sub(2), "heroic" }
-      if face.contractGain > 1 then
-        lines[#lines + 1] = { "Each Heroic win adds " .. fmtInt(face.contractGain) .. " contract progress.", "gold" }
-      end
-    end
-    local state = D.dungeonState(key)
-    if state.clears == 0 then
-      if rw.firstClearXp or rw.firstClearGold then
-        lines[#lines + 1] = { "First clear bonus: " .. fmt(rw.firstClearXp) .. " XP, " .. fmt(rw.firstClearGold) .. " gold.", "good" }
-      end
-      if rw.trophy then
-        local use = D.itemUse(rw.trophy)
-        use = use and (" (" .. use:sub(1, 1):lower() .. use:sub(2) .. ")." ) or "."
-        lines[#lines + 1] = { "First clear trophy: " .. D.itemName(rw.trophy) .. use, "gold" }
-      end
+    if rw.trophy then
+      local use = D.itemUse(rw.trophy)
+      use = use and (" (" .. use:sub(1, 1):lower() .. use:sub(2) .. ")." ) or "."
+      lines[#lines + 1] = { "First clear trophy: " .. D.itemName(rw.trophy) .. use, "gold" }
     end
   end
-  local drops, dropsLine = D.drops(key, face)
+  local drops = D.drops(key, face)
   if #drops > 0 then
-    lines[#lines + 1] = " "
-    -- The core's own summary first, then every recruit with what its drop would mean for this save.
-    if dropsLine ~= "" then lines[#lines + 1] = { dropsLine, "gold" } end
-    lines[#lines + 1] = { "Chance for each defeated enemy that can join:", "dim" }
+    lines[#lines + 1] = { "Can join you when you win (chance for each one you defeat, +" .. D.pityStep() ..
+      " after each miss):", "dim" }
     for i = 1, #drops do
       local text, color = dropDetail(drops[i])
       lines[#lines + 1] = { text, color }
     end
-    lines[#lines + 1] = { "Each miss adds " .. D.pityStep() .. " to that creature's chance until it joins you.", "dim" }
   end
-  lines[#lines + 1] = { "Recruits join you when you clear the dungeon. Losing keeps half the floor rewards.", "dim" }
-  local state = D.dungeonState(key)
   if state.clears > 0 then
     local text = "Cleared " .. fmtInt(state.clears) .. (state.clears == 1 and " time." or " times.")
     if state.best then text = text .. " Best: " .. fmtInt(state.best) .. " turns." end
@@ -154,22 +149,23 @@ local function rewardLines(def, key, face)
   elseif heroic and not face then
     lines[#lines + 1] = { "Heroic is open: " .. heroic.modifier.name .. ". Switch with Normal / Heroic on this card.", "heroic" }
   end
+  -- Medals: the count, then the ones still to earn in a few words each (each icon's tooltip has the rest).
   local medals = D.medals(key)
   if #medals > 0 then
-    local earned = 0
-    for i = 1, #medals do
-      if medals[i].earned then earned = earned + 1 end
-    end
-    lines[#lines + 1] = " "
-    lines[#lines + 1] = { "Medals: " .. fmtInt(earned) .. " of " .. fmtInt(#medals) ..
-      " earned. Each pays gold once and adds 1 contract progress.", earned == #medals and "good" or "gold" }
-    -- Every medal with its goal, so the icons need no second hover to be understood.
+    local earned, todo = 0, {}
     for i = 1, #medals do
       local m = medals[i]
-      local pay = m.gold > 0 and (", +" .. fmt(m.gold) .. " gold") or ""
-      lines[#lines + 1] = { (m.earned and "Earned: " or "To earn: ") .. m.name .. ". " .. D.medalGoal(m.desc) ..
-        (m.earned and "" or pay) .. ".", m.earned and "good" or "text" }
+      if m.earned then
+        earned = earned + 1
+      else
+        -- Cleared and Heroic say their goal in their name.
+        local goal = (m.id ~= "cleared" and m.id ~= "heroic") and D.medalGoal(m.desc, true) or ""
+        todo[#todo + 1] = goal ~= "" and (m.name .. " (" .. goal .. ")") or m.name
+      end
     end
+    local text = "Medals: " .. fmtInt(earned) .. " of " .. fmtInt(#medals) .. " earned."
+    if #todo > 0 then text = text .. " To earn: " .. table.concat(todo, ", ") .. "." end
+    lines[#lines + 1] = { text, earned == #medals and "good" or "gold" }
   end
   return lines
 end
@@ -234,9 +230,10 @@ local function updateMedals(row, key, locked, small)
     if medal then
       m.icon:SetTexture(medal.icon)
       if m.icon.SetDesaturated then m.icon:SetDesaturated(not medal.earned) end
-      m.icon:SetAlpha(medal.earned and 1 or (locked and 0.3 or 0.5))
+      -- Unearned medals sit well back (grey and faint) so the earned ones stand out at a glance.
+      m.icon:SetAlpha(medal.earned and 1 or (locked and 0.22 or 0.32))
       local c = medal.earned and Theme.colors.borderBright or Theme.colors.borderDim
-      m.edge:SetColorTexture(c[1], c[2], c[3], medal.earned and 1 or 0.7)
+      m.edge:SetColorTexture(c[1], c[2], c[3], medal.earned and 1 or 0.45)
       -- Right-aligned: the last medal sits in the card's corner whatever their number.
       m:ClearAllPoints()
       m:SetSize(size, size)
@@ -478,12 +475,27 @@ local function updateRow(row, def)
     -- The note takes the place of the level comparison (the tooltip keeps it).
     if face then
       -- The Heroic face always leads with its modifier and keeps its level (the note gives up words first).
+      -- A team under the Heroic level keeps that warning too: the note then takes its short form, or
+      -- leaves the card (its tooltip and the Start tooltip still have it).
       local lead = Theme.Paint("heroic", face.modifier.name)
       local prefixes = { lead }
-      if face.recommended then
+      local color = face.recommended and members > 0 and levelColor(teamLevel, face.recommended) or "good"
+      if color ~= "good" then
+        local rec = fmtInt(face.recommended)
+        prefixes = {
+          lead .. "    Recommended Lv " .. rec .. "    " .. Theme.Paint(color, "Your team: Lv " .. fmtInt(teamLevel)),
+          lead .. "   Lv " .. rec .. "   " .. Theme.Paint(color, "Yours: Lv " .. fmtInt(teamLevel)),
+        }
+      elseif face.recommended then
         prefixes = { lead .. "    Recommended Lv " .. fmtInt(face.recommended), lead .. "   Lv " .. fmtInt(face.recommended) }
       end
       placeNote(row, note, prefixes)
+      if color ~= "good" and not row.evo:IsShown() then
+        for i = 1, #prefixes do
+          row.info:SetText(prefixes[i])
+          if (row.info.GetStringWidth and row.info:GetStringWidth() or 0) <= TEXT_W then break end
+        end
+      end
     else
       placeNote(row, note, { fmtInt(floors) .. " floors    Recommended Lv " .. fmtInt(recommended),
         "Recommended Lv " .. fmtInt(recommended), "Lv " .. fmtInt(recommended), "" })
@@ -615,8 +627,12 @@ local function updateRow(row, def)
     row.start:SetLabel("Locked")
     row.start:SetOn(false, "Clear " .. (state.unlockedBy or "the previous dungeon") .. " first.")
   elseif run then
-    row.start:SetLabel("Start")
-    row.start:SetOn(false, "Finish or abandon your current run first (" .. run.title .. ").")
+    -- One run at a time: the button says so without a click (the Continue run bar above is the way back).
+    local own = run.key == key and (run.heroic and true or false) == (face ~= nil)
+    row.start:SetLabel(own and "In progress" or "In a run")
+    row.start:SetOn(false, own and ("Your run is waiting on floor " .. fmtInt(run.floor) ..
+      ". Continue run, above the list, takes you back.") or
+      ("Finish or abandon your current run first (" .. run.title .. ")."))
   else
     local played = state.clears > 0
     if face then played = face.clears > 0 end

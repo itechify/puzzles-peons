@@ -43,11 +43,13 @@ end
 HU.LEADER_NOTE = "Best with an evolved leader"
 local NOTE = HU.LEADER_NOTE
 local NOTE_READY = { NOTE .. ". Evolve in Team >", NOTE .. ". Team >", "Evolve your leader in Team >", "Evolve in Team >" }
+-- Not ready yet: the short form leaves room for a Heroic face's level warning.
+local NOTE_WAIT = { NOTE, "Evolve your leader" }
 
 -- The info line with the evolved-leader note: the first wording and prefix that fit TEXT_W.
 function HU.placeLeaderNote(row, note, prefixes)
   local evo = row.evo
-  local texts = note.readyUid and NOTE_READY or { NOTE }
+  local texts = note.readyUid and NOTE_READY or NOTE_WAIT
   evo.note, evo.uid = note, note.readyUid
   -- Only the link takes the mouse: as plain text the card's own tooltip (which has the note) stays reachable.
   evo:EnableMouse(note.readyUid ~= nil)

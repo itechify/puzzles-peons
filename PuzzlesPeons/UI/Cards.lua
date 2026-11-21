@@ -6,6 +6,7 @@ local UI = ns.UI
 local W = ns.Widgets
 local min = math.min
 local setTexColor = K.setTexColor
+local PIP = 4   -- a skill pip's side
 
 ---------------------------------------------------------------------------------------------------
 -- Creature portrait and card
@@ -162,13 +163,15 @@ function W.CreatureCard(parent, size, opts)
   c.strip:SetColorTexture(0, 0, 0, 0.68)
 
   c.level = W.Text(art, "small", nil, "white")
-  c.level:SetPoint("BOTTOMLEFT", 4, 3)
+  c.level:SetPoint("BOTTOMLEFT", 3, 3)
 
+  -- Skill pips: a small two-step meter at the strip's right end (the first level is the lower pip), so the
+  -- level text keeps the rest of the strip.
   c.pips = {}
   for i = 1, 2 do
     local pip = art:CreateTexture(nil, "OVERLAY")
-    pip:SetSize(5, 5)
-    pip:SetPoint("BOTTOMRIGHT", -4 - (2 - i) * 7, 6)
+    pip:SetSize(PIP, PIP)
+    pip:SetPoint("BOTTOMRIGHT", -3, 4 + (i - 1) * (PIP + 1))
     c.pips[i] = pip
   end
 
@@ -233,7 +236,6 @@ function W.CreatureCard(parent, size, opts)
     self.icon:SetTexture(data.icon(info.key))
     self.icon:Show()
     self.strip:SetShown(not compact)
-    self.level:SetText((info.level and not compact) and ("Lv " .. ns.Util.fmtInt(info.level)) or "")
     local mainColor = Theme.AttrColor(def and def.attr)
     local subColor = (def and def.sub) and Theme.AttrColor(def.sub) or mainColor
     paintEdges(mainColor, subColor)
@@ -243,7 +245,21 @@ function W.CreatureCard(parent, size, opts)
     for i = 1, 2 do
       local pip = self.pips[i]
       pip:SetShown(i <= skillMax and not compact)
-      if i <= skill then setTexColor(pip, "goldBright") else pip:SetColorTexture(0.25, 0.22, 0.18, 1) end
+      if i <= skill then setTexColor(pip, "goldBright") else pip:SetColorTexture(0.32, 0.28, 0.22, 1) end
+    end
+    -- The level in what the pips leave of the strip: "Lv 23", or the bare number on a card too small for
+    -- "Lv 88" (decided once per card and pip count, so a grid of one size reads the same way throughout).
+    self.level:SetText("")
+    if info.level and not compact then
+      local pips = skillMax > 0
+      self.levelShort = self.levelShort or {}
+      if self.levelShort[pips] == nil then
+        self.level:SetText("Lv 88")
+        local room = self.size - 3 - (pips and (3 + PIP + 2) or 3)
+        self.levelShort[pips] = (self.level.GetStringWidth and self.level:GetStringWidth() or 0) > room
+      end
+      local n = ns.Util.fmtInt(info.level)
+      self.level:SetText(self.levelShort[pips] and n or ("Lv " .. n))
     end
     if self.caption and not self.captionFixed then
       self.caption:SetText(data.familyName(def and def.family))

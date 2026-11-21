@@ -64,7 +64,7 @@ local function create(parent)
     f.wells[i] = well
   end
   f.supplyButton = W.Button(f, {
-    text = "Supplies", width = 84, height = WELL, font = "small", icon = Theme.Icon("supplies"),
+    text = "Supplies", width = HU.SUPPLY_BUTTON_W, height = WELL, font = "small", icon = Theme.Icon("supplies"),
     tooltip = "Supplies", tooltipBody = {
       "Potions and oils for the hard moments. Buy them with gold and bring up to two into a dungeon.",
       { UI.Data.SUPPLY_HOW, "goldBright" }, { UI.Data.SUPPLY_BACK, "dim" } },

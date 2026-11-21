@@ -1,6 +1,6 @@
 local ADDON, ns = ...
--- Team: the saved-team tabs (five places: a click switches teams, "+" saves a copy of the current one in a
--- free place, Clear frees the current one), the five team slots (slot 1 is the leader, slot 5 the helper),
+-- Team: the saved-team tabs (five places: a click switches teams, "+ New" saves a copy of the current one in
+-- a free place, "Clear N" frees the current one), the five team slots (slot 1 is the leader, slot 5 the helper),
 -- the team's leader and helper skills,
 -- a detail panel for the selected creature with its actions (set as leader, add, remove, train, evolve),
 -- and the scrollable collection grid.
@@ -320,6 +320,8 @@ local function updateDetail(f, animateXp)
     if inRun then
       d.addRemove:SetOn(false, runReason)
     elseif not f:FirstEmptySlot() then
+      -- The label says why it is off, like Train and Evolve do on their lines.
+      d.addRemove:SetLabel("Team full")
       d.addRemove:SetOn(false, "The team is full. Click a team slot, then this creature, to swap it in.")
     else
       d.addRemove:SetOn(true)
@@ -402,7 +404,7 @@ local function create(parent)
     onPick = function(team) f:PickTeam(team) end,
   })
   f.tabs:SetPoint("TOPLEFT", G, TABS_Y)
-  f.tabsHint = W.Text(f, "small", "+ saves a copy of this team", "dim")
+  f.tabsHint = W.Text(f, "small", "+ New saves a copy of this team", "dim")
   f.tabsHint:SetPoint("LEFT", f.tabs, "RIGHT", 8, 0)
   f.clearTeam = W.Button(f, {
     text = "Clear", width = 52, height = TAB_H + 2, font = "small", style = "quiet",
@@ -794,6 +796,8 @@ local function create(parent)
     self.clearTeam:SetShown(several)
     if several then
       local name = D.teamName(select(2, D.team()))
+      -- The label names the team it clears (with five tabs beside it, "Clear" alone was ambiguous).
+      self.clearTeam:SetLabel("Clear " .. fmtInt(select(2, D.team())))
       self.clearTeam:SetTip("Clear " .. name, {
         "Frees this team's place for a new one. The creatures stay in your collection.",
         { "Another saved team becomes your team.", "dim" } })

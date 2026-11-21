@@ -418,7 +418,6 @@ function D.creatureTooltip(info)
     body[#body + 1] = " "
     body[#body + 1] = { "Leader skill: " .. leader.name, "gold" }
     body[#body + 1] = leader.text
-    body[#body + 1] = { "Applies in the Leader slot and in the Helper slot (slot 5).", "dim" }
   end
   local evoText, evoGold = D.evolveNeeds(info.key)
   if evoText then

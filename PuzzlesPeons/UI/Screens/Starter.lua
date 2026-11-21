@@ -146,7 +146,7 @@ local function createReveal(screen)
     local D = UI.Data
     local leaderDef = D.def(squad.leader)
     local leader = leaderDef and D.leader(leaderDef.leader)
-    self.leader:SetText(leader and (Theme.Paint("gold", "Leader · " .. leader.name .. ": ") .. leader.text) or "")
+    self.leader:SetText(leader and (Theme.Paint("gold", "Leader · " .. UI.Data.nameLead(leader.name)) .. leader.text) or "")
     self.hint:SetText("The first one leads the team: its leader skill rewards the matches it asks for. " ..
       "A fifth recruit goes in the helper slot. " .. D.HELPER_TIP .. ".")
     self.leader:SetAlpha(0)

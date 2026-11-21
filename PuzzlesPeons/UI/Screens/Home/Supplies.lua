@@ -291,6 +291,16 @@ local function updateSupplyRow(row, s)
     { "It takes an empty slot, or replaces one whose supply ran out.", "dim" },
     { D.SUPPLY_HOW, "goldBright" }, { D.SUPPLY_BACK, "dim" } })
   local label = "Bring"
+  -- None in the bag: no Bring button at all (a dead button on every row said only "buy first"); Buy moves
+  -- to the row's middle. The count on the icon reads "x0".
+  local none = s.count <= 0
+  row.bring:SetShown(not none)
+  row.buy:ClearAllPoints()
+  if none then
+    row.buy:SetPoint("RIGHT", -5, 0)
+  else
+    row.buy:SetPoint("TOPRIGHT", -5, -4)
+  end
   if s.free <= 0 then
     local why = "You have none in your bag. Buy one first."
     label = "Buy first"
@@ -409,6 +419,7 @@ local function addSupplyMethods(f)
       "It costs no turn, and what you don't use comes back.")
     W.Tooltip.Hide()
     shop:Show()
+    self:CoverTeamText()
     if D.run() then
       self:SupplyNote("Run in progress: what you pack is for the next run.", "dim")
     else
@@ -422,6 +433,15 @@ local function addSupplyMethods(f)
       W.Tooltip.Hide()
       self.shop:Hide()
     end
+    self:CoverTeamText()
+  end
+
+  -- The shop ends level with the team panel's skill lines, and through the dimmer those lines read as cut
+  -- by its bottom edge: they step aside while it is open.
+  function f:CoverTeamText()
+    local a = self:SuppliesShown() and 0 or 1
+    self.team.leader:SetAlpha(a)
+    self.team.helper:SetAlpha(a)
   end
 
   -- Buy one. The gold, the goal line and the Team badge can all change with it.
