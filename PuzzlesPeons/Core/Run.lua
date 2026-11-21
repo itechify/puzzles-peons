@@ -279,6 +279,21 @@ local function repairBoardMaps(b)
     end
     if next(b.meta) == nil then b.meta = nil end
   end
+  -- Orb modifiers: only on a cell with an orb, only positive integer values.
+  if b.mods ~= nil and type(b.mods) ~= "table" then b.mods = nil end
+  if b.mods then
+    for i, m in pairs(b.mods) do
+      if type(i) ~= "number" or i < 1 or i > n or b.cells[i] == nil or type(m) ~= "table" then
+        b.mods[i] = nil
+      else
+        for k, v in pairs(m) do
+          if type(k) ~= "string" or type(v) ~= "number" or v < 1 then m[k] = nil end
+        end
+        if next(m) == nil then b.mods[i] = nil end
+      end
+    end
+    if next(b.mods) == nil then b.mods = nil end
+  end
 end
 Run._repairBoardMaps = repairBoardMaps
 

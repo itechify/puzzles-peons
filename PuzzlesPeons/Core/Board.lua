@@ -11,6 +11,10 @@ local ADDON, ns = ...
 --   b.meta[i] = { fuse = n, dmg = d, src = actionKey, from = enemyKey }   per-orb state (Volatile Bombs).
 --               It belongs to the ORB: every function here that moves an orb moves its meta, and every
 --               function that changes an orb's type away from "bomb" drops it.
+--   b.mods[i] = { plus = 1, lock = 1, ... }   per-orb modifiers (enhanced, locked, hidden and so on; the keys
+--               are the mechanics' own, each a positive integer). Like meta it belongs to the ORB and moves with
+--               it, but a type change keeps it: only matching (clear), a reroll or Board.setMod removes a key.
+--               Kept apart from meta so the bomb rules never see it. Serialized as ";o=".
 
 local Board = {}
 ns.Board = Board
@@ -58,6 +62,7 @@ function Board.copy(b)
   for i = 1, Board.size(b) do out.cells[i] = b.cells[i] end
   out.fx = copyMap(b.fx)
   out.meta = copyMap(b.meta)
+  out.mods = copyMap(b.mods)
   return out
 end
 
@@ -65,6 +70,7 @@ end
 local function tidy(b)
   if b.fx and next(b.fx) == nil then b.fx = nil end
   if b.meta and next(b.meta) == nil then b.meta = nil end
+  if b.mods and next(b.mods) == nil then b.mods = nil end
 end
 
 local function sortedKeys(m)
@@ -93,6 +99,30 @@ end
 -- The bomb state of the orb on cell i (or nil).
 function Board.metaAt(b, i)
   return b.meta and b.meta[i] or nil
+end
+
+-- The modifiers of the orb on cell i (a table, or nil when it has none).
+function Board.modsAt(b, i)
+  return b.mods and b.mods[i] or nil
+end
+
+-- One modifier of the orb on cell i (nil when absent).
+function Board.mod(b, i, key)
+  local m = b.mods and b.mods[i]
+  return m and m[key] or nil
+end
+
+-- Sets (value = positive integer) or removes (value = nil) one modifier of the orb on cell i.
+function Board.setMod(b, i, key, value)
+  if value ~= nil then
+    b.mods = b.mods or {}
+    b.mods[i] = b.mods[i] or {}
+    b.mods[i][key] = value
+  elseif b.mods and b.mods[i] then
+    b.mods[i][key] = nil
+    if next(b.mods[i]) == nil then b.mods[i] = nil end
+    tidy(b)
+  end
 end
 
 -- Board.fromRows({"FFINLH", ...}) builds a board from letter rows (top row first). "." = empty.
@@ -124,7 +154,8 @@ local function int(v) return string.format("%d", math.floor(tonumber(v) or 0)) e
 
 -- Compact string for event logs and tests: "FFINLH/..." (rows, top first). A board with cell effects
 -- or orb state adds sections after the rows: ";w=<cell>:<turns>,..." (flooded cells) and
--- ";m=<cell>:<fuse>:<dmg>:<src>:<from>,..." (bombs; src and from may be empty). A plain board's string
+-- ";m=<cell>:<fuse>:<dmg>:<src>:<from>,..." (bombs; src and from may be empty) and
+-- ";o=<cell>:<key>=<n>:<key>=<n>,..." (orb modifiers, keys sorted). A plain board's string
 -- is exactly what builds before these mechanics wrote, and those strings still read.
 function Board.serialize(b)
   local s = table.concat(Board.toRows(b), "/")
@@ -144,6 +175,18 @@ function Board.serialize(b)
         .. ":" .. tostring(m.from or "")
     end
     s = s .. ";m=" .. table.concat(parts, ",")
+  end
+  if b.mods and next(b.mods) then
+    local parts = {}
+    for _, i in ipairs(sortedKeys(b.mods)) do
+      local keys = {}
+      for k in pairs(b.mods[i]) do keys[#keys + 1] = k end
+      table.sort(keys)
+      local item = int(i)
+      for _, k in ipairs(keys) do item = item .. ":" .. k .. "=" .. int(b.mods[i][k]) end
+      if #keys > 0 then parts[#parts + 1] = item end
+    end
+    if #parts > 0 then s = s .. ";o=" .. table.concat(parts, ",") end
   end
   return s
 end
@@ -169,6 +212,15 @@ function Board.deserialize(s)
             src = src ~= "" and src or nil, from = from ~= "" and from or nil }
         end
       end
+    elseif key == "o" then
+      for item in string.gmatch(body, "[^,]+") do
+        local i = item:match("^(%d+)")
+        if i then
+          for k, v in string.gmatch(item, ":(%a+)=(%d+)") do
+            Board.setMod(b, tonumber(i), k, tonumber(v))
+          end
+        end
+      end
     end
   end
   return b
@@ -187,6 +239,8 @@ function Board.swap(b, i, j)
   b.cells[i], b.cells[j] = b.cells[j], b.cells[i]
   local m = b.meta
   if m then m[i], m[j] = m[j], m[i] end
+  local o = b.mods
+  if o then o[i], o[j] = o[j], o[i] end
 end
 
 -- Applies a drag path (list of cell indices, path[1] = where the orb was picked up).
@@ -316,16 +370,19 @@ function Board.findCombos(b, unmatchable)
     end
   end
 
-  -- Shape facts used by skills (row enhance, cross, multi-line).
-  for _, combo in ipairs(combos) do combo.lines = 0 end
+  -- Shape facts used by skills (row enhance, cross, L, 3x3, multi-line).
+  local hRuns, vRuns = {}, {}
+  for _, combo in ipairs(combos) do combo.lines = 0; hRuns[combo] = {}; vRuns[combo] = {} end
   for _, run in ipairs(horizontalRuns) do
     local combo = comboOf[run[1]]
     combo.lines = combo.lines + 1
+    hRuns[combo][#hRuns[combo] + 1] = run
     if #run == cols then combo.fullRow = true end
   end
   for _, run in ipairs(verticalRuns) do
     local combo = comboOf[run[1]]
     combo.lines = combo.lines + 1
+    vRuns[combo][#vRuns[combo] + 1] = run
     if #run == rows then combo.fullCol = true end
   end
   for _, combo in ipairs(combos) do
@@ -340,18 +397,49 @@ function Board.findCombos(b, unmatchable)
           combo.cross = true
         end
       end
+      -- An L: exactly one horizontal and one vertical line of 3 that share an end cell (a corner).
+      local h, v = hRuns[combo], vRuns[combo]
+      if not combo.cross and #h == 1 and #v == 1 and #h[1] == 3 and #v[1] == 3 then
+        local hEnds = { [h[1][1]] = true, [h[1][3]] = true }
+        if hEnds[v[1][1]] or hEnds[v[1][3]] then combo.L = true end
+      end
+    elseif combo.count == 9 then
+      -- A 3x3 box: nine cells spanning exactly three columns and three rows.
+      local c0, c1, r0, r1 = cols, 1, rows, 1
+      for _, i in ipairs(combo.cells) do
+        local c, r = Board.cr(b, i)
+        if c < c0 then c0 = c end
+        if c > c1 then c1 = c end
+        if r < r0 then r0 = r end
+        if r > r1 then r1 = r end
+      end
+      if c1 - c0 == 2 and r1 - r0 == 2 then combo.box = true end
     end
+    combo.shape = Board.shapeOf(combo)
   end
   return combos
 end
 
+-- One word for a combo's most notable shape, for the log and the presentation: "box" (3x3), "cross",
+-- "L", "row" (a full row), "four" (exactly 4 orbs), or nil. Shapes pay nothing by themselves: awakenings
+-- and leader skills read them.
+function Board.shapeOf(combo)
+  if combo.box then return "box" end
+  if combo.cross then return "cross" end
+  if combo.L then return "L" end
+  if combo.fullRow then return "row" end
+  if combo.count == 4 then return "four" end
+  return nil
+end
+
 -- Clears matched cells. A matched bomb is defused: its orb and its fuse go together.
 function Board.clear(b, combos)
-  local m = b.meta
+  local m, o = b.meta, b.mods
   for _, combo in ipairs(combos) do
     for _, i in ipairs(combo.cells) do
       b.cells[i] = nil
       if m then m[i] = nil end
+      if o then o[i] = nil end
     end
   end
   tidy(b)
@@ -361,7 +449,7 @@ end
 -- A falling orb takes its meta along; cell effects stay put (orbs fall into and through water).
 function Board.gravity(b)
   local falls = {}
-  local m = b.meta
+  local m, o = b.meta, b.mods
   for c = 1, b.cols do
     local write = b.rows
     for r = b.rows, 1, -1 do
@@ -373,6 +461,7 @@ function Board.gravity(b)
           b.cells[j] = t
           b.cells[i] = nil
           if m then m[j], m[i] = m[i], nil end
+          if o then o[j], o[i] = o[i], nil end
           falls[#falls + 1] = { from = i, to = j, type = t }
         end
         write = write - 1
@@ -474,6 +563,7 @@ end
 function Board.reroll(b, rng, weights)
   for i = 1, Board.size(b) do b.cells[i] = nil end
   b.meta = nil
+  b.mods = nil
   return Board.fill(b, rng, weights)
 end
 

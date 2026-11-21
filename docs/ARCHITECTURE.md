@@ -55,6 +55,11 @@ so a normal run's board keeps exactly `{cols, rows, cells}`:
   `reroll`). `Board.placeBombs(b, rng, n, fuse, dmg, src, from)` draws like `convertRandom`; `Board.tickFuses(b) -> fuses {{cell, fuse}}, exploded {{cell, dmg, src, from}}`
   (an exploded bomb becomes Blight). Bombs never fall: `fill` and `refill` draw from `Board.SKY_TYPES` (the seven old types), whatever the weights say. `Board.ALL_TYPES`
   has eight types (bomb letter `X`).
+- `mods[i] = { key = n, ... }` (orb modifiers: enhanced, locked, hidden and so on, one positive integer per key) also belongs to the **orb** and moves with it in
+  `swap` and `gravity`, but a type change keeps it; `clear` and `reroll` drop it. Read with `Board.modsAt(b, i)` / `Board.mod(b, i, key)`, write with
+  `Board.setMod(b, i, key, n | nil)`. Serialized after the bomb section as `;o=<cell>:<key>=<n>:...` (keys sorted); `Run` repair drops malformed entries.
+- `Board.findCombos` gives each combo `count`, `lines`, `fullRow`, `fullCol`, `cross`, `L`, `box` and `shape` (`Board.shapeOf`: box, cross, L, row, four or nil).
+  The board event's steps carry them to the UI.
 - `Board.serialize` writes a plain board exactly as before (`"FFINLH/..."`) and adds `;w=<cell>:<turns>,...` and `;m=<cell>:<fuse>:<dmg>:<src>:<from>,...` sections only
   when the maps exist; `deserialize` reads both forms. `Board.copy` deep-copies the maps.
 
@@ -66,7 +71,7 @@ run = {
   tutorial = nil | { step = 1, path = {...} },
   heroic = nil | true, modifier = nil | { key, name, text, ...params },   -- deep copy of the dungeon's modifier
   firstClear = nil | true,
-  board = { cols, rows, cells, fx = nil | {...}, meta = nil | {...} },   -- see Board above; saved as the table itself
+  board = { cols, rows, cells, fx = nil | {...}, meta = nil | {...}, mods = nil | {...} },   -- see Board above; saved as the table itself
   hp, maxHp, rcv,
   team = { { uid, key, level, hp, atk, rcv, attr, sub, family, family2?, active, cd, cdMax, bound, helper = true|nil }, ... },  -- snapshot at start, slot 1 = leader
   target = nil | enemyIndex,
@@ -128,6 +133,7 @@ newer build keeps its version and only gets what this build needs repaired. A sh
 - v5: nothing is written; Heroic fields (`heroicClears`, `heroicBest`, `medals[key].heroic`) appear with the first Heroic win. A run in progress stays a normal run.
 - v6: a dungeon whose `unlock` target is closed opens it if the profile has `clears >= 1` (a save that beat the Deadmines finds Shadowfang open, with no notice and nothing granted).
 - (no version) Board mechanics add only the optional `board.fx` / `board.meta` fields, so no migration: an old run has neither and plays as before.
+- (no version) The board foundation (#4) adds only the optional `board.mods` field, so no migration: an old run has none and plays as before.
 - v7: saved teams. `profile.teams` is padded to five team tables and `activeTeam` is made an integer 1..5. Team 1 and any other team table the save had are kept as they are; a run in progress is untouched.
 - v8: Blackfathom Deeps and Gnomeregan. The v6 rule again: a dungeon whose `unlock` target is closed opens it if the profile has `clears >= 1`, so a save that beat
   Shadowfang finds Blackfathom open and Gnomeregan still locked. Nothing is granted; a run in progress is untouched (its team snapshot has no `family2`, which only

@@ -43,6 +43,10 @@ six real orbs at equal weight and never Blight.
 - **Resolution:** find matches, clear, gravity, seeded skyfall refill, repeat while new matches form (cascades). A match is a
   line of 3+ orbs of one type; matched orbs of one type that touch orthogonally are **one combo** (an L, a T, stacked lines). Every
   cascade adds combos.
+- **Shapes:** each combo records its shape: `four` (exactly 4 orbs), `row` (a full row), `L` (two lines of 3 sharing a corner, 5 orbs),
+  `cross` (a plus of 5) or `box` (a 3x3 square), plus `fullCol`. Shapes pay nothing by themselves; awakenings and leader skills read them.
+- **Orb modifiers:** an orb can carry modifiers (`board.mods`: enhanced, locked, hidden and the like, added by later mechanics). They
+  move with the orb, survive a type change and go when the orb is matched.
 
 ## Team
 

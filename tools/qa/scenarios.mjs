@@ -3532,6 +3532,56 @@ scenario('overlays', 'battle overlays at full and minimal animation: five combo 
   qa.checkIdle('battle after the overlay checks');
 });
 
+// The board foundation (#4): orb modifiers ride in the saved run and survive a /reload with the battle screen
+// drawing the board, and a real move's board event reports each combo's count and shape.
+scenario('foundation', 'board foundation: orb modifiers (board.mods) survive a /reload of a saved run without errors, and a real drag that makes exactly four in a line reports shape "four" in the turn\'s board event', (ctx) => {
+  const qa = ctx.make({ seed: 1404 });
+  qa.chooseStarter('kobold');
+  setupTeam(qa, ['kobold_geomancer', 'kobold_tunneler', 'kobold_vermin', 'kobold_laborer', 'murloc_forager'], 15);
+  qa.startDungeon('elwynn');
+  qa.settle();
+  qa.lua1('for _, e in ipairs(PuzzlesPeonsDB.run.enemies) do e.hp, e.maxHp = 50000, 60000 end PP_NS.Screens.battle._sync(false) return 1');
+
+  // A board laid out so that one drag makes exactly four Fire in the top row: F F F . with the fourth Fire
+  // one row down under the gap, and nothing else that matches.
+  qa.lua1(`local B = PP_NS.Board
+    local b = B.fromRows({ "FFFINL", "LDIFLD", "NLDINL", "DINLDI", "LDINLD" })
+    B.setMod(b, 1, "plus", 1)
+    B.setMod(b, 9, "lock", 2)
+    PuzzlesPeonsDB.run.board = b
+    PP_NS.Screens.battle._sync(false) return 1`);
+  qa.check(qa.lua1('return PP_NS.Board.serialize(PuzzlesPeonsDB.run.board)').endsWith(';o=1:plus=1,9:lock=2'), 'the run board carries the modifiers');
+
+  qa.reload();
+  qa.open();
+  qa.advance(300);
+  qa.check(qa.screen() === 'battle', `the run resumes on the battle screen (got ${qa.screen()})`);
+  qa.check(qa.lua1('local b = PuzzlesPeonsDB.run.board return PP_NS.Board.mod(b, 1, "plus") == 1 and PP_NS.Board.mod(b, 9, "lock") == 2') === true,
+    'both modifiers survive the /reload');
+
+  // The drag: pick up the Fire on row 2 col 4 (cell 10) and move it up into row 1 col 4 (cell 4).
+  qa.lua1(`local G = PP_NS.Game; local orig = G.submitMove
+    G.submitMove = function(db, path)
+      local ev, why = orig(db, path)
+      PP_PROBE.shapes = {}
+      for _, e in ipairs(ev or {}) do
+        if e.type == "board" then
+          for _, step in ipairs(e.steps or {}) do
+            for _, c in ipairs(step.combos or {}) do
+              PP_PROBE.shapes[#PP_PROBE.shapes + 1] = c.type .. ":" .. tostring(c.count) .. ":" .. tostring(c.shape)
+            end
+          end
+        end
+      end
+      return ev, why
+    end return 1`);
+  qa.drag([10, 4]);
+  qa.settle();
+  const shapes = qa.lua1('return table.concat(PP_PROBE.shapes or {}, ",")') || '';
+  qa.check(shapes.split(',')[0] === 'fire:4:four', `the first combo is four Fire, shape "four" (${shapes})`);
+  qa.check(qa.lua1('return PP_NS.Board.mod(PuzzlesPeonsDB.run.board, 1, "plus")') == null, 'the matched enhanced orb took its modifier with it');
+});
+
 scenario('collection', 'the Team screen\'s collection toolbar through the real UI: a colour filter keeps creatures of that first or second colour and counts them in the title, a second click shows all, Sort steps through its orders (each one checked against the data), both survive a /reload, an empty filter says so, and a creature opened from Home\'s Next line lifts a filter that hides it', (ctx) => {
   const qa = ctx.make({ seed: 909 });
   qa.chooseStarter('murloc');
