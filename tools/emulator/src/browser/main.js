@@ -73,6 +73,13 @@ document.body.innerHTML = `
       <button id="resetsv" title="Delete this addon's SavedVariables and reload">Reset SV</button>
     </div>
     <div class="group"><button id="combat" class="danger" title="Fires PLAYER_REGEN_DISABLED / ENABLED">Enter combat</button></div>
+    <div class="group"><select id="worldevent" title="Fires the client events of ordinary play (kills, quests, bosses)">
+      <option value="">World event...</option>
+      <option value="kill">Kill with experience</option><option value="kills">50 kills</option><option value="grey">Grey kill</option>
+      <option value="quest">Quest turned in</option><option value="level">Level up</option><option value="area">Area discovered</option>
+      <option value="boss">Dungeon boss</option><option value="raid">Raid boss</option><option value="bg">Battleground finished</option>
+      <option value="day">Clock +1 day</option><option value="week">Clock +1 week</option>
+    </select></div>
     <div class="group"><label>UI scale</label><select id="scale"></select><label>Screen</label><select id="res"></select></div>
     <div class="group"><input id="slash" placeholder="/slash command  (Enter)" spellcheck="false"></div>
     <div class="group">
@@ -196,6 +203,25 @@ $('combat').onclick = () => {
   world.setCombat(!world.combat);
   $('combat').classList.toggle('on', world.combat);
   $('combat').textContent = world.combat ? 'Leave combat' : 'Enter combat';
+};
+// Events of ordinary play outside the UI. Ids are made up and unique, so each one counts as new.
+let worldSeq = 1;
+$('worldevent').onchange = () => {
+  const kind = $('worldevent').value; $('worldevent').value = '';
+  const n = worldSeq++;
+  const inside = (type, fn) => { const was = world.instance; world.setInstance(type); fn(); world.setInstance(was); };
+  if (kind === 'kill') world.killUnit();
+  else if (kind === 'kills') for (let i = 0; i < 50; i++) world.killUnit();
+  else if (kind === 'grey') world.killUnit({ xp: 0 });
+  else if (kind === 'quest') world.turnInQuest(9000 + n, 500, 100);
+  else if (kind === 'level') world.levelUp();
+  else if (kind === 'area') world.discoverArea('Area ' + n, 40);
+  else if (kind === 'boss') inside('party', () => world.killBoss(9000 + n, 'Dungeon Boss ' + n));
+  else if (kind === 'raid') inside('raid', () => world.killBoss(9500 + n, 'Raid Boss ' + n, { size: 40 }));
+  else if (kind === 'bg') inside('pvp', () => { world.advanceServerTime(601); world.finishMatch(1); });
+  else if (kind === 'day') world.advanceServerTime(86400);
+  else if (kind === 'week') world.advanceServerTime(604800);
+  dirty.logs = dirty.chat = true;
 };
 $('scale').onchange = () => { const s = Number($('scale').value); prefs.scale = s; savePrefs(); world.setUIScale(s); };
 $('res').onchange = () => {

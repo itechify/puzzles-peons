@@ -262,7 +262,82 @@ but no dungeon uses it.
 - **Next goal:** Home always shows one "Next:" line (an evolve ready; then, when Shadowfang, Blackfathom Deeps or Gnomeregan is open and uncleared or every dungeon is open and a Heroic
   is unwon, what the unevolved leader's evolution still needs if its trophy is in the bag; unspent gold, the next locked dungeon, a missing medal, then the
   contract). Defeat recaps name the cause (combo shield, absorb, one big hit, poison, attrition) and the tip is written for it.
-- There are no energy timers, dailies or premium currency.
+- There are no energy timers and nothing is sold. One currency, Candles, is earned by playing (next section) and never
+  gates a run. The only daily is a small bonus for the first win of the day.
+
+## Candles (the earned currency)
+
+Puzzle & Dragons sells Magic Stones. Ours are Candles ("You no take candle!"), and the only way to get them is to play:
+WoW itself, and this game. Nothing is sold, there is no stamina, and starting a run never costs a Candle. They will pay
+for recruit draws (#43), continues (#44) and the other sinks (#45); `Economy.spend` is there for those tickets, and until
+they land Candles only add up. The rules are in `Core/Economy.lua` and the detection of WoW events in `UI/Earn.lua`.
+
+**From ordinary WoW play.** Frequent things fill a meter of 100 points and each full meter pays 1 Candle, so one kill
+never pays or toasts by itself. Rare things pay Candles at once.
+
+| Source | Detected by | Pays | Once per |
+|---|---|---|---|
+| A kill that gives experience | `PARTY_KILL` paired with the "X dies, you gain N experience" chat line, either order, within 1.5 s | 2 points (1 inside a dungeon or raid) | kill |
+| A quest turned in | `QUEST_TURNED_IN` | 25 points | quest, per character, per week |
+| A new level | `PLAYER_LEVEL_UP` | 40 points | level, per character |
+| An area discovered | `UI_INFO_MESSAGE` carrying the client's "Discovered" text | 10 points | area, per character |
+| A dungeon boss | `ENCOUNTER_END` (success) or `BOSS_KILL` in a 5-player instance | 1 Candle | boss, per character, per day |
+| A raid boss | the same in a raid | 2 Candles | boss, per character, per day |
+| A finished battleground | `PVP_MATCH_COMPLETE` in a battleground (not an arena) | 1 Candle | match |
+
+**In the addon**, paid inside the run commit and guarded by the run id like every other reward:
+
+| Source | Pays | Once per |
+|---|---|---|
+| First clear of a dungeon | 3 Candles | dungeon, ever |
+| Each medal (Cleared, Swift, Restricted, Heroic) | 1 Candle | medal, ever |
+| Winning a dungeon's Heroic | 2 Candles | dungeon, per week |
+| First win of the day, in any dungeon | 2 Candles | day |
+
+**Weekly caps**, for the whole account: 100 Candles from the meter, 20 from dungeon bosses, 16 from raid bosses and 6 from
+battlegrounds. A capped meter stops filling. The first time a cap is reached in a week one toast says so, and then it
+stays quiet. A Heroic that has paid this week, like a boss that has paid today, simply pays nothing until its reset.
+
+**Sizing.** The amounts assume a recruit draw costs 5 Candles (#43 sets the price). An hour of questing is roughly 75
+kills (150 points), 10 quests (250), 3 new areas (30) and part of a level (20): 450 points, 4 to 5 Candles, about one
+draw. A dungeon run is 5 bosses (5 Candles), about 120 kills at 1 point (1) and a turn-in or two: 6 to 7, a bit more.
+Inside the addon, the six dungeons hold 42 Candles once (18 from first clears, 24 from medals), then up to 12 a week from
+Heroics and 14 a week from the first win of each day.
+
+**Content far below you pays nothing.** A grey kill has no experience line, so it never pairs. A boss whose level was
+ten or more below yours when the fight started pays nothing. Quests are not checked: a quest pays its 25 points whatever
+its level. At the level cap the client sends no experience lines at all, so kills stop feeding the meter there; quests,
+areas, bosses and battlegrounds still pay. That gap is known and waits for a look at the real client.
+
+**Nothing pays twice.** Every grant has a key that is saved with the time it stops blocking, which is the end of the
+period it guards: a quest key lives a week, a boss key until the daily reset, a battleground key ten minutes, a Heroic
+key until the weekly reset. A `/reload` or relog finds the keys again. Only expired keys are ever pruned, and if the
+table were ever full (2,000 live keys) new keyed grants would be refused, never an old key dropped. Kills have no key: a
+death is counted once per session by its GUID and the client does not replay events after a reload.
+
+**Account or character.** The saved game is one per account, so there is one balance, one meter, one set of weekly caps
+and one ledger. Keys for things a character does (quests, levels, areas, bosses, battlegrounds) carry that character's
+GUID: an alt's quest is a different quest, but whatever an alt earns counts against the same weekly caps, so a stable of
+alts cannot multiply them. Nothing is keyed before the client knows the GUID. The in-addon sources are account-wide,
+like the collection they come from. Curator's rule of holding back what characters under level 10 earn is not built: the
+meter's weekly cap bounds what cheap low-level play can pay.
+
+**The clock** is the server's (`GetServerTime`), handed to the core with every call. The week ends at the client's own
+weekly reset when it reports one and at Tuesday 15:00 UTC otherwise; the day at the client's daily reset or 15:00 UTC.
+The end of the current week is saved, and only reaching it starts a new one, so a reset time the client reports now and
+then cannot restart the caps mid-week. A clock that slips back a little is held at the last one seen. One that jumps far
+back is believed, but what was paid this week still counts and every key still blocks.
+
+**What the player sees.** The balance sits in the window's title bar on every screen, with a thin line under it for the
+meter. Its tooltip explains Candles, shows the meter, the caps touched this week and the last six earnings. A toast
+("+3 Candles", and what for) shows when Candles arrive. The Candles are already saved by then. The toast never shows
+during combat or while a move is being dragged or resolved; what was earned meanwhile comes as one toast afterwards. It
+docks beside the open window and sits near the top of the screen when the window is closed. Settings has a "Candle
+toasts" switch, and `/pp candles` prints the balance and the meter.
+
+**Not built.** A bonus for a dungeon's last boss (it needs the encounter journal to know which boss is last). A check
+that the player took part in a battleground; the cap of 6 a week is the guard. A line for Candles on the results screen:
+the toast and the header show them, and `rewards.currency` carries the numbers for whoever adds one.
 
 ## Pacing targets
 
@@ -348,6 +423,10 @@ One line per revision, with its reason.
   needed late content that changes the drag itself. Gelihast's leader was first x2.5, x3.25 with Frost and Nature: with a Tidecaller helper that hit the cap on an
   easy two-colour condition and won every sim run in 11 turns, so it now asks for 5 combos. Leper Gnome and Viscous Fallout are Shadow, not Nature, so Frost
   does not double against almost every Gnomeregan enemy.
+- **Candles (#42):** one earned currency, paid by ordinary WoW play (a meter for kills, quests, levels and areas; bosses and
+  battlegrounds directly, under weekly caps) and by first clears, medals, weekly Heroic wins and the first win of the day.
+  Reason: recruit draws and continues need a currency, and it should come from playing, not from a shop. This reverses the old
+  "no premium currency" line; there is still no stamina and nothing is sold.
 - **Revision 7.1 (balance pass):** the sim lends the Peon squad the Twilight Acolyte instead of the Black Whelp in Heroic Blackfathom and in Gnomeregan; Thermaplugg is 18,500 HP and 850 ATK;
   Fallout's Blight weight is 0.04 and the two Heroics' multipliers are x1.05 / x1 (Blackfathom) and x1 / x1 (Gnomeregan). Gnomeregan's Swift medal is 12 turns (the pooled sim p25 moved from 13). Reason: the Peon squad won 29% of Heroic Gnomeregan
   and 35 to 41% of Heroic Blackfathom, and the Murloc squad 93% of normal Gnomeregan. The Worgen roster's 41% in Blackfathom is left (see the pacing section).

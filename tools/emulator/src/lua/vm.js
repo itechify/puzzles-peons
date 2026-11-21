@@ -322,6 +322,8 @@ export class LuaVM {
     const { lua } = this; const L = this.L;
     if (!fn || fn.ref === undefined) return undefined;
     const top = lua.lua_gettop(L);
+    // Room for the handler, the function and every argument (a chat event carries 17).
+    lua.lua_checkstack(L, args.length + 4);
     lua.lua_rawgeti(L, this.REG, this.tracebackRef);
     lua.lua_rawgeti(L, this.REG, fn.ref);
     for (const a of args) this.push(a);

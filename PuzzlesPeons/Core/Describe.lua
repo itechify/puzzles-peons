@@ -583,3 +583,125 @@ function Describe.heroic(x)
   return "Enemy HP " .. fmtMult(h.hpMult or 1) .. " and attack " .. fmtMult(h.atkMult or 1) ..
     ". XP and gold " .. fmtMult(h.rewardMult or 1) .. "."
 end
+
+------------------------------------------------------------------------ Candles (Core/Economy.lua)
+
+-- "1 Candle", "12 Candles", and with sign = true "+3 Candles".
+function Describe.candles(n, sign)
+  n = math.floor((tonumber(n) or 0) + 0.5)
+  local E = ns.Economy
+  local word = n == 1 and (E and E.NAME_ONE or "Candle") or (E and E.NAME or "Candles")
+  return ((sign and n >= 0) and "+" or "") .. fmtInt(n) .. " " .. word
+end
+
+local CURRENCY_FAMILY = { world = "Kills and quests", dungeon = "Dungeon bosses", raid = "Raid bosses",
+  pvp = "Battlegrounds" }
+function Describe.currencyFamily(family)
+  return CURRENCY_FAMILY[family] or Describe.family(family)
+end
+
+local function dungeonName(key)
+  local d = key and ns.Dungeons and ns.Dungeons[key]
+  return d and d.name or tostring(key or "")
+end
+
+local function withDetail(label, detail)
+  if type(detail) == "string" and detail ~= "" then return label .. ": " .. detail end
+  return label
+end
+
+-- What a ledger entry ({ source, detail }, from Economy.summary or Economy.unseen) was for.
+function Describe.currencySource(entry)
+  if type(entry) ~= "table" then return "" end
+  local source, detail = entry.source, entry.detail
+  if source == "meter" then return CURRENCY_FAMILY.world end
+  if source == "boss" then return withDetail("Dungeon boss", detail) end
+  if source == "raidBoss" then return withDetail("Raid boss", detail) end
+  if source == "battleground" then return "Battleground finished" end
+  if source == "firstClear" then return "First clear: " .. dungeonName(detail) end
+  if source == "heroic" then return "Heroic win: " .. dungeonName(detail) end
+  if source == "daily" then return "First win of the day" end
+  if source == "medal" then
+    local key, id = tostring(detail or ""):match("^(.-):(.+)$")
+    local name = ns.MedalNames and ns.MedalNames[id] or id
+    if not key then return "Medal" end
+    return tostring(name) .. " medal: " .. dungeonName(key)
+  end
+  if source == "cap" then return Describe.currencyFamily(detail) .. ": weekly limit reached" end
+  if source == "spend" then return (type(detail) == "string" and detail ~= "") and detail or "Spent" end
+  return withDetail(tostring(source or ""), detail)
+end
+
+-- How long ago, short enough for one tooltip line: "just now", "5m ago", "2h ago", "3d ago". "" without both times.
+function Describe.ago(t, now)
+  t, now = tonumber(t), tonumber(now)
+  if not t or not now or t <= 0 then return "" end
+  local s = now - t
+  if s < 60 then return "just now" end
+  if s < 3600 then return fmtInt(math.floor(s / 60)) .. "m ago" end
+  if s < 86400 then return fmtInt(math.floor(s / 3600)) .. "h ago" end
+  return fmtInt(math.floor(s / 86400)) .. "d ago"
+end
+
+-- The toasts for a batch of unseen ledger entries (Economy.unseen): every earning in one toast, then one
+-- per weekly limit. Each is { title, text, amount } or { title, text, cap = family }.
+local CURRENCY_MANY = { boss = "Dungeon bosses", raidBoss = "Raid bosses", medal = "Medals", battleground = "Battlegrounds" }
+function Describe.currencyToasts(entries)
+  local out, total, count, first, same, source, oneSource = {}, 0, 0, nil, true, nil, true
+  for _, entry in ipairs(entries or {}) do
+    if (entry.amount or 0) > 0 then
+      total, count = total + entry.amount, count + 1
+      local text = Describe.currencySource(entry)
+      if not first then first, source = text, entry.source end
+      if text ~= first then same = false end
+      if entry.source ~= source then oneSource = false end
+    end
+  end
+  if count > 0 then
+    -- One reward, or several with the same wording, keeps its own text; several of one kind are named
+    -- as a group ("Dungeon bosses"); a mix is counted.
+    local text = same and first or (oneSource and CURRENCY_MANY[source]) or ("From " .. fmtInt(count) .. " rewards")
+    out[1] = { title = Describe.candles(total, true), amount = total, text = text }
+  end
+  for _, entry in ipairs(entries or {}) do
+    if entry.source == "cap" then
+      out[#out + 1] = { title = "Weekly limit reached", cap = entry.detail,
+        text = Describe.currencyFamily(entry.detail) .. " pay again after the weekly reset." }
+    end
+  end
+  return out
+end
+
+-- The lines under the balance's tooltip title, from Economy.summary: how Candles are earned, the meter,
+-- this week's caps that have been touched, and the recent earnings. Each is { text, kind } with kind
+-- "how" | "meter" | "caps" | "head" | "entry" | "none".
+function Describe.currencyLines(summary, now)
+  local lines = {}
+  local function add(text, kind) lines[#lines + 1] = { text = text, kind = kind } end
+  add("You earn Candles by playing WoW: kills that give experience, quests, new levels and areas, and bosses. " ..
+    "First clears, medals and your first win each day pay too.", "how")
+  if type(summary) ~= "table" then return lines end
+  add("Next Candle from kills and quests: " .. fmtInt(summary.meter or 0) .. " / " .. fmtInt(summary.meterSize or 100), "meter")
+  local caps = {}
+  for _, c in ipairs(summary.caps or {}) do
+    if (c.used or 0) > 0 then
+      caps[#caps + 1] = Describe.currencyFamily(c.family):lower() .. " " .. fmtInt(c.used) .. " / " .. fmtInt(c.max)
+    end
+  end
+  if #caps > 0 then add("This week: " .. table.concat(caps, ", "), "caps") end
+  -- Newest first. Only the heading carries a time: an age on every entry wraps in the narrow tooltip.
+  local shown = 0
+  for _, entry in ipairs(summary.log or {}) do
+    if shown < 6 and entry.source ~= "cap" then
+      if shown == 0 then
+        local ago = Describe.ago(entry.t, now)
+        add("Recent" .. (ago ~= "" and (" (latest " .. ago .. ")") or ""), "head")
+      end
+      shown = shown + 1
+      local amount = (entry.amount >= 0 and "+" or "") .. fmtInt(entry.amount)
+      add(amount .. "  " .. Describe.currencySource(entry), "entry")
+    end
+  end
+  if shown == 0 then add("Nothing earned yet.", "none") end
+  return lines
+end

@@ -20,6 +20,7 @@ Core\Skills.lua
 Core\Run.lua
 Core\Profile.lua
 Core\Progression.lua
+Core\Economy.lua
 Core\Save.lua
 Core\Describe.lua
 Core\Game.lua
@@ -45,6 +46,7 @@ UI\Data\Skills.lua
 UI\Data\Supplies.lua
 UI\Data\Results.lua
 UI\Data\Teams.lua
+UI\Data\Economy.lua
 UI\Sequencer.lua
 UI\Sound.lua
 UI\OrbArt.lua
@@ -52,6 +54,8 @@ UI\Models.lua
 UI\BoardView.lua
 UI\BoardHazards.lua
 UI\MainFrame.lua
+UI\Toasts.lua
+UI\Earn.lua
 UI\SelfCheck.lua
 UI\Screens\Home.lua
 UI\Screens\Home\LeaderNote.lua

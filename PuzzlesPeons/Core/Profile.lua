@@ -27,6 +27,7 @@ function Profile.new()
     bag = {},       -- [supplyKey] = count (Revision 3)
     loadout = {},   -- up to LOADOUT_MAX supply keys brought on the next run (a preference, Revision 3)
     lastSpend = nil, -- profile.nextRunId when gold was last spent (Game.nextGoal)
+    economy = nil,   -- Candles: balance, meter, weekly caps, keys and ledger (Core/Economy.lua); nil until the first grant
   }
 end
 
@@ -177,6 +178,8 @@ function Profile.repair(p)
   p.medals = Profile.repairMedals(p.medals)
   p.bag = Profile.repairBag(p.bag)
   p.loadout = Profile.repairLoadout(p.loadout)
+  -- Candles (Core/Economy.lua): optional, nil until the first one is earned.
+  if p.economy ~= nil and ns.Economy then p.economy = ns.Economy.repair(p.economy) end
   if p.lastSpend ~= nil then
     local n = tonumber(p.lastSpend)
     p.lastSpend = n and math.floor(n) or nil

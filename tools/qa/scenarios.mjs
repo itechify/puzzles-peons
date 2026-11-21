@@ -4105,6 +4105,286 @@ scenario('enemyside', 'three enemies: intent lines never wrap a unit onto its ow
 });
 
 // ---------------------------------------------------------------------------------------------------------------
+// Candles (#42): the currency earned by ordinary play. World events are fired by the emulator's world helpers
+// (qa.w.killUnit, turnInQuest, levelUp, discoverArea, killBoss, finishMatch) with the client's payloads; the
+// server clock is pinned and moved by hand.
+const CANDLE_T0 = 1795017600; // 2026-11-18 16:00 UTC: an hour after the daily reset, a day after the weekly one
+const ECO = 'PuzzlesPeonsDB.profile.economy';
+const candles = (qa) => qa.lua1(`local e = ${ECO}; return e and e.balance or 0`);
+const candleMeter = (qa) => qa.lua1(`local e = ${ECO}; return e and e.meter or 0`);
+const candleToast = (qa) => {
+  const s = qa.lua1(`local s = PP_NS.Toasts.State(); local c = s.current
+    local vis = s.frame ~= nil and s.frame:IsVisible()
+    return (vis and "1" or "0") .. "|" .. (c and c.title or "") .. "|" .. (c and c.text or "") .. "|" .. s.queued`);
+  const [shown, title, text, queued] = s.split('|');
+  return { shown: shown === '1', title, text, queued: Number(queued) };
+};
+const candleHeader = (qa) => qa.lua1('local c = PuzzlesPeonsFrame.candles; return c:IsVisible() and c.text:GetText() or "hidden"');
+// Lets every waiting toast play out (nothing blocks them here).
+function drainToasts(qa, maxMs = 40000) {
+  for (let t = 0; t < maxMs; t += 200) {
+    const s = candleToast(qa);
+    if (!s.shown && s.queued === 0 && qa.lua1('local _, n = PP_NS.Economy.unseen(PuzzlesPeonsDB); return #PP_NS.Economy.unseen(PuzzlesPeonsDB)') === 0) return t;
+    qa.advance(200);
+  }
+  return maxMs;
+}
+
+scenario('candles', 'Candles (#42) through the real UI and emulated world events: kills pair with their experience line and fill the meter (grey kills, quest experience and a late line pay nothing), quests, levels and areas pay once per character, bosses once a day up to the weekly cap (shared by alts, back after the reset), battlegrounds, nothing twice across /reload, toasts wait out combat and a resolving move and dock beside the window, a won run pays inside its commit, the header balance and its tooltip, the Settings switch', (ctx) => {
+  const qa = ctx.make({ seed: 4242 });
+  const w = qa.w;
+  w.setServerTime(CANDLE_T0);
+  qa.chooseStarter('kobold');
+  setupTeam(qa, ['murloc_tidehunter', 'murloc_forager', 'murloc_oracle', 'murloc_coastrunner', 'kobold_geomancer'], 15);
+  toHome(qa);
+
+  // --- Before anything is earned: no saved table, a 0 in the header, a tooltip that explains.
+  qa.check(qa.lua1(`return ${ECO} == nil`) === true, 'no economy table before the first Candle');
+  qa.check(candleHeader(qa) === '0', `the header shows 0 Candles (${candleHeader(qa)})`);
+  let tip = qa.tipOf('PuzzlesPeonsFrame.candles');
+  qa.check(/^Candles: 0 \|/.test(tip) && /You earn Candles by playing WoW/.test(tip) && /Next Candle from kills and quests: 0 \/ 100/.test(tip) && /Nothing earned yet\./.test(tip),
+    `the balance tooltip explains Candles and shows an empty meter (${tip})`);
+  qa.unhover();
+  qa.check(qa.lua1('return PP_NS.Earn.stats.registered') === 9, 'the nine world events are registered');
+
+  // --- Out in the world with the window closed.
+  qa.esc();
+  qa.check(qa.shown() === false, 'window closed');
+  for (let i = 0; i < 49; i++) w.killUnit({ name: 'Kobold Vermin', xp: 45 });
+  qa.check(candles(qa) === 0 && candleMeter(qa) === 98, `49 kills with experience fill the meter to 98 (${candles(qa)} / ${candleMeter(qa)})`);
+  qa.check(candleToast(qa).shown === false, 'no toast for meter points');
+  // A grey kill has no experience line; quest experience has no kill; a line that comes too late pairs with nothing.
+  w.killUnit({ xp: 0 }); qa.advance(2000);
+  w.gainExperience(320); qa.advance(2000);
+  w.killUnit({ xp: 0 }); qa.advance(2000);
+  w.chatEvent('CHAT_MSG_COMBAT_XP_GAIN', 'Kobold Vermin dies, you gain 45 experience.'); qa.advance(2000);
+  w.killUnit({ xp: 0 }); qa.advance(2000);
+  // The same death reported twice counts once.
+  const guid = w.killUnit({ xp: 0 });
+  w.fireEvent('PARTY_KILL', w.player.guid, guid);
+  qa.advance(2000);
+  qa.check(candles(qa) === 0 && candleMeter(qa) === 98, `grey kills, quest experience and a late line pay nothing (${candles(qa)} / ${candleMeter(qa)})`);
+  const st = qa.lua1('local s = PP_NS.Earn.stats; return s.kills .. "," .. s.xpLines .. "," .. s.paired');
+  qa.check(st === '54,50,49', `Earn counted 54 kills, 50 named experience lines and 49 pairs (${st})`);
+  // The 50th pair, with the line arriving first and a rested-bonus suffix: one Candle and a toast.
+  w.killUnit({ xpFirst: true, bonus: true });
+  qa.check(candles(qa) === 1 && candleMeter(qa) === 0, `the 50th kill pays one Candle (${candles(qa)} / ${candleMeter(qa)})`);
+  qa.advance(700);
+  let toast = candleToast(qa);
+  qa.check(toast.shown && toast.title === '+1 Candle' && toast.text === 'Kills and quests', `a toast says so (${JSON.stringify(toast)})`);
+  // With the window closed the toast sits at the top centre, and it takes no mouse input.
+  const tr = rectOf(qa, 'PP_NS.Toasts.State().frame');
+  const sw = qa.lua1('return UIParent:GetWidth()'), sh = qa.lua1('return UIParent:GetHeight()');
+  qa.check(Math.abs((tr.l + tr.r) / 2 - sw / 2) < 1 && tr.t < sh && tr.t > sh - 80, `the toast is at the top centre (${JSON.stringify(tr)})`);
+  qa.check(qa.lua1('return PP_NS.Toasts.State().frame:IsMouseEnabled()') === false, 'the toast takes no mouse input');
+  drainToasts(qa);
+  qa.check(candleToast(qa).shown === false, 'the toast leaves by itself');
+  qa.checkIdle('after the first toast', 500);
+
+  // --- Quests, levels and areas: once per character.
+  w.turnInQuest(101, 500, 100); w.turnInQuest(101, 500, 100);
+  qa.check(candleMeter(qa) === 25, `a quest pays 25 points once (${candleMeter(qa)})`);
+  w.levelUp(12); w.fireEvent('PLAYER_LEVEL_UP', 12, 0, 0, 0, 0, 0, 0, 0, 0, 0);
+  qa.check(candleMeter(qa) === 65, `a level pays 40 points once (${candleMeter(qa)})`);
+  w.discoverArea('Goldshire', 40); w.discoverArea('Goldshire'); w.infoMessage('Your pet is hungry.');
+  qa.check(candleMeter(qa) === 75, `a discovered area pays 10 points once, other info lines nothing (${candleMeter(qa)})`);
+
+  // --- /reload: the keys are saved, nothing pays twice.
+  qa.reload(cov);
+  w.turnInQuest(101, 500, 100); w.fireEvent('PLAYER_LEVEL_UP', 12, 0, 0, 0, 0, 0, 0, 0, 0, 0); w.discoverArea('Goldshire');
+  qa.check(candles(qa) === 1 && candleMeter(qa) === 75, `after /reload the same quest, level and area pay nothing (${candles(qa)} / ${candleMeter(qa)})`);
+  qa.check(qa.lua1('return PP_NS.Earn.stats.refused') === 3, 'all three were refused as duplicates');
+  // An alt has its own quests: the same quest id pays for another character, into the same account balance.
+  const main = { ...w.player };
+  w.setPlayer({ guid: 'Player-0000-00000002', name: 'Alt', level: 30 });
+  w.turnInQuest(101, 500, 100);
+  qa.check(candles(qa) === 2 && candleMeter(qa) === 0, `an alt's turn-in of the same quest pays (${candles(qa)} / ${candleMeter(qa)})`);
+  w.setPlayer({ ...main, level: 60 });
+  drainToasts(qa);
+
+  // --- Dungeon bosses.
+  w.setInstance('party');
+  w.killBoss(1144, 'Edwin VanCleef', { level: 60 });
+  qa.check(candles(qa) === 3, `a boss pays one Candle although ENCOUNTER_END and BOSS_KILL both fire (${candles(qa)})`);
+  w.killBoss(1145, 'Cookie', { level: 60, success: false });
+  w.killBoss(1146, 'Rhahk\'Zor', { level: 20 });
+  qa.check(candles(qa) === 3, `a wipe and a boss far below the player pay nothing (${candles(qa)})`);
+  w.killUnit({ name: 'Defias Pillager' });
+  qa.check(candleMeter(qa) === 1, `a kill inside the dungeon is worth 1 point (${candleMeter(qa)})`);
+  w.killBoss(1144, 'Edwin VanCleef', { level: 60 });
+  qa.reload(cov);
+  w.killBoss(1144, 'Edwin VanCleef', { level: 60 });
+  qa.check(candles(qa) === 3, `the same boss on the same day pays nothing, also after /reload (${candles(qa)})`);
+  w.advanceServerTime(86400);
+  w.killBoss(1144, 'Edwin VanCleef', { level: 60 });
+  qa.check(candles(qa) === 4, `the next day it pays again (${candles(qa)})`);
+  drainToasts(qa);
+  // The weekly cap: 20 from dungeon bosses. Two are paid; thirty more kills pay eighteen.
+  for (let i = 0; i < 30; i++) w.killBoss(2000 + i, 'Boss ' + i, { level: -1 });
+  qa.check(candles(qa) === 22, `dungeon bosses stop at 20 a week (${candles(qa)})`);
+  qa.check(qa.lua1(`return ${ECO}.week.used.dungeon`) === 20, 'the week counts 20');
+  // An alt shares the cap, a raid has its own.
+  w.setPlayer({ guid: 'Player-0000-00000002', name: 'Alt', level: 60 });
+  w.killBoss(1144, 'Edwin VanCleef', { level: 60 });
+  qa.check(candles(qa) === 22, `an alt does not get a second weekly cap (${candles(qa)})`);
+  w.setPlayer({ ...main, level: 60 });
+  w.setInstance('raid');
+  w.killBoss(3000, 'Onyxia', { level: -1, size: 40 });
+  qa.check(candles(qa) === 24, `a raid boss pays 2, from its own cap (${candles(qa)})`);
+  // The toasts: everything earned in one, then one for the limit; never a second limit toast.
+  const seen = [];
+  for (let t = 0; t < 40000; t += 200) {
+    const s = candleToast(qa);
+    if (s.shown && s.title && seen[seen.length - 1] !== s.title + ' / ' + s.text) seen.push(s.title + ' / ' + s.text);
+    if (!s.shown && s.queued === 0 && seen.length) break;
+    qa.advance(200);
+  }
+  qa.check(seen.length === 2 && /^\+20 Candles \/ From 19 rewards$/.test(seen[0]) && seen[1] === 'Weekly limit reached / Dungeon bosses pay again after the weekly reset.',
+    `one toast for the earnings and one for the weekly limit (${JSON.stringify(seen)})`);
+  w.setInstance('party');
+  w.killBoss(2100, 'One more', { level: -1 });
+  qa.advance(600);
+  qa.check(candleToast(qa).shown === false && candles(qa) === 24, 'past the limit: nothing paid, and the limit is not announced again');
+  // After the weekly reset the bosses pay again.
+  w.advanceServerTime(7 * 86400);
+  w.killBoss(2100, 'One more', { level: -1 });
+  qa.check(candles(qa) === 25 && qa.lua1(`return ${ECO}.week.used.dungeon`) === 1, `after the weekly reset a boss pays again (${candles(qa)})`);
+
+  // --- A battleground pays once per match; an arena does not.
+  w.setInstance('pvp');
+  w.finishMatch(1); w.finishMatch(1);
+  qa.reload(cov);
+  w.finishMatch(1);
+  qa.check(candles(qa) === 26, `a finished battleground pays once, also across /reload (${candles(qa)})`);
+  w.setInstance('arena');
+  w.advanceServerTime(3600);
+  w.finishMatch(1);
+  qa.check(candles(qa) === 26, `an arena match pays nothing (${candles(qa)})`);
+  w.setInstance(null);
+  drainToasts(qa);
+
+  // --- Combat: the Candles are paid at once, the toast waits for the fight to end.
+  w.setInstance('raid');
+  w.setCombat(true);
+  w.killBoss(3001, 'Ragnaros', { level: -1, size: 40 });
+  qa.check(candles(qa) === 28, `paid during combat (${candles(qa)})`);
+  let leaked = false;
+  for (let t = 0; t < 6000; t += 200) { qa.advance(200); if (candleToast(qa).shown) leaked = true; }
+  qa.check(!leaked && qa.lua1('return PP_NS.Toasts.Blocked()') === 'combat', 'no toast at any time during combat');
+  w.setCombat(false);
+  qa.advance(700);
+  toast = candleToast(qa);
+  qa.check(toast.shown && toast.title === '+2 Candles' && toast.text === 'Raid boss: Ragnaros', `the toast comes when combat ends (${JSON.stringify(toast)})`);
+  // A fight that starts while a toast is up takes it away and brings it back afterwards.
+  w.setCombat(true);
+  qa.advance(100);
+  qa.check(candleToast(qa).shown === false && candleToast(qa).queued === 1, 'combat hides a toast that is showing');
+  qa.advance(3000);
+  w.setCombat(false);
+  qa.advance(700);
+  qa.check(candleToast(qa).shown && candleToast(qa).title === '+2 Candles', 'and it comes back after the fight');
+  drainToasts(qa);
+  w.setInstance(null);
+
+  // --- In the addon: a toast never interrupts a move that is resolving, and docks beside the open window.
+  qa.open();
+  qa.check(candleHeader(qa) === '28', `the header shows the balance (${candleHeader(qa)})`);
+  // The toast frame exists by now: opening the window must not lift it over its own nav strip.
+  qa.clickText('Team'); qa.advance(200);
+  qa.check(qa.screen() === 'team', `the nav strip still takes clicks after a toast and a reopen (${qa.screen()})`);
+  qa.clickText('Dungeons'); qa.advance(200);
+  qa.check(qa.lua1('return PuzzlesPeonsFrame:GetFrameLevel() < PuzzlesPeonsFrame.nav:GetFrameLevel()') === true, 'the window is under its nav strip');
+  if (!qa.startDungeon('elwynn')) return;
+  qa.settle();
+  w.setInstance('raid');
+  qa.drag(qa.plan());
+  qa.check(qa.battleBusy() === true, 'the move is resolving');
+  w.killBoss(3002, 'Nefarian', { level: -1, size: 40 });
+  qa.check(candles(qa) === 30, `paid while the move resolves (${candles(qa)})`);
+  qa.advance(600);
+  qa.check(qa.battleBusy() === true && qa.lua1('return PP_NS.Toasts.Blocked()') === 'battle', 'the toast is held back by the battle screen');
+  let early = false;
+  for (let t = 0; t < 3000 && qa.battleBusy(); t += 50) { qa.advance(50); if (qa.battleBusy() && candleToast(qa).shown) early = true; }
+  qa.check(!early, 'no toast while the battle screen is busy');
+  qa.advance(1200);
+  toast = candleToast(qa);
+  qa.check(toast.shown && toast.text === 'Raid boss: Nefarian', `it shows once the move is over (${JSON.stringify(toast)})`);
+  const win = rectOf(qa, 'PuzzlesPeonsFrame'), tb = rectOf(qa, 'PP_NS.Toasts.State().frame');
+  qa.check(tb.l >= win.r || tb.r <= win.l, `the toast is beside the window, not over it (${JSON.stringify(tb)} vs ${JSON.stringify(win)})`);
+  qa.check(tb.l >= 0 && tb.r <= sw && tb.t <= sh && tb.b >= 0, 'and inside the screen');
+  qa.check(candleHeader(qa) === '30', `the header follows (${candleHeader(qa)})`);
+  w.setInstance(null);
+  // A toast that is up when the next drag starts steps aside, and comes back when that move is over.
+  if (qa.runExists()) {
+    qa.check(candleToast(qa).shown === true, 'the toast is still up');
+    qa.drag(qa.plan());
+    qa.check(candleToast(qa).shown === false && candleToast(qa).queued === 1, `a drag takes the toast away (${JSON.stringify(candleToast(qa))})`);
+    let during = false;
+    for (let t = 0; t < 3000 && qa.battleBusy(); t += 50) { qa.advance(50); if (qa.battleBusy() && candleToast(qa).shown) during = true; }
+    qa.check(!during, 'and it stays away while the move resolves');
+    if (qa.runExists()) {
+      qa.advance(1500);
+      toast = candleToast(qa);
+      qa.check(toast.shown && toast.text === 'Raid boss: Nefarian', `it comes back afterwards (${JSON.stringify(toast)})`);
+    }
+  }
+  drainToasts(qa);
+
+  // --- A won run pays inside its commit: first clear 3, 1 per medal, the day's first win 2.
+  const before = candles(qa);
+  const r = qa.playRun({ hover: false });
+  qa.check(r.result === 'victory', `Elwynn won (${r.result})`);
+  const pay = qa.lua1(`local c = PuzzlesPeonsDB.lastResult.currency; local m = #PuzzlesPeonsDB.lastResult.medals
+    local s = {} for _, g in ipairs(c.grants) do s[#s + 1] = g.source .. "=" .. g.amount end
+    return c.total .. "|" .. m .. "|" .. table.concat(s, ",")`).split('|');
+  qa.check(Number(pay[0]) === 3 + Number(pay[1]) + 2 && candles(qa) === before + Number(pay[0]),
+    `the win paid first clear 3 + ${pay[1]} medals + daily 2 (${pay[2]}; ${before} -> ${candles(qa)})`);
+  qa.check(qa.screen() === 'results' && candleHeader(qa) === String(candles(qa)), `the results screen's header shows the new balance (${candleHeader(qa)})`);
+  qa.advance(1500);
+  toast = candleToast(qa);
+  qa.check(toast.shown && toast.title === `+${pay[0]} Candles` && /^From \d rewards$/.test(toast.text), `one toast for the run's Candles (${JSON.stringify(toast)})`);
+  const after = candles(qa);
+  qa.reload(cov); qa.open();
+  qa.check(candles(qa) === after && qa.screen() === 'results', 'a /reload on the results screen pays nothing more');
+  qa.leaveResults('Continue');
+  // The tooltip lists the recent earnings, newest first.
+  tip = qa.tipOf('PuzzlesPeonsFrame.candles');
+  qa.check(new RegExp(`^Candles: ${after} \\|`).test(tip) && /This week: .*raid bosses 4 \/ 16/.test(tip) && /Recent \(latest [^)]+\) \| \+2  First win of the day \| /.test(tip)
+    && /First clear: Elwynn Forest/.test(tip), `the tooltip lists the meter, the week and the recent earnings (${tip})`);
+  qa.unhover();
+
+  // --- Settings: toasts off means no toast and nothing saved up for later.
+  drainToasts(qa);
+  qa.clickText('Settings'); qa.advance(200);
+  qa.check(qa.lua1('return PuzzlesPeonsDB.settings.toasts') === true, 'toasts are on by default');
+  qa.hoverRegion('PP_PROBE.screens.settings.toasts');
+  qa.check(/Candle toasts/.test(qa.tip()), `the switch has a tooltip (${qa.tip()})`);
+  qa.clickRegion('PP_PROBE.screens.settings.toasts', 'Candle toasts');
+  qa.check(qa.lua1('return PuzzlesPeonsDB.settings.toasts') === false, 'the switch turns them off');
+  w.setInstance('raid');
+  w.killBoss(3003, 'Chromaggus', { level: -1, size: 40 });
+  qa.advance(1500);
+  qa.check(candles(qa) === after + 2 && candleToast(qa).shown === false, 'with toasts off the Candles are paid and nothing shows');
+  qa.check(candleHeader(qa) === String(after + 2), 'the header still follows');
+  qa.clickRegion('PP_PROBE.screens.settings.toasts', 'Candle toasts');
+  qa.advance(1500);
+  qa.check(candleToast(qa).shown === false, 'turning them back on does not replay what was missed');
+  w.killBoss(3004, 'Flamegor', { level: -1, size: 40 });
+  qa.advance(700);
+  qa.check(candleToast(qa).shown === true, 'and the next Candles toast again');
+  w.setInstance(null);
+  drainToasts(qa);
+
+  // --- /pp candles.
+  w.runSlash('/pp candles');
+  const line = w.getChat().slice(-1)[0].text;
+  qa.check(new RegExp(`${after + 4} Candles\\. Next one from kills and quests: \\d+ / 100\\.`).test(line), `/pp candles prints the balance (${line})`);
+  qa.check(qa.lua1('return PP_NS.Earn.stats.errors') === 0, 'no handler error all scenario');
+  qa.checkIdle('candles end', 1000);
+  ctx.info.push(`${after + 4} Candles earned; win paid ${pay[2]}`);
+});
+
+// ---------------------------------------------------------------------------------------------------------------
 const finish = () => {
   console.log('\n== coverage (presented in full / committed)');
   const missing = [];

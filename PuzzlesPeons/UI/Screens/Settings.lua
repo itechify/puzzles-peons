@@ -74,9 +74,9 @@ local function create(parent)
   local y = -30
 
   -- Play.
-  local play = section(f, "Play", 196)
+  local play = section(f, "Play", 220)
   play:SetPoint("TOPLEFT", G, y)
-  y = y - 196 - G
+  y = y - 220 - G
 
   caption(play, "Move time (starts on your first swap)", -30)
   f.moveTime = W.Choice(play, {
@@ -118,8 +118,15 @@ local function create(parent)
   })
   f.numbers:SetPoint("TOPLEFT", PAD + 184, -134)
 
+  f.toasts = W.Checkbox(play, {
+    label = "Candle toasts", width = 170,
+    tooltip = "Candle toasts", tooltipBody = "Show a small notice when you earn Candles. It waits while you are in combat or in the middle of a move.",
+    get = get("toasts"), set = set("toasts"),
+  })
+  f.toasts:SetPoint("TOPLEFT", PAD, -160)
+
   local playNote = W.Text(play, "small", "Changes apply from your next move.", "dim")
-  playNote:SetPoint("TOPLEFT", PAD, -168)
+  playNote:SetPoint("TOPLEFT", PAD, -192)
 
   -- Combat.
   local combat = section(f, "When you enter combat", 112)
@@ -209,6 +216,7 @@ local function create(parent)
     self.anim:Refresh()
     self.sound:Refresh()
     self.numbers:Refresh()
+    self.toasts:Refresh()
     self.combat:Refresh()
     self.reopen:SetOn(D.setting("combat") == "hide", "Only applies when the window hides for combat.")
 

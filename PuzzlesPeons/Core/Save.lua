@@ -18,6 +18,7 @@ Save.DEFAULT_SETTINGS = {
   showDamageNumbers = true,
   collectionSort = "rarity",  -- the Team screen's collection order (UI.Data.COLLECTION_SORTS)
   collectionFilter = "all",   -- "all" or one colour
+  toasts = true,              -- the notice when Candles are earned (UI/Toasts.lua)
 }
 
 local ENUMS = {

@@ -21,6 +21,12 @@ local showContextHint = BU.showContextHint
 local hideHint = BU.hideHint
 local setBusy = BU.setBusy
 
+-- The clock for the Candles a victory pays (the core has no clock).
+local function clock()
+  local data = ns.UI and ns.UI.Data
+  return data and data.clock and data.clock() or nil
+end
+
 local function buildBoard(s)
   local view = ns.BoardView.new(s.inner, { cols = 6, rows = 5, cell = 64 })
   view.frame:SetPoint("TOPLEFT", s.inner, "TOPLEFT", BOARD_X, -BOARD_Y)
@@ -59,6 +65,7 @@ end
 function Battle._onPickup(t)
   local s = S
   tooltipHide()
+  if ns.Toasts then ns.Toasts.Hold() end   -- nor beside a drag
   -- Hints never sit over the board while you drag: a context hint is spent, a tutorial hint comes back
   -- if the drag ends without a move.
   if s.hintKey then hideHint() else s.hint:Hide() end
@@ -130,7 +137,7 @@ function Battle._onMoveFinished(path)
   local db = ns.db
   if not db or not db.run or not ns.Game then return end
   setBusy(true)
-  local events, reason = ns.Game.submitMove(db, path)
+  local events, reason = ns.Game.submitMove(db, path, clock())
   if reason or not events or #events == 0 then
     -- Rejected (no turn passed): show the committed board again.
     Battle._sync(false)
@@ -148,7 +155,7 @@ function Battle._handleDragInterrupt()
   local path = s.view:CancelDrag(involuntary)
   Battle._onDragEnd()
   if path and not involuntary and ns.db and ns.db.run and ns.Game then
-    ns.Game.submitMove(ns.db, path)
+    ns.Game.submitMove(ns.db, path, clock())
   end
 end
 
@@ -184,7 +191,7 @@ function Battle._onCardClick(slotIdx)
   end
   tooltipHide()
   if s.hintKey == "active" then hideHint() end
-  local ok, events = ns.Game.useActive(ns.db, slotIdx)
+  local ok, events = ns.Game.useActive(ns.db, slotIdx, clock())
   if not ok then
     Battle._sync(false)
     -- A skill that only hits is refused while nothing can be hit (it stays READY): say so over the card.

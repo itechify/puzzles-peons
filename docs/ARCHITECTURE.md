@@ -20,16 +20,18 @@ state. Reloading mid-presentation shows the committed state. Rewards are granted
 `PuzzlesPeons/PuzzlesPeons.toc` is the source of truth. Every file starts with `local ADDON, ns = ...` and exports onto `ns`.
 
 - **Core (pure Lua; no WoW API, no frames, no `GetTime`)**, loaded by `tests/loader.lua` in this order: `Util, RNG, Board, DragPath, Combat,
-  Skills, Run, Profile, Progression, Save, Describe, Game`.
+  Skills, Run, Profile, Progression, Economy, Save, Describe, Game`.
   - `Board` grid, matching, gravity, skyfall (`Board.resolve`); `DragPath` the swap path of a gesture; `RNG` the saved generator.
   - `Combat` formulas, targeting, enemy actions and statuses, Heroic modifiers; `Skills` actives, supplies, leader multipliers.
   - `Run` building and validating a run; `Profile` the profile shape, repair and recruiting; `Progression` levels, training, evolution, contracts, medals.
   - `Describe` turns state and content into player text (UI code never builds game text itself); `Save` versions and migrations; `Game` the commit layer.
+  - `Economy` the earned currency (Candles): balance, meter, weekly caps, idempotency keys and ledger. A commit layer of its own, see "Core/Economy API".
 - **Content (pure data tables)**, defined after Core, read lazily by Core at call time so the order between Core and Content is free:
   `AssetIds` (verified client ids, written by the extraction tool), `Orbs`, `Skills` (actives, leaders, enemy actions), `Creatures` (and
   `Starters`), `Enemies`, `Dungeons` (and medals, Heroic specs, tutorial), `Items` (trophies and supplies).
-- **UI (presentation)**, in this order: `Theme, Widgets, Cards, TeamTabs, Data, Data/{Dungeons,Skills,Supplies,Results,Teams}, Sequencer, Sound, OrbArt, Models,
-  BoardView, MainFrame, SelfCheck`, then `Screens/*`, then `Main.lua`.
+- **UI (presentation)**, in this order: `Theme, Widgets, Cards, TeamTabs, Data, Data/{Dungeons,Skills,Supplies,Results,Teams,Economy}, Sequencer, Sound, OrbArt, Models,
+  BoardView, MainFrame, Toasts, Earn, SelfCheck`, then `Screens/*`, then `Main.lua`.
+  - `UI/Earn.lua` (`ns.Earn`) turns WoW events into Economy sources and `UI/Toasts.lua` (`ns.Toasts`) announces Candles; see "UI contracts".
   - `UI/Data.lua` (`ns.UI.Data`) is the **only** UI code that reads core data shapes; `Data/*` add to the same table.
   - Big screens are folders that share one table each, never globals: `ns.WidgetKit` (Widgets/Cards), `ns.BattleUI` (`Screens/Battle/*`: Effects, Shadow,
     Stage, Team, Supplies, Hints, Sync, Present, PresentFlow, Board, Screen), `ns.HomeUI` (`Screens/Home/*`: LeaderNote, Dungeons, List, Contracts, Supplies, Next,
@@ -109,6 +111,9 @@ profile = {
   medals = { [dungeonKey] = { cleared, swift, restricted, heroic } },
   bag = { [supplyKey] = count },  loadout = { supplyKey, supplyKey },   -- bag max 99 each, loadout max 2 (a preference)
   lastSpend = runId,                                               -- when gold was last spent (nextGoal)
+  economy = nil | { balance, earned, spent, meter, serial, told, clock, keys = { [key] = expiry }, keyCount,
+                    week = { ends, used = { [family] = n }, told = { [family] = true } },
+                    log = { { n, t, a, s, d } } },                 -- Candles (Core/Economy.lua); nil until the first grant
 }
 ```
 `Profile.repair(p)` keeps unknown fields and unknown keys from newer builds (an unknown contract key or supply key is kept, never advanced).
@@ -120,7 +125,7 @@ Teams have numbers, not names (the shell calls them "Team 1" to "Team 5").
 ```lua
 db = { version = Save.CURRENT, settings = {...}, profile = profile, run = run|nil, lastResult = rewards|nil, window = {...}, selfCheck = {...} }
 settings = { sound, anim = "full"|"reduced"|"minimal", moveTime = "relaxed"|"standard"|"brisk", combat = "hide"|"stay",
-             reopenAfterCombat, scale, showDamageNumbers }          -- optional orbStyle = "icons" selects the icon fallback art
+             reopenAfterCombat, scale, showDamageNumbers, toasts }  -- optional orbStyle = "icons" selects the icon fallback art
 ```
 
 ### Save versions (`Core/Save.lua`, `Save.CURRENT = 8`)
@@ -134,6 +139,8 @@ newer build keeps its version and only gets what this build needs repaired. A sh
 - v6: a dungeon whose `unlock` target is closed opens it if the profile has `clears >= 1` (a save that beat the Deadmines finds Shadowfang open, with no notice and nothing granted).
 - (no version) Board mechanics add only the optional `board.fx` / `board.meta` fields, so no migration: an old run has neither and plays as before.
 - (no version) The board foundation (#4) adds only the optional `board.mods` field, so no migration: an old run has none and plays as before.
+- (no version) Candles (#42) add only the optional `profile.economy` table (nil until the first grant, cleaned by `Economy.repair`) and the `toasts`
+  setting (filled with its default like any setting), so no migration: an old save has no Candles and an older build keeps the table untouched.
 - v7: saved teams. `profile.teams` is padded to five team tables and `activeTeam` is made an integer 1..5. Team 1 and any other team table the save had are kept as they are; a run in progress is untouched.
 - v8: Blackfathom Deeps and Gnomeregan. The v6 rule again: a dungeon whose `unlock` target is closed opens it if the profile has `clears >= 1`, so a save that beat
   Shadowfang finds Blackfathom open and Gnomeregan still locked. Nothing is granted; a run in progress is untouched (its team snapshot has no `family2`, which only
@@ -168,6 +175,46 @@ newer build keeps its version and only gets what this build needs repaired. A sh
 | `Game.nextGoal(db)` | `{ kind = "evolve"|"gold"|"dungeon"|"medal"|"contract"|"none", text, target, ... }`; an evolve goal has `ready` (false: the evolve-prep goal, with `dungeon`, `heroic`) |
 | `Game.leaderEvolution(db)` | `{ uid, key, evolved, evolvesTo, ready, reason }` for the active team's slot 1, or nil |
 | `Game.hardTarget(db)` | `dungeonKey, heroic`: the first `hard` dungeon (Shadowfang, Blackfathom, Gnomeregan) open and uncleared, else (every dungeon open) the first open Heroic not yet won; nil |
+
+## Core/Economy API (Candles; a second commit layer, pure, takes `db`)
+
+`Core/Economy.lua` owns `db.profile.economy` the way `Game` owns the rest of `db`: every function changes it synchronously and
+returns an event log, and a refusal returns an empty list plus a reason and changes nothing. It has no clock: `now` is epoch seconds
+(the UI passes `GetServerTime()`), or `{ now, weekEnds, dayEnds }` with the client's reset times, or nil. Without a clock nothing
+expires or rolls over and the sources marked `clock = true` (`heroic`, `daily`) are refused with `"noClock"`.
+
+| Function | Returns |
+|---|---|
+| `Economy.grant(db, source, key, amount, now, opts?)` | events, or `{}` plus `"badAmount"`, `"badSource"`, `"badKey"`, `"noProfile"`, `"noClock"`, `"duplicate"`, `"capped"`, `"full"`, `"keysFull"`. Pays once per `key` while the key lives; `opts = { detail, life }` |
+| `Economy.feed(db, source, key, now, opts?)` | events (a `currencyMeter` first). Adds the source's points to the meter; each full meter pays 1 (source `meter`, family `world`). Keyed sources count once per key; `opts.count` for several kills |
+| `Economy.earn(db, source, key, now, opts?)` | the one entry point for a source in `Economy.SOURCES`: feeds or grants its amount |
+| `Economy.spend(db, amount, reason, now?)` | `true, events` or `false, "badAmount" \| "noProfile" \| "funds"`. For the draw, continue and sink tickets |
+| `Economy.balance(db)`, `Economy.canAfford(db, n)` | read only |
+| `Economy.summary(db, now)` | `{ balance, earned, spent, meter, meterSize, weekEnds, caps = { {family, used, max} }, log = { {n, t, amount, source, detail} } }` (newest first); creates nothing |
+| `Economy.unseen(db)`, `Economy.markSeen(db, serial)` | ledger entries not yet announced (oldest first) and the serial to mark; spends are never listed |
+| `Economy.repair(e)` | cleans a saved table in place (called by `Profile.repair`); nil for a non-table |
+
+- `Economy.SOURCES[source] = { points | amount, family?, keyed?, life?, clock? }`; `Economy.CAPS[family]` are the weekly caps
+  (`world`, `dungeon`, `raid`, `pvp`); `Economy.METER = 100`, `MAX_BALANCE = 99999`, `LOG_MAX = 30`, `KEYS_MAX = 2000`;
+  `Economy.NAME` / `NAME_ONE` / `ICON` are the only place the currency's name and icon are written.
+- **Keys.** `keys[key] = expiry`: a key blocks until its expiry, which is the end of the period it guards (`life` seconds, or
+  `"day"` / `"week"` for that reset). Pruning (at the week rollover, and when the table is full) drops expired keys only; a table
+  still full refuses the grant (`"keysFull"`). Callers build keys with `string.format("%d", n)`, never `..` on a number (Lua 5.3
+  writes a float id as `"101.0"`). A grant that a cap or the ceiling leaves no room for does not use up its key.
+- **The week.** `week = { ends, used = { family = n }, told = { family = true } }`. `ends` is saved; a clock at or past it starts a
+  new week whose end is the caller's `weekEnds` when that is believable (in the future, at most a week and an hour away) and
+  Tuesday 15:00 UTC otherwise. An `ends` impossibly far ahead is replaced but `used` is kept. A clock up to a day behind
+  `economy.clock` is held at it; one further behind is believed.
+- **Events:** `currency {amount, source, detail?, balance, family?, n}`, `currencyCap {family, n}` (once per family per week; also a
+  zero-amount ledger entry with source `cap`), `currencyMeter {points, meter}`, `currencySpend {amount, reason, balance, n}`. `n` is
+  the ledger serial.
+- **From a run:** `finishRun` pays `firstClear` (key `clear:<dungeon>`), `medal` (`medal:<dungeon>:<id>`), `heroic`
+  (`heroic:<dungeon>`, weekly) and `daily` (`daily`) on a victory, inside the `claimed` guard, appends their `currency` events after
+  the `victory` event and sets `rewards.currency = { total, balance, grants = { {source, amount, detail} } }` (absent when nothing was
+  paid). `Game.submitMove(db, path, now)`, `Game.useActive(db, slot, now)` and `Game.useSupply(db, index, now)` take the clock as an
+  optional last argument for this; without it the two clock-bound grants are skipped and everything else is unchanged.
+- **Balance guard:** the economy reads and writes nothing a run's outcome depends on (`tests/economy_test.lua` plays one run with and
+  without a clock; `tools/sim` output is byte-identical).
 
 ## Event log (returned by `Game.*`, presented in order)
 
@@ -213,12 +260,15 @@ without the maps), then (unless an explosion felled the team) `countdown` for ea
   `gravity {pct, targets}`, `strike {attr, targets}`, `reroll {board}`, `drain {cells}` (every flooded cell dries), `defuse {to, changed}` (every bomb becomes `to`, default Fire). `enemyDefeated`, `floorClear` and friends can follow.
 - `floorClear {floor, floors, xp, gold}` (a Heroic run: the totals are already x`rewardMult`, floored) and `floorStart {floor, floors, enemies}`.
 - `victory {result, rewards}` and `defeat {result = "defeat"|"abandoned", rewards}`; `rewards` is also `db.lastResult`.
+- `currency {amount, source, detail?, balance, family?, n}` after a `victory`, one per Candle grant of the run (see "Core/Economy API"). The battle
+  presenter has no step for it: the header and the toast show it once the results screen is up.
 - `levelUp {uid, key, level, from, cost?, catchUp?}` (`cost` when from Training), `recruit {uid, key, duplicate, skill, gold?, cdFrom?, cdTo?, starter?, contract?}`
   (a duplicate below its skill cap raises the skill level and carries the active's base and new cooldown; at the cap it becomes `gold`; `contract = true` when a contract completed), `evolve {uid, from, key}`.
 
 `rewards = { result, runId, dungeon, floor, floors, turns, hp, maxHp, xp, gold, firstClear, heroic?, levelUps, recruits, items, unlocked, lostDrops, corrupt?,
 camp = {xp, count, levelUps}, contract = {key, progress, need, gained, completed, recruit}, medals = {{id, name, gold, dungeon, heroic?}}, medalsMissed = {{id, name, desc, need, got, met}},
-supplies = {used, returned}, recap = {bestCombo, totalDamage, bestHit, lowestHp, mvp, lastHit, cause, causeInfo} }`. `camp` is always present; `medals` holds only newly earned
+supplies = {used, returned}, recap = {bestCombo, totalDamage, bestHit, lowestHp, mvp, lastHit, cause, causeInfo},
+currency = {total, balance, grants = {{source, amount, detail}}}? }`. `camp` is always present; `medals` holds only newly earned
 medals (medal gold goes to `profile.gold` but is not in `rewards.gold`); `rewards.items` holds a trophy on the first normal clear only. Read `supplies`, `medalsMissed` and
 `recap.cause` defensively: a result still pending after an upgrade may lack them.
 
@@ -326,6 +376,20 @@ medals (medal gold goes to `profile.gold` but is not in `rewards.gold`); `reward
   Shadowfang, Blackfathom and Gnomeregan live in `Screens/Battle.lua` and `Screens/Battle/Hints.lua`; dungeon advice, preparation and icons in `UI/Data/Dungeons.lua`.
 - Battle: combo-shield and absorb plates over enemy portraits (live combo count while dragging), supply buttons at the ends of the team HP bar, the Heroic header and one-time modifier hint, and `Screens/Battle/Shadow.lua` for the
   curse intent, phased enemies (ghosted, an "Out of reach" plate, no target), the veil chip and tagged heals, and Blood Moon marks on HP bars.
+- Candles: `UI/Data/Economy.lua` adds `D.now()`, `D.clock()` (server time plus the client's reset times, for the core), `D.currency()`,
+  `D.currencyTip()`, `D.currencyLine()`, `D.earn(source, key, opts)` (commit, then refresh the header and poke the toasts), `D.toastsWaiting()`, `D.toasts()` / `D.toastsSeen(serial)`.
+  The title bar holds the balance (`frame.candles`: icon, number, a 36 px meter line; `UI.RefreshCurrency()`), left of the Menu and close buttons on every screen.
+- `ns.Earn` (`UI/Earn.lua`): `Earn.Init()` from `Main.lua` after the saved game loads; it starts at `PLAYER_LOGIN` and registers `PARTY_KILL`,
+  `CHAT_MSG_COMBAT_XP_GAIN`, `QUEST_TURNED_IN`, `PLAYER_LEVEL_UP`, `UI_INFO_MESSAGE`, `ENCOUNTER_START`, `ENCOUNTER_END`, `BOSS_KILL`, `PVP_MATCH_COMPLETE`
+  with literal `register("EVENT")` calls (the API audit reads them). Handlers only detect and call `D.earn`; every payload value is checked with
+  `issecretvalue` before it is compared, matched or used as a key, and each handler runs under `pcall` (the first error of a session goes to the error
+  handler, the rest to `Earn.stats.errors`). Chat and info lines are matched with patterns built from the client's own format strings
+  (`COMBATLOG_XPGAIN_FIRSTPERSON`, `ERR_ZONE_EXPLORED`, `ERR_ZONE_EXPLORED_XP`). `Earn.stats` counts what was seen; `/pp check` stores it.
+- `ns.Toasts` (`UI/Toasts.lua`): `Toasts.Poke()` shows the unseen ledger entries when nothing blocks (`Toasts.Blocked()`: `"combat"` from
+  `Toasts.SetCombat` or `InCombatLockdown`, `"battle"` while `ns.Screens.battle.IsBusy()`); it waits 0.4 s first so Candles that arrive together share a
+  toast. A toast on screen when combat starts (`SetCombat(true)`) or when a drag or a move starts (`Toasts.Hold()`, called by the battle screen's `setBusy`
+  and `_onPickup`) goes back to the head of the queue. One unnamed frame under UIParent in the DIALOG strata, no mouse input, docked beside the window or at the top of the screen. It is not in the
+  window's strata on purpose: the window raises itself over everything in HIGH when it opens, and a frame there lifted it over its own nav strip.
 - Results read `db.lastResult` only through `ns.UI.Data.result()`; they show a defeat tip from `recap.cause`, medals still to earn, a supplies line, camp XP and contract lines, and the Heroic badge.
 
 ## Interruption policy
@@ -334,6 +398,8 @@ medals (medal gold goes to `profile.gold` but is not in `rewards.gold`); `reward
 - **Hide during presentation:** `Sequencer:FinishAll()`, then sync. The state was already committed.
 - **Combat** (`PLAYER_REGEN_DISABLED`) hides the window when `settings.combat == "hide"`, prints one chat line, and does not reopen unless `reopenAfterCombat` is set. Hidden frames have no OnUpdate.
 - **`/reload` mid-run:** `db.run` is restored and the battle screen rebuilds from it. A pending `db.lastResult` shows the results screen.
+- **Candle toasts:** the Candles are committed before a toast is asked for. A toast on screen when combat starts is hidden and shown again after it; a
+  `/reload` loses at most the toast (entries not yet announced are still unseen in the saved ledger and toast after the next login).
 
 ## Input and pacing contracts
 

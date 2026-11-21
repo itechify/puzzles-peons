@@ -1,10 +1,10 @@
 """Resolve cross-category duplicates and record explicitly weaker evidence.
 Run after audit.py; uses only files in the audit and read-only ground truth.
 """
-import collections,json,re,subprocess,sys
+import collections,json,os,re,subprocess,sys
 from pathlib import Path
 ROOT=Path(__file__).resolve().parents[3]; OUT=ROOT/'_scratch'/'api-audit'
-EX=ROOT.parent/'bispector/_scratch/extract/interface'
+EX=Path(os.environ['PP_UI_EXTRACT']) if os.environ.get('PP_UI_EXTRACT') else ROOT.parent/'bispector/_scratch/extract/interface'
 d=json.loads((OUT/'results.json').read_text());rows=d['items']
 loaded=set((EX/'camelot-loaded.txt').read_text().lower().splitlines())
 sources=[]

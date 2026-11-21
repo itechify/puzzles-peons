@@ -4,14 +4,15 @@ GETGLOBAL is authoritative; source scanning supplements member/literal reference
 Method inference is deliberately conservative, not a Lua type checker. Unknown
 receivers are reported rather than proving compatibility from a name match.
 """
-import collections, json, re, subprocess, functools, sys
+import collections, json, os, re, subprocess, functools, sys
 from pathlib import Path
 import xml.etree.ElementTree as ET
 
 ROOT = Path(__file__).resolve().parents[3]  # repo root
 OUT = ROOT / '_scratch' / 'api-audit'
 OUT.mkdir(parents=True, exist_ok=True)
-EX = ROOT.parent / 'bispector/_scratch/extract/interface'
+# PP_UI_EXTRACT points at the extract when the repo is not beside ../bispector (a git worktree, for one).
+EX = Path(os.environ['PP_UI_EXTRACT']) if os.environ.get('PP_UI_EXTRACT') else ROOT.parent / 'bispector/_scratch/extract/interface'
 DOC = EX / 'Blizzard_APIDocumentationGenerated'
 UI = EX / 'ui-source'
 ADDONS = Path('C:/Program Files (x86)/World of Warcraft/_forever_/Interface/AddOns')
