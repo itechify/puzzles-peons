@@ -2761,7 +2761,7 @@ scenario('shadowfang', 'Revision 5 on the real core: Home with four dungeons (wh
         // A click on him clears the target and says why.
         qa.clickRegion(A, 'Arugal, out of reach');
         qa.check(qa.lua1('return PuzzlesPeonsDB.run.target') == null && qa.lua1(`return ${BS}.vm.target`) == null, 'a click on him clears the target');
-        qa.check(qa.exact('Out of reach').length === 2, 'and "Out of reach" floats over him');
+        qa.check(qa.exact('Out of reach').length === 1, 'and "Out of reach" shows once (on his plate), not again over it');
         qa.advance(1500);
         qa.clickRegion(A, 'Arugal again');
         qa.check(qa.lua1('return PuzzlesPeonsDB.run.target') == null && qa.lua1(`return ${BS}.vm.target`) == null
@@ -3562,6 +3562,104 @@ scenario('teams', 'saved teams through the real UI: "+" saves a copy, edits stay
   qa.check(qa.lua1(`return ${HOME}.team.tabs:IsShown()`) === false && qa.exact('Your team').length === 1, 'Home is back to "Your team"');
   qa.checkIdle('home after the team changes');
   qa.harvest('teams');
+});
+
+// ---------------------------------------------------------------------------------------------------------------
+// Enemy side of the battle screen (UI polish): intent lines never leave a unit alone on a row, and a one-time hint
+// never covers an enemy's name, countdown, BOSS tag, plate, HP bar, intent or chips (it waits for room instead).
+const ENEMY_PARTS = ['name', 'badge', 'bossTag', 'hp', 'intentText', 'intentIcon', 'shieldPlate', 'absorbPlate', 'phasePlate', 'chips.frame'];
+function hintCoverage(qa, where) {
+  const hint = rectOf(qa, `${BS}.hint`);
+  if (!hint) return false;
+  for (let i = 1; i <= 3; i++) {
+    for (const part of ENEMY_PARTS) {
+      const r = rectOf(qa, `${BS}.slots[${i}].${part}`);
+      qa.check(!overlaps(hint, r), `${where}: the hint does not cover enemy ${i}'s ${part}`);
+    }
+  }
+  qa.check(!overlaps(hint, rectOf(qa, `${BS}.view.frame`)), `${where}: the hint does not cover the board`);
+  return true;
+}
+// Three enemies on a Shadowfang floor (state set-up).
+const THREE_ENEMIES = `local ns = PP_NS; local run = PuzzlesPeonsDB.run; local d = ns.Dungeons.shadowfang
+  for fl = 1, #d.floors do for seed = 1, 60 do
+    run.dungeon = "shadowfang"; run.floor = fl; run.status = { buffs = {} }; run.board.fx, run.board.meta = nil, nil
+    ns.Run.spawnFloor(run, ns.RNG.new(seed), {}, false)
+    if #run.enemies == 3 then return 1 end
+  end end return 0`;
+const CROWD_INTENTS = [
+  '{ action = "attack", text = "Void Slam", amount = 522, hits = 1 }',
+  '{ action = "attack", text = "Blade Flurry", amount = 210, hits = 4 }',
+  '{ action = "attack", text = "Moonwalker Crushing Blow of Ages", amount = 61, hits = 1 }',
+];
+scenario('enemyside', 'three enemies: intent lines never wrap a unit onto its own row (long names are cut, lethal ones stay readable), the target has a frame, and a one-time hint waits for room instead of covering an enemy or a countdown', (ctx) => {
+  const qa = ctx.make({ seed: 1601 });
+  qa.chooseStarter('kobold');
+  setupTeam(qa, ['kobold_candlekeeper', 'kobold_vermin', 'kobold_miner', 'kobold_laborer', 'fire_elemental'], 25, 'PP_PROBE.setLevels(99)');
+  qa.startDungeon('elwynn');
+  qa.settle();
+  if (!qa.check(qa.lua1(THREE_ENEMIES) === 1, 'a Shadowfang floor with three enemies')) return;
+  const setCrowd = (lethal) => qa.lua1(`local ns = PP_NS; local run = PuzzlesPeonsDB.run
+    local I = { ${CROWD_INTENTS.join(', ')} }
+    run.tutorial = nil; run.hp = ${lethal ? 1 : 'run.maxHp'}
+    for i, e in ipairs(run.enemies) do e.dead = false; e.hp = math.floor(e.maxHp * 0.7); e.cd = i; e.intent = I[i] end
+    run.enemies[1].boss = true
+    run.enemies[1].status = { shield = { reduce = 0.5, turns = 2 }, absorb = { attr = "frost", turns = 3 }, enraged = true }
+    run.enemies[2].status = { comboShield = { combos = 4, turns = 2 }, enraged = true, shield = { reduce = 0.5, turns = 1 } }
+    run.enemies[3].status = { absorb = { attr = "nature", turns = 2 }, shield = { reduce = 0.3, turns = 3 } }
+    for _, k in ipairs({ "shadowfang", "phased", "veil", "curse", "flood", "bombs", "active", "bind", "comboShield", "absorb", "blight" }) do
+      PuzzlesPeonsDB.profile.tutorial[k] = true end
+    PuzzlesPeonsDB.profile.tutorial.target = false
+    PP_NS.Screens.battle._sync(true); return 1`);
+  for (const lethal of [false, true]) {
+    setCrowd(lethal);
+    qa.advance(700);
+    for (let i = 1; i <= 3; i++) {
+      const t = String(qa.lua1(`return ${BS}.slots[${i}].intentText:GetText()`));
+      const [head, body] = t.split('\n');
+      qa.check(!!body && /^(\d+x )?\d+ dmg$/.test(body) && head.length > 0, `${lethal ? 'lethal ' : ''}intent ${i} reads name over figure ("${t.replace('\n', ' / ')}")`);
+      qa.check(wholeText(qa, `${BS}.slots[${i}].intentText`), `${lethal ? 'lethal ' : ''}intent ${i} fits its two rows`);
+    }
+    // The old one-line sentence would wrap at this width (the check can tell).
+    const old = qa.lua1(`local fs = ${BS}.slots[1].intentText; local keep = fs:GetText(); local h = fs:GetHeight()
+      fs:SetText("Void Slam: 522 dmg"); fs:SetHeight(0); local n = fs:GetNumLines(); fs:SetText(keep); fs:SetHeight(h); return n`);
+    if (!lethal) qa.check(old >= 2, `the old "Void Slam: 522 dmg" sentence wraps at 3 enemies (${old} rows)`);
+  }
+  qa.check(qa.lua1(`return ${BS}.slots[1].lethal`) === true, 'the lethal intent is flagged');
+  // The crowded stage has no room for a three-row hint: it is held back and stays unspent. (A short one that fits
+  // over the models, clear of every name, badge, plate and bar, may show; that is checked too.)
+  setCrowd(false);
+  qa.lua1(`local run = PuzzlesPeonsDB.run
+    run.enemies[2].intent = { action = "convert", text = "Curse of the Worgen", from = "heal", to = "shadow" }
+    PuzzlesPeonsDB.profile.tutorial.target = true
+    PuzzlesPeonsDB.profile.tutorial.curse = false
+    PP_NS.Screens.battle._sync(false); return 1`);
+  qa.advance(300);
+  qa.check(qa.lua1(`return ${BS}.hint:IsShown()`) === false && qa.lua1('return PuzzlesPeonsDB.profile.tutorial.curse') === false,
+    'on the crowded stage the long curse hint waits (not shown, not spent)');
+  setCrowd(false);
+  qa.advance(300);
+  if (qa.lua1(`return ${BS}.hint:IsShown()`) === true) hintCoverage(qa, 'crowded');
+  // Click the third enemy: the target frame shows on it alone.
+  qa.clickRegion(`${BS}.slots[3]`, 'third enemy');
+  qa.advance(200);
+  qa.unhover();
+  const frames = qa.lua1(`local out = {} for i = 1, 3 do local f = ${BS}.slots[i].targetFrame
+    local on = 0 if f[1]:IsShown() and f[2]:IsShown() and f[3]:IsShown() and f[4]:IsShown() then on = 1 end out[i] = on end return table.concat(out, ",")`);
+  qa.check(frames === '0,0,1', `only the targeted enemy has the frame (${frames})`);
+  // A bare stage has room: the same hint shows, clear of every enemy part.
+  qa.lua1(`local run = PuzzlesPeonsDB.run
+    run.target = nil
+    for i, e in ipairs(run.enemies) do e.status = {}; e.boss = nil end
+    PuzzlesPeonsDB.profile.tutorial.target = false
+    PP_NS.Screens.battle._sync(false); return 1`);
+  qa.advance(300);
+  const key = qa.lua1(`return ${BS}.hintKey`);
+  if (qa.check(key === 'target', `with room the target hint shows (${key})`)) {
+    hintCoverage(qa, 'roomy');
+    qa.check(!overlaps(rectOf(qa, `${BS}.hint`), rectOf(qa, `${BS}.cards[1]`)), 'and it is not over the team cards');
+  }
+  qa.harvest('enemyside');
 });
 
 // ---------------------------------------------------------------------------------------------------------------

@@ -68,7 +68,8 @@ local function paintGhost(slot, e)
   slot.attr:SetAlpha(ghost and 0.5 or 1)
 end
 
--- "Out of reach" over enemy i, and a flash on its plate.
+-- Enemy i is out of reach: its plate flashes (the plate already says "Out of reach", so nothing floats over
+-- it). Only an enemy with no plate showing gets the floating words.
 local function phaseCue(i)
   local slot = S.slots[i]
   if not slot then return end
@@ -76,7 +77,8 @@ local function phaseCue(i)
   if p:IsShown() then
     if p.flashTween then p.flashTween.dead = true end
     p.flash:SetColorTexture(VIOLET[1], VIOLET[2], VIOLET[3], 1)
-    p.flashTween = S.tw:Add(0.45, function(q) p.flash:SetAlpha(0.6 * (1 - q)) end, nil, nil, true)
+    p.flashTween = S.tw:Add(0.6, function(q) p.flash:SetAlpha(0.85 * (1 - q)) end, nil, nil, true)
+    return
   end
   local x = enemyCenter(i)
   floatText("Out of reach", x, STAGE_Y + 84, { size = 15, r = 0.82, g = 0.70, b = 1, rise = 10, hold = 0.7 })
@@ -208,6 +210,10 @@ local function shortIntent(it)
   return nil
 end
 
+-- Attacks and the like read "Void Slam" over "522 dmg": the name on the first row, the figure and its unit on
+-- the second, so a unit never wraps to a row of its own. A name too long for its row is cut with "..".
+local STACKED = { attack = true, blight = true, heal = true, poison = true }
+
 -- Sets an intent line (two rows of text). A sentence that needs a third row gives way to the core's shorter
 -- wording (Describe.intentShort), then to that without the action's name; the tooltip has all of it.
 local function setIntentText(fs, it, full)
@@ -216,6 +222,25 @@ local function setIntentText(fs, it, full)
   if not (W and W.TextHeight and ns.Theme and ns.Theme.LINE) then return end
   local Describe = ns.Describe
   local run = ns.db and ns.db.run
+  local h = fs:GetHeight()
+  local function fits() return W.TextHeight(fs) <= 2 * ns.Theme.LINE end
+  if STACKED[it.action] and Describe and Describe.intentShort then
+    local name = it.text or ""
+    local body = Describe.intentShort(it, run, true)
+    if name ~= "" and body ~= "" then
+      local shown = name
+      for _ = 1, #name do
+        fs:SetText(shown .. "\n" .. body)
+        if fits() then fs:SetHeight(h) return end
+        name = name:sub(1, #name - 1):gsub("%s+$", "")
+        if #name < 4 then break end
+        shown = name .. ".."
+      end
+    end
+    fs:SetText(body)
+    fs:SetHeight(h)
+    return
+  end
   local tries = {}
   if Describe and Describe.intentShort then
     tries[1] = Describe.intentShort(it, run)
@@ -223,21 +248,50 @@ local function setIntentText(fs, it, full)
   else
     tries[1] = shortIntent(it)
   end
-  local h = fs:GetHeight()
   for _, t in ipairs(tries) do
-    if W.TextHeight(fs) <= 2 * ns.Theme.LINE then break end
+    if fits() then break end
     if t and t ~= "" then fs:SetText(t) end
   end
   fs:SetHeight(h)
 end
 
--- A ready skill the core refused (reason "noTarget": it only hits, and nothing can be hit): the sentence
--- floats over the card, which stays READY.
+-- A ready skill the core refused (reason "noTarget": it only hits, and nothing can be hit): a small boxed note
+-- over the card (dark fill, amber edge), which stays READY.
+local function refusalBox()
+  local box = S.refusalBox
+  if box then return box end
+  box = CreateFrame("Frame", nil, S.fx)
+  box:SetSize(250, 22)
+  box.edge = BU.solid(box, "BACKGROUND", 0.95, 0.65, 0.3, 1)
+  box.edge:SetAllPoints()
+  box.bg = BU.solid(box, "BORDER", 0.07, 0.04, 0.02, 0.95)
+  box.bg:SetPoint("TOPLEFT", 1, -1)
+  box.bg:SetPoint("BOTTOMRIGHT", -1, 1)
+  box.label = BU.text(box, 12, "OUTLINE")
+  box.label:SetPoint("CENTER", 0, 0)
+  box.label:SetTextColor(1, 0.85, 0.6)
+  box:Hide()
+  S.refusalBox = box
+  return box
+end
+
 local function refusal(slotIdx, reason)
   local D = ns.UI and ns.UI.Data
   local x, y = BU.cardCenter(slotIdx)
-  floatText(D and D.reason and D.reason(reason) or "No enemy can be hit right now.", max(112, min(CW - 112, x)), y - 46,
-    { size = 13, r = 1, g = 0.74, b = 0.45, rise = 8, hold = 1.3 })
+  local msg = D and D.reason and D.reason(reason) or "No enemy can be hit right now."
+  local box = refusalBox()
+  box.label:SetText(msg)
+  local w = floor((box.label:GetStringWidth() or 190) + 20)
+  box:SetWidth(max(120, min(CW - 16, w)))
+  box:ClearAllPoints()
+  box:SetPoint("CENTER", S.inner, "TOPLEFT", max(box:GetWidth() / 2 + 8, min(CW - box:GetWidth() / 2 - 8, x)), -(y - 6))
+  box:SetFrameLevel(S.fx:GetFrameLevel() + 6)
+  box:Show()
+  box:SetAlpha(1)
+  if box.tween then box.tween.dead = true end
+  box.tween = S.tw:Add(1.5, function(p)
+    box:SetAlpha(p < 0.75 and 1 or (1 - p) / 0.25)
+  end, function() box:Hide() end, nil, true)
   if ns.Widgets and ns.Widgets.Sound then ns.Widgets.Sound("error") end
 end
 
