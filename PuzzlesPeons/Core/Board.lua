@@ -579,6 +579,22 @@ function Board.bottomRows(b, n)
   return out
 end
 
+-- Cave-in (Deadmines Heroic): the cells outside a 5x4 area, which on a 6x5 board is cols 2..6, rows 2..5 (flush
+-- bottom-right, since a 5x4 cannot be centred there). The rubble covers the top row and the left column:
+-- cols + rows - 1 cells, 10 on 6x5. Sorted, no RNG.
+--   X X X X X X     X = buried (flooded), . = dry
+--   X . . . . .
+--   X . . . . .
+--   X . . . . .
+--   X . . . . .
+function Board.caveInCells(b)
+  local out = {}
+  for r = 1, b.rows do out[#out + 1] = Board.idx(b, 1, r) end
+  for c = 2, b.cols do out[#out + 1] = Board.idx(b, c, 1) end
+  table.sort(out)
+  return out
+end
+
 -- Up to n random cells that are not flooded yet, sorted. Draws from rng (only a random flood does).
 function Board.randomDryCells(b, rng, n)
   local candidates = {}

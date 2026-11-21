@@ -128,3 +128,9 @@ animations exist), sounds (only with `sound`), font metrics, and memory. Items b
   then restores colours after one move, including across reload/floor changes.
 - Skip each action's presentation and compare the final cards, chips and cooldowns with uninterrupted play.
   Defeat after a swap should name the correct damage MVP. No new WoW APIs were introduced.
+
+## Cave-in (Deadmines Heroic)
+
+- The rubble on the top row and left column reuses the water overlay and its turn count. Check that the ten buried cells read as covered over the real orb art, and that the count (2, then 1) is legible on each of them.
+- The intent line "Cave-in: buries the top row and left column, 2 turns" (long) and "Cave-in: top and left, 2 turns" (short) fit the enemy column at minimum scale, next to a Rising Tide and a Flash Flood line.
+- Emulator evidence: the `cavein` scenario in `scenarios.mjs` and `shots_cavein.mjs` (forced intent, real drags, buried row with no match, dry line, recede). No new API is used, so no audit entry.

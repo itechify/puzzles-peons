@@ -375,6 +375,8 @@ ns.EnemyActions = {
   rising_water = { action = "flood", name = "Rising Water", rows = 1, turns = 2, icon = I .. "Spell_Shaman_TidalWaves" },
   rising_tide = { action = "flood", name = "Rising Tide", rows = 2, turns = 2, icon = I .. "Spell_Shaman_TidalWaves" },
   flash_flood = { action = "flood", name = "Flash Flood", cells = 6, turns = 2, icon = I .. "Spell_Frost_SummonWaterElemental" },
+  -- Deadmines Heroic (the Overseer's heroicPattern): the top row and left column are buried (Board.caveInCells).
+  cave_in = { action = "flood", name = "Cave-in", area = "cavein", turns = 2, icon = I .. "Spell_Nature_EarthElemental_Totem" },
   bomb_toss = { action = "bombs", name = "Bomb Toss", n = 3, fuse = 3, mult = 1, icon = I .. "INV_Misc_Bomb_01" },
   bomb_volley = { action = "bombs", name = "Bomb Volley", n = 5, fuse = 2, mult = 0.7, icon = I .. "INV_Misc_Bomb_02" },
 

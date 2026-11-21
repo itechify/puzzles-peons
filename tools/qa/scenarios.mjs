@@ -993,6 +993,81 @@ scenario('boardmech', 'BOARD MECHANICS (forced intents): Rising Water and Volati
   ctx.info.push('flood, recede, bombs, explode, bomb match, drain, defuse, /reload');
 });
 
+// Cave-in (Deadmines Heroic, forced intent): the Overseer's flood of the top row and left column through the real UI.
+// The run starts through the UI as a Deadmines run and is flagged Heroic (state set-up, the fields the spawn sets; the
+// Heroic-only spawn itself is in tests/cavein_test.lua). The cave-in is forced; every move is a real drag.
+const CAVE_ROWS = ['FFLFLF', 'DFFLFD', 'LDINLD', 'NLDINL', 'DINLDI'];
+scenario('cavein', 'CAVE-IN (Deadmines Heroic, forced intent): the top row and left column are buried for 2 turns: the water shows exactly there, a drag through the buried row makes no match, a dry line still does, and the rubble recedes', (ctx) => {
+  const qa = ctx.make({ seed: 1301 });
+  qa.chooseStarter('kobold');
+  setupTeam(qa, ['kobold_geomancer', 'kobold_tunneler', 'kobold_vermin', 'kobold_laborer', 'murloc_forager'], 15);
+  qa.startDungeon('deadmines');
+  qa.settle();
+  qa.lua1(`local r = PuzzlesPeonsDB.run; r.heroic = true; r.modifier = PP_NS.Util.deepCopy(PP_NS.Dungeons.deadmines.heroic.modifier)
+    for _, e in ipairs(r.enemies) do e.hp, e.maxHp = 50000, 60000 end PP_NS.Screens.battle._sync(false) return 1`);
+  const topUp = () => qa.lua1('local r = PuzzlesPeonsDB.run; r.hp = r.maxHp; PP_NS.Screens.battle._sync(false); return 1');
+  const pres = (k) => qa.coverage().pres[k] || 0;
+  const turn = () => qa.lua1('return PuzzlesPeonsDB.run.turn');
+  const lastCombos = () => qa.lua1('return PP_PROBE.lastCombos') || 0;
+  const buriedCells = () => qa.lua1("local t = {} for i in pairs(PuzzlesPeonsDB.run.board.fx or {}) do t[#t + 1] = i end table.sort(t) return table.concat(t, ',')");
+  qa.lua1(`local G = PP_NS.Game; local orig = G.submitMove
+    G.submitMove = function(db, path)
+      local ev, why = orig(db, path)
+      PP_PROBE.lastCombos = nil
+      for _, e in ipairs(ev or {}) do if e.type == "comboTotal" then PP_PROBE.lastCombos = e.combos end end
+      return ev, why
+    end return 1`);
+  const quietEnemy = () => qa.lua1(`for i, e in ipairs(PuzzlesPeonsDB.run.enemies) do
+      if not e.dead then e.pattern = { "sniff" }; e.step = 1; e.override = nil; e.cd = 9
+        e.intent = PP_NS.Combat.makeIntent(PuzzlesPeonsDB.run, e, PP_NS.RNG.new(1)) end end
+    PP_NS.Screens.battle._sync(false) return 1`);
+  // The cave-in on the first enemy, next turn; the others stay quiet.
+  quietEnemy();
+  topUp();
+  setBoard(qa, CAVE_ROWS);
+  const f0 = pres('enemyAction:flood');
+  qa.lua1('PP_PROBE.forceIntent(1, "cave_in", 1); PP_NS.Screens.battle._sync(false); return 1');
+  qa.advance(50);
+  qa.check(qa.lua1('return PP_NS.Describe.intent(PuzzlesPeonsDB.run.enemies[1].intent)') === 'Cave-in: buries the top row and left column, 2 turns',
+    'the cave-in intent says what it buries and for how long');
+  // Move A: a quiet swap low down (no match); the cave-in lands in the enemy phase after it.
+  const t0 = turn();
+  exactDrag(qa, [16, 17], 'move A (the cave-in lands)');
+  qa.settle();
+  qa.check(pres('enemyAction:flood') > f0, 'the cave-in was presented');
+  qa.check(buriedCells() === '1,2,3,4,5,6,7,13,19,25', `exactly the top row and left column are under water (${buriedCells()})`);
+  qa.check(qa.lua1('return PuzzlesPeonsDB.run.board.fx[1].turns') === 2, 'the buried cells hold 2 turns');
+  qa.check(qa.lua1(VIEW_MAPS) === '', `the view shows exactly the committed rubble (${qa.lua1(VIEW_MAPS)})`);
+  quietEnemy();
+  // Move B: a real drag along the buried top row. F F F would match on dry ground; here it does not.
+  topUp();
+  const tB = turn();
+  qa.drag([3, 4]);
+  qa.settle();
+  qa.check(turn() === tB + 1 && lastCombos() === 0, `a drag through the buried row passed a turn with no match (${lastCombos()})`);
+  qa.check(qa.lua1('return PuzzlesPeonsDB.run.board.fx[1].turns') === 1, 'the rubble lost one turn');
+  qa.check(qa.lua1(VIEW_MAPS) === '', 'after that move the view matches the committed rubble');
+  // Move C: a dry line on row 2 (cells 8-10) still matches, and the rubble recedes on the same move.
+  topUp();
+  const tC = turn();
+  qa.drag([10, 11]);
+  qa.settle();
+  qa.check(turn() === tC + 1 && lastCombos() >= 1, `a dry line on the 5x4 still matches (${lastCombos()})`);
+  qa.check(qa.lua1('return PuzzlesPeonsDB.run.board.fx == nil') && qa.lua1(VIEW_MAPS) === '', 'the rubble has receded and the view agrees');
+  qa.check(t0 + 3 === turn(), 'three moves in all, one for each step above');
+  // Three enemies with the longest cave-in wording beside two floods, so textfit measures the intent column.
+  topUp();
+  qa.lua1(`local ns = PP_NS; local run = PuzzlesPeonsDB.run; local base = run.enemies[1]
+    for k = 1, 3 do local c = ns.Util.deepCopy(base); c.dead = false; c.status = {}; c.atk = 2400; run.enemies[k] = c end
+    PP_PROBE.forceIntent(1, "cave_in", 2); PP_PROBE.forceIntent(2, "rising_tide", 2); PP_PROBE.forceIntent(3, "flash_flood", 2)
+    ns.Screens.battle._sync(false) return 1`);
+  qa.advance(300);
+  qa.check(qa.lua1('return PuzzlesPeonsDB.run.enemies[1].intent.area') === 'cavein', 'the cave-in intent is on screen with the others');
+  qa.checkIdle('after the cave-in');
+  qa.harvest('cavein');
+  ctx.info.push('cave-in lands, buried row (no match), dry line, recede, three-enemy intents');
+});
+
 scenario('selfcheck-timeout', 'the self-check when no model ever fires OnModelLoaded (the timeout path, in memory)', (ctx) => {
   const qa = ctx.make({ mutate: [['UI/SelfCheck.lua', 'if m.HasScript and m:HasScript("OnModelLoaded") then', 'if false then']] });
   qa.open(); qa.esc();
