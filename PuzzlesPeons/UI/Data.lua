@@ -243,8 +243,8 @@ end
 D.COLLECTION_SORTS = {
   { key = "rarity", label = "Rarity", tip = "Rarest first, then by name." },
   { key = "level", label = "Level", tip = "Highest level first." },
-  { key = "attr", label = "Colour", tip = "Grouped by colour: Fire, Frost, Nature, Holy, Shadow." },
-  { key = "family", label = "Family", tip = "Grouped by family: Murlocs together, Gnolls together, and so on." },
+  { key = "attr", label = "Colour", tip = "By colour: Fire, Frost, Nature, Holy, Shadow." },
+  { key = "family", label = "Family", tip = "By family, so Murlocs sit together." },
   { key = "new", label = "Newest", tip = "Most recently recruited first." },
 }
 D.COLLECTION_FILTERS = { "fire", "frost", "nature", "holy", "shadow" }

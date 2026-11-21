@@ -94,7 +94,7 @@ function W.CollectionBar(parent, onChange)
     local s = D.COLLECTION_SORTS[sortIndex(D.setting("collectionSort"))]
     self.sort:SetLabel("Sort: " .. s.label)
     local nextS = D.COLLECTION_SORTS[sortIndex(s.key) % #D.COLLECTION_SORTS + 1]
-    self.sort:SetTip("Sort: " .. s.label, s.tip .. " Click for " .. nextS.label .. ".")
+    self.sort:SetTip("Sort: " .. s.label, s.tip .. " Click to sort by " .. nextS.label .. ".")
   end
 
   bar:Refresh()

@@ -851,7 +851,7 @@ local function create(parent)
     end
     if #collection == 0 and owned > 0 then
       local info = ns.Orbs and ns.Orbs.info and ns.Orbs.info[filter]
-      self.collectionHint:SetText("No " .. (info and info.name or "such") .. " creatures yet. Click the lit orb to see them all.")
+      self.collectionHint:SetText("No " .. (info and info.name or "such") .. " creatures yet. Click the lit orb to show all creatures.")
       Theme.SetColor(self.collectionHint, "dim")
     end
     self.collectionHint:SetShown(not self.message:IsSaying())

@@ -3608,7 +3608,7 @@ scenario('collection', 'the Team screen\'s collection toolbar through the real U
     qa.unhover();
     qa.check(shownCells() === 0, 'the grid is empty');
     const hint = qa.lua1(`return ${T}.collectionHint:IsVisible() and ${T}.collectionHint:GetText() or ""`);
-    qa.check(/^No \w+ creatures yet\. Click the lit orb to see them all\.$/.test(hint), `and the how-to line says so (${hint})`);
+    qa.check(/^No \w+ creatures yet\. Click the lit orb to show all creatures.$/.test(hint), `and the how-to line says so (${hint})`);
     qa.clickRegion(chip(none), 'the same colour again');
     qa.unhover();
   } else {
