@@ -367,6 +367,9 @@ local function insideWindow(owner)
   return false
 end
 
+-- Where the last docked tooltip was put (keepOnScreen moves it up when it is tall).
+local lastDock = nil
+
 -- Places the tooltip outside the window, level with the widget it describes, so it never covers the
 -- widget, its neighbours or the text the player is reading. Right of the window when the screen has
 -- room there, otherwise left. Returns false when it cannot (the caller falls back to a stock anchor).
@@ -380,12 +383,31 @@ local function dockTooltip(tip, owner)
   local y = top * os / ts
   tip:SetOwner(owner, "ANCHOR_NONE")
   tip:ClearAllPoints()
+  local point, x = "TOPRIGHT", left * ws / ts - 2
   if right * ws / ts + TIP_ROOM <= screenW or left * ws / ts < TIP_ROOM then
-    tip:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", right * ws / ts + 2, y)
-  else
-    tip:SetPoint("TOPRIGHT", UIParent, "BOTTOMLEFT", left * ws / ts - 2, y)
+    point, x = "TOPLEFT", right * ws / ts + 2
   end
+  tip:SetPoint(point, UIParent, "BOTTOMLEFT", x, y)
+  lastDock = { point = point, x = x, y = y }
   return true
+end
+
+-- A docked tooltip that would run past the bottom of the screen moves up until it ends inside it (its top
+-- stays on screen too). Runs after Show, when the tooltip knows its height.
+local TIP_MARGIN = 4
+local function keepOnScreen(tip)
+  local dock = lastDock
+  if not dock then return end
+  local h, ts = tip:GetHeight(), tip:GetEffectiveScale()
+  if not (h and h > 0 and ts and ts > 0) then return end
+  local screenH = (UIParent:GetHeight() or 0) * (UIParent:GetEffectiveScale() or 1) / ts
+  local y = dock.y
+  if y - h < TIP_MARGIN then y = h + TIP_MARGIN end
+  if screenH > 0 and y > screenH - TIP_MARGIN then y = screenH - TIP_MARGIN end
+  if y ~= dock.y then
+    tip:ClearAllPoints()
+    tip:SetPoint(dock.point, UIParent, "BOTTOMLEFT", dock.x, y)
+  end
 end
 
 -- body: nil, a string, or a list whose items are strings or { text, colorKey }.
@@ -393,6 +415,7 @@ end
 function W.Tooltip.Show(owner, title, body, anchor)
   local tip = GameTooltip
   if not tip or not owner then return end
+  lastDock = nil   -- kept here, not on GameTooltip: the stock frame gets no addon fields
   if anchor or not dockTooltip(tip, owner) then
     tip:SetOwner(owner, anchor or "ANCHOR_RIGHT")
   end
@@ -412,6 +435,7 @@ function W.Tooltip.Show(owner, title, body, anchor)
     end
   end
   tip:Show()
+  keepOnScreen(tip)
 end
 
 function W.Tooltip.Hide()

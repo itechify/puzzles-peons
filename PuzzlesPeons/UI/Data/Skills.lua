@@ -145,6 +145,18 @@ function D.affectsSuffix(leaderKey, members)
   return out, nil
 end
 
+-- "Bedrock: " after a skill's name, or "Mrglglgl! " when the name already ends in punctuation (no "!:").
+function D.nameLead(name)
+  name = tostring(name or "")
+  if name:find("[!?%.]$") then return name .. " " end
+  return name .. ": "
+end
+
+-- The core's "Name: text" skill line with the same rule applied ("Mrglglgl!: Murloc HP" -> "Mrglglgl! Murloc HP").
+function D.skillText(text)
+  return (tostring(text or ""):gsub("^([^:]-[!?%.]):%s", "%1 ", 1))
+end
+
 -- Sets the team's two skill lines (font strings) from a Game.teamPreview and sizes them to share `lines`
 -- lines: the leader's takes up to `leaderMax`, the helper's what is left. A helper line too long for its
 -- share keeps "Works best with" and drops "Affects". preview = nil clears both.
@@ -157,7 +169,7 @@ function D.skillLines(leaderFs, helperFs, preview, lines, leaderMax)
   end
   if preview.leaderText and preview.leaderText ~= "" then
     local suffix = D.affectsSuffix(preview.leader, preview.members)
-    local head = Theme.Paint("gold", "Leader · ") .. preview.leaderText
+    local head = Theme.Paint("gold", "Leader · ") .. D.skillText(preview.leaderText)
     leaderFs:SetText(head .. suffix)
     -- No room for "Affects: ..." in the lines the leader has: the skill itself first (the slots show who it reaches).
     if suffix ~= "" and W.TextHeight(leaderFs) > (leaderMax or 3) * LINE then leaderFs:SetText(head) end
@@ -166,7 +178,7 @@ function D.skillLines(leaderFs, helperFs, preview, lines, leaderMax)
   end
   local helperShort = nil
   if preview.helperText and preview.helperText ~= "" then
-    local head = Theme.Paint("gold", "Helper · ") .. preview.helperText
+    local head = Theme.Paint("gold", "Helper · ") .. D.skillText(preview.helperText)
     local suffix, works = D.affectsSuffix(preview.helper, preview.members)
     helperFs:SetText(head .. suffix)
     if works then helperShort = head .. works end

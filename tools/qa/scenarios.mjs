@@ -1620,8 +1620,10 @@ scenario('supplies', 'Revision 3 shell on the real core: Supplies shop (buy, bri
     `a supply's tooltip has its effect, "costs no turn, used from the battle screen" and that it comes back (${tip})`);
   qa.clickRegion(`${HOME}.shop.list.cells[${row}].buy`, 'Buy with no gold');
   qa.check(bagOf(qa) === '0,0,0,0,0' && /Not enough gold/.test(shopNote(qa)), `Buy without gold does nothing and says why (${shopNote(qa)})`);
-  qa.clickRegion(`${HOME}.shop.list.cells[${row}].bring`, 'Bring with none');
-  qa.check(loadoutOf(qa) === '' && /Buy one first/.test(shopNote(qa)), `Bring with none in the bag says to buy one (${shopNote(qa)})`);
+  // None in the bag: the row has no Bring button (Buy is the only thing to do).
+  qa.check(qa.lua1(`return ${HOME}.shop.list.cells[${row}].bring:IsShown()`) === false && qa.lua1(`return ${HOME}.shop.list.cells[${row}].buy:IsVisible()`) === true,
+    'with none in the bag the row offers Buy only');
+  qa.check(loadoutOf(qa) === '', 'nothing is packed');
   qa.mustClickText('Done');
   qa.check(!shopShown(qa), 'Done closes the shop');
 
@@ -1774,8 +1776,8 @@ scenario('supplies', 'Revision 3 shell on the real core: Supplies shop (buy, bri
   qa.check(qa.lua1(`return ${HOME}.shop.slots[1].sub:GetText()`) === 'Out: click to clear', 'the shop slot reads "Out: click to clear"');
   qa.check(/Out of stock/.test(qa.tipOf(`${HOME}.shop.slots[1]`)) && /click to free the slot/.test(qa.tip()), `its tooltip says how to restock or free it (${qa.tip()})`);
   row = shopRow(qa, 'frost_oil');
-  qa.clickRegion(`${HOME}.shop.list.cells[${row}].bring`, 'Bring the run-out oil');
-  qa.check(/has a slot but you have none left/.test(shopNote(qa)), `Bring on the run-out supply says to buy one (${shopNote(qa)})`);
+  // None left in the bag: the row offers Buy only (the slot's tooltip above says a purchase restocks it).
+  qa.check(qa.lua1(`return ${HOME}.shop.list.cells[${row}].bring:IsShown()`) === false, 'the run-out supply\'s row has no Bring button');
   // The other slot can still be changed: leave the potion behind, bring the swiftness potion.
   qa.clickRegion(`${HOME}.shop.slots[2]`, 'shop slot 2');
   qa.check(loadoutOf(qa) === 'frost_oil', `leaving the other supply behind keeps the run-out slot (${loadoutOf(qa)})`);
@@ -1948,7 +1950,9 @@ scenario('supplies', 'Revision 3 shell on the real core: Supplies shop (buy, bri
   tip = qa.tipOf(`${HOME}.list.cells[${qa.homeCell('elwynn')}]`);
   // Three medals, plus the Heroic medal on a core with Revision 4.
   const medalTotal = qa.lua1('return #PP_NS.Game.dungeonMedals(PuzzlesPeonsDB, "elwynn")');
-  qa.check(new RegExp(`Medals: \\d of ${medalTotal} earned`).test(tip) && (tip.match(/(Earned|To earn): /g) || []).length === medalTotal && /Cleared \d+ time/.test(tip), `the card tooltip lists the ${medalTotal} medals and the clears (${tip})`);
+  // The tooltip counts the medals and names the ones still to earn (each icon's own tooltip has the details).
+  const toEarn = qa.lua1('local out = {} for _, m in ipairs(PP_NS.Game.dungeonMedals(PuzzlesPeonsDB, "elwynn")) do if not m.earned then out[#out + 1] = m.name end end return table.concat(out, ",")').split(',').filter(Boolean);
+  qa.check(new RegExp(`Medals: \\d of ${medalTotal} earned`).test(tip) && toEarn.every((n) => new RegExp(`To earn: .*${n}`).test(tip)) && /Cleared \d+ time/.test(tip), `the card tooltip counts the ${medalTotal} medals, names those to earn and the clears (${tip})`);
   qa.unhover();
   const legendShown = qa.lua1(`return ${HOME}.legend:IsVisible()`) === true;
   ctx.info.push(`medal legend line ${legendShown ? 'shown' : 'hidden (no spare line)'}`);
@@ -2049,7 +2053,8 @@ scenario('rev3polish', 'playtest 2 fixes: Bring replaces a run-out slot and ever
   // --- Every refusal reads on the button without hovering.
   const label = (key) => { const r = shopRow(qa, key); return qa.lua1(`return ${HOME}.shop.list.cells[${r}].bring.label:GetText()`); };
   qa.check(label('minor_healing_potion') === 'Packed', `all packed: the button reads "${label('minor_healing_potion')}"`);
-  qa.check(label('swiftness_potion') === 'Buy first', `none in the bag: the button reads "${label('swiftness_potion')}"`);
+  const swiftRow = shopRow(qa, 'swiftness_potion');
+  qa.check(qa.lua1(`return ${HOME}.shop.list.cells[${swiftRow}].bring:IsShown()`) === false, 'none in the bag: no Bring button on that row');
   qa.lua1('PuzzlesPeonsDB.profile.bag.swiftness_potion = 1; return 1');
   qa.mustClickText('Done');
   toHome(qa); qa.mustClickText('Supplies'); qa.advance(100);
@@ -3626,7 +3631,7 @@ scenario('collection', 'the Team screen\'s collection toolbar through the real U
   qa.hoverSweep();
 });
 
-scenario('teams', 'saved teams through the real UI: "+" saves a copy, edits stay in the copy, tabs switch on Team and on Home, the Restricted medal says which team qualifies, a run takes the active team, nothing switches mid-run, /reload keeps it all, Clear frees a place', (ctx) => {
+scenario('teams', 'saved teams through the real UI: "+ New" saves a copy, edits stay in the copy, tabs switch on Team and on Home, the Restricted medal says which team qualifies, a run takes the active team, nothing switches mid-run, /reload keeps it all, Clear frees a place', (ctx) => {
   const qa = ctx.make({ seed: 707 });
   qa.chooseStarter('peon');
   if (!qa.check(qa.lua1('local G = PP_NS.Game; return G.setActiveTeam ~= nil and G.copyTeam ~= nil and G.clearTeam ~= nil and G.restrictedCheck ~= nil') === true, 'the core has saved teams')) return;
@@ -3643,10 +3648,10 @@ scenario('teams', 'saved teams through the real UI: "+" saves a copy, edits stay
   qa.unhover();
   checkHomeTeamRow(qa, 'home, one team');
 
-  // --- Team screen: five tabs, the first lit, the rest free; "+" saves a copy and switches to it.
+  // --- Team screen: five tabs, the first lit, the rest free; "+ New" saves a copy and switches to it.
   qa.mustClickText('Team'); qa.advance(300);
   qa.check(qa.lua1(`local n = 0 for _, t in ipairs(${TEAMS}.tabs.tabs) do if t:IsVisible() then n = n + 1 end end return n`) === 5, 'the Team screen shows five team tabs');
-  qa.check(qa.lua1(`return ${teamTab(1)}.label:GetText() .. ${teamTab(2)}.label:GetText() .. ${teamTab(5)}.label:GetText()`) === '1++', 'team 1 is numbered, free places read "+"');
+  qa.check(qa.lua1(`return ${teamTab(1)}.label:GetText() .. "|" .. ${teamTab(2)}.label:GetText() .. "|" .. ${teamTab(5)}.label:GetText()`) === '1|+ New|', 'team 1 is numbered, the first free place reads "+ New", the others are blank');
   qa.check(qa.lua1(`return ${TEAMS}.tabsHint:IsVisible() and not ${TEAMS}.clearTeam:IsVisible()`) === true, 'one team: the hint shows, Clear does not');
   checkTeamLayout(qa, 'team, one team');
   tip = qa.tipOf(teamTab(1));
@@ -3768,7 +3773,7 @@ scenario('teams', 'saved teams through the real UI: "+" saves a copy, edits stay
   qa.unhover();
   qa.check(teamOf(qa, 4) === 'nil,nil,nil,nil,nil' && activeTeam(qa) === 3, `team 4 is free and team 3 took over (active ${activeTeam(qa)})`);
   qa.check(teamMessage(qa) === 'Team 4 cleared. Team 3 is your team now.', `the message says so (${teamMessage(qa)})`);
-  qa.check(qa.lua1(`return ${teamTab(4)}.label:GetText()`) === '+', 'tab 4 reads "+" again');
+  qa.check(qa.lua1(`return ${teamTab(4)}.label:GetText()`) === '+ New', 'tab 4, the first free place, reads "+ New" again');
   qa.check(qa.lua1('local n = 0 for _ in pairs(PuzzlesPeonsDB.profile.collection) do n = n + 1 end return n') === 4, 'the creatures are still in the collection');
   for (const i of [3, 5, 2]) {
     qa.clickRegion(teamTab(i), `tab ${i}`);
@@ -3786,6 +3791,169 @@ scenario('teams', 'saved teams through the real UI: "+" saves a copy, edits stay
   qa.check(qa.lua1(`return ${HOME}.team.tabs:IsShown()`) === false && qa.exact('Your team').length === 1, 'Home is back to "Your team"');
   qa.checkIdle('home after the team changes');
   qa.harvest('teams');
+});
+
+// --- Out-of-battle fit: card levels and tooltips (UI polish 2) ---------------------------------------------------
+// Every creature card built from here on, kept by the probe (cards are made when a screen is first shown).
+function trackCards(qa) {
+  qa.lua1(`local W = PP_NS.Widgets; PP_CARDS = {}
+    local make = W.CreatureCard
+    W.CreatureCard = function(...) local c = make(...); PP_CARDS[#PP_CARDS + 1] = c; return c end
+    return 1`);
+}
+// No visible card's level text runs under its skill pips or past its own edge. Returns how many were checked.
+function checkCardLevels(qa, where) {
+  const bad = qa.lua1(`local out, n = {}, 0
+    for _, c in ipairs(PP_CARDS) do
+      local t = c.level:GetText()
+      if c:IsVisible() and t and t ~= "" then
+        n = n + 1
+        local k = c.level:GetEffectiveScale()
+        local l = c.level:GetLeft()
+        local r = l + c.level:GetStringWidth()
+        local edge = c.art:GetRight() - 2
+        local lo, hi = c.level:GetBottom(), c.level:GetTop()
+        for _, pip in ipairs(c.pips) do
+          if pip:IsVisible() and pip:GetLeft() < r - 0.5 and pip:GetRight() > l + 0.5 and pip:GetBottom() < hi - 0.5 and pip:GetTop() > lo + 0.5 then
+            out[#out + 1] = t .. " (size " .. c.size .. ") under a pip"
+          end
+        end
+        if r > edge + 0.5 then out[#out + 1] = t .. " (size " .. c.size .. ") past the card edge" end
+      end
+    end
+    PP_CARDS_N = n
+    return table.concat(out, "; ")`);
+  const n = qa.lua1('return PP_CARDS_N');
+  qa.check(bad === '', `${where}: no card level is covered (${n} cards checked) ${bad}`);
+  return n;
+}
+// The tooltip now showing ends inside the screen. Returns its line count (0 when hidden).
+function tipInside(qa, where) {
+  const t = qa.w.getFrame('GameTooltip');
+  if (!t || !t.isVisible()) return 0;
+  const r = qa.w.uiRect(t);
+  const W = qa.w.uiRect(qa.w.UIParent || qa.w.getFrame('UIParent'));
+  const inside = r && W && r.bottom >= W.bottom - 0.5 && r.top <= W.top + 0.5 && r.left >= W.left - 0.5 && r.right <= W.right + 0.5;
+  if (!inside) qa.check(false, `${where}: the tooltip "${qa.tip().slice(0, 60)}" (${t.lines.length} lines) ends inside the screen`);
+  return t.lines.length;
+}
+// Moves the mouse over the window in a fine grid and checks every tooltip that shows. Returns { shown, worst }.
+function tipSweep(qa, where, step = 12) {
+  const f = qa.w.getFrame('PuzzlesPeonsFrame');
+  const r = f && f.isVisible() && qa.w.uiRect(f);
+  let shown = 0, worst = 0, failsBefore = qa.failed;
+  if (!r) return { shown, worst };
+  for (let y = r.top - 4; y > r.bottom; y -= step) {
+    for (let x = r.left + 4; x < r.right; x += step) {
+      qa.w.mouseMove(x, y); qa.w.advance(16);
+      const n = tipInside(qa, `${where} at ${Math.round(x)},${Math.round(y)}`);
+      if (n) { shown++; worst = Math.max(worst, n); }
+      if (qa.failed - failsBefore > 3) { qa.unhover(); return { shown, worst }; }   // one bad tooltip, many points
+    }
+  }
+  qa.unhover();
+  qa.check(shown > 0, `${where}: the sweep raised tooltips (${shown}, longest ${worst} lines)`);
+  return { shown, worst };
+}
+
+scenario('fit', 'out-of-battle fit: no card level hidden by its skill pips (team slots, collection, Home strip, recruits), every tooltip a fine hover sweep raises on Home (normal, Heroic, locked, picker, supplies), Team and Results ends inside the screen, and W.Tooltip moves a tall one up with the screen clamp off, at UI scale 1.0 and 0.64', (ctx) => {
+  for (const uiScale of [1.0, 0.64]) {
+    const qa = ctx.make({ seed: 818, uiScale });
+    const at = `scale ${uiScale}`;
+    trackCards(qa);
+    qa.chooseStarter('peon');
+    checkCardLevels(qa, `${at}, after the starter reveal`);
+    // A late save: two-digit levels, skill pips, every dungeon open, some cleared with Heroic open, a contract.
+    setupTeam(qa, ['orc_peon', 'human_peasant', 'gnome_tinker', 'forsaken_gravedigger', 'hogger'], 23,
+      `local n = 0
+       for key, def in pairs(PP_NS.Creatures) do
+         if not def.evolvedFrom then n = n + 1; local uid = PP_PROBE.give(key, 10 + n % 14, n % 3) end
+       end
+       for _, k in ipairs({ "elwynn", "westfall", "deadmines" }) do p.dungeons[k].clears = 2; p.dungeons[k].best = 14; p.medals[k] = { cleared = true } end
+       p.dungeons.shadowfang.clears = 0
+       p.dungeons.gnomeregan = nil
+       p.contract = { key = "timber_wolf", progress = 1, need = 3 }
+       p.gold = 5000; p.bag.minor_healing_potion = 1
+       for _, k in ipairs({ "active", "bind", "comboShield", "absorb", "blight", "target", "helperHint" }) do p.tutorial[k] = true end`);
+    qa.lua1('local p = PuzzlesPeonsDB.profile; for _, e in pairs(p.collection) do if e.key == "orc_peon" or e.key == "hogger" then e.skill = 2 end end; return 1');
+
+    // --- Home: normal faces, then the locked card, then every Heroic face.
+    toHome(qa);
+    checkCardLevels(qa, `${at}, Home team strip`);
+    const L = `${HOME}.list`;
+    for (const k of ['elwynn', 'deadmines', 'shadowfang', 'gnomeregan']) {
+      const i = qa.homeCell(k);
+      if (!i) continue;
+      qa.hoverRegion(`${L}.cells[${i}]`);
+      const n = tipInside(qa, `${at}, ${k} card`);
+      const th = qa.w.uiRect(qa.w.getFrame('GameTooltip')).height, sh = qa.lua1('return UIParent:GetHeight()');
+      ctx.info.push(`${at} ${k} card tooltip ${n} entries, ${Math.round(100 * th / sh)}% of the screen height`);
+      qa.hoverRegion(`${L}.cells[${i}].start`); tipInside(qa, `${at}, ${k} Start`);
+      qa.unhover();
+    }
+    tipSweep(qa, `${at}, Home`);
+    for (const k of ['elwynn', 'westfall', 'deadmines']) {
+      const i = qa.homeCell(k);
+      if (i) qa.clickRegion(`${L}.cells[${i}].mode.halves[2]`, `${k} Heroic half`);
+    }
+    qa.unhover();
+    for (const k of ['elwynn', 'westfall', 'deadmines']) {
+      const i = qa.homeCell(k);
+      if (!i) continue;
+      qa.hoverRegion(`${L}.cells[${i}]`);
+      ctx.info.push(`${at} ${k} Heroic tooltip ${tipInside(qa, `${at}, ${k} Heroic card`)} lines`);
+    }
+    qa.unhover();
+    tipSweep(qa, `${at}, Home with Heroic faces`);
+
+    // --- The contract picker and the shop.
+    qa.mustClickText('Change'); qa.advance(100);
+    if (pickerShown(qa)) {
+      tipSweep(qa, `${at}, contract picker`);
+      qa.lua1(`${HOME}.picker.list:ScrollTo(99); return 1`);
+      tipSweep(qa, `${at}, contract picker scrolled`);
+      qa.mustClickText('Cancel');
+    }
+    qa.mustClickText('Supplies'); qa.advance(100);
+    if (shopShown(qa)) { tipSweep(qa, `${at}, Supplies`); qa.mustClickText('Done'); }
+
+    // --- Team: the slots, the collection top and bottom.
+    qa.unhover();
+    qa.mustClickText('Team'); qa.advance(300);
+    checkCardLevels(qa, `${at}, Team (slots and collection top)`);
+    tipSweep(qa, `${at}, Team`);
+    qa.lua1(`${TEAMS}.grid:ScrollTo(99); return 1`); qa.advance(50);
+    checkCardLevels(qa, `${at}, Team (collection bottom)`);
+    tipSweep(qa, `${at}, Team, collection bottom`);
+    // W.Tooltip's own repositioning, with the emulator's screen clamp off (the client's GameTooltip is
+    // clamped too, but the widget must not rely on it): a card on the bottom row docks its tall tooltip
+    // level with itself, and the widget moves it up until it ends inside the screen.
+    qa.lua1('GameTooltip:SetClampedToScreen(false); return 1');
+    const low = qa.lua1(`local best, bi for i, c in ipairs(${TEAMS}.grid.cells) do
+        if c:IsVisible() and c.info and (not best or c:GetBottom() < best) then best, bi = c:GetBottom(), i end
+      end return bi`);
+    if (qa.check(!!low, `${at}: a collection card on the bottom row`)) {
+      qa.hoverRegion(`${TEAMS}.grid.cells[${low}]`);
+      qa.check(tipInside(qa, `${at}, unclamped tooltip of the lowest collection card`) > 0, `${at}: the lowest card raised its tooltip`);
+      qa.unhover();
+    }
+    qa.lua1('GameTooltip:SetClampedToScreen(true); return 1');
+
+    // --- Results: the fullest win with recruits (one a duplicate at max skill).
+    showResult(qa, `r.result = "victory"; r.hp = 900; r.xp = 300; r.gold = 700; r.firstClear = true; r.turns = 19
+      r.items = { "vancleef_bandana" }; r.unlocked = "westfall"
+      local a = ns.Profile.recruit(p, "defias_pillager", r.runId); a.key = "defias_pillager"
+      local b = ns.Profile.recruit(p, "black_whelp", r.runId); b.key = "black_whelp"
+      local c = ns.Profile.recruit(p, "hogger", r.runId); c.key = "hogger"
+      r.recruits = { a, b, c }
+      r.medals = { { id = "cleared", name = "Cleared", gold = 150, dungeon = "deadmines" } }
+      r.medalsMissed = { { id = "swift", name = "Swift", desc = "Win in 13 turns or fewer", need = 13, got = 19, met = false } }`);
+    checkCardLevels(qa, `${at}, Results recruits`);
+    tipSweep(qa, `${at}, Results`);
+    qa.leaveResults('Continue');
+    qa.harvest(`fit at ${at}`);
+    if (uiScale !== 0.64) { cov.add(qa.coverage(), 'fit'); results.push({ name: 'fit@1.0', what: at, checks: qa.checks, failed: qa.failed, info: '', actives: '', ms: 0 }); }
+  }
 });
 
 // ---------------------------------------------------------------------------------------------------------------

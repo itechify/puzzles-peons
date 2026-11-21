@@ -763,7 +763,7 @@ local function create(parent)
           local names = {}
           for k = 1, missedCount do names[k] = missed[k].name end
           line.list = missed
-          line.text:SetText("Still to earn: " .. table.concat(names, ", ") .. " (point here)")
+          line.text:SetText("Still to earn: " .. table.concat(names, ", ") .. " (hover for details)")
           line.text:SetHeight(LINE)
           height = MISSED_H
         else
@@ -834,14 +834,18 @@ local function create(parent)
         local to = m.atCap and m.level or (m.level + m.frac)
         if to < from then to = from end
         local shownLevel = m.fromLevel
-        setLevelUp(row, false)
+        -- The bar's numbers: what the run added while it fills, then where the member stands in its level.
+        local gainText = m.gained > 0 and ("+" .. fmt(m.gained) .. " XP") or ""
+        local standText = m.atCap and "Max level" or
+          ((m.need and m.need > 0) and (fmt(m.xp or 0) .. " / " .. fmt(m.need) .. " XP") or "")
+        setLevelUp(row, false, gainText)
         row.level:SetText("Lv " .. fmtInt(m.fromLevel))
         row.bar:Draw(m.fromFrac)
         tl:Add(t, 0.8, function(p)
           if p >= 1 then
             row.level:SetText("Lv " .. fmtInt(m.level))
             row.bar:Draw(m.atCap and 1 or m.frac)
-            setLevelUp(row, m.level > m.fromLevel, m.atCap and "Max level" or "")
+            setLevelUp(row, m.level > m.fromLevel, standText)
             if m.level > shownLevel then sound("levelup") end
             shownLevel = m.level
             return
@@ -851,7 +855,7 @@ local function create(parent)
           if level > m.level then level = m.level end
           if level > shownLevel then
             shownLevel = level
-            setLevelUp(row, true)
+            setLevelUp(row, true, gainText)
             sound("levelup")
           end
           row.level:SetText("Lv " .. fmtInt(level))
@@ -903,16 +907,18 @@ local function create(parent)
       t = t + 0.7
     end
 
-    -- Recruits, one at a time.
+    -- Recruits, one at a time, each with a column of its own (RU.placeRecruit).
     for i = 1, MAX_RECRUITS do
       local r, rec = self.recruits[i], res.recruits[i]
       r:SetShown(rec ~= nil)
       if rec then
+        RU.placeRecruit(r, i, shown, -HEADER_H - 2)
         r.card:SetCreature({ key = rec.key, level = rec.level, skill = rec.skill })
-        -- Name first (rarity colour: 3-star and boss creatures stand out), then one short tag.
+        -- Name first (rarity colour: 3-star and boss creatures stand out), then one short tag right under it.
         local def = UI.Data.def(rec.key)
         local rarity = def and def.rarity or 1
         r.name:SetText((def and def.short) or rec.name)
+        r.name:SetHeight(W.TextHeight(r.name, 2))
         Theme.SetColor(r.name, Theme.rarity[rarity] or "text")
         local detail = "Added to your collection."
         if rec.gold then

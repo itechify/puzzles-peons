@@ -9,8 +9,8 @@ local ADDON, ns = ...
 -- progress, recruits (a finished contract's creature first), new medals, news (first clear, unlock, trophy).
 -- The sections are stacked by a cursor in Present(), so a section that has nothing to show takes no room:
 -- a four-member team, a run with no XP or a run with no recruits leave no hole. When everything shows at
--- once the stack is too tall for the window, so Present() falls back to one-line team rows, then to
--- tighter gaps (DENSITY).
+-- once the stack is too tall for the window, so Present() falls back to shorter team rows (the same
+-- one-line layout, closer together), then to tighter gaps (DENSITY).
 
 -- The screen is split into UI/Screens/Results/*.lua (Recap, Rows, Screen), loaded in that order after
 -- this file, which holds the layout constants they share through ns.ResultsUI.
@@ -30,7 +30,7 @@ local INNER = 400 - G * 2
 local BANNER_H = 66
 local TOTALS_H = 26
 local HEADER_H = 20
-local MEMBER_H, MEMBER_COMPACT_H = 36, 24
+local MEMBER_H, MEMBER_COMPACT_H = 28, 24   -- one line each: roomy and tight
 local CAMP_H, CAMP_LEVELS_H = 18, 14
 local CONTRACT_H = 24
 local MEDALS_H = 22

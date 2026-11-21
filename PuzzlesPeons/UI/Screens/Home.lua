@@ -1,7 +1,7 @@
 local ADDON, ns = ...
 -- Home: the hub. Top to bottom: the header row (Supplies button, the two supply slots, gold), a "Continue
 -- run" banner while a run is in progress, the dungeon list (three cards at a time, scrolled with the mouse
--- wheel or the "N more" tabs on its edges; each card has its state or the next medal's goal, likely drops,
+-- wheel or the "N more" tabs beside the "Dungeons" title; each card has its state or the next medal's goal, likely drops,
 -- the medals and a Start button each; a card whose Heroic version is open also has a Normal/Heroic switch,
 -- and its Heroic face shows the modifier instead of the drops), the recruitment contract panel (locked / choose / target with
 -- progress), the "Next:" goal line, the one-time helper hint, and a summary of the current team with its
@@ -44,6 +44,7 @@ local SECTION_GAP, TIGHT_GAP = 6, 4
 local NEXT_H, NEXT_TIGHT_H = 22, 18  -- the "Next:" line: one line of text (two add a line's height)
 local MESSAGE_H = 16
 local WELL = 20                      -- a supply slot in the header row
+local SUPPLY_BUTTON_W = 78             -- the Supplies button left of the slots
 
 -- Contract picker (a modal over the content area).
 local PICK_W, PICK_H = 368, 592
@@ -97,6 +98,7 @@ HU.NEXT_TIGHT_H = NEXT_TIGHT_H
 HU.NEXT_H = NEXT_H
 HU.MESSAGE_H = MESSAGE_H
 HU.WELL = WELL
+HU.SUPPLY_BUTTON_W = SUPPLY_BUTTON_W
 HU.PICK_H = PICK_H
 HU.PICK_W = PICK_W
 HU.PICK_ROW_GAP = PICK_ROW_GAP
