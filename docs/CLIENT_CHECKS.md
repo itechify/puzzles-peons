@@ -106,3 +106,14 @@ animations exist), sounds (only with `sound`), font metrics, and memory. Items b
 ## API audit
 `python -I tools/qa/api_audit/audit.py` checks the addon's API use offline against the Forever docs and loaded UI source; its open items are folded into the groups above
 (`PlaySoundFile`, `C_AddOns.GetAddOnMetadata`). Add any new API the addon starts using to that audit and to the relevant group here.
+
+## Enemy hit rules (#10, #11, #12)
+
+- In Heroic Elwynn, confirm Hogger's Resolve chip and plate show above 50%, and a lethal hit from above
+  half leaves 1 HP with Resolve!; a second hit kills. Confirm gravity and strikes follow the same rule.
+- In Heroic Westfall, confirm Watchman's Void >= 3000 and Foe Reaper's Absorb >= 3000 plates and intent
+  text fit at minimum scale. Check VOID and green ABSORBED cues, including damage numbers disabled.
+- Confirm the plates disappear when their timers expire, and closing/reopening or reloading during
+  presentation restores committed HP and statuses. Check defeat advice names the correct rule.
+- Emulator evidence: `shots_enemy_rules.mjs` captures each forced intent, plate and hit cue through real
+  clicks and drags. These checks use existing frame/font/model APIs; no new API needs an audit entry.

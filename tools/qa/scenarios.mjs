@@ -752,6 +752,35 @@ scenario('forced', 'FORCED intents (state set-up, not natural play): every enemy
   ctx.info.push('forced: ' + forced.map(([key]) => key).join(' ') + ', thresholds');
 });
 
+// Each forced rule is applied by an enemy action, then exercised by a real board drag.
+for (const [name, action, flag] of [['damageVoid', 'damage_void', 'voided'], ['damageAbsorb', 'damage_absorb', 'damageAbsorbed'], ['resolve', 'last_stand', 'resolved']]) {
+  scenario(name, 'forced enemy rule, hit cue, expiry and committed view', (ctx) => {
+    const qa = ctx.make({ seed: 1001 });
+    qa.chooseStarter('kobold');
+    setupTeam(qa, ['kobold_geomancer'], 15);
+    qa.startDungeon('elwynn'); qa.settle();
+    qa.lua1(`local r = PuzzlesPeonsDB.run; local e = r.enemies[1]
+      r.enemies = { e }; e.hp, e.maxHp, e.atk = 50000, 60000, 0; e.endure = nil
+      PP_PROBE.forceIntent(1, "${action}", 1); PP_NS.Screens.battle._sync(false); return 1`);
+    qa.drag(qa.plan({ weak: true })); qa.settle();
+    qa.check(qa.lua1(`return PuzzlesPeonsDB.run.enemies[1].status.${name} ~= nil`), `${name} applied by enemy action`);
+    qa.reload(cov); qa.open(); qa.settle();
+    qa.check(qa.lua1(`return PP_NS.Screens.battle._state().slots[1].rulePlates.${name}:IsShown()`), `${name} plate survives reload`);
+    qa.lua1(`local r = PuzzlesPeonsDB.run; local e = r.enemies[1]; e.cd = 99; e.status.${name}.threshold = ${name === 'resolve' ? '0.5' : '1'}
+      e.hp, e.maxHp = ${name === 'resolve' ? '10, 10' : '50000, 60000'}
+      r.board = PP_NS.Board.fromRows({ "INLDIN", "LDINLD", "NLDINL", "DINLDI", "FFHFNL" })
+      PP_NS.Screens.battle._sync(false); return 1`);
+    qa.check(qa.lua1(`return PP_NS.Screens.battle._state().slots[1].rulePlates.${name}:IsShown()`), `${name} plate visible`);
+    qa.drag([28, 27]); qa.settle();
+    qa.check(qa.lua1(`local r = PuzzlesPeonsDB.run; return r and ${name === 'damageAbsorb' ? 'r.enemies[1].hp > 50000 and r.enemies[1].hp <= 60000' : `r.enemies[1].hp == ${name === 'resolve' ? 1 : 50000}`}`), `${name} hit committed`);
+    qa.check(qa.lua1(`local S = PP_NS.Screens.battle._state(); return S.vm.enemies[1].hp == PuzzlesPeonsDB.run.enemies[1].hp`), `${name} view matches commit`);
+    qa.lua1(`local r = PuzzlesPeonsDB.run; r.enemies[1].status.${name}.turns = 1; r.enemies[1].hp = 50000; r.enemies[1].maxHp = 60000; PP_NS.Screens.battle._sync(false); return 1`);
+    qa.drag(qa.plan({ weak: true })); qa.settle();
+    qa.check(qa.lua1(`return PuzzlesPeonsDB.run.enemies[1].status.${name} == nil`), `${name} expired`);
+    qa.check(qa.lua1(`return not PP_NS.Screens.battle._state().slots[1].rulePlates.${name}:IsShown()`), `${name} expired plate hidden`);
+  });
+}
+
 // Board mechanics (Rising Water, Volatile Bombs): both enemy actions forced through the real UI, the water
 // blocking a real drag, recede, fuses burning down to an explosion, a bomb match, and the two counters.
 // Lua sets up state only (intents, a known board, two test-only actives); every move is a real drag.

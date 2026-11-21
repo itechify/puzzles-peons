@@ -116,6 +116,12 @@ local function causeTip(res)
     local potion = supplyFor("moveTime")
     if potion then text = text .. " A " .. potion .. " gives you more time to do it." end
     return text
+  elseif cause == "damageVoid" then
+    return (enemy or "An enemy") .. " voided your big hits. Make smaller matches or wait for its void to expire."
+  elseif cause == "damageAbsorb" then
+    return (enemy or "An enemy") .. " healed from your big hits. Keep each hit below its threshold or wait for the absorb to expire."
+  elseif cause == "resolve" then
+    return (enemy or "An enemy") .. " survived a lethal hit with Resolve. Bring it below half HP first, or follow up with another hit."
   elseif cause == "absorb" then
     local attr = info.attr and UI.Data.attrName(info.attr) or nil
     local text

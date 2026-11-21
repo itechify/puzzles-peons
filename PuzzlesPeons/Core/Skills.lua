@@ -317,9 +317,7 @@ local function applyEffect(run, member, e, rng, after)
     local targets = {}
     for i, en in ipairs(run.enemies) do
       if Combat.targetable(en) then -- a phased enemy (Revision 5) cannot be hit
-        local dmg = Combat.endureCap(run, en, math.max(1, floor(en.hp * e.pct)))
-        en.hp = en.hp - dmg
-        local t = { enemy = i, amount = dmg, hp = math.max(0, en.hp) }
+        local t = Combat.finishHit(run, i, math.max(1, floor(en.hp * e.pct)))
         targets[#targets + 1] = t
         if en.hp <= 0 then t.killed = true; Combat.defeatEnemy(run, i, rng, after) end
       end

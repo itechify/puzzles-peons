@@ -48,6 +48,7 @@ local function hintTop(h, mustShow)
       if slot.phasePlate:IsShown() then top = top - 33 end
       if slot.shieldPlate:IsShown() then top = top - 33 end
       if slot.absorbPlate:IsShown() then top = top - 21 end
+      for _, p in pairs(slot.rulePlates) do if p:IsShown() then top = top - 21 end end
       plateTop = min(plateTop, top)
     end
   end

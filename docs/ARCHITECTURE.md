@@ -341,3 +341,15 @@ medals (medal gold goes to `profile.gold` but is not in `rewards.gold`); `reward
 - The move timer is a deadline (`GetTime()` at the first swap plus the move time) and expiry is checked before new movement counts. A cursor leaving the board clamps the held orb at the edge.
 - A mouse-down on the board during presentation fast-forwards it and starts the drag. Per-frame loops are pcall-guarded.
 - Measured input lock after a move: about 2 s at full animation, 1.2 s reduced, 0.4 s minimal (`node tools/qa/playthrough.mjs kobold elwynn 2` prints it).
+
+## Enemy threshold hit contracts
+
+`Combat.hitEnemy(run, i, raw, attr, summary, hit)` accepts optional `hit.pierce` (void bypass only).
+`Combat.finishHit(run, i, damage, result?, hit?)` checks damageVoid, damageAbsorb, resolve and Endure,
+then caps overkill and commits HP. Gravity uses this resolver with fixed damage. Result flags are
+`voided`, `damageAbsorbed` (also `absorbed`) and `resolved`; the presenter consumes those flags for cues.
+The statuses use `{threshold, turns}`, and `Run.validate` repairs malformed optional entries without
+a save-version change. Content's optional `heroicPreemptive` replaces `preemptive` only for Heroic spawn.
+Expiry events use each status key. The committed event log drives plates, chips, HP and cues; skip/reload
+rebuilds them from the committed state. Defeat recap tracks damageVoid (2 blocked moves), damageAbsorb
+and resolve separately after combo shields and before attribute absorb. No new WoW API is used.
