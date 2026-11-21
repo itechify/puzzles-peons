@@ -430,16 +430,6 @@ T.test("Game.useActive: haste through the real team shows the new cooldowns in t
   T.eq(why, "nothingToCharge")
 end)
 
--- A board where one swap makes exactly two fire combos, over a quiet field.
-local TWO_COMBOS = { "FFINLD", "NLDINL", "FFLDIN", "INLDIN", "LDINLD" }
-
-local function twoComboRun(extraKeys)
-  local keys = extraKeys or { "murloc_tidehunter" }
-  local db, run = gameWith(keys, 3)
-  run.board = Board.fromRows(TWO_COMBOS)
-  return db, run
-end
-
 T.test("addCombos: the next move counts them, the event lists them apart, the bank is spent", function()
   -- Without the bonus: two separate combos => x1.25. Build it by hand to know the number.
   local function playMove(bonus)
@@ -480,11 +470,25 @@ T.test("addCombos: a move with no combo keeps the bank for the next one that mak
   local events = Game.submitMove(db, { 1, 2 }) -- swapping two cells of a quiet board makes no match
   local hasCombo = false
   for _, e in ipairs(events) do if e.type == "comboTotal" and e.combos > 0 then hasCombo = true end end
-  if not hasCombo then
-    T.eq(db.run.status.bonusCombos, 3, "kept")
-  else
-    T.eq(db.run.status.bonusCombos, nil)
+  T.ok(not hasCombo, "the test move makes no combo")
+  T.eq(db.run.status.bonusCombos, 3, "kept")
+end)
+
+T.test("addCombos through Game.submitMove meets a combo shield that the real combos alone would not", function()
+  local function hitWith(bank)
+    local db, run = gameWith({ "murloc_tidehunter" }, 3)
+    run.board = Board.fromRows({ "FFFINL", "NLDINL", "IIIDLN", "INLDIN", "LDINLD" })
+    run.enemies[1].status.comboShield = { combos = 4, turns = 3 }
+    run.target = 1
+    run.status.bonusCombos = bank
+    local events = Game.submitMove(db, { 22, 23 }) -- a swap that changes nothing: two combos remain
+    for _, e in ipairs(events) do
+      if e.type == "attack" then return e.targets[1] end
+    end
   end
+  T.ok(hitWith(nil).nullified, "two real combos: the shield holds")
+  local t = hitWith(2)
+  T.ok(not t.nullified and t.amount > 0, "2 real + 2 banked = 4: the shield is met")
 end)
 
 T.test("addCombos counts toward leader combo conditions and combo shields", function()

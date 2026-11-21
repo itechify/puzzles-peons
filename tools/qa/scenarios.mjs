@@ -4265,8 +4265,8 @@ scenario('activefx', 'board change, makeRow and makeCol, haste, extra combos and
 });
 
 // The new creatures where text is long: the Team screen (slots, collection, tooltips with the active and leader text),
-// the contract picker and the battle cards' tooltips, so textfit measures their strings.
-scenario('activefx-text', 'the five contract-only creatures with new actives on the Team screen, in the contract picker and as battle card tooltips: every tooltip raises, nothing errors', (ctx) => {
+// and the battle cards' tooltips, so textfit measures their strings.
+scenario('activefx-text', 'the five contract-only creatures with new actives on the Team screen and as battle card tooltips: every tooltip raises, nothing errors', (ctx) => {
   const qa = ctx.make({ seed: 2702 });
   qa.chooseStarter('murloc');
   const keys = ['harvest_reaper', 'kobold_gemcutter', 'tidewall_elemental', 'master_tinker', 'wailing_banshee'];

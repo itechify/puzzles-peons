@@ -6,7 +6,7 @@ local ADDON, ns = ...
 -- Where to get them: no enemy drops these, so the drop tables and every RNG stream stay exactly as they were.
 -- Like the starter-only creatures they are contract targets (Progression.contractable): pick one on the
 -- Contracts panel and win three runs. Each reuses an existing creature's model (the `asset` key), as the
--- evolved forms do. Their leader skills are plain stat skills.
+-- evolved forms do. Their leader skills are modest: stat skills, and Quick Fix (+1 s and x2 ATK at 4+ combos).
 --
 -- `contractOnly = true` marks "the contract board is the only source" for tests/content_test.lua.
 
