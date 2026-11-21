@@ -15,6 +15,16 @@ export class TimerHandle extends ScriptObject {
 
 const BUILD = ['1.60.1', '70959', 'Nov 2026', 16001, '1.60.1', 16001];
 
+// Client format strings (enUS, from the Forever client's GlobalStrings) that addons read to recognise chat
+// and info lines. world.js formats its emulated events with the same strings.
+export const GLOBAL_STRINGS = {
+  COMBATLOG_XPGAIN_FIRSTPERSON: '%s dies, you gain %d experience.',
+  COMBATLOG_XPGAIN_FIRSTPERSON_UNNAMED: 'You gain %d experience.',
+  COMBATLOG_XPGAIN_EXHAUSTION1: '%s dies, you gain %d experience. (%s exp %s bonus)',
+  ERR_ZONE_EXPLORED: 'Discovered: %s',
+  ERR_ZONE_EXPLORED_XP: 'Discovered %s: %d experience gained',
+};
+
 export const SOUNDKIT = {
   IG_MAINMENU_OPEN: 850, IG_MAINMENU_CLOSE: 851, IG_MAINMENU_OPTION: 852, IG_MAINMENU_OPTION_CHECKBOX_ON: 856,
   IG_MAINMENU_OPTION_CHECKBOX_OFF: 857, IG_CHARACTER_INFO_OPEN: 839, IG_CHARACTER_INFO_CLOSE: 840, IG_CHARACTER_INFO_TAB: 841,
@@ -39,7 +49,11 @@ export function installApi(world) {
   // ---- time
   G('GetTime', () => world.time);
   G('GetTimePreciseSec', () => world.time);
-  G('GetServerTime', () => Math.floor(Date.now() / 1000));
+  G('GetServerTime', () => world.serverTime());
+  NS('C_DateAndTime', {
+    GetSecondsUntilWeeklyReset: () => world.secondsUntilReset('week'),
+    GetSecondsUntilDailyReset: () => world.secondsUntilReset('day'),
+  });
   G('GetGameTime', () => { const d = new Date(); return multi(d.getHours(), d.getMinutes()); });
   G('GetFramerate', () => 1000 / world.frameMs);
   let profileStart = startReal();
@@ -85,12 +99,12 @@ export function installApi(world) {
   // ---- combat / unit
   G('InCombatLockdown', () => world.combat);
   G('UnitAffectingCombat', (unit) => (unit === 'player' ? !!world.playerInCombat : false));
-  G('UnitName', (unit) => (unit === 'player' ? multi('Peon', 'Emulator') : undefined));
+  G('UnitName', (unit) => (unit === 'player' ? multi(world.player.name, 'Emulator') : undefined));
   G('UnitClass', (unit) => (unit === 'player' ? multi('Warrior', 'WARRIOR', 1) : undefined));
   G('UnitRace', (unit) => (unit === 'player' ? multi('Orc', 'Orc', 2) : undefined));
-  G('UnitLevel', (unit) => (unit === 'player' ? 60 : 0));
-  G('UnitGUID', (unit) => (unit === 'player' ? 'Player-0000-00000001' : undefined));
-  G('UnitExists', (unit) => unit === 'player');
+  G('UnitLevel', (unit) => (unit === 'player' ? world.player.level : (world.units[unit] ? world.units[unit].level : 0)));
+  G('UnitGUID', (unit) => (unit === 'player' ? world.player.guid : undefined));
+  G('UnitExists', (unit) => unit === 'player' || !!world.units[unit]);
   G('UnitIsDeadOrGhost', () => false);
   G('UnitFactionGroup', (unit) => (unit === 'player' ? multi('Horde', 'Horde') : undefined));
   G('UnitHealth', () => 100);
@@ -100,7 +114,7 @@ export function installApi(world) {
   G('GetLocale', () => 'enUS');
   G('GetBuildInfo', () => multi(...BUILD));
   G('IsLoggedIn', () => world.loggedIn);
-  G('IsInInstance', () => multi(false, 'none'));
+  G('IsInInstance', () => multi(!!world.instance, world.instance || 'none'));
   G('IsInGroup', () => false);
   G('IsInRaid', () => false);
 
@@ -283,6 +297,11 @@ function EventUtil.RegisterOnceFrameEventAndCallback(event, cb)
 end
 
 STANDARD_TEXT_FONT = "Fonts\\FRIZQT__.TTF"
+COMBATLOG_XPGAIN_FIRSTPERSON = "${GLOBAL_STRINGS.COMBATLOG_XPGAIN_FIRSTPERSON}"
+COMBATLOG_XPGAIN_FIRSTPERSON_UNNAMED = "${GLOBAL_STRINGS.COMBATLOG_XPGAIN_FIRSTPERSON_UNNAMED}"
+COMBATLOG_XPGAIN_EXHAUSTION1 = "${GLOBAL_STRINGS.COMBATLOG_XPGAIN_EXHAUSTION1}"
+ERR_ZONE_EXPLORED = "${GLOBAL_STRINGS.ERR_ZONE_EXPLORED}"
+ERR_ZONE_EXPLORED_XP = "${GLOBAL_STRINGS.ERR_ZONE_EXPLORED_XP}"
 UNIT_NAME_FONT = "Fonts\\FRIZQT__.TTF"
 DAMAGE_TEXT_FONT = "Fonts\\FRIZQT__.TTF"
 NAMEPLATE_FONT = "Fonts\\FRIZQT__.TTF"

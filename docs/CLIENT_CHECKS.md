@@ -106,6 +106,32 @@ animations exist), sounds (only with `sound`), font metrics, and memory. Items b
 - [ ] Animation groups pause while their owner is hidden, and an Alpha animation replaces the region's alpha.
 - [ ] A frame's OnShow and OnHide fire before its children's.
 
+## Candles (earned from ordinary play, #42)
+None of the detection can be proven offline: every event and API is in this client's generated docs (`python -I tools/qa/api_audit/audit.py`), the
+three client strings are in its GlobalStrings, and the emulator fires the documented payloads. `/pp check` has a **candles** category that stores the
+server time, the reset times, the GUID, the three strings and this session's counters (`Earn.stats`): play a few minutes first, then run it.
+- [ ] Kill a few creatures that give experience: the meter in the balance tooltip rises 2 points a kill (`/pp candles` prints it), and `/pp check`
+      shows `kills`, `xpLines` and `paired` rising together. A grey kill adds a kill but no pair.
+- [ ] `PARTY_KILL` fires for the player's own kills while solo, and the experience line arrives within 1.5 s of it (if `paired` stays behind `kills`
+      on green and yellow creatures, the window is too short or the event does not fire solo).
+- [ ] With rested experience and in a group the line still matches (the suffix after "experience." differs). On a non-English client the patterns
+      come from `COMBATLOG_XPGAIN_FIRSTPERSON`, `ERR_ZONE_EXPLORED` and `ERR_ZONE_EXPLORED_XP` (stored by `/pp check`).
+- [ ] At the level cap there is no experience line, so kills pay nothing there (a known gap, DESIGN.md "Candles"). Confirm that is what happens.
+- [ ] Turn in a quest: +25 points once. Level up: +40. Walk into an undiscovered area: +10. `/reload` and none of them pays again.
+- [ ] Kill a dungeon boss: one toast and +1 Candle although both `ENCOUNTER_END` and `BOSS_KILL` fire. `UnitLevel("boss1")` at `ENCOUNTER_START`
+      gives the boss's level (a boss ten or more levels under the player must pay nothing; an unknown level pays).
+- [ ] `secret` in `Earn.stats` stays 0 in the open world. If it rises in instances or in combat, note which payload was secret: a secret
+      experience line is counted as a kill line, any other secret value drops that event.
+- [ ] `C_DateAndTime.GetSecondsUntilWeeklyReset` and `GetSecondsUntilDailyReset` return sensible numbers at login (0 or nonsense is ignored and the
+      fixed UTC resets are used). Dungeon bosses stop paying at 20 in a week and pay again after the reset.
+- [ ] A battleground that ends pays 1 Candle once (`PVP_MATCH_COMPLETE`, `IsInInstance()` type `"pvp"`), also after a `/reload` on the scoreboard.
+- [ ] The toast: readable at the top of the screen with the window closed (60 units from the top, between the top-centre widgets and the red error
+      text), beside the window when it is open, never during combat, never while a move resolves, and it takes no clicks. The coin sound is not too
+      loud for something that can play while questing; "Candle toasts" in Settings turns both off.
+- [ ] The title bar: the balance and its meter line are readable on the red bar, the tooltip lists the recent earnings, and on the battle screen
+      the number clears the Menu button.
+- [ ] A second character on the account: its quests pay, and the weekly caps in the tooltip are the same ones the first character used up.
+
 ## API audit
 `python -I tools/qa/api_audit/audit.py` checks the addon's API use offline against the Forever docs and loaded UI source; its open items are folded into the groups above
 (`PlaySoundFile`, `C_AddOns.GetAddOnMetadata`). Add any new API the addon starts using to that audit and to the relevant group here.
@@ -145,3 +171,4 @@ animations exist), sounds (only with `sound`), font metrics, and memory. Items b
 - Confirm Dead Calm shows a "+2" chip and a "Calm sky" chip on the team HP bar at minimum UI scale without cutting off, the banner says "+2 from skill" on the next move,
   and /reload mid-effect restores both chips. These use existing frame, texture and font APIs; no new API needs an audit entry.
 - Emulator evidence: scenario `activefx` in `tools/qa/scenarios.mjs` and `tools/qa/shots_active_fx.mjs`.
+The audit looks for the client's UI extract beside the repo (`../bispector/_scratch/extract/interface`); from a git worktree set `PP_UI_EXTRACT` to that folder.

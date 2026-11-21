@@ -29,6 +29,7 @@ function Profile.new()
     lastSpend = nil, -- profile.nextRunId when gold was last spent (Game.nextGoal)
     seen = {},      -- [creatureKey] = true once the creature was met as an enemy, shown as a drop or recruited
                     -- (the Creature Book, #36). Optional: nil on an older save, filled by Profile.repair.
+    economy = nil,   -- Candles: balance, meter, weekly caps, keys and ledger (Core/Economy.lua); nil until the first grant
   }
 end
 
@@ -239,6 +240,8 @@ function Profile.repair(p)
   p.medals = Profile.repairMedals(p.medals)
   p.bag = Profile.repairBag(p.bag)
   p.loadout = Profile.repairLoadout(p.loadout)
+  -- Candles (Core/Economy.lua): optional, nil until the first one is earned.
+  if p.economy ~= nil and ns.Economy then p.economy = ns.Economy.repair(p.economy) end
   if p.lastSpend ~= nil then
     local n = tonumber(p.lastSpend)
     p.lastSpend = n and math.floor(n) or nil

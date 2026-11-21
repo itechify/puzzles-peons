@@ -432,6 +432,30 @@ local function finishRun(db, result, events, opts)
   end
   rewards.medalsMissed = (dungeon and type(p.medals) == "table") and medalsMissed(p, run, result) or {}
 
+  -- Candles (the earned currency, Core/Economy.lua): a first clear, each new medal, each dungeon's Heroic
+  -- once a week and the first win of the day. Inside the claimed guard like every other reward, and each
+  -- with its own key. The last two need a clock (opts.now); without one they are skipped.
+  if victory and ns.Economy then
+    local Economy, now = ns.Economy, opts.now
+    local list, total = {}, 0
+    local function pay(source, key, detail)
+      for _, ev in ipairs(Economy.earn(db, source, key, now, { detail = detail })) do
+        if ev.type == "currency" then
+          list[#list + 1] = { source = ev.source, amount = ev.amount, detail = ev.detail }
+          total = total + ev.amount
+        end
+        after[#after + 1] = ev
+      end
+    end
+    if firstClear then pay("firstClear", "clear:" .. run.dungeon, run.dungeon) end
+    for _, m in ipairs(rewards.medals) do
+      pay("medal", "medal:" .. run.dungeon .. ":" .. m.id, run.dungeon .. ":" .. m.id)
+    end
+    if heroic then pay("heroic", "heroic:" .. run.dungeon, run.dungeon) end
+    pay("daily", "daily")
+    if total > 0 then rewards.currency = { total = total, balance = Economy.balance(db), grants = list } end
+  end
+
   db.lastResult = rewards
   events[#events + 1] = { type = result == "victory" and "victory" or "defeat", result = result,
     rewards = Util.deepCopy(rewards) }
@@ -441,7 +465,7 @@ end
 Game._finishRun = finishRun
 
 -- If every enemy is dead: floor clear, then the next floor or victory. Shared by moves and actives.
-local function advanceIfCleared(db, rng, events)
+local function advanceIfCleared(db, rng, events, now)
   local run = db.run
   if ns.Combat.alive(run) > 0 then return false end
   local rw = ns.Dungeons[run.dungeon].rewards or {}
@@ -454,7 +478,7 @@ local function advanceIfCleared(db, rng, events)
     xp = math.floor(run.earned.xp * mult), gold = math.floor(run.earned.gold * mult) }
   if run.floor >= run.floors then
     saveRng(run, rng)
-    finishRun(db, "victory", events)
+    finishRun(db, "victory", events, { now = now })
     return true
   end
   run.floor = run.floor + 1
@@ -466,13 +490,13 @@ end
 
 -- The tail shared by actives and supplies (no turn passes): `after` (enemyDefeated events) follow
 -- the first event, then thresholds, stats, a floor clear (or victory), refreshed intents, the RNG.
-local function settleEffects(db, rng, events, after)
+local function settleEffects(db, rng, events, after, now)
   local run = db.run
   for _, ev in ipairs(after or {}) do events[#events + 1] = ev end
   ns.Combat.checkThresholds(run, events)
   trackStats(run, events)
   local mark = #events
-  local cleared = advanceIfCleared(db, rng, events)
+  local cleared = advanceIfCleared(db, rng, events, now)
   if db.run then trackStats(db.run, events, mark + 1) end
   if not cleared then
     ns.Combat.refreshDirty(run, rng, events)
@@ -575,7 +599,9 @@ function Game.startRun(db, dungeonKey, seed, opts)
 end
 
 -- Uses the active of team slot `slot`. Costs no turn. Returns true, events  or  false, reason.
-function Game.useActive(db, slot)
+-- now (optional, here and in useSupply and submitMove): the clock for the Candles a victory pays
+-- (see Core/Economy.lua); the UI passes it, and without it the clock-bound grants are skipped.
+function Game.useActive(db, slot, now)
   local run = db.run
   if not run then return false, "noRun" end
   local ok, reason = ns.Skills.canUse(run, slot)
@@ -585,13 +611,13 @@ function Game.useActive(db, slot)
   local effects, after = ns.Skills.useActive(run, slot, rng)
   local events = { { type = "active", slot = slot, skill = member.active, effects = effects,
     cd = member.cd, hp = run.hp } }
-  settleEffects(db, rng, events, after)
+  settleEffects(db, rng, events, after, now)
   return true, events
 end
 
 -- Uses supply `index` of run.supplies (Revision 3). Costs no turn, like an active, and is consumed.
 -- Returns true, events  or  false, reason ("noRun" | "badIndex" | "used" | "unknown").
-function Game.useSupply(db, index)
+function Game.useSupply(db, index, now)
   local run = db.run
   if not run then return false, "noRun" end
   local list = type(run.supplies) == "table" and run.supplies or {}
@@ -604,7 +630,7 @@ function Game.useSupply(db, index)
   s.used = true
   local effects, after = ns.Skills.applyEffects(run, def.effects, rng)
   local events = { { type = "supply", index = index, key = s.key, effects = effects, hp = run.hp } }
-  settleEffects(db, rng, events, after)
+  settleEffects(db, rng, events, after, now)
   return true, events
 end
 
@@ -640,7 +666,7 @@ local function checkPath(board, path)
 end
 
 -- Plays one turn. Returns events (empty plus a reason when the move was rejected: no turn passes).
-function Game.submitMove(db, path)
+function Game.submitMove(db, path, now)
   local run = db.run
   if not run then return {}, "noRun" end
   local swaps, why = checkPath(run.board, path)
@@ -708,7 +734,7 @@ function Game.submitMove(db, path)
     return events
   end
   local mark = #events
-  advanceIfCleared(db, rng, events)
+  advanceIfCleared(db, rng, events, now)
   if db.run then
     trackStats(db.run, events, mark + 1) -- preemptive actions on the next floor
     saveRng(db.run, rng)

@@ -13,7 +13,7 @@ import {
   CinematicModel, ModelScene, ModelSceneActor, GameTooltip,
 } from './frames.js';
 import { AnimationGroup, ANIMATION_CLASSES, opsToMatrix } from './animation.js';
-import { installApi, POST_PRELUDE } from './api.js';
+import { installApi, POST_PRELUDE, GLOBAL_STRINGS } from './api.js';
 import { applyTemplate } from './templates.js';
 import { createFonts } from './fonts.js';
 
@@ -60,6 +60,12 @@ export class World {
     this.time = opts.startTime ?? 1000; // GetTime() seconds; the client's clock does not start at 0
     this.realStart = Date.now();
     this.combat = false;
+    // The world outside the UI (see "the world" below): who the player is, where, and the server clock.
+    this.player = { guid: 'Player-0000-00000001', name: 'Peon', level: 60, ...(opts.player || {}) };
+    this.instance = null;            // null (open world) | 'party' | 'raid' | 'pvp' | 'arena' | 'scenario'
+    this.units = {};                 // other unit tokens the client would know: { boss1: { level } }
+    this.serverClock = opts.serverTime ?? null;   // epoch seconds; null = the real clock
+    this.killSeq = 0;
     this.errors = [];
     this.warnings = [];
     this.chat = [];
@@ -736,6 +742,85 @@ export class World {
       this.fireEvent('PLAYER_REGEN_ENABLED');
     }
   }
+
+  // ---------------------------------------------------------------- the world (events of ordinary play)
+  // What the client tells addons while the player is out playing. Each helper fires the events the real
+  // client fires for that moment, with the documented payloads, so an addon's detection can be driven.
+  /** GetServerTime(): the pinned clock (setServerTime) or the real one. */
+  serverTime() { return this.serverClock ?? Math.floor(Date.now() / 1000); }
+  setServerTime(t) { this.serverClock = Math.floor(t); }
+  advanceServerTime(seconds) { this.serverClock = this.serverTime() + Math.floor(seconds); }
+  /** Seconds until the next reset on a fixed UTC grid: daily 15:00, weekly Tuesday 15:00. */
+  secondsUntilReset(period) {
+    const offset = period === 'week' ? 5 * 86400 + 15 * 3600 : 15 * 3600;
+    const len = period === 'week' ? 604800 : 86400;
+    const t = this.serverTime();
+    return (Math.floor((t - offset) / len) + 1) * len + offset - t;
+  }
+  /** Another character of the same account (SavedVariables are shared): { guid, name, level }. */
+  setPlayer(p) { Object.assign(this.player, p); }
+  /** Enter ('party' | 'raid' | 'pvp' | ...) or leave (null) an instance: a loading screen. */
+  setInstance(kind) {
+    this.instance = kind || null;
+    this.units = {};
+    this.fireEvent('PLAYER_ENTERING_WORLD', false, false);
+  }
+  /**
+   * A creature dies to the player: PARTY_KILL, then the experience chat line. xp: 0 is a grey kill (no line).
+   * opts: { name, xp = 45, guid, xpFirst (the line arrives before the kill), bonus (rested or group suffix) }.
+   */
+  killUnit(opts = {}) {
+    const name = opts.name || 'Kobold Vermin';
+    const xp = opts.xp === undefined ? 45 : opts.xp;
+    const guid = opts.guid || `Creature-0-0000-0-0-${1000 + (this.killSeq++)}-0000000000`;
+    const line = () => {
+      if (xp <= 0) return;
+      let text = GLOBAL_STRINGS.COMBATLOG_XPGAIN_FIRSTPERSON.replace('%s', name).replace('%d', xp);
+      if (opts.bonus) text = GLOBAL_STRINGS.COMBATLOG_XPGAIN_EXHAUSTION1.replace('%s', name).replace('%d', xp).replace('%s', `+${Math.floor(xp / 2)}`).replace('%s', 'Rested');
+      this.chatEvent('CHAT_MSG_COMBAT_XP_GAIN', text);
+    };
+    if (opts.xpFirst) line();
+    this.fireEvent('PARTY_KILL', this.player.guid, guid);
+    if (!opts.xpFirst) line();
+    return guid;
+  }
+  /** Experience with no kill behind it (a quest, a discovery): the unnamed chat line. */
+  gainExperience(xp) { this.chatEvent('CHAT_MSG_COMBAT_XP_GAIN', GLOBAL_STRINGS.COMBATLOG_XPGAIN_FIRSTPERSON_UNNAMED.replace('%d', xp)); }
+  chatEvent(event, text) { this.fireEvent(event, text, '', '', '', '', '', 0, 0, '', 0, 0, '', 0, false, false, false, false); }
+  /** QUEST_TURNED_IN(questID, xpReward, moneyReward), with the quest's experience line when it gives any. */
+  turnInQuest(questID, xp = 0, money = 0) {
+    this.fireEvent('QUEST_TURNED_IN', questID, xp, money);
+    if (xp > 0) this.gainExperience(xp);
+  }
+  /** PLAYER_LEVEL_UP(level, ...): the player is that level from now on (default: one more). */
+  levelUp(level) {
+    this.player.level = level === undefined ? this.player.level + 1 : level;
+    this.fireEvent('PLAYER_LEVEL_UP', this.player.level, 0, 0, 0, 0, 0, 0, 0, 0, 0);
+  }
+  /** UI_INFO_MESSAGE with the client's "Discovered" text (with experience when xp > 0). */
+  discoverArea(name, xp = 0) {
+    const text = xp > 0
+      ? GLOBAL_STRINGS.ERR_ZONE_EXPLORED_XP.replace('%s', name).replace('%d', xp)
+      : GLOBAL_STRINGS.ERR_ZONE_EXPLORED.replace('%s', name);
+    this.fireEvent('UI_INFO_MESSAGE', xp > 0 ? 373 : 372, text);
+  }
+  /** Any other UI_INFO_MESSAGE line. */
+  infoMessage(text) { this.fireEvent('UI_INFO_MESSAGE', 1, text); }
+  /**
+   * A boss fight: ENCOUNTER_START, then ENCOUNTER_END and, on a kill, BOSS_KILL (the client sends both).
+   * opts: { level (boss1's level; -1 = skull), success = true, difficulty = 1, size = 5 }.
+   */
+  killBoss(encounterID, name = 'Boss', opts = {}) {
+    const difficulty = opts.difficulty ?? 1; const size = opts.size ?? 5;
+    this.units.boss1 = { level: opts.level ?? -1 };
+    this.fireEvent('ENCOUNTER_START', encounterID, name, difficulty, size);
+    const success = opts.success === undefined ? true : !!opts.success;
+    this.fireEvent('ENCOUNTER_END', encounterID, name, difficulty, size, success ? 1 : 0);
+    if (success) this.fireEvent('BOSS_KILL', encounterID, name);
+    delete this.units.boss1;
+  }
+  /** PVP_MATCH_COMPLETE(winner, duration): a battleground or arena match ended. */
+  finishMatch(winner = 0) { this.fireEvent('PVP_MATCH_COMPLETE', winner, 600); }
 
   // ---------------------------------------------------------------- slash commands
   runSlash(text) {

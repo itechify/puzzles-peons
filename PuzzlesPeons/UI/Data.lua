@@ -21,7 +21,7 @@ local fmtInt = ns.Util.fmtInt
 local SETTING_DEFAULTS = {
   sound = true, anim = "full", moveTime = "standard", combat = "hide",
   reopenAfterCombat = false, showDamageNumbers = true,
-  collectionSort = "rarity", collectionFilter = "all",
+  collectionSort = "rarity", collectionFilter = "all", toasts = true,
   bookMode = "all",
 }
 

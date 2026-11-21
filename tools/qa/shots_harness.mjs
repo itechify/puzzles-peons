@@ -73,6 +73,14 @@ export async function launch(outDir, tag = 'sfk') {
     fs.writeFileSync(path.join(OUT, name + '.png'), Buffer.from(res.result.data, 'base64'));
     console.log('shot ' + name);
   };
+  // The whole emulated screen (for things outside the window, such as a toast while it is closed).
+  h.shotScreen = async (name, waitMs = 250) => {
+    await sleep(waitMs);
+    const r = await evaluate(`(() => { const e = document.getElementById('stage'); const r = e.getBoundingClientRect(); return { x: r.x, y: r.y, width: r.width, height: r.height }; })()`);
+    const res = await send('Page.captureScreenshot', { format: 'png', clip: { ...r, scale: 1 } });
+    fs.writeFileSync(path.join(OUT, name + '.png'), Buffer.from(res.result.data, 'base64'));
+    console.log('shot ' + name);
+  };
   h.lua = (c) => evaluate(`T.lua(${JSON.stringify(c)})`);
   h.expect = (cond, what) => { if (!cond) { h.failed++; console.log('FAIL ' + what); } return !!cond; };
   h.setPaused = (on) => evaluate(`(() => { const b = document.getElementById('pause'); const isOn = b.classList.contains('on'); if (isOn !== ${on}) b.click(); return true; })()`);

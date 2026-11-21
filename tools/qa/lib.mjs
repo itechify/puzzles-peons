@@ -243,7 +243,9 @@ export class QA {
       addon.files[file] = addon.files[file].split(find).join(repl);
     }
     this.store = memoryStore();
-    this.w = createWorld({ addon, store: this.store, uiScale, savedVariables });
+    // The server clock is pinned (2026-11-18 16:00 UTC) so nothing depends on the day a scenario runs: the
+    // first win of the day pays Candles once per world. A scenario moves it with w.advanceServerTime.
+    this.w = createWorld({ addon, store: this.store, uiScale, savedVariables, serverTime: 1795017600 });
     this.lua1(`PP_PROBE.seed = ${seed}; return 1`);
     this.anim = anim;
     this.harvest('load');
