@@ -22,6 +22,7 @@ Core\Profile.lua
 Core\Progression.lua
 Core\Save.lua
 Core\Describe.lua
+Core\Book.lua
 Core\Game.lua
 
 # Content (pure data)
@@ -45,6 +46,7 @@ UI\Data\Skills.lua
 UI\Data\Supplies.lua
 UI\Data\Results.lua
 UI\Data\Teams.lua
+UI\Data\Book.lua
 UI\Sequencer.lua
 UI\Sound.lua
 UI\OrbArt.lua
@@ -63,6 +65,7 @@ UI\Screens\Home\Next.lua
 UI\Screens\Home\Screen.lua
 UI\Screens\Starter.lua
 UI\Screens\Team.lua
+UI\Screens\Book.lua
 UI\Screens\Dungeons.lua
 UI\Screens\Battle.lua
 UI\Screens\Battle\Effects.lua

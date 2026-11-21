@@ -40,7 +40,7 @@ UI.NAV_H = 40
 UI.MIN_SCALE, UI.MAX_SCALE = SCALE_FLOOR, MAX_SCALE
 
 -- Screens that show the nav strip, and are remembered as "where the player was".
-local NAV_SCREENS = { home = true, dungeons = true, team = true, settings = true }
+local NAV_SCREENS = { home = true, dungeons = true, team = true, book = true, settings = true }
 
 local function clamp(x, lo, hi)
   if x < lo then return lo end
@@ -405,6 +405,7 @@ frame.nav = nav
 local NAV_ITEMS = {
   { key = "home", label = "Dungeons", tip = "Pick a dungeon and start a run." },
   { key = "team", label = "Team", tip = "Edit your team, browse your collection, train and evolve creatures." },
+  { key = "book", label = "Book", tip = "Every creature in the game, with what you own and what you have met so far." },
   { key = "settings", label = "Settings", tip = "Sound, animation, move time and combat behaviour." },
 }
 

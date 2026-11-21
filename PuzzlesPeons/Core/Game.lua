@@ -459,6 +459,7 @@ local function advanceIfCleared(db, rng, events)
   run.floor = run.floor + 1
   -- Floor-scoped statuses on the team carry over; enemy-side state is per floor.
   ns.Run.spawnFloor(run, rng, events, run.firstClear)
+  ns.Profile.markEnemiesSeen(db.profile, run.enemies)
   return true
 end
 
@@ -490,6 +491,9 @@ function Game.init(db)
       local events = {}
       finishRun(db, "abandoned", events, { corrupt = true })
       db.run = nil
+    else
+      -- A run saved by a build without the book: its current floor counts as met.
+      ns.Profile.markEnemiesSeen(db.profile, db.run.enemies)
     end
   end
   return db
@@ -561,6 +565,7 @@ function Game.startRun(db, dungeonKey, seed, opts)
   local events = {}
   local rng = newRng(run)
   ns.Run.spawnFloor(run, rng, events, run.firstClear)
+  ns.Profile.markEnemiesSeen(p, run.enemies)
   saveRng(run, rng)
   table.insert(events, 1, { type = "runStart", runId = id, dungeon = dungeonKey,
     board = ns.Board.serialize(run.board), hp = run.hp, maxHp = run.maxHp, tutorial = run.tutorial and true or nil,
@@ -746,6 +751,7 @@ function Game.evolve(db, uid)
   if c.evolveItem then p.items[c.evolveItem] = p.items[c.evolveItem] - 1 end
   local from = e.key
   e.key = c.evolvesTo
+  ns.Profile.markSeen(p, e.key)
   -- The new form keeps level, XP and skill level; its higher cap leaves room to grow.
   return true, { { type = "evolve", uid = uid, from = from, key = e.key } }
 end

@@ -4246,6 +4246,349 @@ scenario('enemyside', 'three enemies: intent lines never wrap a unit onto its ow
 });
 
 // ---------------------------------------------------------------------------------------------------------------
+// The Creature Book (#36). Expected counts come from the content tables and the profile here, never from ns.Book.
+const BOOK = 'PP_PROBE.screens.book';
+const BOOK_MODES = [['All', 'all'], ['By family', 'family'], ['By dungeon', 'dungeon']];
+// "owned/total/seen" for the whole book, "family:o/t/s;..." and "group:o/t/s;..." (the dungeon groups: the starter
+// squads and their evolutions, then each dungeon's floor creatures plus the evolutions of those that stand on no
+// floor anywhere), from ns.Creatures, ns.Enemies, ns.Dungeons, ns.Starters and the profile's collection and seen table.
+const EXPECT_BOOK = `local ns = PP_NS; local p = PuzzlesPeonsDB.profile
+  local function inColl(key) return ns.Profile.findByKey(p, key) ~= nil end
+  local function ownedLine(key)
+    local c = ns.Creatures[key]
+    while c do if inColl(c.key) then return true end c = c.evolvesTo and ns.Creatures[c.evolvesTo] or nil end
+    return false
+  end
+  local function listed(key) local c = ns.Creatures[key]; return (not c.retired) or inColl(key) end
+  local function state(key) if ownedLine(key) then return "owned" elseif p.seen and p.seen[key] == true then return "seen" end return "unknown" end
+  local function tally(g, key) local s = state(key); g.t = g.t + 1; if s ~= "unknown" then g.s = g.s + 1 end; if s == "owned" then g.o = g.o + 1 end end
+  local function fmt(g) return g.o .. "/" .. g.t .. "/" .. g.s end
+  local all, fam = { t = 0, o = 0, s = 0 }, {}
+  for key, c in pairs(ns.Creatures) do if listed(key) then
+    tally(all, key)
+    fam[c.family] = fam[c.family] or { t = 0, o = 0, s = 0 }; tally(fam[c.family], key)
+  end end
+  local famOut = {}
+  for f, g in pairs(fam) do famOut[#famOut + 1] = ns.Describe.family(f) .. ":" .. fmt(g) end
+  table.sort(famOut)
+  local function floorCreatures(dk)
+    local out = {}
+    for _, spec in ipairs(ns.Dungeons[dk].floors) do
+      local keys = {}
+      if spec.boss then keys[#keys + 1] = spec.boss end
+      if spec.elite then keys[#keys + 1] = spec.elite end
+      for _, k in ipairs(spec.adds or {}) do keys[#keys + 1] = k end
+      for _, k in ipairs(spec.pool or {}) do keys[#keys + 1] = k end
+      for _, ek in ipairs(keys) do
+        local en = ns.Enemies[ek]
+        if en.recruit and ns.Creatures[en.recruit] then out[en.recruit] = true end
+        if ns.Creatures[ek] then out[ek] = true end
+      end
+    end
+    return out
+  end
+  local anywhere = {}
+  for _, dk in ipairs(ns.DungeonOrder) do for key in pairs(floorCreatures(dk)) do anywhere[key] = true end end
+  local groupsOut = {}
+  local starters = { t = 0, o = 0, s = 0 }
+  for _, sq in ipairs(ns.Starters.order) do for _, key in ipairs(ns.Starters[sq].members) do
+    tally(starters, key)
+    local to = ns.Creatures[key].evolvesTo
+    while to do tally(starters, to); to = ns.Creatures[to].evolvesTo end
+  end end
+  groupsOut[#groupsOut + 1] = "Starter squads:" .. fmt(starters)
+  for _, dk in ipairs(ns.DungeonOrder) do
+    local g = { t = 0, o = 0, s = 0 }
+    local set = floorCreatures(dk)
+    for key in pairs(floorCreatures(dk)) do
+      local to = ns.Creatures[key].evolvesTo
+      while to and not anywhere[to] do set[to] = true; to = ns.Creatures[to].evolvesTo end
+    end
+    for key in pairs(set) do if listed(key) then tally(g, key) end end
+    groupsOut[#groupsOut + 1] = ns.Dungeons[dk].name .. ":" .. fmt(g)
+  end
+  return fmt(all) .. "|" .. table.concat(famOut, ";") .. "|" .. table.concat(groupsOut, ";")`;
+const expectBook = (qa) => {
+  const [all, fam, groups] = qa.lua1(EXPECT_BOOK).split('|');
+  const [owned, total, seen] = all.split('/').map(Number);
+  const parse = (s) => Object.fromEntries(s.split(';').filter(Boolean).map((x) => { const i = x.lastIndexOf(':'); return [x.slice(0, i), x.slice(i + 1)]; }));
+  return { owned, total, seen, families: parse(fam), groups: parse(groups) };
+};
+const countText = (o, t, s) => `${o} / ${t} owned, ${s} seen`;
+const bookCount = (qa) => plain(qa.lua1(`return ${BOOK}.count:GetText()`));
+// Every group header the grid holds, scrolled into view one by one, as name -> "o/t/s" from the rendered texts.
+function renderedHeaders(qa) {
+  const n = qa.lua1(`return #${BOOK}.grid.items`);
+  const out = {};
+  for (let i = 1; i <= n; i++) {
+    if (!qa.lua1(`return ${BOOK}.grid.items[${i}].group ~= nil`)) continue;
+    qa.lua1(`${BOOK}.grid:EnsureVisible(${i}); return 1`); qa.advance(20);
+    const s = qa.lua1(`for _, row in ipairs(${BOOK}.grid.cells) do
+        if row:IsVisible() and row.head:IsShown() and row.head.group == ${BOOK}.grid.items[${i}].group then
+          return row.head.title:GetText() .. "|" .. row.head.count:GetText() end end return nil`);
+    if (!qa.check(!!s, `header row ${i} is rendered when scrolled to`)) continue;
+    const [name, count] = plain(s).split('|');
+    const m = /^(\d+) \/ (\d+) owned, (\d+) seen$/.exec(count);
+    out[name] = m ? `${m[1]}/${m[2]}/${m[3]}` : count;
+  }
+  qa.lua1(`${BOOK}.grid:ScrollTo(0); return 1`);
+  return out;
+}
+// The visible cards of the grid: [{ i, j, key, state }].
+const visibleCards = (qa) => (qa.lua1(`local out = {} for i, row in ipairs(${BOOK}.grid.cells) do if row:IsVisible() then
+    for j, c in ipairs(row.cards) do if c:IsVisible() and c.entry then out[#out + 1] = i .. "," .. j .. "," .. c.entry.key .. "," .. c.entry.state end end end end
+    return table.concat(out, ";")`) || '').split(';').filter(Boolean).map((s) => { const [i, j, key, state] = s.split(','); return { i: +i, j: +j, key, state }; });
+// An unknown card shows nothing of its creature: no level, no stars, the generic icon, the "???" mark, and a tooltip
+// that names nothing. A seen or owned card shows the creature's own icon.
+function checkCards(qa, where) {
+  const cards = visibleCards(qa);
+  let unknown = 0;
+  for (const c of cards) {
+    const card = `${BOOK}.grid.cells[${c.i}].cards[${c.j}]`;
+    const facts = qa.lua1(`local c = ${card}; local ns = PP_NS; local def = ns.Creatures[c.entry.key]
+      local stars = 0 for i = 1, 3 do if c.stars[i]:IsShown() then stars = stars + 1 end end
+      return tostring(c.icon:GetTexture()) .. "|" .. tostring(c.level:GetText() or "") .. "|" .. stars .. "|" .. tostring(c.mark:IsShown()) .. "|" .. tostring(def.icon)`);
+    const [tex, level, stars, mark, own] = facts.split('|');
+    if (c.state === 'unknown') {
+      unknown++;
+      qa.check(tex !== own && /QuestionMark/i.test(tex) && level === '' && stars === '0' && mark === 'true', `${where}: unknown card ${c.i},${c.j} shows nothing of ${c.key} (${tex}, "${level}", ${stars} stars, mark ${mark})`);
+      const tip = qa.tipOf(card);
+      qa.check(/^\?\?\? \| Not met yet\./.test(tip) && !tip.includes(qa.lua1(`return PP_NS.Creatures["${c.key}"].name`)), `${where}: unknown card tooltip names nothing (${tip.slice(0, 50)})`);
+    } else {
+      qa.check(tex === own && mark === 'false', `${where}: ${c.state} card ${c.key} shows its own icon`);
+      if (c.state === 'owned') qa.check(/^Lv \d+$/.test(level), `${where}: owned card ${c.key} shows its level (${level})`);
+      else qa.check(level === '', `${where}: seen card ${c.key} shows no level`);
+    }
+  }
+  qa.unhover();
+  return { cards: cards.length, unknown };
+}
+// No unknown creature's name is anywhere on the screen.
+function checkNoLeak(qa, where) {
+  const names = (qa.lua1(`local ns = PP_NS; local p = PuzzlesPeonsDB.profile; local out = {}
+    for key, c in pairs(ns.Creatures) do
+      local owned = ns.Profile.findByKey(p, key) ~= nil
+      local to = c.evolvesTo
+      while to and not owned do owned = ns.Profile.findByKey(p, to) ~= nil; to = ns.Creatures[to].evolvesTo end
+      if not owned and not (p.seen and p.seen[key]) then out[#out + 1] = c.name end
+    end
+    return table.concat(out, "|")`) || '').split('|').filter(Boolean);
+  // A trophy carries its boss's name ("Hogger's Trophy Paw"): the dungeon cards say it too, so it is no leak.
+  const items = qa.lua1('local out = {} for _, it in pairs(PP_NS.Items or {}) do out[#out + 1] = it.name end return table.concat(out, "|")').split('|').filter(Boolean);
+  let leaks = 0;
+  const leaked = [];
+  for (const name of names) {
+    const hits = qa.containing(name).filter((r) => !items.some((it) => r.plainText().includes(it)));
+    if (hits.length) { leaks++; leaked.push(name); }
+  }
+  qa.check(leaks === 0, `${where}: no unknown creature's name is on screen (${leaks} of ${names.length} leaked: ${leaked.join(', ')})`);
+  return names.length;
+}
+// The nav strip with four buttons: each inside the window, none overlapping, every label inside its button.
+function checkNav(qa, where) {
+  const keys = ['home', 'team', 'book', 'settings'];
+  const content = rectOf(qa, 'PuzzlesPeonsFrame.content');
+  const rects = keys.map((k) => [k, rectOf(qa, `${NAV}.buttons.${k}`)]);
+  for (const [k, r] of rects) {
+    qa.check(!!r && r.l >= content.l - 0.5 && r.r <= content.r + 0.5, `${where}: nav button ${k} is inside the window`);
+    const fits = qa.lua1(`local b = ${NAV}.buttons.${k}; return b.label:GetStringWidth() <= b:GetWidth() - 8`);
+    qa.check(fits === true, `${where}: the ${k} label fits its button`);
+  }
+  for (let i = 0; i < rects.length; i++) for (let j = i + 1; j < rects.length; j++) {
+    qa.check(!overlaps(rects[i][1], rects[j][1]), `${where}: nav buttons ${rects[i][0]} and ${rects[j][0]} do not overlap`);
+  }
+}
+const openBook = (qa) => { qa.unhover(); qa.clickRegion(`${NAV}.buttons.book`, 'the Book nav button'); qa.advance(300); return qa.check(qa.screen() === 'book', `the Book nav button opens the book (${qa.screen()})`); };
+const detailText = (qa, field) => plain(qa.lua1(`return ${BOOK}.detail.${field}:GetText() or ""`));
+scenario('book', 'the Creature Book (#36) through the real UI: a fresh save (four owned, the leader\'s evolution seen, every other card "???" with nothing of the creature on it or in its tooltip), counts against the content, the three modes and their group headers, /reload keeps the mode and the screen, an older save (no seen table) backfilled on load, every entry opened in every mode (owned: stats at level 1 and the cap; seen: name and where; unknown: nothing), tooltips inside the screen at UI scale 0.64 and 1.0', (ctx) => {
+  for (const uiScale of [0.64, 1.0]) {
+    const qa = ctx.make({ seed: 3636, uiScale });
+    const at = `scale ${uiScale}`;
+    qa.chooseStarter('kobold');
+    checkNav(qa, `${at}, Home`);
+    if (!openBook(qa)) continue;
+    qa.check(qa.lua1(`return ${NAV}.buttons.book.ppSelected == true`) === true, `${at}: the Book nav button is lit`);
+
+    // --- A fresh save.
+    let exp = expectBook(qa);
+    qa.check(exp.owned === 4 && exp.seen === 5, `${at}: a fresh save owns 4 and has seen 5 (${exp.owned}, ${exp.seen})`);
+    qa.check(bookCount(qa) === countText(exp.owned, exp.total, exp.seen), `${at}: the header count reads ${countText(exp.owned, exp.total, exp.seen)} (${bookCount(qa)})`);
+    qa.check(qa.lua1(`return #${BOOK}.grid.items`) === Math.ceil(exp.total / 7), `${at}: ${exp.total} creatures make ${Math.ceil(exp.total / 7)} rows`);
+    qa.check(qa.exact('All').length === 1 && qa.exact('By family').length === 1 && qa.exact('By dungeon').length === 1, `${at}: the three mode buttons`);
+    const fresh = checkCards(qa, `${at}, fresh save, top`);
+    qa.check(fresh.unknown >= 30, `${at}: most of the first rows are unknown (${fresh.unknown} of ${fresh.cards})`);
+    const hidden = checkNoLeak(qa, `${at}, fresh save`);
+    qa.check(hidden >= exp.total - exp.seen, `${at}: ${hidden} creatures are hidden (the retired Skeleton among them)`);
+    // The first owned creature is open (the panel is never empty; the Murloc squad before it is unknown).
+    qa.check(detailText(qa, 'name') === 'Kobold Geomancer', `${at}: the panel opens on the first owned creature (${detailText(qa, 'name')})`);
+    qa.check(detailText(qa, 'stats1') === 'Lv 1: HP 156  ATK 72  RCV 14' && detailText(qa, 'statsMax') === 'Lv 20: HP 468  ATK 215  RCV 42', `${at}: stats at level 1 and the cap (${detailText(qa, 'stats1')} / ${detailText(qa, 'statsMax')})`);
+    qa.check(detailText(qa, 'evolve') === 'Evolves into Kobold Candlekeeper.', `${at}: the evolution line (${detailText(qa, 'evolve')})`);
+    const evoTip = qa.tipOf(`${BOOK}.detail.evolveHit`);
+    qa.check(/^Evolution \| Evolves into Kobold Candlekeeper\. Needs: level 12 \+ Hogger's Trophy Paw \+ 500 gold\./.test(evoTip), `${at}: the evolution tooltip carries the requirement (${evoTip.slice(0, 90)})`);
+    qa.unhover();
+    qa.check(detailText(qa, 'owned') === 'In your collection: Lv 1', `${at}: the owned line (${detailText(qa, 'owned')})`);
+    qa.check(qa.lua1(`return ${BOOK}.detail.awakenings:GetText() == "" and ${BOOK}.detail.awakenings:GetHeight() <= 1.5`) === true, `${at}: the awakenings line is reserved and empty`);
+    // An unknown card: click, detail shows nothing.
+    const u = visibleCards(qa).find((c) => c.state === 'unknown');
+    if (qa.check(!!u, `${at}: an unknown card on screen`)) {
+      qa.clickRegion(`${BOOK}.grid.cells[${u.i}].cards[${u.j}]`, 'an unknown card'); qa.unhover();
+      qa.check(detailText(qa, 'name') === '???' && detailText(qa, 'stats1') === '' && detailText(qa, 'kind') === '' && detailText(qa, 'places') === '', `${at}: the unknown detail shows only ??? (${detailText(qa, 'name')} / ${detailText(qa, 'kind')})`);
+      qa.check(/not met this creature yet/.test(detailText(qa, 'note')), `${at}: and says it is not met yet`);
+      qa.check(qa.lua1(`local p = ${BOOK}.detail.portrait; return p.icon:IsShown() == false and p.key == nil and (p.model == nil or p.model.frame == nil or not p.model.frame:IsShown())`) === true, `${at}: no portrait for an unknown creature`);
+      qa.check(qa.lua1(`return ${BOOK}.grid.cells[${u.i}].cards[${u.j}].outline[1]:IsShown()`) === true, `${at}: the clicked card is outlined`);
+      checkNoLeak(qa, `${at}, unknown selected`);
+    }
+    // The seen evolution: named, placed by its base form, no stats.
+    const s = visibleCards(qa).find((c) => c.state === 'seen');
+    if (qa.check(!!s && s.key === 'kobold_candlekeeper', `${at}: the seen card is the leader's evolution (${s && s.key})`)) {
+      const tip = qa.tipOf(`${BOOK}.grid.cells[${s.i}].cards[${s.j}]`);
+      qa.check(/^Kobold Candlekeeper \| /.test(tip) && /Evolves from Kobold Geomancer/.test(tip) && !/HP \d/.test(tip), `${at}: the seen card's tooltip names it and where it comes from, no stats (${tip.slice(0, 80)})`);
+      qa.clickRegion(`${BOOK}.grid.cells[${s.i}].cards[${s.j}]`, 'the seen card'); qa.unhover();
+      qa.check(detailText(qa, 'name') === 'Kobold Candlekeeper' && detailText(qa, 'stats1') === '' && detailText(qa, 'places') === 'Evolves from Kobold Geomancer.' && /Recruit it/.test(detailText(qa, 'note')), `${at}: the seen detail (${detailText(qa, 'places')})`);
+    }
+    // --- Modes and their headers.
+    qa.mustClickText('By dungeon'); qa.advance(100);
+    let heads = renderedHeaders(qa);
+    qa.check(JSON.stringify(heads) === JSON.stringify(exp.groups), `${at}: the dungeon headers and counts match the content (${JSON.stringify(heads)} vs ${JSON.stringify(exp.groups)})`);
+    qa.check(qa.lua1(`return ${BOOK}.grid.items[1].group and ${BOOK}.grid.items[1].group.name`) === 'Starter squads', `${at}: the starter squads come first`);
+    const headTip = qa.tipOf(`${BOOK}.grid.cells[1].head`);
+    qa.check(/^Starter squads \| Owned 4 of 15\. Seen 5\./.test(headTip), `${at}: the group header tooltip (${headTip.slice(0, 60)})`);
+    qa.unhover();
+    qa.mustClickText('By family'); qa.advance(100);
+    heads = renderedHeaders(qa);
+    const famKeys = Object.keys(heads);
+    qa.check(famKeys.length === Object.keys(exp.families).length && famKeys.every((k) => heads[k] === exp.families[k]), `${at}: the family headers and counts match the content (${JSON.stringify(heads)})`);
+    qa.check(famKeys[0] === 'Murloc', `${at}: the first family is the first starter squad's (${famKeys[0]})`);
+    // --- /reload keeps the mode and the screen.
+    qa.reload(cov); qa.open();
+    qa.check(qa.screen() === 'book', `${at}: /reload reopens on the book (${qa.screen()})`);
+    qa.check(qa.lua1(`return PuzzlesPeonsDB.settings.bookMode`) === 'family' && qa.lua1(`return ${BOOK}.mode.buttons[2].ppSelected == true`) === true, `${at}: the family mode is kept`);
+
+    // --- An older save: owned creatures, cleared dungeons, no seen table. The backfill runs on load.
+    qa.lua1(`local ns = PP_NS; local p = PuzzlesPeonsDB.profile
+      for _, k in ipairs({ "hogger", "timber_wolf", "harvest_golem", "defias_bandit", "water_elemental", "riverpaw_mystic" }) do PP_PROBE.give(k, 9 + #k % 7, #k % 3) end
+      for _, e in pairs(p.collection) do if e.key == "kobold_geomancer" then e.key = "kobold_candlekeeper"; e.level = 14 end end
+      p.dungeons.elwynn.clears = 3; p.dungeons.westfall = { unlocked = true, clears = 2 }; p.dungeons.deadmines = { unlocked = true, clears = 1 }
+      p.dungeons.shadowfang = { unlocked = true, clears = 0 }
+      p.medals = { elwynn = { cleared = true }, westfall = { cleared = true }, deadmines = { cleared = true } }
+      p.seen = nil
+      return 1`);
+    qa.reload(cov); qa.open();
+    qa.check(qa.lua1(`local s = PuzzlesPeonsDB.profile.seen; return type(s) == "table" and s.edwin_vancleef == true and s.rhahkzor == true and s.hogger == true and s.wolf_master_nandos == nil`) === true, `${at}: the backfill saw the cleared dungeons' creatures and not Shadowfang's`);
+    exp = expectBook(qa);
+    qa.check(exp.owned === 11, `${at}: eleven creature lines owned, the evolved Geomancer counting twice (${exp.owned})`);
+    qa.check(qa.screen() === 'book' && bookCount(qa) === countText(exp.owned, exp.total, exp.seen), `${at}: the late count reads ${countText(exp.owned, exp.total, exp.seen)} (${bookCount(qa)})`);
+    qa.mustClickText('By dungeon'); qa.advance(100);
+    heads = renderedHeaders(qa);
+    qa.check(JSON.stringify(heads) === JSON.stringify(exp.groups), `${at}: the late dungeon headers match (${JSON.stringify(heads)})`);
+    qa.check(heads['Elwynn Forest'] && heads['Elwynn Forest'].split('/')[1] === heads['Elwynn Forest'].split('/')[2], `${at}: a cleared dungeon is fully seen (${heads['Elwynn Forest']})`);
+    qa.unhover();
+    // Every entry in every mode: the detail matches the state; the text-fit audit sees every string.
+    const keys = qa.lua1(`local out = {} for _, item in ipairs(${BOOK}.grid.items) do for _, e in ipairs(item.entries or {}) do out[#out + 1] = e.key .. ":" .. e.state end end return table.concat(out, ";")`).split(';');
+    for (const [label] of BOOK_MODES) {
+      qa.mustClickText(label); qa.advance(100);
+      let bad = 0;
+      for (const ks of keys) {
+        const [key, state] = ks.split(':');
+        qa.lua1(`${BOOK}:Select("${key}"); ${BOOK}:ShowSelected(); return 1`); qa.advance(120);
+        const name = detailText(qa, 'name'), s1 = detailText(qa, 'stats1'), sMax = detailText(qa, 'statsMax');
+        const expName = qa.lua1(`return PP_NS.Creatures["${key}"].name`);
+        const expStats = qa.lua1(`local ns = PP_NS; local P = ns.Progression; local m = P.maxLevel("${key}"); local a, b = P.stats("${key}", 1), P.stats("${key}", m)
+          return string.format("Lv 1: HP %d  ATK %d  RCV %d|Lv %d: HP %d  ATK %d  RCV %d", a.hp, a.atk, a.rcv, m, b.hp, b.atk, b.rcv)`).split('|');
+        let ok;
+        if (state === 'owned') ok = name === expName && s1 === expStats[0] && sMax === expStats[1] && detailText(qa, 'activeName').startsWith('Active: ') && detailText(qa, 'leaderName').startsWith('Leader skill: ') && detailText(qa, 'owned').startsWith('In your collection');
+        else if (state === 'seen') ok = name === expName && s1 === '' && detailText(qa, 'activeName') === '' && detailText(qa, 'places') !== '' && /Recruit it/.test(detailText(qa, 'note'));
+        else ok = name === '???' && s1 === '' && detailText(qa, 'kind') === '' && detailText(qa, 'places') === '';
+        if (!ok) { bad++; if (bad <= 3) qa.check(false, `${at}, ${label}: ${key} (${state}) detail: "${name}" / "${s1}" / "${detailText(qa, 'places')}"`); }
+      }
+      qa.check(bad === 0, `${at}, ${label}: every entry's detail matches its state (${keys.length} entries, ${bad} wrong)`);
+      checkCards(qa, `${at}, ${label}, late save`);
+    }
+    // Two-dungeon drops read as one sentence; a boss drop names the first-clear rule.
+    qa.lua1(`${BOOK}:Select("defias_bandit"); return 1`); qa.advance(50);
+    qa.check(detailText(qa, 'places') === 'Drops in Westfall (20%) and The Deadmines (12%).', `${at}: the Bandit's two dungeons (${detailText(qa, 'places')})`);
+    const placesTip = qa.tipOf(`${BOOK}.detail.placesHit`);
+    qa.check(/Where it appears \| Drops in Westfall: Defias Trapper, Defias Watchman, 20% \(floors 3, 4\) \| Drops in The Deadmines: Defias Overseer, 12% \(floors 2, 4\)/.test(placesTip), `${at}: the places tooltip lists enemies and floors (${placesTip.slice(0, 120)})`);
+    qa.unhover();
+    qa.lua1(`${BOOK}:Select("edwin_vancleef"); return 1`); qa.advance(50);
+    qa.check(detailText(qa, 'places') === 'Drops in The Deadmines (boss, 25%).', `${at}: a boss after the first clear (${detailText(qa, 'places')})`);
+    qa.lua1(`${BOOK}:Select("kobold_geomancer"); return 1`); qa.advance(50);
+    qa.check(detailText(qa, 'owned') === 'In your collection as Kobold Candlekeeper (Lv 14)', `${at}: a base form owned through its evolution (${detailText(qa, 'owned')})`);
+    // --- Tooltips end inside the screen, in every mode, top and bottom.
+    for (const [label] of BOOK_MODES) {
+      qa.mustClickText(label); qa.advance(100);
+      qa.lua1(`${BOOK}.grid:ScrollTo(0); return 1`);
+      tipSweep(qa, `${at}, Book ${label} top`);
+      qa.lua1(`${BOOK}.grid:ScrollTo(99); return 1`); qa.advance(50);
+      tipSweep(qa, `${at}, Book ${label} bottom`);
+    }
+    // --- Coverage for the text-fit audit: every creature owned (the Skeleton and every evolved form included, every
+    // dungeon open: the Retired group appears), each one opened; then everything seen with only the starters owned.
+    if (uiScale === 0.64) {
+      qa.lua1(`local ns = PP_NS; local p = PuzzlesPeonsDB.profile
+        for key in pairs(ns.Creatures) do if not ns.Profile.findByKey(p, key) then PP_PROBE.give(key, 7 + #key % 9, #key % 3) end end
+        PP_PROBE.unlockAll()
+        for _, k in ipairs(ns.DungeonOrder) do if k ~= "gnomeregan" then p.dungeons[k].clears = 1 end end
+        ns.Profile.repair(p); ns.UI.Refresh(); return 1`);
+      qa.mustClickText('All'); qa.advance(100);
+      const allExp = expectBook(qa);
+      qa.check(allExp.total === allExp.owned && allExp.total === qa.lua1('local n = 0 for _ in pairs(PP_NS.Creatures) do n = n + 1 end return n'), `${at}: with everything owned the book lists the whole roster, Skeleton included (${allExp.owned} / ${allExp.total})`);
+      qa.check(bookCount(qa) === countText(allExp.owned, allExp.total, allExp.seen), `${at}: the all-owned count (${bookCount(qa)})`);
+      const allKeys = qa.lua1(`local out = {} for _, item in ipairs(${BOOK}.grid.items) do for _, e in ipairs(item.entries or {}) do out[#out + 1] = e.key end end return table.concat(out, ";")`).split(';');
+      let wrong = 0;
+      for (const key of allKeys) {
+        qa.lua1(`${BOOK}:Select("${key}"); ${BOOK}:ShowSelected(); return 1`); qa.advance(120);
+        if (detailText(qa, 'stats1') === '' || !detailText(qa, 'owned').startsWith('In your collection')) wrong++;
+      }
+      qa.check(wrong === 0 && allKeys.length === allExp.total, `${at}: every owned creature's panel filled in (${allKeys.length}, ${wrong} wrong)`);
+      qa.lua1(`${BOOK}:Select("lady_sarevess"); return 1`); qa.advance(50);
+      qa.check(detailText(qa, 'places') === 'Fights in Blackfathom Deeps (elite).', `${at}: an elite that is a creature (${detailText(qa, 'places')})`);
+      qa.lua1(`${BOOK}:Select("skeleton"); return 1`); qa.advance(50);
+      qa.check(detailText(qa, 'name') === 'Mine Skeleton' && detailText(qa, 'places') === '', `${at}: the owned Skeleton is listed (${detailText(qa, 'name')})`);
+      qa.mustClickText('By dungeon'); qa.advance(100);
+      const dHeads = renderedHeaders(qa);
+      qa.check(dHeads.Retired === '1/1/1', `${at}: the Retired group holds the Skeleton (${JSON.stringify(dHeads)})`);
+      const last = qa.lua1(`return #${BOOK}.grid.items`);
+      qa.lua1(`${BOOK}.grid:EnsureVisible(${last}); return 1`); qa.advance(50);
+      const retiredRow = qa.lua1(`for i, row in ipairs(${BOOK}.grid.cells) do if row:IsVisible() and row.head:IsShown() and row.head.group.id == "retired" then return i end end return nil`);
+      if (qa.check(!!retiredRow, `${at}: the Retired header is on screen at the bottom`)) {
+        const t = qa.tipOf(`${BOOK}.grid.cells[${retiredRow}].head`);
+        qa.check(/^Retired \| Owned 1 of 1\. Seen 1\. \| No longer drops anywhere/.test(t), `${at}: the Retired tooltip (${t.slice(0, 70)})`);
+        qa.unhover();
+      }
+      tipSweep(qa, `${at}, Book by dungeon, everything owned, bottom`);
+      // Everything seen, only the starters owned.
+      qa.lua1(`local ns = PP_NS; local p = PuzzlesPeonsDB.profile
+        local keep = {} for _, k in ipairs(ns.Starters.kobold.members) do keep[k] = true end
+        for uid, e in pairs(p.collection) do if not keep[e.key] then p.collection[uid] = nil end end
+        for _, t in ipairs(p.teams) do for s = 1, 5 do if t[s] and not p.collection[t[s]] then t[s] = nil end end end
+        p.seen = {} for key in pairs(ns.Creatures) do p.seen[key] = true end
+        ns.Profile.repair(p); ns.UI.Refresh(); return 1`);
+      qa.mustClickText('All'); qa.advance(100);
+      const seenExp = expectBook(qa);
+      qa.check(seenExp.owned === 4 && seenExp.seen === seenExp.total && bookCount(qa) === countText(4, seenExp.total, seenExp.total), `${at}: everything seen, four owned (${bookCount(qa)})`);
+      const seenKeys = qa.lua1(`local out = {} for _, item in ipairs(${BOOK}.grid.items) do for _, e in ipairs(item.entries or {}) do if e.state == "seen" then out[#out + 1] = e.key end end end return table.concat(out, ";")`).split(';');
+      let wrongSeen = 0;
+      for (const key of seenKeys) {
+        qa.lua1(`${BOOK}:Select("${key}"); ${BOOK}:ShowSelected(); return 1`); qa.advance(120);
+        if (detailText(qa, 'name') === '' || detailText(qa, 'name') === '???' || detailText(qa, 'stats1') !== '' || detailText(qa, 'places') === '') wrongSeen++;
+      }
+      qa.check(wrongSeen === 0 && seenKeys.length === seenExp.total - 4, `${at}: every seen creature's panel shows its name and where (${seenKeys.length}, ${wrongSeen} wrong)`);
+      checkCards(qa, `${at}, everything seen`);
+    }
+    // The Team screen's layout is untouched by the fourth nav button.
+    qa.mustClickText('Team'); qa.advance(300);
+    checkTeamLayout(qa, `${at}, Team after the Book`);
+    checkNav(qa, `${at}, Team`);
+    qa.checkIdle(`${at}, Team`);
+    openBook(qa);
+    qa.checkIdle(`${at}, Book`);
+    qa.harvest(`book at ${at}`);
+    if (uiScale !== 1.0) { cov.add(qa.coverage(), 'book'); results.push({ name: 'book@0.64', what: at, checks: qa.checks, failed: qa.failed, info: '', actives: '', ms: 0 }); }
+  }
+});
+
+// ---------------------------------------------------------------------------------------------------------------
 const finish = () => {
   console.log('\n== coverage (presented in full / committed)');
   const missing = [];

@@ -20,21 +20,22 @@ state. Reloading mid-presentation shows the committed state. Rewards are granted
 `PuzzlesPeons/PuzzlesPeons.toc` is the source of truth. Every file starts with `local ADDON, ns = ...` and exports onto `ns`.
 
 - **Core (pure Lua; no WoW API, no frames, no `GetTime`)**, loaded by `tests/loader.lua` in this order: `Util, RNG, Board, DragPath, Combat,
-  Skills, Run, Profile, Progression, Save, Describe, Game`.
+  Skills, Run, Profile, Progression, Save, Describe, Book, Game`.
   - `Board` grid, matching, gravity, skyfall (`Board.resolve`); `DragPath` the swap path of a gesture; `RNG` the saved generator.
   - `Combat` formulas, targeting, enemy actions and statuses, Heroic modifiers; `Skills` actives, supplies, leader multipliers.
   - `Run` building and validating a run; `Profile` the profile shape, repair and recruiting; `Progression` levels, training, evolution, contracts, medals.
   - `Describe` turns state and content into player text (UI code never builds game text itself); `Save` versions and migrations; `Game` the commit layer.
+  - `Book` the Creature Book's read model (#36): states, entries, groups, counts and the detail of one creature, from the profile and the content.
 - **Content (pure data tables)**, defined after Core, read lazily by Core at call time so the order between Core and Content is free:
   `AssetIds` (verified client ids, written by the extraction tool), `Orbs`, `Skills` (actives, leaders, enemy actions), `Creatures` (and
   `Starters`), `Enemies`, `Dungeons` (and medals, Heroic specs, tutorial), `Items` (trophies and supplies).
-- **UI (presentation)**, in this order: `Theme, Widgets, Cards, TeamTabs, Data, Data/{Dungeons,Skills,Supplies,Results,Teams}, Sequencer, Sound, OrbArt, Models,
+- **UI (presentation)**, in this order: `Theme, Widgets, Cards, TeamTabs, CollectionBar, Data, Data/{Dungeons,Skills,Supplies,Results,Teams,Book}, Sequencer, Sound, OrbArt, Models,
   BoardView, MainFrame, SelfCheck`, then `Screens/*`, then `Main.lua`.
   - `UI/Data.lua` (`ns.UI.Data`) is the **only** UI code that reads core data shapes; `Data/*` add to the same table.
   - Big screens are folders that share one table each, never globals: `ns.WidgetKit` (Widgets/Cards), `ns.BattleUI` (`Screens/Battle/*`: Effects, Shadow,
     Stage, Team, Supplies, Hints, Sync, Present, PresentFlow, Board, Screen), `ns.HomeUI` (`Screens/Home/*`: LeaderNote, Dungeons, List, Contracts, Supplies, Next,
     Screen), `ns.ResultsUI` (`Screens/Results/*`: Recap, Rows, Screen). `Battle.lua`, `Home.lua` and `Results.lua` create the table; the folder files extend it.
-  - `Screens/Dungeons.lua` is the Home screen under a second name; the others are `Starter`, `Team`, `Battle`, `Results`, `Settings`.
+  - `Screens/Dungeons.lua` is the Home screen under a second name; the others are `Starter`, `Team`, `Book`, `Battle`, `Results`, `Settings`.
   - `Main.lua` wires events, slash commands, SavedVariables, the AddonCompartment entry and combat auto-hide.
 
 ## Data shapes
@@ -109,10 +110,16 @@ profile = {
   medals = { [dungeonKey] = { cleared, swift, restricted, heroic } },
   bag = { [supplyKey] = count },  loadout = { supplyKey, supplyKey },   -- bag max 99 each, loadout max 2 (a preference)
   lastSpend = runId,                                               -- when gold was last spent (nextGoal)
+  seen = { [creatureKey] = true },                                 -- the Creature Book (#36): met as an enemy, shown as a drop, recruited,
+                                                                   -- or the next form of a known creature (Profile.markSeen, inside commits)
 }
 ```
 `Profile.repair(p)` keeps unknown fields and unknown keys from newer builds (an unknown contract key or supply key is kept, never advanced).
 It pads `teams` to five tables, drops unknown and repeated uids from every team, and resets an `activeTeam` outside 1..5 to 1.
+`Profile.repairSeen` keeps `seen` a table of `key = true` (unknown keys kept), keeps every owned creature seen, and on a save without the
+field at all rebuilds it from the collection and the floors of every dungeon with `clears >= 1`. `Profile.markSeen(p, key)` marks a creature
+and its `evolvesTo` chain; `Profile.markEnemiesSeen(p, enemies)` marks each enemy's `recruit` and the enemy's own key when it is a creature.
+Commit points: `Profile.addCreature`, `Game.startRun` and the floor advance (after `Run.spawnFloor`), `Game.evolve`, and `Game.init` for a resumed run.
 `Profile.teamEmpty(p, i)` is true for a team with no collection creature in any slot; `Profile.validTeam(i)` for an integer 1..5.
 Teams have numbers, not names (the shell calls them "Team 1" to "Team 5").
 
@@ -135,6 +142,7 @@ newer build keeps its version and only gets what this build needs repaired. A sh
 - (no version) Board mechanics add only the optional `board.fx` / `board.meta` fields, so no migration: an old run has neither and plays as before.
 - (no version) The board foundation (#4) adds only the optional `board.mods` field, so no migration: an old run has none and plays as before.
 - v7: saved teams. `profile.teams` is padded to five team tables and `activeTeam` is made an integer 1..5. Team 1 and any other team table the save had are kept as they are; a run in progress is untouched.
+- (no version) The Creature Book (#36) adds only the optional `profile.seen` table, repaired and backfilled by `Profile.repair`, so no migration.
 - v8: Blackfathom Deeps and Gnomeregan. The v6 rule again: a dungeon whose `unlock` target is closed opens it if the profile has `clears >= 1`, so a save that beat
   Shadowfang finds Blackfathom open and Gnomeregan still locked. Nothing is granted; a run in progress is untouched (its team snapshot has no `family2`, which only
   King of Gnomeregan reads, and no old run can hold him).
@@ -167,6 +175,7 @@ newer build keeps its version and only gets what this build needs repaired. A sh
 | `Game.supplies(db)`, `Game.buySupply(db, key, n?)`, `Game.setLoadout(db, list)` | see Supplies |
 | `Game.nextGoal(db)` | `{ kind = "evolve"|"gold"|"dungeon"|"medal"|"contract"|"none", text, target, ... }`; an evolve goal has `ready` (false: the evolve-prep goal, with `dungeon`, `heroic`) |
 | `Game.leaderEvolution(db)` | `{ uid, key, evolved, evolvesTo, ready, reason }` for the active team's slot 1, or nil |
+| `Book.entries(profile)` / `Book.groups(profile, mode)` / `Book.counts(profile)` / `Book.detail(profile, key)` / `Book.state(profile, key)` | the Creature Book (`Core/Book.lua`, pure reads): entries in book order (an unknown entry carries only `key`, `state`, `family`, `groups`), groups for `"all"`, `"family"` or `"dungeon"` as `{ id, name, total, seen, owned, entries }`, overall counts, and one creature's detail by state (seen: name, look, `places` in opened dungeons; owned: also `stats1`, `statsMax`, `maxLevel`, `active`, `leader`, `evolveNeeds`, `flavor`, `entry`, `ownedAs`). `Book.places(profile, key, unlockedOnly)` reads drop chances through `Describe.dungeonDrops` |
 | `Game.hardTarget(db)` | `dungeonKey, heroic`: the first `hard` dungeon (Shadowfang, Blackfathom, Gnomeregan) open and uncleared, else (every dungeon open) the first open Heroic not yet won; nil |
 
 ## Event log (returned by `Game.*`, presented in order)
@@ -304,7 +313,10 @@ medals (medal gold goes to `profile.gold` but is not in `rewards.gold`); `reward
   Water animations are cosmetic; `_layout` repaints the water from the model, so a skip ends on the committed board.
 - `ns.BoardView.new(parent, opts)`: `:SetBoard`, `:SetInputEnabled`, `:SetMoveTime`; callbacks `onMoveFinished(path)`, `onPickup()`, `onSwap(n)`; `:PlaySteps(steps, opts, onCombo, onDone)`, `:PlayChanged(cells, toType, onDone)`,
   `:CancelDrag()` (restores the board if no swap happened; returns the path or nil), `:IsDragging()`, `:FinishAnimations()`. OnUpdate runs only while dragging or animating.
-- Screens: `ns.Screens[name] = { create(parent) -> frame, show(frame, ...), hide(frame) }`; `ns.UI.Show(name, ...)` switches. Screen names: `home` (also `dungeons`), `starter`, `team`, `battle`, `results`, `settings`.
+- Screens: `ns.Screens[name] = { create(parent) -> frame, show(frame, ...), hide(frame) }`; `ns.UI.Show(name, ...)` switches. Screen names: `home` (also `dungeons`), `starter`, `team`, `book`, `battle`, `results`, `settings`.
+- Nav strip: four buttons (Dungeons, Team, Book, Settings), 90 px each; `book` is a nav screen and is remembered as where the player was.
+- Book (`Screens/Book.lua`, data through `Data/Book.lua`): a mode switch (`settings.bookMode`: all, family, dungeon), a detail panel (`detail.awakenings` is an empty line reserved for awakenings), and a
+  `W.ScrollList` of rows (a group header row, or up to seven book cards). A book card is its own widget (not `W.CreatureCard`): an unknown entry gets the generic question-mark icon, no stars, no level and the "???" mark.
 - `ns.Models`: creature models with a portrait fallback. `ns.Sound.Play(key[, n])` plays through `AssetIds.soundKits` then `sounds` then a SOUNDKIT fallback and never maps to a raid or ready-check alert. `ns.OrbArt` uses custom TGAs with a spell-icon fallback.
 - `ns.SelfCheck` (`/pp check`): see `CLIENT_CHECKS.md`. It never touches the run, profile or window; its report is `PuzzlesPeonsDB.selfCheck`.
   Its `fonts` category measures GameFontNormal (a string's width and line height, a wrapped string's height and lines) beside the emulator's numbers,
