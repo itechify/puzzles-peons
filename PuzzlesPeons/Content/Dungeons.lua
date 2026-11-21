@@ -1,0 +1,273 @@
+local ADDON, ns = ...
+-- Dungeons: a fixed sequence of floors. A floor is either
+--   { pool = {enemy keys}, count = {min, max}, scale = x }   enemies picked from the pool by the run RNG
+--     optional elite = enemy key: always spawned first, next to the `count` pool picks (Revision 3)
+--   { boss = key, adds = {enemy keys}, scale = x }            fixed boss (adds are scaled, the boss is not)
+-- `scale` multiplies HP and ATK of pool enemies and adds.
+-- rewards: floorXp/floorGold per cleared floor, bossXp/bossGold for the final boss (victory only),
+-- firstClearXp/firstClearGold on the first victory, trophy = item key granted on the first victory only.
+-- medals (Revision 2): each pays `gold` once and 1 contract progress, judged when a run is won:
+--   cleared    = win the dungeon
+--   swift      = win in `turns` moves or fewer (about the 25th percentile of the balance sim's bot
+--                turns at the dungeon's recommended level: tools/sim/sim.lua ... medals)
+--   restricted = win under `rule` (a Progression.RESTRICTIONS id), described by `text`. The rule is
+--                checked against the run's team snapshot: every member counts, the helper included.
+-- heroic (Revision 4): the Heroic version of the dungeon, unlocked by the Cleared medal. Same floors and
+--   enemies with every enemy's HP x hpMult and ATK x atkMult (applied at spawn), one modifier, run XP and
+--   gold x rewardMult, contractGain contract progress per victory (medals still add theirs), bossDrop =
+--   the boss recruit chance (Heroic never counts as a first clear), medal = the Heroic medal (gold once).
+--   recommended = the Heroic's recommended team level (the low end of its sim band).
+--   hpMult/atkMult are tuned per dungeon for a team at the Heroic level band (Elwynn 8-10, Westfall 12-14,
+--   Deadmines 16-18) with a helper to win about 60-80% in 12-22 moves: bash scripts/lua.sh
+--   tools/sim/sim.lua 100 160 heroic. DESIGN's x1.6 / x1.35 was far too soft at those levels.
+--   modifier = { key, name, text, ...params }:
+--     blightSkyfall { weight }      skyfall includes Blight at `weight` x a normal orb's weight
+--     restless      { cd }          enemy countdowns are `cd` lower (minimum 1), at spawn and on every reset
+--     fog           { seconds, combos }  move time `seconds` shorter; boss combo shields need `combos` more
+--     bloodmoon     { below }       every enemy enrages (x1.5 ATK) the first time it drops below `below` of its
+--                                   max HP (Revision 5, Shadowfang, 0.75; Combat.applyBloodmoon at spawn)
+--     tide          { turns }       every flood lasts `turns` longer (Blackfathom; Combat.makeIntent)
+--     fallout       { weight, fuse } Blight falls in at `weight`, and every bomb fuse is `fuse` shorter, never
+--                                   below 1 (Gnomeregan; Combat.skyfallWeights and Combat.makeIntent)
+-- hard = true: a dungeon tuned against evolved leaders with a helper (Game.hardTarget, the cards'
+--   "Best with an evolved leader" note).
+
+local I = "Interface\\Icons\\"
+
+ns.DungeonOrder = { "elwynn", "westfall", "deadmines", "shadowfang", "blackfathom", "gnomeregan" }
+
+-- Medal ids in display order, and their names.
+ns.MedalOrder = { "cleared", "swift", "restricted" }
+-- The Heroic medal (Revision 4) is listed after these three by Game.dungeonMedals; it is not in MedalOrder.
+ns.MedalNames = { cleared = "Cleared", swift = "Swift", restricted = "Restricted", heroic = "Heroic" }
+
+ns.Dungeons = {
+  elwynn = {
+    name = "Elwynn Forest", zone = "Elwynn Forest", order = 1, recommended = 1,
+    blurb = "Kobolds, wolves and a very famous gnoll.",
+    floors = {
+      { pool = { "kobold_vermin", "timber_wolf" }, count = { 1, 2 }, scale = 1.3 },
+      { pool = { "kobold_vermin", "kobold_worker", "timber_wolf", "murloc_streamrunner" }, count = { 2, 2 }, scale = 1.6 },
+      { pool = { "timber_wolf", "stonetusk_boar", "young_forest_bear", "kobold_worker" }, count = { 2, 3 }, scale = 1.8 },
+      { boss = "hogger", adds = { "riverpaw_runt" }, scale = 1.6 },
+    },
+    unlock = "westfall",
+    rewards = { floorXp = 40, bossXp = 60, firstClearXp = 120, floorGold = 15, bossGold = 40, firstClearGold = 150,
+                trophy = "hogger_paw" },
+    medals = {
+      cleared = { gold = 50 },
+      swift = { turns = 10, gold = 75 },
+      restricted = { rule = "noFire", text = "No Fire creatures (main or sub attribute, helper included)", gold = 75 },
+    },
+    art = { background = "elwynn", icon = I .. "INV_Misc_Head_Gnoll_01" },
+    heroic = {
+      modifier = { key = "blightSkyfall", name = "Kobold Candlesmoke", weight = 0.6,
+        text = "Blight orbs fall in with the rest. Match them away before they clog the board." },
+      recommended = 8,
+      hpMult = 4.5, atkMult = 3.5, rewardMult = 1.5, contractGain = 2, bossDrop = 0.5,
+      medal = { gold = 150 },
+    },
+    tutorial = {
+      -- An obvious first move: drag the Heal orb at row 3, column 1 straight up to the top row.
+      -- The column shifts down and lines up Fire, Frost and Holy: three combos at once.
+      board = {
+        "FDLDII",
+        "IFFDIF",
+        "HIIFFI",
+        "INLFLL",
+        "FFLHNI",
+      },
+      path = { 13, 7, 1 },
+      -- Floor 1 of the first run only (hints[step] shows before move `step`). Revision 3: it lasts 2-3
+      -- moves. Two sturdy but weak enemies; their HP is sized from a dry run of the scripted move
+      -- (Run.calibrateTutorial: the left one keeps leftHp x what that move does to it, the right one
+      -- rightHp x what a whole move would do to it), so the scripted move never clears the floor
+      -- whatever the squad. firstCd: the right enemy's countdown starts at 2, so its small hit lands
+      -- on move 2 and hint 3 (countdown, Heal) has something to heal; the left one waits until move 4.
+      -- endure: the right enemy keeps 1 HP through move 2 (Combat.endureCap), so that hit always lands
+      -- and hint 3 always shows; most players then finish the floor on move 3.
+      enemies = { "kobold_vermin", "timber_wolf" },
+      -- Playtest 2: move 1 hits the left enemy, so nothing the squad matches there may RESIST (a Frost
+      -- team read RESIST on the Fire kobold). enemiesBy[leader attribute] swaps the pair. The scripted
+      -- move matches Fire, Frost and Holy: Frost leaders get the Nature wolf on the left; Fire leaders
+      -- and the Peon crew (whose Nature leader is not matched) get the Frost murloc, which Fire beats.
+      enemiesBy = {
+        frost = { "timber_wolf", "kobold_vermin" },
+        fire = { "murloc_streamrunner", "timber_wolf" },
+        nature = { "murloc_streamrunner", "kobold_vermin" },
+      },
+      scale = 1, hpScale = 0.5, atkScale = 1.5,
+      leftHp = 1.1, rightHp = 0.3,
+      firstCd = { 4, 2 },
+      endure = { nil, 2 },
+      hints = {
+        "Drag the glowing orb along the arrow and let go. Lines of 3 or more orbs of one colour are a combo.",
+        "Each creature attacks when its colour is matched. More combos in one move multiply all damage.",
+        "Watch the number beside an enemy: it attacks when the countdown reaches zero. Match Heal orbs to recover.",
+      },
+    },
+  },
+  westfall = {
+    name = "Westfall", zone = "Westfall", order = 2, recommended = 7,
+    blurb = "Golems in the fields, gnolls on the hills and the Brotherhood in the shadows.",
+    floors = {
+      { pool = { "harvest_golem", "riverpaw_brute", "murloc_coastrunner" }, count = { 2, 2 }, scale = 0.9 },
+      { pool = { "riverpaw_brute", "riverpaw_mystic", "dust_devil" }, count = { 2, 2 }, scale = 1.0 },
+      { pool = { "defias_trapper", "coastal_elemental", "defias_evoker" }, count = { 2, 3 }, scale = 1.0 },
+      { elite = "defias_watchman", pool = { "harvest_golem", "defias_trapper", "riverpaw_mystic", "dust_devil" },
+        count = { 1, 1 }, scale = 1.1 },
+      { boss = "foe_reaper_4000" },
+    },
+    unlock = "deadmines",
+    rewards = { floorXp = 70, bossXp = 120, firstClearXp = 250, floorGold = 25, bossGold = 80, firstClearGold = 300,
+                trophy = "foe_reaper_core" },
+    medals = {
+      cleared = { gold = 100 },
+      swift = { turns = 10, gold = 150 },
+      restricted = { rule = "oneFamily", text = "One family only (helper included)", gold = 150 },
+    },
+    art = { background = "westfall", icon = I .. "INV_Misc_Gear_01" },
+    heroic = {
+      modifier = { key = "scorched", name = "Scorched Fields", heal = 0.5,
+        text = "Heal orbs fall half as often. Don't waste any." },
+      recommended = 12,
+      hpMult = 4, atkMult = 1.35, rewardMult = 1.5, contractGain = 2, bossDrop = 0.5,
+      medal = { gold = 300 },
+    },
+  },
+  deadmines = {
+    name = "The Deadmines", zone = "Westfall", order = 3, recommended = 12,
+    blurb = "Down the mine, past the foundry, onto the Brotherhood's secret ship.",
+    floors = {
+      { pool = { "defias_pillager", "goblin_engineer", "mine_skeleton" }, count = { 1, 2 }, scale = 0.85 },
+      { pool = { "defias_overseer", "mine_skeleton", "black_whelp" }, count = { 2, 2 }, scale = 0.85 },
+      { boss = "rhahkzor", adds = { "mine_skeleton" }, scale = 0.8 },
+      { pool = { "goblin_engineer", "defias_pillager", "black_whelp", "defias_overseer" }, count = { 1, 2 }, scale = 0.9 },
+      { boss = "gilnid", adds = { "goblin_engineer" }, scale = 0.8 },
+      { boss = "edwin_vancleef" },
+    },
+    unlock = "shadowfang", -- Revision 5 (Save v6 opens it for a profile that already cleared the Deadmines)
+    rewards = { floorXp = 110, bossXp = 200, firstClearXp = 400, floorGold = 40, bossGold = 150, firstClearGold = 500,
+                trophy = "vancleef_bandana" },
+    medals = {
+      cleared = { gold = 150 },
+      swift = { turns = 13, gold = 250 },
+      restricted = { rule = "noHealers", text = "No healers: no creature whose active heals (helper included)", gold = 250 },
+    },
+    art = { background = "deadmines", icon = I .. "INV_Misc_Bandana_03" },
+    heroic = {
+      modifier = { key = "fog", name = "Fog of the Foundry", seconds = 1, combos = 1,
+        text = "You get 1 s less to move, and boss shields need 1 more combo." },
+      recommended = 16,
+      hpMult = 2.5, atkMult = 1.9, rewardMult = 1.5, contractGain = 2, bossDrop = 0.5,
+      medal = { gold = 500 },
+    },
+  },
+  -- Revision 5. Floors 2 and 4 open with an elite, floors 3, 5 and 6 are boss fights. Rethilgore (floor 2)
+  -- teaches the curse before Arugal uses it; Silverlaine (3) brings the Veil; Arugal (6) adds Shadow Port.
+  shadowfang = {
+    name = "Shadowfang Keep", zone = "Silverpine Forest", order = 4, recommended = 18, hard = true,
+    blurb = "Arugal's worgen, the Keep's restless dead, and a curse that turns your healing to shadow.",
+    floors = {
+      { pool = { "shadowfang_moonwalker", "bleak_worg", "tormented_spirit" }, count = { 2, 2 }, scale = 0.75 },
+      { elite = "rethilgore", pool = { "shadowfang_moonwalker", "shadowfang_darksoul", "haunted_servitor" },
+        count = { 1, 1 }, scale = 0.85 },
+      { boss = "baron_silverlaine", adds = { "haunted_servitor" }, scale = 0.8 },
+      { elite = "commander_springvale", pool = { "shadowfang_darksoul", "tormented_spirit", "bleak_worg" },
+        count = { 1, 1 }, scale = 0.9 },
+      { boss = "wolf_master_nandos", adds = { "bleak_worg" }, scale = 0.8 },
+      { boss = "archmage_arugal", adds = { "arugal_voidwalker", "arugal_voidwalker" }, scale = 0.8 },
+    },
+    unlock = "blackfathom", -- Save v8 opens it for a profile that already cleared Shadowfang
+    rewards = { floorXp = 150, bossXp = 280, firstClearXp = 550, floorGold = 55, bossGold = 200, firstClearGold = 700,
+                trophy = "arugal_staff" },
+    medals = {
+      cleared = { gold = 200 },
+      swift = { turns = 14, gold = 350 },
+      restricted = { rule = "noShadow", text = "No Shadow creatures (main or sub attribute, helper included)", gold = 350 },
+    },
+    art = { background = "shadowfang", icon = I .. "Achievement_Boss_ArchmageArugal" },
+    heroic = {
+      -- below 0.75 (not 0.5): at half HP most enemies died before the enrage mattered (sim A/B: no change).
+      modifier = { key = "bloodmoon", name = "Blood Moon", below = 0.75,
+        text = "Every enemy enrages the first time it drops below three quarters of its HP. Finish what you start." },
+      -- Normal Shadowfang is already tuned against evolved leaders at 18, so its Heroic needs far less on
+      -- top: x1.25 / x1.15 puts evolved leaders with a helper at about 60-70% at levels 20-22 (sim, Revision 5).
+      recommended = 20,
+      hpMult = 1.25, atkMult = 1.15, rewardMult = 1.5, contractGain = 2, bossDrop = 0.5,
+      medal = { gold = 700 },
+    },
+  },
+  -- Rising Water. Floor 2 and 4 are bosses (Ghamoo-ra, Gelihast), floors 3 and 5 open with an elite (Lady
+  -- Sarevess, Twilight Lord Kelris), and Aku'mai floods the board on floor 6. The Tide Priestess on floor 3
+  -- floods the bottom row first, so the water is met before the boss leans on it.
+  blackfathom = {
+    name = "Blackfathom Deeps", zone = "Ashenvale", order = 5, recommended = 22, hard = true,
+    blurb = "Naga, the Twilight's Hammer and the murlocs of a drowned temple, and water that rises around your orbs.",
+    floors = {
+      { pool = { "blackfathom_myrmidon", "murkshallow_snapclaw", "akumai_fisher" }, count = { 2, 2 }, scale = 0.75 },
+      { boss = "ghamoo_ra", adds = { "murkshallow_snapclaw" }, scale = 0.8 },
+      { elite = "lady_sarevess", pool = { "blackfathom_tide_priestess", "blackfathom_sea_witch", "blackfathom_myrmidon" },
+        count = { 1, 1 }, scale = 0.85 },
+      { boss = "gelihast", adds = { "akumai_fisher" }, scale = 0.8 },
+      { elite = "twilight_lord_kelris", pool = { "twilight_acolyte", "twilight_aquamancer" }, count = { 1, 1 }, scale = 0.9 },
+      { boss = "akumai" },
+    },
+    unlock = "gnomeregan",
+    rewards = { floorXp = 180, bossXp = 330, firstClearXp = 650, floorGold = 65, bossGold = 240, firstClearGold = 850,
+                trophy = "fathom_core" },
+    medals = {
+      cleared = { gold = 250 },
+      swift = { turns = 15, gold = 400 },
+      restricted = { rule = "noFrost", text = "No Frost creatures (main or sub attribute, helper included)", gold = 400 },
+    },
+    art = { background = "blackfathom", icon = I .. "Achievement_Boss_Bazil_Akumai" },
+    heroic = {
+      -- One turn longer, not one row deeper: the count on every flooded cell says it, and it works the same for
+      -- the Aquamancer's random cells.
+      modifier = { key = "tide", name = "The Tide Rises", turns = 1,
+        text = "Every flood lasts one turn longer." },
+      -- Revision 7.1: x1.05 / x1.0 (was x1.1 / x1.05). The sim lost 10 to 20 points to the old bump on top of the tide,
+      -- which left the Murloc squad at 57% and the Peon squad (with the Whelp) at 41%.
+      recommended = 24,
+      hpMult = 1.05, atkMult = 1.0, rewardMult = 1.5, contractGain = 2, bossDrop = 0.5,
+      medal = { gold = 850 },
+    },
+  },
+  -- Volatile Bombs. Floor 2 and 4 are bosses (Grubbis with Chomper, Electrocutioner 6000), floors 3 and 5 open
+  -- with an elite (Viscous Fallout, Crowd Pummeler 9-60), and Thermaplugg ends it. Dark Iron Agents throw the
+  -- first bombs on floor 3.
+  gnomeregan = {
+    name = "Gnomeregan", zone = "Dun Morogh", order = 6, recommended = 24, hard = true,
+    blurb = "Leper gnomes, irradiated troggs, Thermaplugg's machines, and bombs that tick down on your board.",
+    floors = {
+      { pool = { "leper_gnome", "irradiated_pillager", "caverndeep_burrower" }, count = { 2, 2 }, scale = 0.75 },
+      { boss = "grubbis", adds = { "chomper" }, scale = 0.8 },
+      { elite = "viscous_fallout", pool = { "leper_gnome", "dark_iron_agent", "irradiated_pillager" }, count = { 1, 1 }, scale = 0.85 },
+      { boss = "electrocutioner_6000", adds = { "leper_gnome" }, scale = 0.8 },
+      { elite = "crowd_pummeler_9_60", pool = { "dark_iron_agent", "mechano_tank", "caverndeep_burrower" }, count = { 1, 1 }, scale = 0.9 },
+      { boss = "mekgineer_thermaplugg" },
+    },
+    unlock = nil,
+    rewards = { floorXp = 210, bossXp = 380, firstClearXp = 750, floorGold = 75, bossGold = 280, firstClearGold = 1000,
+                trophy = "thermaplugg_gyro_core" },
+    medals = {
+      cleared = { gold = 300 },
+      swift = { turns = 12, gold = 450 },
+      restricted = { rule = "smallTeam", text = "Bring at most 3 creatures (helper included)", gold = 450 },
+    },
+    art = { background = "gnomeregan", icon = I .. "INV_Misc_Bomb_04" },
+    heroic = {
+      modifier = { key = "fallout", name = "Fallout", weight = 0.04, fuse = 1,
+        text = "Blight orbs fall in with the rest, and every bomb's fuse is 1 turn shorter." },
+      -- Revision 7.1: Blight at 0.04 (was 0.15) and x1 HP / x1 ATK (was x1.1 / x1.05): the modifier carries this Heroic.
+      -- The old numbers put the Peon squad at 29% (the Blight alone cost it 25 points) and the Kobold squad near 55%; the
+      -- sim lost 10 to 20 points to the bump alone.
+      recommended = 25,
+      hpMult = 1.0, atkMult = 1.0, rewardMult = 1.5, contractGain = 2, bossDrop = 0.5,
+      medal = { gold = 1000 },
+    },
+  },
+}
+
+for key, d in pairs(ns.Dungeons) do d.key = key end

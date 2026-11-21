@@ -1,0 +1,108 @@
+# Checks that need the real WoW Forever client
+
+Nothing here has been verified in the client except the items marked `[x]` (those were checked offline, with their evidence). The user has not granted
+access to the running client; everything else was verified only offline (Lua tests, the Fengari emulator, Blizzard UI source, CASC data, the
+installed addons). Tick an item when it is seen working, and note anything that does not.
+
+## First five minutes
+1. Install: `tools/install.sh "<WoW>/_forever_/Interface/AddOns"` (`--dry-run` previews). A brand-new addon folder may not load on `/reload`, so restart the client fully, then log in.
+2. Type `/pp`, pick a squad and play Elwynn Forest's first floor (the tutorial floor).
+3. Type `/pp check`. It runs for a few seconds; wait for the chat line saying it is safe to `/reload`. `/pp check sound` also asks each sound whether it would play
+   (short clips are audible, so use it with sound on).
+4. Type `/reload`. This writes the report to disk.
+5. Send `<WoW>\_forever_\WTF\Account\<account>\SavedVariables\PuzzlesPeons.lua`, plus any BugSack errors. `PuzzlesPeonsDB.selfCheck` in that file holds the full report.
+
+`/pp check` (`UI/SelfCheck.lua`) covers, with raw values stored: the build, the APIs the addon needs, UI and window scale and the board cell size in physical pixels,
+every texture file the addon references (with a deliberately missing file as a control), every display in `AssetIds.creatures` in a tiny PlayerModel (OnModelLoaded, model file id, which
+animations exist), sounds (only with `sound`), font metrics, and memory. Items below say "covered by `/pp check`" where the report answers them.
+
+## Load and persistence
+- [ ] The addon appears in the AddOn list (interface 16001) and loads without Lua errors (BugSack/BugGrabber are installed). Version metadata: `C_AddOns.GetAddOnMetadata("PuzzlesPeons", "Version")` returns the version (a nil legacy `GetAddOnMetadata` is fine).
+- [ ] Does a brand-new addon folder load after `/reload`, or does it need a full restart?
+- [ ] `/pp` and `/peons` toggle the window and the AddOnCompartment entry opens it. `/pp` is not already registered by another installed addon (`/peons` works regardless).
+- [ ] Choose a starter, start Elwynn, make 2 moves, `/reload`: the run resumes on the same board, HP and countdowns.
+- [ ] Win a run, `/reload` on the results screen: rewards are not granted twice.
+- [ ] Log out and back in: the collection, team, gold and settings persist.
+- [ ] After moving the window and `/reload`, the position comes from `db.window` only; deleting `db.window` recentres it. (`/pp reset window` does the same from the game.)
+- [ ] Settings > AddOns > Puzzles & Peons renders, and its "Open" button raises the window above `SettingsPanel` (both HIGH strata and toplevel).
+- [ ] With EllesmereUI (installed) enabled: the window renders unskinned, tooltips and Esc still work, no errors.
+
+## Input
+- [ ] Dragging an orb tracks the cursor exactly at UI scale 0.64 and 1.0, and with the window scaled 0.7 and 1.4. (`/pp check` reports the scale and cell size.)
+- [ ] Fast flicks across the board do not skip cells or produce invalid paths.
+- [ ] Releasing the mouse outside the window ends the move (OnMouseUp, or the `IsMouseButtonDown` fallback).
+- [ ] Esc while dragging after a swap: the window hides and, after `/pp`, the turn counter is +1 (the move resolved). Esc before any swap: turn and board unchanged. Also with the left button still held.
+- [ ] Entering combat mid-drag: the window hides, the board is restored, and keyboard and mouse input return to the game.
+- [ ] Combat hide while a tooltip from the window is showing: no `ADDON_ACTION_BLOCKED`, and no "Interface action failed because of an AddOn" when opening Blizzard panels later in the session.
+- [ ] The mouse wheel over the window, the board included, does not zoom the camera, and the scroll lists (collection, contract picker, dungeon list and its "N more" tabs) still scroll.
+- [ ] Battle and shell tooltips dock beside the window (ANCHOR_NONE plus SetPoint), flip near the right screen edge, and clamp at the bottom.
+- [ ] Minimum window scale: a board cell is at least 36 physical px at the real UI scale, and a saved smaller scale is raised on open.
+- [ ] The contract picker draws over the nav and under its confirm dialog, and the wheel scrolls it over its rows. The dungeon list's "N more" tab chevrons rotate correctly and sit above the contract panel and modals.
+
+## Visuals and models
+- [ ] Custom orb TGAs render with alpha, with the right orientation and size (covered by `/pp check` textures; our TGAs match the format of 2,758 working TGAs in installed addons: type 2, 32 bpp, 8-bit alpha).
+- [ ] PlayerModel `SetDisplayInfo` renders each creature in `Content/AssetIds.lua` with sensible camera framing (covered by `/pp check` models). Offline evidence: the installed Forever addon Curator uses the same PlayerModel calls.
+- [ ] `SetAnimation` ids (Stand, Attack, Wound, Death, SpellCast) play on murloc, kobold, gnoll, Defias, VanCleef and whelp models (`/pp check` lists `HasAnimation`).
+- [ ] Model load failures fall back to portraits.
+- [ ] The Defias Watchman elite's model (`defias_watchman`) and the supply icons (INV_Potion_50/32/95/26/20) render (`/pp check` probes them).
+- [ ] The worgen models (displays 729, 657, 11179) look right. The Keep's ghosts are HD humans whose ghostly look comes from a server aura: check whether they render as plain humans and, if so, prefer the banshee display (9534).
+- [ ] A phased (Shadow Port) enemy's model ghosts through `SetModelAlpha`.
+- [ ] Blackfathom Deeps and Gnomeregan models (`docs/research/assets.md`, "Blackfathom Deeps and Gnomeregan additions"). Look hardest at:
+  - Viscous Fallout: the reference display is a green water-elemental mesh, not a slime. Check that it reads as radiation ooze.
+  - Murkshallow Snapclaw: the reference display is a lobstrok (a lobster-like crab), not `creature/crab`.
+  - The HD humanoids, which take their look from customization data: Twilight Acolyte (dwarf), Twilight Aquamancer (orc female),
+    Twilight Lord Kelris (orc male), Leper Gnome and Dark Iron Agent. Check they are dressed, not bare default characters.
+  - The shared meshes: the sea turtle (Aku'mai Fisher, Ghamoo-ra), the siren (Sea Witch, Tide Priestess, Lady Sarevess) and the
+    spider tank (Mechano-Tank, Electrocutioner 6000). Check that the display scale tells them apart.
+  - Aku'mai (hydra), Thermaplugg (gnome pounder) and Crowd Pummeler 9-60 (gnome bot) in the 130 px enemy column: framing and scale.
+- [ ] The water overlay and its turn count on flooded cells, and the fuse number on bomb orbs, are readable over the real orb art.
+- [ ] The fonts and texture paths used by Theme and Widgets exist, with no green "missing texture" boxes. The Heroic medal icon (`Achievement_Dungeon_GloryoftheHero`) renders. Inline `|T...:13:13|t` icons render in dungeon rows, state, legend and supplies lines.
+- [ ] Combo-shield and absorb plates stay legible over real 3D models, and the countdown badge highlight on tutorial hint 3 is visible. The Heroic colour is readable on the red Deadmines card.
+- [ ] `FontString:SetFont` after inheriting a font object keeps its colour and shadow (`Theme.FloorFont`). Battle text is at least 11 px.
+
+## UI polish pass (2026-11-21)
+- [ ] Battle header: the floor pips after "Floor 2/4" are visible (cleared gold, current bright and larger, the boss floor red).
+- [ ] Enemy intents read as two rows ("Void Slam" over "522 dmg"): the newline in `SetText` splits the rows, and the lethal intent's lighter red with THICKOUTLINE is readable on every stage tint.
+- [ ] The targeted enemy's gold frame is visible around its whole column, and it goes when that enemy dies.
+- [ ] Team cards: the READY ribbon, the "Bound 2" ribbon, the footer ("Lead Lv22") and the dim empty helper slot read well, and nothing overlaps the countdown badge.
+- [ ] The player HP bar keeps its fill and "738 / 1642" visible with status chips on both sides (narrowed bar), and the dark plates above it (heal, damage, Veiled) are readable.
+- [ ] Combo labels stay in their own spots during a cascade, the "N Combos" total leaves when the turn ends, and several hits on one enemy show as one counting number.
+- [ ] Tooltips that are taller than the space below them move up and end inside the screen (this relies on `GameTooltip:GetHeight()` being right just after `Show()`).
+- [ ] Home: the "N more" tabs in the header row clear the Supplies button with the client's font widths, and the list opens on the Next goal's dungeon.
+- [ ] Team screen: the five colour filter orbs and "Sort: Rarity" sit right of "Collection (N)", and card levels ("Lv 23") are not covered by the skill pips.
+- [ ] Results: each team row shows "+N XP" while its bar fills, then "x / y XP" or "Level up!".
+
+## Sound
+- [ ] SoundKit and FileDataID sounds play, and are silent when sound is off (`/pp check sound`).
+- [ ] `PlaySoundFile` exists and plays. It is confirmed only by installed addons, not by the API docs; SoundKit sounds still play without it (`/pp check sound`).
+- [ ] The combo chime rises across combos, and enemy attacks use creature voices, never raid-warning or ready-check sounds.
+- [ ] The Blackfathom and Gnomeregan enemies use family sounds (naga, sea turtle, hydra, trogg, gnome, gnome pounder for the machines, slime for
+  Viscous Fallout; `SOUND_PREFIX` in `UI/Screens/Battle.lua`). None was auditioned: check that each one suits its enemy and is not too loud.
+- [ ] Five combat pulls with the window open give one chat line in total and no open or close sounds.
+
+## Text fit (needs the real font)
+- [ ] Read `/pp check`'s **fonts** line. The emulator assumes width 184.6, line 12, wrapped 36 px / 3 lines. Different client numbers
+      mean the emulator's text metrics (em size, kerning, line height) need recalibrating; see docs/EMULATOR.md, "Text metrics".
+- [x] The middle dot renders: BiSpector and Blackthornes_Farmer, installed on this client, ship it in tooltip text (checked offline 2026-11-20). The lint allows only ASCII plus that dot in player text.
+- [ ] Team's leader and helper lines with "Affects: ...", the Train line, the Home contract panel and the Results camp line fit.
+- [ ] The dungeon card state line beside Start, the one-row Next line, a defeat tip of 3+ lines, and the Home header (Supplies button, two slots, six-digit gold) fit.
+- [ ] Team tabs (Team screen and Home title row) are readable and clickable, their leader icons render, and the Restricted medal tooltip's "Team N qualifies" line fits.
+- [ ] "Normal" and "Heroic" fit their 41 px halves of the card switch, and "The Deadmines" fits beside it (about 5% headroom in the emulator).
+
+## Session fit and performance
+- [ ] With the window hidden, the addon's CPU is about 0 (`C_AddOnProfiler` or the AddOn performance panel). With the Battle screen open, the tutorial finished and no input, it is also about 0 (the emulator shows 0 OnUpdate frames). A parked tutorial pointer uses about 0 CPU, loops three times and wakes when the cursor enters the board.
+- [ ] During a cascade, frame time stays smooth.
+- [ ] Memory: `collectgarbage("count")` before and after 10 runs and 20 Menu/Continue switches (PlayerModel uses `SetKeepModelOnHide(true)`). `/pp check` reports memory once; the emulator cannot measure growth.
+- [ ] Combat auto-hide prints one line and does not reopen unless that setting is on. A thrown error inside a tween or animation tick reports once (BugSack) and does not repeat every frame.
+
+## Emulator assumptions to confirm (behaviour the emulator chose without client proof)
+- [ ] `/run print(1/0, 0/0, string.format('%.1f', 1/0))` prints what the emulator assumes (`inf`, `nan`); stock 5.1 on Windows would print `1.#INF`.
+- [ ] On mouse release the order is OnMouseUp then OnClick, with no OnClick after a drag started. The emulator's drag threshold is about 3 px.
+- [ ] After `StopMovingOrSizing`, `GetPoint()` returns a single anchor chosen by screen third, with relativeTo nil. The window position save depends on this.
+- [ ] A plain Frame gets no mouse input from OnMouseDown or OnEnter scripts without `EnableMouse(true)`.
+- [ ] Animation groups pause while their owner is hidden, and an Alpha animation replaces the region's alpha.
+- [ ] A frame's OnShow and OnHide fire before its children's.
+
+## API audit
+`python -I tools/qa/api_audit/audit.py` checks the addon's API use offline against the Forever docs and loaded UI source; its open items are folded into the groups above
+(`PlaySoundFile`, `C_AddOns.GetAddOnMetadata`). Add any new API the addon starts using to that audit and to the relevant group here.

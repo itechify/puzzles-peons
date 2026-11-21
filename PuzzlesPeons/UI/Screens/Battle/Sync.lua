@@ -1,0 +1,80 @@
+local ADDON, ns = ...
+-- Battle screen: rebuilding every widget from db.run, and the input lock.
+local BU = ns.BattleUI
+local Battle = ns.Screens.battle
+local deepCopy = BU.deepCopy
+local S
+BU.onState(function(s) S = s end)
+local runModifier = BU.runModifier
+local refreshHeader = BU.refreshHeader
+local layoutEnemies = BU.layoutEnemies
+local refreshCard = BU.refreshCard
+local refreshTeamHp = BU.refreshTeamHp
+local refreshSupplies = BU.refreshSupplies
+local refreshTutorial = BU.refreshTutorial
+local showContextHint = BU.showContextHint
+
+local function refreshAll(animateEnemies)
+  refreshHeader()
+  layoutEnemies(animateEnemies)
+  for k = 1, 5 do refreshCard(k) end
+  refreshSupplies()
+  refreshTeamHp(false)
+end
+
+-- Builds the view-model from db.run (plain copies; presentation advances it from events).
+local function vmFromRun(run)
+  return {
+    dungeon = run.dungeon, floor = run.floor, floors = run.floors, turn = run.turn,
+    hp = run.hp, maxHp = run.maxHp, rcv = run.rcv,
+    team = deepCopy(run.team or {}), enemies = deepCopy(run.enemies or {}),
+    status = deepCopy(run.status or {}), target = run.target,
+    -- Revision 4: the modifier of a Heroic run ({ key, name, text }), nil for a normal run.
+    heroic = run.heroic == true and runModifier() or nil,
+    -- Supplies only when this core can use them (Revision 3), else no buttons at all.
+    supplies = (ns.Supplies and ns.Game and ns.Game.useSupply and type(run.supplies) == "table")
+      and deepCopy(run.supplies) or nil,
+  }
+end
+
+------------------------------------------------------------------------ sync and input state
+
+local function setBusy(busy)
+  S.busy = busy
+  S.view:SetInputEnabled(not busy and ns.db and ns.db.run ~= nil)
+  S.skip:SetShown(busy)
+end
+
+-- Rebuilds every widget from db.run (after /reload, after a skipped presentation, on show).
+function Battle._sync(animateEnemies)
+  local s = S
+  local db = ns.db
+  local run = db and db.run
+  if not run then
+    s.vm = nil
+    s.emptyText:Show()
+    s.header:Hide()
+    for i = 1, 3 do s.slots[i]:Hide() end
+    for k = 1, 5 do s.cards[k]:Hide() end
+    s.hp:Hide()
+    for idx = 1, 2 do s.supplyBtns[idx]:Hide() end
+    s.view.frame:Hide()
+    s.hint:Hide()
+    return
+  end
+  s.emptyText:Hide()
+  s.header:Show()
+  s.hp:Show()
+  s.view.frame:Show()
+  s.vm = vmFromRun(run)
+  s.comboLive = nil
+  refreshAll(animateEnemies)
+  if not s.view:IsDragging() then s.view:SetBoard(run.board) end
+  local mt = ns.Game and ns.Game.moveTime and ns.Game.moveTime(db) or 5
+  s.view:SetMoveTime(mt)
+  if not refreshTutorial() and not s.pressSkip then showContextHint() end
+  setBusy(false)
+end
+
+
+BU.setBusy = setBusy

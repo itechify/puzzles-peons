@@ -1,0 +1,467 @@
+local ADDON, ns = ...
+-- Home screen: create, show and hide (ns.Screens.home).
+local HU = ns.HomeUI
+local Theme = ns.Theme
+local W = ns.Widgets
+local UI = ns.UI
+local G = HU.G
+local LINE = HU.LINE
+local INNER = HU.INNER
+local LIST_H = HU.LIST_H
+local BANNER_H = HU.BANNER_H
+local TEAM_H = HU.TEAM_H
+local TEAM_CARD_GAP = HU.TEAM_CARD_GAP
+local TEAM_CARD = HU.TEAM_CARD
+local CALLOUT_H = HU.CALLOUT_H
+local SECTION_GAP = HU.SECTION_GAP
+local TIGHT_GAP = HU.TIGHT_GAP
+local NEXT_H = HU.NEXT_H
+local NEXT_TIGHT_H = HU.NEXT_TIGHT_H
+local MESSAGE_H = HU.MESSAGE_H
+local WELL = HU.WELL
+local fmtInt = ns.Util.fmtInt
+local fmt = HU.fmt
+local createList = HU.createList
+local focusList = HU.focusList
+local createContract = HU.createContract
+local updateContract = HU.updateContract
+local loadoutSlots = HU.loadoutSlots
+local createWell = HU.createWell
+local updateWell = HU.updateWell
+local goalShort = HU.goalShort
+local goalIcon = HU.goalIcon
+local createNext = HU.createNext
+local addContractMethods = HU.addContractMethods
+local addSupplyMethods = HU.addSupplyMethods
+local addNextMethods = HU.addNextMethods
+
+---------------------------------------------------------------------------------------------------
+-- Screen
+---------------------------------------------------------------------------------------------------
+
+local function create(parent)
+  local f = CreateFrame("Frame", nil, parent)
+  f:SetAllPoints(parent)
+  f:Hide()
+
+  f.header = W.Header(f, "Dungeons", INNER)
+  f.header:SetPoint("TOPLEFT", G, -G)
+
+  f.gold = W.Gold(f, "highlight")
+  f.gold:SetPoint("TOPRIGHT", -G, -G + 2)
+  W.Tooltip.Attach(f.gold, function()
+    if UI.Data.suppliesOn() then
+      return "Gold", "Earned in dungeons and from medals. Pays for Supplies here, and for Training and evolutions on the Team screen."
+    end
+    return "Gold", "Earned in dungeons and from medals. Pays for Training and evolutions on the Team screen."
+  end)
+
+  -- Supplies: the two slots for the next run and the button that opens the shop, left of the gold.
+  f.wells = {}
+  for i = 2, 1, -1 do
+    local well = createWell(f, i)
+    well:SetPoint("TOPRIGHT", -G - 74 - (2 - i) * (WELL + 3), -G + 4)
+    f.wells[i] = well
+  end
+  f.supplyButton = W.Button(f, {
+    text = "Supplies", width = HU.SUPPLY_BUTTON_W, height = WELL, font = "small", icon = Theme.Icon("supplies"),
+    tooltip = "Supplies", tooltipBody = {
+      "Potions and oils for the hard moments. Buy them with gold and bring up to two into a dungeon.",
+      { UI.Data.SUPPLY_HOW, "goldBright" }, { UI.Data.SUPPLY_BACK, "dim" } },
+    onClick = function() f:OpenSupplies() end,
+  })
+  f.supplyButton:SetPoint("RIGHT", f.wells[1], "LEFT", -4, 0)
+
+  f.next = createNext(f)
+
+  -- Continue banner: only while a run is in progress.
+  f.continue = W.Button(f, {
+    text = "Continue run", width = INNER, height = BANNER_H, style = "primary",
+    tooltip = "Continue run", tooltipBody = "Back to the battle where you left it.",
+    onClick = function() UI.Show("battle") end,
+  })
+
+  f.list = createList(f)
+
+  f.contract = createContract(f)
+
+  f.message = W.Message(f, INNER)
+  -- Where the window is at its fullest the message line borrows the "Next:" line's place for a moment.
+  f.message.onChange = function() f:ShowNext() end
+
+  -- Fills the free space under the contract panel when there is some (no run in progress).
+  f.hint = W.TextBlock(f, "small", INNER - G * 4, nil, "dim")
+  f.hint:SetJustifyH("CENTER")
+  f.hint:SetText("Pick a dungeon to start a run. You can close the window at any time: the run is saved after every move and waits for you.")
+
+  -- The three medal icons, named once (shown when there is a spare line).
+  f.legend = W.Text(f, "small", nil, "dim")
+  f.legend:SetJustifyH("CENTER")
+  f.legend:SetWidth(INNER)
+  if f.legend.SetWordWrap then f.legend:SetWordWrap(false) end
+  f.legend:Hide()
+
+  -- Team summary.
+  local team = W.Panel(f, "leather")
+  team:SetSize(INNER, TEAM_H)
+  team:SetPoint("BOTTOMLEFT", G, UI.NAV_H + 6)
+  f.team = team
+
+  team.title = W.Text(team, "normal", "Your team", "gold")
+  team.title:SetPoint("TOPLEFT", G + 4, -G - 4)
+
+  -- Saved teams: once there is a second one, its tabs take the title's place (one click switches).
+  team.tabs = W.TeamTabs(team, {
+    tabW = 20, tabH = 18, gap = 2,
+    onPick = function(picked) f:PickTeam(picked) end,
+  })
+  team.tabs:SetPoint("TOPLEFT", G + 4, -G - 2)
+  team.tabs:Hide()
+
+  team.totals = W.Text(team, "highlight", nil, "text")
+  team.totals:SetPoint("LEFT", team.title, "RIGHT", 14, 0)
+
+  team.edit = W.Button(team, {
+    text = "Edit team", width = 84, height = 24, font = "small",
+    tooltip = "Edit team", tooltipBody = {
+      "Change the leader, the helper and the members; train and evolve creatures.",
+      { "You can save up to five teams there and switch between them.", "dim" } },
+    onClick = function() UI.Show("team") end,
+  })
+  team.edit:SetPoint("TOPRIGHT", -G - 2, -G)
+
+  team.cards = {}
+  local size, gap = TEAM_CARD, TEAM_CARD_GAP
+  local total = size * 5 + gap * 4
+  local x0 = math.floor((INNER - total) / 2)
+  for slot = 1, 5 do
+    local card = W.CreatureCard(team, size, { label = true, onClick = function() UI.Show("team") end })
+    card:SetPoint("TOPLEFT", x0 + (slot - 1) * (size + gap), -36)
+    team.cards[slot] = card
+  end
+
+  -- Leader and helper skills: as tall as their text (one to three lines each), stacked.
+  local textW = INNER - (G + 4) * 2
+  team.leader = W.TextBlock(team, "small", textW, nil, "text")
+  team.leader:SetPoint("TOPLEFT", G + 4, -36 - TEAM_CARD - 14 - 4)
+  team.helper = W.TextBlock(team, "small", textW, nil, "text")
+  team.helper:SetPoint("TOPLEFT", team.leader, "BOTTOMLEFT", 0, -2)
+
+  -- The one-time helper hint, just above the team it talks about.
+  f.helperHint = W.Callout(f, {
+    width = INNER, height = CALLOUT_H, text = UI.Data.HELPER_HINT,
+    tooltip = "Got it", tooltipBody = "Hides this hint for good. The Team screen is where you fill slot 5.",
+    onDismiss = function()
+      UI.Data.helperHintDone()
+      f:Refresh()
+    end,
+  })
+  f.helperHint:SetPoint("BOTTOMLEFT", team, "TOPLEFT", 0, 4)
+  f.helperHint:Hide()
+
+  -- Shown instead of everything else when the saved game could not be loaded.
+  f.problem = W.TextBlock(f, "highlight", INNER - G * 2, 120, "bad")
+  f.problem:SetPoint("TOP", 0, -120)
+  f.problem:SetJustifyH("CENTER")
+  f.problem:Hide()
+
+  -- Which cards show their Heroic face: [dungeon key] = true. Kept while the window lives.
+  f.heroicOn = {}
+
+  function f:SetHeroic(key, on)
+    self.heroicOn[key] = on and true or nil
+    self.list:Refresh()
+  end
+
+  function f:StartRun(key, heroic)
+    local D = UI.Data
+    local run, reason = D.startRun(key, heroic)
+    if run then
+      UI.Show("battle")
+    else
+      self.message:Say(D.reason(reason))
+      W.Sound("error")
+      self:Refresh()
+    end
+  end
+
+  addContractMethods(f)
+
+  addSupplyMethods(f)
+
+  addNextMethods(f)
+
+  -------------------------------------------------------------------------------------------- team
+
+  -- A click on a team tab: that team is the one dungeons get from now on.
+  function f:PickTeam(picked)
+    local D = UI.Data
+    if picked.active then return end
+    local ok, why = D.switchTeam(picked.index)
+    if ok then
+      W.Sound("tab")
+    else
+      self.message:Say(why)
+      W.Sound("error")
+    end
+    -- Everything that reads the team follows: the cards' level check, the leader note, the "Next:" line.
+    self:Refresh()
+  end
+
+  function f:RefreshTeam()
+    local D = UI.Data
+    local team = self.team
+    local tabs = team.tabs
+    tabs:Refresh()
+    local several = tabs.saved > 1
+    tabs:SetShown(several)
+    team.title:SetShown(not several)
+    team.totals:ClearAllPoints()
+    if several then
+      team.totals:SetPoint("LEFT", tabs, "RIGHT", 10, 0)
+    else
+      team.totals:SetPoint("LEFT", team.title, "RIGHT", 14, 0)
+    end
+    local teamUids = D.team()
+    local helperSlot = D.helperSlot()
+    for slot = 1, 5 do
+      local card = team.cards[slot]
+      local entry = D.entry(teamUids[slot])
+      card:SetCreature(entry)
+      if slot == 1 then
+        card:SetCaption("Leader", "gold")
+        card.emptyTip, card.emptyTipBody = "Leader slot", "Empty. Pick a leader on the Team screen."
+        card.extraTip = "Leader: its leader skill shapes the team. Click to open the Team screen."
+      elseif slot == helperSlot then
+        card:SetCaption(entry and "Helper" or "+ Helper", entry and "gold" or "dim")
+        card.emptyTip = "Helper slot"
+        card.emptyTipBody = { D.HELPER_TIP .. ", on top of the leader's.",
+          { "Empty. Add a creature on the Team screen.", "dim" } }
+        card.extraTip = "Helper: " .. D.HELPER_TIP:sub(1, 1):lower() .. D.HELPER_TIP:sub(2) .. ". Click to open the Team screen."
+      else
+        card:SetCaption(nil)
+        card.emptyTip, card.emptyTipBody = "Empty slot", "Add a creature on the Team screen."
+        card.extraTip = "Click to open the Team screen."
+      end
+    end
+    local preview = D.teamPreview()
+    if not preview then
+      team.totals:SetText("")
+      D.skillLines(team.leader, team.helper, nil)
+      return
+    end
+    local move = (preview.moveTime and ns.Describe and ns.Describe.seconds) and
+      ("Move " .. ns.Describe.seconds(preview.moveTime)) or nil
+    -- The totals share their row with the title or the tabs and the Edit button: the first wording that
+    -- fits (closer together, then without the move time, which the Team screen also shows).
+    local left = several and (tabs:GetWidth() + 10) or ((team.title:GetStringWidth() or 0) + 14)
+    local room = INNER - (G + 4) - left - 84 - (G + 2) - 6
+    local hp, rcv = "HP " .. fmt(preview.hp), "RCV " .. fmt(preview.rcv)
+    local tries = { hp .. "    " .. rcv .. (move and ("    " .. move) or ""),
+      hp .. "  " .. rcv .. (move and ("  " .. move) or ""), hp .. "  " .. rcv }
+    for i = 1, #tries do
+      team.totals:SetText(tries[i])
+      if (team.totals:GetStringWidth() or 0) <= room then break end
+    end
+    -- Each skill line ends with the members its multipliers reach ("Affects: Tidehunter, Forager."), and a
+    -- skill that reaches one member or none with what it is for ("Works best with: Gnolls, Beasts.").
+    -- Five lines between them: the leader's skill takes up to three, the helper's what is left.
+    D.skillLines(team.leader, team.helper, preview, 5, 3)
+  end
+
+  function f:Refresh()
+    local D = UI.Data
+    local hasCore = ns.db ~= nil and ns.db.profile ~= nil and ns.Game ~= nil
+    self.problem:SetShown(not hasCore)
+    self.list:SetShown(hasCore)
+    self.team:SetShown(hasCore)
+    self.gold:SetShown(hasCore)
+    local suppliesOn = hasCore and D.suppliesOn()
+    self.supplyButton:SetShown(suppliesOn)
+    for i = 1, #self.wells do self.wells[i]:SetShown(suppliesOn) end
+    if not suppliesOn then self:CloseSupplies() end
+    if not hasCore then
+      self.continue:Hide()
+      self.hint:Hide()
+      self.legend:Hide()
+      self.contract:Hide()
+      self.helperHint:Hide()
+      self.goal = nil
+      self.next:Hide()
+      self:ClosePicker()
+      self.problem:SetText("Puzzles & Peons could not load its game data.\n\n" .. tostring(ns.loadError or "") ..
+        "\n\nYour saved progress was not changed.")
+      return
+    end
+
+    self.gold:SetAmount(D.gold())
+    if suppliesOn then
+      local slots = loadoutSlots()
+      for i = 1, #self.wells do updateWell(self.wells[i], slots[i] or false) end
+    end
+    self:RefreshSupplies()
+    if UI.RefreshNav then UI.RefreshNav() end   -- gold spent here can use up a ready evolution
+
+    local run = D.run()
+    local goal = D.nextGoal()
+    self.goal = goal
+    local contractH = updateContract(self)
+    if self:PickerShown() and D.contractsUnlocked() ~= true then self:ClosePicker() end
+
+    -- Bottom up: the team summary (fixed) and the helper hint on top of it.
+    local hintDue = D.helperHintDue()
+    self.helperHint:SetShown(hintDue)
+    local floorY = -(UI.CONTENT_H - UI.NAV_H - 6 - TEAM_H)     -- y of the team panel's top edge
+    if hintDue then floorY = floorY + CALLOUT_H + 4 end
+
+    -- Top down: banner, dungeon list, contract panel. Returns where each starts and where the stack ends.
+    local function stack(gap)
+      local y = -G - 26
+      local bannerY = y
+      if run then y = y - BANNER_H - 4 end
+      local listY = y
+      y = y - LIST_H - gap
+      local contractY = y
+      if contractH > 0 then y = y - contractH - gap end
+      return bannerY, listY, contractY, y
+    end
+    -- With a run in progress, an active contract and the helper hint all up, the strip between the two
+    -- stacks is one line high: the gaps tighten, the goal line takes it, and the message line borrows it.
+    local gap = SECTION_GAP
+    local bannerY, listY, contractY, y = stack(gap)
+    local tight = goal ~= nil and (y - floorY) < NEXT_H + gap + MESSAGE_H
+    if tight then
+      gap = TIGHT_GAP
+      bannerY, listY, contractY, y = stack(gap)
+    end
+
+    if run then
+      self.continue:SetLabel("Continue run: " .. run.title .. " (floor " ..
+        fmtInt(run.floor) .. " of " .. fmtInt(run.floors) .. ")")
+      self.continue:ClearAllPoints()
+      self.continue:SetPoint("TOPLEFT", G, bannerY)
+      self.continue:Show()
+      -- With no battle screen in this build the button would lead nowhere.
+      local battle = ns.Screens.battle
+      self.continue:SetOn(battle ~= nil and battle.create ~= nil, "The battle screen is not available in this build.")
+    else
+      self.continue:Hide()
+    end
+    self.list:ClearAllPoints()
+    self.list:SetPoint("TOPLEFT", G, listY)
+    self.list:SetItems(D.dungeons())
+    if contractH > 0 then
+      self.contract:ClearAllPoints()
+      self.contract:SetPoint("TOPLEFT", G, contractY)
+    end
+
+    -- The "Next:" line, right under the contract panel.
+    local nextBar = self.next
+    self.nextShared = false
+    self.message:ClearAllPoints()
+    if goal then
+      nextBar.goal = goal
+      nextBar.icon:SetTexture(goalIcon(goal))
+      nextBar.text:SetText(Theme.Paint("gold", "Next: ") .. Theme.Paint("goldBright", goal.text))
+      local free = y - floorY
+      local textH = W.TextHeight(nextBar.text, 2)
+      -- A second line of text when the goal needs it and the strip has the room; otherwise the goal in
+      -- fewer words (the tooltip always has the core's full sentence).
+      if textH > LINE and (tight or free < NEXT_H + LINE + gap + MESSAGE_H) then
+        local short = goalShort(goal)
+        if short then nextBar.text:SetText(Theme.Paint("gold", "Next: ") .. Theme.Paint("goldBright", short)) end
+        textH = LINE
+      end
+      nextBar.text:SetHeight(textH)
+      local h = (tight and NEXT_TIGHT_H or NEXT_H) + (textH - LINE)
+      local pad = math.floor((h - textH) / 2)
+      nextBar:SetHeight(h)
+      nextBar.text:ClearAllPoints()
+      nextBar.text:SetPoint("TOPLEFT", 29, -pad)
+      nextBar.icon:ClearAllPoints()
+      nextBar.icon:SetPoint("TOPLEFT", 9, -math.floor((h - 14) / 2))
+      nextBar:ClearAllPoints()
+      nextBar:SetPoint("TOPLEFT", self, "TOPLEFT", G, y)
+      nextBar:Paint()
+      if tight then
+        self.nextShared = true
+        self.message:SetPoint("CENTER", nextBar, "CENTER", 0, 0)
+      else
+        y = y - h - gap
+      end
+    end
+    if not self.nextShared then self.message:SetPoint("BOTTOM", self, "TOP", 0, floorY) end
+    self.message.autoClear = self.nextShared   -- a message in the goal line's place must give it back
+    self:ShowNext()
+
+    -- What is left above the message line holds the medal legend, then the "pick a dungeon" paragraph.
+    local room = (y - floorY) - MESSAGE_H
+    local extras, extrasH = {}, 0
+    local function offer(fs, h)
+      local on = h > 0 and room - extrasH >= h + 6
+      fs:SetShown(on)
+      if on then
+        extras[#extras + 1] = { fs, h }
+        extrasH = extrasH + h + (#extras > 1 and 4 or 0)
+      end
+    end
+    local medals = D.medals(D.dungeonKey(D.dungeons()[1] or {}) or "")
+    local legend = {}
+    for i = 1, #medals do
+      legend[#legend + 1] = "|T" .. medals[i].icon .. ":12:12|t " .. Theme.Paint("text", medals[i].name)
+    end
+    self.legend:SetText(#legend > 0 and ("Medals:   " .. table.concat(legend, "   ") .. "   (each pays gold once)") or "")
+    -- Four names and the note can be too long for one line: the note goes first (every tooltip has it).
+    if #legend > 0 and (self.legend.GetStringWidth and self.legend:GetStringWidth() or 0) > INNER then
+      self.legend:SetText("Medals:   " .. table.concat(legend, "   "))
+    end
+    offer(self.legend, (#legend > 0 and not tight) and LINE or 0)
+    local hintH = W.TextHeight(self.hint, 3)
+    offer(self.hint, run == nil and hintH or 0)
+    local at = y - math.floor((room - extrasH) / 2)
+    for i = 1, #extras do
+      local fs, h = extras[i][1], extras[i][2]
+      fs:SetHeight(h)
+      fs:ClearAllPoints()
+      fs:SetPoint("TOP", self, "TOP", 0, at)
+      at = at - h - 4
+    end
+
+    self:RefreshTeam()
+  end
+
+  return f
+end
+
+-- Drops the "Next:" line's pointer (the bright card) and any flash still fading.
+local function clearHighlight(f)
+  f.highlight = nil
+  for _, row in ipairs(f.list.cells) do
+    W.StopAnimations(row)
+    row.glow:SetAlpha(0)
+  end
+  W.StopAnimations(f.contract)
+  local c = Theme.colors.border
+  f.contract:SetBackdropBorderColor(c[1], c[2], c[3], 1)
+end
+
+local function show(f)
+  f.message:Clear()
+  f:ClosePicker()
+  f:CloseSupplies()
+  clearHighlight(f)
+  -- A Heroic run in progress (after a /reload, say): its card shows the side being played.
+  local run = UI.Data.run()
+  if run and run.heroic and run.key then f.heroicOn[run.key] = true end
+  f:Refresh()
+  focusList(f)
+end
+
+local function hide(f)
+  f.message:Clear()
+  f:ClosePicker()
+  f:CloseSupplies()
+  clearHighlight(f)
+end
+
+ns.Screens.home = { create = create, show = show, hide = hide }

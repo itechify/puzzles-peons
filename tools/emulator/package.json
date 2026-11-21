@@ -1,0 +1,17 @@
+{
+  "name": "puzzles-peons-emulator",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Browser + headless harness that runs the PuzzlesPeons addon Lua on Fengari against an emulated WoW UI API.",
+  "scripts": {
+    "build": "node build.mjs",
+    "test": "node --test test/"
+  },
+  "dependencies": {
+    "fengari": "^0.1.5"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2"
+  }
+}

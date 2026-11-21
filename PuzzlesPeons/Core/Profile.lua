@@ -1,0 +1,282 @@
+local ADDON, ns = ...
+-- The persistent profile: collection, teams, gold, items, dungeon progress. Pure.
+-- Only Core/Game.lua calls the mutating helpers here (inside a commit).
+
+local Profile = {}
+ns.Profile = Profile
+
+Profile.TEAM_SIZE = 5
+Profile.HELPER_SLOT = 5   -- the helper: its leader skill applies alongside the slot-1 leader's
+Profile.MAX_TEAMS = 5     -- saved teams: profile.teams always holds this many tables (an empty one is a free place)
+
+function Profile.new()
+  return {
+    starter = nil,
+    gold = 0, nextUid = 1, nextRunId = 1,
+    collection = {},
+    teams = { {}, {}, {}, {}, {} }, activeTeam = 1,   -- MAX_TEAMS teams; activeTeam is the one runs use
+    items = {},
+    -- [dungeonKey] = { unlocked, clears, best, heroicClears, heroicBest } (heroic*: Revision 4, set by the
+    -- first Heroic win; read them as `tonumber(prog.heroicClears) or 0`)
+    dungeons = { elwynn = { unlocked = true, clears = 0 } },
+    claimed = {},
+    tutorial = { drag = false, active = false, target = false, helperHint = false }, -- helperHint: UI-owned (Revision 2)
+    pity = {},   -- [creatureKey] = recruit drop misses since its last drop (see Combat.PITY_STEP)
+    contract = nil, -- nil | { key = creatureKey, progress = n, need = 3|5 } (Revision 2)
+    medals = {},    -- [dungeonKey] = { cleared = true, swift = true, restricted = true } (Revision 2)
+    bag = {},       -- [supplyKey] = count (Revision 3)
+    loadout = {},   -- up to LOADOUT_MAX supply keys brought on the next run (a preference, Revision 3)
+    lastSpend = nil, -- profile.nextRunId when gold was last spent (Game.nextGoal)
+  }
+end
+
+Profile.LOADOUT_MAX = 2  -- supplies brought on a run
+Profile.BAG_MAX = 99     -- of each supply in the bag
+
+-- Cleans the bag: string keys, positive integer counts (capped at BAG_MAX). Unknown keys (a newer
+-- build's supply) are kept.
+function Profile.repairBag(bag)
+  if type(bag) ~= "table" then return {} end
+  for k, v in pairs(bag) do
+    local n = tonumber(v)
+    if type(k) ~= "string" or not n or n < 1 then
+      bag[k] = nil
+    else
+      bag[k] = math.min(Profile.BAG_MAX, math.floor(n))
+    end
+  end
+  return bag
+end
+
+-- Cleans the loadout: a list of at most LOADOUT_MAX string keys (holes and non-strings dropped).
+function Profile.repairLoadout(list)
+  local out = {}
+  if type(list) ~= "table" then return out end
+  for i = 1, Profile.LOADOUT_MAX + 4 do
+    local k = list[i]
+    if type(k) == "string" and #out < Profile.LOADOUT_MAX then out[#out + 1] = k end
+  end
+  return out
+end
+
+-- Cleans a contract: nil unless it is a table with a string key. A key this build does not know
+-- (a newer build's creature) is kept; game code skips it. Returns the contract or nil.
+function Profile.repairContract(c)
+  if type(c) ~= "table" or type(c.key) ~= "string" then return nil end
+  c.progress = math.max(0, math.floor(tonumber(c.progress) or 0))
+  local need = math.floor(tonumber(c.need) or 0)
+  if need < 1 then need = ns.Progression.contractNeed(c.key) end
+  c.need = need
+  return c
+end
+
+-- Cleans the medals table: string dungeon keys, tables of `id = true`. Unknown ids are kept.
+function Profile.repairMedals(m)
+  if type(m) ~= "table" then return {} end
+  for k, v in pairs(m) do
+    if type(k) ~= "string" or type(v) ~= "table" then
+      m[k] = nil
+    else
+      for id, flag in pairs(v) do
+        if flag ~= true then v[id] = nil end
+      end
+    end
+  end
+  return m
+end
+
+-- A clean copy of the pity table (string keys, non-negative integer values only).
+function Profile.pityCopy(p)
+  local out = {}
+  if type(p) == "table" and type(p.pity) == "table" then
+    for k, v in pairs(p.pity) do
+      local n = tonumber(v)
+      if type(k) == "string" and n and n > 0 then out[k] = math.floor(n) end
+    end
+  end
+  return out
+end
+
+-- Is this a saved-team index (an integer from 1 to MAX_TEAMS)?
+function Profile.validTeam(teamIdx)
+  return type(teamIdx) == "number" and teamIdx >= 1 and teamIdx <= Profile.MAX_TEAMS and teamIdx == math.floor(teamIdx)
+end
+
+-- A team with no creature of the collection in any slot is empty: a free place for a new team.
+function Profile.teamEmpty(p, teamIdx)
+  local team = type(p.teams) == "table" and p.teams[teamIdx] or nil
+  if type(team) ~= "table" then return true end
+  for slot = 1, Profile.TEAM_SIZE do
+    local uid = team[slot]
+    if uid ~= nil and p.collection[uid] then return false end
+  end
+  return true
+end
+
+-- Fills missing or wrongly typed fields with defaults; keeps everything else. Returns profile.
+function Profile.repair(p)
+  if type(p) ~= "table" then p = Profile.new() end
+  local d = Profile.new()
+  if type(p.gold) ~= "number" or p.gold < 0 then p.gold = math.max(0, tonumber(p.gold) or 0) end
+  p.gold = math.floor(p.gold)
+  if type(p.collection) ~= "table" then p.collection = {} end
+  -- Drop malformed collection entries; recompute nextUid from what is there. Entries with a creature
+  -- key this build does not know (a newer build's creature) are kept untouched: game code skips them.
+  local maxUid = 0
+  for uid, e in pairs(p.collection) do
+    if type(uid) ~= "number" or type(e) ~= "table" or type(e.key) ~= "string" then
+      p.collection[uid] = nil
+    else
+      e.uid = uid
+      e.level = math.max(1, math.floor(tonumber(e.level) or 1))
+      e.xp = math.max(0, math.floor(tonumber(e.xp) or 0))
+      e.skill = math.max(0, math.min(ns.Progression.SKILL_MAX, math.floor(tonumber(e.skill) or 0)))
+      e.acquired = e.acquired or 0
+      if uid > maxUid then maxUid = uid end
+    end
+  end
+  if type(p.nextUid) ~= "number" or p.nextUid <= maxUid then p.nextUid = maxUid + 1 end
+  if type(p.nextRunId) ~= "number" or p.nextRunId < 1 then p.nextRunId = 1 end
+  if type(p.teams) ~= "table" then p.teams = {} end
+  for t = 1, Profile.MAX_TEAMS do
+    if type(p.teams[t]) ~= "table" then p.teams[t] = {} end
+  end
+  for t, team in pairs(p.teams) do
+    if type(team) ~= "table" then
+      p.teams[t] = {}
+    else
+      local seen = {}
+      for slot = 1, Profile.TEAM_SIZE do
+        local uid = team[slot]
+        if uid ~= nil and (not p.collection[uid] or seen[uid]) then team[slot] = nil end
+        if team[slot] then seen[team[slot]] = true end
+      end
+    end
+  end
+  if not Profile.validTeam(p.activeTeam) then p.activeTeam = 1 end
+  if type(p.items) ~= "table" then p.items = {} end
+  if type(p.dungeons) ~= "table" then p.dungeons = {} end
+  for key, prog in pairs(p.dungeons) do
+    if type(prog) ~= "table" then p.dungeons[key] = nil
+    else
+      prog.clears = math.max(0, math.floor(tonumber(prog.clears) or 0))
+      if prog.heroicClears ~= nil then
+        prog.heroicClears = math.max(0, math.floor(tonumber(prog.heroicClears) or 0))
+      end
+      if prog.heroicBest ~= nil then
+        local n = tonumber(prog.heroicBest)
+        prog.heroicBest = n and math.floor(n) or nil
+      end
+    end
+  end
+  if not p.dungeons.elwynn then p.dungeons.elwynn = d.dungeons.elwynn end
+  p.dungeons.elwynn.unlocked = true
+  if type(p.claimed) ~= "table" then p.claimed = {} end
+  p.pity = Profile.pityCopy(p)
+  p.contract = Profile.repairContract(p.contract)
+  p.medals = Profile.repairMedals(p.medals)
+  p.bag = Profile.repairBag(p.bag)
+  p.loadout = Profile.repairLoadout(p.loadout)
+  if p.lastSpend ~= nil then
+    local n = tonumber(p.lastSpend)
+    p.lastSpend = n and math.floor(n) or nil
+  end
+  if type(p.tutorial) ~= "table" then p.tutorial = d.tutorial end
+  for k, v in pairs(d.tutorial) do if type(p.tutorial[k]) ~= "boolean" then p.tutorial[k] = v end end
+  -- An unknown starter key is kept (it still means "a starter was chosen").
+  if p.starter ~= nil and type(p.starter) ~= "string" then p.starter = "unknown" end
+  return p
+end
+
+function Profile.addCreature(p, key, runId)
+  local uid = p.nextUid
+  p.nextUid = uid + 1
+  p.collection[uid] = { uid = uid, key = key, level = 1, xp = 0, skill = 0, acquired = runId or 0 }
+  return uid
+end
+
+-- Lowest-uid entry with this creature key (deterministic regardless of pairs order).
+function Profile.findByKey(p, key)
+  local best
+  for uid, e in pairs(p.collection) do
+    if e.key == key and (not best or uid < best) then best = uid end
+  end
+  return best and p.collection[best] or nil
+end
+
+-- Sorted list of uids in the collection.
+function Profile.uids(p)
+  local out = {}
+  for uid in pairs(p.collection) do out[#out + 1] = uid end
+  table.sort(out)
+  return out
+end
+
+-- A recruit: a new creature, or a duplicate that raises the skill level (or becomes gold once the
+-- creature's skill is maxed, see Progression.skillCap). Returns { uid, key, duplicate, skill, gold,
+-- cdFrom, cdTo } (cdFrom/cdTo: the active's base cooldown and its cooldown at the new skill level).
+-- The owned entry of a creature line: the creature itself, or its evolved form. nil if not owned.
+function Profile.lineEntry(p, key)
+  local existing = Profile.findByKey(p, key)
+  if not existing and ns.Creatures then
+    for _, uid in ipairs(Profile.uids(p)) do
+      local e = p.collection[uid]
+      local c = ns.Creatures[e.key]
+      if c and c.evolvedFrom == key then existing = e break end
+    end
+  end
+  return existing
+end
+
+function Profile.recruit(p, key, runId)
+  -- An evolved form counts as the same creature line for duplicates.
+  local existing = Profile.lineEntry(p, key)
+  if existing then
+    local P = ns.Progression
+    local skill = existing.skill or 0
+    local c = ns.Creatures and ns.Creatures[existing.key]
+    local active = c and c.active
+    if skill < P.skillCap(existing.key) then
+      existing.skill = skill + 1
+      return { uid = existing.uid, key = key, duplicate = true, skill = existing.skill,
+        cdFrom = P.cdMax(active, 0), cdTo = P.cdMax(active, existing.skill) }
+    end
+    local gold = P.duplicateGold(existing.key)
+    p.gold = p.gold + gold
+    return { uid = existing.uid, key = key, duplicate = true, skill = skill, gold = gold }
+  end
+  local uid = Profile.addCreature(p, key, runId)
+  return { uid = uid, key = key, duplicate = false, skill = 0 }
+end
+
+-- The active team's uids, compacted (holes and creatures unknown to this build removed), leader first.
+function Profile.teamUids(p, teamIdx)
+  local team = p.teams[teamIdx or p.activeTeam] or {}
+  local out = {}
+  for slot = 1, Profile.TEAM_SIZE do
+    local uid = team[slot]
+    local e = uid and p.collection[uid]
+    if e and ns.Creatures and ns.Creatures[e.key] then out[#out + 1] = uid end
+  end
+  return out
+end
+
+-- The uid in the helper slot (slot 5) of a team, when it holds a known creature and the team has
+-- a leader in slot 1. nil otherwise.
+function Profile.helperUid(p, teamIdx)
+  local team = p.teams and p.teams[teamIdx or p.activeTeam]
+  if type(team) ~= "table" then return nil end
+  local uid = team[Profile.HELPER_SLOT]
+  local lead = team[1]
+  local function known(u)
+    local e = u and p.collection[u]
+    return e and ns.Creatures and ns.Creatures[e.key] and true or false
+  end
+  if known(uid) and known(lead) and uid ~= lead then return uid end
+  return nil
+end
+
+function Profile.isUnlocked(p, dungeonKey)
+  local d = p.dungeons[dungeonKey]
+  return d ~= nil and d.unlocked == true
+end

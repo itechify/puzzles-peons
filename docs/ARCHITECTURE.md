@@ -1,0 +1,337 @@
+# Architecture and module contracts (current)
+
+One document for the code as built. Game rules are in `DESIGN.md`; open work is in `NOTES.md`. When this file and the code disagree, the code
+wins; fix this file. Player strings are not quoted here (they are being edited); cite the key or the `Describe.*` function instead.
+
+```
+SavedVariables PuzzlesPeonsDB ── Core/Save (migrate) ──> db
+                                                   │
+UI (screens) ── calls ──> Core/Game (commit layer: the only code that mutates db)
+     ▲                         │ uses Run / Combat / Skills / Progression / Board / RNG
+     └──── event log ◄─────────┘
+```
+
+**Golden rule:** UI never mutates game state. It calls a `Game.*` function, which mutates `db` synchronously (the commit) and returns an
+**event log**. The UI then *presents* the log. Presentation can be skipped at any time (`Sequencer:FinishAll()`) and the widgets re-sync from
+state. Reloading mid-presentation shows the committed state. Rewards are granted inside the commit and guarded by `run.id` (`profile.claimed[run.id]`).
+
+## Module map and load order
+
+`PuzzlesPeons/PuzzlesPeons.toc` is the source of truth. Every file starts with `local ADDON, ns = ...` and exports onto `ns`.
+
+- **Core (pure Lua; no WoW API, no frames, no `GetTime`)**, loaded by `tests/loader.lua` in this order: `Util, RNG, Board, DragPath, Combat,
+  Skills, Run, Profile, Progression, Save, Describe, Game`.
+  - `Board` grid, matching, gravity, skyfall (`Board.resolve`); `DragPath` the swap path of a gesture; `RNG` the saved generator.
+  - `Combat` formulas, targeting, enemy actions and statuses, Heroic modifiers; `Skills` actives, supplies, leader multipliers.
+  - `Run` building and validating a run; `Profile` the profile shape, repair and recruiting; `Progression` levels, training, evolution, contracts, medals.
+  - `Describe` turns state and content into player text (UI code never builds game text itself); `Save` versions and migrations; `Game` the commit layer.
+- **Content (pure data tables)**, defined after Core, read lazily by Core at call time so the order between Core and Content is free:
+  `AssetIds` (verified client ids, written by the extraction tool), `Orbs`, `Skills` (actives, leaders, enemy actions), `Creatures` (and
+  `Starters`), `Enemies`, `Dungeons` (and medals, Heroic specs, tutorial), `Items` (trophies and supplies).
+- **UI (presentation)**, in this order: `Theme, Widgets, Cards, TeamTabs, Data, Data/{Dungeons,Skills,Supplies,Results,Teams}, Sequencer, Sound, OrbArt, Models,
+  BoardView, MainFrame, SelfCheck`, then `Screens/*`, then `Main.lua`.
+  - `UI/Data.lua` (`ns.UI.Data`) is the **only** UI code that reads core data shapes; `Data/*` add to the same table.
+  - Big screens are folders that share one table each, never globals: `ns.WidgetKit` (Widgets/Cards), `ns.BattleUI` (`Screens/Battle/*`: Effects, Shadow,
+    Stage, Team, Supplies, Hints, Sync, Present, PresentFlow, Board, Screen), `ns.HomeUI` (`Screens/Home/*`: LeaderNote, Dungeons, List, Contracts, Supplies, Next,
+    Screen), `ns.ResultsUI` (`Screens/Results/*`: Recap, Rows, Screen). `Battle.lua`, `Home.lua` and `Results.lua` create the table; the folder files extend it.
+  - `Screens/Dungeons.lua` is the Home screen under a second name; the others are `Starter`, `Team`, `Battle`, `Results`, `Settings`.
+  - `Main.lua` wires events, slash commands, SavedVariables, the AddonCompartment entry and combat auto-hide.
+
+## Data shapes
+
+### Board (`Core/Board.lua`)
+`{ cols = 6, rows = 5, cells = { [i] = "fire"|... } }`, `i = (r - 1) * cols + c`, r = 1 is the top row. `Board.resolve(b, rng, opts)` returns
+`{ steps = { {combos, falls, spawns}, ... }, combos = {...} }`; `opts = { weights, unmatchable, noSkyfall, maxSteps }`. Normal skyfall uses
+`Board.DEFAULT_WEIGHTS` (six orbs, equal, no Blight).
+
+Board mechanics (DESIGN.md, "Board mechanics"). Two optional maps ride on the board. Both are nil on a board that never used them, and they go back to nil when emptied,
+so a normal run's board keeps exactly `{cols, rows, cells}`:
+- `fx[i] = { kind = "flooded", turns = n }` (Rising Water) belongs to the **cell**. Swaps, gravity and refill move orbs through it; it never moves. `Board.findCombos`
+  treats a flooded cell like an empty one, so an orb there never counts and breaks a line: `FFF~F` (cell 4 flooded) is one 3-match of cells 1-3, and a line needs
+  three dry orbs in a row. `Board.flood(b, cells, turns)` (an already flooded cell keeps the longer count), `Board.bottomRows(b, n)`, `Board.randomDryCells(b, rng, n)`,
+  `Board.drain(b)`, `Board.tickFlood(b) -> flooded {{cell, turns}}, receded {cells}`, `Board.flooded(b, i)`.
+- `meta[i] = { fuse, dmg, src = actionKey, from = enemyKey }` (Volatile Bombs) belongs to the **orb** of type `"bomb"`. Every Board function that moves an orb moves it
+  (`swap`/`applyPath`, `gravity`); every one that changes the type away from bomb drops it (`setType`, `convert`, `convertRandom`, `clear` = a matched bomb is defused,
+  `reroll`). `Board.placeBombs(b, rng, n, fuse, dmg, src, from)` draws like `convertRandom`; `Board.tickFuses(b) -> fuses {{cell, fuse}}, exploded {{cell, dmg, src, from}}`
+  (an exploded bomb becomes Blight). Bombs never fall: `fill` and `refill` draw from `Board.SKY_TYPES` (the seven old types), whatever the weights say. `Board.ALL_TYPES`
+  has eight types (bomb letter `X`).
+- `Board.serialize` writes a plain board exactly as before (`"FFINLH/..."`) and adds `;w=<cell>:<turns>,...` and `;m=<cell>:<fuse>:<dmg>:<src>:<from>,...` sections only
+  when the maps exist; `deserialize` reads both forms. `Board.copy` deep-copies the maps.
+
+### Run (resumable dungeon state, `db.run`; plain tables only)
+```lua
+run = {
+  id = "r12", dungeon = "elwynn", floor = 1, floors = 4, turn = 0,
+  rng = 123456, seed = n,                 -- RNG state (RNG.new(run.rng) ... run.rng = r.state)
+  tutorial = nil | { step = 1, path = {...} },
+  heroic = nil | true, modifier = nil | { key, name, text, ...params },   -- deep copy of the dungeon's modifier
+  firstClear = nil | true,
+  board = { cols, rows, cells, fx = nil | {...}, meta = nil | {...} },   -- see Board above; saved as the table itself
+  hp, maxHp, rcv,
+  team = { { uid, key, level, hp, atk, rcv, attr, sub, family, family2?, active, cd, cdMax, bound, helper = true|nil }, ... },  -- snapshot at start, slot 1 = leader
+  target = nil | enemyIndex,
+  enemies = { { key, hp, maxHp, atk, def, attr, cd, cdMax, step, dead, elite = true|nil, endure = n|nil, chance = p|nil,
+                intent = { action, text, icon, ... }, thresholds = {...}, pattern = {...}, fired = {k = true}, fresh = true|nil,
+                status = { shield, absorb, comboShield, enraged, phased } } },
+  status = { shield = {reduce,turns}, poison = {dmg,turns}, haste = {seconds,turns}, moveBonus = {seconds,turns},
+             buffs = { {attr|family, atkMult, turns} }, veil = {mult,turns} },
+  supplies = { { key, used } },           -- copied from the loadout at start
+  pity = { [creatureKey] = misses }, misses = { [creatureKey] = n },
+  earned = { xp, gold, drops, items, floors },
+  stats = { ... },                        -- folded from each move's events (recap, defeat cause)
+  result = nil | "victory" | "defeat" | "abandoned",
+}
+```
+`Run.validate(run)` decides whether a saved run can resume (it accepts bomb cells and repairs the board maps: malformed or off-board flood
+records are dropped, a bomb with no state gets `{fuse = 2, dmg = 0}`, state on a non-bomb cell is dropped); an invalid one is abandoned safely. A run that is Heroic for a dungeon without a Heroic
+spec is rejected (reason `"heroic"`), a non-`true` heroic flag is dropped with its modifier, and a lost modifier is re-copied.
+
+### Profile (`db.profile`, `Profile.new`)
+```lua
+profile = {
+  starter = nil | "murloc" | "kobold" | "peon",
+  gold = 0, nextUid = 1, nextRunId = 1,
+  collection = { [uid] = { uid, key, level, xp, skill, acquired } },
+  teams = { {uid1, ... uid5}, {}, {}, {}, {} }, activeTeam = 1,   -- saved teams: always Profile.MAX_TEAMS (5) tables of uids by slot
+                                                                   -- (holes allowed; slot 5 is the helper; {} is a free place);
+                                                                   -- activeTeam (1..5) is the team runs, previews and goals use
+  items = { hogger_paw = 1 },                                      -- trophies
+  dungeons = { [key] = { unlocked, clears, best, heroicClears, heroicBest } },
+  claimed = { r12 = true },                                        -- run ids already paid out
+  tutorial = { drag, active, target, helperHint, heroic_<modifierKey>, shadowfang, curse, veil, phased, ... },   -- UI-owned hint flags
+  pity = { [creatureKey] = misses },
+  contract = nil | { key, progress, need = 3|5 },
+  medals = { [dungeonKey] = { cleared, swift, restricted, heroic } },
+  bag = { [supplyKey] = count },  loadout = { supplyKey, supplyKey },   -- bag max 99 each, loadout max 2 (a preference)
+  lastSpend = runId,                                               -- when gold was last spent (nextGoal)
+}
+```
+`Profile.repair(p)` keeps unknown fields and unknown keys from newer builds (an unknown contract key or supply key is kept, never advanced).
+It pads `teams` to five tables, drops unknown and repeated uids from every team, and resets an `activeTeam` outside 1..5 to 1.
+`Profile.teamEmpty(p, i)` is true for a team with no collection creature in any slot; `Profile.validTeam(i)` for an integer 1..5.
+Teams have numbers, not names (the shell calls them "Team 1" to "Team 5").
+
+### db (SavedVariables `PuzzlesPeonsDB`)
+```lua
+db = { version = Save.CURRENT, settings = {...}, profile = profile, run = run|nil, lastResult = rewards|nil, window = {...}, selfCheck = {...} }
+settings = { sound, anim = "full"|"reduced"|"minimal", moveTime = "relaxed"|"standard"|"brisk", combat = "hide"|"stay",
+             reopenAfterCombat, scale, showDamageNumbers }          -- optional orbStyle = "icons" selects the icon fallback art
+```
+
+### Save versions (`Core/Save.lua`, `Save.CURRENT = 8`)
+`Save.migrate(db)` takes nil or any older version and returns a valid current db without wiping data; unknown fields are preserved, and a db from a
+newer build keeps its version and only gets what this build needs repaired. A shipped migration is never edited. Each one only adds optional fields:
+- v1: early builds kept profile fields at the top level and called the run `currentRun`; move them into `db.profile` / `db.run`.
+- v2: `profile.pity`; a run in progress re-snapshots each member's creature fields, flags its slot-5 helper, gains `pity` / `misses`, and drops the retired Skeleton from its spawned enemies' drops.
+- v3: `profile.medals = {}` (no retroactive medals or gold: a dungeon cleared earlier earns Cleared on its next win).
+- v4: `profile.bag`, `profile.loadout`, and `run.supplies = {}`.
+- v5: nothing is written; Heroic fields (`heroicClears`, `heroicBest`, `medals[key].heroic`) appear with the first Heroic win. A run in progress stays a normal run.
+- v6: a dungeon whose `unlock` target is closed opens it if the profile has `clears >= 1` (a save that beat the Deadmines finds Shadowfang open, with no notice and nothing granted).
+- (no version) Board mechanics add only the optional `board.fx` / `board.meta` fields, so no migration: an old run has neither and plays as before.
+- v7: saved teams. `profile.teams` is padded to five team tables and `activeTeam` is made an integer 1..5. Team 1 and any other team table the save had are kept as they are; a run in progress is untouched.
+- v8: Blackfathom Deeps and Gnomeregan. The v6 rule again: a dungeon whose `unlock` target is closed opens it if the profile has `clears >= 1`, so a save that beat
+  Shadowfang finds Blackfathom open and Gnomeregan still locked. Nothing is granted; a run in progress is untouched (its team snapshot has no `family2`, which only
+  King of Gnomeregan reads, and no old run can hold him).
+
+## Core/Game API (the commit layer; pure, takes `db`)
+
+| Function | Returns |
+|---|---|
+| `Game.init(db)` | db (migrated); repairs invalid run/profile |
+| `Game.chooseStarter(db, starterKey)` | events (`recruit` x4) |
+| `Game.startRun(db, dungeonKey, seed?, opts?)` | run, events (`runStart`, `floorStart`); `opts.heroic` for the Heroic version; refusals `"runInProgress"`, `"unknownDungeon"`, `"locked"`, `"heroicLocked"`, `"noTeam"` spend no run id and leave the bag alone |
+| `Game.useActive(db, slot)` | ok, events, or `false, reason` (`"noTarget"` when every effect is a strike/gravity and every enemy is phased) |
+| `Game.useSupply(db, index)` | `true, events` or `false, reason` (`"noRun"`, `"badIndex"`, `"used"`, `"unknown"`); no turn passes |
+| `Game.setTarget(db, enemyIndex)` | selects a target (clears it when that enemy is phased) |
+| `Game.moveTime(db)` | seconds for this turn (settings + leader + statuses - haste - fog, minimum 2) |
+| `Game.submitMove(db, path)` | events. Applies the path, resolves, attacks, enemy turn, floor change; on victory/defeat claims rewards into the profile, sets `db.lastResult`, sets `db.run = nil`. Rejections return no events plus a reason: `"noRun"`, `"noSwap"`, `"badPath"` (no turn, no RNG drawn) |
+| `Game.abandonRun(db)` / `Game.ackResult(db)` | events (defeat-like result, 50% floor XP) / clears `db.lastResult` |
+| `Game.train(db, uid)` / `Game.evolve(db, uid)` / `Game.setTeamSlot(db, teamIdx, slot, uid)` | ok, reason (`setTeamSlot`: `teamIdx` 1..5, else `"badTeam"`) |
+| `Game.teams(db)` | the five team places: `{ index, active, empty, count, leader = creatureKey, members = { {slot, uid, key} } }` |
+| `Game.setActiveTeam(db, i)` | `true` or `false, reason`: `"badTeam"`, `"inRun"` (never during a run), `"emptyTeam"`; choosing the active team again is `true` |
+| `Game.copyTeam(db, from, to)` | `true` or `false, reason`: `"badTeam"` (also `from == to`), `"inRun"`, `"emptyTeam"`. Copies slot for slot into a new table and replaces `to` |
+| `Game.clearTeam(db, i)` | `true` or `false, reason`: `"badTeam"`, `"inRun"`, `"lastTeam"`. Clearing the active team makes the nearest saved team active (the one before it first) |
+| `Game.restrictedCheck(db, dungeonKey, teamIdx?)` | `{ rule, need, met, offenders = {names} }` for a saved team (default: the active one), or nil when the dungeon has no Restricted medal |
+| `Game.trainCost(db, uid)` | `cost, catchUp` (nil at the cap). The UI must use this, not the one-argument `Progression.trainCost(level)` |
+| `Game.teamPreview(db, teamIdx?)` | `{ hp, rcv, members, leaderText, helper, helperName, helperText, helperSlot, helperUid }` (default: the active team) |
+| `Game.likelyDrops(db, dungeonKey)` | the dungeon's drops with chances (`Describe.dungeonDrops`, `Describe.dropsLine`) |
+| `Game.contractsUnlocked(db)`, `Game.contractOptions(db)`, `Game.setContract(db, key)` | see Progression |
+| `Game.heroicUnlocked(db, key)` | true when the dungeon has a Heroic spec and `profile.medals[key].cleared` |
+| `Game.dungeonMedals(db, key)` | medals in `ns.MedalOrder`, plus `heroic` when the dungeon has one |
+| `Game.supplies(db)`, `Game.buySupply(db, key, n?)`, `Game.setLoadout(db, list)` | see Supplies |
+| `Game.nextGoal(db)` | `{ kind = "evolve"|"gold"|"dungeon"|"medal"|"contract"|"none", text, target, ... }`; an evolve goal has `ready` (false: the evolve-prep goal, with `dungeon`, `heroic`) |
+| `Game.leaderEvolution(db)` | `{ uid, key, evolved, evolvesTo, ready, reason }` for the active team's slot 1, or nil |
+| `Game.hardTarget(db)` | `dungeonKey, heroic`: the first `hard` dungeon (Shadowfang, Blackfathom, Gnomeregan) open and uncleared, else (every dungeon open) the first open Heroic not yet won; nil |
+
+## Event log (returned by `Game.*`, presented in order)
+
+Events are copies: changing one never changes `db`. Numbers are the values *after* that step, so the UI can present without reading the final state.
+Every field added after the first version is optional, so an older presenter keeps working.
+
+Order inside `submitMove`: `board`, `comboTotal`, `attack` / `enemyDefeated` (slot order), `enemyStatus` (thresholds), `heal`, `statusTick` / `cooldowns` (step 4),
+then, while an enemy is still alive, the board hazards (`Combat.tickBoard`: `statusTick{what="flood"}`, `statusTick{what="fuse"}`, `explode`; nothing at all on a board
+without the maps), then (unless an explosion felled the team) `countdown` for each living enemy, then per acting enemy `enemyAction` + `intent`, then `intent` for enemies refreshed without acting,
+`statusTick{what="shield"}` (end of turn), and finally `defeat`, or `floorClear` + (`floorStart` + preemptives | `victory` + `levelUp` / `recruit`).
+
+- `runStart {runId, dungeon, board, hp, maxHp, tutorial?, heroic?, modifier?}`: first event of `startRun`.
+- `board {before, steps, after, swaps}`: the board view animates the matches. `steps[k].combos[j].n` is the running combo number (1-based across cascades).
+- `comboTotal {combos, mult}`.
+- `attack {slot, attr, raw, targets = { {enemy, amount, hp, mult = "weak"|"strong"|nil, absorbed, nullified, need?, endured?, killed} }, mass, sub, breakdown = {combo, leader, cond, buff}, leaderFired?}`.
+  `raw` is damage before attribute, shields and DEF; `leader` is every leader/helper multiplier together (after the x8 cap); `cond` is the board-conditional part.
+  For `absorbed` targets `amount` is the HP the enemy gained. `need` = the combos a shield asked for (when `nullified`); `endured` = the hit was capped so an enemy kept 1 HP (tutorial).
+  A phased enemy is never in `targets`; an attack with nothing to hit emits no `attack` event.
+- `heal {amount, hp, cured}`: only when a Heal combo matched (the veil multiplies it).
+- `enemyDefeated {enemy, drop?, chance?}`: `chance` is the drop chance that was rolled, pity included.
+- `enemyStatus {enemy, status = "enraged", mult}` or `{enemy, status = "threshold", action, phase?}`: changes what the enemy does next, never what lands this turn; a refreshed `intent` follows.
+  `phase = true` when the threshold also swapped the enemy's pattern (a second phase: the threshold action first, then the new pattern from its first action).
+- `statusTick {what = "poison", amount, hp, expired}` (poison never takes the team below 1 HP) or `{what = "shield"|"haste"|"moveBonus"|"buff"|"bind"|"enemyShield"|"absorb"|"comboShield"|"veil"|"phased", expired = true, slot|enemy|attr|family}`.
+- `cooldowns {cds = { [slot] = cd }}`, `countdown {enemy, cd}`.
+- Board hazards (after the step-4 statuses, so poison's 1 HP floor never undoes a blast; skipped on a move that clears the floor, which stops the clock):
+  `statusTick {what = "flood", flooded = { {cell, turns} }, receded = { cells }, expired = true|nil}` every turn the board has water;
+  `statusTick {what = "fuse", fuses = { {cell, fuse} }}` every turn it has bombs (still-ticking ones);
+  `explode {cells, hits = {dmg per bomb}, amount, hp, hpBefore, to = "blight", key = actionKey, text, from = enemyKey}` when a fuse reached 0. Each bomb deals its stored
+  `dmg` through the team shield and leader damage reduction (minimum 1, like an attack hit) and can defeat the team; the enemy phase is then skipped. Stats fold it in
+  like an enemy hit (`lastHit`, the `bigHit` defeat cause, lowest HP).
+  Water and bombs are board state, so they carry to the next floor with the orbs (a floor-clearing move does not tick them).
+  Timing: a flood cast with `turns = n` (in the enemy phase or as a preemptive) blocks exactly the next n moves; a bomb with `fuse = n` explodes after the n-th move
+  that follows it, unless matched or converted first.
+- `enemyAction {enemy, action, key, text, preemptive?, hp = teamHpAfter, ...}`, by action: `attack` `hits = {dmg, ...}` (after the team shield and reduction);
+  `blight` `changed = {cells}, to = "blight"`; `flood` `cells, turns` (every cell the water now covers); `bombs` `changed, to = "bomb", fuse, dmg`; `convert` `changed, from, to` (the list may be empty); `poison` / `bind` / `shield` / `absorb` / `comboShield` / `haste`
+  `status = {<name> = {...}}` (bind also `slot`; a bind of several members also `slots` and `status.binds = { {slot, turns} }`, while `slot` and `status.bind` keep the first); `phase` `status = {phased = {turns}}`; `veil` `status = {veil = {mult, turns}}`; `heal` `amount, enemyHp`.
+- `intent {enemy, intent, cd}`: the next intent and countdown. Intent fields: `{key, action, text, icon, amount, hits, n, turns, slot, slots, attr, combos, reduce, seconds, pct, from, to, mult, rows, fuse, override}`.
+  Bind: `slot`; with the spec's `n > 1`, `slots` (sorted, the first pick included, never more than the team has). The first pick is the same single RNG draw a one-member bind makes.
+  Flood: `rows` (bottom rows, no RNG) or `n` (random dry cells, picked when it lands), `turns`. Bombs: `n`, `fuse`, `amount` (per bomb, pre-mitigation: spec `dmg`, else ATK x `mult`, enrage applies).
+  `intent.amount` is per hit and **pre-mitigation**. Convert intents carry no count (the board changes before it lands).
+- `active {slot, skill, cd, hp, effects}` and `supply {index, key, effects, hp}` share effect records: `{kind = "convert", from, to, changed}`, `spawn`, `delay {turns, enemies}`,
+  `shield {reduce, turns}`, `heal {amount, hp}`, `cure`, `cleanse {to, changed, cured}`, `buff {attr|family, atkMult, turns}`, `moveTime {seconds, turns}`,
+  `gravity {pct, targets}`, `strike {attr, targets}`, `reroll {board}`, `drain {cells}` (every flooded cell dries), `defuse {to, changed}` (every bomb becomes `to`, default Fire). `enemyDefeated`, `floorClear` and friends can follow.
+- `floorClear {floor, floors, xp, gold}` (a Heroic run: the totals are already x`rewardMult`, floored) and `floorStart {floor, floors, enemies}`.
+- `victory {result, rewards}` and `defeat {result = "defeat"|"abandoned", rewards}`; `rewards` is also `db.lastResult`.
+- `levelUp {uid, key, level, from, cost?, catchUp?}` (`cost` when from Training), `recruit {uid, key, duplicate, skill, gold?, cdFrom?, cdTo?, starter?, contract?}`
+  (a duplicate below its skill cap raises the skill level and carries the active's base and new cooldown; at the cap it becomes `gold`; `contract = true` when a contract completed), `evolve {uid, from, key}`.
+
+`rewards = { result, runId, dungeon, floor, floors, turns, hp, maxHp, xp, gold, firstClear, heroic?, levelUps, recruits, items, unlocked, lostDrops, corrupt?,
+camp = {xp, count, levelUps}, contract = {key, progress, need, gained, completed, recruit}, medals = {{id, name, gold, dungeon, heroic?}}, medalsMissed = {{id, name, desc, need, got, met}},
+supplies = {used, returned}, recap = {bestCombo, totalDamage, bestHit, lowestHp, mvp, lastHit, cause, causeInfo} }`. `camp` is always present; `medals` holds only newly earned
+medals (medal gold goes to `profile.gold` but is not in `rewards.gold`); `rewards.items` holds a trophy on the first normal clear only. Read `supplies`, `medalsMissed` and
+`recap.cause` defensively: a result still pending after an upgrade may lack them.
+
+## Rules the core guarantees
+
+- **Interaction order:** every UI call goes through `Game.*`; a rejected call returns an empty list plus a reason and changes nothing.
+- **Determinism:** all randomness is `ns.RNG` (Park-Miller). The whole state is one number saved in `run.rng`. The constants are floats on purpose:
+  Fengari's integers are 32-bit and integer products would overflow, while float products stay below 2^53 and are exact on Lua 5.1 and 5.3.
+  A rejected move draws no RNG. A normal run's RNG stream is unchanged by features it does not use (modifiers return nil weights).
+- **Rewards once:** XP, gold, drops, contract progress, camp XP, medals and unused-supply returns are all granted in `finishRun`, after the `claimed[run.id]` guard.
+  A Heroic win never touches the normal `clears` / `best` (they drive first clear and contract unlock).
+- **Medals** are judged in the commit by `Progression.medalsMet(dungeonKey, run)` from `run.team` (the start snapshot, helper included) and `run.turn`.
+  Restricted rules are `Progression.RESTRICTIONS`: `noFire`, `oneFamily` (the first family only), `noHealers`, `noShadow`, `noFrost`, `smallTeam` (at most `Progression.SMALL_TEAM` = 3
+  members); `Progression.restrictionOffenders(rule, team)` lists who broke one (`smallTeam`: every member after the third, in slot order). The cards' verdict reads the offenders, so each
+  rule's offender list is empty exactly when the rule holds.
+  `Game.restrictedCheck` runs the same judgement (`Progression.medalProgress`) on a saved team's members before a run, so the cards can say whether a team qualifies.
+- **The active team:** `Run.new`, `Profile.teamUids` / `helperUid`, `Game.teamPreview`, `Game.leaderEvolution` and through it `Game.nextGoal` all read `profile.activeTeam`.
+  A run plays from its own snapshot (`run.team`); while one is in progress `setActiveTeam`, `copyTeam` and `clearTeam` refuse (`setTeamSlot` does not: the Team screen locks slot edits itself).
+  Once a starter is chosen the active team is never empty through these calls: an empty team cannot be made active and the last saved team cannot be cleared.
+
+## Progression, contracts, medals, supplies
+
+- **Evolution:** `Progression.evolveLevel(key)` (12, or the cap if lower; nil when the creature does not evolve), `Progression.evolvesWith(itemKey)` lists the creatures an item evolves (`Describe.itemUse` renders "Evolves Wolf Master Nandos"); `canEvolve` returns `notMaxLevel` for a low level
+  (the UI words it as "level 12"), `missingItem`, `gold`. The evolved form keeps level, XP and skill. `Describe.evolveNeeds(key)` renders the requirement.
+- **Training:** `Progression.trainCost(level, highest)`; below `highestLevel - CATCHUP_GAP (2)` it is `10 + 5 x level`, else `20 + 15 x level`. Training keeps earned XP.
+- **Contracts:** `Game.contractsUnlocked` (`profile.dungeons.westfall.clears >= 1`); `Game.contractOptions` lists every non-evolved, non-retired creature
+  (`Progression.contractable`) as `{key, name, need, owned, skill, skillCap, rarity, drops = {{dungeon, chance}}}`; `Game.setContract` returns `true` or `false, "locked"|"unknown"|"notContractable"`
+  (picking the current target again keeps progress; switching starts at 0 and the UI confirms). Gain per victory = 1 (`contractGain` = 2 on Heroic) + 1 per new medal; progress past `need` is dropped;
+  completion goes through `Profile.recruit` and the recruit is not repeated in `rewards.recruits`. `Describe.contractLine(contract)` renders progress.
+- **Camp XP:** `floor(rewards.xp x Progression.CAMP_SHARE (0.3))` to owned creatures off the run's team (by uid) below their cap; recruits of this run join after it.
+- **Leader cap:** `Skills.LEADER_ATK_CAP = 8` clamps stacked leader x helper ATK (`Skills.leaderAtk`); `Skills.conditions(defs, summary)` says which conditions a turn met.
+  The slot-5 helper is marked `run.team[i].helper = true` and its skill multiplies with the leader's (`Skills.leaderDefs(run)`).
+- **Pity:** `Combat.PITY_STEP = 0.05` per miss. A victory commits `run.pity`; a defeat or abandon adds only `run.misses` (lost drops never reset pity). Enemy instances carry `chance`.
+- **Supplies** (`ns.Supplies`, `ns.SupplyOrder` in `Content/Items.lua`; effects use the active vocabulary): `Game.supplies(db)` lists `{key, name, icon, cost, desc, count, loadout}`;
+  `Game.buySupply` reasons `"unknown"`, `"badCount"`, `"gold"`, `"full"`; `Game.setLoadout` reasons `"badLoadout"`, `"tooMany"`, `"unknown"`, `"notOwned"`. `startRun` copies the loadout into `run.supplies`
+  and takes them from the bag only after every refusal has passed (it brings what the bag holds, in loadout order). Unused supplies return in `finishRun`.
+- **Defeat cause** (`rewards.recap.cause`, defeat only), judged from the floor the team fell on, in this precedence: `comboShield` (hits nullified on 2+ turns by one enemy), `absorb`, `bigHit`
+  (one action >= 40% of max HP), `poison` (ticks >= 15% of max HP), `attrition`. `causeInfo` carries detail for the tip. `rewards.medalsMissed[i].met` says whether this run met that medal's own condition.
+- **`Game.nextGoal`** priority: an evolve ready, the evolve prep (Revision 6: `Game.hardTarget` is set, the leader has an evolution that is not ready and its trophy is in the bag;
+  the text names the missing level and gold), unspent gold (>= `Game.GOAL_GOLD` 300 with no gold spent in the last `GOAL_RECENT_RUNS` 2 runs), the next locked dungeon, a missing medal, then the contract.
+  `target` is only a uid (evolve), a dungeon key, or nil. The Heroic medal is skipped.
+- **Elites and the tutorial:** a pool floor may name `elite = enemyKey` (spawns first, flagged `elite = true`). The Elwynn tutorial (`Dungeons.elwynn.tutorial`) has a scripted board and path,
+  `enemiesBy[leader attribute]`, `hpScale`/`atkScale`, `firstCd`, `endure`, `leftHp`/`rightHp`, and `Run.calibrateTutorial` sizes the two enemies' HP from an exact dry run of the scripted move so floor 1
+  can never end before move 3 and the right-hand enemy's small hit always lands on move 2. How often floor 1 ends on move 3 depends on play (`bash scripts/lua.sh tools/sim/tutorial.lua 200`).
+- **Heroic** (`dungeon.heroic = { modifier, recommended, hpMult, atkMult, rewardMult, contractGain, bossDrop, medal }`): every enemy spawns with HP x`hpMult` and ATK x`atkMult` on top of the floor `scale`
+  (`Run.makeEnemy`); rewards x`rewardMult` once in `finishRun` (camp XP follows; medal and duplicate gold are not scaled); `rewards.heroic = true`, `firstClear = false`, no trophy; a win bumps
+  `profile.dungeons[key].heroicClears` and lowers `heroicBest`. Modifiers live in `Core/Combat.lua` and each is nil-safe for hand-built runs:
+  `blightSkyfall {weight}` and `scorched {heal}` via `Combat.skyfallWeights(run)`; `restless {cd}` via `Combat.countdown`; `fog {seconds, combos}` in `Combat.moveTime` and `Combat.makeIntent` (boss combo shields only);
+  `bloodmoon {below}` via `Combat.applyBloodmoon` at spawn; `tide {turns}` (Blackfathom) in `Combat.makeIntent` (every flood intent `turns` longer); `fallout {weight, fuse}` (Gnomeregan) in
+  `Combat.skyfallWeights` (Blight at `weight`) and `Combat.makeIntent` (every bomb fuse `fuse` shorter, minimum 1). `Describe.modifier(x)` and `Describe.heroic(x)` give the card text; UI text never carries a literal multiplier.
+- **Hard dungeons:** `dungeon.hard = true` (Shadowfang, Blackfathom, Gnomeregan) marks content tuned against evolved leaders: `Game.hardTarget` and the cards' "Best with an evolved leader" note (`D.dungeonHard`) read it.
+- **Shadowfang mechanics:** `convert`, `phase` and `veil` enemy actions. `Combat.targetable(e)` is false for a phased enemy (`Combat.currentTarget` skips it; mass attacks, gravity and strikes pass it by; `Skills.canUse` refuses an
+  all-strike active when nothing is targetable). `Combat.healOrbMult(run)` multiplies only Heal-orb healing, so every preview of an active or supply stays true. Phase and veil tick at step 4, so `turns = 1`
+  means exactly the team's next move. `Describe.enemyStatus(e)`, `Describe.teamStatus(run)` and `Describe.intent` render them. The `multiCombo` leader condition is in `Skills.CONDITIONAL`.
+- `Combat.intentDamage(run, intent)` is the mitigated damage an attack intent would deal now (used for lethal warnings).
+- **Threshold patterns** (Blackfathom, Gnomeregan): a threshold may carry `pattern` next to its `action`. When it fires the enemy's `pattern` is replaced (a deep copy) and `step` reset;
+  `e.fresh` keeps the next landing from advancing the step, so the order is the threshold action, then the new pattern from its first action. Content keeps the action out of the
+  new pattern's first place (Aku'mai's Rising Tide, Thermaplugg's Bomb Frenzy come last in theirs), so a phase never casts it twice in a row (`tests/revision7_test.lua`).
+- **Second families:** a creature's optional `family2` (the Gnome Tinker: Peon and Gnome; Thermaplugg: Gnome and Machine) is copied into the run snapshot; `Skills.matches` (leaders, buffs)
+  matches a family filter on either one. `Describe.familyText(c)` / `D.familyText(def)` render "Peon/Gnome". `tests/balance_test.lua` reads it, so the x10 pair bound counts it.
+
+## Content contracts
+
+- `Orbs.lua`: `ns.Orbs.info[type] = {name, color, glow, icon, short}`; `ns.Orbs.mult(atkAttr, defAttr)`.
+- `Creatures.lua`: `ns.Creatures[key] = { name, short?, family, family2?, attr, sub, rarity, maxLevel, hp = {l1, max}, atk, rcv, active, leader, evolvesTo, evolveItem, evolveGold, asset, icon, flavor, retired? }`;
+  `short` is the name on the Results recruit row when the full one does not fit; `ns.Starters`; `ns.RarityCap`.
+- `Enemies.lua`: `ns.Enemies[key] = { name, short?, attr, hp, atk, def, cd, pattern = {actionKeys}, preemptive, thresholds = {{below, enrage|action, pattern?}}, recruit, dropRate, asset, icon, boss?, elite? }`
+  (`short`: the battle name when the full one does not fit its 120 px row at 11 pt); `ns.BOSS_REPEAT_DROP = 0.25`.
+- `Skills.lua`: `ns.Actives[key]`, `ns.Leaders[key]`, `ns.EnemyActions[key]`; effect vocabularies are in the file header. Board-mechanic actions: `rising_water` (bottom row, 2 turns:
+  Tide Priestess, Aku'mai), `rising_tide` (bottom 2 rows: Aku'mai below half HP), `flash_flood` (6 random cells: Twilight Aquamancer), `bomb_toss` (3 bombs, fuse 3, ATK x1: Dark Iron Agent),
+  `thermaplugg_bombs` (3, fuse 4, x0.8), `thermaplugg_volley` (5, fuse 3, x0.6); `bomb_volley` (5, fuse 2, x0.7) is a template no enemy uses. `kelris_sleep` is a bind with `n = 2`.
+- `Dungeons.lua`: `ns.Dungeons[key] = { name, zone, order, recommended, hard?, floors = { {pool, count, scale, elite?} | {boss, adds, scale} }, unlock, rewards, medals, heroic, tutorial?, art }`; `ns.DungeonOrder` (six dungeons), `ns.MedalOrder` (the three normal medals), `ns.MedalNames`.
+- `Items.lua`: trophies (`ns.Items`), supplies. `AssetIds.lua`: verified client ids (evidence in `docs/research/assets.md`). Every enemy and creature `asset` key is the snake_case form of an `ns.AssetIds.creatures` entry.
+
+## UI contracts
+
+- `ns.Theme`: colours, fonts, `Theme.ApplyBackdrop(frame, style)`, `Theme.ANIM = { full = 1, reduced = 0.6, minimal = 0.15 }`.
+- `ns.Sequencer`: `seq = Sequencer.new(owner)`; `seq:Add(fn, duration)`, `seq:Wait(t)`, `seq:Run(onDone)`, `seq:FinishAll()` (runs every remaining step with `instant = true`), `seq:Clear()`. One OnUpdate, removed when idle.
+- `ns.BoardView` keeps `view.flood[i] = turns` and `view.meta[i] = fuse` beside its cells (from `SetBoard`, moved by the drag and resolve steps like the core moves
+  them). `UI/BoardHazards.lua` draws them: a water overlay per flooded cell on its own layer (over the orbs, under the effects and the held orb) with the turn count, and
+  the fuse as a FontString on the orb sprite (`orb:SetFuse(n)`, a pulsing red ring at 1 via an AnimationGroup, no OnUpdate). `:PlayFlood(cells, turns)`,
+  `:PlayFloodTick(flooded, receded)`, `:PlayDrain(cells)`, `:SetFuses(list)`, `:PlayExplode(cells, onDone)`, `:GetFx()`, `:PlayChanged(cells, toType, onDone, fuses)`.
+  Water animations are cosmetic; `_layout` repaints the water from the model, so a skip ends on the committed board.
+- `ns.BoardView.new(parent, opts)`: `:SetBoard`, `:SetInputEnabled`, `:SetMoveTime`; callbacks `onMoveFinished(path)`, `onPickup()`, `onSwap(n)`; `:PlaySteps(steps, opts, onCombo, onDone)`, `:PlayChanged(cells, toType, onDone)`,
+  `:CancelDrag()` (restores the board if no swap happened; returns the path or nil), `:IsDragging()`, `:FinishAnimations()`. OnUpdate runs only while dragging or animating.
+- Screens: `ns.Screens[name] = { create(parent) -> frame, show(frame, ...), hide(frame) }`; `ns.UI.Show(name, ...)` switches. Screen names: `home` (also `dungeons`), `starter`, `team`, `battle`, `results`, `settings`.
+- `ns.Models`: creature models with a portrait fallback. `ns.Sound.Play(key[, n])` plays through `AssetIds.soundKits` then `sounds` then a SOUNDKIT fallback and never maps to a raid or ready-check alert. `ns.OrbArt` uses custom TGAs with a spell-icon fallback.
+- `ns.SelfCheck` (`/pp check`): see `CLIENT_CHECKS.md`. It never touches the run, profile or window; its report is `PuzzlesPeonsDB.selfCheck`.
+  Its `fonts` category measures GameFontNormal (a string's width and line height, a wrapped string's height and lines) beside the emulator's numbers,
+  to calibrate the emulator's text metrics (`docs/EMULATOR.md`, "Text metrics").
+- Window: `PuzzlesPeonsFrame` (in `UISpecialFrames`), content 400 x 660 px unscaled, movable by the title bar, scaled by a corner grip from `UI.MinScale()` (a board cell stays >= 36 physical px) to 1.4. Position and scale are saved.
+  Battle layout top to bottom: scene about 250 px, team strip about 74 px, team HP bar about 18 px, board 6 x 5 cells of 64 px = 384 x 320. The window swallows the mouse wheel so it never zooms the camera; lists have their own handler.
+- Saved teams: `W.TeamTabs(parent, opts)` (`UI/TeamTabs.lua`) draws the tabs and reports clicks (`onPick(team)`); `ns.UI.Data` (`Data/Teams.lua`) has `teams`, `teamCount`, `teamName`,
+  `switchTeam`, `newTeam` (copy the active team into a free place and switch), `clearTeam`, `teamTooltip`, `restricted` and `restrictedLines`.
+  Team shows all five places in a row between the header and the slots (number plus leader icon, "+" for a free place: a click saves a copy of the current team there), and a Clear button once
+  there is a second team (it asks first). Home shows the saved teams as number tabs in the team panel's title row once there is a second one ("Your team" until then); a click switches and refreshes the screen.
+  A Restricted medal still to earn carries `teamLines` in its `D.medals` entry: whether the active team qualifies, who breaks the rule, and which other saved teams would qualify.
+- Home: three dungeon cards at a time in a list that scrolls one card per wheel notch (rail plus "N more" tabs), opening on the newest open dungeon or the run in progress. Cards whose Heroic is open get a Normal/Heroic switch.
+  A Supplies header button opens the shop; the clickable `Next:` line comes from `Game.nextGoal`; `UI.RefreshNav()` shows the Team badge when an evolve is ready.
+- Battle: floating labels about an enemy (its action, Ambush!, ENRAGED!, a heal, DELAY) go through `BU.enemyCallout`: a box inside the enemy's column under the name row and the
+  countdown badge, stacked in lanes so two never overlap, shrunk to fit. Hit numbers go through `BU.enemyHitText`: their own lanes in the enemy's column (rows 20 to 140 of the stage),
+  starting on the attacker's row and moving down past anything showing there. Callout and hit lanes keep out of each other's rows; when a callout finds no room, the hit numbers under it
+  fade out at once (`f.gone`), so a callout is never covered (`tools/qa/scenarios.mjs lanes` measures it, and shows the old placement overlapping). Intent lines fall back to `Describe.intentShort`.
+- Battle: a bind of several members marks every bound card from `status.binds`. Dungeon tints (`ZONE_TINT`), creature sound families (`SOUND_PREFIX`) and the first-floor hints for
+  Shadowfang, Blackfathom and Gnomeregan live in `Screens/Battle.lua` and `Screens/Battle/Hints.lua`; dungeon advice, preparation and icons in `UI/Data/Dungeons.lua`.
+- Battle: combo-shield and absorb plates over enemy portraits (live combo count while dragging), supply buttons at the ends of the team HP bar, the Heroic header and one-time modifier hint, and `Screens/Battle/Shadow.lua` for the
+  curse intent, phased enemies (ghosted, an "Out of reach" plate, no target), the veil chip and tagged heals, and Blood Moon marks on HP bars.
+- Results read `db.lastResult` only through `ns.UI.Data.result()`; they show a defeat tip from `recap.cause`, medals still to earn, a supplies line, camp XP and contract lines, and the Heroic badge.
+
+## Interruption policy
+
+- **Hide during a drag:** a deliberate close (button or Esc) after >= 1 swap commits the move (`Game.submitMove`) and skips its presentation. With no swap the drag is cancelled. An involuntary hide (combat auto-hide) cancels the drag and restores the board.
+- **Hide during presentation:** `Sequencer:FinishAll()`, then sync. The state was already committed.
+- **Combat** (`PLAYER_REGEN_DISABLED`) hides the window when `settings.combat == "hide"`, prints one chat line, and does not reopen unless `reopenAfterCombat` is set. Hidden frames have no OnUpdate.
+- **`/reload` mid-run:** `db.run` is restored and the battle screen rebuilds from it. A pending `db.lastResult` shows the results screen.
+
+## Input and pacing contracts
+
+- `DragPath.moveTo` steps exactly where the gesture crosses a hysteresis or corner line (CORNER 0.33, MARGIN 0.12), so the same gesture gives the same swaps however it is sampled. On release, BoardView samples the final cursor position before ending the move.
+- The move timer is a deadline (`GetTime()` at the first swap plus the move time) and expiry is checked before new movement counts. A cursor leaving the board clamps the held orb at the edge.
+- A mouse-down on the board during presentation fast-forwards it and starts the drag. Per-frame loops are pcall-guarded.
+- Measured input lock after a move: about 2 s at full animation, 1.2 s reduced, 0.4 s minimal (`node tools/qa/playthrough.mjs kobold elwynn 2` prints it).

@@ -1,0 +1,633 @@
+local ADDON, ns = ...
+-- The window (PuzzlesPeonsFrame) and screen switching.
+--
+--   ns.UI.frame            the window; ns.UI.frame.content is the 400 x 660 area screens are built in
+--   ns.UI.Show(name, ...)  switch screens (opens the window if it is closed)
+--   ns.UI.Open(quiet) / Close() / Toggle() / IsShown()   quiet = no open sound (reopening after combat)
+--   ns.UI.MinScale()       the smallest window scale allowed right now (depends on the UI scale)
+--   ns.UI.Refresh()        re-run show() on the current screen
+--   ns.UI.Route()          which screen the saved state calls for
+--   ns.UI.ResetWindow()    default position and scale
+--   ns.UI.hideReason       "user" (close button, Esc) or "combat" (set by Main.lua) while a screen's hide()
+--                          runs because the window closed; nil when hide() runs because of a screen switch
+--   ns.UI.NAV_H            height of the nav strip that overlays the bottom of the content area on the
+--                          screens in NAV_SCREENS; those screens keep that strip empty
+--
+-- The window size never changes. The saved geometry is db.window = { x, y, scale, screen }: x, y is the
+-- top-left corner in UIParent units, so the corner stays put while the grip changes the scale.
+--
+-- Scale limits: SCALE_FLOOR..MAX_SCALE is what a saved scale may be at all; anything else is not a scale
+-- this window ever saved, so it is replaced by the default. Inside that range the window is also kept at
+-- or above UI.MinScale(), the scale at which a 64 px board cell is still MIN_CELL_PX screen pixels wide.
+
+local Theme = ns.Theme
+local W = ns.Widgets
+
+local UI = ns.UI or {}
+ns.UI = UI
+ns.Screens = ns.Screens or {}
+
+local CONTENT_W, CONTENT_H = 400, 660
+local PAD = 12          -- the dialog border's thickness around the content
+local TITLE_H = 28
+local FRAME_W = CONTENT_W + PAD * 2
+local FRAME_H = CONTENT_H + TITLE_H + PAD * 2
+local SCALE_FLOOR, MAX_SCALE = 0.7, 1.4
+local BOARD_CELL, MIN_CELL_PX = 64, 36
+
+UI.CONTENT_W, UI.CONTENT_H = CONTENT_W, CONTENT_H
+UI.NAV_H = 40
+UI.MIN_SCALE, UI.MAX_SCALE = SCALE_FLOOR, MAX_SCALE
+
+-- Screens that show the nav strip, and are remembered as "where the player was".
+local NAV_SCREENS = { home = true, dungeons = true, team = true, settings = true }
+
+local function clamp(x, lo, hi)
+  if x < lo then return lo end
+  if x > hi then return hi end
+  return x
+end
+
+---------------------------------------------------------------------------------------------------
+-- Window
+---------------------------------------------------------------------------------------------------
+
+local frame = CreateFrame("Frame", "PuzzlesPeonsFrame", UIParent, "BackdropTemplate")
+UI.frame = frame
+frame:Hide()
+frame:SetSize(FRAME_W, FRAME_H)
+frame:SetPoint("CENTER", UIParent, "CENTER", 0, 0)
+frame:SetFrameStrata("HIGH")
+frame:SetToplevel(true)        -- a click anywhere on the window raises it
+frame:EnableMouse(true)        -- and never falls through to the world
+frame:SetMovable(true)
+frame:SetClampedToScreen(true)
+-- The wheel over the window must not zoom the game camera. Scroll lists have their own handler, which
+-- takes the wheel first because they are children; everywhere else it stops here and does nothing.
+frame:EnableMouseWheel(true)
+frame:SetScript("OnMouseWheel", function() end)
+
+-- Fill: the parchment grain, tinted to dark wood. The border is the classic dialog border. Both fill
+-- textures stay on the BACKGROUND layer: the backdrop's edge pieces are on BORDER and must draw over them.
+do
+  local fill = frame:CreateTexture(nil, "BACKGROUND", nil, 0)
+  fill:SetPoint("TOPLEFT", 10, -10)
+  fill:SetPoint("BOTTOMRIGHT", -10, 10)
+  fill:SetColorTexture(0.05, 0.04, 0.03, 1)
+  local grain = frame:CreateTexture(nil, "BACKGROUND", nil, 1)
+  grain:SetPoint("TOPLEFT", 10, -10)
+  grain:SetPoint("BOTTOMRIGHT", -10, 10)
+  grain:SetTexture(Theme.Tex("parchment"))
+  grain:SetVertexColor(0.30, 0.22, 0.15, 0.55)
+  Theme.ApplyBackdrop(frame, "windowFrame", nil, { 1, 1, 1, 1 })
+end
+
+if type(UISpecialFrames) == "table" then
+  table.insert(UISpecialFrames, "PuzzlesPeonsFrame")   -- Esc closes the window
+end
+
+local function windowTable()
+  local db = ns.db
+  if not db then return nil end
+  if type(db.window) ~= "table" then db.window = {} end
+  return db.window
+end
+
+local function parentSize()
+  local w, h = UIParent:GetWidth(), UIParent:GetHeight()
+  if not w or w <= 0 then w = 1024 end
+  if not h or h <= 0 then h = 768 end
+  return w, h
+end
+
+-- The smallest scale the window may have: a board cell must stay at least MIN_CELL_PX pixels wide, so the
+-- floor rises as the game's UI scale drops (0.88 at UI scale 0.64). Never above 1.0. Asked for when it is
+-- needed, never cached: UIParent's scale is not final while the addon loads and the player can change it.
+function UI.MinScale()
+  local es = UIParent:GetEffectiveScale()
+  if not es or es <= 0 then return SCALE_FLOOR end
+  local s = math.ceil(MIN_CELL_PX / (BOARD_CELL * es) * 100 - 0.001) / 100
+  return clamp(s, SCALE_FLOOR, 1)
+end
+
+-- The largest scale up to 1 at which the whole window fits on screen.
+local function defaultScale()
+  local _, h = parentSize()
+  return clamp(math.floor((h - 40) / FRAME_H * 100) / 100, UI.MinScale(), 1)
+end
+
+-- Puts the window's top-left corner at (x, y) UIParent units, at scale s.
+local function place(x, y, s)
+  frame:SetScale(s)
+  frame:ClearAllPoints()
+  frame:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", x / s, y / s)
+end
+
+local function placeDefault()
+  local s = defaultScale()
+  frame:SetScale(s)
+  frame:ClearAllPoints()
+  frame:SetPoint("CENTER", UIParent, "CENTER", 0, 0)
+end
+
+-- Top-left corner in UIParent units, from the live frame (nil before the first layout).
+local function corner()
+  local s = frame:GetScale()
+  local left, top = frame:GetLeft(), frame:GetTop()
+  if not left or not top then return nil end
+  return left * s, top * s, s
+end
+
+local function saveWindow()
+  local win = windowTable()
+  if not win then return end
+  local x, y, s = corner()
+  if x then
+    win.x, win.y = x, y
+  end
+  win.scale = s or frame:GetScale()
+  -- db.window.scale is the one the shell restores; settings.scale (in the save schema) mirrors it.
+  local db = ns.db
+  if type(db.settings) == "table" then db.settings.scale = win.scale end
+end
+
+-- Restores the saved position and scale. A position that would leave the title bar off screen (a smaller
+-- monitor, a different UI scale) falls back to the centre.
+-- final: UIParent has its real size and scale (the first show), so a corrected scale may be written back.
+-- The call at ADDON_LOADED only positions the frame.
+function UI.ApplyWindow(final)
+  local win = windowTable()
+  local x, y, s = win and tonumber(win.x), win and tonumber(win.y), win and tonumber(win.scale)
+  -- A missing or impossible scale (hand-edited or damaged data) is not clamped to the nearest limit: the
+  -- player never chose 1.4, so they get the default. A real saved scale that is now too small for the
+  -- current UI scale is raised to the minimum.
+  if not s or s ~= s or s < SCALE_FLOOR - 0.001 or s > MAX_SCALE + 0.001 then
+    s = defaultScale()
+  end
+  s = clamp(s, UI.MinScale(), MAX_SCALE)
+  if final and win then
+    if win.scale ~= nil then win.scale = s end
+    -- settings.scale (in the save schema) mirrors the scale in use.
+    local db = ns.db
+    if db and type(db.settings) == "table" then db.settings.scale = s end
+  end
+  local pw, ph = parentSize()
+  if x and y and x > -FRAME_W * s + 120 and x < pw - 120 and y > 120 and y < ph + 8 then
+    place(x, y, s)
+  else
+    frame:SetScale(s)
+    frame:ClearAllPoints()
+    frame:SetPoint("CENTER", UIParent, "CENTER", 0, 0)
+    -- Forget the position only once the screen size is known for sure.
+    if win and final then win.x, win.y = nil, nil end
+  end
+  UI.windowApplied = true
+end
+
+function UI.ResetWindow()
+  local win = windowTable()
+  if win then win.x, win.y, win.scale = nil, nil, nil end
+  placeDefault()
+  local db = ns.db
+  if db and type(db.settings) == "table" then db.settings.scale = frame:GetScale() end
+  UI.windowApplied = true
+end
+
+function UI.GetScale()
+  return frame:GetScale()
+end
+
+---------------------------------------------------------------------------------------------------
+-- Title bar: icon, title, close button; drag to move
+---------------------------------------------------------------------------------------------------
+
+local titleBar = CreateFrame("Frame", nil, frame)
+titleBar:SetPoint("TOPLEFT", PAD, -PAD)
+titleBar:SetPoint("TOPRIGHT", -PAD, -PAD)
+titleBar:SetHeight(TITLE_H - 2)
+titleBar:EnableMouse(true)
+titleBar:RegisterForDrag("LeftButton")
+frame.titleBar = titleBar
+
+do
+  local bg = titleBar:CreateTexture(nil, "BACKGROUND")
+  bg:SetAllPoints()
+  local c = Theme.colors.titleBar
+  bg:SetColorTexture(c[1], c[2], c[3], 1)
+  local sheen = titleBar:CreateTexture(nil, "BORDER")
+  sheen:SetPoint("TOPLEFT", 0, 0)
+  sheen:SetPoint("BOTTOMRIGHT", titleBar, "RIGHT", 0, 0)
+  sheen:SetColorTexture(1, 1, 1, 0.06)
+  local rule = W.Line(titleBar, "titleBarEdge", 1)
+  rule:SetPoint("BOTTOMLEFT", 0, 0)
+  rule:SetPoint("BOTTOMRIGHT", 0, 0)
+  rule:SetHeight(2)
+
+  local icon = titleBar:CreateTexture(nil, "ARTWORK")
+  icon:SetSize(20, 20)
+  icon:SetPoint("LEFT", 6, 1)
+  icon:SetTexture(Theme.Icon("murloc"))
+  icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+
+  local title = W.Text(titleBar, "normal", "Puzzles & Peons", "gold")
+  title:SetPoint("LEFT", icon, "RIGHT", 6, 0)
+  frame.title = title
+
+  -- Right-aligned status (for example the gold total); screens may set it with UI.SetStatus.
+  local status = W.Text(titleBar, "small", "", "dim")
+  status:SetPoint("RIGHT", -92, 1)
+  frame.status = status
+end
+
+local moving = false
+
+local function stopMoving()
+  if not moving then return end
+  moving = false
+  frame:StopMovingOrSizing()
+  -- Our own db.window is the only record of the position: keep the client's layout cache out of it.
+  if frame.SetUserPlaced then frame:SetUserPlaced(false) end
+  local x, y, s = corner()
+  if x then place(x, y, s) end
+  saveWindow()
+end
+
+titleBar:SetScript("OnDragStart", function()
+  moving = true
+  frame:StartMoving()
+end)
+titleBar:SetScript("OnDragStop", stopMoving)
+titleBar:SetScript("OnMouseUp", stopMoving)
+titleBar:SetScript("OnEnter", function(self)
+  W.Tooltip.Show(self, "Puzzles & Peons", "Drag to move the window.", "ANCHOR_TOPLEFT")
+end)
+titleBar:SetScript("OnLeave", W.Tooltip.Hide)
+
+local closeButton = W.Button(titleBar, {
+  text = "X", width = 24, height = 22, style = "danger", font = "small", sound = false,
+  tooltip = "Close", tooltipBody = "Closes the window (Esc). Your progress is saved; /pp brings it back.",
+  onClick = function() frame:Hide() end,
+})
+closeButton:SetPoint("RIGHT", -3, 1)
+frame.closeButton = closeButton
+
+-- The battle screen has no nav strip, so this is the way out of it: to the hub, where the Continue banner
+-- leads back and the nav reaches Team and Settings (and Abandon run). Shown only during battle.
+local menuButton = W.Button(titleBar, {
+  text = "Menu", width = 54, height = 22, style = "quiet", font = "small", sound = "tab",
+  tooltip = "Menu", tooltipBody = {
+    "Dungeons, team and settings.",
+    { "Your run stays as it is. \"Continue run\" brings you back.", "dim" },
+  },
+  onClick = function() UI.Show("home") end,
+})
+menuButton:SetPoint("RIGHT", closeButton, "LEFT", -4, 0)
+menuButton:Hide()
+frame.menuButton = menuButton
+
+function UI.SetStatus(text)
+  frame.status:SetText(text or "")
+end
+
+---------------------------------------------------------------------------------------------------
+-- Scale grip (bottom-right corner): drag to scale between UI.MinScale() and 1.4, top-left corner fixed
+---------------------------------------------------------------------------------------------------
+
+-- The grip sits on the border's corner and reaches only a few pixels into the content area, so it can
+-- never take a click meant for the bottom-right orb of the battle board.
+local grip = CreateFrame("Button", nil, frame)
+grip:SetSize(16, 16)
+grip:SetPoint("BOTTOMRIGHT", -1, 1)
+grip:SetFrameLevel(frame:GetFrameLevel() + 30)
+frame.grip = grip
+
+do
+  -- A dark plate keeps the mark readable on the gold border.
+  local plate = grip:CreateTexture(nil, "ARTWORK")
+  plate:SetPoint("BOTTOMRIGHT", -1, 1)
+  plate:SetSize(14, 14)
+  plate:SetColorTexture(0, 0, 0, 0.6)
+  -- Six dots in a triangle, the usual resize mark.
+  grip.dots = {}
+  local spots = { { 3, 3 }, { 7, 3 }, { 11, 3 }, { 3, 7 }, { 7, 7 }, { 3, 11 } }
+  for i = 1, #spots do
+    local dot = grip:CreateTexture(nil, "OVERLAY")
+    dot:SetSize(2, 2)
+    dot:SetPoint("BOTTOMRIGHT", -spots[i][1], spots[i][2])
+    grip.dots[i] = dot
+  end
+end
+
+local function paintGrip(hot)
+  local c = hot and Theme.colors.white or Theme.colors.goldBright
+  for i = 1, #grip.dots do grip.dots[i]:SetColorTexture(c[1], c[2], c[3], 1) end
+end
+paintGrip(false)
+
+local function cursorInParent()
+  local cx, cy = GetCursorPosition()
+  local es = UIParent:GetEffectiveScale()
+  if not cx or not es or es <= 0 then return nil end
+  return cx / es, cy / es
+end
+
+local scaling
+
+local function gripUpdate()
+  local st = scaling
+  if not st then
+    grip:SetScript("OnUpdate", nil)
+    return
+  end
+  local cx, cy = cursorInParent()
+  if not cx then return end
+  -- Distance of the cursor from the fixed corner, relative to where the drag started.
+  local reach = (cx - st.x) + (st.y - cy)
+  local s = clamp(st.scale * reach / st.reach, UI.MinScale(), MAX_SCALE)
+  s = math.floor(s * 100 + 0.5) / 100
+  if s ~= st.last then
+    st.last = s
+    place(st.x, st.y, s)
+    if UI.onScaleChanged then UI.onScaleChanged(s) end
+  end
+end
+
+local function stopScaling()
+  if not scaling then return end
+  scaling = nil
+  grip:SetScript("OnUpdate", nil)
+  saveWindow()
+end
+
+grip:SetScript("OnMouseDown", function(_, button)
+  if button and button ~= "LeftButton" then return end
+  local x, y, s = corner()
+  local cx, cy = cursorInParent()
+  if not x or not cx then return end
+  local reach = (cx - x) + (y - cy)
+  if reach <= 1 then return end
+  scaling = { x = x, y = y, scale = s, reach = reach, last = s }
+  place(x, y, s)
+  grip:SetScript("OnUpdate", gripUpdate)   -- exists only while the grip is held
+end)
+grip:SetScript("OnMouseUp", stopScaling)
+grip:SetScript("OnHide", stopScaling)
+grip:SetScript("OnEnter", function(self)
+  paintGrip(true)
+  W.Tooltip.Show(self, "Resize", {
+    "Drag to scale the window (" .. string.format("%d", math.floor(UI.MinScale() * 100 + 0.5)) .. "% to " ..
+      string.format("%d", math.floor(MAX_SCALE * 100 + 0.5)) .. "%).",
+    { "The smallest size keeps the orbs big enough to drag. Settings has a reset button.", "dim" },
+  }, "ANCHOR_TOPLEFT")
+end)
+grip:SetScript("OnLeave", function()
+  paintGrip(false)
+  W.Tooltip.Hide()
+end)
+
+---------------------------------------------------------------------------------------------------
+-- Content area and nav strip
+---------------------------------------------------------------------------------------------------
+
+local content = CreateFrame("Frame", nil, frame)
+content:SetSize(CONTENT_W, CONTENT_H)
+content:SetPoint("TOPLEFT", PAD, -(PAD + TITLE_H))
+frame.content = content
+
+local nav = CreateFrame("Frame", nil, content)
+nav:SetPoint("BOTTOMLEFT", 0, 0)
+nav:SetPoint("BOTTOMRIGHT", 0, 0)
+nav:SetHeight(UI.NAV_H)
+nav:SetFrameLevel(content:GetFrameLevel() + 20)
+nav:Hide()
+frame.nav = nav
+
+local NAV_ITEMS = {
+  { key = "home", label = "Dungeons", tip = "Pick a dungeon and start a run." },
+  { key = "team", label = "Team", tip = "Edit your team, browse your collection, train and evolve creatures." },
+  { key = "settings", label = "Settings", tip = "Sound, animation, move time and combat behaviour." },
+}
+
+do
+  local rule = W.Line(nav, "goldDim", 0.6)
+  rule:SetPoint("TOPLEFT", 0, 0)
+  rule:SetPoint("TOPRIGHT", 0, 0)
+  nav.buttons = {}
+  local gap = 8
+  local bw = math.floor((CONTENT_W - gap * (#NAV_ITEMS + 1)) / #NAV_ITEMS)
+  for i = 1, #NAV_ITEMS do
+    local item = NAV_ITEMS[i]
+    local b = W.Button(nav, {
+      text = item.label, width = bw, height = 28, style = "quiet", sound = "tab",
+      tooltip = item.label, tooltipBody = item.tip,
+      onClick = function() UI.Show(item.key) end,
+    })
+    b:SetPoint("BOTTOMLEFT", gap + (i - 1) * (bw + gap), 5)
+    nav.buttons[item.key] = b
+  end
+
+  -- Team: a badge in the button's corner while a creature can evolve, and a line in its tooltip.
+  local team = nav.buttons.team
+  local badge = CreateFrame("Frame", nil, team)
+  badge:SetSize(16, 16)
+  badge:SetPoint("TOPRIGHT", 3, 4)
+  badge:SetFrameLevel(team:GetFrameLevel() + 2)
+  local edge = badge:CreateTexture(nil, "BACKGROUND")
+  edge:SetAllPoints()
+  edge:SetColorTexture(0.10, 0.06, 0.02, 1)
+  local fill = badge:CreateTexture(nil, "BORDER")
+  fill:SetPoint("TOPLEFT", 1, -1)
+  fill:SetPoint("BOTTOMRIGHT", -1, 1)
+  local c = Theme.colors.goldBright
+  fill:SetColorTexture(c[1], c[2], c[3], 1)
+  local mark = W.Text(badge, "normalSmall", "!", { 0.25, 0.10, 0.02 })
+  mark:SetPoint("CENTER", 0, 0)
+  badge:Hide()
+  nav.teamBadge = badge
+  team:SetTip(function()
+    local body = { NAV_ITEMS[2].tip }
+    if nav.evolveName then
+      body[#body + 1] = { nav.evolveName .. " can evolve now: pick it and press Evolve.", "goldBright" }
+    end
+    return NAV_ITEMS[2].label, body
+  end)
+end
+
+-- Re-reads what the nav strip shows about the saved game (the Team badge). Screens call it after anything
+-- that can make an evolution ready or use one up: training, evolving, spending gold.
+function UI.RefreshNav()
+  local uid, name = nil, nil
+  local data = UI.Data
+  if data and data.evolveReady then
+    local ok, a, b = pcall(data.evolveReady)
+    if ok then uid, name = a, b end
+  end
+  nav.evolveUid, nav.evolveName = uid, name
+  nav.teamBadge:SetShown(uid ~= nil)
+end
+
+---------------------------------------------------------------------------------------------------
+-- Screens
+---------------------------------------------------------------------------------------------------
+
+local built = {}      -- [screen def] = frame (keyed by def, so an alias such as dungeons = home shares it)
+local current         -- { name, def, frame }
+local active = false  -- the current screen has had show() and not yet hide()
+local pending         -- { name, args } requested while the window was closed
+
+local function available(name)
+  local def = ns.Screens[name]
+  return def ~= nil and type(def.create) == "function"
+end
+
+local function leave()
+  if not current then return end
+  if active then
+    active = false
+    if current.def.hide then W.Safe(current.def.hide, current.frame) end
+  end
+  current.frame:Hide()
+end
+
+local function navKey(name)
+  if name == "dungeons" then return "home" end
+  return name
+end
+
+local function enter(name, ...)
+  local def = ns.Screens[name]
+  local screen = built[def]
+  if not screen then
+    local ok, made = W.Safe(def.create, content)
+    if not ok or not made then return false end
+    if made.GetNumPoints and made:GetNumPoints() == 0 then made:SetAllPoints(content) end
+    built[def] = made
+    screen = made
+  end
+
+  current = { name = name, def = def, frame = screen }
+  UI.current = name
+
+  local showNav = NAV_SCREENS[name] and true or false
+  nav:SetShown(showNav)
+  menuButton:SetShown(name == "battle")
+  if showNav then
+    local key = navKey(name)
+    for k, b in pairs(nav.buttons) do b:SetSelected(k == key) end
+    local win = windowTable()
+    if win then win.screen = key end
+    UI.RefreshNav()
+  end
+
+  screen:Show()
+  active = true
+  if def.show then W.Safe(def.show, screen, ...) end
+  return true
+end
+
+-- Which screen the saved state calls for when the window opens.
+function UI.Route()
+  local db = ns.db
+  -- Without a loaded game there is nothing to route on: home explains what went wrong.
+  if not db or not db.profile or not ns.Game then return "home" end
+  if db.lastResult and available("results") then return "results" end
+  if db.run and available("battle") then return "battle" end
+  local profile = db.profile
+  if not db.run and not (profile and profile.starter) and available("starter") then return "starter" end
+  local last = type(db.window) == "table" and db.window.screen
+  if not db.run and last and NAV_SCREENS[last] and available(last) then return last end
+  return "home"
+end
+
+-- Switches to a screen. Extra arguments go to the screen's show(). An unknown or broken screen falls back to
+-- home, so a missing battle screen still leaves the player somewhere useful.
+function UI.Show(name, ...)
+  if not frame:IsShown() then
+    pending = { name = name, args = { n = select("#", ...), ... } }
+    frame:Show()
+    return
+  end
+  W.HideConfirm()
+  W.Tooltip.Hide()
+  if not available(name) then
+    if name == "home" then return end
+    name = "home"
+    if not available(name) then return end
+    leave()
+    enter(name)
+    return
+  end
+  leave()
+  if not enter(name, ...) and name ~= "home" and available("home") then
+    enter("home")
+  end
+end
+
+function UI.Refresh()
+  if frame:IsShown() and current and active and current.def.show then
+    W.Safe(current.def.show, current.frame)
+  end
+end
+
+-- quiet: no open sound. Main.lua passes it when the window comes back by itself after combat.
+function UI.Open(quiet)
+  if frame:IsShown() then return end
+  UI.quietShow = quiet and true or nil
+  frame:Show()
+  UI.quietShow = nil
+end
+
+function UI.Close()
+  if frame:IsShown() then frame:Hide() end
+end
+
+function UI.Toggle()
+  if frame:IsShown() then frame:Hide() else frame:Show() end
+end
+
+function UI.IsShown()
+  return frame:IsShown()
+end
+
+local unpack = unpack or table.unpack
+
+frame:SetScript("OnShow", function()
+  UI.hideReason = nil
+  UI.hiddenByCombat = false
+  -- Once more on the first show: by now UIParent has its final size, so the fit-to-screen default and
+  -- the off-screen check use real numbers.
+  if not UI.windowApplied or not UI.windowChecked then
+    UI.windowChecked = true
+    UI.ApplyWindow(true)
+  elseif frame:GetScale() < UI.MinScale() - 0.001 then
+    -- The game's UI scale dropped since the window was last placed: grow back to a draggable size.
+    local x, y = corner()
+    if x then place(x, y, UI.MinScale()) else frame:SetScale(UI.MinScale()) end
+    saveWindow()
+  end
+  frame:Raise()
+  -- Coming back by itself after combat is not something the player did: no sound for it.
+  if not UI.quietShow then W.Sound("open") end
+  local want = pending
+  pending = nil
+  if want and available(want.name) then
+    UI.Show(want.name, unpack(want.args, 1, want.args.n))
+  else
+    UI.Show(UI.Route())
+  end
+end)
+
+frame:SetScript("OnHide", function()
+  stopMoving()
+  stopScaling()
+  -- Esc and the close button both land here. Main.lua sets "combat" before it hides the window.
+  if UI.hideReason ~= "combat" then UI.hideReason = "user" end
+  W.HideConfirm()
+  W.Tooltip.Hide()
+  if current and active then
+    active = false
+    if current.def.hide then W.Safe(current.def.hide, current.frame) end
+  end
+  -- Hidden by combat: the player is busy, and a click sound for something they did not do is noise.
+  if UI.hideReason ~= "combat" then W.Sound("close") end
+end)

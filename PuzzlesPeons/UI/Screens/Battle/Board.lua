@@ -1,0 +1,198 @@
+local ADDON, ns = ...
+-- Battle screen: the board and the input handlers (drag, enemy and card clicks).
+local BU = ns.BattleUI
+local Battle = ns.Screens.battle
+local pi = math.pi
+local CW = BU.CW
+local TIMER_H = BU.TIMER_H
+local BOARD_Y = BU.BOARD_Y
+local BOARD_X = BU.BOARD_X
+local S
+BU.onState(function(s) S = s end)
+local play = BU.play
+local orbGlow = BU.orbGlow
+local tooltipHide = BU.tooltipHide
+local paintComboCount = BU.paintComboCount
+local anyComboShield = BU.anyComboShield
+local liveCombos = BU.liveCombos
+local refreshEnemy = BU.refreshEnemy
+local refreshTutorial = BU.refreshTutorial
+local showContextHint = BU.showContextHint
+local hideHint = BU.hideHint
+local setBusy = BU.setBusy
+
+local function buildBoard(s)
+  local view = ns.BoardView.new(s.inner, { cols = 6, rows = 5, cell = 64 })
+  view.frame:SetPoint("TOPLEFT", s.inner, "TOPLEFT", BOARD_X, -BOARD_Y)
+  s.view = view
+  -- The move timer is a thin bar between the team HP bar and the board: HP stays readable while
+  -- you decide between healing and attacking.
+  local timer = view:GetTimerFrame()
+  timer:ClearAllPoints()
+  timer:SetPoint("TOPLEFT", s.hp, "BOTTOMLEFT", 0, -2)
+  timer:SetPoint("TOPRIGHT", s.hp, "BOTTOMRIGHT", 0, -2)
+  timer:SetHeight(TIMER_H)
+  timer:SetFrameLevel(s.hp:GetFrameLevel() + 10)
+  view:SetTimerWidth(CW - 12)
+  view:SetTimerCompact(true)
+  -- A mouse-down on the board during a presentation skips it, so the same press starts the drag.
+  -- The re-sync after that skip shows no one-time hint: the same press picks up an orb, which would
+  -- hide it in the same frame and spend its flag unseen. It shows at the next idle instead.
+  view.onBoardMouseDown = function()
+    if S.busy then
+      S.pressSkip = true
+      local ok, err = pcall(Battle._skip)
+      S.pressSkip = false
+      if not ok then error(err, 0) end
+    end
+  end
+
+  view.onPickup = function(cell, t) Battle._onPickup(t) end
+  view.onSwap = function() Battle._onSwap() end
+  view.onMoveFinished = function(path) Battle._onMoveFinished(path) end
+  view.onDragCancelled = function() Battle._onDragEnd(true) end
+  view.onHideDuringDrag = function() Battle._handleDragInterrupt() end
+end
+
+------------------------------------------------------------------------ input
+
+function Battle._onPickup(t)
+  local s = S
+  tooltipHide()
+  -- Hints never sit over the board while you drag: a context hint is spent, a tutorial hint comes back
+  -- if the drag ends without a move.
+  if s.hintKey then hideHint() else s.hint:Hide() end
+  Battle._hintFocus(nil)
+  -- The last turn's combo banner may still be fading over the board: it goes as soon as an orb is held.
+  local bn = s.banner
+  if bn and bn:IsShown() then
+    if bn.tween then bn.tween.dead = true; bn.tween = nil end
+    bn:Hide()
+  end
+  if anyComboShield() then
+    s.comboLive = liveCombos()
+    paintComboCount()
+  end
+  -- Strong / weak arrows against each enemy for the held orb's attribute.
+  local vm = s.vm
+  if vm and ns.Orbs then
+    for i, e in ipairs(vm.enemies) do
+      local slot = s.slots[i]
+      local mult = (not e.dead and not BU.phased(e)) and ns.Orbs.mult(t, e.attr) or 1
+      if mult ~= 1 then
+        local up = mult > 1
+        slot.arrow.tex:SetVertexColor(up and 0.3 or 1, up and 1 or 0.35, up and 0.3 or 0.3)
+        if slot.arrow.tex.SetRotation then slot.arrow.tex:SetRotation(up and pi / 2 or -pi / 2) end
+        slot.arrow.text:SetText(up and "x2" or "x0.5")
+        slot.arrow.text:SetTextColor(up and 0.4 or 1, up and 1 or 0.4, 0.4)
+        slot.arrow:Show()
+      else
+        slot.arrow:Hide()
+      end
+    end
+    -- Cards that the held colour would fire light up softly.
+    for k, m in ipairs(vm.team) do
+      local c = s.cards[k]
+      if m.attr == t or m.sub == t then
+        local r, g, b = orbGlow(t)
+        c.glow:SetVertexColor(r, g, b)
+        c.glow:SetAlpha(0.45)
+      else
+        c.glow:SetAlpha(0)
+      end
+    end
+  end
+end
+
+-- The held orb entered a new cell: recount the combos for the shield plates (cheap; only when shielded).
+function Battle._onSwap()
+  if not anyComboShield() then return end
+  S.comboLive = liveCombos()
+  paintComboCount()
+end
+
+-- showHints: only for a drag that ended without a move (the board is idle again). After a move,
+-- hints wait for the idle sync, so a flag is never spent on a hint nobody saw.
+function Battle._onDragEnd(showHints)
+  for i = 1, 3 do S.slots[i].arrow:Hide() end
+  for _, c in ipairs(S.cards) do c.glow:SetAlpha(0) end
+  if showHints then
+    -- Cancelled (no swap): back to idle.
+    S.comboLive = nil
+    paintComboCount()
+    if not refreshTutorial() and not S.busy then showContextHint() end
+  end
+end
+
+function Battle._onMoveFinished(path)
+  local s = S
+  Battle._onDragEnd()
+  local db = ns.db
+  if not db or not db.run or not ns.Game then return end
+  setBusy(true)
+  local events, reason = ns.Game.submitMove(db, path)
+  if reason or not events or #events == 0 then
+    -- Rejected (no turn passed): show the committed board again.
+    Battle._sync(false)
+    return
+  end
+  Battle._present(events)
+end
+
+-- Hide while dragging. Deliberate close with >= 1 swap commits the move (presentation skipped);
+-- no swap, or an involuntary (combat) hide, cancels and restores the board.
+function Battle._handleDragInterrupt()
+  local s = S
+  if not s or not s.view:IsDragging() then return end
+  local involuntary = ns.UI and ns.UI.hideReason == "combat"
+  local path = s.view:CancelDrag(involuntary)
+  Battle._onDragEnd()
+  if path and not involuntary and ns.db and ns.db.run and ns.Game then
+    ns.Game.submitMove(ns.db, path)
+  end
+end
+
+function Battle._onEnemyClick(i)
+  local s = S
+  if s.busy or s.view:IsDragging() or not s.vm then return end
+  local e = s.vm.enemies[i]
+  if not e or e.dead then return end
+  -- Clicking the current target clears it. (Not `cond and nil or i`: that is always i in Lua.)
+  local new = i
+  if s.vm.target == i then new = nil end
+  if ns.Game and ns.db then ns.Game.setTarget(ns.db, new) end
+  local run = ns.db and ns.db.run
+  -- The core has the last word: it refuses an enemy that is out of reach and clears the target.
+  if run then s.vm.target = run.target else s.vm.target = new end
+  if BU.phased(e) then BU.phaseCue(i) end
+  play("click")
+  if s.hintKey == "target" then hideHint() end
+  for k = 1, #s.vm.enemies do refreshEnemy(k) end
+end
+
+-- One click uses a ready active (no confirm): the card glows and says READY, and the tooltip
+-- explains it. A card that isn't ready just clicks.
+function Battle._onCardClick(slotIdx)
+  local s = S
+  if s.busy or s.view:IsDragging() or not s.vm then return end
+  local m = s.vm.team[slotIdx]
+  if not m or not m.active or not (ns.Actives and ns.Actives[m.active]) then return end
+  local ready = (m.cd or 0) <= 0 and (m.bound or 0) <= 0
+  if not ready then
+    play("click")
+    return
+  end
+  tooltipHide()
+  if s.hintKey == "active" then hideHint() end
+  local ok, events = ns.Game.useActive(ns.db, slotIdx)
+  if not ok then
+    Battle._sync(false)
+    -- A skill that only hits is refused while nothing can be hit (it stays READY): say so over the card.
+    if events == "noTarget" then BU.refusal(slotIdx, events) end
+    return
+  end
+  Battle._present(events)
+end
+
+
+BU.buildBoard = buildBoard

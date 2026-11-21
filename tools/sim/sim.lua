@@ -1,0 +1,529 @@
+-- Balance simulator: plays dungeons headlessly through the real Game.* commit path with a greedy bot.
+-- Usage: bash scripts/lua.sh tools/sim/sim.lua [runs] [samples] [filter]
+-- Configurations: each starter squad alone (4 creatures) and with a recruited slot-5 helper
+-- ("+helper"), whose leader skill applies alongside the leader's (Revision 1), plus recruited
+-- rosters ("elemental": Fire Elemental lead, Harvest Golem, Water Elemental, Riverpaw Mystic,
+-- Earth Elemental helper; the progression critique's team).
+--   runs     runs per configuration (default 40)
+--   samples  random drag paths tried per turn (default 160)
+--   filter   only configurations whose label contains this text (e.g. "westfall"), or "medals":
+--            the Swift medal table (turn percentiles of every squad at each dungeon's recommended
+--            level, pooled; Revision 2 picks Swift N at about the pooled 25th percentile), or any
+--            filter containing "heroic" (Revision 4): the Heroic configurations, each squad with its
+--            helper at two levels per dungeon, with the starter leader and with its evolved form
+--            ("murloc*"), e.g. "heroic", "westfall heroic", "*+helper deadmines heroic L18"
+--            Revision 5: "shadowfang" (normal rows at L16-20, plain, with a helper, evolved, and the
+--            "worgen" roster of the new recruits) and "shadowfang heroic"
+--            Blackfathom and Gnomeregan: "blackfathom" / "gnomeregan" (each squad with its helper, plain and
+--            evolved, around the recommended level, and the rosters of the new recruits: "gelihast", "gnomes")
+--            and "blackfathom heroic" / "gnomeregan heroic". Levels stop at the rarity caps (2-star 20, 3-star 25),
+--            so an L25 row has every 2-star member at 20.
+-- Columns: win%, mean turns of a win, p25/p50 turns of wins, mean turns per normal floor,
+-- mini-boss and boss floor, mean HP left on a win, and the floors where losses happened.
+-- Same seeds every invocation, so tables are comparable between tuning passes.
+local root = (arg and arg[0] or ""):gsub("[/\\]?tools[/\\]sim[/\\]sim%.lua$", "")
+if root == "" then root = "." end
+local loadCore = assert(loadfile(root .. "/tests/loader.lua"))(root)
+local ns = loadCore()
+local Board, RNG, Combat, Game, Util = ns.Board, ns.RNG, ns.Combat, ns.Game, ns.Util
+
+-- Tuning knob (Revision 4): HEROIC_MULT="elwynn=4/3.5,westfall=3/2" overrides those dungeons' heroic
+-- hpMult/atkMult for this process only (content is not touched).
+for d, hp, atk in (os.getenv("HEROIC_MULT") or ""):gmatch("(%a+)=([%d%.]+)/([%d%.]+)") do
+  local h = ns.Dungeons[d] and ns.Dungeons[d].heroic
+  if h then h.hpMult, h.atkMult = tonumber(hp), tonumber(atk) end
+end
+-- Tuning knob (Revision 5): DUNGEON_MULT="shadowfang=2.5/1.9" multiplies the base HP/ATK of every enemy that
+-- appears on those dungeons' floors, for this process only.
+for d, hp, atk in (os.getenv("DUNGEON_MULT") or ""):gmatch("(%a+)=([%d%.]+)/([%d%.]+)") do
+  local seen = {}
+  for _, spec in ipairs(ns.Dungeons[d] and ns.Dungeons[d].floors or {}) do
+    local keys = { spec.boss, spec.elite }
+    for _, k in ipairs(spec.adds or {}) do keys[#keys + 1] = k end
+    for _, k in ipairs(spec.pool or {}) do keys[#keys + 1] = k end
+    for _, k in pairs(keys) do
+      local e = ns.Enemies[k]
+      if e and not seen[k] then
+        seen[k] = true
+        e.hp, e.atk = math.floor(e.hp * tonumber(hp) + 0.5), math.floor(e.atk * tonumber(atk) + 0.5)
+      end
+    end
+  end
+end
+-- Tuning knob (Revision 7.1): ENEMY="dark_iron_agent.attr=shadow,grubbis.hp=1.1,grubbis.atk=0.95" changes single
+-- enemies for this process only: attr= replaces the attribute, hp= and atk= multiply the base stat.
+for k, field, v in (os.getenv("ENEMY") or ""):gmatch("([%w_]+)%.(%a+)=([%w%.]+)") do
+  local e = ns.Enemies[k]
+  if e then
+    if field == "attr" then e.attr = v
+    elseif field == "hp" or field == "atk" then e[field] = math.floor(e[field] * tonumber(v) + 0.5) end
+  end
+end
+-- Tuning knob (Revision 5): HEROIC_MODPARAM="shadowfang.below=0.75" sets one numeric heroic modifier parameter.
+for d, k, v in (os.getenv("HEROIC_MODPARAM") or ""):gmatch("(%a+)%.(%a+)=([%d%.]+)") do
+  local h = ns.Dungeons[d] and ns.Dungeons[d].heroic
+  if h and h.modifier then h.modifier[k] = tonumber(v) end
+end
+-- A/B knob (Revision 5): HEROIC_NOMOD="shadowfang" turns those dungeons' heroic modifier off (same HP/ATK).
+for d in (os.getenv("HEROIC_NOMOD") or ""):gmatch("(%a+)") do
+  local h = ns.Dungeons[d] and ns.Dungeons[d].heroic
+  if h then h.modifier = { key = "none", name = "None", text = "" } end
+end
+
+local RUNS = tonumber(arg and arg[1]) or 40
+local SAMPLES = tonumber(arg and arg[2]) or 160
+local FILTER = arg and arg[3]
+-- A filter may list several alternatives separated by "|" (a row is kept when its label contains any of them).
+local function labelMatches(label)
+  if not FILTER then return true end
+  for term in (FILTER .. "|"):gmatch("([^|]*)|") do
+    if term ~= "" and label:find(term, 1, true) then return true end
+  end
+  return false
+end
+
+------------------------------------------------------------------------ bot
+
+local DIRS = { { -1, -1 }, { 0, -1 }, { 1, -1 }, { -1, 0 }, { 1, 0 }, { -1, 1 }, { 0, 1 }, { 1, 1 } }
+
+-- maxLen: longest path the bot tries; it scales with the move window (14 steps at the standard 5 s).
+local function randomPath(b, rng, maxLen)
+  local start = rng:int(1, 30)
+  local len = rng:int(4, maxLen or 14)
+  local path = { start }
+  local prev
+  local cur = start
+  for _ = 1, len do
+    local c, r = Board.cr(b, cur)
+    local opts = {}
+    for _, d in ipairs(DIRS) do
+      local nc, nr = c + d[1], r + d[2]
+      if Board.inBounds(b, nc, nr) then
+        local j = Board.idx(b, nc, nr)
+        if j ~= prev then opts[#opts + 1] = j end
+      end
+    end
+    local nxt = opts[rng:int(1, #opts)]
+    path[#path + 1] = nxt
+    prev, cur = cur, nxt
+  end
+  return path
+end
+
+-- Expected value of a set of combos for this run (leader-aware via Combat.planAttacks).
+local function scoreCombos(run, combos)
+  local summary = Combat.summarize(combos)
+  local plan = Combat.planAttacks(run, summary)
+  local remaining, totalHp = {}, 0
+  for i, e in ipairs(run.enemies) do
+    -- A phased enemy (Revision 5, Shadow Port) cannot be hit this move: it counts as out of play.
+    remaining[i] = Combat.targetable(e) and e.hp or 0
+    totalHp = totalHp + remaining[i]
+  end
+  local target = Combat.currentTarget(run)
+  local dealt, kills = 0, 0
+  local function hit(i, a)
+    local e = run.enemies[i]
+    if remaining[i] <= 0 then return end
+    local st = e.status or {}
+    if st.comboShield and summary.total < st.comboShield.combos then return end
+    local am = ns.Orbs.mult(a.attr, e.attr)
+    if st.absorb and st.absorb.attr == a.attr then
+      dealt = dealt - a.raw * am
+      return
+    end
+    local d = a.raw * am
+    if st.shield then d = d * (1 - st.shield.reduce) end
+    d = math.max(1, d - (e.def or 0))
+    if d >= remaining[i] then
+      dealt = dealt + remaining[i]
+      remaining[i] = 0
+      kills = kills + 1
+    else
+      dealt = dealt + d
+      remaining[i] = remaining[i] - d
+    end
+  end
+  for _, a in ipairs(plan) do
+    if a.mass then
+      for i = 1, #run.enemies do hit(i, a) end
+    else
+      if not target or remaining[target] <= 0 then
+        target = nil
+        for i = 1, #run.enemies do if remaining[i] > 0 then target = i break end end
+      end
+      if target then hit(target, a) end
+    end
+  end
+  local heal = Combat.planHeal(run, summary)
+  local missing = run.maxHp - run.hp
+  local used = math.min(heal, missing)
+  local frac = run.hp / run.maxHp
+  local w = frac < 0.4 and 2.5 or (frac < 0.7 and 1 or 0.15)
+  local defused = 0
+  if summary.orbs.bomb and run.board.meta then
+    local sum, n = 0, 0
+    for _, m in pairs(run.board.meta) do sum, n = sum + (m.dmg or 0), n + 1 end
+    if n > 0 then defused = summary.orbs.bomb * (sum / n) / run.maxHp * 100 * 1.2 end
+  end
+  return (dealt / math.max(1, totalHp)) * 100 + kills * 15 + (used / run.maxHp) * 100 * w + summary.total * 1.5 + defused
+end
+
+local function choosePath(db, rng)
+  local run = db.run
+  local maxLen = math.floor(14 * Game.moveTime(db) / 5 + 0.5)
+  local best, bestScore
+  for _ = 1, SAMPLES do
+    local path = randomPath(run.board, rng, maxLen)
+    local b = Board.copy(run.board)
+    Board.applyPath(b, path)
+    local res = Board.resolve(b, rng, { noSkyfall = true })
+    local s = scoreCombos(run, res.combos)
+    if not bestScore or s > bestScore then best, bestScore = path, s end
+  end
+  return best
+end
+
+local function incomingThisTurn(run)
+  local dmg = 0
+  for _, e in ipairs(run.enemies) do
+    if not e.dead and e.cd <= 1 and e.intent and e.intent.action == "attack" then
+      dmg = dmg + e.intent.amount * (e.intent.hits or 1)
+    end
+  end
+  return dmg
+end
+
+local function useActives(db)
+  local run = db.run
+  for slot = 1, #run.team do
+    run = db.run
+    if not run then return end
+    local m = run.team[slot]
+    if ns.Skills.canUse(run, slot) then
+      local def = ns.Actives[m.active]
+      -- Does it also create orbs of the colour it converts Blight into (Mine Gems)? Not Heal (Haul).
+      local spawns = {}
+      for _, e in ipairs(def.effects) do if e.kind == "spawn" and e.type ~= "heal" then spawns[e.type] = true end end
+      local frac = run.hp / run.maxHp
+      local incoming = incomingThisTurn(run)
+      local use = true
+      for _, e in ipairs(def.effects) do
+        if e.kind == "heal" or e.kind == "healPct" then use = use and frac < 0.55
+        elseif e.kind == "shield" then use = use and incoming >= run.hp * 0.3
+        elseif e.kind == "delay" then use = use and incoming > 0
+        elseif e.kind == "cure" then use = use and (run.status.poison ~= nil or frac < 0.55)
+        elseif e.kind == "cleanse" then use = use and ((Board.counts(run.board).blight or 0) >= 3 or run.status.poison ~= nil)
+        elseif e.kind == "convert" then
+          local counts = Board.counts(run.board)
+          local from = type(e.from) == "table" and e.from or { e.from }
+          local n = 0
+          for _, t in ipairs(from) do n = n + (counts[t] or 0) end
+          -- Blight -> X that also creates X orbs (Mine Gems) is always worth it; the gates below wait
+          -- for enough orbs to convert.
+          if not (e.from == "blight" and spawns[e.to]) then
+            if e.from == "heal" or e.to ~= "heal" then use = use and n >= 3 end
+            if e.from == "heal" then use = use and frac > 0.6 end
+            if e.from == "blight" then use = use and (n >= 2 or frac < 0.6) end
+            -- Shadow -> Heal (Dark Mending, Revision 5): spends attack orbs, so only when hurt and
+            -- there are enough to matter.
+            if e.to == "heal" and e.from ~= "blight" then use = use and n >= 4 and frac < 0.6 end
+          end
+        elseif e.kind == "reroll" then use = use and true
+        elseif e.kind == "buff" then use = use and Combat.alive(run) > 0
+        end
+      end
+      -- Board mechanics (Blackfathom, Gnomeregan): these decide on their own, whatever the other effects say.
+      for _, e in ipairs(def.effects) do
+        if e.kind == "drain" then
+          local n = 0
+          for _ in pairs(run.board.fx or {}) do n = n + 1 end
+          use = n >= 6
+        elseif e.kind == "defuse" then
+          local n, soon = 0, false
+          for _, m in pairs(run.board.meta or {}) do n = n + 1; if (m.fuse or 9) <= 1 then soon = true end end
+          use = n >= 2 or soon
+        end
+      end
+      if use then Game.useActive(db, slot) end
+    end
+  end
+end
+
+------------------------------------------------------------------------ runner
+
+local function setupDb(starter, level, dungeonKey, helper, roster, evolve, heroic)
+  local db = Game.init(nil)
+  Game.chooseStarter(db, starter)
+  db.profile.tutorial.drag = true
+  if roster then
+    local p = db.profile
+    p.collection, p.teams[1], p.nextUid = {}, {}, 1
+    for i, key in ipairs(roster) do p.teams[1][i] = ns.Profile.addCreature(p, key, 0) end
+  elseif helper then
+    local uid = ns.Profile.addCreature(db.profile, helper, 0)
+    db.profile.teams[1][5] = uid
+  end
+  -- After the roster: a roster's leader evolves too ("worgen*": Packleader Nandos).
+  if evolve then
+    local lead = db.profile.collection[db.profile.teams[1][1]]
+    lead.key = ns.Creatures[lead.key].evolvesTo or lead.key
+  end
+  for _, e in pairs(db.profile.collection) do
+    e.level = math.min(level, ns.Creatures[e.key].maxLevel)
+  end
+  for _, k in ipairs(ns.DungeonOrder) do
+    db.profile.dungeons[k] = db.profile.dungeons[k] or { clears = 0 }
+    db.profile.dungeons[k].unlocked = true
+    if heroic then -- Heroic needs the Cleared medal (and has cleared the dungeon before)
+      db.profile.dungeons[k].clears = math.max(1, db.profile.dungeons[k].clears or 0)
+      db.profile.medals[k] = { cleared = true }
+    end
+  end
+  return db
+end
+
+local function pad(s, n) s = tostring(s); return s .. string.rep(" ", math.max(0, n - #s)) end
+local function f1(x) return string.format("%.1f", x) end
+
+-- A realistic helper per squad and dungeon: a recruit from an earlier dungeon whose leader skill
+-- helps that squad (Kobold Miner: x2 at a 5+ Fire combo; Water Elemental: Frost x2 at 4+ combos).
+local HELPERS = {
+  westfall = { murloc = "kobold_miner", kobold = "kobold_miner", peon = "kobold_miner" },
+  deadmines = { murloc = "water_elemental", kobold = "kobold_miner", peon = "kobold_miner" },
+  -- Revision 5: helpers that are not capped below the level band (the Kobold Miner is 1-star, cap 15).
+  -- Water Elemental: Frost x2 at 4+ combos; Black Whelp: x2 at a 5+ orb combo (Kobold Fire, Peon rainbow).
+  shadowfang = { murloc = "water_elemental", kobold = "black_whelp", peon = "black_whelp" },
+  blackfathom = { murloc = "water_elemental", kobold = "black_whelp", peon = "black_whelp" },
+  -- Revision 7.1: the Whelp's x2 needs one 5-orb match, which fights Work Complete!'s many-colour matches (a Peon squad
+  -- with it won 57% here and 29% in Heroic). The Twilight Acolyte (Dark Devotion: Shadow and Holy ATK x1.5, two of the
+  -- squad's colours) is a Blackfathom recruit, so it is in hand by Gnomeregan.
+  gnomeregan = { murloc = "water_elemental", kobold = "black_whelp", peon = "twilight_acolyte" },
+}
+-- Heroic helpers that differ from the normal dungeon's: Heroic needs the Cleared medal, so the dungeon's own recruits are
+-- in the collection by then. Blackfathom's normal row keeps the Whelp (the Acolyte would make it 88%, and it is only a
+-- 15% drop on the floor that first needs it).
+local HEROIC_HELPERS = {
+  blackfathom = { peon = "twilight_acolyte" },
+}
+
+-- Tuning knob (Revision 7.1): HELPER="gnomeregan.peon=ghamoo_ra,blackfathom.peon=twilight_acolyte" swaps the helper
+-- a squad is lent in those dungeons, for this process only (to test whether a low row is the helper's fault).
+for d, s, k in (os.getenv("HELPER") or ""):gmatch("(%a+)%.(%a+)=([%w_]+)") do
+  if HELPERS[d] then HELPERS[d][s] = k end
+  if HEROIC_HELPERS[d] then HEROIC_HELPERS[d][s] = k end
+end
+
+local ROSTERS = {
+  elemental = { "fire_elemental", "harvest_golem", "water_elemental", "riverpaw_mystic", "earth_elemental" },
+  -- Revision 5: a team of the Shadowfang recruits (Nandos leads, the Moonwalker helps).
+  worgen = { "wolf_master_nandos", "shadowfang_darksoul", "tormented_spirit", "forsaken_gravedigger", "shadowfang_moonwalker" },
+  -- Blackfathom: Gelihast leads the Murloc squad with the Tidecaller as helper (the late-game Murloc home).
+  gelihast = { "gelihast", "murloc_oracle", "murloc_forager", "murloc_coastrunner", "murloc_tidecaller" },
+  -- The same comparison as murloc*+helper (the squad's members and its Water Elemental helper) with Gelihast leading
+  -- instead of the Tidecaller: does the new leader beat the evolved one on equal terms?
+  gelihastw = { "gelihast", "murloc_forager", "murloc_oracle", "murloc_coastrunner", "water_elemental" },
+  -- Gnomeregan: Thermaplugg leads gnomes and machines (the Gnome Tinker counts), Electrocutioner 6000 helps.
+  gnomes = { "mekgineer_thermaplugg", "mechano_tank", "leper_gnome", "gnome_tinker", "electrocutioner_6000" },
+}
+
+local CONFIGS = {}
+local MEDALS = FILTER == "medals"
+local HEROIC = FILTER ~= nil and FILTER:find("heroic", 1, true) ~= nil
+-- Heroic (Revision 4): two levels per dungeon inside the DESIGN band (Elwynn 8-10, Westfall 12-14,
+-- Deadmines 16-18), every squad with a helper it could own by then (the Deadmines helpers: Water
+-- Elemental for Murlocs, Kobold Miner otherwise), with the starter leader and, from the evolve level
+-- on, its evolved form ("*").
+local HEROIC_LEVELS = { elwynn = { 8, 10 }, westfall = { 12, 14 }, deadmines = { 16, 18 }, shadowfang = { 20, 22 },
+  blackfathom = { 24, 25 }, gnomeregan = { 25 } }
+if HEROIC then
+  for _, d in ipairs(ns.DungeonOrder) do
+    for _, level in ipairs(HEROIC_LEVELS[d]) do
+      for _, starter in ipairs({ "murloc", "kobold", "peon" }) do
+        -- an evolved leader only where it could be evolved (Progression.evolveLevel, 12)
+        local lead = ns.Starters[starter].leader
+        local canEvolve = level >= ns.Progression.evolveLevel(lead)
+        for _, evolve in ipairs({ false, true }) do
+          if canEvolve or not evolve then
+            CONFIGS[#CONFIGS + 1] = { starter = starter, dungeon = d, level = level, heroic = true,
+              helper = (HEROIC_HELPERS[d] and HEROIC_HELPERS[d][starter])
+                or (ns.Dungeons[d].hard and HELPERS[d] or HELPERS.deadmines)[starter], evolve = evolve or nil }
+          end
+        end
+      end
+    end
+  end
+elseif MEDALS then
+  -- Each dungeon at its recommended level: every squad alone and with its helper (Elwynn: alone).
+  for _, d in ipairs(ns.DungeonOrder) do
+    local level = ns.Dungeons[d].recommended
+    for _, starter in ipairs({ "murloc", "kobold", "peon" }) do
+      CONFIGS[#CONFIGS + 1] = { starter = starter, dungeon = d, level = level }
+      if HELPERS[d] then
+        CONFIGS[#CONFIGS + 1] = { starter = starter, dungeon = d, level = level, helper = HELPERS[d][starter] }
+      end
+      -- Revision 5: by Shadowfang every starter leader can be evolved (the Deadmines trophy is in hand).
+      if ns.Dungeons[d].hard then
+        CONFIGS[#CONFIGS + 1] = { starter = starter, dungeon = d, level = level, helper = HELPERS[d][starter], evolve = true }
+      end
+    end
+  end
+  FILTER = nil
+else
+  for _, starter in ipairs({ "murloc", "kobold", "peon" }) do
+    for _, c in ipairs({
+      { "elwynn", 1 }, { "elwynn", 3 },
+      { "westfall", 4 }, { "westfall", 6 }, { "westfall", 7 }, { "westfall", 8 },
+      { "deadmines", 9 }, { "deadmines", 12 }, { "deadmines", 14 },
+    }) do
+      CONFIGS[#CONFIGS + 1] = { starter = starter, dungeon = c[1], level = c[2] }
+    end
+    for _, c in ipairs({ { "westfall", 6 }, { "deadmines", 12 } }) do
+      CONFIGS[#CONFIGS + 1] = { starter = starter, dungeon = c[1], level = c[2], helper = HELPERS[c[1]][starter] }
+    end
+  end
+  for _, name in ipairs({ "elemental" }) do
+    for _, c in ipairs({ { "westfall", 6 }, { "deadmines", 12 } }) do
+      CONFIGS[#CONFIGS + 1] = { starter = "peon", roster = ROSTERS[name], name = name, dungeon = c[1], level = c[2] }
+    end
+  end
+  -- Revision 5: Shadowfang Keep (recommended 18). Each squad alone at 18, with its helper at 16/18/20, and
+  -- with its evolved leader ("*", evolve level 12) and helper at 16/18/20; then the worgen roster.
+  for _, starter in ipairs({ "murloc", "kobold", "peon" }) do
+    CONFIGS[#CONFIGS + 1] = { starter = starter, dungeon = "shadowfang", level = 18 }
+    for _, evolve in ipairs({ false, true }) do
+      for _, level in ipairs({ 16, 18, 20 }) do
+        CONFIGS[#CONFIGS + 1] = { starter = starter, dungeon = "shadowfang", level = level,
+          helper = HELPERS.shadowfang[starter], evolve = evolve or nil }
+      end
+    end
+  end
+  -- The worgen roster with Wolf Master Nandos, then with Packleader Nandos ("worgen*", Arugal's staff).
+  for _, evolve in ipairs({ false, true }) do
+    for _, level in ipairs({ 16, 18, 20 }) do
+      CONFIGS[#CONFIGS + 1] = { starter = "peon", roster = ROSTERS.worgen, name = "worgen", dungeon = "shadowfang", level = level,
+        evolve = evolve or nil }
+    end
+  end
+  -- Blackfathom Deeps (recommended 22) and Gnomeregan (24): each squad with its helper, its leader plain at the
+  -- recommended level and evolved two levels either side; then the new recruit rosters.
+  for _, dl in ipairs({ { "blackfathom", { 20, 22, 24 } }, { "gnomeregan", { 22, 24, 25 } } }) do
+    local d, levels = dl[1], dl[2]
+    for _, starter in ipairs({ "murloc", "kobold", "peon" }) do
+      CONFIGS[#CONFIGS + 1] = { starter = starter, dungeon = d, level = levels[2], helper = HELPERS[d][starter] }
+      for _, level in ipairs(levels) do
+        CONFIGS[#CONFIGS + 1] = { starter = starter, dungeon = d, level = level, helper = HELPERS[d][starter], evolve = true }
+      end
+    end
+    for _, name in ipairs({ "worgen", "gelihast", "gelihastw", "gnomes" }) do
+      for _, level in ipairs({ levels[2], levels[3] }) do
+        CONFIGS[#CONFIGS + 1] = { starter = "peon", roster = ROSTERS[name], name = name, dungeon = d, level = level,
+          evolve = (name == "worgen") or nil }
+      end
+    end
+  end
+end
+
+-- The p-th percentile (0..1) of a list of numbers (nearest rank). nil when empty.
+local function percentile(list, p)
+  if #list == 0 then return nil end
+  local s = {}
+  for i, v in ipairs(list) do s[i] = v end
+  table.sort(s)
+  local k = math.max(1, math.min(#s, math.ceil(p * #s)))
+  return s[k]
+end
+local pooled = {} -- [dungeon] = turns of every win (medals mode)
+
+print(string.format("runs=%d samples=%d", RUNS, SAMPLES))
+print(pad("config", 31) .. pad("win%", 7) .. pad("turns", 7) .. pad("p25", 6) .. pad("p50", 6) .. pad("floor", 7)
+  .. pad("mini", 7) .. pad("boss", 7) .. pad("hpLeft", 8) .. pad("diedOn", 10))
+for _, cfg in ipairs(CONFIGS) do
+  local label = (cfg.name or cfg.starter) .. (cfg.evolve and "*" or "") .. (cfg.helper and "+helper" or "") .. " "
+    .. cfg.dungeon .. (cfg.heroic and " heroic" or "") .. " L" .. cfg.level
+  if labelMatches(label) then
+    local wins, turnSum, normalTurns, normalN, bossTurns, bossN, hpSum = 0, 0, 0, 0, 0, 0, 0
+    local miniTurns, miniN = 0, 0
+    local died = {}
+    local startHp
+    local causes = {} -- DIAG=1: "F<floor>/<cause>" counts of the defeats (Game's recap)
+    local winTurns = {}
+    local nFloors = #ns.Dungeons[cfg.dungeon].floors
+    local bossFloors = {}
+    -- "mini" = mid-dungeon bosses and elite floors (Revision 3: Westfall floor 4).
+    for f, spec in ipairs(ns.Dungeons[cfg.dungeon].floors) do if spec.boss or spec.elite then bossFloors[f] = true end end
+    for k = 1, RUNS do
+      local seed = 1000 + k * 7919
+      local db = setupDb(cfg.starter, cfg.level, cfg.dungeon, cfg.helper, cfg.roster, cfg.evolve, cfg.heroic)
+      assert(Game.startRun(db, cfg.dungeon, seed, cfg.heroic and { heroic = true } or nil))
+      if k == 1 then startHp = db.run.maxHp end
+      local bot = RNG.new(seed * 7 + 3)
+      local turns, floorStart, guard = 0, 0, 0
+      local lastHpFrac = 0
+      while db.run and guard < 300 do
+        guard = guard + 1
+        useActives(db)
+        if not db.run then break end
+        lastHpFrac = db.run.hp / db.run.maxHp
+        local events = Game.submitMove(db, choosePath(db, bot))
+        turns = turns + 1
+        for _, ev in ipairs(events) do
+          if ev.type == "floorClear" then
+            local t = turns - floorStart
+            floorStart = turns
+            if ev.floor == nFloors then bossTurns = bossTurns + t; bossN = bossN + 1
+            elseif bossFloors[ev.floor] then miniTurns = miniTurns + t; miniN = miniN + 1
+            else normalTurns = normalTurns + t; normalN = normalN + 1 end
+          end
+        end
+        if db.run then lastHpFrac = db.run.hp / db.run.maxHp end
+      end
+      local res = db.lastResult
+      if res and res.result == "victory" then
+        wins = wins + 1
+        turnSum = turnSum + turns
+        winTurns[#winTurns + 1] = turns
+        pooled[cfg.dungeon] = pooled[cfg.dungeon] or {}
+        table.insert(pooled[cfg.dungeon], turns)
+        hpSum = hpSum + res.hp / res.maxHp
+      else
+        local f = res and res.floor or 0
+        died[f] = (died[f] or 0) + 1
+        if os.getenv("DIAG") then
+          local ck = "F" .. f .. "/" .. tostring(res and res.recap and res.recap.cause or "?")
+          causes[ck] = (causes[ck] or 0) + 1
+        end
+      end
+    end
+    local diedTxt = {}
+    for f = 1, nFloors do if died[f] then diedTxt[#diedTxt + 1] = "F" .. f .. ":" .. died[f] end end
+    print(pad(label, 31) .. pad(string.format("%d", math.floor(wins / RUNS * 100 + 0.5)), 7)
+      .. pad(wins > 0 and f1(turnSum / wins) or "-", 7)
+      .. pad(wins > 0 and string.format("%d", percentile(winTurns, 0.25)) or "-", 6)
+      .. pad(wins > 0 and string.format("%d", percentile(winTurns, 0.5)) or "-", 6)
+      .. pad(normalN > 0 and f1(normalTurns / normalN) or "-", 7)
+      .. pad(miniN > 0 and f1(miniTurns / miniN) or "-", 7)
+      .. pad(bossN > 0 and f1(bossTurns / bossN) or "-", 7)
+      .. pad(wins > 0 and (string.format("%d", math.floor(hpSum / wins * 100 + 0.5)) .. "%") or "-", 8)
+      .. table.concat(diedTxt, " "))
+    if os.getenv("DIAG") then
+      local keys = {}
+      for k in pairs(causes) do keys[#keys + 1] = k end
+      table.sort(keys)
+      for i, k in ipairs(keys) do keys[i] = k .. ":" .. causes[k] end
+      print(string.format("    team HP %d; causes: %s", math.floor(startHp or 0), table.concat(keys, " ")))
+    end
+  end
+end
+
+if MEDALS then
+  print("")
+  print("Swift medal: pooled turns of every win above (p25 is the suggested N; Content/Dungeons.lua medals.swift.turns)")
+  for _, d in ipairs(ns.DungeonOrder) do
+    local list = pooled[d] or {}
+    local cur = ns.Dungeons[d].medals and ns.Dungeons[d].medals.swift
+    print(string.format("%-10s wins=%-4d p10=%-4s p25=%-4s p50=%-4s current N=%s", d, #list,
+      tostring(percentile(list, 0.1)), tostring(percentile(list, 0.25)), tostring(percentile(list, 0.5)),
+      cur and string.format("%d", cur.turns) or "-"))
+  end
+end

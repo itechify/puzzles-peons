@@ -1,0 +1,282 @@
+local ADDON, ns = ...
+-- ns.UI.Data: starters and the results screen's view of db.lastResult.
+local min = math.min
+local max = math.max
+local D = ns.UI.Data
+
+------------------------------------------------------------------------ starters
+
+-- { { key, name, blurb, leader, members = { creature keys } }, ... } in display order.
+function D.starters()
+  local S, out = ns.Starters, {}
+  if type(S) ~= "table" then return out end
+  local order = S.order
+  if type(order) ~= "table" then
+    order = {}
+    for key, v in pairs(S) do
+      if type(v) == "table" and v.members then order[#order + 1] = key end
+    end
+    table.sort(order)
+  end
+  for _, key in ipairs(order) do
+    local s = S[key]
+    if type(s) == "table" and type(s.members) == "table" then
+      out[#out + 1] = {
+        key = key, name = s.name or key, blurb = s.blurb or "",
+        leader = s.leader or s.members[1], members = s.members,
+      }
+    end
+  end
+  return out
+end
+
+------------------------------------------------------------------------ results
+
+-- db.lastResult, normalized for the results screen. This is the only code that knows the core's
+-- reward shape (Core/Game.lua finishRun):
+--   { result, runId, dungeon, floor, floors, turns, hp, maxHp, xp, gold, firstClear,
+--     levelUps = { {uid, key, from, level} }, recruits = { {uid, key, duplicate, skill, gold, cdFrom, cdTo} },
+--     items = { itemKey }, unlocked = dungeonKey | nil, lostDrops = { creatureKey } | nil, corrupt,
+--     recap = { bestCombo, totalDamage, bestHit, lowestHp, mvp = { slot, key, uid, damage },
+--               lastHit = { enemy = name, text, amount, floor, boss } },
+--     contract = { key, progress, need, gained, completed, recruit = <recruit entry> } | nil,
+--     camp = { xp, count, levelUps = { {uid, key, from, level} } }, medals = { {id, name, gold, dungeon} } }
+-- Returns nil when there is no result. The XP "before" state is rebuilt from the "after" state, because
+-- the core stores only the amount and the level-ups. Every recap field is optional: a result saved by an
+-- older build has no recap, and an abandoned or unresumable run may have an empty one.
+function D.result()
+  local db = ns.db
+  local r = db and db.lastResult
+  if type(r) ~= "table" then return nil end
+  local outcome = r.result
+  if outcome ~= "victory" and outcome ~= "defeat" and outcome ~= "abandoned" then outcome = "defeat" end
+  local floors = tonumber(r.floors) or 0
+  local floor = tonumber(r.floor) or 0
+  local out = {
+    outcome = outcome,
+    dungeon = r.dungeon,
+    dungeonName = D.dungeonName(r.dungeon),
+    floors = floors,
+    floor = max(1, min(floors > 0 and floors or 1, floor)),
+    floorsCleared = outcome == "victory" and floors or max(0, min(floors, floor - 1)),
+    turns = tonumber(r.turns) or 0,
+    hp = tonumber(r.hp), maxHp = tonumber(r.maxHp),
+    gold = tonumber(r.gold) or 0,
+    xp = tonumber(r.xp) or 0,
+    firstClear = r.firstClear and true or false,
+    corrupt = r.corrupt and true or false,
+    members = {}, recruits = {}, items = {}, lost = {},
+    unlocked = r.unlocked, unlockedName = r.unlocked and D.dungeonName(r.unlocked) or nil,
+  }
+  -- Revision 4: a Heroic run. heroic = { modifier = { key, name, text }, rewardMult, contractGain }; nil for
+  -- a normal run, and for a Heroic result this build's content no longer has a Heroic version for.
+  if r.heroic == true then
+    local h = D.heroic(r.dungeon)
+    if h then
+      out.heroic = { modifier = h.modifier, rewardMult = h.rewardMult, contractGain = h.contractGain, summary = h.summary }
+    end
+  end
+
+  -- Recap: why the run went the way it did.
+  local rc = type(r.recap) == "table" and r.recap or {}
+  local recap = {
+    bestCombo = tonumber(rc.bestCombo), totalDamage = tonumber(rc.totalDamage),
+    bestHit = tonumber(rc.bestHit), lowestHp = tonumber(rc.lowestHp),
+  }
+  local mvp = type(rc.mvp) == "table" and rc.mvp or nil
+  if mvp and (tonumber(mvp.damage) or 0) > 0 then
+    -- By uid first: the slot is a run slot, which says nothing once the run is gone.
+    local entry = D.entry(mvp.uid)
+    local key = entry and entry.key or mvp.key
+    if key and D.def(key) then
+      local damage = tonumber(mvp.damage)
+      recap.mvp = { key = key, name = D.name(key), damage = damage, level = entry and entry.level or nil,
+        share = (recap.totalDamage and recap.totalDamage > 0) and min(1, damage / recap.totalDamage) or nil }
+    end
+  end
+  -- The last enemy hit that landed. It is what finished the team only when the outcome is a defeat.
+  local hit = type(rc.lastHit) == "table" and rc.lastHit or nil
+  if hit and (hit.text or hit.enemy) then
+    recap.lastHit = {
+      enemy = hit.enemy and tostring(hit.enemy) or nil, text = hit.text and tostring(hit.text) or nil,
+      amount = tonumber(hit.amount) or 0, floor = tonumber(hit.floor), boss = hit.boss and true or false,
+      -- Optional (not in the core's recap yet): the action key and its hit count.
+      key = type(hit.key) == "string" and hit.key or nil, hits = tonumber(hit.hits),
+      -- Optional: the team's HP just before the hit (the core does not record it yet).
+      hpBefore = tonumber(hit.hpBefore),
+    }
+  end
+  -- Revision 3: why the team fell ("comboShield" | "absorb" | "bigHit" | "poison" | "attrition"; defeats
+  -- only) and the core's detail for it: { enemy, key, turns, combos, attr, text, amount, pct, ticks }.
+  if outcome == "defeat" and type(rc.cause) == "string" then
+    recap.cause = rc.cause
+    local ci = type(rc.causeInfo) == "table" and rc.causeInfo or {}
+    recap.causeInfo = {
+      enemy = type(ci.enemy) == "string" and ci.enemy or nil, key = type(ci.key) == "string" and ci.key or nil,
+      turns = tonumber(ci.turns), combos = tonumber(ci.combos),
+      attr = type(ci.attr) == "string" and ci.attr or nil, text = type(ci.text) == "string" and ci.text or nil,
+      amount = tonumber(ci.amount), pct = tonumber(ci.pct), ticks = tonumber(ci.ticks),
+    }
+  end
+  out.recap = recap
+
+  -- Revision 3: the supplies the run brought: { used = { {key, name, icon} }, returned = { ... } }.
+  out.supplies = { used = {}, returned = {} }
+  local sup = type(r.supplies) == "table" and r.supplies or {}
+  for _, which in ipairs({ "used", "returned" }) do
+    for _, key in ipairs(type(sup[which]) == "table" and sup[which] or {}) do
+      local s = D.supply(key)
+      if s then out.supplies[which][#out.supplies[which] + 1] = s end
+    end
+  end
+
+  local leveled = {}
+  for _, lu in ipairs(type(r.levelUps) == "table" and r.levelUps or {}) do
+    if type(lu) == "table" and lu.uid then leveled[lu.uid] = lu end
+  end
+
+  -- XP went to the run's team, which is still the active team (it cannot be edited during a run or
+  -- while a result is waiting).
+  local team = D.team()
+  for slot = 1, D.teamSize() do
+    local entry = D.entry(team[slot])
+    if entry then
+      local level = entry.level or 1
+      local cap = D.maxLevel(entry.key)
+      local lu = leveled[entry.uid]
+      local fromLevel = lu and tonumber(lu.from) or level
+      if fromLevel > level then fromLevel = level end
+      -- XP held before the run = XP held now + XP of the levels gained - XP earned.
+      local spent = 0
+      for l = fromLevel, level - 1 do spent = spent + (D.xpToNext(l) or 0) end
+      local needBefore = D.xpToNext(fromLevel)
+      local xpBefore = (entry.xp or 0) + spent - out.xp
+      if xpBefore < 0 then xpBefore = 0 end
+      if needBefore and xpBefore > needBefore then xpBefore = needBefore end
+      local needAfter = level < cap and D.xpToNext(level) or nil
+      out.members[#out.members + 1] = {
+        uid = entry.uid, key = entry.key, name = D.name(entry.key),
+        fromLevel = fromLevel, level = level, atCap = level >= cap,
+        fromFrac = (fromLevel < cap and needBefore and needBefore > 0) and (xpBefore / needBefore) or 1,
+        frac = (needAfter and needAfter > 0) and ((entry.xp or 0) / needAfter) or 1,
+        gained = (fromLevel < cap) and out.xp or 0,
+        xp = entry.xp or 0, need = needAfter,   -- where it stands in its level now (need nil at the cap)
+      }
+    end
+  end
+
+  local function recruitItem(rec)
+    local entry = D.entry(rec.uid)
+    local Describe = ns.Describe
+    local item = {
+      key = rec.key, uid = rec.uid, name = D.name(rec.key),
+      duplicate = rec.duplicate and true or false,
+      skill = rec.skill or 0, gold = rec.gold, cdFrom = rec.cdFrom, cdTo = rec.cdTo,
+      level = entry and entry.level or 1,
+    }
+    -- The core's wording: "New recruit", "Skill Lv 2: cd 5->3", "Max skill: +100 gold".
+    item.text = Describe and Describe.recruit and Describe.recruit(item) or
+      (item.duplicate and "Duplicate" or "New recruit")
+    return item
+  end
+
+  -- Revision 2, all optional (a result saved by an older build has none of it).
+  -- Medals earned by this run: { id, name, gold, icon, desc }.
+  out.medals = {}
+  for _, m in ipairs(type(r.medals) == "table" and r.medals or {}) do
+    if type(m) == "table" and m.id then
+      local Describe = ns.Describe
+      out.medals[#out.medals + 1] = {
+        id = m.id, name = m.name or tostring(m.id), gold = tonumber(m.gold) or 0, icon = D.medalIcon(m.id),
+        desc = Describe and Describe.medalDesc and Describe.medalDesc(m.dungeon or r.dungeon, m.id) or "",
+      }
+    end
+  end
+
+  -- Revision 3: the dungeon's medals still to earn, with what each needs and what this run did:
+  -- { id, name, desc, need, got, icon, text }. After a win, the ones the run missed. After a defeat,
+  -- every one but Cleared (which only says "win"), worded as goals for the next try. An abandoned run
+  -- lists none.
+  out.medalsMissed = {}
+  if outcome == "victory" or outcome == "defeat" then
+    local won = outcome == "victory"
+    for _, m in ipairs(type(r.medalsMissed) == "table" and r.medalsMissed or {}) do
+      local listed = type(m) == "table" and type(m.id) == "string"
+      if listed and won then listed = not m.met end
+      if listed and not won then listed = m.id ~= "cleared" end
+      -- The Heroic medal is a goal of Heroic runs only.
+      if listed and m.id == "heroic" then listed = out.heroic ~= nil end
+      if listed then
+        local Describe = ns.Describe
+        local item = {
+          id = m.id, name = type(m.name) == "string" and m.name or m.id,
+          desc = type(m.desc) == "string" and m.desc or
+            (Describe and Describe.medalDesc and Describe.medalDesc(r.dungeon, m.id) or ""),
+          need = m.need, got = m.got, icon = D.medalIcon(m.id), earned = false,
+        }
+        local def = D.dungeon(r.dungeon)
+        local spec = def and type(def.medals) == "table" and def.medals[m.id] or nil
+        if m.id == "heroic" then spec = def and type(def.heroic) == "table" and def.heroic.medal or nil end
+        item.gold = type(spec) == "table" and tonumber(spec.gold) or 0
+        item.text = D.medalMissedText(item, won)
+        out.medalsMissed[#out.medalsMissed + 1] = item
+      end
+    end
+  end
+
+  -- Camp XP for the creatures that stayed behind: { xp, count, levelUps = { {key, name, from, level} } }.
+  local camp = type(r.camp) == "table" and r.camp or nil
+  if camp and (tonumber(camp.xp) or 0) > 0 and (tonumber(camp.count) or 0) > 0 then
+    out.camp = { xp = tonumber(camp.xp), count = tonumber(camp.count), levelUps = {} }
+    for _, lu in ipairs(type(camp.levelUps) == "table" and camp.levelUps or {}) do
+      if type(lu) == "table" and lu.key and D.def(lu.key) then
+        out.camp.levelUps[#out.camp.levelUps + 1] = { key = lu.key, name = D.name(lu.key),
+          from = tonumber(lu.from) or 1, level = tonumber(lu.level) or 1 }
+      end
+    end
+  end
+
+  -- The contract this run advanced: { key, name, need, from, progress, gained, completed, recruit }.
+  -- The core reports where the progress stands and how much this run added (the victory and one per new
+  -- medal); a result without `gained` gets the same sum worked out here.
+  local contract = type(r.contract) == "table" and r.contract or nil
+  local contractRecruit = nil
+  if contract and contract.key and D.def(contract.key) then
+    -- math.floor by name: `floor` is this function's local for the run's floor number.
+    local need = max(1, math.floor(tonumber(contract.need) or 1))
+    local progress = max(0, min(need, math.floor(tonumber(contract.progress) or 0)))
+    local completed = contract.completed and true or false
+    if completed then progress = need end
+    -- What the victory itself is worth: 1, or the Heroic contractGain.
+    local victoryGain = out.heroic and out.heroic.contractGain or 1
+    local gained = tonumber(contract.gained) or (victoryGain + #out.medals)
+    local from = max(0, min(progress, progress - gained))
+    out.contract = { key = contract.key, name = D.name(contract.key), need = need, from = from,
+      progress = progress, gained = progress - from, completed = completed, victoryGain = victoryGain }
+    if completed and type(contract.recruit) == "table" then
+      contractRecruit = contract.recruit
+      local item = recruitItem({ key = contractRecruit.key or contract.key, uid = contractRecruit.uid,
+        duplicate = contractRecruit.duplicate, skill = contractRecruit.skill, gold = contractRecruit.gold,
+        cdFrom = contractRecruit.cdFrom, cdTo = contractRecruit.cdTo })
+      item.contract = true
+      out.contract.recruit = item
+      -- First in the row, so the six-tile limit can never cut it.
+      out.recruits[#out.recruits + 1] = item
+    end
+  end
+
+  for _, rec in ipairs(type(r.recruits) == "table" and r.recruits or {}) do
+    -- The core keeps the contract's recruit out of `recruits`; should a core ever list it there too
+    -- (the same table, or an entry it marks), it is still shown once.
+    if type(rec) == "table" and rec.key and rec ~= contractRecruit and not (contractRecruit and rec.contract) then
+      out.recruits[#out.recruits + 1] = recruitItem(rec)
+    end
+  end
+  for _, key in ipairs(type(r.items) == "table" and r.items or {}) do
+    out.items[#out.items + 1] = { key = key, name = D.itemName(key), icon = D.itemIcon(key), use = D.itemUse(key) }
+  end
+  for _, key in ipairs(type(r.lostDrops) == "table" and r.lostDrops or {}) do
+    out.lost[#out.lost + 1] = { key = key, name = D.name(key) }
+  end
+  return out
+end

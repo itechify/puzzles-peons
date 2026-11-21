@@ -1,0 +1,906 @@
+local ADDON, ns = ...
+-- Team: the saved-team tabs (five places: a click switches teams, "+ New" saves a copy of the current one in
+-- a free place, "Clear N" frees the current one), the five team slots (slot 1 is the leader, slot 5 the helper),
+-- the team's leader and helper skills,
+-- a detail panel for the selected creature with its actions (set as leader, add, remove, train, evolve),
+-- and the scrollable collection grid.
+--
+-- Placing: click a team slot (it is then "armed"), then click a creature in the collection. It goes into
+-- that slot; a creature that was already on the team swaps places with the slot's occupant.
+-- Every change goes through ns.Game; this screen only re-reads state afterwards.
+
+local Theme = ns.Theme
+local W = ns.Widgets
+local UI = ns.UI
+local Util = ns.Util
+
+ns.Screens = ns.Screens or {}
+
+local G = Theme.GRID
+local LINE = Theme.LINE
+local INNER = 400 - G * 2            -- 384
+local TABS_Y, TAB_W, TAB_H, TAB_GAP = -24, 38, 18, 3   -- the saved-team tabs, between the header and the slots
+local SLOT, SLOT_GAP = 48, 22
+local SLOTS_Y = TABS_Y - TAB_H - 5   -- a selected slot's outline reaches 3 px above it
+local SKILLS_Y = SLOTS_Y - SLOT - 15 -- leader and helper skill lines: five lines between them
+local SKILL_LINES = 5
+local DETAIL_Y, DETAIL_H = SKILLS_Y - 67, 262
+local CALLOUT_H = 32
+local MESSAGE_Y = DETAIL_Y - DETAIL_H - 2
+local TITLE_Y = MESSAGE_Y - 16
+local GRID_Y = TITLE_Y - 18
+local CELL, CELL_GAP_X, CELL_GAP_Y = 44, 9, 3   -- three rows end 7 px above the nav strip (a selected card's outline is 3)
+local GRID_COLS, GRID_ROWS = 7, 3
+local GRID_H = CELL * GRID_ROWS + CELL_GAP_Y * (GRID_ROWS - 1)
+
+local fmtInt = Util.fmtInt
+local function fmt(n) return Util.fmtThousands(n or 0) end
+
+-- "the Leader slot", "the Helper slot", "slot 3".
+local function slotName(slot)
+  if slot == 1 then return "the Leader slot" end
+  if slot == UI.Data.helperSlot() then return "the Helper slot" end
+  return "slot " .. fmtInt(slot)
+end
+
+---------------------------------------------------------------------------------------------------
+-- Detail panel
+---------------------------------------------------------------------------------------------------
+
+local function createDetail(f)
+  local d = W.Panel(f, "leather")
+  d:SetSize(INNER, DETAIL_H)
+
+  local PADX = G + 2
+  local FULL = INNER - PADX * 2      -- 364
+
+  d.portrait = W.Portrait(d, 80, 96)
+  d.portrait:SetPoint("TOPLEFT", PADX, -G - 2)
+
+  local X = 100
+  local TW = INNER - X - PADX
+
+  d.name = W.Text(d, "header", nil, "text")
+  d.name:SetPoint("TOPLEFT", X, -G - 2)
+  d.name:SetJustifyH("LEFT")
+
+  d.stars = {}
+  for i = 1, 3 do
+    local star = d:CreateTexture(nil, "OVERLAY")
+    star:SetTexture(Theme.Tex("star"))
+    star:SetBlendMode("ADD")
+    star:SetSize(16, 16)
+    star:SetPoint("LEFT", d.name, "RIGHT", 2 + (i - 1) * 12, 0)
+    Theme.SetColor(star, "goldBright")
+    d.stars[i] = star
+  end
+
+  d.kind = W.Text(d, "small", nil, "text")
+  d.kind:SetPoint("TOPLEFT", X, -30)
+  d.kind:SetJustifyH("LEFT")
+
+  d.level = W.Text(d, "normalSmall", nil, "gold")
+  d.level:SetPoint("TOPLEFT", X, -48)
+  d.level:SetJustifyH("LEFT")
+
+  d.xp = W.ProgressBar(d, 172, 14, "xp")
+  d.xp:SetPoint("TOPRIGHT", -PADX, -46)
+  W.Tooltip.Attach(d.xp, "Experience", "Every team member earns XP at the end of a run. Training buys a level with gold.")
+
+  d.stats = W.Text(d, "highlight", nil, "text")
+  d.stats:SetPoint("TOPLEFT", X, -65)
+  d.stats:SetJustifyH("LEFT")
+
+  d.flavor = W.TextBlock(d, "small", TW, LINE * 2, "dim")
+  d.flavor:SetPoint("TOPLEFT", X, -82)
+
+  -- Active skill, with the skill level on the right of its title line.
+  d.activeName = W.Text(d, "normalSmall", nil, "gold")
+  d.activeName:SetPoint("TOPLEFT", PADX, -112)
+  d.activeName:SetJustifyH("LEFT")
+  d.skillHit = CreateFrame("Frame", nil, d)
+  d.skillHit:SetSize(176, LINE)
+  d.skillHit:SetPoint("TOPRIGHT", -PADX, -112)
+  d.skill = W.Text(d.skillHit, "small", nil, "skill")
+  d.skill:SetPoint("RIGHT", 0, 0)
+  d.skill:SetJustifyH("RIGHT")
+  d.activeText = W.TextBlock(d, "small", FULL, LINE * 2, "text")
+  d.activeText:SetPoint("TOPLEFT", PADX, -126)
+
+  -- Leader skill, with whether it is in effect on the right of its title line.
+  d.leaderName = W.Text(d, "normalSmall", nil, "gold")
+  d.leaderName:SetPoint("TOPLEFT", PADX, -156)
+  d.leaderName:SetJustifyH("LEFT")
+  d.leaderNote = W.Text(d, "small", nil, "dim")
+  d.leaderNote:SetPoint("TOPRIGHT", -PADX, -156)
+  d.leaderNote:SetJustifyH("RIGHT")
+  d.leaderText = W.TextBlock(d, "small", FULL, LINE * 2, "text")
+  d.leaderText:SetPoint("TOPLEFT", PADX, -170)
+
+  -- What Train and Evolve cost and give, in words (the buttons below repeat the cost).
+  d.trainLine = W.Text(d, "small", nil, "text")
+  d.trainLine:SetPoint("TOPLEFT", PADX, -200)
+  d.trainLine:SetJustifyH("LEFT")
+  d.trainLine:SetWidth(FULL)
+  if d.trainLine.SetWordWrap then d.trainLine:SetWordWrap(false) end
+  d.evolveLine = W.Text(d, "small", nil, "text")
+  d.evolveLine:SetPoint("TOPLEFT", PADX, -214)
+  d.evolveLine:SetJustifyH("LEFT")
+  d.evolveLine:SetWidth(FULL)
+  if d.evolveLine.SetWordWrap then d.evolveLine:SetWordWrap(false) end
+
+  d.empty = W.TextBlock(d, "highlight", INNER - G * 6, 60, "dim")
+  d.empty:SetPoint("CENTER", 0, 10)
+  d.empty:SetJustifyH("CENTER")
+  d.empty:SetText("Pick a creature from your team or your collection to see what it can do.")
+
+  -- Action row.
+  local bw, gap = 88, 5
+  local function action(index, opts)
+    opts.width, opts.height, opts.font = bw, 26, "small"
+    -- A click on a disabled action says why in the message line, not only in the tooltip.
+    opts.onBlocked = function(_, reason)
+      if reason then f.message:Say(reason) end
+    end
+    local b = W.Button(d, opts)
+    b:SetPoint("BOTTOMLEFT", PADX - 1 + (index - 1) * (bw + gap), G)
+    return b
+  end
+  d.setLeader = action(1, { text = "Set as leader", onClick = function() f:SetLeader() end })
+  d.addRemove = action(2, { text = "Add to team", onClick = function() f:AddOrRemove() end })
+  d.train = action(3, { text = "Train", icon = Theme.Icon("gold"), onClick = function() f:Train() end })
+  d.evolve = action(4, { text = "Evolve", style = "primary", onClick = function() f:Evolve() end })
+
+  d.parts = { d.portrait, d.name, d.kind, d.level, d.xp, d.stats, d.flavor, d.activeName, d.skillHit, d.activeText,
+              d.leaderName, d.leaderNote, d.leaderText, d.trainLine, d.evolveLine,
+              d.setLeader, d.addRemove, d.train, d.evolve }
+
+  return d
+end
+
+local function evolveTooltip(evo)
+  local lines = { "Becomes " .. evo.toName .. ", with a stronger leader skill. Level and skill level carry over.", " ",
+                  { "Needs:", "gold" } }
+  for _, line in ipairs(evo.lines) do
+    lines[#lines + 1] = { (line[2] and "  Ready: " or "  Missing: ") .. line[1], line[2] and "good" or "bad" }
+  end
+  return lines
+end
+
+-- The skill blocks flow: a one-line active or leader skill gives its second line to the space above the
+-- action buttons instead of leaving a gap mid-panel. Two lines each still end 4 px above the buttons.
+local FLOW_TOP, FLOW_GAP = -110, 3
+local function flowDetail(d)
+  local PADX = G + 2
+  local y = FLOW_TOP
+  local function place(fs, h)
+    fs:ClearAllPoints()
+    fs:SetPoint("TOPLEFT", PADX, y)
+    if h then fs:SetHeight(h) end
+    y = y - (h or LINE)
+  end
+  d.activeName:ClearAllPoints()
+  d.activeName:SetPoint("TOPLEFT", PADX, y)
+  d.skillHit:ClearAllPoints()
+  d.skillHit:SetPoint("TOPRIGHT", -PADX, y)
+  y = y - 14
+  place(d.activeText, math.max(LINE, W.TextHeight(d.activeText, 2)))
+  y = y - FLOW_GAP
+  d.leaderName:ClearAllPoints()
+  d.leaderName:SetPoint("TOPLEFT", PADX, y)
+  d.leaderNote:ClearAllPoints()
+  d.leaderNote:SetPoint("TOPRIGHT", -PADX, y)
+  y = y - 14
+  place(d.leaderText, math.max(LINE, W.TextHeight(d.leaderText, 2)))
+  y = y - FLOW_GAP
+  place(d.trainLine)
+  y = y - 1
+  place(d.evolveLine)
+end
+
+local function updateDetail(f, animateXp)
+  local D = UI.Data
+  local d = f.detail
+  local entry = D.entry(f.selected)
+  local def = entry and D.def(entry.key)
+  local has = def ~= nil
+  for _, part in ipairs(d.parts) do part:SetShown(has) end
+  d.empty:SetShown(not has)
+  if not has then
+    for i = 1, 3 do d.stars[i]:Hide() end
+    return
+  end
+
+  local level = entry.level or 1
+  local maxLevel = D.maxLevel(entry.key)
+  local s = D.stats(entry.key, level)
+
+  d.portrait:SetCreature(entry.key)
+  d.name:SetText(def.name or entry.key)
+  Theme.SetColor(d.name, Theme.rarity[def.rarity or 1] or "text")
+  for i = 1, 3 do d.stars[i]:SetShown(i <= (def.rarity or 1)) end
+  d.kind:SetText(D.attrText(def) .. "   " .. D.familyText(def))
+  d.level:SetText("Level " .. fmtInt(level) .. " / " .. fmtInt(maxLevel))
+
+  local xp, need = D.xp(entry)
+  if need and need > 0 then
+    d.xp:SetValue(xp / need, animateXp)
+    d.xp:SetText(fmt(xp) .. " / " .. fmt(need) .. " XP")
+  else
+    d.xp:SetValue(1, animateXp)
+    d.xp:SetText("Max level")
+  end
+
+  d.stats:SetText(Theme.Paint("hp", "HP ") .. fmt(s.hp) .. "    " .. Theme.Paint("atk", "ATK ") .. fmt(s.atk) ..
+    "    " .. Theme.Paint("rcv", "RCV ") .. fmt(s.rcv))
+  d.flavor:SetText(def.flavor or "")
+
+  -- Active skill and skill level.
+  local active = D.active(def.active, entry.skill)
+  local skill = D.skill(entry)
+  if active then
+    d.activeName:SetText("Active: " .. active.name .. "    Cooldown " .. fmtInt(active.cd or 0))
+    d.activeText:SetText(active.text)
+  else
+    d.activeName:SetText("No active skill")
+    d.activeText:SetText("")
+  end
+  if active and skill then
+    local text
+    if skill.level <= 0 then
+      text = "Skill Lv 0 of " .. fmtInt(skill.cap)
+    else
+      text = skill.text .. (skill.maxed and " (max)" or (" (of " .. fmtInt(skill.cap) .. ")"))
+    end
+    d.skill:SetText(text)
+    Theme.SetColor(d.skill, skill.level > 0 and "skill" or "dim")
+    local tip = { "A duplicate of this creature raises its skill level: the active recharges one turn sooner." }
+    if skill.maxed then
+      tip[#tip + 1] = { "This one is at its highest skill level (Lv " .. fmtInt(skill.cap) ..
+        "). Further duplicates become gold.", "good" }
+    else
+      tip[#tip + 1] = { "Highest skill level for this creature: Lv " .. fmtInt(skill.cap) ..
+        ". After that, duplicates become gold.", "dim" }
+    end
+    W.Tooltip.Attach(d.skillHit, "Skill level", tip)
+  else
+    d.skill:SetText("")
+    W.Tooltip.Attach(d.skillHit, nil, nil)
+  end
+
+  -- Leader skill and whether it is in effect.
+  local slot = D.teamSlotOf(entry.uid)
+  local helperSlot = D.helperSlot()
+  local leader = D.leader(def.leader)
+  d.leaderName:SetText(leader and ("Leader skill: " .. leader.name) or "No leader skill")
+  d.leaderText:SetText(leader and leader.text or "")
+  if not leader then
+    d.leaderNote:SetText("")
+  elseif slot == 1 then
+    d.leaderNote:SetText("In effect (Leader)")
+    Theme.SetColor(d.leaderNote, "good")
+  elseif slot == helperSlot then
+    d.leaderNote:SetText("In effect (Helper)")
+    Theme.SetColor(d.leaderNote, "good")
+  else
+    d.leaderNote:SetText("Leader or Helper slot only")
+    Theme.SetColor(d.leaderNote, "dim")
+  end
+
+  -- Team actions.
+  local inRun = D.run() ~= nil
+  local runReason = D.reason("inRun")
+
+  d.setLeader:SetTip("Set as leader", {
+    "The leader's skill sets how the team plays, and the leader attacks first.",
+    { "The current leader swaps places with this creature, or leaves the team if there is no free slot.", "dim" } })
+  if inRun then
+    d.setLeader:SetOn(false, runReason)
+  elseif slot == 1 then
+    d.setLeader:SetOn(false, "Already your leader.")
+  else
+    d.setLeader:SetOn(true)
+  end
+
+  if slot then
+    d.addRemove:SetLabel("Remove")
+    d.addRemove:SetTip("Remove from team", "Takes this creature off the team. It stays in your collection.")
+    if inRun then
+      d.addRemove:SetOn(false, runReason)
+    elseif slot == 1 then
+      d.addRemove:SetOn(false, D.reason("leaderRequired"))
+    else
+      d.addRemove:SetOn(true)
+    end
+  else
+    d.addRemove:SetLabel("Add to team")
+    d.addRemove:SetTip("Add to team", {
+      "Puts this creature in the first empty team slot.",
+      { "To choose the slot yourself, click the slot first and then the creature.", "dim" } })
+    if inRun then
+      d.addRemove:SetOn(false, runReason)
+    elseif not f:FirstEmptySlot() then
+      -- The label says why it is off, like Train and Evolve do on their lines.
+      d.addRemove:SetLabel("Team full")
+      d.addRemove:SetOn(false, "The team is full. Click a team slot, then this creature, to swap it in.")
+    else
+      d.addRemove:SetOn(true)
+    end
+  end
+
+  -- Training: the cost and what it buys.
+  local train = D.train(entry.uid)
+  if train and train.cost then
+    local gain = train.gain or { hp = 0, atk = 0, rcv = 0 }
+    local gains = "HP +" .. fmt(gain.hp) .. "  ATK +" .. fmt(gain.atk) .. "  RCV +" .. fmt(gain.rcv)
+    local result = "Lv " .. fmtInt(train.level) .. " -> " .. fmtInt(train.toLevel) .. ":  " .. gains
+    d.train:SetLabel("Train " .. fmt(train.cost))
+    local tip = { "Gain one level right away for " .. fmt(train.cost) .. " gold.", result }
+    if train.catchUp then
+      -- The core's catch-up discount: a creature well below the collection's highest level trains cheaply.
+      tip[#tip + 1] = { "Catch-up price: this creature is well below your highest level (normally " ..
+        fmt(train.full) .. " gold).", "good" }
+    end
+    tip[#tip + 1] = { "XP already earned toward the next level is kept.", "dim" }
+    tip[#tip + 1] = { "You have " .. fmt(D.gold()) .. " gold.", "dim" }
+    d.train:SetTip("Train", tip)
+    d.train:SetOn(train.can, train.reason)
+    d.trainLine:SetText(Theme.Paint("gold", "Train: ") .. Theme.Paint(train.can and "text" or "bad", fmt(train.cost) .. " gold") ..
+      -- One line, no wrap: with the catch-up note the levels are left to the button's tooltip.
+      (train.catchUp and (Theme.Paint("good", " (catch-up price)") .. "  for  " .. gains) or ("  for  " .. result)))
+  else
+    d.train:SetLabel("Train")
+    d.train:SetTip("Train", "Gain one level right away for gold.")
+    d.train:SetOn(false, train and train.reason or D.reason("noCore"))
+    d.trainLine:SetText(Theme.Paint("gold", "Train: ") .. Theme.Paint("dim", "already at maximum level."))
+  end
+
+  -- Evolution: the core's requirement line.
+  local evo = D.evolve(entry.uid)
+  if evo then
+    d.evolve:SetTip("Evolve into " .. evo.toName, evolveTooltip(evo))
+    d.evolve:SetOn(evo.can, evo.reason)
+    d.evolve:SetStyle(evo.can and "primary" or "default")
+    local needs = (evo.needs or "") .. (evo.needsGold and (" + " .. evo.needsGold) or "")
+    -- The core's line starts "Needs: "; the label takes that word over so the line has one colon.
+    local rest, cut = needs:gsub("^Needs: ", "")
+    d.evolveLine:SetText(Theme.Paint("gold", cut > 0 and "Evolve needs: " or "Evolve: ") ..
+      Theme.Paint(evo.can and "good" or "text", rest) ..
+      (evo.can and Theme.Paint("good", "  (ready)") or ""))
+  else
+    local P = ns.Progression
+    d.evolve:SetTip("Evolve", "Starter leaders and Wolf Master Nandos evolve" ..
+      ((P and P.EVOLVE_LEVEL) and (" at level " .. fmtInt(P.EVOLVE_LEVEL)) or "") .. " with a boss trophy.")
+    d.evolve:SetOn(false, D.reason("noEvolution"))
+    d.evolve:SetStyle("default")
+    d.evolveLine:SetText("")
+  end
+  flowDetail(d)
+end
+
+---------------------------------------------------------------------------------------------------
+-- Screen
+---------------------------------------------------------------------------------------------------
+
+local function create(parent)
+  local f = CreateFrame("Frame", nil, parent)
+  f:SetAllPoints(parent)
+  f:Hide()
+
+  f.header = W.Header(f, "Team", INNER)
+  f.header:SetPoint("TOPLEFT", G, -G + 2)
+
+  f.gold = W.Gold(f, "highlight")
+  f.gold:SetPoint("TOPRIGHT", -G, -G + 4)
+  W.Tooltip.Attach(f.gold, "Gold", "Pays for Training and evolutions.")
+
+  f.totals = W.Text(f, "highlight", nil, "text")
+  f.totals:SetPoint("TOP", 0, -G + 1)
+
+  -- Saved teams: five tabs above the slots. The hint beside them goes once there is a second team, and
+  -- Clear comes then (with one team there is nothing to clear).
+  f.tabs = W.TeamTabs(f, {
+    tabW = TAB_W, tabH = TAB_H, gap = TAB_GAP, icons = true, empties = true,
+    onPick = function(team) f:PickTeam(team) end,
+  })
+  f.tabs:SetPoint("TOPLEFT", G, TABS_Y)
+  f.tabsHint = W.Text(f, "small", "+ New saves a copy of this team", "dim")
+  f.tabsHint:SetPoint("LEFT", f.tabs, "RIGHT", 8, 0)
+  f.clearTeam = W.Button(f, {
+    text = "Clear", width = 52, height = TAB_H + 2, font = "small", style = "quiet",
+    onClick = function() f:ClearTeam() end,
+    onBlocked = function(_, reason)
+      if reason then f.message:Say(reason) end
+    end,
+  })
+  f.clearTeam:SetPoint("TOPRIGHT", -G, TABS_Y + 1)
+
+  -- Team slots.
+  f.slots = {}
+  local total = SLOT * 5 + SLOT_GAP * 4
+  local x0 = math.floor((400 - total) / 2)
+  for slot = 1, 5 do
+    local card = W.CreatureCard(f, SLOT, {
+      label = true,
+      onClick = function() f:ClickSlot(slot) end,
+    })
+    card:SetPoint("TOPLEFT", x0 + (slot - 1) * (SLOT + SLOT_GAP), SLOTS_Y)
+    -- The caption may use most of the gap to the next slot ("Pick below", a long family name).
+    card.caption:SetWidth(SLOT + SLOT_GAP - 4)
+    f.slots[slot] = card
+  end
+
+  -- Leader and helper skills of the team as it stands.
+  f.leaderLine = W.TextBlock(f, "small", INNER, nil, "text")
+  f.leaderLine:SetPoint("TOPLEFT", G, SKILLS_Y)
+  f.helperLine = W.TextBlock(f, "small", INNER, nil, "text")
+  f.helperLine:SetPoint("TOPLEFT", f.leaderLine, "BOTTOMLEFT", 0, -1)
+
+  -- The one-time helper hint takes the helper line's place until it is dismissed (or slot 5 is filled here).
+  f.helperHint = W.Callout(f, {
+    width = INNER, height = CALLOUT_H, text = UI.Data.HELPER_HINT,
+    tooltip = "Got it", tooltipBody = "Hides this hint for good. To fill slot 5, click it and then a creature below.",
+    onDismiss = function()
+      UI.Data.helperHintDone()
+      f:Refresh()
+    end,
+  })
+  f.helperHint:SetPoint("TOPLEFT", f.leaderLine, "BOTTOMLEFT", 0, -3)
+  f.helperHint:Hide()
+
+  f.detail = createDetail(f)
+  f.detail:SetPoint("TOPLEFT", G, DETAIL_Y)
+
+  f.message = W.Message(f, INNER)
+  f.message:SetPoint("TOPLEFT", G, MESSAGE_Y)
+
+  -- The collection's how-to line shares the message line: a message covers it while it shows.
+  f.collectionHint = W.Text(f, "small", nil, "dim")
+  f.collectionHint:SetPoint("CENTER", f.message, "CENTER", 0, 0)
+  f.collectionHint:SetWidth(INNER)
+  f.message.onChange = function(saying) f.collectionHint:SetShown(not saying) end
+
+  f.collectionTitle = W.Text(f, "normal", "Collection", "gold")
+  f.collectionTitle:SetPoint("TOPLEFT", G, TITLE_Y)
+  -- Colour filters and the sort order (like a monster box's): settings, so the grid opens as it was left.
+  f.collectionBar = W.CollectionBar(f, function()
+    f:Refresh()
+    f.grid:ScrollTo(0)
+  end)
+  f.collectionBar:SetPoint("TOPRIGHT", -G, TITLE_Y + 2)
+
+  local gridW = CELL * GRID_COLS + CELL_GAP_X * (GRID_COLS - 1)
+  local gridX = math.floor((400 - gridW) / 2)
+  f.grid = W.ScrollList(f, {
+    width = 400 - gridX, height = GRID_H, rowHeight = CELL, gap = CELL_GAP_Y,
+    columns = GRID_COLS, colWidth = CELL, colGap = CELL_GAP_X,
+    create = function(gridParent)
+      return W.CreatureCard(gridParent, CELL, {
+        onClick = function(self)
+          if self.info then f:ClickCreature(self.info.uid) end
+        end,
+      })
+    end,
+    update = function(card, entry)
+      local D = UI.Data
+      card:SetCreature(entry)
+      card:SetSelected(entry.uid == f.selected)
+      local slot = D.teamSlotOf(entry.uid)
+      local helperSlot = D.helperSlot()
+      card:SetBadge(slot and (slot == 1 and "L" or (slot == helperSlot and "H" or fmtInt(slot))) or nil)
+      if f.armed then
+        card.extraTip = "Click to put it in " .. slotName(f.armed) .. "."
+      elseif slot == 1 then
+        card.extraTip = "Your leader."
+      elseif slot == helperSlot then
+        card.extraTip = "Your helper: its leader skill also applies."
+      elseif slot then
+        card.extraTip = "On your team, slot " .. fmtInt(slot) .. "."
+      else
+        card.extraTip = nil
+      end
+      if not f.armed then
+        local evo = D.evolve(entry.uid)
+        if evo and evo.can then
+          card.extraTip = (card.extraTip and (card.extraTip .. " ") or "") .. "Ready to evolve into " .. evo.toName .. "."
+        end
+      end
+    end,
+  })
+  f.grid:SetPoint("TOPLEFT", gridX, GRID_Y)
+
+  function f:FirstEmptySlot()
+    local team = UI.Data.team()
+    for slot = 1, UI.Data.teamSize() do
+      if team[slot] == nil then return slot end
+    end
+    return nil
+  end
+
+  function f:Select(uid)
+    self.selected = uid
+    self:Refresh()
+  end
+
+  -- After the active team changed (a switch, a new team, a cleared one): nothing stays armed, the panel
+  -- shows the new team's leader, and a slot 5 that is filled on the new team is no answer to the helper hint.
+  function f:TeamChanged()
+    local team, index = UI.Data.team()
+    self.armed = nil
+    self.helperWasEmpty = false
+    self.selected, self.teamIndex = team[1], index
+    self:Refresh()
+  end
+
+  -- A click on a team tab: a saved team becomes the team; a free place gets a copy of the current team.
+  function f:PickTeam(team)
+    local D = UI.Data
+    if team.active then return end
+    local ok, extra
+    if team.empty then
+      ok, extra = D.newTeam(team.index)
+      if ok then self.message:Say(team.name .. " starts as a copy of " .. extra .. ". Change it as you like.", "good") end
+    else
+      ok, extra = D.switchTeam(team.index)
+      if ok then self.message:Say(team.name .. " is your team now.", "good") end
+    end
+    if not ok then
+      -- Refused (a run in progress): the team and what the panel shows stay as they are.
+      self.message:Say(extra)
+      W.Sound("error")
+      self:Refresh()
+      return
+    end
+    W.Sound("tab")
+    self:TeamChanged()
+  end
+
+  function f:ClearTeam()
+    local D = UI.Data
+    local _, index = D.team()
+    local name = D.teamName(index)
+    W.Confirm({
+      title = "Clear " .. name .. "?",
+      text = "Its place becomes free for a new team. The creatures stay in your collection.",
+      acceptText = "Clear", cancelText = "Keep it", danger = true,
+      onAccept = function()
+        local ok, why = D.clearTeam(index)
+        if ok then
+          self.message:Say(name .. " cleared. " .. D.teamName(select(2, D.team())) .. " is your team now.", "good")
+        else
+          self.message:Say(why)
+          W.Sound("error")
+        end
+        self:TeamChanged()
+      end,
+    })
+  end
+
+  -- Runs a Game call that returns ok, reason and reports the outcome inline.
+  function f:Act(okText, name, ...)
+    local D = UI.Data
+    local ok, extra = D.game(name, ...)
+    if ok then
+      if okText then self.message:Say(okText, "good") end
+    else
+      self.message:Say(D.reason(extra))
+      W.Sound("error")
+    end
+    return ok
+  end
+
+  -- A click on a team slot arms it (the next collection click fills it) and shows its creature.
+  -- A second click on the armed slot disarms it.
+  function f:ClickSlot(slot)
+    local D = UI.Data
+    local team = D.team()
+    local entry = D.entry(team[slot])
+    if entry then self.selected = entry.uid end
+    if D.run() then
+      self.armed = nil
+      self.message:Say(D.reason("inRun"))
+    elseif self.armed == slot then
+      self.armed = nil
+      self.message:Clear()
+    else
+      self.armed = slot
+      self.message:Clear()
+    end
+    self:Refresh()
+  end
+
+  -- A click on a collection creature: into the armed slot when there is one, otherwise just a look.
+  function f:ClickCreature(uid)
+    local D = UI.Data
+    local slot = self.armed
+    self.selected = uid
+    if not slot or D.run() then
+      self.armed = nil
+      self:Refresh()
+      return
+    end
+    self.armed = nil
+    local entry = D.entry(uid)
+    local team, teamIdx = D.team()
+    local occupant = D.entry(team[slot])
+    local from = D.teamSlotOf(uid)
+    if not entry or from == slot then
+      self:Refresh()
+      return
+    end
+    local name = D.name(entry.key)
+    local text
+    if from and occupant then
+      text = name .. " and " .. D.name(occupant.key) .. " swapped places."
+    elseif from then
+      text = name .. " moved to " .. slotName(slot) .. "."
+    elseif occupant then
+      text = name .. " replaced " .. D.name(occupant.key) .. " in " .. slotName(slot) .. "."
+    else
+      text = name .. " joined in " .. slotName(slot) .. "."
+    end
+    self:Act(text, "setTeamSlot", teamIdx, slot, uid)
+    self:Refresh()
+  end
+
+  function f:SetLeader()
+    local D = UI.Data
+    local entry = D.entry(self.selected)
+    if not entry then return end
+    self.armed = nil
+    if D.run() then
+      self.message:Say(D.reason("inRun"))
+      return
+    end
+    local team, teamIdx = D.team()
+    local name = D.name(entry.key)
+    local oldLeader = D.entry(team[1])
+    if not D.teamSlotOf(entry.uid) then
+      -- Not on the team yet. With a free slot it joins first, so the swap below keeps the old leader on
+      -- the team; with a full team it takes the leader's place.
+      local empty = self:FirstEmptySlot()
+      if empty and empty ~= 1 then
+        if not self:Act(nil, "setTeamSlot", teamIdx, empty, entry.uid) then
+          self:Refresh()
+          return
+        end
+      end
+    end
+    local text = name .. " now leads the team."
+    if self:Act(nil, "setTeamSlot", teamIdx, 1, entry.uid) then
+      if oldLeader and not D.teamSlotOf(oldLeader.uid) then
+        text = text .. " " .. D.name(oldLeader.key) .. " left the team."
+      end
+      self.message:Say(text, "good")
+    end
+    self:Refresh()
+  end
+
+  function f:AddOrRemove()
+    local D = UI.Data
+    local entry = D.entry(self.selected)
+    if not entry then return end
+    self.armed = nil
+    if D.run() then
+      self.message:Say(D.reason("inRun"))
+      return
+    end
+    local _, teamIdx = D.team()
+    local slot = D.teamSlotOf(entry.uid)
+    if slot then
+      self:Act(D.name(entry.key) .. " left the team.", "setTeamSlot", teamIdx, slot, nil)
+    else
+      local empty = self:FirstEmptySlot()
+      if not empty then
+        self.message:Say("The team is full. Click a team slot, then this creature, to swap it in.")
+      else
+        self:Act(D.name(entry.key) .. " joined in " .. slotName(empty) .. ".", "setTeamSlot", teamIdx, empty, entry.uid)
+      end
+    end
+    self:Refresh()
+  end
+
+  function f:Train()
+    local D = UI.Data
+    local entry = D.entry(self.selected)
+    if not entry then return end
+    -- A slot click both selects and arms; acting on the creature is not placing one, so the slot disarms
+    -- (otherwise "Pick below" stays under a filled slot).
+    self.armed = nil
+    local name = D.name(entry.key)
+    if self:Act(nil, "train", entry.uid) then
+      W.Sound("levelup")
+      self.message:Say(name .. " reached level " .. fmtInt(entry.level or 1) .. ".", "good")
+    end
+    self:Refresh(true)
+  end
+
+  function f:Evolve()
+    local D = UI.Data
+    local entry = D.entry(self.selected)
+    local evo = entry and D.evolve(entry.uid)
+    if not evo then return end
+    self.armed = nil
+    if not evo.can then
+      self.message:Say(evo.reason or D.reason("noEvolution"))
+      self:Refresh()
+      return
+    end
+    local cost = {}
+    if evo.gold > 0 then cost[#cost + 1] = fmt(evo.gold) .. " gold" end
+    if evo.itemName then cost[#cost + 1] = "1 " .. evo.itemName end
+    local uid, fromName = entry.uid, D.name(entry.key)
+    self:Refresh()
+    W.Confirm({
+      title = "Evolve " .. fromName .. "?",
+      text = "It becomes " .. evo.toName .. ". This uses " .. table.concat(cost, " and ") .. " and can't be undone.",
+      acceptText = "Evolve", cancelText = "Not yet",
+      onAccept = function()
+        if self:Act(fromName .. " evolved into " .. evo.toName .. "!", "evolve", uid) then W.Sound("levelup") end
+        self:Refresh()
+      end,
+    })
+  end
+
+  function f:RefreshSlots()
+    local D = UI.Data
+    local team = D.team()
+    local helperSlot = D.helperSlot()
+    local helperTip = D.HELPER_TIP
+    local how = "Click this slot, then a creature in your collection, to put it here."
+    for slot = 1, 5 do
+      local card = self.slots[slot]
+      local entry = D.entry(team[slot])
+      local armed = self.armed == slot
+      card:SetCreature(entry)
+      -- The armed slot is outlined; with nothing armed the outline marks the creature being inspected.
+      if self.armed then
+        card:SetSelected(armed)
+      else
+        card:SetSelected(entry ~= nil and entry.uid == self.selected)
+      end
+      if armed then
+        card:SetCaption("Pick below", "goldBright")
+      elseif slot == 1 then
+        card:SetCaption("Leader", "gold")
+      elseif slot == helperSlot then
+        card:SetCaption(entry and "Helper" or "+ Helper", entry and "gold" or "dim")
+      else
+        card:SetCaption(nil)
+      end
+      if slot == 1 then
+        card.emptyTip, card.emptyTipBody = "Leader slot", { "The leader's skill sets how the team plays.", { how, "dim" } }
+        card.extraTip = "Leader. " .. how
+      elseif slot == helperSlot then
+        card.emptyTip, card.emptyTipBody = "Helper slot", { helperTip .. ", on top of the leader's.", { how, "dim" } }
+        card.extraTip = "Helper: " .. helperTip:sub(1, 1):lower() .. helperTip:sub(2) .. ". " .. how
+      else
+        card.emptyTip, card.emptyTipBody = "Team slot " .. fmtInt(slot), { "Empty.", { how, "dim" } }
+        card.extraTip = how
+      end
+    end
+  end
+
+  function f:Refresh(animateXp)
+    local D = UI.Data
+    if self.selected and not D.entry(self.selected) then self.selected = nil end
+    local inRun = D.run() ~= nil
+    if inRun then self.armed = nil end
+
+    self.gold:SetAmount(D.gold())
+    if UI.RefreshNav then UI.RefreshNav() end   -- training and evolving change what the Team badge says
+    local shown = self.tabs:Refresh()
+    local several = self.tabs.saved > 1
+    self.tabs:SetShown(shown > 0)
+    self.tabsHint:SetShown(shown > 0 and not several and not inRun)
+    self.clearTeam:SetShown(several)
+    if several then
+      local name = D.teamName(select(2, D.team()))
+      -- The label names the team it clears (with five tabs beside it, "Clear" alone was ambiguous).
+      self.clearTeam:SetLabel("Clear " .. fmtInt(select(2, D.team())))
+      self.clearTeam:SetTip("Clear " .. name, {
+        "Frees this team's place for a new one. The creatures stay in your collection.",
+        { "Another saved team becomes your team.", "dim" } })
+      self.clearTeam:SetOn(not inRun, D.reason("inRun"))
+    end
+    self:RefreshSlots()
+
+    -- The helper hint: filling slot 5 while it shows is as good as "Got it".
+    local helperFilled = D.team()[D.helperSlot()] ~= nil
+    if D.helperHintDue() and self.helperWasEmpty and helperFilled then D.helperHintDone() end
+    self.helperWasEmpty = not helperFilled
+    local hintDue = D.helperHintDue()
+    self.helperHint:SetShown(hintDue)
+    self.helperLine:SetShown(not hintDue)
+
+    local preview = D.teamPreview()
+    if preview then
+      local text = "HP " .. fmt(preview.hp) .. "    RCV " .. fmt(preview.rcv)
+      if preview.moveTime and ns.Describe and ns.Describe.seconds then
+        text = text .. "    Move " .. ns.Describe.seconds(preview.moveTime)
+      end
+      self.totals:SetText(text)
+    else
+      self.totals:SetText("")
+    end
+    -- Each skill line ends with the members its multipliers reach ("Affects: Tidehunter, Forager."), and a
+    -- skill that reaches one member or none with what it is for ("Works best with: Gnolls, Beasts.").
+    -- Five lines between them: the leader's skill takes up to three, the helper's what is left. While the
+    -- helper hint shows in the helper line's place, the leader's skill has two.
+    D.skillLines(self.leaderLine, self.helperLine, preview, SKILL_LINES, hintDue and 2 or 3)
+    if not preview then self.leaderLine:SetHeight(LINE) end
+
+    local filter = D.setting("collectionFilter")
+    local collection = D.collection(D.setting("collectionSort"), filter)
+    local owned = D.collectionCount()
+    if filter ~= "all" and #collection ~= owned then
+      self.collectionTitle:SetText("Collection (" .. fmtInt(#collection) .. " of " .. fmtInt(owned) .. ")")
+    else
+      self.collectionTitle:SetText("Collection (" .. fmtInt(owned) .. ")")
+    end
+    self.collectionBar:Refresh()
+    if inRun then
+      self.collectionHint:SetText("Run in progress: the team is locked")
+      Theme.SetColor(self.collectionHint, "bad")
+    elseif self.armed then
+      self.collectionHint:SetText("Pick a creature for " .. slotName(self.armed))
+      Theme.SetColor(self.collectionHint, "goldBright")
+    else
+      self.collectionHint:SetText("Click a slot, then a creature, to place it")
+      Theme.SetColor(self.collectionHint, "dim")
+    end
+    if #collection == 0 and owned > 0 then
+      local info = ns.Orbs and ns.Orbs.info and ns.Orbs.info[filter]
+      self.collectionHint:SetText("No " .. (info and info.name or "such") .. " creatures yet. Click the lit orb to show all creatures.")
+      Theme.SetColor(self.collectionHint, "dim")
+    end
+    self.collectionHint:SetShown(not self.message:IsSaying())
+    self.grid:SetItems(collection)
+
+    updateDetail(self, animateXp)
+  end
+
+  return f
+end
+
+-- uid (optional): the creature to open on (Home's "Next:" line sends the one that can evolve).
+local function show(f, uid)
+  local D = UI.Data
+  f.message:Clear()
+  f.armed = nil
+  f.helperWasEmpty = false   -- set by Refresh: only a slot 5 filled on this visit dismisses the helper hint
+  -- Another team than on the last visit (switched on Home): the panel starts on its leader again.
+  local team, index = D.team()
+  if f.teamIndex ~= index then f.selected = nil end
+  f.teamIndex = index
+  if uid and D.entry(uid) then
+    f.selected = uid
+    -- Opened on a creature (Home's "Next:" line): a colour filter that hides it is lifted.
+    local filter = D.setting("collectionFilter")
+    local def = D.def(D.entry(uid).key)
+    if filter ~= "all" and not (def and (def.attr == filter or def.sub == filter)) then
+      D.setSetting("collectionFilter", "all")
+    end
+  end
+  -- Start on the leader, so the panel is never empty for a player who has a team.
+  if not (f.selected and D.entry(f.selected)) then f.selected = team[1] end
+  f:Refresh()
+  -- Bring the chosen creature's card into view in the collection, and say why it was chosen.
+  if uid and f.selected == uid then
+    for i, entry in ipairs(f.grid.items) do
+      if entry.uid == uid then f.grid:ScrollTo(math.floor((i - 1) / GRID_COLS) - 1) end
+    end
+    local evo = D.evolve(uid)
+    if evo and evo.can then
+      f.message:Say(D.name(D.entry(uid).key) .. " is ready: press Evolve to make it " .. evo.toName .. ".", "goldBright")
+    end
+  end
+end
+
+local function hide(f)
+  f.armed = nil
+  f.message:Clear()
+  W.StopAnimations(f.detail.xp)
+end
+
+ns.Screens.team = { create = create, show = show, hide = hide }

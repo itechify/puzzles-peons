@@ -1,0 +1,445 @@
+local ADDON, ns = ...
+-- ns.UI.Data: dungeons and runs, contracts and medals, Heroic dungeons.
+local Theme = ns.Theme
+local floor = math.floor
+local max = math.max
+local min = math.min
+local D = ns.UI.Data
+local fmtInt = ns.Util.fmtInt
+
+------------------------------------------------------------------------ dungeons and runs
+
+-- Dungeon defs in play order.
+function D.dungeons()
+  local all, out = ns.Dungeons, {}
+  if type(all) ~= "table" then return out end
+  if type(ns.DungeonOrder) == "table" then
+    for _, key in ipairs(ns.DungeonOrder) do
+      if all[key] then out[#out + 1] = all[key] end
+    end
+    if #out > 0 then return out end
+  end
+  for key, def in pairs(all) do
+    if type(def) == "table" then out[#out + 1] = def end
+  end
+  table.sort(out, function(a, b)
+    if (a.order or 0) ~= (b.order or 0) then return (a.order or 0) < (b.order or 0) end
+    return tostring(a.name) < tostring(b.name)
+  end)
+  return out
+end
+
+-- The key of a dungeon def (content sets def.key; this also covers a def without one).
+function D.dungeonKey(def)
+  if def.key then return def.key end
+  for key, other in pairs(ns.Dungeons or {}) do
+    if other == def then return key end
+  end
+  return nil
+end
+
+function D.dungeon(key)
+  return key and ns.Dungeons and ns.Dungeons[key] or nil
+end
+
+function D.dungeonName(key)
+  local def = D.dungeon(key)
+  return def and def.name or tostring(key or "?")
+end
+
+-- What matters in a dungeon, in one sentence: the rule that beats the team, not the level number. A
+-- dungeon's own `advice` field wins when the content has one.
+local DUNGEON_ADVICE = {
+  elwynn = "Match 3 or more orbs, chain combos, and keep Heal orbs coming.",
+  westfall = "The Watchman's Smoke Bomb needs 3 combos per move. The Foe Reaper absorbs Fire, so match other colours.",
+  deadmines = "Bosses need 3-4 combos per move (Rhahk'Zor 3, VanCleef 4). Chain several small matches.",
+  shadowfang = "Curse of the Worgen turns Heal orbs to Shadow, so heal before it lands. Arugal ports out of reach right before his biggest hit.",
+  blackfathom = "Orbs under water can't match. Aku'mai floods the bottom row, then two rows below half HP, so build your lines higher up.",
+  gnomeregan = "Bombs go off when their count runs out and hit the whole team. Match three in a line to defuse them.",
+}
+
+-- What to bring, for a dungeon that punishes a team that comes unprepared (Revision 6). No Shadowfang
+-- enemy makes Blight, so the Purification Draught is not named: only full heals and the curse's answer.
+local DUNGEON_PREP = {
+  shadowfang = "The curse and the veil cut your healing: pack a Minor Healing Potion, or bring Shadowfang Darksoul.",
+  blackfathom = "Water blocks the bottom of the board: bring a Blackfathom Sea Witch to drain it.",
+  gnomeregan = "Bombs leave Blight behind: pack a Purification Draught, or bring a Mechano-Tank to defuse them.",
+}
+
+function D.dungeonPrep(key)
+  local def = D.dungeon(key)
+  if def and type(def.prep) == "string" and def.prep ~= "" then return def.prep end
+  return DUNGEON_PREP[key]
+end
+
+function D.dungeonAdvice(key)
+  local def = D.dungeon(key)
+  if def and type(def.advice) == "string" and def.advice ~= "" then return def.advice end
+  return DUNGEON_ADVICE[key]
+end
+
+local DUNGEON_ICON = { elwynn = "gnoll", westfall = "golem", deadmines = "defias", shadowfang = "worgen",
+  blackfathom = "hydra", gnomeregan = "mechanical" }
+
+-- A dungeon tuned against evolved leaders (Shadowfang and later): its card says "Best with an evolved leader".
+function D.dungeonHard(key)
+  local def = D.dungeon(key)
+  return def ~= nil and def.hard == true
+end
+
+function D.dungeonIcon(def)
+  if def and def.art and def.art.icon then return def.art.icon end
+  return Theme.Icon(def and DUNGEON_ICON[D.dungeonKey(def) or ""] or "chest")
+end
+
+-- { unlocked, clears, best (fewest turns of a clear, or nil), unlockedBy (name of the dungeon to clear) }
+function D.dungeonState(key)
+  local p = D.profile()
+  local prog = p and p.dungeons and p.dungeons[key] or nil
+  local state = {
+    unlocked = prog ~= nil and prog.unlocked == true,
+    clears = prog and prog.clears or 0,
+    best = prog and prog.best or nil,
+  }
+  if not state.unlocked and type(ns.Dungeons) == "table" then
+    for otherKey, other in pairs(ns.Dungeons) do
+      if type(other) == "table" and other.unlock == key then state.unlockedBy = other.name or otherKey end
+    end
+  end
+  return state
+end
+
+-- The recruits a dungeon can give, best chance first (pity and the boss's first-clear guarantee included):
+-- { { key, name, chance, base, pity, boss, firstClear, owned, skill, maxed, ... } }, and the core's one-line
+-- summary ("Likely drops: Hogger 100%, Timber Wolf 20%").
+-- heroic (optional): a D.heroic entry. The list is then the Heroic run's: the boss recruits at the Heroic
+-- bossDrop chance (plus pity) and never as a first clear, as Run.makeEnemy sets it for a Heroic run.
+function D.drops(key, heroic)
+  local Game, db, Describe = ns.Game, ns.db, ns.Describe
+  if not (Game and Game.likelyDrops and db and db.profile) then return {}, "" end
+  local ok, list = pcall(Game.likelyDrops, db, key)
+  if not ok or type(list) ~= "table" then return {}, "" end
+  if heroic and heroic.bossDrop then
+    local step = ns.Combat and tonumber(ns.Combat.PITY_STEP) or 0.05
+    local copy = {}
+    for i, drop in ipairs(list) do
+      local d = drop
+      if type(drop) == "table" and drop.boss then
+        d = {}
+        for k, v in pairs(drop) do d[k] = v end
+        d.base = heroic.bossDrop
+        d.chance = min(1, heroic.bossDrop + step * (tonumber(drop.pity) or 0))
+        d.firstClear = false
+      end
+      copy[i] = d
+    end
+    list = copy
+    table.sort(list, function(a, b)
+      if (a.chance or 0) ~= (b.chance or 0) then return (a.chance or 0) > (b.chance or 0) end
+      return tostring(a.name) < tostring(b.name)
+    end)
+  end
+  local line = Describe and Describe.dropsLine and Describe.dropsLine(list) or ""
+  return list, line
+end
+
+-- "25%" for a 0..1 chance.
+function D.percent(x)
+  return fmtInt(floor((x or 0) * 100 + 0.5)) .. "%"
+end
+
+-- "5%": what one missed recruit roll adds to that creature's drop chance (the core's pity step).
+function D.pityStep()
+  local Combat = ns.Combat
+  return D.percent(Combat and Combat.PITY_STEP or 0.05)
+end
+
+-- { key, dungeonName, floor, floors, heroic, title } for the run in progress, or nil. title = the name
+-- with its difficulty: "The Deadmines" or "The Deadmines, Heroic".
+function D.run()
+  local db = ns.db
+  local run = db and db.run
+  if type(run) ~= "table" then return nil end
+  local name = D.dungeonName(run.dungeon)
+  local heroic = run.heroic == true
+  return { key = run.dungeon, dungeonName = name, floor = run.floor or 1, floors = run.floors or 1,
+    heroic = heroic, title = heroic and (name .. ", Heroic") or name }
+end
+
+-- One line about what is waiting, for the AddonCompartment tooltip. nil when there is nothing to say.
+function D.statusLine()
+  local db = ns.db
+  if not db then return nil end
+  if db.lastResult then return "Rewards are waiting for you." end
+  local run = D.run()
+  if run then
+    return "Run in progress: " .. run.title .. ", floor " .. fmtInt(run.floor) .. " of " .. fmtInt(run.floors) .. "."
+  end
+  local p = db.profile
+  if p and not p.starter then return "Pick your starter squad to begin." end
+  return nil
+end
+
+------------------------------------------------------------------------ contracts and medals (Revision 2)
+-- Every function here tolerates a core without Revision 2: the screens then hide the feature.
+
+local CONTRACT_REASONS = {
+  locked = "Contracts are still locked.",
+  unknown = "That creature does not exist.",
+  notContractable = "That creature can't be a contract target.",
+}
+
+-- "2 / 3 victories"
+function D.victories(progress, need)
+  return fmtInt(progress or 0) .. " / " .. fmtInt(need or 0) .. ((need or 0) == 1 and " victory" or " victories")
+end
+
+-- Victories a contract needs: for a normal creature, and for a 3-star one.
+function D.contractNeeds()
+  local P = ns.Progression
+  return P and P.CONTRACT_NEED or 3, P and P.CONTRACT_NEED_BOSS or 5
+end
+
+-- true / false, or nil when this core has no contracts at all.
+function D.contractsUnlocked()
+  local Game, db = ns.Game, ns.db
+  if not (Game and Game.contractsUnlocked and Game.contractOptions and Game.setContract and db and db.profile) then
+    return nil
+  end
+  local ok, unlocked = pcall(Game.contractsUnlocked, db)
+  if not ok then return nil end
+  return unlocked and true or false
+end
+
+-- The dungeon whose first clear unlocks contracts (the core's rule: Westfall).
+function D.contractUnlockName()
+  return D.dungeonName("westfall")
+end
+
+-- The contract in progress: { key, name, progress, need, left, frac, text = "2 / 3 victories" }, or nil.
+-- A target this build does not know counts as no contract.
+function D.contract()
+  local p = D.profile()
+  local c = p and p.contract
+  if type(c) ~= "table" or type(c.key) ~= "string" or not D.def(c.key) then return nil end
+  local need = floor(tonumber(c.need) or 0)
+  if need < 1 then
+    local P = ns.Progression
+    need = P and P.contractNeed and P.contractNeed(c.key) or 3
+  end
+  local progress = max(0, min(need, floor(tonumber(c.progress) or 0)))
+  return { key = c.key, name = D.name(c.key), progress = progress, need = need, left = need - progress,
+    frac = progress / need, text = D.victories(progress, need) }
+end
+
+-- The creatures a contract can target, in the core's order (rarity, then name):
+-- { { key, name, need, owned, skill, skillCap, rarity, maxed, level, current, drops } }.
+-- drops (Revision 3) = where the creature also drops, best chance first: { { dungeon, name, chance } }.
+-- An empty list means "only from a contract"; nil means this core does not say.
+function D.contractOptions()
+  local Game, db = ns.Game, ns.db
+  if not (Game and Game.contractOptions and db and db.profile) then return {} end
+  local ok, list = pcall(Game.contractOptions, db)
+  if not ok or type(list) ~= "table" then return {} end
+  local cur = D.contract()
+  local Profile = ns.Profile
+  local out = {}
+  for _, o in ipairs(list) do
+    if type(o) == "table" and D.def(o.key) then
+      local skill, cap = tonumber(o.skill) or 0, tonumber(o.skillCap) or 0
+      -- The owned creature of this line (an evolved form counts), for its level in the tooltip.
+      local entry = o.owned and Profile and Profile.lineEntry and Profile.lineEntry(db.profile, o.key) or nil
+      out[#out + 1] = {
+        key = o.key, name = o.name or D.name(o.key), need = tonumber(o.need) or 3,
+        owned = o.owned and true or false, skill = skill, skillCap = cap,
+        maxed = (o.owned and skill >= cap) and true or false,
+        rarity = tonumber(o.rarity) or 1, level = entry and entry.level or nil,
+        current = cur ~= nil and cur.key == o.key,
+        drops = D.dropPlaces(o.drops),
+      }
+    end
+  end
+  return out
+end
+
+-- The core's { { dungeon = key, chance = p } } as { { dungeon, name, chance } }, best chance first. nil when
+-- the core gave no list; entries for dungeons this build does not know are dropped.
+function D.dropPlaces(list)
+  if type(list) ~= "table" then return nil end
+  local out = {}
+  for _, d in ipairs(list) do
+    if type(d) == "table" and type(d.dungeon) == "string" and D.dungeon(d.dungeon) then
+      out[#out + 1] = { dungeon = d.dungeon, name = D.dungeonName(d.dungeon), chance = tonumber(d.chance) or 0 }
+    end
+  end
+  table.sort(out, function(a, b)
+    if a.chance ~= b.chance then return a.chance > b.chance end
+    return a.name < b.name
+  end)
+  return out
+end
+
+-- One line for a picker card: "Also drops in Westfall (15%)", "... and 1 more", or "Only from a contract";
+-- and a colour key. nil when the core does not say where a creature drops.
+function D.dropPlacesLine(places)
+  if type(places) ~= "table" then return nil end
+  if #places == 0 then return "Only from a contract", "good" end
+  local text = "Also drops in " .. places[1].name .. " (" .. D.percent(places[1].chance) .. ")"
+  if #places > 1 then text = text .. " and " .. fmtInt(#places - 1) .. " more" end
+  return text, "dim"
+end
+
+-- What finishing a contract on this option gives: text, colour key.
+function D.contractOutcome(o)
+  if not o.owned then return "New: it joins your collection.", "good" end
+  if o.maxed then
+    local P = ns.Progression
+    local gold = P and P.duplicateGold and P.duplicateGold(o.key) or nil
+    return "Owned at its highest skill level: it pays " .. (gold and (fmtInt(gold) .. " gold") or "gold") .. " instead.", "gold"
+  end
+  return "Owned: its skill level rises to " .. fmtInt(o.skill + 1) .. " (the active recharges one turn sooner).", "skill"
+end
+
+-- Sets the contract target. Returns true, or false and a sentence.
+function D.setContract(key)
+  local ok, reason = D.game("setContract", key)
+  if ok then return true end
+  return false, CONTRACT_REASONS[reason] or D.reason(reason)
+end
+
+function D.medalIcon(id)
+  return Theme.Icon(Theme.MEDAL_ICON[id] or "chest")
+end
+
+-- A dungeon's medals in display order: { { id, name, desc, gold, earned, icon } }. {} when this core has none.
+-- A Restricted medal still to earn also has teamLines: whether the active team qualifies (D.restrictedLines).
+function D.medals(key)
+  local Game, db = ns.Game, ns.db
+  if not (Game and Game.dungeonMedals and db and db.profile and key) then return {} end
+  local ok, list = pcall(Game.dungeonMedals, db, key)
+  if not ok or type(list) ~= "table" then return {} end
+  local out = {}
+  for _, m in ipairs(list) do
+    if type(m) == "table" and m.id then
+      out[#out + 1] = { id = m.id, name = m.name or tostring(m.id), desc = m.desc or "",
+        gold = tonumber(m.gold) or 0, earned = m.earned and true or false, icon = D.medalIcon(m.id),
+        -- Revision 4: the Heroic medal while Heroic is still closed.
+        locked = m.id == "heroic" and m.unlocked == false,
+        teamLines = (m.id == "restricted" and not m.earned and D.restrictedLines) and D.restrictedLines(key) or nil }
+    end
+  end
+  return out
+end
+
+-- Tooltip for a medal: title, body. `m` is a D.medals entry (earned may be nil: no earned line then).
+function D.medalTooltip(m)
+  local body = {}
+  if m.desc and m.desc ~= "" then body[#body + 1] = m.desc .. "." end
+  local pay = (m.gold and m.gold > 0) and ("+" .. ns.Util.fmtThousands(m.gold) .. " gold, ") or ""
+  body[#body + 1] = { pay .. "+1 contract progress", "gold" }
+  for _, line in ipairs(m.teamLines or {}) do body[#body + 1] = line end
+  if m.earned == true then
+    body[#body + 1] = { "Earned.", "good" }
+  elseif m.earned == false then
+    body[#body + 1] = { "Not earned yet. A medal pays once.", "dim" }
+    if m.locked then body[#body + 1] = { D.HEROIC_LOCKED, "dim" } end
+  end
+  return m.name .. " medal", body
+end
+
+------------------------------------------------------------------------ Heroic dungeons (Revision 4)
+D.HEROIC_LOCKED = "Heroic unlocks with the Cleared medal."
+-- A core without Game.heroicUnlocked, or a dungeon without a `heroic` table, answers nil here, and the
+-- screens then show no Heroic at all (no toggle, no tag, no badge).
+
+-- "x1.5" for a multiplier (an ASCII x: the client font may lack the multiplication sign).
+function D.mult(x)
+  local Util = ns.Util
+  if Util and Util.fmtMult then return Util.fmtMult(x) end
+  return "x" .. string.format("%.1f", x)
+end
+
+-- A modifier table from the core as { key, name, text }, or nil. `source` is what Describe.modifier takes
+-- (a run, a result or a dungeon def); its line is "Name: text", and the text alone is what the shell shows
+-- next to the name.
+local function modifierInfo(m, source)
+  if type(m) ~= "table" or type(m.name) ~= "string" or m.name == "" then return nil end
+  local text = type(m.text) == "string" and m.text or ""
+  local Describe = ns.Describe
+  if Describe and Describe.modifier and source ~= nil then
+    local ok, line = pcall(Describe.modifier, source)
+    if ok and type(line) == "string" and line ~= "" then
+      if line:sub(1, #m.name + 2) == m.name .. ": " then line = line:sub(#m.name + 3) end
+      if line ~= "" then text = line end
+    end
+  end
+  return { key = type(m.key) == "string" and m.key or "", name = m.name, text = text }
+end
+
+-- The Heroic version of a dungeon: { unlocked, modifier = { key, name, text }, recommended (or nil: the
+-- content names no level), hpMult, atkMult, rewardMult, contractGain, bossDrop, medalGold, clears, best,
+-- summary ("Enemies have 60% more HP ...", "" when the core has no such line) }, or nil.
+function D.heroic(key)
+  local Game, db = ns.Game, ns.db
+  local def = D.dungeon(key)
+  local h = def and def.heroic
+  if not (Game and Game.heroicUnlocked and db and db.profile and type(h) == "table") then return nil end
+  local modifier = modifierInfo(h.modifier, def)
+  if not modifier then return nil end
+  local ok, unlocked = pcall(Game.heroicUnlocked, db, key)
+  local prog = db.profile.dungeons and db.profile.dungeons[key] or nil
+  local summary = ""
+  local Describe = ns.Describe
+  if Describe and Describe.heroic then
+    local okLine, line = pcall(Describe.heroic, def)
+    if okLine and type(line) == "string" then summary = line end
+  end
+  local recommended = tonumber(h.recommended)
+  return {
+    unlocked = ok and unlocked == true, modifier = modifier,
+    recommended = recommended and floor(recommended) or nil,
+    hpMult = tonumber(h.hpMult) or 1, atkMult = tonumber(h.atkMult) or 1,
+    rewardMult = tonumber(h.rewardMult) or 1, contractGain = max(1, floor(tonumber(h.contractGain) or 1)),
+    bossDrop = tonumber(h.bossDrop), medalGold = type(h.medal) == "table" and tonumber(h.medal.gold) or 0,
+    clears = type(prog) == "table" and max(0, floor(tonumber(prog.heroicClears) or 0)) or 0,
+    best = type(prog) == "table" and tonumber(prog.heroicBest) or nil,
+    summary = summary,
+  }
+end
+
+-- The modifier of the run in progress, when it is a Heroic run: { key, name, text }, or nil.
+function D.runModifier()
+  local db = ns.db
+  local run = db and db.run
+  if type(run) ~= "table" or run.heroic ~= true then return nil end
+  local m = run.modifier
+  if type(m) ~= "table" or not m.name then
+    local def = D.dungeon(run.dungeon)
+    m = def and type(def.heroic) == "table" and def.heroic.modifier or nil
+  end
+  return modifierInfo(m, run)
+end
+
+-- Starts a run (Heroic when asked for and this core has one for the dungeon). Returns what Game.startRun
+-- returns: run, events or nil, reason.
+function D.startRun(key, heroic)
+  local seed = time and time() or nil
+  if heroic and D.heroic(key) then return D.game("startRun", key, seed, { heroic = true }) end
+  return D.game("startRun", key, seed)
+end
+
+-- The one-time hint for a Heroic modifier (profile.tutorial["heroic_" .. modifier key], the shell's own
+-- flag like the other hints): the text to show once, or nil when it has been shown or there is no modifier.
+-- Asking marks it as shown.
+function D.heroicHint()
+  local p = D.profile()
+  local m = D.runModifier()
+  if not (p and m) or m.key == "" or type(p.tutorial) ~= "table" then return nil end
+  local flag = "heroic_" .. m.key
+  if p.tutorial[flag] then return nil end
+  p.tutorial[flag] = true
+  local text = "Heroic: " .. m.name .. "."
+  if m.text ~= "" then text = text .. " " .. m.text end
+  return text
+end
+

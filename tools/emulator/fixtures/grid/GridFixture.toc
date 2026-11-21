@@ -1,0 +1,11 @@
+## Interface: 16001
+## Title: Grid Fixture
+## Notes: Emulator test fixture: a draggable 6x5 orb grid.
+## Version: 1.0
+## SavedVariables: GridFixtureDB
+## AddonCompartmentFunc: GridFixture_OnCompartmentClick
+## AddonCompartmentFuncOnEnter: GridFixture_OnCompartmentEnter
+## AddonCompartmentFuncOnLeave: GridFixture_OnCompartmentLeave
+
+Core.lua
+Grid.lua
