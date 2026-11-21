@@ -29,6 +29,7 @@ Content\AssetIds.lua
 Content\Orbs.lua
 Content\Skills.lua
 Content\Creatures.lua
+Content\ActiveFx.lua
 Content\Enemies.lua
 Content\Dungeons.lua
 Content\Items.lua
@@ -67,6 +68,7 @@ UI\Screens\Dungeons.lua
 UI\Screens\Battle.lua
 UI\Screens\Battle\Effects.lua
 UI\Screens\Battle\Shadow.lua
+UI\Screens\Battle\ActiveFx.lua
 UI\Screens\Battle\Stage.lua
 UI\Screens\Battle\Team.lua
 UI\Screens\Battle\Supplies.lua

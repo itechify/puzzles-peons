@@ -353,3 +353,15 @@ a save-version change. Content's optional `heroicPreemptive` replaces `preemptiv
 Expiry events use each status key. The committed event log drives plates, chips, HP and cues; skip/reload
 rebuilds them from the committed state. Defeat recap tracks damageVoid (2 blocked moves), damageAbsorb
 and resolve separately after combo shields and before attribute absorb. No new WoW API is used.
+
+## Active effects: board change, rows and columns, haste, extra combos, no skyfall (#27, #28)
+
+- `Board.changeAll(b, rng, types, {matches?})` (match-free whole-board fill; returns changed cells), `Board.lineCells(b, "row"|"col", index)` and
+  `Board.makeLine(b, kind, index, to)` (returns changed cells and the whole line), `Board.wouldMatch(b, i, t)` / `Board.matchTypes(b, i)` and
+  `Board.refill(b, rng, weights, avoidMatches)`; `Board.resolve` takes `opts.avoidMatches`. The existing `opts.noSkyfall` still means "no refill at all".
+- Effect records in `active` / `supply` events: `boardChange {types, changed, board}`, `makeRow` / `makeCol {to, changed, cells}`,
+  `haste {turns, cds = {[slot] = cd}, changed = {slots}}` (the user's own cooldown rides on the event's `cd`), `addCombos {n, total}`, `noSkyfall {turns}`.
+- `comboTotal {combos, mult, bonus?}`: `combos` includes the banked extra combos, `bonus` says how many. `statusTick {what = "noSkyfall", expired = true}`.
+- Run status (optional, repaired by `Run.validate`, no save version change): `status.bonusCombos = n`, `status.noSkyfall = {turns}`. `Skills.canUse` can refuse with `"nothingToCharge"`.
+- UI: `UI/Screens/Battle/ActiveFx.lua` (chips and the haste/combo/sky presentation); board changes, rows and columns reuse the conversion animation in `PresentFlow.lua`.
+- Content: `Content/ActiveFx.lua` adds the actives, leaders and five `contractOnly` creatures (`tests/content_test.lua` accepts a creature with no drop when it is a contract target).

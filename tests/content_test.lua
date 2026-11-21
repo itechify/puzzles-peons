@@ -250,7 +250,13 @@ T.test("every creature has a source: starters, evolutions, or the recruit of a r
   for _, key in ipairs(sortedKeys(ns.Creatures)) do
     local c = ns.Creatures[key]
     if not starter[key] and not c.evolvedFrom and not c.retired then
-      T.ok(dropped[key], key .. " is not the recruit of any enemy reachable in a dungeon")
+      if c.contractOnly then
+        -- Contract-only creatures (Content/ActiveFx.lua) come from the contract board, never from a drop.
+        T.ok(not dropped[key], key .. " is contract-only but also drops")
+        T.ok(ns.Progression.contractable(key), key .. " must be a contract target")
+      else
+        T.ok(dropped[key], key .. " is not the recruit of any enemy reachable in a dungeon")
+      end
     end
     if c.retired then T.ok(not dropped[key], key .. " is retired but still drops") end
   end

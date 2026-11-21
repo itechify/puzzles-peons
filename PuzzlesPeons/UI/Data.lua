@@ -85,6 +85,7 @@ local REASONS = {
   leaderRequired = "A team needs a leader. Put another creature in the leader slot first.",
   inRun = "You can't change the team during a run.",
   noTarget = "No enemy can be hit right now.",
+  nothingToCharge = "No other skill needs charging.",
 }
 
 function D.reason(code)

@@ -188,7 +188,7 @@ function Battle._onCardClick(slotIdx)
   if not ok then
     Battle._sync(false)
     -- A skill that only hits is refused while nothing can be hit (it stays READY): say so over the card.
-    if events == "noTarget" then BU.refusal(slotIdx, events) end
+    if events == "noTarget" or events == "nothingToCharge" then BU.refusal(slotIdx, events) end
     return
   end
   Battle._present(events)

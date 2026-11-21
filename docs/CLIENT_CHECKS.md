@@ -117,3 +117,12 @@ animations exist), sounds (only with `sound`), font metrics, and memory. Items b
   presentation restores committed HP and statuses. Check defeat advice names the correct rule.
 - Emulator evidence: `shots_enemy_rules.mjs` captures each forced intent, plate and hit cue through real
   clicks and drags. These checks use existing frame/font/model APIs; no new API needs an audit entry.
+
+## Active effects: board change, rows and columns, haste, extra combos, no skyfall (#27, #28)
+
+- Give a team the five new creatures (Harvest Reaper, Kobold Gemcutter, Tidewall Elemental, Master Tinker, Wailing Banshee) and use each active from its card. Confirm the
+  board change and the row and column creation play the conversion animation, the board on screen equals the committed board, and Master Tinker's haste drops the
+  other cards' cooldown badges and flashes them.
+- Confirm Dead Calm shows a "+2" chip and a "Calm sky" chip on the team HP bar at minimum UI scale without cutting off, the banner says "+2 from skill" on the next move,
+  and /reload mid-effect restores both chips. These use existing frame, texture and font APIs; no new API needs an audit entry.
+- Emulator evidence: scenario `activefx` in `tools/qa/scenarios.mjs` and `tools/qa/shots_active_fx.mjs`.

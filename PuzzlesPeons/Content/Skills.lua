@@ -17,6 +17,15 @@ local ADDON, ns = ...
 --   reroll{}                              a fresh board with no matches
 --   drain{}                               every flooded cell is dry again (Rising Water)
 --   defuse{to?}                           every bomb becomes `to` (default fire) and its fuse goes (Volatile Bombs)
+--   boardChange{types, matches?}          the whole board becomes orbs of `types` (equal odds), with no ready match
+--                                         unless matches = true (PAD board change); Content/ActiveFx.lua
+--   makeRow{row, type} / makeCol{col, type}  a whole row (1 = top, -1 = bottom) or column (1 = left, -1 = right)
+--                                         becomes `type`: a ready match that clears on the next move
+--   haste{turns}                          every OTHER member's cooldown -turns (not below 0; members whose own active
+--                                         is a haste are not charged, so two cannot loop). Refused while nothing needs it
+--   addCombos{n}                          banks n extra combos: the next move that makes a combo counts n more (the
+--                                         combo multiplier, leader combo conditions and combo shields); shown as a badge
+--   noSkyfall{turns}                      for the next `turns` moves, orbs falling from the sky never make a match
 --
 -- Leader effect kinds. The slot-1 leader's skill applies, and so does the slot-5 helper's: their
 -- multipliers multiply. Balance keeps the best obtainable lead/helper pair at about x6-8 ATK

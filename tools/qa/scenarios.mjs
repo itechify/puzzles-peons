@@ -28,6 +28,9 @@ const REQUIRED = [
   // Blackfathom Deeps and Gnomeregan: Kelris's Sleep binds two members; a threshold that swaps the pattern
   // (Aku'mai's two-row flood, Thermaplugg's bomb frenzy).
   'enemyAction:bindMany', 'enemyStatus:phase',
+  // Active effects #27 and #28 (scenario "activefx").
+  'active:boardChange', 'active:makeRow', 'active:makeCol', 'active:haste', 'active:addCombos', 'active:noSkyfall',
+  'statusTick:noSkyfall',
 ];
 
 // Orthogonal paths: each must reach the core exactly as dragged.
@@ -4132,6 +4135,165 @@ scenario('enemyside', 'three enemies: intent lines never wrap a unit onto its ow
   }
   qa.harvest('enemyside');
 });
+
+// Active effects #27 and #28: board change, row and column creation, haste, extra combos and no-skyfall, used from
+// the real cards and checked on screen (the board, the cooldown badges, the HP-bar chips) against the core.
+const FX_CHIPS = `local S = PP_NS.Screens.battle._state(); local out = {}
+  for _, o in ipairs({ S.debuffChips, S.buffChips }) do
+    for k = 1, #o.chips do local c = o.chips[k]; if c:IsShown() then out[#out + 1] = c.text:GetText() end end
+  end return table.concat(out, "|")`;
+scenario('activefx', 'board change, makeRow and makeCol, haste, extra combos and no-skyfall used from their cards: the board on screen equals the core, cooldown badges and chips follow, a refused haste says so, a skipped presentation and a /reload keep the same state', (ctx) => {
+  const qa = ctx.make({ seed: 2701 });
+  const BS = 'PP_NS.Screens.battle._state()';
+  const pres = (k) => qa.coverage().pres[k] || 0;
+  qa.chooseStarter('murloc');
+  setupTeam(qa, ['harvest_reaper', 'kobold_gemcutter', 'tidewall_elemental', 'master_tinker', 'wailing_banshee'], 15);
+  qa.startDungeon('elwynn');
+  qa.settle();
+  const sponge = () => qa.lua1(`for _, e in ipairs(PuzzlesPeonsDB.run.enemies) do e.hp, e.maxHp, e.cd, e.cdMax, e.endure = 50000, 60000, 50, 50, nil end
+    PP_NS.Screens.battle._sync(false) return 1`);
+  const cds = (set) => qa.lua1(`local r = PuzzlesPeonsDB.run; local c = {${set.join(',')}}
+    for i, m in ipairs(r.team) do m.cd = c[i] or 0 end PP_NS.Screens.battle._sync(false) return 1`);
+  const coreCds = () => qa.lua1('local o = {} for i, m in ipairs(PuzzlesPeonsDB.run.team) do o[i] = m.cd end return table.concat(o, ",")');
+  const badges = () => qa.lua1(`local S = PP_NS.Screens.battle._state(); local o = {}
+    for i = 1, 5 do local c = S.cards[i]; o[i] = c.cd:IsShown() and c.cd:GetText() or "R" end return table.concat(o, ",")`);
+  const chips = () => qa.lua1(FX_CHIPS) || '';
+  // The sky chip reads "Calm sky N", or just "N" when the chips crowd each other (the icon says which it is).
+  const skyChip = (n) => new RegExp(`(^|\\|)(Calm sky )?${n}($|\\|)`).test(chips());
+  const same = (where) => qa.check(viewBoard(qa) === modelBoard(qa), `${where}: the board on screen is the core's board`);
+  sponge();
+  cds([0, 0, 0, 0, 0]);
+
+  // 1. Board change: Fire, Nature and Heal only, no ready match, played with the conversion animation.
+  let n0 = pres('active:boardChange');
+  qa.clickRegion(`${BS}.cards[1]`, 'the Harvest Reaper card (Reaping Hour)');
+  qa.settle();
+  qa.check(pres('active:boardChange') > n0, 'the board change was presented');
+  qa.check(qa.lua1(`local b = PuzzlesPeonsDB.run.board; local ok = true
+    for i = 1, 30 do local t = b.cells[i]; if t ~= "fire" and t ~= "nature" and t ~= "heal" then ok = false end end
+    return ok and #PP_NS.Board.findCombos(b) == 0`), 'the new board is only Fire, Nature and Heal, with no ready match');
+  same('board change');
+  qa.check(qa.lua1('return PuzzlesPeonsDB.run.team[1].cd') === qa.lua1('return PuzzlesPeonsDB.run.team[1].cdMax'), 'the user went on cooldown');
+
+  // 2. Row and column creation: a full row of Fire (bottom) and a full column of Frost (left).
+  n0 = pres('active:makeRow');
+  qa.clickRegion(`${BS}.cards[2]`, 'the Gemcutter card (Gem Seam)');
+  qa.settle();
+  qa.check(pres('active:makeRow') > n0, 'the row was presented');
+  qa.check(qa.lua1('local b = PuzzlesPeonsDB.run.board return b.cells[25] == "fire" and b.cells[30] == "fire" and b.cells[27] == "fire"'), 'the bottom row is Fire');
+  same('row');
+  const m0 = pres('active:makeCol');
+  qa.clickRegion(`${BS}.cards[3]`, 'the Tidewall card (Tide Pillar)');
+  qa.settle();
+  qa.check(pres('active:makeCol') > m0, 'the column was presented');
+  qa.check(qa.lua1('local b = PuzzlesPeonsDB.run.board return b.cells[1] == "frost" and b.cells[13] == "frost" and b.cells[19] == "frost"'), 'the left column is Frost');
+  same('column');
+  // Both lines are ready matches: any move clears them.
+  const before = qa.lua1('return PuzzlesPeonsDB.run.turn');
+  qa.drag(qa.plan());
+  qa.settle();
+  qa.check(qa.lua1('return PuzzlesPeonsDB.run.turn') === before + 1, 'a move was played');
+  qa.check(qa.lua1('return PuzzlesPeonsDB.run.stats.bestCombo') >= 2, 'the row and the column paid out as combos');
+  sponge();
+  same('after the move');
+
+  // 3. Haste: the other cards' badges drop by 2 (never below 0), the user's own does not move.
+  cds([5, 1, 0, 0, 3]);
+  n0 = pres('active:haste');
+  qa.check(badges() === '5,1,R,R,3', `badges before haste (${badges()})`);
+  qa.clickRegion(`${BS}.cards[4]`, 'the Master Tinker card (Overclock Team)');
+  qa.settle();
+  qa.check(pres('active:haste') > n0, 'the haste was presented');
+  qa.check(coreCds().startsWith('3,0,0,6,1'), `the core charged the others (${coreCds()})`);
+  qa.check(badges() === '3,R,R,6,1', `the badges show it (${badges()})`);
+  // A haste with nothing to charge is refused over the card and stays ready.
+  cds([0, 0, 0, 0, 0]);
+  n0 = pres('active:haste');
+  qa.clickRegion(`${BS}.cards[4]`, 'the Master Tinker card with nothing to charge');
+  qa.settle();
+  qa.check(pres('active:haste') === n0, 'a refused haste plays nothing');
+  qa.check(qa.lua1(`local b = ${BS}.refusalBox; return b ~= nil and b:IsShown() and b.label:GetText()`) === 'No other skill needs charging.', 'the refusal note says why');
+  qa.check(qa.lua1('return PuzzlesPeonsDB.run.team[4].cd') === 0, 'it stays ready');
+  qa.advance(1800);
+
+  // 4. Dead Calm: banked combos and no skyfall. Chips show both; the next move spends the combos.
+  cds([0, 0, 0, 0, 0]);
+  n0 = pres('active:addCombos');
+  const k0 = pres('active:noSkyfall');
+  qa.clickRegion(`${BS}.cards[5]`, 'the Banshee card (Dead Calm)');
+  qa.settle();
+  qa.check(pres('active:addCombos') > n0 && pres('active:noSkyfall') > k0, 'both effects were presented');
+  qa.check(qa.lua1('local s = PuzzlesPeonsDB.run.status; return s.bonusCombos == 2 and s.noSkyfall.turns == 2'), 'the core banked 2 combos and 2 turns of calm');
+  qa.check(/\+2( combos)?(\||$)/.test(chips()) && skyChip(2), `the chips show both (${chips()})`);
+  qa.lua1(`local G = PP_NS.Game; local orig = G.submitMove
+    G.submitMove = function(db, path) local ev, why = orig(db, path); PP_PROBE.lastBonus = 0; PP_PROBE.lastCombos = 0
+      for _, e in ipairs(ev or {}) do if e.type == "comboTotal" then PP_PROBE.lastBonus = e.bonus or 0; PP_PROBE.lastCombos = e.combos end end
+      return ev, why end return 1`);
+  qa.drag(qa.plan());
+  qa.settle();
+  const bonus = qa.lua1('return PP_PROBE.lastBonus');
+  const bank = qa.lua1('return PuzzlesPeonsDB.run.status.bonusCombos');
+  qa.check(bonus === 2 ? bank == null : bank === 2, `the bank is spent only by a move with a combo (bonus ${bonus}, bank ${bank})`);
+  qa.check(qa.lua1('return PuzzlesPeonsDB.run.status.noSkyfall.turns') === 1, 'one turn of calm is left');
+  qa.check(skyChip(1) && (bonus === 2) === !chips().includes('+2'), `the chips follow the core (${chips()})`);
+  sponge();
+  same('after the Dead Calm move');
+
+  // 5. /reload keeps the statuses and the chips; the second move ends the calm with an expiry on screen.
+  qa.reload(cov);
+  qa.open();
+  qa.settle();
+  qa.check(qa.screen() === 'battle', 'back on the battle screen');
+  qa.check(qa.lua1('return PuzzlesPeonsDB.run.status.noSkyfall.turns') === 1, 'the calm survived the /reload');
+  qa.check(skyChip(1), `the chip is rebuilt from the saved run (${chips()})`);
+  sponge();
+  const x0 = pres('statusTick:noSkyfall');
+  qa.drag(qa.plan());
+  qa.settle();
+  qa.check(qa.lua1('return PuzzlesPeonsDB.run.status.noSkyfall') == null, 'the calm ran out');
+  qa.check(!skyChip(1) && !skyChip(0), `and its chip is gone (${chips()})`);
+  qa.check(pres('statusTick:noSkyfall') + (cov.pres['statusTick:noSkyfall'] || 0) > x0, 'the expiry was presented');
+
+  // 6. A skipped presentation of a haste lands on the committed state.
+  cds([4, 3, 2, 0, 5]);
+  qa.clickRegion(`${BS}.cards[4]`, 'Overclock Team, skipped');
+  qa.lua1('PP_NS.Screens.battle._skip() return 1');
+  qa.settle();
+  qa.check(badges() === '2,1,R,6,3', `a skipped haste still shows the committed cooldowns (${badges()}, core ${coreCds()})`);
+  qa.checkIdle('after the active effects');
+  ctx.info.push('boardChange, makeRow, makeCol, haste (and its refusal), addCombos, noSkyfall, /reload, skipped haste');
+});
+
+// The new creatures where text is long: the Team screen (slots, collection, tooltips with the active and leader text),
+// the contract picker and the battle cards' tooltips, so textfit measures their strings.
+scenario('activefx-text', 'the five contract-only creatures with new actives on the Team screen, in the contract picker and as battle card tooltips: every tooltip raises, nothing errors', (ctx) => {
+  const qa = ctx.make({ seed: 2702 });
+  qa.chooseStarter('murloc');
+  const keys = ['harvest_reaper', 'kobold_gemcutter', 'tidewall_elemental', 'master_tinker', 'wailing_banshee'];
+  setupTeam(qa, keys, 15);
+  qa.mustClickText('Team');
+  qa.advance(300);
+  qa.check(qa.screen() === 'team', `team screen (got ${qa.screen()})`);
+  const T = 'PP_PROBE.screens.team';
+  for (let s = 1; s <= 5; s++) {
+    qa.check(qa.hoverRegion(`${T}.slots[${s}]`) && /cooldown \d/.test(qa.tip() || ''), `slot ${s}'s tooltip names the active and its cooldown`);
+  }
+  for (let i = 1; i <= 12; i++) qa.hoverRegion(`${T}.grid.cells[${i}]`);
+  qa.unhover();
+  const tips = keys.map((k) => qa.lua1(`return PP_NS.Describe.active("${ctxActive(k)}", {})`));
+  qa.check(tips.every((t) => t && t.length > 10 && !/[^\x20-\x7e]/.test(t)), `every new active reads as plain ASCII text (${tips.join(' | ')})`);
+  qa.esc();
+  qa.open();
+  qa.startDungeon('elwynn');
+  qa.settle();
+  for (let s = 1; s <= 5; s++) qa.hoverRegion(`PP_NS.Screens.battle._state().cards[${s}]`);
+  qa.unhover();
+  qa.checkIdle('after the tooltips');
+  ctx.info.push('Team slots, collection and battle card tooltips');
+});
+function ctxActive(key) {
+  return { harvest_reaper: 'reaping_hour', kobold_gemcutter: 'gem_seam', tidewall_elemental: 'tide_pillar', master_tinker: 'overclock_team', wailing_banshee: 'dead_calm' }[key];
+}
 
 // ---------------------------------------------------------------------------------------------------------------
 const finish = () => {

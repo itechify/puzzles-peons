@@ -277,6 +277,7 @@ local function teamStatusEntries(vm)
   for _, b in ipairs(st.buffs or {}) do
     good[#good + 1] = { icons.battleShout or ACTION_ICON.enraged, "ATK up " .. fmtInt(b.turns), fmtInt(b.turns) }
   end
+  if BU.activeFxChips then BU.activeFxChips(st, good) end -- banked combos and No Skyfall (Battle/ActiveFx.lua)
   return bad, good
 end
 
