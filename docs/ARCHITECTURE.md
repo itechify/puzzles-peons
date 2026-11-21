@@ -378,3 +378,14 @@ Team-changing enemyAction and swap-expiry statusTick events carry team/teamStatu
 snapshots for presentation. Presentation copies them and rebuilds cards; final sync handles skip/reload.
 Game.trackStats remaps per-slot damage on swap events in event order to preserve recap identity.
 Heroic-only heroicTeamAction supplements an enemy's normal/heroic preemptive without replacing it.
+## Active effects: board change, rows and columns, haste, extra combos, no skyfall (#27, #28)
+
+- `Board.changeAll(b, rng, types, {matches?})` (match-free whole-board fill; returns changed cells), `Board.lineCells(b, "row"|"col", index)` and
+  `Board.makeLine(b, kind, index, to)` (returns changed cells and the whole line), `Board.wouldMatch(b, i, t)` / `Board.matchTypes(b, i)` and
+  `Board.refill(b, rng, weights, avoidMatches)`; `Board.resolve` takes `opts.avoidMatches`. The existing `opts.noSkyfall` still means "no refill at all".
+- Effect records in `active` / `supply` events: `boardChange {types, changed, board}`, `makeRow` / `makeCol {to, changed, cells}`,
+  `haste {turns, cds = {[slot] = cd}, changed = {slots}}` (the user's own cooldown rides on the event's `cd`), `addCombos {n, total}`, `noSkyfall {turns}`.
+- `comboTotal {combos, mult, bonus?}`: `combos` includes the banked extra combos, `bonus` says how many. `statusTick {what = "noSkyfall", expired = true}`.
+- Run status (optional, repaired by `Run.validate`, no save version change): `status.bonusCombos = n`, `status.noSkyfall = {turns}`. `Skills.canUse` can refuse with `"nothingToCharge"`.
+- UI: `UI/Screens/Battle/ActiveFx.lua` (chips and the haste/combo/sky presentation); board changes, rows and columns reuse the conversion animation in `PresentFlow.lua`.
+- Content: `Content/ActiveFx.lua` adds the actives, leaders and five `contractOnly` creatures (`tests/content_test.lua` accepts a creature with no drop when it is a contract target).

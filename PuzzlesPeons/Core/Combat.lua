@@ -414,6 +414,7 @@ function Combat.tickStatuses(run, events)
   tickTurns(st, "veil", "veil", events)
   tickTurns(st, "atkDown", "atkDown", events)
   tickTurns(st, "rcvDown", "rcvDown", events)
+  tickTurns(st, "noSkyfall", "noSkyfall", events)
   if st.buffs then
     local keep = {}
     for _, b in ipairs(st.buffs) do

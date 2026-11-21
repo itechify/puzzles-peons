@@ -222,6 +222,15 @@ end
 
 ------------------------------------------------------------------------ actives
 
+-- Does this active have a haste effect?
+function Skills.hasHaste(activeKey)
+  local a = ns.Actives and ns.Actives[activeKey]
+  for _, e in ipairs(a and a.effects or {}) do
+    if e.kind == "haste" then return true end
+  end
+  return false
+end
+
 -- Can `slot` use its active right now? Returns ok, reason.
 function Skills.canUse(run, slot)
   local m = run.team and run.team[slot]
@@ -236,6 +245,18 @@ function Skills.canUse(run, slot)
     if e.kind ~= "strike" and e.kind ~= "gravity" then onlyHits = false end
   end
   if onlyHits and ns.Combat.currentTarget(run) == nil then return false, "noTarget" end
+  -- A haste-only active is refused while no other member has anything to charge, so it is not spent for nothing.
+  local onlyHaste = #(ns.Actives[m.active].effects or {}) > 0
+  for _, e in ipairs(ns.Actives[m.active].effects or {}) do
+    if e.kind ~= "haste" then onlyHaste = false end
+  end
+  if onlyHaste then
+    local any = false
+    for _, o in ipairs(run.team) do
+      if o ~= m and (o.cd or 0) > 0 and not Skills.hasHaste(o.active) then any = true end
+    end
+    if not any then return false, "nothingToCharge" end
+  end
   return true
 end
 
@@ -343,6 +364,37 @@ local function applyEffect(run, member, e, rng, after)
     -- Volatile Bombs: every bomb becomes `to` (default Fire) and its fuse goes. No RNG.
     local to = e.to or "fire"
     return { kind = "defuse", to = to, changed = Board.convert(run.board, "bomb", to) }
+  elseif k == "boardChange" then
+    -- Every orb becomes one of e.types; no ready match unless e.matches. Draws from rng.
+    local changed = Board.changeAll(run.board, rng, e.types, { matches = e.matches })
+    return { kind = "boardChange", types = e.types, changed = changed, board = Board.serialize(run.board) }
+  elseif k == "makeRow" or k == "makeCol" then
+    local line = k == "makeRow" and "row" or "col"
+    local changed, cells = Board.makeLine(run.board, line, e[line], e.type)
+    return { kind = k, to = e.type, changed = changed, cells = cells }
+  elseif k == "haste" then
+    -- Charges every OTHER member's active by e.turns (never below 0). The user's own cooldown is untouched, and
+    -- so is the cooldown of any member whose own active is a haste, so two of them can never loop in one turn.
+    local cds, changed = {}, {}
+    for slot, m in ipairs(run.team) do
+      if m ~= member and (m.cd or 0) > 0 and not Skills.hasHaste(m.active) then
+        local cd = math.max(0, m.cd - e.turns)
+        if cd ~= m.cd then changed[#changed + 1] = slot end
+        m.cd = cd
+      end
+      cds[slot] = m.cd or 0
+    end
+    return { kind = "haste", turns = e.turns, cds = cds, changed = changed }
+  elseif k == "addCombos" then
+    -- Banked on the status: the next move that makes a combo adds it to the combo count (Game.submitMove).
+    local total = floor((tonumber(run.status.bonusCombos) or 0) + e.n)
+    run.status.bonusCombos = total
+    return { kind = "addCombos", n = e.n, total = total }
+  elseif k == "noSkyfall" then
+    -- For e.turns moves, orbs that fall from the sky never make a match (Board.resolve avoidMatches).
+    local cur = run.status.noSkyfall
+    run.status.noSkyfall = { turns = math.max(e.turns, cur and tonumber(cur.turns) or 0) }
+    return { kind = "noSkyfall", turns = run.status.noSkyfall.turns }
   end
   return { kind = k }
 end

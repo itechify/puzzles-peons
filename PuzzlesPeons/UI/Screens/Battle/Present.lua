@@ -196,6 +196,7 @@ end
 
 local function comboSubline(ev, plan)
   local parts = { fmtMult(ev.mult or 1) .. " combo" }
+  if (ev.bonus or 0) > 0 then parts[#parts + 1] = "+" .. fmtInt(ev.bonus) .. " from skill" end
   local bd = ev.breakdown
   if type(bd) == "table" then
     parts[#parts + 1] = multPart("Leader", bd.leader)
@@ -215,6 +216,10 @@ function Present.comboTotal(ev, seq)
     -- The turn's real total (cascades included) lands on the combo shield plates even when skipped.
     S.comboLive = ev.combos or 0
     paintComboCount()
+    if (ev.bonus or 0) > 0 and S.vm and S.vm.status then
+      S.vm.status.bonusCombos = nil -- the banked combos are spent (the chip goes)
+      BU.refreshTeamHp(false)
+    end
     if instant or (ev.combos or 0) <= 0 then return end
     BU.passCue()   -- attacks are about to fly past any enemy that is out of reach
     -- The total replaces the per-combo labels still fading on the board (they never sit under it).
@@ -478,6 +483,7 @@ function Present.statusTick(ev, seq)
       elseif ev.what == "attributeChange" and vm.team[ev.slot] then
         vm.team[ev.slot].attr, vm.team[ev.slot].attributeChange = ev.attr, nil
         refreshCard(ev.slot)
+      elseif ev.what == "noSkyfall" then st.noSkyfall = nil
       elseif ev.what == "bind" and ev.slot and vm.team[ev.slot] then
         vm.team[ev.slot].bound = 0
         refreshCard(ev.slot)

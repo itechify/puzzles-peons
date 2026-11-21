@@ -107,7 +107,8 @@ local function trackStats(run, events, from)
       end
       if ev.type == "active" then addDamage(st, ev.slot, total) end
     elseif ev.type == "comboTotal" then
-      if (ev.combos or 0) > (st.bestCombo or 0) then st.bestCombo = ev.combos end
+      local real = (ev.combos or 0) - (ev.bonus or 0) -- skill-added combos are not an achievement
+      if real > (st.bestCombo or 0) then st.bestCombo = real end
     elseif ev.type == "attack" then
       local total = 0
       for _, t in ipairs(ev.targets or {}) do
@@ -650,7 +651,9 @@ function Game.submitMove(db, path)
   local rng = newRng(run)
   Board.applyPath(run.board, path)
   local before = Board.serialize(run.board)
-  local res = Board.resolve(run.board, rng, { weights = Combat.skyfallWeights(run) })
+  -- No Skyfall (active skill): while run.status.noSkyfall lasts, refilled orbs never make a match.
+  local res = Board.resolve(run.board, rng, { weights = Combat.skyfallWeights(run),
+    avoidMatches = run.status.noSkyfall ~= nil or nil })
   local n = 0
   for _, step in ipairs(res.steps) do
     for _, c in ipairs(step.combos) do n = n + 1; c.n = n end
@@ -659,7 +662,18 @@ function Game.submitMove(db, path)
   events[#events + 1] = { type = "board", before = before, steps = res.steps, after = Board.serialize(run.board),
     swaps = swaps }
   local summary = Combat.summarize(res.combos)
-  events[#events + 1] = { type = "comboTotal", combos = summary.total, mult = Combat.comboMult(summary.total) }
+  -- Extra combos (active skill "addCombos"): banked combos join the count of the next move that makes a combo.
+  -- They raise the combo multiplier, leader combo conditions and combo shields (summary.total), and are listed
+  -- apart in the event so the UI can say "+2 skill" and the stats count only real combos.
+  local bonus = 0
+  if run.status.bonusCombos and summary.total > 0 then
+    bonus = math.max(0, math.floor(tonumber(run.status.bonusCombos) or 0))
+    run.status.bonusCombos = nil
+    summary.total = summary.total + bonus
+    summary.bonus = bonus
+  end
+  events[#events + 1] = { type = "comboTotal", combos = summary.total, mult = Combat.comboMult(summary.total),
+    bonus = bonus > 0 and bonus or nil }
 
   -- 2. attacks, 3. heal
   Combat.applyAttacks(run, summary, rng, events)

@@ -96,6 +96,24 @@ local function effectText(e, ctx)
   elseif k == "reroll" then return "Replace the whole board"
   elseif k == "drain" then return "Drain the water from every flooded cell"
   elseif k == "defuse" then return "Defuse every bomb into a " .. orbName(e.to or "fire") .. " orb"
+  elseif k == "boardChange" then
+    local names = {}
+    for _, t in ipairs(e.types or {}) do names[#names + 1] = orbName(t) end
+    local list = #names <= 1 and (names[1] or "") or (table.concat(names, ", ", 1, #names - 1) .. " and " .. names[#names])
+    return "Turn the whole board into " .. list .. " orbs"
+  elseif k == "makeRow" then
+    local r = e.row or 1
+    local where = (r == -1 and "the bottom row") or (r == 1 and "the top row")
+      or (r < 0 and ("row " .. fmtInt(-r) .. " from the bottom")) or ("row " .. fmtInt(r))
+    return "Make " .. where .. " all " .. orbName(e.type) .. " orbs"
+  elseif k == "makeCol" then
+    local c = e.col or 1
+    local where = (c == 1 and "the left column") or (c == -1 and "the right column")
+      or (c < 0 and ("column " .. fmtInt(-c) .. " from the right")) or ("column " .. fmtInt(c))
+    return "Make " .. where .. " all " .. orbName(e.type) .. " orbs"
+  elseif k == "haste" then return "Charge the team's other skills by " .. turns(e.turns)
+  elseif k == "addCombos" then return "Your next move counts " .. fmtInt(e.n) .. " extra combos"
+  elseif k == "noSkyfall" then return "Skyfall makes no new matches for " .. turns(e.turns)
   end
   return k
 end

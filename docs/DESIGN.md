@@ -508,3 +508,32 @@ without an evolved leader. Upper-level Deadmines L18 remains easier (84% evolved
 
 The full normal-mode sweep (102 rows, 30 runs per row, 160 candidate paths) is byte-identical to the
 base commit. The new team effects therefore leave the normal-mode balance guard unchanged.
+## New active effects (board change, rows and columns, haste, extra combos, no skyfall)
+
+Six active effect kinds, all usable by creatures and by supplies (`Content/Skills.lua` header lists the fields). Creatures that carry them are in
+`Content/ActiveFx.lua` (see "Roster" below).
+
+- **`boardChange{types}`**: every orb becomes one of `types`, at equal odds. The new board has no ready match (each orb leaves out the types that
+  would finish a line, and a whole-board retry plus a fixed diagonal fallback catch the rare dead end), unless the skill sets `matches = true`. One
+  type cannot avoid matches: the board becomes that type, so content uses two or more. It uses the conversion animation. Bomb fuses go with the
+  bombs, orb modifiers stay on their cells and water stays where it is.
+- **`makeRow{row, type}` / `makeCol{col, type}`**: a whole row (1 = top, -1 = bottom) or column (1 = left, -1 = right) becomes `type`. It is a ready
+  match: it clears with the next move, as a full row or column combo (5 or 6 orbs, so a mass attack). Fire at the bottom row pays out like any match.
+- **`haste{turns}`**: every other member's cooldown drops by `turns`, never below 0. The user's own cooldown is untouched, and so is the cooldown of a
+  member whose own active is a haste, so two of them can never recharge each other in one turn. A haste-only active is refused ("No other skill needs
+  charging.") while nothing needs charging, so it is not spent for nothing. Do not confuse it with the enemy action `haste`, which shortens the move timer.
+- **`addCombos{n}`**: banks `n` extra combos (stacking). The next move that makes at least one combo adds the bank to its combo count and the bank is spent;
+  a move that makes no combo keeps it. The added combos count wherever the combo count does: the combo multiplier (damage and Heal-orb healing),
+  leader combo conditions and enemy combo shields. They are listed apart in the `comboTotal` event (`bonus`), the banner says "+2 from skill", and
+  `stats.bestCombo` counts real combos only. A "+N combos" chip shows on the team HP bar until it is spent.
+- **`noSkyfall{turns}`**: for the next `turns` moves, an orb that falls from the sky never joins a line of 3 with the orbs around it. Each refilled
+  cell makes its usual single RNG draw, with the types that would form a line left out (checked in all four directions; flooded cells break a line
+  as they do for matching), so a normal board's draws are unchanged and the rule is deterministic. Orbs that fall into line by gravity still cascade;
+  only skyfall is tamed. A "Calm sky N" chip counts the turns down.
+
+The timers (`run.status.bonusCombos`, `run.status.noSkyfall = {turns}`) are optional run fields, repaired by `Run.validate`, so no save version changes.
+
+**Roster additions** (five 2-star creatures, `contractOnly`): Harvest Reaper (Fire/Nature elemental, *Reaping Hour*: board to Fire, Nature and Heal, cooldown 8),
+Kobold Gemcutter (*Gem Seam*: bottom row Fire, 6), Tidewall Elemental (*Tide Pillar*: left column Frost, 6), Master Tinker (Gnome, *Overclock Team*: haste 2, 6)
+and Wailing Banshee (*Dead Calm*: no skyfall for 2 turns and 2 extra combos, 8). Each reuses an existing creature's model and has a modest leader skill (Master Tinker's Quick Fix is +1 s and x2 ATK at 4+ combos).
+No enemy drops them, so no drop table and no RNG stream changed: like the starter-only creatures they are obtained from the contract board (pick one, win three runs).

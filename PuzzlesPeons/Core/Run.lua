@@ -382,6 +382,12 @@ function Run.validate(run)
   if type(run.status) ~= "table" then run.status = {} end
   if type(run.status.buffs) ~= "table" then run.status.buffs = {} end
   Run.repairTeamEffects(run)
+  -- Active-skill statuses (optional; nil = none): banked extra combos and the no-skyfall timer.
+  local bonus = tonumber(run.status.bonusCombos)
+  run.status.bonusCombos = (bonus and bonus >= 1) and math.min(20, math.floor(bonus)) or nil
+  local ns_ = run.status.noSkyfall
+  local nsTurns = type(ns_) == "table" and tonumber(ns_.turns) or nil
+  run.status.noSkyfall = (nsTurns and nsTurns >= 1) and { turns = math.min(20, math.floor(nsTurns)) } or nil
   if type(run.earned) ~= "table" then run.earned = {} end
   run.earned.xp = tonumber(run.earned.xp) or 0
   run.earned.gold = tonumber(run.earned.gold) or 0

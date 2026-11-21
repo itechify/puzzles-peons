@@ -137,3 +137,11 @@ animations exist), sounds (only with `sound`), font metrics, and memory. Items b
 - The rubble on the top row and left column reuses the water overlay and its turn count. Check that the ten buried cells read as covered over the real orb art, and that the count (2, then 1) is legible on each of them.
 - The intent line "Cave-in: buries the top row and left column, 2 turns" (long) and "Cave-in: top and left, 2 turns" (short) fit the enemy column at minimum scale, next to a Rising Tide and a Flash Flood line.
 - Emulator evidence: the `cavein` scenario in `scenarios.mjs` and `shots_cavein.mjs` (forced intent, real drags, buried row with no match, dry line, recede). No new API is used, so no audit entry.
+## Active effects: board change, rows and columns, haste, extra combos, no skyfall (#27, #28)
+
+- Give a team the five new creatures (Harvest Reaper, Kobold Gemcutter, Tidewall Elemental, Master Tinker, Wailing Banshee) and use each active from its card. Confirm the
+  board change and the row and column creation play the conversion animation, the board on screen equals the committed board, and Master Tinker's haste drops the
+  other cards' cooldown badges and flashes them.
+- Confirm Dead Calm shows a "+2" chip and a "Calm sky" chip on the team HP bar at minimum UI scale without cutting off, the banner says "+2 from skill" on the next move,
+  and /reload mid-effect restores both chips. These use existing frame, texture and font APIs; no new API needs an audit entry.
+- Emulator evidence: scenario `activefx` in `tools/qa/scenarios.mjs` and `tools/qa/shots_active_fx.mjs`.
