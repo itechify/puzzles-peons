@@ -279,7 +279,10 @@ function Describe.intent(intent, run)
   elseif a == "convert" then body = "every " .. orbName(intent.from) .. " orb turns " .. orbName(intent.to)
   elseif a == "phase" then body = "can't be hit, " .. turns(intent.turns)
   elseif a == "veil" then body = "Heal orbs heal " .. pct(1 - (intent.mult or 1)) .. " less, " .. turns(intent.turns)
-  elseif a == "flood" then body = "floods " .. Describe.floodWhere(intent) .. ", " .. turns(intent.turns or 1)
+  elseif a == "flood" then
+    -- The cave-in buries cells (rubble over the water overlay); every other flood floods.
+    local verb = intent.area == "cavein" and "buries " or "floods "
+    body = verb .. Describe.floodWhere(intent) .. ", " .. turns(intent.turns or 1)
   elseif a == "bombs" then
     body = fmtInt(intent.n or 0) .. (intent.n == 1 and " bomb, " or " bombs, ") .. fmtInt(intent.amount or 0)
       .. " dmg each after " .. turns(intent.fuse or 1)
@@ -290,6 +293,7 @@ end
 
 -- Where a flood intent lands: "the bottom row", "the bottom 2 rows", "6 cells".
 function Describe.floodWhere(intent)
+  if intent.area == "cavein" then return "the top row and left column" end
   if intent.rows then
     if intent.rows == 1 then return "the bottom row" end
     return "the bottom " .. fmtInt(intent.rows) .. " rows"
@@ -320,8 +324,10 @@ function Describe.intentShort(intent, run, bodyOnly)
   elseif a == "phase" then body = "out of reach"
   elseif a == "veil" then body = "Heal -" .. pct(1 - (intent.mult or 1))
   elseif a == "flood" then
-    body = (intent.rows and (intent.rows == 1 and "bottom row" or ("bottom " .. fmtInt(intent.rows) .. " rows"))
-      or (fmtInt(intent.n or 0) .. " cells")) .. ", " .. turns(intent.turns or 1)
+    local where = intent.area == "cavein" and "top and left"
+      or (intent.rows and (intent.rows == 1 and "bottom row" or ("bottom " .. fmtInt(intent.rows) .. " rows"))
+        or (fmtInt(intent.n or 0) .. " cells"))
+    body = where .. ", " .. turns(intent.turns or 1)
   elseif a == "bombs" then
     body = fmtInt(intent.n or 0) .. " bombs, " .. fmtInt(intent.amount or 0) .. " dmg in " .. turns(intent.fuse or 1)
   elseif a == "wait" then return name

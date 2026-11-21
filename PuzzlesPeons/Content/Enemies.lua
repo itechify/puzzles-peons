@@ -100,8 +100,11 @@ ns.Enemies = {
     pattern = { "wrench", "blight_dust" },
     asset = "goblin_engineer", icon = I .. "INV_Misc_Wrench_01",
     flavor = "Time is money, friend! Your time, his money." },
+  -- Heroic only: the Overseer's cave-in joins its pattern in Deadmines Heroic runs (Run.floorEnemies). Normal
+  -- runs keep { slash, rally }.
   defias_overseer = { name = "Defias Overseer", attr = "shadow", hp = 980, atk = 220, def = 20, cd = 2,
-    pattern = { "slash", "rally" }, recruit = "defias_bandit", dropRate = 0.12,
+    pattern = { "slash", "rally" }, heroicPattern = { "slash", "cave_in", "rally" },
+    recruit = "defias_bandit", dropRate = 0.12,
     asset = "defias_overseer", icon = I .. "INV_Misc_Head_Human_02",
     flavor = "Back to work, you lot! The ship won't build itself." },
   mine_skeleton = { name = "Mine Skeleton", attr = "shadow", hp = 760, atk = 198, def = 10, cd = 2,

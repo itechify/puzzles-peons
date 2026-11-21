@@ -49,7 +49,7 @@ so a normal run's board keeps exactly `{cols, rows, cells}`:
 - `fx[i] = { kind = "flooded", turns = n }` (Rising Water) belongs to the **cell**. Swaps, gravity and refill move orbs through it; it never moves. `Board.findCombos`
   treats a flooded cell like an empty one, so an orb there never counts and breaks a line: `FFF~F` (cell 4 flooded) is one 3-match of cells 1-3, and a line needs
   three dry orbs in a row. `Board.flood(b, cells, turns)` (an already flooded cell keeps the longer count), `Board.bottomRows(b, n)`, `Board.randomDryCells(b, rng, n)`,
-  `Board.drain(b)`, `Board.tickFlood(b) -> flooded {{cell, turns}}, receded {cells}`, `Board.flooded(b, i)`.
+  `Board.drain(b)`, `Board.tickFlood(b) -> flooded {{cell, turns}}, receded {cells}`, `Board.flooded(b, i)`, `Board.caveInCells(b)` (the cave-in's 10 cells on 6x5, no RNG).
 - `meta[i] = { fuse, dmg, src = actionKey, from = enemyKey }` (Volatile Bombs) belongs to the **orb** of type `"bomb"`. Every Board function that moves an orb moves it
   (`swap`/`applyPath`, `gravity`); every one that changes the type away from bomb drops it (`setType`, `convert`, `convertRandom`, `clear` = a matched bomb is defused,
   `reroll`). `Board.placeBombs(b, rng, n, fuse, dmg, src, from)` draws like `convertRandom`; `Board.tickFuses(b) -> fuses {{cell, fuse}}, exploded {{cell, dmg, src, from}}`
@@ -349,7 +349,7 @@ medals (medal gold goes to `profile.gold` but is not in `rewards.gold`); `reward
 then caps overkill and commits HP. Gravity uses this resolver with fixed damage. Result flags are
 `voided`, `damageAbsorbed` (also `absorbed`) and `resolved`; the presenter consumes those flags for cues.
 The statuses use `{threshold, turns}`, and `Run.validate` repairs malformed optional entries without
-a save-version change. Content's optional `heroicPreemptive` replaces `preemptive` only for Heroic spawn.
+a save-version change. Content's optional `heroicPreemptive` replaces `preemptive` only for Heroic spawn, and `heroicPattern` replaces `pattern` only in Heroic runs (Run.floorEnemies; the Deadmines' Defias Overseer adds the cave-in this way).
 Expiry events use each status key. The committed event log drives plates, chips, HP and cues; skip/reload
 rebuilds them from the committed state. Defeat recap tracks damageVoid (2 blocked moves), damageAbsorb
 and resolve separately after combo shields and before attribute absorb. No new WoW API is used.

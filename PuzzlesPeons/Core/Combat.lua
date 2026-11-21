@@ -490,6 +490,8 @@ function Combat.makeIntent(run, e, rng)
     -- preview promises the count, never which cells).
     intent.rows = spec.rows
     if not spec.rows then intent.n = spec.cells end
+    -- Cave-in (Deadmines Heroic): a fixed area instead of rows or random cells (Board.caveInCells, no RNG).
+    if spec.area then intent.area = spec.area end
     intent.turns = spec.turns
     -- Heroic "tide" (Blackfathom, The Tide Rises): every flood lasts `turns` longer.
     local tide, m = Combat.hasModifier(run, "tide")
@@ -645,9 +647,10 @@ function Combat.enemyAct(run, i, rng, events, preemptive)
     run.status.veil = { mult = it.mult, turns = it.turns }
     ev.status = { veil = { mult = it.mult, turns = it.turns } }
   elseif a == "flood" then
-    -- Rows: no RNG. Random cells: drawn now, from the dry cells.
+    -- Rows and the cave-in area: no RNG. Random cells: drawn now, from the dry cells.
     local cells
-    if it.rows then cells = ns.Board.bottomRows(run.board, it.rows)
+    if it.area == "cavein" then cells = ns.Board.caveInCells(run.board)
+    elseif it.rows then cells = ns.Board.bottomRows(run.board, it.rows)
     else cells = ns.Board.randomDryCells(run.board, rng, it.n or 0) end
     ev.cells = ns.Board.flood(run.board, cells, it.turns)
     ev.turns = it.turns

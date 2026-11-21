@@ -102,7 +102,7 @@ actions, plus optional HP-threshold overrides that fire once and an optional pre
 | `convert` | every orb of one type on the board becomes another (Curse of the Worgen: Heal to Shadow) |
 | `phase` | Shadow Port: the enemy cannot be hit or selected for N moves, but still counts down and acts |
 | `veil` | Veil of Shadow: Heal-orb healing is multiplied by 0.5 for N moves (actives and supplies are not affected) |
-| `flood` | Rising Water: the bottom rows, or N random dry cells, are under water for N moves (see "Board mechanics") |
+| `flood` | Rising Water: the bottom rows, or N random dry cells, are under water for N moves (see "Board mechanics"). Cave-in (`area = "cavein"`): the top row and left column, see "Cave-in (Deadmines Heroic)" |
 | `bombs` | Volatile Bombs: N random orbs become bombs with a fuse; each one left when its fuse runs out explodes (see "Board mechanics") |
 | `enrage` (threshold) | ATK x1.5 once, below a HP fraction |
 | `pattern` (threshold) | a second phase: below a HP fraction the enemy plays its threshold action, then a new cycle (Aku'mai, Thermaplugg) |
@@ -296,6 +296,11 @@ Revision 7.1 (the sim's outliers) and what caused them:
   49%, and adding Gelihast 53% with the Kobolds at 89%. Without Rising Water it wins 52%, and the other squads gain as much. The roster has no Fire, its leader is Nature in a Frost dungeon and two of its
   five members are not Worgen, so Lord of the Pack skips them. Swapping the Gravedigger for a Black Whelp, or the Moonwalker helper for one, made it worse (34 to 35%).
 
+**Cave-in (Deadmines Heroic, Revision 8).** Only the Overseer's Heroic pattern changed, so only Heroic Deadmines squads that meet an Overseer on
+floors 2 and 4 move. The sim (`sim.lua 30 160 "deadmines heroic"`, same seeds, before and after) changed 2 of 12 rows, each by one run of 30:
+kobold+helper L16 67% to 70% (the fastest 25% of wins 15 to 19 turns), kobold+helper L18 83% to 80% (mean winning turns 21.3 to 21.0). No retune.
+The normal sim (`sim.lua 30`) is byte-identical before and after.
+
 ## Board mechanics (Blackfathom Deeps and Gnomeregan)
 
 Each of the last two dungeons brings a **board** mechanic, something that changes where and how you drag rather than a new number on an enemy.
@@ -320,6 +325,31 @@ The Tide Rises.
 **Gnomeregan** (recommended level 24, 6 floors): leper gnomes, irradiated troggs and Thermaplugg's machines. Dark Iron Agents (floors 3 and 5) throw
 three bombs on a 3-turn fuse; Thermaplugg throws three on a 4-turn fuse, and below half HP five on a 3-turn fuse. Viscous Fallout spills Blight and
 poison. Restricted medal: bring at most 3 creatures. Heroic: Fallout.
+
+## Cave-in (Deadmines Heroic)
+
+A Heroic-only board move: the Defias Overseer's **Cave-in** (`cave_in`, an enemy `flood` with `area = "cavein"`). Heroic runs add it to the
+Overseer's pattern (`heroicPattern`, swapped in at spawn by Run.floorEnemies). Normal Deadmines runs keep the Overseer's `{ slash, rally }`.
+
+A 5x4 area cannot be centred on the 6x5 board, so the dry 5x4 sits flush bottom-right (cols 2 to 6, rows 2 to 5) and the rubble covers the
+top row and the left column:
+
+```
+   c:  1 2 3 4 5 6
+   r1  X X X X X X      X = buried (under water), . = dry
+   r2  X . . . . .
+   r3  X . . . . .
+   r4  X . . . . .
+   r5  X . . . . .
+```
+
+That is ten cells on 6x5 (cols + rows - 1 in general, so 12 on a 7x6 board). `Board.caveInCells` returns them with no RNG, so the action draws nothing.
+The cells use the Rising Water cell effect (`Board.flood`): matching, gravity, drain and the water overlay all work as described above, and
+each cell's count says how many moves it has left. The intent reads "buries the top row and left column, 2 turns" (short form: "top and left, 2 turns").
+Two turns is the default; the Heroic tide modifier would lengthen it like any flood, but no Deadmines modifier does.
+
+The rubble is drawn with the water overlay. A `kind = "rubble"` cell effect would need changes to the save string, the map repair and the paint code,
+so it waits for a later pass. Answers: match on the dry 5x4, or drain the water with a drain active.
 
 ## History
 
