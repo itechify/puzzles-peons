@@ -56,7 +56,7 @@ end)
 T.test("enemies reference real actions and recruits; every action is well formed", function()
   local ACTION = { attack = true, blight = true, poison = true, bind = true, shield = true, absorb = true,
     comboShield = true, haste = true, heal = true, wait = true, convert = true, phase = true, veil = true,
-    flood = true, bombs = true }
+    flood = true, bombs = true, damageVoid = true, damageAbsorb = true, resolve = true }
   for _, key in ipairs(sortedKeys(ns.EnemyActions)) do
     local a = ns.EnemyActions[key]
     T.ok(ACTION[a.action], key .. " action")
@@ -69,6 +69,7 @@ T.test("enemies reference real actions and recruits; every action is well formed
     T.ok(ORB[e.attr], key .. " attr")
     T.ok(#e.pattern > 0, key .. " pattern")
     for _, a in ipairs(e.pattern) do T.ok(ns.EnemyActions[a], key .. " pattern " .. a) end
+    if e.heroicPreemptive then T.ok(ns.EnemyActions[e.heroicPreemptive], key .. " heroic preemptive") end
     if e.preemptive then T.ok(ns.EnemyActions[e.preemptive], key .. " preemptive") end
     for _, th in ipairs(e.thresholds or {}) do
       T.ok(th.below > 0 and th.below < 1, key .. " threshold")

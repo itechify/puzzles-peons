@@ -351,3 +351,55 @@ One line per revision, with its reason.
 - **Revision 7.1 (balance pass):** the sim lends the Peon squad the Twilight Acolyte instead of the Black Whelp in Heroic Blackfathom and in Gnomeregan; Thermaplugg is 18,500 HP and 850 ATK;
   Fallout's Blight weight is 0.04 and the two Heroics' multipliers are x1.05 / x1 (Blackfathom) and x1 / x1 (Gnomeregan). Gnomeregan's Swift medal is 12 turns (the pooled sim p25 moved from 13). Reason: the Peon squad won 29% of Heroic Gnomeregan
   and 35 to 41% of Heroic Blackfathom, and the Murloc squad 93% of normal Gnomeregan. The Worgen roster's 41% in Blackfathom is left (see the pacing section).
+
+## Enemy hit rules (damage void, threshold absorb, Resolve)
+
+Enemy actions apply timed `damageVoid`, `damageAbsorb` and `resolve` statuses. Thresholds and durations
+are fixed in the intent. The countdown expires after player attacks, like a combo shield.
+A combo shield checks first; attribute absorb keeps its existing behaviour. Attribute hits then apply
+attribute advantage, shield reduction and DEF (minimum 1). The resulting single hit is checked against
+void first, threshold absorb second, and Resolve last. A hit at or above the void threshold deals zero
+and shows VOID. A hit carrying `pierce = true` skips only void (the hook for Void Piercer, issue #6).
+A hit at or above the damage-absorb threshold heals by that hit's damage, capped at max HP, and shows
+ABSORBED. This is separate from attribute absorb: changing colour alone does not bypass it.
+
+Resolve checks HP immediately before each hit: strictly above 50% HP, a lethal hit leaves 1 HP and
+shows Resolve! once per enemy per presentation. Exact half HP has no protection. Further hits in the
+same move can finish the enemy. Strikes and gravity count as hits. Gravity remains fixed damage
+without DEF, attribute advantage, attribute absorb or combo-shield checks, but checks damage void,
+threshold absorb and Resolve. Gravity can lower HP below half before a strike. Poison affects the
+team only and does not interact with enemy absorb. Tutorial Endure still caps damage afterwards.
+
+Heroic Hogger opens with Last Stand (Resolve, 3 moves). Heroic Defias Watchman opens with Damage Void
+(3000, 2 moves); Heroic Foe Reaper 4000 opens with Damage Absorb (3000, 2 moves). Normal encounters
+are unchanged. Smaller hits, another target or waiting out the shield provide counters; Resolve also
+allows a follow-up hit. The simulation bot scores these rules using the shared final-hit resolver.
+
+### Enemy hit rule pacing sample
+
+30 runs per row, 160 candidate paths, identical seeds, before/after this change. Each row uses a
+helper; `*` marks the evolved leader. Elwynn L8 pooled wins remain 68%; Westfall L12 pooled wins
+change from 78% to 73%. These pools remain inside the 60-80% Heroic target. Individual squads vary
+(as before): the unevolved Peon L12 row falls from 37% to 17%; an evolved leader is a useful counter.
+Winning move counts remain in the existing session band. No base HP, ATK or normal-mode tuning changed.
+
+| Heroic team | Win % before | Win % after | Winning moves before | Winning moves after |
+|---|---:|---:|---:|---:|
+| murloc+helper elwynn heroic L8 | 50 | 50 | 18.5 | 18.5 |
+| kobold+helper elwynn heroic L8 | 100 | 100 | 16.6 | 16.6 |
+| peon+helper elwynn heroic L8 | 53 | 53 | 15.8 | 15.8 |
+| murloc+helper elwynn heroic L10 | 77 | 77 | 18.1 | 18.1 |
+| kobold+helper elwynn heroic L10 | 100 | 100 | 15.5 | 15.5 |
+| peon+helper elwynn heroic L10 | 83 | 83 | 16.2 | 16.2 |
+| murloc+helper westfall heroic L12 | 63 | 53 | 15.4 | 16.1 |
+| murloc*+helper westfall heroic L12 | 100 | 100 | 11.2 | 11.5 |
+| kobold+helper westfall heroic L12 | 80 | 83 | 17.6 | 18.8 |
+| kobold*+helper westfall heroic L12 | 100 | 100 | 12.7 | 14.1 |
+| peon+helper westfall heroic L12 | 37 | 17 | 13.0 | 14.4 |
+| peon*+helper westfall heroic L12 | 87 | 83 | 12.3 | 13.7 |
+| murloc+helper westfall heroic L14 | 93 | 90 | 14.8 | 15.1 |
+| murloc*+helper westfall heroic L14 | 100 | 100 | 11.0 | 11.5 |
+| kobold+helper westfall heroic L14 | 97 | 97 | 17.3 | 19.0 |
+| kobold*+helper westfall heroic L14 | 100 | 100 | 12.6 | 13.5 |
+| peon+helper westfall heroic L14 | 50 | 43 | 14.2 | 15.0 |
+| peon*+helper westfall heroic L14 | 97 | 97 | 11.7 | 13.2 |

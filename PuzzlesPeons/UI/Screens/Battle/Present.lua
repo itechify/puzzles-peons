@@ -316,7 +316,8 @@ end
 -- A hit stopped by a rule: the plate flashes; BLOCKED shows once per enemy per turn, above the plate.
 -- An absorbed hit already shows "+N ABSORBED" with damage numbers on; with them off, ABSORBED shows once.
 function Battle._ruleCue(t, slot)
-  local plate = t.nullified and slot.shieldPlate or slot.absorbPlate
+  local plate = t.voided and slot.rulePlates.damageVoid or (t.resolved and slot.rulePlates.resolve
+    or (t.damageAbsorbed and slot.rulePlates.damageAbsorb or (t.nullified and slot.shieldPlate or slot.absorbPlate)))
   if plate:IsShown() then
     if plate.flashTween then plate.flashTween.dead = true end
     local fr, fg, fb = 1, 0.3, 0.2
@@ -325,14 +326,16 @@ function Battle._ruleCue(t, slot)
     plate.flashTween = S.tw:Add(0.45, function(p) plate.flash:SetAlpha(0.55 * (1 - p)) end, nil, nil, true)
   end
   S.ruleShown = S.ruleShown or {}
-  local key = (t.nullified and "b" or "a") .. tostring(t.enemy)
+  local key = (t.voided and "v" or (t.resolved and "r" or (t.nullified and "b" or "a"))) .. tostring(t.enemy)
   if S.ruleShown[key] then return end
   if t.absorbed and showNumbers() then return end
   S.ruleShown[key] = true
   local x = enemyCenter(t.enemy)
   local y = STAGE_Y + 84
   -- Sized to stay inside a 130 px enemy column; the plate just below says what was missing.
-  if t.nullified then
+  if t.voided or t.resolved then
+    floatText(t.voided and "VOID" or "Resolve!", x, y, { size = 18, r = 1, g = 0.8, b = 0.4, rise = 10, hold = 0.8 })
+  elseif t.nullified then
     floatText("BLOCKED", x, y, { size = 19, r = 1, g = 0.42, b = 0.3, rise = 10, hold = 0.8 })
   else
     floatText("ABSORBED", x, y, { size = 18, r = 0.45, g = 1, b = 0.4, rise = 10, hold = 0.8 })
@@ -349,11 +352,11 @@ local function landHit(t, attr, slotIdx)
   slot.hp:Set(e.hp, e.maxHp, true)
   local r, g, b = orbGlow(attr)
   slot.model:Flash(r, g, b)
-  if not t.nullified and not t.absorbed then slot.model:PlayAnim("CombatWound") end
+  if not t.nullified and not t.absorbed and not t.voided then slot.model:PlayAnim("CombatWound") end
   local x, y = enemyCenter(t.enemy)
   burst(x, y, r, g, b, 90, 0.3)
-  if t.nullified or t.absorbed then Battle._ruleCue(t, slot) end
-  if t.nullified then
+  if t.nullified or t.absorbed or t.voided or t.resolved then Battle._ruleCue(t, slot) end
+  if t.nullified or t.voided then
     -- One big BLOCKED per enemy per turn (a rule cue: shown even with damage numbers off).
   elseif showNumbers() then
     local str, style = hitText(t, attr)
@@ -365,7 +368,11 @@ local function landHit(t, attr, slotIdx)
     style.tagSide = style.tagSide or "left"
     style.rise = 10
     style.x = x + ((si % 2 == 0) and 10 or -10)
-    BU.enemyHitText(t.enemy, str, style, STAGE_Y + 23 + (5 - si) * 19)
+    if t.resolved or t.damageAbsorbed then
+      BU.enemyHitText(t.enemy, str, style, STAGE_Y + (t.resolved and 25 or 65))
+    else
+      BU.enemyHitText(t.enemy, str, style, STAGE_Y + 23 + (5 - si) * 19)
+    end
   end
   play("hit" .. (attr and (attr:sub(1, 1):upper() .. attr:sub(2)) or ""))
   local dEv = S.plan and S.plan.defeat[t]
@@ -470,6 +477,7 @@ function Present.statusTick(ev, seq)
         e.status = e.status or {}
         if ev.what == "enemyShield" then e.status.shield = nil
         elseif ev.what == "absorb" then e.status.absorb = nil
+        elseif ev.what == "damageVoid" or ev.what == "damageAbsorb" or ev.what == "resolve" then e.status[ev.what] = nil
         elseif ev.what == "comboShield" then e.status.comboShield = nil
         elseif ev.what == "phased" then
           -- Back in reach: the plate goes, the model and any target mark return.
@@ -577,6 +585,7 @@ function Present.enemyAction(ev, seq)
         e.status = e.status or {}
         if st.shield then e.status.shield = st.shield end
         if st.absorb then e.status.absorb = st.absorb end
+        for _, key in ipairs({ "damageVoid", "damageAbsorb", "resolve" }) do if st[key] then e.status[key] = st[key] end end
         if st.comboShield then e.status.comboShield = st.comboShield end
         if st.poison then vm.status.poison = st.poison end
         if st.haste then vm.status.haste = st.haste end

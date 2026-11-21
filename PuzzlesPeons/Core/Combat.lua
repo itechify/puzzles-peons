@@ -197,7 +197,7 @@ end
 -- One hit of `raw` damage of `attr` on enemy i. Mutates the enemy's HP (not its dead flag).
 -- summary = the turn summary (nil for actives: a combo shield nullifies them).
 -- Returns { enemy, amount, hp, mult, absorbed, nullified, need (combos, when nullified), endured, killed }.
-function Combat.hitEnemy(run, i, raw, attr, summary)
+function Combat.hitEnemy(run, i, raw, attr, summary, hit)
   local e = run.enemies[i]
   local am = ns.Orbs.mult(attr, e.attr)
   local res = { enemy = i, mult = am > 1 and "strong" or (am < 1 and "weak" or nil) }
@@ -218,6 +218,28 @@ function Combat.hitEnemy(run, i, raw, attr, summary)
   if st.shield then dmg = dmg * (1 - st.shield.reduce) end
   dmg = floor(dmg - (e.def or 0))
   if dmg < 1 then dmg = 1 end
+  return Combat.finishHit(run, i, dmg, res, hit)
+end
+
+-- Shared by attribute hits and gravity (fixed damage, without DEF or attribute mitigation).
+-- Combo shields and attribute absorb keep their existing strike/match scope.
+function Combat.finishHit(run, i, dmg, res, hit)
+  local e = run.enemies[i]
+  local st = e.status or {}
+  res = res or { enemy = i }
+  if st.damageVoid and dmg >= st.damageVoid.threshold and not (hit and hit.pierce) then
+    res.amount, res.hp, res.voided = 0, e.hp, true
+    return res
+  end
+  if st.damageAbsorb and dmg >= st.damageAbsorb.threshold then
+    local before = e.hp
+    e.hp = math.min(e.maxHp, e.hp + dmg)
+    res.amount, res.hp, res.absorbed, res.damageAbsorbed = e.hp - before, e.hp, true, true
+    return res
+  end
+  if st.resolve and e.hp > e.maxHp * st.resolve.threshold and dmg >= e.hp then
+    dmg, res.resolved = math.max(0, e.hp - 1), true
+  end
   local capped = Combat.endureCap(run, e, dmg)
   if capped < dmg then dmg, res.endured = capped, true end
   if dmg > e.hp then
@@ -294,7 +316,7 @@ function Combat.applyAttacks(run, summary, rng, events)
     if a.mass then
       for i, e in ipairs(run.enemies) do
         if Combat.targetable(e) then
-          local t = Combat.hitEnemy(run, i, a.raw, a.attr, summary)
+          local t = Combat.hitEnemy(run, i, a.raw, a.attr, summary, a)
           targets[#targets + 1] = t
           if t.killed then killed[#killed + 1] = i end
         end
@@ -302,7 +324,7 @@ function Combat.applyAttacks(run, summary, rng, events)
     else
       local i = Combat.currentTarget(run)
       if i then
-        local t = Combat.hitEnemy(run, i, a.raw, a.attr, summary)
+        local t = Combat.hitEnemy(run, i, a.raw, a.attr, summary, a)
         targets[1] = t
         if t.killed then killed[1] = i end
       end
@@ -386,6 +408,9 @@ function Combat.tickStatuses(run, events)
       tickTurns(e.status, "shield", "enemyShield", events, { enemy = i })
       tickTurns(e.status, "absorb", "absorb", events, { enemy = i })
       tickTurns(e.status, "comboShield", "comboShield", events, { enemy = i })
+      tickTurns(e.status, "damageVoid", "damageVoid", events, { enemy = i })
+      tickTurns(e.status, "damageAbsorb", "damageAbsorb", events, { enemy = i })
+      tickTurns(e.status, "resolve", "resolve", events, { enemy = i })
       tickTurns(e.status, "phased", "phased", events, { enemy = i })
     end
   end
@@ -440,6 +465,8 @@ function Combat.makeIntent(run, e, rng)
     intent.reduce, intent.turns = spec.reduce, spec.turns
   elseif a == "absorb" then
     intent.attr, intent.turns = spec.attr, spec.turns
+  elseif a == "damageVoid" or a == "damageAbsorb" or a == "resolve" then
+    intent.threshold, intent.turns = spec.threshold, spec.turns
   elseif a == "comboShield" then
     intent.combos, intent.turns = spec.combos, spec.turns
     -- Heroic "fog" (Revision 4): a boss's combo shield asks for more combos. The status copies the intent.
@@ -591,6 +618,9 @@ function Combat.enemyAct(run, i, rng, events, preemptive)
   elseif a == "absorb" then
     e.status.absorb = { attr = it.attr, turns = it.turns }
     ev.status = { absorb = { attr = it.attr, turns = it.turns } }
+  elseif a == "damageVoid" or a == "damageAbsorb" or a == "resolve" then
+    e.status[a] = { threshold = it.threshold, turns = it.turns }
+    ev.status = { [a] = ns.Util.deepCopy(e.status[a]) }
   elseif a == "comboShield" then
     e.status.comboShield = { combos = it.combos, turns = it.turns }
     ev.status = { comboShield = { combos = it.combos, turns = it.turns } }

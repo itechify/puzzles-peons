@@ -285,6 +285,9 @@ ns.Leaders = {
 --                                after `fuse` moves explodes for ATK x mult (or a flat `dmg`) and turns Blight
 -- bind{turns, n}: `n` (default 1) members at once (Blackfathom, Kelris's Sleep).
 ns.EnemyActions = {
+  damage_void = { action = "damageVoid", name = "Damage Void", threshold = 3000, turns = 2, icon = I .. "Ability_Warrior_ShieldWall" },
+  damage_absorb = { action = "damageAbsorb", name = "Damage Absorb", threshold = 3000, turns = 2, icon = I .. "Spell_Holy_PowerWordShield" },
+  last_stand = { action = "resolve", name = "Last Stand", threshold = 0.5, turns = 3, icon = I .. "Ability_Warrior_ShieldWall" },
   -- Generic attacks
   bite = { action = "attack", name = "Bite", mult = 1, icon = I .. "Ability_Hunter_Pet_Wolf" },
   claw = { action = "attack", name = "Claw", mult = 1, icon = I .. "Ability_Druid_Rake" },

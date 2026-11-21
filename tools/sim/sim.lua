@@ -135,6 +135,14 @@ local function scoreCombos(run, combos)
     local d = a.raw * am
     if st.shield then d = d * (1 - st.shield.reduce) end
     d = math.max(1, d - (e.def or 0))
+    if st.damageVoid or st.damageAbsorb or st.resolve then
+      local proxy = { hp = remaining[i], maxHp = e.maxHp, status = st }
+      local t = Combat.finishHit({ enemies = { proxy }, turn = run.turn }, 1, math.floor(d), nil, a)
+      if t.absorbed then dealt = dealt - t.amount else dealt = dealt + t.amount end
+      remaining[i] = proxy.hp
+      if t.killed then kills = kills + 1 end
+      return
+    end
     if d >= remaining[i] then
       dealt = dealt + remaining[i]
       remaining[i] = 0

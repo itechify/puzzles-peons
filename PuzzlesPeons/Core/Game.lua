@@ -58,7 +58,13 @@ local function countTarget(fc, run, t)
   local i = tonumber(t.enemy)
   if not i then return end
   local turn = tonumber(run.turn) or 0
-  if t.nullified then
+  if t.voided or t.damageAbsorbed or t.resolved then
+    local key = t.voided and "damageVoid" or (t.resolved and "resolve" or "damageAbsorb")
+    fc[key] = fc[key] or {}
+    local rec = fc[key][i] or { turns = 0 }
+    fc[key][i] = rec
+    if rec.last ~= turn then rec.turns, rec.last = rec.turns + 1, turn end
+  elseif t.nullified then
     local b = fc.blocked[i] or { turns = 0 }
     fc.blocked[i] = b
     if b.last ~= turn then b.turns, b.last = b.turns + 1, turn end
@@ -89,7 +95,7 @@ local function trackStats(run, events, from)
       local total = 0
       for _, fx in ipairs(ev.effects or {}) do
         for _, t in ipairs(type(fx.targets) == "table" and fx.targets or {}) do
-          total = total + (tonumber(t.amount) or 0)
+          if not t.absorbed then total = total + (tonumber(t.amount) or 0) end
           countTarget(fc, run, t)
         end
       end
@@ -159,6 +165,13 @@ local function defeatCause(run, st)
   if i then
     local name, key = enemyName(run, i)
     return "comboShield", { enemy = name, key = key, turns = b.turns, combos = b.combos }
+  end
+  for _, cause in ipairs({ "damageVoid", "damageAbsorb", "resolve" }) do
+    local ei, rec = most(fc[cause], cause == "damageVoid" and 2 or 1)
+    if ei then
+      local name, key = enemyName(run, ei)
+      return cause, { enemy = name, key = key, turns = rec.turns }
+    end
   end
   local ai, a = most(fc.absorbed, 1)
   if ai then

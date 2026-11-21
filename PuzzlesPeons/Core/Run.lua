@@ -160,9 +160,10 @@ function Run.spawnFloor(run, rng, events, firstClear)
     enemies = Util.deepCopy(run.enemies) }
   for i, e in ipairs(run.enemies) do
     local d = ns.Enemies[e.key]
-    if d.preemptive then
+    local preemptive = run.heroic and d.heroicPreemptive or d.preemptive
+    if preemptive then
       local keepIntent, keepCd = e.intent, e.cd
-      e.override = d.preemptive
+      e.override = preemptive
       e.intent = Combat.makeIntent(run, e, rng)
       Combat.enemyAct(run, i, rng, events, true)
       e.intent, e.cd = keepIntent, keepCd
@@ -343,6 +344,16 @@ function Run.validate(run)
       if type(e.cd) ~= "number" then return false, "enemies" end
     end
     if type(e.status) ~= "table" then e.status = {} end
+    for _, key in ipairs({ "damageVoid", "damageAbsorb", "resolve" }) do
+      local s = e.status[key]
+      if s ~= nil then
+        if type(s) ~= "table" or type(s.threshold) ~= "number" or s.threshold ~= s.threshold
+          or s.threshold <= 0 or s.threshold == math.huge or (key == "resolve" and s.threshold >= 1)
+          or type(s.turns) ~= "number" or s.turns ~= s.turns or s.turns <= 0 or s.turns == math.huge then
+          e.status[key] = nil
+        else s.turns = math.max(1, floor(s.turns)) end
+      end
+    end
   end
   if living == 0 then return false, "enemies" end
   -- Heroic (Revision 4): only `true` counts; the modifier is re-copied from content when it was lost.

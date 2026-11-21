@@ -40,7 +40,7 @@ ns.Enemies = {
     pattern = { "slash" }, recruit = "riverpaw_brute", dropRate = 0.12,
     asset = "riverpaw_runt", icon = I .. "Ability_Hunter_Pet_Hyena",
     flavor = "Hogger's errand boy. Errand: bite you." },
-  hogger = { name = "Hogger", attr = "shadow", hp = 3800, atk = 82, def = 10, cd = 2, boss = true,
+  hogger = { heroicPreemptive = "last_stand", name = "Hogger", attr = "shadow", hp = 3800, atk = 82, def = 10, cd = 2, boss = true,
     pattern = { "hogger_swipe", "savage_maul", "hogger_swipe", "hogger_howl" },
     thresholds = { { below = 0.5, enrage = true } },
     recruit = "hogger",
@@ -82,11 +82,11 @@ ns.Enemies = {
     flavor = "His bound fire spirit is looking for a better employer." },
   -- The floor-4 elite (Revision 3): opens with a telegraphed 3-combo shield, so the rule VanCleef
   -- enforces at 4 combos is met here first. `elite` = always spawned by its floor (see Dungeons).
-  defias_watchman = { name = "Defias Watchman", attr = "shadow", hp = 680, atk = 115, def = 10, cd = 2, elite = true,
+  defias_watchman = { heroicPreemptive = "damage_void", name = "Defias Watchman", attr = "shadow", hp = 680, atk = 115, def = 10, cd = 2, elite = true,
     pattern = { "smoke_bomb", "stab", "stab", "double_slash" }, recruit = "defias_bandit", dropRate = 0.2,
     asset = "defias_watchman", icon = I .. "Ability_Stealth",
     flavor = "Keeps watch over the Brotherhood's farms. Throws smoke first, asks questions never." },
-  foe_reaper_4000 = { name = "Foe Reaper 4000", attr = "fire", hp = 5000, atk = 250, def = 30, cd = 1, boss = true,
+  foe_reaper_4000 = { heroicPreemptive = "damage_absorb", name = "Foe Reaper 4000", attr = "fire", hp = 5000, atk = 250, def = 30, cd = 1, boss = true,
     pattern = { "reaper_harvest", "overheat", "reaper_thresh", "reaper_harvest", "oil_slick" },
     asset = "foe_reaper_4000", icon = I .. "INV_Misc_Gear_03",
     flavor = "Model 4000. Now with 40% more reaping and 100% fewer safety features." },
