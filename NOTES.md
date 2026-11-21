@@ -1,14 +1,15 @@
 # Working notes
 
-## Status (2026-11-20)
+## Status (2026-11-21)
 Six dungeons (Elwynn, Westfall, Deadmines, Shadowfang Keep, Blackfathom Deeps, Gnomeregan), their Heroic versions, supplies, contracts, medals,
 camp XP, evolutions (including Packleader Nandos, Lady Sarevess and Crowd Pummeler 9-60), up to five saved teams and the dual leader all work end
 to end in the emulator: starter, Elwynn tutorial, Hogger, results, rewards, team, next run, up to Thermaplugg. Blackfathom and Gnomeregan bring the
 board mechanics (Rising Water, Volatile Bombs). Save version 8. **Nothing has been verified in the real client**; the emulator is not proof of client fidelity.
 
-Measured on this tree: `bash scripts/test.sh` passes 235 Lua tests; `node --test tools/emulator/test/` passes 27; `tools/qa/scenarios.mjs` holds 30 scenarios
-(`grep -c "^scenario(" tools/qa/scenarios.mjs`); the 9 sets of `tools/qa/shots_all.sh` produce 189 screenshots (`shots_deeps` makes 19 of them).
-`shots_heroic` pins its run seeds, so its boards no longer depend on the clock. Recount these when you change them; do not trust this paragraph.
+Measured on this tree: `bash scripts/test.sh` passes 235 Lua tests; `node --test tools/emulator/test/` passes 27; `tools/qa/scenarios.mjs` holds 34 scenarios
+(`grep -c "^scenario(" tools/qa/scenarios.mjs`); the 10 sets of `tools/qa/shots_all.sh` produce 269 screenshots (`shots_stress` covers a full collection, five teams, six cleared dungeons and a crowded three-enemy floor).
+`shots_heroic` pins its run seeds, so its boards no longer depend on the clock. `tools/qa/compare_shots.py` now compares colour as well as alpha (it used to call every opaque pair identical).
+Recount these when you change them; do not trust this paragraph.
 
 ## How to verify
 - `bash scripts/test.sh`: syntax, accidental globals, TOC files exist, the font lint (ASCII plus the middle dot), and the Lua 5.1 unit tests.
@@ -30,6 +31,14 @@ Measured on this tree: `bash scripts/test.sh` passes 235 Lua tests; `node --test
   SetTexCoord on the masked portrait icon, which the client and the emulator refuse since 464f51c.
 - `node tools/qa/textfit.mjs`: text fit with the client's real fonts. `node tools/qa/selfcheck_coverage.mjs`: `/pp check` probes every referenced texture.
 - `bash tools/install.sh <dir> && python -I tools/qa/check_install.py <dir>/PuzzlesPeons`: the installed copy is complete.
+
+## UI polish pass (2026-11-21)
+Researched Puzzle & Dragons' UI (`docs/research/pad_ui.md`; most sources were unreachable, so much of it is marked recall) and audited every screen
+in the emulator. Done: collection sort and colour filters (settings `collectionSort`, `collectionFilter`), floor pips, two-row enemy intents, a gold
+target frame, hints that wait for room instead of covering countdowns (the tutorial still falls back over the team cards), combo labels in their own
+spots, merged per-enemy hit numbers, an HP bar kept clear of status chips, card ribbons and an empty helper slot, tooltips kept on screen and
+shortened, card levels no longer under the skill pips, Home opening on the next goal, XP numbers on results, and no dead Bring buttons in Supplies.
+Not done from the audit: a filter for the contract picker, Heroic results' "x1.5 +127" reading, the unlabeled supply "+" boxes in the Home header.
 
 ## Decisions
 - **Target client:** WoW Forever 1.60.1.70959, `## Interface: 16001`, the modern 12.x client with Retail-style APIs. Source: `.build.info`, the installed addons, and the sibling BiSpector project's `docs/research/addon-api.md`.

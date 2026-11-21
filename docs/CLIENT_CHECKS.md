@@ -60,6 +60,18 @@ animations exist), sounds (only with `sound`), font metrics, and memory. Items b
 - [ ] Combo-shield and absorb plates stay legible over real 3D models, and the countdown badge highlight on tutorial hint 3 is visible. The Heroic colour is readable on the red Deadmines card.
 - [ ] `FontString:SetFont` after inheriting a font object keeps its colour and shadow (`Theme.FloorFont`). Battle text is at least 11 px.
 
+## UI polish pass (2026-11-21)
+- [ ] Battle header: the floor pips after "Floor 2/4" are visible (cleared gold, current bright and larger, the boss floor red).
+- [ ] Enemy intents read as two rows ("Void Slam" over "522 dmg"): the newline in `SetText` splits the rows, and the lethal intent's lighter red with THICKOUTLINE is readable on every stage tint.
+- [ ] The targeted enemy's gold frame is visible around its whole column, and it goes when that enemy dies.
+- [ ] Team cards: the READY ribbon, the "Bound 2" ribbon, the footer ("Lead Lv22") and the dim empty helper slot read well, and nothing overlaps the countdown badge.
+- [ ] The player HP bar keeps its fill and "738 / 1642" visible with status chips on both sides (narrowed bar), and the dark plates above it (heal, damage, Veiled) are readable.
+- [ ] Combo labels stay in their own spots during a cascade, the "N Combos" total leaves when the turn ends, and several hits on one enemy show as one counting number.
+- [ ] Tooltips that are taller than the space below them move up and end inside the screen (this relies on `GameTooltip:GetHeight()` being right just after `Show()`).
+- [ ] Home: the "N more" tabs in the header row clear the Supplies button with the client's font widths, and the list opens on the Next goal's dungeon.
+- [ ] Team screen: the five colour filter orbs and "Sort: Rarity" sit right of "Collection (N)", and card levels ("Lv 23") are not covered by the skill pips.
+- [ ] Results: each team row shows "+N XP" while its bar fills, then "x / y XP" or "Level up!".
+
 ## Sound
 - [ ] SoundKit and FileDataID sounds play, and are silent when sound is off (`/pp check sound`).
 - [ ] `PlaySoundFile` exists and plays. It is confirmed only by installed addons, not by the API docs; SoundKit sounds still play without it (`/pp check sound`).

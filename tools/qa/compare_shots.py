@@ -17,8 +17,11 @@ for sub in sorted(os.listdir(a)):
         ia, ib = Image.open(fa).convert('RGBA'), Image.open(fb).convert('RGBA')
         if ia.size != ib.size:
             rows.append((sub, n, 'SIZE', f'{ia.size} vs {ib.size}')); ndiff += 1; continue
+        # Every channel counts: Image.getbbox on an RGBA image looks at alpha only, which called all opaque
+        # screenshots identical. Compare colour and alpha as separate images instead.
         d = ImageChops.difference(ia, ib)
-        bbox = d.getbbox()
+        r, g, bl, al = d.split()
+        bbox = ImageChops.lighter(ImageChops.lighter(r, g), ImageChops.lighter(bl, al)).getbbox()
         if bbox is None:
             rows.append((sub, n, 'identical', ''))
         else:
