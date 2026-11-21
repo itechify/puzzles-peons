@@ -296,14 +296,19 @@ function Battle._showDefeat(ev)
   if slot.enrageMark then slot.enrageMark:Hide() end   -- Blood Moon (Battle/Shadow.lua)
   slot.targetMark:Hide()
   slot.targetRing:Hide()
+  if slot.targetFrame then for _, t in ipairs(slot.targetFrame) do t:Hide() end end
   if slot.fadeTween then slot.fadeTween.dead = true end
   slot.fadeTween = S.tw:Add(0.5 * k, function(p) slot:SetAlpha(1 - 0.65 * p) end, nil, 0.2 * k, true)
   if ev.drop then
     local c = creatureDef(ev.drop)
     local x, y = enemyCenter(ev.enemy)
-    -- Low on the dead enemy (over its emptied HP bar and intent), clear of every name on the stage.
-    floatText("Recruit!", x, STAGE_Y + 160, { size = 15, r = 0.5, g = 1, b = 0.5, hold = 1.0, rise = 8,
-      tag = c and c.name or ev.drop, tagColor = { 1, 1, 1 } })
+    -- Low on the dead enemy (over its emptied HP bar and intent), clear of every name on the stage. The
+    -- creature's name is the big line, kept inside the enemy's own column (a long name shrinks to fit), with
+    -- "Recruit!" above it.
+    local col = BU.enemyBox(ev.enemy)
+    floatText(c and c.name or ev.drop, x, STAGE_Y + 166, { size = 14, r = 1, g = 1, b = 1, hold = 1.0, rise = 8,
+      tag = "Recruit!", tagSize = 13, tagColor = { 0.5, 1, 0.5 },
+      box = { left = col.left, right = col.right, top = STAGE_Y + 128, bottom = STAGE_Y + 196 } })
     play("coin")
   end
 end
