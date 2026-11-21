@@ -322,14 +322,25 @@ local function createDetail(f)
   d.leaderText = W.TextBlock(d, "small", FULL, LINE * 2, "text")
   d.leaderText:SetPoint("TOPLEFT", PADX, -174)
 
-  -- The bottom of the panel flows (flowDetail): the evolution line (one or two lines), the awakenings line,
-  -- then the flavor text in what is left.
-  d.evolve = W.TextBlock(d, "small", FULL, LINE * 2, "goldBright")
-  d.evolve:SetPoint("TOPLEFT", PADX, -200)
+  -- The bottom of the panel flows (flowDetail): the evolution line (one line; the requirement is its tooltip),
+  -- the awakenings line, then the flavor text in what is left.
+  d.evolveHit = CreateFrame("Frame", nil, d)
+  d.evolveHit:SetPoint("TOPLEFT", PADX, -202)
+  d.evolveHit:SetSize(FULL, LINE)
+  d.evolve = W.Text(d.evolveHit, "small", nil, "goldBright")
+  d.evolve:SetPoint("TOPLEFT", 0, 0)
+  d.evolve:SetJustifyH("LEFT")
+  d.evolve:SetWidth(FULL)
+  if d.evolve.SetWordWrap then d.evolve:SetWordWrap(false) end
+  W.Tooltip.Attach(d.evolveHit, function()
+    local line = UI.Data.bookEvolveLine(f.detailData)
+    if not line then return nil end
+    return "Evolution", { line, { "Evolving keeps the level, XP and skill level. The Team screen does it.", "dim" } }
+  end)
 
   -- Awakenings (another ticket): this line is theirs. It stays empty, and 1 px high, until that work lands.
   d.awakenings = W.TextBlock(d, "small", FULL, 1, "text")
-  d.awakenings:SetPoint("TOPLEFT", d.evolve, "BOTTOMLEFT", 0, -1)
+  d.awakenings:SetPoint("TOPLEFT", d.evolveHit, "BOTTOMLEFT", 0, -1)
 
   d.flavor = W.TextBlock(d, "small", FULL, LINE * 2, "dim")
   d.flavor:SetPoint("TOPLEFT", d.awakenings, "BOTTOMLEFT", 0, -3)
@@ -353,14 +364,13 @@ local function clearDetail(d)
   end
 end
 
--- Sizes the flowing lines at the panel's bottom from their text: an empty line takes no room, and the flavor
--- text gets whatever is left above the panel's bottom padding (one line when the awakenings line is in use).
+-- Sizes the flowing lines at the panel's bottom from their text: an empty awakenings line takes no room, and
+-- the flavor text gets whatever is left above the panel's bottom padding (two lines today, one once the
+-- awakenings line is in use).
 local function flowDetail(d)
-  local evoH = W.TextHeight(d.evolve, 2)
-  d.evolve:SetHeight(evoH > 0 and evoH or 1)
   local awH = W.TextHeight(d.awakenings, 2)
   d.awakenings:SetHeight(awH > 0 and awH or 1)
-  local top = 200 + (evoH > 0 and evoH or 1) + 1 + (awH > 0 and awH or 1) + 3
+  local top = 202 + LINE + 1 + (awH > 0 and awH or 1) + 3
   local room = DETAIL_H - 6 - top
   local lines = math.max(1, math.min(2, math.floor(room / LINE)))
   d.flavor:SetHeight(lines * LINE)
@@ -411,7 +421,7 @@ local function updateDetail(f)
     d.leaderName:SetText("Leader skill: " .. data.leader.name)
     d.leaderText:SetText(data.leader.text or "")
   end
-  d.evolve:SetText(D.bookEvolveLine(data) or "")
+  d.evolve:SetText(D.bookEvolveShort(data) or "")
   if data.flavor then d.flavor:SetText("\"" .. data.flavor .. "\"") end
   flowDetail(d)
 end

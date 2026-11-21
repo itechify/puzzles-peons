@@ -4281,7 +4281,10 @@ scenario('book', 'the Creature Book (#36) through the real UI: a fresh save (fou
     // The first owned creature is open (the panel is never empty; the Murloc squad before it is unknown).
     qa.check(detailText(qa, 'name') === 'Kobold Geomancer', `${at}: the panel opens on the first owned creature (${detailText(qa, 'name')})`);
     qa.check(detailText(qa, 'stats1') === 'Lv 1: HP 156  ATK 72  RCV 14' && detailText(qa, 'statsMax') === 'Lv 20: HP 468  ATK 215  RCV 42', `${at}: stats at level 1 and the cap (${detailText(qa, 'stats1')} / ${detailText(qa, 'statsMax')})`);
-    qa.check(/^Evolves into Kobold Candlekeeper\. Needs: level 12/.test(detailText(qa, 'evolve')), `${at}: the evolution line (${detailText(qa, 'evolve')})`);
+    qa.check(detailText(qa, 'evolve') === 'Evolves into Kobold Candlekeeper.', `${at}: the evolution line (${detailText(qa, 'evolve')})`);
+    const evoTip = qa.tipOf(`${BOOK}.detail.evolveHit`);
+    qa.check(/^Evolution \| Evolves into Kobold Candlekeeper\. Needs: level 12 \+ Hogger's Trophy Paw \+ 500 gold\./.test(evoTip), `${at}: the evolution tooltip carries the requirement (${evoTip.slice(0, 90)})`);
+    qa.unhover();
     qa.check(detailText(qa, 'owned') === 'In your collection: Lv 1', `${at}: the owned line (${detailText(qa, 'owned')})`);
     qa.check(qa.lua1(`return ${BOOK}.detail.awakenings:GetText() == "" and ${BOOK}.detail.awakenings:GetHeight() <= 1.5`) === true, `${at}: the awakenings line is reserved and empty`);
     // An unknown card: click, detail shows nothing.
@@ -4377,6 +4380,60 @@ scenario('book', 'the Creature Book (#36) through the real UI: a fresh save (fou
       tipSweep(qa, `${at}, Book ${label} top`);
       qa.lua1(`${BOOK}.grid:ScrollTo(99); return 1`); qa.advance(50);
       tipSweep(qa, `${at}, Book ${label} bottom`);
+    }
+    // --- Coverage for the text-fit audit: every creature owned (the Skeleton and every evolved form included, every
+    // dungeon open: the Retired group appears), each one opened; then everything seen with only the starters owned.
+    if (uiScale === 0.64) {
+      qa.lua1(`local ns = PP_NS; local p = PuzzlesPeonsDB.profile
+        for key in pairs(ns.Creatures) do if not ns.Profile.findByKey(p, key) then PP_PROBE.give(key, 7 + #key % 9, #key % 3) end end
+        PP_PROBE.unlockAll()
+        for _, k in ipairs(ns.DungeonOrder) do if k ~= "gnomeregan" then p.dungeons[k].clears = 1 end end
+        ns.Profile.repair(p); ns.UI.Refresh(); return 1`);
+      qa.mustClickText('All'); qa.advance(100);
+      const allExp = expectBook(qa);
+      qa.check(allExp.total === allExp.owned && allExp.total === qa.lua1('local n = 0 for _ in pairs(PP_NS.Creatures) do n = n + 1 end return n'), `${at}: with everything owned the book lists the whole roster, Skeleton included (${allExp.owned} / ${allExp.total})`);
+      qa.check(bookCount(qa) === countText(allExp.owned, allExp.total, allExp.seen), `${at}: the all-owned count (${bookCount(qa)})`);
+      const allKeys = qa.lua1(`local out = {} for _, item in ipairs(${BOOK}.grid.items) do for _, e in ipairs(item.entries or {}) do out[#out + 1] = e.key end end return table.concat(out, ";")`).split(';');
+      let wrong = 0;
+      for (const key of allKeys) {
+        qa.lua1(`${BOOK}:Select("${key}"); ${BOOK}:ShowSelected(); return 1`); qa.advance(120);
+        if (detailText(qa, 'stats1') === '' || !detailText(qa, 'owned').startsWith('In your collection')) wrong++;
+      }
+      qa.check(wrong === 0 && allKeys.length === allExp.total, `${at}: every owned creature's panel filled in (${allKeys.length}, ${wrong} wrong)`);
+      qa.lua1(`${BOOK}:Select("lady_sarevess"); return 1`); qa.advance(50);
+      qa.check(detailText(qa, 'places') === 'Fights in Blackfathom Deeps (elite).', `${at}: an elite that is a creature (${detailText(qa, 'places')})`);
+      qa.lua1(`${BOOK}:Select("skeleton"); return 1`); qa.advance(50);
+      qa.check(detailText(qa, 'name') === 'Mine Skeleton' && detailText(qa, 'places') === '', `${at}: the owned Skeleton is listed (${detailText(qa, 'name')})`);
+      qa.mustClickText('By dungeon'); qa.advance(100);
+      const dHeads = renderedHeaders(qa);
+      qa.check(dHeads.Retired === '1/1/1', `${at}: the Retired group holds the Skeleton (${JSON.stringify(dHeads)})`);
+      const last = qa.lua1(`return #${BOOK}.grid.items`);
+      qa.lua1(`${BOOK}.grid:EnsureVisible(${last}); return 1`); qa.advance(50);
+      const retiredRow = qa.lua1(`for i, row in ipairs(${BOOK}.grid.cells) do if row:IsVisible() and row.head:IsShown() and row.head.group.id == "retired" then return i end end return nil`);
+      if (qa.check(!!retiredRow, `${at}: the Retired header is on screen at the bottom`)) {
+        const t = qa.tipOf(`${BOOK}.grid.cells[${retiredRow}].head`);
+        qa.check(/^Retired \| Owned 1 of 1\. Seen 1\. \| No longer drops anywhere/.test(t), `${at}: the Retired tooltip (${t.slice(0, 70)})`);
+        qa.unhover();
+      }
+      tipSweep(qa, `${at}, Book by dungeon, everything owned, bottom`);
+      // Everything seen, only the starters owned.
+      qa.lua1(`local ns = PP_NS; local p = PuzzlesPeonsDB.profile
+        local keep = {} for _, k in ipairs(ns.Starters.kobold.members) do keep[k] = true end
+        for uid, e in pairs(p.collection) do if not keep[e.key] then p.collection[uid] = nil end end
+        for _, t in ipairs(p.teams) do for s = 1, 5 do if t[s] and not p.collection[t[s]] then t[s] = nil end end end
+        p.seen = {} for key in pairs(ns.Creatures) do p.seen[key] = true end
+        ns.Profile.repair(p); ns.UI.Refresh(); return 1`);
+      qa.mustClickText('All'); qa.advance(100);
+      const seenExp = expectBook(qa);
+      qa.check(seenExp.owned === 4 && seenExp.seen === seenExp.total && bookCount(qa) === countText(4, seenExp.total, seenExp.total), `${at}: everything seen, four owned (${bookCount(qa)})`);
+      const seenKeys = qa.lua1(`local out = {} for _, item in ipairs(${BOOK}.grid.items) do for _, e in ipairs(item.entries or {}) do if e.state == "seen" then out[#out + 1] = e.key end end end return table.concat(out, ";")`).split(';');
+      let wrongSeen = 0;
+      for (const key of seenKeys) {
+        qa.lua1(`${BOOK}:Select("${key}"); ${BOOK}:ShowSelected(); return 1`); qa.advance(120);
+        if (detailText(qa, 'name') === '' || detailText(qa, 'name') === '???' || detailText(qa, 'stats1') !== '' || detailText(qa, 'places') === '') wrongSeen++;
+      }
+      qa.check(wrongSeen === 0 && seenKeys.length === seenExp.total - 4, `${at}: every seen creature's panel shows its name and where (${seenKeys.length}, ${wrongSeen} wrong)`);
+      checkCards(qa, `${at}, everything seen`);
     }
     // The Team screen's layout is untouched by the fourth nav button.
     qa.mustClickText('Team'); qa.advance(300);

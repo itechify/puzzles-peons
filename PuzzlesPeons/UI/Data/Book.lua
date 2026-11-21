@@ -169,6 +169,15 @@ function D.bookEvolveLine(d)
   return nil
 end
 
+-- The one-line form for the detail panel: "Evolves into Kobold Candlekeeper." or "Evolved from Kobold Geomancer."
+-- (the requirement is the line's tooltip, D.bookEvolveLine). nil when there is nothing to say.
+function D.bookEvolveShort(d)
+  if not d or d.state == "unknown" then return nil end
+  if d.evolvesToName then return "Evolves into " .. d.evolvesToName .. "." end
+  if d.evolvedFromName then return "Evolved from " .. d.evolvedFromName .. "." end
+  return nil
+end
+
 -- Tooltip for a book card: title, body lines (the W.Tooltip body format).
 function D.bookCardTooltip(entry)
   if not entry or entry.state == "unknown" then
