@@ -17,6 +17,7 @@ local fmtInt = BU.fmtInt
 local FONT = BU.FONT
 local MIN_FONT = BU.MIN_FONT
 local animK = BU.animK
+local TARGET_H = 152 -- the target frame's height: from the name down past the HP bar (slot y 134..148)
 local S
 BU.onState(function(s) S = s end)
 local orbColor = BU.orbColor
@@ -124,6 +125,22 @@ function Battle._buildEnemySlot(s, parent, i)
   tgt:SetPoint("TOP", slot, "TOP", 0, 10)
   tgt:Hide()
   slot.targetMark = tgt
+  -- A gold frame around the targeted enemy's column (name down to the HP bar): only the target has one.
+  local frame = {}
+  local function edge(anchor, y, w, h)
+    local t = slot:CreateTexture(nil, "OVERLAY", nil, 6)
+    t:SetColorTexture(1, 0.82, 0.25, 1)
+    t:SetSize(w or 2, h or 2)
+    t:SetPoint(anchor, slot, anchor, 0, y)
+    t:Hide()
+    frame[#frame + 1] = t
+    return t
+  end
+  local top, bottom = edge("TOPLEFT", 0), edge("TOPLEFT", -(TARGET_H - 2))
+  edge("TOPLEFT", 0, 2, TARGET_H)
+  edge("TOPRIGHT", 0, 2, TARGET_H)
+  frame.top, frame.bottom = top, bottom
+  slot.targetFrame = frame
   local ring = slot:CreateTexture(nil, "BACKGROUND", nil, 2)
   ring:SetTexture(ns.OrbArt.Media("glow"))
   ring:SetBlendMode("ADD")
@@ -443,9 +460,11 @@ local function refreshIntent(i)
     local lethal = it.action == "attack" and intentDamage(it, ns.db and ns.db.run) >= (S.vm.hp or 0)
     if lethal then
       slot.intentIcon:SetTexture(SKULL)
-      slot.intentText:SetTextColor(1, 0.3, 0.25)
+      slot.intentText:SetFont(FONT, MIN_FONT, "THICKOUTLINE")
+      slot.intentText:SetTextColor(1, 0.5, 0.42)
     else
       slot.intentIcon:SetTexture(it.icon or ACTION_ICON[it.action] or ACTION_ICON.wait)
+      slot.intentText:SetFont(FONT, MIN_FONT, "OUTLINE")
       slot.intentText:SetTextColor(1, 0.9, 0.7)
     end
     slot.lethal = lethal
@@ -500,6 +519,7 @@ local function refreshEnemy(i)
   local isTarget = (target == i) and not e.dead and not phased(e)
   slot.targetMark:SetShown(isTarget)
   slot.targetRing:SetShown(isTarget)
+  for _, t in ipairs(slot.targetFrame) do t:SetShown(isTarget) end
   if slot.deadShown ~= (e.dead and true or false) then
     slot.deadShown = e.dead and true or false
     slot.model:SetDead(slot.deadShown, false)
@@ -529,6 +549,8 @@ local function layoutEnemies(animateIn)
       slot:ClearAllPoints()
       slot:SetPoint("TOP", S.stage, "TOPLEFT", xs[i], 0)
       slot.model.frame:SetWidth(w)
+      slot.targetFrame.top:SetWidth(w)
+      slot.targetFrame.bottom:SetWidth(w)
       -- The chips' rule (HP bar's left edge to the slot's right, 3 px in), less the icon's 18 px.
       slot.intentText:SetWidth(floor((w + 120) / 2) - 3 - 18)
       slot.chips:SetWidth(floor((w + 120) / 2) - 3) -- from the HP bar's left edge to the slot's right
@@ -609,7 +631,8 @@ function Battle._enemyTooltip(owner, i)
   if mu then lines[#lines + 1] = { mu, "gold" } end
   local D = ns.Describe
   if D and e.intent and not e.dead then
-    lines[#lines + 1] = { "In " .. fmtInt(e.cd or 0) .. " turn(s): " .. D.intent(e.intent, ns.db and ns.db.run), "gold" }
+    local cd = floor(e.cd or 0)
+    lines[#lines + 1] = { "In " .. fmtInt(cd) .. (cd == 1 and " turn: " or " turns: ") .. D.intent(e.intent, ns.db and ns.db.run), "gold" }
     if s.slots[i] and s.slots[i].lethal then
       lines[#lines + 1] = { "This attack can defeat your team. Heal, shield or kill it first.", "bad" }
     end

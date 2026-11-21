@@ -161,7 +161,8 @@ function Present.supply(ev, seq)
     if list and list[ev.index] then list[ev.index].used = true end
     refreshSupplies()
     if instant then return end
-    banner(def and def.name or tostring(ev.key), "Supply", 0.7, 0.9, 1, 0.4 + 0.5 * k)
+    -- Over the board (idle while the supply plays), not over the intent lines in the stage.
+    banner(def and def.name or tostring(ev.key), "Supply", 0.7, 0.9, 1, 0.4 + 0.5 * k, "board")
     burst(x0, y0, 0.7, 0.9, 1, 70, 0.35)
     play("active")
   end, 0.3 * k)

@@ -29,17 +29,18 @@ end
 -- input is allowed, and never over enemy names, HP bars, intents, status chips or plates, or the
 -- countdown badges. First choice: the free strip at the foot of the stage, under the lowest intent or
 -- chip row. Else the band over the models, above the highest plate and below the badges. The plate and
--- chip heights mirror buildEnemySlot (HP bar at slot y 134, intent text at 150, chips at 180). When neither
--- fits, over the team's cards.
-local function hintTop(h)
+-- chip heights mirror buildEnemySlot (HP bar at slot y 134, intent text at 150, chips at 180).
+-- When neither fits: nil for a one-time hint (it waits for a later idle turn with room, see showContextHint:
+-- a crowded stage is a busy moment to read, and the same text is in the enemy tooltips), but the first-run
+-- tutorial must show, so it takes the team's cards (it takes no mouse, and goes when an orb is picked up).
+local function hintTop(h, mustShow)
   local used, plateTop = 0, 132
   for i = 1, 3 do
     local slot = S.slots[i]
     if slot and slot:IsShown() then
       if slot.intentText:IsShown() then
-        local th = slot.intentText.GetStringHeight and slot.intentText:GetStringHeight() or 0
-        if not th or th <= 0 then th = 27 end
-        used = max(used, 150 + min(27, th))
+        -- Two rows always (the line may be one row now, but a longer intent next turn needs both).
+        used = max(used, 150 + 27)
       end
       local rows = slot.chips and slot.chips.rows or 0
       if rows > 0 then used = max(used, 180 + rows * CHIP_H + (rows - 1) * 2) end
@@ -54,26 +55,28 @@ local function hintTop(h)
   if footBottom - (STAGE_Y + used + 3) >= h then return footBottom - h end
   local bandTop = STAGE_Y + 58
   if (STAGE_Y + plateTop - 2) - bandTop >= h then return bandTop end
-  -- Tight stage (a boss with plates, enemies with status chips): no free band in the stage, and the hint
-  -- must not hide the countdowns it may be about. It goes over the team's cards instead (it takes no
-  -- mouse, so a ready card under it still fires, and it goes when an orb is picked up).
+  if not mustShow then return nil end
   return BU.TEAM_Y + max(0, floor((BU.CARD_H - h) / 2))
 end
 
 -- Shows the hint panel in the stage (see hintTop), sized to its text. The tutorial's guide path is on the
--- board, so the panel and the path never overlap.
-local function showHint(str)
+-- board, so the panel and the path never overlap. Returns false when a one-time hint (mustShow nil) has no
+-- room right now.
+local function showHint(str, mustShow)
   local s = S
   local hint = s.hint
   hint.text:SetText(str)
   local h = hint.text.GetStringHeight and hint.text:GetStringHeight() or 0
   if not h or h <= 0 then h = 28 end
   local ph = max(30, min(64, floor(h + 12)))
+  local top = hintTop(ph, mustShow)
+  if not top then return false end
   hint:SetHeight(ph)
   hint:ClearAllPoints()
-  hint:SetPoint("TOP", s.inner, "TOPLEFT", CW / 2, -hintTop(ph))
+  hint:SetPoint("TOP", s.inner, "TOPLEFT", CW / 2, -top)
   hint:Show()
   Battle._hintFocus(str)
+  return true
 end
 
 -- The first-run tutorial (guide path on move 1, then one hint before each scripted move:
@@ -97,7 +100,7 @@ local function refreshTutorial()
   local path = (step == 1 and run.floor == 1) and (tut.path or def.path) or nil
   if path then s.view:ShowGuide(path) else s.view:HideGuide() end
   if hintText then
-    showHint(hintText)
+    showHint(hintText, true)
     return true
   end
   s.hint:Hide()
@@ -180,20 +183,28 @@ local function showContextHint()
   local p = db and db.profile
   local run = db and db.run
   if not (p and run and s.vm) or type(p.tutorial) ~= "table" then return end
+  -- A hint that found no room (see hintTop) waits here and is tried again on the next idle turn.
+  local wait = s.pendingHint
+  if wait and run.heroic ~= true then s.pendingHint = nil; wait = nil end
+  if wait then
+    if showHint(wait.text) then s.hintKey = wait.key; s.pendingHint = nil end
+    return
+  end
   -- A Heroic modifier met for the first time comes before everything else (Revision 4). The flag is
   -- profile.tutorial["heroic_" .. modifier key]; UI.Data.heroicHint sets it and gives the text once.
   local D = ns.UI and ns.UI.Data
   local heroicHint = run.heroic == true and D and D.heroicHint and D.heroicHint() or nil
   if heroicHint then
-    showHint(heroicHint)
-    s.hintKey = "heroic"
+    if showHint(heroicHint) then s.hintKey = "heroic" else s.pendingHint = { key = "heroic", text = heroicHint } end
     return
   end
   for _, h in ipairs(HINTS) do
     if not p.tutorial[h.key] and h.when(s.vm, run.board, run) then
-      p.tutorial[h.key] = true
-      showHint(h.text)
-      s.hintKey = h.key
+      -- Flagged only once it shows: on a crowded stage it comes on a later idle turn that has room.
+      if showHint(h.text) then
+        p.tutorial[h.key] = true
+        s.hintKey = h.key
+      end
       return
     end
   end
