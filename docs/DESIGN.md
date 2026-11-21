@@ -321,6 +321,30 @@ The Tide Rises.
 three bombs on a 3-turn fuse; Thermaplugg throws three on a 4-turn fuse, and below half HP five on a 3-turn fuse. Viscous Fallout spills Blight and
 poison. Restricted medal: bring at most 3 creatures. Heroic: Fallout.
 
+## Creature Book (#36)
+
+The Book nav button opens a grid of every creature in the roster with what the player knows about each one.
+
+- **States.** *Owned*: the creature, or the form it evolved into, is in the collection (so a Tidehunter stays owned after it becomes a
+  Tidecaller, and the Tidecaller counts too). *Seen*: `profile.seen[key]` is set. *Unknown*: everything else; the card is a dark tile with
+  "???", and neither the card, its tooltip nor the detail panel shows the creature's name, colours, stars or art.
+- **What marks a creature seen** (all inside core commits, `Profile.markSeen`): recruiting it (starter squad, drop, contract), meeting it as an
+  enemy (every enemy of a spawned floor marks the creature it drops and, when the enemy shares a creature's key such as Lady Sarevess or the
+  Crowd Pummeler, itself), and knowing a creature marks every form it evolves into (its tooltip names the next form anyway). A drop lost to
+  a defeat was still seen. A save from before the book gets the field rebuilt on load: every owned creature, and every creature that can
+  appear in a dungeon with at least one clear.
+- **What each state shows.** Seen: name, colours, family, stars, where it appears (only dungeons the profile has opened; an evolved form with
+  no floor of its own says what it evolves from). Owned: that plus stats at level 1 and at the level cap, the active and leader skills, the
+  evolution requirement or origin, flavor text, and what the player holds ("In your collection: Lv 12, skill 1", or "as Kobold
+  Candlekeeper (Lv 14)"). Awakenings get a line of their own in the panel once they exist.
+- **Grouping and counts.** All (one list: the starter squads in squad order, each evolution right after its base, then the dungeons in order),
+  By family (a creature's first family), By dungeon (the starter squads and their evolutions first, then each dungeon's creatures: those its
+  enemies drop and those standing on its floors, plus the evolutions of creatures with no floor anywhere). A creature that drops in two
+  dungeons is in both groups, so the dungeon counts do not add up to the total. Every group and the header show "owned / total owned, seen".
+  The retired Mine Skeleton is listed (and counted) only while owned, in a Retired group.
+- **Where it drops.** The chance shown is the player's current one, pity included (`Describe.dungeonDrops`); a boss reads "100% first
+  clear" until the dungeon's first clear, then its repeat chance. The full list (enemies, floors) is the places line's tooltip.
+
 ## History
 
 One line per revision, with its reason.

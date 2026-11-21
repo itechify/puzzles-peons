@@ -22,6 +22,7 @@ local SETTING_DEFAULTS = {
   sound = true, anim = "full", moveTime = "standard", combat = "hide",
   reopenAfterCombat = false, showDamageNumbers = true,
   collectionSort = "rarity", collectionFilter = "all",
+  bookMode = "all",
 }
 
 function D.setting(key)

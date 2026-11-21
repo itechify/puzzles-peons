@@ -88,6 +88,9 @@ animations exist), sounds (only with `sound`), font metrics, and memory. Items b
 - [ ] The dungeon card state line beside Start, the one-row Next line, a defeat tip of 3+ lines, and the Home header (Supplies button, two slots, six-digit gold) fit.
 - [ ] Team tabs (Team screen and Home title row) are readable and clickable, their leader icons render, and the Restricted medal tooltip's "Team N qualifies" line fits.
 - [ ] "Normal" and "Heroic" fit their 41 px halves of the card switch, and "The Deadmines" fits beside it (about 5% headroom in the emulator).
+- [ ] Creature Book (#36): the four nav labels fit their 90 px buttons; in the detail panel the two stat lines, the "In your collection as ..." line,
+      the places line ("Drops in Westfall (20%) and The Deadmines (12%).") and the two-line evolution line fit; an unknown card's "???" sits centred
+      and its dark question-mark tile does not read as a creature; a seen card's dimmed icon (alpha 0.55) still reads as the creature.
 
 ## Session fit and performance
 - [ ] With the window hidden, the addon's CPU is about 0 (`C_AddOnProfiler` or the AddOn performance panel). With the Battle screen open, the tutorial finished and no input, it is also about 0 (the emulator shows 0 OnUpdate frames). A parked tutorial pointer uses about 0 CPU, loops three times and wakes when the cursor enters the board.
