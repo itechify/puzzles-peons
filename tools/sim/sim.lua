@@ -89,6 +89,9 @@ local DIRS = { { -1, -1 }, { 0, -1 }, { 1, -1 }, { -1, 0 }, { 1, 0 }, { -1, 1 },
 -- maxLen: longest path the bot tries; it scales with the move window (14 steps at the standard 5 s).
 local function randomPath(b, rng, maxLen)
   local start = rng:int(1, 30)
+  -- Locked orbs (#18) cannot be picked up or entered. These draws happen only on a board with locks, so a run
+  -- without them draws exactly what it always did.
+  while Board.isLocked(b, start) do start = rng:int(1, 30) end
   local len = rng:int(4, maxLen or 14)
   local path = { start }
   local prev
@@ -100,9 +103,10 @@ local function randomPath(b, rng, maxLen)
       local nc, nr = c + d[1], r + d[2]
       if Board.inBounds(b, nc, nr) then
         local j = Board.idx(b, nc, nr)
-        if j ~= prev then opts[#opts + 1] = j end
+        if j ~= prev and not Board.isLocked(b, j) then opts[#opts + 1] = j end
       end
     end
+    if #opts == 0 then break end
     local nxt = opts[rng:int(1, #opts)]
     path[#path + 1] = nxt
     prev, cur = cur, nxt
@@ -166,7 +170,13 @@ local function scoreCombos(run, combos)
     for _, m in pairs(run.board.meta) do sum, n = sum + (m.dmg or 0), n + 1 end
     if n > 0 then defused = summary.orbs.bomb * (sum / n) / run.maxHp * 100 * 1.2 end
   end
+  -- Poison orbs (#19): matching them costs HP, so the bot counts the damage against the move.
+  local poisoned = 0
+  if summary.orbs.poison then
+    poisoned = summary.orbs.poison * math.max(1, math.floor(run.maxHp * Combat.POISON_ORB_PCT)) / run.maxHp * 100 * 1.5
+  end
   return (dealt / math.max(1, totalHp)) * 100 + kills * 15 + (used / run.maxHp) * 100 * w + summary.total * 1.5 + defused
+    - poisoned
 end
 
 local function choosePath(db, rng)

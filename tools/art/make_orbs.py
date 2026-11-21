@@ -9,6 +9,8 @@ emulator shows PNGs). Pillow is the only dependency; numpy is not needed.
 
 Textures:
   <orb>.tga        128x128 glossy gem per orb type, with a distinct symbol (colour-blind safe)
+  poison.tga       128x128 toxic orb (Poison orbs): a dark gem with a neon green venom drop
+  lock.tga         128x128 transparent padlock overlay for Locked orbs (the UI draws it over the orb)
   bomb.tga         128x128 iron bomb orb (Volatile Bombs): fuse cap and spark, a dark centre plate where
                    the UI draws the fuse count
   water.tga        64x64   flooded-cell overlay (Rising Water): translucent water with wave lines
@@ -48,6 +50,8 @@ ORBS = {
     "shadow": {"body": (112, 50, 196),  "light": (196, 150, 255), "sym": (244, 232, 255)},
     "heal":   {"body": (236, 82, 146),  "light": (255, 186, 214), "sym": (255, 244, 248)},
     "blight": {"body": (104, 118, 72),  "light": (176, 196, 120), "sym": (226, 236, 196)},
+    # Poison: a dark gem with a neon venom drop, so it reads apart from Nature green and Blight olive.
+    "poison": {"body": (34, 40, 32),    "light": (98, 176, 44),   "sym": (176, 255, 60)},
 }
 
 
@@ -330,9 +334,32 @@ def sym_skull(N):
     return m
 
 
+def sym_drop(N):
+    """Venom drop (Poison): a teardrop with a bubble inside and a small drip beside it."""
+    m = Image.new("L", (N, N), 0)
+    d = ImageDraw.Draw(m)
+    cx, cy = N / 2, N / 2 + N * 0.04
+    R = N * 0.20
+    # Teardrop: a circle with a pointed top.
+    d.ellipse([cx - R, cy - R * 0.9, cx + R, cy + R * 1.1], fill=255)
+    d.polygon([(cx, cy - R * 2.0), (cx - R * 0.93, cy - R * 0.1), (cx + R * 0.93, cy - R * 0.1)], fill=255)
+    # A bubble cut out of the drop and one small bubble beside it.
+    b = R * 0.36
+    d.ellipse([cx - R * 0.35 - b, cy + R * 0.25 - b, cx - R * 0.35 + b, cy + R * 0.25 + b], fill=0)
+    b2 = R * 0.17
+    d.ellipse([cx + R * 0.38 - b2, cy + R * 0.62 - b2, cx + R * 0.38 + b2, cy + R * 0.62 + b2], fill=0)
+    # A second, smaller drip to the right.
+    r2 = R * 0.30
+    x2, y2 = cx + R * 1.45, cy - R * 0.35
+    d.ellipse([x2 - r2, y2 - r2 * 0.9, x2 + r2, y2 + r2 * 1.1], fill=255)
+    d.polygon([(x2, y2 - r2 * 2.0), (x2 - r2 * 0.93, y2 - r2 * 0.1), (x2 + r2 * 0.93, y2 - r2 * 0.1)], fill=255)
+    return m
+
+
 SYMBOLS = {
     "fire": sym_flame, "frost": sym_snowflake, "nature": sym_leaf, "holy": sym_sun,
     "shadow": sym_eye, "heal": sym_heart, "blight": sym_skull,
+    "poison": sym_drop,
 }
 
 
@@ -425,6 +452,45 @@ def composite_symbol(base, mask, pal):
     a = ImageChops.multiply(out.getchannel("A"), base.getchannel("A").point(lambda v: 255 if v > 0 else 0))
     out.putalpha(ImageChops.lighter(a, base.getchannel("A")))
     return out
+
+
+def make_lock():
+    """Padlock overlay for Locked orbs: a steel shackle over a brass body with a keyhole, dark outline, on a
+    transparent square. The UI draws it over the orb at about half its size."""
+    N = 128 * SS
+    img = Image.new("RGBA", (N, N), (0, 0, 0, 0))
+    d = ImageDraw.Draw(img)
+    cx = N / 2
+    outline = (30, 22, 14, 255)
+    # Shackle: a thick arch rising from the body.
+    sw = N * 0.30
+    top, bot = N * 0.13, N * 0.52
+    t = N * 0.075
+    d.rounded_rectangle([cx - sw, top - t * 0.3, cx + sw, bot + N * 0.2], radius=int(sw), fill=outline)
+    d.rounded_rectangle([cx - sw + t * 0.9, top + t * 0.7, cx + sw - t * 0.9, bot + N * 0.3], radius=int(sw - t), fill=(0, 0, 0, 0))
+    d.rounded_rectangle([cx - sw + t * 0.4, top + t * 0.1, cx + sw - t * 0.4, bot + N * 0.3], radius=int(sw - t * 0.4), outline=(190, 198, 210, 255), width=int(t * 1.1))
+    # Body.
+    bx0, by0, bx1, by1 = cx - N * 0.37, N * 0.47, cx + N * 0.37, N * 0.90
+    d.rounded_rectangle([bx0 - N * 0.02, by0 - N * 0.02, bx1 + N * 0.02, by1 + N * 0.02], radius=int(N * 0.09), fill=outline)
+    body = Image.new("RGBA", (N, N), (0, 0, 0, 0))
+    bp = body.load()
+    mask = Image.new("L", (N, N), 0)
+    ImageDraw.Draw(mask).rounded_rectangle([bx0, by0, bx1, by1], radius=int(N * 0.08), fill=255)
+    top_c, bot_c = (255, 220, 110), (196, 134, 40)
+    for y in range(int(by0), int(by1)):
+        c = mix(top_c, bot_c, (y - by0) / (by1 - by0))
+        for x in range(int(bx0), int(bx1)):
+            bp[x, y] = (int(c[0]), int(c[1]), int(c[2]), 255)
+    body.putalpha(mask)
+    img.alpha_composite(body)
+    d = ImageDraw.Draw(img)
+    # Highlight strip and keyhole.
+    d.rounded_rectangle([bx0 + N * 0.05, by0 + N * 0.04, bx1 - N * 0.05, by0 + N * 0.10], radius=int(N * 0.03), fill=(255, 245, 200, 200))
+    ky = (by0 + by1) / 2 + N * 0.01
+    kr = N * 0.07
+    d.ellipse([cx - kr, ky - kr, cx + kr, ky + kr], fill=outline)
+    d.polygon([(cx - kr * 0.55, ky + kr * 0.3), (cx + kr * 0.55, ky + kr * 0.3), (cx + kr * 0.85, ky + kr * 2.6), (cx - kr * 0.85, ky + kr * 2.6)], fill=outline)
+    return down(img, 128)
 
 
 BOMB = {"body": (74, 72, 84), "light": (178, 176, 196), "sym": (255, 236, 200)}
@@ -716,7 +782,7 @@ def make_stage():
 def main():
     jobs = [(name, (lambda n=name: make_orb(n))) for name in ORBS]
     jobs += [
-        ("bomb", make_bomb), ("water", make_water),
+        ("bomb", make_bomb), ("lock", make_lock), ("water", make_water),
         ("glow", make_glow), ("ring", make_ring), ("flash", make_flash), ("spark", make_spark),
         ("dropshadow", make_shadow), ("cell", make_cell), ("portrait_ring", make_portrait_ring),
         ("badge", make_badge), ("pointer", make_pointer), ("chevron", make_chevron), ("bar", make_bar),

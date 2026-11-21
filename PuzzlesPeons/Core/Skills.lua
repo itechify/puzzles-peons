@@ -299,6 +299,12 @@ local function applyEffect(run, member, e, rng, after)
     return { kind = "cure", cured = cured }
   elseif k == "cleanse" then
     local changed = Board.convert(run.board, "blight", "heal")
+    -- Poison orbs turn to Heal too. With none on the board `changed` is exactly the Blight list as before.
+    local poison = Board.convert(run.board, "poison", "heal")
+    if #poison > 0 then
+      for _, i in ipairs(poison) do changed[#changed + 1] = i end
+      table.sort(changed)
+    end
     local cured = run.status.poison ~= nil
     run.status.poison = nil
     return { kind = "cleanse", to = "heal", changed = changed, cured = cured }
@@ -341,6 +347,9 @@ local function applyEffect(run, member, e, rng, after)
   elseif k == "drain" then
     -- Rising Water: every flooded cell is dry again. No RNG.
     return { kind = "drain", cells = Board.drain(run.board) }
+  elseif k == "unlock" then
+    -- Locked orbs: every lock comes off (the orbs stay). No RNG.
+    return { kind = "unlock", cells = Board.unlockAll(run.board) }
   elseif k == "defuse" then
     -- Volatile Bombs: every bomb becomes `to` (default Fire) and its fuse goes. No RNG.
     local to = e.to or "fire"

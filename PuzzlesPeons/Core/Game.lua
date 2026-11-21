@@ -129,7 +129,7 @@ local function trackStats(run, events, from)
       fc.poison.amount = fc.poison.amount + (tonumber(ev.amount) or 0)
       fc.poison.ticks = fc.poison.ticks + 1
     end
-    if ev.hp and (ev.type == "enemyAction" or ev.type == "statusTick" or ev.type == "explode") then
+    if ev.hp and (ev.type == "enemyAction" or ev.type == "statusTick" or ev.type == "explode" or ev.type == "poisonOrbs") then
       if not st.lowestHp or ev.hp < st.lowestHp then st.lowestHp = ev.hp end
     end
   end
@@ -596,6 +596,10 @@ function Game.moveTime(db)
 end
 
 -- Validates a drag path against the board without touching it. Returns swaps or nil, reason.
+-- Locked orbs (Board.isLocked) are walls: a path that starts on a locked orb, or enters a locked cell, is
+-- rejected with "locked" (no turn, no RNG drawn), not cut short. BoardView and DragPath never produce one,
+-- so a rejection here means a scripted or stale path. Locked cells never move during a path (only the held
+-- orb and the orbs it swaps with do, and neither is locked), so checking the board as it is now is exact.
 local function checkPath(board, path)
   if type(path) ~= "table" or #path < 2 then return nil, "noSwap" end
   local n = ns.Board.size(board)
@@ -611,6 +615,11 @@ local function checkPath(board, path)
     end
   end
   if swaps == 0 then return nil, "noSwap" end
+  if board.mods then
+    for k = 1, #path do
+      if ns.Board.isLocked(board, path[k]) then return nil, "locked" end
+    end
+  end
   return swaps
 end
 
@@ -641,6 +650,7 @@ function Game.submitMove(db, path)
   Combat.applyAttacks(run, summary, rng, events)
   Combat.checkThresholds(run, events)
   Combat.applyHeal(run, summary, events)
+  Combat.applyPoisonOrbs(run, summary, events)
   -- 4. statuses, then the board's hazards (floods recede, fuses burn, bombs go off) while the floor
   -- is still being fought. After poison, so poison's 1 HP floor never undoes an explosion.
   Combat.tickStatuses(run, events)

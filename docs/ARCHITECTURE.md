@@ -60,6 +60,13 @@ so a normal run's board keeps exactly `{cols, rows, cells}`:
   `Board.setMod(b, i, key, n | nil)`. Serialized after the bomb section as `;o=<cell>:<key>=<n>:...` (keys sorted); `Run` repair drops malformed entries.
 - `Board.findCombos` gives each combo `count`, `lines`, `fullRow`, `fullCol`, `cross`, `L`, `box` and `shape` (`Board.shapeOf`: box, cross, L, row, four or nil).
   The board event's steps carry them to the UI.
+- Locked orbs (#18) are the `lock` modifier (value always 1, no timer): `Board.isLocked(b, i)`, `Board.lockedCount`, `Board.lock(b, cells)` (skips empty and locked cells, stops at
+  `Board.LOCK_MAX` = 12, lowest cell first), `Board.lockRandom(b, rng, n)` (one shuffle of the unlocked orbs, like `convertRandom`), `Board.lockType(b, t)` (no RNG),
+  `Board.unlockAll(b)`. A lock moves with its orb (swap, gravity), survives `setType`/`convert` and goes when the orb is matched or on a reroll.
+  Poison orbs (#19) are an orb type, `"poison"`, letter `P`: in `Board.ALL_TYPES` but not `Board.SKY_TYPES`, made by `Board.placePoison(b, rng, n)` (capped at `Board.POISON_MAX` = 8,
+  no draw at the cap).
+- `DragPath.new(cols, rows, startCell, x, y, blocked)`: `blocked(cell)` is a wall. The tracker never steps into a blocked cell, a blocked diagonal slides along a free side, and the scan
+  in `_segment` moves on past a target it cannot reach, so the same gesture gives the same path however it is cut into segments.
 - `Board.serialize` writes a plain board exactly as before (`"FFINLH/..."`) and adds `;w=<cell>:<turns>,...` and `;m=<cell>:<fuse>:<dmg>:<src>:<from>,...` sections only
   when the maps exist; `deserialize` reads both forms. `Board.copy` deep-copies the maps.
 
@@ -134,6 +141,7 @@ newer build keeps its version and only gets what this build needs repaired. A sh
 - v6: a dungeon whose `unlock` target is closed opens it if the profile has `clears >= 1` (a save that beat the Deadmines finds Shadowfang open, with no notice and nothing granted).
 - (no version) Board mechanics add only the optional `board.fx` / `board.meta` fields, so no migration: an old run has neither and plays as before.
 - (no version) The board foundation (#4) adds only the optional `board.mods` field, so no migration: an old run has none and plays as before.
+- (no version) Locked orbs (#18) and Poison orbs (#19) add no field: a lock is a `board.mods` entry and a Poison orb is a cell type (`Run` repair accepts it), so an old run has neither and plays as before.
 - v7: saved teams. `profile.teams` is padded to five team tables and `activeTeam` is made an integer 1..5. Team 1 and any other team table the save had are kept as they are; a run in progress is untouched.
 - v8: Blackfathom Deeps and Gnomeregan. The v6 rule again: a dungeon whose `unlock` target is closed opens it if the profile has `clears >= 1`, so a save that beat
   Shadowfang finds Blackfathom open and Gnomeregan still locked. Nothing is granted; a run in progress is untouched (its team snapshot has no `family2`, which only
@@ -150,7 +158,7 @@ newer build keeps its version and only gets what this build needs repaired. A sh
 | `Game.useSupply(db, index)` | `true, events` or `false, reason` (`"noRun"`, `"badIndex"`, `"used"`, `"unknown"`); no turn passes |
 | `Game.setTarget(db, enemyIndex)` | selects a target (clears it when that enemy is phased) |
 | `Game.moveTime(db)` | seconds for this turn (settings + leader + statuses - haste - fog, minimum 2) |
-| `Game.submitMove(db, path)` | events. Applies the path, resolves, attacks, enemy turn, floor change; on victory/defeat claims rewards into the profile, sets `db.lastResult`, sets `db.run = nil`. Rejections return no events plus a reason: `"noRun"`, `"noSwap"`, `"badPath"` (no turn, no RNG drawn) |
+| `Game.submitMove(db, path)` | events. Applies the path, resolves, attacks, enemy turn, floor change; on victory/defeat claims rewards into the profile, sets `db.lastResult`, sets `db.run = nil`. Rejections return no events plus a reason: `"noRun"`, `"noSwap"`, `"badPath"`, `"locked"` (the path starts on or enters a locked orb; no turn, no RNG drawn) |
 | `Game.abandonRun(db)` / `Game.ackResult(db)` | events (defeat-like result, 50% floor XP) / clears `db.lastResult` |
 | `Game.train(db, uid)` / `Game.evolve(db, uid)` / `Game.setTeamSlot(db, teamIdx, slot, uid)` | ok, reason (`setTeamSlot`: `teamIdx` 1..5, else `"badTeam"`) |
 | `Game.teams(db)` | the five team places: `{ index, active, empty, count, leader = creatureKey, members = { {slot, uid, key} } }` |
@@ -174,7 +182,7 @@ newer build keeps its version and only gets what this build needs repaired. A sh
 Events are copies: changing one never changes `db`. Numbers are the values *after* that step, so the UI can present without reading the final state.
 Every field added after the first version is optional, so an older presenter keeps working.
 
-Order inside `submitMove`: `board`, `comboTotal`, `attack` / `enemyDefeated` (slot order), `enemyStatus` (thresholds), `heal`, `statusTick` / `cooldowns` (step 4),
+Order inside `submitMove`: `board`, `comboTotal`, `attack` / `enemyDefeated` (slot order), `enemyStatus` (thresholds), `heal`, `poisonOrbs` (only when Poison orbs matched), `statusTick` / `cooldowns` (step 4),
 then, while an enemy is still alive, the board hazards (`Combat.tickBoard`: `statusTick{what="flood"}`, `statusTick{what="fuse"}`, `explode`; nothing at all on a board
 without the maps), then (unless an explosion felled the team) `countdown` for each living enemy, then per acting enemy `enemyAction` + `intent`, then `intent` for enemies refreshed without acting,
 `statusTick{what="shield"}` (end of turn), and finally `defeat`, or `floorClear` + (`floorStart` + preemptives | `victory` + `levelUp` / `recruit`).
@@ -201,7 +209,9 @@ without the maps), then (unless an explosion felled the team) `countdown` for ea
   Water and bombs are board state, so they carry to the next floor with the orbs (a floor-clearing move does not tick them).
   Timing: a flood cast with `turns = n` (in the enemy phase or as a preemptive) blocks exactly the next n moves; a bomb with `fuse = n` explodes after the n-th move
   that follows it, unless matched or converted first.
-- `enemyAction {enemy, action, key, text, preemptive?, hp = teamHpAfter, ...}`, by action: `attack` `hits = {dmg, ...}` (after the team shield and reduction);
+- `poisonOrbs {orbs, amount, hp, hpBefore}`: matched Poison orbs cost `max(1, floor(maxHp x Combat.POISON_ORB_PCT))` each (4%), never below 1 HP, not mitigated; `hp` is the HP after.
+- `enemyAction {enemy, action, key, text, preemptive?, hp = teamHpAfter, ...}`, by action: `lock` `locked = {cells}` (newly locked, sorted; `of` = the colour for a by-colour lock; never `changed`, which means a type change);
+  `poisonOrbs` `changed, to = "poison"`; `attack` `hits = {dmg, ...}` (after the team shield and reduction);
   `blight` `changed = {cells}, to = "blight"`; `flood` `cells, turns` (every cell the water now covers); `bombs` `changed, to = "bomb", fuse, dmg`; `convert` `changed, from, to` (the list may be empty); `poison` / `bind` / `shield` / `absorb` / `comboShield` / `haste`
   `status = {<name> = {...}}` (bind also `slot`; a bind of several members also `slots` and `status.binds = { {slot, turns} }`, while `slot` and `status.bind` keep the first); `phase` `status = {phased = {turns}}`; `veil` `status = {veil = {mult, turns}}`; `heal` `amount, enemyHp`.
 - `intent {enemy, intent, cd}`: the next intent and countdown. Intent fields: `{key, action, text, icon, amount, hits, n, turns, slot, slots, attr, combos, reduce, seconds, pct, from, to, mult, rows, fuse, override}`.
@@ -210,7 +220,7 @@ without the maps), then (unless an explosion felled the team) `countdown` for ea
   `intent.amount` is per hit and **pre-mitigation**. Convert intents carry no count (the board changes before it lands).
 - `active {slot, skill, cd, hp, effects}` and `supply {index, key, effects, hp}` share effect records: `{kind = "convert", from, to, changed}`, `spawn`, `delay {turns, enemies}`,
   `shield {reduce, turns}`, `heal {amount, hp}`, `cure`, `cleanse {to, changed, cured}`, `buff {attr|family, atkMult, turns}`, `moveTime {seconds, turns}`,
-  `gravity {pct, targets}`, `strike {attr, targets}`, `reroll {board}`, `drain {cells}` (every flooded cell dries), `defuse {to, changed}` (every bomb becomes `to`, default Fire). `enemyDefeated`, `floorClear` and friends can follow.
+  `gravity {pct, targets}`, `strike {attr, targets}`, `reroll {board}`, `drain {cells}` (every flooded cell dries), `defuse {to, changed}` (every bomb becomes `to`, default Fire), `unlock {cells}` (every lock comes off); `cleanse` also turns Poison orbs to Heal (`changed` lists Blight and Poison cells together, sorted). `enemyDefeated`, `floorClear` and friends can follow.
 - `floorClear {floor, floors, xp, gold}` (a Heroic run: the totals are already x`rewardMult`, floored) and `floorStart {floor, floors, enemies}`.
 - `victory {result, rewards}` and `defeat {result = "defeat"|"abandoned", rewards}`; `rewards` is also `db.lastResult`.
 - `levelUp {uid, key, level, from, cost?, catchUp?}` (`cost` when from Training), `recruit {uid, key, duplicate, skill, gold?, cdFrom?, cdTo?, starter?, contract?}`
@@ -268,7 +278,8 @@ medals (medal gold goes to `profile.gold` but is not in `rewards.gold`); `reward
   `profile.dungeons[key].heroicClears` and lowers `heroicBest`. Modifiers live in `Core/Combat.lua` and each is nil-safe for hand-built runs:
   `blightSkyfall {weight}` and `scorched {heal}` via `Combat.skyfallWeights(run)`; `restless {cd}` via `Combat.countdown`; `fog {seconds, combos}` in `Combat.moveTime` and `Combat.makeIntent` (boss combo shields only);
   `bloodmoon {below}` via `Combat.applyBloodmoon` at spawn; `tide {turns}` (Blackfathom) in `Combat.makeIntent` (every flood intent `turns` longer); `fallout {weight, fuse}` (Gnomeregan) in
-  `Combat.skyfallWeights` (Blight at `weight`) and `Combat.makeIntent` (every bomb fuse `fuse` shorter, minimum 1). `Describe.modifier(x)` and `Describe.heroic(x)` give the card text; UI text never carries a literal multiplier.
+  `Combat.skyfallWeights` (Blight at `weight`) and `Combat.makeIntent` (every bomb fuse `fuse` shorter, minimum 1). `heroic.hazards = { [enemyKey] = { actionKey, ... } }` (optional) puts those actions at the front
+  of that enemy's pattern for the Heroic run only (`Run.applyHazards`; Westfall's Defias Watchman gets Poison Flask, Shadowfang's Commander Springvale gets Chains of Justice). `Describe.modifier(x)` and `Describe.heroic(x)` give the card text; UI text never carries a literal multiplier.
 - **Hard dungeons:** `dungeon.hard = true` (Shadowfang, Blackfathom, Gnomeregan) marks content tuned against evolved leaders: `Game.hardTarget` and the cards' "Best with an evolved leader" note (`D.dungeonHard`) read it.
 - **Shadowfang mechanics:** `convert`, `phase` and `veil` enemy actions. `Combat.targetable(e)` is false for a phased enemy (`Combat.currentTarget` skips it; mass attacks, gravity and strikes pass it by; `Skills.canUse` refuses an
   all-strike active when nothing is targetable). `Combat.healOrbMult(run)` multiplies only Heal-orb healing, so every preview of an active or supply stays true. Phase and veil tick at step 4, so `turns = 1`
@@ -302,6 +313,10 @@ medals (medal gold goes to `profile.gold` but is not in `rewards.gold`); `reward
   the fuse as a FontString on the orb sprite (`orb:SetFuse(n)`, a pulsing red ring at 1 via an AnimationGroup, no OnUpdate). `:PlayFlood(cells, turns)`,
   `:PlayFloodTick(flooded, receded)`, `:PlayDrain(cells)`, `:SetFuses(list)`, `:PlayExplode(cells, onDone)`, `:GetFx()`, `:PlayChanged(cells, toType, onDone, fuses)`.
   Water animations are cosmetic; `_layout` repaints the water from the model, so a skip ends on the committed board.
+- `ns.BoardView` keeps `view.lock[i] = true` beside `flood` and `meta` (read from `board.mods`, moved by `_applySteps` with falls, dropped with matched cells and spawns). `orb:SetLocked(on)` (`UI/OrbArt.lua`) draws a steel
+  ring and a padlock (`Media/Orbs/lock`), so a lock travels with its sprite. `_beginDrag` refuses a locked orb (a shake and `view.onLockedTouch(cell)`), the tracker gets `view.lockWall`, and `_wallClamp` stops the
+  held sprite at a lock's edge. `UI/BoardHazards.lua` has `:PlayLock(cells)`, `:PlayUnlock(cells)`, `:SetLocks(set)` (after a reroll) and `:IsLocked(i)`. `Battle` plays `enemyAction` lock (padlocks close) and the
+  `unlock` effect, and `Present.poisonOrbs` shows "-N POISON" over the HP bar. First-time hints: `locks` and `poisonOrbs` (`Screens/Battle/Hints.lua`).
 - `ns.BoardView.new(parent, opts)`: `:SetBoard`, `:SetInputEnabled`, `:SetMoveTime`; callbacks `onMoveFinished(path)`, `onPickup()`, `onSwap(n)`; `:PlaySteps(steps, opts, onCombo, onDone)`, `:PlayChanged(cells, toType, onDone)`,
   `:CancelDrag()` (restores the board if no swap happened; returns the path or nil), `:IsDragging()`, `:FinishAnimations()`. OnUpdate runs only while dragging or animating.
 - Screens: `ns.Screens[name] = { create(parent) -> frame, show(frame, ...), hide(frame) }`; `ns.UI.Show(name, ...)` switches. Screen names: `home` (also `dungeons`), `starter`, `team`, `battle`, `results`, `settings`.

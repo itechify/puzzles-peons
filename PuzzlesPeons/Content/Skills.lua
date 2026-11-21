@@ -11,11 +11,12 @@ local ADDON, ns = ...
 --   cure{}                                cures poison
 --   buff{attr|family, atkMult, turns}     ATK multiplier for matching members
 --   moveTime{seconds, turns}              longer move window (the current move counts as turn 1)
---   cleanse{}                             Blight -> Heal and cures poison
+--   cleanse{}                             Blight and Poison orbs -> Heal, and cures poison
 --   gravity{pct}                          pct of each living enemy's current HP as damage
 --   strike{atkMult, attr?}                the user's ATK x atkMult at the target (attribute applies)
 --   reroll{}                              a fresh board with no matches
 --   drain{}                               every flooded cell is dry again (Rising Water)
+--   unlock{}                              every locked orb is unlocked (Locked orbs)
 --   defuse{to?}                           every bomb becomes `to` (default fire) and its fuse goes (Volatile Bombs)
 --
 -- Leader effect kinds. The slot-1 leader's skill applies, and so does the slot-5 helper's: their
@@ -116,7 +117,7 @@ ns.Actives = {
   dark_mending = { name = "Dark Mending", cd = 5, icon = I .. "Spell_Shadow_DarkRitual",
     effects = { { kind = "convert", from = "shadow", to = "heal" } } },
   spectral_wail = { name = "Spectral Wail", cd = 7, icon = I .. "Spell_Shadow_Haunting",
-    effects = { { kind = "delay", turns = 1 }, { kind = "cleanse" } } },
+    effects = { { kind = "delay", turns = 1 }, { kind = "cleanse" }, { kind = "unlock" } } },
   call_of_the_pack = { name = "Call of the Pack", cd = 7, icon = I .. "Ability_Warlock_HowlOfTerror",
     effects = { { kind = "buff", family = "worgen", atkMult = 1.5, turns = 2 }, { kind = "spawn", type = "shadow", n = 3 } } },
   lupine_howl = { name = "Lupine Howl", cd = 7, icon = I .. "Spell_Nature_SpiritWolf",
@@ -283,6 +284,9 @@ ns.Leaders = {
 --                                flooded for `turns` of the team's moves (orbs there never match)
 --   bombs{n, fuse, mult | dmg}   Volatile Bombs: n random orbs become bombs; each one still on the board
 --                                after `fuse` moves explodes for ATK x mult (or a flat `dmg`) and turns Blight
+--   lock{n | of}                 Locked orbs: n random orbs, or every orb of type `of`, are locked (they cannot be
+--                                picked up or moved through; matching them frees them). At most Board.LOCK_MAX at once.
+--   poisonOrbs{n}                Poison orbs: n random orbs become Poison (matching one hurts the team). At most Board.POISON_MAX.
 -- bind{turns, n}: `n` (default 1) members at once (Blackfathom, Kelris's Sleep).
 ns.EnemyActions = {
   -- Generic attacks
@@ -367,6 +371,11 @@ ns.EnemyActions = {
   rising_tide = { action = "flood", name = "Rising Tide", rows = 2, turns = 2, icon = I .. "Spell_Shaman_TidalWaves" },
   flash_flood = { action = "flood", name = "Flash Flood", cells = 6, turns = 2, icon = I .. "Spell_Frost_SummonWaterElemental" },
   bomb_toss = { action = "bombs", name = "Bomb Toss", n = 3, fuse = 3, mult = 1, icon = I .. "INV_Misc_Bomb_01" },
+  -- Hazards that only Heroic enemies cast (Dungeons heroic.hazards): locked orbs and Poison orbs.
+  chains_of_justice = { action = "lock", name = "Chains of Justice", n = 4, icon = I .. "Spell_Frost_ChainsOfIce" },
+  poison_flask = { action = "poisonOrbs", name = "Poison Flask", n = 3, icon = I .. "Spell_Nature_CorrosiveBreath" },
+  -- A template no enemy uses: locks every orb of one type (`of`) instead of random ones.
+  lock_down = { action = "lock", name = "Lock Down", of = "fire", icon = I .. "Spell_Frost_ChainsOfIce" },
   bomb_volley = { action = "bombs", name = "Bomb Volley", n = 5, fuse = 2, mult = 0.7, icon = I .. "INV_Misc_Bomb_02" },
 
   -- Blackfathom Deeps

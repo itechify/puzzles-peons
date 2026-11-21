@@ -611,8 +611,33 @@ function Present.enemyAction(ev, seq)
       if ev.action == "flood" and ev.cells then
         S.view:PlayFlood(ev.cells, ev.turns)
       end
+      -- Locked orbs: the padlocks close on the orbs the enemy chose (a lock never changes the orb's type).
+      if ev.action == "lock" and ev.locked and #ev.locked > 0 then
+        S.view:PlayLock(ev.locked)
+        play("convert")
+      end
     end
   end, dur, function() S.view:FinishAnimations() end)
+end
+
+-- Matched Poison orbs (after the heal, before the statuses): the team loses a share of max HP, shown over the HP bar
+-- in venom green and tagged POISON, so it never reads as an enemy hit.
+function Present.poisonOrbs(ev, seq)
+  local k = animK()
+  seq:Add(function(instant)
+    if instant then return end
+    local vm = S.vm
+    if (ev.amount or 0) > 0 then
+      hpText("-" .. fmtInt(ev.amount), { size = 20, r = 0.62, g = 0.95, b = 0.25, tag = "POISON", tagColor = { 0.75, 1, 0.4 },
+        merge = "poisonorb" }, CW / 2 - 90)
+      local x, y = hpCenter()
+      burst(x, y - 24, 0.55, 0.9, 0.2, 130, 0.3)
+    end
+    vm.hp = ev.hp or vm.hp
+    refreshTeamHp(true)
+    refreshIntents()
+    play("teamHit")
+  end, 0.3 * k)
 end
 
 -- Volatile Bombs going off (after the move, before the enemies act): each bomb flashes and turns to

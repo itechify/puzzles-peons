@@ -5,8 +5,8 @@ local ADDON, ns = ...
 --
 -- Turn summary (Combat.summarize): { total, distinct, maxCount, maxByType = {type=n},
 --   byType = {type = {counts...}}, orbs = {type = orbs matched} }
--- `distinct` counts attributes (Fire, Frost, Nature, Holy, Shadow): Heal, Blight and Bomb never count.
--- A bomb match is a combo like any other (it raises the combo count and multiplier) but never
+-- `distinct` counts attributes (Fire, Frost, Nature, Holy, Shadow): Heal, Blight, Bomb and Poison never count.
+-- A bomb or Poison match is a combo like any other (it raises the combo count and multiplier) but never
 -- counts toward `maxCount` (big-match leader skills), like Blight.
 
 local Combat = {}
@@ -82,7 +82,7 @@ function Combat.summarize(combos)
     table.insert(s.byType[t], c.count)
     s.orbs[t] = (s.orbs[t] or 0) + c.count
     if c.count > (s.maxByType[t] or 0) then s.maxByType[t] = c.count end
-    if t ~= "blight" and t ~= "bomb" and c.count > s.maxCount then s.maxCount = c.count end
+    if t ~= "blight" and t ~= "bomb" and t ~= "poison" and c.count > s.maxCount then s.maxCount = c.count end
   end
   return s
 end
@@ -167,6 +167,22 @@ function Combat.healOrbMult(run)
   local v = type(run) == "table" and type(run.status) == "table" and run.status.veil or nil
   if type(v) == "table" and tonumber(v.mult) then return v.mult end
   return 1
+end
+
+-- Poison orbs (an enemy-made orb type, Board.ALL_TYPES, never from the sky): matching them hurts the team.
+-- Each orb matched costs POISON_ORB_PCT of max HP (at least 1). It is not an enemy hit, so the team shield and
+-- leader damage reduction do not touch it, and, like the poison status, it never takes the team below 1 HP:
+-- a player who matches Poison on purpose is trading HP, not dying to it. The match still counts as a combo.
+-- Appends poisonOrbs { orbs, amount, hp, hpBefore } when any matched. The event is its own type, so the poison
+-- status counters (statusTick "poison", the poison defeat cause) never include it.
+Combat.POISON_ORB_PCT = 0.04
+function Combat.applyPoisonOrbs(run, summary, events)
+  local n = summary.orbs.poison
+  if not n or n <= 0 then return end
+  local per = math.max(1, floor(run.maxHp * Combat.POISON_ORB_PCT))
+  local before = run.hp
+  run.hp = math.max(1, run.hp - per * n)
+  events[#events + 1] = { type = "poisonOrbs", orbs = n, amount = before - run.hp, hp = run.hp, hpBefore = before }
 end
 
 ------------------------------------------------------------------------ targets
@@ -467,6 +483,13 @@ function Combat.makeIntent(run, e, rng)
     -- Heroic "tide" (Blackfathom, The Tide Rises): every flood lasts `turns` longer.
     local tide, m = Combat.hasModifier(run, "tide")
     if tide then intent.turns = (intent.turns or 1) + (tonumber(m.turns) or 1) end
+  elseif a == "lock" then
+    -- Locked orbs: `n` random orbs, or every orb of type `of`, get locked when it lands (no count for `of`:
+    -- the board changes before then, so the UI says "all"). Board.LOCK_MAX caps the total.
+    intent.n, intent.of = spec.n, spec.of
+  elseif a == "poisonOrbs" then
+    -- Poison orbs: `n` random orbs become Poison when it lands.
+    intent.n = spec.n
   elseif a == "bombs" then
     -- Volatile Bombs: `n` random orbs become bombs with `fuse`; each one that goes off deals `amount`
     -- (pre-mitigation, like an attack's per-hit amount): spec.dmg when given, else ATK x spec.mult.
@@ -621,6 +644,14 @@ function Combat.enemyAct(run, i, rng, events, preemptive)
     else cells = ns.Board.randomDryCells(run.board, rng, it.n or 0) end
     ev.cells = ns.Board.flood(run.board, cells, it.turns)
     ev.turns = it.turns
+  elseif a == "lock" then
+    -- A lock keeps the orb's type: the list is in `locked`, not `changed` (which means a type change).
+    if it.of then ev.locked = ns.Board.lockType(run.board, it.of)
+    else ev.locked = ns.Board.lockRandom(run.board, rng, it.n or 0) end
+    ev.of = it.of
+  elseif a == "poisonOrbs" then
+    ev.changed = ns.Board.placePoison(run.board, rng, it.n or 0)
+    ev.to = "poison"
   elseif a == "bombs" then
     ev.changed = ns.Board.placeBombs(run.board, rng, it.n or 0, it.fuse, it.amount, it.key, e.key)
     ev.to, ev.fuse, ev.dmg = "bomb", it.fuse, it.amount

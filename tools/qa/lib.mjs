@@ -439,7 +439,10 @@ export class QA {
             if nxt ~= cur and nxt ~= path[#path - 1] then path[#path + 1] = nxt; cur = nxt end
           end
         end
-        if #path >= 2 then
+        -- Locked orbs (#18) are walls: a path that touches one is not a legal move.
+        local walled = false
+        for _, cell in ipairs(path) do if Board.isLocked(run.board, cell) then walled = true end end
+        if #path >= 2 and not walled then
           Board.applyPath(b, path)
           local res = Board.resolve(b, RNG.new(1), { noSkyfall = true })
           local score = 0

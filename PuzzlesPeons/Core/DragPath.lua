@@ -5,11 +5,12 @@ local ADDON, ns = ...
 -- y grows DOWN from the board's top edge. Cell (c, r) covers x in [c-1, c) and y in [r-1, r).
 -- The UI converts from WoW's bottom-left screen coordinates before calling moveTo.
 --
---   local t = DragPath.new(cols, rows, startCell [, x, y])
+--   local t = DragPath.new(cols, rows, startCell [, x, y [, blocked]])
 --   local entered = t:moveTo(x, y)   -- cells newly entered by this move, in order (may be empty)
 --   t.path                            -- { startCell, ... } every cell visited, ready for Board.applyPath
 --   t.cell                            -- the cell the held orb is in now
 --   t:swaps()                         -- #path - 1
+--   blocked(cell) -> true             -- optional (locked orbs): the held orb never enters a blocked cell
 --
 -- Guarantees:
 --  * Every step is to an 8-adjacent cell (never the same cell), so Board.applyPath never errors.
@@ -22,6 +23,11 @@ local ADDON, ns = ...
 --  * Corners: an orthogonal step is deferred while the point sits in the small square next to a
 --    corner shared with a diagonal neighbour. Crossing near a corner therefore yields one diagonal
 --    step instead of two orthogonal ones.
+--
+--  * Blocked cells (Locked orbs, Core/Board.lua): the tracker never steps into one, so the drag stops at it like it
+--    stops at the board edge. A step toward a blocked diagonal slides along the free side instead (as along an
+--    edge); when every way is blocked the held orb stays where it is. The target is still worked out from the
+--    cursor alone, so the same gesture gives the same path however it is cut into segments.
 --
 -- `entered` is a table owned by the tracker and reused by every moveTo call (no per-frame garbage).
 -- Copy it if you need to keep it.
@@ -43,7 +49,7 @@ local function sign(v)
   return 0
 end
 
-function DragPath.new(cols, rows, startCell, x, y)
+function DragPath.new(cols, rows, startCell, x, y, blocked)
   assert(cols and rows and startCell, "DragPath.new(cols, rows, startCell)")
   local c = (startCell - 1) % cols + 1
   local r = floor((startCell - 1) / cols) + 1
@@ -53,6 +59,7 @@ function DragPath.new(cols, rows, startCell, x, y)
     c = c, r = r, cell = startCell,
     path = { startCell },
     entered = {},
+    blocked = blocked,
   }, Tracker)
   if x and y then
     t.rawX, t.rawY = x, y
@@ -119,12 +126,33 @@ function Tracker:_target(x, y)
   return tc, tr
 end
 
--- Walks one 8-adjacent step at a time towards the target of point (x, y) (normally one step).
+-- The next cell (column, row) one 8-adjacent step from the current one towards (tc, tr), or nil when every
+-- way that gets closer is blocked. The straight (diagonal) step comes first; a blocked diagonal slides along
+-- the free side. Without blocked cells this is always the plain step.
+function Tracker:_next(tc, tr)
+  local dc, dr = sign(tc - self.c), sign(tr - self.r)
+  local blocked = self.blocked
+  local nc, nr = self.c + dc, self.r + dr
+  if not (blocked and blocked((nr - 1) * self.cols + nc)) then return nc, nr end
+  if dc ~= 0 and dr ~= 0 then
+    if not blocked((self.r - 1) * self.cols + nc) then return nc, self.r end
+    if not blocked((nr - 1) * self.cols + self.c) then return self.c, nr end
+  end
+  return nil
+end
+
+-- Walks one 8-adjacent step at a time towards the target of point (x, y) (normally one step), stopping at
+-- a blocked cell. Returns whether it moved.
 function Tracker:_walkTo(x, y)
   local tc, tr = self:_target(x, y)
+  local moved = false
   while tc ~= self.c or tr ~= self.r do
-    self:_step(self.c + sign(tc - self.c), self.r + sign(tr - self.r))
+    local nc, nr = self:_next(tc, tr)
+    if not nc then break end
+    self:_step(nc, nr)
+    moved = true
   end
+  return moved
 end
 
 -- Every line that can change _target's answer for the current cell, as { a, b, d } meaning a*x + b*y = d
@@ -185,9 +213,11 @@ function Tracker:_segment(x0, y0, x1, y1)
         local px, py = x0 + dx * mid, y0 + dy * mid
         local tc, tr = self:_target(px, py)
         if tc ~= self.c or tr ~= self.r then
-          self:_walkTo(px, py)
-          t0, stepped = prev, true
-          break
+          -- A blocked target leaves the cell unchanged: the scan then moves on along the segment.
+          if self:_walkTo(px, py) then
+            t0, stepped = prev, true
+            break
+          end
         end
         prev = t
       end
