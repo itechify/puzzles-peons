@@ -37,6 +37,12 @@ local ADDON, ns = ...
 --                                         up to max). Heal and Blight never count as attributes.
 --   attrsAll{attrs={...}, atk, base?}     ATK x when every listed orb type is matched this turn
 --   multiCombo{attr, n, atk, base?}       ATK x when the turn has n+ separate combos of `attr` (Revision 5)
+--   rows{attr,n,atk,base?}                n+ full horizontal rows, including touching rows
+--   connected{attr,n,atk,base?}           one combo with n+ orbs of attr
+--   shape{attr,shape,atk,base?}           combo.shape equals cross or L
+--   hpAbove/hpBelow{pct,atk?,reduce?,base?} strict HP fraction condition at attack start
+--   followUp{n,amount,attr?}             fixed single-target hit after n+ combos
+--   autoHeal{amount}                     flat healing after any matched turn
 --   moveTime{seconds}                     longer move window
 --   damageReduction{pct}                  enemy hits deal (1 - pct)
 --   healMult{mult}                        heal combos heal x mult
@@ -47,6 +53,15 @@ local ADDON, ns = ...
 local I = "Interface\\Icons\\"
 
 ns.Actives = {
+  tidal_ranks_call = { name = "Tidal Ranks", cd = 6, icon = I .. "spell_frost_frostbolt02", effects = { { kind = "spawn", type = "frost", n = 6 } } },
+  ember_chain_call = { name = "Ember Chain", cd = 6, icon = I .. "spell_fire_flamebolt", effects = { { kind = "spawn", type = "fire", n = 6 } } },
+  storm_cross_call = { name = "Storm Cross", cd = 6, icon = I .. "spell_nature_invisibilitytotem", effects = { { kind = "spawn", type = "nature", n = 5 } } },
+  flame_corner_call = { name = "Flame Corner", cd = 6, icon = I .. "spell_shadow_summonimp", effects = { { kind = "convert", from = "holy", to = "fire" } } },
+  hold_the_line_call = { name = "Hold the Line", cd = 6, icon = I .. "ability_warrior_shieldwall", effects = { { kind = "shield", reduce = 0.35, turns = 3 } } },
+  cornered_fang_call = { name = "Cornered Fang", cd = 6, icon = I .. "spell_shadow_curseofmannoroth", effects = { { kind = "strike", attr = "shadow", atkMult = 4 } } },
+  pursuit_call = { name = "Pursuit", cd = 6, icon = I .. "ability_hunter_pet_spider", effects = { { kind = "strike", attr = "nature", atkMult = 4 } } },
+  mending_tide_call = { name = "Mending Tide", cd = 6, icon = I .. "spell_nature_healingwavegreater", effects = { { kind = "heal", rcvMult = 3 } } },
+
   -- Murloc Tide
   tide_call = { name = "Tide Call", cd = 5, icon = I .. "Spell_Frost_FrostNova",
     effects = { { kind = "spawn", type = "frost", n = 4 } } },
@@ -158,6 +173,16 @@ ns.Actives = {
 }
 
 ns.Leaders = {
+  -- Contract leaders: optional new play styles, existing leaders keep their balance.
+  tidal_ranks = { name = "Tidal Ranks", effects = { { kind = "rows", attr = "frost", n = 1, base = 2, atk = 2.5 } } },
+  ember_chain = { name = "Ember Chain", effects = { { kind = "connected", attr = "fire", n = 6, base = 1.5, atk = 2.5 } } },
+  storm_cross = { name = "Storm Cross", effects = { { kind = "shape", attr = "nature", shape = "cross", base = 2, atk = 2.5 } } },
+  flame_corner = { name = "Flame Corner", effects = { { kind = "shape", attr = "fire", shape = "L", base = 1.5, atk = 2.5 } } },
+  hold_the_line = { name = "Hold the Line", effects = { { kind = "hpAbove", pct = 0.5, base = 1.5, atk = 2.5 }, { kind = "hpAbove", pct = 0.5, reduce = 0.2 } } },
+  cornered_fang = { name = "Cornered Fang", effects = { { kind = "hpBelow", pct = 0.5, base = 2, atk = 2.5 }, { kind = "hpBelow", pct = 0.5, reduce = 0.25 } } },
+  pursuit = { name = "Pursuit", effects = { { kind = "stat", atk = 2 }, { kind = "followUp", n = 3, amount = 150 } } },
+  mending_tide = { name = "Mending Tide", effects = { { kind = "stat", atk = 2 }, { kind = "autoHeal", amount = 100 } } },
+
   -- Starter leaders and their evolved forms. Each evolved form beats the Hogger-class leaders
   -- (flat x2 ATK for a family) once its board condition is met, and matches them when it is not.
   mrglglgl = { name = "Mrglglgl!",

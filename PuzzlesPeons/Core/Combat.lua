@@ -4,7 +4,8 @@ local ADDON, ns = ...
 -- to the `events` list passed in. Content is read at call time.
 --
 -- Turn summary (Combat.summarize): { total, distinct, maxCount, maxByType = {type=n},
---   byType = {type = {counts...}}, orbs = {type = orbs matched} }
+--   byType = {type = {counts...}}, orbs = {type = orbs matched},
+--   rows = {type = full horizontal rows}, shapes = {type = {shape = true}} }
 -- `distinct` counts attributes (Fire, Frost, Nature, Holy, Shadow): Heal, Blight and Bomb never count.
 -- A bomb match is a combo like any other (it raises the combo count and multiplier) but never
 -- counts toward `maxCount` (big-match leader skills), like Blight.
@@ -71,10 +72,13 @@ end
 ------------------------------------------------------------------------ formulas
 
 function Combat.summarize(combos)
-  local s = { total = 0, distinct = 0, maxCount = 0, maxByType = {}, byType = {}, orbs = {} }
+  local s = { total = 0, distinct = 0, maxCount = 0, maxByType = {}, byType = {}, orbs = {}, rows = {}, shapes = {} }
   for _, c in ipairs(combos) do
     s.total = s.total + 1
     local t = c.type
+    s.rows[t] = (s.rows[t] or 0) + (c.fullRows or (c.fullRow and 1 or 0))
+    s.shapes[t] = s.shapes[t] or {}
+    if c.shape then s.shapes[t][c.shape] = true end
     if not s.byType[t] then
       s.byType[t] = {}
       if Combat.ATTRS[t] then s.distinct = s.distinct + 1 end
@@ -113,6 +117,8 @@ end
 -- The attacks of the turn, before targets: { {slot, attr, raw, mass, sub}, ... } in slot order,
 -- main attack then sub attack. Bound members do not attack. Pure (does not mutate the run).
 function Combat.planAttacks(run, summary)
+  summary = ns.Util.copy(summary)
+  summary.hpFraction = run.maxHp and run.maxHp > 0 and run.hp / run.maxHp or nil
   local plan = {}
   local Skills = ns.Skills
   local def = Skills.leaderDefs(run)
@@ -146,18 +152,36 @@ function Combat.planAttacks(run, summary)
       end
     end
   end
+  local function followUps(member, slot)
+    local leader = member and (ns.Leaders or {})[member.leader]
+    for _, e in ipairs(leader and leader.effects or {}) do
+      if e.kind == "followUp" and summary.total >= e.n then
+        plan[#plan + 1] = { slot = slot, attr = e.attr, raw = e.amount, followUp = true,
+          breakdown = { leader = 1, fired = true } }
+      end
+    end
+  end
+  followUps(run.team[1], 1)
+  local helper, helperSlot = Skills.helperOf(run.team)
+  followUps(helper, helperSlot)
   return plan
 end
 
 -- Heal of the turn (before the max-HP cap) and whether it cures poison.
 function Combat.planHeal(run, summary)
   local list = summary.byType.heal
-  if not list then return 0, false end
+  local auto = 0
+  if summary.total > 0 then
+    for e in ns.Skills.eachEffect(ns.Skills.leaderDefs(run)) do
+      if e.kind == "autoHeal" then auto = auto + e.amount end
+    end
+  end
+  if not list then return auto, false end
   local f = 0
   for _, n in ipairs(list) do f = f + Combat.orbFactor(n) end
   local amount = floor(run.rcv * f * Combat.comboMult(summary.total) * ns.Skills.healMult(ns.Skills.leaderDefs(run))
     * Combat.healOrbMult(run) * (1 - ((run.status or {}).rcvDown and run.status.rcvDown.reduce or 0)))
-  return amount, (summary.orbs.heal or 0) >= 4
+  return amount + auto, (summary.orbs.heal or 0) >= 4
 end
 
 -- Veil of Shadow (Revision 5): Heal-orb healing is multiplied by run.status.veil.mult while it lasts.
@@ -324,7 +348,17 @@ function Combat.applyAttacks(run, summary, rng, events)
     else
       local i = Combat.currentTarget(run)
       if i then
-        local t = Combat.hitEnemy(run, i, a.raw, a.attr, summary, a)
+        local t
+        if a.followUp then
+          local e = run.enemies[i]
+          if a.attr and e.status and e.status.absorb and e.status.absorb.attr == a.attr then
+            local before = e.hp
+            e.hp = math.min(e.maxHp, e.hp + a.raw)
+            t = { enemy = i, hp = e.hp, amount = e.hp - before, absorbed = true }
+          else
+            t = Combat.finishHit(run, i, a.raw)
+          end
+        else t = Combat.hitEnemy(run, i, a.raw, a.attr, summary, a) end
         targets[1] = t
         if t.killed then killed[1] = i end
       end
@@ -332,7 +366,7 @@ function Combat.applyAttacks(run, summary, rng, events)
     -- Nothing to hit (every living enemy is phased): no attack event for this attack.
     if #targets > 0 then
       events[#events + 1] = { type = "attack", slot = a.slot, attr = a.attr, raw = floor(a.raw),
-        targets = targets, mass = a.mass, sub = a.sub, breakdown = a.breakdown,
+        targets = targets, mass = a.mass, sub = a.sub, followUp = a.followUp, breakdown = a.breakdown,
         leaderFired = a.breakdown and a.breakdown.fired or nil }
     end
     for _, i in ipairs(killed) do Combat.defeatEnemy(run, i, rng, events) end
@@ -342,7 +376,7 @@ end
 -- Heals the team from heal combos. Appends a heal event when there was a heal combo.
 function Combat.applyHeal(run, summary, events)
   local amount, cures = Combat.planHeal(run, summary)
-  if not summary.byType.heal then return end
+  if not summary.byType.heal and amount == 0 then return end
   local before = run.hp
   run.hp = math.min(run.maxHp, run.hp + amount)
   local cured = false
@@ -588,7 +622,7 @@ end
 local function damageKeep(run)
   local keep = 1
   if run.status and run.status.shield then keep = keep * (1 - run.status.shield.reduce) end
-  return keep * (1 - ns.Skills.damageReduction(ns.Skills.leaderDefs(run)))
+  return keep * (1 - ns.Skills.damageReduction(ns.Skills.leaderDefs(run), { hpFraction = run.hp / run.maxHp }))
 end
 
 -- Total damage an attack intent would deal to the team if it landed now (all hits, mitigated). The UI

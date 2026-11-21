@@ -349,7 +349,7 @@ end
 
 -- Lands one hit on enemy t.enemy: HP bar, flash, wound anim, number (offset by attacker slot so
 -- several hits on one enemy stay readable), and the kill when this hit was the killing one.
-local function landHit(t, attr, slotIdx)
+local function landHit(t, attr, slotIdx, followUp)
   local slot = S.slots[t.enemy]
   local e = S.vm and S.vm.enemies[t.enemy]
   if not slot or not e then return end
@@ -365,6 +365,7 @@ local function landHit(t, attr, slotIdx)
     -- One big BLOCKED per enemy per turn (a rule cue: shown even with damage numbers off).
   elseif showNumbers() then
     local str, style = hitText(t, attr)
+    if followUp and not t.absorbed then style.tag = "FOLLOW-UP" end
     -- The first hit's row comes from its attacker slot (19 px steps), tag beside the number, in the enemy's hit
     -- lane; later hits turn that number into the running total, so hit numbers never overlap each other or an
     -- action callout (BU.enemyHitText). Slot 5's row is just under the name row (Revision 6), slot 1's just
@@ -405,7 +406,7 @@ function Present.attack(ev, seq)
     local r, g, b = orbGlow(ev.attr)
     for _, t in ipairs(ev.targets or {}) do
       local x1, y1 = enemyCenter(t.enemy)
-      projectile(x0, y0 - 20, x1, y1, r, g, b, flightTime(k), 0, function() landHit(t, ev.attr, ev.slot) end)
+      projectile(x0, y0 - 20, x1, y1, r, g, b, flightTime(k), 0, function() landHit(t, ev.attr, ev.slot, ev.followUp) end)
     end
   end, ATTACK_STAGGER * k)
 end

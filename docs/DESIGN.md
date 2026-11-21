@@ -128,7 +128,7 @@ condition fails), so "x1.5, rising to x2.5" is one effect. Each leader skill nam
 
 ## Roster (`Content/Creatures.lua`)
 
-46 entries: 3 starter squads (4 starters + 1 evolved form each), 15 recruits, 4 Shadowfang recruits and 1 evolved form, 4 Blackfathom recruits
+54 entries: 8 contract-only recruits, 3 starter squads (4 starters + 1 evolved form each), 15 recruits, 4 Shadowfang recruits and 1 evolved form, 4 Blackfathom recruits
 and 1 evolved form, 4 Gnomeregan recruits and 1 evolved form, and 1 retired creature (Mine Skeleton: it no longer drops but saves that own one
 keep a working creature). Evolved forms are not contract targets.
 
@@ -616,3 +616,53 @@ The timers (`run.status.bonusCombos`, `run.status.noSkyfall = {turns}`) are opti
 Kobold Gemcutter (*Gem Seam*: bottom row Fire, 6), Tidewall Elemental (*Tide Pillar*: left column Frost, 6), Master Tinker (Gnome, *Overclock Team*: haste 2, 6)
 and Wailing Banshee (*Dead Calm*: no skyfall for 2 turns and 2 extra combos, 8). Each reuses an existing creature's model and has a modest leader skill (Master Tinker's Quick Fix is +1 s and x2 ATK at 4+ combos).
 No enemy drops them, so no drop table and no RNG stream changed: like the starter-only creatures they are obtained from the contract board (pick one, win three runs).
+
+## Contract leaders (#30-31)
+
+Eight contract-only recruits offer new leader conditions without changing existing creatures:
+Murloc Warrior (one Frost row), Red Whelp (six connected Fire orbs), Gnoll Shaman (Nature cross),
+Defias Conjurer (Fire L), Footman (HP above 50%), Shadowfang Ragetooth (HP below 50%),
+Prowler (150 fixed follow-up damage at three combos), and Murloc Minor Oracle (100 HP auto-heal).
+The first six rise to team ATK x2.5 when their condition holds. Warrior, Shaman and Ragetooth
+start at x2; Whelp, Conjurer and Footman start at x1.5. Footman also takes
+20% less damage above half HP; Ragetooth takes 25% less below half HP. The last two give ATK x2.
+All are two-star recruits available through contracts after Westfall. Their models and icons use
+verified client assets. Their actives use the existing effect vocabulary.
+
+Rows count full horizontal rows across all cascades, even when touching rows form one combo.
+Connected conditions require one combo, not a sum of smaller matches. Shapes read the exact
+five-orb cross or L reported by the board. Attribute conditions and recipient filters are separate.
+HP comparisons are strict: exactly 50% satisfies neither condition. ATK checks HP before the
+team attacks; reduction checks HP before each incoming attack, holding for all hits of that attack.
+Follow-ups occur after all member attacks, retarget normally, and can finish a resolved enemy.
+They ignore DEF, attribute advantage and shields, but respect phase, attribute absorb (if typed),
+damage void, damage absorb, resolve and Endure. They carry a FOLLOW-UP hit tag.
+Auto-heal adds flat healing before status ticks and enemy actions on any turn with a match;
+it stacks with the helper, caps at max HP, ignores Veil and RCV penalties, and never cures poison.
+
+The simulator's opt-in `leaders` configurations exercise each recruit in Heroic Westfall;
+the default configurations and seeds remain unchanged. Footman and Minor Oracle are measured at
+level 12, the offensive leaders at 14; Warrior uses a Frost squad and Water Elemental helper.
+The other leaders share Peasant, Tinker, Gravedigger and Miner for comparison.
+
+Leader benchmark (30 runs each, 160 path samples, fixed seeds):
+
+| Leader | Heroic Westfall level | Win rate | Mean turns on a win |
+|---|---:|---:|---:|
+| Murloc Warrior | 14 | 97% | 14.6 |
+| Red Whelp | 14 | 60% | 13.7 |
+| Gnoll Shaman | 14 | 43% | 12.8 |
+| Defias Conjurer | 14 | 57% | 14.1 |
+| Footman | 12 | 67% | 14.3 |
+| Shadowfang Ragetooth | 14 | 83% | 13.8 |
+| Prowler | 14 | 50% | 12.9 |
+| Murloc Minor Oracle | 12 | 87% | 16.0 |
+
+Winning turns meet the 12 to 20 target. Win rates remain outside the 60 to 80 band for
+several squads: the Frost roster is strong, while the greedy random-path bot seldom makes
+a cross. These are small, reproducible benchmark samples, not proof of player win rates.
+Minor Oracle's mean boss takes 7.4 turns, slightly above the 4 to 7 target. No existing
+leader, dungeon or default sim configuration was retuned.
+
+Balance guard: all 102 default configurations (30 runs, 160 samples each) are byte-identical
+to base commit 1d1f4a1. New configurations are opt-in through the `leaders` filter.

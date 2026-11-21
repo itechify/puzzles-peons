@@ -461,3 +461,16 @@ Heroic-only heroicTeamAction supplements an enemy's normal/heroic preemptive wit
 - Run status (optional, repaired by `Run.validate`, no save version change): `status.bonusCombos = n`, `status.noSkyfall = {turns}`. `Skills.canUse` can refuse with `"nothingToCharge"`.
 - UI: `UI/Screens/Battle/ActiveFx.lua` (chips and the haste/combo/sky presentation); board changes, rows and columns reuse the conversion animation in `PresentFlow.lua`.
 - Content: `Content/ActiveFx.lua` adds the actives, leaders and five `contractOnly` creatures (`tests/content_test.lua` accepts a creature with no drop when it is a contract target).
+
+## Contract leader evaluation (#30-31)
+
+Board combos add optional `fullRows` alongside `fullRow`; Combat.summarize adds `rows` and
+`shapes` maps. Skills.condValue evaluates rows, connected, shape and strict hpAbove/hpBelow.
+Combat.planAttacks evaluates against a private summary with hpFraction from the current run,
+leaving caller data untouched. Leader ATK breakdown/fired flags use the same condition result.
+HP reduction evaluates at incoming attack start, with a single keep factor for multi-hit actions.
+Follow-up plans are appended after member plans and carry `followUp=true`; their fixed hits
+pass through Combat.finishHit and emit standard attack/enemyDefeated events. The presenter
+adds a FOLLOW-UP tag. Combat.planHeal includes flat auto-heal, shared by simulator and commit.
+No new saved state, migrations or WoW APIs. `contractOnly` is content metadata; contract
+eligibility already includes every non-retired, non-evolved recruit.

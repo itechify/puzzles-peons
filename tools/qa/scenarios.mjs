@@ -5030,6 +5030,49 @@ scenario('candles', 'Candles (#42) through the real UI and emulated world events
   ctx.info.push(`${after + 4} Candles earned; win paid ${pay[2]}`);
 });
 
+// Contract leader teams driven through Team and a real battle drag.
+scenario('leaders', 'each new leader has Team skill text and resolves a real move, including a fixed follow-up hit', (ctx) => {
+  const qa = ctx.make({ seed: 3031 });
+  qa.chooseStarter('peon');
+  const keys = ['murloc_warrior','red_whelp','gnoll_shaman','defias_conjurer','footman','shadowfang_ragetooth','prowler','murloc_minor_oracle'];
+  const boards = {
+    murloc_warrior: ['IIIIII','FLNDLF','NLDINL','LDINLD','NLDINL'],
+    red_whelp: ['FFFFFF','ILNDLI','NLDINL','LDINLD','NLDINL'],
+    gnoll_shaman: ['INILDI','NNNFLD','INILDI','LDINLD','NLDINL'],
+    defias_conjurer: ['FFFLDI','FINNLD','FILNLD','LDINLD','NLDINL'],
+  };
+  for (const key of keys) {
+    const board = (boards[key] || ['FFFINL','IIILND','NNNDIL','LDINLD','NLDINL']).map(r => '"' + r + '"').join(',');
+    qa.lua1('PuzzlesPeonsDB.run = nil; PP_NS.UI.Show("home"); return 1');
+    setupTeam(qa, [key, 'human_peasant', 'gnome_tinker', 'forsaken_gravedigger'], 12);
+    qa.clickText('Team'); qa.advance(100);
+    qa.clickRegion('PP_PROBE.screens.team.slots[1]', 'new leader detail');
+    qa.check(qa.lua1(`return #PP_NS.Describe.leader(PP_NS.Creatures["${key}"].leader) > 20`), key + ': generated skill text');
+    qa.clickText('Dungeons'); qa.startDungeon('westfall'); qa.settle();
+    qa.lua1(`local ns=PP_NS; local r=PuzzlesPeonsDB.run
+      r.hp = math.floor(r.maxHp * ${key === 'shadowfang_ragetooth' ? 0.25 : 0.75})
+      for _, e in ipairs(r.enemies) do e.hp=50000; e.maxHp=60000; e.cd=99 end
+      r.board=ns.Board.fromRows({${board}})
+      local original=ns.Game.submitMove
+      if not PP_PROBE.leaderWrapped then
+        PP_PROBE.leaderWrapped=true
+        ns.Game.submitMove=function(db,path)
+          local ev,why=original(db,path); PP_PROBE.leaderEvents=ev; return ev,why
+        end
+      end
+      ns.Screens.battle._sync(false); return 1`);
+    qa.drag([25,26,25]); qa.settle();
+    qa.check(qa.lua1('return PuzzlesPeonsDB.run.turn') === 1, key + ': real turn committed');
+    if (keys.indexOf(key) < 6) qa.check(qa.lua1(`for _, e in ipairs(PP_PROBE.leaderEvents) do
+      if e.type == "attack" and e.leaderFired and e.breakdown.leader == 2.5 then return true end end return false`), key + ': condition fired in actual attack');
+    if (key === 'murloc_minor_oracle') qa.check(qa.lua1(`for _, e in ipairs(PP_PROBE.leaderEvents) do
+      if e.type == "heal" and e.amount > 0 then return true end end return false`), 'auto-heal committed and presented');
+    if (key === 'prowler') qa.check(qa.lua1(`for _, e in ipairs(PP_PROBE.leaderEvents) do
+      if e.followUp and e.leaderFired and e.targets[1].amount == 150 then return true end end return false`), 'fixed follow-up fired and presented');
+    qa.harvest(key);
+  }
+});
+
 // ---------------------------------------------------------------------------------------------------------------
 const finish = () => {
   console.log('\n== coverage (presented in full / committed)');

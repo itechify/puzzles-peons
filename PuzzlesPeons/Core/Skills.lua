@@ -98,7 +98,7 @@ function Skills.staticMults(defs, member)
   return atk, hp, rcv
 end
 
-local CONDITIONAL = { combos = true, bigMatch = true, rainbow = true, attrsAll = true, multiCombo = true }
+local CONDITIONAL = { combos = true, bigMatch = true, rainbow = true, attrsAll = true, multiCombo = true, rows = true, connected = true, shape = true, hpAbove = true, hpBelow = true }
 Skills.CONDITIONAL = CONDITIONAL
 
 -- The multiplier of one conditional effect for a turn summary (base when the condition fails).
@@ -126,6 +126,17 @@ function Skills.condValue(e, summary)
       if not summary.byType[t] then all = false end
     end
     if all then return e.atk, true end
+  elseif k == "rows" then
+    if ((summary.rows or {})[e.attr] or 0) >= e.n then return e.atk or 1, true end
+  elseif k == "connected" then
+    if (summary.maxByType[e.attr] or 0) >= e.n then return e.atk or 1, true end
+  elseif k == "shape" then
+    if ((summary.shapes or {})[e.attr] or {})[e.shape] then return e.atk or 1, true end
+  elseif k == "hpAbove" or k == "hpBelow" then
+    local hp = summary.hpFraction
+    if hp and ((k == "hpAbove" and hp > e.pct) or (k == "hpBelow" and hp < e.pct)) then
+      return e.atk or 1, true
+    end
   elseif k == "multiCombo" then
     -- Revision 5: n+ separate combos of one attribute this turn (cascades count).
     local list = summary.byType[e.attr]
@@ -144,7 +155,7 @@ function Skills.condAtkMult(defs, member, summary)
       local filtered = { family = e.family, families = e.families, attr = e.forAttr }
       if Skills.matches(filtered, member) then
         local m, met = Skills.condValue(e, summary)
-        mult = mult * m
+        mult = mult * (e.atk and m or 1)
         if met then fired = true end
       end
     end
@@ -192,10 +203,14 @@ end
 
 function Skills.leaderMoveTime(defs) return sumKind(defs, "moveTime", "seconds") end
 
-function Skills.damageReduction(defs)
+function Skills.damageReduction(defs, summary)
   local keep = 1
   for e in eachEffect(defs) do
     if e.kind == "damageReduction" then keep = keep * (1 - e.pct) end
+    if (e.kind == "hpAbove" or e.kind == "hpBelow") and e.reduce then
+      local _, met = Skills.condValue(e, summary or {})
+      keep = keep * (1 - (met and e.reduce or (e.base or 0)))
+    end
   end
   return 1 - keep
 end

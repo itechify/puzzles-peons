@@ -172,3 +172,11 @@ server time, the reset times, the GUID, the three strings and this session's cou
   and /reload mid-effect restores both chips. These use existing frame, texture and font APIs; no new API needs an audit entry.
 - Emulator evidence: scenario `activefx` in `tools/qa/scenarios.mjs` and `tools/qa/shots_active_fx.mjs`.
 The audit looks for the client's UI extract beside the repo (`../bispector/_scratch/extract/interface`); from a git worktree set `PP_UI_EXTRACT` to that folder.
+## Contract leaders (#30-31)
+
+- Inspect all eight new contract recruits on Team: generated leader text, distinct icons and model identity.
+- Make a row, connected match, cross and L; check the Leader multiplier against the attack that lands.
+- Check both HP leaders just above, exactly at and just below half HP, including a multi-hit enemy action.
+- Match three combos with Prowler and observe FOLLOW-UP after member hits; skip/reload must preserve HP.
+- Match without Heal with Murloc Minor Oracle; confirm flat healing before enemy actions and no poison cure.
+- No new WoW API was introduced. Emulator images use model placeholders and cannot verify client meshes.
