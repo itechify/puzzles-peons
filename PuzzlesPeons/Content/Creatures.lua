@@ -339,7 +339,7 @@ ns.Creatures = {
   mekgineer_thermaplugg = { name = "Mekgineer Thermaplugg", family = "gnome", family2 = "mechanical", attr = "fire", sub = "nature", rarity = 3,
     hp = { 240, 720 }, atk = { 88, 268 }, rcv = { 14, 42 },
     active = "overdrive", leader = "king_of_gnomeregan",
-    awakenings = { "enhanced_fire", "enhanced_nature", "extend_time", "enhanced_combos" },
+    awakenings = { "enhanced_fire", "enhanced_nature", "enhanced_combos" },
     asset = "mekgineer_thermaplugg", icon = I .. "INV_Misc_Head_ClockworkGnome_01",
     flavor = "He flooded Gnomeregan with radiation to save it. He would like you to stop bringing that up." },
   mechano_tank = { name = "Mechano-Tank", short = "Mechano Tank", family = "mechanical", attr = "fire", rarity = 2,

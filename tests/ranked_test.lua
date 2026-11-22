@@ -60,13 +60,16 @@ end)
 
 T.test("ranked thresholds: each score lands on the right rank", function()
   local function rankOf(score) return Ranked.rankFor(PG, score).id end
+  -- The thresholds come from the sim (DESIGN.md "Score ranks"); read them so a retune does not touch this test.
+  local min = {}
+  for _, r in ipairs(PG.ranked.ranks) do min[r.id] = r.min end
   T.eq(rankOf(2400), "S")
-  T.eq(rankOf(1700), "S")
-  T.eq(rankOf(1699), "A")
-  T.eq(rankOf(1400), "A")
-  T.eq(rankOf(1399), "B")
-  T.eq(rankOf(1000), "B")
-  T.eq(rankOf(999), "C")
+  T.eq(rankOf(min.S), "S")
+  T.eq(rankOf(min.S - 1), "A")
+  T.eq(rankOf(min.A), "A")
+  T.eq(rankOf(min.A - 1), "B")
+  T.eq(rankOf(min.B), "B")
+  T.eq(rankOf(min.B - 1), "C")
   T.eq(rankOf(0), "C")
 end)
 
@@ -103,13 +106,13 @@ end)
 
 T.test("ranked record: the personal best and the best rank follow the highest result", function()
   local p = { ranked = {} }
-  local r1 = Ranked.record(p, "proving_grounds", PG, stats(10, 5, 12345, 300, 400))   -- 1383, B
-  T.eq({ r1.rank, r1.score, r1.best, r1.bestScore, r1.bestRank }, { "B", 1383, true, 1383, "B" })
-  local r2 = Ranked.record(p, "proving_grounds", PG, stats(8, 5, 12345, 400, 400))    -- 1600, A
-  T.eq({ r2.rank, r2.score, r2.best, r2.bestScore, r2.bestRank }, { "A", 1563, true, 1563, "A" })
+  local r1 = Ranked.record(p, "proving_grounds", PG, stats(8, 6, 30000, 300, 400))    -- 1720, B
+  T.eq({ r1.rank, r1.score, r1.best, r1.bestScore, r1.bestRank }, { "B", 1720, true, 1720, "B" })
+  local r2 = Ranked.record(p, "proving_grounds", PG, stats(8, 6, 30000, 400, 400))    -- 1820, A
+  T.eq({ r2.rank, r2.score, r2.best, r2.bestScore, r2.bestRank }, { "A", 1820, true, 1820, "A" })
   local r3 = Ranked.record(p, "proving_grounds", PG, stats(14, 3, 3000, 100, 400))     -- 770, C: lower, not a best
-  T.eq({ r3.rank, r3.best, r3.bestScore, r3.bestRank }, { "C", false, 1563, "A" })
-  T.eq(Ranked.share(p, "proving_grounds"), { dungeon = "proving_grounds", best = 1563, rank = "A" })
+  T.eq({ r3.rank, r3.best, r3.bestScore, r3.bestRank }, { "C", false, 1820, "A" })
+  T.eq(Ranked.share(p, "proving_grounds"), { dungeon = "proving_grounds", best = 1820, rank = "A" })
   T.eq(Ranked.share(p, "elwynn"), nil)
 end)
 
@@ -169,26 +172,26 @@ T.test("ranked commit: a scored win pays the rank once, records the best and rep
   local gold0 = db.profile.gold
   Game.startRun(db, "proving_grounds", 21)
   local run = db.run
-  run.turn = 10
-  run.stats = { bestCombo = 6, totalDamage = 20000, damage = {}, fc = nil }
+  run.turn = 8
+  run.stats = { bestCombo = 6, totalDamage = 30000, damage = {}, fc = nil }
   run.hp = run.maxHp
   local events = {}
   Game._finishRun(db, "victory", events)
   local r = db.lastResult.ranked
-  T.eq(r.score, 560 + 480 + 200 + 400, "speed 10 turns, a 6-combo move, 20,000 damage, full HP")
+  T.eq(r.score, 640 + 480 + 300 + 400, "speed 8 turns, a 6-combo move, 30,000 damage, full HP")
   T.eq(r.rank, "A")
   T.eq(r.gold, 300)
   T.eq(r.firstRank, true)
   T.ok(db.profile.gold >= gold0 + 300, "the rank gold is in the purse")
-  T.eq(db.profile.ranked.proving_grounds.best, 1640)
+  T.eq(db.profile.ranked.proving_grounds.best, 1820)
   T.eq(db.profile.ranked.proving_grounds.bestRank, "A")
   T.eq(db.profile.dungeons.proving_grounds.clears, 1)
   T.eq(db.profile.medals.proving_grounds.cleared, true)
 
   -- The same rank on a second win: no more rank gold, still a clear.
   Game.startRun(db, "proving_grounds", 22)
-  db.run.turn = 10
-  db.run.stats = { bestCombo = 6, totalDamage = 20000, damage = {} }
+  db.run.turn = 8
+  db.run.stats = { bestCombo = 6, totalDamage = 30000, damage = {} }
   db.run.hp = db.run.maxHp
   local gold1 = db.profile.gold
   Game._finishRun(db, "victory", {})
@@ -216,7 +219,7 @@ T.test("rankedInfo: the next rank above the best, none at S", function()
   db.profile.ranked = { proving_grounds = { best = 1600, bestRank = "A", claimed = { A = true } } }
   info = Game.rankedInfo(db, "proving_grounds")
   T.eq(info.nextRank.id, "S")
-  T.eq(info.nextRank.min, 1700)
+  T.eq(info.nextRank.min, PG.ranked.ranks[1].min)
   db.profile.ranked.proving_grounds.bestRank = "S"
   T.eq(Game.rankedInfo(db, "proving_grounds").nextRank, nil)
   T.eq(Game.rankedInfo(db, "elwynn"), nil)
@@ -237,7 +240,7 @@ T.test("nextGoal: a scored dungeon points at the next rank once the goals before
   T.eq(goal.kind, "rank")
   T.eq(goal.target, "proving_grounds")
   T.eq(goal.rank, "S")
-  T.eq(goal.text, "The Proving Grounds: reach rank S for 1,700 points. Your best is 1,563.")
+  T.eq(goal.text, "The Proving Grounds: reach rank S for " .. ns.Util.fmtThousands(PG.ranked.ranks[1].min) .. " points. Your best is 1,563.")
   -- At S there is nothing to reach: the goal moves on.
   p.ranked.proving_grounds.bestRank = "S"
   T.ok(Game.nextGoal(db).kind ~= "rank", "no rank goal at S")

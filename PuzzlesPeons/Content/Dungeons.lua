@@ -279,9 +279,10 @@ ns.Dungeons = {
     },
     art = { background = "gnomeregan", icon = I .. "INV_Misc_Bomb_04" },
     heroic = {
-      modifier = { key = "fallout", name = "Fallout", weight = 0.04, fuse = 1,
+      modifier = { key = "fallout", name = "Fallout", weight = 0.02, fuse = 1,
         text = "Blight orbs fall in with the rest, and every bomb's fuse is 1 turn shorter." },
-      -- Revision 7.1: Blight at 0.04 (was 0.15) and x1 HP / x1 ATK (was x1.1 / x1.05): the modifier carries this Heroic.
+      -- Balance pass after awakenings: Blight at 0.02, since this Heroic cannot go below x1 and carried the normal HP rise
+      -- (the evolved leaders were at 60 / 70 / 60). Revision 7.1: Blight at 0.04 (was 0.15) and x1 HP / x1 ATK (was x1.1 / x1.05): the modifier carries this Heroic.
       -- The old numbers put the Peon squad at 29% (the Blight alone cost it 25 points) and the Kobold squad near 55%; the
       -- sim lost 10 to 20 points to the bump alone.
       recommended = 25,
@@ -310,9 +311,9 @@ ns.Dungeons = {
     },
     ranked = {
       ranks = {
-        { id = "S", min = 1700, gold = 600, premium = 0 },
-        { id = "A", min = 1400, gold = 300, premium = 0 },
-        { id = "B", min = 1000, gold = 150, premium = 0 },
+        { id = "S", min = 1960, gold = 600, premium = 0 },
+        { id = "A", min = 1820, gold = 300, premium = 0 },
+        { id = "B", min = 1650, gold = 150, premium = 0 },
         { id = "C", min = 0, gold = 75, premium = 0 },
       },
     },
