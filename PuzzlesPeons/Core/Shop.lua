@@ -70,7 +70,7 @@ end
 
 ------------------------------------------------------------------------ the two shipped kinds
 
--- "Evolves and upgrades Fire creatures.": the colour of the creatures that evolve with this material (limit break
+-- "Evolves, upgrades Fire." (the row is 220 px): the colour of the creatures that evolve with this material (limit break
 -- and plus points take the same essence, Progression.upgradeMaterial).
 local function materialUse(itemKey)
   local attr
@@ -80,7 +80,7 @@ local function materialUse(itemKey)
   end
   local info = attr and ns.Orbs and ns.Orbs.info and ns.Orbs.info[attr]
   if not info then return "Used to evolve creatures." end
-  return "Evolves and upgrades " .. info.name .. " creatures."
+  return "Evolves, upgrades " .. info.name .. "."
 end
 
 Shop.register("material", {
