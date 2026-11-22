@@ -111,6 +111,17 @@ end
 
 -- One-time contextual hints, the first time each element shows up in a battle. Flags live in
 -- db.profile.tutorial (cosmetic: the UI writes them directly). Order = priority.
+-- The orb types the player can see on the board: a covered orb (modifier "hidden") is left out, so a hint never says "there is a
+-- bomb" because of one the player cannot see.
+local function seenTypes(board)
+  local out = {}
+  for i, t in pairs(board and board.cells or {}) do
+    local m = board.mods and board.mods[i]
+    if not (type(m) == "table" and m.hidden) then out[#out + 1] = t end
+  end
+  return out
+end
+
 local HINTS = {
   -- Revision 6: the first floor of Shadowfang says what helps against its healing tricks (run = db.run).
   { key = "shadowfang", text = "The curse and the veil cut your healing here. Healing potions heal in full, and Shadowfang Darksoul turns Shadow back into Heal.",
@@ -143,7 +154,7 @@ local HINTS = {
     end },
   { key = "bombs", text = "Bombs explode when their number runs out: they hit your team and turn to Blight. Match three in a line to defuse them.",
     when = function(vm, board)
-      for _, t in pairs(board and board.cells or {}) do if t == "bomb" then return true end end
+      for _, t in ipairs(seenTypes(board)) do if t == "bomb" then return true end end
       for _, e in ipairs(vm.enemies) do
         if not e.dead and e.intent and e.intent.action == "bombs" then return true end
       end
@@ -173,6 +184,15 @@ local HINTS = {
         if not e.dead and e.intent and e.intent.action == "tape" then return true end
       end
     end },
+  { key = "hide", text = "Covered orbs hide their colour until they are matched or the cover comes off. They move and match like any other orb.",
+    when = function(vm, board)
+      if board and type(board.mods) == "table" then
+        for i, m in pairs(board.mods) do if type(m) == "table" and m.hidden and board.cells[i] then return true end end
+      end
+      for _, e in ipairs(vm.enemies) do
+        if not e.dead and e.intent and e.intent.action == "hide" then return true end
+      end
+    end },
   { key = "spinners", text = "Spinning cells turn the orb on them to the next colour with every swap you make. Plan where it ends up.",
     when = function(vm, board)
       if board and type(board.spin) == "table" and next(board.spin) then return true end
@@ -189,7 +209,7 @@ local HINTS = {
     end },
   { key = "poisonOrbs", text = "Poison orbs hurt your team when you match them, a share of max HP for each orb. Leave them be, or cleanse them into Heal.",
     when = function(vm, board)
-      for _, t in pairs(board and board.cells or {}) do if t == "poison" then return true end end
+      for _, t in ipairs(seenTypes(board)) do if t == "poison" then return true end end
       for _, e in ipairs(vm.enemies) do
         if not e.dead and e.intent and e.intent.action == "poisonOrbs" then return true end
       end
@@ -214,7 +234,7 @@ local HINTS = {
     end },
   { key = "blight", text = "Blight orbs (grey skulls) do nothing when matched. Clear them out of the way, or let a skill turn them into something useful.",
     when = function(_, board)
-      for _, t in pairs(board and board.cells or {}) do if t == "blight" then return true end end
+      for _, t in ipairs(seenTypes(board)) do if t == "blight" then return true end end
     end },
   { key = "target", text = "Several enemies: click one to focus every attack on it. Click it again to clear the focus.",
     when = function(vm)

@@ -12,6 +12,7 @@ Textures:
   poison.tga       128x128 toxic orb (Poison orbs): a dark gem with a neon green venom drop
   lock.tga         128x128 transparent padlock overlay for Locked orbs (the UI draws it over the orb)
   spinner.tga      64x64   Spinner overlay (spinning cells): a ring of three curved arrows round the cell edge, drawn over the orbs
+  hidden.tga       128x128 cover for Hidden orbs: a plain dark gem with a pale question mark, drawn instead of the orb's own art
   tape.tga         64x64   Tape overlay (taped cells): two crossed strips of duct tape over a faint tint, drawn over the orbs
   bomb.tga         128x128 iron bomb orb (Volatile Bombs): fuse cap and spark, a dark centre plate where
                    the UI draws the fuse count
@@ -652,6 +653,30 @@ def make_spinner():
     return down(img, 64)
 
 
+HIDDEN = {"body": (58, 56, 74), "light": (150, 146, 182), "sym": (236, 232, 250)}
+
+
+def sym_question(N):
+    """A question mark, for the cover of a Hidden orb."""
+    m = Image.new("L", (N, N), 0)
+    d = ImageDraw.Draw(m)
+    cx = N / 2
+    w = int(N * 0.075)
+    r = N * 0.16
+    cy = N * 0.40
+    d.arc([cx - r, cy - r, cx + r, cy + r], 200, 90 + 360, fill=255, width=w)
+    d.line([(cx, cy + r * 0.95), (cx, N * 0.62)], fill=255, width=w)
+    d.ellipse([cx - w * 0.75, N * 0.70 - w * 0.75, cx + w * 0.75, N * 0.70 + w * 0.75], fill=255)
+    return m
+
+
+def make_hidden():
+    N = 128 * SS
+    base = render_body(N // 2, HIDDEN, matte=True, seed=23).resize((N, N), Image.BICUBIC)
+    out = composite_symbol(base, sym_question(N), HIDDEN)
+    return down(out, 128)
+
+
 def make_orb(name):
     N = 128 * SS
     pal = ORBS[name]
@@ -857,7 +882,7 @@ def make_stage():
 def main():
     jobs = [(name, (lambda n=name: make_orb(n))) for name in ORBS]
     jobs += [
-        ("bomb", make_bomb), ("lock", make_lock), ("water", make_water), ("tape", make_tape), ("spinner", make_spinner),
+        ("bomb", make_bomb), ("lock", make_lock), ("water", make_water), ("hidden", make_hidden), ("tape", make_tape), ("spinner", make_spinner),
         ("glow", make_glow), ("ring", make_ring), ("flash", make_flash), ("spark", make_spark),
         ("dropshadow", make_shadow), ("cell", make_cell), ("portrait_ring", make_portrait_ring),
         ("badge", make_badge), ("pointer", make_pointer), ("chevron", make_chevron), ("bar", make_bar),

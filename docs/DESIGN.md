@@ -107,6 +107,7 @@ actions, plus optional HP-threshold overrides that fire once and an optional pre
 | `bombs` | Volatile Bombs: N random orbs become bombs with a fuse; each one left when its fuse runs out explodes (see "Board mechanics") |
 | `lock` | Locked orbs: N random orbs, or every orb of one colour, are locked until matched or unlocked (see "Board hazards") |
 | `poisonOrbs` | Poison orbs: N random orbs become Poison (see "Board hazards") |
+| `hide` | Hidden orbs: N random orbs show a cover for T moves (see "Board hazards 2") |
 | `dim` | Dimmed orbs: N random orbs cannot be matched for T moves (see "Board hazards 2") |
 | `tape` | Tape: N random columns or rows are walls for T moves (see "Board hazards 2") |
 | `forceStart` | Forced start: the next move has to begin on one marked orb (see "Board hazards 2") |
@@ -492,6 +493,14 @@ breaks a line exactly like an orb under water (`FFF` with a dimmed middle is no 
 and falls, keeps its other modifiers (a lock, say) and its colour, and its count rides with it. The number drops after every move and the dimming ends at 0
 (a cast with `turns = n` blocks exactly the next n moves, like a flood); a reroll drops it. Enemy action `dim{n, turns}`: N random orbs, any type.
 Heroic: the Tormented Spirit (Shadowfang) opens with Numbing Chill, four orbs for two moves. The orb is drawn darkened with its count at the foot.
+
+**Hidden orbs (#20, the orb modifier `hidden`, value = moves left).** An enemy covers a few random orbs. The cover is presentation only: the core, the sim and every rule know
+the colour, a covered orb moves, swaps, falls and matches like any other, and a match (or a reroll) takes the cover with the orb. The board view draws the cover (`hidden.tga`, a
+dark gem with a question mark) in place of the orb's own art, so the colour never shows: not in the sprite, its glow, the ghost that marks a held orb's slot, the strong/weak arrows
+over the enemies when you pick it up, or the fuse of a covered bomb. The one-time hints that say "there is a bomb / Poison / Blight here" skip covered orbs, the hide hint names no
+colour, and the live combo count for combo shields leaves covered orbs out (so it can only undercount). A covered orb shows what it was as it pops when matched, and when the cover
+comes off (after the number of moves it was cast with, ticking once per move). Enemy action `hide{n, turns}`. Heroic: Edwin VanCleef (Deadmines) opens with Smokescreen, five orbs for two
+moves. The sim and QA bots see the colours (they read the core), which is a deliberate simplification.
 
 **Tape (#22, a cell effect, `board.tape[cell] = moves left`).** An enemy tapes one or two columns (or rows) for N moves. A taped cell is a wall exactly like a
 locked orb: nothing there can be picked up and the held orb cannot enter it (the same wall predicate, `Board.isWall`: the drag stops at the tape, a diagonal slides along

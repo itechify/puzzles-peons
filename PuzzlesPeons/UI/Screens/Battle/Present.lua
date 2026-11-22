@@ -451,6 +451,12 @@ function Present.statusTick(ev, seq)
       if ev.receded and #ev.receded > 0 then play("convert") end
     end, (ev.receded and #ev.receded > 0) and 0.3 * k or 0.05 * k)
     return
+  elseif ev.what == "hide" then
+    seq:Add(function(instant)
+      if instant then return end
+      S.view:TickHide(ev.hidden, ev.revealed)
+    end, (ev.revealed and #ev.revealed > 0) and 0.25 * k or 0.05 * k)
+    return
   elseif ev.what == "spin" then
     seq:Add(function(instant)
       if instant then return end
@@ -666,6 +672,10 @@ function Present.enemyAction(ev, seq)
         S.view:PlayFlood(ev.cells, ev.turns)
       end
       -- Locked orbs: the padlocks close on the orbs the enemy chose (a lock never changes the orb's type).
+      if ev.action == "hide" and ev.hidden and #ev.hidden > 0 then
+        S.view:PlayHide(ev.hidden, ev.turns)
+        play("convert")
+      end
       if ev.action == "spinners" and ev.spun and #ev.spun > 0 then
         S.view:PlaySpin(ev.spun, ev.turns)
         play("convert")

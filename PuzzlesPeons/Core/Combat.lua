@@ -620,6 +620,9 @@ function Combat.makeIntent(run, e, rng)
   elseif a == "poisonOrbs" then
     -- Poison orbs: `n` random orbs become Poison when it lands.
     intent.n = spec.n
+  elseif a == "hide" then
+    -- Hidden orbs: `n` random orbs are covered for `turns` moves once it lands (the colour is known to the core only).
+    intent.n, intent.turns = spec.n, spec.turns
   elseif a == "dim" then
     -- Dimmed orbs: `n` random orbs cannot match for `turns` moves once it lands.
     intent.n, intent.turns = spec.n, spec.turns
@@ -674,6 +677,7 @@ end
 --   statusTick { what = "flood", flooded = { {cell, turns} }, receded = { cells }, expired = true|nil }
 --   statusTick { what = "fuse", fuses = { {cell, fuse} } }                  (bombs still ticking)
 --   statusTick { what = "dim", dimmed = { {cell, turns} }, expired = { cells } }   (only while an orb is dimmed)
+--   statusTick { what = "hide", hidden = { {cell, turns} }, revealed = { cells } }  (only while an orb is covered)
 --   statusTick { what = "tape", taped = { {cell, turns} }, expired = { cells } }   (only while a cell is taped)
 --   statusTick { what = "spin", spun = { {cell, turns} }, expired = { cells } }    (only while a spinner is on the board)
 --   explode { cells, hits = {dmg per bomb}, amount, hp, hpBefore, to = "blight", key, text, from }
@@ -712,6 +716,8 @@ function Combat.tickBoard(run, events)
   if b.mods then
     local left, gone = ns.Board.tickMods(b, ns.Board.DIM)
     if left then events[#events + 1] = { type = "statusTick", what = "dim", dimmed = left, expired = gone } end
+    local hid, shown = ns.Board.tickMods(b, ns.Board.HIDE)
+    if hid then events[#events + 1] = { type = "statusTick", what = "hide", hidden = hid, revealed = shown } end
   end
   if b.tape then
     local left, gone = ns.Board.tickCells(b, "tape")
@@ -833,6 +839,9 @@ function Combat.enemyAct(run, i, rng, events, preemptive)
   elseif a == "poisonOrbs" then
     ev.changed = ns.Board.placePoison(run.board, rng, it.n or 0)
     ev.to = "poison"
+  elseif a == "hide" then
+    ev.hidden = ns.Board.hideRandom(run.board, rng, it.n or 0, it.turns)
+    ev.turns = it.turns
   elseif a == "dim" then
     ev.dimmed = ns.Board.dimRandom(run.board, rng, it.n or 0, it.turns)
     ev.turns = it.turns

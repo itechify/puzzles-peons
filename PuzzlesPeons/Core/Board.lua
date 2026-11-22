@@ -263,6 +263,20 @@ function Board.markRandom(b, rng, key, n, turns)
   return out
 end
 
+-- Hidden orbs (orb modifier "hidden", value = moves left): the model knows the orb's type, only the board view covers it.
+-- Nothing in the rules changes: a hidden orb moves, swaps, falls and matches like any other, and a match (or a reroll) takes the
+-- modifier with the orb. Board.tickMods counts it down once per move and the cover comes off at 0.
+Board.HIDE = "hidden"
+
+function Board.isHidden(b, i)
+  return b.mods ~= nil and b.mods[i] ~= nil and b.cells[i] ~= nil and b.mods[i][Board.HIDE] ~= nil
+end
+
+-- Covers up to n random orbs for `turns` moves. One shuffle, like Board.dimRandom. Returns the cells, sorted.
+function Board.hideRandom(b, rng, n, turns)
+  return Board.markRandom(b, rng, Board.HIDE, n, turns)
+end
+
 -- Dims up to n random orbs for `turns` moves (see above). Returns the cells, sorted.
 function Board.dimRandom(b, rng, n, turns)
   return Board.markRandom(b, rng, Board.DIM, n, turns)

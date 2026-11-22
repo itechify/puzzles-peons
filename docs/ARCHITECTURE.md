@@ -85,6 +85,8 @@ so a normal run's board keeps exactly `{cols, rows, cells}`:
 - Spinners (#23): `board.spin[cell] = moves left` (a cell effect, see above). `Board.SPIN_ORDER = Board.ORBS` (Fire, Frost, Nature, Holy, Shadow, Heal), `Board.spinNext(t)` (nil for Blight, bombs and Poison), `Board.spin(b)` (every spinner
   advances its orb one type, returns the changed cells), `Board.spinRandom(b, rng, n, turns)` (one shuffle). **`Board.applyPath` calls `Board.spin` after every swap**, which is what makes the result depend on the path and not on time.
   The enemy action `spinners` puts `spun = {cells}, turns` in the `enemyAction` event; `Combat.tickBoard` emits `statusTick { what = "spin", spun = { {cell, turns} }, expired = { cells } }`.
+- Hidden orbs (#20) are the `hidden` modifier (value = moves left): `Board.HIDE`, `Board.isHidden(b, i)`, `Board.hideRandom(b, rng, n, turns)` (one shuffle). The core never hides anything from itself; `Combat.tickBoard` emits
+  `statusTick { what = "hide", hidden = { {cell, turns} }, revealed = { cells } }` while an orb is covered, and the enemy action `hide` puts `hidden = {cells}, turns` in the `enemyAction` event (cells and turns, never colours).
 - `DragPath.new(cols, rows, startCell, x, y, blocked)`: `blocked(cell)` is a wall. The tracker never steps into a blocked cell, a blocked diagonal slides along a free side, and the scan
   in `_segment` moves on past a target it cannot reach, so the same gesture gives the same path however it is cut into segments.
 - `Board.serialize` writes a plain board exactly as before (`"FFINLH/..."`) and adds `;w=<cell>:<turns>,...` and `;m=<cell>:<fuse>:<dmg>:<src>:<from>,...` sections only
@@ -396,6 +398,9 @@ medals (medal gold goes to `profile.gold` but is not in `rewards.gold`); `reward
   `unlock` effect, and `Present.poisonOrbs` shows "-N POISON" over the HP bar. First-time hints: `locks` and `poisonOrbs` (`Screens/Battle/Hints.lua`).
 - `view.dim[i] = turns` (dimmed orbs, from `board.mods`) moves with its orb through swaps (`_swapInto`) and falls (`_applySteps`) and is restored by `CancelDrag`; `orb:SetDim(turns)` darkens the sprite and
   draws the count. `view:GetMods()` gives `board.mods` shape for the live combo count (`Stage.liveCombos`); `:PlayDim(cells, turns)`, `:TickDims(left, gone)`, `:ClearOrbMods()` (after a reroll). Hint key `dim`.
+- `view.hid[i] = turns` (hidden orbs, from `board.mods`) moves with its orb through swaps, falls and `CancelDrag`; `orb:SetHidden(on)` makes the sprite draw the cover (`Media/Orbs/hidden`, the pseudo orb type `hidden` in `Orbs.info`) in place of
+  its type, with the cover's glow, no fuse and no icon ring. `_beginDrag` keeps a covered orb covered in the hand (glow, ghost) and calls `view.onPickup(cell, nil)`, so no strong/weak arrow shows; `view:GetMods()` marks covered orbs unmatchable for the live
+  combo count; `Hints.lua` reads `seenTypes(board)`, which skips covered cells. `:PlayHide(cells, turns)`, `:TickHide(left, revealed)`, `:ClearOrbMods()` (after a reroll). Hint key `hide`.
 - `view.spin[i] = turns`: a ring overlay per cell (`UI/BoardHazards.lua`); `_swapInto` calls `_spinOrbs()` after each swap (the same rule as `Board.spin`, one type per swap, the held orb and the ghost included). `:PlaySpin(cells, turns)`, `:TickSpin(left, gone)`. Hint key `spinners`.
 - `view.startCell` (set by `Sync` from `run.startCell`, by the `forceStart` enemyAction presentation, cleared when a move is sent): `view:SetStartCell(cell, animate)` draws the pulsing ring, `_beginDrag` refuses any other press
   (`_startRefuse`: shake, "Start from the glow", `view.onStartRefused(cell)`). The enemyAction event carries `cell` (and `startCleared = true` when a later lock or tape took the cell). Hint key `forceStart`.

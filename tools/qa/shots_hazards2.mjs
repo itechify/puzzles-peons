@@ -207,6 +207,41 @@ try {
   await shot('s4-after-spinning-move', 0);
   // </spin>
 
+  // <hide>
+  // #20 Hidden orbs: the intent and hint, five covered orbs, a covered orb held in the hand, and a covered orb popping in a match.
+  await lua(`${FIXTURE}
+    local e = run.enemies[1]; e.pattern = { "smokescreen" }; e.step = 1; e.cd = 2
+    e.intent = ns.Combat.makeIntent(run, e, ns.RNG.new(1))
+    ${SYNC}`);
+  await adv(500);
+  console.log('hide hint: ' + await lua('local S = PP_NS.Screens.battle._state(); return tostring(S.hintKey)'));
+  await shot('h1-smokescreen-intent-and-hint', 0);
+  await lua(`${FIXTURE}
+    ${HINTS_OFF}
+    run.board = ns.Board.fromRows({ "INLDIN", "LDINLD", "NLDINL", "DINLDI", "FFHFNL" })
+    for _, i in ipairs({ 4, 9, 14, 26, 30 }) do ns.Board.setMod(run.board, i, "hidden", 2) end
+    ${SYNC}`);
+  await adv(300);
+  await shot('h2-covered-orbs', 0);
+  await evaluate(`window.QA_UP = T.dragTo([14, 15, 21], 2); true`);
+  await adv(100);
+  await shot('h3-covered-orb-in-hand', 0);
+  await release([15]);
+  await advUntil(idle, 8000);
+  await adv(400);
+  await lua(`${FIXTURE}
+    ${HINTS_OFF}
+    run.board = ns.Board.fromRows({ "INLDIN", "LDINLD", "NLDINL", "DINLDI", "FFHFNL" })
+    ns.Board.setMod(run.board, 26, "hidden", 2)
+    ${SYNC}`);
+  await adv(300);
+  await fullMove([28, 27]);
+  await adv(260);
+  await shot('h4-covered-orb-popping', 0);
+  await advUntil(idle, 8000);
+  await adv(300);
+  // </hide>
+
   const errs = await evaluate('T.errors()');
   console.log(JSON.stringify({ out: OUT, errs }));
 } finally {

@@ -10,6 +10,7 @@ local ADDON, ns = ...
 --   orb:SetFuse(n)                    -- Volatile Bombs: the fuse count drawn on the orb (nil hides it);
 --                                        at 1 a red ring pulses (an AnimationGroup: no OnUpdate)
 --   orb:SetLocked(bool)               -- Locked orbs: a steel ring and a padlock on the orb's lower right
+--   orb:SetHidden(bool)               -- Hidden orbs: the cover art replaces the orb's own (its colour, glow and fuse never show)
 --   orb:SetDim(turns|nil)             -- Dimmed (unmatchable) orbs: a darkened orb with the turns left drawn at its foot
 
 local OrbArt = {}
@@ -22,7 +23,7 @@ end
 
 -- Types that have custom art.
 OrbArt.CUSTOM = { fire = true, frost = true, nature = true, holy = true, shadow = true, heal = true, blight = true,
-  bomb = true, poison = true }
+  bomb = true, poison = true, hidden = true }
 
 -- The client's standard font (follows font-replacing UI skins), else Friz Quadrata.
 local FONT = (GameFontNormal and GameFontNormal.GetFont and GameFontNormal:GetFont()) or "Fonts\\FRIZQT__.TTF"
@@ -79,13 +80,16 @@ local OrbMixin = {}
 function OrbMixin:SetType(t)
   self.type = t
   if t ~= "bomb" then self:SetFuse(nil) end
-  local custom = OrbArt.Apply(self.art, t)
+  -- A covered orb draws the cover and the cover's glow: nothing on screen depends on its real type.
+  local shown = self.hiddenOn and "hidden" or t
+  local custom = OrbArt.Apply(self.art, shown)
   if custom then
     self.iconRing:Hide()
   else
     self.iconRing:Show()
   end
-  local r, g, b = OrbArt.Glow(t)
+  if self.hiddenOn then self.fuse:Hide(); self.urgent:Hide() end
+  local r, g, b = OrbArt.Glow(shown)
   self.glow:SetVertexColor(r, g, b)
   self.flash:SetVertexColor(1, 1, 1)
   if self.dimN then self:_paintDim() end
@@ -116,6 +120,22 @@ function OrbMixin:SetLocked(on)
   self.locked = on
   self.lockRing:SetShown(on)
   self.lockIcon:SetShown(on)
+end
+
+-- Hidden orbs (Core/Board.lua, the "hidden" modifier): the sprite draws the cover instead of its type. Turning it off puts the real
+-- type back (the fuse of a bomb too).
+function OrbMixin:SetHidden(on)
+  on = on and true or false
+  if (self.hiddenOn or false) == on then return end
+  self.hiddenOn = on
+  if self.type then
+    self:SetType(self.type)
+    if not on and self.type == "bomb" and self.fuseN then
+      local n = self.fuseN
+      self.fuseN = nil
+      self:SetFuse(n)
+    end
+  end
 end
 
 -- Dimmed orbs (Core/Board.lua, the "unmatchable" modifier): the art darkens and fades, and the turns left sit at the

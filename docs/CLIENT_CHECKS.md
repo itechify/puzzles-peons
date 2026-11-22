@@ -86,6 +86,9 @@ animations exist), sounds (only with `sound`), font metrics, and memory. Items b
 ## Tape (#22)
 - [ ] The crossed strips leave the orb under them readable at 64 px, and the count in the corner is legible on every orb colour. A drag toward taped cells stops at them like at a lock; a press on a taped orb shakes it and picks nothing up.
 
+## Hidden orbs (#20)
+- [ ] The cover (a dark gem with a question mark) is clearly "an orb I cannot read" next to the real ones at 64 px; a covered orb in the hand shows no colour, ghost or enemy arrows. The cover pop-reveal when matched reads well.
+
 ## Spinners (#23)
 - [ ] Holding an orb across a spinner flips the orb on the spinner (and the held orb, if it enters one) one colour per swap with no visible lag at the fastest drag speed; the ring and the count stay legible. What is on screen when you let go is what the move resolves from.
 

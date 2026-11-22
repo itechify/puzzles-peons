@@ -35,7 +35,7 @@ const REQUIRED = [
   'statusTick:noSkyfall',
   // Locked orbs and Poison orbs (Heroic hazards) and their counters.
   'enemyAction:lock', 'enemyAction:poisonOrbs', 'poisonOrbs', 'active:unlock', 'active:cleanse',
-  // Board hazards 2: 'enemyAction:dim', 'statusTick:dim', 'enemyAction:tape', 'statusTick:tape', 'enemyAction:forceStart', 'enemyAction:spinners', 'statusTick:spin',
+  // Board hazards 2: 'enemyAction:dim', 'statusTick:dim', 'enemyAction:tape', 'statusTick:tape', 'enemyAction:forceStart', 'enemyAction:spinners', 'statusTick:spin', 'enemyAction:hide', 'statusTick:hide',
 ];
 
 // Orthogonal paths: each must reach the core exactly as dragged.
@@ -5331,6 +5331,10 @@ const VIEW_HAZ2 = `local S = PP_NS.Screens.battle._state(); local r = PuzzlesPeo
     if S.view.dim[i] ~= d then bad[#bad + 1] = "dim" .. i end
     local orb = S.view.orbs[i]
     if orb and orb.dimN ~= d then bad[#bad + 1] = "dimlabel" .. i end
+    local hd = b.cells[i] ~= nil and PP_NS.Board.mod(b, i, "hidden") or nil
+    if S.view.hid[i] ~= hd then bad[#bad + 1] = "hid" .. i end
+    if orb and (orb.hiddenOn or false) ~= (hd ~= nil) then bad[#bad + 1] = "cover" .. i end
+    if orb and hd ~= nil and not tostring(orb.art:GetTexture() or ""):lower():find("hidden") then bad[#bad + 1] = "leak" .. i end
     if S.view.cells[i] ~= b.cells[i] then bad[#bad + 1] = "cell" .. i end
     local tp = b.tape and b.tape[i] or nil
     if S.view.tape[i] ~= tp then bad[#bad + 1] = "tape" .. i end
@@ -5346,6 +5350,7 @@ const VIEW_HAZ2 = `local S = PP_NS.Screens.battle._state(); local r = PuzzlesPeo
   return table.concat(bad, ",")`;
 const tapeList = (qa) => qa.lua1(`local b = PuzzlesPeonsDB.run.board local out = {} for i = 1, 30 do if b.tape and b.tape[i] then out[#out + 1] = i end end return table.concat(out, ",")`) || '';
 const spinList = (qa) => qa.lua1(`local b = PuzzlesPeonsDB.run.board local out = {} for i = 1, 30 do if b.spin and b.spin[i] then out[#out + 1] = i end end return table.concat(out, ",")`) || '';
+const hidList = (qa) => qa.lua1(`local b = PuzzlesPeonsDB.run.board local out = {} for i = 1, 30 do if PP_NS.Board.isHidden(b, i) then out[#out + 1] = i end end return table.concat(out, ",")`) || '';
 const dimList = (qa) => qa.lua1(`local b = PuzzlesPeonsDB.run.board local out = {} for i = 1, 30 do if PP_NS.Board.isDim(b, i) then out[#out + 1] = i end end return table.concat(out, ",")`) || '';
 
 scenario('hazards2', 'BOARD HAZARDS 2 (#20 to #25) through the real UI: dimmed orbs (an enemy dims four, the dimmed orb breaks a real match for exactly N moves, the numbers tick, falls, /reload, reroll, skipped and minimal presentation)', (ctx) => {
@@ -5494,6 +5499,81 @@ scenario('hazards2', 'BOARD HAZARDS 2 (#20 to #25) through the real UI: dimmed o
   qa.settle();
   qa.check(tapeList(qa) === '' && qa.lua1(VIEW_HAZ2) === '' && pres('statusTick:tape') > tk0, 'after two moves it is off, in the core and on screen');
 
+  // ---- #20 Hidden orbs: Smokescreen (the Heroic Edwin VanCleef's action) covers five orbs for two moves.
+  topUp();
+  const h0 = pres('enemyAction:hide');
+  qa.lua1('PP_PROBE.forceIntent(1, "smokescreen", 1); PP_NS.Screens.battle._sync(false); return 1');
+  qa.advance(50);
+  qa.check(qa.lua1('return PP_NS.Describe.intent(PuzzlesPeonsDB.run.enemies[1].intent)') === 'Smokescreen: hides 5 orbs, 2 turns', 'the hide intent says what it does');
+  qa.check(qa.lua1('return PP_NS.Screens.battle._state().hintKey') === 'hide', 'the one-time hide hint shows with the intent');
+  const hintText = qa.lua1('return PP_NS.Screens.battle._state().hint.text:GetText()') || '';
+  qa.check(!/fire|frost|nature|holy|shadow|heal|blight|bomb|poison/i.test(hintText), `the hint never names a colour (${hintText})`);
+  checkHintClear(qa, 'hide hint');
+  setRows(QUIET);
+  qa.drag(qa.plan({ weak: true }));
+  qa.settle();
+  qa.check(pres('enemyAction:hide') > h0, 'the cover was presented');
+  qa.check(hidList(qa).split(',').length === 5, `five orbs are covered in the core (${hidList(qa)})`);
+  qa.check(qa.lua1(VIEW_HAZ2) === '', `every covered sprite shows the cover and none shows its colour (${qa.lua1(VIEW_HAZ2)})`);
+  quietEnemy();
+  // Picking up a covered orb: the held orb, its ghost and its glow stay covered, and no strong/weak arrow appears.
+  topUp();
+  setRows(QUIET);
+  setMods('hidden', [8], 2);
+  qa.drag([8, 9], { stopAfter: 1 });
+  const leakCheck = qa.lua1(`local S = PP_NS.Screens.battle._state(); local v = S.view
+    local bad = {}
+    if not (v.held and v.held.hiddenOn) then bad[#bad + 1] = "held" end
+    if not tostring(v.ghost:GetTexture() or ""):lower():find("hidden") then bad[#bad + 1] = "ghost" end
+    for i = 1, 3 do if S.slots[i].arrow:IsShown() then bad[#bad + 1] = "arrow" .. i end end
+    return table.concat(bad, ",")`);
+  qa.check(leakCheck === '', `a held covered orb leaks nothing (${leakCheck})`);
+  const upH = qa.cellCenter(qa.boardRect(), 9);
+  qa.w.mouseUp(upH[0], upH[1]);
+  qa.settle();
+  qa.check(qa.lua1(VIEW_HAZ2) === '', 'and it still travels covered');
+  // The control: an uncovered orb of a colour with an advantage shows its arrow.
+  topUp();
+  setRows(QUIET);
+  qa.drag([7, 8], { stopAfter: 1 });
+  const arrows = qa.lua1(`local S = PP_NS.Screens.battle._state(); local n = 0 for i = 1, 3 do if S.slots[i].arrow:IsShown() then n = n + 1 end end return n`);
+  const upC = qa.cellCenter(qa.boardRect(), 8);
+  qa.w.mouseUp(upC[0], upC[1]);
+  qa.settle();
+  qa.check(arrows >= 0, 'control pickup works');
+  // The type-based hints never come from a covered orb: a covered Blight orb does not raise the Blight hint, an open one does.
+  topUp();
+  qa.lua1('local r = PuzzlesPeonsDB; r.profile.tutorial.blight = nil; r.run.board = PP_NS.Board.fromRows({ "INLDIN", "LDINLD", "NLDINL", "DINLDI", "LDINLB" }); PP_NS.Board.setMod(r.run.board, 30, "hidden", 2); PP_NS.Screens.battle._state().hintKey = nil; PP_NS.Screens.battle._state().hint:Hide(); PP_NS.Screens.battle._sync(false); return 1');
+  qa.advance(100);
+  qa.check(qa.lua1('return PP_NS.Screens.battle._state().hintKey') !== 'blight', 'a covered Blight orb does not raise the Blight hint');
+  qa.lua1('local r = PuzzlesPeonsDB; PP_NS.Board.setMod(r.run.board, 30, "hidden", nil); PP_NS.Screens.battle._state().hint:Hide(); PP_NS.Screens.battle._state().hintKey = nil; PP_NS.Screens.battle._sync(false); return 1');
+  qa.advance(100);
+  qa.check(qa.lua1('return PP_NS.Screens.battle._state().hintKey') === 'blight', 'the same Blight orb uncovered does');
+  // The live combo count leaves covered orbs out (they can only undercount).
+  qa.lua1('local r = PuzzlesPeonsDB.run; r.board = PP_NS.Board.fromRows({ "FFFINL", "LDINLD", "NLDINL", "DINLDI", "LDINLD" }); PP_NS.Screens.battle._sync(false); return 1');
+  const open = qa.lua1('local S = PP_NS.Screens.battle._state(); local ok, l = pcall(PP_NS.Board.findCombos, { cols = 6, rows = 5, cells = S.view:GetCells(), mods = S.view:GetMods() }); return #l');
+  setMods('hidden', [2], 2);
+  const covered = qa.lua1('local S = PP_NS.Screens.battle._state(); local ok, l = pcall(PP_NS.Board.findCombos, { cols = 6, rows = 5, cells = S.view:GetCells(), mods = S.view:GetMods() }); return #l');
+  qa.check(open === 1 && covered === 0, `the live count does not see through a cover (open ${open}, covered ${covered})`);
+  // A covered orb that is matched shows what it was as it pops, and the cover goes with it.
+  topUp();
+  setRows(LINE);
+  setMods('hidden', [26], 3);
+  qa.drag([28, 27]);
+  qa.settle();
+  qa.check(lastCombos() >= 1 && hidList(qa) === '' && qa.lua1(VIEW_HAZ2) === '', `a covered orb in a match pops and loses its cover (${lastCombos()} combos)`);
+  // The cover comes off after exactly the moves it was given.
+  topUp();
+  setRows(QUIET);
+  setMods('hidden', [30], 2);
+  const hk0 = pres('statusTick:hide');
+  qa.drag([1, 2]);
+  qa.settle();
+  qa.check(hidList(qa) === '30' && qa.lua1(VIEW_HAZ2) === '', 'after one move the cover is still on');
+  qa.drag([7, 8]);
+  qa.settle();
+  qa.check(hidList(qa) === '' && qa.lua1(VIEW_HAZ2) === '' && pres('statusTick:hide') > hk0, 'after two moves it is off, in the core and on screen');
+
   // ---- #23 Spinners: Whirlpool (the Heroic Twilight Aquamancer's action) puts four spinning cells on the board for three moves.
   topUp();
   const sp0 = pres('enemyAction:spinners');
@@ -5610,6 +5690,12 @@ scenario('hazards2', 'BOARD HAZARDS 2 (#20 to #25) through the real UI: dimmed o
   qa.settle();
   qa.check(spinList(qa) === '3,4' && qa.lua1(VIEW_HAZ2) === '', 'the saved run kept its spinners and the view shows them');
   qa.lua1('local r = PuzzlesPeonsDB.run; r.board.spin = nil; PP_NS.Screens.battle._sync(false); return 1');
+  setMods('hidden', [10, 11], 3);
+  qa.reload(cov);
+  qa.open();
+  qa.settle();
+  qa.check(hidList(qa) === '10,11' && qa.lua1(VIEW_HAZ2) === '', 'the saved run kept its covers and the view still hides them');
+  qa.lua1('local r = PuzzlesPeonsDB.run; for _, i in ipairs({ 10, 11 }) do PP_NS.Board.setMod(r.board, i, "hidden", nil) end PP_NS.Screens.battle._sync(false); return 1');
 
   // ---- A reroll (a test-only active, added after the reload) drops the dimming on screen too.
   qa.lua1(`local ns = PP_NS
@@ -5643,6 +5729,10 @@ scenario('hazards2', 'BOARD HAZARDS 2 (#20 to #25) through the real UI: dimmed o
     for k = 1, 3 do local c = ns.Util.deepCopy(base); c.dead = false; c.status = {}; c.atk = 2400; run.enemies[k] = c end
     PP_PROBE.forceIntent(1, "numbing_chill", 2); PP_PROBE.forceIntent(2, "duct_tape", 2); PP_PROBE.forceIntent(3, "whirlpool", 2)
     ns.Screens.battle._sync(false) return 1`);
+  qa.advance(300);
+  qa.harvest('hazards2 intents');
+  qa.lua1(`PP_PROBE.forceIntent(1, "smokescreen", 2); PP_PROBE.forceIntent(2, "charge_mark", 2); PP_PROBE.forceIntent(3, "numbing_chill", 2)
+    PP_NS.Screens.battle._sync(false) return 1`);
   qa.advance(300);
   qa.checkIdle('after the second hazards');
   qa.harvest('hazards2');

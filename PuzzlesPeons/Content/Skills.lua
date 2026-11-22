@@ -320,6 +320,8 @@ ns.Leaders = {
 --                                after `fuse` moves explodes for ATK x mult (or a flat `dmg`) and turns Blight
 --   lock{n | of}                 Locked orbs: n random orbs, or every orb of type `of`, are locked (they cannot be
 --                                picked up or moved through; matching them frees them). At most Board.LOCK_MAX at once.
+--   hide{n, turns}               Hidden orbs: n random orbs show a cover for `turns` moves (until matched). Only the board view hides the colour;
+--                                the core and the rules know it.
 --   dim{n, turns}                Dimmed orbs: n random orbs cannot be part of a match for `turns` moves (they break a line, like
 --                                an orb under water). They still move, swap and fall.
 --   tape{axis, n, turns}         Tape: n random columns ("col") or rows ("row"), at most 2, are taped for `turns` moves: nothing in
@@ -426,6 +428,7 @@ ns.EnemyActions = {
   -- Hazards that only Heroic enemies cast (Dungeons heroic.hazards): locked orbs and Poison orbs.
   chains_of_justice = { action = "lock", name = "Chains of Justice", n = 4, icon = I .. "Spell_Frost_ChainsOfIce" },
   poison_flask = { action = "poisonOrbs", name = "Poison Flask", n = 3, icon = I .. "Spell_Nature_CorrosiveBreath" },
+  smokescreen = { action = "hide", name = "Smokescreen", n = 5, turns = 2, icon = I .. "Ability_Rogue_Smoke" },
   whirlpool = { action = "spinners", name = "Whirlpool", n = 4, turns = 3, icon = I .. "Spell_Nature_Cyclone" },
   charge_mark = { action = "forceStart", name = "Charge", icon = I .. "Ability_Hunter_Pet_Boar" },
   duct_tape = { action = "tape", name = "Duct Tape", axis = "col", n = 1, turns = 2, icon = I .. "INV_Misc_Net_01" },
