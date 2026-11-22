@@ -277,7 +277,7 @@ but no dungeon uses it.
 
 Puzzle & Dragons sells Magic Stones. Ours are Candles ("You no take candle!"), and the only way to get them is to play:
 WoW itself, and this game. Nothing is sold, there is no stamina, and starting a run never costs a Candle. They pay for
-recruit draws and for a continue after a defeat (the next two sections); the other sinks (#45) are still to come. The
+recruit draws and for a continue after a defeat (the next two sections); and the Candle shop sells evolution materials and supplies (the section after those). The
 rules are in `Core/Economy.lua` and the detection of WoW events in `UI/Earn.lua`.
 
 **From ordinary WoW play.** Frequent things fill a meter of 100 points and each full meter pays 1 Candle, so one kill
@@ -306,7 +306,7 @@ never pays or toasts by itself. Rare things pay Candles at once.
 battlegrounds. A capped meter stops filling. The first time a cap is reached in a week one toast says so, and then it
 stays quiet. A Heroic that has paid this week, like a boss that has paid today, simply pays nothing until its reset.
 
-**Sizing.** A recruit draw costs 5 Candles and a continue 2. An hour of questing is roughly 75
+**Sizing.** A recruit draw costs 5 Candles, a continue 2, an evolution material 2 and three supplies 1. An hour of questing is roughly 75
 kills (150 points), 10 quests (250), 3 new areas (30) and part of a level (20): 450 points, 4 to 5 Candles, about one
 draw. A dungeon run is 5 bosses (5 Candles), about 120 kills at 1 point (1) and a turn-in or two: 6 to 7, a bit more.
 Inside the addon, the six dungeons hold 42 Candles once (18 from first clears, 24 from medals), then up to 12 a week from
@@ -414,6 +414,43 @@ behind an offer on the battle screen: **Continue for 2 Candles** (`Economy.PRICE
 The offer is part of the saved run (`run.downed`), so it is there again after Esc, the Menu, combat hiding the window or
 a `/reload`. While it is up the board, the cards and the supplies take no input. Nothing is spent until Continue is
 clicked, and then the Candles and the restored team are saved in one step.
+
+## The Candle shop (what Candles buy, 3)
+
+The Recruit screen has two tabs, Draw and Shop. The Shop tab sells the things that are also earned by playing, for
+players who would rather spend Candles than time. **Nothing in it exists only for Candles**, and every row's tooltip
+says how to get the same thing in play. Prices are content (`Content/Shop.lua`); the rules are in `Core/Shop.lua`.
+
+| Row | Price | What you get | The way without Candles |
+|---|---|---|---|
+| Cinder Shard, Rime Pearl, Wildheart Seed, Dawn Crystal, Grave Dust | 2 Candles each | one evolution material of the colour you pick | when you win a dungeon you have cleared before, each of its floors has a 20% chance of one, of a random colour |
+| Each of the five supplies | 1 Candle for three | three of that supply in the bag | Supplies on the Dungeons screen, one at a time for gold (50 to 90 each) |
+
+- **Materials.** What a Candle buys here is the choice of colour: a drop is random, so the one material a creature
+  needs takes about 25 cleared floors to turn up, four to six repeat wins. Two Candles is less than half a draw.
+- **Supplies at a discount.** Candles and gold have no exchange rate, so the discount is stated against the gold price:
+  the row shows what the bundle costs under Supplies ("240 gold under Supplies") next to its price of 1 Candle. Three
+  supplies are 150 to 270 gold there, less than half of what one Gnomeregan win pays (730 gold).
+- **No partial purchases.** A bundle that does not fit in the bag (99 of a supply) is refused whole and costs nothing,
+  and so is a material past its ceiling. The button is off and says why.
+- A purchase is saved at the click. The header balance, the row's "You have" count and the Team badge (a material can
+  make an evolution ready) follow at once. Spending never toasts; the balance tooltip's recent list shows it.
+
+**All prices in one view:** a recruit draw 5, a continue 2, an evolution material 2, three supplies 1. At about 5
+Candles for an hour of questing, the shop rows are small change beside a draw, which is the intent: the draw stays the
+thing worth saving for.
+
+**A sixth saved team is not sold.** The ticket lists it, and it was left out on purpose. Sold for Candles it would be
+the one thing here with no way through play, which breaks the rule above, so it would also need an unlock in play that
+does not exist. And five is built into the save (`Profile.repair` and the v7 migration pad teams to five), both tab
+strips (five fixed tabs on Team and in Home's title row) and their tests; a sixth means reworking those layouts with no
+save bump allowed in this wave.
+
+**Limit break, stat upgrades and latent tokens (#32, #33, #34) do not exist yet.** The shop is ready for them: a row
+is data plus a kind, and a kind is a handler the owning system registers (`ns.Shop.register`, `ns.Shop.addRow`). The
+screen paints every row from what the core lists, so a new kind needs no change to the shop or the screen. An
+"Upgrades" section is defined and stays hidden until a row lands in it. Each such row must bring its own way without
+Candles (`how`), or the shop does not list it.
 
 ## Pacing targets
 
@@ -595,6 +632,9 @@ One line per revision, with its reason.
   needed late content that changes the drag itself. Gelihast's leader was first x2.5, x3.25 with Frost and Nature: with a Tidecaller helper that hit the cap on an
   easy two-colour condition and won every sim run in 11 turns, so it now asks for 5 combos. Leper Gnome and Viscous Fallout are Shadow, not Nature, so Frost
   does not double against almost every Gnomeregan enemy.
+- **The Candle shop (#45):** a Shop tab on Recruit sells the five evolution materials (2 Candles, the colour you pick) and supply bundles
+  (three for 1 Candle), both also earned in play, with a row-kind registry for the upgrade systems still to come. No sixth team slot:
+  it would have been the only thing with no way through play. Reason: Candles needed small uses besides the draw that never become a gate.
 - **Recruit draws and continues (#43, #44):** Candles buy a draw from a pool of 25 droppable 2-star and 3-star creatures (rates on
   screen, a certain 3-star by the 15th draw, a saved generator) and up to two continues per run after a defeat (full HP, binds and
   team debuffs cleared, no Swift medal). Reason: the earned currency needed its two PAD-shaped uses, a gacha and a second chance.

@@ -140,6 +140,16 @@ server time, the reset times, the GUID, the three strings and this session's cou
       the number clears the Menu button.
 - [ ] A second character on the account: its quests pay, and the weekly caps in the tooltip are the same ones the first character used up.
 
+## The Candle shop (#45)
+No new WoW API (frames, font strings, textures and the existing button and list widgets), so the API audit has nothing new to confirm.
+- [ ] Recruit: the Draw and Shop tabs sit right of the "Recruit" heading and do not touch it; the tab in use is lit.
+- [ ] Shop: both headings and all ten rows fit without scrolling; each row's second line ("You have 3. 240 gold under Supplies.") ends before the price button
+      with the client's font; the material icons (the orb spell icons) and the potion icons render.
+- [ ] A price button that is off shows its reason in the tooltip (not enough Candles, a full bag). Buying plays the coin sound once and the "You have" count rises.
+- [ ] Buy the material a creature at its evolve level needs: the "!" badge appears on the Team nav button at once, and Team offers the evolution.
+- [ ] `/reload` after a purchase: the item or the supplies are there and the Candles were spent once.
+- Emulator evidence: scenario `shop` in `tools/qa/scenarios.mjs`, screenshots from `tools/qa/shots_shop.mjs`.
+
 ## Recruit draws and continues (#43, #44)
 No new WoW API: both features use frames, font strings, textures and `C_Timer` the addon already used, so the API audit has nothing new to confirm.
 - [ ] The nav strip's five buttons (Dungeons, Team, Recruit, Book, Settings) fit their 70 px with the client's font, and the Team badge still sits on its corner.

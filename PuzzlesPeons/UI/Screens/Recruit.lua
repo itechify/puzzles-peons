@@ -1,8 +1,11 @@
 local ADDON, ns = ...
--- The Recruit screen: spend Candles on a recruit draw (Core/Draws.lua).
--- Top: what a draw is, the pity line and the Draw button with its price. Below: the whole pool with each
--- creature's rate, so the odds are on screen before a Candle is spent. A draw is committed by the core
--- first; the reveal over the screen only shows what already happened, and a click skips it.
+-- The Recruit screen: where Candles are spent. Two tabs in the header row.
+-- Draw (Core/Draws.lua): what a draw is, the pity line and the Draw button with its price, and under them
+-- the whole pool with each creature's rate, so the odds are on screen before a Candle is spent. A draw is
+-- committed by the core first; the reveal over the screen only shows what already happened, and a click
+-- skips it.
+-- Shop (Core/Shop.lua): the Candle shop's rows by section, each with a price button. The rows are painted
+-- from what the core lists, so a row kind added later needs no change here.
 local Theme = ns.Theme
 local W = ns.Widgets
 local UI = ns.UI
@@ -15,6 +18,12 @@ local POOL_HEAD_Y = OFFER_Y - OFFER_H - 10
 local LIST_Y = POOL_HEAD_Y - 22
 local ROW_H, ROW_GAP = 34, 2
 local LIST_ROWS = 12
+local SHOP_Y = -30                      -- the shop's note sits where the offer panel does
+local SHOP_NOTE_H = 16
+local SHOP_ROW_H, SHOP_ROW_GAP = 44, 2
+local SHOP_ROWS = 12
+local SHOP_LIST_H = SHOP_ROWS * SHOP_ROW_H + (SHOP_ROWS - 1) * SHOP_ROW_GAP
+local SHOP_BUTTON_W = 92
 local LIST_H = LIST_ROWS * ROW_H + (LIST_ROWS - 1) * ROW_GAP
 local fmtInt = ns.Util.fmtInt
 
@@ -55,6 +64,77 @@ local function createRow(parent)
     Theme.SetColor(self.name, item.rarity >= 3 and "goldBright" or "text")
     self.rate:SetText(item.rate)
     self.owned:SetText(item.owned or "")
+  end
+  return row
+end
+
+---------------------------------------------------------------------------------------------------
+-- A shop row: a section heading, or an offer (icon, name, what it is, how many you hold, the price)
+---------------------------------------------------------------------------------------------------
+
+local function createShopRow(screen, parent)
+  local row = CreateFrame("Frame", nil, parent)
+  row:SetSize(INNER - 10, SHOP_ROW_H)
+
+  -- A heading: the section's name over a rule.
+  row.head = CreateFrame("Frame", nil, row)
+  row.head:SetAllPoints()
+  row.head.title = W.Text(row.head, "normal", nil, "gold")
+  row.head.title:SetPoint("BOTTOMLEFT", 2, 10)
+  row.head.rule = W.Line(row.head, "goldDim", 0.7)
+  row.head.rule:SetPoint("BOTTOMLEFT", 2, 6)
+  row.head.rule:SetPoint("BOTTOMRIGHT", -2, 6)
+
+  -- An offer.
+  local body = CreateFrame("Frame", nil, row)
+  body:SetAllPoints()
+  row.body = body
+  body.bg = body:CreateTexture(nil, "BACKGROUND")
+  body.bg:SetAllPoints()
+  body.bg:SetColorTexture(0, 0, 0, 0.28)
+  body.well = W.Panel(body, "inset")
+  body.well:SetSize(36, 36)
+  body.well:SetPoint("LEFT", 4, 0)
+  body.icon = body.well:CreateTexture(nil, "ARTWORK")
+  body.icon:SetPoint("TOPLEFT", 2, -2)
+  body.icon:SetPoint("BOTTOMRIGHT", -2, 2)
+  body.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+  body.name = W.Text(body, "highlight", nil, "text")
+  body.name:SetPoint("TOPLEFT", 48, -7)
+  body.name:SetJustifyH("LEFT")
+  body.detail = W.Text(body, "small", nil, "dim")
+  body.detail:SetPoint("TOPLEFT", 48, -24)
+  body.detail:SetJustifyH("LEFT")
+  body.detail:SetWidth(INNER - 10 - 48 - SHOP_BUTTON_W - 14)
+  if body.detail.SetWordWrap then body.detail:SetWordWrap(false) end
+  body.buy = W.Button(body, {
+    text = "", width = SHOP_BUTTON_W, height = 28, font = "small", sound = false,
+    onClick = function() screen:Buy(row.item) end,
+  })
+  body.buy:SetPoint("RIGHT", -6, 0)
+  W.Tooltip.Attach(body, function()
+    local item = row.item
+    if not item or item.head then return nil end
+    return item.name .. (item.count > 1 and (" x" .. fmtInt(item.count)) or ""), item.tip
+  end)
+
+  function row:SetItem(item)
+    self.item = item
+    local isHead = item.head ~= nil
+    self.head:SetShown(isHead)
+    self.body:SetShown(not isHead)
+    if isHead then
+      self.head.title:SetText(item.head)
+      return
+    end
+    local b = self.body
+    b.icon:SetTexture(item.icon)
+    b.name:SetText(item.name .. (item.count > 1 and ("  x" .. fmtInt(item.count)) or ""))
+    local have = item.have and ("You have " .. fmtInt(item.have) .. ".") or ""
+    b.detail:SetText(have .. ((have ~= "" and item.detail ~= "") and " " or "") .. item.detail)
+    b.buy:SetLabel(item.button)
+    b.buy:SetOn(item.enabled, item.reason)
+    b.buy:SetTip(item.enabled and "Buy" or nil, item.enabled and ("Spends " .. item.button .. " and adds it at once.") or nil)
   end
   return row
 end
@@ -174,6 +254,22 @@ local function create(parent)
   f.header = W.Header(f, "Recruit", INNER)
   f.header:SetPoint("TOPLEFT", G, -G + 2)
 
+  -- Draw or Shop: the two things Candles are spent on here.
+  f.mode = "draw"
+  f.tabs = W.Choice(f, {
+    width = 176, height = 22,
+    options = {
+      { key = "draw", label = "Draw", tooltip = "A random creature from the pool for Candles. The pool and every rate are listed." },
+      { key = "shop", label = "Shop", tooltip = "Evolution materials and supplies for Candles. All of it can also be earned by playing." },
+    },
+    get = function() return f.mode end,
+    set = function(key)
+      f.mode = key
+      f:Refresh()
+    end,
+  })
+  f.tabs:SetPoint("TOPRIGHT", -G, -G + 6)
+
   -- The offer.
   local offer = W.Panel(f, "leather")
   offer:SetSize(INNER, OFFER_H)
@@ -216,14 +312,37 @@ local function create(parent)
   })
   f.list:SetPoint("TOPLEFT", G, LIST_Y)
 
+  -- The shop.
+  f.shopNote = W.TextBlock(f, "small", INNER - 4, SHOP_NOTE_H, "dim")
+  f.shopNote:SetPoint("TOPLEFT", G + 2, SHOP_Y)
+  f.shopNote:SetText(UI.Data.SHOP_NOTE or "")
+  f.shop = W.ScrollList(f, {
+    width = INNER, height = SHOP_LIST_H, rowHeight = SHOP_ROW_H, gap = SHOP_ROW_GAP, columns = 1, colWidth = INNER - 10,
+    create = function(listParent) return createShopRow(f, listParent) end,
+    update = function(row, item) row:SetItem(item) end,
+  })
+  f.shop:SetPoint("TOPLEFT", G, SHOP_Y - SHOP_NOTE_H)
+
   f.reveal = createReveal(f)
 
   function f:Refresh()
+    -- Which tab: the shop only exists when this core has one.
+    local items = UI.Data.shopItems and UI.Data.shopItems() or nil
+    self.tabs:SetShown(items ~= nil)
+    if not items then self.mode = "draw" end
+    self.tabs:Refresh()
+    local shopping = self.mode == "shop"
+    self.shopNote:SetShown(shopping)
+    self.shop:SetShown(shopping)
+    if shopping then self.shop:SetItems(items) end
+    self.poolTitle:SetShown(not shopping)
+    self.poolLine:SetShown(not shopping)
+
     local info = UI.Data.drawInfo and UI.Data.drawInfo() or nil
-    if not info then
+    if not info or shopping then
       self.offer:Hide()
       self.list:Hide()
-      self.poolLine:SetText("")
+      if not info then self.poolLine:SetText("") end
       return
     end
     self.offer:Show()
@@ -253,6 +372,14 @@ local function create(parent)
     self.reveal:Play(res)
   end
 
+  -- One purchase: the core commits it, then the rows repaint (the header and the Team badge already have).
+  function f:Buy(item)
+    if not item or item.head then return end
+    local ok = UI.Data.shopBuy(item.key)
+    W.Sound(ok and "coin" or "error")
+    self:Refresh()
+  end
+
   function f:CloseReveal()
     self.reveal.timeline:Stop()
     self.reveal:Hide()
@@ -262,9 +389,11 @@ local function create(parent)
   return f
 end
 
-local function show(f)
+-- mode (optional): "draw" or "shop". Without one the screen opens on the tab it was left on.
+local function show(f, mode)
   f.reveal.timeline:Stop()
   f.reveal:Hide()
+  if mode == "draw" or mode == "shop" then f.mode = mode end
   f:Refresh()
 end
 

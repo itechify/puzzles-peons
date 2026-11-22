@@ -26,6 +26,7 @@ Core\Save.lua
 Core\Describe.lua
 Core\Book.lua
 Core\Draws.lua
+Core\Shop.lua
 Core\Game.lua
 
 # Content (pure data)
@@ -39,6 +40,7 @@ Content\Enemies.lua
 Content\Dungeons.lua
 Content\Items.lua
 Content\Evolutions.lua
+Content\Shop.lua
 
 # Presentation
 UI\Theme.lua
@@ -55,6 +57,7 @@ UI\Data\Teams.lua
 UI\Data\Book.lua
 UI\Data\Economy.lua
 UI\Data\Draws.lua
+UI\Data\Shop.lua
 UI\Sequencer.lua
 UI\Sound.lua
 UI\OrbArt.lua
