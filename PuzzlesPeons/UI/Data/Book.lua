@@ -205,7 +205,8 @@ function D.bookCardTooltip(entry)
     return D.BOOK_UNKNOWN, { D.BOOK_UNKNOWN_TIP, { D.BOOK_UNKNOWN_HOW, "dim" } }
   end
   if entry.state == "owned" and entry.entry then
-    local title, body = D.creatureTooltip({ key = entry.key, level = entry.entry.level, skill = entry.entry.skill })
+    local title, body = D.creatureTooltip({ key = entry.key, level = entry.entry.level, skill = entry.entry.skill,
+      plus = entry.entry.plus, limitBreak = entry.entry.limitBreak, latents = entry.entry.latents })
     if entry.ownedAs then
       body[#body + 1] = " "
       body[#body + 1] = { "In your collection as " .. D.name(entry.ownedAs) .. ".", "good" }

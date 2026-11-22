@@ -369,11 +369,14 @@ local function finishRun(db, result, events, opts)
     if rw.trophy and firstClear then items[#items + 1] = rw.trophy end
     for _, it in ipairs(type(earned.items) == "table" and earned.items or {}) do items[#items + 1] = it end
     for _, it in ipairs(items) do
+      local listed = true
       if ns.Items[it] and ns.Items[it].kind == "material" then Game.grantMaterial(db, it, 1)
       elseif ns.Items[it] and ns.Items[it].kind == "latent" and ns.Latent then
-        p.items[it] = math.min(ns.Latent.TOKEN_MAX, ns.Latent.tokens(p, it) + 1)   -- #34: a token past the cap is lost
+        -- #34: a token past the cap is lost, and Results never lists what was not granted (#53).
+        local have = ns.Latent.tokens(p, it)
+        if have >= ns.Latent.TOKEN_MAX then listed = false else p.items[it] = have + 1 end
       else p.items[it] = (p.items[it] or 0) + 1 end
-      table.insert(rewards.items, it)
+      if listed then table.insert(rewards.items, it) end
     end
     local prog = p.dungeons[run.dungeon] or { unlocked = true, clears = 0 }
     p.dungeons[run.dungeon] = prog
@@ -969,6 +972,9 @@ end
 
 -- Training: one instant level for gold. XP already earned toward the next level is kept.
 function Game.train(db, uid)
+  -- No upgrade during a run (#53): the run keeps its snapshot, so a level bought now would not show until the
+  -- next run; Train refuses like evolve, limit break and plus points do.
+  if db.run then return false, "inRun" end
   local p = db.profile
   local e = p.collection[uid]
   if not e then return false, "unknown" end

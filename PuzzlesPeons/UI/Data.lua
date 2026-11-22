@@ -205,10 +205,16 @@ function D.skill(entry)
   return { level = level, cap = cap, maxed = level >= cap, text = text }
 end
 
--- { hp, atk, rcv } at a level.
--- A creature's HP / ATK / RCV at a level (with its plus points and limit break when `entry` is given), with its stat
--- awakenings (#5): what it brings to a run (Run.member).
+-- { hp, atk, rcv } at a level: what the creature brings to a run (Run.shownStats, #53): the level's stats with the
+-- entry's plus points and limit break, then its stat awakenings and stat latents. Every screen shows this number.
+-- `entry` may be a collection entry, a run member or a plain { key, level, skill } (then no plus, no latents).
 function D.stats(key, level, entry)
+  local Run = ns.Run
+  if Run and Run.shownStats then
+    local e = entry
+    if type(e) ~= "table" or e.key ~= key then e = { key = key, level = level or 1 } end
+    return Run.shownStats(e, level or e.level or 1)
+  end
   local P = ns.Progression
   if P and P.stats then
     local s = P.stats(key, level or 1, entry)
@@ -223,6 +229,30 @@ function D.stats(key, level, entry)
   end
   if not def then return { hp = 0, atk = 0, rcv = 0 } end
   return { hp = first(def.hp), atk = first(def.atk), rcv = first(def.rcv) }
+end
+
+-- Tooltip for a creature's stat line: title, body. The layers of D.stats one per line, so the one number every
+-- screen shows can be checked: level stats with plus points, the stat awakenings, the stat latents, the total.
+function D.statsTip(key, level, entry)
+  local s = D.stats(key, level, entry)
+  local base = s.base or s
+  local function line(label, v) return label .. Theme.Paint("hp", "HP ") .. fmtInt(v.hp) .. "   " .. Theme.Paint("atk", "ATK ") .. fmtInt(v.atk) .. "   " .. Theme.Paint("rcv", "RCV ") .. fmtInt(v.rcv) end
+  local plus = (ns.Progression and ns.Progression.plusCount and type(entry) == "table") and ns.Progression.plusCount(entry) or 0
+  local body = { line("Level " .. fmtInt(level or 1) .. (plus > 0 and (", +" .. fmtInt(plus) .. " points") or "") .. ":  ", base) }
+  local function mults(list, label)
+    if not (list and ns.Awaken and ns.Awaken.statMults) then return end
+    local hm, am, rm = ns.Awaken.statMults({ awakenings = label == "Awakenings" and list or nil, latents = label == "Latent tokens" and list or nil })
+    if hm == 1 and am == 1 and rm == 1 then return end
+    local parts = {}
+    local function pct(m, name) if m ~= 1 then parts[#parts + 1] = name .. " +" .. fmtInt(math.floor((m - 1) * 100 + 0.5)) .. "%" end end
+    pct(hm, "HP"); pct(am, "ATK"); pct(rm, "RCV")
+    body[#body + 1] = { label .. ": " .. table.concat(parts, ", "), "dim" }
+  end
+  mults(s.awakenings, "Awakenings")
+  mults(s.latents, "Latent tokens")
+  if #body > 1 then body[#body + 1] = line("In a run:  ", s) end
+  body[#body + 1] = { "The same number on the Team screen, in Upgrades, in battle and on Results.", "dim" }
+  return "Stats", body
 end
 
 function D.xpToNext(level)
@@ -541,6 +571,12 @@ function D.train(uid)
   local info = { cost = cost, can = true, level = level, catchUp = catchUp and cost < full or false, full = full }
   if level >= D.entryCap(entry) then
     info.can, info.reason, info.cost = false, D.reason("maxLevel"), nil
+  elseif D.run() then
+    -- No upgrade during a run (#53): the same refusal as evolve, limit break and plus points.
+    info.can, info.reason = false, D.reason("inRun")
+    local now, nxt = D.stats(entry.key, level, entry), D.stats(entry.key, level + 1, entry)
+    info.toLevel = level + 1
+    info.gain = { hp = nxt.hp - now.hp, atk = nxt.atk - now.atk, rcv = nxt.rcv - now.rcv }
   else
     -- What the level buys: the next level and the stats it adds.
     local now, nxt = D.stats(entry.key, level, entry), D.stats(entry.key, level + 1, entry)

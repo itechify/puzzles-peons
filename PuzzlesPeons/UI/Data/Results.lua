@@ -162,6 +162,7 @@ function D.result()
       local needAfter = level < cap and D.xpToNext(level) or nil
       out.members[#out.members + 1] = {
         uid = entry.uid, key = entry.key, name = D.name(entry.key), plus = entry.plus, limitBreak = entry.limitBreak,
+        latents = entry.latents,
         fromLevel = fromLevel, level = level, atCap = level >= cap,
         fromFrac = (fromLevel < cap and needBefore and needBefore > 0) and (xpBefore / needBefore) or 1,
         frac = (needAfter and needAfter > 0) and ((entry.xp or 0) / needAfter) or 1,

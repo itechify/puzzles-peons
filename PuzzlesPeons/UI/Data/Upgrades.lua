@@ -57,7 +57,10 @@ function D.upgrades(uid)
   local e, p = D.entry(uid), D.profile()
   if not e then return nil end
   local out = {uid=uid, name=D.name(e.key), key=e.key, level=e.level, cap=P.levelCap(e),
-    baseCap=P.maxLevel(e.key), plus=D.plusLabel(e), gold=D.gold(), stats=P.entryStats(e), rows={}}
+    baseCap=P.maxLevel(e.key), plus=D.plusLabel(e), gold=D.gold(), stats=D.stats(e.key, e.level, e), rows={}}
+  -- The next point's material (#53): any colour counts, the one held most first; named once for the panel.
+  local nextItem = P.plusMaterial and P.plusMaterial(p) or nil
+  out.plusItem, out.plusItemName = nextItem, nextItem and D.itemName(nextItem) or nil
   local cost = P.limitCost(e)
   local can,why = ns.Game.canLimitBreak(ns.db,uid)
   out.limit = {can=can,reason=not can and D.upgradeReason(why,cost.item) or nil,
@@ -65,7 +68,12 @@ function D.upgrades(uid)
   out.item, out.itemName, out.have = cost.item, D.itemName(cost.item), (p.items or {})[cost.item] or 0
   for _, stat in ipairs({"hp","atk","rcv"}) do
     cost = P.plusCost(e,stat,p); can,why = ns.Game.canAddPlus(ns.db,uid,stat)
+    -- What the stat reads now and with one more point, on the same scale every screen shows (#53).
+    local preview = ns.Util.deepCopy(e)
+    preview.plus = type(preview.plus) == "table" and preview.plus or {}
+    preview.plus[stat] = (tonumber(preview.plus[stat]) or 0) + 1
     out.rows[#out.rows+1] = {stat=stat,label=string.upper(stat),points=P.plusCount(e,stat),
+      now=out.stats[stat], next=D.stats(e.key, e.level, preview)[stat],
       gain=P.PLUS_VALUE[stat],bonus=P.plusCount(e,stat)*P.PLUS_VALUE[stat],cost=cost,max=P.PLUS_MAX or 99,
       -- The material the next point takes: any colour counts, and the one held most goes first.
       costItem=cost.item and D.itemName(cost.item) or nil,

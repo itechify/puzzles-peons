@@ -27,15 +27,30 @@ function Run.startCd(cdMax)
   return math.max(1, (cdMax or 0) - Run.START_CHARGE)
 end
 
--- Snapshot of one collection entry as a team member. Awakenings (#5): the creature's list is copied
--- (`awakenings`, nil when it has none) and its stat awakenings are in hp / atk / rcv.
-function Run.member(entry)
+-- The stats a creature brings to a run, the one source every screen shows (#53): its level stats with plus
+-- points and limit break (Progression.stats), then its stat awakenings and stat latents in one rounding pass
+-- (Awaken.applyStats). `level` (optional) previews another level of the same entry (Train's "Lv 20 -> 21").
+-- Returns { hp, atk, rcv, base = { hp, atk, rcv }, awakenings = list|nil, latents = list|nil } where `base` is
+-- the stats before awakenings and latents, for a tooltip breakdown. An entry without a known creature gets zeros.
+function Run.shownStats(entry, level)
   local c = ns.Creatures[entry.key]
+  if not c then return { hp = 0, atk = 0, rcv = 0, base = { hp = 0, atk = 0, rcv = 0 } } end
   local awakenings = ns.Awaken.copyList(c.awakenings)
   -- Latent awakenings (#34): the entry's own list; its stat latents count like stat awakenings.
   local latents = ns.Awaken.copyList(entry.latents)
-  local s = ns.Progression.entryStats(entry)
-  if awakenings or latents then s = ns.Awaken.applyStats({ awakenings = awakenings, latents = latents }, s) end
+  local base = ns.Progression.stats(entry.key, level or entry.level or 1, entry)
+  local s = base
+  if awakenings or latents then s = ns.Awaken.applyStats({ awakenings = awakenings, latents = latents }, base) end
+  return { hp = s.hp, atk = s.atk, rcv = s.rcv, base = { hp = base.hp, atk = base.atk, rcv = base.rcv },
+    awakenings = awakenings, latents = latents }
+end
+
+-- Snapshot of one collection entry as a team member. Awakenings (#5): the creature's list is copied
+-- (`awakenings`, nil when it has none) and its stat awakenings are in hp / atk / rcv (Run.shownStats).
+function Run.member(entry)
+  local c = ns.Creatures[entry.key]
+  local s = Run.shownStats(entry)
+  local awakenings, latents = s.awakenings, s.latents
   local cdMax = ns.Progression.cdMax(c.active, entry.skill or 0)
   return {
     uid = entry.uid, key = entry.key, level = entry.level or 1, skill = entry.skill or 0,

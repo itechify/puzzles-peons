@@ -144,6 +144,10 @@ local function createDetail(f)
   d.stats = W.Text(d, "highlight", nil, "text")
   d.stats:SetPoint("TOPLEFT", X, -65)
   d.stats:SetJustifyH("LEFT")
+  -- The stat line's breakdown (#53): level and plus points, awakenings, latents, the total every screen shows.
+  d.statsHit = CreateFrame("Frame", nil, d)
+  d.statsHit:SetPoint("TOPLEFT", d.stats, "TOPLEFT", 0, 2)
+  d.statsHit:SetPoint("BOTTOMRIGHT", d.stats, "BOTTOMRIGHT", 0, -2)
 
   d.flavor = W.TextBlock(d, "small", TW, LINE * 2, "dim")
   d.flavor:SetPoint("TOPLEFT", X, -82)
@@ -290,6 +294,7 @@ local function updateDetail(f, animateXp)
 
   d.stats:SetText(Theme.Paint("hp", "HP ") .. fmt(s.hp) .. "    " .. Theme.Paint("atk", "ATK ") .. fmt(s.atk) ..
     "    " .. Theme.Paint("rcv", "RCV ") .. fmt(s.rcv))
+  if D.statsTip then W.Tooltip.Attach(d.statsHit, function() return D.statsTip(entry.key, level, entry) end) end
   local equipped = D.teamActive(entry)
   d.flavor:SetText(equipped and equipped.line or (def.flavor or ""))
 

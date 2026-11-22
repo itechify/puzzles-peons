@@ -146,3 +146,42 @@ T.test("repair: strings only, nil when empty, never past the slots; an old save 
   ns.Progression.repairUpgrades(old)
   T.eq(old.latents, nil)
 end)
+
+T.test("shown stats are the run snapshot's stats: level, plus and limit break, then awakenings and latents (#53)", function()
+  local db = newDb()
+  local uid = firstUid(db)
+  local e = db.profile.collection[uid]
+  e.level = 12
+  e.plus = { hp = 10, atk = 0, rcv = 0 }
+  db.profile.items.latent_hp = 1
+  T.ok(Latent.add(db, uid, "latent_hp"))
+  local shown = Run.shownStats(e)
+  local m = Run.member(e)
+  T.eq({ shown.hp, shown.atk, shown.rcv }, { m.hp, m.atk, m.rcv })
+  local base = ns.Progression.entryStats(e)
+  T.eq({ shown.base.hp, shown.base.atk, shown.base.rcv }, { base.hp, base.atk, base.rcv })
+  T.ok(shown.hp > shown.base.hp, "the latent HP shows")
+  T.eq(shown.latents, { "latent_hp" })
+  -- A level preview keeps the same layers.
+  local next_ = Run.shownStats(e, 13)
+  local e13 = Util.deepCopy(e); e13.level = 13
+  T.eq(next_.hp, Run.member(e13).hp)
+  -- An unknown creature gets zeros, never an error.
+  T.eq(Run.shownStats({ key = "no_such_creature", level = 1 }).hp, 0)
+end)
+
+T.test("a token at the cap is lost and not listed on Results (#53)", function()
+  local db = newDb(7)
+  db.profile.dungeons.elwynn.clears = 1
+  db.profile.items.latent_hp = Latent.TOKEN_MAX
+  Game.startRun(db, "elwynn", 12)
+  db.run.earned.items = { "latent_hp", "latent_atk" }
+  local events = {}
+  local r = Game._finishRun(db, "victory", events, {})
+  T.eq(db.profile.items.latent_hp, Latent.TOKEN_MAX)
+  T.eq(db.profile.items.latent_atk, 1)
+  local listed = {}
+  for _, it in ipairs(r.items) do listed[it] = (listed[it] or 0) + 1 end
+  T.eq(listed.latent_hp, nil)
+  T.eq(listed.latent_atk, 1)
+end)
