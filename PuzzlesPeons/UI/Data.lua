@@ -638,6 +638,8 @@ function D.evolve(uid, target)
   else
     info.can, info.reason = false, D.reason("noCore")
   end
+  -- No upgrade during a run (#53): the button says so instead of lighting up for a refusal.
+  if info.can and D.run() then info.can, info.reason = false, D.reason("inRun") end
   return info
 end
 

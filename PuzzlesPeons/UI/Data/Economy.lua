@@ -97,7 +97,7 @@ end
 
 -- The sources of a result's Candles in one line, in as many words as `level` allows:
 -- 1 "first clear 3, Cleared medal 1, Swift medal 1, first win today 2", 2 several medals as one ("medals 2"; a
--- single one keeps its name, #53), 3 "from 4 rewards". candles = D.result().candles.
+-- single one keeps its name, #53) and "first win 2" for the day's win, 3 "from 4 rewards". candles = D.result().candles.
 function D.candleSources(candles, level)
   local fmtInt = ns.Util.fmtInt
   local grants = candles and candles.grants or {}
@@ -111,7 +111,8 @@ function D.candleSources(candles, level)
         parts[medalAt] = ""
       end
     else
-      parts[#parts + 1] = g.short .. " " .. fmtInt(g.amount)
+      local short = (level == 2 and g.source == "daily") and "first win" or g.short
+      parts[#parts + 1] = short .. " " .. fmtInt(g.amount)
     end
   end
   if medalAt then

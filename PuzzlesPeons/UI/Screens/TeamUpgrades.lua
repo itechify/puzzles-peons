@@ -72,7 +72,7 @@ function ns.UpgradesUI.create(parent)
     for i,r in ipairs(self.rows) do
       local p=v.rows[i]
       -- "HP 12 / 30   1,683 -> 1,694": the number every screen shows, and what one more point makes it.
-      r.label:SetText(p.label.." "..fmt(p.points).." / "..fmt(p.max).."   "..fmt(p.now).." -> "..fmt(p.next))
+      r.label:SetText(p.label.." "..fmt(p.points).." / "..fmt(p.max).."   "..(p.points>=p.max and (fmt(p.now).." (max)") or (fmt(p.now).." -> "..fmt(p.next))))
       r.cost:SetText("+"..fmt(p.gain).." base "..p.label..": 1 "..(p.costItem or "material").." + "..fmt(p.cost.gold).." gold")
       r.button:SetOn(p.can,p.reason); r.button:SetTip("Add "..p.label.." point",p.reason or {"Permanent: +"..fmt(p.gain).." base "..p.label.." (bonus so far +"..fmt(p.bonus)..").", {"A point takes one material of any colour, the one you hold most of first. Points carry through evolution.","dim"}})
     end

@@ -64,8 +64,8 @@ function D.assistOptions(slot)
     if not active then return nil end
     local can,why=C.canAssist(p,team,slot,e.uid)
     if D.run() then can,why=false,"inRun" end
-    return {uid=e.uid,key=e.key,name=D.name(e.key),icon=D.icon(e.key),can=can and not selected,selected=selected or nil,
-      reason=not can and D.teamConfigReason(why) or (selected and "Already this slot's assist." or nil),
+    return {uid=e.uid,key=e.key,name=D.name(e.key),icon=D.icon(e.key),can=can,selected=selected or nil,
+      reason=not can and D.teamConfigReason(why) or nil,
       summary=active.name.."\nCooldown "..fmt(active.cd+C.ASSIST_PENALTY).." (+2)",tip=active.text}
   end
   -- The current assist first, whatever the filter hides; then the collection as its grid is sorted and filtered,

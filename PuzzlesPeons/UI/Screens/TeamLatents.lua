@@ -12,7 +12,7 @@ local TOKEN, TOKEN_GAP = 34, 6     -- a token's icon; its cell is TOKEN_W wide s
 local TOKEN_W, TOKEN_H = 50, 48
 local KINDS = { { "stat", "Stat tokens: one slot each" }, { "resist", "Resist tokens: one slot each" },
                 { "killer", "Killer tokens: two slots each" } }
-local GROUP_Y, GROUP_H = -158, 62   -- a kind's title line, then its row of tokens
+local GROUP_Y, GROUP_H = -158, 70   -- a kind's title line, then its row of tokens and their labels
 
 local function iconButton(parent, size)
   local b = CreateFrame("Button", nil, parent)
@@ -84,7 +84,7 @@ function ns.LatentsUI.create(parent)
   -- No tokens at all: where they come from, instead of thirteen grey squares.
   f.emptyTokens = text("small", GROUP_Y, 56)
   f.emptyTokens:SetText("No tokens yet. Win a dungeon you have cleared before: each floor has a 10% chance to drop one. The shop sells the one-slot kinds for Candles.")
-  f.message = W.Message(box, 340); f.message:SetPoint("TOPLEFT", 16, -350)
+  f.message = W.Message(box, 340); f.message:SetPoint("TOPLEFT", 16, -374)
   f.done = W.Button(box, { text = "Done", width = 100, height = 26, font = "small", onClick = function() f:Hide() end })
   f.done:SetPoint("BOTTOM", 0, 12)
 
