@@ -370,6 +370,8 @@ local function finishRun(db, result, events, opts)
     for _, it in ipairs(type(earned.items) == "table" and earned.items or {}) do items[#items + 1] = it end
     for _, it in ipairs(items) do
       if ns.Items[it] and ns.Items[it].kind == "material" then Game.grantMaterial(db, it, 1)
+      elseif ns.Items[it] and ns.Items[it].kind == "latent" and ns.Latent then
+        p.items[it] = math.min(ns.Latent.TOKEN_MAX, ns.Latent.tokens(p, it) + 1)   -- #34: a token past the cap is lost
       else p.items[it] = (p.items[it] or 0) + 1 end
       table.insert(rewards.items, it)
     end

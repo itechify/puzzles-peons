@@ -55,6 +55,17 @@ try {
   await h.adv(200);
   await h.shot('07-shop-upgrades', 100);
 
+  // The results with a material and two tokens.
+  await h.lua(`local p = PP_NS.db.profile; local team = p.teams[p.activeTeam]
+    PP_NS.db.lastResult = { result = "victory", runId = "shot1", dungeon = "westfall", floor = 5, floors = 5, turns = 12, hp = 900, maxHp = 2000,
+      xp = 300, gold = 200, firstClear = false, levelUps = {}, recruits = {}, items = { "fire_essence", "latent_hp", "latent_killer_beast" },
+      recap = { bestCombo = 5, totalDamage = 9000, bestHit = 2000, lowestHp = 400 }, camp = { xp = 36, count = 2, levelUps = {} },
+      medals = {}, medalsMissed = {}, supplies = { used = {}, returned = {} } }
+    PP_NS.UI.Show("results"); return 1`);
+  await h.adv(6000);
+  await h.shot('07b-results-tokens', 100);
+  await h.evaluate(`T.clickText('Continue')`); await h.adv(800);
+
   // --- Battle.
   await h.goHome();
   await h.click('PP_SCREEN.home.list.cells[1].start');

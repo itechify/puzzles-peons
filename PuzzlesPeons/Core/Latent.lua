@@ -14,6 +14,7 @@ local floor = math.floor
 
 Latent.MIN_SLOTS = 2
 Latent.MAX_SLOTS = 6
+Latent.SLOTS_BY_RARITY = { 2, 3, 4, 6 }   -- 1 to 4 stars; an evolved 4-star form gets the full six
 Latent.TOKEN_MAX = 999   -- tokens of one kind a profile can hold (a drop or a removal past it is lost; a purchase is refused)
 
 function Latent.def(key)
@@ -27,11 +28,12 @@ function Latent.size(key)
   return n >= 1 and n or 1
 end
 
--- A creature's latent slots by rarity: 2 for 1 star, then one more per star, at most 6.
+-- A creature's latent slots by rarity (Latent.SLOTS_BY_RARITY): 2, 3, 4 and 6 for 1 to 4 stars.
 function Latent.slots(entry)
   local c = type(entry) == "table" and ns.Creatures[entry.key] or nil
   local r = c and floor(tonumber(c.rarity) or 1) or 1
-  return math.max(Latent.MIN_SLOTS, math.min(Latent.MAX_SLOTS, r + 1))
+  local n = Latent.SLOTS_BY_RARITY[math.max(1, math.min(#Latent.SLOTS_BY_RARITY, r))]
+  return math.max(Latent.MIN_SLOTS, math.min(Latent.MAX_SLOTS, n))
 end
 
 -- The entry's latents in slot order (a copy; strings only).

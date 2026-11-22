@@ -7165,6 +7165,14 @@ scenario('awaken2', 'SHAPES, RESISTS, KILLERS, AWOKEN BIND AND LATENTS (#6, #7, 
   qa.check(qa.lua1('return PuzzlesPeonsDB.profile.items.latent_hp') === 2, 'a purchase adds the token');
   qa.wheel(`${RECRUIT}.shop`, 1, 8);
 
+  // --- Results: dropped tokens share one news line beside the trophy lines.
+  showResult(qa, 'r.result = "victory"; r.items = { "fire_essence", "latent_hp", "latent_killer_beast" }');
+  qa.check(qa.containing('Latent tokens: Latent HP, Latent Beast Killer').length === 1, 'the results list both tokens on one line');
+  qa.check(qa.containing('Cinder Shard').length >= 1 && qa.containing('Trophy: Latent').length === 0, 'the material keeps its own line; no token reads as a trophy');
+  checkResultsFit(qa, 'results with tokens');
+  qa.leaveResults();
+  toHome(qa);
+
   // --- Into a run: the latents ride along; the panel refuses changes mid-run.
   toHome(qa);
   qa.startDungeon('elwynn'); qa.settle();

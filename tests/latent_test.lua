@@ -30,11 +30,14 @@ T.test("content: every latent is a known kind with a token item; one-slot tokens
   for k in pairs(ns.Latents) do T.ok(listed[k], k .. " is in LatentOrder") end
 end)
 
-T.test("slots: 2 to 6 by rarity", function()
+T.test("slots: 2 to 6 by rarity (2, 3, 4, 6)", function()
+  local seen = {}
   for key, c in pairs(ns.Creatures) do
     local n = Latent.slots({ key = key })
-    T.eq(n, math.max(2, math.min(6, c.rarity + 1)), key)
+    T.eq(n, ({ 2, 3, 4, 6 })[c.rarity], key)
+    seen[n] = true
   end
+  T.ok(seen[2] and seen[6], "the range really runs from 2 to 6")
   T.eq(Latent.slots({ key = "no_such_creature" }), 2)
 end)
 

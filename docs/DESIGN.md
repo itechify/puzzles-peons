@@ -1202,7 +1202,7 @@ Heroic Archmage Arugal opens with it (`heroicTeamAction`): the team's awakenings
 
 ### Latent awakenings (#34)
 
-- Every creature has latent slots by rarity: 2 for 1 star, then one more per star (3, 4, 5 for an evolved 4-star), at most 6. A slot holds a latent token:
+- Every creature has latent slots by rarity: 2, 3 and 4 for 1 to 3 stars, 6 for an evolved 4-star form. A slot holds a latent token:
   Latent HP +3%, Latent Attack +2%, Latent Recovery +6% (that creature), Latent Bind Resist 10% (that creature), Latent Blight / Poison / Rush Resist 5%
   (team-wide, adding to the awakenings'), and Latent Beast / Undead / Machine / Elemental / Naga / Defias Killer x1.5 (that creature; takes 2 slots).
 - Tokens drop: when you win a dungeon you have cleared before, each floor has a 10% chance of one, chosen equally from the 13 kinds, on a generator of

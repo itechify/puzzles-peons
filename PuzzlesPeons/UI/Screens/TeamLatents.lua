@@ -49,8 +49,9 @@ function ns.LatentsUI.create(parent)
   f.title = text("header", -16, 22, "gold")
   f.summary = text("small", -42, 28)
   f.slotsTitle = text("highlight", -72, 18)
+  local maxSlots, kinds = D.latentLimits()
   f.slots = {}
-  for i = 1, ns.Latent and ns.Latent.MAX_SLOTS or 6 do
+  for i = 1, maxSlots do
     local s = iconButton(box, SLOT)
     s:SetPoint("TOPLEFT", 16 + (i - 1) * (SLOT + SLOT_GAP), -94)
     s:SetScript("OnClick", function(self) if self.index then f:Remove(self.index) end end)
@@ -59,11 +60,10 @@ function ns.LatentsUI.create(parent)
   f.tokensTitle = text("highlight", -140, 18)
   f.tokensTitle:SetText("Your tokens")
   f.tokens = {}
-  for i, key in ipairs(ns.LatentOrder or {}) do
+  for i = 1, kinds do
     local t = iconButton(box, TOKEN)
     local col, row = (i - 1) % TOKEN_COLS, math.floor((i - 1) / TOKEN_COLS)
     t:SetPoint("TOPLEFT", 16 + col * (TOKEN + TOKEN_GAP), -162 - row * (TOKEN + TOKEN_GAP))
-    t.key = key
     t:SetScript("OnClick", function(self) f:Add(self.key, self.reason) end)
     f.tokens[i] = t
   end
@@ -121,6 +121,7 @@ function ns.LatentsUI.create(parent)
     for i, t in ipairs(self.tokens) do
       local it = v.tokens[i]
       if it then
+        t.key = it.key
         t.icon:SetTexture(it.icon)
         t.icon:SetDesaturated(it.have <= 0)
         t.icon:SetAlpha(it.have > 0 and 1 or 0.45)

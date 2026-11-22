@@ -18,6 +18,12 @@ local function ready()
   return ns.Latent ~= nil and ns.Latents ~= nil and ns.LatentOrder ~= nil
 end
 
+-- The panel's fixed shape: the most slots a creature can have and how many kinds of token exist.
+function D.latentLimits()
+  if not ready() then return 0, 0 end
+  return ns.Latent.MAX_SLOTS, #ns.LatentOrder
+end
+
 -- One latent's display: { key, name, icon, text, size }.
 local function latentInfo(key)
   local d = ns.Latents and ns.Latents[key]
