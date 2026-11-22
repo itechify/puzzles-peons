@@ -31,10 +31,15 @@ local ADDON, ns = ...
 --                                   below 1 (Gnomeregan; Combat.skyfallWeights and Combat.makeIntent)
 -- hard = true: a dungeon tuned against evolved leaders with a helper (Game.hardTarget, the cards'
 --   "Best with an evolved leader" note).
+-- openedBy (Revision 9): a second way in. Clearing the named dungeon opens this one too (Game.finishRun, and
+--   Profile.repair for a save that already has that clear). It is not a chain step: `unlock` stays the chain's.
+-- ranked (Revision 9, #38): a victory is scored (Core/Ranked.lua) and sets a rank. `ranks` lists every rank
+--   highest first: { id, min (score needed), gold (paid once, the first run to earn that rank), premium (a hook:
+--   recorded in the result, not granted yet) }. The lowest rank has min 0, so every victory has a rank.
 
 local I = "Interface\\Icons\\"
 
-ns.DungeonOrder = { "elwynn", "westfall", "deadmines", "shadowfang", "blackfathom", "gnomeregan" }
+ns.DungeonOrder = { "elwynn", "westfall", "deadmines", "shadowfang", "blackfathom", "gnomeregan", "proving_grounds" }
 
 -- Medal ids in display order, and their names.
 ns.MedalOrder = { "cleared", "swift", "restricted" }
@@ -267,6 +272,35 @@ ns.Dungeons = {
       hpMult = 1.0, atkMult = 1.0, rewardMult = 1.5, contractGain = 2, bossDrop = 0.5,
       medal = { gold = 1000 },
     },
+  },
+  -- Revision 9 (#38): the score-ranked dungeon. Opened by a Shadowfang victory (openedBy), not a chain step, so
+  -- Blackfathom still follows Shadowfang as before. Five floors of Shadowfang enemies: no new models or
+  -- abilities. Every victory is scored (Core/Ranked.lua) and ranked; the scores are not tuned to the sim yet.
+  proving_grounds = {
+    name = "The Proving Grounds", zone = "Stormwind", order = 7, recommended = 19,
+    blurb = "A training yard where every recruit is timed and scored. Win to earn a rank from C up to S.",
+    advice = "Your rank comes from your score: fewer turns, bigger combos, more damage dealt and HP left at the end.",
+    floors = {
+      { pool = { "shadowfang_moonwalker", "bleak_worg", "tormented_spirit" }, count = { 2, 2 }, scale = 0.7 },
+      { pool = { "haunted_servitor", "shadowfang_darksoul", "bleak_worg" }, count = { 2, 2 }, scale = 0.75 },
+      { elite = "commander_springvale", pool = { "tormented_spirit", "shadowfang_darksoul" }, count = { 1, 2 }, scale = 0.8 },
+      { pool = { "haunted_servitor", "shadowfang_moonwalker", "bleak_worg" }, count = { 2, 3 }, scale = 0.8 },
+      { elite = "rethilgore", pool = { "shadowfang_darksoul", "tormented_spirit" }, count = { 1, 1 }, scale = 0.85 },
+    },
+    openedBy = "shadowfang",
+    rewards = { floorXp = 150, bossXp = 260, firstClearXp = 500, floorGold = 50, bossGold = 180, firstClearGold = 600 },
+    medals = {
+      cleared = { gold = 250 },
+    },
+    ranked = {
+      ranks = {
+        { id = "S", min = 1700, gold = 600, premium = 0 },
+        { id = "A", min = 1400, gold = 300, premium = 0 },
+        { id = "B", min = 1000, gold = 150, premium = 0 },
+        { id = "C", min = 0, gold = 75, premium = 0 },
+      },
+    },
+    art = { background = "elwynn", icon = I .. "INV_Mace_01" },
   },
 }
 

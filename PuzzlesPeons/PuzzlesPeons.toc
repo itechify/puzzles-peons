@@ -20,6 +20,7 @@ Core\Skills.lua
 Core\Run.lua
 Core\Profile.lua
 Core\Progression.lua
+Core\Ranked.lua
 Core\Save.lua
 Core\Describe.lua
 Core\Game.lua

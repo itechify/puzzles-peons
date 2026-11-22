@@ -20,11 +20,11 @@ state. Reloading mid-presentation shows the committed state. Rewards are granted
 `PuzzlesPeons/PuzzlesPeons.toc` is the source of truth. Every file starts with `local ADDON, ns = ...` and exports onto `ns`.
 
 - **Core (pure Lua; no WoW API, no frames, no `GetTime`)**, loaded by `tests/loader.lua` in this order: `Util, RNG, Board, DragPath, Combat,
-  Skills, Run, Profile, Progression, Save, Describe, Game`.
+  Skills, Run, Profile, Progression, Ranked, Save, Describe, Game`.
   - `Board` grid, matching, gravity, skyfall (`Board.resolve`); `DragPath` the swap path of a gesture; `RNG` the saved generator.
   - `Combat` formulas, targeting, enemy actions and statuses, Heroic modifiers; `Skills` actives, supplies, leader multipliers.
   - `Run` building and validating a run; `Profile` the profile shape, repair and recruiting; `Progression` levels, training, evolution, contracts, medals.
-  - `Describe` turns state and content into player text (UI code never builds game text itself); `Save` versions and migrations; `Game` the commit layer.
+  - `Ranked` (Revision 9, #38) scores a victory of a score-ranked dungeon and records its personal best and claimed ranks; `Describe` turns state and content into player text (UI code never builds game text itself); `Save` versions and migrations; `Game` the commit layer.
 - **Content (pure data tables)**, defined after Core, read lazily by Core at call time so the order between Core and Content is free:
   `AssetIds` (verified client ids, written by the extraction tool), `Orbs`, `Skills` (actives, leaders, enemy actions), `Creatures` (and
   `Starters`), `Enemies`, `Dungeons` (and medals, Heroic specs, tutorial), `Items` (trophies and supplies).
@@ -107,6 +107,7 @@ profile = {
   pity = { [creatureKey] = misses },
   contract = nil | { key, progress, need = 3|5 },
   medals = { [dungeonKey] = { cleared, swift, restricted, heroic } },
+  ranked = { [dungeonKey] = { best = score, bestRank = "A", claimed = { S = true, A = true } } },   -- optional (Revision 9, #38); Ranked.repair cleans it
   bag = { [supplyKey] = count },  loadout = { supplyKey, supplyKey },   -- bag max 99 each, loadout max 2 (a preference)
   lastSpend = runId,                                               -- when gold was last spent (nextGoal)
 }
@@ -134,6 +135,8 @@ newer build keeps its version and only gets what this build needs repaired. A sh
 - v6: a dungeon whose `unlock` target is closed opens it if the profile has `clears >= 1` (a save that beat the Deadmines finds Shadowfang open, with no notice and nothing granted).
 - (no version) Board mechanics add only the optional `board.fx` / `board.meta` fields, so no migration: an old run has neither and plays as before.
 - (no version) The board foundation (#4) adds only the optional `board.mods` field, so no migration: an old run has none and plays as before.
+- (no version) Score-ranked dungeon (#38, Revision 9): `profile.ranked` is optional and repaired by `Profile.repair` (`Ranked.repair`). The Proving Grounds opens through
+  `openedBy = "shadowfang"`: `Profile.repair` opens it for a save that has a Shadowfang clear, and a new clear opens it in `Game.finishRun`. Nothing is granted, and a run in progress is untouched.
 - v7: saved teams. `profile.teams` is padded to five team tables and `activeTeam` is made an integer 1..5. Team 1 and any other team table the save had are kept as they are; a run in progress is untouched.
 - v8: Blackfathom Deeps and Gnomeregan. The v6 rule again: a dungeon whose `unlock` target is closed opens it if the profile has `clears >= 1`, so a save that beat
   Shadowfang finds Blackfathom open and Gnomeregan still locked. Nothing is granted; a run in progress is untouched (its team snapshot has no `family2`, which only
@@ -258,8 +261,15 @@ medals (medal gold goes to `profile.gold` but is not in `rewards.gold`); `reward
 - **Defeat cause** (`rewards.recap.cause`, defeat only), judged from the floor the team fell on, in this precedence: `comboShield` (hits nullified on 2+ turns by one enemy), `absorb`, `bigHit`
   (one action >= 40% of max HP), `poison` (ticks >= 15% of max HP), `attrition`. `causeInfo` carries detail for the tip. `rewards.medalsMissed[i].met` says whether this run met that medal's own condition.
 - **`Game.nextGoal`** priority: an evolve ready, the evolve prep (Revision 6: `Game.hardTarget` is set, the leader has an evolution that is not ready and its trophy is in the bag;
-  the text names the missing level and gold), unspent gold (>= `Game.GOAL_GOLD` 300 with no gold spent in the last `GOAL_RECENT_RUNS` 2 runs), the next locked dungeon, a missing medal, then the contract.
+  the text names the missing level and gold), unspent gold (>= `Game.GOAL_GOLD` 300 with no gold spent in the last `GOAL_RECENT_RUNS` 2 runs), the next locked dungeon, a missing medal,
+  a score rank still to reach (Revision 9, kind `rank`, `Game.rankedInfo`), then the contract.
   `target` is only a uid (evolve), a dungeon key, or nil. The Heroic medal is skipped.
+- **Score ranks (Revision 9, #38):** `Ranked.score(stats)` adds four whole-number parts from the run's own stats: speed (`SPEED_PER_TURN` 40 per turn under `SPEED_TURNS` 24),
+  combos (`COMBO_PER_COMBO` 80 per combo in the best move, up to `COMBO_CAP` 8), damage (1 per `DAMAGE_PER_POINT` 100 dealt, up to `DAMAGE_CAP` 400) and HP left
+  (`HP_POINTS` 400 x HP / max HP). The rank is the first of `dungeon.ranked.ranks` (highest first, Content) whose `min` the score reaches; the lowest rank has min 0.
+  `Ranked.record(p, key, def, stats)` runs inside the victory commit (heroic never): it raises `profile.ranked[key].best` and `bestRank`, and pays the rank's gold once per
+  profile (`claimed[rank]`). `rewards.ranked = { rank, score, parts, best, bestScore, bestRank, gold, firstRank, premium }`; `premium` is recorded and not granted (a hook for the
+  premium currency). `Ranked.share(p, key)` is the one read a guild-sharing feature (#39) needs. `rewards.unlockedAlso` names a second dungeon a clear opened.
 - **Elites and the tutorial:** a pool floor may name `elite = enemyKey` (spawns first, flagged `elite = true`). The Elwynn tutorial (`Dungeons.elwynn.tutorial`) has a scripted board and path,
   `enemiesBy[leader attribute]`, `hpScale`/`atkScale`, `firstCd`, `endure`, `leftHp`/`rightHp`, and `Run.calibrateTutorial` sizes the two enemies' HP from an exact dry run of the scripted move so floor 1
   can never end before move 3 and the right-hand enemy's small hit always lands on move 2. How often floor 1 ends on move 3 depends on play (`bash scripts/lua.sh tools/sim/tutorial.lua 200`).

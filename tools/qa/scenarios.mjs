@@ -1708,7 +1708,7 @@ function checkResultsFit(qa, where) {
   const room = qa.lua1(`return ${RES}.layout.room`);
   qa.check(room >= 0, `${where}: the sections fit above the buttons (room ${room} px, compact ${qa.lua1(`return ${RES}.layout.compact`)}, brief ${qa.lua1(`return ${RES}.layout.brief`)})`);
   const worst = qa.lua1(`local f = ${RES}; local top = f.continue:GetTop(); local worst = 1000
-    for _, s in ipairs({ f.banner, f.recap, f.totals, f.membersBox, f.contract, f.recruitsBox, f.medalsBox, f.newsBox, f.suppliesBox }) do
+    for _, s in ipairs({ f.banner, f.recap, f.totals, f.rankedBox, f.membersBox, f.contract, f.recruitsBox, f.medalsBox, f.newsBox, f.suppliesBox }) do
       if s:IsVisible() then worst = math.min(worst, s:GetBottom() - top) end
     end
     return worst`);
@@ -4243,6 +4243,63 @@ scenario('enemyside', 'three enemies: intent lines never wrap a unit onto its ow
     qa.check(!overlaps(rectOf(qa, `${BS}.hint`), rectOf(qa, `${BS}.cards[1]`)), 'and it is not over the team cards');
   }
   qa.harvest('enemyside');
+});
+
+// ---------------------------------------------------------------------------------------------------------------
+// Revision 9 (#38): The Proving Grounds, the score-ranked dungeon, on the real core and the real UI. Locked until a
+// Shadowfang clear (the card names it), opened by the repair that runs on every load, a full run to a scored victory,
+// the rank line on the results (the score counts up, then the rank lands), the rank's gold and the personal best in
+// the profile, and the card afterwards with the best rank.
+scenario('ranked', 'Revision 9 (#38), The Proving Grounds: the locked card names Shadowfang Keep -> the Shadowfang clear opens it (the repair that loads a save) -> a full run to a scored victory -> the rank line counts the score up and lands the rank; the rank gold and the personal best go to the profile -> the card shows the best rank', (ctx) => {
+  const qa = ctx.make({ seed: 1901 });
+  qa.chooseStarter('murloc');
+  if (!qa.check(qa.lua1('return PP_NS.Dungeons.proving_grounds ~= nil') === true, 'the core has The Proving Grounds')) return;
+  setupTeam(qa, ['murloc_tidecaller', 'murloc_oracle', 'water_elemental', 'murloc_forager', 'gelihast'], 20,
+    `PP_PROBE.setLevels(99); p.dungeons.proving_grounds = nil; p.dungeons.shadowfang.clears = 0
+     for _, k in ipairs({ "active", "bind", "comboShield", "absorb", "blight", "target", "helperHint" }) do p.tutorial[k] = true end`);
+  const cell = () => `${HOME}.list.cells[${homeCell(qa, 'proving_grounds')}]`;
+  // --- Locked: the card names the dungeon that opens it.
+  toHome(qa);
+  const locked = plain(qa.lua1(`return ${cell()}.state:GetText()`));
+  qa.check(locked === 'Locked: clear Shadowfang Keep first', `the locked card names its unlock (${locked})`);
+  qa.check(qa.lua1(`return ${cell()}.start:IsOn()`) === false, 'its button is off');
+  // --- A Shadowfang clear opens it: the repair that runs on every load (an old save takes the same path).
+  qa.lua1('local p = PuzzlesPeonsDB.profile; p.dungeons.shadowfang.clears = 1; PP_NS.Profile.repair(p); return 1');
+  toHome(qa);
+  qa.check(qa.lua1('return PP_NS.Profile.isUnlocked(PuzzlesPeonsDB.profile, "proving_grounds")') === true,
+    'a Shadowfang clear opens the Proving Grounds');
+  const tip = qa.tipOf(cell());
+  qa.check(tip.includes('Your rank comes from your score'), 'the open card says what the rank is made of');
+  qa.unhover();
+  // --- The run.
+  if (!qa.startDungeon('proving_grounds')) return;
+  const r = qa.playRun({ stats: ctx.stats, maxMoves: 220 });
+  ctx.info.push(`Proving Grounds ${r.result} in ${r.moves} moves`);
+  qa.check(r.result === 'victory', `the run was won (got ${r.result})`);
+  const rk = qa.lua1('local r = PuzzlesPeonsDB.lastResult.ranked; if not r then return "none" end return r.rank .. "|" .. r.score .. "|" .. r.gold .. "|" .. tostring(r.firstRank)');
+  if (!qa.check(rk !== 'none', 'the scored victory carries a rank')) { qa.leaveResults('Continue'); return; }
+  const [rank, score, gold, first] = rk.split('|');
+  ctx.info.push(`rank ${rank}, ${score} points`);
+  qa.check(['S', 'A', 'B', 'C'].includes(rank), `a rank was earned (${rank})`);
+  qa.check(first === 'true', 'the first win pays that rank');
+  checkResults(qa, 'a ranked win');
+  const scoreText = qa.lua1(`return PP_NS.Util.fmtThousands(${score})`);
+  const title = plain(qa.lua1(`return ${RES}.rankedBox.title:GetText()`));
+  qa.check(title.startsWith(`Rank ${rank}, ${scoreText} points`), `the rank line names the rank and the score (${title})`);
+  qa.check(title.includes('New best'), 'and says it is a new best');
+  qa.check(qa.lua1(`return ${RES}.rankedBox.letter:GetText()`) === rank, 'the badge shows the rank letter');
+  qa.check(plain(qa.lua1(`return ${RES}.rankedBox.parts:GetText()`)).startsWith('Speed '), 'the four score parts are listed under it');
+  checkResultsFit(qa, 'a ranked win');
+  qa.check(qa.lua1(`return PuzzlesPeonsDB.profile.ranked.proving_grounds.best`) === Number(score), 'the personal best is the score');
+  qa.check(qa.lua1(`return PuzzlesPeonsDB.profile.ranked.proving_grounds.claimed.${rank}`) === true, `rank ${rank} is claimed in the profile`);
+  const goldOf = qa.lua1(`for _, k in ipairs(PP_NS.Dungeons.proving_grounds.ranked.ranks) do if k.id == "${rank}" then return k.gold end end return -1`);
+  qa.check(Number(gold) === goldOf, `the rank paid its gold (${gold}, the content's ${goldOf})`);
+  qa.leaveResults('Continue');
+  qa.checkIdle('home after the Proving Grounds');
+  // --- The card now shows the best rank and score.
+  toHome(qa);
+  const state = plain(qa.lua1(`return ${cell()}.state:GetText()`));
+  qa.check(state === `Best rank ${rank}: ${scoreText} points`, `the card shows the best rank and score (${state})`);
 });
 
 // ---------------------------------------------------------------------------------------------------------------

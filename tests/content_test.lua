@@ -1,4 +1,11 @@
 local T, ns = ...
+-- Revision 9: the chain of dungeons these checks were written for. The score-ranked Proving Grounds has no
+-- boss, Heroic or full medal set; tests/ranked_test.lua checks it.
+local function chainOrder()
+  local out = {}
+  for _, k in ipairs(ns.DungeonOrder) do if not ns.Dungeons[k].ranked then out[#out + 1] = k end end
+  return out
+end
 -- Content integrity: every reference resolves, every entry has its presentation fields, the tutorial
 -- works, and every description renders without Lua-version-specific number formatting.
 local Board, RNG, Describe = ns.Board, ns.RNG, ns.Describe
@@ -91,7 +98,7 @@ end)
 T.test("dungeons: floors resolve, bosses are fixed, unlocks chain, trophies exist", function()
   local expected = { elwynn = { 4, "hogger" }, westfall = { 5, "foe_reaper_4000" }, deadmines = { 6, "edwin_vancleef" },
     shadowfang = { 6, "archmage_arugal" }, blackfathom = { 6, "akumai" }, gnomeregan = { 6, "mekgineer_thermaplugg" } }
-  for _, key in ipairs(ns.DungeonOrder) do
+  for _, key in ipairs(chainOrder()) do
     local d = ns.Dungeons[key]
     T.eq(#d.floors, expected[key][1], key .. " floors")
     T.eq(d.floors[#d.floors].boss, expected[key][2], key .. " boss")

@@ -171,6 +171,18 @@ function Profile.repair(p)
   end
   if not p.dungeons.elwynn then p.dungeons.elwynn = d.dungeons.elwynn end
   p.dungeons.elwynn.unlocked = true
+  -- A dungeon with `openedBy` (Revision 9) opens once that dungeon has a clear: a save that cleared it before
+  -- the dungeon existed finds it open. Nothing else is granted.
+  for key, def in pairs(ns.Dungeons or {}) do
+    local by = type(def) == "table" and def.openedBy and p.dungeons[def.openedBy]
+    if type(by) == "table" and (tonumber(by.clears) or 0) >= 1 then
+      local prog = p.dungeons[key]
+      if type(prog) ~= "table" then prog = { clears = 0 }; p.dungeons[key] = prog end
+      prog.unlocked = true
+    end
+  end
+  -- Score-ranked dungeons (Revision 9): the personal bests and the claimed ranks. Optional, so an old save has none.
+  p.ranked = ns.Ranked.repair(p.ranked)
   if type(p.claimed) ~= "table" then p.claimed = {} end
   p.pity = Profile.pityCopy(p)
   p.contract = Profile.repairContract(p.contract)

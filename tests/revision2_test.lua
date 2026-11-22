@@ -1,4 +1,11 @@
 local T, ns = ...
+-- Revision 9: the chain of dungeons these checks were written for. The score-ranked Proving Grounds has no
+-- boss, Heroic or full medal set; tests/ranked_test.lua checks it.
+local function chainOrder()
+  local out = {}
+  for _, k in ipairs(ns.DungeonOrder) do if not ns.Dungeons[k].ranked then out[#out + 1] = k end end
+  return out
+end
 -- Revision 2: recruitment contracts, camp XP, catch-up training, evolution at level 12, medals,
 -- the v2 -> v3 save migration, and rewards granted exactly once with all of them.
 local Game, Board, Util, Save, P = ns.Game, ns.Board, ns.Util, ns.Save, ns.Progression
@@ -71,7 +78,7 @@ local function swiftN(d) return ns.Dungeons[d].medals.swift.turns end
 
 T.test("medal data: every dungeon has cleared, swift and restricted with gold and a known rule", function()
   T.eq(ns.MedalOrder, { "cleared", "swift", "restricted" })
-  for _, d in ipairs(ns.DungeonOrder) do
+  for _, d in ipairs(chainOrder()) do
     local m = ns.Dungeons[d].medals
     T.ok(m and m.cleared and m.swift and m.restricted, d)
     for _, id in ipairs(ns.MedalOrder) do T.ok((m[id].gold or 0) > 0, d .. " " .. id .. " gold") end

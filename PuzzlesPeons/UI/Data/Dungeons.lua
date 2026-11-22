@@ -102,11 +102,40 @@ function D.dungeonState(key)
     best = prog and prog.best or nil,
   }
   if not state.unlocked and type(ns.Dungeons) == "table" then
+    -- A dungeon this one opens (`unlock`) names the lock; a dungeon with `openedBy` names its opener (Revision 9).
+    local def = ns.Dungeons[key]
+    local opener = type(def) == "table" and def.openedBy and ns.Dungeons[def.openedBy] or nil
+    if type(opener) == "table" then state.unlockedBy = opener.name or def.openedBy end
     for otherKey, other in pairs(ns.Dungeons) do
       if type(other) == "table" and other.unlock == key then state.unlockedBy = other.name or otherKey end
     end
   end
   return state
+end
+
+-- The score-ranked state of a dungeon (Revision 9, #38): { best, bestRank } from the profile (nil before a
+-- scored win), or nil when the dungeon is not ranked.
+function D.ranked(key)
+  local def = D.dungeon(key)
+  if not (def and type(def.ranked) == "table" and type(def.ranked.ranks) == "table") then return nil end
+  local p = D.profile()
+  local rec = p and type(p.ranked) == "table" and p.ranked[key] or nil
+  if type(rec) ~= "table" then rec = {} end
+  return { best = tonumber(rec.best), bestRank = type(rec.bestRank) == "string" and rec.bestRank or nil }
+end
+
+-- "S at 1,700 points, A at 1,400 points, B at 1,000 points, C for any other win" for a ranked dungeon (Revision 9),
+-- from its content; "" when the dungeon is not ranked.
+function D.rankThresholds(key)
+  local def = D.dungeon(key)
+  local list = def and type(def.ranked) == "table" and def.ranked.ranks or nil
+  if type(list) ~= "table" then return "" end
+  local parts = {}
+  for i, r in ipairs(list) do
+    if i < #list then parts[#parts + 1] = r.id .. " at " .. ns.Util.fmtThousands(r.min) .. " points"
+    else parts[#parts + 1] = r.id .. " for any other win" end
+  end
+  return table.concat(parts, ", ")
 end
 
 -- The recruits a dungeon can give, best chance first (pity and the boss's first-clear guarantee included):

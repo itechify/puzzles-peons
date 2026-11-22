@@ -195,6 +195,7 @@ Team HP, cooldowns and statuses carry over; floors do not heal you. A win unlock
 | The Deadmines | 6 | 12 | Floor 3 **Rhahk'Zor** (opens behind a 3-combo Ogre Wall, enrages at 50%), floor 5 **Gilnid** (*Molten Slag* Blight, poison), floor 6 **Edwin VanCleef** (4-combo Cloak of Shadows, multi-hit *Blade Flurry*, Kidney Shot) |
 | Shadowfang Keep | 6 | 18 | Floor 2 elite **Rethilgore** (Curse of the Worgen), floor 3 **Baron Silverlaine** (Veil of Shadow), floor 4 elite **Springvale** (binds, heals), floor 5 **Wolf Master Nandos**, floor 6 **Archmage Arugal** (curse, Void Bolt, Shadow Port, Thundershock) |
 | Blackfathom Deeps | 6 | 22 | Floor 2 **Ghamoo-ra** (opens behind Shell Guard, Shell Crush), floor 3 elite **Lady Sarevess** (three-hit Frost Arrows) with a Tide Priestess that floods the bottom row, floor 4 **Gelihast** (Net), floor 5 elite **Twilight Lord Kelris** (Sleep binds two members), floor 6 **Aku'mai** (floods the bottom row, two rows below half HP, frenzies below a quarter) |
+| The Proving Grounds | 5 | 19 | Scored, not a chain step (opened by a Shadowfang clear). Shadowfang enemies in floors 1, 2 and 4; floor 3 elite **Commander Springvale**, floor 5 elite **Rethilgore**. No boss: the last floor's elite is the victory bonus. See "Score ranks" |
 | Gnomeregan | 6 | 24 | Floor 2 **Grubbis** with Chomper, floor 3 elite **Viscous Fallout** (Radiation Burst Blight, Irradiate poison) beside Dark Iron Agents that throw bombs, floor 4 **Electrocutioner 6000** (Megavolt, Chain Bolt), floor 5 elite **Crowd Pummeler 9-60** (four-hit Pummel), floor 6 **Mekgineer Thermaplugg** (bombs on a 4-turn fuse, then five on a 3-turn fuse below half HP) |
 
 The lessons are staged: countdowns and mass attacks (Hogger), reading intents and switching colours (Foe Reaper), combo shields at 3
@@ -255,6 +256,7 @@ but no dungeon uses it.
   | Shadowfang | 14 | no Shadow creatures | 200 / 350 / 350 |
   | Blackfathom | 15 | no Frost creatures | 250 / 400 / 400 |
   | Gnomeregan | 12 | bring at most 3 creatures (helper included) | 300 / 450 / 450 |
+  | The Proving Grounds | none (Cleared only) | none | 250 / - / - |
 
 - **Supplies** (a gold sink with tactical choice): buy with gold, bring up to 2 on a run, use one for no turn; used ones are consumed
   and unused ones return to the bag. Minor Healing Potion 60 g (heal 30% max HP), Elixir of the Mongoose 90 g (team ATK x1.5, 2 turns),
@@ -350,6 +352,24 @@ Two turns is the default; the Heroic tide modifier would lengthen it like any fl
 
 The rubble is drawn with the water overlay. A `kind = "rubble"` cell effect would need changes to the save string, the map repair and the paint code,
 so it waits for a later pass. Answers: match on the dry 5x4, or drain the water with a drain active.
+
+## Score ranks (The Proving Grounds, Revision 9, #38)
+
+The Proving Grounds is a training yard, opened by a Shadowfang victory (`openedBy`), with five floors of Shadowfang enemies and no new models or moves.
+Every victory is scored from the run's own numbers and given a rank, S, A, B or C. A loss is not scored.
+
+| Part | Points | Cap |
+|---|---|---|
+| Speed | 40 per turn under 24 turns (24 turns or more: 0) | 960 at 0 turns |
+| Combos | 80 per combo in the best move | 640 at 8 combos |
+| Damage | 1 per 100 damage dealt | 400 |
+| HP left | 400 x HP / max HP at the end | 400 |
+
+Ranks: S from 1,700 points, A from 1,400, B from 1,000, C for any other win. The thresholds and the four numbers above are set by hand, not yet by the sim or
+playtests: they need a playtest pass before anyone treats a rank as a target. Rewards: S 600 gold, A 300, B 150, C 75. Each rank pays its gold once per profile,
+the first run that earns it (so the first win pays C, a later B pays 150, and a repeat rank pays nothing). The result shows the score as it counts up, the rank
+landing, the four parts and the rank reward. The card shows the best rank and score, and the Next line points at the next rank once a scored win is in.
+The personal best is `profile.ranked`; `Ranked.share` is the read a guild-sharing feature will use (#39). The rank's premium currency is a recorded hook, not granted.
 
 ## History
 
