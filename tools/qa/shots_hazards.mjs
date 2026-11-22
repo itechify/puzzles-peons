@@ -186,7 +186,9 @@ try {
     ${SYNC}`);
   await adv(300);
   await fullMove([28, 27]);
-  await adv(1000);
+  await adv(200);
+  await shot('p2a-poison-combo-label', 0);
+  await adv(800);
   await shot('p2-poison-matched', 0);
   await adv(250);
   await shot('p2b-poison-matched', 0);
@@ -194,6 +196,23 @@ try {
   await adv(500);
   console.log('hp after poison: ' + await lua('local r = PuzzlesPeonsDB.run; return r.hp .. "/" .. r.maxHp'));
   await shot('p3-after-poison', 0);
+
+  // 7. The unlock: a test active on the leader's card, clicked with the real mouse. Four locks, then none.
+  await lua(`${FIXTURE}
+    ns.db.profile.tutorial.locks = true
+    ns.Actives.qa_unlock = { key = "qa_unlock", name = "Key", cd = 1, icon = "Interface/Icons/INV_Misc_Key_03", effects = { { kind = "unlock" } } }
+    run.team[1].active, run.team[1].cd = "qa_unlock", 0
+    ns.Board.lock(run.board, { 3, 10, 16, 17 })
+    ${SYNC}`);
+  await adv(300);
+  await shot('u1-before-unlock', 0);
+  const [cx, cy] = await centerOf('PP_NS.Screens.battle._state().cards[1]');
+  await evaluate(`T.w().click(${cx}, ${cy}); true`);
+  await adv(150);
+  await shot('u2-unlocking', 0);
+  await advUntil(idle, 8000);
+  await adv(400);
+  await shot('u3-unlocked', 0);
 
   const errs = await evaluate('T.errors()');
   console.log(JSON.stringify({ out: OUT, errs }));

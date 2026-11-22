@@ -346,9 +346,9 @@ not an enemy hit, so the team shield and leader damage reduction do not apply, a
 only the enemy action `poisonOrbs{n}` makes it, at most 8 on the board at once. Answers: leave them be, or any cleanse (Purification Draught, Scrub Down, Spectral
 Wail) turns Blight **and** Poison into Heal; with no Poison on the board a cleanse does exactly what it did before. The orb is a dark gem with a neon green drop.
 
-Heroic effect (sim, 20 runs, 160 samples; the hazard opens the enemy's cycle): Westfall Heroic wins within about 5 points of before (for example murloc+helper
-at level 12: 60% to 55%, kobold+helper at level 14: 95% to 90%), and Shadowfang Heroic within about 5 points (murloc+helper at level 20: 35% to 30%).
-No Heroic multiplier was retuned.
+Heroic effect (sim, 60 runs, 160 samples, the hazard opens the enemy's cycle; noise at 60 runs is about 5 points): Westfall Heroic at levels 12 and 14 moves
+by 8 points or less (kobold+helper level 12: 85% to 77%; every other row within 3), and Shadowfang Heroic at level 20 by 7 or less (kobold*+helper 60% to 53%, the
+rest within 5). The normal-mode sim rows are byte-identical. No Heroic multiplier was retuned.
 
 ## History
 

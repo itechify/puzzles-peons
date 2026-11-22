@@ -4303,6 +4303,43 @@ scenario('hazards', 'LOCKED ORBS and POISON ORBS through the real UI: an enemy l
   qa.settle();
   qa.check(lockedList(qa) === '' && qa.lua1(VIEW_HAZARDS) === '', 'a reroll drops every lock, and the padlock goes on screen');
 
+  // ---- A skipped presentation, and minimal animation, end on the committed state: the lock landing, the Poison
+  // orbs landing and a Poison match, each skipped with a board press (Battle._skip) while still playing.
+  for (const mode of ['full', 'minimal']) {
+    qa.lua1(`PuzzlesPeonsDB.settings.anim = "${mode}"; return 1`);
+    topUp();
+    setRows(QUIET);
+    qa.lua1('PP_PROBE.forceIntent(1, "chains_of_justice", 1); PP_NS.Screens.battle._sync(false); return 1');
+    qa.drag(qa.plan({ weak: true }));
+    qa.advance(mode === 'full' ? 250 : 40);
+    if (mode === 'full') qa.check(qa.battleBusy() === true, `${mode}: the lock landing is still presenting when it is skipped`);
+    qa.lua1('PP_NS.Screens.battle._skip(); return 1');
+    qa.settle();
+    qa.check(lockedList(qa).split(',').length === 4 && qa.lua1(VIEW_HAZARDS) === '', `${mode}: a skipped lock landing ends on the committed padlocks (${qa.lua1(VIEW_HAZARDS)})`);
+    quietEnemy();
+    topUp();
+    setRows(QUIET);
+    qa.lua1('PP_PROBE.forceIntent(1, "poison_flask", 1); PP_NS.Screens.battle._sync(false); return 1');
+    qa.drag(qa.plan({ weak: true }));
+    qa.advance(mode === 'full' ? 250 : 40);
+    qa.lua1('PP_NS.Screens.battle._skip(); return 1');
+    qa.settle();
+    qa.check(qa.lua1(VIEW_HAZARDS) === '' && qa.lua1('local n = 0 for _, t in pairs(PuzzlesPeonsDB.run.board.cells) do if t == "poison" then n = n + 1 end end return n') === 3,
+      `${mode}: skipped Poison orbs end on the committed board (${qa.lua1(VIEW_HAZARDS)})`);
+    quietEnemy();
+    topUp();
+    setRows(['INLDIN', 'LDINLD', 'NLDINL', 'DINLDI', 'PPHPNL']);
+    const hpBefore = qa.lua1('return PuzzlesPeonsDB.run.hp');
+    qa.drag([28, 27]);
+    qa.advance(mode === 'full' ? 250 : 40);
+    qa.lua1('PP_NS.Screens.battle._skip(); return 1');
+    qa.settle();
+    const hpNow = qa.lua1('return PuzzlesPeonsDB.run.hp');
+    qa.check(hpBefore - hpNow === 3 * per && qa.lua1('return PP_NS.Screens.battle._state().hp.value') === hpNow && qa.lua1(VIEW_HAZARDS) === '',
+      `${mode}: a skipped Poison match ends on the committed HP (${hpBefore} -> ${hpNow}) and board`);
+  }
+  qa.lua1('PuzzlesPeonsDB.settings.anim = "full"; return 1');
+
   // ---- Three enemies with the longest hazard intents and four-digit numbers (so textfit measures them).
   qa.lua1(`local ns = PP_NS; local run = PuzzlesPeonsDB.run; local base = run.enemies[1]
     for k = 1, 3 do local c = ns.Util.deepCopy(base); c.dead = false; c.status = {}; c.atk = 2400; run.enemies[k] = c end
