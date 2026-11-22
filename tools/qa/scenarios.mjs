@@ -4477,7 +4477,8 @@ scenario('enhanced', 'Brilliant Cut enhances every Holy orb with a sparkle, a dr
         end end end
         if e.type == "attack" and e.slot == 1 and e.attr == "holy" and not e.sub then
           local bd, atk = e.breakdown, db.run and db.run.team[1].atk or 0
-          local mult = bd.combo * bd.leader * bd.buff
+          -- Awakenings (#5) multiply on top (breakdown.awaken, x1 when none): the enhanced orbs' 6% is checked under them.
+          local mult = bd.combo * bd.leader * bd.buff * (bd.awaken or 1)
           P.holyRaw, P.holyWant, P.holyPlain = e.raw, math.floor(atk * mult * fPlus), math.floor(atk * mult * fPlain)
         end
       end
@@ -5186,7 +5187,8 @@ scenario('helpers', 'GUILD HELPERS (#39): two linked clients exchange helpers at
   qa.check(qa.lua1('return PP_NS.Game.sharedHelper(PuzzlesPeonsDB).key') === 'murloc_forager', 'Share next moves to the second member');
   qa.check(/^Now sharing Murloc Forager with the guild\.$/.test(plain(qa.lua1(`return ${helpersPanel}.status:GetText()`))), `and says so (${plain(qa.lua1(`return ${helpersPanel}.status:GetText()`))})`);
   tickBoth(qa, peer, 8000);
-  qa.check(/^Alice Peon=murloc_forager:\d+:0$/.test(rosterKeys(peer)), `Gromm's list follows (${rosterKeys(peer)})`);
+  // Any skill level: the run Alice just won may have recruited a duplicate Forager (it depends on the drops).
+  qa.check(/^Alice Peon=murloc_forager:\d+:\d+$/.test(rosterKeys(peer)), `Gromm's list follows (${rosterKeys(peer)})`);
   // Ask again from the button: refused for now, said in the note.
   qa.clickRegion(`${helpersPanel}.ask`, 'Ask again');
   qa.check(/You asked a moment ago\./.test(plain(qa.lua1(`return ${helpersPanel}.status:GetText()`))), `Ask again right after a request says to wait (${plain(qa.lua1(`return ${helpersPanel}.status:GetText()`))})`);
@@ -5226,7 +5228,7 @@ scenario('helpers', 'GUILD HELPERS (#39): two linked clients exchange helpers at
   const [aliceSent, peerSentBefore] = [sends(qa), sends(peer)];
   tickBoth(qa, peer, (expiry + 100) * 1000, 1000);
   qa.check(rosterKeys(qa) === 'Gromm Stonebreaker=black_whelp:9:1', `after ${expiry} s Gromm is still listed and the silent sender has gone (${rosterKeys(qa)})`);
-  qa.check(/^Alice Peon=murloc_forager:\d+:0$/.test(rosterKeys(peer)), `and Alice on Gromm's side (${rosterKeys(peer)})`);
+  qa.check(/^Alice Peon=murloc_forager:\d+:\d+$/.test(rosterKeys(peer)), `and Alice on Gromm's side (${rosterKeys(peer)})`);
   qa.check(sends(qa) > aliceSent && sends(peer) > peerSentBefore, `both clients re-sent on the keepalive (${sends(qa) - aliceSent} / ${sends(peer) - peerSentBefore} sends)`);
   qa.check(alicePicked === true && qa.lua1(`return ${NET}.Picked() == nil`) === true, 'the pick of the long-named helper went with its record');
   qa.checkIdle('after the keepalive wait');
@@ -7138,7 +7140,10 @@ function tacticsScenario(ctx,uiScale) {
   const S='PP_NS.Screens.battle._state()';
   qa.check(qa.lua1('return PuzzlesPeonsDB.run.team[1].active')==='mine_gems','run snapshots inherited active');
   qa.check(qa.lua1('return PuzzlesPeonsDB.run.team[1].cdMax')===5,'run snapshots penalty');
-  qa.check(qa.lua1('return PuzzlesPeonsDB.run.team[1].cd')===2,'badge starts inherited active one turn closer');
+  // The inherited skill's start charge, the team's Skill Boost awakenings (#5) and the badge's one more turn.
+  const wantCd = qa.lua1(`local t = PuzzlesPeonsDB.run.team; local boost = PP_NS.Awaken.skillBoost(PP_NS.Awaken.teamCounts(t))
+    return math.max(1, PP_NS.Run.startCd(t[1].cdMax) - boost - 1)`);
+  qa.check(qa.lua1('return PuzzlesPeonsDB.run.team[1].cd')===wantCd,`badge starts inherited active one turn closer (want ${wantCd})`);
   qa.hoverRegion(S+'.cards[1]'); qa.check(qa.tip().includes('Using Mine Gems from Kobold Miner.'),'battle tooltip names assist'); qa.unhover();
   qa.lua1(`local r=PuzzlesPeonsDB.run; r.team[1].cd=0; r.enemies[1].hp=1000000; r.enemies[1].maxHp=1000000
     r.enemies[1].cd=50; r.enemies[1].intent=PP_NS.Combat.makeIntent(r,r.enemies[1],PP_NS.RNG.new(937)); PP_NS.Screens.battle._sync(false); return 1`);
