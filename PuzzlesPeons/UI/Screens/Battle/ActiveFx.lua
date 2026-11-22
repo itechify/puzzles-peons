@@ -3,6 +3,9 @@ local ADDON, ns = ...
 --   haste: the other cards' cooldown badges drop, with a "-2" over each card that was charged.
 --   addCombos: a "+2 combos" chip on the team HP bar until the move that spends it (the banner then says
 --     "+2 from skill"); noSkyfall: a "No skyfall" chip with its turns left.
+--   enhance (#29): sparkles pop onto the enhanced orbs (BoardView:PlayEnhance).
+--   attributeChange (#29): each changed card takes its new attribute's colour (the same member state an enemy's
+--     attribute change uses), with the attribute's name floating over it.
 -- Board changes and rows/columns reuse the conversion animation (PresentFlow.lua). Everything here paints from the
 -- view-model, so a skipped presentation and a /reload show the same chips (the final sync rebuilds them).
 local BU = ns.BattleUI
@@ -67,4 +70,39 @@ function Battle._presentFxStatus(eff, seq, slotIdx)
       floatText("Calm sky", x, y - 10, { size = 16, r = 0.7, g = 0.9, b = 1 })
     end
   end, 0.3 * k)
+end
+
+-- The effect records of enhance and attributeChange. slotIdx = the user's slot (nil for a supply).
+function Battle._presentFxEnhance(eff, seq, slotIdx)
+  local k = animK()
+  if eff.kind == "enhance" then
+    seq:Add(function(instant)
+      if instant then return end
+      S.view:PlayEnhance(eff.cells or {})
+      if eff.cells and #eff.cells > 0 then BU.play("convert") end
+    end, (eff.cells and #eff.cells > 0) and 0.35 * k or 0.05 * k)
+    return
+  end
+  seq:Add(function(instant)
+    if instant then return end
+    local vm = S.vm
+    if not vm then return end
+    local r, g, b = BU.orbGlow(eff.attr)
+    local info = ns.Orbs and ns.Orbs.info and ns.Orbs.info[eff.attr]
+    for _, slot in ipairs(eff.slots or {}) do
+      local m = vm.team[slot]
+      if m then
+        m.attributeChange = { original = m.attributeChange and m.attributeChange.original or m.attr, turns = eff.turns }
+        m.attr = eff.attr
+        BU.refreshCard(slot)
+        local x, y = cardCenter(slot)
+        floatText(info and info.name or tostring(eff.attr), x, y - 24, { size = 16, r = r, g = g, b = b, rise = 18 })
+        local c = S.cards[slot]
+        if c and c.glow then
+          c.glow:SetVertexColor(r, g, b)
+          S.tw:Add(0.6 * k, function(p) c.glow:SetAlpha(0.9 * (1 - p)) end, nil, nil, true)
+        end
+      end
+    end
+  end, 0.35 * k)
 end

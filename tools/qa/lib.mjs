@@ -73,6 +73,7 @@ local function keysOf(events)
           if c.type == "blight" then add("board:blightCombo") end
           if c.type == "heal" then add("board:healCombo") end
           if c.type == "bomb" then add("board:bombCombo") end
+          if (c.plus or 0) > 0 then add("board:plusCombo") end
         end
       end
     elseif t == "recruit" and e.duplicate then

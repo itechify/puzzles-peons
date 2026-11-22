@@ -1,6 +1,7 @@
 local ADDON, ns = ...
--- Creatures that carry the newer active effects (issues #27 and #28): boardChange, makeRow / makeCol, haste,
--- addCombos and noSkyfall (the effect kinds are listed in the header of Content/Skills.lua). Pure data.
+-- Creatures that carry the newer active effects (issues #27, #28 and #29): boardChange, makeRow / makeCol, haste,
+-- addCombos, noSkyfall, enhance and attributeChange (the effect kinds are listed in the header of
+-- Content/Skills.lua). Pure data.
 -- Loaded after Content/Creatures.lua; it adds entries to ns.Actives, ns.Leaders and ns.Creatures.
 --
 -- Where to get them: no enemy drops these, so the drop tables and every RNG stream stay exactly as they were.
@@ -23,6 +24,12 @@ ns.Actives.overclock_team = { name = "Overclock Team", cd = 6, icon = I .. "INV_
 ns.Actives.dead_calm = { name = "Dead Calm", cd = 8, icon = I .. "Spell_Shadow_Haunting",
   effects = { { kind = "noSkyfall", turns = 2 }, { kind = "addCombos", n = 2 } } }
 
+-- Issue #29: enhanced orbs and a team attribute change.
+ns.Actives.brilliant_cut = { name = "Brilliant Cut", cd = 6, icon = I .. "INV_Misc_Gem_Diamond_02",
+  effects = { { kind = "enhance", of = "holy" } } }
+ns.Actives.kindle_the_ranks = { name = "Kindle the Ranks", cd = 8, icon = I .. "Spell_Fire_Elemental_Totem",
+  effects = { { kind = "attributeChange", attr = "fire", turns = 2 } } }
+
 ns.Leaders.bumper_crop = { name = "Bumper Crop",
   effects = { { kind = "stat", rcv = 1.5 } } }
 ns.Leaders.cut_and_polish = { name = "Cut and Polish",
@@ -33,6 +40,10 @@ ns.Leaders.quick_fix = { name = "Quick Fix",
   effects = { { kind = "moveTime", seconds = 1 }, { kind = "combos", n = 4, atk = 2 } } }
 ns.Leaders.wail_of_the_dead = { name = "Wail of the Dead",
   effects = { { kind = "stat", attr = "shadow", atk = 1.5, rcv = 1.3 } } }
+ns.Leaders.polished_edge = { name = "Polished Edge",
+  effects = { { kind = "stat", attr = "holy", atk = 1.5, hp = 1.2 } } }
+ns.Leaders.burning_devotion = { name = "Burning Devotion",
+  effects = { { kind = "stat", attr = "fire", atk = 1.5, rcv = 1.2 } } }
 
 local added = {
   harvest_reaper = { name = "Harvest Reaper", family = "elemental", attr = "fire", sub = "nature", rarity = 2,
@@ -60,6 +71,16 @@ local added = {
     active = "dead_calm", leader = "wail_of_the_dead",
     asset = "tormented_spirit", icon = I .. "Spell_Shadow_Haunting", contractOnly = true,
     flavor = "Her wail stops the sky mid-fall. The orbs wait for her to finish." },
+  gnome_jewelcrafter = { name = "Gnome Jewelcrafter", family = "gnome", attr = "holy", sub = "frost", rarity = 2,
+    hp = { 150, 450 }, atk = { 60, 180 }, rcv = { 16, 48 },
+    active = "brilliant_cut", leader = "polished_edge",
+    asset = "gnome_tinker", icon = I .. "INV_Misc_Gem_Diamond_02", contractOnly = true,
+    flavor = "Cuts every holy gem on the table to the same facet, then bills you for each one." },
+  twilight_flamecaller = { name = "Twilight Flamecaller", family = "twilight", attr = "fire", sub = "shadow", rarity = 2,
+    hp = { 150, 450 }, atk = { 58, 174 }, rcv = { 16, 48 },
+    active = "kindle_the_ranks", leader = "burning_devotion",
+    asset = "twilight_acolyte", icon = I .. "Spell_Fire_Elemental_Totem", contractOnly = true,
+    flavor = "Sets the whole party alight for a turn or two. Most of them say it helps." },
 }
 for key, c in pairs(added) do
   c.key = key

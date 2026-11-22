@@ -414,6 +414,23 @@ local function applyEffect(run, member, e, rng, after)
     local total = floor((tonumber(run.status.bonusCombos) or 0) + e.n)
     run.status.bonusCombos = total
     return { kind = "addCombos", n = e.n, total = total }
+  elseif k == "enhance" then
+    -- Enhanced orbs: every orb of `of` (a type or a list; no RNG), else n random orbs (one shuffle).
+    local cells
+    if e.of ~= nil then cells = Board.enhanceType(run.board, e.of)
+    else cells = Board.enhanceRandom(run.board, rng, e.n or 0) end
+    return { kind = "enhance", of = e.of, n = e.n, cells = cells }
+  elseif k == "attributeChange" then
+    -- The team (or only the user, target = "self") attacks as `attr` for `turns` moves. The same member state as the
+    -- enemy action (member.attributeChange = {original, turns}, Combat.attributeChange), so it ticks, expires and
+    -- repairs the same way, and the true original survives a change on top of a change. A member that already
+    -- is `attr` with no change running is left alone.
+    local slots = {}
+    for slot, m in ipairs(run.team) do
+      if (e.target ~= "self" or m == member) and (m.attr ~= e.attr or m.attributeChange) then slots[#slots + 1] = slot end
+    end
+    Combat.attributeChange(run, slots, e.attr, e.turns)
+    return { kind = "attributeChange", attr = e.attr, turns = e.turns, slots = slots, target = e.target }
   elseif k == "noSkyfall" then
     -- For e.turns moves, orbs that fall from the sky never make a match (Board.resolve avoidMatches).
     local cur = run.status.noSkyfall

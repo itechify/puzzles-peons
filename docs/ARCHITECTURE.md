@@ -549,3 +549,20 @@ with the registered art), and include any fallback reason. Texture rows retain a
 `evolutions` list even when a path is deduplicated against a shared icon. The existing
 asynchronous model loads and texture probes test all 36 forms. No new WoW APIs, saved
 game fields or migration are needed.
+## Enhanced orbs and the actives enhance / attributeChange (#8, #29)
+
+- Board: `Board.PLUS`, `Board.isEnhanced(b, i)`, `Board.enhance(b, cells)`, `Board.enhanceType(b, type|{types})` (no RNG) and
+  `Board.enhanceRandom(b, rng, n)` (one shuffle); all return the cells newly enhanced, sorted. Stored as `b.mods[i].plus = 1` (serialized in `;o=`).
+- `Board.findCombos` sets `combo.plus` (enhanced orbs in the combo) only when it is above 0. `Combat.summarize` adds `plus = {type = {[k] = n}}`
+  (by the index of `byType[type]`) and `plusOrbs = {type = n}`, both only when some combo had them. `Combat.comboFactor(count, plus)` is the
+  weight of one combo; `attrFactor` (attacks and `planHeal`) sums it. The UI's per-combo share (`Present.lua` buildPlan) uses the same function.
+- Skyfall hook: `Board.refill(b, rng, weights, avoidMatches, plusChance)` and `Board.resolve(..., {plusChance})`. Per refilled cell: the type
+  draw, then one `rng:chance(p)` only when `plusChance[type] > 0`; spawns carry `plus = 1`. `Game.submitMove` passes `Combat.plusSkyfall(run)`
+  (nil today; the awakening work fills it).
+- Effect records: `enhance {of, n, cells}`, `attributeChange {attr, turns, slots, target}` (applied through `Combat.attributeChange`; expiry is the
+  existing `statusTick {what = "attributeChange"}`).
+- UI: `OrbArt` `orb:SetPlus(bool)`; `BoardView` keeps `self.plus[i]` beside its cells and moves it like a fuse (drag swap, drag snapshot and
+  restore, `_applySteps`, spawns). `BoardHazards.lua`: `View:PlayEnhance(cells)`, `View:SetPlusMap(set)`, `View:SetModsFrom(board)` (a reroll or
+  board change now repaints locks and sparkles from the event's board string instead of clearing the locks). `Battle/ActiveFx.lua`
+  `Battle._presentFxEnhance` presents both effects; `Hints.lua` has the one-time `enhanced` hint (`profile.tutorial.enhanced`, a UI flag).
+- No saved-state shape change beyond the modifier key (already validated by `Run._repairBoardMaps`), no migration, no new WoW API.

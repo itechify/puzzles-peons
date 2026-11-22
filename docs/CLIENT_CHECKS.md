@@ -265,3 +265,11 @@ The audit looks for the client's UI extract beside the repo (`../bispector/_scra
 | `water_elemental_ascended` | 5489 | `spell_frost_summonwaterelemental_2` |
 | `winter_wolf` | 801 | `inv_misc_pelt_wolf_01` |
 | `young_forest_bear_ascended` | 707 | `ability_racial_bearform` |
+## Enhanced orbs and the actives enhance / attribute change (#8, #29)
+
+- `/pp check` must list `Media\Orbs\plus` as loaded (new texture file; existing texture APIs only). Look at the sparkle on every orb colour,
+  Holy gold in particular, and on a locked orb next to its padlock, at minimum and maximum UI scale.
+- Use Gnome Jewelcrafter's Brilliant Cut: sparkles pop onto every Holy orb. Drag an enhanced orb through the board and match it: the sparkle
+  rides with the orb, the combo label says "+N enhanced", and the card numbers land on the committed attack. /reload keeps the sparkles.
+- Use Twilight Flamecaller's Kindle the Ranks: every card border turns Fire for 2 moves, then goes back; the team HP tooltip lists the slots.
+- No new WoW API. Emulator evidence: scenario `enhanced` in `tools/qa/scenarios.mjs` and `tools/qa/shots_enhanced.mjs`.
