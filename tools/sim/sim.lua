@@ -476,6 +476,41 @@ if FILTER and FILTER:find("leaders", 1, true) then
   end
 end
 
+-- #48: the leaders that grant a 7x6 board. Opt-in ("wide"), so the default rows stay byte-identical. The Peon Work Crew with the new
+-- leader in front (the Peasant, Tinker and Gravedigger behind it) at Westfall L6 and Deadmines L12, once per leader: the plain
+-- "peon westfall L6" (57%) and "peon deadmines L12" (63%) rows are what it is measured against. WIDE=off strips the board-size effect (the control: the
+-- same team and the same multipliers on 6x5); WIDE_STAT="wide_survey=atk:0.9,open_cavern=atk:1.1/hp:0.85" replaces a leader's stat
+-- numbers for this process only (to tune what the bigger board costs).
+if FILTER and FILTER:find("wide", 1, true) then
+  for key, spec in (os.getenv("WIDE_STAT") or ""):gmatch("([%w_]+)=([%w_:%./]+)") do
+    local def = ns.Leaders[key]
+    for _, e in ipairs(def and def.effects or {}) do
+      if e.kind == "stat" then
+        for field, v in spec:gmatch("(%a+):([%d%.]+)") do e[field] = tonumber(v) end
+      end
+    end
+  end
+  -- WIDE=control: the leaders become plain x1.5 ATK leaders for their creature's attribute on the normal 6x5 board (what a typical
+  -- contract leader gives): the team the wide leader has to match.
+  if os.getenv("WIDE") == "control" then
+    ns.Leaders.wide_survey.effects = { { kind = "stat", attr = "frost", atk = 1.5 } }
+    ns.Leaders.open_cavern.effects = { { kind = "stat", attr = "fire", atk = 1.5 } }
+  end
+  if os.getenv("WIDE") == "off" then
+    for _, key in ipairs({ "wide_survey", "open_cavern" }) do
+      local keep = {}
+      for _, e in ipairs(ns.Leaders[key].effects) do if e.kind ~= "boardSize" then keep[#keep + 1] = e end end
+      ns.Leaders[key].effects = keep
+    end
+  end
+  for _, key in ipairs({ "gnome_surveyor", "kobold_trailblazer" }) do
+    for _, d in ipairs({ { "westfall", 6 }, { "deadmines", 12 } }) do
+      CONFIGS[#CONFIGS + 1] = { name = "wide " .. key, starter = "peon", dungeon = d[1], level = d[2],
+        roster = { key, "human_peasant", "gnome_tinker", "forsaken_gravedigger" } }
+    end
+  end
+end
+
 -- The p-th percentile (0..1) of a list of numbers (nearest rank). nil when empty.
 -- #51: same seeds/rosters before and after identity tuning. Opt-in; default rows stay unchanged.
 if FILTER and FILTER:find("evolutions", 1, true) then
@@ -510,7 +545,7 @@ local pooled = {} -- [dungeon] = turns of every win (medals mode)
 
 print(string.format("runs=%d samples=%d", RUNS, SAMPLES))
 local configWidth = FILTER and FILTER:find("evolutions", 1, true) and 70 or
-  (FILTER and FILTER:find("leaders", 1, true) and 58 or 31)
+  (FILTER and (FILTER:find("leaders", 1, true) or FILTER:find("wide", 1, true)) and 58 or 31)
 print(pad("config", configWidth) .. pad("win%", 7) .. pad("turns", 7) .. pad("p25", 6) .. pad("p50", 6) .. pad("floor", 7)
   .. pad("mini", 7) .. pad("boss", 7) .. pad("hpLeft", 8) .. pad("diedOn", 10))
 for _, cfg in ipairs(CONFIGS) do

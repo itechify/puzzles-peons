@@ -51,8 +51,8 @@ function exactDrag(qa, cells, where) {
   qa.settle();
 }
 const runSnap = (qa) => qa.lua1('local r = PuzzlesPeonsDB.run; if not r then return "none" end return r.turn .. ":" .. PP_NS.Board.serialize(r.board)');
-const viewBoard = (qa) => qa.lua1('local S = PP_NS.Screens.battle._state(); local b = {} for i = 1, 30 do b[i] = S.view:GetCells()[i] or "-" end return table.concat(b, ",")');
-const modelBoard = (qa) => qa.lua1('local r = PuzzlesPeonsDB.run; local b = {} for i = 1, 30 do b[i] = r.board.cells[i] or "-" end return table.concat(b, ",")');
+const viewBoard = (qa) => qa.lua1('local S = PP_NS.Screens.battle._state(); local b = {} for i = 1, S.view.cols * S.view.rows do b[i] = S.view:GetCells()[i] or "-" end return table.concat(b, ",")');
+const modelBoard = (qa) => qa.lua1('local r = PuzzlesPeonsDB.run; local b = {} for i = 1, PP_NS.Board.size(PuzzlesPeonsDB.run.board) do b[i] = r.board.cells[i] or "-" end return table.concat(b, ",")');
 
 // Drags the window's corner grip by (dx, dy) UIParent units; returns the new window scale.
 function dragGrip(qa, dx, dy) {
@@ -831,7 +831,7 @@ for (const [name, action] of [['skillDelay', 'skill_drain'], ['leaderSwap', 'scr
 // Lua sets up state only (intents, a known board, two test-only actives); every move is a real drag.
 const VIEW_MAPS = `local S = PP_NS.Screens.battle._state(); local r = PuzzlesPeonsDB.run; local b = r.board
   local bad = {}
-  for i = 1, 30 do
+  for i = 1, PP_NS.Board.size(PuzzlesPeonsDB.run.board) do
     local e = b.fx and b.fx[i]; local want = e and e.turns or nil
     if S.view.flood[i] ~= want then bad[#bad + 1] = "water" .. i end
     local m = b.meta and b.meta[i]; local fuse = m and m.fuse or nil
@@ -4425,7 +4425,7 @@ function ctxActive(key) {
 // 6% per enhanced orb, and Kindle the Ranks turns the team Fire for 2 moves (cards and core), then lets go.
 // The board is set from Lua (state set-up, "forced"): a Holy row one swap from a match.
 const PLUS_VIEW = `local S = PP_NS.Screens.battle._state(); local b = PuzzlesPeonsDB.run.board; local bad = {}
-  for i = 1, 30 do
+  for i = 1, PP_NS.Board.size(PuzzlesPeonsDB.run.board) do
     local core = PP_NS.Board.isEnhanced(b, i)
     local view = (S.view.plus[i] and S.view:GetCells()[i] ~= nil) and true or false
     local orb = S.view.orbs[i]
@@ -5564,7 +5564,7 @@ scenario('leaders', 'each new leader has Team skill text and resolves a real mov
 // (a Poison orb, #19, is just a cell). Returns the list of differences, "" when the board on screen is the committed board.
 const VIEW_HAZARDS = `local S = PP_NS.Screens.battle._state(); local r = PuzzlesPeonsDB.run; local b = r.board
   local bad = {}
-  for i = 1, 30 do
+  for i = 1, PP_NS.Board.size(PuzzlesPeonsDB.run.board) do
     local want = PP_NS.Board.isLocked(b, i)
     if (S.view.lock[i] or false) ~= want then bad[#bad + 1] = "lock" .. i end
     local orb = S.view.orbs[i]
@@ -5572,7 +5572,7 @@ const VIEW_HAZARDS = `local S = PP_NS.Screens.battle._state(); local r = Puzzles
     if S.view.cells[i] ~= b.cells[i] then bad[#bad + 1] = "cell" .. i end
   end
   return table.concat(bad, ",")`;
-const lockedList = (qa) => qa.lua1(`local b = PuzzlesPeonsDB.run.board local out = {} for i = 1, 30 do if PP_NS.Board.isLocked(b, i) then out[#out + 1] = i end end return table.concat(out, ",")`) || '';
+const lockedList = (qa) => qa.lua1(`local b = PuzzlesPeonsDB.run.board local out = {} for i = 1, PP_NS.Board.size(PuzzlesPeonsDB.run.board) do if PP_NS.Board.isLocked(b, i) then out[#out + 1] = i end end return table.concat(out, ",")`) || '';
 
 scenario('hazards', 'LOCKED ORBS and POISON ORBS through the real UI: an enemy locks four orbs (intent, landing, hint), a real drag is stopped by a lock (path, held orb, refused pickup), a match frees a locked orb, locks fall with their orbs, Unlock and reroll; Poison orbs land, a match costs HP (never lethal), Cleanse turns them to Heal; both survive /reload', (ctx) => {
   const qa = ctx.make({ seed: 1801 });
@@ -5810,7 +5810,7 @@ scenario('hazards', 'LOCKED ORBS and POISON ORBS through the real UI: an enemy l
 // differences, "" when the board on screen is the committed board. Grows one section per hazard.
 const VIEW_HAZ2 = `local S = PP_NS.Screens.battle._state(); local r = PuzzlesPeonsDB.run; local b = r.board
   local bad = {}
-  for i = 1, 30 do
+  for i = 1, PP_NS.Board.size(PuzzlesPeonsDB.run.board) do
     local d = b.cells[i] ~= nil and PP_NS.Board.mod(b, i, "unmatchable") or nil
     if S.view.dim[i] ~= d then bad[#bad + 1] = "dim" .. i end
     local orb = S.view.orbs[i]
@@ -5836,11 +5836,11 @@ const VIEW_HAZ2 = `local S = PP_NS.Screens.battle._state(); local r = PuzzlesPeo
   if S.view.startCell ~= r.startCell then bad[#bad + 1] = "start" end
   if (S.view.startRing:IsShown() or false) ~= (r.startCell ~= nil) then bad[#bad + 1] = "startring" end
   return table.concat(bad, ",")`;
-const tapeList = (qa) => qa.lua1(`local b = PuzzlesPeonsDB.run.board local out = {} for i = 1, 30 do if b.tape and b.tape[i] then out[#out + 1] = i end end return table.concat(out, ",")`) || '';
-const spinList = (qa) => qa.lua1(`local b = PuzzlesPeonsDB.run.board local out = {} for i = 1, 30 do if b.spin and b.spin[i] then out[#out + 1] = i end end return table.concat(out, ",")`) || '';
-const hidList = (qa) => qa.lua1(`local b = PuzzlesPeonsDB.run.board local out = {} for i = 1, 30 do if PP_NS.Board.isHidden(b, i) then out[#out + 1] = i end end return table.concat(out, ",")`) || '';
-const cloudList = (qa) => qa.lua1(`local b = PuzzlesPeonsDB.run.board local out = {} for i = 1, 30 do if b.cloud and b.cloud[i] then out[#out + 1] = i end end return table.concat(out, ",")`) || '';
-const dimList = (qa) => qa.lua1(`local b = PuzzlesPeonsDB.run.board local out = {} for i = 1, 30 do if PP_NS.Board.isDim(b, i) then out[#out + 1] = i end end return table.concat(out, ",")`) || '';
+const tapeList = (qa) => qa.lua1(`local b = PuzzlesPeonsDB.run.board local out = {} for i = 1, PP_NS.Board.size(PuzzlesPeonsDB.run.board) do if b.tape and b.tape[i] then out[#out + 1] = i end end return table.concat(out, ",")`) || '';
+const spinList = (qa) => qa.lua1(`local b = PuzzlesPeonsDB.run.board local out = {} for i = 1, PP_NS.Board.size(PuzzlesPeonsDB.run.board) do if b.spin and b.spin[i] then out[#out + 1] = i end end return table.concat(out, ",")`) || '';
+const hidList = (qa) => qa.lua1(`local b = PuzzlesPeonsDB.run.board local out = {} for i = 1, PP_NS.Board.size(PuzzlesPeonsDB.run.board) do if PP_NS.Board.isHidden(b, i) then out[#out + 1] = i end end return table.concat(out, ",")`) || '';
+const cloudList = (qa) => qa.lua1(`local b = PuzzlesPeonsDB.run.board local out = {} for i = 1, PP_NS.Board.size(PuzzlesPeonsDB.run.board) do if b.cloud and b.cloud[i] then out[#out + 1] = i end end return table.concat(out, ",")`) || '';
+const dimList = (qa) => qa.lua1(`local b = PuzzlesPeonsDB.run.board local out = {} for i = 1, PP_NS.Board.size(PuzzlesPeonsDB.run.board) do if PP_NS.Board.isDim(b, i) then out[#out + 1] = i end end return table.concat(out, ",")`) || '';
 
 scenario('hazards2', 'BOARD HAZARDS 2 (#20 to #25) through the real UI: dimmed orbs (an enemy dims four, the dimmed orb breaks a real match for exactly N moves, the numbers tick, falls, /reload, reroll, skipped and minimal presentation)', (ctx) => {
   const qa = ctx.make({ seed: 1901 });
@@ -7078,6 +7078,176 @@ scenario('shop', 'the Candle shop (#45) through the real UI: the Shop tab on Rec
   ctx.info.push(`bought a material, a supply bundle and a registered row; ${candles(qa)} Candles left`);
 });
 
+// <board7x6>
+// ---- Board size #47 / #48: a leader-granted 7x6 board through the real UI, at two UI scales.
+// 7-letter row helpers (a 7x6 board has 7 columns): cell (c, r) holds LETTERS[(c + 2r) % 6], which never makes a line of three, so
+// quietRows7() is a board with no match anywhere. lineRows7() turns row 6 into F F H F: dragging cell 39 into 38 makes F F F.
+const LETTERS7 = ['F', 'I', 'N', 'L', 'D', 'H'];
+const quietRows7 = () => [1, 2, 3, 4, 5, 6].map((r) => [1, 2, 3, 4, 5, 6, 7].map((c) => LETTERS7[(c + 2 * r) % 6]).join(''));
+const lineRows7 = () => { const rows = quietRows7(); rows[5] = 'FFHF' + rows[5].slice(4); return rows; };
+const idx7 = (c, r) => (r - 1) * 7 + c;
+
+function check7x6(ctx, uiScale) {
+  const qa = ctx.make({ seed: 2001, uiScale });
+  const tag = `UI scale ${uiScale}`;
+  qa.chooseStarter('kobold');
+  setupTeam(qa, ['gnome_surveyor', 'kobold_tunneler', 'kobold_vermin', 'kobold_laborer', 'murloc_forager'], 15);
+  qa.startDungeon('elwynn');
+  qa.settle();
+  qa.lua1('for _, e in ipairs(PuzzlesPeonsDB.run.enemies) do e.hp, e.maxHp = 90000, 90000 end PP_NS.Screens.battle._sync(false) return 1');
+  const topUp = () => qa.lua1('local r = PuzzlesPeonsDB.run; r.hp = r.maxHp; PP_NS.Screens.battle._sync(false); return 1');
+  const pres = (k) => qa.coverage().pres[k] || 0;
+  const turn = () => qa.lua1('return PuzzlesPeonsDB.run.turn');
+  qa.lua1(`local G = PP_NS.Game; local orig = G.submitMove
+    G.submitMove = function(db, path, now, opts)
+      local ev, why = orig(db, path, now, opts)
+      PP_PROBE.lastCombos, PP_PROBE.why = nil, why
+      for _, e in ipairs(ev or {}) do if e.type == "comboTotal" then PP_PROBE.lastCombos = e.combos end end
+      return ev, why
+    end return 1`);
+  const quietEnemy = () => qa.lua1(`for i, e in ipairs(PuzzlesPeonsDB.run.enemies) do
+      if not e.dead then e.pattern = { "sniff" }; e.step = 1; e.override = nil; e.cd = 9
+        e.intent = PP_NS.Combat.makeIntent(PuzzlesPeonsDB.run, e, PP_NS.RNG.new(1)) end end
+    PP_NS.Screens.battle._sync(false) return 1`);
+  const setRows = (rows) => qa.lua1(`local r = PuzzlesPeonsDB.run; r.board = PP_NS.Board.fromRows({ "${rows.join('","')}" })
+    PP_NS.Screens.battle._sync(false); return 1`);
+  const allViews = () => [qa.lua1(VIEW_HAZARDS), qa.lua1(VIEW_HAZ2), qa.lua1(VIEW_MAPS), qa.lua1(PLUS_VIEW)].join('|');
+
+  // The run's board is 7x6 and the battle drives a 7x6 view: 53 px cells, 371 x 318, centred across and flush with the window's bottom.
+  qa.check(qa.lua1('local b = PuzzlesPeonsDB.run.board return b.cols .. "x" .. b.rows') === '7x6', `${tag}: the Surveyor's run has a 7x6 board`);
+  const geo = qa.lua1(`local v = PP_NS.Screens.battle._state().view
+    return v.cols .. "x" .. v.rows .. " cell " .. v.cs .. " frame " .. v.frame:GetWidth() .. "x" .. v.frame:GetHeight() .. " at " .. v.originX .. "," .. v.originY .. " bottom " .. (v.originY + v.frame:GetHeight())`);
+  qa.check(geo === '7x6 cell 53 frame 371x318 at 14,342 bottom 660', `${tag}: the view is 7x6 at 53 px (${geo})`);
+  qa.check(qa.lua1('return PP_NS.Screens.battle._state().view.frame:IsShown()') === true && qa.lua1('local s = PP_NS.Screens.battle._state(); return s.views["6x5"].frame:IsShown()') === false,
+    `${tag}: the 6x5 view is hidden while the 7x6 one is shown`);
+  const minScale = qa.lua1('return PP_NS.UI.MinScale()');
+  const es = qa.lua1('return UIParent:GetEffectiveScale()');
+  const wantMin = Math.min(1, Math.max(0.7, Math.ceil(36 / (53 * es) * 100 - 0.001) / 100));
+  qa.check(Math.abs(minScale - wantMin) < 0.011, `${tag}: the window floor follows the 53 px cell (${minScale}, wanted ${wantMin})`);
+  const winScale = qa.lua1('return PP_NS.UI.GetScale()');
+  qa.check(winScale >= minScale - 0.001, `${tag}: the window is at or above that floor (${winScale})`);
+  const cellPx = 53 * winScale * es;
+  ctx.info.push(`${tag}: window floor ${minScale}, window scale ${winScale}, 7x6 cell ${cellPx.toFixed(1)} screen px`);
+  qa.check(cellPx >= 33.5, `${tag}: a 7x6 cell is at least 33.5 screen px (${cellPx.toFixed(1)})`);
+  qa.check(qa.boardRect() && Math.abs(qa.boardRect().width / qa.boardRect().height - 371 / 318) < 0.01, `${tag}: the finder sees the 7x6 frame`);
+
+  // A real drag into the far column and bottom row makes a match, and the view stays the committed board.
+  topUp();
+  quietEnemy();
+  setRows(lineRows7());
+  qa.check(qa.lua1('return PP_NS.Board.serialize(PuzzlesPeonsDB.run.board)') === lineRows7().join('/'), `${tag}: the 7-letter rows are the board`);
+  const c0 = pres('board');
+  qa.drag([idx7(4, 6), idx7(3, 6)]);
+  qa.settle();
+  qa.check(qa.lua1('return PP_PROBE.lastCombos') >= 1, `${tag}: a drag in the bottom row of a 7x6 board makes a combo (${qa.lua1('return PP_PROBE.lastCombos')})`);
+  qa.check(qa.lua1('return PP_PROBE.lastPath') === `${idx7(4, 6)},${idx7(3, 6)}`, `${tag}: the committed path is the dragged one (${qa.lua1('return PP_PROBE.lastPath')})`);
+  qa.check(pres('board') > c0 && viewBoard(qa) === modelBoard(qa), `${tag}: the move was presented and the view is the committed 7x6 board`);
+  // A long drag across the whole width and down the whole height reaches every column and row it crosses.
+  topUp();
+  setRows(quietRows7());
+  qa.drag([idx7(1, 1), idx7(2, 1), idx7(3, 1), idx7(4, 1), idx7(5, 1), idx7(6, 1), idx7(7, 1), idx7(7, 2), idx7(7, 3), idx7(7, 4), idx7(7, 5), idx7(7, 6)]);
+  qa.settle();
+  qa.check(qa.lua1('return PP_PROBE.lastPath') === [1, 2, 3, 4, 5, 6, 7, 14, 21, 28, 35, 42].join(','), `${tag}: a drag across the width and down the height commits every step (${qa.lua1('return PP_PROBE.lastPath')})`);
+
+  // Every overlay on one 7x6 board at once: locks, tape (the last column), a cloud, a cover, a dimming, a spinner, water, a bomb and a sparkle.
+  topUp();
+  quietEnemy();
+  setRows(lineRows7());
+  qa.lua1(`local r = PuzzlesPeonsDB.run; local B = PP_NS.Board; local b = r.board
+    B.lock(b, { 3, 31 })
+    B.setCells(b, "tape", { 7, 14, 21, 28, 35, 42 }, 3)
+    B.setCells(b, "cloud", { 9, 10, 11, 16, 17, 18 }, 3)
+    B.setMod(b, 25, "hidden", 3)
+    B.setMod(b, 26, "unmatchable", 3)
+    B.setMod(b, 12, "plus", 1)
+    B.setCells(b, "spin", { 22, 23 }, 3)
+    B.flood(b, B.lineCells(b, "row", 4), 3)
+    b.cells[33] = "bomb"; b.meta = { [33] = { fuse = 3, dmg = 40 } }
+    PP_NS.Screens.battle._sync(false) return 1`);
+  qa.check(allViews() === '|||', `${tag}: every overlay on screen is the committed one (${allViews()})`);
+  qa.check(qa.lua1('local v = PP_NS.Screens.battle._state().view; return v.cloudLayer ~= nil and v.tapeLayer ~= nil and v.spinLayer ~= nil and v.waterLayer ~= nil') === true, `${tag}: the layers exist`);
+  // The tape column is a wall: a drag that runs into it stops at it; a press on a taped orb does nothing.
+  let t0 = turn();
+  qa.drag([idx7(5, 6), idx7(6, 6), idx7(7, 6)]);
+  qa.settle();
+  qa.check(qa.lua1('return PP_PROBE.lastPath') === `${idx7(5, 6)},${idx7(6, 6)}` && turn() === t0 + 1, `${tag}: the drag stops at the taped last column (${qa.lua1('return PP_PROBE.lastPath')})`);
+  qa.check(allViews() === '|||', `${tag}: the overlays still agree after the move (${allViews()})`);
+  topUp();
+  const p0 = qa.lua1('return PP_PROBE.lastPath');
+  t0 = turn();
+  qa.drag([idx7(7, 3), idx7(6, 3)]);
+  qa.settle();
+  qa.check(turn() === t0 && qa.lua1('return PP_PROBE.lastPath') === p0, `${tag}: a press on a taped orb picks nothing up`);
+  // A locked orb: the same.
+  qa.drag([3, 4]);
+  qa.settle();
+  qa.check(turn() === t0, `${tag}: a press on a locked orb picks nothing up`);
+  // A forced start in the far corner: the ring is on that cell and another press is refused.
+  topUp();
+  qa.lua1('local r = PuzzlesPeonsDB.run; r.startCell = 40; PP_NS.Screens.battle._sync(false); return 1');
+  qa.check(qa.lua1(VIEW_HAZ2) === '', `${tag}: the start ring is on cell 40 of the 7x6 board (${qa.lua1(VIEW_HAZ2)})`);
+  qa.check(qa.lua1(`local v = PP_NS.Screens.battle._state().view; local x, y = v:CellCenter(40); return math.abs(x - 4.5 * 53) < 0.01 and math.abs(y - 5.5 * 53) < 0.01`) === true,
+    `${tag}: cell 40 is the fifth column of the bottom row`);
+  t0 = turn();
+  qa.drag([idx7(1, 5), idx7(2, 5)]);
+  qa.settle();
+  qa.check(turn() === t0, `${tag}: another orb is refused while a start is forced`);
+  qa.drag([40, 41]);
+  qa.settle();
+  qa.check(turn() === t0 + 1 && qa.lua1('return PuzzlesPeonsDB.run.startCell') == null, `${tag}: a move from cell 40 counts and uses the mark up`);
+
+  // A spinner across a long drag: the types on screen are the core's for the path so far.
+  topUp();
+  setRows(quietRows7());
+  qa.lua1('local r = PuzzlesPeonsDB.run; r.board.spin = nil; PP_NS.Board.setCells(r.board, "spin", { 36, 37 }, 3); PP_NS.Screens.battle._sync(false); return 1');
+  qa.drag([idx7(7, 6), idx7(6, 6), idx7(5, 6)], { stopAfter: 2 });
+  const live = qa.lua1(`local S = PP_NS.Screens.battle._state(); local r = PuzzlesPeonsDB.run
+    local b = PP_NS.Board.copy(r.board); PP_NS.Board.applyPath(b, { 42, 41, 40 })
+    local bad = {}
+    for i = 1, 42 do if S.view.cells[i] ~= b.cells[i] then bad[#bad + 1] = i end end
+    return table.concat(bad, ",")`);
+  qa.check(live === '', `${tag}: mid-drag the view's types are the core's for the path so far on 7x6 (${live})`);
+  const upS = qa.cellCenter(qa.boardRect(), idx7(5, 6));
+  qa.w.mouseUp(upS[0], upS[1]);
+  qa.settle();
+
+  // /reload keeps the board and every overlay.
+  topUp();
+  setRows(lineRows7());
+  qa.lua1(`local r = PuzzlesPeonsDB.run; local B = PP_NS.Board; local b = r.board
+    B.lock(b, { 3 }); B.setCells(b, "tape", { 7, 14 }, 3); B.setCells(b, "cloud", { 9, 10 }, 3); B.setMod(b, 25, "hidden", 3); B.setMod(b, 12, "plus", 1)
+    r.startCell = 40
+    PP_NS.Screens.battle._sync(false) return 1`);
+  qa.reload(cov);
+  qa.open();
+  qa.settle();
+  qa.check(qa.screen() === 'battle' && qa.lua1('local b = PuzzlesPeonsDB.run.board return b.cols .. "x" .. b.rows') === '7x6', `${tag}: back on a 7x6 battle after /reload`);
+  qa.check(allViews() === '|||' && qa.lua1('return PP_NS.Screens.battle._state().view.cols') === 7, `${tag}: after /reload the 7x6 view shows every overlay (${allViews()})`);
+  qa.checkIdle(`${tag}: 7x6 battle`);
+  qa.harvest(`board7x6 ${uiScale}`);
+  return qa;
+}
+
+for (const uiScale of [0.64, 1.0]) scenario(uiScale === 0.64 ? 'board7x6' : 'board7x6ui1', `BOARD SIZE 7x6 (#47, #48) at UI scale ${uiScale}: a leader that grants it starts a 7x6 run through the real UI (53 px cells, 371 x 318 flush with the window bottom, the window floor follows the cell), drags and combos in the far column and row, every overlay at once (locks, tape, cloud, cover, dimming, spinner, water, bomb, sparkle, forced start), and /reload${uiScale === 0.64 ? '; then the 6x5 view and the 64 px floor come back for a normal run' : ''}`, (ctx) => {
+  const qa = check7x6(ctx, uiScale);
+  if (uiScale !== 0.64) return;
+  // The same session then abandons the run and starts a normal team: the 6x5 view and the 64 px floor come back.
+  qa.lua1('PuzzlesPeonsDB.run.startCell = nil; return 1');
+  const floor7 = qa.lua1('return PP_NS.UI.MinScale()');
+  qa.lua1('PP_NS.Game.abandonRun(PuzzlesPeonsDB); PP_NS.Game.ackResult(PuzzlesPeonsDB); PP_NS.UI.Show("home"); return 1');
+  qa.advance(400);
+  setupTeam(qa, ['kobold_geomancer', 'kobold_tunneler', 'kobold_vermin', 'kobold_laborer'], 15);
+  qa.startDungeon('elwynn');
+  qa.settle();
+  qa.check(qa.lua1('local b = PuzzlesPeonsDB.run.board return b.cols .. "x" .. b.rows') === '6x5', 'a normal team gets a 6x5 board again');
+  qa.check(qa.lua1('local v = PP_NS.Screens.battle._state().view return v.cols .. "x" .. v.rows .. " " .. v.cs') === '6x5 64', 'the 6x5 view (64 px cells) is the one on screen');
+  qa.check(qa.lua1('local s = PP_NS.Screens.battle._state(); return s.views["7x6"].frame:IsShown()') === false, 'and the 7x6 view is hidden');
+  qa.check(qa.lua1('return PP_NS.UI.MinScale()') <= floor7 + 0.001, 'the window floor is the 64 px one again (never above the 53 px one)');
+  qa.drag(qa.plan({ weak: true }));
+  qa.settle();
+  qa.check(viewBoard(qa) === modelBoard(qa), 'a normal move on the 6x5 board is presented as before');
+});
+// </board7x6>
 // ---------------------------------------------------------------------------------------------------------------
 // #9/#37: saved-team sockets and badges, through the real controls.
 function chooseAssist(qa,uid) {

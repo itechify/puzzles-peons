@@ -750,7 +750,8 @@ function Present.explode(ev, seq)
     local boom = 0
     for idx, i in ipairs(ev.cells or {}) do
       local bx, by = S.view:CellCenter(i)
-      local x0, y0 = BU.BOARD_X + bx, BU.BOARD_Y + by
+      local ox, oy = BU.boardXY()
+      local x0, y0 = ox + bx, oy + by
       local last = (idx == n)
       local dmg = ev.hits and ev.hits[idx] or 0
       projectile(x0, y0, hx + (idx - (n + 1) / 2) * 30, hy, 1, 0.5, 0.15, blastT, 0.04 * (idx - 1), function()

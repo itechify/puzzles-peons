@@ -1,7 +1,7 @@
 local ADDON, ns = ...
 -- The orb board: drag input, swap feedback, the move timer and the resolve animations.
 --
---   local view = ns.BoardView.new(parent, { cols = 6, rows = 5, cell = 64 })
+--   local view = ns.BoardView.new(parent, { cols = 6, rows = 5, cell = 64 })   -- 7 x 6 at 53 px when the run's leader grants it
 --   view.frame                       -- the board frame (cols*cell x rows*cell); anchor it yourself
 --   view:SetBoard(board)             -- show a board ({cols, rows, cells}) immediately
 --   view:SetInputEnabled(bool)

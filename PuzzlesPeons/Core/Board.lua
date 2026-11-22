@@ -166,9 +166,14 @@ end
 -- (Board.clear drops every modifier of a cleared orb). The lock stays until then or until Board.unlockAll.
 -- The value is always 1: there is no timer. A type change keeps the lock (the orb stays locked).
 Board.LOCK = "lock"
--- At most this many orbs are locked at once (40% of a 6 x 5 board). Any 18 free cells of the board hold two that
+-- At most this many orbs are locked at once on a 6 x 5 board (40% of it); Board.lockMax(b) scales that share to the board's own
+-- size (17 on 7 x 6). Any free cells beyond a king-move independent set (at most half a row and half a column of cells) hold two that
 -- touch each other (8 ways), so a legal swap always exists. Locking stops at the cap.
 Board.LOCK_MAX = 12
+
+function Board.lockMax(b)
+  return math.floor(Board.size(b) * Board.LOCK_MAX / 30 + 0.5)
+end
 
 -- Is the orb on cell i locked? (An out-of-range or empty cell is not.)
 function Board.isLocked(b, i)
@@ -189,7 +194,7 @@ function Board.lock(b, cells)
   local list = {}
   for _, i in ipairs(cells or {}) do list[#list + 1] = i end
   table.sort(list)
-  local room = Board.LOCK_MAX - Board.lockedCount(b)
+  local room = Board.lockMax(b) - Board.lockedCount(b)
   local out = {}
   for _, i in ipairs(list) do
     if room <= 0 then break end
@@ -1170,12 +1175,17 @@ end
 -- one big hazard). They never fall from the sky (SKY_TYPES): only an enemy action makes them.
 Board.POISON_MAX = 8
 
+-- The cap for this board: the same share of the cells (8 of 30 on 6 x 5, 11 of 42 on 7 x 6).
+function Board.poisonMax(b)
+  return math.floor(Board.size(b) * Board.POISON_MAX / 30 + 0.5)
+end
+
 -- Turns up to n random orbs that are not Poison into Poison, keeping the board under Board.POISON_MAX. Draws from
 -- rng exactly like Board.convertRandom, and draws nothing when the board is already at the cap. Returns the
 -- changed cells (sorted). A converted bomb loses its fuse; a lock stays on its orb.
 function Board.placePoison(b, rng, n)
   local have = Board.counts(b).poison or 0
-  n = math.min(math.max(0, math.floor(tonumber(n) or 0)), Board.POISON_MAX - have)
+  n = math.min(math.max(0, math.floor(tonumber(n) or 0)), Board.poisonMax(b) - have)
   if n <= 0 then return {} end
   return Board.convertRandom(b, rng, n, "poison")
 end

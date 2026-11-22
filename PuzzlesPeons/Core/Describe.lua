@@ -225,6 +225,7 @@ local function leaderEffectText(e)
     return "Deal " .. fmtInt(e.amount) .. (e.attr and (" " .. orbName(e.attr)) or " fixed") .. " damage after " .. fmtInt(e.n) .. "+ combos"
   elseif k == "autoHeal" then return "Heal " .. fmtInt(e.amount) .. " HP after a turn with a match"
   elseif k == "moveTime" then return "+" .. seconds(e.seconds) .. " move time"
+  elseif k == "boardSize" then return "Battles on a " .. tostring(e.size) .. " board when leading"
   elseif k == "damageReduction" then return "Take " .. pct(e.pct) .. " less damage"
   elseif k == "healMult" then return "Heal " .. fmtMult(e.mult)
   end

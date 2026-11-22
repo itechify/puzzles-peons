@@ -61,13 +61,17 @@ function Battle._sync(animateEnemies)
     for k = 1, 5 do s.cards[k]:Hide() end
     s.hp:Hide()
     for idx = 1, 2 do s.supplyBtns[idx]:Hide() end
+    for _, v in pairs(s.views or {}) do v.frame:Hide() end
     s.view.frame:Hide()
+    if ns.UI and ns.UI.SetBoardCell then ns.UI.SetBoardCell(nil) end
     s.hint:Hide()
     return
   end
   s.emptyText:Hide()
   s.header:Show()
   s.hp:Show()
+  -- The run's own board size (a leader may grant 7 x 6): the screen drives the view of that size.
+  if run.board and BU.useBoard then BU.useBoard(run.board.cols, run.board.rows) end
   s.view.frame:Show()
   s.vm = vmFromRun(run)
   s.comboLive = nil
