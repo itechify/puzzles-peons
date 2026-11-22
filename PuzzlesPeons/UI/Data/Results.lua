@@ -238,7 +238,8 @@ function D.result()
     out.ranked = {
       rank = rk.rank, score = tonumber(rk.score) or 0,
       parts = { speed = tonumber(parts.speed) or 0, combos = tonumber(parts.combos) or 0,
-        damage = tonumber(parts.damage) or 0, hp = tonumber(parts.hp) or 0 },
+        damage = tonumber(parts.damage) or 0, hp = tonumber(parts.hp) or 0,
+        continued = parts.continued == true or nil },   -- #52: a continued run scores 0 for HP left
       best = rk.best == true, bestScore = tonumber(rk.bestScore) or 0,
       gold = tonumber(rk.gold) or 0, firstRank = rk.firstRank == true,
     }
@@ -295,7 +296,22 @@ function D.result()
   for _, key in ipairs(type(r.items) == "table" and r.items or {}) do
     local def = ns.Items and ns.Items[key]
     out.items[#out.items + 1] = { key = key, name = D.itemName(key), icon = D.itemIcon(key), use = D.itemUse(key),
+      material = def and def.kind == "material" or false,
       latent = def and def.kind == "latent" or nil }
+  end
+  -- Candles this run paid (#52; rewards.currency from the commit): { total, grants = { { source, amount, text,
+  -- short } } } with the ledger's wording (text) and a few words for the results line (short). nil when it paid none.
+  local cur = type(r.currency) == "table" and r.currency or nil
+  if cur and outcome == "victory" and (tonumber(cur.total) or 0) > 0 then
+    local grants = {}
+    for _, g in ipairs(type(cur.grants) == "table" and cur.grants or {}) do
+      if type(g) == "table" and (tonumber(g.amount) or 0) > 0 then
+        grants[#grants + 1] = { source = g.source, amount = math.floor(tonumber(g.amount)),
+          text = (ns.Describe and ns.Describe.currencySource) and ns.Describe.currencySource(g) or tostring(g.source),
+          short = D.candleSourceShort(g) }
+      end
+    end
+    if #grants > 0 then out.candles = { total = math.floor(tonumber(cur.total)), grants = grants } end
   end
   for _, key in ipairs(type(r.lostDrops) == "table" and r.lostDrops or {}) do
     out.lost[#out.lost + 1] = { key = key, name = D.name(key) }

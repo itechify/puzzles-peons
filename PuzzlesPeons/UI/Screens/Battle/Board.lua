@@ -30,10 +30,28 @@ local function clock()
   return data and data.clock and data.clock() or nil
 end
 
-local function buildBoard(s)
-  local view = ns.BoardView.new(s.inner, { cols = 6, rows = 5, cell = 64 })
-  view.frame:SetPoint("TOPLEFT", s.inner, "TOPLEFT", BOARD_X, -BOARD_Y)
-  s.view = view
+-- The board area of the battle window is 384 x 320 at (BOARD_X, BOARD_Y): a 6 x 5 board takes it whole with 64 px cells, a 7 x 6
+-- board (a run whose leader grants it, #48) fits it with 53 px cells (371 x 318), centred across and flush with the bottom edge.
+-- One BoardView per size is built the first time that size is needed and kept; BU.useBoard swaps which one the screen drives.
+local AREA_W, AREA_H = 384, 320
+
+local function cellFor(cols, rows)
+  return math.floor(math.min(AREA_W / cols, AREA_H / rows))
+end
+
+local function originFor(cols, rows)
+  local cell = cellFor(cols, rows)
+  return BOARD_X + math.floor((AREA_W - cols * cell) / 2), BOARD_Y + (AREA_H - rows * cell)
+end
+
+local function buildView(s, cols, rows)
+  local cell = cellFor(cols, rows)
+  local view = ns.BoardView.new(s.inner, { cols = cols, rows = rows, cell = cell })
+  local ox, oy = originFor(cols, rows)
+  view.frame:SetPoint("TOPLEFT", s.inner, "TOPLEFT", ox, -oy)
+  view.originX, view.originY = ox, oy
+  s.views = s.views or {}
+  s.views[cols .. "x" .. rows] = view
   -- The move timer is a thin bar between the team HP bar and the board: HP stays readable while
   -- you decide between healing and attacking.
   local timer = view:GetTimerFrame()
@@ -62,6 +80,31 @@ local function buildBoard(s)
   view.onMoveFinished = function(path) Battle._onMoveFinished(path) end
   view.onDragCancelled = function() Battle._onDragEnd(true) end
   view.onHideDuringDrag = function() Battle._handleDragInterrupt() end
+  return view
+end
+
+local function buildBoard(s)
+  s.view = buildView(s, 6, 5)
+end
+
+-- Makes the view for a cols x rows board the one the screen drives (built on first use). The old one is hidden; both keep their
+-- own state, so going back and forth never rebuilds anything. Called by the sync before it shows or fills the board.
+function BU.useBoard(cols, rows)
+  local s = S
+  if not s then return end
+  cols, rows = tonumber(cols) or 6, tonumber(rows) or 5
+  if s.view and s.view.cols == cols and s.view.rows == rows then return end
+  local nextView = s.views and s.views[cols .. "x" .. rows] or buildView(s, cols, rows)
+  if s.view and s.view ~= nextView then s.view.frame:Hide() end
+  s.view = nextView
+  -- The window's smallest scale follows the board's cell: a 53 px cell needs a larger window than a 64 px one at the same UI scale.
+  if ns.UI and ns.UI.SetBoardCell then ns.UI.SetBoardCell(nextView.cs) end
+end
+
+-- Where the current board's top-left corner is, in the battle's own coordinates (for effects that fly from a cell).
+function BU.boardXY()
+  local v = S and S.view
+  return v and v.originX or BOARD_X, v and v.originY or BOARD_Y
 end
 
 ------------------------------------------------------------------------ input
@@ -206,8 +249,9 @@ function Battle._onCardClick(slotIdx)
   local ok, events = ns.Game.useActive(ns.db, slotIdx, clock())
   if not ok then
     Battle._sync(false)
-    -- A skill that only hits is refused while nothing can be hit (it stays READY): say so over the card.
-    if events == "noTarget" or events == "nothingToCharge" then BU.refusal(slotIdx, events) end
+    -- A skill that only hits is refused while nothing can be hit (it stays READY): say so over the card. So is a
+    -- haste with nothing to charge, and a row or column skill whose whole line is under water or rubble (#52).
+    if events == "noTarget" or events == "nothingToCharge" or events == "lineCovered" then BU.refusal(slotIdx, events) end
     return
   end
   Battle._present(events)
@@ -215,3 +259,4 @@ end
 
 
 BU.buildBoard = buildBoard
+BU.cellFor = cellFor

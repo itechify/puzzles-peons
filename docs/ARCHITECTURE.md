@@ -507,6 +507,12 @@ medals (medal gold goes to `profile.gold` but is not in `rewards.gold`); `reward
   (`_startRefuse`: shake, "Start from the glow", `view.onStartRefused(cell)`). The enemyAction event carries `cell` (and `startCleared = true` when a later lock or tape took the cell). Hint key `forceStart`.
 - `view.tape[i] = turns` (a cell effect, so it never moves with an orb): `UI/BoardHazards.lua` draws a strip overlay per cell on its own layer (over the orbs, under the held orb) with the count; `view.lockWall` and `view:IsWall(i)` cover locks and tape for the
   tracker, the pickup refusal (`onLockedTouch(cell, "lock"|"tape")`) and `_wallClamp`. `:PlayTape(cells, turns)`, `:TickTape(left, gone)`. Hint key `tape`.
+- **Board size in the battle (#47):** `Screens/Battle/Board.lua` builds one `BoardView` per size the first time that size is needed (`buildView(s, cols, rows)`: cell = `floor(min(384 / cols, 320 / rows))`,
+  origin = centred across the 384 px area and flush with its bottom; `view.originX/originY` hold it) and keeps them in `s.views["6x5"]`, `s.views["7x6"]`. `BU.useBoard(cols, rows)` makes the run's size the current `s.view` (hides the other, tells
+  the window with `UI.SetBoardCell(view.cs)`); `Sync` calls it before it shows or fills the board and resets the cell when no run is on screen. `BU.boardXY()` is the current board's corner (the bomb blasts start there). `UI.SetBoardCell(px)`
+  makes `UI.MinScale()` use that cell (default 64) and lifts the window at once if it is below the new floor. The QA board finders (`tools/qa/lib.mjs`, `guards.mjs`, `oldsaves.mjs`, `playthrough.mjs`) accept both frame sizes and read the column count from the frame's shape.
+- Leader-granted board size (#48): `Skills.boardSizeOf(team)` reads the slot-1 leader's `{ kind = "boardSize", size = "7x6" }` effect (`nil` for any size `Run.isBoardSize` refuses); `Run.new` fills a board of that size (the tutorial stays 6 x 5).
+  `Describe` says "Battles on a 7x6 board when leading". Caps scale with the board: `Board.lockMax(b)`, `Board.poisonMax(b)`.
 - `ns.BoardView.new(parent, opts)`: `:SetBoard`, `:SetInputEnabled`, `:SetMoveTime`; callbacks `onMoveFinished(path)`, `onPickup()`, `onSwap(n)`; `:PlaySteps(steps, opts, onCombo, onDone)`, `:PlayChanged(cells, toType, onDone)`,
   `:CancelDrag()` (restores the board if no swap happened; returns the path or nil), `:IsDragging()`, `:FinishAnimations()`. OnUpdate runs only while dragging or animating.
 - Screens: `ns.Screens[name] = { create(parent) -> frame, show(frame, ...), hide(frame) }`; `ns.UI.Show(name, ...)` switches. Screen names: `home` (also `dungeons`), `starter`, `team`, `recruit`, `book`, `battle`, `results`, `settings`.
@@ -525,6 +531,7 @@ medals (medal gold goes to `profile.gold` but is not in `rewards.gold`); `reward
   `D.teamAwakeningsTip`. Text comes from `Describe.awakening`, `Describe.awakeningTotal`, `Describe.awakeningList` and `Describe.teamAwakenings`. The Team detail panel shows them
   at the right of the attribute line (`d.awaken`), the Team header right of the totals (`f.awaken`, laid out by `f:LayoutTotals` between the title and the gold, closing the
   totals' spacing first), Home right of the team cards (`team.awaken`, two columns, three rows).
+  Battle layout top to bottom: scene about 250 px, team strip about 74 px, team HP bar about 18 px, board 6 x 5 cells of 64 px = 384 x 320 (a 7 x 6 board, #47: 7 x 6 cells of 53 px = 371 x 318 at x 14, y 342, flush with the bottom). The window swallows the mouse wheel so it never zooms the camera; lists have their own handler.
 - Saved teams: `W.TeamTabs(parent, opts)` (`UI/TeamTabs.lua`) draws the tabs and reports clicks (`onPick(team)`); `ns.UI.Data` (`Data/Teams.lua`) has `teams`, `teamCount`, `teamName`,
   `switchTeam`, `newTeam` (copy the active team into a free place and switch), `clearTeam`, `teamTooltip`, `restricted` and `restrictedLines`.
   Team shows all five places in a row between the header and the slots (number plus leader icon, "+" for a free place: a click saves a copy of the current team there), and a Clear button once
@@ -782,6 +789,107 @@ no shop UI dependency. `UI/Data/Upgrades.lua` owns the view model; `TeamUpgrades
 calls Game. Team adds one button under a slightly shorter portrait, leaving skill/action layout
 intact for awakenings. Team, Book, battle and Results cards show the summed plus badge. Battle
 damage previews temporarily hide it and a refresh restores it. No WoW API was added.
+
+
+### Assists and badges (#9, #37)
+
+`Core/TeamConfig.lua` owns optional `profile.teamConfig[team] = {assists = {[slot] = uid}, badge = key}`.
+Absent config is the old team. Assignment validates ownership, a filled host slot, distinct donors,
+and exclusion from that team's member slots. Game.setTeamSlot refuses an assigned donor, releases
+an emptied slot's assist, and keeps assignments on their original slots through swaps. copyTeam
+deep-copies config; clearTeam removes it. `TeamConfig.repair` runs after teams and progress repair:
+it drops malformed fields and stale uids, resolves duplicate donors in ascending slot order, and
+keeps future badge/creature keys inactive plus unknown config fields. No version bump or migration.
+
+`Core/TeamConfigGame.lua` exports `Game.setAssist(db, team, slot, uid|nil)` and
+`Game.setTeamBadge(db, team, key|nil)`. They reject a run, validate before committing, and return
+`assistSet` / `badgeSet` events. `Content/TeamBadges.lua` defines the four choices and normal-clear
+unlock gates. No RNG, currency, item or new asset is involved.
+
+Run.teamMembers calls TeamConfig.applyMembers after building the real bodies. It replaces active,
+effective skill level, cdMax and starting cd; optional `member.assist = {uid,key,skill}` identifies
+the source. Host stats, leader and awakening data stay untouched. Restricted rules see this actual
+member list, so noHealers reads the equipped active without adding the donor as another member.
+Borrowed helpers bypass assists. Team Config uses the full optional Awaken.skillBoost/teamCounts
+result when present, so a native cooldown already clamped at 1 cannot lose inherited starting charge.
+The badge adds its own starting charge afterward, also with a minimum of 1.
+
+Run.new snapshots optional `run.badge`. Run.teamTotals(members, badge) applies HP/RCV after leader
+totals; Combat's leader recalculation and Game.continueRun pass the same badge. Combat.moveTime
+reads its move-time bonus. Run repair validates optional markers without rebuilding stats or cooldowns.
+Describe.active uses an explicit member's cdMax so inherited tooltips show the +2 penalty.
+No change is needed inside Run.member's stat construction, leaving the awakening stat layer separate.
+
+`UI/Data/TeamConfig.lua` decodes config, choices, sources and errors. `Screens/TeamTactics.lua`
+owns the socket row and pooled assist/badge picker, with small hooks into Team. The existing flavor
+space names an equipped source; skills show the donor's skill level. TeamTabs appends the badge's
+letter and its tooltip includes the full bonus. Collection cards mark current-team donors A;
+battle tooltips name the inherited source. The shared helper wire stays unchanged. No new WoW API.
+
+## Integration rule contracts (#52, core)
+
+`Combat.attributeChange(run, slots, attr, turns, source)` stores optional `source` as `active`
+or `enemy`; omitted callers are enemy actions. Skills supplies `active` and includes it in the
+effect log. Run repair validates the optional marker. Continue clears enemy and unmarked legacy
+changes, preserving active changes and their remaining duration. Restricted attribute rules and
+offender lists read `attributeChange.original` while a change exists. Save version remains 8.
+
+`Ranked.parts` accepts optional `stats.continues`; a positive value produces zero HP points and
+`parts.continued = true`. Game passes the run's count at finish. `Describe.rankedParts` supplies
+the shared parts wording including the continued reason. Clean runs keep their old parts shape.
+The Results data/view binding is owned by the presentation pass.
+
+`Skills.canUse` returns `lineCovered` for a fully covered row/column active; `UI.Data.reason`
+provides its text. `Combat.tickBoard` accepts optional `{floodOnly=true}` on a clearing move,
+so flood events still commit while fuse/modifier clocks stay frozen. No extra RNG is consumed.
+`Board.isEnhanceable` is shared by mutation, queries and saved-board repair; hazard conversions
+drop `plus` without dropping locks.
+
+`Progression.PLUS_MAX` is 30. `Progression.plusMaterial(profile)` selects the largest known
+material stack with `MaterialOrder` tie-breaking, or nil. `plusCost(entry,stat,profile)` returns
+that optional item, `count=1`, `anyMaterial=true` and the unchanged gold price. Consumers showing
+the chosen item must pass the profile; the Upgrades commit does so and refuses empty inventory
+with `missingAnyMaterial`. This selection draws no RNG. Limit-break costs are unchanged.
+
+`Draws.draw` exchanges a full-skill duplicate's ordinary gold for one matching material inside
+the synchronous commit, through `Game.grantMaterial`. The recruit event carries `material` and
+`materialCount` instead of `gold`, and `Describe.recruit` formats the reveal. Profile.recruit's
+ordinary duplicate behavior and the draw pool, pity and RNG stream are unchanged.
+
+`Game.continueInfo` adds derived boolean `underleveled`; `UI.Data.continueWarning(info)` provides
+the optional warning string, reading current info when omitted. No new persisted field is needed.
+The continue view, covered-line refusal display, ranked-parts binding and updated upgrade/draw
+previews are presentation-pass hooks; this core patch does not edit those screen files.
+
+## Integration review, presentation contracts (#52)
+
+- **Book state `branch`.** `Book.state` returns "owned" | "branch" | "seen" | "unknown". `Book.branchTaken(profile, key)`
+  returns the entry and the key of the form the line became when `key` is the other form of a branch pair
+  (`evolutionChoices`), no entry holds `key` and no copy of the base is left to evolve. Entries carry `branchOf`,
+  `Book.detail` adds `branchOf` / `branchOfName` and fills the page like an owned one without `entry`. Counts tally a
+  branch as owned. `Book.owned` is unchanged.
+- **Economy source `rankedBest`** (amount 1, life "week", clock). `finishRun` pays it in its Candle block when
+  `rewards.ranked.best` is true, key `rankedBest:<dungeon>`, detail the dungeon key. It appears in `rewards.currency`
+  like any grant. No new saved field.
+- **Result view (`UI.Data.result`).** `candles = { total, grants = { { source, amount, text, short } } }` from
+  `rewards.currency` on a victory (nil when nothing was paid). Items carry `material = true|false`. Ranked `parts` keep
+  the core's `continued` flag, and the parts line is `Describe.rankedParts`.
+- **Results layout.** The Candles line is its own section (`candlesBox`, `RU.CANDLES_H`) after the totals in `stack()`,
+  so the density steps count it. Medal chips are placed by measured width.
+- **Hint hold.** `Hints.lua` refuses the band over the models to a one-time hint while any `S.calloutLanes[i]` holds a
+  text, and sets `S.hintWaiting`. `Effects.lua` calls `BU.onFloatDone()` from a floating text's own tween when its lane
+  empties; that offers the hint again when the battle is idle (not busy, not dragging, not downed, no tutorial). No
+  timer and no OnUpdate is added, so an idle battle still runs none.
+- **Chips.** A chip entry may be `neutral = true` (gold edge). `BU.teamActionText(ev, vm, maxBefore)` gives the HP-row
+  words for skillDelay, leaderSwap and attributeChange events. The view model's `attributeChange` keeps the core's
+  `source`.
+- **Materials for the shell.** `UI.Data.materialCounts()`, `materialsLine()` (a tooltip line, nil while the player has
+  never held one) and `materialsIcons(bright)`.
+- **Ranked card.** `UI.Data.rankNext(key)` is the rank above the best one earned (the top rank before a scored win,
+  nil at the top), read from `ranked.ranks`; `rankCandleLine()` reads the amount from `Economy.SOURCES.rankedBest`.
+- **Content.** `Content/Evolutions.lua` holds `skillNames[formKey] = { active?, leader }`; keys never change.
+  `tests/content_test.lua` requires unique creature names, unique active and leader skill names, and that no form skill
+  is named after its creature or keeps its base's name.
 
 ## Shapes, resists, killers, Awoken Bind and latents (#6, #7, #17, #34)
 

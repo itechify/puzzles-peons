@@ -136,7 +136,7 @@ function Describe.active(key, opts)
   local ctx = { atk = opts.member and opts.member.atk, rcv = opts.rcv }
   local parts = {}
   for _, e in ipairs(a.effects) do parts[#parts + 1] = effectText(e, ctx) end
-  local cd = ns.Progression.cdMax(key, opts.skill or 0)
+  local cd = (opts.member and opts.member.cdMax) or ns.Progression.cdMax(key, opts.skill or 0)
   return a.name .. ": " .. table.concat(parts, ". ") .. ". Cooldown " .. fmtInt(cd) .. "."
 end
 
@@ -225,6 +225,7 @@ local function leaderEffectText(e)
     return "Deal " .. fmtInt(e.amount) .. (e.attr and (" " .. orbName(e.attr)) or " fixed") .. " damage after " .. fmtInt(e.n) .. "+ combos"
   elseif k == "autoHeal" then return "Heal " .. fmtInt(e.amount) .. " HP after a turn with a match"
   elseif k == "moveTime" then return "+" .. seconds(e.seconds) .. " move time"
+  elseif k == "boardSize" then return "Battles on a " .. tostring(e.size) .. " board when leading"
   elseif k == "damageReduction" then return "Take " .. pct(e.pct) .. " less damage"
   elseif k == "healMult" then return "Heal " .. fmtMult(e.mult)
   end
@@ -313,7 +314,7 @@ function Describe.intent(intent, run)
   elseif a == "shield" then body = "takes " .. pct(intent.reduce) .. " less damage, " .. turns(intent.turns)
   elseif a == "absorb" then body = "absorbs " .. orbName(intent.attr) .. ", " .. turns(intent.turns)
   elseif a == "damageVoid" then body = "voids hits >= " .. fmtInt(intent.threshold) .. ", " .. turns(intent.turns)
-  elseif a == "damageAbsorb" then body = "absorbs hits >= " .. fmtInt(intent.threshold) .. ", " .. turns(intent.turns)
+  elseif a == "damageAbsorb" then body = "heals from hits of " .. Util.fmtThousands(intent.threshold) .. "+, " .. turns(intent.turns)
   elseif a == "resolve" then body = "survives lethal hits above " .. fmtInt(intent.threshold * 100) .. "% HP, " .. turns(intent.turns)
   elseif a == "comboShield" then body = "immune below " .. fmtInt(intent.combos) .. " combos, " .. turns(intent.turns)
   elseif a == "haste" then body = "-" .. seconds(intent.seconds) .. " move time, " .. turns(intent.turns)
@@ -387,7 +388,7 @@ function Describe.intentShort(intent, run, bodyOnly)
   elseif a == "shield" then body = "-" .. pct(intent.reduce) .. " damage, " .. turns(intent.turns)
   elseif a == "absorb" then body = "absorbs " .. orbName(intent.attr)
   elseif a == "damageVoid" then body = "void >= " .. fmtInt(intent.threshold)
-  elseif a == "damageAbsorb" then body = "absorb >= " .. fmtInt(intent.threshold)
+  elseif a == "damageAbsorb" then body = "heals at " .. Util.fmtThousands(intent.threshold) .. "+"
   elseif a == "resolve" then body = "Resolve above " .. fmtInt(intent.threshold * 100) .. "%"
   elseif a == "comboShield" then body = "needs " .. fmtInt(intent.combos) .. " combos"
   elseif a == "haste" then body = "-" .. seconds(intent.seconds) .. " move time"
@@ -463,7 +464,7 @@ function Describe.enemyStatus(e)
   local st = e and e.status or {}
   if st.shield then out[#out + 1] = "Guarded: takes " .. pct(st.shield.reduce) .. " less damage (" .. turns(st.shield.turns) .. ")" end
   if st.damageVoid then out[#out + 1] = "Void >= " .. fmtInt(st.damageVoid.threshold) .. " (" .. turns(st.damageVoid.turns) .. ")" end
-  if st.damageAbsorb then out[#out + 1] = "Absorb >= " .. fmtInt(st.damageAbsorb.threshold) .. " (" .. turns(st.damageAbsorb.turns) .. ")" end
+  if st.damageAbsorb then out[#out + 1] = "Heals from hits of " .. Util.fmtThousands(st.damageAbsorb.threshold) .. "+ (" .. turns(st.damageAbsorb.turns) .. ")" end
   if st.resolve then out[#out + 1] = "Resolve > " .. fmtInt(st.resolve.threshold * 100) .. "% (" .. turns(st.resolve.turns) .. ")" end
   if st.absorb then out[#out + 1] = "Absorbs " .. orbName(st.absorb.attr) .. " (" .. turns(st.absorb.turns) .. ")" end
   if st.comboShield then out[#out + 1] = "Immune below " .. fmtInt(st.comboShield.combos) .. " combos (" .. turns(st.comboShield.turns) .. ")" end
@@ -505,6 +506,10 @@ end
 function Describe.recruit(r)
   if not r then return "" end
   if not r.duplicate then return "New recruit" end
+  if r.material then
+    local item = ns.Items and ns.Items[r.material]
+    return "Max skill: +" .. fmtInt(r.materialCount or 1) .. " " .. (item and item.name or r.material)
+  end
   if r.gold then return "Max skill: +" .. fmtInt(r.gold) .. " gold" end
   if r.cdFrom and r.cdTo then
     return "Skill Lv " .. fmtInt(r.skill or 0) .. ": cd " .. fmtInt(r.cdFrom) .. "->" .. fmtInt(r.cdTo)
@@ -890,6 +895,7 @@ function Describe.currencySource(entry)
   if source == "firstClear" then return "First clear: " .. dungeonName(detail) end
   if source == "heroic" then return "Heroic win: " .. dungeonName(detail) end
   if source == "daily" then return "First win of the day" end
+  if source == "rankedBest" then return "New best score: " .. dungeonName(detail) end
   if source == "medal" then
     local key, id = tostring(detail or ""):match("^(.-):(.+)$")
     local name = ns.MedalNames and ns.MedalNames[id] or id
@@ -1000,6 +1006,14 @@ function Describe.drawPity(info)
   local n = math.floor(tonumber(info and info.guaranteedIn) or 0)
   if n <= 1 then return "Your next draw is a certain 3-star." end
   return "A 3-star is certain within " .. fmtInt(n) .. " draws."
+end
+
+-- Shared ranked-parts wording, including the reason a continued run has no HP points.
+function Describe.rankedParts(parts)
+  parts = parts or {}
+  return "Speed " .. fmtInt(parts.speed or 0) .. "    Combos " .. fmtInt(parts.combos or 0) ..
+    "    Damage " .. fmtInt(parts.damage or 0) .. "    HP left " .. fmtInt(parts.hp or 0) ..
+    (parts.continued and " (continued)" or "")
 end
 
 ------------------------------------------------------------------------ continue after a defeat (Game.continueRun)

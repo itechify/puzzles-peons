@@ -9,7 +9,7 @@ ns.ShopRows = ns.ShopRows or {}
 
 -- Sections, in the order the shop lists them. A row without a known section goes under the last one.
 ns.ShopSections = {
-  { key = "materials", name = "Evolution materials" },
+  { key = "materials", name = "Materials" },
   { key = "supplies", name = "Supplies" },
   { key = "upgrades", name = "Upgrades" },
 }

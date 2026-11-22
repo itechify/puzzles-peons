@@ -96,4 +96,8 @@ Not done from the audit: a filter for the contract picker, Heroic results' "x1.5
 ## Where things are
 - `docs/DESIGN.md` the game as built; `docs/ARCHITECTURE.md` module contracts, data shapes, event log, save versions; `docs/EMULATOR.md` the browser harness;
   `docs/research/assets.md` where asset ids come from; `docs/research/critiques/` playtest and critique reports (index in its README).
+- Decision (2026-11-21): the evolved Worgen roster at 89% in normal Shadowfang is accepted. Every lever measured in the
+  balance pass (enemy ATK, Packleader or Tormented Spirit trims) left it near 87-88 while costing another row 13 to 20 points
+  (Kobold* Shadowfang, or the same roster in Blackfathom, which awakenings lifted from 43 to 65-70). Revisit if players find
+  Shadowfang trivial with that roster.
 - Decision (2026-11-20): Worgen at about 41% in normal Blackfathom is accepted as roster-bound. A Nature-led team without Fire in a Frost dungeon should struggle, and easing the dungeon would push the other squads near 87%.

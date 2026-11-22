@@ -124,7 +124,7 @@ function D.ranked(key)
   return { best = tonumber(rec.best), bestRank = type(rec.bestRank) == "string" and rec.bestRank or nil }
 end
 
--- "S at 1,700 points, A at 1,400 points, B at 1,000 points, C for any other win" for a ranked dungeon (Revision 9),
+-- "S at 1,975 points, A at 1,820 points, B at 1,650 points, C for any other win" for a ranked dungeon (Revision 9),
 -- from its content; "" when the dungeon is not ranked.
 function D.rankThresholds(key)
   local def = D.dungeon(key)
@@ -136,6 +136,29 @@ function D.rankThresholds(key)
     else parts[#parts + 1] = r.id .. " for any other win" end
   end
   return table.concat(parts, ", ")
+end
+
+-- The rank to aim for in a ranked dungeon (#52): the one above the best rank earned, or the top rank before any
+-- scored win. { id, min } from content, or nil (not ranked, or the top rank is already earned).
+function D.rankNext(key)
+  local def = D.dungeon(key)
+  local list = def and type(def.ranked) == "table" and def.ranked.ranks or nil
+  if type(list) ~= "table" or #list == 0 then return nil end
+  local best = D.ranked(key)
+  local at = nil
+  for i, r in ipairs(list) do
+    if best and best.bestRank == r.id then at = i end
+  end
+  if at == nil then return { id = list[1].id, min = list[1].min or 0 } end
+  if at <= 1 then return nil end
+  return { id = list[at - 1].id, min = list[at - 1].min or 0 }
+end
+
+-- "A new best score pays 1 Candle, once a week." for a ranked dungeon, or nil without the currency.
+function D.rankCandleLine()
+  local spec = ns.Economy and ns.Economy.SOURCES and ns.Economy.SOURCES.rankedBest
+  if not (spec and ns.Describe and ns.Describe.candles) then return nil end
+  return "A new best score pays " .. ns.Describe.candles(spec.amount) .. ", once a week."
 end
 
 -- The recruits a dungeon can give, best chance first (pity and the boss's first-clear guarantee included):

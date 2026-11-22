@@ -223,10 +223,12 @@ local function addHelperMethods(f)
     local own = D.sharedHelper()
     if own then
       panel.own.card:SetCreature({ key = own.key, level = own.level })
-      panel.own.name:SetText(own.name .. "  " .. Theme.Paint("dim", "Lv " .. fmtInt(own.level) ..
-        (own.default and ", your leader" or "")))
+      -- "your leader" is on the caption: beside a long name it was cut off ("..., your le...").
+      panel.own.label:SetText(own.default and "You share your leader" or "You share")
+      panel.own.name:SetText(own.name .. "  " .. Theme.Paint("dim", "Lv " .. fmtInt(own.level)))
     else
       panel.own.card:SetCreature(nil)
+      panel.own.label:SetText("You share")
       panel.own.name:SetText(Theme.Paint("dim", "Nothing to share yet."))
     end
     panel.own.next:SetOn(own ~= nil and not D.run(), D.reason(own and "inRun" or "noTeam"))

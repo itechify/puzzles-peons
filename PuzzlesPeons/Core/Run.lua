@@ -88,8 +88,14 @@ end
 -- record), the team's own slot 5 stays home and the borrowed creature is the helper instead; a team with
 -- no member in slots 1 to 4 gets no helper (an empty list, so the run is refused as usual).
 function Run.teamMembers(profile, teamIdx, borrowed)
+  -- Skill Boost awakenings (#5) charge every member first; then the team's assists and badge (#9, #37):
+  -- an assisted member restarts from its inherited skill with the same awakening charge, so nobody is boosted twice.
+  local function finish(members)
+    Run.applySkillBoost(members)
+    return ns.TeamConfig.applyMembers(profile, teamIdx, members)
+  end
   if not borrowed then
-    return Run.members(profile, ns.Profile.teamUids(profile, teamIdx), ns.Profile.helperUid(profile, teamIdx))
+    return finish(Run.members(profile, ns.Profile.teamUids(profile, teamIdx), ns.Profile.helperUid(profile, teamIdx)))
   end
   local team = profile.teams[teamIdx or profile.activeTeam] or {}
   local uids = {}
@@ -100,11 +106,11 @@ function Run.teamMembers(profile, teamIdx, borrowed)
   end
   local out = Run.members(profile, uids, nil)
   if #out > 0 then out[#out + 1] = Run.borrowedMember(borrowed) end
-  return out
+  return finish(out)
 end
 
 -- Team totals under the leader and helper static multipliers: maxHp, rcv (both integers).
-function Run.teamTotals(members)
+function Run.teamTotals(members, badge)
   local defs = ns.Skills.teamLeaderDefs(members)
   local hp, rcv = 0, 0
   for _, m in ipairs(members) do
@@ -118,7 +124,7 @@ function Run.teamTotals(members)
     hp = hp + floor(m.hp * hm)
     rcv = rcv + m.rcv * rm
   end
-  return hp, floor(rcv + 0.5)
+  return ns.TeamConfig.totals(hp, floor(rcv + 0.5), badge)
 end
 
 -- One enemy instance. scale multiplies HP and ATK (atkScale, when given, replaces it for ATK).
@@ -292,14 +298,14 @@ function Run.new(profile, dungeonKey, seed, opts)
   opts = opts or {}
   local dungeon = ns.Dungeons[dungeonKey]
   local team = Run.teamMembers(profile, nil, opts.borrowed)
-  Run.applySkillBoost(team)
-  local maxHp, rcv = Run.teamTotals(team)
+  local badge = ns.TeamConfig.badge(profile)
+  local maxHp, rcv = Run.teamTotals(team, badge)
   local run = {
     id = opts.id, dungeon = dungeonKey, floor = 1, floors = #dungeon.floors, turn = 0,
     rng = ns.RNG.new(seed).state, seed = seed,
     tutorial = opts.tutorial and { step = 1 } or nil,
     hp = maxHp, maxHp = maxHp, rcv = rcv,
-    team = team, target = nil, enemies = {},
+    team = team, target = nil, enemies = {}, badge = badge,
     status = { buffs = {} },
     earned = { xp = 0, gold = 0, drops = {}, items = {}, floors = 0 },
     pity = ns.Profile.pityCopy(profile), misses = {},
@@ -314,7 +320,9 @@ function Run.new(profile, dungeonKey, seed, opts)
     run.board = ns.Board.fromRows(dungeon.tutorial.board)
     run.tutorial.path = Util.copy(dungeon.tutorial.path)
   else
-    run.board = ns.Board.fill(ns.Board.new(Run.COLS, Run.ROWS), rng)
+    -- The board's size: 6 x 5, or the 7 x 6 a leader grants (Skills.boardSizeOf, #48). The tutorial board above is always 6 x 5.
+    local cols, rows = ns.Skills.boardSizeOf(team)
+    run.board = ns.Board.fill(ns.Board.new(cols or Run.COLS, rows or Run.ROWS), rng)
   end
   run.rng = rng.state
   return run
@@ -382,6 +390,7 @@ local function repairBoardMaps(b)
       else
         for k, v in pairs(m) do
           if type(k) ~= "string" or type(v) ~= "number" or v < 1 then m[k] = nil end
+          if k == "plus" and not ns.Board.isEnhanceable(b.cells[i]) then m[k] = nil end
         end
         if next(m) == nil then b.mods[i] = nil end
       end
@@ -420,7 +429,7 @@ function Run.validate(run)
   -- A forced start (#25) must still be an orb a move can start from (a free orb with a free neighbour); anything else is dropped.
   if run.startCell ~= nil then
     local c = run.startCell
-    if type(c) ~= "number" or c ~= math.floor(c) or c < 1 or c > Run.COLS * Run.ROWS or not ns.Board.canStartFrom(b, c) then
+    if type(c) ~= "number" or c ~= math.floor(c) or c < 1 or c > b.cols * b.rows or not ns.Board.canStartFrom(b, c) then
       run.startCell = nil
     end
   end
@@ -505,6 +514,7 @@ function Run.validate(run)
   if type(run.pity) ~= "table" then run.pity = {} end
   if type(run.misses) ~= "table" then run.misses = {} end
   run.supplies = Run.repairSupplies(run.supplies)
+  ns.TeamConfig.repairRun(run)
   return true
 end
 
@@ -555,7 +565,10 @@ function Run.repairTeamEffects(run)
     if s ~= nil then
       if not turns(s) or not ns.Combat.ATTRS[s.original] or not ns.Combat.ATTRS[m.attr] then
         m.attr, m.attributeChange = ns.Creatures[m.key].attr, nil
-      else s.turns = floor(s.turns) end
+      else
+        s.turns = floor(s.turns)
+        if s.source ~= "active" and s.source ~= "enemy" then s.source = nil end
+      end
     end
     -- Delayed cooldowns may legitimately exceed cdMax.
     if m.cd ~= m.cd or m.cd == math.huge or m.cd < 0 then m.cd = 0 end

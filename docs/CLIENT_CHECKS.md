@@ -89,6 +89,11 @@ animations exist), sounds (only with `sound`), font metrics, and memory. Items b
 ## Board hazard layers (#20 to #25)
 - [ ] Overlays stack as intended: water below clouds below tape below spinners below the start ring, with sparkles and the held orb on top. The board frame's children use distinct frame levels (8, 9, 10, 11, 13, effects 12), so the draw order should not depend on creation order; check a taped cell inside a cloud and a start ring inside a cloud.
 
+## 7x6 board (#47, #48)
+- [ ] A 7x6 run (lead with the Gnome Surveyor or Kobold Trailblazer, both contract targets) fits the window: the board is 371 x 318 with 53 px orbs, flush with the bottom edge, no part of it under the window border. At UI scale 1.0 the window can shrink to 70% and the cells stay clickable; at UI scale 0.64 the window cannot go under 100% and a cell is about 34 screen px.
+- [ ] Dragging across the whole width and down the whole height of the 7x6 board is as easy as on 6x5 (the hysteresis is 6 px at this size); every overlay (tape, clouds, covers, dimming, spinners, water, bombs, sparkles, padlocks, the start ring) sits on its cell and reads at 53 px, including the numbers.
+- [ ] Switching between a 7x6 run and a 6x5 run (Home, new run) shows the right board each time with no leftover frame, and the window floor goes back up and down with it.
+
 ## Dimmed orbs (#24)
 - [ ] A dimmed orb (darkened, the number at its foot) reads as "out of play" next to normal orbs and the number stays legible on every orb colour. The Tormented Spirit's "Numbing Chill: dims 4 orbs, 2 turns" fits its intent line.
 
@@ -197,7 +202,7 @@ No new WoW API: both features use frames, font strings, textures and `C_Timer` t
 
 - In Heroic Elwynn, confirm Hogger's Resolve chip and plate show above 50%, and a lethal hit from above
   half leaves 1 HP with Resolve!; a second hit kills. Confirm gravity and strikes follow the same rule.
-- In Heroic Westfall, confirm Watchman's Void >= 3000 and Foe Reaper's Absorb >= 3000 plates and intent
+- In Heroic Westfall, confirm Watchman's "Void >= 3000" and Foe Reaper's "Heals from hits of 3,000+" plates and intent
   text fit at minimum scale. Check VOID and green ABSORBED cues, including damage numbers disabled.
 - Confirm the plates disappear when their timers expire, and closing/reopening or reloading during
   presentation restores committed HP and statuses. Check defeat advice names the correct rule.
@@ -378,6 +383,68 @@ Emulator assumptions to confirm (added to the list above): the client echoes a p
   Repeat-floor essence drops must still use the existing material award, without changing normal
   recruit rolls. #45's shop should merge the five canonical material rows and grant via the shared
   material function. No new client APIs or assets; run the existing /pp check as a regression check.
+
+
+## Assists and badges (#9, #37)
+
+- At minimum and normal scale, open every assist socket and both pickers. Check Choose buttons stay
+  inside the panel, disabled rows name the member/duplicate/empty-slot conflict, and scrolling reaches
+  the last owned creature. Verify the two-row collection scrolls and A markers remain distinct from
+  leader/helper and plus labels. Check all five saved teams with badge letters and the Clear control.
+- Assign an off-team creature and verify "Using <skill> from <creature>" in Team and the battle
+  tooltip. The active uses the donor's skill level plus 2 cooldown, its stat effects use the host,
+  and HP/ATK/RCV, leader and awakenings still belong to the host. Use, skip and reload the inherited
+  skill. Verify full recharge, bind, haste and skill-delay behavior through the existing active path.
+- Remove/change the assist, swap hosts, empty a slot, copy and clear teams. A donor can be used on a
+  different saved team but cannot also join or assist a second slot on the same team. Borrow a guild
+  helper: slot 5 gets no assist, and the saved own-helper assignment returns when using your helper.
+  Restricted body/attribute/family rules ignore donors; No healers checks the equipped active.
+- Clear Elwynn, Westfall, Deadmines and Shadowfang normally. Check each badge unlock, switching and
+  removal. Compare preview and battle HP/RCV, +1 s move time, and the Skill Boost badge combined with
+  awakenings and an inherited skill. Starting cooldown stays at least 1; floors/continue/reload must
+  not grant starting charge again. Check HP/RCV badge totals after a leader swap and continue.
+- Reload every choice and refuse edits during a run. Run the existing /pp check as a regression check;
+  no new WoW APIs or asset ids were introduced. Emulator screenshots do not prove client rendering.
+
+## Integration rule corrections (#52, core)
+
+- Temporarily change a restricted attribute both into and out of the forbidden colour before
+  victory. Medal eligibility and the offender list must still use the original attribute.
+- Win Proving Grounds after continuing and healing to full. HP-left points must be zero;
+  after the presentation binding, the parts line must say `(continued)`.
+- Try a row/column active on a fully covered line, then one with a dry cell. The first leaves
+  cooldown and board unchanged; the second works. After the presentation binding, verify the
+  water/rubble refusal text. Clear a floor as flood/rubble expires: the cover must disappear
+  before the next floor, while a surviving bomb keeps its fuse.
+- Use an own-team colour active, continue, reload, then let its turns expire. It must survive
+  continue and restore the original colour on expiry. An enemy colour change must clear.
+- Convert enhanced orbs to Blight, Poison and bombs. No enhancement remains; locks remain.
+- Add a plus point with only a different-colour material. Check the largest stack loses one,
+  ties follow material order, and each stat stops at 30. Limit breaks still use their colour.
+- Draw a full-skill duplicate. Check the reveal and inventory grant one matching material,
+  with no duplicate gold. A normal dungeon duplicate still grants gold.
+- After the continue-warning view binding, compare teams averaging exactly three and just
+  under three levels below normal and Heroic recommendations. Check helper levels count and
+  assists do not. Verify the one-line warning fits at minimum scale.
+- Run `/pp check` as a regression check. These corrections add no WoW APIs or asset ids.
+
+## Integration review, presentation (#52)
+
+Nothing here uses a new WoW API. In the client, look at:
+
+- Heroic Westfall floor 4 on a save that has not seen Poison orbs: "Ambush!" and "Damage Void" play over the Watchman
+  first, and the Poison hint appears after they fade, not over them.
+- Heroic Deadmines: after Skill Drain the delayed cooldowns are red and the card tooltip says "Delayed"; after Scramble
+  the HP row says "Leader swapped" with the new max HP, and the HP bar has a "Swapped" chip.
+- Heroic Shadowfang floor 3: the "As Shadow 1" chip shows the Shadow orb art at chip size (a TGA drawn 13 px high).
+- The Weaken chip (sword), the Wither chip and the Veil chip are three different icons.
+- Heroic Foe Reaper: the plate "Heals from hits of 3,000+" fits its frame above "Absorbs Fire".
+- A flooded cell with a locked orb: the turn count is lower left and the padlock lower right, neither covering the other.
+- A first clear's Results: the Candles line fits on one line under gold and XP, and three medal chips all show gold.
+- The Upgrades panel: the row of five material icons (inline textures in a font string) lines up with its numbers.
+- The gold tooltip and the Candle tooltip wrap the materials line inside the tooltip.
+- The Book page of a form not taken: "Branch not taken. Yours became ..." fits its line for the longest name
+  (Surging Elemental).
 
 ## Shapes, resists, killers, Awoken Bind and latents (#6, #7, #17, #34)
 

@@ -434,7 +434,8 @@ local function finishRun(db, result, events, opts)
     -- per profile (Ranked.record). Heroic has no ranked version, so this is a normal run.
     if dungeon and dungeon.ranked and not heroic then
       local ranked = ns.Ranked.record(p, run.dungeon, dungeon,
-        { turns = run.turn, bestCombo = st.bestCombo, totalDamage = st.totalDamage, hp = run.hp, maxHp = run.maxHp })
+        { turns = run.turn, bestCombo = st.bestCombo, totalDamage = st.totalDamage, hp = run.hp, maxHp = run.maxHp,
+          continues = run.continues })
       if ranked then
         p.gold = p.gold + ranked.gold
         rewards.ranked = ranked
@@ -464,8 +465,9 @@ local function finishRun(db, result, events, opts)
   rewards.medalsMissed = (dungeon and type(p.medals) == "table") and medalsMissed(p, run, result) or {}
 
   -- Candles (the earned currency, Core/Economy.lua): a first clear, each new medal, each dungeon's Heroic
-  -- once a week and the first win of the day. Inside the claimed guard like every other reward, and each
-  -- with its own key. The last two need a clock (opts.now); without one they are skipped.
+  -- once a week, a new best score in a ranked dungeon once a week, and the first win of the day. Inside the
+  -- claimed guard like every other reward, and each with its own key. The last three need a clock (opts.now);
+  -- without one they are skipped.
   if victory and ns.Economy then
     local Economy, now = ns.Economy, opts.now
     local list, total = {}, 0
@@ -483,6 +485,8 @@ local function finishRun(db, result, events, opts)
       pay("medal", "medal:" .. run.dungeon .. ":" .. m.id, run.dungeon .. ":" .. m.id)
     end
     if heroic then pay("heroic", "heroic:" .. run.dungeon, run.dungeon) end
+    -- A new personal best in a score-ranked dungeon (#52): once a week per dungeon (the key lives until the reset).
+    if rewards.ranked and rewards.ranked.best then pay("rankedBest", "rankedBest:" .. run.dungeon, run.dungeon) end
     pay("daily", "daily")
     if total > 0 then rewards.currency = { total = total, balance = Economy.balance(db), grants = list } end
   end
@@ -808,10 +812,10 @@ function Game.submitMove(db, path, now, opts)
   Combat.applyHeal(run, summary, events)
   Combat.applyUnbind(run, summary, events)
   Combat.applyPoisonOrbs(run, summary, events)
-  -- 4. statuses, then the board's hazards (floods recede, fuses burn, bombs go off) while the floor
-  -- is still being fought. After poison, so poison's 1 HP floor never undoes an explosion.
+  -- 4. statuses, then board hazards. Floods tick on every move; other board clocks only tick while
+  -- the floor is being fought. After poison, so poison's 1 HP floor never undoes an explosion.
   Combat.tickStatuses(run, events)
-  if Combat.alive(run) > 0 then Combat.tickBoard(run, events) end
+  Combat.tickBoard(run, events, { floodOnly = Combat.alive(run) == 0 })
   -- 5. enemies (not when an explosion already felled the team)
   if Combat.alive(run) > 0 and run.hp > 0 then
     Combat.enemyPhase(run, rng, events)
@@ -876,8 +880,17 @@ function Game.continueInfo(db)
   local price = ns.Economy.PRICE.continue
   local balance = ns.Economy.balance(db)
   local used = math.floor(tonumber(run.continues) or 0)
+  local dungeon = ns.Dungeons[run.dungeon]
+  local heroic = run.heroic and dungeon and dungeon.heroic
+  local recommended = tonumber(heroic and heroic.recommended) or tonumber(dungeon and dungeon.recommended)
+  local levels, count = 0, 0
+  for _, member in ipairs(run.team or {}) do
+    levels, count = levels + (tonumber(member.level) or 1), count + 1
+  end
+  local underleveled = recommended ~= nil and count > 0 and levels / count <= recommended - 3
   return { price = price, balance = balance, affordable = balance >= price, used = used,
-    max = Game.MAX_CONTINUES, left = math.max(0, Game.MAX_CONTINUES - used), downed = run.downed == true }
+    max = Game.MAX_CONTINUES, left = math.max(0, Game.MAX_CONTINUES - used), downed = run.downed == true,
+    underleveled = underleveled }
 end
 
 -- Buys a continue for a downed run: the price is spent and the team stands up again in one step.
@@ -906,7 +919,9 @@ function Game.continueRun(db, now)
   local bound, changed, delayed = false, false, false
   for _, m in ipairs(run.team) do
     if (m.bound or 0) > 0 then m.bound = 0; bound = true end
-    if m.attributeChange then m.attr, m.attributeChange = m.attributeChange.original, nil; changed = true end
+    if m.attributeChange and m.attributeChange.source ~= "active" then
+      m.attr, m.attributeChange = m.attributeChange.original, nil; changed = true
+    end
     if m.active and m.cdMax and (m.cd or 0) > m.cdMax then m.cd = m.cdMax; delayed = true end
   end
   if bound then cleared[#cleared + 1] = "bind" end
@@ -915,7 +930,7 @@ function Game.continueRun(db, now)
   for _, key in ipairs(CONTINUE_CLEARS) do
     if st[key] then st[key] = nil; cleared[#cleared + 1] = key end
   end
-  run.maxHp, run.rcv = ns.Run.teamTotals(run.team)
+  run.maxHp, run.rcv = ns.Run.teamTotals(run.team, run.badge)
   run.hp = run.maxHp
   run.downed = nil
   run.continues = info.used + 1
@@ -1033,10 +1048,12 @@ function Game.setTeamSlot(db, teamIdx, slot, uid)
   if uid == nil then
     if slot == 1 then return false, "leaderRequired" end
     team[slot] = nil
+    ns.TeamConfig.setAssist(p, teamIdx, slot, nil)
     p.teams[teamIdx] = team
     return true
   end
   if not p.collection[uid] then return false, "unknown" end
+  if ns.TeamConfig.assistSlot(p, teamIdx, uid) then return false, "assistBusy" end
   local current = team[slot]
   for s = 1, ns.Profile.TEAM_SIZE do
     if team[s] == uid and s ~= slot then
@@ -1096,6 +1113,7 @@ function Game.copyTeam(db, from, to)
   local src, copy = p.teams[from], {}
   for slot = 1, ns.Profile.TEAM_SIZE do copy[slot] = src[slot] end
   p.teams[to] = copy
+  ns.TeamConfig.copy(p, from, to)
   return true
 end
 
@@ -1119,6 +1137,7 @@ function Game.clearTeam(db, teamIdx)
     p.activeTeam = nxt
   end
   p.teams[teamIdx] = {}
+  ns.TeamConfig.clear(p, teamIdx)
   return true
 end
 
@@ -1156,15 +1175,16 @@ function Game.teamPreview(db, teamIdx, opts)
   teamIdx = teamIdx or p.activeTeam
   local borrowed = previewBorrowed(opts)
   local members = ns.Run.teamMembers(p, teamIdx, borrowed)
-  local hp, rcv = ns.Run.teamTotals(members)
+  local badge = ns.TeamConfig.badge(p, teamIdx)
+  local hp, rcv = ns.Run.teamTotals(members, badge)
   local leaderKey = members[1] and members[1].leader
   local helper = ns.Skills.helperOf(members)
   local helperKey = helper and helper.leader
-  local fake = { team = members, status = {} }
+  local fake = { team = members, status = {}, badge = badge }
   local function name(k) return k and ns.Leaders[k] and ns.Leaders[k].name or nil end
   local function text(k) return k and ns.Describe and ns.Describe.leader(k) or nil end
   return {
-    hp = hp, rcv = rcv, members = members,
+    hp = hp, rcv = rcv, members = members, badge = badge,
     moveTime = ns.Combat.moveTime(fake, db.settings and db.settings.moveTime),
     leader = leaderKey, leaderName = name(leaderKey), leaderText = text(leaderKey),
     helper = helperKey, helperName = name(helperKey), helperText = text(helperKey),

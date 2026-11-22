@@ -48,13 +48,20 @@ local function create(parent)
   f.header = W.Header(f, "Dungeons", INNER)
   f.header:SetPoint("TOPLEFT", G, -G)
 
+  -- The gold tooltip also lists the five materials once the player holds one (#52): they had no inventory.
+  local function materialsBody(text)
+    local body = { text }
+    local materials = UI.Data.materialsLine and UI.Data.materialsLine() or nil
+    if materials then body[#body + 1] = { materials, "gold" } end
+    return body
+  end
   f.gold = W.Gold(f, "highlight")
   f.gold:SetPoint("TOPRIGHT", -G, -G + 2)
   W.Tooltip.Attach(f.gold, function()
     if UI.Data.suppliesOn() then
-      return "Gold", "Earned in dungeons and from medals. Pays for Supplies here, and for Training and evolutions on the Team screen."
+      return "Gold", materialsBody("Earned in dungeons and from medals. Pays for Supplies here, and for Training and evolutions on the Team screen.")
     end
-    return "Gold", "Earned in dungeons and from medals. Pays for Training and evolutions on the Team screen."
+    return "Gold", materialsBody("Earned in dungeons and from medals. Pays for Training and evolutions on the Team screen.")
   end)
 
   -- Supplies: the two slots for the next run and the button that opens the shop, left of the gold.

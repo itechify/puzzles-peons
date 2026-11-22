@@ -644,6 +644,7 @@ function Present.enemyAction(ev, seq)
         enemyCallout(ev.enemy, "+" .. fmtInt(ev.amount or 0), { size = 18, r = 0.4, g = 1, b = 0.4 })
       end
       if ev.team then
+        local maxBefore = vm.maxHp
         vm.team, vm.status = BU.deepCopy(ev.team), BU.deepCopy(ev.teamStatus)
         vm.hp, vm.maxHp, vm.rcv = ev.hp, ev.maxHp, ev.rcv
         for idx = 1, 5 do
@@ -651,6 +652,9 @@ function Present.enemyAction(ev, seq)
           if ev.action == "skillDelay" and vm.team[idx] then BU.delayCue(idx) end
         end
         refreshTeamHp(false)
+        -- What it did to the team, in words over the HP bar (#52): the enemy's label alone names the move only.
+        local said = BU.teamActionText and BU.teamActionText(ev, vm, maxBefore) or nil
+        if said then hpText(said, { size = 14, r = 1, g = 0.62, b = 0.5, hold = 0.9 }) end
       end
       local st = ev.status
       if st then
@@ -667,6 +671,10 @@ function Present.enemyAction(ev, seq)
           hpText("Awakenings off", { size = 15, r = 0.75, g = 0.75, b = 0.85 })
         end
         if st.rcvDown then vm.status.rcvDown = st.rcvDown end
+        if st.atkDown or st.rcvDown then
+          local cut = st.atkDown or st.rcvDown
+          hpText((st.atkDown and "ATK -" or "RCV -") .. fmtInt((cut.reduce or 0) * 100) .. "%", { size = 15, r = 1, g = 0.62, b = 0.5 })
+        end
         if st.phased then
           e.status.phased = st.phased
           BU.phaseBurst(ev.enemy)
@@ -800,7 +808,8 @@ function Present.explode(ev, seq)
     local boom = 0
     for idx, i in ipairs(ev.cells or {}) do
       local bx, by = S.view:CellCenter(i)
-      local x0, y0 = BU.BOARD_X + bx, BU.BOARD_Y + by
+      local ox, oy = BU.boardXY()
+      local x0, y0 = ox + bx, oy + by
       local last = (idx == n)
       local dmg = ev.hits and ev.hits[idx] or 0
       projectile(x0, y0, hx + (idx - (n + 1) / 2) * 30, hy, 1, 0.5, 0.15, blastT, 0.04 * (idx - 1), function()

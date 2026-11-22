@@ -48,6 +48,9 @@ local function build(s)
   p.note = W.TextBlock(p, "small", TEXT_W, Theme.LINE * 2, "dim")
   p.note:SetPoint("TOPLEFT", PAD, -98)
   p.note:SetJustifyH("CENTER")
+  -- One line when the team is well under the dungeon's level (#52): the offer says the price, this says the odds.
+  p.warn = W.Text(p, "small", nil, "warn")
+  p.warn:SetPoint("TOP", 0, -128)
 
   p.accept = W.Button(p, {
     text = "Continue", width = 172, height = 34, style = "primary",
@@ -81,6 +84,7 @@ local function refreshContinue()
   p.what:SetText(offer.what)
   p.cost:SetText(offer.cost)
   p.note:SetText(offer.swift .. "\n" .. offer.left)
+  p.warn:SetText(offer.warning or "")
   p.accept:SetLabel(offer.button)
   -- The Candles can be gone by now (a draw from the Recruit screen while the offer waited).
   p.accept:SetOn(offer.affordable, "You do not have the Candles for a continue any more.")

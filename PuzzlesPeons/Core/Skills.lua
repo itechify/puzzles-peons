@@ -43,6 +43,23 @@ function Skills.leaderDef(run)
   return leader and ns.Leaders and ns.Leaders[leader.leader] or nil
 end
 
+-- The board size the slot-1 LEADER grants the run (effect `boardSize = "7x6"`, #48): cols, rows, or nil for the default 6x5.
+-- Only the leader counts, not the slot-5 helper: the helper's leader skill still multiplies like any other, but a helper
+-- could otherwise switch a strong leader onto the bigger board, which the leaders that grant it are priced against (they
+-- carry weaker multipliers). An effect that names a size a run may not have (Run.isBoardSize) grants nothing.
+function Skills.boardSizeOf(team)
+  local leader = type(team) == "table" and team[1] or nil
+  local def = type(leader) == "table" and ns.Leaders and ns.Leaders[leader.leader] or nil
+  for _, e in ipairs(def and def.effects or {}) do
+    if e.kind == "boardSize" then
+      local c, r = tostring(e.size or ""):match("^(%d+)x(%d+)$")
+      c, r = tonumber(c), tonumber(r)
+      if c and r and ns.Run and ns.Run.isBoardSize(c, r) then return c, r end
+    end
+  end
+  return nil
+end
+
 -- Normalizes defs (nil | def | {def, ...}) into a list.
 local function asList(defs)
   if defs == nil then return {} end
@@ -272,6 +289,15 @@ function Skills.canUse(run, slot)
     end
     if not any then return false, "nothingToCharge" end
   end
+  for _, e in ipairs(ns.Actives[m.active].effects or {}) do
+    if e.kind == "makeRow" or e.kind == "makeCol" then
+      local axis = e.kind == "makeRow" and "row" or "col"
+      local cells = ns.Board.lineCells(run.board, axis, e[axis])
+      local covered = #cells > 0
+      for _, cell in ipairs(cells) do if not ns.Board.flooded(run.board, cell) then covered = false; break end end
+      if covered then return false, "lineCovered" end
+    end
+  end
   return true
 end
 
@@ -429,8 +455,8 @@ local function applyEffect(run, member, e, rng, after)
     for slot, m in ipairs(run.team) do
       if (e.target ~= "self" or m == member) and (m.attr ~= e.attr or m.attributeChange) then slots[#slots + 1] = slot end
     end
-    Combat.attributeChange(run, slots, e.attr, e.turns)
-    return { kind = "attributeChange", attr = e.attr, turns = e.turns, slots = slots, target = e.target }
+    Combat.attributeChange(run, slots, e.attr, e.turns, "active")
+    return { kind = "attributeChange", attr = e.attr, turns = e.turns, slots = slots, target = e.target, source = "active" }
   elseif k == "noSkyfall" then
     -- For e.turns moves, orbs that fall from the sky never make a match (Board.resolve avoidMatches).
     local cur = run.status.noSkyfall

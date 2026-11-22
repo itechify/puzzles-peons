@@ -69,6 +69,7 @@ function Battle._interrupt()
   local s = S
   if not s then return end
   s.hiding = true
+  s.hintWaiting = nil   -- a hint held back for an enemy label is offered again by the next show's sync
   if s.view:IsDragging() then Battle._handleDragInterrupt() end
   if s.seq:IsRunning() then s.seq:FinishAll() end
   s.tw:FinishAll()

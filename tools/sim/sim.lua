@@ -368,6 +368,10 @@ local ROSTERS = {
 
 local CONFIGS = {}
 local MEDALS = FILTER == "medals"
+-- Score-ranked dungeon (#38): FILTER "ranked" plays the Proving Grounds with the teams a player has when it opens (a Shadowfang
+-- clear): each squad with its Shadowfang helper, plain and evolved, and the worgen* roster, at levels 19 to 22. It prints the pooled
+-- score percentiles of the wins, the numbers the S/A/B thresholds (Content/Dungeons.lua, ranked.ranks) are set from.
+local RANKED = FILTER == "ranked"
 local HEROIC = FILTER ~= nil and FILTER:find("heroic", 1, true) ~= nil
 -- Heroic (Revision 4): two levels per dungeon inside the DESIGN band (Elwynn 8-10, Westfall 12-14,
 -- Deadmines 16-18), every squad with a helper it could own by then (the Deadmines helpers: Water
@@ -393,6 +397,18 @@ if HEROIC then
       end
     end
   end
+elseif RANKED then
+  for _, level in ipairs({ 19, 20, 21, 22 }) do
+    for _, starter in ipairs({ "murloc", "kobold", "peon" }) do
+      for _, evolve in ipairs({ false, true }) do
+        CONFIGS[#CONFIGS + 1] = { starter = starter, dungeon = "proving_grounds", level = level,
+          helper = HELPERS.shadowfang[starter], evolve = evolve or nil }
+      end
+    end
+    CONFIGS[#CONFIGS + 1] = { starter = "peon", roster = ROSTERS.worgen, name = "worgen", dungeon = "proving_grounds",
+      level = level, evolve = true }
+  end
+  FILTER = nil
 elseif MEDALS then
   -- Each dungeon at its recommended level: every squad alone and with its helper (Elwynn: alone).
   for _, d in ipairs(ns.DungeonOrder) do
@@ -476,6 +492,41 @@ if FILTER and FILTER:find("leaders", 1, true) then
   end
 end
 
+-- #48: the leaders that grant a 7x6 board. Opt-in ("wide"), so the default rows stay byte-identical. The Peon Work Crew with the new
+-- leader in front (the Peasant, Tinker and Gravedigger behind it) at Westfall L6 and Deadmines L12, once per leader: the plain
+-- "peon westfall L6" (57%) and "peon deadmines L12" (63%) rows are what it is measured against. WIDE=off strips the board-size effect (the control: the
+-- same team and the same multipliers on 6x5); WIDE_STAT="wide_survey=atk:0.9,open_cavern=atk:1.1/hp:0.85" replaces a leader's stat
+-- numbers for this process only (to tune what the bigger board costs).
+if FILTER and FILTER:find("wide", 1, true) then
+  for key, spec in (os.getenv("WIDE_STAT") or ""):gmatch("([%w_]+)=([%w_:%./]+)") do
+    local def = ns.Leaders[key]
+    for _, e in ipairs(def and def.effects or {}) do
+      if e.kind == "stat" then
+        for field, v in spec:gmatch("(%a+):([%d%.]+)") do e[field] = tonumber(v) end
+      end
+    end
+  end
+  -- WIDE=control: the leaders become plain x1.5 ATK leaders for their creature's attribute on the normal 6x5 board (what a typical
+  -- contract leader gives): the team the wide leader has to match.
+  if os.getenv("WIDE") == "control" then
+    ns.Leaders.wide_survey.effects = { { kind = "stat", attr = "frost", atk = 1.5 } }
+    ns.Leaders.open_cavern.effects = { { kind = "stat", attr = "fire", atk = 1.5 } }
+  end
+  if os.getenv("WIDE") == "off" then
+    for _, key in ipairs({ "wide_survey", "open_cavern" }) do
+      local keep = {}
+      for _, e in ipairs(ns.Leaders[key].effects) do if e.kind ~= "boardSize" then keep[#keep + 1] = e end end
+      ns.Leaders[key].effects = keep
+    end
+  end
+  for _, key in ipairs({ "gnome_surveyor", "kobold_trailblazer" }) do
+    for _, d in ipairs({ { "westfall", 6 }, { "deadmines", 12 } }) do
+      CONFIGS[#CONFIGS + 1] = { name = "wide " .. key, starter = "peon", dungeon = d[1], level = d[2],
+        roster = { key, "human_peasant", "gnome_tinker", "forsaken_gravedigger" } }
+    end
+  end
+end
+
 -- The p-th percentile (0..1) of a list of numbers (nearest rank). nil when empty.
 -- #51: same seeds/rosters before and after identity tuning. Opt-in; default rows stay unchanged.
 if FILTER and FILTER:find("evolutions", 1, true) then
@@ -507,10 +558,11 @@ local function percentile(list, p)
   return s[k]
 end
 local pooled = {} -- [dungeon] = turns of every win (medals mode)
+local scores = {} -- ranked mode: the score of every win
 
 print(string.format("runs=%d samples=%d", RUNS, SAMPLES))
 local configWidth = FILTER and FILTER:find("evolutions", 1, true) and 70 or
-  (FILTER and FILTER:find("leaders", 1, true) and 58 or 31)
+  (FILTER and (FILTER:find("leaders", 1, true) or FILTER:find("wide", 1, true)) and 58 or 31)
 print(pad("config", configWidth) .. pad("win%", 7) .. pad("turns", 7) .. pad("p25", 6) .. pad("p50", 6) .. pad("floor", 7)
   .. pad("mini", 7) .. pad("boss", 7) .. pad("hpLeft", 8) .. pad("diedOn", 10))
 for _, cfg in ipairs(CONFIGS) do
@@ -555,6 +607,7 @@ for _, cfg in ipairs(CONFIGS) do
       end
       local res = db.lastResult
       if res and res.result == "victory" then
+        if RANKED and res.ranked then scores[#scores + 1] = res.ranked.score end
         wins = wins + 1
         turnSum = turnSum + turns
         winTurns[#winTurns + 1] = turns
@@ -588,6 +641,20 @@ for _, cfg in ipairs(CONFIGS) do
       for i, k in ipairs(keys) do keys[i] = k .. ":" .. causes[k] end
       print(string.format("    team HP %d; causes: %s", math.floor(startHp or 0), table.concat(keys, " ")))
     end
+  end
+end
+
+if RANKED then
+  print("")
+  print(string.format("Ranked score of every win (%d wins): p10=%s p25=%s p50=%s p75=%s p85=%s p90=%s max=%s", #scores,
+    tostring(percentile(scores, 0.1)), tostring(percentile(scores, 0.25)), tostring(percentile(scores, 0.5)),
+    tostring(percentile(scores, 0.75)), tostring(percentile(scores, 0.85)), tostring(percentile(scores, 0.9)),
+    tostring(percentile(scores, 1))))
+  local def = ns.Dungeons.proving_grounds
+  for _, r in ipairs(def.ranked.ranks) do
+    local n = 0
+    for _, v in ipairs(scores) do if v >= r.min then n = n + 1 end end
+    print(string.format("  rank %s (min %d): %d%% of wins", r.id, r.min, math.floor(n / math.max(1, #scores) * 100 + 0.5)))
   end
 end
 

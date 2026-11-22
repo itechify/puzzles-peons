@@ -6,10 +6,47 @@ function D.plusLabel(entry)
   local n = P.plusCount(entry)
   return n > 0 and ("+" .. fmt(n)) or ""
 end
+-- The Evolve button of a creature with nothing to evolve into (an evolved form, a contract-only recruit).
+D.NO_EVOLUTION_TIP = "This creature has no further form. Most others evolve at level " .. fmt(P.EVOLVE_LEVEL or 12) ..
+  " with a material of their colour or a boss trophy, plus gold."
+
+-- The five materials in content order (#52): { { key, name, icon, count }, ... }, and whether the player holds any.
+function D.materialCounts()
+  local p = D.profile()
+  local items = p and type(p.items) == "table" and p.items or {}
+  local out, any = {}, false
+  for _, key in ipairs(ns.MaterialOrder or {}) do
+    local n = math.floor(tonumber(items[key]) or 0)
+    if n > 0 then any = true end
+    out[#out + 1] = { key = key, name = D.itemName(key), icon = D.itemIcon(key), count = n }
+  end
+  return out, any
+end
+
+-- "Materials: Cinder Shard 3, Rime Pearl 0, ..." for a tooltip. nil while the player has never held one (a new
+-- player's tooltips stay short).
+function D.materialsLine()
+  local list, any = D.materialCounts()
+  if not any then return nil end
+  local parts = {}
+  for i, m in ipairs(list) do parts[i] = m.name .. " " .. fmt(m.count) end
+  return "Materials: " .. table.concat(parts, ", ")
+end
+
+-- The same as icons and numbers on one line, for the Upgrades panel: the material `bright` (an item key) stands out.
+function D.materialsIcons(bright)
+  local parts = {}
+  for i, m in ipairs(D.materialCounts()) do
+    local text = "|T" .. m.icon .. ":12:12|t " .. fmt(m.count)
+    parts[i] = ns.Theme.Paint(m.key == bright and "goldBright" or "dim", text)
+  end
+  return table.concat(parts, "   ")
+end
+
 local reasons = {
   limitMax = "All 10 extra levels are unlocked.",
   limitLevel = "Reach the current level cap first.",
-  plusMax = "This stat already has 99 points.",
+  plusMax = "This stat already has " .. fmt(P.PLUS_MAX or 99) .. " points.",
   badStat = "Choose HP, ATK or RCV.",
 }
 function D.upgradeReason(why, item)
@@ -25,11 +62,13 @@ function D.upgrades(uid)
   local can,why = ns.Game.canLimitBreak(ns.db,uid)
   out.limit = {can=can,reason=not can and D.upgradeReason(why,cost.item) or nil,
     maxed=P.limitBonus(e)>=P.LIMIT_MAX, cost=cost, to=cost.cap}
-  out.itemName, out.have = D.itemName(cost.item), (p.items or {})[cost.item] or 0
+  out.item, out.itemName, out.have = cost.item, D.itemName(cost.item), (p.items or {})[cost.item] or 0
   for _, stat in ipairs({"hp","atk","rcv"}) do
-    cost = P.plusCost(e,stat); can,why = ns.Game.canAddPlus(ns.db,uid,stat)
+    cost = P.plusCost(e,stat,p); can,why = ns.Game.canAddPlus(ns.db,uid,stat)
     out.rows[#out.rows+1] = {stat=stat,label=string.upper(stat),points=P.plusCount(e,stat),
-      gain=P.PLUS_VALUE[stat],bonus=P.plusCount(e,stat)*P.PLUS_VALUE[stat],cost=cost,
+      gain=P.PLUS_VALUE[stat],bonus=P.plusCount(e,stat)*P.PLUS_VALUE[stat],cost=cost,max=P.PLUS_MAX or 99,
+      -- The material the next point takes: any colour counts, and the one held most goes first.
+      costItem=cost.item and D.itemName(cost.item) or nil,
       can=can,reason=not can and D.upgradeReason(why,cost.item) or nil}
   end
   return out

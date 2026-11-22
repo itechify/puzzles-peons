@@ -88,7 +88,7 @@ local function count(set, keys) for _, k in ipairs(keys) do set[k] = (set[k] or 
 
 -- Committed logs (what the core did).
 local G = ns.Game
-for _, name in ipairs({ "submitMove", "useActive", "startRun", "abandonRun", "chooseStarter", "train", "evolve", "limitBreak", "addPlus" }) do
+for _, name in ipairs({ "submitMove", "useActive", "startRun", "abandonRun", "chooseStarter", "train", "evolve", "limitBreak", "addPlus", "setAssist", "setTeamBadge" }) do
   local orig = G[name]
   G[name] = function(db, a, b, c)
     if name == "startRun" and PP.seed then b = PP.seed; PP.seed = PP.seed + 1 end
@@ -393,12 +393,13 @@ export class QA {
   // ------------------------------------------------------------------ board input
   boardRect() {
     const frame = this.w.findFrames((f) => f.isVisible && f.isVisible() && f.mouseEnabled
-      && Math.abs(f.GetWidth() - 384) < 0.5 && Math.abs(f.GetHeight() - 320) < 0.5)[0];
+      && ((Math.abs(f.GetWidth() - 384) < 0.5 && Math.abs(f.GetHeight() - 320) < 0.5) || (Math.abs(f.GetWidth() - 371) < 0.5 && Math.abs(f.GetHeight() - 318) < 0.5)))[0];
     return frame ? this.w.uiRect(frame) : null;
   }
   cellCenter(rect, i) {
-    const c = (i - 1) % 6, r = Math.floor((i - 1) / 6);
-    const cs = rect.width / 6;
+    const cols = rect.width / rect.height > 1.18 ? 6 : 7;   // 384x320 (6x5) or 371x318 (7x6)
+    const c = (i - 1) % cols, r = Math.floor((i - 1) / cols);
+    const cs = rect.width / cols;
     return [rect.left + (c + 0.5) * cs, rect.top - (r + 0.5) * cs];
   }
   // Drags through cells with real mouse events. opts.stopAfter leaves the button held after that leg.
@@ -436,7 +437,7 @@ export class QA {
       local best, bestScore = nil, -1
       for k = 1, 300 do
         local b = Board.copy(run.board)
-        local start = run.startCell or rng:int(1, 30)   -- a forced start (#25)
+        local start = run.startCell or rng:int(1, Board.size(run.board))   -- a forced start (#25)
         local path = { start }
         local cur = start
         for s = 1, rng:int(3, 12) do

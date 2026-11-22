@@ -323,7 +323,7 @@ ns.Leaders = {
 --   bombs{n, fuse, mult | dmg}   Volatile Bombs: n random orbs become bombs; each one still on the board
 --                                after `fuse` moves explodes for ATK x mult (or a flat `dmg`) and turns Blight
 --   lock{n | of}                 Locked orbs: n random orbs, or every orb of type `of`, are locked (they cannot be
---                                picked up or moved through; matching them frees them). At most Board.LOCK_MAX at once.
+--                                picked up or moved through; matching them frees them). At most Board.lockMax(b) at once (12 on 6x5, 17 on 7x6).
 --   clouds{w, h, turns}          Clouds: a w x h patch of the board (placed at random) is drawn as a cloud for `turns` moves. The orbs under
 --                                it still move and match; the player just cannot read them.
 --   hide{n, turns}               Hidden orbs: n random orbs show a cover for `turns` moves (until matched). Only the board view hides the colour;

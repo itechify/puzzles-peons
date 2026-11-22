@@ -99,7 +99,7 @@ function W.TeamTabs(parent, opts)
         tab.team, tab.locked = team, locked
         tab.isNew = team.empty and not newShown
         if tab.isNew then newShown = true end
-        local label = fmtInt(team.index)
+        local label = D.teamTabLabel(team)
         if team.empty then label = tab.isNew and "+ New" or "" end
         tab.label:SetText(label)
         local w = tabW

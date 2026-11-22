@@ -53,8 +53,8 @@ function exactDrag(qa, cells, where) {
   qa.settle();
 }
 const runSnap = (qa) => qa.lua1('local r = PuzzlesPeonsDB.run; if not r then return "none" end return r.turn .. ":" .. PP_NS.Board.serialize(r.board)');
-const viewBoard = (qa) => qa.lua1('local S = PP_NS.Screens.battle._state(); local b = {} for i = 1, 30 do b[i] = S.view:GetCells()[i] or "-" end return table.concat(b, ",")');
-const modelBoard = (qa) => qa.lua1('local r = PuzzlesPeonsDB.run; local b = {} for i = 1, 30 do b[i] = r.board.cells[i] or "-" end return table.concat(b, ",")');
+const viewBoard = (qa) => qa.lua1('local S = PP_NS.Screens.battle._state(); local b = {} for i = 1, S.view.cols * S.view.rows do b[i] = S.view:GetCells()[i] or "-" end return table.concat(b, ",")');
+const modelBoard = (qa) => qa.lua1('local r = PuzzlesPeonsDB.run; local b = {} for i = 1, PP_NS.Board.size(PuzzlesPeonsDB.run.board) do b[i] = r.board.cells[i] or "-" end return table.concat(b, ",")');
 
 // Drags the window's corner grip by (dx, dy) UIParent units; returns the new window scale.
 function dragGrip(qa, dx, dy) {
@@ -833,7 +833,7 @@ for (const [name, action] of [['skillDelay', 'skill_drain'], ['leaderSwap', 'scr
 // Lua sets up state only (intents, a known board, two test-only actives); every move is a real drag.
 const VIEW_MAPS = `local S = PP_NS.Screens.battle._state(); local r = PuzzlesPeonsDB.run; local b = r.board
   local bad = {}
-  for i = 1, 30 do
+  for i = 1, PP_NS.Board.size(PuzzlesPeonsDB.run.board) do
     local e = b.fx and b.fx[i]; local want = e and e.turns or nil
     if S.view.flood[i] ~= want then bad[#bad + 1] = "water" .. i end
     local m = b.meta and b.meta[i]; local fuse = m and m.fuse or nil
@@ -4293,7 +4293,7 @@ scenario('activefx', 'board change, makeRow and makeCol, haste, extra combos and
 
   // 1. Board change: Fire, Nature and Heal only, no ready match, played with the conversion animation.
   let n0 = pres('active:boardChange');
-  qa.clickRegion(`${BS}.cards[1]`, 'the Harvest Reaper card (Reaping Hour)');
+  qa.clickRegion(`${BS}.cards[1]`, 'the Harvest Watcher card (Reaping Hour)');
   qa.settle();
   qa.check(pres('active:boardChange') > n0, 'the board change was presented');
   qa.check(qa.lua1(`local b = PuzzlesPeonsDB.run.board; local ok = true
@@ -4427,7 +4427,7 @@ function ctxActive(key) {
 // 6% per enhanced orb, and Kindle the Ranks turns the team Fire for 2 moves (cards and core), then lets go.
 // The board is set from Lua (state set-up, "forced"): a Holy row one swap from a match.
 const PLUS_VIEW = `local S = PP_NS.Screens.battle._state(); local b = PuzzlesPeonsDB.run.board; local bad = {}
-  for i = 1, 30 do
+  for i = 1, PP_NS.Board.size(PuzzlesPeonsDB.run.board) do
     local core = PP_NS.Board.isEnhanced(b, i)
     local view = (S.view.plus[i] and S.view:GetCells()[i] ~= nil) and true or false
     local orb = S.view.orbs[i]
@@ -4479,7 +4479,8 @@ scenario('enhanced', 'Brilliant Cut enhances every Holy orb with a sparkle, a dr
         end end end
         if e.type == "attack" and e.slot == 1 and e.attr == "holy" and not e.sub then
           local bd, atk = e.breakdown, db.run and db.run.team[1].atk or 0
-          local mult = bd.combo * bd.leader * bd.buff
+          -- Awakenings (#5) multiply on top (breakdown.awaken, x1 when none): the enhanced orbs' 6% is checked under them.
+          local mult = bd.combo * bd.leader * bd.buff * (bd.awaken or 1)
           P.holyRaw, P.holyWant, P.holyPlain = e.raw, math.floor(atk * mult * fPlus), math.floor(atk * mult * fPlain)
         end
       end
@@ -4816,7 +4817,7 @@ scenario('book', 'the Creature Book (#36) through the real UI: a fresh save (fou
       const tip = qa.tipOf(`${BOOK}.grid.cells[${s.i}].cards[${s.j}]`);
       qa.check(/^Kobold Candlekeeper \| /.test(tip) && /Evolves from Kobold Geomancer/.test(tip) && !/HP \d/.test(tip), `${at}: the seen card's tooltip names it and where it comes from, no stats (${tip.slice(0, 80)})`);
       qa.clickRegion(`${BOOK}.grid.cells[${s.i}].cards[${s.j}]`, 'the seen card'); qa.unhover();
-      qa.check(detailText(qa, 'name') === 'Kobold Candlekeeper' && detailText(qa, 'stats1') === '' && detailText(qa, 'places') === 'Evolves from Kobold Geomancer.' && /Recruit it/.test(detailText(qa, 'note')), `${at}: the seen detail (${detailText(qa, 'places')})`);
+      qa.check(detailText(qa, 'name') === 'Kobold Candlekeeper' && detailText(qa, 'stats1') === '' && detailText(qa, 'places') === 'Evolves from Kobold Geomancer.' && /^Evolve Kobold Geomancer to see/.test(detailText(qa, 'note')), `${at}: the seen detail (${detailText(qa, 'places')})`);
     }
     // --- Modes and their headers.
     qa.mustClickText('By dungeon'); qa.advance(100);
@@ -4869,7 +4870,7 @@ scenario('book', 'the Creature Book (#36) through the real UI: a fresh save (fou
           return string.format("Lv 1: HP %d  ATK %d  RCV %d|Lv %d: HP %d  ATK %d  RCV %d", a.hp, a.atk, a.rcv, m, b.hp, b.atk, b.rcv)`).split('|');
         let ok;
         if (state === 'owned') ok = name === expName && s1 === expStats[0] && sMax === expStats[1] && detailText(qa, 'activeName').startsWith('Active: ') && detailText(qa, 'leaderName').startsWith('Leader skill: ') && detailText(qa, 'owned').startsWith('In your collection');
-        else if (state === 'seen') ok = name === expName && s1 === '' && detailText(qa, 'activeName') === '' && detailText(qa, 'places') !== '' && /Recruit it/.test(detailText(qa, 'note'));
+        else if (state === 'seen') ok = name === expName && s1 === '' && detailText(qa, 'activeName') === '' && detailText(qa, 'places') !== '' && /^(Recruit it|Evolve .+) to see/.test(detailText(qa, 'note'));
         else ok = name === '???' && s1 === '' && detailText(qa, 'kind') === '' && detailText(qa, 'places') === '';
         if (!ok) { bad++; if (bad <= 3) qa.check(false, `${at}, ${label}: ${key} (${state}) detail: "${name}" / "${s1}" / "${detailText(qa, 'places')}"`); }
       }
@@ -5081,7 +5082,8 @@ scenario('helpers', 'GUILD HELPERS (#39): two linked clients exchange helpers at
   qa.check(!!gromm, 'Gromm\'s row is listed');
   qa.check(plain(qa.lua1(`return ${helpersPanel}.list.cells[${gromm}].name:GetText()`)) === 'Black Whelp  Lv 9', `the row names the creature and level (${plain(qa.lua1(`return ${helpersPanel}.list.cells[${gromm}].name:GetText()`))})`);
   qa.check(plain(qa.lua1(`return ${helpersPanel}.list.cells[${gromm}].from:GetText()`)) === 'from Gromm Stonebreaker', 'and who shares it');
-  qa.check(plain(qa.lua1(`return ${helpersPanel}.own.name:GetText()`)) === 'Murloc Tidehunter  Lv 1, your leader', `Alice shares her leader by default (${plain(qa.lua1(`return ${helpersPanel}.own.name:GetText()`))})`);
+  qa.check(plain(qa.lua1(`return ${helpersPanel}.own.name:GetText()`)) === 'Murloc Tidehunter  Lv 1' && qa.lua1(`return ${helpersPanel}.own.label:GetText()`) === 'You share your leader',
+    `Alice shares her leader by default (${plain(qa.lua1(`return ${helpersPanel}.own.name:GetText()`))})`);
   qa.check(plain(qa.lua1(`return ${helpersPanel}.status:GetText()`)) === 'Sharing with the guild as Alice Peon.', `the status line names the link (${plain(qa.lua1(`return ${helpersPanel}.status:GetText()`))})`);
   qa.check(qa.lua1(`return ${helpersPanel}.mine:IsOn()`) === false, '"Use mine" is off while nothing is borrowed');
   tip = qa.tipOf(`${helpersPanel}.list.cells[${gromm}]`);
@@ -5188,7 +5190,8 @@ scenario('helpers', 'GUILD HELPERS (#39): two linked clients exchange helpers at
   qa.check(qa.lua1('return PP_NS.Game.sharedHelper(PuzzlesPeonsDB).key') === 'murloc_forager', 'Share next moves to the second member');
   qa.check(/^Now sharing Murloc Forager with the guild\.$/.test(plain(qa.lua1(`return ${helpersPanel}.status:GetText()`))), `and says so (${plain(qa.lua1(`return ${helpersPanel}.status:GetText()`))})`);
   tickBoth(qa, peer, 8000);
-  qa.check(/^Alice Peon=murloc_forager:\d+:0$/.test(rosterKeys(peer)), `Gromm's list follows (${rosterKeys(peer)})`);
+  // Any skill level: the run Alice just won may have recruited a duplicate Forager (it depends on the drops).
+  qa.check(/^Alice Peon=murloc_forager:\d+:\d+$/.test(rosterKeys(peer)), `Gromm's list follows (${rosterKeys(peer)})`);
   // Ask again from the button: refused for now, said in the note.
   qa.clickRegion(`${helpersPanel}.ask`, 'Ask again');
   qa.check(/You asked a moment ago\./.test(plain(qa.lua1(`return ${helpersPanel}.status:GetText()`))), `Ask again right after a request says to wait (${plain(qa.lua1(`return ${helpersPanel}.status:GetText()`))})`);
@@ -5228,7 +5231,7 @@ scenario('helpers', 'GUILD HELPERS (#39): two linked clients exchange helpers at
   const [aliceSent, peerSentBefore] = [sends(qa), sends(peer)];
   tickBoth(qa, peer, (expiry + 100) * 1000, 1000);
   qa.check(rosterKeys(qa) === 'Gromm Stonebreaker=black_whelp:9:1', `after ${expiry} s Gromm is still listed and the silent sender has gone (${rosterKeys(qa)})`);
-  qa.check(/^Alice Peon=murloc_forager:\d+:0$/.test(rosterKeys(peer)), `and Alice on Gromm's side (${rosterKeys(peer)})`);
+  qa.check(/^Alice Peon=murloc_forager:\d+:\d+$/.test(rosterKeys(peer)), `and Alice on Gromm's side (${rosterKeys(peer)})`);
   qa.check(sends(qa) > aliceSent && sends(peer) > peerSentBefore, `both clients re-sent on the keepalive (${sends(qa) - aliceSent} / ${sends(peer) - peerSentBefore} sends)`);
   qa.check(alicePicked === true && qa.lua1(`return ${NET}.Picked() == nil`) === true, 'the pick of the long-named helper went with its record');
   qa.checkIdle('after the keepalive wait');
@@ -5564,7 +5567,7 @@ scenario('leaders', 'each new leader has Team skill text and resolves a real mov
 // (a Poison orb, #19, is just a cell). Returns the list of differences, "" when the board on screen is the committed board.
 const VIEW_HAZARDS = `local S = PP_NS.Screens.battle._state(); local r = PuzzlesPeonsDB.run; local b = r.board
   local bad = {}
-  for i = 1, 30 do
+  for i = 1, PP_NS.Board.size(PuzzlesPeonsDB.run.board) do
     local want = PP_NS.Board.isLocked(b, i)
     if (S.view.lock[i] or false) ~= want then bad[#bad + 1] = "lock" .. i end
     local orb = S.view.orbs[i]
@@ -5572,7 +5575,7 @@ const VIEW_HAZARDS = `local S = PP_NS.Screens.battle._state(); local r = Puzzles
     if S.view.cells[i] ~= b.cells[i] then bad[#bad + 1] = "cell" .. i end
   end
   return table.concat(bad, ",")`;
-const lockedList = (qa) => qa.lua1(`local b = PuzzlesPeonsDB.run.board local out = {} for i = 1, 30 do if PP_NS.Board.isLocked(b, i) then out[#out + 1] = i end end return table.concat(out, ",")`) || '';
+const lockedList = (qa) => qa.lua1(`local b = PuzzlesPeonsDB.run.board local out = {} for i = 1, PP_NS.Board.size(PuzzlesPeonsDB.run.board) do if PP_NS.Board.isLocked(b, i) then out[#out + 1] = i end end return table.concat(out, ",")`) || '';
 
 scenario('hazards', 'LOCKED ORBS and POISON ORBS through the real UI: an enemy locks four orbs (intent, landing, hint), a real drag is stopped by a lock (path, held orb, refused pickup), a match frees a locked orb, locks fall with their orbs, Unlock and reroll; Poison orbs land, a match costs HP (never lethal), Cleanse turns them to Heal; both survive /reload', (ctx) => {
   const qa = ctx.make({ seed: 1801 });
@@ -5810,7 +5813,7 @@ scenario('hazards', 'LOCKED ORBS and POISON ORBS through the real UI: an enemy l
 // differences, "" when the board on screen is the committed board. Grows one section per hazard.
 const VIEW_HAZ2 = `local S = PP_NS.Screens.battle._state(); local r = PuzzlesPeonsDB.run; local b = r.board
   local bad = {}
-  for i = 1, 30 do
+  for i = 1, PP_NS.Board.size(PuzzlesPeonsDB.run.board) do
     local d = b.cells[i] ~= nil and PP_NS.Board.mod(b, i, "unmatchable") or nil
     if S.view.dim[i] ~= d then bad[#bad + 1] = "dim" .. i end
     local orb = S.view.orbs[i]
@@ -5836,11 +5839,11 @@ const VIEW_HAZ2 = `local S = PP_NS.Screens.battle._state(); local r = PuzzlesPeo
   if S.view.startCell ~= r.startCell then bad[#bad + 1] = "start" end
   if (S.view.startRing:IsShown() or false) ~= (r.startCell ~= nil) then bad[#bad + 1] = "startring" end
   return table.concat(bad, ",")`;
-const tapeList = (qa) => qa.lua1(`local b = PuzzlesPeonsDB.run.board local out = {} for i = 1, 30 do if b.tape and b.tape[i] then out[#out + 1] = i end end return table.concat(out, ",")`) || '';
-const spinList = (qa) => qa.lua1(`local b = PuzzlesPeonsDB.run.board local out = {} for i = 1, 30 do if b.spin and b.spin[i] then out[#out + 1] = i end end return table.concat(out, ",")`) || '';
-const hidList = (qa) => qa.lua1(`local b = PuzzlesPeonsDB.run.board local out = {} for i = 1, 30 do if PP_NS.Board.isHidden(b, i) then out[#out + 1] = i end end return table.concat(out, ",")`) || '';
-const cloudList = (qa) => qa.lua1(`local b = PuzzlesPeonsDB.run.board local out = {} for i = 1, 30 do if b.cloud and b.cloud[i] then out[#out + 1] = i end end return table.concat(out, ",")`) || '';
-const dimList = (qa) => qa.lua1(`local b = PuzzlesPeonsDB.run.board local out = {} for i = 1, 30 do if PP_NS.Board.isDim(b, i) then out[#out + 1] = i end end return table.concat(out, ",")`) || '';
+const tapeList = (qa) => qa.lua1(`local b = PuzzlesPeonsDB.run.board local out = {} for i = 1, PP_NS.Board.size(PuzzlesPeonsDB.run.board) do if b.tape and b.tape[i] then out[#out + 1] = i end end return table.concat(out, ",")`) || '';
+const spinList = (qa) => qa.lua1(`local b = PuzzlesPeonsDB.run.board local out = {} for i = 1, PP_NS.Board.size(PuzzlesPeonsDB.run.board) do if b.spin and b.spin[i] then out[#out + 1] = i end end return table.concat(out, ",")`) || '';
+const hidList = (qa) => qa.lua1(`local b = PuzzlesPeonsDB.run.board local out = {} for i = 1, PP_NS.Board.size(PuzzlesPeonsDB.run.board) do if PP_NS.Board.isHidden(b, i) then out[#out + 1] = i end end return table.concat(out, ",")`) || '';
+const cloudList = (qa) => qa.lua1(`local b = PuzzlesPeonsDB.run.board local out = {} for i = 1, PP_NS.Board.size(PuzzlesPeonsDB.run.board) do if b.cloud and b.cloud[i] then out[#out + 1] = i end end return table.concat(out, ",")`) || '';
+const dimList = (qa) => qa.lua1(`local b = PuzzlesPeonsDB.run.board local out = {} for i = 1, PP_NS.Board.size(PuzzlesPeonsDB.run.board) do if PP_NS.Board.isDim(b, i) then out[#out + 1] = i end end return table.concat(out, ",")`) || '';
 
 scenario('hazards2', 'BOARD HAZARDS 2 (#20 to #25) through the real UI: dimmed orbs (an enemy dims four, the dimmed orb breaks a real match for exactly N moves, the numbers tick, falls, /reload, reroll, skipped and minimal presentation)', (ctx) => {
   const qa = ctx.make({ seed: 1901 });
@@ -6476,7 +6479,7 @@ const revealText = (qa) => qa.lua1(`local r = ${RECRUIT}.reveal; if not r:IsVisi
   return r.head:GetText() .. " | " .. r.name:GetText() .. " | " .. (r.result:GetText() or ""):gsub("\\n", " / ")`);
 const revealButtons = (qa) => qa.lua1(`local r = ${RECRUIT}.reveal; return r.again:IsVisible() and r.done:IsVisible()`) === true;
 
-scenario('recruit', 'recruit draws (#43) through the real UI: the Recruit nav button and the title-bar balance open the screen, the pool and every rate are listed before a Candle is spent and match the core, a draw is committed before its reveal (and survives a /reload mid-reveal), a click skips the reveal, the saved generator decides the creature, the pity line and its certain 3-star, a duplicate raises the skill then pays gold, and the button refuses without the Candles', (ctx) => {
+scenario('recruit', 'recruit draws (#43) through the real UI: the Recruit nav button and the title-bar balance open the screen, the pool and every rate are listed before a Candle is spent and match the core, a draw is committed before its reveal (and survives a /reload mid-reveal), a click skips the reveal, the saved generator decides the creature, the pity line and its certain 3-star, a duplicate raises the skill then pays a material, and the button refuses without the Candles', (ctx) => {
   const qa = ctx.make({ seed: 4343 });
   const w = qa.w;
   qa.chooseStarter('kobold');
@@ -6506,7 +6509,7 @@ scenario('recruit', 'recruit draws (#43) through the real UI: the Recruit nav bu
     out[#out + 1] = PP_NS.Creatures[e.key].name .. "=" .. PP_NS.Describe.drawRate(e.rate) end return table.concat(out, ";")`);
   const shown = qa.lua1(`local out = {} for _, it in ipairs(${RECRUIT}.list.items) do out[#out + 1] = it.name .. "=" .. it.rate end return table.concat(out, ";")`);
   qa.check(shown === corePool && shown.split(';').length >= 20, `the list is the core's pool with its rates (${shown.split(';').length} rows)`);
-  qa.check(!/Harvest Reaper|Kobold Gemcutter|Tidewall|Master Tinker|Wailing Banshee|Tidecaller|Geomancer|Mine Skeleton|Kobold Vermin/.test(shown),
+  qa.check(!/Harvest Watcher|Kobold Gemcutter|Tidewall|Master Tinker|Wailing Banshee|Tidecaller|Geomancer|Mine Skeleton|Kobold Vermin/.test(shown),
     'no contract-only, starter-only, evolved, retired or 1-star creature is in it');
   const line = qa.lua1(`return ${RECRUIT}.poolLine:GetText()`);
   qa.check(/^\d+ creatures: 3-star 10%, 2-star 90%$/.test(line), `the rates by rarity are on screen (${line})`);
@@ -6613,7 +6616,7 @@ scenario('recruit', 'recruit draws (#43) through the real UI: the Recruit nav bu
   qa.check(qa.lua1(`return ${RECRUIT}.draw.ppDisabled`) === true && /You need 5 Candles and have 1\./.test(qa.tipOf(`${RECRUIT}.draw`)), 'the Draw button is off again and says why');
   qa.unhover();
 
-  // --- A duplicate at full skill pays gold (state set-up: that creature's skill at its cap).
+  // --- A duplicate at full skill pays a material (state set-up: that creature's skill at its cap).
   if (dupSeed) {
     giveCandles(qa, 4, 'qa2');
     const gold = qa.lua1(`local p = PuzzlesPeonsDB.profile
@@ -6628,7 +6631,7 @@ scenario('recruit', 'recruit draws (#43) through the real UI: the Recruit nav bu
     qa.advance(1500);
     rv = revealText(qa);
     const gold2 = qa.lua1('return PuzzlesPeonsDB.profile.gold');
-    qa.check(/You own it already\. \/ Max skill: \+\d+ gold$/.test(rv) && gold2 > gold, `at full skill a duplicate pays gold (${rv}; ${gold} -> ${gold2})`);
+    qa.check(/You own it already\. \/ Max skill: \+1 /.test(rv) && gold2 === gold, `at full skill a duplicate pays a material (${rv}; gold ${gold} -> ${gold2})`);
     qa.clickRegion(`${RECRUIT}.reveal.done`, 'Done');
     qa.advance(100);
   }
@@ -6911,12 +6914,12 @@ function upgradesScenario(ctx,uiScale) {
   qa.check(qa.lua1(`return ${entry}.limitBreak`)===10,'second five levels unlocked');
   qa.clickRegion(panel+'.limit','maxed limit break');
   qa.check(qa.containing('All 10 extra levels are unlocked.').length>0,'limit max state is visible');
-  qa.lua1(`${entry}.plus={hp=99,atk=99,rcv=99}; ${panel}:Refresh(); return 1`);
+  qa.lua1(`${entry}.plus={hp=30,atk=30,rcv=30}; ${panel}:Refresh(); return 1`);
   qa.clickRegion(panel+'.rows[1].button','maxed HP');
-  qa.check(qa.containing('This stat already has 99 points.').length>0,'plus max state is visible');
-  qa.lua1(`${entry}.plus={hp=12}; PuzzlesPeonsDB.profile.items.nature_essence=0; ${panel}:Refresh(); return 1`);
+  qa.check(qa.lua1(`return ${panel}.rows[1].button:IsOn()` )===false,'plus max state disables spending');
+  qa.lua1(`${entry}.plus={hp=12}; PuzzlesPeonsDB.profile.items={}; ${panel}:Refresh(); return 1`);
   qa.clickRegion(panel+'.rows[2].button','missing essence');
-  qa.check(qa.containing('You need more Wildheart Seed.').length>0,'missing material named');
+  qa.check(qa.containing('You need one material of any colour.').length>0,'missing material explained');
   qa.lua1(`PuzzlesPeonsDB.profile.items.nature_essence=100; PuzzlesPeonsDB.profile.gold=0; ${panel}:Refresh(); return 1`);
   qa.clickRegion(panel+'.rows[2].button','no gold');
   qa.check(qa.lua1(`return ${entry}.plus.atk`)==null,'blocked purchase leaves points unchanged');
@@ -6941,8 +6944,8 @@ function upgradesScenario(ctx,uiScale) {
   qa.check(qa.lua1('return PuzzlesPeonsDB.run.floor')===2,'upgraded skill clears a floor');
   abandonRun(qa); qa.advance(10000);
   qa.check(qa.exact('+12').length>0,'results card keeps plus points');
-  qa.lua1(`${entry}.plus={hp=99,atk=99,rcv=99}; PP_NS.UI.Show("results"); return 1`); qa.advance(10000);
-  qa.check(qa.exact('+297').length>0,'compact results card fits the maximum plus label');
+  qa.lua1(`${entry}.plus={hp=30,atk=30,rcv=30}; PP_NS.UI.Show("results"); return 1`); qa.advance(10000);
+  qa.check(qa.exact('+90').length>0,'compact results card fits the maximum plus label');
   qa.harvest('upgrades');
 }
 scenario('upgrades','limit break, Train, all plus stats, caps, costs and reload',ctx=>upgradesScenario(ctx,1));
@@ -6983,9 +6986,9 @@ scenario('shop', 'the Candle shop (#45) through the real UI: the Shop tab on Rec
   const shown = qa.lua1(`local out, head = {}, "" for _, it in ipairs(${RECRUIT}.shop.items) do
     if it.head then head = it.head else out[#out + 1] = head .. ":" .. it.name .. ":" .. it.count .. ":" .. it.price end end return table.concat(out, ";")`);
   // Latent tokens (#34) add seven rows under Upgrades.
-  qa.check(shown === core.replace(/materials:/g, 'Evolution materials:').replace(/supplies:/g, 'Supplies:').replace(/upgrades:/g, 'Upgrades:') && shown.split(';').length === 17,
+  qa.check(shown === core.replace(/materials:/g, 'Materials:').replace(/supplies:/g, 'Supplies:').replace(/upgrades:/g, 'Upgrades:') && shown.split(';').length === 17,
     `seventeen rows under their three headings, as the core lists them (${shown})`);
-  qa.check(/^Evolution materials:Cinder Shard:1:2;.*Supplies:Minor Healing Potion:3:1;/.test(shown), 'a material is 2 Candles, three of a supply are 1');
+  qa.check(/^Materials:Cinder Shard:1:2;.*Supplies:Minor Healing Potion:3:1;/.test(shown), 'a material is 2 Candles, three of a supply are 1');
   const onScreen = qa.lua1(`local n = 0 for _, c in ipairs(${RECRUIT}.shop.cells) do if c:IsVisible() then n = n + 1 end end return n`);
   qa.check(onScreen >= 12, `the first two headings and their ten rows fit without scrolling (${onScreen})`);
 
@@ -7057,7 +7060,7 @@ scenario('shop', 'the Candle shop (#45) through the real UI: the Shop tab on Rec
     ns.Shop.addRow({ key = "qa_token", kind = "qaToken", count = 1, price = 3, section = "upgrades", how = "Also earned by passing this scenario." })
     ns.UI.Refresh(); return 1`);
   const heads = qa.lua1(`local out = {} for _, it in ipairs(${RECRUIT}.shop.items) do if it.head then out[#out + 1] = it.head end end return table.concat(out, ";")`);
-  qa.check(heads === 'Evolution materials;Supplies;Upgrades', `the new row gets its section (${heads})`);
+  qa.check(heads === 'Materials;Supplies;Upgrades', `the new row gets its section (${heads})`);
   qa.wheel(`${RECRUIT}.shop`, -1, 12);
   qa.check(shopRowText(qa, 'qa_token') === 'Test Token | You have 0. For the scenario. | 3 Candles | false', `the registered row is painted like any other (${shopRowText(qa, 'qa_token')})`);
   qa.check(/Also earned by passing this scenario\./.test(qa.tipOf(`${RECRUIT}.shop.cells[${shopCell(qa, 'qa_token')}].body`)), 'with its own way without Candles');
@@ -7079,6 +7082,176 @@ scenario('shop', 'the Candle shop (#45) through the real UI: the Shop tab on Rec
   ctx.info.push(`bought a material, a supply bundle and a registered row; ${candles(qa)} Candles left`);
 });
 
+// <board7x6>
+// ---- Board size #47 / #48: a leader-granted 7x6 board through the real UI, at two UI scales.
+// 7-letter row helpers (a 7x6 board has 7 columns): cell (c, r) holds LETTERS[(c + 2r) % 6], which never makes a line of three, so
+// quietRows7() is a board with no match anywhere. lineRows7() turns row 6 into F F H F: dragging cell 39 into 38 makes F F F.
+const LETTERS7 = ['F', 'I', 'N', 'L', 'D', 'H'];
+const quietRows7 = () => [1, 2, 3, 4, 5, 6].map((r) => [1, 2, 3, 4, 5, 6, 7].map((c) => LETTERS7[(c + 2 * r) % 6]).join(''));
+const lineRows7 = () => { const rows = quietRows7(); rows[5] = 'FFHF' + rows[5].slice(4); return rows; };
+const idx7 = (c, r) => (r - 1) * 7 + c;
+
+function check7x6(ctx, uiScale) {
+  const qa = ctx.make({ seed: 2001, uiScale });
+  const tag = `UI scale ${uiScale}`;
+  qa.chooseStarter('kobold');
+  setupTeam(qa, ['gnome_surveyor', 'kobold_tunneler', 'kobold_vermin', 'kobold_laborer', 'murloc_forager'], 15);
+  qa.startDungeon('elwynn');
+  qa.settle();
+  qa.lua1('for _, e in ipairs(PuzzlesPeonsDB.run.enemies) do e.hp, e.maxHp = 90000, 90000 end PP_NS.Screens.battle._sync(false) return 1');
+  const topUp = () => qa.lua1('local r = PuzzlesPeonsDB.run; r.hp = r.maxHp; PP_NS.Screens.battle._sync(false); return 1');
+  const pres = (k) => qa.coverage().pres[k] || 0;
+  const turn = () => qa.lua1('return PuzzlesPeonsDB.run.turn');
+  qa.lua1(`local G = PP_NS.Game; local orig = G.submitMove
+    G.submitMove = function(db, path, now, opts)
+      local ev, why = orig(db, path, now, opts)
+      PP_PROBE.lastCombos, PP_PROBE.why = nil, why
+      for _, e in ipairs(ev or {}) do if e.type == "comboTotal" then PP_PROBE.lastCombos = e.combos end end
+      return ev, why
+    end return 1`);
+  const quietEnemy = () => qa.lua1(`for i, e in ipairs(PuzzlesPeonsDB.run.enemies) do
+      if not e.dead then e.pattern = { "sniff" }; e.step = 1; e.override = nil; e.cd = 9
+        e.intent = PP_NS.Combat.makeIntent(PuzzlesPeonsDB.run, e, PP_NS.RNG.new(1)) end end
+    PP_NS.Screens.battle._sync(false) return 1`);
+  const setRows = (rows) => qa.lua1(`local r = PuzzlesPeonsDB.run; r.board = PP_NS.Board.fromRows({ "${rows.join('","')}" })
+    PP_NS.Screens.battle._sync(false); return 1`);
+  const allViews = () => [qa.lua1(VIEW_HAZARDS), qa.lua1(VIEW_HAZ2), qa.lua1(VIEW_MAPS), qa.lua1(PLUS_VIEW)].join('|');
+
+  // The run's board is 7x6 and the battle drives a 7x6 view: 53 px cells, 371 x 318, centred across and flush with the window's bottom.
+  qa.check(qa.lua1('local b = PuzzlesPeonsDB.run.board return b.cols .. "x" .. b.rows') === '7x6', `${tag}: the Surveyor's run has a 7x6 board`);
+  const geo = qa.lua1(`local v = PP_NS.Screens.battle._state().view
+    return v.cols .. "x" .. v.rows .. " cell " .. v.cs .. " frame " .. v.frame:GetWidth() .. "x" .. v.frame:GetHeight() .. " at " .. v.originX .. "," .. v.originY .. " bottom " .. (v.originY + v.frame:GetHeight())`);
+  qa.check(geo === '7x6 cell 53 frame 371x318 at 14,342 bottom 660', `${tag}: the view is 7x6 at 53 px (${geo})`);
+  qa.check(qa.lua1('return PP_NS.Screens.battle._state().view.frame:IsShown()') === true && qa.lua1('local s = PP_NS.Screens.battle._state(); return s.views["6x5"].frame:IsShown()') === false,
+    `${tag}: the 6x5 view is hidden while the 7x6 one is shown`);
+  const minScale = qa.lua1('return PP_NS.UI.MinScale()');
+  const es = qa.lua1('return UIParent:GetEffectiveScale()');
+  const wantMin = Math.min(1, Math.max(0.7, Math.ceil(36 / (53 * es) * 100 - 0.001) / 100));
+  qa.check(Math.abs(minScale - wantMin) < 0.011, `${tag}: the window floor follows the 53 px cell (${minScale}, wanted ${wantMin})`);
+  const winScale = qa.lua1('return PP_NS.UI.GetScale()');
+  qa.check(winScale >= minScale - 0.001, `${tag}: the window is at or above that floor (${winScale})`);
+  const cellPx = 53 * winScale * es;
+  ctx.info.push(`${tag}: window floor ${minScale}, window scale ${winScale}, 7x6 cell ${cellPx.toFixed(1)} screen px`);
+  qa.check(cellPx >= 33.5, `${tag}: a 7x6 cell is at least 33.5 screen px (${cellPx.toFixed(1)})`);
+  qa.check(qa.boardRect() && Math.abs(qa.boardRect().width / qa.boardRect().height - 371 / 318) < 0.01, `${tag}: the finder sees the 7x6 frame`);
+
+  // A real drag into the far column and bottom row makes a match, and the view stays the committed board.
+  topUp();
+  quietEnemy();
+  setRows(lineRows7());
+  qa.check(qa.lua1('return PP_NS.Board.serialize(PuzzlesPeonsDB.run.board)') === lineRows7().join('/'), `${tag}: the 7-letter rows are the board`);
+  const c0 = pres('board');
+  qa.drag([idx7(4, 6), idx7(3, 6)]);
+  qa.settle();
+  qa.check(qa.lua1('return PP_PROBE.lastCombos') >= 1, `${tag}: a drag in the bottom row of a 7x6 board makes a combo (${qa.lua1('return PP_PROBE.lastCombos')})`);
+  qa.check(qa.lua1('return PP_PROBE.lastPath') === `${idx7(4, 6)},${idx7(3, 6)}`, `${tag}: the committed path is the dragged one (${qa.lua1('return PP_PROBE.lastPath')})`);
+  qa.check(pres('board') > c0 && viewBoard(qa) === modelBoard(qa), `${tag}: the move was presented and the view is the committed 7x6 board`);
+  // A long drag across the whole width and down the whole height reaches every column and row it crosses.
+  topUp();
+  setRows(quietRows7());
+  qa.drag([idx7(1, 1), idx7(2, 1), idx7(3, 1), idx7(4, 1), idx7(5, 1), idx7(6, 1), idx7(7, 1), idx7(7, 2), idx7(7, 3), idx7(7, 4), idx7(7, 5), idx7(7, 6)]);
+  qa.settle();
+  qa.check(qa.lua1('return PP_PROBE.lastPath') === [1, 2, 3, 4, 5, 6, 7, 14, 21, 28, 35, 42].join(','), `${tag}: a drag across the width and down the height commits every step (${qa.lua1('return PP_PROBE.lastPath')})`);
+
+  // Every overlay on one 7x6 board at once: locks, tape (the last column), a cloud, a cover, a dimming, a spinner, water, a bomb and a sparkle.
+  topUp();
+  quietEnemy();
+  setRows(lineRows7());
+  qa.lua1(`local r = PuzzlesPeonsDB.run; local B = PP_NS.Board; local b = r.board
+    B.lock(b, { 3, 31 })
+    B.setCells(b, "tape", { 7, 14, 21, 28, 35, 42 }, 3)
+    B.setCells(b, "cloud", { 9, 10, 11, 16, 17, 18 }, 3)
+    B.setMod(b, 25, "hidden", 3)
+    B.setMod(b, 26, "unmatchable", 3)
+    B.setMod(b, 12, "plus", 1)
+    B.setCells(b, "spin", { 22, 23 }, 3)
+    B.flood(b, B.lineCells(b, "row", 4), 3)
+    b.cells[33] = "bomb"; b.meta = { [33] = { fuse = 3, dmg = 40 } }
+    PP_NS.Screens.battle._sync(false) return 1`);
+  qa.check(allViews() === '|||', `${tag}: every overlay on screen is the committed one (${allViews()})`);
+  qa.check(qa.lua1('local v = PP_NS.Screens.battle._state().view; return v.cloudLayer ~= nil and v.tapeLayer ~= nil and v.spinLayer ~= nil and v.waterLayer ~= nil') === true, `${tag}: the layers exist`);
+  // The tape column is a wall: a drag that runs into it stops at it; a press on a taped orb does nothing.
+  let t0 = turn();
+  qa.drag([idx7(5, 6), idx7(6, 6), idx7(7, 6)]);
+  qa.settle();
+  qa.check(qa.lua1('return PP_PROBE.lastPath') === `${idx7(5, 6)},${idx7(6, 6)}` && turn() === t0 + 1, `${tag}: the drag stops at the taped last column (${qa.lua1('return PP_PROBE.lastPath')})`);
+  qa.check(allViews() === '|||', `${tag}: the overlays still agree after the move (${allViews()})`);
+  topUp();
+  const p0 = qa.lua1('return PP_PROBE.lastPath');
+  t0 = turn();
+  qa.drag([idx7(7, 3), idx7(6, 3)]);
+  qa.settle();
+  qa.check(turn() === t0 && qa.lua1('return PP_PROBE.lastPath') === p0, `${tag}: a press on a taped orb picks nothing up`);
+  // A locked orb: the same.
+  qa.drag([3, 4]);
+  qa.settle();
+  qa.check(turn() === t0, `${tag}: a press on a locked orb picks nothing up`);
+  // A forced start in the far corner: the ring is on that cell and another press is refused.
+  topUp();
+  qa.lua1('local r = PuzzlesPeonsDB.run; r.startCell = 40; PP_NS.Screens.battle._sync(false); return 1');
+  qa.check(qa.lua1(VIEW_HAZ2) === '', `${tag}: the start ring is on cell 40 of the 7x6 board (${qa.lua1(VIEW_HAZ2)})`);
+  qa.check(qa.lua1(`local v = PP_NS.Screens.battle._state().view; local x, y = v:CellCenter(40); return math.abs(x - 4.5 * 53) < 0.01 and math.abs(y - 5.5 * 53) < 0.01`) === true,
+    `${tag}: cell 40 is the fifth column of the bottom row`);
+  t0 = turn();
+  qa.drag([idx7(1, 5), idx7(2, 5)]);
+  qa.settle();
+  qa.check(turn() === t0, `${tag}: another orb is refused while a start is forced`);
+  qa.drag([40, 41]);
+  qa.settle();
+  qa.check(turn() === t0 + 1 && qa.lua1('return PuzzlesPeonsDB.run.startCell') == null, `${tag}: a move from cell 40 counts and uses the mark up`);
+
+  // A spinner across a long drag: the types on screen are the core's for the path so far.
+  topUp();
+  setRows(quietRows7());
+  qa.lua1('local r = PuzzlesPeonsDB.run; r.board.spin = nil; PP_NS.Board.setCells(r.board, "spin", { 36, 37 }, 3); PP_NS.Screens.battle._sync(false); return 1');
+  qa.drag([idx7(7, 6), idx7(6, 6), idx7(5, 6)], { stopAfter: 2 });
+  const live = qa.lua1(`local S = PP_NS.Screens.battle._state(); local r = PuzzlesPeonsDB.run
+    local b = PP_NS.Board.copy(r.board); PP_NS.Board.applyPath(b, { 42, 41, 40 })
+    local bad = {}
+    for i = 1, 42 do if S.view.cells[i] ~= b.cells[i] then bad[#bad + 1] = i end end
+    return table.concat(bad, ",")`);
+  qa.check(live === '', `${tag}: mid-drag the view's types are the core's for the path so far on 7x6 (${live})`);
+  const upS = qa.cellCenter(qa.boardRect(), idx7(5, 6));
+  qa.w.mouseUp(upS[0], upS[1]);
+  qa.settle();
+
+  // /reload keeps the board and every overlay.
+  topUp();
+  setRows(lineRows7());
+  qa.lua1(`local r = PuzzlesPeonsDB.run; local B = PP_NS.Board; local b = r.board
+    B.lock(b, { 3 }); B.setCells(b, "tape", { 7, 14 }, 3); B.setCells(b, "cloud", { 9, 10 }, 3); B.setMod(b, 25, "hidden", 3); B.setMod(b, 12, "plus", 1)
+    r.startCell = 40
+    PP_NS.Screens.battle._sync(false) return 1`);
+  qa.reload(cov);
+  qa.open();
+  qa.settle();
+  qa.check(qa.screen() === 'battle' && qa.lua1('local b = PuzzlesPeonsDB.run.board return b.cols .. "x" .. b.rows') === '7x6', `${tag}: back on a 7x6 battle after /reload`);
+  qa.check(allViews() === '|||' && qa.lua1('return PP_NS.Screens.battle._state().view.cols') === 7, `${tag}: after /reload the 7x6 view shows every overlay (${allViews()})`);
+  qa.checkIdle(`${tag}: 7x6 battle`);
+  qa.harvest(`board7x6 ${uiScale}`);
+  return qa;
+}
+
+for (const uiScale of [0.64, 1.0]) scenario(uiScale === 0.64 ? 'board7x6' : 'board7x6ui1', `BOARD SIZE 7x6 (#47, #48) at UI scale ${uiScale}: a leader that grants it starts a 7x6 run through the real UI (53 px cells, 371 x 318 flush with the window bottom, the window floor follows the cell), drags and combos in the far column and row, every overlay at once (locks, tape, cloud, cover, dimming, spinner, water, bomb, sparkle, forced start), and /reload${uiScale === 0.64 ? '; then the 6x5 view and the 64 px floor come back for a normal run' : ''}`, (ctx) => {
+  const qa = check7x6(ctx, uiScale);
+  if (uiScale !== 0.64) return;
+  // The same session then abandons the run and starts a normal team: the 6x5 view and the 64 px floor come back.
+  qa.lua1('PuzzlesPeonsDB.run.startCell = nil; return 1');
+  const floor7 = qa.lua1('return PP_NS.UI.MinScale()');
+  qa.lua1('PP_NS.Game.abandonRun(PuzzlesPeonsDB); PP_NS.Game.ackResult(PuzzlesPeonsDB); PP_NS.UI.Show("home"); return 1');
+  qa.advance(400);
+  setupTeam(qa, ['kobold_geomancer', 'kobold_tunneler', 'kobold_vermin', 'kobold_laborer'], 15);
+  qa.startDungeon('elwynn');
+  qa.settle();
+  qa.check(qa.lua1('local b = PuzzlesPeonsDB.run.board return b.cols .. "x" .. b.rows') === '6x5', 'a normal team gets a 6x5 board again');
+  qa.check(qa.lua1('local v = PP_NS.Screens.battle._state().view return v.cols .. "x" .. v.rows .. " " .. v.cs') === '6x5 64', 'the 6x5 view (64 px cells) is the one on screen');
+  qa.check(qa.lua1('local s = PP_NS.Screens.battle._state(); return s.views["7x6"].frame:IsShown()') === false, 'and the 7x6 view is hidden');
+  qa.check(qa.lua1('return PP_NS.UI.MinScale()') <= floor7 + 0.001, 'the window floor is the 64 px one again (never above the 53 px one)');
+  qa.drag(qa.plan({ weak: true }));
+  qa.settle();
+  qa.check(viewBoard(qa) === modelBoard(qa), 'a normal move on the 6x5 board is presented as before');
+});
+// </board7x6>
 // ---------------------------------------------------------------------------------------------------------------
 // Shape awakenings (#6), resists, killers and Recover Bind (#7), Awoken Bind (#17), latent awakenings (#34).
 // Lua sets up state only (awakening lists on the run's members, known boards, forced intents, tokens); every move is a
@@ -7300,6 +7473,408 @@ scenario('awaken2', 'SHAPES, RESISTS, KILLERS, AWOKEN BIND AND LATENTS (#6, #7, 
 });
 
 // ---------------------------------------------------------------------------------------------------------------
+// #9/#37: saved-team sockets and badges, through the real controls.
+function chooseAssist(qa,uid) {
+  const p='PP_PROBE.screens.team.tactics.picker';
+  qa.lua1(`local p=${p}; for i,o in ipairs(PP_NS.UI.Data.assistOptions(p.slot)) do if o.uid==${uid} then p.list:ScrollTo(i-1); break end end; return 1`);
+  const cell=qa.lua1(`for i,r in ipairs(${p}.list.cells) do if r.option and r.option.uid==${uid} and r:IsVisible() then return i end end`);
+  qa.check(!!cell,'assist candidate is in the scrolled list');
+  if(cell) qa.clickRegion(`${p}.list.cells[${cell}].button`,'choose assist');
+}
+function tacticsScenario(ctx,uiScale) {
+  const qa=ctx.make({uiScale}); qa.chooseStarter('murloc');
+  const team='PP_PROBE.screens.team',t=team+'.tactics',p=t+'.picker';
+  qa.mustClickText('Team'); qa.clickRegion(team+'.slots[1]','arm leader slot');
+  qa.clickRegion(t+'.sockets[1]','empty assist socket');
+  qa.check(qa.exact('Choose an assist: slot 1').length>0,'assist picker opens');
+  qa.clickRegion(p+'.list.cells[1].button','a member cannot assist');
+  qa.check(qa.containing('An assist must be outside this team.').length>0,'member exclusion explained');
+  qa.clickRegion(p+'.done','Done');
+  qa.check(qa.lua1(`return ${team}.armed`)==null,'assist inspection cancels placement');
+  qa.check(qa.lua1(`return ${team}.slots[1].caption:GetText()`)==='Leader','cancel restores the unarmed caption');
+  qa.clickRegion(t+'.badge','badge picker'); qa.clickRegion(p+'.list.cells[1].button','locked badge');
+  qa.check(qa.containing('Clear Elwynn Forest to unlock.').length>0,'badge unlock explained');
+  qa.clickRegion(p+'.done','Done');
+  const uids=qa.lua1(`local p=PuzzlesPeonsDB.profile; local a=PP_PROBE.give("kobold_miner",15,2); local b=PP_PROBE.give("riverpaw_mystic",15,1)
+    for _,d in ipairs({"elwynn","westfall","deadmines","shadowfang"}) do p.dungeons[d]={unlocked=true,clears=1} end
+    p.tutorial.drag=true; return a..","..b`).split(',').map(Number);
+  const host=qa.lua1('return PuzzlesPeonsDB.profile.teams[1][1]');
+  qa.clickRegion(t+'.sockets[1]','assign first assist'); chooseAssist(qa,uids[0]);
+  qa.check(qa.lua1('return PuzzlesPeonsDB.profile.teamConfig[1].assists[1]')===uids[0],'assist committed to slot');
+  qa.check(qa.containing('Using Mine Gems from Kobold Miner.').length>0,'detail names inherited skill and source');
+  qa.check(qa.lua1(`return ${team}.detail.activeName:GetText()`)==='Active: Mine Gems    Cooldown 5','detail shows skill level plus inherited penalty');
+  qa.check(qa.lua1(`return ${team}.detail.skill:GetText()`).includes('cd 7->5'),'skill-level comparison includes inheritance penalty');
+  qa.hoverRegion(team+'.slots[1]');
+  qa.check(qa.tip().includes('Active: Mine Gems (cooldown 5)'),'team card tooltip uses inherited cooldown');
+  qa.check(qa.tip().includes('Using Mine Gems from Kobold Miner.'),'team card tooltip names the source'); qa.unhover();
+  qa.clickRegion(t+'.sockets[2]','assign second assist'); chooseAssist(qa,uids[1]);
+  qa.check(qa.lua1('return PP_NS.Game.restrictedCheck(PuzzlesPeonsDB,"deadmines").met')===false,'healing equipped skill breaks no-healers');
+  qa.lua1(`PP_NS.UI.Show("team",${uids[0]}); return 1`);
+  qa.check(qa.exact('Assisting').length>0,'assisting creature is marked and cannot join');
+  qa.clickRegion(team+'.detail.addRemove','try adding assist body');
+  qa.check(qa.containing('Remove its assist assignment').length>0,'locked membership explained');
+  qa.lua1(`PP_NS.UI.Show("team",${host}); return 1`);
+  for(const [i,key,mark] of [[1,'steady_hands','M'],[2,'field_medic','R'],[3,'stalwart_guard','H'],[4,'quick_start','S']]) {
+    qa.clickRegion(t+'.badge','choose badge'); qa.clickRegion(`${p}.list.cells[${i}].button`,key);
+    qa.check(qa.lua1('return PuzzlesPeonsDB.profile.teamConfig[1].badge')===key,key+' saved');
+    qa.check(qa.lua1(`return ${team}.tabs:TabOf(1).label:GetText()`)==='1'+mark,key+' marked on tab');
+  }
+  qa.clickRegion(team+'.tabs:TabOf(2)','copy into Team 2');
+  qa.check(qa.lua1('return PuzzlesPeonsDB.profile.activeTeam')===2,'copied team selected');
+  qa.check(qa.lua1('return PuzzlesPeonsDB.profile.teamConfig[2].assists[1]')===uids[0],'copy carries assist');
+  qa.clickRegion(t+'.sockets[1]','remove assist in copy'); qa.clickRegion(p+'.remove','Remove assist');
+  qa.check(qa.lua1('return PuzzlesPeonsDB.profile.teamConfig[1].assists[1]')===uids[0],'original assist preserved');
+  qa.clickRegion(t+'.badge','clear copied badge'); qa.clickRegion(p+'.remove','No badge');
+  qa.check(qa.lua1('return PuzzlesPeonsDB.profile.teamConfig[2].badge')==null,'badge can be removed');
+  qa.clickRegion(team+'.tabs:TabOf(1)','switch back');
+  qa.reload(cov); qa.open(); qa.mustClickText('Team');
+  qa.check(qa.lua1('return PuzzlesPeonsDB.profile.teamConfig[1].badge')==='quick_start','choices survive reload');
+  qa.clickRegion(t+'.sockets[1]','reopen inherited choice'); chooseAssist(qa,uids[0]);
+  qa.lua1('PP_NS.UI.Show("home"); return 1'); qa.startDungeon('elwynn');
+  const S='PP_NS.Screens.battle._state()';
+  qa.check(qa.lua1('return PuzzlesPeonsDB.run.team[1].active')==='mine_gems','run snapshots inherited active');
+  qa.check(qa.lua1('return PuzzlesPeonsDB.run.team[1].cdMax')===5,'run snapshots penalty');
+  // The inherited skill's start charge, the team's Skill Boost awakenings (#5) and the badge's one more turn.
+  const wantCd = qa.lua1(`local t = PuzzlesPeonsDB.run.team; local boost = PP_NS.Awaken.skillBoost(PP_NS.Awaken.teamCounts(t))
+    return math.max(1, PP_NS.Run.startCd(t[1].cdMax) - boost - 1)`);
+  qa.check(qa.lua1('return PuzzlesPeonsDB.run.team[1].cd')===wantCd,`badge starts inherited active one turn closer (want ${wantCd})`);
+  qa.hoverRegion(S+'.cards[1]'); qa.check(qa.tip().includes('Using Mine Gems from Kobold Miner.'),'battle tooltip names assist'); qa.unhover();
+  qa.lua1(`local r=PuzzlesPeonsDB.run; r.team[1].cd=0; r.enemies[1].hp=1000000; r.enemies[1].maxHp=1000000
+    r.enemies[1].cd=50; r.enemies[1].intent=PP_NS.Combat.makeIntent(r,r.enemies[1],PP_NS.RNG.new(937)); PP_NS.Screens.battle._sync(false); return 1`);
+  const n=qa.coverage().pres['active:spawn']||0;
+  qa.clickRegion(S+'.cards[1]','use inherited active'); qa.settle();
+  qa.check((qa.coverage().pres['active:spawn']||0)>n,'inherited spawn effect presented');
+  qa.check(qa.lua1('return PuzzlesPeonsDB.run.team[1].cd')===5,'inherited active resets its full cooldown');
+  qa.lua1('PuzzlesPeonsDB.run.team[1].cd=0; PP_NS.Screens.battle._sync(false); return 1');
+  qa.clickRegion(S+'.cards[1]','skip inherited active'); qa.lua1('PP_NS.Screens.battle._skip(); return 1'); qa.settle();
+  qa.check(viewBoard(qa)===modelBoard(qa),'skipped inherited active ends at committed board');
+  qa.reload(cov); qa.open(); qa.check(viewBoard(qa)===modelBoard(qa),'reload retains inherited skill result');
+  qa.check(qa.lua1('return PuzzlesPeonsDB.run.team[1].assist.uid')===uids[0],'reload retains assist snapshot');
+  qa.lua1(`PP_NS.UI.Show("team",${host}); return 1`);
+  qa.clickRegion(t+'.sockets[1]','assist locked in run');
+  qa.check(qa.containing("You can't change the team during a run.").length>0,'assist run lock explained');
+  qa.clickRegion(t+'.badge','badge in run'); qa.clickRegion(p+'.list.cells[1].button','locked badge in run');
+  qa.check(qa.lua1('return PuzzlesPeonsDB.run.badge')==='quick_start','run badge remains unchanged');
+  qa.clickRegion(p+'.done','Done'); qa.harvest('tactics');
+}
+scenario('tactics','assists, badge unlocks, saved teams, inherited skill and reload',ctx=>tacticsScenario(ctx,1));
+scenario('tacticsSmall','assist sockets and pickers at minimum window scale',ctx=>tacticsScenario(ctx,0.64));
+
+// #52 Core rules: covered line refusal, clearing flood clocks, plus materials and source ownership.
+scenario('integrationCore','integration rule regressions through real battle and Team controls',ctx=>{
+  const qa=ctx.make(); qa.chooseStarter('murloc');
+  const S='PP_NS.Screens.battle._state()',team='PP_PROBE.screens.team';
+  setupTeam(qa,['rime_elemental','earth_elemental'],20);
+  qa.startDungeon('elwynn');
+  qa.lua1(`local r=PuzzlesPeonsDB.run; r.team[1].cd=0
+    PP_NS.Board.flood(r.board,PP_NS.Board.lineCells(r.board,"col",1),2)
+    PP_NS.Screens.battle._sync(false); return 1`);
+  const rng=qa.lua1('return PuzzlesPeonsDB.run.rng');
+  qa.clickRegion(S+'.cards[1]','covered Icebound Wall'); qa.advance(150);
+  qa.check(qa.lua1('local _,why=PP_NS.Skills.canUse(PuzzlesPeonsDB.run,1); return PP_NS.UI.Data.reason(why)')==='That line is covered by water or rubble.','covered line reason is available to the presentation hook');
+  qa.check(qa.lua1('return PuzzlesPeonsDB.run.team[1].cd')===0,'refusal keeps the active ready');
+  qa.check(qa.lua1('return PuzzlesPeonsDB.run.rng')===rng,'refusal leaves RNG untouched');
+  qa.lua1('PuzzlesPeonsDB.run.board.fx[1]=nil; PP_NS.Screens.battle._sync(false); return 1');
+  qa.clickRegion(S+'.cards[1]','partially exposed Icebound Wall'); qa.settle();
+  qa.check(qa.lua1('return PuzzlesPeonsDB.run.team[1].cd')>0,'one dry cell permits the active');
+  qa.check(viewBoard(qa)===modelBoard(qa),'line presentation matches committed board');
+  // Forced one-hit floor and a quiet Nature match: the clearing turn must expire the water.
+  qa.lua1(`local r=PuzzlesPeonsDB.run
+    r.board=PP_NS.Board.fromRows({"INLDIN","LDINLD","NLDINL","DINLDI","NNHNFL"})
+    PP_NS.Board.flood(r.board,{1},1)
+    for i,e in ipairs(r.enemies) do e.hp=i==1 and 1 or 0; if i>1 then e.dead=true end end
+    PP_NS.Screens.battle._sync(false); return 1`);
+  exactDrag(qa,[28,27],'clearing flood');
+  qa.check(qa.lua1('return PuzzlesPeonsDB.run.floor')===2,'forced floor is cleared');
+  qa.check(qa.lua1('return PuzzlesPeonsDB.run.board.fx')==null,'water expires on clearing move');
+  qa.check(viewBoard(qa)===modelBoard(qa),'clearing tick presentation matches core');
+  abandonRun(qa); qa.leaveResults();
+  const uid=qa.lua1('local p=PuzzlesPeonsDB.profile; p.gold=10000; p.items={fire_essence=4}; return p.teams[1][1]');
+  qa.lua1(`PP_NS.UI.Show("team",${uid}); return 1`); qa.clickRegion(team+'.upgrades','upgrade host');
+  qa.clickRegion(team+'.upgradePanel.rows[1].button','spend any-colour material');
+  qa.check(qa.lua1('return PuzzlesPeonsDB.profile.items.fire_essence')===3,'other-colour stock is consumed');
+  qa.check(qa.lua1(`return PuzzlesPeonsDB.profile.collection[${uid}].plus.hp`)===1,'point committed');
+  qa.clickRegion(team+'.upgradePanel.done','Done');
+  // Core flag and shared text are the handoff for the presentation agent's continue line.
+  qa.lua1(`local p=PuzzlesPeonsDB.profile; p.teams[p.activeTeam]={${uid}}; p.collection[${uid}].level=15
+    assert(PP_NS.Game.startRun(PuzzlesPeonsDB,"shadowfang",52)); return 1`);
+  qa.check(qa.lua1('return PP_NS.Game.continueInfo(PuzzlesPeonsDB).underleveled')===true,'underlevelled offer flag uses run snapshot');
+  qa.check(qa.lua1('return PP_NS.UI.Data.continueWarning()')==='Low team level: a continue may not be enough.','continue warning text is available to the view');
+  qa.lua1(`local r=PuzzlesPeonsDB.run
+    PP_NS.Skills.applyEffects(r,{{kind="attributeChange",attr="fire",turns=2}},PP_NS.RNG.new(52),r.team[1])
+    PP_NS.Economy.grant(PuzzlesPeonsDB,"gift","core52",20,1795017600)
+    r.hp=0; r.downed=true; PP_NS.UI.Show("battle"); return 1`);
+  qa.answerContinue('continue');
+  qa.check(qa.lua1('return PuzzlesPeonsDB.run.team[1].attr')==='fire','continue keeps the active colour');
+  qa.reload(cov); qa.open();
+  qa.check(qa.lua1('return PuzzlesPeonsDB.run.team[1].attributeChange.source')==='active','source marker survives reload');
+  qa.harvest('integration core');
+});
+
+// #52 Presentation and text: what the integration review asked the screens to say. Every check reads the real
+// widgets; Lua sets up the profile, a results fixture or a battle state (each says so).
+const review52Fmt = (n) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+function review52Scenario(ctx, uiScale) {
+  const qa = ctx.make({ seed: 5252, uiScale });
+  const at = `scale ${uiScale}`;
+  // A one-line text shows in full (wholeText is for wrapped blocks).
+  const notCut = (expr) => qa.lua1(`local fs = ${expr}; return fs:IsVisible() and not fs:IsTruncated()`) === true;
+  qa.chooseStarter('kobold');
+  setupTeam(qa, ['mekgineer_thermaplugg', 'gnome_jewelcrafter', 'twilight_flamecaller', 'kobold_gemcutter', 'master_tinker'], 20, `
+    for _, k in ipairs({ "timber_wolf", "hogger", "black_whelp", "murloc_tidehunter" }) do PP_PROBE.give(k, 20) end
+    for _, k in ipairs(PP_NS.DungeonOrder) do p.dungeons[k].clears = 2; p.medals[k] = { cleared = true } end
+    p.dungeons.proving_grounds.clears = 0; p.medals.proving_grounds = nil
+    p.gold = 123456
+    for _, k in ipairs({ "helperHint", "active", "bind", "comboShield", "absorb", "blight", "target", "enhanced", "flood", "locks" }) do p.tutorial[k] = true end
+    PP_NS.Economy.grant(PuzzlesPeonsDB, "gift", "review52", 30, 1795017600); PP_NS.Economy.markSeen(PuzzlesPeonsDB, 999)`);
+  toHome(qa);
+
+  // ---- Item 9: no material yet, so the tooltips stay as they were; with materials both list all five.
+  qa.check(!/Materials:/.test(qa.tipOf(`${HOME}.gold`)), `${at}: without a material the gold tooltip has no materials line`);
+  qa.lua1(`local it = PuzzlesPeonsDB.profile.items; it.fire_essence, it.frost_essence, it.nature_essence, it.shadow_essence = 23, 4, 1038, 112
+    PP_NS.UI.Refresh(); return 1`);
+  qa.unhover();
+  const five = /Materials: Cinder Shard 23, Rime Pearl 4, Wildheart Seed 1038, Dawn Crystal 0, Grave Dust 112/;
+  qa.check(five.test(qa.tipOf(`${HOME}.gold`)), `${at}: the gold tooltip lists the five materials (${qa.tip()})`);
+  tipInside(qa, `${at}, gold tooltip`);
+  qa.check(five.test(qa.tipOf('PuzzlesPeonsFrame.candles')), `${at}: so does the Candle tooltip (${qa.tip().slice(0, 80)})`);
+  tipInside(qa, `${at}, Candle tooltip`);
+  qa.check(/or in the shop on materials and supplies/.test(qa.tipOf('PuzzlesPeonsFrame.nav.buttons.recruit')), `${at}: the Recruit button's tooltip names the shop (${qa.tip()})`);
+  qa.unhover();
+
+  // ---- Item 14: the Proving Grounds card. The numbers come from content, never from this file.
+  const ranks = qa.lua1('local t = {} for _, r in ipairs(PP_NS.Dungeons.proving_grounds.ranked.ranks) do t[#t + 1] = r.id .. "=" .. r.min end return table.concat(t, ",")')
+    .split(',').map((s) => s.split('='));
+  const [topId, topMin] = ranks[0];
+  const cardState = () => plain(qa.lua1(`return ${HOME}.list.cells[${qa.homeCell('proving_grounds')}].state:GetText()`));
+  qa.check(cardState() === `Scored: rank ${topId} from ${review52Fmt(topMin)} points`, `${at}: before a scored win the card says what the top rank takes (${cardState()})`);
+  const cardTip = qa.tipOf(`${HOME}.list.cells[${qa.homeCell('proving_grounds')}]`);
+  qa.check(cardTip.includes(`Ranks: ${topId} at ${review52Fmt(topMin)} points`) && /A new best score pays 1 Candle, once a week\./.test(cardTip),
+    `${at}: its tooltip lists the thresholds and the weekly Candle (${cardTip.slice(0, 200)})`);
+  tipInside(qa, `${at}, Proving Grounds tooltip`);
+  qa.unhover();
+  const [secondId, secondMin] = ranks[1];
+  qa.lua1(`local p = PuzzlesPeonsDB.profile
+    p.dungeons.proving_grounds.clears = 2; p.medals.proving_grounds = { cleared = true }
+    p.ranked = { proving_grounds = { best = ${Number(secondMin) + 93}, bestRank = "${secondId}", claimed = { ["${secondId}"] = true } } }
+    PP_NS.UI.Refresh(); return 1`);
+  toHome(qa);
+  qa.check(cardState() === `Best rank ${secondId}: ${review52Fmt(Number(secondMin) + 93)} points    ${topId} from ${review52Fmt(topMin)}`,
+    `${at}: with a best rank the card names the next one (${cardState()})`);
+  qa.check(notCut(`${HOME}.list.cells[${qa.homeCell('proving_grounds')}].state`), `${at}: and the line is not cut off`);
+  qa.lua1(`PuzzlesPeonsDB.profile.ranked.proving_grounds.bestRank = "${topId}"; PP_NS.UI.Refresh(); return 1`);
+  toHome(qa);
+  qa.check(!/ from /.test(cardState()), `${at}: at the top rank there is no next rank (${cardState()})`);
+
+  // ---- Items 6, 9 and 19: Results (fixtures in the core's shape).
+  showResult(qa, `r.result = "victory"; r.dungeon = "gnomeregan"; r.hp = 1200; r.firstClear = true; r.xp = 2390; r.gold = 1730
+    r.recap.lastHit = nil
+    r.items = { "thermaplugg_gyro_core", "frost_essence", "holy_essence", "frost_essence" }
+    r.medals = { { id = "cleared", name = "Cleared", gold = 300, dungeon = "gnomeregan" }, { id = "swift", name = "Swift", gold = 450, dungeon = "gnomeregan" },
+      { id = "restricted", name = "Restricted", gold = 450, dungeon = "gnomeregan" } }
+    r.currency = { total = 8, balance = 38, grants = { { source = "firstClear", amount = 3, detail = "gnomeregan" },
+      { source = "medal", amount = 1, detail = "gnomeregan:cleared" }, { source = "medal", amount = 1, detail = "gnomeregan:swift" },
+      { source = "medal", amount = 1, detail = "gnomeregan:restricted" }, { source = "daily", amount = 2 } } }`);
+  const candleLine = () => plain(qa.lua1(`return ${RES}.candlesBox:IsVisible() and ${RES}.candlesBox.text:GetText() or ""`));
+  qa.check(/^\+8 Candles:  first clear 3, .*first win today 2$/.test(candleLine()), `${at}: Results has the Candles line with its sources (${candleLine()})`);
+  qa.check(notCut(`${RES}.candlesBox.text`), `${at}: and it is not cut off`);
+  const candleTip = qa.tipOf(`${RES}.candlesBox`);
+  qa.check(/\+3  First clear: Gnomeregan/.test(candleTip) && /\+1  Swift medal: Gnomeregan/.test(candleTip) && /\+2  First win of the day/.test(candleTip),
+    `${at}: its tooltip lists every grant (${candleTip})`);
+  tipInside(qa, `${at}, Candles tooltip`);
+  qa.unhover();
+  const news = plain(qa.lua1(`local t = {} for _, l in ipairs(${RES}.news) do if l:IsVisible() then t[#t + 1] = l.text:GetText() end end return table.concat(t, " | ")`));
+  qa.check(/Material: Rime Pearl x2/.test(news) && /Material: Dawn Crystal/.test(news) && !/Trophy: (Rime Pearl|Dawn Crystal)/.test(news),
+    `${at}: materials are named as materials, the same one once with its count (${news})`);
+  qa.check(/Gyro-Core/.test(news) && !/Material: Thermaplugg/.test(news), `${at}: a first clear's trophy is still a trophy (${news})`);
+  const chips = plain(qa.lua1(`local t = {} for _, c in ipairs(${RES}.medals) do if c:IsVisible() then t[#t + 1] = c.text:GetText() end end return table.concat(t, " | ")`));
+  qa.check(/Cleared\s+\+300/.test(chips) && /Swift\s+\+450/.test(chips) && /Restricted\s+\+450/.test(chips), `${at}: three medal chips all keep their gold (${chips})`);
+  const chipEnd = qa.lua1(`local c = ${RES}.medals[3]; return c:GetRight() <= ${RES}.medalsBox:GetRight() + 0.5`);
+  qa.check(chipEnd === true, `${at}: and the third chip ends inside the row`);
+  checkResultsFit(qa, `${at}, a first clear with Candles`);
+  qa.hoverSweep();
+  // A result too full for the line: it folds into the totals row and keeps its tooltip (the medal lines keep theirs).
+  showResult(qa, `r.result = "victory"; r.dungeon = "elwynn"; r.floor = 4; r.floors = 4; r.hp = 900; r.recap.lastHit = nil
+    r.recruits = { { key = "timber_wolf", duplicate = false, skill = 0 }, { key = "kobold_miner", duplicate = false, skill = 0 },
+      { key = "murloc_forager", duplicate = false, skill = 0 }, { key = "young_forest_bear", duplicate = false, skill = 0 } }
+    r.items = { "fire_essence", "shadow_essence" }
+    r.medals = { { id = "cleared", name = "Cleared", gold = 50, dungeon = "elwynn" } }
+    r.medalsMissed = { { id = "swift", name = "Swift", need = 10, got = 14, met = false, desc = "Win in 10 turns or fewer" },
+      { id = "restricted", name = "Restricted", need = "No Fire creatures", got = { "Kobold Geomancer" }, met = false, desc = "No Fire creatures" } }
+    r.camp = { xp = 60, count = 3, levelUps = { { key = "hogger", from = 3, level = 4 } } }
+    r.supplies = { used = { "frost_oil" }, returned = { "minor_healing_potion" } }
+    r.currency = { total = 6, balance = 36, grants = { { source = "firstClear", amount = 3, detail = "elwynn" },
+      { source = "medal", amount = 1, detail = "elwynn:cleared" }, { source = "daily", amount = 2 } } }`);
+  const folded = qa.lua1(`return ${RES}.layout.candlesFolded`);
+  qa.check(folded === true && candleLine() === '' && qa.lua1(`return ${RES}.candlesMini:IsVisible() and ${RES}.candlesMini.text:GetText()`) === '+6',
+    `${at}: a full result folds the Candles into the totals row (folded ${folded}, brief ${qa.lua1(`return ${RES}.layout.brief`)})`);
+  qa.check(/\+3  First clear: Elwynn Forest/.test(qa.tipOf(`${RES}.candlesMini`)), `${at}: and it keeps the tooltip (${qa.tip()})`);
+  qa.unhover();
+  const miniClear = qa.lua1(`local m, g, x = ${RES}.candlesMini.text, ${RES}.goldText, ${RES}.xpIcon; return m:GetLeft() >= g:GetRight() and ${RES}.candlesMini.icon:GetRight() <= x:GetLeft()`);
+  qa.check(miniClear === true, `${at}: it sits between the gold and the XP without touching either`);
+  checkResultsFit(qa, `${at}, a full result`);
+  // No Candles: no line. A continued ranked run: the core's parts line, whole.
+  showResult(qa, `r.result = "victory"; r.dungeon = "proving_grounds"; r.floor = 5; r.floors = 5; r.hp = 2000; r.continues = 1; r.recap.lastHit = nil
+    r.ranked = { rank = "B", score = 1293, parts = { speed = 320, combos = 640, damage = 333, hp = 0, continued = true }, best = false, bestScore = 1693, gold = 0, firstRank = false }`);
+  qa.check(candleLine() === '', `${at}: a result that paid no Candles has no Candles line`);
+  const parts = plain(qa.lua1(`return ${RES}.rankedBox.parts:GetText()`));
+  qa.check(/HP left 0 \(continued\)$/.test(parts) && notCut(`${RES}.rankedBox.parts`), `${at}: a continued run's parts line says so, whole (${parts})`);
+  checkResultsFit(qa, `${at}, a continued ranked run`);
+  qa.lua1('PuzzlesPeonsDB.lastResult = nil; PP_NS.UI.Show("home"); return 1');
+  qa.advance(200);
+
+  // ---- Items 9 and 12 and the plus cap: Team. An evolved form's Evolve tooltip; the Upgrades panel.
+  const hogger = qa.lua1(`local p = PuzzlesPeonsDB.profile; p.gold = 123456
+    local wolf = PP_NS.Profile.findByKey(p, "timber_wolf"); assert(PP_NS.Game.evolve(PuzzlesPeonsDB, wolf.uid, "winter_wolf"))
+    local hog = PP_NS.Profile.findByKey(p, "hogger"); assert(PP_NS.Game.evolve(PuzzlesPeonsDB, hog.uid))
+    return hog.uid`);
+  qa.lua1(`PP_NS.UI.Show("team", ${hogger}); return 1`);
+  qa.advance(200);
+  const evoTip = qa.tipOf(`${TEAMS}.detail.evolve`);
+  qa.check(/This creature has no further form\./.test(evoTip) && !/Starter leaders/.test(evoTip), `${at}: an evolved form's Evolve tooltip (${evoTip})`);
+  qa.unhover();
+  qa.clickRegion(`${TEAMS}.upgrades`, 'Upgrades');
+  qa.advance(150);
+  const panel = `${TEAMS}.upgradePanel`;
+  const material = plain(qa.lua1(`return ${panel}.material:GetText()`));
+  qa.check(/23\s+4\s+1036\s+0\s+112$/.test(material.replace(/\n/g, ' ')), `${at}: the Upgrades panel shows all five material counts (${material.replace(/\n/g, ' / ')})`);
+  const cap = qa.lua1('return PP_NS.Progression.PLUS_MAX');
+  const row = plain(qa.lua1(`return ${panel}.rows[1].label:GetText() .. " ; " .. ${panel}.rows[1].cost:GetText() .. " ; " .. ${panel}.limitCost:GetText()`));
+  qa.check(row.includes(`HP 0 / ${cap} `) && /1 Wildheart Seed \+ 50 gold/.test(row) && !/essence/i.test(row + material),
+    `${at}: a plus row shows the core's cap and the material the next point takes, and nothing says "essence" (${row.replace(/\n/g, ' / ')})`);
+  qa.check(/any colour/.test(qa.tipOf(`${panel}.rows[1].button`)), `${at}: the Add point tooltip says any colour counts (${qa.tip()})`);
+  qa.unhover();
+  qa.hoverSweep();
+  qa.clickRegion(`${panel}.done`, 'Done');
+
+  // ---- Item 10: the Book. The branch not taken, and a seen form that says how to reach it.
+  qa.mustClickText('Book');
+  qa.advance(200);
+  const select = (key) => { qa.lua1(`${BOOK}:Select("${key}"); ${BOOK}:ShowSelected(); return 1`); qa.advance(100); };
+  select('timber_wolf_ascended');
+  qa.check(detailText(qa, 'owned') === 'Branch not taken. Yours became Winter Wolf.' && detailText(qa, 'activeName') !== '' && detailText(qa, 'stats1') !== '',
+    `${at}: the form not taken reads as a branch, with its page filled in (${detailText(qa, 'owned')})`);
+  qa.check(notCut(`${BOOK}.detail.owned`), `${at}: the branch line is not cut off`);
+  const counts = qa.lua1('local c = PP_NS.Book.counts(PuzzlesPeonsDB.profile); return c.owned .. "/" .. c.total .. "/" .. c.seen').split('/');
+  qa.check(bookCount(qa) === countText(counts[0], counts[1], counts[2]), `${at}: the header count includes it (${bookCount(qa)})`);
+  qa.check(qa.lua1('local p = PuzzlesPeonsDB.profile; return PP_NS.Book.state(p, "timber_wolf_ascended") .. "," .. PP_NS.Book.state(p, "winter_wolf")') === 'branch,owned', `${at}: one form owned, the other a branch`);
+  select('murloc_tidecaller');
+  qa.check(detailText(qa, 'note') === 'Evolve Murloc Tidehunter to see its stats, skills and story.', `${at}: a seen form says to evolve its base (${detailText(qa, 'note')})`);
+  select('hogger_ascended');
+  qa.check(detailText(qa, 'leaderName') === 'Leader skill: Dread of Elwynn' && detailText(qa, 'activeName').startsWith('Active: Dread Maul'),
+    `${at}: a form's skills have their own names (${detailText(qa, 'leaderName')})`);
+  qa.hoverSweep();
+
+  // ---- The draw pool: a copy of a creature at full skill pays a material now.
+  qa.lua1(`local e = PP_NS.Profile.lineEntry(PuzzlesPeonsDB.profile, "hogger"); e.skill = PP_NS.Progression.skillCap(e.key); return 1`);
+  const drawTip = qa.lua1(`for _, r in ipairs(PP_NS.UI.Data.drawInfo().rows) do if r.key == "hogger" then return r.tip end end return ""`);
+  qa.check(drawTip === 'You own it at full skill. Another copy from a draw pays 1 Wildheart Seed.', `${at}: the pool row of a full-skill creature (${drawTip})`);
+  qa.mustClickText('Recruit');
+  qa.advance(200);
+  qa.check(/or it pays a material once the skill is full/.test(plain(qa.lua1(`return ${RECRUIT}.offer.text:GetText()`))), `${at}: the draw offer says so too`);
+  qa.hoverSweep();
+
+  // ---- Battle. Heroic Westfall's last floor with the team effects set (forced: natural play needs three dungeons).
+  toHome(qa);
+  const wf = qa.homeCell('westfall');
+  qa.clickRegion(`${HOME}.list.cells[${wf}].mode.halves[2]`, 'Heroic');
+  qa.advance(100);
+  qa.clickRegion(`${HOME}.list.cells[${qa.homeCell('westfall')}].start`, 'Start');
+  qa.advance(1500);
+  qa.settle();
+  qa.check(qa.lua1('local r = PuzzlesPeonsDB.run; return r ~= nil and r.heroic == true and r.dungeon == "westfall"') === true, `${at}: a Heroic Westfall run started`);
+  qa.lua1(`local ns = PP_NS; local run = PuzzlesPeonsDB.run; local B = ns.Board
+    run.floor = 5; ns.Run.spawnFloor(run, ns.RNG.new(3), {}, false)
+    run.board = B.fromRows({ "FLLDNH", "IFNDHN", "LDIFND", "HNDLIF", "DHFNLI" })
+    B.flood(run.board, B.bottomRows(run.board, 1), 2)
+    B.lock(run.board, { 26 })
+    run.status = { buffs = {}, veil = { mult = 0.5, turns = 2 }, atkDown = { reduce = 0.25, turns = 2 }, rcvDown = { reduce = 0.25, turns = 1 } }
+    ns.Combat.swapLeader(run, 3); run.status.leaderSwap = { slot = 3, turns = 2 }
+    ns.Combat.attributeChange(run, { 1, 2, 3, 4, 5 }, "shadow", 1)
+    for _, m in ipairs(run.team) do if m.attributeChange then m.attributeChange.source = "enemy" end end
+    run.enemies[1].status = { damageAbsorb = { threshold = 3000, turns = 2 }, absorb = { attr = "fire", turns = 2 } }
+    run.enemies[1].intent = ns.Combat.makeIntent(run, run.enemies[1], ns.RNG.new(11))
+    ns.Screens.battle._sync(true); return 1`);
+  qa.advance(300);
+  // Item 16: the plate.
+  const plate = qa.lua1(`local p = ${BS}.slots[1].rulePlates.damageAbsorb; return p:IsVisible() and p.line1:GetText() or ""`);
+  qa.check(plate === 'Heals from hits of 3,000+' && notCut(`${BS}.slots[1].rulePlates.damageAbsorb.line1`), `${at}: the threshold absorb plate (${plate})`);
+  qa.check(qa.lua1(`local s = ${BS}.slots[1]; return s.absorbPlate:IsVisible() and s.absorbPlate.line1:GetText()`) === 'Absorbs Fire', `${at}: beside "Absorbs Fire", which keeps its wording`);
+  qa.check(/Heals from hits of 3,000\+ \(2 turns\)/.test(qa.tipOf(`${BS}.slots[1]`)), `${at}: the enemy's tooltip agrees (${qa.tip().slice(0, 160)})`);
+  // Item 18: each cut has its own chip icon; Scramble and the changed colour have chips.
+  const chipList = qa.lua1(`local t = {} for _, c in ipairs(${BS}.debuffChips.chips) do if c:IsVisible() then t[#t + 1] = tostring(c.icon:GetTexture()):lower() end end return table.concat(t, ";")`).split(';');
+  qa.check(chipList.length === 5 && new Set(chipList).size === 5, `${at}: Weaken, Wither, the Veil, Scramble and the changed colour each have their own chip icon (${chipList.map((s) => s.split(/[\\/]/).pop()).join(', ')})`);
+  // Skill Drain (forced here, after the five: a sixth chip would fold the last one into "+1").
+  qa.lua1(`local run = PuzzlesPeonsDB.run; run.team[2].cd = run.team[2].cdMax + 2; PP_NS.Screens.battle._sync(true); return 1`);
+  qa.advance(200);
+  const delayChip = qa.lua1(`for _, c in ipairs(${BS}.debuffChips.chips) do if c:IsVisible() and tostring(c.icon:GetTexture()):lower():find("pocketwatch", 1, true) then return c.text:GetText() end end return ""`);
+  qa.check(/\+2$/.test(delayChip), `${at}: a delayed skill adds its own chip (${delayChip})`);
+  const hpTip = qa.tipOf(`${BS}.debuffChips.frame`) || qa.tip();
+  // Item 3: the cards say what was done to them.
+  const tip = (slot) => qa.tipOf(`${BS}.cards[${slot}]`);
+  qa.check(/Leading for 2 more turn\(s\): an enemy swapped your leader\./.test(tip(1)), `${at}: the swapped-in leader's tooltip (${qa.tip().slice(-150)})`);
+  qa.check(/Your leader, swapped out for 2 more turn\(s\)\./.test(tip(3)), `${at}: the real leader's tooltip (${qa.tip().slice(-150)})`);
+  qa.check(/Delayed: an enemy pushed this skill 2 turn\(s\) past its cooldown\./.test(tip(2)) && /Attacks as Shadow for 1 more turn\(s\)\. Its own colour is Holy\./.test(qa.tip()),
+    `${at}: a delayed skill and a changed colour (${qa.tip().slice(-220)})`);
+  tipInside(qa, `${at}, card tooltip`);
+  qa.unhover();
+  const cdColor = qa.lua1(`local r, g = ${BS}.cards[2].cd:GetTextColor(); return r > 0.9 and g < 0.6`);
+  qa.check(cdColor === true, `${at}: the delayed cooldown counts down in red`);
+  // Item 17: the flood counter is in the lower left, the padlock keeps the lower right.
+  qa.check(qa.lua1(`return (select(1, ${BS}.view.water[26].count:GetPoint()))`) === 'BOTTOMLEFT', `${at}: the flood counter sits lower left`);
+  // The core's refusal: Gem Seam while the whole bottom row is under water.
+  const gem = qa.lua1('for i, m in ipairs(PuzzlesPeonsDB.run.team) do if m.key == "kobold_gemcutter" then m.cd = 0; return i end end return 0');
+  qa.lua1('PP_NS.Screens.battle._sync(true); return 1');
+  qa.clickRegion(`${BS}.cards[${gem}]`, 'Gem Seam on a flooded row');
+  qa.advance(100);
+  qa.check(qa.lua1(`local b = ${BS}.refusalBox; return b ~= nil and b:IsVisible() and b.label:GetText()`) === 'That line is covered by water or rubble.', `${at}: a covered line is refused over the card`);
+  qa.advance(2000);
+  // Item 3: a one-time hint waits while an enemy label plays in the band over the models (forced label and intent).
+  qa.lua1(`local run = PuzzlesPeonsDB.run
+    run.status = { buffs = {} }; run.board.fx = nil
+    for _, m in ipairs(run.team) do if m.attributeChange then m.attr, m.attributeChange = m.attributeChange.original, nil end end
+    run.enemies[1].status = {}
+    PuzzlesPeonsDB.profile.tutorial.poisonOrbs = nil
+    PP_PROBE.forceIntent(1, "poison_flask", 2)
+    PP_NS.BattleUI.enemyCallout(1, "Damage Void", { size = 13, hold = 0.6 })
+    PP_NS.Screens.battle._sync(false); return 1`);
+  qa.advance(50);
+  qa.check(qa.lua1(`local S = ${BS}; return S.hintKey == nil and S.hintWaiting == true and not S.hint:IsShown()`) === true, `${at}: the Poison hint waits while "Damage Void" plays`);
+  qa.check(qa.lua1('return PuzzlesPeonsDB.profile.tutorial.poisonOrbs') == null, `${at}: and its flag is not spent yet`);
+  // Leaving through Menu while it waits finishes every tween: the hint must not spend its flag unseen.
+  qa.mustClickText('Menu');
+  qa.advance(300);
+  qa.check(qa.screen() !== 'battle' && qa.lua1('return PuzzlesPeonsDB.profile.tutorial.poisonOrbs') == null, `${at}: leaving while the hint waits does not spend it (${qa.screen()})`);
+  toHome(qa);
+  qa.clickRegion(`${HOME}.continue`, 'Continue run');
+  qa.advance(600);
+  qa.check(qa.screen() === 'battle' && qa.lua1(`return ${BS}.hintKey`) === 'poisonOrbs' && qa.lua1(`return ${BS}.hint:IsVisible()`) === true, `${at}: back in the battle the hint shows (${qa.lua1(`return tostring(${BS}.hintKey)`)})`);
+  // Again, this time staying: the hint comes by itself when the label has gone.
+  qa.lua1(`PuzzlesPeonsDB.profile.tutorial.poisonOrbs = nil
+    PP_NS.BattleUI.hideHint()
+    PP_NS.BattleUI.enemyCallout(1, "Damage Void", { size = 13, hold = 0.6 })
+    PP_NS.Screens.battle._sync(false); return 1`);
+  qa.advance(50);
+  qa.check(qa.lua1(`local S = ${BS}; return S.hintKey == nil and S.hintWaiting == true`) === true, `${at}: the hint waits again`);
+  qa.advance(1600);
+  qa.check(qa.lua1(`return ${BS}.hintKey`) === 'poisonOrbs' && qa.lua1('return PuzzlesPeonsDB.profile.tutorial.poisonOrbs') === true, `${at}: it shows once the label is gone (${qa.lua1(`return tostring(${BS}.hintKey)`)})`);
+  qa.checkIdle(`${at}, battle idle after the hint`);
+  // The continue offer for a team well under the dungeon's level (forced: levels and HP set).
+  qa.lua1(`local run = PuzzlesPeonsDB.run
+    for _, m in ipairs(run.team) do m.level = 5 end
+    run.hp = 0; run.downed = true
+    PP_NS.Screens.battle._sync(true); return 1`);
+  qa.advance(200);
+  const warn = qa.lua1(`local c = ${BS}.continue; return c ~= nil and c:IsVisible() and c.panel.warn:GetText() or ""`);
+  qa.check(warn === 'Low team level: a continue may not be enough.' && warn === qa.lua1('return PP_NS.UI.Data.continueWarning()'), `${at}: the continue offer warns an under-levelled team (${warn})`);
+  qa.check(qa.lua1(`local p = ${BS}.continue.panel; return p.warn:GetBottom() >= p.accept:GetTop() and p.warn:GetTop() <= p.note:GetBottom() + 0.5`) === true, `${at}: the warning sits between the note and the buttons`);
+  qa.answerContinue('giveUp');
+  qa.leaveResults();
+  qa.harvest('review52');
+}
+scenario('review52', 'the integration review\'s presentation fixes (#52): materials named and counted, Candles on Results, medal chips, the ranked card, the Book\'s branches, team chips, card tooltips, the absorb plate, the flood counter, a hint that waits for an enemy label, the core\'s refusal, continue warning and draw tooltip', (ctx) => review52Scenario(ctx, 1));
+scenario('review52Small', 'the same at UI scale 0.64', (ctx) => review52Scenario(ctx, 0.64));
+
 const finish = () => {
   console.log('\n== coverage (presented in full / committed)');
   const missing = [];

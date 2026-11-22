@@ -45,8 +45,33 @@ ns.Leaders.polished_edge = { name = "Polished Edge",
 ns.Leaders.burning_devotion = { name = "Burning Devotion",
   effects = { { kind = "stat", attr = "fire", atk = 1.5, rcv = 1.2 } } }
 
+ns.Actives.survey_line = { name = "Survey Line", cd = 6, icon = I .. "INV_Scroll_03",
+  effects = { { kind = "spawn", type = "frost", n = 3 }, { kind = "moveTime", seconds = 1, turns = 1 } } }
+ns.Actives.blaze_a_trail = { name = "Blaze a Trail", cd = 5, icon = I .. "INV_Torch_Lit",
+  effects = { { kind = "spawn", type = "fire", n = 4 } } }
+
+-- Issue #48: leaders that grant a 7 x 6 board (`boardSize`, Core/Skills.lua boardSizeOf: only the leader counts). A bigger board is worth about +20
+-- win points by itself (docs/research/board_sizes.md), so their multipliers are lower than a plain leader's: Wide Survey costs the whole team
+-- ATK (x0.85), Open Cavern gives its Fire members less ATK and HP (x0.9 and x0.75). The numbers were set with `tools/sim/sim.lua ... wide` (docs/DESIGN.md, "Pacing targets").
+ns.Leaders.wide_survey = { name = "Wide Survey",
+  effects = { { kind = "boardSize", size = "7x6" }, { kind = "stat", atk = 0.85 } } }
+ns.Leaders.open_cavern = { name = "Open Cavern",
+  effects = { { kind = "boardSize", size = "7x6" }, { kind = "stat", attr = "fire", atk = 0.9, hp = 0.75 } } }
+
 local added = {
-  harvest_reaper = { name = "Harvest Reaper", family = "elemental", attr = "fire", sub = "nature", rarity = 2,
+  gnome_surveyor = { name = "Gnome Surveyor", family = "gnome", attr = "frost", sub = "holy", rarity = 2,
+    hp = { 150, 450 }, atk = { 58, 174 }, rcv = { 18, 54 },
+    active = "survey_line", leader = "wide_survey",
+    awakenings = { "enhanced_frost", "extend_time", "rcv_plus" },
+    asset = "gnome_tinker", icon = I .. "INV_Scroll_03", contractOnly = true,
+    flavor = "Never met a map he could not make wider. The board, he says, is always bigger than the table." },
+  kobold_trailblazer = { name = "Kobold Trailblazer", family = "kobold", attr = "fire", sub = "nature", rarity = 2,
+    hp = { 160, 480 }, atk = { 62, 186 }, rcv = { 14, 42 },
+    active = "blaze_a_trail", leader = "open_cavern",
+    awakenings = { "enhanced_fire", "hp_plus" },
+    asset = "kobold_miner", icon = I .. "Spell_Fire_Incinerate", contractOnly = true,
+    flavor = "Digs out a seventh column and a sixth row before anyone asks. The candle goes in the middle." },
+  harvest_reaper = { name = "Harvest Watcher", family = "elemental", attr = "fire", sub = "nature", rarity = 2,
     hp = { 200, 600 }, atk = { 54, 162 }, rcv = { 16, 48 },
     active = "reaping_hour", leader = "bumper_crop",
     awakenings = { "enhanced_fire", "enhanced_nature", "hp_plus" },

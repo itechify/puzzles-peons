@@ -62,6 +62,9 @@ Economy.SOURCES = {
   medal = { amount = 1, life = WEEK },         -- once ever: guarded by profile.medals
   heroic = { amount = 2, life = "week", clock = true },   -- each dungeon's Heroic, once a week
   daily = { amount = 2, life = "day", clock = true },     -- the first win of the day
+  -- A new personal best in a score-ranked dungeon (#52), once a week per dungeon: the score keeps a purpose
+  -- after its four rank rewards are collected.
+  rankedBest = { amount = 1, life = "week", clock = true },
 }
 
 function Economy.new()

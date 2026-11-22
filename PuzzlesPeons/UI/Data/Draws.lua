@@ -24,6 +24,10 @@ local function ownedState(key)
   if skill < cap then
     return "Owned", "You own it. Another copy raises its skill level (" .. fmtInt(skill) .. " of " .. fmtInt(cap) .. " now)."
   end
+  local item = ns.Progression.upgradeMaterial and ns.Progression.upgradeMaterial(entry.key) or nil
+  if item and ns.Items and ns.Items[item] then
+    return "Owned", "You own it at full skill. Another copy from a draw pays 1 " .. D.itemName(item) .. "."
+  end
   return "Owned", "You own it at full skill. Another copy pays " ..
     ns.Util.fmtThousands(ns.Progression.duplicateGold(entry.key)) .. " gold."
 end
@@ -87,7 +91,8 @@ function D.continueOffer()
   local text = ns.Describe.continueOffer(info)
   return { price = info.price, balance = info.balance, affordable = info.affordable and info.left > 0,
     button = "Continue: " .. ns.Describe.candles(info.price),
-    what = text.what, cost = text.cost, swift = text.swift, left = text.left }
+    what = text.what, cost = text.cost, swift = text.swift, left = text.left,
+    warning = D.continueWarning and D.continueWarning(info) or nil }
 end
 
 -- Buys the continue. Returns the core's events, or nil plus a sentence.
