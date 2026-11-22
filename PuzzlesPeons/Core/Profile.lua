@@ -195,6 +195,7 @@ function Profile.repair(p)
       p.collection[uid] = nil
     else
       e.uid = uid
+      if ns.Creatures[e.key] then ns.Progression.repairUpgrades(e) end
       e.level = math.max(1, math.floor(tonumber(e.level) or 1))
       e.xp = math.max(0, math.floor(tonumber(e.xp) or 0))
       e.skill = math.max(0, math.min(ns.Progression.SKILL_MAX, math.floor(tonumber(e.skill) or 0)))

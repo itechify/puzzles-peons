@@ -26,6 +26,44 @@ function Progression.maxLevel(key)
   return c and c.maxLevel or 1
 end
 
+Progression.LIMIT_MAX = 10
+Progression.LIMIT_STEP = 5
+Progression.PLUS_MAX = 99
+Progression.PLUS_VALUE = { hp = 10, atk = 5, rcv = 3 }
+local function bounded(n, cap)
+  n = tonumber(n)
+  if not n or n ~= n or n == math.huge or n == -math.huge then return 0 end
+  return math.max(0, math.min(cap, floor(n)))
+end
+function Progression.limitBonus(entry)
+  return floor(bounded(entry and entry.limitBreak, Progression.LIMIT_MAX) / 5) * 5
+end
+function Progression.levelCap(entry)
+  return Progression.maxLevel(entry and entry.key) + Progression.limitBonus(entry)
+end
+function Progression.plusCount(entry, stat)
+  local p = entry and type(entry.plus) == "table" and entry.plus or {}
+  if stat then return Progression.PLUS_VALUE[stat] and bounded(p[stat], Progression.PLUS_MAX) or 0 end
+  return bounded(p.hp,99) + bounded(p.atk,99) + bounded(p.rcv,99)
+end
+-- Optional save fields: do not add zero-valued fields to an old creature.
+function Progression.repairUpgrades(entry)
+  if entry.limitBreak ~= nil then
+    local n = Progression.limitBonus(entry); entry.limitBreak = n > 0 and n or nil
+  end
+  if entry.plus ~= nil then
+    if type(entry.plus) ~= "table" then entry.plus = nil
+    else
+      for stat in pairs(Progression.PLUS_VALUE) do
+        if entry.plus[stat] ~= nil then
+          local n = Progression.plusCount(entry,stat); entry.plus[stat] = n > 0 and n or nil
+        end
+      end
+      if next(entry.plus) == nil then entry.plus = nil end
+    end
+  end
+end
+
 -- Linear growth from range[1] at level 1 to range[2] at maxLevel.
 function Progression.statAt(range, level, maxLevel)
   if type(range) == "number" then return range end
@@ -36,16 +74,41 @@ function Progression.statAt(range, level, maxLevel)
 end
 
 -- Base stats of a creature at a level: { hp, atk, rcv }.
-function Progression.stats(key, level)
+function Progression.stats(key, level, entry)
   local c = Progression.creature(key)
   if not c then return { hp = 1, atk = 0, rcv = 0 } end
   local m = c.maxLevel
-  level = math.max(1, math.min(level or 1, m))
-  return {
-    hp = Progression.statAt(c.hp, level, m),
-    atk = Progression.statAt(c.atk, level, m),
-    rcv = Progression.statAt(c.rcv, level, m),
-  }
+  level = math.max(1, math.min(level or 1, m + Progression.limitBonus(entry)))
+  local out = {}
+  for _, stat in ipairs({"hp", "atk", "rcv"}) do
+    local range = c[stat]
+    local value = Progression.statAt(range, level, m)
+    if level > m and type(range) == "table" and m > 1 then
+      value = floor(range[2] + (range[2]-range[1])/(m-1) * 0.25 * (level-m) + 0.5)
+    end
+    out[stat] = value + Progression.plusCount(entry,stat) * Progression.PLUS_VALUE[stat]
+  end
+  return out
+end
+
+-- Owned stats before awakenings/leader effects. Those layers can build on this one entry point.
+function Progression.entryStats(entry)
+  return Progression.stats(entry.key, entry.level, entry)
+end
+
+function Progression.upgradeMaterial(key)
+  local c = Progression.creature(key)
+  return c and (c.attr .. "_essence") or nil
+end
+function Progression.limitCost(entry)
+  local second = Progression.limitBonus(entry) >= 5
+  return { item = Progression.upgradeMaterial(entry.key), count = second and 10 or 5,
+    gold = second and 2000 or 1000, cap = math.min(Progression.maxLevel(entry.key)+10, Progression.levelCap(entry)+5) }
+end
+function Progression.plusCost(entry, stat)
+  if not Progression.PLUS_VALUE[stat] then return nil end
+  return { item = Progression.upgradeMaterial(entry.key), count = 1,
+    gold = 50 + 10 * Progression.plusCount(entry,stat) }
 end
 
 -- XP needed to go from `level` to level + 1.
@@ -57,7 +120,7 @@ end
 -- XP past the cap is discarded and the entry's xp stays 0 at max level.
 function Progression.addXp(entry, xp)
   local gained = {}
-  local cap = Progression.maxLevel(entry.key)
+  local cap = Progression.levelCap(entry)
   entry.level = entry.level or 1
   entry.xp = (entry.xp or 0) + floor(xp)
   while entry.level < cap and entry.xp >= Progression.xpToNext(entry.level) do
@@ -94,6 +157,9 @@ end
 
 -- Training cost of a collection entry in its profile: cost, catchUp (bool).
 function Progression.trainCostFor(profile, entry)
+  if entry and (entry.level or 1) >= Progression.maxLevel(entry.key) then
+    return 200 + 40 * entry.level, false
+  end
   return Progression.trainCost(entry and entry.level or 1, Progression.highestLevel(profile))
 end
 

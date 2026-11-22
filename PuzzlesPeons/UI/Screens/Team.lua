@@ -54,7 +54,7 @@ local function createDetail(f)
   local PADX = G + 2
   local FULL = INNER - PADX * 2      -- 364
 
-  d.portrait = W.Portrait(d, 80, 96)
+  d.portrait = W.Portrait(d, 80, 72)
   d.portrait:SetPoint("TOPLEFT", PADX, -G - 2)
 
   local X = 100
@@ -212,8 +212,8 @@ local function updateDetail(f, animateXp)
   end
 
   local level = entry.level or 1
-  local maxLevel = D.maxLevel(entry.key)
-  local s = D.stats(entry.key, level)
+  local maxLevel = D.entryCap(entry)
+  local s = D.stats(entry.key, level, entry)
 
   d.portrait:SetCreature(entry.key)
   d.name:SetText(def.name or entry.key)
@@ -450,6 +450,13 @@ local function create(parent)
 
   f.detail = createDetail(f)
   f.detail:SetPoint("TOPLEFT", G, DETAIL_Y)
+
+  f.upgrades = W.Button(f.detail, {text="Upgrades", width=76, height=20, font="small",
+    onClick=function()
+      if not f.upgradePanel then f.upgradePanel = ns.UpgradesUI.create(f) end
+      f.upgradePanel:Open(f.selected)
+    end})
+  f.upgrades:SetPoint("TOPLEFT", 12, -84)
 
   f.message = W.Message(f, INNER)
   f.message:SetPoint("TOPLEFT", G, MESSAGE_Y)
@@ -911,6 +918,8 @@ local function create(parent)
     self.collectionHint:SetShown(not self.message:IsSaying())
     self.grid:SetItems(collection)
 
+    self.upgrades:SetOn(self.selected ~= nil, "Pick a creature first.")
+    self.upgrades:SetTip("Creature upgrades", {"Raise the selected creature's cap or add HP, ATK and RCV points.", "Uses essences and gold. Points carry through evolution."})
     updateDetail(self, animateXp)
   end
 
@@ -953,6 +962,7 @@ end
 
 local function hide(f)
   if f.branchPicker then f.branchPicker:Hide() end
+  if f.upgradePanel then f.upgradePanel:Hide() end
   f.armed = nil
   f.message:Clear()
   W.StopAnimations(f.detail.xp)

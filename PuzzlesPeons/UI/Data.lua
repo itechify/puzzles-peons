@@ -195,9 +195,9 @@ function D.skill(entry)
 end
 
 -- { hp, atk, rcv } at a level.
-function D.stats(key, level)
+function D.stats(key, level, entry)
   local P = ns.Progression
-  if P and P.stats then return P.stats(key, level or 1) end
+  if P and P.stats then return P.stats(key, level or 1, entry) end
   local def = D.def(key)
   local function first(range)
     if type(range) == "table" then return range[1] or 0 end
@@ -216,7 +216,7 @@ end
 -- Current XP and the XP the next level needs; need is nil at the level cap.
 function D.xp(entry)
   if not entry then return 0, nil end
-  if (entry.level or 1) >= D.maxLevel(entry.key) then return 0, nil end
+  if (entry.level or 1) >= D.entryCap(entry) then return 0, nil end
   return entry.xp or 0, D.xpToNext(entry.level or 1)
 end
 
@@ -411,10 +411,10 @@ function D.creatureTooltip(info)
   local body = {}
   if not def then return D.name(info.key), body end
   local level = info.level or 1
-  local s = D.stats(info.key, level)
+  local s = D.stats(info.key, level, info)
   local stars = string.rep("*", def.rarity or 1)
   body[#body + 1] = D.attrText(def) .. "  " .. D.familyText(def) .. "  " .. Theme.Paint("gold", stars)
-  body[#body + 1] = { "Level " .. fmtInt(level) .. " / " .. fmtInt(D.maxLevel(info.key)), "dim" }
+  body[#body + 1] = { "Level " .. fmtInt(level) .. " / " .. fmtInt(D.entryCap(info)), "dim" }
   body[#body + 1] = "HP " .. fmtInt(s.hp) .. "   ATK " .. fmtInt(s.atk) .. "   RCV " .. fmtInt(s.rcv)
   local active = D.active(def.active, info.skill)
   if active then
@@ -511,11 +511,11 @@ function D.train(uid)
   local full = P.trainCost(level)
   if cost == nil then cost = full end   -- a core without catch-up prices, or a creature at its cap
   local info = { cost = cost, can = true, level = level, catchUp = catchUp and cost < full or false, full = full }
-  if level >= D.maxLevel(entry.key) then
+  if level >= D.entryCap(entry) then
     info.can, info.reason, info.cost = false, D.reason("maxLevel"), nil
   else
     -- What the level buys: the next level and the stats it adds.
-    local now, nxt = D.stats(entry.key, level), D.stats(entry.key, level + 1)
+    local now, nxt = D.stats(entry.key, level, entry), D.stats(entry.key, level + 1, entry)
     info.toLevel = level + 1
     info.gain = { hp = nxt.hp - now.hp, atk = nxt.atk - now.atk, rcv = nxt.rcv - now.rcv }
     if D.gold() < info.cost then
@@ -541,12 +541,12 @@ function D.evolve(uid, target)
   info.results = {}
   for _, key in ipairs(info.choices) do
     local c = D.def(key)
-    local stats = ns.Progression.stats(key, entry.level)
+    local stats = ns.Progression.stats(key, entry.level, entry)
     local activeText, leaderText = ns.Describe.evolutionSkills(key, entry.skill)
     info.results[#info.results + 1] = { key = key, name = D.name(key), icon = c.icon,
       activeText = activeText, leaderText = leaderText,
       summary = "HP " .. fmtInt(stats.hp) .. "  ATK " .. fmtInt(stats.atk) .. "  RCV " .. fmtInt(stats.rcv),
-      detail = "Level cap " .. fmtInt(c.maxLevel) .. ". Active: " .. ns.Describe.active(c.active) ..
+      detail = "Level cap " .. fmtInt(c.maxLevel + ns.Progression.limitBonus(entry)) .. ". Active: " .. ns.Describe.active(c.active) ..
         " Leader: " .. ns.Describe.leader(c.leader) }
   end
   info.needs, info.needsGold = D.evolveNeeds(entry.key)

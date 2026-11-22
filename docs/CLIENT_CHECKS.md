@@ -323,3 +323,21 @@ Emulator assumptions to confirm (added to the list above): the client echoes a p
   Verify their strike, buff, delay, orb and cooldown cues; the haste must leave the user and
   any other haste skill uncharged. Check the compact skill text for clipping in Team and Book.
 - All art and WoW APIs are unchanged; the existing #50 model/icon checks still apply.
+
+
+## Limit break and plus points (#32, #33)
+
+- On Team, open Upgrades below the selected creature's portrait. Check the shorter model framing,
+  both cap unlock costs, the cancel/confirm flow, and all three point buttons at minimum and normal
+  scale. Tooltips and blocked clicks must explain level gates, missing essence/gold, maximums and
+  the run lock. Ensure the incoming awakening controls still fit their detail panel.
+- After unlocking +5, buy a level with Train and earn run/camp XP above the rarity cap. Compare the
+  displayed gain with quarter-rate growth. Unlock the second block at its cap and stop at +10.
+- Add HP, ATK and RCV points. Verify +12 and +297 labels on Team, Book, battle and Results cards,
+  without covering rarity stars, skill pips, cooldowns or team markers. During battle damage previews
+  the plus badge hides, then returns. Stats must include each flat bonus once before leaders and
+  awakening stat effects. Repeat with an evolved creature and after a branch evolution.
+- Reload with partial XP, unlocked capacity and stat points; resume a run and verify its saved stats.
+  Repeat-floor essence drops must still use the existing material award, without changing normal
+  recruit rolls. #45's shop should merge the five canonical material rows and grant via the shared
+  material function. No new client APIs or assets; run the existing /pp check as a regression check.

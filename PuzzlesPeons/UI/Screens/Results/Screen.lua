@@ -938,7 +938,7 @@ local function create(parent)
       local row, m = self.members[i], i <= memberCount and res.members[i] or nil
       row:SetShown(m ~= nil)
       if m then
-        row.card:SetCreature({ key = m.key, level = m.level })
+        row.card:SetCreature({ key = m.key, level = m.level, plus = m.plus, limitBreak = m.limitBreak })
         row.name:SetText(m.name)
         local from = m.fromLevel + (m.fromFrac < 1 and m.fromFrac or 0.999)
         local to = m.atCap and m.level or (m.level + m.frac)

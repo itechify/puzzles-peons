@@ -30,13 +30,14 @@ end
 -- Snapshot of one collection entry as a team member.
 function Run.member(entry)
   local c = ns.Creatures[entry.key]
-  local s = ns.Progression.stats(entry.key, entry.level)
+  local s = ns.Progression.entryStats(entry)
   local cdMax = ns.Progression.cdMax(c.active, entry.skill or 0)
   return {
     uid = entry.uid, key = entry.key, level = entry.level or 1, skill = entry.skill or 0,
     hp = s.hp, atk = s.atk, rcv = s.rcv,
     attr = c.attr, sub = c.sub, family = c.family, family2 = c.family2,
     active = c.active, leader = c.leader, cd = Run.startCd(cdMax), cdMax = cdMax, bound = 0,
+    plus = entry.plus and Util.deepCopy(entry.plus) or nil, limitBreak = entry.limitBreak,
   }
 end
 
@@ -390,6 +391,7 @@ function Run.validate(run)
     for _, f in ipairs({ "hp", "atk", "rcv" }) do
       if type(m[f]) ~= "number" then return false, "team" end
     end
+    ns.Progression.repairUpgrades(m)
     if m.active and not ns.Actives[m.active] then return false, "team" end
     m.cd = tonumber(m.cd) or 0
     m.cdMax = tonumber(m.cdMax) or 0

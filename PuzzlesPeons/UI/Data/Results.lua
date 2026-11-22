@@ -148,7 +148,7 @@ function D.result()
     if out.helper and slot == D.helperSlot() then entry = nil end
     if entry then
       local level = entry.level or 1
-      local cap = D.maxLevel(entry.key)
+      local cap = D.entryCap(entry)
       local lu = leveled[entry.uid]
       local fromLevel = lu and tonumber(lu.from) or level
       if fromLevel > level then fromLevel = level end
@@ -161,7 +161,7 @@ function D.result()
       if needBefore and xpBefore > needBefore then xpBefore = needBefore end
       local needAfter = level < cap and D.xpToNext(level) or nil
       out.members[#out.members + 1] = {
-        uid = entry.uid, key = entry.key, name = D.name(entry.key),
+        uid = entry.uid, key = entry.key, name = D.name(entry.key), plus = entry.plus, limitBreak = entry.limitBreak,
         fromLevel = fromLevel, level = level, atCap = level >= cap,
         fromFrac = (fromLevel < cap and needBefore and needBefore > 0) and (xpBefore / needBefore) or 1,
         frac = (needAfter and needAfter > 0) and ((entry.xp or 0) / needAfter) or 1,
