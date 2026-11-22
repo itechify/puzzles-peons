@@ -6387,7 +6387,9 @@ scenario('ranked', 'Revision 9 (#38), The Proving Grounds: the locked card names
   // --- The card now shows the best rank and score.
   toHome(qa);
   const state = plain(qa.lua1(`return ${cell()}.state:GetText()`));
-  qa.check(state === `Best rank ${rank}: ${scoreText} points`, `the card shows the best rank and score (${state})`);
+  // Below S the card also names the next rank's line (#52): "Best rank B: 1,812 points    A from 1,820".
+  qa.check(state === `Best rank ${rank}: ${scoreText} points` || state.startsWith(`Best rank ${rank}: ${scoreText} points    `),
+    `the card shows the best rank and score (${state})`);
 });
 
 // ---------------------------------------------------------------------------------------------------------------
