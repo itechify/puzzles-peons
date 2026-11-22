@@ -105,6 +105,8 @@ function D.teamTooltip(team, canCreate)
     if inRun then body[#body + 1] = { D.reason("inRun"), "bad" } end
     return team.name .. " (empty)", body
   end
+  local badge = D.teamBadge(team.index)
+  if badge then body[#body + 1] = { badge.name .. ": " .. badge.text, "gold" } end
   local helperSlot = D.helperSlot()
   local rest, helper = {}, nil
   for _, m in ipairs(team.members) do

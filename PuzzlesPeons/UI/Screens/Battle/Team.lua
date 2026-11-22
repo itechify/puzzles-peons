@@ -349,6 +349,8 @@ function Battle._cardTooltip(owner, slotIdx)
   end
   -- A guild helper borrowed for this run (#39).
   local UD = ns.UI and ns.UI.Data
+  local assistLine = UD and UD.assistLine and UD.assistLine(m)
+  if assistLine then lines[#lines + 1] = assistLine end
   local borrowedLine = UD and UD.borrowedLine and UD.borrowedLine(m) or nil
   if borrowedLine then lines[#lines + 1] = borrowedLine end
   if (m.bound or 0) > 0 then

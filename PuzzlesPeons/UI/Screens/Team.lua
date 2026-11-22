@@ -19,18 +19,18 @@ ns.Screens = ns.Screens or {}
 local G = Theme.GRID
 local LINE = Theme.LINE
 local INNER = 400 - G * 2            -- 384
-local TABS_Y, TAB_W, TAB_H, TAB_GAP = -24, 38, 18, 3   -- the saved-team tabs, between the header and the slots
+local TABS_Y, TAB_W, TAB_H, TAB_GAP = -24, 34, 18, 3   -- the saved-team tabs, between the header and the slots
 local SLOT, SLOT_GAP = 48, 22
 local SLOTS_Y = TABS_Y - TAB_H - 5   -- a selected slot's outline reaches 3 px above it
-local SKILLS_Y = SLOTS_Y - SLOT - 15 -- leader and helper skill lines: five lines between them
+local SKILLS_Y = SLOTS_Y - SLOT - 35 -- leader and helper skill lines: five lines between them
 local SKILL_LINES = 5
 local DETAIL_Y, DETAIL_H = SKILLS_Y - 67, 262
 local CALLOUT_H = 32
 local MESSAGE_Y = DETAIL_Y - DETAIL_H - 2
 local TITLE_Y = MESSAGE_Y - 16
 local GRID_Y = TITLE_Y - 18
-local CELL, CELL_GAP_X, CELL_GAP_Y = 44, 9, 3   -- three rows end 7 px above the nav strip (a selected card's outline is 3)
-local GRID_COLS, GRID_ROWS = 7, 3
+local CELL, CELL_GAP_X, CELL_GAP_Y = 44, 9, 3   -- two rows leave room for assist sockets and the saved-team hint
+local GRID_COLS, GRID_ROWS = 7, 2
 local GRID_H = CELL * GRID_ROWS + CELL_GAP_Y * (GRID_ROWS - 1)
 
 local fmtInt = Util.fmtInt
@@ -233,11 +233,13 @@ local function updateDetail(f, animateXp)
 
   d.stats:SetText(Theme.Paint("hp", "HP ") .. fmt(s.hp) .. "    " .. Theme.Paint("atk", "ATK ") .. fmt(s.atk) ..
     "    " .. Theme.Paint("rcv", "RCV ") .. fmt(s.rcv))
-  d.flavor:SetText(def.flavor or "")
+  local equipped = D.teamActive(entry)
+  d.flavor:SetText(equipped and equipped.line or (def.flavor or ""))
 
   -- Active skill and skill level.
-  local active = D.active(def.active, entry.skill)
+  local active = equipped and equipped.active or D.active(def.active, entry.skill)
   local skill = D.skill(entry)
+  if equipped then skill = equipped.skill end
   if active then
     d.activeName:SetText("Active: " .. active.name .. "    Cooldown " .. fmtInt(active.cd or 0))
     d.activeText:SetText(active.text)
@@ -252,9 +254,9 @@ local function updateDetail(f, animateXp)
     else
       text = skill.text .. (skill.maxed and " (max)" or (" (of " .. fmtInt(skill.cap) .. ")"))
     end
-    d.skill:SetText(text)
+    d.skill:SetText((equipped and "Assist: " or "") .. text)
     Theme.SetColor(d.skill, skill.level > 0 and "skill" or "dim")
-    local tip = { "A duplicate of this creature raises its skill level: the active recharges one turn sooner." }
+    local tip = { equipped and "A duplicate of the assisting creature raises this active skill level." or "A duplicate of this creature raises its skill level: the active recharges one turn sooner." }
     if skill.maxed then
       tip[#tip + 1] = { "This one is at its highest skill level (Lv " .. fmtInt(skill.cap) ..
         "). Further duplicates become gold.", "good" }
@@ -405,7 +407,7 @@ local function create(parent)
   })
   f.tabs:SetPoint("TOPLEFT", G, TABS_Y)
   f.tabsHint = W.Text(f, "small", "+ New saves a copy of this team", "dim")
-  f.tabsHint:SetPoint("LEFT", f.tabs, "RIGHT", 8, 0)
+  f.tabsHint:SetPoint("TOP", 0, GRID_Y - GRID_H - 6)
   f.clearTeam = W.Button(f, {
     text = "Clear", width = 52, height = TAB_H + 2, font = "small", style = "quiet",
     onClick = function() f:ClearTeam() end,
@@ -413,7 +415,7 @@ local function create(parent)
       if reason then f.message:Say(reason) end
     end,
   })
-  f.clearTeam:SetPoint("TOPRIGHT", -G, TABS_Y + 1)
+  f.clearTeam:SetPoint("TOPRIGHT", -G - 116, TABS_Y + 1)
 
   -- Team slots.
   f.slots = {}
@@ -429,6 +431,8 @@ local function create(parent)
     card.caption:SetWidth(SLOT + SLOT_GAP - 4)
     f.slots[slot] = card
   end
+
+  f.tactics = ns.TeamTactics.attach(f)
 
   -- Leader and helper skills of the team as it stands.
   f.leaderLine = W.TextBlock(f, "small", INNER, nil, "text")
@@ -494,8 +498,10 @@ local function create(parent)
       card:SetSelected(entry.uid == f.selected)
       local slot = D.teamSlotOf(entry.uid)
       local helperSlot = D.helperSlot()
-      card:SetBadge(slot and (slot == 1 and "L" or (slot == helperSlot and "H" or fmtInt(slot))) or nil)
-      if f.armed then
+      card:SetBadge(slot and (slot == 1 and "L" or (slot == helperSlot and "H" or fmtInt(slot))) or (D.assistSlotOf(entry.uid) and "A" or nil))
+      if D.assistSlotOf(entry.uid) then
+        card.extraTip = "Assisting slot " .. fmtInt(D.assistSlotOf(entry.uid)) .. " on this team. Remove the assist before adding it to the team."
+      elseif f.armed then
         card.extraTip = "Click to put it in " .. slotName(f.armed) .. "."
       elseif slot == 1 then
         card.extraTip = "Your leader."
@@ -921,6 +927,7 @@ local function create(parent)
     self.upgrades:SetOn(self.selected ~= nil, "Pick a creature first.")
     self.upgrades:SetTip("Creature upgrades", {"Raise the selected creature's cap or add HP, ATK and RCV points.", "Uses essences and gold. Points carry through evolution."})
     updateDetail(self, animateXp)
+    self.tactics:Refresh()
   end
 
   return f
@@ -961,6 +968,7 @@ local function show(f, uid)
 end
 
 local function hide(f)
+  if f.tactics then f.tactics:Hide() end
   if f.branchPicker then f.branchPicker:Hide() end
   if f.upgradePanel then f.upgradePanel:Hide() end
   f.armed = nil

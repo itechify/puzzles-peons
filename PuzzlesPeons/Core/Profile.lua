@@ -273,6 +273,7 @@ function Profile.repair(p)
   end
   if type(p.tutorial) ~= "table" then p.tutorial = d.tutorial end
   for k, v in pairs(d.tutorial) do if type(p.tutorial[k]) ~= "boolean" then p.tutorial[k] = v end end
+  ns.TeamConfig.repair(p)
   Profile.repairSeen(p)
   -- The creature shared as a guild helper (#39): optional; dropped when it is no longer owned (the
   -- leader is shared then, see Helpers.own).

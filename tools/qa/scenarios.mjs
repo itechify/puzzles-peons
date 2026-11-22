@@ -6335,6 +6335,90 @@ function upgradesScenario(ctx,uiScale) {
 scenario('upgrades','limit break, Train, all plus stats, caps, costs and reload',ctx=>upgradesScenario(ctx,1));
 scenario('upgradesSmall','upgrade controls at a smaller scale',ctx=>upgradesScenario(ctx,0.8));
 
+// #9/#37: saved-team sockets and badges, through the real controls.
+function chooseAssist(qa,uid) {
+  const p='PP_PROBE.screens.team.tactics.picker';
+  qa.lua1(`local p=${p}; for i,o in ipairs(PP_NS.UI.Data.assistOptions(p.slot)) do if o.uid==${uid} then p.list:ScrollTo(i-1); break end end; return 1`);
+  const cell=qa.lua1(`for i,r in ipairs(${p}.list.cells) do if r.option and r.option.uid==${uid} and r:IsVisible() then return i end end`);
+  qa.check(!!cell,'assist candidate is in the scrolled list');
+  if(cell) qa.clickRegion(`${p}.list.cells[${cell}].button`,'choose assist');
+}
+function tacticsScenario(ctx,uiScale) {
+  const qa=ctx.make({uiScale}); qa.chooseStarter('murloc');
+  const team='PP_PROBE.screens.team',t=team+'.tactics',p=t+'.picker';
+  qa.mustClickText('Team'); qa.clickRegion(team+'.slots[1]','arm leader slot');
+  qa.clickRegion(t+'.sockets[1]','empty assist socket');
+  qa.check(qa.exact('Choose an assist: slot 1').length>0,'assist picker opens');
+  qa.clickRegion(p+'.list.cells[1].button','a member cannot assist');
+  qa.check(qa.containing('An assist must be outside this team.').length>0,'member exclusion explained');
+  qa.clickRegion(p+'.done','Done');
+  qa.check(qa.lua1(`return ${team}.armed`)==null,'assist inspection cancels placement');
+  qa.check(qa.lua1(`return ${team}.slots[1].caption:GetText()`)==='Leader','cancel restores the unarmed caption');
+  qa.clickRegion(t+'.badge','badge picker'); qa.clickRegion(p+'.list.cells[1].button','locked badge');
+  qa.check(qa.containing('Clear Elwynn Forest to unlock.').length>0,'badge unlock explained');
+  qa.clickRegion(p+'.done','Done');
+  const uids=qa.lua1(`local p=PuzzlesPeonsDB.profile; local a=PP_PROBE.give("kobold_miner",15,2); local b=PP_PROBE.give("riverpaw_mystic",15,1)
+    for _,d in ipairs({"elwynn","westfall","deadmines","shadowfang"}) do p.dungeons[d]={unlocked=true,clears=1} end
+    p.tutorial.drag=true; return a..","..b`).split(',').map(Number);
+  const host=qa.lua1('return PuzzlesPeonsDB.profile.teams[1][1]');
+  qa.clickRegion(t+'.sockets[1]','assign first assist'); chooseAssist(qa,uids[0]);
+  qa.check(qa.lua1('return PuzzlesPeonsDB.profile.teamConfig[1].assists[1]')===uids[0],'assist committed to slot');
+  qa.check(qa.containing('Using Mine Gems from Kobold Miner.').length>0,'detail names inherited skill and source');
+  qa.check(qa.lua1(`return ${team}.detail.activeName:GetText()`)==='Active: Mine Gems    Cooldown 5','detail shows skill level plus inherited penalty');
+  qa.check(qa.lua1(`return ${team}.detail.skill:GetText()`).includes('cd 7->5'),'skill-level comparison includes inheritance penalty');
+  qa.hoverRegion(team+'.slots[1]');
+  qa.check(qa.tip().includes('Active: Mine Gems (cooldown 5)'),'team card tooltip uses inherited cooldown');
+  qa.check(qa.tip().includes('Using Mine Gems from Kobold Miner.'),'team card tooltip names the source'); qa.unhover();
+  qa.clickRegion(t+'.sockets[2]','assign second assist'); chooseAssist(qa,uids[1]);
+  qa.check(qa.lua1('return PP_NS.Game.restrictedCheck(PuzzlesPeonsDB,"deadmines").met')===false,'healing equipped skill breaks no-healers');
+  qa.lua1(`PP_NS.UI.Show("team",${uids[0]}); return 1`);
+  qa.check(qa.exact('Assisting').length>0,'assisting creature is marked and cannot join');
+  qa.clickRegion(team+'.detail.addRemove','try adding assist body');
+  qa.check(qa.containing('Remove its assist assignment').length>0,'locked membership explained');
+  qa.lua1(`PP_NS.UI.Show("team",${host}); return 1`);
+  for(const [i,key,mark] of [[1,'steady_hands','M'],[2,'field_medic','R'],[3,'stalwart_guard','H'],[4,'quick_start','S']]) {
+    qa.clickRegion(t+'.badge','choose badge'); qa.clickRegion(`${p}.list.cells[${i}].button`,key);
+    qa.check(qa.lua1('return PuzzlesPeonsDB.profile.teamConfig[1].badge')===key,key+' saved');
+    qa.check(qa.lua1(`return ${team}.tabs:TabOf(1).label:GetText()`)==='1'+mark,key+' marked on tab');
+  }
+  qa.clickRegion(team+'.tabs:TabOf(2)','copy into Team 2');
+  qa.check(qa.lua1('return PuzzlesPeonsDB.profile.activeTeam')===2,'copied team selected');
+  qa.check(qa.lua1('return PuzzlesPeonsDB.profile.teamConfig[2].assists[1]')===uids[0],'copy carries assist');
+  qa.clickRegion(t+'.sockets[1]','remove assist in copy'); qa.clickRegion(p+'.remove','Remove assist');
+  qa.check(qa.lua1('return PuzzlesPeonsDB.profile.teamConfig[1].assists[1]')===uids[0],'original assist preserved');
+  qa.clickRegion(t+'.badge','clear copied badge'); qa.clickRegion(p+'.remove','No badge');
+  qa.check(qa.lua1('return PuzzlesPeonsDB.profile.teamConfig[2].badge')==null,'badge can be removed');
+  qa.clickRegion(team+'.tabs:TabOf(1)','switch back');
+  qa.reload(cov); qa.open(); qa.mustClickText('Team');
+  qa.check(qa.lua1('return PuzzlesPeonsDB.profile.teamConfig[1].badge')==='quick_start','choices survive reload');
+  qa.clickRegion(t+'.sockets[1]','reopen inherited choice'); chooseAssist(qa,uids[0]);
+  qa.lua1('PP_NS.UI.Show("home"); return 1'); qa.startDungeon('elwynn');
+  const S='PP_NS.Screens.battle._state()';
+  qa.check(qa.lua1('return PuzzlesPeonsDB.run.team[1].active')==='mine_gems','run snapshots inherited active');
+  qa.check(qa.lua1('return PuzzlesPeonsDB.run.team[1].cdMax')===5,'run snapshots penalty');
+  qa.check(qa.lua1('return PuzzlesPeonsDB.run.team[1].cd')===2,'badge starts inherited active one turn closer');
+  qa.hoverRegion(S+'.cards[1]'); qa.check(qa.tip().includes('Using Mine Gems from Kobold Miner.'),'battle tooltip names assist'); qa.unhover();
+  qa.lua1(`local r=PuzzlesPeonsDB.run; r.team[1].cd=0; r.enemies[1].hp=1000000; r.enemies[1].maxHp=1000000
+    r.enemies[1].cd=50; r.enemies[1].intent=PP_NS.Combat.makeIntent(r,r.enemies[1],PP_NS.RNG.new(937)); PP_NS.Screens.battle._sync(false); return 1`);
+  const n=qa.coverage().pres['active:spawn']||0;
+  qa.clickRegion(S+'.cards[1]','use inherited active'); qa.settle();
+  qa.check((qa.coverage().pres['active:spawn']||0)>n,'inherited spawn effect presented');
+  qa.check(qa.lua1('return PuzzlesPeonsDB.run.team[1].cd')===5,'inherited active resets its full cooldown');
+  qa.lua1('PuzzlesPeonsDB.run.team[1].cd=0; PP_NS.Screens.battle._sync(false); return 1');
+  qa.clickRegion(S+'.cards[1]','skip inherited active'); qa.lua1('PP_NS.Screens.battle._skip(); return 1'); qa.settle();
+  qa.check(viewBoard(qa)===modelBoard(qa),'skipped inherited active ends at committed board');
+  qa.reload(cov); qa.open(); qa.check(viewBoard(qa)===modelBoard(qa),'reload retains inherited skill result');
+  qa.check(qa.lua1('return PuzzlesPeonsDB.run.team[1].assist.uid')===uids[0],'reload retains assist snapshot');
+  qa.lua1(`PP_NS.UI.Show("team",${host}); return 1`);
+  qa.clickRegion(t+'.sockets[1]','assist locked in run');
+  qa.check(qa.containing("You can't change the team during a run.").length>0,'assist run lock explained');
+  qa.clickRegion(t+'.badge','badge in run'); qa.clickRegion(p+'.list.cells[1].button','locked badge in run');
+  qa.check(qa.lua1('return PuzzlesPeonsDB.run.badge')==='quick_start','run badge remains unchanged');
+  qa.clickRegion(p+'.done','Done'); qa.harvest('tactics');
+}
+scenario('tactics','assists, badge unlocks, saved teams, inherited skill and reload',ctx=>tacticsScenario(ctx,1));
+scenario('tacticsSmall','assist sockets and pickers at minimum window scale',ctx=>tacticsScenario(ctx,0.64));
+
 const finish = () => {
   console.log('\n== coverage (presented in full / committed)');
   const missing = [];

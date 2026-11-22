@@ -136,7 +136,7 @@ function Describe.active(key, opts)
   local ctx = { atk = opts.member and opts.member.atk, rcv = opts.rcv }
   local parts = {}
   for _, e in ipairs(a.effects) do parts[#parts + 1] = effectText(e, ctx) end
-  local cd = ns.Progression.cdMax(key, opts.skill or 0)
+  local cd = (opts.member and opts.member.cdMax) or ns.Progression.cdMax(key, opts.skill or 0)
   return a.name .. ": " .. table.concat(parts, ". ") .. ". Cooldown " .. fmtInt(cd) .. "."
 end
 

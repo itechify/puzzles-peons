@@ -88,7 +88,7 @@ local function count(set, keys) for _, k in ipairs(keys) do set[k] = (set[k] or 
 
 -- Committed logs (what the core did).
 local G = ns.Game
-for _, name in ipairs({ "submitMove", "useActive", "startRun", "abandonRun", "chooseStarter", "train", "evolve", "limitBreak", "addPlus" }) do
+for _, name in ipairs({ "submitMove", "useActive", "startRun", "abandonRun", "chooseStarter", "train", "evolve", "limitBreak", "addPlus", "setAssist", "setTeamBadge" }) do
   local orig = G[name]
   G[name] = function(db, a, b, c)
     if name == "startRun" and PP.seed then b = PP.seed; PP.seed = PP.seed + 1 end

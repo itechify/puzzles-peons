@@ -341,3 +341,25 @@ Emulator assumptions to confirm (added to the list above): the client echoes a p
   Repeat-floor essence drops must still use the existing material award, without changing normal
   recruit rolls. #45's shop should merge the five canonical material rows and grant via the shared
   material function. No new client APIs or assets; run the existing /pp check as a regression check.
+
+
+## Assists and badges (#9, #37)
+
+- At minimum and normal scale, open every assist socket and both pickers. Check Choose buttons stay
+  inside the panel, disabled rows name the member/duplicate/empty-slot conflict, and scrolling reaches
+  the last owned creature. Verify the two-row collection scrolls and A markers remain distinct from
+  leader/helper and plus labels. Check all five saved teams with badge letters and the Clear control.
+- Assign an off-team creature and verify "Using <skill> from <creature>" in Team and the battle
+  tooltip. The active uses the donor's skill level plus 2 cooldown, its stat effects use the host,
+  and HP/ATK/RCV, leader and awakenings still belong to the host. Use, skip and reload the inherited
+  skill. Verify full recharge, bind, haste and skill-delay behavior through the existing active path.
+- Remove/change the assist, swap hosts, empty a slot, copy and clear teams. A donor can be used on a
+  different saved team but cannot also join or assist a second slot on the same team. Borrow a guild
+  helper: slot 5 gets no assist, and the saved own-helper assignment returns when using your helper.
+  Restricted body/attribute/family rules ignore donors; No healers checks the equipped active.
+- Clear Elwynn, Westfall, Deadmines and Shadowfang normally. Check each badge unlock, switching and
+  removal. Compare preview and battle HP/RCV, +1 s move time, and the Skill Boost badge combined with
+  awakenings and an inherited skill. Starting cooldown stays at least 1; floors/continue/reload must
+  not grant starting charge again. Check HP/RCV badge totals after a leader swap and continue.
+- Reload every choice and refuse edits during a run. Run the existing /pp check as a regression check;
+  no new WoW APIs or asset ids were introduced. Emulator screenshots do not prove client rendering.

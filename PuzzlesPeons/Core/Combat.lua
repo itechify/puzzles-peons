@@ -447,7 +447,7 @@ end
 
 function Combat.swapLeader(run, slot)
   run.team[1], run.team[slot] = run.team[slot], run.team[1]
-  run.maxHp, run.rcv = ns.Run.teamTotals(run.team)
+  run.maxHp, run.rcv = ns.Run.teamTotals(run.team, run.badge)
   run.hp = math.min(run.hp, run.maxHp)
 end
 
@@ -930,6 +930,8 @@ function Combat.moveTime(run, settingKey)
   local t = Combat.MOVE_TIMES[settingKey or "standard"] or Combat.MOVE_TIMES.standard
   if run then
     t = t + ns.Skills.leaderMoveTime(ns.Skills.leaderDefs(run))
+    local badge = ns.TeamBadges and ns.TeamBadges[run.badge]
+    if badge then t = t + (badge.moveTime or 0) end
     local st = run.status or {}
     if st.moveBonus then t = t + st.moveBonus.seconds end
     if st.haste then t = t - st.haste.seconds end
