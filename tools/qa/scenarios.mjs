@@ -7344,6 +7344,23 @@ scenario('awaken2', 'SHAPES, RESISTS, KILLERS, AWOKEN BIND AND LATENTS (#6, #7, 
   qa.check(qa.containing('Cinder Shard').length >= 1 && qa.containing('Trophy: Latent').length === 0, 'the material keeps its own line; no token reads as a trophy');
   checkResultsFit(qa, 'results with tokens');
   qa.leaveResults();
+  // A full window (#52's crowded fixture plus two tokens): everything still fits, the material and trophy lines stay, and
+  // the token line is the one that gives way when there is no room for it.
+  showResult(qa, `r.result = "victory"; r.dungeon = "gnomeregan"; r.hp = 1200; r.firstClear = true; r.xp = 2390; r.gold = 1730
+    r.recap.lastHit = nil
+    r.items = { "thermaplugg_gyro_core", "frost_essence", "holy_essence", "frost_essence", "latent_hp", "latent_killer_naga" }
+    r.medals = { { id = "cleared", name = "Cleared", gold = 300, dungeon = "gnomeregan" }, { id = "swift", name = "Swift", gold = 450, dungeon = "gnomeregan" },
+      { id = "restricted", name = "Restricted", gold = 450, dungeon = "gnomeregan" } }
+    r.currency = { total = 8, balance = 38, grants = { { source = "firstClear", amount = 3, detail = "gnomeregan" },
+      { source = "medal", amount = 1, detail = "gnomeregan:cleared" }, { source = "daily", amount = 2 } } }`);
+  checkResultsFit(qa, 'a full result with tokens');
+  const fullNews = plain(qa.lua1(`local t = {} for _, l in ipairs(${RES}.news) do if l:IsVisible() then t[#t + 1] = l.text:GetText() end end return table.concat(t, " | ")`));
+  qa.check(/Material: Rime Pearl x2/.test(fullNews) && /Material: Dawn Crystal/.test(fullNews) && /Gyro-Core/.test(fullNews),
+    `a full window keeps the material and trophy lines (${fullNews})`);
+  qa.check(!/Trophy: Latent/.test(fullNews) && (/Latent tokens: Latent HP, Latent Naga Killer/.test(fullNews) || !/Latent/.test(fullNews)),
+    `the tokens are one line or none (${fullNews})`);
+  ctx.info.push(`full result news: ${fullNews}`);
+  qa.leaveResults();
   toHome(qa);
 
   // --- Into a run: the latents ride along; the panel refuses changes mid-run.
