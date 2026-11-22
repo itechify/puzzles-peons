@@ -343,6 +343,10 @@ ns.EnemyActions = {
   weaken_team = { action = "atkDown", name = "Weaken", reduce = 0.25, turns = 2, icon = I .. "Spell_Shadow_ShadowBolt" },
   wither_team = { action = "rcvDown", name = "Wither", reduce = 0.25, turns = 2, icon = I .. "Spell_Shadow_ShadowMend" },
   shadow_team = { action = "attributeChange", name = "Shadow Shift", attr = "shadow", turns = 1, icon = I .. "Spell_Shadow_ShadowBolt" },
+  -- Awoken Bind (#17): the team's awakenings are off for `turns` moves (a 5+ Heal combo takes one off).
+  awoken_bind = { action = "awokenBind", name = "Awoken Bind", turns = 3, icon = I .. "Spell_Shadow_NetherCloak" },
+  -- Heroic Arugal's opener: 2 moves (3 took the Kobold squad to 43% in Heroic Shadowfang L20).
+  arugal_awoken_bind = { action = "awokenBind", name = "Awoken Bind", turns = 2, icon = I .. "Spell_Shadow_NetherCloak" },
 
   damage_void = { action = "damageVoid", name = "Damage Void", threshold = 3000, turns = 2, icon = I .. "Ability_Warrior_ShieldWall" },
   damage_absorb = { action = "damageAbsorb", name = "Damage Absorb", threshold = 3000, turns = 2, icon = I .. "Spell_Holy_PowerWordShield" },

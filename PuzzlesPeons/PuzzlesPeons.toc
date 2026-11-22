@@ -33,6 +33,7 @@ Core\Upgrades.lua
 Core\TeamConfig.lua
 Core\TeamConfigGame.lua
 Core\Helpers.lua
+Core\Latent.lua
 
 # Content (pure data)
 Content\AssetIds.lua
@@ -49,6 +50,7 @@ Content\TeamBadges.lua
 Content\Evolutions.lua
 Content\EvolutionSkills.lua
 Content\Shop.lua
+Content\Latents.lua
 
 # Presentation
 UI\Theme.lua
@@ -70,6 +72,7 @@ UI\Data\Draws.lua
 UI\Data\Helpers.lua
 UI\Data\Upgrades.lua
 UI\Data\TeamConfig.lua
+UI\Data\Latents.lua
 UI\HelperNet.lua
 UI\Data\Shop.lua
 UI\Sequencer.lua
@@ -95,6 +98,7 @@ UI\Screens\Home\Screen.lua
 UI\Screens\Starter.lua
 UI\Screens\TeamUpgrades.lua
 UI\Screens\TeamTactics.lua
+UI\Screens\TeamLatents.lua
 UI\Screens\Team.lua
 UI\Screens\Book.lua
 UI\Screens\Dungeons.lua

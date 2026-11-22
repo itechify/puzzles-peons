@@ -474,7 +474,8 @@ end
 -- Chips flow left to right (or right to left with align = "RIGHT") and wrap onto up to maxRows
 -- rows. When they still do not fit, labels shrink to the turn count; anything left over is shown
 -- as a "+N" chip, so nothing is ever dropped silently.
--- entry = { icon, label, short, debuff = bool, neutral = bool (gold edge), full = bool (icon texture needs no crop) }
+-- entry = { icon, label, short, debuff = bool, neutral = bool (gold edge), full = bool (icon texture needs no crop),
+--   grey = bool (desaturated icon) }
 -- o.used: the width the shown chips take (0 when none), measured from the aligned edge.
 
 local CHIP_H = 15
@@ -526,6 +527,7 @@ local function newChips(parent, width, maxRows, align)
         c.text:ClearAllPoints()
         c.text:SetPoint("LEFT", c.icon, "RIGHT", 2, 0)
         c.icon:SetTexture(e[1])
+        c.icon:SetDesaturated(e.grey and true or false)   -- Awoken Bind (#17): the awakening icon, greyed
         if e.full then c.icon:SetTexCoord(0, 1, 0, 1) else c.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92) end
         c.text:SetText(k >= compactFrom and e[3] or e[2])
         local tc = e.color or (e.debuff and { 1, 0.55, 0.5 } or { 0.65, 1, 0.6 })

@@ -370,6 +370,8 @@ local function finishRun(db, result, events, opts)
     for _, it in ipairs(type(earned.items) == "table" and earned.items or {}) do items[#items + 1] = it end
     for _, it in ipairs(items) do
       if ns.Items[it] and ns.Items[it].kind == "material" then Game.grantMaterial(db, it, 1)
+      elseif ns.Items[it] and ns.Items[it].kind == "latent" and ns.Latent then
+        p.items[it] = math.min(ns.Latent.TOKEN_MAX, ns.Latent.tokens(p, it) + 1)   -- #34: a token past the cap is lost
       else p.items[it] = (p.items[it] or 0) + 1 end
       table.insert(rewards.items, it)
     end
@@ -507,6 +509,8 @@ local function advanceIfCleared(db, rng, events, now)
   run.earned.floors = (run.earned.floors or 0) + 1
   local material = Game.rollMaterial(run)
   if material then run.earned.items[#run.earned.items + 1] = material end
+  local latent = Game.rollLatent(run)
+  if latent then run.earned.items[#run.earned.items + 1] = latent end
   -- xp/gold: the running totals so far, with the Heroic multiplier (what a victory would pay for them).
   local mult = rewardMult(run)
   events[#events + 1] = { type = "floorClear", floor = run.floor, floors = run.floors,
@@ -787,6 +791,8 @@ function Game.submitMove(db, path, now, opts)
   events[#events + 1] = { type = "board", before = before, steps = res.steps, after = Board.serialize(run.board),
     swaps = swaps }
   local summary = Combat.summarize(res.combos)
+  -- Shapes that pay this turn (#6): combo.paid on the board event's own combos, for the board's callout.
+  Combat.markShapes(run, res.combos, summary)
   -- Extra combos (active skill "addCombos"): banked combos join the count of the next move that makes a combo.
   -- They raise the combo multiplier, leader combo conditions and combo shields (summary.total), and are listed
   -- apart in the event so the UI can say "+2 skill" and the stats count only real combos.
@@ -804,6 +810,7 @@ function Game.submitMove(db, path, now, opts)
   Combat.applyAttacks(run, summary, rng, events)
   Combat.checkThresholds(run, events)
   Combat.applyHeal(run, summary, events)
+  Combat.applyUnbind(run, summary, events)
   Combat.applyPoisonOrbs(run, summary, events)
   -- 4. statuses, then board hazards. Floods tick on every move; other board clocks only tick while
   -- the floor is being fought. After poison, so poison's 1 HP floor never undoes an explosion.
@@ -863,7 +870,7 @@ Game.MAX_CONTINUES = 2   -- per run; the price is ns.Economy.PRICE.continue
 
 -- Team debuffs a continue clears (run.status). The team's own buffs (shield, move bonus, attack buffs,
 -- banked combos, no-skyfall) stay, and so do the board, its hazards and the enemies.
-local CONTINUE_CLEARS = { "poison", "haste", "veil", "atkDown", "rcvDown" }
+local CONTINUE_CLEARS = { "poison", "haste", "veil", "atkDown", "rcvDown", "awokenBind" }
 
 -- The continue of the run in progress: { price, balance, affordable, used, max, left, downed }.
 -- nil without a run.
@@ -993,6 +1000,19 @@ function Game.rollMaterial(run)
   local key
   if rng:float() < 0.2 then key = ns.MaterialOrder[rng:int(1, #ns.MaterialOrder)] end
   run.materialRng = rng.state
+  return key
+end
+
+-- Latent tokens (#34): called once for each cleared floor, like materials and on the same terms (a dungeon cleared
+-- before), on a stream of its own (run.latentRng), so it never moves combat, recruiting or material numbers.
+-- Each floor has Game.LATENT_CHANCE of one token, chosen equally from ns.LatentOrder.
+Game.LATENT_CHANCE = 0.1
+function Game.rollLatent(run)
+  if run.materialEligible ~= true or type(ns.LatentOrder) ~= "table" or #ns.LatentOrder == 0 then return nil end
+  local rng = ns.RNG.new(run.latentRng or ns.RNG.seedFrom("latents", ns.Util.fmtInt(run.seed or 1)))
+  local key
+  if rng:float() < Game.LATENT_CHANCE then key = ns.LatentOrder[rng:int(1, #ns.LatentOrder)] end
+  run.latentRng = rng.state
   return key
 end
 

@@ -53,7 +53,8 @@ T.test("every awakening has a name, a short name, a known kind and scope, a veri
   for _, path in pairs(ns.AssetIds.icons or {}) do known[path:lower()] = true end
   local function add(t) for _, v in pairs(t) do if type(v) == "table" and v.icon then known[v.icon:lower()] = true end end end
   add(ns.Actives); add(ns.Leaders); add(ns.EnemyActions); add(ns.Creatures); add(ns.Enemies); add(ns.Items)
-  local KINDS = { orb = true, combos = true, time = true, skillBoost = true, stat = true }
+  local KINDS = { orb = true, combos = true, time = true, skillBoost = true, stat = true, fourOrb = true, row = true, lHeal = true,
+    voidPierce = true, resist = true, recoverBind = true, killer = true }
   local seen = {}
   for _, k in ipairs(ns.AwakeningOrder) do
     T.ok(not seen[k], "listed once: " .. k)
@@ -373,8 +374,10 @@ T.test("every generated form has its base's awakenings plus its own colour's Enh
     if base and c.leader == key .. "_lead" then
       n = n + 1
       T.ok(#c.awakenings > #base.awakenings or #base.awakenings == 5, key)
+      -- A form in ns.FormAwakenings (#6, #7) ends with its shape, resist or killer awakening instead.
+      local extra = ns.FormAwakenings and ns.FormAwakenings[key]
       local last = c.awakenings[#c.awakenings]
-      T.ok(#base.awakenings == 5 or last == "enhanced_" .. (c.sub ~= base.sub and c.sub or base.attr), key .. " adds " .. tostring(last))
+      T.ok(#base.awakenings == 5 or last == (extra or ("enhanced_" .. (c.sub ~= base.sub and c.sub or base.attr))), key .. " adds " .. tostring(last))
     end
   end
   T.ok(n >= 36, "generated forms checked: " .. n)   -- 33 forms and 3 branches at the time of writing

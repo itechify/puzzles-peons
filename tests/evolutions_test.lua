@@ -80,7 +80,9 @@ T.test("every material form has a higher cap, stronger retained stats and quicke
       T.eq(ns.Actives[c.active].key, c.active)
       T.eq(ns.Leaders[c.leader].key, c.leader)
       -- Awakenings (#5): the base's list plus one more (the form's orb), never past five.
-      T.ok(#c.awakenings == math.min(5, #base.awakenings + 1), key .. " awakenings")
+      -- (#6, #7) plus one shape, resist or killer awakening for the forms in ns.FormAwakenings.
+      local extra = ns.FormAwakenings and ns.FormAwakenings[key] and 1 or 0
+      T.ok(#c.awakenings == math.min(5, #base.awakenings + 1 + extra), key .. " awakenings")
       for i, k in ipairs(base.awakenings) do T.eq(c.awakenings[i], k, key .. " keeps its base's awakenings") end
     end
   end

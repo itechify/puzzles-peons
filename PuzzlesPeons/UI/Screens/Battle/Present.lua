@@ -273,6 +273,12 @@ local function hitText(t, attr)
   end
   local str = fmtInt(amount)
   if over >= 1 then str = str .. " (+" .. fmtInt(over) .. ")" end
+  -- A killer (#7) hit: its own tag, in the hit's colour (it outranks WEAK! and RESIST as the reason the number is big).
+  if t.killer then
+    local r, g, b = 1, 0.62, 0.25
+    if t.mult == "strong" then r, g, b = 1, 0.88, 0.3 end
+    return str, { size = HIT_SIZE, r = r, g = g, b = b, tag = "KILLER", tagColor = { 1, 0.45, 0.3 }, merge = "hit" }
+  end
   if t.mult == "strong" then
     return str, { size = HIT_SIZE, r = 1, g = 0.88, b = 0.3, tag = "WEAK!", tagColor = { 1, 0.55, 0.2 }, merge = "hit" }
   elseif t.mult == "weak" then
@@ -353,7 +359,7 @@ end
 
 -- Lands one hit on enemy t.enemy: HP bar, flash, wound anim, number (offset by attacker slot so
 -- several hits on one enemy stay readable), and the kill when this hit was the killing one.
-local function landHit(t, attr, slotIdx, followUp)
+local function landHit(t, attr, slotIdx, followUp, pierced)
   local slot = S.slots[t.enemy]
   local e = S.vm and S.vm.enemies[t.enemy]
   if not slot or not e then return end
@@ -370,6 +376,8 @@ local function landHit(t, attr, slotIdx, followUp)
   elseif showNumbers() then
     local str, style = hitText(t, attr)
     if followUp and not t.absorbed then style.tag = "FOLLOW-UP" end
+    -- Void Piercer (#6): a hit that went through a damage void says so.
+    if pierced and not t.absorbed and not t.killer then style.tag = "PIERCE" end
     -- The first hit's row comes from its attacker slot (19 px steps), tag beside the number, in the enemy's hit
     -- lane; later hits turn that number into the running total, so hit numbers never overlap each other or an
     -- action callout (BU.enemyHitText). Slot 5's row is just under the name row (Revision 6), slot 1's just
@@ -410,7 +418,9 @@ function Present.attack(ev, seq)
     local r, g, b = orbGlow(ev.attr)
     for _, t in ipairs(ev.targets or {}) do
       local x1, y1 = enemyCenter(t.enemy)
-      projectile(x0, y0 - 20, x1, y1, r, g, b, flightTime(k), 0, function() landHit(t, ev.attr, ev.slot, ev.followUp) end)
+      local e = S.vm and S.vm.enemies[t.enemy]
+      local pierced = ev.pierce and e and e.status and e.status.damageVoid and true or nil
+      projectile(x0, y0 - 20, x1, y1, r, g, b, flightTime(k), 0, function() landHit(t, ev.attr, ev.slot, ev.followUp, pierced) end)
     end
   end, ATTACK_STAGGER * k)
 end
@@ -515,6 +525,9 @@ function Present.statusTick(ev, seq)
       elseif ev.what == "buff" then st.buffs = {}
       elseif ev.what == "veil" then st.veil = nil
       elseif ev.what == "atkDown" or ev.what == "rcvDown" then st[ev.what] = nil
+      elseif ev.what == "awokenBind" then
+        st.awokenBind = nil
+        hpText("Awakenings back", { size = 14, r = 0.7, g = 0.9, b = 1 })
       elseif ev.what == "attributeChange" and vm.team[ev.slot] then
         vm.team[ev.slot].attr, vm.team[ev.slot].attributeChange = ev.attr, nil
         refreshCard(ev.slot)
@@ -653,6 +666,10 @@ function Present.enemyAction(ev, seq)
         if st.poison then vm.status.poison = st.poison end
         if st.haste then vm.status.haste = st.haste end
         if st.atkDown then vm.status.atkDown = st.atkDown end
+        if st.awokenBind then
+          vm.status.awokenBind = st.awokenBind
+          hpText("Awakenings off", { size = 15, r = 0.75, g = 0.75, b = 0.85 })
+        end
         if st.rcvDown then vm.status.rcvDown = st.rcvDown end
         if st.atkDown or st.rcvDown then
           local cut = st.atkDown or st.rcvDown
@@ -677,6 +694,15 @@ function Present.enemyAction(ev, seq)
         end
         refreshEnemy(ev.enemy)
         refreshTeamHp(false)
+      end
+      -- Resists (#7): a team-wide resist ("Resisted" over the HP bar) or the members that shrugged off a bind.
+      if ev.resisted == true then
+        hpText("Resisted", { size = 16, r = 0.6, g = 0.9, b = 1 })
+      elseif type(ev.resisted) == "table" then
+        for _, slotIdx in ipairs(ev.resisted) do
+          local cx, cy = cardCenter(slotIdx)
+          floatText("Resisted", cx, cy - 44, { size = 13, r = 0.6, g = 0.9, b = 1, rise = 8, hold = 0.6 })
+        end
       end
       if ev.changed and #ev.changed > 0 then
         local fuses
@@ -721,6 +747,30 @@ function Present.enemyAction(ev, seq)
       end
     end
   end, dur, function() S.view:FinishAnimations() end)
+end
+
+-- Binds shortened by Heal combos (#6 L-Shape Heal, #7 Recover Bind) and an Awoken Bind cut short by a 5+ Heal
+-- combo (#17): the cards and the chips take the committed numbers, with a word over the HP bar.
+function Present.unbind(ev, seq)
+  local k = animK()
+  seq:Add(function(instant)
+    if instant then return end
+    local vm = S.vm
+    for _, s in ipairs(ev.slots or {}) do
+      if vm.team[s.slot] then
+        vm.team[s.slot].bound = s.bound
+        refreshCard(s.slot)
+      end
+    end
+    if (ev.turns or 0) > 0 and #(ev.slots or {}) > 0 then
+      hpText("Unbind -" .. fmtInt(ev.turns), { size = 15, r = 0.6, g = 1, b = 0.7 }, CW / 2 - 90)
+    end
+    if ev.awokenBind then
+      vm.status.awokenBind = ev.awokenBind > 0 and { turns = ev.awokenBind } or nil
+      hpText(ev.awokenBind > 0 and "Awoken Bind -1" or "Awakenings back", { size = 14, r = 0.7, g = 0.9, b = 1 })
+    end
+    refreshTeamHp(false)
+  end, 0.2 * k)
 end
 
 -- Matched Poison orbs (after the heal, before the statuses): the team loses a share of max HP, shown over the HP bar

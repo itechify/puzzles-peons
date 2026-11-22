@@ -62,6 +62,8 @@ function Progression.repairUpgrades(entry)
       if next(entry.plus) == nil then entry.plus = nil end
     end
   end
+  -- Latent awakenings (#34): optional list, repaired in place (Core/Latent.lua).
+  if entry.latents ~= nil and ns.Latent then ns.Latent.repair(entry) end
 end
 
 -- Linear growth from range[1] at level 1 to range[2] at maxLevel.

@@ -54,8 +54,57 @@ local function createDetail(f)
   local PADX = G + 2
   local FULL = INNER - PADX * 2      -- 364
 
-  d.portrait = W.Portrait(d, 80, 72)
+  d.portrait = W.Portrait(d, 80, 60)
   d.portrait:SetPoint("TOPLEFT", PADX, -G - 2)
+
+  -- Latent awakenings (#34): the creature's latent slots under the portrait, one small square each (a killer is
+  -- two wide). A click opens the latent panel (Screens/TeamLatents.lua).
+  local LCELL, LGAP = 12, 1
+  d.latent = CreateFrame("Button", nil, d)
+  d.latent:SetSize(80, LCELL)
+  d.latent:SetPoint("TOPLEFT", PADX, -G - 2 - 60 - 1)
+  d.latent.cells = {}
+  for i = 1, 6 do
+    local c = d.latent:CreateTexture(nil, "BORDER")
+    c:SetSize(LCELL, LCELL)
+    c:SetColorTexture(0, 0, 0, 0.6)
+    local icon = d.latent:CreateTexture(nil, "ARTWORK")
+    icon:SetTexCoord(0.1, 0.9, 0.3, 0.7)
+    d.latent.cells[i] = { bg = c, icon = icon }
+  end
+  local hl = d.latent:CreateTexture(nil, "HIGHLIGHT")
+  hl:SetAllPoints()
+  hl:SetColorTexture(1, 1, 1, 0.12)
+  -- Paints the strip from UI.Data.latents(uid): empty squares for free slots, the token's icon for a filled one.
+  function d.latent:SetSlots(v)
+    local cell, k = 1, 1
+    for _, c in ipairs(self.cells) do c.bg:Hide(); c.icon:Hide() end
+    if not v then return end
+    local function place(c, size, at)
+      local w = LCELL * size + LGAP * (size - 1)
+      c.bg:ClearAllPoints(); c.bg:SetPoint("TOPLEFT", (at - 1) * (LCELL + LGAP), 0); c.bg:SetSize(w, LCELL); c.bg:Show()
+      return w
+    end
+    for _, it in ipairs(v.filled) do
+      local c = self.cells[k]
+      if not c or cell + it.size - 1 > v.slots then break end
+      local w = place(c, it.size, cell)
+      c.icon:ClearAllPoints(); c.icon:SetPoint("TOPLEFT", c.bg, "TOPLEFT", 1, -1); c.icon:SetSize(w - 2, LCELL - 2)
+      c.icon:SetTexture(it.icon); c.icon:Show()
+      cell, k = cell + it.size, k + 1
+    end
+    for at = cell, v.slots do
+      local c = self.cells[k]
+      if not c then break end
+      place(c, 1, at)
+      c.bg:SetColorTexture(0.18, 0.14, 0.1, 0.9)
+      k = k + 1
+    end
+    for i = 1, k - 1 do
+      local c = self.cells[i]
+      if c.icon:IsShown() then c.bg:SetColorTexture(0, 0, 0, 0.6) end
+    end
+  end
 
   local X = 100
   local TW = INNER - X - PADX
@@ -156,7 +205,7 @@ local function createDetail(f)
   d.train = action(3, { text = "Train", icon = Theme.Icon("gold"), onClick = function() f:Train() end })
   d.evolve = action(4, { text = "Evolve", style = "primary", onClick = function() f:Evolve() end })
 
-  d.parts = { d.portrait, d.name, d.kind, d.awaken, d.level, d.xp, d.stats, d.flavor, d.activeName, d.skillHit, d.activeText,
+  d.parts = { d.portrait, d.latent, d.name, d.kind, d.awaken, d.level, d.xp, d.stats, d.flavor, d.activeName, d.skillHit, d.activeText,
               d.leaderName, d.leaderNote, d.leaderText, d.trainLine, d.evolveLine,
               d.setLeader, d.addRemove, d.train, d.evolve }
 
@@ -221,6 +270,8 @@ local function updateDetail(f, animateXp)
   local s = D.stats(entry.key, level, entry)
 
   d.portrait:SetCreature(entry.key)
+  d.latent:SetSlots(D.latents and D.latents(entry.uid) or nil)
+  W.Tooltip.Attach(d.latent, function() return D.latentTip(f.selected) end)
   d.name:SetText(def.name or entry.key)
   Theme.SetColor(d.name, Theme.rarity[def.rarity or 1] or "text")
   for i = 1, 4 do d.stars[i]:SetShown(i <= (def.rarity or 1)) end
@@ -497,6 +548,11 @@ local function create(parent)
       f.upgradePanel:Open(f.selected)
     end})
   f.upgrades:SetPoint("TOPLEFT", 12, -84)
+  f.detail.latent:SetScript("OnClick", function()
+    if not ns.LatentsUI then return end
+    if not f.latentPanel then f.latentPanel = ns.LatentsUI.create(f) end
+    f.latentPanel:Open(f.selected)
+  end)
 
   f.message = W.Message(f, INNER)
   f.message:SetPoint("TOPLEFT", G, MESSAGE_Y)
@@ -1008,6 +1064,7 @@ local function hide(f)
   if f.tactics then f.tactics:Hide() end
   if f.branchPicker then f.branchPicker:Hide() end
   if f.upgradePanel then f.upgradePanel:Hide() end
+  if f.latentPanel then f.latentPanel:Hide() end
   f.armed = nil
   f.message:Clear()
   W.StopAnimations(f.detail.xp)

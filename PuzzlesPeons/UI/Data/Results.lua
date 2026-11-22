@@ -296,7 +296,8 @@ function D.result()
   for _, key in ipairs(type(r.items) == "table" and r.items or {}) do
     local def = ns.Items and ns.Items[key]
     out.items[#out.items + 1] = { key = key, name = D.itemName(key), icon = D.itemIcon(key), use = D.itemUse(key),
-      material = def and def.kind == "material" or false }
+      material = def and def.kind == "material" or false,
+      latent = def and def.kind == "latent" or nil }
   end
   -- Candles this run paid (#52; rewards.currency from the commit): { total, grants = { { source, amount, text,
   -- short } } } with the ledger's wording (text) and a few words for the results line (short). nil when it paid none.

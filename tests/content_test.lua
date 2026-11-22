@@ -63,7 +63,7 @@ end)
 T.test("enemies reference real actions and recruits; every action is well formed", function()
   local ACTION = { skillDelay = true, leaderSwap = true, atkDown = true, rcvDown = true, attributeChange = true, attack = true, blight = true, poison = true, bind = true, shield = true, absorb = true,
     comboShield = true, haste = true, heal = true, wait = true, convert = true, phase = true, veil = true,
-    flood = true, bombs = true, damageVoid = true, damageAbsorb = true, resolve = true, lock = true, poisonOrbs = true, dim = true, hide = true, clouds = true, tape = true, spinners = true, forceStart = true }
+    flood = true, bombs = true, damageVoid = true, damageAbsorb = true, resolve = true, lock = true, poisonOrbs = true, dim = true, hide = true, clouds = true, tape = true, spinners = true, forceStart = true, awokenBind = true }
   for _, key in ipairs(sortedKeys(ns.EnemyActions)) do
     local a = ns.EnemyActions[key]
     T.ok(ACTION[a.action], key .. " action")

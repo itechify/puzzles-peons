@@ -1251,6 +1251,12 @@ function View:_popCombo(combo, n, k, mode, onCombo)
     -- Enhanced orbs in the combo (Core: combo.plus): "+2 enhanced" under the combo label.
     self:_floatText(string.format("+%d enhanced", combo.plus), cx, cy + 24, 1, 0.92, 0.55, 16, 0.35 + 0.2 * k, 0.06)
   end
+  -- A shape that paid through an awakening (#6, Core: combo.paid): "4 Orbs!", "Row!", "L Heal!", "Void Piercer!".
+  -- It takes a free spot of its own (the label spots never overlap).
+  local word = combo.paid and ns.Describe and ns.Describe.shapeCallout and ns.Describe.shapeCallout(combo.paid)
+  if word then
+    self:_floatText(word, cx, cy + ((combo.plus or 0) > 0 and 46 or 24), 1, 0.7, 0.3, 18, 0.45 + 0.2 * k, 0.08)
+  end
   if onCombo then onCombo(combo, n, cx, cy) end
 end
 

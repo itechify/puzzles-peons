@@ -7,7 +7,8 @@ local ADDON, ns = ...
 --   byType = {type = {counts...}}, orbs = {type = orbs matched},
 --   rows = {type = full horizontal rows}, shapes = {type = {shape = true}},
 --   plus = {type = {[k] = enhanced orbs in byType[type][k]}} (only when a combo had enhanced orbs),
---   plusOrbs = {type = enhanced orbs matched} (likewise) }
+--   plusOrbs = {type = enhanced orbs matched} (likewise),
+--   comboShape = {type = {[k] = shape of byType[type][k]}} (only when a combo had a shape, Board.shapeOf) }
 -- `distinct` counts attributes (Fire, Frost, Nature, Holy, Shadow): Heal, Blight, Bomb and Poison never count.
 -- A bomb or Poison match is a combo like any other (it raises the combo count and multiplier) but never
 -- counts toward `maxCount` (big-match leader skills), like Blight.
@@ -103,6 +104,12 @@ function Combat.summarize(combos)
       s.plusOrbs = s.plusOrbs or {}
       s.plusOrbs[t] = (s.plusOrbs[t] or 0) + c.plus
     end
+    -- The shape of each combo by the same index (#6: L-Shape Heal reads which Heal combo is the L).
+    if c.shape then
+      s.comboShape = s.comboShape or {}
+      s.comboShape[t] = s.comboShape[t] or {}
+      s.comboShape[t][#s.byType[t]] = c.shape
+    end
     s.orbs[t] = (s.orbs[t] or 0) + c.count
     if c.count > (s.maxByType[t] or 0) then s.maxByType[t] = c.count end
     if t ~= "blight" and t ~= "bomb" and t ~= "poison" and c.count > s.maxCount then s.maxCount = c.count end
@@ -140,17 +147,26 @@ end
 -- Sum of combo factors and the mass flag for one type's combos. Each combo is its orb factor with its enhanced
 -- orbs (#8), times its orb awakenings (#5, `aw` = ns.Awaken.totals; x1 exactly with none). Also returns the sum
 -- without awakenings, so the caller can report what they added.
-local function attrFactor(summary, attr, aw)
+-- opts (#6, optional): four = "only" | "skip" sums only the combos of exactly 4 orbs, or every other one (Two-Pronged
+-- Attack splits them into an attack of their own); lMult multiplies each combo whose shape is "L" (L-Shape Heal).
+-- Without opts every combo counts exactly as before.
+local function attrFactor(summary, attr, aw, opts)
   local list = summary.byType[attr]
   if not list then return 0, false, 0 end
   local plus = summary.plus and summary.plus[attr]
+  local shapes = opts and opts.lMult and summary.comboShape and summary.comboShape[attr]
+  local four = opts and opts.four
   local f, mass, plain = 0, false, 0
   local Awaken = ns.Awaken
   for k, n in ipairs(list) do
-    local of = Combat.comboFactor(n, plus and plus[k])
-    plain = plain + of
-    f = f + of * (aw and Awaken.orbMult(aw, attr, n) or 1)
-    if n >= 5 then mass = true end
+    if not four or ((four == "only") == (n == 4)) then
+      local of = Combat.comboFactor(n, plus and plus[k])
+      plain = plain + of
+      local cf = of * (aw and Awaken.orbMult(aw, attr, n) or 1)
+      if shapes and shapes[k] == "L" then cf = cf * opts.lMult end
+      f = f + cf
+      if n >= 5 then mass = true end
+    end
   end
   return f, mass, plain
 end
@@ -190,22 +206,42 @@ function Combat.planAttacks(run, summary)
         return { combo = comboMult, leader = leaderAtk, cond = condAtk, buff = buff, fired = fired,
           awaken = awaken, awakenFired = awaken and awFired or nil }
       end
-      local f, mass, plain = attrFactor(summary, m.attr, aw)
+      -- Shapes and killers (#6, #7): nil / x1 for a member and team without them, so its numbers are unchanged.
+      -- Two-Pronged Attack: the main colour's 4-orb combos leave the main attack and hit apart, single-target, x four.
+      -- Row awakenings: every attack of a colour x its rows. Void Piercer: a box of the main colour pierces the void.
+      local four = Awaken.fourMult(run, m)
+      local killers = Awaken.killers(run, m)
+      local rowMain = Awaken.rowMult(aw, m.attr, summary.rows and summary.rows[m.attr])
+      local f, mass, plain = attrFactor(summary, m.attr, aw, four and { four = "skip" } or nil)
+      local ff, fplain = 0, 0
+      if four then
+        local _
+        ff, _, fplain = attrFactor(summary, m.attr, aw, { four = "only" })
+      end
+      local pierce = (f > 0 and summary.shapes and summary.shapes[m.attr] and summary.shapes[m.attr].box
+        and Awaken.pierces(run, m)) or nil
       if f > 0 then
-        plan[#plan + 1] = { slot = slot, attr = m.attr, raw = m.atk * f * mult, mass = mass, sub = false,
-          breakdown = breakdown(awakenPart(f, plain, own)) }
+        local rf = f * rowMain
+        plan[#plan + 1] = { slot = slot, attr = m.attr, raw = m.atk * rf * mult, mass = mass, sub = false,
+          breakdown = breakdown(awakenPart(rf, plain, own)), killers = killers, pierce = pierce,
+          shape = pierce and "box" or nil }
+      end
+      if ff > 0 then
+        local rf = ff * four * rowMain
+        plan[#plan + 1] = { slot = slot, attr = m.attr, raw = m.atk * rf * mult, mass = false, sub = false,
+          breakdown = breakdown(awakenPart(rf, fplain, own)), killers = killers, shape = "four" }
       end
       if m.sub then
         local sf, smass, splain
         if m.sub == m.attr then
-          sf, smass, splain = f * 0.1, mass, plain * 0.1
+          sf, smass, splain = (f + ff) * rowMain * 0.1, mass, (plain + fplain) * 0.1
         else
           sf, smass, splain = attrFactor(summary, m.sub, aw)
-          sf, splain = sf / 3, splain / 3
+          sf, splain = sf * Awaken.rowMult(aw, m.sub, summary.rows and summary.rows[m.sub]) / 3, splain / 3
         end
         if sf > 0 then
           plan[#plan + 1] = { slot = slot, attr = m.sub, raw = m.atk * sf * mult, mass = smass, sub = true,
-            breakdown = breakdown(awakenPart(sf, splain, own)) }
+            breakdown = breakdown(awakenPart(sf, splain, own)), killers = killers }
         end
       end
     end
@@ -244,7 +280,9 @@ function Combat.planHeal(run, summary)
   if not list then return auto, false end
   -- Order: Heal combos (with enhanced Heal orbs and Enhanced Heal Orbs) x combo multiplier x leader heal x veil
   -- x (1 - RCV down).
-  local f, _, plain = attrFactor(summary, "heal", aw)
+  -- L-Shape Heal (#6): an L of Heal orbs heals x its multiplier (no option at x1, so a team without it is unchanged).
+  local lMult = ns.Awaken.lHeal(aw)
+  local f, _, plain = attrFactor(summary, "heal", aw, lMult > 1 and { lMult = lMult } or nil)
   local amount = floor(run.rcv * f * Combat.comboMult(summary.total) * ns.Skills.healMult(ns.Skills.leaderDefs(run))
     * Combat.healOrbMult(run) * (1 - ((run.status or {}).rcvDown and run.status.rcvDown.reduce or 0)))
   return amount + auto, (summary.orbs.heal or 0) >= 4, awakenPart(f, plain, 1)
@@ -273,6 +311,34 @@ function Combat.applyPoisonOrbs(run, summary, events)
   local before = run.hp
   run.hp = math.max(1, run.hp - per * n)
   events[#events + 1] = { type = "poisonOrbs", orbs = n, amount = before - run.hp, hp = run.hp, hpBefore = before }
+end
+
+-- Marks the combos whose shape pays this turn (#6): combo.paid = "four" | "row" | "L" | "box", read by the board's
+-- callout. A shape pays only through an awakening: Two-Pronged Attack on a member that attacks with that colour (4 orbs),
+-- a Row awakening for that colour (a full row), L-Shape Heal (an L of Heal orbs), Void Piercer on a member that attacks
+-- with that colour (a 3x3 box). Called by the commit (Game.submitMove) with the move's combos; changes nothing else.
+-- Returns how many combos it marked.
+function Combat.markShapes(run, combos, summary)
+  local Awaken = ns.Awaken
+  local aw = Awaken.totals(run)
+  local four, box = {}, {}
+  for _, m in ipairs(run.team or {}) do
+    if m and (m.bound or 0) <= 0 then
+      if Awaken.fourMult(run, m) then four[m.attr] = true end
+      if Awaken.pierces(run, m) then box[m.attr] = true end
+    end
+  end
+  local lMult = Awaken.lHeal(aw)
+  local n = 0
+  for _, c in ipairs(combos or {}) do
+    local t, paid = c.type, nil
+    if c.box and box[t] then paid = "box"
+    elseif c.L and t == "heal" and lMult > 1 then paid = "L"
+    elseif c.fullRow and Combat.ATTRS[t] and Awaken.rowPays(aw, t) then paid = "row"
+    elseif c.count == 4 and four[t] then paid = "four" end
+    if paid then c.paid = paid; n = n + 1 end
+  end
+  return n
 end
 
 ------------------------------------------------------------------------ targets
@@ -321,10 +387,27 @@ function Combat.hitEnemy(run, i, raw, attr, summary, hit)
     return res
   end
   local dmg = raw * am
+  -- Killers (#7): x the attacker's killer for the enemy's family (an attack plan entry carries `killers`).
+  local km = Combat.killerMult(hit, e)
+  if km > 1 then dmg = dmg * km; res.killer = true end
   if st.shield then dmg = dmg * (1 - st.shield.reduce) end
   dmg = floor(dmg - (e.def or 0))
   if dmg < 1 then dmg = 1 end
   return Combat.finishHit(run, i, dmg, res, hit)
+end
+
+-- An enemy's family (Content/Enemies.lua), read from the content at hit time so a resumed run needs no repair.
+function Combat.enemyFamily(e)
+  local d = type(e) == "table" and ns.Enemies and ns.Enemies[e.key]
+  return d and d.family or nil
+end
+
+-- The killer multiplier of an attack (`hit.killers = { [family] = mult }`, Awaken.killers) on enemy e. 1 with none.
+function Combat.killerMult(hit, e)
+  local k = type(hit) == "table" and hit.killers
+  if type(k) ~= "table" then return 1 end
+  local fam = Combat.enemyFamily(e)
+  return fam and tonumber(k[fam]) or 1
 end
 
 -- Shared by attribute hits and gravity (fixed damage, without DEF or attribute mitigation).
@@ -449,7 +532,7 @@ function Combat.applyAttacks(run, summary, rng, events)
     if #targets > 0 then
       events[#events + 1] = { type = "attack", slot = a.slot, attr = a.attr, raw = floor(a.raw),
         targets = targets, mass = a.mass, sub = a.sub, followUp = a.followUp, breakdown = a.breakdown,
-        leaderFired = a.breakdown and a.breakdown.fired or nil }
+        leaderFired = a.breakdown and a.breakdown.fired or nil, shape = a.shape, pierce = a.pierce }
     end
     for _, i in ipairs(killed) do Combat.defeatEnemy(run, i, rng, events) end
   end
@@ -467,7 +550,51 @@ function Combat.applyHeal(run, summary, events)
   events[#events + 1] = { type = "heal", amount = run.hp - before, hp = run.hp, cured = cured, awaken = awaken }
 end
 
+-- Binds and the Awoken Bind shortened by the turn's Heal combos (#6, #7, #17), after the heal:
+--   Recover Bind: a Heal combo of 5+ takes its turns off every bind; L-Shape Heal: an L of Heal orbs takes its turns off;
+--   any Heal combo of 5+ takes one turn off an Awoken Bind (no awakening needed).
+-- Appends unbind { turns, slots = { {slot, bound} }, awokenBind = turns left | 0 } only when something changed,
+-- so a turn without any of it keeps its exact log.
+function Combat.applyUnbind(run, summary, events)
+  local Awaken = ns.Awaken
+  local healMax = summary.maxByType and summary.maxByType.heal or 0
+  if healMax < 3 then return end
+  local aw = Awaken.totals(run)
+  local turns = Awaken.recoverBind(aw, healMax)
+  if summary.shapes and summary.shapes.heal and summary.shapes.heal.L then
+    local _, lu = Awaken.lHeal(aw)
+    turns = turns + lu
+  end
+  local ev
+  if turns > 0 then
+    for slot, m in ipairs(run.team) do
+      if (m.bound or 0) > 0 then
+        m.bound = math.max(0, m.bound - turns)
+        ev = ev or { type = "unbind", turns = turns, slots = {} }
+        ev.slots[#ev.slots + 1] = { slot = slot, bound = m.bound }
+      end
+    end
+  end
+  local ab = run.status and run.status.awokenBind
+  if healMax >= 5 and type(ab) == "table" and (ab.turns or 0) > 0 then
+    ab.turns = ab.turns - 1
+    if ab.turns <= 0 then run.status.awokenBind = nil end
+    ev = ev or { type = "unbind", turns = 0, slots = {} }
+    ev.awokenBind = math.max(0, ab.turns)
+  end
+  if ev then events[#events + 1] = ev end
+end
+
 ------------------------------------------------------------------------ statuses
+
+-- Resists (#7): rolls the chance to shrug off an enemy's `status` with the run's generator. No number is drawn at a
+-- chance of 0 (a team without resists: the stream is unchanged) or of 1 and above (resisted for certain).
+function Combat.resists(run, rng, status, member)
+  local p = ns.Awaken.resistChance(run, status, member)
+  if p <= 0 then return false end
+  if p >= 1 then return true end
+  return rng:chance(p)
+end
 
 -- Team-side enemy mechanics share one application point per rule (future resistance hooks).
 function Combat.skillDelay(run, slots, amount)
@@ -533,6 +660,7 @@ function Combat.tickStatuses(run, events)
   tickTurns(st, "atkDown", "atkDown", events)
   tickTurns(st, "rcvDown", "rcvDown", events)
   tickTurns(st, "noSkyfall", "noSkyfall", events)
+  tickTurns(st, "awokenBind", "awokenBind", events)
   if st.buffs then
     local keep = {}
     for _, b in ipairs(st.buffs) do
@@ -617,6 +745,9 @@ function Combat.makeIntent(run, e, rng)
     intent.amount, intent.attr, intent.turns = spec.amount, spec.attr, spec.turns
   elseif a == "atkDown" or a == "rcvDown" then
     intent.reduce, intent.turns = spec.reduce, spec.turns
+  elseif a == "awokenBind" then
+    -- Awoken Bind (#17): the team's awakenings are off for `turns` moves (latent awakenings stay on).
+    intent.turns = spec.turns
   elseif a == "attack" then
     intent.amount = floor(atk * (spec.mult or 1) + 0.5)
     intent.hits = spec.hits or 1
@@ -829,6 +960,11 @@ function Combat.enemyAct(run, i, rng, events, preemptive)
   elseif a == "atkDown" or a == "rcvDown" then
     Combat.teamDebuff(run, a, it.reduce, it.turns)
     ev.status = { [a] = ns.Util.deepCopy(run.status[a]) }
+  elseif a == "awokenBind" then
+    -- A recast keeps the longer of the two.
+    local old = run.status.awokenBind
+    run.status.awokenBind = { turns = math.max(old and old.turns or 0, it.turns or 1) }
+    ev.status = { awokenBind = { turns = run.status.awokenBind.turns } }
   elseif a == "attributeChange" then
     Combat.attributeChange(run, it.slots or {}, it.attr, it.turns)
     teamSnapshot(run, ev)
@@ -842,30 +978,53 @@ function Combat.enemyAct(run, i, rng, events, preemptive)
       table.insert(ev.hits, dmg)
     end
   elseif a == "blight" then
-    ev.changed = ns.Board.convertRandom(run.board, rng, it.n, "blight")
+    -- Resist Blight (#7): one roll for the whole action; resisted, no orb changes (and no number is drawn for them).
+    if Combat.resists(run, rng, "blight") then
+      ev.changed, ev.resisted = {}, true
+    else
+      ev.changed = ns.Board.convertRandom(run.board, rng, it.n, "blight")
+    end
     ev.to = "blight"
   elseif a == "poison" then
-    run.status.poison = { dmg = it.amount, turns = it.turns }
-    ev.status = { poison = { dmg = it.amount, turns = it.turns } }
+    if Combat.resists(run, rng, "poison") then
+      ev.resisted = true
+    else
+      run.status.poison = { dmg = it.amount, turns = it.turns }
+      ev.status = { poison = { dmg = it.amount, turns = it.turns } }
+    end
   elseif a == "bind" then
-    local m = run.team[it.slot]
-    if m then
+    -- Resist Bind (#7): one roll per member, in slot order, with that member's own chance. A resisting member is
+    -- listed in `resisted` and stays free; `slot` / `status.bind` name the first member actually bound.
+    local targets = (type(it.slots) == "table" and #it.slots > 1) and it.slots or { it.slot }
+    local bound = {}
+    for _, s in ipairs(targets) do
+      local mm = run.team[s]
+      if mm then
+        if Combat.resists(run, rng, "bind", mm) then
+          ev.resisted = ev.resisted or {}
+          ev.resisted[#ev.resisted + 1] = s
+        else
+          bound[#bound + 1] = s
+        end
+      end
+    end
+    local first = bound[1]
+    if first then
+      local m = run.team[first]
       m.bound = math.max(m.bound or 0, it.turns)
-      ev.slot = it.slot
-      ev.status = { bind = { slot = it.slot, turns = m.bound } }
+      ev.slot = first
+      ev.status = { bind = { slot = first, turns = m.bound } }
     end
     -- A bind of several members (intent.slots): every one is bound; `slots` and `status.binds` list them
     -- all, while `slot` and `status.bind` keep the first one for an older presenter.
-    if type(it.slots) == "table" and #it.slots > 1 then
+    if #targets > 1 and first then
       ev.slots, ev.status = {}, ev.status or {}
       ev.status.binds = {}
-      for _, s in ipairs(it.slots) do
+      for _, s in ipairs(bound) do
         local mm = run.team[s]
-        if mm then
-          mm.bound = math.max(mm.bound or 0, it.turns)
-          ev.slots[#ev.slots + 1] = s
-          ev.status.binds[#ev.status.binds + 1] = { slot = s, turns = mm.bound }
-        end
+        mm.bound = math.max(mm.bound or 0, it.turns)
+        ev.slots[#ev.slots + 1] = s
+        ev.status.binds[#ev.status.binds + 1] = { slot = s, turns = mm.bound }
       end
     end
   elseif a == "shield" then
@@ -881,8 +1040,12 @@ function Combat.enemyAct(run, i, rng, events, preemptive)
     e.status.comboShield = { combos = it.combos, turns = it.turns }
     ev.status = { comboShield = { combos = it.combos, turns = it.turns } }
   elseif a == "haste" then
-    run.status.haste = { seconds = it.seconds, turns = it.turns }
-    ev.status = { haste = { seconds = it.seconds, turns = it.turns } }
+    if Combat.resists(run, rng, "haste") then
+      ev.resisted = true
+    else
+      run.status.haste = { seconds = it.seconds, turns = it.turns }
+      ev.status = { haste = { seconds = it.seconds, turns = it.turns } }
+    end
   elseif a == "heal" then
     local before = e.hp
     e.hp = math.min(e.maxHp, e.hp + it.amount)

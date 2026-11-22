@@ -20,13 +20,15 @@ state. Reloading mid-presentation shows the committed state. Rewards are granted
 `PuzzlesPeons/PuzzlesPeons.toc` is the source of truth. Every file starts with `local ADDON, ns = ...` and exports onto `ns`.
 
 - **Core (pure Lua; no WoW API, no frames, no `GetTime`)**, loaded by `tests/loader.lua` in this order: `Util, RNG, Board, DragPath, Awaken, Combat,
-  Skills, Run, Profile, Progression, Economy, Ranked, Save, Describe, Book, Draws, Shop, Game, Upgrades, TeamConfig, TeamConfigGame, Helpers`.
+  Skills, Run, Profile, Progression, Economy, Ranked, Save, Describe, Book, Draws, Shop, Game, Upgrades, TeamConfig, TeamConfigGame, Helpers, Latent`.
   - `Board` grid, matching, gravity, skyfall (`Board.resolve`); `DragPath` the swap path of a gesture; `RNG` the saved generator.
   - `Awaken` (awakenings, #5): `Awaken.totals(run)` is the one place that decides a turn's active awakenings (every member's list, or none while
     `run.status.awokenBind.turns > 0`, the hook for Awoken Bind #17). Hooks the formulas call: `orbMult(totals, orb, count)` (per combo, in
     `Combat.planAttacks` and `planHeal`), `memberMult(run, member, summary)` (Enhanced Combos), `moveTime(totals)` (`Combat.moveTime`),
-    `skillBoost(totals)` (`Run.applySkillBoost` at `Run.new`), `statMults` / `applyStats` (`Run.member`). Each gives exactly x1 / 0 for a team with
-    none. A new kind (#6 shapes, #7 resists and killers) is a data entry plus one hook here; `Awaken.order()` is the deterministic evaluation order.
+    `skillBoost(totals)` (`Run.applySkillBoost` at `Run.new`), `statMults` / `applyStats` (`Run.member`), and the #6 / #7 hooks (shapes, resists,
+    killers, Recover Bind; see "Shapes, resists, killers, Awoken Bind and latents"). Each gives exactly x1 / 0 / nil for a team with none. Latent
+    awakenings (#34) count in `totals` and `memberCounts` and an Awoken Bind spares them. A new kind is a data entry plus one hook here;
+    `Awaken.order()` is the deterministic evaluation order (awakening keys, then latent keys).
   - `Combat` formulas, targeting, enemy actions and statuses, Heroic modifiers; `Skills` actives, supplies, leader multipliers.
   - `Run` building and validating a run; `Profile` the profile shape, repair and recruiting; `Progression` levels, training, evolution, contracts, medals,
     limit break and plus points (the stats; the commits are in `Upgrades`).
@@ -37,23 +39,25 @@ state. Reloading mid-presentation shows the committed state. Rewards are granted
   - `Draws` recruit draws for Candles: the pool, the rates, the pity and the saved generator. A commit layer of its own, see "Core/Draws API".
   - `Shop` the Candle shop: rows from `Content/Shop.lua` (loaded last of the Content files) and a registry of row kinds. See "Core/Shop API".
   - `Game` the commit layer. Loaded after it and adding to it: `Upgrades` (limit break and plus points, #32, #33), `TeamConfig` and
-    `TeamConfigGame` (per-team assists and badges, #9, #37), `Helpers` (guild helpers' wire format and roster, #39). Each has its own section below.
+    `TeamConfigGame` (per-team assists and badges, #9, #37), `Helpers` (guild helpers' wire format and roster, #39), `Latent` (latent awakenings' slots, tokens and
+    commits, `Game.addLatent` / `Game.removeLatent`, and the shop's `latent` row kind, #34). Each has its own section below.
 - **Content (pure data tables)**, defined after Core, read lazily by Core at call time so the order between Core and Content is free:
   `AssetIds` (verified client ids, written by the extraction tool), `EvolutionArt` (the generated forms' verified art), `Orbs`, `Skills` (actives, leaders,
   enemy actions), `Awakenings` (#5), `Creatures` (and `Starters`), `ActiveFx` (contract-only creatures with the newer actives and leaders), `Enemies`,
   `Dungeons` (and medals, Heroic specs, tutorial, ranked), `Items` (trophies, supplies, materials), `TeamBadges` (#37), `Evolutions` (the generated evolved
-  and branch forms), `EvolutionSkills` (hand-authored branch and boss-form skills), `Shop` (the Candle shop's rows, last).
+  and branch forms), `EvolutionSkills` (hand-authored branch and boss-form skills), `Shop` (the Candle shop's rows), `Latents` (#34: the latent
+  awakening defs, their token items and their shop rows; after `Shop`, so the shop lists its own rows first).
 - **UI (presentation)**, in this order: `Theme, Widgets, Cards, TeamTabs, CollectionBar, AwakeningChips, Data,
-  Data/{Dungeons,Skills,Supplies,Results,Teams,Awakenings,Book,Economy,Draws,Helpers,Upgrades,TeamConfig}, HelperNet, Data/Shop, Sequencer, Sound, OrbArt,
+  Data/{Dungeons,Skills,Supplies,Results,Teams,Awakenings,Book,Economy,Draws,Helpers,Upgrades,TeamConfig,Latents}, HelperNet, Data/Shop, Sequencer, Sound, OrbArt,
   Models, BoardView, BoardHazards, BoardCellFx, MainFrame, Toasts, Earn, SelfCheck`, then `Screens/*` (Home and its folder, `Starter`, `TeamUpgrades`,
-  `TeamTactics`, `Team`, `Book`, `Dungeons`, Battle and its folder, Results and its folder, `Recruit`, `Settings`), then `Main.lua`.
+  `TeamTactics`, `TeamLatents`, `Team`, `Book`, `Dungeons`, Battle and its folder, Results and its folder, `Recruit`, `Settings`), then `Main.lua`.
   - `UI/Earn.lua` (`ns.Earn`) turns WoW events into Economy sources and `UI/Toasts.lua` (`ns.Toasts`) announces Candles; see "UI contracts".
     `UI/HelperNet.lua` is the guild-helper transport (#39).
   - `UI/Data.lua` (`ns.UI.Data`) is the **only** UI code that reads core data shapes; `Data/*` add to the same table.
   - Big screens are folders that share one table each, never globals: `ns.WidgetKit` (Widgets/Cards), `ns.BattleUI` (`Screens/Battle/*`: Effects, Shadow,
     ActiveFx, Stage, Team, Supplies, Hints, Sync, Present, PresentFlow, Board, Continue, Screen), `ns.HomeUI` (`Screens/Home/*`: LeaderNote, Dungeons, List,
     Contracts, Supplies, Next, Helpers, Screen), `ns.ResultsUI` (`Screens/Results/*`: Recap, Rows, Screen). `Battle.lua`, `Home.lua` and `Results.lua` create
-    the table; the folder files extend it. `TeamUpgrades.lua` and `TeamTactics.lua` are panels of the Team screen.
+    the table; the folder files extend it. `TeamUpgrades.lua`, `TeamTactics.lua` and `TeamLatents.lua` (#34) are panels of the Team screen.
   - `Screens/Dungeons.lua` is the Home screen under a second name; the others are `Starter`, `Team`, `Recruit`, `Book`, `Battle`, `Results`, `Settings`.
   - `Main.lua` wires events, slash commands, SavedVariables, the AddonCompartment entry and combat auto-hide.
 
@@ -117,13 +121,15 @@ run = {
   board = { cols, rows, cells, fx = nil | {...}, meta = nil | {...}, mods = nil | {...} },   -- see Board above; saved as the table itself
   hp, maxHp, rcv,
   team = { { uid, key, level, hp, atk, rcv, attr, sub, family, family2?, active, cd, cdMax, bound, helper = true|nil,
-             awakenings = nil | { key, ... } }, ... },  -- snapshot at start, slot 1 = leader; hp/atk/rcv include stat awakenings
+             awakenings = nil | { key, ... }, latents = nil | { key, ... } }, ... },  -- snapshot at start, slot 1 = leader;
+                                         -- hp/atk/rcv include stat awakenings and stat latents (#34)
   target = nil | enemyIndex,
   enemies = { { key, hp, maxHp, atk, def, attr, cd, cdMax, step, dead, elite = true|nil, endure = n|nil, chance = p|nil,
                 intent = { action, text, icon, ... }, thresholds = {...}, pattern = {...}, fired = {k = true}, fresh = true|nil,
                 status = { shield, absorb, comboShield, enraged, phased } } },
   status = { shield = {reduce,turns}, poison = {dmg,turns}, haste = {seconds,turns}, moveBonus = {seconds,turns},
-             buffs = { {attr|family, atkMult, turns} }, veil = {mult,turns} },
+             buffs = { {attr|family, atkMult, turns} }, veil = {mult,turns}, awokenBind = nil | {turns} },   -- awokenBind: #17
+  latentRng = nil | n,                    -- the latent-token drop stream (#34), like materialRng
   supplies = { { key, used } },           -- copied from the loadout at start
   pity = { [creatureKey] = misses }, misses = { [creatureKey] = n },
   earned = { xp, gold, drops, items, floors },
@@ -141,7 +147,8 @@ spec is rejected (reason `"heroic"`), a non-`true` heroic flag is dropped with i
 profile = {
   starter = nil | "murloc" | "kobold" | "peon",
   gold = 0, nextUid = 1, nextRunId = 1,
-  collection = { [uid] = { uid, key, level, xp, skill, acquired, limitBreak?, plus? = { hp, atk, rcv } } },   -- limit break and plus points (#32, #33)
+  collection = { [uid] = { uid, key, level, xp, skill, acquired, limitBreak?, plus? = { hp, atk, rcv }, latents? = { key, ... } } },
+                                                                   -- limit break and plus points (#32, #33); latent awakenings (#34)
   teams = { {uid1, ... uid5}, {}, {}, {}, {} }, activeTeam = 1,   -- saved teams: always Profile.MAX_TEAMS (5) tables of uids by slot
                                                                    -- (holes allowed; slot 5 is the helper; {} is a free place);
                                                                    -- activeTeam (1..5) is the team runs, previews and goals use
@@ -208,7 +215,9 @@ newer build keeps its version and only gets what this build needs repaired. A sh
 - (no version) The Creature Book (#36) adds only the optional `profile.seen` table, repaired and backfilled by `Profile.repair`, so no migration.
 - (no version) Limit break and plus points (#32, #33) add only optional `limitBreak` and `plus` on collection entries (plus clamped to 30 per stat by #52);
   per-team assists and badges (#9, #37) only the optional `profile.teamConfig`; guild helpers (#39) only `profile.sharedHelper` (the received roster is
-  session memory, never saved); per-run board size (#46, #48) only the board's own `cols` / `rows`. All are repaired by `Profile.repair` or `Run.validate`.
+  session memory, never saved); per-run board size (#46, #48) only the board's own `cols` / `rows`; latent awakenings (#34) only `latents` on collection
+  entries and run members, `run.latentRng` and token counts in `profile.items`; Awoken Bind (#17) only `run.status.awokenBind`. All are repaired by
+  `Profile.repair` or `Run.validate`.
 - v8: Blackfathom Deeps and Gnomeregan. The v6 rule again: a dungeon whose `unlock` target is closed opens it if the profile has `clears >= 1`, so a save that beat
   Shadowfang finds Blackfathom open and Gnomeregan still locked. Nothing is granted; a run in progress is untouched (its team snapshot has no `family2`, which only
   King of Gnomeregan reads, and no old run can hold him).
@@ -479,7 +488,7 @@ medals (medal gold goes to `profile.gold` but is not in `rewards.gold`); `reward
   `skillBoost{turns}`, `stat{stat, pct}`; the file header has the rules) and `ns.AwakeningOrder` (display and evaluation order). Icons are verified client icons (`tests/awaken_test.lua` checks them).
 - `Creatures.lua`: `ns.Creatures[key] = { name, short?, family, family2?, attr, sub, rarity, maxLevel, hp = {l1, max}, atk, rcv, active, leader, awakenings = {key, ...}, evolvesTo, evolveItem, evolveGold, evolutionChoices?, asset, icon, flavor, retired?, contractOnly? }`;
   `short` is the name on the Results recruit row when the full one does not fit; `ns.Starters`; `ns.RarityCap`.
-- `Enemies.lua`: `ns.Enemies[key] = { name, short?, attr, hp, atk, def, cd, pattern = {actionKeys}, preemptive, heroicPreemptive?, heroicTeamAction?, thresholds = {{below, enrage|action, pattern?}}, recruit, dropRate, asset, icon, boss?, elite? }`
+- `Enemies.lua`: `ns.Enemies[key] = { name, short?, family, attr, hp, atk, def, cd, pattern = {actionKeys}, preemptive, heroicPreemptive?, heroicTeamAction?, thresholds = {{below, enrage|action, pattern?}}, recruit, dropRate, asset, icon, boss?, elite? }`
   (`short`: the battle name when the full one does not fit its 120 px row at 11 pt); `ns.BOSS_REPEAT_DROP = 0.25`.
 - `Skills.lua`: `ns.Actives[key]`, `ns.Leaders[key]`, `ns.EnemyActions[key]`; effect vocabularies are in the file header. Board-mechanic actions: `rising_water` (bottom row, 2 turns:
   Tide Priestess, Aku'mai), `rising_tide` (bottom 2 rows: Aku'mai below half HP), `flash_flood` (6 random cells: Twilight Aquamancer), `bomb_toss` (3 bombs, fuse 3, ATK x1: Dark Iron Agent),
@@ -618,7 +627,7 @@ holding the original leader while run.team is physically swapped. Optional membe
 {original, turns} stores restoration data; member.attr is the effective main attribute. Run.validate
 repairs malformed optional records without a save-version change. Delayed cd can exceed cdMax.
 Combat.skillDelay/swapLeader/teamDebuff/attributeChange centralize application for future resistance.
-Enemy intents store unique target slots using the saved RNG. No resist mechanic is implemented.
+Enemy intents store unique target slots using the saved RNG. Resists (#7) roll in Combat.resists for bind, blight, poison and haste only.
 Team-changing enemyAction and swap-expiry statusTick events carry team/teamStatus/maxHp/rcv/hp
 snapshots for presentation. Presentation copies them and rebuilds cards; final sync handles skip/reload.
 Game.trackStats remaps per-slot damage on swap events in event order to preserve recap identity.
@@ -896,3 +905,29 @@ previews are presentation-pass hooks; this core patch does not edit those screen
 - **Content.** `Content/Evolutions.lua` holds `skillNames[formKey] = { active?, leader }`; keys never change.
   `tests/content_test.lua` requires unique creature names, unique active and leader skill names, and that no form skill
   is named after its creature or keeps its base's name.
+
+## Shapes, resists, killers, Awoken Bind and latents (#6, #7, #17, #34)
+
+- `Core/Awaken.lua` hooks (each x1 / 0 / nil for a team without them): `fourMult(run, m)`, `rowMult(totals, orb, rows)` / `rowPays(totals, orb)`,
+  `lHeal(totals)` -> mult, unbind turns, `pierces(run, m)`, `resistChance(run, status, member?)`, `recoverBind(totals, healMax)`, `killers(run, m)` ->
+  `{ [family] = mult }`. `Awaken.memberCounts(run, m)` = a member's awakenings (none under an Awoken Bind) plus its latents; `Awaken.totals` adds
+  every member's latents too. `Awaken.def(key)` reads `ns.Awakenings` then `ns.Latents`; `Awaken.order()` lists latent keys after awakening keys.
+- `Combat.summarize` adds `comboShape = { [type] = { [k] = shape } }` beside `plus` (absent when no combo has a shape).
+- `Combat.planAttacks`: a Two-Pronged member's 4-orb combos become an extra plan entry `{ shape = "four", mass = false }`; entries carry `killers`,
+  `pierce` and `shape = "box"`. Attack events carry `shape` and `pierce`; a target result carries `killer = true`.
+- `Combat.killerMult(hit, e)` / `Combat.enemyFamily(e)` (read from `ns.Enemies[e.key].family` at hit time: no run repair).
+- `Combat.resists(run, rng, status, member?)`: the single roll point; no draw at 0 or 1. `enemyAct` uses it for bind (per slot), blight, poison, haste.
+  Events: `enemyAction.resisted = true` (whole action) or `= { slots }` (bind); a resisted bind keeps `slot` / `status.bind` for the first member bound.
+- `Combat.applyUnbind(run, summary, events)` after `applyHeal`: event `unbind { turns, slots = { {slot, bound} }, awokenBind = left|0 }` only when something changed.
+- `Combat.markShapes(run, combos, summary)` (called by `Game.submitMove` on the board event's own combos) sets `combo.paid`; `Describe.shapeCallout(paid)` words it.
+- Awoken Bind: enemy action `awokenBind {turns}`, `run.status.awokenBind = { turns }` (optional, repaired by `Run.repairTeamEffects`), ticked in
+  `tickStatuses` (`statusTick { what = "awokenBind", expired }`), cleared by a continue.
+- Latents (`Core/Latent.lua`, `ns.Latent`): `slots(entry)`, `size(key)`, `used(entry)`, `list(entry)`, `tokens(profile, key)`, `repair(entry)` (from
+  `Progression.repairUpgrades`), `canAdd(db, uid, key)`, `add` / `remove` (also `Game.addLatent` / `Game.removeLatent`): events
+  `latent { op = "add"|"remove", uid, key, used, slots, tokens }`; reasons `inRun`, `unknown`, `unknownLatent`, `noToken`, `noRoom`, `noLatent`.
+  Data: `profile.collection[uid].latents = { key, ... }` (optional), tokens in `profile.items[key]` (items of kind `latent`, `Content/Latents.lua`),
+  `member.latents` in the run snapshot (repaired by `Run.validate`), `run.latentRng` (optional). `Game.rollLatent(run)` per cleared floor.
+  Shop kind `latent` (rows `token_<key>`, section `upgrades`). No save version change: every field is optional.
+- UI: `UI/Data/Latents.lua` (`D.latents(uid)`, `D.latentTip`, `D.latentReason`), `UI/Screens/TeamLatents.lua` (`ns.LatentsUI`), the Team detail's
+  `detail.latent` strip (the portrait is 60 high to make room). Battle: `Present.unbind`, KILLER / PIERCE hit tags, "Resisted" cues, the Awoken Bind
+  chip (`grey = true` chip entries desaturate their icon). BoardView shows `Describe.shapeCallout(combo.paid)` under the combo label. No new WoW API.
