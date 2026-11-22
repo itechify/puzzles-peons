@@ -61,6 +61,13 @@ function Battle._presentEffects(effects, seq, x0, y0, ownAttr, slotIdx)
           floatText("Cured", x, y - 10, { size = 15, r = 0.7, g = 1, b = 0.7 })
         end, 0)
       end
+    elseif kind == "unlock" then
+      -- Locked orbs: every padlock comes off.
+      seq:Add(function(instant)
+        if instant then return end
+        S.view:PlayUnlock(eff.cells or {})
+        if eff.cells and #eff.cells > 0 then play("convert") end
+      end, (eff.cells and #eff.cells > 0) and 0.3 * k or 0.05 * k)
     elseif kind == "drain" then
       -- Rising Water: every flooded cell drains.
       seq:Add(function(instant)
@@ -72,6 +79,7 @@ function Battle._presentEffects(effects, seq, x0, y0, ownAttr, slotIdx)
       seq:AddAsync(function(done, instant)
         if instant then done() return end
         local b = ns.Board.deserialize(eff.board)
+        S.view:SetLocks({})   -- a reroll drops every lock
         local cur = S.view:GetCells()
         local changed = {}
         for i = 1, #b.cells do

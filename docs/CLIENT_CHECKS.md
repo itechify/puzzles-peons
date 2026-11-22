@@ -72,6 +72,14 @@ animations exist), sounds (only with `sound`), font metrics, and memory. Items b
 - [ ] Team screen: the five colour filter orbs and "Sort: Rarity" sit right of "Collection (N)", and card levels ("Lv 23") are not covered by the skill pips.
 - [ ] Results: each team row shows "+N XP" while its bar fills, then "x / y XP" or "Level up!".
 
+## Locked orbs and Poison orbs (#18, #19)
+- [ ] Dragging an orb toward a locked orb stops it at the lock's edge and the swaps stop with it; going round the lock works; the held orb never rides over a padlock. Feel at brisk and relaxed move time.
+- [ ] A press on a locked orb shakes it, picks up nothing and starts no timer.
+- [ ] A drag that heads diagonally into a lock slides along the free side (a sideways swap that starts the timer) instead of freezing; check it feels like sliding along the board edge and not like a surprise swap.
+- [ ] `lock.tga` (steel ring plus padlock on the orb's lower right) and `poison.tga` (dark gem, neon drop) read at 64 px next to Nature green and Blight olive. Both are drawn textures (`tools/art/make_orbs.py`), not client art.
+- [ ] The padlock drops in and the steel flash plays when an enemy locks orbs; a matched locked orb loses it as it pops. "-N POISON" over the HP bar is readable and not mistaken for an enemy hit.
+- [ ] The lock and Poison hints and the intent lines ("Chains of Justice: locks 4 orbs", "Poison Flask: 3 Poison orbs") fit with the client font.
+
 ## Sound
 - [ ] SoundKit and FileDataID sounds play, and are silent when sound is off (`/pp check sound`).
 - [ ] `PlaySoundFile` exists and plays. It is confirmed only by installed addons, not by the API docs; SoundKit sounds still play without it (`/pp check sound`).

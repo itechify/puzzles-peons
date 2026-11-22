@@ -17,6 +17,8 @@ local ADDON, ns = ...
 --   gold x rewardMult, contractGain contract progress per victory (medals still add theirs), bossDrop =
 --   the boss recruit chance (Heroic never counts as a first clear), medal = the Heroic medal (gold once).
 --   recommended = the Heroic's recommended team level (the low end of its sim band).
+--   hazards = { [enemyKey] = { actionKey, ... } } (optional): extra enemy actions put at the front of that enemy's pattern in the
+--   Heroic version only (locked orbs, Poison orbs); the normal dungeon never sees them (Run.applyHazards).
 --   hpMult/atkMult are tuned per dungeon for a team at the Heroic level band (Elwynn 8-10, Westfall 12-14,
 --   Deadmines 16-18) with a helper to win about 60-80% in 12-22 moves: bash scripts/lua.sh
 --   tools/sim/sim.lua 100 160 heroic. DESIGN's x1.6 / x1.35 was far too soft at those levels.
@@ -132,6 +134,8 @@ ns.Dungeons = {
         text = "Heal orbs fall half as often. Don't waste any." },
       recommended = 12,
       hpMult = 4, atkMult = 1.35, rewardMult = 1.5, contractGain = 2, bossDrop = 0.5,
+      -- The Watchman opens with a flask: three Poison orbs.
+      hazards = { defias_watchman = { "poison_flask" } },
       medal = { gold = 300 },
     },
   },
@@ -195,6 +199,8 @@ ns.Dungeons = {
       -- top: x1.25 / x1.15 puts evolved leaders with a helper at about 60-70% at levels 20-22 (sim, Revision 5).
       recommended = 20,
       hpMult = 1.25, atkMult = 1.15, rewardMult = 1.5, contractGain = 2, bossDrop = 0.5,
+      -- Springvale opens by chaining four orbs. Spectral Wail and the Purification Draught unlock them.
+      hazards = { commander_springvale = { "chains_of_justice" } },
       medal = { gold = 700 },
     },
   },

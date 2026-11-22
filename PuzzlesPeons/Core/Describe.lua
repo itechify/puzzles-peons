@@ -80,7 +80,7 @@ local function effectText(e, ctx)
     return "Heal " .. fmtMult(e.rcvMult) .. " team RCV"
   elseif k == "healPct" then return "Heal " .. pct(e.pct) .. " of max HP"
   elseif k == "cure" then return "Cure poison"
-  elseif k == "cleanse" then return "Turn Blight orbs into Heal and cure poison"
+  elseif k == "cleanse" then return "Turn Blight and Poison orbs into Heal and cure poison"
   elseif k == "buff" then
     local subject = who(e)
     if subject == "" then subject = "Team " end
@@ -95,6 +95,7 @@ local function effectText(e, ctx)
     return "Strike the target for " .. fmtMult(e.atkMult) .. " ATK " .. attr .. "damage"
   elseif k == "reroll" then return "Replace the whole board"
   elseif k == "drain" then return "Drain the water from every flooded cell"
+  elseif k == "unlock" then return "Unlock every locked orb"
   elseif k == "defuse" then return "Defuse every bomb into a " .. orbName(e.to or "fire") .. " orb"
   elseif k == "boardChange" then
     local names = {}
@@ -325,9 +326,18 @@ function Describe.intent(intent, run)
   elseif a == "bombs" then
     body = fmtInt(intent.n or 0) .. (intent.n == 1 and " bomb, " or " bombs, ") .. fmtInt(intent.amount or 0)
       .. " dmg each after " .. turns(intent.fuse or 1)
+  elseif a == "lock" then body = Describe.lockWhat(intent)
+  elseif a == "poisonOrbs" then body = fmtInt(intent.n or 0) .. " Poison orbs"
   elseif a == "wait" then return name
   else body = a end
   return name .. ": " .. body
+end
+
+-- What a lock intent locks: "locks 3 orbs", "locks every Heal orb".
+function Describe.lockWhat(intent)
+  if intent.of then return "locks every " .. orbName(intent.of) .. " orb" end
+  local n = intent.n or 0
+  return "locks " .. fmtInt(n) .. (n == 1 and " orb" or " orbs")
 end
 
 -- Where a flood intent lands: "the bottom row", "the bottom 2 rows", "6 cells".
@@ -374,6 +384,8 @@ function Describe.intentShort(intent, run, bodyOnly)
     body = where .. ", " .. turns(intent.turns or 1)
   elseif a == "bombs" then
     body = fmtInt(intent.n or 0) .. " bombs, " .. fmtInt(intent.amount or 0) .. " dmg in " .. turns(intent.fuse or 1)
+  elseif a == "lock" then body = intent.of and ("locks " .. orbName(intent.of)) or Describe.lockWhat(intent)
+  elseif a == "poisonOrbs" then body = fmtInt(intent.n or 0) .. " Poison orbs"
   elseif a == "wait" then return name
   else body = a end
   if bodyOnly then return body end

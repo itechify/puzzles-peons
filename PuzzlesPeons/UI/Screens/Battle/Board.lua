@@ -54,6 +54,7 @@ local function buildBoard(s)
   end
 
   view.onPickup = function(cell, t) Battle._onPickup(t) end
+  view.onLockedTouch = function() Battle._onLockedTouch() end
   view.onSwap = function() Battle._onSwap() end
   view.onMoveFinished = function(path) Battle._onMoveFinished(path) end
   view.onDragCancelled = function() Battle._onDragEnd(true) end
@@ -109,6 +110,12 @@ function Battle._onPickup(t)
       end
     end
   end
+end
+
+-- A press on a locked orb (the orb shook): the one-time lock hint is offered again if it never found room.
+function Battle._onLockedTouch()
+  if S.busy or S.hintKey then return end
+  showContextHint()
 end
 
 -- The held orb entered a new cell: recount the combos for the shield plates (cheap; only when shielded).

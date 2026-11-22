@@ -38,6 +38,11 @@ local ADDON, ns = ...
 --   view:PlayFlood(cells, turns) / view:PlayFloodTick(flooded, receded) / view:PlayDrain(cells)
 --   view:SetFuses(list) / view:PlayExplode(cells, onDone) -> seconds / view:GetFx() (board.fx shape)
 --   view:PlayChanged(cells, toType, onDone, fuses)   -- fuses: cell -> fuse when toType is "bomb"
+-- Locked orbs (UI/BoardHazards.lua): self.lock[i] = true for a locked orb (read from board.mods; drawn as a steel
+-- ring and a padlock on the sprite, so it travels with the orb). A locked orb cannot be picked up (view.onLockedTouch(cell)
+-- fires instead) and the held orb never enters one: the tracker is given the wall, and the held sprite stops at the
+-- lock's edge (View:_wallClamp), like at the board edge.
+--   view:PlayLock(cells) / view:PlayUnlock(cells) / view:SetLocks(set) / view:IsLocked(i)
 --
 -- OnUpdate runs only while dragging, animating or showing the guide (the guide's pointer loops a few
 -- times and then parks until the cursor enters the board). Animation speed follows
@@ -146,6 +151,8 @@ function BoardView.new(parent, opts)
   self.labels = {}  -- board labels showing: { f, w (tween), l, r, t, b } in board pixels
   self.flood = {}   -- cell -> turns (Rising Water)
   self.meta = {}    -- cell -> fuse (Volatile Bombs)
+  self.lock = {}    -- cell -> true (Locked orbs)
+  self.lockWall = function(cell) return self.lock[cell] and self.cells[cell] ~= nil end
 
   local f = CreateFrame("Frame", nil, parent)
   self.frame = f
@@ -332,6 +339,7 @@ function View:_acquire(t)
   orb.tween = nil
   orb:SetType(t)
   orb:SetFuse(nil)
+  orb:SetLocked(false)
   orb:Show()
   return orb
 end
@@ -390,6 +398,7 @@ function View:_layout()
       local x, y = self:CellCenter(i)
       place(orb, self.clip, x, y)
       orb:SetFuse(t == "bomb" and self.meta[i] or nil)
+      orb:SetLocked(self.lock[i])
     elseif orb then
       self:_release(orb)
       self.orbs[i] = nil
@@ -772,6 +781,12 @@ function View:_beginDrag()
   local cell = ns.DragPath.cellAt(self.cols, self.rows, x / self.cs, y / self.cs)
   local orb = self.orbs[cell]
   if not orb or not self.cells[cell] then return end
+  -- A locked orb cannot be picked up: it shakes, and the owner may say why (a one-time hint).
+  if self.lock[cell] then
+    self:_lockedBump(cell)
+    if self.onLockedTouch then self.onLockedTouch(cell) end
+    return
+  end
 
   self.dragging = true
   self.swaps = 0
@@ -783,7 +798,7 @@ function View:_beginDrag()
   for i = 1, self.cols * self.rows do self.startCells[i] = self.cells[i] end
   self.startMeta = {}
   for i, v in pairs(self.meta) do self.startMeta[i] = v end
-  self.tracker = ns.DragPath.new(self.cols, self.rows, cell, x / self.cs, y / self.cs)
+  self.tracker = ns.DragPath.new(self.cols, self.rows, cell, x / self.cs, y / self.cs, self.lockWall)
   self.held = orb
   self.heldCell = cell
 
@@ -832,11 +847,11 @@ end
 function View:_sampleCursor()
   local x, y = self:_cursor()
   if not x then return end
-  self:_placeHeld(x, y)
   local entered = self.tracker:moveTo(x / self.cs, y / self.cs)
   for k = 1, #entered do
     self:_swapInto(entered[k])
   end
+  self:_placeHeld(self:_wallClamp(x, y))
 end
 
 function View:_timeUp()
@@ -1050,17 +1065,18 @@ end
 -- Applies the steps to self.cells (the model) without animating.
 -- Fuses move like the core moves them: a matched bomb loses its fuse, a falling orb takes its fuse along.
 function View:_applySteps(steps)
-  local cells, meta = self.cells, self.meta
+  local cells, meta, lock = self.cells, self.meta, self.lock
   for _, step in ipairs(steps) do
     for _, combo in ipairs(step.combos or {}) do
-      for _, i in ipairs(combo.cells) do cells[i] = nil; meta[i] = nil end
+      for _, i in ipairs(combo.cells) do cells[i] = nil; meta[i] = nil; lock[i] = nil end
     end
     for _, f in ipairs(step.falls or {}) do
       cells[f.to] = f.type or cells[f.from]
       cells[f.from] = nil
       meta[f.to], meta[f.from] = meta[f.from], nil
+      lock[f.to], lock[f.from] = lock[f.from], nil
     end
-    for _, s in ipairs(step.spawns or {}) do cells[s.to] = s.type; meta[s.to] = nil end
+    for _, s in ipairs(step.spawns or {}) do cells[s.to] = s.type; meta[s.to] = nil; lock[s.to] = nil end
   end
 end
 
@@ -1129,6 +1145,7 @@ function View:_popCombo(combo, n, k, mode, onCombo)
       if orb.tween then orb.tween.dead = true; orb.tween = nil end
       orb:SetFrameLevel(self.clip:GetFrameLevel() + 3)
       orb:SetFuse(nil)
+      if orb.locked then self:_breakLock(orb, i) end
       orb.glow:Show()
       orb.glow:SetVertexColor(r, g, b)
       local size0 = self.orbSize
@@ -1160,6 +1177,8 @@ function View:_popCombo(combo, n, k, mode, onCombo)
   self:_floatText(string.format("%d Combo!", n), cx, cy, 1, 0.86, 0.3, 24, 0.2 + 0.2 * k, 0)
   if combo.type == "bomb" then
     self:_floatText("Defused", cx, cy + 24, 0.55, 0.9, 1, 18, 0.35 + 0.2 * k, 0.06)
+  elseif combo.type == "poison" then
+    self:_floatText("Poisoned", cx, cy + 24, 0.7, 1, 0.3, 18, 0.35 + 0.2 * k, 0.06)
   end
   if onCombo then onCombo(combo, n, cx, cy) end
 end

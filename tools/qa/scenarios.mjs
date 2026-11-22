@@ -33,6 +33,8 @@ const REQUIRED = [
   // Active effects #27 and #28 (scenario "activefx").
   'active:boardChange', 'active:makeRow', 'active:makeCol', 'active:haste', 'active:addCombos', 'active:noSkyfall',
   'statusTick:noSkyfall',
+  // Locked orbs and Poison orbs (Heroic hazards) and their counters.
+  'enemyAction:lock', 'enemyAction:poisonOrbs', 'poisonOrbs', 'active:unlock', 'active:cleanse',
 ];
 
 // Orthogonal paths: each must reach the core exactly as dragged.
@@ -5071,6 +5073,251 @@ scenario('leaders', 'each new leader has Team skill text and resolves a real mov
       if e.followUp and e.leaderFired and e.targets[1].amount == 150 then return true end end return false`), 'fixed follow-up fired and presented');
     qa.harvest(key);
   }
+});
+
+// What the view shows for locked orbs (#18) against the core: the lock map, every sprite's padlock, and the cells themselves
+// (a Poison orb, #19, is just a cell). Returns the list of differences, "" when the board on screen is the committed board.
+const VIEW_HAZARDS = `local S = PP_NS.Screens.battle._state(); local r = PuzzlesPeonsDB.run; local b = r.board
+  local bad = {}
+  for i = 1, 30 do
+    local want = PP_NS.Board.isLocked(b, i)
+    if (S.view.lock[i] or false) ~= want then bad[#bad + 1] = "lock" .. i end
+    local orb = S.view.orbs[i]
+    if orb and (orb.locked or false) ~= want then bad[#bad + 1] = "padlock" .. i end
+    if S.view.cells[i] ~= b.cells[i] then bad[#bad + 1] = "cell" .. i end
+  end
+  return table.concat(bad, ",")`;
+const lockedList = (qa) => qa.lua1(`local b = PuzzlesPeonsDB.run.board local out = {} for i = 1, 30 do if PP_NS.Board.isLocked(b, i) then out[#out + 1] = i end end return table.concat(out, ",")`) || '';
+
+scenario('hazards', 'LOCKED ORBS and POISON ORBS through the real UI: an enemy locks four orbs (intent, landing, hint), a real drag is stopped by a lock (path, held orb, refused pickup), a match frees a locked orb, locks fall with their orbs, Unlock and reroll; Poison orbs land, a match costs HP (never lethal), Cleanse turns them to Heal; both survive /reload', (ctx) => {
+  const qa = ctx.make({ seed: 1801 });
+  qa.chooseStarter('kobold');
+  setupTeam(qa, ['kobold_geomancer', 'kobold_tunneler', 'kobold_vermin', 'kobold_laborer', 'murloc_forager'], 15);
+  qa.startDungeon('elwynn');
+  qa.settle();
+  qa.lua1('for _, e in ipairs(PuzzlesPeonsDB.run.enemies) do e.hp, e.maxHp = 50000, 60000 end PP_NS.Screens.battle._sync(false) return 1');
+  const topUp = () => qa.lua1('local r = PuzzlesPeonsDB.run; r.hp = r.maxHp; PP_NS.Screens.battle._sync(false); return 1');
+  const pres = (k) => qa.coverage().pres[k] || 0;
+  const turn = () => qa.lua1('return PuzzlesPeonsDB.run.turn');
+  qa.lua1(`local G = PP_NS.Game; local orig = G.submitMove
+    G.submitMove = function(db, path)
+      local ev, why = orig(db, path)
+      PP_PROBE.lastCombos, PP_PROBE.poisonAmt, PP_PROBE.why = nil, nil, why
+      for _, e in ipairs(ev or {}) do
+        if e.type == "comboTotal" then PP_PROBE.lastCombos = e.combos end
+        if e.type == "poisonOrbs" then PP_PROBE.poisonAmt = e.amount end
+      end
+      return ev, why
+    end return 1`);
+  const lastCombos = () => qa.lua1('return PP_PROBE.lastCombos');
+  const quietEnemy = () => qa.lua1(`for i, e in ipairs(PuzzlesPeonsDB.run.enemies) do
+      if not e.dead then e.pattern = { "sniff" }; e.step = 1; e.override = nil; e.cd = 9
+        e.intent = PP_NS.Combat.makeIntent(PuzzlesPeonsDB.run, e, PP_NS.RNG.new(1)) end end
+    PP_NS.Screens.battle._sync(false) return 1`);
+  const setRows = (rows) => qa.lua1(`local r = PuzzlesPeonsDB.run; r.board = PP_NS.Board.fromRows({ "${rows.join('","')}" })
+    PP_NS.Screens.battle._sync(false); return 1`);
+  const lockCells = (cells) => qa.lua1(`local r = PuzzlesPeonsDB.run; PP_NS.Board.lock(r.board, { ${cells.join(',')} })
+    PP_NS.Screens.battle._sync(false); return 1`);
+  const QUIET = ['INLDIN', 'LDINLD', 'NLDINL', 'DINLDI', 'LDINLD'];
+
+  // ---- Locked orbs: an enemy casts Chains of Justice (the Heroic Springvale's action).
+  topUp();
+  const l0 = pres('enemyAction:lock');
+  qa.lua1('PP_PROBE.forceIntent(1, "chains_of_justice", 1); PP_NS.Screens.battle._sync(false); return 1');
+  qa.advance(50);
+  qa.check(qa.lua1('return PP_NS.Describe.intent(PuzzlesPeonsDB.run.enemies[1].intent)') === 'Chains of Justice: locks 4 orbs',
+    'the lock intent says what it does');
+  qa.check(qa.lua1('return PP_NS.Screens.battle._state().hintKey') === 'locks', `the one-time lock hint shows when the intent does (${qa.lua1('return tostring(PP_NS.Screens.battle._state().hintKey)')})`);
+  checkHintClear(qa, 'lock hint');
+  setRows(QUIET);
+  qa.drag(qa.plan({ weak: true }));
+  qa.settle();
+  qa.check(pres('enemyAction:lock') > l0, 'the lock was presented');
+  qa.check(lockedList(qa).split(',').length === 4, `four orbs are locked in the core (${lockedList(qa)})`);
+  qa.check(qa.lua1(VIEW_HAZARDS) === '', `the padlocks on screen are the committed locks (${qa.lua1(VIEW_HAZARDS)})`);
+  qa.check(qa.lua1('return PuzzlesPeonsDB.profile.tutorial.locks') === true, 'the one-time lock hint was shown');
+  quietEnemy();
+
+  // ---- A real drag stopped by a lock: pick up cell 1, sweep right across the lock on cell 3.
+  topUp();
+  setRows(QUIET);
+  lockCells([3]);
+  let t0 = turn();
+  qa.drag([1, 2, 3, 4, 5]);
+  qa.settle();
+  qa.check(qa.lua1('return PP_PROBE.lastPath') === '1,2', `the drag stopped before the lock: the committed path is 1,2 (${qa.lua1('return PP_PROBE.lastPath')})`);
+  qa.check(turn() === t0 + 1, 'the move counted as one turn');
+  qa.check(lockedList(qa) === '3', 'the lock stayed on its cell');
+  qa.check(qa.lua1(VIEW_HAZARDS) === '', 'the view agrees after the stopped drag');
+  // While the button is held the orb stops at the lock's edge (cell 3 starts at x = 2 cells).
+  topUp();
+  setRows(QUIET);
+  lockCells([3]);
+  qa.drag([1, 2, 3, 4], { stopAfter: 3 });
+  const held = qa.lua1('local S = PP_NS.Screens.battle._state(); return S.view.held and S.view.held.x or -1');
+  const cs = qa.lua1('return PP_NS.Screens.battle._state().view.cs');
+  qa.check(held > 0 && held <= 2 * cs + 0.5, `the held orb stops at the lock's edge (x ${held}, lock starts at ${2 * cs})`);
+  const upAt = qa.cellCenter(qa.boardRect(), 4);
+  qa.w.mouseUp(upAt[0], upAt[1]);
+  qa.settle();
+  qa.check(qa.lua1('return PP_PROBE.lastPath') === '1,2', 'released past the lock: the path still ends at cell 2');
+  // A locked orb cannot be picked up.
+  topUp();
+  setRows(QUIET);
+  lockCells([3]);
+  t0 = turn();
+  const p0 = qa.lua1('return PP_PROBE.lastPath');
+  qa.drag([3, 4]);
+  qa.settle();
+  qa.check(turn() === t0 && qa.lua1('return PP_PROBE.lastPath') === p0, 'pressing a locked orb starts no drag and passes no turn');
+  qa.check(qa.lua1('return PP_NS.Screens.battle._state().view:IsDragging()') === false, 'no drag is left open');
+
+  // ---- A move that matches a locked orb frees it (F F H F on row 5: the drag lines up F F F, cell 26 is locked).
+  topUp();
+  quietEnemy();
+  setRows(['INLDIN', 'LDINLD', 'NLDINL', 'DINLDI', 'FFHFNL']);
+  lockCells([26]);
+  qa.drag([28, 27]);
+  qa.settle();
+  qa.check(lastCombos() >= 1, `the drag matched the line through the locked orb (${lastCombos()})`);
+  qa.check(lockedList(qa) === '', 'the matched orb took its lock with it');
+  qa.check(qa.lua1(VIEW_HAZARDS) === '', 'and the padlock is gone on screen');
+
+  // ---- A lock falls with its orb (the match on row 3 drops column 1).
+  topUp();
+  setRows(['FNLDIN', 'LDINLD', 'FFHFNL', 'DINLDI', 'LDINLD']);
+  lockCells([1]);
+  qa.drag([16, 15]);
+  qa.settle();
+  const where = lockedList(qa);
+  qa.check(where === '7' || where === '', `the lock fell one row with its orb (${where || 'matched by a cascade'})`);
+  qa.check(qa.lua1(VIEW_HAZARDS) === '', `after the fall the padlock is where the core has it (${qa.lua1(VIEW_HAZARDS)})`);
+
+  // ---- Poison orbs: an enemy casts Poison Flask, then a real match costs HP.
+  topUp();
+  const px0 = pres('enemyAction:poisonOrbs');
+  qa.lua1('PP_PROBE.forceIntent(1, "poison_flask", 1); PP_NS.Screens.battle._sync(false); return 1');
+  qa.advance(50);
+  qa.check(qa.lua1('return PP_NS.Describe.intent(PuzzlesPeonsDB.run.enemies[1].intent)') === 'Poison Flask: 3 Poison orbs', 'the poison intent says what it does');
+  qa.check(qa.lua1('return PP_NS.Screens.battle._state().hintKey') === 'poisonOrbs', 'the one-time Poison hint shows when the intent does');
+  checkHintClear(qa, 'Poison hint');
+  setRows(QUIET);
+  qa.drag(qa.plan({ weak: true }));
+  qa.settle();
+  qa.check(pres('enemyAction:poisonOrbs') > px0, 'the Poison orbs were presented');
+  qa.check(qa.lua1('local n = 0 for _, t in pairs(PuzzlesPeonsDB.run.board.cells) do if t == "poison" then n = n + 1 end end return n') === 3, 'three Poison orbs on the board');
+  qa.check(qa.lua1(VIEW_HAZARDS) === '', 'the board on screen shows them');
+  quietEnemy();
+  // The match: P P H P on row 5, the drag lines up P P P.
+  topUp();
+  setRows(['INLDIN', 'LDINLD', 'NLDINL', 'DINLDI', 'PPHPNL']);
+  const hp0 = qa.lua1('return PuzzlesPeonsDB.run.hp');
+  const pm0 = pres('poisonOrbs');
+  qa.drag([28, 27]);
+  qa.settle();
+  const per = qa.lua1('local r = PuzzlesPeonsDB.run return math.max(1, math.floor(r.maxHp * PP_NS.Combat.POISON_ORB_PCT))');
+  const lost = hp0 - qa.lua1('return PuzzlesPeonsDB.run.hp');
+  qa.check(qa.lua1('return PP_PROBE.poisonAmt') === 3 * per && lost === 3 * per, `three Poison orbs cost 3 x ${per} HP (lost ${lost})`);
+  qa.check(pres('poisonOrbs') > pm0, 'the poison damage was presented');
+  qa.check(qa.lua1('return PP_NS.Screens.battle._state().hp.value') === hp0 - lost, 'and the HP bar on screen shows it');
+  // Never lethal: at 5 HP the same match leaves 1.
+  topUp();
+  setRows(['INLDIN', 'LDINLD', 'NLDINL', 'DINLDI', 'PPHPNL']);
+  qa.lua1('local r = PuzzlesPeonsDB.run; r.hp = 5; PP_NS.Screens.battle._sync(false); return 1');
+  qa.drag([28, 27]);
+  qa.settle();
+  qa.check(qa.runExists() && qa.lua1('return PuzzlesPeonsDB.run.hp') === 1, 'Poison never takes the team below 1 HP');
+
+  // ---- Locks and Poison orbs survive a /reload of a saved run.
+  topUp();
+  setRows(QUIET);
+  lockCells([9, 14]);
+  qa.lua1('local r = PuzzlesPeonsDB.run; r.board.cells[2] = "poison"; r.board.cells[20] = "poison"; PP_NS.Screens.battle._sync(false); return 1');
+  qa.check(qa.lua1(VIEW_HAZARDS) === '', 'set-up locks and Poison orbs show on the board');
+  qa.reload(cov);
+  qa.open();
+  qa.settle();
+  qa.check(qa.screen() === 'battle', 'back in the battle after /reload');
+  qa.check(lockedList(qa) === '9,14', `the saved run kept its locks (${lockedList(qa)})`);
+  qa.check(qa.lua1('return PuzzlesPeonsDB.run.board.cells[2] == "poison" and PuzzlesPeonsDB.run.board.cells[20] == "poison"'), 'and its Poison orbs');
+  qa.check(qa.lua1(VIEW_HAZARDS) === '', `after /reload the view shows them (${qa.lua1(VIEW_HAZARDS)})`);
+
+  // ---- The counters: test-only actives on the leader's card, clicked through the UI (added after the reload).
+  qa.lua1(`local ns = PP_NS
+    ns.Actives.qa_unlock = { key = "qa_unlock", name = "Key", cd = 1, icon = "Interface\\\\Icons\\\\INV_Misc_Key_03", effects = { { kind = "unlock" } } }
+    ns.Actives.qa_cleanse = { key = "qa_cleanse", name = "Wash", cd = 1, icon = "Interface\\\\Icons\\\\Spell_Nature_NullifyDisease", effects = { { kind = "cleanse" } } }
+    ns.Actives.qa_reroll = { key = "qa_reroll", name = "Shuffle", cd = 1, icon = "Interface\\\\Icons\\\\Spell_Nature_Polymorph", effects = { { kind = "reroll" } } }
+    local r = PuzzlesPeonsDB.run
+    r.team[1].active, r.team[1].cd = "qa_unlock", 0
+    PP_NS.Screens.battle._sync(false) return 1`);
+  const u0 = pres('active:unlock');
+  qa.clickRegion('PP_NS.Screens.battle._state().cards[1]', 'the leader card (unlock)');
+  qa.settle();
+  qa.check(pres('active:unlock') > u0, 'the unlock was presented');
+  qa.check(lockedList(qa) === '' && qa.lua1(VIEW_HAZARDS) === '', 'every padlock is off, in the core and on screen');
+  // Cleanse: Poison and Blight become Heal, a lock on a Poison orb stays on the (now Heal) orb.
+  qa.lua1(`local r = PuzzlesPeonsDB.run; local c = r.board.cells; c[2], c[11], c[20] = "poison", "blight", "poison"
+    PP_NS.Board.lock(r.board, { 20 })
+    r.team[1].active, r.team[1].cd = "qa_cleanse", 0; PP_NS.Screens.battle._sync(false) return 1`);
+  const c0 = pres('active:cleanse');
+  qa.clickRegion('PP_NS.Screens.battle._state().cards[1]', 'the leader card (cleanse)');
+  qa.settle();
+  qa.check(pres('active:cleanse') > c0, 'the cleanse was presented');
+  qa.check(qa.lua1('local n = 0 for _, t in pairs(PuzzlesPeonsDB.run.board.cells) do if t == "poison" or t == "blight" then n = n + 1 end end return n') === 0,
+    'no Poison or Blight orb is left');
+  qa.check(lockedList(qa) === '20' && qa.lua1(VIEW_HAZARDS) === '', 'the lock stayed on its orb through the conversion');
+  // Reroll: a new board has no locks.
+  qa.lua1('local r = PuzzlesPeonsDB.run; r.team[1].active, r.team[1].cd = "qa_reroll", 0; PP_NS.Screens.battle._sync(false) return 1');
+  qa.clickRegion('PP_NS.Screens.battle._state().cards[1]', 'the leader card (reroll)');
+  qa.settle();
+  qa.check(lockedList(qa) === '' && qa.lua1(VIEW_HAZARDS) === '', 'a reroll drops every lock, and the padlock goes on screen');
+
+  // ---- A skipped presentation, and minimal animation, end on the committed state: the lock landing, the Poison
+  // orbs landing and a Poison match, each skipped with a board press (Battle._skip) while still playing.
+  for (const mode of ['full', 'minimal']) {
+    qa.lua1(`PuzzlesPeonsDB.settings.anim = "${mode}"; return 1`);
+    topUp();
+    setRows(QUIET);
+    qa.lua1('PP_PROBE.forceIntent(1, "chains_of_justice", 1); PP_NS.Screens.battle._sync(false); return 1');
+    qa.drag(qa.plan({ weak: true }));
+    qa.advance(mode === 'full' ? 250 : 40);
+    if (mode === 'full') qa.check(qa.battleBusy() === true, `${mode}: the lock landing is still presenting when it is skipped`);
+    qa.lua1('PP_NS.Screens.battle._skip(); return 1');
+    qa.settle();
+    qa.check(lockedList(qa).split(',').length === 4 && qa.lua1(VIEW_HAZARDS) === '', `${mode}: a skipped lock landing ends on the committed padlocks (${qa.lua1(VIEW_HAZARDS)})`);
+    quietEnemy();
+    topUp();
+    setRows(QUIET);
+    qa.lua1('PP_PROBE.forceIntent(1, "poison_flask", 1); PP_NS.Screens.battle._sync(false); return 1');
+    qa.drag(qa.plan({ weak: true }));
+    qa.advance(mode === 'full' ? 250 : 40);
+    qa.lua1('PP_NS.Screens.battle._skip(); return 1');
+    qa.settle();
+    qa.check(qa.lua1(VIEW_HAZARDS) === '' && qa.lua1('local n = 0 for _, t in pairs(PuzzlesPeonsDB.run.board.cells) do if t == "poison" then n = n + 1 end end return n') === 3,
+      `${mode}: skipped Poison orbs end on the committed board (${qa.lua1(VIEW_HAZARDS)})`);
+    quietEnemy();
+    topUp();
+    setRows(['INLDIN', 'LDINLD', 'NLDINL', 'DINLDI', 'PPHPNL']);
+    const hpBefore = qa.lua1('return PuzzlesPeonsDB.run.hp');
+    qa.drag([28, 27]);
+    qa.advance(mode === 'full' ? 250 : 40);
+    qa.lua1('PP_NS.Screens.battle._skip(); return 1');
+    qa.settle();
+    const hpNow = qa.lua1('return PuzzlesPeonsDB.run.hp');
+    qa.check(hpBefore - hpNow === 3 * per && qa.lua1('return PP_NS.Screens.battle._state().hp.value') === hpNow && qa.lua1(VIEW_HAZARDS) === '',
+      `${mode}: a skipped Poison match ends on the committed HP (${hpBefore} -> ${hpNow}) and board`);
+  }
+  qa.lua1('PuzzlesPeonsDB.settings.anim = "full"; return 1');
+
+  // ---- Three enemies with the longest hazard intents and four-digit numbers (so textfit measures them).
+  qa.lua1(`local ns = PP_NS; local run = PuzzlesPeonsDB.run; local base = run.enemies[1]
+    for k = 1, 3 do local c = ns.Util.deepCopy(base); c.dead = false; c.status = {}; c.atk = 2400; run.enemies[k] = c end
+    PP_PROBE.forceIntent(1, "chains_of_justice", 2); PP_PROBE.forceIntent(2, "lock_down", 2); PP_PROBE.forceIntent(3, "poison_flask", 2)
+    ns.Screens.battle._sync(false) return 1`);
+  qa.advance(300);
+  qa.checkIdle('after the hazards');
+  qa.harvest('hazards');
+  ctx.info.push('lock intent, landing, hint, wall (path, held orb, pickup), match frees, fall, unlock, reroll; Poison land, match, floor, cleanse, /reload');
 });
 
 // ---------------------------------------------------------------------------------------------------------------

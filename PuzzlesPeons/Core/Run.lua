@@ -96,6 +96,16 @@ function Run.heroicSpec(run)
   return d and type(d.heroic) == "table" and d.heroic or nil
 end
 
+-- Heroic hazards (locked and Poison orbs): `heroic.hazards = { [enemyKey] = { actionKey, ... } }` puts those
+-- actions at the front of that enemy's pattern for a Heroic run (a floor lasts two or three moves, so a hazard at
+-- the back would rarely get cast). Normal runs never reach this (h is nil), so their
+-- enemies, patterns and RNG draws are untouched. No RNG.
+function Run.applyHazards(h, e)
+  local list = type(h) == "table" and type(h.hazards) == "table" and h.hazards[e.key] or nil
+  if type(list) ~= "table" then return end
+  for k, key in ipairs(list) do table.insert(e.pattern, k, key) end
+end
+
 -- Picks and builds the enemies of the run's current floor. Returns the list (without intents).
 -- A Heroic run multiplies every enemy's HP and ATK (bosses included) by the heroic hpMult/atkMult.
 function Run.floorEnemies(run, rng, firstClear)
@@ -145,6 +155,7 @@ function Run.floorEnemies(run, rng, firstClear)
       out[k].pattern = Util.deepCopy(ns.Enemies[key].heroicPattern)
     end
     ns.Combat.applyBloodmoon(run, out[k]) -- Heroic "bloodmoon" (Revision 5); a no-op otherwise
+    Run.applyHazards(h, out[k])
   end
   return out
 end
@@ -257,7 +268,7 @@ end
 ------------------------------------------------------------------------ validation
 
 local VALID_ORB = {}
-for _, t in ipairs({ "fire", "frost", "nature", "holy", "shadow", "heal", "blight", "bomb" }) do VALID_ORB[t] = true end
+for _, t in ipairs({ "fire", "frost", "nature", "holy", "shadow", "heal", "blight", "bomb", "poison" }) do VALID_ORB[t] = true end
 
 -- Repairs the optional board maps (Core/Board.lua): drops malformed flood records, gives a bomb with no
 -- state a short fuse and no damage (it still has to be dealt with, but cannot hurt), and drops state on

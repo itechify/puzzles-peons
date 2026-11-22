@@ -74,7 +74,7 @@ end
 
 T.test("supplies: the five supplies exist with name, icon, cost, desc and active-vocabulary effects", function()
   T.eq(#ns.SupplyOrder, 5)
-  local kinds = { healPct = true, buff = true, moveTime = true, cleanse = true, delay = true }
+  local kinds = { healPct = true, buff = true, moveTime = true, cleanse = true, delay = true, unlock = true }
   local seen = {}
   for _, key in ipairs(ns.SupplyOrder) do
     local s = ns.Supplies[key]

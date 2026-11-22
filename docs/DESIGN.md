@@ -26,6 +26,7 @@ Pillars:
 | Heal | `heal` | restores the team, attacks nothing |
 | Blight | `blight` | a jammer: enemies create it; it matches and clears but does nothing |
 | Bomb | `bomb` | Volatile Bombs (Gnomeregan): an enemy turns orbs into bombs with a fuse; never falls from the sky |
+| Poison | `poison` | Poison orbs (Heroic Westfall): an enemy turns orbs into Poison; matching them hurts your team; never falls from the sky |
 
 Advantage cycle: Fire beats Frost, Frost beats Nature, Nature beats Fire; Holy and Shadow beat each other. Advantage deals
 x2, disadvantage x0.5 (`Orbs.mult`). The battle UI shows a strong/weak arrow over each enemy while you aim. Normal skyfall draws the
@@ -104,6 +105,8 @@ actions, plus optional HP-threshold overrides that fire once and an optional pre
 | `veil` | Veil of Shadow: Heal-orb healing is multiplied by 0.5 for N moves (actives and supplies are not affected) |
 | `flood` | Rising Water: the bottom rows, or N random dry cells, are under water for N moves (see "Board mechanics"). Cave-in (`area = "cavein"`): the top row and left column, see "Cave-in (Deadmines Heroic)" |
 | `bombs` | Volatile Bombs: N random orbs become bombs with a fuse; each one left when its fuse runs out explodes (see "Board mechanics") |
+| `lock` | Locked orbs: N random orbs, or every orb of one colour, are locked until matched or unlocked (see "Board hazards") |
+| `poisonOrbs` | Poison orbs: N random orbs become Poison (see "Board hazards") |
 | `enrage` (threshold) | ATK x1.5 once, below a HP fraction |
 | `pattern` (threshold) | a second phase: below a HP fraction the enemy plays its threshold action, then a new cycle (Aku'mai, Thermaplugg) |
 
@@ -449,6 +452,31 @@ The Book nav button opens a grid of every creature in the roster with what the p
   The retired Mine Skeleton is listed (and counted) only while owned, in a Retired group.
 - **Where it drops.** The chance shown is the player's current one, pity included (`Describe.dungeonDrops`); a boss reads "100% first
   clear" until the dungeon's first clear, then its repeat chance. The full list (enemies, floors) is the places line's tooltip.
+## Board hazards (Heroic: locked orbs and Poison orbs)
+
+Two more things an enemy does to the board. Both reach play through a Heroic spec's `hazards` map, which puts extra actions at the front of one enemy's
+pattern in the Heroic version only: the Heroic Defias Watchman (Westfall) opens with Poison Flask, and the Heroic Commander Springvale (Shadowfang
+Keep) opens with Chains of Justice. A normal run never sees either, and its RNG stream and sim rows are unchanged.
+
+**Locked orbs (an orb modifier, `board.mods[i].lock`).** A locked orb cannot be picked up, and the held orb cannot move through it: the drag stops at the
+lock the way it stops at the board edge (a blocked diagonal slides along the free side). The orb still matches when other orbs or gravity line it up, and
+matching it removes the lock. The lock rides with its orb through swaps and falls and survives a colour change; a reroll drops every lock. There is no
+timer: a lock lasts until the orb is matched or an Unlock removes it. At most 12 orbs are locked at once (a cast locks as many as still fit, lowest cell
+first), which is what guarantees a legal swap always exists. Enemy action `lock{n | of}`: N random unlocked orbs, or every orb of one colour. Answers: match
+them, the `unlock` active effect (Spectral Wail) and the Purification Draught, which now also unlocks. In Core a path that starts on a locked orb or enters a
+locked cell is rejected by `Game.submitMove` with the reason `"locked"` (no turn, no RNG); the board view never produces one. A locked orb shows a steel ring and
+a padlock on its lower right, and the first lock shows a one-time hint.
+
+**Poison orbs (an orb type, `poison`).** Matching Poison counts as a combo (it raises the combo count and multiplier, like Blight and bombs) but never as an
+attribute or toward a big match. It costs the team 4% of max HP per orb matched (at least 1), after the move's attacks and heal and before the statuses tick. It is
+not an enemy hit, so the team shield and leader damage reduction do not apply, and like the poison status it never takes the team below 1 HP. It is its own event
+(`poisonOrbs`), so the poison status counters and the poison defeat cause never include it. Poison never falls from the sky (it is not in `Board.SKY_TYPES`);
+only the enemy action `poisonOrbs{n}` makes it, at most 8 on the board at once. Answers: leave them be, or any cleanse (Purification Draught, Scrub Down, Spectral
+Wail) turns Blight **and** Poison into Heal; with no Poison on the board a cleanse does exactly what it did before. The orb is a dark gem with a neon green drop.
+
+Heroic effect (sim, 60 runs, 160 samples, the hazard opens the enemy's cycle; noise at 60 runs is about 5 points): Westfall Heroic at levels 12 and 14 moves
+by 8 points or less (kobold+helper level 12: 85% to 77%; every other row within 3), and Shadowfang Heroic at level 20 by 7 or less (kobold*+helper 60% to 53%, the
+rest within 5). The normal-mode sim rows are byte-identical. No Heroic multiplier was retuned.
 
 ## History
 

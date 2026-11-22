@@ -21,13 +21,13 @@ ns.Board = Board
 
 -- Canonical orb order (deterministic iteration and random picks).
 Board.ORBS = { "fire", "frost", "nature", "holy", "shadow", "heal" }
-Board.ALL_TYPES = { "fire", "frost", "nature", "holy", "shadow", "heal", "blight", "bomb" }
--- What fill and skyfall may draw. Bombs never fall in. (This is the list every build before bombs
--- drew from, so a normal run's RNG stream is unchanged.)
+Board.ALL_TYPES = { "fire", "frost", "nature", "holy", "shadow", "heal", "blight", "bomb", "poison" }
+-- What fill and skyfall may draw. Bombs and Poison orbs never fall in. (This is the list every build before
+-- bombs drew from, so a normal run's RNG stream is unchanged.)
 Board.SKY_TYPES = { "fire", "frost", "nature", "holy", "shadow", "heal", "blight" }
 
 -- One-letter codes for tests and compact saves.
-Board.LETTER = { fire = "F", frost = "I", nature = "N", holy = "L", shadow = "D", heal = "H", blight = "B", bomb = "X" }
+Board.LETTER = { fire = "F", frost = "I", nature = "N", holy = "L", shadow = "D", heal = "H", blight = "B", bomb = "X", poison = "P" }
 Board.FROM_LETTER = {}
 for k, v in pairs(Board.LETTER) do Board.FROM_LETTER[v] = k end
 
@@ -123,6 +123,81 @@ function Board.setMod(b, i, key, value)
     if next(b.mods[i]) == nil then b.mods[i] = nil end
     tidy(b)
   end
+end
+
+------------------------------------------------------------------------ Locked orbs (orb modifier "lock")
+
+-- A locked orb cannot be picked up and cannot be entered by the held orb (the drag stops at it, like the
+-- board edge). It still matches when other orbs or gravity line it up, and matching it removes the lock
+-- (Board.clear drops every modifier of a cleared orb). The lock stays until then or until Board.unlockAll.
+-- The value is always 1: there is no timer. A type change keeps the lock (the orb stays locked).
+Board.LOCK = "lock"
+-- At most this many orbs are locked at once (40% of a 6 x 5 board). Any 18 free cells of the board hold two that
+-- touch each other (8 ways), so a legal swap always exists. Locking stops at the cap.
+Board.LOCK_MAX = 12
+
+-- Is the orb on cell i locked? (An out-of-range or empty cell is not.)
+function Board.isLocked(b, i)
+  return b.mods ~= nil and b.mods[i] ~= nil and b.cells[i] ~= nil and b.mods[i].lock ~= nil
+end
+
+function Board.lockedCount(b)
+  local n = 0
+  for i in pairs(b.mods or {}) do
+    if type(i) == "number" and Board.isLocked(b, i) then n = n + 1 end
+  end
+  return n
+end
+
+-- Locks the given cells (skipping empty ones, locked ones, and anything past Board.LOCK_MAX, lowest index
+-- first). Returns the cells newly locked, sorted.
+function Board.lock(b, cells)
+  local list = {}
+  for _, i in ipairs(cells or {}) do list[#list + 1] = i end
+  table.sort(list)
+  local room = Board.LOCK_MAX - Board.lockedCount(b)
+  local out = {}
+  for _, i in ipairs(list) do
+    if room <= 0 then break end
+    if b.cells[i] ~= nil and not Board.isLocked(b, i) then
+      Board.setMod(b, i, "lock", 1)
+      out[#out + 1] = i
+      room = room - 1
+    end
+  end
+  return out
+end
+
+-- Locks up to n random orbs that are not locked yet. Draws like Board.convertRandom (one shuffle of the
+-- candidates), so the draw count depends only on the board. Returns the cells locked, sorted.
+function Board.lockRandom(b, rng, n)
+  local candidates = {}
+  for i = 1, Board.size(b) do
+    if b.cells[i] ~= nil and not Board.isLocked(b, i) then candidates[#candidates + 1] = i end
+  end
+  rng:shuffle(candidates)
+  local pick = {}
+  for k = 1, math.min(math.max(0, math.floor(tonumber(n) or 0)), #candidates) do pick[#pick + 1] = candidates[k] end
+  return Board.lock(b, pick)
+end
+
+-- Locks every orb of type `t` (no RNG), up to the cap. Returns the cells locked, sorted.
+function Board.lockType(b, t)
+  local pick = {}
+  for i = 1, Board.size(b) do
+    if b.cells[i] == t then pick[#pick + 1] = i end
+  end
+  return Board.lock(b, pick)
+end
+
+-- Removes every lock. Returns the cells that were unlocked, sorted. No RNG.
+function Board.unlockAll(b)
+  local out = {}
+  for _, i in ipairs(sortedKeys(b.mods)) do
+    if b.mods[i].lock ~= nil then out[#out + 1] = i end
+  end
+  for _, i in ipairs(out) do Board.setMod(b, i, "lock", nil) end
+  return out
 end
 
 -- Board.fromRows({"FFINLH", ...}) builds a board from letter rows (top row first). "." = empty.
@@ -704,6 +779,22 @@ function Board.makeLine(b, kind, index, to)
   end
   table.sort(changed)
   return changed, line
+end
+
+------------------------------------------------------------------------ Poison orbs (an orb type)
+
+-- At most this many Poison orbs sit on the board at once; casts stop at the cap (so the board never turns into
+-- one big hazard). They never fall from the sky (SKY_TYPES): only an enemy action makes them.
+Board.POISON_MAX = 8
+
+-- Turns up to n random orbs that are not Poison into Poison, keeping the board under Board.POISON_MAX. Draws from
+-- rng exactly like Board.convertRandom, and draws nothing when the board is already at the cap. Returns the
+-- changed cells (sorted). A converted bomb loses its fuse; a lock stays on its orb.
+function Board.placePoison(b, rng, n)
+  local have = Board.counts(b).poison or 0
+  n = math.min(math.max(0, math.floor(tonumber(n) or 0)), Board.POISON_MAX - have)
+  if n <= 0 then return {} end
+  return Board.convertRandom(b, rng, n, "poison")
 end
 
 ------------------------------------------------------------------------ Rising Water (cell effects)
