@@ -28,7 +28,7 @@ end
 
 Progression.LIMIT_MAX = 10
 Progression.LIMIT_STEP = 5
-Progression.PLUS_MAX = 99
+Progression.PLUS_MAX = 30
 Progression.PLUS_VALUE = { hp = 10, atk = 5, rcv = 3 }
 local function bounded(n, cap)
   n = tonumber(n)
@@ -44,7 +44,7 @@ end
 function Progression.plusCount(entry, stat)
   local p = entry and type(entry.plus) == "table" and entry.plus or {}
   if stat then return Progression.PLUS_VALUE[stat] and bounded(p[stat], Progression.PLUS_MAX) or 0 end
-  return bounded(p.hp,99) + bounded(p.atk,99) + bounded(p.rcv,99)
+  return bounded(p.hp,Progression.PLUS_MAX) + bounded(p.atk,Progression.PLUS_MAX) + bounded(p.rcv,Progression.PLUS_MAX)
 end
 -- Optional save fields: do not add zero-valued fields to an old creature.
 function Progression.repairUpgrades(entry)
@@ -105,9 +105,19 @@ function Progression.limitCost(entry)
   return { item = Progression.upgradeMaterial(entry.key), count = second and 10 or 5,
     gold = second and 2000 or 1000, cap = math.min(Progression.maxLevel(entry.key)+10, Progression.levelCap(entry)+5) }
 end
-function Progression.plusCost(entry, stat)
+-- Consume the most plentiful known material, with ties broken by MaterialOrder.
+function Progression.plusMaterial(profile)
+  local items = type(profile)=="table" and type(profile.items)=="table" and profile.items or {}
+  local chosen, most = nil, 0
+  for _, item in ipairs(ns.MaterialOrder or {}) do
+    local count = bounded(items[item],9999)
+    if count > most then chosen, most = item, count end
+  end
+  return chosen
+end
+function Progression.plusCost(entry, stat, profile)
   if not Progression.PLUS_VALUE[stat] then return nil end
-  return { item = Progression.upgradeMaterial(entry.key), count = 1,
+  return { item = Progression.plusMaterial(profile), count = 1, anyMaterial = true,
     gold = 50 + 10 * Progression.plusCount(entry,stat) }
 end
 
@@ -256,13 +266,18 @@ local function activeHeals(activeKey)
 end
 Progression.activeHeals = activeHeals
 
+-- A temporary attack colour never changes recruitment/medal identity.
+local function originalAttr(m)
+  return type(m.attributeChange)=="table" and m.attributeChange.original or m.attr
+end
+
 -- Restricted-medal rules: RESTRICTIONS[id](team) -> bool, where team is a run's team snapshot
 -- (run.team: present members only, the helper included; empty slots simply are not there).
 Progression.RESTRICTIONS = {
   -- No member whose main or sub attribute is Fire.
   noFire = function(team)
     for _, m in ipairs(team) do
-      if m.attr == "fire" or m.sub == "fire" then return false end
+      if originalAttr(m) == "fire" or m.sub == "fire" then return false end
     end
     return true
   end,
@@ -284,14 +299,14 @@ Progression.RESTRICTIONS = {
   -- No member whose main or sub attribute is Shadow (Revision 5, Shadowfang Keep).
   noShadow = function(team)
     for _, m in ipairs(team) do
-      if m.attr == "shadow" or m.sub == "shadow" then return false end
+      if originalAttr(m) == "shadow" or m.sub == "shadow" then return false end
     end
     return true
   end,
   -- No member whose main or sub attribute is Frost (Blackfathom Deeps).
   noFrost = function(team)
     for _, m in ipairs(team) do
-      if m.attr == "frost" or m.sub == "frost" then return false end
+      if originalAttr(m) == "frost" or m.sub == "frost" then return false end
     end
     return true
   end,
@@ -335,7 +350,7 @@ Progression.OFFENDERS = {
   noFire = function(team)
     local out = {}
     for _, m in ipairs(team) do
-      if m.attr == "fire" or m.sub == "fire" then out[#out + 1] = m end
+      if originalAttr(m) == "fire" or m.sub == "fire" then out[#out + 1] = m end
     end
     return out
   end,
@@ -357,14 +372,14 @@ Progression.OFFENDERS = {
   noShadow = function(team)
     local out = {}
     for _, m in ipairs(team) do
-      if m.attr == "shadow" or m.sub == "shadow" then out[#out + 1] = m end
+      if originalAttr(m) == "shadow" or m.sub == "shadow" then out[#out + 1] = m end
     end
     return out
   end,
   noFrost = function(team)
     local out = {}
     for _, m in ipairs(team) do
-      if m.attr == "frost" or m.sub == "frost" then out[#out + 1] = m end
+      if originalAttr(m) == "frost" or m.sub == "frost" then out[#out + 1] = m end
     end
     return out
   end,

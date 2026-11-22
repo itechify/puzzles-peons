@@ -31,14 +31,15 @@ function G.limitBreak(db, uid)
 end
 function G.canAddPlus(db, uid, stat)
   local e, why = entry(db,uid); if not e then return false,why end
-  local cost = P.plusCost(e,stat); if not cost then return false,"badStat" end
+  local cost = P.plusCost(e,stat,db.profile); if not cost then return false,"badStat" end
   if P.plusCount(e,stat) >= P.PLUS_MAX then return false,"plusMax" end
+  if not cost.item then return false,"missingAnyMaterial" end
   return canPay(db.profile,cost)
 end
 function G.addPlus(db, uid, stat)
   local ok,why = G.canAddPlus(db,uid,stat); if not ok then return false,why end
   local e,p = db.profile.collection[uid],db.profile
-  local cost = P.plusCost(e,stat); pay(p,cost)
+  local cost = P.plusCost(e,stat,p); pay(p,cost)
   e.plus = e.plus or {}; e.plus[stat] = P.plusCount(e,stat)+1
   return true, {{type="plus",uid=uid,key=e.key,stat=stat,points=e.plus[stat],total=P.plusCount(e),gain=P.PLUS_VALUE[stat],cost=cost.gold,item=cost.item,count=cost.count}}
 end

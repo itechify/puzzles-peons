@@ -149,11 +149,20 @@ function Draws.draw(db, now, seed)
   d.pity = rarity >= Draws.TOP and 0 or d.pity + 1
 
   local r = ns.Profile.recruit(p, key, "draw")
+  -- Only Candle draws exchange a full-skill duplicate's ordinary gold for a material.
+  -- This stays inside this commit, before any event or presentation can observe the reward.
+  if r.gold and r.gold > 0 then
+    p.gold = p.gold - r.gold; r.gold = nil
+    local item = ns.Progression.upgradeMaterial(key)
+    ns.Game.grantMaterial(db, item, 1)
+    r.material, r.materialCount = item, 1
+  end
   local events = {}
   for i = 1, #spent do events[#events + 1] = spent[i] end
   events[#events + 1] = { type = "draw", key = key, rarity = rarity, pity = forced and true or nil, price = price,
     balance = ns.Economy.balance(db), count = d.count, guaranteedIn = Draws.PITY - d.pity }
   events[#events + 1] = { type = "recruit", uid = r.uid, key = key, duplicate = r.duplicate, skill = r.skill,
-    gold = r.gold, cdFrom = r.cdFrom, cdTo = r.cdTo, draw = true }
+    gold = r.gold, material = r.material, materialCount = r.materialCount,
+    cdFrom = r.cdFrom, cdTo = r.cdTo, draw = true }
   return true, events
 end

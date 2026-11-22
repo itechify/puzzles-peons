@@ -400,3 +400,25 @@ Emulator assumptions to confirm (added to the list above): the client echoes a p
   not grant starting charge again. Check HP/RCV badge totals after a leader swap and continue.
 - Reload every choice and refuse edits during a run. Run the existing /pp check as a regression check;
   no new WoW APIs or asset ids were introduced. Emulator screenshots do not prove client rendering.
+
+## Integration rule corrections (#52, core)
+
+- Temporarily change a restricted attribute both into and out of the forbidden colour before
+  victory. Medal eligibility and the offender list must still use the original attribute.
+- Win Proving Grounds after continuing and healing to full. HP-left points must be zero;
+  after the presentation binding, the parts line must say `(continued)`.
+- Try a row/column active on a fully covered line, then one with a dry cell. The first leaves
+  cooldown and board unchanged; the second works. After the presentation binding, verify the
+  water/rubble refusal text. Clear a floor as flood/rubble expires: the cover must disappear
+  before the next floor, while a surviving bomb keeps its fuse.
+- Use an own-team colour active, continue, reload, then let its turns expire. It must survive
+  continue and restore the original colour on expiry. An enemy colour change must clear.
+- Convert enhanced orbs to Blight, Poison and bombs. No enhancement remains; locks remain.
+- Add a plus point with only a different-colour material. Check the largest stack loses one,
+  ties follow material order, and each stat stops at 30. Limit breaks still use their colour.
+- Draw a full-skill duplicate. Check the reveal and inventory grant one matching material,
+  with no duplicate gold. A normal dungeon duplicate still grants gold.
+- After the continue-warning view binding, compare teams averaging exactly three and just
+  under three levels below normal and Heroic recommendations. Check helper levels count and
+  assists do not. Verify the one-line warning fits at minimum scale.
+- Run `/pp check` as a regression check. These corrections add no WoW APIs or asset ids.

@@ -386,6 +386,7 @@ local function repairBoardMaps(b)
       else
         for k, v in pairs(m) do
           if type(k) ~= "string" or type(v) ~= "number" or v < 1 then m[k] = nil end
+          if k == "plus" and not ns.Board.isEnhanceable(b.cells[i]) then m[k] = nil end
         end
         if next(m) == nil then b.mods[i] = nil end
       end
@@ -552,7 +553,10 @@ function Run.repairTeamEffects(run)
     if s ~= nil then
       if not turns(s) or not ns.Combat.ATTRS[s.original] or not ns.Combat.ATTRS[m.attr] then
         m.attr, m.attributeChange = ns.Creatures[m.key].attr, nil
-      else s.turns = floor(s.turns) end
+      else
+        s.turns = floor(s.turns)
+        if s.source ~= "active" and s.source ~= "enemy" then s.source = nil end
+      end
     end
     -- Delayed cooldowns may legitimately exceed cdMax.
     if m.cd ~= m.cd or m.cd == math.huge or m.cd < 0 then m.cd = 0 end

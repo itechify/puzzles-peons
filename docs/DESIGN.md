@@ -559,6 +559,21 @@ Candles (`how`), or the shop does not list it.
 
 ## Pacing targets
 
+Core integration corrections (#52), measured against 59a15c1 with 30 seeds and 160 path samples
+per configuration: 85 of the 102 default rows remain byte-identical. The 17 changed rows are all
+Blackfathom, where floods now tick on floor-clearing moves. No enemy or leader numbers changed.
+The changed win rates below are percentages; the other changed rows differ only in turns, HP
+or defeat-floor distribution. Plus purchases and Candle draws do not occur in the default sim.
+
+| Blackfathom row | Before | After |
+|---|---|---|
+| Kobold + helper L22 | 27 | 33 |
+| Evolved Peon + helper L22 | 70 | 73 |
+| Evolved Peon + helper L24 | 73 | 77 |
+| Gelihast with Water Elemental helper L22 | 80 | 83 |
+| Gelihast with Water Elemental helper L24 | 80 | 83 |
+| Gnome roster L22 | 80 | 77 |
+
 A normal floor takes 1 to 3 turns and a boss 4 to 7, so a full dungeon is 12 to 20 turns, about 5 to 8 minutes. A level-appropriate team
 with a sensible leader and helper should win Heroic runs roughly 60 to 80% of the time. These are measured by the balance sim
 (`bash scripts/lua.sh tools/sim/sim.lua [runs] [samples] [filter]`, same seeds every run), not by the unit tests; `tests/balance_test.lua` only
@@ -1200,3 +1215,27 @@ and adds an ATK x5 Shadow strike; Quarry Breaker doubles the old slam to ATK x8 
 its delay; Warlord's Command buffs Murloc ATK x1.75 and creates three Nature and three Frost
 orbs; Overlord's Orders keeps the move-time and orb effects and charges other eligible actives
 by one turn. Haste still excludes the user and other haste skills, preventing a charge loop.
+
+### Integration rule corrections (#52, core)
+
+- Restricted attribute medals use a member's original main attribute while a temporary colour
+  change is active. Sub-attributes still count. A temporary change cannot earn or lose a medal.
+- Any continue makes the Proving Grounds HP-left contribution zero, even after healing to full.
+  Ranked parts carry the reason for the Results line: `HP left 0 (continued)`.
+- An active that makes a row or column refuses while that whole line is flooded or covered in
+  rubble. One exposed cell permits it. Refusal spends no cooldown or RNG.
+- Water and rubble recede once on floor-clearing moves too. Bomb fuses and other board clocks
+  stay frozen on those clearing moves.
+- Plus points now cap at 30 per stat, 90 total. Each point costs one material of any colour
+  plus the existing gold price (50 + 10 per point already in that stat). Spend the most-held
+  material first; ties follow the canonical Fire, Frost, Nature, Holy, Shadow material order.
+  Limit breaks still require their own colour. Existing saved plus values are clamped to 30.
+- Continue preserves the team's own temporary colour change and clears enemy colour changes.
+  Older changes without a source retain the old clear-on-continue behavior.
+- Only attribute and Heal orbs can be enhanced. Converting one to Blight, Poison or a bomb
+  removes its enhancement while keeping unrelated modifiers such as a lock.
+- The continue offer exposes a warning when the run team's mean level is at least three below
+  the dungeon recommendation (the Heroic recommendation on Heroic runs). Borrowed helpers
+  count as bodies; assists do not. Compare the unrounded mean.
+- A Candle draw of a full-skill duplicate grants one material matching the drawn creature's
+  colour instead of duplicate gold. Ordinary floor and contract duplicates keep their gold rule.
