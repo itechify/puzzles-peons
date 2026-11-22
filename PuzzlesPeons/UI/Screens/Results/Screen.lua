@@ -852,7 +852,7 @@ local function create(parent)
       end
       local h = opened and UI.Data.heroic(res.dungeon) or nil
       if h and h.unlocked then
-        news[#news + 1] = { icon = Theme.Icon("heroic"), text = "Heroic unlocked: " .. h.modifier.name, color = "heroic" }
+        news[#news + 1] = { icon = Theme.Icon("heroic"), text = "Heroic unlocked: " .. h.modifier.name, color = "heroic", heroic = true }
       end
     end
     -- Never silently (#53): when the lines outnumber the box (four lines), the material and token lines fold into
@@ -933,6 +933,16 @@ local function create(parent)
       self.candlesBox:Hide()
       self.candlesMini.text:SetText("+" .. fmtInt(candles.total))
       self.candlesMini:Show()
+      choose()
+    end
+    -- The "Heroic unlocked" line never costs the medal lines their detail: without room for both, it goes (the
+    -- dungeon's card says the same; it is the one news line that is not a reward).
+    if newsAll[#newsAll] and newsAll[#newsAll].heroic and (density.brief or needed > limit) then
+      table.remove(newsAll, #newsAll)
+      news = foldNews(newsAll, #self.news)
+      newsCount = math.min(#news, #self.news)
+      self.newsBox:SetShown(newsCount > 0)
+      self.newsBox:SetHeight(math.max(1, newsCount * NEWS_H))
       choose()
     end
     -- Then the news fold tighter, a line at a time (#53): nothing is dropped, the last lines go into "and N more".

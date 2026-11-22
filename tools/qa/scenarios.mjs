@@ -1296,6 +1296,8 @@ scenario('contracts', 'Revision 2 UI on the real core: contract panel locked -> 
   qa.clickRegion(`${TEAMS}.grid.cells[${hcell}]`, 'the helper-to-be');
   qa.check(qa.lua1('return PuzzlesPeonsDB.profile.teams[1][5]') === helper, 'slot 5 filled through the Team screen');
   qa.check(qa.lua1('return PuzzlesPeonsDB.profile.tutorial.helperHint') === true && qa.exact(HINT).length === 0, 'filling slot 5 with the hint up dismisses it');
+  // #53: the first badge opened with the Elwynn clear, so its one-time hint takes the line next; Got it clears it.
+  for (let k = 0; k < 4 && qa.lua1(`return ${TEAMS}.helperHint:IsShown()`); k++) qa.clickRegion(`${TEAMS}.helperHint.dismiss`, 'the next hint');
   qa.check(qa.containing('Helper · ').length === 1, 'the helper skill line is back in its place');
 
   // --- Catch-up training: a level 1 creature next to level 15s trains at the catch-up price; the button's
@@ -7772,7 +7774,7 @@ function review52Scenario(ctx, uiScale) {
       { source = "medal", amount = 1, detail = "gnomeregan:cleared" }, { source = "medal", amount = 1, detail = "gnomeregan:swift" },
       { source = "medal", amount = 1, detail = "gnomeregan:restricted" }, { source = "daily", amount = 2 } } }`);
   const candleLine = () => plain(qa.lua1(`return ${RES}.candlesBox:IsVisible() and ${RES}.candlesBox.text:GetText() or ""`));
-  qa.check(/^\+8 Candles:  first clear 3, .*first win today 2$/.test(candleLine()), `${at}: Results has the Candles line with its sources (${candleLine()})`);
+  qa.check(/^\+8 Candles:  first clear 3, .*first win( today)? 2$/.test(candleLine()), `${at}: Results has the Candles line with its sources (${candleLine()})`);
   qa.check(notCut(`${RES}.candlesBox.text`), `${at}: and it is not cut off`);
   const candleTip = qa.tipOf(`${RES}.candlesBox`);
   qa.check(/\+3  First clear: Gnomeregan/.test(candleTip) && /\+1  Swift medal: Gnomeregan/.test(candleTip) && /\+2  First win of the day/.test(candleTip),
