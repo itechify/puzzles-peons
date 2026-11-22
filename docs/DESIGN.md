@@ -1251,7 +1251,8 @@ The rules themselves are in "Integration rule corrections (#52, core)" above.
   A card's tooltip has one line per state: attacks as another colour and for how long (with its own colour), leading
   or swapped out by Scramble, a skill pushed past its cooldown. A delayed cooldown counts down in red.
 - **Team chips.** Weaken (a sword), Wither and the Veil each have their own icon, so a chip that has shrunk to its turn
-  count still says which it is. Scramble has a chip ("Swapped 2"), and so does an attribute change ("As Shadow 1"): a
+  count still says which it is. Skill Drain has a chip while any skill is past its cooldown ("Delayed +2", a pocket
+  watch), Scramble has one ("Swapped 2"), and so does an attribute change ("As Shadow 1"): a
   debuff when an enemy made it, a buff when the team's own skill did, neutral for a run saved before the core marked
   the source. A second chip row was not built: the HP bar and the board are 10 px apart and a row needs 17, so it
   waits for a battle layout with that room.

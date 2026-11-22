@@ -197,7 +197,7 @@ No new WoW API: both features use frames, font strings, textures and `C_Timer` t
 
 - In Heroic Elwynn, confirm Hogger's Resolve chip and plate show above 50%, and a lethal hit from above
   half leaves 1 HP with Resolve!; a second hit kills. Confirm gravity and strikes follow the same rule.
-- In Heroic Westfall, confirm Watchman's Void >= 3000 and Foe Reaper's Absorb >= 3000 plates and intent
+- In Heroic Westfall, confirm Watchman's "Void >= 3000" and Foe Reaper's "Heals from hits of 3,000+" plates and intent
   text fit at minimum scale. Check VOID and green ABSORBED cues, including damage numbers disabled.
 - Confirm the plates disappear when their timers expire, and closing/reopening or reloading during
   presentation restores committed HP and statuses. Check defeat advice names the correct rule.

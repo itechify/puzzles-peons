@@ -7379,7 +7379,6 @@ function review52Scenario(ctx, uiScale) {
     ns.Combat.swapLeader(run, 3); run.status.leaderSwap = { slot = 3, turns = 2 }
     ns.Combat.attributeChange(run, { 1, 2, 3, 4, 5 }, "shadow", 1)
     for _, m in ipairs(run.team) do if m.attributeChange then m.attributeChange.source = "enemy" end end
-    run.team[2].cd = run.team[2].cdMax + 2
     run.enemies[1].status = { damageAbsorb = { threshold = 3000, turns = 2 }, absorb = { attr = "fire", turns = 2 } }
     run.enemies[1].intent = ns.Combat.makeIntent(run, run.enemies[1], ns.RNG.new(11))
     ns.Screens.battle._sync(true); return 1`);
@@ -7392,6 +7391,11 @@ function review52Scenario(ctx, uiScale) {
   // Item 18: each cut has its own chip icon; Scramble and the changed colour have chips.
   const chipList = qa.lua1(`local t = {} for _, c in ipairs(${BS}.debuffChips.chips) do if c:IsVisible() then t[#t + 1] = tostring(c.icon:GetTexture()):lower() end end return table.concat(t, ";")`).split(';');
   qa.check(chipList.length === 5 && new Set(chipList).size === 5, `${at}: Weaken, Wither, the Veil, Scramble and the changed colour each have their own chip icon (${chipList.map((s) => s.split(/[\\/]/).pop()).join(', ')})`);
+  // Skill Drain (forced here, after the five: a sixth chip would fold the last one into "+1").
+  qa.lua1(`local run = PuzzlesPeonsDB.run; run.team[2].cd = run.team[2].cdMax + 2; PP_NS.Screens.battle._sync(true); return 1`);
+  qa.advance(200);
+  const delayChip = qa.lua1(`for _, c in ipairs(${BS}.debuffChips.chips) do if c:IsVisible() and tostring(c.icon:GetTexture()):lower():find("pocketwatch", 1, true) then return c.text:GetText() end end return ""`);
+  qa.check(/\+2$/.test(delayChip), `${at}: a delayed skill adds its own chip (${delayChip})`);
   const hpTip = qa.tipOf(`${BS}.debuffChips.frame`) || qa.tip();
   // Item 3: the cards say what was done to them.
   const tip = (slot) => qa.tipOf(`${BS}.cards[${slot}]`);
@@ -7424,6 +7428,21 @@ function review52Scenario(ctx, uiScale) {
   qa.advance(50);
   qa.check(qa.lua1(`local S = ${BS}; return S.hintKey == nil and S.hintWaiting == true and not S.hint:IsShown()`) === true, `${at}: the Poison hint waits while "Damage Void" plays`);
   qa.check(qa.lua1('return PuzzlesPeonsDB.profile.tutorial.poisonOrbs') == null, `${at}: and its flag is not spent yet`);
+  // Leaving through Menu while it waits finishes every tween: the hint must not spend its flag unseen.
+  qa.mustClickText('Menu');
+  qa.advance(300);
+  qa.check(qa.screen() !== 'battle' && qa.lua1('return PuzzlesPeonsDB.profile.tutorial.poisonOrbs') == null, `${at}: leaving while the hint waits does not spend it (${qa.screen()})`);
+  toHome(qa);
+  qa.clickRegion(`${HOME}.continue`, 'Continue run');
+  qa.advance(600);
+  qa.check(qa.screen() === 'battle' && qa.lua1(`return ${BS}.hintKey`) === 'poisonOrbs' && qa.lua1(`return ${BS}.hint:IsVisible()`) === true, `${at}: back in the battle the hint shows (${qa.lua1(`return tostring(${BS}.hintKey)`)})`);
+  // Again, this time staying: the hint comes by itself when the label has gone.
+  qa.lua1(`PuzzlesPeonsDB.profile.tutorial.poisonOrbs = nil
+    PP_NS.BattleUI.hideHint()
+    PP_NS.BattleUI.enemyCallout(1, "Damage Void", { size = 13, hold = 0.6 })
+    PP_NS.Screens.battle._sync(false); return 1`);
+  qa.advance(50);
+  qa.check(qa.lua1(`local S = ${BS}; return S.hintKey == nil and S.hintWaiting == true`) === true, `${at}: the hint waits again`);
   qa.advance(1600);
   qa.check(qa.lua1(`return ${BS}.hintKey`) === 'poisonOrbs' && qa.lua1('return PuzzlesPeonsDB.profile.tutorial.poisonOrbs') === true, `${at}: it shows once the label is gone (${qa.lua1(`return tostring(${BS}.hintKey)`)})`);
   qa.checkIdle(`${at}, battle idle after the hint`);

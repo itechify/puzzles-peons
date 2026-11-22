@@ -25,11 +25,12 @@ local solid = BU.solid
 local newHpBar = BU.newHpBar
 local newChips = BU.newChips
 
--- Chip icons of the team's cuts (#52): each has its own, so an unlabelled chip still says which it is. All three are
--- icons the addon already uses (the attack intent, Wither's own action, Scramble's own action).
+-- Chip icons of the team's cuts (#52): each has its own, so an unlabelled chip still says which it is. All four are
+-- icons the addon already uses (the attack intent, Wither's own action, Scramble's own action, the Swift medal's watch).
 ACTION_ICON.atkDown = "Interface\\Icons\\INV_Sword_04"
 ACTION_ICON.rcvDown = "Interface\\Icons\\Spell_Shadow_ShadowMend"
 ACTION_ICON.leaderSwap = "Interface\\Icons\\Spell_Nature_Sleep"
+ACTION_ICON.skillDelay = "Interface\\Icons\\INV_Misc_PocketWatch_01"
 
 local ATTR_NAME = { fire = "Fire", frost = "Frost", nature = "Nature", holy = "Holy", shadow = "Shadow" }
 local function attrName(attr) return ATTR_NAME[attr] or tostring(attr or "") end
@@ -335,6 +336,15 @@ local function teamStatusEntries(vm)
       local label = (key == "atkDown" and "ATK -" or "RCV -") .. fmtInt(effect.reduce * 100) .. "% " .. fmtInt(effect.turns)
       bad[#bad + 1] = { ACTION_ICON[key], label, fmtInt(effect.turns), debuff = true }
     end
+  end
+  -- Skill Drain: some skill is pushed past its cooldown. The chip counts the turns still over, the most of any card.
+  local delayed = 0
+  for _, m in ipairs(vm.team or {}) do
+    local over = delayedBy(m)
+    if over and over > delayed then delayed = over end
+  end
+  if delayed > 0 then
+    bad[#bad + 1] = { ACTION_ICON.skillDelay, "Delayed +" .. fmtInt(delayed), "+" .. fmtInt(delayed), debuff = true }
   end
   -- Scramble: another member leads for a few turns.
   if st.leaderSwap then

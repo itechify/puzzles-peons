@@ -319,7 +319,9 @@ end
 -- added). When a one-time hint is waiting for the labels over the models and the battle is idle, it is offered again.
 function BU.onFloatDone()
   local s = S
-  if not (s and s.hintWaiting) or s.busy or s.hintKey or s.pressSkip or labelsShowing() then return end
+  -- s.hiding: the screen is on its way out and is finishing every tween, this one included. A hint offered now
+  -- would spend its flag unseen; the next show offers it again.
+  if not (s and s.hintWaiting) or s.hiding or s.busy or s.hintKey or s.pressSkip or labelsShowing() then return end
   if not (s.view and s.view.frame:IsVisible()) or s.view:IsDragging() then return end
   local run = ns.db and ns.db.run
   if not run or run.downed or run.tutorial then return end
