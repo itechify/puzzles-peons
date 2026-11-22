@@ -180,13 +180,13 @@ class Machine:
     def at(self, bx, by):
         return self.ox + bx * self.s, self.oy + by * self.s
 
-    def draw(self, win, crank=0.0, lights=("a",), glow=False, tick=6, tray=None, pile_dx=0, quip=None):
+    def draw(self, win, crank=0.0, lights=("a",), glow=False, tick=6, tray=None, pile_rot=0.0, quip=None):
         s = self.s
         L = self.L
         dcx, dcy, _ = MP.DOME
-        c = scaled(L["dome_pile"], s)
+        c = scaled(rotated(L["dome_pile"], pile_rot), s)
         x, y = self.at(dcx, dcy)
-        put_center(win, c, x + pile_dx, y)
+        put_center(win, c, x, y)
         put(win, scaled(L["body"], s), self.ox, self.oy)
         put(win, scaled(L["body_low"], s), self.ox, self.oy + 512 * s)
         if quip:
@@ -300,7 +300,8 @@ def scene_pull(shot, s):
     paint_tab(win)
     before = win.copy()
     m = machine_for(s)
-    m.draw(win, crank=0.5, lights=("a", "b"), glow=True, tick=6, pile_dx=2, quip="Whirr, clunk, here it comes!")
+    m.draw(win, crank=0.5, lights=("a", "b"), glow=True, tick=6, pile_rot=4.0, tray="silver",
+           quip="Whirr, clunk, here it comes!")
     shaken(before, win, 0.9)
     rates_and_buttons(win, src)
     return win

@@ -32,9 +32,12 @@ body_low          512x256  BLEND  top left (0, 512)                    cabinet b
 dome_pile         256x256  BLEND  centre (232, 254) = dome centre      dome interior with the settled capsule pile
                                                                        (4 gold in 53, near the 10% odds), glass tint
                                                                        and lens warp baked in. Dome radius 112; the
-                                                                       layer covers 114.5, so it may jiggle +-2 px.
-lights_a          512x128  ADD    top left (0, 0)                      lit sign bulbs, even ones (chaser A)
-lights_b          512x128  ADD    top left (0, 0)                      lit sign bulbs, odd ones (chaser B)
+                                                                       layer is clipped at 114.5. To jiggle it while
+                                                                       the machine shakes, ROTATE it a few degrees
+                                                                       about the dome centre; don't translate it,
+                                                                       or its edge shows past the glass outline.
+lights_a          512x128  ADD    top left (0, 0)                      12 lit sign bulbs, even ones (chaser A)
+lights_b          512x128  ADD    top left (0, 0)                      the other 12 (chaser B); alternate A and B
 sign_glow         512x128  ADD    top left (0, 0)                      warm halo round PRIZE-O-MATIC while lit
 crank_arm         256x256  BLEND  centre = HUB (390, 452)              lever pointing straight up at rest; the pull
                                                                        turns it 180 degrees clockwise (SetRotation
@@ -48,7 +51,8 @@ dial_face         128x128  BLEND  centre = DIAL (308, 448)             luck dial
                                                                        degree arc, tick 0 lower left, tick 14 (the gold
                                                                        capsule pip) lower right
 dial_needle       128x128  BLEND  centre = DIAL (308, 448) = pivot     points at tick 0 at rotation 0; for tick k turn
-                                                                       it k * 240/14 degrees clockwise
+                                                                       it k * 240/14 degrees clockwise. No baked shadow
+                                                                       (copy tinted black, alpha 0.4, offset (+1, +2)*s)
 tray_lip          128x64   BLEND  top left TRAY_LIP_AT (168, 540)      the tray's front lip; draw it over a capsule
                                                                        resting at TRAY (232, 566). A capsule drops in
                                                                        from under the chute flap at EXIT (232, 532).
@@ -311,9 +315,9 @@ def bulb_positions():
     # Right side.
     for k in range(1, 3):
         pts.append((x1 - inset, y0 + inset + k * (y1 - y0 - 2 * inset) / 3))
-    # Bottom edge, right to left.
-    for x in reversed(top):
-        pts.append((x, y1 - inset))
+    # Bottom edge, right to left: 12 bulbs, so the whole ring has an even count and the chaser alternates cleanly.
+    for k in range(11, -1, -1):
+        pts.append((x0 + 18 + k * (x1 - x0 - 36) / 11.0, y1 - inset))
     # Left side.
     for k in range(2, 0, -1):
         pts.append((x0 + inset, y0 + inset + k * (y1 - y0 - 2 * inset) / 3))
@@ -873,8 +877,8 @@ def make_dome_pile():
     img.alpha_composite(tinted(mul(scale_l(rim, 0.55), disc), (30, 90, 84)))
     img.alpha_composite(tinted(disc, (70, 150, 140), 0.08))
     img = refract(img, P(c), P(c), P(dr))
-    # Clean edge after the lens warp: just past the glass's dark outer line, so a +-3 px jiggle never shows a gap
-    # and nothing pokes outside the dome.
+    # Clean edge after the lens warp, just inside the glass's dark outer line. The pile may rotate about its centre
+    # (a jiggle while shaking) but must not be translated, or its edge would show past the outline.
     clip = mask(Wk)
     draw(clip).ellipse([P(c - dr - 2.5), P(c - dr - 2.5), P(c + dr + 2.5), P(c + dr + 2.5)], fill=255)
     img.putalpha(mul(img.getchannel("A"), clip))
@@ -1078,11 +1082,20 @@ def make_dial_needle():
     m = mask(Wk)
     draw(m).polygon([(P(tip[0]), P(tip[1])), (P(c + nx * 2.4), P(c + ny * 2.4)), (P(tail[0]), P(tail[1])),
                      (P(c - nx * 2.4), P(c - ny * 2.4))], fill=255)
-    img.alpha_composite(tinted(scale_l(blur(offset(m, P(1.2), P(1.8)), P(1.2)), 0.55), (0, 0, 0)))
+    # No baked shadow and no directional light: the needle rotates. (For a shadow, draw a copy tinted black at
+    # alpha 0.4, offset (+1, +2)*s.) The cap is lit straight on, so it looks the same at any angle.
     img.alpha_composite(tinted(grow(m, P(0.8)), (40, 6, 2)))
     img.alpha_composite(tinted(m, (210, 40, 24)))
-    cap = mask_circle(Wk, c, c, 4.5)
-    part(img, cap, BRASS, outline=1.2, bev=1.5, bev_k=1.6, top=50, bottom=-40)
+    img.alpha_composite(tinted(mask_circle(Wk, c, c, 5.6), (30, 18, 6)))
+    capr = 4.6
+
+    def cap_shader(nx, ny, nz, px, py):
+        v = 0.45 + 0.55 * nz ** 2
+        ring = smoothstep(0.55, 0.75, math.hypot(px, py)) * (1 - smoothstep(0.8, 1.0, math.hypot(px, py)))
+        col = mix((0.55, 0.36, 0.10), (1.0, 0.90, 0.60), v)
+        return (col[0] + 0.2 * ring, col[1] + 0.18 * ring, col[2] + 0.1 * ring, 1.0)
+    cap = render_sphere(int(P(capr) * 2), cap_shader)
+    img.alpha_composite(cap, (int(P(c) - cap.size[0] / 2), int(P(c) - cap.size[1] / 2)))
     return img.resize((N, N), Image.LANCZOS)
 
 
