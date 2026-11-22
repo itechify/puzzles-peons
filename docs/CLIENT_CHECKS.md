@@ -378,3 +378,47 @@ Emulator assumptions to confirm (added to the list above): the client echoes a p
   Repeat-floor essence drops must still use the existing material award, without changing normal
   recruit rolls. #45's shop should merge the five canonical material rows and grant via the shared
   material function. No new client APIs or assets; run the existing /pp check as a regression check.
+
+
+## Assists and badges (#9, #37)
+
+- At minimum and normal scale, open every assist socket and both pickers. Check Choose buttons stay
+  inside the panel, disabled rows name the member/duplicate/empty-slot conflict, and scrolling reaches
+  the last owned creature. Verify the two-row collection scrolls and A markers remain distinct from
+  leader/helper and plus labels. Check all five saved teams with badge letters and the Clear control.
+- Assign an off-team creature and verify "Using <skill> from <creature>" in Team and the battle
+  tooltip. The active uses the donor's skill level plus 2 cooldown, its stat effects use the host,
+  and HP/ATK/RCV, leader and awakenings still belong to the host. Use, skip and reload the inherited
+  skill. Verify full recharge, bind, haste and skill-delay behavior through the existing active path.
+- Remove/change the assist, swap hosts, empty a slot, copy and clear teams. A donor can be used on a
+  different saved team but cannot also join or assist a second slot on the same team. Borrow a guild
+  helper: slot 5 gets no assist, and the saved own-helper assignment returns when using your helper.
+  Restricted body/attribute/family rules ignore donors; No healers checks the equipped active.
+- Clear Elwynn, Westfall, Deadmines and Shadowfang normally. Check each badge unlock, switching and
+  removal. Compare preview and battle HP/RCV, +1 s move time, and the Skill Boost badge combined with
+  awakenings and an inherited skill. Starting cooldown stays at least 1; floors/continue/reload must
+  not grant starting charge again. Check HP/RCV badge totals after a leader swap and continue.
+- Reload every choice and refuse edits during a run. Run the existing /pp check as a regression check;
+  no new WoW APIs or asset ids were introduced. Emulator screenshots do not prove client rendering.
+
+## Integration rule corrections (#52, core)
+
+- Temporarily change a restricted attribute both into and out of the forbidden colour before
+  victory. Medal eligibility and the offender list must still use the original attribute.
+- Win Proving Grounds after continuing and healing to full. HP-left points must be zero;
+  after the presentation binding, the parts line must say `(continued)`.
+- Try a row/column active on a fully covered line, then one with a dry cell. The first leaves
+  cooldown and board unchanged; the second works. After the presentation binding, verify the
+  water/rubble refusal text. Clear a floor as flood/rubble expires: the cover must disappear
+  before the next floor, while a surviving bomb keeps its fuse.
+- Use an own-team colour active, continue, reload, then let its turns expire. It must survive
+  continue and restore the original colour on expiry. An enemy colour change must clear.
+- Convert enhanced orbs to Blight, Poison and bombs. No enhancement remains; locks remain.
+- Add a plus point with only a different-colour material. Check the largest stack loses one,
+  ties follow material order, and each stat stops at 30. Limit breaks still use their colour.
+- Draw a full-skill duplicate. Check the reveal and inventory grant one matching material,
+  with no duplicate gold. A normal dungeon duplicate still grants gold.
+- After the continue-warning view binding, compare teams averaging exactly three and just
+  under three levels below normal and Heroic recommendations. Check helper levels count and
+  assists do not. Verify the one-line warning fits at minimum scale.
+- Run `/pp check` as a regression check. These corrections add no WoW APIs or asset ids.

@@ -13,7 +13,8 @@ local ADDON, ns = ...
 --               function that changes an orb's type away from "bomb" drops it.
 --   b.mods[i] = { plus = 1, lock = 1, ... }   per-orb modifiers (enhanced, locked, hidden and so on; the keys
 --               are the mechanics' own, each a positive integer). Like meta it belongs to the ORB and moves with
---               it, but a type change keeps it: only matching (clear), a reroll or Board.setMod removes a key.
+--               it. A type change keeps modifiers except plus on non-enhanceable orbs; matching (clear),
+--               a reroll or Board.setMod also removes keys.
 --               Kept apart from meta so the bomb rules never see it. Serialized as ";o=".
 --   b.tape[i], b.cloud[i], b.spin[i] = turns   more cell effects (tape, clouds, spinners), each a map cell -> moves left.
 --               Like fx they belong to the CELL (orbs move through them; they never move) and are checked by
@@ -35,6 +36,10 @@ Board.FROM_LETTER = {}
 for k, v in pairs(Board.LETTER) do Board.FROM_LETTER[v] = k end
 
 Board.DEFAULT_WEIGHTS = { fire = 1, frost = 1, nature = 1, holy = 1, shadow = 1, heal = 1 }
+
+local ENHANCEABLE = {}
+for _, t in ipairs(Board.ORBS) do ENHANCEABLE[t] = true end
+function Board.isEnhanceable(t) return ENHANCEABLE[t or ""] == true end
 
 function Board.new(cols, rows)
   return { cols = cols or 6, rows = rows or 5, cells = {} }
@@ -106,6 +111,11 @@ end
 -- Sets cell i to type t. An orb that stops being a bomb loses its fuse.
 function Board.setType(b, i, t)
   b.cells[i] = t
+  if not Board.isEnhanceable(t) and b.mods and b.mods[i] then
+    b.mods[i].plus = nil
+    if next(b.mods[i]) == nil then b.mods[i] = nil end
+    tidy(b)
+  end
   local m = b.meta
   if m and m[i] and t ~= "bomb" then
     m[i] = nil
@@ -137,6 +147,7 @@ end
 
 -- Sets (value = positive integer) or removes (value = nil) one modifier of the orb on cell i.
 function Board.setMod(b, i, key, value)
+  if key == "plus" and not Board.isEnhanceable(b.cells[i]) then value = nil end
   if value ~= nil then
     b.mods = b.mods or {}
     b.mods[i] = b.mods[i] or {}
@@ -447,12 +458,9 @@ end
 -- rerolled. Only orb types in Board.ORBS (the five attributes and Heal) can be enhanced.
 Board.PLUS = "plus"
 
-local ENHANCEABLE = {}
-for _, t in ipairs(Board.ORBS) do ENHANCEABLE[t] = true end
-
 -- Is the orb on cell i enhanced? (An empty cell is not.)
 function Board.isEnhanced(b, i)
-  return b.mods ~= nil and b.mods[i] ~= nil and b.cells[i] ~= nil and b.mods[i].plus ~= nil
+  return b.mods ~= nil and b.mods[i] ~= nil and Board.isEnhanceable(b.cells[i]) and b.mods[i].plus ~= nil
 end
 
 -- Enhances the given cells (skipping empty cells, cells already enhanced and orbs that cannot be enhanced).

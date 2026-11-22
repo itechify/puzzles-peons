@@ -82,6 +82,7 @@ local REASONS = {
   choiceRequired = "Choose an evolved form first.",
   notMaxLevel = "Its level is too low to evolve.",
   missingItem = "You need the boss trophy first.",
+  assistBusy = "Remove its assist assignment before adding it to this team.",
   badSlot = "That is not a team slot.",
   badTeam = "That is not a team.",
   leaderRequired = "A team needs a leader. Put another creature in the leader slot first.",
@@ -96,6 +97,8 @@ local REASONS = {
   notDowned = "Your team is still standing.",
   noContinues = "This run has used its continues.",
   nothingToCharge = "No other skill needs charging.",
+  lineCovered = "That line is covered by water or rubble.",
+  missingAnyMaterial = "You need one material of any colour.",
   badHelper = "That helper can't be used. Pick another one.",
   helperTutorial = "Finish your first run in Elwynn Forest before borrowing a helper.",
 }
@@ -104,6 +107,12 @@ function D.reason(code)
   if REASONS[code] then return REASONS[code] end
   if type(code) == "string" and code ~= "" then return code end
   return "That did not work."
+end
+
+-- Kept separate from layout so the continue-offer view can add one warning line.
+function D.continueWarning(info)
+  if not info and ns.Game and ns.db then info = ns.Game.continueInfo(ns.db) end
+  return info and info.underleveled and "Low team level: a continue may not be enough." or nil
 end
 
 ------------------------------------------------------------------------ creatures
@@ -432,12 +441,15 @@ function D.creatureTooltip(info)
     body[#body + 1] = { "Awakenings", "gold" }
     for _, line in ipairs(awakenings) do body[#body + 1] = line end
   end
-  local active = D.active(def.active, info.skill)
+  local equipped = info.uid and D.teamActive and D.teamActive(info)
+  local active = equipped and equipped.active or D.active(def.active, info.skill)
   if active then
     body[#body + 1] = " "
     body[#body + 1] = { "Active: " .. active.name .. " (cooldown " .. fmtInt(active.cd or 0) .. ")", "gold" }
     body[#body + 1] = active.text
+    if equipped then body[#body + 1] = equipped.line end
     local skill = D.skill(info)
+    if equipped then skill = equipped.skill end
     if skill then
       body[#body + 1] = { skill.text .. (skill.maxed and " (max)" or (" (max Lv " .. fmtInt(skill.cap) .. ")")), "skill" }
     end

@@ -110,7 +110,8 @@ T.test("with the option and the Candles for it, the run waits downed on its floo
   T.eq(#ofType(events, "defeat"), 0)
   local d = events[#events]
   T.eq(d.type, "downed"); T.eq(d.price, 2); T.eq(d.balance, 5); T.eq(d.used, 0); T.eq(d.left, 2)
-  T.eq(Game.continueInfo(db), { price = 2, balance = 5, affordable = true, used = 0, max = 2, left = 2, downed = true })
+  T.eq(Game.continueInfo(db), { price = 2, balance = 5, affordable = true, used = 0, max = 2, left = 2, downed = true,
+    underleveled = true })
   T.eq(Economy.PRICE.continue, 2); T.eq(Game.MAX_CONTINUES, 2)
   -- Nothing can be played while downed, and a refusal changes nothing.
   local snap = Util.deepCopy(db)

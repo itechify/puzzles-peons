@@ -242,7 +242,7 @@ end)
 
 ------------------------------------------------------------------------ duplicates and repair
 
-T.test("a duplicate follows the drop rule: a skill level, then gold", function()
+T.test("a duplicate follows the drop rule: a skill level, then a material", function()
   local db = newDb(100)
   local pool = Draws.pool()
   -- Pin the generator so the same creature comes three times.
@@ -264,8 +264,10 @@ T.test("a duplicate follows the drop rule: a skill level, then gold", function()
     T.ok(results[i].cdTo <= results[i].cdFrom)
   end
   local last = results[cap + 2]
-  T.eq(last.duplicate, true); T.eq(last.gold, ns.Progression.duplicateGold(key))
-  T.eq(db.profile.gold, gold + last.gold)
+  T.eq(last.duplicate, true); T.eq(last.gold, nil)
+  local item=ns.Progression.upgradeMaterial(key)
+  T.eq(last.material,item); T.eq(last.materialCount,1); T.eq(db.profile.items[item],1)
+  T.eq(db.profile.gold, gold)
   T.eq(owns(db, key), 1, "a duplicate never adds a second copy")
   T.eq(Describe.recruit(results[1]), "New recruit")
 end)

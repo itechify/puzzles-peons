@@ -261,7 +261,7 @@ T.test("attributeChange effect: the team attacks as the new attribute, ticks dow
   T.eq(fx.kind, "attributeChange")
   T.eq(fx.slots, { 1, 3 }, "a member that already is Fire is left alone")
   T.eq(a.attr, "fire")
-  T.eq(a.attributeChange, { original = "frost", turns = 2 })
+  T.eq(a.attributeChange, { original = "frost", turns = 2, source = "active" })
   T.eq(b.attributeChange, nil)
   T.eq(c.attr, "fire")
   T.eq(c.sub, "holy", "the sub attribute stays")
@@ -285,7 +285,7 @@ T.test("attributeChange over an enemy's change keeps the true original; self onl
   Skills.applyEffects(run, { { kind = "attributeChange", attr = "fire", turns = 1, target = "self" } }, RNG.new(1), b)
   T.eq(a.attr, "shadow")
   T.eq(b.attr, "fire")
-  T.eq(b.attributeChange, { original = "nature", turns = 1 })
+  T.eq(b.attributeChange, { original = "nature", turns = 1, source = "active" })
   -- HP and RCV never follow a temporary attribute.
   local hp, rcv = Run.teamTotals(run.team)
   T.eq(hp, 200)

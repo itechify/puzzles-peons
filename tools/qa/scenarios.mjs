@@ -4477,7 +4477,8 @@ scenario('enhanced', 'Brilliant Cut enhances every Holy orb with a sparkle, a dr
         end end end
         if e.type == "attack" and e.slot == 1 and e.attr == "holy" and not e.sub then
           local bd, atk = e.breakdown, db.run and db.run.team[1].atk or 0
-          local mult = bd.combo * bd.leader * bd.buff
+          -- Awakenings (#5) multiply on top (breakdown.awaken, x1 when none): the enhanced orbs' 6% is checked under them.
+          local mult = bd.combo * bd.leader * bd.buff * (bd.awaken or 1)
           P.holyRaw, P.holyWant, P.holyPlain = e.raw, math.floor(atk * mult * fPlus), math.floor(atk * mult * fPlain)
         end
       end
@@ -5186,7 +5187,8 @@ scenario('helpers', 'GUILD HELPERS (#39): two linked clients exchange helpers at
   qa.check(qa.lua1('return PP_NS.Game.sharedHelper(PuzzlesPeonsDB).key') === 'murloc_forager', 'Share next moves to the second member');
   qa.check(/^Now sharing Murloc Forager with the guild\.$/.test(plain(qa.lua1(`return ${helpersPanel}.status:GetText()`))), `and says so (${plain(qa.lua1(`return ${helpersPanel}.status:GetText()`))})`);
   tickBoth(qa, peer, 8000);
-  qa.check(/^Alice Peon=murloc_forager:\d+:0$/.test(rosterKeys(peer)), `Gromm's list follows (${rosterKeys(peer)})`);
+  // Any skill level: the run Alice just won may have recruited a duplicate Forager (it depends on the drops).
+  qa.check(/^Alice Peon=murloc_forager:\d+:\d+$/.test(rosterKeys(peer)), `Gromm's list follows (${rosterKeys(peer)})`);
   // Ask again from the button: refused for now, said in the note.
   qa.clickRegion(`${helpersPanel}.ask`, 'Ask again');
   qa.check(/You asked a moment ago\./.test(plain(qa.lua1(`return ${helpersPanel}.status:GetText()`))), `Ask again right after a request says to wait (${plain(qa.lua1(`return ${helpersPanel}.status:GetText()`))})`);
@@ -5226,7 +5228,7 @@ scenario('helpers', 'GUILD HELPERS (#39): two linked clients exchange helpers at
   const [aliceSent, peerSentBefore] = [sends(qa), sends(peer)];
   tickBoth(qa, peer, (expiry + 100) * 1000, 1000);
   qa.check(rosterKeys(qa) === 'Gromm Stonebreaker=black_whelp:9:1', `after ${expiry} s Gromm is still listed and the silent sender has gone (${rosterKeys(qa)})`);
-  qa.check(/^Alice Peon=murloc_forager:\d+:0$/.test(rosterKeys(peer)), `and Alice on Gromm's side (${rosterKeys(peer)})`);
+  qa.check(/^Alice Peon=murloc_forager:\d+:\d+$/.test(rosterKeys(peer)), `and Alice on Gromm's side (${rosterKeys(peer)})`);
   qa.check(sends(qa) > aliceSent && sends(peer) > peerSentBefore, `both clients re-sent on the keepalive (${sends(qa) - aliceSent} / ${sends(peer) - peerSentBefore} sends)`);
   qa.check(alicePicked === true && qa.lua1(`return ${NET}.Picked() == nil`) === true, 'the pick of the long-named helper went with its record');
   qa.checkIdle('after the keepalive wait');
@@ -6474,7 +6476,7 @@ const revealText = (qa) => qa.lua1(`local r = ${RECRUIT}.reveal; if not r:IsVisi
   return r.head:GetText() .. " | " .. r.name:GetText() .. " | " .. (r.result:GetText() or ""):gsub("\\n", " / ")`);
 const revealButtons = (qa) => qa.lua1(`local r = ${RECRUIT}.reveal; return r.again:IsVisible() and r.done:IsVisible()`) === true;
 
-scenario('recruit', 'recruit draws (#43) through the real UI: the Recruit nav button and the title-bar balance open the screen, the pool and every rate are listed before a Candle is spent and match the core, a draw is committed before its reveal (and survives a /reload mid-reveal), a click skips the reveal, the saved generator decides the creature, the pity line and its certain 3-star, a duplicate raises the skill then pays gold, and the button refuses without the Candles', (ctx) => {
+scenario('recruit', 'recruit draws (#43) through the real UI: the Recruit nav button and the title-bar balance open the screen, the pool and every rate are listed before a Candle is spent and match the core, a draw is committed before its reveal (and survives a /reload mid-reveal), a click skips the reveal, the saved generator decides the creature, the pity line and its certain 3-star, a duplicate raises the skill then pays a material, and the button refuses without the Candles', (ctx) => {
   const qa = ctx.make({ seed: 4343 });
   const w = qa.w;
   qa.chooseStarter('kobold');
@@ -6611,7 +6613,7 @@ scenario('recruit', 'recruit draws (#43) through the real UI: the Recruit nav bu
   qa.check(qa.lua1(`return ${RECRUIT}.draw.ppDisabled`) === true && /You need 5 Candles and have 1\./.test(qa.tipOf(`${RECRUIT}.draw`)), 'the Draw button is off again and says why');
   qa.unhover();
 
-  // --- A duplicate at full skill pays gold (state set-up: that creature's skill at its cap).
+  // --- A duplicate at full skill pays a material (state set-up: that creature's skill at its cap).
   if (dupSeed) {
     giveCandles(qa, 4, 'qa2');
     const gold = qa.lua1(`local p = PuzzlesPeonsDB.profile
@@ -6626,7 +6628,7 @@ scenario('recruit', 'recruit draws (#43) through the real UI: the Recruit nav bu
     qa.advance(1500);
     rv = revealText(qa);
     const gold2 = qa.lua1('return PuzzlesPeonsDB.profile.gold');
-    qa.check(/You own it already\. \/ Max skill: \+\d+ gold$/.test(rv) && gold2 > gold, `at full skill a duplicate pays gold (${rv}; ${gold} -> ${gold2})`);
+    qa.check(/You own it already\. \/ Max skill: \+1 /.test(rv) && gold2 === gold, `at full skill a duplicate pays a material (${rv}; gold ${gold} -> ${gold2})`);
     qa.clickRegion(`${RECRUIT}.reveal.done`, 'Done');
     qa.advance(100);
   }
@@ -6909,12 +6911,12 @@ function upgradesScenario(ctx,uiScale) {
   qa.check(qa.lua1(`return ${entry}.limitBreak`)===10,'second five levels unlocked');
   qa.clickRegion(panel+'.limit','maxed limit break');
   qa.check(qa.containing('All 10 extra levels are unlocked.').length>0,'limit max state is visible');
-  qa.lua1(`${entry}.plus={hp=99,atk=99,rcv=99}; ${panel}:Refresh(); return 1`);
+  qa.lua1(`${entry}.plus={hp=30,atk=30,rcv=30}; ${panel}:Refresh(); return 1`);
   qa.clickRegion(panel+'.rows[1].button','maxed HP');
-  qa.check(qa.containing('This stat already has 99 points.').length>0,'plus max state is visible');
-  qa.lua1(`${entry}.plus={hp=12}; PuzzlesPeonsDB.profile.items.nature_essence=0; ${panel}:Refresh(); return 1`);
+  qa.check(qa.lua1(`return ${panel}.rows[1].button:IsOn()` )===false,'plus max state disables spending');
+  qa.lua1(`${entry}.plus={hp=12}; PuzzlesPeonsDB.profile.items={}; ${panel}:Refresh(); return 1`);
   qa.clickRegion(panel+'.rows[2].button','missing essence');
-  qa.check(qa.containing('You need more Wildheart Seed.').length>0,'missing material named');
+  qa.check(qa.containing('You need one material of any colour.').length>0,'missing material explained');
   qa.lua1(`PuzzlesPeonsDB.profile.items.nature_essence=100; PuzzlesPeonsDB.profile.gold=0; ${panel}:Refresh(); return 1`);
   qa.clickRegion(panel+'.rows[2].button','no gold');
   qa.check(qa.lua1(`return ${entry}.plus.atk`)==null,'blocked purchase leaves points unchanged');
@@ -6939,8 +6941,8 @@ function upgradesScenario(ctx,uiScale) {
   qa.check(qa.lua1('return PuzzlesPeonsDB.run.floor')===2,'upgraded skill clears a floor');
   abandonRun(qa); qa.advance(10000);
   qa.check(qa.exact('+12').length>0,'results card keeps plus points');
-  qa.lua1(`${entry}.plus={hp=99,atk=99,rcv=99}; PP_NS.UI.Show("results"); return 1`); qa.advance(10000);
-  qa.check(qa.exact('+297').length>0,'compact results card fits the maximum plus label');
+  qa.lua1(`${entry}.plus={hp=30,atk=30,rcv=30}; PP_NS.UI.Show("results"); return 1`); qa.advance(10000);
+  qa.check(qa.exact('+90').length>0,'compact results card fits the maximum plus label');
   qa.harvest('upgrades');
 }
 scenario('upgrades','limit break, Train, all plus stats, caps, costs and reload',ctx=>upgradesScenario(ctx,1));
@@ -7077,6 +7079,144 @@ scenario('shop', 'the Candle shop (#45) through the real UI: the Shop tab on Rec
 });
 
 // ---------------------------------------------------------------------------------------------------------------
+// #9/#37: saved-team sockets and badges, through the real controls.
+function chooseAssist(qa,uid) {
+  const p='PP_PROBE.screens.team.tactics.picker';
+  qa.lua1(`local p=${p}; for i,o in ipairs(PP_NS.UI.Data.assistOptions(p.slot)) do if o.uid==${uid} then p.list:ScrollTo(i-1); break end end; return 1`);
+  const cell=qa.lua1(`for i,r in ipairs(${p}.list.cells) do if r.option and r.option.uid==${uid} and r:IsVisible() then return i end end`);
+  qa.check(!!cell,'assist candidate is in the scrolled list');
+  if(cell) qa.clickRegion(`${p}.list.cells[${cell}].button`,'choose assist');
+}
+function tacticsScenario(ctx,uiScale) {
+  const qa=ctx.make({uiScale}); qa.chooseStarter('murloc');
+  const team='PP_PROBE.screens.team',t=team+'.tactics',p=t+'.picker';
+  qa.mustClickText('Team'); qa.clickRegion(team+'.slots[1]','arm leader slot');
+  qa.clickRegion(t+'.sockets[1]','empty assist socket');
+  qa.check(qa.exact('Choose an assist: slot 1').length>0,'assist picker opens');
+  qa.clickRegion(p+'.list.cells[1].button','a member cannot assist');
+  qa.check(qa.containing('An assist must be outside this team.').length>0,'member exclusion explained');
+  qa.clickRegion(p+'.done','Done');
+  qa.check(qa.lua1(`return ${team}.armed`)==null,'assist inspection cancels placement');
+  qa.check(qa.lua1(`return ${team}.slots[1].caption:GetText()`)==='Leader','cancel restores the unarmed caption');
+  qa.clickRegion(t+'.badge','badge picker'); qa.clickRegion(p+'.list.cells[1].button','locked badge');
+  qa.check(qa.containing('Clear Elwynn Forest to unlock.').length>0,'badge unlock explained');
+  qa.clickRegion(p+'.done','Done');
+  const uids=qa.lua1(`local p=PuzzlesPeonsDB.profile; local a=PP_PROBE.give("kobold_miner",15,2); local b=PP_PROBE.give("riverpaw_mystic",15,1)
+    for _,d in ipairs({"elwynn","westfall","deadmines","shadowfang"}) do p.dungeons[d]={unlocked=true,clears=1} end
+    p.tutorial.drag=true; return a..","..b`).split(',').map(Number);
+  const host=qa.lua1('return PuzzlesPeonsDB.profile.teams[1][1]');
+  qa.clickRegion(t+'.sockets[1]','assign first assist'); chooseAssist(qa,uids[0]);
+  qa.check(qa.lua1('return PuzzlesPeonsDB.profile.teamConfig[1].assists[1]')===uids[0],'assist committed to slot');
+  qa.check(qa.containing('Using Mine Gems from Kobold Miner.').length>0,'detail names inherited skill and source');
+  qa.check(qa.lua1(`return ${team}.detail.activeName:GetText()`)==='Active: Mine Gems    Cooldown 5','detail shows skill level plus inherited penalty');
+  qa.check(qa.lua1(`return ${team}.detail.skill:GetText()`).includes('cd 7->5'),'skill-level comparison includes inheritance penalty');
+  qa.hoverRegion(team+'.slots[1]');
+  qa.check(qa.tip().includes('Active: Mine Gems (cooldown 5)'),'team card tooltip uses inherited cooldown');
+  qa.check(qa.tip().includes('Using Mine Gems from Kobold Miner.'),'team card tooltip names the source'); qa.unhover();
+  qa.clickRegion(t+'.sockets[2]','assign second assist'); chooseAssist(qa,uids[1]);
+  qa.check(qa.lua1('return PP_NS.Game.restrictedCheck(PuzzlesPeonsDB,"deadmines").met')===false,'healing equipped skill breaks no-healers');
+  qa.lua1(`PP_NS.UI.Show("team",${uids[0]}); return 1`);
+  qa.check(qa.exact('Assisting').length>0,'assisting creature is marked and cannot join');
+  qa.clickRegion(team+'.detail.addRemove','try adding assist body');
+  qa.check(qa.containing('Remove its assist assignment').length>0,'locked membership explained');
+  qa.lua1(`PP_NS.UI.Show("team",${host}); return 1`);
+  for(const [i,key,mark] of [[1,'steady_hands','M'],[2,'field_medic','R'],[3,'stalwart_guard','H'],[4,'quick_start','S']]) {
+    qa.clickRegion(t+'.badge','choose badge'); qa.clickRegion(`${p}.list.cells[${i}].button`,key);
+    qa.check(qa.lua1('return PuzzlesPeonsDB.profile.teamConfig[1].badge')===key,key+' saved');
+    qa.check(qa.lua1(`return ${team}.tabs:TabOf(1).label:GetText()`)==='1'+mark,key+' marked on tab');
+  }
+  qa.clickRegion(team+'.tabs:TabOf(2)','copy into Team 2');
+  qa.check(qa.lua1('return PuzzlesPeonsDB.profile.activeTeam')===2,'copied team selected');
+  qa.check(qa.lua1('return PuzzlesPeonsDB.profile.teamConfig[2].assists[1]')===uids[0],'copy carries assist');
+  qa.clickRegion(t+'.sockets[1]','remove assist in copy'); qa.clickRegion(p+'.remove','Remove assist');
+  qa.check(qa.lua1('return PuzzlesPeonsDB.profile.teamConfig[1].assists[1]')===uids[0],'original assist preserved');
+  qa.clickRegion(t+'.badge','clear copied badge'); qa.clickRegion(p+'.remove','No badge');
+  qa.check(qa.lua1('return PuzzlesPeonsDB.profile.teamConfig[2].badge')==null,'badge can be removed');
+  qa.clickRegion(team+'.tabs:TabOf(1)','switch back');
+  qa.reload(cov); qa.open(); qa.mustClickText('Team');
+  qa.check(qa.lua1('return PuzzlesPeonsDB.profile.teamConfig[1].badge')==='quick_start','choices survive reload');
+  qa.clickRegion(t+'.sockets[1]','reopen inherited choice'); chooseAssist(qa,uids[0]);
+  qa.lua1('PP_NS.UI.Show("home"); return 1'); qa.startDungeon('elwynn');
+  const S='PP_NS.Screens.battle._state()';
+  qa.check(qa.lua1('return PuzzlesPeonsDB.run.team[1].active')==='mine_gems','run snapshots inherited active');
+  qa.check(qa.lua1('return PuzzlesPeonsDB.run.team[1].cdMax')===5,'run snapshots penalty');
+  // The inherited skill's start charge, the team's Skill Boost awakenings (#5) and the badge's one more turn.
+  const wantCd = qa.lua1(`local t = PuzzlesPeonsDB.run.team; local boost = PP_NS.Awaken.skillBoost(PP_NS.Awaken.teamCounts(t))
+    return math.max(1, PP_NS.Run.startCd(t[1].cdMax) - boost - 1)`);
+  qa.check(qa.lua1('return PuzzlesPeonsDB.run.team[1].cd')===wantCd,`badge starts inherited active one turn closer (want ${wantCd})`);
+  qa.hoverRegion(S+'.cards[1]'); qa.check(qa.tip().includes('Using Mine Gems from Kobold Miner.'),'battle tooltip names assist'); qa.unhover();
+  qa.lua1(`local r=PuzzlesPeonsDB.run; r.team[1].cd=0; r.enemies[1].hp=1000000; r.enemies[1].maxHp=1000000
+    r.enemies[1].cd=50; r.enemies[1].intent=PP_NS.Combat.makeIntent(r,r.enemies[1],PP_NS.RNG.new(937)); PP_NS.Screens.battle._sync(false); return 1`);
+  const n=qa.coverage().pres['active:spawn']||0;
+  qa.clickRegion(S+'.cards[1]','use inherited active'); qa.settle();
+  qa.check((qa.coverage().pres['active:spawn']||0)>n,'inherited spawn effect presented');
+  qa.check(qa.lua1('return PuzzlesPeonsDB.run.team[1].cd')===5,'inherited active resets its full cooldown');
+  qa.lua1('PuzzlesPeonsDB.run.team[1].cd=0; PP_NS.Screens.battle._sync(false); return 1');
+  qa.clickRegion(S+'.cards[1]','skip inherited active'); qa.lua1('PP_NS.Screens.battle._skip(); return 1'); qa.settle();
+  qa.check(viewBoard(qa)===modelBoard(qa),'skipped inherited active ends at committed board');
+  qa.reload(cov); qa.open(); qa.check(viewBoard(qa)===modelBoard(qa),'reload retains inherited skill result');
+  qa.check(qa.lua1('return PuzzlesPeonsDB.run.team[1].assist.uid')===uids[0],'reload retains assist snapshot');
+  qa.lua1(`PP_NS.UI.Show("team",${host}); return 1`);
+  qa.clickRegion(t+'.sockets[1]','assist locked in run');
+  qa.check(qa.containing("You can't change the team during a run.").length>0,'assist run lock explained');
+  qa.clickRegion(t+'.badge','badge in run'); qa.clickRegion(p+'.list.cells[1].button','locked badge in run');
+  qa.check(qa.lua1('return PuzzlesPeonsDB.run.badge')==='quick_start','run badge remains unchanged');
+  qa.clickRegion(p+'.done','Done'); qa.harvest('tactics');
+}
+scenario('tactics','assists, badge unlocks, saved teams, inherited skill and reload',ctx=>tacticsScenario(ctx,1));
+scenario('tacticsSmall','assist sockets and pickers at minimum window scale',ctx=>tacticsScenario(ctx,0.64));
+
+// #52 Core rules: covered line refusal, clearing flood clocks, plus materials and source ownership.
+scenario('integrationCore','integration rule regressions through real battle and Team controls',ctx=>{
+  const qa=ctx.make(); qa.chooseStarter('murloc');
+  const S='PP_NS.Screens.battle._state()',team='PP_PROBE.screens.team';
+  setupTeam(qa,['rime_elemental','earth_elemental'],20);
+  qa.startDungeon('elwynn');
+  qa.lua1(`local r=PuzzlesPeonsDB.run; r.team[1].cd=0
+    PP_NS.Board.flood(r.board,PP_NS.Board.lineCells(r.board,"col",1),2)
+    PP_NS.Screens.battle._sync(false); return 1`);
+  const rng=qa.lua1('return PuzzlesPeonsDB.run.rng');
+  qa.clickRegion(S+'.cards[1]','covered Icebound Wall'); qa.advance(150);
+  qa.check(qa.lua1('local _,why=PP_NS.Skills.canUse(PuzzlesPeonsDB.run,1); return PP_NS.UI.Data.reason(why)')==='That line is covered by water or rubble.','covered line reason is available to the presentation hook');
+  qa.check(qa.lua1('return PuzzlesPeonsDB.run.team[1].cd')===0,'refusal keeps the active ready');
+  qa.check(qa.lua1('return PuzzlesPeonsDB.run.rng')===rng,'refusal leaves RNG untouched');
+  qa.lua1('PuzzlesPeonsDB.run.board.fx[1]=nil; PP_NS.Screens.battle._sync(false); return 1');
+  qa.clickRegion(S+'.cards[1]','partially exposed Icebound Wall'); qa.settle();
+  qa.check(qa.lua1('return PuzzlesPeonsDB.run.team[1].cd')>0,'one dry cell permits the active');
+  qa.check(viewBoard(qa)===modelBoard(qa),'line presentation matches committed board');
+  // Forced one-hit floor and a quiet Nature match: the clearing turn must expire the water.
+  qa.lua1(`local r=PuzzlesPeonsDB.run
+    r.board=PP_NS.Board.fromRows({"INLDIN","LDINLD","NLDINL","DINLDI","NNHNFL"})
+    PP_NS.Board.flood(r.board,{1},1)
+    for i,e in ipairs(r.enemies) do e.hp=i==1 and 1 or 0; if i>1 then e.dead=true end end
+    PP_NS.Screens.battle._sync(false); return 1`);
+  exactDrag(qa,[28,27],'clearing flood');
+  qa.check(qa.lua1('return PuzzlesPeonsDB.run.floor')===2,'forced floor is cleared');
+  qa.check(qa.lua1('return PuzzlesPeonsDB.run.board.fx')==null,'water expires on clearing move');
+  qa.check(viewBoard(qa)===modelBoard(qa),'clearing tick presentation matches core');
+  abandonRun(qa); qa.leaveResults();
+  const uid=qa.lua1('local p=PuzzlesPeonsDB.profile; p.gold=10000; p.items={fire_essence=4}; return p.teams[1][1]');
+  qa.lua1(`PP_NS.UI.Show("team",${uid}); return 1`); qa.clickRegion(team+'.upgrades','upgrade host');
+  qa.clickRegion(team+'.upgradePanel.rows[1].button','spend any-colour material');
+  qa.check(qa.lua1('return PuzzlesPeonsDB.profile.items.fire_essence')===3,'other-colour stock is consumed');
+  qa.check(qa.lua1(`return PuzzlesPeonsDB.profile.collection[${uid}].plus.hp`)===1,'point committed');
+  qa.clickRegion(team+'.upgradePanel.done','Done');
+  // Core flag and shared text are the handoff for the presentation agent's continue line.
+  qa.lua1(`local p=PuzzlesPeonsDB.profile; p.teams[p.activeTeam]={${uid}}; p.collection[${uid}].level=15
+    assert(PP_NS.Game.startRun(PuzzlesPeonsDB,"shadowfang",52)); return 1`);
+  qa.check(qa.lua1('return PP_NS.Game.continueInfo(PuzzlesPeonsDB).underleveled')===true,'underlevelled offer flag uses run snapshot');
+  qa.check(qa.lua1('return PP_NS.UI.Data.continueWarning()')==='Low team level: a continue may not be enough.','continue warning text is available to the view');
+  qa.lua1(`local r=PuzzlesPeonsDB.run
+    PP_NS.Skills.applyEffects(r,{{kind="attributeChange",attr="fire",turns=2}},PP_NS.RNG.new(52),r.team[1])
+    PP_NS.Economy.grant(PuzzlesPeonsDB,"gift","core52",20,1795017600)
+    r.hp=0; r.downed=true; PP_NS.UI.Show("battle"); return 1`);
+  qa.answerContinue('continue');
+  qa.check(qa.lua1('return PuzzlesPeonsDB.run.team[1].attr')==='fire','continue keeps the active colour');
+  qa.reload(cov); qa.open();
+  qa.check(qa.lua1('return PuzzlesPeonsDB.run.team[1].attributeChange.source')==='active','source marker survives reload');
+  qa.harvest('integration core');
+});
+
 const finish = () => {
   console.log('\n== coverage (presented in full / committed)');
   const missing = [];
