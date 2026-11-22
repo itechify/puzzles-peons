@@ -620,6 +620,9 @@ function Combat.makeIntent(run, e, rng)
   elseif a == "poisonOrbs" then
     -- Poison orbs: `n` random orbs become Poison when it lands.
     intent.n = spec.n
+  elseif a == "clouds" then
+    -- Clouds: a `w` x `h` patch of the board is covered for `turns` moves once it lands (where is picked then).
+    intent.w, intent.h, intent.turns = spec.w or 3, spec.h or 2, spec.turns
   elseif a == "hide" then
     -- Hidden orbs: `n` random orbs are covered for `turns` moves once it lands (the colour is known to the core only).
     intent.n, intent.turns = spec.n, spec.turns
@@ -679,6 +682,7 @@ end
 --   statusTick { what = "dim", dimmed = { {cell, turns} }, expired = { cells } }   (only while an orb is dimmed)
 --   statusTick { what = "hide", hidden = { {cell, turns} }, revealed = { cells } }  (only while an orb is covered)
 --   statusTick { what = "tape", taped = { {cell, turns} }, expired = { cells } }   (only while a cell is taped)
+--   statusTick { what = "cloud", clouded = { {cell, turns} }, expired = { cells } }  (only while a cloud is on the board)
 --   statusTick { what = "spin", spun = { {cell, turns} }, expired = { cells } }    (only while a spinner is on the board)
 --   explode { cells, hits = {dmg per bomb}, amount, hp, hpBefore, to = "blight", key, text, from }
 -- A bomb deals its stored damage through the team shield and leader damage reduction, like an attack
@@ -722,6 +726,10 @@ function Combat.tickBoard(run, events)
   if b.tape then
     local left, gone = ns.Board.tickCells(b, "tape")
     if left then events[#events + 1] = { type = "statusTick", what = "tape", taped = left, expired = gone } end
+  end
+  if b.cloud then
+    local left, gone = ns.Board.tickCells(b, "cloud")
+    if left then events[#events + 1] = { type = "statusTick", what = "cloud", clouded = left, expired = gone } end
   end
   if b.spin then
     local left, gone = ns.Board.tickCells(b, "spin")
@@ -839,6 +847,9 @@ function Combat.enemyAct(run, i, rng, events, preemptive)
   elseif a == "poisonOrbs" then
     ev.changed = ns.Board.placePoison(run.board, rng, it.n or 0)
     ev.to = "poison"
+  elseif a == "clouds" then
+    ev.clouded, ev.rect = ns.Board.cloudRect(run.board, rng, it.w, it.h, it.turns)
+    ev.turns = it.turns
   elseif a == "hide" then
     ev.hidden = ns.Board.hideRandom(run.board, rng, it.n or 0, it.turns)
     ev.turns = it.turns

@@ -111,13 +111,14 @@ end
 
 -- One-time contextual hints, the first time each element shows up in a battle. Flags live in
 -- db.profile.tutorial (cosmetic: the UI writes them directly). Order = priority.
--- The orb types the player can see on the board: a covered orb (modifier "hidden") is left out, so a hint never says "there is a
+-- The orb types the player can see on the board: a covered orb (modifier "hidden", or under a cloud) is left out, so a hint never says "there is a
 -- bomb" because of one the player cannot see.
 local function seenTypes(board)
   local out = {}
   for i, t in pairs(board and board.cells or {}) do
     local m = board.mods and board.mods[i]
-    if not (type(m) == "table" and m.hidden) then out[#out + 1] = t end
+    local cloudy = type(board.cloud) == "table" and board.cloud[i] ~= nil
+    if not (type(m) == "table" and m.hidden) and not cloudy then out[#out + 1] = t end
   end
   return out
 end
@@ -182,6 +183,13 @@ local HINTS = {
       if board and type(board.tape) == "table" and next(board.tape) then return true end
       for _, e in ipairs(vm.enemies) do
         if not e.dead and e.intent and e.intent.action == "tape" then return true end
+      end
+    end },
+  { key = "clouds", text = "Clouds hide the orbs under them, but those orbs still move and match. The number shows the moves left.",
+    when = function(vm, board)
+      if board and type(board.cloud) == "table" and next(board.cloud) then return true end
+      for _, e in ipairs(vm.enemies) do
+        if not e.dead and e.intent and e.intent.action == "clouds" then return true end
       end
     end },
   { key = "hide", text = "Covered orbs hide their colour until they are matched or the cover comes off. They move and match like any other orb.",

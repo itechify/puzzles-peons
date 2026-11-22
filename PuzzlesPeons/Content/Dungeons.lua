@@ -136,8 +136,8 @@ ns.Dungeons = {
         text = "Heal orbs fall half as often. Don't waste any." },
       recommended = 12,
       hpMult = 4, atkMult = 1.35, rewardMult = 1.5, contractGain = 2, bossDrop = 0.5,
-      -- The Watchman opens with a flask: three Poison orbs.
-      hazards = { defias_watchman = { "poison_flask" } },
+      -- The Watchman opens with a flask: three Poison orbs; the Dust Devil opens by kicking up a cloud over a 3x2 patch.
+      hazards = { defias_watchman = { "poison_flask" }, dust_devil = { "dust_cloud" } },
       medal = { gold = 300 },
     },
   },

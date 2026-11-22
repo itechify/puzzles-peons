@@ -35,7 +35,7 @@ const REQUIRED = [
   'statusTick:noSkyfall',
   // Locked orbs and Poison orbs (Heroic hazards) and their counters.
   'enemyAction:lock', 'enemyAction:poisonOrbs', 'poisonOrbs', 'active:unlock', 'active:cleanse',
-  // Board hazards 2: 'enemyAction:dim', 'statusTick:dim', 'enemyAction:tape', 'statusTick:tape', 'enemyAction:forceStart', 'enemyAction:spinners', 'statusTick:spin', 'enemyAction:hide', 'statusTick:hide',
+  // Board hazards 2: 'enemyAction:dim', 'statusTick:dim', 'enemyAction:tape', 'statusTick:tape', 'enemyAction:forceStart', 'enemyAction:spinners', 'statusTick:spin', 'enemyAction:hide', 'statusTick:hide', 'enemyAction:clouds', 'statusTick:cloud',
 ];
 
 // Orthogonal paths: each must reach the core exactly as dragged.
@@ -5340,6 +5340,10 @@ const VIEW_HAZ2 = `local S = PP_NS.Screens.battle._state(); local r = PuzzlesPeo
     if S.view.tape[i] ~= tp then bad[#bad + 1] = "tape" .. i end
     local tc = S.view.tapeCells and S.view.tapeCells[i]
     if (tc and tc.tex:IsShown() or false) ~= (tp ~= nil) then bad[#bad + 1] = "tapeoverlay" .. i end
+    local cl = b.cloud and b.cloud[i] or nil
+    if S.view.cloud[i] ~= cl then bad[#bad + 1] = "cloud" .. i end
+    local cc = S.view.cloudCells and S.view.cloudCells[i]
+    if (cc and cc:IsShown() or false) ~= (cl ~= nil) then bad[#bad + 1] = "cloudtile" .. i end
     local sp = b.spin and b.spin[i] or nil
     if S.view.spin[i] ~= sp then bad[#bad + 1] = "spin" .. i end
     local sc = S.view.spinCells and S.view.spinCells[i]
@@ -5351,6 +5355,7 @@ const VIEW_HAZ2 = `local S = PP_NS.Screens.battle._state(); local r = PuzzlesPeo
 const tapeList = (qa) => qa.lua1(`local b = PuzzlesPeonsDB.run.board local out = {} for i = 1, 30 do if b.tape and b.tape[i] then out[#out + 1] = i end end return table.concat(out, ",")`) || '';
 const spinList = (qa) => qa.lua1(`local b = PuzzlesPeonsDB.run.board local out = {} for i = 1, 30 do if b.spin and b.spin[i] then out[#out + 1] = i end end return table.concat(out, ",")`) || '';
 const hidList = (qa) => qa.lua1(`local b = PuzzlesPeonsDB.run.board local out = {} for i = 1, 30 do if PP_NS.Board.isHidden(b, i) then out[#out + 1] = i end end return table.concat(out, ",")`) || '';
+const cloudList = (qa) => qa.lua1(`local b = PuzzlesPeonsDB.run.board local out = {} for i = 1, 30 do if b.cloud and b.cloud[i] then out[#out + 1] = i end end return table.concat(out, ",")`) || '';
 const dimList = (qa) => qa.lua1(`local b = PuzzlesPeonsDB.run.board local out = {} for i = 1, 30 do if PP_NS.Board.isDim(b, i) then out[#out + 1] = i end end return table.concat(out, ",")`) || '';
 
 scenario('hazards2', 'BOARD HAZARDS 2 (#20 to #25) through the real UI: dimmed orbs (an enemy dims four, the dimmed orb breaks a real match for exactly N moves, the numbers tick, falls, /reload, reroll, skipped and minimal presentation)', (ctx) => {
@@ -5498,6 +5503,56 @@ scenario('hazards2', 'BOARD HAZARDS 2 (#20 to #25) through the real UI: dimmed o
   qa.drag([7, 8]);
   qa.settle();
   qa.check(tapeList(qa) === '' && qa.lua1(VIEW_HAZ2) === '' && pres('statusTick:tape') > tk0, 'after two moves it is off, in the core and on screen');
+
+  // ---- #21 Clouds: Dust Cloud (the Heroic Dust Devil's action) covers a 3x2 patch for two moves.
+  topUp();
+  const c0 = pres('enemyAction:clouds');
+  qa.lua1('PP_PROBE.forceIntent(1, "dust_cloud", 1); PP_NS.Screens.battle._sync(false); return 1');
+  qa.advance(50);
+  qa.check(qa.lua1('return PP_NS.Describe.intent(PuzzlesPeonsDB.run.enemies[1].intent)') === 'Dust Cloud: covers a 3x2 patch, 2 turns', 'the cloud intent says what it does');
+  qa.check(qa.lua1('return PP_NS.Screens.battle._state().hintKey') === 'clouds', 'the one-time cloud hint shows with the intent');
+  const cloudHint = qa.lua1('return PP_NS.Screens.battle._state().hint.text:GetText()') || '';
+  qa.check(!/fire|frost|nature|holy|shadow|heal|blight|bomb|poison/i.test(cloudHint), `the cloud hint never names a colour (${cloudHint})`);
+  checkHintClear(qa, 'cloud hint');
+  setRows(QUIET);
+  qa.drag(qa.plan({ weak: true }));
+  qa.settle();
+  qa.check(pres('enemyAction:clouds') > c0, 'the cloud was presented');
+  qa.check(cloudList(qa).split(',').length === 6, `a 3x2 patch is clouded in the core (${cloudList(qa)})`);
+  qa.check(qa.lua1(VIEW_HAZ2) === '', `the cloud tiles on screen are the committed patch (${qa.lua1(VIEW_HAZ2)})`);
+  quietEnemy();
+  // Orbs under the cloud still move and match: a real drag along a clouded row makes the match.
+  topUp();
+  setRows(LINE);
+  qa.lua1('local r = PuzzlesPeonsDB.run; r.board.cloud = nil; PP_NS.Board.setCells(r.board, "cloud", { 25, 26, 27, 19, 20, 21 }, 3); PP_NS.Screens.battle._sync(false); return 1');
+  qa.drag([28, 27]);
+  qa.settle();
+  qa.check(lastCombos() >= 1, `a line under the cloud still matches (${lastCombos()})`);
+  qa.check(qa.lua1(VIEW_HAZ2) === '', 'and the cloud is still where the core has it');
+  // A cloud hides what a hint would say, and the live combo count: both leave clouded orbs out.
+  topUp();
+  qa.lua1('local r = PuzzlesPeonsDB; r.profile.tutorial.blight = nil; r.run.board = PP_NS.Board.fromRows({ "INLDIN", "LDINLD", "NLDINL", "DINLDI", "LDINLB" }); r.run.board.cloud = nil; PP_NS.Board.setCells(r.run.board, "cloud", { 30 }, 2); PP_NS.Screens.battle._state().hintKey = nil; PP_NS.Screens.battle._state().hint:Hide(); PP_NS.Screens.battle._sync(false); return 1');
+  qa.advance(100);
+  qa.check(qa.lua1('return PP_NS.Screens.battle._state().hintKey') !== 'blight', 'a Blight orb under a cloud does not raise the Blight hint');
+  qa.lua1('local r = PuzzlesPeonsDB; r.run.board.cloud = nil; PP_NS.Screens.battle._state().hint:Hide(); PP_NS.Screens.battle._state().hintKey = nil; PP_NS.Screens.battle._sync(false); return 1');
+  qa.advance(100);
+  qa.check(qa.lua1('return PP_NS.Screens.battle._state().hintKey') === 'blight', 'the same Blight orb in the open does');
+  qa.lua1('local r = PuzzlesPeonsDB.run; r.board = PP_NS.Board.fromRows({ "FFFINL", "LDINLD", "NLDINL", "DINLDI", "LDINLD" }); PP_NS.Screens.battle._sync(false); return 1');
+  const openC = qa.lua1('local S = PP_NS.Screens.battle._state(); local ok, l = pcall(PP_NS.Board.findCombos, { cols = 6, rows = 5, cells = S.view:GetCells(), mods = S.view:GetMods() }); return #l');
+  qa.lua1('local r = PuzzlesPeonsDB.run; PP_NS.Board.setCells(r.board, "cloud", { 1, 2 }, 2); PP_NS.Screens.battle._sync(false); return 1');
+  const coverC = qa.lua1('local S = PP_NS.Screens.battle._state(); local ok, l = pcall(PP_NS.Board.findCombos, { cols = 6, rows = 5, cells = S.view:GetCells(), mods = S.view:GetMods() }); return #l');
+  qa.check(openC === 1 && coverC === 0, `the live count does not see through a cloud (open ${openC}, clouded ${coverC})`);
+  // The cloud clears after exactly the moves it was given.
+  topUp();
+  setRows(QUIET);
+  qa.lua1('local r = PuzzlesPeonsDB.run; r.board.cloud = nil; PP_NS.Board.setCells(r.board, "cloud", { 1, 2, 7, 8 }, 2); PP_NS.Screens.battle._sync(false); return 1');
+  const ck0 = pres('statusTick:cloud');
+  qa.drag([29, 30]);
+  qa.settle();
+  qa.check(cloudList(qa) === '1,2,7,8' && qa.lua1(VIEW_HAZ2) === '', 'after one move the cloud is still there');
+  qa.drag([23, 24]);
+  qa.settle();
+  qa.check(cloudList(qa) === '' && qa.lua1(VIEW_HAZ2) === '' && pres('statusTick:cloud') > ck0, 'after two moves it has cleared, in the core and on screen');
 
   // ---- #20 Hidden orbs: Smokescreen (the Heroic Edwin VanCleef's action) covers five orbs for two moves.
   topUp();
@@ -5690,11 +5745,13 @@ scenario('hazards2', 'BOARD HAZARDS 2 (#20 to #25) through the real UI: dimmed o
   qa.settle();
   qa.check(spinList(qa) === '3,4' && qa.lua1(VIEW_HAZ2) === '', 'the saved run kept its spinners and the view shows them');
   qa.lua1('local r = PuzzlesPeonsDB.run; r.board.spin = nil; PP_NS.Screens.battle._sync(false); return 1');
+  qa.lua1('local r = PuzzlesPeonsDB.run; PP_NS.Board.setCells(r.board, "cloud", { 4, 5, 10, 11 }, 3); PP_NS.Screens.battle._sync(false); return 1');
   setMods('hidden', [10, 11], 3);
   qa.reload(cov);
   qa.open();
   qa.settle();
-  qa.check(hidList(qa) === '10,11' && qa.lua1(VIEW_HAZ2) === '', 'the saved run kept its covers and the view still hides them');
+  qa.check(hidList(qa) === '10,11' && cloudList(qa) === '4,5,10,11' && qa.lua1(VIEW_HAZ2) === '', 'the saved run kept its covers and clouds and the view still hides them');
+  qa.lua1('local r = PuzzlesPeonsDB.run; r.board.cloud = nil; PP_NS.Screens.battle._sync(false); return 1');
   qa.lua1('local r = PuzzlesPeonsDB.run; for _, i in ipairs({ 10, 11 }) do PP_NS.Board.setMod(r.board, i, "hidden", nil) end PP_NS.Screens.battle._sync(false); return 1');
 
   // ---- A reroll (a test-only active, added after the reload) drops the dimming on screen too.
@@ -5731,7 +5788,7 @@ scenario('hazards2', 'BOARD HAZARDS 2 (#20 to #25) through the real UI: dimmed o
     ns.Screens.battle._sync(false) return 1`);
   qa.advance(300);
   qa.harvest('hazards2 intents');
-  qa.lua1(`PP_PROBE.forceIntent(1, "smokescreen", 2); PP_PROBE.forceIntent(2, "charge_mark", 2); PP_PROBE.forceIntent(3, "numbing_chill", 2)
+  qa.lua1(`PP_PROBE.forceIntent(1, "smokescreen", 2); PP_PROBE.forceIntent(2, "charge_mark", 2); PP_PROBE.forceIntent(3, "dust_cloud", 2)
     PP_NS.Screens.battle._sync(false) return 1`);
   qa.advance(300);
   qa.checkIdle('after the second hazards');

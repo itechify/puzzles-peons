@@ -29,6 +29,7 @@ end
 -- Reads board.fx / board.meta (a board table or a deserialized string) into the view's maps.
 function View:_readMaps(board)
   self.flood, self.meta, self.lock, self.dim, self.tape, self.spin, self.hid = {}, {}, {}, {}, {}, {}, {}
+  self.cloud = {}
   for i, e in pairs(type(board.fx) == "table" and board.fx or {}) do
     if type(e) == "table" and e.kind == "flooded" then self.flood[i] = e.turns end
   end
@@ -37,6 +38,9 @@ function View:_readMaps(board)
   end
   for i, turns in pairs(type(board.tape) == "table" and board.tape or {}) do
     if type(turns) == "number" then self.tape[i] = turns end
+  end
+  for i, turns in pairs(type(board.cloud) == "table" and board.cloud or {}) do
+    if type(turns) == "number" then self.cloud[i] = turns end
   end
   for i, turns in pairs(type(board.spin) == "table" and board.spin or {}) do
     if type(turns) == "number" then self.spin[i] = turns end
@@ -58,6 +62,7 @@ function View:_sameMaps(board)
     if self.meta[i] ~= (type(m) == "table" and m.fuse or nil) then return false end
     if self.tape[i] ~= (board.tape and board.tape[i] or nil) then return false end
     if self.spin[i] ~= (board.spin and board.spin[i] or nil) then return false end
+    if self.cloud[i] ~= (board.cloud and board.cloud[i] or nil) then return false end
     local o = board.mods and board.mods[i]
     if (self.lock[i] or false) ~= ((type(o) == "table" and o.lock and board.cells[i] ~= nil) and true or false) then return false end
     if self.dim[i] ~= ((type(o) == "table" and board.cells[i] ~= nil) and o.unmatchable or nil) then return false end
@@ -74,8 +79,12 @@ function View:GetMods()
     mods = mods or {}
     mods[i] = { unmatchable = turns }
   end
-  -- A covered orb's colour is not the player's to know: the live count leaves it out (so it can only undercount).
+  -- A covered orb's colour (hidden, or under a cloud) is not the player's to know: the live count leaves it out (so it can only undercount).
   for i in pairs(self.hid) do
+    mods = mods or {}
+    mods[i] = mods[i] or { unmatchable = 1 }
+  end
+  for i in pairs(self.cloud) do
     mods = mods or {}
     mods[i] = mods[i] or { unmatchable = 1 }
   end
@@ -806,5 +815,121 @@ function View:TickHide(left, revealed)
       end
     end
   end
+  self:_wake()
+end
+
+------------------------------------------------------------------------ clouds
+
+function View:_buildCloud(level)
+  local f = CreateFrame("Frame", nil, self.frame)
+  f:SetAllPoints(self.frame)
+  f:SetFrameLevel(level)
+  self.cloudLayer = f
+  self.cloudCells = {}
+  self.cloudAnim = {}
+  self.cloudCount = f:CreateFontString(nil, "OVERLAY")
+  self.cloudCount:SetFont(FONT, 16, "THICKOUTLINE")
+  self.cloudCount:SetTextColor(0.25, 0.28, 0.4)
+  self.cloudCount:Hide()
+end
+
+function View:_cloudCell(i)
+  local cc = self.cloudCells[i]
+  if cc then return cc end
+  local cs = self.cs
+  local c = (i - 1) % self.cols + 1
+  local r = math.floor((i - 1) / self.cols) + 1
+  cc = self.cloudLayer:CreateTexture(nil, "ARTWORK")
+  cc:SetTexture(ns.OrbArt.Media("cloud"))
+  -- The tile wraps at its edges, so mirroring it by cell breaks up the repeat without making seams.
+  local x0, x1 = (c % 2 == 0) and 1 or 0, (c % 2 == 0) and 0 or 1
+  local y0, y1 = (r % 2 == 0) and 1 or 0, (r % 2 == 0) and 0 or 1
+  cc:SetTexCoord(x0, x1, y0, y1)
+  cc:SetPoint("TOPLEFT", self.cloudLayer, "TOPLEFT", (c - 1) * cs, -(r - 1) * cs)
+  cc:SetSize(cs, cs)
+  cc:Hide()
+  self.cloudCells[i] = cc
+  return cc
+end
+
+-- The one number on a cloud: its moves left, in the corner of the first (lowest) covered cell.
+function View:_paintCloudCount()
+  local first
+  for i in pairs(self.cloud) do if not first or i < first then first = i end end
+  if not first then
+    self.cloudCount:Hide()
+    return
+  end
+  local cs = self.cs
+  local c = (first - 1) % self.cols + 1
+  local r = math.floor((first - 1) / self.cols) + 1
+  self.cloudCount:ClearAllPoints()
+  self.cloudCount:SetPoint("TOPLEFT", self.cloudLayer, "TOPLEFT", (c - 1) * cs + 5, -(r - 1) * cs - 4)
+  self.cloudCount:SetText(string.format("%d", self.cloud[first]))
+  self.cloudCount:Show()
+end
+
+-- Draws every cell's cloud from the model (cells with a running animation keep it).
+function View:_paintCloud()
+  if not self.cloudCells then return end
+  for i = 1, self.cols * self.rows do
+    local anim = self.cloudAnim[i]
+    if not (anim and not anim.dead) then
+      if self.cloud[i] then
+        local cc = self:_cloudCell(i)
+        cc:SetAlpha(1)
+        cc:Show()
+      elseif self.cloudCells[i] then
+        self.cloudCells[i]:Hide()
+      end
+    end
+  end
+  self:_paintCloudCount()
+end
+
+-- An enemy covers `cells` with cloud for `turns` moves: the tiles drift in.
+function View:PlayCloud(cells, turns)
+  local k = animK()
+  for n, i in ipairs(cells or {}) do
+    local was = self.cloud[i]
+    self.cloud[i] = max(was or 0, turns or 1)
+    local cc = self:_cloudCell(i)
+    if not was and k > 0.2 then
+      cc:SetAlpha(0)
+      cc:Show()
+      self.cloudAnim[i] = self:_tween(0.35 * k, function(p) cc:SetAlpha(min(1, p * 1.3)) end, function()
+        self.cloudAnim[i] = nil
+        self:_paintCloud()
+      end, (n - 1) * 0.03 * k, true)
+    else
+      cc:SetAlpha(1)
+      cc:Show()
+    end
+  end
+  self:_paintCloudCount()
+  self:_wake()
+end
+
+-- One move passed: `left` = { {cell, turns} } still clouded, `gone` = cells that cleared.
+function View:TickCloud(left, gone)
+  local k = animK()
+  for _, d in ipairs(left or {}) do
+    if d.cell then self.cloud[d.cell] = d.turns end
+  end
+  for _, i in ipairs(gone or {}) do
+    self.cloud[i] = nil
+    local cc = self.cloudCells[i]
+    if cc then
+      if k > 0.2 then
+        self.cloudAnim[i] = self:_tween(0.35 * k, function(p) cc:SetAlpha(1 - p) end, function()
+          self.cloudAnim[i] = nil
+          self:_paintCloud()
+        end, 0, true)
+      else
+        cc:Hide()
+      end
+    end
+  end
+  self:_paintCloudCount()
   self:_wake()
 end

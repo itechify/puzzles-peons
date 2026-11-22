@@ -107,6 +107,7 @@ actions, plus optional HP-threshold overrides that fire once and an optional pre
 | `bombs` | Volatile Bombs: N random orbs become bombs with a fuse; each one left when its fuse runs out explodes (see "Board mechanics") |
 | `lock` | Locked orbs: N random orbs, or every orb of one colour, are locked until matched or unlocked (see "Board hazards") |
 | `poisonOrbs` | Poison orbs: N random orbs become Poison (see "Board hazards") |
+| `clouds` | Clouds: a w x h patch of the board is drawn as a cloud for T moves (see "Board hazards 2") |
 | `hide` | Hidden orbs: N random orbs show a cover for T moves (see "Board hazards 2") |
 | `dim` | Dimmed orbs: N random orbs cannot be matched for T moves (see "Board hazards 2") |
 | `tape` | Tape: N random columns or rows are walls for T moves (see "Board hazards 2") |
@@ -493,6 +494,13 @@ breaks a line exactly like an orb under water (`FFF` with a dimmed middle is no 
 and falls, keeps its other modifiers (a lock, say) and its colour, and its count rides with it. The number drops after every move and the dimming ends at 0
 (a cast with `turns = n` blocks exactly the next n moves, like a flood); a reroll drops it. Enemy action `dim{n, turns}`: N random orbs, any type.
 Heroic: the Tormented Spirit (Shadowfang) opens with Numbing Chill, four orbs for two moves. The orb is drawn darkened with its count at the foot.
+
+**Clouds (#21, a cell effect, `board.cloud[cell] = moves left`).** An enemy covers a w x h patch of the board (placed at random, cut down to the board if it does not fit) with cloud for N
+moves. Like the cover on a hidden orb it is presentation only: the orbs under a cloud still move, swap, fall and match, and the rules are exactly the same with or without it. The cloud
+belongs to the cells, not the orbs, so an orb dragged out of the patch is readable again and one dragged in is covered. A cloud tile is drawn over the orbs (and the water) and under tape,
+spinners, the start ring and the held orb: the orb in your hand is always drawn, as in the genre. Clouds hide the colours from the hints that would name them (Blight, bomb, Poison) and
+from the live combo count; the cloud hint names no colour. One number, in the patch's first cell, counts the moves left. Enemy action `clouds{w, h, turns}`. Heroic: the Dust Devil (Westfall)
+opens by kicking up a 3x2 cloud for two moves.
 
 **Hidden orbs (#20, the orb modifier `hidden`, value = moves left).** An enemy covers a few random orbs. The cover is presentation only: the core, the sim and every rule know
 the colour, a covered orb moves, swaps, falls and matches like any other, and a match (or a reroll) takes the cover with the orb. The board view draws the cover (`hidden.tga`, a

@@ -13,6 +13,7 @@ Textures:
   lock.tga         128x128 transparent padlock overlay for Locked orbs (the UI draws it over the orb)
   spinner.tga      64x64   Spinner overlay (spinning cells): a ring of three curved arrows round the cell edge, drawn over the orbs
   hidden.tga       128x128 cover for Hidden orbs: a plain dark gem with a pale question mark, drawn instead of the orb's own art
+  cloud.tga        64x64   Cloud tile (clouds): an opaque soft grey-white tile that joins its neighbours into one cloud, drawn over the orbs
   tape.tga         64x64   Tape overlay (taped cells): two crossed strips of duct tape over a faint tint, drawn over the orbs
   bomb.tga         128x128 iron bomb orb (Volatile Bombs): fuse cap and spark, a dark centre plate where
                    the UI draws the fuse count
@@ -677,6 +678,27 @@ def make_hidden():
     return down(out, 128)
 
 
+def make_cloud():
+    """One cloud tile: a soft grey-white fill with lighter and darker puffs that wrap round the edges, so neighbouring tiles join
+    into one cloud. Opaque enough that the orb under it cannot be read. Drawn over the orbs, under the held orb."""
+    N = 64 * SS
+    rnd = random.Random(31)
+    img = Image.new("RGBA", (N, N), (196, 202, 214, 244))
+    for layer, (col, count, rmin, rmax) in enumerate((((168, 176, 194, 120), 26, 0.10, 0.20),
+                                                      ((236, 240, 248, 150), 30, 0.10, 0.22),
+                                                      ((252, 253, 255, 130), 18, 0.06, 0.14))):
+        puffs = Image.new("RGBA", (N, N), (0, 0, 0, 0))
+        d = ImageDraw.Draw(puffs)
+        for _ in range(count):
+            x, y = rnd.random() * N, rnd.random() * N
+            r = N * (rmin + (rmax - rmin) * rnd.random())
+            for ox in (-N, 0, N):
+                for oy in (-N, 0, N):
+                    d.ellipse([x + ox - r, y + oy - r, x + ox + r, y + oy + r], fill=col)
+        img.alpha_composite(puffs.filter(ImageFilter.GaussianBlur(N * 0.035)))
+    return down(img, 64)
+
+
 def make_orb(name):
     N = 128 * SS
     pal = ORBS[name]
@@ -882,7 +904,7 @@ def make_stage():
 def main():
     jobs = [(name, (lambda n=name: make_orb(n))) for name in ORBS]
     jobs += [
-        ("bomb", make_bomb), ("lock", make_lock), ("water", make_water), ("hidden", make_hidden), ("tape", make_tape), ("spinner", make_spinner),
+        ("bomb", make_bomb), ("lock", make_lock), ("water", make_water), ("hidden", make_hidden), ("cloud", make_cloud), ("tape", make_tape), ("spinner", make_spinner),
         ("glow", make_glow), ("ring", make_ring), ("flash", make_flash), ("spark", make_spark),
         ("dropshadow", make_shadow), ("cell", make_cell), ("portrait_ring", make_portrait_ring),
         ("badge", make_badge), ("pointer", make_pointer), ("chevron", make_chevron), ("bar", make_bar),

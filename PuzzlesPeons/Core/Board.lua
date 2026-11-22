@@ -375,6 +375,27 @@ function Board.hasLegalSwap(b)
   return false
 end
 
+-- Clouds (a cell effect, b.cloud[cell] = moves left): an enemy covers a w x h rectangle of the board. Presentation only: the
+-- rules do not change, so covered orbs still move, swap, fall and match. The board view draws a cloud over the cell and the player
+-- cannot read the orbs under it (the core still can). The rectangle is placed with two draws (column, then row of its top-left
+-- cell); one that does not fit the board is cut down to the board. Returns the cells (sorted) and the rectangle { c, r, w, h }.
+function Board.cloudRect(b, rng, w, h, turns)
+  w = math.max(1, math.min(b.cols, math.floor(tonumber(w) or 1)))
+  h = math.max(1, math.min(b.rows, math.floor(tonumber(h) or 1)))
+  local c0 = rng:int(1, b.cols - w + 1)
+  local r0 = rng:int(1, b.rows - h + 1)
+  local cells = {}
+  for r = r0, r0 + h - 1 do
+    for c = c0, c0 + w - 1 do cells[#cells + 1] = Board.idx(b, c, r) end
+  end
+  return Board.setCells(b, "cloud", cells, turns), { c = c0, r = r0, w = w, h = h }
+end
+
+-- Is the cell under a cloud?
+function Board.isCloudy(b, i)
+  return b.cloud ~= nil and b.cloud[i] ~= nil
+end
+
 -- Tape: `n` random lines (columns when axis is "col", rows when "row") are taped for `turns` moves. At most 2 lines at once,
 -- fewer if a legal swap would be lost (with locks on the board). Draws one shuffle of the line numbers, whatever happens
 -- after. Returns the taped cells (sorted) and the lines taped (sorted).

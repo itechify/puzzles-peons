@@ -40,6 +40,9 @@ local ADDON, ns = ...
 --   view:PlayChanged(cells, toType, onDone, fuses)   -- fuses: cell -> fuse when toType is "bomb"
 -- Forced start (UI/BoardHazards.lua): view:SetStartCell(cell|nil [, animate]) marks the one cell the move may start on with a pulsing gold
 -- ring; a press on any other orb shakes it, shows "Start from the glow" and calls view.onStartRefused(cell).
+-- Clouds (UI/BoardHazards.lua): self.cloud[i] = turns. A tile per cell on its own layer (over the orbs and the water, under tape, spinners, the start
+-- ring and the held orb): the orbs under it are drawn as cloud, but still move and match. The held orb is drawn normally above it (as in the
+-- genre, you can see what you hold). :PlayCloud(cells, turns) / :TickCloud(left, gone)
 -- Hidden orbs (UI/BoardHazards.lua): self.hid[i] = turns left. The orb sprite draws the cover (orb:SetHidden) so its colour, glow, ghost and the
 -- strong/weak arrows never show it, and the live combo count leaves covered orbs out. The model (the core, and view.cells) still knows the type.
 --   :PlayHide(cells, turns) / :TickHide(left, revealed)
@@ -164,6 +167,7 @@ function BoardView.new(parent, opts)
   self.lock = {}    -- cell -> true (Locked orbs)
   self.dim = {}     -- cell -> turns left (Dimmed orbs: the "unmatchable" modifier; moves with its orb)
   self.hid = {}     -- cell -> turns left (Hidden orbs: the "hidden" modifier; moves with its orb; the sprite shows the cover)
+  self.cloud = {}   -- cell -> turns left (Clouds: a cell effect; the orbs under it are drawn as a cloud)
   self.tape = {}    -- cell -> turns left (Tape: a cell effect; the cell is a wall)
   self.spin = {}    -- cell -> turns left (Spinners: a cell effect; its orb advances a type per swap of the move)
   self.startCell = nil   -- the one cell the move may start on (a forced start, #25); the owner sets it from the run
@@ -229,6 +233,7 @@ function BoardView.new(parent, opts)
 
   -- Flooded cells: water over the orbs, under the effects and the held orb (UI/BoardHazards.lua).
   self:_buildWater(base + 8)
+  self:_buildCloud(base + 8)
   self:_buildTape(base + 9)
   self:_buildSpin(base + 9)
   self:_buildStartMark(base + 10)
@@ -427,6 +432,7 @@ function View:_layout()
     end
   end
   self:_paintWater()
+  self:_paintCloud()
   self:_paintTape()
   self:_paintSpin()
   -- Stray sprites (popped orbs, skyfall in flight) go back to the pool.

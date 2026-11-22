@@ -242,6 +242,29 @@ try {
   await adv(300);
   // </hide>
 
+  // <cloud>
+  // #21 Clouds: the intent and hint, a cloud over a patch, and a held orb carried over it.
+  await lua(`${FIXTURE}
+    local e = run.enemies[1]; e.pattern = { "dust_cloud" }; e.step = 1; e.cd = 2
+    e.intent = ns.Combat.makeIntent(run, e, ns.RNG.new(1))
+    ${SYNC}`);
+  await adv(500);
+  console.log('cloud hint: ' + await lua('local S = PP_NS.Screens.battle._state(); return tostring(S.hintKey)'));
+  await shot('c1-dust-cloud-intent-and-hint', 0);
+  await lua(`${FIXTURE}
+    ${HINTS_OFF}
+    ns.Board.setCells(run.board, "cloud", { 9, 10, 11, 15, 16, 17 }, 2)
+    ${SYNC}`);
+  await adv(300);
+  await shot('c2-clouded-patch', 0);
+  await evaluate(`window.QA_UP = T.dragTo([20, 14, 15, 16], 3); true`);
+  await adv(100);
+  await shot('c3-orb-carried-over-cloud', 0);
+  await release([15]);
+  await advUntil(idle, 8000);
+  await adv(400);
+  // </cloud>
+
   const errs = await evaluate('T.errors()');
   console.log(JSON.stringify({ out: OUT, errs }));
 } finally {
