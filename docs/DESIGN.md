@@ -68,6 +68,45 @@ six real orbs at equal weight and never Blight.
   count: the Peon squad's Gnome Tinker is a Peon and a Gnome, and Mekgineer Thermaplugg a Gnome and a Machine. The one-family medal
   reads the first family only.
 
+
+### Assists and team badges (#9, #37)
+
+- Each occupied slot of each saved team can carry one **assist**, another owned creature outside
+  that team. It replaces the host's active with the donor's active at the donor's skill level, with
+  **+2 turns added to its cooldown**. The host keeps its level, stats, attributes, families, leader
+  skill and awakenings. No donor stats, plus points or awakenings transfer. Skills still use the
+  host's attack/team recovery as their effects specify. Changing or removing an assist costs nothing.
+- An assist cannot also occupy a member slot or assist a second slot on the same team. Remove its
+  assignment before adding it to that team. Other saved teams may use the same creature independently.
+  Assists stay with their **slots** when members swap, are released when a slot is emptied, and copy
+  or clear with a saved team. An evolved donor supplies its new active the next time a run starts.
+  A running team's active, donor identity and cooldown are fixed snapshots.
+- Assists are **not extra team members**: they add no attributes, families, bodies or full team XP.
+  They can receive ordinary bench/camp XP. Restricted medals inspect the actual hosts, including the
+  equipped active: a healing assist breaks **No healers**, while a Fire assist on a non-Fire host
+  does not break **No Fire**. Borrowed guild helpers use no assist. The saved assist for the team's
+  own slot 5 stays assigned for a later run with that helper.
+- Team shows five assist sockets under the member cards. The picker shows the inherited cooldown,
+  and the detail panel names the equipped skill and donor. An assisting creature has an **A** marker
+  in the collection. The collection scrolls two rows at a time to leave space for these sockets.
+- Each saved team can choose **one badge**, for free, or none. There is **no team cost cap**.
+
+  | Badge | Tab mark | Bonus | Unlock: first normal clear |
+  |---|---|---|---|
+  | Surveyor's Badge | M | +1 s move time | Elwynn Forest |
+  | Mender's Badge | R | Team RCV +5% | Westfall |
+  | Defender's Badge | H | Team HP +10% | The Deadmines |
+  | Vanguard's Badge | S | +1 Skill Boost | Shadowfang Keep |
+
+  HP and RCV bonuses apply once to the team's rounded total after leaders, rounded to the nearest
+  integer. They persist through leader swaps, continues and reloads. Move time adds to the setting,
+  leaders and active bonuses before the usual minimum of 2 s. Skill Boost shortens starting cooldowns
+  by one, with **at least 1 turn left**, matching the awakening rule; it also applies to inherited
+  skills and borrowed helpers. It never recharges skills again on a new floor, continue or reload.
+  Badge choice appears in the Team header and as a letter after each saved-team number. Assists and
+  badges are locked during a run. Old teams default to no assists and no badge.
+
+
 ## Damage and healing (per turn)
 
 For each creature and each combo of its **main** attribute: `base = ATK x (1 + 0.25 x (orbs - 3))`. Its **sub** attribute, if any,

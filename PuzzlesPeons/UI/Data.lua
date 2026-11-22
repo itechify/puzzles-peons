@@ -82,6 +82,7 @@ local REASONS = {
   choiceRequired = "Choose an evolved form first.",
   notMaxLevel = "Its level is too low to evolve.",
   missingItem = "You need the boss trophy first.",
+  assistBusy = "Remove its assist assignment before adding it to this team.",
   badSlot = "That is not a team slot.",
   badTeam = "That is not a team.",
   leaderRequired = "A team needs a leader. Put another creature in the leader slot first.",
@@ -432,12 +433,15 @@ function D.creatureTooltip(info)
     body[#body + 1] = { "Awakenings", "gold" }
     for _, line in ipairs(awakenings) do body[#body + 1] = line end
   end
-  local active = D.active(def.active, info.skill)
+  local equipped = info.uid and D.teamActive and D.teamActive(info)
+  local active = equipped and equipped.active or D.active(def.active, info.skill)
   if active then
     body[#body + 1] = " "
     body[#body + 1] = { "Active: " .. active.name .. " (cooldown " .. fmtInt(active.cd or 0) .. ")", "gold" }
     body[#body + 1] = active.text
+    if equipped then body[#body + 1] = equipped.line end
     local skill = D.skill(info)
+    if equipped then skill = equipped.skill end
     if skill then
       body[#body + 1] = { skill.text .. (skill.maxed and " (max)" or (" (max Lv " .. fmtInt(skill.cap) .. ")")), "skill" }
     end

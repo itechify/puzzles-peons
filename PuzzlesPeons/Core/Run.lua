@@ -86,8 +86,14 @@ end
 -- record), the team's own slot 5 stays home and the borrowed creature is the helper instead; a team with
 -- no member in slots 1 to 4 gets no helper (an empty list, so the run is refused as usual).
 function Run.teamMembers(profile, teamIdx, borrowed)
+  -- Skill Boost awakenings (#5) charge every member first; then the team's assists and badge (#9, #37):
+  -- an assisted member restarts from its inherited skill with the same awakening charge, so nobody is boosted twice.
+  local function finish(members)
+    Run.applySkillBoost(members)
+    return ns.TeamConfig.applyMembers(profile, teamIdx, members)
+  end
   if not borrowed then
-    return Run.members(profile, ns.Profile.teamUids(profile, teamIdx), ns.Profile.helperUid(profile, teamIdx))
+    return finish(Run.members(profile, ns.Profile.teamUids(profile, teamIdx), ns.Profile.helperUid(profile, teamIdx)))
   end
   local team = profile.teams[teamIdx or profile.activeTeam] or {}
   local uids = {}
@@ -98,11 +104,11 @@ function Run.teamMembers(profile, teamIdx, borrowed)
   end
   local out = Run.members(profile, uids, nil)
   if #out > 0 then out[#out + 1] = Run.borrowedMember(borrowed) end
-  return out
+  return finish(out)
 end
 
 -- Team totals under the leader and helper static multipliers: maxHp, rcv (both integers).
-function Run.teamTotals(members)
+function Run.teamTotals(members, badge)
   local defs = ns.Skills.teamLeaderDefs(members)
   local hp, rcv = 0, 0
   for _, m in ipairs(members) do
@@ -116,7 +122,7 @@ function Run.teamTotals(members)
     hp = hp + floor(m.hp * hm)
     rcv = rcv + m.rcv * rm
   end
-  return hp, floor(rcv + 0.5)
+  return ns.TeamConfig.totals(hp, floor(rcv + 0.5), badge)
 end
 
 -- One enemy instance. scale multiplies HP and ATK (atkScale, when given, replaces it for ATK).
@@ -290,14 +296,14 @@ function Run.new(profile, dungeonKey, seed, opts)
   opts = opts or {}
   local dungeon = ns.Dungeons[dungeonKey]
   local team = Run.teamMembers(profile, nil, opts.borrowed)
-  Run.applySkillBoost(team)
-  local maxHp, rcv = Run.teamTotals(team)
+  local badge = ns.TeamConfig.badge(profile)
+  local maxHp, rcv = Run.teamTotals(team, badge)
   local run = {
     id = opts.id, dungeon = dungeonKey, floor = 1, floors = #dungeon.floors, turn = 0,
     rng = ns.RNG.new(seed).state, seed = seed,
     tutorial = opts.tutorial and { step = 1 } or nil,
     hp = maxHp, maxHp = maxHp, rcv = rcv,
-    team = team, target = nil, enemies = {},
+    team = team, target = nil, enemies = {}, badge = badge,
     status = { buffs = {} },
     earned = { xp = 0, gold = 0, drops = {}, items = {}, floors = 0 },
     pity = ns.Profile.pityCopy(profile), misses = {},
@@ -500,6 +506,7 @@ function Run.validate(run)
   if type(run.pity) ~= "table" then run.pity = {} end
   if type(run.misses) ~= "table" then run.misses = {} end
   run.supplies = Run.repairSupplies(run.supplies)
+  ns.TeamConfig.repairRun(run)
   return true
 end
 

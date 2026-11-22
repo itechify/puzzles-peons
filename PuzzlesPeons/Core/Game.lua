@@ -908,7 +908,7 @@ function Game.continueRun(db, now)
   for _, key in ipairs(CONTINUE_CLEARS) do
     if st[key] then st[key] = nil; cleared[#cleared + 1] = key end
   end
-  run.maxHp, run.rcv = ns.Run.teamTotals(run.team)
+  run.maxHp, run.rcv = ns.Run.teamTotals(run.team, run.badge)
   run.hp = run.maxHp
   run.downed = nil
   run.continues = info.used + 1
@@ -1013,10 +1013,12 @@ function Game.setTeamSlot(db, teamIdx, slot, uid)
   if uid == nil then
     if slot == 1 then return false, "leaderRequired" end
     team[slot] = nil
+    ns.TeamConfig.setAssist(p, teamIdx, slot, nil)
     p.teams[teamIdx] = team
     return true
   end
   if not p.collection[uid] then return false, "unknown" end
+  if ns.TeamConfig.assistSlot(p, teamIdx, uid) then return false, "assistBusy" end
   local current = team[slot]
   for s = 1, ns.Profile.TEAM_SIZE do
     if team[s] == uid and s ~= slot then
@@ -1076,6 +1078,7 @@ function Game.copyTeam(db, from, to)
   local src, copy = p.teams[from], {}
   for slot = 1, ns.Profile.TEAM_SIZE do copy[slot] = src[slot] end
   p.teams[to] = copy
+  ns.TeamConfig.copy(p, from, to)
   return true
 end
 
@@ -1099,6 +1102,7 @@ function Game.clearTeam(db, teamIdx)
     p.activeTeam = nxt
   end
   p.teams[teamIdx] = {}
+  ns.TeamConfig.clear(p, teamIdx)
   return true
 end
 
@@ -1136,15 +1140,16 @@ function Game.teamPreview(db, teamIdx, opts)
   teamIdx = teamIdx or p.activeTeam
   local borrowed = previewBorrowed(opts)
   local members = ns.Run.teamMembers(p, teamIdx, borrowed)
-  local hp, rcv = ns.Run.teamTotals(members)
+  local badge = ns.TeamConfig.badge(p, teamIdx)
+  local hp, rcv = ns.Run.teamTotals(members, badge)
   local leaderKey = members[1] and members[1].leader
   local helper = ns.Skills.helperOf(members)
   local helperKey = helper and helper.leader
-  local fake = { team = members, status = {} }
+  local fake = { team = members, status = {}, badge = badge }
   local function name(k) return k and ns.Leaders[k] and ns.Leaders[k].name or nil end
   local function text(k) return k and ns.Describe and ns.Describe.leader(k) or nil end
   return {
-    hp = hp, rcv = rcv, members = members,
+    hp = hp, rcv = rcv, members = members, badge = badge,
     moveTime = ns.Combat.moveTime(fake, db.settings and db.settings.moveTime),
     leader = leaderKey, leaderName = name(leaderKey), leaderText = text(leaderKey),
     helper = helperKey, helperName = name(helperKey), helperText = text(helperKey),

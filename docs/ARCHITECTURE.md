@@ -782,3 +782,39 @@ no shop UI dependency. `UI/Data/Upgrades.lua` owns the view model; `TeamUpgrades
 calls Game. Team adds one button under a slightly shorter portrait, leaving skill/action layout
 intact for awakenings. Team, Book, battle and Results cards show the summed plus badge. Battle
 damage previews temporarily hide it and a refresh restores it. No WoW API was added.
+
+
+### Assists and badges (#9, #37)
+
+`Core/TeamConfig.lua` owns optional `profile.teamConfig[team] = {assists = {[slot] = uid}, badge = key}`.
+Absent config is the old team. Assignment validates ownership, a filled host slot, distinct donors,
+and exclusion from that team's member slots. Game.setTeamSlot refuses an assigned donor, releases
+an emptied slot's assist, and keeps assignments on their original slots through swaps. copyTeam
+deep-copies config; clearTeam removes it. `TeamConfig.repair` runs after teams and progress repair:
+it drops malformed fields and stale uids, resolves duplicate donors in ascending slot order, and
+keeps future badge/creature keys inactive plus unknown config fields. No version bump or migration.
+
+`Core/TeamConfigGame.lua` exports `Game.setAssist(db, team, slot, uid|nil)` and
+`Game.setTeamBadge(db, team, key|nil)`. They reject a run, validate before committing, and return
+`assistSet` / `badgeSet` events. `Content/TeamBadges.lua` defines the four choices and normal-clear
+unlock gates. No RNG, currency, item or new asset is involved.
+
+Run.teamMembers calls TeamConfig.applyMembers after building the real bodies. It replaces active,
+effective skill level, cdMax and starting cd; optional `member.assist = {uid,key,skill}` identifies
+the source. Host stats, leader and awakening data stay untouched. Restricted rules see this actual
+member list, so noHealers reads the equipped active without adding the donor as another member.
+Borrowed helpers bypass assists. Team Config uses the full optional Awaken.skillBoost/teamCounts
+result when present, so a native cooldown already clamped at 1 cannot lose inherited starting charge.
+The badge adds its own starting charge afterward, also with a minimum of 1.
+
+Run.new snapshots optional `run.badge`. Run.teamTotals(members, badge) applies HP/RCV after leader
+totals; Combat's leader recalculation and Game.continueRun pass the same badge. Combat.moveTime
+reads its move-time bonus. Run repair validates optional markers without rebuilding stats or cooldowns.
+Describe.active uses an explicit member's cdMax so inherited tooltips show the +2 penalty.
+No change is needed inside Run.member's stat construction, leaving the awakening stat layer separate.
+
+`UI/Data/TeamConfig.lua` decodes config, choices, sources and errors. `Screens/TeamTactics.lua`
+owns the socket row and pooled assist/badge picker, with small hooks into Team. The existing flavor
+space names an equipped source; skills show the donor's skill level. TeamTabs appends the badge's
+letter and its tooltip includes the full bonus. Collection cards mark current-team donors A;
+battle tooltips name the inherited source. The shared helper wire stays unchanged. No new WoW API.

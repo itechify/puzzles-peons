@@ -30,6 +30,8 @@ Core\Draws.lua
 Core\Shop.lua
 Core\Game.lua
 Core\Upgrades.lua
+Core\TeamConfig.lua
+Core\TeamConfigGame.lua
 Core\Helpers.lua
 
 # Content (pure data)
@@ -43,6 +45,7 @@ Content\ActiveFx.lua
 Content\Enemies.lua
 Content\Dungeons.lua
 Content\Items.lua
+Content\TeamBadges.lua
 Content\Evolutions.lua
 Content\EvolutionSkills.lua
 Content\Shop.lua
@@ -66,6 +69,7 @@ UI\Data\Economy.lua
 UI\Data\Draws.lua
 UI\Data\Helpers.lua
 UI\Data\Upgrades.lua
+UI\Data\TeamConfig.lua
 UI\HelperNet.lua
 UI\Data\Shop.lua
 UI\Sequencer.lua
@@ -90,6 +94,7 @@ UI\Screens\Home\Helpers.lua
 UI\Screens\Home\Screen.lua
 UI\Screens\Starter.lua
 UI\Screens\TeamUpgrades.lua
+UI\Screens\TeamTactics.lua
 UI\Screens\Team.lua
 UI\Screens\Book.lua
 UI\Screens\Dungeons.lua
