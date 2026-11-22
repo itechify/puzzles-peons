@@ -49,7 +49,7 @@ T.test("post-cap growth is one quarter of the original slope for evolved forms t
     e.level=c.maxLevel+100; T.eq(P.entryStats(e),P.stats(key,c.maxLevel+10,e))
   end
 end)
-T.test("each plus stat has its own cost, bonus and cap with a total of 297",function()
+T.test("each plus stat has its own cost, bonus and cap with a total of 90",function()
   local db,uid,e=fixture(); local base=P.entryStats(e)
   for _,stat in ipairs({"hp","atk","rcv"}) do
     local gold=db.profile.gold
@@ -58,17 +58,17 @@ T.test("each plus stat has its own cost, bonus and cap with a total of 297",func
     T.eq(db.profile.gold,gold-50); T.eq(P.plusCost(e,stat).gold,60)
     T.eq(P.entryStats(e)[stat],base[stat]+P.PLUS_VALUE[stat])
   end
-  e.plus={hp=98,atk=99,rcv=99}
-  T.ok(G.addPlus(db,uid,"hp")); T.eq(P.plusCount(e),297)
+  e.plus={hp=29,atk=30,rcv=30}
+  T.ok(G.addPlus(db,uid,"hp")); T.eq(P.plusCount(e),90)
   local before=ns.Util.deepCopy(db)
   for _,stat in ipairs({"hp","atk","rcv"}) do T.eq(select(2,G.addPlus(db,uid,stat)),"plusMax") end
   T.eq(select(2,G.addPlus(db,uid,"armor")),"badStat"); T.eq(db,before)
 end)
 T.test("upgrade failures never spend resources or change the entry",function()
   for _,name in ipairs({"limitBreak","addPlus"}) do
-    local db,uid=fixture(); db.profile.items.nature_essence=0
+    local db,uid=fixture(); db.profile.items={}
     local before=ns.Util.deepCopy(db)
-    T.eq(select(2,G[name](db,uid,"hp")),"missingMaterial"); T.eq(db,before)
+    T.eq(select(2,G[name](db,uid,"hp")),name=="addPlus" and "missingAnyMaterial" or "missingMaterial"); T.eq(db,before)
     db.profile.items.nature_essence=100; db.profile.gold=0; before=ns.Util.deepCopy(db)
     T.eq(select(2,G[name](db,uid,"hp")),"gold"); T.eq(db,before)
     T.eq(select(2,G[name](db,-1,"hp")),"unknown"); T.eq(db,before)
@@ -87,7 +87,7 @@ T.test("upgrades repair malformed fields without a migration or changing unknown
   local db,uid,e=fixture(); e.limitBreak="8.8"; e.plus={hp="104.8",atk=-2,rcv=0/0,future=7}
   local version=db.version
   local repaired=G.init(ns.Util.deepCopy(db)); e=repaired.profile.collection[uid]
-  T.eq(e.limitBreak,5); T.eq(e.plus,{hp=99,future=7}); T.eq(repaired.version,version)
+  T.eq(e.limitBreak,5); T.eq(e.plus,{hp=30,future=7}); T.eq(repaired.version,version)
   for _,bad in ipairs({-5,0/0,1/0,{},"no"}) do
     e.limitBreak=bad; e.plus=bad; P.repairUpgrades(e)
     T.eq(e.limitBreak,nil)
@@ -107,7 +107,7 @@ T.test("run snapshots include upgraded stats once, keep copies, and repair optio
   local s=ns.Awaken.applyStats(ns.Creatures[e.key],P.entryStats(e)); T.eq({m.hp,m.atk,m.rcv},{s.hp,s.atk,s.rcv})
   T.eq(m.plus,e.plus); T.eq(m.limitBreak,5); e.plus.hp=99; T.eq(m.plus.hp,12)
   m.plus.atk=1000; m.limitBreak=1/0; local hp=m.hp
-  T.ok(ns.Run.validate(db.run)); T.eq(m.plus.atk,99); T.eq(m.limitBreak,nil); T.eq(m.hp,hp)
+  T.ok(ns.Run.validate(db.run)); T.eq(m.plus.atk,30); T.eq(m.limitBreak,nil); T.eq(m.hp,hp)
   local resumed=G.init(ns.Util.deepCopy(db)); T.ok(resumed.run); T.eq(resumed.run.team[1].hp,hp)
 end)
 T.test("existing isolated floor drops grant materials usable by both upgrades",function()

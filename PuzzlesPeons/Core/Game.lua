@@ -432,7 +432,8 @@ local function finishRun(db, result, events, opts)
     -- per profile (Ranked.record). Heroic has no ranked version, so this is a normal run.
     if dungeon and dungeon.ranked and not heroic then
       local ranked = ns.Ranked.record(p, run.dungeon, dungeon,
-        { turns = run.turn, bestCombo = st.bestCombo, totalDamage = st.totalDamage, hp = run.hp, maxHp = run.maxHp })
+        { turns = run.turn, bestCombo = st.bestCombo, totalDamage = st.totalDamage, hp = run.hp, maxHp = run.maxHp,
+          continues = run.continues })
       if ranked then
         p.gold = p.gold + ranked.gold
         rewards.ranked = ranked
@@ -804,10 +805,10 @@ function Game.submitMove(db, path, now, opts)
   Combat.checkThresholds(run, events)
   Combat.applyHeal(run, summary, events)
   Combat.applyPoisonOrbs(run, summary, events)
-  -- 4. statuses, then the board's hazards (floods recede, fuses burn, bombs go off) while the floor
-  -- is still being fought. After poison, so poison's 1 HP floor never undoes an explosion.
+  -- 4. statuses, then board hazards. Floods tick on every move; other board clocks only tick while
+  -- the floor is being fought. After poison, so poison's 1 HP floor never undoes an explosion.
   Combat.tickStatuses(run, events)
-  if Combat.alive(run) > 0 then Combat.tickBoard(run, events) end
+  Combat.tickBoard(run, events, { floodOnly = Combat.alive(run) == 0 })
   -- 5. enemies (not when an explosion already felled the team)
   if Combat.alive(run) > 0 and run.hp > 0 then
     Combat.enemyPhase(run, rng, events)
@@ -872,8 +873,17 @@ function Game.continueInfo(db)
   local price = ns.Economy.PRICE.continue
   local balance = ns.Economy.balance(db)
   local used = math.floor(tonumber(run.continues) or 0)
+  local dungeon = ns.Dungeons[run.dungeon]
+  local heroic = run.heroic and dungeon and dungeon.heroic
+  local recommended = tonumber(heroic and heroic.recommended) or tonumber(dungeon and dungeon.recommended)
+  local levels, count = 0, 0
+  for _, member in ipairs(run.team or {}) do
+    levels, count = levels + (tonumber(member.level) or 1), count + 1
+  end
+  local underleveled = recommended ~= nil and count > 0 and levels / count <= recommended - 3
   return { price = price, balance = balance, affordable = balance >= price, used = used,
-    max = Game.MAX_CONTINUES, left = math.max(0, Game.MAX_CONTINUES - used), downed = run.downed == true }
+    max = Game.MAX_CONTINUES, left = math.max(0, Game.MAX_CONTINUES - used), downed = run.downed == true,
+    underleveled = underleveled }
 end
 
 -- Buys a continue for a downed run: the price is spent and the team stands up again in one step.
@@ -902,7 +912,9 @@ function Game.continueRun(db, now)
   local bound, changed, delayed = false, false, false
   for _, m in ipairs(run.team) do
     if (m.bound or 0) > 0 then m.bound = 0; bound = true end
-    if m.attributeChange then m.attr, m.attributeChange = m.attributeChange.original, nil; changed = true end
+    if m.attributeChange and m.attributeChange.source ~= "active" then
+      m.attr, m.attributeChange = m.attributeChange.original, nil; changed = true
+    end
     if m.active and m.cdMax and (m.cd or 0) > m.cdMax then m.cd = m.cdMax; delayed = true end
   end
   if bound then cleared[#cleared + 1] = "bind" end

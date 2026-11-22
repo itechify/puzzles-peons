@@ -32,7 +32,7 @@ local function whole(x, low)
   return x
 end
 
--- The score's parts for a run's stats: { turns, bestCombo, totalDamage, hp, maxHp }. Returns parts and total.
+-- Stats: { turns, bestCombo, totalDamage, hp, maxHp, continues? }. Returns parts and total.
 function Ranked.parts(stats)
   stats = type(stats) == "table" and stats or {}
   local turns = whole(stats.turns, 0)
@@ -43,7 +43,10 @@ function Ranked.parts(stats)
   local hp = whole(stats.hp, 0)
   if hp > maxHp then hp = maxHp end
   local hpPoints = math.floor(Ranked.HP_POINTS * hp / maxHp)
+  local continued = (tonumber(stats.continues) or 0) > 0
+  if continued then hpPoints = 0 end
   local parts = { speed = speed, combos = combos, damage = damage, hp = hpPoints }
+  if continued then parts.continued = true end
   return parts, speed + combos + damage + hpPoints
 end
 
@@ -75,7 +78,7 @@ function Ranked.rankIndex(def, id)
 end
 
 -- Records a scored victory in the profile and returns what it earned (the rewards entry, Game adds the gold).
--- stats = { turns, bestCombo, totalDamage, hp, maxHp }. Returns nil when the dungeon is not ranked.
+-- stats = { turns, bestCombo, totalDamage, hp, maxHp, continues? }. Returns nil when the dungeon is not ranked.
 -- { rank, score, parts, best (a personal best, or the first score), bestScore, bestRank, gold (paid now),
 --   firstRank (this rank's reward was not paid before), premium (the hook, not granted) }
 function Ranked.record(p, dungeonKey, def, stats)

@@ -272,6 +272,15 @@ function Skills.canUse(run, slot)
     end
     if not any then return false, "nothingToCharge" end
   end
+  for _, e in ipairs(ns.Actives[m.active].effects or {}) do
+    if e.kind == "makeRow" or e.kind == "makeCol" then
+      local axis = e.kind == "makeRow" and "row" or "col"
+      local cells = ns.Board.lineCells(run.board, axis, e[axis])
+      local covered = #cells > 0
+      for _, cell in ipairs(cells) do if not ns.Board.flooded(run.board, cell) then covered = false; break end end
+      if covered then return false, "lineCovered" end
+    end
+  end
   return true
 end
 
@@ -429,8 +438,8 @@ local function applyEffect(run, member, e, rng, after)
     for slot, m in ipairs(run.team) do
       if (e.target ~= "self" or m == member) and (m.attr ~= e.attr or m.attributeChange) then slots[#slots + 1] = slot end
     end
-    Combat.attributeChange(run, slots, e.attr, e.turns)
-    return { kind = "attributeChange", attr = e.attr, turns = e.turns, slots = slots, target = e.target }
+    Combat.attributeChange(run, slots, e.attr, e.turns, "active")
+    return { kind = "attributeChange", attr = e.attr, turns = e.turns, slots = slots, target = e.target, source = "active" }
   elseif k == "noSkyfall" then
     -- For e.turns moves, orbs that fall from the sky never make a match (Board.resolve avoidMatches).
     local cur = run.status.noSkyfall

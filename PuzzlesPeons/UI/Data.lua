@@ -97,6 +97,8 @@ local REASONS = {
   notDowned = "Your team is still standing.",
   noContinues = "This run has used its continues.",
   nothingToCharge = "No other skill needs charging.",
+  lineCovered = "That line is covered by water or rubble.",
+  missingAnyMaterial = "You need one material of any colour.",
   badHelper = "That helper can't be used. Pick another one.",
   helperTutorial = "Finish your first run in Elwynn Forest before borrowing a helper.",
 }
@@ -105,6 +107,12 @@ function D.reason(code)
   if REASONS[code] then return REASONS[code] end
   if type(code) == "string" and code ~= "" then return code end
   return "That did not work."
+end
+
+-- Kept separate from layout so the continue-offer view can add one warning line.
+function D.continueWarning(info)
+  if not info and ns.Game and ns.db then info = ns.Game.continueInfo(ns.db) end
+  return info and info.underleveled and "Low team level: a continue may not be enough." or nil
 end
 
 ------------------------------------------------------------------------ creatures

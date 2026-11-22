@@ -6477,7 +6477,7 @@ const revealText = (qa) => qa.lua1(`local r = ${RECRUIT}.reveal; if not r:IsVisi
   return r.head:GetText() .. " | " .. r.name:GetText() .. " | " .. (r.result:GetText() or ""):gsub("\\n", " / ")`);
 const revealButtons = (qa) => qa.lua1(`local r = ${RECRUIT}.reveal; return r.again:IsVisible() and r.done:IsVisible()`) === true;
 
-scenario('recruit', 'recruit draws (#43) through the real UI: the Recruit nav button and the title-bar balance open the screen, the pool and every rate are listed before a Candle is spent and match the core, a draw is committed before its reveal (and survives a /reload mid-reveal), a click skips the reveal, the saved generator decides the creature, the pity line and its certain 3-star, a duplicate raises the skill then pays gold, and the button refuses without the Candles', (ctx) => {
+scenario('recruit', 'recruit draws (#43) through the real UI: the Recruit nav button and the title-bar balance open the screen, the pool and every rate are listed before a Candle is spent and match the core, a draw is committed before its reveal (and survives a /reload mid-reveal), a click skips the reveal, the saved generator decides the creature, the pity line and its certain 3-star, a duplicate raises the skill then pays a material, and the button refuses without the Candles', (ctx) => {
   const qa = ctx.make({ seed: 4343 });
   const w = qa.w;
   qa.chooseStarter('kobold');
@@ -6614,7 +6614,7 @@ scenario('recruit', 'recruit draws (#43) through the real UI: the Recruit nav bu
   qa.check(qa.lua1(`return ${RECRUIT}.draw.ppDisabled`) === true && /You need 5 Candles and have 1\./.test(qa.tipOf(`${RECRUIT}.draw`)), 'the Draw button is off again and says why');
   qa.unhover();
 
-  // --- A duplicate at full skill pays gold (state set-up: that creature's skill at its cap).
+  // --- A duplicate at full skill pays a material (state set-up: that creature's skill at its cap).
   if (dupSeed) {
     giveCandles(qa, 4, 'qa2');
     const gold = qa.lua1(`local p = PuzzlesPeonsDB.profile
@@ -6629,7 +6629,7 @@ scenario('recruit', 'recruit draws (#43) through the real UI: the Recruit nav bu
     qa.advance(1500);
     rv = revealText(qa);
     const gold2 = qa.lua1('return PuzzlesPeonsDB.profile.gold');
-    qa.check(/You own it already\. \/ Max skill: \+\d+ gold$/.test(rv) && gold2 > gold, `at full skill a duplicate pays gold (${rv}; ${gold} -> ${gold2})`);
+    qa.check(/You own it already\. \/ Max skill: \+1 /.test(rv) && gold2 === gold, `at full skill a duplicate pays a material (${rv}; gold ${gold} -> ${gold2})`);
     qa.clickRegion(`${RECRUIT}.reveal.done`, 'Done');
     qa.advance(100);
   }
@@ -6912,12 +6912,12 @@ function upgradesScenario(ctx,uiScale) {
   qa.check(qa.lua1(`return ${entry}.limitBreak`)===10,'second five levels unlocked');
   qa.clickRegion(panel+'.limit','maxed limit break');
   qa.check(qa.containing('All 10 extra levels are unlocked.').length>0,'limit max state is visible');
-  qa.lua1(`${entry}.plus={hp=99,atk=99,rcv=99}; ${panel}:Refresh(); return 1`);
+  qa.lua1(`${entry}.plus={hp=30,atk=30,rcv=30}; ${panel}:Refresh(); return 1`);
   qa.clickRegion(panel+'.rows[1].button','maxed HP');
-  qa.check(qa.containing('This stat already has 99 points.').length>0,'plus max state is visible');
-  qa.lua1(`${entry}.plus={hp=12}; PuzzlesPeonsDB.profile.items.nature_essence=0; ${panel}:Refresh(); return 1`);
+  qa.check(qa.lua1(`return ${panel}.rows[1].button:IsOn()` )===false,'plus max state disables spending');
+  qa.lua1(`${entry}.plus={hp=12}; PuzzlesPeonsDB.profile.items={}; ${panel}:Refresh(); return 1`);
   qa.clickRegion(panel+'.rows[2].button','missing essence');
-  qa.check(qa.containing('You need more Wildheart Seed.').length>0,'missing material named');
+  qa.check(qa.containing('You need one material of any colour.').length>0,'missing material explained');
   qa.lua1(`PuzzlesPeonsDB.profile.items.nature_essence=100; PuzzlesPeonsDB.profile.gold=0; ${panel}:Refresh(); return 1`);
   qa.clickRegion(panel+'.rows[2].button','no gold');
   qa.check(qa.lua1(`return ${entry}.plus.atk`)==null,'blocked purchase leaves points unchanged');
@@ -6942,8 +6942,8 @@ function upgradesScenario(ctx,uiScale) {
   qa.check(qa.lua1('return PuzzlesPeonsDB.run.floor')===2,'upgraded skill clears a floor');
   abandonRun(qa); qa.advance(10000);
   qa.check(qa.exact('+12').length>0,'results card keeps plus points');
-  qa.lua1(`${entry}.plus={hp=99,atk=99,rcv=99}; PP_NS.UI.Show("results"); return 1`); qa.advance(10000);
-  qa.check(qa.exact('+297').length>0,'compact results card fits the maximum plus label');
+  qa.lua1(`${entry}.plus={hp=30,atk=30,rcv=30}; PP_NS.UI.Show("results"); return 1`); qa.advance(10000);
+  qa.check(qa.exact('+90').length>0,'compact results card fits the maximum plus label');
   qa.harvest('upgrades');
 }
 scenario('upgrades','limit break, Train, all plus stats, caps, costs and reload',ctx=>upgradesScenario(ctx,1));
@@ -7166,6 +7166,57 @@ function tacticsScenario(ctx,uiScale) {
 }
 scenario('tactics','assists, badge unlocks, saved teams, inherited skill and reload',ctx=>tacticsScenario(ctx,1));
 scenario('tacticsSmall','assist sockets and pickers at minimum window scale',ctx=>tacticsScenario(ctx,0.64));
+
+// #52 Core rules: covered line refusal, clearing flood clocks, plus materials and source ownership.
+scenario('integrationCore','integration rule regressions through real battle and Team controls',ctx=>{
+  const qa=ctx.make(); qa.chooseStarter('murloc');
+  const S='PP_NS.Screens.battle._state()',team='PP_PROBE.screens.team';
+  setupTeam(qa,['rime_elemental','earth_elemental'],20);
+  qa.startDungeon('elwynn');
+  qa.lua1(`local r=PuzzlesPeonsDB.run; r.team[1].cd=0
+    PP_NS.Board.flood(r.board,PP_NS.Board.lineCells(r.board,"col",1),2)
+    PP_NS.Screens.battle._sync(false); return 1`);
+  const rng=qa.lua1('return PuzzlesPeonsDB.run.rng');
+  qa.clickRegion(S+'.cards[1]','covered Icebound Wall'); qa.advance(150);
+  qa.check(qa.lua1('local _,why=PP_NS.Skills.canUse(PuzzlesPeonsDB.run,1); return PP_NS.UI.Data.reason(why)')==='That line is covered by water or rubble.','covered line reason is available to the presentation hook');
+  qa.check(qa.lua1('return PuzzlesPeonsDB.run.team[1].cd')===0,'refusal keeps the active ready');
+  qa.check(qa.lua1('return PuzzlesPeonsDB.run.rng')===rng,'refusal leaves RNG untouched');
+  qa.lua1('PuzzlesPeonsDB.run.board.fx[1]=nil; PP_NS.Screens.battle._sync(false); return 1');
+  qa.clickRegion(S+'.cards[1]','partially exposed Icebound Wall'); qa.settle();
+  qa.check(qa.lua1('return PuzzlesPeonsDB.run.team[1].cd')>0,'one dry cell permits the active');
+  qa.check(viewBoard(qa)===modelBoard(qa),'line presentation matches committed board');
+  // Forced one-hit floor and a quiet Nature match: the clearing turn must expire the water.
+  qa.lua1(`local r=PuzzlesPeonsDB.run
+    r.board=PP_NS.Board.fromRows({"INLDIN","LDINLD","NLDINL","DINLDI","NNHNFL"})
+    PP_NS.Board.flood(r.board,{1},1)
+    for i,e in ipairs(r.enemies) do e.hp=i==1 and 1 or 0; if i>1 then e.dead=true end end
+    PP_NS.Screens.battle._sync(false); return 1`);
+  exactDrag(qa,[28,27],'clearing flood');
+  qa.check(qa.lua1('return PuzzlesPeonsDB.run.floor')===2,'forced floor is cleared');
+  qa.check(qa.lua1('return PuzzlesPeonsDB.run.board.fx')==null,'water expires on clearing move');
+  qa.check(viewBoard(qa)===modelBoard(qa),'clearing tick presentation matches core');
+  abandonRun(qa); qa.leaveResults();
+  const uid=qa.lua1('local p=PuzzlesPeonsDB.profile; p.gold=10000; p.items={fire_essence=4}; return p.teams[1][1]');
+  qa.lua1(`PP_NS.UI.Show("team",${uid}); return 1`); qa.clickRegion(team+'.upgrades','upgrade host');
+  qa.clickRegion(team+'.upgradePanel.rows[1].button','spend any-colour material');
+  qa.check(qa.lua1('return PuzzlesPeonsDB.profile.items.fire_essence')===3,'other-colour stock is consumed');
+  qa.check(qa.lua1(`return PuzzlesPeonsDB.profile.collection[${uid}].plus.hp`)===1,'point committed');
+  qa.clickRegion(team+'.upgradePanel.done','Done');
+  // Core flag and shared text are the handoff for the presentation agent's continue line.
+  qa.lua1(`local p=PuzzlesPeonsDB.profile; p.teams[p.activeTeam]={${uid}}; p.collection[${uid}].level=15
+    assert(PP_NS.Game.startRun(PuzzlesPeonsDB,"shadowfang",52)); return 1`);
+  qa.check(qa.lua1('return PP_NS.Game.continueInfo(PuzzlesPeonsDB).underleveled')===true,'underlevelled offer flag uses run snapshot');
+  qa.check(qa.lua1('return PP_NS.UI.Data.continueWarning()')==='Low team level: a continue may not be enough.','continue warning text is available to the view');
+  qa.lua1(`local r=PuzzlesPeonsDB.run
+    PP_NS.Skills.applyEffects(r,{{kind="attributeChange",attr="fire",turns=2}},PP_NS.RNG.new(52),r.team[1])
+    PP_NS.Economy.grant(PuzzlesPeonsDB,"gift","core52",20,1795017600)
+    r.hp=0; r.downed=true; PP_NS.UI.Show("battle"); return 1`);
+  qa.answerContinue('continue');
+  qa.check(qa.lua1('return PuzzlesPeonsDB.run.team[1].attr')==='fire','continue keeps the active colour');
+  qa.reload(cov); qa.open();
+  qa.check(qa.lua1('return PuzzlesPeonsDB.run.team[1].attributeChange.source')==='active','source marker survives reload');
+  qa.harvest('integration core');
+});
 
 const finish = () => {
   console.log('\n== coverage (presented in full / committed)');

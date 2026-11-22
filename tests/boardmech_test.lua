@@ -511,7 +511,7 @@ T.test("an explosion can defeat the team; the enemies then do not act", function
   T.eq(rc.lastHit.text, "Bombs")
 end)
 
-T.test("a move that clears the floor stops the clock: no fuse or water tick that turn", function()
+T.test("a clearing move freezes fuses but lets the water recede", function()
   local db, run = setup(10)
   local e = run.enemies[1]
   e.hp, e.def, e.status = 1, 0, {}
@@ -523,11 +523,11 @@ T.test("a move that clears the floor stops the clock: no fuse or water tick that
   T.ok(ofType(ev, "floorClear")[1], "the floor was cleared")
   T.eq(#ofType(ev, "explode"), 0)
   T.eq(#ofType(ev, "statusTick", "fuse"), 0)
-  T.eq(#ofType(ev, "statusTick", "flood"), 0)
+  T.eq(#ofType(ev, "statusTick", "flood"), 1)
   T.ok(db.run and db.run.hp > 0)
-  -- Water and bombs are board state: they carry to the next floor with the orbs, counts unchanged.
+  -- The flood expires; the bomb carries to the next floor without using up its last turn.
   T.eq(db.run.floor, 2)
-  T.eq(db.run.board.fx[29], { kind = "flooded", turns = 1 })
+  T.eq(db.run.board.fx, nil)
   T.eq(db.run.board.meta[30].fuse, 1)
 end)
 
