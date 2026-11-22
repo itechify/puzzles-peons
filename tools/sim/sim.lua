@@ -87,12 +87,13 @@ end
 local DIRS = { { -1, -1 }, { 0, -1 }, { 1, -1 }, { -1, 0 }, { 1, 0 }, { -1, 1 }, { 0, 1 }, { 1, 1 } }
 
 -- maxLen: longest path the bot tries; it scales with the move window (14 steps at the standard 5 s).
-local function randomPath(b, rng, maxLen)
+local function randomPath(b, rng, maxLen, forced)
   local n = Board.size(b)
-  local start = rng:int(1, n)
-  -- Locked orbs (#18) cannot be picked up or entered. These draws happen only on a board with locks, so a run
-  -- without them draws exactly what it always did.
-  while Board.isLocked(b, start) do start = rng:int(1, n) end
+  -- A forced start (#25) is the one cell the move may begin on; the draw is skipped only then.
+  local start = forced or rng:int(1, n)
+  -- Locked orbs (#18) and taped cells (#22) cannot be picked up or entered. These draws happen only on a board with walls, so a
+  -- run without them draws exactly what it always did.
+  while Board.isWall(b, start) do start = rng:int(1, n) end
   local len = rng:int(4, maxLen or 14)
   local path = { start }
   local prev
@@ -104,7 +105,7 @@ local function randomPath(b, rng, maxLen)
       local nc, nr = c + d[1], r + d[2]
       if Board.inBounds(b, nc, nr) then
         local j = Board.idx(b, nc, nr)
-        if j ~= prev and not Board.isLocked(b, j) then opts[#opts + 1] = j end
+        if j ~= prev and not Board.isWall(b, j) then opts[#opts + 1] = j end
       end
     end
     if #opts == 0 then break end
@@ -193,7 +194,7 @@ local function choosePath(db, rng)
   local maxLen = math.floor(14 * Game.moveTime(db) / 5 + 0.5)
   local best, bestScore
   for _ = 1, SAMPLES do
-    local path = randomPath(run.board, rng, maxLen)
+    local path = randomPath(run.board, rng, maxLen, run.startCell)
     local b = Board.copy(run.board)
     Board.applyPath(b, path)
     local res = Board.resolve(b, rng, { noSkyfall = true })

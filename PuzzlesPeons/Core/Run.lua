@@ -341,6 +341,20 @@ local function repairBoardMaps(b)
     end
     if next(b.meta) == nil then b.meta = nil end
   end
+  -- Cell effects that are plain maps cell -> moves left (tape, clouds, spinners): in range, positive whole numbers.
+  for kind in pairs(ns.Board.CELL_KINDS) do
+    if b[kind] ~= nil then
+      if type(b[kind]) ~= "table" then b[kind] = nil
+      else
+        for i, v in pairs(b[kind]) do
+          if type(i) ~= "number" or i < 1 or i > n or i ~= math.floor(i) or type(v) ~= "number" or v < 1 or v ~= math.floor(v) then
+            b[kind][i] = nil
+          end
+        end
+        if next(b[kind]) == nil then b[kind] = nil end
+      end
+    end
+  end
   -- Orb modifiers: only on a cell with an orb, only positive integer values.
   if b.mods ~= nil and type(b.mods) ~= "table" then b.mods = nil end
   if b.mods then
@@ -385,6 +399,13 @@ function Run.validate(run)
     if not VALID_ORB[b.cells[i]] then return false, "board" end
   end
   repairBoardMaps(b)
+  -- A forced start (#25) must still be an orb a move can start from (a free orb with a free neighbour); anything else is dropped.
+  if run.startCell ~= nil then
+    local c = run.startCell
+    if type(c) ~= "number" or c ~= math.floor(c) or c < 1 or c > Run.COLS * Run.ROWS or not ns.Board.canStartFrom(b, c) then
+      run.startCell = nil
+    end
+  end
   if type(run.team) ~= "table" or #run.team == 0 then return false, "team" end
   for _, m in ipairs(run.team) do
     if type(m) ~= "table" or not ns.Creatures[m.key] then return false, "team" end

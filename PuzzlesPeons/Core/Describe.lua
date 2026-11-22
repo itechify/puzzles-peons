@@ -335,9 +335,23 @@ function Describe.intent(intent, run)
       .. " dmg each after " .. turns(intent.fuse or 1)
   elseif a == "lock" then body = Describe.lockWhat(intent)
   elseif a == "poisonOrbs" then body = fmtInt(intent.n or 0) .. " Poison orbs"
+  elseif a == "dim" then body = "dims " .. fmtInt(intent.n or 0) .. (intent.n == 1 and " orb, " or " orbs, ") .. turns(intent.turns or 1)
+  elseif a == "tape" then body = "tapes " .. Describe.tapeWhat(intent) .. ", " .. turns(intent.turns or 1)
+  elseif a == "clouds" then body = "covers a " .. fmtInt(intent.w or 0) .. "x" .. fmtInt(intent.h or 0) .. " patch, " .. turns(intent.turns or 1)
+  elseif a == "hide" then body = "hides " .. fmtInt(intent.n or 0) .. (intent.n == 1 and " orb, " or " orbs, ") .. turns(intent.turns or 1)
+  elseif a == "spinners" then body = "spins " .. fmtInt(intent.n or 0) .. " cells, " .. turns(intent.turns or 1)
+  elseif a == "forceStart" then body = "your next move starts on a marked orb"
   elseif a == "wait" then return name
   else body = a end
   return name .. ": " .. body
+end
+
+-- What a tape intent tapes: "a column", "2 rows".
+function Describe.tapeWhat(intent)
+  local n = intent.n or 1
+  local word = intent.axis == "row" and "row" or "column"
+  if n == 1 then return "a " .. word end
+  return fmtInt(n) .. " " .. word .. "s"
 end
 
 -- What a lock intent locks: "locks 3 orbs", "locks every Heal orb".
@@ -393,6 +407,12 @@ function Describe.intentShort(intent, run, bodyOnly)
     body = fmtInt(intent.n or 0) .. " bombs, " .. fmtInt(intent.amount or 0) .. " dmg in " .. turns(intent.fuse or 1)
   elseif a == "lock" then body = intent.of and ("locks " .. orbName(intent.of)) or Describe.lockWhat(intent)
   elseif a == "poisonOrbs" then body = fmtInt(intent.n or 0) .. " Poison orbs"
+  elseif a == "dim" then body = "dims " .. fmtInt(intent.n or 0) .. " orbs, " .. turns(intent.turns or 1)
+  elseif a == "tape" then body = "tapes " .. Describe.tapeWhat(intent) .. ", " .. turns(intent.turns or 1)
+  elseif a == "clouds" then body = "clouds " .. fmtInt(intent.w or 0) .. "x" .. fmtInt(intent.h or 0) .. ", " .. turns(intent.turns or 1)
+  elseif a == "hide" then body = "hides " .. fmtInt(intent.n or 0) .. " orbs, " .. turns(intent.turns or 1)
+  elseif a == "spinners" then body = "spins " .. fmtInt(intent.n or 0) .. " cells, " .. turns(intent.turns or 1)
+  elseif a == "forceStart" then body = "marks your next start"
   elseif a == "wait" then return name
   else body = a end
   if bodyOnly then return body end

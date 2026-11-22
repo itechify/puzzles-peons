@@ -26,6 +26,9 @@ Orbs.info = {
   -- Volatile Bombs: an enemy-made orb with a fuse (Core/Board.lua b.meta). Never falls from the sky.
   bomb   = { name = "Bomb",   short = "Bomb",   color = { 0.42, 0.40, 0.44 }, glow = { 1.00, 0.55, 0.20 }, hex = "b0a8b8",
              icon = "Interface\\Icons\\INV_Misc_Bomb_02" },
+  -- Hidden orbs: not a real orb type. The cover the board view draws over an orb whose colour is hidden (UI/OrbArt.lua).
+  hidden = { name = "Hidden", short = "Hidden", color = { 0.55, 0.53, 0.70 }, glow = { 0.70, 0.68, 0.85 }, hex = "8c88b3",
+             icon = "Interface\\Icons\\INV_Misc_QuestionMark" },
   -- Poison orbs: an enemy-made orb type. Matching one hurts the team (Combat.applyPoisonOrbs). Never falls from the sky.
   poison = { name = "Poison", short = "Poison", color = { 0.56, 0.78, 0.16 }, glow = { 0.70, 0.95, 0.25 }, hex = "8fc729",
              icon = "Interface\\Icons\\Spell_Nature_CorrosiveBreath" },

@@ -11,6 +11,10 @@ Textures:
   <orb>.tga        128x128 glossy gem per orb type, with a distinct symbol (colour-blind safe)
   poison.tga       128x128 toxic orb (Poison orbs): a dark gem with a neon green venom drop
   lock.tga         128x128 transparent padlock overlay for Locked orbs (the UI draws it over the orb)
+  spinner.tga      64x64   Spinner overlay (spinning cells): a ring of three curved arrows round the cell edge, drawn over the orbs
+  hidden.tga       128x128 cover for Hidden orbs: a plain dark gem with a pale question mark, drawn instead of the orb's own art
+  cloud.tga        64x64   Cloud tile (clouds): an opaque soft grey-white tile that joins its neighbours into one cloud, drawn over the orbs
+  tape.tga         64x64   Tape overlay (taped cells): two crossed strips of duct tape over a faint tint, drawn over the orbs
   plus.tga         64x64   gold four-point sparkle with a dark outline for Enhanced orbs (drawn on the orb's top left)
   bomb.tga         128x128 iron bomb orb (Volatile Bombs): fuse cap and spark, a dark centre plate where
                    the UI draws the fuse count
@@ -611,6 +615,124 @@ def make_water():
     return down(img, 64)
 
 
+def make_tape():
+    """Taped-cell overlay: a faint warm tint over the cell slot and two crossed strips of cloth tape (an X), so the orb under
+    them stays readable. Drawn over the orbs, under the held orb."""
+    N = 64 * SS
+    img = Image.new("RGBA", (N, N), (0, 0, 0, 0))
+    inset = N * 0.035
+    tint = Image.new("L", (N, N), 0)
+    ImageDraw.Draw(tint).rounded_rectangle([inset, inset, N - inset, N - inset], radius=int(N * 0.12), fill=70)
+    img.alpha_composite(alpha_only(tint, (205, 190, 140)))
+    for ang in (45, -45):
+        strip = Image.new("RGBA", (int(N * 1.6), int(N * 0.13)), (0, 0, 0, 0))
+        d = ImageDraw.Draw(strip)
+        w, h = strip.size
+        # Torn ends: a zig-zag on both short edges.
+        pts = [(0, 0)]
+        for k in range(1, 6):
+            pts.append((w * 0.012 * (1 if k % 2 else -1) + w * 0.012, h * k / 6))
+        pts.append((0, h))
+        pts.append((w, h))
+        for k in range(5, 0, -1):
+            pts.append((w - w * 0.012 * (1 if k % 2 else -1) - w * 0.012, h * k / 6))
+        pts.append((w, 0))
+        d.polygon(pts, fill=(222, 206, 160, 205))
+        d.rectangle([0, int(h * 0.12), w, int(h * 0.20)], fill=(246, 236, 200, 150))
+        d.rectangle([0, int(h * 0.82), w, int(h * 0.90)], fill=(150, 130, 90, 120))
+        for x in range(int(w * 0.04), int(w * 0.98), int(N * 0.06)):
+            d.line([(x, 0), (x, h)], fill=(190, 170, 120, 60), width=max(1, int(N * 0.008)))
+        strip = strip.rotate(ang, expand=True, resample=Image.BICUBIC)
+        shadow = strip.getchannel("A").filter(ImageFilter.GaussianBlur(N * 0.012))
+        sx, sy = (N - strip.width) // 2, (N - strip.height) // 2
+        img.alpha_composite(alpha_only(shadow.point(lambda v: int(v * 0.45)), (40, 30, 10)), (sx + int(N * 0.01), sy + int(N * 0.02)))
+        img.alpha_composite(strip, (sx, sy))
+    # Keep it inside the cell slot.
+    mask = Image.new("L", (N, N), 0)
+    ImageDraw.Draw(mask).rounded_rectangle([inset, inset, N - inset, N - inset], radius=int(N * 0.12), fill=255)
+    img.putalpha(ImageChops.multiply(img.getchannel("A"), mask))
+    return down(img, 64)
+
+
+def make_spinner():
+    """Spinner overlay: three curved arrows chasing each other round the cell, a pale-blue ring on a faint tint. Kept to the
+    cell's edge so the orb inside stays readable. Drawn over the orbs, under the held orb."""
+    N = 64 * SS
+    img = Image.new("RGBA", (N, N), (0, 0, 0, 0))
+    c = N / 2
+    R = N * 0.43
+    tint = Image.new("L", (N, N), 0)
+    ImageDraw.Draw(tint).ellipse([c - R, c - R, c + R, c + R], fill=34)
+    img.alpha_composite(alpha_only(tint, (120, 190, 255)))
+    d = ImageDraw.Draw(img)
+    w = int(N * 0.07)
+    for k in range(3):
+        start = k * 120 + 12
+        end = start + 78
+        d.arc([c - R, c - R, c + R, c + R], start, end, fill=(30, 40, 70, 235), width=w + int(N * 0.03))
+        d.arc([c - R, c - R, c + R, c + R], start, end, fill=(150, 215, 255, 245), width=w)
+        # Arrow head at the end of each arc.
+        a = math.radians(end)
+        tx, ty = c + R * math.cos(a), c + R * math.sin(a)
+        tang = a + math.pi / 2
+        hl = N * 0.11
+        p1 = (tx + math.cos(tang) * hl, ty + math.sin(tang) * hl)
+        p2 = (tx + math.cos(a) * hl * 0.8, ty + math.sin(a) * hl * 0.8)
+        p3 = (tx - math.cos(a) * hl * 0.8, ty - math.sin(a) * hl * 0.8)
+        d.polygon([p1, p2, p3], fill=(30, 40, 70, 235))
+        shrink = 0.72
+        q1 = (tx + math.cos(tang) * hl * shrink, ty + math.sin(tang) * hl * shrink)
+        q2 = (tx + math.cos(a) * hl * 0.55, ty + math.sin(a) * hl * 0.55)
+        q3 = (tx - math.cos(a) * hl * 0.55, ty - math.sin(a) * hl * 0.55)
+        d.polygon([q1, q2, q3], fill=(190, 235, 255, 250))
+    return down(img, 64)
+
+
+HIDDEN = {"body": (58, 56, 74), "light": (150, 146, 182), "sym": (236, 232, 250)}
+
+
+def sym_question(N):
+    """A question mark, for the cover of a Hidden orb."""
+    m = Image.new("L", (N, N), 0)
+    d = ImageDraw.Draw(m)
+    cx = N / 2
+    w = int(N * 0.075)
+    r = N * 0.16
+    cy = N * 0.40
+    d.arc([cx - r, cy - r, cx + r, cy + r], 200, 90 + 360, fill=255, width=w)
+    d.line([(cx, cy + r * 0.95), (cx, N * 0.62)], fill=255, width=w)
+    d.ellipse([cx - w * 0.75, N * 0.70 - w * 0.75, cx + w * 0.75, N * 0.70 + w * 0.75], fill=255)
+    return m
+
+
+def make_hidden():
+    N = 128 * SS
+    base = render_body(N // 2, HIDDEN, matte=True, seed=23).resize((N, N), Image.BICUBIC)
+    out = composite_symbol(base, sym_question(N), HIDDEN)
+    return down(out, 128)
+
+
+def make_cloud():
+    """One cloud tile: a soft grey-white fill with lighter and darker puffs that wrap round the edges, so neighbouring tiles join
+    into one cloud. Opaque enough that the orb under it cannot be read. Drawn over the orbs, under the held orb."""
+    N = 64 * SS
+    rnd = random.Random(31)
+    img = Image.new("RGBA", (N, N), (196, 202, 214, 244))
+    for layer, (col, count, rmin, rmax) in enumerate((((168, 176, 194, 120), 26, 0.10, 0.20),
+                                                      ((236, 240, 248, 150), 30, 0.10, 0.22),
+                                                      ((252, 253, 255, 130), 18, 0.06, 0.14))):
+        puffs = Image.new("RGBA", (N, N), (0, 0, 0, 0))
+        d = ImageDraw.Draw(puffs)
+        for _ in range(count):
+            x, y = rnd.random() * N, rnd.random() * N
+            r = N * (rmin + (rmax - rmin) * rnd.random())
+            for ox in (-N, 0, N):
+                for oy in (-N, 0, N):
+                    d.ellipse([x + ox - r, y + oy - r, x + ox + r, y + oy + r], fill=col)
+        img.alpha_composite(puffs.filter(ImageFilter.GaussianBlur(N * 0.035)))
+    return down(img, 64)
+
+
 def make_orb(name):
     N = 128 * SS
     pal = ORBS[name]
@@ -816,7 +938,8 @@ def make_stage():
 def main():
     jobs = [(name, (lambda n=name: make_orb(n))) for name in ORBS]
     jobs += [
-        ("bomb", make_bomb), ("lock", make_lock), ("plus", make_plus), ("water", make_water),
+        ("bomb", make_bomb), ("lock", make_lock), ("plus", make_plus), ("water", make_water), ("hidden", make_hidden), ("cloud", make_cloud),
+        ("tape", make_tape), ("spinner", make_spinner),
         ("glow", make_glow), ("ring", make_ring), ("flash", make_flash), ("spark", make_spark),
         ("dropshadow", make_shadow), ("cell", make_cell), ("portrait_ring", make_portrait_ring),
         ("badge", make_badge), ("pointer", make_pointer), ("chevron", make_chevron), ("bar", make_bar),

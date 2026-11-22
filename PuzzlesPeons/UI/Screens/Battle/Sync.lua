@@ -73,6 +73,7 @@ function Battle._sync(animateEnemies)
   s.comboLive = nil
   refreshAll(animateEnemies)
   if not s.view:IsDragging() then s.view:SetBoard(run.board) end
+  s.view:SetStartCell(run.startCell)
   local mt = ns.Game and ns.Game.moveTime and ns.Game.moveTime(db) or 5
   s.view:SetMoveTime(mt)
   if run.downed then

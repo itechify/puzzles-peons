@@ -257,8 +257,8 @@ local function texturePaths()
   end
   local OA = ns.OrbArt
   for _, t in ipairs(sortedKeys(OA and OA.CUSTOM)) do add("orb", OA.Media(t)) end
-  for _, n in ipairs({ "badge", "bar", "cell", "chevron", "dropshadow", "flash", "glow", "lock", "plus", "pointer",
-                       "portrait_ring", "ring", "spark", "stage", "water" }) do
+  for _, n in ipairs({ "badge", "bar", "cell", "chevron", "cloud", "dropshadow", "flash", "glow", "lock", "plus", "pointer",
+                       "portrait_ring", "ring", "spark", "spinner", "stage", "tape", "water" }) do
     if OA then add("effect", OA.Media(n)) end
   end
   local ids = ns.AssetIds or {}

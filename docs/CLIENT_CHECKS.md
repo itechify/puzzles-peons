@@ -80,6 +80,27 @@ animations exist), sounds (only with `sound`), font metrics, and memory. Items b
 - [ ] The padlock drops in and the steel flash plays when an enemy locks orbs; a matched locked orb loses it as it pops. "-N POISON" over the HP bar is readable and not mistaken for an enemy hit.
 - [ ] The lock and Poison hints and the intent lines ("Chains of Justice: locks 4 orbs", "Poison Flask: 3 Poison orbs") fit with the client font.
 
+## Board hazard layers (#20 to #25)
+- [ ] Overlays stack as intended: water below clouds below tape below spinners below the start ring, with sparkles and the held orb on top. The board frame's children use distinct frame levels (8, 9, 10, 11, 13, effects 12), so the draw order should not depend on creation order; check a taped cell inside a cloud and a start ring inside a cloud.
+
+## Dimmed orbs (#24)
+- [ ] A dimmed orb (darkened, the number at its foot) reads as "out of play" next to normal orbs and the number stays legible on every orb colour. The Tormented Spirit's "Numbing Chill: dims 4 orbs, 2 turns" fits its intent line.
+
+## Tape (#22)
+- [ ] The crossed strips leave the orb under them readable at 64 px, and the count in the corner is legible on every orb colour. A drag toward taped cells stops at them like at a lock; a press on a taped orb shakes it and picks nothing up.
+
+## Clouds (#21)
+- [ ] The cloud tiles join into one cloud without visible seams at the client's scale, hide the orb colours under them fully, and the one number stays readable. An orb dragged across a cloud is drawn normally above it.
+
+## Hidden orbs (#20)
+- [ ] The cover (a dark gem with a question mark) is clearly "an orb I cannot read" next to the real ones at 64 px; a covered orb in the hand shows no colour, ghost or enemy arrows. The cover pop-reveal when matched reads well.
+
+## Spinners (#23)
+- [ ] Holding an orb across a spinner flips the orb on the spinner (and the held orb, if it enters one) one colour per swap with no visible lag at the fastest drag speed; the ring and the count stay legible. What is on screen when you let go is what the move resolves from.
+
+## Fixed start (#25)
+- [ ] The gold ring on the marked orb is easy to find on every orb colour and its pulse is not distracting; a press on another orb gives a clear, short refusal ("Start from the glow") without starting the timer.
+
 ## Sound
 - [ ] SoundKit and FileDataID sounds play, and are silent when sound is off (`/pp check sound`).
 - [ ] `PlaySoundFile` exists and plays. It is confirmed only by installed addons, not by the API docs; SoundKit sounds still play without it (`/pp check sound`).

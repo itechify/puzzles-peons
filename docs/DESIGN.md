@@ -110,6 +110,12 @@ actions, plus optional HP-threshold overrides that fire once and an optional pre
 | `bombs` | Volatile Bombs: N random orbs become bombs with a fuse; each one left when its fuse runs out explodes (see "Board mechanics") |
 | `lock` | Locked orbs: N random orbs, or every orb of one colour, are locked until matched or unlocked (see "Board hazards") |
 | `poisonOrbs` | Poison orbs: N random orbs become Poison (see "Board hazards") |
+| `clouds` | Clouds: a w x h patch of the board is drawn as a cloud for T moves (see "Board hazards 2") |
+| `hide` | Hidden orbs: N random orbs show a cover for T moves (see "Board hazards 2") |
+| `dim` | Dimmed orbs: N random orbs cannot be matched for T moves (see "Board hazards 2") |
+| `tape` | Tape: N random columns or rows are walls for T moves (see "Board hazards 2") |
+| `forceStart` | Forced start: the next move has to begin on one marked orb (see "Board hazards 2") |
+| `spinners` | Spinners: N random cells advance their orb one colour per swap of the move for T moves (see "Board hazards 2") |
 | `enrage` (threshold) | ATK x1.5 once, below a HP fraction |
 | `pattern` (threshold) | a second phase: below a HP fraction the enemy plays its threshold action, then a new cycle (Aku'mai, Thermaplugg) |
 
@@ -661,6 +667,60 @@ playtests: they need a playtest pass before anyone treats a rank as a target. Re
 the first run that earns it (so the first win pays C, a later B pays 150, and a repeat rank pays nothing). The result shows the score as it counts up, the rank
 landing, the four parts and the rank reward. The card shows the best rank and score, and the Next line points at the next rank once a scored win is in.
 The personal best is `profile.ranked`; `Ranked.share` is the read a guild-sharing feature will use (#39). The rank's premium currency is a recorded hook, not granted.
+
+## Board hazards 2 (Heroic: dimmed, hidden, cloud, tape, spinner and forced-start)
+
+Six more things an enemy does to the board, all reached through a Heroic spec's `hazards` map like locks and Poison (normal runs never see them, and their sim rows
+are unchanged). Each one is about information or reach, not damage.
+
+**Dimmed orbs (#24, the orb modifier `unmatchable`, value = moves left).** A dimmed orb cannot be part of a match: `Board.findCombos` leaves it out, so it
+breaks a line exactly like an orb under water (`FFF` with a dimmed middle is no match, `FFFF` with a dimmed end is a match of three). It still moves, swaps
+and falls, keeps its other modifiers (a lock, say) and its colour, and its count rides with it. The number drops after every move and the dimming ends at 0
+(a cast with `turns = n` blocks exactly the next n moves, like a flood); a reroll drops it. Enemy action `dim{n, turns}`: N random orbs, any type.
+Heroic: the Tormented Spirit (Shadowfang) opens with Numbing Chill, four orbs for two moves. The orb is drawn darkened with its count at the foot.
+
+**Clouds (#21, a cell effect, `board.cloud[cell] = moves left`).** An enemy covers a w x h patch of the board (placed at random, cut down to the board if it does not fit) with cloud for N
+moves. Like the cover on a hidden orb it is presentation only: the orbs under a cloud still move, swap, fall and match, and the rules are exactly the same with or without it. The cloud
+belongs to the cells, not the orbs, so an orb dragged out of the patch is readable again and one dragged in is covered. A cloud tile is drawn over the orbs (and the water) and under tape,
+spinners, the start ring and the held orb: the orb in your hand is always drawn, as in the genre. Clouds hide the colours from the hints that would name them (Blight, bomb, Poison) and
+from the live combo count; the cloud hint names no colour. One number, in the patch's first cell, counts the moves left. Enemy action `clouds{w, h, turns}`. Heroic: the Dust Devil (Westfall)
+opens by kicking up a 3x2 cloud for two moves.
+
+**Hidden orbs (#20, the orb modifier `hidden`, value = moves left).** An enemy covers a few random orbs. The cover is presentation only: the core, the sim and every rule know
+the colour, a covered orb moves, swaps, falls and matches like any other, and a match (or a reroll) takes the cover with the orb. The board view draws the cover (`hidden.tga`, a
+dark gem with a question mark) in place of the orb's own art, so the colour never shows: not in the sprite, its glow, the ghost that marks a held orb's slot, the strong/weak arrows
+over the enemies when you pick it up, or the fuse of a covered bomb. The one-time hints that say "there is a bomb / Poison / Blight here" skip covered orbs, the hide hint names no
+colour, and the live combo count for combo shields leaves covered orbs out (so it can only undercount). A covered orb shows what it was as it pops when matched, and when the cover
+comes off (after the number of moves it was cast with, ticking once per move). Enemy action `hide{n, turns}`. Heroic: Edwin VanCleef (Deadmines) opens with Smokescreen, five orbs for two
+moves. The sim and QA bots see the colours (they read the core), which is a deliberate simplification.
+
+**Tape (#22, a cell effect, `board.tape[cell] = moves left`).** An enemy tapes one or two columns (or rows) for N moves. A taped cell is a wall exactly like a
+locked orb: nothing there can be picked up and the held orb cannot enter it (the same wall predicate, `Board.isWall`: the drag stops at the tape, a diagonal slides along
+the free side, and `Game.submitMove` rejects a path that touches it with the reason `"taped"`, no turn, no RNG). The tape belongs to the cell: its orbs still match, still
+fall, and swap away when something else moves them, and the tape stays put. It counts down once per move and peels off at 0 (a cast with `turns = n` covers exactly the next
+n moves); a reroll leaves it. At most two lines are taped at once, and a cast never leaves the board without a legal swap (neither does locking, when tape is on the board).
+Enemy action `tape{axis, n, turns}` (random lines). Heroic: the Goblin Engineer (Deadmines) opens with Duct Tape, one column for two moves. Drawn as two crossed strips with
+the count in the corner.
+
+**Spinners (#23, a cell effect, `board.spin[cell] = moves left`).** An enemy puts spinners on a few random cells for N moves. While a spinner is on a cell, the orb there advances
+one type after **every swap of the move**, so the final type depends only on the board and the path (path length, not time): the same move on the same saved board always gives the same
+result, and a `/reload` replays it identically. The cycle is the five attributes and Heal in `Board.ORBS` order: **Fire, Frost, Nature, Holy, Shadow, Heal, then Fire again**. Blight,
+bombs and Poison are not in the cycle and stay as they are. The orb keeps its modifiers and its place; the spinner stays on its cell and ticks down once per move (a cast with
+`turns = n` covers exactly the next n moves). `Board.applyPath` does the spin after each swap, so the sim, the tutorial calibration and every bot see it; the board view applies the
+same rule at each swap of the drag, so the orb flips on screen while you hold it (the held orb too, if you drag it across a spinner), and the committed board is the one on screen.
+Enemy action `spinners{n, turns}`. Heroic: the Twilight Aquamancer (Blackfathom) opens with Whirlpool, four cells for three moves. A ring of three arrows marks a spinner, with the count.
+
+**Heroic effect of the second wave** (sim, 40 runs, 160 samples, hazards at the front of the enemy's cycle; the bots read the core, so covers and clouds cost them nothing and any change
+comes from the action each hazard displaces). Westfall (levels 12 and 14), Elwynn (8 and 10), Shadowfang (20 and 22) and Blackfathom (24 and 25) stay within the noise of 40 runs (about 5 points):
+every row moves 8 points or less (Shadowfang evolved leaders lose up to 8, Blackfathom murloc* gains 8). Deadmines Heroic was the exception: the Engineer's tape and VanCleef's smokescreen each take the
+place of an attack, and the pooled win rate went from 61% to 73% (single rows up 12 to 27 points). Its `atkMult` is now 2.05 (was 1.9), which puts the pooled rate at 63% (rows: murloc 43/48,
+murloc* 80/88, kobold 65/78, kobold* 100/100, peon 13/20, peon* 63/57 at levels 16/18). The normal-mode sim is byte-identical.
+
+**Fixed start position (#25, the optional run field `run.startCell`).** An enemy marks one random orb a move can start from (not a locked orb or a taped cell, and with at least one free neighbour to swap with) and the team's next move
+has to start there. `Game.submitMove` rejects any other path with the reason `"start"` (no turn, no RNG); the board view refuses the press before that (the orb shakes, "Start from
+the glow" floats up) and draws a pulsing gold ring on the marked orb. An accepted move uses the mark up, so an enemy can mark again the same turn; an active or a supply leaves it
+alone. It carries across floors and a `/reload`. A lock or tape that lands on the marked cell (or walls in all its neighbours) later in the same enemy phase clears the mark (the move would be impossible), and a
+saved mark that is no longer such an orb is dropped. Enemy action `forceStart{}`. Heroic: the Stonetusk Boar (Elwynn) opens with Charge. The sim and QA bots begin their paths on the marked cell.
 
 ## History
 

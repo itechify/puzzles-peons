@@ -113,7 +113,7 @@ local lowHp = run.hp < run.maxHp * 0.5
 local best, bestScore = nil, -1
 for k = 1, 400 do
   local b = Board.copy(run.board)
-  local start = rng:int(1, 30)
+  local start = run.startCell or rng:int(1, 30)   -- a forced start (#25)
   local path = { start }
   local cur = start
   local len = rng:int(3, 14)
@@ -127,7 +127,7 @@ for k = 1, 400 do
   end
   -- Locked orbs (#18) are walls: a path that touches one is not a legal move.
   local walled = false
-  for _, cell in ipairs(path) do if Board.isLocked(run.board, cell) then walled = true end end
+  for _, cell in ipairs(path) do if Board.isWall(run.board, cell) then walled = true end end
   if #path >= 2 and not walled then
     Board.applyPath(b, path)
     local res = Board.resolve(b, RNG.new(1), { noSkyfall = true })

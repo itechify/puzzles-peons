@@ -655,6 +655,24 @@ function Combat.makeIntent(run, e, rng)
   elseif a == "poisonOrbs" then
     -- Poison orbs: `n` random orbs become Poison when it lands.
     intent.n = spec.n
+  elseif a == "clouds" then
+    -- Clouds: a `w` x `h` patch of the board is covered for `turns` moves once it lands (where is picked then).
+    intent.w, intent.h, intent.turns = spec.w or 3, spec.h or 2, spec.turns
+  elseif a == "hide" then
+    -- Hidden orbs: `n` random orbs are covered for `turns` moves once it lands (the colour is known to the core only).
+    intent.n, intent.turns = spec.n, spec.turns
+  elseif a == "dim" then
+    -- Dimmed orbs: `n` random orbs cannot match for `turns` moves once it lands.
+    intent.n, intent.turns = spec.n, spec.turns
+  elseif a == "spinners" then
+    -- Spinners: `n` random cells spin their orb one type per swap of the move, for `turns` moves once it lands.
+    intent.n, intent.turns = spec.n, spec.turns
+  elseif a == "forceStart" then
+    -- Forced start: when it lands the next move must begin on one marked orb (no count: the cell is picked then).
+    intent.forced = true
+  elseif a == "tape" then
+    -- Tape: `n` random columns (axis "col") or rows (axis "row") are taped for `turns` moves once it lands.
+    intent.n, intent.axis, intent.turns = spec.n or 1, spec.axis or "col", spec.turns
   elseif a == "bombs" then
     -- Volatile Bombs: `n` random orbs become bombs with `fuse`; each one that goes off deals `amount`
     -- (pre-mitigation, like an attack's per-hit amount): spec.dmg when given, else ATK x spec.mult.
@@ -690,12 +708,17 @@ function Combat.intentDamage(run, it)
   return math.max(1, floor((it.amount or 0) * damageKeep(run))) * (it.hits or 1)
 end
 
--- Board hazards (Rising Water, Volatile Bombs), step 4b of a move: after the player's matches resolved
+-- Board hazards (Rising Water, Volatile Bombs, dimmed orbs), step 4b of a move: after the player's matches resolved
 -- and the statuses ticked, before the enemies act. Game.submitMove calls it only while an enemy is
 -- still alive (a move that clears the floor stops the clock). Draws no RNG. Emits nothing on a board
 -- with neither map, so normal runs keep their exact event log.
 --   statusTick { what = "flood", flooded = { {cell, turns} }, receded = { cells }, expired = true|nil }
 --   statusTick { what = "fuse", fuses = { {cell, fuse} } }                  (bombs still ticking)
+--   statusTick { what = "dim", dimmed = { {cell, turns} }, expired = { cells } }   (only while an orb is dimmed)
+--   statusTick { what = "hide", hidden = { {cell, turns} }, revealed = { cells } }  (only while an orb is covered)
+--   statusTick { what = "tape", taped = { {cell, turns} }, expired = { cells } }   (only while a cell is taped)
+--   statusTick { what = "cloud", clouded = { {cell, turns} }, expired = { cells } }  (only while a cloud is on the board)
+--   statusTick { what = "spin", spun = { {cell, turns} }, expired = { cells } }    (only while a spinner is on the board)
 --   explode { cells, hits = {dmg per bomb}, amount, hp, hpBefore, to = "blight", key, text, from }
 -- A bomb deals its stored damage through the team shield and leader damage reduction, like an attack
 -- hit (minimum 1, never below 0 HP). The explosion can defeat the team.
@@ -728,6 +751,24 @@ function Combat.tickBoard(run, events)
       ev.amount, ev.hp = total, run.hp
       events[#events + 1] = ev
     end
+  end
+  if b.mods then
+    local left, gone = ns.Board.tickMods(b, ns.Board.DIM)
+    if left then events[#events + 1] = { type = "statusTick", what = "dim", dimmed = left, expired = gone } end
+    local hid, shown = ns.Board.tickMods(b, ns.Board.HIDE)
+    if hid then events[#events + 1] = { type = "statusTick", what = "hide", hidden = hid, revealed = shown } end
+  end
+  if b.tape then
+    local left, gone = ns.Board.tickCells(b, "tape")
+    if left then events[#events + 1] = { type = "statusTick", what = "tape", taped = left, expired = gone } end
+  end
+  if b.cloud then
+    local left, gone = ns.Board.tickCells(b, "cloud")
+    if left then events[#events + 1] = { type = "statusTick", what = "cloud", clouded = left, expired = gone } end
+  end
+  if b.spin then
+    local left, gone = ns.Board.tickCells(b, "spin")
+    if left then events[#events + 1] = { type = "statusTick", what = "spin", spun = left, expired = gone } end
   end
 end
 
@@ -841,9 +882,40 @@ function Combat.enemyAct(run, i, rng, events, preemptive)
   elseif a == "poisonOrbs" then
     ev.changed = ns.Board.placePoison(run.board, rng, it.n or 0)
     ev.to = "poison"
+  elseif a == "clouds" then
+    ev.clouded, ev.rect = ns.Board.cloudRect(run.board, rng, it.w, it.h, it.turns)
+    ev.turns = it.turns
+  elseif a == "hide" then
+    ev.hidden = ns.Board.hideRandom(run.board, rng, it.n or 0, it.turns)
+    ev.turns = it.turns
+  elseif a == "dim" then
+    ev.dimmed = ns.Board.dimRandom(run.board, rng, it.n or 0, it.turns)
+    ev.turns = it.turns
+  elseif a == "tape" then
+    ev.taped, ev.lines = ns.Board.tapeLines(run.board, rng, it.axis, it.n or 1, it.turns)
+    ev.axis, ev.turns = it.axis, it.turns
+  elseif a == "spinners" then
+    ev.spun = ns.Board.spinRandom(run.board, rng, it.n or 0, it.turns)
+    ev.turns = it.turns
+  elseif a == "forceStart" then
+    -- One random orb a move can start from (not a wall, with a free neighbour). One draw, none when no cell qualifies.
+    local free = {}
+    for c = 1, ns.Board.size(run.board) do
+      if ns.Board.canStartFrom(run.board, c) then free[#free + 1] = c end
+    end
+    if #free > 0 then
+      run.startCell = free[rng:int(1, #free)]
+      ev.cell = run.startCell
+    end
   elseif a == "bombs" then
     ev.changed = ns.Board.placeBombs(run.board, rng, it.n or 0, it.fuse, it.amount, it.key, e.key)
     ev.to, ev.fuse, ev.dmg = "bomb", it.fuse, it.amount
+  end
+  -- A lock or tape that landed on the forced start cell, or took all its neighbours, frees the move instead (the player could not
+  -- start at all).
+  if run.startCell and not ns.Board.canStartFrom(run.board, run.startCell) then
+    run.startCell = nil
+    ev.startCleared = true
   end
   ev.hp = run.hp
   events[#events + 1] = ev

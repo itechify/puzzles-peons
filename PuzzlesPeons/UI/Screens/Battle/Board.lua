@@ -86,7 +86,8 @@ function Battle._onPickup(t)
   end
   -- Strong / weak arrows against each enemy for the held orb's attribute.
   local vm = s.vm
-  if vm and ns.Orbs then
+  -- t is nil for a covered orb (hidden): no arrows and no lit cards, which would give its colour away.
+  if vm and ns.Orbs and t then
     for i, e in ipairs(vm.enemies) do
       local slot = s.slots[i]
       local mult = (not e.dead and not BU.phased(e)) and ns.Orbs.mult(t, e.attr) or 1
@@ -147,6 +148,7 @@ function Battle._onMoveFinished(path)
   local db = ns.db
   if not db or not db.run or not ns.Game then return end
   setBusy(true)
+  s.view:SetStartCell(nil)   -- the forced start is used up (or refused: the sync below puts it back)
   local events, reason = ns.Game.submitMove(db, path, clock(), OFFER)
   if reason or not events or #events == 0 then
     -- Rejected (no turn passed): show the committed board again.

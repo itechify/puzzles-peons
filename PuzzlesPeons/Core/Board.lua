@@ -4,7 +4,7 @@ local ADDON, ns = ...
 -- Pure: no WoW API. Every change happens through functions here and returns what changed,
 -- so the UI can animate exactly what the rules did.
 --
--- Two optional maps ride on the board. Both are nil on a board that never used them (and go back to
+-- Optional maps ride on the board. Both are nil on a board that never used them (and go back to
 -- nil when emptied), so old saves and normal runs keep their exact shape:
 --   b.fx[i]   = { kind = "flooded", turns = n }   a cell effect (Rising Water). It belongs to the CELL:
 --               swaps, gravity and refill move orbs through it, and it never moves.
@@ -15,6 +15,9 @@ local ADDON, ns = ...
 --               are the mechanics' own, each a positive integer). Like meta it belongs to the ORB and moves with
 --               it, but a type change keeps it: only matching (clear), a reroll or Board.setMod removes a key.
 --               Kept apart from meta so the bomb rules never see it. Serialized as ";o=".
+--   b.tape[i], b.cloud[i], b.spin[i] = turns   more cell effects (tape, clouds, spinners), each a map cell -> moves left.
+--               Like fx they belong to the CELL (orbs move through them; they never move) and are checked by
+--               Board.CELL_KINDS. Serialized as ";t=", ";c=" and ";s=".
 
 local Board = {}
 ns.Board = Board
@@ -57,20 +60,40 @@ local function copyMap(m)
   return out
 end
 
+-- Cell effects that are plain maps cell -> moves left: field name on the board -> serialized letter.
+Board.CELL_KINDS = { tape = "t", cloud = "c", spin = "s" }
+local CELL_KIND_ORDER = { "tape", "cloud", "spin" }
+local CELL_FROM_LETTER = {}
+for kind, letter in pairs(Board.CELL_KINDS) do CELL_FROM_LETTER[letter] = kind end
+
+local function copyNumMap(m)
+  if not m then return nil end
+  local out
+  for i, v in pairs(m) do
+    out = out or {}
+    out[i] = v
+  end
+  return out
+end
+
 function Board.copy(b)
   local out = Board.new(b.cols, b.rows)
   for i = 1, Board.size(b) do out.cells[i] = b.cells[i] end
   out.fx = copyMap(b.fx)
   out.meta = copyMap(b.meta)
   out.mods = copyMap(b.mods)
+  for _, kind in ipairs(CELL_KIND_ORDER) do out[kind] = copyNumMap(b[kind]) end
   return out
 end
 
--- Drops an empty fx / meta map, so a board that no longer has any keeps its plain shape.
+-- Drops an empty fx / meta / mods / cell-effect map, so a board that no longer has any keeps its plain shape.
 local function tidy(b)
   if b.fx and next(b.fx) == nil then b.fx = nil end
   if b.meta and next(b.meta) == nil then b.meta = nil end
   if b.mods and next(b.mods) == nil then b.mods = nil end
+  for _, kind in ipairs(CELL_KIND_ORDER) do
+    if b[kind] and next(b[kind]) == nil then b[kind] = nil end
+  end
 end
 
 local function sortedKeys(m)
@@ -161,6 +184,11 @@ function Board.lock(b, cells)
     if room <= 0 then break end
     if b.cells[i] ~= nil and not Board.isLocked(b, i) then
       Board.setMod(b, i, "lock", 1)
+      -- With tape on the board a lock could leave no legal swap: stop before that one.
+      if b.tape and not Board.hasLegalSwap(b) then
+        Board.setMod(b, i, "lock", nil)
+        break
+      end
       out[#out + 1] = i
       room = room - 1
     end
@@ -198,6 +226,217 @@ function Board.unlockAll(b)
   end
   for _, i in ipairs(out) do Board.setMod(b, i, "lock", nil) end
   return out
+end
+
+------------------------------------------------------------------------ Dimmed orbs (orb modifier "unmatchable")
+
+-- A dimmed orb cannot be part of a match for N turns: Board.findCombos leaves it out, so it breaks a line exactly like
+-- an orb on a flooded cell. It still moves, swaps and falls, and still keeps its other modifiers. The value is the turns
+-- left (Board.tickMods counts it down, one per move, and removes it at 0); a clear or a reroll drops it with the orb.
+Board.DIM = "unmatchable"
+
+-- Does the orb on cell i sit out of every line (dimmed)?
+function Board.isDim(b, i)
+  return b.mods ~= nil and b.mods[i] ~= nil and b.cells[i] ~= nil and b.mods[i][Board.DIM] ~= nil
+end
+
+-- Is cell i unable to take part in a line: under water or holding a dimmed orb?
+function Board.inert(b, i)
+  return Board.flooded(b, i) or Board.isDim(b, i)
+end
+
+-- Sets modifier `key` = turns on up to n random orbs that do not have it yet (any orb type, locked or not). Draws like
+-- Board.convertRandom: one shuffle of the candidates. Returns the cells, sorted.
+function Board.markRandom(b, rng, key, n, turns)
+  local candidates = {}
+  for i = 1, Board.size(b) do
+    if b.cells[i] ~= nil and Board.mod(b, i, key) == nil then candidates[#candidates + 1] = i end
+  end
+  rng:shuffle(candidates)
+  turns = math.max(1, math.floor(tonumber(turns) or 1))
+  local out = {}
+  for k = 1, math.min(math.max(0, math.floor(tonumber(n) or 0)), #candidates) do
+    Board.setMod(b, candidates[k], key, turns)
+    out[#out + 1] = candidates[k]
+  end
+  table.sort(out)
+  return out
+end
+
+-- Hidden orbs (orb modifier "hidden", value = moves left): the model knows the orb's type, only the board view covers it.
+-- Nothing in the rules changes: a hidden orb moves, swaps, falls and matches like any other, and a match (or a reroll) takes the
+-- modifier with the orb. Board.tickMods counts it down once per move and the cover comes off at 0.
+Board.HIDE = "hidden"
+
+function Board.isHidden(b, i)
+  return b.mods ~= nil and b.mods[i] ~= nil and b.cells[i] ~= nil and b.mods[i][Board.HIDE] ~= nil
+end
+
+-- Covers up to n random orbs for `turns` moves. One shuffle, like Board.dimRandom. Returns the cells, sorted.
+function Board.hideRandom(b, rng, n, turns)
+  return Board.markRandom(b, rng, Board.HIDE, n, turns)
+end
+
+-- Dims up to n random orbs for `turns` moves (see above). Returns the cells, sorted.
+function Board.dimRandom(b, rng, n, turns)
+  return Board.markRandom(b, rng, Board.DIM, n, turns)
+end
+
+-- One turn passes for every orb carrying modifier `key` (a turn count). Returns left = { {cell, turns}, ... } (still
+-- counting, sorted) and gone = { cells } (those that reached 0 and lost it), or nil, nil when no orb has the key (so a
+-- board without it adds nothing to the event log).
+function Board.tickMods(b, key)
+  if not b.mods then return nil, nil end
+  local left, gone, any = {}, {}, false
+  for _, i in ipairs(sortedKeys(b.mods)) do
+    local v = b.mods[i][key]
+    if v ~= nil then
+      any = true
+      v = v - 1
+      if v <= 0 then
+        Board.setMod(b, i, key, nil)
+        gone[#gone + 1] = i
+      else
+        b.mods[i][key] = v
+        left[#left + 1] = { cell = i, turns = v }
+      end
+    end
+  end
+  if not any then return nil, nil end
+  return left, gone
+end
+
+------------------------------------------------------------------------ Cell effects: tape, clouds, spinners
+
+-- Turns left of cell effect `kind` on cell i (nil when none).
+function Board.cellTurns(b, kind, i)
+  return b[kind] and b[kind][i] or nil
+end
+
+-- Puts effect `kind` on `cells` for `turns` moves (a cell that has it keeps the longer count). Returns the cells, sorted.
+function Board.setCells(b, kind, cells, turns)
+  turns = math.max(1, math.floor(tonumber(turns) or 1))
+  local out = {}
+  for _, i in ipairs(cells or {}) do
+    b[kind] = b[kind] or {}
+    if turns > (b[kind][i] or 0) then b[kind][i] = turns end
+    out[#out + 1] = i
+  end
+  table.sort(out)
+  return out
+end
+
+-- One move passes for effect `kind`. Returns left = { {cell, turns} } (sorted) and gone = { cells } (those that reached 0), or
+-- nil, nil when the board has none of it (so a board without it adds nothing to the event log).
+function Board.tickCells(b, kind)
+  local m = b[kind]
+  if not m or next(m) == nil then return nil, nil end
+  local left, gone = {}, {}
+  for _, i in ipairs(sortedKeys(m)) do
+    local v = (tonumber(m[i]) or 1) - 1
+    if v <= 0 then
+      m[i] = nil
+      gone[#gone + 1] = i
+    else
+      m[i] = v
+      left[#left + 1] = { cell = i, turns = v }
+    end
+  end
+  tidy(b)
+  return left, gone
+end
+
+-- Is the cell taped? A taped column or row is a wall like a locked orb: nothing there can be picked up or entered by the
+-- held orb, but its orbs still match and fall.
+function Board.isTaped(b, i)
+  return b.tape ~= nil and b.tape[i] ~= nil
+end
+
+-- Can the held orb neither start on nor enter cell i? (a locked orb or a taped cell)
+function Board.isWall(b, i)
+  return Board.isTaped(b, i) or Board.isLocked(b, i)
+end
+
+-- Can a move start on cell i? It needs an orb that is not a wall and at least one neighbour that is a free orb too (else the
+-- held orb could not swap with anything). Used for a forced start, which must never leave the player without a legal move.
+function Board.canStartFrom(b, i)
+  if b.cells[i] == nil or Board.isWall(b, i) then return false end
+  local c, r = Board.cr(b, i)
+  for dc = -1, 1 do
+    for dr = -1, 1 do
+      if (dc ~= 0 or dr ~= 0) and Board.inBounds(b, c + dc, r + dr) then
+        local j = Board.idx(b, c + dc, r + dr)
+        if b.cells[j] ~= nil and not Board.isWall(b, j) then return true end
+      end
+    end
+  end
+  return false
+end
+
+-- True when two neighbouring cells are both free of walls, so some swap exists.
+function Board.hasLegalSwap(b)
+  for i = 1, Board.size(b) do
+    if b.cells[i] ~= nil and not Board.isWall(b, i) then
+      local c, r = Board.cr(b, i)
+      for dc = -1, 1 do
+        for dr = -1, 1 do
+          if (dc ~= 0 or dr ~= 0) and Board.inBounds(b, c + dc, r + dr) then
+            local j = Board.idx(b, c + dc, r + dr)
+            if b.cells[j] ~= nil and not Board.isWall(b, j) then return true end
+          end
+        end
+      end
+    end
+  end
+  return false
+end
+
+-- Clouds (a cell effect, b.cloud[cell] = moves left): an enemy covers a w x h rectangle of the board. Presentation only: the
+-- rules do not change, so covered orbs still move, swap, fall and match. The board view draws a cloud over the cell and the player
+-- cannot read the orbs under it (the core still can). The rectangle is placed with two draws (column, then row of its top-left
+-- cell); one that does not fit the board is cut down to the board. Returns the cells (sorted) and the rectangle { c, r, w, h }.
+function Board.cloudRect(b, rng, w, h, turns)
+  w = math.max(1, math.min(b.cols, math.floor(tonumber(w) or 1)))
+  h = math.max(1, math.min(b.rows, math.floor(tonumber(h) or 1)))
+  local c0 = rng:int(1, b.cols - w + 1)
+  local r0 = rng:int(1, b.rows - h + 1)
+  local cells = {}
+  for r = r0, r0 + h - 1 do
+    for c = c0, c0 + w - 1 do cells[#cells + 1] = Board.idx(b, c, r) end
+  end
+  return Board.setCells(b, "cloud", cells, turns), { c = c0, r = r0, w = w, h = h }
+end
+
+-- Is the cell under a cloud?
+function Board.isCloudy(b, i)
+  return b.cloud ~= nil and b.cloud[i] ~= nil
+end
+
+-- Tape: `n` random lines (columns when axis is "col", rows when "row") are taped for `turns` moves. At most 2 lines at once,
+-- fewer if a legal swap would be lost (with locks on the board). Draws one shuffle of the line numbers, whatever happens
+-- after. Returns the taped cells (sorted) and the lines taped (sorted).
+function Board.tapeLines(b, rng, axis, n, turns)
+  local count = axis == "row" and b.rows or b.cols
+  local lines = {}
+  for k = 1, count do lines[k] = k end
+  rng:shuffle(lines)
+  n = math.min(math.max(0, math.floor(tonumber(n) or 0)), 2, count)
+  local chosen = {}
+  for k = 1, n do chosen[k] = lines[k] end
+  while #chosen > 0 do
+    local probe = Board.copy(b)
+    local cells = {}
+    for _, line in ipairs(chosen) do
+      for _, i in ipairs(Board.lineCells(b, axis == "row" and "row" or "col", line)) do cells[#cells + 1] = i end
+    end
+    Board.setCells(probe, "tape", cells, turns)
+    if Board.hasLegalSwap(probe) then
+      table.sort(chosen)
+      return Board.setCells(b, "tape", cells, turns), chosen
+    end
+    chosen[#chosen] = nil
+  end
+  return {}, {}
 end
 
 ------------------------------------------------------------------------ Enhanced orbs (orb modifier "plus")
@@ -323,6 +562,13 @@ function Board.serialize(b)
     end
     if #parts > 0 then s = s .. ";o=" .. table.concat(parts, ",") end
   end
+  for _, kind in ipairs(CELL_KIND_ORDER) do
+    if b[kind] and next(b[kind]) then
+      local parts = {}
+      for _, i in ipairs(sortedKeys(b[kind])) do parts[#parts + 1] = int(i) .. ":" .. int(b[kind][i]) end
+      s = s .. ";" .. Board.CELL_KINDS[kind] .. "=" .. table.concat(parts, ",")
+    end
+  end
   return s
 end
 
@@ -346,6 +592,12 @@ function Board.deserialize(s)
           b.meta[tonumber(i)] = { fuse = tonumber(fuse), dmg = tonumber(dmg),
             src = src ~= "" and src or nil, from = from ~= "" and from or nil }
         end
+      end
+    elseif key and CELL_FROM_LETTER[key] then
+      local kind = CELL_FROM_LETTER[key]
+      for i, t in string.gmatch(body, "(%d+):(%d+)") do
+        b[kind] = b[kind] or {}
+        b[kind][tonumber(i)] = tonumber(t)
       end
     elseif key == "o" then
       for item in string.gmatch(body, "[^,]+") do
@@ -378,9 +630,37 @@ function Board.swap(b, i, j)
   if o then o[i], o[j] = o[j], o[i] end
 end
 
+-- Spinners (a cell effect, b.spin[cell] = moves left): the orb on a spinner cell advances one type along Board.SPIN_ORDER
+-- after EVERY swap of a move, so its final type depends only on the board and the path (never on time): the same move on the
+-- same saved board always gives the same result, and a /reload replays it. The cycle is the five attributes and Heal, in
+-- Board.ORBS order: Fire, Frost, Nature, Holy, Shadow, Heal, then Fire again. Blight, bombs and Poison are not in the cycle and
+-- stay as they are. The orb keeps its modifiers and its place; only its type changes (Board.setType).
+Board.SPIN_ORDER = Board.ORBS
+local SPIN_NEXT = {}
+for k, t in ipairs(Board.SPIN_ORDER) do SPIN_NEXT[t] = Board.SPIN_ORDER[k % #Board.SPIN_ORDER + 1] end
+
+-- The type after one spin (nil for an orb type that does not spin).
+function Board.spinNext(t)
+  return SPIN_NEXT[t]
+end
+
+-- Advances every orb that sits on a spinner one type. Returns the changed cells (sorted, each once). No RNG.
+function Board.spin(b)
+  local changed = {}
+  if not b.spin then return changed end
+  for _, i in ipairs(sortedKeys(b.spin)) do
+    local nxt = SPIN_NEXT[b.cells[i]]
+    if nxt then
+      Board.setType(b, i, nxt)
+      changed[#changed + 1] = i
+    end
+  end
+  return changed
+end
+
 -- Applies a drag path (list of cell indices, path[1] = where the orb was picked up).
--- Each step swaps the held orb with the orb in the next cell. Returns the number of swaps.
--- Errors on a non-adjacent step: the UI must only produce valid paths.
+-- Each step swaps the held orb with the orb in the next cell, and then every spinner turns its orb one type (Board.spin).
+-- Returns the number of swaps. Errors on a non-adjacent step: the UI must only produce valid paths.
 function Board.applyPath(b, path)
   local swaps = 0
   for k = 2, #path do
@@ -389,9 +669,23 @@ function Board.applyPath(b, path)
       assert(Board.adjacent(b, a, z), "path step is not adjacent")
       Board.swap(b, a, z)
       swaps = swaps + 1
+      if b.spin then Board.spin(b) end
     end
   end
   return swaps
+end
+
+-- Puts spinners on up to n random cells that have an orb and no spinner yet, for `turns` moves. One shuffle of the candidates
+-- (like convertRandom). Returns the cells, sorted.
+function Board.spinRandom(b, rng, n, turns)
+  local candidates = {}
+  for i = 1, Board.size(b) do
+    if b.cells[i] ~= nil and not (b.spin and b.spin[i]) then candidates[#candidates + 1] = i end
+  end
+  rng:shuffle(candidates)
+  local pick = {}
+  for k = 1, math.min(math.max(0, math.floor(tonumber(n) or 0)), #candidates) do pick[k] = candidates[k] end
+  return Board.setCells(b, "spin", pick, turns)
 end
 
 -- Would placing `t` at (c, r) complete a run of three with the two cells to the left or above?
@@ -427,12 +721,13 @@ end
 -- `unmatchable` (optional set of types) never match.
 -- Rising Water: an orb on a flooded cell never counts. The cell breaks a line like an empty one, so
 -- "FFF~F" (~ = flooded) is a 3-match of the first three, and a line needs 3 dry orbs in a row.
+-- Dimmed orbs (the "unmatchable" modifier) are the same: a dimmed orb never counts and breaks a line.
 function Board.findCombos(b, unmatchable)
   local cols, rows, cells = b.cols, b.rows, b.cells
-  if b.fx and next(b.fx) then
+  if (b.fx and next(b.fx)) or (b.mods and next(b.mods)) then
     local dry = {}
     for i = 1, cols * rows do
-      if not Board.flooded(b, i) then dry[i] = cells[i] end
+      if not Board.inert(b, i) then dry[i] = cells[i] end
     end
     cells = dry
   end
@@ -616,19 +911,19 @@ function Board.gravity(b)
   return falls
 end
 
--- The orb a cell shows for line-finding: nil off the board, on an empty cell or on a flooded one (a flooded
--- orb never counts, exactly like Board.findCombos).
+-- The orb a cell shows for line-finding: nil off the board, on an empty cell, on a flooded one or on a dimmed orb
+-- (neither counts, exactly like Board.findCombos).
 local function lineType(b, c, r)
   if not Board.inBounds(b, c, r) then return nil end
   local i = Board.idx(b, c, r)
-  if Board.flooded(b, i) then return nil end
+  if Board.inert(b, i) then return nil end
   return b.cells[i]
 end
 
 -- Would an orb of type t on cell i make a line of 3+ with the cells around it as they are now? Empty and
 -- flooded cells break a line. Looks in all four directions, so it is right for a cell filled in any order.
 function Board.wouldMatch(b, i, t)
-  if Board.flooded(b, i) then return false end
+  if Board.inert(b, i) then return false end
   local c, r = Board.cr(b, i)
   local function run(dc, dr)
     local n = 0

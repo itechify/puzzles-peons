@@ -324,6 +324,17 @@ ns.Leaders = {
 --                                after `fuse` moves explodes for ATK x mult (or a flat `dmg`) and turns Blight
 --   lock{n | of}                 Locked orbs: n random orbs, or every orb of type `of`, are locked (they cannot be
 --                                picked up or moved through; matching them frees them). At most Board.LOCK_MAX at once.
+--   clouds{w, h, turns}          Clouds: a w x h patch of the board (placed at random) is drawn as a cloud for `turns` moves. The orbs under
+--                                it still move and match; the player just cannot read them.
+--   hide{n, turns}               Hidden orbs: n random orbs show a cover for `turns` moves (until matched). Only the board view hides the colour;
+--                                the core and the rules know it.
+--   dim{n, turns}                Dimmed orbs: n random orbs cannot be part of a match for `turns` moves (they break a line, like
+--                                an orb under water). They still move, swap and fall.
+--   tape{axis, n, turns}         Tape: n random columns ("col") or rows ("row"), at most 2, are taped for `turns` moves: nothing in
+--                                them can be picked up or entered by the held orb, but their orbs still match and fall.
+--   spinners{n, turns}           Spinners: n random cells turn the orb on them one type per swap of the move (Fire, Frost, Nature, Holy,
+--                                Shadow, Heal, Fire...; Board.SPIN_ORDER) for `turns` moves. The final type depends only on the path.
+--   forceStart{}                 Forced start: the team's next move must begin on one marked orb (a random free orb picked when it lands).
 --   poisonOrbs{n}                Poison orbs: n random orbs become Poison (matching one hurts the team). At most Board.POISON_MAX.
 -- bind{turns, n}: `n` (default 1) members at once (Blackfathom, Kelris's Sleep).
 ns.EnemyActions = {
@@ -423,6 +434,12 @@ ns.EnemyActions = {
   -- Hazards that only Heroic enemies cast (Dungeons heroic.hazards): locked orbs and Poison orbs.
   chains_of_justice = { action = "lock", name = "Chains of Justice", n = 4, icon = I .. "Spell_Frost_ChainsOfIce" },
   poison_flask = { action = "poisonOrbs", name = "Poison Flask", n = 3, icon = I .. "Spell_Nature_CorrosiveBreath" },
+  dust_cloud = { action = "clouds", name = "Dust Cloud", w = 3, h = 2, turns = 2, icon = I .. "Spell_Shadow_PlagueCloud" },
+  smokescreen = { action = "hide", name = "Smokescreen", n = 5, turns = 2, icon = I .. "Ability_Rogue_Smoke" },
+  whirlpool = { action = "spinners", name = "Whirlpool", n = 4, turns = 3, icon = I .. "Spell_Nature_Cyclone" },
+  charge_mark = { action = "forceStart", name = "Charge", icon = I .. "Ability_Hunter_Pet_Boar" },
+  duct_tape = { action = "tape", name = "Duct Tape", axis = "col", n = 1, turns = 2, icon = I .. "INV_Misc_Net_01" },
+  numbing_chill = { action = "dim", name = "Numbing Chill", n = 4, turns = 2, icon = I .. "Spell_Frost_FrostNova" },
   -- A template no enemy uses: locks every orb of one type (`of`) instead of random ones.
   lock_down = { action = "lock", name = "Lock Down", of = "fire", icon = I .. "Spell_Frost_ChainsOfIce" },
   bomb_volley = { action = "bombs", name = "Bomb Volley", n = 5, fuse = 2, mult = 0.7, icon = I .. "INV_Misc_Bomb_02" },

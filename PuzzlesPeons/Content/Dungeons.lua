@@ -72,6 +72,8 @@ ns.Dungeons = {
         text = "Blight orbs fall in with the rest. Match them away before they clog the board." },
       recommended = 8,
       hpMult = 4.5, atkMult = 3.5, rewardMult = 1.5, contractGain = 2, bossDrop = 0.5,
+      -- The Stonetusk Boar opens with a charge: the next move has to start from one marked orb.
+      hazards = { stonetusk_boar = { "charge_mark" } },
       medal = { gold = 150 },
     },
     tutorial = {
@@ -139,8 +141,8 @@ ns.Dungeons = {
         text = "Heal orbs fall half as often. Don't waste any." },
       recommended = 12,
       hpMult = 4, atkMult = 1.35, rewardMult = 1.5, contractGain = 2, bossDrop = 0.5,
-      -- The Watchman opens with a flask: three Poison orbs.
-      hazards = { defias_watchman = { "poison_flask" } },
+      -- The Watchman opens with a flask: three Poison orbs; the Dust Devil opens by kicking up a cloud over a 3x2 patch.
+      hazards = { defias_watchman = { "poison_flask" }, dust_devil = { "dust_cloud" } },
       medal = { gold = 300 },
     },
   },
@@ -168,7 +170,11 @@ ns.Dungeons = {
       modifier = { key = "fog", name = "Fog of the Foundry", seconds = 1, combos = 1,
         text = "You get 1 s less to move, and boss shields need 1 more combo." },
       recommended = 16,
-      hpMult = 2.5, atkMult = 1.9, rewardMult = 1.5, contractGain = 2, bossDrop = 0.5,
+      -- atkMult 2.05 (was 1.9): the Engineer's tape and VanCleef's smokescreen each take the place of an attack, which made the sim
+      -- 12 to 27 points easier (pooled win rate 61% to 73%); 2.05 puts it back at about 62%.
+      hpMult = 2.5, atkMult = 2.05, rewardMult = 1.5, contractGain = 2, bossDrop = 0.5,
+      -- The Goblin Engineer opens by taping a column shut; VanCleef opens in a smokescreen that covers five orbs.
+      hazards = { goblin_engineer = { "duct_tape" }, edwin_vancleef = { "smokescreen" } },
       medal = { gold = 500 },
     },
   },
@@ -204,8 +210,8 @@ ns.Dungeons = {
       -- top: x1.25 / x1.15 puts evolved leaders with a helper at about 60-70% at levels 20-22 (sim, Revision 5).
       recommended = 20,
       hpMult = 1.25, atkMult = 1.15, rewardMult = 1.5, contractGain = 2, bossDrop = 0.5,
-      -- Springvale opens by chaining four orbs. Spectral Wail and the Purification Draught unlock them.
-      hazards = { commander_springvale = { "chains_of_justice" } },
+      -- Springvale opens by chaining four orbs; the Tormented Spirit opens with a chill that dims four. Spectral Wail and the Purification Draught unlock them.
+      hazards = { commander_springvale = { "chains_of_justice" }, tormented_spirit = { "numbing_chill" } },
       medal = { gold = 700 },
     },
   },
@@ -242,6 +248,8 @@ ns.Dungeons = {
       -- which left the Murloc squad at 57% and the Peon squad (with the Whelp) at 41%.
       recommended = 24,
       hpMult = 1.05, atkMult = 1.0, rewardMult = 1.5, contractGain = 2, bossDrop = 0.5,
+      -- The Twilight Aquamancer opens with a whirlpool: four cells that spin their orb with every swap.
+      hazards = { twilight_aquamancer = { "whirlpool" } },
       medal = { gold = 850 },
     },
   },

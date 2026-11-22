@@ -79,7 +79,7 @@ function Battle._presentEffects(effects, seq, x0, y0, ownAttr, slotIdx)
       seq:AddAsync(function(done, instant)
         if instant then done() return end
         local b = ns.Board.deserialize(eff.board)
-        S.view:SetModsFrom(b)   -- a reroll drops every lock and sparkle; a board change keeps them on their cells
+        S.view:SetModsFrom(b)   -- a reroll drops every lock, sparkle, dimming and cover; a board change keeps them on their cells
         local cur = S.view:GetCells()
         local changed = {}
         for i = 1, #b.cells do

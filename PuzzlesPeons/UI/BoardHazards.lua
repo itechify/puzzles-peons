@@ -30,15 +30,27 @@ end
 
 -- Reads board.fx / board.meta (a board table or a deserialized string) into the view's maps.
 function View:_readMaps(board)
-  self.flood, self.meta, self.lock, self.plus = {}, {}, {}, {}
+  self.flood, self.meta, self.lock, self.dim, self.tape, self.spin, self.hid, self.plus = {}, {}, {}, {}, {}, {}, {}, {}
+  self.cloud = {}
   for i, e in pairs(type(board.fx) == "table" and board.fx or {}) do
     if type(e) == "table" and e.kind == "flooded" then self.flood[i] = e.turns end
   end
   for i, m in pairs(type(board.meta) == "table" and board.meta or {}) do
     if type(m) == "table" and board.cells[i] == "bomb" then self.meta[i] = m.fuse end
   end
+  for i, turns in pairs(type(board.tape) == "table" and board.tape or {}) do
+    if type(turns) == "number" then self.tape[i] = turns end
+  end
+  for i, turns in pairs(type(board.cloud) == "table" and board.cloud or {}) do
+    if type(turns) == "number" then self.cloud[i] = turns end
+  end
+  for i, turns in pairs(type(board.spin) == "table" and board.spin or {}) do
+    if type(turns) == "number" then self.spin[i] = turns end
+  end
   for i, m in pairs(type(board.mods) == "table" and board.mods or {}) do
     if type(m) == "table" and m.lock and board.cells[i] ~= nil then self.lock[i] = true end
+    if type(m) == "table" and m.unmatchable and board.cells[i] ~= nil then self.dim[i] = m.unmatchable end
+    if type(m) == "table" and m.hidden and board.cells[i] ~= nil then self.hid[i] = m.hidden end
     if type(m) == "table" and m.plus and board.cells[i] ~= nil then self.plus[i] = true end
   end
 end
@@ -51,11 +63,36 @@ function View:_sameMaps(board)
     if self.flood[i] ~= turns then return false end
     local m = board.meta and board.meta[i]
     if self.meta[i] ~= (type(m) == "table" and m.fuse or nil) then return false end
+    if self.tape[i] ~= (board.tape and board.tape[i] or nil) then return false end
+    if self.spin[i] ~= (board.spin and board.spin[i] or nil) then return false end
+    if self.cloud[i] ~= (board.cloud and board.cloud[i] or nil) then return false end
     local o = board.mods and board.mods[i]
     if (self.lock[i] or false) ~= ((type(o) == "table" and o.lock and board.cells[i] ~= nil) and true or false) then return false end
+    if self.dim[i] ~= ((type(o) == "table" and board.cells[i] ~= nil) and o.unmatchable or nil) then return false end
+    if self.hid[i] ~= ((type(o) == "table" and board.cells[i] ~= nil) and o.hidden or nil) then return false end
     if (self.plus[i] or false) ~= ((type(o) == "table" and o.plus and board.cells[i] ~= nil) and true or false) then return false end
   end
   return true
+end
+
+-- The orb modifiers the view shows, in board.mods shape, for Board.findCombos on the view's cells (live combo count):
+-- dimmed orbs never count there either.
+function View:GetMods()
+  local mods
+  for i, turns in pairs(self.dim) do
+    mods = mods or {}
+    mods[i] = { unmatchable = turns }
+  end
+  -- A covered orb's colour (hidden, or under a cloud) is not the player's to know: the live count leaves it out (so it can only undercount).
+  for i in pairs(self.hid) do
+    mods = mods or {}
+    mods[i] = mods[i] or { unmatchable = 1 }
+  end
+  for i in pairs(self.cloud) do
+    mods = mods or {}
+    mods[i] = mods[i] or { unmatchable = 1 }
+  end
+  return mods
 end
 
 -- The flooded cells in board.fx shape, for Board.findCombos on the view's cells (live combo count).
@@ -210,7 +247,7 @@ function View:SetFuses(list)
       local orb = self.orbs[i]
       if orb then
         orb:SetFuse(f.fuse)
-        if k > 0.2 then
+        if k > 0.2 and not (self.hid[i] or self.cloud[i]) then   -- a covered bomb gives no flash
           local urgent = (f.fuse or 0) <= 1
           orb.flash:SetVertexColor(1, urgent and 0.35 or 0.7, urgent and 0.2 or 0.3)
           self:_tween(0.3 * k, function(p) orb.flash:SetAlpha(0.7 * (1 - p)) end,
@@ -246,15 +283,22 @@ end
 -- The held orb never rides over a locked orb. The line from the centre of the tracker's cell to the cursor is cut where it
 -- first enters a locked cell (a slab test against the cell's rectangle), so the orb stops at the lock's edge like it stops
 -- at the board edge; a line that does not cross a lock leaves the point as it is.
+function View:IsWall(i)
+  return self:IsLocked(i) or self.tape[i] ~= nil
+end
+
 function View:_wallClamp(x, y)
-  if next(self.lock) == nil or not self.tracker then return x, y end
+  if (next(self.lock) == nil and next(self.tape) == nil) or not self.tracker then return x, y end
   local cs = self.cs
   local cx, cy = self:CellCenter(self.tracker.cell)
   local dx, dy = x - cx, y - cy
   if dx == 0 and dy == 0 then return x, y end
   local best = 1
-  for i in pairs(self.lock) do
-    if self:IsLocked(i) then
+  local walls = {}
+  for i in pairs(self.lock) do walls[#walls + 1] = i end
+  for i in pairs(self.tape) do walls[#walls + 1] = i end
+  for _, i in ipairs(walls) do
+    if self:IsWall(i) then
       local l = ((i - 1) % self.cols) * cs
       local t = math.floor((i - 1) / self.cols) * cs
       local t0, t1 = 0, 1
@@ -369,6 +413,69 @@ function View:_lockedBump(cell)
   self:_wake()
 end
 
+------------------------------------------------------------------------ dimmed orbs
+
+-- Replaces every per-orb modifier the view draws (locks and dimmings), no animation. After a reroll, which drops them all.
+function View:ClearOrbMods()
+  self.dim = {}
+  self.hid = {}
+  self:SetLocks({})
+  self:SetPlusMap({})
+  for i = 1, self.cols * self.rows do
+    local orb = self.orbs[i]
+    if orb then orb:SetDim(nil); orb:SetHidden(false) end
+  end
+end
+
+-- An enemy dims `cells` for `turns` moves: each orb darkens with a cold flash.
+function View:PlayDim(cells, turns)
+  local k = animK()
+  for n, i in ipairs(cells or {}) do
+    self.dim[i] = turns or 1
+    local orb = self.orbs[i]
+    if orb then
+      orb:SetDim(turns or 1)
+      if k > 0.2 then
+        local x, y = self:CellCenter(i)
+        local delay = (n - 1) * 0.04 * k
+        self:_tween(0.3 * k, function(p)
+          orb.flash:SetVertexColor(0.55, 0.7, 1)
+          orb.flash:SetAlpha(0.8 * (1 - p))
+        end, function()
+          orb.flash:SetAlpha(0)
+          orb.flash:SetVertexColor(1, 1, 1)
+        end, delay, true)
+        self:_sparkle(x, y, 0.6, 0.78, 1, self.cs * 0.9, 0.25 * max(k, 0.6), delay)
+      end
+    end
+  end
+  self:_wake()
+end
+
+-- One move passed: `left` = { {cell, turns} } still dimmed (their numbers drop), `gone` = cells that are back to normal.
+function View:TickDims(left, gone)
+  local k = animK()
+  for _, d in ipairs(left or {}) do
+    if d.cell and self.cells[d.cell] ~= nil then
+      self.dim[d.cell] = d.turns
+      local orb = self.orbs[d.cell]
+      if orb then orb:SetDim(d.turns) end
+    end
+  end
+  for _, i in ipairs(gone or {}) do
+    self.dim[i] = nil
+    local orb = self.orbs[i]
+    if orb then
+      orb:SetDim(nil)
+      if k > 0.2 then
+        local x, y = self:CellCenter(i)
+        self:_sparkle(x, y, 1, 0.95, 0.75, self.cs * 0.9, 0.25 * max(k, 0.6), 0)
+      end
+    end
+  end
+  self:_wake()
+end
+
 ------------------------------------------------------------------------ enhanced orbs
 
 -- Replaces the sparkle map (a set of cells) and repaints, no animation.
@@ -385,15 +492,25 @@ end
 -- drops every modifier) or a board change (which keeps them on their cells): the board string says which.
 function View:SetModsFrom(board)
   if type(board) == "string" then board = ns.Board.deserialize(board) end
-  local lock, plus = {}, {}
+  local lock, plus, dim, hid = {}, {}, {}, {}
   for i, m in pairs(type(board) == "table" and type(board.mods) == "table" and board.mods or {}) do
     if type(m) == "table" and board.cells[i] ~= nil then
       if m.lock then lock[i] = true end
       if m.plus then plus[i] = true end
+      if m.unmatchable then dim[i] = m.unmatchable end
+      if m.hidden then hid[i] = m.hidden end
     end
   end
   self:SetLocks(lock)
   self:SetPlusMap(plus)
+  self.dim, self.hid = dim, hid
+  for i = 1, self.cols * self.rows do
+    local orb = self.orbs[i]
+    if orb then
+      orb:SetDim(dim[i])
+      orb:SetHidden(hid[i] ~= nil)
+    end
+  end
 end
 
 -- Orbs become enhanced (the active effect "enhance"): the model takes them now, each sparkle pops on with a gold flash.
@@ -404,7 +521,8 @@ function View:PlayEnhance(cells)
     local orb = self.orbs[i]
     if orb then
       orb:SetPlus(true)
-      if k > 0.2 then
+      -- Under a cover (hidden, or a cloud) the pop and the sparkle stay out: they would show the orb is enhanced.
+      if k > 0.2 and not self.hid[i] and not self.cloud[i] then
         local x, y = self:CellCenter(i)
         local size = self.orbSize
         local delay = (n - 1) * 0.03 * k

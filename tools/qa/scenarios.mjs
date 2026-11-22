@@ -35,6 +35,7 @@ const REQUIRED = [
   'statusTick:noSkyfall',
   // Locked orbs and Poison orbs (Heroic hazards) and their counters.
   'enemyAction:lock', 'enemyAction:poisonOrbs', 'poisonOrbs', 'active:unlock', 'active:cleanse',
+  // Board hazards 2: 'enemyAction:dim', 'statusTick:dim', 'enemyAction:tape', 'statusTick:tape', 'enemyAction:forceStart', 'enemyAction:spinners', 'statusTick:spin', 'enemyAction:hide', 'statusTick:hide', 'enemyAction:clouds', 'statusTick:cloud',
   // Enhanced orbs (#8) and the actives enhance / attributeChange (#29) (scenario "enhanced").
   'active:enhance', 'active:attributeChange', 'board:plusCombo',
 ];
@@ -5717,6 +5718,531 @@ scenario('hazards', 'LOCKED ORBS and POISON ORBS through the real UI: an enemy l
   ctx.info.push('lock intent, landing, hint, wall (path, held orb, pickup), match frees, fall, unlock, reroll; Poison land, match, floor, cleanse, /reload');
 });
 
+// <hazards2>
+// What the view shows for the second wave of board hazards (#20 to #25) against the core. Returns the list of
+// differences, "" when the board on screen is the committed board. Grows one section per hazard.
+const VIEW_HAZ2 = `local S = PP_NS.Screens.battle._state(); local r = PuzzlesPeonsDB.run; local b = r.board
+  local bad = {}
+  for i = 1, 30 do
+    local d = b.cells[i] ~= nil and PP_NS.Board.mod(b, i, "unmatchable") or nil
+    if S.view.dim[i] ~= d then bad[#bad + 1] = "dim" .. i end
+    local orb = S.view.orbs[i]
+    if orb and orb.dimN ~= d then bad[#bad + 1] = "dimlabel" .. i end
+    local hd = b.cells[i] ~= nil and PP_NS.Board.mod(b, i, "hidden") or nil
+    if S.view.hid[i] ~= hd then bad[#bad + 1] = "hid" .. i end
+    if orb and (orb.hiddenOn or false) ~= (hd ~= nil) then bad[#bad + 1] = "cover" .. i end
+    if orb and hd ~= nil and not tostring(orb.art:GetTexture() or ""):lower():find("hidden") then bad[#bad + 1] = "leak" .. i end
+    if S.view.cells[i] ~= b.cells[i] then bad[#bad + 1] = "cell" .. i end
+    local tp = b.tape and b.tape[i] or nil
+    if S.view.tape[i] ~= tp then bad[#bad + 1] = "tape" .. i end
+    local tc = S.view.tapeCells and S.view.tapeCells[i]
+    if (tc and tc.tex:IsShown() or false) ~= (tp ~= nil) then bad[#bad + 1] = "tapeoverlay" .. i end
+    local cl = b.cloud and b.cloud[i] or nil
+    if S.view.cloud[i] ~= cl then bad[#bad + 1] = "cloud" .. i end
+    local cc = S.view.cloudCells and S.view.cloudCells[i]
+    if (cc and cc:IsShown() or false) ~= (cl ~= nil) then bad[#bad + 1] = "cloudtile" .. i end
+    local sp = b.spin and b.spin[i] or nil
+    if S.view.spin[i] ~= sp then bad[#bad + 1] = "spin" .. i end
+    local sc = S.view.spinCells and S.view.spinCells[i]
+    if (sc and sc.tex:IsShown() or false) ~= (sp ~= nil) then bad[#bad + 1] = "spinring" .. i end
+  end
+  if S.view.startCell ~= r.startCell then bad[#bad + 1] = "start" end
+  if (S.view.startRing:IsShown() or false) ~= (r.startCell ~= nil) then bad[#bad + 1] = "startring" end
+  return table.concat(bad, ",")`;
+const tapeList = (qa) => qa.lua1(`local b = PuzzlesPeonsDB.run.board local out = {} for i = 1, 30 do if b.tape and b.tape[i] then out[#out + 1] = i end end return table.concat(out, ",")`) || '';
+const spinList = (qa) => qa.lua1(`local b = PuzzlesPeonsDB.run.board local out = {} for i = 1, 30 do if b.spin and b.spin[i] then out[#out + 1] = i end end return table.concat(out, ",")`) || '';
+const hidList = (qa) => qa.lua1(`local b = PuzzlesPeonsDB.run.board local out = {} for i = 1, 30 do if PP_NS.Board.isHidden(b, i) then out[#out + 1] = i end end return table.concat(out, ",")`) || '';
+const cloudList = (qa) => qa.lua1(`local b = PuzzlesPeonsDB.run.board local out = {} for i = 1, 30 do if b.cloud and b.cloud[i] then out[#out + 1] = i end end return table.concat(out, ",")`) || '';
+const dimList = (qa) => qa.lua1(`local b = PuzzlesPeonsDB.run.board local out = {} for i = 1, 30 do if PP_NS.Board.isDim(b, i) then out[#out + 1] = i end end return table.concat(out, ",")`) || '';
+
+scenario('hazards2', 'BOARD HAZARDS 2 (#20 to #25) through the real UI: dimmed orbs (an enemy dims four, the dimmed orb breaks a real match for exactly N moves, the numbers tick, falls, /reload, reroll, skipped and minimal presentation)', (ctx) => {
+  const qa = ctx.make({ seed: 1901 });
+  qa.chooseStarter('kobold');
+  setupTeam(qa, ['kobold_geomancer', 'kobold_tunneler', 'kobold_vermin', 'kobold_laborer', 'murloc_forager'], 15);
+  qa.startDungeon('elwynn');
+  qa.settle();
+  qa.lua1('for _, e in ipairs(PuzzlesPeonsDB.run.enemies) do e.hp, e.maxHp = 50000, 60000 end PP_NS.Screens.battle._sync(false) return 1');
+  const topUp = () => qa.lua1('local r = PuzzlesPeonsDB.run; r.hp = r.maxHp; PP_NS.Screens.battle._sync(false); return 1');
+  const pres = (k) => qa.coverage().pres[k] || 0;
+  const turn = () => qa.lua1('return PuzzlesPeonsDB.run.turn');
+  qa.lua1(`local G = PP_NS.Game; local orig = G.submitMove
+    G.submitMove = function(db, path)
+      local ev, why = orig(db, path)
+      PP_PROBE.lastCombos, PP_PROBE.why = nil, why
+      for _, e in ipairs(ev or {}) do if e.type == "comboTotal" then PP_PROBE.lastCombos = e.combos end end
+      return ev, why
+    end return 1`);
+  const lastCombos = () => qa.lua1('return PP_PROBE.lastCombos');
+  const quietEnemy = () => qa.lua1(`for i, e in ipairs(PuzzlesPeonsDB.run.enemies) do
+      if not e.dead then e.pattern = { "sniff" }; e.step = 1; e.override = nil; e.cd = 9
+        e.intent = PP_NS.Combat.makeIntent(PuzzlesPeonsDB.run, e, PP_NS.RNG.new(1)) end end
+    PP_NS.Screens.battle._sync(false) return 1`);
+  const setRows = (rows) => qa.lua1(`local r = PuzzlesPeonsDB.run; r.board = PP_NS.Board.fromRows({ "${rows.join('","')}" })
+    PP_NS.Screens.battle._sync(false); return 1`);
+  const setMods = (key, cells, value) => qa.lua1(`local r = PuzzlesPeonsDB.run; for _, i in ipairs({ ${cells.join(',')} }) do PP_NS.Board.setMod(r.board, i, "${key}", ${value}) end
+    PP_NS.Screens.battle._sync(false); return 1`);
+  const QUIET = ['INLDIN', 'LDINLD', 'NLDINL', 'DINLDI', 'LDINLD'];
+  const LINE = ['INLDIN', 'LDINLD', 'NLDINL', 'DINLDI', 'FFHFNL'];   // dragging 28 into 27 lines up F F F on 25-27
+
+  // ---- #24 Dimmed orbs: Numbing Chill (the Heroic Tormented Spirit's action).
+  topUp();
+  const d0 = pres('enemyAction:dim');
+  qa.lua1('PP_PROBE.forceIntent(1, "numbing_chill", 1); PP_NS.Screens.battle._sync(false); return 1');
+  qa.advance(50);
+  qa.check(qa.lua1('return PP_NS.Describe.intent(PuzzlesPeonsDB.run.enemies[1].intent)') === 'Numbing Chill: dims 4 orbs, 2 turns', 'the dim intent says what it does');
+  qa.check(qa.lua1('return PP_NS.Screens.battle._state().hintKey') === 'dim', 'the one-time dim hint shows with the intent');
+  checkHintClear(qa, 'dim hint');
+  setRows(QUIET);
+  qa.drag(qa.plan({ weak: true }));
+  qa.settle();
+  qa.check(pres('enemyAction:dim') > d0, 'the dimming was presented');
+  qa.check(dimList(qa).split(',').length === 4, `four orbs are dimmed in the core (${dimList(qa)})`);
+  qa.check(qa.lua1(VIEW_HAZ2) === '', `the dimmed orbs on screen are the committed ones (${qa.lua1(VIEW_HAZ2)})`);
+  quietEnemy();
+
+  // A real drag through a dimmed orb: the line it would make does not match, for exactly the N moves it lasts.
+  for (let move = 1; move <= 2; move++) {
+    topUp();
+    setRows(LINE);
+    setMods('unmatchable', [26], 3 - move);   // 2 on the first move, 1 on the second
+    const t0 = turn();
+    qa.drag([28, 27]);
+    qa.settle();
+    qa.check(turn() === t0 + 1 && lastCombos() === 0, `move ${move}: the dimmed orb broke the line (${lastCombos()} combos)`);
+    qa.check(qa.lua1(VIEW_HAZ2) === '', `after move ${move} the view matches the committed dimming (${qa.lua1(VIEW_HAZ2)})`);
+  }
+  qa.check(pres('statusTick:dim') >= 2, 'the dimming ticked on screen');
+  qa.check(dimList(qa) === '', 'and it ran out');
+  topUp();
+  setRows(LINE);
+  qa.drag([28, 27]);
+  qa.settle();
+  qa.check(lastCombos() >= 1, `no longer dimmed: the same drag matches (${lastCombos()})`);
+
+  // A dimmed orb falls with its sprite and keeps its count (the match on row 3 drops column 1).
+  topUp();
+  setRows(['FNLDIN', 'LDINLD', 'FFHFNL', 'DINLDI', 'LDINLD']);
+  setMods('unmatchable', [1], 3);
+  qa.drag([16, 15]);
+  qa.settle();
+  const at = dimList(qa);
+  qa.check(at === '7' || at === '', `the dimmed orb fell one row with its count (${at || 'ran its course'})`);
+  qa.check(qa.lua1(VIEW_HAZ2) === '', `after the fall the dimming is where the core has it (${qa.lua1(VIEW_HAZ2)})`);
+  // Dragging a dimmed orb moves it, and the count rides with it.
+  topUp();
+  setRows(QUIET);
+  setMods('unmatchable', [8], 3);
+  qa.drag([8, 9]);
+  qa.settle();
+  qa.check(qa.lua1(VIEW_HAZ2) === '', `a dragged dimmed orb keeps its count (${qa.lua1(VIEW_HAZ2)})`);
+
+  // ---- #22 Tape: Duct Tape (the Heroic Goblin Engineer's action) tapes a column for two moves.
+  topUp();
+  const tp0 = pres('enemyAction:tape');
+  qa.lua1('PP_PROBE.forceIntent(1, "duct_tape", 1); PP_NS.Screens.battle._sync(false); return 1');
+  qa.advance(50);
+  qa.check(qa.lua1('return PP_NS.Describe.intent(PuzzlesPeonsDB.run.enemies[1].intent)') === 'Duct Tape: tapes a column, 2 turns', 'the tape intent says what it does');
+  qa.check(qa.lua1('return PP_NS.Screens.battle._state().hintKey') === 'tape', 'the one-time tape hint shows with the intent');
+  checkHintClear(qa, 'tape hint');
+  setRows(QUIET);
+  qa.drag(qa.plan({ weak: true }));
+  qa.settle();
+  qa.check(pres('enemyAction:tape') > tp0, 'the tape was presented');
+  qa.check(tapeList(qa).split(',').length === 5, `five cells of one column are taped (${tapeList(qa)})`);
+  qa.check(qa.lua1(VIEW_HAZ2) === '', `the tape on screen is the committed tape (${qa.lua1(VIEW_HAZ2)})`);
+  quietEnemy();
+
+  // A real drag across a taped column stops at it; a taped orb cannot be picked up.
+  topUp();
+  setRows(QUIET);
+  qa.lua1('local r = PuzzlesPeonsDB.run; PP_NS.Board.setCells(r.board, "tape", { 3, 9, 15, 21, 27 }, 3); PP_NS.Screens.battle._sync(false); return 1');
+  let t0 = turn();
+  qa.drag([1, 2, 3, 4, 5]);
+  qa.settle();
+  qa.check(qa.lua1('return PP_PROBE.lastPath') === '1,2', `the drag stopped before the tape: the committed path is 1,2 (${qa.lua1('return PP_PROBE.lastPath')})`);
+  qa.check(turn() === t0 + 1, 'the move counted as one turn');
+  qa.check(tapeList(qa) === '3,9,15,21,27', `the tape stays where it was (${tapeList(qa)})`);
+  qa.check(qa.lua1(VIEW_HAZ2) === '', 'the view agrees after the stopped drag');
+  topUp();
+  setRows(QUIET);
+  qa.lua1('local r = PuzzlesPeonsDB.run; PP_NS.Board.setCells(r.board, "tape", { 3, 9, 15, 21, 27 }, 3); PP_NS.Screens.battle._sync(false); return 1');
+  qa.drag([1, 2, 3, 4], { stopAfter: 3 });
+  const held = qa.lua1('local S = PP_NS.Screens.battle._state(); return S.view.held and S.view.held.x or -1');
+  const csz = qa.lua1('return PP_NS.Screens.battle._state().view.cs');
+  qa.check(held > 0 && held <= 2 * csz + 0.5, `the held orb stops at the tape's edge (x ${held}, tape starts at ${2 * csz})`);
+  const up = qa.cellCenter(qa.boardRect(), 4);
+  qa.w.mouseUp(up[0], up[1]);
+  qa.settle();
+  topUp();
+  setRows(QUIET);
+  qa.lua1('local r = PuzzlesPeonsDB.run; PP_NS.Board.setCells(r.board, "tape", { 3, 9, 15, 21, 27 }, 3); PP_NS.Screens.battle._sync(false); return 1');
+  t0 = turn();
+  const pp0 = qa.lua1('return PP_PROBE.lastPath');
+  qa.drag([9, 10]);
+  qa.settle();
+  qa.check(turn() === t0 && qa.lua1('return PP_PROBE.lastPath') === pp0, 'pressing a taped orb starts no drag and passes no turn');
+  // Taped orbs still match: F F H F on row 5 with the two Fire orbs taped.
+  topUp();
+  setRows(LINE);
+  qa.lua1('local r = PuzzlesPeonsDB.run; PP_NS.Board.setCells(r.board, "tape", { 25, 26 }, 3); PP_NS.Screens.battle._sync(false); return 1');
+  qa.drag([28, 27]);
+  qa.settle();
+  qa.check(lastCombos() >= 1, `a line through taped orbs still matches (${lastCombos()})`);
+  qa.check(qa.lua1(VIEW_HAZ2) === '', 'and the view agrees');
+  // The tape comes off after exactly the turns it was given (2 moves).
+  topUp();
+  setRows(QUIET);
+  qa.lua1('local r = PuzzlesPeonsDB.run; r.board.tape = nil; PP_NS.Board.setCells(r.board, "tape", { 6, 12, 18, 24, 30 }, 2); PP_NS.Screens.battle._sync(false); return 1');
+  const tk0 = pres('statusTick:tape');
+  qa.drag([1, 2]);
+  qa.settle();
+  qa.check(tapeList(qa) === '6,12,18,24,30' && qa.lua1(VIEW_HAZ2) === '', 'after one move the tape is still on, with a lower count');
+  qa.drag([7, 8]);
+  qa.settle();
+  qa.check(tapeList(qa) === '' && qa.lua1(VIEW_HAZ2) === '' && pres('statusTick:tape') > tk0, 'after two moves it is off, in the core and on screen');
+
+  // ---- #21 Clouds: Dust Cloud (the Heroic Dust Devil's action) covers a 3x2 patch for two moves.
+  topUp();
+  const c0 = pres('enemyAction:clouds');
+  qa.lua1('PP_PROBE.forceIntent(1, "dust_cloud", 1); PP_NS.Screens.battle._sync(false); return 1');
+  qa.advance(50);
+  qa.check(qa.lua1('return PP_NS.Describe.intent(PuzzlesPeonsDB.run.enemies[1].intent)') === 'Dust Cloud: covers a 3x2 patch, 2 turns', 'the cloud intent says what it does');
+  qa.check(qa.lua1('return PP_NS.Screens.battle._state().hintKey') === 'clouds', 'the one-time cloud hint shows with the intent');
+  const cloudHint = qa.lua1('return PP_NS.Screens.battle._state().hint.text:GetText()') || '';
+  qa.check(!/fire|frost|nature|holy|shadow|heal|blight|bomb|poison/i.test(cloudHint), `the cloud hint never names a colour (${cloudHint})`);
+  checkHintClear(qa, 'cloud hint');
+  setRows(QUIET);
+  qa.drag(qa.plan({ weak: true }));
+  qa.settle();
+  qa.check(pres('enemyAction:clouds') > c0, 'the cloud was presented');
+  qa.check(cloudList(qa).split(',').length === 6, `a 3x2 patch is clouded in the core (${cloudList(qa)})`);
+  qa.check(qa.lua1(VIEW_HAZ2) === '', `the cloud tiles on screen are the committed patch (${qa.lua1(VIEW_HAZ2)})`);
+  quietEnemy();
+  // Orbs under the cloud still move and match: a real drag along a clouded row makes the match.
+  topUp();
+  setRows(LINE);
+  qa.lua1('local r = PuzzlesPeonsDB.run; r.board.cloud = nil; PP_NS.Board.setCells(r.board, "cloud", { 25, 26, 27, 19, 20, 21 }, 3); PP_NS.Screens.battle._sync(false); return 1');
+  qa.drag([28, 27]);
+  qa.settle();
+  qa.check(lastCombos() >= 1, `a line under the cloud still matches (${lastCombos()})`);
+  qa.check(qa.lua1(VIEW_HAZ2) === '', 'and the cloud is still where the core has it');
+  // A cloud hides what a hint would say, and the live combo count: both leave clouded orbs out.
+  topUp();
+  qa.lua1('local r = PuzzlesPeonsDB; r.profile.tutorial.blight = nil; r.run.board = PP_NS.Board.fromRows({ "INLDIN", "LDINLD", "NLDINL", "DINLDI", "LDINLB" }); r.run.board.cloud = nil; PP_NS.Board.setCells(r.run.board, "cloud", { 30 }, 2); PP_NS.Screens.battle._state().hintKey = nil; PP_NS.Screens.battle._state().hint:Hide(); PP_NS.Screens.battle._sync(false); return 1');
+  qa.advance(100);
+  qa.check(qa.lua1('return PP_NS.Screens.battle._state().hintKey') !== 'blight', 'a Blight orb under a cloud does not raise the Blight hint');
+  qa.lua1('local r = PuzzlesPeonsDB; r.run.board.cloud = nil; PP_NS.Screens.battle._state().hint:Hide(); PP_NS.Screens.battle._state().hintKey = nil; PP_NS.Screens.battle._sync(false); return 1');
+  qa.advance(100);
+  qa.check(qa.lua1('return PP_NS.Screens.battle._state().hintKey') === 'blight', 'the same Blight orb in the open does');
+  qa.lua1('local r = PuzzlesPeonsDB.run; r.board = PP_NS.Board.fromRows({ "FFFINL", "LDINLD", "NLDINL", "DINLDI", "LDINLD" }); PP_NS.Screens.battle._sync(false); return 1');
+  const openC = qa.lua1('local S = PP_NS.Screens.battle._state(); local ok, l = pcall(PP_NS.Board.findCombos, { cols = 6, rows = 5, cells = S.view:GetCells(), mods = S.view:GetMods() }); return #l');
+  qa.lua1('local r = PuzzlesPeonsDB.run; PP_NS.Board.setCells(r.board, "cloud", { 1, 2 }, 2); PP_NS.Screens.battle._sync(false); return 1');
+  const coverC = qa.lua1('local S = PP_NS.Screens.battle._state(); local ok, l = pcall(PP_NS.Board.findCombos, { cols = 6, rows = 5, cells = S.view:GetCells(), mods = S.view:GetMods() }); return #l');
+  qa.check(openC === 1 && coverC === 0, `the live count does not see through a cloud (open ${openC}, clouded ${coverC})`);
+  // The cloud clears after exactly the moves it was given.
+  topUp();
+  setRows(QUIET);
+  qa.lua1('local r = PuzzlesPeonsDB.run; r.board.cloud = nil; PP_NS.Board.setCells(r.board, "cloud", { 1, 2, 7, 8 }, 2); PP_NS.Screens.battle._sync(false); return 1');
+  const ck0 = pres('statusTick:cloud');
+  qa.drag([29, 30]);
+  qa.settle();
+  qa.check(cloudList(qa) === '1,2,7,8' && qa.lua1(VIEW_HAZ2) === '', 'after one move the cloud is still there');
+  qa.drag([23, 24]);
+  qa.settle();
+  qa.check(cloudList(qa) === '' && qa.lua1(VIEW_HAZ2) === '' && pres('statusTick:cloud') > ck0, 'after two moves it has cleared, in the core and on screen');
+
+  // ---- #20 Hidden orbs: Smokescreen (the Heroic Edwin VanCleef's action) covers five orbs for two moves.
+  topUp();
+  const h0 = pres('enemyAction:hide');
+  qa.lua1('PP_PROBE.forceIntent(1, "smokescreen", 1); PP_NS.Screens.battle._sync(false); return 1');
+  qa.advance(50);
+  qa.check(qa.lua1('return PP_NS.Describe.intent(PuzzlesPeonsDB.run.enemies[1].intent)') === 'Smokescreen: hides 5 orbs, 2 turns', 'the hide intent says what it does');
+  qa.check(qa.lua1('return PP_NS.Screens.battle._state().hintKey') === 'hide', 'the one-time hide hint shows with the intent');
+  const hintText = qa.lua1('return PP_NS.Screens.battle._state().hint.text:GetText()') || '';
+  qa.check(!/fire|frost|nature|holy|shadow|heal|blight|bomb|poison/i.test(hintText), `the hint never names a colour (${hintText})`);
+  checkHintClear(qa, 'hide hint');
+  setRows(QUIET);
+  qa.drag(qa.plan({ weak: true }));
+  qa.settle();
+  qa.check(pres('enemyAction:hide') > h0, 'the cover was presented');
+  qa.check(hidList(qa).split(',').length === 5, `five orbs are covered in the core (${hidList(qa)})`);
+  qa.check(qa.lua1(VIEW_HAZ2) === '', `every covered sprite shows the cover and none shows its colour (${qa.lua1(VIEW_HAZ2)})`);
+  quietEnemy();
+  // Picking up a covered orb: the held orb, its ghost and its glow stay covered, and no strong/weak arrow appears.
+  topUp();
+  setRows(QUIET);
+  // The control first: picking up the uncovered Frost orb on cell 1 shows a strong or weak arrow against some enemy and lights a card.
+  qa.drag([1, 2], { stopAfter: 1 });
+  const shown = qa.lua1(`local S = PP_NS.Screens.battle._state(); local n, glow = 0, 0
+    for i = 1, 3 do if S.slots[i].arrow:IsShown() then n = n + 1 end end
+    for k = 1, 5 do if S.cards[k].glow:GetAlpha() > 0 then glow = glow + 1 end end
+    return n .. "," .. glow`);
+  const upCtl = qa.cellCenter(qa.boardRect(), 2);
+  qa.w.mouseUp(upCtl[0], upCtl[1]);
+  qa.settle();
+  qa.check(Number(String(shown).split(',')[0]) >= 1, `control: an uncovered Frost orb in the hand shows an arrow (arrows,cards ${shown})`);
+  topUp();
+  setRows(QUIET);
+  setMods('hidden', [1], 2);
+  qa.drag([1, 2], { stopAfter: 1 });
+  const covShown = qa.lua1(`local S = PP_NS.Screens.battle._state(); local n, glow = 0, 0
+    for i = 1, 3 do if S.slots[i].arrow:IsShown() then n = n + 1 end end
+    for k = 1, 5 do if S.cards[k].glow:GetAlpha() > 0 then glow = glow + 1 end end
+    return n .. "," .. glow`);
+  const upCov = qa.cellCenter(qa.boardRect(), 2);
+  qa.w.mouseUp(upCov[0], upCov[1]);
+  qa.settle();
+  qa.check(covShown === '0,0', `the same orb covered shows no arrow and lights no card (${covShown})`);
+  topUp();
+  setRows(QUIET);
+  setMods('hidden', [8], 2);
+  qa.drag([8, 9], { stopAfter: 1 });
+  const leakCheck = qa.lua1(`local S = PP_NS.Screens.battle._state(); local v = S.view
+    local bad = {}
+    if not (v.held and v.held.hiddenOn) then bad[#bad + 1] = "held" end
+    if not tostring(v.ghost:GetTexture() or ""):lower():find("hidden") then bad[#bad + 1] = "ghost" end
+    for i = 1, 3 do if S.slots[i].arrow:IsShown() then bad[#bad + 1] = "arrow" .. i end end
+    return table.concat(bad, ",")`);
+  qa.check(leakCheck === '', `a held covered orb leaks nothing (${leakCheck})`);
+  const upH = qa.cellCenter(qa.boardRect(), 9);
+  qa.w.mouseUp(upH[0], upH[1]);
+  qa.settle();
+  qa.check(qa.lua1(VIEW_HAZ2) === '', 'and it still travels covered');
+  // The type-based hints never come from a covered orb: a covered Blight orb does not raise the Blight hint, an open one does.
+  topUp();
+  qa.lua1('local r = PuzzlesPeonsDB; r.profile.tutorial.blight = nil; r.run.board = PP_NS.Board.fromRows({ "INLDIN", "LDINLD", "NLDINL", "DINLDI", "LDINLB" }); PP_NS.Board.setMod(r.run.board, 30, "hidden", 2); PP_NS.Screens.battle._state().hintKey = nil; PP_NS.Screens.battle._state().hint:Hide(); PP_NS.Screens.battle._sync(false); return 1');
+  qa.advance(100);
+  qa.check(qa.lua1('return PP_NS.Screens.battle._state().hintKey') !== 'blight', 'a covered Blight orb does not raise the Blight hint');
+  qa.lua1('local r = PuzzlesPeonsDB; PP_NS.Board.setMod(r.run.board, 30, "hidden", nil); PP_NS.Screens.battle._state().hint:Hide(); PP_NS.Screens.battle._state().hintKey = nil; PP_NS.Screens.battle._sync(false); return 1');
+  qa.advance(100);
+  qa.check(qa.lua1('return PP_NS.Screens.battle._state().hintKey') === 'blight', 'the same Blight orb uncovered does');
+  // The live combo count leaves covered orbs out (they can only undercount).
+  qa.lua1('local r = PuzzlesPeonsDB.run; r.board = PP_NS.Board.fromRows({ "FFFINL", "LDINLD", "NLDINL", "DINLDI", "LDINLD" }); PP_NS.Screens.battle._sync(false); return 1');
+  const open = qa.lua1('local S = PP_NS.Screens.battle._state(); local ok, l = pcall(PP_NS.Board.findCombos, { cols = 6, rows = 5, cells = S.view:GetCells(), mods = S.view:GetMods() }); return #l');
+  setMods('hidden', [2], 2);
+  const covered = qa.lua1('local S = PP_NS.Screens.battle._state(); local ok, l = pcall(PP_NS.Board.findCombos, { cols = 6, rows = 5, cells = S.view:GetCells(), mods = S.view:GetMods() }); return #l');
+  qa.check(open === 1 && covered === 0, `the live count does not see through a cover (open ${open}, covered ${covered})`);
+  // An enhanced orb (#8) shows its sparkle in the open and none under a cover or a cloud (the sparkle would tell them it is enhanced).
+  topUp();
+  setRows(QUIET);
+  setMods('plus', [8, 9], 1);
+  const sparkOpen = qa.lua1('local S = PP_NS.Screens.battle._state(); return S.view.orbs[8].plusIcon:IsShown() and S.view.orbs[9].plusIcon:IsShown()');
+  setMods('hidden', [8], 2);
+  qa.lua1('local r = PuzzlesPeonsDB.run; PP_NS.Board.setCells(r.board, "cloud", { 9 }, 2); PP_NS.Screens.battle._sync(false); return 1');
+  const sparkCovered = qa.lua1('local S = PP_NS.Screens.battle._state(); return S.view.orbs[8].plusIcon:IsShown() or false');
+  qa.check(sparkOpen === true, 'control: enhanced orbs in the open show their sparkle');
+  qa.check(sparkCovered === false, 'a covered enhanced orb shows no sparkle');
+  qa.lua1('local r = PuzzlesPeonsDB.run; r.board.cloud = nil; PP_NS.Board.setMod(r.board, 8, "hidden", nil); PP_NS.Board.setMod(r.board, 8, "plus", nil); PP_NS.Board.setMod(r.board, 9, "plus", nil); PP_NS.Screens.battle._sync(false); return 1');
+  // A covered orb that is matched shows what it was as it pops, and the cover goes with it.
+  topUp();
+  setRows(LINE);
+  setMods('hidden', [26], 3);
+  qa.drag([28, 27]);
+  qa.settle();
+  qa.check(lastCombos() >= 1 && hidList(qa) === '' && qa.lua1(VIEW_HAZ2) === '', `a covered orb in a match pops and loses its cover (${lastCombos()} combos)`);
+  // The cover comes off after exactly the moves it was given.
+  topUp();
+  setRows(QUIET);
+  setMods('hidden', [30], 2);
+  const hk0 = pres('statusTick:hide');
+  qa.drag([1, 2]);
+  qa.settle();
+  qa.check(hidList(qa) === '30' && qa.lua1(VIEW_HAZ2) === '', 'after one move the cover is still on');
+  qa.drag([7, 8]);
+  qa.settle();
+  qa.check(hidList(qa) === '' && qa.lua1(VIEW_HAZ2) === '' && pres('statusTick:hide') > hk0, 'after two moves it is off, in the core and on screen');
+
+  // ---- #23 Spinners: Whirlpool (the Heroic Twilight Aquamancer's action) puts four spinning cells on the board for three moves.
+  topUp();
+  const sp0 = pres('enemyAction:spinners');
+  qa.lua1('PP_PROBE.forceIntent(1, "whirlpool", 1); PP_NS.Screens.battle._sync(false); return 1');
+  qa.advance(50);
+  qa.check(qa.lua1('return PP_NS.Describe.intent(PuzzlesPeonsDB.run.enemies[1].intent)') === 'Whirlpool: spins 4 cells, 3 turns', 'the spinner intent says what it does');
+  qa.check(qa.lua1('return PP_NS.Screens.battle._state().hintKey') === 'spinners', 'the one-time spinner hint shows with the intent');
+  checkHintClear(qa, 'spinner hint');
+  setRows(QUIET);
+  qa.drag(qa.plan({ weak: true }));
+  qa.settle();
+  qa.check(pres('enemyAction:spinners') > sp0, 'the spinners were presented');
+  qa.check(spinList(qa).split(',').length === 4, `four spinners are on the board (${spinList(qa)})`);
+  qa.check(qa.lua1(VIEW_HAZ2) === '', `the rings on screen are the committed spinners (${qa.lua1(VIEW_HAZ2)})`);
+  quietEnemy();
+  // A real drag across spinners: while the button is held the orbs on the spinners already show the types the core will give
+  // the path so far (one step per swap), and the committed move matches what was on screen.
+  topUp();
+  setRows(LINE);
+  qa.lua1('local r = PuzzlesPeonsDB.run; r.board.spin = nil; PP_NS.Board.setCells(r.board, "spin", { 27, 21, 22 }, 3); PP_NS.Screens.battle._sync(false); return 1');
+  qa.drag([28, 27, 21, 22], { stopAfter: 2 });   // two swaps so far: 28 -> 27 -> 21
+  const live = qa.lua1(`local S = PP_NS.Screens.battle._state(); local r = PuzzlesPeonsDB.run
+    local b = PP_NS.Board.copy(r.board); PP_NS.Board.applyPath(b, { 28, 27, 21 })
+    local bad = {}
+    for i = 1, 30 do
+      if S.view.cells[i] ~= b.cells[i] then bad[#bad + 1] = i .. ":" .. tostring(S.view.cells[i]) .. "/" .. tostring(b.cells[i]) end
+      local orb = S.view.orbs[i]
+      if orb and orb.type ~= b.cells[i] then bad[#bad + 1] = "sprite" .. i end
+    end
+    return table.concat(bad, ",")`);
+  qa.check(live === '', `mid-drag the view's types are the core's for the path so far (${live})`);
+  const up2 = qa.cellCenter(qa.boardRect(), 21);
+  qa.w.mouseUp(up2[0], up2[1]);
+  qa.settle();
+  qa.check(qa.lua1('return PP_PROBE.lastPath') === '28,27,21', `the committed path is the dragged one (${qa.lua1('return PP_PROBE.lastPath')})`);
+  qa.check(qa.lua1(VIEW_HAZ2) === '', `after the move the screen matches the core (${qa.lua1(VIEW_HAZ2)})`);
+  // The same drag on the same saved board always gives the same result: replay it in the core from a copy.
+  topUp();
+  setRows(LINE);
+  qa.lua1('local r = PuzzlesPeonsDB.run; PP_NS.Board.setCells(r.board, "spin", { 27, 21 }, 3); PP_NS.Screens.battle._sync(false); return 1');
+  const predicted = qa.lua1(`local r = PuzzlesPeonsDB.run; local b = PP_NS.Board.copy(r.board); PP_NS.Board.applyPath(b, { 28, 27, 21, 20 }); return PP_NS.Board.serialize(b)`);
+  qa.lua1(`PP_PROBE.afterPath = nil; local G = PP_NS.Game; local o2 = G.submitMove
+    G.submitMove = function(db, path, now) local ev, why = o2(db, path, now)
+      for _, e in ipairs(ev or {}) do if e.type == "board" then PP_PROBE.afterPath = e.before end end
+      return ev, why end return 1`);
+  qa.drag([28, 27, 21, 20]);
+  qa.settle();
+  qa.check(qa.lua1('return PP_PROBE.afterPath') === predicted, 'the board the move resolved from is exactly the core\'s Board.applyPath result');
+  // Spinners last their turns: three moves.
+  topUp();
+  setRows(QUIET);
+  qa.lua1('local r = PuzzlesPeonsDB.run; PP_NS.Board.setCells(r.board, "spin", { 30, 29 }, 2); PP_NS.Screens.battle._sync(false); return 1');
+  const sk0 = pres('statusTick:spin');
+  qa.drag([1, 2]);
+  qa.settle();
+  qa.check(spinList(qa) === '29,30' && qa.lua1(VIEW_HAZ2) === '', 'after one move the spinners are still on, counting down');
+  qa.drag([7, 8]);
+  qa.settle();
+  qa.check(spinList(qa) === '' && qa.lua1(VIEW_HAZ2) === '' && pres('statusTick:spin') > sk0, 'after two moves they are gone, in the core and on screen');
+
+  // ---- #25 Fixed start: Charge (the Heroic Stonetusk Boar's action) marks the cell the next move must start from.
+  topUp();
+  const fs0 = pres('enemyAction:forceStart');
+  qa.lua1('PP_PROBE.forceIntent(1, "charge_mark", 1); PP_NS.Screens.battle._sync(false); return 1');
+  qa.advance(50);
+  qa.check(qa.lua1('return PP_NS.Describe.intent(PuzzlesPeonsDB.run.enemies[1].intent)') === 'Charge: your next move starts on a marked orb', 'the forced-start intent says what it does');
+  qa.check(qa.lua1('return PP_NS.Screens.battle._state().hintKey') === 'forceStart', 'the one-time forced-start hint shows with the intent');
+  checkHintClear(qa, 'forced start hint');
+  setRows(QUIET);
+  qa.drag(qa.plan({ weak: true }));
+  qa.settle();
+  qa.check(pres('enemyAction:forceStart') > fs0, 'the charge was presented');
+  const mark = qa.lua1('return PuzzlesPeonsDB.run.startCell');
+  qa.check(typeof mark === 'number', `a start cell is set in the core (${mark})`);
+  qa.check(qa.lua1(VIEW_HAZ2) === '', `the ring on screen is on the committed cell (${qa.lua1(VIEW_HAZ2)})`);
+  quietEnemy();
+  // Pressing any other orb is refused: no drag, no turn, a short note (a float text appears on the board).
+  const other = mark === 1 ? 2 : 1;
+  const nbOf = (c, avoid) => [c + 1, c - 1, c + 6, c - 6].find((x) => x >= 1 && x <= 30 && x !== avoid && Math.abs(((x - 1) % 6) - ((c - 1) % 6)) <= 1);
+  let t1 = turn();
+  const lp = qa.lua1('return PP_PROBE.lastPath');
+  qa.drag([other, nbOf(other, mark)]);
+  qa.settle();
+  qa.check(turn() === t1 && qa.lua1('return PP_PROBE.lastPath') === lp, 'a press on another orb starts no drag and passes no turn');
+  qa.check(qa.lua1('return PP_NS.Screens.battle._state().view:IsDragging()') === false, 'no drag is left open');
+  qa.check(qa.lua1('return PuzzlesPeonsDB.run.startCell') === mark && qa.lua1(VIEW_HAZ2) === '', 'the mark is still there and the ring still shows');
+  // The marked orb moves: the move counts and the mark goes (core and screen).
+  topUp();
+  qa.drag([mark, nbOf(mark, 0)]);
+  qa.settle();
+  qa.check(turn() === t1 + 1 && qa.lua1('return PuzzlesPeonsDB.run.startCell') == null && qa.lua1(VIEW_HAZ2) === '', 'a move from the marked cell counts and uses the mark up');
+
+  // ---- /reload keeps the dimming and the tape.
+  topUp();
+  setRows(QUIET);
+  setMods('unmatchable', [9, 14], 3);
+  qa.lua1('local r = PuzzlesPeonsDB.run; PP_NS.Board.setCells(r.board, "tape", { 6, 12, 18, 24, 30 }, 3); PP_NS.Screens.battle._sync(false); return 1');
+  qa.check(qa.lua1(VIEW_HAZ2) === '', 'set-up dimmed orbs and tape show on the board');
+  qa.reload(cov);
+  qa.open();
+  qa.settle();
+  qa.check(qa.screen() === 'battle', 'back in the battle after /reload');
+  qa.check(dimList(qa) === '9,14' && tapeList(qa) === '6,12,18,24,30' && qa.lua1(VIEW_HAZ2) === '', `the saved run kept its dimming and tape and the view shows them (${dimList(qa)} / ${tapeList(qa)})`);
+  qa.lua1('local r = PuzzlesPeonsDB.run; r.startCell = 8; PP_NS.Screens.battle._sync(false); return 1');
+  qa.check(qa.lua1(VIEW_HAZ2) === '', 'a set-up forced start shows its ring');
+  qa.reload(cov);
+  qa.open();
+  qa.settle();
+  qa.check(qa.lua1('return PuzzlesPeonsDB.run.startCell') === 8 && qa.lua1(VIEW_HAZ2) === '', 'the saved run kept its forced start and the view shows it');
+  qa.lua1('local r = PuzzlesPeonsDB.run; r.startCell = nil; PP_NS.Screens.battle._sync(false); return 1');
+  qa.lua1('local r = PuzzlesPeonsDB.run; PP_NS.Board.setCells(r.board, "spin", { 3, 4 }, 3); PP_NS.Screens.battle._sync(false); return 1');
+  qa.reload(cov);
+  qa.open();
+  qa.settle();
+  qa.check(spinList(qa) === '3,4' && qa.lua1(VIEW_HAZ2) === '', 'the saved run kept its spinners and the view shows them');
+  qa.lua1('local r = PuzzlesPeonsDB.run; r.board.spin = nil; PP_NS.Screens.battle._sync(false); return 1');
+  qa.lua1('local r = PuzzlesPeonsDB.run; PP_NS.Board.setCells(r.board, "cloud", { 4, 5, 10, 11 }, 3); PP_NS.Screens.battle._sync(false); return 1');
+  setMods('hidden', [10, 11], 3);
+  qa.reload(cov);
+  qa.open();
+  qa.settle();
+  qa.check(hidList(qa) === '10,11' && cloudList(qa) === '4,5,10,11' && qa.lua1(VIEW_HAZ2) === '', 'the saved run kept its covers and clouds and the view still hides them');
+  qa.lua1('local r = PuzzlesPeonsDB.run; r.board.cloud = nil; PP_NS.Screens.battle._sync(false); return 1');
+  qa.lua1('local r = PuzzlesPeonsDB.run; for _, i in ipairs({ 10, 11 }) do PP_NS.Board.setMod(r.board, i, "hidden", nil) end PP_NS.Screens.battle._sync(false); return 1');
+
+  // ---- A reroll (a test-only active, added after the reload) drops the dimming on screen too.
+  qa.lua1(`local ns = PP_NS
+    ns.Actives.qa_reroll2 = { key = "qa_reroll2", name = "Shuffle", cd = 1, icon = "Interface\\\\Icons\\\\Spell_Nature_Polymorph", effects = { { kind = "reroll" } } }
+    local r = PuzzlesPeonsDB.run
+    r.team[1].active, r.team[1].cd = "qa_reroll2", 0
+    PP_NS.Screens.battle._sync(false) return 1`);
+  qa.clickRegion('PP_NS.Screens.battle._state().cards[1]', 'the leader card (reroll)');
+  qa.settle();
+  qa.check(dimList(qa) === '' && qa.lua1(VIEW_HAZ2) === '', 'a reroll drops every dimming, and the numbers go on screen');
+  qa.check(tapeList(qa) === '6,12,18,24,30' && qa.lua1(VIEW_HAZ2) === '', 'but the tape, a cell effect, stays');
+
+  // ---- A skipped presentation, and minimal animation, end on the committed state.
+  for (const mode of ['full', 'minimal']) {
+    qa.lua1(`PuzzlesPeonsDB.settings.anim = "${mode}"; return 1`);
+    topUp();
+    setRows(QUIET);
+    qa.lua1('PP_PROBE.forceIntent(1, "numbing_chill", 1); PP_NS.Screens.battle._sync(false); return 1');
+    qa.drag(qa.plan({ weak: true }));
+    qa.advance(mode === 'full' ? 250 : 40);
+    if (mode === 'full') qa.check(qa.battleBusy() === true, `${mode}: the dimming is still presenting when it is skipped`);
+    qa.lua1('PP_NS.Screens.battle._skip(); return 1');
+    qa.settle();
+    qa.check(dimList(qa).split(',').length === 4 && qa.lua1(VIEW_HAZ2) === '', `${mode}: a skipped dimming ends on the committed orbs (${qa.lua1(VIEW_HAZ2)})`);
+    quietEnemy();
+  }
+  qa.lua1('PuzzlesPeonsDB.settings.anim = "full"; return 1');
+
+  // ---- Every second-wave hazard (cast and tick) skipped mid-presentation, at full and minimal animation, ends on the committed state.
+  for (const mode of ['full', 'minimal']) {
+    qa.lua1(`PuzzlesPeonsDB.settings.anim = "${mode}"; return 1`);
+    for (const key of ['duct_tape', 'whirlpool', 'smokescreen', 'dust_cloud', 'charge_mark', 'numbing_chill']) {
+      topUp();
+      setRows(QUIET);
+      qa.lua1('PuzzlesPeonsDB.run.startCell = nil; PP_NS.Screens.battle._sync(false); return 1');
+      qa.lua1(`PP_PROBE.forceIntent(1, "${key}", 1); PP_NS.Screens.battle._sync(false); return 1`);
+      qa.drag(qa.plan({ weak: true }));
+      qa.advance(mode === 'full' ? 250 : 40);
+      qa.lua1('PP_NS.Screens.battle._skip(); return 1');
+      qa.settle();
+      qa.check(qa.lua1(VIEW_HAZ2) === '', `${mode}: a skipped ${key} cast ends on the committed board (${qa.lua1(VIEW_HAZ2)})`);
+      quietEnemy();
+      topUp();
+      qa.drag(qa.plan({ weak: true }));   // the next move ticks the effect (and a forced start must be obeyed)
+      qa.advance(mode === 'full' ? 250 : 40);
+      qa.lua1('PP_NS.Screens.battle._skip(); return 1');
+      qa.settle();
+      qa.check(qa.lua1(VIEW_HAZ2) === '', `${mode}: a skipped ${key} tick ends on the committed board (${qa.lua1(VIEW_HAZ2)})`);
+    }
+  }
+  qa.lua1('PuzzlesPeonsDB.settings.anim = "full"; return 1');
+
+  // ---- Long intents on three enemies (so textfit measures them).
+  qa.lua1(`local ns = PP_NS; local run = PuzzlesPeonsDB.run; local base = run.enemies[1]
+    for k = 1, 3 do local c = ns.Util.deepCopy(base); c.dead = false; c.status = {}; c.atk = 2400; run.enemies[k] = c end
+    PP_PROBE.forceIntent(1, "numbing_chill", 2); PP_PROBE.forceIntent(2, "duct_tape", 2); PP_PROBE.forceIntent(3, "whirlpool", 2)
+    ns.Screens.battle._sync(false) return 1`);
+  qa.advance(300);
+  qa.harvest('hazards2 intents');
+  qa.lua1(`PP_PROBE.forceIntent(1, "smokescreen", 2); PP_PROBE.forceIntent(2, "charge_mark", 2); PP_PROBE.forceIntent(3, "dust_cloud", 2)
+    PP_NS.Screens.battle._sync(false) return 1`);
+  qa.advance(300);
+  qa.checkIdle('after the second hazards');
+  qa.harvest('hazards2');
+  ctx.info.push('dim: intent, landing, hint, exact N-move break, ticks, falls, drag, /reload, reroll, skip, minimal');
+});
+// </hazards2>
 // ---------------------------------------------------------------------------------------------------------------
 // Revision 9 (#38): The Proving Grounds, the score-ranked dungeon, on the real core and the real UI. Locked until a
 // Shadowfang clear (the card names it), opened by the repair that runs on every load, a full run to a scored victory,
