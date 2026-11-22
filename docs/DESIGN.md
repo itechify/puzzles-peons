@@ -301,7 +301,7 @@ gold, +2 contract progress on a victory, a 50% boss recruit chance after the fir
 | Deadmines | **Fog of the Foundry**: -1 s move time, boss combo shields need +1 combo | x2.35 / x1.8 | 16 | 500 |
 | Shadowfang | **Blood Moon**: every enemy enrages the first time it drops below 3/4 HP | x1.1 / x1.1 | 20 | 700 |
 | Blackfathom | **The Tide Rises**: every flood lasts one turn longer | x1 / x1 | 24 | 850 |
-| Gnomeregan | **Fallout**: Blight falls in at 0.04 weight, and every bomb fuse is 1 turn shorter (never below 1) | x1 / x1 | 25 | 1,000 |
+| Gnomeregan | **Fallout**: Blight falls in at 0.02 weight, and every bomb fuse is 1 turn shorter (never below 1) | x1 / x1 | 25 | 1,000 |
 
 The multipliers are per dungeon, set from the balance sim, not a flat x1.6 / x1.35. Shadowfang's is small because its normal
 numbers are already tuned for evolved leaders, and Blackfathom's and Gnomeregan's are smaller still because their modifiers do more: a x1.1 / x1.05
@@ -651,6 +651,41 @@ Swift medals follow the pooled p25 of bot turns at the recommended level, re-mea
 Shadowfang 13 (14), Blackfathom 14 (15), Gnomeregan 13 (12). The tutorial floor (`tools/sim/tutorial.lua 200`) plays as before: it never clears before
 move 3, and the right-hand enemy always hits on move 2.
 
+**Balance pass on the combined tree** (feat/pad-parity at 32b988b: awakenings, every Heroic hazard of #20 to #25, the #52 core rules; 30 runs, 160 samples, same
+seeds; "100 runs" marks rows rerun at 100). Normal mode matches the awakenings tables above except Blackfathom (the #52 flood rule moved a few rows by one or two
+runs) and the gnomes roster. Two changes, both measured on this tree:
+- Mekgineer Thermaplugg lost Extend Time (Enhanced Fire Orbs, Enhanced Nature Orbs, Enhanced Combos). At 100 runs the gnomes go from 88 to 82 in Gnomeregan
+  and from 75 to 70 in Blackfathom. (An earlier 30-run reading of 57 in Blackfathom was noise.)
+- Heroic Gnomeregan's Fallout drops Blight at 0.02 (was 0.04). Its multiplier is x1 / x1 and cannot go lower (a Heroic is never softer than its normal mode,
+  `tests/revision4_test.lua`), and its evolved leaders were at 60 / 70 / 60 after the normal Gnomeregan HP rise. Now 73 / 70 / 80.
+
+| Heroic row, evolved leader + helper (Murloc / Kobold / Peon) | Start of the pass | After |
+|---|---|---|
+| Westfall L12 / L14 | 100 / 100 / 77; 100 / 100 / 97 | unchanged |
+| Deadmines L16 / L18 | 87 / 100 / 73; 97 / 100 / 80 | unchanged |
+| Shadowfang L20 / L22 | 87 / 53 / 83; 83 / 60 / 90 | unchanged |
+| Blackfathom L24 / L25 | 73 / 87 / 90; 77 / 83 / 83 | 77 / 87 / 90; 80 / 83 / 83 |
+| Gnomeregan L25 | 60 / 70 / 60 | 73 / 70 / 80 |
+
+Tried and not kept (measured on this tree):
+- Heroic Westfall x4.5 / x1.6: Peon* fell from 77 to 33 at L12 while the evolved Murloc and Kobold rows stayed at 100. The squads are too far apart there for a
+  multiplier to fix, so Westfall stays x4 / x1.4. Heroic Deadmines x2.5 / x2.05: evolved Murloc moved from 87 to 97 down to 87 to 90 only, Kobold* stayed 100,
+  and the starter rows lost 7 to 27 points. Heroic Blackfathom x1.05: evolved Murloc fell to 53 to 67.
+- Shadowfang enemy ATK +10% (100 runs): worgen* 89 to 88, Kobold* 81 to 68.
+- The Tormented Spirit without Extend Time (100 runs): worgen* in Shadowfang 87, worgen* in Blackfathom 65 to 56.
+
+Open for a decision: **worgen* in normal Shadowfang stays at 89 (100 runs), over the 85% target.** Every lever measured either leaves it near 88 or costs
+another row: Packleader Nandos with Enhanced Recovery for Enhanced Attack (88, and worgen* in Blackfathom 62), the Spirit trim above (87, Blackfathom 56),
+Shadowfang ATK +10% (88, Kobold* 68), Shadowfang HP x1.4 (the scripted `shadowfang` scenario loses its run). The worgen roster is the same five creatures in
+three dungeons: it is strong in Shadowfang, where it was recruited, and weak in Blackfathom (65 to 70, was 43). Options: accept 89; or trim the roster
+(Moonwalker, Darksoul, Spirit) and accept worgen* in Blackfathom near 56 to 62; or give the roster a Blackfathom-only lift (a recruit that suits it there)
+and then trim. The Peon* squad in Gnomeregan (78 at 100 runs) and the gnomes (82) are inside the band now.
+
+Still outside 60 to 85% after this pass, all outside before awakenings too: evolved Murloc and Kobold in Heroic Westfall (100) and Kobold* in Heroic Deadmines
+(100), evolved Murloc in Heroic Deadmines L18 (97), Kobold* in Heroic Shadowfang (53 to 60), Peon* in Heroic Blackfathom L24 (90), the starter (unevolved)
+rows of every Heroic, the normal Kobold Deadmines and helper rows (100), Gelihast with the Tidecaller (100). Swift p25 on this tree matches every threshold
+(Elwynn 9, Westfall 10, Deadmines 12, Shadowfang 13, Blackfathom 14, Gnomeregan 13).
+
 **Cave-in (Deadmines Heroic, Revision 8).** Only the Overseer's Heroic pattern changed, so only Heroic Deadmines squads that meet an Overseer on
 floors 2 and 4 move. The sim (`sim.lua 30 160 "deadmines heroic"`, same seeds, before and after) changed 2 of 12 rows, each by one run of 30:
 kobold+helper L16 67% to 70% (the fastest 25% of wins 15 to 19 turns), kobold+helper L18 83% to 80% (mean winning turns 21.3 to 21.0). No retune.
@@ -796,8 +831,12 @@ Every victory is scored from the run's own numbers and given a rank, S, A, B or 
 | Damage | 1 per 100 damage dealt | 400 |
 | HP left | 400 x HP / max HP at the end | 400 |
 
-Ranks: S from 1,700 points, A from 1,400, B from 1,000, C for any other win. The thresholds and the four numbers above are set by hand, not yet by the sim or
-playtests: they need a playtest pass before anyone treats a rank as a target. Rewards: S 600 gold, A 300, B 150, C 75. Each rank pays its gold once per profile,
+Ranks: S from 1,975 points, A from 1,820, B from 1,650, C for any other win. The thresholds are measured (balance pass on the combined tree): the sim's
+`ranked` mode (`sim.lua 30 160 ranked`) plays the Proving Grounds with the teams a player has when it opens, each starter squad with its Shadowfang
+helper (plain and evolved) and the worgen* roster, at levels 19 to 22: 28 teams x 30 runs, every one a win. Their scores: p10 1,611, p25 1,705, p50 1,818,
+p75 1,910, p85 1,949, p90 1,988, best 2,200. S is the top 13% of those wins, A the top half, B the top 85%, C any win. The bot plans every move with
+160 tries, so a player's scores will run lower: S is a stretch goal on purpose. The four point rules above are still set by hand, and a playtest should
+confirm the thresholds. Rewards: S 600 gold, A 300, B 150, C 75. Each rank pays its gold once per profile,
 the first run that earns it (so the first win pays C, a later B pays 150, and a repeat rank pays nothing). The result shows the score as it counts up, the rank
 landing, the four parts and the rank reward. The card shows the best rank and score, and the Next line points at the next rank once a scored win is in.
 The personal best is `profile.ranked`; `Ranked.share` is the read a guild-sharing feature will use (#39). The rank's premium currency is a recorded hook, not granted.
@@ -900,6 +939,8 @@ One line per revision, with its reason.
   team totals. Enemy HP (and some ATK) rose in Westfall and later and the Heroic multipliers were retuned, to give back the 15 to 20 points they added; the Swift
   thresholds moved to the new p25 (Elwynn 9, Deadmines 12, Shadowfang 13, Blackfathom 14, Gnomeregan 13).
   Reason: PAD's creatures carry passive skills that make team building richer than the leader alone.
+- **Balance pass (combined tree):** Thermaplugg lost Extend Time, Heroic Gnomeregan's Fallout drops Blight at 0.02, and the Proving Grounds ranks are
+  measured by the sim (S 1,975, A 1,820, B 1,650). Reason: the gnomes and Heroic Gnomeregan were off the 60 to 85% target, and S was earned by 76% of bot wins.
 
 ## Enemy hit rules (damage void, threshold absorb, Resolve)
 

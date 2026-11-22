@@ -311,7 +311,7 @@ ns.Dungeons = {
     },
     ranked = {
       ranks = {
-        { id = "S", min = 1960, gold = 600, premium = 0 },
+        { id = "S", min = 1975, gold = 600, premium = 0 },
         { id = "A", min = 1820, gold = 300, premium = 0 },
         { id = "B", min = 1650, gold = 150, premium = 0 },
         { id = "C", min = 0, gold = 75, premium = 0 },

@@ -139,7 +139,12 @@ T.test("#52.2 continued ranked victories get no HP points or HP-assisted rank re
   local score=db.lastResult.ranked
   -- 480 speed + 640 combos + 300 damage. HP is 0 after continuing: 1420, not 1820.
   T.eq(score.parts.hp,0); T.eq(score.parts.continued,true); T.eq(score.score,1420)
-  T.eq(score.rank,"A"); T.eq(db.profile.ranked.proving_grounds.claimed.S,nil)
+  -- Ranks come from content (the thresholds are measured by the sim): continuing must cost the rank 1820 would earn.
+  local PG=ns.Dungeons.proving_grounds
+  local without=ns.Ranked.rankFor(PG,1820).id
+  T.eq(score.rank,ns.Ranked.rankFor(PG,1420).id)
+  T.ok(ns.Ranked.rankIndex(PG,score.rank)>ns.Ranked.rankIndex(PG,without),"continuing costs a rank")
+  T.eq(db.profile.ranked.proving_grounds.claimed[without],nil)
   T.ok(ns.Describe.rankedParts(score.parts):find("HP left 0 (continued)",1,true))
   local plain=ns.Ranked.parts({turns=12,bestCombo=8,totalDamage=30000,hp=100,maxHp=100})
   T.eq(plain.hp,400); T.eq(plain.continued,nil)
