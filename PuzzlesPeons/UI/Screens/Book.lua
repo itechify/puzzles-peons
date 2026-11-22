@@ -150,6 +150,11 @@ local function BookCard(parent, size, onClick)
       self.icon:SetAlpha(1)
       self.strip:Show()
       self.level:SetText("Lv " .. fmtInt(entry.entry.level or 1))
+    elseif entry.state == "branch" then
+      -- The branch not taken: everything about it is known, but it has no level (it is not in the collection).
+      self.icon:SetAlpha(0.85)
+      self.strip:Hide()
+      self.level:SetText("")
     else
       -- Seen: the look is known, the rest is not.
       self.icon:SetAlpha(0.55)
@@ -415,7 +420,7 @@ local function updateDetail(f)
   end
   d.places:SetText(summary or "")
   if data.state == "seen" then
-    d.note:SetText(D.BOOK_SEEN_HOW)
+    d.note:SetText(D.bookSeenHow(data))
     return
   end
   local s1, sMax = D.bookStatLines(data)

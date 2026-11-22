@@ -46,7 +46,7 @@ ns.Leaders.burning_devotion = { name = "Burning Devotion",
   effects = { { kind = "stat", attr = "fire", atk = 1.5, rcv = 1.2 } } }
 
 local added = {
-  harvest_reaper = { name = "Harvest Reaper", family = "elemental", attr = "fire", sub = "nature", rarity = 2,
+  harvest_reaper = { name = "Harvest Watcher", family = "elemental", attr = "fire", sub = "nature", rarity = 2,
     hp = { 200, 600 }, atk = { 54, 162 }, rcv = { 16, 48 },
     active = "reaping_hour", leader = "bumper_crop",
     awakenings = { "enhanced_fire", "enhanced_nature", "hp_plus" },

@@ -1013,7 +1013,7 @@ Six active effect kinds, all usable by creatures and by supplies (`Content/Skill
 
 The timers (`run.status.bonusCombos`, `run.status.noSkyfall = {turns}`) are optional run fields, repaired by `Run.validate`, so no save version changes.
 
-**Roster additions** (five 2-star creatures, `contractOnly`): Harvest Reaper (Fire/Nature elemental, *Reaping Hour*: board to Fire, Nature and Heal, cooldown 8),
+**Roster additions** (five 2-star creatures, `contractOnly`): Harvest Watcher (key `harvest_reaper`; Fire/Nature elemental, *Reaping Hour*: board to Fire, Nature and Heal, cooldown 8),
 Kobold Gemcutter (*Gem Seam*: bottom row Fire, 6), Tidewall Elemental (*Tide Pillar*: left column Frost, 6), Master Tinker (Gnome, *Overclock Team*: haste 2, 6)
 and Wailing Banshee (*Dead Calm*: no skyfall for 2 turns and 2 extra combos, 8). Each reuses an existing creature's model and has a modest leader skill (Master Tinker's Quick Fix is +1 s and x2 ATK at 4+ combos).
 No enemy drops them, so no drop table and no RNG stream changed: like the starter-only creatures they are obtained from the contract board (pick one, win three runs).

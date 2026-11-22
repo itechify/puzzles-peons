@@ -242,3 +242,66 @@ T.test("nextGoal: a scored dungeon points at the next rank once the goals before
   p.ranked.proving_grounds.bestRank = "S"
   T.ok(Game.nextGoal(db).kind ~= "rank", "no rank goal at S")
 end)
+
+------------------------------------------------------------------------ the weekly Candle for a new best (#52)
+
+local NOW = 1795017600   -- the QA clock: 2026-11-18 16:00 UTC, a Wednesday
+local WEEK = ns.Economy.WEEK
+
+-- A scored Proving Grounds win with this best combo (the score rises with it), at time `now` (nil: no clock).
+local function scoredWin(db, seed, combo, now)
+  Game.startRun(db, "proving_grounds", seed)
+  db.run.turn = 12
+  db.run.stats = { bestCombo = combo, totalDamage = 10000, damage = {} }
+  db.run.hp = db.run.maxHp
+  Game._finishRun(db, "victory", {}, { now = now })
+  return db.lastResult
+end
+
+local function candlesFor(result, source)
+  local n = 0
+  for _, g in ipairs(result.currency and result.currency.grants or {}) do
+    if g.source == source then n = n + g.amount end
+  end
+  return n
+end
+
+T.test("a new best score pays one Candle, once a week per dungeon", function()
+  local db = newDb()
+  db.profile.dungeons.proving_grounds = { unlocked = true, clears = 0 }
+  T.eq(ns.Economy.SOURCES.rankedBest.amount, 1)
+  -- The first scored win is a best.
+  local first = scoredWin(db, 31, 3, NOW)
+  T.eq(first.ranked.best, true)
+  T.eq(candlesFor(first, "rankedBest"), 1)
+  for _, g in ipairs(first.currency.grants) do
+    if g.source == "rankedBest" then T.eq(g.detail, "proving_grounds") end
+  end
+  -- A better score in the same week is a best again, but the week has paid.
+  local second = scoredWin(db, 32, 5, NOW + 3600)
+  T.eq(second.ranked.best, true)
+  T.eq(candlesFor(second, "rankedBest"), 0)
+  -- A win that is no best pays nothing, in any week.
+  local worse = scoredWin(db, 33, 2, NOW + WEEK + 3600)
+  T.eq(worse.ranked.best, false)
+  T.eq(candlesFor(worse, "rankedBest"), 0)
+  -- After the weekly reset a new best pays again.
+  local later = scoredWin(db, 34, 7, NOW + WEEK + 7200)
+  T.eq(later.ranked.best, true)
+  T.eq(candlesFor(later, "rankedBest"), 1)
+  T.eq(ns.Describe.currencySource({ source = "rankedBest", detail = "proving_grounds" }), "New best score: The Proving Grounds")
+end)
+
+T.test("the best-score Candle needs a clock, and a dungeon without a score never pays it", function()
+  local db = newDb()
+  db.profile.dungeons.proving_grounds = { unlocked = true, clears = 0 }
+  local noClock = scoredWin(db, 41, 4, nil)
+  T.eq(noClock.ranked.best, true)
+  T.eq(candlesFor(noClock, "rankedBest"), 0)
+  T.eq({ ns.Economy.earn(db, "rankedBest", "rankedBest:proving_grounds", nil) }, { {}, "noClock" })
+  -- Elwynn has no ranked content.
+  Game.startRun(db, "elwynn", 42)
+  Game._finishRun(db, "victory", {}, { now = NOW })
+  T.eq(db.lastResult.ranked, nil)
+  T.eq(candlesFor(db.lastResult, "rankedBest"), 0)
+end)

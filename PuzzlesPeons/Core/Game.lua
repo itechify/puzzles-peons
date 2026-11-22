@@ -462,8 +462,9 @@ local function finishRun(db, result, events, opts)
   rewards.medalsMissed = (dungeon and type(p.medals) == "table") and medalsMissed(p, run, result) or {}
 
   -- Candles (the earned currency, Core/Economy.lua): a first clear, each new medal, each dungeon's Heroic
-  -- once a week and the first win of the day. Inside the claimed guard like every other reward, and each
-  -- with its own key. The last two need a clock (opts.now); without one they are skipped.
+  -- once a week, a new best score in a ranked dungeon once a week, and the first win of the day. Inside the
+  -- claimed guard like every other reward, and each with its own key. The last three need a clock (opts.now);
+  -- without one they are skipped.
   if victory and ns.Economy then
     local Economy, now = ns.Economy, opts.now
     local list, total = {}, 0
@@ -481,6 +482,8 @@ local function finishRun(db, result, events, opts)
       pay("medal", "medal:" .. run.dungeon .. ":" .. m.id, run.dungeon .. ":" .. m.id)
     end
     if heroic then pay("heroic", "heroic:" .. run.dungeon, run.dungeon) end
+    -- A new personal best in a score-ranked dungeon (#52): once a week per dungeon (the key lives until the reset).
+    if rewards.ranked and rewards.ranked.best then pay("rankedBest", "rankedBest:" .. run.dungeon, run.dungeon) end
     pay("daily", "daily")
     if total > 0 then rewards.currency = { total = total, balance = Economy.balance(db), grants = list } end
   end

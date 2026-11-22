@@ -42,6 +42,47 @@ local branches = {
   { "kobold_miner", "ember_miner", "Ember Miner", "fire" },
   { "water_elemental", "rime_elemental", "Rime Elemental", "frost" },
 }
+-- Skill names of the forms (#52): a form's active and leader skill are copies of its base's with better numbers,
+-- so each gets a name of its own instead of the creature's. A form whose active is authored in
+-- Content/EvolutionSkills.lua lists only its leader skill here. Keyed by form key; the keys never change.
+local skillNames = {
+  murloc_forager_ascended = { active = "Reef Pickings", leader = "Reef Gatherer" },
+  murloc_oracle_ascended = { active = "Deep Chill", leader = "Sight of the Deep" },
+  murloc_coastrunner_ascended = { active = "Undertow", leader = "Run the Reef" },
+  kobold_tunneler_ascended = { active = "Shore Up", leader = "None Shall Pass" },
+  kobold_vermin_ascended = { active = "Candle Blaze", leader = "Guard the Candle" },
+  kobold_laborer_ascended = { active = "Big Haul", leader = "Heavier Lifting" },
+  human_peasant_ascended = { active = "Call to Arms", leader = "Pride of the Shire" },
+  gnome_tinker_ascended = { active = "Redline", leader = "Clockwork Precision" },
+  forsaken_gravedigger_ascended = { active = "Open Grave", leader = "Six Feet Deep" },
+  kobold_miner_ascended = { leader = "Deep Lode" },
+  timber_wolf_ascended = { leader = "Elder of the Pack" },
+  young_forest_bear_ascended = { active = "Iron Hide", leader = "Heart of the Forest" },
+  riverpaw_mystic_ascended = { active = "Elder's Mending", leader = "Totem of the Elders" },
+  riverpaw_brute_ascended = { active = "Crushing Rampage", leader = "Riverpaw Fury" },
+  hogger_ascended = { leader = "Dread of Elwynn" },
+  harvest_golem_ascended = { active = "Reap and Sow", leader = "Bountiful Harvest" },
+  defias_bandit_ascended = { active = "Blackjack", leader = "Brotherhood Muscle" },
+  defias_pillager_ascended = { active = "Firebomb", leader = "Burn It All" },
+  fire_elemental_ascended = { active = "Blazing Heart", leader = "Elemental Wrath" },
+  water_elemental_ascended = { leader = "Flood Tide" },
+  earth_elemental_ascended = { active = "Granite Skin", leader = "Deep Bedrock" },
+  black_whelp_ascended = { active = "Drake's Breath", leader = "Dragon's Feast" },
+  rhahkzor_ascended = { leader = "Me Smash Big" },
+  edwin_vancleef_ascended = { leader = "The Brotherhood Reigns" },
+  shadowfang_moonwalker_ascended = { active = "Midnight Prowl", leader = "Midnight Hunt" },
+  shadowfang_darksoul_ascended = { active = "Moonlit Mending", leader = "Moonfang Pact" },
+  tormented_spirit_ascended = { active = "Wraith's Wail", leader = "Cold of the Crypt" },
+  gelihast_ascended = { leader = "Warlord of the Deep" },
+  ghamoo_ra_ascended = { active = "Shell Fortress", leader = "Shell of Ages" },
+  twilight_acolyte_ascended = { active = "Eclipse Rite", leader = "Deeper Devotion" },
+  mekgineer_thermaplugg_ascended = { leader = "Tyrant of Gnomeregan" },
+  electrocutioner_6000_ascended = { active = "Gigavolt", leader = "Overvoltage" },
+  leper_gnome_ascended = { active = "Decontaminate", leader = "Last Ones Standing" },
+  winter_wolf = { leader = "Winter's Watch" },
+  ember_miner = { leader = "Ember Vein" },
+  rime_elemental = { leader = "Frozen Tide" },
+}
 -- Fold the family HP bonus into a compatible stat effect. Split a multi-family scope so
 -- other families keep their old multipliers; attribute/global scopes remain separate.
 local function boostFamilyHp(effects, family, mult)
@@ -87,12 +128,13 @@ local function register(row, branch)
   form.active = key .. "_call"
   local active = ns.Util.deepCopy(ns.Actives[c.active])
   active.key = form.active
-  active.name, active.cd = name, math.max(2, active.cd - 1)
+  local named = skillNames[key] or {}
+  active.name, active.cd = named.active or name, math.max(2, active.cd - 1)
   ns.Actives[form.active] = active
   form.leader = key .. "_lead"
   local leader = ns.Util.deepCopy(ns.Leaders[c.leader])
   leader.key = form.leader
-  leader.name = name
+  leader.name = named.leader or name
   boostFamilyHp(leader.effects, c.family, branch and 1.15 or 1.1)
   ns.Leaders[form.leader] = leader
   ns.Creatures[key] = form

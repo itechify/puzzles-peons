@@ -17,10 +17,26 @@ D.BOOK_UNKNOWN = "???"
 D.BOOK_UNKNOWN_TIP = "Not met yet."
 D.BOOK_UNKNOWN_HOW = "Meet it in a dungeon, see it as a drop or recruit it, and it fills in here."
 D.BOOK_SEEN_HOW = "Recruit it to see its stats, skills and story."
+D.BOOK_BRANCH = "Branch not taken"
 D.BOOK_EMPTY = "Pick a creature to see what you know about it."
-D.BOOK_COUNT_TIP = "Owned: in your collection, or the base form of one you evolved. Seen: met as an enemy, shown as a drop, recruited, or the next form of a creature you know."
+D.BOOK_COUNT_TIP = "Owned: in your collection, or the base form of one you evolved. Where a creature has two forms to choose from, the one you did not take counts once you own the other. Seen: met as an enemy, shown as a drop, recruited, or the next form of a creature you know."
 
 local function book() return ns.Book end
+
+-- What a seen creature still needs before its page fills in. A form is reached by evolving, never by recruiting.
+function D.bookSeenHow(d)
+  if d and d.evolvedFromName then return "Evolve " .. d.evolvedFromName .. " to see its stats, skills and story." end
+  local def = d and D.def(d.key)
+  if def and def.evolvedFrom then return "Evolve its earlier form to see its stats, skills and story." end
+  return D.BOOK_SEEN_HOW
+end
+
+-- "Branch not taken. Yours became Winter Wolf." for the form of a branch pair the player passed over; nil otherwise.
+function D.bookBranchLine(d)
+  if not (d and d.state == "branch") then return nil end
+  local other = d.branchOfName or (d.branchOf and D.name(d.branchOf)) or nil
+  return D.BOOK_BRANCH .. "." .. (other and (" Yours became " .. other .. ".") or "")
+end
 
 function D.bookMode()
   local mode = D.setting("bookMode")
@@ -81,6 +97,7 @@ end
 
 -- "In your collection: Lv 12, skill 1" or "In your collection as Kobold Candlekeeper (Lv 14)". nil unless owned.
 function D.bookOwnedLine(d)
+  if d and d.state == "branch" then return D.bookBranchLine(d) end
   if not (d and d.state == "owned" and d.entry) then return nil end
   local e = d.entry
   if d.ownedAs then
@@ -200,7 +217,7 @@ function D.bookCardTooltip(entry)
   local where = D.bookWhereLine(d)
   if where then body[#body + 1] = { where .. ".", "dim" } end
   body[#body + 1] = " "
-  body[#body + 1] = { D.BOOK_SEEN_HOW, "dim" }
+  body[#body + 1] = { D.bookBranchLine(d) or D.bookSeenHow(d), "dim" }
   return D.bookName(d), body
 end
 

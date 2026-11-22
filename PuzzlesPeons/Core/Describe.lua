@@ -827,6 +827,7 @@ function Describe.currencySource(entry)
   if source == "firstClear" then return "First clear: " .. dungeonName(detail) end
   if source == "heroic" then return "Heroic win: " .. dungeonName(detail) end
   if source == "daily" then return "First win of the day" end
+  if source == "rankedBest" then return "New best score: " .. dungeonName(detail) end
   if source == "medal" then
     local key, id = tostring(detail or ""):match("^(.-):(.+)$")
     local name = ns.MedalNames and ns.MedalNames[id] or id

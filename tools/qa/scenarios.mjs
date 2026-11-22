@@ -4291,7 +4291,7 @@ scenario('activefx', 'board change, makeRow and makeCol, haste, extra combos and
 
   // 1. Board change: Fire, Nature and Heal only, no ready match, played with the conversion animation.
   let n0 = pres('active:boardChange');
-  qa.clickRegion(`${BS}.cards[1]`, 'the Harvest Reaper card (Reaping Hour)');
+  qa.clickRegion(`${BS}.cards[1]`, 'the Harvest Watcher card (Reaping Hour)');
   qa.settle();
   qa.check(pres('active:boardChange') > n0, 'the board change was presented');
   qa.check(qa.lua1(`local b = PuzzlesPeonsDB.run.board; local ok = true
@@ -6504,7 +6504,7 @@ scenario('recruit', 'recruit draws (#43) through the real UI: the Recruit nav bu
     out[#out + 1] = PP_NS.Creatures[e.key].name .. "=" .. PP_NS.Describe.drawRate(e.rate) end return table.concat(out, ";")`);
   const shown = qa.lua1(`local out = {} for _, it in ipairs(${RECRUIT}.list.items) do out[#out + 1] = it.name .. "=" .. it.rate end return table.concat(out, ";")`);
   qa.check(shown === corePool && shown.split(';').length >= 20, `the list is the core's pool with its rates (${shown.split(';').length} rows)`);
-  qa.check(!/Harvest Reaper|Kobold Gemcutter|Tidewall|Master Tinker|Wailing Banshee|Tidecaller|Geomancer|Mine Skeleton|Kobold Vermin/.test(shown),
+  qa.check(!/Harvest Watcher|Kobold Gemcutter|Tidewall|Master Tinker|Wailing Banshee|Tidecaller|Geomancer|Mine Skeleton|Kobold Vermin/.test(shown),
     'no contract-only, starter-only, evolved, retired or 1-star creature is in it');
   const line = qa.lua1(`return ${RECRUIT}.poolLine:GetText()`);
   qa.check(/^\d+ creatures: 3-star 10%, 2-star 90%$/.test(line), `the rates by rarity are on screen (${line})`);
