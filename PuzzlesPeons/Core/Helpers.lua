@@ -21,12 +21,13 @@ Helpers.RATE = 1                 -- seconds between messages read from one sende
 Helpers.EXPIRY = 30 * 60         -- seconds a helper stays listed without a fresh record
 Helpers.MAX = 40                 -- helpers kept; the oldest goes when a new sender arrives past this
 Helpers.NAME_MAX = 28            -- display name length cap
-Helpers.EXTRA_MAX = 40           -- the trailing field reserved for awakenings
+Helpers.EXTRA_MAX = 40           -- the trailing field: the awakening count (#54), "a<n>"; empty = all unlocked
 
 local function creature(key) return ns.Creatures and ns.Creatures[key] end
 
--- Level and skill level clamped to a creature's caps. nil for an unknown creature.
-local function clampRecord(key, level, skill)
+-- Level and skill level clamped to a creature's caps, and the awakening count (#54) to its list (nil = all
+-- unlocked, which is what an older peer's record means). nil for an unknown creature.
+local function clampRecord(key, level, skill, awoken)
   local c = creature(key)
   if not c then return nil end
   local P = ns.Progression
@@ -38,7 +39,9 @@ local function clampRecord(key, level, skill)
   if level > maxLevel then level = maxLevel end
   if skill ~= skill or skill < 0 then skill = 0 end
   if skill > skillCap then skill = skillCap end
-  return { key = key, level = floor(level), skill = floor(skill) }
+  local r = { key = key, level = floor(level), skill = floor(skill), awoken = awoken }
+  if ns.Awoken then ns.Awoken.repair(r) else r.awoken = nil end
+  return r
 end
 Helpers.clamp = clampRecord
 
@@ -72,11 +75,23 @@ end
 
 ------------------------------------------------------------------------ wire format
 
--- "H:<version>:<creatureKey>:<level>:<skill>:<extra>" (extra is reserved for awakenings; empty for now).
+-- "H:<version>:<creatureKey>:<level>:<skill>:<extra>". extra is the awakening count (#54): "a3" = the first
+-- three are unlocked; empty = all of them (a creature fully unlocked, or a record from before #54).
 function Helpers.encode(record)
   if type(record) ~= "table" or not creature(record.key) then return nil end
-  local r = clampRecord(record.key, record.level, record.skill)
-  return string.format("H:%d:%s:%d:%d:", Helpers.VERSION, r.key, r.level, r.skill)
+  local r = clampRecord(record.key, record.level, record.skill, record.awoken)
+  local extra = r.awoken ~= nil and string.format("a%d", r.awoken) or ""
+  return string.format("H:%d:%s:%d:%d:%s", Helpers.VERSION, r.key, r.level, r.skill, extra)
+end
+
+-- The awakening count in a record's extra field: "a<digits>" anywhere in its comma-separated parts. nil (all
+-- unlocked) when there is none. Unknown parts (a newer build's) are ignored.
+local function readExtra(extra)
+  for part in (extra or ""):gmatch("[^,]+") do
+    local n = part:match("^a(%d%d?)$")
+    if n then return tonumber(n) end
+  end
+  return nil
 end
 
 -- "R:<version>": please send your helper.
@@ -84,7 +99,7 @@ function Helpers.encodeRequest()
   return string.format("R:%d", Helpers.VERSION)
 end
 
--- Reads one message. Returns "record", { key, level, skill }  |  "request"  |  nil, reason.
+-- Reads one message. Returns "record", { key, level, skill, awoken }  |  "request"  |  nil, reason.
 -- Reasons: notString, tooLong, malformed, version, unknownCreature.
 function Helpers.decode(text)
   if type(text) ~= "string" then return nil, "notString" end
@@ -98,7 +113,7 @@ function Helpers.decode(text)
   end
   local key, level, skill, extra = rest:match("^:([%l%d_]+):(%d%d?%d?):(%d%d?):?([%w_,%.%-]*)$")
   if not key or #key > 40 or #extra > Helpers.EXTRA_MAX then return nil, "malformed" end
-  local r = clampRecord(key, level, skill)
+  local r = clampRecord(key, level, skill, readExtra(extra))
   if not r then return nil, "unknownCreature" end
   return "record", r
 end
@@ -107,7 +122,7 @@ end
 -- known creature, clamped numbers and a clean display name. nil when it cannot be used.
 function Helpers.sanitize(record)
   if type(record) ~= "table" then return nil end
-  local r = clampRecord(record.key, record.level, record.skill)
+  local r = clampRecord(record.key, record.level, record.skill, record.awoken)
   if not r then return nil end
   r.from = Helpers.displayName(record.from) or "a guildmate"
   return r
@@ -115,7 +130,7 @@ end
 
 ------------------------------------------------------------------------ the roster
 
--- { byName = { [norm] = { norm, name, key, level, skill, at } }, seen = { [norm] = time } }
+-- { byName = { [norm] = { norm, name, key, level, skill, awoken, at } }, seen = { [norm] = time } }
 function Helpers.newRoster()
   return { byName = {}, seen = {} }
 end
@@ -160,7 +175,8 @@ function Helpers.receive(roster, sender, text, now, me)
     roster.byName[norm] = rec
   end
   rec.name = Helpers.displayName(sender) or norm
-  rec.key, rec.level, rec.skill, rec.at = r.key, r.level, r.skill, now
+  -- awoken is set every time, so a fresh record with an empty extra field (all unlocked) replaces an older count.
+  rec.key, rec.level, rec.skill, rec.awoken, rec.at = r.key, r.level, r.skill, r.awoken, now
   return "record", rec
 end
 
@@ -196,7 +212,7 @@ end
 ------------------------------------------------------------------------ the player's own helper
 
 -- The creature this player shares: profile.sharedHelper when it is still owned, else the active team's
--- leader. { uid, key, level, skill, default = true|nil } or nil (nothing to share yet).
+-- leader. { uid, key, level, skill, awoken, default = true|nil } or nil (nothing to share yet).
 function Helpers.own(profile)
   if type(profile) ~= "table" or type(profile.collection) ~= "table" then return nil end
   local function entry(uid)
@@ -211,7 +227,7 @@ function Helpers.own(profile)
     default = true
   end
   if not e then return nil end
-  local r = clampRecord(e.key, e.level, e.skill)
+  local r = clampRecord(e.key, e.level, e.skill, e.awoken)
   r.uid, r.default = e.uid, default
   return r
 end

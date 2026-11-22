@@ -32,10 +32,12 @@ end
 -- (Awaken.applyStats). `level` (optional) previews another level of the same entry (Train's "Lv 20 -> 21").
 -- Returns { hp, atk, rcv, base = { hp, atk, rcv }, awakenings = list|nil, latents = list|nil } where `base` is
 -- the stats before awakenings and latents, for a tooltip breakdown. An entry without a known creature gets zeros.
+-- Only the unlocked awakenings count (#54): `entry.awoken` of them, from the start of the list (nil = all of them).
 function Run.shownStats(entry, level)
   local c = ns.Creatures[entry.key]
   if not c then return { hp = 0, atk = 0, rcv = 0, base = { hp = 0, atk = 0, rcv = 0 } } end
-  local awakenings = ns.Awaken.copyList(c.awakenings)
+  local awakenings
+  if ns.Awoken then awakenings = ns.Awoken.list(entry) else awakenings = ns.Awaken.copyList(c.awakenings) end
   -- Latent awakenings (#34): the entry's own list; its stat latents count like stat awakenings.
   local latents = ns.Awaken.copyList(entry.latents)
   local base = ns.Progression.stats(entry.key, level or entry.level or 1, entry)
@@ -45,8 +47,9 @@ function Run.shownStats(entry, level)
     awakenings = awakenings, latents = latents }
 end
 
--- Snapshot of one collection entry as a team member. Awakenings (#5): the creature's list is copied
--- (`awakenings`, nil when it has none) and its stat awakenings are in hp / atk / rcv (Run.shownStats).
+-- Snapshot of one collection entry as a team member. Awakenings (#5): the creature's unlocked ones are copied
+-- (`awakenings`, nil when none are) and its stat awakenings are in hp / atk / rcv (Run.shownStats). `awoken` is
+-- the entry's count (#54, nil = all), kept so a screen showing the member shows the same awakenings.
 function Run.member(entry)
   local c = ns.Creatures[entry.key]
   local s = Run.shownStats(entry)
@@ -58,7 +61,7 @@ function Run.member(entry)
     attr = c.attr, sub = c.sub, family = c.family, family2 = c.family2,
     active = c.active, leader = c.leader, cd = Run.startCd(cdMax), cdMax = cdMax, bound = 0,
     plus = entry.plus and Util.deepCopy(entry.plus) or nil, limitBreak = entry.limitBreak,
-    awakenings = awakenings, latents = latents,
+    awakenings = awakenings, latents = latents, awoken = entry.awoken,
   }
 end
 
@@ -92,7 +95,8 @@ end
 -- recomputed here from Content. No uid (it is not in the collection, so it earns no XP), flagged as the
 -- helper, and `borrowed = { from = name }` says whose it is. The record must already be Helpers.sanitize'd.
 function Run.borrowedMember(record)
-  local m = Run.member({ key = record.key, level = record.level, skill = record.skill })
+  -- awoken (#54): the record's count; nil (an older peer) means every awakening is unlocked.
+  local m = Run.member({ key = record.key, level = record.level, skill = record.skill, awoken = record.awoken })
   m.uid = nil
   m.helper = true
   m.borrowed = { from = record.from }
@@ -469,6 +473,11 @@ function Run.validate(run)
     -- to drop the run. An unknown key (a newer build's) is kept; the formulas skip it.
     m.awakenings = ns.Awaken.copyList(m.awakenings)
     m.latents = ns.Awaken.copyList(m.latents)
+    -- The count of #54 is display only here (the list above is what plays): a bad one is dropped.
+    if m.awoken ~= nil then
+      local n = tonumber(m.awoken)
+      m.awoken = (n and n == n and n >= 0 and n < 100) and floor(n) or nil
+    end
   end
   if type(run.enemies) ~= "table" or #run.enemies == 0 then return false, "enemies" end
   local living = 0
@@ -521,6 +530,8 @@ function Run.validate(run)
   run.materialRng = materialRng and materialRng == math.floor(materialRng) and materialRng >= 1 and materialRng < 2147483647 and materialRng or nil
   local latentRng = tonumber(run.latentRng)
   run.latentRng = latentRng and latentRng == math.floor(latentRng) and latentRng >= 1 and latentRng < 2147483647 and latentRng or nil
+  local awakenRng = tonumber(run.awakenRng)
+  run.awakenRng = awakenRng and awakenRng == math.floor(awakenRng) and awakenRng >= 1 and awakenRng < 2147483647 and awakenRng or nil
   if type(run.earned) ~= "table" then run.earned = {} end
   run.earned.xp = tonumber(run.earned.xp) or 0
   run.earned.gold = tonumber(run.earned.gold) or 0

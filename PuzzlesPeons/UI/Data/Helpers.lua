@@ -24,7 +24,7 @@ function D.pickedHelperRecord()
   if not (n and D.helpersOn()) then return nil end
   local rec = n.Picked()
   if not rec then return nil end
-  return { key = rec.key, level = rec.level, skill = rec.skill, from = rec.name }
+  return { key = rec.key, level = rec.level, skill = rec.skill, awoken = rec.awoken, from = rec.name }
 end
 
 local function row(rec, picked)
@@ -32,12 +32,13 @@ local function row(rec, picked)
   local leader = def and D.leader(def.leader) or nil
   return {
     norm = rec.norm, from = rec.name, key = rec.key, name = D.name(rec.key), level = rec.level, skill = rec.skill,
+    awoken = rec.awoken,
     leaderName = leader and leader.name or nil, leaderText = leader and leader.text or nil,
     picked = picked ~= nil and rec.norm == picked,
   }
 end
 
--- The helpers received, in name order: { norm, from, key, name, level, skill, leaderName, leaderText, picked }.
+-- The helpers received, in name order: { norm, from, key, name, level, skill, awoken, leaderName, leaderText, picked }.
 function D.helperList()
   local n = net()
   if not (n and D.helpersOn()) then return {} end
@@ -84,7 +85,7 @@ function D.sharedHelper()
   if not (Game and Game.sharedHelper and db) then return nil end
   local ok, own = pcall(Game.sharedHelper, db)
   if not (ok and type(own) == "table") then return nil end
-  return { uid = own.uid, key = own.key, name = D.name(own.key), level = own.level, default = own.default == true }
+  return { uid = own.uid, key = own.key, name = D.name(own.key), level = own.level, awoken = own.awoken, default = own.default == true }
 end
 
 -- Shares the next member of the active team instead (slot order, round robin; the leader is the default).

@@ -289,6 +289,9 @@ local function createDetail(f)
   d.kind = W.Text(d, "small", nil, "text")
   d.kind:SetPoint("TOPLEFT", X, -30)
   d.kind:SetJustifyH("LEFT")
+  -- Awakenings (#54): chips at the right of the attribute line, as on the Team detail; locked ones dimmed with a padlock.
+  d.awaken = W.AwakeningChips(d, { size = 16, gap = 2, cols = 5, rows = 1, align = "RIGHT" })
+  d.awaken:SetPoint("TOPRIGHT", -PADX, -28)
 
   -- Stats at level 1 and at the level cap.
   d.statsHit = CreateFrame("Frame", nil, d)
@@ -337,7 +340,7 @@ local function createDetail(f)
   d.leaderText:SetPoint("TOPLEFT", PADX, -174)
 
   -- The bottom of the panel flows (flowDetail): the evolution line (one line; the requirement is its tooltip),
-  -- the awakenings line, then the flavor text in what is left.
+  -- the (empty) awakenings line, then the flavor text in what is left.
   d.evolveHit = CreateFrame("Frame", nil, d)
   d.evolveHit:SetPoint("TOPLEFT", PADX, -202)
   d.evolveHit:SetSize(FULL, LINE)
@@ -352,7 +355,7 @@ local function createDetail(f)
     return "Evolution", { line, { "Evolving keeps the level, XP and skill level. The Team screen does it.", "dim" } }
   end)
 
-  -- Awakenings (another ticket): this line is theirs. It stays empty, and 1 px high, until that work lands.
+  -- A flowing line kept for later use: it stays empty, and 1 px high (the awakenings are chips beside the attribute line, #54).
   d.awakenings = W.TextBlock(d, "small", FULL, 1, "text")
   d.awakenings:SetPoint("TOPLEFT", d.evolveHit, "BOTTOMLEFT", 0, -1)
 
@@ -372,6 +375,7 @@ local function createDetail(f)
 end
 
 local function clearDetail(d)
+  if d.awaken then d.awaken:SetList({}) end
   for _, fs in ipairs({ d.name, d.kind, d.stats1, d.statsMax, d.owned, d.places, d.activeName, d.activeText,
     d.leaderName, d.leaderText, d.evolve, d.awakenings, d.flavor, d.note }) do
     fs:SetText("")
@@ -436,6 +440,7 @@ local function updateDetail(f)
     d.leaderText:SetText(data.leader.text or "")
   end
   d.evolve:SetText(D.bookEvolveShort(data) or "")
+  d.awaken:SetList(D.bookAwakenings and D.bookAwakenings(data) or {})
   if data.flavor then d.flavor:SetText("\"" .. data.flavor .. "\"") end
   flowDetail(d)
 end

@@ -60,7 +60,11 @@ T.test("every shipped row has a registered kind, a whole positive price and a wa
       T.eq(row, nil, key .. " is not sold")
     end
   end
-  T.eq(#ns.ShopRows, #ns.MaterialOrder + #ns.SupplyOrder + latents)
+  -- The Idol of Awakening (#54): 2 Candles, first under Upgrades.
+  local idol = rowOf(ns.ShopRows, "idol_of_awakening")
+  T.eq({ idol.kind, idol.item, idol.count, idol.price, idol.section }, { "awakening", "idol_of_awakening", 1, 2, "upgrades" })
+  T.ok(idol.how:find("first clears included", 1, true), idol.how)
+  T.eq(#ns.ShopRows, #ns.MaterialOrder + #ns.SupplyOrder + latents + 1)
 end)
 
 T.test("the list shows what each row sells, what the player holds and whether it can be bought", function()

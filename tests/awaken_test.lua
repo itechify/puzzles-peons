@@ -308,6 +308,7 @@ end)
 T.test("a real move carries the awakenings' part on its attack events", function()
   local db = Game.init(nil)
   Game.chooseStarter(db, "kobold")
+  T.awakenAll(db.profile)
   db.profile.tutorial.drag = true
   Game.startRun(db, "elwynn", 31)
   local run = db.run
@@ -328,6 +329,9 @@ end)
 T.test("teamPreview's move time includes Extend Time", function()
   local db = Game.init(nil)
   Game.chooseStarter(db, "murloc")
+  -- A fresh squad has its awakenings locked (#54): no Extend Time yet.
+  T.eq(Game.teamPreview(db).moveTime, 6)
+  T.awakenAll(db.profile)
   -- Tidehunter and Coastrunner: two Extend Time.
   T.eq(Game.teamPreview(db).moveTime, 7)
 end)

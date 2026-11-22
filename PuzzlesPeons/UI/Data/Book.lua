@@ -96,6 +96,14 @@ function D.bookStatLines(d)
 end
 
 -- "In your collection: Lv 12, skill 1" or "In your collection as Kobold Candlekeeper (Lv 14)". nil unless owned.
+-- The book detail's awakening chips (#54): a creature the player holds in this very form shows its own unlock count;
+-- any other form (a branch not taken, the base of an evolved one) shows a new recruit's, every awakening locked.
+function D.bookAwakenings(d)
+  if not (d and d.key and D.creatureAwakenings) or d.state == "unknown" or d.state == "seen" then return {} end
+  local src = (d.state == "owned" and d.entry and not d.ownedAs) and d.entry or { key = d.key, awoken = 0 }
+  return D.creatureAwakenings(src)
+end
+
 function D.bookOwnedLine(d)
   if d and d.state == "branch" then return D.bookBranchLine(d) end
   if not (d and d.state == "owned" and d.entry) then return nil end
@@ -206,7 +214,7 @@ function D.bookCardTooltip(entry)
   end
   if entry.state == "owned" and entry.entry then
     local title, body = D.creatureTooltip({ key = entry.key, level = entry.entry.level, skill = entry.entry.skill,
-      plus = entry.entry.plus, limitBreak = entry.entry.limitBreak, latents = entry.entry.latents })
+      plus = entry.entry.plus, limitBreak = entry.entry.limitBreak, latents = entry.entry.latents, awoken = entry.entry.awoken })
     if entry.ownedAs then
       body[#body + 1] = " "
       body[#body + 1] = { "In your collection as " .. D.name(entry.ownedAs) .. ".", "good" }

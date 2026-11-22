@@ -212,7 +212,8 @@ function D.stats(key, level, entry)
   local Run = ns.Run
   if Run and Run.shownStats then
     local e = entry
-    if type(e) ~= "table" or e.key ~= key then e = { key = key, level = level or 1 } end
+    -- Without an entry of this creature: a preview, with a fresh recruit's awakenings (#54: all locked).
+    if type(e) ~= "table" or e.key ~= key then e = { key = key, level = level or 1, awoken = 0 } end
     return Run.shownStats(e, level or e.level or 1)
   end
   local P = ns.Progression
@@ -453,7 +454,8 @@ function D.teamPreview()
   return nil
 end
 
--- Tooltip for a creature: title, body lines. info = { key=, level=, skill= }.
+-- Tooltip for a creature: title, body lines. info = { key=, level=, skill=, awoken= } (a collection entry works as is).
+-- awoken (#54): the unlock count, nil = all unlocked; a preview of a creature the player does not own passes 0.
 function D.creatureTooltip(info)
   local def = D.def(info.key)
   local body = {}
@@ -464,11 +466,11 @@ function D.creatureTooltip(info)
   body[#body + 1] = D.attrText(def) .. "  " .. D.familyText(def) .. "  " .. Theme.Paint("gold", stars)
   body[#body + 1] = { "Level " .. fmtInt(level) .. " / " .. fmtInt(D.entryCap(info)), "dim" }
   body[#body + 1] = "HP " .. fmtInt(s.hp) .. "   ATK " .. fmtInt(s.atk) .. "   RCV " .. fmtInt(s.rcv)
-  -- Awakenings (#5): one line each, icon first (UI/Data/Awakenings.lua).
-  local awakenings = D.awakeningLines and D.awakeningLines(info.key) or {}
+  -- Awakenings (#5): one line each, icon first (UI/Data/Awakenings.lua); locked ones (#54) dimmed, the count in the heading.
+  local awakenings = D.awakeningLines and D.awakeningLines(info) or {}
   if #awakenings > 0 then
     body[#body + 1] = " "
-    body[#body + 1] = { "Awakenings", "gold" }
+    body[#body + 1] = { D.awakeningHeading and D.awakeningHeading(info) or "Awakenings", "gold" }
     for _, line in ipairs(awakenings) do body[#body + 1] = line end
   end
   local equipped = info.uid and D.teamActive and D.teamActive(info)

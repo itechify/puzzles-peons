@@ -59,7 +59,8 @@ local function createRow(parent)
 
   function row:SetItem(item)
     self.item = item
-    self.card:SetCreature({ key = item.key })
+    -- A draw offer is a preview (#54): a new recruit's awakenings start locked.
+    self.card:SetCreature({ key = item.key, awoken = 0 })
     self.name:SetText(item.name)
     Theme.SetColor(self.name, item.rarity >= 3 and "goldBright" or "text")
     self.rate:SetText(item.rate)
@@ -169,7 +170,8 @@ local function createReveal(screen)
   r.card:EnableMouse(false)
   r.name = W.Text(box, "header", nil, "goldBright")
   r.name:SetPoint("TOP", 0, -132)
-  r.result = W.TextBlock(box, "highlight", 268, LINE * 2 + 4, "text")
+  -- Up to three lines: "You own it already.", the skill line and (#54) the awakening a duplicate unlocked.
+  r.result = W.TextBlock(box, "highlight", 268, LINE * 3 + 4, "text")
   r.result:SetPoint("TOP", 0, -158)
   r.result:SetJustifyH("CENTER")
 
@@ -200,10 +202,13 @@ local function createReveal(screen)
     if res.rarity >= 3 then head = res.pity and "A certain 3-star!" or "A 3-star!" end
     self.head:SetText(head)
     Theme.SetColor(self.head, res.rarity >= 3 and "goldBright" or "gold")
-    self.card:SetCreature({ key = res.key })
+    -- The creature as it is now in the collection (#54: its unlocked awakenings in the tooltip).
+    local owned = res.uid and UI.Data.entry(res.uid) or nil
+    self.card:SetCreature(owned or { key = res.key, awoken = 0 })
     self.card:SetSelected(res.rarity >= 3)
     self.name:SetText(res.name)
     local text = res.text or ""
+    if res.awakenText then text = text .. "\n" .. res.awakenText end
     if res.duplicate then text = "You own it already.\n" .. text end
     self.result:SetText(text)
     Theme.SetColor(self.result, res.duplicate and "text" or "good")

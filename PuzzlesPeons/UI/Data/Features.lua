@@ -1,5 +1,5 @@
 local ADDON, ns = ...
--- ns.UI.Data, progressive disclosure (#53): assists, team badges, Upgrades and latent slots show on the Team
+-- ns.UI.Data, progressive disclosure (#53): assists, team badges, Upgrades, the Awaken row (#54) and latent slots show on the Team
 -- screen (and the shop's token rows) when they first become useful, each with a one-time hint. The flags live in
 -- profile.tutorial like the helper hint: UI-owned, boolean, kept by Profile.repair, no save version. Opening is
 -- sticky (once shown, a system stays), and a save that already uses a system opens it with its hint marked seen,
@@ -66,6 +66,17 @@ local FEATURES = {
     hint = "New: Upgrades. Materials raise a creature's level cap or add HP, ATK and RCV points.",
     icon = "gold",
   },
+  -- #54: awakenings unlock one at a time. Opens with the first Idol of Awakening or the first unlock (a duplicate's).
+  -- Never "used" (that would mark the hint seen): a save from before #54 has every awakening unlocked and nothing to do.
+  awaken = {
+    core = function() return ns.Awoken ~= nil and ns.Game.awaken ~= nil end,
+    ready = function(p)
+      return anyItem(p, "awakening") or anyEntry(p, function(e) return (tonumber(e.awoken) or 0) >= 1 end)
+    end,
+    used = function() return false end,
+    hint = "New: awakenings unlock one at a time. Use an Idol of Awakening in Upgrades, or recruit a duplicate.",
+    icon = "evolution",
+  },
   latents = {
     core = function() return ns.Latent ~= nil and ns.LatentOrder ~= nil end,
     ready = function(p) return anyItem(p, "latent") end,
@@ -75,7 +86,7 @@ local FEATURES = {
   },
 }
 -- The order the hints queue in when several open at once (one shows at a time, after the helper hint).
-D.FEATURE_ORDER = { "badges", "upgrades", "latents", "assists" }
+D.FEATURE_ORDER = { "badges", "upgrades", "awaken", "latents", "assists" }
 
 local function flags(p)
   if type(p.tutorial) ~= "table" then p.tutorial = {} end

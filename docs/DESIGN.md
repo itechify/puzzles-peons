@@ -196,8 +196,9 @@ until a given move.
 ## Awakenings
 
 Every creature carries 2 to 5 awakenings, passive skills listed in `Content/Creatures.lua` (`awakenings`) and defined in `Content/Awakenings.lua`.
-An evolved form has more than the creature it evolves from. A key can appear twice on one creature, and the copies add up. Awakenings are always on:
-they do not depend on level, slot or leader. Some count for the whole team: every copy on any of the five members (helper included) adds to the
+An evolved form has more than the creature it evolves from. A key can appear twice on one creature, and the copies add up. A new creature's
+awakenings start locked and open one at a time (see "Unlocking awakenings (#54)" below). An unlocked one is always on: it does not depend on
+level, slot or leader. Some count for the whole team: every copy on any of the five members (helper included) adds to the
 team's total, and the total helps everyone. The rest help only the creature that carries them.
 
 | Awakening | Scope | Effect per copy |
@@ -226,11 +227,100 @@ Where they show: icons with a tooltip each at the right of the creature's attrib
 totals (one icon per awakening with its copies, team-wide ones first) in the Team header and right of the cards in Home's team panel. The Team and Home
 totals line's move time includes Extend Time.
 
+### Unlocking awakenings (#54)
+
+**The rule.** A collection entry may carry `awoken`, the number of its current form's awakenings that are unlocked, counted from the start
+of its list in `Content/Creatures.lua`. It is a count, not a set of keys, because five evolved lines do not start with their base form's list
+(the Blackfathom Sea Witch, Mechano-Tank, Orc Peon, Murloc Tidehunter and Kobold Geomancer lines). No count means every awakening is
+unlocked: that is how every creature owned before this change loads, so a player's creatures stay as they were and the save version
+stays 8. A creature that joins now starts at 0. Repair keeps a missing count missing and clamps a number to 0 up to the list's length.
+
+**What unlocks one.** Each unlock opens the next locked awakening in list order.
+- An Idol of Awakening (item kind `awakening`, the hydra figurine icon), fed on Team > Upgrades: no gold, refused during a run and when
+  everything is unlocked.
+- A duplicate recruit (a dungeon drop, a contract or a Candle draw). It still raises the skill level, or pays gold (a material from a draw)
+  once the skill is maxed. Results, the draw reveal and the recruit tile say which awakening it unlocked.
+
+**Evolving** keeps the count, capped at the new form's list. Every evolved form has at least as many awakenings as the form it comes from
+(a content test checks it), so the count never shrinks.
+
+**Idols.** Each cleared floor of any won run has a 75% chance of one (first clears and Heroic runs included), paid by the victory and
+listed on Results. The roll has its own RNG stream (`run.awakenRng`), so combat, recruit, material and latent numbers do not move. A player
+holds up to 999; a drop past that is lost and not listed. The Candle shop sells one for 2 Candles under Upgrades.
+
+**What counts.** Only unlocked awakenings reach the run snapshot (`Run.shownStats` and `Run.member`): the stat awakenings, the team totals and
+every effect. A run already in progress keeps the snapshot it started with. A guild helper's record carries the count in its extra field
+(`a3`); an empty field (an older peer) means all unlocked. A creature you do not own (the Book, recruit and contract offers, the starter
+screen) shows its whole list marked locked, with a fresh recruit's stats.
+
+**On screen.** A locked chip is dimmed with a small padlock; its tooltip says how to unlock it. Creature tooltips head the list
+"Awakenings (2/3)" and dim the locked lines. Team totals count only unlocked copies. Team > Upgrades has an Awaken row (the next awakening,
+1 idol and how many you hold, the button, "(max)" at the end). The row, the Upgrades button and a one-time hint appear with the first idol or
+the first unlock; a save from before the change has nothing locked and sees the hint with its first idol or unlock.
+
+**Balance: the arrival model.** `AWOKEN=arrival` in the sim (`AWOKEN=full`, the default, is the table from before #54 byte for byte;
+`AWOKEN=0` locks everything) gives each member what a normal player has unlocked on reaching that dungeon at that level:
+1. Victories: the dungeons in order, each won once (its first clear) before the next one opens, then repeat wins of the last one cleared
+   until the team has the XP of the row's level. Victory XP only: no training, no defeat XP. An Elwynn row arrives with none.
+2. Idols: floors won x 0.75, rounded down.
+3. Duplicates: the expected recruit drops of each member's line over those wins (base drop rates, no pity), rounded down; a creature recruited
+   on the way spends its first drop joining.
+4. Each member starts from its duplicates, then the idols go in slot order (leader first, helper last). A row with a later roster first spends
+   what the starter squad took while it was the team.
+The rate was tuned on the normal rows; Heroic rows assume a fed team and stay on `full`. 0.6 per floor left Peon Deadmines L9 15 points
+under (100 runs); 0.75 brings every starter-squad row a player can reach within 10 points of today. By Deadmines L12 every starter squad is fully unlocked,
+and every Shadowfang, Blackfathom and Gnomeregan starter row equals `full`.
+
+Win %, 30 runs and 160 samples (`full` is the table from before #54 byte for byte; `0` is `AWOKEN=0` at 30 runs). 76 of the 102 default rows are
+byte-identical between `full` and `arrival`, among them every Deadmines L12 and L14 row and every starter row in Shadowfang, Blackfathom and
+Gnomeregan. The table lists the six rows #54 named and every row that moved. The Elwynn rows stay at 100 in all three modes.
+
+| Row | Full | Arrival | 0 |
+|---|---|---|---|
+| murloc westfall L4 | 60 | 47 | 23 |
+| murloc westfall L7 | 83 | 93 | 67 |
+| murloc deadmines L9 | 43 | 60 | 23 |
+| murloc+helper westfall L6 | 87 | 93 | 83 |
+| kobold westfall L7 | 90 | 77 | 73 |
+| peon westfall L4 | 47 | 30 | 33 |
+| peon westfall L6 | 50 | 47 | 63 |
+| peon westfall L7 | 80 | 73 | 47 |
+| peon deadmines L9 | 43 | 37 | 10 |
+| worgen shadowfang L16 | 57 | 50 | 33 |
+| worgen shadowfang L18 | 50 | 53 | 53 |
+| worgen* shadowfang L16 | 83 | 70 | 60 |
+| worgen* shadowfang L18 | 73 | 87 | 87 |
+| peon*+helper blackfathom L22 | 73 | 73 | 30 |
+| worgen* blackfathom L22 | 70 | 70 | 23 |
+| gnomes gnomeregan L24 | 87 | 87 | 50 |
+
+At 30 runs a row moves about 9 points on noise alone, so every row more than 10 under, and the ones the rate depends on, ran again at 100 runs:
+
+| Row (100 runs) | Full | Arrival | 0 |
+|---|---|---|---|
+| murloc westfall L4 | 56 | 44 | 39 |
+| kobold westfall L4 | 41 | 30 | 26 |
+| peon westfall L4 | 38 | 24 | 27 |
+| murloc westfall L7 | 89 | 89 | 78 |
+| kobold westfall L7 | 74 | 83 | 69 |
+| peon deadmines L9 | 42 | 36 | 16 |
+| worgen shadowfang L16 | 53 | 46 | 27 |
+| worgen* shadowfang L16 | 86 | 71 | 56 |
+
+The Westfall L4 rows miss by 11 to 14 points at 100 runs. They sit below the normal path. An Elwynn first clear pays 340 XP,
+enough for level 5, so a starter squad enters Westfall at level 5, and one Elwynn win pays at most four idols. No rate moves them: at 0.6,
+0.75 and 1.0 per floor they measured murloc 45 / 44 / 46, kobold 29 / 30 / 34 and peon 32 / 24 / 30, inside the noise. Westfall was not retuned for them; that
+would change the default table and the rows a player actually reaches. Peon Deadmines L9 is the row that set the rate (27 at 0.6, 36 at 0.75).
+The worgen* Shadowfang L16 row is the other miss (15 under at 100 runs; L18 and L20 are level). It is a limit of the model more than of the
+rate: the roster is Shadowfang's own recruits, so a player has it only after Shadowfang wins the model does not count, and the model also
+gives the starter squad the first 11 idols. A player who has the roster has more idols than the row assumes.
+
 ## Actives and leaders
 
 Active skills cost no turn. Each has a cooldown in turns that ticks once per player turn and carries across floors. Actives start a
 run partly charged: cooldown `max(1, cd - 2)`. A **skill level** from duplicates lowers the cooldown by 1 per level (maximum 2
-levels, cooldown never below 2). A duplicate of a creature at its skill cap converts to gold (50 x rarity).
+levels, cooldown never below 2). A duplicate of a creature at its skill cap converts to gold (50 x rarity). Either way a duplicate also
+unlocks the creature's next awakening (#54).
 
 Active effects (combinable): `convert`, `spawn`, `delay`, `shield`, `heal` / `healPct`, `cure`, `buff` (by attribute or family),
 `moveTime`, `cleanse` (Blight to Heal and cure poison), `gravity` (percent of current HP to all enemies), `strike` (fixed attack at
@@ -616,6 +706,9 @@ screen paints every row from what the core lists, so a new kind needs no change 
 Candles (`how`), or the shop does not list it.
 
 ## Pacing targets
+
+Awakening unlocks (#54) leave the default table unchanged (a sim team is fully unlocked unless `AWOKEN` says otherwise); the arrival model and
+its numbers are in "Unlocking awakenings (#54)".
 
 Core integration corrections (#52), measured against 59a15c1 with 30 seeds and 160 path samples
 per configuration: 85 of the 102 default rows remain byte-identical. The 17 changed rows are all

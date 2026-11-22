@@ -9,6 +9,8 @@ local function newDb(starter, opts)
   opts = opts or {}
   local db = Game.init(nil)
   Game.chooseStarter(db, starter or "murloc")
+  -- These tests are about other systems: the squad plays with every awakening on (#54 locks a new one).
+  T.awakenAll(db.profile)
   if not opts.tutorial then db.profile.tutorial.drag = true end
   return db
 end
@@ -644,13 +646,13 @@ T.test("trophies come from the first clear only; boss recruits drop 100% on it",
   for _, e in ipairs(db.run.enemies) do if e.key == "hogger" then hogger = e end end
   T.eq(hogger.dropRate, 1)
   winFloor(db)
-  T.eq(db.lastResult.items, { "hogger_paw" })
+  T.eq(T.noIdols(db.lastResult.items), { "hogger_paw" })
   T.eq(db.profile.items.hogger_paw, 1)
   Game.ackResult(db)
   Game.startRun(db, "elwynn", 5)
   for _ = 1, db.run.floors do winFloor(db) end
   T.eq(db.lastResult.firstClear, false)
-  for _, key in ipairs(db.lastResult.items) do T.eq(ns.Items[key].kind, "material") end
+  for _, key in ipairs(T.noIdols(db.lastResult.items)) do T.eq(ns.Items[key].kind, "material") end
   T.eq(db.profile.items.hogger_paw, 1)
 end)
 

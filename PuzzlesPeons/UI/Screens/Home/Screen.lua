@@ -271,7 +271,7 @@ local function create(parent)
         local note = D.helperCardNote and D.helperCardNote(entry) or nil
         if note then
           local picked = D.pickedHelper()
-          if picked then card:SetCreature({ key = picked.key, level = picked.level, skill = picked.skill }) end
+          if picked then card:SetCreature({ key = picked.key, level = picked.level, skill = picked.skill, awoken = picked.awoken }) end
           card:SetCaption(note.caption, note.color)
           card.emptyTip, card.emptyTipBody = note.tip, note.body
           card.extraTip = note.extra

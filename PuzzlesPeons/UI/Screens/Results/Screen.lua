@@ -807,11 +807,15 @@ local function create(parent)
     -- Latent tokens (#34): one line for all of them, the first line to go when the window is full (they are granted
     -- either way, and the Team screen's latent panel lists them).
     local tokens = {}
+    -- Idols of Awakening (#54): one line with the count ("Idol of Awakening x2"), folded like a material.
+    local idols, idolItem = 0, nil
     -- The same material twice is one line ("Material: Rime Pearl x2").
     local itemList, itemAt = {}, {}
     for _, item in ipairs(res.items) do
       if item.latent then
         tokens[#tokens + 1] = item
+      elseif item.idol then
+        idols, idolItem = idols + 1, item
       else
         local at = item.material and itemAt[item.key] or nil
         if at then
@@ -834,6 +838,20 @@ local function create(parent)
         news[#news + 1] = { icon = item.icon, text = "Trophy: " .. item.name, color = "gold",
           long = item.use and { "Trophy: " .. item.name .. ". " .. item.use,
             item.name .. ": " .. item.use:sub(1, 1):lower() .. item.use:sub(2) } or nil }
+      end
+    end
+    if idols > 0 then
+      news[#news + 1] = { icon = idolItem.icon, color = "gold", item = "idol", count = idols,
+        text = idolItem.name .. (idols > 1 and (" x" .. fmtInt(idols)) or ""),
+        long = { idolItem.name .. (idols > 1 and (" x" .. fmtInt(idols) .. ". Use them") or ". Use it") .. " in Team > Upgrades." } }
+    end
+    -- A duplicate that unlocked an awakening (#54): "Awakened: Murloc Forager 2/3", one line each.
+    for _, rec in ipairs(res.recruits) do
+      if rec.awokenTo then
+        local total = rec.awakenText and rec.awakenText:match("/(%d+)%)$")
+        news[#news + 1] = { icon = UI.Data.itemIcon("idol_of_awakening"), color = "good", item = "awaken", count = 1,
+          text = "Awakened: " .. rec.name .. (total and (" " .. fmtInt(rec.awokenTo) .. "/" .. total) or ""),
+          long = rec.awakenText and { "Awakened: " .. rec.name .. ". " .. rec.awakenText .. "." } or nil }
       end
     end
     if #tokens > 0 then
@@ -861,12 +879,15 @@ local function create(parent)
     local newsAll = news
     local function foldNews(list, max)
       if #list <= max then return list end
-      local kept, items, icon, nm, nt = {}, {}, nil, 0, 0
+      local kept, items, icon, nm, nt, ni, na = {}, {}, nil, 0, 0, 0, 0
       for _, n in ipairs(list) do
         if n.item then
           items[#items + 1] = n.text
           icon = icon or n.icon
-          if n.item == "material" then nm = nm + (n.count or 1) else nt = nt + (n.count or 1) end
+          if n.item == "material" then nm = nm + (n.count or 1)
+          elseif n.item == "idol" then ni = ni + (n.count or 1)
+          elseif n.item == "awaken" then na = na + (n.count or 1)
+          else nt = nt + (n.count or 1) end
         else
           kept[#kept + 1] = n
         end
@@ -875,7 +896,11 @@ local function create(parent)
         local words = {}
         if nm > 0 then words[#words + 1] = fmtInt(nm) .. (nm == 1 and " material" or " materials") end
         if nt > 0 then words[#words + 1] = fmtInt(nt) .. (nt == 1 and " latent token" or " latent tokens") end
-        kept[#kept + 1] = { icon = icon, color = "gold", text = "Also: " .. table.concat(words, " and "),
+        if ni > 0 then words[#words + 1] = fmtInt(ni) .. (ni == 1 and " idol" or " idols") end
+        if na > 0 then words[#words + 1] = fmtInt(na) .. (na == 1 and " unlock" or " unlocks") end
+        local joined = #words <= 2 and table.concat(words, " and ") or
+          (table.concat(words, ", ", 1, #words - 1) .. " and " .. words[#words])
+        kept[#kept + 1] = { icon = icon, color = "gold", text = "Also: " .. joined,
           tip = { "Also this run", items } }
         list = kept
       end
@@ -1094,7 +1119,8 @@ local function create(parent)
       local row, m = self.members[i], i <= memberCount and res.members[i] or nil
       row:SetShown(m ~= nil)
       if m then
-        row.card:SetCreature({ key = m.key, level = m.level, plus = m.plus, limitBreak = m.limitBreak, latents = m.latents })
+        row.card:SetCreature({ key = m.key, level = m.level, plus = m.plus, limitBreak = m.limitBreak, latents = m.latents,
+          awoken = m.awoken })
         row.name:SetText(m.name)
         local from = m.fromLevel + (m.fromFrac < 1 and m.fromFrac or 0.999)
         local to = m.atCap and m.level or (m.level + m.frac)
@@ -1179,7 +1205,7 @@ local function create(parent)
       r:SetShown(rec ~= nil)
       if rec then
         RU.placeRecruit(r, i, shown, -HEADER_H - 2)
-        r.card:SetCreature({ key = rec.key, level = rec.level, skill = rec.skill })
+        r.card:SetCreature({ key = rec.key, level = rec.level, skill = rec.skill, awoken = rec.awoken })
         -- Name first (rarity colour: 3-star and boss creatures stand out), then one short tag right under it.
         local def = UI.Data.def(rec.key)
         local rarity = def and def.rarity or 1
@@ -1215,6 +1241,8 @@ local function create(parent)
           Theme.SetColor(r.tag, "skill")
           detail = "A duplicate: its active skill now recharges one turn sooner."
         end
+        -- #54: a duplicate also unlocks an awakening; the tooltip says which.
+        if rec.awakenText then detail = detail .. " " .. rec.awakenText .. "." end
         r.card.extraTip = detail
         r:SetAlpha(0)
         local played = false

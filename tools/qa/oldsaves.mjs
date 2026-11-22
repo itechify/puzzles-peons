@@ -2,7 +2,7 @@
 // emulator through its own UI, saved mid-run (PLAYER_LOGOUT -> SavedVariables text), and that exact text is then
 // loaded by the HEAD addon, which must resume the same run on the battle screen and finish it.
 //
-// Usage (repo root): node tools/qa/oldsaves.mjs [v1 v2 ...] [--case=first|veteran]   (no names = every version)
+// Usage (repo root): node tools/qa/oldsaves.mjs [v1 v2 ... v8w] [--case=first|veteran]   (no names = every version)
 //
 // Per version, up to four cases (heroic only for builds with Heroic dungeons, save v5+):
 //  - first:   starter chosen, 3 moves into the first Elwynn run (the tutorial run).
@@ -39,7 +39,11 @@ const VERSIONS = [
   { v: 6, commit: 'a4ee060', what: 'Revision 5 (Shadowfang Keep)' },
   { v: 7, commit: '464f51c', what: 'saved teams and the board mechanics, before Blackfathom Deeps and Gnomeregan' },
   { v: 8, commit: '436e1eb', what: 'main before the PAD-parity wave (the build players have): six dungeons, save v8 without the wave fields' },
+  // #54: the build installed when awakenings began to start locked. Its creatures have no `awoken` count, so every
+  // awakening stays unlocked: the snapshot's "shown" (each creature's shown stats and awakening list) must not move.
+  { v: 8, name: 'v8w', commit: '7afff20', what: 'feat/pad-parity at 7afff20 (the installed build): save v8 with the wave fields, awakenings always on' },
 ];
+const nameOf = (ver) => ver.name || `v${ver.v}`;
 const OUT = path.join(REPO_ROOT, '_scratch', 'oldsaves');
 const argv = process.argv.slice(2);
 const pick = argv.filter((a) => !a.startsWith('--'));
@@ -48,8 +52,9 @@ const CASES = flags.case ? [flags.case] : ['first', 'veteran', 'heroic', 'pendin
 const SEED = 4242;
 
 // ------------------------------------------------------------------------------------------- old builds
-function extract({ v, commit }) {
-  const dir = path.join(OUT, `v${v}`);
+function extract(ver) {
+  const { commit } = ver;
+  const dir = path.join(OUT, nameOf(ver));
   const marker = path.join(dir, 'COMMIT');
   if (fs.existsSync(marker) && fs.readFileSync(marker, 'utf8').trim() === commit && fs.existsSync(path.join(dir, 'PuzzlesPeons', 'PuzzlesPeons.toc'))) return dir;
   fs.rmSync(path.join(dir, 'PuzzlesPeons'), { recursive: true, force: true });
@@ -83,9 +88,23 @@ put("gold", p.gold)
 local coll = {}
 for uid, c in pairs(type(p.collection) == "table" and p.collection or {}) do
   coll[#coll + 1] = tostring(uid) .. ":" .. tostring(c.key) .. ":L" .. tostring(c.level) .. ":xp" .. tostring(c.xp) .. ":s" .. tostring(c.skill)
+    .. ":a" .. tostring(c.awoken)
 end
 table.sort(coll)
 put("collection", table.concat(coll, " "))
+-- #54: what each creature brings to a run (Run.shownStats: stats and the awakening list), in builds that have it.
+local Run = PP_NS and PP_NS.Run
+if Run and Run.shownStats then
+  local shown = {}
+  for uid, c in pairs(type(p.collection) == "table" and p.collection or {}) do
+    if PP_NS.Creatures[c.key] then
+      local st = Run.shownStats(c)
+      shown[#shown + 1] = tostring(uid) .. ":" .. st.hp .. "/" .. st.atk .. "/" .. st.rcv .. ":" .. table.concat(st.awakenings or {}, "+")
+    end
+  end
+  table.sort(shown)
+  put("shown", table.concat(shown, " "))
+end
 put("contract", ser(p.contract))
 put("bag", ser(p.bag))
 put("team1", ser(type(p.teams) == "table" and p.teams[1] or nil))
@@ -102,6 +121,10 @@ if run then
   local tm = {}
   for i, m in ipairs(run.team or {}) do tm[i] = tostring(m.uid) .. ":" .. tostring(m.key) .. ":L" .. tostring(m.level) end
   put("run.team", table.concat(tm, " "))
+  -- #54: a run in progress keeps its members' awakenings and stats exactly.
+  local ta = {}
+  for i, m in ipairs(run.team or {}) do ta[i] = tostring(m.hp) .. "/" .. tostring(m.atk) .. "/" .. tostring(m.rcv) .. ":" .. table.concat(m.awakenings or {}, "+") end
+  put("run.teamAwaken", table.concat(ta, " "))
   put("run.supplies", ser(run.supplies))
   put("run.earned", ser(run.earned))
 end
@@ -111,6 +134,8 @@ const parseSnap = (s) => Object.fromEntries(String(s || '').split('\n').filter(B
 // Fields a migration may change on purpose, by the version that changes them (see Core/Save.lua MIGRATIONS).
 function expectedChange(key, fromV, oldVal, newVal) {
   if (key === 'version') return true;
+  // #54: a build without Run.shownStats has no "shown" line to compare with.
+  if (key === 'shown' && oldVal === undefined) return true;
   // v3 -> v4: the bag and a run's supplies start empty.
   if (fromV < 4 && key === 'bag' && oldVal === 'nil' && newVal === '{}') return true;
   if (fromV < 4 && key === 'run.supplies' && oldVal === 'nil' && newVal === '{}') return true;
@@ -285,8 +310,8 @@ end`;
 
 // ------------------------------------------------------------------------------------------- one case
 function runCase(ver, dir, kind) {
-  const label = `v${ver.v}/${kind}`;
-  const rep = { version: ver.v, commit: ver.commit, case: kind, old: {}, head: {}, problems: [], notes: [] };
+  const label = `${nameOf(ver)}/${kind}`;
+  const rep = { version: ver.v, name: nameOf(ver), commit: ver.commit, case: kind, old: {}, head: {}, problems: [], notes: [] };
   console.log(`== ${label} (${ver.commit}: ${ver.what})`);
 
   // ---- old build: play to a mid-run state and log out
@@ -452,6 +477,11 @@ function pendingHead(ver, dir, old, rep, label) {
   qa.check(String(qa.lua1('return PuzzlesPeonsDB.version')) === String(qa.lua1('return PP_NS.Save.CURRENT')), 'migrated to the current version');
   const gold0 = Number(qa.lua1('return PuzzlesPeonsDB.profile.gold'));
   qa.check(gold0 === Number(before.gold), `gold kept (${before.gold} -> ${gold0})`);
+  // #54: every creature keeps its awakenings and shown stats (the result may have recruited one: compare those kept).
+  if (before.shown !== undefined) {
+    const now = parseSnap(qa.lua1(SNAPSHOT));
+    qa.check(now.shown === before.shown && now.collection === before.collection, `every creature keeps its awakenings and shown stats (${now.shown})`);
+  }
   qa.open();
   qa.check(qa.screen() === 'results', `/pp opens on the waiting result (got ${qa.screen()})`);
   qa.harvest('open');
@@ -471,8 +501,8 @@ function pendingHead(ver, dir, old, rep, label) {
 }
 
 // ------------------------------------------------------------------------------------------- main
-const todo = VERSIONS.filter((x) => !pick.length || pick.includes(`v${x.v}`));
-if (!todo.length) { console.log(`no such version: ${pick.join(' ')} (have ${VERSIONS.map((x) => `v${x.v}`).join(' ')})`); process.exit(1); }
+const todo = VERSIONS.filter((x) => !pick.length || pick.includes(nameOf(x)));
+if (!todo.length) { console.log(`no such version: ${pick.join(' ')} (have ${VERSIONS.map(nameOf).join(' ')})`); process.exit(1); }
 const reports = [];
 for (const ver of todo) {
   const dir = extract(ver);
@@ -481,14 +511,14 @@ for (const ver of todo) {
     try {
       reports.push(runCase(ver, dir, kind));
     } catch (e) {
-      console.log(`  FAIL [v${ver.v}/${kind}] ${e.stack}`);
-      reports.push({ version: ver.v, commit: ver.commit, case: kind, problems: [`exception: ${e.message}`] });
+      console.log(`  FAIL [${nameOf(ver)}/${kind}] ${e.stack}`);
+      reports.push({ version: ver.v, name: nameOf(ver), commit: ver.commit, case: kind, problems: [`exception: ${e.message}`] });
     }
   }
-  fs.writeFileSync(path.join(dir, 'report.json'), JSON.stringify(reports.filter((r) => r.version === ver.v), null, 2));
+  fs.writeFileSync(path.join(dir, 'report.json'), JSON.stringify(reports.filter((r) => r.commit === ver.commit), null, 2));
 }
 const bad = reports.filter((r) => r.problems.length);
 console.log('\n== old saves');
-for (const r of reports) console.log(`  ${r.problems.length ? 'FAIL' : 'ok  '} v${r.version}/${r.case.padEnd(8)} ${r.problems.length ? r.problems.length + ' problem(s)' : (r.head && r.head.finish) || ''}`);
+for (const r of reports) console.log(`  ${r.problems.length ? 'FAIL' : 'ok  '} ${(r.name || `v${r.version}`)}/${r.case.padEnd(8)} ${r.problems.length ? r.problems.length + ' problem(s)' : (r.head && r.head.finish) || ''}`);
 console.log(bad.length ? '\nFAILED' : '\nALL PASSED');
 process.exit(bad.length ? 1 : 0);

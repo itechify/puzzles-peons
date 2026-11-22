@@ -361,7 +361,8 @@ local function finishRun(db, result, events, opts)
         local r = ns.Profile.recruit(p, key, id)
         table.insert(rewards.recruits, r)
         after[#after + 1] = { type = "recruit", uid = r.uid, key = key, duplicate = r.duplicate,
-          skill = r.skill, gold = r.gold, cdFrom = r.cdFrom, cdTo = r.cdTo }
+          skill = r.skill, gold = r.gold, cdFrom = r.cdFrom, cdTo = r.cdTo,
+          awokenFrom = r.awokenFrom, awokenTo = r.awokenTo, awakening = r.awakening }
       end
     end
     -- Trophy (first clear only) and other items.
@@ -375,6 +376,9 @@ local function finishRun(db, result, events, opts)
         -- #34: a token past the cap is lost, and Results never lists what was not granted (#53).
         local have = ns.Latent.tokens(p, it)
         if have >= ns.Latent.TOKEN_MAX then listed = false else p.items[it] = have + 1 end
+      elseif ns.Items[it] and ns.Items[it].kind == "awakening" and ns.Awoken then
+        -- #54: an idol past the cap is lost and not listed, like a latent token.
+        listed = ns.Awoken.grant(p, 1) > 0
       else p.items[it] = (p.items[it] or 0) + 1 end
       if listed then table.insert(rewards.items, it) end
     end
@@ -458,7 +462,8 @@ local function finishRun(db, result, events, opts)
         info.recruit = r
         p.contract = nil
         after[#after + 1] = { type = "recruit", uid = r.uid, key = c.key, duplicate = r.duplicate,
-          skill = r.skill, gold = r.gold, cdFrom = r.cdFrom, cdTo = r.cdTo, contract = true }
+          skill = r.skill, gold = r.gold, cdFrom = r.cdFrom, cdTo = r.cdTo, contract = true,
+          awokenFrom = r.awokenFrom, awokenTo = r.awokenTo, awakening = r.awakening }
       end
       rewards.contract = info
     end
@@ -514,6 +519,9 @@ local function advanceIfCleared(db, rng, events, now)
   if material then run.earned.items[#run.earned.items + 1] = material end
   local latent = Game.rollLatent(run)
   if latent then run.earned.items[#run.earned.items + 1] = latent end
+  -- #54: an Idol of Awakening, on every run (first clears too), on its own stream (Core/Awoken.lua).
+  local idol = Game.rollAwakening and Game.rollAwakening(run) or nil
+  if idol then run.earned.items[#run.earned.items + 1] = idol end
   -- xp/gold: the running totals so far, with the Heroic multiplier (what a victory would pay for them).
   local mult = rewardMult(run)
   events[#events + 1] = { type = "floorClear", floor = run.floor, floors = run.floors,
@@ -652,11 +660,11 @@ function Game.startRun(db, dungeonKey, seed, opts)
   return run, events
 end
 
--- The borrowed guild helper of a run (#39): { from, key, level, skill } or nil for a run on the player's own team.
+-- The borrowed guild helper of a run (#39): { from, key, level, skill, awoken } or nil for a run on the player's own team.
 function Game.borrowedHelper(run)
   for _, m in ipairs(type(run) == "table" and type(run.team) == "table" and run.team or {}) do
     if type(m) == "table" and type(m.borrowed) == "table" then
-      return { from = m.borrowed.from, key = m.key, level = m.level, skill = m.skill }
+      return { from = m.borrowed.from, key = m.key, level = m.level, skill = m.skill, awoken = m.awoken }
     end
   end
   return nil
@@ -1059,6 +1067,8 @@ function Game.evolve(db, uid, target)
   if c.evolveItem then p.items[c.evolveItem] = p.items[c.evolveItem] - 1 end
   local from = e.key
   e.key = target or c.evolvesTo
+  -- #54: the unlock count carries over, capped at the new form's list (nil stays nil: all unlocked).
+  if ns.Awoken then ns.Awoken.repair(e) end
   ns.Profile.markSeen(p, e.key)
   -- The new form keeps level, XP and skill level; its higher cap leaves room to grow.
   return true, { { type = "evolve", uid = uid, from = from, key = e.key } }

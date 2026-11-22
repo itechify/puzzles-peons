@@ -352,8 +352,11 @@ function Book.detail(profile, key)
   end
   local P, Describe = ns.Progression, ns.Describe
   d.maxLevel = P.maxLevel(key)
-  d.stats1 = P.stats(key, 1)
-  d.statsMax = P.stats(key, d.maxLevel)
+  -- The stats a fresh recruit brings (#53: Run.shownStats; #54: its awakenings start locked, so none of them count).
+  local fresh = { key = key, awoken = 0 }
+  local s1, sMax = ns.Run.shownStats(fresh, 1), ns.Run.shownStats(fresh, d.maxLevel)
+  d.stats1 = { hp = s1.hp, atk = s1.atk, rcv = s1.rcv }
+  d.statsMax = { hp = sMax.hp, atk = sMax.atk, rcv = sMax.rcv }
   local a = ns.Actives and ns.Actives[c.active]
   if a then
     d.active = { key = c.active, name = a.name or c.active, text = Describe.activeEffects(c.active), cd = P.cdMax(c.active, 0) }

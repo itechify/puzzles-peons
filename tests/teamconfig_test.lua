@@ -6,6 +6,7 @@ local function fixture()
   local a=ns.Profile.addCreature(p,"kobold_miner",0)
   local b=ns.Profile.addCreature(p,"riverpaw_mystic",0)
   p.collection[a].skill=1
+  T.awakenAll(p) -- every awakening on (#54), as these tests were written
   return db,a,b
 end
 local function unlock(p)

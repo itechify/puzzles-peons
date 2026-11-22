@@ -126,7 +126,7 @@ Draws._roll = roll
 -- very first draw (the UI passes the time); without one it is derived from the profile.
 -- Returns true, events: the spend ({ type = "currencySpend", ... }), then
 --   { type = "draw", key, rarity, pity = true|nil, price, balance, count, guaranteedIn }
---   { type = "recruit", uid, key, duplicate, skill, gold?, cdFrom?, cdTo?, draw = true }
+--   { type = "recruit", uid, key, duplicate, skill, gold?, cdFrom?, cdTo?, awokenFrom?, awokenTo?, awakening?, draw = true }
 -- or false, "noProfile" | "noStarter" | "emptyPool" | "funds".
 function Draws.draw(db, now, seed)
   local p = type(db) == "table" and db.profile or nil
@@ -163,6 +163,7 @@ function Draws.draw(db, now, seed)
     balance = ns.Economy.balance(db), count = d.count, guaranteedIn = Draws.PITY - d.pity }
   events[#events + 1] = { type = "recruit", uid = r.uid, key = key, duplicate = r.duplicate, skill = r.skill,
     gold = r.gold, material = r.material, materialCount = r.materialCount,
-    cdFrom = r.cdFrom, cdTo = r.cdTo, draw = true }
+    cdFrom = r.cdFrom, cdTo = r.cdTo, awokenFrom = r.awokenFrom, awokenTo = r.awokenTo, awakening = r.awakening,
+    draw = true }
   return true, events
 end

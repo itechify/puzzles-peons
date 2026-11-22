@@ -459,7 +459,7 @@ T.test("a full Shadowfang win: first clear pays the trophy and Nandos, and opens
   local rw = winRun(db, "shadowfang", 31)
   T.eq(rw.result, "victory")
   T.eq(rw.firstClear, true)
-  T.eq(rw.items, { "arugal_staff" })
+  T.eq(T.noIdols(rw.items), { "arugal_staff" })
   T.eq(rw.unlocked, "blackfathom")
   local d = ns.Dungeons.shadowfang
   T.eq(rw.xp, #d.floors * d.rewards.floorXp + d.rewards.bossXp + d.rewards.firstClearXp)

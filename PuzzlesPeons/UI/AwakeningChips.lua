@@ -5,7 +5,8 @@ local ADDON, ns = ...
 -- names the rest.
 --
 --   local chips = W.AwakeningChips(parent, { size = 16, gap = 2, cols = 5, rows = 1, align = "RIGHT" })
---   chips:SetList(list)      -- list = { {key, n, name, icon, text, tipTitle?, tipBody?}, ... } (UI.Data)
+--   chips:SetList(list)      -- list = { {key, n, name, icon, text, tipTitle?, tipBody?, locked?}, ... } (UI.Data);
+--                            -- a locked awakening (#54) is greyed, dimmed and carries a small padlock
 --   chips:UsedWidth()        -- width of the chips shown (0 with none)
 
 local Theme = ns.Theme
@@ -27,6 +28,13 @@ local function makeChip(parent, size)
   c.count:SetJustifyH("RIGHT")
   c.more = W.Text(c, "small", nil, "text", "OVERLAY")
   c.more:SetPoint("CENTER", 0, 0)
+  -- Locked (#54): the padlock the board's locked orbs wear (Media\Orbs\lock), on the chip's upper right.
+  c.lock = c:CreateTexture(nil, "OVERLAY")
+  local lockSize = math.max(8, math.floor(size * 0.6))
+  c.lock:SetSize(lockSize, lockSize)
+  c.lock:SetPoint("TOPRIGHT", 3, 3)
+  if ns.OrbArt and ns.OrbArt.Media then c.lock:SetTexture(ns.OrbArt.Media("lock")) end
+  c.lock:Hide()
   c:Hide()
   return c
 end
@@ -79,19 +87,23 @@ function W.AwakeningChips(parent, opts)
         local overflow = (i == cap and n > cap)
         if overflow then
           c.icon:Hide()
+          c.lock:Hide()
           c.count:SetText("")
           c.more:SetText("+" .. ns.Util.fmtInt(n - cap + 1))
           local rest = {}
           for k = cap, n do
             local it = list[k]
             rest[#rest + 1] = "|T" .. (it.icon or "") .. ":14:14|t " .. (it.name or it.key) ..
-              ((it.n or 1) > 1 and (" x" .. ns.Util.fmtInt(it.n)) or "") ..
+              ((it.n or 1) > 1 and (" x" .. ns.Util.fmtInt(it.n)) or "") .. (it.locked and " (locked)" or "") ..
               ((it.line and it.line ~= "") and (": " .. it.line) or "")
           end
           W.Tooltip.Attach(c, "More awakenings", rest)
         else
           c.icon:Show()
           c.icon:SetTexture(item.icon)
+          c.icon:SetDesaturated(item.locked and true or false)
+          c.icon:SetAlpha(item.locked and 0.45 or 1)
+          c.lock:SetShown(item.locked and true or false)
           c.more:SetText("")
           c.count:SetText((item.n or 1) > 1 and ns.Util.fmtInt(item.n) or "")
           W.Tooltip.Attach(c, tipFor(item))

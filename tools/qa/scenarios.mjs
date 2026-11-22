@@ -1889,6 +1889,9 @@ scenario('supplies', 'Revision 3 shell on the real core: Supplies shop (buy, bri
   qa.lua1('PuzzlesPeonsDB.settings.anim = "full"; return 1');
   qa.unhover();
   qa.lua1('PuzzlesPeonsDB.profile.tutorial.helperHint = true; return 1');
+  // #54: Idols of Awakening drop on most wins and their news line tightens the layout these checks read at its roomiest.
+  // Held at the cap (state set-up), the run's idols are lost and not listed, so the Results screen is the one it was.
+  qa.lua1('PuzzlesPeonsDB.profile.items.idol_of_awakening = PP_NS.Awoken.HOLD_MAX; return 1');
 
   // --- Win without touching the supplies: both come back, and the results say so.
   qa.clickText('Continue run: Elwynn Forest (floor 1 of 5)') || qa.clickRegion(`${HOME}.continue`, 'Continue run');
@@ -4868,7 +4871,13 @@ scenario('book', 'the Creature Book (#36) through the real UI: a fresh save (fou
     qa.check(/^Evolution \| Evolves into Kobold Candlekeeper\. Needs: level 12 \+ Hogger's Trophy Paw \+ 500 gold\./.test(evoTip), `${at}: the evolution tooltip carries the requirement (${evoTip.slice(0, 90)})`);
     qa.unhover();
     qa.check(detailText(qa, 'owned') === 'In your collection: Lv 1', `${at}: the owned line (${detailText(qa, 'owned')})`);
-    qa.check(qa.lua1(`return ${BOOK}.detail.awakenings:GetText() == "" and ${BOOK}.detail.awakenings:GetHeight() <= 1.5`) === true, `${at}: the awakenings line is reserved and empty`);
+    qa.check(qa.lua1(`return ${BOOK}.detail.awakenings:GetText() == "" and ${BOOK}.detail.awakenings:GetHeight() <= 1.5`) === true, `${at}: the flowing awakenings line stays empty`);
+    // #54: the awakenings are chips beside the attribute line; a fresh starter's three are all locked, and a chip says how to unlock it.
+    const awChips = qa.lua1(`local f = ${BOOK}.detail.awaken; local out = {} for _, c in ipairs(f.chips) do if c:IsVisible() then out[#out + 1] = c.lock:IsShown() and "L" or "U" end end return table.concat(out, "")`) || '';
+    qa.check(awChips === 'LLL', `${at}: three locked awakening chips (${awChips})`);
+    const awTip = qa.tipOf(`${BOOK}.detail.awaken.chips[1]`);
+    qa.check(/\(locked\)/.test(awTip) && /Idol of Awakening/.test(awTip), `${at}: a chip's tooltip says how to unlock it (${awTip.slice(0, 120)})`);
+    qa.unhover();
     // An unknown card: click, detail shows nothing.
     const u = visibleCards(qa).find((c) => c.state === 'unknown');
     if (qa.check(!!u, `${at}: an unknown card on screen`)) {
@@ -7059,21 +7068,28 @@ scenario('shop', 'the Candle shop (#45) through the real UI: the Shop tab on Rec
     out[#out + 1] = r.section .. ":" .. r.name .. ":" .. r.count .. ":" .. r.price end return table.concat(out, ";")`);
   const shown = qa.lua1(`local out, head = {}, "" for _, it in ipairs(${RECRUIT}.shop.items) do
     if it.head then head = it.head else out[#out + 1] = head .. ":" .. it.name .. ":" .. it.count .. ":" .. it.price end end return table.concat(out, ";")`);
-  // Latent tokens (#34) add seven rows under Upgrades.
-  qa.check(shown === core.replace(/materials:/g, 'Materials:').replace(/supplies:/g, 'Supplies:').replace(/upgrades:/g, 'Upgrades:') && shown.split(';').length === 17,
-    `seventeen rows under their three headings, as the core lists them (${shown})`);
+  // Latent tokens (#34) add seven rows under Upgrades, and the Idol of Awakening (#54) one more.
+  qa.check(shown === core.replace(/materials:/g, 'Materials:').replace(/supplies:/g, 'Supplies:').replace(/upgrades:/g, 'Upgrades:') && shown.split(';').length === 18,
+    `eighteen rows under their three headings, as the core lists them (${shown})`);
   qa.check(/^Materials:Cinder Shard:1:2;.*Supplies:Minor Healing Potion:3:1;/.test(shown), 'a material is 2 Candles, three of a supply are 1');
   const onScreen = qa.lua1(`local n = 0 for _, c in ipairs(${RECRUIT}.shop.cells) do if c:IsVisible() then n = n + 1 end end return n`);
   qa.check(onScreen >= 12, `the first two headings and their ten rows fit without scrolling (${onScreen})`);
 
   // --- Every row says how to get the same thing without Candles.
   let hows = 0;
-  for (const key of shown ? qa.lua1(`local out = {} for _, it in ipairs(${RECRUIT}.shop.items) do if not it.head and not it.key:find("^token_") then out[#out + 1] = it.key end end return table.concat(out, ";")`).split(';') : []) {
+  for (const key of shown ? qa.lua1(`local out = {} for _, it in ipairs(${RECRUIT}.shop.items) do if not it.head and not it.key:find("^token_") and it.key ~= "idol_of_awakening" then out[#out + 1] = it.key end end return table.concat(out, ";")`).split(';') : []) {
     const tip = qa.tipOf(`${RECRUIT}.shop.cells[${shopCell(qa, key)}].body`);
     if (/Also found in play: when you win a dungeon you have cleared before, each floor has a 20% chance of one\.|Also sold one at a time for gold under Supplies on the Dungeons screen\./.test(tip)) hows++;
   }
   qa.unhover();
   qa.check(hows === 10, `every row's tooltip gives the way without Candles (${hows} of 10)`);
+  // The Idol of Awakening (#54), under Upgrades past the first screen: its way without Candles is any won run.
+  qa.wheel(`${RECRUIT}.shop`, -1, 4);
+  const idolCell = shopCell(qa, 'idol_of_awakening');
+  const idolTip = idolCell ? qa.tipOf(`${RECRUIT}.shop.cells[${idolCell}].body`) : '';
+  qa.check(/Also found in play: each floor of a won run has a 75% chance of one, first clears included\./.test(idolTip), `the idol row says how it drops (${idolTip.slice(-140)})`);
+  qa.unhover();
+  qa.wheel(`${RECRUIT}.shop`, 1, 12);
 
   // --- No Candles: every price button is off and says why; a click buys nothing.
   qa.check(shopRowText(qa, 'material_frost_essence') === 'Rime Pearl | You have 0. Evolves, upgrades Frost. | 2 Candles | true', `a material's row (${shopRowText(qa, 'material_frost_essence')})`);
@@ -7979,6 +7995,144 @@ scenario('review52', 'the integration review\'s presentation fixes (#52): materi
 scenario('review52Small', 'the same at UI scale 0.64', (ctx) => review52Scenario(ctx, 0.64));
 
 // ---------------------------------------------------------------------------------------------------------------
+// Awakening unlocks (#54). A chip list as lock states, "U" unlocked and "L" locked ("g" when greyed), in the order shown.
+const lockChips = (qa, expr) => qa.lua1(`local f = ${expr}; if not (f and f:IsVisible()) then return "" end
+  local out = {} for _, c in ipairs(f.chips) do if c:IsVisible() and c.icon:IsShown() then
+    out[#out + 1] = (c.lock:IsShown() and "L" or "U") .. (c.icon:GetAlpha() < 0.9 and "g" or "") end end return table.concat(out, ",")`) || '';
+const hpOf = (qa, expr) => Number(((plain(qa.lua1(`return ${expr}:GetText()`)).match(/HP ([\d,]+)/) || [0, '0'])[1]).replace(/,/g, ''));
+scenario('awaken54', 'AWAKENING UNLOCKS (#54) through the real UI: a new starter\'s awakenings are locked (dimmed chips with a padlock, "Awakenings (0/3)" in the tooltip, no Upgrades yet); the first Idol of Awakening opens Upgrades with a one-time hint; Awaken unlocks one at a time (chips, the move time and HP follow, then "(max)"); refused in a run; a duplicate drop unlocks one and Results says so; evolving keeps the count; a guild helper sent with "a1" plays with one awakening; /reload keeps it', (ctx) => {
+  const qa = ctx.make({ seed: 5454, playerName: 'Alice Peon' });
+  qa.chooseStarter('murloc');
+  qa.lua1('local t = PuzzlesPeonsDB.profile.tutorial; t.drag = true; t.helperHint = true; return 1');
+  const panel = `${TEAMS}.upgradePanel`;
+  const lead = qa.lua1('return PuzzlesPeonsDB.profile.teams[1][1]');
+  const forager = qa.lua1('return PP_PROBE.uidOf("murloc_forager")');
+  const entry = (uid) => `PuzzlesPeonsDB.profile.collection[${uid}]`;
+  const hint = () => qa.lua1(`local f = ${TEAMS}; return f.helperHint:IsShown() and f.helperHint.text:GetText() or ""`);
+
+  // 1. A new recruit starts locked.
+  qa.mustClickText('Team'); qa.advance(300);
+  qa.clickRegion(`${TEAMS}.slots[1]`, 'the leader slot'); qa.advance(100);
+  qa.check(qa.lua1(`return ${entry(lead)}.awoken`) === 0, 'the starter leader joined with every awakening locked (awoken = 0)');
+  let chips = lockChips(qa, `${TEAMS}.detail.awaken`);
+  qa.check(chips === 'Lg,Lg,Lg', `the detail panel shows three dimmed, padlocked chips (${chips})`);
+  let tip = qa.tipOf(`${TEAMS}.detail.awaken.chips[1]`);
+  qa.check(/^Enhanced Frost Orbs \(locked\)/.test(tip) && /Idol of Awakening/.test(tip), `a locked chip's tooltip says so and how to unlock it (${tip})`);
+  qa.unhover();
+  tip = qa.tipOf(`${TEAMS}.slots[1]`);
+  qa.check(/Awakenings \(0\/3\)/.test(tip) && /\(locked\)/.test(tip), `the creature tooltip counts 0/3 and marks them locked (${tip})`);
+  qa.unhover();
+  qa.check(qa.lua1(`return ${TEAMS}.upgrades:IsShown()`) === false, 'no Upgrades button before an idol or an unlock');
+  const hp0 = hpOf(qa, `${TEAMS}.detail.stats`);
+  const move = () => plain(qa.lua1(`return ${TEAMS}.totals:GetText()`));
+  qa.check(/Move 6 s/.test(move()), `no Extend Time counts yet: Move 6 s (${move()})`);
+  qa.harvest('locked start');
+
+  // 2. Idols (state, as a won run pays them) open Upgrades and its one-time hint.
+  qa.lua1('PuzzlesPeonsDB.profile.items.idol_of_awakening = 4; PP_NS.UI.Refresh(); return 1');
+  qa.check(qa.lua1(`return ${TEAMS}.upgrades:IsShown()`) === true, 'the Upgrades button shows with the first idol');
+  qa.check(/^New: awakenings unlock one at a time/.test(hint()), `the one-time hint says how (${hint()})`);
+  qa.clickRegion(`${TEAMS}.helperHint.dismiss`, 'Got it');
+  qa.check(hint() === '' && qa.lua1('return PuzzlesPeonsDB.profile.tutorial.hint_awaken') === true, 'Got it hides it for good');
+  qa.clickRegion(`${TEAMS}.upgrades`, 'Upgrades');
+  const title = () => plain(qa.lua1(`return ${panel}.awakenTitle:GetText()`));
+  qa.check(qa.lua1(`return ${panel}.awakenBox:IsShown()`) === true && title() === 'Awakenings 0 / 3', `the panel opens on the Awaken row (${title()})`);
+  qa.check(/Next: .*Enhanced Frost Orbs/.test(plain(qa.lua1(`return ${panel}.awakenNext:GetText()`))) &&
+    plain(qa.lua1(`return ${panel}.awakenCost:GetText()`)) === '1 Idol of Awakening (4 held). No gold.', 'it names the next awakening and the cost');
+  qa.check(qa.exact('Plus points').length > 0, 'the plus points still show under it');
+  const gold = qa.lua1('return PuzzlesPeonsDB.profile.gold');
+  qa.clickRegion(`${panel}.awaken`, 'Awaken');
+  qa.check(qa.lua1(`return ${entry(lead)}.awoken`) === 1 && qa.lua1('return PuzzlesPeonsDB.profile.items.idol_of_awakening') === 3 &&
+    qa.lua1('return PuzzlesPeonsDB.profile.gold') === gold, 'one idol, no gold: the first awakening is unlocked');
+  qa.check(qa.containing('Enhanced Frost Orbs unlocked.').length > 0 && title() === 'Awakenings 1 / 3', `the panel says so (${title()})`);
+  qa.clickRegion(`${panel}.awaken`, 'Awaken 2');
+  const panelHp = hpOf(qa, `${panel}.summary`);
+  qa.clickRegion(`${panel}.awaken`, 'Awaken 3');
+  qa.check(qa.lua1(`return ${entry(lead)}.awoken`) === 3 && title() === 'Awakenings 3 / 3 (max)', `all three unlocked, "(max)" (${title()})`);
+  qa.check(hpOf(qa, `${panel}.summary`) > panelHp, 'Enhanced HP raised the panel\'s HP');
+  qa.check(qa.lua1(`return ${panel}.awaken:IsOn()`) === false && plain(qa.lua1(`return ${panel}.awaken.label:GetText()`)) === 'Unlocked', 'the button reads Unlocked and is off');
+  qa.clickRegion(`${panel}.awaken`, 'Awaken at max');
+  qa.check(qa.containing('Every awakening is unlocked.').length > 0 && qa.lua1('return PuzzlesPeonsDB.profile.items.idol_of_awakening') === 1, 'at max it says why and spends nothing');
+  qa.clickRegion(`${panel}.done`, 'Done');
+  chips = lockChips(qa, `${TEAMS}.detail.awaken`);
+  qa.check(chips === 'U,U,U', `the chips light up (${chips})`);
+  qa.check(hpOf(qa, `${TEAMS}.detail.stats`) > hp0, `the detail HP rose (${hp0} -> ${hpOf(qa, `${TEAMS}.detail.stats`)})`);
+  qa.check(/Move 6\.5 s/.test(move()), `Extend Time now counts in the team totals (${move()})`);
+  // The forager: one of three, the chips split.
+  qa.clickRegion(`${TEAMS}.slots[2]`, 'the forager'); qa.advance(100);
+  qa.clickRegion(`${TEAMS}.upgrades`, 'Upgrades for the forager');
+  qa.clickRegion(`${panel}.awaken`, 'Awaken the forager');
+  qa.clickRegion(`${panel}.done`, 'Done');
+  chips = lockChips(qa, `${TEAMS}.detail.awaken`);
+  qa.check(/^U(,Lg)+$/.test(chips), `one lit chip, the rest locked (${chips})`);
+  qa.harvest('feeding idols');
+
+  // 3. Refused in a run: the panel's button is off, a click says why, nothing changes.
+  // A repeat clear (state set-up): a first clear's news (bonus, unlock, trophy) would fold the lines this checks.
+  qa.lua1(`local p = PuzzlesPeonsDB.profile; p.items.idol_of_awakening = 1; p.dungeons.elwynn.clears = 1; p.medals.elwynn = { cleared = true }
+    p.dungeons.westfall = { unlocked = true, clears = 0 }; PP_NS.UI.Show("home"); return 1`);
+  if (!qa.startDungeon('elwynn')) return;
+  qa.check(qa.lua1('return #PuzzlesPeonsDB.run.team[1].awakenings') === 3 &&
+    qa.lua1('return #PuzzlesPeonsDB.run.team[2].awakenings') === 1, 'the run took the unlocked awakenings: 3 for the leader, 1 for the forager');
+  qa.lua1(`PP_NS.UI.Show("team", ${forager}); return 1`); qa.advance(200);
+  qa.clickRegion(`${TEAMS}.upgrades`, 'Upgrades in a run');
+  qa.check(qa.lua1(`return ${panel}.awaken:IsOn()`) === false, 'Awaken is off during a run');
+  qa.clickRegion(`${panel}.awaken`, 'Awaken in a run');
+  qa.check(qa.containing("You can't change the team during a run.").length > 0, 'the click says why, like every other upgrade');
+  qa.check(qa.lua1(`return ${entry(forager)}.awoken`) === 1 && qa.lua1('return PuzzlesPeonsDB.profile.items.idol_of_awakening') === 1, 'nothing was spent or unlocked');
+  qa.clickRegion(`${panel}.done`, 'Done');
+
+  // 4. A duplicate unlocks one (FORCED: the forager is put in the run's drops), and Results says so.
+  qa.lua1('local r = PuzzlesPeonsDB.run; r.earned.drops = { "murloc_forager" }; PP_NS.UI.Show("battle"); return 1');
+  qa.settle();
+  const res = qa.playRun({ stats: ctx.stats, maxMoves: 80, actives: false, targets: false, hover: false,
+    onTurn: () => { qa.lua1('local r = PuzzlesPeonsDB.run; if r then for _, e in ipairs(r.enemies) do if not e.dead then e.hp = 1; e.recruit = nil end end end return 1'); } });
+  qa.check(res.result === 'victory', `the run is won (${res.result})`);
+  qa.check(qa.lua1(`return ${entry(forager)}.awoken`) === 2, `the duplicate unlocked the forager's second awakening (${qa.lua1(`return ${entry(forager)}.awoken`)})`);
+  qa.lua1(`${RES}.timeline:Finish(); return 1`); qa.advance(100);
+  qa.check(qa.containing('Awakened: Murloc Forager 2/3').length === 1, 'Results has the unlock line');
+  const idols = qa.lua1('local n = 0 for _, k in ipairs(PuzzlesPeonsDB.lastResult.items) do if k == "idol_of_awakening" then n = n + 1 end end return n');
+  if (idols > 0) qa.check(qa.containing('Idol of Awakening').length >= 1, `the idols the run dropped are listed (${idols})`);
+  else qa.note('this seed dropped no idol on the run');
+  tip = qa.tipOf(`${RES}.recruits[1].card`);
+  qa.check(/Unlocked [A-Za-z ]+ \(2\/3\)/.test(tip), `the recruit tile's tooltip names the unlock (${tip})`);
+  qa.unhover();
+  qa.harvest('duplicate on results');
+  qa.leaveResults();
+
+  // 5. Evolving keeps the count: 3 of the Tidecaller's 5, the last two locked.
+  qa.lua1(`local p = PuzzlesPeonsDB.profile; local e = ${entry(lead)}; e.level = 12; p.items.foe_reaper_core = 1; p.gold = 5000
+    PP_NS.UI.Show("team", ${lead}); return 1`);
+  qa.clickRegion(`${TEAMS}.detail.evolve`, 'Evolve');
+  qa.clickTopText('Evolve');
+  qa.check(qa.lua1(`return ${entry(lead)}.key`) === 'murloc_tidecaller' && qa.lua1(`return ${entry(lead)}.awoken`) === 3, 'the Tidecaller keeps the count of 3');
+  chips = lockChips(qa, `${TEAMS}.detail.awaken`);
+  qa.check(/U/.test(chips) && /Lg/.test(chips), `its chips show the unlocked ones and the locked ones (${chips})`);
+  tip = qa.tipOf(`${TEAMS}.slots[1]`);
+  qa.check(/Awakenings \(3\/5\)/.test(tip), `the tooltip counts 3/5 (${(tip.match(/Awakenings \([^)]*\)/) || [''])[0]})`);
+  qa.unhover();
+
+  // 6. A guild helper sent with "a1" plays with one awakening.
+  const P = qa.lua1('return PP_NS.Helpers.PREFIX');
+  qa.w.receiveAddonMessage(P, 'H:1:water_elemental:12:0:a1', 'GUILD', 'Jaina Proudmoore'); qa.w.advance(1100);
+  qa.check(qa.lua1(`local r = ${NET}.List()[1]; return r and (r.key .. ":" .. tostring(r.awoken))`) === 'water_elemental:1', 'the record keeps the count');
+  qa.lua1(`assert(${NET}.Pick(${NET}.List()[1].norm)); return 1`);
+  toHome(qa);
+  tip = qa.tipOf(`${HOME}.team.cards[5]`);
+  qa.check(/Awakenings \(1\/3\)/.test(tip), `the borrowed helper's card counts 1/3 (${(tip.match(/Awakenings \([^)]*\)/) || [''])[0]})`);
+  qa.unhover();
+  if (!qa.startDungeon('elwynn')) return;
+  const helperAw = qa.lua1('local m = PuzzlesPeonsDB.run.team[#PuzzlesPeonsDB.run.team]; return (m.borrowed and m.borrowed.from or "-") .. ":" .. table.concat(m.awakenings or {}, "+")');
+  qa.check(helperAw === `Jaina Proudmoore:${qa.lua1('return PP_NS.Creatures.water_elemental.awakenings[1]')}`, `the borrowed helper plays with its first awakening only (${helperAw})`);
+  const lead2 = qa.lua1('return table.concat(PuzzlesPeonsDB.run.team[1].awakenings or {}, "+")');
+  qa.reload(cov); qa.open(); qa.settle();
+  qa.check(qa.lua1('return table.concat(PuzzlesPeonsDB.run.team[1].awakenings or {}, "+")') === lead2 &&
+    qa.lua1(`return ${entry(lead)}.awoken`) === 3 && qa.lua1(`return ${entry(forager)}.awoken`) === 2, '/reload keeps the counts and the run\'s snapshot');
+  abandonRun(qa); qa.leaveResults();
+  qa.harvest('awaken54');
+});
+
+// ---------------------------------------------------------------------------------------------------------------
 // #53: the late systems show when they become useful (one hint at a time), one shown-stats number everywhere, no
 // upgrade during a run (Train included), badges by name, the Candles line's medal wording, a reset save closed again.
 function polish53Scenario(ctx, uiScale) {
@@ -7990,14 +8144,14 @@ function polish53Scenario(ctx, uiScale) {
   const hint = () => qa.lua1(`local f = ${team}; return f.helperHint:IsShown() and f.helperHint.text:GetText() or ""`);
   // 1. A fresh save: none of the late systems shows on Team, and the shop has no token rows.
   qa.mustClickText('Team');
-  qa.check(states() === 'badges=false,upgrades=false,latents=false,assists=false', `a fresh save has every late system closed (${states()})`);
+  qa.check(states() === 'badges=false,upgrades=false,awaken=false,latents=false,assists=false', `a fresh save has every late system closed (${states()})`);
   qa.check(qa.lua1(`return ${t}.sockets[1]:IsShown()`) === false && qa.lua1(`return ${t}.badge:IsShown()`) === false, 'no assist sockets and no badge button yet');
   qa.check(qa.lua1(`return ${team}.upgrades:IsShown()`) === false && qa.lua1(`return ${team}.detail.latent:IsShown()`) === false, 'no Upgrades button and no latent strip yet');
   qa.check(qa.exact('Assist +').length === 0 && qa.exact('No badge').length === 0 && qa.exact('Upgrades').length === 0, 'none of their labels is on screen');
   qa.hoverSweep(); qa.unhover();
   qa.mustClickText('Recruit'); qa.mustClickText('Shop');
-  qa.check(qa.lua1(`local n, tok = 0, false; for _, row in ipairs(PP_NS.UI.Data.shopItems()) do if row.key then n = n + 1 end; if row.key == "token_latent_hp" then tok = true end end return n .. (tok and " tokens" or " no tokens")`) === '10 no tokens'
-    && qa.containing('Cinder Shard').length > 0, 'the shop lists its ten material and supply rows and no latent tokens before latent slots open');
+  qa.check(qa.lua1(`local n, tok = 0, false; for _, row in ipairs(PP_NS.UI.Data.shopItems()) do if row.key then n = n + 1 end; if row.key == "token_latent_hp" then tok = true end end return n .. (tok and " tokens" or " no tokens")`) === '11 no tokens'
+    && qa.containing('Cinder Shard').length > 0, 'the shop lists its ten material and supply rows and the idol (#54), and no latent tokens before latent slots open');
   // 2. The first Cleared medal opens badges, with its hint in the helper line's place.
   qa.lua1(`local p = PuzzlesPeonsDB.profile; p.dungeons.elwynn = { unlocked = true, clears = 1 }; p.medals.elwynn = { cleared = true }; p.tutorial.helperHint = true; return 1`);
   qa.mustClickText('Team');
@@ -8008,7 +8162,7 @@ function polish53Scenario(ctx, uiScale) {
   qa.check(hint() === '' && qa.lua1('return PuzzlesPeonsDB.profile.tutorial.hint_badges') === true && qa.lua1('return PuzzlesPeonsDB.profile.tutorial.open_badges') === true, 'Got it hides the hint for good and the system stays open');
   // 3. A material, a token and the Westfall clear open the rest: the hints queue one at a time.
   qa.lua1(`local p = PuzzlesPeonsDB.profile; p.items.fire_essence = 1; p.items.latent_hp = 1; p.dungeons.westfall = { unlocked = true, clears = 1 }; PP_NS.UI.Refresh(); return 1`);
-  qa.check(states() === 'badges=true,upgrades=true,latents=true,assists=true', `everything is open now (${states()})`);
+  qa.check(states() === 'badges=true,upgrades=true,awaken=false,latents=true,assists=true', `everything is open now (${states()})`);
   qa.check(qa.lua1(`return ${team}.upgrades:IsShown() and ${team}.detail.latent:IsShown() and ${t}.sockets[1]:IsShown()`) === true, 'Upgrades, the latent strip and the sockets show');
   const order = [];
   for (let k = 0; k < 4 && hint(); k++) { order.push((hint().match(/^New: ([A-Za-z ]+?)[.:]/) || [])[1]); qa.clickRegion(`${team}.helperHint.dismiss`, 'Got it ' + k); }
@@ -8048,11 +8202,11 @@ function polish53Scenario(ctx, uiScale) {
   qa.check(line('{ { source = "medal", amount = 1, short = "Cleared medal" }, { source = "medal", amount = 1, short = "Swift medal" } }', 2) === 'medals 2', 'two medals fold without a count prefix');
   // 8. /reload keeps the open systems and the dismissed hints; a reset account comes out closed, like a new save.
   qa.reload(cov); qa.open(); qa.mustClickText('Team');
-  qa.check(states() === 'badges=true,upgrades=true,latents=true,assists=true' && hint() === '', `open systems and dismissed hints survive /reload (${states()})`);
+  qa.check(states() === 'badges=true,upgrades=true,awaken=false,latents=true,assists=true' && hint() === '', `open systems and dismissed hints survive /reload (${states()})`);
   qa.lua1('PP_NS.Game.resetAccount(PuzzlesPeonsDB); PP_NS.UI.Refresh(); return 1');
   qa.esc(); qa.chooseStarter('murloc');
   qa.mustClickText('Team');
-  qa.check(states() === 'badges=false,upgrades=false,latents=false,assists=false' && qa.exact('Assist +').length === 0, `a reset account shows none of the late systems (${states()})`);
+  qa.check(states() === 'badges=false,upgrades=false,awaken=false,latents=false,assists=false' && qa.exact('Assist +').length === 0, `a reset account shows none of the late systems (${states()})`);
   // 9. A save that already uses a system (an old save) opens it with its hint already seen.
   const old = ctx.make({ uiScale, seed: 5354 });
   old.chooseStarter('peon');

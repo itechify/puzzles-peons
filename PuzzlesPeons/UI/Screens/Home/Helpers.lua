@@ -30,7 +30,7 @@ local CARD = 34
 local function helperTooltip(row)
   local h = row.helper
   if not h then return end
-  local title, body = UI.Data.creatureTooltip({ key = h.key, level = h.level, skill = h.skill })
+  local title, body = UI.Data.creatureTooltip({ key = h.key, level = h.level, skill = h.skill, awoken = h.awoken })
   body[#body + 1] = " "
   body[#body + 1] = { "Shared by " .. h.from .. ".", "goldBright" }
   body[#body + 1] = { h.picked and "Your helper for the next run. Click Borrowed to use your own instead."
@@ -84,7 +84,7 @@ end
 
 local function updateRow(row, h)
   row.helper = h
-  row.card:SetCreature({ key = h.key, level = h.level, skill = h.skill })
+  row.card:SetCreature({ key = h.key, level = h.level, skill = h.skill, awoken = h.awoken })
   row.name:SetText(h.name .. "  " .. Theme.Paint("dim", "Lv " .. fmtInt(h.level)))
   row.from:SetText("from " .. h.from)
   row.skill:SetText(h.leaderName and ("Leader skill: " .. h.leaderName) or "")
@@ -222,7 +222,7 @@ local function addHelperMethods(f)
     panel.count:SetText(#list > 0 and ("(" .. fmtInt(#list) .. ")") or "")
     local own = D.sharedHelper()
     if own then
-      panel.own.card:SetCreature({ key = own.key, level = own.level })
+      panel.own.card:SetCreature({ key = own.key, level = own.level, awoken = own.awoken })
       -- "your leader" is on the caption: beside a long name it was cut off ("..., your le...").
       panel.own.label:SetText(own.default and "You share your leader" or "You share")
       panel.own.name:SetText(own.name .. "  " .. Theme.Paint("dim", "Lv " .. fmtInt(own.level)))

@@ -463,13 +463,13 @@ T.test("first clears: each pays its trophy and boss recruit and opens the next d
   p.dungeons.gnomeregan = nil
   local rw = winRun(db, "blackfathom", 13, nil, true)
   T.eq(rw.result, "victory")
-  T.eq(rw.items, { "fathom_core" })
+  T.eq(T.noIdols(rw.items), { "fathom_core" })
   T.eq(rw.unlocked, "gnomeregan")
   local got = {}
   for _, r in ipairs(rw.recruits) do got[r.key] = true end
   T.ok(got.gelihast and got.ghamoo_ra, "both Blackfathom bosses join on the first clear")
   rw = winRun(db, "gnomeregan", 17, nil, true)
-  T.eq(rw.items, { "thermaplugg_gyro_core" })
+  T.eq(T.noIdols(rw.items), { "thermaplugg_gyro_core" })
   T.eq(rw.unlocked, nil)
   got = {}
   for _, r in ipairs(rw.recruits) do got[r.key] = true end

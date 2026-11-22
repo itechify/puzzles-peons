@@ -28,3 +28,8 @@ for _, key in ipairs(ns.SupplyOrder or {}) do
   ns.Shop.addRow({ key = "supply_" .. key, kind = "supply", item = key, count = 3, price = 1,
     section = "supplies", how = SUPPLY_HOW })
 end
+
+-- An Idol of Awakening (#54): 2 Candles. First in Upgrades, ahead of the latent tokens (Content/Latents.lua adds those).
+ns.Shop.addRow({ key = "idol_of_awakening", kind = "awakening", item = "idol_of_awakening", count = 1, price = 2,
+  section = "upgrades", how = "Also found in play: each floor of a won run has a " ..
+    string.format("%d", math.floor((ns.Awoken and ns.Awoken.CHANCE or 0) * 100 + 0.5)) .. "% chance of one, first clears included." })

@@ -200,6 +200,8 @@ function Profile.repair(p)
       e.xp = math.max(0, math.floor(tonumber(e.xp) or 0))
       e.skill = math.max(0, math.min(ns.Progression.SKILL_MAX, math.floor(tonumber(e.skill) or 0)))
       e.acquired = e.acquired or 0
+      -- Awakening unlocks (#54): optional count, nil = every awakening unlocked (Core/Awoken.lua).
+      if ns.Awoken then ns.Awoken.repair(e) end
       if uid > maxUid then maxUid = uid end
     end
   end
@@ -286,7 +288,8 @@ end
 function Profile.addCreature(p, key, runId)
   local uid = p.nextUid
   p.nextUid = uid + 1
-  p.collection[uid] = { uid = uid, key = key, level = 1, xp = 0, skill = 0, acquired = runId or 0 }
+  -- awoken = 0: a new creature's awakenings start locked (#54, Core/Awoken.lua).
+  p.collection[uid] = { uid = uid, key = key, level = 1, xp = 0, skill = 0, acquired = runId or 0, awoken = 0 }
   Profile.markSeen(p, key)
   return uid
 end
@@ -308,9 +311,6 @@ function Profile.uids(p)
   return out
 end
 
--- A recruit: a new creature, or a duplicate that raises the skill level (or becomes gold once the
--- creature's skill is maxed, see Progression.skillCap). Returns { uid, key, duplicate, skill, gold,
--- cdFrom, cdTo } (cdFrom/cdTo: the active's base cooldown and its cooldown at the new skill level).
 -- The owned entry of a creature line: the creature itself, or its evolved form. nil if not owned.
 function Profile.lineEntry(p, key)
   local existing = Profile.findByKey(p, key)
@@ -324,6 +324,11 @@ function Profile.lineEntry(p, key)
   return existing
 end
 
+-- A recruit: a new creature, or a duplicate. A duplicate unlocks the owned entry's next awakening (#54) and
+-- also raises the skill level (or becomes gold once the creature's skill is maxed, see Progression.skillCap).
+-- Returns { uid, key, duplicate, skill, gold, cdFrom, cdTo, awokenFrom, awokenTo, awakening } (cdFrom/cdTo: the
+-- active's base cooldown and its cooldown at the new skill level; awokenFrom/awokenTo/awakening: only when a
+-- duplicate unlocked something, with the key it unlocked).
 function Profile.recruit(p, key, runId)
   -- An evolved form counts as the same creature line for duplicates.
   local existing = Profile.lineEntry(p, key)
@@ -332,14 +337,17 @@ function Profile.recruit(p, key, runId)
     local skill = existing.skill or 0
     local c = ns.Creatures and ns.Creatures[existing.key]
     local active = c and c.active
+    local r = { uid = existing.uid, key = key, duplicate = true, skill = skill }
+    if ns.Awoken and c then r.awokenFrom, r.awokenTo, r.awakening = ns.Awoken.unlockOne(existing) end
     if skill < P.skillCap(existing.key) then
       existing.skill = skill + 1
-      return { uid = existing.uid, key = key, duplicate = true, skill = existing.skill,
-        cdFrom = P.cdMax(active, 0), cdTo = P.cdMax(active, existing.skill) }
+      r.skill, r.cdFrom, r.cdTo = existing.skill, P.cdMax(active, 0), P.cdMax(active, existing.skill)
+      return r
     end
     local gold = P.duplicateGold(existing.key)
     p.gold = p.gold + gold
-    return { uid = existing.uid, key = key, duplicate = true, skill = skill, gold = gold }
+    r.gold = gold
+    return r
   end
   local uid = Profile.addCreature(p, key, runId)
   return { uid = uid, key = key, duplicate = false, skill = 0 }

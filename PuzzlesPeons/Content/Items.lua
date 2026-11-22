@@ -18,6 +18,11 @@ ns.Items = {
     flavor = "A pearl that holds the tide. A Blackfathom Sea Witch would know what to do with it." },
   thermaplugg_gyro_core = { name = "Thermaplugg's Gyro-Core", kind = "trophy", dungeon = "gnomeregan", icon = I .. "INV_Gizmo_KhoriumPowerCore",
     flavor = "Still spinning. Bolt it into a Mechano-Tank and stand well back." },
+  -- Awakening unlocks (#54, Core/Awoken.lua): one unlocks a creature's next awakening (Team > Upgrades). Any victory
+  -- may drop one; the Candle shop sells them. Icon: the verified hydra figurine (Content/AssetIds.lua icons).
+  idol_of_awakening = { name = "Idol of Awakening", kind = "awakening",
+    icon = "Interface\\Icons\\trade_archaeology_whitehydrafigurine",
+    flavor = "A small carved idol. Give it to a creature in Team > Upgrades to unlock its next awakening." },
 }
 
 for key, it in pairs(ns.Items) do it.key = key end

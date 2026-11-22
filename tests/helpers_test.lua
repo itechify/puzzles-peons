@@ -157,12 +157,17 @@ T.test("the shared helper is the leader by default, a chosen creature when set, 
   T.eq(own.key, "kobold_geomancer")
   T.eq(own.uid, db.profile.teams[1][1])
   T.eq(own.default, true)
-  T.eq(Helpers.encodeOwn(db.profile), "H:1:kobold_geomancer:1:0:")
+  -- A new leader has its awakenings locked (#54): the record says so in its extra field.
+  T.eq(Helpers.encodeOwn(db.profile), "H:1:kobold_geomancer:1:0:a0")
   local whelp = give(db, "black_whelp", 9, 1)
   T.ok(Game.setSharedHelper(db, whelp))
   T.eq(Game.sharedHelper(db).key, "black_whelp")
   T.eq(Game.sharedHelper(db).default, nil)
+  T.eq(Helpers.encodeOwn(db.profile), "H:1:black_whelp:9:1:a0")
+  -- Fully unlocked (nil, or every awakening): an empty extra field for nil, the count otherwise.
+  db.profile.collection[whelp].awoken = nil
   T.eq(Helpers.encodeOwn(db.profile), "H:1:black_whelp:9:1:")
+  db.profile.collection[whelp].awoken = 0
   T.eq({ Game.setSharedHelper(db, 999) }, { false, "unknown" })
   T.ok(Game.setSharedHelper(db, nil))
   T.eq(Game.sharedHelper(db).default, true)

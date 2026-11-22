@@ -162,7 +162,7 @@ function D.result()
       local needAfter = level < cap and D.xpToNext(level) or nil
       out.members[#out.members + 1] = {
         uid = entry.uid, key = entry.key, name = D.name(entry.key), plus = entry.plus, limitBreak = entry.limitBreak,
-        latents = entry.latents,
+        latents = entry.latents, awoken = entry.awoken,
         fromLevel = fromLevel, level = level, atCap = level >= cap,
         fromFrac = (fromLevel < cap and needBefore and needBefore > 0) and (xpBefore / needBefore) or 1,
         frac = (needAfter and needAfter > 0) and ((entry.xp or 0) / needAfter) or 1,
@@ -179,8 +179,12 @@ function D.result()
       key = rec.key, uid = rec.uid, name = D.name(rec.key),
       duplicate = rec.duplicate and true or false,
       skill = rec.skill or 0, gold = rec.gold, cdFrom = rec.cdFrom, cdTo = rec.cdTo,
-      level = entry and entry.level or 1,
+      level = entry and entry.level or 1, awoken = entry and entry.awoken,
+      awokenFrom = rec.awokenFrom, awokenTo = rec.awokenTo, awakening = rec.awakening,
     }
+    -- #54: the awakening a duplicate unlocked, in the core's words ("Unlocked Enhanced Fire Orbs (2/3)").
+    item.awakenText = Describe and Describe.recruitAwaken and
+      Describe.recruitAwaken(rec, entry and ns.Awoken and ns.Awoken.max(entry.key) or nil) or nil
     -- The core's wording: "New recruit", "Skill Lv 2: cd 5->3", "Max skill: +100 gold".
     item.text = Describe and Describe.recruit and Describe.recruit(item) or
       (item.duplicate and "Duplicate" or "New recruit")
@@ -279,7 +283,8 @@ function D.result()
       contractRecruit = contract.recruit
       local item = recruitItem({ key = contractRecruit.key or contract.key, uid = contractRecruit.uid,
         duplicate = contractRecruit.duplicate, skill = contractRecruit.skill, gold = contractRecruit.gold,
-        cdFrom = contractRecruit.cdFrom, cdTo = contractRecruit.cdTo })
+        cdFrom = contractRecruit.cdFrom, cdTo = contractRecruit.cdTo, awokenFrom = contractRecruit.awokenFrom,
+        awokenTo = contractRecruit.awokenTo, awakening = contractRecruit.awakening })
       item.contract = true
       out.contract.recruit = item
       -- First in the row, so the six-tile limit can never cut it.
@@ -298,7 +303,7 @@ function D.result()
     local def = ns.Items and ns.Items[key]
     out.items[#out.items + 1] = { key = key, name = D.itemName(key), icon = D.itemIcon(key), use = D.itemUse(key),
       material = def and def.kind == "material" or false,
-      latent = def and def.kind == "latent" or nil }
+      latent = def and def.kind == "latent" or nil, idol = def and def.kind == "awakening" or nil }
   end
   -- Candles this run paid (#52; rewards.currency from the commit): { total, grants = { { source, amount, text,
   -- short } } } with the ledger's wording (text) and a few words for the results line (short). nil when it paid none.

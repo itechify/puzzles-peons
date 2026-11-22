@@ -77,7 +77,8 @@ local function createCard(parent, screen)
     for i = 1, 4 do
       local key = squad.members[i]
       self.members[i]:SetShown(key ~= nil)
-      if key then self.members[i]:SetCreature({ key = key, level = 1, skill = 0 }) end
+      -- A preview (#54): the squad's awakenings start locked.
+      if key then self.members[i]:SetCreature({ key = key, level = 1, skill = 0, awoken = 0 }) end
     end
     self.choose:SetTip("Choose the " .. squad.name,
       { squad.blurb, { "You keep this squad for good, and recruit many more creatures in the dungeons.", "dim" } })
@@ -158,7 +159,7 @@ local function createReveal(screen)
       slot.holder:SetShown(rec ~= nil)
       slot.holder:SetAlpha(0)
       if rec then
-        slot.card:SetCreature({ key = rec.key, level = 1, skill = 0 })
+        slot.card:SetCreature({ key = rec.key, level = 1, skill = 0, awoken = 0 })
         slot.name:SetText(UI.Data.name(rec.key))
       end
     end

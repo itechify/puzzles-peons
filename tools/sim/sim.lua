@@ -89,6 +89,12 @@ for d in (os.getenv("HEROIC_NOMOD") or ""):gmatch("(%a+)") do
   if h then h.modifier = { key = "none", name = "None", text = "" } end
 end
 
+-- Awakening unlocks (#54): AWOKEN=full (the default: every awakening unlocked, so the table is the one from before
+-- #54), AWOKEN=<n> (every member has its first n unlocked), AWOKEN=arrival (what a normal player has unlocked on
+-- reaching that dungeon at that level: see arrivalCounts below and DESIGN.md "Unlocking awakenings"). Heroic rows
+-- stay on full under arrival: Heroic assumes a fed team.
+local AWOKEN = os.getenv("AWOKEN") or "full"
+
 local RUNS = tonumber(arg and arg[1]) or 40
 local SAMPLES = tonumber(arg and arg[2]) or 160
 local FILTER = arg and arg[3]
@@ -322,6 +328,22 @@ local function setupDb(starter, level, dungeonKey, helper, roster, evolve, heroi
   return db
 end
 
+-- Sets every collection entry's unlock count for the AWOKEN mode (#54). After setupDb, so an evolved leader is
+-- capped at its new form's list like Game.evolve does.
+local arrivalCounts -- defined below the configurations
+local function applyAwoken(db, cfg)
+  local p = db.profile
+  local n = tonumber(AWOKEN)
+  local counts = (AWOKEN == "arrival" and not cfg.heroic) and arrivalCounts(db, cfg) or nil
+  for _, uid in ipairs(ns.Profile.uids(p)) do
+    local e = p.collection[uid]
+    if counts then e.awoken = counts[uid] or 0
+    elseif n then e.awoken = n
+    else e.awoken = nil end
+    ns.Awoken.repair(e)
+  end
+end
+
 local function pad(s, n) s = tostring(s); return s .. string.rep(" ", math.max(0, n - #s)) end
 local function f1(x) return string.format("%.1f", x) end
 
@@ -549,6 +571,109 @@ if FILTER and FILTER:find("evolutions", 1, true) then
   end
 end
 
+-- The arrival model (#54; DESIGN.md "Unlocking awakenings"): the awakenings a normal player has unlocked on reaching
+-- cfg.dungeon at cfg.level. Deterministic (no randomness, so a row is comparable between tuning passes):
+--  1. Victories: the dungeons in order, each won once (its first clear) before the next one opens, then repeat wins of
+--     the last one cleared until the team has the XP of the row's level. Victory XP only (no training, no defeat XP).
+--     An Elwynn row arrives with no victories.
+--  2. Idols: floor(floors won x the drop chance), the expected drops rounded down. AWAKEN_CHANCE=0.5 overrides
+--     Awoken.CHANCE for this process (tuning).
+--  3. Duplicates: each member's line's expected recruit drops over those victories (base drop rates, no pity, rounded
+--     down); a creature recruited on the way, not a starter, spends its first drop joining.
+--  4. Each member starts from its duplicates; then the idols are fed in slot order (leader first, helper last), each
+--     member up to its form's list. A roster row (recruits from later dungeons) first spends what the starter squad
+--     took while it was the team: the squad's whole list, or every idol when there were fewer.
+local NORMAL_PATH = { "elwynn", "westfall", "deadmines", "shadowfang", "blackfathom", "gnomeregan" }
+local CHANCE = tonumber(os.getenv("AWAKEN_CHANCE")) or ns.Awoken.CHANCE
+local function xpFor(level)
+  local x = 0
+  for l = 1, level - 1 do x = x + ns.Progression.xpToNext(l) end
+  return x
+end
+local function winXp(d, first)
+  local r = ns.Dungeons[d].rewards
+  return #ns.Dungeons[d].floors * r.floorXp + r.bossXp + (first and r.firstClearXp or 0)
+end
+-- The dungeon of each victory on the way to `dungeon` at `level`.
+local function arrivalWins(dungeon, level)
+  local wins, xp, last = {}, 0, nil
+  for _, d in ipairs(NORMAL_PATH) do
+    if d == dungeon then break end
+    wins[#wins + 1] = d
+    xp = xp + winXp(d, true)
+    last = d
+  end
+  while last and xp < xpFor(level) do
+    wins[#wins + 1] = last
+    xp = xp + winXp(last, false)
+  end
+  return wins
+end
+-- { [creatureKey] = expected recruit drops } of one normal victory in dungeon d.
+local dropCache = {}
+local function dropsPerWin(d)
+  if dropCache[d] then return dropCache[d] end
+  local out = {}
+  local function add(enemyKey, n)
+    local e = ns.Enemies[enemyKey]
+    if e and e.recruit and (e.dropRate or 0) > 0 then out[e.recruit] = (out[e.recruit] or 0) + n * e.dropRate end
+  end
+  for _, spec in ipairs(ns.Dungeons[d].floors) do
+    if spec.boss then add(spec.boss, 1) end
+    if spec.elite then add(spec.elite, 1) end
+    for _, k in ipairs(spec.adds or {}) do add(k, 1) end
+    if spec.pool and spec.count then
+      for _, k in ipairs(spec.pool) do add(k, (spec.count[1] + spec.count[2]) / 2 / #spec.pool) end
+    end
+  end
+  dropCache[d] = out
+  return out
+end
+local arrivalShown = {}
+arrivalCounts = function(db, cfg)
+  local p = db.profile
+  local wins = arrivalWins(cfg.dungeon, cfg.level)
+  local floors, drops = 0, {}
+  for _, d in ipairs(wins) do
+    floors = floors + #ns.Dungeons[d].floors
+    for k, n in pairs(dropsPerWin(d)) do drops[k] = (drops[k] or 0) + n end
+  end
+  local idols = math.floor(floors * CHANCE + 1e-9)
+  local starter, squad = {}, 0
+  for _, k in ipairs(ns.Starters[cfg.starter].members) do starter[k] = true; squad = squad + ns.Awoken.max(k) end
+  if cfg.roster then idols = math.max(0, idols - squad) end
+  local counts, slots = {}, {}
+  for slot = 1, ns.Profile.TEAM_SIZE do
+    local uid = p.teams[1][slot]
+    local e = uid and p.collection[uid]
+    if e then
+      local c = ns.Creatures[e.key]
+      local line = c.evolvedFrom or e.key
+      local d = drops[line] or 0
+      if not (starter[line] and not cfg.roster) then d = d - 1 end
+      counts[uid] = math.min(ns.Awoken.max(e.key), math.max(0, math.floor(d + 1e-9)))
+      slots[#slots + 1] = uid
+    end
+  end
+  for _, uid in ipairs(slots) do
+    local room = ns.Awoken.max(p.collection[uid].key) - counts[uid]
+    local feed = math.min(room, idols)
+    counts[uid], idols = counts[uid] + feed, idols - feed
+  end
+  -- ARRIVAL_DEBUG=1 prints each row's model once: victories, floors, and each member's count of its list.
+  if os.getenv("ARRIVAL_DEBUG") and not arrivalShown[cfg] then
+    arrivalShown[cfg] = true
+    local parts = {}
+    for _, uid in ipairs(slots) do
+      local e = p.collection[uid]
+      parts[#parts + 1] = e.key .. " " .. counts[uid] .. "/" .. ns.Awoken.max(e.key)
+    end
+    print(string.format("  arrival %s L%d: %d wins (%s), %d floors, idols left %d: %s", cfg.dungeon, cfg.level, #wins,
+      table.concat(wins, ","), floors, idols, table.concat(parts, ", ")))
+  end
+  return counts
+end
+
 local function percentile(list, p)
   if #list == 0 then return nil end
   local s = {}
@@ -582,6 +707,7 @@ for _, cfg in ipairs(CONFIGS) do
     for k = 1, RUNS do
       local seed = 1000 + k * 7919
       local db = setupDb(cfg.starter, cfg.level, cfg.dungeon, cfg.helper, cfg.roster, cfg.evolve, cfg.heroic)
+      applyAwoken(db, cfg)
       assert(Game.startRun(db, cfg.dungeon, seed, cfg.heroic and { heroic = true } or nil))
       if k == 1 then startHp = db.run.maxHp end
       local bot = RNG.new(seed * 7 + 3)

@@ -11,19 +11,35 @@ function ns.UpgradesUI.create(parent)
   shade:SetAllPoints(); Theme.SetColor(shade,"shade")
   local box = W.Panel(f,"leather")
   box:SetSize(372,444); box:SetPoint("CENTER",0,18); box:EnableMouse(true)
-  local function text(font,y,height,color)
-    local t = W.TextBlock(box,font,340,height,color or "text")
+  local function text(font,y,height,color,parent,width)
+    local t = W.TextBlock(parent or box,font,width or 340,height,color or "text")
     t:SetPoint("TOPLEFT",16,y); return t
   end
   f.title = text("header",-16,22,"gold")
   f.summary = text("small",-42,28)
   f.summaryHit = CreateFrame("Frame", nil, box); f.summaryHit:SetAllPoints(f.summary)   -- the stat breakdown tooltip (#53)
-  f.material = text("small",-74,28,"gold")
-  f.limitTitle = text("highlight",-112,18)
-  f.limitHelp = text("small",-134,40,"dim")
-  f.limitCost = text("small",-179,28)
+  -- Awaken (#54): the next locked awakening, what it costs and a button. Shown once the system has opened (an idol held
+  -- or a first unlock, UI/Data/Features.lua); everything below moves down by AWAKEN_H then.
+  local AWAKEN_H = 56
+  f.awakenBox = CreateFrame("Frame", nil, box)
+  f.awakenBox:SetPoint("TOPLEFT",0,0); f.awakenBox:SetPoint("TOPRIGHT",0,0); f.awakenBox:SetHeight(74+AWAKEN_H)
+  f.awakenTitle = text("highlight",-74,18,"gold",f.awakenBox,240)
+  f.awakenNext = text("small",-92,16,"text",f.awakenBox,240)
+  f.awakenNextHit = CreateFrame("Frame", nil, f.awakenBox); f.awakenNextHit:SetAllPoints(f.awakenNext)
+  f.awakenCost = text("small",-108,16,"dim",f.awakenBox,240)
+  -- The rest of the panel sits in `lower`, anchored under the Awaken block when it shows.
+  f.lower = CreateFrame("Frame", nil, box)
+  f.lower:SetPoint("TOPLEFT",0,0); f.lower:SetPoint("BOTTOMRIGHT",0,0)
+  local function ltext(font,y,height,color) return text(font,y,height,color,f.lower) end
+  f.material = ltext("small",-74,28,"gold")
+  f.limitTitle = ltext("highlight",-112,18)
+  f.limitHelp = ltext("small",-134,40,"dim")
+  f.limitCost = ltext("small",-179,28)
   local function blocked(_,why) if why then f.message:Say(why) end end
-  f.limit = W.Button(box,{text="Unlock +5",width=100,height=26,font="small",style="primary",
+  f.awaken = W.Button(f.awakenBox,{text="Awaken",width=88,height=26,font="small",style="primary",onBlocked=blocked,
+    onClick=function() f:Buy("awaken") end})
+  f.awaken:SetPoint("TOPRIGHT",-16,-80)
+  f.limit = W.Button(f.lower,{text="Unlock +5",width=100,height=26,font="small",style="primary",
     onBlocked=blocked,onClick=function()
       local v = D.upgrades(f.uid); if not v then return end
       W.Confirm({title="Unlock five more levels?",text=v.itemName .. " x" .. fmt(v.limit.cost.count) ..
@@ -31,30 +47,61 @@ function ns.UpgradesUI.create(parent)
         acceptText="Unlock",onAccept=function() f:Buy("limitBreak") end})
     end})
   f.limit:SetPoint("TOPRIGHT",-16,-176)
-  f.plusTitle = text("highlight",-220,18,"gold")
+  f.plusTitle = ltext("highlight",-220,18,"gold")
   f.plusTitle:SetText("Plus points")
-  f.plusHelp = text("small",-236,14,"dim")
+  f.plusHelp = ltext("small",-236,14,"dim")
   f.rows = {}
   for i=1,3 do
     local r = {}; local y=-252-(i-1)*38
-    r.label = text("small",y,16)
-    r.cost = text("small",y-16,16,"dim")
-    r.button=W.Button(box,{text="Add point",width=88,height=28,font="small",onBlocked=blocked,
+    r.label = ltext("small",y,16)
+    r.cost = ltext("small",y-16,16,"dim")
+    r.button=W.Button(f.lower,{text="Add point",width=88,height=28,font="small",onBlocked=blocked,
       onClick=function() local v=D.upgrades(f.uid); if v then f:Buy("addPlus",v.rows[i].stat) end end})
     r.button:SetPoint("TOPRIGHT",-16,y+1)
     f.rows[i]=r
   end
-  f.message=W.Message(box,340); f.message:SetPoint("TOPLEFT",16,-369)
+  f.message=W.Message(f.lower,340); f.message:SetPoint("TOPLEFT",16,-369)
   f.done=W.Button(box,{text="Done",width=100,height=26,font="small",onClick=function() f:Hide() end})
   f.done:SetPoint("BOTTOM",0,12)
   function f:Buy(name,stat)
+    local before = name=="awaken" and D.upgrades(self.uid) or nil
     local ok,why=D.game(name,self.uid,stat)
-    if ok then self.message:Say(name=="limitBreak" and "Cap raised. Train or earn XP for the new levels." or "Point added.","good")
+    if ok then
+      local said = "Point added."
+      if name=="limitBreak" then said = "Cap raised. Train or earn XP for the new levels."
+      elseif name=="awaken" then said = ((before and before.awaken and before.awaken.nextName) or "An awakening").." unlocked." end
+      self.message:Say(said,"good")
     else self.message:Say(D.upgradeReason(why)) end
     parent:Refresh(); self:Refresh()
   end
+  -- The Awaken block (#54): shown once the system has opened; the rest of the panel moves under it.
+  function f:RefreshAwaken(v)
+    local a = v.awaken
+    local on = a ~= nil and (D.featureOpen == nil or D.featureOpen("awaken"))
+    self.awakenBox:SetShown(on)
+    local off = on and AWAKEN_H or 0
+    self.lower:ClearAllPoints(); self.lower:SetPoint("TOPLEFT",0,-off); self.lower:SetPoint("TOPRIGHT",0,-off)
+    self.lower:SetHeight(444)
+    box:SetHeight(444 + off)
+    if not on then return end
+    self.awakenTitle:SetText("Awakenings "..fmt(a.count).." / "..fmt(a.total)..(a.maxed and " (max)" or ""))
+    if a.maxed then
+      self.awakenNext:SetText("Every awakening is unlocked.")
+      self.awakenCost:SetText("Idols of Awakening held: "..fmt(a.held))
+      W.Tooltip.Attach(self.awakenNextHit, nil, nil)
+    else
+      self.awakenNext:SetText("Next: |T"..(a.nextIcon or "")..":14:14|t "..(a.nextName or "?"))
+      self.awakenCost:SetText("1 "..a.itemName.." ("..fmt(a.held).." held). No gold.")
+      W.Tooltip.Attach(self.awakenNextHit, a.nextName, { a.nextText or "", { "Awakenings unlock in list order.", "dim" } })
+    end
+    self.awaken:SetOn(a.can, a.reason)
+    self.awaken:SetLabel(a.maxed and "Unlocked" or "Awaken")
+    self.awaken:SetTip("Awaken", a.reason or { "Unlocks "..(a.nextName or "the next awakening")..". Uses 1 "..a.itemName..".",
+      { "Idols drop from won runs, first clears included. A duplicate of this creature also unlocks one.", "dim" } })
+  end
   function f:Refresh()
     local v=D.upgrades(self.uid); if not v then self:Hide(); return end
+    self:RefreshAwaken(v)
     self.title:SetText(v.name .. (v.plus~="" and (" "..v.plus) or ""))
     -- The stats as they are in a run (#53): the Team detail, the battle card and Results show the same numbers.
     self.summary:SetText("Level "..fmt(v.level).." / "..fmt(v.cap).."   HP "..fmt(v.stats.hp).."  ATK "..fmt(v.stats.atk).."  RCV "..fmt(v.stats.rcv))

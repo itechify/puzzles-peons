@@ -48,6 +48,8 @@ local reasons = {
   limitLevel = "Reach the current level cap first.",
   plusMax = "This stat already has " .. fmt(P.PLUS_MAX or 99) .. " points.",
   badStat = "Choose HP, ATK or RCV.",
+  awokenMax = "Every awakening is unlocked.",
+  noItem = "You need an Idol of Awakening. Any won run may drop one.",
 }
 function D.upgradeReason(why, item)
   if why == "missingMaterial" then return "You need more " .. D.itemName(item) .. "." end
@@ -79,5 +81,21 @@ function D.upgrades(uid)
       costItem=cost.item and D.itemName(cost.item) or nil,
       can=can,reason=not can and D.upgradeReason(why,cost.item) or nil}
   end
+  out.awaken = D.awakenRow(e)
   return out
+end
+
+-- The Awaken row of the Upgrades panel (#54): { count, total, maxed, nextKey, nextName, nextIcon, nextText, item,
+-- itemName, itemIcon, held, can, reason }, or nil with a core that has no unlocks.
+function D.awakenRow(e)
+  local A = ns.Awoken
+  if not (A and ns.Game.canAwaken and e) then return nil end
+  local count, total = A.count(e), A.max(e.key)
+  local nextKey = A.nextKey(e)
+  local a = nextKey and D.awakening and D.awakening(nextKey) or nil
+  local can, why = ns.Game.canAwaken(ns.db, e.uid)
+  return { count = count, total = total, maxed = count >= total, nextKey = nextKey,
+    nextName = a and a.name or nil, nextIcon = a and a.icon or nil, nextText = a and a.text or nil,
+    item = A.ITEM, itemName = D.itemName(A.ITEM), itemIcon = D.itemIcon(A.ITEM), held = A.held(D.profile()),
+    can = can, reason = (not can) and D.upgradeReason(why) or nil }
 end

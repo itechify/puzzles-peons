@@ -20,7 +20,7 @@ state. Reloading mid-presentation shows the committed state. Rewards are granted
 `PuzzlesPeons/PuzzlesPeons.toc` is the source of truth. Every file starts with `local ADDON, ns = ...` and exports onto `ns`.
 
 - **Core (pure Lua; no WoW API, no frames, no `GetTime`)**, loaded by `tests/loader.lua` in this order: `Util, RNG, Board, DragPath, Awaken, Combat,
-  Skills, Run, Profile, Progression, Economy, Ranked, Save, Describe, Book, Draws, Shop, Game, Upgrades, TeamConfig, TeamConfigGame, Helpers, Latent`.
+  Skills, Run, Profile, Progression, Economy, Ranked, Save, Describe, Book, Draws, Shop, Game, Upgrades, TeamConfig, TeamConfigGame, Helpers, Latent, Awoken`.
   - `Board` grid, matching, gravity, skyfall (`Board.resolve`); `DragPath` the swap path of a gesture; `RNG` the saved generator.
   - `Awaken` (awakenings, #5): `Awaken.totals(run)` is the one place that decides a turn's active awakenings (every member's list, or none while
     `run.status.awokenBind.turns > 0`, the hook for Awoken Bind #17). Hooks the formulas call: `orbMult(totals, orb, count)` (per combo, in
@@ -40,7 +40,8 @@ state. Reloading mid-presentation shows the committed state. Rewards are granted
   - `Shop` the Candle shop: rows from `Content/Shop.lua` (loaded last of the Content files) and a registry of row kinds. See "Core/Shop API".
   - `Game` the commit layer. Loaded after it and adding to it: `Upgrades` (limit break and plus points, #32, #33), `TeamConfig` and
     `TeamConfigGame` (per-team assists and badges, #9, #37), `Helpers` (guild helpers' wire format and roster, #39), `Latent` (latent awakenings' slots, tokens and
-    commits, `Game.addLatent` / `Game.removeLatent`, and the shop's `latent` row kind, #34). Each has its own section below.
+    commits, `Game.addLatent` / `Game.removeLatent`, and the shop's `latent` row kind, #34), `Awoken` (awakening unlocks, #54: the count, the
+    `Game.awaken` commit, the idol roll and the shop's `awakening` row kind). Each has its own section below.
 - **Content (pure data tables)**, defined after Core, read lazily by Core at call time so the order between Core and Content is free:
   `AssetIds` (verified client ids, written by the extraction tool), `EvolutionArt` (the generated forms' verified art), `Orbs`, `Skills` (actives, leaders,
   enemy actions), `Awakenings` (#5), `Creatures` (and `Starters`), `ActiveFx` (contract-only creatures with the newer actives and leaders), `Enemies`,
@@ -202,6 +203,9 @@ newer build keeps its version and only gets what this build needs repaired. A sh
 - (no version) The Candle shop (#45) adds no saved field at all: it writes the `items` and `bag` tables that already exist.
 - (no version) Recruit draws and continues (#43, #44) add only optional fields: `profile.draws`, `run.downed`, `run.continues` and `rewards.continues`.
   An older build abandons a downed run it finds (0 HP) as it would any run it cannot resume.
+- (no version) Awakening unlocks (#54) add only the optional `collection[uid].awoken` count (nil = every awakening unlocked, which is how every
+  creature from before #54 loads; `Profile.repair` clamps it to 0..#list and keeps nil), the optional `run.awakenRng` stream and the display-only
+  `run.team[i].awoken`, so no migration. A run in progress keeps its `awakenings` snapshot. An older build ignores the count and shows every awakening.
 - (no version) Awakenings (#5) add only the optional `run.team[i].awakenings` list. A run saved before them has none and plays as before until it ends;
   `Run.validate` repairs a malformed list (strings only, nil when empty; an unknown key is kept and ignored) and never rejects the run for it.
 - (no version) Candles (#42) add only the optional `profile.economy` table (nil until the first grant, cleaned by `Economy.repair`) and the `toasts`
@@ -948,3 +952,31 @@ previews are presentation-pass hooks; this core patch does not edit those screen
 - UI: `UI/Data/Latents.lua` (`D.latents(uid)`, `D.latentTip`, `D.latentReason`), `UI/Screens/TeamLatents.lua` (`ns.LatentsUI`), the Team detail's
   `detail.latent` strip (the portrait is 60 high to make room). Battle: `Present.unbind`, KILLER / PIERCE hit tags, "Resisted" cues, the Awoken Bind
   chip (`grey = true` chip entries desaturate their icon). BoardView shows `Describe.shapeCallout(combo.paid)` under the combo label. No new WoW API.
+
+## Awakening unlocks (#54)
+
+`Core/Awoken.lua` (`ns.Awoken`), pure. Rules in DESIGN.md "Unlocking awakenings (#54)".
+
+- **The count.** `entry.awoken` = how many of the entry's current form's awakenings are unlocked, from the start of `Content/Creatures.lua`'s
+  list. nil = all. `Awoken.count(entry)`, `Awoken.max(key)`, `Awoken.full(entry)`, `Awoken.nextKey(entry)` and `Awoken.list(entry)` (the unlocked
+  keys, nil when none, the same shape as `Awaken.copyList`). `Awoken.repair(entry)` keeps nil, clamps a number to 0..#list (any count from 0 up for
+  an unknown creature) and drops anything else to nil. `Profile.addCreature` writes 0; `Game.evolve` keeps the count and repairs it against the new
+  form. Every evolved form has at least its base's list (`tests/awoken_test.lua`), so evolving never lowers the count.
+- **The one reader.** `Run.shownStats(entry, level)` takes its awakenings from `Awoken.list(entry)`, so `Run.member`, the team totals, every
+  `Core/Awaken.lua` hook and every screen (`D.stats`) see only the unlocked ones. `Run.member` also copies `awoken` onto the member (display only;
+  `Run.validate` drops a bad one). `D.stats(key, level)` without an entry previews a fresh recruit (`awoken = 0`); so does `Book.detail`.
+- **Commits.** `Game.awaken(db, uid)` / `Game.canAwaken`: one Idol of Awakening (`profile.items.idol_of_awakening`, item kind `"awakening"`,
+  cap `Awoken.HOLD_MAX` 999) unlocks the next one, no gold; refusals `noProfile`, `inRun`, `unknown`, `awokenMax`, `noItem`; event
+  `{ type = "awaken", uid, key, from, to, awakening, held }`. `Profile.recruit` unlocks one on a duplicate (`Awoken.unlockOne`) before its skill or gold
+  step and returns `awokenFrom`, `awokenTo`, `awakening`; the recruit events of drops, contracts and Candle draws carry the same three fields.
+- **The drop.** `Game.rollAwakening(run)` (= `Awoken.roll`) runs once per cleared floor of every run, after the material and latent rolls, on
+  `run.awakenRng` (seeded from `"awakenings"` and the run seed): `Awoken.CHANCE` (0.75) of one idol, added to `run.earned.items` and granted by the
+  victory commit (lost and not listed past the cap). No other stream moves.
+- **Guild helpers.** The wire record's extra field carries the count as `a<n>` (`Helpers.VERSION` stays 1); an empty field, or one without an `a`
+  part, means all unlocked. `clampRecord`, `decode`, `sanitize`, `receive` (always overwrites, so an empty field resets an older count), `own` and
+  `Run.borrowedMember` pass it through.
+- **UI.** `D.awakenCount(src)`, `D.creatureAwakenings(src)` (unlocked chips, then locked ones with `locked = true`), `D.awakeningLines(src)` and
+  `D.awakeningHeading(src)` take any creature-shaped table and read its `awoken`; a preview passes `awoken = 0` (`D.previewAwoken(key)` for contract
+  offers; `D.bookAwakenings(detail)` for the Book's chips beside the attribute line). `W.AwakeningChips` dims a locked chip and adds the board's
+  padlock texture. The Upgrades panel's Awaken block reads `D.awakenRow(entry)`.
+  `D.featureOpen("awaken")` (UI/Data/Features.lua) opens it with the first idol or the first unlock; it is never "used", so its hint always shows once.

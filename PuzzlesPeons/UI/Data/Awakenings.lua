@@ -19,32 +19,80 @@ function D.awakening(key)
   return { key = key, name = name, short = a.short or name, icon = a.icon, text = text, team = a.scope == "team" }
 end
 
--- A creature's awakenings (by key; a creature def or run member also works), each key once with its copies:
--- { {key, n, name, icon, text, tipTitle, tipBody}, ... } in display order.
+-- Unlocking (#54): what a locked awakening's tooltip says, and how many of a creature's awakenings are unlocked.
+D.AWAKEN_LOCKED_TIP = "Locked. An Idol of Awakening (Team > Upgrades) or a duplicate unlocks the next one."
+
+-- unlocked, total for a creature shown on a screen. src = a key, a creature def, a collection entry, a run member or
+-- a helper record: its `awoken` count (nil = all unlocked). A preview of a creature the player does not own passes
+-- { key = key, awoken = 0 }: a new recruit's awakenings start locked.
+function D.awakenCount(src)
+  if type(src) == "string" then src = { key = src } end
+  if type(src) ~= "table" then return 0, 0 end
+  local def = D.def(src.key)
+  local total = def and type(def.awakenings) == "table" and #def.awakenings or 0
+  if src.awoken == nil or not ns.Awoken then return total, total end
+  return ns.Awoken.count({ key = src.key, awoken = src.awoken }), total
+end
+
+-- A creature's awakenings (src as for D.awakenCount), each key once with its copies:
+-- { {key, n, name, icon, text, tipTitle, tipBody, locked}, ... }: the unlocked ones in display order, then the
+-- locked ones (`locked = true`), also in display order. A key with only some copies unlocked shows in both groups.
 function D.creatureAwakenings(src)
   if not ready() then return {} end
-  if type(src) == "string" then src = D.def(src) end
+  if type(src) == "string" then src = { key = src } end
   if type(src) ~= "table" then return {} end
+  local def = D.def(src.key)
+  local full = def and type(def.awakenings) == "table" and def.awakenings or {}
+  local n = D.awakenCount(src)
+  local open, shut = {}, {}
+  for i, k in ipairs(full) do
+    if i <= n then open[#open + 1] = k else shut[#shut + 1] = k end
+  end
   local out = {}
-  for _, it in ipairs(ns.Describe.awakeningList(src)) do
-    local a = D.awakening(it.key)
-    if a then
-      a.n = it.n
-      a.tipTitle = a.name .. (it.n > 1 and (" x" .. fmtInt(it.n)) or "")
-      a.tipBody = { a.text }
-      if it.n > 1 then a.tipBody[2] = { "This creature has " .. fmtInt(it.n) .. " copies; they add up.", "dim" } end
-      out[#out + 1] = a
+  local function add(list, locked)
+    for _, it in ipairs(ns.Describe.awakeningList({ awakenings = list })) do
+      local a = D.awakening(it.key)
+      if a then
+        a.n, a.locked = it.n, locked or nil
+        a.tipTitle = a.name .. (it.n > 1 and (" x" .. fmtInt(it.n)) or "") .. (locked and " (locked)" or "")
+        a.tipBody = { a.text }
+        if it.n > 1 then a.tipBody[#a.tipBody + 1] = { "This creature has " .. fmtInt(it.n) .. " copies; they add up.", "dim" } end
+        if locked then a.tipBody[#a.tipBody + 1] = { D.AWAKEN_LOCKED_TIP, "dim" } end
+        out[#out + 1] = a
+      end
     end
   end
+  add(open, false)
+  add(shut, true)
   return out
 end
 
--- Tooltip lines for a creature's awakenings: one line each, icon first. Empty with none.
-function D.awakeningLines(key)
+-- The `awoken` a preview of `key` shows (#54): the owned entry's count when the player has this very form, else 0
+-- (a new recruit's awakenings start locked).
+function D.previewAwoken(key)
+  local p = D.profile and D.profile()
+  local e = p and ns.Profile and ns.Profile.findByKey and ns.Profile.findByKey(p, key) or nil
+  if e then return e.awoken end
+  return 0
+end
+
+-- The heading over a creature's awakening lines: "Awakenings (2/3)".
+function D.awakeningHeading(src)
+  local n, total = D.awakenCount(src)
+  return "Awakenings (" .. fmtInt(n) .. "/" .. fmtInt(total) .. ")"
+end
+
+-- Tooltip lines for a creature's awakenings (src as for D.awakenCount): one line each, icon first; a locked one is
+-- dimmed and marked. Empty with none.
+function D.awakeningLines(src)
   local lines = {}
-  for _, a in ipairs(D.creatureAwakenings(key)) do
-    lines[#lines + 1] = "|T" .. a.icon .. ":14:14|t " .. Theme.Paint("gold", a.name .. (a.n > 1 and (" x" .. fmtInt(a.n)) or "")) ..
-      ": " .. a.text
+  for _, a in ipairs(D.creatureAwakenings(src)) do
+    local name = a.name .. (a.n > 1 and (" x" .. fmtInt(a.n)) or "")
+    if a.locked then
+      lines[#lines + 1] = "|T" .. a.icon .. ":14:14|t " .. Theme.Paint("dim", name .. " (locked): " .. a.text)
+    else
+      lines[#lines + 1] = "|T" .. a.icon .. ":14:14|t " .. Theme.Paint("gold", name) .. ": " .. a.text
+    end
   end
   return lines
 end

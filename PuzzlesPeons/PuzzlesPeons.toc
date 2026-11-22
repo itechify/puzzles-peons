@@ -34,6 +34,7 @@ Core\TeamConfig.lua
 Core\TeamConfigGame.lua
 Core\Helpers.lua
 Core\Latent.lua
+Core\Awoken.lua
 
 # Content (pure data)
 Content\AssetIds.lua

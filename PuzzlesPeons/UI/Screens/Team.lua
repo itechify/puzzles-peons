@@ -281,7 +281,8 @@ local function updateDetail(f, animateXp)
   Theme.SetColor(d.name, Theme.rarity[def.rarity or 1] or "text")
   for i = 1, 4 do d.stars[i]:SetShown(i <= (def.rarity or 1)) end
   d.kind:SetText(D.attrText(def) .. "   " .. D.familyText(def))
-  d.awaken:SetList(D.creatureAwakenings and D.creatureAwakenings(entry.key) or {})
+  -- #54: the entry's own unlock count; locked ones are greyed with a padlock.
+  d.awaken:SetList(D.creatureAwakenings and D.creatureAwakenings(entry) or {})
   d.level:SetText("Level " .. fmtInt(level) .. " / " .. fmtInt(maxLevel))
 
   local xp, need = D.xp(entry)
@@ -1052,10 +1053,13 @@ local function create(parent)
     self.collectionHint:SetShown(not self.message:IsSaying())
     self.grid:SetItems(collection)
 
-    -- Progressive disclosure (#53): Upgrades shows once a material is held or an upgrade exists.
-    self.upgrades:SetShown(D.featureOpen == nil or D.featureOpen("upgrades"))
+    -- Progressive disclosure (#53): Upgrades shows once a material is held or an upgrade exists, or (#54) once
+    -- awakenings can be unlocked (an Idol of Awakening, or a first unlock).
+    local awakenOpen = D.featureOpen ~= nil and D.featureOpen("awaken")
+    self.upgrades:SetShown(D.featureOpen == nil or D.featureOpen("upgrades") or awakenOpen)
     self.upgrades:SetOn(self.selected ~= nil, "Pick a creature first.")
-    self.upgrades:SetTip("Creature upgrades", {"Raise the selected creature's cap or add HP, ATK and RCV points.", "Uses materials and gold. Points carry through evolution."})
+    self.upgrades:SetTip("Creature upgrades", {(awakenOpen and "Unlock awakenings, raise" or "Raise") ..
+      " the selected creature's cap or add HP, ATK and RCV points.", "Uses idols, materials and gold. Points and unlocked awakenings carry through evolution."})
     updateDetail(self, animateXp)
     self.tactics:Refresh()
   end

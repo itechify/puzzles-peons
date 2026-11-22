@@ -48,6 +48,18 @@ function T.raises(fn, pattern)
   if pattern and not tostring(err):find(pattern) then error("error " .. show(tostring(err)) .. " does not match " .. show(pattern), 2) end
 end
 T.loadCore = loadCore
+-- Awakening unlocks (#54): a new creature starts with its awakenings locked. A test about another system that
+-- means "today's team" (every awakening on) unlocks them all first: nil = fully unlocked.
+function T.awakenAll(p)
+  for _, e in pairs(p.collection) do e.awoken = nil end
+  return p
+end
+-- A reward list without the Idols of Awakening every victory may drop (#54), for tests about other drops.
+function T.noIdols(list)
+  local out = {}
+  for _, k in ipairs(list or {}) do if k ~= "idol_of_awakening" then out[#out + 1] = k end end
+  return out
+end
 
 for i = 1, #arg do
   local path = arg[i]

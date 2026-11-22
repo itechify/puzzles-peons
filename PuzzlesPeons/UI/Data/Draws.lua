@@ -56,7 +56,7 @@ function D.drawInfo()
   return out
 end
 
--- Makes one draw. Returns the result for the reveal ({ key, name, rarity, pity, duplicate, text, gold })
+-- Makes one draw. Returns the result for the reveal ({ key, name, rarity, pity, duplicate, text, gold, awakenText })
 -- or nil plus a sentence. The draw is committed when this returns: the reveal only shows it.
 function D.draw()
   local Draws = draws()
@@ -73,6 +73,11 @@ function D.draw()
     elseif ev.type == "recruit" then
       out.duplicate, out.gold, out.skill = ev.duplicate and true or false, ev.gold, ev.skill
       out.text = ns.Describe.recruit(ev)
+      -- #54: a duplicate also unlocks an awakening: one short line under the skill's.
+      local e = D.entry(ev.uid)
+      out.awakenText = ns.Describe.recruitAwaken and
+        ns.Describe.recruitAwaken(ev, e and ns.Awoken and ns.Awoken.max(e.key) or nil) or nil
+      out.uid = ev.uid
     end
   end
   if UI.RefreshCurrency then UI.RefreshCurrency() end

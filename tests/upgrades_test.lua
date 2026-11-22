@@ -4,6 +4,7 @@ local function fixture(key)
   local db=G.init(nil); G.chooseStarter(db,"murloc")
   local uid=ns.Profile.addCreature(db.profile,key or "timber_wolf",0)
   local e=db.profile.collection[uid]; e.level=P.maxLevel(e.key)
+  T.awakenAll(db.profile) -- every awakening on (#54), as these tests were written
   db.profile.gold=100000
   for _,item in ipairs(ns.MaterialOrder) do G.grantMaterial(db,item,1000) end
   return db,uid,e

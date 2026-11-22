@@ -517,6 +517,15 @@ function Describe.recruit(r)
   return "Skill Lv " .. fmtInt(r.skill or 0)
 end
 
+-- The awakening a duplicate unlocked (#54): "Unlocked Enhanced Fire Orbs (2/3)", or nil when it unlocked none.
+-- r = a recruit result or event (awokenFrom, awokenTo, awakening); the total is the owned form's list (uid's entry).
+function Describe.recruitAwaken(r, total)
+  if type(r) ~= "table" or not r.awokenTo or not r.awakening then return nil end
+  local a = ns.Awakenings and ns.Awakenings[r.awakening]
+  local name = a and a.name or tostring(r.awakening)
+  return "Unlocked " .. name .. (total and total > 0 and (" (" .. fmtInt(r.awokenTo) .. "/" .. fmtInt(total) .. ")") or "")
+end
+
 -- Compact, effect-only text for comparing evolution choices. Actual retained skill cooldown included.
 function Describe.evolutionSkills(key, skill)
   local c = ns.Creatures[key]

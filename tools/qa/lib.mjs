@@ -194,6 +194,8 @@ function PP.give(key, level, skill)
   local e = p.collection[uid]
   e.level = level or 1
   e.skill = skill or 0
+  -- #54: a set-up creature is fully awakened, like one from a late save (the scenario "awaken54" checks the locked start).
+  e.awoken = nil
   return uid
 end
 function PP.uidOf(key)

@@ -459,6 +459,13 @@ Nothing here uses a new WoW API. In the client, look at:
       greyed at 0, a killer filling two squares), add and remove, the refusal during a run; Recruit > Shop lists the seven latent rows under Upgrades.
 - No new WoW API: textures, SetDesaturated and SetTexCoord are already used elsewhere.
 
+## Awakening unlocks (#54)
+
+- [ ] A new starter on the Team screen: the three awakening chips are dimmed with a small padlock on their upper right, readable at UI scale 0.64;
+      the creature tooltip heading reads "Awakenings (0/3)". With an Idol of Awakening, Upgrades opens on the Awaken row (the hydra figurine
+      icon shows in Recruit > Shop under Upgrades), Awaken lights one chip at a time, and the row reads "(max)" at the end. A won run lists the
+      idols on Results, and a duplicate's "Awakened: <name> 2/3" line fits its news line. No new WoW API (textures, SetDesaturated, SetAlpha).
+
 ## Start over
 - [ ] Settings, "Your game": Start over asks twice ("Start over from scratch?", then "Delete everything?"); either "Keep my game" changes nothing.
 - [ ] After "Delete and start over" the starter screen opens, the settings and the window position are unchanged, and after a /reload

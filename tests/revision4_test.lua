@@ -389,9 +389,12 @@ T.test("rewards: Heroic XP and gold x1.5, no first-clear bonus, separate heroic 
   T.eq(h.firstClear, false)
   T.eq(h.xp, math.floor(normal.xp * 1.5))
   T.eq(h.gold, math.floor(normal.gold * 1.5))
-  -- Return-trip drops only: evolution materials and latent tokens (#34), no trophy.
-  for _, key in ipairs(h.items) do T.ok(ns.Items[key].kind == "material" or ns.Items[key].kind == "latent", "no trophy") end
-  for key, n in pairs(itemsBefore) do T.eq(p.items[key], n) end
+  -- Return-trip drops only: evolution materials, latent tokens (#34) and idols (#54), no trophy.
+  for _, key in ipairs(h.items) do
+    local kind = ns.Items[key].kind
+    T.ok(kind == "material" or kind == "latent" or kind == "awakening", "no trophy")
+  end
+  for key, n in pairs(itemsBefore) do if key ~= "idol_of_awakening" then T.eq(p.items[key], n) end end
   T.eq(medalIds(h), { "heroic" })
   T.eq(h.medals[1].gold, ns.Dungeons.elwynn.heroic.medal.gold)
   T.eq(h.medals[1].heroic, true)
