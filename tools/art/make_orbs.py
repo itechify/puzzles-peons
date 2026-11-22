@@ -11,6 +11,7 @@ Textures:
   <orb>.tga        128x128 glossy gem per orb type, with a distinct symbol (colour-blind safe)
   poison.tga       128x128 toxic orb (Poison orbs): a dark gem with a neon green venom drop
   lock.tga         128x128 transparent padlock overlay for Locked orbs (the UI draws it over the orb)
+  spinner.tga      64x64   Spinner overlay (spinning cells): a ring of three curved arrows round the cell edge, drawn over the orbs
   tape.tga         64x64   Tape overlay (taped cells): two crossed strips of duct tape over a faint tint, drawn over the orbs
   bomb.tga         128x128 iron bomb orb (Volatile Bombs): fuse cap and spark, a dark centre plate where
                    the UI draws the fuse count
@@ -617,6 +618,40 @@ def make_tape():
     return down(img, 64)
 
 
+def make_spinner():
+    """Spinner overlay: three curved arrows chasing each other round the cell, a pale-blue ring on a faint tint. Kept to the
+    cell's edge so the orb inside stays readable. Drawn over the orbs, under the held orb."""
+    N = 64 * SS
+    img = Image.new("RGBA", (N, N), (0, 0, 0, 0))
+    c = N / 2
+    R = N * 0.43
+    tint = Image.new("L", (N, N), 0)
+    ImageDraw.Draw(tint).ellipse([c - R, c - R, c + R, c + R], fill=34)
+    img.alpha_composite(alpha_only(tint, (120, 190, 255)))
+    d = ImageDraw.Draw(img)
+    w = int(N * 0.07)
+    for k in range(3):
+        start = k * 120 + 12
+        end = start + 78
+        d.arc([c - R, c - R, c + R, c + R], start, end, fill=(30, 40, 70, 235), width=w + int(N * 0.03))
+        d.arc([c - R, c - R, c + R, c + R], start, end, fill=(150, 215, 255, 245), width=w)
+        # Arrow head at the end of each arc.
+        a = math.radians(end)
+        tx, ty = c + R * math.cos(a), c + R * math.sin(a)
+        tang = a + math.pi / 2
+        hl = N * 0.11
+        p1 = (tx + math.cos(tang) * hl, ty + math.sin(tang) * hl)
+        p2 = (tx + math.cos(a) * hl * 0.8, ty + math.sin(a) * hl * 0.8)
+        p3 = (tx - math.cos(a) * hl * 0.8, ty - math.sin(a) * hl * 0.8)
+        d.polygon([p1, p2, p3], fill=(30, 40, 70, 235))
+        shrink = 0.72
+        q1 = (tx + math.cos(tang) * hl * shrink, ty + math.sin(tang) * hl * shrink)
+        q2 = (tx + math.cos(a) * hl * 0.55, ty + math.sin(a) * hl * 0.55)
+        q3 = (tx - math.cos(a) * hl * 0.55, ty - math.sin(a) * hl * 0.55)
+        d.polygon([q1, q2, q3], fill=(190, 235, 255, 250))
+    return down(img, 64)
+
+
 def make_orb(name):
     N = 128 * SS
     pal = ORBS[name]
@@ -822,7 +857,7 @@ def make_stage():
 def main():
     jobs = [(name, (lambda n=name: make_orb(n))) for name in ORBS]
     jobs += [
-        ("bomb", make_bomb), ("lock", make_lock), ("water", make_water), ("tape", make_tape),
+        ("bomb", make_bomb), ("lock", make_lock), ("water", make_water), ("tape", make_tape), ("spinner", make_spinner),
         ("glow", make_glow), ("ring", make_ring), ("flash", make_flash), ("spark", make_spark),
         ("dropshadow", make_shadow), ("cell", make_cell), ("portrait_ring", make_portrait_ring),
         ("badge", make_badge), ("pointer", make_pointer), ("chevron", make_chevron), ("bar", make_bar),

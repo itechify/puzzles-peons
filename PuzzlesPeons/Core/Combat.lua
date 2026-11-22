@@ -623,6 +623,9 @@ function Combat.makeIntent(run, e, rng)
   elseif a == "dim" then
     -- Dimmed orbs: `n` random orbs cannot match for `turns` moves once it lands.
     intent.n, intent.turns = spec.n, spec.turns
+  elseif a == "spinners" then
+    -- Spinners: `n` random cells spin their orb one type per swap of the move, for `turns` moves once it lands.
+    intent.n, intent.turns = spec.n, spec.turns
   elseif a == "forceStart" then
     -- Forced start: when it lands the next move must begin on one marked orb (no count: the cell is picked then).
     intent.forced = true
@@ -672,6 +675,7 @@ end
 --   statusTick { what = "fuse", fuses = { {cell, fuse} } }                  (bombs still ticking)
 --   statusTick { what = "dim", dimmed = { {cell, turns} }, expired = { cells } }   (only while an orb is dimmed)
 --   statusTick { what = "tape", taped = { {cell, turns} }, expired = { cells } }   (only while a cell is taped)
+--   statusTick { what = "spin", spun = { {cell, turns} }, expired = { cells } }    (only while a spinner is on the board)
 --   explode { cells, hits = {dmg per bomb}, amount, hp, hpBefore, to = "blight", key, text, from }
 -- A bomb deals its stored damage through the team shield and leader damage reduction, like an attack
 -- hit (minimum 1, never below 0 HP). The explosion can defeat the team.
@@ -712,6 +716,10 @@ function Combat.tickBoard(run, events)
   if b.tape then
     local left, gone = ns.Board.tickCells(b, "tape")
     if left then events[#events + 1] = { type = "statusTick", what = "tape", taped = left, expired = gone } end
+  end
+  if b.spin then
+    local left, gone = ns.Board.tickCells(b, "spin")
+    if left then events[#events + 1] = { type = "statusTick", what = "spin", spun = left, expired = gone } end
   end
 end
 
@@ -831,6 +839,9 @@ function Combat.enemyAct(run, i, rng, events, preemptive)
   elseif a == "tape" then
     ev.taped, ev.lines = ns.Board.tapeLines(run.board, rng, it.axis, it.n or 1, it.turns)
     ev.axis, ev.turns = it.axis, it.turns
+  elseif a == "spinners" then
+    ev.spun = ns.Board.spinRandom(run.board, rng, it.n or 0, it.turns)
+    ev.turns = it.turns
   elseif a == "forceStart" then
     -- One random orb that is not a wall (a locked orb or taped cell cannot be picked up). One draw, none when no cell is free.
     local free = {}

@@ -28,7 +28,7 @@ end
 
 -- Reads board.fx / board.meta (a board table or a deserialized string) into the view's maps.
 function View:_readMaps(board)
-  self.flood, self.meta, self.lock, self.dim, self.tape = {}, {}, {}, {}, {}
+  self.flood, self.meta, self.lock, self.dim, self.tape, self.spin = {}, {}, {}, {}, {}, {}
   for i, e in pairs(type(board.fx) == "table" and board.fx or {}) do
     if type(e) == "table" and e.kind == "flooded" then self.flood[i] = e.turns end
   end
@@ -37,6 +37,9 @@ function View:_readMaps(board)
   end
   for i, turns in pairs(type(board.tape) == "table" and board.tape or {}) do
     if type(turns) == "number" then self.tape[i] = turns end
+  end
+  for i, turns in pairs(type(board.spin) == "table" and board.spin or {}) do
+    if type(turns) == "number" then self.spin[i] = turns end
   end
   for i, m in pairs(type(board.mods) == "table" and board.mods or {}) do
     if type(m) == "table" and m.lock and board.cells[i] ~= nil then self.lock[i] = true end
@@ -53,6 +56,7 @@ function View:_sameMaps(board)
     local m = board.meta and board.meta[i]
     if self.meta[i] ~= (type(m) == "table" and m.fuse or nil) then return false end
     if self.tape[i] ~= (board.tape and board.tape[i] or nil) then return false end
+    if self.spin[i] ~= (board.spin and board.spin[i] or nil) then return false end
     local o = board.mods and board.mods[i]
     if (self.lock[i] or false) ~= ((type(o) == "table" and o.lock and board.cells[i] ~= nil) and true or false) then return false end
     if self.dim[i] ~= ((type(o) == "table" and board.cells[i] ~= nil) and o.unmatchable or nil) then return false end
@@ -608,4 +612,140 @@ function View:_startRefuse(cell)
   self:_lockedBump(cell)
   local x, y = self:CellCenter(cell)
   self:_floatText("Start from the glow", x, y - 6, 1, 0.85, 0.35, 15, 0.7, 0)
+end
+
+------------------------------------------------------------------------ spinners
+
+function View:_buildSpin(level)
+  local f = CreateFrame("Frame", nil, self.frame)
+  f:SetAllPoints(self.frame)
+  f:SetFrameLevel(level)
+  self.spinLayer = f
+  self.spinCells = {}
+end
+
+function View:_spinCell(i)
+  local sc = self.spinCells[i]
+  if sc then return sc end
+  local cs = self.cs
+  local c = (i - 1) % self.cols + 1
+  local r = math.floor((i - 1) / self.cols) + 1
+  sc = {}
+  sc.tex = self.spinLayer:CreateTexture(nil, "ARTWORK")
+  sc.tex:SetTexture(ns.OrbArt.Media("spinner"))
+  sc.tex:SetPoint("TOPLEFT", self.spinLayer, "TOPLEFT", (c - 1) * cs, -(r - 1) * cs)
+  sc.tex:SetSize(cs, cs)
+  sc.count = self.spinLayer:CreateFontString(nil, "OVERLAY")
+  sc.count:SetFont(FONT, 15, "THICKOUTLINE")
+  sc.count:SetPoint("TOPRIGHT", self.spinLayer, "TOPLEFT", c * cs - 3, -(r - 1) * cs - 2)
+  sc.count:SetTextColor(0.75, 0.92, 1)
+  sc.tex:Hide()
+  sc.count:Hide()
+  self.spinCells[i] = sc
+  return sc
+end
+
+-- Draws every cell's spinner ring from the model (cells with a running animation keep it).
+function View:_paintSpin()
+  if not self.spinCells then return end
+  for i = 1, self.cols * self.rows do
+    local anim = self.spinAnim and self.spinAnim[i]
+    if not (anim and not anim.dead) then
+      local turns = self.spin[i]
+      if turns then
+        local sc = self:_spinCell(i)
+        sc.tex:SetAlpha(1)
+        sc.tex:Show()
+        sc.count:SetText(string.format("%d", turns))
+        sc.count:Show()
+      elseif self.spinCells[i] then
+        self.spinCells[i].tex:Hide()
+        self.spinCells[i].count:Hide()
+      end
+    end
+  end
+end
+
+-- After a swap: every orb on a spinner advances one type (the core's Board.spin). The sprite flips with a short flash.
+function View:_spinOrbs()
+  local list = {}
+  for i in pairs(self.spin) do list[#list + 1] = i end
+  table.sort(list)
+  local k = animK()
+  for _, i in ipairs(list) do
+    local nxt = ns.Board.spinNext(self.cells[i])
+    local orb = self.orbs[i]
+    if nxt and orb then
+      self.cells[i] = nxt
+      orb:SetType(nxt)
+      if i == self.heldCell and self.ghost then ns.OrbArt.Apply(self.ghost, nxt) end
+      if orb == self.held then
+        orb.glow:SetVertexColor(ns.OrbArt.Glow(nxt))
+      elseif k > 0.2 then
+        local r, g, b = ns.OrbArt.Glow(nxt)
+        self:_tween(0.18 * k, function(p)
+          orb.flash:SetVertexColor(r, g, b)
+          orb.flash:SetAlpha(0.7 * (1 - p))
+        end, function()
+          orb.flash:SetAlpha(0)
+          orb.flash:SetVertexColor(1, 1, 1)
+        end, 0, true)
+      end
+    end
+  end
+end
+
+-- An enemy puts spinners on `cells` for `turns` moves: the rings fade in.
+function View:PlaySpin(cells, turns)
+  local k = animK()
+  self.spinAnim = self.spinAnim or {}
+  for n, i in ipairs(cells or {}) do
+    local was = self.spin[i]
+    self.spin[i] = max(was or 0, turns or 1)
+    local sc = self:_spinCell(i)
+    sc.count:SetText(string.format("%d", self.spin[i]))
+    if not was and k > 0.2 then
+      sc.tex:SetAlpha(0)
+      sc.tex:Show()
+      sc.count:Hide()
+      self.spinAnim[i] = self:_tween(0.25 * k, function(p) sc.tex:SetAlpha(min(1, p * 1.4)) end, function()
+        self.spinAnim[i] = nil
+        self:_paintSpin()
+      end, (n - 1) * 0.04 * k, true)
+    else
+      sc.tex:SetAlpha(1)
+      sc.tex:Show()
+      sc.count:Show()
+    end
+  end
+  self:_wake()
+end
+
+-- One move passed: `left` = { {cell, turns} } still spinning, `gone` = cells that stopped.
+function View:TickSpin(left, gone)
+  local k = animK()
+  for _, d in ipairs(left or {}) do
+    if d.cell then
+      self.spin[d.cell] = d.turns
+      local sc = self:_spinCell(d.cell)
+      sc.count:SetText(string.format("%d", d.turns or 0))
+    end
+  end
+  for _, i in ipairs(gone or {}) do
+    self.spin[i] = nil
+    local sc = self.spinCells[i]
+    if sc then
+      sc.count:Hide()
+      if k > 0.2 then
+        self.spinAnim = self.spinAnim or {}
+        self.spinAnim[i] = self:_tween(0.25 * k, function(p) sc.tex:SetAlpha(1 - p) end, function()
+          self.spinAnim[i] = nil
+          self:_paintSpin()
+        end, 0, true)
+      else
+        sc.tex:Hide()
+      end
+    end
+  end
+  self:_wake()
 end

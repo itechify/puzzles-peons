@@ -330,6 +330,7 @@ function Describe.intent(intent, run)
   elseif a == "poisonOrbs" then body = fmtInt(intent.n or 0) .. " Poison orbs"
   elseif a == "dim" then body = "dims " .. fmtInt(intent.n or 0) .. (intent.n == 1 and " orb, " or " orbs, ") .. turns(intent.turns or 1)
   elseif a == "tape" then body = "tapes " .. Describe.tapeWhat(intent) .. ", " .. turns(intent.turns or 1)
+  elseif a == "spinners" then body = "spins " .. fmtInt(intent.n or 0) .. " cells, " .. turns(intent.turns or 1)
   elseif a == "forceStart" then body = "your next move starts on a marked orb"
   elseif a == "wait" then return name
   else body = a end
@@ -399,6 +400,7 @@ function Describe.intentShort(intent, run, bodyOnly)
   elseif a == "poisonOrbs" then body = fmtInt(intent.n or 0) .. " Poison orbs"
   elseif a == "dim" then body = "dims " .. fmtInt(intent.n or 0) .. " orbs, " .. turns(intent.turns or 1)
   elseif a == "tape" then body = "tapes " .. Describe.tapeWhat(intent) .. ", " .. turns(intent.turns or 1)
+  elseif a == "spinners" then body = "spins " .. fmtInt(intent.n or 0) .. " cells, " .. turns(intent.turns or 1)
   elseif a == "forceStart" then body = "marks your next start"
   elseif a == "wait" then return name
   else body = a end

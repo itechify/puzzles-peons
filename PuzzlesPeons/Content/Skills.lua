@@ -324,6 +324,8 @@ ns.Leaders = {
 --                                an orb under water). They still move, swap and fall.
 --   tape{axis, n, turns}         Tape: n random columns ("col") or rows ("row"), at most 2, are taped for `turns` moves: nothing in
 --                                them can be picked up or entered by the held orb, but their orbs still match and fall.
+--   spinners{n, turns}           Spinners: n random cells turn the orb on them one type per swap of the move (Fire, Frost, Nature, Holy,
+--                                Shadow, Heal, Fire...; Board.SPIN_ORDER) for `turns` moves. The final type depends only on the path.
 --   forceStart{}                 Forced start: the team's next move must begin on one marked orb (a random free orb picked when it lands).
 --   poisonOrbs{n}                Poison orbs: n random orbs become Poison (matching one hurts the team). At most Board.POISON_MAX.
 -- bind{turns, n}: `n` (default 1) members at once (Blackfathom, Kelris's Sleep).
@@ -424,6 +426,7 @@ ns.EnemyActions = {
   -- Hazards that only Heroic enemies cast (Dungeons heroic.hazards): locked orbs and Poison orbs.
   chains_of_justice = { action = "lock", name = "Chains of Justice", n = 4, icon = I .. "Spell_Frost_ChainsOfIce" },
   poison_flask = { action = "poisonOrbs", name = "Poison Flask", n = 3, icon = I .. "Spell_Nature_CorrosiveBreath" },
+  whirlpool = { action = "spinners", name = "Whirlpool", n = 4, turns = 3, icon = I .. "Spell_Nature_Cyclone" },
   charge_mark = { action = "forceStart", name = "Charge", icon = I .. "Ability_Hunter_Pet_Boar" },
   duct_tape = { action = "tape", name = "Duct Tape", axis = "col", n = 1, turns = 2, icon = I .. "INV_Misc_Net_01" },
   numbing_chill = { action = "dim", name = "Numbing Chill", n = 4, turns = 2, icon = I .. "Spell_Frost_FrostNova" },

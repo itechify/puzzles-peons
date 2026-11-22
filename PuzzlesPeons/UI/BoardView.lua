@@ -40,6 +40,9 @@ local ADDON, ns = ...
 --   view:PlayChanged(cells, toType, onDone, fuses)   -- fuses: cell -> fuse when toType is "bomb"
 -- Forced start (UI/BoardHazards.lua): view:SetStartCell(cell|nil [, animate]) marks the one cell the move may start on with a pulsing gold
 -- ring; a press on any other orb shakes it, shows "Start from the glow" and calls view.onStartRefused(cell).
+-- Spinners (UI/BoardHazards.lua): self.spin[i] = turns. A ring overlay with the count; _swapInto calls _spinOrbs after each swap, which
+-- advances the orb on every spinner one type along Board.SPIN_ORDER (the same rule as Board.applyPath, so the committed board matches).
+--   :PlaySpin(cells, turns) / :TickSpin(left, gone)
 -- Tape (UI/BoardHazards.lua): self.tape[i] = turns. A strip overlay on its own layer (over the orbs, under the held orb) with the
 -- count; a taped cell is a wall like a locked orb (lockWall, the pickup refusal, _wallClamp). :PlayTape / :TickTape / :IsWall(i).
 -- Locked orbs (UI/BoardHazards.lua): self.lock[i] = true for a locked orb (read from board.mods; drawn as a steel
@@ -158,6 +161,7 @@ function BoardView.new(parent, opts)
   self.lock = {}    -- cell -> true (Locked orbs)
   self.dim = {}     -- cell -> turns left (Dimmed orbs: the "unmatchable" modifier; moves with its orb)
   self.tape = {}    -- cell -> turns left (Tape: a cell effect; the cell is a wall)
+  self.spin = {}    -- cell -> turns left (Spinners: a cell effect; its orb advances a type per swap of the move)
   self.startCell = nil   -- the one cell the move may start on (a forced start, #25); the owner sets it from the run
   self.lockWall = function(cell) return (self.lock[cell] and self.cells[cell] ~= nil) or self.tape[cell] ~= nil end
 
@@ -222,6 +226,7 @@ function BoardView.new(parent, opts)
   -- Flooded cells: water over the orbs, under the effects and the held orb (UI/BoardHazards.lua).
   self:_buildWater(base + 8)
   self:_buildTape(base + 9)
+  self:_buildSpin(base + 9)
   self:_buildStartMark(base + 10)
 
   self:_buildTimer()
@@ -417,6 +422,7 @@ function View:_layout()
   end
   self:_paintWater()
   self:_paintTape()
+  self:_paintSpin()
   -- Stray sprites (popped orbs, skyfall in flight) go back to the pool.
   if self.loose then
     for orb in pairs(self.loose) do self:_release(orb) end
@@ -914,6 +920,8 @@ function View:_swapInto(cell)
     self:_moveOrb(displaced, self.clip, x, y, T.swapSlide, outQuad)
   end
   self:_moveGhost(cell)
+  -- Spinners (#23): after every swap each spinner advances its orb one type, exactly like Board.applyPath.
+  if next(self.spin) ~= nil then self:_spinOrbs() end
   self.swaps = self.swaps + 1
   play("swap")
   if self.swaps == 1 then

@@ -35,7 +35,7 @@ const REQUIRED = [
   'statusTick:noSkyfall',
   // Locked orbs and Poison orbs (Heroic hazards) and their counters.
   'enemyAction:lock', 'enemyAction:poisonOrbs', 'poisonOrbs', 'active:unlock', 'active:cleanse',
-  // Board hazards 2: 'enemyAction:dim', 'statusTick:dim', 'enemyAction:tape', 'statusTick:tape', 'enemyAction:forceStart',
+  // Board hazards 2: 'enemyAction:dim', 'statusTick:dim', 'enemyAction:tape', 'statusTick:tape', 'enemyAction:forceStart', 'enemyAction:spinners', 'statusTick:spin',
 ];
 
 // Orthogonal paths: each must reach the core exactly as dragged.
@@ -5336,11 +5336,16 @@ const VIEW_HAZ2 = `local S = PP_NS.Screens.battle._state(); local r = PuzzlesPeo
     if S.view.tape[i] ~= tp then bad[#bad + 1] = "tape" .. i end
     local tc = S.view.tapeCells and S.view.tapeCells[i]
     if (tc and tc.tex:IsShown() or false) ~= (tp ~= nil) then bad[#bad + 1] = "tapeoverlay" .. i end
+    local sp = b.spin and b.spin[i] or nil
+    if S.view.spin[i] ~= sp then bad[#bad + 1] = "spin" .. i end
+    local sc = S.view.spinCells and S.view.spinCells[i]
+    if (sc and sc.tex:IsShown() or false) ~= (sp ~= nil) then bad[#bad + 1] = "spinring" .. i end
   end
   if S.view.startCell ~= r.startCell then bad[#bad + 1] = "start" end
   if (S.view.startRing:IsShown() or false) ~= (r.startCell ~= nil) then bad[#bad + 1] = "startring" end
   return table.concat(bad, ",")`;
 const tapeList = (qa) => qa.lua1(`local b = PuzzlesPeonsDB.run.board local out = {} for i = 1, 30 do if b.tape and b.tape[i] then out[#out + 1] = i end end return table.concat(out, ",")`) || '';
+const spinList = (qa) => qa.lua1(`local b = PuzzlesPeonsDB.run.board local out = {} for i = 1, 30 do if b.spin and b.spin[i] then out[#out + 1] = i end end return table.concat(out, ",")`) || '';
 const dimList = (qa) => qa.lua1(`local b = PuzzlesPeonsDB.run.board local out = {} for i = 1, 30 do if PP_NS.Board.isDim(b, i) then out[#out + 1] = i end end return table.concat(out, ",")`) || '';
 
 scenario('hazards2', 'BOARD HAZARDS 2 (#20 to #25) through the real UI: dimmed orbs (an enemy dims four, the dimmed orb breaks a real match for exactly N moves, the numbers tick, falls, /reload, reroll, skipped and minimal presentation)', (ctx) => {
@@ -5489,6 +5494,66 @@ scenario('hazards2', 'BOARD HAZARDS 2 (#20 to #25) through the real UI: dimmed o
   qa.settle();
   qa.check(tapeList(qa) === '' && qa.lua1(VIEW_HAZ2) === '' && pres('statusTick:tape') > tk0, 'after two moves it is off, in the core and on screen');
 
+  // ---- #23 Spinners: Whirlpool (the Heroic Twilight Aquamancer's action) puts four spinning cells on the board for three moves.
+  topUp();
+  const sp0 = pres('enemyAction:spinners');
+  qa.lua1('PP_PROBE.forceIntent(1, "whirlpool", 1); PP_NS.Screens.battle._sync(false); return 1');
+  qa.advance(50);
+  qa.check(qa.lua1('return PP_NS.Describe.intent(PuzzlesPeonsDB.run.enemies[1].intent)') === 'Whirlpool: spins 4 cells, 3 turns', 'the spinner intent says what it does');
+  qa.check(qa.lua1('return PP_NS.Screens.battle._state().hintKey') === 'spinners', 'the one-time spinner hint shows with the intent');
+  checkHintClear(qa, 'spinner hint');
+  setRows(QUIET);
+  qa.drag(qa.plan({ weak: true }));
+  qa.settle();
+  qa.check(pres('enemyAction:spinners') > sp0, 'the spinners were presented');
+  qa.check(spinList(qa).split(',').length === 4, `four spinners are on the board (${spinList(qa)})`);
+  qa.check(qa.lua1(VIEW_HAZ2) === '', `the rings on screen are the committed spinners (${qa.lua1(VIEW_HAZ2)})`);
+  quietEnemy();
+  // A real drag across spinners: while the button is held the orbs on the spinners already show the types the core will give
+  // the path so far (one step per swap), and the committed move matches what was on screen.
+  topUp();
+  setRows(LINE);
+  qa.lua1('local r = PuzzlesPeonsDB.run; r.board.spin = nil; PP_NS.Board.setCells(r.board, "spin", { 27, 21, 22 }, 3); PP_NS.Screens.battle._sync(false); return 1');
+  qa.drag([28, 27, 21, 22], { stopAfter: 2 });   // two swaps so far: 28 -> 27 -> 21
+  const live = qa.lua1(`local S = PP_NS.Screens.battle._state(); local r = PuzzlesPeonsDB.run
+    local b = PP_NS.Board.copy(r.board); PP_NS.Board.applyPath(b, { 28, 27, 21 })
+    local bad = {}
+    for i = 1, 30 do
+      if S.view.cells[i] ~= b.cells[i] then bad[#bad + 1] = i .. ":" .. tostring(S.view.cells[i]) .. "/" .. tostring(b.cells[i]) end
+      local orb = S.view.orbs[i]
+      if orb and orb.type ~= b.cells[i] then bad[#bad + 1] = "sprite" .. i end
+    end
+    return table.concat(bad, ",")`);
+  qa.check(live === '', `mid-drag the view's types are the core's for the path so far (${live})`);
+  const up2 = qa.cellCenter(qa.boardRect(), 21);
+  qa.w.mouseUp(up2[0], up2[1]);
+  qa.settle();
+  qa.check(qa.lua1('return PP_PROBE.lastPath') === '28,27,21', `the committed path is the dragged one (${qa.lua1('return PP_PROBE.lastPath')})`);
+  qa.check(qa.lua1(VIEW_HAZ2) === '', `after the move the screen matches the core (${qa.lua1(VIEW_HAZ2)})`);
+  // The same drag on the same saved board always gives the same result: replay it in the core from a copy.
+  topUp();
+  setRows(LINE);
+  qa.lua1('local r = PuzzlesPeonsDB.run; PP_NS.Board.setCells(r.board, "spin", { 27, 21 }, 3); PP_NS.Screens.battle._sync(false); return 1');
+  const predicted = qa.lua1(`local r = PuzzlesPeonsDB.run; local b = PP_NS.Board.copy(r.board); PP_NS.Board.applyPath(b, { 28, 27, 21, 20 }); return PP_NS.Board.serialize(b)`);
+  qa.lua1(`PP_PROBE.afterPath = nil; local G = PP_NS.Game; local o2 = G.submitMove
+    G.submitMove = function(db, path, now) local ev, why = o2(db, path, now)
+      for _, e in ipairs(ev or {}) do if e.type == "board" then PP_PROBE.afterPath = e.before end end
+      return ev, why end return 1`);
+  qa.drag([28, 27, 21, 20]);
+  qa.settle();
+  qa.check(qa.lua1('return PP_PROBE.afterPath') === predicted, 'the board the move resolved from is exactly the core\'s Board.applyPath result');
+  // Spinners last their turns: three moves.
+  topUp();
+  setRows(QUIET);
+  qa.lua1('local r = PuzzlesPeonsDB.run; PP_NS.Board.setCells(r.board, "spin", { 30, 29 }, 2); PP_NS.Screens.battle._sync(false); return 1');
+  const sk0 = pres('statusTick:spin');
+  qa.drag([1, 2]);
+  qa.settle();
+  qa.check(spinList(qa) === '29,30' && qa.lua1(VIEW_HAZ2) === '', 'after one move the spinners are still on, counting down');
+  qa.drag([7, 8]);
+  qa.settle();
+  qa.check(spinList(qa) === '' && qa.lua1(VIEW_HAZ2) === '' && pres('statusTick:spin') > sk0, 'after two moves they are gone, in the core and on screen');
+
   // ---- #25 Fixed start: Charge (the Heroic Stonetusk Boar's action) marks the cell the next move must start from.
   topUp();
   const fs0 = pres('enemyAction:forceStart');
@@ -5539,6 +5604,12 @@ scenario('hazards2', 'BOARD HAZARDS 2 (#20 to #25) through the real UI: dimmed o
   qa.settle();
   qa.check(qa.lua1('return PuzzlesPeonsDB.run.startCell') === 8 && qa.lua1(VIEW_HAZ2) === '', 'the saved run kept its forced start and the view shows it');
   qa.lua1('local r = PuzzlesPeonsDB.run; r.startCell = nil; PP_NS.Screens.battle._sync(false); return 1');
+  qa.lua1('local r = PuzzlesPeonsDB.run; PP_NS.Board.setCells(r.board, "spin", { 3, 4 }, 3); PP_NS.Screens.battle._sync(false); return 1');
+  qa.reload(cov);
+  qa.open();
+  qa.settle();
+  qa.check(spinList(qa) === '3,4' && qa.lua1(VIEW_HAZ2) === '', 'the saved run kept its spinners and the view shows them');
+  qa.lua1('local r = PuzzlesPeonsDB.run; r.board.spin = nil; PP_NS.Screens.battle._sync(false); return 1');
 
   // ---- A reroll (a test-only active, added after the reload) drops the dimming on screen too.
   qa.lua1(`local ns = PP_NS
@@ -5570,7 +5641,7 @@ scenario('hazards2', 'BOARD HAZARDS 2 (#20 to #25) through the real UI: dimmed o
   // ---- Long intents on three enemies (so textfit measures them).
   qa.lua1(`local ns = PP_NS; local run = PuzzlesPeonsDB.run; local base = run.enemies[1]
     for k = 1, 3 do local c = ns.Util.deepCopy(base); c.dead = false; c.status = {}; c.atk = 2400; run.enemies[k] = c end
-    PP_PROBE.forceIntent(1, "numbing_chill", 2); PP_PROBE.forceIntent(2, "duct_tape", 2); PP_PROBE.forceIntent(3, "charge_mark", 2)
+    PP_PROBE.forceIntent(1, "numbing_chill", 2); PP_PROBE.forceIntent(2, "duct_tape", 2); PP_PROBE.forceIntent(3, "whirlpool", 2)
     ns.Screens.battle._sync(false) return 1`);
   qa.advance(300);
   qa.checkIdle('after the second hazards');

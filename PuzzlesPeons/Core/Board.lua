@@ -519,9 +519,37 @@ function Board.swap(b, i, j)
   if o then o[i], o[j] = o[j], o[i] end
 end
 
+-- Spinners (a cell effect, b.spin[cell] = moves left): the orb on a spinner cell advances one type along Board.SPIN_ORDER
+-- after EVERY swap of a move, so its final type depends only on the board and the path (never on time): the same move on the
+-- same saved board always gives the same result, and a /reload replays it. The cycle is the five attributes and Heal, in
+-- Board.ORBS order: Fire, Frost, Nature, Holy, Shadow, Heal, then Fire again. Blight, bombs and Poison are not in the cycle and
+-- stay as they are. The orb keeps its modifiers and its place; only its type changes (Board.setType).
+Board.SPIN_ORDER = Board.ORBS
+local SPIN_NEXT = {}
+for k, t in ipairs(Board.SPIN_ORDER) do SPIN_NEXT[t] = Board.SPIN_ORDER[k % #Board.SPIN_ORDER + 1] end
+
+-- The type after one spin (nil for an orb type that does not spin).
+function Board.spinNext(t)
+  return SPIN_NEXT[t]
+end
+
+-- Advances every orb that sits on a spinner one type. Returns the changed cells (sorted, each once). No RNG.
+function Board.spin(b)
+  local changed = {}
+  if not b.spin then return changed end
+  for _, i in ipairs(sortedKeys(b.spin)) do
+    local nxt = SPIN_NEXT[b.cells[i]]
+    if nxt then
+      Board.setType(b, i, nxt)
+      changed[#changed + 1] = i
+    end
+  end
+  return changed
+end
+
 -- Applies a drag path (list of cell indices, path[1] = where the orb was picked up).
--- Each step swaps the held orb with the orb in the next cell. Returns the number of swaps.
--- Errors on a non-adjacent step: the UI must only produce valid paths.
+-- Each step swaps the held orb with the orb in the next cell, and then every spinner turns its orb one type (Board.spin).
+-- Returns the number of swaps. Errors on a non-adjacent step: the UI must only produce valid paths.
 function Board.applyPath(b, path)
   local swaps = 0
   for k = 2, #path do
@@ -530,9 +558,23 @@ function Board.applyPath(b, path)
       assert(Board.adjacent(b, a, z), "path step is not adjacent")
       Board.swap(b, a, z)
       swaps = swaps + 1
+      if b.spin then Board.spin(b) end
     end
   end
   return swaps
+end
+
+-- Puts spinners on up to n random cells that have an orb and no spinner yet, for `turns` moves. One shuffle of the candidates
+-- (like convertRandom). Returns the cells, sorted.
+function Board.spinRandom(b, rng, n, turns)
+  local candidates = {}
+  for i = 1, Board.size(b) do
+    if b.cells[i] ~= nil and not (b.spin and b.spin[i]) then candidates[#candidates + 1] = i end
+  end
+  rng:shuffle(candidates)
+  local pick = {}
+  for k = 1, math.min(math.max(0, math.floor(tonumber(n) or 0)), #candidates) do pick[k] = candidates[k] end
+  return Board.setCells(b, "spin", pick, turns)
 end
 
 -- Would placing `t` at (c, r) complete a run of three with the two cells to the left or above?

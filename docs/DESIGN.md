@@ -110,6 +110,7 @@ actions, plus optional HP-threshold overrides that fire once and an optional pre
 | `dim` | Dimmed orbs: N random orbs cannot be matched for T moves (see "Board hazards 2") |
 | `tape` | Tape: N random columns or rows are walls for T moves (see "Board hazards 2") |
 | `forceStart` | Forced start: the next move has to begin on one marked orb (see "Board hazards 2") |
+| `spinners` | Spinners: N random cells advance their orb one colour per swap of the move for T moves (see "Board hazards 2") |
 | `enrage` (threshold) | ATK x1.5 once, below a HP fraction |
 | `pattern` (threshold) | a second phase: below a HP fraction the enemy plays its threshold action, then a new cycle (Aku'mai, Thermaplugg) |
 
@@ -499,6 +500,14 @@ fall, and swap away when something else moves them, and the tape stays put. It c
 n moves); a reroll leaves it. At most two lines are taped at once, and a cast never leaves the board without a legal swap (neither does locking, when tape is on the board).
 Enemy action `tape{axis, n, turns}` (random lines). Heroic: the Goblin Engineer (Deadmines) opens with Duct Tape, one column for two moves. Drawn as two crossed strips with
 the count in the corner.
+
+**Spinners (#23, a cell effect, `board.spin[cell] = moves left`).** An enemy puts spinners on a few random cells for N moves. While a spinner is on a cell, the orb there advances
+one type after **every swap of the move**, so the final type depends only on the board and the path (path length, not time): the same move on the same saved board always gives the same
+result, and a `/reload` replays it identically. The cycle is the five attributes and Heal in `Board.ORBS` order: **Fire, Frost, Nature, Holy, Shadow, Heal, then Fire again**. Blight,
+bombs and Poison are not in the cycle and stay as they are. The orb keeps its modifiers and its place; the spinner stays on its cell and ticks down once per move (a cast with
+`turns = n` covers exactly the next n moves). `Board.applyPath` does the spin after each swap, so the sim, the tutorial calibration and every bot see it; the board view applies the
+same rule at each swap of the drag, so the orb flips on screen while you hold it (the held orb too, if you drag it across a spinner), and the committed board is the one on screen.
+Enemy action `spinners{n, turns}`. Heroic: the Twilight Aquamancer (Blackfathom) opens with Whirlpool, four cells for three moves. A ring of three arrows marks a spinner, with the count.
 
 **Fixed start position (#25, the optional run field `run.startCell`).** An enemy marks one random free orb (never a locked orb or a taped cell) and the team's next move
 has to start there. `Game.submitMove` rejects any other path with the reason `"start"` (no turn, no RNG); the board view refuses the press before that (the orb shakes, "Start from

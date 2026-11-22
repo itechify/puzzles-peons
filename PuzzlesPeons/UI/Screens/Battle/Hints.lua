@@ -173,6 +173,13 @@ local HINTS = {
         if not e.dead and e.intent and e.intent.action == "tape" then return true end
       end
     end },
+  { key = "spinners", text = "Spinning cells turn the orb on them to the next colour with every swap you make. Plan where it ends up.",
+    when = function(vm, board)
+      if board and type(board.spin) == "table" and next(board.spin) then return true end
+      for _, e in ipairs(vm.enemies) do
+        if not e.dead and e.intent and e.intent.action == "spinners" then return true end
+      end
+    end },
   { key = "forceStart", text = "An orb is marked: your next move has to start from the glowing orb. Any other orb is refused.",
     when = function(vm, board, run)
       if run and run.startCell then return true end

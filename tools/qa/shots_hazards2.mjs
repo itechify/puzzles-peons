@@ -182,6 +182,31 @@ try {
   await adv(600);
   // </start>
 
+  // <spin>
+  // #23 Spinners: the intent and hint, four spinning cells, and a drag across them (the types change with each swap).
+  await lua(`${FIXTURE}
+    local e = run.enemies[1]; e.pattern = { "whirlpool" }; e.step = 1; e.cd = 2
+    e.intent = ns.Combat.makeIntent(run, e, ns.RNG.new(1))
+    ${SYNC}`);
+  await adv(500);
+  console.log('spin hint: ' + await lua('local S = PP_NS.Screens.battle._state(); return tostring(S.hintKey)'));
+  await shot('s1-whirlpool-intent-and-hint', 0);
+  await lua(`${FIXTURE}
+    ${HINTS_OFF}
+    run.board = ns.Board.fromRows({ "INLDIN", "LDINLD", "NLDINL", "DINLDI", "FFHFNL" })
+    ns.Board.setCells(run.board, "spin", { 27, 21, 22, 10 }, 3)
+    ${SYNC}`);
+  await adv(300);
+  await shot('s2-spinning-cells', 0);
+  await evaluate(`window.QA_UP = T.dragTo([28, 27, 21, 22], 3); true`);
+  await adv(100);
+  await shot('s3-mid-drag-types-changed', 0);
+  await release([21]);
+  await advUntil(idle, 8000);
+  await adv(400);
+  await shot('s4-after-spinning-move', 0);
+  // </spin>
+
   const errs = await evaluate('T.errors()');
   console.log(JSON.stringify({ out: OUT, errs }));
 } finally {

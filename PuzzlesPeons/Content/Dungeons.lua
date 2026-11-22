@@ -241,6 +241,8 @@ ns.Dungeons = {
       -- which left the Murloc squad at 57% and the Peon squad (with the Whelp) at 41%.
       recommended = 24,
       hpMult = 1.05, atkMult = 1.0, rewardMult = 1.5, contractGain = 2, bossDrop = 0.5,
+      -- The Twilight Aquamancer opens with a whirlpool: four cells that spin their orb with every swap.
+      hazards = { twilight_aquamancer = { "whirlpool" } },
       medal = { gold = 850 },
     },
   },
