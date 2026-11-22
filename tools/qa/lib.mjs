@@ -224,7 +224,9 @@ end
 `;
 
 export class QA {
-  constructor(name, { uiScale = 0.64, savedVariables, seed = 4242, anim = null, mutate = [] } = {}) {
+  // Other options (playerName, inGuild, ...) go to createWorld: two QA worlds with different player names can be
+  // linked as guildmates (qa.w.link(other.w)) for the addon-message scenarios.
+  constructor(name, { uiScale = 0.64, savedVariables, seed = 4242, anim = null, mutate = [], ...worldOpts } = {}) {
     this.name = name;
     this.checks = 0;
     this.failed = 0;
@@ -243,7 +245,7 @@ export class QA {
       addon.files[file] = addon.files[file].split(find).join(repl);
     }
     this.store = memoryStore();
-    this.w = createWorld({ addon, store: this.store, uiScale, savedVariables });
+    this.w = createWorld({ addon, store: this.store, uiScale, savedVariables, ...worldOpts });
     this.lua1(`PP_PROBE.seed = ${seed}; return 1`);
     this.anim = anim;
     this.harvest('load');

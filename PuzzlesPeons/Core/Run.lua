@@ -45,9 +45,34 @@ function Run.members(profile, uids, helperUid)
   return out
 end
 
--- The members of a profile team (leader first, helper flagged).
-function Run.teamMembers(profile, teamIdx)
-  return Run.members(profile, ns.Profile.teamUids(profile, teamIdx), ns.Profile.helperUid(profile, teamIdx))
+-- A borrowed helper (#39) as a team member: the record's creature at its level and skill level, every stat
+-- recomputed here from Content. No uid (it is not in the collection, so it earns no XP), flagged as the
+-- helper, and `borrowed = { from = name }` says whose it is. The record must already be Helpers.sanitize'd.
+function Run.borrowedMember(record)
+  local m = Run.member({ key = record.key, level = record.level, skill = record.skill })
+  m.uid = nil
+  m.helper = true
+  m.borrowed = { from = record.from }
+  return m
+end
+
+-- The members of a profile team (leader first, helper flagged). With `borrowed` (a sanitized helper
+-- record), the team's own slot 5 stays home and the borrowed creature is the helper instead; a team with
+-- no member in slots 1 to 4 gets no helper (an empty list, so the run is refused as usual).
+function Run.teamMembers(profile, teamIdx, borrowed)
+  if not borrowed then
+    return Run.members(profile, ns.Profile.teamUids(profile, teamIdx), ns.Profile.helperUid(profile, teamIdx))
+  end
+  local team = profile.teams[teamIdx or profile.activeTeam] or {}
+  local uids = {}
+  for slot = 1, ns.Profile.HELPER_SLOT - 1 do
+    local uid = team[slot]
+    local e = uid and profile.collection[uid]
+    if e and ns.Creatures[e.key] then uids[#uids + 1] = uid end
+  end
+  local out = Run.members(profile, uids, nil)
+  if #out > 0 then out[#out + 1] = Run.borrowedMember(borrowed) end
+  return out
 end
 
 -- Team totals under the leader and helper static multipliers: maxHp, rcv (both integers).
@@ -222,11 +247,12 @@ function Run.calibrateTutorial(run, rngState)
 end
 
 -- A new run (state only; Game.startRun handles ids, the profile and events).
--- opts: { id, tutorial, firstClear, heroic } (heroic: the dungeon's Heroic version, Revision 4).
+-- opts: { id, tutorial, firstClear, heroic, borrowed } (heroic: the dungeon's Heroic version, Revision 4;
+-- borrowed: a sanitized guild helper record that takes slot 5 for this run, #39).
 function Run.new(profile, dungeonKey, seed, opts)
   opts = opts or {}
   local dungeon = ns.Dungeons[dungeonKey]
-  local team = Run.teamMembers(profile)
+  local team = Run.teamMembers(profile, nil, opts.borrowed)
   local maxHp, rcv = Run.teamTotals(team)
   local run = {
     id = opts.id, dungeon = dungeonKey, floor = 1, floors = #dungeon.floors, turn = 0,
@@ -341,6 +367,12 @@ function Run.validate(run)
     m.cd = tonumber(m.cd) or 0
     m.cdMax = tonumber(m.cdMax) or 0
     m.bound = tonumber(m.bound) or 0
+    -- A borrowed helper (#39): the marker is optional; a malformed one is dropped, a kept one means no
+    -- collection entry can be paid for this member (its uid is cleared, so it never earns XP).
+    if m.borrowed ~= nil then
+      if type(m.borrowed) ~= "table" or type(m.borrowed.from) ~= "string" then m.borrowed = nil
+      else m.uid = nil end
+    end
   end
   if type(run.enemies) ~= "table" or #run.enemies == 0 then return false, "enemies" end
   local living = 0

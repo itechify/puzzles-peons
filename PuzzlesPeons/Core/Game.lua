@@ -270,6 +270,7 @@ local function finishRun(db, result, events, opts)
     hp = tonumber(run.hp), maxHp = tonumber(run.maxHp),
     levelUps = {}, recruits = {}, items = {}, unlocked = nil, corrupt = opts.corrupt or nil,
     heroic = heroic and true or nil,
+    helper = Game.borrowedHelper(run),   -- #39: the borrowed guild helper, nil on the player's own team
   }
   -- Recap: why the run ended. mvp = { slot, key, damage }; lastHit = the enemy action that landed last.
   local st = type(run.stats) == "table" and run.stats or {}
@@ -538,6 +539,17 @@ function Game.startRun(db, dungeonKey, seed, opts)
   if not ns.Profile.isUnlocked(p, dungeonKey) then return nil, "locked" end
   if heroic and not Game.heroicUnlocked(db, dungeonKey) then return nil, "heroicLocked" end
   if #ns.Profile.teamUids(p) == 0 then return nil, "noTeam" end
+  local tutorial = (not heroic) and (not p.tutorial.drag) and dungeon.tutorial ~= nil
+  -- A guild helper (#39) borrowed for this run: re-checked here (the record came over the wire), never on
+  -- the tutorial run (its calibration assumes the player's own team), and only with a leader to help.
+  local borrowed = nil
+  if opts.helper ~= nil then
+    if not ns.Helpers then return nil, "badHelper" end
+    borrowed = ns.Helpers.sanitize(opts.helper)
+    if not borrowed then return nil, "badHelper" end
+    if tutorial then return nil, "helperTutorial" end
+    if #ns.Run.teamMembers(p, nil, borrowed) == 0 then return nil, "noTeam" end
+  end
   -- Never reuse a claimed id (a repaired profile may have lost nextRunId).
   local id = "r" .. fmtInt(p.nextRunId)
   while p.claimed[id] do
@@ -546,10 +558,9 @@ function Game.startRun(db, dungeonKey, seed, opts)
   end
   p.nextRunId = p.nextRunId + 1
   seed = seed or ns.RNG.seedFrom(dungeonKey, id, fmtInt(p.nextUid))
-  local tutorial = (not heroic) and (not p.tutorial.drag) and dungeon.tutorial ~= nil
   -- A Heroic run is never a first clear (no 100% boss drop, no first-clear bonus or trophy).
   local run = ns.Run.new(p, dungeonKey, seed, { id = id, tutorial = tutorial, heroic = heroic,
-    firstClear = (not heroic) and isFirstClear(p, dungeonKey) or nil })
+    firstClear = (not heroic) and isFirstClear(p, dungeonKey) or nil, borrowed = borrowed })
   -- Supplies (Revision 3): the loadout, as far as the bag holds it, leaves the bag for the run.
   run.supplies = {}
   if type(p.bag) ~= "table" then p.bag = {} end
@@ -569,8 +580,35 @@ function Game.startRun(db, dungeonKey, seed, opts)
   saveRng(run, rng)
   table.insert(events, 1, { type = "runStart", runId = id, dungeon = dungeonKey,
     board = ns.Board.serialize(run.board), hp = run.hp, maxHp = run.maxHp, tutorial = run.tutorial and true or nil,
-    heroic = run.heroic, modifier = run.modifier and Util.deepCopy(run.modifier) or nil })
+    heroic = run.heroic, modifier = run.modifier and Util.deepCopy(run.modifier) or nil,
+    helper = borrowed and { from = borrowed.from, key = borrowed.key, level = borrowed.level } or nil })
   return run, events
+end
+
+-- The borrowed guild helper of a run (#39): { from, key, level, skill } or nil for a run on the player's own team.
+function Game.borrowedHelper(run)
+  for _, m in ipairs(type(run) == "table" and type(run.team) == "table" and run.team or {}) do
+    if type(m) == "table" and type(m.borrowed) == "table" then
+      return { from = m.borrowed.from, key = m.key, level = m.level, skill = m.skill }
+    end
+  end
+  return nil
+end
+
+-- The creature this player shares with the guild (#39): Helpers.own plus its name.
+-- { uid, key, level, skill, default } or nil with nothing to share.
+function Game.sharedHelper(db)
+  if not ns.Helpers then return nil end
+  return ns.Helpers.own(db.profile)
+end
+
+-- Shares a collection creature with the guild; nil goes back to the default (the active team's leader).
+-- Returns true, or false, "unknown".
+function Game.setSharedHelper(db, uid)
+  local p = db.profile
+  if uid ~= nil and not (p.collection[uid] and ns.Creatures[p.collection[uid].key]) then return false, "unknown" end
+  p.sharedHelper = uid
+  return true
 end
 
 -- Uses the active of team slot `slot`. Costs no turn. Returns true, events  or  false, reason.
@@ -861,11 +899,19 @@ end
 -- Would a saved team (default: the active one) earn this dungeon's Restricted medal if it won now?
 -- { rule, need = the rule's text, met, offenders = { creature names } }, or nil when the dungeon has no
 -- such medal. The same judgement as the commit's (Progression.medalProgress on the team's members).
-function Game.restrictedCheck(db, dungeonKey, teamIdx)
+-- A borrowed helper for a preview (#39): opts.helper sanitized, or nil. Judged and shown exactly as the run
+-- would be built with it (the team's own slot 5 stays home).
+local function previewBorrowed(opts)
+  if type(opts) ~= "table" or opts.helper == nil or not ns.Helpers then return nil end
+  return ns.Helpers.sanitize(opts.helper)
+end
+
+-- opts (optional): { helper = record } judges the team with that guild helper in slot 5 (#39).
+function Game.restrictedCheck(db, dungeonKey, teamIdx, opts)
   local d = ns.Dungeons[dungeonKey]
   local m = d and d.medals and d.medals.restricted
   if not m then return nil end
-  local members = ns.Run.teamMembers(db.profile, teamIdx)
+  local members = ns.Run.teamMembers(db.profile, teamIdx, previewBorrowed(opts))
   for _, rec in ipairs(ns.Progression.medalProgress(dungeonKey, { team = members, turn = 0 })) do
     if rec.id == "restricted" then
       return { rule = m.rule, need = rec.need, met = rec.met, offenders = rec.got }
@@ -877,10 +923,13 @@ end
 -- Team preview for the team screen: { hp, rcv, moveTime, members = {...}, leader, leaderName,
 -- leaderText, helper, helperName, helperText, helperSlot, helperUid }. The helper is the slot-5
 -- creature (members[i].helper == true); its leader skill applies alongside the leader's.
-function Game.teamPreview(db, teamIdx)
+-- opts (optional): { helper = record } previews the team with that guild helper in slot 5 (#39); the preview's
+-- `borrowed` is then { from, key, level } and the helper fields describe the borrowed creature.
+function Game.teamPreview(db, teamIdx, opts)
   local p = db.profile
   teamIdx = teamIdx or p.activeTeam
-  local members = ns.Run.teamMembers(p, teamIdx)
+  local borrowed = previewBorrowed(opts)
+  local members = ns.Run.teamMembers(p, teamIdx, borrowed)
   local hp, rcv = ns.Run.teamTotals(members)
   local leaderKey = members[1] and members[1].leader
   local helper = ns.Skills.helperOf(members)
@@ -894,6 +943,7 @@ function Game.teamPreview(db, teamIdx)
     leader = leaderKey, leaderName = name(leaderKey), leaderText = text(leaderKey),
     helper = helperKey, helperName = name(helperKey), helperText = text(helperKey),
     helperSlot = helper and ns.Profile.HELPER_SLOT or nil, helperUid = helper and helper.uid or nil,
+    borrowed = (borrowed and helper) and { from = borrowed.from, key = borrowed.key, level = borrowed.level } or nil,
   }
 end
 

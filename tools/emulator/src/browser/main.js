@@ -75,6 +75,7 @@ document.body.innerHTML = `
     <div class="group"><button id="combat" class="danger" title="Fires PLAYER_REGEN_DISABLED / ENABLED">Enter combat</button></div>
     <div class="group"><label>UI scale</label><select id="scale"></select><label>Screen</label><select id="res"></select></div>
     <div class="group"><input id="slash" placeholder="/slash command  (Enter)" spellcheck="false"></div>
+    <div class="group"><input id="addonmsg" placeholder="guild addon message from Guildmate  (Enter)" spellcheck="false" title="Injects CHAT_MSG_ADDON on the first registered prefix, channel GUILD, sender Guildmate (prefix|text to name another prefix)"></div>
     <div class="group">
       <button id="compartment" title="AddonCompartmentFunc from the TOC">Compartment</button>
       <button id="inspect" title="Outline frames, inspect on hover">Inspector</button>
@@ -209,6 +210,21 @@ $('slash').addEventListener('keydown', (ev) => {
     if (v) { world.addChat(`> ${v}`, [0.6, 0.6, 0.6]); world.runSlash(v.startsWith('/') ? v : `/${v}`); }
     $('slash').value = ''; $('slash').blur();
   } else if (ev.key === 'Escape') $('slash').blur();
+  ev.stopPropagation();
+});
+// A guild addon message from another player: "text" uses the first prefix the addon registered, "prefix|text" names one.
+$('addonmsg').addEventListener('keydown', (ev) => {
+  if (ev.key === 'Enter') {
+    const v = $('addonmsg').value;
+    if (v) {
+      const bar = v.indexOf('|');
+      const prefix = bar > 0 ? v.slice(0, bar) : ([...world.addonPrefixes][0] || 'PzlPeons');
+      const text = bar > 0 ? v.slice(bar + 1) : v;
+      world.receiveAddonMessage(prefix, text, 'GUILD', 'Guildmate');
+      world.addChat(`> CHAT_MSG_ADDON ${prefix} from Guildmate: ${text}`, [0.6, 0.6, 0.6]);
+    }
+    $('addonmsg').value = ''; $('addonmsg').blur();
+  } else if (ev.key === 'Escape') $('addonmsg').blur();
   ev.stopPropagation();
 });
 const compFn = addon.compartment && addon.compartment.click;

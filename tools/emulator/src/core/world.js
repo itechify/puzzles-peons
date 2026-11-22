@@ -31,6 +31,19 @@ const ALL_CLASSES = [
 
 const SCREEN_UNITS_H = 768;
 
+// Addon messages: the client's limits as documented (255 bytes of text, prefixes of up to 16 characters) and
+// a throttle modelled as a token bucket (a burst of ADDON_BURST sends, refilled ADDON_REFILL per second;
+// the real client's numbers are unverified, see docs/CLIENT_CHECKS.md). Enum.SendAddonMessageResult values.
+export const ADDON_MESSAGE_MAX = 255;
+export const ADDON_PREFIX_MAX = 16;
+export const ADDON_BURST = 10;
+export const ADDON_REFILL = 1;
+export const SEND_RESULT = { Success: 0, InvalidPrefix: 1, InvalidMessage: 2, AddonMessageThrottle: 3, InvalidChatType: 4,
+  NotInGroup: 5, TargetRequired: 6, InvalidChannel: 7, ChannelThrottle: 8, GeneralError: 9, NotInGuild: 10,
+  AddOnMessageLockdown: 11, TargetOffline: 12 };
+export const REGISTER_RESULT = { Success: 0, DuplicatePrefix: 1, InvalidPrefix: 2, MaxPrefixes: 3 };
+const ADDON_CHAT_TYPES = new Set(['PARTY', 'RAID', 'INSTANCE_CHAT', 'GUILD', 'OFFICER', 'WHISPER', 'CHANNEL', 'SAY', 'YELL']);
+
 export class World {
   /**
    * @param {object} opts
@@ -68,6 +81,16 @@ export class World {
     this.cursor = { x: 0, y: 0 };
     this.modifiers = { shift: false, ctrl: false, alt: false, meta: false };
     this.loadCount = 0;
+    // Addon messages (C_ChatInfo): this player's name, whether GUILD sends are accepted, the peers (other
+    // worlds in the same guild) and the inbox of messages waiting for the next frame. These outlive a /reload,
+    // like the player and the guild do; the registered prefixes and the throttle bucket do not (resetState).
+    this.playerName = opts.playerName || 'Peon';
+    this.realmName = opts.realmName || 'Emulator';
+    this.inGuild = opts.inGuild !== false;
+    this.chatLockdown = false;
+    this.peers = new Set();
+    this.addonInbox = [];
+    this.addonLog = [];
     this.boot(false);
   }
 
@@ -103,6 +126,8 @@ export class World {
     this.loggedIn = false;
     this.pendingReload = false;
     this.cooldownsDone = new WeakSet();
+    this.addonPrefixes = new Set();
+    this.addonTokens = ADDON_BURST;
   }
 
   boot(reloading) {
@@ -379,6 +404,8 @@ export class World {
 
   step(dt) {
     this.time += dt;
+    this.addonTokens = Math.min(ADDON_BURST, this.addonTokens + ADDON_REFILL * dt);
+    this.deliverAddonMessages();
     this.runTimers();
     if (this.pendingModelLoaded.size) {
       const list = [...this.pendingModelLoaded]; this.pendingModelLoaded.clear();
@@ -719,6 +746,67 @@ export class World {
     this.screen = { width, height };
     this.geomGen++;
     this.fireEvent('DISPLAY_SIZE_CHANGED');
+  }
+
+  // ---------------------------------------------------------------- addon messages (C_ChatInfo)
+  // Two worlds linked with link() are guildmates: a GUILD send reaches every peer and comes back to the sender
+  // (the client echoes a player's own guild addon messages), a WHISPER reaches the peer whose player name
+  // matches `target` and is not echoed. Delivery happens on the receiver's next frame, never inside the
+  // sender's Lua call. receiveAddonMessage() injects a raw message (any size, any prefix) for QA.
+  link(other) {
+    if (!other || other === this) return;
+    this.peers.add(other);
+    other.peers.add(this);
+  }
+  unlink(other) {
+    this.peers.delete(other);
+    if (other) other.peers.delete(this);
+  }
+  registerAddonPrefix(prefix) {
+    if (typeof prefix !== 'string' || !prefix || prefix.length > ADDON_PREFIX_MAX) return REGISTER_RESULT.InvalidPrefix;
+    if (this.addonPrefixes.has(prefix)) return REGISTER_RESULT.DuplicatePrefix;
+    this.addonPrefixes.add(prefix);
+    return REGISTER_RESULT.Success;
+  }
+  sendAddonMessage(prefix, text, chatType, target) {
+    const log = (result) => { this.addonLog.push({ prefix, text, chatType, target, result, time: this.time }); if (this.addonLog.length > 200) this.addonLog.shift(); return result; };
+    if (typeof prefix !== 'string' || !this.addonPrefixes.has(prefix)) return log(SEND_RESULT.InvalidPrefix);
+    if (typeof text !== 'string' || text.length === 0 || text.length > ADDON_MESSAGE_MAX) return log(SEND_RESULT.InvalidMessage);
+    const type = chatType === undefined || chatType === null ? 'PARTY' : String(chatType).toUpperCase();
+    if (!ADDON_CHAT_TYPES.has(type)) return log(SEND_RESULT.InvalidChatType);
+    if (this.chatLockdown) return log(SEND_RESULT.AddOnMessageLockdown);
+    if (type === 'WHISPER' && (typeof target !== 'string' || !target)) return log(SEND_RESULT.TargetRequired);
+    if (type === 'GUILD' && !this.inGuild) return log(SEND_RESULT.NotInGuild);
+    if (type === 'PARTY' || type === 'RAID' || type === 'INSTANCE_CHAT') return log(SEND_RESULT.NotInGroup);
+    if (this.addonTokens < 1) return log(SEND_RESULT.AddonMessageThrottle);
+    this.addonTokens -= 1;
+    const sender = this.playerName;
+    if (type === 'GUILD' || type === 'OFFICER') {
+      this.addonInbox.push({ prefix, text, channel: type, sender, target: '' });
+      for (const p of this.peers) if (p.inGuild) p.addonInbox.push({ prefix, text, channel: type, sender, target: '' });
+    } else if (type === 'WHISPER') {
+      const norm = (s) => String(s).toLowerCase().replace(/\s+/g, '-').split('-')[0];
+      const peer = [...this.peers].find((p) => norm(p.playerName) === norm(target));
+      if (!peer) return log(SEND_RESULT.TargetOffline);
+      peer.addonInbox.push({ prefix, text, channel: 'WHISPER', sender, target: peer.playerName });
+    } else {
+      for (const p of this.peers) p.addonInbox.push({ prefix, text, channel: type, sender, target: '' });
+    }
+    this.emit('addonMessage', { prefix, text, chatType: type, target, sender });
+    return log(SEND_RESULT.Success);
+  }
+  /** Queues an incoming CHAT_MSG_ADDON for the next frame, as if another client had sent it (no size or prefix checks). */
+  receiveAddonMessage(prefix, text, channel = 'GUILD', sender = 'Guildmate') {
+    this.addonInbox.push({ prefix, text, channel, sender, target: channel === 'WHISPER' ? this.playerName : '' });
+  }
+  deliverAddonMessages() {
+    if (!this.addonInbox.length || !this.loggedIn) return;
+    const list = this.addonInbox.splice(0, this.addonInbox.length);
+    for (const m of list) {
+      // The client only fires the event for prefixes this session registered.
+      if (!this.addonPrefixes.has(m.prefix)) continue;
+      this.fireEvent('CHAT_MSG_ADDON', m.prefix, m.text, m.channel, m.sender, m.target, 0, 0, '', 0);
+    }
   }
 
   // ---------------------------------------------------------------- combat

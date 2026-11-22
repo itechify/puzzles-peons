@@ -143,7 +143,10 @@ function steps.api(done)
     "UIParent", "GameTooltip", "SlashCmdList" }
   -- Optional: the addon works without them (it checks first), but the report says which exist.
   local OPTIONAL = { "PlaySoundFile", "C_Sound.PlaySound", "C_AddOns.GetAddOnMetadata", "GetPhysicalScreenSize",
-    "UpdateAddOnMemoryUsage", "GetAddOnMemoryUsage", "C_AddOnProfiler", "Settings.OpenToCategory" }
+    "UpdateAddOnMemoryUsage", "GetAddOnMemoryUsage", "C_AddOnProfiler", "Settings.OpenToCategory",
+    -- Guild helpers (#39): without these the helper panel stays hidden and nothing is sent.
+    "C_ChatInfo.RegisterAddonMessagePrefix", "C_ChatInfo.SendAddonMessage", "C_ChatInfo.IsAddonMessagePrefixRegistered",
+    "C_ChatInfo.InChatMessagingLockdown", "UnitFullName", "UnitName", "issecretvalue" }
   for _, path in ipairs(REQUIRED) do
     local ok, kind = has(path)
     record("api", ok, { what = path, type = kind, required = true })
@@ -158,12 +161,29 @@ function steps.api(done)
   end
   record("api", listed, { what = "PuzzlesPeonsFrame in UISpecialFrames (Esc closes it)" })
   if C_EventUtils and C_EventUtils.IsEventValid then
-    for _, ev in ipairs({ "ADDON_LOADED", "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED" }) do
+    for _, ev in ipairs({ "ADDON_LOADED", "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED", "PLAYER_LOGIN", "CHAT_MSG_ADDON" }) do
       local ok, valid = try(C_EventUtils.IsEventValid, ev)
       local item = { what = "event " .. ev }
       if ok then item.valid = valid else item.error = tostring(valid) end
       record("api", ok and valid == true, item)
     end
+  end
+  -- Guild helpers (#39): is our prefix registered (HelperNet does it at PLAYER_LOGIN), and what did the client
+  -- answer to our sends so far? Nothing is sent by the check itself.
+  local Net = ns.HelperNet
+  if Net and ns.Helpers then
+    local item = { what = "addon message prefix registered", prefix = ns.Helpers.PREFIX }
+    local c = C_ChatInfo
+    local okReg, reg = try(c and c.IsAddonMessagePrefixRegistered, ns.Helpers.PREFIX)
+    item.isRegistered = okReg and reg or nil
+    local st = Net.Status()
+    item.registerResult = Net._state().registerResult
+    item.lastSendResult, item.lastSendResultName = st.lastResult, st.resultName
+    item.sent, item.received, item.me = st.sent, st.received, st.me
+    item.dropped = st.dropped
+    item.lastError = st.lastError
+    if not st.available then record("api", nil, item)
+    else record("api", okReg and reg == true, item) end
   end
   done()
 end

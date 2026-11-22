@@ -1,0 +1,218 @@
+local ADDON, ns = ...
+-- Guild helpers (#39): the wire format of a shared helper, the roster of helpers received from other
+-- players, and the player's own shared helper. Pure: the transport (UI/HelperNet.lua) hands every received
+-- message to Helpers.receive and reads the roster back; it never builds game state itself.
+--
+-- Trust: every field of a received message is untrusted. A record is accepted only when its version matches,
+-- its creature key is one this build knows, and its numbers parse within short digit bounds; level and skill
+-- level are clamped to that creature's caps and every stat is recomputed locally from Content (Run.member).
+-- The sender's name is kept only as display text (colour codes stripped, length capped). Oversized,
+-- malformed, own and too-frequent messages are dropped with a reason.
+
+local Helpers = {}
+ns.Helpers = Helpers
+
+local floor = math.floor
+
+Helpers.PREFIX = "PzlPeons"      -- addon message prefix (at most 16 characters)
+Helpers.VERSION = 1              -- wire version; a different one is dropped
+Helpers.MAX_LEN = 240            -- longest message accepted or sent (the client cap is 255)
+Helpers.RATE = 1                 -- seconds between messages read from one sender
+Helpers.EXPIRY = 30 * 60         -- seconds a helper stays listed without a fresh record
+Helpers.MAX = 40                 -- helpers kept; the oldest goes when a new sender arrives past this
+Helpers.NAME_MAX = 28            -- display name length cap
+Helpers.EXTRA_MAX = 40           -- the trailing field reserved for awakenings
+
+local function creature(key) return ns.Creatures and ns.Creatures[key] end
+
+-- Level and skill level clamped to a creature's caps. nil for an unknown creature.
+local function clampRecord(key, level, skill)
+  local c = creature(key)
+  if not c then return nil end
+  local P = ns.Progression
+  local maxLevel = P and P.maxLevel(key) or (c.maxLevel or 1)
+  local skillCap = P and P.skillCap and P.skillCap(key) or 0
+  level = tonumber(level) or 1
+  skill = tonumber(skill) or 0
+  if level ~= level or level < 1 then level = 1 end
+  if level > maxLevel then level = maxLevel end
+  if skill ~= skill or skill < 0 then skill = 0 end
+  if skill > skillCap then skill = skillCap end
+  return { key = key, level = floor(level), skill = floor(skill) }
+end
+Helpers.clamp = clampRecord
+
+------------------------------------------------------------------------ names
+
+-- Strips colour and texture codes and every "|" from a name, trims it, and caps its length. nil when
+-- nothing is left.
+local function cleanName(name)
+  if type(name) ~= "string" then return nil end
+  name = name:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):gsub("|T.-|t", ""):gsub("|", "")
+  name = name:gsub("^%s+", ""):gsub("%s+$", ""):gsub("%s+", " ")
+  if name == "" then return nil end
+  if #name > Helpers.NAME_MAX then name = name:sub(1, Helpers.NAME_MAX) end
+  return name
+end
+
+-- The key a sender is filed under: lower case, spaces as "-" (WoW Forever writes "First Surname" in the
+-- game and "First-Surname" in addon messages). nil for an unusable name.
+function Helpers.normName(name)
+  local n = cleanName(name)
+  if not n then return nil end
+  return (n:gsub(" ", "-"):lower())
+end
+
+-- What the player sees: the cleaned name with "-" shown as a space.
+function Helpers.displayName(name)
+  local n = cleanName(name)
+  if not n then return nil end
+  return (n:gsub("%-", " "))
+end
+
+------------------------------------------------------------------------ wire format
+
+-- "H:<version>:<creatureKey>:<level>:<skill>:<extra>" (extra is reserved for awakenings; empty for now).
+function Helpers.encode(record)
+  if type(record) ~= "table" or not creature(record.key) then return nil end
+  local r = clampRecord(record.key, record.level, record.skill)
+  return string.format("H:%d:%s:%d:%d:", Helpers.VERSION, r.key, r.level, r.skill)
+end
+
+-- "R:<version>": please send your helper.
+function Helpers.encodeRequest()
+  return string.format("R:%d", Helpers.VERSION)
+end
+
+-- Reads one message. Returns "record", { key, level, skill }  |  "request"  |  nil, reason.
+-- Reasons: notString, tooLong, malformed, version, unknownCreature.
+function Helpers.decode(text)
+  if type(text) ~= "string" then return nil, "notString" end
+  if #text > Helpers.MAX_LEN then return nil, "tooLong" end
+  local kind, ver, rest = text:match("^([HR]):(%d%d?%d?)(.*)$")
+  if not kind then return nil, "malformed" end
+  if tonumber(ver) ~= Helpers.VERSION then return nil, "version" end
+  if kind == "R" then
+    if rest ~= "" then return nil, "malformed" end
+    return "request"
+  end
+  local key, level, skill, extra = rest:match("^:([%l%d_]+):(%d%d?%d?):(%d%d?):?([%w_,%.%-]*)$")
+  if not key or #key > 40 or #extra > Helpers.EXTRA_MAX then return nil, "malformed" end
+  local r = clampRecord(key, level, skill)
+  if not r then return nil, "unknownCreature" end
+  return "record", r
+end
+
+-- A record from any source (the roster, a saved pick) made safe for Game.startRun: a fresh table with a
+-- known creature, clamped numbers and a clean display name. nil when it cannot be used.
+function Helpers.sanitize(record)
+  if type(record) ~= "table" then return nil end
+  local r = clampRecord(record.key, record.level, record.skill)
+  if not r then return nil end
+  r.from = Helpers.displayName(record.from) or "a guildmate"
+  return r
+end
+
+------------------------------------------------------------------------ the roster
+
+-- { byName = { [norm] = { norm, name, key, level, skill, at } }, seen = { [norm] = time } }
+function Helpers.newRoster()
+  return { byName = {}, seen = {} }
+end
+
+local function count(roster)
+  local n = 0
+  for _ in pairs(roster.byName) do n = n + 1 end
+  return n
+end
+
+local function evictOldest(roster)
+  local oldest, when = nil, math.huge
+  for norm, rec in pairs(roster.byName) do
+    if rec.at < when then oldest, when = norm, rec.at end
+  end
+  if oldest then roster.byName[oldest] = nil end
+end
+
+-- Files one received message. `now` is the receiver's clock (seconds), `me` the receiving player's name.
+-- Returns "record", rec  |  "request", norm  |  nil, reason.
+-- Reasons: badSender, self, rateLimited, plus Helpers.decode's.
+function Helpers.receive(roster, sender, text, now, me)
+  local norm = Helpers.normName(sender)
+  if not norm then return nil, "badSender" end
+  if me ~= nil and norm == Helpers.normName(me) then return nil, "self" end
+  now = tonumber(now) or 0
+  local last = roster.seen[norm]
+  if last and now - last < Helpers.RATE then return nil, "rateLimited" end
+  roster.seen[norm] = now
+  local kind, r = Helpers.decode(text)
+  if not kind then return nil, r end
+  if kind == "request" then return "request", norm end
+  local rec = roster.byName[norm]
+  if not rec then
+    if count(roster) >= Helpers.MAX then evictOldest(roster) end
+    rec = { norm = norm }
+    roster.byName[norm] = rec
+  end
+  rec.name = Helpers.displayName(sender) or norm
+  rec.key, rec.level, rec.skill, rec.at = r.key, r.level, r.skill, now
+  return "record", rec
+end
+
+-- Drops helpers whose record is older than EXPIRY (and forgets their rate-limit stamps).
+function Helpers.prune(roster, now)
+  now = tonumber(now) or 0
+  for norm, rec in pairs(roster.byName) do
+    if now - (rec.at or 0) > Helpers.EXPIRY then roster.byName[norm] = nil end
+  end
+  for norm, t in pairs(roster.seen) do
+    if now - t > Helpers.EXPIRY then roster.seen[norm] = nil end
+  end
+end
+
+-- One helper by its sender key, after pruning. nil when gone.
+function Helpers.get(roster, norm, now)
+  Helpers.prune(roster, now)
+  return norm and roster.byName[norm] or nil
+end
+
+-- Every current helper in name order (a stable list for the picker).
+function Helpers.list(roster, now)
+  Helpers.prune(roster, now)
+  local out = {}
+  for _, rec in pairs(roster.byName) do out[#out + 1] = rec end
+  table.sort(out, function(a, b)
+    if a.name ~= b.name then return a.name < b.name end
+    return a.norm < b.norm
+  end)
+  return out
+end
+
+------------------------------------------------------------------------ the player's own helper
+
+-- The creature this player shares: profile.sharedHelper when it is still owned, else the active team's
+-- leader. { uid, key, level, skill, default = true|nil } or nil (nothing to share yet).
+function Helpers.own(profile)
+  if type(profile) ~= "table" or type(profile.collection) ~= "table" then return nil end
+  local function entry(uid)
+    local e = uid and profile.collection[uid]
+    return (e and creature(e.key)) and e or nil
+  end
+  local e = entry(profile.sharedHelper)
+  local default = nil
+  if not e then
+    local team = type(profile.teams) == "table" and profile.teams[profile.activeTeam or 1] or nil
+    e = type(team) == "table" and entry(team[1]) or nil
+    default = true
+  end
+  if not e then return nil end
+  local r = clampRecord(e.key, e.level, e.skill)
+  r.uid, r.default = e.uid, default
+  return r
+end
+
+-- The message this player broadcasts, or nil with nothing to share.
+function Helpers.encodeOwn(profile)
+  local own = Helpers.own(profile)
+  return own and Helpers.encode(own) or nil
+end

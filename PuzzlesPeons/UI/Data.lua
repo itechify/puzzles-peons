@@ -86,6 +86,8 @@ local REASONS = {
   leaderRequired = "A team needs a leader. Put another creature in the leader slot first.",
   inRun = "You can't change the team during a run.",
   noTarget = "No enemy can be hit right now.",
+  badHelper = "That helper can't be used. Pick another one.",
+  helperTutorial = "Finish your first run in Elwynn Forest before borrowing a helper.",
 }
 
 function D.reason(code)
@@ -388,7 +390,9 @@ end
 function D.teamPreview()
   local Game, db = ns.Game, ns.db
   if not (Game and Game.teamPreview and db and db.profile) then return nil end
-  local ok, preview = pcall(Game.teamPreview, db)
+  -- A guild helper picked for the next run (#39) previews in slot 5; nil keeps the call as before.
+  local helper = D.pickedHelperRecord and D.pickedHelperRecord() or nil
+  local ok, preview = pcall(Game.teamPreview, db, nil, helper and { helper = helper } or nil)
   if ok and type(preview) == "table" then return preview end
   return nil
 end

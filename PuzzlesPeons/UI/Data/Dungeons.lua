@@ -424,7 +424,15 @@ end
 -- returns: run, events or nil, reason.
 function D.startRun(key, heroic)
   local seed = time and time() or nil
-  if heroic and D.heroic(key) then return D.game("startRun", key, seed, { heroic = true }) end
+  -- A guild helper picked for this run (#39) rides in opts; without one the call is exactly as before.
+  local helper = D.pickedHelperRecord and D.pickedHelperRecord() or nil
+  local opts = nil
+  if heroic and D.heroic(key) then opts = { heroic = true } end
+  if helper then
+    opts = opts or {}
+    opts.helper = helper
+  end
+  if opts then return D.game("startRun", key, seed, opts) end
   return D.game("startRun", key, seed)
 end
 

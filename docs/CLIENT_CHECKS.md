@@ -137,3 +137,25 @@ animations exist), sounds (only with `sound`), font metrics, and memory. Items b
 - The rubble on the top row and left column reuses the water overlay and its turn count. Check that the ten buried cells read as covered over the real orb art, and that the count (2, then 1) is legible on each of them.
 - The intent line "Cave-in: buries the top row and left column, 2 turns" (long) and "Cave-in: top and left, 2 turns" (short) fit the enemy column at minimum scale, next to a Rising Tide and a Flash Flood line.
 - Emulator evidence: the `cavein` scenario in `scenarios.mjs` and `shots_cavein.mjs` (forced intent, real drags, buried row with no match, dry line, recede). No new API is used, so no audit entry.
+
+## Guild helpers (#39): needs two characters in one guild, both with the addon
+
+New API class: `C_ChatInfo.RegisterAddonMessagePrefix`, `C_ChatInfo.SendAddonMessage`, `C_ChatInfo.IsAddonMessagePrefixRegistered`,
+`C_ChatInfo.InChatMessagingLockdown`, `UnitFullName`, `issecretvalue` and the `CHAT_MSG_ADDON` event (all in the Forever API docs;
+`python -I tools/qa/api_audit/audit.py` lists them as "generated docs"; the installed Curator addon uses the same calls on GUILD).
+`/pp check` reports whether the prefix `PzlPeons` is registered after login, the last `SendAddonMessage` result and its name,
+how many messages went out and came in, and the drop reasons. It sends nothing itself.
+
+- [ ] `/pp check` on both characters: the prefix is registered (`isRegistered = true`); `registerResult` is 0 on a fresh login. After a `/reload`, note whether it is 0 or 1 (DuplicatePrefix); the addon treats both as fine.
+- [ ] About 6 seconds after login, with the other character online in the guild, open Home: the slot-5 card reads "Guild (1)" and the Guild helpers panel lists the other character's shared creature (their team leader by default) with their name as the game writes it. Note how the name arrives ("First Surname", "First-Surname" or with a realm): the panel should show "First Surname" either way.
+- [ ] `/pp check` afterwards: `lastSendResult` is 0 and `received` >= 1 on both sides. A character not in a guild should see `lastSendResult = 10` and the panel's foot say so.
+- [ ] Our own guild message echoes back: the drop reasons in `/pp check` show `self` >= 1 on each character, and nobody is listed under their own name.
+- [ ] Borrow the other character's helper, start a run: slot 5 shows it with "Help", its tooltip ends with "Borrowed from <name>", the run plays, `/reload` keeps it, and the results title reads "helper from <name>". The owner's creature gained no XP on either client; your own slot-5 creature shows under Camp.
+- [ ] "Share next" on one character: within about 10 seconds the other character's list shows the new creature.
+- [ ] Enter combat (a training dummy) and click "Share next": nothing is sent until combat ends, then it goes out (`sent` in `/pp check` grows by one after the fight).
+- [ ] The throttle: "Ask again" right after login, then watch `/pp check`'s `lastSendResult` over a minute. Results 3 or 8 mean the client throttled us; the addon retries once a second up to five times. Record the real rate if you can provoke it (the emulator assumes a burst of 10, then one per second).
+- [ ] An instance that locks chat messaging (`InChatMessagingLockdown`): the panel's foot says chat is locked down and nothing errors.
+- [ ] Oversized or garbage messages from another addon on our prefix cannot be produced in the client without a second test addon; the emulator (`tools/qa/scenarios.mjs helpers`) covers them. If BugSack shows anything from `HelperNet.lua` or `Helpers.lua`, send the trace.
+- [ ] Text fit with the real font: the panel's "from <name>" line with a 28-character name, "You share: <creature> Lv N, your leader", the status line "Sharing with the guild as <First Surname>." and the results title "Your team, helper from <name>".
+
+Emulator assumptions to confirm (added to the list above): the client echoes a player's own GUILD addon message back to them; `CHAT_MSG_ADDON` delivers the sender as a plain string that `issecretvalue` reports as not secret; the throttle numbers.

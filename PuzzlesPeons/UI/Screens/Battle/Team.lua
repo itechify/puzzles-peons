@@ -335,6 +335,10 @@ function Battle._cardTooltip(owner, slotIdx)
     if slotIdx == 1 and m.leader then lines[#lines + 1] = { "Leader · " .. D.leader(m.leader), "good" } end
     if m.helper and m.leader then lines[#lines + 1] = { "Helper · " .. D.leader(m.leader), "good" } end
   end
+  -- A guild helper borrowed for this run (#39).
+  local UD = ns.UI and ns.UI.Data
+  local borrowedLine = UD and UD.borrowedLine and UD.borrowedLine(m) or nil
+  if borrowedLine then lines[#lines + 1] = borrowedLine end
   if (m.bound or 0) > 0 then
     lines[#lines + 1] = { "Bound for " .. fmtInt(m.bound) .. " more turn(s): no attacks, no skill.", "bad" }
   elseif m.active and (m.cd or 0) > 0 then

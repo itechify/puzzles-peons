@@ -4588,6 +4588,231 @@ scenario('book', 'the Creature Book (#36) through the real UI: a fresh save (fou
   }
 });
 
+// Guild helpers (#39): two emulated clients in one guild (world.link), the real addon on both sides. Lua is used only
+// to read state, to set up profiles and to inject raw addon messages (world.receiveAddonMessage); every pick, borrow
+// and run is a real click or drag.
+const NET = 'PP_NS.HelperNet';
+const helpersPanel = `${HOME}.helpers`;
+const helperCaption = (qa) => plain(qa.lua1(`return ${HOME}.team.cards[5].caption:GetText()`));
+const rosterKeys = (qa) => qa.lua1(`local o = {} for _, r in ipairs(${NET}.List()) do o[#o + 1] = r.name .. "=" .. r.key .. ":" .. r.level .. ":" .. r.skill end return table.concat(o, ";")`) || '';
+const dropped = (qa, reason) => qa.lua1(`return ${NET}._state().dropped["${reason}"] or 0`);
+const panelShown = (qa) => qa.lua1(`local h = ${helpersPanel}; return h ~= nil and h:IsShown()`) === true;
+const sends = (qa) => qa.w.addonLog.filter((e) => e.result === 0).length;
+// Advances two linked worlds together (messages travel on the receiver's next frame).
+function tickBoth(a, b, ms) {
+  for (let t = 0; t < ms; t += 100) { a.w.advance(100); b.w.advance(100); }
+}
+
+scenario('helpers', 'GUILD HELPERS (#39): two linked clients exchange helpers at login (own echo ignored), garbage, oversized, unknown, wrong-version and flooding messages are dropped without errors, Home\'s slot-5 card offers the helpers, the panel borrows one (the Restricted medal and the preview follow), a run plays with the borrowed helper (no uid, tooltip, /reload, no XP, results title), combat defers a send, Use mine and Ask again work', (ctx) => {
+  // The guildmate: a kobold player who shares a Black Whelp.
+  const peer = new QA('helpers-peer', { seed: 910, playerName: 'Gromm Stonebreaker' });
+  peer.chooseStarter('kobold');
+  peer.lua1(`local p = PuzzlesPeonsDB.profile; p.tutorial.drag = true
+    local uid = PP_PROBE.give("black_whelp", 9, 1)
+    assert(PP_NS.Game.setSharedHelper(PuzzlesPeonsDB, uid))
+    return 1`);
+  peer.esc();
+
+  const qa = ctx.make({ seed: 909, playerName: 'Alice Peon' });
+  qa.chooseStarter('murloc');
+  if (!qa.check(qa.lua1('return PP_NS.Helpers ~= nil and PP_NS.HelperNet ~= nil and PP_NS.Game.setSharedHelper ~= nil') === true, 'the core and the transport have guild helpers')) return;
+  qa.check(qa.lua1('return PP_NS.HelperNet.Available()') === true, 'the emulated client has C_ChatInfo');
+  qa.check(qa.lua1('return PP_NS.UI.Data.helpersOn()') === false, 'before the first Elwynn run helpers are off (the tutorial run cannot borrow)');
+  qa.lua1('PuzzlesPeonsDB.profile.tutorial.drag = true; return 1');
+  qa.check(qa.lua1('return PP_NS.UI.Data.helpersOn()') === true, 'after it they are on');
+  qa.check(qa.lua1(`return ${NET}._state().registered`) === true && qa.lua1('return C_ChatInfo.IsAddonMessagePrefixRegistered(PP_NS.Helpers.PREFIX)') === true, 'the prefix is registered at login');
+
+  // --- Join the guild: both sides broadcast, each files the other and drops its own echo.
+  qa.w.link(peer.w);
+  qa.lua1(`${NET}.Sync(true); return 1`);
+  peer.lua1(`${NET}.Sync(true); return 1`);
+  tickBoth(qa, peer, 14000);
+  qa.check(rosterKeys(qa) === 'Gromm Stonebreaker=black_whelp:9:1', `Alice has Gromm's helper (${rosterKeys(qa)})`);
+  qa.check(rosterKeys(peer) === 'Alice Peon=murloc_tidehunter:1:0', `Gromm has Alice's leader, the default share (${rosterKeys(peer)})`);
+  qa.check(dropped(qa, 'self') >= 1, `Alice's own echo was dropped as self (${dropped(qa, 'self')})`);
+  qa.check(sends(qa) >= 1 && sends(peer) >= 1, `both sides sent (${sends(qa)} / ${sends(peer)})`);
+  const gaps = qa.w.addonLog.filter((e) => e.result === 0).map((e) => e.time);
+  qa.check(gaps.every((t, i) => i === 0 || t - gaps[i - 1] >= 4.9), `Alice's sends are at least SEND_GAP apart (${gaps.map((t) => t.toFixed(1)).join(', ')})`);
+  qa.harvest('exchange at login');
+
+  // --- Untrusted input: nothing of this reaches the roster, nothing errors.
+  const P = 'PP_NS.Helpers.PREFIX';
+  // Each injection a second apart, so the per-sender rate limit does not hide the real reason.
+  const raw = (text, sender = 'Troll Face', channel = 'GUILD') => { qa.w.receiveAddonMessage(qa.lua1(`return ${P}`), text, channel, sender); qa.w.advance(1100); };
+  const before = rosterKeys(qa);
+  raw('garbage');
+  raw('H:1:black_whelp:1:0:' + 'x'.repeat(300));
+  raw('H:1:dragon_of_doom:1:0:');
+  raw('H:7:black_whelp:1:0:');
+  raw('H:1:black_whelp:999999:0:');
+  raw('H:1:black_whelp:5:0:', 'Alice-Peon');                       // our own name, another spelling
+  raw('H:1:hogger:5:0:', 'Whisperer', 'WHISPER');                  // not the guild channel
+  raw('H:1:hogger:5:0:', '');                                       // no sender
+  qa.w.receiveAddonMessage('OtherAddon', 'H:1:hogger:5:0:', 'GUILD', 'Troll Face'); qa.w.advance(1100);   // another prefix
+  qa.check(rosterKeys(qa) === before, `none of it changed the roster (${rosterKeys(qa)})`);
+  // A good record from a coloured name is filed under the plain name, once.
+  raw('H:1:black_whelp:5:0:', '|cffff0000Troll Face|r');
+  raw('H:1:black_whelp:5:0:', 'Troll-Face');
+  qa.check(rosterKeys(qa) === before + ';Troll Face=black_whelp:5:0', `a coloured and a hyphenated name are one sender (${rosterKeys(qa)})`);
+  qa.check(dropped(qa, 'malformed') >= 1 && dropped(qa, 'tooLong') >= 1 && dropped(qa, 'unknownCreature') >= 1 && dropped(qa, 'version') >= 1 && dropped(qa, 'badSender') >= 1,
+    `each drop has its reason (${JSON.stringify(qa.lua1(`local o = {} for k, v in pairs(${NET}._state().dropped) do o[#o + 1] = k .. "=" .. v end table.sort(o) return table.concat(o, ",")`))})`);
+  qa.check(dropped(qa, 'self') >= 2, 'the message under our own name (Alice-Peon) was dropped as self');
+  // A flood from one sender: one message per second is read, the rest dropped; a second sender with the longest
+  // creature name and a long name (textfit) is filed.
+  const longKey = qa.lua1('local best, len = nil, 0 for k, c in pairs(PP_NS.Creatures) do if not c.retired and #c.name > len then best, len = k, #c.name end end return best');
+  const longLevel = qa.lua1(`return PP_NS.Progression.maxLevel("${longKey}")`);
+  for (let i = 0; i < 5; i++) qa.w.receiveAddonMessage(qa.lua1(`return ${P}`), `H:1:${longKey}:${i + 1}:0:`, 'GUILD', 'Verylongfirstname Verylongsurnamehere');
+  qa.w.advance(16);
+  qa.check(dropped(qa, 'rateLimited') >= 4, `a burst from one sender is rate-limited (${dropped(qa, 'rateLimited')} dropped)`);
+  qa.w.advance(1100);
+  qa.w.receiveAddonMessage(qa.lua1(`return ${P}`), `H:1:${longKey}:${longLevel}:0:`, 'GUILD', 'Verylongfirstname Verylongsurnamehere');
+  qa.w.advance(500);
+  qa.check(qa.lua1(`return ${NET}.Count()`) === 3, `three helpers now (${rosterKeys(qa)})`);
+  const longName = qa.lua1(`for _, r in ipairs(${NET}.List()) do if r.key == "${longKey}" then return r.name end end return nil`);
+  qa.check(typeof longName === 'string' && longName.length <= qa.lua1('return PP_NS.Helpers.NAME_MAX'), `the long sender name is capped (${longName})`);
+  qa.harvest('untrusted input');
+
+  // --- Home: the slot-5 card offers the helpers; an empty roster would have left it exactly as before.
+  toHome(qa);
+  qa.check(helperCaption(qa) === 'Guild (3)', `the slot-5 card reads "Guild (3)" (${helperCaption(qa)})`);
+  let tip = qa.tipOf(`${HOME}.team.cards[5]`);
+  qa.check(/3 guildmates share helpers\./.test(tip) && /Click to borrow one/.test(tip), `its tooltip says so (${tip})`);
+  qa.unhover();
+  checkHomeTeamRow(qa, 'home, helpers on offer');
+  const hpBefore = qa.lua1('return PP_NS.UI.Data.teamPreview().hp');
+  qa.clickRegion(`${HOME}.team.cards[5]`, 'the slot-5 card');
+  qa.check(panelShown(qa), 'the Guild helpers panel opens');
+  qa.check(qa.lua1(`local n = 0 for _, c in ipairs(${helpersPanel}.list.cells) do if c:IsVisible() then n = n + 1 end end return n`) === 3, 'three rows');
+  const rowOf = (name) => qa.lua1(`for i, c in ipairs(${helpersPanel}.list.cells) do if c:IsVisible() and c.helper and c.helper.from == "${name}" then return i end end return nil`);
+  const gromm = rowOf('Gromm Stonebreaker');
+  qa.check(!!gromm, 'Gromm\'s row is listed');
+  qa.check(plain(qa.lua1(`return ${helpersPanel}.list.cells[${gromm}].name:GetText()`)) === 'Black Whelp  Lv 9', `the row names the creature and level (${plain(qa.lua1(`return ${helpersPanel}.list.cells[${gromm}].name:GetText()`))})`);
+  qa.check(plain(qa.lua1(`return ${helpersPanel}.list.cells[${gromm}].from:GetText()`)) === 'from Gromm Stonebreaker', 'and who shares it');
+  qa.check(plain(qa.lua1(`return ${helpersPanel}.own.name:GetText()`)) === 'Murloc Tidehunter  Lv 1, your leader', `Alice shares her leader by default (${plain(qa.lua1(`return ${helpersPanel}.own.name:GetText()`))})`);
+  qa.check(plain(qa.lua1(`return ${helpersPanel}.status:GetText()`)) === 'Sharing with the guild as Alice Peon.', `the status line names the link (${plain(qa.lua1(`return ${helpersPanel}.status:GetText()`))})`);
+  qa.check(qa.lua1(`return ${helpersPanel}.mine:IsOn()`) === false, '"Use mine" is off while nothing is borrowed');
+  tip = qa.tipOf(`${helpersPanel}.list.cells[${gromm}]`);
+  qa.check(/^Black Whelp/.test(tip) && /Shared by Gromm Stonebreaker\./.test(tip) && /Level 9/.test(tip), `the row's tooltip is the creature's, with its owner (${tip})`);
+  qa.unhover();
+  qa.hoverSweep();
+
+  // Borrow: the card, the totals, the preview and the Restricted medal follow.
+  qa.clickRegion(`${helpersPanel}.list.cells[${gromm}].borrow`, 'Borrow on Gromm\'s row');
+  qa.check(qa.lua1(`return ${NET}.Picked() ~= nil and ${NET}.Picked().name == "Gromm Stonebreaker"`) === true, 'the helper is picked');
+  qa.check(plain(qa.lua1(`return ${helpersPanel}.status:GetText()`)) === 'Black Whelp from Gromm Stonebreaker joins your next run as the helper.', `the note says so (${plain(qa.lua1(`return ${helpersPanel}.status:GetText()`))})`);
+  qa.check(plain(qa.lua1(`return ${helpersPanel}.list.cells[${gromm}].borrow.label:GetText()`)) === 'Borrowed' && qa.lua1(`return ${helpersPanel}.mine:IsOn()`) === true, 'the button reads Borrowed and "Use mine" is on');
+  const pv = qa.lua1('local p = PP_NS.UI.Data.teamPreview(); return (p.borrowed and p.borrowed.from or "-") .. "|" .. p.hp .. "|" .. tostring(p.helper)');
+  qa.check(pv === `Gromm Stonebreaker|${qa.lua1('return PP_NS.UI.Data.teamPreview().hp')}|${qa.lua1('return PP_NS.Creatures.black_whelp.leader')}` && qa.lua1('return PP_NS.UI.Data.teamPreview().hp') > hpBefore, `the preview has the borrowed helper and more HP (${pv} vs ${hpBefore})`);
+  qa.clickRegion(`${helpersPanel}.done`, 'Done');
+  qa.check(!panelShown(qa), 'Done closes the panel');
+  qa.check(helperCaption(qa) === 'Borrowed' && qa.lua1(`return ${HOME}.team.cards[5].info.key`) === 'black_whelp', `the slot-5 card shows the borrowed whelp captioned "Borrowed" (${helperCaption(qa)})`);
+  tip = qa.tipOf(`${HOME}.team.cards[5]`);
+  qa.check(/^Black Whelp/.test(tip) && /Helper from Gromm Stonebreaker\./.test(tip), `its tooltip names the owner (${tip})`);
+  qa.unhover();
+  qa.check(/Helper · Dragon's Hunger/.test(plain(qa.lua1(`return ${HOME}.team.helper:GetText()`))), `the helper skill line is the whelp's (${plain(qa.lua1(`return ${HOME}.team.helper:GetText()`))})`);
+  if (qa.lua1('local c = PP_NS.Creatures.black_whelp; return c.attr == "fire" or c.sub == "fire"')) {
+    tip = qa.tipOf(restrictedMedal(qa, 'elwynn'));
+    qa.check(/Your team does not qualify: Black Whelp\./.test(tip), `Elwynn's No Fire medal counts the borrowed whelp (${tip})`);
+    qa.unhover();
+  }
+  checkHomeTeamRow(qa, 'home, a helper borrowed');
+  qa.harvest('home with a borrowed helper');
+
+  // --- A run with the borrowed helper. Alice's own slot 5 (a level-3 whelp of her own) stays home.
+  const ownWhelp = qa.lua1('local p = PuzzlesPeonsDB.profile; local uid = PP_PROBE.give("black_whelp", 3); p.teams[p.activeTeam][5] = uid; return uid');
+  toHome(qa);
+  qa.check(helperCaption(qa) === 'Borrowed', 'with an own helper in slot 5 the borrowed one still shows');
+  if (!qa.startDungeon('elwynn')) return;
+  const shape = teamShape(qa);
+  qa.check(shape === '5:murloc_tidehunter,murloc_forager,murloc_oracle,murloc_coastrunner,black_whelp*', `the run's team has the borrowed whelp as the helper, Alice's own whelp stays home (${shape})`);
+  qa.check(qa.lua1('local m = PuzzlesPeonsDB.run.team[5]; return m.uid == nil and m.level == 9 and m.skill == 1 and m.borrowed.from') === 'Gromm Stonebreaker', 'the member has no uid, level 9, skill 1 and its owner');
+  qa.check(qa.lua1(`return PuzzlesPeonsDB.run.team[5].hp == PP_NS.Progression.stats("black_whelp", 9).hp`) === true, 'its stats were recomputed here');
+  tip = qa.tipOf('PP_NS.Screens.battle._state().cards[5]');
+  qa.check(/Borrowed from Gromm Stonebreaker\. Earns no XP and goes home after this run\./.test(tip), `the battle card says whose it is (${tip})`);
+  qa.unhover();
+  qa.drag(qa.plan()); qa.settle();
+
+  // Combat holds a send back; leaving combat lets it through.
+  const sentBefore = sends(qa);
+  qa.w.setCombat(true);
+  qa.lua1(`${NET}.Sync(true); return 1`);
+  qa.advance(8000);
+  qa.check(sends(qa) === sentBefore && qa.lua1(`return ${NET}._state().pendingRecord ~= nil`) === true, 'in combat the broadcast waits');
+  qa.w.setCombat(false);
+  qa.advance(7000);
+  qa.check(sends(qa) === sentBefore + 1 && qa.lua1(`return ${NET}._state().pendingRecord == nil`) === true, 'after combat it goes out');
+
+  // /reload mid-run: the borrowed helper is still on the team (the roster starts empty: it lives in the session).
+  qa.reload(cov);
+  qa.check(teamShape(qa) === shape && qa.lua1('return PuzzlesPeonsDB.run.team[5].borrowed.from') === 'Gromm Stonebreaker', 'the run keeps its borrowed helper across /reload');
+  qa.check(qa.lua1(`return ${NET}.Count()`) === 0 && qa.lua1(`return ${NET}.Picked() == nil`) === true, 'the roster and the pick start over after /reload');
+  qa.open();
+  qa.check(qa.screen() === 'battle', 'back on the battle screen');
+  const whelpXp = qa.lua1(`return PuzzlesPeonsDB.profile.collection[${ownWhelp}].xp .. ":" .. PuzzlesPeonsDB.profile.collection[${ownWhelp}].level`);
+  const collectionN = qa.lua1('local n = 0 for _ in pairs(PuzzlesPeonsDB.profile.collection) do n = n + 1 end return n');
+  const { result } = qa.playRun({ stats: ctx.stats });
+  ctx.info.push(`run ${result}`);
+  qa.check(result === 'victory' || result === 'defeat', `the run ended (${result})`);
+  const res = qa.lua1('local r = PuzzlesPeonsDB.lastResult; return (r.helper and r.helper.from or "-") .. "|" .. #PP_NS.UI.Data.result().members .. "|" .. r.camp.count');
+  const [resFrom, resRows, campCount] = res.split('|');
+  qa.check(resFrom === 'Gromm Stonebreaker', `the result names the borrowed helper (${res})`);
+  qa.check(Number(resRows) === 4, `the results list four XP rows: Alice's own slot 5 stayed home (${res})`);
+  qa.check(Number(campCount) >= 1 && qa.lua1(`return PuzzlesPeonsDB.profile.collection[${ownWhelp}].xp .. ":" .. PuzzlesPeonsDB.profile.collection[${ownWhelp}].level`) !== whelpXp, `Alice's own whelp got camp XP instead (${whelpXp} -> ${qa.lua1(`return PuzzlesPeonsDB.profile.collection[${ownWhelp}].xp .. ":" .. PuzzlesPeonsDB.profile.collection[${ownWhelp}].level`)})`);
+  const newRecruits = qa.lua1('local n = 0 for _, r in ipairs(PuzzlesPeonsDB.lastResult.recruits) do if not r.duplicate then n = n + 1 end end return n');
+  qa.check(qa.lua1('local n = 0 for _ in pairs(PuzzlesPeonsDB.profile.collection) do n = n + 1 end return n') === collectionN + newRecruits, `only the run's recruits joined the collection, never the borrowed helper (${newRecruits} recruits)`);
+  qa.check(qa.lua1('for _, lu in ipairs(PuzzlesPeonsDB.lastResult.levelUps) do if lu.uid == nil then return false end end return true') === true, 'no level-up without a uid');
+  qa.check(qa.containing('helper from Gromm Stonebreaker').length === 1, `the team header names the helper (${qa.containing('helper from').map((r) => r.plainText()).join(' / ')})`);
+  qa.hoverSweep();
+  qa.leaveResults('Continue', { watch: true });
+
+  // --- Back home with an empty roster: the card reads as before (Alice's own whelp, "Helper").
+  toHome(qa);
+  qa.check(helperCaption(qa) === 'Helper' && qa.lua1(`return ${HOME}.team.cards[5].info.uid`) === ownWhelp, `with no helpers received the card is Alice's own helper again (${helperCaption(qa)})`);
+  qa.clickRegion(`${HOME}.team.cards[5]`, 'the slot-5 card with an empty roster');
+  qa.check(qa.screen() === 'team', 'it opens the Team screen, as before');
+  toHome(qa);
+
+  // --- Ask again: Gromm answers the request and Alice's list fills; Use mine puts a borrowed helper back.
+  qa.w.link(peer.w);   // links survive a /reload; this is a no-op that documents the dependency
+  tickBoth(qa, peer, 3000);   // Gromm's client catches up on what arrived while only Alice's clock ran
+  const peerSent = sends(peer);
+  qa.check(qa.lua1('return PP_NS.UI.Data.requestHelpers()') === true, 'Alice asks the guild');
+  tickBoth(qa, peer, 12000);
+  qa.check(sends(peer) > peerSent, `Gromm answered the request (${sends(peer) - peerSent} send)`);
+  qa.check(rosterKeys(qa) === 'Gromm Stonebreaker=black_whelp:9:1', `Alice's list has Gromm's helper again (${rosterKeys(qa)})`);
+  const again = qa.lua1('return PP_NS.UI.Data.requestHelpers()');
+  qa.check(again === false, 'a second request right away is refused (one per 30 s)');
+  toHome(qa);
+  qa.check(helperCaption(qa) === 'Guild (1)', `the card offers it (${helperCaption(qa)})`);
+  qa.clickRegion(`${HOME}.team.cards[5]`, 'the slot-5 card');
+  qa.clickRegion(`${helpersPanel}.list.cells[1].borrow`, 'Borrow');
+  qa.check(qa.lua1(`return ${NET}.Picked() ~= nil`) === true, 'borrowed');
+  qa.clickRegion(`${helpersPanel}.mine`, 'Use mine');
+  qa.check(qa.lua1(`return ${NET}.Picked() == nil`) === true && plain(qa.lua1(`return ${helpersPanel}.status:GetText()`)) === 'Your own helper is back in slot 5.', `Use mine puts Alice's own helper back (${plain(qa.lua1(`return ${helpersPanel}.status:GetText()`))})`);
+  qa.check(qa.lua1(`return ${helpersPanel}.mine:IsOn()`) === false && plain(qa.lua1(`return ${helpersPanel}.list.cells[1].borrow.label:GetText()`)) === 'Borrow', 'the buttons follow');
+  // Share next: Alice shares her second member; Gromm sees the change.
+  qa.clickRegion(`${helpersPanel}.own.next`, 'Share next');
+  qa.check(qa.lua1('return PP_NS.Game.sharedHelper(PuzzlesPeonsDB).key') === 'murloc_forager', 'Share next moves to the second member');
+  qa.check(/^Now sharing Murloc Forager with the guild\.$/.test(plain(qa.lua1(`return ${helpersPanel}.status:GetText()`))), `and says so (${plain(qa.lua1(`return ${helpersPanel}.status:GetText()`))})`);
+  tickBoth(qa, peer, 8000);
+  qa.check(/^Alice Peon=murloc_forager:\d+:0$/.test(rosterKeys(peer)), `Gromm's list follows (${rosterKeys(peer)})`);
+  // Ask again from the button: refused for now, said in the note.
+  qa.clickRegion(`${helpersPanel}.ask`, 'Ask again');
+  qa.check(/You asked a moment ago\./.test(plain(qa.lua1(`return ${helpersPanel}.status:GetText()`))), `Ask again right after a request says to wait (${plain(qa.lua1(`return ${helpersPanel}.status:GetText()`))})`);
+  qa.hoverSweep();
+  qa.clickRegion(`${helpersPanel}.done`, 'Done');
+  // The shade closes the panel too, and Escape (the window) never leaves it half open.
+  qa.clickRegion(`${HOME}.team.cards[5]`, 'the slot-5 card');
+  qa.w.click(...qa.w.centerOf(qa.w.getFrame('PuzzlesPeonsFrame')).map((v, i) => v + (i === 0 ? 0 : 300)));
+  qa.advance(50);
+  qa.check(!panelShown(qa), 'a click on the shade closes the panel');
+  checkHomeTeamRow(qa, 'home, after the helper flows');
+  qa.checkIdle('home with the roster filled');
+
+  peer.harvest('peer end');
+  qa.check(peer.failed === 0, `the guildmate's client had no failures (${peer.failures.join('; ')})`);
+});
+
 // ---------------------------------------------------------------------------------------------------------------
 const finish = () => {
   console.log('\n== coverage (presented in full / committed)');
