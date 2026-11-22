@@ -4,6 +4,7 @@ local Board, RNG, Combat, Game, Describe = ns.Board, ns.RNG, ns.Combat, ns.Game,
 
 ns.EnemyActions.t_force = { action = "forceStart", name = "Pin" }
 ns.EnemyActions.t_lock_all = { action = "lock", name = "Lock", n = 12 }
+ns.EnemyActions.t_lock_heal = { action = "lock", name = "Lock Heal", of = "heal" }
 ns.EnemyActions.t_wait = { action = "wait", name = "Waits" }
 
 local QUIET = { "INLDIN", "LDINLD", "NLDINL", "DINLDI", "LDINLD" }
@@ -101,6 +102,49 @@ T.test("the marked cell is never a locked orb or taped cell", function()
     Combat.enemyAct(run, 1, RNG.new(seed), {})
     T.ok(run.startCell and not Board.isWall(run.board, run.startCell), "a free orb")
   end
+end)
+
+T.test("a marked cell always has a free neighbour: an orb walled in by locks and tape is never picked, and the mark clears if it becomes one", function()
+  -- Cell 1 (a corner) has neighbours 2, 7 and 8. Lock 2 and 7 and tape 8: nothing to swap with.
+  local b = quiet()
+  Board.setMod(b, 2, "lock", 1)
+  Board.setMod(b, 7, "lock", 1)
+  Board.setCells(b, "tape", { 8 }, 2)
+  T.ok(not Board.canStartFrom(b, 1), "walled in")
+  T.ok(Board.canStartFrom(b, 14), "an open cell")
+  for seed = 1, 60 do
+    local _, run = setup(5)
+    run.board = Board.copy(b)
+    local e = run.enemies[1]
+    e.pattern = { "t_force" }
+    e.intent = Combat.makeIntent(run, e, RNG.new(1))
+    Combat.enemyAct(run, 1, RNG.new(seed), {})
+    T.ok(run.startCell and Board.canStartFrom(run.board, run.startCell), "never a walled-in orb")
+  end
+  -- the mark goes when its last free neighbour is locked in the same phase
+  local _, run = setup(5)
+  run.board = quiet()
+  Board.setMod(run.board, 2, "lock", 1)
+  Board.setMod(run.board, 7, "lock", 1)
+  run.startCell = 1
+  local e = run.enemies[1]
+  run.board.cells[8] = "heal"   -- the only Heal orb: the lock below takes exactly cell 8, 1's last free neighbour
+  e.pattern = { "t_lock_heal" }
+  e.intent = Combat.makeIntent(run, e, RNG.new(1))
+  local events = {}
+  Combat.enemyAct(run, 1, RNG.new(2), events)
+  T.eq(run.startCell, nil)
+  T.eq(events[1].startCleared, true)
+  -- and a saved run with a walled-in mark loses it
+  local db = newDb()
+  Game.startRun(db, "elwynn", 3)
+  db.run.board = quiet()
+  Board.setMod(db.run.board, 2, "lock", 1)
+  Board.setMod(db.run.board, 7, "lock", 1)
+  Board.setMod(db.run.board, 8, "lock", 1)
+  db.run.startCell = 1
+  Game.init(db)
+  T.eq(db.run.startCell, nil)
 end)
 
 T.test("a lock or tape that lands on the marked cell later in the same phase clears the mark", function()

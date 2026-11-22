@@ -171,6 +171,14 @@ end
 -- The fuse count on a bomb (nil or 0 hides it). Fuse 1 is the last move: red number, pulsing ring.
 function OrbMixin:SetFuse(n)
   n = tonumber(n)
+  if self.hiddenOn then
+    -- A covered bomb shows no number and no pulse; the count is kept so uncovering draws it.
+    self.fuseN = (n and n > 0) and n or nil
+    self.fuse:Hide()
+    self.urgent:Hide()
+    if self.urgentAnim then self.urgentAnim:Stop() end
+    return
+  end
   if not n or n <= 0 then
     if self.fuseN ~= nil then
       self.fuseN = nil

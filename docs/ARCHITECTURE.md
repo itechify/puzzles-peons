@@ -79,7 +79,7 @@ so a normal run's board keeps exactly `{cols, rows, cells}`:
   when no orb has the key). `Combat.tickBoard` emits `statusTick { what = "dim", dimmed, expired }` only while an orb is dimmed; the enemy action `dim` puts `dimmed = {cells}, turns` in the `enemyAction` event.
 - Cell effects that are plain maps cell -> moves left (#22 and later): `Board.CELL_KINDS = { tape = "t", cloud = "c", spin = "s" }`, stored as `board.tape`, `board.cloud`, `board.spin`, serialized as `;t=`, `;c=`, `;s=`,
   copied by `Board.copy`, repaired by `Run` (in range, positive whole numbers). `Board.setCells(b, kind, cells, turns)` (keeps the longer count), `Board.cellTurns`, `Board.tickCells(b, kind)` -> `left, gone` (nil, nil
-  when none). Tape: `Board.isTaped(b, i)`, `Board.isWall(b, i)` (locked or taped: the one wall predicate the drag tracker, the pickup refusal, the sim and QA bots use), `Board.hasLegalSwap(b)`,
+  when none). Tape: `Board.isTaped(b, i)`, `Board.isWall(b, i)` (locked or taped: the one wall predicate the drag tracker, the pickup refusal, the sim and QA bots use), `Board.hasLegalSwap(b)`, `Board.canStartFrom(b, i)` (a free orb with a free neighbour: the only kind a forced start may mark),
   `Board.tapeLines(b, rng, axis, n, turns)` (one shuffle of the line numbers; at most 2 lines; never ends the last legal swap) -> `cells, lines`. `Board.lock` also stops before it would end the last legal swap when tape is on.
   The enemy action `tape` puts `taped = {cells}, lines, axis, turns` in the `enemyAction` event; `Combat.tickBoard` emits `statusTick { what = "tape", taped = { {cell, turns} }, expired = { cells } }` while a cell is taped.
 - Spinners (#23): `board.spin[cell] = moves left` (a cell effect, see above). `Board.SPIN_ORDER = Board.ORBS` (Fire, Frost, Nature, Holy, Shadow, Heal), `Board.spinNext(t)` (nil for Blight, bombs and Poison), `Board.spin(b)` (every spinner
@@ -177,6 +177,8 @@ newer build keeps its version and only gets what this build needs repaired. A sh
 - (no version) The board foundation (#4) adds only the optional `board.mods` field, so no migration: an old run has none and plays as before.
 - (no version) Candles (#42) add only the optional `profile.economy` table (nil until the first grant, cleaned by `Economy.repair`) and the `toasts`
   setting (filled with its default like any setting), so no migration: an old save has no Candles and an older build keeps the table untouched.
+- (no version) Tape, clouds, spinners, hidden orbs, dimmed orbs and the forced start (#20 to #25) add only optional fields (`board.tape`, `board.cloud`, `board.spin`, the `hidden` and `unmatchable` modifiers in `board.mods`,
+  `run.startCell`), all repaired on load, so no migration: an old run has none and plays as before.
 - (no version) Locked orbs (#18) and Poison orbs (#19) add no field: a lock is a `board.mods` entry and a Poison orb is a cell type (`Run` repair accepts it), so an old run has neither and plays as before.
 - v7: saved teams. `profile.teams` is padded to five team tables and `activeTeam` is made an integer 1..5. Team 1 and any other team table the save had are kept as they are; a run in progress is untouched.
 - (no version) The Creature Book (#36) adds only the optional `profile.seen` table, repaired and backfilled by `Profile.repair`, so no migration.

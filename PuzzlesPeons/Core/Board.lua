@@ -357,6 +357,22 @@ function Board.isWall(b, i)
   return Board.isTaped(b, i) or Board.isLocked(b, i)
 end
 
+-- Can a move start on cell i? It needs an orb that is not a wall and at least one neighbour that is a free orb too (else the
+-- held orb could not swap with anything). Used for a forced start, which must never leave the player without a legal move.
+function Board.canStartFrom(b, i)
+  if b.cells[i] == nil or Board.isWall(b, i) then return false end
+  local c, r = Board.cr(b, i)
+  for dc = -1, 1 do
+    for dr = -1, 1 do
+      if (dc ~= 0 or dr ~= 0) and Board.inBounds(b, c + dc, r + dr) then
+        local j = Board.idx(b, c + dc, r + dr)
+        if b.cells[j] ~= nil and not Board.isWall(b, j) then return true end
+      end
+    end
+  end
+  return false
+end
+
 -- True when two neighbouring cells are both free of walls, so some swap exists.
 function Board.hasLegalSwap(b)
   for i = 1, Board.size(b) do

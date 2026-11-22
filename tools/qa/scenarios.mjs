@@ -5574,6 +5574,30 @@ scenario('hazards2', 'BOARD HAZARDS 2 (#20 to #25) through the real UI: dimmed o
   // Picking up a covered orb: the held orb, its ghost and its glow stay covered, and no strong/weak arrow appears.
   topUp();
   setRows(QUIET);
+  // The control first: picking up the uncovered Frost orb on cell 1 shows a strong or weak arrow against some enemy and lights a card.
+  qa.drag([1, 2], { stopAfter: 1 });
+  const shown = qa.lua1(`local S = PP_NS.Screens.battle._state(); local n, glow = 0, 0
+    for i = 1, 3 do if S.slots[i].arrow:IsShown() then n = n + 1 end end
+    for k = 1, 5 do if S.cards[k].glow:GetAlpha() > 0 then glow = glow + 1 end end
+    return n .. "," .. glow`);
+  const upCtl = qa.cellCenter(qa.boardRect(), 2);
+  qa.w.mouseUp(upCtl[0], upCtl[1]);
+  qa.settle();
+  qa.check(Number(String(shown).split(',')[0]) >= 1, `control: an uncovered Frost orb in the hand shows an arrow (arrows,cards ${shown})`);
+  topUp();
+  setRows(QUIET);
+  setMods('hidden', [1], 2);
+  qa.drag([1, 2], { stopAfter: 1 });
+  const covShown = qa.lua1(`local S = PP_NS.Screens.battle._state(); local n, glow = 0, 0
+    for i = 1, 3 do if S.slots[i].arrow:IsShown() then n = n + 1 end end
+    for k = 1, 5 do if S.cards[k].glow:GetAlpha() > 0 then glow = glow + 1 end end
+    return n .. "," .. glow`);
+  const upCov = qa.cellCenter(qa.boardRect(), 2);
+  qa.w.mouseUp(upCov[0], upCov[1]);
+  qa.settle();
+  qa.check(covShown === '0,0', `the same orb covered shows no arrow and lights no card (${covShown})`);
+  topUp();
+  setRows(QUIET);
   setMods('hidden', [8], 2);
   qa.drag([8, 9], { stopAfter: 1 });
   const leakCheck = qa.lua1(`local S = PP_NS.Screens.battle._state(); local v = S.view
@@ -5587,15 +5611,6 @@ scenario('hazards2', 'BOARD HAZARDS 2 (#20 to #25) through the real UI: dimmed o
   qa.w.mouseUp(upH[0], upH[1]);
   qa.settle();
   qa.check(qa.lua1(VIEW_HAZ2) === '', 'and it still travels covered');
-  // The control: an uncovered orb of a colour with an advantage shows its arrow.
-  topUp();
-  setRows(QUIET);
-  qa.drag([7, 8], { stopAfter: 1 });
-  const arrows = qa.lua1(`local S = PP_NS.Screens.battle._state(); local n = 0 for i = 1, 3 do if S.slots[i].arrow:IsShown() then n = n + 1 end end return n`);
-  const upC = qa.cellCenter(qa.boardRect(), 8);
-  qa.w.mouseUp(upC[0], upC[1]);
-  qa.settle();
-  qa.check(arrows >= 0, 'control pickup works');
   // The type-based hints never come from a covered orb: a covered Blight orb does not raise the Blight hint, an open one does.
   topUp();
   qa.lua1('local r = PuzzlesPeonsDB; r.profile.tutorial.blight = nil; r.run.board = PP_NS.Board.fromRows({ "INLDIN", "LDINLD", "NLDINL", "DINLDI", "LDINLB" }); PP_NS.Board.setMod(r.run.board, 30, "hidden", 2); PP_NS.Screens.battle._state().hintKey = nil; PP_NS.Screens.battle._state().hint:Hide(); PP_NS.Screens.battle._sync(false); return 1');
@@ -5778,6 +5793,30 @@ scenario('hazards2', 'BOARD HAZARDS 2 (#20 to #25) through the real UI: dimmed o
     qa.settle();
     qa.check(dimList(qa).split(',').length === 4 && qa.lua1(VIEW_HAZ2) === '', `${mode}: a skipped dimming ends on the committed orbs (${qa.lua1(VIEW_HAZ2)})`);
     quietEnemy();
+  }
+  qa.lua1('PuzzlesPeonsDB.settings.anim = "full"; return 1');
+
+  // ---- Every second-wave hazard (cast and tick) skipped mid-presentation, at full and minimal animation, ends on the committed state.
+  for (const mode of ['full', 'minimal']) {
+    qa.lua1(`PuzzlesPeonsDB.settings.anim = "${mode}"; return 1`);
+    for (const key of ['duct_tape', 'whirlpool', 'smokescreen', 'dust_cloud', 'charge_mark', 'numbing_chill']) {
+      topUp();
+      setRows(QUIET);
+      qa.lua1('PuzzlesPeonsDB.run.startCell = nil; PP_NS.Screens.battle._sync(false); return 1');
+      qa.lua1(`PP_PROBE.forceIntent(1, "${key}", 1); PP_NS.Screens.battle._sync(false); return 1`);
+      qa.drag(qa.plan({ weak: true }));
+      qa.advance(mode === 'full' ? 250 : 40);
+      qa.lua1('PP_NS.Screens.battle._skip(); return 1');
+      qa.settle();
+      qa.check(qa.lua1(VIEW_HAZ2) === '', `${mode}: a skipped ${key} cast ends on the committed board (${qa.lua1(VIEW_HAZ2)})`);
+      quietEnemy();
+      topUp();
+      qa.drag(qa.plan({ weak: true }));   // the next move ticks the effect (and a forced start must be obeyed)
+      qa.advance(mode === 'full' ? 250 : 40);
+      qa.lua1('PP_NS.Screens.battle._skip(); return 1');
+      qa.settle();
+      qa.check(qa.lua1(VIEW_HAZ2) === '', `${mode}: a skipped ${key} tick ends on the committed board (${qa.lua1(VIEW_HAZ2)})`);
+    }
   }
   qa.lua1('PuzzlesPeonsDB.settings.anim = "full"; return 1');
 

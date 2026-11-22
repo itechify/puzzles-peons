@@ -356,11 +356,10 @@ function Run.validate(run)
     if not VALID_ORB[b.cells[i]] then return false, "board" end
   end
   repairBoardMaps(b)
-  -- A forced start (#25) must still be a free orb on the board; anything else is dropped.
+  -- A forced start (#25) must still be an orb a move can start from (a free orb with a free neighbour); anything else is dropped.
   if run.startCell ~= nil then
     local c = run.startCell
-    if type(c) ~= "number" or c ~= math.floor(c) or c < 1 or c > Run.COLS * Run.ROWS or b.cells[c] == nil
-      or ns.Board.isWall(b, c) then
+    if type(c) ~= "number" or c ~= math.floor(c) or c < 1 or c > Run.COLS * Run.ROWS or not ns.Board.canStartFrom(b, c) then
       run.startCell = nil
     end
   end

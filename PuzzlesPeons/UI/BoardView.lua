@@ -38,18 +38,18 @@ local ADDON, ns = ...
 --   view:PlayFlood(cells, turns) / view:PlayFloodTick(flooded, receded) / view:PlayDrain(cells)
 --   view:SetFuses(list) / view:PlayExplode(cells, onDone) -> seconds / view:GetFx() (board.fx shape)
 --   view:PlayChanged(cells, toType, onDone, fuses)   -- fuses: cell -> fuse when toType is "bomb"
--- Forced start (UI/BoardHazards.lua): view:SetStartCell(cell|nil [, animate]) marks the one cell the move may start on with a pulsing gold
+-- Forced start (UI/BoardCellFx.lua): view:SetStartCell(cell|nil [, animate]) marks the one cell the move may start on with a pulsing gold
 -- ring; a press on any other orb shakes it, shows "Start from the glow" and calls view.onStartRefused(cell).
--- Clouds (UI/BoardHazards.lua): self.cloud[i] = turns. A tile per cell on its own layer (over the orbs and the water, under tape, spinners, the start
+-- Clouds (UI/BoardCellFx.lua): self.cloud[i] = turns. A tile per cell on its own layer (over the orbs and the water, under tape, spinners, the start
 -- ring and the held orb): the orbs under it are drawn as cloud, but still move and match. The held orb is drawn normally above it (as in the
 -- genre, you can see what you hold). :PlayCloud(cells, turns) / :TickCloud(left, gone)
--- Hidden orbs (UI/BoardHazards.lua): self.hid[i] = turns left. The orb sprite draws the cover (orb:SetHidden) so its colour, glow, ghost and the
+-- Hidden orbs (UI/BoardCellFx.lua): self.hid[i] = turns left. The orb sprite draws the cover (orb:SetHidden) so its colour, glow, ghost and the
 -- strong/weak arrows never show it, and the live combo count leaves covered orbs out. The model (the core, and view.cells) still knows the type.
 --   :PlayHide(cells, turns) / :TickHide(left, revealed)
--- Spinners (UI/BoardHazards.lua): self.spin[i] = turns. A ring overlay with the count; _swapInto calls _spinOrbs after each swap, which
+-- Spinners (UI/BoardCellFx.lua): self.spin[i] = turns. A ring overlay with the count; _swapInto calls _spinOrbs after each swap, which
 -- advances the orb on every spinner one type along Board.SPIN_ORDER (the same rule as Board.applyPath, so the committed board matches).
 --   :PlaySpin(cells, turns) / :TickSpin(left, gone)
--- Tape (UI/BoardHazards.lua): self.tape[i] = turns. A strip overlay on its own layer (over the orbs, under the held orb) with the
+-- Tape (UI/BoardCellFx.lua): self.tape[i] = turns. A strip overlay on its own layer (over the orbs, under the held orb) with the
 -- count; a taped cell is a wall like a locked orb (lockWall, the pickup refusal, _wallClamp). :PlayTape / :TickTape / :IsWall(i).
 -- Locked orbs (UI/BoardHazards.lua): self.lock[i] = true for a locked orb (read from board.mods; drawn as a steel
 -- ring and a padlock on the sprite, so it travels with the orb). A locked orb cannot be picked up (view.onLockedTouch(cell)
@@ -233,10 +233,10 @@ function BoardView.new(parent, opts)
 
   -- Flooded cells: water over the orbs, under the effects and the held orb (UI/BoardHazards.lua).
   self:_buildWater(base + 8)
-  self:_buildCloud(base + 8)
-  self:_buildTape(base + 9)
-  self:_buildSpin(base + 9)
-  self:_buildStartMark(base + 10)
+  self:_buildCloud(base + 9)
+  self:_buildTape(base + 10)
+  self:_buildSpin(base + 11)
+  self:_buildStartMark(base + 13)
 
   self:_buildTimer()
 
@@ -1316,6 +1316,9 @@ function View:PlayChanged(cells, toType, onDone, fuses)
   for _, i in ipairs(cells) do
     local to = map and map[i] or toType
     local r, g, b = ns.OrbArt.Glow(to)
+    -- A covered orb (hidden, or under a cloud) changes behind its cover: no glow or sparkle in the new colour.
+    local covered = self.hid[i] ~= nil or self.cloud[i] ~= nil
+    if covered then r, g, b = ns.OrbArt.Glow("hidden") end
     self.cells[i] = to
     self.meta[i] = (to == "bomb" and fuses) and fuses[i] or nil
     local orb = self.orbs[i]
@@ -1355,7 +1358,7 @@ function View:PlayChanged(cells, toType, onDone, fuses)
       orb.flash:SetAlpha(0)
       orb.glow:Hide()
     end, t)
-    if mode ~= "minimal" then self:_sparkle(x, y, r, g, b, self.cs, 0.3 * max(k, 0.6), t + dur * 0.4) end
+    if mode ~= "minimal" and not covered then self:_sparkle(x, y, r, g, b, self.cs, 0.3 * max(k, 0.6), t + dur * 0.4) end
     t = t + T.morphStagger * k
   end
   if #cells > 0 then play("convert") end

@@ -526,11 +526,11 @@ bombs and Poison are not in the cycle and stay as they are. The orb keeps its mo
 same rule at each swap of the drag, so the orb flips on screen while you hold it (the held orb too, if you drag it across a spinner), and the committed board is the one on screen.
 Enemy action `spinners{n, turns}`. Heroic: the Twilight Aquamancer (Blackfathom) opens with Whirlpool, four cells for three moves. A ring of three arrows marks a spinner, with the count.
 
-**Fixed start position (#25, the optional run field `run.startCell`).** An enemy marks one random free orb (never a locked orb or a taped cell) and the team's next move
+**Fixed start position (#25, the optional run field `run.startCell`).** An enemy marks one random orb a move can start from (not a locked orb or a taped cell, and with at least one free neighbour to swap with) and the team's next move
 has to start there. `Game.submitMove` rejects any other path with the reason `"start"` (no turn, no RNG); the board view refuses the press before that (the orb shakes, "Start from
 the glow" floats up) and draws a pulsing gold ring on the marked orb. An accepted move uses the mark up, so an enemy can mark again the same turn; an active or a supply leaves it
-alone. It carries across floors and a `/reload`. A lock or tape that lands on the marked cell later in the same enemy phase clears the mark (the move would be impossible), and a
-saved mark that is no longer a free orb is dropped. Enemy action `forceStart{}`. Heroic: the Stonetusk Boar (Elwynn) opens with Charge. The sim and QA bots begin their paths on the marked cell.
+alone. It carries across floors and a `/reload`. A lock or tape that lands on the marked cell (or walls in all its neighbours) later in the same enemy phase clears the mark (the move would be impossible), and a
+saved mark that is no longer such an orb is dropped. Enemy action `forceStart{}`. Heroic: the Stonetusk Boar (Elwynn) opens with Charge. The sim and QA bots begin their paths on the marked cell.
 
 ## History
 

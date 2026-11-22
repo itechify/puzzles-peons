@@ -83,7 +83,8 @@ function Battle._onPickup(t)
   end
   -- Strong / weak arrows against each enemy for the held orb's attribute.
   local vm = s.vm
-  if vm and ns.Orbs then
+  -- t is nil for a covered orb (hidden): no arrows and no lit cards, which would give its colour away.
+  if vm and ns.Orbs and t then
     for i, e in ipairs(vm.enemies) do
       local slot = s.slots[i]
       local mult = (not e.dead and not BU.phased(e)) and ns.Orbs.mult(t, e.attr) or 1

@@ -863,10 +863,10 @@ function Combat.enemyAct(run, i, rng, events, preemptive)
     ev.spun = ns.Board.spinRandom(run.board, rng, it.n or 0, it.turns)
     ev.turns = it.turns
   elseif a == "forceStart" then
-    -- One random orb that is not a wall (a locked orb or taped cell cannot be picked up). One draw, none when no cell is free.
+    -- One random orb a move can start from (not a wall, with a free neighbour). One draw, none when no cell qualifies.
     local free = {}
     for c = 1, ns.Board.size(run.board) do
-      if run.board.cells[c] ~= nil and not ns.Board.isWall(run.board, c) then free[#free + 1] = c end
+      if ns.Board.canStartFrom(run.board, c) then free[#free + 1] = c end
     end
     if #free > 0 then
       run.startCell = free[rng:int(1, #free)]
@@ -876,8 +876,9 @@ function Combat.enemyAct(run, i, rng, events, preemptive)
     ev.changed = ns.Board.placeBombs(run.board, rng, it.n or 0, it.fuse, it.amount, it.key, e.key)
     ev.to, ev.fuse, ev.dmg = "bomb", it.fuse, it.amount
   end
-  -- A lock or tape that landed on the forced start cell frees the move instead (the player could not start at all).
-  if run.startCell and ns.Board.isWall(run.board, run.startCell) then
+  -- A lock or tape that landed on the forced start cell, or took all its neighbours, frees the move instead (the player could not
+  -- start at all).
+  if run.startCell and not ns.Board.canStartFrom(run.board, run.startCell) then
     run.startCell = nil
     ev.startCleared = true
   end
