@@ -76,10 +76,6 @@ local function readMe()
     local ok, n = pcall(UnitName, "player")
     if ok and type(n) == "string" and not secret(n) then name = n end
   end
-  if not realm and GetNormalizedRealmName then
-    local ok, r = pcall(GetNormalizedRealmName)
-    if ok and type(r) == "string" and not secret(r) and r ~= "" then realm = r end
-  end
   S.meNames = name and { name, realm and (name .. "-" .. realm:gsub("[%s%-]", "")) or nil } or nil
   return name
 end
