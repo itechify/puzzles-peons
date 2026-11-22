@@ -556,3 +556,56 @@ function View:TickTape(left, gone)
   end
   self:_wake()
 end
+
+------------------------------------------------------------------------ forced start
+
+function View:_buildStartMark(level)
+  local f = CreateFrame("Frame", nil, self.frame)
+  f:SetAllPoints(self.frame)
+  f:SetFrameLevel(level)
+  local ring = f:CreateTexture(nil, "OVERLAY")
+  ring:SetTexture(ns.OrbArt.Media("ring"))
+  ring:SetBlendMode("ADD")
+  ring:SetVertexColor(1, 0.85, 0.3)
+  ring:SetSize(self.orbSize * 1.2, self.orbSize * 1.2)
+  ring:Hide()
+  if ring.CreateAnimationGroup then
+    local ag = ring:CreateAnimationGroup()
+    local a = ag:CreateAnimation("Alpha")
+    a:SetFromAlpha(0.35)
+    a:SetToAlpha(1)
+    a:SetDuration(0.45)
+    ag:SetLooping("BOUNCE")
+    self.startAnim = ag
+  end
+  self.startRing = ring
+end
+
+-- Marks `cell` (nil clears it) as the one cell the next move may start on.
+function View:SetStartCell(cell, animate)
+  self.startCell = cell
+  local ring = self.startRing
+  if not ring then return end
+  if not cell then
+    ring:Hide()
+    if self.startAnim then self.startAnim:Stop() end
+    return
+  end
+  local x, y = self:CellCenter(cell)
+  ring:ClearAllPoints()
+  ring:SetPoint("CENTER", self.frame, "TOPLEFT", x, -y)
+  ring:SetAlpha(1)
+  ring:Show()
+  if self.startAnim and not self.startAnim:IsPlaying() then self.startAnim:Play() end
+  if animate and animK() > 0.2 then
+    self:_sparkle(x, y, 1, 0.85, 0.3, self.cs * 1.3, 0.3 * max(animK(), 0.6), 0)
+  end
+  self:_wake()
+end
+
+-- A press on an orb that is not the forced start: it shakes and a short note floats up.
+function View:_startRefuse(cell)
+  self:_lockedBump(cell)
+  local x, y = self:CellCenter(cell)
+  self:_floatText("Start from the glow", x, y - 6, 1, 0.85, 0.35, 15, 0.7, 0)
+end

@@ -86,6 +86,9 @@ animations exist), sounds (only with `sound`), font metrics, and memory. Items b
 ## Tape (#22)
 - [ ] The crossed strips leave the orb under them readable at 64 px, and the count in the corner is legible on every orb colour. A drag toward taped cells stops at them like at a lock; a press on a taped orb shakes it and picks nothing up.
 
+## Fixed start (#25)
+- [ ] The gold ring on the marked orb is easy to find on every orb colour and its pulse is not distracting; a press on another orb gives a clear, short refusal ("Start from the glow") without starting the timer.
+
 ## Sound
 - [ ] SoundKit and FileDataID sounds play, and are silent when sound is off (`/pp check sound`).
 - [ ] `PlaySoundFile` exists and plays. It is confirmed only by installed addons, not by the API docs; SoundKit sounds still play without it (`/pp check sound`).

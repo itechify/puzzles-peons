@@ -623,6 +623,9 @@ function Combat.makeIntent(run, e, rng)
   elseif a == "dim" then
     -- Dimmed orbs: `n` random orbs cannot match for `turns` moves once it lands.
     intent.n, intent.turns = spec.n, spec.turns
+  elseif a == "forceStart" then
+    -- Forced start: when it lands the next move must begin on one marked orb (no count: the cell is picked then).
+    intent.forced = true
   elseif a == "tape" then
     -- Tape: `n` random columns (axis "col") or rows (axis "row") are taped for `turns` moves once it lands.
     intent.n, intent.axis, intent.turns = spec.n or 1, spec.axis or "col", spec.turns
@@ -828,9 +831,24 @@ function Combat.enemyAct(run, i, rng, events, preemptive)
   elseif a == "tape" then
     ev.taped, ev.lines = ns.Board.tapeLines(run.board, rng, it.axis, it.n or 1, it.turns)
     ev.axis, ev.turns = it.axis, it.turns
+  elseif a == "forceStart" then
+    -- One random orb that is not a wall (a locked orb or taped cell cannot be picked up). One draw, none when no cell is free.
+    local free = {}
+    for c = 1, ns.Board.size(run.board) do
+      if run.board.cells[c] ~= nil and not ns.Board.isWall(run.board, c) then free[#free + 1] = c end
+    end
+    if #free > 0 then
+      run.startCell = free[rng:int(1, #free)]
+      ev.cell = run.startCell
+    end
   elseif a == "bombs" then
     ev.changed = ns.Board.placeBombs(run.board, rng, it.n or 0, it.fuse, it.amount, it.key, e.key)
     ev.to, ev.fuse, ev.dmg = "bomb", it.fuse, it.amount
+  end
+  -- A lock or tape that landed on the forced start cell frees the move instead (the player could not start at all).
+  if run.startCell and ns.Board.isWall(run.board, run.startCell) then
+    run.startCell = nil
+    ev.startCleared = true
   end
   ev.hp = run.hp
   events[#events + 1] = ev

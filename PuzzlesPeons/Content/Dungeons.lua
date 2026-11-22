@@ -67,6 +67,8 @@ ns.Dungeons = {
         text = "Blight orbs fall in with the rest. Match them away before they clog the board." },
       recommended = 8,
       hpMult = 4.5, atkMult = 3.5, rewardMult = 1.5, contractGain = 2, bossDrop = 0.5,
+      -- The Stonetusk Boar opens with a charge: the next move has to start from one marked orb.
+      hazards = { stonetusk_boar = { "charge_mark" } },
       medal = { gold = 150 },
     },
     tutorial = {

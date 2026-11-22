@@ -356,6 +356,14 @@ function Run.validate(run)
     if not VALID_ORB[b.cells[i]] then return false, "board" end
   end
   repairBoardMaps(b)
+  -- A forced start (#25) must still be a free orb on the board; anything else is dropped.
+  if run.startCell ~= nil then
+    local c = run.startCell
+    if type(c) ~= "number" or c ~= math.floor(c) or c < 1 or c > Run.COLS * Run.ROWS or b.cells[c] == nil
+      or ns.Board.isWall(b, c) then
+      run.startCell = nil
+    end
+  end
   if type(run.team) ~= "table" or #run.team == 0 then return false, "team" end
   for _, m in ipairs(run.team) do
     if type(m) ~= "table" or not ns.Creatures[m.key] then return false, "team" end

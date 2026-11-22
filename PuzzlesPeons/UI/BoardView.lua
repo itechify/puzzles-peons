@@ -38,6 +38,8 @@ local ADDON, ns = ...
 --   view:PlayFlood(cells, turns) / view:PlayFloodTick(flooded, receded) / view:PlayDrain(cells)
 --   view:SetFuses(list) / view:PlayExplode(cells, onDone) -> seconds / view:GetFx() (board.fx shape)
 --   view:PlayChanged(cells, toType, onDone, fuses)   -- fuses: cell -> fuse when toType is "bomb"
+-- Forced start (UI/BoardHazards.lua): view:SetStartCell(cell|nil [, animate]) marks the one cell the move may start on with a pulsing gold
+-- ring; a press on any other orb shakes it, shows "Start from the glow" and calls view.onStartRefused(cell).
 -- Tape (UI/BoardHazards.lua): self.tape[i] = turns. A strip overlay on its own layer (over the orbs, under the held orb) with the
 -- count; a taped cell is a wall like a locked orb (lockWall, the pickup refusal, _wallClamp). :PlayTape / :TickTape / :IsWall(i).
 -- Locked orbs (UI/BoardHazards.lua): self.lock[i] = true for a locked orb (read from board.mods; drawn as a steel
@@ -156,6 +158,7 @@ function BoardView.new(parent, opts)
   self.lock = {}    -- cell -> true (Locked orbs)
   self.dim = {}     -- cell -> turns left (Dimmed orbs: the "unmatchable" modifier; moves with its orb)
   self.tape = {}    -- cell -> turns left (Tape: a cell effect; the cell is a wall)
+  self.startCell = nil   -- the one cell the move may start on (a forced start, #25); the owner sets it from the run
   self.lockWall = function(cell) return (self.lock[cell] and self.cells[cell] ~= nil) or self.tape[cell] ~= nil end
 
   local f = CreateFrame("Frame", nil, parent)
@@ -219,6 +222,7 @@ function BoardView.new(parent, opts)
   -- Flooded cells: water over the orbs, under the effects and the held orb (UI/BoardHazards.lua).
   self:_buildWater(base + 8)
   self:_buildTape(base + 9)
+  self:_buildStartMark(base + 10)
 
   self:_buildTimer()
 
@@ -789,6 +793,12 @@ function View:_beginDrag()
   local cell = ns.DragPath.cellAt(self.cols, self.rows, x / self.cs, y / self.cs)
   local orb = self.orbs[cell]
   if not orb or not self.cells[cell] then return end
+  -- A forced start (#25): any other orb is refused with a short note.
+  if self.startCell and cell ~= self.startCell then
+    self:_startRefuse(cell)
+    if self.onStartRefused then self.onStartRefused(cell) end
+    return
+  end
   -- A locked orb or an orb on tape cannot be picked up: it shakes, and the owner may say why (a one-time hint).
   if self.lock[cell] or self.tape[cell] then
     self:_lockedBump(cell)

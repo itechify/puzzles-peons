@@ -173,6 +173,13 @@ local HINTS = {
         if not e.dead and e.intent and e.intent.action == "tape" then return true end
       end
     end },
+  { key = "forceStart", text = "An orb is marked: your next move has to start from the glowing orb. Any other orb is refused.",
+    when = function(vm, board, run)
+      if run and run.startCell then return true end
+      for _, e in ipairs(vm.enemies) do
+        if not e.dead and e.intent and e.intent.action == "forceStart" then return true end
+      end
+    end },
   { key = "poisonOrbs", text = "Poison orbs hurt your team when you match them, a share of max HP for each orb. Leave them be, or cleanse them into Heal.",
     when = function(vm, board)
       for _, t in pairs(board and board.cells or {}) do if t == "poison" then return true end end

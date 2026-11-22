@@ -160,6 +160,28 @@ try {
   await shot('t4-after-stopped-drag-tape-counting', 0);
   // </tape>
 
+  // <start>
+  // #25 Fixed start: the intent and hint, the marked cell, and a press on another orb refused with its note.
+  await lua(`${FIXTURE}
+    local e = run.enemies[1]; e.pattern = { "charge_mark" }; e.step = 1; e.cd = 2
+    e.intent = ns.Combat.makeIntent(run, e, ns.RNG.new(1))
+    ${SYNC}`);
+  await adv(500);
+  console.log('start hint: ' + await lua('local S = PP_NS.Screens.battle._state(); return tostring(S.hintKey)'));
+  await shot('f1-charge-intent-and-hint', 0);
+  await lua(`${FIXTURE}
+    ${HINTS_OFF}
+    run.startCell = 15
+    ${SYNC}`);
+  await adv(300);
+  await shot('f2-marked-start-cell', 0);
+  await evaluate(`{ const p = T.cell(9); T.w().mouseMove(p[0], p[1]); T.w().mouseDown(p[0], p[1]); } true`);
+  await adv(120);
+  await shot('f3-other-orb-refused', 0);
+  await evaluate(`{ const p = T.cell(9); T.w().mouseUp(p[0], p[1]); } true`);
+  await adv(600);
+  // </start>
+
   const errs = await evaluate('T.errors()');
   console.log(JSON.stringify({ out: OUT, errs }));
 } finally {

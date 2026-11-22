@@ -35,7 +35,7 @@ const REQUIRED = [
   'statusTick:noSkyfall',
   // Locked orbs and Poison orbs (Heroic hazards) and their counters.
   'enemyAction:lock', 'enemyAction:poisonOrbs', 'poisonOrbs', 'active:unlock', 'active:cleanse',
-  // Board hazards 2: 'enemyAction:dim', 'statusTick:dim', 'enemyAction:tape', 'statusTick:tape',
+  // Board hazards 2: 'enemyAction:dim', 'statusTick:dim', 'enemyAction:tape', 'statusTick:tape', 'enemyAction:forceStart',
 ];
 
 // Orthogonal paths: each must reach the core exactly as dragged.
@@ -5337,6 +5337,8 @@ const VIEW_HAZ2 = `local S = PP_NS.Screens.battle._state(); local r = PuzzlesPeo
     local tc = S.view.tapeCells and S.view.tapeCells[i]
     if (tc and tc.tex:IsShown() or false) ~= (tp ~= nil) then bad[#bad + 1] = "tapeoverlay" .. i end
   end
+  if S.view.startCell ~= r.startCell then bad[#bad + 1] = "start" end
+  if (S.view.startRing:IsShown() or false) ~= (r.startCell ~= nil) then bad[#bad + 1] = "startring" end
   return table.concat(bad, ",")`;
 const tapeList = (qa) => qa.lua1(`local b = PuzzlesPeonsDB.run.board local out = {} for i = 1, 30 do if b.tape and b.tape[i] then out[#out + 1] = i end end return table.concat(out, ",")`) || '';
 const dimList = (qa) => qa.lua1(`local b = PuzzlesPeonsDB.run.board local out = {} for i = 1, 30 do if PP_NS.Board.isDim(b, i) then out[#out + 1] = i end end return table.concat(out, ",")`) || '';
@@ -5487,6 +5489,38 @@ scenario('hazards2', 'BOARD HAZARDS 2 (#20 to #25) through the real UI: dimmed o
   qa.settle();
   qa.check(tapeList(qa) === '' && qa.lua1(VIEW_HAZ2) === '' && pres('statusTick:tape') > tk0, 'after two moves it is off, in the core and on screen');
 
+  // ---- #25 Fixed start: Charge (the Heroic Stonetusk Boar's action) marks the cell the next move must start from.
+  topUp();
+  const fs0 = pres('enemyAction:forceStart');
+  qa.lua1('PP_PROBE.forceIntent(1, "charge_mark", 1); PP_NS.Screens.battle._sync(false); return 1');
+  qa.advance(50);
+  qa.check(qa.lua1('return PP_NS.Describe.intent(PuzzlesPeonsDB.run.enemies[1].intent)') === 'Charge: your next move starts on a marked orb', 'the forced-start intent says what it does');
+  qa.check(qa.lua1('return PP_NS.Screens.battle._state().hintKey') === 'forceStart', 'the one-time forced-start hint shows with the intent');
+  checkHintClear(qa, 'forced start hint');
+  setRows(QUIET);
+  qa.drag(qa.plan({ weak: true }));
+  qa.settle();
+  qa.check(pres('enemyAction:forceStart') > fs0, 'the charge was presented');
+  const mark = qa.lua1('return PuzzlesPeonsDB.run.startCell');
+  qa.check(typeof mark === 'number', `a start cell is set in the core (${mark})`);
+  qa.check(qa.lua1(VIEW_HAZ2) === '', `the ring on screen is on the committed cell (${qa.lua1(VIEW_HAZ2)})`);
+  quietEnemy();
+  // Pressing any other orb is refused: no drag, no turn, a short note (a float text appears on the board).
+  const other = mark === 1 ? 2 : 1;
+  const nbOf = (c, avoid) => [c + 1, c - 1, c + 6, c - 6].find((x) => x >= 1 && x <= 30 && x !== avoid && Math.abs(((x - 1) % 6) - ((c - 1) % 6)) <= 1);
+  let t1 = turn();
+  const lp = qa.lua1('return PP_PROBE.lastPath');
+  qa.drag([other, nbOf(other, mark)]);
+  qa.settle();
+  qa.check(turn() === t1 && qa.lua1('return PP_PROBE.lastPath') === lp, 'a press on another orb starts no drag and passes no turn');
+  qa.check(qa.lua1('return PP_NS.Screens.battle._state().view:IsDragging()') === false, 'no drag is left open');
+  qa.check(qa.lua1('return PuzzlesPeonsDB.run.startCell') === mark && qa.lua1(VIEW_HAZ2) === '', 'the mark is still there and the ring still shows');
+  // The marked orb moves: the move counts and the mark goes (core and screen).
+  topUp();
+  qa.drag([mark, nbOf(mark, 0)]);
+  qa.settle();
+  qa.check(turn() === t1 + 1 && qa.lua1('return PuzzlesPeonsDB.run.startCell') == null && qa.lua1(VIEW_HAZ2) === '', 'a move from the marked cell counts and uses the mark up');
+
   // ---- /reload keeps the dimming and the tape.
   topUp();
   setRows(QUIET);
@@ -5498,6 +5532,13 @@ scenario('hazards2', 'BOARD HAZARDS 2 (#20 to #25) through the real UI: dimmed o
   qa.settle();
   qa.check(qa.screen() === 'battle', 'back in the battle after /reload');
   qa.check(dimList(qa) === '9,14' && tapeList(qa) === '6,12,18,24,30' && qa.lua1(VIEW_HAZ2) === '', `the saved run kept its dimming and tape and the view shows them (${dimList(qa)} / ${tapeList(qa)})`);
+  qa.lua1('local r = PuzzlesPeonsDB.run; r.startCell = 8; PP_NS.Screens.battle._sync(false); return 1');
+  qa.check(qa.lua1(VIEW_HAZ2) === '', 'a set-up forced start shows its ring');
+  qa.reload(cov);
+  qa.open();
+  qa.settle();
+  qa.check(qa.lua1('return PuzzlesPeonsDB.run.startCell') === 8 && qa.lua1(VIEW_HAZ2) === '', 'the saved run kept its forced start and the view shows it');
+  qa.lua1('local r = PuzzlesPeonsDB.run; r.startCell = nil; PP_NS.Screens.battle._sync(false); return 1');
 
   // ---- A reroll (a test-only active, added after the reload) drops the dimming on screen too.
   qa.lua1(`local ns = PP_NS
@@ -5529,7 +5570,7 @@ scenario('hazards2', 'BOARD HAZARDS 2 (#20 to #25) through the real UI: dimmed o
   // ---- Long intents on three enemies (so textfit measures them).
   qa.lua1(`local ns = PP_NS; local run = PuzzlesPeonsDB.run; local base = run.enemies[1]
     for k = 1, 3 do local c = ns.Util.deepCopy(base); c.dead = false; c.status = {}; c.atk = 2400; run.enemies[k] = c end
-    PP_PROBE.forceIntent(1, "numbing_chill", 2); PP_PROBE.forceIntent(2, "duct_tape", 2)
+    PP_PROBE.forceIntent(1, "numbing_chill", 2); PP_PROBE.forceIntent(2, "duct_tape", 2); PP_PROBE.forceIntent(3, "charge_mark", 2)
     ns.Screens.battle._sync(false) return 1`);
   qa.advance(300);
   qa.checkIdle('after the second hazards');

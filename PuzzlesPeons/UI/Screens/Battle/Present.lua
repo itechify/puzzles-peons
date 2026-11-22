@@ -660,6 +660,11 @@ function Present.enemyAction(ev, seq)
         S.view:PlayFlood(ev.cells, ev.turns)
       end
       -- Locked orbs: the padlocks close on the orbs the enemy chose (a lock never changes the orb's type).
+      if ev.action == "forceStart" and ev.cell then
+        S.view:SetStartCell(ev.cell, true)
+        play("convert")
+      end
+      if ev.startCleared then S.view:SetStartCell(nil) end
       if ev.action == "tape" and ev.taped and #ev.taped > 0 then
         S.view:PlayTape(ev.taped, ev.turns)
         play("convert")

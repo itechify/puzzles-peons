@@ -430,7 +430,7 @@ export class QA {
       local best, bestScore = nil, -1
       for k = 1, 300 do
         local b = Board.copy(run.board)
-        local start = rng:int(1, 30)
+        local start = run.startCell or rng:int(1, 30)   -- a forced start (#25)
         local path = { start }
         local cur = start
         for s = 1, rng:int(3, 12) do

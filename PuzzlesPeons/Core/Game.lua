@@ -651,7 +651,8 @@ end
 -- rejected with "locked" (no turn, no RNG drawn), not cut short. BoardView and DragPath never produce one,
 -- so a rejection here means a scripted or stale path. Locked cells never move during a path (only the held
 -- orb and the orbs it swaps with do, and neither is locked), so checking the board as it is now is exact.
-local function checkPath(board, path)
+-- A forced start (run.startCell, an enemy's Charge): the path must begin on that cell, else "start" (no turn, no RNG).
+local function checkPath(board, path, startCell)
   if type(path) ~= "table" or #path < 2 then return nil, "noSwap" end
   local n = ns.Board.size(board)
   for k = 1, #path do
@@ -671,6 +672,7 @@ local function checkPath(board, path)
       if ns.Board.isLocked(board, path[k]) then return nil, "locked" end
     end
   end
+  if startCell and path[1] ~= startCell then return nil, "start" end
   -- Tape (a cell effect, Board.isTaped) is a wall in the same way: reason "taped".
   if board.tape then
     for k = 1, #path do
@@ -684,8 +686,9 @@ end
 function Game.submitMove(db, path, now)
   local run = db.run
   if not run then return {}, "noRun" end
-  local swaps, why = checkPath(run.board, path)
+  local swaps, why = checkPath(run.board, path, run.startCell)
   if not swaps then return {}, why end
+  run.startCell = nil   -- the forced start is used up by an accepted move; an enemy may force the next one
 
   local Board, Combat = ns.Board, ns.Combat
   local events = {}

@@ -144,6 +144,7 @@ function Battle._onMoveFinished(path)
   local db = ns.db
   if not db or not db.run or not ns.Game then return end
   setBusy(true)
+  s.view:SetStartCell(nil)   -- the forced start is used up (or refused: the sync below puts it back)
   local events, reason = ns.Game.submitMove(db, path, clock())
   if reason or not events or #events == 0 then
     -- Rejected (no turn passed): show the committed board again.
