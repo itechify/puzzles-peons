@@ -299,6 +299,8 @@ function Book.detail(profile, key)
   if state == "unknown" then return d end
   d.name, d.family2, d.attr, d.sub, d.rarity, d.retired = c.name, c.family2, c.attr, c.sub, c.rarity or 1, c.retired
   d.starter = Book.isStarter(key)
+  -- Contract-only creatures (#27-#31) never drop: the book says where they come from instead.
+  d.contractOnly = c.contractOnly and true or nil
   -- Evolution, named only when the other form is known to the player.
   if c.evolvedFrom and Book.state(profile, c.evolvedFrom) ~= "unknown" then
     d.evolvedFrom, d.evolvedFromName = c.evolvedFrom, ns.Creatures[c.evolvedFrom].name

@@ -125,7 +125,10 @@ end
 -- (boss, 100% first clear)", "Fights in Blackfathom Deeps (elite)". nil when the creature appears nowhere.
 function D.bookPlaceSummary(d)
   local places = d and d.places or {}
-  if #places == 0 then return nil end
+  if #places == 0 then
+    if d and d.contractOnly then return "Joins only through a recruitment contract." end
+    return nil
+  end
   local parts, drops = {}, false
   for _, p in ipairs(places) do
     local label
@@ -153,6 +156,7 @@ function D.bookWhereLine(d)
   end
   if d.evolvedFromName then return "Evolves from " .. d.evolvedFromName end
   if d.starter then return "A starter squad creature" end
+  if d.contractOnly then return "Joins through a contract" end
   return nil
 end
 

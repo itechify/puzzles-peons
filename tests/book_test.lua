@@ -337,3 +337,15 @@ end)
 T.test("statLine formats whole numbers", function()
   T.eq(Book.statLine(1, { hp = 138, atk = 53, rcv = 14 }), "Lv 1: HP 138  ATK 53  RCV 14")
 end)
+
+T.test("a contract-only creature's detail says it comes from a contract (it has no drop place)", function()
+  local key
+  for k, c in pairs(ns.Creatures) do if c.contractOnly then key = k; break end end
+  T.ok(key ~= nil, "the content has contract-only creatures")
+  local p = ns.Profile.new()
+  p.seen = { [key] = true }
+  local d = ns.Book.detail(p, key)
+  T.eq(d.state, "seen")
+  T.eq(#d.places, 0)
+  T.ok(d.contractOnly)
+end)
