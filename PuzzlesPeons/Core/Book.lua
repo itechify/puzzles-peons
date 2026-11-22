@@ -146,6 +146,10 @@ function Book.owned(profile, key)
   local c = ns.Creatures[key]
   local guard = 0
   while c and c.evolvesTo and guard < 8 do
+    for _, choice in ipairs(c.evolutionChoices or {}) do
+      e = ns.Profile.findByKey(profile, choice)
+      if e then return e, choice end
+    end
     e = ns.Profile.findByKey(profile, c.evolvesTo)
     if e then return e, c.evolvesTo end
     c = ns.Creatures[c.evolvesTo]

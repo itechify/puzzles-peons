@@ -153,6 +153,8 @@ function D.bookWhereLine(d)
   end
   if d.evolvedFromName then return "Evolves from " .. d.evolvedFromName end
   if d.starter then return "A starter squad creature" end
+  local def = D.def(d.key)
+  if def and def.contractOnly then return "Available through contracts" end
   return nil
 end
 
@@ -206,7 +208,7 @@ function D.bookGroupTooltip(g, mode)
   local body = { "Owned " .. fmtInt(g.owned or 0) .. " of " .. fmtInt(g.total or 0) .. ". Seen " .. fmtInt(g.seen or 0) .. "." }
   if mode == "dungeon" then
     if g.id == "starter" then
-      body[#body + 1] = { "The three starter squads and the forms their leaders evolve into.", "dim" }
+      body[#body + 1] = { "The three starter squads and their evolved forms.", "dim" }
     elseif g.id == "retired" then
       body[#body + 1] = { "No longer drops anywhere. Yours still plays.", "dim" }
     else

@@ -501,7 +501,7 @@ T.test("evolution needs max level, the trophy and gold; keeps level and skill", 
   local db = newDb("kobold")
   local p = db.profile
   local e = p.collection[1]
-  T.eq(select(2, Game.evolve(db, 2)), "noEvolution")
+  T.eq(select(2, Game.evolve(db, 2)), "notMaxLevel")
   T.eq(select(2, Game.evolve(db, 1)), "notMaxLevel")
   e.level = ns.Progression.maxLevel("kobold_geomancer")
   e.skill = 1
@@ -627,7 +627,7 @@ T.test("trophies come from the first clear only; boss recruits drop 100% on it",
   Game.startRun(db, "elwynn", 5)
   for _ = 1, db.run.floors do winFloor(db) end
   T.eq(db.lastResult.firstClear, false)
-  T.eq(db.lastResult.items, {})
+  for _, key in ipairs(db.lastResult.items) do T.eq(ns.Items[key].kind, "material") end
   T.eq(db.profile.items.hogger_paw, 1)
 end)
 

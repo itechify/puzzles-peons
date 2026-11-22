@@ -180,3 +180,19 @@ The audit looks for the client's UI extract beside the repo (`../bispector/_scra
 - Match three combos with Prowler and observe FOLLOW-UP after member hits; skip/reload must preserve HP.
 - Match without Heal with Murloc Minor Oracle; confirm flat healing before enemy actions and no poison cure.
 - No new WoW API was introduced. Emulator images use model placeholders and cannot verify client meshes.
+
+
+## Material evolutions (#35)
+
+- In Team, inspect a level-12 Timber Wolf with a Wildheart Seed and 600 gold. Evolve must show
+  Elder Wolf and Winter Wolf, their retained-level stats, and cap/skill tooltips on Choose.
+  Cancel, reopen, choose either form, cancel the cost confirmation, then confirm. Costs must
+  be spent once and the selected form must survive reload. Check all three branch pickers.
+- Verify four-star forms display all stars, and long names and evolution requirements fit.
+- On return trips after a normal first clear, confirm floor materials appear in victory items,
+  survive reload, and are lost on defeat or abandonment. First-clear runs must not roll them.
+- Forms reuse their base models and portraits. The extractor verified all 36 pairs against
+  local CASC build 1.60.1.71037 using cached 1.60.1.70959 display tables. Check those displays
+  in the 70959 client too. Distinct evolved skins and portraits remain an art follow-up.
+- No new WoW APIs. Emulator screenshots cover the picker, confirmation and evolved detail;
+  they do not prove client model or font fidelity.

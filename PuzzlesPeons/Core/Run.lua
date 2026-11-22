@@ -388,6 +388,9 @@ function Run.validate(run)
   local ns_ = run.status.noSkyfall
   local nsTurns = type(ns_) == "table" and tonumber(ns_.turns) or nil
   run.status.noSkyfall = (nsTurns and nsTurns >= 1) and { turns = math.min(20, math.floor(nsTurns)) } or nil
+  run.materialEligible = run.materialEligible == true or nil
+  local materialRng = tonumber(run.materialRng)
+  run.materialRng = materialRng and materialRng == math.floor(materialRng) and materialRng >= 1 and materialRng < 2147483647 and materialRng or nil
   if type(run.earned) ~= "table" then run.earned = {} end
   run.earned.xp = tonumber(run.earned.xp) or 0
   run.earned.gold = tonumber(run.earned.gold) or 0

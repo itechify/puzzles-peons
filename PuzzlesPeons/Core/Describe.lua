@@ -485,6 +485,7 @@ function Describe.itemUse(itemKey)
   if #keys == 0 then return nil end
   local names = {}
   for i, key in ipairs(keys) do names[i] = ns.Creatures[key].name end
+  if #names > 3 then return "Evolves " .. fmtInt(#names) .. " creatures. Open Team to choose one." end
   return "Evolves " .. table.concat(names, " or ")
 end
 

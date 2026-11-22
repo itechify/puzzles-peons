@@ -367,7 +367,8 @@ local function finishRun(db, result, events, opts)
     if rw.trophy and firstClear then items[#items + 1] = rw.trophy end
     for _, it in ipairs(type(earned.items) == "table" and earned.items or {}) do items[#items + 1] = it end
     for _, it in ipairs(items) do
-      p.items[it] = (p.items[it] or 0) + 1
+      if ns.Items[it] and ns.Items[it].kind == "material" then Game.grantMaterial(db, it, 1)
+      else p.items[it] = (p.items[it] or 0) + 1 end
       table.insert(rewards.items, it)
     end
     local prog = p.dungeons[run.dungeon] or { unlocked = true, clears = 0 }
@@ -472,6 +473,8 @@ local function advanceIfCleared(db, rng, events, now)
   run.earned.xp = run.earned.xp + (rw.floorXp or 0)
   run.earned.gold = run.earned.gold + (rw.floorGold or 0)
   run.earned.floors = (run.earned.floors or 0) + 1
+  local material = Game.rollMaterial(run)
+  if material then run.earned.items[#run.earned.items + 1] = material end
   -- xp/gold: the running totals so far, with the Heroic multiplier (what a victory would pay for them).
   local mult = rewardMult(run)
   events[#events + 1] = { type = "floorClear", floor = run.floor, floors = run.floors,
@@ -575,6 +578,7 @@ function Game.startRun(db, dungeonKey, seed, opts)
   -- A Heroic run is never a first clear (no 100% boss drop, no first-clear bonus or trophy).
   local run = ns.Run.new(p, dungeonKey, seed, { id = id, tutorial = tutorial, heroic = heroic,
     firstClear = (not heroic) and isFirstClear(p, dungeonKey) or nil })
+  run.materialEligible = not isFirstClear(p, dungeonKey) or nil
   -- Supplies (Revision 3): the loadout, as far as the bag holds it, leaves the bag for the run.
   run.supplies = {}
   if type(p.bag) ~= "table" then p.bag = {} end
@@ -779,18 +783,39 @@ function Game.train(db, uid)
     catchUp = catchUp or nil } }
 end
 
-function Game.evolve(db, uid)
+-- Shared grant hook for dungeon rewards and the future Candles shop. No currency is spent here.
+function Game.grantMaterial(db, key, count)
+  local item = ns.Items[key]
+  if not item or item.kind ~= "material" or type(count) ~= "number" or count ~= count or count == math.huge or count < 1 then return false end
+  db.profile.items = db.profile.items or {}
+  db.profile.items[key] = math.min(9999, (db.profile.items[key] or 0) + math.floor(count))
+  return true
+end
+
+-- Called once for each cleared floor. Its stream never advances combat or recruiting RNG.
+function Game.rollMaterial(run)
+  if run.materialEligible ~= true then return nil end
+  local rng = ns.RNG.new(run.materialRng or ns.RNG.seedFrom("materials", ns.Util.fmtInt(run.seed or 1)))
+  local key
+  if rng:float() < 0.2 then key = ns.MaterialOrder[rng:int(1, #ns.MaterialOrder)] end
+  run.materialRng = rng.state
+  return key
+end
+
+function Game.evolve(db, uid, target)
+  if db.run then return false, "inRun" end
   local p = db.profile
   local e = p.collection[uid]
   if not e then return false, "unknown" end
-  local ok, reason = ns.Progression.canEvolve(p, e)
+  if not target and #ns.Progression.evolutionChoices(e.key) > 1 then return false, "choiceRequired" end
+  local ok, reason = ns.Progression.canEvolve(p, e, target)
   if not ok then return false, reason end
   local c = ns.Creatures[e.key]
   p.gold = p.gold - (c.evolveGold or 0)
   if (c.evolveGold or 0) > 0 then p.lastSpend = p.nextRunId end
   if c.evolveItem then p.items[c.evolveItem] = p.items[c.evolveItem] - 1 end
   local from = e.key
-  e.key = c.evolvesTo
+  e.key = target or c.evolvesTo
   ns.Profile.markSeen(p, e.key)
   -- The new form keeps level, XP and skill level; its higher cap leaves room to grow.
   return true, { { type = "evolve", uid = uid, from = from, key = e.key } }

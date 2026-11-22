@@ -37,6 +37,7 @@ local function dungeonCreatures(dk)
   for _, k in ipairs(ns.DungeonOrder) do for key in pairs(floorCreatures(k)) do anywhere[key] = true end end
   local out = floorCreatures(dk)
   for key in pairs(floorCreatures(dk)) do
+    for _, branch in ipairs(ns.Creatures[key].evolutionChoices or {}) do if not anywhere[branch] then out[branch] = true end end
     local to = ns.Creatures[key].evolvesTo
     while to and not anywhere[to] do out[to] = true; to = ns.Creatures[to].evolvesTo end
   end
@@ -191,7 +192,7 @@ T.test("entries list every creature but an unowned retired one, in a stable orde
   T.eq(entries[1].key, "murloc_tidehunter")
   T.eq(entries[2].key, "murloc_tidecaller")
   T.eq(entries[3].key, "murloc_forager")
-  T.eq(entries[6].key, "kobold_geomancer")
+  T.eq(entries[9].key, "kobold_geomancer")
   local first = {}
   for i, e in ipairs(entries) do first[e.key] = i end
   T.ok(first.murloc_tidehunter < first.timber_wolf, "starters before Elwynn")
@@ -214,7 +215,7 @@ T.test("counts: a fresh save owns its four starters and has seen them plus the l
   local c = Book.counts(db.profile)
   T.eq(c.total, expectedTotal(db.profile))
   T.eq(c.owned, 4)
-  T.eq(c.seen, 5)
+  T.eq(c.seen, 8)
 end)
 
 T.test("family groups partition the entries; dungeon groups match the dungeons' floors", function()
@@ -263,7 +264,7 @@ T.test("family groups partition the entries; dungeon groups match the dungeons' 
   local starter = dun[ids.starter]
   T.eq(ids.starter, 1, "the starter squads come first")
   T.eq(starter.name, "Starter squads")
-  T.eq(starter.total, 15, "12 starters and 3 evolutions")
+  T.eq(starter.total, 24, "12 starters and their 12 evolutions")
   T.eq(ids.retired, nil, "no retired group without the Skeleton")
   -- A creature that drops in two dungeons is in both groups.
   local function has(g, key) for _, e in ipairs(g.entries) do if e.key == key then return true end end return false end

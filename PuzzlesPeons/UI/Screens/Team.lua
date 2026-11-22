@@ -65,7 +65,7 @@ local function createDetail(f)
   d.name:SetJustifyH("LEFT")
 
   d.stars = {}
-  for i = 1, 3 do
+  for i = 1, 4 do
     local star = d:CreateTexture(nil, "OVERLAY")
     star:SetTexture(Theme.Tex("star"))
     star:SetBlendMode("ADD")
@@ -207,7 +207,7 @@ local function updateDetail(f, animateXp)
   for _, part in ipairs(d.parts) do part:SetShown(has) end
   d.empty:SetShown(not has)
   if not has then
-    for i = 1, 3 do d.stars[i]:Hide() end
+    for i = 1, 4 do d.stars[i]:Hide() end
     return
   end
 
@@ -218,7 +218,7 @@ local function updateDetail(f, animateXp)
   d.portrait:SetCreature(entry.key)
   d.name:SetText(def.name or entry.key)
   Theme.SetColor(d.name, Theme.rarity[def.rarity or 1] or "text")
-  for i = 1, 3 do d.stars[i]:SetShown(i <= (def.rarity or 1)) end
+  for i = 1, 4 do d.stars[i]:SetShown(i <= (def.rarity or 1)) end
   d.kind:SetText(D.attrText(def) .. "   " .. D.familyText(def))
   d.level:SetText("Level " .. fmtInt(level) .. " / " .. fmtInt(maxLevel))
 
@@ -715,15 +715,55 @@ local function create(parent)
     self:Refresh(true)
   end
 
-  function f:Evolve()
+  function f:Evolve(target)
+    if self.branchPicker then self.branchPicker:Hide() end
     local D = UI.Data
     local entry = D.entry(self.selected)
-    local evo = entry and D.evolve(entry.uid)
+    local evo = entry and D.evolve(entry.uid, target)
     if not evo then return end
     self.armed = nil
     if not evo.can then
       self.message:Say(evo.reason or D.reason("noEvolution"))
       self:Refresh()
+      return
+    end
+    if not target and #evo.choices > 1 then
+      local picker = self.branchPicker or W.Panel(self, "leather")
+      self.branchPicker = picker
+      picker.uid = entry.uid
+      picker.rows = picker.rows or {}
+      picker:SetSize(INNER, 240)
+      picker:SetPoint("CENTER")
+      picker:SetFrameLevel(self:GetFrameLevel() + 30)
+      picker:EnableMouse(true)
+      if not picker.title then
+        picker.title = W.Text(picker, "header", "Choose a form", "gold")
+        picker.title:SetPoint("TOP", 0, -12)
+      end
+      for i, result in ipairs(evo.results) do
+        local row = picker.rows[i] or {}
+        picker.rows[i] = row
+        row.key = result.key
+        local y = -42 - (i - 1) * 78
+        if not row.name then
+          row.name = W.Text(picker, "normal", nil, "text")
+          row.name:SetPoint("TOPLEFT", 12, y)
+          row.stats = W.Text(picker, "small", nil, "dim")
+          row.stats:SetPoint("TOPLEFT", 12, y - 20)
+          row.button = W.Button(picker, { text = "Choose", width = 76, height = 26,
+            onClick = function() picker:Hide(); self.selected = picker.uid; self:Evolve(row.key) end })
+          row.button:SetPoint("TOPRIGHT", -12, y)
+        end
+        row.name:SetText(result.name)
+        row.stats:SetText(result.summary)
+        row.button:SetTip(result.name, { result.detail })
+      end
+      if not picker.close then
+        picker.close = W.Button(picker, { text = "Not yet", width = 90, height = 26,
+          onClick = function() picker:Hide() end })
+        picker.close:SetPoint("BOTTOM", 0, 12)
+      end
+      picker:Show()
       return
     end
     local cost = {}
@@ -736,7 +776,7 @@ local function create(parent)
       text = "It becomes " .. evo.toName .. ". This uses " .. table.concat(cost, " and ") .. " and can't be undone.",
       acceptText = "Evolve", cancelText = "Not yet",
       onAccept = function()
-        if self:Act(fromName .. " evolved into " .. evo.toName .. "!", "evolve", uid) then W.Sound("levelup") end
+        if self:Act(fromName .. " evolved into " .. evo.toName .. "!", "evolve", uid, evo.to) then W.Sound("levelup") end
         self:Refresh()
       end,
     })
@@ -898,6 +938,7 @@ local function show(f, uid)
 end
 
 local function hide(f)
+  if f.branchPicker then f.branchPicker:Hide() end
   f.armed = nil
   f.message:Clear()
   W.StopAnimations(f.detail.xp)
