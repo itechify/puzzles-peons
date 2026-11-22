@@ -526,6 +526,12 @@ bombs and Poison are not in the cycle and stay as they are. The orb keeps its mo
 same rule at each swap of the drag, so the orb flips on screen while you hold it (the held orb too, if you drag it across a spinner), and the committed board is the one on screen.
 Enemy action `spinners{n, turns}`. Heroic: the Twilight Aquamancer (Blackfathom) opens with Whirlpool, four cells for three moves. A ring of three arrows marks a spinner, with the count.
 
+**Heroic effect of the second wave** (sim, 40 runs, 160 samples, hazards at the front of the enemy's cycle; the bots read the core, so covers and clouds cost them nothing and any change
+comes from the action each hazard displaces). Westfall (levels 12 and 14), Elwynn (8 and 10), Shadowfang (20 and 22) and Blackfathom (24 and 25) stay within the noise of 40 runs (about 5 points):
+every row moves 8 points or less (Shadowfang evolved leaders lose up to 8, Blackfathom murloc* gains 8). Deadmines Heroic was the exception: the Engineer's tape and VanCleef's smokescreen each take the
+place of an attack, and the pooled win rate went from 61% to 73% (single rows up 12 to 27 points). Its `atkMult` is now 2.05 (was 1.9), which puts the pooled rate at 63% (rows: murloc 43/48,
+murloc* 80/88, kobold 65/78, kobold* 100/100, peon 13/20, peon* 63/57 at levels 16/18). The normal-mode sim is byte-identical.
+
 **Fixed start position (#25, the optional run field `run.startCell`).** An enemy marks one random orb a move can start from (not a locked orb or a taped cell, and with at least one free neighbour to swap with) and the team's next move
 has to start there. `Game.submitMove` rejects any other path with the reason `"start"` (no turn, no RNG); the board view refuses the press before that (the orb shakes, "Start from
 the glow" floats up) and draws a pulsing gold ring on the marked orb. An accepted move uses the mark up, so an enemy can mark again the same turn; an active or a supply leaves it

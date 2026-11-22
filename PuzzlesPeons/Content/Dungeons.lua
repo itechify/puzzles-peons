@@ -165,7 +165,9 @@ ns.Dungeons = {
       modifier = { key = "fog", name = "Fog of the Foundry", seconds = 1, combos = 1,
         text = "You get 1 s less to move, and boss shields need 1 more combo." },
       recommended = 16,
-      hpMult = 2.5, atkMult = 1.9, rewardMult = 1.5, contractGain = 2, bossDrop = 0.5,
+      -- atkMult 2.05 (was 1.9): the Engineer's tape and VanCleef's smokescreen each take the place of an attack, which made the sim
+      -- 12 to 27 points easier (pooled win rate 61% to 73%); 2.05 puts it back at about 62%.
+      hpMult = 2.5, atkMult = 2.05, rewardMult = 1.5, contractGain = 2, bossDrop = 0.5,
       -- The Goblin Engineer opens by taping a column shut; VanCleef opens in a smokescreen that covers five orbs.
       hazards = { goblin_engineer = { "duct_tape" }, edwin_vancleef = { "smokescreen" } },
       medal = { gold = 500 },
