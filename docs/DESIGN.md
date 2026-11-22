@@ -1225,4 +1225,14 @@ has Beast Killer for Enhanced Attack, Rhahk'Zor Two-Pronged for an Enhanced HP, 
 
 None of these creatures is on a team of the default balance sim (starter squads, their evolved leaders, the helpers and the rosters), so
 `sim.lua 30` is byte-identical before and after (checked). The only change the sim sees is Heroic Arugal's opener:
-`sim.lua 30 160 "shadowfang heroic"` before and after, below.
+`sim.lua 30 160 "shadowfang heroic"` before and after (win % / mean winning turns; murloc / kobold / peon, each with its helper):
+
+| Heroic Shadowfang | Before | After |
+|---|---|---|
+| L20 unevolved leader | 40 / 13 / 23 (16.9 / 19.8 / 17.4) | 30 / 10 / 20 (16.9 / 21.3 / 17.5) |
+| L20 evolved leader | 87 / 53 / 83 (14.4 / 17.4 / 13.5) | 70 / 43 / 83 (14.8 / 17.4 / 13.8) |
+| L22 unevolved leader | 40 / 13 / 23 | 30 / 10 / 20 |
+| L22 evolved leader | 83 / 60 / 90 (14.2 / 16.7 / 13.7) | 80 / 57 / 90 (14.5 / 16.8 / 13.9) |
+
+Pooled, evolved leaders at the recommended level 20 go from 74% to 65%, inside the 60 to 80% Heroic band, so nothing was retuned. The Kobold squad
+(53 to 43%) was already the low row; a 2-turn Awoken Bind on Arugal is the lever if it needs to come back up.
