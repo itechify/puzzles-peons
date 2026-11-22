@@ -296,7 +296,9 @@ function Run.new(profile, dungeonKey, seed, opts)
     run.board = ns.Board.fromRows(dungeon.tutorial.board)
     run.tutorial.path = Util.copy(dungeon.tutorial.path)
   else
-    run.board = ns.Board.fill(ns.Board.new(Run.COLS, Run.ROWS), rng)
+    -- The board's size: 6 x 5, or the 7 x 6 a leader grants (Skills.boardSizeOf, #48). The tutorial board above is always 6 x 5.
+    local cols, rows = ns.Skills.boardSizeOf(team)
+    run.board = ns.Board.fill(ns.Board.new(cols or Run.COLS, rows or Run.ROWS), rng)
   end
   run.rng = rng.state
   return run
@@ -402,7 +404,7 @@ function Run.validate(run)
   -- A forced start (#25) must still be an orb a move can start from (a free orb with a free neighbour); anything else is dropped.
   if run.startCell ~= nil then
     local c = run.startCell
-    if type(c) ~= "number" or c ~= math.floor(c) or c < 1 or c > Run.COLS * Run.ROWS or not ns.Board.canStartFrom(b, c) then
+    if type(c) ~= "number" or c ~= math.floor(c) or c < 1 or c > b.cols * b.rows or not ns.Board.canStartFrom(b, c) then
       run.startCell = nil
     end
   end

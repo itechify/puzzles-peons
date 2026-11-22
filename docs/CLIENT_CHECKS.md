@@ -83,6 +83,11 @@ animations exist), sounds (only with `sound`), font metrics, and memory. Items b
 ## Board hazard layers (#20 to #25)
 - [ ] Overlays stack as intended: water below clouds below tape below spinners below the start ring, with sparkles and the held orb on top. The board frame's children use distinct frame levels (8, 9, 10, 11, 13, effects 12), so the draw order should not depend on creation order; check a taped cell inside a cloud and a start ring inside a cloud.
 
+## 7x6 board (#47, #48)
+- [ ] A 7x6 run (lead with the Gnome Surveyor or Kobold Trailblazer, both contract targets) fits the window: the board is 371 x 318 with 53 px orbs, flush with the bottom edge, no part of it under the window border. At UI scale 1.0 the window can shrink to 70% and the cells stay clickable; at UI scale 0.64 the window cannot go under 100% and a cell is about 34 screen px.
+- [ ] Dragging across the whole width and down the whole height of the 7x6 board is as easy as on 6x5 (the hysteresis is 6 px at this size); every overlay (tape, clouds, covers, dimming, spinners, water, bombs, sparkles, padlocks, the start ring) sits on its cell and reads at 53 px, including the numbers.
+- [ ] Switching between a 7x6 run and a 6x5 run (Home, new run) shows the right board each time with no leftover frame, and the window floor goes back up and down with it.
+
 ## Dimmed orbs (#24)
 - [ ] A dimmed orb (darkened, the number at its foot) reads as "out of play" next to normal orbs and the number stays legible on every orb colour. The Tormented Spirit's "Numbing Chill: dims 4 orbs, 2 turns" fits its intent line.
 

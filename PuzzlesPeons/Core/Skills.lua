@@ -43,6 +43,23 @@ function Skills.leaderDef(run)
   return leader and ns.Leaders and ns.Leaders[leader.leader] or nil
 end
 
+-- The board size the slot-1 LEADER grants the run (effect `boardSize = "7x6"`, #48): cols, rows, or nil for the default 6x5.
+-- Only the leader counts, not the slot-5 helper: the helper's leader skill still multiplies like any other, but a helper
+-- could otherwise switch a strong leader onto the bigger board, which the leaders that grant it are priced against (they
+-- carry weaker multipliers). An effect that names a size a run may not have (Run.isBoardSize) grants nothing.
+function Skills.boardSizeOf(team)
+  local leader = type(team) == "table" and team[1] or nil
+  local def = type(leader) == "table" and ns.Leaders and ns.Leaders[leader.leader] or nil
+  for _, e in ipairs(def and def.effects or {}) do
+    if e.kind == "boardSize" then
+      local c, r = tostring(e.size or ""):match("^(%d+)x(%d+)$")
+      c, r = tonumber(c), tonumber(r)
+      if c and r and ns.Run and ns.Run.isBoardSize(c, r) then return c, r end
+    end
+  end
+  return nil
+end
+
 -- Normalizes defs (nil | def | {def, ...}) into a list.
 local function asList(defs)
   if defs == nil then return {} end

@@ -34,10 +34,19 @@ six real orbs at equal weight and never Blight.
 
 ## Board and the move
 
-- The board is 6 columns x 5 rows. A new board never contains a ready match.
-- **Board size (Core, #46):** a run's board carries its own size. Only 6 x 5 (the default) and 7 x 6 are valid
-  (`Run.BOARD_SIZES`); a saved run of either size resumes, and any other size is refused. Nothing in play grants 7 x 6
-  yet, and the battle layout still draws 6 x 5.
+- The board is 6 columns x 5 rows, or 7 x 6 when the leader grants it. A new board never contains a ready match.
+- **Board size (Core, #46, #47, #48):** a run's board carries its own size. Only 6 x 5 (the default) and 7 x 6 are valid
+  (`Run.BOARD_SIZES`); a saved run of either size resumes, and any other size is refused. A **leader effect `boardSize = "7x6"`**
+  makes the run start on 7 x 6: only the slot-1 leader counts (`Skills.boardSizeOf`), never the helper, because the two leaders that grant it
+  (Wide Survey, Open Cavern) are priced against that board and a helper would let any strong leader borrow it. The tutorial run is
+  always 6 x 5. The battle draws the size the run has: a 6 x 5 board takes the 384 x 320 board area with 64 px cells; a 7 x 6 board fits
+  the same area with 53 px cells (371 x 318, centred across, flush with the window's bottom), so the 400 x 660 window never changes. A
+  7 x 6 cell is 17% smaller (69% of the area). While a 7 x 6 run is on screen the window's smallest scale follows the 53 px cell
+  (`UI.SetBoardCell`): at UI scale 1.0 the floor is still 0.70 (a 37 px cell); at UI scale 0.64 the floor would be 1.06, which the window
+  cannot exceed, so it stops at 1.0 and the cell is **34 px on screen**, 2 px under the usual 36 px floor, which is accepted (the orb is
+  still 31 px and the drag hysteresis 4 px). Every board hazard sizes itself from the board, not from 6 x 5 numbers: the cave-in rubble (cols +
+  rows - 1 cells), a bottom-row flood (7 cells), taped lines (6 tall, 7 wide), cloud patches, the forced start and every cap
+  (`Board.lockMax`, `Board.poisonMax` keep the 6 x 5 share of the cells: 12 and 8 on 30 cells, 17 and 11 on 42).
 - **Pick up** any orb with the left mouse button. As the cursor moves, the held orb swaps with every cell it enters, diagonals
   included; moving back swaps back.
 - The **move timer** starts on the first swap, not on pickup, so you can pick up and think. Base time is 6 s (Standard); the
@@ -486,6 +495,22 @@ screen paints every row from what the core lists, so a new kind needs no change 
 Candles (`how`), or the shop does not list it.
 
 ## Pacing targets
+
+**Leader-granted 7 x 6 (#48).** A bigger board is worth a lot by itself (the research sim, `docs/research/board_sizes.md`, measured +19.5 win points over
+102 configurations), so the leaders that grant it carry weaker multipliers. `bash scripts/lua.sh tools/sim/sim.lua 100 160 wide` (opt-in, the default
+rows are untouched) plays the Peon Work Crew with each leader in front of the Peasant, Tinker and Gravedigger at Westfall level 6 and Deadmines level 12 (the plain Peon crew
+wins 57% and 63% there). Three runs of the same team: on 7 x 6 with the leader as shipped, on 6 x 5 with the same multipliers (`WIDE=off`), and on 6 x 5 with a plain
+x1.5 ATK leader for the creature's attribute (`WIDE=control`, what a typical contract leader gives). 100 runs each, win %, Westfall L6 / Deadmines L12:
+
+| Leader | 7 x 6 as shipped | 6 x 5, same multipliers | 6 x 5, plain x1.5 leader |
+|---|---|---|---|
+| Wide Survey (Gnome Surveyor; the whole team ATK x0.85) | 5 / 28 | 1 / 3 | 8 / 27 |
+| Open Cavern (Kobold Trailblazer; Fire members ATK x0.9, HP x0.75) | 14 / 44 | 1 / 12 | 18 / 43 |
+
+The board alone is worth +4, +25, +13 and +32 points on these four rows (+18.5 on average, in line with the research), and the shipped multipliers land within 4 points of a
+plain x1.5 leader on all four rows (-3, +1, -4, +1), so a 7 x 6 team is no stronger than an ordinary contract leader's. The numbers were found by moving the ATK
+multiplier (`WIDE_STAT="wide_survey=atk:0.9,open_cavern=atk:0.9/hp:0.75"`): each 0.1 of team ATK is worth about 6 win points on these rows, and the board about
+18, so x1.0 was still +8 over the control and x0.85 matches it. The default sim is byte-identical (a team with neither leader never reaches the new code).
 
 A normal floor takes 1 to 3 turns and a boss 4 to 7, so a full dungeon is 12 to 20 turns, about 5 to 8 minutes. A level-appropriate team
 with a sensible leader and helper should win Heroic runs roughly 60 to 80% of the time. These are measured by the balance sim

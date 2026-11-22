@@ -22,7 +22,7 @@ local ADDON, ns = ...
 --           track, which is pulled in past them; with supplies in the run, the bar is inset and two
 --           24 px supply buttons sit at its ends (310-334)
 --   332-338 move timer, a thin bar shown while you drag (the HP bar stays visible)
---   340-660 board: 6 x 5 cells of 64 px (384 x 320), x = 8
+--   340-660 board: 6 x 5 cells of 64 px (384 x 320), x = 8; a 7 x 6 board (a leader grants it) is 53 px cells, 371 x 318 at x = 14, y = 342
 
 local Battle = {}
 ns.Screens = ns.Screens or {}

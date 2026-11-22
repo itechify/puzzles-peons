@@ -19,7 +19,10 @@ local ADDON, ns = ...
 --
 -- Scale limits: SCALE_FLOOR..MAX_SCALE is what a saved scale may be at all; anything else is not a scale
 -- this window ever saved, so it is replaced by the default. Inside that range the window is also kept at
--- or above UI.MinScale(), the scale at which a 64 px board cell is still MIN_CELL_PX screen pixels wide.
+-- or above UI.MinScale(), the scale at which a 64 px board cell is still MIN_CELL_PX screen pixels wide. A 7 x 6 board has 53 px cells,
+-- so while one is on screen the floor uses 53 (UI.SetBoardCell): at UI scale 1.0 the window can still shrink to 0.70 (37 px cells);
+-- at UI scale 0.64 the floor would be 1.06, which the window cannot exceed, so it stops at 1.0 and the cell is 34 px (2 px under
+-- MIN_CELL_PX, accepted: the cell is still 34 x 34 and the drag hysteresis 4 px).
 
 local Theme = ns.Theme
 local W = ns.Widgets
@@ -35,6 +38,7 @@ local FRAME_W = CONTENT_W + PAD * 2
 local FRAME_H = CONTENT_H + TITLE_H + PAD * 2
 local SCALE_FLOOR, MAX_SCALE = 0.7, 1.4
 local BOARD_CELL, MIN_CELL_PX = 64, 36
+local boardCell = BOARD_CELL   -- the cell of the board on show: 64 px (6 x 5), or 53 px while a 7 x 6 run is on screen
 local CANDLE_METER_W = 36     -- width of the meter line under the Candle balance
 
 UI.CONTENT_W, UI.CONTENT_H = CONTENT_W, CONTENT_H
@@ -108,7 +112,7 @@ end
 function UI.MinScale()
   local es = UIParent:GetEffectiveScale()
   if not es or es <= 0 then return SCALE_FLOOR end
-  local s = math.ceil(MIN_CELL_PX / (BOARD_CELL * es) * 100 - 0.001) / 100
+  local s = math.ceil(MIN_CELL_PX / (boardCell * es) * 100 - 0.001) / 100
   return clamp(s, SCALE_FLOOR, 1)
 end
 
@@ -184,6 +188,16 @@ function UI.ApplyWindow(final)
     if win and final then win.x, win.y = nil, nil end
   end
   UI.windowApplied = true
+end
+
+-- Tells the window which board cell is on show (nil = the standard 64 px). A larger floor lifts the window now.
+function UI.SetBoardCell(px)
+  boardCell = (tonumber(px) and tonumber(px) > 0) and tonumber(px) or BOARD_CELL
+  if frame:GetScale() < UI.MinScale() - 0.001 then
+    local x, y = corner()
+    if x then place(x, y, UI.MinScale()) else frame:SetScale(UI.MinScale()) end
+    saveWindow()
+  end
 end
 
 function UI.ResetWindow()

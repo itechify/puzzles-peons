@@ -498,6 +498,12 @@ medals (medal gold goes to `profile.gold` but is not in `rewards.gold`); `reward
   (`_startRefuse`: shake, "Start from the glow", `view.onStartRefused(cell)`). The enemyAction event carries `cell` (and `startCleared = true` when a later lock or tape took the cell). Hint key `forceStart`.
 - `view.tape[i] = turns` (a cell effect, so it never moves with an orb): `UI/BoardHazards.lua` draws a strip overlay per cell on its own layer (over the orbs, under the held orb) with the count; `view.lockWall` and `view:IsWall(i)` cover locks and tape for the
   tracker, the pickup refusal (`onLockedTouch(cell, "lock"|"tape")`) and `_wallClamp`. `:PlayTape(cells, turns)`, `:TickTape(left, gone)`. Hint key `tape`.
+- **Board size in the battle (#47):** `Screens/Battle/Board.lua` builds one `BoardView` per size the first time that size is needed (`buildView(s, cols, rows)`: cell = `floor(min(384 / cols, 320 / rows))`,
+  origin = centred across the 384 px area and flush with its bottom; `view.originX/originY` hold it) and keeps them in `s.views["6x5"]`, `s.views["7x6"]`. `BU.useBoard(cols, rows)` makes the run's size the current `s.view` (hides the other, tells
+  the window with `UI.SetBoardCell(view.cs)`); `Sync` calls it before it shows or fills the board and resets the cell when no run is on screen. `BU.boardXY()` is the current board's corner (the bomb blasts start there). `UI.SetBoardCell(px)`
+  makes `UI.MinScale()` use that cell (default 64) and lifts the window at once if it is below the new floor. The QA board finders (`tools/qa/lib.mjs`, `guards.mjs`, `oldsaves.mjs`, `playthrough.mjs`) accept both frame sizes and read the column count from the frame's shape.
+- Leader-granted board size (#48): `Skills.boardSizeOf(team)` reads the slot-1 leader's `{ kind = "boardSize", size = "7x6" }` effect (`nil` for any size `Run.isBoardSize` refuses); `Run.new` fills a board of that size (the tutorial stays 6 x 5).
+  `Describe` says "Battles on a 7x6 board when leading". Caps scale with the board: `Board.lockMax(b)`, `Board.poisonMax(b)`.
 - `ns.BoardView.new(parent, opts)`: `:SetBoard`, `:SetInputEnabled`, `:SetMoveTime`; callbacks `onMoveFinished(path)`, `onPickup()`, `onSwap(n)`; `:PlaySteps(steps, opts, onCombo, onDone)`, `:PlayChanged(cells, toType, onDone)`,
   `:CancelDrag()` (restores the board if no swap happened; returns the path or nil), `:IsDragging()`, `:FinishAnimations()`. OnUpdate runs only while dragging or animating.
 - Screens: `ns.Screens[name] = { create(parent) -> frame, show(frame, ...), hide(frame) }`; `ns.UI.Show(name, ...)` switches. Screen names: `home` (also `dungeons`), `starter`, `team`, `recruit`, `book`, `battle`, `results`, `settings`.
@@ -509,7 +515,7 @@ medals (medal gold goes to `profile.gold` but is not in `rewards.gold`); `reward
   Its `fonts` category measures GameFontNormal (a string's width and line height, a wrapped string's height and lines) beside the emulator's numbers,
   to calibrate the emulator's text metrics (`docs/EMULATOR.md`, "Text metrics").
 - Window: `PuzzlesPeonsFrame` (in `UISpecialFrames`), content 400 x 660 px unscaled, movable by the title bar, scaled by a corner grip from `UI.MinScale()` (a board cell stays >= 36 physical px) to 1.4. Position and scale are saved.
-  Battle layout top to bottom: scene about 250 px, team strip about 74 px, team HP bar about 18 px, board 6 x 5 cells of 64 px = 384 x 320. The window swallows the mouse wheel so it never zooms the camera; lists have their own handler.
+  Battle layout top to bottom: scene about 250 px, team strip about 74 px, team HP bar about 18 px, board 6 x 5 cells of 64 px = 384 x 320 (a 7 x 6 board, #47: 7 x 6 cells of 53 px = 371 x 318 at x 14, y 342, flush with the bottom). The window swallows the mouse wheel so it never zooms the camera; lists have their own handler.
 - Saved teams: `W.TeamTabs(parent, opts)` (`UI/TeamTabs.lua`) draws the tabs and reports clicks (`onPick(team)`); `ns.UI.Data` (`Data/Teams.lua`) has `teams`, `teamCount`, `teamName`,
   `switchTeam`, `newTeam` (copy the active team into a free place and switch), `clearTeam`, `teamTooltip`, `restricted` and `restrictedLines`.
   Team shows all five places in a row between the header and the slots (number plus leader icon, "+" for a free place: a click saves a copy of the current team there), and a Clear button once

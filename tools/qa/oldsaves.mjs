@@ -210,13 +210,13 @@ end`;
     return ms;
   }
   boardRect() {
-    const f = this.w.findFrames((x) => x.isVisible && x.isVisible() && x.mouseEnabled && Math.abs(x.GetWidth() - 384) < 0.5 && Math.abs(x.GetHeight() - 320) < 0.5)[0];
+    const f = this.w.findFrames((x) => x.isVisible && x.isVisible() && x.mouseEnabled && ((Math.abs(x.GetWidth() - 384) < 0.5 && Math.abs(x.GetHeight() - 320) < 0.5) || (Math.abs(x.GetWidth() - 371) < 0.5 && Math.abs(x.GetHeight() - 318) < 0.5)))[0];
     return f ? this.w.uiRect(f) : null;
   }
   drag(cells) {
     const rect = this.boardRect();
     if (!this.check(!!rect, 'a board on screen')) return false;
-    const at = (i) => { const c = (i - 1) % 6, r = Math.floor((i - 1) / 6), cs = rect.width / 6; return [rect.left + (c + 0.5) * cs, rect.top - (r + 0.5) * cs]; };
+    const at = (i) => { const cols = rect.width / rect.height > 1.18 ? 6 : 7, c = (i - 1) % cols, r = Math.floor((i - 1) / cols), cs = rect.width / cols; return [rect.left + (c + 0.5) * cs, rect.top - (r + 0.5) * cs]; };
     let [x, y] = at(cells[0]);
     this.w.mouseMove(x, y); this.w.mouseDown(x, y); this.w.advance(16);
     for (let k = 1; k < cells.length; k++) {
