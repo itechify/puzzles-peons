@@ -121,8 +121,10 @@ local function BookCard(parent, size, onClick)
   function c:SetEntry(entry)
     local D = UI.Data
     self.entry = entry
-    self.plusPoints:SetText(D.plusLabel(entry and entry.state == "owned" and entry.entry or nil))
-    self.plusBg:SetShown(self.plusPoints:GetText() ~= "")
+    -- Decide from the label itself: the client's GetText gives nil for an empty string, never "".
+    local plus = D.plusLabel(entry and entry.state == "owned" and entry.entry or nil)
+    self.plusPoints:SetText(plus)
+    self.plusBg:SetShown(plus ~= "")
     if not entry or entry.state == "unknown" then
       self.icon:SetTexture(Theme.Icon("unknown"))
       self.icon:SetDesaturated(true)

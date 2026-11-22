@@ -622,7 +622,8 @@ export class FontString extends LayeredRegion {
     const s = luaToString(t);
     if (s !== this.text) { this.text = s; this.touchGeometry(); }
   }
-  GetText() { return this.text === '' && this._nilText ? undefined : this.text; }
+  // The client gives nil for an empty FontString, never "" (a Book card's plus plate showed on every card in game).
+  GetText() { return this.text === '' ? undefined : this.text; }
   SetFont(path, size, flags) {
     if (typeof path !== 'string' || typeof size !== 'number') throw new ApiError('Usage: FontString:SetFont(path, height[, flags])');
     this.font = { path, size, flags: flags || '' };

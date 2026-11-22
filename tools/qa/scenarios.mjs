@@ -3930,7 +3930,7 @@ scenario('teams', 'saved teams through the real UI: "+ New" saves a copy, edits 
   // --- Team screen: five tabs, the first lit, the rest free; "+ New" saves a copy and switches to it.
   qa.mustClickText('Team'); qa.advance(300);
   qa.check(qa.lua1(`local n = 0 for _, t in ipairs(${TEAMS}.tabs.tabs) do if t:IsVisible() then n = n + 1 end end return n`) === 5, 'the Team screen shows five team tabs');
-  qa.check(qa.lua1(`return ${teamTab(1)}.label:GetText() .. "|" .. ${teamTab(2)}.label:GetText() .. "|" .. ${teamTab(5)}.label:GetText()`) === '1|+ New|', 'team 1 is numbered, the first free place reads "+ New", the others are blank');
+  qa.check(qa.lua1(`return (${teamTab(1)}.label:GetText() or "") .. "|" .. (${teamTab(2)}.label:GetText() or "") .. "|" .. (${teamTab(5)}.label:GetText() or "")`) === '1|+ New|', 'team 1 is numbered, the first free place reads "+ New", the others are blank');
   qa.check(qa.lua1(`return ${TEAMS}.tabsHint:IsVisible() and not ${TEAMS}.clearTeam:IsVisible()`) === true, 'one team: the hint shows, Clear does not');
   checkTeamLayout(qa, 'team, one team');
   tip = qa.tipOf(teamTab(1));
@@ -4860,6 +4860,9 @@ scenario('book', 'the Creature Book (#36) through the real UI: a fresh save (fou
     qa.check(qa.lua1(`return #${BOOK}.grid.items`) === Math.ceil(exp.total / 7), `${at}: ${exp.total} creatures make ${Math.ceil(exp.total / 7)} rows`);
     qa.check(qa.exact('All').length === 1 && qa.exact('By family').length === 1 && qa.exact('By dungeon').length === 1, `${at}: the three mode buttons`);
     const fresh = checkCards(qa, `${at}, fresh save, top`);
+    // No creature on a fresh save has plus points, so no card shows the dark plus plate (the client's GetText gives nil for "").
+    const plates = qa.lua1(`local n = 0 local seen = 0 for _, row in ipairs(${BOOK}.grid.cells) do for _, c in ipairs(row.cards or {}) do if c:IsVisible() then seen = seen + 1 if c.plusBg:IsShown() then n = n + 1 end end end end return n .. "/" .. seen`);
+    qa.check(/^0\/[1-9]/.test(plates), `${at}: no card shows a plus plate on a fresh save (plates/cards ${plates})`);
     qa.check(fresh.unknown >= 30, `${at}: most of the first rows are unknown (${fresh.unknown} of ${fresh.cards})`);
     const hidden = checkNoLeak(qa, `${at}, fresh save`);
     qa.check(hidden >= exp.total - exp.seen, `${at}: ${hidden} creatures are hidden (the retired Skeleton among them)`);
@@ -4871,7 +4874,7 @@ scenario('book', 'the Creature Book (#36) through the real UI: a fresh save (fou
     qa.check(/^Evolution \| Evolves into Kobold Candlekeeper\. Needs: level 12 \+ Hogger's Trophy Paw \+ 500 gold\./.test(evoTip), `${at}: the evolution tooltip carries the requirement (${evoTip.slice(0, 90)})`);
     qa.unhover();
     qa.check(detailText(qa, 'owned') === 'In your collection: Lv 1', `${at}: the owned line (${detailText(qa, 'owned')})`);
-    qa.check(qa.lua1(`return ${BOOK}.detail.awakenings:GetText() == "" and ${BOOK}.detail.awakenings:GetHeight() <= 1.5`) === true, `${at}: the flowing awakenings line stays empty`);
+    qa.check(qa.lua1(`return (${BOOK}.detail.awakenings:GetText() or "") == "" and ${BOOK}.detail.awakenings:GetHeight() <= 1.5`) === true, `${at}: the flowing awakenings line stays empty`);
     // #54: the awakenings are chips beside the attribute line; a fresh starter's three are all locked, and a chip says how to unlock it.
     const awChips = qa.lua1(`local f = ${BOOK}.detail.awaken; local out = {} for _, c in ipairs(f.chips) do if c:IsVisible() then out[#out + 1] = c.lock:IsShown() and "L" or "U" end end return table.concat(out, "")`) || '';
     qa.check(awChips === 'LLL', `${at}: three locked awakening chips (${awChips})`);
