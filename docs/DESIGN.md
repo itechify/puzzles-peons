@@ -71,7 +71,8 @@ six real orbs at equal weight and never Blight.
   (the last team cannot be cleared). Home has tabs for the saved teams in its team panel once a second team exists. Teams are locked during a run.
   The same creature can be on several teams. Teams have no names: a tab shows the team's number, and on the Team screen its leader's icon.
 - A creature has a main attribute, an optional sub attribute, a family, HP/ATK/RCV (linear from level 1 to its cap), one active
-  skill and one leader skill. Rarity sets the level cap: 1 star 15, 2 stars 20, 3 stars 25.
+  skill and one leader skill. Rarity sets the level cap: 1 star 15, 2 stars 20, 3 stars 25, 4 stars 30 (only evolved forms of 3-star creatures).
+  A limit break raises a creature's cap by up to 10 more (see "Limit break and plus points").
 - Families: murloc, kobold, peon (peon, peasant, laborer-type folk), gnoll, beast, elemental, undead, defias, dragonkin, worgen, naga,
   twilight (the Twilight's Hammer), gnome and mechanical (shown as Machine). A creature may have a second family that leader skills also
   count: the Peon squad's Gnome Tinker is a Peon and a Gnome, and Mekgineer Thermaplugg a Gnome and a Machine. The one-family medal
@@ -221,9 +222,11 @@ condition fails), so "x1.5, rising to x2.5" is one effect. Each leader skill nam
 
 ## Roster (`Content/Creatures.lua`)
 
-54 entries: 8 contract-only recruits, 3 starter squads (4 starters + 1 evolved form each), 15 recruits, 4 Shadowfang recruits and 1 evolved form, 4 Blackfathom recruits
-and 1 evolved form, 4 Gnomeregan recruits and 1 evolved form, and 1 retired creature (Mine Skeleton: it no longer drops but saves that own one
-keep a working creature). Evolved forms are not contract targets.
+99 entries: 3 starter squads (4 starters + 1 evolved form each), 27 recruits that drop in the dungeons (15 in the first three, 4 each in Shadowfang
+Keep, Blackfathom Deeps and Gnomeregan) and the 3 evolved forms of their trophies, 17 contract-only recruits (8 with the #30/#31 leaders in
+`Content/Creatures.lua`; 9 in `Content/ActiveFx.lua`: 5 with the #27/#28 actives, 2 with #29's and 2 with the #48 board-size leaders), 36 generated
+evolved forms (`Content/Evolutions.lua`: 33 material evolutions and 3 branch forms, see the evolution sections), and 1 retired creature (Mine Skeleton:
+it no longer drops but saves that own one keep a working creature). Evolved forms are not contract targets.
 
 **Starter squads** (pick one; leader first). Starter creatures have no drop source except where noted, but every starter
 creature is a contract target (see Progression), so no pick locks you out of anything.
@@ -369,15 +372,15 @@ but no dungeon uses it.
   XP earns them. Above the rarity cap, Train costs `200 + 40 x current level` gold without a catch-up
   discount; XP still needs `30 x current level`. Each extra level adds 25% of the original linear
   stat growth, rounded from the rarity-cap endpoint rather than accumulating rounded increments.
-- Plus points cap at **99 per stat**, 297 total. Each point adds **10 HP**, **5 ATK**, or **3 RCV**.
-  One point costs 1 matching essence and `50 + 10 x existing points in that stat` gold. Cards show
+- Plus points cap at **30 per stat**, 90 total (#52; it was 99). Each point adds **10 HP**, **5 ATK**, or **3 RCV**.
+  One point costs 1 essence of any colour (the most-held one; ties in Fire, Frost, Nature, Holy, Shadow order) and
+  `50 + 10 x existing points in that stat` gold. Cards show
   the sum as `+12`; the upgrade panel shows the three counts and bonuses. These flat bonuses and
   limit-break growth enter the creature's stats before awakening and leader effects.
-- Both use the existing five attribute essences, chosen by the creature's main attribute. Repeat
-  dungeon floors already have the independent 20% material roll after that dungeon's first normal
-  clear. No extra roll or item was added. `Game.progressionShopRows()` exposes the same five
-  `material_<item>` shop rows at 2 Candles each; #45 can merge them by key and grant them through
-  `Game.grantMaterial`. The Recruit shop UI is owned by #45.
+- Both use the existing five attribute essences: a limit break the creature's main-attribute colour, a plus point any colour.
+  Repeat dungeon floors already have the independent 20% material roll after that dungeon's first normal
+  clear. No extra roll or item was added. The Candle shop (#45, `Content/Shop.lua`) sells the same five
+  `material_<item>` rows at 2 Candles each; `Game.progressionShopRows()` returns those rows too, but nothing calls it.
 - Unlocks and plus points survive evolution, including branch choices; an evolved form receives the
   same +5/+10 capacity relative to its new rarity cap. Upgrades cannot be bought during a run. Run
   stats are snapshots, so later profile changes cannot alter the current battle. Shared guild helper
@@ -424,8 +427,9 @@ stays quiet. A Heroic that has paid this week, like a boss that has paid today, 
 **Sizing.** A recruit draw costs 5 Candles, a continue 2, an evolution material 2 and three supplies 1. An hour of questing is roughly 75
 kills (150 points), 10 quests (250), 3 new areas (30) and part of a level (20): 450 points, 4 to 5 Candles, about one
 draw. A dungeon run is 5 bosses (5 Candles), about 120 kills at 1 point (1) and a turn-in or two: 6 to 7, a bit more.
-Inside the addon, the six dungeons hold 42 Candles once (18 from first clears, 24 from medals), then up to 12 a week from
-Heroics and 14 a week from the first win of each day.
+Inside the addon, the seven dungeons hold 46 Candles once (21 from first clears; 25 from medals: four in each of the six chain dungeons,
+Heroic included, and the Proving Grounds' Cleared), then up to 12 a week from the six Heroics, 14 a week from the first win of each day
+and 1 a week from a new Proving Grounds best.
 
 **Content far below you pays nothing.** A grey kill has no experience line, so it never pairs. A boss whose level was
 ten or more below yours when the fight started pays nothing. Quests are not checked: a quest pays its 25 points whatever
@@ -472,8 +476,8 @@ pool with every creature's rate before anything is spent, and the list is built 
 **The pool** is every creature some enemy can drop, of 2 stars or more, in its base form: 25 today (17 two-star, 8
 three-star bosses), from every dungeon whether or not it is open yet. Left out:
 - 1-star creatures. They drop at 12 to 15% per enemy in the first two dungeons, so an hour's Candles would be wasted on one.
-- Starter-only creatures and the five contract-only ones (`contractOnly`, from `Content/ActiveFx.lua`). Contracts are how
-  those are earned, and a draw must not make the contract board pointless.
+- Starter-only creatures and the seventeen contract-only ones (`contractOnly`, in `Content/Creatures.lua` and `Content/ActiveFx.lua`). Contracts
+  are how those are earned, and a draw must not make the contract board pointless.
 - Evolved forms (evolution is their source) and the retired Mine Skeleton.
 
 **Rates.** A draw is a 3-star 10% of the time and a 2-star 90%, and creatures of one rarity share that equally: 1.25%
@@ -561,7 +565,8 @@ does not exist. And five is built into the save (`Profile.repair` and the v7 mig
 strips (five fixed tabs on Team and in Home's title row) and their tests; a sixth means reworking those layouts with no
 save bump allowed in this wave.
 
-**Limit break, stat upgrades and latent tokens (#32, #33, #34) do not exist yet.** The shop is ready for them: a row
+**Limit break and plus points (#32, #33) are built but are not shop rows:** they are paid in essences and gold on the Team screen's
+Upgrades panel, and the shop's essence rows are how Candles reach them. **Latent tokens (#34) do not exist yet.** The shop is ready for them: a row
 is data plus a kind, and a kind is a handler the owning system registers (`ns.Shop.register`, `ns.Shop.addRow`). The
 screen paints every row from what the core lists, so a new kind needs no change to the shop or the screen. An
 "Upgrades" section is defined and stays hidden until a row lands in it. Each such row must bring its own way without
