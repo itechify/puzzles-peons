@@ -609,7 +609,13 @@ local function create(parent)
     -- Team XP rows: only when XP was earned.
     local memberCount = res.xp > 0 and math.min(#res.members, 5) or 0
     self.membersBox:SetShown(memberCount > 0)
-    self.memberHeader:SetText(won and "Your team" or "Your team (half XP: the run was not cleared)")
+    local teamTitle = won and "Your team" or "Your team (half XP: the run was not cleared)"
+    if res.helper then   -- a guild helper was borrowed (#39): the team's own slot 5 stayed home
+      local UD = UI.Data
+      teamTitle = won and (UD.helperResultTitle and UD.helperResultTitle(res.helper) or teamTitle)
+        or ("Half XP, helper from " .. res.helper.from)
+    end
+    self.memberHeader:SetText(teamTitle)
 
     -- Camp XP, under the team rows (it is a share of the team's XP, so it never shows without them).
     local camp = memberCount > 0 and res.camp or nil

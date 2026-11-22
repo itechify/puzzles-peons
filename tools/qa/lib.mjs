@@ -225,7 +225,9 @@ end
 `;
 
 export class QA {
-  constructor(name, { uiScale = 0.64, savedVariables, seed = 4242, anim = null, mutate = [] } = {}) {
+  // Other options (playerName, inGuild, ...) go to createWorld: two QA worlds with different player names can be
+  // linked as guildmates (qa.w.link(other.w)) for the addon-message scenarios.
+  constructor(name, { uiScale = 0.64, savedVariables, seed = 4242, anim = null, mutate = [], ...worldOpts } = {}) {
     this.name = name;
     this.checks = 0;
     this.failed = 0;
@@ -246,7 +248,7 @@ export class QA {
     this.store = memoryStore();
     // The server clock is pinned (2026-11-18 16:00 UTC) so nothing depends on the day a scenario runs: the
     // first win of the day pays Candles once per world. A scenario moves it with w.advanceServerTime.
-    this.w = createWorld({ addon, store: this.store, uiScale, savedVariables, serverTime: 1795017600 });
+    this.w = createWorld({ addon, store: this.store, uiScale, savedVariables, serverTime: 1795017600, ...worldOpts });
     this.lua1(`PP_PROBE.seed = ${seed}; return 1`);
     this.anim = anim;
     this.harvest('load');

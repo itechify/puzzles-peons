@@ -619,3 +619,49 @@ game fields or migration are needed.
   board change now repaints locks and sparkles from the event's board string instead of clearing the locks). `Battle/ActiveFx.lua`
   `Battle._presentFxEnhance` presents both effects; `Hints.lua` has the one-time `enhanced` hint (`profile.tutorial.enhanced`, a UI flag).
 - No saved-state shape change beyond the modifier key (already validated by `Run._repairBoardMaps`), no migration, no new WoW API.
+
+## Guild helpers (#39)
+
+Three layers, one direction of trust: the wire is untrusted, the core sanitizes, the UI only reads.
+
+- **`Core/Helpers.lua` (pure, last in the Core order).** The wire format (`Helpers.encode` / `encodeRequest` / `decode`:
+  `"H:<version>:<creatureKey>:<level>:<skill>:<extra>"` and `"R:<version>"`, `MAX_LEN` 240, digit counts bounded, the extra
+  field reserved for awakenings), name handling (`normName`: colour codes and bars stripped, "First Surname" and
+  "First-Surname" one key; `displayName`, `NAME_MAX` 32), the roster (`newRoster`, `receive(roster, sender, text, now, me)`
+  returns `"record", rec | "request", norm | nil, reason` with reasons `badSender, self, rateLimited, notString, tooLong,
+  malformed, version, unknownCreature`; `RATE` 1 s per sender, `EXPIRY` 30 min, `MAX` 40 senders; `prune`, `get`, `list`),
+  `sanitize(record)` (a fresh clamped copy with a clean `from`, what `Game.startRun` trusts) and the player's own share
+  (`own(profile)`: `profile.sharedHelper` when still owned, else the active team's leader, `default = true`; `encodeOwn`).
+- **Run and Game.** `Run.borrowedMember(record)` builds the helper member from Content (`uid = nil`, `helper = true`,
+  `borrowed = { from }`); `Run.teamMembers(profile, teamIdx, borrowed)` leaves the team's own slot 5 home and appends it
+  (an empty slots-1-to-4 team gets none). `Run.new` takes `opts.borrowed`. `Run.validate` drops a malformed `borrowed`
+  marker and clears the uid of a marked member. `Game.startRun(db, key, seed, { helper = record })` sanitizes the record
+  (refusals `"badHelper"`, `"helperTutorial"` on the tutorial run, `"noTeam"` without a leader; all before the run id is
+  taken), the `runStart` event carries `helper = { from, key, level }`, `Game.borrowedHelper(run)` reads the marker and
+  `rewards.helper` carries it. `finishRun` pays XP by uid as before, so the borrowed member gets nothing and the creature
+  left at home gets camp XP. `Game.teamPreview(db, teamIdx, { helper })` (its result gains `borrowed = { from, key, level }`)
+  and `Game.restrictedCheck(db, key, teamIdx, { helper })` judge the team as the run would. `Game.sharedHelper(db)` and
+  `Game.setSharedHelper(db, uid | nil)` (`false, "unknown"`) own `profile.sharedHelper`, an optional uid `Profile.repair`
+  drops when it is no longer owned. No save version bump: every new field is optional.
+- **`UI/HelperNet.lua` (`ns.HelperNet`).** The only file that calls `C_ChatInfo`. Registers the prefix at `PLAYER_LOGIN`
+  (results 0 and 1 both count as registered), listens to `CHAT_MSG_ADDON` (every field through `issecretvalue` first,
+  GUILD only, then `Helpers.receive` with every spelling of the player's own name: the name and name-realm), tracks
+  combat from the REGEN events, and sends with one pending record and one pending request at most, `SEND_GAP` 5 s
+  between sends, retries on results 3 and 8, nothing in combat or lockdown; a hard refusal counts the text as sent. A
+  request from a guildmate answers after `REPLY_DELAY` plus a jitter by name. `Net.Sync()` sends only when the encoded
+  share changed (Home's `RefreshTeam` and the Team screen's `Refresh` call it, so a new leader or team goes out), a
+  keepalive re-sends the unchanged share every `KEEPALIVE` 10 min, and `Net.Request()` runs once per 30 s. The pick for the next run (`Pick`, `Picked`, `ClearPick`) and the roster
+  are session state: a `/reload` starts empty. `Net.OnChange(fn)` batches roster changes for the UI; `Net.Status()` and
+  `Net._state()` feed `/pp check` and QA.
+- **UI.** `UI/Data/Helpers.lua` (`D.helpersOn`, `helperList`, `pickedHelper(Record)`, `pickHelper`, `clearHelperPick`,
+  `sharedHelper`, `shareNextTeamMember`, `requestHelpers`, `helperStatusLine`, `helperCardNote`, `helperResultTitle`,
+  `borrowedLine`); `D.teamPreview`, `D.restricted` (active team) and `D.startRun` pass the picked helper in `opts`.
+  `UI/Screens/Home/Helpers.lua` (`HU.addHelperMethods`: `OpenHelpers`, `RefreshHelpers`, `BorrowHelper`, `UseOwnHelper`,
+  `ShareNext`, `AskHelpers`, `HelperCardClick`) is a modal in the Supplies pattern; Home's slot-5 card opens it once the
+  roster has entries and shows the picked helper captioned "Borrowed". The battle card tooltip adds the owner line
+  (`D.borrowedLine`); Results skip the team's own slot-5 row and title the rows "helper from <name>" when `rewards.helper`
+  is set. `/pp check` lists the four `C_ChatInfo` functions, `UnitFullName`, `UnitName` and `issecretvalue` as optional,
+  the two events, and whether the prefix is registered with the last send result.
+- **Emulator.** `C_ChatInfo` is modelled in `tools/emulator` (`docs/EMULATOR.md`, "Supported API"): linked worlds are
+  guildmates, GUILD echoes to the sender, delivery is on the receiver's next frame, `receiveAddonMessage` injects raw
+  text. `tools/qa/scenarios.mjs helpers` runs two clients; `tools/qa/shots_helpers.mjs` takes the screenshots.

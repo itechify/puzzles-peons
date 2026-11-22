@@ -138,10 +138,14 @@ function D.result()
   end
 
   -- XP went to the run's team, which is still the active team (it cannot be edited during a run or
-  -- while a result is waiting).
+  -- while a result is waiting). With a borrowed guild helper (#39) the team's own slot 5 stayed home (camp XP),
+  -- so it has no row here; the helper itself earned nothing and is named in the title instead.
+  out.helper = (type(r.helper) == "table" and type(r.helper.from) == "string")
+    and { from = r.helper.from, key = r.helper.key, name = D.name(r.helper.key), level = tonumber(r.helper.level) } or nil
   local team = D.team()
   for slot = 1, D.teamSize() do
     local entry = D.entry(team[slot])
+    if out.helper and slot == D.helperSlot() then entry = nil end
     if entry then
       local level = entry.level or 1
       local cap = D.maxLevel(entry.key)

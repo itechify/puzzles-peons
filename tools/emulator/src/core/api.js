@@ -99,7 +99,8 @@ export function installApi(world) {
   // ---- combat / unit
   G('InCombatLockdown', () => world.combat);
   G('UnitAffectingCombat', (unit) => (unit === 'player' ? !!world.playerInCombat : false));
-  G('UnitName', (unit) => (unit === 'player' ? multi(world.player.name, 'Emulator') : undefined));
+  G('UnitName', (unit) => (unit === 'player' ? multi(world.playerName, undefined) : undefined));
+  G('UnitFullName', (unit) => (unit === 'player' ? multi(world.playerName, world.realmName) : undefined));
   G('UnitClass', (unit) => (unit === 'player' ? multi('Warrior', 'WARRIOR', 1) : undefined));
   G('UnitRace', (unit) => (unit === 'player' ? multi('Orc', 'Orc', 2) : undefined));
   G('UnitLevel', (unit) => (unit === 'player' ? world.player.level : (world.units[unit] ? world.units[unit].level : 0)));
@@ -109,8 +110,25 @@ export function installApi(world) {
   G('UnitFactionGroup', (unit) => (unit === 'player' ? multi('Horde', 'Horde') : undefined));
   G('UnitHealth', () => 100);
   G('UnitHealthMax', () => 100);
-  G('GetRealmName', () => 'Emulator');
-  G('GetNormalizedRealmName', () => 'Emulator');
+  G('GetRealmName', () => world.realmName);
+  G('GetNormalizedRealmName', () => world.realmName.replace(/[\s-]/g, ''));
+  G('IsInGuild', () => world.inGuild);
+
+  // ---- addon messages (world.js: link(), sendAddonMessage(), receiveAddonMessage())
+  NS('C_ChatInfo', {
+    RegisterAddonMessagePrefix: (prefix) => {
+      if (prefix === undefined || prefix === null) throw new ApiError('C_ChatInfo.RegisterAddonMessagePrefix(): Usage: RegisterAddonMessagePrefix("prefix")');
+      return world.registerAddonPrefix(String(prefix));
+    },
+    IsAddonMessagePrefixRegistered: (prefix) => world.addonPrefixes.has(String(prefix)),
+    SendAddonMessage: (prefix, message, chatType, target) => {
+      if (prefix === undefined || prefix === null || message === undefined || message === null) {
+        throw new ApiError('C_ChatInfo.SendAddonMessage(): Usage: SendAddonMessage("prefix", "message"[, "chatType"[, "target"]])');
+      }
+      return world.sendAddonMessage(String(prefix), typeof message === 'string' ? message : String(message), chatType, target);
+    },
+    InChatMessagingLockdown: () => !!world.chatLockdown,
+  });
   G('GetLocale', () => 'enUS');
   G('GetBuildInfo', () => multi(...BUILD));
   G('IsLoggedIn', () => world.loggedIn);

@@ -273,6 +273,9 @@ function Profile.repair(p)
   if type(p.tutorial) ~= "table" then p.tutorial = d.tutorial end
   for k, v in pairs(d.tutorial) do if type(p.tutorial[k]) ~= "boolean" then p.tutorial[k] = v end end
   Profile.repairSeen(p)
+  -- The creature shared as a guild helper (#39): optional; dropped when it is no longer owned (the
+  -- leader is shared then, see Helpers.own).
+  if p.sharedHelper ~= nil and not p.collection[p.sharedHelper] then p.sharedHelper = nil end
   -- An unknown starter key is kept (it still means "a starter was chosen").
   if p.starter ~= nil and type(p.starter) ~= "string" then p.starter = "unknown" end
   return p
