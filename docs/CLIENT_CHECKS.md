@@ -72,6 +72,12 @@ animations exist), sounds (only with `sound`), font metrics, and memory. Items b
 - [ ] Team screen: the five colour filter orbs and "Sort: Rarity" sit right of "Collection (N)", and card levels ("Lv 23") are not covered by the skill pips.
 - [ ] Results: each team row shows "+N XP" while its bar fills, then "x / y XP" or "Level up!".
 
+## Awakenings (#5)
+- [ ] The awakening icons (16 px on Team, 18 px on Home) are readable at the smallest window scale, the copy count in the corner (NumberFontNormal) is legible over the icon,
+  and the orb awakening icons (the Fire, Frost, Nature, Holy, Shadow and Heal spell icons) are told apart from one another. No new API: `SetColorTexture` and `NumberFontNormal` were already in use.
+- [ ] Team header: "HP n  RCV n  Move n s" plus the icons fit between "Team" and the gold with five-figure gold (the emulator leaves 2 icons and a "+N" there).
+- [ ] A creature tooltip with four or five awakenings still fits on screen at 1366x768 (W.Tooltip moves a tall one up).
+
 ## Sound
 - [ ] SoundKit and FileDataID sounds play, and are silent when sound is off (`/pp check sound`).
 - [ ] `PlaySoundFile` exists and plays. It is confirmed only by installed addons, not by the API docs; SoundKit sounds still play without it (`/pp check sound`).

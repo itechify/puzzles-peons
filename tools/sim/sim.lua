@@ -64,6 +64,25 @@ for d, k, v in (os.getenv("HEROIC_MODPARAM") or ""):gmatch("(%a+)%.(%a+)=([%d%.]
   local h = ns.Dungeons[d] and ns.Dungeons[d].heroic
   if h and h.modifier then h.modifier[k] = tonumber(v) end
 end
+-- Balance guard (#5): NO_AWAKEN=1 takes every creature's awakenings away for this process, so the table must
+-- match the one from before awakenings byte for byte.
+if os.getenv("NO_AWAKEN") == "1" then
+  for _, c in pairs(ns.Creatures) do c.awakenings = nil end
+end
+-- Tuning knob (#5): AWAKEN="enhanced_fire.pct=0.04,extend_time.seconds=0.25" sets awakening parameters, and
+-- AWAKEN_LIST="hogger=enhanced_nature+atk_plus" replaces creatures' lists, for this process only.
+for k, field, v in (os.getenv("AWAKEN") or ""):gmatch("([%w_]+)%.(%a+)=([%d%.]+)") do
+  local a = ns.Awakenings[k]
+  if a then a[field] = tonumber(v) end
+end
+for k, list in (os.getenv("AWAKEN_LIST") or ""):gmatch("([%w_]+)=([%w_%+]*)") do
+  local c = ns.Creatures[k]
+  if c then
+    local keys = {}
+    for a in list:gmatch("[%w_]+") do keys[#keys + 1] = a end
+    c.awakenings = #keys > 0 and keys or nil
+  end
+end
 -- A/B knob (Revision 5): HEROIC_NOMOD="shadowfang" turns those dungeons' heroic modifier off (same HP/ATK).
 for d in (os.getenv("HEROIC_NOMOD") or ""):gmatch("(%a+)") do
   local h = ns.Dungeons[d] and ns.Dungeons[d].heroic

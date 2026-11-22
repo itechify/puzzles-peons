@@ -98,50 +98,70 @@ function Combat.orbFactor(count)
   return 1 + 0.25 * (count - 3)
 end
 
--- Sum of orb factors and the mass flag for one attribute's combos.
-local function attrFactor(summary, attr)
+-- Sum of orb factors and the mass flag for one attribute's combos. `aw` (the run's active awakenings,
+-- ns.Awaken.totals) multiplies each combo by its orb awakenings (#5); with none every factor is x1 exactly.
+-- Also returns the sum without awakenings, so the caller can report what they added.
+local function attrFactor(summary, attr, aw)
   local list = summary.byType[attr]
-  if not list then return 0, false end
-  local f, mass = 0, false
+  if not list then return 0, false, 0 end
+  local f, mass, plain = 0, false, 0
+  local Awaken = ns.Awaken
   for _, n in ipairs(list) do
-    f = f + Combat.orbFactor(n)
+    local of = Combat.orbFactor(n)
+    plain = plain + of
+    f = f + of * (aw and Awaken.orbMult(aw, attr, n) or 1)
     if n >= 5 then mass = true end
   end
-  return f, mass
+  return f, mass, plain
+end
+
+-- The awakening part of one attack, for the UI: the orb awakenings' share of the factor times the member's
+-- own multiplier. nil when it is x1.
+local function awakenPart(f, plain, own)
+  local x = (plain > 0 and f / plain or 1) * own
+  if math.abs(x - 1) < 1e-9 then return nil end
+  return x
 end
 
 -- The attacks of the turn, before targets: { {slot, attr, raw, mass, sub}, ... } in slot order,
 -- main attack then sub attack. Bound members do not attack. Pure (does not mutate the run).
+-- Awakenings (#5): orb awakenings scale each combo, Enhanced Combos the member; neither counts toward the
+-- leader cap. breakdown.awaken is their part of the attack (nil when none applied).
 function Combat.planAttacks(run, summary)
   local plan = {}
-  local Skills = ns.Skills
+  local Skills, Awaken = ns.Skills, ns.Awaken
   local def = Skills.leaderDefs(run)
   local comboMult = Combat.comboMult(summary.total)
+  local aw = Awaken.totals(run)
   for slot = 1, #run.team do
     local m = run.team[slot]
     if m and (m.bound or 0) <= 0 then
       local leaderAtk, condAtk, fired = Skills.leaderAtk(def, m, summary)
       local buff = Skills.buffMult(run, m)
-      local mult = comboMult * leaderAtk * buff
+      local own, awFired = Awaken.memberMult(run, m, summary)
+      local mult = comboMult * leaderAtk * buff * own
       -- What multiplied this attack, for the UI ("x1.75 combo, Leader x2"). leader = all leader/helper
       -- multipliers together (after Skills.LEADER_ATK_CAP).
-      local breakdown = { combo = comboMult, leader = leaderAtk, cond = condAtk, buff = buff, fired = fired }
-      local f, mass = attrFactor(summary, m.attr)
+      local function breakdown(awaken)
+        return { combo = comboMult, leader = leaderAtk, cond = condAtk, buff = buff, fired = fired,
+          awaken = awaken, awakenFired = awaken and awFired or nil }
+      end
+      local f, mass, plain = attrFactor(summary, m.attr, aw)
       if f > 0 then
         plan[#plan + 1] = { slot = slot, attr = m.attr, raw = m.atk * f * mult, mass = mass, sub = false,
-          breakdown = breakdown }
+          breakdown = breakdown(awakenPart(f, plain, own)) }
       end
       if m.sub then
-        local sf, smass
+        local sf, smass, splain
         if m.sub == m.attr then
-          sf, smass = f * 0.1, mass
+          sf, smass, splain = f * 0.1, mass, plain * 0.1
         else
-          sf, smass = attrFactor(summary, m.sub)
-          sf = sf / 3
+          sf, smass, splain = attrFactor(summary, m.sub, aw)
+          sf, splain = sf / 3, splain / 3
         end
         if sf > 0 then
           plan[#plan + 1] = { slot = slot, attr = m.sub, raw = m.atk * sf * mult, mass = smass, sub = true,
-            breakdown = breakdown }
+            breakdown = breakdown(awakenPart(sf, splain, own)) }
         end
       end
     end
@@ -149,15 +169,21 @@ function Combat.planAttacks(run, summary)
   return plan
 end
 
--- Heal of the turn (before the max-HP cap) and whether it cures poison.
+-- Heal of the turn (before the max-HP cap), whether it cures poison, and the Enhanced Heal Orbs part of it
+-- (nil when x1).
 function Combat.planHeal(run, summary)
   local list = summary.byType.heal
   if not list then return 0, false end
-  local f = 0
-  for _, n in ipairs(list) do f = f + Combat.orbFactor(n) end
+  local aw = ns.Awaken.totals(run)
+  local f, plain = 0, 0
+  for _, n in ipairs(list) do
+    local of = Combat.orbFactor(n)
+    plain = plain + of
+    f = f + of * ns.Awaken.orbMult(aw, "heal", n)
+  end
   local amount = floor(run.rcv * f * Combat.comboMult(summary.total) * ns.Skills.healMult(ns.Skills.leaderDefs(run))
     * Combat.healOrbMult(run))
-  return amount, (summary.orbs.heal or 0) >= 4
+  return amount, (summary.orbs.heal or 0) >= 4, awakenPart(f, plain, 1)
 end
 
 -- Veil of Shadow (Revision 5): Heal-orb healing is multiplied by run.status.veil.mult while it lasts.
@@ -319,13 +345,14 @@ end
 
 -- Heals the team from heal combos. Appends a heal event when there was a heal combo.
 function Combat.applyHeal(run, summary, events)
-  local amount, cures = Combat.planHeal(run, summary)
+  local amount, cures, awaken = Combat.planHeal(run, summary)
   if not summary.byType.heal then return end
   local before = run.hp
   run.hp = math.min(run.maxHp, run.hp + amount)
   local cured = false
   if cures and run.status.poison then run.status.poison = nil; cured = true end
-  events[#events + 1] = { type = "heal", amount = run.hp - before, hp = run.hp, cured = cured }
+  -- awaken (#5): the Enhanced Heal Orbs multiplier when one applied, else nil.
+  events[#events + 1] = { type = "heal", amount = run.hp - before, hp = run.hp, cured = cured, awaken = awaken }
 end
 
 ------------------------------------------------------------------------ statuses
@@ -705,11 +732,12 @@ end
 
 ------------------------------------------------------------------------ move time
 
--- Seconds for this turn's move: setting + leader + bonuses - haste.
+-- Seconds for this turn's move: setting + leader + Extend Time awakenings (#5) + bonuses - haste.
 function Combat.moveTime(run, settingKey)
   local t = Combat.MOVE_TIMES[settingKey or "standard"] or Combat.MOVE_TIMES.standard
   if run then
     t = t + ns.Skills.leaderMoveTime(ns.Skills.leaderDefs(run))
+    t = t + ns.Awaken.moveTime(ns.Awaken.totals(run))
     local st = run.status or {}
     if st.moveBonus then t = t + st.moveBonus.seconds end
     if st.haste then t = t - st.haste.seconds end

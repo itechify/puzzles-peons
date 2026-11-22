@@ -421,6 +421,97 @@ function Describe.itemUse(itemKey)
   return "Evolves " .. table.concat(names, " or ")
 end
 
+------------------------------------------------------------------------ awakenings (#5)
+
+-- "5%" and " (10% with 5+ orbs)" for an orb awakening with n copies.
+local function orbPct(a, n)
+  local extra = ""
+  if a.big and a.bigPct and a.bigPct ~= a.pct then extra = " (" .. pct(a.bigPct * n) .. " with " .. fmtInt(a.big) .. "+ orbs)" end
+  return pct((a.pct or 0) * n), extra
+end
+
+-- What one copy of an awakening does: name, text. nil for an unknown key.
+function Describe.awakening(key)
+  local a = ns.Awakenings and ns.Awakenings[key]
+  if not a then return nil end
+  local text
+  if a.kind == "orb" then
+    if a.orb == "heal" then
+      local p, extra = orbPct(a, 1)
+      text = "Heal combos heal " .. p .. " more" .. extra .. ". Team-wide."
+    else
+      local p, extra = orbPct(a, 1)
+      text = orbName(a.orb) .. " combos hit " .. p .. " harder" .. extra .. ". Team-wide."
+    end
+  elseif a.kind == "combos" then
+    text = "This creature hits " .. fmtMult(a.mult or 1) .. " harder on a turn of " .. fmtInt(a.n or 7) .. "+ combos."
+  elseif a.kind == "time" then
+    text = "+" .. seconds(a.seconds or 0) .. " to move orbs. Team-wide."
+  elseif a.kind == "skillBoost" then
+    text = "Every active starts the run " .. turns(a.turns or 1) .. " closer to ready. Team-wide."
+  elseif a.kind == "stat" then
+    text = "This creature's " .. string.upper(a.stat or "") .. " +" .. pct(a.pct or 0) .. "."
+  else
+    text = ""
+  end
+  return a.name or key, text
+end
+
+-- What n copies on a team add up to, in a few words: "+1.5 s to move", "Fire combos +10% (+20% with 5+ orbs)".
+-- creatures = how many members carry it (for the awakenings that only help their own creature).
+function Describe.awakeningTotal(key, n, creatures)
+  local a = ns.Awakenings and ns.Awakenings[key]
+  if not a or not n or n <= 0 then return "" end
+  if a.kind == "orb" then
+    local p, extra = orbPct(a, n)
+    return (a.orb == "heal" and "Heal" or orbName(a.orb)) .. " combos +" .. p .. extra
+  elseif a.kind == "combos" then
+    return fmtMult(a.mult or 1) .. " at " .. fmtInt(a.n or 7) .. "+ combos for " ..
+      ((creatures or 1) == 1 and "1 creature" or (fmtInt(creatures) .. " creatures"))
+  elseif a.kind == "time" then
+    return "+" .. seconds((a.seconds or 0) * n) .. " to move"
+  elseif a.kind == "skillBoost" then
+    return "Actives start " .. turns((a.turns or 1) * n) .. " closer to ready"
+  elseif a.kind == "stat" then
+    return string.upper(a.stat or "") .. " +" .. pct(a.pct or 0) .. " each on " ..
+      ((creatures or 1) == 1 and "1 creature" or (fmtInt(creatures) .. " creatures"))
+  end
+  return ""
+end
+
+-- A creature's awakenings, each key once with its copies, in display order: { {key, n}, ... }.
+function Describe.awakeningList(src)
+  local counts = ns.Awaken.counts(src)
+  local out = {}
+  for _, k in ipairs(ns.Awaken.order()) do
+    if counts[k] then out[#out + 1] = { key = k, n = counts[k] } end
+  end
+  return out
+end
+
+-- The team's awakenings: { {key, n, creatures, team = true|nil}, ... }, team-wide ones first, then the ones that
+-- help only their own creature, each group in display order. members = run snapshots or creature defs.
+function Describe.teamAwakenings(members)
+  local total, carriers = {}, {}
+  for _, m in ipairs(members or {}) do
+    for k, n in pairs(ns.Awaken.counts(m)) do
+      total[k] = (total[k] or 0) + n
+      carriers[k] = (carriers[k] or 0) + 1
+    end
+  end
+  local out = {}
+  for pass = 1, 2 do
+    for _, k in ipairs(ns.Awaken.order()) do
+      local a = ns.Awakenings[k]
+      local isTeam = a.scope == "team"
+      if total[k] and ((pass == 1) == isTeam) then
+        out[#out + 1] = { key = k, n = total[k], creatures = carriers[k], team = isTeam or nil }
+      end
+    end
+  end
+  return out
+end
+
 -- Full tooltip lines for a creature (collection entry or key + level).
 function Describe.creature(key, level, skill)
   local c = ns.Creatures[key]

@@ -110,6 +110,30 @@ actions, plus optional HP-threshold overrides that fire once and an optional pre
 Elite enemies (a floor's `elite`) always spawn first. The tutorial floor uses `endure`: an enemy that cannot drop below 1 HP
 until a given move.
 
+## Awakenings
+
+Every creature carries 2 to 5 awakenings, passive skills listed in `Content/Creatures.lua` (`awakenings`) and defined in `Content/Awakenings.lua`.
+An evolved form has more than the creature it evolves from. A key can appear twice on one creature, and the copies add up. Awakenings are always on:
+they do not depend on level, slot or leader. Some count for the whole team: every copy on any of the five members (helper included) adds to the
+team's total, and the total helps everyone. The rest help only the creature that carries them.
+
+| Awakening | Scope | Effect per copy |
+|---|---|---|
+| Enhanced Fire / Frost / Nature / Holy / Shadow Orbs | team | each combo of that orb deals x(1 + 0.05 x copies), x(1 + 0.10 x copies) for a combo of 5+ orbs; it reaches main and sub attacks alike |
+| Enhanced Heal Orbs | team | each Heal combo heals x(1 + 0.10 x copies), x(1 + 0.20 x copies) at 5+ orbs |
+| Enhanced Combos | self | that creature's attacks x1.5 per copy on a turn of 7+ combos |
+| Extend Time | team | +0.5 s of move time |
+| Skill Boost | team | every active starts the run 1 turn more charged, never ready before the first move (start cooldown at least 1) |
+| Enhanced HP / Attack / Recovery | self | that creature's HP +10% / ATK +10% / RCV +20%, fixed when the run starts |
+
+Orb and combo awakenings multiply the attack after the combo multiplier and are not leader multipliers, so the x8 leader cap does not limit them. A bound
+member's awakenings still count (a bind stops its attacks and its active, nothing else). Awoken Bind (#17, not built yet) will switch off the per-turn ones
+(orbs, combos, time) while it lasts. Stat awakenings and Skill Boost act once at the start of the run, so it will not touch those.
+
+Where they show: icons with a tooltip each at the right of the creature's attribute line on the Team screen, a list in every creature tooltip, and the team's
+totals (one icon per awakening with its copies, team-wide ones first) in the Team header and right of the cards in Home's team panel. The Team and Home
+totals line's move time includes Extend Time.
+
 ## Actives and leaders
 
 Active skills cost no turn. Each has a cooldown in turns that ticks once per player turn and carries across floors. Actives start a
@@ -211,8 +235,8 @@ gold, +2 contract progress on a victory, a 50% boss recruit chance after the fir
 
 | Dungeon | Modifier | HP / ATK | Recommended | Medal gold |
 |---|---|---|---|---|
-| Elwynn | **Kobold Candlesmoke**: Blight orbs fall in at 0.6 weight | x4.5 / x3.5 | 8 | 150 |
-| Westfall | **Scorched Fields**: Heal orbs fall half as often | x4 / x1.35 | 12 | 300 |
+| Elwynn | **Kobold Candlesmoke**: Blight orbs fall in at 0.6 weight | x5.2 / x3.8 | 8 | 150 |
+| Westfall | **Scorched Fields**: Heal orbs fall half as often | x4.15 / x1.45 | 12 | 300 |
 | Deadmines | **Fog of the Foundry**: -1 s move time, boss combo shields need +1 combo | x2.5 / x1.9 | 16 | 500 |
 | Shadowfang | **Blood Moon**: every enemy enrages the first time it drops below 3/4 HP | x1.25 / x1.15 | 20 | 700 |
 | Blackfathom | **The Tide Rises**: every flood lasts one turn longer | x1.05 / x1 | 24 | 850 |
@@ -296,6 +320,44 @@ Revision 7.1 (the sim's outliers) and what caused them:
   49%, and adding Gelihast 53% with the Kobolds at 89%. Without Rising Water it wins 52%, and the other squads gain as much. The roster has no Fire, its leader is Nature in a Frost dungeon and two of its
   five members are not Worgen, so Lord of the Pack skips them. Swapping the Gravedigger for a Black Whelp, or the Moonwalker helper for one, made it worse (34 to 35%).
 
+Awakenings (#5, 30 runs, 160 samples, same seeds; rows marked 100 were rerun at 100 runs). Every creature's awakenings added about 15 to 20 points to
+the later dungeons' rows and took 1 to 2 turns off a run, so enemy numbers came up. The orb, combo, time and Skill Boost numbers are the ones the design asks
+for. Halving the open ones (5+ orb bonus, Heal, the stat awakenings) moved no row past the sim's noise. Changes: base enemy HP x1.2 in Westfall, HP x1.15
+and ATK x1.05 in the Deadmines, HP x1.25 / ATK x1.05 in Shadowfang Keep, HP x1.2 / ATK x1.05 in Blackfathom Deeps, HP x1.3 / ATK x1.05 in Gnomeregan
+(Arugal 17,938 HP and 751 ATK, Aku'mai 20,400 and 1,108, Thermaplugg 23,976 and 893; the scripted Gnomeregan scenario still wins at 893). Shadowfang stops at
+x1.25 because the scripted `shadowfang` scenario (the Kobold squad, about 80% in the sim) lost at x1.4. Elwynn's enemies are unchanged (the tutorial floor reads
+them). Elwynn's Heroic is x5.2 / x3.8 (was x4.5 / x3.5) and Westfall's x4.15 / x1.45 (was x4 / x1.35). Before -> after, win% (mean turns of a win):
+
+| Row | Before | After |
+|---|---|---|
+| Westfall L7, starter squads (Murloc / Kobold / Peon) | 97 / 73 / 60 (12.2 / 14.9 / 11.4) | 83 / 90 / 80 (11.5 / 15.2 / 11.9) |
+| Deadmines L12, starter squads | 60 / 100 / 63 (17.1 / 19.2 / 16.5) | 77 / 100 / 77 (16.7 / 18.9 / 16.7) |
+| Deadmines L12 with a helper | 100 / 100 / 93 | 100 / 100 / 97 |
+| Shadowfang L18, evolved leader + helper | 100 / 83 / 87 (14.7 / 16.0 / 12.4) | 90 / 87 / 90 (13.4 / 16.0 / 13.5); 100 runs: 92 / 81 / 86 |
+| Shadowfang L18, worgen* roster | 83 (13.6) | 97 (13.0); 100 runs: 96 |
+| Blackfathom L22, evolved leader + helper | 77 / 77 / 67 (18.1 / 16.2 / 15.2) | 77 / 80 / 73 (15.7 / 16.0 / 14.7) |
+| Blackfathom L22, worgen* / gelihast / gnomes | 43 / 93 / 70 | 70 / 100 / 80 |
+| Gnomeregan L24, evolved leader + helper | 90 / 70 / 80 (13.5 / 17.5 / 12.5) | 90 / 70 / 90 (13.2 / 19.3 / 14.0); 100 runs: 84 / 70 / 78 |
+| Gnomeregan L24, worgen* / gelihast / gnomes | 70 / 100 / 73 | 87 / 100 / 93; 100 runs (gnomes): 85 |
+| Heroic Elwynn L8 with a helper | 50 / 100 / 53 | 60 / 100 / 67 |
+| Heroic Westfall L12 with a helper (starter / evolved leader) | 63, 80, 37 / 100, 100, 87 | 63, 90, 30 / 100, 100, 93 |
+| Heroic Deadmines L16 with a helper (starter / evolved) | 37, 67, 27 / 87, 100, 90 | 57, 73, 37 / 97, 100, 77 |
+| Heroic Shadowfang L20, evolved leader + helper | 77 / 53 / 67 | 83 / 50 / 77 |
+| Heroic Blackfathom L24, evolved leader + helper | 73 / 67 / 80 | 60 / 83 / 67 |
+| Heroic Gnomeregan L25, evolved leader + helper | 77 / 73 / 77 | 60 / 70 / 67 |
+
+Outside 60 to 85% after the change, all but the last two also outside before: the Kobold squad in normal Deadmines (100) and Westfall with a helper (100), the
+helper rows of normal Westfall and Deadmines (87 to 100), evolved leaders in Heroic Westfall (93 to 100) and Heroic Deadmines (Murloc 97, Kobold 100), unevolved
+leaders in the hard dungeons and their Heroics (0 to 57), Gelihast with the Tidecaller (100), Kobold* Shadowfang Heroic (50); new or wider: Murloc* in normal
+Shadowfang (90 to 92, was 100), the worgen* roster in Shadowfang (96, was 83), the Peon* squad and the gnomes in Gnomeregan (90 to 93 at 30 runs, 78 and 85
+at 100). Runs got shorter where the team got stronger: mean turns of a win stay inside 12 to 20 for every evolved row of the hard dungeons and every Deadmines
+row; Westfall's Murloc and Peon squads win in 11.5 to 12 turns (12.2 and 11.4 before). The worgen roster in Blackfathom, left at 43% in Revision 7.1, is 70% now.
+
+The Swift medal's pooled p25 moved by a turn in five dungeons (Elwynn 9, Westfall 10, Deadmines 12, Shadowfang 13, Blackfathom 14, Gnomeregan 13, against
+thresholds of 10, 10, 13, 14, 15 and 12). That shift is systematic, not noise. The thresholds are unchanged for now, pending a decision: following p25 would
+make Elwynn, the Deadmines, Shadowfang and Blackfathom one turn harder and Gnomeregan one turn easier. The tutorial floor (`tools/sim/tutorial.lua 200`)
+plays as before: it never clears before move 3, and the right-hand enemy always hits on move 2.
+
 ## Board mechanics (Blackfathom Deeps and Gnomeregan)
 
 Each of the last two dungeons brings a **board** mechanic, something that changes where and how you drag rather than a new number on an enemy.
@@ -351,3 +413,6 @@ One line per revision, with its reason.
 - **Revision 7.1 (balance pass):** the sim lends the Peon squad the Twilight Acolyte instead of the Black Whelp in Heroic Blackfathom and in Gnomeregan; Thermaplugg is 18,500 HP and 850 ATK;
   Fallout's Blight weight is 0.04 and the two Heroics' multipliers are x1.05 / x1 (Blackfathom) and x1 / x1 (Gnomeregan). Gnomeregan's Swift medal is 12 turns (the pooled sim p25 moved from 13). Reason: the Peon squad won 29% of Heroic Gnomeregan
   and 35 to 41% of Heroic Blackfathom, and the Murloc squad 93% of normal Gnomeregan. The Worgen roster's 41% in Blackfathom is left (see the pacing section).
+- **Awakenings (#5):** every creature carries 2 to 5 passive awakenings (orb, combo, time, Skill Boost and stat), shown on the Team screen, in tooltips and as
+  team totals. Enemy HP (and some ATK) rose in Westfall and later, and the Elwynn and Westfall Heroic multipliers rose, to give back the 15 to 20 points they added.
+  Reason: PAD's creatures carry passive skills that make team building richer than the leader alone.

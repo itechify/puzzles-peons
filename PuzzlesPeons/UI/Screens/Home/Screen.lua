@@ -139,6 +139,9 @@ local function create(parent)
     card:SetPoint("TOPLEFT", x0 + (slot - 1) * (size + gap), -36)
     team.cards[slot] = card
   end
+  -- The team's awakenings (#5) in the room right of the cards: two columns, three rows, the last chip "+N".
+  team.awaken = W.AwakeningChips(team, { size = 18, gap = 2, cols = 2, rows = 3 })
+  team.awaken:SetPoint("TOPLEFT", x0 + total + 5, -35)
 
   -- Leader and helper skills: as tall as their text (one to three lines each), stacked.
   local textW = INNER - (G + 4) * 2
@@ -247,9 +250,11 @@ local function create(parent)
     local preview = D.teamPreview()
     if not preview then
       team.totals:SetText("")
+      team.awaken:SetList({})
       D.skillLines(team.leader, team.helper, nil)
       return
     end
+    team.awaken:SetList(D.teamAwakenings and D.teamAwakenings() or {})
     local move = (preview.moveTime and ns.Describe and ns.Describe.seconds) and
       ("Move " .. ns.Describe.seconds(preview.moveTime)) or nil
     -- The totals share their row with the title or the tabs and the Edit button: the first wording that

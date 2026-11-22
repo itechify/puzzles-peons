@@ -64,7 +64,7 @@ ns.Dungeons = {
       modifier = { key = "blightSkyfall", name = "Kobold Candlesmoke", weight = 0.6,
         text = "Blight orbs fall in with the rest. Match them away before they clog the board." },
       recommended = 8,
-      hpMult = 4.5, atkMult = 3.5, rewardMult = 1.5, contractGain = 2, bossDrop = 0.5,
+      hpMult = 5.2, atkMult = 3.8, rewardMult = 1.5, contractGain = 2, bossDrop = 0.5,
       medal = { gold = 150 },
     },
     tutorial = {
@@ -131,7 +131,7 @@ ns.Dungeons = {
       modifier = { key = "scorched", name = "Scorched Fields", heal = 0.5,
         text = "Heal orbs fall half as often. Don't waste any." },
       recommended = 12,
-      hpMult = 4, atkMult = 1.35, rewardMult = 1.5, contractGain = 2, bossDrop = 0.5,
+      hpMult = 4.15, atkMult = 1.45, rewardMult = 1.5, contractGain = 2, bossDrop = 0.5,
       medal = { gold = 300 },
     },
   },

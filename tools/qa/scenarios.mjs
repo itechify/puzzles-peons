@@ -2740,8 +2740,9 @@ scenario('shadowfang', 'Revision 5 on the real core: Home with four dungeons (wh
           }
           qa.useReadyActives(ctx.stats);
           if (!qa.runExists() || state().floor !== 6) return 'moved';
-          // With the voidwalkers gone, weak moves keep him alive until the port.
-          const cells = qa.plan({ weak: adds === '0' && porting !== '1' && s.healthy === 1 });
+          // With the voidwalkers gone, weak moves keep him alive until the port. The porting move only heals: with
+          // awakenings (#5) the team can bring him to a sliver first, and Thundershock follows the port.
+          const cells = qa.plan(porting === '1' ? { healOnly: true } : { weak: adds === '0' && s.healthy === 1 });
           if (porting === '1') {
             // The plate and the ghost come from the enemyAction event, while the log still plays.
             seen.portCast = moveAndWatch(cells, `${A}.phasePlate:IsVisible() and ${A}.model.portrait:GetAlpha() < 0.5`);
@@ -2792,6 +2793,13 @@ scenario('shadowfang', 'Revision 5 on the real core: Home with four dungeons (wh
           for _, i in ipairs(PP_KEEP) do run.enemies[i].status.phased = nil end
           for _, m in ipairs(run.team) do if m.active == "savage_rend" then m.cd = 3 end end
           run.board.cells[28], run.board.cells[29], run.board.cells[30] = "fire", "fire", "fire"
+          -- State set-up: Thundershock follows the port. A team that brought him to a sliver before he ported
+          -- (awakenings, #5) can be too low for it; the rest of the run is about the UI, the sim covers balance.
+          local need = 0
+          for _, e in ipairs(run.enemies) do
+            if not e.dead and e.cd <= 1 and e.intent and e.intent.action == "attack" then need = need + PP_NS.Combat.intentDamage(run, e.intent) end
+          end
+          if need >= run.hp then run.hp = run.maxHp end
           PP_KEEP = nil; PP_NS.Screens.battle._sync(false); return 1`);
         // A move with a Fire match (orbs placed by state set-up): the attacks pass him by, then he is back.
         const hp = qa.lua1('return PuzzlesPeonsDB.run.enemies[2].hp');
@@ -4102,6 +4110,83 @@ scenario('enemyside', 'three enemies: intent lines never wrap a unit onto its ow
     qa.check(!overlaps(rectOf(qa, `${BS}.hint`), rectOf(qa, `${BS}.cards[1]`)), 'and it is not over the team cards');
   }
   qa.harvest('enemyside');
+});
+
+// ---------------------------------------------------------------------------------------------------------------
+// Awakenings (#5). Chips shown on a widget: how many, and the icon each one draws.
+const chipsOf = (qa, expr) => qa.lua1(`local f = ${expr}; if not (f and f:IsVisible()) then return "" end
+  local out = {} for _, c in ipairs(f.chips) do if c:IsVisible() then
+    out[#out + 1] = c.icon:IsShown() and (tostring(c.icon:GetTexture()):lower() .. "#" .. (c.count:GetText() or "")) or ("more" .. (c.more:GetText() or "")) end end
+  return table.concat(out, ",")`) || '';
+scenario('awakenings', 'awakenings (#5) through the real UI: the Team detail icons and their tooltips, a creature tooltip, the team totals on the Team header and on Home (clear of the title, gold, cards and Edit), and a team with three Extend Time keeps the drag alive past the base 6 s and closes it at 7.5 s in a real battle', (ctx) => {
+  const qa = ctx.make({ seed: 505 });
+  qa.chooseStarter('murloc');
+  setupTeam(qa, ['murloc_tidecaller', 'murloc_forager', 'murloc_oracle', 'murloc_coastrunner', 'water_elemental'], 14,
+    'PuzzlesPeonsDB.settings.moveTime = "standard"; PuzzlesPeonsDB.profile.tutorial.helperHint = true');
+
+  // --- Team screen: the leader's own awakenings on the detail panel.
+  qa.mustClickText('Team'); qa.advance(300);
+  qa.clickRegion(`${TEAMS}.slots[1]`, 'the leader slot');
+  qa.advance(100);
+  const want = qa.lua1(`local out = {} for _, it in ipairs(PP_NS.Describe.awakeningList(PP_NS.Creatures.murloc_tidecaller)) do
+    out[#out + 1] = PP_NS.Awakenings[it.key].icon:lower() .. "#" .. (it.n > 1 and tostring(it.n) or "") end return table.concat(out, ",")`);
+  const got = chipsOf(qa, `${TEAMS}.detail.awaken`);
+  qa.check(got === want && want.split(',').length === 5, `the detail panel shows the Tidecaller's five awakenings in order (${got})`);
+  let tip = qa.tipOf(`${TEAMS}.detail.awaken.chips[1]`);
+  qa.check(tip.startsWith('Enhanced Frost Orbs') && /Frost combos hit 5% harder/.test(tip), `a chip's tooltip names it and says what it does (${tip})`);
+  const kind = rectOf(qa, `${TEAMS}.detail.kind`), chips = rectOf(qa, `${TEAMS}.detail.awaken`), xp = rectOf(qa, `${TEAMS}.detail.xp`);
+  const kindR = kind && kind.l + qa.lua1(`return ${TEAMS}.detail.kind:GetStringWidth() * ${TEAMS}.detail.kind:GetEffectiveScale() / UIParent:GetEffectiveScale()`);
+  qa.check(chips && kind && kindR < chips.l - 2 && !overlaps(chips, xp), 'the icons sit right of the attribute line, clear of it and of the XP bar');
+  qa.unhover();
+
+  // A creature tooltip lists the awakenings (a team slot card).
+  tip = qa.tipOf(`${TEAMS}.slots[2]`);
+  qa.check(/Awakenings/.test(tip) && /Enhanced Heal Orbs: Heal combos heal 10% more/.test(tip) && /Skill Boost/.test(tip),
+    `the Forager's tooltip lists its awakenings (${tip})`);
+  qa.unhover();
+
+  // The team's totals in the header: three Extend Time make the move 7.5 s; the chips sit between the title and the gold.
+  const totals = plain(qa.lua1(`return ${TEAMS}.totals:GetText()`));
+  qa.check(/Move 7\.5 s/.test(totals), `the Team header says Move 7.5 s (${totals})`);
+  const head = chipsOf(qa, `${TEAMS}.awaken`);
+  qa.check(head.split(',').length >= 3, `the header shows the team's awakenings (${head})`);
+  tip = qa.tipOf(`${TEAMS}.awaken.chips[1]`);
+  qa.check(/^Enhanced Frost Orbs x3/.test(tip) && /Frost combos \+15% \(30% with 5\+ orbs\)/.test(tip), `the first total chip adds up the copies (${tip})`);
+  const goldR = rectOf(qa, `${TEAMS}.gold.text`), headR = rectOf(qa, `${TEAMS}.awaken`), title = rectOf(qa, `${TEAMS}.header`);
+  const tl = rectOf(qa, `${TEAMS}.totals`);
+  qa.check(headR && goldR && headR.r < goldR.l - 2 && title && tl && tl.l > title.l + qa.lua1(`return ${TEAMS}.header:GetStringWidth()`) * 0.64,
+    `the totals and chips stay between the title and the gold (${JSON.stringify({ headR, goldR, title, tl })})`);
+  qa.unhover();
+
+  // --- Home: the same totals beside the team cards.
+  toHome(qa);
+  const home = chipsOf(qa, `${HOME}.team.awaken`);
+  qa.check(home.split(',').length === 6 && /more\+\d+$/.test(home), `Home shows six chips, the last "+N" (${home})`);
+  const hc = rectOf(qa, `${HOME}.team.awaken`), panel = rectOf(qa, `${HOME}.team`), card5 = rectOf(qa, `${HOME}.team.cards[5]`), edit = rectOf(qa, `${HOME}.team.edit`);
+  qa.check(hc && panel && hc.l >= panel.l && hc.r <= panel.r - 2 && !overlaps(hc, card5) && !overlaps(hc, edit), 'the Home chips stay inside the panel, clear of the cards and Edit');
+  tip = qa.tipOf(`${HOME}.team.awaken.chips[6]`);
+  qa.check(/^More awakenings/.test(tip), `the "+N" chip lists the rest (${tip})`);
+  qa.unhover();
+  checkHomeTeamRow(qa, 'home with awakenings');
+
+  // --- Battle: the real move timer.
+  qa.startDungeon('elwynn');
+  qa.settle();
+  const mt = qa.lua1(`return ${BS}.view.moveTime`);
+  qa.check(mt === 7.5 && qa.lua1('return PP_NS.Game.moveTime(PuzzlesPeonsDB)') === 7.5, `the battle's move time is 7.5 s (${mt})`);
+  for (const e of [1, 2, 3]) qa.lua1(`local e = PuzzlesPeonsDB.run.enemies[${e}]; if e then e.hp, e.maxHp = 90000, 90000 end return 1`);
+  const turn = qa.lua1('return PuzzlesPeonsDB.run.turn');
+  // Pick up and swap once (the timer starts), then hold still.
+  qa.drag([8, 9, 15], { stopAfter: 1 });
+  qa.advance(6400);
+  qa.check(qa.lua1(`return ${BS}.view:IsDragging()`) === true && qa.lua1('return PuzzlesPeonsDB.run.turn') === turn,
+    'at 6.4 s (past the base 6 s) the drag is still live and no turn has passed');
+  qa.advance(1300);
+  qa.check(qa.lua1(`return ${BS}.view:IsDragging()`) === false, 'by 7.7 s the move window has closed');
+  qa.settle();
+  qa.check(qa.lua1('return PuzzlesPeonsDB.run.turn') === turn + 1, 'the timed-out move was committed as one turn');
+  qa.w.mouseUp(5, 5); qa.advance(50);
+  qa.harvest('awakenings');
 });
 
 // ---------------------------------------------------------------------------------------------------------------
