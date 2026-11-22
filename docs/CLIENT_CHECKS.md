@@ -453,7 +453,7 @@ Nothing here uses a new WoW API. In the client, look at:
       Void Piercer against Heroic Defias Watchman's Damage Void ("Void Piercer!", the hit tagged PIERCE and landing).
 - [ ] A Killer creature against its family: the hit number tagged KILLER, readable over the enemy model.
 - [ ] Resist Bind against a bind: "Resisted" above the card, the card not bound; a team resist: "Resisted" over the HP bar.
-- [ ] Heroic Shadowfang, Arugal's floor: "Awoken Bind" as he appears, the red chip "Awakenings off 3" with a greyed (desaturated) icon, the move
+- [ ] Heroic Shadowfang, Arugal's floor: "Awoken Bind" as he appears, the red chip "Awakenings off 2" with a greyed (desaturated) icon, the move
       timer without Extend Time; a 5+ Heal combo makes it "Awoken Bind -1"; /reload mid-floor keeps the chip.
 - [ ] Team screen: the latent strip under the portrait (squares do not overlap the portrait or Upgrades), its tooltip, the latent panel (slots, tokens
       greyed at 0, a killer filling two squares), add and remove, the refusal during a run; Recruit > Shop lists the seven latent rows under Upgrades.

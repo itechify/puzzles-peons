@@ -210,7 +210,7 @@ T.test("content: every new awakening is carried by some creature; Heroic Arugal 
     "killer_beast", "killer_undead", "killer_mechanical", "killer_naga" }) do
     T.ok(carried[k], k .. " is on a creature")
   end
-  T.eq(ns.Enemies.archmage_arugal.heroicTeamAction, "awoken_bind")
+  T.eq(ns.Enemies.archmage_arugal.heroicTeamAction, "arugal_awoken_bind")
   -- A Heroic Shadowfang run reaching Arugal starts his floor with the awakenings off.
   local db = Game.init(nil)
   Game.chooseStarter(db, "kobold")
@@ -225,7 +225,7 @@ T.test("content: every new awakening is carried by some creature; Heroic Arugal 
   local cast
   for _, ev in ipairs(events) do if ev.type == "enemyAction" and ev.action == "awokenBind" then cast = ev end end
   T.ok(cast and cast.preemptive, "Arugal casts it as he appears")
-  T.eq(run.status.awokenBind, { turns = 3 })
+  T.eq(run.status.awokenBind, { turns = 2 })
   T.eq(Awaken.totals(run).latent_hp, nil)
   T.eq(next(Awaken.totals(run)), nil, "the team's awakenings are off")
 end)

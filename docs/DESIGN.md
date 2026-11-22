@@ -1399,7 +1399,7 @@ awakenings stay on: they are the creature's own training. A recast keeps the lon
 Heal combo of 5+ orbs (no awakening needed) takes one more turn off. A continue clears it like the other debuffs. The battle shows a red debuff chip
 with a greyed awakening icon and the turns left ("Awakenings off 3"), and the team HP tooltip says how to end it sooner.
 
-Heroic Archmage Arugal opens with it (`heroicTeamAction`): the team's awakenings are off for its first three moves against him. Normal Shadowfang is unchanged.
+Heroic Archmage Arugal opens with a 2-move Awoken Bind (`arugal_awoken_bind`, his `heroicTeamAction`): the team's awakenings are off for the first two moves against him (3 moves at first; see Pacing). Normal Shadowfang is unchanged.
 
 ### Latent awakenings (#34)
 

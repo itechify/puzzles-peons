@@ -183,8 +183,8 @@ ns.Enemies = {
     recruit = "wolf_master_nandos",
     asset = "wolf_master_nandos", icon = I .. "Ability_Mount_BlackDireWolf",
     flavor = "Release the pack!" },
-  -- Heroic (#17): he opens with Awoken Bind, so the team's awakenings are off for its first three moves against him.
-  archmage_arugal = { heroicTeamAction = "awoken_bind", name = "Archmage Arugal", family = "humanoid", attr = "shadow", hp = 17938, atk = 751, def = 40, cd = 1, boss = true,
+  -- Heroic (#17): he opens with Awoken Bind, so the team's awakenings are off for the first two moves against him.
+  archmage_arugal = { heroicTeamAction = "arugal_awoken_bind", name = "Archmage Arugal", family = "humanoid", attr = "shadow", hp = 17938, atk = 751, def = 40, cd = 1, boss = true,
     pattern = { "curse_of_the_worgen", "void_bolt", "shadow_port", "thundershock" },
     -- Below half HP he curses the board again. (A Shadow Port here could land right after his pattern's
     -- port and keep him out of reach for two moves in a row.)
