@@ -665,3 +665,19 @@ Three layers, one direction of trust: the wire is untrusted, the core sanitizes,
 - **Emulator.** `C_ChatInfo` is modelled in `tools/emulator` (`docs/EMULATOR.md`, "Supported API"): linked worlds are
   guildmates, GUILD echoes to the sender, delivery is on the receiver's next frame, `receiveAddonMessage` injects raw
   text. `tools/qa/scenarios.mjs helpers` runs two clients; `tools/qa/shots_helpers.mjs` takes the screenshots.
+
+
+### Evolution identity content (#51)
+
+`Content/Evolutions.lua` folds the generic family HP bonus into compatible stat data instead
+of appending a duplicate. A multi-family stat is split into disjoint scopes for the current
+roster, preserving other families' existing multipliers. Tests compare all current recipients.
+`Content/EvolutionSkills.lua`, loaded immediately afterward, authors the six branch jobs and
+five signature boss actives. Existing creature, active and leader keys remain stable.
+No core resolver or presentation API changes: all effects use existing native specs and
+return the usual committed active log. Saved run snapshots keep their stats and cooldowns;
+their content keys resolve the revised skills. No save-version change or migration.
+
+`tools/sim/sim.lua 30 160 evolutions` opts into the eleven fixed identity rosters without
+altering the default configurations or labels. UI QA chooses both branches, uses all eleven
+skills through battle cards, verifies presentation, skips a row effect and reloads the result.

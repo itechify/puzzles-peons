@@ -40,6 +40,7 @@ Content\Enemies.lua
 Content\Dungeons.lua
 Content\Items.lua
 Content\Evolutions.lua
+Content\EvolutionSkills.lua
 
 # Presentation
 UI\Theme.lua

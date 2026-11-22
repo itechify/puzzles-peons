@@ -42,6 +42,28 @@ local branches = {
   { "kobold_miner", "ember_miner", "Ember Miner", "fire" },
   { "water_elemental", "rime_elemental", "Rime Elemental", "frost" },
 }
+-- Fold the family HP bonus into a compatible stat effect. Split a multi-family scope so
+-- other families keep their old multipliers; attribute/global scopes remain separate.
+local function boostFamilyHp(effects, family, mult)
+  for _, e in ipairs(effects) do
+    if e.kind == "stat" and not e.attr then
+      local matches = e.family == family
+      for _, f in ipairs(e.families or {}) do if f == family then matches = true end end
+      if matches then
+        if e.families then
+          local rest = ns.Util.deepCopy(e)
+          rest.families = {}
+          for _, f in ipairs(e.families) do if f ~= family then rest.families[#rest.families + 1] = f end end
+          if #rest.families > 0 then effects[#effects + 1] = rest end
+          e.families, e.family = nil, family
+        end
+        e.hp = ((e.hp or 1) * mult)
+        return
+      end
+    end
+  end
+  table.insert(effects, 1, { kind = "stat", family = family, hp = mult })
+end
 local function register(row, branch)
   local base, key, name = row[1], row[2], row[3]
   local c = ns.Creatures[base]
@@ -69,7 +91,7 @@ local function register(row, branch)
   local leader = ns.Util.deepCopy(ns.Leaders[c.leader])
   leader.key = form.leader
   leader.name = name
-  leader.effects[#leader.effects + 1] = { kind = "stat", family = c.family, hp = branch and 1.15 or 1.1 }
+  boostFamilyHp(leader.effects, c.family, branch and 1.15 or 1.1)
   ns.Leaders[form.leader] = leader
   ns.Creatures[key] = form
   if branch then

@@ -308,3 +308,18 @@ how many messages went out and came in, and the drop reasons. It sends nothing i
 - [ ] Text fit with the real font: the panel's "from <name>" line with a 28-character name, "You share: <creature> Lv N, your leader", the status line "Sharing with the guild as <First Surname>." the results title "Your team, helper from <name>" and, on a lost run, "Half XP, helper from <name>".
 
 Emulator assumptions to confirm (added to the list above): the client echoes a player's own GUILD addon message back to them; `CHAT_MSG_ADDON` delivers the sender as a plain string that `issecretvalue` reports as not secret; the throttle numbers.
+
+
+## Evolution identities (#51)
+
+- Open all three Choose a form pickers at scale 1.0 and the minimum scale. Both active and
+  leader descriptions must differ, and Deep Miner's Kobold HP must appear once as x1.32.
+  Confirm each choice and verify its skill name in Team, Book and the battle-card tooltip.
+- Check Rally the Pack's Beast buff/Nature orbs versus Winter's Guard's shield/conversion;
+  Deep Seam's Blight conversion, Fire orbs and healing versus Candle Line's bottom Fire row; and Surging
+  Tide's conversion/spawns versus Icebound Wall's delay and first Frost column. Skip and
+  reload must end on the committed board and statuses without charging the skill again.
+- Use Dread Maul, Brotherhood Ambush, Quarry Breaker, Warlord's Command and Overlord's Orders.
+  Verify their strike, buff, delay, orb and cooldown cues; the haste must leave the user and
+  any other haste skill uncharged. Check the compact skill text for clipping in Team and Book.
+- All art and WoW APIs are unchanged; the existing #50 model/icon checks still apply.

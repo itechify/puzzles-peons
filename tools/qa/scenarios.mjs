@@ -6211,6 +6211,61 @@ scenario('continue', 'the continue after a defeat (#44) through the real UI: wit
 });
 
 // ---------------------------------------------------------------------------------------------------------------
+// #51: choose both jobs in each branch, then commit and present every authored active.
+scenario('evolutionidentity', 'distinct branch jobs and five boss signatures through the real UI, including skip and reload', (ctx) => {
+  const qa=ctx.make(); qa.chooseStarter('murloc');
+  const T='PP_PROBE.screens.team', S='PP_NS.Screens.battle._state()';
+  const cases=[
+    ['timber_wolf','timber_wolf_ascended',1,'buff'],['timber_wolf','winter_wolf',2,'shield'],
+    ['kobold_miner','kobold_miner_ascended',1,'heal'],['kobold_miner','ember_miner',2,'makeRow'],
+    ['water_elemental','water_elemental_ascended',1,'spawn'],['water_elemental','rime_elemental',2,'makeCol'],
+    [null,'hogger_ascended',0,'buff'],[null,'edwin_vancleef_ascended',0,'strike'],
+    [null,'rhahkzor_ascended',0,'delay'],[null,'gelihast_ascended',0,'buff'],
+    [null,'mekgineer_thermaplugg_ascended',0,'haste'],
+  ];
+  for (const [base,key,choice,effect] of cases) {
+    qa.lua1('if PuzzlesPeonsDB.run then PP_NS.Game.abandonRun(PuzzlesPeonsDB) end PP_NS.Game.ackResult(PuzzlesPeonsDB); return 1');
+    if (base) {
+      const uid=qa.lua1(`local p=PuzzlesPeonsDB.profile; local uid=PP_PROBE.give("${base}",12)
+        p.gold=5000; p.items[PP_NS.Creatures["${base}"].evolveItem]=1; return uid`);
+      qa.lua1(`PP_NS.UI.Show("team",${uid}); return 1`);
+      qa.clickRegion(`${T}.detail.evolve`,'Evolve');
+      const texts=qa.lua1(`local p=${T}.branchPicker
+        return p.rows[1].active:GetText() .. "|" .. p.rows[1].leader:GetText() .. "|" .. p.rows[2].active:GetText() .. "|" .. p.rows[2].leader:GetText()`).split('|');
+      qa.check(texts[0]!==texts[2] && texts[1]!==texts[3], `${base}: both active and leader jobs differ on screen`);
+      if (base==='kobold_miner') qa.check((texts[1].match(/Kobold HP/g)||[]).length===1,'Deep Miner names Kobold HP once');
+      qa.clickRegion(`${T}.branchPicker.rows[${choice}].button`,'choose job'); qa.clickTopText('Evolve');
+      qa.check(qa.lua1(`return PuzzlesPeonsDB.profile.collection[${uid}].key`)===key,'chosen job committed');
+    }
+    setupTeam(qa,[key,'gnome_tinker','human_peasant',null,null],12);
+    qa.startDungeon('elwynn'); qa.settle();
+    qa.lua1(`local ns=PP_NS; local r=PuzzlesPeonsDB.run
+      r.board=ns.Board.fromRows({"INLDIN","LDINLD","NLDINL","DINLDI","BLDINL"})
+      r.enemies={ns.Run.makeEnemy("hogger",1)}
+      r.enemies[1].hp=1000000; r.enemies[1].maxHp=1000000; r.enemies[1].cd=1
+      r.enemies[1].intent=ns.Combat.makeIntent(r,r.enemies[1],ns.RNG.new(51))
+      r.team[1].cd=0; r.team[2].cd=3; r.team[3].cd=3
+      r.hp=math.floor(r.maxHp/2); ns.Screens.battle._sync(false); return 1`);
+    const n=qa.coverage().pres['active:'+effect]||0;
+    qa.clickRegion(`${S}.cards[1]`,key+' active'); qa.settle();
+    qa.check((qa.coverage().pres['active:'+effect]||0)>n, `${key}: ${effect} presented`);
+    qa.check(viewBoard(qa)===modelBoard(qa),key+': presentation ends on committed board');
+    qa.hoverRegion(`${S}.cards[1]`); qa.unhover();
+    if (key==='ember_miner') {
+      qa.lua1('PuzzlesPeonsDB.run.team[1].cd=0; PP_NS.Screens.battle._sync(false); return 1');
+      qa.clickRegion(`${S}.cards[1]`,'Candle Line skipped');
+      qa.lua1('PP_NS.Screens.battle._skip(); return 1'); qa.settle();
+      qa.check(viewBoard(qa)===modelBoard(qa),'skipped row creation ends on committed board');
+      const valid=qa.lua1('local ok,why=PP_NS.Run.validate(PuzzlesPeonsDB.run); return tostring(ok)..":"..tostring(why)');
+      qa.check(valid==='true:nil','reload fixture is valid: '+valid);
+      qa.reload(cov); qa.open();
+      qa.check(qa.lua1('return PuzzlesPeonsDB.run~=nil')===true,'reload keeps the run');
+      if (qa.lua1('return PuzzlesPeonsDB.run~=nil')) qa.check(viewBoard(qa)===modelBoard(qa),'reload keeps the committed Fire row');
+    }
+    qa.harvest(key);
+  }
+});
+
 const finish = () => {
   console.log('\n== coverage (presented in full / committed)');
   const missing = [];
