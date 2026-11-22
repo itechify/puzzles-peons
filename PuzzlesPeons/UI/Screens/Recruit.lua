@@ -260,7 +260,7 @@ local function create(parent)
     width = 176, height = 22,
     options = {
       { key = "draw", label = "Draw", tooltip = "A random creature from the pool for Candles. The pool and every rate are listed." },
-      { key = "shop", label = "Shop", tooltip = "Evolution materials and supplies for Candles. All of it can also be earned by playing." },
+      { key = "shop", label = "Shop", tooltip = "Materials and supplies for Candles. All of it can also be earned by playing." },
     },
     get = function() return f.mode end,
     set = function(key)

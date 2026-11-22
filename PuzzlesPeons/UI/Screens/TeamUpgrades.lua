@@ -55,17 +55,18 @@ function ns.UpgradesUI.create(parent)
     local v=D.upgrades(self.uid); if not v then self:Hide(); return end
     self.title:SetText(v.name .. (v.plus~="" and (" "..v.plus) or ""))
     self.summary:SetText("Level "..fmt(v.level).." / "..fmt(v.cap).."   HP "..fmt(v.stats.hp).."  ATK "..fmt(v.stats.atk).."  RCV "..fmt(v.stats.rcv))
-    self.material:SetText(v.itemName..": "..fmt(v.have).."   Gold: "..fmt(v.gold).."\nEssences drop on return trips after a dungeon's first clear.")
+    -- All five materials (#52), the one this creature uses in front and lit: there was no other place to see them.
+    self.material:SetText(v.itemName..": "..fmt(v.have).."   Gold: "..fmt(v.gold).."\n"..D.materialsIcons(v.item))
     self.limitTitle:SetText("Limit break: cap "..fmt(v.baseCap).." + "..fmt(v.cap-v.baseCap))
-    self.limitHelp:SetText("Unlock up to 10 extra levels in steps of five. Extra levels give 25% of normal stat growth. Train buys a level; run XP also counts.")
-    self.limitCost:SetText(v.limit.maxed and "All extra levels unlocked." or (fmt(v.limit.cost.count).." essences + "..fmt(v.limit.cost.gold).." gold\nNew cap: "..fmt(v.limit.to)))
+    self.limitHelp:SetText("Unlock up to 10 extra levels in steps of five. Extra levels give 25% of normal stat growth. Train buys a level; run XP also counts. Materials drop on return trips after a dungeon's first clear.")
+    self.limitCost:SetText(v.limit.maxed and "All extra levels unlocked." or (v.itemName.." x"..fmt(v.limit.cost.count).." + "..fmt(v.limit.cost.gold).." gold\nNew cap: "..fmt(v.limit.to)))
     self.limit:SetOn(v.limit.can,v.limit.reason)
     self.limit:SetLabel(v.limit.maxed and "Unlocked" or "Unlock +5")
     self.limit:SetTip("Limit break",v.limit.reason or "Raises the cap. Your current level stays the same.")
     for i,r in ipairs(self.rows) do
       local p=v.rows[i]
       r.label:SetText(p.label.." "..fmt(p.points).." / 99   Bonus +"..fmt(p.bonus))
-      r.cost:SetText("+"..fmt(p.gain).." "..p.label..": 1 essence + "..fmt(p.cost.gold).." gold")
+      r.cost:SetText("+"..fmt(p.gain).." "..p.label..": 1 material + "..fmt(p.cost.gold).." gold")
       r.button:SetOn(p.can,p.reason); r.button:SetTip("Add "..p.label.." point",p.reason or "Permanent bonus. Points carry through evolution.")
     end
   end

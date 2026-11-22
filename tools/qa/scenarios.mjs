@@ -4815,7 +4815,7 @@ scenario('book', 'the Creature Book (#36) through the real UI: a fresh save (fou
       const tip = qa.tipOf(`${BOOK}.grid.cells[${s.i}].cards[${s.j}]`);
       qa.check(/^Kobold Candlekeeper \| /.test(tip) && /Evolves from Kobold Geomancer/.test(tip) && !/HP \d/.test(tip), `${at}: the seen card's tooltip names it and where it comes from, no stats (${tip.slice(0, 80)})`);
       qa.clickRegion(`${BOOK}.grid.cells[${s.i}].cards[${s.j}]`, 'the seen card'); qa.unhover();
-      qa.check(detailText(qa, 'name') === 'Kobold Candlekeeper' && detailText(qa, 'stats1') === '' && detailText(qa, 'places') === 'Evolves from Kobold Geomancer.' && /Recruit it/.test(detailText(qa, 'note')), `${at}: the seen detail (${detailText(qa, 'places')})`);
+      qa.check(detailText(qa, 'name') === 'Kobold Candlekeeper' && detailText(qa, 'stats1') === '' && detailText(qa, 'places') === 'Evolves from Kobold Geomancer.' && /^Evolve Kobold Geomancer to see/.test(detailText(qa, 'note')), `${at}: the seen detail (${detailText(qa, 'places')})`);
     }
     // --- Modes and their headers.
     qa.mustClickText('By dungeon'); qa.advance(100);
@@ -4868,7 +4868,7 @@ scenario('book', 'the Creature Book (#36) through the real UI: a fresh save (fou
           return string.format("Lv 1: HP %d  ATK %d  RCV %d|Lv %d: HP %d  ATK %d  RCV %d", a.hp, a.atk, a.rcv, m, b.hp, b.atk, b.rcv)`).split('|');
         let ok;
         if (state === 'owned') ok = name === expName && s1 === expStats[0] && sMax === expStats[1] && detailText(qa, 'activeName').startsWith('Active: ') && detailText(qa, 'leaderName').startsWith('Leader skill: ') && detailText(qa, 'owned').startsWith('In your collection');
-        else if (state === 'seen') ok = name === expName && s1 === '' && detailText(qa, 'activeName') === '' && detailText(qa, 'places') !== '' && /Recruit it/.test(detailText(qa, 'note'));
+        else if (state === 'seen') ok = name === expName && s1 === '' && detailText(qa, 'activeName') === '' && detailText(qa, 'places') !== '' && /^(Recruit it|Evolve .+) to see/.test(detailText(qa, 'note'));
         else ok = name === '???' && s1 === '' && detailText(qa, 'kind') === '' && detailText(qa, 'places') === '';
         if (!ok) { bad++; if (bad <= 3) qa.check(false, `${at}, ${label}: ${key} (${state}) detail: "${name}" / "${s1}" / "${detailText(qa, 'places')}"`); }
       }
@@ -5080,7 +5080,8 @@ scenario('helpers', 'GUILD HELPERS (#39): two linked clients exchange helpers at
   qa.check(!!gromm, 'Gromm\'s row is listed');
   qa.check(plain(qa.lua1(`return ${helpersPanel}.list.cells[${gromm}].name:GetText()`)) === 'Black Whelp  Lv 9', `the row names the creature and level (${plain(qa.lua1(`return ${helpersPanel}.list.cells[${gromm}].name:GetText()`))})`);
   qa.check(plain(qa.lua1(`return ${helpersPanel}.list.cells[${gromm}].from:GetText()`)) === 'from Gromm Stonebreaker', 'and who shares it');
-  qa.check(plain(qa.lua1(`return ${helpersPanel}.own.name:GetText()`)) === 'Murloc Tidehunter  Lv 1, your leader', `Alice shares her leader by default (${plain(qa.lua1(`return ${helpersPanel}.own.name:GetText()`))})`);
+  qa.check(plain(qa.lua1(`return ${helpersPanel}.own.name:GetText()`)) === 'Murloc Tidehunter  Lv 1' && qa.lua1(`return ${helpersPanel}.own.label:GetText()`) === 'You share your leader',
+    `Alice shares her leader by default (${plain(qa.lua1(`return ${helpersPanel}.own.name:GetText()`))})`);
   qa.check(plain(qa.lua1(`return ${helpersPanel}.status:GetText()`)) === 'Sharing with the guild as Alice Peon.', `the status line names the link (${plain(qa.lua1(`return ${helpersPanel}.status:GetText()`))})`);
   qa.check(qa.lua1(`return ${helpersPanel}.mine:IsOn()`) === false, '"Use mine" is off while nothing is borrowed');
   tip = qa.tipOf(`${helpersPanel}.list.cells[${gromm}]`);
@@ -6982,9 +6983,9 @@ scenario('shop', 'the Candle shop (#45) through the real UI: the Shop tab on Rec
     out[#out + 1] = r.section .. ":" .. r.name .. ":" .. r.count .. ":" .. r.price end return table.concat(out, ";")`);
   const shown = qa.lua1(`local out, head = {}, "" for _, it in ipairs(${RECRUIT}.shop.items) do
     if it.head then head = it.head else out[#out + 1] = head .. ":" .. it.name .. ":" .. it.count .. ":" .. it.price end end return table.concat(out, ";")`);
-  qa.check(shown === core.replace(/materials:/g, 'Evolution materials:').replace(/supplies:/g, 'Supplies:') && shown.split(';').length === 10,
+  qa.check(shown === core.replace(/materials:/g, 'Materials:').replace(/supplies:/g, 'Supplies:') && shown.split(';').length === 10,
     `ten rows under their two headings, as the core lists them (${shown})`);
-  qa.check(/^Evolution materials:Cinder Shard:1:2;.*Supplies:Minor Healing Potion:3:1;/.test(shown), 'a material is 2 Candles, three of a supply are 1');
+  qa.check(/^Materials:Cinder Shard:1:2;.*Supplies:Minor Healing Potion:3:1;/.test(shown), 'a material is 2 Candles, three of a supply are 1');
   const onScreen = qa.lua1(`local n = 0 for _, c in ipairs(${RECRUIT}.shop.cells) do if c:IsVisible() then n = n + 1 end end return n`);
   qa.check(onScreen === 12, `both headings and all ten rows fit without scrolling (${onScreen})`);
 
@@ -7056,7 +7057,7 @@ scenario('shop', 'the Candle shop (#45) through the real UI: the Shop tab on Rec
     ns.Shop.addRow({ key = "qa_token", kind = "qaToken", count = 1, price = 3, section = "upgrades", how = "Also earned by passing this scenario." })
     ns.UI.Refresh(); return 1`);
   const heads = qa.lua1(`local out = {} for _, it in ipairs(${RECRUIT}.shop.items) do if it.head then out[#out + 1] = it.head end end return table.concat(out, ";")`);
-  qa.check(heads === 'Evolution materials;Supplies;Upgrades', `the new row gets its section (${heads})`);
+  qa.check(heads === 'Materials;Supplies;Upgrades', `the new row gets its section (${heads})`);
   qa.wheel(`${RECRUIT}.shop`, -1, 5);
   qa.check(shopRowText(qa, 'qa_token') === 'Test Token | You have 0. For the scenario. | 3 Candles | false', `the registered row is painted like any other (${shopRowText(qa, 'qa_token')})`);
   qa.check(/Also earned by passing this scenario\./.test(qa.tipOf(`${RECRUIT}.shop.cells[${shopCell(qa, 'qa_token')}].body`)), 'with its own way without Candles');

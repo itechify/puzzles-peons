@@ -73,8 +73,51 @@ function D.currencyTip()
   local body = {}
   for _, line in ipairs(Describe.currencyLines(s, now)) do
     body[#body + 1] = { line.text, LINE_COLOR[line.kind] or "text" }
+    -- The materials the shop sells, right under the meter (#52).
+    if line.kind == "meter" then
+      local materials = D.materialsLine and D.materialsLine() or nil
+      if materials then body[#body + 1] = { materials, "gold" } end
+    end
   end
   return E.NAME .. ": " .. ns.Util.fmtThousands(s.balance), body
+end
+
+-- A few words for one grant on the results line: "first clear", "Swift medal", "Heroic win", "first win today",
+-- "new best score".
+local SOURCE_SHORT = { firstClear = "first clear", heroic = "Heroic win", daily = "first win today", rankedBest = "new best score" }
+function D.candleSourceShort(grant)
+  local source = type(grant) == "table" and grant.source or nil
+  if source == "medal" then
+    local id = tostring(grant.detail or ""):match("^.-:(.+)$")
+    local name = id and ns.MedalNames and ns.MedalNames[id] or nil
+    return name and (name .. " medal") or "medal"
+  end
+  return SOURCE_SHORT[source] or tostring(source or "")
+end
+
+-- The sources of a result's Candles in one line, in as many words as `level` allows:
+-- 1 "first clear 3, Cleared medal 1, Swift medal 1, first win today 2", 2 the medals as one ("2 medals 2"),
+-- 3 "from 4 rewards". candles = D.result().candles.
+function D.candleSources(candles, level)
+  local fmtInt = ns.Util.fmtInt
+  local grants = candles and candles.grants or {}
+  if level >= 3 then return "from " .. fmtInt(#grants) .. (#grants == 1 and " reward" or " rewards") end
+  local parts, medals, medalSum, medalAt = {}, 0, 0, nil
+  for _, g in ipairs(grants) do
+    if level == 2 and g.source == "medal" then
+      medals, medalSum = medals + 1, medalSum + g.amount
+      if not medalAt then
+        medalAt = #parts + 1
+        parts[medalAt] = ""
+      end
+    else
+      parts[#parts + 1] = g.short .. " " .. fmtInt(g.amount)
+    end
+  end
+  if medalAt then
+    parts[medalAt] = (medals == 1 and "1 medal " or (fmtInt(medals) .. " medals ")) .. fmtInt(medalSum)
+  end
+  return table.concat(parts, ", ")
 end
 
 -- One line for chat (/pp candles).

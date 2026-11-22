@@ -153,5 +153,5 @@ local icons = { fire = "fire", frost = "frost", nature = "nature", holy = "holy"
 for attr, name in pairs(names) do
   local key = attr .. "_essence"
   ns.Items[key] = { key = key, name = name, kind = "material", icon = ns.AssetIds.icons[icons[attr]],
-    flavor = "Gathered on dungeon return trips. Used to evolve creatures." }
+    flavor = "A material from dungeon return trips. It evolves creatures of its colour and pays for their upgrades." }
 end

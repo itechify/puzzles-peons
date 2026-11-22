@@ -376,9 +376,7 @@ local function updateDetail(f, animateXp)
       Theme.Paint(evo.can and "good" or "text", rest) ..
       (evo.can and Theme.Paint("good", "  (ready)") or ""))
   else
-    local P = ns.Progression
-    d.evolve:SetTip("Evolve", "Starter leaders and Wolf Master Nandos evolve" ..
-      ((P and P.EVOLVE_LEVEL) and (" at level " .. fmtInt(P.EVOLVE_LEVEL)) or "") .. " with a boss trophy.")
+    d.evolve:SetTip("Evolve", D.NO_EVOLUTION_TIP)
     d.evolve:SetOn(false, D.reason("noEvolution"))
     d.evolve:SetStyle("default")
     d.evolveLine:SetText("")
@@ -400,7 +398,12 @@ local function create(parent)
 
   f.gold = W.Gold(f, "highlight")
   f.gold:SetPoint("TOPRIGHT", -G, -G + 4)
-  W.Tooltip.Attach(f.gold, "Gold", "Pays for Training and evolutions.")
+  W.Tooltip.Attach(f.gold, function()
+    local body = { "Pays for Training, evolutions and upgrades." }
+    local materials = UI.Data.materialsLine and UI.Data.materialsLine() or nil
+    if materials then body[#body + 1] = { materials, "gold" } end
+    return "Gold", body
+  end)
 
   f.totals = W.Text(f, "highlight", nil, "text")
   f.totals:SetPoint("TOP", 0, -G + 1)
@@ -959,7 +962,7 @@ local function create(parent)
     self.grid:SetItems(collection)
 
     self.upgrades:SetOn(self.selected ~= nil, "Pick a creature first.")
-    self.upgrades:SetTip("Creature upgrades", {"Raise the selected creature's cap or add HP, ATK and RCV points.", "Uses essences and gold. Points carry through evolution."})
+    self.upgrades:SetTip("Creature upgrades", {"Raise the selected creature's cap or add HP, ATK and RCV points.", "Uses materials and gold. Points carry through evolution."})
     updateDetail(self, animateXp)
     self.tactics:Refresh()
   end

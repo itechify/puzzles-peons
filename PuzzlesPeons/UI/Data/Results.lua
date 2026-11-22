@@ -293,7 +293,23 @@ function D.result()
     end
   end
   for _, key in ipairs(type(r.items) == "table" and r.items or {}) do
-    out.items[#out.items + 1] = { key = key, name = D.itemName(key), icon = D.itemIcon(key), use = D.itemUse(key) }
+    local def = ns.Items and ns.Items[key]
+    out.items[#out.items + 1] = { key = key, name = D.itemName(key), icon = D.itemIcon(key), use = D.itemUse(key),
+      material = def and def.kind == "material" or false }
+  end
+  -- Candles this run paid (#52; rewards.currency from the commit): { total, grants = { { source, amount, text,
+  -- short } } } with the ledger's wording (text) and a few words for the results line (short). nil when it paid none.
+  local cur = type(r.currency) == "table" and r.currency or nil
+  if cur and outcome == "victory" and (tonumber(cur.total) or 0) > 0 then
+    local grants = {}
+    for _, g in ipairs(type(cur.grants) == "table" and cur.grants or {}) do
+      if type(g) == "table" and (tonumber(g.amount) or 0) > 0 then
+        grants[#grants + 1] = { source = g.source, amount = math.floor(tonumber(g.amount)),
+          text = (ns.Describe and ns.Describe.currencySource) and ns.Describe.currencySource(g) or tostring(g.source),
+          short = D.candleSourceShort(g) }
+      end
+    end
+    if #grants > 0 then out.candles = { total = math.floor(tonumber(cur.total)), grants = grants } end
   end
   for _, key in ipairs(type(r.lostDrops) == "table" and r.lostDrops or {}) do
     out.lost[#out.lost + 1] = { key = key, name = D.name(key) }

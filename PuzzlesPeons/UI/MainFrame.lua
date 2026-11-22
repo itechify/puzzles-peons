@@ -473,7 +473,7 @@ frame.nav = nav
 local NAV_ITEMS = {
   { key = "home", label = "Dungeons", tip = "Pick a dungeon and start a run." },
   { key = "team", label = "Team", tip = "Edit your team, browse your collection, train and evolve creatures." },
-  { key = "recruit", label = "Recruit", tip = "Spend Candles on a recruit draw. The pool and every rate are listed there." },
+  { key = "recruit", label = "Recruit", tip = "Spend Candles on a recruit draw, with the pool and every rate listed, or in the shop on materials and supplies." },
   { key = "book", label = "Book", tip = "Every creature in the game, with what you own and what you have met so far." },
   { key = "settings", label = "Settings", tip = "Sound, animation, move time and combat behaviour." },
 }
