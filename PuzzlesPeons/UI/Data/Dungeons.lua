@@ -344,12 +344,16 @@ end
 -- What finishing a contract on this option gives: text, colour key.
 function D.contractOutcome(o)
   if not o.owned then return "New: it joins your collection.", "good" end
+  -- #54: while the owned one has a locked awakening, the copy unlocks the next one too.
+  local p = D.profile and D.profile()
+  local e = p and ns.Profile and ns.Profile.lineEntry and ns.Profile.lineEntry(p, o.key) or nil
+  local also = (e and ns.Awoken and not ns.Awoken.full(e)) and " It also unlocks an awakening." or ""
   if o.maxed then
     local P = ns.Progression
     local gold = P and P.duplicateGold and P.duplicateGold(o.key) or nil
-    return "Owned at its highest skill level: it pays " .. (gold and (fmtInt(gold) .. " gold") or "gold") .. " instead.", "gold"
+    return "Owned at its highest skill level: it pays " .. (gold and (fmtInt(gold) .. " gold") or "gold") .. " instead." .. also, "gold"
   end
-  return "Owned: its skill level rises to " .. fmtInt(o.skill + 1) .. " (the active recharges one turn sooner).", "skill"
+  return "Owned: its skill level rises to " .. fmtInt(o.skill + 1) .. " (the active recharges one turn sooner)." .. also, "skill"
 end
 
 -- Sets the contract target. Returns true, or false and a sentence.

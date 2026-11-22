@@ -294,7 +294,8 @@ Gnomeregan. The table lists the six rows #54 named and every row that moved. The
 | worgen* blackfathom L22 | 70 | 70 | 23 |
 | gnomes gnomeregan L24 | 87 | 87 | 50 |
 
-At 30 runs a row moves about 9 points on noise alone, so every row more than 10 under, and the ones the rate depends on, ran again at 100 runs:
+At 30 runs a row moves about 9 points on noise alone (the worgen L18 rows above have the all-locked team level with or ahead of full), so
+every row more than 10 under, every row that looked odd, and the ones the rate depends on, ran again at 100 runs:
 
 | Row (100 runs) | Full | Arrival | 0 |
 |---|---|---|---|
@@ -304,8 +305,11 @@ At 30 runs a row moves about 9 points on noise alone, so every row more than 10 
 | murloc westfall L7 | 89 | 89 | 78 |
 | kobold westfall L7 | 74 | 83 | 69 |
 | peon deadmines L9 | 42 | 36 | 16 |
+| murloc deadmines L9 | 39 | 48 | 20 |
 | worgen shadowfang L16 | 53 | 46 | 27 |
 | worgen* shadowfang L16 | 86 | 71 | 56 |
+| worgen shadowfang L18 | 60 | 58 | 49 |
+| worgen* shadowfang L18 | 89 | 94 | 73 |
 
 The Westfall L4 rows miss by 11 to 14 points at 100 runs. They sit below the normal path. An Elwynn first clear pays 340 XP,
 enough for level 5, so a starter squad enters Westfall at level 5, and one Elwynn win pays at most four idols. No rate moves them: at 0.6,
@@ -516,11 +520,14 @@ never pays the same quest, level or boss twice and never refills a week's cap. T
 ## Results news lines (#53)
 
 The box under the medals holds four lines: the first-clear line, dungeon unlocks, a rank reward, the trophy, one
-"Material:" line per material (the same one once with its count), one "Latent token(s):" line and "Heroic unlocked".
-When there are more than four, the material and token lines fold into one ("Also: 3 materials and 2 latent tokens")
+"Material:" line per material (the same one once with its count), one "Latent token(s):" line, one "Idol of Awakening xN" line, one
+"Awakened: <name> 2/3" line per duplicate that unlocked something (#54), and "Heroic unlocked".
+When there are more than four, the material, token, idol and unlock lines fold into one ("Also: 3 materials, 2 idols and 1 unlock")
 whose tooltip lists them; whatever is still over becomes "and N more" with its own tooltip. Nothing is dropped
 without a trace, and a token lost to the 999 cap is not listed at all. The Candles line names a lone medal
-("first clear 3, Cleared medal 1, first win 2") and folds several into "medals 2" when it must shorten.
+("first clear 3, Cleared medal 1, first win 2") and folds several into "medals 2" when it must shorten. Idols drop on most wins (#54), so
+their line is often there: on an already full screen it can tip the layout into its tighter form (the supplies line's short form, the medals
+still to earn on one line).
 
 ## Candles (the earned currency)
 
@@ -699,7 +706,8 @@ save bump allowed in this wave.
 
 **Limit break and plus points (#32, #33) are built but are not shop rows:** they are paid in essences and gold on the Team screen's
 Upgrades panel, and the shop's essence rows are how Candles reach them. **Latent tokens (#34) are the first upgrade kind with rows:** the seven
-one-slot tokens at 2 Candles each, under Upgrades (killers only drop; see "Latent awakenings"). Any later kind works the same way: a row
+one-slot tokens at 2 Candles each, under Upgrades (killers only drop; see "Latent awakenings"). The Idol of Awakening (#54) is the first row
+under Upgrades, 2 Candles, shown from the start (its `how`: any won run, 75% per floor). Any later kind works the same way: a row
 is data plus a kind, and a kind is a handler the owning system registers (`ns.Shop.register`, `ns.Shop.addRow`). The
 screen paints every row from what the core lists, so a new kind needs no change to the shop or the screen. An
 "Upgrades" section is defined and stays hidden until a row lands in it. Each such row must bring its own way without
@@ -1367,7 +1375,7 @@ Other players running the addon lend you their creature as your helper, the way 
 - **What is shared.** Each player shares one creature with the guild: by default the leader of their current team, or
   the creature they chose with "Share next" in the Guild helpers panel (it cycles through the current team; the choice is
   `profile.sharedHelper`, and it falls back to the leader when that creature is gone). Only the creature's key, level and
-  skill level travel; a trailing field is reserved for awakenings. The sender's name comes from the game, not the message.
+  skill level travel; the trailing field carries the awakening count (#54, "a3"; empty = all unlocked). The sender's name comes from the game, not the message.
 - **Where it travels.** Guild chat only (`GUILD` addon messages, prefix `PzlPeons`). A player's helper goes out a few
   seconds after login, whenever it changes (a new leader, another team, a level gained: the Home and Team screens re-send
   when the share differs from the last one sent), every 10 minutes while unchanged (so guildmates' lists keep it), and

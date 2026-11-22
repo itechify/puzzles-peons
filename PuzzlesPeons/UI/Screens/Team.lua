@@ -321,6 +321,10 @@ local function updateDetail(f, animateXp)
     d.skill:SetText((equipped and "Assist: " or "") .. text)
     Theme.SetColor(d.skill, skill.level > 0 and "skill" or "dim")
     local tip = { equipped and "A duplicate of the assisting creature raises this active skill level." or "A duplicate of this creature raises its skill level: the active recharges one turn sooner." }
+    -- #54: while an awakening is locked, a duplicate unlocks the next one as well.
+    if not equipped and ns.Awoken and not ns.Awoken.full(entry) then
+      tip[#tip + 1] = { "It also unlocks the next locked awakening.", "good" }
+    end
     if skill.maxed then
       tip[#tip + 1] = { "This one is at its highest skill level (Lv " .. fmtInt(skill.cap) ..
         "). Further duplicates become gold.", "good" }

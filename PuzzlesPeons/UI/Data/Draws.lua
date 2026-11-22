@@ -20,16 +20,18 @@ local function ownedState(key)
   local p = D.profile()
   local entry = p and ns.Profile.lineEntry(p, key) or nil
   if not entry then return nil, "Not in your collection yet." end
+  -- #54: a copy also unlocks the next awakening while one is locked.
+  local also = (ns.Awoken and not ns.Awoken.full(entry)) and " It also unlocks an awakening." or ""
   local skill, cap = entry.skill or 0, ns.Progression.skillCap(entry.key)
   if skill < cap then
-    return "Owned", "You own it. Another copy raises its skill level (" .. fmtInt(skill) .. " of " .. fmtInt(cap) .. " now)."
+    return "Owned", "You own it. Another copy raises its skill level (" .. fmtInt(skill) .. " of " .. fmtInt(cap) .. " now)." .. also
   end
   local item = ns.Progression.upgradeMaterial and ns.Progression.upgradeMaterial(entry.key) or nil
   if item and ns.Items and ns.Items[item] then
-    return "Owned", "You own it at full skill. Another copy from a draw pays 1 " .. D.itemName(item) .. "."
+    return "Owned", "You own it at full skill. Another copy from a draw pays 1 " .. D.itemName(item) .. "." .. also
   end
   return "Owned", "You own it at full skill. Another copy pays " ..
-    ns.Util.fmtThousands(ns.Progression.duplicateGold(entry.key)) .. " gold."
+    ns.Util.fmtThousands(ns.Progression.duplicateGold(entry.key)) .. " gold." .. also
 end
 
 -- Everything the Recruit screen shows: { price, balance, affordable, button, reason, pity, poolLine,
