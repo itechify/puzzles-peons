@@ -64,6 +64,23 @@ local function boostFamilyHp(effects, family, mult)
   end
   table.insert(effects, 1, { kind = "stat", family = family, hp = mult })
 end
+-- Shape, resist and killer awakenings (#6, #7) that a form gains on top of its base's list: after its own Enhanced Orbs
+-- when there is room (at most 5), else in that orb's place (a form still has one more than its base).
+-- Only generated forms carry them, so the default balance sim (starter squads, helpers, rosters) is untouched.
+local FORM_AWAKENING = {
+  murloc_coastrunner_ascended = "two_pronged", kobold_miner_ascended = "two_pronged",
+  timber_wolf_ascended = "two_pronged", defias_bandit_ascended = "two_pronged",
+  riverpaw_mystic_ascended = "l_heal", murloc_oracle_ascended = "l_heal",
+  water_elemental_ascended = "row_frost", ember_miner = "row_fire", electrocutioner_6000_ascended = "row_nature",
+  twilight_acolyte_ascended = "row_shadow", human_peasant_ascended = "row_holy",
+  fire_elemental_ascended = "void_piercer", black_whelp_ascended = "void_piercer",
+  shadowfang_darksoul_ascended = "recover_bind",
+  gnome_tinker_ascended = "killer_mechanical", forsaken_gravedigger_ascended = "killer_undead",
+  gelihast_ascended = "killer_naga",
+  leper_gnome_ascended = "resist_poison", earth_elemental_ascended = "resist_blight",
+  young_forest_bear_ascended = "resist_bind", tormented_spirit_ascended = "resist_haste",
+}
+ns.FormAwakenings = FORM_AWAKENING
 local function register(row, branch)
   local base, key, name = row[1], row[2], row[3]
   local c = ns.Creatures[base]
@@ -76,6 +93,11 @@ local function register(row, branch)
   -- Awakenings (#5): the base's list plus the form's own orb (a branch form's new colour), so a form has one more (at most 5).
   form.awakenings = ns.Util.copy(c.awakenings or {})
   if #form.awakenings < 5 then form.awakenings[#form.awakenings + 1] = "enhanced_" .. (branch and row[4] or c.attr) end
+  local extra = FORM_AWAKENING[key]
+  if extra then
+    if #form.awakenings < 5 then form.awakenings[#form.awakenings + 1] = extra
+    else form.awakenings[#form.awakenings] = extra end
+  end
   local art = ns.EvolutionArt[key]
   form.asset, form.icon = key, art.icon
   form.sub = branch and row[4] or form.sub

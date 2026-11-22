@@ -115,6 +115,7 @@ actions, plus optional HP-threshold overrides that fire once and an optional pre
 | `dim` | Dimmed orbs: N random orbs cannot be matched for T moves (see "Board hazards 2") |
 | `tape` | Tape: N random columns or rows are walls for T moves (see "Board hazards 2") |
 | `forceStart` | Forced start: the next move has to begin on one marked orb (see "Board hazards 2") |
+| `awokenBind` | Awoken Bind: the team's awakenings are off for N moves (latents stay on); a 5+ Heal combo takes one off (see "Awoken Bind (#17)") |
 | `spinners` | Spinners: N random cells advance their orb one colour per swap of the move for T moves (see "Board hazards 2") |
 | `enrage` (threshold) | ATK x1.5 once, below a HP fraction |
 | `pattern` (threshold) | a second phase: below a HP fraction the enemy plays its threshold action, then a new cycle (Aku'mai, Thermaplugg) |
@@ -140,7 +141,7 @@ team's total, and the total helps everyone. The rest help only the creature that
 
 Where the lists come from: every base creature has its own list (the contract-only recruits included). Each generated evolved or branch form
 (`Content/Evolutions.lua`) has its base's list plus one Enhanced Orbs for its own colour (a branch form's new colour), at most five, so a form always has
-one more than its base.
+one more than its base. Some forms also get a shape, resist or killer awakening (see "Shape awakenings, resists, killers, Awoken Bind and latent awakenings").
 
 The order inside an attack (every step is a multiplier): orb factor x orb awakenings per combo, then the combo multiplier, leader and helper (capped at x8),
 active buffs, the creature's own awakenings (Enhanced Combos), then an enemy's ATK down. A Heal combo works the same way: orb factor x Enhanced Heal Orbs,
@@ -148,8 +149,8 @@ combo multiplier, leader heal, Veil, then RCV down. A leader's flat follow-up hi
 Orbs (Heal for the heal) at a 3-orb combo's rate; ATK down and RCV down do not reach them.
 
 Orb and combo awakenings multiply the attack after the combo multiplier and are not leader multipliers, so the x8 leader cap does not limit them. A bound
-member's awakenings still count (a bind stops its attacks and its active, nothing else). Awoken Bind (#17, not built yet) will switch off the per-turn ones
-(orbs, combos, time) while it lasts. Stat awakenings and Skill Boost act once at the start of the run, so it will not touch those.
+member's awakenings still count (a bind stops its attacks and its active, nothing else). Awoken Bind (#17) switches off the per-turn ones
+(orbs, combos, time, shapes, resists, killers) while it lasts. Stat awakenings and Skill Boost act once at the start of the run, so it does not touch those.
 
 Where they show: icons with a tooltip each at the right of the creature's attribute line on the Team screen, a list in every creature tooltip, and the team's
 totals (one icon per awakening with its copies, team-wide ones first) in the Team header and right of the cards in Home's team panel. The Team and Home
@@ -512,7 +513,8 @@ does not exist. And five is built into the save (`Profile.repair` and the v7 mig
 strips (five fixed tabs on Team and in Home's title row) and their tests; a sixth means reworking those layouts with no
 save bump allowed in this wave.
 
-**Limit break, stat upgrades and latent tokens (#32, #33, #34) do not exist yet.** The shop is ready for them: a row
+Latent tokens (#34) now sell here: the seven one-slot kinds at 2 Candles each, under Upgrades (see "Latent awakenings").
+**Limit break and stat upgrades (#32, #33) have no rows yet.** The shop is ready for them: a row
 is data plus a kind, and a kind is a handler the owning system registers (`ns.Shop.register`, `ns.Shop.addRow`). The
 screen paints every row from what the core lists, so a new kind needs no change to the shop or the screen. An
 "Upgrades" section is defined and stays hidden until a row lands in it. Each such row must bring its own way without
@@ -903,7 +905,7 @@ Winning move counts remain in the existing session band. No base HP, ATK or norm
 
 Skill Drain delays every active by 2 moves, including ready and bound members. Cooldowns can exceed
 cdMax. The skillDelay action also accepts n to select distinct random members with the saved run RNG;
-targets are fixed in the intent. Cooldowns still charge once per move. No resistance rolls yet.
+targets are fixed in the intent. Cooldowns still charge once per move. Resist awakenings (#7) roll for bind, Blight, poison and rush, not for these.
 
 Scramble swaps the leader with a random non-helper member for 2 moves. All member state travels with
 the card, and the replacement's leader skill applies. The helper stays put. As with an ordinary bound
@@ -1161,3 +1163,66 @@ and adds an ATK x5 Shadow strike; Quarry Breaker doubles the old slam to ATK x8 
 its delay; Warlord's Command buffs Murloc ATK x1.75 and creates three Nature and three Frost
 orbs; Overlord's Orders keeps the move-time and orb effects and charges other eligible actives
 by one turn. Haste still excludes the user and other haste skills, preventing a charge loop.
+
+## Shape awakenings, resists, killers, Awoken Bind and latent awakenings (#6, #7, #17, #34)
+
+### Shape awakenings (#6)
+
+A shape pays nothing by itself; these awakenings make it pay. When one pays, the board calls it out under the combo label
+("4 Orbs!", "Row!", "L Heal!", "Void Piercer!", Combat.markShapes marks the combo with `paid`).
+
+| Awakening | Scope | Effect per copy |
+|---|---|---|
+| Two-Pronged Attack | self | each combo of exactly 4 orbs of the creature's main colour leaves its main attack and hits as an attack of its own, single-target (never a mass attack), x1.5 per copy. Main colour only; the same-colour sub attack still counts every combo |
+| Fire / Frost / Nature / Holy / Shadow Row | team | every attack of that colour (main or sub) x(1 + 0.1 x copies x full rows of that colour this turn) |
+| L-Shape Heal | team | a Heal combo that is an L heals x(1 + 0.25 x copies), and every bind loses 1 turn per copy |
+| Void Piercer | self | when the creature's main colour makes a 3x3 box, its main attack ignores damage void (the hit says PIERCE). Damage absorb and Resolve still apply |
+
+### Resists, killers and Recover Bind (#7)
+
+- Resist Bind (self, 50% per copy: two copies make the creature immune), Resist Blight, Resist Poison and Resist Rush (team, 20% per copy, adding up to
+  at most 100%) give a chance to shrug off that enemy action. One roll per action (a bind: one per member, with that member's own chance), drawn
+  from the run's generator when the action lands, never when it is shown. A chance of 0 or 100% draws no number, so a team without resists plays
+  the same numbers as before. A resisted Blight changes no orb; a resisted poison, rush or bind leaves no status. The battle says "Resisted" over
+  the HP bar (team-wide) or above the card (a bind). The intent still shows what the enemy will try.
+- Killer <family> (self): the creature's hits on an enemy of that family x3 per copy, after the attribute multiplier and before shields and DEF.
+  The hit number is tagged KILLER. Every enemy has a family in `Content/Enemies.lua`: the creature families plus humanoid, demon and trogg. Killers
+  exist for Beasts, Undead, Machines, Elementals, Naga and Defias.
+- Recover Bind (team): a Heal combo of 5+ orbs takes 2 turns per copy off every bind, after the heal and before the statuses tick.
+
+### Awoken Bind (#17)
+
+An enemy action (`awoken_bind`, "Awoken Bind": awakenings off for 3 moves) that switches off every awakening of the team while it lasts: the per-turn
+ones (orbs, combos, time, shapes, resists, killers, Recover Bind). Stat awakenings and Skill Boost act at the start of the run and stay. Latent
+awakenings stay on: they are the creature's own training. A recast keeps the longer of the two counts. It ticks with the other team statuses, and any
+Heal combo of 5+ orbs (no awakening needed) takes one more turn off. A continue clears it like the other debuffs. The battle shows a red debuff chip
+with a greyed awakening icon and the turns left ("Awakenings off 3"), and the team HP tooltip says how to end it sooner.
+
+Heroic Archmage Arugal opens with it (`heroicTeamAction`): the team's awakenings are off for its first three moves against him. Normal Shadowfang is unchanged.
+
+### Latent awakenings (#34)
+
+- Every creature has latent slots by rarity: 2 for 1 star, then one more per star (3, 4, 5 for an evolved 4-star), at most 6. A slot holds a latent token:
+  Latent HP +3%, Latent Attack +2%, Latent Recovery +6% (that creature), Latent Bind Resist 10% (that creature), Latent Blight / Poison / Rush Resist 5%
+  (team-wide, adding to the awakenings'), and Latent Beast / Undead / Machine / Elemental / Naga / Defias Killer x1.5 (that creature; takes 2 slots).
+- Tokens drop: when you win a dungeon you have cleared before, each floor has a 10% chance of one, chosen equally from the 13 kinds, on a generator of
+  its own (`run.latentRng`, like the materials': it never moves combat, recruit or material numbers). Kept on a victory only, listed with the other items.
+- The Candle shop sells the seven one-slot tokens for 2 Candles each (the Upgrades section). Killers only drop.
+- On the Team screen a strip of small squares under the portrait shows the slots; a click opens the latent panel: the slots on top (a click on a filled
+  slot gives its token back) and every kind of token below with how many you hold (a click puts one in). Changes are refused during a run; a run
+  takes the creature's latents at its start. Latents carry through evolution.
+
+### What carries them
+
+Generated evolved forms (`Content/Evolutions.lua`, `ns.FormAwakenings`) get one each on top of their base's list and Enhanced Orbs: Two-Pronged on the
+Reef Runner, Deep Miner, Elder Wolf and Defias Enforcer; L-Shape Heal on the Riverpaw Elder and Deep Oracle; Rows on the Surging Elemental (Frost), Ember
+Miner (Fire), Electro 9000 (Nature), Twilight Adept (Shadow) and Shire Steward (Holy); Void Piercer on the Blazing Elemental and Black Drake; Recover
+Bind on the Moonfang Mender; Machine, Undead and Naga Killer on the Gearmaster, Grave Warden and Deep Warlord; Resist Poison, Blight, Bind and Rush on
+the Irradiated Veteran, Granite Elemental, Forest Guardian and Restless Wraith. Four recruits swap one entry: the Riverpaw Brute adds Two-Pronged, Hogger
+has Beast Killer for Enhanced Attack, Rhahk'Zor Two-Pronged for an Enhanced HP, Ghamoo-ra Resist Bind for an Enhanced HP.
+
+### Pacing
+
+None of these creatures is on a team of the default balance sim (starter squads, their evolved leaders, the helpers and the rosters), so
+`sim.lua 30` is byte-identical before and after (checked). The only change the sim sees is Heroic Arugal's opener:
+`sim.lua 30 160 "shadowfang heroic"` before and after, below.

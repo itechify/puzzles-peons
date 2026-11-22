@@ -595,7 +595,7 @@ function Describe.awakening(key)
   elseif a.kind == "stat" then
     text = "This creature's " .. string.upper(a.stat or "") .. " +" .. pct(a.pct or 0) .. "."
   elseif a.kind == "fourOrb" then
-    text = "A combo of exactly 4 orbs in this creature's colour hits " .. fmtMult(a.mult or 1) .. ", at one enemy."
+    text = "A combo of exactly 4 orbs in this creature's colour hits one enemy for " .. fmtMult(a.mult or 1) .. "."
   elseif a.kind == "row" then
     text = "Each full row of " .. orbName(a.orb) .. " orbs adds " .. pct(a.pct or 0) .. " to " .. orbName(a.orb) ..
       " attacks. Team-wide."
@@ -610,7 +610,7 @@ function Describe.awakening(key)
   elseif a.kind == "recoverBind" then
     text = "A Heal combo of " .. fmtInt(a.orbs or 5) .. "+ orbs shortens every bind by " .. turns(a.turns or 1) .. ". Team-wide."
   elseif a.kind == "killer" then
-    text = "This creature hits " .. Describe.familyPlural(a.family) .. " " .. fmtMult(a.mult or 1) .. " as hard."
+    text = "This creature deals " .. fmtMult(a.mult or 1) .. " damage to " .. Describe.familyPlural(a.family) .. "."
   else
     text = ""
   end

@@ -374,8 +374,10 @@ T.test("every generated form has its base's awakenings plus its own colour's Enh
     if base and c.leader == key .. "_lead" then
       n = n + 1
       T.ok(#c.awakenings > #base.awakenings or #base.awakenings == 5, key)
+      -- A form in ns.FormAwakenings (#6, #7) ends with its shape, resist or killer awakening instead.
+      local extra = ns.FormAwakenings and ns.FormAwakenings[key]
       local last = c.awakenings[#c.awakenings]
-      T.ok(#base.awakenings == 5 or last == "enhanced_" .. (c.sub ~= base.sub and c.sub or base.attr), key .. " adds " .. tostring(last))
+      T.ok(#base.awakenings == 5 or last == (extra or ("enhanced_" .. (c.sub ~= base.sub and c.sub or base.attr))), key .. " adds " .. tostring(last))
     end
   end
   T.ok(n >= 36, "generated forms checked: " .. n)   -- 33 forms and 3 branches at the time of writing

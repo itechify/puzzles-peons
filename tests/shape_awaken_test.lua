@@ -199,3 +199,33 @@ T.test("balance guard: a team without the new awakenings plans exactly the old n
   Combat.applyUnbind(run, s, events)
   T.eq(#events, 0, "no unbind event without Recover Bind, L-Shape Heal or an Awoken Bind")
 end)
+
+T.test("content: every new awakening is carried by some creature; Heroic Arugal opens with Awoken Bind", function()
+  local carried = {}
+  for _, c in pairs(ns.Creatures) do
+    for _, k in ipairs(c.awakenings or {}) do carried[k] = true end
+  end
+  for _, k in ipairs({ "two_pronged", "row_fire", "row_frost", "row_nature", "row_holy", "row_shadow", "l_heal",
+    "void_piercer", "resist_bind", "resist_blight", "resist_poison", "resist_haste", "recover_bind",
+    "killer_beast", "killer_undead", "killer_mechanical", "killer_naga" }) do
+    T.ok(carried[k], k .. " is on a creature")
+  end
+  T.eq(ns.Enemies.archmage_arugal.heroicTeamAction, "awoken_bind")
+  -- A Heroic Shadowfang run reaching Arugal starts his floor with the awakenings off.
+  local db = Game.init(nil)
+  Game.chooseStarter(db, "kobold")
+  db.profile.tutorial.drag = true
+  db.profile.dungeons.shadowfang = { unlocked = true, clears = 1 }
+  T.ok((Game.startRun(db, "shadowfang", 9)))
+  local run = db.run
+  run.heroic, run.modifier = true, ns.Util.deepCopy(ns.Dungeons.shadowfang.heroic.modifier)
+  run.floor = #ns.Dungeons.shadowfang.floors
+  local events = {}
+  ns.Run.spawnFloor(run, ns.RNG.new(run.rng), events)
+  local cast
+  for _, ev in ipairs(events) do if ev.type == "enemyAction" and ev.action == "awokenBind" then cast = ev end end
+  T.ok(cast and cast.preemptive, "Arugal casts it as he appears")
+  T.eq(run.status.awokenBind, { turns = 3 })
+  T.eq(Awaken.totals(run).latent_hp, nil)
+  T.eq(next(Awaken.totals(run)), nil, "the team's awakenings are off")
+end)

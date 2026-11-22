@@ -378,3 +378,16 @@ Emulator assumptions to confirm (added to the list above): the client echoes a p
   Repeat-floor essence drops must still use the existing material award, without changing normal
   recruit rolls. #45's shop should merge the five canonical material rows and grant via the shared
   material function. No new client APIs or assets; run the existing /pp check as a regression check.
+
+## Shapes, resists, killers, Awoken Bind and latents (#6, #7, #17, #34)
+
+- [ ] A drag that makes exactly 4 orbs of a Two-Pronged creature's colour: "4 Orbs!" under the combo label, a separate single-target hit.
+      A full row with a Row awakening ("Row!"), an L of Heal orbs with L-Shape Heal ("L Heal!", "Unbind -1" over the HP bar), a 3x3 box with
+      Void Piercer against Heroic Defias Watchman's Damage Void ("Void Piercer!", the hit tagged PIERCE and landing).
+- [ ] A Killer creature against its family: the hit number tagged KILLER, readable over the enemy model.
+- [ ] Resist Bind against a bind: "Resisted" above the card, the card not bound; a team resist: "Resisted" over the HP bar.
+- [ ] Heroic Shadowfang, Arugal's floor: "Awoken Bind" as he appears, the red chip "Awakenings off 3" with a greyed (desaturated) icon, the move
+      timer without Extend Time; a 5+ Heal combo makes it "Awoken Bind -1"; /reload mid-floor keeps the chip.
+- [ ] Team screen: the latent strip under the portrait (squares do not overlap the portrait or Upgrades), its tooltip, the latent panel (slots, tokens
+      greyed at 0, a killer filling two squares), add and remove, the refusal during a run; Recruit > Shop lists the seven latent rows under Upgrades.
+- No new WoW API: textures, SetDesaturated and SetTexCoord are already used elsewhere.

@@ -38,6 +38,8 @@ const REQUIRED = [
   // Board hazards 2: 'enemyAction:dim', 'statusTick:dim', 'enemyAction:tape', 'statusTick:tape', 'enemyAction:forceStart', 'enemyAction:spinners', 'statusTick:spin', 'enemyAction:hide', 'statusTick:hide', 'enemyAction:clouds', 'statusTick:cloud',
   // Enhanced orbs (#8) and the actives enhance / attributeChange (#29) (scenario "enhanced").
   'active:enhance', 'active:attributeChange', 'board:plusCombo',
+  // Awoken Bind (#17) and the unbind of L-Shape Heal / Recover Bind / a 5+ Heal combo (#6, #7) (scenario "awaken2").
+  'enemyAction:awokenBind', 'statusTick:awokenBind', 'unbind',
 ];
 
 // Orthogonal paths: each must reach the core exactly as dragged.
@@ -7074,6 +7076,218 @@ scenario('shop', 'the Candle shop (#45) through the real UI: the Shop tab on Rec
   qa.hoverSweep();
   qa.checkIdle('shop end', 500);
   ctx.info.push(`bought a material, a supply bundle and a registered row; ${candles(qa)} Candles left`);
+});
+
+// ---------------------------------------------------------------------------------------------------------------
+// Shape awakenings (#6), resists, killers and Recover Bind (#7), Awoken Bind (#17), latent awakenings (#34).
+// Lua sets up state only (awakening lists on the run's members, known boards, forced intents, tokens); every move is a
+// real drag and every panel action a real click.
+const AW_BS = 'PP_NS.Screens.battle._state()';
+// Advances until a visible string contains `text`; true when it showed.
+const awWaitText = (qa, text, maxMs = 9000) => {
+  for (let t = 0; t < maxMs; t += 25) {
+    qa.advance(25);
+    if (qa.containing(text).length > 0) return true;
+  }
+  return false;
+};
+// A quiet board without `x` (no three in a line anywhere), as rows of letters; `put` = { cell: letter }.
+const awBoard = (x, put = {}) => {
+  const L = ['F', 'I', 'N', 'L', 'D'].filter((c) => c !== x);
+  const rows = [];
+  for (let r = 0; r < 5; r++) {
+    let row = '';
+    for (let c = 0; c < 6; c++) row += L[(c + 2 * r) % 4];
+    rows.push(row.split(''));
+  }
+  for (const [cell, letter] of Object.entries(put)) {
+    const i = Number(cell) - 1;
+    rows[Math.floor(i / 6)][i % 6] = letter;
+  }
+  return rows.map((r) => r.join(''));
+};
+const awSetBoard = (qa, rows) => qa.lua1(`local r = PuzzlesPeonsDB.run; r.board = PP_NS.Board.fromRows({ "${rows.join('","')}" })
+  PP_NS.Screens.battle._sync(false); return 1`);
+const awSponge = (qa) => qa.lua1(`local r = PuzzlesPeonsDB.run
+  for _, e in ipairs(r.enemies) do if not e.dead then e.hp, e.maxHp, e.cd, e.endure = 500000, 500000, 99, nil end end
+  for _, m in ipairs(r.team) do m.bound = 0 end
+  r.hp = r.maxHp; r.status.awokenBind = nil
+  PP_NS.Screens.battle._sync(false); return 1`);
+
+scenario('awaken2', 'SHAPES, RESISTS, KILLERS, AWOKEN BIND AND LATENTS (#6, #7, #17, #34) through the real UI: a latent token goes into a creature from the Team panel (strip, tooltip, refusal in a run, /reload) and rides into the run; Candles buy a token; real drags make 4 Orbs! (its own single-target attack), Row!, Void Piercer! (the hit goes through the void) and L Heal! (a bound card freed sooner); a KILLER hit lands x3; a bind and a poison are Resisted; Awoken Bind lands (the greyed chip with its count, Extend Time off), survives /reload, a 5+ Heal combo takes a turn off, and a skipped presentation ends on the committed state', (ctx) => {
+  const qa = ctx.make({ seed: 6034 });
+  qa.chooseStarter('murloc');
+  setupTeam(qa, ['murloc_tidehunter', 'murloc_forager', 'murloc_oracle', 'murloc_coastrunner', 'water_elemental'], 15,
+    'p.items.latent_hp, p.items.latent_resist_bind = 2, 1');
+  const uid = qa.lua1('local p = PuzzlesPeonsDB.profile; return p.teams[p.activeTeam][1]');
+
+  // --- Latents on the Team screen.
+  qa.mustClickText('Team'); qa.advance(300);
+  qa.clickRegion(`${TEAMS}.slots[1]`, 'the leader slot'); qa.advance(100);
+  qa.check(qa.lua1(`return ${TEAMS}.detail.latent:IsVisible()`) === true, 'the latent strip shows under the portrait');
+  const strip = rectOf(qa, `${TEAMS}.detail.latent`), portrait = rectOf(qa, `${TEAMS}.detail.portrait`), up = rectOf(qa, `${TEAMS}.upgrades`);
+  qa.check(strip && portrait && up && !overlaps(strip, portrait) && !overlaps(strip, up), `the strip sits between the portrait and Upgrades (${JSON.stringify({ strip, portrait, up })})`);
+  let tip = qa.tipOf(`${TEAMS}.detail.latent`);
+  qa.check(/Latent slots: 0 of \d filled/.test(tip), `the strip's tooltip counts the slots (${tip})`);
+  qa.unhover();
+  qa.clickRegion(`${TEAMS}.detail.latent`, 'the latent strip'); qa.advance(150);
+  const panel = `${TEAMS}.latentPanel`;
+  qa.check(qa.lua1(`return ${panel}:IsShown()`) === true, 'a click opens the latent panel');
+  qa.clickRegion(`${panel}.tokens[1]`, 'the Latent HP token'); qa.advance(100);
+  qa.check(qa.lua1(`local e = PuzzlesPeonsDB.profile.collection[${uid}]; return e.latents and e.latents[1] == "latent_hp" and PuzzlesPeonsDB.profile.items.latent_hp == 1`) === true,
+    'a click on a token puts it in a slot and spends it');
+  qa.check(qa.containing('Token added.').length === 1, 'the panel says so');
+  qa.clickRegion(`${panel}.tokens[2]`, 'a token the player lacks'); qa.advance(100);
+  qa.check(qa.lua1(`return ${panel}.message.text:GetText()`) === 'You have no token of that kind.' && qa.lua1('return PuzzlesPeonsDB.profile.items.latent_atk') == null,
+    'a missing token is refused with a reason on the message line (its tooltip says so too)');
+  qa.unhover();
+  qa.clickRegion(`${panel}.slots[1]`, 'the filled slot'); qa.advance(100);
+  qa.check(qa.lua1(`local e = PuzzlesPeonsDB.profile.collection[${uid}]; return e.latents == nil and PuzzlesPeonsDB.profile.items.latent_hp == 2`) === true,
+    'a click on a filled slot gives its token back');
+  qa.clickRegion(`${panel}.tokens[1]`, 'Latent HP again'); qa.advance(100);
+  qa.clickRegion(`${panel}.tokens[4]`, 'Latent Bind Resist'); qa.advance(100);
+  qa.clickRegion(`${panel}.done`, 'Done'); qa.advance(100);
+  qa.reload(cov); qa.open(); qa.advance(300);
+  qa.check(qa.lua1(`local e = PuzzlesPeonsDB.profile.collection[${uid}]; return table.concat(e.latents or {}, ",")`) === 'latent_hp,latent_resist_bind',
+    'the two latents survive /reload');
+
+  // --- Candles buy a token (the shop's Upgrades rows).
+  qa.lua1('PP_NS.Economy.grant(PuzzlesPeonsDB, "gift", "qa", 4, 1000); PP_NS.UI.Refresh(); return 1');
+  toHome(qa);
+  qa.mustClickText('Recruit'); qa.advance(200);
+  qa.mustClickText('Shop'); qa.advance(200);
+  qa.wheel(`${RECRUIT}.shop`, -1, 8);
+  qa.check(/Latent HP \| You have 1\. HP \+3%\. \| 2 Candles/.test(shopRowText(qa, 'token_latent_hp')), `the Latent HP row (${shopRowText(qa, 'token_latent_hp')})`);
+  qa.check(/each floor has a 10% chance of a latent token/.test(qa.tipOf(`${RECRUIT}.shop.cells[${shopCell(qa, 'token_latent_hp')}].body`)), 'its tooltip says how to get one without Candles');
+  qa.unhover();
+  shopBuy(qa, 'token_latent_hp'); qa.advance(100);
+  qa.check(qa.lua1('return PuzzlesPeonsDB.profile.items.latent_hp') === 2, 'a purchase adds the token');
+  qa.wheel(`${RECRUIT}.shop`, 1, 8);
+
+  // --- Into a run: the latents ride along; the panel refuses changes mid-run.
+  toHome(qa);
+  qa.startDungeon('elwynn'); qa.settle();
+  qa.check(qa.lua1('return table.concat(PuzzlesPeonsDB.run.team[1].latents or {}, ",")') === 'latent_hp,latent_resist_bind', 'the run snapshot carries the latents');
+  const lead = qa.lua1('return PP_NS.Board.LETTER[PuzzlesPeonsDB.run.team[1].attr]');
+  const leadAttr = qa.lua1('return PuzzlesPeonsDB.run.team[1].attr');
+  qa.lua1(`local r = PuzzlesPeonsDB.run; local e = r.enemies[1]; r.enemies = { e }; r.target = nil
+    PP_NS.Screens.battle._sync(false); return 1`);
+  awSponge(qa);
+
+  // 1. Two-Pronged Attack: 4 of the leader's colour in a line.
+  qa.lua1('local r = PuzzlesPeonsDB.run; r.team[1].awakenings = { "two_pronged" }; return 1');
+  awSetBoard(qa, awBoard(lead, { 1: lead, 2: lead, 3: lead, 5: lead }));
+  qa.drag([5, 4]);
+  qa.check(awWaitText(qa, '4 Orbs!'), 'the board calls out 4 Orbs!');
+  qa.settle();
+  qa.check(qa.lua1(`local r = PuzzlesPeonsDB.run; local n = 0 for _, m in ipairs(r.team) do if m.attr == "${leadAttr}" then n = n + 1 end end
+    local s = PP_NS.Combat.summarize({ { type = "${leadAttr}", count = 4, shape = "four" } })
+    local plan = PP_NS.Combat.planAttacks(r, s); return plan[1].shape == "four" and plan[1].mass == false`) === true,
+    'the core plans it as its own single-target attack');
+
+  // 2. Row: a full row of the leader's colour with a Row awakening on a teammate.
+  awSponge(qa);
+  qa.lua1(`local r = PuzzlesPeonsDB.run; r.team[1].awakenings = nil; r.team[2].awakenings = { "row_${leadAttr}" }; return 1`);
+  awSetBoard(qa, awBoard(lead, { 1: lead, 2: lead, 3: lead, 5: lead, 6: lead, 10: lead }));
+  qa.drag([10, 4]);
+  qa.check(awWaitText(qa, 'Row!'), 'the board calls out Row!');
+  qa.settle();
+
+  // 3. Void Piercer: a 3x3 box of the leader's colour goes through a damage void.
+  awSponge(qa);
+  qa.lua1(`local r = PuzzlesPeonsDB.run; r.team[2].awakenings = nil; r.team[1].awakenings = { "void_piercer" }
+    r.enemies[1].status.damageVoid = { threshold = 1, turns = 3 }; PP_NS.Screens.battle._sync(false); return 1`);
+  awSetBoard(qa, awBoard(lead, { 1: lead, 2: lead, 3: lead, 7: lead, 8: lead, 9: lead, 13: lead, 14: lead, 15: lead }));
+  const hpBefore = qa.lua1('return PuzzlesPeonsDB.run.enemies[1].hp');
+  qa.drag([30, 29]);
+  qa.check(awWaitText(qa, 'Void Piercer!'), 'the board calls out Void Piercer!');
+  qa.check(awWaitText(qa, 'PIERCE', 4000), 'the hit says PIERCE');
+  qa.settle();
+  qa.check(qa.lua1('return PuzzlesPeonsDB.run.enemies[1].hp') < hpBefore, 'the box went through the void (the enemy lost HP)');
+  qa.lua1('PuzzlesPeonsDB.run.enemies[1].status.damageVoid = nil; return 1');
+
+  // 4. L-Shape Heal: an L of Heal orbs frees a bound card a turn sooner.
+  awSponge(qa);
+  qa.lua1('local r = PuzzlesPeonsDB.run; r.team[1].awakenings = nil; r.team[3].awakenings = { "l_heal" }; r.team[2].bound = 2; PP_NS.Screens.battle._sync(false); return 1');
+  awSetBoard(qa, awBoard(lead, { 1: 'H', 2: 'H', 3: 'H', 7: 'H', 13: 'H' }));
+  qa.drag([30, 29]);
+  qa.check(awWaitText(qa, 'L Heal!'), 'the board calls out L Heal!');
+  qa.check(awWaitText(qa, 'Unbind -1', 5000), 'Unbind -1 over the HP bar');
+  qa.settle();
+  qa.check(qa.lua1(`return PuzzlesPeonsDB.run.team[2].bound == 0 and ${AW_BS}.vm.team[2].bound == 0`) === true, 'the card is free after one move instead of two');
+
+  // 5. A killer: the enemy is a beast, the leader a Beast Killer.
+  awSponge(qa);
+  qa.lua1(`local r = PuzzlesPeonsDB.run; r.team[3].awakenings = nil; r.team[1].awakenings = { "killer_beast" }
+    r.enemies[1].key = "timber_wolf"; PP_NS.Screens.battle._sync(false); return 1`);
+  awSetBoard(qa, awBoard(lead, { 1: lead, 2: lead, 4: lead }));
+  qa.drag([4, 3]);
+  qa.check(awWaitText(qa, 'KILLER', 6000), 'the hit is tagged KILLER');
+  qa.settle();
+
+  // 6. Resists: a bind on a member with two Resist Bind, then a poison on a team with five Resist Poison.
+  awSponge(qa);
+  qa.lua1(`local r = PuzzlesPeonsDB.run; r.team[1].awakenings = nil; r.team[2].awakenings = { "resist_bind", "resist_bind" }
+    PP_PROBE.forceIntent(1, "net", 1); r.enemies[1].intent.slot = 2; PP_NS.Screens.battle._sync(false); return 1`);
+  awSetBoard(qa, awBoard(lead, { 1: lead, 2: lead, 4: lead }));
+  qa.drag([4, 3]);
+  qa.check(awWaitText(qa, 'Resisted'), 'the card says Resisted');
+  qa.settle();
+  qa.check(qa.lua1('return PuzzlesPeonsDB.run.team[2].bound') === 0, 'the member stays free');
+  awSponge(qa);
+  qa.lua1(`local r = PuzzlesPeonsDB.run; r.team[2].awakenings = { "resist_poison", "resist_poison", "resist_poison", "resist_poison", "resist_poison" }
+    PP_PROBE.forceIntent(1, "poison_bite", 1); PP_NS.Screens.battle._sync(false); return 1`);
+  awSetBoard(qa, awBoard(lead, { 1: lead, 2: lead, 4: lead }));
+  qa.drag([4, 3]);
+  qa.check(awWaitText(qa, 'Resisted'), 'the team shrugs off the poison');
+  qa.settle();
+  qa.check(qa.lua1('return PuzzlesPeonsDB.run.status.poison == nil') === true && qa.exact('Poison 3').length === 0, 'no poison status and no chip');
+
+  // 7. Awoken Bind: the chip, Extend Time off, /reload, a 5+ Heal combo takes a turn off, then a skipped presentation.
+  awSponge(qa);
+  qa.lua1(`local r = PuzzlesPeonsDB.run; r.team[2].awakenings = { "extend_time" }
+    PP_PROBE.forceIntent(1, "awoken_bind", 1); PP_NS.Screens.battle._sync(false); return 1`);
+  const mtOn = qa.lua1('return PP_NS.Game.moveTime(PuzzlesPeonsDB)');
+  qa.check(qa.containing('awakenings off').length >= 1, 'the intent line says what is coming');
+  awSetBoard(qa, awBoard(lead, { 1: lead, 2: lead, 4: lead }));
+  qa.drag([4, 3]);
+  qa.check(awWaitText(qa, 'Awakenings off'), 'Awoken Bind lands with a word over the HP bar');
+  qa.settle();
+  qa.check(qa.exact('Awakenings off 3').length === 1, 'the debuff chip shows the turns');
+  qa.check(qa.lua1(`for _, c in ipairs(${AW_BS}.debuffChips.chips) do if c:IsShown() and c.text:GetText() == "Awakenings off 3" then return c.icon:IsDesaturated() end end return false`) === true,
+    'its awakening icon is greyed');
+  const mtOff = qa.lua1('return PP_NS.Game.moveTime(PuzzlesPeonsDB)');
+  qa.check(mtOff === qa.lua1('return PP_NS.Combat.MOVE_TIMES[PuzzlesPeonsDB.settings.moveTime or "standard"] + PP_NS.Skills.leaderMoveTime(PP_NS.Skills.leaderDefs(PuzzlesPeonsDB.run))') && mtOff < mtOn,
+    `Extend Time is off (${mtOn} -> ${mtOff})`);
+  qa.reload(cov); qa.open(); qa.settle();
+  qa.check(qa.exact('Awakenings off 3').length === 1, 'the chip survives /reload');
+  qa.lua1('local r = PuzzlesPeonsDB.run; for _, e in ipairs(r.enemies) do e.cd = 99 end PP_NS.Screens.battle._sync(false); return 1');
+  awSetBoard(qa, awBoard(lead, { 1: 'H', 2: 'H', 3: 'H', 4: 'H', 6: 'H' }));
+  qa.drag([6, 5]);
+  qa.check(awWaitText(qa, 'Awoken Bind -1'), 'a 5-orb Heal combo takes a turn off');
+  qa.settle();
+  qa.check(qa.lua1('return PuzzlesPeonsDB.run.status.awokenBind.turns') === 1 && qa.exact('Awakenings off 1').length === 1,
+    'one turn for the heal and one for the move: 1 left');
+  awSetBoard(qa, awBoard(lead, { 1: lead, 2: lead, 4: lead }));
+  qa.drag([4, 3]);
+  qa.check(awWaitText(qa, 'Awakenings back'), 'it runs out with a word');
+  qa.settle();
+  qa.check(qa.lua1('return PuzzlesPeonsDB.run.status.awokenBind == nil') === true && qa.containing('Awakenings off').length === 0, 'the chip is gone');
+  qa.lua1(`PP_PROBE.forceIntent(1, "awoken_bind", 1); PP_NS.Screens.battle._sync(false); return 1`);
+  awSetBoard(qa, awBoard(lead, { 1: lead, 2: lead, 4: lead }));
+  qa.drag([4, 3]);
+  qa.clickRegion(`${AW_BS}.skip`, 'skip the presentation'); qa.settle();
+  qa.check(qa.lua1(`local r = PuzzlesPeonsDB.run; local v = ${AW_BS}.vm; return r.status.awokenBind.turns == v.status.awokenBind.turns`) === true,
+    'a skipped presentation ends on the committed Awoken Bind');
+
+  // The latent panel refuses changes during the run.
+  qa.lua1(`PP_NS.UI.Show("team", ${uid}); return 1`); qa.advance(200);
+  qa.clickRegion(`${TEAMS}.detail.latent`, 'the strip in a run'); qa.advance(150);
+  qa.clickRegion(`${TEAMS}.latentPanel.tokens[1]`, 'a token in a run'); qa.advance(100);
+  qa.check(qa.lua1(`return table.concat(PuzzlesPeonsDB.profile.collection[${uid}].latents or {}, ",")`) === 'latent_hp,latent_resist_bind', 'nothing changes in a run');
+  qa.clickRegion(`${TEAMS}.latentPanel.done`, 'Done'); qa.advance(100);
+  qa.checkIdle('awaken2 end', 500);
+  qa.harvest('awaken2');
 });
 
 // ---------------------------------------------------------------------------------------------------------------

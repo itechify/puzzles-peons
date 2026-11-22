@@ -605,7 +605,7 @@ holding the original leader while run.team is physically swapped. Optional membe
 {original, turns} stores restoration data; member.attr is the effective main attribute. Run.validate
 repairs malformed optional records without a save-version change. Delayed cd can exceed cdMax.
 Combat.skillDelay/swapLeader/teamDebuff/attributeChange centralize application for future resistance.
-Enemy intents store unique target slots using the saved RNG. No resist mechanic is implemented.
+Enemy intents store unique target slots using the saved RNG. Resists (#7) roll in Combat.resists for bind, blight, poison and haste only.
 Team-changing enemyAction and swap-expiry statusTick events carry team/teamStatus/maxHp/rcv/hp
 snapshots for presentation. Presentation copies them and rebuilds cards; final sync handles skip/reload.
 Game.trackStats remaps per-slot damage on swap events in event order to preserve recap identity.
@@ -782,3 +782,29 @@ no shop UI dependency. `UI/Data/Upgrades.lua` owns the view model; `TeamUpgrades
 calls Game. Team adds one button under a slightly shorter portrait, leaving skill/action layout
 intact for awakenings. Team, Book, battle and Results cards show the summed plus badge. Battle
 damage previews temporarily hide it and a refresh restores it. No WoW API was added.
+
+## Shapes, resists, killers, Awoken Bind and latents (#6, #7, #17, #34)
+
+- `Core/Awaken.lua` hooks (each x1 / 0 / nil for a team without them): `fourMult(run, m)`, `rowMult(totals, orb, rows)` / `rowPays(totals, orb)`,
+  `lHeal(totals)` -> mult, unbind turns, `pierces(run, m)`, `resistChance(run, status, member?)`, `recoverBind(totals, healMax)`, `killers(run, m)` ->
+  `{ [family] = mult }`. `Awaken.memberCounts(run, m)` = a member's awakenings (none under an Awoken Bind) plus its latents; `Awaken.totals` adds
+  every member's latents too. `Awaken.def(key)` reads `ns.Awakenings` then `ns.Latents`; `Awaken.order()` lists latent keys after awakening keys.
+- `Combat.summarize` adds `comboShape = { [type] = { [k] = shape } }` beside `plus` (absent when no combo has a shape).
+- `Combat.planAttacks`: a Two-Pronged member's 4-orb combos become an extra plan entry `{ shape = "four", mass = false }`; entries carry `killers`,
+  `pierce` and `shape = "box"`. Attack events carry `shape` and `pierce`; a target result carries `killer = true`.
+- `Combat.killerMult(hit, e)` / `Combat.enemyFamily(e)` (read from `ns.Enemies[e.key].family` at hit time: no run repair).
+- `Combat.resists(run, rng, status, member?)`: the single roll point; no draw at 0 or 1. `enemyAct` uses it for bind (per slot), blight, poison, haste.
+  Events: `enemyAction.resisted = true` (whole action) or `= { slots }` (bind); a resisted bind keeps `slot` / `status.bind` for the first member bound.
+- `Combat.applyUnbind(run, summary, events)` after `applyHeal`: event `unbind { turns, slots = { {slot, bound} }, awokenBind = left|0 }` only when something changed.
+- `Combat.markShapes(run, combos, summary)` (called by `Game.submitMove` on the board event's own combos) sets `combo.paid`; `Describe.shapeCallout(paid)` words it.
+- Awoken Bind: enemy action `awokenBind {turns}`, `run.status.awokenBind = { turns }` (optional, repaired by `Run.repairTeamEffects`), ticked in
+  `tickStatuses` (`statusTick { what = "awokenBind", expired }`), cleared by a continue.
+- Latents (`Core/Latent.lua`, `ns.Latent`): `slots(entry)`, `size(key)`, `used(entry)`, `list(entry)`, `tokens(profile, key)`, `repair(entry)` (from
+  `Progression.repairUpgrades`), `canAdd(db, uid, key)`, `add` / `remove` (also `Game.addLatent` / `Game.removeLatent`): events
+  `latent { op = "add"|"remove", uid, key, used, slots, tokens }`; reasons `inRun`, `unknown`, `unknownLatent`, `noToken`, `noRoom`, `noLatent`.
+  Data: `profile.collection[uid].latents = { key, ... }` (optional), tokens in `profile.items[key]` (items of kind `latent`, `Content/Latents.lua`),
+  `member.latents` in the run snapshot (repaired by `Run.validate`), `run.latentRng` (optional). `Game.rollLatent(run)` per cleared floor.
+  Shop kind `latent` (rows `token_<key>`, section `upgrades`). No save version change: every field is optional.
+- UI: `UI/Data/Latents.lua` (`D.latents(uid)`, `D.latentTip`, `D.latentReason`), `UI/Screens/TeamLatents.lua` (`ns.LatentsUI`), the Team detail's
+  `detail.latent` strip (the portrait is 60 high to make room). Battle: `Present.unbind`, KILLER / PIERCE hit tags, "Resisted" cues, the Awoken Bind
+  chip (`grey = true` chip entries desaturate their icon). BoardView shows `Describe.shapeCallout(combo.paid)` under the combo label. No new WoW API.
