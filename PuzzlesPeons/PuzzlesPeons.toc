@@ -24,6 +24,7 @@ Core\Economy.lua
 Core\Save.lua
 Core\Describe.lua
 Core\Book.lua
+Core\Draws.lua
 Core\Game.lua
 
 # Content (pure data)
@@ -50,6 +51,7 @@ UI\Data\Results.lua
 UI\Data\Teams.lua
 UI\Data\Book.lua
 UI\Data\Economy.lua
+UI\Data\Draws.lua
 UI\Sequencer.lua
 UI\Sound.lua
 UI\OrbArt.lua
@@ -84,10 +86,12 @@ UI\Screens\Battle\Sync.lua
 UI\Screens\Battle\Present.lua
 UI\Screens\Battle\PresentFlow.lua
 UI\Screens\Battle\Board.lua
+UI\Screens\Battle\Continue.lua
 UI\Screens\Battle\Screen.lua
 UI\Screens\Results.lua
 UI\Screens\Results\Recap.lua
 UI\Screens\Results\Rows.lua
 UI\Screens\Results\Screen.lua
+UI\Screens\Recruit.lua
 UI\Screens\Settings.lua
 Main.lua

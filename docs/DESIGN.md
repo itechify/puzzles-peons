@@ -268,9 +268,9 @@ but no dungeon uses it.
 ## Candles (the earned currency)
 
 Puzzle & Dragons sells Magic Stones. Ours are Candles ("You no take candle!"), and the only way to get them is to play:
-WoW itself, and this game. Nothing is sold, there is no stamina, and starting a run never costs a Candle. They will pay
-for recruit draws (#43), continues (#44) and the other sinks (#45); `Economy.spend` is there for those tickets, and until
-they land Candles only add up. The rules are in `Core/Economy.lua` and the detection of WoW events in `UI/Earn.lua`.
+WoW itself, and this game. Nothing is sold, there is no stamina, and starting a run never costs a Candle. They pay for
+recruit draws and for a continue after a defeat (the next two sections); the other sinks (#45) are still to come. The
+rules are in `Core/Economy.lua` and the detection of WoW events in `UI/Earn.lua`.
 
 **From ordinary WoW play.** Frequent things fill a meter of 100 points and each full meter pays 1 Candle, so one kill
 never pays or toasts by itself. Rare things pay Candles at once.
@@ -298,7 +298,7 @@ never pays or toasts by itself. Rare things pay Candles at once.
 battlegrounds. A capped meter stops filling. The first time a cap is reached in a week one toast says so, and then it
 stays quiet. A Heroic that has paid this week, like a boss that has paid today, simply pays nothing until its reset.
 
-**Sizing.** The amounts assume a recruit draw costs 5 Candles (#43 sets the price). An hour of questing is roughly 75
+**Sizing.** A recruit draw costs 5 Candles and a continue 2. An hour of questing is roughly 75
 kills (150 points), 10 quests (250), 3 new areas (30) and part of a level (20): 450 points, 4 to 5 Candles, about one
 draw. A dungeon run is 5 bosses (5 Candles), about 120 kills at 1 point (1) and a turn-in or two: 6 to 7, a bit more.
 Inside the addon, the six dungeons hold 42 Candles once (18 from first clears, 24 from medals), then up to 12 a week from
@@ -338,6 +338,74 @@ toasts" switch, and `/pp candles` prints the balance and the meter.
 **Not built.** A bonus for a dungeon's last boss (it needs the encounter journal to know which boss is last). A check
 that the player took part in a battleground; the cap of 6 a week is the guard. A line for Candles on the results screen:
 the toast and the header show them, and `rewards.currency` carries the numbers for whoever adds one.
+
+## Recruit draws (what Candles buy, 1)
+
+A draw costs **5 Candles** (`Economy.PRICE.draw`) and adds one random creature from a fixed pool. The Recruit screen
+has its own button in the nav strip, and a click on the Candle balance in the title bar opens it too. It lists the whole
+pool with every creature's rate before anything is spent, and the list is built by the same function the roll uses
+(`Draws.pool`), so the odds on screen are the odds.
+
+**The pool** is every creature some enemy can drop, of 2 stars or more, in its base form: 25 today (17 two-star, 8
+three-star bosses), from every dungeon whether or not it is open yet. Left out:
+- 1-star creatures. They drop at 12 to 15% per enemy in the first two dungeons, so an hour's Candles would be wasted on one.
+- Starter-only creatures and the five contract-only ones (`contractOnly`, from `Content/ActiveFx.lua`). Contracts are how
+  those are earned, and a draw must not make the contract board pointless.
+- Evolved forms (evolution is their source) and the retired Mine Skeleton.
+
+**Rates.** A draw is a 3-star 10% of the time and a 2-star 90%, and creatures of one rarity share that equally: 1.25%
+for each 3-star and 5.29% for each 2-star today. The screen shows them to two decimals.
+
+The list names every creature in the pool, including ones the Creature Book still shows as "???": the odds cannot be
+shown without the names. The Book is not changed by looking; a row's tooltip points to the Book only for a creature the
+Book already knows.
+
+**Hard pity.** The 15th draw after the last 3-star is a certain 3-star (`Draws.PITY`). The count is saved, a natural
+3-star resets it, and the screen always says how many draws are left ("A 3-star is certain within 9 draws."). The
+worst case for a 3-star is 75 Candles; the average is about 8 draws.
+
+**Duplicates** follow the drop rule: the creature gains a skill level (its active's cooldown drops by 1, up to 2
+levels), and once the skill is full the copy pays gold (50 x rarity). An evolved form counts as its base creature.
+
+**No re-rolls.** The generator is an `ns.RNG` whose state is saved in the profile after every draw
+(`profile.draws.rng`), so the next creature is fixed before the click and a `/reload` cannot change it. Only the first
+draw takes a seed. A refused draw (not enough Candles) spends nothing and draws no random number. A draw never touches
+a run's generator, so it can be made during a run without changing it.
+
+**The reveal** is about a second: the card pops in, then the name and what happened ("New recruit", "Skill Lv 2: cd
+5->3", "Max skill: +100 gold"), then "Draw again" and "Done". A click anywhere skips to the end. The creature is in the
+collection before the reveal starts, so closing the window or a `/reload` in the middle loses nothing and spends nothing
+twice. There is no ten-draw: at about 5 Candles an hour a player rarely holds 50.
+
+## Continue after a defeat (what Candles buy, 2)
+
+When a move fells the team and the player has the Candles, the run is not over yet. It waits on its floor ("downed")
+behind an offer on the battle screen: **Continue for 2 Candles** (`Economy.PRICE.continue`), or **Give up**.
+
+- **A continue** restores full HP on the same floor, the same turn count, the same enemies with their HP and countdowns,
+  and the same board.
+- **It clears what was done to the team:** binds, skill delays (a cooldown pushed past its maximum goes back to it),
+  poison, the enemy's move-time cut (`haste`), the Veil of Shadow, the attack and recovery cuts (`atkDown`, `rcvDown`),
+  changed attributes (each creature gets its own back) and a swapped leader, who returns to slot 1 first because team HP
+  depends on who leads.
+- **It keeps what the team did for itself:** its damage shield, move-time bonus, attack buffs, banked extra combos and
+  no-skyfall turns. Water, bombs and Blight on the board stay too: they are the board's state, and the answer to them is
+  still a match.
+- **Two continues per run** (`Game.MAX_CONTINUES`). A third defeat is final even with Candles left, so a pile of Candles
+  cannot buy a win outright.
+- **No offer without the Candles.** With fewer than 2 the defeat is final at once, exactly as before continues existed.
+  The offer shows the price, the balance and what is left ("This is the last continue of this run.").
+- **Giving up** (or abandoning the run from Settings while the offer is up) ends the run as the same defeat it would
+  have been: half the floor XP and gold, drops lost.
+- **A continued run cannot earn the Swift medal**, however few turns it took, and does not set the dungeon's best turn
+  count (the number shown beside the Swift goal). Swift is for a run won in one go. Cleared, Restricted and Heroic medals,
+  first-clear rewards, trophies, contract progress and Candles are earned as usual.
+- The results screen says "Continued once" (or twice) in its recap line, and a missed Swift medal reads "10 turns or
+  fewer and no continue".
+
+The offer is part of the saved run (`run.downed`), so it is there again after Esc, the Menu, combat hiding the window or
+a `/reload`. While it is up the board, the cards and the supplies take no input. Nothing is spent until Continue is
+clicked, and then the Candles and the restored team are saved in one step.
 
 ## Pacing targets
 
@@ -477,6 +545,9 @@ One line per revision, with its reason.
   needed late content that changes the drag itself. Gelihast's leader was first x2.5, x3.25 with Frost and Nature: with a Tidecaller helper that hit the cap on an
   easy two-colour condition and won every sim run in 11 turns, so it now asks for 5 combos. Leper Gnome and Viscous Fallout are Shadow, not Nature, so Frost
   does not double against almost every Gnomeregan enemy.
+- **Recruit draws and continues (#43, #44):** Candles buy a draw from a pool of 25 droppable 2-star and 3-star creatures (rates on
+  screen, a certain 3-star by the 15th draw, a saved generator) and up to two continues per run after a defeat (full HP, binds and
+  team debuffs cleared, no Swift medal). Reason: the earned currency needed its two PAD-shaped uses, a gacha and a second chance.
 - **Candles (#42):** one earned currency, paid by ordinary WoW play (a meter for kills, quests, levels and areas; bosses and
   battlegrounds directly, under weekly caps) and by first clears, medals, weekly Heroic wins and the first win of the day.
   Reason: recruit draws and continues need a currency, and it should come from playing, not from a shop. This reverses the old

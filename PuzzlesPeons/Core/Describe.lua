@@ -756,3 +756,51 @@ function Describe.currencyLines(summary, now)
   if shown == 0 then add("Nothing earned yet.", "none") end
   return lines
 end
+
+------------------------------------------------------------------------ recruit draws (Core/Draws.lua)
+
+-- A draw rate to two decimals, without trailing zeros: "10%", "1.25%", "5.29%".
+function Describe.drawRate(rate)
+  local hundredths = math.floor((tonumber(rate) or 0) * 10000 + 0.5)
+  local s = string.format("%d.%02d", math.floor(hundredths / 100), hundredths % 100)
+  s = s:gsub("0+$", ""):gsub("%.$", "")
+  return s .. "%"
+end
+
+-- "25 creatures: 3-star 10%, 2-star 90%" for Draws.pool().
+function Describe.drawPool(pool)
+  local parts = {}
+  for _, r in ipairs(pool.rarities or {}) do
+    parts[#parts + 1] = fmtInt(r) .. "-star " .. Describe.drawRate(pool.rates[r])
+  end
+  local n = #(pool.list or {})
+  return fmtInt(n) .. (n == 1 and " creature: " or " creatures: ") .. table.concat(parts, ", ")
+end
+
+-- The pity line for Draws.info(): how soon a 3-star is certain.
+function Describe.drawPity(info)
+  local n = math.floor(tonumber(info and info.guaranteedIn) or 0)
+  if n <= 1 then return "Your next draw is a certain 3-star." end
+  return "A 3-star is certain within " .. fmtInt(n) .. " draws."
+end
+
+------------------------------------------------------------------------ continue after a defeat (Game.continueRun)
+
+-- The offer on the battle screen, from Game.continueInfo(): { what, cost, swift, left }.
+function Describe.continueOffer(info)
+  local out = {}
+  out.what = "Stand up with full HP on this floor. Binds and debuffs are cleared."
+  out.cost = "A continue costs " .. Describe.candles(info.price) .. ". You have " .. fmtInt(info.balance) .. "."
+  out.swift = "A run you continue cannot earn the Swift medal."
+  out.left = (info.left or 0) <= 1 and "This is the last continue of this run."
+    or ("You can continue " .. fmtInt(info.max or info.left) .. " times in one run.")
+  return out
+end
+
+-- "once", "twice", "3 times".
+function Describe.times(n)
+  n = math.floor(tonumber(n) or 0)
+  if n == 1 then return "once" end
+  if n == 2 then return "twice" end
+  return fmtInt(n) .. " times"
+end

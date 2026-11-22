@@ -283,6 +283,8 @@ function D.medalMissedText(m, won)
   if m.id == "swift" and type(m.need) == "number" then
     if won == false then return text .. "win in " .. fmtInt(m.need) .. " turns or fewer" end
     text = text .. fmtInt(m.need) .. " turns or fewer"
+    -- A continued run never earns Swift, however fast it was.
+    if m.continued then return text .. " and no continue" end
     if type(m.got) == "number" then text = text .. " (you took " .. fmtInt(m.got) .. ")" end
     return text
   end

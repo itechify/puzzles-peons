@@ -64,6 +64,7 @@ function D.result()
     gold = tonumber(r.gold) or 0,
     xp = tonumber(r.xp) or 0,
     firstClear = r.firstClear and true or false,
+    continues = math.max(0, math.floor(tonumber(r.continues) or 0)),   -- continues bought during the run
     corrupt = r.corrupt and true or false,
     members = {}, recruits = {}, items = {}, lost = {},
     unlocked = r.unlocked, unlockedName = r.unlocked and D.dungeonName(r.unlocked) or nil,
@@ -212,7 +213,7 @@ function D.result()
           id = m.id, name = type(m.name) == "string" and m.name or m.id,
           desc = type(m.desc) == "string" and m.desc or
             (Describe and Describe.medalDesc and Describe.medalDesc(r.dungeon, m.id) or ""),
-          need = m.need, got = m.got, icon = D.medalIcon(m.id), earned = false,
+          need = m.need, got = m.got, icon = D.medalIcon(m.id), earned = false, continued = m.continued and true or nil,
         }
         local def = D.dungeon(r.dungeon)
         local spec = def and type(def.medals) == "table" and def.medals[m.id] or nil

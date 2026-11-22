@@ -238,7 +238,9 @@ function Progression.medalsMet(dungeonKey, run)
     local met = false
     if m then
       if id == "cleared" then met = true
-      elseif id == "swift" then met = (tonumber(run.turn) or math.huge) <= (m.turns or 0)
+      -- Swift is for a run won in one go: a continued run (run.continues) never earns it.
+      elseif id == "swift" then
+        met = (tonumber(run.turn) or math.huge) <= (m.turns or 0) and (tonumber(run.continues) or 0) == 0
       elseif id == "restricted" then
         local rule = Progression.RESTRICTIONS[m.rule]
         met = rule ~= nil and #team > 0 and rule(team)
@@ -325,7 +327,8 @@ function Progression.medalProgress(dungeonKey, run)
       if id == "swift" then
         rec.need = m.turns or 0
         rec.got = math.floor(tonumber(run.turn) or 0)
-        rec.met = rec.got <= rec.need
+        rec.continued = (tonumber(run.continues) or 0) > 0 or nil
+        rec.met = rec.got <= rec.need and not rec.continued
       elseif id == "restricted" then
         rec.need = m.text or ""
         local offenders = Progression.restrictionOffenders(m.rule, team) or {}

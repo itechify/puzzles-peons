@@ -365,7 +365,10 @@ export class QA {
   containing(s) { return this.w.findRegions((r) => r.objectType === 'FontString' && r.isVisible() && r.plainText().includes(s)); }
   exact(s) { return this.w.findRegions((r) => r.objectType === 'FontString' && r.isVisible() && r.plainText() === s); }
   clickText(s, nth = 0) {
-    const hits = this.exact(s);
+    // Never a tooltip's own text: a tooltip titled like the button (the cursor may be resting on that button
+    // after the last click) is not the thing to click.
+    const inTooltip = (r) => { for (let f = r.parent; f; f = f.parent) if (f.objectType === 'GameTooltip') return true; return false; };
+    const hits = this.exact(s).filter((r) => !inTooltip(r));
     if (!hits[nth]) return false;
     this.w.click(...this.w.centerOf(hits[nth].parent));
     this.w.advance(16);
@@ -571,14 +574,30 @@ export class QA {
     this.unhover();
   }
 
+  // The continue offer: true while the run in progress is downed and waits for the player's answer.
+  downed() { return this.lua1('local r = PuzzlesPeonsDB.run; return r ~= nil and r.downed == true') === true; }
+  // Answers the offer through its buttons: 'giveUp' or 'continue'. Returns false when no offer is up.
+  answerContinue(how = 'giveUp') {
+    if (!this.downed()) return false;
+    this.settle();
+    const btn = how === 'continue' ? 'accept' : 'decline';
+    this.clickRegion(`PP_NS.Screens.battle._state().continue.panel.${btn}`, how === 'continue' ? 'Continue' : 'Give up');
+    this.settle();
+    this.w.advance(600);
+    return true;
+  }
+
   // Plays the current run to its end through the battle screen. Returns { moves, result }.
   // stall = moves per floor played deliberately weak (no combos where possible) while HP is above half, so every
   // enemy gets to act through its pattern before the team kills it.
-  playRun({ actives = true, targets = true, hover = true, maxMoves = 150, onTurn = null, stats = null, preferBlight = false, stall = 0 } = {}) {
+  // onDowned: what to answer when the team falls and the continue offer comes up (the pinned clock gives most
+  // worlds the Candles for it): 'giveUp' (the default: the run ends as it did before continues existed) or 'continue'.
+  playRun({ actives = true, targets = true, hover = true, maxMoves = 150, onTurn = null, stats = null, preferBlight = false, stall = 0, onDowned = 'giveUp' } = {}) {
     let moves = 0, floorKey = null, onFloor = 0;
     while (this.runExists() && moves < maxMoves) {
       this.settle();
       if (!this.runExists()) break;
+      if (this.downed()) { this.answerContinue(onDowned); continue; }
       // onTurn may play the turn itself: it returns 'moved' when it made a move.
       if (onTurn && onTurn(moves) === 'moved') { moves++; continue; }
       if (!this.runExists()) break;

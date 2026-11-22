@@ -271,6 +271,7 @@ local function finishRun(db, result, events, opts)
     hp = tonumber(run.hp), maxHp = tonumber(run.maxHp),
     levelUps = {}, recruits = {}, items = {}, unlocked = nil, corrupt = opts.corrupt or nil,
     heroic = heroic and true or nil,
+    continues = (tonumber(run.continues) or 0) > 0 and run.continues or nil,
   }
   -- Recap: why the run ended. mvp = { slot, key, damage }; lastHit = the enemy action that landed last.
   local st = type(run.stats) == "table" and run.stats or {}
@@ -372,13 +373,15 @@ local function finishRun(db, result, events, opts)
     end
     local prog = p.dungeons[run.dungeon] or { unlocked = true, clears = 0 }
     p.dungeons[run.dungeon] = prog
+    -- The best turn count stands next to the Swift medal's goal, so like Swift it ignores continued runs.
+    local continued = (tonumber(run.continues) or 0) > 0
     if heroic then
       -- Heroic clears count separately (Revision 4); clears/best (first clear, contracts) are untouched.
       prog.heroicClears = (tonumber(prog.heroicClears) or 0) + 1
-      if not prog.heroicBest or (run.turn or 0) < prog.heroicBest then prog.heroicBest = run.turn end
+      if not continued and (not prog.heroicBest or (run.turn or 0) < prog.heroicBest) then prog.heroicBest = run.turn end
     else
       prog.clears = (prog.clears or 0) + 1
-      if not prog.best or (run.turn or 0) < prog.best then prog.best = run.turn end
+      if not continued and (not prog.best or (run.turn or 0) < prog.best) then prog.best = run.turn end
     end
     if dungeon and dungeon.unlock then
       local nxt = p.dungeons[dungeon.unlock] or { clears = 0 }
@@ -604,6 +607,7 @@ end
 function Game.useActive(db, slot, now)
   local run = db.run
   if not run then return false, "noRun" end
+  if run.downed then return false, "downed" end
   local ok, reason = ns.Skills.canUse(run, slot)
   if not ok then return false, reason end
   local rng = newRng(run)
@@ -620,6 +624,7 @@ end
 function Game.useSupply(db, index, now)
   local run = db.run
   if not run then return false, "noRun" end
+  if run.downed then return false, "downed" end
   local list = type(run.supplies) == "table" and run.supplies or {}
   local s = type(index) == "number" and list[index] or nil
   if type(s) ~= "table" then return false, "badIndex" end
@@ -666,9 +671,14 @@ local function checkPath(board, path)
 end
 
 -- Plays one turn. Returns events (empty plus a reason when the move was rejected: no turn passes).
-function Game.submitMove(db, path, now)
+-- opts (optional): { offerContinue = true }. With it a lethal move leaves the run downed (0 HP, the
+-- floor kept) when a continue can be bought, instead of ending it: the last event is then `downed` and
+-- the caller must follow with Game.continueRun or Game.giveUp. Only the battle screen asks for this;
+-- without the option a lethal move ends the run as it always did.
+function Game.submitMove(db, path, now, opts)
   local run = db.run
   if not run then return {}, "noRun" end
+  if run.downed then return {}, "downed" end
   local swaps, why = checkPath(run.board, path)
   if not swaps then return {}, why end
 
@@ -730,6 +740,13 @@ function Game.submitMove(db, path, now)
   -- 6. defeat, 7. floor clear
   if run.hp <= 0 then
     saveRng(run, rng)
+    local offer = type(opts) == "table" and opts.offerContinue and Game.continueInfo(db) or nil
+    if offer and offer.left > 0 and offer.affordable then
+      run.hp, run.downed = 0, true
+      events[#events + 1] = { type = "downed", price = offer.price, balance = offer.balance, used = offer.used,
+        left = offer.left }
+      return events
+    end
     finishRun(db, "defeat", events)
     return events
   end
@@ -745,7 +762,87 @@ end
 function Game.abandonRun(db)
   if not db.run then return {}, "noRun" end
   local events = {}
-  finishRun(db, "abandoned", events)
+  -- Leaving a downed run is the defeat it already was.
+  finishRun(db, db.run.downed and "defeat" or "abandoned", events)
+  return events
+end
+
+------------------------------------------------------------------------ continue after a defeat
+
+Game.MAX_CONTINUES = 2   -- per run; the price is ns.Economy.PRICE.continue
+
+-- Team debuffs a continue clears (run.status). The team's own buffs (shield, move bonus, attack buffs,
+-- banked combos, no-skyfall) stay, and so do the board, its hazards and the enemies.
+local CONTINUE_CLEARS = { "poison", "haste", "veil", "atkDown", "rcvDown" }
+
+-- The continue of the run in progress: { price, balance, affordable, used, max, left, downed }.
+-- nil without a run.
+function Game.continueInfo(db)
+  local run = db.run
+  if not run then return nil end
+  local price = ns.Economy.PRICE.continue
+  local balance = ns.Economy.balance(db)
+  local used = math.floor(tonumber(run.continues) or 0)
+  return { price = price, balance = balance, affordable = balance >= price, used = used,
+    max = Game.MAX_CONTINUES, left = math.max(0, Game.MAX_CONTINUES - used), downed = run.downed == true }
+end
+
+-- Buys a continue for a downed run: the price is spent and the team stands up again in one step.
+-- Full HP on the same floor; binds, skill delays, poison, the move-time cut, the veil, the attack and
+-- recovery cuts and changed attributes are cleared, and a swapped leader goes back to slot 1.
+-- Returns true, events (the spend, then { type = "continue", n, price, balance, hp, maxHp, cleared = { names },
+-- swapSlot?, team, teamStatus, rcv }) or false, "noRun" | "notDowned" | "noContinues" | "funds".
+function Game.continueRun(db, now)
+  local run = db.run
+  if not run then return false, "noRun" end
+  if not run.downed then return false, "notDowned" end
+  local info = Game.continueInfo(db)
+  if info.left <= 0 then return false, "noContinues" end
+  local ok, spent = ns.Economy.spend(db, info.price, "Continue", now)
+  if not ok then return false, spent end
+
+  local st = run.status
+  local cleared, swapSlot = {}, nil
+  -- The leader first: team HP depends on who leads.
+  if st.leaderSwap then
+    swapSlot = st.leaderSwap.slot
+    ns.Combat.swapLeader(run, swapSlot)
+    st.leaderSwap = nil
+    cleared[#cleared + 1] = "leaderSwap"
+  end
+  local bound, changed, delayed = false, false, false
+  for _, m in ipairs(run.team) do
+    if (m.bound or 0) > 0 then m.bound = 0; bound = true end
+    if m.attributeChange then m.attr, m.attributeChange = m.attributeChange.original, nil; changed = true end
+    if m.active and m.cdMax and (m.cd or 0) > m.cdMax then m.cd = m.cdMax; delayed = true end
+  end
+  if bound then cleared[#cleared + 1] = "bind" end
+  if changed then cleared[#cleared + 1] = "attributeChange" end
+  if delayed then cleared[#cleared + 1] = "skillDelay" end
+  for _, key in ipairs(CONTINUE_CLEARS) do
+    if st[key] then st[key] = nil; cleared[#cleared + 1] = key end
+  end
+  run.maxHp, run.rcv = ns.Run.teamTotals(run.team)
+  run.hp = run.maxHp
+  run.downed = nil
+  run.continues = info.used + 1
+
+  local events = {}
+  for i = 1, #spent do events[#events + 1] = spent[i] end
+  events[#events + 1] = { type = "continue", n = run.continues, price = info.price, balance = ns.Economy.balance(db),
+    hp = run.hp, maxHp = run.maxHp, rcv = run.rcv, cleared = cleared, swapSlot = swapSlot,
+    team = Util.deepCopy(run.team), teamStatus = Util.deepCopy(run.status) }
+  trackStats(run, events)   -- a leader swapped back moves its damage tally with it
+  return true, events
+end
+
+-- Turns the continue down: the downed run ends as a defeat. Returns events, or {} plus "noRun" | "notDowned".
+function Game.giveUp(db)
+  local run = db.run
+  if not run then return {}, "noRun" end
+  if not run.downed then return {}, "notDowned" end
+  local events = {}
+  finishRun(db, "defeat", events)
   return events
 end
 

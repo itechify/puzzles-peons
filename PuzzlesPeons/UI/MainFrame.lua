@@ -42,7 +42,7 @@ UI.NAV_H = 40
 UI.MIN_SCALE, UI.MAX_SCALE = SCALE_FLOOR, MAX_SCALE
 
 -- Screens that show the nav strip, and are remembered as "where the player was".
-local NAV_SCREENS = { home = true, dungeons = true, team = true, book = true, settings = true }
+local NAV_SCREENS = { home = true, dungeons = true, team = true, recruit = true, book = true, settings = true }
 
 local function clamp(x, lo, hi)
   if x < lo then return lo end
@@ -256,7 +256,21 @@ do
   candles.fill:SetPoint("LEFT", candles.track, "LEFT", 0, 0)
   local cg = Theme.colors.goldBright
   candles.fill:SetColorTexture(cg[1], cg[2], cg[3], 1)
-  W.Tooltip.Attach(candles, function() return UI.Data.currencyTip() end)
+  W.Tooltip.Attach(candles, function()
+    local title, body = UI.Data.currencyTip()
+    if type(body) == "table" and UI.CanRecruit() then
+      body[#body + 1] = { "Click to spend them on a recruit draw.", "goldBright" }
+    end
+    return title, body
+  end)
+  -- A click on the balance opens the Recruit screen from any screen with the nav strip.
+  candles:SetScript("OnMouseUp", function(_, button)
+    if button and button ~= "LeftButton" then return end
+    if UI.CanRecruit() and UI.current ~= "recruit" then
+      W.Sound("tab")
+      UI.Show("recruit")
+    end
+  end)
   candles:Hide()
   frame.candles = candles
 
@@ -314,6 +328,14 @@ frame.menuButton = menuButton
 
 function UI.SetStatus(text)
   frame.status:SetText(text or "")
+end
+
+-- Can the Recruit screen be opened from where the player is? Only from the screens with the nav strip
+-- (never out of a battle or a results screen), and only when this core has draws.
+function UI.CanRecruit()
+  local data = UI.Data
+  return NAV_SCREENS[UI.current or ""] == true and data ~= nil and data.drawsOn ~= nil and data.drawsOn()
+    and ns.Screens.recruit ~= nil
 end
 
 -- Repaints the Candle balance and its meter line. Nothing to do while the window is closed: OnShow calls it.
@@ -451,6 +473,7 @@ frame.nav = nav
 local NAV_ITEMS = {
   { key = "home", label = "Dungeons", tip = "Pick a dungeon and start a run." },
   { key = "team", label = "Team", tip = "Edit your team, browse your collection, train and evolve creatures." },
+  { key = "recruit", label = "Recruit", tip = "Spend Candles on a recruit draw. The pool and every rate are listed there." },
   { key = "book", label = "Book", tip = "Every creature in the game, with what you own and what you have met so far." },
   { key = "settings", label = "Settings", tip = "Sound, animation, move time and combat behaviour." },
 }
