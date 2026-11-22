@@ -33,6 +33,16 @@ end
 -- When neither fits: nil for a one-time hint (it waits for a later idle turn with room, see showContextHint:
 -- a crowded stage is a busy moment to read, and the same text is in the enemy tooltips), but the first-run
 -- tutorial must show, so it takes the team's cards (it takes no mouse, and goes when an orb is picked up).
+-- Enemy labels still playing over the models ("Ambush!", an action's name, "ENRAGED!"): the band over the models
+-- is theirs until they have gone (#52: a hint covered "Damage Void" on the floor that introduced it). Hit numbers
+-- do not hold a hint back: they say nothing the player has to read before the next move.
+local function labelsShowing()
+  for _, list in pairs(S.calloutLanes or {}) do
+    if #list > 0 then return true end
+  end
+  return false
+end
+
 local function hintTop(h, mustShow)
   local used, plateTop = 0, 132
   for i = 1, 3 do
@@ -55,7 +65,12 @@ local function hintTop(h, mustShow)
   local footBottom = STAGE_Y + STAGE_H - 3
   if footBottom - (STAGE_Y + used + 3) >= h then return footBottom - h end
   local bandTop = STAGE_Y + 58
-  if (STAGE_Y + plateTop - 2) - bandTop >= h then return bandTop end
+  if (STAGE_Y + plateTop - 2) - bandTop >= h then
+    if mustShow or not labelsShowing() then return bandTop end
+    -- The band is free once the labels are gone: BU.onFloatDone offers the hint again then.
+    S.hintWaiting = true
+    return nil
+  end
   if not mustShow then return nil end
   return BU.TEAM_Y + max(0, floor((BU.CARD_H - h) / 2))
 end
@@ -265,6 +280,7 @@ local function showContextHint()
   local p = db and db.profile
   local run = db and db.run
   if not (p and run and s.vm) or type(p.tutorial) ~= "table" then return end
+  s.hintWaiting = nil
   -- A hint that found no room (see hintTop) waits here and is tried again on the next idle turn.
   local wait = s.pendingHint
   if wait and run.heroic ~= true then s.pendingHint = nil; wait = nil end
@@ -298,6 +314,17 @@ local function hideHint()
   Battle._hintFocus(nil)
 end
 
+
+-- A floating text finished (Effects.lua calls this from the text's own tween, so no timer and no OnUpdate is
+-- added). When a one-time hint is waiting for the labels over the models and the battle is idle, it is offered again.
+function BU.onFloatDone()
+  local s = S
+  if not (s and s.hintWaiting) or s.busy or s.hintKey or s.pressSkip or labelsShowing() then return end
+  if not (s.view and s.view.frame:IsVisible()) or s.view:IsDragging() then return end
+  local run = ns.db and ns.db.run
+  if not run or run.downed or run.tutorial then return end
+  showContextHint()
+end
 
 BU.refreshTutorial = refreshTutorial
 BU.showContextHint = showContextHint

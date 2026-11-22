@@ -230,6 +230,8 @@ local function animate(f, x, y, rise, hold, k, boxed, lane, lanes, delay, again)
       for i = #lanes, 1, -1 do
         if lanes[i] == lane then table.remove(lanes, i) end
       end
+      -- A hint that waited for this label may show now (Hints.lua).
+      if #lanes == 0 and BU.onFloatDone then BU.onFloatDone() end
     end
   end, delay, true)
   f.tween = w

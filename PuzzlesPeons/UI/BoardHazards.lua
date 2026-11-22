@@ -2,7 +2,7 @@ local ADDON, ns = ...
 -- BoardView, part 2: the board mechanics' presentation (docs/DESIGN.md, "Board mechanics").
 --   Rising Water: self.flood[i] = turns. A water overlay per cell on its own layer, above the orbs and
 --   below the effects and the held orb, so a dragged orb shows normally over the water and the orbs
---   under it read as submerged. The turn count sits in the cell's lower right corner.
+--   under it read as submerged. The turn count sits in the cell's lower left corner (the padlock of a locked orb has the lower right).
 --   Locked orbs: self.lock[i] = true. A steel ring and a padlock on the orb sprite (UI/OrbArt.lua: orb:SetLocked), so the
 --   lock travels with the orb through swaps and falls. The wall itself lives in BoardView (_beginDrag, the tracker).
 --   Enhanced orbs: self.plus[i] = true. A gold sparkle on the orb sprite (orb:SetPlus), moved by the drag and the
@@ -129,7 +129,7 @@ function View:_waterCell(i)
   wc.tex:SetSize(cs, cs)
   wc.count = self.waterLayer:CreateFontString(nil, "OVERLAY")
   wc.count:SetFont(FONT, 16, "THICKOUTLINE")
-  wc.count:SetPoint("BOTTOMRIGHT", self.waterLayer, "TOPLEFT", c * cs - 5, -r * cs + 4)
+  wc.count:SetPoint("BOTTOMLEFT", self.waterLayer, "TOPLEFT", (c - 1) * cs + 5, -r * cs + 4)
   wc.count:SetTextColor(1, 1, 1)
   wc.tex:Hide()
   wc.count:Hide()
