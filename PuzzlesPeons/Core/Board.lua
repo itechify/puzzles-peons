@@ -4,7 +4,7 @@ local ADDON, ns = ...
 -- Pure: no WoW API. Every change happens through functions here and returns what changed,
 -- so the UI can animate exactly what the rules did.
 --
--- Two optional maps ride on the board. Both are nil on a board that never used them (and go back to
+-- Optional maps ride on the board. Both are nil on a board that never used them (and go back to
 -- nil when emptied), so old saves and normal runs keep their exact shape:
 --   b.fx[i]   = { kind = "flooded", turns = n }   a cell effect (Rising Water). It belongs to the CELL:
 --               swaps, gravity and refill move orbs through it, and it never moves.
@@ -15,6 +15,9 @@ local ADDON, ns = ...
 --               are the mechanics' own, each a positive integer). Like meta it belongs to the ORB and moves with
 --               it, but a type change keeps it: only matching (clear), a reroll or Board.setMod removes a key.
 --               Kept apart from meta so the bomb rules never see it. Serialized as ";o=".
+--   b.tape[i], b.cloud[i], b.spin[i] = turns   more cell effects (tape, clouds, spinners), each a map cell -> moves left.
+--               Like fx they belong to the CELL (orbs move through them; they never move) and are checked by
+--               Board.CELL_KINDS. Serialized as ";t=", ";c=" and ";s=".
 
 local Board = {}
 ns.Board = Board
@@ -57,20 +60,40 @@ local function copyMap(m)
   return out
 end
 
+-- Cell effects that are plain maps cell -> moves left: field name on the board -> serialized letter.
+Board.CELL_KINDS = { tape = "t", cloud = "c", spin = "s" }
+local CELL_KIND_ORDER = { "tape", "cloud", "spin" }
+local CELL_FROM_LETTER = {}
+for kind, letter in pairs(Board.CELL_KINDS) do CELL_FROM_LETTER[letter] = kind end
+
+local function copyNumMap(m)
+  if not m then return nil end
+  local out
+  for i, v in pairs(m) do
+    out = out or {}
+    out[i] = v
+  end
+  return out
+end
+
 function Board.copy(b)
   local out = Board.new(b.cols, b.rows)
   for i = 1, Board.size(b) do out.cells[i] = b.cells[i] end
   out.fx = copyMap(b.fx)
   out.meta = copyMap(b.meta)
   out.mods = copyMap(b.mods)
+  for _, kind in ipairs(CELL_KIND_ORDER) do out[kind] = copyNumMap(b[kind]) end
   return out
 end
 
--- Drops an empty fx / meta map, so a board that no longer has any keeps its plain shape.
+-- Drops an empty fx / meta / mods / cell-effect map, so a board that no longer has any keeps its plain shape.
 local function tidy(b)
   if b.fx and next(b.fx) == nil then b.fx = nil end
   if b.meta and next(b.meta) == nil then b.meta = nil end
   if b.mods and next(b.mods) == nil then b.mods = nil end
+  for _, kind in ipairs(CELL_KIND_ORDER) do
+    if b[kind] and next(b[kind]) == nil then b[kind] = nil end
+  end
 end
 
 local function sortedKeys(m)
@@ -161,6 +184,11 @@ function Board.lock(b, cells)
     if room <= 0 then break end
     if b.cells[i] ~= nil and not Board.isLocked(b, i) then
       Board.setMod(b, i, "lock", 1)
+      -- With tape on the board a lock could leave no legal swap: stop before that one.
+      if b.tape and not Board.hasLegalSwap(b) then
+        Board.setMod(b, i, "lock", nil)
+        break
+      end
       out[#out + 1] = i
       room = room - 1
     end
@@ -264,6 +292,102 @@ function Board.tickMods(b, key)
   return left, gone
 end
 
+------------------------------------------------------------------------ Cell effects: tape, clouds, spinners
+
+-- Turns left of cell effect `kind` on cell i (nil when none).
+function Board.cellTurns(b, kind, i)
+  return b[kind] and b[kind][i] or nil
+end
+
+-- Puts effect `kind` on `cells` for `turns` moves (a cell that has it keeps the longer count). Returns the cells, sorted.
+function Board.setCells(b, kind, cells, turns)
+  turns = math.max(1, math.floor(tonumber(turns) or 1))
+  local out = {}
+  for _, i in ipairs(cells or {}) do
+    b[kind] = b[kind] or {}
+    if turns > (b[kind][i] or 0) then b[kind][i] = turns end
+    out[#out + 1] = i
+  end
+  table.sort(out)
+  return out
+end
+
+-- One move passes for effect `kind`. Returns left = { {cell, turns} } (sorted) and gone = { cells } (those that reached 0), or
+-- nil, nil when the board has none of it (so a board without it adds nothing to the event log).
+function Board.tickCells(b, kind)
+  local m = b[kind]
+  if not m or next(m) == nil then return nil, nil end
+  local left, gone = {}, {}
+  for _, i in ipairs(sortedKeys(m)) do
+    local v = (tonumber(m[i]) or 1) - 1
+    if v <= 0 then
+      m[i] = nil
+      gone[#gone + 1] = i
+    else
+      m[i] = v
+      left[#left + 1] = { cell = i, turns = v }
+    end
+  end
+  tidy(b)
+  return left, gone
+end
+
+-- Is the cell taped? A taped column or row is a wall like a locked orb: nothing there can be picked up or entered by the
+-- held orb, but its orbs still match and fall.
+function Board.isTaped(b, i)
+  return b.tape ~= nil and b.tape[i] ~= nil
+end
+
+-- Can the held orb neither start on nor enter cell i? (a locked orb or a taped cell)
+function Board.isWall(b, i)
+  return Board.isTaped(b, i) or Board.isLocked(b, i)
+end
+
+-- True when two neighbouring cells are both free of walls, so some swap exists.
+function Board.hasLegalSwap(b)
+  for i = 1, Board.size(b) do
+    if b.cells[i] ~= nil and not Board.isWall(b, i) then
+      local c, r = Board.cr(b, i)
+      for dc = -1, 1 do
+        for dr = -1, 1 do
+          if (dc ~= 0 or dr ~= 0) and Board.inBounds(b, c + dc, r + dr) then
+            local j = Board.idx(b, c + dc, r + dr)
+            if b.cells[j] ~= nil and not Board.isWall(b, j) then return true end
+          end
+        end
+      end
+    end
+  end
+  return false
+end
+
+-- Tape: `n` random lines (columns when axis is "col", rows when "row") are taped for `turns` moves. At most 2 lines at once,
+-- fewer if a legal swap would be lost (with locks on the board). Draws one shuffle of the line numbers, whatever happens
+-- after. Returns the taped cells (sorted) and the lines taped (sorted).
+function Board.tapeLines(b, rng, axis, n, turns)
+  local count = axis == "row" and b.rows or b.cols
+  local lines = {}
+  for k = 1, count do lines[k] = k end
+  rng:shuffle(lines)
+  n = math.min(math.max(0, math.floor(tonumber(n) or 0)), 2, count)
+  local chosen = {}
+  for k = 1, n do chosen[k] = lines[k] end
+  while #chosen > 0 do
+    local probe = Board.copy(b)
+    local cells = {}
+    for _, line in ipairs(chosen) do
+      for _, i in ipairs(Board.lineCells(b, axis == "row" and "row" or "col", line)) do cells[#cells + 1] = i end
+    end
+    Board.setCells(probe, "tape", cells, turns)
+    if Board.hasLegalSwap(probe) then
+      table.sort(chosen)
+      return Board.setCells(b, "tape", cells, turns), chosen
+    end
+    chosen[#chosen] = nil
+  end
+  return {}, {}
+end
+
 -- Board.fromRows({"FFINLH", ...}) builds a board from letter rows (top row first). "." = empty.
 function Board.fromRows(rows)
   local b = Board.new(#rows[1], #rows)
@@ -327,6 +451,13 @@ function Board.serialize(b)
     end
     if #parts > 0 then s = s .. ";o=" .. table.concat(parts, ",") end
   end
+  for _, kind in ipairs(CELL_KIND_ORDER) do
+    if b[kind] and next(b[kind]) then
+      local parts = {}
+      for _, i in ipairs(sortedKeys(b[kind])) do parts[#parts + 1] = int(i) .. ":" .. int(b[kind][i]) end
+      s = s .. ";" .. Board.CELL_KINDS[kind] .. "=" .. table.concat(parts, ",")
+    end
+  end
   return s
 end
 
@@ -350,6 +481,12 @@ function Board.deserialize(s)
           b.meta[tonumber(i)] = { fuse = tonumber(fuse), dmg = tonumber(dmg),
             src = src ~= "" and src or nil, from = from ~= "" and from or nil }
         end
+      end
+    elseif key and CELL_FROM_LETTER[key] then
+      local kind = CELL_FROM_LETTER[key]
+      for i, t in string.gmatch(body, "(%d+):(%d+)") do
+        b[kind] = b[kind] or {}
+        b[kind][tonumber(i)] = tonumber(t)
       end
     elseif key == "o" then
       for item in string.gmatch(body, "[^,]+") do

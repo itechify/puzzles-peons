@@ -83,6 +83,9 @@ animations exist), sounds (only with `sound`), font metrics, and memory. Items b
 ## Dimmed orbs (#24)
 - [ ] A dimmed orb (darkened, the number at its foot) reads as "out of play" next to normal orbs and the number stays legible on every orb colour. The Tormented Spirit's "Numbing Chill: dims 4 orbs, 2 turns" fits its intent line.
 
+## Tape (#22)
+- [ ] The crossed strips leave the orb under them readable at 64 px, and the count in the corner is legible on every orb colour. A drag toward taped cells stops at them like at a lock; a press on a taped orb shakes it and picks nothing up.
+
 ## Sound
 - [ ] SoundKit and FileDataID sounds play, and are silent when sound is off (`/pp check sound`).
 - [ ] `PlaySoundFile` exists and plays. It is confirmed only by installed addons, not by the API docs; SoundKit sounds still play without it (`/pp check sound`).

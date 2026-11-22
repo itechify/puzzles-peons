@@ -38,6 +38,8 @@ local ADDON, ns = ...
 --   view:PlayFlood(cells, turns) / view:PlayFloodTick(flooded, receded) / view:PlayDrain(cells)
 --   view:SetFuses(list) / view:PlayExplode(cells, onDone) -> seconds / view:GetFx() (board.fx shape)
 --   view:PlayChanged(cells, toType, onDone, fuses)   -- fuses: cell -> fuse when toType is "bomb"
+-- Tape (UI/BoardHazards.lua): self.tape[i] = turns. A strip overlay on its own layer (over the orbs, under the held orb) with the
+-- count; a taped cell is a wall like a locked orb (lockWall, the pickup refusal, _wallClamp). :PlayTape / :TickTape / :IsWall(i).
 -- Locked orbs (UI/BoardHazards.lua): self.lock[i] = true for a locked orb (read from board.mods; drawn as a steel
 -- ring and a padlock on the sprite, so it travels with the orb). A locked orb cannot be picked up (view.onLockedTouch(cell)
 -- fires instead) and the held orb never enters one: the tracker is given the wall, and the held sprite stops at the
@@ -153,7 +155,8 @@ function BoardView.new(parent, opts)
   self.meta = {}    -- cell -> fuse (Volatile Bombs)
   self.lock = {}    -- cell -> true (Locked orbs)
   self.dim = {}     -- cell -> turns left (Dimmed orbs: the "unmatchable" modifier; moves with its orb)
-  self.lockWall = function(cell) return self.lock[cell] and self.cells[cell] ~= nil end
+  self.tape = {}    -- cell -> turns left (Tape: a cell effect; the cell is a wall)
+  self.lockWall = function(cell) return (self.lock[cell] and self.cells[cell] ~= nil) or self.tape[cell] ~= nil end
 
   local f = CreateFrame("Frame", nil, parent)
   self.frame = f
@@ -215,6 +218,7 @@ function BoardView.new(parent, opts)
 
   -- Flooded cells: water over the orbs, under the effects and the held orb (UI/BoardHazards.lua).
   self:_buildWater(base + 8)
+  self:_buildTape(base + 9)
 
   self:_buildTimer()
 
@@ -408,6 +412,7 @@ function View:_layout()
     end
   end
   self:_paintWater()
+  self:_paintTape()
   -- Stray sprites (popped orbs, skyfall in flight) go back to the pool.
   if self.loose then
     for orb in pairs(self.loose) do self:_release(orb) end
@@ -784,10 +789,10 @@ function View:_beginDrag()
   local cell = ns.DragPath.cellAt(self.cols, self.rows, x / self.cs, y / self.cs)
   local orb = self.orbs[cell]
   if not orb or not self.cells[cell] then return end
-  -- A locked orb cannot be picked up: it shakes, and the owner may say why (a one-time hint).
-  if self.lock[cell] then
+  -- A locked orb or an orb on tape cannot be picked up: it shakes, and the owner may say why (a one-time hint).
+  if self.lock[cell] or self.tape[cell] then
     self:_lockedBump(cell)
-    if self.onLockedTouch then self.onLockedTouch(cell) end
+    if self.onLockedTouch then self.onLockedTouch(cell, self.lock[cell] and "lock" or "tape") end
     return
   end
 

@@ -91,7 +91,7 @@ local function randomPath(b, rng, maxLen)
   local start = rng:int(1, 30)
   -- Locked orbs (#18) cannot be picked up or entered. These draws happen only on a board with locks, so a run
   -- without them draws exactly what it always did.
-  while Board.isLocked(b, start) do start = rng:int(1, 30) end
+  while Board.isWall(b, start) do start = rng:int(1, 30) end
   local len = rng:int(4, maxLen or 14)
   local path = { start }
   local prev
@@ -103,7 +103,7 @@ local function randomPath(b, rng, maxLen)
       local nc, nr = c + d[1], r + d[2]
       if Board.inBounds(b, nc, nr) then
         local j = Board.idx(b, nc, nr)
-        if j ~= prev and not Board.isLocked(b, j) then opts[#opts + 1] = j end
+        if j ~= prev and not Board.isWall(b, j) then opts[#opts + 1] = j end
       end
     end
     if #opts == 0 then break end

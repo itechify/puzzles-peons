@@ -136,6 +136,30 @@ try {
   await shot('d3-after-move-dimmed-line', 0);
   // </dim>
 
+  // <tape>
+  // #22 Tape: the intent and hint, a taped column, a drag stopped at the tape, and the tape ticking off.
+  await lua(`${FIXTURE}
+    local e = run.enemies[1]; e.pattern = { "duct_tape" }; e.step = 1; e.cd = 2
+    e.intent = ns.Combat.makeIntent(run, e, ns.RNG.new(1))
+    ${SYNC}`);
+  await adv(500);
+  console.log('tape hint: ' + await lua('local S = PP_NS.Screens.battle._state(); return tostring(S.hintKey)'));
+  await shot('t1-tape-intent-and-hint', 0);
+  await lua(`${FIXTURE}
+    ${HINTS_OFF}
+    ns.Board.setCells(run.board, "tape", { 3, 9, 15, 21, 27 }, 2)
+    ${SYNC}`);
+  await adv(300);
+  await shot('t2-taped-column', 0);
+  await evaluate(`window.QA_UP = T.dragTo([1, 2, 3, 4], 4); true`);
+  await adv(100);
+  await shot('t3-drag-stopped-at-tape', 0);
+  await release([4]);
+  await advUntil(idle, 8000);
+  await adv(400);
+  await shot('t4-after-stopped-drag-tape-counting', 0);
+  // </tape>
+
   const errs = await evaluate('T.errors()');
   console.log(JSON.stringify({ out: OUT, errs }));
 } finally {

@@ -35,7 +35,7 @@ const REQUIRED = [
   'statusTick:noSkyfall',
   // Locked orbs and Poison orbs (Heroic hazards) and their counters.
   'enemyAction:lock', 'enemyAction:poisonOrbs', 'poisonOrbs', 'active:unlock', 'active:cleanse',
-  // Board hazards 2: 'enemyAction:dim', 'statusTick:dim',
+  // Board hazards 2: 'enemyAction:dim', 'statusTick:dim', 'enemyAction:tape', 'statusTick:tape',
 ];
 
 // Orthogonal paths: each must reach the core exactly as dragged.
@@ -5332,8 +5332,13 @@ const VIEW_HAZ2 = `local S = PP_NS.Screens.battle._state(); local r = PuzzlesPeo
     local orb = S.view.orbs[i]
     if orb and orb.dimN ~= d then bad[#bad + 1] = "dimlabel" .. i end
     if S.view.cells[i] ~= b.cells[i] then bad[#bad + 1] = "cell" .. i end
+    local tp = b.tape and b.tape[i] or nil
+    if S.view.tape[i] ~= tp then bad[#bad + 1] = "tape" .. i end
+    local tc = S.view.tapeCells and S.view.tapeCells[i]
+    if (tc and tc.tex:IsShown() or false) ~= (tp ~= nil) then bad[#bad + 1] = "tapeoverlay" .. i end
   end
   return table.concat(bad, ",")`;
+const tapeList = (qa) => qa.lua1(`local b = PuzzlesPeonsDB.run.board local out = {} for i = 1, 30 do if b.tape and b.tape[i] then out[#out + 1] = i end end return table.concat(out, ",")`) || '';
 const dimList = (qa) => qa.lua1(`local b = PuzzlesPeonsDB.run.board local out = {} for i = 1, 30 do if PP_NS.Board.isDim(b, i) then out[#out + 1] = i end end return table.concat(out, ",")`) || '';
 
 scenario('hazards2', 'BOARD HAZARDS 2 (#20 to #25) through the real UI: dimmed orbs (an enemy dims four, the dimmed orb breaks a real match for exactly N moves, the numbers tick, falls, /reload, reroll, skipped and minimal presentation)', (ctx) => {
@@ -5417,16 +5422,82 @@ scenario('hazards2', 'BOARD HAZARDS 2 (#20 to #25) through the real UI: dimmed o
   qa.settle();
   qa.check(qa.lua1(VIEW_HAZ2) === '', `a dragged dimmed orb keeps its count (${qa.lua1(VIEW_HAZ2)})`);
 
-  // ---- /reload keeps the dimming.
+  // ---- #22 Tape: Duct Tape (the Heroic Goblin Engineer's action) tapes a column for two moves.
+  topUp();
+  const tp0 = pres('enemyAction:tape');
+  qa.lua1('PP_PROBE.forceIntent(1, "duct_tape", 1); PP_NS.Screens.battle._sync(false); return 1');
+  qa.advance(50);
+  qa.check(qa.lua1('return PP_NS.Describe.intent(PuzzlesPeonsDB.run.enemies[1].intent)') === 'Duct Tape: tapes a column, 2 turns', 'the tape intent says what it does');
+  qa.check(qa.lua1('return PP_NS.Screens.battle._state().hintKey') === 'tape', 'the one-time tape hint shows with the intent');
+  checkHintClear(qa, 'tape hint');
+  setRows(QUIET);
+  qa.drag(qa.plan({ weak: true }));
+  qa.settle();
+  qa.check(pres('enemyAction:tape') > tp0, 'the tape was presented');
+  qa.check(tapeList(qa).split(',').length === 5, `five cells of one column are taped (${tapeList(qa)})`);
+  qa.check(qa.lua1(VIEW_HAZ2) === '', `the tape on screen is the committed tape (${qa.lua1(VIEW_HAZ2)})`);
+  quietEnemy();
+
+  // A real drag across a taped column stops at it; a taped orb cannot be picked up.
+  topUp();
+  setRows(QUIET);
+  qa.lua1('local r = PuzzlesPeonsDB.run; PP_NS.Board.setCells(r.board, "tape", { 3, 9, 15, 21, 27 }, 3); PP_NS.Screens.battle._sync(false); return 1');
+  let t0 = turn();
+  qa.drag([1, 2, 3, 4, 5]);
+  qa.settle();
+  qa.check(qa.lua1('return PP_PROBE.lastPath') === '1,2', `the drag stopped before the tape: the committed path is 1,2 (${qa.lua1('return PP_PROBE.lastPath')})`);
+  qa.check(turn() === t0 + 1, 'the move counted as one turn');
+  qa.check(tapeList(qa) === '3,9,15,21,27', `the tape stays where it was (${tapeList(qa)})`);
+  qa.check(qa.lua1(VIEW_HAZ2) === '', 'the view agrees after the stopped drag');
+  topUp();
+  setRows(QUIET);
+  qa.lua1('local r = PuzzlesPeonsDB.run; PP_NS.Board.setCells(r.board, "tape", { 3, 9, 15, 21, 27 }, 3); PP_NS.Screens.battle._sync(false); return 1');
+  qa.drag([1, 2, 3, 4], { stopAfter: 3 });
+  const held = qa.lua1('local S = PP_NS.Screens.battle._state(); return S.view.held and S.view.held.x or -1');
+  const csz = qa.lua1('return PP_NS.Screens.battle._state().view.cs');
+  qa.check(held > 0 && held <= 2 * csz + 0.5, `the held orb stops at the tape's edge (x ${held}, tape starts at ${2 * csz})`);
+  const up = qa.cellCenter(qa.boardRect(), 4);
+  qa.w.mouseUp(up[0], up[1]);
+  qa.settle();
+  topUp();
+  setRows(QUIET);
+  qa.lua1('local r = PuzzlesPeonsDB.run; PP_NS.Board.setCells(r.board, "tape", { 3, 9, 15, 21, 27 }, 3); PP_NS.Screens.battle._sync(false); return 1');
+  t0 = turn();
+  const pp0 = qa.lua1('return PP_PROBE.lastPath');
+  qa.drag([9, 10]);
+  qa.settle();
+  qa.check(turn() === t0 && qa.lua1('return PP_PROBE.lastPath') === pp0, 'pressing a taped orb starts no drag and passes no turn');
+  // Taped orbs still match: F F H F on row 5 with the two Fire orbs taped.
+  topUp();
+  setRows(LINE);
+  qa.lua1('local r = PuzzlesPeonsDB.run; PP_NS.Board.setCells(r.board, "tape", { 25, 26 }, 3); PP_NS.Screens.battle._sync(false); return 1');
+  qa.drag([28, 27]);
+  qa.settle();
+  qa.check(lastCombos() >= 1, `a line through taped orbs still matches (${lastCombos()})`);
+  qa.check(qa.lua1(VIEW_HAZ2) === '', 'and the view agrees');
+  // The tape comes off after exactly the turns it was given (2 moves).
+  topUp();
+  setRows(QUIET);
+  qa.lua1('local r = PuzzlesPeonsDB.run; r.board.tape = nil; PP_NS.Board.setCells(r.board, "tape", { 6, 12, 18, 24, 30 }, 2); PP_NS.Screens.battle._sync(false); return 1');
+  const tk0 = pres('statusTick:tape');
+  qa.drag([1, 2]);
+  qa.settle();
+  qa.check(tapeList(qa) === '6,12,18,24,30' && qa.lua1(VIEW_HAZ2) === '', 'after one move the tape is still on, with a lower count');
+  qa.drag([7, 8]);
+  qa.settle();
+  qa.check(tapeList(qa) === '' && qa.lua1(VIEW_HAZ2) === '' && pres('statusTick:tape') > tk0, 'after two moves it is off, in the core and on screen');
+
+  // ---- /reload keeps the dimming and the tape.
   topUp();
   setRows(QUIET);
   setMods('unmatchable', [9, 14], 3);
-  qa.check(qa.lua1(VIEW_HAZ2) === '', 'set-up dimmed orbs show on the board');
+  qa.lua1('local r = PuzzlesPeonsDB.run; PP_NS.Board.setCells(r.board, "tape", { 6, 12, 18, 24, 30 }, 3); PP_NS.Screens.battle._sync(false); return 1');
+  qa.check(qa.lua1(VIEW_HAZ2) === '', 'set-up dimmed orbs and tape show on the board');
   qa.reload(cov);
   qa.open();
   qa.settle();
   qa.check(qa.screen() === 'battle', 'back in the battle after /reload');
-  qa.check(dimList(qa) === '9,14' && qa.lua1(VIEW_HAZ2) === '', `the saved run kept its dimming and the view shows it (${dimList(qa)})`);
+  qa.check(dimList(qa) === '9,14' && tapeList(qa) === '6,12,18,24,30' && qa.lua1(VIEW_HAZ2) === '', `the saved run kept its dimming and tape and the view shows them (${dimList(qa)} / ${tapeList(qa)})`);
 
   // ---- A reroll (a test-only active, added after the reload) drops the dimming on screen too.
   qa.lua1(`local ns = PP_NS
@@ -5437,6 +5508,7 @@ scenario('hazards2', 'BOARD HAZARDS 2 (#20 to #25) through the real UI: dimmed o
   qa.clickRegion('PP_NS.Screens.battle._state().cards[1]', 'the leader card (reroll)');
   qa.settle();
   qa.check(dimList(qa) === '' && qa.lua1(VIEW_HAZ2) === '', 'a reroll drops every dimming, and the numbers go on screen');
+  qa.check(tapeList(qa) === '6,12,18,24,30' && qa.lua1(VIEW_HAZ2) === '', 'but the tape, a cell effect, stays');
 
   // ---- A skipped presentation, and minimal animation, end on the committed state.
   for (const mode of ['full', 'minimal']) {
@@ -5457,7 +5529,7 @@ scenario('hazards2', 'BOARD HAZARDS 2 (#20 to #25) through the real UI: dimmed o
   // ---- Long intents on three enemies (so textfit measures them).
   qa.lua1(`local ns = PP_NS; local run = PuzzlesPeonsDB.run; local base = run.enemies[1]
     for k = 1, 3 do local c = ns.Util.deepCopy(base); c.dead = false; c.status = {}; c.atk = 2400; run.enemies[k] = c end
-    PP_PROBE.forceIntent(1, "numbing_chill", 2)
+    PP_PROBE.forceIntent(1, "numbing_chill", 2); PP_PROBE.forceIntent(2, "duct_tape", 2)
     ns.Screens.battle._sync(false) return 1`);
   qa.advance(300);
   qa.checkIdle('after the second hazards');

@@ -304,6 +304,20 @@ local function repairBoardMaps(b)
     end
     if next(b.meta) == nil then b.meta = nil end
   end
+  -- Cell effects that are plain maps cell -> moves left (tape, clouds, spinners): in range, positive whole numbers.
+  for kind in pairs(ns.Board.CELL_KINDS) do
+    if b[kind] ~= nil then
+      if type(b[kind]) ~= "table" then b[kind] = nil
+      else
+        for i, v in pairs(b[kind]) do
+          if type(i) ~= "number" or i < 1 or i > n or i ~= math.floor(i) or type(v) ~= "number" or v < 1 or v ~= math.floor(v) then
+            b[kind][i] = nil
+          end
+        end
+        if next(b[kind]) == nil then b[kind] = nil end
+      end
+    end
+  end
   -- Orb modifiers: only on a cell with an orb, only positive integer values.
   if b.mods ~= nil and type(b.mods) ~= "table" then b.mods = nil end
   if b.mods then

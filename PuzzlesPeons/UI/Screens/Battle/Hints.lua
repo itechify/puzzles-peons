@@ -166,6 +166,13 @@ local HINTS = {
         if not e.dead and e.intent and e.intent.action == "dim" then return true end
       end
     end },
+  { key = "tape", text = "Taped cells can't be picked up and your orb can't cross them, but orbs there still match and fall. The tape peels off when its number runs out.",
+    when = function(vm, board)
+      if board and type(board.tape) == "table" and next(board.tape) then return true end
+      for _, e in ipairs(vm.enemies) do
+        if not e.dead and e.intent and e.intent.action == "tape" then return true end
+      end
+    end },
   { key = "poisonOrbs", text = "Poison orbs hurt your team when you match them, a share of max HP for each orb. Leave them be, or cleanse them into Heal.",
     when = function(vm, board)
       for _, t in pairs(board and board.cells or {}) do if t == "poison" then return true end end

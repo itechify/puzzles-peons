@@ -108,6 +108,7 @@ actions, plus optional HP-threshold overrides that fire once and an optional pre
 | `lock` | Locked orbs: N random orbs, or every orb of one colour, are locked until matched or unlocked (see "Board hazards") |
 | `poisonOrbs` | Poison orbs: N random orbs become Poison (see "Board hazards") |
 | `dim` | Dimmed orbs: N random orbs cannot be matched for T moves (see "Board hazards 2") |
+| `tape` | Tape: N random columns or rows are walls for T moves (see "Board hazards 2") |
 | `enrage` (threshold) | ATK x1.5 once, below a HP fraction |
 | `pattern` (threshold) | a second phase: below a HP fraction the enemy plays its threshold action, then a new cycle (Aku'mai, Thermaplugg) |
 
@@ -489,6 +490,14 @@ breaks a line exactly like an orb under water (`FFF` with a dimmed middle is no 
 and falls, keeps its other modifiers (a lock, say) and its colour, and its count rides with it. The number drops after every move and the dimming ends at 0
 (a cast with `turns = n` blocks exactly the next n moves, like a flood); a reroll drops it. Enemy action `dim{n, turns}`: N random orbs, any type.
 Heroic: the Tormented Spirit (Shadowfang) opens with Numbing Chill, four orbs for two moves. The orb is drawn darkened with its count at the foot.
+
+**Tape (#22, a cell effect, `board.tape[cell] = moves left`).** An enemy tapes one or two columns (or rows) for N moves. A taped cell is a wall exactly like a
+locked orb: nothing there can be picked up and the held orb cannot enter it (the same wall predicate, `Board.isWall`: the drag stops at the tape, a diagonal slides along
+the free side, and `Game.submitMove` rejects a path that touches it with the reason `"taped"`, no turn, no RNG). The tape belongs to the cell: its orbs still match, still
+fall, and swap away when something else moves them, and the tape stays put. It counts down once per move and peels off at 0 (a cast with `turns = n` covers exactly the next
+n moves); a reroll leaves it. At most two lines are taped at once, and a cast never leaves the board without a legal swap (neither does locking, when tape is on the board).
+Enemy action `tape{axis, n, turns}` (random lines). Heroic: the Goblin Engineer (Deadmines) opens with Duct Tape, one column for two moves. Drawn as two crossed strips with
+the count in the corner.
 
 ## History
 

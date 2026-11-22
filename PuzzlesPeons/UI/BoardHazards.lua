@@ -28,12 +28,15 @@ end
 
 -- Reads board.fx / board.meta (a board table or a deserialized string) into the view's maps.
 function View:_readMaps(board)
-  self.flood, self.meta, self.lock, self.dim = {}, {}, {}, {}
+  self.flood, self.meta, self.lock, self.dim, self.tape = {}, {}, {}, {}, {}
   for i, e in pairs(type(board.fx) == "table" and board.fx or {}) do
     if type(e) == "table" and e.kind == "flooded" then self.flood[i] = e.turns end
   end
   for i, m in pairs(type(board.meta) == "table" and board.meta or {}) do
     if type(m) == "table" and board.cells[i] == "bomb" then self.meta[i] = m.fuse end
+  end
+  for i, turns in pairs(type(board.tape) == "table" and board.tape or {}) do
+    if type(turns) == "number" then self.tape[i] = turns end
   end
   for i, m in pairs(type(board.mods) == "table" and board.mods or {}) do
     if type(m) == "table" and m.lock and board.cells[i] ~= nil then self.lock[i] = true end
@@ -49,6 +52,7 @@ function View:_sameMaps(board)
     if self.flood[i] ~= turns then return false end
     local m = board.meta and board.meta[i]
     if self.meta[i] ~= (type(m) == "table" and m.fuse or nil) then return false end
+    if self.tape[i] ~= (board.tape and board.tape[i] or nil) then return false end
     local o = board.mods and board.mods[i]
     if (self.lock[i] or false) ~= ((type(o) == "table" and o.lock and board.cells[i] ~= nil) and true or false) then return false end
     if self.dim[i] ~= ((type(o) == "table" and board.cells[i] ~= nil) and o.unmatchable or nil) then return false end
@@ -255,15 +259,22 @@ end
 -- The held orb never rides over a locked orb. The line from the centre of the tracker's cell to the cursor is cut where it
 -- first enters a locked cell (a slab test against the cell's rectangle), so the orb stops at the lock's edge like it stops
 -- at the board edge; a line that does not cross a lock leaves the point as it is.
+function View:IsWall(i)
+  return self:IsLocked(i) or self.tape[i] ~= nil
+end
+
 function View:_wallClamp(x, y)
-  if next(self.lock) == nil or not self.tracker then return x, y end
+  if (next(self.lock) == nil and next(self.tape) == nil) or not self.tracker then return x, y end
   local cs = self.cs
   local cx, cy = self:CellCenter(self.tracker.cell)
   local dx, dy = x - cx, y - cy
   if dx == 0 and dy == 0 then return x, y end
   local best = 1
-  for i in pairs(self.lock) do
-    if self:IsLocked(i) then
+  local walls = {}
+  for i in pairs(self.lock) do walls[#walls + 1] = i end
+  for i in pairs(self.tape) do walls[#walls + 1] = i end
+  for _, i in ipairs(walls) do
+    if self:IsWall(i) then
       local l = ((i - 1) % self.cols) * cs
       local t = math.floor((i - 1) / self.cols) * cs
       local t0, t1 = 0, 1
@@ -433,6 +444,113 @@ function View:TickDims(left, gone)
       if k > 0.2 then
         local x, y = self:CellCenter(i)
         self:_sparkle(x, y, 1, 0.95, 0.75, self.cs * 0.9, 0.25 * max(k, 0.6), 0)
+      end
+    end
+  end
+  self:_wake()
+end
+
+------------------------------------------------------------------------ tape
+
+function View:_buildTape(level)
+  local f = CreateFrame("Frame", nil, self.frame)
+  f:SetAllPoints(self.frame)
+  f:SetFrameLevel(level)
+  self.tapeLayer = f
+  self.tapeCells = {}
+end
+
+function View:_tapeCell(i)
+  local tc = self.tapeCells[i]
+  if tc then return tc end
+  local cs = self.cs
+  local c = (i - 1) % self.cols + 1
+  local r = math.floor((i - 1) / self.cols) + 1
+  tc = {}
+  tc.tex = self.tapeLayer:CreateTexture(nil, "ARTWORK")
+  tc.tex:SetTexture(ns.OrbArt.Media("tape"))
+  tc.tex:SetPoint("TOPLEFT", self.tapeLayer, "TOPLEFT", (c - 1) * cs, -(r - 1) * cs)
+  tc.tex:SetSize(cs, cs)
+  tc.count = self.tapeLayer:CreateFontString(nil, "OVERLAY")
+  tc.count:SetFont(FONT, 15, "THICKOUTLINE")
+  tc.count:SetPoint("TOPRIGHT", self.tapeLayer, "TOPLEFT", c * cs - 4, -(r - 1) * cs - 3)
+  tc.count:SetTextColor(1, 0.95, 0.75)
+  tc.tex:Hide()
+  tc.count:Hide()
+  self.tapeCells[i] = tc
+  return tc
+end
+
+-- Draws every cell's tape from the model (cells with a running animation keep it).
+function View:_paintTape()
+  if not self.tapeCells then return end
+  for i = 1, self.cols * self.rows do
+    local anim = self.tapeAnim and self.tapeAnim[i]
+    if not (anim and not anim.dead) then
+      local turns = self.tape[i]
+      if turns then
+        local tc = self:_tapeCell(i)
+        tc.tex:SetAlpha(1)
+        tc.tex:Show()
+        tc.count:SetText(string.format("%d", turns))
+        tc.count:Show()
+      elseif self.tapeCells[i] then
+        self.tapeCells[i].tex:Hide()
+        self.tapeCells[i].count:Hide()
+      end
+    end
+  end
+end
+
+-- An enemy tapes `cells` for `turns` moves: the strips fade in down the line.
+function View:PlayTape(cells, turns)
+  local k = animK()
+  self.tapeAnim = self.tapeAnim or {}
+  for n, i in ipairs(cells or {}) do
+    local was = self.tape[i]
+    self.tape[i] = max(was or 0, turns or 1)
+    local tc = self:_tapeCell(i)
+    tc.count:SetText(string.format("%d", self.tape[i]))
+    if not was and k > 0.2 then
+      tc.tex:SetAlpha(0)
+      tc.tex:Show()
+      tc.count:Hide()
+      self.tapeAnim[i] = self:_tween(0.25 * k, function(p) tc.tex:SetAlpha(min(1, p * 1.4)) end, function()
+        self.tapeAnim[i] = nil
+        self:_paintTape()
+      end, (n - 1) * 0.04 * k, true)
+    else
+      tc.tex:SetAlpha(1)
+      tc.tex:Show()
+      tc.count:Show()
+    end
+  end
+  self:_wake()
+end
+
+-- One move passed: `left` = { {cell, turns} } still taped, `gone` = cells whose tape came off.
+function View:TickTape(left, gone)
+  local k = animK()
+  for _, d in ipairs(left or {}) do
+    if d.cell then
+      self.tape[d.cell] = d.turns
+      local tc = self:_tapeCell(d.cell)
+      tc.count:SetText(string.format("%d", d.turns or 0))
+    end
+  end
+  for _, i in ipairs(gone or {}) do
+    self.tape[i] = nil
+    local tc = self.tapeCells[i]
+    if tc then
+      tc.count:Hide()
+      if k > 0.2 then
+        self.tapeAnim = self.tapeAnim or {}
+        self.tapeAnim[i] = self:_tween(0.25 * k, function(p) tc.tex:SetAlpha(1 - p) end, function()
+          self.tapeAnim[i] = nil
+          self:_paintTape()
+        end, 0, true)
+      else
+        tc.tex:Hide()
       end
     end
   end

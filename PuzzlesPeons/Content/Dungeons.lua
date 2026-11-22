@@ -164,6 +164,8 @@ ns.Dungeons = {
         text = "You get 1 s less to move, and boss shields need 1 more combo." },
       recommended = 16,
       hpMult = 2.5, atkMult = 1.9, rewardMult = 1.5, contractGain = 2, bossDrop = 0.5,
+      -- The Goblin Engineer opens by taping a column shut.
+      hazards = { goblin_engineer = { "duct_tape" } },
       medal = { gold = 500 },
     },
   },

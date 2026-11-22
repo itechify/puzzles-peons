@@ -671,6 +671,12 @@ local function checkPath(board, path)
       if ns.Board.isLocked(board, path[k]) then return nil, "locked" end
     end
   end
+  -- Tape (a cell effect, Board.isTaped) is a wall in the same way: reason "taped".
+  if board.tape then
+    for k = 1, #path do
+      if ns.Board.isTaped(board, path[k]) then return nil, "taped" end
+    end
+  end
   return swaps
 end
 

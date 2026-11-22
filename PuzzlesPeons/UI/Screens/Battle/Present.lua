@@ -451,6 +451,12 @@ function Present.statusTick(ev, seq)
       if ev.receded and #ev.receded > 0 then play("convert") end
     end, (ev.receded and #ev.receded > 0) and 0.3 * k or 0.05 * k)
     return
+  elseif ev.what == "tape" then
+    seq:Add(function(instant)
+      if instant then return end
+      S.view:TickTape(ev.taped, ev.expired)
+    end, (ev.expired and #ev.expired > 0) and 0.25 * k or 0.05 * k)
+    return
   elseif ev.what == "dim" then
     seq:Add(function(instant)
       if instant then return end
@@ -654,6 +660,10 @@ function Present.enemyAction(ev, seq)
         S.view:PlayFlood(ev.cells, ev.turns)
       end
       -- Locked orbs: the padlocks close on the orbs the enemy chose (a lock never changes the orb's type).
+      if ev.action == "tape" and ev.taped and #ev.taped > 0 then
+        S.view:PlayTape(ev.taped, ev.turns)
+        play("convert")
+      end
       if ev.action == "dim" and ev.dimmed and #ev.dimmed > 0 then
         S.view:PlayDim(ev.dimmed, ev.turns)
         play("convert")

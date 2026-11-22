@@ -77,6 +77,11 @@ so a normal run's board keeps exactly `{cols, rows, cells}`:
 - Dimmed orbs (#24) are the `unmatchable` modifier (value = moves left): `Board.DIM`, `Board.isDim(b, i)`, `Board.inert(b, i)` (flooded or dimmed: what `findCombos`, `wouldMatch` and `matchTypes`
   skip), `Board.markRandom(b, rng, key, n, turns)` / `Board.dimRandom` (one shuffle, like `convertRandom`), `Board.tickMods(b, key)` -> `left = { {cell, turns} }`, `gone = { cells }` (nil, nil
   when no orb has the key). `Combat.tickBoard` emits `statusTick { what = "dim", dimmed, expired }` only while an orb is dimmed; the enemy action `dim` puts `dimmed = {cells}, turns` in the `enemyAction` event.
+- Cell effects that are plain maps cell -> moves left (#22 and later): `Board.CELL_KINDS = { tape = "t", cloud = "c", spin = "s" }`, stored as `board.tape`, `board.cloud`, `board.spin`, serialized as `;t=`, `;c=`, `;s=`,
+  copied by `Board.copy`, repaired by `Run` (in range, positive whole numbers). `Board.setCells(b, kind, cells, turns)` (keeps the longer count), `Board.cellTurns`, `Board.tickCells(b, kind)` -> `left, gone` (nil, nil
+  when none). Tape: `Board.isTaped(b, i)`, `Board.isWall(b, i)` (locked or taped: the one wall predicate the drag tracker, the pickup refusal, the sim and QA bots use), `Board.hasLegalSwap(b)`,
+  `Board.tapeLines(b, rng, axis, n, turns)` (one shuffle of the line numbers; at most 2 lines; never ends the last legal swap) -> `cells, lines`. `Board.lock` also stops before it would end the last legal swap when tape is on.
+  The enemy action `tape` puts `taped = {cells}, lines, axis, turns` in the `enemyAction` event; `Combat.tickBoard` emits `statusTick { what = "tape", taped = { {cell, turns} }, expired = { cells } }` while a cell is taped.
 - `DragPath.new(cols, rows, startCell, x, y, blocked)`: `blocked(cell)` is a wall. The tracker never steps into a blocked cell, a blocked diagonal slides along a free side, and the scan
   in `_segment` moves on past a target it cannot reach, so the same gesture gives the same path however it is cut into segments.
 - `Board.serialize` writes a plain board exactly as before (`"FFINLH/..."`) and adds `;w=<cell>:<turns>,...` and `;m=<cell>:<fuse>:<dmg>:<src>:<from>,...` sections only
@@ -182,7 +187,7 @@ newer build keeps its version and only gets what this build needs repaired. A sh
 | `Game.useSupply(db, index)` | `true, events` or `false, reason` (`"noRun"`, `"badIndex"`, `"used"`, `"unknown"`); no turn passes |
 | `Game.setTarget(db, enemyIndex)` | selects a target (clears it when that enemy is phased) |
 | `Game.moveTime(db)` | seconds for this turn (settings + leader + statuses - haste - fog, minimum 2) |
-| `Game.submitMove(db, path)` | events. Applies the path, resolves, attacks, enemy turn, floor change; on victory/defeat claims rewards into the profile, sets `db.lastResult`, sets `db.run = nil`. Rejections return no events plus a reason: `"noRun"`, `"noSwap"`, `"badPath"`, `"locked"` (the path starts on or enters a locked orb; no turn, no RNG drawn) |
+| `Game.submitMove(db, path)` | events. Applies the path, resolves, attacks, enemy turn, floor change; on victory/defeat claims rewards into the profile, sets `db.lastResult`, sets `db.run = nil`. Rejections return no events plus a reason: `"noRun"`, `"noSwap"`, `"badPath"`, `"locked"` (the path starts on or enters a locked orb), `"taped"` (the same for a taped cell); no turn, no RNG drawn |
 | `Game.abandonRun(db)` / `Game.ackResult(db)` | events (defeat-like result, 50% floor XP) / clears `db.lastResult` |
 | `Game.train(db, uid)` / `Game.evolve(db, uid)` / `Game.setTeamSlot(db, teamIdx, slot, uid)` | ok, reason (`setTeamSlot`: `teamIdx` 1..5, else `"badTeam"`) |
 | `Game.teams(db)` | the five team places: `{ index, active, empty, count, leader = creatureKey, members = { {slot, uid, key} } }` |
@@ -387,6 +392,8 @@ medals (medal gold goes to `profile.gold` but is not in `rewards.gold`); `reward
   `unlock` effect, and `Present.poisonOrbs` shows "-N POISON" over the HP bar. First-time hints: `locks` and `poisonOrbs` (`Screens/Battle/Hints.lua`).
 - `view.dim[i] = turns` (dimmed orbs, from `board.mods`) moves with its orb through swaps (`_swapInto`) and falls (`_applySteps`) and is restored by `CancelDrag`; `orb:SetDim(turns)` darkens the sprite and
   draws the count. `view:GetMods()` gives `board.mods` shape for the live combo count (`Stage.liveCombos`); `:PlayDim(cells, turns)`, `:TickDims(left, gone)`, `:ClearOrbMods()` (after a reroll). Hint key `dim`.
+- `view.tape[i] = turns` (a cell effect, so it never moves with an orb): `UI/BoardHazards.lua` draws a strip overlay per cell on its own layer (over the orbs, under the held orb) with the count; `view.lockWall` and `view:IsWall(i)` cover locks and tape for the
+  tracker, the pickup refusal (`onLockedTouch(cell, "lock"|"tape")`) and `_wallClamp`. `:PlayTape(cells, turns)`, `:TickTape(left, gone)`. Hint key `tape`.
 - `ns.BoardView.new(parent, opts)`: `:SetBoard`, `:SetInputEnabled`, `:SetMoveTime`; callbacks `onMoveFinished(path)`, `onPickup()`, `onSwap(n)`; `:PlaySteps(steps, opts, onCombo, onDone)`, `:PlayChanged(cells, toType, onDone)`,
   `:CancelDrag()` (restores the board if no swap happened; returns the path or nil), `:IsDragging()`, `:FinishAnimations()`. OnUpdate runs only while dragging or animating.
 - Screens: `ns.Screens[name] = { create(parent) -> frame, show(frame, ...), hide(frame) }`; `ns.UI.Show(name, ...)` switches. Screen names: `home` (also `dungeons`), `starter`, `team`, `book`, `battle`, `results`, `settings`.

@@ -11,6 +11,7 @@ Textures:
   <orb>.tga        128x128 glossy gem per orb type, with a distinct symbol (colour-blind safe)
   poison.tga       128x128 toxic orb (Poison orbs): a dark gem with a neon green venom drop
   lock.tga         128x128 transparent padlock overlay for Locked orbs (the UI draws it over the orb)
+  tape.tga         64x64   Tape overlay (taped cells): two crossed strips of duct tape over a faint tint, drawn over the orbs
   bomb.tga         128x128 iron bomb orb (Volatile Bombs): fuse cap and spark, a dark centre plate where
                    the UI draws the fuse count
   water.tga        64x64   flooded-cell overlay (Rising Water): translucent water with wave lines
@@ -577,6 +578,45 @@ def make_water():
     return down(img, 64)
 
 
+def make_tape():
+    """Taped-cell overlay: a faint warm tint over the cell slot and two crossed strips of cloth tape (an X), so the orb under
+    them stays readable. Drawn over the orbs, under the held orb."""
+    N = 64 * SS
+    img = Image.new("RGBA", (N, N), (0, 0, 0, 0))
+    inset = N * 0.035
+    tint = Image.new("L", (N, N), 0)
+    ImageDraw.Draw(tint).rounded_rectangle([inset, inset, N - inset, N - inset], radius=int(N * 0.12), fill=70)
+    img.alpha_composite(alpha_only(tint, (205, 190, 140)))
+    for ang in (45, -45):
+        strip = Image.new("RGBA", (int(N * 1.6), int(N * 0.13)), (0, 0, 0, 0))
+        d = ImageDraw.Draw(strip)
+        w, h = strip.size
+        # Torn ends: a zig-zag on both short edges.
+        pts = [(0, 0)]
+        for k in range(1, 6):
+            pts.append((w * 0.012 * (1 if k % 2 else -1) + w * 0.012, h * k / 6))
+        pts.append((0, h))
+        pts.append((w, h))
+        for k in range(5, 0, -1):
+            pts.append((w - w * 0.012 * (1 if k % 2 else -1) - w * 0.012, h * k / 6))
+        pts.append((w, 0))
+        d.polygon(pts, fill=(222, 206, 160, 205))
+        d.rectangle([0, int(h * 0.12), w, int(h * 0.20)], fill=(246, 236, 200, 150))
+        d.rectangle([0, int(h * 0.82), w, int(h * 0.90)], fill=(150, 130, 90, 120))
+        for x in range(int(w * 0.04), int(w * 0.98), int(N * 0.06)):
+            d.line([(x, 0), (x, h)], fill=(190, 170, 120, 60), width=max(1, int(N * 0.008)))
+        strip = strip.rotate(ang, expand=True, resample=Image.BICUBIC)
+        shadow = strip.getchannel("A").filter(ImageFilter.GaussianBlur(N * 0.012))
+        sx, sy = (N - strip.width) // 2, (N - strip.height) // 2
+        img.alpha_composite(alpha_only(shadow.point(lambda v: int(v * 0.45)), (40, 30, 10)), (sx + int(N * 0.01), sy + int(N * 0.02)))
+        img.alpha_composite(strip, (sx, sy))
+    # Keep it inside the cell slot.
+    mask = Image.new("L", (N, N), 0)
+    ImageDraw.Draw(mask).rounded_rectangle([inset, inset, N - inset, N - inset], radius=int(N * 0.12), fill=255)
+    img.putalpha(ImageChops.multiply(img.getchannel("A"), mask))
+    return down(img, 64)
+
+
 def make_orb(name):
     N = 128 * SS
     pal = ORBS[name]
@@ -782,7 +822,7 @@ def make_stage():
 def main():
     jobs = [(name, (lambda n=name: make_orb(n))) for name in ORBS]
     jobs += [
-        ("bomb", make_bomb), ("lock", make_lock), ("water", make_water),
+        ("bomb", make_bomb), ("lock", make_lock), ("water", make_water), ("tape", make_tape),
         ("glow", make_glow), ("ring", make_ring), ("flash", make_flash), ("spark", make_spark),
         ("dropshadow", make_shadow), ("cell", make_cell), ("portrait_ring", make_portrait_ring),
         ("badge", make_badge), ("pointer", make_pointer), ("chevron", make_chevron), ("bar", make_bar),
