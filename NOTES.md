@@ -15,7 +15,10 @@ supplies, contracts, medals, camp XP, saved teams and the dual leader, plus ever
 Save version 8 (every new field is optional and repaired on load). **Nothing has been verified in the real client**; the emulator is not proof of client
 fidelity, and `docs/CLIENT_CHECKS.md` lists what to look at first. The guild helpers need two characters in one guild; the Candles need ordinary play.
 
-Measured on this tree: `bash scripts/test.sh` passes 638 Lua tests; `node --test tools/emulator/test/` passes 32; `tools/qa/scenarios.mjs` holds 62
+Since then (#54, 2026-11-22): awakenings start locked on a new creature and unlock one at a time with an Idol of Awakening (75% per cleared floor of any win)
+or a duplicate. Creatures owned before #54 have no `awoken` count, which means fully unlocked, so no save bump.
+
+Measured on this tree: `bash scripts/test.sh` passes 666 Lua tests; `node --test tools/emulator/test/` passes 32; `tools/qa/scenarios.mjs` holds 66
 scenarios (`grep -c "^scenario(" tools/qa/scenarios.mjs`); `tools/qa/shots_all.sh` runs 31 sets. Recount these when you change them; do not trust this paragraph.
 The integrated review of the wave is `docs/research/critiques/2026-11-21-pad-parity-integration.md` (its fixes are #52).
 
@@ -53,6 +56,9 @@ Not done from the audit: a filter for the contract picker, Heroic results' "x1.5
 - **No live-client access** (the user's choice). Verification is offline: Lua 5.1 unit tests, the Fengari emulator, Blizzard UI source and CASC data. Real-client items live in `docs/CLIENT_CHECKS.md`.
 - **Commit layer:** `Core/Game.lua` mutates `db` synchronously and returns an event log, and the UI only presents it. Interrupting or skipping presentation cannot change the outcome.
   Rewards are guarded by `profile.claimed[run.id]`.
+- **Awakening unlocks (#54):** a count per entry (`awoken`, nil = all), not a set of keys, because 5 evolved forms do not start with their base's list.
+  The drop rate is tuned so a normal player arrives at each dungeon near the old fully-unlocked win rates (`AWOKEN=arrival` in the sim); Westfall L4 and
+  worgen* Shadowfang L16 stay 11 to 15 points under, explained in DESIGN.md. The default sim table (`AWOKEN=full`) is unchanged.
 - **Mid-drag close:** a deliberate close after at least one swap commits the move. With no swap, or on combat auto-hide, the drag is cancelled and the board restored. Cancelling every close would make Esc a free undo.
 - **Cursor leaving the board** clamps the held orb at the edge rather than ending the move.
 - **Orbs:** Fire, Frost, Nature, Holy, Shadow, plus Heal and Blight (a jammer). Fire beats Frost beats Nature beats Fire; Holy and Shadow beat each other.
