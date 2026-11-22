@@ -265,3 +265,18 @@ The audit looks for the client's UI extract beside the repo (`../bispector/_scra
 | `water_elemental_ascended` | 5489 | `spell_frost_summonwaterelemental_2` |
 | `winter_wolf` | 801 | `inv_misc_pelt_wolf_01` |
 | `young_forest_bear_ascended` | 707 | `ability_racial_bearform` |
+
+
+## Evolution identities (#51)
+
+- Open all three Choose a form pickers at scale 1.0 and the minimum scale. Both active and
+  leader descriptions must differ, and Deep Miner's Kobold HP must appear once as x1.32.
+  Confirm each choice and verify its skill name in Team, Book and the battle-card tooltip.
+- Check Rally the Pack's Beast buff/Nature orbs versus Winter's Guard's shield/conversion;
+  Deep Seam's Blight conversion, Fire orbs and healing versus Candle Line's bottom Fire row; and Surging
+  Tide's conversion/spawns versus Icebound Wall's delay and first Frost column. Skip and
+  reload must end on the committed board and statuses without charging the skill again.
+- Use Dread Maul, Brotherhood Ambush, Quarry Breaker, Warlord's Command and Overlord's Orders.
+  Verify their strike, buff, delay, orb and cooldown cues; the haste must leave the user and
+  any other haste skill uncharged. Check the compact skill text for clipping in Team and Book.
+- All art and WoW APIs are unchanged; the existing #50 model/icon checks still apply.

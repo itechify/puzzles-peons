@@ -384,6 +384,36 @@ floors 2 and 4 move. The sim (`sim.lua 30 160 "deadmines heroic"`, same seeds, b
 kobold+helper L16 67% to 70% (the fastest 25% of wins 15 to 19 turns), kobold+helper L18 83% to 80% (mean winning turns 21.3 to 21.0). No retune.
 The normal sim (`sim.lua 30`) is byte-identical before and after.
 
+
+### Evolution identity tuning (#51)
+
+The opt-in `evolutions` simulator set uses the same 30 seeds, 160 path samples per turn
+and fixed five-member rosters before and after tuning. Branches lead Heroic Westfall at
+level 12; Hogger and Rhahk'Zor lead Shadowfang at 18, VanCleef and Gelihast lead Blackfathom
+at 22, and Thermaplugg leads Gnomeregan at 24. These measure the whole team and the bot's
+existing skill policy, not an isolated leader multiplier or optimal human play.
+
+| Form | Win % before / after | Mean winning turns before / after |
+|---|---:|---:|
+| Elder Wolf | 100 / 100 | 15.7 / 13.0 |
+| Winter Wolf | 100 / 100 | 14.0 / 18.2 |
+| Deep Miner | 97 / 100 | 17.1 / 19.8 |
+| Ember Miner | 97 / 97 | 16.7 / 15.0 |
+| Surging Elemental | 90 / 93 | 13.6 / 12.8 |
+| Rime Elemental | 90 / 90 | 14.1 / 17.0 |
+| Hogger the Dread | 70 / 87 | 27.5 / 24.9 |
+| Master VanCleef | 37 / 40 | 22.1 / 21.0 |
+| Rhahk'Zor the Huge | 47 / 57 | 22.2 / 21.6 |
+| Deep Warlord | 83 / 90 | 16.6 / 15.4 |
+| Overlord Thermaplugg | 90 / 90 | 12.9 / 12.8 |
+
+The attack branches trade safety for faster clears. Deep Miner's mean HP left rises from
+51% to 71%, while Ember Miner's falls from 57% to 37%. The bot waits until below 55% HP
+to use any active containing healing, so it holds Deep Seam's orb creation as well as its
+heal. It also holds mixed shield/conversion and delay/column skills until all of its existing
+gates are met. The table should not be read as the fastest possible use of those skills.
+No enemy tuning, default simulator rosters or stacked ATK cap changed.
+
 ## Board mechanics (Blackfathom Deeps and Gnomeregan)
 
 Each of the last two dungeons brings a **board** mechanic, something that changes where and how you drag rather than a new number on an enemy.
@@ -755,3 +785,32 @@ The Choose a form picker shows each option's icon, retained-level stats, active 
 and cooldown, and leader effects. The cooldown includes the owned creature's skill level.
 The leader text shows the different family HP bonuses directly. Full descriptions remain
 on the Choose tooltips. Art and text change no combat rules, costs, drops or RNG.
+
+
+### Authored evolution identities (#51)
+
+Generic evolved leaders fold their family HP bonus into a compatible existing stat effect.
+Where that stat covers several families, its family scopes are split so other families keep
+their old multipliers. Global or attribute-scoped HP remains separate from a family bonus.
+For example, Hogger the Dread grants Gnoll HP x1.65 and Beast HP x1.5, with neither repeated.
+Deep Miner's own HP is shown once as Kobold HP x1.32. Base leaders are unchanged.
+
+The three branch choices have hand-authored jobs. Their existing stat growth, art, materials,
+gold cost and shortened cooldowns stay as built. All numbers below are base skill cooldowns;
+retained skill levels shorten them by the usual rule.
+
+| Form | Active | Leader job |
+|---|---|---|
+| Elder Wolf | Rally the Pack, cd 5: Beast ATK x1.75 for 2 turns and 3 Nature orbs | Beast/Gnoll HP x1.2, Gnoll ATK x1.5, Beast ATK x1.5 rising to x2.25 at 4 combos |
+| Winter Wolf | Winter's Guard, cd 5: 40% shield for 2 turns and Fire to Frost | Beast ATK x1.5, HP x1.5, RCV x1.25; team takes 15% less damage |
+| Deep Miner | Deep Seam, cd 4: Blight to Fire, 3 Fire orbs, heal 15% max HP | Kobold HP x1.32 and RCV x1.25; team ATK x2 on a 5+ Fire match |
+| Ember Miner | Candle Line, cd 4: bottom row becomes Fire | Kobold HP x1.2; Kobold ATK x1.2 rising to x2.4 on a full Fire row |
+| Surging Elemental | Surging Tide, cd 4: Fire to Frost and 3 Frost orbs | Frost ATK x2 at 4 combos, team RCV x1.2 and Elemental HP x1.2 |
+| Rime Elemental | Icebound Wall, cd 4: delay 1 turn and make the first column Frost | Elemental HP x1.3; Frost ATK x2.25 on a connected 5+ Frost match |
+
+Five bosses get signature active upgrades: Dread Maul hits for ATK x8 and buffs Gnoll ATK
+x1.5 for 2 turns; Brotherhood Ambush keeps VanCleef's five Shadow orbs and move-time bonus
+and adds an ATK x5 Shadow strike; Quarry Breaker doubles the old slam to ATK x8 while keeping
+its delay; Warlord's Command buffs Murloc ATK x1.75 and creates three Nature and three Frost
+orbs; Overlord's Orders keeps the move-time and orb effects and charges other eligible actives
+by one turn. Haste still excludes the user and other haste skills, preventing a charge loop.

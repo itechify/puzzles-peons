@@ -31,7 +31,8 @@ T.test("branch skill summaries show effects and retained skill cooldown", functi
       T.ok(not active:find("[^%z\1-\127]") and not leader:find("[^%z\1-\127]"), "ASCII")
       leaderTexts[#leaderTexts+1] = leader
     end
-    T.ok(leaderTexts[1] ~= leaderTexts[2], base .. " HP difference visible")
-    T.ok(leaderTexts[1]:find("1.1",1,true)); T.ok(leaderTexts[2]:find("1.15",1,true))
+    T.ok(leaderTexts[1] ~= leaderTexts[2], base .. " different leader jobs visible")
+    local a, b = ns.Describe.evolutionSkills(choices[1]), ns.Describe.evolutionSkills(choices[2])
+    T.ok(a ~= b, base .. " different active jobs visible")
   end
 end)
