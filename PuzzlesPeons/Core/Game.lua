@@ -343,7 +343,7 @@ local function finishRun(db, result, events, opts)
     end
     for _, uid in ipairs(ns.Profile.uids(p)) do
       local entry = p.collection[uid]
-      if not onTeam[uid] and ns.Creatures[entry.key] and entry.level < ns.Progression.maxLevel(entry.key) then
+      if not onTeam[uid] and ns.Creatures[entry.key] and entry.level < ns.Progression.levelCap(entry) then
         camp.count = camp.count + 1
         local levels = ns.Progression.addXp(entry, campXp)
         if #levels > 0 then
@@ -932,7 +932,7 @@ end
 function Game.trainCost(db, uid)
   local p = db.profile
   local e = p.collection[uid]
-  if not e or not ns.Creatures[e.key] or e.level >= ns.Progression.maxLevel(e.key) then return nil end
+  if not e or not ns.Creatures[e.key] or e.level >= ns.Progression.levelCap(e) then return nil end
   return ns.Progression.trainCostFor(p, e)
 end
 
@@ -941,14 +941,14 @@ function Game.train(db, uid)
   local p = db.profile
   local e = p.collection[uid]
   if not e then return false, "unknown" end
-  if e.level >= ns.Progression.maxLevel(e.key) then return false, "maxLevel" end
+  if e.level >= ns.Progression.levelCap(e) then return false, "maxLevel" end
   local cost, catchUp = ns.Progression.trainCostFor(p, e)
   if p.gold < cost then return false, "gold" end
   p.gold = p.gold - cost
   p.lastSpend = p.nextRunId
   e.level = e.level + 1
   -- e.xp stays: it was below xpToNext(old level), which is below xpToNext(new level).
-  if e.level >= ns.Progression.maxLevel(e.key) then e.xp = 0 end
+  if e.level >= ns.Progression.levelCap(e) then e.xp = 0 end
   return true, { { type = "levelUp", uid = uid, key = e.key, level = e.level, from = e.level - 1, cost = cost,
     catchUp = catchUp or nil } }
 end

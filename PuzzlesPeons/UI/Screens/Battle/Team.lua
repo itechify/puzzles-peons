@@ -61,6 +61,13 @@ local function buildTeam(s)
     sub:SetSize(14, 14)
     sub:SetPoint("TOPLEFT", border, "TOPLEFT", -2, 2)
     c.sub = sub
+    local plusBg = solid(c, "OVERLAY", 0, 0, 0, 0.85)
+    plusBg:SetSize(30, 12)
+    plusBg:SetPoint("TOPLEFT", border, "TOPLEFT", 1, -14)
+    c.plusBg = plusBg
+    c.plusPoints = text(c, 11, "OUTLINE", "OVERLAY")
+    c.plusPoints:SetPoint("CENTER", plusBg, "CENTER", 0, 0)
+    c.plusPoints:SetTextColor(1, 0.88, 0.3)
     local lv = text(c, 11, "OUTLINE")
     lv:SetTextColor(0.85, 0.82, 0.75)
     c.level = lv
@@ -212,6 +219,10 @@ local function refreshCard(slotIdx)
   if not m then c:Hide() return end
   c:Show()
   c.icon:SetTexture(creatureIcon(m.key))
+  local plus = ns.UI.Data.plusLabel(m)
+  c.plusPoints:SetText(plus)
+  c.plusPoints:SetShown(plus ~= "")
+  c.plusBg:SetShown(plus ~= "")
   local r, g, b = orbColor(m.attr)
   c.border:SetColorTexture(r, g, b, 1)
   if m.sub then

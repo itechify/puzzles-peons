@@ -193,6 +193,13 @@ function W.CreatureCard(parent, size, opts)
   c.badge = W.Text(art, "small", nil, "gold")
   c.badge:SetPoint("CENTER", c.badgeBg, "CENTER", 0, 0)
 
+  c.plusBg = art:CreateTexture(nil, "ARTWORK")
+  c.plusBg:SetSize(math.min(30, size), 12)
+  c.plusBg:SetPoint("TOPRIGHT", compact and 0 or -2, -15)
+  c.plusBg:SetColorTexture(0, 0, 0, 0.85)
+  c.plusPoints = W.Text(art, "small", nil, "goldBright")
+  c.plusPoints:SetPoint("CENTER", c.plusBg, "CENTER", 0, 0)
+
   c.plus = W.Text(art, "header", "+", "dim")
   c.plus:SetPoint("CENTER", 0, 0)
 
@@ -220,6 +227,8 @@ function W.CreatureCard(parent, size, opts)
   function c:SetCreature(info)
     local data = UI.Data
     self.info = info
+    self.plusPoints:SetText(data.plusLabel(info))
+    self.plusBg:SetShown(data.plusLabel(info) ~= "")
     local def = info and data.def(info.key)
     if not info then
       self.icon:Hide()

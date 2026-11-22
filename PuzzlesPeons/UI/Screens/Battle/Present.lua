@@ -145,6 +145,7 @@ local function onCombo(combo, n)
         c.preview:SetText(fmtInt(S.previews[slotIdx] / plan.comboMult))
         c.preview:SetTextColor(r, g, b)
         c.preview:Show()
+        c.plusPoints:Hide(); c.plusBg:Hide()
         c.glow:SetVertexColor(r, g, b)
         if c.glowTween then c.glowTween.dead = true end
         c.glowTween = S.tw:Add(0.5 * k, function(p) c.glow:SetAlpha(1 - p * 0.55) end, nil, nil, true)
@@ -232,6 +233,7 @@ function Present.comboTotal(ev, seq)
       if c and total > 0 then
         c.preview:SetText(fmtInt(total))
         c.preview:Show()
+        c.plusPoints:Hide(); c.plusBg:Hide()
         S.tw:Add(0.18, function(p) c.preview:SetScale(1 + 0.35 * sin(p * pi)) end, nil, nil, true)
       end
     end

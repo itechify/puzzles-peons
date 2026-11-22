@@ -6266,6 +6266,75 @@ scenario('evolutionidentity', 'distinct branch jobs and five boss signatures thr
   }
 });
 
+// #32/#33: capacity and stat spending through hit-tested Team controls.
+function upgradesScenario(ctx,uiScale) {
+  const qa=ctx.make({uiScale}); qa.chooseStarter('murloc');
+  const uid=qa.lua1(`local p=PuzzlesPeonsDB.profile; local uid=PP_PROBE.give("hogger_ascended",35)
+    local e=p.collection[uid]; e.level=PP_NS.Progression.maxLevel(e.key)
+    p.gold=100000; p.items.nature_essence=1000
+    p.teams[p.activeTeam]={uid}; p.tutorial.drag=true; return uid`);
+  const team='PP_PROBE.screens.team', panel=team+'.upgradePanel';
+  const entry=`PuzzlesPeonsDB.profile.collection[${uid}]`;
+  const base=qa.lua1(`return ${entry}.level`);
+  qa.lua1(`PP_NS.UI.Show("team",${uid}); return 1`);
+  qa.clickRegion(team+'.upgrades','Upgrades');
+  qa.check(qa.exact('Plus points').length>0,'upgrade panel opens');
+  qa.clickRegion(panel+'.limit','Unlock +5');
+  qa.clickTopText('Cancel');
+  qa.check(qa.lua1(`return ${entry}.limitBreak`)==null,'cancelling spends nothing');
+  qa.clickRegion(panel+'.limit','Unlock +5'); qa.clickTopText('Unlock');
+  qa.check(qa.lua1(`return ${entry}.limitBreak`)===5,'first five levels unlocked');
+  qa.check(qa.lua1('return PuzzlesPeonsDB.profile.gold')===99000,'unlock gold charged once');
+  qa.clickRegion(panel+'.limit','not at cap');
+  qa.check(qa.containing('Reach the current level cap first.').length>0,'next unlock explains level gate');
+  for(let i=1;i<=3;i++) qa.clickRegion(`${panel}.rows[${i}].button`,'Add point');
+  qa.check(qa.lua1(`return PP_NS.Progression.plusCount(${entry})`)===3,'all three stat choices commit');
+  qa.check(qa.lua1(`return ${team}.slots[1].plusPoints:GetText()`)==='+3','card shows total plus');
+  qa.clickRegion(panel+'.done','Done');
+  for(let i=0;i<5;i++) qa.clickRegion(team+'.detail.train','Train beyond rarity cap');
+  qa.check(qa.lua1(`return ${entry}.level`)===base+5,'Train buys extra levels');
+  qa.check(qa.lua1(`return ${team}.detail.level:GetText()`)===`Level ${base+5} / ${base+5}`,'Team shows the unlocked cap');
+  qa.clickRegion(team+'.upgrades','Upgrades'); qa.clickRegion(panel+'.limit','second unlock'); qa.clickTopText('Unlock');
+  qa.check(qa.lua1(`return ${entry}.limitBreak`)===10,'second five levels unlocked');
+  qa.clickRegion(panel+'.limit','maxed limit break');
+  qa.check(qa.containing('All 10 extra levels are unlocked.').length>0,'limit max state is visible');
+  qa.lua1(`${entry}.plus={hp=99,atk=99,rcv=99}; ${panel}:Refresh(); return 1`);
+  qa.clickRegion(panel+'.rows[1].button','maxed HP');
+  qa.check(qa.containing('This stat already has 99 points.').length>0,'plus max state is visible');
+  qa.lua1(`${entry}.plus={hp=12}; PuzzlesPeonsDB.profile.items.nature_essence=0; ${panel}:Refresh(); return 1`);
+  qa.clickRegion(panel+'.rows[2].button','missing essence');
+  qa.check(qa.containing('You need more Wildheart Seed.').length>0,'missing material named');
+  qa.lua1(`PuzzlesPeonsDB.profile.items.nature_essence=100; PuzzlesPeonsDB.profile.gold=0; ${panel}:Refresh(); return 1`);
+  qa.clickRegion(panel+'.rows[2].button','no gold');
+  qa.check(qa.lua1(`return ${entry}.plus.atk`)==null,'blocked purchase leaves points unchanged');
+  qa.clickRegion(panel+'.done','Done'); qa.reload(cov); qa.open();
+  qa.lua1(`PP_NS.UI.Show("team",${uid}); return 1`);
+  qa.check(qa.lua1(`return ${entry}.limitBreak`)===10,'capacity survives reload');
+  qa.check(qa.lua1(`return ${team}.slots[1].plusPoints:GetText()`)==='+12','plus card survives reload');
+  qa.lua1(`assert(PP_NS.Game.startRun(PuzzlesPeonsDB,"elwynn",3233)); PP_NS.UI.Show("battle"); return 1`);
+  qa.check(qa.lua1('return PP_NS.Screens.battle._state().cards[1].plusPoints:GetText()')==='+12','run card shows snapshot plus points');
+  qa.lua1(`PP_NS.UI.Show("team",${uid}); return 1`);
+  qa.clickRegion(team+'.upgrades','Upgrades during run');
+  qa.check(qa.lua1(`return PP_NS.UI.Data.upgrades(${uid}).rows[1].can`)===false,'locked upgrade panel still explains upgrades');
+  qa.clickRegion(panel+'.rows[1].button','locked during run');
+  qa.check(qa.lua1(`return ${entry}.plus.hp`)===12,'run lock prevents spending');
+  qa.clickRegion(panel+'.done','Done');
+  qa.lua1('PP_NS.UI.Show("battle"); return 1'); qa.settle();
+  exactDrag(qa,PATHS[0],'upgraded team');
+  qa.check(qa.lua1('return PP_NS.Screens.battle._state().cards[1].plusPoints:IsShown()')===true,'plus badge restored after turn presentation');
+  // Forced one-hit enemy fixture; click the signature skill to earn a real cleared floor.
+  qa.lua1('local r=PuzzlesPeonsDB.run; r.team[1].cd=0; for _,e in ipairs(r.enemies) do e.hp=1 end; PP_NS.Screens.battle._sync(false); return 1');
+  qa.clickRegion('PP_NS.Screens.battle._state().cards[1]','clear first floor'); qa.settle();
+  qa.check(qa.lua1('return PuzzlesPeonsDB.run.floor')===2,'upgraded skill clears a floor');
+  abandonRun(qa); qa.advance(10000);
+  qa.check(qa.exact('+12').length>0,'results card keeps plus points');
+  qa.lua1(`${entry}.plus={hp=99,atk=99,rcv=99}; PP_NS.UI.Show("results"); return 1`); qa.advance(10000);
+  qa.check(qa.exact('+297').length>0,'compact results card fits the maximum plus label');
+  qa.harvest('upgrades');
+}
+scenario('upgrades','limit break, Train, all plus stats, caps, costs and reload',ctx=>upgradesScenario(ctx,1));
+scenario('upgradesSmall','upgrade controls at a smaller scale',ctx=>upgradesScenario(ctx,0.8));
+
 const finish = () => {
   console.log('\n== coverage (presented in full / committed)');
   const missing = [];

@@ -27,6 +27,7 @@ Core\Describe.lua
 Core\Book.lua
 Core\Draws.lua
 Core\Game.lua
+Core\Upgrades.lua
 Core\Helpers.lua
 
 # Content (pure data)
@@ -58,6 +59,7 @@ UI\Data\Book.lua
 UI\Data\Economy.lua
 UI\Data\Draws.lua
 UI\Data\Helpers.lua
+UI\Data\Upgrades.lua
 UI\HelperNet.lua
 UI\Sequencer.lua
 UI\Sound.lua
@@ -79,6 +81,7 @@ UI\Screens\Home\Next.lua
 UI\Screens\Home\Helpers.lua
 UI\Screens\Home\Screen.lua
 UI\Screens\Starter.lua
+UI\Screens\TeamUpgrades.lua
 UI\Screens\Team.lua
 UI\Screens\Book.lua
 UI\Screens\Dungeons.lua

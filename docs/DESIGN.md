@@ -273,6 +273,33 @@ but no dungeon uses it.
 - There are no energy timers and nothing is sold. One currency, Candles, is earned by playing (next section) and never
   gates a run. The only daily is a small bonus for the first win of the day.
 
+### Limit break and plus points (#32, #33)
+
+- Team's **Upgrades** button opens the selected creature's spending panel. Each creature, including
+  evolved and contract creatures, can unlock two blocks of five levels above its rarity cap. Each
+  unlock needs the current cap level: the first costs 5 matching essences and 1,000 gold, the second
+  costs 10 and 2,000 gold. The unlock raises capacity only. Existing Train buys the levels, or run/camp
+  XP earns them. Above the rarity cap, Train costs `200 + 40 x current level` gold without a catch-up
+  discount; XP still needs `30 x current level`. Each extra level adds 25% of the original linear
+  stat growth, rounded from the rarity-cap endpoint rather than accumulating rounded increments.
+- Plus points cap at **99 per stat**, 297 total. Each point adds **10 HP**, **5 ATK**, or **3 RCV**.
+  One point costs 1 matching essence and `50 + 10 x existing points in that stat` gold. Cards show
+  the sum as `+12`; the upgrade panel shows the three counts and bonuses. These flat bonuses and
+  limit-break growth enter the creature's stats before awakening and leader effects.
+- Both use the existing five attribute essences, chosen by the creature's main attribute. Repeat
+  dungeon floors already have the independent 20% material roll after that dungeon's first normal
+  clear. No extra roll or item was added. `Game.progressionShopRows()` exposes the same five
+  `material_<item>` shop rows at 2 Candles each; #45 can merge them by key and grant them through
+  `Game.grantMaterial`. The Recruit shop UI is owned by #45.
+- Unlocks and plus points survive evolution, including branch choices; an evolved form receives the
+  same +5/+10 capacity relative to its new rarity cap. Upgrades cannot be bought during a run. Run
+  stats are snapshots, so later profile changes cannot alter the current battle. Shared guild helper
+  codes retain their existing rarity-cap limits and do not transmit personal upgrades.
+- Optional save fields use the existing version 8 repair path. Old entries gain no new fields, no
+  migration is needed, and default simulator rosters remain unupgraded.
+
+
+
 ## Candles (the earned currency)
 
 Puzzle & Dragons sells Magic Stones. Ours are Candles ("You no take candle!"), and the only way to get them is to play:

@@ -84,6 +84,13 @@ local function BookCard(parent, size, onClick)
   c.level = W.Text(c, "small", nil, "white")
   c.level:SetPoint("BOTTOMLEFT", 3, 3)
 
+  c.plusBg = c:CreateTexture(nil, "ARTWORK")
+  c.plusBg:SetSize(30, 12)
+  c.plusBg:SetPoint("TOPRIGHT", -2, -15)
+  c.plusBg:SetColorTexture(0, 0, 0, 0.85)
+  c.plusPoints = W.Text(c, "small", nil, "goldBright")
+  c.plusPoints:SetPoint("TOPRIGHT", -3, -16)
+
   c.stars = {}
   for i = 1, 4 do
     local star = c:CreateTexture(nil, "OVERLAY")
@@ -114,6 +121,8 @@ local function BookCard(parent, size, onClick)
   function c:SetEntry(entry)
     local D = UI.Data
     self.entry = entry
+    self.plusPoints:SetText(D.plusLabel(entry and entry.state == "owned" and entry.entry or nil))
+    self.plusBg:SetShown(self.plusPoints:GetText() ~= "")
     if not entry or entry.state == "unknown" then
       self.icon:SetTexture(Theme.Icon("unknown"))
       self.icon:SetDesaturated(true)

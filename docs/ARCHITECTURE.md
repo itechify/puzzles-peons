@@ -681,3 +681,27 @@ their content keys resolve the revised skills. No save-version change or migrati
 `tools/sim/sim.lua 30 160 evolutions` opts into the eleven fixed identity rosters without
 altering the default configurations or labels. UI QA chooses both branches, uses all eleven
 skills through battle cards, verifies presentation, skips a row effect and reloads the result.
+
+
+### Limit break and plus points (#32, #33)
+
+`Progression.maxLevel(key)` remains the content rarity cap. `levelCap(entry)` adds the validated
+optional `entry.limitBreak` capacity (5 or 10). `stats(key, level, entry)` and `entryStats(entry)`
+apply reduced post-cap growth plus `entry.plus = {hp, atk, rcv}` (0..99 each). Calls without the
+optional entry retain the previous stat result. Run.member consumes entryStats before any awakening
+stat layer; its copied markers are display data, while hp/atk/rcv remain the committed snapshot.
+Run validation repairs those optional markers without recomputing stats.
+
+`Core/Upgrades.lua`, loaded after Game, exports `canLimitBreak`/`limitBreak` and `canAddPlus`/`addPlus`.
+They reject a current run, validate all costs before mutation, debit existing essences/gold once,
+and return a committed `limitBreak` or `plus` event. Profile repair bounds only known creatures'
+optional fields and preserves unknown keys. Save.CURRENT remains 8 per the shared roadmap brief.
+The existing material RNG stream and floor eligibility are reused unchanged.
+
+`Game.progressionShopRows()` returns #45-compatible material rows (stable keys, material kind,
+count 1, price 2, materials section). Its canonical keys match the existing essence rows so a shop
+should merge them, not create duplicate offers. The grant seam remains Game.grantMaterial; there is
+no shop UI dependency. `UI/Data/Upgrades.lua` owns the view model; `TeamUpgrades.lua` renders it and
+calls Game. Team adds one button under a slightly shorter portrait, leaving skill/action layout
+intact for awakenings. Team, Book, battle and Results cards show the summed plus badge. Battle
+damage previews temporarily hide it and a refresh restores it. No WoW API was added.
