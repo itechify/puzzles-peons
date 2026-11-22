@@ -3748,6 +3748,64 @@ scenario('foundation', 'board foundation: orb modifiers (board.mods) survive a /
   qa.check(qa.lua1('return PP_NS.Board.mod(PuzzlesPeonsDB.run.board, 1, "plus")') == null, 'the matched enhanced orb took its modifier with it');
 });
 
+// Starting over from Settings: two confirmations, everything gone, settings and the window kept, the starter
+// screen next, and a new game that plays. "Keep my game" at either step changes nothing.
+scenario('startover', 'Settings > Start over through the real buttons: Keep my game at each step changes nothing; Delete and start over wipes the profile, the run and Candles, keeps the settings, opens the starter screen, and a new squad plays; earlier Candle grants do not pay again; the section fits at UI scale 0.64 and 1.0', (ctx) => {
+  const qa = ctx.make({ seed: 5300 });
+  qa.chooseStarter('kobold');
+  qa.lua1(`local db = PuzzlesPeonsDB; db.profile.gold = 4321; db.profile.tutorial.drag = true
+    db.settings.moveTime = "relaxed"
+    PP_NS.Economy.grant(db, "boss", "b:1-A:1144", 3, 1795017600)
+    return 1`);
+  qa.startDungeon('elwynn');
+  qa.settle();
+  const S = 'PP_PROBE.screens.settings';
+  const toSettings = () => { qa.lua1('PP_NS.UI.Show("settings"); return 1'); qa.advance(300); };
+  toSettings();
+  qa.check(qa.screen() === 'settings', `Settings is open (${qa.screen()})`);
+  // The section fits inside the window, above the footer.
+  const sect = qa.lua1(`local b = ${S}.restart; local p = PuzzlesPeonsFrame.content
+    return string.format("%.1f,%.1f,%.1f,%.1f", b:GetBottom(), p:GetBottom(), b:GetRight(), p:GetRight())`).split(',').map(Number);
+  qa.check(sect[0] > sect[1] && sect[2] <= sect[3] + 0.5, `the Start over button is inside the window (${sect.join(', ')})`);
+  qa.check(/This cannot be undone\./.test(qa.tipOf(`${S}.restart`)), 'its tooltip says it cannot be undone');
+  qa.unhover();
+
+  // Step one, then Keep my game: nothing changes.
+  qa.clickRegion(`${S}.restart`, 'Start over');
+  qa.advance(100);
+  qa.check(qa.exact('Start over from scratch?').length > 0, 'the first confirmation is showing');
+  qa.clickTopText('Keep my game'); qa.advance(200);
+  qa.check(qa.lua1('return PuzzlesPeonsDB.profile.gold') === 4321 && qa.lua1('return PuzzlesPeonsDB.run ~= nil') === true, 'Keep my game at step one changes nothing');
+
+  // Step two, then Keep my game: nothing changes.
+  qa.clickRegion(`${S}.restart`, 'Start over'); qa.advance(100);
+  qa.clickTopText('Continue'); qa.advance(150);
+  qa.check(qa.exact('Delete everything?').length > 0, 'the second confirmation is showing');
+  qa.clickTopText('Keep my game'); qa.advance(200);
+  qa.check(qa.lua1('return PuzzlesPeonsDB.profile.gold') === 4321 && qa.lua1('return PuzzlesPeonsDB.run ~= nil') === true, 'Keep my game at step two changes nothing');
+
+  // Both steps: everything goes.
+  qa.clickRegion(`${S}.restart`, 'Start over'); qa.advance(100);
+  qa.clickTopText('Continue'); qa.advance(150);
+  qa.clickTopText('Delete and start over'); qa.advance(600);
+  qa.check(qa.screen() === 'starter', `the starter screen is next (${qa.screen()})`);
+  qa.check(qa.lua1('local db = PuzzlesPeonsDB; return db.run == nil and db.lastResult == nil and db.profile.starter == nil and next(db.profile.collection) == nil') === true,
+    'the run, the result, the starter and the collection are gone');
+  qa.check(qa.lua1('return PP_NS.Economy.balance(PuzzlesPeonsDB)') === 0, 'the Candles are gone');
+  qa.check(qa.lua1('return PuzzlesPeonsDB.settings.moveTime') === 'relaxed', 'the settings stay');
+  qa.check(qa.lua1('local e = PP_NS.Economy.grant(PuzzlesPeonsDB, "boss", "b:1-A:1144", 3, 1795017700); return #e') === 0, 'a boss already paid before starting over does not pay again');
+
+  // The reset survives a /reload, and a new game plays.
+  qa.reload();
+  // chooseStarter opens the window and checks the starter screen is first.
+  qa.chooseStarter('murloc');
+  qa.check(qa.lua1('return PuzzlesPeonsDB.profile.starter') === 'murloc', 'a new squad is chosen');
+  qa.lua1('PuzzlesPeonsDB.profile.tutorial.drag = true; return 1');
+  qa.startDungeon('elwynn');
+  qa.check(qa.screen() === 'battle', `and a new run starts (${qa.screen()})`);
+  qa.hoverSweep();
+});
+
 scenario('collection', 'the Team screen\'s collection toolbar through the real UI: a colour filter keeps creatures of that first or second colour and counts them in the title, a second click shows all, Sort steps through its orders (each one checked against the data), both survive a /reload, an empty filter says so, and a creature opened from Home\'s Next line lifts a filter that hides it', (ctx) => {
   const qa = ctx.make({ seed: 909 });
   qa.chooseStarter('murloc');

@@ -859,6 +859,29 @@ function Game.submitMove(db, path, now, opts)
   return events
 end
 
+-- Starts the whole game over: every bit of progress goes (starter, collection, teams, gold, Candles, materials,
+-- dungeons, medals, contracts, the run and any waiting result), as if the addon were new. Kept: the settings and
+-- the window (they are preferences, not progress), and the Candles bookkeeping that stops farming (the keys
+-- that say what was already paid, and this week's caps), so starting over never pays the same quest, level or
+-- boss twice nor refills a week's cap. The db table is reset in place (SavedVariables keeps the same table).
+-- Returns events.
+function Game.resetAccount(db)
+  local keep = { settings = db.settings, window = db.window }
+  local old = db.profile and db.profile.economy
+  local fresh = ns.Save.newDb()
+  for k in pairs(db) do db[k] = nil end
+  for k, v in pairs(fresh) do db[k] = v end
+  if type(keep.settings) == "table" then db.settings = keep.settings end
+  if type(keep.window) == "table" then db.window = keep.window end
+  if type(old) == "table" and ns.Economy then
+    local e = ns.Economy.new()
+    e.keys, e.keyCount, e.clock = old.keys, old.keyCount, old.clock
+    if type(old.week) == "table" then e.week = { ends = old.week.ends, used = old.week.used, told = {} } end
+    db.profile.economy = ns.Economy.repair(e)
+  end
+  return { { type = "accountReset" } }
+end
+
 function Game.abandonRun(db)
   if not db.run then return {}, "noRun" end
   local events = {}

@@ -323,6 +323,13 @@ Gnomeregan's x1 / x1, so its modifier is the whole Heroic). The Tide Rises adds 
 shows it, and it works the same for the Aquamancer's random cells. A spare modifier `restless` (enemy countdowns 1 lower) exists in the engine
 but no dungeon uses it.
 
+## Starting over
+
+Settings, "Your game", **Start over** wipes every bit of progress after two confirmations: the starter, collection, teams, gold,
+Candles, materials, tokens, dungeon progress, medals, contracts, any run and any waiting result (`Game.resetAccount`). The settings
+and the window stay. The Candles bookkeeping also stays (the keys of what was already paid and this week's caps), so starting over
+never pays the same quest, level or boss twice and never refills a week's cap. The starter screen comes next.
+
 ## Progression and rewards
 
 - **XP and gold:** per floor cleared, plus a boss bonus and a first-clear bonus on a win. Defeat or abandon keeps 50% of floor

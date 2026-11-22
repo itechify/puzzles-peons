@@ -458,3 +458,8 @@ Nothing here uses a new WoW API. In the client, look at:
 - [ ] Team screen: the latent strip under the portrait (squares do not overlap the portrait or Upgrades), its tooltip, the latent panel (slots, tokens
       greyed at 0, a killer filling two squares), add and remove, the refusal during a run; Recruit > Shop lists the seven latent rows under Upgrades.
 - No new WoW API: textures, SetDesaturated and SetTexCoord are already used elsewhere.
+
+## Start over
+- [ ] Settings, "Your game": Start over asks twice ("Start over from scratch?", then "Delete everything?"); either "Keep my game" changes nothing.
+- [ ] After "Delete and start over" the starter screen opens, the settings and the window position are unchanged, and after a /reload
+  the game is still new. A quest or boss already paid before starting over pays no Candles again.
