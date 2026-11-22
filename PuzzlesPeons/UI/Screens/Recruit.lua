@@ -287,7 +287,7 @@ local function create(parent)
   offer.text = W.TextBlock(offer, "small", INNER - 64 - G, LINE * 3, "text")
   offer.text:SetPoint("TOPLEFT", 64, -26)
   offer.text:SetText("One creature from the pool below joins you. If you own it already, its skill level goes up, " ..
-    "or it pays gold once the skill is full.")
+    "or it pays a material once the skill is full.")
   offer.pity = W.TextBlock(offer, "small", INNER - G * 2 - 172, LINE * 2, "goldBright")
   offer.pity:SetPoint("BOTTOMLEFT", G + 2, 12)
   f.draw = W.Button(offer, {

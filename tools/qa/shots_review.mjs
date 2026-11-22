@@ -186,6 +186,10 @@ try {
     r.ranked = { rank = "A", score = 1693, parts = { speed = 320, combos = 640, damage = 333, hp = 400 }, best = true, bestScore = 1693, gold = 0, firstRank = false }
     r.currency = { total = 1, balance = 38, grants = { { source = "rankedBest", amount = 1, detail = "proving_grounds" } } }`);
   await presentResult('review-22-results-no-candles', `r.items = {}`);
+  // The core half of #52: a continued run scores 0 for HP left, and the parts line says so.
+  await presentResult('review-22b-results-ranked-continued', `
+    r.dungeon = "proving_grounds"; r.floor = 5; r.floors = 5; r.xp = 1010; r.gold = 430; r.continues = 1
+    r.ranked = { rank = "B", score = 1293, parts = { speed = 320, combos = 640, damage = 333, hp = 0, continued = true }, best = false, bestScore = 1693, gold = 0, firstRank = false }`);
   await h.lua('PP_NS.db.lastResult = nil; PP_NS.UI.Show("home"); return 1');
 
   // ---- Battle (forced state): one enemy with the threshold absorb, a swapped leader, a changed colour, a delayed
@@ -225,6 +229,26 @@ try {
   await h.hover(`${BS}.slots[1]`);
   await h.shot('review-25-enemy-tooltip-heals-from-hits', 250, 340);
   await h.unhover();
+  // The core half of #52: a line skill refused while its whole line is under water, said over the card.
+  await h.lua(`local ns = PP_NS; local run = ns.db.run
+    run.status.leaderSwap = nil; ns.Combat.swapLeader(run, 3)
+    for _, m in ipairs(run.team) do if m.attributeChange then m.attr, m.attributeChange = m.attributeChange.original, nil end end
+    local e = ns.Profile.lineEntry(ns.db.profile, "kobold_gemcutter")
+    local m = ns.Run.member(e); m.cd = 0
+    run.team[2] = m
+    ns.Screens.battle._sync(true); return 1`);
+  await h.adv(300);
+  await h.click(`${BS}.cards[2]`); await h.adv(250); await h.unhover();
+  h.expect(await h.lua(`return ${BS}.refusalBox ~= nil and ${BS}.refusalBox:IsShown()`), 'Gem Seam on a flooded bottom row is refused over the card');
+  await h.shot('review-25b-line-skill-refused-under-water', 100);
+  // The team's own attribute change is a buff chip (Kindle the Ranks), an enemy's a debuff.
+  await h.lua(`local ns = PP_NS; local run = ns.db.run
+    for s, m in ipairs(run.team) do if m.key == "twilight_flamecaller" then m.cd = 0; PP_KINDLE = s end end
+    ns.Screens.battle._sync(true); return 1`);
+  await h.adv(1800);
+  await h.click(`${BS}.cards[${await h.lua('return PP_KINDLE')}]`);
+  await h.advUntil(`local S = ${BS}; return S and not S.busy`, 8000); await h.adv(1200); await h.unhover();
+  await h.shot('review-25c-own-attribute-change-is-a-buff-chip', 150);
   // Three enemies: the plate's wording shortens in a narrow column.
   await h.lua(`local ns = PP_NS; local run = ns.db.run
     for seed = 1, 60 do
@@ -239,6 +263,24 @@ try {
     ns.Screens.battle._sync(true); return #run.enemies`);
   await h.adv(400); await h.unhover();
   await h.shot('review-26-absorb-plate-three-enemies', 250);
+  // The continue offer for a team well under the dungeon's level: the warning line (forced: levels and HP set).
+  await h.lua(`local ns = PP_NS; local run = ns.db.run
+    for _, m in ipairs(run.team) do m.level = 5 end
+    run.hp = 0; run.downed = true
+    ns.Screens.battle._sync(true); return 1`);
+  await h.adv(400); await h.unhover();
+  h.expect(await h.lua(`return ${BS}.continue ~= nil and ${BS}.continue:IsShown() and (${BS}.continue.panel.warn:GetText() or "") ~= ""`), 'the continue offer warns an under-levelled team');
+  await h.shot('review-27-continue-offer-warning', 250);
+  await h.lua('PP_NS.Game.giveUp(PP_NS.db); PP_NS.db.lastResult = nil; PP_NS.UI.Show("home"); return 1');
+  // The draw pool row of a creature owned at full skill: a copy pays a material now.
+  await h.lua(`local ns = PP_NS; local e = ns.Profile.lineEntry(ns.db.profile, "hogger"); e.skill = ns.Progression.skillCap(e.key); ns.UI.Refresh(); return 1`);
+  await nav('recruit');
+  await clickText('Draw'); await h.adv(300);
+  h.expect(await h.lua(`for _, c in ipairs({ PP_NS.UI.frame.content:GetChildren() }) do if c:IsShown() and c.reveal and c.draw then PP_SCREEN.recruit = c end end
+    for i, c in ipairs(PP_SCREEN.recruit.list.cells) do if c:IsVisible() and c.item and c.item.key == "hogger" then PP_HOGGER_ROW = c; return true end end return false`), 'the Hogger pool row is on screen');
+  await h.hover('PP_HOGGER_ROW');
+  await h.shot('review-28-draw-full-skill-pays-material', 250, 340);
+  await h.unhover();
 } finally {
   process.exitCode = (await h.close()) ? 1 : 0;
 }

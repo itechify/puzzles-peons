@@ -238,7 +238,8 @@ function D.result()
     out.ranked = {
       rank = rk.rank, score = tonumber(rk.score) or 0,
       parts = { speed = tonumber(parts.speed) or 0, combos = tonumber(parts.combos) or 0,
-        damage = tonumber(parts.damage) or 0, hp = tonumber(parts.hp) or 0 },
+        damage = tonumber(parts.damage) or 0, hp = tonumber(parts.hp) or 0,
+        continued = parts.continued == true or nil },   -- #52: a continued run scores 0 for HP left
       best = rk.best == true, bestScore = tonumber(rk.bestScore) or 0,
       gold = tonumber(rk.gold) or 0, firstRank = rk.firstRank == true,
     }

@@ -42,19 +42,21 @@ local function delayedBy(m)
 end
 
 -- The attribute the team attacks as while a change runs (Shadow Shift, Kindle the Ranks): attr, turns left, how
--- many members. nil when nobody is changed.
+-- many members, and whose change it is ("active": the team's own skill, "enemy", nil: an older run that does not
+-- say). nil when nobody is changed.
 local function teamAttrChange(vm)
-  local attr, turns, n = nil, 0, 0
+  local attr, turns, n, source = nil, 0, 0, nil
   for _, m in ipairs(vm.team or {}) do
     local ch = m.attributeChange
     if type(ch) == "table" then
       n = n + 1
       attr = attr or m.attr
+      source = source or ch.source
       if (tonumber(ch.turns) or 0) > turns then turns = ch.turns end
     end
   end
   if n == 0 then return nil end
-  return attr, turns, n
+  return attr, turns, n, source
 end
 
 local function buildTeam(s)
@@ -339,12 +341,20 @@ local function teamStatusEntries(vm)
     local turns = fmtInt(st.leaderSwap.turns or 0)
     bad[#bad + 1] = { ACTION_ICON.leaderSwap, "Swapped " .. turns, turns, debuff = true }
   end
-  -- An attribute change, an enemy's (Shadow Shift) or the team's own (Kindle the Ranks): the orb the team
-  -- attacks as. Neutral, because the run does not say whose it is.
-  local attr, attrTurns = teamAttrChange(vm)
+  -- An attribute change: the orb the team attacks as. An enemy's (Shadow Shift) is a debuff, the team's own
+  -- (Kindle the Ranks) a buff; a run saved before the core marked the source gets a neutral chip.
+  local attr, attrTurns, _, attrSource = teamAttrChange(vm)
   if attr then
-    bad[#bad + 1] = { ns.OrbArt.Media(attr), "As " .. attrName(attr) .. " " .. fmtInt(attrTurns), fmtInt(attrTurns),
-      neutral = true, full = true, color = { 1, 0.9, 0.6 } }
+    local chip = { ns.OrbArt.Media(attr), "As " .. attrName(attr) .. " " .. fmtInt(attrTurns), fmtInt(attrTurns), full = true }
+    if attrSource == "active" then
+      good[#good + 1] = chip
+    elseif attrSource == "enemy" then
+      chip.debuff = true
+      bad[#bad + 1] = chip
+    else
+      chip.neutral, chip.color = true, { 1, 0.9, 0.6 }
+      bad[#bad + 1] = chip
+    end
   end
   local veil = BU.veilEntry(st)   -- Revision 5: Veil of Shadow
   if veil then bad[#bad + 1] = veil end

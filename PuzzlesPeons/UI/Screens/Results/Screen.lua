@@ -53,6 +53,8 @@ local function rankTitle(rk)
   return text
 end
 local function partsText(parts)
+  -- The core's own line (#52): it says "HP left 0 (continued)" for a run that used a continue.
+  if ns.Describe and ns.Describe.rankedParts then return ns.Describe.rankedParts(parts) end
   return "Speed " .. fmt(parts.speed) .. "    Combos " .. fmt(parts.combos) .. "    Damage " .. fmt(parts.damage) ..
     "    HP left " .. fmt(parts.hp)
 end
@@ -640,7 +642,12 @@ local function create(parent)
       rankedBox.letter:SetText(rk.rank)
       Theme.SetColor(rankedBox.letter, RANK_COLOR[rk.rank] or "text")
       rankedBox.title:SetText(rankTitle(rk))
-      rankedBox.parts:SetText(partsText(rk.parts))
+      -- The four parts on one line; the gaps close up when "(continued)" makes it too long for the box.
+      local partsLine = partsText(rk.parts)
+      rankedBox.parts:SetText(partsLine)
+      if (rankedBox.parts:GetStringWidth() or 0) > (INNER - 54) * 0.95 then
+        rankedBox.parts:SetText((partsLine:gsub("    ", "  ")))
+      end
     end
 
     -- Team XP rows: only when XP was earned.

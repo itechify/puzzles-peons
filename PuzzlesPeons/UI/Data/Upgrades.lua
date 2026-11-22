@@ -46,7 +46,7 @@ end
 local reasons = {
   limitMax = "All 10 extra levels are unlocked.",
   limitLevel = "Reach the current level cap first.",
-  plusMax = "This stat already has 99 points.",
+  plusMax = "This stat already has " .. fmt(P.PLUS_MAX or 99) .. " points.",
   badStat = "Choose HP, ATK or RCV.",
 }
 function D.upgradeReason(why, item)
@@ -64,9 +64,11 @@ function D.upgrades(uid)
     maxed=P.limitBonus(e)>=P.LIMIT_MAX, cost=cost, to=cost.cap}
   out.item, out.itemName, out.have = cost.item, D.itemName(cost.item), (p.items or {})[cost.item] or 0
   for _, stat in ipairs({"hp","atk","rcv"}) do
-    cost = P.plusCost(e,stat); can,why = ns.Game.canAddPlus(ns.db,uid,stat)
+    cost = P.plusCost(e,stat,p); can,why = ns.Game.canAddPlus(ns.db,uid,stat)
     out.rows[#out.rows+1] = {stat=stat,label=string.upper(stat),points=P.plusCount(e,stat),
-      gain=P.PLUS_VALUE[stat],bonus=P.plusCount(e,stat)*P.PLUS_VALUE[stat],cost=cost,
+      gain=P.PLUS_VALUE[stat],bonus=P.plusCount(e,stat)*P.PLUS_VALUE[stat],cost=cost,max=P.PLUS_MAX or 99,
+      -- The material the next point takes: any colour counts, and the one held most goes first.
+      costItem=cost.item and D.itemName(cost.item) or nil,
       can=can,reason=not can and D.upgradeReason(why,cost.item) or nil}
   end
   return out

@@ -853,3 +853,33 @@ ordinary duplicate behavior and the draw pool, pity and RNG stream are unchanged
 the optional warning string, reading current info when omitted. No new persisted field is needed.
 The continue view, covered-line refusal display, ranked-parts binding and updated upgrade/draw
 previews are presentation-pass hooks; this core patch does not edit those screen files.
+
+## Integration review, presentation contracts (#52)
+
+- **Book state `branch`.** `Book.state` returns "owned" | "branch" | "seen" | "unknown". `Book.branchTaken(profile, key)`
+  returns the entry and the key of the form the line became when `key` is the other form of a branch pair
+  (`evolutionChoices`), no entry holds `key` and no copy of the base is left to evolve. Entries carry `branchOf`,
+  `Book.detail` adds `branchOf` / `branchOfName` and fills the page like an owned one without `entry`. Counts tally a
+  branch as owned. `Book.owned` is unchanged.
+- **Economy source `rankedBest`** (amount 1, life "week", clock). `finishRun` pays it in its Candle block when
+  `rewards.ranked.best` is true, key `rankedBest:<dungeon>`, detail the dungeon key. It appears in `rewards.currency`
+  like any grant. No new saved field.
+- **Result view (`UI.Data.result`).** `candles = { total, grants = { { source, amount, text, short } } }` from
+  `rewards.currency` on a victory (nil when nothing was paid). Items carry `material = true|false`. Ranked `parts` keep
+  the core's `continued` flag, and the parts line is `Describe.rankedParts`.
+- **Results layout.** The Candles line is its own section (`candlesBox`, `RU.CANDLES_H`) after the totals in `stack()`,
+  so the density steps count it. Medal chips are placed by measured width.
+- **Hint hold.** `Hints.lua` refuses the band over the models to a one-time hint while any `S.calloutLanes[i]` holds a
+  text, and sets `S.hintWaiting`. `Effects.lua` calls `BU.onFloatDone()` from a floating text's own tween when its lane
+  empties; that offers the hint again when the battle is idle (not busy, not dragging, not downed, no tutorial). No
+  timer and no OnUpdate is added, so an idle battle still runs none.
+- **Chips.** A chip entry may be `neutral = true` (gold edge). `BU.teamActionText(ev, vm, maxBefore)` gives the HP-row
+  words for skillDelay, leaderSwap and attributeChange events. The view model's `attributeChange` keeps the core's
+  `source`.
+- **Materials for the shell.** `UI.Data.materialCounts()`, `materialsLine()` (a tooltip line, nil while the player has
+  never held one) and `materialsIcons(bright)`.
+- **Ranked card.** `UI.Data.rankNext(key)` is the rank above the best one earned (the top rank before a scored win,
+  nil at the top), read from `ranked.ranks`; `rankCandleLine()` reads the amount from `Economy.SOURCES.rankedBest`.
+- **Content.** `Content/Evolutions.lua` holds `skillNames[formKey] = { active?, leader }`; keys never change.
+  `tests/content_test.lua` requires unique creature names, unique active and leader skill names, and that no form skill
+  is named after its creature or keeps its base's name.

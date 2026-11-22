@@ -31,7 +31,7 @@ function ns.UpgradesUI.create(parent)
     end})
   f.limit:SetPoint("TOPRIGHT",-16,-176)
   f.plusTitle = text("highlight",-220,18,"gold")
-  f.plusTitle:SetText("Plus points")
+  f.plusTitle:SetText("Plus points: any material")
   f.rows = {}
   for i=1,3 do
     local r = {}; local y=-246-(i-1)*40
@@ -65,9 +65,9 @@ function ns.UpgradesUI.create(parent)
     self.limit:SetTip("Limit break",v.limit.reason or "Raises the cap. Your current level stays the same.")
     for i,r in ipairs(self.rows) do
       local p=v.rows[i]
-      r.label:SetText(p.label.." "..fmt(p.points).." / 99   Bonus +"..fmt(p.bonus))
-      r.cost:SetText("+"..fmt(p.gain).." "..p.label..": 1 material + "..fmt(p.cost.gold).." gold")
-      r.button:SetOn(p.can,p.reason); r.button:SetTip("Add "..p.label.." point",p.reason or "Permanent bonus. Points carry through evolution.")
+      r.label:SetText(p.label.." "..fmt(p.points).." / "..fmt(p.max).."   Bonus +"..fmt(p.bonus))
+      r.cost:SetText("+"..fmt(p.gain).." "..p.label..": 1 "..(p.costItem or "material").." + "..fmt(p.cost.gold).." gold")
+      r.button:SetOn(p.can,p.reason); r.button:SetTip("Add "..p.label.." point",p.reason or "Permanent bonus. A point takes one material of any colour, the one you hold most of first. Points carry through evolution.")
     end
   end
   function f:Open(uid) self.uid=uid; self.message:Clear(); self:Refresh(); if D.entry(uid) then self:Show() end end
