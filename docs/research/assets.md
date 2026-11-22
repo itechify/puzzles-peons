@@ -327,3 +327,18 @@ Existing murlocAggro and murlocAttack remain available with their original value
 - `grubbis`: Shares green troglodyte mesh/skin with Irradiated Pillager, with a distinct display scale.
 
 No running client interaction was used. Remaining checks are in-client framing, character customization, animation playback, and audio suitability/volume.
+
+
+## Material evolution asset evidence (#35)
+
+All 36 forms deliberately reuse the closest verified model and portrait: their base creature's.
+`tools/extract/evolution-assets.json` records display ids, model and icon file ids, sizes and
+SHA-256 hashes. `verify_evolutions.py` resolves the same aliases as UI/Models, follows cached
+CreatureDisplayInfo -> CreatureModelData, and reads the model and portrait from the local CASC
+without changing the client. The cache is from 1.60.1.70959; the installed CASC is now
+1.60.1.71037, recorded separately in the evidence. No file ids were invented.
+
+Distinct skins and portraits for each form would make collection cards easier to distinguish.
+In particular Winter Wolf would benefit from an arctic wolf skin, Ember Miner from a fiery
+kobold skin and Rime Elemental from an icy water skin. These need their own client evidence
+and emulator art before replacing the current fallbacks.

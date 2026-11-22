@@ -4420,7 +4420,11 @@ const EXPECT_BOOK = `local ns = PP_NS; local p = PuzzlesPeonsDB.profile
   local function inColl(key) return ns.Profile.findByKey(p, key) ~= nil end
   local function ownedLine(key)
     local c = ns.Creatures[key]
-    while c do if inColl(c.key) then return true end c = c.evolvesTo and ns.Creatures[c.evolvesTo] or nil end
+    while c do
+      if inColl(c.key) then return true end
+      for _, choice in ipairs(c.evolutionChoices or {}) do if inColl(choice) then return true end end
+      c = c.evolvesTo and ns.Creatures[c.evolvesTo] or nil
+    end
     return false
   end
   local function listed(key) local c = ns.Creatures[key]; return (not c.retired) or inColl(key) end
@@ -4465,6 +4469,7 @@ const EXPECT_BOOK = `local ns = PP_NS; local p = PuzzlesPeonsDB.profile
     local g = { t = 0, o = 0, s = 0 }
     local set = floorCreatures(dk)
     for key in pairs(floorCreatures(dk)) do
+      for _, branch in ipairs(ns.Creatures[key].evolutionChoices or {}) do if not anywhere[branch] then set[branch] = true end end
       local to = ns.Creatures[key].evolvesTo
       while to and not anywhere[to] do set[to] = true; to = ns.Creatures[to].evolvesTo end
     end
@@ -4510,7 +4515,7 @@ function checkCards(qa, where) {
   for (const c of cards) {
     const card = `${BOOK}.grid.cells[${c.i}].cards[${c.j}]`;
     const facts = qa.lua1(`local c = ${card}; local ns = PP_NS; local def = ns.Creatures[c.entry.key]
-      local stars = 0 for i = 1, 3 do if c.stars[i]:IsShown() then stars = stars + 1 end end
+      local stars = 0 for i = 1, 4 do if c.stars[i]:IsShown() then stars = stars + 1 end end
       return tostring(c.icon:GetTexture()) .. "|" .. tostring(c.level:GetText() or "") .. "|" .. stars .. "|" .. tostring(c.mark:IsShown()) .. "|" .. tostring(def.icon)`);
     const [tex, level, stars, mark, own] = facts.split('|');
     if (c.state === 'unknown') {
@@ -4575,7 +4580,7 @@ scenario('book', 'the Creature Book (#36) through the real UI: a fresh save (fou
 
     // --- A fresh save.
     let exp = expectBook(qa);
-    qa.check(exp.owned === 4 && exp.seen === 5, `${at}: a fresh save owns 4 and has seen 5 (${exp.owned}, ${exp.seen})`);
+    qa.check(exp.owned === 4 && exp.seen === 8, `${at}: a fresh save owns 4 and has seen 8 (${exp.owned}, ${exp.seen})`);
     qa.check(bookCount(qa) === countText(exp.owned, exp.total, exp.seen), `${at}: the header count reads ${countText(exp.owned, exp.total, exp.seen)} (${bookCount(qa)})`);
     qa.check(qa.lua1(`return #${BOOK}.grid.items`) === Math.ceil(exp.total / 7), `${at}: ${exp.total} creatures make ${Math.ceil(exp.total / 7)} rows`);
     qa.check(qa.exact('All').length === 1 && qa.exact('By family').length === 1 && qa.exact('By dungeon').length === 1, `${at}: the three mode buttons`);
@@ -4616,7 +4621,7 @@ scenario('book', 'the Creature Book (#36) through the real UI: a fresh save (fou
     qa.check(JSON.stringify(heads) === JSON.stringify(exp.groups), `${at}: the dungeon headers and counts match the content (${JSON.stringify(heads)} vs ${JSON.stringify(exp.groups)})`);
     qa.check(qa.lua1(`return ${BOOK}.grid.items[1].group and ${BOOK}.grid.items[1].group.name`) === 'Starter squads', `${at}: the starter squads come first`);
     const headTip = qa.tipOf(`${BOOK}.grid.cells[1].head`);
-    qa.check(/^Starter squads \| Owned 4 of 15\. Seen 5\./.test(headTip), `${at}: the group header tooltip (${headTip.slice(0, 60)})`);
+    qa.check(/^Starter squads \| Owned 4 of 24\. Seen 8\./.test(headTip), `${at}: the group header tooltip (${headTip.slice(0, 60)})`);
     qa.unhover();
     qa.mustClickText('By family'); qa.advance(100);
     heads = renderedHeaders(qa);
@@ -5378,6 +5383,32 @@ scenario('ranked', 'Revision 9 (#38), The Proving Grounds: the locked card names
 });
 
 // ---------------------------------------------------------------------------------------------------------------
+scenario('evolutions', 'material evolution and both branch choices through Team', (ctx) => {
+  const qa = ctx.make(); qa.chooseStarter('murloc');
+  for (const target of ['timber_wolf_ascended', 'winter_wolf']) {
+    const uid = qa.lua1(`local p = PuzzlesPeonsDB.profile; local uid = PP_PROBE.give("timber_wolf", 12)
+      p.items.nature_essence = 1; p.gold = 5000; return uid`);
+    qa.lua1(`PP_NS.UI.Show("team", ${uid}); return 1`);
+    qa.clickRegion('PP_PROBE.screens.team.detail.evolve', 'Evolve');
+    qa.check(qa.exact('Choose a form').length > 0, 'branch picker opens');
+    qa.check(qa.exact('Elder Wolf').length > 0 && qa.exact('Winter Wolf').length > 0, 'both results shown');
+    qa.clickText('Choose', target === 'winter_wolf' ? 1 : 0);
+    qa.clickTopText('Evolve');
+    qa.check(qa.lua1(`return PuzzlesPeonsDB.profile.collection[${uid}].key`) === target, 'chosen branch committed');
+    qa.check(qa.lua1('return PuzzlesPeonsDB.profile.items.nature_essence') === 0, 'material spent once');
+  }
+  const uid = qa.lua1(`local p = PuzzlesPeonsDB.profile; local uid = PP_PROBE.give("hogger", 12)
+    p.items.nature_essence = 0; p.gold = 5000; return uid`);
+  qa.lua1(`PP_NS.UI.Show("team", ${uid}); return 1`);
+  qa.clickRegion('PP_PROBE.screens.team.detail.evolve', 'missing material');
+  qa.check(qa.containing('Missing: Wildheart Seed.').length > 0, 'missing material named');
+  qa.lua1('PP_NS.Game.grantMaterial(PuzzlesPeonsDB, "nature_essence", 1); PP_NS.UI.Refresh(); return 1');
+  qa.clickRegion('PP_PROBE.screens.team.detail.evolve', 'single evolution');
+  qa.clickTopText('Evolve');
+  qa.check(qa.lua1(`return PuzzlesPeonsDB.profile.collection[${uid}].key`) === 'hogger_ascended', 'single form committed');
+  qa.check(qa.lua1('return PP_PROBE.screens.team.detail.stars[4]:IsShown()') === true, 'fourth rarity star visible');
+});
+
 const finish = () => {
   console.log('\n== coverage (presented in full / committed)');
   const missing = [];

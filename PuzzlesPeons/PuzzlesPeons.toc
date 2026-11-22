@@ -36,6 +36,7 @@ Content\ActiveFx.lua
 Content\Enemies.lua
 Content\Dungeons.lua
 Content\Items.lua
+Content\Evolutions.lua
 
 # Presentation
 UI\Theme.lua

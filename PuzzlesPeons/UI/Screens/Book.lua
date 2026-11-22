@@ -85,7 +85,7 @@ local function BookCard(parent, size, onClick)
   c.level:SetPoint("BOTTOMLEFT", 3, 3)
 
   c.stars = {}
-  for i = 1, 3 do
+  for i = 1, 4 do
     local star = c:CreateTexture(nil, "OVERLAY")
     star:SetTexture(Theme.Tex("star"))
     star:SetBlendMode("ADD")
@@ -122,7 +122,7 @@ local function BookCard(parent, size, onClick)
       self.icon:SetAlpha(0.6)
       self.strip:Hide()
       self.level:SetText("")
-      for i = 1, 3 do self.stars[i]:Hide() end
+      for i = 1, 4 do self.stars[i]:Hide() end
       self.mark:SetShown(entry ~= nil)
       paintEdges(Theme.colors.borderDim, Theme.colors.borderDim)
       return
@@ -136,7 +136,7 @@ local function BookCard(parent, size, onClick)
     local mainColor = Theme.AttrColor(entry.attr)
     local subColor = entry.sub and Theme.AttrColor(entry.sub) or mainColor
     paintEdges(mainColor, subColor)
-    for i = 1, 3 do self.stars[i]:SetShown(i <= (entry.rarity or 1)) end
+    for i = 1, 4 do self.stars[i]:SetShown(i <= (entry.rarity or 1)) end
     if entry.state == "owned" and entry.entry then
       self.icon:SetAlpha(1)
       self.strip:Show()

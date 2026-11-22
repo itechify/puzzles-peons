@@ -41,6 +41,9 @@ function Profile.markSeen(p, key)
   local guard = 0
   while type(key) == "string" and ns.Creatures and ns.Creatures[key] and guard < 8 do
     if not p.seen[key] then p.seen[key] = true; new = true end
+    for _, branch in ipairs(ns.Creatures[key].evolutionChoices or {}) do
+      if ns.Creatures[branch] and not p.seen[branch] then p.seen[branch] = true; new = true end
+    end
     key = ns.Creatures[key].evolvesTo
     guard = guard + 1
   end
@@ -218,6 +221,12 @@ function Profile.repair(p)
   end
   if not Profile.validTeam(p.activeTeam) then p.activeTeam = 1 end
   if type(p.items) ~= "table" then p.items = {} end
+  for key, item in pairs(ns.Items or {}) do
+    if item.kind == "material" and p.items[key] ~= nil then
+      local n = tonumber(p.items[key])
+      p.items[key] = n and n == n and n < math.huge and math.min(9999, math.max(0, math.floor(n))) or 0
+    end
+  end
   if type(p.dungeons) ~= "table" then p.dungeons = {} end
   for key, prog in pairs(p.dungeons) do
     if type(prog) ~= "table" then p.dungeons[key] = nil

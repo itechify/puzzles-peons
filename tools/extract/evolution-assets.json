@@ -1,0 +1,618 @@
+{
+  "build": "1.60.1.71037",
+  "tableBuild": "1.60.1.70959",
+  "forms": [
+    {
+      "key": "black_whelp_ascended",
+      "base": "black_whelp",
+      "display": 387,
+      "model": {
+        "file": 123610,
+        "path": "creature/dragonwhelp/dragonwhelp.m2",
+        "bytes": 200116,
+        "sha256": "8bf62e9b4a3145badc389f1b60553d4778850d4c5037ef9b47ac116a3eadcac6"
+      },
+      "icon": {
+        "file": 134154,
+        "path": "interface/icons/inv_misc_head_dragon_black.blp",
+        "bytes": 6660,
+        "sha256": "03185956701e6ce0507ee68681cfbf189f8fb5252eea41aab102a14f2055aa72"
+      }
+    },
+    {
+      "key": "defias_bandit_ascended",
+      "base": "defias_bandit",
+      "display": 2357,
+      "model": {
+        "file": 1011653,
+        "path": "character/human/male/humanmale_hd.m2",
+        "bytes": 29692020,
+        "sha256": "89ad7099d5fe7ac2a46ecb8c775401bc2655ba98e978c4acb657871c832c3f8f"
+      },
+      "icon": {
+        "file": 133693,
+        "path": "interface/icons/inv_misc_bandana_01.blp",
+        "bytes": 3916,
+        "sha256": "2e372e59ea1b81fcd8da907f4c851b011f7fac3800b04e705ac1af6a67dc12e0"
+      }
+    },
+    {
+      "key": "defias_pillager_ascended",
+      "base": "defias_pillager",
+      "display": 2338,
+      "model": {
+        "file": 1011653,
+        "path": "character/human/male/humanmale_hd.m2",
+        "bytes": 29692020,
+        "sha256": "89ad7099d5fe7ac2a46ecb8c775401bc2655ba98e978c4acb657871c832c3f8f"
+      },
+      "icon": {
+        "file": 135432,
+        "path": "interface/icons/inv_torch_lit.blp",
+        "bytes": 6660,
+        "sha256": "3c0aa4517794b7349f324ab24969a4647cc69ef973aac8e6dfc220cc3b6fe409"
+      }
+    },
+    {
+      "key": "earth_elemental_ascended",
+      "base": "earth_elemental",
+      "display": 69,
+      "model": {
+        "file": 123747,
+        "path": "creature/elementalearth/elementalearth.m2",
+        "bytes": 515850,
+        "sha256": "84926ad6a152e5d2d8de7a87e08d42f9754cf8ac64fc9007e7da0b6b4a62cf66"
+      },
+      "icon": {
+        "file": 132846,
+        "path": "interface/icons/inv_elemental_primal_earth.blp",
+        "bytes": 6660,
+        "sha256": "27641dcfaa29a521150a1b8f075bc7803883b654285252ea77e783ae714db1ee"
+      }
+    },
+    {
+      "key": "edwin_vancleef_ascended",
+      "base": "edwin_vancleef",
+      "display": 2029,
+      "model": {
+        "file": 1011653,
+        "path": "character/human/male/humanmale_hd.m2",
+        "bytes": 29692020,
+        "sha256": "89ad7099d5fe7ac2a46ecb8c775401bc2655ba98e978c4acb657871c832c3f8f"
+      },
+      "icon": {
+        "file": 133694,
+        "path": "interface/icons/inv_misc_bandana_03.blp",
+        "bytes": 3916,
+        "sha256": "b802e3e7905bea4d07127fe07aa8841209c3b27919a8fdfcbbccb89e713accb0"
+      }
+    },
+    {
+      "key": "electrocutioner_6000_ascended",
+      "base": "electrocutioner_6000",
+      "display": 6915,
+      "model": {
+        "file": 124210,
+        "path": "creature/gnomespidertank/gnomespidertank.m2",
+        "bytes": 283688,
+        "sha256": "0975d970023147145fb93cc8000618aae59bb3096bcbabf5523e400c00314287"
+      },
+      "icon": {
+        "file": 136051,
+        "path": "interface/icons/spell_nature_lightningshield.blp",
+        "bytes": 6660,
+        "sha256": "606979955541d50fd44256a45906b42caa09765c1c73fbb2d75c572165a2e845"
+      }
+    },
+    {
+      "key": "ember_miner",
+      "base": "kobold_miner",
+      "display": 373,
+      "model": {
+        "file": 124691,
+        "path": "creature/kobold/kobold.m2",
+        "bytes": 175328,
+        "sha256": "f6b8e801bb044cc04cd63a70915c0306b98e90338eb12ac47899ab23c8df69ed"
+      },
+      "icon": {
+        "file": 134708,
+        "path": "interface/icons/inv_pick_02.blp",
+        "bytes": 3916,
+        "sha256": "cf28d803305f31e760d9f319766979b0de9b2c9e28ec74de9869836f1ff9ad3c"
+      }
+    },
+    {
+      "key": "fire_elemental_ascended",
+      "base": "fire_elemental",
+      "display": 1405,
+      "model": {
+        "file": 123934,
+        "path": "creature/fireelemental/fireelemental.m2",
+        "bytes": 545532,
+        "sha256": "3aa982ecf543ba882c49f35d8d7a47a2f5cb6b26d3a0d6ab2f24c4ee19dd7466"
+      },
+      "icon": {
+        "file": 132847,
+        "path": "interface/icons/inv_elemental_primal_fire.blp",
+        "bytes": 6660,
+        "sha256": "0e71f3e3e9ab01d6a55ad15c56efcbe1f21e5c5e77be5cc0993c6e7cc1fbbda4"
+      }
+    },
+    {
+      "key": "forsaken_gravedigger_ascended",
+      "base": "forsaken_gravedigger",
+      "display": 1200,
+      "model": {
+        "file": 126570,
+        "path": "creature/zombie/zombie.m2",
+        "bytes": 356152,
+        "sha256": "553737be47f48437fec791d760e98382d67c072fadb572d2c3d65054446e3f44"
+      },
+      "icon": {
+        "file": 134179,
+        "path": "interface/icons/inv_misc_head_undead_01.blp",
+        "bytes": 6660,
+        "sha256": "2a38ee340592361ab80981d0e56ed555b72ae9c8784f97dcde09e4296c567316"
+      }
+    },
+    {
+      "key": "gelihast_ascended",
+      "base": "gelihast",
+      "display": 1773,
+      "model": {
+        "file": 125024,
+        "path": "creature/murloc/murloc.m2",
+        "bytes": 347606,
+        "sha256": "c063bfdecb0c5ef825d3f17447f3f56d9350732a0fa8897f5a8cb25607183ce1"
+      },
+      "icon": {
+        "file": 252780,
+        "path": "interface/icons/achievement_reputation_murlocoracle.blp",
+        "bytes": 6660,
+        "sha256": "f0a0c8a7415ed61ad1b24acce3b9362500019dd4e0fd94883cab39eb17b59d9d"
+      }
+    },
+    {
+      "key": "ghamoo_ra_ascended",
+      "base": "ghamoo_ra",
+      "display": 5027,
+      "model": {
+        "file": 125837,
+        "path": "creature/seaturtle/seaturtle.m2",
+        "bytes": 271960,
+        "sha256": "3d4f63c229daca58ded092cd302693a24ded543f2abd11ba8f28a4e7aadda4cf"
+      },
+      "icon": {
+        "file": 132199,
+        "path": "interface/icons/ability_hunter_pet_turtle.blp",
+        "bytes": 6660,
+        "sha256": "b674d2da377436d2c6052e52abd35c630e7baa80e54671e46830a79bf9c0ced3"
+      }
+    },
+    {
+      "key": "gnome_tinker_ascended",
+      "base": "gnome_tinker",
+      "display": 352,
+      "model": {
+        "file": 124198,
+        "path": "creature/gnome/gnome.m2",
+        "bytes": 189268,
+        "sha256": "4c1245845d84b86845f33264090d2b9821aa7bf0f73b4b9ff953c34e438b7749"
+      },
+      "icon": {
+        "file": 134164,
+        "path": "interface/icons/inv_misc_head_gnome_01.blp",
+        "bytes": 6660,
+        "sha256": "797172e2216ffe1a01d494da145c12275dd562ac2f5153b3a2716e0b0bca528a"
+      }
+    },
+    {
+      "key": "harvest_golem_ascended",
+      "base": "harvest_golem",
+      "display": 367,
+      "model": {
+        "file": 124235,
+        "path": "creature/golemharvest/golemharvest.m2",
+        "bytes": 137940,
+        "sha256": "d71e11890b09c81f4ac0dd15d0a5c3681a26f86f880166cfaba09e9d2df28070"
+      },
+      "icon": {
+        "file": 134063,
+        "path": "interface/icons/inv_misc_gear_01.blp",
+        "bytes": 3916,
+        "sha256": "6b8e70f111a799230f6fa7d1c0def17bf3e65ecaa3d3978b60937a17cb3a8be1"
+      }
+    },
+    {
+      "key": "hogger_ascended",
+      "base": "hogger",
+      "display": 384,
+      "model": {
+        "file": 124192,
+        "path": "creature/gnollmelee/gnollmelee.m2",
+        "bytes": 311636,
+        "sha256": "233a0e68e7f61b8596fc22e5d6f77ec791e7249d249d9778ed5ae6e9f1a23e29"
+      },
+      "icon": {
+        "file": 134163,
+        "path": "interface/icons/inv_misc_head_gnoll_01.blp",
+        "bytes": 6660,
+        "sha256": "f82c5c7c5344de6ba09fac0ae383e4ce1b1defc9b81049bd7128deb66f42c4e2"
+      }
+    },
+    {
+      "key": "human_peasant_ascended",
+      "base": "human_peasant",
+      "display": 308,
+      "model": {
+        "file": 124507,
+        "path": "creature/humanmalepeasant/humanmalepeasant.m2",
+        "bytes": 153534,
+        "sha256": "5ce51d911171d9cb7ed703691883d162cae445033535fb7feebfec32ccc3247d"
+      },
+      "icon": {
+        "file": 134166,
+        "path": "interface/icons/inv_misc_head_human_01.blp",
+        "bytes": 3916,
+        "sha256": "4177ccaa8c0d31f9ce0c90ca33b82313cb7fcc7926d5b5fc94a8f2557e948214"
+      }
+    },
+    {
+      "key": "kobold_laborer_ascended",
+      "base": "kobold_laborer",
+      "display": 373,
+      "model": {
+        "file": 124691,
+        "path": "creature/kobold/kobold.m2",
+        "bytes": 175328,
+        "sha256": "f6b8e801bb044cc04cd63a70915c0306b98e90338eb12ac47899ab23c8df69ed"
+      },
+      "icon": {
+        "file": 132761,
+        "path": "interface/icons/inv_crate_01.blp",
+        "bytes": 3916,
+        "sha256": "616ff2f941a7accd07ab893a6de604d9ab8acf6ddaa22b45480c0749105e3693"
+      }
+    },
+    {
+      "key": "kobold_miner_ascended",
+      "base": "kobold_miner",
+      "display": 373,
+      "model": {
+        "file": 124691,
+        "path": "creature/kobold/kobold.m2",
+        "bytes": 175328,
+        "sha256": "f6b8e801bb044cc04cd63a70915c0306b98e90338eb12ac47899ab23c8df69ed"
+      },
+      "icon": {
+        "file": 134708,
+        "path": "interface/icons/inv_pick_02.blp",
+        "bytes": 3916,
+        "sha256": "cf28d803305f31e760d9f319766979b0de9b2c9e28ec74de9869836f1ff9ad3c"
+      }
+    },
+    {
+      "key": "kobold_tunneler_ascended",
+      "base": "kobold_tunneler",
+      "display": 139,
+      "model": {
+        "file": 124691,
+        "path": "creature/kobold/kobold.m2",
+        "bytes": 175328,
+        "sha256": "f6b8e801bb044cc04cd63a70915c0306b98e90338eb12ac47899ab23c8df69ed"
+      },
+      "icon": {
+        "file": 134435,
+        "path": "interface/icons/inv_misc_shovel_01.blp",
+        "bytes": 3916,
+        "sha256": "d9289786b5639010eaa86503c6c07d1bc5a7e3d71afaee91ba4b6e24090e423b"
+      }
+    },
+    {
+      "key": "kobold_vermin_ascended",
+      "base": "kobold_vermin",
+      "display": 10913,
+      "model": {
+        "file": 124691,
+        "path": "creature/kobold/kobold.m2",
+        "bytes": 175328,
+        "sha256": "f6b8e801bb044cc04cd63a70915c0306b98e90338eb12ac47899ab23c8df69ed"
+      },
+      "icon": {
+        "file": 133750,
+        "path": "interface/icons/inv_misc_candle_01.blp",
+        "bytes": 3916,
+        "sha256": "27efa58633e51258b3478ea6fe1b584438c41ba9f33af5f8c67c63ab51f0b200"
+      }
+    },
+    {
+      "key": "leper_gnome_ascended",
+      "base": "leper_gnome",
+      "display": 6921,
+      "model": {
+        "file": 900914,
+        "path": "character/gnome/male/gnomemale_hd.m2",
+        "bytes": 20009628,
+        "sha256": "d4dd4a7d0ffa28426bc55e2483a9147992f931e3a15b497c3fe237d084f888f4"
+      },
+      "icon": {
+        "file": 236446,
+        "path": "interface/icons/achievement_character_gnome_male.blp",
+        "bytes": 6660,
+        "sha256": "4bd028f3301fccf5b16071f34a9ced6058bba44b0800fb083bfad71dfe62532e"
+      }
+    },
+    {
+      "key": "mekgineer_thermaplugg_ascended",
+      "base": "mekgineer_thermaplugg",
+      "display": 6980,
+      "model": {
+        "file": 124209,
+        "path": "creature/gnomespidertank/gnomepounder.m2",
+        "bytes": 502784,
+        "sha256": "a3816ecf2fca298c63f3c4bb7e97f74ae3a30276855e2bbb0eb5f4c35884ec51"
+      },
+      "icon": {
+        "file": 134152,
+        "path": "interface/icons/inv_misc_head_clockworkgnome_01.blp",
+        "bytes": 6660,
+        "sha256": "56bfbef2a1f324c9d41b76e0a1b70fbd05512ddb06536156e603140668b4f78a"
+      }
+    },
+    {
+      "key": "murloc_coastrunner_ascended",
+      "base": "murloc_coastrunner",
+      "display": 983,
+      "model": {
+        "file": 125024,
+        "path": "creature/murloc/murloc.m2",
+        "bytes": 347606,
+        "sha256": "c063bfdecb0c5ef825d3f17447f3f56d9350732a0fa8897f5a8cb25607183ce1"
+      },
+      "icon": {
+        "file": 132186,
+        "path": "interface/icons/ability_hunter_pet_crab.blp",
+        "bytes": 3916,
+        "sha256": "6cf9be3bfa0913f065b5f83cf8caa6ad54ca8266db003d7f6a9906b4394ef866"
+      }
+    },
+    {
+      "key": "murloc_forager_ascended",
+      "base": "murloc_forager",
+      "display": 441,
+      "model": {
+        "file": 125024,
+        "path": "creature/murloc/murloc.m2",
+        "bytes": 347606,
+        "sha256": "c063bfdecb0c5ef825d3f17447f3f56d9350732a0fa8897f5a8cb25607183ce1"
+      },
+      "icon": {
+        "file": 133891,
+        "path": "interface/icons/inv_misc_fish_05.blp",
+        "bytes": 3916,
+        "sha256": "f8210e1774dd76b901c4f6839bf53d76087ca30786bdb5d040ad47025cc80341"
+      }
+    },
+    {
+      "key": "murloc_oracle_ascended",
+      "base": "murloc_oracle",
+      "display": 1079,
+      "model": {
+        "file": 125024,
+        "path": "creature/murloc/murloc.m2",
+        "bytes": 347606,
+        "sha256": "c063bfdecb0c5ef825d3f17447f3f56d9350732a0fa8897f5a8cb25607183ce1"
+      },
+      "icon": {
+        "file": 135849,
+        "path": "interface/icons/spell_frost_frostshock.blp",
+        "bytes": 6660,
+        "sha256": "bae23927c5f9c88d9538241a4fdec609810598cb99f5d816ac300eb3060e2ed8"
+      }
+    },
+    {
+      "key": "rhahkzor_ascended",
+      "base": "rhahkzor",
+      "display": 14403,
+      "model": {
+        "file": 125263,
+        "path": "creature/ogre/ogre.m2",
+        "bytes": 1184800,
+        "sha256": "d85accf01d6b72749148ac1c8a7fb99dd91419f5b9b568733c8376851ae770fe"
+      },
+      "icon": {
+        "file": 134300,
+        "path": "interface/icons/inv_misc_monsterhead_02.blp",
+        "bytes": 3916,
+        "sha256": "2fe2b4956a321d9d31ae7be48a92a880667fdf463279980ae06992661cc32173"
+      }
+    },
+    {
+      "key": "rime_elemental",
+      "base": "water_elemental",
+      "display": 525,
+      "model": {
+        "file": 126426,
+        "path": "creature/waterelemental/waterelemental.m2",
+        "bytes": 647368,
+        "sha256": "7d71ddef7b0780cbdf8d719d5503e3fbf91b55c8092da5fdd29cd9fa3ceeccbb"
+      },
+      "icon": {
+        "file": 132852,
+        "path": "interface/icons/inv_elemental_primal_water.blp",
+        "bytes": 6660,
+        "sha256": "831089f25e1b0a5dcba9cdabfc24f3f44716f405a2c972e349aab19daae37002"
+      }
+    },
+    {
+      "key": "riverpaw_brute_ascended",
+      "base": "riverpaw_brute",
+      "display": 175,
+      "model": {
+        "file": 124192,
+        "path": "creature/gnollmelee/gnollmelee.m2",
+        "bytes": 311636,
+        "sha256": "233a0e68e7f61b8596fc22e5d6f77ec791e7249d249d9778ed5ae6e9f1a23e29"
+      },
+      "icon": {
+        "file": 133476,
+        "path": "interface/icons/inv_mace_01.blp",
+        "bytes": 3916,
+        "sha256": "8518342c6ea30362bf2219548ffb0d575b08e33bc27bd91b608be6eadcb9e961"
+      }
+    },
+    {
+      "key": "riverpaw_mystic_ascended",
+      "base": "riverpaw_mystic",
+      "display": 502,
+      "model": {
+        "file": 124186,
+        "path": "creature/gnollcaster/gnollcaster.m2",
+        "bytes": 295764,
+        "sha256": "eab9ce363ca24f22e62273cbb36079b3a93493f19fc31a21e8ca13a25a56804c"
+      },
+      "icon": {
+        "file": 136043,
+        "path": "interface/icons/spell_nature_healingwavelesser.blp",
+        "bytes": 6660,
+        "sha256": "b21864a6457ca00ceb24ec28b16b5efe0e037afb4e537d1de1d42d173ed0b7d0"
+      }
+    },
+    {
+      "key": "shadowfang_darksoul_ascended",
+      "base": "shadowfang_darksoul",
+      "display": 657,
+      "model": {
+        "file": 126511,
+        "path": "creature/worgen/worgen.m2",
+        "bytes": 799684,
+        "sha256": "a5803f0dad28729a92a558bb2a5bf27a7caf8a42f3c0b3c33c46aacef89b1eb4"
+      },
+      "icon": {
+        "file": 136202,
+        "path": "interface/icons/spell_shadow_shadowmend.blp",
+        "bytes": 6660,
+        "sha256": "d1d48f50eca0ee6fffe25069797d66073eb91797ce142d4d3196b2bf3aaea563"
+      }
+    },
+    {
+      "key": "shadowfang_moonwalker_ascended",
+      "base": "shadowfang_moonwalker",
+      "display": 729,
+      "model": {
+        "file": 126511,
+        "path": "creature/worgen/worgen.m2",
+        "bytes": 799684,
+        "sha256": "a5803f0dad28729a92a558bb2a5bf27a7caf8a42f3c0b3c33c46aacef89b1eb4"
+      },
+      "icon": {
+        "file": 528692,
+        "path": "interface/icons/ability_worgen_darkflight.blp",
+        "bytes": 6660,
+        "sha256": "6114204b4b6dbdf625f1360a1299bfd01cfd5d422d9e8da50f177bafb0a6d0ed"
+      }
+    },
+    {
+      "key": "timber_wolf_ascended",
+      "base": "timber_wolf",
+      "display": 604,
+      "model": {
+        "file": 126487,
+        "path": "creature/wolf/wolf.m2",
+        "bytes": 579176,
+        "sha256": "b6da3d6159b84b92175965df3617fcb7180a7408b5c6d77cc85383ed89c28d24"
+      },
+      "icon": {
+        "file": 132203,
+        "path": "interface/icons/ability_hunter_pet_wolf.blp",
+        "bytes": 3916,
+        "sha256": "d684ae655b7091a73d7b3e4d2a16a05be98ebf13b1af1b8ae5893ebab4526acf"
+      }
+    },
+    {
+      "key": "tormented_spirit_ascended",
+      "base": "tormented_spirit",
+      "display": 9534,
+      "model": {
+        "file": 123014,
+        "path": "creature/banshee/banshee.m2",
+        "bytes": 457432,
+        "sha256": "7db5fbe6af2ca7363379107861c6908de95dd5b663c2b3ac779bdba8c0139cec"
+      },
+      "icon": {
+        "file": 236548,
+        "path": "interface/icons/achievement_halloween_ghost_01.blp",
+        "bytes": 6660,
+        "sha256": "668dec0832e554a73b62ccf954bb1cdc70f68132b5770ff8c2c32c4f18ea9cf2"
+      }
+    },
+    {
+      "key": "twilight_acolyte_ascended",
+      "base": "twilight_acolyte",
+      "display": 2882,
+      "model": {
+        "file": 878772,
+        "path": "character/dwarf/male/dwarfmale_hd.m2",
+        "bytes": 28122690,
+        "sha256": "0b379c17271a628dbbd092d4568962c610fd4ad104d4bb11ae172dbf83b798aa"
+      },
+      "icon": {
+        "file": 132146,
+        "path": "interface/icons/ability_druid_twilightswrath.blp",
+        "bytes": 3916,
+        "sha256": "52d98ffd3108c22ee5dc89f0ab7255089fc13b654cbad5f43e32bf860175a6de"
+      }
+    },
+    {
+      "key": "water_elemental_ascended",
+      "base": "water_elemental",
+      "display": 525,
+      "model": {
+        "file": 126426,
+        "path": "creature/waterelemental/waterelemental.m2",
+        "bytes": 647368,
+        "sha256": "7d71ddef7b0780cbdf8d719d5503e3fbf91b55c8092da5fdd29cd9fa3ceeccbb"
+      },
+      "icon": {
+        "file": 132852,
+        "path": "interface/icons/inv_elemental_primal_water.blp",
+        "bytes": 6660,
+        "sha256": "831089f25e1b0a5dcba9cdabfc24f3f44716f405a2c972e349aab19daae37002"
+      }
+    },
+    {
+      "key": "winter_wolf",
+      "base": "timber_wolf",
+      "display": 604,
+      "model": {
+        "file": 126487,
+        "path": "creature/wolf/wolf.m2",
+        "bytes": 579176,
+        "sha256": "b6da3d6159b84b92175965df3617fcb7180a7408b5c6d77cc85383ed89c28d24"
+      },
+      "icon": {
+        "file": 132203,
+        "path": "interface/icons/ability_hunter_pet_wolf.blp",
+        "bytes": 3916,
+        "sha256": "d684ae655b7091a73d7b3e4d2a16a05be98ebf13b1af1b8ae5893ebab4526acf"
+      }
+    },
+    {
+      "key": "young_forest_bear_ascended",
+      "base": "young_forest_bear",
+      "display": 1006,
+      "model": {
+        "file": 123040,
+        "path": "creature/bear/bear.m2",
+        "bytes": 542636,
+        "sha256": "fb2f6d821d2e8a1861816fa8134a8c5022e948f423e14df0cda16e9b79706940"
+      },
+      "icon": {
+        "file": 132183,
+        "path": "interface/icons/ability_hunter_pet_bear.blp",
+        "bytes": 3916,
+        "sha256": "cec394c2ee029000cbb626cd88275c580bb18c2caa7b0f00b029b5c84edf9422"
+      }
+    }
+  ]
+}

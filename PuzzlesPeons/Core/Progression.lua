@@ -131,11 +131,22 @@ function Progression.evolveLevel(key)
   return math.min(c.evolveLevel or Progression.EVOLVE_LEVEL, c.maxLevel)
 end
 
+-- Ordered targets, including both branches when the base has a choice.
+function Progression.evolutionChoices(key)
+  local c = Progression.creature(key)
+  return c and (c.evolutionChoices or (c.evolvesTo and { c.evolvesTo })) or {}
+end
+
 -- Can this collection entry evolve now? Returns ok, reason. The reason for a low level is still
 -- "notMaxLevel" (the code the UI maps), although the bar is now Progression.evolveLevel.
-function Progression.canEvolve(profile, entry)
+function Progression.canEvolve(profile, entry, target)
   local c = Progression.creature(entry.key)
   if not c or not c.evolvesTo then return false, "noEvolution" end
+  if target then
+    local found = false
+    for _, key in ipairs(Progression.evolutionChoices(entry.key)) do if target == key then found = true end end
+    if not found then return false, "noEvolution" end
+  end
   if (entry.level or 1) < Progression.evolveLevel(entry.key) then return false, "notMaxLevel" end
   if c.evolveItem and ((profile.items or {})[c.evolveItem] or 0) < 1 then return false, "missingItem" end
   if (profile.gold or 0) < (c.evolveGold or 0) then return false, "gold" end

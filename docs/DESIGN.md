@@ -716,3 +716,27 @@ leader, dungeon or default sim configuration was retuned.
 
 Balance guard: all 102 default configurations (30 runs, 160 samples each) are byte-identical
 to base commit 1d1f4a1. New configurations are opt-in through the `leaders` filter.
+
+
+### Material evolutions (#35)
+
+33 additional base creatures can evolve, with 36 new forms in `Content/Evolutions.lua`.
+Contract-only recruits and existing trophy lines are unchanged. Timber Wolf, Kobold Miner and
+Water Elemental offer two forms; Team's Evolve button opens a picker showing both names and
+stats at the retained level, with cap and skill descriptions in the Choose button tooltips.
+Choosing a form opens the usual cost confirmation. The choice is permanent for that creature.
+
+Each new evolution needs level 12, one material matching its base attribute, and 400 + 200 x
+base rarity gold. Materials are Cinder Shard (Fire), Rime Pearl (Frost), Wildheart Seed (Nature),
+Dawn Crystal (Holy) and Grave Dust (Shadow). After a dungeon's first normal clear, each cleared
+floor of a later Normal or Heroic run has a 20% chance of one material, chosen equally from all
+five. Materials are kept only on victory, shown with the other result items, and stored in the
+item inventory (maximum 9,999 each). A first-clear run and a run saved before this feature do
+not roll materials. Future Candles purchases can use `Game.grantMaterial`; no shop is added here.
+
+Forms retain level, XP, skill level and collection uid. They gain one rarity tier, a higher cap
+(20/25/30), stats scaled by 1.6, the same active with one less turn of base cooldown, and the
+same leader effects plus family HP x1.1. Second branches use HP/ATK x1.45, RCV x1.9, family
+HP x1.15 and an added sub-attribute instead. These growth curves improve all three stats at
+every retained level. New forms reserve an empty `awakenings` table. Existing combat stats,
+skills and the combat/recruiting RNG stream are unchanged.

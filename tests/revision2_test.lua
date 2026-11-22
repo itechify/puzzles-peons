@@ -476,7 +476,7 @@ T.test("evolution at level 12 plus trophy and gold; keeps level, XP and skill", 
   local p = db.profile
   local e = p.collection[1]
   T.eq(P.evolveLevel("murloc_tidehunter"), 12)
-  T.eq(P.evolveLevel("timber_wolf"), nil)
+  T.eq(P.evolveLevel("skeleton"), nil)
   e.level, e.xp, e.skill = 11, 200, 1
   p.items.foe_reaper_core = 1
   p.gold = 5000

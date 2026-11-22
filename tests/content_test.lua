@@ -41,7 +41,7 @@ T.test("creatures reference real skills, items and evolutions", function()
     end
     if c.evolvesTo then
       T.ok(ns.Creatures[c.evolvesTo], key .. " evolvesTo")
-      T.ok(ns.Items[c.evolveItem] and ns.Items[c.evolveItem].kind == "trophy", key .. " evolveItem")
+      T.ok(ns.Items[c.evolveItem] and (ns.Items[c.evolveItem].kind == "trophy" or ns.Items[c.evolveItem].kind == "material"), key .. " evolveItem")
     end
   end
 end)
@@ -275,12 +275,13 @@ T.test("every creature has a source: starters, evolutions, or the recruit of a r
   T.eq(dropped.skeleton, nil, "Skeleton is cut")
 end)
 
-T.test("every creature and enemy has a distinct icon", function()
+T.test("base creatures and enemies have distinct icons; forms may keep their base portrait", function()
   local byIcon = {}
   for _, key in ipairs(sortedKeys(ns.Creatures)) do
     local icon = ns.Creatures[key].icon
-    T.ok(not byIcon[icon], key .. " shares its icon with " .. tostring(byIcon[icon]))
-    byIcon[icon] = key
+    local base = ns.Creatures[key].evolvedFrom
+    T.ok(not byIcon[icon] or (base and ns.Creatures[base].icon == icon), key .. " shares its icon with " .. tostring(byIcon[icon]))
+    if not ns.Creatures[key].evolvedFrom then byIcon[icon] = key end
   end
   local enemyIcon = {}
   for _, key in ipairs(sortedKeys(ns.Enemies)) do
@@ -320,7 +321,7 @@ end)
 
 T.test("evolution card text names the level, trophy and gold", function()
   T.eq({ Describe.evolveNeeds("murloc_tidehunter") }, { "Needs: level 12 + Foe Reaper Core", "600 gold" })
-  T.eq(Describe.evolveNeeds("timber_wolf"), nil)
+  T.eq(Describe.evolveNeeds("skeleton"), nil)
   T.eq({ Describe.skillLevel("murloc_tidehunter", 2) }, { "Skill Lv 2: cd 5->3", true })
   T.eq({ Describe.skillLevel("murloc_tidehunter", 1) }, { "Skill Lv 1: cd 5->4", false })
   T.eq(Describe.skillLevel("murloc_tidehunter", 0), nil)

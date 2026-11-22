@@ -504,3 +504,28 @@ pass through Combat.finishHit and emit standard attack/enemyDefeated events. The
 adds a FOLLOW-UP tag. Combat.planHeal includes flat auto-heal, shared by simulator and commit.
 No new saved state, migrations or WoW APIs. `contractOnly` is content metadata; contract
 eligibility already includes every non-retired, non-evolved recruit.
+
+
+### Evolution extensions (#35)
+
+`Content/Evolutions.lua` loads after Items and registers new creatures, actives, leaders and
+material items without modifying the base roster file. `Progression.evolutionChoices(key)`
+returns an ordered list (empty when there is no evolution); `canEvolve(profile, entry, target?)`
+validates a supplied target. `Game.evolve(db, uid, target?)` requires an explicit target on a
+branching line, rejects in-run changes, and commits the cost and form before returning its
+`evolve` event. Existing single-target callers remain valid.
+
+Materials use optional keys in `profile.items`. Profile repair clamps known material counts
+to integers from 0 to 9,999, replaces malformed counts with zero and preserves unknown keys.
+`Game.grantMaterial(db, key, count)` grants only known materials and positive finite counts;
+the future shop must charge its currency in its own commit before calling this helper.
+No save version or migration changes. `run.materialEligible` is captured at start from a
+prior normal clear; nil disables rolls on old runs. `run.materialRng` is an optional saved
+Park-Miller state, initialized from a separate seed hash only when a floor roll is reached.
+Run repair validates both fields. `Game.rollMaterial` advances only that stream. Floor commits
+append material keys to `run.earned.items`; the existing victory claim guard pays them once.
+Defeat and abandonment discard materials just like other floor items.
+
+UI/Data supplies choice names, current-level stats, cap and skill descriptions. Team renders
+the picker and forwards its explicit target through the existing Game call. Profile.markSeen
+marks both branches so the Creature Book can show them. Rarity cards support four stars.
