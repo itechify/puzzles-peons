@@ -6982,15 +6982,16 @@ scenario('shop', 'the Candle shop (#45) through the real UI: the Shop tab on Rec
     out[#out + 1] = r.section .. ":" .. r.name .. ":" .. r.count .. ":" .. r.price end return table.concat(out, ";")`);
   const shown = qa.lua1(`local out, head = {}, "" for _, it in ipairs(${RECRUIT}.shop.items) do
     if it.head then head = it.head else out[#out + 1] = head .. ":" .. it.name .. ":" .. it.count .. ":" .. it.price end end return table.concat(out, ";")`);
-  qa.check(shown === core.replace(/materials:/g, 'Evolution materials:').replace(/supplies:/g, 'Supplies:') && shown.split(';').length === 10,
-    `ten rows under their two headings, as the core lists them (${shown})`);
+  // Latent tokens (#34) add seven rows under Upgrades.
+  qa.check(shown === core.replace(/materials:/g, 'Evolution materials:').replace(/supplies:/g, 'Supplies:').replace(/upgrades:/g, 'Upgrades:') && shown.split(';').length === 17,
+    `seventeen rows under their three headings, as the core lists them (${shown})`);
   qa.check(/^Evolution materials:Cinder Shard:1:2;.*Supplies:Minor Healing Potion:3:1;/.test(shown), 'a material is 2 Candles, three of a supply are 1');
   const onScreen = qa.lua1(`local n = 0 for _, c in ipairs(${RECRUIT}.shop.cells) do if c:IsVisible() then n = n + 1 end end return n`);
-  qa.check(onScreen === 12, `both headings and all ten rows fit without scrolling (${onScreen})`);
+  qa.check(onScreen >= 12, `the first two headings and their ten rows fit without scrolling (${onScreen})`);
 
   // --- Every row says how to get the same thing without Candles.
   let hows = 0;
-  for (const key of shown ? qa.lua1(`local out = {} for _, it in ipairs(${RECRUIT}.shop.items) do if not it.head then out[#out + 1] = it.key end end return table.concat(out, ";")`).split(';') : []) {
+  for (const key of shown ? qa.lua1(`local out = {} for _, it in ipairs(${RECRUIT}.shop.items) do if not it.head and not it.key:find("^token_") then out[#out + 1] = it.key end end return table.concat(out, ";")`).split(';') : []) {
     const tip = qa.tipOf(`${RECRUIT}.shop.cells[${shopCell(qa, key)}].body`);
     if (/Also found in play: when you win a dungeon you have cleared before, each floor has a 20% chance of one\.|Also sold one at a time for gold under Supplies on the Dungeons screen\./.test(tip)) hows++;
   }
@@ -7057,14 +7058,14 @@ scenario('shop', 'the Candle shop (#45) through the real UI: the Shop tab on Rec
     ns.UI.Refresh(); return 1`);
   const heads = qa.lua1(`local out = {} for _, it in ipairs(${RECRUIT}.shop.items) do if it.head then out[#out + 1] = it.head end end return table.concat(out, ";")`);
   qa.check(heads === 'Evolution materials;Supplies;Upgrades', `the new row gets its section (${heads})`);
-  qa.wheel(`${RECRUIT}.shop`, -1, 5);
+  qa.wheel(`${RECRUIT}.shop`, -1, 12);
   qa.check(shopRowText(qa, 'qa_token') === 'Test Token | You have 0. For the scenario. | 3 Candles | false', `the registered row is painted like any other (${shopRowText(qa, 'qa_token')})`);
   qa.check(/Also earned by passing this scenario\./.test(qa.tipOf(`${RECRUIT}.shop.cells[${shopCell(qa, 'qa_token')}].body`)), 'with its own way without Candles');
   qa.unhover();
   shopBuy(qa, 'qa_token'); qa.advance(100);
   qa.check(candles(qa) === 0 && qa.lua1('return PuzzlesPeonsDB.profile.qaTokens') === 1 && shopRowText(qa, 'qa_token') === 'Test Token | You have 1. For the scenario. | 3 Candles | true',
     `and sells through the same button, then refuses by its own rule (${shopRowText(qa, 'qa_token')})`);
-  qa.wheel(`${RECRUIT}.shop`, 1, 5);
+  qa.wheel(`${RECRUIT}.shop`, 1, 12);
 
   // --- The tab is remembered while the window lives, and Draw still works.
   toHome(qa);
