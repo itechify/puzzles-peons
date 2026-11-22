@@ -79,6 +79,11 @@ local function createDetail(f)
   d.kind:SetPoint("TOPLEFT", X, -30)
   d.kind:SetJustifyH("LEFT")
 
+  -- Awakenings (#5): the creature's passive skills at the right end of the attribute row, one icon each
+  -- (copies in the corner), each with its own tooltip.
+  d.awaken = W.AwakeningChips(d, { size = 16, gap = 2, cols = 5, rows = 1, align = "RIGHT" })
+  d.awaken:SetPoint("TOPRIGHT", -PADX, -27)
+
   d.level = W.Text(d, "normalSmall", nil, "gold")
   d.level:SetPoint("TOPLEFT", X, -48)
   d.level:SetJustifyH("LEFT")
@@ -151,7 +156,7 @@ local function createDetail(f)
   d.train = action(3, { text = "Train", icon = Theme.Icon("gold"), onClick = function() f:Train() end })
   d.evolve = action(4, { text = "Evolve", style = "primary", onClick = function() f:Evolve() end })
 
-  d.parts = { d.portrait, d.name, d.kind, d.level, d.xp, d.stats, d.flavor, d.activeName, d.skillHit, d.activeText,
+  d.parts = { d.portrait, d.name, d.kind, d.awaken, d.level, d.xp, d.stats, d.flavor, d.activeName, d.skillHit, d.activeText,
               d.leaderName, d.leaderNote, d.leaderText, d.trainLine, d.evolveLine,
               d.setLeader, d.addRemove, d.train, d.evolve }
 
@@ -220,6 +225,7 @@ local function updateDetail(f, animateXp)
   Theme.SetColor(d.name, Theme.rarity[def.rarity or 1] or "text")
   for i = 1, 4 do d.stars[i]:SetShown(i <= (def.rarity or 1)) end
   d.kind:SetText(D.attrText(def) .. "   " .. D.familyText(def))
+  d.awaken:SetList(D.creatureAwakenings and D.creatureAwakenings(entry.key) or {})
   d.level:SetText("Level " .. fmtInt(level) .. " / " .. fmtInt(maxLevel))
 
   local xp, need = D.xp(entry)
@@ -396,6 +402,33 @@ local function create(parent)
 
   f.totals = W.Text(f, "highlight", nil, "text")
   f.totals:SetPoint("TOP", 0, -G + 1)
+
+  -- The team's awakenings (#5), right of the totals: one chip per awakening with its total copies.
+  f.awaken = W.AwakeningChips(f, { size = 16, gap = 2, cols = 6, rows = 1 })
+  f.awaken:SetPoint("LEFT", f.totals, "RIGHT", 8, 0)
+
+  -- Totals and chips share the header row with the title and the gold: centred together, never over either,
+  -- with as many chips as fit (the last one says "+N" for the rest).
+  -- parts = { "HP n", "RCV n", "Move n s" } or nil. With many awakenings the parts close up first.
+  function f:LayoutTotals(parts)
+    local D = UI.Data
+    local list = (parts and D.teamAwakenings) and D.teamAwakenings() or {}
+    local left = G + (self.header:GetStringWidth() or 0) + 12
+    local right = 400 - G - (self.gold.text:GetStringWidth() or 0) - 20 - 10
+    local tw, cols = 0, 0
+    for _, sep in ipairs({ "    ", "  " }) do
+      self.totals:SetText(parts and table.concat(parts, sep) or "")
+      tw = self.totals:GetStringWidth() or 0
+      cols = math.floor((right - left - tw - 8 + 2) / 18)
+      if cols >= math.min(#list, 4) then break end
+    end
+    self.awaken:SetList(cols >= 1 and list or {}, math.max(1, cols))
+    local cw = self.awaken:UsedWidth()
+    local w = tw + (cw > 0 and (8 + cw) or 0)
+    local x = math.max(left, math.min(math.floor((400 - w) / 2), math.floor(right - w)))
+    self.totals:ClearAllPoints()
+    self.totals:SetPoint("TOPLEFT", self, "TOPLEFT", x, -G + 1)
+  end
 
   -- Saved teams: five tabs above the slots. The hint beside them goes once there is a second team, and
   -- Clear comes then (with one team there is nothing to clear).
@@ -876,13 +909,14 @@ local function create(parent)
 
     local preview = D.teamPreview()
     if preview then
-      local text = "HP " .. fmt(preview.hp) .. "    RCV " .. fmt(preview.rcv)
+      local parts = { "HP " .. fmt(preview.hp), "RCV " .. fmt(preview.rcv) }
       if preview.moveTime and ns.Describe and ns.Describe.seconds then
-        text = text .. "    Move " .. ns.Describe.seconds(preview.moveTime)
+        parts[3] = "Move " .. ns.Describe.seconds(preview.moveTime)
       end
-      self.totals:SetText(text)
+      self:LayoutTotals(parts)
     else
       self.totals:SetText("")
+      self:LayoutTotals(nil)
     end
     -- Each skill line ends with the members its multipliers reach ("Affects: Tidehunter, Forager."), and a
     -- skill that reaches one member or none with what it is for ("Works best with: Gnolls, Beasts.").

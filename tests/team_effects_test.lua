@@ -71,7 +71,8 @@ T.test("ATK and RCV down multiply separately, persist over reload and floor, exp
   local atk, heal = C.planAttacks(r, summary)[1].raw, C.planHeal(r, summary)
   act(r, "weaken_team"); act(r, "wither_team")
   T.near(C.planAttacks(r, summary)[1].raw, atk * 0.75)
-  T.eq(C.planHeal(r, summary), math.floor(r.rcv * C.comboMult(summary.total) * ns.Skills.healMult(ns.Skills.leaderDefs(r)) * 0.75))
+  -- The Kobold squad carries an Enhanced Heal Orbs (#5): heal combos x1.1, before every other factor.
+  T.eq(C.planHeal(r, summary), math.floor(r.rcv * ns.Awaken.orbMult(ns.Awaken.totals(r), "heal", 3) * C.comboMult(summary.total) * ns.Skills.healMult(ns.Skills.leaderDefs(r)) * 0.75))
   db = ns.Game.init(U.deepCopy(db)); r = db.run
   r.floor = 2; ns.Run.spawnFloor(r, ns.RNG.new(9), {}, false)
   T.eq(r.status.atkDown.reduce, 0.25); T.eq(r.status.rcvDown.turns, 2)
@@ -152,7 +153,7 @@ T.test("team penalties multiply with buffs and Veil; absent statuses keep normal
   local atk = C.planAttacks(r,summary)[1].raw
   act(r,"weaken_team"); act(r,"wither_team")
   T.near(C.planAttacks(r,summary)[1].raw, atk * 0.75)
-  T.eq(C.planHeal(r,summary), math.floor(r.rcv * C.comboMult(2) * ns.Skills.healMult(ns.Skills.leaderDefs(r)) * 0.5 * 0.75))
+  T.eq(C.planHeal(r,summary), math.floor(r.rcv * ns.Awaken.orbMult(ns.Awaken.totals(r), "heal", 3) * C.comboMult(2) * ns.Skills.healMult(ns.Skills.leaderDefs(r)) * 0.5 * 0.75))
   r.status = nil
   T.ok(#C.planAttacks(r,summary) > 0)
   T.ok(C.planHeal(r,summary) > 0)

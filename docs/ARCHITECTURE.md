@@ -24,20 +24,23 @@ state. Reloading mid-presentation shows the committed state. Rewards are granted
   Skills, Run, Profile, Progression, Economy, Save, Describe, Book, Draws, Shop, Game`.
   - `Shop` the Candle shop: rows from `Content/Shop.lua` (loaded last of the Content files) and a registry of row kinds. See "Core/Shop API".
   - `Draws` recruit draws for Candles: the pool, the rates, the pity and the saved generator. A commit layer of its own, see "Core/Draws API".
+- **Core (pure Lua; no WoW API, no frames, no `GetTime`)**, loaded by `tests/loader.lua` in this order: `Util, RNG, Board, DragPath, Awaken, Combat,
+  Skills, Run, Profile, Progression, Economy, Ranked, Save, Describe, Book, Game`.
+  - `Awaken` (awakenings, #5): `Awaken.totals(run)` is the one place that decides a turn's active awakenings (every member's list, or none while
+    `run.status.awokenBind.turns > 0`, the hook for Awoken Bind #17). Hooks the formulas call: `orbMult(totals, orb, count)` (per combo, in
+    `Combat.planAttacks` and `planHeal`), `memberMult(run, member, summary)` (Enhanced Combos), `moveTime(totals)` (`Combat.moveTime`),
+    `skillBoost(totals)` (`Run.applySkillBoost` at `Run.new`), `statMults` / `applyStats` (`Run.member`). Each gives exactly x1 / 0 for a team with
+    none. A new kind (#6 shapes, #7 resists and killers) is a data entry plus one hook here; `Awaken.order()` is the deterministic evaluation order.
   - `Board` grid, matching, gravity, skyfall (`Board.resolve`); `DragPath` the swap path of a gesture; `RNG` the saved generator.
   - `Combat` formulas, targeting, enemy actions and statuses, Heroic modifiers; `Skills` actives, supplies, leader multipliers.
   - `Run` building and validating a run; `Profile` the profile shape, repair and recruiting; `Progression` levels, training, evolution, contracts, medals.
   - `Describe` turns state and content into player text (UI code never builds game text itself); `Save` versions and migrations; `Game` the commit layer.
   - `Book` the Creature Book's read model (#36): states, entries, groups, counts and the detail of one creature, from the profile and the content.
-  Skills, Run, Profile, Progression, Ranked, Save, Describe, Game`.
-  - `Board` grid, matching, gravity, skyfall (`Board.resolve`); `DragPath` the swap path of a gesture; `RNG` the saved generator.
-  - `Combat` formulas, targeting, enemy actions and statuses, Heroic modifiers; `Skills` actives, supplies, leader multipliers.
-  - `Run` building and validating a run; `Profile` the profile shape, repair and recruiting; `Progression` levels, training, evolution, contracts, medals.
-  - `Ranked` (Revision 9, #38) scores a victory of a score-ranked dungeon and records its personal best and claimed ranks; `Describe` turns state and content into player text (UI code never builds game text itself); `Save` versions and migrations; `Game` the commit layer.
+  - `Ranked` (Revision 9, #38) scores a victory of a score-ranked dungeon and records its personal best and claimed ranks.
 - **Content (pure data tables)**, defined after Core, read lazily by Core at call time so the order between Core and Content is free:
-  `AssetIds` (verified client ids, written by the extraction tool), `Orbs`, `Skills` (actives, leaders, enemy actions), `Creatures` (and
+  `AssetIds` (verified client ids, written by the extraction tool), `Orbs`, `Skills` (actives, leaders, enemy actions), `Awakenings` (#5), `Creatures` (and
   `Starters`), `Enemies`, `Dungeons` (and medals, Heroic specs, tutorial), `Items` (trophies and supplies).
-- **UI (presentation)**, in this order: `Theme, Widgets, Cards, TeamTabs, CollectionBar, Data, Data/{Dungeons,Skills,Supplies,Results,Teams,Book}, Sequencer, Sound, OrbArt, Models,
+- **UI (presentation)**, in this order: `Theme, Widgets, Cards, TeamTabs, CollectionBar, AwakeningChips, Data, Data/{Dungeons,Skills,Supplies,Results,Teams,Awakenings,Book,Economy}, Sequencer, Sound, OrbArt, Models,
   BoardView, MainFrame, SelfCheck`, then `Screens/*`, then `Main.lua`.
   - `Economy` the earned currency (Candles): balance, meter, weekly caps, idempotency keys and ledger. A commit layer of its own, see "Core/Economy API".
 - **Content (pure data tables)**, defined after Core, read lazily by Core at call time so the order between Core and Content is free:
@@ -112,7 +115,8 @@ run = {
   firstClear = nil | true,
   board = { cols, rows, cells, fx = nil | {...}, meta = nil | {...}, mods = nil | {...} },   -- see Board above; saved as the table itself
   hp, maxHp, rcv,
-  team = { { uid, key, level, hp, atk, rcv, attr, sub, family, family2?, active, cd, cdMax, bound, helper = true|nil }, ... },  -- snapshot at start, slot 1 = leader
+  team = { { uid, key, level, hp, atk, rcv, attr, sub, family, family2?, active, cd, cdMax, bound, helper = true|nil,
+             awakenings = nil | { key, ... } }, ... },  -- snapshot at start, slot 1 = leader; hp/atk/rcv include stat awakenings
   target = nil | enemyIndex,
   enemies = { { key, hp, maxHp, atk, def, attr, cd, cdMax, step, dead, elite = true|nil, endure = n|nil, chance = p|nil,
                 intent = { action, text, icon, ... }, thresholds = {...}, pattern = {...}, fired = {k = true}, fresh = true|nil,
@@ -188,6 +192,8 @@ newer build keeps its version and only gets what this build needs repaired. A sh
 - (no version) The Candle shop (#45) adds no saved field at all: it writes the `items` and `bag` tables that already exist.
 - (no version) Recruit draws and continues (#43, #44) add only optional fields: `profile.draws`, `run.downed`, `run.continues` and `rewards.continues`.
   An older build abandons a downed run it finds (0 HP) as it would any run it cannot resume.
+- (no version) Awakenings (#5) add only the optional `run.team[i].awakenings` list. A run saved before them has none and plays as before until it ends;
+  `Run.validate` repairs a malformed list (strings only, nil when empty; an unknown key is kept and ignored) and never rejects the run for it.
 - (no version) Candles (#42) add only the optional `profile.economy` table (nil until the first grant, cleaned by `Economy.repair`) and the `toasts`
   setting (filled with its default like any setting), so no migration: an old save has no Candles and an older build keeps the table untouched.
 - (no version) Tape, clouds, spinners, hidden orbs, dimmed orbs and the forced start (#20 to #25) add only optional fields (`board.tape`, `board.cloud`, `board.spin`, the `hidden` and `unmatchable` modifiers in `board.mods`,
@@ -348,11 +354,12 @@ without the maps), then (unless an explosion felled the team) `countdown` for ea
 - `runStart {runId, dungeon, board, hp, maxHp, tutorial?, heroic?, modifier?}`: first event of `startRun`.
 - `board {before, steps, after, swaps}`: the board view animates the matches. `steps[k].combos[j].n` is the running combo number (1-based across cascades).
 - `comboTotal {combos, mult}`.
-- `attack {slot, attr, raw, targets = { {enemy, amount, hp, mult = "weak"|"strong"|nil, absorbed, nullified, need?, endured?, killed} }, mass, sub, breakdown = {combo, leader, cond, buff}, leaderFired?}`.
+- `attack {slot, attr, raw, targets = { {enemy, amount, hp, mult = "weak"|"strong"|nil, absorbed, nullified, need?, endured?, killed} }, mass, sub, breakdown = {combo, leader, cond, buff, awaken?, awakenFired?}, leaderFired?}`.
+  `awaken` (#5) is the awakenings' part of this attack (orb awakenings x Enhanced Combos; nil when x1), `awakenFired` the self awakenings that applied. Main and sub attacks have their own breakdown.
   `raw` is damage before attribute, shields and DEF; `leader` is every leader/helper multiplier together (after the x8 cap); `cond` is the board-conditional part.
   For `absorbed` targets `amount` is the HP the enemy gained. `need` = the combos a shield asked for (when `nullified`); `endured` = the hit was capped so an enemy kept 1 HP (tutorial).
   A phased enemy is never in `targets`; an attack with nothing to hit emits no `attack` event.
-- `heal {amount, hp, cured}`: only when a Heal combo matched (the veil multiplies it).
+- `heal {amount, hp, cured, awaken?}`: only when a Heal combo matched (the veil multiplies it). `awaken` (#5): the Enhanced Heal Orbs multiplier when one applied.
 - `enemyDefeated {enemy, drop?, chance?}`: `chance` is the drop chance that was rolled, pity included.
 - `enemyStatus {enemy, status = "enraged", mult}` or `{enemy, status = "threshold", action, phase?}`: changes what the enemy does next, never what lands this turn; a refreshed `intent` follows.
   `phase = true` when the threshold also swapped the enemy's pattern (a second phase: the threshold action first, then the new pattern from its first action).
@@ -462,7 +469,9 @@ medals (medal gold goes to `profile.gold` but is not in `rewards.gold`); `reward
 ## Content contracts
 
 - `Orbs.lua`: `ns.Orbs.info[type] = {name, color, glow, icon, short}`; `ns.Orbs.mult(atkAttr, defAttr)`.
-- `Creatures.lua`: `ns.Creatures[key] = { name, short?, family, family2?, attr, sub, rarity, maxLevel, hp = {l1, max}, atk, rcv, active, leader, evolvesTo, evolveItem, evolveGold, asset, icon, flavor, retired? }`;
+- `Awakenings.lua` (#5): `ns.Awakenings[key] = { name, short, kind, scope = "team"|"self", icon, ...params }` (kinds `orb{orb, pct, bigPct, big}`, `combos{n, mult}`, `time{seconds}`,
+  `skillBoost{turns}`, `stat{stat, pct}`; the file header has the rules) and `ns.AwakeningOrder` (display and evaluation order). Icons are verified client icons (`tests/awaken_test.lua` checks them).
+- `Creatures.lua`: `ns.Creatures[key] = { name, short?, family, family2?, attr, sub, rarity, maxLevel, hp = {l1, max}, atk, rcv, active, leader, awakenings = {key, ...}, evolvesTo, evolveItem, evolveGold, asset, icon, flavor, retired? }`;
   `short` is the name on the Results recruit row when the full one does not fit; `ns.Starters`; `ns.RarityCap`.
 - `Enemies.lua`: `ns.Enemies[key] = { name, short?, attr, hp, atk, def, cd, pattern = {actionKeys}, preemptive, thresholds = {{below, enrage|action, pattern?}}, recruit, dropRate, asset, icon, boss?, elite? }`
   (`short`: the battle name when the full one does not fit its 120 px row at 11 pt); `ns.BOSS_REPEAT_DROP = 0.25`.
@@ -510,6 +519,12 @@ medals (medal gold goes to `profile.gold` but is not in `rewards.gold`); `reward
   to calibrate the emulator's text metrics (`docs/EMULATOR.md`, "Text metrics").
 - Window: `PuzzlesPeonsFrame` (in `UISpecialFrames`), content 400 x 660 px unscaled, movable by the title bar, scaled by a corner grip from `UI.MinScale()` (a board cell stays >= 36 physical px) to 1.4. Position and scale are saved.
   Battle layout top to bottom: scene about 250 px, team strip about 74 px, team HP bar about 18 px, board 6 x 5 cells of 64 px = 384 x 320. The window swallows the mouse wheel so it never zooms the camera; lists have their own handler.
+- Awakenings (#5): `W.AwakeningChips(parent, {size, gap, cols, rows, align})` (`UI/AwakeningChips.lua`) draws icons with the copy count in the corner and a tooltip each;
+  `:SetList(list, maxCols)` shows as many as fit (the last one "+N", whose tooltip lists the rest) and sizes the frame to them, `:UsedWidth()`. `UI/Data/Awakenings.lua` adds
+  `D.awakening(key)`, `D.creatureAwakenings(key)`, `D.awakeningLines(key)` (creature tooltips), `D.teamAwakenings()` (the active team, from `teamPreview().members`) and
+  `D.teamAwakeningsTip`. Text comes from `Describe.awakening`, `Describe.awakeningTotal`, `Describe.awakeningList` and `Describe.teamAwakenings`. The Team detail panel shows them
+  at the right of the attribute line (`d.awaken`), the Team header right of the totals (`f.awaken`, laid out by `f:LayoutTotals` between the title and the gold, closing the
+  totals' spacing first), Home right of the team cards (`team.awaken`, two columns, three rows).
 - Saved teams: `W.TeamTabs(parent, opts)` (`UI/TeamTabs.lua`) draws the tabs and reports clicks (`onPick(team)`); `ns.UI.Data` (`Data/Teams.lua`) has `teams`, `teamCount`, `teamName`,
   `switchTeam`, `newTeam` (copy the active team into a free place and switch), `clearTeam`, `teamTooltip`, `restricted` and `restrictedLines`.
   Team shows all five places in a row between the header and the slots (number plus leader icon, "+" for a free place: a click saves a copy of the current team there), and a Clear button once

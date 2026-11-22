@@ -197,9 +197,16 @@ function D.skill(entry)
 end
 
 -- { hp, atk, rcv } at a level.
+-- A creature's HP / ATK / RCV at a level (with its plus points and limit break when `entry` is given), with its stat
+-- awakenings (#5): what it brings to a run (Run.member).
 function D.stats(key, level, entry)
   local P = ns.Progression
-  if P and P.stats then return P.stats(key, level or 1, entry) end
+  if P and P.stats then
+    local s = P.stats(key, level or 1, entry)
+    local def = D.def(key)
+    if def and ns.Awaken and ns.Awaken.applyStats then s = ns.Awaken.applyStats(def, s) end
+    return s
+  end
   local def = D.def(key)
   local function first(range)
     if type(range) == "table" then return range[1] or 0 end
@@ -418,6 +425,13 @@ function D.creatureTooltip(info)
   body[#body + 1] = D.attrText(def) .. "  " .. D.familyText(def) .. "  " .. Theme.Paint("gold", stars)
   body[#body + 1] = { "Level " .. fmtInt(level) .. " / " .. fmtInt(D.entryCap(info)), "dim" }
   body[#body + 1] = "HP " .. fmtInt(s.hp) .. "   ATK " .. fmtInt(s.atk) .. "   RCV " .. fmtInt(s.rcv)
+  -- Awakenings (#5): one line each, icon first (UI/Data/Awakenings.lua).
+  local awakenings = D.awakeningLines and D.awakeningLines(info.key) or {}
+  if #awakenings > 0 then
+    body[#body + 1] = " "
+    body[#body + 1] = { "Awakenings", "gold" }
+    for _, line in ipairs(awakenings) do body[#body + 1] = line end
+  end
   local active = D.active(def.active, info.skill)
   if active then
     body[#body + 1] = " "

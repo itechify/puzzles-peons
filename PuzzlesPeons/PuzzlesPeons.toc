@@ -15,6 +15,7 @@ Core\Util.lua
 Core\RNG.lua
 Core\Board.lua
 Core\DragPath.lua
+Core\Awaken.lua
 Core\Combat.lua
 Core\Skills.lua
 Core\Run.lua
@@ -36,6 +37,7 @@ Content\AssetIds.lua
 Content\EvolutionArt.lua
 Content\Orbs.lua
 Content\Skills.lua
+Content\Awakenings.lua
 Content\Creatures.lua
 Content\ActiveFx.lua
 Content\Enemies.lua
@@ -51,12 +53,14 @@ UI\Widgets.lua
 UI\Cards.lua
 UI\TeamTabs.lua
 UI\CollectionBar.lua
+UI\AwakeningChips.lua
 UI\Data.lua
 UI\Data\Dungeons.lua
 UI\Data\Skills.lua
 UI\Data\Supplies.lua
 UI\Data\Results.lua
 UI\Data\Teams.lua
+UI\Data\Awakenings.lua
 UI\Data\Book.lua
 UI\Data\Economy.lua
 UI\Data\Draws.lua

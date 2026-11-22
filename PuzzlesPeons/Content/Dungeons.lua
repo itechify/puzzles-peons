@@ -63,7 +63,7 @@ ns.Dungeons = {
                 trophy = "hogger_paw" },
     medals = {
       cleared = { gold = 50 },
-      swift = { turns = 10, gold = 75 },
+      swift = { turns = 9, gold = 75 },
       restricted = { rule = "noFire", text = "No Fire creatures (main or sub attribute, helper included)", gold = 75 },
     },
     art = { background = "elwynn", icon = I .. "INV_Misc_Head_Gnoll_01" },
@@ -71,7 +71,7 @@ ns.Dungeons = {
       modifier = { key = "blightSkyfall", name = "Kobold Candlesmoke", weight = 0.6,
         text = "Blight orbs fall in with the rest. Match them away before they clog the board." },
       recommended = 8,
-      hpMult = 4.5, atkMult = 3.5, rewardMult = 1.5, contractGain = 2, bossDrop = 0.5,
+      hpMult = 5.2, atkMult = 3.8, rewardMult = 1.5, contractGain = 2, bossDrop = 0.5,
       -- The Stonetusk Boar opens with a charge: the next move has to start from one marked orb.
       hazards = { stonetusk_boar = { "charge_mark" } },
       medal = { gold = 150 },
@@ -140,7 +140,7 @@ ns.Dungeons = {
       modifier = { key = "scorched", name = "Scorched Fields", heal = 0.5,
         text = "Heal orbs fall half as often. Don't waste any." },
       recommended = 12,
-      hpMult = 4, atkMult = 1.35, rewardMult = 1.5, contractGain = 2, bossDrop = 0.5,
+      hpMult = 4, atkMult = 1.4, rewardMult = 1.5, contractGain = 2, bossDrop = 0.5,
       -- The Watchman opens with a flask: three Poison orbs; the Dust Devil opens by kicking up a cloud over a 3x2 patch.
       hazards = { defias_watchman = { "poison_flask" }, dust_devil = { "dust_cloud" } },
       medal = { gold = 300 },
@@ -162,7 +162,7 @@ ns.Dungeons = {
                 trophy = "vancleef_bandana" },
     medals = {
       cleared = { gold = 150 },
-      swift = { turns = 13, gold = 250 },
+      swift = { turns = 12, gold = 250 },
       restricted = { rule = "noHealers", text = "No healers: no creature whose active heals (helper included)", gold = 250 },
     },
     art = { background = "deadmines", icon = I .. "INV_Misc_Bandana_03" },
@@ -170,9 +170,9 @@ ns.Dungeons = {
       modifier = { key = "fog", name = "Fog of the Foundry", seconds = 1, combos = 1,
         text = "You get 1 s less to move, and boss shields need 1 more combo." },
       recommended = 16,
-      -- atkMult 2.05 (was 1.9): the Engineer's tape and VanCleef's smokescreen each take the place of an attack, which made the sim
-      -- 12 to 27 points easier (pooled win rate 61% to 73%); 2.05 puts it back at about 62%.
-      hpMult = 2.5, atkMult = 2.05, rewardMult = 1.5, contractGain = 2, bossDrop = 0.5,
+      -- atkMult: the awakenings pass's 1.8 plus the hazards pass's 0.15 (the Engineer's tape and VanCleef's smokescreen each
+      -- take the place of an attack). Re-measured by the balance pass after both merged.
+      hpMult = 2.35, atkMult = 1.95, rewardMult = 1.5, contractGain = 2, bossDrop = 0.5,
       -- The Goblin Engineer opens by taping a column shut; VanCleef opens in a smokescreen that covers five orbs.
       hazards = { goblin_engineer = { "duct_tape" }, edwin_vancleef = { "smokescreen" } },
       medal = { gold = 500 },
@@ -198,7 +198,7 @@ ns.Dungeons = {
                 trophy = "arugal_staff" },
     medals = {
       cleared = { gold = 200 },
-      swift = { turns = 14, gold = 350 },
+      swift = { turns = 13, gold = 350 },
       restricted = { rule = "noShadow", text = "No Shadow creatures (main or sub attribute, helper included)", gold = 350 },
     },
     art = { background = "shadowfang", icon = I .. "Achievement_Boss_ArchmageArugal" },
@@ -207,9 +207,10 @@ ns.Dungeons = {
       modifier = { key = "bloodmoon", name = "Blood Moon", below = 0.75,
         text = "Every enemy enrages the first time it drops below three quarters of its HP. Finish what you start." },
       -- Normal Shadowfang is already tuned against evolved leaders at 18, so its Heroic needs far less on
-      -- top: x1.25 / x1.15 puts evolved leaders with a helper at about 60-70% at levels 20-22 (sim, Revision 5).
+      -- top: x1.25 / x1.15 put evolved leaders with a helper at about 60-70% at levels 20-22 (sim, Revision 5); x1.1 / x1.1
+      -- since awakenings (#5), whose normal-mode HP rise this Heroic also carries (DESIGN.md "Pacing targets").
       recommended = 20,
-      hpMult = 1.25, atkMult = 1.15, rewardMult = 1.5, contractGain = 2, bossDrop = 0.5,
+      hpMult = 1.1, atkMult = 1.1, rewardMult = 1.5, contractGain = 2, bossDrop = 0.5,
       -- Springvale opens by chaining four orbs; the Tormented Spirit opens with a chill that dims four. Spectral Wail and the Purification Draught unlock them.
       hazards = { commander_springvale = { "chains_of_justice" }, tormented_spirit = { "numbing_chill" } },
       medal = { gold = 700 },
@@ -235,7 +236,7 @@ ns.Dungeons = {
                 trophy = "fathom_core" },
     medals = {
       cleared = { gold = 250 },
-      swift = { turns = 15, gold = 400 },
+      swift = { turns = 14, gold = 400 },
       restricted = { rule = "noFrost", text = "No Frost creatures (main or sub attribute, helper included)", gold = 400 },
     },
     art = { background = "blackfathom", icon = I .. "Achievement_Boss_Bazil_Akumai" },
@@ -245,9 +246,10 @@ ns.Dungeons = {
       modifier = { key = "tide", name = "The Tide Rises", turns = 1,
         text = "Every flood lasts one turn longer." },
       -- Revision 7.1: x1.05 / x1.0 (was x1.1 / x1.05). The sim lost 10 to 20 points to the old bump on top of the tide,
-      -- which left the Murloc squad at 57% and the Peon squad (with the Whelp) at 41%.
+      -- which left the Murloc squad at 57% and the Peon squad (with the Whelp) at 41%. x1 / x1 since awakenings (#5): the
+      -- normal enemies rose by x1.2 HP and x1.05 ATK, and this Heroic carries that.
       recommended = 24,
-      hpMult = 1.05, atkMult = 1.0, rewardMult = 1.5, contractGain = 2, bossDrop = 0.5,
+      hpMult = 1.0, atkMult = 1.0, rewardMult = 1.5, contractGain = 2, bossDrop = 0.5,
       -- The Twilight Aquamancer opens with a whirlpool: four cells that spin their orb with every swap.
       hazards = { twilight_aquamancer = { "whirlpool" } },
       medal = { gold = 850 },
@@ -272,7 +274,7 @@ ns.Dungeons = {
                 trophy = "thermaplugg_gyro_core" },
     medals = {
       cleared = { gold = 300 },
-      swift = { turns = 12, gold = 450 },
+      swift = { turns = 13, gold = 450 },
       restricted = { rule = "smallTeam", text = "Bring at most 3 creatures (helper included)", gold = 450 },
     },
     art = { background = "gnomeregan", icon = I .. "INV_Misc_Bomb_04" },

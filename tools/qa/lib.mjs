@@ -461,6 +461,13 @@ export class QA {
             if combo.type == "blight" and ${opts.preferBlight ? 'true' : 'false'} then score = score + 25 end
           end
           if ${opts.weak ? 'true' : 'false'} then score = 1000 - score - #path end
+          -- healOnly: heal the team without hurting anyone (Heal combos up, the team's attack colours down).
+          if ${opts.healOnly ? 'true' : 'false'} then
+            score = 1000 - #path
+            for _, combo in ipairs(res.combos) do
+              if combo.type == "heal" then score = score + 20 elseif attrs[combo.type] then score = score - 60 end
+            end
+          end
           if score > bestScore then best, bestScore = path, score end
         end
       end

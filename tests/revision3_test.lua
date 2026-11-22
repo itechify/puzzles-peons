@@ -498,7 +498,7 @@ local function names(keys)
   return out
 end
 
-T.test("medalsMissed: Swift need 10 got 13; Restricted names the offending members; Cleared after a defeat", function()
+T.test("medalsMissed: Swift need 9 got 13; Restricted names the offending members; Cleared after a defeat", function()
   local db = newDb("kobold")
   local rw = winRun(db, "elwynn", 4, { turn = 12 })
   T.eq(rw.result, "victory")
@@ -506,11 +506,11 @@ T.test("medalsMissed: Swift need 10 got 13; Restricted names the offending membe
   local missed = rw.medalsMissed
   T.eq(#missed, 2)
   T.eq(missed[1].id, "swift")
-  T.eq(missed[1].need, 10)
+  T.eq(missed[1].need, 9)
   T.eq(missed[1].got, 13)
   T.eq(missed[1].met, false)
   T.eq(missed[1].name, "Swift")
-  T.eq(missed[1].desc, "Win in 10 turns or fewer")
+  T.eq(missed[1].desc, "Win in 9 turns or fewer")
   T.eq(missed[2].id, "restricted")
   T.eq(missed[2].need, ns.Dungeons.elwynn.medals.restricted.text)
   T.eq(missed[2].got, names({ "kobold_geomancer", "kobold_vermin", "kobold_laborer" }))

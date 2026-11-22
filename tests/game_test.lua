@@ -74,7 +74,12 @@ T.test("startRun builds a run with intents, partly charged actives and a team sn
   T.eq(events[1].type, "runStart")
   T.eq(ofType(events, "floorStart")[1].floor, 1)
   T.eq(#run.team, 4)
-  for _, m in ipairs(run.team) do T.eq(m.cd, math.max(1, m.cdMax - 2), "starts charged: max(1, cd - 2)") end
+  -- The Murloc squad carries two Skill Boosts (Forager, Oracle): every active starts 2 turns more charged, never below 1.
+  local boost = ns.Awaken.skillBoost(ns.Awaken.teamCounts(run.team))
+  T.eq(boost, 2, "two Skill Boosts on the Murloc squad")
+  for _, m in ipairs(run.team) do
+    T.eq(m.cd, math.max(1, math.max(1, m.cdMax - 2) - boost), "starts charged: max(1, cd - 2), then Skill Boost")
+  end
   for _, e in ipairs(run.enemies) do
     T.ok(e.intent and e.intent.text, "intent shown before the first move")
   end
@@ -122,7 +127,7 @@ T.test("a move resolves the board and emits events in turn order", function()
   T.ok(text:find("attack") < text:find("cooldowns"), "attacks before statuses")
   T.ok(text:find("cooldowns") < text:find("countdown"), "statuses before countdowns")
   T.eq(db.run.turn, 1)
-  for _, m in ipairs(db.run.team) do T.eq(m.cd, math.max(1, m.cdMax - 2) - 1) end
+  for _, m in ipairs(db.run.team) do T.eq(m.cd, math.max(0, math.max(1, math.max(1, m.cdMax - 2) - 2) - 1)) end
 end)
 
 T.test("floors advance with new enemies; the last floor is the boss; victory claims rewards", function()
@@ -439,11 +444,12 @@ end)
 T.test("moveTime combines the setting, the leader and statuses", function()
   local db = newDb("kobold")
   Game.startRun(db, "elwynn", 8)
-  T.eq(Game.moveTime(db), 7.5)
+  -- 6 s standard + 1.5 s leader + 0.5 s for the Geomancer's Extend Time awakening.
+  T.eq(Game.moveTime(db), 8)
   db.settings.moveTime = "relaxed"
-  T.eq(Game.moveTime(db), 9.5)
+  T.eq(Game.moveTime(db), 10)
   db.run.status.haste = { seconds = 1, turns = 1 }
-  T.eq(Game.moveTime(db), 8.5)
+  T.eq(Game.moveTime(db), 9)
 end)
 
 T.test("setTarget picks a living enemy and ignores dead or missing ones", function()

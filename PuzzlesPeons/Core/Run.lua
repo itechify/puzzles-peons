@@ -27,10 +27,13 @@ function Run.startCd(cdMax)
   return math.max(1, (cdMax or 0) - Run.START_CHARGE)
 end
 
--- Snapshot of one collection entry as a team member.
+-- Snapshot of one collection entry as a team member. Awakenings (#5): the creature's list is copied
+-- (`awakenings`, nil when it has none) and its stat awakenings are in hp / atk / rcv.
 function Run.member(entry)
   local c = ns.Creatures[entry.key]
+  local awakenings = ns.Awaken.copyList(c.awakenings)
   local s = ns.Progression.entryStats(entry)
+  if awakenings then s = ns.Awaken.applyStats({ awakenings = awakenings }, s) end
   local cdMax = ns.Progression.cdMax(c.active, entry.skill or 0)
   return {
     uid = entry.uid, key = entry.key, level = entry.level or 1, skill = entry.skill or 0,
@@ -38,7 +41,19 @@ function Run.member(entry)
     attr = c.attr, sub = c.sub, family = c.family, family2 = c.family2,
     active = c.active, leader = c.leader, cd = Run.startCd(cdMax), cdMax = cdMax, bound = 0,
     plus = entry.plus and Util.deepCopy(entry.plus) or nil, limitBreak = entry.limitBreak,
+    awakenings = awakenings,
   }
+end
+
+-- Skill Boost (#5): every active of the team starts `boost` turns more charged, but never ready before the
+-- first move (at least 1, the rule Run.startCd keeps). Members are run snapshots; changes them in place.
+function Run.applySkillBoost(team)
+  local boost = ns.Awaken.skillBoost(ns.Awaken.teamCounts(team))
+  if boost <= 0 then return 0 end
+  for _, m in ipairs(team) do
+    if type(m.cd) == "number" and m.cd > 1 then m.cd = math.max(1, m.cd - boost) end
+  end
+  return boost
 end
 
 -- Members for a list of uids (leader first). Missing uids are skipped. helperUid (optional) is
@@ -275,6 +290,7 @@ function Run.new(profile, dungeonKey, seed, opts)
   opts = opts or {}
   local dungeon = ns.Dungeons[dungeonKey]
   local team = Run.teamMembers(profile, nil, opts.borrowed)
+  Run.applySkillBoost(team)
   local maxHp, rcv = Run.teamTotals(team)
   local run = {
     id = opts.id, dungeon = dungeonKey, floor = 1, floors = #dungeon.floors, turn = 0,
@@ -423,6 +439,9 @@ function Run.validate(run)
       if type(m.borrowed) ~= "table" or type(m.borrowed.from) ~= "string" then m.borrowed = nil
       else m.uid = nil end
     end
+    -- Awakenings (#5) are optional: a malformed list is repaired (strings only, nil when empty), never a reason
+    -- to drop the run. An unknown key (a newer build's) is kept; the formulas skip it.
+    m.awakenings = ns.Awaken.copyList(m.awakenings)
   end
   if type(run.enemies) ~= "table" or #run.enemies == 0 then return false, "enemies" end
   local living = 0

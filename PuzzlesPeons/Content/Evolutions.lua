@@ -73,7 +73,9 @@ local function register(row, branch)
   form.maxLevel = ns.RarityCap[form.rarity]
   form.evolvedFrom, form.evolvesTo = base, nil
   form.evolveItem, form.evolveGold, form.evolutionChoices = nil, nil, nil
-  form.awakenings = {}
+  -- Awakenings (#5): the base's list plus the form's own orb (a branch form's new colour), so a form has one more (at most 5).
+  form.awakenings = ns.Util.copy(c.awakenings or {})
+  if #form.awakenings < 5 then form.awakenings[#form.awakenings + 1] = "enhanced_" .. (branch and row[4] or c.attr) end
   local art = ns.EvolutionArt[key]
   form.asset, form.icon = key, art.icon
   form.sub = branch and row[4] or form.sub

@@ -122,6 +122,39 @@ actions, plus optional HP-threshold overrides that fire once and an optional pre
 Elite enemies (a floor's `elite`) always spawn first. The tutorial floor uses `endure`: an enemy that cannot drop below 1 HP
 until a given move.
 
+## Awakenings
+
+Every creature carries 2 to 5 awakenings, passive skills listed in `Content/Creatures.lua` (`awakenings`) and defined in `Content/Awakenings.lua`.
+An evolved form has more than the creature it evolves from. A key can appear twice on one creature, and the copies add up. Awakenings are always on:
+they do not depend on level, slot or leader. Some count for the whole team: every copy on any of the five members (helper included) adds to the
+team's total, and the total helps everyone. The rest help only the creature that carries them.
+
+| Awakening | Scope | Effect per copy |
+|---|---|---|
+| Enhanced Fire / Frost / Nature / Holy / Shadow Orbs | team | each combo of that orb deals x(1 + 0.05 x copies), x(1 + 0.10 x copies) for a combo of 5+ orbs; it reaches main and sub attacks alike |
+| Enhanced Heal Orbs | team | each Heal combo heals x(1 + 0.10 x copies), x(1 + 0.20 x copies) at 5+ orbs |
+| Enhanced Combos | self | that creature's attacks x1.5 per copy on a turn of 7+ combos |
+| Extend Time | team | +0.5 s of move time |
+| Skill Boost | team | every active starts the run 1 turn more charged, never ready before the first move (start cooldown at least 1) |
+| Enhanced HP / Attack / Recovery | self | that creature's HP +10% / ATK +10% / RCV +20%, fixed when the run starts |
+
+Where the lists come from: every base creature has its own list (the contract-only recruits included). Each generated evolved or branch form
+(`Content/Evolutions.lua`) has its base's list plus one Enhanced Orbs for its own colour (a branch form's new colour), at most five, so a form always has
+one more than its base.
+
+The order inside an attack (every step is a multiplier): orb factor x orb awakenings per combo, then the combo multiplier, leader and helper (capped at x8),
+active buffs, the creature's own awakenings (Enhanced Combos), then an enemy's ATK down. A Heal combo works the same way: orb factor x Enhanced Heal Orbs,
+combo multiplier, leader heal, Veil, then RCV down. A leader's flat follow-up hit and flat heal after a matched turn (#30, #31) get their orb's Enhanced
+Orbs (Heal for the heal) at a 3-orb combo's rate; ATK down and RCV down do not reach them.
+
+Orb and combo awakenings multiply the attack after the combo multiplier and are not leader multipliers, so the x8 leader cap does not limit them. A bound
+member's awakenings still count (a bind stops its attacks and its active, nothing else). Awoken Bind (#17, not built yet) will switch off the per-turn ones
+(orbs, combos, time) while it lasts. Stat awakenings and Skill Boost act once at the start of the run, so it will not touch those.
+
+Where they show: icons with a tooltip each at the right of the creature's attribute line on the Team screen, a list in every creature tooltip, and the team's
+totals (one icon per awakening with its copies, team-wide ones first) in the Team header and right of the cards in Home's team panel. The Team and Home
+totals line's move time includes Extend Time.
+
 ## Actives and leaders
 
 Active skills cost no turn. Each has a cooldown in turns that ticks once per player turn and carries across floors. Actives start a
@@ -224,11 +257,11 @@ gold, +2 contract progress on a victory, a 50% boss recruit chance after the fir
 
 | Dungeon | Modifier | HP / ATK | Recommended | Medal gold |
 |---|---|---|---|---|
-| Elwynn | **Kobold Candlesmoke**: Blight orbs fall in at 0.6 weight | x4.5 / x3.5 | 8 | 150 |
-| Westfall | **Scorched Fields**: Heal orbs fall half as often | x4 / x1.35 | 12 | 300 |
-| Deadmines | **Fog of the Foundry**: -1 s move time, boss combo shields need +1 combo | x2.5 / x1.9 | 16 | 500 |
-| Shadowfang | **Blood Moon**: every enemy enrages the first time it drops below 3/4 HP | x1.25 / x1.15 | 20 | 700 |
-| Blackfathom | **The Tide Rises**: every flood lasts one turn longer | x1.05 / x1 | 24 | 850 |
+| Elwynn | **Kobold Candlesmoke**: Blight orbs fall in at 0.6 weight | x5.2 / x3.8 | 8 | 150 |
+| Westfall | **Scorched Fields**: Heal orbs fall half as often | x4 / x1.4 | 12 | 300 |
+| Deadmines | **Fog of the Foundry**: -1 s move time, boss combo shields need +1 combo | x2.35 / x1.8 | 16 | 500 |
+| Shadowfang | **Blood Moon**: every enemy enrages the first time it drops below 3/4 HP | x1.1 / x1.1 | 20 | 700 |
+| Blackfathom | **The Tide Rises**: every flood lasts one turn longer | x1 / x1 | 24 | 850 |
 | Gnomeregan | **Fallout**: Blight falls in at 0.04 weight, and every bomb fuse is 1 turn shorter (never below 1) | x1 / x1 | 25 | 1,000 |
 
 The multipliers are per dungeon, set from the balance sim, not a flat x1.6 / x1.35. Shadowfang's is small because its normal
@@ -262,12 +295,12 @@ but no dungeon uses it.
 
   | Dungeon | Swift | Restricted rule | Gold (cleared / swift / restricted) |
   |---|---|---|---|
-  | Elwynn | 10 turns | no Fire creatures (main or sub, helper included) | 50 / 75 / 75 |
+  | Elwynn | 9 turns | no Fire creatures (main or sub, helper included) | 50 / 75 / 75 |
   | Westfall | 10 | one family only | 100 / 150 / 150 |
-  | Deadmines | 13 | no healers (no creature whose active heals) | 150 / 250 / 250 |
-  | Shadowfang | 14 | no Shadow creatures | 200 / 350 / 350 |
-  | Blackfathom | 15 | no Frost creatures | 250 / 400 / 400 |
-  | Gnomeregan | 12 | bring at most 3 creatures (helper included) | 300 / 450 / 450 |
+  | Deadmines | 12 | no healers (no creature whose active heals) | 150 / 250 / 250 |
+  | Shadowfang | 13 | no Shadow creatures | 200 / 350 / 350 |
+  | Blackfathom | 14 | no Frost creatures | 250 / 400 / 400 |
+  | Gnomeregan | 13 | bring at most 3 creatures (helper included) | 300 / 450 / 450 |
   | The Proving Grounds | none (Cleared only) | none | 250 / - / - |
 
 - **Supplies** (a gold sink with tactical choice): buy with gold, bring up to 2 on a run, use one for no turn; used ones are consumed
@@ -517,6 +550,53 @@ Revision 7.1 (the sim's outliers) and what caused them:
   49%, and adding Gelihast 53% with the Kobolds at 89%. Without Rising Water it wins 52%, and the other squads gain as much. The roster has no Fire, its leader is Nature in a Frost dungeon and two of its
   five members are not Worgen, so Lord of the Pack skips them. Swapping the Gravedigger for a Black Whelp, or the Moonwalker helper for one, made it worse (34 to 35%).
 
+Awakenings (#5), measured on the merged tree (feat/pad-parity at af8383b plus awakenings; 30 runs, 160 samples, same seeds; "100 runs" marks rows rerun
+at 100). "Before" is af8383b: every mechanic of that tree, no awakenings, the old enemy numbers. Awakenings added 15 to 20 points to the later dungeons and
+took 1 to 2 turns off a run, so enemy numbers came up. The orb, combo, time and Skill Boost numbers are the ones the design asks for; halving the open ones
+(5+ orb bonus, Heal, the stat awakenings) moved no row past the sim's noise. Changes:
+- Base enemy HP x1.2 in Westfall, HP x1.15 / ATK x1.05 in the Deadmines, x1.25 / x1.05 in Shadowfang Keep, x1.2 / x1.05 in Blackfathom Deeps, x1.3 / x1.05
+  in Gnomeregan (Arugal 17,938 HP and 751 ATK, Aku'mai 20,400 and 1,108, Thermaplugg 23,976 and 893). Elwynn's enemies are unchanged (the tutorial reads them).
+  Shadowfang stops at x1.25: at x1.4 the scripted `shadowfang` scenario (the Kobold squad, about 80% in the sim) lost its run.
+- Heroic multipliers: Elwynn x5.2 / x3.8 (was x4.5 / x3.5), Westfall x4 / x1.4 (x4 / x1.35), the Deadmines x2.35 / x1.8 (x2.5 / x1.9), Shadowfang x1.1 / x1.1
+  (x1.25 / x1.15), Blackfathom x1 / x1 (x1.05 / x1). The later Heroics took the normal HP rise on top of the mechanics added since (cave-in, team effects,
+  locked and Poison orbs), which cost the Peon* squad 13 to 24 points before these came down.
+- Targeted awakening trims for the three rows that rose above 85%: the Shadowfang Moonwalker lost Extend Time, Packleader Nandos has a second Enhanced HP in
+  place of Enhanced Combos, the Peon Foreman lost Extend Time, Electrocutioner 6000 lost one Enhanced Nature Orbs.
+
+| Row | Before (af8383b) | After |
+|---|---|---|
+| Westfall L7, starter squads (Murloc / Kobold / Peon) | 97 / 73 / 60 (12.2 / 14.9 / 11.4) | 83 / 90 / 80 (11.5 / 15.2 / 11.9) |
+| Deadmines L12, starter squads | 60 / 100 / 63 (17.1 / 19.2 / 16.5) | 77 / 100 / 77 (16.7 / 18.9 / 16.7) |
+| Deadmines L12 with a helper | 100 / 100 / 93 | 100 / 100 / 97 |
+| Shadowfang L18, evolved leader + helper | 100 / 83 / 87 (14.7 / 16.0 / 12.4) | 90 / 87 / 87 (13.4 / 16.0 / 13.2) |
+| Shadowfang L18, worgen* roster | 83 (13.6) | 73 (14.0); 100 runs: 89 |
+| Blackfathom L22, evolved leader + helper | 77 / 77 / 67 (18.1 / 16.2 / 15.2) | 77 / 80 / 70 (15.7 / 16.0 / 15.1) |
+| Blackfathom L22, worgen* / gelihast / gnomes | 43 / 93 / 70 | 70 / 100 / 80; 100 runs (worgen*): 65 |
+| Gnomeregan L24, evolved leader + helper | 90 / 70 / 80 (13.5 / 17.5 / 12.5) | 90 / 70 / 90 (13.2 / 19.3 / 14.1); 100 runs (Peon*): 78 |
+| Gnomeregan L24, worgen* / gelihast / gnomes | 70 / 100 / 73 | 77 / 100 / 93; 100 runs (gnomes): 88 |
+| Heroic Elwynn L8 with a helper | 50 / 100 / 53 | 60 / 100 / 67 |
+| Heroic Westfall L12 with a helper (starter / evolved leader) | 53, 80, 20 / 97, 100, 87 | 63, 77, 10 / 100, 100, 80 |
+| Heroic Deadmines L16 with a helper (starter / evolved) | 37, 67, 30 / 63, 100, 60 | 63, 77, 23 / 73, 100, 73 |
+| Heroic Shadowfang L20, evolved leader + helper | 73 / 57 / 83 | 87 / 63 / 83 |
+| Heroic Blackfathom L24, evolved leader + helper | 73 / 67 / 80 | 77 / 83 / 83 |
+| Heroic Gnomeregan L25, evolved leader + helper | 77 / 73 / 77 | 60 / 70 / 60 |
+
+What is still outside 60 to 85%, and why:
+- Outside before too, on the same side: the Kobold squad in normal Deadmines (100), the helper rows of normal Westfall and Deadmines (87 to 100), evolved
+  leaders in Heroic Westfall (100), the Kobold* squad in Heroic Deadmines (100), unevolved leaders in the hard dungeons and their Heroics (0 to 63),
+  Gelihast with the Tidecaller (100), Murloc* in normal Shadowfang (90; was 100).
+- The three rows that rose: worgen* in Shadowfang is 89 at 100 runs (96 before the trims); more worgen trims (Packleader's Enhanced Attack for Enhanced
+  Recovery) left it at 88 and took worgen* in Blackfathom to 62. The gnomes in Gnomeregan are 88 at 100 runs; dropping Thermaplugg's Extend Time moved
+  them only to 87 to 90 and took the gnomes in Blackfathom from 80 to 57, so it is not done. Peon* in Gnomeregan is back in the band (78 at 100 runs).
+- Heroic Gnomeregan is 60 / 70 / 60 against 77 / 73 / 77: its multiplier is already x1 / x1, and a Heroic is never softer than normal
+  (`tests/revision4_test.lua`). Undoing part of the normal Gnomeregan HP rise would pull these up and push the gnomes and Peon* rows back over 85.
+- Mean turns of a win stay inside 12 to 20 for every evolved row of the hard dungeons and every Deadmines row; Westfall's Murloc and Peon squads win in
+  11.5 to 12 turns. The worgen roster in Blackfathom, left at 43% in Revision 7.1, is 65 to 70% now.
+
+Swift medals follow the pooled p25 of bot turns at the recommended level, re-measured on this tree: Elwynn 9 (was 10), Westfall 10, the Deadmines 12 (13),
+Shadowfang 13 (14), Blackfathom 14 (15), Gnomeregan 13 (12). The tutorial floor (`tools/sim/tutorial.lua 200`) plays as before: it never clears before
+move 3, and the right-hand enemy always hits on move 2.
+
 **Cave-in (Deadmines Heroic, Revision 8).** Only the Overseer's Heroic pattern changed, so only Heroic Deadmines squads that meet an Overseer on
 floors 2 and 4 move. The sim (`sim.lua 30 160 "deadmines heroic"`, same seeds, before and after) changed 2 of 12 rows, each by one run of 30:
 kobold+helper L16 67% to 70% (the fastest 25% of wins 15 to 19 turns), kobold+helper L18 83% to 80% (mean winning turns 21.3 to 21.0). No retune.
@@ -762,6 +842,10 @@ One line per revision, with its reason.
 - **Revision 7.1 (balance pass):** the sim lends the Peon squad the Twilight Acolyte instead of the Black Whelp in Heroic Blackfathom and in Gnomeregan; Thermaplugg is 18,500 HP and 850 ATK;
   Fallout's Blight weight is 0.04 and the two Heroics' multipliers are x1.05 / x1 (Blackfathom) and x1 / x1 (Gnomeregan). Gnomeregan's Swift medal is 12 turns (the pooled sim p25 moved from 13). Reason: the Peon squad won 29% of Heroic Gnomeregan
   and 35 to 41% of Heroic Blackfathom, and the Murloc squad 93% of normal Gnomeregan. The Worgen roster's 41% in Blackfathom is left (see the pacing section).
+- **Awakenings (#5):** every creature carries 2 to 5 passive awakenings (orb, combo, time, Skill Boost and stat), shown on the Team screen, in tooltips and as
+  team totals. Enemy HP (and some ATK) rose in Westfall and later and the Heroic multipliers were retuned, to give back the 15 to 20 points they added; the Swift
+  thresholds moved to the new p25 (Elwynn 9, Deadmines 12, Shadowfang 13, Blackfathom 14, Gnomeregan 13).
+  Reason: PAD's creatures carry passive skills that make team building richer than the leader alone.
 
 ## Enemy hit rules (damage void, threshold absorb, Resolve)
 

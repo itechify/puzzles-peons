@@ -103,7 +103,8 @@ T.test("run snapshots include upgraded stats once, keep copies, and repair optio
   local db,uid,e=fixture(); G.limitBreak(db,uid); e.level=e.level+3; e.plus={hp=12,atk=2,rcv=1}
   db.profile.teams[db.profile.activeTeam]={uid}; db.profile.tutorial.drag=true
   T.ok(G.startRun(db,"elwynn",3233)); local m=db.run.team[1]
-  local s=P.entryStats(e); T.eq({m.hp,m.atk,m.rcv},{s.hp,s.atk,s.rcv})
+  -- Upgraded stats, then the creature's stat awakenings (#5) on top, exactly once.
+  local s=ns.Awaken.applyStats(ns.Creatures[e.key],P.entryStats(e)); T.eq({m.hp,m.atk,m.rcv},{s.hp,s.atk,s.rcv})
   T.eq(m.plus,e.plus); T.eq(m.limitBreak,5); e.plus.hp=99; T.eq(m.plus.hp,12)
   m.plus.atk=1000; m.limitBreak=1/0; local hp=m.hp
   T.ok(ns.Run.validate(db.run)); T.eq(m.plus.atk,99); T.eq(m.limitBreak,nil); T.eq(m.hp,hp)
