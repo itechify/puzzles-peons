@@ -487,10 +487,11 @@ function Combat.teamDebuff(run, key, reduce, turns)
   run.status[key] = { reduce = reduce, turns = turns }
 end
 
-function Combat.attributeChange(run, slots, attr, turns)
+function Combat.attributeChange(run, slots, attr, turns, source)
   for _, slot in ipairs(slots) do
     local m = run.team[slot]
-    m.attributeChange = { original = m.attributeChange and m.attributeChange.original or m.attr, turns = turns }
+    m.attributeChange = { original = m.attributeChange and m.attributeChange.original or m.attr, turns = turns,
+      source = source == "active" and "active" or "enemy" }
     m.attr = attr
   end
 end
@@ -741,8 +742,8 @@ function Combat.intentDamage(run, it)
 end
 
 -- Board hazards (Rising Water, Volatile Bombs, dimmed orbs), step 4b of a move: after the player's matches resolved
--- and the statuses ticked, before the enemies act. Game.submitMove calls it only while an enemy is
--- still alive (a move that clears the floor stops the clock). Draws no RNG. Emits nothing on a board
+-- and the statuses ticked, before the enemies act. Clearing moves tick floods only; fuses and the
+-- other board clocks stay frozen. Draws no RNG. Emits nothing on a board
 -- with neither map, so normal runs keep their exact event log.
 --   statusTick { what = "flood", flooded = { {cell, turns} }, receded = { cells }, expired = true|nil }
 --   statusTick { what = "fuse", fuses = { {cell, fuse} } }                  (bombs still ticking)
@@ -754,7 +755,7 @@ end
 --   explode { cells, hits = {dmg per bomb}, amount, hp, hpBefore, to = "blight", key, text, from }
 -- A bomb deals its stored damage through the team shield and leader damage reduction, like an attack
 -- hit (minimum 1, never below 0 HP). The explosion can defeat the team.
-function Combat.tickBoard(run, events)
+function Combat.tickBoard(run, events, opts)
   local b = run.board
   if type(b) ~= "table" then return end
   if b.fx then
@@ -762,6 +763,7 @@ function Combat.tickBoard(run, events)
     events[#events + 1] = { type = "statusTick", what = "flood", flooded = flooded, receded = receded,
       expired = (#flooded == 0) or nil }
   end
+  if opts and opts.floodOnly then return end
   if b.meta then
     local fuses, exploded = ns.Board.tickFuses(b)
     events[#events + 1] = { type = "statusTick", what = "fuse", fuses = fuses }

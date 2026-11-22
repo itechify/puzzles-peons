@@ -818,3 +818,38 @@ owns the socket row and pooled assist/badge picker, with small hooks into Team. 
 space names an equipped source; skills show the donor's skill level. TeamTabs appends the badge's
 letter and its tooltip includes the full bonus. Collection cards mark current-team donors A;
 battle tooltips name the inherited source. The shared helper wire stays unchanged. No new WoW API.
+
+## Integration rule contracts (#52, core)
+
+`Combat.attributeChange(run, slots, attr, turns, source)` stores optional `source` as `active`
+or `enemy`; omitted callers are enemy actions. Skills supplies `active` and includes it in the
+effect log. Run repair validates the optional marker. Continue clears enemy and unmarked legacy
+changes, preserving active changes and their remaining duration. Restricted attribute rules and
+offender lists read `attributeChange.original` while a change exists. Save version remains 8.
+
+`Ranked.parts` accepts optional `stats.continues`; a positive value produces zero HP points and
+`parts.continued = true`. Game passes the run's count at finish. `Describe.rankedParts` supplies
+the shared parts wording including the continued reason. Clean runs keep their old parts shape.
+The Results data/view binding is owned by the presentation pass.
+
+`Skills.canUse` returns `lineCovered` for a fully covered row/column active; `UI.Data.reason`
+provides its text. `Combat.tickBoard` accepts optional `{floodOnly=true}` on a clearing move,
+so flood events still commit while fuse/modifier clocks stay frozen. No extra RNG is consumed.
+`Board.isEnhanceable` is shared by mutation, queries and saved-board repair; hazard conversions
+drop `plus` without dropping locks.
+
+`Progression.PLUS_MAX` is 30. `Progression.plusMaterial(profile)` selects the largest known
+material stack with `MaterialOrder` tie-breaking, or nil. `plusCost(entry,stat,profile)` returns
+that optional item, `count=1`, `anyMaterial=true` and the unchanged gold price. Consumers showing
+the chosen item must pass the profile; the Upgrades commit does so and refuses empty inventory
+with `missingAnyMaterial`. This selection draws no RNG. Limit-break costs are unchanged.
+
+`Draws.draw` exchanges a full-skill duplicate's ordinary gold for one matching material inside
+the synchronous commit, through `Game.grantMaterial`. The recruit event carries `material` and
+`materialCount` instead of `gold`, and `Describe.recruit` formats the reveal. Profile.recruit's
+ordinary duplicate behavior and the draw pool, pity and RNG stream are unchanged.
+
+`Game.continueInfo` adds derived boolean `underleveled`; `UI.Data.continueWarning(info)` provides
+the optional warning string, reading current info when omitted. No new persisted field is needed.
+The continue view, covered-line refusal display, ranked-parts binding and updated upgrade/draw
+previews are presentation-pass hooks; this core patch does not edit those screen files.

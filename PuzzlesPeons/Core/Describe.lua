@@ -500,6 +500,10 @@ end
 function Describe.recruit(r)
   if not r then return "" end
   if not r.duplicate then return "New recruit" end
+  if r.material then
+    local item = ns.Items and ns.Items[r.material]
+    return "Max skill: +" .. fmtInt(r.materialCount or 1) .. " " .. (item and item.name or r.material)
+  end
   if r.gold then return "Max skill: +" .. fmtInt(r.gold) .. " gold" end
   if r.cdFrom and r.cdTo then
     return "Skill Lv " .. fmtInt(r.skill or 0) .. ": cd " .. fmtInt(r.cdFrom) .. "->" .. fmtInt(r.cdTo)
@@ -937,6 +941,14 @@ function Describe.drawPity(info)
   local n = math.floor(tonumber(info and info.guaranteedIn) or 0)
   if n <= 1 then return "Your next draw is a certain 3-star." end
   return "A 3-star is certain within " .. fmtInt(n) .. " draws."
+end
+
+-- Shared ranked-parts wording, including the reason a continued run has no HP points.
+function Describe.rankedParts(parts)
+  parts = parts or {}
+  return "Speed " .. fmtInt(parts.speed or 0) .. "    Combos " .. fmtInt(parts.combos or 0) ..
+    "    Damage " .. fmtInt(parts.damage or 0) .. "    HP left " .. fmtInt(parts.hp or 0) ..
+    (parts.continued and " (continued)" or "")
 end
 
 ------------------------------------------------------------------------ continue after a defeat (Game.continueRun)
