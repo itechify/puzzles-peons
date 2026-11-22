@@ -7300,6 +7300,26 @@ function review52Scenario(ctx, uiScale) {
   qa.check(chipEnd === true, `${at}: and the third chip ends inside the row`);
   checkResultsFit(qa, `${at}, a first clear with Candles`);
   qa.hoverSweep();
+  // A result too full for the line: it folds into the totals row and keeps its tooltip (the medal lines keep theirs).
+  showResult(qa, `r.result = "victory"; r.dungeon = "elwynn"; r.floor = 4; r.floors = 4; r.hp = 900; r.recap.lastHit = nil
+    r.recruits = { { key = "timber_wolf", duplicate = false, skill = 0 }, { key = "kobold_miner", duplicate = false, skill = 0 },
+      { key = "murloc_forager", duplicate = false, skill = 0 }, { key = "young_forest_bear", duplicate = false, skill = 0 } }
+    r.items = { "fire_essence", "shadow_essence" }
+    r.medals = { { id = "cleared", name = "Cleared", gold = 50, dungeon = "elwynn" } }
+    r.medalsMissed = { { id = "swift", name = "Swift", need = 10, got = 14, met = false, desc = "Win in 10 turns or fewer" },
+      { id = "restricted", name = "Restricted", need = "No Fire creatures", got = { "Kobold Geomancer" }, met = false, desc = "No Fire creatures" } }
+    r.camp = { xp = 60, count = 3, levelUps = { { key = "hogger", from = 3, level = 4 } } }
+    r.supplies = { used = { "frost_oil" }, returned = { "minor_healing_potion" } }
+    r.currency = { total = 6, balance = 36, grants = { { source = "firstClear", amount = 3, detail = "elwynn" },
+      { source = "medal", amount = 1, detail = "elwynn:cleared" }, { source = "daily", amount = 2 } } }`);
+  const folded = qa.lua1(`return ${RES}.layout.candlesFolded`);
+  qa.check(folded === true && candleLine() === '' && qa.lua1(`return ${RES}.candlesMini:IsVisible() and ${RES}.candlesMini.text:GetText()`) === '+6',
+    `${at}: a full result folds the Candles into the totals row (folded ${folded}, brief ${qa.lua1(`return ${RES}.layout.brief`)})`);
+  qa.check(/\+3  First clear: Elwynn Forest/.test(qa.tipOf(`${RES}.candlesMini`)), `${at}: and it keeps the tooltip (${qa.tip()})`);
+  qa.unhover();
+  const miniClear = qa.lua1(`local m, g, x = ${RES}.candlesMini.text, ${RES}.goldText, ${RES}.xpIcon; return m:GetLeft() >= g:GetRight() and ${RES}.candlesMini.icon:GetRight() <= x:GetLeft()`);
+  qa.check(miniClear === true, `${at}: it sits between the gold and the XP without touching either`);
+  checkResultsFit(qa, `${at}, a full result`);
   // No Candles: no line. A continued ranked run: the core's parts line, whole.
   showResult(qa, `r.result = "victory"; r.dungeon = "proving_grounds"; r.floor = 5; r.floors = 5; r.hp = 2000; r.continues = 1; r.recap.lastHit = nil
     r.ranked = { rank = "B", score = 1293, parts = { speed = 320, combos = 640, damage = 333, hp = 0, continued = true }, best = false, bestScore = 1693, gold = 0, firstRank = false }`);

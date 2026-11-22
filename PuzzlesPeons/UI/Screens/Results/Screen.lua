@@ -182,6 +182,22 @@ local function create(parent)
     return ns.Describe.candles(c.total, true), body
   end)
   candles:Hide()
+  -- When the window is too full for that line it folds into the totals row: "+6" and the Candle, between gold
+  -- and XP, with the same tooltip. The line never costs the medal lines their detail.
+  local mini = CreateFrame("Frame", nil, totals)
+  mini:SetSize(64, TOTALS_H)
+  mini:SetPoint("RIGHT", totals, "CENTER", 14, 0)
+  mini:SetFrameLevel(totals:GetFrameLevel() + 4)   -- above the gold total's own tooltip area
+  f.candlesMini = mini
+  mini.icon = mini:CreateTexture(nil, "ARTWORK")
+  mini.icon:SetSize(16, 16)
+  mini.icon:SetPoint("RIGHT", 0, 0)
+  mini.icon:SetTexture(UI.Data.currency().icon)
+  mini.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+  mini.text = W.Text(mini, "normal", nil, "goldBright")
+  mini.text:SetPoint("RIGHT", mini.icon, "LEFT", -3, 0)
+  W.Tooltip.Attach(mini, function() return candles.ppTipTitle(candles) end)
+  mini:Hide()
 
   -- Instead of the two numbers when the run paid nothing.
   f.nothing = W.Text(totals, "highlight", nil, "dim")
@@ -623,6 +639,7 @@ local function create(parent)
     local candles = res.candles
     self.candlesBox:SetShown(candles ~= nil)
     self.candlesBox.data = candles
+    self.candlesMini:Hide()
     if candles then
       local head = Theme.Paint("goldBright", ns.Describe.candles(candles.total, true))
       local room = (INNER - 58 - 16 - 6 - G) * 0.95
@@ -833,13 +850,14 @@ local function create(parent)
     -- Stack the sections, in the roomiest layout that fits above the buttons. Whatever room is left over
     -- is shared between the gaps (up to a point), so a short result is not crammed against the top.
     local limit = UI.CONTENT_H - BUTTONS_H - G
+    local candlesFolded = false
     local function stack(density)
       local campH = camp and (CAMP_H + ((campLeveled and not density.terse) and CAMP_LEVELS_H or 0)) or 0
       local membersH = memberCount > 0 and (HEADER_H + memberCount * density.memberH + campH) or 0
       local sections = {
         { self.banner, BANNER_H }, { self.recap, recapH }, { self.totals, TOTALS_H },
       }
-      if candles then sections[#sections + 1] = { self.candlesBox, CANDLES_H } end
+      if candles and not candlesFolded then sections[#sections + 1] = { self.candlesBox, CANDLES_H } end
       if rk then sections[#sections + 1] = { self.rankedBox, RANKED_H } end
       if memberCount > 0 then sections[#sections + 1] = { self.membersBox, membersH } end
       if contract then sections[#sections + 1] = { self.contract, CONTRACT_H } end
@@ -861,6 +879,15 @@ local function create(parent)
       end
     end
     choose()
+    -- The Candles line gives way first: when its 18 px would push the layout into the brief form (or past the
+    -- buttons), it folds into the totals row.
+    if candles and (density.brief or needed > limit) then
+      candlesFolded = true
+      self.candlesBox:Hide()
+      self.candlesMini.text:SetText("+" .. fmtInt(candles.total))
+      self.candlesMini:Show()
+      choose()
+    end
     -- The "Heroic unlocked" line never costs the medal lines their detail: without room for both, it goes.
     if heroicNews and (density.brief or needed > limit) then
       table.remove(news, heroicNews)
@@ -931,7 +958,7 @@ local function create(parent)
     end
     -- For the QA harness: which layout was used, and how far it is from the buttons (negative = overlap).
     self.layout = { compact = density.compact, gap = density.gap, room = room, brief = density.brief and true or false,
-      terse = density.terse and true or false }
+      terse = density.terse and true or false, candlesFolded = candlesFolded }
 
     ------------------------------------------------------------------ the reveal
     local t = 0
@@ -967,8 +994,9 @@ local function create(parent)
 
     -- The Candles line comes in right behind the totals.
     if candles then
-      self.candlesBox:SetAlpha(0)
-      tl:Add(t, 0.3, function(p) self.candlesBox:SetAlpha(p) end)
+      local shown = candlesFolded and self.candlesMini or self.candlesBox
+      shown:SetAlpha(0)
+      tl:Add(t, 0.3, function(p) shown:SetAlpha(p) end)
       t = t + 0.2
     end
 

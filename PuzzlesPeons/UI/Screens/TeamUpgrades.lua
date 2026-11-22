@@ -31,7 +31,7 @@ function ns.UpgradesUI.create(parent)
     end})
   f.limit:SetPoint("TOPRIGHT",-16,-176)
   f.plusTitle = text("highlight",-220,18,"gold")
-  f.plusTitle:SetText("Plus points: any material")
+  f.plusTitle:SetText("Plus points")
   f.rows = {}
   for i=1,3 do
     local r = {}; local y=-246-(i-1)*40
