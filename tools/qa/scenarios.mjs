@@ -5,6 +5,13 @@
 // Exit status 1 if any check fails or a required presentation was never played.
 import { QA, Coverage } from './lib.mjs';
 
+// Progressive disclosure (#53): assists, badges, Upgrades and latent slots show once they become useful. Scenarios that
+// set up a late save and go straight for those controls open them first (state, not a weaker rule); the `polish53`
+// scenario checks the natural flow from a fresh save.
+function openFeatures(qa) {
+  qa.lua1(`local t = PuzzlesPeonsDB.profile.tutorial; for _, k in ipairs({ "assists", "badges", "upgrades", "latents" }) do t["open_" .. k] = true; t["hint_" .. k] = true end; PP_NS.UI.Refresh(); return 1`);
+}
+
 const cov = new Coverage();
 const results = [];
 const only = process.argv.slice(2).filter((a) => !a.startsWith('--'));
@@ -4572,10 +4579,11 @@ scenario('awakenings', 'awakenings (#5) through the real UI: the Team detail ico
   // The team's totals in the header: three Extend Time make the move 7.5 s; the chips sit between the title and the gold.
   const totals = plain(qa.lua1(`return ${TEAMS}.totals:GetText()`));
   qa.check(/Move 7\.5 s/.test(totals), `the Team header says Move 7.5 s (${totals})`);
-  const head = chipsOf(qa, `${TEAMS}.awaken`);
-  qa.check(head.split(',').length >= 3, `the header shows the team's awakenings (${head})`);
-  tip = qa.tipOf(`${TEAMS}.awaken.chips[1]`);
-  qa.check(/^Enhanced Frost Orbs x3/.test(tip) && /Frost combos \+15% \(30% with 5\+ orbs\)/.test(tip), `the first total chip adds up the copies (${tip})`);
+  // #53: the header says how many awakenings the team has, and its tooltip lists every total.
+  const head = plain(qa.lua1(`return ${TEAMS}.awaken.text:GetText()`));
+  qa.check(/^\d+ awakenings$/.test(head), `the header counts the team's awakenings (${head})`);
+  tip = qa.tipOf(`${TEAMS}.awaken`);
+  qa.check(/^Team awakenings/.test(tip) && /Enhanced Frost Orbs x3: Frost combos \+15% \(30% with 5\+ orbs\)/.test(tip), `the summary tooltip adds up the copies (${tip})`);
   const goldR = rectOf(qa, `${TEAMS}.gold.text`), headR = rectOf(qa, `${TEAMS}.awaken`), title = rectOf(qa, `${TEAMS}.header`);
   const tl = rectOf(qa, `${TEAMS}.totals`);
   qa.check(headR && goldR && headR.r < goldR.l - 2 && title && tl && tl.l > title.l + qa.lua1(`return ${TEAMS}.header:GetStringWidth()`) * 0.64,
@@ -6672,7 +6680,7 @@ function fall(qa) {
 
 scenario('continue', 'the continue after a defeat (#44) through the real UI: with the Candles a lethal move leaves the run downed behind an offer (price, balance, the Swift rule), the board and cards take no input, the offer survives Esc, Menu and /reload, Continue spends 2 Candles and restores full HP with binds and debuffs cleared, the second is the last, a third defeat is final, Give up and Abandon end as a defeat, no offer without the Candles, and a continued win shows it and earns no Swift', (ctx) => {
   const qa = ctx.make({ seed: 4444 });
-  qa.chooseStarter('kobold');
+  qa.chooseStarter('kobold'); openFeatures(qa);
   // A team that is in no danger on its own in Elwynn, so every defeat here is the forced one.
   setupTeam(qa, ['murloc_tidehunter', 'murloc_forager', 'murloc_oracle', 'murloc_coastrunner', 'kobold_geomancer'], 15);
 
@@ -6890,7 +6898,7 @@ scenario('evolutionidentity', 'distinct branch jobs and five boss signatures thr
 
 // #32/#33: capacity and stat spending through hit-tested Team controls.
 function upgradesScenario(ctx,uiScale) {
-  const qa=ctx.make({uiScale}); qa.chooseStarter('murloc');
+  const qa=ctx.make({uiScale}); qa.chooseStarter('murloc'); openFeatures(qa);
   const uid=qa.lua1(`local p=PuzzlesPeonsDB.profile; local uid=PP_PROBE.give("hogger_ascended",35)
     local e=p.collection[uid]; e.level=PP_NS.Progression.maxLevel(e.key)
     p.gold=100000; p.items.nature_essence=1000
@@ -7296,7 +7304,7 @@ const awSponge = (qa) => qa.lua1(`local r = PuzzlesPeonsDB.run
 
 scenario('awaken2', 'SHAPES, RESISTS, KILLERS, AWOKEN BIND AND LATENTS (#6, #7, #17, #34) through the real UI: a latent token goes into a creature from the Team panel (strip, tooltip, refusal in a run, /reload) and rides into the run; Candles buy a token; real drags make 4 Orbs! (its own single-target attack), Row!, Void Piercer! (the hit goes through the void) and L Heal! (a bound card freed sooner); a KILLER hit lands x3; a bind and a poison are Resisted; Awoken Bind lands (the greyed chip with its count, Extend Time off), survives /reload, a 5+ Heal combo takes a turn off, and a skipped presentation ends on the committed state', (ctx) => {
   const qa = ctx.make({ seed: 6034 });
-  qa.chooseStarter('murloc');
+  qa.chooseStarter('murloc'); openFeatures(qa);
   setupTeam(qa, ['murloc_tidehunter', 'murloc_forager', 'murloc_oracle', 'murloc_coastrunner', 'water_elemental'], 15,
     'p.items.latent_hp, p.items.latent_resist_bind = 2, 1');
   const uid = qa.lua1('local p = PuzzlesPeonsDB.profile; return p.teams[p.activeTeam][1]');
@@ -7505,13 +7513,14 @@ function chooseAssist(qa,uid) {
   if(cell) qa.clickRegion(`${p}.list.cells[${cell}].button`,'choose assist');
 }
 function tacticsScenario(ctx,uiScale) {
-  const qa=ctx.make({uiScale}); qa.chooseStarter('murloc');
+  const qa=ctx.make({uiScale}); qa.chooseStarter('murloc'); openFeatures(qa);
   const team='PP_PROBE.screens.team',t=team+'.tactics',p=t+'.picker';
   qa.mustClickText('Team'); qa.clickRegion(team+'.slots[1]','arm leader slot');
   qa.clickRegion(t+'.sockets[1]','empty assist socket');
   qa.check(qa.exact('Choose an assist: slot 1').length>0,'assist picker opens');
-  qa.clickRegion(p+'.list.cells[1].button','a member cannot assist');
-  qa.check(qa.containing('An assist must be outside this team.').length>0,'member exclusion explained');
+  // #53: team members are not listed; with every creature on the team the picker says so instead.
+  qa.check(qa.lua1(`return ${p}.list.items and #${p}.list.items or 0`)===0,'team members are not offered as assists');
+  qa.check(qa.containing('No creature outside the team can assist yet.').length>0,'the empty picker says why');
   qa.clickRegion(p+'.done','Done');
   qa.check(qa.lua1(`return ${team}.armed`)==null,'assist inspection cancels placement');
   qa.check(qa.lua1(`return ${team}.slots[1].caption:GetText()`)==='Leader','cancel restores the unarmed caption');
@@ -7537,10 +7546,12 @@ function tacticsScenario(ctx,uiScale) {
   qa.clickRegion(team+'.detail.addRemove','try adding assist body');
   qa.check(qa.containing('Remove its assist assignment').length>0,'locked membership explained');
   qa.lua1(`PP_NS.UI.Show("team",${host}); return 1`);
-  for(const [i,key,mark] of [[1,'steady_hands','M'],[2,'field_medic','R'],[3,'stalwart_guard','H'],[4,'quick_start','S']]) {
+  // The tab's letter is the badge name's first letter (#53): Surveyor's, Mender's, Defender's, Vanguard's.
+  for(const [i,key,mark] of [[1,'steady_hands','S'],[2,'field_medic','M'],[3,'stalwart_guard','D'],[4,'quick_start','V']]) {
     qa.clickRegion(t+'.badge','choose badge'); qa.clickRegion(`${p}.list.cells[${i}].button`,key);
     qa.check(qa.lua1('return PuzzlesPeonsDB.profile.teamConfig[1].badge')===key,key+' saved');
     qa.check(qa.lua1(`return ${team}.tabs:TabOf(1).label:GetText()`)==='1'+mark,key+' marked on tab');
+    qa.check(qa.lua1(`return ${t}.badge.label:GetText()`)===qa.lua1(`return PP_NS.TeamBadges.${key}.name`),key+' is named on the Team button');
   }
   qa.clickRegion(team+'.tabs:TabOf(2)','copy into Team 2');
   qa.check(qa.lua1('return PuzzlesPeonsDB.profile.activeTeam')===2,'copied team selected');
@@ -7642,7 +7653,7 @@ function review52Scenario(ctx, uiScale) {
   const at = `scale ${uiScale}`;
   // A one-line text shows in full (wholeText is for wrapped blocks).
   const notCut = (expr) => qa.lua1(`local fs = ${expr}; return fs:IsVisible() and not fs:IsTruncated()`) === true;
-  qa.chooseStarter('kobold');
+  qa.chooseStarter('kobold'); openFeatures(qa);
   setupTeam(qa, ['mekgineer_thermaplugg', 'gnome_jewelcrafter', 'twilight_flamecaller', 'kobold_gemcutter', 'master_tinker'], 20, `
     for _, k in ipairs({ "timber_wolf", "hogger", "black_whelp", "murloc_tidehunter" }) do PP_PROBE.give(k, 20) end
     for _, k in ipairs(PP_NS.DungeonOrder) do p.dungeons[k].clears = 2; p.medals[k] = { cleared = true } end

@@ -10,6 +10,9 @@ local function picker(host)
   local box=W.Panel(f,"leather"); box:SetSize(372,444); box:SetPoint("CENTER",0,18); box:EnableMouse(true)
   f.title=W.TextBlock(box,"header",340,22,"gold"); f.title:SetPoint("TOPLEFT",16,-16)
   f.help=W.TextBlock(box,"small",340,40,"text"); f.help:SetPoint("TOPLEFT",16,-44)
+  -- The collection's colour filter and sort (#53), shared with the grid: a setting, so both follow the same choice.
+  f.bar=W.CollectionBar(box,function() f:Refresh() end); f.bar:SetPoint("TOPRIGHT",-16,-66)
+  f.empty=W.TextBlock(box,"small",340,40,"dim"); f.empty:SetPoint("TOPLEFT",16,-104); f.empty:Hide()
   f.list=W.ScrollList(box,{width=340,height=248,rowHeight=56,gap=6,
     create=function(parent)
       local r=CreateFrame("Frame",nil,parent); r:SetSize(330,56)
@@ -52,15 +55,22 @@ local function picker(host)
     if self.slot then
       local s=v.sockets[self.slot]
       self.title:SetText("Choose an assist: slot "..fmt(self.slot))
-      self.help:SetText("Use its active at +2 cooldown. The host keeps its stats and leader skill. An assist cannot also be on this team.")
+      self.help:SetText("Use its active at +2 cooldown. The host keeps its stats and leader skill.")
       rows=D.assistOptions(self.slot)
       self.remove:SetLabel("Remove assist"); self.remove:SetOn(s.uid~=nil and not D.run(),D.run() and D.reason("inRun") or "No assist assigned.")
+      self.bar:Show(); self.bar:Refresh()
+      local filter=D.setting("collectionFilter")
+      local info=filter~="all" and ns.Orbs and ns.Orbs.info and ns.Orbs.info[filter] or nil
+      self.empty:SetText(info and ("No "..info.name.." creature outside the team can assist. Click the lit orb to show all.")
+        or "No creature outside the team can assist yet. Recruit one, or free a team slot.")
     else
       self.title:SetText("Choose a team badge")
       self.help:SetText("One badge per saved team. Dungeon clears unlock them.\n"..(v.badge and ("In use: "..v.badge.name) or "No badge selected."))
       rows=D.badgeOptions()
       self.remove:SetLabel("No badge"); self.remove:SetOn(not D.run(),D.reason("inRun"))
+      self.bar:Hide()
     end
+    self.empty:SetShown(#rows==0)
     self.list:SetItems(rows)
   end
   function f:Open(slot)
@@ -83,14 +93,17 @@ function ns.TeamTactics.attach(host)
     b.assistIcon=b:CreateTexture(nil,"ARTWORK"); b.assistIcon:SetSize(12,12); b.assistIcon:SetPoint("LEFT",4,0)
     t.sockets[slot]=b
   end
-  t.badge=W.Button(host,{text="Badge: None",width=110,height=20,font="small",onClick=function() open(nil) end})
+  t.badge=W.Button(host,{text="No badge",width=110,height=20,font="small",onClick=function() open(nil) end})
   t.badge:SetPoint("TOPRIGHT",-Theme.GRID,-23)
   function t:Refresh()
     local v=D.teamTactics()
-    self.badge:SetLabel("Badge: "..(v.badge and v.badge.short or "None"))
+    -- Progressive disclosure (#53): sockets and the badge button show once their system is open (UI/Data/Features.lua).
+    local assistsOpen, badgesOpen = D.featureOpen("assists"), D.featureOpen("badges")
+    self.badge:SetShown(badgesOpen)
+    self.badge:SetLabel(v.badge and v.badge.name or "No badge")
     self.badge:SetTip(v.badge and v.badge.name or "Team badge",v.badge and v.badge.text or "Dungeon clears unlock team-wide bonuses.")
     for slot,b in ipairs(self.sockets) do
-      local s=v.sockets[slot]; b:SetLabel(s.uid and "Assist" or "Assist +")
+      local s=v.sockets[slot]; b:SetShown(assistsOpen); b:SetLabel(s.uid and "Assist" or "Assist +")
       b.label:ClearAllPoints(); b.label:SetPoint("CENTER",s.uid and 7 or 0,0)
       b.assistIcon:SetShown(s.icon~=nil); if s.icon then b.assistIcon:SetTexture(s.icon) end
       b:SetSelected(s.uid~=nil); b:SetOn(s.can,s.reason); b:SetTip(s.title,s.tip)
