@@ -124,7 +124,7 @@ function D.ranked(key)
   return { best = tonumber(rec.best), bestRank = type(rec.bestRank) == "string" and rec.bestRank or nil }
 end
 
--- "S at 1,700 points, A at 1,400 points, B at 1,000 points, C for any other win" for a ranked dungeon (Revision 9),
+-- "S at 1,975 points, A at 1,820 points, B at 1,650 points, C for any other win" for a ranked dungeon (Revision 9),
 -- from its content; "" when the dungeon is not ranked.
 function D.rankThresholds(key)
   local def = D.dungeon(key)
