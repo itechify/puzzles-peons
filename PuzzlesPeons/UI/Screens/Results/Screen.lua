@@ -743,12 +743,28 @@ local function create(parent)
     elseif rk and not rk.firstRank then
       news[#news + 1] = { icon = Theme.Icon("gold"), text = "Rank " .. rk.rank .. " reward: already collected", color = "dim" }
     end
+    -- Latent tokens (#34): one line for all of them, the first line to go when the window is full (they are granted
+    -- either way, and the Team screen's latent panel lists them).
+    local tokens = {}
+    for _, item in ipairs(res.items) do
+      if item.latent then tokens[#tokens + 1] = item end
+    end
     for _, item in ipairs(res.items) do
       -- What it is for, in the most words that fit ("Trophy: Arugal's Gnarled Staff. Evolves Wolf Master Nandos",
       -- then "Arugal's Gnarled Staff: evolves Wolf Master Nandos", then the plain trophy line).
-      news[#news + 1] = { icon = item.icon, text = "Trophy: " .. item.name, color = "gold",
-        long = item.use and { "Trophy: " .. item.name .. ". " .. item.use,
-          item.name .. ": " .. item.use:sub(1, 1):lower() .. item.use:sub(2) } or nil }
+      if not item.latent then
+        news[#news + 1] = { icon = item.icon, text = "Trophy: " .. item.name, color = "gold",
+          long = item.use and { "Trophy: " .. item.name .. ". " .. item.use,
+            item.name .. ": " .. item.use:sub(1, 1):lower() .. item.use:sub(2) } or nil }
+      end
+    end
+    local latentNews = nil
+    if #tokens > 0 and #news < #self.news then
+      local names = {}
+      for i, item in ipairs(tokens) do names[i] = item.name end
+      news[#news + 1] = { icon = tokens[1].icon, text = (#tokens == 1 and "Latent token: " or "Latent tokens: ") .. table.concat(names, ", "),
+        color = "gold", long = #tokens == 1 and tokens[1].use and { "Latent token: " .. tokens[1].name .. ". " .. tokens[1].use } or nil }
+      latentNews = #news
     end
     -- The Cleared medal opens the dungeon's Heroic version (Revision 4). The line is the last one and is
     -- the first thing to go when the window is full (the dungeon's card says the same).
@@ -801,6 +817,14 @@ local function create(parent)
     -- The "Heroic unlocked" line never costs the medal lines their detail: without room for both, it goes.
     if heroicNews and (density.brief or needed > limit) then
       table.remove(news, heroicNews)
+      newsCount = math.min(#news, #self.news)
+      self.newsBox:SetShown(newsCount > 0)
+      self.newsBox:SetHeight(math.max(1, newsCount * NEWS_H))
+      choose()
+    end
+    -- Then the latent token line (#34), when even the tightest layout has no room for it.
+    if latentNews and needed > limit then
+      table.remove(news, latentNews)
       newsCount = math.min(#news, #self.news)
       self.newsBox:SetShown(newsCount > 0)
       self.newsBox:SetHeight(math.max(1, newsCount * NEWS_H))

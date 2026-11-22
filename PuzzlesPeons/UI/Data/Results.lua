@@ -293,7 +293,9 @@ function D.result()
     end
   end
   for _, key in ipairs(type(r.items) == "table" and r.items or {}) do
-    out.items[#out.items + 1] = { key = key, name = D.itemName(key), icon = D.itemIcon(key), use = D.itemUse(key) }
+    local def = ns.Items and ns.Items[key]
+    out.items[#out.items + 1] = { key = key, name = D.itemName(key), icon = D.itemIcon(key), use = D.itemUse(key),
+      latent = def and def.kind == "latent" or nil }
   end
   for _, key in ipairs(type(r.lostDrops) == "table" and r.lostDrops or {}) do
     out.lost[#out.lost + 1] = { key = key, name = D.name(key) }

@@ -534,7 +534,7 @@ end
 -- What a trophy is for: "Evolves Wolf Master Nandos", or nil when no creature evolves with it.
 function Describe.itemUse(itemKey)
   -- A latent token (#34): what it gives, for the results list.
-  if ns.Latents and ns.Latents[itemKey] then return "Latent token: " .. Describe.latentBrief(itemKey) end
+  if ns.Latents and ns.Latents[itemKey] then return Describe.latentBrief(itemKey) end
   local keys = ns.Progression.evolvesWith(itemKey)
   if #keys == 0 then return nil end
   local names = {}
