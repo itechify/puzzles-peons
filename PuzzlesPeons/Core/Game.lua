@@ -711,8 +711,9 @@ function Game.submitMove(db, path, now)
   Board.applyPath(run.board, path)
   local before = Board.serialize(run.board)
   -- No Skyfall (active skill): while run.status.noSkyfall lasts, refilled orbs never make a match.
+  -- Enhanced skyfall (Combat.plusSkyfall): nil today, so no extra draw.
   local res = Board.resolve(run.board, rng, { weights = Combat.skyfallWeights(run),
-    avoidMatches = run.status.noSkyfall ~= nil or nil })
+    avoidMatches = run.status.noSkyfall ~= nil or nil, plusChance = Combat.plusSkyfall(run) })
   local n = 0
   for _, step in ipairs(res.steps) do
     for _, c in ipairs(step.combos) do n = n + 1; c.n = n end

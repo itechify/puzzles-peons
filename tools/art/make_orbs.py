@@ -11,6 +11,7 @@ Textures:
   <orb>.tga        128x128 glossy gem per orb type, with a distinct symbol (colour-blind safe)
   poison.tga       128x128 toxic orb (Poison orbs): a dark gem with a neon green venom drop
   lock.tga         128x128 transparent padlock overlay for Locked orbs (the UI draws it over the orb)
+  plus.tga         64x64   gold four-point sparkle with a dark outline for Enhanced orbs (drawn on the orb's top left)
   bomb.tga         128x128 iron bomb orb (Volatile Bombs): fuse cap and spark, a dark centre plate where
                    the UI draws the fuse count
   water.tga        64x64   flooded-cell overlay (Rising Water): translucent water with wave lines
@@ -493,6 +494,39 @@ def make_lock():
     return down(img, 128)
 
 
+def make_plus():
+    """Sparkle for Enhanced orbs: a four-point star, gold to pale yellow, with a white heart and a dark outline so it
+    reads on every orb, Holy gold included. The UI draws it on the orb's top left at about 45% of the orb."""
+    N = 64 * SS
+    c = N / 2
+
+    def star(tip, waist):
+        pts = []
+        for j in range(8):
+            a = j * math.pi / 4 - math.pi / 2
+            r = tip if j % 2 == 0 else waist
+            pts.append((c + r * math.cos(a), c + r * math.sin(a)))
+        return pts
+    outline = Image.new("L", (N, N), 0)
+    ImageDraw.Draw(outline).polygon(star(N * 0.49, N * 0.17), fill=255)
+    outline = outline.filter(ImageFilter.GaussianBlur(N * 0.01))
+    img = alpha_only(outline, (40, 26, 8))
+    body = Image.new("L", (N, N), 0)
+    ImageDraw.Draw(body).polygon(star(N * 0.42, N * 0.11), fill=255)
+    gold = Image.new("RGBA", (N, N), (0, 0, 0, 0))
+    gp = gold.load()
+    for y in range(N):
+        for x in range(N):
+            d = math.hypot(x - c, y - c) / (N * 0.42)
+            col = mix((255, 252, 220), (246, 178, 40), clamp(d * 1.3))
+            gp[x, y] = (int(col[0]), int(col[1]), int(col[2]), 255)
+    gold.putalpha(body)
+    img.alpha_composite(gold)
+    core = radial(N, lambda q: clamp(1 - q / 0.22) ** 1.4).getchannel("A")
+    img.alpha_composite(alpha_only(core, (255, 255, 255)))
+    return down(img, 64)
+
+
 BOMB = {"body": (74, 72, 84), "light": (178, 176, 196), "sym": (255, 236, 200)}
 
 
@@ -782,7 +816,7 @@ def make_stage():
 def main():
     jobs = [(name, (lambda n=name: make_orb(n))) for name in ORBS]
     jobs += [
-        ("bomb", make_bomb), ("lock", make_lock), ("water", make_water),
+        ("bomb", make_bomb), ("lock", make_lock), ("plus", make_plus), ("water", make_water),
         ("glow", make_glow), ("ring", make_ring), ("flash", make_flash), ("spark", make_spark),
         ("dropshadow", make_shadow), ("cell", make_cell), ("portrait_ring", make_portrait_ring),
         ("badge", make_badge), ("pointer", make_pointer), ("chevron", make_chevron), ("bar", make_bar),

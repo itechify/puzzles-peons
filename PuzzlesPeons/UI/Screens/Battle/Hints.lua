@@ -164,6 +164,13 @@ local HINTS = {
         if not e.dead and e.intent and e.intent.action == "poisonOrbs" then return true end
       end
     end },
+  -- Enhanced orbs (#8): the sparkle, the first time one is on the board.
+  { key = "enhanced", text = "Sparkling orbs are enhanced. Each one you match adds 6% to that combo's damage or healing.",
+    when = function(_, board)
+      if board and type(board.mods) == "table" then
+        for i, m in pairs(board.mods) do if type(m) == "table" and m.plus and board.cells[i] then return true end end
+      end
+    end },
   { key = "active", text = "A creature's skill is READY (glowing card). Click the card to use it; it doesn't use up your move.",
     when = function(vm)
       for _, m in ipairs(vm.team) do

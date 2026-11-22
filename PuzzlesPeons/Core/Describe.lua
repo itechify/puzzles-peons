@@ -115,6 +115,13 @@ local function effectText(e, ctx)
   elseif k == "haste" then return "Charge the team's other skills by " .. turns(e.turns)
   elseif k == "addCombos" then return "Your next move counts " .. fmtInt(e.n) .. " extra combos"
   elseif k == "noSkyfall" then return "Skyfall makes no new matches for " .. turns(e.turns)
+  elseif k == "enhance" then
+    local pctText = fmtInt(((ns.Combat and ns.Combat.PLUS_PCT) or 0.06) * 100) .. "%"
+    if e.of ~= nil then return "Enhance every " .. orbList(e.of) .. " orb (+" .. pctText .. " to its combo when matched)" end
+    return "Enhance " .. fmtInt(e.n or 0) .. " random orbs (+" .. pctText .. " to their combos when matched)"
+  elseif k == "attributeChange" then
+    if e.target == "self" then return "Attack as " .. orbName(e.attr) .. " for " .. turns(e.turns) end
+    return "Your team attacks as " .. orbName(e.attr) .. " for " .. turns(e.turns)
   end
   return k
 end

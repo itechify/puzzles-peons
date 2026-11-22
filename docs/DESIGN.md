@@ -713,3 +713,35 @@ leader, dungeon or default sim configuration was retuned.
 
 Balance guard: all 102 default configurations (30 runs, 160 samples each) are byte-identical
 to base commit 1d1f4a1. New configurations are opt-in through the `leaders` filter.
+
+## Enhanced orbs and the actives enhance and attribute change (#8, #29)
+
+**Enhanced orbs** are P&D's plus orbs: the orb modifier `plus` (`Board.PLUS`), drawn as a gold four-point sparkle on the orb's upper left
+(`Media/Orbs/plus.tga`; the padlock sits lower right and a bomb's fuse in the centre, so all three can show at once).
+
+- Each enhanced orb in a combo adds 6% (`Combat.PLUS_PCT`) to that combo's weight: `orbFactor(count) x (1 + 0.06 x enhanced)`. This is the
+  number every attack of the combo's attribute and every Heal-orb heal already sums, so a main attack, a sub attack (at its own third or tenth)
+  and Heal-orb healing all get it. A 3-orb combo with 1 enhanced orb pays 1.06, with 3 pays 1.18. A combo with none is never multiplied, so a
+  team without enhanced orbs deals and heals exactly what it did before (the sim rows are byte-identical).
+- Only the five attributes and Heal can be enhanced. Like every orb modifier the sparkle rides on its orb through drags and falls, survives a
+  type change (a converted orb stays enhanced), and goes when the orb is matched or the board is rerolled. A board change keeps it on its cell.
+- The combo label adds "+N enhanced" under "N Combo!", and the card previews split each attack over its combos by the same weight, so the
+  numbers that tick up are the real ones. A one-time hint explains the sparkle the first time one is on the board.
+- **Enhanced skyfall** (for the "Enhanced <Attribute> Orbs" awakenings, #5): `Combat.plusSkyfall(run)` returns `{ [type] = chance }` or nil,
+  and `Game.submitMove` hands it to the resolve. Each refilled orb of a type with a chance above 0 draws one extra `rng:chance` after its type
+  draw. A nil table, an empty one or a zero chance draws nothing, so the RNG streams stay as they are. Today it returns nil.
+- No supply enhances orbs: the shop is built for exactly five supplies. `enhance{n}` is ready for one when the shop grows.
+
+**Active effects** (`Content/Skills.lua` header):
+
+- **`enhance{of}`**: every orb of `of` (a type or a list) becomes enhanced. No RNG. **`enhance{n}`**: `n` random orbs that can be enhanced and are
+  not yet, with one shuffle (like a spawn).
+- **`attributeChange{attr, turns, target?}`**: the team (or only the user, `target = "self"`) attacks as `attr` for the next `turns` moves. It uses
+  the member state of the enemy action from #16 (`member.attributeChange = {original, turns}`), so it ticks, expires, repairs and shows on the
+  card border exactly the same way. A change on top of a change keeps the true original. A member that already is `attr` with no change running
+  is left out. HP and RCV never follow the temporary attribute; leader stat multipliers for that attribute do (that is the point of the skill).
+
+**Roster additions** (2-star, `contractOnly`, contract board only): Gnome Jewelcrafter (Holy/Frost Gnome, *Brilliant Cut*: enhance every Holy
+orb, cooldown 6; leader *Polished Edge*: Holy ATK x1.5, HP x1.2) and Twilight Flamecaller (Fire/Shadow Twilight, *Kindle the Ranks*: the team
+attacks as Fire for 2 turns, cooldown 8; leader *Burning Devotion*: Fire ATK x1.5, RCV x1.2). Each reuses an existing model (Gnome Tinker,
+Twilight Acolyte). No drop table and no RNG stream changed.

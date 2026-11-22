@@ -35,6 +35,8 @@ const REQUIRED = [
   'statusTick:noSkyfall',
   // Locked orbs and Poison orbs (Heroic hazards) and their counters.
   'enemyAction:lock', 'enemyAction:poisonOrbs', 'poisonOrbs', 'active:unlock', 'active:cleanse',
+  // Enhanced orbs (#8) and the actives enhance / attributeChange (#29) (scenario "enhanced").
+  'active:enhance', 'active:attributeChange', 'board:plusCombo',
 ];
 
 // Orthogonal paths: each must reach the core exactly as dragged.
@@ -4408,6 +4410,119 @@ scenario('activefx-text', 'the five contract-only creatures with new actives on 
 function ctxActive(key) {
   return { harvest_reaper: 'reaping_hour', kobold_gemcutter: 'gem_seam', tidewall_elemental: 'tide_pillar', master_tinker: 'overclock_team', wailing_banshee: 'dead_calm' }[key];
 }
+
+// Enhanced orbs (#8) and the actives enhance / attributeChange (#29): Brilliant Cut enhances every Holy orb, a drag carries
+// an enhanced orb into a match, the sparkles on screen follow the core through the drag and the cascade, the combo pays
+// 6% per enhanced orb, and Kindle the Ranks turns the team Fire for 2 moves (cards and core), then lets go.
+// The board is set from Lua (state set-up, "forced"): a Holy row one swap from a match.
+const PLUS_VIEW = `local S = PP_NS.Screens.battle._state(); local b = PuzzlesPeonsDB.run.board; local bad = {}
+  for i = 1, 30 do
+    local core = PP_NS.Board.isEnhanced(b, i)
+    local view = (S.view.plus[i] and S.view:GetCells()[i] ~= nil) and true or false
+    local orb = S.view.orbs[i]
+    local shown = orb ~= nil and orb.plusIcon:IsShown() or false
+    if core ~= view or (orb and shown ~= core) then bad[#bad + 1] = i end
+  end return table.concat(bad, ",")`;
+const teamAttrs = (qa) => qa.lua1('local o = {} for i, m in ipairs(PuzzlesPeonsDB.run.team) do o[i] = m.attr end return table.concat(o, ",")');
+const cardAttrs = (qa) => qa.lua1('local S = PP_NS.Screens.battle._state(); local o = {} for i, m in ipairs(S.vm.team) do o[i] = m.attr end return table.concat(o, ",")');
+scenario('enhanced', 'Brilliant Cut enhances every Holy orb with a sparkle, a drag carries one into a match that pays 6% per enhanced orb, the sparkles follow the core through the move, a skip and a /reload; Kindle the Ranks turns the team Fire for 2 moves and lets go', (ctx) => {
+  const qa = ctx.make({ seed: 2901 });
+  const BS = 'PP_NS.Screens.battle._state()';
+  const pres = (k) => qa.coverage().pres[k] || 0;
+  qa.chooseStarter('murloc');
+  setupTeam(qa, ['gnome_jewelcrafter', 'twilight_flamecaller', 'murloc_tidehunter', 'tidewall_elemental'], 15);
+  qa.startDungeon('elwynn');
+  qa.settle();
+  const sponge = () => qa.lua1(`for _, e in ipairs(PuzzlesPeonsDB.run.enemies) do e.hp, e.maxHp, e.cd, e.cdMax, e.endure, e.def = 50000, 60000, 50, 50, nil, 0 end
+    PP_NS.Screens.battle._sync(false) return 1`);
+  const sparkles = (where) => { const bad = qa.lua1(PLUS_VIEW); qa.check(bad === '', `${where}: the sparkles on screen are the core's enhanced orbs (${bad})`); };
+  sponge();
+  // A Holy row one swap from a match (cells 1, 2 and 4), the rest without a match.
+  qa.lua1(`local r = PuzzlesPeonsDB.run
+    r.board = PP_NS.Board.fromRows({ "LLNLFI", "IDINLD", "NFDINL", "DINLDI", "FDINLD" })
+    for _, m in ipairs(r.team) do m.cd = 0 end
+    PuzzlesPeonsDB.profile.tutorial.enhanced = false
+    PP_NS.Screens.battle._sync(false) return 1`);
+  qa.advance(200);
+
+  // 1. Brilliant Cut: every Holy orb gets a sparkle, in the core and on screen.
+  let n0 = pres('active:enhance');
+  qa.clickRegion(`${BS}.cards[1]`, 'the Jewelcrafter card (Brilliant Cut)');
+  qa.settle();
+  qa.check(pres('active:enhance') > n0, 'the enhance was presented');
+  qa.check(qa.lua1(`local b = PuzzlesPeonsDB.run.board; local ok, n = true, 0
+    for i = 1, 30 do if b.cells[i] == "holy" then n = n + 1; ok = ok and PP_NS.Board.isEnhanced(b, i) else ok = ok and not PP_NS.Board.isEnhanced(b, i) end end
+    return ok and n >= 3`), 'the core enhanced exactly the Holy orbs');
+  sparkles('after Brilliant Cut');
+  qa.check(qa.lua1(`return ${BS}.hintKey`) === 'enhanced', `the one-time sparkle hint shows (${qa.lua1(`return ${BS}.hintKey`)})`);
+
+  // 2. Drag the enhanced orb on cell 4 to cell 3: the row of three Holy orbs carries 3 enhanced orbs.
+  qa.lua1(`local G = PP_NS.Game; local C = PP_NS.Combat; local orig = G.submitMove
+    G.submitMove = function(db, path) local ev, why = orig(db, path)
+      local P = PP_PROBE; P.lastPlus, P.holyRaw, P.holyWant, P.holyPlain = 0, 0, 0, 0
+      local fPlus, fPlain = 0, 0
+      for _, e in ipairs(ev or {}) do
+        if e.type == "board" then for _, st in ipairs(e.steps) do for _, c in ipairs(st.combos) do
+          P.lastPlus = P.lastPlus + (c.plus or 0)
+          if c.type == "holy" then fPlus = fPlus + C.comboFactor(c.count, c.plus); fPlain = fPlain + C.orbFactor(c.count) end
+        end end end
+        if e.type == "attack" and e.slot == 1 and e.attr == "holy" and not e.sub then
+          local bd, atk = e.breakdown, db.run and db.run.team[1].atk or 0
+          local mult = bd.combo * bd.leader * bd.buff
+          P.holyRaw, P.holyWant, P.holyPlain = e.raw, math.floor(atk * mult * fPlus), math.floor(atk * mult * fPlain)
+        end
+      end
+      return ev, why end return 1`);
+  n0 = pres('board:plusCombo');
+  exactDrag(qa, [4, 3], 'enhanced drag');
+  const plus = qa.lua1('return PP_PROBE.lastPlus');
+  qa.check(plus >= 3, `the matched combos carried the enhanced orbs (${plus})`);
+  qa.check(pres('board:plusCombo') > n0, 'the enhanced combo was presented');
+  const [raw, want, plain] = ['holyRaw', 'holyWant', 'holyPlain'].map((k) => qa.lua1(`return PP_PROBE.${k}`));
+  qa.check(raw > 0 && raw === want && raw > plain, `the Jewelcrafter's Holy hit pays 6% per enhanced orb (${raw}, want ${want}, ${plain} without)`);
+  sponge();
+  sparkles('after the move');
+  qa.check(viewBoard(qa) === modelBoard(qa), 'the board on screen is the core board');
+
+  // 3. A skipped Brilliant Cut and a /reload land on the committed sparkles.
+  qa.lua1('local r = PuzzlesPeonsDB.run; r.team[1].cd = 0; PP_NS.Screens.battle._sync(false) return 1');
+  qa.clickRegion(`${BS}.cards[1]`, 'Brilliant Cut, skipped');
+  qa.lua1('PP_NS.Screens.battle._skip() return 1');
+  qa.settle();
+  sparkles('after a skipped Brilliant Cut');
+  qa.reload(cov);
+  qa.open();
+  qa.settle();
+  qa.check(qa.screen() === 'battle', 'back on the battle screen');
+  sparkles('after /reload');
+
+  // 4. Kindle the Ranks: the team becomes Fire for 2 moves (core and cards), then goes back.
+  sponge();
+  qa.lua1('local r = PuzzlesPeonsDB.run; r.team[2].cd = 0; PP_NS.Screens.battle._sync(false) return 1');
+  const before = teamAttrs(qa);
+  n0 = pres('active:attributeChange');
+  qa.clickRegion(`${BS}.cards[2]`, 'the Flamecaller card (Kindle the Ranks)');
+  qa.settle();
+  qa.check(pres('active:attributeChange') > n0, 'the attribute change was presented');
+  qa.check(/^fire(,fire)*$/.test(teamAttrs(qa)), `the whole team attacks as Fire (${teamAttrs(qa)}, was ${before})`);
+  qa.check(cardAttrs(qa) === teamAttrs(qa), `the cards show it (${cardAttrs(qa)})`);
+  qa.check(qa.lua1('return PuzzlesPeonsDB.run.team[1].attributeChange.turns') === 2, 'for 2 moves');
+  sponge();
+  qa.drag(qa.plan());
+  qa.settle();
+  qa.check(/^fire(,fire)*$/.test(teamAttrs(qa)), `still Fire after one move (${teamAttrs(qa)})`);
+  sponge();
+  const t0 = pres('statusTick:attributeChange');
+  qa.drag(qa.plan());
+  qa.settle();
+  qa.check(teamAttrs(qa) === before, `back to the old attributes after two (${teamAttrs(qa)})`);
+  qa.check(cardAttrs(qa) === before, `and so are the cards (${cardAttrs(qa)})`);
+  qa.check(pres('statusTick:attributeChange') + (cov.pres['statusTick:attributeChange'] || 0) > t0, 'the change running out was presented');
+  sponge();
+  sparkles('at the end');
+  qa.checkIdle('after the enhanced orbs');
+  ctx.info.push('Brilliant Cut, an enhanced match by drag, skip and /reload, Kindle the Ranks for 2 moves');
+});
 
 // ---------------------------------------------------------------------------------------------------------------
 // The Creature Book (#36). Expected counts come from the content tables and the profile here, never from ns.Book.

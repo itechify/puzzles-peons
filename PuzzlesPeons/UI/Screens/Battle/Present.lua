@@ -65,6 +65,8 @@ local function buildPlan(events)
   local Combat = ns.Combat
   local function factor(c)
     local n = c.count or (c.cells and #c.cells) or 3
+    -- The core's own weight, enhanced orbs included (Combat.comboFactor), so each combo's share is exact.
+    if Combat and Combat.comboFactor then return Combat.comboFactor(n, c.plus) end
     if Combat and Combat.orbFactor then return Combat.orbFactor(n) end
     return 1
   end
