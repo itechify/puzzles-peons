@@ -6385,7 +6385,7 @@ scenario('shop', 'the Candle shop (#45) through the real UI: the Shop tab on Rec
   qa.check(hows === 10, `every row's tooltip gives the way without Candles (${hows} of 10)`);
 
   // --- No Candles: every price button is off and says why; a click buys nothing.
-  qa.check(shopRowText(qa, 'material_frost_essence') === 'Rime Pearl | You have 0. Evolves Frost creatures. | 2 Candles | true', `a material's row (${shopRowText(qa, 'material_frost_essence')})`);
+  qa.check(shopRowText(qa, 'material_frost_essence') === 'Rime Pearl | You have 0. Evolves and upgrades Frost creatures. | 2 Candles | true', `a material's row (${shopRowText(qa, 'material_frost_essence')})`);
   qa.check(shopRowText(qa, 'supply_frost_oil') === 'Frost Oil  x3 | You have 0. 240 gold under Supplies. | 1 Candle | true', `a supply's row gives the bundle's gold price (${shopRowText(qa, 'supply_frost_oil')})`);
   qa.check(/You need 2 Candles and have 0\./.test(qa.tipOf(`${RECRUIT}.shop.cells[${shopCell(qa, 'material_frost_essence')}].body.buy`)), `the button says why it is off (${qa.tip()})`);
   qa.unhover();
