@@ -74,6 +74,9 @@ so a normal run's board keeps exactly `{cols, rows, cells}`:
   `Board.unlockAll(b)`. A lock moves with its orb (swap, gravity), survives `setType`/`convert` and goes when the orb is matched or on a reroll.
   Poison orbs (#19) are an orb type, `"poison"`, letter `P`: in `Board.ALL_TYPES` but not `Board.SKY_TYPES`, made by `Board.placePoison(b, rng, n)` (capped at `Board.POISON_MAX` = 8,
   no draw at the cap).
+- Dimmed orbs (#24) are the `unmatchable` modifier (value = moves left): `Board.DIM`, `Board.isDim(b, i)`, `Board.inert(b, i)` (flooded or dimmed: what `findCombos`, `wouldMatch` and `matchTypes`
+  skip), `Board.markRandom(b, rng, key, n, turns)` / `Board.dimRandom` (one shuffle, like `convertRandom`), `Board.tickMods(b, key)` -> `left = { {cell, turns} }`, `gone = { cells }` (nil, nil
+  when no orb has the key). `Combat.tickBoard` emits `statusTick { what = "dim", dimmed, expired }` only while an orb is dimmed; the enemy action `dim` puts `dimmed = {cells}, turns` in the `enemyAction` event.
 - `DragPath.new(cols, rows, startCell, x, y, blocked)`: `blocked(cell)` is a wall. The tracker never steps into a blocked cell, a blocked diagonal slides along a free side, and the scan
   in `_segment` moves on past a target it cannot reach, so the same gesture gives the same path however it is cut into segments.
 - `Board.serialize` writes a plain board exactly as before (`"FFINLH/..."`) and adds `;w=<cell>:<turns>,...` and `;m=<cell>:<fuse>:<dmg>:<src>:<from>,...` sections only
@@ -382,6 +385,8 @@ medals (medal gold goes to `profile.gold` but is not in `rewards.gold`); `reward
   ring and a padlock (`Media/Orbs/lock`), so a lock travels with its sprite. `_beginDrag` refuses a locked orb (a shake and `view.onLockedTouch(cell)`), the tracker gets `view.lockWall`, and `_wallClamp` stops the
   held sprite at a lock's edge. `UI/BoardHazards.lua` has `:PlayLock(cells)`, `:PlayUnlock(cells)`, `:SetLocks(set)` (after a reroll) and `:IsLocked(i)`. `Battle` plays `enemyAction` lock (padlocks close) and the
   `unlock` effect, and `Present.poisonOrbs` shows "-N POISON" over the HP bar. First-time hints: `locks` and `poisonOrbs` (`Screens/Battle/Hints.lua`).
+- `view.dim[i] = turns` (dimmed orbs, from `board.mods`) moves with its orb through swaps (`_swapInto`) and falls (`_applySteps`) and is restored by `CancelDrag`; `orb:SetDim(turns)` darkens the sprite and
+  draws the count. `view:GetMods()` gives `board.mods` shape for the live combo count (`Stage.liveCombos`); `:PlayDim(cells, turns)`, `:TickDims(left, gone)`, `:ClearOrbMods()` (after a reroll). Hint key `dim`.
 - `ns.BoardView.new(parent, opts)`: `:SetBoard`, `:SetInputEnabled`, `:SetMoveTime`; callbacks `onMoveFinished(path)`, `onPickup()`, `onSwap(n)`; `:PlaySteps(steps, opts, onCombo, onDone)`, `:PlayChanged(cells, toType, onDone)`,
   `:CancelDrag()` (restores the board if no swap happened; returns the path or nil), `:IsDragging()`, `:FinishAnimations()`. OnUpdate runs only while dragging or animating.
 - Screens: `ns.Screens[name] = { create(parent) -> frame, show(frame, ...), hide(frame) }`; `ns.UI.Show(name, ...)` switches. Screen names: `home` (also `dungeons`), `starter`, `team`, `book`, `battle`, `results`, `settings`.

@@ -152,6 +152,7 @@ function BoardView.new(parent, opts)
   self.flood = {}   -- cell -> turns (Rising Water)
   self.meta = {}    -- cell -> fuse (Volatile Bombs)
   self.lock = {}    -- cell -> true (Locked orbs)
+  self.dim = {}     -- cell -> turns left (Dimmed orbs: the "unmatchable" modifier; moves with its orb)
   self.lockWall = function(cell) return self.lock[cell] and self.cells[cell] ~= nil end
 
   local f = CreateFrame("Frame", nil, parent)
@@ -340,6 +341,7 @@ function View:_acquire(t)
   orb:SetType(t)
   orb:SetFuse(nil)
   orb:SetLocked(false)
+  orb:SetDim(nil)
   orb:Show()
   return orb
 end
@@ -399,6 +401,7 @@ function View:_layout()
       place(orb, self.clip, x, y)
       orb:SetFuse(t == "bomb" and self.meta[i] or nil)
       orb:SetLocked(self.lock[i])
+      orb:SetDim(self.dim[i])
     elseif orb then
       self:_release(orb)
       self.orbs[i] = nil
@@ -798,6 +801,8 @@ function View:_beginDrag()
   for i = 1, self.cols * self.rows do self.startCells[i] = self.cells[i] end
   self.startMeta = {}
   for i, v in pairs(self.meta) do self.startMeta[i] = v end
+  self.startDim = {}
+  for i, v in pairs(self.dim) do self.startDim[i] = v end
   self.tracker = ns.DragPath.new(self.cols, self.rows, cell, x / self.cs, y / self.cs, self.lockWall)
   self.held = orb
   self.heldCell = cell
@@ -887,6 +892,7 @@ function View:_swapInto(cell)
   self.orbs[cell] = self.held
   self.cells[from], self.cells[cell] = self.cells[cell], self.cells[from]
   self.meta[from], self.meta[cell] = self.meta[cell], self.meta[from]   -- a fuse rides on its orb
+  self.dim[from], self.dim[cell] = self.dim[cell], self.dim[from]       -- and so does a dimming
   self.heldCell = cell
   if displaced then
     local x, y = self:CellCenter(from)
@@ -980,6 +986,8 @@ function View:CancelDrag(restore)
     for i = 1, self.cols * self.rows do self.cells[i] = self.startCells[i] end
     self.meta = {}
     for i, v in pairs(self.startMeta or {}) do self.meta[i] = v end
+    self.dim = {}
+    for i, v in pairs(self.startDim or {}) do self.dim[i] = v end
     self:_killAnimations()
     self:_layout()
   end
@@ -1065,18 +1073,19 @@ end
 -- Applies the steps to self.cells (the model) without animating.
 -- Fuses move like the core moves them: a matched bomb loses its fuse, a falling orb takes its fuse along.
 function View:_applySteps(steps)
-  local cells, meta, lock = self.cells, self.meta, self.lock
+  local cells, meta, lock, dim = self.cells, self.meta, self.lock, self.dim
   for _, step in ipairs(steps) do
     for _, combo in ipairs(step.combos or {}) do
-      for _, i in ipairs(combo.cells) do cells[i] = nil; meta[i] = nil; lock[i] = nil end
+      for _, i in ipairs(combo.cells) do cells[i] = nil; meta[i] = nil; lock[i] = nil; dim[i] = nil end
     end
     for _, f in ipairs(step.falls or {}) do
       cells[f.to] = f.type or cells[f.from]
       cells[f.from] = nil
       meta[f.to], meta[f.from] = meta[f.from], nil
       lock[f.to], lock[f.from] = lock[f.from], nil
+      dim[f.to], dim[f.from] = dim[f.from], nil
     end
-    for _, s in ipairs(step.spawns or {}) do cells[s.to] = s.type; meta[s.to] = nil; lock[s.to] = nil end
+    for _, s in ipairs(step.spawns or {}) do cells[s.to] = s.type; meta[s.to] = nil; lock[s.to] = nil; dim[s.to] = nil end
   end
 end
 
@@ -1145,6 +1154,7 @@ function View:_popCombo(combo, n, k, mode, onCombo)
       if orb.tween then orb.tween.dead = true; orb.tween = nil end
       orb:SetFrameLevel(self.clip:GetFrameLevel() + 3)
       orb:SetFuse(nil)
+      orb:SetDim(nil)
       if orb.locked then self:_breakLock(orb, i) end
       orb.glow:Show()
       orb.glow:SetVertexColor(r, g, b)

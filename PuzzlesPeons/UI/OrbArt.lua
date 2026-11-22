@@ -10,6 +10,7 @@ local ADDON, ns = ...
 --   orb:SetFuse(n)                    -- Volatile Bombs: the fuse count drawn on the orb (nil hides it);
 --                                        at 1 a red ring pulses (an AnimationGroup: no OnUpdate)
 --   orb:SetLocked(bool)               -- Locked orbs: a steel ring and a padlock on the orb's lower right
+--   orb:SetDim(turns|nil)             -- Dimmed (unmatchable) orbs: a darkened orb with the turns left drawn at its foot
 
 local OrbArt = {}
 ns.OrbArt = OrbArt
@@ -87,6 +88,7 @@ function OrbMixin:SetType(t)
   local r, g, b = OrbArt.Glow(t)
   self.glow:SetVertexColor(r, g, b)
   self.flash:SetVertexColor(1, 1, 1)
+  if self.dimN then self:_paintDim() end
 end
 
 -- Sets the drawn size (the frame itself is resized; never use SetScale on positioned orbs).
@@ -114,6 +116,36 @@ function OrbMixin:SetLocked(on)
   self.locked = on
   self.lockRing:SetShown(on)
   self.lockIcon:SetShown(on)
+end
+
+-- Dimmed orbs (Core/Board.lua, the "unmatchable" modifier): the art darkens and fades, and the turns left sit at the
+-- orb's foot. Cosmetic and per sprite, so it travels with the orb like a fuse or a padlock.
+function OrbMixin:_paintDim()
+  local on = self.dimN ~= nil
+  if on then
+    self.art:SetVertexColor(0.42, 0.44, 0.55)
+    self.art:SetAlpha(0.62)
+  else
+    self.art:SetVertexColor(1, 1, 1)
+    self.art:SetAlpha(1)
+  end
+  if self.dimText then
+    if on then
+      self.dimText:SetText(string.format("%d", math.floor(self.dimN)))
+      self.dimText:Show()
+    else
+      self.dimText:Hide()
+    end
+  end
+end
+
+function OrbMixin:SetDim(n)
+  n = tonumber(n)
+  if n and n <= 0 then n = nil end
+  if self.dimN == n then return end
+  self.dimN = n
+  -- OrbArt.Apply resets the vertex colour, so a dimmed orb repaints after every SetType (see there).
+  self:_paintDim()
 end
 
 -- The fuse count on a bomb (nil or 0 hides it). Fuse 1 is the last move: red number, pulsing ring.
@@ -188,6 +220,13 @@ function OrbArt.CreateOrb(parent, size)
   f.lockIcon = f:CreateTexture(nil, "OVERLAY", nil, 3)
   f.lockIcon:SetTexture(OrbArt.Media("lock"))
   f.lockIcon:Hide()
+
+  -- Dimmed orbs: the turns left, at the orb's foot (hidden until SetDim).
+  f.dimText = f:CreateFontString(nil, "OVERLAY", nil, 2)
+  f.dimText:SetFont(FONT, 15, "THICKOUTLINE")
+  f.dimText:SetPoint("BOTTOM", f, "BOTTOM", 0, 3)
+  f.dimText:SetTextColor(0.75, 0.88, 1)
+  f.dimText:Hide()
 
   -- Bomb fuse: a number on the orb's centre plate, and a red ring that pulses at fuse 1.
   f.urgent = f:CreateTexture(nil, "OVERLAY", nil, 1)

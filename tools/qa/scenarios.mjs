@@ -35,6 +35,7 @@ const REQUIRED = [
   'statusTick:noSkyfall',
   // Locked orbs and Poison orbs (Heroic hazards) and their counters.
   'enemyAction:lock', 'enemyAction:poisonOrbs', 'poisonOrbs', 'active:unlock', 'active:cleanse',
+  // Board hazards 2: 'enemyAction:dim', 'statusTick:dim',
 ];
 
 // Orthogonal paths: each must reach the core exactly as dragged.
@@ -5320,6 +5321,150 @@ scenario('hazards', 'LOCKED ORBS and POISON ORBS through the real UI: an enemy l
   ctx.info.push('lock intent, landing, hint, wall (path, held orb, pickup), match frees, fall, unlock, reroll; Poison land, match, floor, cleanse, /reload');
 });
 
+// <hazards2>
+// What the view shows for the second wave of board hazards (#20 to #25) against the core. Returns the list of
+// differences, "" when the board on screen is the committed board. Grows one section per hazard.
+const VIEW_HAZ2 = `local S = PP_NS.Screens.battle._state(); local r = PuzzlesPeonsDB.run; local b = r.board
+  local bad = {}
+  for i = 1, 30 do
+    local d = b.cells[i] ~= nil and PP_NS.Board.mod(b, i, "unmatchable") or nil
+    if S.view.dim[i] ~= d then bad[#bad + 1] = "dim" .. i end
+    local orb = S.view.orbs[i]
+    if orb and orb.dimN ~= d then bad[#bad + 1] = "dimlabel" .. i end
+    if S.view.cells[i] ~= b.cells[i] then bad[#bad + 1] = "cell" .. i end
+  end
+  return table.concat(bad, ",")`;
+const dimList = (qa) => qa.lua1(`local b = PuzzlesPeonsDB.run.board local out = {} for i = 1, 30 do if PP_NS.Board.isDim(b, i) then out[#out + 1] = i end end return table.concat(out, ",")`) || '';
+
+scenario('hazards2', 'BOARD HAZARDS 2 (#20 to #25) through the real UI: dimmed orbs (an enemy dims four, the dimmed orb breaks a real match for exactly N moves, the numbers tick, falls, /reload, reroll, skipped and minimal presentation)', (ctx) => {
+  const qa = ctx.make({ seed: 1901 });
+  qa.chooseStarter('kobold');
+  setupTeam(qa, ['kobold_geomancer', 'kobold_tunneler', 'kobold_vermin', 'kobold_laborer', 'murloc_forager'], 15);
+  qa.startDungeon('elwynn');
+  qa.settle();
+  qa.lua1('for _, e in ipairs(PuzzlesPeonsDB.run.enemies) do e.hp, e.maxHp = 50000, 60000 end PP_NS.Screens.battle._sync(false) return 1');
+  const topUp = () => qa.lua1('local r = PuzzlesPeonsDB.run; r.hp = r.maxHp; PP_NS.Screens.battle._sync(false); return 1');
+  const pres = (k) => qa.coverage().pres[k] || 0;
+  const turn = () => qa.lua1('return PuzzlesPeonsDB.run.turn');
+  qa.lua1(`local G = PP_NS.Game; local orig = G.submitMove
+    G.submitMove = function(db, path)
+      local ev, why = orig(db, path)
+      PP_PROBE.lastCombos, PP_PROBE.why = nil, why
+      for _, e in ipairs(ev or {}) do if e.type == "comboTotal" then PP_PROBE.lastCombos = e.combos end end
+      return ev, why
+    end return 1`);
+  const lastCombos = () => qa.lua1('return PP_PROBE.lastCombos');
+  const quietEnemy = () => qa.lua1(`for i, e in ipairs(PuzzlesPeonsDB.run.enemies) do
+      if not e.dead then e.pattern = { "sniff" }; e.step = 1; e.override = nil; e.cd = 9
+        e.intent = PP_NS.Combat.makeIntent(PuzzlesPeonsDB.run, e, PP_NS.RNG.new(1)) end end
+    PP_NS.Screens.battle._sync(false) return 1`);
+  const setRows = (rows) => qa.lua1(`local r = PuzzlesPeonsDB.run; r.board = PP_NS.Board.fromRows({ "${rows.join('","')}" })
+    PP_NS.Screens.battle._sync(false); return 1`);
+  const setMods = (key, cells, value) => qa.lua1(`local r = PuzzlesPeonsDB.run; for _, i in ipairs({ ${cells.join(',')} }) do PP_NS.Board.setMod(r.board, i, "${key}", ${value}) end
+    PP_NS.Screens.battle._sync(false); return 1`);
+  const QUIET = ['INLDIN', 'LDINLD', 'NLDINL', 'DINLDI', 'LDINLD'];
+  const LINE = ['INLDIN', 'LDINLD', 'NLDINL', 'DINLDI', 'FFHFNL'];   // dragging 28 into 27 lines up F F F on 25-27
+
+  // ---- #24 Dimmed orbs: Numbing Chill (the Heroic Tormented Spirit's action).
+  topUp();
+  const d0 = pres('enemyAction:dim');
+  qa.lua1('PP_PROBE.forceIntent(1, "numbing_chill", 1); PP_NS.Screens.battle._sync(false); return 1');
+  qa.advance(50);
+  qa.check(qa.lua1('return PP_NS.Describe.intent(PuzzlesPeonsDB.run.enemies[1].intent)') === 'Numbing Chill: dims 4 orbs, 2 turns', 'the dim intent says what it does');
+  qa.check(qa.lua1('return PP_NS.Screens.battle._state().hintKey') === 'dim', 'the one-time dim hint shows with the intent');
+  checkHintClear(qa, 'dim hint');
+  setRows(QUIET);
+  qa.drag(qa.plan({ weak: true }));
+  qa.settle();
+  qa.check(pres('enemyAction:dim') > d0, 'the dimming was presented');
+  qa.check(dimList(qa).split(',').length === 4, `four orbs are dimmed in the core (${dimList(qa)})`);
+  qa.check(qa.lua1(VIEW_HAZ2) === '', `the dimmed orbs on screen are the committed ones (${qa.lua1(VIEW_HAZ2)})`);
+  quietEnemy();
+
+  // A real drag through a dimmed orb: the line it would make does not match, for exactly the N moves it lasts.
+  for (let move = 1; move <= 2; move++) {
+    topUp();
+    setRows(LINE);
+    setMods('unmatchable', [26], 3 - move);   // 2 on the first move, 1 on the second
+    const t0 = turn();
+    qa.drag([28, 27]);
+    qa.settle();
+    qa.check(turn() === t0 + 1 && lastCombos() === 0, `move ${move}: the dimmed orb broke the line (${lastCombos()} combos)`);
+    qa.check(qa.lua1(VIEW_HAZ2) === '', `after move ${move} the view matches the committed dimming (${qa.lua1(VIEW_HAZ2)})`);
+  }
+  qa.check(pres('statusTick:dim') >= 2, 'the dimming ticked on screen');
+  qa.check(dimList(qa) === '', 'and it ran out');
+  topUp();
+  setRows(LINE);
+  qa.drag([28, 27]);
+  qa.settle();
+  qa.check(lastCombos() >= 1, `no longer dimmed: the same drag matches (${lastCombos()})`);
+
+  // A dimmed orb falls with its sprite and keeps its count (the match on row 3 drops column 1).
+  topUp();
+  setRows(['FNLDIN', 'LDINLD', 'FFHFNL', 'DINLDI', 'LDINLD']);
+  setMods('unmatchable', [1], 3);
+  qa.drag([16, 15]);
+  qa.settle();
+  const at = dimList(qa);
+  qa.check(at === '7' || at === '', `the dimmed orb fell one row with its count (${at || 'ran its course'})`);
+  qa.check(qa.lua1(VIEW_HAZ2) === '', `after the fall the dimming is where the core has it (${qa.lua1(VIEW_HAZ2)})`);
+  // Dragging a dimmed orb moves it, and the count rides with it.
+  topUp();
+  setRows(QUIET);
+  setMods('unmatchable', [8], 3);
+  qa.drag([8, 9]);
+  qa.settle();
+  qa.check(qa.lua1(VIEW_HAZ2) === '', `a dragged dimmed orb keeps its count (${qa.lua1(VIEW_HAZ2)})`);
+
+  // ---- /reload keeps the dimming.
+  topUp();
+  setRows(QUIET);
+  setMods('unmatchable', [9, 14], 3);
+  qa.check(qa.lua1(VIEW_HAZ2) === '', 'set-up dimmed orbs show on the board');
+  qa.reload(cov);
+  qa.open();
+  qa.settle();
+  qa.check(qa.screen() === 'battle', 'back in the battle after /reload');
+  qa.check(dimList(qa) === '9,14' && qa.lua1(VIEW_HAZ2) === '', `the saved run kept its dimming and the view shows it (${dimList(qa)})`);
+
+  // ---- A reroll (a test-only active, added after the reload) drops the dimming on screen too.
+  qa.lua1(`local ns = PP_NS
+    ns.Actives.qa_reroll2 = { key = "qa_reroll2", name = "Shuffle", cd = 1, icon = "Interface\\\\Icons\\\\Spell_Nature_Polymorph", effects = { { kind = "reroll" } } }
+    local r = PuzzlesPeonsDB.run
+    r.team[1].active, r.team[1].cd = "qa_reroll2", 0
+    PP_NS.Screens.battle._sync(false) return 1`);
+  qa.clickRegion('PP_NS.Screens.battle._state().cards[1]', 'the leader card (reroll)');
+  qa.settle();
+  qa.check(dimList(qa) === '' && qa.lua1(VIEW_HAZ2) === '', 'a reroll drops every dimming, and the numbers go on screen');
+
+  // ---- A skipped presentation, and minimal animation, end on the committed state.
+  for (const mode of ['full', 'minimal']) {
+    qa.lua1(`PuzzlesPeonsDB.settings.anim = "${mode}"; return 1`);
+    topUp();
+    setRows(QUIET);
+    qa.lua1('PP_PROBE.forceIntent(1, "numbing_chill", 1); PP_NS.Screens.battle._sync(false); return 1');
+    qa.drag(qa.plan({ weak: true }));
+    qa.advance(mode === 'full' ? 250 : 40);
+    if (mode === 'full') qa.check(qa.battleBusy() === true, `${mode}: the dimming is still presenting when it is skipped`);
+    qa.lua1('PP_NS.Screens.battle._skip(); return 1');
+    qa.settle();
+    qa.check(dimList(qa).split(',').length === 4 && qa.lua1(VIEW_HAZ2) === '', `${mode}: a skipped dimming ends on the committed orbs (${qa.lua1(VIEW_HAZ2)})`);
+    quietEnemy();
+  }
+  qa.lua1('PuzzlesPeonsDB.settings.anim = "full"; return 1');
+
+  // ---- Long intents on three enemies (so textfit measures them).
+  qa.lua1(`local ns = PP_NS; local run = PuzzlesPeonsDB.run; local base = run.enemies[1]
+    for k = 1, 3 do local c = ns.Util.deepCopy(base); c.dead = false; c.status = {}; c.atk = 2400; run.enemies[k] = c end
+    PP_PROBE.forceIntent(1, "numbing_chill", 2)
+    ns.Screens.battle._sync(false) return 1`);
+  qa.advance(300);
+  qa.checkIdle('after the second hazards');
+  qa.harvest('hazards2');
+  ctx.info.push('dim: intent, landing, hint, exact N-move break, ticks, falls, drag, /reload, reroll, skip, minimal');
+});
+// </hazards2>
 // ---------------------------------------------------------------------------------------------------------------
 const finish = () => {
   console.log('\n== coverage (presented in full / committed)');

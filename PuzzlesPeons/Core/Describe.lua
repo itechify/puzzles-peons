@@ -328,6 +328,7 @@ function Describe.intent(intent, run)
       .. " dmg each after " .. turns(intent.fuse or 1)
   elseif a == "lock" then body = Describe.lockWhat(intent)
   elseif a == "poisonOrbs" then body = fmtInt(intent.n or 0) .. " Poison orbs"
+  elseif a == "dim" then body = "dims " .. fmtInt(intent.n or 0) .. (intent.n == 1 and " orb, " or " orbs, ") .. turns(intent.turns or 1)
   elseif a == "wait" then return name
   else body = a end
   return name .. ": " .. body
@@ -386,6 +387,7 @@ function Describe.intentShort(intent, run, bodyOnly)
     body = fmtInt(intent.n or 0) .. " bombs, " .. fmtInt(intent.amount or 0) .. " dmg in " .. turns(intent.fuse or 1)
   elseif a == "lock" then body = intent.of and ("locks " .. orbName(intent.of)) or Describe.lockWhat(intent)
   elseif a == "poisonOrbs" then body = fmtInt(intent.n or 0) .. " Poison orbs"
+  elseif a == "dim" then body = "dims " .. fmtInt(intent.n or 0) .. " orbs, " .. turns(intent.turns or 1)
   elseif a == "wait" then return name
   else body = a end
   if bodyOnly then return body end

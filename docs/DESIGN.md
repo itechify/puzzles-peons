@@ -107,6 +107,7 @@ actions, plus optional HP-threshold overrides that fire once and an optional pre
 | `bombs` | Volatile Bombs: N random orbs become bombs with a fuse; each one left when its fuse runs out explodes (see "Board mechanics") |
 | `lock` | Locked orbs: N random orbs, or every orb of one colour, are locked until matched or unlocked (see "Board hazards") |
 | `poisonOrbs` | Poison orbs: N random orbs become Poison (see "Board hazards") |
+| `dim` | Dimmed orbs: N random orbs cannot be matched for T moves (see "Board hazards 2") |
 | `enrage` (threshold) | ATK x1.5 once, below a HP fraction |
 | `pattern` (threshold) | a second phase: below a HP fraction the enemy plays its threshold action, then a new cycle (Aku'mai, Thermaplugg) |
 
@@ -477,6 +478,17 @@ Wail) turns Blight **and** Poison into Heal; with no Poison on the board a clean
 Heroic effect (sim, 60 runs, 160 samples, the hazard opens the enemy's cycle; noise at 60 runs is about 5 points): Westfall Heroic at levels 12 and 14 moves
 by 8 points or less (kobold+helper level 12: 85% to 77%; every other row within 3), and Shadowfang Heroic at level 20 by 7 or less (kobold*+helper 60% to 53%, the
 rest within 5). The normal-mode sim rows are byte-identical. No Heroic multiplier was retuned.
+
+## Board hazards 2 (Heroic: dimmed, hidden, cloud, tape, spinner and forced-start)
+
+Six more things an enemy does to the board, all reached through a Heroic spec's `hazards` map like locks and Poison (normal runs never see them, and their sim rows
+are unchanged). Each one is about information or reach, not damage.
+
+**Dimmed orbs (#24, the orb modifier `unmatchable`, value = moves left).** A dimmed orb cannot be part of a match: `Board.findCombos` leaves it out, so it
+breaks a line exactly like an orb under water (`FFF` with a dimmed middle is no match, `FFFF` with a dimmed end is a match of three). It still moves, swaps
+and falls, keeps its other modifiers (a lock, say) and its colour, and its count rides with it. The number drops after every move and the dimming ends at 0
+(a cast with `turns = n` blocks exactly the next n moves, like a flood); a reroll drops it. Enemy action `dim{n, turns}`: N random orbs, any type.
+Heroic: the Tormented Spirit (Shadowfang) opens with Numbing Chill, four orbs for two moves. The orb is drawn darkened with its count at the foot.
 
 ## History
 

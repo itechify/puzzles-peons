@@ -200,6 +200,70 @@ function Board.unlockAll(b)
   return out
 end
 
+------------------------------------------------------------------------ Dimmed orbs (orb modifier "unmatchable")
+
+-- A dimmed orb cannot be part of a match for N turns: Board.findCombos leaves it out, so it breaks a line exactly like
+-- an orb on a flooded cell. It still moves, swaps and falls, and still keeps its other modifiers. The value is the turns
+-- left (Board.tickMods counts it down, one per move, and removes it at 0); a clear or a reroll drops it with the orb.
+Board.DIM = "unmatchable"
+
+-- Does the orb on cell i sit out of every line (dimmed)?
+function Board.isDim(b, i)
+  return b.mods ~= nil and b.mods[i] ~= nil and b.cells[i] ~= nil and b.mods[i][Board.DIM] ~= nil
+end
+
+-- Is cell i unable to take part in a line: under water or holding a dimmed orb?
+function Board.inert(b, i)
+  return Board.flooded(b, i) or Board.isDim(b, i)
+end
+
+-- Sets modifier `key` = turns on up to n random orbs that do not have it yet (any orb type, locked or not). Draws like
+-- Board.convertRandom: one shuffle of the candidates. Returns the cells, sorted.
+function Board.markRandom(b, rng, key, n, turns)
+  local candidates = {}
+  for i = 1, Board.size(b) do
+    if b.cells[i] ~= nil and Board.mod(b, i, key) == nil then candidates[#candidates + 1] = i end
+  end
+  rng:shuffle(candidates)
+  turns = math.max(1, math.floor(tonumber(turns) or 1))
+  local out = {}
+  for k = 1, math.min(math.max(0, math.floor(tonumber(n) or 0)), #candidates) do
+    Board.setMod(b, candidates[k], key, turns)
+    out[#out + 1] = candidates[k]
+  end
+  table.sort(out)
+  return out
+end
+
+-- Dims up to n random orbs for `turns` moves (see above). Returns the cells, sorted.
+function Board.dimRandom(b, rng, n, turns)
+  return Board.markRandom(b, rng, Board.DIM, n, turns)
+end
+
+-- One turn passes for every orb carrying modifier `key` (a turn count). Returns left = { {cell, turns}, ... } (still
+-- counting, sorted) and gone = { cells } (those that reached 0 and lost it), or nil, nil when no orb has the key (so a
+-- board without it adds nothing to the event log).
+function Board.tickMods(b, key)
+  if not b.mods then return nil, nil end
+  local left, gone, any = {}, {}, false
+  for _, i in ipairs(sortedKeys(b.mods)) do
+    local v = b.mods[i][key]
+    if v ~= nil then
+      any = true
+      v = v - 1
+      if v <= 0 then
+        Board.setMod(b, i, key, nil)
+        gone[#gone + 1] = i
+      else
+        b.mods[i][key] = v
+        left[#left + 1] = { cell = i, turns = v }
+      end
+    end
+  end
+  if not any then return nil, nil end
+  return left, gone
+end
+
 -- Board.fromRows({"FFINLH", ...}) builds a board from letter rows (top row first). "." = empty.
 function Board.fromRows(rows)
   local b = Board.new(#rows[1], #rows)
@@ -367,12 +431,13 @@ end
 -- `unmatchable` (optional set of types) never match.
 -- Rising Water: an orb on a flooded cell never counts. The cell breaks a line like an empty one, so
 -- "FFF~F" (~ = flooded) is a 3-match of the first three, and a line needs 3 dry orbs in a row.
+-- Dimmed orbs (the "unmatchable" modifier) are the same: a dimmed orb never counts and breaks a line.
 function Board.findCombos(b, unmatchable)
   local cols, rows, cells = b.cols, b.rows, b.cells
-  if b.fx and next(b.fx) then
+  if (b.fx and next(b.fx)) or (b.mods and next(b.mods)) then
     local dry = {}
     for i = 1, cols * rows do
-      if not Board.flooded(b, i) then dry[i] = cells[i] end
+      if not Board.inert(b, i) then dry[i] = cells[i] end
     end
     cells = dry
   end
@@ -546,19 +611,19 @@ function Board.gravity(b)
   return falls
 end
 
--- The orb a cell shows for line-finding: nil off the board, on an empty cell or on a flooded one (a flooded
--- orb never counts, exactly like Board.findCombos).
+-- The orb a cell shows for line-finding: nil off the board, on an empty cell, on a flooded one or on a dimmed orb
+-- (neither counts, exactly like Board.findCombos).
 local function lineType(b, c, r)
   if not Board.inBounds(b, c, r) then return nil end
   local i = Board.idx(b, c, r)
-  if Board.flooded(b, i) then return nil end
+  if Board.inert(b, i) then return nil end
   return b.cells[i]
 end
 
 -- Would an orb of type t on cell i make a line of 3+ with the cells around it as they are now? Empty and
 -- flooded cells break a line. Looks in all four directions, so it is right for a cell filled in any order.
 function Board.wouldMatch(b, i, t)
-  if Board.flooded(b, i) then return false end
+  if Board.inert(b, i) then return false end
   local c, r = Board.cr(b, i)
   local function run(dc, dr)
     local n = 0

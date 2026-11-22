@@ -320,6 +320,8 @@ ns.Leaders = {
 --                                after `fuse` moves explodes for ATK x mult (or a flat `dmg`) and turns Blight
 --   lock{n | of}                 Locked orbs: n random orbs, or every orb of type `of`, are locked (they cannot be
 --                                picked up or moved through; matching them frees them). At most Board.LOCK_MAX at once.
+--   dim{n, turns}                Dimmed orbs: n random orbs cannot be part of a match for `turns` moves (they break a line, like
+--                                an orb under water). They still move, swap and fall.
 --   poisonOrbs{n}                Poison orbs: n random orbs become Poison (matching one hurts the team). At most Board.POISON_MAX.
 -- bind{turns, n}: `n` (default 1) members at once (Blackfathom, Kelris's Sleep).
 ns.EnemyActions = {
@@ -419,6 +421,7 @@ ns.EnemyActions = {
   -- Hazards that only Heroic enemies cast (Dungeons heroic.hazards): locked orbs and Poison orbs.
   chains_of_justice = { action = "lock", name = "Chains of Justice", n = 4, icon = I .. "Spell_Frost_ChainsOfIce" },
   poison_flask = { action = "poisonOrbs", name = "Poison Flask", n = 3, icon = I .. "Spell_Nature_CorrosiveBreath" },
+  numbing_chill = { action = "dim", name = "Numbing Chill", n = 4, turns = 2, icon = I .. "Spell_Frost_FrostNova" },
   -- A template no enemy uses: locks every orb of one type (`of`) instead of random ones.
   lock_down = { action = "lock", name = "Lock Down", of = "fire", icon = I .. "Spell_Frost_ChainsOfIce" },
   bomb_volley = { action = "bombs", name = "Bomb Volley", n = 5, fuse = 2, mult = 0.7, icon = I .. "INV_Misc_Bomb_02" },

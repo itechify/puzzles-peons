@@ -157,6 +157,15 @@ local HINTS = {
         if not e.dead and e.intent and e.intent.action == "lock" then return true end
       end
     end },
+  { key = "dim", text = "Dimmed orbs can't be matched until the number on them runs out, and they break any line they sit in. You can still move them.",
+    when = function(vm, board)
+      if board and type(board.mods) == "table" then
+        for i, m in pairs(board.mods) do if type(m) == "table" and m.unmatchable and board.cells[i] then return true end end
+      end
+      for _, e in ipairs(vm.enemies) do
+        if not e.dead and e.intent and e.intent.action == "dim" then return true end
+      end
+    end },
   { key = "poisonOrbs", text = "Poison orbs hurt your team when you match them, a share of max HP for each orb. Leave them be, or cleanse them into Heal.",
     when = function(vm, board)
       for _, t in pairs(board and board.cells or {}) do if t == "poison" then return true end end

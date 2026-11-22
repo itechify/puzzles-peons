@@ -199,8 +199,8 @@ ns.Dungeons = {
       -- top: x1.25 / x1.15 puts evolved leaders with a helper at about 60-70% at levels 20-22 (sim, Revision 5).
       recommended = 20,
       hpMult = 1.25, atkMult = 1.15, rewardMult = 1.5, contractGain = 2, bossDrop = 0.5,
-      -- Springvale opens by chaining four orbs. Spectral Wail and the Purification Draught unlock them.
-      hazards = { commander_springvale = { "chains_of_justice" } },
+      -- Springvale opens by chaining four orbs; the Tormented Spirit opens with a chill that dims four. Spectral Wail and the Purification Draught unlock them.
+      hazards = { commander_springvale = { "chains_of_justice" }, tormented_spirit = { "numbing_chill" } },
       medal = { gold = 700 },
     },
   },

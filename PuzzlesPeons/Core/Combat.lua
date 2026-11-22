@@ -620,6 +620,9 @@ function Combat.makeIntent(run, e, rng)
   elseif a == "poisonOrbs" then
     -- Poison orbs: `n` random orbs become Poison when it lands.
     intent.n = spec.n
+  elseif a == "dim" then
+    -- Dimmed orbs: `n` random orbs cannot match for `turns` moves once it lands.
+    intent.n, intent.turns = spec.n, spec.turns
   elseif a == "bombs" then
     -- Volatile Bombs: `n` random orbs become bombs with `fuse`; each one that goes off deals `amount`
     -- (pre-mitigation, like an attack's per-hit amount): spec.dmg when given, else ATK x spec.mult.
@@ -655,12 +658,13 @@ function Combat.intentDamage(run, it)
   return math.max(1, floor((it.amount or 0) * damageKeep(run))) * (it.hits or 1)
 end
 
--- Board hazards (Rising Water, Volatile Bombs), step 4b of a move: after the player's matches resolved
+-- Board hazards (Rising Water, Volatile Bombs, dimmed orbs), step 4b of a move: after the player's matches resolved
 -- and the statuses ticked, before the enemies act. Game.submitMove calls it only while an enemy is
 -- still alive (a move that clears the floor stops the clock). Draws no RNG. Emits nothing on a board
 -- with neither map, so normal runs keep their exact event log.
 --   statusTick { what = "flood", flooded = { {cell, turns} }, receded = { cells }, expired = true|nil }
 --   statusTick { what = "fuse", fuses = { {cell, fuse} } }                  (bombs still ticking)
+--   statusTick { what = "dim", dimmed = { {cell, turns} }, expired = { cells } }   (only while an orb is dimmed)
 --   explode { cells, hits = {dmg per bomb}, amount, hp, hpBefore, to = "blight", key, text, from }
 -- A bomb deals its stored damage through the team shield and leader damage reduction, like an attack
 -- hit (minimum 1, never below 0 HP). The explosion can defeat the team.
@@ -693,6 +697,10 @@ function Combat.tickBoard(run, events)
       ev.amount, ev.hp = total, run.hp
       events[#events + 1] = ev
     end
+  end
+  if b.mods then
+    local left, gone = ns.Board.tickMods(b, ns.Board.DIM)
+    if left then events[#events + 1] = { type = "statusTick", what = "dim", dimmed = left, expired = gone } end
   end
 end
 
@@ -806,6 +814,9 @@ function Combat.enemyAct(run, i, rng, events, preemptive)
   elseif a == "poisonOrbs" then
     ev.changed = ns.Board.placePoison(run.board, rng, it.n or 0)
     ev.to = "poison"
+  elseif a == "dim" then
+    ev.dimmed = ns.Board.dimRandom(run.board, rng, it.n or 0, it.turns)
+    ev.turns = it.turns
   elseif a == "bombs" then
     ev.changed = ns.Board.placeBombs(run.board, rng, it.n or 0, it.fuse, it.amount, it.key, e.key)
     ev.to, ev.fuse, ev.dmg = "bomb", it.fuse, it.amount

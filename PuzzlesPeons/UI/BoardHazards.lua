@@ -28,7 +28,7 @@ end
 
 -- Reads board.fx / board.meta (a board table or a deserialized string) into the view's maps.
 function View:_readMaps(board)
-  self.flood, self.meta, self.lock = {}, {}, {}
+  self.flood, self.meta, self.lock, self.dim = {}, {}, {}, {}
   for i, e in pairs(type(board.fx) == "table" and board.fx or {}) do
     if type(e) == "table" and e.kind == "flooded" then self.flood[i] = e.turns end
   end
@@ -37,6 +37,7 @@ function View:_readMaps(board)
   end
   for i, m in pairs(type(board.mods) == "table" and board.mods or {}) do
     if type(m) == "table" and m.lock and board.cells[i] ~= nil then self.lock[i] = true end
+    if type(m) == "table" and m.unmatchable and board.cells[i] ~= nil then self.dim[i] = m.unmatchable end
   end
 end
 
@@ -50,8 +51,20 @@ function View:_sameMaps(board)
     if self.meta[i] ~= (type(m) == "table" and m.fuse or nil) then return false end
     local o = board.mods and board.mods[i]
     if (self.lock[i] or false) ~= ((type(o) == "table" and o.lock and board.cells[i] ~= nil) and true or false) then return false end
+    if self.dim[i] ~= ((type(o) == "table" and board.cells[i] ~= nil) and o.unmatchable or nil) then return false end
   end
   return true
+end
+
+-- The orb modifiers the view shows, in board.mods shape, for Board.findCombos on the view's cells (live combo count):
+-- dimmed orbs never count there either.
+function View:GetMods()
+  local mods
+  for i, turns in pairs(self.dim) do
+    mods = mods or {}
+    mods[i] = { unmatchable = turns }
+  end
+  return mods
 end
 
 -- The flooded cells in board.fx shape, for Board.findCombos on the view's cells (live combo count).
@@ -362,5 +375,66 @@ function View:_lockedBump(cell)
     if orb.tween == w then orb.tween = nil end
   end, 0, true)
   orb.tween = w
+  self:_wake()
+end
+
+------------------------------------------------------------------------ dimmed orbs
+
+-- Replaces every per-orb modifier the view draws (locks and dimmings), no animation. After a reroll, which drops them all.
+function View:ClearOrbMods()
+  self.dim = {}
+  self:SetLocks({})
+  for i = 1, self.cols * self.rows do
+    local orb = self.orbs[i]
+    if orb then orb:SetDim(nil) end
+  end
+end
+
+-- An enemy dims `cells` for `turns` moves: each orb darkens with a cold flash.
+function View:PlayDim(cells, turns)
+  local k = animK()
+  for n, i in ipairs(cells or {}) do
+    self.dim[i] = turns or 1
+    local orb = self.orbs[i]
+    if orb then
+      orb:SetDim(turns or 1)
+      if k > 0.2 then
+        local x, y = self:CellCenter(i)
+        local delay = (n - 1) * 0.04 * k
+        self:_tween(0.3 * k, function(p)
+          orb.flash:SetVertexColor(0.55, 0.7, 1)
+          orb.flash:SetAlpha(0.8 * (1 - p))
+        end, function()
+          orb.flash:SetAlpha(0)
+          orb.flash:SetVertexColor(1, 1, 1)
+        end, delay, true)
+        self:_sparkle(x, y, 0.6, 0.78, 1, self.cs * 0.9, 0.25 * max(k, 0.6), delay)
+      end
+    end
+  end
+  self:_wake()
+end
+
+-- One move passed: `left` = { {cell, turns} } still dimmed (their numbers drop), `gone` = cells that are back to normal.
+function View:TickDims(left, gone)
+  local k = animK()
+  for _, d in ipairs(left or {}) do
+    if d.cell and self.cells[d.cell] ~= nil then
+      self.dim[d.cell] = d.turns
+      local orb = self.orbs[d.cell]
+      if orb then orb:SetDim(d.turns) end
+    end
+  end
+  for _, i in ipairs(gone or {}) do
+    self.dim[i] = nil
+    local orb = self.orbs[i]
+    if orb then
+      orb:SetDim(nil)
+      if k > 0.2 then
+        local x, y = self:CellCenter(i)
+        self:_sparkle(x, y, 1, 0.95, 0.75, self.cs * 0.9, 0.25 * max(k, 0.6), 0)
+      end
+    end
+  end
   self:_wake()
 end
