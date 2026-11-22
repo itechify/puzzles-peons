@@ -388,6 +388,20 @@ local function finishRun(db, result, events, opts)
       end
       p.dungeons[dungeon.unlock] = nxt
     end
+    -- Dungeons this clear also opens (Revision 9, `openedBy`): the news line names rewards.unlocked, and a
+    -- second one goes in rewards.unlockedAlso.
+    for _, key in ipairs(ns.DungeonOrder) do
+      local od = ns.Dungeons[key]
+      if od and od.openedBy == run.dungeon then
+        local opened = p.dungeons[key] or { clears = 0 }
+        if not opened.unlocked then
+          opened.unlocked = true
+          if rewards.unlocked then rewards.unlockedAlso = rewards.unlockedAlso or key
+          else rewards.unlocked = key end
+        end
+        p.dungeons[key] = opened
+      end
+    end
     -- Medals (Revision 2): each pays its gold once, judged from the run's team and turn count.
     local defs = dungeon and dungeon.medals or {}
     local have = type(p.medals[run.dungeon]) == "table" and p.medals[run.dungeon] or {}
@@ -409,6 +423,16 @@ local function finishRun(db, result, events, opts)
         dungeon = run.dungeon, heroic = true })
     end
     if next(have) ~= nil then p.medals[run.dungeon] = have end
+    -- Score-ranked dungeons (Revision 9, #38): the victory is scored and ranked; the rank's gold is paid once
+    -- per profile (Ranked.record). Heroic has no ranked version, so this is a normal run.
+    if dungeon and dungeon.ranked and not heroic then
+      local ranked = ns.Ranked.record(p, run.dungeon, dungeon,
+        { turns = run.turn, bestCombo = st.bestCombo, totalDamage = st.totalDamage, hp = run.hp, maxHp = run.maxHp })
+      if ranked then
+        p.gold = p.gold + ranked.gold
+        rewards.ranked = ranked
+      end
+    end
     -- Contract (Revision 2): +1 for the victory (Heroic: heroic.contractGain) and +1 per new medal. On completion the creature
     -- joins through the normal recruit path (a duplicate gives a skill level or gold), and the
     -- contract is cleared so the player picks the next one. Progress past `need` is dropped.
@@ -1026,6 +1050,18 @@ function Game.dungeonMedals(db, dungeonKey)
   return out
 end
 
+-- The ranked state of a score-ranked dungeon (Revision 9) for its card and the Next line, or nil when the
+-- dungeon is not ranked: { best, bestRank, nextRank (the rank above bestRank, nil at S or before a win) }.
+function Game.rankedInfo(db, dungeonKey)
+  local d = ns.Dungeons[dungeonKey]
+  if not (d and d.ranked and type(d.ranked.ranks) == "table") then return nil end
+  local rec = type(db.profile.ranked) == "table" and db.profile.ranked[dungeonKey] or {}
+  local idx = ns.Ranked.rankIndex(d, rec.bestRank)
+  local info = { best = rec.best, bestRank = rec.bestRank, nextRank = nil }
+  if idx and idx > 1 then info.nextRank = d.ranked.ranks[idx - 1] end
+  return info
+end
+
 ------------------------------------------------------------------------ Revision 3: supplies and goals
 
 -- The shop and loadout picker: { key, name, icon, cost, desc, count, loadout = times in the loadout }
@@ -1201,6 +1237,15 @@ function Game.nextGoal(db)
             text = ns.Dungeons[key].name .. " medal " .. m.name .. ": " .. m.desc .. "." }
         end
       end
+    end
+  end
+  -- 4b. A score-ranked dungeon (Revision 9): the next rank to reach, once a scored win has set a best rank.
+  for _, key in ipairs(ns.DungeonOrder) do
+    local info = ns.Profile.isUnlocked(p, key) and Game.rankedInfo(db, key) or nil
+    if info and info.nextRank then
+      return { kind = "rank", target = key, rank = info.nextRank.id,
+        text = ns.Dungeons[key].name .. ": reach rank " .. info.nextRank.id .. " for " .. ns.Util.fmtThousands(info.nextRank.min) ..
+          " points. Your best is " .. ns.Util.fmtThousands(info.best) .. "." }
     end
   end
   -- 5. The contract.

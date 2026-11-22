@@ -1,4 +1,11 @@
 local T, ns = ...
+-- Revision 9: the chain of dungeons these checks were written for. The score-ranked Proving Grounds has no
+-- boss, Heroic or full medal set; tests/ranked_test.lua checks it.
+local function chainOrder()
+  local out = {}
+  for _, k in ipairs(ns.DungeonOrder) do if not ns.Dungeons[k].ranked then out[#out + 1] = k end end
+  return out
+end
 -- Revision 4: Heroic dungeons. Unlock gating, scaled enemy stats, the three modifiers (Blight skyfall,
 -- restless countdowns, fog), rewards (x1.5, contract +2, the Heroic medal, boss drop), separate heroic
 -- clears, exactly-once across reloads, Describe lines and the v4 -> v5 save migration.
@@ -82,7 +89,7 @@ end
 T.test("content: every dungeon has a Heroic version with the DESIGN numbers and a modifier", function()
   local keys = { elwynn = "blightSkyfall", westfall = "scorched", deadmines = "fog", shadowfang = "bloodmoon",
     blackfathom = "tide", gnomeregan = "fallout" }
-  for _, d in ipairs(ns.DungeonOrder) do
+  for _, d in ipairs(chainOrder()) do
     local h = ns.Dungeons[d].heroic
     T.ok(type(h) == "table", d)
     -- tuned per dungeon (tools/sim/sim.lua ... heroic), never softer than DESIGN's x1.6 / x1.35. Shadowfang

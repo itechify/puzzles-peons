@@ -356,7 +356,8 @@ local HEROIC_LEVELS = { elwynn = { 8, 10 }, westfall = { 12, 14 }, deadmines = {
   blackfathom = { 24, 25 }, gnomeregan = { 25 } }
 if HEROIC then
   for _, d in ipairs(ns.DungeonOrder) do
-    for _, level in ipairs(HEROIC_LEVELS[d]) do
+    -- Revision 9: a dungeon without a Heroic version (the ranked Proving Grounds) has no levels here.
+    for _, level in ipairs(HEROIC_LEVELS[d] or {}) do
       for _, starter in ipairs({ "murloc", "kobold", "peon" }) do
         -- an evolved leader only where it could be evolved (Progression.evolveLevel, 12)
         local lead = ns.Starters[starter].leader

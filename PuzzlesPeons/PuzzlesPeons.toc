@@ -21,6 +21,7 @@ Core\Run.lua
 Core\Profile.lua
 Core\Progression.lua
 Core\Economy.lua
+Core\Ranked.lua
 Core\Save.lua
 Core\Describe.lua
 Core\Book.lua
