@@ -249,8 +249,9 @@ function Battle._onCardClick(slotIdx)
   local ok, events = ns.Game.useActive(ns.db, slotIdx, clock())
   if not ok then
     Battle._sync(false)
-    -- A skill that only hits is refused while nothing can be hit (it stays READY): say so over the card.
-    if events == "noTarget" or events == "nothingToCharge" then BU.refusal(slotIdx, events) end
+    -- A skill that only hits is refused while nothing can be hit (it stays READY): say so over the card. So is a
+    -- haste with nothing to charge, and a row or column skill whose whole line is under water or rubble (#52).
+    if events == "noTarget" or events == "nothingToCharge" or events == "lineCovered" then BU.refusal(slotIdx, events) end
     return
   end
   Battle._present(events)

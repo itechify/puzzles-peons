@@ -356,3 +356,44 @@ T.test("dungeon likely drops: every recruit with its chance, boss first on a fir
   cleanText(Describe.dropsLine(again), "drops line")
   T.ok(Describe.dropsLine(again):find("^Likely drops: Timber Wolf 30%%"), Describe.dropsLine(again))
 end)
+
+-- Names a player sees side by side (#52): two creatures never share a name, and a form's skills are never
+-- just the form's own name ("Black Drake. Active: Black Drake. Leader skill: Black Drake.").
+T.test("creature names are unique", function()
+  local byName = {}
+  for key, c in pairs(ns.Creatures) do
+    T.ok(type(c.name) == "string" and c.name ~= "", key .. " has a name")
+    T.ok(not byName[c.name], "two creatures are named " .. c.name .. ": " .. tostring(byName[c.name]) .. " and " .. key)
+    byName[c.name] = key
+  end
+end)
+
+T.test("no skill of an evolved form is named after the creature, and form skills keep a name of their own", function()
+  local forms = 0
+  for key, c in pairs(ns.Creatures) do
+    if c.evolvedFrom then
+      forms = forms + 1
+      local base = ns.Creatures[c.evolvedFrom]
+      local active, leader = ns.Actives[c.active], ns.Leaders[c.leader]
+      T.ok(active.name ~= c.name, key .. ": the active skill is named after the creature")
+      T.ok(leader.name ~= c.name, key .. ": the leader skill is named after the creature")
+      -- The form's skills are upgrades, so they do not reuse the base's names either.
+      T.ok(active.name ~= ns.Actives[base.active].name, key .. ": the active keeps the base's name " .. active.name)
+      T.ok(leader.name ~= ns.Leaders[base.leader].name, key .. ": the leader skill keeps the base's name " .. leader.name)
+      cleanText(active.name, key .. " active name")
+      cleanText(leader.name, key .. " leader name")
+      T.ok(#active.name <= 22 and #leader.name <= 22, key .. ": a skill name is over 22 characters")
+    end
+  end
+  T.ok(forms >= 42, "every evolved form was checked (" .. forms .. ")")
+end)
+
+T.test("skill names are unique among actives and among leader skills", function()
+  for label, list in pairs({ active = ns.Actives, leader = ns.Leaders }) do
+    local seen = {}
+    for key, def in pairs(list) do
+      T.ok(not seen[def.name], "two " .. label .. " skills are named " .. tostring(def.name) .. ": " .. tostring(seen[def.name]) .. " and " .. key)
+      seen[def.name] = key
+    end
+  end
+end)

@@ -158,8 +158,31 @@ function Book.owned(profile, key)
   return nil
 end
 
+-- The branch not taken (#52). `key` is one form of a branch pair (its base lists it in evolutionChoices) and the
+-- player's creature of that line became the other form, so this one can no longer be reached: a second copy of the
+-- base is a skill level, never a second creature. Returns the collection entry and the key of the form it became,
+-- or nil (also nil while a copy of the base is still there to evolve, and when the player holds `key` itself).
+function Book.branchTaken(profile, key)
+  if not (profile and type(profile.collection) == "table") then return nil end
+  local c = ns.Creatures[key]
+  local base = c and c.evolvedFrom and ns.Creatures[c.evolvedFrom] or nil
+  local choices = base and base.evolutionChoices
+  if type(choices) ~= "table" or #choices < 2 then return nil end
+  if ns.Profile.findByKey(profile, key) or ns.Profile.findByKey(profile, c.evolvedFrom) then return nil end
+  for _, other in ipairs(choices) do
+    if other ~= key then
+      local e = ns.Profile.findByKey(profile, other)
+      if e then return e, other end
+    end
+  end
+  return nil
+end
+
+-- "owned" | "branch" (the other form of a branch pair is owned: this one is settled, and counts as owned) |
+-- "seen" | "unknown".
 function Book.state(profile, key)
   if Book.owned(profile, key) then return "owned" end
+  if Book.branchTaken(profile, key) then return "branch" end
   if profile and type(profile.seen) == "table" and profile.seen[key] == true then return "seen" end
   return "unknown"
 end
@@ -192,7 +215,8 @@ end
 
 -- Every listed creature, in book order. An entry: { key, state, family, groups } for an unknown creature,
 -- plus name, family2, attr, sub, rarity, retired for a seen or owned one, plus `entry` (the collection entry)
--- and `ownedAs` (the evolved form's key when that is what the player holds) for an owned one.
+-- and `ownedAs` (the evolved form's key when that is what the player holds) for an owned one, or `branchOf` (the
+-- key of the form the player's creature became) for the branch not taken.
 function Book.entries(profile)
   local out = {}
   for key, c in pairs(ns.Creatures or {}) do
@@ -204,6 +228,7 @@ function Book.entries(profile)
         e.name, e.family2, e.attr, e.sub, e.rarity, e.retired = c.name, c.family2, c.attr, c.sub, c.rarity or 1, c.retired
       end
       if state == "owned" then e.entry, e.ownedAs = Book.owned(profile, key) end
+      if state == "branch" then e.branchOf = select(2, Book.branchTaken(profile, key)) end
       out[#out + 1] = e
     end
   end
@@ -215,7 +240,9 @@ end
 local function tally(group, e)
   group.total = group.total + 1
   if e.state ~= "unknown" then group.seen = group.seen + 1 end
-  if e.state == "owned" then group.owned = group.owned + 1 end
+  -- A branch pair counts once either form is owned (#52): the form not taken is settled too, so the book can
+  -- reach its full count.
+  if e.state == "owned" or e.state == "branch" then group.owned = group.owned + 1 end
   group.entries[#group.entries + 1] = e
 end
 
@@ -292,7 +319,8 @@ function Book.places(profile, key, unlockedOnly)
   return out
 end
 
--- Everything the book can say about one creature, by state (see the file header). Owned adds:
+-- Everything the book can say about one creature, by state (see the file header). The branch not taken reads like
+-- an owned creature without an entry, plus branchOf / branchOfName (the form the player holds). Owned adds:
 -- maxLevel, stats1, statsMax ({hp, atk, rcv}), active {key, name, text, cd}, leader {key, name, text},
 -- evolveNeeds / evolveGold (text), flavor, entry (uid, level, skill) or ownedAs.
 function Book.detail(profile, key)
@@ -318,6 +346,10 @@ function Book.detail(profile, key)
   end
   d.places = Book.places(profile, key, false)
   d.entry, d.ownedAs = Book.owned(profile, key)
+  if state == "branch" then
+    local _, other = Book.branchTaken(profile, key)
+    d.branchOf, d.branchOfName = other, other and ns.Creatures[other].name or nil
+  end
   local P, Describe = ns.Progression, ns.Describe
   d.maxLevel = P.maxLevel(key)
   d.stats1 = P.stats(key, 1)

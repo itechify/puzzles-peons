@@ -4291,7 +4291,7 @@ scenario('activefx', 'board change, makeRow and makeCol, haste, extra combos and
 
   // 1. Board change: Fire, Nature and Heal only, no ready match, played with the conversion animation.
   let n0 = pres('active:boardChange');
-  qa.clickRegion(`${BS}.cards[1]`, 'the Harvest Reaper card (Reaping Hour)');
+  qa.clickRegion(`${BS}.cards[1]`, 'the Harvest Watcher card (Reaping Hour)');
   qa.settle();
   qa.check(pres('active:boardChange') > n0, 'the board change was presented');
   qa.check(qa.lua1(`local b = PuzzlesPeonsDB.run.board; local ok = true
@@ -4815,7 +4815,7 @@ scenario('book', 'the Creature Book (#36) through the real UI: a fresh save (fou
       const tip = qa.tipOf(`${BOOK}.grid.cells[${s.i}].cards[${s.j}]`);
       qa.check(/^Kobold Candlekeeper \| /.test(tip) && /Evolves from Kobold Geomancer/.test(tip) && !/HP \d/.test(tip), `${at}: the seen card's tooltip names it and where it comes from, no stats (${tip.slice(0, 80)})`);
       qa.clickRegion(`${BOOK}.grid.cells[${s.i}].cards[${s.j}]`, 'the seen card'); qa.unhover();
-      qa.check(detailText(qa, 'name') === 'Kobold Candlekeeper' && detailText(qa, 'stats1') === '' && detailText(qa, 'places') === 'Evolves from Kobold Geomancer.' && /Recruit it/.test(detailText(qa, 'note')), `${at}: the seen detail (${detailText(qa, 'places')})`);
+      qa.check(detailText(qa, 'name') === 'Kobold Candlekeeper' && detailText(qa, 'stats1') === '' && detailText(qa, 'places') === 'Evolves from Kobold Geomancer.' && /^Evolve Kobold Geomancer to see/.test(detailText(qa, 'note')), `${at}: the seen detail (${detailText(qa, 'places')})`);
     }
     // --- Modes and their headers.
     qa.mustClickText('By dungeon'); qa.advance(100);
@@ -4868,7 +4868,7 @@ scenario('book', 'the Creature Book (#36) through the real UI: a fresh save (fou
           return string.format("Lv 1: HP %d  ATK %d  RCV %d|Lv %d: HP %d  ATK %d  RCV %d", a.hp, a.atk, a.rcv, m, b.hp, b.atk, b.rcv)`).split('|');
         let ok;
         if (state === 'owned') ok = name === expName && s1 === expStats[0] && sMax === expStats[1] && detailText(qa, 'activeName').startsWith('Active: ') && detailText(qa, 'leaderName').startsWith('Leader skill: ') && detailText(qa, 'owned').startsWith('In your collection');
-        else if (state === 'seen') ok = name === expName && s1 === '' && detailText(qa, 'activeName') === '' && detailText(qa, 'places') !== '' && /Recruit it/.test(detailText(qa, 'note'));
+        else if (state === 'seen') ok = name === expName && s1 === '' && detailText(qa, 'activeName') === '' && detailText(qa, 'places') !== '' && /^(Recruit it|Evolve .+) to see/.test(detailText(qa, 'note'));
         else ok = name === '???' && s1 === '' && detailText(qa, 'kind') === '' && detailText(qa, 'places') === '';
         if (!ok) { bad++; if (bad <= 3) qa.check(false, `${at}, ${label}: ${key} (${state}) detail: "${name}" / "${s1}" / "${detailText(qa, 'places')}"`); }
       }
@@ -5080,7 +5080,8 @@ scenario('helpers', 'GUILD HELPERS (#39): two linked clients exchange helpers at
   qa.check(!!gromm, 'Gromm\'s row is listed');
   qa.check(plain(qa.lua1(`return ${helpersPanel}.list.cells[${gromm}].name:GetText()`)) === 'Black Whelp  Lv 9', `the row names the creature and level (${plain(qa.lua1(`return ${helpersPanel}.list.cells[${gromm}].name:GetText()`))})`);
   qa.check(plain(qa.lua1(`return ${helpersPanel}.list.cells[${gromm}].from:GetText()`)) === 'from Gromm Stonebreaker', 'and who shares it');
-  qa.check(plain(qa.lua1(`return ${helpersPanel}.own.name:GetText()`)) === 'Murloc Tidehunter  Lv 1, your leader', `Alice shares her leader by default (${plain(qa.lua1(`return ${helpersPanel}.own.name:GetText()`))})`);
+  qa.check(plain(qa.lua1(`return ${helpersPanel}.own.name:GetText()`)) === 'Murloc Tidehunter  Lv 1' && qa.lua1(`return ${helpersPanel}.own.label:GetText()`) === 'You share your leader',
+    `Alice shares her leader by default (${plain(qa.lua1(`return ${helpersPanel}.own.name:GetText()`))})`);
   qa.check(plain(qa.lua1(`return ${helpersPanel}.status:GetText()`)) === 'Sharing with the guild as Alice Peon.', `the status line names the link (${plain(qa.lua1(`return ${helpersPanel}.status:GetText()`))})`);
   qa.check(qa.lua1(`return ${helpersPanel}.mine:IsOn()`) === false, '"Use mine" is off while nothing is borrowed');
   tip = qa.tipOf(`${helpersPanel}.list.cells[${gromm}]`);
@@ -6506,7 +6507,7 @@ scenario('recruit', 'recruit draws (#43) through the real UI: the Recruit nav bu
     out[#out + 1] = PP_NS.Creatures[e.key].name .. "=" .. PP_NS.Describe.drawRate(e.rate) end return table.concat(out, ";")`);
   const shown = qa.lua1(`local out = {} for _, it in ipairs(${RECRUIT}.list.items) do out[#out + 1] = it.name .. "=" .. it.rate end return table.concat(out, ";")`);
   qa.check(shown === corePool && shown.split(';').length >= 20, `the list is the core's pool with its rates (${shown.split(';').length} rows)`);
-  qa.check(!/Harvest Reaper|Kobold Gemcutter|Tidewall|Master Tinker|Wailing Banshee|Tidecaller|Geomancer|Mine Skeleton|Kobold Vermin/.test(shown),
+  qa.check(!/Harvest Watcher|Kobold Gemcutter|Tidewall|Master Tinker|Wailing Banshee|Tidecaller|Geomancer|Mine Skeleton|Kobold Vermin/.test(shown),
     'no contract-only, starter-only, evolved, retired or 1-star creature is in it');
   const line = qa.lua1(`return ${RECRUIT}.poolLine:GetText()`);
   qa.check(/^\d+ creatures: 3-star 10%, 2-star 90%$/.test(line), `the rates by rarity are on screen (${line})`);
@@ -6982,9 +6983,9 @@ scenario('shop', 'the Candle shop (#45) through the real UI: the Shop tab on Rec
     out[#out + 1] = r.section .. ":" .. r.name .. ":" .. r.count .. ":" .. r.price end return table.concat(out, ";")`);
   const shown = qa.lua1(`local out, head = {}, "" for _, it in ipairs(${RECRUIT}.shop.items) do
     if it.head then head = it.head else out[#out + 1] = head .. ":" .. it.name .. ":" .. it.count .. ":" .. it.price end end return table.concat(out, ";")`);
-  qa.check(shown === core.replace(/materials:/g, 'Evolution materials:').replace(/supplies:/g, 'Supplies:') && shown.split(';').length === 10,
+  qa.check(shown === core.replace(/materials:/g, 'Materials:').replace(/supplies:/g, 'Supplies:') && shown.split(';').length === 10,
     `ten rows under their two headings, as the core lists them (${shown})`);
-  qa.check(/^Evolution materials:Cinder Shard:1:2;.*Supplies:Minor Healing Potion:3:1;/.test(shown), 'a material is 2 Candles, three of a supply are 1');
+  qa.check(/^Materials:Cinder Shard:1:2;.*Supplies:Minor Healing Potion:3:1;/.test(shown), 'a material is 2 Candles, three of a supply are 1');
   const onScreen = qa.lua1(`local n = 0 for _, c in ipairs(${RECRUIT}.shop.cells) do if c:IsVisible() then n = n + 1 end end return n`);
   qa.check(onScreen === 12, `both headings and all ten rows fit without scrolling (${onScreen})`);
 
@@ -7056,7 +7057,7 @@ scenario('shop', 'the Candle shop (#45) through the real UI: the Shop tab on Rec
     ns.Shop.addRow({ key = "qa_token", kind = "qaToken", count = 1, price = 3, section = "upgrades", how = "Also earned by passing this scenario." })
     ns.UI.Refresh(); return 1`);
   const heads = qa.lua1(`local out = {} for _, it in ipairs(${RECRUIT}.shop.items) do if it.head then out[#out + 1] = it.head end end return table.concat(out, ";")`);
-  qa.check(heads === 'Evolution materials;Supplies;Upgrades', `the new row gets its section (${heads})`);
+  qa.check(heads === 'Materials;Supplies;Upgrades', `the new row gets its section (${heads})`);
   qa.wheel(`${RECRUIT}.shop`, -1, 5);
   qa.check(shopRowText(qa, 'qa_token') === 'Test Token | You have 0. For the scenario. | 3 Candles | false', `the registered row is painted like any other (${shopRowText(qa, 'qa_token')})`);
   qa.check(/Also earned by passing this scenario\./.test(qa.tipOf(`${RECRUIT}.shop.cells[${shopCell(qa, 'qa_token')}].body`)), 'with its own way without Candles');
@@ -7386,6 +7387,270 @@ scenario('integrationCore','integration rule regressions through real battle and
   qa.check(qa.lua1('return PuzzlesPeonsDB.run.team[1].attributeChange.source')==='active','source marker survives reload');
   qa.harvest('integration core');
 });
+
+// #52 Presentation and text: what the integration review asked the screens to say. Every check reads the real
+// widgets; Lua sets up the profile, a results fixture or a battle state (each says so).
+const review52Fmt = (n) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+function review52Scenario(ctx, uiScale) {
+  const qa = ctx.make({ seed: 5252, uiScale });
+  const at = `scale ${uiScale}`;
+  // A one-line text shows in full (wholeText is for wrapped blocks).
+  const notCut = (expr) => qa.lua1(`local fs = ${expr}; return fs:IsVisible() and not fs:IsTruncated()`) === true;
+  qa.chooseStarter('kobold');
+  setupTeam(qa, ['mekgineer_thermaplugg', 'gnome_jewelcrafter', 'twilight_flamecaller', 'kobold_gemcutter', 'master_tinker'], 20, `
+    for _, k in ipairs({ "timber_wolf", "hogger", "black_whelp", "murloc_tidehunter" }) do PP_PROBE.give(k, 20) end
+    for _, k in ipairs(PP_NS.DungeonOrder) do p.dungeons[k].clears = 2; p.medals[k] = { cleared = true } end
+    p.dungeons.proving_grounds.clears = 0; p.medals.proving_grounds = nil
+    p.gold = 123456
+    for _, k in ipairs({ "helperHint", "active", "bind", "comboShield", "absorb", "blight", "target", "enhanced", "flood", "locks" }) do p.tutorial[k] = true end
+    PP_NS.Economy.grant(PuzzlesPeonsDB, "gift", "review52", 30, 1795017600); PP_NS.Economy.markSeen(PuzzlesPeonsDB, 999)`);
+  toHome(qa);
+
+  // ---- Item 9: no material yet, so the tooltips stay as they were; with materials both list all five.
+  qa.check(!/Materials:/.test(qa.tipOf(`${HOME}.gold`)), `${at}: without a material the gold tooltip has no materials line`);
+  qa.lua1(`local it = PuzzlesPeonsDB.profile.items; it.fire_essence, it.frost_essence, it.nature_essence, it.shadow_essence = 23, 4, 1038, 112
+    PP_NS.UI.Refresh(); return 1`);
+  qa.unhover();
+  const five = /Materials: Cinder Shard 23, Rime Pearl 4, Wildheart Seed 1038, Dawn Crystal 0, Grave Dust 112/;
+  qa.check(five.test(qa.tipOf(`${HOME}.gold`)), `${at}: the gold tooltip lists the five materials (${qa.tip()})`);
+  tipInside(qa, `${at}, gold tooltip`);
+  qa.check(five.test(qa.tipOf('PuzzlesPeonsFrame.candles')), `${at}: so does the Candle tooltip (${qa.tip().slice(0, 80)})`);
+  tipInside(qa, `${at}, Candle tooltip`);
+  qa.check(/or in the shop on materials and supplies/.test(qa.tipOf('PuzzlesPeonsFrame.nav.buttons.recruit')), `${at}: the Recruit button's tooltip names the shop (${qa.tip()})`);
+  qa.unhover();
+
+  // ---- Item 14: the Proving Grounds card. The numbers come from content, never from this file.
+  const ranks = qa.lua1('local t = {} for _, r in ipairs(PP_NS.Dungeons.proving_grounds.ranked.ranks) do t[#t + 1] = r.id .. "=" .. r.min end return table.concat(t, ",")')
+    .split(',').map((s) => s.split('='));
+  const [topId, topMin] = ranks[0];
+  const cardState = () => plain(qa.lua1(`return ${HOME}.list.cells[${qa.homeCell('proving_grounds')}].state:GetText()`));
+  qa.check(cardState() === `Scored: rank ${topId} from ${review52Fmt(topMin)} points`, `${at}: before a scored win the card says what the top rank takes (${cardState()})`);
+  const cardTip = qa.tipOf(`${HOME}.list.cells[${qa.homeCell('proving_grounds')}]`);
+  qa.check(cardTip.includes(`Ranks: ${topId} at ${review52Fmt(topMin)} points`) && /A new best score pays 1 Candle, once a week\./.test(cardTip),
+    `${at}: its tooltip lists the thresholds and the weekly Candle (${cardTip.slice(0, 200)})`);
+  tipInside(qa, `${at}, Proving Grounds tooltip`);
+  qa.unhover();
+  const [secondId, secondMin] = ranks[1];
+  qa.lua1(`local p = PuzzlesPeonsDB.profile
+    p.dungeons.proving_grounds.clears = 2; p.medals.proving_grounds = { cleared = true }
+    p.ranked = { proving_grounds = { best = ${Number(secondMin) + 93}, bestRank = "${secondId}", claimed = { ["${secondId}"] = true } } }
+    PP_NS.UI.Refresh(); return 1`);
+  toHome(qa);
+  qa.check(cardState() === `Best rank ${secondId}: ${review52Fmt(Number(secondMin) + 93)} points    ${topId} from ${review52Fmt(topMin)}`,
+    `${at}: with a best rank the card names the next one (${cardState()})`);
+  qa.check(notCut(`${HOME}.list.cells[${qa.homeCell('proving_grounds')}].state`), `${at}: and the line is not cut off`);
+  qa.lua1(`PuzzlesPeonsDB.profile.ranked.proving_grounds.bestRank = "${topId}"; PP_NS.UI.Refresh(); return 1`);
+  toHome(qa);
+  qa.check(!/ from /.test(cardState()), `${at}: at the top rank there is no next rank (${cardState()})`);
+
+  // ---- Items 6, 9 and 19: Results (fixtures in the core's shape).
+  showResult(qa, `r.result = "victory"; r.dungeon = "gnomeregan"; r.hp = 1200; r.firstClear = true; r.xp = 2390; r.gold = 1730
+    r.recap.lastHit = nil
+    r.items = { "thermaplugg_gyro_core", "frost_essence", "holy_essence", "frost_essence" }
+    r.medals = { { id = "cleared", name = "Cleared", gold = 300, dungeon = "gnomeregan" }, { id = "swift", name = "Swift", gold = 450, dungeon = "gnomeregan" },
+      { id = "restricted", name = "Restricted", gold = 450, dungeon = "gnomeregan" } }
+    r.currency = { total = 8, balance = 38, grants = { { source = "firstClear", amount = 3, detail = "gnomeregan" },
+      { source = "medal", amount = 1, detail = "gnomeregan:cleared" }, { source = "medal", amount = 1, detail = "gnomeregan:swift" },
+      { source = "medal", amount = 1, detail = "gnomeregan:restricted" }, { source = "daily", amount = 2 } } }`);
+  const candleLine = () => plain(qa.lua1(`return ${RES}.candlesBox:IsVisible() and ${RES}.candlesBox.text:GetText() or ""`));
+  qa.check(/^\+8 Candles:  first clear 3, .*first win today 2$/.test(candleLine()), `${at}: Results has the Candles line with its sources (${candleLine()})`);
+  qa.check(notCut(`${RES}.candlesBox.text`), `${at}: and it is not cut off`);
+  const candleTip = qa.tipOf(`${RES}.candlesBox`);
+  qa.check(/\+3  First clear: Gnomeregan/.test(candleTip) && /\+1  Swift medal: Gnomeregan/.test(candleTip) && /\+2  First win of the day/.test(candleTip),
+    `${at}: its tooltip lists every grant (${candleTip})`);
+  tipInside(qa, `${at}, Candles tooltip`);
+  qa.unhover();
+  const news = plain(qa.lua1(`local t = {} for _, l in ipairs(${RES}.news) do if l:IsVisible() then t[#t + 1] = l.text:GetText() end end return table.concat(t, " | ")`));
+  qa.check(/Material: Rime Pearl x2/.test(news) && /Material: Dawn Crystal/.test(news) && !/Trophy: (Rime Pearl|Dawn Crystal)/.test(news),
+    `${at}: materials are named as materials, the same one once with its count (${news})`);
+  qa.check(/Gyro-Core/.test(news) && !/Material: Thermaplugg/.test(news), `${at}: a first clear's trophy is still a trophy (${news})`);
+  const chips = plain(qa.lua1(`local t = {} for _, c in ipairs(${RES}.medals) do if c:IsVisible() then t[#t + 1] = c.text:GetText() end end return table.concat(t, " | ")`));
+  qa.check(/Cleared\s+\+300/.test(chips) && /Swift\s+\+450/.test(chips) && /Restricted\s+\+450/.test(chips), `${at}: three medal chips all keep their gold (${chips})`);
+  const chipEnd = qa.lua1(`local c = ${RES}.medals[3]; return c:GetRight() <= ${RES}.medalsBox:GetRight() + 0.5`);
+  qa.check(chipEnd === true, `${at}: and the third chip ends inside the row`);
+  checkResultsFit(qa, `${at}, a first clear with Candles`);
+  qa.hoverSweep();
+  // A result too full for the line: it folds into the totals row and keeps its tooltip (the medal lines keep theirs).
+  showResult(qa, `r.result = "victory"; r.dungeon = "elwynn"; r.floor = 4; r.floors = 4; r.hp = 900; r.recap.lastHit = nil
+    r.recruits = { { key = "timber_wolf", duplicate = false, skill = 0 }, { key = "kobold_miner", duplicate = false, skill = 0 },
+      { key = "murloc_forager", duplicate = false, skill = 0 }, { key = "young_forest_bear", duplicate = false, skill = 0 } }
+    r.items = { "fire_essence", "shadow_essence" }
+    r.medals = { { id = "cleared", name = "Cleared", gold = 50, dungeon = "elwynn" } }
+    r.medalsMissed = { { id = "swift", name = "Swift", need = 10, got = 14, met = false, desc = "Win in 10 turns or fewer" },
+      { id = "restricted", name = "Restricted", need = "No Fire creatures", got = { "Kobold Geomancer" }, met = false, desc = "No Fire creatures" } }
+    r.camp = { xp = 60, count = 3, levelUps = { { key = "hogger", from = 3, level = 4 } } }
+    r.supplies = { used = { "frost_oil" }, returned = { "minor_healing_potion" } }
+    r.currency = { total = 6, balance = 36, grants = { { source = "firstClear", amount = 3, detail = "elwynn" },
+      { source = "medal", amount = 1, detail = "elwynn:cleared" }, { source = "daily", amount = 2 } } }`);
+  const folded = qa.lua1(`return ${RES}.layout.candlesFolded`);
+  qa.check(folded === true && candleLine() === '' && qa.lua1(`return ${RES}.candlesMini:IsVisible() and ${RES}.candlesMini.text:GetText()`) === '+6',
+    `${at}: a full result folds the Candles into the totals row (folded ${folded}, brief ${qa.lua1(`return ${RES}.layout.brief`)})`);
+  qa.check(/\+3  First clear: Elwynn Forest/.test(qa.tipOf(`${RES}.candlesMini`)), `${at}: and it keeps the tooltip (${qa.tip()})`);
+  qa.unhover();
+  const miniClear = qa.lua1(`local m, g, x = ${RES}.candlesMini.text, ${RES}.goldText, ${RES}.xpIcon; return m:GetLeft() >= g:GetRight() and ${RES}.candlesMini.icon:GetRight() <= x:GetLeft()`);
+  qa.check(miniClear === true, `${at}: it sits between the gold and the XP without touching either`);
+  checkResultsFit(qa, `${at}, a full result`);
+  // No Candles: no line. A continued ranked run: the core's parts line, whole.
+  showResult(qa, `r.result = "victory"; r.dungeon = "proving_grounds"; r.floor = 5; r.floors = 5; r.hp = 2000; r.continues = 1; r.recap.lastHit = nil
+    r.ranked = { rank = "B", score = 1293, parts = { speed = 320, combos = 640, damage = 333, hp = 0, continued = true }, best = false, bestScore = 1693, gold = 0, firstRank = false }`);
+  qa.check(candleLine() === '', `${at}: a result that paid no Candles has no Candles line`);
+  const parts = plain(qa.lua1(`return ${RES}.rankedBox.parts:GetText()`));
+  qa.check(/HP left 0 \(continued\)$/.test(parts) && notCut(`${RES}.rankedBox.parts`), `${at}: a continued run's parts line says so, whole (${parts})`);
+  checkResultsFit(qa, `${at}, a continued ranked run`);
+  qa.lua1('PuzzlesPeonsDB.lastResult = nil; PP_NS.UI.Show("home"); return 1');
+  qa.advance(200);
+
+  // ---- Items 9 and 12 and the plus cap: Team. An evolved form's Evolve tooltip; the Upgrades panel.
+  const hogger = qa.lua1(`local p = PuzzlesPeonsDB.profile; p.gold = 123456
+    local wolf = PP_NS.Profile.findByKey(p, "timber_wolf"); assert(PP_NS.Game.evolve(PuzzlesPeonsDB, wolf.uid, "winter_wolf"))
+    local hog = PP_NS.Profile.findByKey(p, "hogger"); assert(PP_NS.Game.evolve(PuzzlesPeonsDB, hog.uid))
+    return hog.uid`);
+  qa.lua1(`PP_NS.UI.Show("team", ${hogger}); return 1`);
+  qa.advance(200);
+  const evoTip = qa.tipOf(`${TEAMS}.detail.evolve`);
+  qa.check(/This creature has no further form\./.test(evoTip) && !/Starter leaders/.test(evoTip), `${at}: an evolved form's Evolve tooltip (${evoTip})`);
+  qa.unhover();
+  qa.clickRegion(`${TEAMS}.upgrades`, 'Upgrades');
+  qa.advance(150);
+  const panel = `${TEAMS}.upgradePanel`;
+  const material = plain(qa.lua1(`return ${panel}.material:GetText()`));
+  qa.check(/23\s+4\s+1036\s+0\s+112$/.test(material.replace(/\n/g, ' ')), `${at}: the Upgrades panel shows all five material counts (${material.replace(/\n/g, ' / ')})`);
+  const cap = qa.lua1('return PP_NS.Progression.PLUS_MAX');
+  const row = plain(qa.lua1(`return ${panel}.rows[1].label:GetText() .. " ; " .. ${panel}.rows[1].cost:GetText() .. " ; " .. ${panel}.limitCost:GetText()`));
+  qa.check(row.includes(`HP 0 / ${cap} `) && /1 Wildheart Seed \+ 50 gold/.test(row) && !/essence/i.test(row + material),
+    `${at}: a plus row shows the core's cap and the material the next point takes, and nothing says "essence" (${row.replace(/\n/g, ' / ')})`);
+  qa.check(/any colour/.test(qa.tipOf(`${panel}.rows[1].button`)), `${at}: the Add point tooltip says any colour counts (${qa.tip()})`);
+  qa.unhover();
+  qa.hoverSweep();
+  qa.clickRegion(`${panel}.done`, 'Done');
+
+  // ---- Item 10: the Book. The branch not taken, and a seen form that says how to reach it.
+  qa.mustClickText('Book');
+  qa.advance(200);
+  const select = (key) => { qa.lua1(`${BOOK}:Select("${key}"); ${BOOK}:ShowSelected(); return 1`); qa.advance(100); };
+  select('timber_wolf_ascended');
+  qa.check(detailText(qa, 'owned') === 'Branch not taken. Yours became Winter Wolf.' && detailText(qa, 'activeName') !== '' && detailText(qa, 'stats1') !== '',
+    `${at}: the form not taken reads as a branch, with its page filled in (${detailText(qa, 'owned')})`);
+  qa.check(notCut(`${BOOK}.detail.owned`), `${at}: the branch line is not cut off`);
+  const counts = qa.lua1('local c = PP_NS.Book.counts(PuzzlesPeonsDB.profile); return c.owned .. "/" .. c.total .. "/" .. c.seen').split('/');
+  qa.check(bookCount(qa) === countText(counts[0], counts[1], counts[2]), `${at}: the header count includes it (${bookCount(qa)})`);
+  qa.check(qa.lua1('local p = PuzzlesPeonsDB.profile; return PP_NS.Book.state(p, "timber_wolf_ascended") .. "," .. PP_NS.Book.state(p, "winter_wolf")') === 'branch,owned', `${at}: one form owned, the other a branch`);
+  select('murloc_tidecaller');
+  qa.check(detailText(qa, 'note') === 'Evolve Murloc Tidehunter to see its stats, skills and story.', `${at}: a seen form says to evolve its base (${detailText(qa, 'note')})`);
+  select('hogger_ascended');
+  qa.check(detailText(qa, 'leaderName') === 'Leader skill: Dread of Elwynn' && detailText(qa, 'activeName').startsWith('Active: Dread Maul'),
+    `${at}: a form's skills have their own names (${detailText(qa, 'leaderName')})`);
+  qa.hoverSweep();
+
+  // ---- The draw pool: a copy of a creature at full skill pays a material now.
+  qa.lua1(`local e = PP_NS.Profile.lineEntry(PuzzlesPeonsDB.profile, "hogger"); e.skill = PP_NS.Progression.skillCap(e.key); return 1`);
+  const drawTip = qa.lua1(`for _, r in ipairs(PP_NS.UI.Data.drawInfo().rows) do if r.key == "hogger" then return r.tip end end return ""`);
+  qa.check(drawTip === 'You own it at full skill. Another copy from a draw pays 1 Wildheart Seed.', `${at}: the pool row of a full-skill creature (${drawTip})`);
+  qa.mustClickText('Recruit');
+  qa.advance(200);
+  qa.check(/or it pays a material once the skill is full/.test(plain(qa.lua1(`return ${RECRUIT}.offer.text:GetText()`))), `${at}: the draw offer says so too`);
+  qa.hoverSweep();
+
+  // ---- Battle. Heroic Westfall's last floor with the team effects set (forced: natural play needs three dungeons).
+  toHome(qa);
+  const wf = qa.homeCell('westfall');
+  qa.clickRegion(`${HOME}.list.cells[${wf}].mode.halves[2]`, 'Heroic');
+  qa.advance(100);
+  qa.clickRegion(`${HOME}.list.cells[${qa.homeCell('westfall')}].start`, 'Start');
+  qa.advance(1500);
+  qa.settle();
+  qa.check(qa.lua1('local r = PuzzlesPeonsDB.run; return r ~= nil and r.heroic == true and r.dungeon == "westfall"') === true, `${at}: a Heroic Westfall run started`);
+  qa.lua1(`local ns = PP_NS; local run = PuzzlesPeonsDB.run; local B = ns.Board
+    run.floor = 5; ns.Run.spawnFloor(run, ns.RNG.new(3), {}, false)
+    run.board = B.fromRows({ "FLLDNH", "IFNDHN", "LDIFND", "HNDLIF", "DHFNLI" })
+    B.flood(run.board, B.bottomRows(run.board, 1), 2)
+    B.lock(run.board, { 26 })
+    run.status = { buffs = {}, veil = { mult = 0.5, turns = 2 }, atkDown = { reduce = 0.25, turns = 2 }, rcvDown = { reduce = 0.25, turns = 1 } }
+    ns.Combat.swapLeader(run, 3); run.status.leaderSwap = { slot = 3, turns = 2 }
+    ns.Combat.attributeChange(run, { 1, 2, 3, 4, 5 }, "shadow", 1)
+    for _, m in ipairs(run.team) do if m.attributeChange then m.attributeChange.source = "enemy" end end
+    run.enemies[1].status = { damageAbsorb = { threshold = 3000, turns = 2 }, absorb = { attr = "fire", turns = 2 } }
+    run.enemies[1].intent = ns.Combat.makeIntent(run, run.enemies[1], ns.RNG.new(11))
+    ns.Screens.battle._sync(true); return 1`);
+  qa.advance(300);
+  // Item 16: the plate.
+  const plate = qa.lua1(`local p = ${BS}.slots[1].rulePlates.damageAbsorb; return p:IsVisible() and p.line1:GetText() or ""`);
+  qa.check(plate === 'Heals from hits of 3,000+' && notCut(`${BS}.slots[1].rulePlates.damageAbsorb.line1`), `${at}: the threshold absorb plate (${plate})`);
+  qa.check(qa.lua1(`local s = ${BS}.slots[1]; return s.absorbPlate:IsVisible() and s.absorbPlate.line1:GetText()`) === 'Absorbs Fire', `${at}: beside "Absorbs Fire", which keeps its wording`);
+  qa.check(/Heals from hits of 3,000\+ \(2 turns\)/.test(qa.tipOf(`${BS}.slots[1]`)), `${at}: the enemy's tooltip agrees (${qa.tip().slice(0, 160)})`);
+  // Item 18: each cut has its own chip icon; Scramble and the changed colour have chips.
+  const chipList = qa.lua1(`local t = {} for _, c in ipairs(${BS}.debuffChips.chips) do if c:IsVisible() then t[#t + 1] = tostring(c.icon:GetTexture()):lower() end end return table.concat(t, ";")`).split(';');
+  qa.check(chipList.length === 5 && new Set(chipList).size === 5, `${at}: Weaken, Wither, the Veil, Scramble and the changed colour each have their own chip icon (${chipList.map((s) => s.split(/[\\/]/).pop()).join(', ')})`);
+  // Skill Drain (forced here, after the five: a sixth chip would fold the last one into "+1").
+  qa.lua1(`local run = PuzzlesPeonsDB.run; run.team[2].cd = run.team[2].cdMax + 2; PP_NS.Screens.battle._sync(true); return 1`);
+  qa.advance(200);
+  const delayChip = qa.lua1(`for _, c in ipairs(${BS}.debuffChips.chips) do if c:IsVisible() and tostring(c.icon:GetTexture()):lower():find("pocketwatch", 1, true) then return c.text:GetText() end end return ""`);
+  qa.check(/\+2$/.test(delayChip), `${at}: a delayed skill adds its own chip (${delayChip})`);
+  const hpTip = qa.tipOf(`${BS}.debuffChips.frame`) || qa.tip();
+  // Item 3: the cards say what was done to them.
+  const tip = (slot) => qa.tipOf(`${BS}.cards[${slot}]`);
+  qa.check(/Leading for 2 more turn\(s\): an enemy swapped your leader\./.test(tip(1)), `${at}: the swapped-in leader's tooltip (${qa.tip().slice(-150)})`);
+  qa.check(/Your leader, swapped out for 2 more turn\(s\)\./.test(tip(3)), `${at}: the real leader's tooltip (${qa.tip().slice(-150)})`);
+  qa.check(/Delayed: an enemy pushed this skill 2 turn\(s\) past its cooldown\./.test(tip(2)) && /Attacks as Shadow for 1 more turn\(s\)\. Its own colour is Holy\./.test(qa.tip()),
+    `${at}: a delayed skill and a changed colour (${qa.tip().slice(-220)})`);
+  tipInside(qa, `${at}, card tooltip`);
+  qa.unhover();
+  const cdColor = qa.lua1(`local r, g = ${BS}.cards[2].cd:GetTextColor(); return r > 0.9 and g < 0.6`);
+  qa.check(cdColor === true, `${at}: the delayed cooldown counts down in red`);
+  // Item 17: the flood counter is in the lower left, the padlock keeps the lower right.
+  qa.check(qa.lua1(`return (select(1, ${BS}.view.water[26].count:GetPoint()))`) === 'BOTTOMLEFT', `${at}: the flood counter sits lower left`);
+  // The core's refusal: Gem Seam while the whole bottom row is under water.
+  const gem = qa.lua1('for i, m in ipairs(PuzzlesPeonsDB.run.team) do if m.key == "kobold_gemcutter" then m.cd = 0; return i end end return 0');
+  qa.lua1('PP_NS.Screens.battle._sync(true); return 1');
+  qa.clickRegion(`${BS}.cards[${gem}]`, 'Gem Seam on a flooded row');
+  qa.advance(100);
+  qa.check(qa.lua1(`local b = ${BS}.refusalBox; return b ~= nil and b:IsVisible() and b.label:GetText()`) === 'That line is covered by water or rubble.', `${at}: a covered line is refused over the card`);
+  qa.advance(2000);
+  // Item 3: a one-time hint waits while an enemy label plays in the band over the models (forced label and intent).
+  qa.lua1(`local run = PuzzlesPeonsDB.run
+    run.status = { buffs = {} }; run.board.fx = nil
+    for _, m in ipairs(run.team) do if m.attributeChange then m.attr, m.attributeChange = m.attributeChange.original, nil end end
+    run.enemies[1].status = {}
+    PuzzlesPeonsDB.profile.tutorial.poisonOrbs = nil
+    PP_PROBE.forceIntent(1, "poison_flask", 2)
+    PP_NS.BattleUI.enemyCallout(1, "Damage Void", { size = 13, hold = 0.6 })
+    PP_NS.Screens.battle._sync(false); return 1`);
+  qa.advance(50);
+  qa.check(qa.lua1(`local S = ${BS}; return S.hintKey == nil and S.hintWaiting == true and not S.hint:IsShown()`) === true, `${at}: the Poison hint waits while "Damage Void" plays`);
+  qa.check(qa.lua1('return PuzzlesPeonsDB.profile.tutorial.poisonOrbs') == null, `${at}: and its flag is not spent yet`);
+  // Leaving through Menu while it waits finishes every tween: the hint must not spend its flag unseen.
+  qa.mustClickText('Menu');
+  qa.advance(300);
+  qa.check(qa.screen() !== 'battle' && qa.lua1('return PuzzlesPeonsDB.profile.tutorial.poisonOrbs') == null, `${at}: leaving while the hint waits does not spend it (${qa.screen()})`);
+  toHome(qa);
+  qa.clickRegion(`${HOME}.continue`, 'Continue run');
+  qa.advance(600);
+  qa.check(qa.screen() === 'battle' && qa.lua1(`return ${BS}.hintKey`) === 'poisonOrbs' && qa.lua1(`return ${BS}.hint:IsVisible()`) === true, `${at}: back in the battle the hint shows (${qa.lua1(`return tostring(${BS}.hintKey)`)})`);
+  // Again, this time staying: the hint comes by itself when the label has gone.
+  qa.lua1(`PuzzlesPeonsDB.profile.tutorial.poisonOrbs = nil
+    PP_NS.BattleUI.hideHint()
+    PP_NS.BattleUI.enemyCallout(1, "Damage Void", { size = 13, hold = 0.6 })
+    PP_NS.Screens.battle._sync(false); return 1`);
+  qa.advance(50);
+  qa.check(qa.lua1(`local S = ${BS}; return S.hintKey == nil and S.hintWaiting == true`) === true, `${at}: the hint waits again`);
+  qa.advance(1600);
+  qa.check(qa.lua1(`return ${BS}.hintKey`) === 'poisonOrbs' && qa.lua1('return PuzzlesPeonsDB.profile.tutorial.poisonOrbs') === true, `${at}: it shows once the label is gone (${qa.lua1(`return tostring(${BS}.hintKey)`)})`);
+  qa.checkIdle(`${at}, battle idle after the hint`);
+  // The continue offer for a team well under the dungeon's level (forced: levels and HP set).
+  qa.lua1(`local run = PuzzlesPeonsDB.run
+    for _, m in ipairs(run.team) do m.level = 5 end
+    run.hp = 0; run.downed = true
+    PP_NS.Screens.battle._sync(true); return 1`);
+  qa.advance(200);
+  const warn = qa.lua1(`local c = ${BS}.continue; return c ~= nil and c:IsVisible() and c.panel.warn:GetText() or ""`);
+  qa.check(warn === 'Low team level: a continue may not be enough.' && warn === qa.lua1('return PP_NS.UI.Data.continueWarning()'), `${at}: the continue offer warns an under-levelled team (${warn})`);
+  qa.check(qa.lua1(`local p = ${BS}.continue.panel; return p.warn:GetBottom() >= p.accept:GetTop() and p.warn:GetTop() <= p.note:GetBottom() + 0.5`) === true, `${at}: the warning sits between the note and the buttons`);
+  qa.answerContinue('giveUp');
+  qa.leaveResults();
+  qa.harvest('review52');
+}
+scenario('review52', 'the integration review\'s presentation fixes (#52): materials named and counted, Candles on Results, medal chips, the ranked card, the Book\'s branches, team chips, card tooltips, the absorb plate, the flood counter, a hint that waits for an enemy label, the core\'s refusal, continue warning and draw tooltip', (ctx) => review52Scenario(ctx, 1));
+scenario('review52Small', 'the same at UI scale 0.64', (ctx) => review52Scenario(ctx, 0.64));
 
 const finish = () => {
   console.log('\n== coverage (presented in full / committed)');

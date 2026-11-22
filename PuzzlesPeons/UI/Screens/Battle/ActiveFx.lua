@@ -92,7 +92,8 @@ function Battle._presentFxEnhance(eff, seq, slotIdx)
     for _, slot in ipairs(eff.slots or {}) do
       local m = vm.team[slot]
       if m then
-        m.attributeChange = { original = m.attributeChange and m.attributeChange.original or m.attr, turns = eff.turns }
+        m.attributeChange = { original = m.attributeChange and m.attributeChange.original or m.attr, turns = eff.turns,
+          source = eff.source }   -- #52: the team's own change ("active"), so its chip is a buff
         m.attr = eff.attr
         BU.refreshCard(slot)
         local x, y = cardCenter(slot)

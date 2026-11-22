@@ -202,7 +202,7 @@ No new WoW API: both features use frames, font strings, textures and `C_Timer` t
 
 - In Heroic Elwynn, confirm Hogger's Resolve chip and plate show above 50%, and a lethal hit from above
   half leaves 1 HP with Resolve!; a second hit kills. Confirm gravity and strikes follow the same rule.
-- In Heroic Westfall, confirm Watchman's Void >= 3000 and Foe Reaper's Absorb >= 3000 plates and intent
+- In Heroic Westfall, confirm Watchman's "Void >= 3000" and Foe Reaper's "Heals from hits of 3,000+" plates and intent
   text fit at minimum scale. Check VOID and green ABSORBED cues, including damage numbers disabled.
 - Confirm the plates disappear when their timers expire, and closing/reopening or reloading during
   presentation restores committed HP and statuses. Check defeat advice names the correct rule.
@@ -427,3 +427,21 @@ Emulator assumptions to confirm (added to the list above): the client echoes a p
   under three levels below normal and Heroic recommendations. Check helper levels count and
   assists do not. Verify the one-line warning fits at minimum scale.
 - Run `/pp check` as a regression check. These corrections add no WoW APIs or asset ids.
+
+## Integration review, presentation (#52)
+
+Nothing here uses a new WoW API. In the client, look at:
+
+- Heroic Westfall floor 4 on a save that has not seen Poison orbs: "Ambush!" and "Damage Void" play over the Watchman
+  first, and the Poison hint appears after they fade, not over them.
+- Heroic Deadmines: after Skill Drain the delayed cooldowns are red and the card tooltip says "Delayed"; after Scramble
+  the HP row says "Leader swapped" with the new max HP, and the HP bar has a "Swapped" chip.
+- Heroic Shadowfang floor 3: the "As Shadow 1" chip shows the Shadow orb art at chip size (a TGA drawn 13 px high).
+- The Weaken chip (sword), the Wither chip and the Veil chip are three different icons.
+- Heroic Foe Reaper: the plate "Heals from hits of 3,000+" fits its frame above "Absorbs Fire".
+- A flooded cell with a locked orb: the turn count is lower left and the padlock lower right, neither covering the other.
+- A first clear's Results: the Candles line fits on one line under gold and XP, and three medal chips all show gold.
+- The Upgrades panel: the row of five material icons (inline textures in a font string) lines up with its numbers.
+- The gold tooltip and the Candle tooltip wrap the materials line inside the tooltip.
+- The Book page of a form not taken: "Branch not taken. Yours became ..." fits its line for the longest name
+  (Surging Elemental).

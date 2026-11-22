@@ -25,6 +25,7 @@ local MAX_RECRUITS = RU.MAX_RECRUITS
 local RECRUIT_W = RU.RECRUIT_W
 local RECRUIT_H = RU.RECRUIT_H
 local NEWS_H = RU.NEWS_H
+local CANDLES_H = RU.CANDLES_H
 local BUTTONS_H = RU.BUTTONS_H
 local BADGE_W = RU.BADGE_W
 local BADGE_H = RU.BADGE_H
@@ -52,6 +53,8 @@ local function rankTitle(rk)
   return text
 end
 local function partsText(parts)
+  -- The core's own line (#52): it says "HP left 0 (continued)" for a run that used a continue.
+  if ns.Describe and ns.Describe.rankedParts then return ns.Describe.rankedParts(parts) end
   return "Speed " .. fmt(parts.speed) .. "    Combos " .. fmt(parts.combos) .. "    Damage " .. fmt(parts.damage) ..
     "    HP left " .. fmt(parts.hp)
 end
@@ -156,6 +159,45 @@ local function create(parent)
   f.xpText = W.Text(totals, "header", nil, "skill")
   f.xpText:SetPoint("LEFT", f.xpIcon, "RIGHT", 6, 0)
   f.xpFont = { f.xpText:GetFont() }
+
+  -- Candles (#52): one line under gold and XP, "+6 Candles: first clear 3, Cleared medal 1, first win today 2".
+  -- It is the rarest thing a run pays, and the toast beside the window is gone in a few seconds.
+  local candles = CreateFrame("Frame", nil, f)
+  candles:SetSize(INNER, CANDLES_H)
+  f.candlesBox = candles
+  candles.icon = candles:CreateTexture(nil, "ARTWORK")
+  candles.icon:SetSize(16, 16)
+  candles.icon:SetPoint("LEFT", 58, 0)
+  candles.icon:SetTexture(UI.Data.currency().icon)
+  candles.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+  candles.text = W.Text(candles, "small", nil, "text")
+  candles.text:SetPoint("LEFT", candles.icon, "RIGHT", 6, 0)
+  candles.text:SetJustifyH("LEFT")
+  W.Tooltip.Attach(candles, function(self)
+    local c = self.data
+    if not c then return nil end
+    local body = {}
+    for _, g in ipairs(c.grants) do body[#body + 1] = { "+" .. fmtInt(g.amount) .. "  " .. g.text, "text" } end
+    body[#body + 1] = { "Already in your balance. Spend them on the Recruit screen: draws, materials and supplies.", "dim" }
+    return ns.Describe.candles(c.total, true), body
+  end)
+  candles:Hide()
+  -- When the window is too full for that line it folds into the totals row: "+6" and the Candle, between gold
+  -- and XP, with the same tooltip. The line never costs the medal lines their detail.
+  local mini = CreateFrame("Frame", nil, totals)
+  mini:SetSize(64, TOTALS_H)
+  mini:SetPoint("RIGHT", totals, "CENTER", 14, 0)
+  mini:SetFrameLevel(totals:GetFrameLevel() + 4)   -- above the gold total's own tooltip area
+  f.candlesMini = mini
+  mini.icon = mini:CreateTexture(nil, "ARTWORK")
+  mini.icon:SetSize(16, 16)
+  mini.icon:SetPoint("RIGHT", 0, 0)
+  mini.icon:SetTexture(UI.Data.currency().icon)
+  mini.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+  mini.text = W.Text(mini, "normal", nil, "goldBright")
+  mini.text:SetPoint("RIGHT", mini.icon, "LEFT", -3, 0)
+  W.Tooltip.Attach(mini, function() return candles.ppTipTitle(candles) end)
+  mini:Hide()
 
   -- Instead of the two numbers when the run paid nothing.
   f.nothing = W.Text(totals, "highlight", nil, "dim")
@@ -528,7 +570,7 @@ local function create(parent)
         tries = { text .. Theme.Paint("dim", " (" .. percent(mvp.share) .. " of the team's)"),
           text .. Theme.Paint("dim", " (" .. percent(mvp.share) .. ")"), text }
       end
-      local room = (INNER - 2 * RECAP_PAD - 28) * 0.95
+      local room = (INNER - 2 * RECAP_PAD - 28) * 0.92   -- 8% spare: this line showed "(34% of the team'..." at 5%
       for _, t in ipairs(tries) do
         rc.mvp:SetText(t)
         if (rc.mvp:GetStringWidth() or 0) <= room then break end
@@ -593,6 +635,20 @@ local function create(parent)
       self.nothing:SetText("No XP or gold: " .. where .. ".")
     end
 
+    -- Candles: the total and its sources, in the most words that fit the line (5% spare).
+    local candles = res.candles
+    self.candlesBox:SetShown(candles ~= nil)
+    self.candlesBox.data = candles
+    self.candlesMini:Hide()
+    if candles then
+      local head = Theme.Paint("goldBright", ns.Describe.candles(candles.total, true))
+      local room = (INNER - 58 - 16 - 6 - G) * 0.95
+      for level = 1, 3 do
+        self.candlesBox.text:SetText(head .. Theme.Paint("dim", ":  " .. UI.Data.candleSources(candles, level)))
+        if (self.candlesBox.text:GetStringWidth() or 0) <= room then break end
+      end
+    end
+
     -- Score-ranked dungeon (Revision 9): the box is filled now; the reveal (below) counts the score up and lands the rank.
     local rk = res.ranked
     local rankedBox = self.rankedBox
@@ -603,7 +659,12 @@ local function create(parent)
       rankedBox.letter:SetText(rk.rank)
       Theme.SetColor(rankedBox.letter, RANK_COLOR[rk.rank] or "text")
       rankedBox.title:SetText(rankTitle(rk))
-      rankedBox.parts:SetText(partsText(rk.parts))
+      -- The four parts on one line; the gaps close up when "(continued)" makes it too long for the box.
+      local partsLine = partsText(rk.parts)
+      rankedBox.parts:SetText(partsLine)
+      if (rankedBox.parts:GetStringWidth() or 0) > (INNER - 54) * 0.95 then
+        rankedBox.parts:SetText((partsLine:gsub("    ", "  ")))
+      end
     end
 
     -- Team XP rows: only when XP was earned.
@@ -743,12 +804,30 @@ local function create(parent)
     elseif rk and not rk.firstRank then
       news[#news + 1] = { icon = Theme.Icon("gold"), text = "Rank " .. rk.rank .. " reward: already collected", color = "dim" }
     end
+    -- The same material twice is one line ("Material: Rime Pearl x2").
+    local itemList, itemAt = {}, {}
     for _, item in ipairs(res.items) do
+      local at = item.material and itemAt[item.key] or nil
+      if at then
+        itemList[at].count = itemList[at].count + 1
+      else
+        itemList[#itemList + 1] = { item = item, count = 1 }
+        if item.material then itemAt[item.key] = #itemList end
+      end
+    end
+    for _, entry in ipairs(itemList) do
+      local item = entry.item
       -- What it is for, in the most words that fit ("Trophy: Arugal's Gnarled Staff. Evolves Wolf Master Nandos",
       -- then "Arugal's Gnarled Staff: evolves Wolf Master Nandos", then the plain trophy line).
-      news[#news + 1] = { icon = item.icon, text = "Trophy: " .. item.name, color = "gold",
-        long = item.use and { "Trophy: " .. item.name .. ". " .. item.use,
-          item.name .. ": " .. item.use:sub(1, 1):lower() .. item.use:sub(2) } or nil }
+      -- A material (Cinder Shard and the like) is named as one: only a first clear's item is a trophy (#52).
+      if item.material then
+        news[#news + 1] = { icon = item.icon, color = "gold",
+          text = "Material: " .. item.name .. (entry.count > 1 and (" x" .. fmtInt(entry.count)) or "") }
+      else
+        news[#news + 1] = { icon = item.icon, text = "Trophy: " .. item.name, color = "gold",
+          long = item.use and { "Trophy: " .. item.name .. ". " .. item.use,
+            item.name .. ": " .. item.use:sub(1, 1):lower() .. item.use:sub(2) } or nil }
+      end
     end
     -- The Cleared medal opens the dungeon's Heroic version (Revision 4). The line is the last one and is
     -- the first thing to go when the window is full (the dungeon's card says the same).
@@ -771,12 +850,14 @@ local function create(parent)
     -- Stack the sections, in the roomiest layout that fits above the buttons. Whatever room is left over
     -- is shared between the gaps (up to a point), so a short result is not crammed against the top.
     local limit = UI.CONTENT_H - BUTTONS_H - G
+    local candlesFolded = false
     local function stack(density)
       local campH = camp and (CAMP_H + ((campLeveled and not density.terse) and CAMP_LEVELS_H or 0)) or 0
       local membersH = memberCount > 0 and (HEADER_H + memberCount * density.memberH + campH) or 0
       local sections = {
         { self.banner, BANNER_H }, { self.recap, recapH }, { self.totals, TOTALS_H },
       }
+      if candles and not candlesFolded then sections[#sections + 1] = { self.candlesBox, CANDLES_H } end
       if rk then sections[#sections + 1] = { self.rankedBox, RANKED_H } end
       if memberCount > 0 then sections[#sections + 1] = { self.membersBox, membersH } end
       if contract then sections[#sections + 1] = { self.contract, CONTRACT_H } end
@@ -798,6 +879,15 @@ local function create(parent)
       end
     end
     choose()
+    -- The Candles line gives way first: when its 18 px would push the layout into the brief form (or past the
+    -- buttons), it folds into the totals row.
+    if candles and (density.brief or needed > limit) then
+      candlesFolded = true
+      self.candlesBox:Hide()
+      self.candlesMini.text:SetText("+" .. fmtInt(candles.total))
+      self.candlesMini:Show()
+      choose()
+    end
     -- The "Heroic unlocked" line never costs the medal lines their detail: without room for both, it goes.
     if heroicNews and (density.brief or needed > limit) then
       table.remove(news, heroicNews)
@@ -868,7 +958,7 @@ local function create(parent)
     end
     -- For the QA harness: which layout was used, and how far it is from the buttons (negative = overlap).
     self.layout = { compact = density.compact, gap = density.gap, room = room, brief = density.brief and true or false,
-      terse = density.terse and true or false }
+      terse = density.terse and true or false, candlesFolded = candlesFolded }
 
     ------------------------------------------------------------------ the reveal
     local t = 0
@@ -901,6 +991,14 @@ local function create(parent)
       self.totals:SetAlpha(0.3 + 0.7 * p)
     end)
     t = t + 0.5
+
+    -- The Candles line comes in right behind the totals.
+    if candles then
+      local shown = candlesFolded and self.candlesMini or self.candlesBox
+      shown:SetAlpha(0)
+      tl:Add(t, 0.3, function(p) shown:SetAlpha(p) end)
+      t = t + 0.2
+    end
 
     -- Score-ranked dungeon: the score counts up, then the rank lands with its parts.
     if rk then
@@ -1080,23 +1178,36 @@ local function create(parent)
       label:SetAlpha(0)
       tl:Add(t, 0.2, function(p) label:SetAlpha(p) end)
     end
+    -- The chips flow: each is as wide as its text, so a long name keeps its gold ("Restricted +250", #52). The
+    -- gold in as many marks as fit the row (5% spare): with the coin, the number alone, then names only; a
+    -- chip's tooltip always has it.
+    local function chipText(m, level)
+      if m.gold <= 0 or level >= 3 then return m.name end
+      if level == 2 then return m.name .. Theme.Paint("gold", " +" .. fmt(m.gold)) end
+      return m.name .. Theme.Paint("gold", "  +" .. fmt(m.gold)) .. " |T" .. Theme.Icon("gold") .. ":11:11|t"
+    end
+    local CHIP_GAP = 12
+    local widths = {}
+    for level = 1, 3 do
+      local total = 0
+      for i = 1, medalCount do
+        self.medals[i].text:SetText(chipText(earned[i], level))
+        widths[i] = 22 + math.ceil((self.medals[i].text:GetStringWidth() or 0) / 0.95)
+        total = total + widths[i] + (i > 1 and CHIP_GAP or 0)
+      end
+      if total <= INNER - MEDAL_CHIP_X - G then break end
+    end
+    local chipX = MEDAL_CHIP_X
     for i = 1, #self.medals do
       local chip, m = self.medals[i], i <= medalCount and earned[i] or nil
       chip.medal = m
       chip:SetShown(m ~= nil)
       if m then
+        chip:SetWidth(widths[i])
+        chip:ClearAllPoints()
+        chip:SetPoint("TOPLEFT", chipX, 0)
+        chipX = chipX + widths[i] + CHIP_GAP
         chip.icon:SetTexture(m.icon)
-        -- The gold in as many marks as fit the chip (5% spare); the chip's tooltip always has it.
-        local tries = { m.name }
-        if m.gold > 0 then
-          tries = { m.name .. Theme.Paint("gold", "  +" .. fmt(m.gold)) .. " |T" .. Theme.Icon("gold") .. ":11:11|t",
-            m.name .. Theme.Paint("gold", " +" .. fmt(m.gold)), m.name }
-        end
-        local room = (MEDAL_CHIP_W - 3 - 22) * 0.95
-        for _, tx in ipairs(tries) do
-          chip.text:SetText(tx)
-          if (chip.text:GetStringWidth() or 0) <= room then break end
-        end
         chip:SetAlpha(0)
         local played = false
         tl:Add(t, 0.25, function(p)

@@ -236,7 +236,7 @@ function D.leaderNoteLines(note)
     lines[#lines + 1] = { note.leaderName .. " evolves into " .. note.toName .. ". " .. (note.needs or "") ..
       (note.needsGold and (" + " .. note.needsGold) or "") .. ".", "goldBright" }
   else
-    lines[#lines + 1] = { note.leaderName .. " has no evolution. Starter leaders and Wolf Master Nandos evolve with a boss trophy.", "dim" }
+    lines[#lines + 1] = { note.leaderName .. " has no further form. Lead with a creature that has evolved, or evolve one on the Team screen.", "dim" }
   end
   return lines
 end

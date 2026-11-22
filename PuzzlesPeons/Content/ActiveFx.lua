@@ -71,7 +71,7 @@ local added = {
     awakenings = { "enhanced_fire", "hp_plus" },
     asset = "kobold_miner", icon = I .. "Spell_Fire_Incinerate", contractOnly = true,
     flavor = "Digs out a seventh column and a sixth row before anyone asks. The candle goes in the middle." },
-  harvest_reaper = { name = "Harvest Reaper", family = "elemental", attr = "fire", sub = "nature", rarity = 2,
+  harvest_reaper = { name = "Harvest Watcher", family = "elemental", attr = "fire", sub = "nature", rarity = 2,
     hp = { 200, 600 }, atk = { 54, 162 }, rcv = { 16, 48 },
     active = "reaping_hour", leader = "bumper_crop",
     awakenings = { "enhanced_fire", "enhanced_nature", "hp_plus" },

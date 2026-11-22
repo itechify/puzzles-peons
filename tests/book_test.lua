@@ -350,3 +350,87 @@ T.test("a contract-only creature's detail says it comes from a contract (it has 
   T.eq(#d.places, 0)
   T.ok(d.contractOnly)
 end)
+
+-- Branch pairs (#52): the form a creature did not become can never be owned, so it is settled once the other is.
+local function withBase(db, key, level)
+  local p = db.profile
+  local uid = Profile.addCreature(p, key, 0)
+  p.collection[uid].level = level or 15
+  p.gold = 99999
+  for item in pairs(ns.Items) do p.items[item] = 9 end
+  return uid
+end
+
+T.test("the branch not taken is settled once the other form is owned, and counts toward the book", function()
+  for _, base in ipairs({ "timber_wolf", "kobold_miner", "water_elemental" }) do
+    local db = newDb("murloc")
+    local p = db.profile
+    local choices = P.evolutionChoices(base)
+    T.eq(#choices, 2, base .. " has two forms")
+    local uid = withBase(db, base)
+    T.eq(Book.state(p, choices[1]), "seen", "before evolving, both forms are only seen")
+    T.eq(Book.state(p, choices[2]), "seen")
+    T.eq(Book.branchTaken(p, choices[1]), nil)
+    local before = Book.counts(p).owned
+    T.ok(Game.evolve(db, uid, choices[2]))
+    T.eq(Book.state(p, choices[2]), "owned")
+    T.eq(Book.state(p, choices[1]), "branch", "the other form is the branch not taken")
+    T.eq(Book.state(p, base), "owned", "the base stays owned through its form")
+    local e, other = Book.branchTaken(p, choices[1])
+    T.eq(other, choices[2])
+    T.eq(e.uid, uid)
+    T.eq(Book.counts(p).owned, before + 2, "both forms of the pair now count")
+    local d = Book.detail(p, choices[1])
+    T.eq(d.state, "branch")
+    T.eq(d.branchOf, choices[2])
+    T.eq(d.branchOfName, ns.Creatures[choices[2]].name)
+    T.eq(d.entry, nil, "it is not in the collection")
+    T.ok(d.active and d.leader and d.stats1 and d.statsMax, "its page is filled in")
+    for _, entry in ipairs(Book.entries(p)) do
+      if entry.key == choices[1] then
+        T.eq(entry.state, "branch")
+        T.eq(entry.branchOf, choices[2])
+        T.eq(entry.entry, nil)
+        T.eq(entry.name, ns.Creatures[choices[1]].name)
+      end
+    end
+  end
+end)
+
+T.test("a branch stays open while a copy of the base is still there to evolve, and a single-form line has no branch", function()
+  local db = newDb("murloc")
+  local p = db.profile
+  local uid = withBase(db, "timber_wolf")
+  withBase(db, "timber_wolf")   -- a second copy (an old save can hold one)
+  T.ok(Game.evolve(db, uid, "winter_wolf"))
+  T.eq(Book.state(p, "timber_wolf_ascended"), "seen", "the second wolf can still take the other branch")
+  T.eq(Book.branchTaken(p, "timber_wolf_ascended"), nil)
+  -- Hogger has one form: nothing about it is ever a branch.
+  T.eq(Book.branchTaken(p, "hogger_ascended"), nil)
+  T.eq(Book.branchTaken(p, "hogger"), nil)
+  T.eq(Book.branchTaken(p, "no_such_creature"), nil)
+  T.eq(Book.branchTaken(nil, "winter_wolf"), nil)
+end)
+
+T.test("a book with every line owned and every creature evolved reaches its full count", function()
+  local db = newDb("murloc")
+  local p = db.profile
+  p.gold = 9999999
+  for item in pairs(ns.Items) do p.items[item] = 99 end
+  for key, c in pairs(ns.Creatures) do
+    if not c.evolvedFrom and not c.retired and not Profile.findByKey(p, key) then Profile.addCreature(p, key, 0) end
+  end
+  for _ = 1, 3 do
+    for _, uid in ipairs(Profile.uids(p)) do
+      local e = p.collection[uid]
+      e.level = P.maxLevel(e.key)
+      local choices = P.evolutionChoices(e.key)
+      if #choices > 0 then Game.evolve(db, uid, choices[1]) end
+    end
+  end
+  local c = Book.counts(p)
+  T.eq(c.owned, c.total, "nothing is left out of reach")
+  local branches = 0
+  for _, e in ipairs(Book.entries(p)) do if e.state == "branch" then branches = branches + 1 end end
+  T.eq(branches, 3, "one branch not taken per pair")
+end)

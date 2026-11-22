@@ -8,13 +8,20 @@ across the board. Every orb it passes swaps along the way, and matches, cascades
 
 ## What is in it
 
-- Four dungeons: Elwynn Forest (Hogger), Westfall (Foe Reaper 4000), the Deadmines (Rhahk'Zor, Gilnid, Edwin VanCleef) and
-  Shadowfang Keep (Arugal and his curses). Each one you beat opens the next.
+- Six dungeons: Elwynn Forest (Hogger), Westfall (Foe Reaper 4000), the Deadmines (Rhahk'Zor, Gilnid, Edwin VanCleef),
+  Shadowfang Keep (Arugal and his curses), Blackfathom Deeps (water that rises around your orbs) and Gnomeregan (bombs
+  that tick down on your board). Each one you beat opens the next.
+- The Proving Grounds: a scored dungeon that opens after Shadowfang Keep. Every win earns a rank from C to S, and a new
+  best score pays a Candle once a week.
 - A Heroic version of every dungeon. It opens when you earn the Cleared medal and adds one visible twist, such as Blight
   orbs falling in or a shorter move timer, for 1.5 times the XP and gold.
 - Three starter squads that play differently: Murloc family stacking, Kobold big Fire matches, and Peon rainbow matches.
-- Leader and helper skills (slot 1 and slot 5 both count), actives, and recruits that drop from defeated enemies. Evolve a
-  starter leader at level 12 with a boss trophy and some gold.
+- Leader and helper skills (slot 1 and slot 5 both count), actives, and recruits that drop from defeated enemies.
+- Evolution: most creatures evolve at level 12 for gold and either a boss trophy or a material of their colour. Three of
+  them choose between two forms.
+- Upgrades: materials and gold raise a creature's level cap and add points to its HP, ATK and RCV.
+- Creature Book: every creature in the game, with what you own and what you have met so far.
+- Guild helpers: guildmates who run the addon each share one creature, and you can borrow one as your helper for a run.
 - Recruitment contracts (after Westfall) let you pick the creature you want. Win runs to complete it, with no luck needed.
 - Medals for each dungeon (Cleared, Swift, Restricted and Heroic) pay gold and count toward your contract.
 - Camp XP: creatures left off your team still earn a share of every run, so your bench keeps up.
@@ -24,7 +31,7 @@ across the board. Every orb it passes swaps along the way, and matches, cascades
   Nothing is sold and no run costs a Candle.
 - Recruit draws: 5 Candles for one creature from a pool of 2-star and 3-star recruits. The Recruit screen lists the pool
   and every rate, and a 3-star is certain by the 15th draw.
-- Candle shop: on the Recruit screen's Shop tab, 2 Candles buy an evolution material of the colour you pick and 1 Candle
+- Candle shop: on the Recruit screen's Shop tab, 2 Candles buy a material of the colour you pick and 1 Candle
   buys three of a supply. Both are also earned by playing, so Candles only save time.
 - Continue: when your team falls you can stand up again for 2 Candles, with full HP and binds and debuffs cleared, up to
   twice per run. A continued run cannot earn the Swift medal.

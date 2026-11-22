@@ -415,6 +415,7 @@ never pays or toasts by itself. Rare things pay Candles at once.
 | Each medal (Cleared, Swift, Restricted, Heroic) | 1 Candle | medal, ever |
 | Winning a dungeon's Heroic | 2 Candles | dungeon, per week |
 | First win of the day, in any dungeon | 2 Candles | day |
+| A new best score in a score-ranked dungeon (#52) | 1 Candle | dungeon, per week |
 
 **Weekly caps**, for the whole account: 100 Candles from the meter, 20 from dungeon bosses, 16 from raid bosses and 6 from
 battlegrounds. A capped meter stops filling. The first time a cap is reached in a week one toast says so, and then it
@@ -458,8 +459,8 @@ docks beside the open window and sits near the top of the screen when the window
 toasts" switch, and `/pp candles` prints the balance and the meter.
 
 **Not built.** A bonus for a dungeon's last boss (it needs the encounter journal to know which boss is last). A check
-that the player took part in a battleground; the cap of 6 a week is the guard. A line for Candles on the results screen:
-the toast and the header show them, and `rewards.currency` carries the numbers for whoever adds one.
+that the player took part in a battleground; the cap of 6 a week is the guard. (The results screen has its line for Candles since #52, read from
+`rewards.currency`; the toast and the header show them too.)
 
 ## Recruit draws (what Candles buy, 1)
 
@@ -1052,7 +1053,7 @@ Six active effect kinds, all usable by creatures and by supplies (`Content/Skill
 
 The timers (`run.status.bonusCombos`, `run.status.noSkyfall = {turns}`) are optional run fields, repaired by `Run.validate`, so no save version changes.
 
-**Roster additions** (five 2-star creatures, `contractOnly`): Harvest Reaper (Fire/Nature elemental, *Reaping Hour*: board to Fire, Nature and Heal, cooldown 8),
+**Roster additions** (five 2-star creatures, `contractOnly`): Harvest Watcher (key `harvest_reaper`; Fire/Nature elemental, *Reaping Hour*: board to Fire, Nature and Heal, cooldown 8),
 Kobold Gemcutter (*Gem Seam*: bottom row Fire, 6), Tidewall Elemental (*Tide Pillar*: left column Frost, 6), Master Tinker (Gnome, *Overclock Team*: haste 2, 6)
 and Wailing Banshee (*Dead Calm*: no skyfall for 2 turns and 2 extra combos, 8). Each reuses an existing creature's model and has a modest leader skill (Master Tinker's Quick Fix is +1 s and x2 ATK at 4+ combos).
 No enemy drops them, so no drop table and no RNG stream changed: like the starter-only creatures they are obtained from the contract board (pick one, win three runs).
@@ -1263,3 +1264,55 @@ by one turn. Haste still excludes the user and other haste skills, preventing a 
   count as bodies; assists do not. Compare the unrounded mean.
 - A Candle draw of a full-skill duplicate grants one material matching the drawn creature's
   colour instead of duplicate gold. Ordinary floor and contract duplicates keep their gold rule.
+
+### Integration review, presentation and text (#52)
+
+What the screens say after the integrated review (`docs/research/critiques/2026-11-21-pad-parity-integration.md`).
+The rules themselves are in "Integration rule corrections (#52, core)" above.
+
+- **Enemy effects on the team.** Skill Drain, Scramble, Shadow Shift, Weaken and Wither each say what they did in the
+  row over the HP bar ("Skills delayed 2 turns", "Leader swapped. Max HP 2,612", "Team attacks as Shadow", "ATK -25%").
+  A card's tooltip has one line per state: attacks as another colour and for how long (with its own colour), leading
+  or swapped out by Scramble, a skill pushed past its cooldown. A delayed cooldown counts down in red.
+- **Team chips.** Weaken (a sword), Wither and the Veil each have their own icon, so a chip that has shrunk to its turn
+  count still says which it is. Skill Drain has a chip while any skill is past its cooldown ("Delayed +2", a pocket
+  watch), Scramble has one ("Swapped 2"), and so does an attribute change ("As Shadow 1"): a
+  debuff when an enemy made it, a buff when the team's own skill did, neutral for a run saved before the core marked
+  the source. A second chip row was not built: the HP bar and the board are 10 px apart and a row needs 17, so it
+  waits for a battle layout with that room.
+- **One-time hints wait for enemy labels.** A hint that would sit in the band over the models is held while an enemy
+  label ("Ambush!", an action's name, "ENRAGED!") still plays there, and shows when the last one has gone, about a
+  second later. Its flag is spent only when it shows. Hit numbers do not hold a hint back, and the first-run tutorial
+  hints are never held.
+- **Threshold absorb.** Its plate reads "Heals from hits of 3,000+" ("Heals: hits 3,000+" or "Heals at 3,000+" in a
+  narrow column), and the intent and the enemy tooltip use the same words. "Absorbs Fire" keeps its wording, so the two
+  rules on Heroic Foe Reaper no longer share a name.
+- **Flood counter.** The turn count on a flooded cell is in the lower left corner. The padlock keeps the lower right,
+  the sparkle the upper left and a bomb's fuse the centre, so all four can show on one orb.
+- **Candles on Results.** A line under gold and XP: "+8 Candles: first clear 3, 3 medals 3, first win today 2". It
+  lists each source while they fit, then groups the medals, then says "from N rewards"; its tooltip always lists
+  every grant. No line when the run paid none.
+- **Materials.** The five items are called materials everywhere, by name. Results says "Material: Rime Pearl x2"
+  (a first clear's item is still "Trophy:"). The gold tooltip on Home and Team and the Candle tooltip list all five
+  counts once the player holds one, and the Upgrades panel shows them as a row of icons with the creature's own
+  material lit. The shop's section is "Materials".
+- **Medal chips on Results** are as wide as their text, so "Restricted +450" keeps its gold beside two others.
+- **Creature Book.** Three creatures choose between two forms, and the one not taken can never be owned. Once the
+  other form is owned it reads "Branch not taken. Yours became Winter Wolf.", shows its full page, and counts as
+  owned, so the book can reach its total. While a second copy of the base is still unevolved, the form stays "seen".
+  A seen evolved form says "Evolve Timber Wolf to see its stats, skills and story." (a form is never recruited).
+- **Form skill names.** The 36 generated forms have an active and a leader skill name of their own (Black Drake:
+  *Drake's Breath*, *Dragon's Feast*). The contract-only Fire/Nature elemental is Harvest Watcher (key
+  `harvest_reaper`), so the evolved Harvest Golem is the only Harvest Reaper.
+- **The Proving Grounds card** shows the next rank and what it takes ("Scored: rank S from 1,700 points" before a
+  scored win, then "Best rank A: 1,693 points    S from 1,700"), from the content's thresholds. Its tooltip lists every
+  threshold and the weekly Candle.
+- **A new best score pays 1 Candle, once a week per ranked dungeon** (`Economy.SOURCES.rankedBest`). "Best" is the
+  all-time personal best, and the first scored win counts. The key lives until the weekly reset, so a second best in
+  the same week pays nothing. Like the Heroic and daily grants it needs a clock.
+- **Small fits.** The MVP line keeps 8% spare room before it shows the share, the guild helpers panel says "You share
+  your leader" on its caption, and the Recruit button's tooltip names the shop.
+- **Bindings for the core half.** A row or column skill on a fully covered line shows "That line is covered by water
+  or rubble." over its card. A continued ranked run's parts line ends "HP left 0 (continued)". The Upgrades rows show
+  the core's cap (30) and the material the next point takes. The continue offer has a line for a team three or more
+  levels under the recommendation. A draw-pool row at full skill says a copy pays a material.

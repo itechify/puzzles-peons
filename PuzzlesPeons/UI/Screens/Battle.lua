@@ -474,7 +474,7 @@ end
 -- Chips flow left to right (or right to left with align = "RIGHT") and wrap onto up to maxRows
 -- rows. When they still do not fit, labels shrink to the turn count; anything left over is shown
 -- as a "+N" chip, so nothing is ever dropped silently.
--- entry = { icon, label, short, debuff = bool, full = bool (icon texture needs no crop) }
+-- entry = { icon, label, short, debuff = bool, neutral = bool (gold edge), full = bool (icon texture needs no crop) }
 -- o.used: the width the shown chips take (0 when none), measured from the aligned edge.
 
 local CHIP_H = 15
@@ -530,7 +530,8 @@ local function newChips(parent, width, maxRows, align)
         c.text:SetText(k >= compactFrom and e[3] or e[2])
         local tc = e.color or (e.debuff and { 1, 0.55, 0.5 } or { 0.65, 1, 0.6 })
         c.text:SetTextColor(tc[1], tc[2], tc[3])
-        if e.debuff then c.edge:SetColorTexture(0.85, 0.15, 0.1, 1) else c.edge:SetColorTexture(0.25, 0.8, 0.25, 1) end
+        if e.neutral then c.edge:SetColorTexture(0.85, 0.68, 0.28, 1)
+        elseif e.debuff then c.edge:SetColorTexture(0.85, 0.15, 0.1, 1) else c.edge:SetColorTexture(0.25, 0.8, 0.25, 1) end
       end
       local w = floor((k > n and 0 or CHIP_H) + 4 + textWidth(c.text) + 0.5)
       c:SetWidth(w)
