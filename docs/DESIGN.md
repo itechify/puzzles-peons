@@ -1435,5 +1435,14 @@ None of these creatures is on a team of the default balance sim (starter squads,
 | L22 unevolved leader | 40 / 13 / 23 | 30 / 10 / 20 |
 | L22 evolved leader | 83 / 60 / 90 (14.2 / 16.7 / 13.7) | 80 / 57 / 90 (14.5 / 16.8 / 13.9) |
 
-Pooled, evolved leaders at the recommended level 20 go from 74% to 65%, inside the 60 to 80% Heroic band, so nothing was retuned. The Kobold squad
-(53 to 43%) was already the low row; a 2-turn Awoken Bind on Arugal is the lever if it needs to come back up.
+With 3 moves, evolved leaders at the recommended level 20 pooled 65% (from 74%), and the Kobold squad fell from 53 to 43%. Decision: Arugal's
+bind lasts 2 moves (`arugal_awoken_bind`). Re-measured on the merged tree (feat/pad-parity at 5bded1f plus this work, same command):
+
+| Heroic Shadowfang, 2 moves | 5bded1f (no Awoken Bind) | With Arugal's 2-move bind |
+|---|---|---|
+| L20 unevolved leader | 40 / 13 / 23 (16.9 / 19.8 / 17.4) | 30 / 7 / 17 (17.3 / 20.0 / 17.0) |
+| L20 evolved leader | 87 / 53 / 83 (14.4 / 17.4 / 13.5) | 80 / 50 / 87 (14.6 / 17.5 / 13.8) |
+| L22 unevolved leader | 40 / 13 / 23 | 30 / 7 / 17 |
+| L22 evolved leader | 83 / 60 / 90 (14.2 / 16.7 / 13.7) | 80 / 60 / 90 (14.3 / 16.4 / 13.9) |
+
+Pooled, evolved leaders at level 20 are 72% (74% without the bind); the Kobold squad's evolved row is 50%, within a run of 30 of its 53%.
