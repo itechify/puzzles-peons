@@ -14,8 +14,12 @@ local ADDON, ns = ...
 --             deliberately missing file as a control, so the report shows whether the signals discriminate
 --   models    every display in ns.AssetIds.creatures in a tiny PlayerModel: OnModelLoaded within a timeout,
 --             GetModelFileID, and which animations it has (HasAnimation)
+--             Evolution rows also identify their content mapping and any documented base-model fallback.
 --   sounds    only with `/pp check sound`, and only when game sound and the addon's sound are on:
 --             PlaySound / PlaySoundFile report whether each id will play (each is stopped at once)
+--   candles   what earning Candles from ordinary play relies on (UI/Earn.lua): the client's clock and reset
+--             times, the character's GUID, the chat and info strings the detection matches, and this
+--             session's counters (events seen, kills paired, Candles paid, handler errors)
 --   memory    the addon's memory (GetAddOnMemoryUsage) and the Lua heap (collectgarbage)
 -- It never touches the run, the profile or the window. Every raw value is stored, because nobody has yet
 -- verified which signal this client honours. The report is PuzzlesPeonsDB.selfCheck = { build, time, done,
@@ -32,7 +36,7 @@ local MODEL_POOL = 4         -- models loading at once
 local MODEL_TIMEOUT = 3      -- seconds before a model counts as not loaded
 local CONTROL_DISPLAY = 999999   -- a creature display id that does not exist (the models control row)
 local EXPECTED_INTERFACE = 16001
-local ORDER = { "build", "api", "scale", "fonts", "textures", "models", "sounds", "memory" }
+local ORDER = { "build", "api", "scale", "fonts", "textures", "models", "sounds", "candles", "memory" }
 -- What the emulator measures for the fonts probe (docs/EMULATOR.md, "Text metrics"): the client's numbers beside
 -- these calibrate it.
 local FONT_PROBE = { text = "AVATAR Ty To Wa 1234567890", wrapText = "Hello World again", wrapWidth = 60,
@@ -143,7 +147,9 @@ function steps.api(done)
     "UIParent", "GameTooltip", "SlashCmdList" }
   -- Optional: the addon works without them (it checks first), but the report says which exist.
   local OPTIONAL = { "PlaySoundFile", "C_Sound.PlaySound", "C_AddOns.GetAddOnMetadata", "GetPhysicalScreenSize",
-    "UpdateAddOnMemoryUsage", "GetAddOnMemoryUsage", "C_AddOnProfiler", "Settings.OpenToCategory" }
+    "UpdateAddOnMemoryUsage", "GetAddOnMemoryUsage", "C_AddOnProfiler", "Settings.OpenToCategory",
+    "GetServerTime", "C_DateAndTime.GetSecondsUntilWeeklyReset", "C_DateAndTime.GetSecondsUntilDailyReset",
+    "UnitGUID", "UnitLevel", "IsInInstance", "IsLoggedIn", "issecretvalue" }
   for _, path in ipairs(REQUIRED) do
     local ok, kind = has(path)
     record("api", ok, { what = path, type = kind, required = true })
@@ -163,6 +169,15 @@ function steps.api(done)
       local item = { what = "event " .. ev }
       if ok then item.valid = valid else item.error = tostring(valid) end
       record("api", ok and valid == true, item)
+    end
+    -- The world events Candles are earned from (UI/Earn.lua). One the client does not have only switches
+    -- that source off, so it is listed as skipped, not failed.
+    for _, ev in ipairs({ "PLAYER_LOGIN", "PARTY_KILL", "CHAT_MSG_COMBAT_XP_GAIN", "QUEST_TURNED_IN", "PLAYER_LEVEL_UP",
+                          "UI_INFO_MESSAGE", "ENCOUNTER_START", "ENCOUNTER_END", "BOSS_KILL", "PVP_MATCH_COMPLETE" }) do
+      local ok, valid = try(C_EventUtils.IsEventValid, ev)
+      local item = { what = "event " .. ev, required = false }
+      if ok then item.valid = valid else item.error = tostring(valid) end
+      record("api", (ok and valid == true) and true or nil, item)
     end
   end
   done()
@@ -206,15 +221,23 @@ end
 -- Textures: SetTexture's return, GetTextureFileID, GetTextureFilePath and IsObjectLoaded for each file.
 local function texturePaths()
   local list, seen = {}, {}
-  local function add(kind, path)
-    if type(path) == "string" and path ~= "" and not seen[path:lower()] then
-      seen[path:lower()] = true
-      list[#list + 1] = { kind = kind, path = path }
+  local function add(kind, path, evolution)
+    if type(path) == "string" and path ~= "" then
+      local entry = seen[path:lower()]
+      if not entry then
+        entry = { kind = kind, path = path }
+        seen[path:lower()] = entry
+        list[#list + 1] = entry
+      end
+      if evolution then
+        entry.evolutions = entry.evolutions or {}
+        entry.evolutions[#entry.evolutions + 1] = evolution
+      end
     end
   end
   local OA = ns.OrbArt
   for _, t in ipairs(sortedKeys(OA and OA.CUSTOM)) do add("orb", OA.Media(t)) end
-  for _, n in ipairs({ "badge", "bar", "cell", "chevron", "dropshadow", "flash", "glow", "pointer",
+  for _, n in ipairs({ "badge", "bar", "cell", "chevron", "dropshadow", "flash", "glow", "lock", "pointer",
                        "portrait_ring", "ring", "spark", "stage", "water" }) do
     if OA then add("effect", OA.Media(n)) end
   end
@@ -223,7 +246,9 @@ local function texturePaths()
   for _, k in ipairs(sortedKeys(ids.icons)) do add("icon", ids.icons[k]) end
   for _, t in ipairs(sortedKeys(ns.Orbs and ns.Orbs.info)) do add("orbIcon", ns.Orbs.info[t].icon) end
   -- What the player actually sees: portraits of every creature and enemy, item icons, the shell's own icons.
-  for _, k in ipairs(sortedKeys(ns.Creatures)) do add("creatureIcon", ns.Creatures[k].icon) end
+  for _, k in ipairs(sortedKeys(ns.Creatures)) do
+    add("creatureIcon", ns.Creatures[k].icon, ns.EvolutionArt[k] and k or nil)
+  end
   for _, k in ipairs(sortedKeys(ns.Enemies)) do add("enemyIcon", ns.Enemies[k].icon) end
   for _, k in ipairs(sortedKeys(ns.Items)) do add("itemIcon", type(ns.Items[k]) == "table" and ns.Items[k].icon) end
   -- Every other client path in content and theme tables (skill, action, supply, medal, dungeon and backdrop art).
@@ -312,6 +337,7 @@ function steps.textures(done)
       textures[i] = textures[i] or holder:CreateTexture(nil, "ARTWORK")
       local item = probeTexture(textures[i], entry.path)
       item.kind = entry.kind
+      item.evolutions = entry.evolutions
       items[i] = item
       record("textures", textureFound(item), item)
     end
@@ -326,7 +352,10 @@ function steps.models(done)
   local creatures = ns.AssetIds and ns.AssetIds.creatures or {}
   for _, k in ipairs(sortedKeys(creatures)) do
     if type(creatures[k]) == "table" and creatures[k].display then
-      list[#list + 1] = { key = k, display = creatures[k].display }
+      local art, form = ns.EvolutionArt[k], ns.Creatures[k]
+      list[#list + 1] = { key = k, display = creatures[k].display,
+        evolution = art ~= nil, mapping = not art or (form and form.asset == k and form.icon == art.icon) or false,
+        fallback = art and art.fallback }
     end
   end
   -- Control: a display that does not exist. It passes when the check reports it as not loaded.
@@ -370,7 +399,8 @@ function steps.models(done)
   local function finish(slot)
     local m = slot.model
     local entry = slot.entry
-    local item = { key = entry.key, display = entry.display, loaded = slot.loaded and true or false,
+    local item = { key = entry.key, display = entry.display, evolution = entry.evolution,
+      mapping = entry.mapping, fallback = entry.fallback, loaded = slot.loaded and true or false,
       seconds = math.floor((now() - slot.started) * 100 + 0.5) / 100 }
     local ok, fileID = try(m.GetModelFileID, m)
     if ok then item.fileID = fileID end
@@ -395,7 +425,7 @@ function steps.models(done)
       category("models").discriminates = not found
       record("models", (not found) and true or nil, item)
     else
-      record("models", found, item)
+      record("models", found and entry.mapping ~= false, item)
     end
     slot.key, slot.entry, slot.loaded = nil, nil, false
     pcall(m.ClearModel, m)
@@ -424,7 +454,8 @@ function steps.models(done)
         if not ok then
           -- An error for the control display is the client saying it does not exist: a pass.
           record("models", entry.control and true or false, { key = entry.key, display = entry.display,
-            control = entry.control, error = tostring(err) })
+            control = entry.control, evolution = entry.evolution, mapping = entry.mapping,
+            fallback = entry.fallback, error = tostring(err) })
           slot.key, slot.entry = nil, nil
         else
           busy = true
@@ -539,6 +570,48 @@ function steps.fonts(done)
   record("fonts", hok and type(height) == "number", { what = "wrapped at " .. FONT_PROBE.wrapWidth .. " px", text = FONT_PROBE.wrapText,
     height = hok and height or nil, lines = nok and lines or nil, expectedHeight = e.wrapHeight, expectedLines = e.wrapLines })
   fs:SetText("")
+  done()
+end
+
+-- Candles from ordinary play: nothing here can be checked offline, so every raw value is stored.
+function steps.candles(done)
+  local function value(fn, ...)
+    local ok, v = try(fn, ...)
+    if not ok then return nil end
+    if issecretvalue and issecretvalue(v) then return "(secret)" end
+    return v
+  end
+  local t = value(GetServerTime)
+  record("candles", type(t) == "number" and t > 0, { what = "GetServerTime", value = t })
+  local dt = C_DateAndTime or {}
+  local week = value(dt.GetSecondsUntilWeeklyReset)
+  local day = value(dt.GetSecondsUntilDailyReset)
+  -- Missing or odd reset times are not a failure: the core falls back to fixed UTC resets.
+  record("candles", (type(week) == "number" and week > 0 and week <= 604800) and true or nil,
+    { what = "seconds until the weekly reset", value = week })
+  record("candles", (type(day) == "number" and day > 0 and day <= 86400) and true or nil,
+    { what = "seconds until the daily reset", value = day })
+  local guid = value(UnitGUID, "player")
+  record("candles", type(guid) == "string" and guid:find("^Player%-") ~= nil, { what = "UnitGUID(\"player\")", value = guid })
+  record("candles", type(value(UnitLevel, "player")) == "number", { what = "UnitLevel(\"player\")", value = value(UnitLevel, "player") })
+  local ok, inside, kind = try(IsInInstance)
+  record("candles", ok and true or false, { what = "IsInInstance", inside = ok and inside or nil, kind = ok and kind or nil })
+  record("candles", issecretvalue ~= nil and true or nil, { what = "issecretvalue exists (payload values are checked with it)" })
+  -- The client strings the detection builds its patterns from (its own English is the fallback).
+  for _, name in ipairs({ "COMBATLOG_XPGAIN_FIRSTPERSON", "ERR_ZONE_EXPLORED", "ERR_ZONE_EXPLORED_XP" }) do
+    local text = _G[name]
+    record("candles", type(text) == "string" and true or nil, { what = "client string " .. name, value = text })
+  end
+  local earn = ns.Earn
+  local item = { what = "this session: world events seen and Candles paid" }
+  for k, v in pairs(earn and earn.stats or {}) do item[k] = v end
+  record("candles", earn ~= nil and (earn.stats.errors or 0) == 0 and (earn.stats.registered or 0) > 0, item)
+  local data = ns.UI and ns.UI.Data
+  if data and data.currency then
+    local cok, info = try(data.currency)
+    record("candles", cok and type(info) == "table", { what = "balance and meter",
+      balance = cok and info.balance or nil, meter = cok and info.meter or nil, error = (not cok) and tostring(info) or nil })
+  end
   done()
 end
 

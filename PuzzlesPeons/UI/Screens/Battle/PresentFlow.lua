@@ -48,7 +48,8 @@ function Battle._presentEffects(effects, seq, x0, y0, ownAttr, slotIdx)
   local k = animK()
   for _, eff in ipairs(effects or {}) do
     local kind = eff.kind
-    if (kind == "convert" or kind == "spawn" or kind == "cleanse" or kind == "defuse") and eff.changed then
+    if (kind == "convert" or kind == "spawn" or kind == "cleanse" or kind == "defuse" or kind == "makeRow"
+        or kind == "makeCol") and eff.changed then
       seq:AddAsync(function(done, instant)
         if instant then done() return end
         S.view:PlayChanged(eff.changed, eff.to, done)
@@ -60,6 +61,13 @@ function Battle._presentEffects(effects, seq, x0, y0, ownAttr, slotIdx)
           floatText("Cured", x, y - 10, { size = 15, r = 0.7, g = 1, b = 0.7 })
         end, 0)
       end
+    elseif kind == "unlock" then
+      -- Locked orbs: every padlock comes off.
+      seq:Add(function(instant)
+        if instant then return end
+        S.view:PlayUnlock(eff.cells or {})
+        if eff.cells and #eff.cells > 0 then play("convert") end
+      end, (eff.cells and #eff.cells > 0) and 0.3 * k or 0.05 * k)
     elseif kind == "drain" then
       -- Rising Water: every flooded cell drains.
       seq:Add(function(instant)
@@ -67,10 +75,11 @@ function Battle._presentEffects(effects, seq, x0, y0, ownAttr, slotIdx)
         S.view:PlayDrain(eff.cells or {})
         play("convert")
       end, (eff.cells and #eff.cells > 0) and 0.35 * k or 0.1 * k)
-    elseif kind == "reroll" and eff.board then
+    elseif (kind == "reroll" or kind == "boardChange") and eff.board then
       seq:AddAsync(function(done, instant)
         if instant then done() return end
         local b = ns.Board.deserialize(eff.board)
+        S.view:SetLocks({})   -- a reroll drops every lock
         local cur = S.view:GetCells()
         local changed = {}
         for i = 1, #b.cells do
@@ -97,6 +106,8 @@ function Battle._presentEffects(effects, seq, x0, y0, ownAttr, slotIdx)
           projectile(x0, y0, x1, y1, r, g, b, flightTime(k), 0, function() landHit(t, attr, slotIdx) end)
         end
       end, afterAttacks(k))
+    elseif kind == "haste" or kind == "addCombos" or kind == "noSkyfall" then
+      Battle._presentFxStatus(eff, seq, slotIdx) -- UI/Screens/Battle/ActiveFx.lua
     elseif kind == "delay" then
       seq:Add(function(instant)
         if instant then return end

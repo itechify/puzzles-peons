@@ -21,6 +21,12 @@ local showContextHint = BU.showContextHint
 local hideHint = BU.hideHint
 local setBusy = BU.setBusy
 
+-- The clock for the Candles a victory pays (the core has no clock).
+local function clock()
+  local data = ns.UI and ns.UI.Data
+  return data and data.clock and data.clock() or nil
+end
+
 local function buildBoard(s)
   local view = ns.BoardView.new(s.inner, { cols = 6, rows = 5, cell = 64 })
   view.frame:SetPoint("TOPLEFT", s.inner, "TOPLEFT", BOARD_X, -BOARD_Y)
@@ -48,6 +54,7 @@ local function buildBoard(s)
   end
 
   view.onPickup = function(cell, t) Battle._onPickup(t) end
+  view.onLockedTouch = function() Battle._onLockedTouch() end
   view.onSwap = function() Battle._onSwap() end
   view.onMoveFinished = function(path) Battle._onMoveFinished(path) end
   view.onDragCancelled = function() Battle._onDragEnd(true) end
@@ -59,6 +66,7 @@ end
 function Battle._onPickup(t)
   local s = S
   tooltipHide()
+  if ns.Toasts then ns.Toasts.Hold() end   -- nor beside a drag
   -- Hints never sit over the board while you drag: a context hint is spent, a tutorial hint comes back
   -- if the drag ends without a move.
   if s.hintKey then hideHint() else s.hint:Hide() end
@@ -104,6 +112,12 @@ function Battle._onPickup(t)
   end
 end
 
+-- A press on a locked orb (the orb shook): the one-time lock hint is offered again if it never found room.
+function Battle._onLockedTouch()
+  if S.busy or S.hintKey then return end
+  showContextHint()
+end
+
 -- The held orb entered a new cell: recount the combos for the shield plates (cheap; only when shielded).
 function Battle._onSwap()
   if not anyComboShield() then return end
@@ -130,7 +144,7 @@ function Battle._onMoveFinished(path)
   local db = ns.db
   if not db or not db.run or not ns.Game then return end
   setBusy(true)
-  local events, reason = ns.Game.submitMove(db, path)
+  local events, reason = ns.Game.submitMove(db, path, clock())
   if reason or not events or #events == 0 then
     -- Rejected (no turn passed): show the committed board again.
     Battle._sync(false)
@@ -148,7 +162,7 @@ function Battle._handleDragInterrupt()
   local path = s.view:CancelDrag(involuntary)
   Battle._onDragEnd()
   if path and not involuntary and ns.db and ns.db.run and ns.Game then
-    ns.Game.submitMove(ns.db, path)
+    ns.Game.submitMove(ns.db, path, clock())
   end
 end
 
@@ -184,11 +198,11 @@ function Battle._onCardClick(slotIdx)
   end
   tooltipHide()
   if s.hintKey == "active" then hideHint() end
-  local ok, events = ns.Game.useActive(ns.db, slotIdx)
+  local ok, events = ns.Game.useActive(ns.db, slotIdx, clock())
   if not ok then
     Battle._sync(false)
     -- A skill that only hits is refused while nothing can be hit (it stays READY): say so over the card.
-    if events == "noTarget" then BU.refusal(slotIdx, events) end
+    if events == "noTarget" or events == "nothingToCharge" then BU.refusal(slotIdx, events) end
     return
   end
   Battle._present(events)

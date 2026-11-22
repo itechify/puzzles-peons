@@ -8,7 +8,17 @@ ns.Run = Run
 local floor = math.floor
 local Util = ns.Util
 
+-- The default board size of a new run. Each run's board carries its own cols and rows (Core/Board.lua), so a
+-- saved run keeps its size; the only sizes a run may carry are listed here (refused otherwise, see Run.validate).
 Run.COLS, Run.ROWS = 6, 5
+Run.BOARD_SIZES = { { 6, 5 }, { 7, 6 } }
+
+function Run.isBoardSize(cols, rows)
+  for _, s in ipairs(Run.BOARD_SIZES) do
+    if cols == s[1] and rows == s[2] then return true end
+  end
+  return false
+end
 
 -- Actives start a run partly charged: cd = max(1, cdMax - START_CHARGE).
 Run.START_CHARGE = 2
@@ -70,7 +80,13 @@ function Run.teamTotals(members)
   local defs = ns.Skills.teamLeaderDefs(members)
   local hp, rcv = 0, 0
   for _, m in ipairs(members) do
-    local _, hm, rm = ns.Skills.staticMults(defs, m)
+    -- Temporary attack attributes do not rewrite the HP/RCV snapshot during a leader swap.
+    local statsMember = m
+    if m.attributeChange then
+      statsMember = Util.copy(m)
+      statsMember.attr = m.attributeChange.original
+    end
+    local _, hm, rm = ns.Skills.staticMults(defs, statsMember)
     hp = hp + floor(m.hp * hm)
     rcv = rcv + m.rcv * rm
   end
@@ -103,6 +119,16 @@ function Run.heroicSpec(run)
   if type(run) ~= "table" or run.heroic ~= true then return nil end
   local d = ns.Dungeons[run.dungeon]
   return d and type(d.heroic) == "table" and d.heroic or nil
+end
+
+-- Heroic hazards (locked and Poison orbs): `heroic.hazards = { [enemyKey] = { actionKey, ... } }` puts those
+-- actions at the front of that enemy's pattern for a Heroic run (a floor lasts two or three moves, so a hazard at
+-- the back would rarely get cast). Normal runs never reach this (h is nil), so their
+-- enemies, patterns and RNG draws are untouched. No RNG.
+function Run.applyHazards(h, e)
+  local list = type(h) == "table" and type(h.hazards) == "table" and h.hazards[e.key] or nil
+  if type(list) ~= "table" then return end
+  for k, key in ipairs(list) do table.insert(e.pattern, k, key) end
 end
 
 -- Picks and builds the enemies of the run's current floor. Returns the list (without intents).
@@ -149,7 +175,12 @@ function Run.floorEnemies(run, rng, firstClear)
   local out = {}
   for k, key in ipairs(keys) do
     out[k] = Run.makeEnemy(key, scales[k] * hpMult, firstClear, scales[k] * atkMult, h and h.bossDrop or nil)
+    -- Heroic-only moves (Enemies `heroicPattern`, e.g. the Deadmines' cave-in): the pattern is swapped at spawn.
+    if run.heroic and ns.Enemies[key].heroicPattern then
+      out[k].pattern = Util.deepCopy(ns.Enemies[key].heroicPattern)
+    end
     ns.Combat.applyBloodmoon(run, out[k]) -- Heroic "bloodmoon" (Revision 5); a no-op otherwise
+    Run.applyHazards(h, out[k])
   end
   return out
 end
@@ -175,9 +206,13 @@ function Run.spawnFloor(run, rng, events, firstClear)
     enemies = Util.deepCopy(run.enemies) }
   for i, e in ipairs(run.enemies) do
     local d = ns.Enemies[e.key]
-    if d.preemptive then
+    local actions = {}
+    local first = run.heroic and d.heroicPreemptive or d.preemptive
+    if first then actions[#actions + 1] = first end
+    if run.heroic and d.heroicTeamAction then actions[#actions + 1] = d.heroicTeamAction end
+    for _, preemptive in ipairs(actions) do
       local keepIntent, keepCd = e.intent, e.cd
-      e.override = d.preemptive
+      e.override = preemptive
       e.intent = Combat.makeIntent(run, e, rng)
       Combat.enemyAct(run, i, rng, events, true)
       e.intent, e.cd = keepIntent, keepCd
@@ -259,13 +294,13 @@ end
 ------------------------------------------------------------------------ validation
 
 local VALID_ORB = {}
-for _, t in ipairs({ "fire", "frost", "nature", "holy", "shadow", "heal", "blight", "bomb" }) do VALID_ORB[t] = true end
+for _, t in ipairs({ "fire", "frost", "nature", "holy", "shadow", "heal", "blight", "bomb", "poison" }) do VALID_ORB[t] = true end
 
 -- Repairs the optional board maps (Core/Board.lua): drops malformed flood records, gives a bomb with no
 -- state a short fuse and no damage (it still has to be dealt with, but cannot hurt), and drops state on
 -- orbs that are not bombs. A board without the maps is left exactly as it is.
 local function repairBoardMaps(b)
-  local n = Run.COLS * Run.ROWS
+  local n = b.cols * b.rows
   if b.fx ~= nil then
     if type(b.fx) ~= "table" then b.fx = nil
     else
@@ -326,10 +361,10 @@ function Run.validate(run)
   if type(run.turn) ~= "number" then return false, "turn" end
   if run.floors ~= #d.floors then return false, "floors" end
   local b = run.board
-  if type(b) ~= "table" or b.cols ~= Run.COLS or b.rows ~= Run.ROWS or type(b.cells) ~= "table" then
+  if type(b) ~= "table" or not Run.isBoardSize(b.cols, b.rows) or type(b.cells) ~= "table" then
     return false, "board"
   end
-  for i = 1, Run.COLS * Run.ROWS do
+  for i = 1, b.cols * b.rows do
     if not VALID_ORB[b.cells[i]] then return false, "board" end
   end
   repairBoardMaps(b)
@@ -362,6 +397,16 @@ function Run.validate(run)
       if type(e.cd) ~= "number" then return false, "enemies" end
     end
     if type(e.status) ~= "table" then e.status = {} end
+    for _, key in ipairs({ "damageVoid", "damageAbsorb", "resolve" }) do
+      local s = e.status[key]
+      if s ~= nil then
+        if type(s) ~= "table" or type(s.threshold) ~= "number" or s.threshold ~= s.threshold
+          or s.threshold <= 0 or s.threshold == math.huge or (key == "resolve" and s.threshold >= 1)
+          or type(s.turns) ~= "number" or s.turns ~= s.turns or s.turns <= 0 or s.turns == math.huge then
+          e.status[key] = nil
+        else s.turns = math.max(1, floor(s.turns)) end
+      end
+    end
   end
   if living == 0 then return false, "enemies" end
   -- Heroic (Revision 4): only `true` counts; the modifier is re-copied from content when it was lost.
@@ -376,6 +421,16 @@ function Run.validate(run)
   end
   if type(run.status) ~= "table" then run.status = {} end
   if type(run.status.buffs) ~= "table" then run.status.buffs = {} end
+  Run.repairTeamEffects(run)
+  -- Active-skill statuses (optional; nil = none): banked extra combos and the no-skyfall timer.
+  local bonus = tonumber(run.status.bonusCombos)
+  run.status.bonusCombos = (bonus and bonus >= 1) and math.min(20, math.floor(bonus)) or nil
+  local ns_ = run.status.noSkyfall
+  local nsTurns = type(ns_) == "table" and tonumber(ns_.turns) or nil
+  run.status.noSkyfall = (nsTurns and nsTurns >= 1) and { turns = math.min(20, math.floor(nsTurns)) } or nil
+  run.materialEligible = run.materialEligible == true or nil
+  local materialRng = tonumber(run.materialRng)
+  run.materialRng = materialRng and materialRng == math.floor(materialRng) and materialRng >= 1 and materialRng < 2147483647 and materialRng or nil
   if type(run.earned) ~= "table" then run.earned = {} end
   run.earned.xp = tonumber(run.earned.xp) or 0
   run.earned.gold = tonumber(run.earned.gold) or 0
@@ -398,4 +453,41 @@ function Run.repairSupplies(list)
     end
   end
   return out
+end
+
+-- Optional team effects need no migration. Repair never re-applies a saved swap.
+function Run.repairTeamEffects(run)
+  local function turns(s)
+    return type(s) == "table" and type(s.turns) == "number" and s.turns == s.turns
+      and s.turns >= 1 and s.turns < math.huge
+  end
+  for _, key in ipairs({ "atkDown", "rcvDown" }) do
+    local s = run.status[key]
+    if s ~= nil then
+      if not turns(s) or type(s.reduce) ~= "number" or s.reduce ~= s.reduce or s.reduce < 0 or s.reduce > 1 then
+        run.status[key] = nil
+      else s.turns = floor(s.turns) end
+    end
+  end
+  local swap = run.status.leaderSwap
+  if swap ~= nil then
+    local slot = type(swap) == "table" and swap.slot
+    local validSlot = type(slot) == "number" and slot == floor(slot) and slot > 1
+      and run.team[slot] and not run.team[slot].helper
+    if not validSlot or not turns(swap) then
+      if validSlot then ns.Combat.swapLeader(run, slot) end
+      run.status.leaderSwap = nil
+    else swap.turns = floor(swap.turns) end
+  end
+  for _, m in ipairs(run.team) do
+    local s = m.attributeChange
+    if s ~= nil then
+      if not turns(s) or not ns.Combat.ATTRS[s.original] or not ns.Combat.ATTRS[m.attr] then
+        m.attr, m.attributeChange = ns.Creatures[m.key].attr, nil
+      else s.turns = floor(s.turns) end
+    end
+    -- Delayed cooldowns may legitimately exceed cdMax.
+    if m.cd ~= m.cd or m.cd == math.huge or m.cd < 0 then m.cd = 0 end
+    m.cd = floor(m.cd)
+  end
 end

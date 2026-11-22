@@ -6,6 +6,7 @@ local ADDON, ns = ...
 --   ns.UI.Open(quiet) / Close() / Toggle() / IsShown()   quiet = no open sound (reopening after combat)
 --   ns.UI.MinScale()       the smallest window scale allowed right now (depends on the UI scale)
 --   ns.UI.Refresh()        re-run show() on the current screen
+--   ns.UI.RefreshCurrency() repaint the Candle balance in the title bar
 --   ns.UI.Route()          which screen the saved state calls for
 --   ns.UI.ResetWindow()    default position and scale
 --   ns.UI.hideReason       "user" (close button, Esc) or "combat" (set by Main.lua) while a screen's hide()
@@ -34,13 +35,14 @@ local FRAME_W = CONTENT_W + PAD * 2
 local FRAME_H = CONTENT_H + TITLE_H + PAD * 2
 local SCALE_FLOOR, MAX_SCALE = 0.7, 1.4
 local BOARD_CELL, MIN_CELL_PX = 64, 36
+local CANDLE_METER_W = 36     -- width of the meter line under the Candle balance
 
 UI.CONTENT_W, UI.CONTENT_H = CONTENT_W, CONTENT_H
 UI.NAV_H = 40
 UI.MIN_SCALE, UI.MAX_SCALE = SCALE_FLOOR, MAX_SCALE
 
 -- Screens that show the nav strip, and are remembered as "where the player was".
-local NAV_SCREENS = { home = true, dungeons = true, team = true, settings = true }
+local NAV_SCREENS = { home = true, dungeons = true, team = true, book = true, settings = true }
 
 local function clamp(x, lo, hi)
   if x < lo then return lo end
@@ -233,9 +235,34 @@ do
   title:SetPoint("LEFT", icon, "RIGHT", 6, 0)
   frame.title = title
 
-  -- Right-aligned status (for example the gold total); screens may set it with UI.SetStatus.
+  -- Candles (the earned currency, Core/Economy.lua): the balance and, under it, a thin line for the meter
+  -- that kills and quests fill. Hover it for the recent earnings. It sits left of the Menu and close
+  -- buttons on every screen, straight above the gold on Home and Team.
+  local candles = CreateFrame("Frame", nil, titleBar)
+  candles:SetSize(60, 20)
+  candles:SetPoint("RIGHT", -92, 1)
+  candles.icon = candles:CreateTexture(nil, "ARTWORK")
+  candles.icon:SetSize(16, 16)
+  candles.icon:SetPoint("RIGHT", 0, 0)
+  candles.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+  candles.text = W.Text(candles, "highlight", "0", "goldBright")
+  candles.text:SetPoint("RIGHT", candles.icon, "LEFT", -4, 0)
+  candles.track = candles:CreateTexture(nil, "BACKGROUND")
+  candles.track:SetSize(CANDLE_METER_W, 2)
+  candles.track:SetPoint("BOTTOMRIGHT", candles.icon, "BOTTOMLEFT", -4, -3)
+  candles.track:SetColorTexture(0, 0, 0, 0.55)
+  candles.fill = candles:CreateTexture(nil, "BORDER")
+  candles.fill:SetHeight(2)
+  candles.fill:SetPoint("LEFT", candles.track, "LEFT", 0, 0)
+  local cg = Theme.colors.goldBright
+  candles.fill:SetColorTexture(cg[1], cg[2], cg[3], 1)
+  W.Tooltip.Attach(candles, function() return UI.Data.currencyTip() end)
+  candles:Hide()
+  frame.candles = candles
+
+  -- Right-aligned status; screens may set it with UI.SetStatus.
   local status = W.Text(titleBar, "small", "", "dim")
-  status:SetPoint("RIGHT", -92, 1)
+  status:SetPoint("RIGHT", candles, "LEFT", -8, 0)
   frame.status = status
 end
 
@@ -287,6 +314,25 @@ frame.menuButton = menuButton
 
 function UI.SetStatus(text)
   frame.status:SetText(text or "")
+end
+
+-- Repaints the Candle balance and its meter line. Nothing to do while the window is closed: OnShow calls it.
+function UI.RefreshCurrency()
+  local c = frame.candles
+  if not c or not frame:IsShown() then return end
+  local data = UI.Data
+  if not (data and data.hasCurrency and data.hasCurrency()) then
+    c:Hide()
+    return
+  end
+  local info = data.currency()
+  c.icon:SetTexture(info.icon)
+  c.text:SetText(info.text)
+  c:SetWidth(math.max(CANDLE_METER_W, c.text:GetStringWidth() or 0) + 20)
+  local w = info.meterSize > 0 and CANDLE_METER_W * info.meter / info.meterSize or 0
+  c.fill:SetShown(w >= 1)
+  c.fill:SetWidth(math.max(1, w))
+  c:Show()
 end
 
 ---------------------------------------------------------------------------------------------------
@@ -405,6 +451,7 @@ frame.nav = nav
 local NAV_ITEMS = {
   { key = "home", label = "Dungeons", tip = "Pick a dungeon and start a run." },
   { key = "team", label = "Team", tip = "Edit your team, browse your collection, train and evolve creatures." },
+  { key = "book", label = "Book", tip = "Every creature in the game, with what you own and what you have met so far." },
   { key = "settings", label = "Settings", tip = "Sound, animation, move time and combat behaviour." },
 }
 
@@ -522,6 +569,8 @@ local function enter(name, ...)
   screen:Show()
   active = true
   if def.show then W.Safe(def.show, screen, ...) end
+  -- A screen change is when Candles from a finished run become visible, and a good moment for their toast.
+  if ns.Toasts then ns.Toasts.Poke() else UI.RefreshCurrency() end
   return true
 end
 

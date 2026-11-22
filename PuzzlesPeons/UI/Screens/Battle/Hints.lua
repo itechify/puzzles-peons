@@ -48,6 +48,7 @@ local function hintTop(h, mustShow)
       if slot.phasePlate:IsShown() then top = top - 33 end
       if slot.shieldPlate:IsShown() then top = top - 33 end
       if slot.absorbPlate:IsShown() then top = top - 21 end
+      for _, p in pairs(slot.rulePlates) do if p:IsShown() then top = top - 21 end end
       plateTop = min(plateTop, top)
     end
   end
@@ -145,6 +146,22 @@ local HINTS = {
       for _, t in pairs(board and board.cells or {}) do if t == "bomb" then return true end end
       for _, e in ipairs(vm.enemies) do
         if not e.dead and e.intent and e.intent.action == "bombs" then return true end
+      end
+    end },
+  { key = "locks", text = "Locked orbs can't be picked up, and your orb can't pass through them. Match them in a line to break the lock, or use a skill that unlocks.",
+    when = function(vm, board)
+      if board and type(board.mods) == "table" then
+        for i, m in pairs(board.mods) do if type(m) == "table" and m.lock and board.cells[i] then return true end end
+      end
+      for _, e in ipairs(vm.enemies) do
+        if not e.dead and e.intent and e.intent.action == "lock" then return true end
+      end
+    end },
+  { key = "poisonOrbs", text = "Poison orbs hurt your team when you match them, a share of max HP for each orb. Leave them be, or cleanse them into Heal.",
+    when = function(vm, board)
+      for _, t in pairs(board and board.cells or {}) do if t == "poison" then return true end end
+      for _, e in ipairs(vm.enemies) do
+        if not e.dead and e.intent and e.intent.action == "poisonOrbs" then return true end
       end
     end },
   { key = "active", text = "A creature's skill is READY (glowing card). Click the card to use it; it doesn't use up your move.",

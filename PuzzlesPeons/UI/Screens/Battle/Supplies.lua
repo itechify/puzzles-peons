@@ -89,7 +89,8 @@ function Battle._onSupplyClick(idx)
     return
   end
   tooltipHide()
-  local ok, events = ns.Game.useSupply(ns.db, idx)
+  local data = ns.UI and ns.UI.Data
+  local ok, events = ns.Game.useSupply(ns.db, idx, data and data.clock and data.clock() or nil)
   if not ok or type(events) ~= "table" then
     play("click")
     Battle._sync(false)

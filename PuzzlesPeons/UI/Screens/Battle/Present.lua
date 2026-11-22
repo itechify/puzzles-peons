@@ -196,6 +196,7 @@ end
 
 local function comboSubline(ev, plan)
   local parts = { fmtMult(ev.mult or 1) .. " combo" }
+  if (ev.bonus or 0) > 0 then parts[#parts + 1] = "+" .. fmtInt(ev.bonus) .. " from skill" end
   local bd = ev.breakdown
   if type(bd) == "table" then
     parts[#parts + 1] = multPart("Leader", bd.leader)
@@ -215,6 +216,10 @@ function Present.comboTotal(ev, seq)
     -- The turn's real total (cascades included) lands on the combo shield plates even when skipped.
     S.comboLive = ev.combos or 0
     paintComboCount()
+    if (ev.bonus or 0) > 0 and S.vm and S.vm.status then
+      S.vm.status.bonusCombos = nil -- the banked combos are spent (the chip goes)
+      BU.refreshTeamHp(false)
+    end
     if instant or (ev.combos or 0) <= 0 then return end
     BU.passCue()   -- attacks are about to fly past any enemy that is out of reach
     -- The total replaces the per-combo labels still fading on the board (they never sit under it).
@@ -316,7 +321,8 @@ end
 -- A hit stopped by a rule: the plate flashes; BLOCKED shows once per enemy per turn, above the plate.
 -- An absorbed hit already shows "+N ABSORBED" with damage numbers on; with them off, ABSORBED shows once.
 function Battle._ruleCue(t, slot)
-  local plate = t.nullified and slot.shieldPlate or slot.absorbPlate
+  local plate = t.voided and slot.rulePlates.damageVoid or (t.resolved and slot.rulePlates.resolve
+    or (t.damageAbsorbed and slot.rulePlates.damageAbsorb or (t.nullified and slot.shieldPlate or slot.absorbPlate)))
   if plate:IsShown() then
     if plate.flashTween then plate.flashTween.dead = true end
     local fr, fg, fb = 1, 0.3, 0.2
@@ -325,14 +331,16 @@ function Battle._ruleCue(t, slot)
     plate.flashTween = S.tw:Add(0.45, function(p) plate.flash:SetAlpha(0.55 * (1 - p)) end, nil, nil, true)
   end
   S.ruleShown = S.ruleShown or {}
-  local key = (t.nullified and "b" or "a") .. tostring(t.enemy)
+  local key = (t.voided and "v" or (t.resolved and "r" or (t.nullified and "b" or "a"))) .. tostring(t.enemy)
   if S.ruleShown[key] then return end
   if t.absorbed and showNumbers() then return end
   S.ruleShown[key] = true
   local x = enemyCenter(t.enemy)
   local y = STAGE_Y + 84
   -- Sized to stay inside a 130 px enemy column; the plate just below says what was missing.
-  if t.nullified then
+  if t.voided or t.resolved then
+    floatText(t.voided and "VOID" or "Resolve!", x, y, { size = 18, r = 1, g = 0.8, b = 0.4, rise = 10, hold = 0.8 })
+  elseif t.nullified then
     floatText("BLOCKED", x, y, { size = 19, r = 1, g = 0.42, b = 0.3, rise = 10, hold = 0.8 })
   else
     floatText("ABSORBED", x, y, { size = 18, r = 0.45, g = 1, b = 0.4, rise = 10, hold = 0.8 })
@@ -341,7 +349,7 @@ end
 
 -- Lands one hit on enemy t.enemy: HP bar, flash, wound anim, number (offset by attacker slot so
 -- several hits on one enemy stay readable), and the kill when this hit was the killing one.
-local function landHit(t, attr, slotIdx)
+local function landHit(t, attr, slotIdx, followUp)
   local slot = S.slots[t.enemy]
   local e = S.vm and S.vm.enemies[t.enemy]
   if not slot or not e then return end
@@ -349,14 +357,15 @@ local function landHit(t, attr, slotIdx)
   slot.hp:Set(e.hp, e.maxHp, true)
   local r, g, b = orbGlow(attr)
   slot.model:Flash(r, g, b)
-  if not t.nullified and not t.absorbed then slot.model:PlayAnim("CombatWound") end
+  if not t.nullified and not t.absorbed and not t.voided then slot.model:PlayAnim("CombatWound") end
   local x, y = enemyCenter(t.enemy)
   burst(x, y, r, g, b, 90, 0.3)
-  if t.nullified or t.absorbed then Battle._ruleCue(t, slot) end
-  if t.nullified then
+  if t.nullified or t.absorbed or t.voided or t.resolved then Battle._ruleCue(t, slot) end
+  if t.nullified or t.voided then
     -- One big BLOCKED per enemy per turn (a rule cue: shown even with damage numbers off).
   elseif showNumbers() then
     local str, style = hitText(t, attr)
+    if followUp and not t.absorbed then style.tag = "FOLLOW-UP" end
     -- The first hit's row comes from its attacker slot (19 px steps), tag beside the number, in the enemy's hit
     -- lane; later hits turn that number into the running total, so hit numbers never overlap each other or an
     -- action callout (BU.enemyHitText). Slot 5's row is just under the name row (Revision 6), slot 1's just
@@ -365,7 +374,11 @@ local function landHit(t, attr, slotIdx)
     style.tagSide = style.tagSide or "left"
     style.rise = 10
     style.x = x + ((si % 2 == 0) and 10 or -10)
-    BU.enemyHitText(t.enemy, str, style, STAGE_Y + 23 + (5 - si) * 19)
+    if t.resolved or t.damageAbsorbed then
+      BU.enemyHitText(t.enemy, str, style, STAGE_Y + (t.resolved and 25 or 65))
+    else
+      BU.enemyHitText(t.enemy, str, style, STAGE_Y + 23 + (5 - si) * 19)
+    end
   end
   play("hit" .. (attr and (attr:sub(1, 1):upper() .. attr:sub(2)) or ""))
   local dEv = S.plan and S.plan.defeat[t]
@@ -393,7 +406,7 @@ function Present.attack(ev, seq)
     local r, g, b = orbGlow(ev.attr)
     for _, t in ipairs(ev.targets or {}) do
       local x1, y1 = enemyCenter(t.enemy)
-      projectile(x0, y0 - 20, x1, y1, r, g, b, flightTime(k), 0, function() landHit(t, ev.attr, ev.slot) end)
+      projectile(x0, y0 - 20, x1, y1, r, g, b, flightTime(k), 0, function() landHit(t, ev.attr, ev.slot, ev.followUp) end)
     end
   end, ATTACK_STAGGER * k)
 end
@@ -448,6 +461,11 @@ function Present.statusTick(ev, seq)
   seq:Add(function(instant)
     if instant then return end
     local vm = S.vm
+    if ev.team then
+      vm.team, vm.status = BU.deepCopy(ev.team), BU.deepCopy(ev.teamStatus)
+      vm.hp, vm.maxHp, vm.rcv = ev.hp, ev.maxHp, ev.rcv
+      for slot = 1, 5 do refreshCard(slot) end
+    end
     if ev.what == "poison" and ev.amount then
       vm.hp = ev.hp or vm.hp
       refreshTeamHp(true)
@@ -462,6 +480,11 @@ function Present.statusTick(ev, seq)
       elseif ev.what == "shield" then st.shield = nil
       elseif ev.what == "buff" then st.buffs = {}
       elseif ev.what == "veil" then st.veil = nil
+      elseif ev.what == "atkDown" or ev.what == "rcvDown" then st[ev.what] = nil
+      elseif ev.what == "attributeChange" and vm.team[ev.slot] then
+        vm.team[ev.slot].attr, vm.team[ev.slot].attributeChange = ev.attr, nil
+        refreshCard(ev.slot)
+      elseif ev.what == "noSkyfall" then st.noSkyfall = nil
       elseif ev.what == "bind" and ev.slot and vm.team[ev.slot] then
         vm.team[ev.slot].bound = 0
         refreshCard(ev.slot)
@@ -470,6 +493,7 @@ function Present.statusTick(ev, seq)
         e.status = e.status or {}
         if ev.what == "enemyShield" then e.status.shield = nil
         elseif ev.what == "absorb" then e.status.absorb = nil
+        elseif ev.what == "damageVoid" or ev.what == "damageAbsorb" or ev.what == "resolve" then e.status[ev.what] = nil
         elseif ev.what == "comboShield" then e.status.comboShield = nil
         elseif ev.what == "phased" then
           -- Back in reach: the plate goes, the model and any target mark return.
@@ -572,14 +596,26 @@ function Present.enemyAction(ev, seq)
         slot.hp:Set(e.hp, e.maxHp, true)
         enemyCallout(ev.enemy, "+" .. fmtInt(ev.amount or 0), { size = 18, r = 0.4, g = 1, b = 0.4 })
       end
+      if ev.team then
+        vm.team, vm.status = BU.deepCopy(ev.team), BU.deepCopy(ev.teamStatus)
+        vm.hp, vm.maxHp, vm.rcv = ev.hp, ev.maxHp, ev.rcv
+        for idx = 1, 5 do
+          refreshCard(idx)
+          if ev.action == "skillDelay" and vm.team[idx] then BU.delayCue(idx) end
+        end
+        refreshTeamHp(false)
+      end
       local st = ev.status
       if st then
         e.status = e.status or {}
         if st.shield then e.status.shield = st.shield end
         if st.absorb then e.status.absorb = st.absorb end
+        for _, key in ipairs({ "damageVoid", "damageAbsorb", "resolve" }) do if st[key] then e.status[key] = st[key] end end
         if st.comboShield then e.status.comboShield = st.comboShield end
         if st.poison then vm.status.poison = st.poison end
         if st.haste then vm.status.haste = st.haste end
+        if st.atkDown then vm.status.atkDown = st.atkDown end
+        if st.rcvDown then vm.status.rcvDown = st.rcvDown end
         if st.phased then
           e.status.phased = st.phased
           BU.phaseBurst(ev.enemy)
@@ -611,8 +647,33 @@ function Present.enemyAction(ev, seq)
       if ev.action == "flood" and ev.cells then
         S.view:PlayFlood(ev.cells, ev.turns)
       end
+      -- Locked orbs: the padlocks close on the orbs the enemy chose (a lock never changes the orb's type).
+      if ev.action == "lock" and ev.locked and #ev.locked > 0 then
+        S.view:PlayLock(ev.locked)
+        play("convert")
+      end
     end
   end, dur, function() S.view:FinishAnimations() end)
+end
+
+-- Matched Poison orbs (after the heal, before the statuses): the team loses a share of max HP, shown over the HP bar
+-- in venom green and tagged POISON, so it never reads as an enemy hit.
+function Present.poisonOrbs(ev, seq)
+  local k = animK()
+  seq:Add(function(instant)
+    if instant then return end
+    local vm = S.vm
+    if (ev.amount or 0) > 0 then
+      hpText("-" .. fmtInt(ev.amount), { size = 20, r = 0.62, g = 0.95, b = 0.25, tag = "POISON", tagColor = { 0.75, 1, 0.4 },
+        merge = "poisonorb" }, CW / 2 - 90)
+      local x, y = hpCenter()
+      burst(x, y - 24, 0.55, 0.9, 0.2, 130, 0.3)
+    end
+    vm.hp = ev.hp or vm.hp
+    refreshTeamHp(true)
+    refreshIntents()
+    play("teamHit")
+  end, 0.3 * k)
 end
 
 -- Volatile Bombs going off (after the move, before the enemies act): each bomb flashes and turns to

@@ -330,3 +330,52 @@ T.test("teamPreview's move time includes Extend Time", function()
   -- Tidehunter and Coastrunner: two Extend Time.
   T.eq(Game.teamPreview(db).moveTime, 7)
 end)
+
+------------------------------------------------------------------------ merged mechanics (#30, #31, #13-#16)
+
+T.test("a leader's follow-up hit and flat heal get their orb's awakenings at the 3-orb rate; x1 with none", function()
+  ns.Leaders.t_follow = { name = "Follow", effects = { { kind = "followUp", n = 2, amount = 150, attr = "fire" },
+    { kind = "autoHeal", amount = 100 } } }
+  local s = summary({ { "frost", 3 }, { "frost", 3 } })
+  local function follow(run)
+    for _, a in ipairs(Combat.planAttacks(run, s)) do if a.followUp then return a end end
+  end
+  local plain = mkRun({ member("frost", 100, nil, { leader = "t_follow" }) })
+  T.eq(follow(plain).raw, 150)
+  T.eq(follow(plain).breakdown.awaken, nil)
+  T.eq(Combat.planHeal(plain, s), 100)
+  local run = mkRun({ member("frost", 100, { "enhanced_fire", "enhanced_heal" }, { leader = "t_follow" }),
+    member("frost", 100, { "enhanced_fire", "enhanced_heal" }) })
+  T.near(follow(run).raw, 150 * 1.1, 1e-9, "two Enhanced Fire Orbs: x1.1")
+  T.near(follow(run).breakdown.awaken, 1.1, 1e-9)
+  T.eq(Combat.planHeal(run, s), math.floor(100 * 1.2), "two Enhanced Heal Orbs: x1.2")
+  run.status.atkDown, run.status.rcvDown = { reduce = 0.5, turns = 2 }, { reduce = 0.5, turns = 2 }
+  T.near(follow(run).raw, 150 * 1.1, 1e-9, "ATK down does not reach the follow-up")
+  T.eq(Combat.planHeal(run, s), math.floor(100 * 1.2), "RCV down does not reach the flat heal")
+end)
+
+T.test("awakenings and ATK / RCV down stack as documented: awakenings first, then the debuff", function()
+  local s = summary({ { "fire", 3 }, { "heal", 3 } })
+  local run = mkRun({ member("fire", 100, { "enhanced_fire", "enhanced_heal" }) })
+  local combo = Combat.comboMult(2)
+  T.near(Combat.planAttacks(run, s)[1].raw, 100 * 1.05 * combo, 1e-9)
+  run.status.atkDown, run.status.rcvDown = { reduce = 0.25, turns = 2 }, { reduce = 0.25, turns = 2 }
+  local a = Combat.planAttacks(run, s)[1]
+  T.near(a.raw, 100 * 1.05 * combo * 0.75, 1e-9)
+  T.near(a.breakdown.awaken, 1.05, 1e-9, "the awakenings' part is reported without the debuff")
+  T.eq(Combat.planHeal(run, s), math.floor(100 * 1.1 * combo * 0.75))
+end)
+
+T.test("every generated form has its base's awakenings plus its own colour's Enhanced Orbs", function()
+  local n = 0
+  for key, c in pairs(ns.Creatures) do
+    local base = c.evolvedFrom and ns.Creatures[c.evolvedFrom]
+    if base and c.leader == key .. "_lead" then
+      n = n + 1
+      T.ok(#c.awakenings > #base.awakenings or #base.awakenings == 5, key)
+      local last = c.awakenings[#c.awakenings]
+      T.ok(#base.awakenings == 5 or last == "enhanced_" .. (c.sub ~= base.sub and c.sub or base.attr), key .. " adds " .. tostring(last))
+    end
+  end
+  T.ok(n >= 36, "generated forms checked: " .. n)   -- 33 forms and 3 branches at the time of writing
+end)

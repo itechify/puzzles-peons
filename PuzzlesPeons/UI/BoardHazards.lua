@@ -3,6 +3,8 @@ local ADDON, ns = ...
 --   Rising Water: self.flood[i] = turns. A water overlay per cell on its own layer, above the orbs and
 --   below the effects and the held orb, so a dragged orb shows normally over the water and the orbs
 --   under it read as submerged. The turn count sits in the cell's lower right corner.
+--   Locked orbs: self.lock[i] = true. A steel ring and a padlock on the orb sprite (UI/OrbArt.lua: orb:SetLocked), so the
+--   lock travels with the orb through swaps and falls. The wall itself lives in BoardView (_beginDrag, the tracker).
 --   Volatile Bombs: self.meta[i] = fuse. The number is a FontString on the orb sprite (UI/OrbArt.lua),
 --   so it moves with the orb through the drag, falls and swaps without any bookkeeping here.
 -- Water animations are cosmetic (they never hold onDone or the input); _layout repaints the water from
@@ -26,12 +28,15 @@ end
 
 -- Reads board.fx / board.meta (a board table or a deserialized string) into the view's maps.
 function View:_readMaps(board)
-  self.flood, self.meta = {}, {}
+  self.flood, self.meta, self.lock = {}, {}, {}
   for i, e in pairs(type(board.fx) == "table" and board.fx or {}) do
     if type(e) == "table" and e.kind == "flooded" then self.flood[i] = e.turns end
   end
   for i, m in pairs(type(board.meta) == "table" and board.meta or {}) do
     if type(m) == "table" and board.cells[i] == "bomb" then self.meta[i] = m.fuse end
+  end
+  for i, m in pairs(type(board.mods) == "table" and board.mods or {}) do
+    if type(m) == "table" and m.lock and board.cells[i] ~= nil then self.lock[i] = true end
   end
 end
 
@@ -43,6 +48,8 @@ function View:_sameMaps(board)
     if self.flood[i] ~= turns then return false end
     local m = board.meta and board.meta[i]
     if self.meta[i] ~= (type(m) == "table" and m.fuse or nil) then return false end
+    local o = board.mods and board.mods[i]
+    if (self.lock[i] or false) ~= ((type(o) == "table" and o.lock and board.cells[i] ~= nil) and true or false) then return false end
   end
   return true
 end
@@ -224,4 +231,136 @@ function View:PlayExplode(cells, onDone)
     end
   end
   return t
+end
+
+------------------------------------------------------------------------ locked orbs
+
+function View:IsLocked(i)
+  return (self.lock[i] and self.cells[i] ~= nil) and true or false
+end
+
+-- The held orb never rides over a locked orb. The line from the centre of the tracker's cell to the cursor is cut where it
+-- first enters a locked cell (a slab test against the cell's rectangle), so the orb stops at the lock's edge like it stops
+-- at the board edge; a line that does not cross a lock leaves the point as it is.
+function View:_wallClamp(x, y)
+  if next(self.lock) == nil or not self.tracker then return x, y end
+  local cs = self.cs
+  local cx, cy = self:CellCenter(self.tracker.cell)
+  local dx, dy = x - cx, y - cy
+  if dx == 0 and dy == 0 then return x, y end
+  local best = 1
+  for i in pairs(self.lock) do
+    if self:IsLocked(i) then
+      local l = ((i - 1) % self.cols) * cs
+      local t = math.floor((i - 1) / self.cols) * cs
+      local t0, t1 = 0, 1
+      local hit = true
+      for axis = 1, 2 do
+        local p, d, lo = cx, dx, l
+        if axis == 2 then p, d, lo = cy, dy, t end
+        if d == 0 then
+          if p < lo or p > lo + cs then hit = false end
+        else
+          local ta, tb = (lo - p) / d, (lo + cs - p) / d
+          if ta > tb then ta, tb = tb, ta end
+          if ta > t0 then t0 = ta end
+          if tb < t1 then t1 = tb end
+        end
+      end
+      if hit and t0 <= t1 and t0 < best then best = t0 end
+    end
+  end
+  if best < 1 then return cx + dx * best, cy + dy * best end
+  return x, y
+end
+
+-- Replaces the lock map (a set of cells) and repaints the padlocks, no animation. After a reroll, which drops every lock.
+function View:SetLocks(set)
+  self.lock = {}
+  for i, v in pairs(set or {}) do if v then self.lock[i] = true end end
+  for i = 1, self.cols * self.rows do
+    local orb = self.orbs[i]
+    if orb then orb:SetLocked(self.lock[i]) end
+  end
+end
+
+-- Locks close on `cells` (an enemy's lock): the model takes them now, each padlock snaps on with a steel flash.
+function View:PlayLock(cells)
+  local k = animK()
+  for n, i in ipairs(cells or {}) do
+    self.lock[i] = true
+    local orb = self.orbs[i]
+    if orb then
+      orb:SetLocked(true)
+      if k > 0.2 then
+        local x, y = self:CellCenter(i)
+        local size = self.orbSize
+        local delay = (n - 1) * 0.04 * k
+        -- The padlock drops in big and settles while a steel flash fades.
+        self:_tween(0.28 * k, function(p)
+          local s = 1 + 1.2 * (1 - p) * (1 - p)
+          orb.lockIcon:SetSize(size * 0.5 * s, size * 0.5 * s)
+          orb.flash:SetVertexColor(0.8, 0.85, 1)
+          orb.flash:SetAlpha(0.8 * (1 - p))
+        end, function()
+          orb.lockIcon:SetSize(size * 0.5, size * 0.5)
+          orb.flash:SetAlpha(0)
+          orb.flash:SetVertexColor(1, 1, 1)
+        end, delay, true)
+        self:_sparkle(x, y, 0.8, 0.85, 1, self.cs * 0.9, 0.25 * max(k, 0.6), delay)
+      end
+    end
+  end
+  self:_wake()
+end
+
+-- Locks come off `cells` (an unlock effect): each padlock goes with a warm sparkle.
+function View:PlayUnlock(cells)
+  local k = animK()
+  for n, i in ipairs(cells or {}) do
+    self.lock[i] = nil
+    local orb = self.orbs[i]
+    if orb then
+      orb:SetLocked(false)
+      if k > 0.2 then
+        local x, y = self:CellCenter(i)
+        self:_sparkle(x, y, 1, 0.9, 0.55, self.cs * 1.0, 0.3 * max(k, 0.6), (n - 1) * 0.03 * k)
+      end
+    end
+  end
+  self:_wake()
+end
+
+-- A matched locked orb loses its padlock as it pops (the orb sprite is on its way out).
+function View:_breakLock(orb, i)
+  orb:SetLocked(false)
+  if animK() > 0.2 then
+    local x, y = self:CellCenter(i)
+    self:_sparkle(x, y, 1, 0.85, 0.45, self.cs * 1.2, 0.3, 0.02)
+  end
+end
+
+-- Pressing a locked orb: a quick sideways shake, so it is clear the orb is held fast.
+function View:_lockedBump(cell)
+  local orb = self.orbs[cell]
+  if not orb then return end
+  if ns.Sound and ns.Sound.Play then ns.Sound.Play("click") end
+  local k = animK()
+  if k <= 0.2 then return end
+  local x0, y0 = self:CellCenter(cell)
+  if orb.tween then orb.tween.dead = true end
+  local w
+  w = self:_tween(0.22 * k, function(p)
+    local dx = math.sin(p * math.pi * 4) * 5 * (1 - p)
+    orb:ClearAllPoints()
+    orb:SetPoint("CENTER", self.clip, "TOPLEFT", x0 + dx, -y0)
+    orb.x, orb.y = x0 + dx, y0
+  end, function()
+    orb:ClearAllPoints()
+    orb:SetPoint("CENTER", self.clip, "TOPLEFT", x0, -y0)
+    orb.x, orb.y = x0, y0
+    if orb.tween == w then orb.tween = nil end
+  end, 0, true)
+  orb.tween = w
+  self:_wake()
 end

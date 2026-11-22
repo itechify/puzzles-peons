@@ -19,6 +19,9 @@ across the board. Every orb it passes swaps along the way, and matches, cascades
 - Medals for each dungeon (Cleared, Swift, Restricted and Heroic) pay gold and count toward your contract.
 - Camp XP: creatures left off your team still earn a share of every run, so your bench keeps up.
 - Supplies: potions you buy with gold and bring on a run. Using one costs no turn.
+- Candles: a second currency you earn by playing WoW. Kills that give experience, quests, new levels and areas fill a meter,
+  and dungeon bosses, raid bosses and battlegrounds pay at once. First clears, medals and your first win each day pay too.
+  Nothing is sold and no run costs a Candle.
 - Up to five saved teams. Switch between them on the Team screen or Home; the Restricted medal tooltip says which team qualifies.
 - Built for interruptions: close it any time, even mid-drag. Your run is saved after every move and survives `/reload` and
   logout. It hides itself when you enter combat.
@@ -41,6 +44,7 @@ and carries over to the new version.
 | | |
 |---|---|
 | `/pp` or `/peons` | open or close the window (also the AddOn compartment button on the minimap) |
+| `/pp candles` | how many Candles you have and how full the meter is |
 | `/pp check` | self-test of textures, creature models, animations and APIs. The report is saved for troubleshooting |
 | `/pp check sound` | the same, plus a test of each sound (you will hear short clips) |
 | `/pp reset window` | recentre the window and reset its scale |

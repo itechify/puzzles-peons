@@ -67,6 +67,7 @@ function D.result()
     corrupt = r.corrupt and true or false,
     members = {}, recruits = {}, items = {}, lost = {},
     unlocked = r.unlocked, unlockedName = r.unlocked and D.dungeonName(r.unlocked) or nil,
+    unlockedAlso = r.unlockedAlso, unlockedAlsoName = r.unlockedAlso and D.dungeonName(r.unlockedAlso) or nil,
   }
   -- Revision 4: a Heroic run. heroic = { modifier = { key, name, text }, rewardMult, contractGain }; nil for
   -- a normal run, and for a Heroic result this build's content no longer has a Heroic version for.
@@ -222,6 +223,20 @@ function D.result()
         out.medalsMissed[#out.medalsMissed + 1] = item
       end
     end
+  end
+
+  -- Revision 9 (#38): a scored victory in a ranked dungeon. ranked = { rank, score, parts = { speed, combos, damage,
+  -- hp }, best (a personal best or the first score), bestScore, gold (paid now), firstRank (this rank was new) }.
+  local rk = type(r.ranked) == "table" and r.ranked or nil
+  if rk and outcome == "victory" and type(rk.rank) == "string" then
+    local parts = type(rk.parts) == "table" and rk.parts or {}
+    out.ranked = {
+      rank = rk.rank, score = tonumber(rk.score) or 0,
+      parts = { speed = tonumber(parts.speed) or 0, combos = tonumber(parts.combos) or 0,
+        damage = tonumber(parts.damage) or 0, hp = tonumber(parts.hp) or 0 },
+      best = rk.best == true, bestScore = tonumber(rk.bestScore) or 0,
+      gold = tonumber(rk.gold) or 0, firstRank = rk.firstRank == true,
+    }
   end
 
   -- Camp XP for the creatures that stayed behind: { xp, count, levelUps = { {key, name, from, level} } }.

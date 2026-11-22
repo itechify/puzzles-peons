@@ -221,7 +221,9 @@ local function refreshCard(slotIdx)
     c.sub:Hide()
   end
   c.level:SetText("Lv" .. fmtInt(m.level or 1))
-  c.lead:SetText(slotIdx == 1 and "Lead" or (m.helper and "Help" or ""))
+  local swap = S.vm.status.leaderSwap
+  if slotIdx == 1 and swap then c.level:SetText("") end
+  c.lead:SetText(slotIdx == 1 and (swap and ("Lead " .. fmtInt(swap.turns)) or "Lead") or (m.helper and "Help" or ""))
   layoutFooter(c)
   local bound = (m.bound or 0) > 0
   c.boundShade:SetShown(bound)
@@ -255,6 +257,20 @@ local function boundCue(slotIdx)
   end, nil, nil, true)
 end
 
+-- Delay draws attention to the raised cooldown badge.
+local function delayCue(slotIdx)
+  local c = S.cards[slotIdx]
+  if not c then return end
+  local k = BU.animK()
+  c.glow:SetVertexColor(1, 0.25, 0.2)
+  if c.glowTween then c.glowTween.dead = true end
+  c.glowTween = S.tw:Add(0.1 + 0.5 * k, function(p) c.glow:SetAlpha(0.9 * (1 - p)) end, nil, nil, true)
+  S.tw:Add(0.05 + 0.25 * k, function(p)
+    c.cd:SetScale(p >= 1 and 1 or (1 + 0.35 * math.sin(p * math.pi)))
+  end, nil, nil, true)
+end
+BU.delayCue = delayCue
+
 -- Team status chips: debuffs (red border) on the left of the HP bar, buffs (green) on the right.
 local function teamStatusEntries(vm)
   local bad, good = {}, {}
@@ -265,6 +281,13 @@ local function teamStatusEntries(vm)
   end
   if st.haste then
     bad[#bad + 1] = { icons.lightningBolt or ACTION_ICON.haste, "Rushed " .. fmtInt(st.haste.turns), fmtInt(st.haste.turns), debuff = true }
+  end
+  for _, key in ipairs({ "atkDown", "rcvDown" }) do
+    local effect = st[key]
+    if effect then
+      local label = (key == "atkDown" and "ATK -" or "RCV -") .. fmtInt(effect.reduce * 100) .. "% " .. fmtInt(effect.turns)
+      bad[#bad + 1] = { ACTION_ICON.veil, label, fmtInt(effect.turns), debuff = true }
+    end
   end
   local veil = BU.veilEntry(st)   -- Revision 5: Veil of Shadow
   if veil then bad[#bad + 1] = veil end
@@ -277,6 +300,7 @@ local function teamStatusEntries(vm)
   for _, b in ipairs(st.buffs or {}) do
     good[#good + 1] = { icons.battleShout or ACTION_ICON.enraged, "ATK up " .. fmtInt(b.turns), fmtInt(b.turns) }
   end
+  if BU.activeFxChips then BU.activeFxChips(st, good) end -- banked combos and No Skyfall (Battle/ActiveFx.lua)
   return bad, good
 end
 

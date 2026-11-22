@@ -80,7 +80,7 @@ local function effectText(e, ctx)
     return "Heal " .. fmtMult(e.rcvMult) .. " team RCV"
   elseif k == "healPct" then return "Heal " .. pct(e.pct) .. " of max HP"
   elseif k == "cure" then return "Cure poison"
-  elseif k == "cleanse" then return "Turn Blight orbs into Heal and cure poison"
+  elseif k == "cleanse" then return "Turn Blight and Poison orbs into Heal and cure poison"
   elseif k == "buff" then
     local subject = who(e)
     if subject == "" then subject = "Team " end
@@ -95,7 +95,26 @@ local function effectText(e, ctx)
     return "Strike the target for " .. fmtMult(e.atkMult) .. " ATK " .. attr .. "damage"
   elseif k == "reroll" then return "Replace the whole board"
   elseif k == "drain" then return "Drain the water from every flooded cell"
+  elseif k == "unlock" then return "Unlock every locked orb"
   elseif k == "defuse" then return "Defuse every bomb into a " .. orbName(e.to or "fire") .. " orb"
+  elseif k == "boardChange" then
+    local names = {}
+    for _, t in ipairs(e.types or {}) do names[#names + 1] = orbName(t) end
+    local list = #names <= 1 and (names[1] or "") or (table.concat(names, ", ", 1, #names - 1) .. " and " .. names[#names])
+    return "Turn the whole board into " .. list .. " orbs"
+  elseif k == "makeRow" then
+    local r = e.row or 1
+    local where = (r == -1 and "the bottom row") or (r == 1 and "the top row")
+      or (r < 0 and ("row " .. fmtInt(-r) .. " from the bottom")) or ("row " .. fmtInt(r))
+    return "Make " .. where .. " all " .. orbName(e.type) .. " orbs"
+  elseif k == "makeCol" then
+    local c = e.col or 1
+    local where = (c == 1 and "the left column") or (c == -1 and "the right column")
+      or (c < 0 and ("column " .. fmtInt(-c) .. " from the right")) or ("column " .. fmtInt(c))
+    return "Make " .. where .. " all " .. orbName(e.type) .. " orbs"
+  elseif k == "haste" then return "Charge the team's other skills by " .. turns(e.turns)
+  elseif k == "addCombos" then return "Your next move counts " .. fmtInt(e.n) .. " extra combos"
+  elseif k == "noSkyfall" then return "Skyfall makes no new matches for " .. turns(e.turns)
   end
   return k
 end
@@ -182,6 +201,22 @@ local function leaderEffectText(e)
     for _, t in ipairs(e.attrs or {}) do names[#names + 1] = orbName(t) end
     return head .. fmtMult(e.atk) .. " when " .. joinAnd(names) ..
       (#names == 2 and " are both matched" or " are all matched")
+  elseif k == "rows" or k == "connected" or k == "shape" or k == "hpAbove" or k == "hpBelow" then
+    local condition
+    if k == "rows" then condition = fmtInt(e.n) .. "+ full " .. orbName(e.attr) .. " rows"
+    elseif k == "connected" then condition = fmtInt(e.n) .. "+ connected " .. orbName(e.attr) .. " orbs"
+    elseif k == "shape" then condition = "a " .. orbName(e.attr) .. " " .. e.shape
+    else condition = "HP " .. (k == "hpAbove" and "above " or "below ") .. pct(e.pct) end
+    if e.reduce then
+      return "Take " .. pct(e.reduce) .. " less damage with " .. condition ..
+        (e.base and ("; otherwise " .. pct(e.base) .. " less") or "")
+    end
+    local subject = condWho(e)
+    if subject == "" then subject = "Team " end
+    return subject .. "ATK " .. fmtMult(e.base or 1) .. ", " .. fmtMult(e.atk) .. " with " .. condition
+  elseif k == "followUp" then
+    return "Deal " .. fmtInt(e.amount) .. (e.attr and (" " .. orbName(e.attr)) or " fixed") .. " damage after " .. fmtInt(e.n) .. "+ combos"
+  elseif k == "autoHeal" then return "Heal " .. fmtInt(e.amount) .. " HP after a turn with a match"
   elseif k == "moveTime" then return "+" .. seconds(e.seconds) .. " move time"
   elseif k == "damageReduction" then return "Take " .. pct(e.pct) .. " less damage"
   elseif k == "healMult" then return "Heal " .. fmtMult(e.mult)
@@ -270,23 +305,44 @@ function Describe.intent(intent, run)
     end
   elseif a == "shield" then body = "takes " .. pct(intent.reduce) .. " less damage, " .. turns(intent.turns)
   elseif a == "absorb" then body = "absorbs " .. orbName(intent.attr) .. ", " .. turns(intent.turns)
+  elseif a == "damageVoid" then body = "voids hits >= " .. fmtInt(intent.threshold) .. ", " .. turns(intent.turns)
+  elseif a == "damageAbsorb" then body = "absorbs hits >= " .. fmtInt(intent.threshold) .. ", " .. turns(intent.turns)
+  elseif a == "resolve" then body = "survives lethal hits above " .. fmtInt(intent.threshold * 100) .. "% HP, " .. turns(intent.turns)
   elseif a == "comboShield" then body = "immune below " .. fmtInt(intent.combos) .. " combos, " .. turns(intent.turns)
   elseif a == "haste" then body = "-" .. seconds(intent.seconds) .. " move time, " .. turns(intent.turns)
   elseif a == "heal" then body = "heals " .. fmtInt(intent.amount) .. " HP"
   elseif a == "convert" then body = "every " .. orbName(intent.from) .. " orb turns " .. orbName(intent.to)
   elseif a == "phase" then body = "can't be hit, " .. turns(intent.turns)
+  elseif a == "skillDelay" then body = "skills delayed " .. turns(intent.amount)
+  elseif a == "leaderSwap" then body = "swaps leader, " .. turns(intent.turns)
+  elseif a == "atkDown" then body = "ATK -" .. pct(intent.reduce) .. ", " .. turns(intent.turns)
+  elseif a == "rcvDown" then body = "RCV -" .. pct(intent.reduce) .. ", " .. turns(intent.turns)
+  elseif a == "attributeChange" then body = "team becomes " .. (intent.attr or "shadow") .. ", " .. turns(intent.turns)
   elseif a == "veil" then body = "Heal orbs heal " .. pct(1 - (intent.mult or 1)) .. " less, " .. turns(intent.turns)
-  elseif a == "flood" then body = "floods " .. Describe.floodWhere(intent) .. ", " .. turns(intent.turns or 1)
+  elseif a == "flood" then
+    -- The cave-in buries cells (rubble over the water overlay); every other flood floods.
+    local verb = intent.area == "cavein" and "buries " or "floods "
+    body = verb .. Describe.floodWhere(intent) .. ", " .. turns(intent.turns or 1)
   elseif a == "bombs" then
     body = fmtInt(intent.n or 0) .. (intent.n == 1 and " bomb, " or " bombs, ") .. fmtInt(intent.amount or 0)
       .. " dmg each after " .. turns(intent.fuse or 1)
+  elseif a == "lock" then body = Describe.lockWhat(intent)
+  elseif a == "poisonOrbs" then body = fmtInt(intent.n or 0) .. " Poison orbs"
   elseif a == "wait" then return name
   else body = a end
   return name .. ": " .. body
 end
 
+-- What a lock intent locks: "locks 3 orbs", "locks every Heal orb".
+function Describe.lockWhat(intent)
+  if intent.of then return "locks every " .. orbName(intent.of) .. " orb" end
+  local n = intent.n or 0
+  return "locks " .. fmtInt(n) .. (n == 1 and " orb" or " orbs")
+end
+
 -- Where a flood intent lands: "the bottom row", "the bottom 2 rows", "6 cells".
 function Describe.floodWhere(intent)
+  if intent.area == "cavein" then return "the top row and left column" end
   if intent.rows then
     if intent.rows == 1 then return "the bottom row" end
     return "the bottom " .. fmtInt(intent.rows) .. " rows"
@@ -308,16 +364,28 @@ function Describe.intentShort(intent, run, bodyOnly)
     body = (n > 1 and ("binds " .. fmtInt(n) .. ", ") or "bind, ") .. turns(intent.turns)
   elseif a == "shield" then body = "-" .. pct(intent.reduce) .. " damage, " .. turns(intent.turns)
   elseif a == "absorb" then body = "absorbs " .. orbName(intent.attr)
+  elseif a == "damageVoid" then body = "void >= " .. fmtInt(intent.threshold)
+  elseif a == "damageAbsorb" then body = "absorb >= " .. fmtInt(intent.threshold)
+  elseif a == "resolve" then body = "Resolve above " .. fmtInt(intent.threshold * 100) .. "%"
   elseif a == "comboShield" then body = "needs " .. fmtInt(intent.combos) .. " combos"
   elseif a == "haste" then body = "-" .. seconds(intent.seconds) .. " move time"
   elseif a == "convert" then body = orbName(intent.from) .. " to " .. orbName(intent.to)
   elseif a == "phase" then body = "out of reach"
+  elseif a == "skillDelay" then body = "skills delayed " .. turns(intent.amount)
+  elseif a == "leaderSwap" then body = "swaps leader, " .. turns(intent.turns)
+  elseif a == "atkDown" then body = "ATK -" .. pct(intent.reduce) .. ", " .. turns(intent.turns)
+  elseif a == "rcvDown" then body = "RCV -" .. pct(intent.reduce) .. ", " .. turns(intent.turns)
+  elseif a == "attributeChange" then body = "team becomes " .. (intent.attr or "shadow") .. ", " .. turns(intent.turns)
   elseif a == "veil" then body = "Heal -" .. pct(1 - (intent.mult or 1))
   elseif a == "flood" then
-    body = (intent.rows and (intent.rows == 1 and "bottom row" or ("bottom " .. fmtInt(intent.rows) .. " rows"))
-      or (fmtInt(intent.n or 0) .. " cells")) .. ", " .. turns(intent.turns or 1)
+    local where = intent.area == "cavein" and "top and left"
+      or (intent.rows and (intent.rows == 1 and "bottom row" or ("bottom " .. fmtInt(intent.rows) .. " rows"))
+        or (fmtInt(intent.n or 0) .. " cells"))
+    body = where .. ", " .. turns(intent.turns or 1)
   elseif a == "bombs" then
     body = fmtInt(intent.n or 0) .. " bombs, " .. fmtInt(intent.amount or 0) .. " dmg in " .. turns(intent.fuse or 1)
+  elseif a == "lock" then body = intent.of and ("locks " .. orbName(intent.of)) or Describe.lockWhat(intent)
+  elseif a == "poisonOrbs" then body = fmtInt(intent.n or 0) .. " Poison orbs"
   elseif a == "wait" then return name
   else body = a end
   if bodyOnly then return body end
@@ -334,6 +402,14 @@ function Describe.teamStatus(run)
   if st.shield then out[#out + 1] = "Shielded: " .. pct(st.shield.reduce) .. " less damage (" .. turns(st.shield.turns) .. ")" end
   if st.haste then out[#out + 1] = "Rushed: -" .. seconds(st.haste.seconds) .. " move time (" .. turns(st.haste.turns) .. ")" end
   if st.moveBonus then out[#out + 1] = "Focused: +" .. seconds(st.moveBonus.seconds) .. " move time (" .. turns(st.moveBonus.turns) .. ")" end
+  for _, key in ipairs({ "atkDown", "rcvDown" }) do
+    local effect = st[key]
+    if effect then out[#out + 1] = (key == "atkDown" and "ATK -" or "RCV -") .. pct(effect.reduce) .. " (" .. turns(effect.turns) .. ")" end
+  end
+  if st.leaderSwap then out[#out + 1] = "Leader swapped (" .. turns(st.leaderSwap.turns) .. ")" end
+  for slot, m in ipairs(run.team or {}) do
+    if m.attributeChange then out[#out + 1] = "Slot " .. fmtInt(slot) .. ": " .. m.attr .. " (" .. turns(m.attributeChange.turns) .. ")" end
+  end
   if st.veil then out[#out + 1] = "Veiled: Heal orbs heal " .. pct(1 - (st.veil.mult or 1)) .. " less (" .. turns(st.veil.turns) .. ")" end
   for _, b in ipairs(st.buffs or {}) do
     local subject = who(b)
@@ -354,6 +430,9 @@ function Describe.enemyStatus(e)
   local out = {}
   local st = e and e.status or {}
   if st.shield then out[#out + 1] = "Guarded: takes " .. pct(st.shield.reduce) .. " less damage (" .. turns(st.shield.turns) .. ")" end
+  if st.damageVoid then out[#out + 1] = "Void >= " .. fmtInt(st.damageVoid.threshold) .. " (" .. turns(st.damageVoid.turns) .. ")" end
+  if st.damageAbsorb then out[#out + 1] = "Absorb >= " .. fmtInt(st.damageAbsorb.threshold) .. " (" .. turns(st.damageAbsorb.turns) .. ")" end
+  if st.resolve then out[#out + 1] = "Resolve > " .. fmtInt(st.resolve.threshold * 100) .. "% (" .. turns(st.resolve.turns) .. ")" end
   if st.absorb then out[#out + 1] = "Absorbs " .. orbName(st.absorb.attr) .. " (" .. turns(st.absorb.turns) .. ")" end
   if st.comboShield then out[#out + 1] = "Immune below " .. fmtInt(st.comboShield.combos) .. " combos (" .. turns(st.comboShield.turns) .. ")" end
   if st.phased then out[#out + 1] = "Out of reach: can't be hit (" .. turns(st.phased.turns) .. ")" end
@@ -401,6 +480,14 @@ function Describe.recruit(r)
   return "Skill Lv " .. fmtInt(r.skill or 0)
 end
 
+-- Compact, effect-only text for comparing evolution choices. Actual retained skill cooldown included.
+function Describe.evolutionSkills(key, skill)
+  local c = ns.Creatures[key]
+  if not c then return "", "" end
+  return "Active: " .. Describe.activeEffects(c.active) .. " CD " .. fmtInt(ns.Progression.cdMax(c.active, skill or 0)) .. ".",
+    "Leader: " .. Describe.leaderEffects(c.leader)
+end
+
 -- Evolution card text: "Needs: level 12 + Hogger's Trophy Paw", or nil when the creature does
 -- not evolve. Second return: the gold cost ("500 gold"), or nil when free.
 function Describe.evolveNeeds(key)
@@ -418,6 +505,7 @@ function Describe.itemUse(itemKey)
   if #keys == 0 then return nil end
   local names = {}
   for i, key in ipairs(keys) do names[i] = ns.Creatures[key].name end
+  if #names > 3 then return "Evolves " .. fmtInt(#names) .. " creatures. Open Team to choose one." end
   return "Evolves " .. table.concat(names, " or ")
 end
 
@@ -673,4 +761,126 @@ function Describe.heroic(x)
   if not h then return "" end
   return "Enemy HP " .. fmtMult(h.hpMult or 1) .. " and attack " .. fmtMult(h.atkMult or 1) ..
     ". XP and gold " .. fmtMult(h.rewardMult or 1) .. "."
+end
+
+------------------------------------------------------------------------ Candles (Core/Economy.lua)
+
+-- "1 Candle", "12 Candles", and with sign = true "+3 Candles".
+function Describe.candles(n, sign)
+  n = math.floor((tonumber(n) or 0) + 0.5)
+  local E = ns.Economy
+  local word = n == 1 and (E and E.NAME_ONE or "Candle") or (E and E.NAME or "Candles")
+  return ((sign and n >= 0) and "+" or "") .. fmtInt(n) .. " " .. word
+end
+
+local CURRENCY_FAMILY = { world = "Kills and quests", dungeon = "Dungeon bosses", raid = "Raid bosses",
+  pvp = "Battlegrounds" }
+function Describe.currencyFamily(family)
+  return CURRENCY_FAMILY[family] or Describe.family(family)
+end
+
+local function dungeonName(key)
+  local d = key and ns.Dungeons and ns.Dungeons[key]
+  return d and d.name or tostring(key or "")
+end
+
+local function withDetail(label, detail)
+  if type(detail) == "string" and detail ~= "" then return label .. ": " .. detail end
+  return label
+end
+
+-- What a ledger entry ({ source, detail }, from Economy.summary or Economy.unseen) was for.
+function Describe.currencySource(entry)
+  if type(entry) ~= "table" then return "" end
+  local source, detail = entry.source, entry.detail
+  if source == "meter" then return CURRENCY_FAMILY.world end
+  if source == "boss" then return withDetail("Dungeon boss", detail) end
+  if source == "raidBoss" then return withDetail("Raid boss", detail) end
+  if source == "battleground" then return "Battleground finished" end
+  if source == "firstClear" then return "First clear: " .. dungeonName(detail) end
+  if source == "heroic" then return "Heroic win: " .. dungeonName(detail) end
+  if source == "daily" then return "First win of the day" end
+  if source == "medal" then
+    local key, id = tostring(detail or ""):match("^(.-):(.+)$")
+    local name = ns.MedalNames and ns.MedalNames[id] or id
+    if not key then return "Medal" end
+    return tostring(name) .. " medal: " .. dungeonName(key)
+  end
+  if source == "cap" then return Describe.currencyFamily(detail) .. ": weekly limit reached" end
+  if source == "spend" then return (type(detail) == "string" and detail ~= "") and detail or "Spent" end
+  return withDetail(tostring(source or ""), detail)
+end
+
+-- How long ago, short enough for one tooltip line: "just now", "5m ago", "2h ago", "3d ago". "" without both times.
+function Describe.ago(t, now)
+  t, now = tonumber(t), tonumber(now)
+  if not t or not now or t <= 0 then return "" end
+  local s = now - t
+  if s < 60 then return "just now" end
+  if s < 3600 then return fmtInt(math.floor(s / 60)) .. "m ago" end
+  if s < 86400 then return fmtInt(math.floor(s / 3600)) .. "h ago" end
+  return fmtInt(math.floor(s / 86400)) .. "d ago"
+end
+
+-- The toasts for a batch of unseen ledger entries (Economy.unseen): every earning in one toast, then one
+-- per weekly limit. Each is { title, text, amount } or { title, text, cap = family }.
+local CURRENCY_MANY = { boss = "Dungeon bosses", raidBoss = "Raid bosses", medal = "Medals", battleground = "Battlegrounds" }
+function Describe.currencyToasts(entries)
+  local out, total, count, first, same, source, oneSource = {}, 0, 0, nil, true, nil, true
+  for _, entry in ipairs(entries or {}) do
+    if (entry.amount or 0) > 0 then
+      total, count = total + entry.amount, count + 1
+      local text = Describe.currencySource(entry)
+      if not first then first, source = text, entry.source end
+      if text ~= first then same = false end
+      if entry.source ~= source then oneSource = false end
+    end
+  end
+  if count > 0 then
+    -- One reward, or several with the same wording, keeps its own text; several of one kind are named
+    -- as a group ("Dungeon bosses"); a mix is counted.
+    local text = same and first or (oneSource and CURRENCY_MANY[source]) or ("From " .. fmtInt(count) .. " rewards")
+    out[1] = { title = Describe.candles(total, true), amount = total, text = text }
+  end
+  for _, entry in ipairs(entries or {}) do
+    if entry.source == "cap" then
+      out[#out + 1] = { title = "Weekly limit reached", cap = entry.detail,
+        text = Describe.currencyFamily(entry.detail) .. " pay again after the weekly reset." }
+    end
+  end
+  return out
+end
+
+-- The lines under the balance's tooltip title, from Economy.summary: how Candles are earned, the meter,
+-- this week's caps that have been touched, and the recent earnings. Each is { text, kind } with kind
+-- "how" | "meter" | "caps" | "head" | "entry" | "none".
+function Describe.currencyLines(summary, now)
+  local lines = {}
+  local function add(text, kind) lines[#lines + 1] = { text = text, kind = kind } end
+  add("You earn Candles by playing WoW: kills that give experience, quests, new levels and areas, and bosses. " ..
+    "First clears, medals and your first win each day pay too.", "how")
+  if type(summary) ~= "table" then return lines end
+  add("Next Candle from kills and quests: " .. fmtInt(summary.meter or 0) .. " / " .. fmtInt(summary.meterSize or 100), "meter")
+  local caps = {}
+  for _, c in ipairs(summary.caps or {}) do
+    if (c.used or 0) > 0 then
+      caps[#caps + 1] = Describe.currencyFamily(c.family):lower() .. " " .. fmtInt(c.used) .. " / " .. fmtInt(c.max)
+    end
+  end
+  if #caps > 0 then add("This week: " .. table.concat(caps, ", "), "caps") end
+  -- Newest first. Only the heading carries a time: an age on every entry wraps in the narrow tooltip.
+  local shown = 0
+  for _, entry in ipairs(summary.log or {}) do
+    if shown < 6 and entry.source ~= "cap" then
+      if shown == 0 then
+        local ago = Describe.ago(entry.t, now)
+        add("Recent" .. (ago ~= "" and (" (latest " .. ago .. ")") or ""), "head")
+      end
+      shown = shown + 1
+      local amount = (entry.amount >= 0 and "+" or "") .. fmtInt(entry.amount)
+      add(amount .. "  " .. Describe.currencySource(entry), "entry")
+    end
+  end
+  if shown == 0 then add("Nothing earned yet.", "none") end
+  return lines
 end

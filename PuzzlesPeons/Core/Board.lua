@@ -21,13 +21,13 @@ ns.Board = Board
 
 -- Canonical orb order (deterministic iteration and random picks).
 Board.ORBS = { "fire", "frost", "nature", "holy", "shadow", "heal" }
-Board.ALL_TYPES = { "fire", "frost", "nature", "holy", "shadow", "heal", "blight", "bomb" }
--- What fill and skyfall may draw. Bombs never fall in. (This is the list every build before bombs
--- drew from, so a normal run's RNG stream is unchanged.)
+Board.ALL_TYPES = { "fire", "frost", "nature", "holy", "shadow", "heal", "blight", "bomb", "poison" }
+-- What fill and skyfall may draw. Bombs and Poison orbs never fall in. (This is the list every build before
+-- bombs drew from, so a normal run's RNG stream is unchanged.)
 Board.SKY_TYPES = { "fire", "frost", "nature", "holy", "shadow", "heal", "blight" }
 
 -- One-letter codes for tests and compact saves.
-Board.LETTER = { fire = "F", frost = "I", nature = "N", holy = "L", shadow = "D", heal = "H", blight = "B", bomb = "X" }
+Board.LETTER = { fire = "F", frost = "I", nature = "N", holy = "L", shadow = "D", heal = "H", blight = "B", bomb = "X", poison = "P" }
 Board.FROM_LETTER = {}
 for k, v in pairs(Board.LETTER) do Board.FROM_LETTER[v] = k end
 
@@ -123,6 +123,81 @@ function Board.setMod(b, i, key, value)
     if next(b.mods[i]) == nil then b.mods[i] = nil end
     tidy(b)
   end
+end
+
+------------------------------------------------------------------------ Locked orbs (orb modifier "lock")
+
+-- A locked orb cannot be picked up and cannot be entered by the held orb (the drag stops at it, like the
+-- board edge). It still matches when other orbs or gravity line it up, and matching it removes the lock
+-- (Board.clear drops every modifier of a cleared orb). The lock stays until then or until Board.unlockAll.
+-- The value is always 1: there is no timer. A type change keeps the lock (the orb stays locked).
+Board.LOCK = "lock"
+-- At most this many orbs are locked at once (40% of a 6 x 5 board). Any 18 free cells of the board hold two that
+-- touch each other (8 ways), so a legal swap always exists. Locking stops at the cap.
+Board.LOCK_MAX = 12
+
+-- Is the orb on cell i locked? (An out-of-range or empty cell is not.)
+function Board.isLocked(b, i)
+  return b.mods ~= nil and b.mods[i] ~= nil and b.cells[i] ~= nil and b.mods[i].lock ~= nil
+end
+
+function Board.lockedCount(b)
+  local n = 0
+  for i in pairs(b.mods or {}) do
+    if type(i) == "number" and Board.isLocked(b, i) then n = n + 1 end
+  end
+  return n
+end
+
+-- Locks the given cells (skipping empty ones, locked ones, and anything past Board.LOCK_MAX, lowest index
+-- first). Returns the cells newly locked, sorted.
+function Board.lock(b, cells)
+  local list = {}
+  for _, i in ipairs(cells or {}) do list[#list + 1] = i end
+  table.sort(list)
+  local room = Board.LOCK_MAX - Board.lockedCount(b)
+  local out = {}
+  for _, i in ipairs(list) do
+    if room <= 0 then break end
+    if b.cells[i] ~= nil and not Board.isLocked(b, i) then
+      Board.setMod(b, i, "lock", 1)
+      out[#out + 1] = i
+      room = room - 1
+    end
+  end
+  return out
+end
+
+-- Locks up to n random orbs that are not locked yet. Draws like Board.convertRandom (one shuffle of the
+-- candidates), so the draw count depends only on the board. Returns the cells locked, sorted.
+function Board.lockRandom(b, rng, n)
+  local candidates = {}
+  for i = 1, Board.size(b) do
+    if b.cells[i] ~= nil and not Board.isLocked(b, i) then candidates[#candidates + 1] = i end
+  end
+  rng:shuffle(candidates)
+  local pick = {}
+  for k = 1, math.min(math.max(0, math.floor(tonumber(n) or 0)), #candidates) do pick[#pick + 1] = candidates[k] end
+  return Board.lock(b, pick)
+end
+
+-- Locks every orb of type `t` (no RNG), up to the cap. Returns the cells locked, sorted.
+function Board.lockType(b, t)
+  local pick = {}
+  for i = 1, Board.size(b) do
+    if b.cells[i] == t then pick[#pick + 1] = i end
+  end
+  return Board.lock(b, pick)
+end
+
+-- Removes every lock. Returns the cells that were unlocked, sorted. No RNG.
+function Board.unlockAll(b)
+  local out = {}
+  for _, i in ipairs(sortedKeys(b.mods)) do
+    if b.mods[i].lock ~= nil then out[#out + 1] = i end
+  end
+  for _, i in ipairs(out) do Board.setMod(b, i, "lock", nil) end
+  return out
 end
 
 -- Board.fromRows({"FFINLH", ...}) builds a board from letter rows (top row first). "." = empty.
@@ -377,7 +452,7 @@ function Board.findCombos(b, unmatchable)
     local combo = comboOf[run[1]]
     combo.lines = combo.lines + 1
     hRuns[combo][#hRuns[combo] + 1] = run
-    if #run == cols then combo.fullRow = true end
+    if #run == cols then combo.fullRow = true; combo.fullRows = (combo.fullRows or 0) + 1 end
   end
   for _, run in ipairs(verticalRuns) do
     local combo = comboOf[run[1]]
@@ -471,10 +546,45 @@ function Board.gravity(b)
   return falls
 end
 
+-- The orb a cell shows for line-finding: nil off the board, on an empty cell or on a flooded one (a flooded
+-- orb never counts, exactly like Board.findCombos).
+local function lineType(b, c, r)
+  if not Board.inBounds(b, c, r) then return nil end
+  local i = Board.idx(b, c, r)
+  if Board.flooded(b, i) then return nil end
+  return b.cells[i]
+end
+
+-- Would an orb of type t on cell i make a line of 3+ with the cells around it as they are now? Empty and
+-- flooded cells break a line. Looks in all four directions, so it is right for a cell filled in any order.
+function Board.wouldMatch(b, i, t)
+  if Board.flooded(b, i) then return false end
+  local c, r = Board.cr(b, i)
+  local function run(dc, dr)
+    local n = 0
+    while lineType(b, c + dc * (n + 1), r + dr * (n + 1)) == t do n = n + 1 end
+    return n
+  end
+  return run(-1, 0) + run(1, 0) >= 2 or run(0, -1) + run(0, 1) >= 2
+end
+
+-- The sky types that would make a line on cell i right now, as an exclude set for pickWeighted (nil when none).
+-- At most two types are blocked per direction, so a sky type is always left.
+function Board.matchTypes(b, i)
+  local out
+  for _, t in ipairs(Board.SKY_TYPES) do
+    if Board.wouldMatch(b, i, t) then
+      out = out or {}
+      out[t] = true
+    end
+  end
+  return out
+end
+
 -- Fills empty cells from the sky. Returns spawns: { {to=i, type=t, drop=d}, ... } where `drop` is
 -- how many empty cells sat above-and-including this one in its column (the fall distance in cells).
 -- Draws from Board.SKY_TYPES only: a bomb never falls in, whatever the weights say.
-function Board.refill(b, rng, weights)
+function Board.refill(b, rng, weights, avoidMatches)
   weights = weights or Board.DEFAULT_WEIGHTS
   local spawns = {}
   for c = 1, b.cols do
@@ -485,7 +595,14 @@ function Board.refill(b, rng, weights)
     for r = 1, b.rows do
       local i = Board.idx(b, c, r)
       if b.cells[i] == nil then
-        local t = rng:pickWeighted(Board.SKY_TYPES, weights)
+        local t
+        if avoidMatches then
+          -- No Skyfall: the same single draw, with the types that would make a line left out.
+          t = rng:pickWeighted(Board.SKY_TYPES, weights, Board.matchTypes(b, i))
+            or rng:pickWeighted(Board.SKY_TYPES, weights)
+        else
+          t = rng:pickWeighted(Board.SKY_TYPES, weights)
+        end
         b.cells[i] = t
         spawns[#spawns + 1] = { to = i, type = t, drop = empty }
       end
@@ -495,7 +612,9 @@ function Board.refill(b, rng, weights)
 end
 
 -- Resolves the board after a move: match, clear, fall, refill, repeat until stable.
--- opts: { weights = skyfall weights, unmatchable = set, noSkyfall = bool, maxSteps = n }
+-- opts: { weights = skyfall weights, unmatchable = set, noSkyfall = bool, avoidMatches = bool, maxSteps = n }
+-- avoidMatches (the active skill "noSkyfall"): a refilled orb never joins a line of 3 with the orbs around it,
+-- so skyfall alone starts no cascade (orbs that merely fall into line still do).
 -- Returns { steps = { {combos=, falls=, spawns=}, ... }, combos = all combos (each has .step) }.
 function Board.resolve(b, rng, opts)
   opts = opts or {}
@@ -511,7 +630,7 @@ function Board.resolve(b, rng, opts)
     Board.clear(b, combos)
     local falls = Board.gravity(b)
     local spawns = {}
-    if not opts.noSkyfall then spawns = Board.refill(b, rng, opts.weights) end
+    if not opts.noSkyfall then spawns = Board.refill(b, rng, opts.weights, opts.avoidMatches) end
     result.steps[#result.steps + 1] = { combos = combos, falls = falls, spawns = spawns }
   end
   return result
@@ -567,6 +686,117 @@ function Board.reroll(b, rng, weights)
   return Board.fill(b, rng, weights)
 end
 
+-- Board change (the active skill "boardChange"): every orb becomes one of `types` (equal weights), filled in
+-- reading order. Unless opts.matches is true the new board has no ready match: each cell leaves out the types
+-- that would finish a line with the cells before it, and a whole-board retry (up to 8) catches the rare dead
+-- end. If every retry fails, a fixed diagonal pattern is used. One type cannot avoid matches: the board
+-- becomes that type. Orbs change through Board.setType, so a bomb loses its fuse and modifiers stay on their
+-- cells; water stays where it is. Returns the changed cells (sorted). Draws from rng for the random fill only.
+function Board.changeAll(b, rng, types, opts)
+  opts = opts or {}
+  local list, seen = {}, {}
+  for _, t in ipairs(types or {}) do
+    if not seen[t] then
+      seen[t] = true
+      list[#list + 1] = t
+    end
+  end
+  if #list == 0 then return {} end
+  local n = Board.size(b)
+  local weights = {}
+  for _, t in ipairs(list) do weights[t] = 1 end
+  local avoid = #list >= 2 and not opts.matches
+
+  local function randomFill()
+    local cells = {}
+    local probe = { cols = b.cols, rows = b.rows, cells = cells }
+    for r = 1, b.rows do
+      for c = 1, b.cols do
+        local exclude
+        if avoid then
+          exclude = {}
+          for _, t in ipairs(list) do
+            if makesRun(probe, c, r, t) then exclude[t] = true end
+          end
+        end
+        cells[Board.idx(b, c, r)] = rng:pickWeighted(list, weights, exclude) or rng:pickWeighted(list, weights)
+      end
+    end
+    return cells
+  end
+
+  local cells
+  for _ = 1, avoid and 8 or 1 do
+    cells = randomFill()
+    if not avoid or #Board.findCombos({ cols = b.cols, rows = b.rows, cells = cells }) == 0 then break end
+    cells = nil
+  end
+  if not cells then
+    -- Diagonal stripes never make a line of 3 with two or more types.
+    cells = {}
+    for r = 1, b.rows do
+      for c = 1, b.cols do cells[Board.idx(b, c, r)] = list[((c + r) % #list) + 1] end
+    end
+  end
+
+  local changed = {}
+  for i = 1, n do
+    if b.cells[i] ~= cells[i] then
+      Board.setType(b, i, cells[i])
+      changed[#changed + 1] = i
+    end
+  end
+  return changed
+end
+
+-- The cells of a row (`index`: 1 = top, -1 = bottom, -2 = the one above it) or a column (1 = left, -1 = right),
+-- clamped to the board, in reading order.
+function Board.lineCells(b, kind, index)
+  local count = kind == "col" and b.cols or b.rows
+  local k = math.floor(tonumber(index) or 1)
+  if k < 0 then k = count + 1 + k end
+  k = math.max(1, math.min(count, k))
+  local out = {}
+  if kind == "col" then
+    for r = 1, b.rows do out[#out + 1] = Board.idx(b, k, r) end
+  else
+    for c = 1, b.cols do out[#out + 1] = Board.idx(b, c, k) end
+  end
+  return out
+end
+
+-- Makes a whole row or column one orb type (the active skills "makeRow" / "makeCol"). Returns the changed
+-- cells (those that were not `to` already, sorted) and the whole line. No RNG. The line is a ready match: it
+-- clears on the player's next move like any other.
+function Board.makeLine(b, kind, index, to)
+  local line = Board.lineCells(b, kind, index)
+  local changed = {}
+  for _, i in ipairs(line) do
+    if b.cells[i] ~= to then
+      Board.setType(b, i, to)
+      changed[#changed + 1] = i
+    end
+  end
+  table.sort(changed)
+  return changed, line
+end
+
+------------------------------------------------------------------------ Poison orbs (an orb type)
+
+-- At most this many Poison orbs sit on the board at once; casts stop at the cap (so the board never turns into
+-- one big hazard). They never fall from the sky (SKY_TYPES): only an enemy action makes them.
+Board.POISON_MAX = 8
+
+-- Turns up to n random orbs that are not Poison into Poison, keeping the board under Board.POISON_MAX. Draws from
+-- rng exactly like Board.convertRandom, and draws nothing when the board is already at the cap. Returns the
+-- changed cells (sorted). A converted bomb loses its fuse; a lock stays on its orb.
+function Board.placePoison(b, rng, n)
+  local have = Board.counts(b).poison or 0
+  n = math.min(math.max(0, math.floor(tonumber(n) or 0)), Board.POISON_MAX - have)
+  if n <= 0 then return {} end
+  return Board.convertRandom(b, rng, n, "poison")
+end
+
 ------------------------------------------------------------------------ Rising Water (cell effects)
 
 -- The cells of the bottom n rows, sorted (no RNG).
@@ -576,6 +806,22 @@ function Board.bottomRows(b, n)
   for r = b.rows - n + 1, b.rows do
     for c = 1, b.cols do out[#out + 1] = Board.idx(b, c, r) end
   end
+  return out
+end
+
+-- Cave-in (Deadmines Heroic): the cells outside a 5x4 area, which on a 6x5 board is cols 2..6, rows 2..5 (flush
+-- bottom-right, since a 5x4 cannot be centred there). The rubble covers the top row and the left column:
+-- cols + rows - 1 cells, 10 on 6x5. Sorted, no RNG.
+--   X X X X X X     X = buried (flooded), . = dry
+--   X . . . . .
+--   X . . . . .
+--   X . . . . .
+--   X . . . . .
+function Board.caveInCells(b)
+  local out = {}
+  for r = 1, b.rows do out[#out + 1] = Board.idx(b, 1, r) end
+  for c = 2, b.cols do out[#out + 1] = Board.idx(b, c, 1) end
+  table.sort(out)
   return out
 end
 

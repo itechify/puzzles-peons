@@ -297,7 +297,7 @@ end)
 
 T.test("the new recruits: actives, leaders and text", function()
   T.eq(Describe.activeEffects("dark_mending"), "Turn Shadow orbs into Heal.")
-  T.eq(Describe.activeEffects("spectral_wail"), "Delay all enemies by 1 turn. Turn Blight orbs into Heal and cure poison.")
+  T.eq(Describe.activeEffects("spectral_wail"), "Delay all enemies by 1 turn. Turn Blight and Poison orbs into Heal and cure poison. Unlock every locked orb.")
   T.eq(Describe.activeEffects("moonlit_prowl"), "Create 4 Shadow orbs.")
   T.eq(Describe.activeEffects("call_of_the_pack"), "Worgen ATK x1.5 for 2 turns. Create 3 Shadow orbs.")
   T.eq(Describe.leaderEffects("twilight_pact"), "Worgen HP x1.3, RCV x1.5. Heal x1.25.")
@@ -381,7 +381,7 @@ T.test("noShadow: no member with Shadow as main or sub; offenders are named", fu
   T.eq(off[1].key, "forsaken_gravedigger")
   T.eq(off[2].key, "wolf_master_nandos")
   T.eq(Describe.medalDesc("shadowfang", "restricted"), "No Shadow creatures (main or sub attribute, helper included)")
-  T.eq(Describe.medalDesc("shadowfang", "swift"), "Win in 14 turns or fewer")
+  T.eq(Describe.medalDesc("shadowfang", "swift"), "Win in 13 turns or fewer")
   -- A Murloc team wins it; the Peon crew (Forsaken Gravedigger) does not.
   local db = newDb("murloc")
   local rw = winRun(db, "shadowfang", 21)

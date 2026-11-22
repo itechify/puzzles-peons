@@ -4,9 +4,10 @@ local ADDON, ns = ...
 -- to the `events` list passed in. Content is read at call time.
 --
 -- Turn summary (Combat.summarize): { total, distinct, maxCount, maxByType = {type=n},
---   byType = {type = {counts...}}, orbs = {type = orbs matched} }
--- `distinct` counts attributes (Fire, Frost, Nature, Holy, Shadow): Heal, Blight and Bomb never count.
--- A bomb match is a combo like any other (it raises the combo count and multiplier) but never
+--   byType = {type = {counts...}}, orbs = {type = orbs matched},
+--   rows = {type = full horizontal rows}, shapes = {type = {shape = true}} }
+-- `distinct` counts attributes (Fire, Frost, Nature, Holy, Shadow): Heal, Blight, Bomb and Poison never count.
+-- A bomb or Poison match is a combo like any other (it raises the combo count and multiplier) but never
 -- counts toward `maxCount` (big-match leader skills), like Blight.
 
 local Combat = {}
@@ -71,10 +72,13 @@ end
 ------------------------------------------------------------------------ formulas
 
 function Combat.summarize(combos)
-  local s = { total = 0, distinct = 0, maxCount = 0, maxByType = {}, byType = {}, orbs = {} }
+  local s = { total = 0, distinct = 0, maxCount = 0, maxByType = {}, byType = {}, orbs = {}, rows = {}, shapes = {} }
   for _, c in ipairs(combos) do
     s.total = s.total + 1
     local t = c.type
+    s.rows[t] = (s.rows[t] or 0) + (c.fullRows or (c.fullRow and 1 or 0))
+    s.shapes[t] = s.shapes[t] or {}
+    if c.shape then s.shapes[t][c.shape] = true end
     if not s.byType[t] then
       s.byType[t] = {}
       if Combat.ATTRS[t] then s.distinct = s.distinct + 1 end
@@ -82,7 +86,7 @@ function Combat.summarize(combos)
     table.insert(s.byType[t], c.count)
     s.orbs[t] = (s.orbs[t] or 0) + c.count
     if c.count > (s.maxByType[t] or 0) then s.maxByType[t] = c.count end
-    if t ~= "blight" and t ~= "bomb" and c.count > s.maxCount then s.maxCount = c.count end
+    if t ~= "blight" and t ~= "bomb" and t ~= "poison" and c.count > s.maxCount then s.maxCount = c.count end
   end
   return s
 end
@@ -128,6 +132,8 @@ end
 -- Awakenings (#5): orb awakenings scale each combo, Enhanced Combos the member; neither counts toward the
 -- leader cap. breakdown.awaken is their part of the attack (nil when none applied).
 function Combat.planAttacks(run, summary)
+  summary = ns.Util.copy(summary)
+  summary.hpFraction = run.maxHp and run.maxHp > 0 and run.hp / run.maxHp or nil
   local plan = {}
   local Skills, Awaken = ns.Skills, ns.Awaken
   local def = Skills.leaderDefs(run)
@@ -139,7 +145,9 @@ function Combat.planAttacks(run, summary)
       local leaderAtk, condAtk, fired = Skills.leaderAtk(def, m, summary)
       local buff = Skills.buffMult(run, m)
       local own, awFired = Awaken.memberMult(run, m, summary)
-      local mult = comboMult * leaderAtk * buff * own
+      -- Order (#5 with #13-#16): combo x leader (capped) x active buffs x awakenings x (1 - ATK down). All are
+      -- multipliers, so the order fixes only the documentation and the float rounding.
+      local mult = comboMult * leaderAtk * buff * own * (1 - ((run.status or {}).atkDown and run.status.atkDown.reduce or 0))
       -- What multiplied this attack, for the UI ("x1.75 combo, Leader x2"). leader = all leader/helper
       -- multipliers together (after Skills.LEADER_ATK_CAP).
       local function breakdown(awaken)
@@ -166,6 +174,20 @@ function Combat.planAttacks(run, summary)
       end
     end
   end
+  local function followUps(member, slot)
+    local leader = member and (ns.Leaders or {})[member.leader]
+    for _, e in ipairs(leader and leader.effects or {}) do
+      if e.kind == "followUp" and summary.total >= e.n then
+        -- A flat hit (#30, #31). Its orb's Enhanced Orbs awakenings (#5) scale it at the 3-orb rate (x1 with none).
+        local am = e.attr and Awaken.orbMult(aw, e.attr, 3) or 1
+        plan[#plan + 1] = { slot = slot, attr = e.attr, raw = e.amount * am, followUp = true,
+          breakdown = { leader = 1, fired = true, awaken = awakenPart(am, 1, 1) } }
+      end
+    end
+  end
+  followUps(run.team[1], 1)
+  local helper, helperSlot = Skills.helperOf(run.team)
+  followUps(helper, helperSlot)
   return plan
 end
 
@@ -173,17 +195,27 @@ end
 -- (nil when x1).
 function Combat.planHeal(run, summary)
   local list = summary.byType.heal
-  if not list then return 0, false end
   local aw = ns.Awaken.totals(run)
+  -- A leader's flat heal after any matched turn (#30, #31). Enhanced Heal Orbs (#5) scale it at a 3-orb combo's rate
+  -- (x1 with none); RCV down does not touch it.
+  local auto = 0
+  if summary.total > 0 then
+    for e in ns.Skills.eachEffect(ns.Skills.leaderDefs(run)) do
+      if e.kind == "autoHeal" then auto = auto + e.amount end
+    end
+    if auto > 0 then auto = floor(auto * ns.Awaken.orbMult(aw, "heal", 3)) end
+  end
+  if not list then return auto, false end
   local f, plain = 0, 0
   for _, n in ipairs(list) do
     local of = Combat.orbFactor(n)
     plain = plain + of
     f = f + of * ns.Awaken.orbMult(aw, "heal", n)
   end
+  -- Order: Heal combos (with Enhanced Heal Orbs) x combo multiplier x leader heal x veil x (1 - RCV down).
   local amount = floor(run.rcv * f * Combat.comboMult(summary.total) * ns.Skills.healMult(ns.Skills.leaderDefs(run))
-    * Combat.healOrbMult(run))
-  return amount, (summary.orbs.heal or 0) >= 4, awakenPart(f, plain, 1)
+    * Combat.healOrbMult(run) * (1 - ((run.status or {}).rcvDown and run.status.rcvDown.reduce or 0)))
+  return amount + auto, (summary.orbs.heal or 0) >= 4, awakenPart(f, plain, 1)
 end
 
 -- Veil of Shadow (Revision 5): Heal-orb healing is multiplied by run.status.veil.mult while it lasts.
@@ -193,6 +225,22 @@ function Combat.healOrbMult(run)
   local v = type(run) == "table" and type(run.status) == "table" and run.status.veil or nil
   if type(v) == "table" and tonumber(v.mult) then return v.mult end
   return 1
+end
+
+-- Poison orbs (an enemy-made orb type, Board.ALL_TYPES, never from the sky): matching them hurts the team.
+-- Each orb matched costs POISON_ORB_PCT of max HP (at least 1). It is not an enemy hit, so the team shield and
+-- leader damage reduction do not touch it, and, like the poison status, it never takes the team below 1 HP:
+-- a player who matches Poison on purpose is trading HP, not dying to it. The match still counts as a combo.
+-- Appends poisonOrbs { orbs, amount, hp, hpBefore } when any matched. The event is its own type, so the poison
+-- status counters (statusTick "poison", the poison defeat cause) never include it.
+Combat.POISON_ORB_PCT = 0.04
+function Combat.applyPoisonOrbs(run, summary, events)
+  local n = summary.orbs.poison
+  if not n or n <= 0 then return end
+  local per = math.max(1, floor(run.maxHp * Combat.POISON_ORB_PCT))
+  local before = run.hp
+  run.hp = math.max(1, run.hp - per * n)
+  events[#events + 1] = { type = "poisonOrbs", orbs = n, amount = before - run.hp, hp = run.hp, hpBefore = before }
 end
 
 ------------------------------------------------------------------------ targets
@@ -223,7 +271,7 @@ end
 -- One hit of `raw` damage of `attr` on enemy i. Mutates the enemy's HP (not its dead flag).
 -- summary = the turn summary (nil for actives: a combo shield nullifies them).
 -- Returns { enemy, amount, hp, mult, absorbed, nullified, need (combos, when nullified), endured, killed }.
-function Combat.hitEnemy(run, i, raw, attr, summary)
+function Combat.hitEnemy(run, i, raw, attr, summary, hit)
   local e = run.enemies[i]
   local am = ns.Orbs.mult(attr, e.attr)
   local res = { enemy = i, mult = am > 1 and "strong" or (am < 1 and "weak" or nil) }
@@ -244,6 +292,28 @@ function Combat.hitEnemy(run, i, raw, attr, summary)
   if st.shield then dmg = dmg * (1 - st.shield.reduce) end
   dmg = floor(dmg - (e.def or 0))
   if dmg < 1 then dmg = 1 end
+  return Combat.finishHit(run, i, dmg, res, hit)
+end
+
+-- Shared by attribute hits and gravity (fixed damage, without DEF or attribute mitigation).
+-- Combo shields and attribute absorb keep their existing strike/match scope.
+function Combat.finishHit(run, i, dmg, res, hit)
+  local e = run.enemies[i]
+  local st = e.status or {}
+  res = res or { enemy = i }
+  if st.damageVoid and dmg >= st.damageVoid.threshold and not (hit and hit.pierce) then
+    res.amount, res.hp, res.voided = 0, e.hp, true
+    return res
+  end
+  if st.damageAbsorb and dmg >= st.damageAbsorb.threshold then
+    local before = e.hp
+    e.hp = math.min(e.maxHp, e.hp + dmg)
+    res.amount, res.hp, res.absorbed, res.damageAbsorbed = e.hp - before, e.hp, true, true
+    return res
+  end
+  if st.resolve and e.hp > e.maxHp * st.resolve.threshold and dmg >= e.hp then
+    dmg, res.resolved = math.max(0, e.hp - 1), true
+  end
   local capped = Combat.endureCap(run, e, dmg)
   if capped < dmg then dmg, res.endured = capped, true end
   if dmg > e.hp then
@@ -320,7 +390,7 @@ function Combat.applyAttacks(run, summary, rng, events)
     if a.mass then
       for i, e in ipairs(run.enemies) do
         if Combat.targetable(e) then
-          local t = Combat.hitEnemy(run, i, a.raw, a.attr, summary)
+          local t = Combat.hitEnemy(run, i, a.raw, a.attr, summary, a)
           targets[#targets + 1] = t
           if t.killed then killed[#killed + 1] = i end
         end
@@ -328,7 +398,17 @@ function Combat.applyAttacks(run, summary, rng, events)
     else
       local i = Combat.currentTarget(run)
       if i then
-        local t = Combat.hitEnemy(run, i, a.raw, a.attr, summary)
+        local t
+        if a.followUp then
+          local e = run.enemies[i]
+          if a.attr and e.status and e.status.absorb and e.status.absorb.attr == a.attr then
+            local before = e.hp
+            e.hp = math.min(e.maxHp, e.hp + a.raw)
+            t = { enemy = i, hp = e.hp, amount = e.hp - before, absorbed = true }
+          else
+            t = Combat.finishHit(run, i, a.raw)
+          end
+        else t = Combat.hitEnemy(run, i, a.raw, a.attr, summary, a) end
         targets[1] = t
         if t.killed then killed[1] = i end
       end
@@ -336,7 +416,7 @@ function Combat.applyAttacks(run, summary, rng, events)
     -- Nothing to hit (every living enemy is phased): no attack event for this attack.
     if #targets > 0 then
       events[#events + 1] = { type = "attack", slot = a.slot, attr = a.attr, raw = floor(a.raw),
-        targets = targets, mass = a.mass, sub = a.sub, breakdown = a.breakdown,
+        targets = targets, mass = a.mass, sub = a.sub, followUp = a.followUp, breakdown = a.breakdown,
         leaderFired = a.breakdown and a.breakdown.fired or nil }
     end
     for _, i in ipairs(killed) do Combat.defeatEnemy(run, i, rng, events) end
@@ -346,7 +426,7 @@ end
 -- Heals the team from heal combos. Appends a heal event when there was a heal combo.
 function Combat.applyHeal(run, summary, events)
   local amount, cures, awaken = Combat.planHeal(run, summary)
-  if not summary.byType.heal then return end
+  if not summary.byType.heal and amount == 0 then return end
   local before = run.hp
   run.hp = math.min(run.maxHp, run.hp + amount)
   local cured = false
@@ -356,6 +436,37 @@ function Combat.applyHeal(run, summary, events)
 end
 
 ------------------------------------------------------------------------ statuses
+
+-- Team-side enemy mechanics share one application point per rule (future resistance hooks).
+function Combat.skillDelay(run, slots, amount)
+  for _, slot in ipairs(slots) do
+    local m = run.team[slot]
+    if m and m.active then m.cd = (m.cd or 0) + amount end
+  end
+end
+
+function Combat.swapLeader(run, slot)
+  run.team[1], run.team[slot] = run.team[slot], run.team[1]
+  run.maxHp, run.rcv = ns.Run.teamTotals(run.team)
+  run.hp = math.min(run.hp, run.maxHp)
+end
+
+function Combat.teamDebuff(run, key, reduce, turns)
+  run.status[key] = { reduce = reduce, turns = turns }
+end
+
+function Combat.attributeChange(run, slots, attr, turns)
+  for _, slot in ipairs(slots) do
+    local m = run.team[slot]
+    m.attributeChange = { original = m.attributeChange and m.attributeChange.original or m.attr, turns = turns }
+    m.attr = attr
+  end
+end
+
+local function teamSnapshot(run, ev)
+  ev.team, ev.teamStatus = ns.Util.deepCopy(run.team), ns.Util.deepCopy(run.status)
+  ev.maxHp, ev.rcv, ev.hp = run.maxHp, run.rcv, run.hp
+end
 
 local function tickTurns(holder, field, what, events, extra)
   local s = holder[field]
@@ -386,6 +497,9 @@ function Combat.tickStatuses(run, events)
   tickTurns(st, "haste", "haste", events)
   tickTurns(st, "moveBonus", "moveBonus", events)
   tickTurns(st, "veil", "veil", events)
+  tickTurns(st, "atkDown", "atkDown", events)
+  tickTurns(st, "rcvDown", "rcvDown", events)
+  tickTurns(st, "noSkyfall", "noSkyfall", events)
   if st.buffs then
     local keep = {}
     for _, b in ipairs(st.buffs) do
@@ -395,6 +509,17 @@ function Combat.tickStatuses(run, events)
     end
     st.buffs = keep
   end
+  if st.leaderSwap then
+    st.leaderSwap.turns = st.leaderSwap.turns - 1
+    if st.leaderSwap.turns <= 0 then
+      local slot = st.leaderSwap.slot
+      Combat.swapLeader(run, slot)
+      st.leaderSwap = nil
+      local ev = { type = "statusTick", what = "leaderSwap", expired = true, swapSlot = slot }
+      teamSnapshot(run, ev)
+      events[#events + 1] = ev
+    end
+  end
   local cds = {}
   for slot, m in ipairs(run.team) do
     if (m.bound or 0) > 0 then
@@ -402,6 +527,13 @@ function Combat.tickStatuses(run, events)
       if m.bound <= 0 then
         m.bound = 0
         events[#events + 1] = { type = "statusTick", what = "bind", slot = slot, expired = true }
+      end
+    end
+    if m.attributeChange then
+      m.attributeChange.turns = m.attributeChange.turns - 1
+      if m.attributeChange.turns <= 0 then
+        m.attr, m.attributeChange = m.attributeChange.original, nil
+        events[#events + 1] = { type = "statusTick", what = "attributeChange", slot = slot, attr = m.attr, expired = true }
       end
     end
     if (m.cd or 0) > 0 then m.cd = m.cd - 1 end
@@ -413,6 +545,9 @@ function Combat.tickStatuses(run, events)
       tickTurns(e.status, "shield", "enemyShield", events, { enemy = i })
       tickTurns(e.status, "absorb", "absorb", events, { enemy = i })
       tickTurns(e.status, "comboShield", "comboShield", events, { enemy = i })
+      tickTurns(e.status, "damageVoid", "damageVoid", events, { enemy = i })
+      tickTurns(e.status, "damageAbsorb", "damageAbsorb", events, { enemy = i })
+      tickTurns(e.status, "resolve", "resolve", events, { enemy = i })
       tickTurns(e.status, "phased", "phased", events, { enemy = i })
     end
   end
@@ -434,7 +569,22 @@ function Combat.makeIntent(run, e, rng)
     override = e.override and true or nil }
   local atk = e.atk * ((e.status and e.status.enraged) and Combat.ENRAGE_MULT or 1)
   local a = spec.action
-  if a == "attack" then
+  if a == "skillDelay" or a == "attributeChange" or a == "leaderSwap" then
+    local slots = {}
+    for slot, m in ipairs(run.team) do
+      if a ~= "leaderSwap" or (slot > 1 and not m.helper) then slots[#slots + 1] = slot end
+    end
+    intent.slots = {}
+    local n = a == "leaderSwap" and 1 or (spec.n or #slots)
+    for _ = 1, math.min(n, #slots) do
+      local k = spec.n or a == "leaderSwap"
+      k = k and rng:int(1, #slots) or 1
+      intent.slots[#intent.slots + 1] = table.remove(slots, k)
+    end
+    intent.amount, intent.attr, intent.turns = spec.amount, spec.attr, spec.turns
+  elseif a == "atkDown" or a == "rcvDown" then
+    intent.reduce, intent.turns = spec.reduce, spec.turns
+  elseif a == "attack" then
     intent.amount = floor(atk * (spec.mult or 1) + 0.5)
     intent.hits = spec.hits or 1
   elseif a == "poison" then
@@ -467,6 +617,8 @@ function Combat.makeIntent(run, e, rng)
     intent.reduce, intent.turns = spec.reduce, spec.turns
   elseif a == "absorb" then
     intent.attr, intent.turns = spec.attr, spec.turns
+  elseif a == "damageVoid" or a == "damageAbsorb" or a == "resolve" then
+    intent.threshold, intent.turns = spec.threshold, spec.turns
   elseif a == "comboShield" then
     intent.combos, intent.turns = spec.combos, spec.turns
     -- Heroic "fog" (Revision 4): a boss's combo shield asks for more combos. The status copies the intent.
@@ -490,10 +642,19 @@ function Combat.makeIntent(run, e, rng)
     -- preview promises the count, never which cells).
     intent.rows = spec.rows
     if not spec.rows then intent.n = spec.cells end
+    -- Cave-in (Deadmines Heroic): a fixed area instead of rows or random cells (Board.caveInCells, no RNG).
+    if spec.area then intent.area = spec.area end
     intent.turns = spec.turns
     -- Heroic "tide" (Blackfathom, The Tide Rises): every flood lasts `turns` longer.
     local tide, m = Combat.hasModifier(run, "tide")
     if tide then intent.turns = (intent.turns or 1) + (tonumber(m.turns) or 1) end
+  elseif a == "lock" then
+    -- Locked orbs: `n` random orbs, or every orb of type `of`, get locked when it lands (no count for `of`:
+    -- the board changes before then, so the UI says "all"). Board.LOCK_MAX caps the total.
+    intent.n, intent.of = spec.n, spec.of
+  elseif a == "poisonOrbs" then
+    -- Poison orbs: `n` random orbs become Poison when it lands.
+    intent.n = spec.n
   elseif a == "bombs" then
     -- Volatile Bombs: `n` random orbs become bombs with `fuse`; each one that goes off deals `amount`
     -- (pre-mitigation, like an attack's per-hit amount): spec.dmg when given, else ATK x spec.mult.
@@ -519,7 +680,7 @@ end
 local function damageKeep(run)
   local keep = 1
   if run.status and run.status.shield then keep = keep * (1 - run.status.shield.reduce) end
-  return keep * (1 - ns.Skills.damageReduction(ns.Skills.leaderDefs(run)))
+  return keep * (1 - ns.Skills.damageReduction(ns.Skills.leaderDefs(run), { hpFraction = run.hp / run.maxHp }))
 end
 
 -- Total damage an attack intent would deal to the team if it landed now (all hits, mitigated). The UI
@@ -576,7 +737,27 @@ function Combat.enemyAct(run, i, rng, events, preemptive)
   local ev = { type = "enemyAction", enemy = i, action = it.action, key = it.key, text = it.text,
     preemptive = preemptive or nil, hpBefore = run.hp }
   local a = it.action
-  if a == "attack" then
+  if a == "skillDelay" then
+    Combat.skillDelay(run, it.slots or {}, it.amount)
+    teamSnapshot(run, ev)
+  elseif a == "leaderSwap" then
+    local slot = it.slots and it.slots[1]
+    -- Recasts refresh the current swap; never nest swaps or move the helper.
+    if run.status.leaderSwap then
+      run.status.leaderSwap.turns = math.max(run.status.leaderSwap.turns, it.turns)
+    elseif slot and slot > 1 and run.team[slot] and not run.team[slot].helper then
+      Combat.swapLeader(run, slot)
+      run.status.leaderSwap = { slot = slot, turns = it.turns }
+      ev.swapSlot = slot
+    end
+    teamSnapshot(run, ev)
+  elseif a == "atkDown" or a == "rcvDown" then
+    Combat.teamDebuff(run, a, it.reduce, it.turns)
+    ev.status = { [a] = ns.Util.deepCopy(run.status[a]) }
+  elseif a == "attributeChange" then
+    Combat.attributeChange(run, it.slots or {}, it.attr, it.turns)
+    teamSnapshot(run, ev)
+  elseif a == "attack" then
     local keep = damageKeep(run)
     ev.hits = {}
     for _ = 1, it.hits or 1 do
@@ -618,6 +799,9 @@ function Combat.enemyAct(run, i, rng, events, preemptive)
   elseif a == "absorb" then
     e.status.absorb = { attr = it.attr, turns = it.turns }
     ev.status = { absorb = { attr = it.attr, turns = it.turns } }
+  elseif a == "damageVoid" or a == "damageAbsorb" or a == "resolve" then
+    e.status[a] = { threshold = it.threshold, turns = it.turns }
+    ev.status = { [a] = ns.Util.deepCopy(e.status[a]) }
   elseif a == "comboShield" then
     e.status.comboShield = { combos = it.combos, turns = it.turns }
     ev.status = { comboShield = { combos = it.combos, turns = it.turns } }
@@ -642,12 +826,21 @@ function Combat.enemyAct(run, i, rng, events, preemptive)
     run.status.veil = { mult = it.mult, turns = it.turns }
     ev.status = { veil = { mult = it.mult, turns = it.turns } }
   elseif a == "flood" then
-    -- Rows: no RNG. Random cells: drawn now, from the dry cells.
+    -- Rows and the cave-in area: no RNG. Random cells: drawn now, from the dry cells.
     local cells
-    if it.rows then cells = ns.Board.bottomRows(run.board, it.rows)
+    if it.area == "cavein" then cells = ns.Board.caveInCells(run.board)
+    elseif it.rows then cells = ns.Board.bottomRows(run.board, it.rows)
     else cells = ns.Board.randomDryCells(run.board, rng, it.n or 0) end
     ev.cells = ns.Board.flood(run.board, cells, it.turns)
     ev.turns = it.turns
+  elseif a == "lock" then
+    -- A lock keeps the orb's type: the list is in `locked`, not `changed` (which means a type change).
+    if it.of then ev.locked = ns.Board.lockType(run.board, it.of)
+    else ev.locked = ns.Board.lockRandom(run.board, rng, it.n or 0) end
+    ev.of = it.of
+  elseif a == "poisonOrbs" then
+    ev.changed = ns.Board.placePoison(run.board, rng, it.n or 0)
+    ev.to = "poison"
   elseif a == "bombs" then
     ev.changed = ns.Board.placeBombs(run.board, rng, it.n or 0, it.fuse, it.amount, it.key, e.key)
     ev.to, ev.fuse, ev.dmg = "bomb", it.fuse, it.amount

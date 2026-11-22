@@ -9,6 +9,7 @@ local ADDON, ns = ...
 --   OrbArt.CreateOrb(parent, size)    -- a pooled-friendly orb widget (Frame) with art, glow, shadow, flash
 --   orb:SetFuse(n)                    -- Volatile Bombs: the fuse count drawn on the orb (nil hides it);
 --                                        at 1 a red ring pulses (an AnimationGroup: no OnUpdate)
+--   orb:SetLocked(bool)               -- Locked orbs: a steel ring and a padlock on the orb's lower right
 
 local OrbArt = {}
 ns.OrbArt = OrbArt
@@ -20,7 +21,7 @@ end
 
 -- Types that have custom art.
 OrbArt.CUSTOM = { fire = true, frost = true, nature = true, holy = true, shadow = true, heal = true, blight = true,
-  bomb = true }
+  bomb = true, poison = true }
 
 -- The client's standard font (follows font-replacing UI skins), else Friz Quadrata.
 local FONT = (GameFontNormal and GameFontNormal.GetFont and GameFontNormal:GetFont()) or "Fonts\\FRIZQT__.TTF"
@@ -98,6 +99,21 @@ function OrbMixin:SetOrbSize(px)
   self.shadow:SetSize(px * 1.05, px * 1.05)
   self.flash:SetSize(px * 1.5, px * 1.5)
   self.urgent:SetSize(px * 1.12, px * 1.12)
+  self.lockRing:SetSize(px * 1.02, px * 1.02)
+  self.lockIcon:SetSize(px * 0.5, px * 0.5)
+  self.lockIcon:ClearAllPoints()
+  self.lockIcon:SetPoint("CENTER", self, "CENTER", px * 0.25, -px * 0.25)
+end
+
+-- Locked orbs (Core/Board.lua, the "lock" modifier): a steel ring round the orb and a padlock (Media\Orbs\lock,
+-- drawn by tools/art/make_orbs.py) on its lower right, so the orb's own symbol stays readable. Cosmetic: it
+-- travels with the sprite, which is how a lock follows its orb through swaps and falls.
+function OrbMixin:SetLocked(on)
+  on = on and true or false
+  if self.locked == on then return end
+  self.locked = on
+  self.lockRing:SetShown(on)
+  self.lockIcon:SetShown(on)
 end
 
 -- The fuse count on a bomb (nil or 0 hides it). Fuse 1 is the last move: red number, pulsing ring.
@@ -162,6 +178,16 @@ function OrbArt.CreateOrb(parent, size)
   f.flash:SetBlendMode("ADD")
   f.flash:SetPoint("CENTER")
   f.flash:SetAlpha(0)
+
+  -- Locked orbs: a steel ring and a padlock (hidden until SetLocked).
+  f.lockRing = f:CreateTexture(nil, "OVERLAY", nil, 2)
+  f.lockRing:SetTexture(OrbArt.Media("ring"))
+  f.lockRing:SetVertexColor(0.78, 0.82, 0.9, 0.95)
+  f.lockRing:SetPoint("CENTER")
+  f.lockRing:Hide()
+  f.lockIcon = f:CreateTexture(nil, "OVERLAY", nil, 3)
+  f.lockIcon:SetTexture(OrbArt.Media("lock"))
+  f.lockIcon:Hide()
 
   -- Bomb fuse: a number on the orb's centre plate, and a red ring that pulses at fuse 1.
   f.urgent = f:CreateTexture(nil, "OVERLAY", nil, 1)

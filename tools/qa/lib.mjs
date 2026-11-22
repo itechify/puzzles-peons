@@ -243,7 +243,9 @@ export class QA {
       addon.files[file] = addon.files[file].split(find).join(repl);
     }
     this.store = memoryStore();
-    this.w = createWorld({ addon, store: this.store, uiScale, savedVariables });
+    // The server clock is pinned (2026-11-18 16:00 UTC) so nothing depends on the day a scenario runs: the
+    // first win of the day pays Candles once per world. A scenario moves it with w.advanceServerTime.
+    this.w = createWorld({ addon, store: this.store, uiScale, savedVariables, serverTime: 1795017600 });
     this.lua1(`PP_PROBE.seed = ${seed}; return 1`);
     this.anim = anim;
     this.harvest('load');
@@ -439,7 +441,10 @@ export class QA {
             if nxt ~= cur and nxt ~= path[#path - 1] then path[#path + 1] = nxt; cur = nxt end
           end
         end
-        if #path >= 2 then
+        -- Locked orbs (#18) are walls: a path that touches one is not a legal move.
+        local walled = false
+        for _, cell in ipairs(path) do if Board.isLocked(run.board, cell) then walled = true end end
+        if #path >= 2 and not walled then
           Board.applyPath(b, path)
           local res = Board.resolve(b, RNG.new(1), { noSkyfall = true })
           local score = 0

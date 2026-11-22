@@ -195,6 +195,8 @@ function Battle._buildEnemySlot(s, parent, i)
   slot.shieldPlate = Battle._newPlate(slot, 2)
   slot.absorbPlate = Battle._newPlate(slot, 1)
   slot.phasePlate = Battle._newPlate(slot, 2)
+  slot.rulePlates = {}
+  for _, key in ipairs({ "damageVoid", "damageAbsorb", "resolve" }) do slot.rulePlates[key] = Battle._newPlate(slot, 1) end
 
   -- Intent: icon + text (two lines). Lethal intents turn red with a skull.
   local ii = slot:CreateTexture(nil, "OVERLAY")
@@ -329,6 +331,7 @@ end
 local function statusEntries(e)
   local out = {}
   local st = e.status or {}
+  if st.resolve then out[#out + 1] = { ACTION_ICON.shield, "Resolve", "R", color = { 1, 0.85, 0.4 } } end
   if st.shield then
     out[#out + 1] = { ACTION_ICON.shield, "Guard " .. fmtInt(st.shield.turns), fmtInt(st.shield.turns),
       color = { 0.7, 0.85, 1 } }
@@ -392,6 +395,7 @@ local function paintPlates(i)
   local slot = S.slots[i]
   local e = S.vm and S.vm.enemies[i]
   if not slot then return end
+  for _, p in pairs(slot.rulePlates) do p:Hide() end
   if not e then
     slot.shieldPlate:Hide()
     slot.absorbPlate:Hide()
@@ -404,6 +408,21 @@ local function paintPlates(i)
   slot.shieldPlate:SetPoint("BOTTOM", base, "TOP", 0, 2)
   local shielded = paintShieldPlate(slot, e)
   paintAbsorbPlate(slot, e, shielded and slot.shieldPlate or base)
+  local above = slot.absorbPlate:IsShown() and slot.absorbPlate or (shielded and slot.shieldPlate or base)
+  for _, key in ipairs({ "damageVoid", "damageAbsorb", "resolve" }) do
+    local s = not e.dead and e.status and e.status[key]
+    local p = slot.rulePlates[key]
+    if s then
+      p:SetWidth(min(slot:GetWidth() - 6, 132))
+      p.icon:SetTexture(ACTION_ICON.shield)
+      local label = key == "damageVoid" and "Void >= " or "Absorb >= "
+      p.line1:SetText(key == "resolve" and ("Resolve > " .. fmtInt(s.threshold * 100) .. "%") or (label .. fmtInt(s.threshold)))
+      p.line1:SetTextColor(1, 0.85, 0.5)
+      p.edge:SetColorTexture(0.85, 0.6, 0.3, 1)
+      p:ClearAllPoints(); p:SetPoint("BOTTOM", above, "TOP", 0, 2); p:Show()
+      above = p
+    end
+  end
 end
 
 -- Repaints the combo shield plates only (called on every swap while dragging and on every combo pop).
@@ -482,6 +501,7 @@ local function refreshEnemy(i)
   local slot = S.slots[i]
   local e = S.vm and S.vm.enemies[i]
   if not slot then return end
+  for _, p in pairs(slot.rulePlates) do p:Hide() end
   if not e then slot:Hide() return end
   slot:Show()
   -- A long name steps down a size or two, then gives its short form (content `short`); 5% headroom.

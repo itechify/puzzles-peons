@@ -107,7 +107,11 @@ local DIRS = { { -1, -1 }, { 0, -1 }, { 1, -1 }, { -1, 0 }, { 1, 0 }, { -1, 1 },
 
 -- maxLen: longest path the bot tries; it scales with the move window (14 steps at the standard 5 s).
 local function randomPath(b, rng, maxLen)
-  local start = rng:int(1, 30)
+  local n = Board.size(b)
+  local start = rng:int(1, n)
+  -- Locked orbs (#18) cannot be picked up or entered. These draws happen only on a board with locks, so a run
+  -- without them draws exactly what it always did.
+  while Board.isLocked(b, start) do start = rng:int(1, n) end
   local len = rng:int(4, maxLen or 14)
   local path = { start }
   local prev
@@ -119,9 +123,10 @@ local function randomPath(b, rng, maxLen)
       local nc, nr = c + d[1], r + d[2]
       if Board.inBounds(b, nc, nr) then
         local j = Board.idx(b, nc, nr)
-        if j ~= prev then opts[#opts + 1] = j end
+        if j ~= prev and not Board.isLocked(b, j) then opts[#opts + 1] = j end
       end
     end
+    if #opts == 0 then break end
     local nxt = opts[rng:int(1, #opts)]
     path[#path + 1] = nxt
     prev, cur = cur, nxt
@@ -145,15 +150,23 @@ local function scoreCombos(run, combos)
     local e = run.enemies[i]
     if remaining[i] <= 0 then return end
     local st = e.status or {}
-    if st.comboShield and summary.total < st.comboShield.combos then return end
+    if not a.followUp and st.comboShield and summary.total < st.comboShield.combos then return end
     local am = ns.Orbs.mult(a.attr, e.attr)
     if st.absorb and st.absorb.attr == a.attr then
       dealt = dealt - a.raw * am
       return
     end
-    local d = a.raw * am
-    if st.shield then d = d * (1 - st.shield.reduce) end
-    d = math.max(1, d - (e.def or 0))
+    local d = a.raw * (a.followUp and 1 or am)
+    if not a.followUp and st.shield then d = d * (1 - st.shield.reduce) end
+    d = math.max(1, d - (a.followUp and 0 or (e.def or 0)))
+    if st.damageVoid or st.damageAbsorb or st.resolve then
+      local proxy = { hp = remaining[i], maxHp = e.maxHp, status = st }
+      local t = Combat.finishHit({ enemies = { proxy }, turn = run.turn }, 1, math.floor(d), nil, a)
+      if t.absorbed then dealt = dealt - t.amount else dealt = dealt + t.amount end
+      remaining[i] = proxy.hp
+      if t.killed then kills = kills + 1 end
+      return
+    end
     if d >= remaining[i] then
       dealt = dealt + remaining[i]
       remaining[i] = 0
@@ -185,7 +198,13 @@ local function scoreCombos(run, combos)
     for _, m in pairs(run.board.meta) do sum, n = sum + (m.dmg or 0), n + 1 end
     if n > 0 then defused = summary.orbs.bomb * (sum / n) / run.maxHp * 100 * 1.2 end
   end
+  -- Poison orbs (#19): matching them costs HP, so the bot counts the damage against the move.
+  local poisoned = 0
+  if summary.orbs.poison then
+    poisoned = summary.orbs.poison * math.max(1, math.floor(run.maxHp * Combat.POISON_ORB_PCT)) / run.maxHp * 100 * 1.5
+  end
   return (dealt / math.max(1, totalHp)) * 100 + kills * 15 + (used / run.maxHp) * 100 * w + summary.total * 1.5 + defused
+    - poisoned
 end
 
 local function choosePath(db, rng)
@@ -357,7 +376,8 @@ local HEROIC_LEVELS = { elwynn = { 8, 10 }, westfall = { 12, 14 }, deadmines = {
   blackfathom = { 24, 25 }, gnomeregan = { 25 } }
 if HEROIC then
   for _, d in ipairs(ns.DungeonOrder) do
-    for _, level in ipairs(HEROIC_LEVELS[d]) do
+    -- Revision 9: a dungeon without a Heroic version (the ranked Proving Grounds) has no levels here.
+    for _, level in ipairs(HEROIC_LEVELS[d] or {}) do
       for _, starter in ipairs({ "murloc", "kobold", "peon" }) do
         -- an evolved leader only where it could be evolved (Progression.evolveLevel, 12)
         local lead = ns.Starters[starter].leader
@@ -443,6 +463,18 @@ else
   end
 end
 
+-- Extra configurations are opt-in so the normal balance table stays identical.
+if FILTER and FILTER:find("leaders", 1, true) then
+  for _, key in ipairs({ "murloc_warrior", "red_whelp", "gnoll_shaman", "defias_conjurer",
+    "footman", "shadowfang_ragetooth", "prowler", "murloc_minor_oracle" }) do
+    CONFIGS[#CONFIGS + 1] = { name = "leaders " .. key, starter = "peon", dungeon = "westfall",
+      level = (key == "footman" or key == "murloc_minor_oracle") and 12 or 14, heroic = true,
+      roster = key == "murloc_warrior" and
+        { key, "murloc_oracle", "murloc_tidehunter", "murloc_forager", "water_elemental" } or
+        { key, "human_peasant", "gnome_tinker", "forsaken_gravedigger", "kobold_miner" } }
+  end
+end
+
 -- The p-th percentile (0..1) of a list of numbers (nearest rank). nil when empty.
 local function percentile(list, p)
   if #list == 0 then return nil end
@@ -455,7 +487,8 @@ end
 local pooled = {} -- [dungeon] = turns of every win (medals mode)
 
 print(string.format("runs=%d samples=%d", RUNS, SAMPLES))
-print(pad("config", 31) .. pad("win%", 7) .. pad("turns", 7) .. pad("p25", 6) .. pad("p50", 6) .. pad("floor", 7)
+local configWidth = FILTER and FILTER:find("leaders", 1, true) and 58 or 31
+print(pad("config", configWidth) .. pad("win%", 7) .. pad("turns", 7) .. pad("p25", 6) .. pad("p50", 6) .. pad("floor", 7)
   .. pad("mini", 7) .. pad("boss", 7) .. pad("hpLeft", 8) .. pad("diedOn", 10))
 for _, cfg in ipairs(CONFIGS) do
   local label = (cfg.name or cfg.starter) .. (cfg.evolve and "*" or "") .. (cfg.helper and "+helper" or "") .. " "
@@ -516,7 +549,7 @@ for _, cfg in ipairs(CONFIGS) do
     end
     local diedTxt = {}
     for f = 1, nFloors do if died[f] then diedTxt[#diedTxt + 1] = "F" .. f .. ":" .. died[f] end end
-    print(pad(label, 31) .. pad(string.format("%d", math.floor(wins / RUNS * 100 + 0.5)), 7)
+    print(pad(label, configWidth) .. pad(string.format("%d", math.floor(wins / RUNS * 100 + 0.5)), 7)
       .. pad(wins > 0 and f1(turnSum / wins) or "-", 7)
       .. pad(wins > 0 and string.format("%d", percentile(winTurns, 0.25)) or "-", 6)
       .. pad(wins > 0 and string.format("%d", percentile(winTurns, 0.5)) or "-", 6)

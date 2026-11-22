@@ -27,7 +27,73 @@ function Profile.new()
     bag = {},       -- [supplyKey] = count (Revision 3)
     loadout = {},   -- up to LOADOUT_MAX supply keys brought on the next run (a preference, Revision 3)
     lastSpend = nil, -- profile.nextRunId when gold was last spent (Game.nextGoal)
+    seen = {},      -- [creatureKey] = true once the creature was met as an enemy, shown as a drop or recruited
+                    -- (the Creature Book, #36). Optional: nil on an older save, filled by Profile.repair.
+    economy = nil,   -- Candles: balance, meter, weekly caps, keys and ledger (Core/Economy.lua); nil until the first grant
   }
+end
+
+-- Marks a creature as seen in the book, with every form it evolves into (a tooltip names the next form,
+-- so the book may too). Keys this build does not know are ignored. Returns true when something was new.
+function Profile.markSeen(p, key)
+  if type(p.seen) ~= "table" then p.seen = {} end
+  local new = false
+  local guard = 0
+  while type(key) == "string" and ns.Creatures and ns.Creatures[key] and guard < 8 do
+    if not p.seen[key] then p.seen[key] = true; new = true end
+    for _, branch in ipairs(ns.Creatures[key].evolutionChoices or {}) do
+      if ns.Creatures[branch] and not p.seen[branch] then p.seen[branch] = true; new = true end
+    end
+    key = ns.Creatures[key].evolvesTo
+    guard = guard + 1
+  end
+  return new
+end
+
+-- Marks every creature a floor's enemies show: the recruit each one can drop, and the enemy itself
+-- when it shares a creature's key (Lady Sarevess and the Crowd Pummeler stand on their own floors).
+function Profile.markEnemiesSeen(p, enemies)
+  if type(enemies) ~= "table" then return end
+  for _, e in ipairs(enemies) do
+    if type(e) == "table" then
+      Profile.markSeen(p, e.recruit)
+      Profile.markSeen(p, e.key)
+    end
+  end
+end
+
+-- Cleans the seen table (string keys, `true` values; unknown keys from a newer build are kept) and keeps
+-- every owned creature seen. On a save from before the book (no table at all) the field is rebuilt: every
+-- owned creature and every creature that can appear in a dungeon the profile has cleared counts as seen.
+function Profile.repairSeen(p)
+  local fresh = type(p.seen) ~= "table"
+  if fresh then p.seen = {} end
+  for k, v in pairs(p.seen) do
+    if type(k) ~= "string" or v ~= true then p.seen[k] = nil end
+  end
+  for _, e in pairs(p.collection) do
+    if type(e) == "table" then Profile.markSeen(p, e.key) end
+  end
+  if fresh and ns.Dungeons and ns.Enemies then
+    for key, d in pairs(ns.Dungeons) do
+      local prog = type(p.dungeons) == "table" and p.dungeons[key]
+      if type(prog) == "table" and (tonumber(prog.clears) or 0) >= 1 then
+        for _, spec in ipairs(d.floors or {}) do
+          local keys = {}
+          if spec.boss then keys[#keys + 1] = spec.boss end
+          if spec.elite then keys[#keys + 1] = spec.elite end
+          for _, k in ipairs(spec.adds or {}) do keys[#keys + 1] = k end
+          for _, k in ipairs(spec.pool or {}) do keys[#keys + 1] = k end
+          for _, k in ipairs(keys) do
+            local en = ns.Enemies[k]
+            if en then Profile.markSeen(p, en.recruit) end
+            Profile.markSeen(p, k)
+          end
+        end
+      end
+    end
+  end
+  return p.seen
 end
 
 Profile.LOADOUT_MAX = 2  -- supplies brought on a run
@@ -155,6 +221,12 @@ function Profile.repair(p)
   end
   if not Profile.validTeam(p.activeTeam) then p.activeTeam = 1 end
   if type(p.items) ~= "table" then p.items = {} end
+  for key, item in pairs(ns.Items or {}) do
+    if item.kind == "material" and p.items[key] ~= nil then
+      local n = tonumber(p.items[key])
+      p.items[key] = n and n == n and n < math.huge and math.min(9999, math.max(0, math.floor(n))) or 0
+    end
+  end
   if type(p.dungeons) ~= "table" then p.dungeons = {} end
   for key, prog in pairs(p.dungeons) do
     if type(prog) ~= "table" then p.dungeons[key] = nil
@@ -171,18 +243,33 @@ function Profile.repair(p)
   end
   if not p.dungeons.elwynn then p.dungeons.elwynn = d.dungeons.elwynn end
   p.dungeons.elwynn.unlocked = true
+  -- A dungeon with `openedBy` (Revision 9) opens once that dungeon has a clear: a save that cleared it before
+  -- the dungeon existed finds it open. Nothing else is granted.
+  for key, def in pairs(ns.Dungeons or {}) do
+    local by = type(def) == "table" and def.openedBy and p.dungeons[def.openedBy]
+    if type(by) == "table" and (tonumber(by.clears) or 0) >= 1 then
+      local prog = p.dungeons[key]
+      if type(prog) ~= "table" then prog = { clears = 0 }; p.dungeons[key] = prog end
+      prog.unlocked = true
+    end
+  end
+  -- Score-ranked dungeons (Revision 9): the personal bests and the claimed ranks. Optional, so an old save has none.
+  p.ranked = ns.Ranked.repair(p.ranked)
   if type(p.claimed) ~= "table" then p.claimed = {} end
   p.pity = Profile.pityCopy(p)
   p.contract = Profile.repairContract(p.contract)
   p.medals = Profile.repairMedals(p.medals)
   p.bag = Profile.repairBag(p.bag)
   p.loadout = Profile.repairLoadout(p.loadout)
+  -- Candles (Core/Economy.lua): optional, nil until the first one is earned.
+  if p.economy ~= nil and ns.Economy then p.economy = ns.Economy.repair(p.economy) end
   if p.lastSpend ~= nil then
     local n = tonumber(p.lastSpend)
     p.lastSpend = n and math.floor(n) or nil
   end
   if type(p.tutorial) ~= "table" then p.tutorial = d.tutorial end
   for k, v in pairs(d.tutorial) do if type(p.tutorial[k]) ~= "boolean" then p.tutorial[k] = v end end
+  Profile.repairSeen(p)
   -- An unknown starter key is kept (it still means "a starter was chosen").
   if p.starter ~= nil and type(p.starter) ~= "string" then p.starter = "unknown" end
   return p
@@ -192,6 +279,7 @@ function Profile.addCreature(p, key, runId)
   local uid = p.nextUid
   p.nextUid = uid + 1
   p.collection[uid] = { uid = uid, key = key, level = 1, xp = 0, skill = 0, acquired = runId or 0 }
+  Profile.markSeen(p, key)
   return uid
 end
 

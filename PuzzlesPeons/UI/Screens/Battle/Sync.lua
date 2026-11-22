@@ -41,6 +41,7 @@ end
 
 local function setBusy(busy)
   S.busy = busy
+  if busy and ns.Toasts then ns.Toasts.Hold() end   -- a Candle toast never sits beside a resolving move
   S.view:SetInputEnabled(not busy and ns.db and ns.db.run ~= nil)
   S.skip:SetShown(busy)
 end

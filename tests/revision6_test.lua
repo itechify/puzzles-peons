@@ -160,7 +160,7 @@ T.test("intentShort: every enemy action in fewer words", function()
     if not key:find("^t_") then
       local it = { action = a.action, text = a.name, amount = 100, hits = a.hits, n = a.n, turns = a.turns or 2, reduce = a.reduce or 0.5,
         attr = a.attr or "fire", combos = a.combos or 3, seconds = a.seconds or 1, from = a.from or "heal", to = a.to or "shadow",
-        mult = a.mult, slot = 1 }
+        mult = a.mult, threshold = a.threshold, slot = 1 }
       local full, short, body = Describe.intent(it, run), Describe.intentShort(it, run), Describe.intentShort(it, run, true)
       T.ok(#short <= #full, key .. ": " .. short .. " vs " .. full)
       T.ok(type(body) == "string" and body ~= "" and not body:find("nil"), key .. " body " .. tostring(body))
