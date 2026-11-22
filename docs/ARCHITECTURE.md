@@ -21,7 +21,8 @@ state. Reloading mid-presentation shows the committed state. Rewards are granted
 
 - **Core (pure Lua; no WoW API, no frames, no `GetTime`)**, loaded by `tests/loader.lua` in this order: `Util, RNG, Board, DragPath, Combat,
   Skills, Run, Profile, Progression, Save, Describe, Book, Game`.
-  Skills, Run, Profile, Progression, Economy, Save, Describe, Game`.
+  Skills, Run, Profile, Progression, Economy, Save, Describe, Book, Draws, Game`.
+  - `Draws` recruit draws for Candles: the pool, the rates, the pity and the saved generator. A commit layer of its own, see "Core/Draws API".
   - `Board` grid, matching, gravity, skyfall (`Board.resolve`); `DragPath` the swap path of a gesture; `RNG` the saved generator.
   - `Combat` formulas, targeting, enemy actions and statuses, Heroic modifiers; `Skills` actives, supplies, leader multipliers.
   - `Run` building and validating a run; `Profile` the profile shape, repair and recruiting; `Progression` levels, training, evolution, contracts, medals.
@@ -41,8 +42,8 @@ state. Reloading mid-presentation shows the committed state. Rewards are granted
 - **Content (pure data tables)**, defined after Core, read lazily by Core at call time so the order between Core and Content is free:
   `AssetIds` (verified client ids, written by the extraction tool), `Orbs`, `Skills` (actives, leaders, enemy actions), `Creatures` (and
   `Starters`), `Enemies`, `Dungeons` (and medals, Heroic specs, tutorial), `Items` (trophies and supplies).
-- **UI (presentation)**, in this order: `Theme, Widgets, Cards, TeamTabs, Data, Data/{Dungeons,Skills,Supplies,Results,Teams,Economy}, Sequencer, Sound, OrbArt, Models,
-  BoardView, MainFrame, Toasts, Earn, SelfCheck`, then `Screens/*`, then `Main.lua`.
+- **UI (presentation)**, in this order: `Theme, Widgets, Cards, TeamTabs, Data, Data/{Dungeons,Skills,Supplies,Results,Teams,Economy,Draws}, Sequencer, Sound, OrbArt, Models,
+  BoardView, MainFrame, Toasts, Earn, SelfCheck`, then `Screens/*` (with `Battle/Continue` after `Battle/Board`, and `Recruit` before `Settings`), then `Main.lua`.
   - `UI/Earn.lua` (`ns.Earn`) turns WoW events into Economy sources and `UI/Toasts.lua` (`ns.Toasts`) announces Candles; see "UI contracts".
   - `UI/Data.lua` (`ns.UI.Data`) is the **only** UI code that reads core data shapes; `Data/*` add to the same table.
   - Big screens are folders that share one table each, never globals: `ns.WidgetKit` (Widgets/Cards), `ns.BattleUI` (`Screens/Battle/*`: Effects, Shadow,
@@ -106,6 +107,7 @@ run = {
   earned = { xp, gold, drops, items, floors },
   stats = { ... },                        -- folded from each move's events (recap, defeat cause)
   result = nil | "victory" | "defeat" | "abandoned",
+  downed = nil | true, continues = nil | n,   -- the team fell and a continue is on offer (hp is 0); continues bought so far
 }
 ```
 `Run.validate(run)` decides whether a saved run can resume. It accepts a board only at 6 x 5 or 7 x 6 (`Run.isBoardSize`), reading the size from the board's own `cols` and `rows`; `repairBoardMaps` uses the same size. It accepts bomb cells and repairs the board maps: malformed or off-board flood
@@ -133,6 +135,7 @@ profile = {
   lastSpend = runId,                                               -- when gold was last spent (nextGoal)
   seen = { [creatureKey] = true },                                 -- the Creature Book (#36): met as an enemy, shown as a drop, recruited,
                                                                    -- or the next form of a known creature (Profile.markSeen, inside commits)
+  draws = nil | { rng, pity, count },                              -- recruit draws (Core/Draws.lua); nil until the first draw
   economy = nil | { balance, earned, spent, meter, serial, told, clock, keys = { [key] = expiry }, keyCount,
                     week = { ends, used = { [family] = n }, told = { [family] = true } },
                     log = { { n, t, a, s, d } } },                 -- Candles (Core/Economy.lua); nil until the first grant
@@ -165,6 +168,8 @@ newer build keeps its version and only gets what this build needs repaired. A sh
 - v6: a dungeon whose `unlock` target is closed opens it if the profile has `clears >= 1` (a save that beat the Deadmines finds Shadowfang open, with no notice and nothing granted).
 - (no version) Board mechanics add only the optional `board.fx` / `board.meta` fields, so no migration: an old run has neither and plays as before.
 - (no version) The board foundation (#4) adds only the optional `board.mods` field, so no migration: an old run has none and plays as before.
+- (no version) Recruit draws and continues (#43, #44) add only optional fields: `profile.draws`, `run.downed`, `run.continues` and `rewards.continues`.
+  An older build abandons a downed run it finds (0 HP) as it would any run it cannot resume.
 - (no version) Candles (#42) add only the optional `profile.economy` table (nil until the first grant, cleaned by `Economy.repair`) and the `toasts`
   setting (filled with its default like any setting), so no migration: an old save has no Candles and an older build keeps the table untouched.
 - (no version) Locked orbs (#18) and Poison orbs (#19) add no field: a lock is a `board.mods` entry and a Poison orb is a cell type (`Run` repair accepts it), so an old run has neither and plays as before.
@@ -183,11 +188,12 @@ newer build keeps its version and only gets what this build needs repaired. A sh
 | `Game.init(db)` | db (migrated); repairs invalid run/profile |
 | `Game.chooseStarter(db, starterKey)` | events (`recruit` x4) |
 | `Game.startRun(db, dungeonKey, seed?, opts?)` | run, events (`runStart`, `floorStart`); `opts.heroic` for the Heroic version; refusals `"runInProgress"`, `"unknownDungeon"`, `"locked"`, `"heroicLocked"`, `"noTeam"` spend no run id and leave the bag alone |
-| `Game.useActive(db, slot)` | ok, events, or `false, reason` (`"noTarget"` when every effect is a strike/gravity and every enemy is phased) |
-| `Game.useSupply(db, index)` | `true, events` or `false, reason` (`"noRun"`, `"badIndex"`, `"used"`, `"unknown"`); no turn passes |
+| `Game.useActive(db, slot, now?)` | ok, events, or `false, reason` (`"noTarget"` when every effect is a strike/gravity and every enemy is phased; `"downed"` while a continue is on offer) |
+| `Game.useSupply(db, index, now?)` | `true, events` or `false, reason` (`"noRun"`, `"downed"`, `"badIndex"`, `"used"`, `"unknown"`); no turn passes |
 | `Game.setTarget(db, enemyIndex)` | selects a target (clears it when that enemy is phased) |
 | `Game.moveTime(db)` | seconds for this turn (settings + leader + statuses - haste - fog, minimum 2) |
 | `Game.submitMove(db, path)` | events. Applies the path, resolves, attacks, enemy turn, floor change; on victory/defeat claims rewards into the profile, sets `db.lastResult`, sets `db.run = nil`. Rejections return no events plus a reason: `"noRun"`, `"noSwap"`, `"badPath"`, `"locked"` (the path starts on or enters a locked orb; no turn, no RNG drawn) |
+| `Game.submitMove(db, path, now?, opts?)` | events (`{}, "downed"` while a continue is on offer; `opts.offerContinue`: see "Continue after a defeat"). Applies the path, resolves, attacks, enemy turn, floor change; on victory/defeat claims rewards into the profile, sets `db.lastResult`, sets `db.run = nil`. Rejections return no events plus a reason: `"noRun"`, `"noSwap"`, `"badPath"` (no turn, no RNG drawn) |
 | `Game.abandonRun(db)` / `Game.ackResult(db)` | events (defeat-like result, 50% floor XP) / clears `db.lastResult` |
 | `Game.train(db, uid)` / `Game.evolve(db, uid)` / `Game.setTeamSlot(db, teamIdx, slot, uid)` | ok, reason (`setTeamSlot`: `teamIdx` 1..5, else `"badTeam"`) |
 | `Game.teams(db)` | the five team places: `{ index, active, empty, count, leader = creatureKey, members = { {slot, uid, key} } }` |
@@ -219,7 +225,7 @@ expires or rolls over and the sources marked `clock = true` (`heroic`, `daily`) 
 | `Economy.grant(db, source, key, amount, now, opts?)` | events, or `{}` plus `"badAmount"`, `"badSource"`, `"badKey"`, `"noProfile"`, `"noClock"`, `"duplicate"`, `"capped"`, `"full"`, `"keysFull"`. Pays once per `key` while the key lives; `opts = { detail, life }` |
 | `Economy.feed(db, source, key, now, opts?)` | events (a `currencyMeter` first). Adds the source's points to the meter; each full meter pays 1 (source `meter`, family `world`). Keyed sources count once per key; `opts.count` for several kills |
 | `Economy.earn(db, source, key, now, opts?)` | the one entry point for a source in `Economy.SOURCES`: feeds or grants its amount |
-| `Economy.spend(db, amount, reason, now?)` | `true, events` or `false, "badAmount" \| "noProfile" \| "funds"`. For the draw, continue and sink tickets |
+| `Economy.spend(db, amount, reason, now?)` | `true, events` or `false, "badAmount" \| "noProfile" \| "funds"`. Used by `Draws.draw` and `Game.continueRun`; `Economy.PRICE` holds the prices |
 | `Economy.balance(db)`, `Economy.canAfford(db, n)` | read only |
 | `Economy.summary(db, now)` | `{ balance, earned, spent, meter, meterSize, weekEnds, caps = { {family, used, max} }, log = { {n, t, amount, source, detail} } }` (newest first); creates nothing |
 | `Economy.unseen(db)`, `Economy.markSeen(db, serial)` | ledger entries not yet announced (oldest first) and the serial to mark; spends are never listed |
@@ -246,6 +252,44 @@ expires or rolls over and the sources marked `clock = true` (`heroic`, `daily`) 
   optional last argument for this; without it the two clock-bound grants are skipped and everything else is unchanged.
 - **Balance guard:** the economy reads and writes nothing a run's outcome depends on (`tests/economy_test.lua` plays one run with and
   without a clock; `tools/sim` output is byte-identical).
+
+## Core/Draws API (recruit draws; pure, takes `db`)
+
+`Core/Draws.lua` (`ns.Draws`) is a commit layer for `db.profile.draws = { rng, pity, count }` (optional, nil until the first draw,
+cleaned by `Draws.repair` from `Profile.repair`).
+
+| Function | Returns |
+|---|---|
+| `Draws.pool()` | `{ list = { {key, rarity, rate} }` (3-stars first, then by name)`, byRarity = { [r] = {keys} }` (sorted by key: what the roll indexes)`, rates = { [r] = chance }, rarities }`. The one function that decides who is in the pool; the screen lists it and the roll picks from it |
+| `Draws.eligible(key)` | in the pool: not `retired`, `contractOnly` or an evolved form, a rarity in `Draws.RATES` (2 and 3), and a drop source (`Book.appearances(key)` has `drop`) |
+| `Draws.info(db)` | `{ price, balance, affordable, count, pity, pityAt, guaranteedIn, pool }`; creates nothing |
+| `Draws.draw(db, now?, seed?)` | `true, events` or `false, "noProfile" \| "noStarter" \| "emptyPool" \| "funds"`. Checks first, then spends (`Economy.spend`, ledger text "Recruit draw"), rolls and recruits (`Profile.recruit`) in one call; a refusal changes nothing and draws no random number |
+
+- `Draws.RATES = { [3] = 0.10, [2] = 0.90 }`, `Draws.PITY = 15`, `Draws.TOP = 3`; the price is `Economy.PRICE.draw` (`Economy.PRICE = { draw = 5, continue = 2 }`
+  is the one place prices live). A rarity with no creature gives its share to the others, so the rates always sum to 1.
+- The generator is `ns.RNG` on `draws.rng` (saved after every draw). `seed` only starts it on the first draw (the UI passes the time); without one it is
+  derived from the profile. A roll always takes two numbers (rarity, then index), so the stream is the same whether or not the pity fired. `run.rng` is never touched.
+- `pity` counts draws since the last 3-star; at `PITY - 1` the next draw is forced to the top rarity. `guaranteedIn = PITY - pity`.
+- Events: the `currencySpend`, then `draw {key, rarity, pity?, price, balance, count, guaranteedIn}` and `recruit {uid, key, duplicate, skill, gold?, cdFrom?, cdTo?, draw = true}`.
+
+## Continue after a defeat (in `Core/Game`)
+
+- `Game.submitMove(db, path, now?, opts?)`: with `opts.offerContinue` a lethal move leaves the run **downed** when a continue can be bought (continues left and
+  the Candles for one): `run.hp = 0`, `run.downed = true`, the floor kept, and the log ends with `downed {price, balance, used, left}` instead of `defeat`.
+  Without the option (tests, the simulator, any caller that cannot show the offer) a lethal move ends the run exactly as before. The battle screen is the only
+  caller that passes it.
+- While downed, `submitMove` returns `{}, "downed"` and `useActive` / `useSupply` return `false, "downed"`; nothing changes.
+- `Game.continueInfo(db)`: `{ price, balance, affordable, used, max, left, downed }`, nil without a run. `Game.MAX_CONTINUES = 2`.
+- `Game.continueRun(db, now?)`: `true, events` or `false, "noRun" | "notDowned" | "noContinues" | "funds"`. Spends `Economy.PRICE.continue` (ledger text "Continue")
+  and restores the team in one call: a swapped leader back first (`Combat.swapLeader`), binds, changed attributes and skill delays (cd above `cdMax`) undone,
+  `status.poison / haste / veil / atkDown / rcvDown` cleared, totals recomputed, `hp = maxHp`, `downed = nil`, `run.continues + 1`. The team's own statuses
+  (`shield`, `moveBonus`, `buffs`, `bonusCombos`, `noSkyfall`), the board with its hazards, the enemies and `run.rng` are untouched. The log is the spend, then
+  `continue {n, price, balance, hp, maxHp, rcv, cleared = {names}, swapSlot?, team, teamStatus}`; `swapSlot` and the snapshot are the same fields a swap expiry
+  sends, and the events go through `trackStats`, so the damage tally follows the leader back.
+- `Game.giveUp(db)`: events of the defeat (`finishRun`), or `{}` plus `"noRun" | "notDowned"`. `Game.abandonRun` on a downed run also finishes it as `"defeat"`.
+- `Run.validate` accepts 0 HP only with `downed == true` (and drops a `downed` flag on a run with HP), and cleans `run.continues`. So the offer survives a load.
+- A continued run: `rewards.continues = n`; `Progression.medalsMet` never returns `swift` and `medalProgress` marks the Swift record `continued = true, met = false`;
+  `prog.best` / `heroicBest` are not updated. Everything else in `finishRun` is unchanged.
 
 ## Event log (returned by `Game.*`, presented in order)
 
@@ -399,7 +443,7 @@ medals (medal gold goes to `profile.gold` but is not in `rewards.gold`); `reward
   `unlock` effect, and `Present.poisonOrbs` shows "-N POISON" over the HP bar. First-time hints: `locks` and `poisonOrbs` (`Screens/Battle/Hints.lua`).
 - `ns.BoardView.new(parent, opts)`: `:SetBoard`, `:SetInputEnabled`, `:SetMoveTime`; callbacks `onMoveFinished(path)`, `onPickup()`, `onSwap(n)`; `:PlaySteps(steps, opts, onCombo, onDone)`, `:PlayChanged(cells, toType, onDone)`,
   `:CancelDrag()` (restores the board if no swap happened; returns the path or nil), `:IsDragging()`, `:FinishAnimations()`. OnUpdate runs only while dragging or animating.
-- Screens: `ns.Screens[name] = { create(parent) -> frame, show(frame, ...), hide(frame) }`; `ns.UI.Show(name, ...)` switches. Screen names: `home` (also `dungeons`), `starter`, `team`, `book`, `battle`, `results`, `settings`.
+- Screens: `ns.Screens[name] = { create(parent) -> frame, show(frame, ...), hide(frame) }`; `ns.UI.Show(name, ...)` switches. Screen names: `home` (also `dungeons`), `starter`, `team`, `recruit`, `book`, `battle`, `results`, `settings`.
 - Nav strip: four buttons (Dungeons, Team, Book, Settings), 90 px each; `book` is a nav screen and is remembered as where the player was.
 - Book (`Screens/Book.lua`, data through `Data/Book.lua`): a mode switch (`settings.bookMode`: all, family, dungeon), a detail panel (`detail.awakenings` is an empty line reserved for awakenings), and a
   `W.ScrollList` of rows (a group header row, or up to seven book cards). A book card is its own widget (not `W.CreatureCard`): an unknown entry gets the generic question-mark icon, no stars, no level and the "???" mark.
@@ -438,6 +482,15 @@ medals (medal gold goes to `profile.gold` but is not in `rewards.gold`); `reward
   toast. A toast on screen when combat starts (`SetCombat(true)`) or when a drag or a move starts (`Toasts.Hold()`, called by the battle screen's `setBusy`
   and `_onPickup`) goes back to the head of the queue. One unnamed frame under UIParent in the DIALOG strata, no mouse input, docked beside the window or at the top of the screen. It is not in the
   window's strata on purpose: the window raises itself over everything in HIGH when it opens, and a frame there lifted it over its own nav strip.
+- Recruit (`UI/Screens/Recruit.lua`, screen name `recruit`, a nav item between Team and Book; `UI.CanRecruit()` and a click on the title-bar balance open it from
+  any nav screen): the offer panel with the pity line and the Draw button (off with its reason when the Candles are short), and the pool as a scroll list of
+  12 rows (card, name, "Owned", rate). `UI/Data/Draws.lua` adds `D.drawInfo()`, `D.draw()` (commits, returns what the reveal shows), `D.continueOffer()`,
+  `D.continueRun()`, `D.giveUp()`. The reveal is a `W.Timeline` over the screen; its two buttons are hidden until the end so a skip click can never land on
+  "Draw again".
+- Battle, the continue offer (`UI/Screens/Battle/Continue.lua`): `BU.refreshContinue()` runs at the end of every `_sync` and shows a panel over the board
+  whenever `run.downed` (built on first use); `setBusy` keeps the board's input off and the hints stay hidden while it is up. `Battle._onContinue` /
+  `_onGiveUp` call the core and present its events; `Present.downed` and `Present.continue` are the two presenter steps (the continue applies the event's team
+  snapshot like a swap expiry does).
 - Results read `db.lastResult` only through `ns.UI.Data.result()`; they show a defeat tip from `recap.cause`, medals still to earn, a supplies line, camp XP and contract lines, and the Heroic badge.
 
 ## Interruption policy

@@ -140,6 +140,18 @@ server time, the reset times, the GUID, the three strings and this session's cou
       the number clears the Menu button.
 - [ ] A second character on the account: its quests pay, and the weekly caps in the tooltip are the same ones the first character used up.
 
+## Recruit draws and continues (#43, #44)
+No new WoW API: both features use frames, font strings, textures and `C_Timer` the addon already used, so the API audit has nothing new to confirm.
+- [ ] The nav strip's five buttons (Dungeons, Team, Recruit, Book, Settings) fit their 70 px with the client's font, and the Team badge still sits on its corner.
+- [ ] Recruit: the pool list scrolls with the wheel over its rows, every rate is readable, "Owned" does not touch the rate, and the Draw button's reason shows
+      in its tooltip when the Candles are short. A click on the Candle balance in the title bar opens the screen (and does nothing during a battle).
+- [ ] A draw: the reveal's card pops in without a flash of the full-size card, a click anywhere skips it, and "Draw again" cannot be hit by the skip click.
+      `/reload` right after a draw: the creature is in the collection and the Candles were spent once.
+- [ ] The continue offer sits over the board without covering the team cards or the HP bar, its two lines of small print fit, and the orbs under its
+      shade take no clicks. Esc, combat hide and `/reload` bring the offer back. Continue fills the HP bar and removes the Bound ribbons and debuff chips.
+- [ ] Results after a continued run: "Continued once" fits on the recap line with the other figures, and a missed Swift reads "N turns or fewer and no continue".
+- Emulator evidence: scenarios `recruit` and `continue` in `tools/qa/scenarios.mjs`, screenshots from `tools/qa/shots_spend.mjs`.
+
 ## API audit
 `python -I tools/qa/api_audit/audit.py` checks the addon's API use offline against the Forever docs and loaded UI source; its open items are folded into the groups above
 (`PlaySoundFile`, `C_AddOns.GetAddOnMetadata`). Add any new API the addon starts using to that audit and to the relevant group here.

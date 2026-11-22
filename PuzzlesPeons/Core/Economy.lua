@@ -27,6 +27,9 @@ Economy.NAME, Economy.NAME_ONE = "Candles", "Candle"
 Economy.ICON = "kobold"        -- a Theme.Icon key: the verified candle icon
 Economy.METER = 100            -- meter points that pay one Candle
 Economy.MAX_BALANCE = 99999
+-- What Candles buy, in one place: a recruit draw (Core/Draws.lua) and a continue after a defeat
+-- (Game.continueRun).
+Economy.PRICE = { draw = 5, continue = 2 }
 Economy.LOG_MAX = 30
 Economy.KEYS_MAX = 2000
 

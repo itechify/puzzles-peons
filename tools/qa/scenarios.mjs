@@ -5572,6 +5572,368 @@ function evolutionArtScenario(ctx, uiScale) {
 scenario('evolutionart', 'verified art on Team, Book and Results; branch skills visible; self-check covers all forms', (ctx) => evolutionArtScenario(ctx, 1));
 scenario('evolutionart-small', 'evolution art and branch skills at minimum UI scale', (ctx) => evolutionArtScenario(ctx, 0.64));
 
+// Recruit draws (#43) and the continue after a defeat (#44): what Candles buy.
+const RECRUIT = 'PP_PROBE.screens.recruit';
+const giveCandles = (qa, n, key = 'qa') => qa.lua1(`PP_NS.Economy.grant(PuzzlesPeonsDB, "gift", "${key}", ${n}, 1795017600); PP_NS.UI.RefreshCurrency(); return 1`);
+const drawsState = (qa) => qa.lua1('local d = PuzzlesPeonsDB.profile.draws; if not d then return "none" end return d.count .. "/" .. d.pity');
+const owned = (qa) => qa.lua1('local n = 0 for _ in pairs(PuzzlesPeonsDB.profile.collection) do n = n + 1 end return n');
+// The creature the saved generator will give next (the core's own roll on a copy of the state).
+const nextDraw = (qa) => qa.lua1(`local D = PP_NS.Draws; local d = PuzzlesPeonsDB.profile.draws; local pool = D.pool()
+  local forced = d.pity >= D.PITY - 1 and D.TOP or nil
+  local key = D._roll(pool, PP_NS.RNG.new(d.rng), forced)
+  return PP_NS.Creatures[key].name`);
+const revealText = (qa) => qa.lua1(`local r = ${RECRUIT}.reveal; if not r:IsVisible() then return "hidden" end
+  return r.head:GetText() .. " | " .. r.name:GetText() .. " | " .. (r.result:GetText() or ""):gsub("\\n", " / ")`);
+const revealButtons = (qa) => qa.lua1(`local r = ${RECRUIT}.reveal; return r.again:IsVisible() and r.done:IsVisible()`) === true;
+
+scenario('recruit', 'recruit draws (#43) through the real UI: the Recruit nav button and the title-bar balance open the screen, the pool and every rate are listed before a Candle is spent and match the core, a draw is committed before its reveal (and survives a /reload mid-reveal), a click skips the reveal, the saved generator decides the creature, the pity line and its certain 3-star, a duplicate raises the skill then pays gold, and the button refuses without the Candles', (ctx) => {
+  const qa = ctx.make({ seed: 4343 });
+  const w = qa.w;
+  qa.chooseStarter('kobold');
+  qa.lua1('PuzzlesPeonsDB.profile.tutorial.drag = true; return 1');
+  toHome(qa);
+
+  // --- The nav strip has five buttons now: all on screen, none overlapping, every label whole.
+  const nav = ['home', 'team', 'recruit', 'book', 'settings'].map((k) => rectOf(qa, `PuzzlesPeonsFrame.nav.buttons.${k}`));
+  qa.check(nav.every((r) => !!r), 'five nav buttons are visible');
+  let apart = true;
+  for (let i = 1; i < nav.length; i++) if (!(nav[i].l >= nav[i - 1].r)) apart = false;
+  qa.check(apart, `the nav buttons do not overlap (${nav.map((r) => r && r.l.toFixed(0) + '-' + r.r.toFixed(0)).join(' ')})`);
+
+  // --- Without Candles: the screen opens, lists the pool, and the button says why it will not draw.
+  qa.mustClickText('Recruit');
+  qa.advance(200);
+  qa.check(qa.screen() === 'recruit', `the Recruit nav button opens the screen (${qa.screen()})`);
+  qa.check(qa.lua1(`return ${RECRUIT}.draw.label:GetText()`) === 'Draw: 5 Candles', 'the button shows the price');
+  qa.check(qa.lua1(`return ${RECRUIT}.draw.ppDisabled`) === true, 'with no Candles the button is off');
+  qa.check(/You need 5 Candles and have 0\./.test(qa.tipOf(`${RECRUIT}.draw`)), `its tooltip says why (${qa.tip()})`);
+  qa.unhover();
+  qa.clickRegion(`${RECRUIT}.draw`, 'Draw');
+  qa.advance(200);
+  qa.check(drawsState(qa) === 'none' && qa.lua1(`return ${RECRUIT}.reveal:IsShown()`) === false, 'a click without Candles draws nothing');
+  // The pool on screen is the core's pool, row for row, with the same rates.
+  const corePool = qa.lua1(`local out = {} for _, e in ipairs(PP_NS.Draws.pool().list) do
+    out[#out + 1] = PP_NS.Creatures[e.key].name .. "=" .. PP_NS.Describe.drawRate(e.rate) end return table.concat(out, ";")`);
+  const shown = qa.lua1(`local out = {} for _, it in ipairs(${RECRUIT}.list.items) do out[#out + 1] = it.name .. "=" .. it.rate end return table.concat(out, ";")`);
+  qa.check(shown === corePool && shown.split(';').length >= 20, `the list is the core's pool with its rates (${shown.split(';').length} rows)`);
+  qa.check(!/Harvest Reaper|Kobold Gemcutter|Tidewall|Master Tinker|Wailing Banshee|Tidecaller|Geomancer|Mine Skeleton|Kobold Vermin/.test(shown),
+    'no contract-only, starter-only, evolved, retired or 1-star creature is in it');
+  const line = qa.lua1(`return ${RECRUIT}.poolLine:GetText()`);
+  qa.check(/^\d+ creatures: 3-star 10%, 2-star 90%$/.test(line), `the rates by rarity are on screen (${line})`);
+  qa.check(qa.lua1(`return ${RECRUIT}.offer.pity:GetText()`) === 'A 3-star is certain within 15 draws.', 'so is the pity rule');
+  // Every row can be reached with the wheel, and a row's tooltip gives its rate and what the player owns.
+  qa.wheel(`${RECRUIT}.list`, -1, 30);
+  const lastName = shown.split(';').pop().split('=')[0];
+  qa.check(qa.exact(lastName).length === 1, `the wheel reaches the last creature (${lastName})`);
+  qa.wheel(`${RECRUIT}.list`, 1, 30);
+  const tip = qa.tipOf(`${RECRUIT}.list.cells[1]`);
+  qa.check(/3-star\. 1\.25% of draws\. \| Not in your collection yet\.$/.test(tip), `a row's tooltip has its rate and state, and no pointer to a Book page that is still "???" (${tip})`);
+  // Shown to two decimals, the rows add up to 100% within rounding.
+  const rateSum = shown.split(';').reduce((sum, row) => sum + Number(row.split('=')[1].replace('%', '')), 0);
+  qa.check(Math.abs(rateSum - 100) < 0.2, `the rates on screen add up to 100% (${rateSum.toFixed(2)})`);
+  qa.unhover();
+
+  // --- A draw: committed at the click, then revealed.
+  giveCandles(qa, 26);
+  toHome(qa);
+  // The balance in the title bar opens the screen too.
+  qa.check(/Click to spend them on a recruit draw\./.test(qa.tipOf('PuzzlesPeonsFrame.candles')), `the balance's tooltip says it can be clicked (${qa.tip().slice(-80)})`);
+  qa.clickRegion('PuzzlesPeonsFrame.candles', 'the Candle balance');
+  qa.advance(200);
+  qa.check(qa.screen() === 'recruit', `a click on the balance opens Recruit (${qa.screen()})`);
+  qa.check(qa.lua1(`return ${RECRUIT}.draw.ppDisabled`) !== true, 'with Candles the button is on');
+  drainToasts(qa);   // the toast for the Candles this scenario was given
+  const before = owned(qa);
+  qa.clickRegion(`${RECRUIT}.draw`, 'Draw');
+  // No time has passed: the Candles are spent and the creature is in the collection before the reveal moves.
+  qa.check(candles(qa) === 21 && drawsState(qa).startsWith('1/') && owned(qa) === before + 1, `the draw is committed at the click (${candles(qa)} Candles, ${drawsState(qa)}, ${owned(qa)} creatures)`);
+  qa.check(candleHeader(qa) === '21', `the header shows the new balance (${candleHeader(qa)})`);
+  qa.check(qa.lua1(`return ${RECRUIT}.reveal:IsVisible()`) === true && !revealButtons(qa), 'the reveal is up and its buttons are not there yet');
+  qa.advance(1500);
+  const first = revealText(qa);
+  const firstName = first.split(' | ')[1];
+  qa.check(/^A (new recruit|3-star!) \| .+ \| New recruit$/.test(first) && revealButtons(qa), `the reveal names the new creature and ends on its buttons (${first})`);
+  qa.check(qa.lua1(`local n = 0 for _, e in pairs(PuzzlesPeonsDB.profile.collection) do if PP_NS.Creatures[e.key].name == "${firstName.replace(/"/g, '\\"')}" then n = n + 1 end end return n`) === 1,
+    'that creature is in the collection');
+  qa.checkIdle('after a reveal', 500);
+  qa.check(qa.lua1('return PP_NS.Toasts.State().shown') === false && qa.lua1('return #PP_NS.Economy.unseen(PuzzlesPeonsDB)') === 0, 'spending Candles never toasts');
+  qa.check(qa.lua1(`return ${RECRUIT}.reveal.again.label:GetText()`) === 'Draw: 5 Candles', 'the reveal offers another draw at the same price');
+
+  // --- "Draw again": the saved generator decides, and a click anywhere skips the reveal.
+  let want = nextDraw(qa);
+  qa.clickRegion(`${RECRUIT}.reveal.again`, 'Draw again');
+  qa.check(candles(qa) === 16 && !revealButtons(qa), 'another draw, and the buttons are away again');
+  qa.w.click(...qa.centerOf(`${RECRUIT}.reveal`));
+  qa.advance(16);
+  qa.check(revealButtons(qa) && revealText(qa).split(' | ')[1] === want, `a click skips to the end, on the creature the saved generator held (${want}; ${revealText(qa)})`);
+  qa.check(candles(qa) === 16, 'the skip click did not draw again');
+  qa.clickRegion(`${RECRUIT}.reveal.done`, 'Done');
+  qa.advance(100);
+  qa.check(qa.lua1(`return ${RECRUIT}.reveal:IsShown()`) === false, 'Done closes the reveal');
+
+  // --- /reload in the middle of a reveal: the creature is owned, nothing is spent twice, no reveal comes back.
+  want = nextDraw(qa);
+  const n3 = owned(qa);
+  qa.clickRegion(`${RECRUIT}.draw`, 'Draw');
+  qa.advance(100);
+  qa.reload(cov); qa.open();
+  qa.check(candles(qa) === 11 && drawsState(qa).startsWith('3/'), `after /reload mid-reveal the draw stands, paid once (${candles(qa)} Candles, ${drawsState(qa)})`);
+  qa.check(qa.lua1(`for _, e in pairs(PuzzlesPeonsDB.profile.collection) do if PP_NS.Creatures[e.key].name == "${want.replace(/"/g, '\\"')}" then return true end end return false`) === true
+    && owned(qa) >= n3, `the creature drawn is in the collection (${want})`);
+  qa.check(qa.screen() === 'recruit' && qa.lua1(`return ${RECRUIT}.reveal:IsShown()`) === false, `the window reopens on Recruit with no reveal (${qa.screen()})`);
+
+  // --- The pity: 14 draws without a 3-star (state set-up), then the certain one.
+  qa.lua1('PuzzlesPeonsDB.profile.draws.pity = 14; PP_NS.UI.Refresh(); return 1');
+  qa.check(qa.lua1(`return ${RECRUIT}.offer.pity:GetText()`) === 'Your next draw is a certain 3-star.', 'at 14 the screen says the next draw is certain');
+  want = nextDraw(qa);
+  qa.clickRegion(`${RECRUIT}.draw`, 'Draw');
+  qa.advance(1500);
+  let rv = revealText(qa);
+  qa.check(rv.startsWith('A certain 3-star! | ' + want) && qa.lua1(`for k, c in pairs(PP_NS.Creatures) do if c.name == "${want.replace(/"/g, '\\"')}" then return c.rarity end end`) === 3,
+    `the 15th draw is a 3-star and says so (${rv})`);
+  qa.clickRegion(`${RECRUIT}.reveal.done`, 'Done');
+  qa.advance(100);
+  qa.check(qa.lua1(`return ${RECRUIT}.offer.pity:GetText()`) === 'A 3-star is certain within 15 draws.' && drawsState(qa) === '4/0', `and the count starts over (${drawsState(qa)})`);
+  qa.check(candles(qa) === 6, `6 Candles left (${candles(qa)})`);
+
+  // --- A duplicate (the generator set to give a creature already owned): a skill level, like a drop.
+  const dupSeed = qa.lua1(`local D = PP_NS.Draws; local pool = D.pool(); local p = PuzzlesPeonsDB.profile
+    for seed = 1, 5000 do
+      local key = D._roll(pool, PP_NS.RNG.new(seed), nil)
+      local e = PP_NS.Profile.findByKey(p, key)
+      if e and (e.skill or 0) < PP_NS.Progression.skillCap(key) then p.draws.rng = seed; return PP_NS.Creatures[key].name end
+    end return nil`);
+  if (qa.check(!!dupSeed, 'a seed that gives an owned creature exists')) {
+    const n = owned(qa);
+    qa.clickRegion(`${RECRUIT}.draw`, 'Draw');
+    qa.advance(1500);
+    rv = revealText(qa);
+    qa.check(new RegExp('^A (familiar face|3-star!) \\| ' + dupSeed.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ' \\| You own it already\\. / Skill Lv 1').test(rv) && owned(qa) === n,
+      `a duplicate raises the skill and adds no second copy (${rv})`);
+    // Only 1 Candle is left: the reveal's own button refuses too.
+    qa.check(candles(qa) === 1 && qa.lua1(`return ${RECRUIT}.reveal.again.ppDisabled`) === true, 'with 1 Candle left "Draw again" is off');
+    qa.clickRegion(`${RECRUIT}.reveal.done`, 'Done');
+    qa.advance(100);
+    const row = qa.lua1(`for _, it in ipairs(${RECRUIT}.list.items) do if it.name == "${dupSeed.replace(/"/g, '\\"')}" then return tostring(it.owned) .. "|" .. it.tip end end`);
+    qa.check(/^Owned\|You own it\. Another copy raises its skill level \(1 of \d now\)\.|^Owned\|You own it at full skill/.test(row), `its row says it is owned and what a copy does (${row})`);
+    const ownedTip = qa.lua1(`for i, c in ipairs(${RECRUIT}.list.cells) do if c:IsVisible() and c.item and c.item.name == "${dupSeed.replace(/"/g, '\\"')}" then return i end end return 0`);
+    if (ownedTip > 0) qa.check(/The Book has its skills and where it drops\.$/.test(qa.tipOf(`${RECRUIT}.list.cells[${ownedTip}]`)), `an owned creature's tooltip points at the Book (${qa.tip().slice(-60)})`);
+    qa.unhover();
+  }
+  qa.check(qa.lua1(`return ${RECRUIT}.draw.ppDisabled`) === true && /You need 5 Candles and have 1\./.test(qa.tipOf(`${RECRUIT}.draw`)), 'the Draw button is off again and says why');
+  qa.unhover();
+
+  // --- A duplicate at full skill pays gold (state set-up: that creature's skill at its cap).
+  if (dupSeed) {
+    giveCandles(qa, 4, 'qa2');
+    const gold = qa.lua1(`local p = PuzzlesPeonsDB.profile
+      for _, e in pairs(p.collection) do if PP_NS.Creatures[e.key].name == "${dupSeed.replace(/"/g, '\\"')}" then e.skill = PP_NS.Progression.skillCap(e.key) end end
+      return p.gold`);
+    qa.lua1(`local D = PP_NS.Draws; local pool = D.pool(); local p = PuzzlesPeonsDB.profile
+      for seed = 1, 5000 do
+        if PP_NS.Creatures[D._roll(pool, PP_NS.RNG.new(seed), nil)].name == "${dupSeed.replace(/"/g, '\\"')}" then p.draws.rng = seed; break end
+      end
+      PP_NS.UI.Refresh(); return 1`);
+    qa.clickRegion(`${RECRUIT}.draw`, 'Draw');
+    qa.advance(1500);
+    rv = revealText(qa);
+    const gold2 = qa.lua1('return PuzzlesPeonsDB.profile.gold');
+    qa.check(/You own it already\. \/ Max skill: \+\d+ gold$/.test(rv) && gold2 > gold, `at full skill a duplicate pays gold (${rv}; ${gold} -> ${gold2})`);
+    qa.clickRegion(`${RECRUIT}.reveal.done`, 'Done');
+    qa.advance(100);
+  }
+
+  // --- From a battle the balance is no way into Recruit.
+  qa.startDungeon('elwynn');
+  qa.settle();
+  qa.clickRegion('PuzzlesPeonsFrame.candles', 'the Candle balance');
+  qa.advance(200);
+  qa.check(qa.screen() === 'battle', `a click on the balance during a battle stays in the battle (${qa.screen()})`);
+  qa.check(!/Click to spend/.test(qa.tipOf('PuzzlesPeonsFrame.candles')), 'and its tooltip does not offer it');
+  qa.unhover();
+  ctx.info.push(`draws ${drawsState(qa)}, ${candles(qa)} Candles left`);
+});
+
+const BSC = 'PP_NS.Screens.battle._state()';
+// State set-up: the next enemy turn kills the team (1 HP left, every enemy about to hit for more than it has).
+const makeLethal = (qa) => qa.lua1(`local run = PuzzlesPeonsDB.run; run.hp = 1; run.status.shield = nil
+  for _, e in ipairs(run.enemies) do
+    if not e.dead then e.cd = 1; e.intent = { key = "bite", action = "attack", text = "Bite", amount = 99999, hits = 1 } end
+  end
+  PP_NS.Screens.battle._sync(false); return 1`);
+const offerShown = (qa) => qa.lua1(`local c = ${BSC}.continue; return c ~= nil and c:IsVisible()`) === true;
+const runLine = (qa) => qa.lua1('local r = PuzzlesPeonsDB.run; if not r then return "none" end return r.hp .. "/" .. r.maxHp .. " floor " .. r.floor .. " turn " .. r.turn .. " c" .. tostring(r.continues or 0) .. (r.downed and " downed" or "")');
+// Plays the lethal move with a real drag and waits for the screen to settle.
+function fall(qa) {
+  makeLethal(qa);
+  qa.drag(qa.plan({ weak: true }));
+  qa.settle();
+  qa.advance(700);
+}
+
+scenario('continue', 'the continue after a defeat (#44) through the real UI: with the Candles a lethal move leaves the run downed behind an offer (price, balance, the Swift rule), the board and cards take no input, the offer survives Esc, Menu and /reload, Continue spends 2 Candles and restores full HP with binds and debuffs cleared, the second is the last, a third defeat is final, Give up and Abandon end as a defeat, no offer without the Candles, and a continued win shows it and earns no Swift', (ctx) => {
+  const qa = ctx.make({ seed: 4444 });
+  qa.chooseStarter('kobold');
+  // A team that is in no danger on its own in Elwynn, so every defeat here is the forced one.
+  setupTeam(qa, ['murloc_tidehunter', 'murloc_forager', 'murloc_oracle', 'murloc_coastrunner', 'kobold_geomancer'], 15);
+
+  // --- No Candles: a defeat goes straight to the results, as it always did.
+  if (!qa.startDungeon('elwynn')) return;
+  qa.settle();
+  fall(qa);
+  qa.check(qa.screen() === 'results' && qa.lua1('return PuzzlesPeonsDB.lastResult.result') === 'defeat' && !qa.runExists(), `without Candles the defeat is final at once (${qa.screen()})`);
+  qa.leaveResults('Continue');
+
+  // --- With Candles: the run waits downed behind the offer.
+  giveCandles(qa, 9);
+  if (!qa.startDungeon('elwynn')) return;
+  qa.settle();
+  // Debuffs for the continue to clear (state set-up): poison, a bind, weakened attack, a delayed skill.
+  qa.lua1(`local run = PuzzlesPeonsDB.run
+    run.status.poison = { dmg = 3, turns = 5 }; run.status.atkDown = { reduce = 0.25, turns = 5 }
+    run.team[2].bound = 4; run.team[3].cd = run.team[3].cdMax + 3
+    run.status.moveBonus = { seconds = 2, turns = 9 }
+    PP_NS.Screens.battle._sync(false); return 1`);
+  const floor = qa.lua1('return PuzzlesPeonsDB.run.floor');
+  fall(qa);
+  qa.check(qa.screen() === 'battle' && qa.runExists() && /^0\/\d+ floor \d+ turn 1 c0 downed$/.test(runLine(qa)) && qa.lua1('return PuzzlesPeonsDB.lastResult == nil') === true,
+    `the lethal move leaves the run downed on its floor, with no result yet (${runLine(qa)})`);
+  qa.check(offerShown(qa), 'the continue offer is up');
+  const offer = qa.lua1(`local p = ${BSC}.continue.panel; return p.title:GetText() .. " | " .. p.what:GetText() .. " | " .. p.cost:GetText() .. " | " .. p.note:GetText():gsub("\\n", " / ") .. " | " .. p.accept.label:GetText() .. " | " .. p.decline.label:GetText()`);
+  qa.check(offer === 'Your team has fallen | Stand up with full HP on this floor. Binds and debuffs are cleared. | A continue costs 2 Candles. You have 9. | A run you continue cannot earn the Swift medal. / You can continue 2 times in one run. | Continue: 2 Candles | Give up',
+    `it shows the price, the balance and the Swift rule (${offer})`);
+  // It sits over the board, inside the window.
+  const panel = rectOf(qa, `${BSC}.continue.panel`), board = rectOf(qa, `${BSC}.view.frame`), win = rectOf(qa, 'PuzzlesPeonsFrame');
+  qa.check(panel.l >= board.l && panel.r <= board.r && panel.b >= board.b && panel.t <= board.t && panel.l >= win.l && panel.r <= win.r, `the panel is inside the board area (${JSON.stringify(panel)})`);
+  qa.check(/full HP/.test(qa.tipOf(`${BSC}.continue.panel.accept`)) && /half of the XP and gold/.test(qa.tipOf(`${BSC}.continue.panel.decline`)), 'both buttons explain themselves');
+  qa.unhover();
+  // Nothing can be played: a drag, a card and the hints wait for the answer.
+  const snap = runLine(qa);
+  qa.drag([8, 9, 10]); qa.advance(300);
+  qa.clickRegion(`${BSC}.cards[1]`, 'card 1'); qa.advance(300);
+  qa.check(runLine(qa) === snap && qa.lua1(`return ${BSC}.view.inputEnabled`) === false, `the board and the cards take no input while the offer is up (${runLine(qa)})`);
+  qa.check(qa.lua1(`return ${BSC}.hint:IsVisible()`) !== true, 'no hint shows over the offer');
+  qa.check(candles(qa) === 9, 'nothing is spent before the answer');
+  qa.checkIdle('the offer waiting', 2000);
+
+  // --- The offer survives Esc, the Menu and a /reload.
+  qa.esc();
+  qa.check(qa.shown() === false && qa.runExists(), 'Esc closes the window and keeps the run');
+  qa.open(); qa.settle();
+  qa.check(qa.screen() === 'battle' && offerShown(qa), `reopening shows the offer again (${qa.screen()})`);
+  qa.mustClickText('Menu'); qa.advance(300);
+  qa.check(qa.screen() === 'home' && qa.containing('Continue run: Elwynn Forest').length >= 1, 'the Menu leads to Home with the run waiting');
+  qa.clickRegion(`${HOME}.continue`, 'Continue run'); qa.settle();
+  qa.check(qa.screen() === 'battle' && offerShown(qa), 'back in the battle the offer is there');
+  qa.reload(cov); qa.open(); qa.settle();
+  qa.check(qa.screen() === 'battle' && offerShown(qa) && runLine(qa) === snap, `after /reload the downed run and its offer are back (${runLine(qa)})`);
+
+  // --- Continue: 2 Candles, full HP, the team's debuffs gone, its own buff kept, the same floor.
+  qa.clickRegion(`${BSC}.continue.panel.accept`, 'Continue');
+  qa.check(candles(qa) === 7 && /^(\d+)\/\1 floor \d+ turn 1 c1$/.test(runLine(qa)), `the continue is committed at the click: 2 Candles, full HP (${candles(qa)}; ${runLine(qa)})`);
+  // Closing the window while the continue is still presenting: the committed state is what comes back.
+  qa.check(qa.battleBusy() === true, 'the continue is presenting');
+  qa.esc();
+  qa.open(); qa.settle();
+  qa.check(qa.screen() === 'battle' && !offerShown(qa) && candles(qa) === 7 && /^(\d+)\/\1 floor \d+ turn 1 c1$/.test(runLine(qa)),
+    `closed mid-presentation and reopened: full HP, no offer, nothing spent twice (${runLine(qa)})`);
+  qa.advance(600);
+  qa.check(!offerShown(qa) && qa.lua1('return PuzzlesPeonsDB.run.floor') === floor, 'the offer is gone and the floor is kept');
+  const cleared = qa.lua1(`local run = PuzzlesPeonsDB.run; local st = run.status
+    return tostring(st.poison) .. "," .. tostring(st.atkDown) .. "," .. run.team[2].bound .. "," .. tostring(run.team[3].cd <= run.team[3].cdMax) .. "," .. tostring(st.moveBonus ~= nil)`);
+  qa.check(cleared === 'nil,nil,0,true,true', `poison, the attack cut, the bind and the skill delay are cleared; the move bonus stays (${cleared})`);
+  const vm = qa.lua1(`local vm = ${BSC}.vm; return vm.hp .. "/" .. vm.maxHp .. "," .. tostring(vm.status.poison) .. "," .. (vm.team[2].bound or 0)`);
+  qa.check(/^(\d+)\/\1,nil,0$/.test(vm), `the screen shows the restored team (${vm})`);
+  qa.check(candleHeader(qa) === '7', `the header shows 7 Candles (${candleHeader(qa)})`);
+  qa.check(qa.lua1(`return ${BSC}.view.inputEnabled`) === true, 'the board takes input again');
+  const turn = qa.lua1('return PuzzlesPeonsDB.run.turn');
+  qa.lua1('for _, e in ipairs(PuzzlesPeonsDB.run.enemies) do e.cd = 9 end PP_NS.Screens.battle._sync(false); return 1');
+  qa.drag(qa.plan({ weak: true })); qa.settle();
+  qa.check(qa.runExists() && qa.lua1('return PuzzlesPeonsDB.run.turn') === turn + 1, 'and the run plays on');
+
+  // --- The second continue is the last; a third defeat is final and the results say it continued.
+  // This time the window is closed while the lethal move is still presenting: the offer is there on reopening.
+  makeLethal(qa);
+  qa.drag(qa.plan({ weak: true }));
+  qa.check(qa.battleBusy() === true && qa.lua1('return PuzzlesPeonsDB.run.downed') === true, 'the lethal move is committed and still presenting');
+  qa.esc();
+  qa.check(qa.shown() === false && qa.runExists() && qa.lua1('return PuzzlesPeonsDB.lastResult == nil') === true, 'the window closes mid-presentation with the run downed, not finished');
+  qa.open(); qa.settle(); qa.advance(300);
+  qa.check(offerShown(qa) && qa.lua1(`return ${BSC}.continue.panel.note:GetText()`).endsWith('This is the last continue of this run.'), 'the second offer says it is the last');
+  qa.answerContinue('continue');
+  qa.check(candles(qa) === 5 && /c2$/.test(runLine(qa)), `the second continue (${candles(qa)} Candles; ${runLine(qa)})`);
+  fall(qa);
+  qa.advance(2500);
+  qa.check(qa.screen() === 'results' && !qa.runExists() && candles(qa) === 5, `the third defeat is final although the Candles are there (${qa.screen()}, ${candles(qa)})`);
+  qa.check(qa.lua1('return PuzzlesPeonsDB.lastResult.result .. "/" .. tostring(PuzzlesPeonsDB.lastResult.continues)') === 'defeat/2', 'the result records two continues');
+  for (let k = 0; k < 20 && !qa.exact('Continue').length; k++) { qa.w.click(...qa.w.centerOf('PuzzlesPeonsFrame')); qa.advance(400); }
+  qa.check(qa.containing('Continued twice').length === 1, 'the recap says "Continued twice"');
+  qa.leaveResults('Continue');
+
+  // --- Give up: the defeat as it would have been, nothing spent.
+  if (!qa.startDungeon('elwynn')) return;
+  qa.settle();
+  fall(qa);
+  qa.check(offerShown(qa), 'a new run gets its own offer');
+  qa.answerContinue('giveUp');
+  qa.advance(2500);
+  qa.check(qa.screen() === 'results' && qa.lua1('return PuzzlesPeonsDB.lastResult.result .. "/" .. tostring(PuzzlesPeonsDB.lastResult.continues)') === 'defeat/nil' && candles(qa) === 5,
+    `Give up ends the run as a plain defeat and spends nothing (${qa.screen()}, ${candles(qa)})`);
+  for (let k = 0; k < 20 && !qa.exact('Continue').length; k++) { qa.w.click(...qa.w.centerOf('PuzzlesPeonsFrame')); qa.advance(400); }
+  qa.check(qa.containing('Continued').length === 0, 'and its recap does not mention a continue');
+  qa.leaveResults('Continue');
+
+  // --- Abandon from Settings while the offer is up: the same defeat.
+  if (!qa.startDungeon('elwynn')) return;
+  qa.settle();
+  fall(qa);
+  qa.mustClickText('Menu'); qa.advance(300);
+  qa.clickText('Settings'); qa.advance(200);
+  qa.clickRegion('PP_PROBE.screens.settings.abandon', 'Abandon run');
+  qa.clickTopText('Abandon'); qa.advance(800);
+  qa.check(qa.screen() === 'results' && qa.lua1('return PuzzlesPeonsDB.lastResult.result') === 'defeat' && candles(qa) === 5, `abandoning a downed run is a defeat (${qa.lua1('return PuzzlesPeonsDB.lastResult.result')})`);
+  qa.leaveResults('Continue');
+
+  // --- A continued win: fast enough for Swift, but no Swift; the recap and the medal line say why.
+  qa.lua1('PuzzlesPeonsDB.profile.medals.elwynn = nil; PuzzlesPeonsDB.profile.dungeons.elwynn.best = nil; return 1');
+  if (!qa.startDungeon('elwynn')) return;
+  qa.settle();
+  fall(qa);
+  qa.answerContinue('continue');
+  fall(qa);
+  qa.answerContinue('continue');
+  qa.check(candles(qa) === 1 && /c2$/.test(runLine(qa)), `continued twice (${candles(qa)} Candles; ${runLine(qa)})`);
+  // State set-up: every floor falls to one move, so the run is well inside the Swift turn count.
+  let guard = 0;
+  while (qa.runExists() && guard++ < 12) {
+    qa.lua1(`local run = PuzzlesPeonsDB.run; local first = true
+      for _, e in ipairs(run.enemies) do
+        if not e.dead then
+          if first then e.hp, e.def, e.status, e.recruit, first = 1, 0, {}, nil, false else e.dead, e.hp = true, 0 end
+        end
+      end
+      run.board = PP_NS.Board.fromRows(PP_NS.Dungeons.elwynn.tutorial.board)
+      PP_NS.Screens.battle._sync(false); return 1`);
+    qa.drag(qa.lua1('return table.concat(PP_NS.Dungeons.elwynn.tutorial.path, ",")').split(',').map(Number));
+    qa.settle();
+  }
+  qa.advance(2500);
+  const res = qa.lua1(`local r = PuzzlesPeonsDB.lastResult; local m = {} for _, x in ipairs(r.medals) do m[#m + 1] = x.id end
+    return r.result .. "/" .. tostring(r.continues) .. "/" .. r.turns .. "/" .. table.concat(m, ",")`);
+  const swiftNeed = qa.lua1('return PP_NS.Dungeons.elwynn.medals.swift.turns');
+  qa.check(/^victory\/2\/\d+\//.test(res) && Number(res.split('/')[2]) <= swiftNeed && !/swift/.test(res) && /cleared/.test(res),
+    `the continued run wins inside ${swiftNeed} turns, earns Cleared and not Swift (${res})`);
+  qa.check(qa.lua1('return PuzzlesPeonsDB.profile.dungeons.elwynn.best') == null, 'and sets no best turn count');
+  qa.check(qa.screen() === 'results', `results screen (${qa.screen()})`);
+  for (let k = 0; k < 20 && !qa.exact('Continue').length; k++) { qa.w.click(...qa.w.centerOf('PuzzlesPeonsFrame')); qa.advance(400); }
+  qa.check(qa.containing('Continued twice').length === 1, 'the recap says "Continued twice"');
+  qa.check(qa.containing(`${swiftNeed} turns or fewer and no continue`).length === 1, 'the missed Swift medal says a continue rules it out');
+  qa.hoverSweep();
+  qa.leaveResults('Continue');
+  ctx.info.push(`continued win: ${res}; ${candles(qa)} Candles left`);
+});
+
+// ---------------------------------------------------------------------------------------------------------------
 const finish = () => {
   console.log('\n== coverage (presented in full / committed)');
   const missing = [];

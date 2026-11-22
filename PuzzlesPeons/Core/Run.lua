@@ -340,7 +340,13 @@ function Run.validate(run)
   local d = ns.Dungeons[run.dungeon]
   if type(run.floor) ~= "number" or run.floor < 1 or run.floor > #d.floors then return false, "floor" end
   if type(run.rng) ~= "number" then return false, "rng" end
-  if type(run.hp) ~= "number" or type(run.maxHp) ~= "number" or run.hp <= 0 then return false, "hp" end
+  -- A downed run (the team fell and a continue is on offer, Game.continueRun) waits at 0 HP.
+  if run.downed ~= nil and (run.downed ~= true or run.hp ~= 0) then run.downed = nil end
+  if type(run.hp) ~= "number" or type(run.maxHp) ~= "number" or (run.hp <= 0 and not run.downed) then return false, "hp" end
+  if run.continues ~= nil then
+    local n = tonumber(run.continues)
+    run.continues = (n and n >= 1) and math.floor(n) or nil
+  end
   if type(run.rcv) ~= "number" then return false, "rcv" end
   if type(run.turn) ~= "number" then return false, "turn" end
   if run.floors ~= #d.floors then return false, "floors" end

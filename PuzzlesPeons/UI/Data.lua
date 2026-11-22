@@ -87,6 +87,12 @@ local REASONS = {
   leaderRequired = "A team needs a leader. Put another creature in the leader slot first.",
   inRun = "You can't change the team during a run.",
   noTarget = "No enemy can be hit right now.",
+  funds = "Not enough Candles.",
+  noStarter = "Pick your starter squad first.",
+  emptyPool = "There is nothing to draw right now.",
+  downed = "Your team is down. Continue or give up first.",
+  notDowned = "Your team is still standing.",
+  noContinues = "This run has used its continues.",
   nothingToCharge = "No other skill needs charging.",
 }
 
