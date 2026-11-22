@@ -300,6 +300,12 @@ local function teamStatusEntries(vm)
       bad[#bad + 1] = { ACTION_ICON.veil, label, fmtInt(effect.turns), debuff = true }
     end
   end
+  -- Awoken Bind (#17): an awakening icon, greyed, with the turns left.
+  if st.awokenBind then
+    local a = ns.Awakenings and ns.Awakenings.enhanced_combos
+    bad[#bad + 1] = { a and a.icon or ACTION_ICON.veil, "Awakenings off " .. fmtInt(st.awokenBind.turns),
+      fmtInt(st.awokenBind.turns), debuff = true, grey = true }
+  end
   local veil = BU.veilEntry(st)   -- Revision 5: Veil of Shadow
   if veil then bad[#bad + 1] = veil end
   if st.shield then

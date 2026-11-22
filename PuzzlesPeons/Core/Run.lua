@@ -32,8 +32,10 @@ end
 function Run.member(entry)
   local c = ns.Creatures[entry.key]
   local awakenings = ns.Awaken.copyList(c.awakenings)
+  -- Latent awakenings (#34): the entry's own list; its stat latents count like stat awakenings.
+  local latents = ns.Awaken.copyList(entry.latents)
   local s = ns.Progression.entryStats(entry)
-  if awakenings then s = ns.Awaken.applyStats({ awakenings = awakenings }, s) end
+  if awakenings or latents then s = ns.Awaken.applyStats({ awakenings = awakenings, latents = latents }, s) end
   local cdMax = ns.Progression.cdMax(c.active, entry.skill or 0)
   return {
     uid = entry.uid, key = entry.key, level = entry.level or 1, skill = entry.skill or 0,
@@ -41,7 +43,7 @@ function Run.member(entry)
     attr = c.attr, sub = c.sub, family = c.family, family2 = c.family2,
     active = c.active, leader = c.leader, cd = Run.startCd(cdMax), cdMax = cdMax, bound = 0,
     plus = entry.plus and Util.deepCopy(entry.plus) or nil, limitBreak = entry.limitBreak,
-    awakenings = awakenings,
+    awakenings = awakenings, latents = latents,
   }
 end
 
@@ -442,6 +444,7 @@ function Run.validate(run)
     -- Awakenings (#5) are optional: a malformed list is repaired (strings only, nil when empty), never a reason
     -- to drop the run. An unknown key (a newer build's) is kept; the formulas skip it.
     m.awakenings = ns.Awaken.copyList(m.awakenings)
+    m.latents = ns.Awaken.copyList(m.latents)
   end
   if type(run.enemies) ~= "table" or #run.enemies == 0 then return false, "enemies" end
   local living = 0
@@ -492,6 +495,8 @@ function Run.validate(run)
   run.materialEligible = run.materialEligible == true or nil
   local materialRng = tonumber(run.materialRng)
   run.materialRng = materialRng and materialRng == math.floor(materialRng) and materialRng >= 1 and materialRng < 2147483647 and materialRng or nil
+  local latentRng = tonumber(run.latentRng)
+  run.latentRng = latentRng and latentRng == math.floor(latentRng) and latentRng >= 1 and latentRng < 2147483647 and latentRng or nil
   if type(run.earned) ~= "table" then run.earned = {} end
   run.earned.xp = tonumber(run.earned.xp) or 0
   run.earned.gold = tonumber(run.earned.gold) or 0
@@ -529,6 +534,11 @@ function Run.repairTeamEffects(run)
         run.status[key] = nil
       else s.turns = floor(s.turns) end
     end
+  end
+  -- Awoken Bind (#17): optional { turns }.
+  if run.status.awokenBind ~= nil then
+    if turns(run.status.awokenBind) then run.status.awokenBind = { turns = math.min(99, floor(run.status.awokenBind.turns)) }
+    else run.status.awokenBind = nil end
   end
   local swap = run.status.leaderSwap
   if swap ~= nil then

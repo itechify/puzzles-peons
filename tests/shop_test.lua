@@ -49,7 +49,18 @@ T.test("every shipped row has a registered kind, a whole positive price and a wa
     T.ok(row, key .. " is for sale")
     T.eq({ row.kind, row.item, row.count, row.price }, { "supply", key, 3, 1 })
   end
-  T.eq(#ns.ShopRows, #ns.MaterialOrder + #ns.SupplyOrder)
+  -- Latent tokens (#34): the one-slot ones at 2 Candles each; killers only drop.
+  local latents = 0
+  for _, key in ipairs(ns.LatentOrder) do
+    local row = rowOf(ns.ShopRows, "token_" .. key)
+    if ns.Latents[key].slots == 1 then
+      latents = latents + 1
+      T.eq({ row.kind, row.item, row.count, row.price, row.section }, { "latent", key, 1, 2, "upgrades" })
+    else
+      T.eq(row, nil, key .. " is not sold")
+    end
+  end
+  T.eq(#ns.ShopRows, #ns.MaterialOrder + #ns.SupplyOrder + latents)
 end)
 
 T.test("the list shows what each row sells, what the player holds and whether it can be bought", function()

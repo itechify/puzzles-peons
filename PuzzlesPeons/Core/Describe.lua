@@ -324,6 +324,7 @@ function Describe.intent(intent, run)
   elseif a == "leaderSwap" then body = "swaps leader, " .. turns(intent.turns)
   elseif a == "atkDown" then body = "ATK -" .. pct(intent.reduce) .. ", " .. turns(intent.turns)
   elseif a == "rcvDown" then body = "RCV -" .. pct(intent.reduce) .. ", " .. turns(intent.turns)
+  elseif a == "awokenBind" then body = "awakenings off, " .. turns(intent.turns)
   elseif a == "attributeChange" then body = "team becomes " .. (intent.attr or "shadow") .. ", " .. turns(intent.turns)
   elseif a == "veil" then body = "Heal orbs heal " .. pct(1 - (intent.mult or 1)) .. " less, " .. turns(intent.turns)
   elseif a == "flood" then
@@ -396,6 +397,7 @@ function Describe.intentShort(intent, run, bodyOnly)
   elseif a == "leaderSwap" then body = "swaps leader, " .. turns(intent.turns)
   elseif a == "atkDown" then body = "ATK -" .. pct(intent.reduce) .. ", " .. turns(intent.turns)
   elseif a == "rcvDown" then body = "RCV -" .. pct(intent.reduce) .. ", " .. turns(intent.turns)
+  elseif a == "awokenBind" then body = "awakenings off, " .. turns(intent.turns)
   elseif a == "attributeChange" then body = "team becomes " .. (intent.attr or "shadow") .. ", " .. turns(intent.turns)
   elseif a == "veil" then body = "Heal -" .. pct(1 - (intent.mult or 1))
   elseif a == "flood" then
@@ -434,6 +436,9 @@ function Describe.teamStatus(run)
     if effect then out[#out + 1] = (key == "atkDown" and "ATK -" or "RCV -") .. pct(effect.reduce) .. " (" .. turns(effect.turns) .. ")" end
   end
   if st.leaderSwap then out[#out + 1] = "Leader swapped (" .. turns(st.leaderSwap.turns) .. ")" end
+  if st.awokenBind then
+    out[#out + 1] = "Awakenings off (" .. turns(st.awokenBind.turns) .. "). A Heal combo of 5+ ends it a turn sooner."
+  end
   for slot, m in ipairs(run.team or {}) do
     if m.attributeChange then out[#out + 1] = "Slot " .. fmtInt(slot) .. ": " .. m.attr .. " (" .. turns(m.attributeChange.turns) .. ")" end
   end
@@ -545,9 +550,32 @@ local function orbPct(a, n)
   return pct((a.pct or 0) * n), extra
 end
 
--- What one copy of an awakening does: name, text. nil for an unknown key.
+-- The board's word for a shape that paid this turn (#6, combo.paid, Combat.markShapes), or nil.
+local SHAPE_CALLOUT = { four = "4 Orbs!", row = "Row!", L = "L Heal!", box = "Void Piercer!" }
+function Describe.shapeCallout(paid)
+  return SHAPE_CALLOUT[paid]
+end
+
+-- A latent awakening (#34) in a few words, for a narrow line (the shop row): "HP +3%.", "Team Blight resist +5%.",
+-- "x1.5 on Beasts.".
+local RESIST_NAME = { bind = "Bind", blight = "Blight", poison = "Poison", haste = "Rush" }
+function Describe.latentBrief(key)
+  local a = ns.Latents and ns.Latents[key]
+  if not a then return "" end
+  if a.kind == "stat" then return string.upper(a.stat or "") .. " +" .. fmtInt((a.pct or 0) * 100) .. "%." end
+  if a.kind == "resist" then
+    return (a.scope == "self" and "" or "Team ") .. (RESIST_NAME[a.status] or "") .. " resist +" .. fmtInt((a.pct or 0) * 100) .. "%."
+  end
+  if a.kind == "killer" then return fmtMult(a.mult or 1) .. " on " .. Describe.familyPlural(a.family) .. "." end
+  return ""
+end
+
+-- What a resist shrugs off, in a few words.
+local RESIST_WHAT = { bind = "a bind", blight = "Blight orbs", poison = "poison", haste = "a rush (less move time)" }
+
+-- What one copy of an awakening (or a latent awakening, #34) does: name, text. nil for an unknown key.
 function Describe.awakening(key)
-  local a = ns.Awakenings and ns.Awakenings[key]
+  local a = ns.Awaken and ns.Awaken.def(key) or (ns.Awakenings and ns.Awakenings[key])
   if not a then return nil end
   local text
   if a.kind == "orb" then
@@ -566,6 +594,23 @@ function Describe.awakening(key)
     text = "Every active starts the run " .. turns(a.turns or 1) .. " closer to ready. Team-wide."
   elseif a.kind == "stat" then
     text = "This creature's " .. string.upper(a.stat or "") .. " +" .. pct(a.pct or 0) .. "."
+  elseif a.kind == "fourOrb" then
+    text = "A combo of exactly 4 orbs in this creature's colour hits " .. fmtMult(a.mult or 1) .. ", at one enemy."
+  elseif a.kind == "row" then
+    text = "Each full row of " .. orbName(a.orb) .. " orbs adds " .. pct(a.pct or 0) .. " to " .. orbName(a.orb) ..
+      " attacks. Team-wide."
+  elseif a.kind == "lHeal" then
+    text = "An L of Heal orbs heals " .. pct(a.pct or 0) .. " more and shortens binds by " .. turns(a.unbind or 1) ..
+      ". Team-wide."
+  elseif a.kind == "voidPierce" then
+    text = "A 3x3 square in this creature's colour breaks through damage void."
+  elseif a.kind == "resist" then
+    text = pct(a.pct or 0) .. " chance to shrug off " .. (RESIST_WHAT[a.status] or tostring(a.status)) ..
+      (a.scope == "self" and " on this creature." or ". Team-wide.")
+  elseif a.kind == "recoverBind" then
+    text = "A Heal combo of " .. fmtInt(a.orbs or 5) .. "+ orbs shortens every bind by " .. turns(a.turns or 1) .. ". Team-wide."
+  elseif a.kind == "killer" then
+    text = "This creature hits " .. Describe.familyPlural(a.family) .. " " .. fmtMult(a.mult or 1) .. " as hard."
   else
     text = ""
   end
@@ -575,8 +620,9 @@ end
 -- What n copies on a team add up to, in a few words: "+1.5 s to move", "Fire combos +10% (+20% with 5+ orbs)".
 -- creatures = how many members carry it (for the awakenings that only help their own creature).
 function Describe.awakeningTotal(key, n, creatures)
-  local a = ns.Awakenings and ns.Awakenings[key]
+  local a = ns.Awaken and ns.Awaken.def(key) or (ns.Awakenings and ns.Awakenings[key])
   if not a or not n or n <= 0 then return "" end
+  local on = (creatures or 1) == 1 and "1 creature" or (fmtInt(creatures) .. " creatures")
   if a.kind == "orb" then
     local p, extra = orbPct(a, n)
     return (a.orb == "heal" and "Heal" or orbName(a.orb)) .. " combos +" .. p .. extra
@@ -590,6 +636,21 @@ function Describe.awakeningTotal(key, n, creatures)
   elseif a.kind == "stat" then
     return string.upper(a.stat or "") .. " +" .. pct(a.pct or 0) .. " each on " ..
       ((creatures or 1) == 1 and "1 creature" or (fmtInt(creatures) .. " creatures"))
+  elseif a.kind == "fourOrb" then
+    return fmtMult(a.mult or 1) .. " on 4-orb combos for " .. on
+  elseif a.kind == "row" then
+    return orbName(a.orb) .. " attacks +" .. pct((a.pct or 0) * n) .. " per full row"
+  elseif a.kind == "lHeal" then
+    return "L of Heal: +" .. pct((a.pct or 0) * n) .. " heal, binds -" .. fmtInt((a.unbind or 1) * n)
+  elseif a.kind == "voidPierce" then
+    return "3x3 square breaks damage void for " .. on
+  elseif a.kind == "resist" then
+    if a.scope == "self" then return pct(a.pct or 0) .. " bind resist each on " .. on end
+    return pct(math.min(1, (a.pct or 0) * n)) .. " chance to shrug off " .. (RESIST_WHAT[a.status] or tostring(a.status))
+  elseif a.kind == "recoverBind" then
+    return "Heal combo of " .. fmtInt(a.orbs or 5) .. "+: binds -" .. turns((a.turns or 1) * n)
+  elseif a.kind == "killer" then
+    return fmtMult(a.mult or 1) .. " on " .. Describe.familyPlural(a.family) .. " for " .. on
   end
   return ""
 end
@@ -617,7 +678,7 @@ function Describe.teamAwakenings(members)
   local out = {}
   for pass = 1, 2 do
     for _, k in ipairs(ns.Awaken.order()) do
-      local a = ns.Awakenings[k]
+      local a = ns.Awaken.def(k)
       local isTeam = a.scope == "team"
       if total[k] and ((pass == 1) == isTeam) then
         out[#out + 1] = { key = k, n = total[k], creatures = carriers[k], team = isTeam or nil }
