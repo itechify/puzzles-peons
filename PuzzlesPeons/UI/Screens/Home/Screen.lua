@@ -200,7 +200,9 @@ local function create(parent)
   if ns.HelperNet and ns.HelperNet.OnChange then
     ns.HelperNet.OnChange(function()
       if f:IsShown() and ns.db and ns.db.profile then
-        f:RefreshTeam()
+        -- With a helper picked its owner may have changed creature: the cards' medal verdicts follow too.
+        local D = UI.Data
+        if D.pickedHelper and D.pickedHelper() then f:Refresh() else f:RefreshTeam() end
         if f.RefreshHelpers then f:RefreshHelpers() end
       end
     end)
@@ -226,6 +228,8 @@ local function create(parent)
   function f:RefreshTeam()
     local D = UI.Data
     local team = self.team
+    -- The share follows the team (a new leader, another team, a level gained): sent only when it changed.
+    if ns.HelperNet and ns.HelperNet.Sync then ns.HelperNet.Sync() end
     local tabs = team.tabs
     tabs:Refresh()
     local several = tabs.saved > 1

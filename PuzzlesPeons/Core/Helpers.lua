@@ -134,13 +134,18 @@ local function evictOldest(roster)
   if oldest then roster.byName[oldest] = nil end
 end
 
--- Files one received message. `now` is the receiver's clock (seconds), `me` the receiving player's name.
+-- Files one received message. `now` is the receiver's clock (seconds), `me` the receiving player's name (or a
+-- list of its spellings: the name and name-realm).
 -- Returns "record", rec  |  "request", norm  |  nil, reason.
 -- Reasons: badSender, self, rateLimited, plus Helpers.decode's.
 function Helpers.receive(roster, sender, text, now, me)
   local norm = Helpers.normName(sender)
   if not norm then return nil, "badSender" end
-  if me ~= nil and norm == Helpers.normName(me) then return nil, "self" end
+  if type(me) == "table" then
+    for _, mine in ipairs(me) do
+      if norm == Helpers.normName(mine) then return nil, "self" end
+    end
+  elseif me ~= nil and norm == Helpers.normName(me) then return nil, "self" end
   now = tonumber(now) or 0
   local last = roster.seen[norm]
   if last and now - last < Helpers.RATE then return nil, "rateLimited" end

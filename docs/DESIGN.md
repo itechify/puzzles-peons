@@ -518,7 +518,9 @@ Other players running the addon lend you their creature as your helper, the way 
   `profile.sharedHelper`, and it falls back to the leader when that creature is gone). Only the creature's key, level and
   skill level travel; a trailing field is reserved for awakenings. The sender's name comes from the game, not the message.
 - **Where it travels.** Guild chat only (`GUILD` addon messages, prefix `PzlPeons`). A player's helper goes out a few
-  seconds after login, whenever it changes, and whenever a guildmate asks ("Ask again" sends one request; the addon also
+  seconds after login, whenever it changes (a new leader, another team, a level gained: the Home and Team screens re-send
+  when the share differs from the last one sent), every 10 minutes while unchanged (so guildmates' lists keep it), and
+  whenever a guildmate asks ("Ask again" sends one request; the addon also
   asks once after login so late joiners see everyone). Nothing is sent in combat, during a chat lockdown, or more often
   than one message every 5 seconds; a throttled send is retried a few times, then dropped. Friends outside the guild
   (whispers, BattleTags) are not supported yet.
@@ -533,7 +535,7 @@ Other players running the addon lend you their creature as your helper, the way 
   gets camp XP like any creature off the team. Its leader skill applies exactly like a helper's (the x8 cap still
   holds), its stats are its owner's level and skill level, and it is on the run's team snapshot (`borrowed = { from }`,
   no uid), so a `/reload` keeps it. It earns no XP, never joins your collection, and shows "helper from <name>" on the
-  results screen. The pick stays for the next run too, until it is cleared or the helper leaves the list.
+  results screen ("Half XP, helper from <name>" on a lost run). The pick stays for the next run too, until it is cleared or the helper leaves the list.
 - **Medals.** A borrowed helper is part of the team for every medal rule: a Fire helper breaks Elwynn's No Fire rule,
   a fourth member breaks Gnomeregan's small-team rule, and the one-family rule reads its family. The Restricted medal's
   tooltip and the Home preview judge the team with the picked helper, as the run will.

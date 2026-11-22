@@ -199,6 +199,25 @@ try {
   // Skip the reveal with clicks, then the team rows show their title.
   for (let k = 0; k < 12; k++) { await evaluate(`(() => { const w = T.w(); w.click(...w.centerOf(w.getFrame('PuzzlesPeonsFrame'))); return true; })()`); await adv(400); }
   await shot('09_results_helper_title');
+  // A lost run with the long-named helper: the title's short form.
+  for (let k = 0; k < 12 && !(await evaluate(`T.clickText('Continue')`)); k++) await adv(300);
+  await adv(600);
+  await evaluate(`T.clickText('Dungeons')`); await adv(300);
+  await lua(`HOMEF = ${homeExpr}; return HOMEF ~= nil`);
+  await click('HOMEF.team.cards[5]');
+  const longRow = await lua(`for i, c in ipairs(HOMEF.helpers.list.cells) do if c:IsVisible() and c.helper and c.helper.key == "${longKey}" then return i end end return 2`);
+  await click(`HOMEF.helpers.list.cells[${longRow}].borrow`);
+  await click('HOMEF.helpers.done');
+  await evaluate(`T.clickText('Start', 0)`); await adv(1500);
+  await advUntil('local S = PP_NS.Screens.battle._state(); return S and not S.busy', 8000);
+  await lua('PuzzlesPeonsDB.run.earned.xp = 100; return 1');
+  await evaluate(`T.clickText('Menu')`); await adv(200);
+  await evaluate(`T.clickText('Settings')`); await adv(200);
+  await evaluate(`T.clickText('Abandon run')`); await adv(200);
+  await evaluate(`T.clickText('Abandon')`); await adv(800);
+  await advUntil('return PP_NS.UI.current == "results"', 8000);
+  for (let k = 0; k < 12; k++) { await evaluate(`(() => { const w = T.w(); w.click(...w.centerOf(w.getFrame('PuzzlesPeonsFrame'))); return true; })()`); await adv(400); }
+  await shot('10_results_lost_run_long_name');
   const errs = await evaluate('T.errors()');
   if (errs.length) { console.log('Lua errors:\n' + errs.join('\n')); process.exitCode = 1; }
   console.log(`done: ${OUT}`);

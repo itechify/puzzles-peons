@@ -782,6 +782,8 @@ local function create(parent)
   end
 
   function f:Refresh(animateXp)
+    -- The guild share follows the team (a new leader, a tab switch, training): sent only when it changed (#39).
+    if ns.HelperNet and ns.HelperNet.Sync then ns.HelperNet.Sync() end
     local D = UI.Data
     if self.selected and not D.entry(self.selected) then self.selected = nil end
     local inRun = D.run() ~= nil

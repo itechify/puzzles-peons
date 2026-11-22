@@ -95,6 +95,9 @@ T.test("receive files a record per sender, ignores our own, rate-limits a sender
   T.eq({ rec.key, rec.level, rec.skill, rec.at }, { "black_whelp", 7, 1, 100 })
   -- Our own broadcast comes back from the guild channel: dropped, whatever the name's spelling.
   T.eq({ Helpers.receive(r, "Peon-Emulator", "H:1:black_whelp:1:0:", 101, "Peon Emulator") }, { nil, "self" })
+  -- The transport passes every spelling it knows (the name and name-realm): each is self.
+  T.eq({ Helpers.receive(r, "Peon-Emulator", "H:1:black_whelp:1:0:", 101, { "Peon", "Peon-Emulator" }) }, { nil, "self" })
+  T.eq({ Helpers.receive(r, "peon", "H:1:black_whelp:1:0:", 101, { "Peon", "Peon-Emulator" }) }, { nil, "self" })
   -- The same sender within RATE seconds is dropped, even with a good record.
   T.eq({ Helpers.receive(r, "Gromm-Stonebreaker", "H:1:hogger:5:0:", 100.5, "Peon") }, { nil, "rateLimited" })
   T.eq(r.byName["gromm-stonebreaker"].key, "black_whelp")

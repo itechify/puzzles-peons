@@ -34,6 +34,7 @@ Net.RETRY = 1             -- seconds before retrying a throttled send
 Net.MAX_TRIES = 5
 Net.REQUEST_GAP = 30      -- seconds between two requests of ours
 Net.NOTIFY_DELAY = 0.3    -- roster changes are reported to the UI in batches
+Net.KEEPALIVE = 10 * 60   -- seconds between re-sends of an unchanged share (well under Helpers.EXPIRY)
 
 local RESULT_NAMES = { [0] = "Success", "InvalidPrefix", "InvalidMessage", "AddonMessageThrottle", "InvalidChatType",
   "NotInGroup", "TargetRequired", "InvalidChannel", "ChannelThrottle", "GeneralError", "NotInGuild",
@@ -63,16 +64,23 @@ function Net.ResultName(code)
 end
 
 -- The player's name: UnitFullName when the client has it (WoW Forever gives "First Surname"), else UnitName.
+-- Also fills S.meNames with every spelling the guild channel might echo back (the name, and name-realm).
 local function readMe()
-  local name
+  local name, realm
   if UnitFullName then
-    local ok, n = pcall(UnitFullName, "player")
+    local ok, n, r = pcall(UnitFullName, "player")
     if ok and type(n) == "string" and not secret(n) then name = n end
+    if ok and type(r) == "string" and not secret(r) and r ~= "" then realm = r end
   end
   if not name and UnitName then
     local ok, n = pcall(UnitName, "player")
     if ok and type(n) == "string" and not secret(n) then name = n end
   end
+  if not realm and GetNormalizedRealmName then
+    local ok, r = pcall(GetNormalizedRealmName)
+    if ok and type(r) == "string" and not secret(r) and r ~= "" then realm = r end
+  end
+  S.meNames = name and { name, realm and (name .. "-" .. realm:gsub("[%s%-]", "")) or nil } or nil
   return name
 end
 
@@ -142,7 +150,9 @@ function flush()
     schedule(Net.RETRY)
     return
   end
-  -- A hard refusal (not in a guild, lockdown): nothing more to send until something changes.
+  -- A hard refusal (not in a guild, lockdown): nothing more to send until the share changes or the keepalive
+  -- tries again (the refused text counts as sent, so a refresh does not re-queue it every time).
+  if S.pendingRecord then S.lastText = S.pendingRecord end
   S.pendingRecord, S.pendingRequest, S.tries = nil, false, 0
 end
 
@@ -188,7 +198,7 @@ local function onAddonMessage(prefix, text, channel, sender)
   if secret(prefix) or secret(text) or secret(channel) or secret(sender) then return end
   if prefix ~= PREFIX or channel ~= "GUILD" then return end
   S.received = S.received + 1
-  local kind, what = Helpers.receive(roster, sender, text, now(), S.me)
+  local kind, what = Helpers.receive(roster, sender, text, now(), S.meNames or S.me)
   if not kind then
     S.dropped[what] = (S.dropped[what] or 0) + 1
     return
@@ -241,6 +251,14 @@ function Net.Status()
   }
 end
 
+-- The keepalive: an unchanged share goes out again every KEEPALIVE seconds, so guildmates' lists (which forget a
+-- helper after Helpers.EXPIRY) keep it while the player is online. Re-armed each time, so QA can shorten it.
+local function keepalive()
+  pcall(Net.Sync, true)
+  if C_Timer and C_Timer.After then C_Timer.After(Net.KEEPALIVE, keepalive) end
+end
+Net._keepalive = keepalive
+
 ------------------------------------------------------------------------ events
 
 local frame = CreateFrame("Frame")
@@ -268,6 +286,7 @@ function handlers.PLAYER_LOGIN()
       S.lastRequest = now()
       schedule(0)
     end)
+    C_Timer.After(Net.LOGIN_DELAY + Net.KEEPALIVE, keepalive)
   end
 end
 

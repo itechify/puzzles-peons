@@ -4599,8 +4599,8 @@ const dropped = (qa, reason) => qa.lua1(`return ${NET}._state().dropped["${reaso
 const panelShown = (qa) => qa.lua1(`local h = ${helpersPanel}; return h ~= nil and h:IsShown()`) === true;
 const sends = (qa) => qa.w.addonLog.filter((e) => e.result === 0).length;
 // Advances two linked worlds together (messages travel on the receiver's next frame).
-function tickBoth(a, b, ms) {
-  for (let t = 0; t < ms; t += 100) { a.w.advance(100); b.w.advance(100); }
+function tickBoth(a, b, ms, step = 100) {
+  for (let t = 0; t < ms; t += step) { a.w.advance(step); b.w.advance(step); }
 }
 
 scenario('helpers', 'GUILD HELPERS (#39): two linked clients exchange helpers at login (own echo ignored), garbage, oversized, unknown, wrong-version and flooding messages are dropped without errors, Home\'s slot-5 card offers the helpers, the panel borrows one (the Restricted medal and the preview follow), a run plays with the borrowed helper (no uid, tooltip, /reload, no XP, results title), combat defers a send, Use mine and Ask again work', (ctx) => {
@@ -4634,6 +4634,27 @@ scenario('helpers', 'GUILD HELPERS (#39): two linked clients exchange helpers at
   const gaps = qa.w.addonLog.filter((e) => e.result === 0).map((e) => e.time);
   qa.check(gaps.every((t, i) => i === 0 || t - gaps[i - 1] >= 4.9), `Alice's sends are at least SEND_GAP apart (${gaps.map((t) => t.toFixed(1)).join(', ')})`);
   qa.harvest('exchange at login');
+
+  // --- The default share follows the team: Gromm drops his chosen share, changes leader, and Alice's list follows
+  // without anyone pressing "Share next" (the Team and Home screens re-send when the share changed).
+  peer.lua1('PP_NS.Game.setSharedHelper(PuzzlesPeonsDB, nil); return 1');
+  peer.open(); toHome(peer);
+  tickBoth(qa, peer, 8000);
+  qa.check(rosterKeys(qa) === 'Gromm Stonebreaker=kobold_geomancer:1:0', `with no chosen share Gromm's leader goes out (${rosterKeys(qa)})`);
+  const tunneler = peer.lua1('return PP_PROBE.uidOf("kobold_tunneler")');
+  peer.lua1(`assert(PP_NS.Game.setTeamSlot(PuzzlesPeonsDB, PuzzlesPeonsDB.profile.activeTeam, 1, ${tunneler})); return 1`);
+  peer.mustClickText('Team'); peer.advance(300);
+  tickBoth(qa, peer, 8000);
+  qa.check(rosterKeys(qa) === 'Gromm Stonebreaker=kobold_tunneler:1:0', `a new leader on the Team screen is shared (${rosterKeys(qa)})`);
+  const sentSoFar = sends(peer);
+  toHome(peer); peer.mustClickText('Team'); peer.advance(300); toHome(peer);
+  tickBoth(qa, peer, 6000);
+  qa.check(sends(peer) === sentSoFar, 'screens that show an unchanged share send nothing');
+  peer.lua1('PP_NS.Game.setSharedHelper(PuzzlesPeonsDB, PP_PROBE.uidOf("black_whelp")); return 1');
+  toHome(peer); peer.esc();
+  tickBoth(qa, peer, 8000);
+  qa.check(rosterKeys(qa) === 'Gromm Stonebreaker=black_whelp:9:1', `the chosen share is back (${rosterKeys(qa)})`);
+  peer.harvest('peer share changes');
 
   // --- Untrusted input: nothing of this reaches the roster, nothing errors.
   const P = 'PP_NS.Helpers.PREFIX';
@@ -4808,6 +4829,37 @@ scenario('helpers', 'GUILD HELPERS (#39): two linked clients exchange helpers at
   qa.check(!panelShown(qa), 'a click on the shade closes the panel');
   checkHomeTeamRow(qa, 'home, after the helper flows');
   qa.checkIdle('home with the roster filled');
+
+  // --- A lost run with a long-named helper: the results title (the short form) with a 28-character name.
+  qa.w.receiveAddonMessage(qa.lua1(`return ${P}`), `H:1:${longKey}:${longLevel}:0:`, 'GUILD', 'Verylongfirstname Verylongsurnamehere');
+  qa.w.advance(500);
+  toHome(qa);
+  qa.clickRegion(`${HOME}.team.cards[5]`, 'the slot-5 card');
+  const longRow = rowOf(longName);
+  if (qa.check(!!longRow, `the long-named helper is listed (${longName})`)) qa.clickRegion(`${helpersPanel}.list.cells[${longRow}].borrow`, 'Borrow the long-named helper');
+  qa.clickRegion(`${helpersPanel}.done`, 'Done');
+  if (!qa.startDungeon('elwynn')) return;
+  qa.check(qa.lua1('return PuzzlesPeonsDB.run.team[#PuzzlesPeonsDB.run.team].borrowed.from') === longName, 'the run has the long-named helper');
+  qa.lua1('PuzzlesPeonsDB.run.earned.xp = 100; return 1');   // as if floors were cleared: an abandon pays half, so the rows show
+  abandonRun(qa);
+  qa.advance(800);
+  qa.check(qa.screen() === 'results', `results after the abandon (${qa.screen()})`);
+  const lostTitle = `Half XP, helper from ${longName}`;
+  qa.check(qa.exact(lostTitle).length === 1, `the lost run's team title names the helper in its short form (${qa.containing('helper from').map((r) => r.plainText()).join(' / ')})`);
+  qa.hoverSweep();
+  qa.leaveResults('Continue');
+
+  // --- The keepalive: past Helpers.EXPIRY, a guildmate still online is still listed (their share went out again),
+  // while a sender that never spoke again has gone.
+  const alicePicked = qa.lua1(`return ${NET}.Picked() ~= nil`);
+  const expiry = qa.lua1('return PP_NS.Helpers.EXPIRY');
+  const [aliceSent, peerSentBefore] = [sends(qa), sends(peer)];
+  tickBoth(qa, peer, (expiry + 100) * 1000, 1000);
+  qa.check(rosterKeys(qa) === 'Gromm Stonebreaker=black_whelp:9:1', `after ${expiry} s Gromm is still listed and the silent sender has gone (${rosterKeys(qa)})`);
+  qa.check(/^Alice Peon=murloc_forager:\d+:0$/.test(rosterKeys(peer)), `and Alice on Gromm's side (${rosterKeys(peer)})`);
+  qa.check(sends(qa) > aliceSent && sends(peer) > peerSentBefore, `both clients re-sent on the keepalive (${sends(qa) - aliceSent} / ${sends(peer) - peerSentBefore} sends)`);
+  qa.check(alicePicked === true && qa.lua1(`return ${NET}.Picked() == nil`) === true, 'the pick of the long-named helper went with its record');
+  qa.checkIdle('after the keepalive wait');
 
   peer.harvest('peer end');
   qa.check(peer.failed === 0, `the guildmate's client had no failures (${peer.failures.join('; ')})`);

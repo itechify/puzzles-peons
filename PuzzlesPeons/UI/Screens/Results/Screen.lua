@@ -549,7 +549,7 @@ local function create(parent)
     if res.helper then   -- a guild helper was borrowed (#39): the team's own slot 5 stayed home
       local UD = UI.Data
       teamTitle = won and (UD.helperResultTitle and UD.helperResultTitle(res.helper) or teamTitle)
-        or ("Your team (half XP), helper from " .. res.helper.from)
+        or ("Half XP, helper from " .. res.helper.from)
     end
     self.memberHeader:SetText(teamTitle)
 

@@ -404,10 +404,12 @@ Three layers, one direction of trust: the wire is untrusted, the core sanitizes,
   drops when it is no longer owned. No save version bump: every new field is optional.
 - **`UI/HelperNet.lua` (`ns.HelperNet`).** The only file that calls `C_ChatInfo`. Registers the prefix at `PLAYER_LOGIN`
   (results 0 and 1 both count as registered), listens to `CHAT_MSG_ADDON` (every field through `issecretvalue` first,
-  GUILD only, then `Helpers.receive`), tracks combat from the REGEN events, and sends with one pending record and one
-  pending request at most, `SEND_GAP` 5 s between sends, retries on results 3 and 8, nothing in combat or lockdown. A
+  GUILD only, then `Helpers.receive` with every spelling of the player's own name: the name and name-realm), tracks
+  combat from the REGEN events, and sends with one pending record and one pending request at most, `SEND_GAP` 5 s
+  between sends, retries on results 3 and 8, nothing in combat or lockdown; a hard refusal counts the text as sent. A
   request from a guildmate answers after `REPLY_DELAY` plus a jitter by name. `Net.Sync()` sends only when the encoded
-  share changed; `Net.Request()` once per 30 s. The pick for the next run (`Pick`, `Picked`, `ClearPick`) and the roster
+  share changed (Home's `RefreshTeam` and the Team screen's `Refresh` call it, so a new leader or team goes out), a
+  keepalive re-sends the unchanged share every `KEEPALIVE` 10 min, and `Net.Request()` runs once per 30 s. The pick for the next run (`Pick`, `Picked`, `ClearPick`) and the roster
   are session state: a `/reload` starts empty. `Net.OnChange(fn)` batches roster changes for the UI; `Net.Status()` and
   `Net._state()` feed `/pp check` and QA.
 - **UI.** `UI/Data/Helpers.lua` (`D.helpersOn`, `helperList`, `pickedHelper(Record)`, `pickHelper`, `clearHelperPick`,

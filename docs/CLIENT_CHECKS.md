@@ -151,11 +151,12 @@ how many messages went out and came in, and the drop reasons. It sends nothing i
 - [ ] `/pp check` afterwards: `lastSendResult` is 0 and `received` >= 1 on both sides. A character not in a guild should see `lastSendResult = 10` and the panel's foot say so.
 - [ ] Our own guild message echoes back: the drop reasons in `/pp check` show `self` >= 1 on each character, and nobody is listed under their own name.
 - [ ] Borrow the other character's helper, start a run: slot 5 shows it with "Help", its tooltip ends with "Borrowed from <name>", the run plays, `/reload` keeps it, and the results title reads "helper from <name>". The owner's creature gained no XP on either client; your own slot-5 creature shows under Camp.
-- [ ] "Share next" on one character: within about 10 seconds the other character's list shows the new creature.
+- [ ] "Share next" on one character: within about 10 seconds the other character's list shows the new creature. Then, with no chosen share (the leader is shared), change the leader on the Team screen: the other list follows too.
+- [ ] Leave both characters idle for 35 minutes: each still lists the other (the share is re-sent every 10 minutes; a helper is forgotten 30 minutes after its last record).
 - [ ] Enter combat (a training dummy) and click "Share next": nothing is sent until combat ends, then it goes out (`sent` in `/pp check` grows by one after the fight).
 - [ ] The throttle: "Ask again" right after login, then watch `/pp check`'s `lastSendResult` over a minute. Results 3 or 8 mean the client throttled us; the addon retries once a second up to five times. Record the real rate if you can provoke it (the emulator assumes a burst of 10, then one per second).
 - [ ] An instance that locks chat messaging (`InChatMessagingLockdown`): the panel's foot says chat is locked down and nothing errors.
 - [ ] Oversized or garbage messages from another addon on our prefix cannot be produced in the client without a second test addon; the emulator (`tools/qa/scenarios.mjs helpers`) covers them. If BugSack shows anything from `HelperNet.lua` or `Helpers.lua`, send the trace.
-- [ ] Text fit with the real font: the panel's "from <name>" line with a 28-character name, "You share: <creature> Lv N, your leader", the status line "Sharing with the guild as <First Surname>." and the results title "Your team, helper from <name>".
+- [ ] Text fit with the real font: the panel's "from <name>" line with a 28-character name, "You share: <creature> Lv N, your leader", the status line "Sharing with the guild as <First Surname>." the results title "Your team, helper from <name>" and, on a lost run, "Half XP, helper from <name>".
 
 Emulator assumptions to confirm (added to the list above): the client echoes a player's own GUILD addon message back to them; `CHAT_MSG_ADDON` delivers the sender as a plain string that `issecretvalue` reports as not secret; the throttle numbers.
