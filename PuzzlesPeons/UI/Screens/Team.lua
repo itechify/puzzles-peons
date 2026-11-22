@@ -732,7 +732,7 @@ local function create(parent)
       self.branchPicker = picker
       picker.uid = entry.uid
       picker.rows = picker.rows or {}
-      picker:SetSize(INNER, 240)
+      picker:SetSize(INNER, 370)
       picker:SetPoint("CENTER")
       picker:SetFrameLevel(self:GetFrameLevel() + 30)
       picker:EnableMouse(true)
@@ -744,18 +744,30 @@ local function create(parent)
         local row = picker.rows[i] or {}
         picker.rows[i] = row
         row.key = result.key
-        local y = -42 - (i - 1) * 78
+        local y = -42 - (i - 1) * 140
         if not row.name then
+          row.icon = picker:CreateTexture(nil, "ARTWORK")
+          row.icon:SetSize(24, 24)
+          row.icon:SetPoint("TOPLEFT", 12, y)
           row.name = W.Text(picker, "normal", nil, "text")
-          row.name:SetPoint("TOPLEFT", 12, y)
+          row.name:SetPoint("TOPLEFT", 44, y)
+          row.name:SetWidth(INNER - 144)
+          row.name:SetJustifyH("LEFT")
           row.stats = W.Text(picker, "small", nil, "dim")
-          row.stats:SetPoint("TOPLEFT", 12, y - 20)
+          row.stats:SetPoint("TOPLEFT", 12, y - 28)
+          row.active = W.TextBlock(picker, "small", INNER - 24, LINE * 2, "text")
+          row.active:SetPoint("TOPLEFT", 12, y - 48)
+          row.leader = W.TextBlock(picker, "small", INNER - 24, LINE * 3, "text")
+          row.leader:SetPoint("TOPLEFT", 12, y - 82)
           row.button = W.Button(picker, { text = "Choose", width = 76, height = 26,
             onClick = function() picker:Hide(); self.selected = picker.uid; self:Evolve(row.key) end })
           row.button:SetPoint("TOPRIGHT", -12, y)
         end
         row.name:SetText(result.name)
+        row.icon:SetTexture(result.icon)
         row.stats:SetText(result.summary)
+        row.active:SetText(result.activeText)
+        row.leader:SetText(result.leaderText)
         row.button:SetTip(result.name, { result.detail })
       end
       if not picker.close then

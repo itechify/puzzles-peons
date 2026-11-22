@@ -1,5 +1,5 @@
 local ADDON, ns = ...
--- Forms keep the verified base mesh and portrait. No new client file ids.
+-- Forms use verified art from Content/EvolutionArt.lua.
 -- Registration lives here so additions to the base roster remain independent.
 ns.RarityCap[4] = 30
 local forms = {
@@ -52,6 +52,8 @@ local function register(row, branch)
   form.evolvedFrom, form.evolvesTo = base, nil
   form.evolveItem, form.evolveGold, form.evolutionChoices = nil, nil, nil
   form.awakenings = {}
+  local art = ns.EvolutionArt[key]
+  form.asset, form.icon = key, art.icon
   form.sub = branch and row[4] or form.sub
   for _, stat in ipairs({ "hp", "atk", "rcv" }) do
     -- At the retained level, every new form is already stronger, even with its longer growth curve.

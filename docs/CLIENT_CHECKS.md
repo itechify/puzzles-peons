@@ -204,3 +204,64 @@ The audit looks for the client's UI extract beside the repo (`../bispector/_scra
   in the 70959 client too. Distinct evolved skins and portraits remain an art follow-up.
 - No new WoW APIs. Emulator screenshots cover the picker, confirmation and evolved detail;
   they do not prove client model or font fidelity.
+
+
+## Evolution art and skill comparison (#50)
+
+- Run `/pp check`. The models category must include all 36 form keys with `evolution=true`
+  and `mapping=true`, successful model loads and the expected display ids below. Texture
+  rows' `evolutions` lists must cover all 36 keys and report successful portrait loads.
+  Keep the missing-model and missing-texture controls in the report for comparison.
+- Check Team and Book on full and minimal animation settings. Full must use the new model;
+  minimal and failed model loads must use its new portrait. Check Results team icons too.
+- Check all three branch pickers at minimum scale and scale 1.0. Both options must show
+  active effects, skill-adjusted cooldown and leader effects without hovering. Verify the
+  family HP difference (x1.1 versus x1.15), Choose tooltips, cancel and confirmation.
+- Inspect the larger displays for clipping and camera distance, especially the black drake,
+  the white crystal Rime Elemental and the pounder. For HD humanoids, check the outfit as
+  well as the mesh. Server-side auras are not part of the selected displays.
+- Current evidence uses exact layout-matched CDI/CMD tables from local build 1.60.1.71037.
+  31 unique referenced skin payloads are in the client root but not cached locally; the
+  evidence labels those explicitly. In-client streaming and skin appearance still need
+  this check. All selected model and icon payloads were decoded and hashed locally.
+- No unchanged-display fallbacks. Ore Hauler, Ember Miner, Blazing Elemental and Surging
+  Elemental keep the base skin on a larger display; the other 32 change mesh, skin or outfit.
+
+| Form key | Display | Icon filename |
+|---|---:|---|
+| `black_whelp_ascended` | 6374 | `inv_misc_head_dragon_01` |
+| `defias_bandit_ascended` | 2314 | `ability_rogue_ambush` |
+| `defias_pillager_ascended` | 4420 | `spell_fire_fire` |
+| `earth_elemental_ascended` | 12164 | `spell_nature_earthelemental_totem` |
+| `edwin_vancleef_ascended` | 2342 | `ability_rogue_slicedice` |
+| `electrocutioner_6000_ascended` | 6891 | `spell_nature_chainlightning` |
+| `ember_miner` | 2153 | `spell_fire_flare` |
+| `fire_elemental_ascended` | 5488 | `spell_fire_elemental_totem` |
+| `forsaken_gravedigger_ascended` | 137 | `spell_shadow_raisedead` |
+| `gelihast_ascended` | 5286 | `inv_spear_04` |
+| `ghamoo_ra_ascended` | 7046 | `inv_shield_06` |
+| `gnome_tinker_ascended` | 7006 | `inv_misc_gear_06` |
+| `harvest_golem_ascended` | 378 | `inv_misc_gear_04` |
+| `hogger_ascended` | 603 | `inv_misc_monsterclaw_03` |
+| `human_peasant_ascended` | 2441 | `inv_helmet_03` |
+| `kobold_laborer_ascended` | 511 | `inv_crate_03` |
+| `kobold_miner_ascended` | 10911 | `inv_pick_03` |
+| `kobold_tunneler_ascended` | 371 | `inv_misc_shovel_02` |
+| `kobold_vermin_ascended` | 774 | `inv_misc_candle_02` |
+| `leper_gnome_ascended` | 6920 | `spell_nature_nullifydisease` |
+| `mekgineer_thermaplugg_ascended` | 117630 | `inv_gizmo_07` |
+| `murloc_coastrunner_ascended` | 478 | `inv_murloc2bronze` |
+| `murloc_forager_ascended` | 3617 | `spell_nature_resistnature` |
+| `murloc_oracle_ascended` | 4920 | `spell_frost_frostnova` |
+| `rhahkzor_ascended` | 11584 | `inv_mace_09` |
+| `rime_elemental` | 13174 | `spell_frost_icestorm` |
+| `riverpaw_brute_ascended` | 10793 | `inv_mace_07` |
+| `riverpaw_mystic_ascended` | 494 | `spell_nature_stoneskintotem` |
+| `shadowfang_darksoul_ascended` | 574 | `spell_shadow_chilltouch` |
+| `shadowfang_moonwalker_ascended` | 1098 | `ability_mount_whitedirewolf` |
+| `timber_wolf_ascended` | 2352 | `spell_nature_spiritwolf` |
+| `tormented_spirit_ascended` | 10698 | `spell_shadow_possession` |
+| `twilight_acolyte_ascended` | 11824 | `spell_shadow_twilight` |
+| `water_elemental_ascended` | 5489 | `spell_frost_summonwaterelemental_2` |
+| `winter_wolf` | 801 | `inv_misc_pelt_wolf_01` |
+| `young_forest_bear_ascended` | 707 | `ability_racial_bearform` |

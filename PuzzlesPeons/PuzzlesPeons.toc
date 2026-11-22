@@ -29,6 +29,7 @@ Core\Game.lua
 
 # Content (pure data)
 Content\AssetIds.lua
+Content\EvolutionArt.lua
 Content\Orbs.lua
 Content\Skills.lua
 Content\Creatures.lua

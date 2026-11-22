@@ -480,6 +480,14 @@ function Describe.recruit(r)
   return "Skill Lv " .. fmtInt(r.skill or 0)
 end
 
+-- Compact, effect-only text for comparing evolution choices. Actual retained skill cooldown included.
+function Describe.evolutionSkills(key, skill)
+  local c = ns.Creatures[key]
+  if not c then return "", "" end
+  return "Active: " .. Describe.activeEffects(c.active) .. " CD " .. fmtInt(ns.Progression.cdMax(c.active, skill or 0)) .. ".",
+    "Leader: " .. Describe.leaderEffects(c.leader)
+end
+
 -- Evolution card text: "Needs: level 12 + Hogger's Trophy Paw", or nil when the creature does
 -- not evolve. Second return: the gold cost ("500 gold"), or nil when free.
 function Describe.evolveNeeds(key)

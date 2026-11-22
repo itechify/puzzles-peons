@@ -14,6 +14,7 @@ local ADDON, ns = ...
 --             deliberately missing file as a control, so the report shows whether the signals discriminate
 --   models    every display in ns.AssetIds.creatures in a tiny PlayerModel: OnModelLoaded within a timeout,
 --             GetModelFileID, and which animations it has (HasAnimation)
+--             Evolution rows also identify their content mapping and any documented base-model fallback.
 --   sounds    only with `/pp check sound`, and only when game sound and the addon's sound are on:
 --             PlaySound / PlaySoundFile report whether each id will play (each is stopped at once)
 --   candles   what earning Candles from ordinary play relies on (UI/Earn.lua): the client's clock and reset
@@ -220,10 +221,18 @@ end
 -- Textures: SetTexture's return, GetTextureFileID, GetTextureFilePath and IsObjectLoaded for each file.
 local function texturePaths()
   local list, seen = {}, {}
-  local function add(kind, path)
-    if type(path) == "string" and path ~= "" and not seen[path:lower()] then
-      seen[path:lower()] = true
-      list[#list + 1] = { kind = kind, path = path }
+  local function add(kind, path, evolution)
+    if type(path) == "string" and path ~= "" then
+      local entry = seen[path:lower()]
+      if not entry then
+        entry = { kind = kind, path = path }
+        seen[path:lower()] = entry
+        list[#list + 1] = entry
+      end
+      if evolution then
+        entry.evolutions = entry.evolutions or {}
+        entry.evolutions[#entry.evolutions + 1] = evolution
+      end
     end
   end
   local OA = ns.OrbArt
@@ -237,7 +246,9 @@ local function texturePaths()
   for _, k in ipairs(sortedKeys(ids.icons)) do add("icon", ids.icons[k]) end
   for _, t in ipairs(sortedKeys(ns.Orbs and ns.Orbs.info)) do add("orbIcon", ns.Orbs.info[t].icon) end
   -- What the player actually sees: portraits of every creature and enemy, item icons, the shell's own icons.
-  for _, k in ipairs(sortedKeys(ns.Creatures)) do add("creatureIcon", ns.Creatures[k].icon) end
+  for _, k in ipairs(sortedKeys(ns.Creatures)) do
+    add("creatureIcon", ns.Creatures[k].icon, ns.EvolutionArt[k] and k or nil)
+  end
   for _, k in ipairs(sortedKeys(ns.Enemies)) do add("enemyIcon", ns.Enemies[k].icon) end
   for _, k in ipairs(sortedKeys(ns.Items)) do add("itemIcon", type(ns.Items[k]) == "table" and ns.Items[k].icon) end
   -- Every other client path in content and theme tables (skill, action, supply, medal, dungeon and backdrop art).
@@ -326,6 +337,7 @@ function steps.textures(done)
       textures[i] = textures[i] or holder:CreateTexture(nil, "ARTWORK")
       local item = probeTexture(textures[i], entry.path)
       item.kind = entry.kind
+      item.evolutions = entry.evolutions
       items[i] = item
       record("textures", textureFound(item), item)
     end
@@ -340,7 +352,10 @@ function steps.models(done)
   local creatures = ns.AssetIds and ns.AssetIds.creatures or {}
   for _, k in ipairs(sortedKeys(creatures)) do
     if type(creatures[k]) == "table" and creatures[k].display then
-      list[#list + 1] = { key = k, display = creatures[k].display }
+      local art, form = ns.EvolutionArt[k], ns.Creatures[k]
+      list[#list + 1] = { key = k, display = creatures[k].display,
+        evolution = art ~= nil, mapping = not art or (form and form.asset == k and form.icon == art.icon) or false,
+        fallback = art and art.fallback }
     end
   end
   -- Control: a display that does not exist. It passes when the check reports it as not loaded.
@@ -384,7 +399,8 @@ function steps.models(done)
   local function finish(slot)
     local m = slot.model
     local entry = slot.entry
-    local item = { key = entry.key, display = entry.display, loaded = slot.loaded and true or false,
+    local item = { key = entry.key, display = entry.display, evolution = entry.evolution,
+      mapping = entry.mapping, fallback = entry.fallback, loaded = slot.loaded and true or false,
       seconds = math.floor((now() - slot.started) * 100 + 0.5) / 100 }
     local ok, fileID = try(m.GetModelFileID, m)
     if ok then item.fileID = fileID end
@@ -409,7 +425,7 @@ function steps.models(done)
       category("models").discriminates = not found
       record("models", (not found) and true or nil, item)
     else
-      record("models", found, item)
+      record("models", found and entry.mapping ~= false, item)
     end
     slot.key, slot.entry, slot.loaded = nil, nil, false
     pcall(m.ClearModel, m)
@@ -438,7 +454,8 @@ function steps.models(done)
         if not ok then
           -- An error for the control display is the client saying it does not exist: a pass.
           record("models", entry.control and true or false, { key = entry.key, display = entry.display,
-            control = entry.control, error = tostring(err) })
+            control = entry.control, evolution = entry.evolution, mapping = entry.mapping,
+            fallback = entry.fallback, error = tostring(err) })
           slot.key, slot.entry = nil, nil
         else
           busy = true
