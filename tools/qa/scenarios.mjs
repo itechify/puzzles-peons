@@ -5302,6 +5302,10 @@ scenario('candles', 'Candles (#42) through the real UI and emulated world events
   qa.check(candles(qa) === 0 && candleMeter(qa) === 98, `grey kills, quest experience and a late line pay nothing (${candles(qa)} / ${candleMeter(qa)})`);
   const st = qa.lua1('local s = PP_NS.Earn.stats; return s.kills .. "," .. s.xpLines .. "," .. s.paired');
   qa.check(st === '54,50,49', `Earn counted 54 kills, 50 named experience lines and 49 pairs (${st})`);
+  // Kills that never get an experience line (every kill at the level cap) do not pile up: old halves are dropped.
+  for (let k = 0; k < 30; k++) { w.killUnit({ xp: 0 }); qa.advance(1600); }
+  const waiting = qa.lua1('local k, x = PP_NS.Earn._waiting(); return k .. "," .. x');
+  qa.check(Number(waiting.split(',')[0]) <= 1, `30 unpaired kills leave at most one waiting (${waiting})`);
   // The 50th pair, with the line arriving first and a rested-bonus suffix: one Candle and a toast.
   w.killUnit({ xpFirst: true, bonus: true });
   qa.check(candles(qa) === 1 && candleMeter(qa) === 0, `the 50th kill pays one Candle (${candles(qa)} / ${candleMeter(qa)})`);

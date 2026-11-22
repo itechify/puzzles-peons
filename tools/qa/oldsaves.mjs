@@ -4,13 +4,15 @@
 //
 // Usage (repo root): node tools/qa/oldsaves.mjs [v1 v2 ...] [--case=first|veteran]   (no names = every version)
 //
-// Per version, two cases:
+// Per version, up to four cases (heroic only for builds with Heroic dungeons, save v5+):
 //  - first:   starter chosen, 3 moves into the first Elwynn run (the tutorial run).
 //  - veteran: a whole Elwynn run played to its result and acknowledged (gold, XP, maybe a recruit), then a
 //             contract (save v3+: the contract needs a Westfall clear, which is set from Lua the way the
 //             scenarios set up unlocks; the contract itself is made by that build's Game.setContract) and a
 //             supply bought and packed (save v4+: that build's Game.buySupply / Game.setLoadout), then 3 moves into
 //             a second Elwynn run.
+//  - heroic:  Elwynn marked cleared from Lua, then that build's own Game.startRun with heroic = true, 3 moves in.
+//  - pending: the first Elwynn run played to its result and left on the results screen (lastResult not acknowledged).
 // Dungeons are started with the Elwynn card's Start/Replay button and moves are real drags. Run seeds are
 // pinned (the UI passes time()), so every run of this script plays the same.
 //
@@ -36,12 +38,13 @@ const VERSIONS = [
   { v: 5, commit: '8e837b7', what: 'Revision 4 (Heroic dungeons)' },
   { v: 6, commit: 'a4ee060', what: 'Revision 5 (Shadowfang Keep)' },
   { v: 7, commit: '464f51c', what: 'saved teams and the board mechanics, before Blackfathom Deeps and Gnomeregan' },
+  { v: 8, commit: '436e1eb', what: 'main before the PAD-parity wave (the build players have): six dungeons, save v8 without the wave fields' },
 ];
 const OUT = path.join(REPO_ROOT, '_scratch', 'oldsaves');
 const argv = process.argv.slice(2);
 const pick = argv.filter((a) => !a.startsWith('--'));
 const flags = Object.fromEntries(argv.filter((a) => a.startsWith('--')).map((a) => a.slice(2).split('=')));
-const CASES = flags.case ? [flags.case] : ['first', 'veteran'];
+const CASES = flags.case ? [flags.case] : ['first', 'veteran', 'heroic', 'pending'];
 const SEED = 4242;
 
 // ------------------------------------------------------------------------------------------- old builds
@@ -318,8 +321,37 @@ function runCase(ver, dir, kind) {
     // Re-enter Home so the cards show the state set up from Lua.
     old.clickText('Team'); old.w.advance(200); old.clickText('Dungeons'); old.w.advance(200);
   }
-  old.startElwynn();
-  for (let k = 0; k < 3; k++) old.move();
+  if (kind === 'heroic') {
+    const h = old.lua1(`local db = PuzzlesPeonsDB; local d = db.profile.dungeons
+      d.elwynn = type(d.elwynn) == "table" and d.elwynn or {}
+      d.elwynn.clears = math.max(1, tonumber(d.elwynn.clears) or 0); d.elwynn.unlocked = true
+      -- Heroic opens with the Cleared medal (Game.heroicUnlocked in those builds).
+      db.profile.medals = db.profile.medals or {}; db.profile.medals.elwynn = db.profile.medals.elwynn or {}
+      db.profile.medals.elwynn.cleared = true
+      -- A team that can live through Heroic Elwynn's first floors (a level 1 squad is down before HEAD gets a move).
+      for _, e in pairs(db.profile.collection) do e.level = 12 end
+      if db.profile.tutorial then db.profile.tutorial.drag = true end
+      local run, why = PP_NS.Game.startRun(db, "elwynn", 1, { heroic = true })
+      if not run then return "refused " .. tostring(why) end
+      PP_NS.UI.Show("battle")
+      return db.run and db.run.heroic and "heroic" or "not heroic"`);
+    rep.notes.push(`old build: Heroic Elwynn ${h}`);
+    if (!old.check(h === 'heroic', `a Heroic run started (${h})`)) { rep.problems.push(...old.problems.map((p) => `old build: ${p}`)); return rep; }
+    old.w.advance(1500);
+    for (let k = 0; k < 3; k++) old.move();
+  } else if (kind === 'pending') {
+    old.startElwynn();
+    const r = old.playToEnd();
+    rep.notes.push(`old build: first Elwynn run ${r.result} in ${r.moves} moves, left on the results screen`);
+    old.check(old.lua1('return PuzzlesPeonsDB.lastResult ~= nil') === true, 'a result is waiting');
+    old.w.logout();
+    old.harvest('logout');
+    rep.problems.push(...old.problems.map((p) => `old build: ${p}`));
+    return pendingHead(ver, dir, old, rep, label);
+  } else {
+    old.startElwynn();
+    for (let k = 0; k < 3; k++) old.move();
+  }
   old.check(old.lua1('return PuzzlesPeonsDB.run ~= nil') === true && old.screen() === 'battle', `still mid-run after 3 moves (screen ${old.screen()})`);
   old.w.logout();
   old.harvest('logout');
@@ -345,6 +377,7 @@ function runCase(ver, dir, kind) {
     qa.check(false, `${k} kept by the migration: ${before[k]}  ->  ${after[k]}`);
   }
   rep.head.expectedChanges = changed;
+  if (kind === 'heroic') qa.check(qa.lua1('return PuzzlesPeonsDB.run and PuzzlesPeonsDB.run.heroic') === true, 'the Heroic run is still Heroic after the migration');
   qa.open();
   qa.check(qa.screen() === 'battle', `/pp resumes on the battle screen (got ${qa.screen()})`);
   qa.harvest('open');
@@ -408,6 +441,35 @@ function runCase(ver, dir, kind) {
   return rep;
 }
 
+// The pending case on HEAD: the waiting result shows, a /reload and Continue grant nothing more.
+function pendingHead(ver, dir, old, rep, label) {
+  const text = old.store.get('PuzzlesPeons');
+  fs.writeFileSync(path.join(dir, 'pending.SavedVariables.lua'), text);
+  const before = parseSnap(old.lua1(SNAPSHOT));
+  rep.old = before;
+  const qa = new QA(label, { savedVariables: text, seed: SEED });
+  qa.check(qa.lua1('return PP_NS.loadError') === undefined, `HEAD loaded the save (loadError ${qa.lua1('return tostring(PP_NS.loadError)')})`);
+  qa.check(String(qa.lua1('return PuzzlesPeonsDB.version')) === String(qa.lua1('return PP_NS.Save.CURRENT')), 'migrated to the current version');
+  const gold0 = Number(qa.lua1('return PuzzlesPeonsDB.profile.gold'));
+  qa.check(gold0 === Number(before.gold), `gold kept (${before.gold} -> ${gold0})`);
+  qa.open();
+  qa.check(qa.screen() === 'results', `/pp opens on the waiting result (got ${qa.screen()})`);
+  qa.harvest('open');
+  qa.reload();
+  qa.open();
+  qa.check(qa.screen() === 'results' && Number(qa.lua1('return PuzzlesPeonsDB.profile.gold')) === gold0, 'a /reload on the results screen grants nothing more');
+  qa.leaveResults('Continue');
+  qa.check(Number(qa.lua1('return PuzzlesPeonsDB.profile.gold')) === gold0, 'Continue grants nothing more');
+  qa.check(qa.lua1('return PuzzlesPeonsDB.lastResult == nil') === true, 'the result is acknowledged');
+  qa.harvest('end');
+  rep.head.finish = 'result shown and acknowledged';
+  rep.head.checks = qa.checks;
+  rep.problems.push(...qa.failures.map((f) => `HEAD: ${f}`));
+  console.log(`  HEAD: v${qa.lua1('return PuzzlesPeonsDB.version')}, result shown and acknowledged, gold ${gold0}; ${qa.checks - qa.failed}/${qa.checks} checks`);
+  for (const n of rep.notes) console.log(`  - ${n}`);
+  return rep;
+}
+
 // ------------------------------------------------------------------------------------------- main
 const todo = VERSIONS.filter((x) => !pick.length || pick.includes(`v${x.v}`));
 if (!todo.length) { console.log(`no such version: ${pick.join(' ')} (have ${VERSIONS.map((x) => `v${x.v}`).join(' ')})`); process.exit(1); }
@@ -415,6 +477,7 @@ const reports = [];
 for (const ver of todo) {
   const dir = extract(ver);
   for (const kind of CASES) {
+    if (kind === 'heroic' && ver.v < 5) continue;   // Heroic dungeons arrived with save v5 (Revision 4)
     try {
       reports.push(runCase(ver, dir, kind));
     } catch (e) {

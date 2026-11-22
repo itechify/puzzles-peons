@@ -114,6 +114,16 @@ local function take(list, t)
   return false
 end
 
+-- Waits for its other half, dropping halves too old to pair first: a kill that never gets an experience line
+-- (every kill at the level cap) or a line with no kill must not pile up for the whole session.
+local function wait(list, t)
+  while #list > 0 and t - list[1] > PAIR_WINDOW do table.remove(list, 1) end
+  list[#list + 1] = t
+end
+
+-- For QA: how many unpaired kills and experience lines are waiting.
+function Earn._waiting() return #waitingKills, #waitingXp end
+
 local function kill()
   stats.paired = stats.paired + 1
   local kind = instanceType()
@@ -130,7 +140,7 @@ function handlers.PARTY_KILL(_, target)
     recent[recentAt] = target
   end
   local t = now()
-  if take(waitingXp, t) then kill() else waitingKills[#waitingKills + 1] = t end
+  if take(waitingXp, t) then kill() else wait(waitingKills, t) end
 end
 
 function handlers.CHAT_MSG_COMBAT_XP_GAIN(text)
@@ -140,7 +150,7 @@ function handlers.CHAT_MSG_COMBAT_XP_GAIN(text)
   end
   stats.xpLines = stats.xpLines + 1
   local t = now()
-  if take(waitingKills, t) then kill() else waitingXp[#waitingXp + 1] = t end
+  if take(waitingKills, t) then kill() else wait(waitingXp, t) end
 end
 
 ---------------------------------------------------------------------------------------------------
