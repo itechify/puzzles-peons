@@ -1,0 +1,30 @@
+local ADDON, ns = ...
+-- The Candle shop's shelves: what is for sale and for how many Candles. Pure data.
+-- A row is { key, kind, item, count, price, section, how }. `kind` names a handler registered with
+-- ns.Shop.register (Core/Shop.lua): "material" and "supply" ship. `how` is the way to the same thing
+-- without Candles; every row must have one, because Candles never gate anything.
+-- A later system adds its own rows with ns.Shop.addRow (and its own kind with ns.Shop.register).
+
+ns.ShopRows = ns.ShopRows or {}
+
+-- Sections, in the order the shop lists them. A row without a known section goes under the last one.
+ns.ShopSections = {
+  { key = "materials", name = "Evolution materials" },
+  { key = "supplies", name = "Supplies" },
+  { key = "upgrades", name = "Upgrades" },
+}
+
+local MATERIAL_HOW = "Also found in play: when you win a dungeon you have cleared before, each floor has a 20% chance of one."
+local SUPPLY_HOW = "Also sold one at a time for gold under Supplies on the Dungeons screen."
+
+-- One evolution material of the colour you pick: 2 Candles. (A drop is a random colour.)
+for _, item in ipairs(ns.MaterialOrder or { "fire_essence", "frost_essence", "nature_essence", "holy_essence", "shadow_essence" }) do
+  ns.Shop.addRow({ key = "material_" .. item, kind = "material", item = item, count = 1, price = 2,
+    section = "materials", how = MATERIAL_HOW })
+end
+
+-- Three of one supply: 1 Candle. The same three cost 150 to 270 gold on Home.
+for _, key in ipairs(ns.SupplyOrder or {}) do
+  ns.Shop.addRow({ key = "supply_" .. key, kind = "supply", item = key, count = 3, price = 1,
+    section = "supplies", how = SUPPLY_HOW })
+end

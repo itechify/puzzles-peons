@@ -21,7 +21,8 @@ state. Reloading mid-presentation shows the committed state. Rewards are granted
 
 - **Core (pure Lua; no WoW API, no frames, no `GetTime`)**, loaded by `tests/loader.lua` in this order: `Util, RNG, Board, DragPath, Combat,
   Skills, Run, Profile, Progression, Save, Describe, Book, Game`.
-  Skills, Run, Profile, Progression, Economy, Save, Describe, Book, Draws, Game`.
+  Skills, Run, Profile, Progression, Economy, Save, Describe, Book, Draws, Shop, Game`.
+  - `Shop` the Candle shop: rows from `Content/Shop.lua` (loaded last of the Content files) and a registry of row kinds. See "Core/Shop API".
   - `Draws` recruit draws for Candles: the pool, the rates, the pity and the saved generator. A commit layer of its own, see "Core/Draws API".
   - `Board` grid, matching, gravity, skyfall (`Board.resolve`); `DragPath` the swap path of a gesture; `RNG` the saved generator.
   - `Combat` formulas, targeting, enemy actions and statuses, Heroic modifiers; `Skills` actives, supplies, leader multipliers.
@@ -42,7 +43,7 @@ state. Reloading mid-presentation shows the committed state. Rewards are granted
 - **Content (pure data tables)**, defined after Core, read lazily by Core at call time so the order between Core and Content is free:
   `AssetIds` (verified client ids, written by the extraction tool), `Orbs`, `Skills` (actives, leaders, enemy actions), `Creatures` (and
   `Starters`), `Enemies`, `Dungeons` (and medals, Heroic specs, tutorial), `Items` (trophies and supplies).
-- **UI (presentation)**, in this order: `Theme, Widgets, Cards, TeamTabs, Data, Data/{Dungeons,Skills,Supplies,Results,Teams,Economy,Draws}, Sequencer, Sound, OrbArt, Models,
+- **UI (presentation)**, in this order: `Theme, Widgets, Cards, TeamTabs, Data, Data/{Dungeons,Skills,Supplies,Results,Teams,Economy,Draws,Shop}, Sequencer, Sound, OrbArt, Models,
   BoardView, MainFrame, Toasts, Earn, SelfCheck`, then `Screens/*` (with `Battle/Continue` after `Battle/Board`, and `Recruit` before `Settings`), then `Main.lua`.
   - `UI/Earn.lua` (`ns.Earn`) turns WoW events into Economy sources and `UI/Toasts.lua` (`ns.Toasts`) announces Candles; see "UI contracts".
   - `UI/Data.lua` (`ns.UI.Data`) is the **only** UI code that reads core data shapes; `Data/*` add to the same table.
@@ -168,6 +169,7 @@ newer build keeps its version and only gets what this build needs repaired. A sh
 - v6: a dungeon whose `unlock` target is closed opens it if the profile has `clears >= 1` (a save that beat the Deadmines finds Shadowfang open, with no notice and nothing granted).
 - (no version) Board mechanics add only the optional `board.fx` / `board.meta` fields, so no migration: an old run has neither and plays as before.
 - (no version) The board foundation (#4) adds only the optional `board.mods` field, so no migration: an old run has none and plays as before.
+- (no version) The Candle shop (#45) adds no saved field at all: it writes the `items` and `bag` tables that already exist.
 - (no version) Recruit draws and continues (#43, #44) add only optional fields: `profile.draws`, `run.downed`, `run.continues` and `rewards.continues`.
   An older build abandons a downed run it finds (0 HP) as it would any run it cannot resume.
 - (no version) Candles (#42) add only the optional `profile.economy` table (nil until the first grant, cleaned by `Economy.repair`) and the `toasts`
@@ -266,11 +268,36 @@ cleaned by `Draws.repair` from `Profile.repair`).
 | `Draws.draw(db, now?, seed?)` | `true, events` or `false, "noProfile" \| "noStarter" \| "emptyPool" \| "funds"`. Checks first, then spends (`Economy.spend`, ledger text "Recruit draw"), rolls and recruits (`Profile.recruit`) in one call; a refusal changes nothing and draws no random number |
 
 - `Draws.RATES = { [3] = 0.10, [2] = 0.90 }`, `Draws.PITY = 15`, `Draws.TOP = 3`; the price is `Economy.PRICE.draw` (`Economy.PRICE = { draw = 5, continue = 2 }`
-  is the one place prices live). A rarity with no creature gives its share to the others, so the rates always sum to 1.
+  holds the draw's and the continue's price; shop rows carry their own). A rarity with no creature gives its share to the others, so the rates always sum to 1.
 - The generator is `ns.RNG` on `draws.rng` (saved after every draw). `seed` only starts it on the first draw (the UI passes the time); without one it is
   derived from the profile. A roll always takes two numbers (rarity, then index), so the stream is the same whether or not the pity fired. `run.rng` is never touched.
 - `pity` counts draws since the last 3-star; at `PITY - 1` the next draw is forced to the top rarity. `guaranteedIn = PITY - pity`.
 - Events: the `currencySpend`, then `draw {key, rarity, pity?, price, balance, count, guaranteedIn}` and `recruit {uid, key, duplicate, skill, gold?, cdFrom?, cdTo?, draw = true}`.
+
+## Core/Shop API (the Candle shop; pure, takes `db`)
+
+`Core/Shop.lua` (`ns.Shop`) sells rows of `ns.ShopRows` (`Content/Shop.lua`). It keeps no state of its own: a purchase spends Candles and changes whatever
+the row's kind owns (`profile.items`, `profile.bag`).
+
+| Function | Returns |
+|---|---|
+| `Shop.list(db)` | every valid row in `ns.ShopRows` order: `{ key, kind, section, name, icon, detail, count, price, have, how, affordable, blocked }`. `blocked` is the kind's refusal (`"full"`, `"unknown"`) or nil. Creates nothing |
+| `Shop.buy(db, key, now?)` | `true, events` or `false, "noProfile" \| "unknownRow" \| "unknownKind" \| "funds"`, or the kind's own reason. Check (row, kind, room, Candles), then `Economy.spend` (ledger text: the row's name, "x3" for a bundle) and the kind's `grant`, in one call; a refusal changes nothing |
+| `Shop.register(kind, handler)` | registers or replaces a row kind: `{ describe(row) -> { name, icon, detail }, have(db, row) -> n or nil, check(db, row) -> true or false, reason, grant(db, row) }`. `grant` only runs after `check` passed |
+| `Shop.addRow(row)` | adds a row (same key: replaces it). `row = { key, kind, price, section, how, ... }` plus whatever its kind reads (`item`, `count`) |
+| `Shop.valid(row)` | a key, a registered kind, a whole positive `price` and a non-empty `how`. A row that is not valid is not listed and cannot be bought |
+
+- **The hook for later systems** (#32, #33, #34): a Core file calls `ns.Shop.register("latent", {...})`, a Content file calls `ns.Shop.addRow({...})`. Kinds and rows
+  are looked up when the shop is listed or bought from, never at load, so the order of files does not matter. `tests/shop_test.lua` registers a throwaway kind and
+  buys it, and the `shop` scenario does the same through the screen.
+- **Shipped kinds:** `material` (`check`: the item is a material and `have + count <= Shop.MATERIAL_MAX` (9999, where `Game.grantMaterial` would clamp); `grant`:
+  `Game.grantMaterial`) and `supply` (`check`: the supply exists and `have + count <= Profile.BAG_MAX`; `grant`: into `profile.bag`). Neither clamps: a purchase that
+  does not fit whole is refused before any Candle is spent.
+- **Rows:** `material_<item>` for every key of `ns.MaterialOrder` (count 1, price 2) and `supply_<key>` for every key of `ns.SupplyOrder` (count 3, price 1).
+  `ns.ShopSections` orders the headings (`materials`, `supplies`, `upgrades`); a section with no row is not shown.
+- **`how` is required:** the sentence on how to get the same thing without Candles. `tests/shop_test.lua` checks every shipped row has one.
+- **Prices** live with what they price: `Economy.PRICE` for the draw and the continue, `ns.ShopRows[i].price` for shop rows.
+- Events: the `currencySpend`, then `shopBuy {key, kind, item, count, price, balance, have}`.
 
 ## Continue after a defeat (in `Core/Game`)
 
@@ -426,6 +453,7 @@ medals (medal gold goes to `profile.gold` but is not in `rewards.gold`); `reward
   Tide Priestess, Aku'mai), `rising_tide` (bottom 2 rows: Aku'mai below half HP), `flash_flood` (6 random cells: Twilight Aquamancer), `bomb_toss` (3 bombs, fuse 3, ATK x1: Dark Iron Agent),
   `thermaplugg_bombs` (3, fuse 4, x0.8), `thermaplugg_volley` (5, fuse 3, x0.6); `bomb_volley` (5, fuse 2, x0.7) is a template no enemy uses. `kelris_sleep` is a bind with `n = 2`.
 - `Dungeons.lua`: `ns.Dungeons[key] = { name, zone, order, recommended, hard?, floors = { {pool, count, scale, elite?} | {boss, adds, scale} }, unlock, rewards, medals, heroic, tutorial?, art }`; `ns.DungeonOrder` (six dungeons), `ns.MedalOrder` (the three normal medals), `ns.MedalNames`.
+- `Shop.lua` (loaded last): `ns.ShopRows` (the Candle shop's rows with their prices) and `ns.ShopSections`; see "Core/Shop API".
 - `Items.lua`: trophies (`ns.Items`), supplies. `AssetIds.lua`: verified client ids (evidence in `docs/research/assets.md`). Every enemy and creature `asset` key is the snake_case form of an `ns.AssetIds.creatures` entry.
 
 ## UI contracts
@@ -482,6 +510,11 @@ medals (medal gold goes to `profile.gold` but is not in `rewards.gold`); `reward
   toast. A toast on screen when combat starts (`SetCombat(true)`) or when a drag or a move starts (`Toasts.Hold()`, called by the battle screen's `setBusy`
   and `_onPickup`) goes back to the head of the queue. One unnamed frame under UIParent in the DIALOG strata, no mouse input, docked beside the window or at the top of the screen. It is not in the
   window's strata on purpose: the window raises itself over everything in HIGH when it opens, and a frame there lifted it over its own nav strip.
+- Recruit, the Shop tab: a `W.Choice` in the header row switches `f.mode` between `"draw"` and `"shop"` (`UI.Show("recruit", mode)` opens one; the tab is
+  remembered while the window lives, and hidden when the core has no shop). `UI/Data/Shop.lua` adds `D.shopItems()` (headings and rows in one flat list, each row
+  with its button label, whether it is on, the reason when it is off, and its tooltip lines ending in the row's `how`) and `D.shopBuy(key)` (commits, then refreshes
+  the header balance and the nav's Team badge). The list is a `W.ScrollList` of 12 rows; one cell type paints a heading or an offer from the item alone, with no
+  code per row kind.
 - Recruit (`UI/Screens/Recruit.lua`, screen name `recruit`, a nav item between Team and Book; `UI.CanRecruit()` and a click on the title-bar balance open it from
   any nav screen): the offer panel with the pity line and the Draw button (off with its reason when the Candles are short), and the pool as a scroll list of
   12 rows (card, name, "Owned", rate). `UI/Data/Draws.lua` adds `D.drawInfo()`, `D.draw()` (commits, returns what the reveal shows), `D.continueOffer()`,

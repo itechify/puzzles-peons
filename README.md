@@ -24,6 +24,8 @@ across the board. Every orb it passes swaps along the way, and matches, cascades
   Nothing is sold and no run costs a Candle.
 - Recruit draws: 5 Candles for one creature from a pool of 2-star and 3-star recruits. The Recruit screen lists the pool
   and every rate, and a 3-star is certain by the 15th draw.
+- Candle shop: on the Recruit screen's Shop tab, 2 Candles buy an evolution material of the colour you pick and 1 Candle
+  buys three of a supply. Both are also earned by playing, so Candles only save time.
 - Continue: when your team falls you can stand up again for 2 Candles, with full HP and binds and debuffs cleared, up to
   twice per run. A continued run cannot earn the Swift medal.
 - Up to five saved teams. Switch between them on the Team screen or Home; the Restricted medal tooltip says which team qualifies.

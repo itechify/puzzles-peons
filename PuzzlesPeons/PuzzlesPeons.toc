@@ -26,6 +26,7 @@ Core\Save.lua
 Core\Describe.lua
 Core\Book.lua
 Core\Draws.lua
+Core\Shop.lua
 Core\Game.lua
 Core\Upgrades.lua
 Core\Helpers.lua
@@ -42,6 +43,7 @@ Content\Dungeons.lua
 Content\Items.lua
 Content\Evolutions.lua
 Content\EvolutionSkills.lua
+Content\Shop.lua
 
 # Presentation
 UI\Theme.lua
@@ -61,6 +63,7 @@ UI\Data\Draws.lua
 UI\Data\Helpers.lua
 UI\Data\Upgrades.lua
 UI\HelperNet.lua
+UI\Data\Shop.lua
 UI\Sequencer.lua
 UI\Sound.lua
 UI\OrbArt.lua

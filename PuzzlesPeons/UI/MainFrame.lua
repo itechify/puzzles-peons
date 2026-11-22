@@ -259,7 +259,7 @@ do
   W.Tooltip.Attach(candles, function()
     local title, body = UI.Data.currencyTip()
     if type(body) == "table" and UI.CanRecruit() then
-      body[#body + 1] = { "Click to spend them on a recruit draw.", "goldBright" }
+      body[#body + 1] = { "Click to spend them on a draw or in the shop.", "goldBright" }
     end
     return title, body
   end)

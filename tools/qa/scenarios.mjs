@@ -5914,7 +5914,7 @@ scenario('recruit', 'recruit draws (#43) through the real UI: the Recruit nav bu
   giveCandles(qa, 26);
   toHome(qa);
   // The balance in the title bar opens the screen too.
-  qa.check(/Click to spend them on a recruit draw\./.test(qa.tipOf('PuzzlesPeonsFrame.candles')), `the balance's tooltip says it can be clicked (${qa.tip().slice(-80)})`);
+  qa.check(/Click to spend them on a draw or in the shop\./.test(qa.tipOf('PuzzlesPeonsFrame.candles')), `the balance's tooltip says it can be clicked (${qa.tip().slice(-80)})`);
   qa.clickRegion('PuzzlesPeonsFrame.candles', 'the Candle balance');
   qa.advance(200);
   qa.check(qa.screen() === 'recruit', `a click on the balance opens Recruit (${qa.screen()})`);
@@ -6335,6 +6335,137 @@ function upgradesScenario(ctx,uiScale) {
 scenario('upgrades','limit break, Train, all plus stats, caps, costs and reload',ctx=>upgradesScenario(ctx,1));
 scenario('upgradesSmall','upgrade controls at a smaller scale',ctx=>upgradesScenario(ctx,0.8));
 
+// The Candle shop (#45): evolution materials and supply bundles on the Recruit screen's Shop tab.
+const shopCell = (qa, key) => qa.lua1(`for i, c in ipairs(${RECRUIT}.shop.cells) do if c:IsVisible() and c.item and c.item.key == "${key}" then return i end end return nil`);
+const shopRowText = (qa, key) => {
+  const i = shopCell(qa, key);
+  if (!i) return 'not on screen';
+  return qa.lua1(`local b = ${RECRUIT}.shop.cells[${i}].body; return b.name:GetText() .. " | " .. b.detail:GetText() .. " | " .. b.buy.label:GetText() .. " | " .. tostring(b.buy.ppDisabled == true)`);
+};
+const shopBuy = (qa, key) => { const i = shopCell(qa, key); if (!qa.check(!!i, `shop row ${key} is on screen`)) return false; qa.clickRegion(`${RECRUIT}.shop.cells[${i}].body.buy`, `buy ${key}`); return true; };
+const itemCount = (qa, key) => qa.lua1(`return PuzzlesPeonsDB.profile.items["${key}"] or 0`);
+const bagCount = (qa, key) => qa.lua1(`return PuzzlesPeonsDB.profile.bag["${key}"] or 0`);
+
+scenario('shop', 'the Candle shop (#45) through the real UI: the Shop tab on Recruit lists the core\'s rows by section with their prices, every row\'s tooltip says how to get the same thing without Candles, a purchase is committed at the click (a material that makes an evolution ready lights the Team badge, a supply bundle fills the bag), refusals for no Candles and a full bag spend nothing, /reload keeps it all, and a row kind registered later shows up and sells with no change to the screen', (ctx) => {
+  const qa = ctx.make({ seed: 4545 });
+  const w = qa.w;
+  qa.chooseStarter('kobold');
+  qa.lua1('PuzzlesPeonsDB.profile.tutorial.drag = true; return 1');
+  toHome(qa);
+  qa.mustClickText('Recruit'); qa.advance(200);
+
+  // --- The two tabs. Draw is where the screen opens; Shop swaps the offer and the pool for the shelves.
+  qa.check(qa.lua1(`return ${RECRUIT}.tabs:IsVisible() and ${RECRUIT}.mode`) === 'draw' && qa.lua1(`return ${RECRUIT}.offer:IsVisible() and ${RECRUIT}.list:IsVisible()`) === true,
+    'Recruit opens on the Draw tab with its two tabs showing');
+  const tabs = [rectOf(qa, `${RECRUIT}.tabs`), rectOf(qa, `${RECRUIT}.header`)];
+  qa.check(!!tabs[0] && tabs[0].r <= rectOf(qa, 'PuzzlesPeonsFrame').r, 'the tabs are inside the window');
+  qa.mustClickText('Shop'); qa.advance(200);
+  qa.check(qa.lua1(`return ${RECRUIT}.mode`) === 'shop' && qa.lua1(`return ${RECRUIT}.shop:IsVisible() and not ${RECRUIT}.offer:IsVisible() and not ${RECRUIT}.list:IsVisible() and not ${RECRUIT}.poolLine:IsVisible()`) === true,
+    'the Shop tab shows the shelves in place of the offer and the pool');
+  qa.check(qa.containing('All of this is also earned by playing. Tooltips say how.').length === 1, 'the shop says up front that nothing here needs Candles');
+
+  // --- The shelves are the core's list: two headings, every row with its name, count and price.
+  const core = qa.lua1(`local out = {} for _, r in ipairs(PP_NS.Shop.list(PuzzlesPeonsDB)) do
+    out[#out + 1] = r.section .. ":" .. r.name .. ":" .. r.count .. ":" .. r.price end return table.concat(out, ";")`);
+  const shown = qa.lua1(`local out, head = {}, "" for _, it in ipairs(${RECRUIT}.shop.items) do
+    if it.head then head = it.head else out[#out + 1] = head .. ":" .. it.name .. ":" .. it.count .. ":" .. it.price end end return table.concat(out, ";")`);
+  qa.check(shown === core.replace(/materials:/g, 'Evolution materials:').replace(/supplies:/g, 'Supplies:') && shown.split(';').length === 10,
+    `ten rows under their two headings, as the core lists them (${shown})`);
+  qa.check(/^Evolution materials:Cinder Shard:1:2;.*Supplies:Minor Healing Potion:3:1;/.test(shown), 'a material is 2 Candles, three of a supply are 1');
+  const onScreen = qa.lua1(`local n = 0 for _, c in ipairs(${RECRUIT}.shop.cells) do if c:IsVisible() then n = n + 1 end end return n`);
+  qa.check(onScreen === 12, `both headings and all ten rows fit without scrolling (${onScreen})`);
+
+  // --- Every row says how to get the same thing without Candles.
+  let hows = 0;
+  for (const key of shown ? qa.lua1(`local out = {} for _, it in ipairs(${RECRUIT}.shop.items) do if not it.head then out[#out + 1] = it.key end end return table.concat(out, ";")`).split(';') : []) {
+    const tip = qa.tipOf(`${RECRUIT}.shop.cells[${shopCell(qa, key)}].body`);
+    if (/Also found in play: when you win a dungeon you have cleared before, each floor has a 20% chance of one\.|Also sold one at a time for gold under Supplies on the Dungeons screen\./.test(tip)) hows++;
+  }
+  qa.unhover();
+  qa.check(hows === 10, `every row's tooltip gives the way without Candles (${hows} of 10)`);
+
+  // --- No Candles: every price button is off and says why; a click buys nothing.
+  qa.check(shopRowText(qa, 'material_frost_essence') === 'Rime Pearl | You have 0. Evolves Frost creatures. | 2 Candles | true', `a material's row (${shopRowText(qa, 'material_frost_essence')})`);
+  qa.check(shopRowText(qa, 'supply_frost_oil') === 'Frost Oil  x3 | You have 0. 240 gold under Supplies. | 1 Candle | true', `a supply's row gives the bundle's gold price (${shopRowText(qa, 'supply_frost_oil')})`);
+  qa.check(/You need 2 Candles and have 0\./.test(qa.tipOf(`${RECRUIT}.shop.cells[${shopCell(qa, 'material_frost_essence')}].body.buy`)), `the button says why it is off (${qa.tip()})`);
+  qa.unhover();
+  shopBuy(qa, 'material_frost_essence'); qa.advance(200);
+  qa.check(itemCount(qa, 'frost_essence') === 0 && qa.lua1(`return ${ECO} == nil`) === true, 'a click without Candles buys nothing');
+
+  // --- A material: committed at the click, and it makes the Tunneler's evolution ready (the Team badge lights).
+  giveCandles(qa, 6);
+  qa.lua1('PP_NS.Economy.markSeen(PuzzlesPeonsDB, 999); return 1');   // the gift is set-up: no toast owed for it
+  qa.lua1(`local ns = PP_NS; local p = PuzzlesPeonsDB.profile
+    for _, e in pairs(p.collection) do if e.key == "kobold_tunneler" then e.level = ns.Progression.evolveLevel(e.key) end end
+    p.gold = 5000; ns.UI.Refresh(); return 1`);
+  qa.check(qa.lua1('return PuzzlesPeonsFrame.nav.teamBadge:IsShown()') === false, 'no evolution is ready yet');
+  shopBuy(qa, 'material_frost_essence');
+  qa.check(candles(qa) === 4 && itemCount(qa, 'frost_essence') === 1, `the Rime Pearl is bought at the click: 2 Candles, 1 in the items (${candles(qa)}, ${itemCount(qa, 'frost_essence')})`);
+  qa.advance(100);
+  qa.check(candleHeader(qa) === '4' && shopRowText(qa, 'material_frost_essence').startsWith('Rime Pearl | You have 1.'), `the header and the row follow (${candleHeader(qa)}; ${shopRowText(qa, 'material_frost_essence')})`);
+  qa.check(qa.lua1('return PuzzlesPeonsFrame.nav.teamBadge:IsShown()') === true, 'the Team badge lights: the Tunneler can evolve now');
+
+  // --- A supply bundle: three into the bag the gold shop fills.
+  shopBuy(qa, 'supply_frost_oil');
+  qa.check(candles(qa) === 3 && bagCount(qa, 'frost_oil') === 3, `three Frost Oil for 1 Candle (${candles(qa)}, ${bagCount(qa, 'frost_oil')})`);
+  qa.advance(100);
+  qa.check(shopRowText(qa, 'supply_frost_oil').startsWith('Frost Oil  x3 | You have 3.'), `the row counts them (${shopRowText(qa, 'supply_frost_oil')})`);
+  qa.advance(1500);
+  qa.check(qa.lua1('return PP_NS.Toasts.State().shown') === false && qa.lua1('return #PP_NS.Economy.unseen(PuzzlesPeonsDB)') === 0, 'spending in the shop never toasts');
+  const tip = qa.tipOf('PuzzlesPeonsFrame.candles');
+  qa.check(/-1  Frost Oil x3 \| -2  Rime Pearl/.test(tip), `the balance tooltip lists both purchases (${tip.slice(-140)})`);
+  qa.unhover();
+
+  // --- /reload: everything bought is still there, nothing was paid twice, and the screen comes back.
+  qa.reload(cov); qa.open();
+  qa.check(candles(qa) === 3 && itemCount(qa, 'frost_essence') === 1 && bagCount(qa, 'frost_oil') === 3, `after /reload: 3 Candles, the pearl and the oil (${candles(qa)})`);
+  qa.check(qa.screen() === 'recruit', `the window reopens on Recruit (${qa.screen()})`);
+  qa.mustClickText('Shop'); qa.advance(200);
+
+  // --- A full bag: the bundle is refused whole and costs nothing.
+  qa.lua1('PuzzlesPeonsDB.profile.bag.frost_oil = 97; PP_NS.UI.Refresh(); return 1');
+  qa.check(shopRowText(qa, 'supply_frost_oil').endsWith('| true') && /You cannot hold any more of these\./.test(qa.tipOf(`${RECRUIT}.shop.cells[${shopCell(qa, 'supply_frost_oil')}].body.buy`)),
+    `three more would not fit in the bag: the button is off and says so (${qa.tip()})`);
+  qa.unhover();
+  shopBuy(qa, 'supply_frost_oil'); qa.advance(100);
+  qa.check(candles(qa) === 3 && bagCount(qa, 'frost_oil') === 97, 'and a click spends nothing');
+  qa.lua1('PuzzlesPeonsDB.profile.bag.frost_oil = 3; PP_NS.UI.Refresh(); return 1');
+
+  // --- The hook: a later system registers its own kind and row (here from Lua, as its own file would), and the
+  //     same screen lists and sells it.
+  qa.lua1(`local ns = PP_NS
+    ns.Shop.register("qaToken", {
+      describe = function(row) return { name = "Test Token", icon = ns.Theme.Icon("chest"), detail = "For the scenario." } end,
+      have = function(db) return db.profile.qaTokens or 0 end,
+      check = function(db) if (db.profile.qaTokens or 0) >= 1 then return false, "full" end return true end,
+      grant = function(db, row) db.profile.qaTokens = (db.profile.qaTokens or 0) + row.count end,
+    })
+    ns.Shop.addRow({ key = "qa_token", kind = "qaToken", count = 1, price = 3, section = "upgrades", how = "Also earned by passing this scenario." })
+    ns.UI.Refresh(); return 1`);
+  const heads = qa.lua1(`local out = {} for _, it in ipairs(${RECRUIT}.shop.items) do if it.head then out[#out + 1] = it.head end end return table.concat(out, ";")`);
+  qa.check(heads === 'Evolution materials;Supplies;Upgrades', `the new row gets its section (${heads})`);
+  qa.wheel(`${RECRUIT}.shop`, -1, 5);
+  qa.check(shopRowText(qa, 'qa_token') === 'Test Token | You have 0. For the scenario. | 3 Candles | false', `the registered row is painted like any other (${shopRowText(qa, 'qa_token')})`);
+  qa.check(/Also earned by passing this scenario\./.test(qa.tipOf(`${RECRUIT}.shop.cells[${shopCell(qa, 'qa_token')}].body`)), 'with its own way without Candles');
+  qa.unhover();
+  shopBuy(qa, 'qa_token'); qa.advance(100);
+  qa.check(candles(qa) === 0 && qa.lua1('return PuzzlesPeonsDB.profile.qaTokens') === 1 && shopRowText(qa, 'qa_token') === 'Test Token | You have 1. For the scenario. | 3 Candles | true',
+    `and sells through the same button, then refuses by its own rule (${shopRowText(qa, 'qa_token')})`);
+  qa.wheel(`${RECRUIT}.shop`, 1, 5);
+
+  // --- The tab is remembered while the window lives, and Draw still works.
+  toHome(qa);
+  qa.mustClickText('Recruit'); qa.advance(200);
+  qa.check(qa.lua1(`return ${RECRUIT}.mode`) === 'shop', 'coming back to Recruit shows the tab that was left');
+  qa.mustClickText('Draw'); qa.advance(200);
+  qa.check(qa.lua1(`return ${RECRUIT}.offer:IsVisible() and ${RECRUIT}.list:IsVisible() and not ${RECRUIT}.shop:IsVisible()`) === true && qa.lua1(`return ${RECRUIT}.draw.ppDisabled`) === true,
+    'the Draw tab is back, its button off with no Candles left');
+  qa.hoverSweep();
+  qa.checkIdle('shop end', 500);
+  ctx.info.push(`bought a material, a supply bundle and a registered row; ${candles(qa)} Candles left`);
+});
+
+// ---------------------------------------------------------------------------------------------------------------
 const finish = () => {
   console.log('\n== coverage (presented in full / committed)');
   const missing = [];
