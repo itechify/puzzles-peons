@@ -113,7 +113,8 @@ try {
     PP_ASSIST=PP_NS.Profile.addCreature(p,"kobold_miner",0); p.collection[PP_ASSIST].skill=2
     PP_NS.UI.Show("team",PP_HOST); return true`);
   await shot('team-empty');
-  await evaluate(`T.clickText('Badge: None')`); await shot('badges-locked'); await evaluate(`T.clickText('Done')`);
+  await lua(`local t = PuzzlesPeonsDB.profile.tutorial; for _, k in ipairs({ "assists", "badges", "upgrades", "latents" }) do t["open_" .. k] = true; t["hint_" .. k] = true end; PP_NS.UI.Refresh(); return 1`);
+  await evaluate(`T.clickText('No badge')`); await shot('badges-locked'); await evaluate(`T.clickText('Done')`);
   await lua('PP_NS.UI.Show("team",PP_HOST); return true');
   // Click the actual socket; fixtures below only select the candidate's scroll position.
   await evaluate(`T.clickText('Assist +')`); await shot('assist-picker');
@@ -125,11 +126,11 @@ try {
   await lua(`PP_NS.UI.Show("team",PP_ASSIST); return true`); await shot('assist-locked-body');
   await lua(`local p=PuzzlesPeonsDB.profile; for _,d in ipairs({"elwynn","westfall","deadmines","shadowfang"}) do p.dungeons[d]={unlocked=true,clears=1} end
     PP_NS.UI.Show("team",PP_HOST); return true`);
-  await evaluate(`T.clickText('Badge: None')`); await shot('badges-unlocked');
+  await evaluate(`T.clickText('No badge')`); await shot('badges-unlocked');
   await evaluate(`T.clickText('Choose',2)`); await shot('team-hp-badge');
   await lua('for i=2,5 do assert(PP_NS.Game.copyTeam(PuzzlesPeonsDB,1,i)) end; PP_NS.UI.Refresh(); return true');
   await shot('five-teams-badges');
-  await lua('PuzzlesPeonsDB.window.scale=PP_NS.UI.MinScale(); PP_NS.UI.ApplyWindow(true); return true'); await evaluate(`T.clickText('Badge: HP')`); await adv(250); await shot('badges-min-scale');
+  await lua('PuzzlesPeonsDB.window.scale=PP_NS.UI.MinScale(); PP_NS.UI.ApplyWindow(true); return true'); await evaluate(`T.clickText("Defender's Badge")`); await adv(250); await shot('badges-min-scale');
   await evaluate(`T.clickText('Done')`); await lua('PuzzlesPeonsDB.window.scale=1; PP_NS.UI.ApplyWindow(true); return true');
   await lua('assert(PP_NS.Game.setTeamBadge(PuzzlesPeonsDB,1,"quick_start")); PP_NS.UI.Refresh(); return true');
   await lua('assert(PP_NS.Game.startRun(PuzzlesPeonsDB,"elwynn",937)); PP_NS.UI.Show("battle"); return true'); await adv(1000);

@@ -5,6 +5,13 @@
 // Exit status 1 if any check fails or a required presentation was never played.
 import { QA, Coverage } from './lib.mjs';
 
+// Progressive disclosure (#53): assists, badges, Upgrades and latent slots show once they become useful. Scenarios that
+// set up a late save and go straight for those controls open them first (state, not a weaker rule); the `polish53`
+// scenario checks the natural flow from a fresh save.
+function openFeatures(qa) {
+  qa.lua1(`local t = PuzzlesPeonsDB.profile.tutorial; for _, k in ipairs({ "assists", "badges", "upgrades", "latents" }) do t["open_" .. k] = true; t["hint_" .. k] = true end; PP_NS.UI.Refresh(); return 1`);
+}
+
 const cov = new Coverage();
 const results = [];
 const only = process.argv.slice(2).filter((a) => !a.startsWith('--'));
@@ -1289,6 +1296,8 @@ scenario('contracts', 'Revision 2 UI on the real core: contract panel locked -> 
   qa.clickRegion(`${TEAMS}.grid.cells[${hcell}]`, 'the helper-to-be');
   qa.check(qa.lua1('return PuzzlesPeonsDB.profile.teams[1][5]') === helper, 'slot 5 filled through the Team screen');
   qa.check(qa.lua1('return PuzzlesPeonsDB.profile.tutorial.helperHint') === true && qa.exact(HINT).length === 0, 'filling slot 5 with the hint up dismisses it');
+  // #53: the first badge opened with the Elwynn clear, so its one-time hint takes the line next; Got it clears it.
+  for (let k = 0; k < 4 && qa.lua1(`return ${TEAMS}.helperHint:IsShown()`); k++) qa.clickRegion(`${TEAMS}.helperHint.dismiss`, 'the next hint');
   qa.check(qa.containing('Helper · ').length === 1, 'the helper skill line is back in its place');
 
   // --- Catch-up training: a level 1 creature next to level 15s trains at the catch-up price; the button's
@@ -4630,10 +4639,11 @@ scenario('awakenings', 'awakenings (#5) through the real UI: the Team detail ico
   // The team's totals in the header: three Extend Time make the move 7.5 s; the chips sit between the title and the gold.
   const totals = plain(qa.lua1(`return ${TEAMS}.totals:GetText()`));
   qa.check(/Move 7\.5 s/.test(totals), `the Team header says Move 7.5 s (${totals})`);
-  const head = chipsOf(qa, `${TEAMS}.awaken`);
-  qa.check(head.split(',').length >= 3, `the header shows the team's awakenings (${head})`);
-  tip = qa.tipOf(`${TEAMS}.awaken.chips[1]`);
-  qa.check(/^Enhanced Frost Orbs x3/.test(tip) && /Frost combos \+15% \(30% with 5\+ orbs\)/.test(tip), `the first total chip adds up the copies (${tip})`);
+  // #53: the header says how many awakenings the team has, and its tooltip lists every total.
+  const head = plain(qa.lua1(`return ${TEAMS}.awaken.text:GetText()`));
+  qa.check(/^\d+ awakenings$/.test(head), `the header counts the team's awakenings (${head})`);
+  tip = qa.tipOf(`${TEAMS}.awaken`);
+  qa.check(/^Team awakenings/.test(tip) && /Enhanced Frost Orbs x3: Frost combos \+15% \(30% with 5\+ orbs\)/.test(tip), `the summary tooltip adds up the copies (${tip})`);
   const goldR = rectOf(qa, `${TEAMS}.gold.text`), headR = rectOf(qa, `${TEAMS}.awaken`), title = rectOf(qa, `${TEAMS}.header`);
   const tl = rectOf(qa, `${TEAMS}.totals`);
   qa.check(headR && goldR && headR.r < goldR.l - 2 && title && tl && tl.l > title.l + qa.lua1(`return ${TEAMS}.header:GetStringWidth()`) * 0.64,
@@ -6948,7 +6958,7 @@ scenario('evolutionidentity', 'distinct branch jobs and five boss signatures thr
 
 // #32/#33: capacity and stat spending through hit-tested Team controls.
 function upgradesScenario(ctx,uiScale) {
-  const qa=ctx.make({uiScale}); qa.chooseStarter('murloc');
+  const qa=ctx.make({uiScale}); qa.chooseStarter('murloc'); openFeatures(qa);
   const uid=qa.lua1(`local p=PuzzlesPeonsDB.profile; local uid=PP_PROBE.give("hogger_ascended",35)
     local e=p.collection[uid]; e.level=PP_NS.Progression.maxLevel(e.key)
     p.gold=100000; p.items.nature_essence=1000
@@ -7029,7 +7039,7 @@ const bagCount = (qa, key) => qa.lua1(`return PuzzlesPeonsDB.profile.bag["${key}
 scenario('shop', 'the Candle shop (#45) through the real UI: the Shop tab on Recruit lists the core\'s rows by section with their prices, every row\'s tooltip says how to get the same thing without Candles, a purchase is committed at the click (a material that makes an evolution ready lights the Team badge, a supply bundle fills the bag), refusals for no Candles and a full bag spend nothing, /reload keeps it all, and a row kind registered later shows up and sells with no change to the screen', (ctx) => {
   const qa = ctx.make({ seed: 4545 });
   const w = qa.w;
-  qa.chooseStarter('kobold');
+  qa.chooseStarter('kobold'); openFeatures(qa);
   qa.lua1('PuzzlesPeonsDB.profile.tutorial.drag = true; return 1');
   toHome(qa);
   qa.mustClickText('Recruit'); qa.advance(200);
@@ -7354,7 +7364,7 @@ const awSponge = (qa) => qa.lua1(`local r = PuzzlesPeonsDB.run
 
 scenario('awaken2', 'SHAPES, RESISTS, KILLERS, AWOKEN BIND AND LATENTS (#6, #7, #17, #34) through the real UI: a latent token goes into a creature from the Team panel (strip, tooltip, refusal in a run, /reload) and rides into the run; Candles buy a token; real drags make 4 Orbs! (its own single-target attack), Row!, Void Piercer! (the hit goes through the void) and L Heal! (a bound card freed sooner); a KILLER hit lands x3; a bind and a poison are Resisted; Awoken Bind lands (the greyed chip with its count, Extend Time off), survives /reload, a 5+ Heal combo takes a turn off, and a skipped presentation ends on the committed state', (ctx) => {
   const qa = ctx.make({ seed: 6034 });
-  qa.chooseStarter('murloc');
+  qa.chooseStarter('murloc'); openFeatures(qa);
   setupTeam(qa, ['murloc_tidehunter', 'murloc_forager', 'murloc_oracle', 'murloc_coastrunner', 'water_elemental'], 15,
     'p.items.latent_hp, p.items.latent_resist_bind = 2, 1');
   const uid = qa.lua1('local p = PuzzlesPeonsDB.profile; return p.teams[p.activeTeam][1]');
@@ -7419,10 +7429,14 @@ scenario('awaken2', 'SHAPES, RESISTS, KILLERS, AWOKEN BIND AND LATENTS (#6, #7, 
       { source = "medal", amount = 1, detail = "gnomeregan:cleared" }, { source = "daily", amount = 2 } } }`);
   checkResultsFit(qa, 'a full result with tokens');
   const fullNews = plain(qa.lua1(`local t = {} for _, l in ipairs(${RES}.news) do if l:IsVisible() then t[#t + 1] = l.text:GetText() end end return table.concat(t, " | ")`));
-  qa.check(/Material: Rime Pearl x2/.test(fullNews) && /Material: Dawn Crystal/.test(fullNews) && /Gyro-Core/.test(fullNews),
-    `a full window keeps the material and trophy lines (${fullNews})`);
-  qa.check(!/Trophy: Latent/.test(fullNews) && (/Latent tokens: Latent HP, Latent Naga Killer/.test(fullNews) || !/Latent/.test(fullNews)),
-    `the tokens are one line or none (${fullNews})`);
+  // #53: five lines for a four-line box: the trophy line stays, the materials and tokens fold into one line whose
+  // tooltip lists them (nothing is dropped).
+  qa.check(/Gyro-Core/.test(fullNews) && /Also: 3 materials and 2 latent tokens/.test(fullNews),
+    `a full window keeps the trophy and folds the items into one line (${fullNews})`);
+  const foldTip = qa.tipOf(`${RES}.news[${qa.lua1(`for i, l in ipairs(${RES}.news) do if l:IsVisible() and l.text:GetText():find("^Also:") then return i end end return 1`)}]`);
+  qa.check(/^Also this run/.test(foldTip) && /Material: Rime Pearl x2/.test(foldTip) && /Material: Dawn Crystal/.test(foldTip) && /Latent tokens: Latent HP, Latent Naga Killer/.test(foldTip),
+    `the folded line's tooltip lists every material and token (${foldTip})`);
+  qa.unhover();
   ctx.info.push(`full result news: ${fullNews}`);
   qa.leaveResults();
   toHome(qa);
@@ -7563,13 +7577,14 @@ function chooseAssist(qa,uid) {
   if(cell) qa.clickRegion(`${p}.list.cells[${cell}].button`,'choose assist');
 }
 function tacticsScenario(ctx,uiScale) {
-  const qa=ctx.make({uiScale}); qa.chooseStarter('murloc');
+  const qa=ctx.make({uiScale}); qa.chooseStarter('murloc'); openFeatures(qa);
   const team='PP_PROBE.screens.team',t=team+'.tactics',p=t+'.picker';
   qa.mustClickText('Team'); qa.clickRegion(team+'.slots[1]','arm leader slot');
   qa.clickRegion(t+'.sockets[1]','empty assist socket');
   qa.check(qa.exact('Choose an assist: slot 1').length>0,'assist picker opens');
-  qa.clickRegion(p+'.list.cells[1].button','a member cannot assist');
-  qa.check(qa.containing('An assist must be outside this team.').length>0,'member exclusion explained');
+  // #53: team members are not listed; with every creature on the team the picker says so instead.
+  qa.check(qa.lua1(`return ${p}.list.items and #${p}.list.items or 0`)===0,'team members are not offered as assists');
+  qa.check(qa.containing('No creature outside the team can assist yet.').length>0,'the empty picker says why');
   qa.clickRegion(p+'.done','Done');
   qa.check(qa.lua1(`return ${team}.armed`)==null,'assist inspection cancels placement');
   qa.check(qa.lua1(`return ${team}.slots[1].caption:GetText()`)==='Leader','cancel restores the unarmed caption');
@@ -7595,10 +7610,12 @@ function tacticsScenario(ctx,uiScale) {
   qa.clickRegion(team+'.detail.addRemove','try adding assist body');
   qa.check(qa.containing('Remove its assist assignment').length>0,'locked membership explained');
   qa.lua1(`PP_NS.UI.Show("team",${host}); return 1`);
-  for(const [i,key,mark] of [[1,'steady_hands','M'],[2,'field_medic','R'],[3,'stalwart_guard','H'],[4,'quick_start','S']]) {
+  // The tab's letter is the badge name's first letter (#53): Surveyor's, Mender's, Defender's, Vanguard's.
+  for(const [i,key,mark] of [[1,'steady_hands','S'],[2,'field_medic','M'],[3,'stalwart_guard','D'],[4,'quick_start','V']]) {
     qa.clickRegion(t+'.badge','choose badge'); qa.clickRegion(`${p}.list.cells[${i}].button`,key);
     qa.check(qa.lua1('return PuzzlesPeonsDB.profile.teamConfig[1].badge')===key,key+' saved');
     qa.check(qa.lua1(`return ${team}.tabs:TabOf(1).label:GetText()`)==='1'+mark,key+' marked on tab');
+    qa.check(qa.lua1(`return ${t}.badge.label:GetText()`)===qa.lua1(`return PP_NS.TeamBadges.${key}.name`),key+' is named on the Team button');
   }
   qa.clickRegion(team+'.tabs:TabOf(2)','copy into Team 2');
   qa.check(qa.lua1('return PuzzlesPeonsDB.profile.activeTeam')===2,'copied team selected');
@@ -7700,7 +7717,7 @@ function review52Scenario(ctx, uiScale) {
   const at = `scale ${uiScale}`;
   // A one-line text shows in full (wholeText is for wrapped blocks).
   const notCut = (expr) => qa.lua1(`local fs = ${expr}; return fs:IsVisible() and not fs:IsTruncated()`) === true;
-  qa.chooseStarter('kobold');
+  qa.chooseStarter('kobold'); openFeatures(qa);
   setupTeam(qa, ['mekgineer_thermaplugg', 'gnome_jewelcrafter', 'twilight_flamecaller', 'kobold_gemcutter', 'master_tinker'], 20, `
     for _, k in ipairs({ "timber_wolf", "hogger", "black_whelp", "murloc_tidehunter" }) do PP_PROBE.give(k, 20) end
     for _, k in ipairs(PP_NS.DungeonOrder) do p.dungeons[k].clears = 2; p.medals[k] = { cleared = true } end
@@ -7757,7 +7774,7 @@ function review52Scenario(ctx, uiScale) {
       { source = "medal", amount = 1, detail = "gnomeregan:cleared" }, { source = "medal", amount = 1, detail = "gnomeregan:swift" },
       { source = "medal", amount = 1, detail = "gnomeregan:restricted" }, { source = "daily", amount = 2 } } }`);
   const candleLine = () => plain(qa.lua1(`return ${RES}.candlesBox:IsVisible() and ${RES}.candlesBox.text:GetText() or ""`));
-  qa.check(/^\+8 Candles:  first clear 3, .*first win today 2$/.test(candleLine()), `${at}: Results has the Candles line with its sources (${candleLine()})`);
+  qa.check(/^\+8 Candles:  first clear 3, .*first win( today)? 2$/.test(candleLine()), `${at}: Results has the Candles line with its sources (${candleLine()})`);
   qa.check(notCut(`${RES}.candlesBox.text`), `${at}: and it is not cut off`);
   const candleTip = qa.tipOf(`${RES}.candlesBox`);
   qa.check(/\+3  First clear: Gnomeregan/.test(candleTip) && /\+1  Swift medal: Gnomeregan/.test(candleTip) && /\+2  First win of the day/.test(candleTip),
@@ -7765,8 +7782,13 @@ function review52Scenario(ctx, uiScale) {
   tipInside(qa, `${at}, Candles tooltip`);
   qa.unhover();
   const news = plain(qa.lua1(`local t = {} for _, l in ipairs(${RES}.news) do if l:IsVisible() then t[#t + 1] = l.text:GetText() end end return table.concat(t, " | ")`));
-  qa.check(/Material: Rime Pearl x2/.test(news) && /Material: Dawn Crystal/.test(news) && !/Trophy: (Rime Pearl|Dawn Crystal)/.test(news),
-    `${at}: materials are named as materials, the same one once with its count (${news})`);
+  // #53: with the trophy, the first-clear and the Heroic lines the three material lines do not fit: they fold into
+  // "Also: 3 materials" and the tooltip names them, the same one once with its count.
+  qa.check(/Also: 3 materials/.test(news) && !/Trophy: (Rime Pearl|Dawn Crystal)/.test(news),
+    `${at}: materials fold into one line, named as materials (${news})`);
+  const foldTip = qa.tipOf(`${RES}.news[${qa.lua1(`for i, l in ipairs(${RES}.news) do if l:IsVisible() and l.text:GetText():find("^Also:") then return i end end return 1`)}]`);
+  qa.check(/Material: Rime Pearl x2/.test(foldTip) && /Material: Dawn Crystal/.test(foldTip), `${at}: the fold's tooltip names the same material once with its count (${foldTip})`);
+  qa.unhover();
   qa.check(/Gyro-Core/.test(news) && !/Material: Thermaplugg/.test(news), `${at}: a first clear's trophy is still a trophy (${news})`);
   const chips = plain(qa.lua1(`local t = {} for _, c in ipairs(${RES}.medals) do if c:IsVisible() then t[#t + 1] = c.text:GetText() end end return table.concat(t, " | ")`));
   qa.check(/Cleared\s+\+300/.test(chips) && /Swift\s+\+450/.test(chips) && /Restricted\s+\+450/.test(chips), `${at}: three medal chips all keep their gold (${chips})`);
@@ -7955,6 +7977,97 @@ function review52Scenario(ctx, uiScale) {
 }
 scenario('review52', 'the integration review\'s presentation fixes (#52): materials named and counted, Candles on Results, medal chips, the ranked card, the Book\'s branches, team chips, card tooltips, the absorb plate, the flood counter, a hint that waits for an enemy label, the core\'s refusal, continue warning and draw tooltip', (ctx) => review52Scenario(ctx, 1));
 scenario('review52Small', 'the same at UI scale 0.64', (ctx) => review52Scenario(ctx, 0.64));
+
+// ---------------------------------------------------------------------------------------------------------------
+// #53: the late systems show when they become useful (one hint at a time), one shown-stats number everywhere, no
+// upgrade during a run (Train included), badges by name, the Candles line's medal wording, a reset save closed again.
+function polish53Scenario(ctx, uiScale) {
+  const qa = ctx.make({ uiScale, seed: 5353 });
+  qa.chooseStarter('kobold');
+  const team = 'PP_PROBE.screens.team', t = team + '.tactics';
+  const states = () => qa.lua1(`local s = PP_NS.UI.Data.featureStates(); local out = {}
+    for _, k in ipairs(PP_NS.UI.Data.FEATURE_ORDER) do out[#out + 1] = k .. "=" .. tostring(s[k].open) end return table.concat(out, ",")`);
+  const hint = () => qa.lua1(`local f = ${team}; return f.helperHint:IsShown() and f.helperHint.text:GetText() or ""`);
+  // 1. A fresh save: none of the late systems shows on Team, and the shop has no token rows.
+  qa.mustClickText('Team');
+  qa.check(states() === 'badges=false,upgrades=false,latents=false,assists=false', `a fresh save has every late system closed (${states()})`);
+  qa.check(qa.lua1(`return ${t}.sockets[1]:IsShown()`) === false && qa.lua1(`return ${t}.badge:IsShown()`) === false, 'no assist sockets and no badge button yet');
+  qa.check(qa.lua1(`return ${team}.upgrades:IsShown()`) === false && qa.lua1(`return ${team}.detail.latent:IsShown()`) === false, 'no Upgrades button and no latent strip yet');
+  qa.check(qa.exact('Assist +').length === 0 && qa.exact('No badge').length === 0 && qa.exact('Upgrades').length === 0, 'none of their labels is on screen');
+  qa.hoverSweep(); qa.unhover();
+  qa.mustClickText('Recruit'); qa.mustClickText('Shop');
+  qa.check(qa.lua1(`local n, tok = 0, false; for _, row in ipairs(PP_NS.UI.Data.shopItems()) do if row.key then n = n + 1 end; if row.key == "token_latent_hp" then tok = true end end return n .. (tok and " tokens" or " no tokens")`) === '10 no tokens'
+    && qa.containing('Cinder Shard').length > 0, 'the shop lists its ten material and supply rows and no latent tokens before latent slots open');
+  // 2. The first Cleared medal opens badges, with its hint in the helper line's place.
+  qa.lua1(`local p = PuzzlesPeonsDB.profile; p.dungeons.elwynn = { unlocked = true, clears = 1 }; p.medals.elwynn = { cleared = true }; p.tutorial.helperHint = true; return 1`);
+  qa.mustClickText('Team');
+  qa.check(qa.lua1(`return ${t}.badge:IsShown()`) === true && qa.exact('No badge').length > 0, 'the badge button shows once a badge is unlocked, reading No badge');
+  qa.check(qa.lua1(`return ${t}.sockets[1]:IsShown()`) === false && qa.lua1(`return ${team}.upgrades:IsShown()`) === false, 'the others stay closed');
+  qa.check(/^New: team badges/.test(hint()) && qa.lua1(`return ${team}.helperLine:IsShown()`) === false, `the badges hint shows in the helper line's place (${hint()})`);
+  qa.clickRegion(`${team}.helperHint.dismiss`, 'Got it');
+  qa.check(hint() === '' && qa.lua1('return PuzzlesPeonsDB.profile.tutorial.hint_badges') === true && qa.lua1('return PuzzlesPeonsDB.profile.tutorial.open_badges') === true, 'Got it hides the hint for good and the system stays open');
+  // 3. A material, a token and the Westfall clear open the rest: the hints queue one at a time.
+  qa.lua1(`local p = PuzzlesPeonsDB.profile; p.items.fire_essence = 1; p.items.latent_hp = 1; p.dungeons.westfall = { unlocked = true, clears = 1 }; PP_NS.UI.Refresh(); return 1`);
+  qa.check(states() === 'badges=true,upgrades=true,latents=true,assists=true', `everything is open now (${states()})`);
+  qa.check(qa.lua1(`return ${team}.upgrades:IsShown() and ${team}.detail.latent:IsShown() and ${t}.sockets[1]:IsShown()`) === true, 'Upgrades, the latent strip and the sockets show');
+  const order = [];
+  for (let k = 0; k < 4 && hint(); k++) { order.push((hint().match(/^New: ([A-Za-z ]+?)[.:]/) || [])[1]); qa.clickRegion(`${team}.helperHint.dismiss`, 'Got it ' + k); }
+  qa.check(order.join('|') === 'Upgrades|latent slots|assists', `the hints come one at a time, in order (${order.join('|')})`);
+  qa.check(hint() === '' && qa.lua1(`return ${team}.helperLine:IsShown()`) === true, 'the helper line is back after the last hint');
+  qa.mustClickText('Recruit'); qa.mustClickText('Shop');
+  qa.check(qa.lua1(`for _, row in ipairs(PP_NS.UI.Data.shopItems()) do if row.key == "token_latent_hp" then return true end end return false`) === true, 'the shop lists the tokens once latent slots are open');
+  // 4. The badge keeps one name: the button, the picker and the tab letter.
+  qa.mustClickText('Team'); qa.clickRegion(`${t}.badge`, 'badge picker'); qa.clickRegion(`${t}.picker.list.cells[1].button`, "Surveyor's Badge");
+  qa.check(qa.lua1(`return ${t}.badge.label:GetText()`) === "Surveyor's Badge" && qa.lua1(`return ${team}.tabs:TabOf(1).label:GetText()`) === '1S', 'the badge button and the tab use the badge\'s name');
+  // 5. One shown-stats number: the Team detail, the Upgrades panel and the run snapshot agree for a creature with
+  // plus points and a latent token.
+  const uid = qa.lua1(`local p = PuzzlesPeonsDB.profile; local uid = p.teams[1][1]; local e = p.collection[uid]; e.plus = { hp = 5, atk = 0, rcv = 0 }
+    assert(PP_NS.Latent.add(PuzzlesPeonsDB, uid, "latent_hp")); PP_NS.UI.Show("team", uid); return uid`);
+  const detailHp = Number((plain(qa.lua1(`return ${team}.detail.stats:GetText()`)).match(/HP ([\d,]+)/) || [])[1].replace(/,/g, ''));
+  qa.clickRegion(`${team}.upgrades`, 'Upgrades');
+  const panelHp = Number((plain(qa.lua1(`return ${team}.upgradePanel.summary:GetText()`)).match(/HP ([\d,]+)/) || [])[1].replace(/,/g, ''));
+  const rowNow = Number((plain(qa.lua1(`return ${team}.upgradePanel.rows[1].label:GetText()`)).match(/([\d,]+) ->/) || [])[1].replace(/,/g, ''));
+  qa.check(qa.containing('Any material counts').length > 0, 'the panel says plus points take any material');
+  const tip = qa.tipOf(`${team}.upgradePanel.summaryHit`);
+  qa.check(/^Stats/.test(tip) && /Latent tokens: HP \+3%/.test(tip) && /In a run:/.test(tip), `the stat tooltip lists the layers (${tip})`);
+  qa.unhover(); qa.clickRegion(`${team}.upgradePanel.done`, 'Done');
+  qa.lua1('PP_NS.UI.Show("home"); return 1'); qa.startDungeon('elwynn');
+  const runHp = qa.lua1('return PuzzlesPeonsDB.run.team[1].hp');
+  qa.check(detailHp > 0 && detailHp === panelHp && panelHp === rowNow && rowNow === runHp, `one HP number everywhere: detail ${detailHp}, panel ${panelHp}, row ${rowNow}, run ${runHp}`);
+  // 6. No upgrade during a run, Train included, with the same refusal text.
+  qa.lua1('PuzzlesPeonsDB.profile.gold = 10000; PP_NS.UI.Show("team", ' + uid + '); return 1');
+  qa.check(qa.lua1(`return ${team}.detail.train:IsOn()`) === false, 'Train is off during a run');
+  qa.clickRegion(`${team}.detail.train`, 'Train in a run');
+  qa.check(qa.containing("You can't change the team during a run.").length > 0, 'the click says the same as every other upgrade');
+  qa.check(qa.lua1(`return PuzzlesPeonsDB.profile.collection[${uid}].level`) === qa.lua1(`return PuzzlesPeonsDB.run.team[1].level`), 'no level was bought');
+  abandonRun(qa); qa.leaveResults();
+  // 7. The Candles line names a lone medal and folds several (level 2 of the sources line).
+  const line = (grants, level) => qa.lua1(`return PP_NS.UI.Data.candleSources({ grants = ${grants} }, ${level})`);
+  qa.check(line('{ { source = "firstClear", amount = 3, short = "first clear" }, { source = "medal", amount = 1, short = "Cleared medal" }, { source = "daily", amount = 2, short = "first win today" } }', 2) === 'first clear 3, Cleared medal 1, first win 2',
+    'one medal keeps its name on the short line');
+  qa.check(line('{ { source = "medal", amount = 1, short = "Cleared medal" }, { source = "medal", amount = 1, short = "Swift medal" } }', 2) === 'medals 2', 'two medals fold without a count prefix');
+  // 8. /reload keeps the open systems and the dismissed hints; a reset account comes out closed, like a new save.
+  qa.reload(cov); qa.open(); qa.mustClickText('Team');
+  qa.check(states() === 'badges=true,upgrades=true,latents=true,assists=true' && hint() === '', `open systems and dismissed hints survive /reload (${states()})`);
+  qa.lua1('PP_NS.Game.resetAccount(PuzzlesPeonsDB); PP_NS.UI.Refresh(); return 1');
+  qa.esc(); qa.chooseStarter('murloc');
+  qa.mustClickText('Team');
+  qa.check(states() === 'badges=false,upgrades=false,latents=false,assists=false' && qa.exact('Assist +').length === 0, `a reset account shows none of the late systems (${states()})`);
+  // 9. A save that already uses a system (an old save) opens it with its hint already seen.
+  const old = ctx.make({ uiScale, seed: 5354 });
+  old.chooseStarter('peon');
+  old.lua1(`local p = PuzzlesPeonsDB.profile; local donor = PP_PROBE.give("timber_wolf", 5, 0)
+    assert(PP_NS.Game.setAssist(PuzzlesPeonsDB, p.activeTeam, 1, donor)); p.items.latent_atk = 1
+    assert(PP_NS.Latent.add(PuzzlesPeonsDB, p.teams[1][1], "latent_atk")); p.tutorial.helperHint = true; return 1`);
+  old.mustClickText('Team');
+  const oldStates = old.lua1(`local s = PP_NS.UI.Data.featureStates(); return tostring(s.assists.open) .. "/" .. tostring(s.assists.hintSeen) .. "," .. tostring(s.latents.open) .. "/" .. tostring(s.latents.hintSeen) .. "," .. tostring(s.badges.open)`);
+  old.check(oldStates === 'true/true,true/true,false', `a save already using assists and latents opens them with the hints seen, the rest closed (${oldStates})`);
+  old.check(old.lua1(`local f = ${team}; return f.helperHint:IsShown()`) === false, 'no hint box greets the veteran');
+  old.harvest('old save');
+  qa.harvest('polish53');
+}
+scenario('polish53', 'the late systems open when they become useful, one hint at a time; one shown-stats number; no Train in a run; badges by name; Candles wording; a reset closes them again (#53)', (ctx) => polish53Scenario(ctx, 1));
+scenario('polish53Small', 'the same at UI scale 0.64', (ctx) => polish53Scenario(ctx, 0.64));
 
 const finish = () => {
   console.log('\n== coverage (presented in full / committed)');

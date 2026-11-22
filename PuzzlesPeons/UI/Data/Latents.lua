@@ -29,7 +29,7 @@ local function latentInfo(key)
   local d = ns.Latents and ns.Latents[key]
   local name, text = ns.Describe.awakening(key)
   return { key = key, name = name or key, icon = d and d.icon or ns.Theme.Icon("chest"), text = text or "",
-    size = ns.Latent.size(key) }
+    size = ns.Latent.size(key), kind = d and d.kind or "stat", short = d and d.short or (name or key) }
 end
 
 -- The creature's slots: { uid, name, slots, used, filled = { {key, name, icon, text, size, index} },
@@ -47,9 +47,11 @@ function D.latents(uid)
     out.filled[#out.filled + 1] = it
   end
   local p = D.profile()
+  out.tokenCount = 0
   for _, key in ipairs(ns.LatentOrder) do
     local it = latentInfo(key)
     it.have = Latent.tokens(p, key)
+    out.tokenCount = out.tokenCount + it.have
     local can, why = Latent.canAdd(ns.db, uid, key)
     it.can, it.reason = can, (not can) and D.latentReason(why) or nil
     out.tokens[#out.tokens + 1] = it

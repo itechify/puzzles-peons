@@ -144,6 +144,10 @@ local function createDetail(f)
   d.stats = W.Text(d, "highlight", nil, "text")
   d.stats:SetPoint("TOPLEFT", X, -65)
   d.stats:SetJustifyH("LEFT")
+  -- The stat line's breakdown (#53): level and plus points, awakenings, latents, the total every screen shows.
+  d.statsHit = CreateFrame("Frame", nil, d)
+  d.statsHit:SetPoint("TOPLEFT", d.stats, "TOPLEFT", 0, 2)
+  d.statsHit:SetPoint("BOTTOMRIGHT", d.stats, "BOTTOMRIGHT", 0, -2)
 
   d.flavor = W.TextBlock(d, "small", TW, LINE * 2, "dim")
   d.flavor:SetPoint("TOPLEFT", X, -82)
@@ -270,6 +274,7 @@ local function updateDetail(f, animateXp)
   local s = D.stats(entry.key, level, entry)
 
   d.portrait:SetCreature(entry.key)
+  d.latent:SetShown(D.latents ~= nil and (D.featureOpen == nil or D.featureOpen("latents")))   -- #53: once a token exists
   d.latent:SetSlots(D.latents and D.latents(entry.uid) or nil)
   W.Tooltip.Attach(d.latent, function() return D.latentTip(f.selected) end)
   d.name:SetText(def.name or entry.key)
@@ -290,6 +295,7 @@ local function updateDetail(f, animateXp)
 
   d.stats:SetText(Theme.Paint("hp", "HP ") .. fmt(s.hp) .. "    " .. Theme.Paint("atk", "ATK ") .. fmt(s.atk) ..
     "    " .. Theme.Paint("rcv", "RCV ") .. fmt(s.rcv))
+  if D.statsTip then W.Tooltip.Attach(d.statsHit, function() return D.statsTip(entry.key, level, entry) end) end
   local equipped = D.teamActive(entry)
   d.flavor:SetText(equipped and equipped.line or (def.flavor or ""))
 
@@ -459,28 +465,45 @@ local function create(parent)
   f.totals = W.Text(f, "highlight", nil, "text")
   f.totals:SetPoint("TOP", 0, -G + 1)
 
-  -- The team's awakenings (#5), right of the totals: one chip per awakening with its total copies.
-  f.awaken = W.AwakeningChips(f, { size = 16, gap = 2, cols = 6, rows = 1 })
+  -- The team's awakenings (#5), right of the totals: a count in words ("9 awakenings") whose tooltip lists every
+  -- total (#53: tiny chips and "+N" said nothing at a glance).
+  f.awaken = CreateFrame("Frame", nil, f)
+  f.awaken:SetSize(10, 16)
   f.awaken:SetPoint("LEFT", f.totals, "RIGHT", 8, 0)
+  f.awaken.text = W.Text(f.awaken, "highlight", nil, "gold")
+  f.awaken.text:SetPoint("LEFT", 0, 0)
+  f.awaken.text:SetJustifyH("LEFT")
+  W.Tooltip.Attach(f.awaken, function()
+    if not UI.Data.teamAwakeningsTip then return nil end
+    return UI.Data.teamAwakeningsTip(f.awaken.list)
+  end)
 
-  -- Totals and chips share the header row with the title and the gold: centred together, never over either,
-  -- with as many chips as fit (the last one says "+N" for the rest).
-  -- parts = { "HP n", "RCV n", "Move n s" } or nil. With many awakenings the parts close up first.
+  -- Totals and the awakening count share the header row with the title and the gold: centred together, never
+  -- over either. parts = { "HP n", "RCV n", "Move n s" } or nil. When the row is tight the parts close up first,
+  -- then the count shortens ("9 awak." never: it becomes "9" with the same tooltip).
   function f:LayoutTotals(parts)
     local D = UI.Data
     local list = (parts and D.teamAwakenings) and D.teamAwakenings() or {}
+    local n = 0
+    for _, a in ipairs(list) do n = n + (a.n or 1) end
+    self.awaken.list = list
     local left = G + (self.header:GetStringWidth() or 0) + 12
     local right = 400 - G - (self.gold.text:GetStringWidth() or 0) - 20 - 10
-    local tw, cols = 0, 0
+    local labels = n > 0 and { fmtInt(n) .. (n == 1 and " awakening" or " awakenings"), fmtInt(n) .. " awak.", fmtInt(n) } or { "" }
+    local tw, aw = 0, 0
     for _, sep in ipairs({ "    ", "  " }) do
       self.totals:SetText(parts and table.concat(parts, sep) or "")
       tw = self.totals:GetStringWidth() or 0
-      cols = math.floor((right - left - tw - 8 + 2) / 18)
-      if cols >= math.min(#list, 4) then break end
+      for _, label in ipairs(labels) do
+        self.awaken.text:SetText(label)
+        aw = label ~= "" and (self.awaken.text:GetStringWidth() or 0) or 0
+        if tw + (aw > 0 and (8 + aw) or 0) <= right - left then break end
+      end
+      if tw + (aw > 0 and (8 + aw) or 0) <= right - left then break end
     end
-    self.awaken:SetList(cols >= 1 and list or {}, math.max(1, cols))
-    local cw = self.awaken:UsedWidth()
-    local w = tw + (cw > 0 and (8 + cw) or 0)
+    self.awaken:SetWidth(math.max(1, aw))
+    self.awaken:SetShown(aw > 0)
+    local w = tw + (aw > 0 and (8 + aw) or 0)
     local x = math.max(left, math.min(math.floor((400 - w) / 2), math.floor(right - w)))
     self.totals:ClearAllPoints()
     self.totals:SetPoint("TOPLEFT", self, "TOPLEFT", x, -G + 1)
@@ -527,12 +550,15 @@ local function create(parent)
   f.helperLine = W.TextBlock(f, "small", INNER, nil, "text")
   f.helperLine:SetPoint("TOPLEFT", f.leaderLine, "BOTTOMLEFT", 0, -1)
 
-  -- The one-time helper hint takes the helper line's place until it is dismissed (or slot 5 is filled here).
+  -- One hint at a time takes the helper line's place until it is dismissed: the helper hint (or slot 5 filled
+  -- here), then each system's first-time hint as it opens (UI/Data/Features.lua, #53).
   f.helperHint = W.Callout(f, {
     width = INNER, height = CALLOUT_H, text = UI.Data.HELPER_HINT,
     tooltip = "Got it", tooltipBody = "Hides this hint for good. To fill slot 5, click it and then a creature below.",
     onDismiss = function()
-      UI.Data.helperHintDone()
+      local due = f.hintDue
+      if due and due.name ~= "helper" and UI.Data.featureHintDone then UI.Data.featureHintDone(due.name)
+      else UI.Data.helperHintDone() end
       f:Refresh()
     end,
   })
@@ -964,11 +990,20 @@ local function create(parent)
     end
     self:RefreshSlots()
 
-    -- The helper hint: filling slot 5 while it shows is as good as "Got it".
+    -- The helper hint: filling slot 5 while it shows is as good as "Got it". Then the systems' hints, one at a time.
     local helperFilled = D.team()[D.helperSlot()] ~= nil
     if D.helperHintDue() and self.helperWasEmpty and helperFilled then D.helperHintDone() end
     self.helperWasEmpty = not helperFilled
-    local hintDue = D.helperHintDue()
+    local due = D.helperHintDue() and { name = "helper", text = D.HELPER_HINT, icon = Theme.Icon("helper") }
+      or (D.featureHintDue and D.featureHintDue()) or nil
+    self.hintDue = due
+    if due then
+      self.helperHint:SetText(due.text)
+      self.helperHint.icon:SetTexture(due.icon)
+      self.helperHint.dismiss:SetTip("Got it", due.name == "helper" and
+        "Hides this hint for good. To fill slot 5, click it and then a creature below." or "Hides this hint for good.")
+    end
+    local hintDue = due ~= nil
     self.helperHint:SetShown(hintDue)
     self.helperLine:SetShown(not hintDue)
 
@@ -1017,6 +1052,8 @@ local function create(parent)
     self.collectionHint:SetShown(not self.message:IsSaying())
     self.grid:SetItems(collection)
 
+    -- Progressive disclosure (#53): Upgrades shows once a material is held or an upgrade exists.
+    self.upgrades:SetShown(D.featureOpen == nil or D.featureOpen("upgrades"))
     self.upgrades:SetOn(self.selected ~= nil, "Pick a creature first.")
     self.upgrades:SetTip("Creature upgrades", {"Raise the selected creature's cap or add HP, ATK and RCV points.", "Uses materials and gold. Points carry through evolution."})
     updateDetail(self, animateXp)

@@ -73,6 +73,7 @@ UI\Data\Helpers.lua
 UI\Data\Upgrades.lua
 UI\Data\TeamConfig.lua
 UI\Data\Latents.lua
+UI\Data\Features.lua
 UI\HelperNet.lua
 UI\Data\Shop.lua
 UI\Sequencer.lua

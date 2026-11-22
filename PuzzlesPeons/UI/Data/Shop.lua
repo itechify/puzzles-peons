@@ -43,9 +43,11 @@ function D.shopItems()
     known[s.key] = true
   end
   local fallback = order[#order]
+  -- Latent tokens show once latent slots have opened (progressive disclosure, #53: UI/Data/Features.lua).
+  local tokensOpen = D.featureOpen == nil or D.featureOpen("latents")
   for _, row in ipairs(rows) do
     local key = known[row.section] and row.section or fallback
-    if key then table.insert(sections[key].rows, row) end
+    if key and (tokensOpen or row.kind ~= "latent") then table.insert(sections[key].rows, row) end
   end
   local out = {}
   for _, key in ipairs(order) do

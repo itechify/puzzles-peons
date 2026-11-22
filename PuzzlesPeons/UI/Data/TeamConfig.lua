@@ -33,11 +33,12 @@ function D.teamActive(entry)
 end
 function D.teamBadge(team)
   local key=C.badge(D.profile(),team); local b=key and ns.TeamBadges[key]
-  return b and {key=key,name=b.name,short=b.short,mark=b.mark,text=b.text} or nil
+  return b and {key=key,name=b.name,text=b.text,letter=b.name:sub(1,1)} or nil
 end
+-- "3V": the team's number and the first letter of its badge's name (#53: the one name a badge has).
 function D.teamTabLabel(team)
   local b=D.teamBadge(team.index)
-  return fmt(team.index)..(b and b.mark or "")
+  return fmt(team.index)..(b and b.letter or "")
 end
 function D.teamTactics()
   local p=D.profile(); local team,index=D.team(); local out={team=index,badge=D.teamBadge(index),sockets={}}
@@ -57,15 +58,22 @@ function D.teamTactics()
 end
 function D.assistOptions(slot)
   local p=D.profile(); local _,team=D.team(); local out={}
-  for _,e in ipairs(D.collection("rarity","all")) do
+  local current=C.assistUid(p,team,slot)
+  local function row(e,selected)
     local def=D.def(e.key); local active=def and D.active(def.active,e.skill)
-    if active then
-      local can,why=C.canAssist(p,team,slot,e.uid)
-      if D.run() then can,why=false,"inRun" end
-      out[#out+1]={uid=e.uid,key=e.key,name=D.name(e.key),icon=D.icon(e.key),can=can,
-        reason=not can and D.teamConfigReason(why) or nil,
-        summary=active.name.."\nCooldown "..fmt(active.cd+C.ASSIST_PENALTY).." (+2)",tip=active.text}
-    end
+    if not active then return nil end
+    local can,why=C.canAssist(p,team,slot,e.uid)
+    if D.run() then can,why=false,"inRun" end
+    return {uid=e.uid,key=e.key,name=D.name(e.key),icon=D.icon(e.key),can=can,selected=selected or nil,
+      reason=not can and D.teamConfigReason(why) or nil,
+      summary=active.name.."\nCooldown "..fmt(active.cd+C.ASSIST_PENALTY).." (+2)",tip=active.text}
+  end
+  -- The current assist first, whatever the filter hides; then the collection as its grid is sorted and filtered,
+  -- without the creatures on this team (they cannot assist it).
+  local cur=current and D.entry(current)
+  if cur then out[#out+1]=row(cur,true) end
+  for _,e in ipairs(D.collection(D.setting("collectionSort"),D.setting("collectionFilter"))) do
+    if e.uid~=current and not D.teamSlotOf(e.uid) then out[#out+1]=row(e,false) end
   end
   return out
 end

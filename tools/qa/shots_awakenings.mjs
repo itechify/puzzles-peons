@@ -28,7 +28,7 @@ try {
   await h.shot('awaken-04-team-leader-selected', 250);
   await h.hover(`${T}.detail.awaken.chips[1]`);
   await h.shot('awaken-05-detail-chip-tooltip', 200, 340);
-  await h.hover(`${T}.awaken.chips[1]`);
+  await h.hover(`${T}.awaken`);
   await h.shot('awaken-06-header-chip-tooltip', 200, 340);
   await h.hover(`${T}.slots[2]`);
   await h.shot('awaken-07-creature-tooltip', 200, 340);

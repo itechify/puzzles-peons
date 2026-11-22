@@ -78,6 +78,21 @@ six real orbs at equal weight and never Blight.
   count: the Peon squad's Gnome Tinker is a Peon and a Gnome, and Mekgineer Thermaplugg a Gnome and a Machine. The one-family medal
   reads the first family only.
 
+- **One stat number everywhere (#53).** A creature's HP / ATK / RCV on the Team detail, in the Upgrades panel, on the
+  battle card, on Results and in the Book are what it brings to a run (`Run.shownStats`): its level stats with plus
+  points and limit break, then its stat awakenings and stat latents. The stat line's tooltip lists those layers.
+
+### When the late systems appear (#53)
+
+- A new save sees none of assists, team badges, Upgrades or latent slots. Each shows on the Team screen the first time
+  it becomes useful, and stays: **badges** when the first badge unlocks (the Elwynn clear), **Upgrades** when the first
+  material is held, **latent slots** when the first token drops (the shop's token rows wait for the same moment),
+  **assists** after the first Westfall clear. A save that already uses a system (an assist assigned, a badge worn, a
+  plus point or limit break bought, a token fitted) opens it at once. Nothing is taken away: an open system stays open.
+- Each system opens with a one-time hint in the helper line's place ("New: team badges. Each saved team can wear one.
+  Your first is unlocked."), one at a time after the helper hint, dismissed with Got it. A save that opened a system by
+  already using it never sees that hint. The flags live in `profile.tutorial` (`open_<system>`, `hint_<system>`) like
+  the helper hint, with no save version change; Start over resets them with the rest of the profile.
 
 ### Assists and team badges (#9, #37)
 
@@ -96,7 +111,13 @@ six real orbs at equal weight and never Blight.
   equipped active: a healing assist breaks **No healers**, while a Fire assist on a non-Fire host
   does not break **No Fire**. Borrowed guild helpers use no assist. The saved assist for the team's
   own slot 5 stays assigned for a later run with that helper.
-- Team shows five assist sockets under the member cards. The picker shows the inherited cooldown,
+- A badge has one name (Surveyor's, Mender's, Defender's, Vanguard's Badge): the Team button reads it ("No badge"
+  with none), the picker lists it, and a saved-team tab shows the team's number with the name's first letter ("1V").
+  The Team header counts the team's awakenings in words ("16 awakenings") with every total in its tooltip (#53).
+- Team shows five assist sockets under the member cards. The picker lists the creatures outside the team (members
+  cannot assist it, so they are not offered), the slot's current assist first and marked In use, in the order and
+  colour filter of the collection grid (the same bar, the same settings), with an empty state when no creature outside
+  the team can assist (#53). It shows the inherited cooldown,
   and the detail panel names the equipped skill and donor. An assisting creature has an **A** marker
   in the collection. The collection scrolls two rows at a time to leave space for these sockets.
 - Each saved team can choose **one badge**, for free, or none. There is **no team cost cap**.
@@ -390,13 +411,26 @@ never pays the same quest, level or boss twice and never refills a week's cap. T
   clear. No extra roll or item was added. The Candle shop (#45, `Content/Shop.lua`) sells the same five
   `material_<item>` rows at 2 Candles each; `Game.progressionShopRows()` returns those rows too, but nothing calls it.
 - Unlocks and plus points survive evolution, including branch choices; an evolved form receives the
-  same +5/+10 capacity relative to its new rarity cap. Upgrades cannot be bought during a run. Run
-  stats are snapshots, so later profile changes cannot alter the current battle. Shared guild helper
+  same +5/+10 capacity relative to its new rarity cap. **No upgrade during a run** (#53): limit break, plus points,
+  latent tokens, assists, badges, evolution and Train all refuse with the same reason ("You can't change the team
+  during a run."), since run stats are snapshots and a level bought now would not show until the next run.
+- The Upgrades panel shows the creature's run stats (the same number as the Team detail) and, per plus row, what one
+  more point makes the stat ("HP 12 / 30   1,683 -> 1,694"); it says once that any material counts and names the one
+  the next point takes, while the limit break line names the creature's own colour (#53). Shared guild helper
   codes retain their existing rarity-cap limits and do not transmit personal upgrades.
 - Optional save fields use the existing version 8 repair path. Old entries gain no new fields, no
   migration is needed, and default simulator rosters remain unupgraded.
 
 
+
+## Results news lines (#53)
+
+The box under the medals holds four lines: the first-clear line, dungeon unlocks, a rank reward, the trophy, one
+"Material:" line per material (the same one once with its count), one "Latent token(s):" line and "Heroic unlocked".
+When there are more than four, the material and token lines fold into one ("Also: 3 materials and 2 latent tokens")
+whose tooltip lists them; whatever is still over becomes "and N more" with its own tooltip. Nothing is dropped
+without a trace, and a token lost to the 999 cap is not listed at all. The Candles line names a lone medal
+("first clear 3, Cleared medal 1, first win 2") and folds several into "medals 2" when it must shorten.
 
 ## Candles (the earned currency)
 

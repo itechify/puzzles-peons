@@ -503,6 +503,23 @@ T.test("training costs gold and stops at the level cap", function()
   T.eq(select(2, Game.train(db, 999)), "unknown")
 end)
 
+T.test("training is refused during a run, like every other upgrade (#53)", function()
+  local db = newDb("peon")
+  local p = db.profile
+  p.gold = 10000
+  p.tutorial.drag = true
+  T.ok(Game.startRun(db, "elwynn", 11))
+  local level = p.collection[1].level
+  local ok, why = Game.train(db, 1)
+  T.eq(ok, false)
+  T.eq(why, "inRun")
+  T.eq(p.collection[1].level, level)
+  T.eq(p.gold, 10000)
+  Game.abandonRun(db)
+  Game.ackResult(db)
+  T.ok(Game.train(db, 1))
+end)
+
 T.test("evolution needs max level, the trophy and gold; keeps level and skill", function()
   local db = newDb("kobold")
   local p = db.profile

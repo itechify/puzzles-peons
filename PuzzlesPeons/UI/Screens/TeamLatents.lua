@@ -8,7 +8,11 @@ local fmt = ns.Util.fmtInt
 ns.LatentsUI = {}
 
 local SLOT, SLOT_GAP = 34, 4        -- one latent slot (a killer takes two side by side)
-local TOKEN, TOKEN_GAP, TOKEN_COLS = 34, 6, 7
+local TOKEN, TOKEN_GAP = 34, 6     -- a token's icon; its cell is TOKEN_W wide so the label under it fits ("Elemental")
+local TOKEN_W, TOKEN_H = 50, 48
+local KINDS = { { "stat", "Stat tokens: one slot each" }, { "resist", "Resist tokens: one slot each" },
+                { "killer", "Killer tokens: two slots each" } }
+local GROUP_Y, GROUP_H = -158, 70   -- a kind's title line, then its row of tokens and their labels
 
 local function iconButton(parent, size)
   local b = CreateFrame("Button", nil, parent)
@@ -40,7 +44,7 @@ function ns.LatentsUI.create(parent)
   local shade = f:CreateTexture(nil, "BACKGROUND")
   shade:SetAllPoints(); Theme.SetColor(shade, "shade")
   local box = W.Panel(f, "leather")
-  box:SetSize(372, 318); box:SetPoint("CENTER", 0, 18); box:EnableMouse(true)
+  box:SetSize(372, 444); box:SetPoint("CENTER", 0, 18); box:EnableMouse(true)
   f.box = box
   local function text(font, y, height, color)
     local t = W.TextBlock(box, font, 340, height, color or "text")
@@ -59,15 +63,28 @@ function ns.LatentsUI.create(parent)
   end
   f.tokensTitle = text("highlight", -140, 18)
   f.tokensTitle:SetText("Your tokens")
+  -- Each kind on its own row with a title; a token shows its short label under the icon (#53).
+  f.groups = {}
+  for g, kind in ipairs(KINDS) do
+    local title = text("small", GROUP_Y - (g - 1) * GROUP_H, 14, "dim")
+    title:SetText(kind[2])
+    f.groups[g] = { kind = kind[1], title = title }
+  end
   f.tokens = {}
   for i = 1, kinds do
     local t = iconButton(box, TOKEN)
-    local col, row = (i - 1) % TOKEN_COLS, math.floor((i - 1) / TOKEN_COLS)
-    t:SetPoint("TOPLEFT", 16 + col * (TOKEN + TOKEN_GAP), -162 - row * (TOKEN + TOKEN_GAP))
+    t.label = W.Text(t, "small", nil, "text")
+    t.label:SetPoint("TOP", t, "BOTTOM", 0, -1)
+    t.label:SetWidth(TOKEN_W + 4)
+    t.label:SetJustifyH("CENTER")
+    if t.label.SetWordWrap then t.label:SetWordWrap(false) end
     t:SetScript("OnClick", function(self) f:Add(self.key, self.reason) end)
     f.tokens[i] = t
   end
-  f.message = W.Message(box, 340); f.message:SetPoint("TOPLEFT", 16, -248)
+  -- No tokens at all: where they come from, instead of thirteen grey squares.
+  f.emptyTokens = text("small", GROUP_Y, 56)
+  f.emptyTokens:SetText("No tokens yet. Win a dungeon you have cleared before: each floor has a 10% chance to drop one. The shop sells the one-slot kinds for Candles.")
+  f.message = W.Message(box, 340); f.message:SetPoint("TOPLEFT", 16, -374)
   f.done = W.Button(box, { text = "Done", width = 100, height = 26, font = "small", onClick = function() f:Hide() end })
   f.done:SetPoint("BOTTOM", 0, 12)
 
@@ -118,14 +135,26 @@ function ns.LatentsUI.create(parent)
       s:Show()
       si = si + 1
     end
+    -- The tokens by kind, each row under its title; with no token at all the rows give way to the empty state.
+    local none = (v.tokenCount or 0) <= 0
+    self.emptyTokens:SetShown(none)
+    for _, g in ipairs(self.groups) do g.title:SetShown(not none) end
+    local at = {}
     for i, t in ipairs(self.tokens) do
       local it = v.tokens[i]
-      if it then
+      local g = nil
+      for gi, group in ipairs(self.groups) do if it and group.kind == it.kind then g = gi end end
+      if it and g and not none then
+        at[g] = (at[g] or 0) + 1
+        t:ClearAllPoints()
+        t:SetPoint("TOPLEFT", 16 + (at[g] - 1) * (TOKEN_W + TOKEN_GAP) + math.floor((TOKEN_W - TOKEN) / 2), GROUP_Y - (g - 1) * GROUP_H - 15)
         t.key = it.key
         t.icon:SetTexture(it.icon)
         t.icon:SetDesaturated(it.have <= 0)
         t.icon:SetAlpha(it.have > 0 and 1 or 0.45)
         t.count:SetText(it.have > 0 and fmt(it.have) or "")
+        t.label:SetText(it.short)
+        Theme.SetColor(t.label, it.have > 0 and "text" or "dim")
         t.reason = it.reason
         local body = { it.text, "You have " .. fmt(it.have) .. "." }
         if it.size > 1 then body[#body + 1] = { "Takes " .. fmt(it.size) .. " slots.", "dim" } end

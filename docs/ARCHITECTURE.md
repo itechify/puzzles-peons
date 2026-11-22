@@ -841,6 +841,23 @@ space names an equipped source; skills show the donor's skill level. TeamTabs ap
 letter and its tooltip includes the full bonus. Collection cards mark current-team donors A;
 battle tooltips name the inherited source. The shared helper wire stays unchanged. No new WoW API.
 
+## Polish contracts (#53)
+
+- `Run.shownStats(entry, level?)` is the one stat function: `Progression.stats` for the level (plus points, limit break),
+  then `Awaken.applyStats` over the creature's awakenings and the entry's latents, one rounding pass; it returns
+  `{ hp, atk, rcv, base = { hp, atk, rcv }, awakenings, latents }`. `Run.member` snapshots it; `UI.Data.stats(key, level,
+  entry)` and `UI.Data.statsTip` show it on every screen; `UI/Data/Upgrades.lua` previews each plus point with it.
+- `Game.train` refuses with `"inRun"` while a run is saved, like every other upgrade; the Team view models (`D.train`,
+  `D.evolve`) carry the same reason.
+- `UI/Data/Features.lua` (`D.featureOpen(name)`, `D.featureHintDue()`, `D.featureHintDone(name)`, `D.featureStates()`,
+  `D.FEATURE_ORDER`) decides when assists, badges, Upgrades and latent slots show. Opening is sticky through
+  `profile.tutorial.open_<name>`; a system already in use opens with `hint_<name>` set. Team, TeamTactics, the detail's
+  latent strip and the shop's token rows read it; a core without the system keeps it closed as before.
+- Results news: every line is built, then `foldNews(list, max)` folds item lines into one with a tooltip and the tail
+  into "and N more"; the layout pass folds tighter instead of removing lines. News lines carry `tip = { title, body }`.
+- Badges have no `short` or `mark`; `D.teamBadge` derives `letter` from the name. `D.assistOptions` lists outsiders in
+  the collection's sort and filter with the current assist first.
+
 ## Integration rule contracts (#52, core)
 
 `Combat.attributeChange(run, slots, attr, turns, source)` stores optional `source` as `active`

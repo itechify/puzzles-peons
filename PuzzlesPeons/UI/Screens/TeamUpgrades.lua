@@ -17,6 +17,7 @@ function ns.UpgradesUI.create(parent)
   end
   f.title = text("header",-16,22,"gold")
   f.summary = text("small",-42,28)
+  f.summaryHit = CreateFrame("Frame", nil, box); f.summaryHit:SetAllPoints(f.summary)   -- the stat breakdown tooltip (#53)
   f.material = text("small",-74,28,"gold")
   f.limitTitle = text("highlight",-112,18)
   f.limitHelp = text("small",-134,40,"dim")
@@ -32,9 +33,10 @@ function ns.UpgradesUI.create(parent)
   f.limit:SetPoint("TOPRIGHT",-16,-176)
   f.plusTitle = text("highlight",-220,18,"gold")
   f.plusTitle:SetText("Plus points")
+  f.plusHelp = text("small",-236,14,"dim")
   f.rows = {}
   for i=1,3 do
-    local r = {}; local y=-246-(i-1)*40
+    local r = {}; local y=-252-(i-1)*38
     r.label = text("small",y,16)
     r.cost = text("small",y-16,16,"dim")
     r.button=W.Button(box,{text="Add point",width=88,height=28,font="small",onBlocked=blocked,
@@ -54,20 +56,25 @@ function ns.UpgradesUI.create(parent)
   function f:Refresh()
     local v=D.upgrades(self.uid); if not v then self:Hide(); return end
     self.title:SetText(v.name .. (v.plus~="" and (" "..v.plus) or ""))
+    -- The stats as they are in a run (#53): the Team detail, the battle card and Results show the same numbers.
     self.summary:SetText("Level "..fmt(v.level).." / "..fmt(v.cap).."   HP "..fmt(v.stats.hp).."  ATK "..fmt(v.stats.atk).."  RCV "..fmt(v.stats.rcv))
-    -- All five materials (#52), the one this creature uses in front and lit: there was no other place to see them.
-    self.material:SetText(v.itemName..": "..fmt(v.have).."   Gold: "..fmt(v.gold).."\n"..D.materialsIcons(v.item))
+    W.Tooltip.Attach(self.summaryHit, function() return D.statsTip(v.key, v.level, D.entry(v.uid)) end)
+    -- All five materials (#52), the limit break's own in front and lit: there was no other place to see them.
+    self.material:SetText("Limit break uses "..v.itemName.." ("..fmt(v.have).." held). Gold: "..fmt(v.gold).."\n"..D.materialsIcons(v.item))
     self.limitTitle:SetText("Limit break: cap "..fmt(v.baseCap).." + "..fmt(v.cap-v.baseCap))
     self.limitHelp:SetText("Unlock up to 10 extra levels in steps of five. Extra levels give 25% of normal stat growth. Train buys a level; run XP also counts. Materials drop on return trips after a dungeon's first clear.")
     self.limitCost:SetText(v.limit.maxed and "All extra levels unlocked." or (v.itemName.." x"..fmt(v.limit.cost.count).." + "..fmt(v.limit.cost.gold).." gold\nNew cap: "..fmt(v.limit.to)))
     self.limit:SetOn(v.limit.can,v.limit.reason)
     self.limit:SetLabel(v.limit.maxed and "Unlocked" or "Unlock +5")
     self.limit:SetTip("Limit break",v.limit.reason or "Raises the cap. Your current level stays the same.")
+    -- The plus rule in one place (#53): any material counts, and the next point takes the one held most.
+    self.plusHelp:SetText(v.plusItemName and ("Any material counts; the next point takes a "..v.plusItemName..".") or "Any material counts; you hold none yet.")
     for i,r in ipairs(self.rows) do
       local p=v.rows[i]
-      r.label:SetText(p.label.." "..fmt(p.points).." / "..fmt(p.max).."   Bonus +"..fmt(p.bonus))
-      r.cost:SetText("+"..fmt(p.gain).." "..p.label..": 1 "..(p.costItem or "material").." + "..fmt(p.cost.gold).." gold")
-      r.button:SetOn(p.can,p.reason); r.button:SetTip("Add "..p.label.." point",p.reason or "Permanent bonus. A point takes one material of any colour, the one you hold most of first. Points carry through evolution.")
+      -- "HP 12 / 30   1,683 -> 1,694": the number every screen shows, and what one more point makes it.
+      r.label:SetText(p.label.." "..fmt(p.points).." / "..fmt(p.max).."   "..(p.points>=p.max and (fmt(p.now).." (max)") or (fmt(p.now).." -> "..fmt(p.next))))
+      r.cost:SetText("+"..fmt(p.gain).." base "..p.label..": 1 "..(p.costItem or "material").." + "..fmt(p.cost.gold).." gold")
+      r.button:SetOn(p.can,p.reason); r.button:SetTip("Add "..p.label.." point",p.reason or {"Permanent: +"..fmt(p.gain).." base "..p.label.." (bonus so far +"..fmt(p.bonus)..").", {"A point takes one material of any colour, the one you hold most of first. Points carry through evolution.","dim"}})
     end
   end
   function f:Open(uid) self.uid=uid; self.message:Clear(); self:Refresh(); if D.entry(uid) then self:Show() end end
