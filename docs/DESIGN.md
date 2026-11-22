@@ -34,6 +34,9 @@ six real orbs at equal weight and never Blight.
 ## Board and the move
 
 - The board is 6 columns x 5 rows. A new board never contains a ready match.
+- **Board size (Core, #46):** a run's board carries its own size. Only 6 x 5 (the default) and 7 x 6 are valid
+  (`Run.BOARD_SIZES`); a saved run of either size resumes, and any other size is refused. Nothing in play grants 7 x 6
+  yet, and the battle layout still draws 6 x 5.
 - **Pick up** any orb with the left mouse button. As the cursor moves, the held orb swaps with every cell it enters, diagonals
   included; moving back swaps back.
 - The **move timer** starts on the first swap, not on pickup, so you can pick up and think. Base time is 6 s (Standard); the

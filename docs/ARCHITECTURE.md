@@ -88,7 +88,7 @@ run = {
   result = nil | "victory" | "defeat" | "abandoned",
 }
 ```
-`Run.validate(run)` decides whether a saved run can resume (it accepts bomb cells and repairs the board maps: malformed or off-board flood
+`Run.validate(run)` decides whether a saved run can resume. It accepts a board only at 6 x 5 or 7 x 6 (`Run.isBoardSize`), reading the size from the board's own `cols` and `rows`; `repairBoardMaps` uses the same size. It accepts bomb cells and repairs the board maps: malformed or off-board flood
 records are dropped, a bomb with no state gets `{fuse = 2, dmg = 0}`, state on a non-bomb cell is dropped); an invalid one is abandoned safely. A run that is Heroic for a dungeon without a Heroic
 spec is rejected (reason `"heroic"`), a non-`true` heroic flag is dropped with its modifier, and a lost modifier is re-copied.
 

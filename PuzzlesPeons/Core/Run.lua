@@ -8,7 +8,17 @@ ns.Run = Run
 local floor = math.floor
 local Util = ns.Util
 
+-- The default board size of a new run. Each run's board carries its own cols and rows (Core/Board.lua), so a
+-- saved run keeps its size; the only sizes a run may carry are listed here (refused otherwise, see Run.validate).
 Run.COLS, Run.ROWS = 6, 5
+Run.BOARD_SIZES = { { 6, 5 }, { 7, 6 } }
+
+function Run.isBoardSize(cols, rows)
+  for _, s in ipairs(Run.BOARD_SIZES) do
+    if cols == s[1] and rows == s[2] then return true end
+  end
+  return false
+end
 
 -- Actives start a run partly charged: cd = max(1, cdMax - START_CHARGE).
 Run.START_CHARGE = 2
@@ -263,7 +273,7 @@ for _, t in ipairs({ "fire", "frost", "nature", "holy", "shadow", "heal", "bligh
 -- state a short fuse and no damage (it still has to be dealt with, but cannot hurt), and drops state on
 -- orbs that are not bombs. A board without the maps is left exactly as it is.
 local function repairBoardMaps(b)
-  local n = Run.COLS * Run.ROWS
+  local n = b.cols * b.rows
   if b.fx ~= nil then
     if type(b.fx) ~= "table" then b.fx = nil
     else
@@ -324,10 +334,10 @@ function Run.validate(run)
   if type(run.turn) ~= "number" then return false, "turn" end
   if run.floors ~= #d.floors then return false, "floors" end
   local b = run.board
-  if type(b) ~= "table" or b.cols ~= Run.COLS or b.rows ~= Run.ROWS or type(b.cells) ~= "table" then
+  if type(b) ~= "table" or not Run.isBoardSize(b.cols, b.rows) or type(b.cells) ~= "table" then
     return false, "board"
   end
-  for i = 1, Run.COLS * Run.ROWS do
+  for i = 1, b.cols * b.rows do
     if not VALID_ORB[b.cells[i]] then return false, "board" end
   end
   repairBoardMaps(b)

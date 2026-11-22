@@ -88,7 +88,7 @@ local DIRS = { { -1, -1 }, { 0, -1 }, { 1, -1 }, { -1, 0 }, { 1, 0 }, { -1, 1 },
 
 -- maxLen: longest path the bot tries; it scales with the move window (14 steps at the standard 5 s).
 local function randomPath(b, rng, maxLen)
-  local start = rng:int(1, 30)
+  local start = rng:int(1, Board.size(b))
   local len = rng:int(4, maxLen or 14)
   local path = { start }
   local prev
