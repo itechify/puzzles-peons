@@ -69,12 +69,15 @@ local function rewardLines(def, key, face)
   local rw = type(def.rewards) == "table" and def.rewards or nil
   -- The card has no room for the blurb: it opens the tooltip.
   if def.blurb and def.blurb ~= "" then lines[#lines + 1] = { def.blurb, "dim" } end
-  local length = fmtInt(floors) .. " floors, ending in a boss."
+  -- A dungeon ends on a boss, except the score-ranked one (Revision 9), which ends on an elite: its victory bonus.
+  local last = floors > 0 and def.floors[floors] or nil
+  local elite = last ~= nil and not last.boss and last.elite ~= nil
+  local length = fmtInt(floors) .. (elite and " floors, ending in an elite." or " floors, ending in a boss.")
   if rw and (rw.floorXp or rw.floorGold) then
     length = length .. " Each floor: " .. fmt(rw.floorXp) .. " XP, " .. fmt(rw.floorGold) .. " gold."
   end
   if rw and (rw.bossXp or rw.bossGold) then
-    length = length .. " Boss: " .. fmt(rw.bossXp) .. " XP, " .. fmt(rw.bossGold) .. " gold."
+    length = length .. (elite and " Victory bonus: " or " Boss: ") .. fmt(rw.bossXp) .. " XP, " .. fmt(rw.bossGold) .. " gold."
   end
   lines[#lines + 1] = length
   -- What beats a team in this dungeon comes first; the level comparison is the second, smaller guide.
@@ -595,7 +598,11 @@ local function updateRow(row, def)
     Theme.SetColor(row.state, "text")
   elseif state.clears > 0 then
     local text = "Cleared " .. fmtInt(state.clears) .. (state.clears == 1 and " time" or " times")
-    if state.best then text = text .. "    Best: " .. fmtInt(state.best) .. " turns" end
+    -- A score-ranked dungeon (Revision 9) shows its best rank and score instead of the best turn count.
+    local ranked = D.ranked(key)
+    if ranked and ranked.bestRank and ranked.best then
+      text = "Best rank " .. ranked.bestRank .. ": " .. fmt(ranked.best) .. " points"
+    elseif state.best then text = text .. "    Best: " .. fmtInt(state.best) .. " turns" end
     row.state:SetText(text)
     Theme.SetColor(row.state, "good")
   else

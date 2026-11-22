@@ -161,6 +161,18 @@ server time, the reset times, the GUID, the three strings and this session's cou
       the number clears the Menu button.
 - [ ] A second character on the account: its quests pay, and the weekly caps in the tooltip are the same ones the first character used up.
 
+## Recruit draws and continues (#43, #44)
+No new WoW API: both features use frames, font strings, textures and `C_Timer` the addon already used, so the API audit has nothing new to confirm.
+- [ ] The nav strip's five buttons (Dungeons, Team, Recruit, Book, Settings) fit their 70 px with the client's font, and the Team badge still sits on its corner.
+- [ ] Recruit: the pool list scrolls with the wheel over its rows, every rate is readable, "Owned" does not touch the rate, and the Draw button's reason shows
+      in its tooltip when the Candles are short. A click on the Candle balance in the title bar opens the screen (and does nothing during a battle).
+- [ ] A draw: the reveal's card pops in without a flash of the full-size card, a click anywhere skips it, and "Draw again" cannot be hit by the skip click.
+      `/reload` right after a draw: the creature is in the collection and the Candles were spent once.
+- [ ] The continue offer sits over the board without covering the team cards or the HP bar, its two lines of small print fit, and the orbs under its
+      shade take no clicks. Esc, combat hide and `/reload` bring the offer back. Continue fills the HP bar and removes the Bound ribbons and debuff chips.
+- [ ] Results after a continued run: "Continued once" fits on the recap line with the other figures, and a missed Swift reads "N turns or fewer and no continue".
+- Emulator evidence: scenarios `recruit` and `continue` in `tools/qa/scenarios.mjs`, screenshots from `tools/qa/shots_spend.mjs`.
+
 ## API audit
 `python -I tools/qa/api_audit/audit.py` checks the addon's API use offline against the Forever docs and loaded UI source; its open items are folded into the groups above
 (`PlaySoundFile`, `C_AddOns.GetAddOnMetadata`). Add any new API the addon starts using to that audit and to the relevant group here.
@@ -209,3 +221,126 @@ The audit looks for the client's UI extract beside the repo (`../bispector/_scra
 - Match three combos with Prowler and observe FOLLOW-UP after member hits; skip/reload must preserve HP.
 - Match without Heal with Murloc Minor Oracle; confirm flat healing before enemy actions and no poison cure.
 - No new WoW API was introduced. Emulator images use model placeholders and cannot verify client meshes.
+
+
+## Material evolutions (#35)
+
+- In Team, inspect a level-12 Timber Wolf with a Wildheart Seed and 600 gold. Evolve must show
+  Elder Wolf and Winter Wolf, their retained-level stats, and cap/skill tooltips on Choose.
+  Cancel, reopen, choose either form, cancel the cost confirmation, then confirm. Costs must
+  be spent once and the selected form must survive reload. Check all three branch pickers.
+- Verify four-star forms display all stars, and long names and evolution requirements fit.
+- On return trips after a normal first clear, confirm floor materials appear in victory items,
+  survive reload, and are lost on defeat or abandonment. First-clear runs must not roll them.
+- Forms reuse their base models and portraits. The extractor verified all 36 pairs against
+  local CASC build 1.60.1.71037 using cached 1.60.1.70959 display tables. Check those displays
+  in the 70959 client too. Distinct evolved skins and portraits remain an art follow-up.
+- No new WoW APIs. Emulator screenshots cover the picker, confirmation and evolved detail;
+  they do not prove client model or font fidelity.
+
+
+## Evolution art and skill comparison (#50)
+
+- Run `/pp check`. The models category must include all 36 form keys with `evolution=true`
+  and `mapping=true`, successful model loads and the expected display ids below. Texture
+  rows' `evolutions` lists must cover all 36 keys and report successful portrait loads.
+  Keep the missing-model and missing-texture controls in the report for comparison.
+- Check Team and Book on full and minimal animation settings. Full must use the new model;
+  minimal and failed model loads must use its new portrait. Check Results team icons too.
+- Check all three branch pickers at minimum scale and scale 1.0. Both options must show
+  active effects, skill-adjusted cooldown and leader effects without hovering. Verify the
+  family HP difference (x1.1 versus x1.15), Choose tooltips, cancel and confirmation.
+- Inspect the larger displays for clipping and camera distance, especially the black drake,
+  the white crystal Rime Elemental and the pounder. For HD humanoids, check the outfit as
+  well as the mesh. Server-side auras are not part of the selected displays.
+- Current evidence uses exact layout-matched CDI/CMD tables from local build 1.60.1.71037.
+  31 unique referenced skin payloads are in the client root but not cached locally; the
+  evidence labels those explicitly. In-client streaming and skin appearance still need
+  this check. All selected model and icon payloads were decoded and hashed locally.
+- No unchanged-display fallbacks. Ore Hauler, Ember Miner, Blazing Elemental and Surging
+  Elemental keep the base skin on a larger display; the other 32 change mesh, skin or outfit.
+
+| Form key | Display | Icon filename |
+|---|---:|---|
+| `black_whelp_ascended` | 6374 | `inv_misc_head_dragon_01` |
+| `defias_bandit_ascended` | 2314 | `ability_rogue_ambush` |
+| `defias_pillager_ascended` | 4420 | `spell_fire_fire` |
+| `earth_elemental_ascended` | 12164 | `spell_nature_earthelemental_totem` |
+| `edwin_vancleef_ascended` | 2342 | `ability_rogue_slicedice` |
+| `electrocutioner_6000_ascended` | 6891 | `spell_nature_chainlightning` |
+| `ember_miner` | 2153 | `spell_fire_flare` |
+| `fire_elemental_ascended` | 5488 | `spell_fire_elemental_totem` |
+| `forsaken_gravedigger_ascended` | 137 | `spell_shadow_raisedead` |
+| `gelihast_ascended` | 5286 | `inv_spear_04` |
+| `ghamoo_ra_ascended` | 7046 | `inv_shield_06` |
+| `gnome_tinker_ascended` | 7006 | `inv_misc_gear_06` |
+| `harvest_golem_ascended` | 378 | `inv_misc_gear_04` |
+| `hogger_ascended` | 603 | `inv_misc_monsterclaw_03` |
+| `human_peasant_ascended` | 2441 | `inv_helmet_03` |
+| `kobold_laborer_ascended` | 511 | `inv_crate_03` |
+| `kobold_miner_ascended` | 10911 | `inv_pick_03` |
+| `kobold_tunneler_ascended` | 371 | `inv_misc_shovel_02` |
+| `kobold_vermin_ascended` | 774 | `inv_misc_candle_02` |
+| `leper_gnome_ascended` | 6920 | `spell_nature_nullifydisease` |
+| `mekgineer_thermaplugg_ascended` | 117630 | `inv_gizmo_07` |
+| `murloc_coastrunner_ascended` | 478 | `inv_murloc2bronze` |
+| `murloc_forager_ascended` | 3617 | `spell_nature_resistnature` |
+| `murloc_oracle_ascended` | 4920 | `spell_frost_frostnova` |
+| `rhahkzor_ascended` | 11584 | `inv_mace_09` |
+| `rime_elemental` | 13174 | `spell_frost_icestorm` |
+| `riverpaw_brute_ascended` | 10793 | `inv_mace_07` |
+| `riverpaw_mystic_ascended` | 494 | `spell_nature_stoneskintotem` |
+| `shadowfang_darksoul_ascended` | 574 | `spell_shadow_chilltouch` |
+| `shadowfang_moonwalker_ascended` | 1098 | `ability_mount_whitedirewolf` |
+| `timber_wolf_ascended` | 2352 | `spell_nature_spiritwolf` |
+| `tormented_spirit_ascended` | 10698 | `spell_shadow_possession` |
+| `twilight_acolyte_ascended` | 11824 | `spell_shadow_twilight` |
+| `water_elemental_ascended` | 5489 | `spell_frost_summonwaterelemental_2` |
+| `winter_wolf` | 801 | `inv_misc_pelt_wolf_01` |
+| `young_forest_bear_ascended` | 707 | `ability_racial_bearform` |
+## Enhanced orbs and the actives enhance / attribute change (#8, #29)
+
+- `/pp check` must list `Media\Orbs\plus` as loaded (new texture file; existing texture APIs only). Look at the sparkle on every orb colour,
+  Holy gold in particular, and on a locked orb next to its padlock, at minimum and maximum UI scale.
+- Use Gnome Jewelcrafter's Brilliant Cut: sparkles pop onto every Holy orb. Drag an enhanced orb through the board and match it: the sparkle
+  rides with the orb, the combo label says "+N enhanced", and the card numbers land on the committed attack. /reload keeps the sparkles.
+- Use Twilight Flamecaller's Kindle the Ranks: every card border turns Fire for 2 moves, then goes back; the team HP tooltip lists the slots.
+- No new WoW API. Emulator evidence: scenario `enhanced` in `tools/qa/scenarios.mjs` and `tools/qa/shots_enhanced.mjs`.
+
+## Guild helpers (#39): needs two characters in one guild, both with the addon
+
+New API class: `C_ChatInfo.RegisterAddonMessagePrefix`, `C_ChatInfo.SendAddonMessage`, `C_ChatInfo.IsAddonMessagePrefixRegistered`,
+`C_ChatInfo.InChatMessagingLockdown`, `UnitFullName`, `issecretvalue` and the `CHAT_MSG_ADDON` event (all in the Forever API docs;
+`python -I tools/qa/api_audit/audit.py` lists them as "generated docs"; the installed Curator addon uses the same calls on GUILD).
+`/pp check` reports whether the prefix `PzlPeons` is registered after login, the last `SendAddonMessage` result and its name,
+how many messages went out and came in, and the drop reasons. It sends nothing itself.
+
+- [ ] `/pp check` on both characters: the prefix is registered (`isRegistered = true`); `registerResult` is 0 on a fresh login. After a `/reload`, note whether it is 0 or 1 (DuplicatePrefix); the addon treats both as fine.
+- [ ] About 6 seconds after login, with the other character online in the guild, open Home: the slot-5 card reads "Guild (1)" and the Guild helpers panel lists the other character's shared creature (their team leader by default) with their name as the game writes it. Note how the name arrives ("First Surname", "First-Surname" or with a realm): the panel should show "First Surname" either way.
+- [ ] `/pp check` afterwards: `lastSendResult` is 0 and `received` >= 1 on both sides. A character not in a guild should see `lastSendResult = 10` and the panel's foot say so.
+- [ ] Our own guild message echoes back: the drop reasons in `/pp check` show `self` >= 1 on each character, and nobody is listed under their own name.
+- [ ] Borrow the other character's helper, start a run: slot 5 shows it with "Help", its tooltip ends with "Borrowed from <name>", the run plays, `/reload` keeps it, and the results title reads "helper from <name>". The owner's creature gained no XP on either client; your own slot-5 creature shows under Camp.
+- [ ] "Share next" on one character: within about 10 seconds the other character's list shows the new creature. Then, with no chosen share (the leader is shared), change the leader on the Team screen: the other list follows too.
+- [ ] Leave both characters idle for 35 minutes: each still lists the other (the share is re-sent every 10 minutes; a helper is forgotten 30 minutes after its last record).
+- [ ] Enter combat (a training dummy) and click "Share next": nothing is sent until combat ends, then it goes out (`sent` in `/pp check` grows by one after the fight).
+- [ ] The throttle: "Ask again" right after login, then watch `/pp check`'s `lastSendResult` over a minute. Results 3 or 8 mean the client throttled us; the addon retries once a second up to five times. Record the real rate if you can provoke it (the emulator assumes a burst of 10, then one per second).
+- [ ] An instance that locks chat messaging (`InChatMessagingLockdown`): the panel's foot says chat is locked down and nothing errors.
+- [ ] Oversized or garbage messages from another addon on our prefix cannot be produced in the client without a second test addon; the emulator (`tools/qa/scenarios.mjs helpers`) covers them. If BugSack shows anything from `HelperNet.lua` or `Helpers.lua`, send the trace.
+- [ ] Text fit with the real font: the panel's "from <name>" line with a 28-character name, "You share: <creature> Lv N, your leader", the status line "Sharing with the guild as <First Surname>." the results title "Your team, helper from <name>" and, on a lost run, "Half XP, helper from <name>".
+
+Emulator assumptions to confirm (added to the list above): the client echoes a player's own GUILD addon message back to them; `CHAT_MSG_ADDON` delivers the sender as a plain string that `issecretvalue` reports as not secret; the throttle numbers.
+
+
+## Evolution identities (#51)
+
+- Open all three Choose a form pickers at scale 1.0 and the minimum scale. Both active and
+  leader descriptions must differ, and Deep Miner's Kobold HP must appear once as x1.32.
+  Confirm each choice and verify its skill name in Team, Book and the battle-card tooltip.
+- Check Rally the Pack's Beast buff/Nature orbs versus Winter's Guard's shield/conversion;
+  Deep Seam's Blight conversion, Fire orbs and healing versus Candle Line's bottom Fire row; and Surging
+  Tide's conversion/spawns versus Icebound Wall's delay and first Frost column. Skip and
+  reload must end on the committed board and statuses without charging the skill again.
+- Use Dread Maul, Brotherhood Ambush, Quarry Breaker, Warlord's Command and Overlord's Orders.
+  Verify their strike, buff, delay, orb and cooldown cues; the haste must leave the user and
+  any other haste skill uncharged. Check the compact skill text for clipping in Team and Book.
+- All art and WoW APIs are unchanged; the existing #50 model/icon checks still apply.

@@ -21,13 +21,17 @@ Core\Run.lua
 Core\Profile.lua
 Core\Progression.lua
 Core\Economy.lua
+Core\Ranked.lua
 Core\Save.lua
 Core\Describe.lua
 Core\Book.lua
+Core\Draws.lua
 Core\Game.lua
+Core\Helpers.lua
 
 # Content (pure data)
 Content\AssetIds.lua
+Content\EvolutionArt.lua
 Content\Orbs.lua
 Content\Skills.lua
 Content\Creatures.lua
@@ -35,6 +39,8 @@ Content\ActiveFx.lua
 Content\Enemies.lua
 Content\Dungeons.lua
 Content\Items.lua
+Content\Evolutions.lua
+Content\EvolutionSkills.lua
 
 # Presentation
 UI\Theme.lua
@@ -50,6 +56,9 @@ UI\Data\Results.lua
 UI\Data\Teams.lua
 UI\Data\Book.lua
 UI\Data\Economy.lua
+UI\Data\Draws.lua
+UI\Data\Helpers.lua
+UI\HelperNet.lua
 UI\Sequencer.lua
 UI\Sound.lua
 UI\OrbArt.lua
@@ -68,6 +77,7 @@ UI\Screens\Home\List.lua
 UI\Screens\Home\Contracts.lua
 UI\Screens\Home\Supplies.lua
 UI\Screens\Home\Next.lua
+UI\Screens\Home\Helpers.lua
 UI\Screens\Home\Screen.lua
 UI\Screens\Starter.lua
 UI\Screens\Team.lua
@@ -85,10 +95,12 @@ UI\Screens\Battle\Sync.lua
 UI\Screens\Battle\Present.lua
 UI\Screens\Battle\PresentFlow.lua
 UI\Screens\Battle\Board.lua
+UI\Screens\Battle\Continue.lua
 UI\Screens\Battle\Screen.lua
 UI\Screens\Results.lua
 UI\Screens\Results\Recap.lua
 UI\Screens\Results\Rows.lua
 UI\Screens\Results\Screen.lua
+UI\Screens\Recruit.lua
 UI\Screens\Settings.lua
 Main.lua

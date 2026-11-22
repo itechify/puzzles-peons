@@ -5,7 +5,9 @@ local ADDON, ns = ...
 --
 -- Turn summary (Combat.summarize): { total, distinct, maxCount, maxByType = {type=n},
 --   byType = {type = {counts...}}, orbs = {type = orbs matched},
---   rows = {type = full horizontal rows}, shapes = {type = {shape = true}} }
+--   rows = {type = full horizontal rows}, shapes = {type = {shape = true}},
+--   plus = {type = {[k] = enhanced orbs in byType[type][k]}} (only when a combo had enhanced orbs),
+--   plusOrbs = {type = enhanced orbs matched} (likewise) }
 -- `distinct` counts attributes (Fire, Frost, Nature, Holy, Shadow): Heal, Blight, Bomb and Poison never count.
 -- A bomb or Poison match is a combo like any other (it raises the combo count and multiplier) but never
 -- counts toward `maxCount` (big-match leader skills), like Blight.
@@ -49,6 +51,14 @@ function Combat.skyfallWeights(run)
   return w
 end
 
+-- Enhanced skyfall (the hook for "Enhanced <Attribute> Orbs" awakenings, issue #5): { [type] = chance } that an orb
+-- of that type falls in enhanced, or nil. Game.submitMove hands it to Board.resolve (opts.plusChance), which draws one
+-- extra rng:chance per refilled orb only when its type's chance is above 0 (see Board.refill). Nothing provides a
+-- chance yet, so this returns nil and every RNG stream is unchanged. Fill it from the team here.
+function Combat.plusSkyfall(run)
+  return nil
+end
+
 -- An enemy countdown as set at spawn or on reset: "restless" makes it `cd` lower, minimum 1.
 function Combat.countdown(run, cd)
   local on, m = Combat.hasModifier(run, "restless")
@@ -84,6 +94,15 @@ function Combat.summarize(combos)
       if Combat.ATTRS[t] then s.distinct = s.distinct + 1 end
     end
     table.insert(s.byType[t], c.count)
+    -- Enhanced orbs (combo.plus, Board.findCombos): kept beside byType, by the same index. Absent on a turn
+    -- without them, so the summary has exactly its old shape.
+    if (c.plus or 0) > 0 then
+      s.plus = s.plus or {}
+      s.plus[t] = s.plus[t] or {}
+      s.plus[t][#s.byType[t]] = c.plus
+      s.plusOrbs = s.plusOrbs or {}
+      s.plusOrbs[t] = (s.plusOrbs[t] or 0) + c.plus
+    end
     s.orbs[t] = (s.orbs[t] or 0) + c.count
     if c.count > (s.maxByType[t] or 0) then s.maxByType[t] = c.count end
     if t ~= "blight" and t ~= "bomb" and t ~= "poison" and c.count > s.maxCount then s.maxCount = c.count end
@@ -102,13 +121,30 @@ function Combat.orbFactor(count)
   return 1 + 0.25 * (count - 3)
 end
 
--- Sum of orb factors and the mass flag for one attribute's combos.
+-- Enhanced orbs: each enhanced orb in a combo adds PLUS_PCT to that combo's orb factor (P&D's plus orbs).
+Combat.PLUS_PCT = 0.06
+function Combat.plusMult(n)
+  n = tonumber(n) or 0
+  if n <= 0 then return 1 end
+  return 1 + Combat.PLUS_PCT * n
+end
+
+-- The weight of one combo in its type's total: its orb factor, times the enhanced-orb bonus when it has any
+-- (a combo without enhanced orbs is never multiplied, so its number is exactly what it always was).
+function Combat.comboFactor(count, plus)
+  local f = Combat.orbFactor(count)
+  if plus and plus > 0 then f = f * Combat.plusMult(plus) end
+  return f
+end
+
+-- Sum of combo factors and the mass flag for one type's combos.
 local function attrFactor(summary, attr)
   local list = summary.byType[attr]
   if not list then return 0, false end
+  local plus = summary.plus and summary.plus[attr]
   local f, mass = 0, false
-  for _, n in ipairs(list) do
-    f = f + Combat.orbFactor(n)
+  for k, n in ipairs(list) do
+    f = f + Combat.comboFactor(n, plus and plus[k])
     if n >= 5 then mass = true end
   end
   return f, mass
@@ -177,8 +213,7 @@ function Combat.planHeal(run, summary)
     end
   end
   if not list then return auto, false end
-  local f = 0
-  for _, n in ipairs(list) do f = f + Combat.orbFactor(n) end
+  local f = attrFactor(summary, "heal")
   local amount = floor(run.rcv * f * Combat.comboMult(summary.total) * ns.Skills.healMult(ns.Skills.leaderDefs(run))
     * Combat.healOrbMult(run) * (1 - ((run.status or {}).rcvDown and run.status.rcvDown.reduce or 0)))
   return amount + auto, (summary.orbs.heal or 0) >= 4

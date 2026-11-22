@@ -439,6 +439,66 @@ function Board.tapeLines(b, rng, axis, n, turns)
   return {}, {}
 end
 
+------------------------------------------------------------------------ Enhanced orbs (orb modifier "plus")
+
+-- An enhanced orb (P&D's plus orb) adds Combat.PLUS_PCT to its combo's damage (or heal), once per enhanced orb in
+-- the combo. Board.findCombos counts them into combo.plus. The value is always 1. Like every modifier it rides on
+-- its orb through swaps and falls, survives a type change, and goes when the orb is matched or the board is
+-- rerolled. Only orb types in Board.ORBS (the five attributes and Heal) can be enhanced.
+Board.PLUS = "plus"
+
+local ENHANCEABLE = {}
+for _, t in ipairs(Board.ORBS) do ENHANCEABLE[t] = true end
+
+-- Is the orb on cell i enhanced? (An empty cell is not.)
+function Board.isEnhanced(b, i)
+  return b.mods ~= nil and b.mods[i] ~= nil and b.cells[i] ~= nil and b.mods[i].plus ~= nil
+end
+
+-- Enhances the given cells (skipping empty cells, cells already enhanced and orbs that cannot be enhanced).
+-- Returns the cells newly enhanced, sorted. No RNG.
+function Board.enhance(b, cells)
+  local list = {}
+  for _, i in ipairs(cells or {}) do list[#list + 1] = i end
+  table.sort(list)
+  local out = {}
+  for _, i in ipairs(list) do
+    if ENHANCEABLE[b.cells[i] or ""] and not Board.isEnhanced(b, i) then
+      Board.setMod(b, i, "plus", 1)
+      out[#out + 1] = i
+    end
+  end
+  return out
+end
+
+-- Enhances every orb whose type is in `types` (a type or a list of types). No RNG. Returns the cells, sorted.
+function Board.enhanceType(b, types)
+  local set = {}
+  if type(types) == "table" then
+    for _, t in ipairs(types) do set[t] = true end
+  elseif types ~= nil then
+    set[types] = true
+  end
+  local pick = {}
+  for i = 1, Board.size(b) do
+    if set[b.cells[i] or ""] then pick[#pick + 1] = i end
+  end
+  return Board.enhance(b, pick)
+end
+
+-- Enhances up to n random orbs that can be enhanced and are not yet. One shuffle of the candidates (like
+-- Board.convertRandom), so the draw count depends only on the board. Returns the cells enhanced, sorted.
+function Board.enhanceRandom(b, rng, n)
+  local candidates = {}
+  for i = 1, Board.size(b) do
+    if ENHANCEABLE[b.cells[i] or ""] and not Board.isEnhanced(b, i) then candidates[#candidates + 1] = i end
+  end
+  rng:shuffle(candidates)
+  local pick = {}
+  for k = 1, math.min(math.max(0, math.floor(tonumber(n) or 0)), #candidates) do pick[#pick + 1] = candidates[k] end
+  return Board.enhance(b, pick)
+end
+
 -- Board.fromRows({"FFINLH", ...}) builds a board from letter rows (top row first). "." = empty.
 function Board.fromRows(rows)
   local b = Board.new(#rows[1], #rows)
@@ -737,6 +797,16 @@ function Board.findCombos(b, unmatchable)
       end
       table.sort(combo.cells)
       combo.count = #combo.cells
+      -- Enhanced orbs: combo.plus = how many of its orbs are enhanced (set only when there is at least one, so a
+      -- board without them gives exactly the combos it always did).
+      if b.mods then
+        local plus = 0
+        for _, ci in ipairs(combo.cells) do
+          local o = b.mods[ci]
+          if o and o.plus then plus = plus + 1 end
+        end
+        if plus > 0 then combo.plus = plus end
+      end
     end
   end
 
@@ -876,10 +946,13 @@ function Board.matchTypes(b, i)
   return out
 end
 
--- Fills empty cells from the sky. Returns spawns: { {to=i, type=t, drop=d}, ... } where `drop` is
+-- Fills empty cells from the sky. Returns spawns: { {to=i, type=t, drop=d, plus=1?}, ... } where `drop` is
 -- how many empty cells sat above-and-including this one in its column (the fall distance in cells).
 -- Draws from Board.SKY_TYPES only: a bomb never falls in, whatever the weights say.
-function Board.refill(b, rng, weights, avoidMatches)
+-- plusChance (optional, Enhanced orbs): { [type] = chance in 0..1 } that a falling orb of that type arrives enhanced.
+-- Draw order per cell: the type draw first, then ONE rng:chance draw only when plusChance[type] > 0. A nil table, an
+-- empty one or a zero chance draws nothing extra, so the RNG stream is exactly the one without it.
+function Board.refill(b, rng, weights, avoidMatches, plusChance)
   weights = weights or Board.DEFAULT_WEIGHTS
   local spawns = {}
   for c = 1, b.cols do
@@ -899,7 +972,13 @@ function Board.refill(b, rng, weights, avoidMatches)
           t = rng:pickWeighted(Board.SKY_TYPES, weights)
         end
         b.cells[i] = t
-        spawns[#spawns + 1] = { to = i, type = t, drop = empty }
+        local sp = { to = i, type = t, drop = empty }
+        local p = plusChance and tonumber(plusChance[t])
+        if p and p > 0 and ENHANCEABLE[t] and rng:chance(p) then
+          Board.setMod(b, i, "plus", 1)
+          sp.plus = 1
+        end
+        spawns[#spawns + 1] = sp
       end
     end
   end
@@ -907,7 +986,8 @@ function Board.refill(b, rng, weights, avoidMatches)
 end
 
 -- Resolves the board after a move: match, clear, fall, refill, repeat until stable.
--- opts: { weights = skyfall weights, unmatchable = set, noSkyfall = bool, avoidMatches = bool, maxSteps = n }
+-- opts: { weights = skyfall weights, unmatchable = set, noSkyfall = bool, avoidMatches = bool, maxSteps = n,
+--         plusChance = { [type] = chance } (enhanced skyfall, see Board.refill) }
 -- avoidMatches (the active skill "noSkyfall"): a refilled orb never joins a line of 3 with the orbs around it,
 -- so skyfall alone starts no cascade (orbs that merely fall into line still do).
 -- Returns { steps = { {combos=, falls=, spawns=}, ... }, combos = all combos (each has .step) }.
@@ -925,7 +1005,7 @@ function Board.resolve(b, rng, opts)
     Board.clear(b, combos)
     local falls = Board.gravity(b)
     local spawns = {}
-    if not opts.noSkyfall then spawns = Board.refill(b, rng, opts.weights, opts.avoidMatches) end
+    if not opts.noSkyfall then spawns = Board.refill(b, rng, opts.weights, opts.avoidMatches, opts.plusChance) end
     result.steps[#result.steps + 1] = { combos = combos, falls = falls, spawns = spawns }
   end
   return result

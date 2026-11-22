@@ -8,7 +8,17 @@ ns.Run = Run
 local floor = math.floor
 local Util = ns.Util
 
+-- The default board size of a new run. Each run's board carries its own cols and rows (Core/Board.lua), so a
+-- saved run keeps its size; the only sizes a run may carry are listed here (refused otherwise, see Run.validate).
 Run.COLS, Run.ROWS = 6, 5
+Run.BOARD_SIZES = { { 6, 5 }, { 7, 6 } }
+
+function Run.isBoardSize(cols, rows)
+  for _, s in ipairs(Run.BOARD_SIZES) do
+    if cols == s[1] and rows == s[2] then return true end
+  end
+  return false
+end
 
 -- Actives start a run partly charged: cd = max(1, cdMax - START_CHARGE).
 Run.START_CHARGE = 2
@@ -45,9 +55,34 @@ function Run.members(profile, uids, helperUid)
   return out
 end
 
--- The members of a profile team (leader first, helper flagged).
-function Run.teamMembers(profile, teamIdx)
-  return Run.members(profile, ns.Profile.teamUids(profile, teamIdx), ns.Profile.helperUid(profile, teamIdx))
+-- A borrowed helper (#39) as a team member: the record's creature at its level and skill level, every stat
+-- recomputed here from Content. No uid (it is not in the collection, so it earns no XP), flagged as the
+-- helper, and `borrowed = { from = name }` says whose it is. The record must already be Helpers.sanitize'd.
+function Run.borrowedMember(record)
+  local m = Run.member({ key = record.key, level = record.level, skill = record.skill })
+  m.uid = nil
+  m.helper = true
+  m.borrowed = { from = record.from }
+  return m
+end
+
+-- The members of a profile team (leader first, helper flagged). With `borrowed` (a sanitized helper
+-- record), the team's own slot 5 stays home and the borrowed creature is the helper instead; a team with
+-- no member in slots 1 to 4 gets no helper (an empty list, so the run is refused as usual).
+function Run.teamMembers(profile, teamIdx, borrowed)
+  if not borrowed then
+    return Run.members(profile, ns.Profile.teamUids(profile, teamIdx), ns.Profile.helperUid(profile, teamIdx))
+  end
+  local team = profile.teams[teamIdx or profile.activeTeam] or {}
+  local uids = {}
+  for slot = 1, ns.Profile.HELPER_SLOT - 1 do
+    local uid = team[slot]
+    local e = uid and profile.collection[uid]
+    if e and ns.Creatures[e.key] then uids[#uids + 1] = uid end
+  end
+  local out = Run.members(profile, uids, nil)
+  if #out > 0 then out[#out + 1] = Run.borrowedMember(borrowed) end
+  return out
 end
 
 -- Team totals under the leader and helper static multipliers: maxHp, rcv (both integers).
@@ -233,11 +268,12 @@ function Run.calibrateTutorial(run, rngState)
 end
 
 -- A new run (state only; Game.startRun handles ids, the profile and events).
--- opts: { id, tutorial, firstClear, heroic } (heroic: the dungeon's Heroic version, Revision 4).
+-- opts: { id, tutorial, firstClear, heroic, borrowed } (heroic: the dungeon's Heroic version, Revision 4;
+-- borrowed: a sanitized guild helper record that takes slot 5 for this run, #39).
 function Run.new(profile, dungeonKey, seed, opts)
   opts = opts or {}
   local dungeon = ns.Dungeons[dungeonKey]
-  local team = Run.teamMembers(profile)
+  local team = Run.teamMembers(profile, nil, opts.borrowed)
   local maxHp, rcv = Run.teamTotals(team)
   local run = {
     id = opts.id, dungeon = dungeonKey, floor = 1, floors = #dungeon.floors, turn = 0,
@@ -274,7 +310,7 @@ for _, t in ipairs({ "fire", "frost", "nature", "holy", "shadow", "heal", "bligh
 -- state a short fuse and no damage (it still has to be dealt with, but cannot hurt), and drops state on
 -- orbs that are not bombs. A board without the maps is left exactly as it is.
 local function repairBoardMaps(b)
-  local n = Run.COLS * Run.ROWS
+  local n = b.cols * b.rows
   if b.fx ~= nil then
     if type(b.fx) ~= "table" then b.fx = nil
     else
@@ -344,15 +380,21 @@ function Run.validate(run)
   local d = ns.Dungeons[run.dungeon]
   if type(run.floor) ~= "number" or run.floor < 1 or run.floor > #d.floors then return false, "floor" end
   if type(run.rng) ~= "number" then return false, "rng" end
-  if type(run.hp) ~= "number" or type(run.maxHp) ~= "number" or run.hp <= 0 then return false, "hp" end
+  -- A downed run (the team fell and a continue is on offer, Game.continueRun) waits at 0 HP.
+  if run.downed ~= nil and (run.downed ~= true or run.hp ~= 0) then run.downed = nil end
+  if type(run.hp) ~= "number" or type(run.maxHp) ~= "number" or (run.hp <= 0 and not run.downed) then return false, "hp" end
+  if run.continues ~= nil then
+    local n = tonumber(run.continues)
+    run.continues = (n and n >= 1) and math.floor(n) or nil
+  end
   if type(run.rcv) ~= "number" then return false, "rcv" end
   if type(run.turn) ~= "number" then return false, "turn" end
   if run.floors ~= #d.floors then return false, "floors" end
   local b = run.board
-  if type(b) ~= "table" or b.cols ~= Run.COLS or b.rows ~= Run.ROWS or type(b.cells) ~= "table" then
+  if type(b) ~= "table" or not Run.isBoardSize(b.cols, b.rows) or type(b.cells) ~= "table" then
     return false, "board"
   end
-  for i = 1, Run.COLS * Run.ROWS do
+  for i = 1, b.cols * b.rows do
     if not VALID_ORB[b.cells[i]] then return false, "board" end
   end
   repairBoardMaps(b)
@@ -373,6 +415,12 @@ function Run.validate(run)
     m.cd = tonumber(m.cd) or 0
     m.cdMax = tonumber(m.cdMax) or 0
     m.bound = tonumber(m.bound) or 0
+    -- A borrowed helper (#39): the marker is optional; a malformed one is dropped, a kept one means no
+    -- collection entry can be paid for this member (its uid is cleared, so it never earns XP).
+    if m.borrowed ~= nil then
+      if type(m.borrowed) ~= "table" or type(m.borrowed.from) ~= "string" then m.borrowed = nil
+      else m.uid = nil end
+    end
   end
   if type(run.enemies) ~= "table" or #run.enemies == 0 then return false, "enemies" end
   local living = 0
@@ -420,6 +468,9 @@ function Run.validate(run)
   local ns_ = run.status.noSkyfall
   local nsTurns = type(ns_) == "table" and tonumber(ns_.turns) or nil
   run.status.noSkyfall = (nsTurns and nsTurns >= 1) and { turns = math.min(20, math.floor(nsTurns)) } or nil
+  run.materialEligible = run.materialEligible == true or nil
+  local materialRng = tonumber(run.materialRng)
+  run.materialRng = materialRng and materialRng == math.floor(materialRng) and materialRng >= 1 and materialRng < 2147483647 and materialRng or nil
   if type(run.earned) ~= "table" then run.earned = {} end
   run.earned.xp = tonumber(run.earned.xp) or 0
   run.earned.gold = tonumber(run.earned.gold) or 0

@@ -11,8 +11,8 @@ import xml.etree.ElementTree as ET
 ROOT = Path(__file__).resolve().parents[3]  # repo root
 OUT = ROOT / '_scratch' / 'api-audit'
 OUT.mkdir(parents=True, exist_ok=True)
-# PP_UI_EXTRACT points at the extract when the repo is not beside ../bispector (a git worktree, for one).
-EX = Path(os.environ['PP_UI_EXTRACT']) if os.environ.get('PP_UI_EXTRACT') else ROOT.parent / 'bispector/_scratch/extract/interface'
+# From a git worktree the sibling checkout is elsewhere: PP_API_EXTRACT (or PP_UI_EXTRACT) names the extract folder then.
+EX = Path(os.environ.get('PP_API_EXTRACT') or os.environ.get('PP_UI_EXTRACT') or (ROOT.parent / 'bispector/_scratch/extract/interface'))
 DOC = EX / 'Blizzard_APIDocumentationGenerated'
 UI = EX / 'ui-source'
 ADDONS = Path('C:/Program Files (x86)/World of Warcraft/_forever_/Interface/AddOns')

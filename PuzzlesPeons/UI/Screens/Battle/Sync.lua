@@ -42,7 +42,9 @@ end
 local function setBusy(busy)
   S.busy = busy
   if busy and ns.Toasts then ns.Toasts.Hold() end   -- a Candle toast never sits beside a resolving move
-  S.view:SetInputEnabled(not busy and ns.db and ns.db.run ~= nil)
+  -- No input while the team is down and the continue offer waits for its answer (Battle/Continue.lua).
+  local run = ns.db and ns.db.run
+  S.view:SetInputEnabled(not busy and run ~= nil and not run.downed)
   S.skip:SetShown(busy)
 end
 
@@ -74,8 +76,13 @@ function Battle._sync(animateEnemies)
   s.view:SetStartCell(run.startCell)
   local mt = ns.Game and ns.Game.moveTime and ns.Game.moveTime(db) or 5
   s.view:SetMoveTime(mt)
-  if not refreshTutorial() and not s.pressSkip then showContextHint() end
+  if run.downed then
+    s.hint:Hide()
+  elseif not refreshTutorial() and not s.pressSkip then
+    showContextHint()
+  end
   setBusy(false)
+  if BU.refreshContinue then BU.refreshContinue() end
 end
 
 

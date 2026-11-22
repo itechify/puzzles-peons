@@ -79,7 +79,7 @@ function Battle._presentEffects(effects, seq, x0, y0, ownAttr, slotIdx)
       seq:AddAsync(function(done, instant)
         if instant then done() return end
         local b = ns.Board.deserialize(eff.board)
-        S.view:ClearOrbMods()   -- a reroll drops every lock and dimming
+        S.view:SetModsFrom(b)   -- a reroll drops every lock, sparkle, dimming and cover; a board change keeps them on their cells
         local cur = S.view:GetCells()
         local changed = {}
         for i = 1, #b.cells do
@@ -106,6 +106,8 @@ function Battle._presentEffects(effects, seq, x0, y0, ownAttr, slotIdx)
           projectile(x0, y0, x1, y1, r, g, b, flightTime(k), 0, function() landHit(t, attr, slotIdx) end)
         end
       end, afterAttacks(k))
+    elseif kind == "enhance" or kind == "attributeChange" then
+      Battle._presentFxEnhance(eff, seq, slotIdx) -- UI/Screens/Battle/ActiveFx.lua
     elseif kind == "haste" or kind == "addCombos" or kind == "noSkyfall" then
       Battle._presentFxStatus(eff, seq, slotIdx) -- UI/Screens/Battle/ActiveFx.lua
     elseif kind == "delay" then

@@ -88,11 +88,12 @@ local DIRS = { { -1, -1 }, { 0, -1 }, { 1, -1 }, { -1, 0 }, { 1, 0 }, { -1, 1 },
 
 -- maxLen: longest path the bot tries; it scales with the move window (14 steps at the standard 5 s).
 local function randomPath(b, rng, maxLen, forced)
+  local n = Board.size(b)
   -- A forced start (#25) is the one cell the move may begin on; the draw is skipped only then.
-  local start = forced or rng:int(1, 30)
-  -- Locked orbs (#18) cannot be picked up or entered. These draws happen only on a board with locks, so a run
-  -- without them draws exactly what it always did.
-  while Board.isWall(b, start) do start = rng:int(1, 30) end
+  local start = forced or rng:int(1, n)
+  -- Locked orbs (#18) and taped cells (#22) cannot be picked up or entered. These draws happen only on a board with walls, so a
+  -- run without them draws exactly what it always did.
+  while Board.isWall(b, start) do start = rng:int(1, n) end
   local len = rng:int(4, maxLen or 14)
   local path = { start }
   local prev
@@ -357,7 +358,8 @@ local HEROIC_LEVELS = { elwynn = { 8, 10 }, westfall = { 12, 14 }, deadmines = {
   blackfathom = { 24, 25 }, gnomeregan = { 25 } }
 if HEROIC then
   for _, d in ipairs(ns.DungeonOrder) do
-    for _, level in ipairs(HEROIC_LEVELS[d]) do
+    -- Revision 9: a dungeon without a Heroic version (the ranked Proving Grounds) has no levels here.
+    for _, level in ipairs(HEROIC_LEVELS[d] or {}) do
       for _, starter in ipairs({ "murloc", "kobold", "peon" }) do
         -- an evolved leader only where it could be evolved (Progression.evolveLevel, 12)
         local lead = ns.Starters[starter].leader
@@ -456,6 +458,27 @@ if FILTER and FILTER:find("leaders", 1, true) then
 end
 
 -- The p-th percentile (0..1) of a list of numbers (nearest rank). nil when empty.
+-- #51: same seeds/rosters before and after identity tuning. Opt-in; default rows stay unchanged.
+if FILTER and FILTER:find("evolutions", 1, true) then
+  local specs = {
+    { "timber_wolf_ascended", "westfall", 12, true, "young_forest_bear", "riverpaw_brute", "riverpaw_mystic", "hogger" },
+    { "winter_wolf", "westfall", 12, true, "young_forest_bear", "riverpaw_brute", "riverpaw_mystic", "hogger" },
+    { "kobold_miner_ascended", "westfall", 12, true, "kobold_vermin", "kobold_tunneler", "kobold_laborer", "kobold_geomancer" },
+    { "ember_miner", "westfall", 12, true, "kobold_vermin", "kobold_tunneler", "kobold_laborer", "kobold_geomancer" },
+    { "water_elemental_ascended", "westfall", 12, true, "murloc_oracle", "murloc_forager", "murloc_coastrunner", "murloc_tidehunter" },
+    { "rime_elemental", "westfall", 12, true, "murloc_oracle", "murloc_forager", "murloc_coastrunner", "murloc_tidehunter" },
+    { "hogger_ascended", "shadowfang", 18, false, "young_forest_bear", "timber_wolf", "riverpaw_mystic", "riverpaw_brute" },
+    { "edwin_vancleef_ascended", "blackfathom", 22, false, "defias_bandit", "defias_pillager", "rhahkzor", "black_whelp" },
+    { "rhahkzor_ascended", "shadowfang", 18, false, "human_peasant", "gnome_tinker", "forsaken_gravedigger", "edwin_vancleef" },
+    { "gelihast_ascended", "blackfathom", 22, false, "murloc_forager", "murloc_oracle", "murloc_coastrunner", "water_elemental" },
+    { "mekgineer_thermaplugg_ascended", "gnomeregan", 24, false, "gnome_tinker", "leper_gnome", "mechano_tank", "electrocutioner_6000" },
+  }
+  for _, s in ipairs(specs) do
+    CONFIGS[#CONFIGS + 1] = { name = "evolutions " .. s[1], starter = "peon", dungeon = s[2], level = s[3],
+      heroic = s[4] or nil, roster = { s[1], s[5], s[6], s[7], s[8] } }
+  end
+end
+
 local function percentile(list, p)
   if #list == 0 then return nil end
   local s = {}
@@ -467,7 +490,8 @@ end
 local pooled = {} -- [dungeon] = turns of every win (medals mode)
 
 print(string.format("runs=%d samples=%d", RUNS, SAMPLES))
-local configWidth = FILTER and FILTER:find("leaders", 1, true) and 58 or 31
+local configWidth = FILTER and FILTER:find("evolutions", 1, true) and 70 or
+  (FILTER and FILTER:find("leaders", 1, true) and 58 or 31)
 print(pad("config", configWidth) .. pad("win%", 7) .. pad("turns", 7) .. pad("p25", 6) .. pad("p50", 6) .. pad("floor", 7)
   .. pad("mini", 7) .. pad("boss", 7) .. pad("hpLeft", 8) .. pad("diedOn", 10))
 for _, cfg in ipairs(CONFIGS) do

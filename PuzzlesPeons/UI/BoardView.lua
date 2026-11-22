@@ -56,6 +56,9 @@ local ADDON, ns = ...
 -- fires instead) and the held orb never enters one: the tracker is given the wall, and the held sprite stops at the
 -- lock's edge (View:_wallClamp), like at the board edge.
 --   view:PlayLock(cells) / view:PlayUnlock(cells) / view:SetLocks(set) / view:IsLocked(i)
+-- Enhanced orbs (UI/BoardHazards.lua): self.plus[i] = true for an enhanced orb (board.mods "plus"; a gold sparkle on
+-- the sprite). Unlike a lock it moves in a drag, so it is swapped, snapshotted and restored like a fuse.
+--   view:PlayEnhance(cells) / view:SetPlusMap(set) / view:SetModsFrom(board)
 --
 -- OnUpdate runs only while dragging, animating or showing the guide (the guide's pointer loops a few
 -- times and then parks until the cursor enters the board). Animation speed follows
@@ -171,6 +174,7 @@ function BoardView.new(parent, opts)
   self.tape = {}    -- cell -> turns left (Tape: a cell effect; the cell is a wall)
   self.spin = {}    -- cell -> turns left (Spinners: a cell effect; its orb advances a type per swap of the move)
   self.startCell = nil   -- the one cell the move may start on (a forced start, #25); the owner sets it from the run
+  self.plus = {}    -- cell -> true (Enhanced orbs)
   self.lockWall = function(cell) return (self.lock[cell] and self.cells[cell] ~= nil) or self.tape[cell] ~= nil end
 
   local f = CreateFrame("Frame", nil, parent)
@@ -365,6 +369,7 @@ function View:_acquire(t)
   orb:SetLocked(false)
   orb:SetDim(nil)
   orb:SetHidden(false)
+  orb:SetPlus(false)
   orb:Show()
   return orb
 end
@@ -426,6 +431,7 @@ function View:_layout()
       orb:SetLocked(self.lock[i])
       orb:SetDim(self.dim[i])
       orb:SetHidden(self.hid[i] ~= nil)
+      orb:SetPlus(self.plus[i])
     elseif orb then
       self:_release(orb)
       self.orbs[i] = nil
@@ -838,6 +844,8 @@ function View:_beginDrag()
   for i, v in pairs(self.dim) do self.startDim[i] = v end
   self.startHid = {}
   for i, v in pairs(self.hid) do self.startHid[i] = v end
+  self.startPlus = {}
+  for i, v in pairs(self.plus) do self.startPlus[i] = v end
   self.tracker = ns.DragPath.new(self.cols, self.rows, cell, x / self.cs, y / self.cs, self.lockWall)
   self.held = orb
   self.heldCell = cell
@@ -930,6 +938,7 @@ function View:_swapInto(cell)
   self.meta[from], self.meta[cell] = self.meta[cell], self.meta[from]   -- a fuse rides on its orb
   self.dim[from], self.dim[cell] = self.dim[cell], self.dim[from]       -- and so does a dimming
   self.hid[from], self.hid[cell] = self.hid[cell], self.hid[from]       -- and a cover
+  self.plus[from], self.plus[cell] = self.plus[cell], self.plus[from]   -- and so does an enhancement
   self.heldCell = cell
   if displaced then
     local x, y = self:CellCenter(from)
@@ -1029,6 +1038,8 @@ function View:CancelDrag(restore)
     for i, v in pairs(self.startDim or {}) do self.dim[i] = v end
     self.hid = {}
     for i, v in pairs(self.startHid or {}) do self.hid[i] = v end
+    self.plus = {}
+    for i, v in pairs(self.startPlus or {}) do self.plus[i] = v end
     self:_killAnimations()
     self:_layout()
   end
@@ -1114,10 +1125,10 @@ end
 -- Applies the steps to self.cells (the model) without animating.
 -- Fuses move like the core moves them: a matched bomb loses its fuse, a falling orb takes its fuse along.
 function View:_applySteps(steps)
-  local cells, meta, lock, dim, hid = self.cells, self.meta, self.lock, self.dim, self.hid
+  local cells, meta, lock, dim, hid, plus = self.cells, self.meta, self.lock, self.dim, self.hid, self.plus
   for _, step in ipairs(steps) do
     for _, combo in ipairs(step.combos or {}) do
-      for _, i in ipairs(combo.cells) do cells[i] = nil; meta[i] = nil; lock[i] = nil; dim[i] = nil; hid[i] = nil end
+      for _, i in ipairs(combo.cells) do cells[i] = nil; meta[i] = nil; lock[i] = nil; dim[i] = nil; hid[i] = nil; plus[i] = nil end
     end
     for _, f in ipairs(step.falls or {}) do
       cells[f.to] = f.type or cells[f.from]
@@ -1126,8 +1137,12 @@ function View:_applySteps(steps)
       lock[f.to], lock[f.from] = lock[f.from], nil
       dim[f.to], dim[f.from] = dim[f.from], nil
       hid[f.to], hid[f.from] = hid[f.from], nil
+      plus[f.to], plus[f.from] = plus[f.from], nil
     end
-    for _, s in ipairs(step.spawns or {}) do cells[s.to] = s.type; meta[s.to] = nil; lock[s.to] = nil; dim[s.to] = nil; hid[s.to] = nil end
+    for _, s in ipairs(step.spawns or {}) do
+      cells[s.to] = s.type; meta[s.to] = nil; lock[s.to] = nil; dim[s.to] = nil; hid[s.to] = nil
+      plus[s.to] = s.plus and true or nil   -- an orb may fall in enhanced
+    end
   end
 end
 
@@ -1232,6 +1247,9 @@ function View:_popCombo(combo, n, k, mode, onCombo)
     self:_floatText("Defused", cx, cy + 24, 0.55, 0.9, 1, 18, 0.35 + 0.2 * k, 0.06)
   elseif combo.type == "poison" then
     self:_floatText("Poisoned", cx, cy + 24, 0.7, 1, 0.3, 18, 0.35 + 0.2 * k, 0.06)
+  elseif (combo.plus or 0) > 0 then
+    -- Enhanced orbs in the combo (Core: combo.plus): "+2 enhanced" under the combo label.
+    self:_floatText(string.format("+%d enhanced", combo.plus), cx, cy + 24, 1, 0.92, 0.55, 16, 0.35 + 0.2 * k, 0.06)
   end
   if onCombo then onCombo(combo, n, cx, cy) end
 end
@@ -1295,6 +1313,7 @@ function View:_fallStep(step, k)
     local old = self.orbs[s.to]
     if old then self:_release(old) end
     local orb = self:_acquire(s.type)
+    orb:SetPlus(s.plus)
     self.orbs[s.to] = orb
     local x, y1 = self:CellCenter(s.to)
     local y0 = y1 - (s.drop or 1) * self.cs

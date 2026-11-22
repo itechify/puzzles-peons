@@ -77,6 +77,22 @@ T.test("the held orb spins when it enters a spinner; a swap that moves nothing d
   T.eq(c.cells[2], "frost", "no swap, no spin")
 end)
 
+T.test("a spinner keeps an enhanced orb enhanced", function()
+  local b = quiet()
+  Board.setMod(b, 5, "plus", 1)
+  Board.setCells(b, "spin", { 5 }, 2)
+  local before = b.cells[5]
+  Board.spin(b)
+  T.eq(b.cells[5], Board.spinNext(before))
+  T.ok(Board.isEnhanced(b, 5), "the sparkle stays on the orb through its change of colour")
+  -- and through a whole move: the enhanced orb is carried into a spinner and keeps its plus
+  local c = quiet()
+  Board.setMod(c, 1, "plus", 1)
+  Board.setCells(c, "spin", { 2 }, 2)
+  Board.applyPath(c, { 1, 2 })
+  T.ok(Board.isEnhanced(c, 2), "the enhanced orb moved to cell 2 and spun there")
+end)
+
 T.test("a spinner keeps the orb's modifiers; a type change does not move the cell effect", function()
   local b = quiet()
   Board.setMod(b, 5, "lock", 1)

@@ -12,6 +12,7 @@ local ADDON, ns = ...
 --   orb:SetLocked(bool)               -- Locked orbs: a steel ring and a padlock on the orb's lower right
 --   orb:SetHidden(bool)               -- Hidden orbs: the cover art replaces the orb's own (its colour, glow and fuse never show)
 --   orb:SetDim(turns|nil)             -- Dimmed (unmatchable) orbs: a darkened orb with the turns left drawn at its foot
+--   orb:SetPlus(bool)                 -- Enhanced orbs: a gold sparkle on the orb's upper left
 
 local OrbArt = {}
 ns.OrbArt = OrbArt
@@ -109,6 +110,19 @@ function OrbMixin:SetOrbSize(px)
   self.lockIcon:SetSize(px * 0.5, px * 0.5)
   self.lockIcon:ClearAllPoints()
   self.lockIcon:SetPoint("CENTER", self, "CENTER", px * 0.25, -px * 0.25)
+  self.plusIcon:SetSize(px * 0.46, px * 0.46)
+  self.plusIcon:ClearAllPoints()
+  self.plusIcon:SetPoint("CENTER", self, "CENTER", -px * 0.26, px * 0.26)
+end
+
+-- Enhanced orbs (Core/Board.lua, the "plus" modifier): a gold four-point sparkle (Media\Orbs\plus) on the orb's
+-- upper left, clear of the padlock (lower right) and the fuse number (centre). It travels with the sprite.
+function OrbMixin:SetPlus(on)
+  on = on and true or false
+  if self.plus == on then return end
+  self.plus = on
+  -- A covered orb (Hidden orbs) shows no sparkle: that would say more about it than the cover allows.
+  self.plusIcon:SetShown(on and not self.hiddenOn)
 end
 
 -- Locked orbs (Core/Board.lua, the "lock" modifier): a steel ring round the orb and a padlock (Media\Orbs\lock,
@@ -128,6 +142,7 @@ function OrbMixin:SetHidden(on)
   on = on and true or false
   if (self.hiddenOn or false) == on then return end
   self.hiddenOn = on
+  self.plusIcon:SetShown((self.plus and not on) and true or false)
   if self.type then
     self:SetType(self.type)
     if not on and self.type == "bomb" and self.fuseN then
@@ -248,6 +263,10 @@ function OrbArt.CreateOrb(parent, size)
   f.lockIcon = f:CreateTexture(nil, "OVERLAY", nil, 3)
   f.lockIcon:SetTexture(OrbArt.Media("lock"))
   f.lockIcon:Hide()
+  -- Enhanced orbs: a sparkle (hidden until SetPlus).
+  f.plusIcon = f:CreateTexture(nil, "OVERLAY", nil, 3)
+  f.plusIcon:SetTexture(OrbArt.Media("plus"))
+  f.plusIcon:Hide()
 
   -- Dimmed orbs: the turns left, at the orb's foot (hidden until SetDim).
   f.dimText = f:CreateFontString(nil, "OVERLAY", nil, 2)

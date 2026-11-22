@@ -131,11 +131,22 @@ function Progression.evolveLevel(key)
   return math.min(c.evolveLevel or Progression.EVOLVE_LEVEL, c.maxLevel)
 end
 
+-- Ordered targets, including both branches when the base has a choice.
+function Progression.evolutionChoices(key)
+  local c = Progression.creature(key)
+  return c and (c.evolutionChoices or (c.evolvesTo and { c.evolvesTo })) or {}
+end
+
 -- Can this collection entry evolve now? Returns ok, reason. The reason for a low level is still
 -- "notMaxLevel" (the code the UI maps), although the bar is now Progression.evolveLevel.
-function Progression.canEvolve(profile, entry)
+function Progression.canEvolve(profile, entry, target)
   local c = Progression.creature(entry.key)
   if not c or not c.evolvesTo then return false, "noEvolution" end
+  if target then
+    local found = false
+    for _, key in ipairs(Progression.evolutionChoices(entry.key)) do if target == key then found = true end end
+    if not found then return false, "noEvolution" end
+  end
   if (entry.level or 1) < Progression.evolveLevel(entry.key) then return false, "notMaxLevel" end
   if c.evolveItem and ((profile.items or {})[c.evolveItem] or 0) < 1 then return false, "missingItem" end
   if (profile.gold or 0) < (c.evolveGold or 0) then return false, "gold" end
@@ -238,7 +249,9 @@ function Progression.medalsMet(dungeonKey, run)
     local met = false
     if m then
       if id == "cleared" then met = true
-      elseif id == "swift" then met = (tonumber(run.turn) or math.huge) <= (m.turns or 0)
+      -- Swift is for a run won in one go: a continued run (run.continues) never earns it.
+      elseif id == "swift" then
+        met = (tonumber(run.turn) or math.huge) <= (m.turns or 0) and (tonumber(run.continues) or 0) == 0
       elseif id == "restricted" then
         local rule = Progression.RESTRICTIONS[m.rule]
         met = rule ~= nil and #team > 0 and rule(team)
@@ -325,7 +338,8 @@ function Progression.medalProgress(dungeonKey, run)
       if id == "swift" then
         rec.need = m.turns or 0
         rec.got = math.floor(tonumber(run.turn) or 0)
-        rec.met = rec.got <= rec.need
+        rec.continued = (tonumber(run.continues) or 0) > 0 or nil
+        rec.met = rec.got <= rec.need and not rec.continued
       elseif id == "restricted" then
         rec.need = m.text or ""
         local offenders = Progression.restrictionOffenders(m.rule, team) or {}

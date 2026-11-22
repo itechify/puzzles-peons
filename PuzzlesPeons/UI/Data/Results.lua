@@ -64,9 +64,11 @@ function D.result()
     gold = tonumber(r.gold) or 0,
     xp = tonumber(r.xp) or 0,
     firstClear = r.firstClear and true or false,
+    continues = math.max(0, math.floor(tonumber(r.continues) or 0)),   -- continues bought during the run
     corrupt = r.corrupt and true or false,
     members = {}, recruits = {}, items = {}, lost = {},
     unlocked = r.unlocked, unlockedName = r.unlocked and D.dungeonName(r.unlocked) or nil,
+    unlockedAlso = r.unlockedAlso, unlockedAlsoName = r.unlockedAlso and D.dungeonName(r.unlockedAlso) or nil,
   }
   -- Revision 4: a Heroic run. heroic = { modifier = { key, name, text }, rewardMult, contractGain }; nil for
   -- a normal run, and for a Heroic result this build's content no longer has a Heroic version for.
@@ -136,10 +138,14 @@ function D.result()
   end
 
   -- XP went to the run's team, which is still the active team (it cannot be edited during a run or
-  -- while a result is waiting).
+  -- while a result is waiting). With a borrowed guild helper (#39) the team's own slot 5 stayed home (camp XP),
+  -- so it has no row here; the helper itself earned nothing and is named in the title instead.
+  out.helper = (type(r.helper) == "table" and type(r.helper.from) == "string")
+    and { from = r.helper.from, key = r.helper.key, name = D.name(r.helper.key), level = tonumber(r.helper.level) } or nil
   local team = D.team()
   for slot = 1, D.teamSize() do
     local entry = D.entry(team[slot])
+    if out.helper and slot == D.helperSlot() then entry = nil end
     if entry then
       local level = entry.level or 1
       local cap = D.maxLevel(entry.key)
@@ -212,7 +218,7 @@ function D.result()
           id = m.id, name = type(m.name) == "string" and m.name or m.id,
           desc = type(m.desc) == "string" and m.desc or
             (Describe and Describe.medalDesc and Describe.medalDesc(r.dungeon, m.id) or ""),
-          need = m.need, got = m.got, icon = D.medalIcon(m.id), earned = false,
+          need = m.need, got = m.got, icon = D.medalIcon(m.id), earned = false, continued = m.continued and true or nil,
         }
         local def = D.dungeon(r.dungeon)
         local spec = def and type(def.medals) == "table" and def.medals[m.id] or nil
@@ -222,6 +228,20 @@ function D.result()
         out.medalsMissed[#out.medalsMissed + 1] = item
       end
     end
+  end
+
+  -- Revision 9 (#38): a scored victory in a ranked dungeon. ranked = { rank, score, parts = { speed, combos, damage,
+  -- hp }, best (a personal best or the first score), bestScore, gold (paid now), firstRank (this rank was new) }.
+  local rk = type(r.ranked) == "table" and r.ranked or nil
+  if rk and outcome == "victory" and type(rk.rank) == "string" then
+    local parts = type(rk.parts) == "table" and rk.parts or {}
+    out.ranked = {
+      rank = rk.rank, score = tonumber(rk.score) or 0,
+      parts = { speed = tonumber(parts.speed) or 0, combos = tonumber(parts.combos) or 0,
+        damage = tonumber(parts.damage) or 0, hp = tonumber(parts.hp) or 0 },
+      best = rk.best == true, bestScore = tonumber(rk.bestScore) or 0,
+      gold = tonumber(rk.gold) or 0, firstRank = rk.firstRank == true,
+    }
   end
 
   -- Camp XP for the creatures that stayed behind: { xp, count, levelUps = { {key, name, from, level} } }.

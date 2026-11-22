@@ -73,6 +73,7 @@ local function keysOf(events)
           if c.type == "blight" then add("board:blightCombo") end
           if c.type == "heal" then add("board:healCombo") end
           if c.type == "bomb" then add("board:bombCombo") end
+          if (c.plus or 0) > 0 then add("board:plusCombo") end
         end
       end
     elseif t == "recruit" and e.duplicate then
@@ -224,7 +225,9 @@ end
 `;
 
 export class QA {
-  constructor(name, { uiScale = 0.64, savedVariables, seed = 4242, anim = null, mutate = [] } = {}) {
+  // Other options (playerName, inGuild, ...) go to createWorld: two QA worlds with different player names can be
+  // linked as guildmates (qa.w.link(other.w)) for the addon-message scenarios.
+  constructor(name, { uiScale = 0.64, savedVariables, seed = 4242, anim = null, mutate = [], ...worldOpts } = {}) {
     this.name = name;
     this.checks = 0;
     this.failed = 0;
@@ -245,7 +248,7 @@ export class QA {
     this.store = memoryStore();
     // The server clock is pinned (2026-11-18 16:00 UTC) so nothing depends on the day a scenario runs: the
     // first win of the day pays Candles once per world. A scenario moves it with w.advanceServerTime.
-    this.w = createWorld({ addon, store: this.store, uiScale, savedVariables, serverTime: 1795017600 });
+    this.w = createWorld({ addon, store: this.store, uiScale, savedVariables, serverTime: 1795017600, ...worldOpts });
     this.lua1(`PP_PROBE.seed = ${seed}; return 1`);
     this.anim = anim;
     this.harvest('load');
@@ -365,7 +368,10 @@ export class QA {
   containing(s) { return this.w.findRegions((r) => r.objectType === 'FontString' && r.isVisible() && r.plainText().includes(s)); }
   exact(s) { return this.w.findRegions((r) => r.objectType === 'FontString' && r.isVisible() && r.plainText() === s); }
   clickText(s, nth = 0) {
-    const hits = this.exact(s);
+    // Never a tooltip's own text: a tooltip titled like the button (the cursor may be resting on that button
+    // after the last click) is not the thing to click.
+    const inTooltip = (r) => { for (let f = r.parent; f; f = f.parent) if (f.objectType === 'GameTooltip') return true; return false; };
+    const hits = this.exact(s).filter((r) => !inTooltip(r));
     if (!hits[nth]) return false;
     this.w.click(...this.w.centerOf(hits[nth].parent));
     this.w.advance(16);
@@ -574,14 +580,30 @@ export class QA {
     this.unhover();
   }
 
+  // The continue offer: true while the run in progress is downed and waits for the player's answer.
+  downed() { return this.lua1('local r = PuzzlesPeonsDB.run; return r ~= nil and r.downed == true') === true; }
+  // Answers the offer through its buttons: 'giveUp' or 'continue'. Returns false when no offer is up.
+  answerContinue(how = 'giveUp') {
+    if (!this.downed()) return false;
+    this.settle();
+    const btn = how === 'continue' ? 'accept' : 'decline';
+    this.clickRegion(`PP_NS.Screens.battle._state().continue.panel.${btn}`, how === 'continue' ? 'Continue' : 'Give up');
+    this.settle();
+    this.w.advance(600);
+    return true;
+  }
+
   // Plays the current run to its end through the battle screen. Returns { moves, result }.
   // stall = moves per floor played deliberately weak (no combos where possible) while HP is above half, so every
   // enemy gets to act through its pattern before the team kills it.
-  playRun({ actives = true, targets = true, hover = true, maxMoves = 150, onTurn = null, stats = null, preferBlight = false, stall = 0 } = {}) {
+  // onDowned: what to answer when the team falls and the continue offer comes up (the pinned clock gives most
+  // worlds the Candles for it): 'giveUp' (the default: the run ends as it did before continues existed) or 'continue'.
+  playRun({ actives = true, targets = true, hover = true, maxMoves = 150, onTurn = null, stats = null, preferBlight = false, stall = 0, onDowned = 'giveUp' } = {}) {
     let moves = 0, floorKey = null, onFloor = 0;
     while (this.runExists() && moves < maxMoves) {
       this.settle();
       if (!this.runExists()) break;
+      if (this.downed()) { this.answerContinue(onDowned); continue; }
       // onTurn may play the turn itself: it returns 'moved' when it made a move.
       if (onTurn && onTurn(moves) === 'moved') { moves++; continue; }
       if (!this.runExists()) break;

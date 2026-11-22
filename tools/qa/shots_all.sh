@@ -8,7 +8,7 @@ name="${1:?usage: shots_all.sh <name>}"
 cd "$(dirname "$0")/../.." || exit 1
 node tools/emulator/build.mjs >/dev/null || exit 1
 status=0
-for set in shots shots_rev2 shots_shell shots_polish shots_battle shots_heroic shots_shadowfang_home shots_shadowfang_battle shots_deeps shots_cavein shots_stress shots_book shots_enemy_rules shots_team shots_active_fx shots_candles shots_leaders shots_hazards shots_hazards2; do
+for set in shots shots_rev2 shots_shell shots_polish shots_battle shots_heroic shots_shadowfang_home shots_shadowfang_battle shots_deeps shots_cavein shots_stress shots_book shots_enemy_rules shots_team shots_active_fx shots_candles shots_leaders shots_hazards shots_hazards2 shots_ranked shots_enhanced shots_spend; do
   echo "== $set"
   node "tools/qa/$set.mjs" "_scratch/out/$name/$set" 2>&1 | tail -2 || status=1
 done

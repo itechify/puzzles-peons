@@ -5,6 +5,8 @@ local ADDON, ns = ...
 --   under it read as submerged. The turn count sits in the cell's lower right corner.
 --   Locked orbs: self.lock[i] = true. A steel ring and a padlock on the orb sprite (UI/OrbArt.lua: orb:SetLocked), so the
 --   lock travels with the orb through swaps and falls. The wall itself lives in BoardView (_beginDrag, the tracker).
+--   Enhanced orbs: self.plus[i] = true. A gold sparkle on the orb sprite (orb:SetPlus), moved by the drag and the
+--   resolve steps like a fuse; PlayEnhance plays the active effect "enhance".
 --   Volatile Bombs: self.meta[i] = fuse. The number is a FontString on the orb sprite (UI/OrbArt.lua),
 --   so it moves with the orb through the drag, falls and swaps without any bookkeeping here.
 -- Water animations are cosmetic (they never hold onDone or the input); _layout repaints the water from
@@ -28,7 +30,7 @@ end
 
 -- Reads board.fx / board.meta (a board table or a deserialized string) into the view's maps.
 function View:_readMaps(board)
-  self.flood, self.meta, self.lock, self.dim, self.tape, self.spin, self.hid = {}, {}, {}, {}, {}, {}, {}
+  self.flood, self.meta, self.lock, self.dim, self.tape, self.spin, self.hid, self.plus = {}, {}, {}, {}, {}, {}, {}, {}
   self.cloud = {}
   for i, e in pairs(type(board.fx) == "table" and board.fx or {}) do
     if type(e) == "table" and e.kind == "flooded" then self.flood[i] = e.turns end
@@ -49,6 +51,7 @@ function View:_readMaps(board)
     if type(m) == "table" and m.lock and board.cells[i] ~= nil then self.lock[i] = true end
     if type(m) == "table" and m.unmatchable and board.cells[i] ~= nil then self.dim[i] = m.unmatchable end
     if type(m) == "table" and m.hidden and board.cells[i] ~= nil then self.hid[i] = m.hidden end
+    if type(m) == "table" and m.plus and board.cells[i] ~= nil then self.plus[i] = true end
   end
 end
 
@@ -67,6 +70,7 @@ function View:_sameMaps(board)
     if (self.lock[i] or false) ~= ((type(o) == "table" and o.lock and board.cells[i] ~= nil) and true or false) then return false end
     if self.dim[i] ~= ((type(o) == "table" and board.cells[i] ~= nil) and o.unmatchable or nil) then return false end
     if self.hid[i] ~= ((type(o) == "table" and board.cells[i] ~= nil) and o.hidden or nil) then return false end
+    if (self.plus[i] or false) ~= ((type(o) == "table" and o.plus and board.cells[i] ~= nil) and true or false) then return false end
   end
   return true
 end
@@ -416,6 +420,7 @@ function View:ClearOrbMods()
   self.dim = {}
   self.hid = {}
   self:SetLocks({})
+  self:SetPlusMap({})
   for i = 1, self.cols * self.rows do
     local orb = self.orbs[i]
     if orb then orb:SetDim(nil); orb:SetHidden(false) end
@@ -465,6 +470,73 @@ function View:TickDims(left, gone)
       if k > 0.2 then
         local x, y = self:CellCenter(i)
         self:_sparkle(x, y, 1, 0.95, 0.75, self.cs * 0.9, 0.25 * max(k, 0.6), 0)
+      end
+    end
+  end
+  self:_wake()
+end
+
+------------------------------------------------------------------------ enhanced orbs
+
+-- Replaces the sparkle map (a set of cells) and repaints, no animation.
+function View:SetPlusMap(set)
+  self.plus = {}
+  for i, v in pairs(set or {}) do if v then self.plus[i] = true end end
+  for i = 1, self.cols * self.rows do
+    local orb = self.orbs[i]
+    if orb then orb:SetPlus(self.plus[i]) end
+  end
+end
+
+-- The lock and sparkle maps of `board` (a board table or a serialized one), no animation. After a reroll (which
+-- drops every modifier) or a board change (which keeps them on their cells): the board string says which.
+function View:SetModsFrom(board)
+  if type(board) == "string" then board = ns.Board.deserialize(board) end
+  local lock, plus, dim, hid = {}, {}, {}, {}
+  for i, m in pairs(type(board) == "table" and type(board.mods) == "table" and board.mods or {}) do
+    if type(m) == "table" and board.cells[i] ~= nil then
+      if m.lock then lock[i] = true end
+      if m.plus then plus[i] = true end
+      if m.unmatchable then dim[i] = m.unmatchable end
+      if m.hidden then hid[i] = m.hidden end
+    end
+  end
+  self:SetLocks(lock)
+  self:SetPlusMap(plus)
+  self.dim, self.hid = dim, hid
+  for i = 1, self.cols * self.rows do
+    local orb = self.orbs[i]
+    if orb then
+      orb:SetDim(dim[i])
+      orb:SetHidden(hid[i] ~= nil)
+    end
+  end
+end
+
+-- Orbs become enhanced (the active effect "enhance"): the model takes them now, each sparkle pops on with a gold flash.
+function View:PlayEnhance(cells)
+  local k = animK()
+  for n, i in ipairs(cells or {}) do
+    self.plus[i] = true
+    local orb = self.orbs[i]
+    if orb then
+      orb:SetPlus(true)
+      -- Under a cover (hidden, or a cloud) the pop and the sparkle stay out: they would show the orb is enhanced.
+      if k > 0.2 and not self.hid[i] and not self.cloud[i] then
+        local x, y = self:CellCenter(i)
+        local size = self.orbSize
+        local delay = (n - 1) * 0.03 * k
+        self:_tween(0.3 * k, function(p)
+          local s = 1 + 1.4 * (1 - p) * (1 - p)
+          orb.plusIcon:SetSize(size * 0.46 * s, size * 0.46 * s)
+          orb.flash:SetVertexColor(1, 0.9, 0.5)
+          orb.flash:SetAlpha(0.7 * (1 - p))
+        end, function()
+          orb.plusIcon:SetSize(size * 0.46, size * 0.46)
+          orb.flash:SetAlpha(0)
+          orb.flash:SetVertexColor(1, 1, 1)
+        end, delay, true)
+        self:_sparkle(x, y, 1, 0.88, 0.45, self.cs * 0.9, 0.3 * max(k, 0.6), delay)
       end
     end
   end

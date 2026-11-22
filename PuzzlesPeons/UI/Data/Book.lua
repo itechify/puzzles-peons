@@ -210,7 +210,7 @@ function D.bookGroupTooltip(g, mode)
   local body = { "Owned " .. fmtInt(g.owned or 0) .. " of " .. fmtInt(g.total or 0) .. ". Seen " .. fmtInt(g.seen or 0) .. "." }
   if mode == "dungeon" then
     if g.id == "starter" then
-      body[#body + 1] = { "The three starter squads and the forms their leaders evolve into.", "dim" }
+      body[#body + 1] = { "The three starter squads and their evolved forms.", "dim" }
     elseif g.id == "retired" then
       body[#body + 1] = { "No longer drops anywhere. Yours still plays.", "dim" }
     else

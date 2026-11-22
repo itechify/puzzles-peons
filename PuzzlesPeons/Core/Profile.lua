@@ -29,6 +29,7 @@ function Profile.new()
     lastSpend = nil, -- profile.nextRunId when gold was last spent (Game.nextGoal)
     seen = {},      -- [creatureKey] = true once the creature was met as an enemy, shown as a drop or recruited
                     -- (the Creature Book, #36). Optional: nil on an older save, filled by Profile.repair.
+    draws = nil,     -- recruit draws: { rng, pity, count } (Core/Draws.lua); nil until the first draw
     economy = nil,   -- Candles: balance, meter, weekly caps, keys and ledger (Core/Economy.lua); nil until the first grant
   }
 end
@@ -41,6 +42,9 @@ function Profile.markSeen(p, key)
   local guard = 0
   while type(key) == "string" and ns.Creatures and ns.Creatures[key] and guard < 8 do
     if not p.seen[key] then p.seen[key] = true; new = true end
+    for _, branch in ipairs(ns.Creatures[key].evolutionChoices or {}) do
+      if ns.Creatures[branch] and not p.seen[branch] then p.seen[branch] = true; new = true end
+    end
     key = ns.Creatures[key].evolvesTo
     guard = guard + 1
   end
@@ -218,6 +222,12 @@ function Profile.repair(p)
   end
   if not Profile.validTeam(p.activeTeam) then p.activeTeam = 1 end
   if type(p.items) ~= "table" then p.items = {} end
+  for key, item in pairs(ns.Items or {}) do
+    if item.kind == "material" and p.items[key] ~= nil then
+      local n = tonumber(p.items[key])
+      p.items[key] = n and n == n and n < math.huge and math.min(9999, math.max(0, math.floor(n))) or 0
+    end
+  end
   if type(p.dungeons) ~= "table" then p.dungeons = {} end
   for key, prog in pairs(p.dungeons) do
     if type(prog) ~= "table" then p.dungeons[key] = nil
@@ -234,6 +244,18 @@ function Profile.repair(p)
   end
   if not p.dungeons.elwynn then p.dungeons.elwynn = d.dungeons.elwynn end
   p.dungeons.elwynn.unlocked = true
+  -- A dungeon with `openedBy` (Revision 9) opens once that dungeon has a clear: a save that cleared it before
+  -- the dungeon existed finds it open. Nothing else is granted.
+  for key, def in pairs(ns.Dungeons or {}) do
+    local by = type(def) == "table" and def.openedBy and p.dungeons[def.openedBy]
+    if type(by) == "table" and (tonumber(by.clears) or 0) >= 1 then
+      local prog = p.dungeons[key]
+      if type(prog) ~= "table" then prog = { clears = 0 }; p.dungeons[key] = prog end
+      prog.unlocked = true
+    end
+  end
+  -- Score-ranked dungeons (Revision 9): the personal bests and the claimed ranks. Optional, so an old save has none.
+  p.ranked = ns.Ranked.repair(p.ranked)
   if type(p.claimed) ~= "table" then p.claimed = {} end
   p.pity = Profile.pityCopy(p)
   p.contract = Profile.repairContract(p.contract)
@@ -242,6 +264,8 @@ function Profile.repair(p)
   p.loadout = Profile.repairLoadout(p.loadout)
   -- Candles (Core/Economy.lua): optional, nil until the first one is earned.
   if p.economy ~= nil and ns.Economy then p.economy = ns.Economy.repair(p.economy) end
+  -- Recruit draws (Core/Draws.lua): optional, nil until the first draw.
+  if p.draws ~= nil and ns.Draws then p.draws = ns.Draws.repair(p.draws) end
   if p.lastSpend ~= nil then
     local n = tonumber(p.lastSpend)
     p.lastSpend = n and math.floor(n) or nil
@@ -249,6 +273,9 @@ function Profile.repair(p)
   if type(p.tutorial) ~= "table" then p.tutorial = d.tutorial end
   for k, v in pairs(d.tutorial) do if type(p.tutorial[k]) ~= "boolean" then p.tutorial[k] = v end end
   Profile.repairSeen(p)
+  -- The creature shared as a guild helper (#39): optional; dropped when it is no longer owned (the
+  -- leader is shared then, see Helpers.own).
+  if p.sharedHelper ~= nil and not p.collection[p.sharedHelper] then p.sharedHelper = nil end
   -- An unknown starter key is kept (it still means "a starter was chosen").
   if p.starter ~= nil and type(p.starter) ~= "string" then p.starter = "unknown" end
   return p

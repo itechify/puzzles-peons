@@ -15,6 +15,7 @@ local CAMP_H = RU.CAMP_H
 local CAMP_LEVELS_H = RU.CAMP_LEVELS_H
 local CONTRACT_H = RU.CONTRACT_H
 local MEDALS_H = RU.MEDALS_H
+local RANKED_H = RU.RANKED_H
 local MEDAL_CHIP_X = RU.MEDAL_CHIP_X
 local MEDAL_CHIP_W = RU.MEDAL_CHIP_W
 local MISSED_H = RU.MISSED_H
@@ -42,6 +43,18 @@ local layoutMemberRow = RU.layoutMemberRow
 local setLevelUp = RU.setLevelUp
 local campLevelsText = RU.campLevelsText
 local createRecruit = RU.createRecruit
+
+-- Score-ranked dungeons (Revision 9, #38): the rank's colour, its title and its four score parts.
+local RANK_COLOR = { S = "goldBright", A = "gold", B = "good", C = "text" }
+local function rankTitle(rk)
+  local text = "Rank " .. rk.rank .. ", " .. fmt(rk.score) .. " points"
+  if rk.best then text = text .. Theme.Paint("good", "  New best") end
+  return text
+end
+local function partsText(parts)
+  return "Speed " .. fmt(parts.speed) .. "    Combos " .. fmt(parts.combos) .. "    Damage " .. fmt(parts.damage) ..
+    "    HP left " .. fmt(parts.hp)
+end
 
 ---------------------------------------------------------------------------------------------------
 -- Screen
@@ -190,6 +203,44 @@ local function create(parent)
       "Every member of the team earned this much.",
       { "A lost or abandoned run keeps half of the XP and gold from the floors it cleared.", "dim" } })
   end)
+
+  -- Score-ranked dungeon (Revision 9, #38): the rank in a badge, its score and the four parts. Its tooltip
+  -- has the rules and the rank thresholds. Hidden unless the result is a scored win.
+  local ranked = CreateFrame("Frame", nil, f)
+  ranked:SetSize(INNER, RANKED_H)
+  f.rankedBox = ranked
+  ranked.badge = W.Panel(ranked, "leather")
+  ranked.badge:SetSize(36, 36)
+  ranked.badge:SetPoint("LEFT", 4, 0)
+  W.TintPanel(ranked.badge, "leatherDark")
+  -- The letter is a child of the badge: a child frame is drawn over its parent's font strings.
+  ranked.letter = bigText(ranked.badge, 22)
+  ranked.letter:SetPoint("CENTER", ranked.badge, "CENTER", 0, 0)
+  ranked.title = W.Text(ranked, "highlight", nil, "text")
+  ranked.title:SetPoint("TOPLEFT", 50, -4)
+  ranked.title:SetJustifyH("LEFT")
+  ranked.title:SetWidth(INNER - 54)
+  if ranked.title.SetWordWrap then ranked.title:SetWordWrap(false) end
+  ranked.parts = W.Text(ranked, "small", nil, "dim")
+  ranked.parts:SetPoint("TOPLEFT", 50, -22)
+  ranked.parts:SetJustifyH("LEFT")
+  ranked.parts:SetWidth(INNER - 54)
+  if ranked.parts.SetWordWrap then ranked.parts:SetWordWrap(false) end
+  W.Tooltip.Attach(ranked, function(self)
+    local rk = self.data
+    if not rk then return nil end
+    local R = ns.Ranked or {}
+    local lines = {
+      "Speed: " .. fmt(R.SPEED_PER_TURN) .. " points for each turn under " .. fmt(R.SPEED_TURNS) .. ".",
+      "Combos: " .. fmt(R.COMBO_PER_COMBO) .. " points per combo in your best move, up to " .. fmt(R.COMBO_CAP) .. ".",
+      "Damage: 1 point per " .. fmt(R.DAMAGE_PER_POINT) .. " damage dealt, up to " .. fmt(R.DAMAGE_CAP) .. " points.",
+      "HP left: up to " .. fmt(R.HP_POINTS) .. " points at full HP.",
+      { "Ranks: " .. (self.thresholdText or "") .. ".", "dim" },
+      { "Each rank pays its gold once, the first run that earns it.", "gold" },
+    }
+    return "Score rank", lines
+  end)
+  ranked:Hide()
 
   -- Team XP.
   local members = CreateFrame("Frame", nil, f)
@@ -542,10 +593,29 @@ local function create(parent)
       self.nothing:SetText("No XP or gold: " .. where .. ".")
     end
 
+    -- Score-ranked dungeon (Revision 9): the box is filled now; the reveal (below) counts the score up and lands the rank.
+    local rk = res.ranked
+    local rankedBox = self.rankedBox
+    rankedBox:SetShown(rk ~= nil)
+    if rk then
+      rankedBox.data = rk
+      rankedBox.thresholdText = UI.Data.rankThresholds(res.dungeon)
+      rankedBox.letter:SetText(rk.rank)
+      Theme.SetColor(rankedBox.letter, RANK_COLOR[rk.rank] or "text")
+      rankedBox.title:SetText(rankTitle(rk))
+      rankedBox.parts:SetText(partsText(rk.parts))
+    end
+
     -- Team XP rows: only when XP was earned.
     local memberCount = res.xp > 0 and math.min(#res.members, 5) or 0
     self.membersBox:SetShown(memberCount > 0)
-    self.memberHeader:SetText(won and "Your team" or "Your team (half XP: the run was not cleared)")
+    local teamTitle = won and "Your team" or "Your team (half XP: the run was not cleared)"
+    if res.helper then   -- a guild helper was borrowed (#39): the team's own slot 5 stayed home
+      local UD = UI.Data
+      teamTitle = won and (UD.helperResultTitle and UD.helperResultTitle(res.helper) or teamTitle)
+        or ("Half XP, helper from " .. res.helper.from)
+    end
+    self.memberHeader:SetText(teamTitle)
 
     -- Camp XP, under the team rows (it is a share of the team's XP, so it never shows without them).
     local camp = memberCount > 0 and res.camp or nil
@@ -665,6 +735,14 @@ local function create(parent)
     if res.unlockedName then
       news[#news + 1] = { icon = UI.Data.dungeonIcon(UI.Data.dungeon(res.unlocked)), text = "New dungeon unlocked: " .. res.unlockedName, color = "good" }
     end
+    if res.unlockedAlsoName then
+      news[#news + 1] = { icon = UI.Data.dungeonIcon(UI.Data.dungeon(res.unlockedAlso)), text = "New dungeon unlocked: " .. res.unlockedAlsoName, color = "good" }
+    end
+    if rk and rk.firstRank and rk.gold > 0 then
+      news[#news + 1] = { icon = Theme.Icon("gold"), text = "Rank " .. rk.rank .. " reward: +" .. fmt(rk.gold) .. " gold", color = "gold" }
+    elseif rk and not rk.firstRank then
+      news[#news + 1] = { icon = Theme.Icon("gold"), text = "Rank " .. rk.rank .. " reward: already collected", color = "dim" }
+    end
     for _, item in ipairs(res.items) do
       -- What it is for, in the most words that fit ("Trophy: Arugal's Gnarled Staff. Evolves Wolf Master Nandos",
       -- then "Arugal's Gnarled Staff: evolves Wolf Master Nandos", then the plain trophy line).
@@ -699,6 +777,7 @@ local function create(parent)
       local sections = {
         { self.banner, BANNER_H }, { self.recap, recapH }, { self.totals, TOTALS_H },
       }
+      if rk then sections[#sections + 1] = { self.rankedBox, RANKED_H } end
       if memberCount > 0 then sections[#sections + 1] = { self.membersBox, membersH } end
       if contract then sections[#sections + 1] = { self.contract, CONTRACT_H } end
       sections[#sections + 1] = { self.recruitsBox, recruitsH }
@@ -822,6 +901,37 @@ local function create(parent)
       self.totals:SetAlpha(0.3 + 0.7 * p)
     end)
     t = t + 0.5
+
+    -- Score-ranked dungeon: the score counts up, then the rank lands with its parts.
+    if rk then
+      local box = self.rankedBox
+      box:SetAlpha(0)
+      box.badge:SetAlpha(0)
+      box.letter:SetAlpha(0)
+      box.parts:SetAlpha(0)
+      box.title:SetText("Scoring this run")
+      tl:Add(t, 0.25, function(p) box:SetAlpha(p) end)
+      t = t + 0.25
+      tl:Add(t, 0.7, function(p)
+        if p >= 1 then
+          box.title:SetText(rankTitle(rk))
+          return
+        end
+        box.title:SetText("Score " .. fmt(math.floor(rk.score * W.EaseOut(p) + 0.5)) .. " points")
+      end)
+      t = t + 0.7
+      local landed = false
+      tl:Add(t, 0.35, function(p)
+        if not landed then
+          landed = true
+          sound("levelup")
+        end
+        box.badge:SetAlpha(p)
+        box.letter:SetAlpha(p)
+        box.parts:SetAlpha(p)
+      end)
+      t = t + 0.35
+    end
 
     -- XP bars: each sweeps from where it was to where it is, wrapping once per level gained.
     for i = 1, 5 do

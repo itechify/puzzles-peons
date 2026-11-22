@@ -1,0 +1,159 @@
+local ADDON, ns = ...
+-- Recruit draws: spend Candles on one random creature from a fixed pool. Pure, and a commit layer like
+-- Core/Game and Core/Economy: Draws.draw changes db synchronously and returns an event log, and a
+-- refusal returns false plus a reason and changes nothing (no Candle spent, no random number drawn).
+--
+-- The pool is every creature an enemy can drop, of 2 stars or more, in its base form. Left out on
+-- purpose: 1-star creatures (they drop freely in the first dungeons, so a Candle would be wasted on
+-- them), starter-only creatures and the contract-only ones (contracts are their source), evolved forms
+-- (evolution is theirs) and retired creatures. Draws.pool() is the one place that decides this; the
+-- draw screen lists what it returns and the roll picks from the same list, so shown and real odds
+-- cannot drift apart.
+--
+-- State lives in db.profile.draws (optional, nil until the first draw): { rng, pity, count }.
+--   rng    the generator's state (ns.RNG), saved after every draw, so a /reload cannot re-roll
+--   pity   draws since the last 3-star; at Draws.PITY - 1 the next draw is a certain 3-star
+--   count  draws made
+
+local Draws = {}
+ns.Draws = Draws
+
+local floor = math.floor
+
+-- The chance of each rarity; creatures of one rarity share it equally.
+Draws.RATES = { [3] = 0.10, [2] = 0.90 }
+Draws.TOP = 3          -- the rarity the pity guarantees
+Draws.PITY = 15        -- a 3-star at the latest on this draw after the last one
+
+function Draws.price()
+  return ns.Economy.PRICE.draw
+end
+
+-- Can a draw give this creature?
+function Draws.eligible(key)
+  local c = ns.Creatures and ns.Creatures[key]
+  if not c or c.retired or c.contractOnly or c.evolvedFrom then return false end
+  if not Draws.RATES[c.rarity or 1] then return false end
+  for _, place in ipairs(ns.Book.appearances(key)) do
+    if place.drop then return true end
+  end
+  return false
+end
+
+-- The pool: { list = { { key, rarity, rate } } (3-stars first, then by name), byRarity = { [r] = { keys } }
+-- (sorted by key: the order the roll indexes), rates = { [r] = chance } }. A rarity with no creature gives
+-- its share to the others, so the rates always add up to 1 (an empty pool has an empty list).
+function Draws.pool()
+  local byRarity, total = {}, 0
+  for key in pairs(ns.Creatures or {}) do
+    if Draws.eligible(key) then
+      local r = ns.Creatures[key].rarity
+      byRarity[r] = byRarity[r] or {}
+      table.insert(byRarity[r], key)
+    end
+  end
+  local rarities = {}
+  for r, keys in pairs(byRarity) do
+    table.sort(keys)
+    rarities[#rarities + 1] = r
+    total = total + Draws.RATES[r]
+  end
+  table.sort(rarities, function(a, b) return a > b end)
+  local rates, list = {}, {}
+  for _, r in ipairs(rarities) do
+    rates[r] = Draws.RATES[r] / total
+    for _, key in ipairs(byRarity[r]) do
+      list[#list + 1] = { key = key, rarity = r, rate = rates[r] / #byRarity[r] }
+    end
+  end
+  table.sort(list, function(a, b)
+    if a.rarity ~= b.rarity then return a.rarity > b.rarity end
+    local an, bn = ns.Creatures[a.key].name, ns.Creatures[b.key].name
+    if an ~= bn then return an < bn end
+    return a.key < b.key
+  end)
+  return { list = list, byRarity = byRarity, rates = rates, rarities = rarities }
+end
+
+-- Cleans saved draw state in place. nil for anything that is not a table (nil = no draw yet).
+function Draws.repair(d)
+  if type(d) ~= "table" then return nil end
+  local rng = tonumber(d.rng)
+  d.rng = (rng and rng == rng and rng >= 1) and rng or nil
+  local pity = floor(tonumber(d.pity) or 0)
+  if pity ~= pity or pity < 0 then pity = 0 end
+  if pity > Draws.PITY - 1 then pity = Draws.PITY - 1 end
+  d.pity = pity
+  local count = floor(tonumber(d.count) or 0)
+  d.count = (count == count and count > 0) and count or 0
+  return d
+end
+
+local function state(db)
+  local p = type(db) == "table" and db.profile or nil
+  if type(p) ~= "table" then return nil end
+  return type(p.draws) == "table" and p.draws or nil
+end
+
+-- What the draw screen shows: { price, balance, affordable, count, pity, pityAt, guaranteedIn, pool }.
+-- guaranteedIn: a 3-star is certain within this many draws from now (1 = the next draw).
+function Draws.info(db)
+  local d = state(db)
+  local pity = d and d.pity or 0
+  local price = Draws.price()
+  local balance = ns.Economy.balance(db)
+  return { price = price, balance = balance, affordable = balance >= price, count = d and d.count or 0,
+    pity = pity, pityAt = Draws.PITY, guaranteedIn = Draws.PITY - pity, pool = Draws.pool() }
+end
+
+-- One roll: a rarity by the rates (or the guaranteed one), then a creature of that rarity. Always two
+-- random numbers, so the stream does not depend on whether the pity fired.
+local function roll(pool, rng, forced)
+  local x = rng:float()
+  local rarity = pool.rarities[#pool.rarities]
+  local acc = 0
+  for _, r in ipairs(pool.rarities) do
+    acc = acc + pool.rates[r]
+    if x < acc then rarity = r break end
+  end
+  if forced and pool.byRarity[forced] then rarity = forced end
+  local keys = pool.byRarity[rarity]
+  return keys[rng:int(1, #keys)], rarity
+end
+Draws._roll = roll
+
+-- Makes one draw. now: the clock for the ledger (optional). seed: only used to start the generator on the
+-- very first draw (the UI passes the time); without one it is derived from the profile.
+-- Returns true, events: the spend ({ type = "currencySpend", ... }), then
+--   { type = "draw", key, rarity, pity = true|nil, price, balance, count, guaranteedIn }
+--   { type = "recruit", uid, key, duplicate, skill, gold?, cdFrom?, cdTo?, draw = true }
+-- or false, "noProfile" | "noStarter" | "emptyPool" | "funds".
+function Draws.draw(db, now, seed)
+  local p = type(db) == "table" and db.profile or nil
+  if type(p) ~= "table" then return false, "noProfile" end
+  if not p.starter then return false, "noStarter" end
+  local pool = Draws.pool()
+  if #pool.list == 0 then return false, "emptyPool" end
+  local price = Draws.price()
+  if not ns.Economy.canAfford(db, price) then return false, "funds" end
+
+  local d = Draws.repair(p.draws) or { pity = 0, count = 0 }
+  local ok, spent = ns.Economy.spend(db, price, "Recruit draw", now)
+  if not ok then return false, spent end
+  p.draws = d
+  local rng = ns.RNG.new(d.rng or seed or ns.RNG.seedFrom("draw", p.nextUid, p.nextRunId, p.gold, p.starter))
+  local forced = d.pity >= Draws.PITY - 1 and pool.byRarity[Draws.TOP] and Draws.TOP or nil
+  local key, rarity = roll(pool, rng, forced)
+  d.rng = rng.state
+  d.count = d.count + 1
+  d.pity = rarity >= Draws.TOP and 0 or d.pity + 1
+
+  local r = ns.Profile.recruit(p, key, "draw")
+  local events = {}
+  for i = 1, #spent do events[#events + 1] = spent[i] end
+  events[#events + 1] = { type = "draw", key = key, rarity = rarity, pity = forced and true or nil, price = price,
+    balance = ns.Economy.balance(db), count = d.count, guaranteedIn = Draws.PITY - d.pity }
+  events[#events + 1] = { type = "recruit", uid = r.uid, key = key, duplicate = r.duplicate, skill = r.skill,
+    gold = r.gold, cdFrom = r.cdFrom, cdTo = r.cdTo, draw = true }
+  return true, events
+end

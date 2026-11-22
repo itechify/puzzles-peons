@@ -21,6 +21,9 @@ local showContextHint = BU.showContextHint
 local hideHint = BU.hideHint
 local setBusy = BU.setBusy
 
+-- This screen can show the continue offer, so a lethal move may leave the run downed instead of ending it.
+local OFFER = { offerContinue = true }
+
 -- The clock for the Candles a victory pays (the core has no clock).
 local function clock()
   local data = ns.UI and ns.UI.Data
@@ -146,7 +149,7 @@ function Battle._onMoveFinished(path)
   if not db or not db.run or not ns.Game then return end
   setBusy(true)
   s.view:SetStartCell(nil)   -- the forced start is used up (or refused: the sync below puts it back)
-  local events, reason = ns.Game.submitMove(db, path, clock())
+  local events, reason = ns.Game.submitMove(db, path, clock(), OFFER)
   if reason or not events or #events == 0 then
     -- Rejected (no turn passed): show the committed board again.
     Battle._sync(false)
@@ -164,7 +167,7 @@ function Battle._handleDragInterrupt()
   local path = s.view:CancelDrag(involuntary)
   Battle._onDragEnd()
   if path and not involuntary and ns.db and ns.db.run and ns.Game then
-    ns.Game.submitMove(ns.db, path, clock())
+    ns.Game.submitMove(ns.db, path, clock(), OFFER)
   end
 end
 

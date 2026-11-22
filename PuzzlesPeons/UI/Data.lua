@@ -79,6 +79,7 @@ local REASONS = {
   maxLevel = "Already at maximum level.",
   gold = "Not enough gold.",
   noEvolution = "This creature does not evolve.",
+  choiceRequired = "Choose an evolved form first.",
   notMaxLevel = "Its level is too low to evolve.",
   missingItem = "You need the boss trophy first.",
   badSlot = "That is not a team slot.",
@@ -86,7 +87,15 @@ local REASONS = {
   leaderRequired = "A team needs a leader. Put another creature in the leader slot first.",
   inRun = "You can't change the team during a run.",
   noTarget = "No enemy can be hit right now.",
+  funds = "Not enough Candles.",
+  noStarter = "Pick your starter squad first.",
+  emptyPool = "There is nothing to draw right now.",
+  downed = "Your team is down. Continue or give up first.",
+  notDowned = "Your team is still standing.",
+  noContinues = "This run has used its continues.",
   nothingToCharge = "No other skill needs charging.",
+  badHelper = "That helper can't be used. Pick another one.",
+  helperTutorial = "Finish your first run in Elwynn Forest before borrowing a helper.",
 }
 
 function D.reason(code)
@@ -389,7 +398,9 @@ end
 function D.teamPreview()
   local Game, db = ns.Game, ns.db
   if not (Game and Game.teamPreview and db and db.profile) then return nil end
-  local ok, preview = pcall(Game.teamPreview, db)
+  -- A guild helper picked for the next run (#39) previews in slot 5; nil keeps the call as before.
+  local helper = D.pickedHelperRecord and D.pickedHelperRecord() or nil
+  local ok, preview = pcall(Game.teamPreview, db, nil, helper and { helper = helper } or nil)
   if ok and type(preview) == "table" then return preview end
   return nil
 end
@@ -516,16 +527,28 @@ end
 
 -- Evolution requirements, or nil when the creature has no evolution:
 -- { to, toName, needLevel, level, item, itemName, itemHave, gold, can, reason, lines = { {text, met} } }
-function D.evolve(uid)
+function D.evolve(uid, target)
   local entry = D.entry(uid)
   local def = entry and D.def(entry.key)
   if not def or not def.evolvesTo then return nil end
   local p = D.profile()
   local info = {
-    to = def.evolvesTo, toName = D.name(def.evolvesTo),
+    to = target or def.evolvesTo, toName = D.name(target or def.evolvesTo),
     needLevel = D.evolveLevel(entry.key), level = entry.level or 1,
     item = def.evolveItem, gold = def.evolveGold or 0, lines = {},
   }
+  info.choices = ns.Progression.evolutionChoices(entry.key)
+  info.results = {}
+  for _, key in ipairs(info.choices) do
+    local c = D.def(key)
+    local stats = ns.Progression.stats(key, entry.level)
+    local activeText, leaderText = ns.Describe.evolutionSkills(key, entry.skill)
+    info.results[#info.results + 1] = { key = key, name = D.name(key), icon = c.icon,
+      activeText = activeText, leaderText = leaderText,
+      summary = "HP " .. fmtInt(stats.hp) .. "  ATK " .. fmtInt(stats.atk) .. "  RCV " .. fmtInt(stats.rcv),
+      detail = "Level cap " .. fmtInt(c.maxLevel) .. ". Active: " .. ns.Describe.active(c.active) ..
+        " Leader: " .. ns.Describe.leader(c.leader) }
+  end
   info.needs, info.needsGold = D.evolveNeeds(entry.key)
   local levelMet = info.level >= info.needLevel
   info.lines[#info.lines + 1] = { "Level " .. fmtInt(info.needLevel) .. " (now " .. fmtInt(info.level) .. ")", levelMet }
@@ -544,6 +567,9 @@ function D.evolve(uid)
     if not ok then
       -- The core's code for a low level is still "notMaxLevel", whatever the level it asks for.
       info.reason = (not levelMet) and ("It must reach level " .. fmtInt(info.needLevel) .. " first.") or D.reason(reason)
+      if reason == "missingItem" and ns.Items[info.item] and ns.Items[info.item].kind == "material" then
+        info.reason = "Missing: " .. info.itemName .. "."
+      end
     end
   else
     info.can, info.reason = false, D.reason("noCore")

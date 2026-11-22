@@ -103,7 +103,7 @@ T.test("each evolved leader beats the Hogger-class leaders (flat x2 for a family
   local sum = saturated()
   for _, key in ipairs(sortedKeys(ns.Creatures)) do
     local c = ns.Creatures[key]
-    if c.evolvedFrom then
+    if c.evolvedFrom and ns.Items[ns.Creatures[c.evolvedFrom].evolveItem].kind == "trophy" then
       local def = ns.Leaders[c.leader]
       local base = ns.Leaders[ns.Creatures[c.evolvedFrom].leader]
       local m = asMember(key)

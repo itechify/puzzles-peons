@@ -27,6 +27,10 @@ local ADDON, ns = ...
 --   addCombos{n}                          banks n extra combos: the next move that makes a combo counts n more (the
 --                                         combo multiplier, leader combo conditions and combo shields); shown as a badge
 --   noSkyfall{turns}                      for the next `turns` moves, orbs falling from the sky never make a match
+--   enhance{of=type|{types}} / enhance{n}  every orb of `of` becomes enhanced (no RNG), or n random orbs that are not
+--                                         yet (Board.enhance*). Each enhanced orb in a combo adds Combat.PLUS_PCT to it
+--   attributeChange{attr, turns, target?} the team (target = "self": only the user) attacks as `attr` for `turns`
+--                                         moves: the member state of the enemy action (member.attributeChange)
 --
 -- Leader effect kinds. The slot-1 leader's skill applies, and so does the slot-5 helper's: their
 -- multipliers multiply. Balance keeps the best obtainable lead/helper pair at about x6-8 ATK

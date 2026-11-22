@@ -22,6 +22,10 @@ across the board. Every orb it passes swaps along the way, and matches, cascades
 - Candles: a second currency you earn by playing WoW. Kills that give experience, quests, new levels and areas fill a meter,
   and dungeon bosses, raid bosses and battlegrounds pay at once. First clears, medals and your first win each day pay too.
   Nothing is sold and no run costs a Candle.
+- Recruit draws: 5 Candles for one creature from a pool of 2-star and 3-star recruits. The Recruit screen lists the pool
+  and every rate, and a 3-star is certain by the 15th draw.
+- Continue: when your team falls you can stand up again for 2 Candles, with full HP and binds and debuffs cleared, up to
+  twice per run. A continued run cannot earn the Swift medal.
 - Up to five saved teams. Switch between them on the Team screen or Home; the Restricted medal tooltip says which team qualifies.
 - Built for interruptions: close it any time, even mid-drag. Your run is saved after every move and survives `/reload` and
   logout. It hides itself when you enter combat.
