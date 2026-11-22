@@ -5409,6 +5409,54 @@ scenario('evolutions', 'material evolution and both branch choices through Team'
   qa.check(qa.lua1('return PP_PROBE.screens.team.detail.stars[4]:IsShown()') === true, 'fourth rarity star visible');
 });
 
+// #50: native art mappings and visible branch skill comparisons, with the actual client check.
+function evolutionArtScenario(ctx, uiScale) {
+  const qa = ctx.make({ uiScale }); qa.chooseStarter('murloc');
+  const team = 'PP_PROBE.screens.team';
+  for (const base of ['timber_wolf', 'kobold_miner', 'water_elemental']) {
+    const uid = qa.lua1(`local p=PuzzlesPeonsDB.profile; local u=PP_PROBE.give("${base}",12,1)
+      p.gold=5000; p.items[PP_NS.Creatures["${base}"].evolveItem]=1; return u`);
+    qa.lua1(`PP_NS.UI.Show("team",${uid}); return 1`);
+    qa.clickRegion(`${team}.detail.evolve`, 'Evolve');
+    for (let i=1; i<=2; i++) {
+      qa.check(qa.lua1(`local p=${team}.branchPicker; local row=p.rows[${i}]
+        local key=PP_NS.Progression.evolutionChoices("${base}")[${i}]
+        local a,l=PP_NS.Describe.evolutionSkills(key,1)
+        return row.active:IsVisible() and row.active:GetText()==a and row.leader:IsVisible() and row.leader:GetText()==l
+          and row.icon:GetTexture()==PP_NS.Creatures[key].icon`) === true, `${base} choice ${i}: icon, active effects, cooldown and leader effects visible`);
+      qa.hoverRegion(`${team}.branchPicker.rows[${i}].button`);
+    }
+    qa.unhover(); qa.clickRegion(`${team}.branchPicker.rows[2].button`, 'second branch');
+    qa.clickTopText('Evolve');
+    qa.check(qa.lua1(`local c=PP_NS.Creatures[PuzzlesPeonsDB.profile.collection[${uid}].key]
+      return ${team}.detail.portrait.icon:GetTexture()==c.icon or not ${team}.detail.portrait.icon:IsShown()`) === true, 'Team uses evolved art');
+    qa.check(qa.lua1(`return PP_NS.Models.Entry(PuzzlesPeonsDB.profile.collection[${uid}].key).display`) > 0, 'model resolves by form key');
+  }
+  const keys = qa.lua1('local k={} for key in pairs(PP_NS.EvolutionArt) do k[#k+1]=key end table.sort(k); return table.concat(k,",")').split(',');
+  for (const key of keys) qa.lua1(`PP_PROBE.give("${key}",12); return 1`);
+  qa.mustClickText('Book'); qa.advance(100);
+  for (const key of keys) {
+    qa.lua1(`${BOOK}:Select("${key}"); ${BOOK}:ShowSelected(); return 1`);
+    qa.check(qa.lua1(`return ${BOOK}.detailData.key`) === key, `${key} Book detail shown`);
+    qa.hoverRegion(`${BOOK}.detail.placesHit`);
+  }
+  qa.unhover();
+  setupTeam(qa, ['timber_wolf_ascended','winter_wolf','kobold_miner_ascended','ember_miner','rime_elemental'],12);
+  qa.startDungeon('elwynn');
+  qa.playRun({ stats:ctx.stats });
+  qa.check(qa.screen()==='results', 'evolved team reaches Results through play');
+  qa.check(qa.lua1('return PP_PROBE.screens.results.members[1].card.icon:GetTexture()==PP_NS.Creatures.timber_wolf_ascended.icon') === true, 'Results team row uses evolved icon');
+  qa.w.runSlash('/pp check');
+  for (let t=0;t<90000 && !qa.lua1('return PuzzlesPeonsDB.selfCheck and PuzzlesPeonsDB.selfCheck.done');t+=250) qa.advance(250);
+  qa.check(qa.lua1(`local r=PuzzlesPeonsDB.selfCheck; local n=0
+    for _,item in ipairs(r.results.models.items) do if item.evolution then
+      if not item.mapping or not item.ok then return -1 end n=n+1 end end return n`)===36, '/pp check tests all 36 resolved evolution models and mappings');
+  qa.check(qa.lua1(`local n=0 for _,item in ipairs(PuzzlesPeonsDB.selfCheck.results.textures.items) do
+    n=n+#(item.evolutions or {}) end return n`)===36, '/pp check identifies every evolution icon even after texture deduplication');
+}
+scenario('evolutionart', 'verified art on Team, Book and Results; branch skills visible; self-check covers all forms', (ctx) => evolutionArtScenario(ctx, 1));
+scenario('evolutionart-small', 'evolution art and branch skills at minimum UI scale', (ctx) => evolutionArtScenario(ctx, 0.64));
+
 const finish = () => {
   console.log('\n== coverage (presented in full / committed)');
   const missing = [];

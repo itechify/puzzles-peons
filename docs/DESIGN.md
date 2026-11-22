@@ -740,3 +740,18 @@ same leader effects plus family HP x1.1. Second branches use HP/ATK x1.45, RCV x
 HP x1.15 and an added sub-attribute instead. These growth curves improve all three stats at
 every retained level. New forms reserve an empty `awakenings` table. Existing combat stats,
 skills and the combat/recruiting RNG stream are unchanged.
+
+
+### Evolution art and branch comparison (#50)
+
+All 36 material forms now use a display and an icon different from their base creature's.
+The choices use classic family upgrades: recoloured murlocs, albino kobolds, dark gnolls,
+an adult black drake, worgen and banshee skins, alternate outfits and machine skins. Rime
+Elemental uses a white crystal ice elemental. Four keep their base mesh and skin but use
+a larger client display: Ore Hauler, Ember Miner, Blazing Elemental and Surging Elemental.
+No form needs an unchanged base-display fallback. Icons remain thematic UI symbols.
+
+The Choose a form picker shows each option's icon, retained-level stats, active effects
+and cooldown, and leader effects. The cooldown includes the owned creature's skill level.
+The leader text shows the different family HP bonuses directly. Full descriptions remain
+on the Choose tooltips. Art and text change no combat rules, costs, drops or RNG.

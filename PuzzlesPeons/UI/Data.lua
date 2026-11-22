@@ -532,7 +532,9 @@ function D.evolve(uid, target)
   for _, key in ipairs(info.choices) do
     local c = D.def(key)
     local stats = ns.Progression.stats(key, entry.level)
+    local activeText, leaderText = ns.Describe.evolutionSkills(key, entry.skill)
     info.results[#info.results + 1] = { key = key, name = D.name(key), icon = c.icon,
+      activeText = activeText, leaderText = leaderText,
       summary = "HP " .. fmtInt(stats.hp) .. "  ATK " .. fmtInt(stats.atk) .. "  RCV " .. fmtInt(stats.rcv),
       detail = "Level cap " .. fmtInt(c.maxLevel) .. ". Active: " .. ns.Describe.active(c.active) ..
         " Leader: " .. ns.Describe.leader(c.leader) }
