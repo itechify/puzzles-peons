@@ -828,7 +828,7 @@ local function create(parent)
       -- then "Arugal's Gnarled Staff: evolves Wolf Master Nandos", then the plain trophy line).
       -- A material (Cinder Shard and the like) is named as one: only a first clear's item is a trophy (#52).
       if item.material then
-        news[#news + 1] = { icon = item.icon, color = "gold",
+        news[#news + 1] = { icon = item.icon, color = "gold", item = "material", count = entry.count,
           text = "Material: " .. item.name .. (entry.count > 1 and (" x" .. fmtInt(entry.count)) or "") }
       else
         news[#news + 1] = { icon = item.icon, text = "Trophy: " .. item.name, color = "gold",
@@ -836,28 +836,60 @@ local function create(parent)
             item.name .. ": " .. item.use:sub(1, 1):lower() .. item.use:sub(2) } or nil }
       end
     end
-    local latentNews = nil
-    if #tokens > 0 and #news < #self.news then
+    if #tokens > 0 then
       local names = {}
       for i, item in ipairs(tokens) do names[i] = item.name end
       news[#news + 1] = { icon = tokens[1].icon, text = (#tokens == 1 and "Latent token: " or "Latent tokens: ") .. table.concat(names, ", "),
-        color = "gold", long = #tokens == 1 and tokens[1].use and { "Latent token: " .. tokens[1].name .. ". " .. tokens[1].use } or nil }
-      latentNews = #news
+        color = "gold", item = "token", count = #tokens,
+        long = #tokens == 1 and tokens[1].use and { "Latent token: " .. tokens[1].name .. ". " .. tokens[1].use } or nil }
     end
-    -- The Cleared medal opens the dungeon's Heroic version (Revision 4). The line is the last one and is
-    -- the first thing to go when the window is full (the dungeon's card says the same).
-    local heroicNews = nil
+    -- The Cleared medal opens the dungeon's Heroic version (Revision 4); the line comes last (the dungeon's card
+    -- says the same).
     if not heroic then
       local opened = false
       for _, m in ipairs(res.medals) do
         if m.id == "cleared" then opened = true end
       end
       local h = opened and UI.Data.heroic(res.dungeon) or nil
-      if h and h.unlocked and #news < #self.news then
+      if h and h.unlocked then
         news[#news + 1] = { icon = Theme.Icon("heroic"), text = "Heroic unlocked: " .. h.modifier.name, color = "heroic" }
-        heroicNews = #news
       end
     end
+    -- Never silently (#53): when the lines outnumber the box (four lines), the material and token lines fold into
+    -- one ("Also: 2 materials and 1 latent token") with a tooltip that lists them; whatever is still over becomes
+    -- "and N more" with its own tooltip. The same fold tightens the box when the whole layout needs the room.
+    local newsAll = news
+    local function foldNews(list, max)
+      if #list <= max then return list end
+      local kept, items, icon, nm, nt = {}, {}, nil, 0, 0
+      for _, n in ipairs(list) do
+        if n.item then
+          items[#items + 1] = n.text
+          icon = icon or n.icon
+          if n.item == "material" then nm = nm + (n.count or 1) else nt = nt + (n.count or 1) end
+        else
+          kept[#kept + 1] = n
+        end
+      end
+      if #items >= 2 then
+        local words = {}
+        if nm > 0 then words[#words + 1] = fmtInt(nm) .. (nm == 1 and " material" or " materials") end
+        if nt > 0 then words[#words + 1] = fmtInt(nt) .. (nt == 1 and " latent token" or " latent tokens") end
+        kept[#kept + 1] = { icon = icon, color = "gold", text = "Also: " .. table.concat(words, " and "),
+          tip = { "Also this run", items } }
+        list = kept
+      end
+      if #list > max then
+        local keep, rest = {}, {}
+        for i = 1, max - 1 do keep[i] = list[i] end
+        for i = math.max(1, max), #list do rest[#rest + 1] = list[i].text end
+        keep[#keep + 1] = { icon = Theme.Icon("chest"), color = "dim", text = "and " .. fmtInt(#rest) .. " more",
+          tip = { "Also this run", rest } }
+        list = keep
+      end
+      return list
+    end
+    news = foldNews(newsAll, #self.news)
     local newsCount = math.min(#news, #self.news)
     self.newsBox:SetShown(newsCount > 0)
     self.newsBox:SetHeight(math.max(1, newsCount * NEWS_H))
@@ -903,17 +935,10 @@ local function create(parent)
       self.candlesMini:Show()
       choose()
     end
-    -- The "Heroic unlocked" line never costs the medal lines their detail: without room for both, it goes.
-    if heroicNews and (density.brief or needed > limit) then
-      table.remove(news, heroicNews)
-      newsCount = math.min(#news, #self.news)
-      self.newsBox:SetShown(newsCount > 0)
-      self.newsBox:SetHeight(math.max(1, newsCount * NEWS_H))
-      choose()
-    end
-    -- Then the latent token line (#34), when even the tightest layout has no room for it.
-    if latentNews and needed > limit then
-      table.remove(news, latentNews)
+    -- Then the news fold tighter, a line at a time (#53): nothing is dropped, the last lines go into "and N more".
+    for max = #self.news - 1, 1, -1 do
+      if needed <= limit then break end
+      news = foldNews(newsAll, max)
       newsCount = math.min(#news, #self.news)
       self.newsBox:SetShown(newsCount > 0)
       self.newsBox:SetHeight(math.max(1, newsCount * NEWS_H))
@@ -1256,6 +1281,7 @@ local function create(parent)
     for i = 1, #self.news do
       local line, n = self.news[i], news[i]
       line:SetShown(n ~= nil)
+      W.Tooltip.Attach(line, n and n.tip and n.tip[1] or nil, n and n.tip and n.tip[2] or nil)
       if n then
         line.icon:SetTexture(n.icon)
         line.text:SetText(n.text)

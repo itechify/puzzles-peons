@@ -96,16 +96,16 @@ function D.candleSourceShort(grant)
 end
 
 -- The sources of a result's Candles in one line, in as many words as `level` allows:
--- 1 "first clear 3, Cleared medal 1, Swift medal 1, first win today 2", 2 the medals as one ("2 medals 2"),
--- 3 "from 4 rewards". candles = D.result().candles.
+-- 1 "first clear 3, Cleared medal 1, Swift medal 1, first win today 2", 2 several medals as one ("medals 2"; a
+-- single one keeps its name, #53), 3 "from 4 rewards". candles = D.result().candles.
 function D.candleSources(candles, level)
   local fmtInt = ns.Util.fmtInt
   local grants = candles and candles.grants or {}
   if level >= 3 then return "from " .. fmtInt(#grants) .. (#grants == 1 and " reward" or " rewards") end
-  local parts, medals, medalSum, medalAt = {}, 0, 0, nil
+  local parts, medals, medalSum, medalAt, medalName = {}, 0, 0, nil, nil
   for _, g in ipairs(grants) do
     if level == 2 and g.source == "medal" then
-      medals, medalSum = medals + 1, medalSum + g.amount
+      medals, medalSum, medalName = medals + 1, medalSum + g.amount, medalName or g.short
       if not medalAt then
         medalAt = #parts + 1
         parts[medalAt] = ""
@@ -115,7 +115,7 @@ function D.candleSources(candles, level)
     end
   end
   if medalAt then
-    parts[medalAt] = (medals == 1 and "1 medal " or (fmtInt(medals) .. " medals ")) .. fmtInt(medalSum)
+    parts[medalAt] = (medals == 1 and (medalName .. " ") or "medals ") .. fmtInt(medalSum)
   end
   return table.concat(parts, ", ")
 end

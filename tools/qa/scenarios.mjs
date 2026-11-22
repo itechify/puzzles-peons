@@ -6680,7 +6680,7 @@ function fall(qa) {
 
 scenario('continue', 'the continue after a defeat (#44) through the real UI: with the Candles a lethal move leaves the run downed behind an offer (price, balance, the Swift rule), the board and cards take no input, the offer survives Esc, Menu and /reload, Continue spends 2 Candles and restores full HP with binds and debuffs cleared, the second is the last, a third defeat is final, Give up and Abandon end as a defeat, no offer without the Candles, and a continued win shows it and earns no Swift', (ctx) => {
   const qa = ctx.make({ seed: 4444 });
-  qa.chooseStarter('kobold'); openFeatures(qa);
+  qa.chooseStarter('kobold');
   // A team that is in no danger on its own in Elwynn, so every defeat here is the forced one.
   setupTeam(qa, ['murloc_tidehunter', 'murloc_forager', 'murloc_oracle', 'murloc_coastrunner', 'kobold_geomancer'], 15);
 
@@ -6979,7 +6979,7 @@ const bagCount = (qa, key) => qa.lua1(`return PuzzlesPeonsDB.profile.bag["${key}
 scenario('shop', 'the Candle shop (#45) through the real UI: the Shop tab on Recruit lists the core\'s rows by section with their prices, every row\'s tooltip says how to get the same thing without Candles, a purchase is committed at the click (a material that makes an evolution ready lights the Team badge, a supply bundle fills the bag), refusals for no Candles and a full bag spend nothing, /reload keeps it all, and a row kind registered later shows up and sells with no change to the screen', (ctx) => {
   const qa = ctx.make({ seed: 4545 });
   const w = qa.w;
-  qa.chooseStarter('kobold');
+  qa.chooseStarter('kobold'); openFeatures(qa);
   qa.lua1('PuzzlesPeonsDB.profile.tutorial.drag = true; return 1');
   toHome(qa);
   qa.mustClickText('Recruit'); qa.advance(200);
@@ -7369,10 +7369,14 @@ scenario('awaken2', 'SHAPES, RESISTS, KILLERS, AWOKEN BIND AND LATENTS (#6, #7, 
       { source = "medal", amount = 1, detail = "gnomeregan:cleared" }, { source = "daily", amount = 2 } } }`);
   checkResultsFit(qa, 'a full result with tokens');
   const fullNews = plain(qa.lua1(`local t = {} for _, l in ipairs(${RES}.news) do if l:IsVisible() then t[#t + 1] = l.text:GetText() end end return table.concat(t, " | ")`));
-  qa.check(/Material: Rime Pearl x2/.test(fullNews) && /Material: Dawn Crystal/.test(fullNews) && /Gyro-Core/.test(fullNews),
-    `a full window keeps the material and trophy lines (${fullNews})`);
-  qa.check(!/Trophy: Latent/.test(fullNews) && (/Latent tokens: Latent HP, Latent Naga Killer/.test(fullNews) || !/Latent/.test(fullNews)),
-    `the tokens are one line or none (${fullNews})`);
+  // #53: five lines for a four-line box: the trophy line stays, the materials and tokens fold into one line whose
+  // tooltip lists them (nothing is dropped).
+  qa.check(/Gyro-Core/.test(fullNews) && /Also: 3 materials and 2 latent tokens/.test(fullNews),
+    `a full window keeps the trophy and folds the items into one line (${fullNews})`);
+  const foldTip = qa.tipOf(`${RES}.news[${qa.lua1(`for i, l in ipairs(${RES}.news) do if l:IsVisible() and l.text:GetText():find("^Also:") then return i end end return 1`)}]`);
+  qa.check(/^Also this run/.test(foldTip) && /Material: Rime Pearl x2/.test(foldTip) && /Material: Dawn Crystal/.test(foldTip) && /Latent tokens: Latent HP, Latent Naga Killer/.test(foldTip),
+    `the folded line's tooltip lists every material and token (${foldTip})`);
+  qa.unhover();
   ctx.info.push(`full result news: ${fullNews}`);
   qa.leaveResults();
   toHome(qa);
@@ -7718,8 +7722,13 @@ function review52Scenario(ctx, uiScale) {
   tipInside(qa, `${at}, Candles tooltip`);
   qa.unhover();
   const news = plain(qa.lua1(`local t = {} for _, l in ipairs(${RES}.news) do if l:IsVisible() then t[#t + 1] = l.text:GetText() end end return table.concat(t, " | ")`));
-  qa.check(/Material: Rime Pearl x2/.test(news) && /Material: Dawn Crystal/.test(news) && !/Trophy: (Rime Pearl|Dawn Crystal)/.test(news),
-    `${at}: materials are named as materials, the same one once with its count (${news})`);
+  // #53: with the trophy, the first-clear and the Heroic lines the three material lines do not fit: they fold into
+  // "Also: 3 materials" and the tooltip names them, the same one once with its count.
+  qa.check(/Also: 3 materials/.test(news) && !/Trophy: (Rime Pearl|Dawn Crystal)/.test(news),
+    `${at}: materials fold into one line, named as materials (${news})`);
+  const foldTip = qa.tipOf(`${RES}.news[${qa.lua1(`for i, l in ipairs(${RES}.news) do if l:IsVisible() and l.text:GetText():find("^Also:") then return i end end return 1`)}]`);
+  qa.check(/Material: Rime Pearl x2/.test(foldTip) && /Material: Dawn Crystal/.test(foldTip), `${at}: the fold's tooltip names the same material once with its count (${foldTip})`);
+  qa.unhover();
   qa.check(/Gyro-Core/.test(news) && !/Material: Thermaplugg/.test(news), `${at}: a first clear's trophy is still a trophy (${news})`);
   const chips = plain(qa.lua1(`local t = {} for _, c in ipairs(${RES}.medals) do if c:IsVisible() then t[#t + 1] = c.text:GetText() end end return table.concat(t, " | ")`));
   qa.check(/Cleared\s+\+300/.test(chips) && /Swift\s+\+450/.test(chips) && /Restricted\s+\+450/.test(chips), `${at}: three medal chips all keep their gold (${chips})`);
