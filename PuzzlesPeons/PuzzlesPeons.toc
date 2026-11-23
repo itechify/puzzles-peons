@@ -106,6 +106,7 @@ UI\Screens\Team.lua
 UI\Screens\Book.lua
 UI\Screens\Dungeons.lua
 UI\Screens\Battle.lua
+UI\Screens\Battle\PaceRules.lua
 UI\Screens\Battle\Effects.lua
 UI\Screens\Battle\Shadow.lua
 UI\Screens\Battle\ActiveFx.lua
@@ -114,6 +115,7 @@ UI\Screens\Battle\Team.lua
 UI\Screens\Battle\Supplies.lua
 UI\Screens\Battle\Hints.lua
 UI\Screens\Battle\Sync.lua
+UI\Screens\Battle\TurnCount.lua
 UI\Screens\Battle\Present.lua
 UI\Screens\Battle\PresentFlow.lua
 UI\Screens\Battle\Board.lua

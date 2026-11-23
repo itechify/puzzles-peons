@@ -507,3 +507,12 @@ The displays below come from each Classic NPC and resolve in this build's tables
 - [ ] The Harvest Watcher still plays the harvest golem sounds (its asset key is now `harvest_watcher`; `UI/Screens/Battle.lua` matches "harvest").
 - [ ] New portraits read at card size: Prowler `Ability_Tracking`, Murloc Warrior `Ability_Warrior_Cleave`, Shadowfang Ragetooth
       `INV_Misc_MonsterClaw_02`, Crowd Pummeler 9-60 `INV_Gizmo_01` (recruit and enemy).
+
+## The turn count (#58)
+
+- [ ] A 7+ combo move at UI scale 0.64 and 1.0: the combo labels grow and redden, each pops a gold ring, the cards hop and
+      count up, "N Combos!" drops in from large, the white flash and shake play once, the Leader and Helper stamps land
+      over the two cards (the helper's stays inside the window), the cards race twice, and each enemy shows one number
+      counting up. The stamp is a frame scaled from 2.4 to 1 (`SetScale` each frame), as the floating numbers already do.
+- [ ] A click during the count skips to the end with no stamp, flash or card number left, and the board takes the next drag.
+- No new sound and no new WoW API: the combo chime ladder is unchanged, and the ring is `Media/Orbs/ring`.

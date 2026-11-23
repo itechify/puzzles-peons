@@ -33,6 +33,8 @@ local refreshEnemy = BU.refreshEnemy
 local refreshIntents = BU.refreshIntents
 local refreshCard = BU.refreshCard
 local refreshTeamHp = BU.refreshTeamHp
+local Pace = BU.Pace
+local TC = BU.TurnCount
 
 ------------------------------------------------------------------------ presentation
 
@@ -46,20 +48,19 @@ local function flightTime(k) return 0.2 * k end     -- projectile flight
 local function afterAttacks(k) return 0.2 * k + 0.08 * k end  -- last flight + a beat to read the numbers
 
 -- The per-turn plan, built from the event log before it plays. Every number comes from the core:
---   inc[combo][slot] = the slot's share of its attack total revealed when that combo pops
---                      (attack raw split over its colour's combos by the core's orb factor)
+--   inc[combo][slot] = the slot's share revealed when that combo pops: the attack before the combo
+--                      multiplier and leader skills (BU.Pace.baseOf), split over its colour's combos by
+--                      the core's orb factor (#58: the cards count up from these as the combos land)
+--   stages[slot]     = BU.Pace.slotStages: the card's number before the combo multiplier and leader
+--                      skills (base), after the combo multiplier (combo), and its attack total (total)
 --   total[slot]      = the slot's attack total this turn (sum of its attack events' raw)
---   comboMult        = the turn's combo multiplier (card numbers show total / comboMult until the
---                      combo banner, then jump to the total)
+--   comboMult        = the turn's combo multiplier
 --   healInc[combo]   = the heal event's amount split the same way over heal combos
 --   defeat[target]   = the enemyDefeated event caused by that hit (it plays when the hit lands)
---   leaderCond       = on a turn where a board-conditional leader/helper skill fired, the largest
---                      leader multiplier of the attacks it boosted (attack.breakdown.leader, which
---                      includes the always-on part, so it matches the skill's own text), else 1
 --   hitSum[enemy .. kind] = the running total of the hits shown on that enemy so far (landHit)
 local function buildPlan(events)
-  local plan = { inc = {}, total = {}, comboMult = 1, healInc = {}, defeat = {}, attached = {}, leaderCond = 1,
-    hitSum = {} }
+  local plan = { inc = {}, total = {}, comboMult = 1, healInc = {}, defeat = {}, attached = {}, hitSum = {},
+    stages = Pace.slotStages(events) }
   local combos = {}
   plan.combos = combos   -- every combo of the move (read by Battle/Shadow.lua passCue)
   local Combat = ns.Combat
@@ -102,13 +103,8 @@ local function buildPlan(events)
       plan.comboMult = ev.mult or 1
     elseif ty == "attack" and ev.slot then
       plan.total[ev.slot] = (plan.total[ev.slot] or 0) + (ev.raw or 0)
-      spread(ev.attr, ev.raw, plan.inc, ev.slot)
+      spread(ev.attr, Pace.baseOf(ev), plan.inc, ev.slot)
       noteTargets(ev.targets)
-      local bd = ev.breakdown
-      local lm = type(bd) == "table" and (bd.leader or bd.cond)
-      if ev.leaderFired and type(lm) == "number" and lm > plan.leaderCond then
-        plan.leaderCond = lm
-      end
     elseif ty == "heal" then
       spread("heal", ev.amount, plan.healInc)
     elseif ty == "active" then
@@ -126,32 +122,35 @@ local function buildPlan(events)
   return plan
 end
 
--- Card preview for one combo popping: each member's number grows by its share of the real total.
-local function onCombo(combo, n)
+-- One combo popping (#58): a ring bursts on it, and each member's number counts up by its share (before the combo
+-- multiplier and leader skills) with a small hop. x, y = the combo's centre in board pixels.
+local function onCombo(combo, n, x, y)
   local vm, plan = S.vm, S.plan
   if not vm or not plan then return end
   if type(n) == "number" and S.comboLive then
     S.comboLive = max(S.comboLive, n)
     paintComboCount()
   end
-  local k = animK()
+  local k, mode = animK()
+  local r, g, b = orbGlow(combo.type)
+  if x and y and mode ~= "minimal" then
+    local ox, oy = BU.boardXY()
+    local _, lr, lg, lb = Pace.comboStyle(n)
+    TC.ring(ox + x, oy + y, lr, lg, lb, n, k)
+  end
   local row = plan.inc[combo]
   if row then
-    local r, g, b = orbGlow(combo.type)
     for slotIdx, v in pairs(row) do
       S.previews[slotIdx] = (S.previews[slotIdx] or 0) + v
       local c = S.cards[slotIdx]
       if c then
-        c.preview:SetText(fmtInt(S.previews[slotIdx] / plan.comboMult))
         c.preview:SetTextColor(r, g, b)
-        c.preview:Show()
+        TC.countCard(c, S.previews[slotIdx], 0.22 * k, nil, 0)
         c.plusPoints:Hide(); c.plusBg:Hide()
         c.glow:SetVertexColor(r, g, b)
         if c.glowTween then c.glowTween.dead = true end
         c.glowTween = S.tw:Add(0.5 * k, function(p) c.glow:SetAlpha(1 - p * 0.55) end, nil, nil, true)
-        S.tw:Add(0.12, function(p)
-          c:SetPoint("TOPLEFT", S.inner, "TOPLEFT", c.baseX, c.baseY + 4 * sin(p * pi))
-        end, nil, nil, true)
+        TC.hop(c, 5, 0.12)
       end
     end
   end
@@ -168,10 +167,13 @@ local function clearPreviews()
   S.previews = {}
   S.healPreview = 0
   for _, c in ipairs(S.cards) do
+    if c.countTween then c.countTween.dead = true; c.countTween = nil end
+    c.shown = nil
     c.preview:Hide()
     c.preview:SetScale(1)
     c.glow:SetAlpha(0)
   end
+  if TC.rest then TC.rest() end
 end
 
 function Present.board(ev, seq)
@@ -179,42 +181,46 @@ function Present.board(ev, seq)
     if instant then done() return end
     S.view:HideGuide()
     clearPreviews()
-    S.view:PlaySteps(ev.steps, { before = ev.before }, onCombo, done)
+    S.view:PlaySteps(ev.steps, { before = ev.before, comboStyle = Pace.comboStyle }, onCombo, done)
   end, function() S.view:FinishAnimations() end)
 end
 
--- "x1.75 combo · Leader x2": the combo multiplier, plus the board-conditional leader/helper
--- multiplier when one fired this turn. Read from the comboTotal event when it carries a breakdown
--- (ev.breakdown = { leader = x | {mult, fired}, helper = ... } or ev.leaderFired / ev.leaderMult),
--- else from the attack events (plan.leaderCond).
-local function multPart(label, v)
-  if type(v) == "table" then
-    if v.fired == false then return nil end
-    v = v.mult or v.atk or v.value
-  end
-  if v == true then return label .. " active" end
-  if type(v) == "number" and v ~= 1 then return label .. " " .. fmtMult(v) end
-  return nil
+-- "x1.75 combo bonus": the combo multiplier (the Leader and Helper stamps on the cards show the leader skills), plus the
+-- banked combos an active added. Empty on a 1-combo turn without them.
+local function comboSubline(ev)
+  local parts = {}
+  if (ev.mult or 1) > 1 then parts[#parts + 1] = fmtMult(ev.mult) .. " combo bonus" end
+  if (ev.bonus or 0) > 0 then parts[#parts + 1] = "+" .. fmtInt(ev.bonus) .. " from skill" end
+  return table.concat(parts, "  ·  ")
 end
 
-local function comboSubline(ev, plan)
-  local parts = { fmtMult(ev.mult or 1) .. " combo" }
-  if (ev.bonus or 0) > 0 then parts[#parts + 1] = "+" .. fmtInt(ev.bonus) .. " from skill" end
-  local bd = ev.breakdown
-  if type(bd) == "table" then
-    parts[#parts + 1] = multPart("Leader", bd.leader)
-    parts[#parts + 1] = multPart("Helper", bd.helper)
-  elseif ev.leaderFired or ev.helperFired then
-    if ev.leaderFired then parts[#parts + 1] = multPart("Leader", ev.leaderMult or true) end
-    if ev.helperFired then parts[#parts + 1] = multPart("Helper", ev.helperMult or true) end
-  elseif plan and (plan.leaderCond or 1) > 1 then
-    parts[#parts + 1] = multPart("Leader", plan.leaderCond)
+-- The board has settled (#58): "N Combos!" slams in over the board with the combo bonus, the card numbers pop and race to
+-- the combo-boosted value, the Leader and Helper stamps land and the numbers race to the attack totals. A turn of 7+ combos
+-- adds a white flash and a shake. Pacing (times k): race at 0.12 for 0.35, stamps from 0.5 every 0.26, the last race for
+-- 0.4. The numbers are the plan's (BU.Pace.slotStages), never recomputed.
+local RACE1_AT, RACE1, STAMP_AT, STAMP_GAP, STAMP_LIFE, RACE2 = 0.12, 0.35, 0.5, 0.26, 0.9, 0.4
+local function totalPlan(ev, plan, vm, k)
+  local stages = plan and plan.stages or {}
+  local any = false
+  for _, st in pairs(stages) do if st.total > 0 then any = true end end
+  local stamps = {}
+  if any and vm and (ev.combos or 0) > 0 then
+    local combos = plan.combos or {}
+    local hpFrac = (vm.maxHp or 0) > 0 and (vm.hp or 0) / vm.maxHp or nil
+    stamps = Pace.stamps(vm.team, combos, ev.bonus, hpFrac, stages)
   end
-  return table.concat(parts, "  ·  ")
+  local race2At = STAMP_AT + #stamps * STAMP_GAP + 0.1
+  local dur
+  if not any then dur = 0.1
+  elseif #stamps == 0 then dur = RACE1_AT + RACE1 + 0.15
+  else dur = race2At + RACE2 + 0.1 end
+  return stamps, race2At, dur * k
 end
 
 function Present.comboTotal(ev, seq)
   local k = animK()
+  local stamps, race2At, dur = {}, 0, 0
+  if (ev.combos or 0) > 0 then stamps, race2At, dur = totalPlan(ev, S.plan, S.vm, k) end
   seq:Add(function(instant)
     -- The turn's real total (cascades included) lands on the combo shield plates even when skipped.
     S.comboLive = ev.combos or 0
@@ -227,17 +233,24 @@ function Present.comboTotal(ev, seq)
     BU.passCue()   -- attacks are about to fly past any enemy that is out of reach
     -- The total replaces the per-combo labels still fading on the board (they never sit under it).
     S.view:ClearLabels()
-    banner(fmtInt(ev.combos) .. (ev.combos == 1 and " Combo" or " Combos"), comboSubline(ev, S.plan), 1, 0.85, 0.3, 0.3 + 0.6 * k, "board")
-    for slotIdx, total in pairs(S.plan and S.plan.total or {}) do
+    banner(fmtInt(ev.combos) .. (ev.combos == 1 and " Combo!" or " Combos!"), comboSubline(ev), 1, 0.85, 0.3,
+      dur + 0.35 * k, "board", true)
+    if Pace.bigTurn(ev.combos) then TC.bigFlash(k) end
+    local stages = S.plan and S.plan.stages or {}
+    for slotIdx, st in pairs(stages) do
       local c = S.cards[slotIdx]
-      if c and total > 0 then
-        c.preview:SetText(fmtInt(total))
-        c.preview:Show()
+      if c and st.total > 0 then
         c.plusPoints:Hide(); c.plusBg:Hide()
-        S.tw:Add(0.18, function(p) c.preview:SetScale(1 + 0.35 * sin(p * pi)) end, nil, nil, true)
+        TC.countCard(c, st.combo, RACE1 * k, RACE1_AT * k, 0.5)
+        if #stamps > 0 and st.total > st.combo + 0.5 then
+          TC.countCard(c, st.total, RACE2 * k, race2At * k, 0.7)
+        end
       end
     end
-  end, (ev.combos or 0) > 0 and 0.1 * k or 0)
+    for i, sp in ipairs(stamps) do
+      TC.stamp(i, sp.slot, sp.label, sp.mult, (STAMP_AT + (i - 1) * STAMP_GAP) * k, STAMP_LIFE * k)
+    end
+  end, dur)
 end
 
 -- Overkill of one hit: the core's per-target overkill (t.overkill, or t.raw = the hit before the HP clamp).
@@ -247,17 +260,27 @@ local function overkill(t)
   return (type(over) == "number" and over >= 1) and over or 0
 end
 
--- The running total on enemy t.enemy this turn, this hit included: damage and absorbed heals apart.
+-- The running total on enemy t.enemy this turn, this hit included: damage and absorbed heals apart. Also returns the
+-- total before this hit (amount, overkill), where the number counts up from.
 local function hitSum(t)
   local plan = S.plan
-  if not plan then return t.amount or 0, overkill(t) end
+  if not plan then return t.amount or 0, overkill(t), 0, 0 end
   plan.hitSum = plan.hitSum or {}
   local key = tostring(t.enemy) .. (t.absorbed and "a" or "d")
   local sum = plan.hitSum[key] or { amount = 0, over = 0 }
   plan.hitSum[key] = sum
+  local a0, o0 = sum.amount, sum.over
   sum.amount = sum.amount + (t.amount or 0)
   sum.over = sum.over + overkill(t)
-  return sum.amount, sum.over
+  return sum.amount, sum.over, a0, o0
+end
+
+-- The text of a hit number for a running total (amount, overkill): "540 (+120)", or "+540" for an absorbed heal.
+local function hitString(amount, over, absorbed)
+  if absorbed then return "+" .. fmtInt(amount) end
+  local str = fmtInt(amount)
+  if over >= 1 then str = str .. " (+" .. fmtInt(over) .. ")" end
+  return str
 end
 
 -- Text and style for an enemy's hit number: the running total of the turn's hits on it ("540 (+120)" with the
@@ -271,8 +294,7 @@ local function hitText(t, attr)
     return "+" .. fmtInt(amount), { size = HIT_SIZE, r = 0.4, g = 1, b = 0.4, tag = "ABSORBED", tagSize = 12,
       tagColor = { 0.55, 1, 0.45 }, merge = "absorbed" }
   end
-  local str = fmtInt(amount)
-  if over >= 1 then str = str .. " (+" .. fmtInt(over) .. ")" end
+  local str = hitString(amount, over)
   -- A killer (#7) hit: its own tag, in the hit's colour (it outranks WEAK! and RESIST as the reason the number is big).
   if t.killer then
     local r, g, b = 1, 0.62, 0.25
@@ -370,11 +392,16 @@ local function landHit(t, attr, slotIdx, followUp, pierced)
   if not t.nullified and not t.absorbed and not t.voided then slot.model:PlayAnim("CombatWound") end
   local x, y = enemyCenter(t.enemy)
   burst(x, y, r, g, b, 90, 0.3)
+  if not t.nullified and not t.voided then TC.enemyShake(t.enemy, animK()) end
   if t.nullified or t.absorbed or t.voided or t.resolved then Battle._ruleCue(t, slot) end
   if t.nullified or t.voided then
     -- One big BLOCKED per enemy per turn (a rule cue: shown even with damage numbers off).
   elseif showNumbers() then
+    local key = tostring(t.enemy) .. (t.absorbed and "a" or "d")
+    local before = S.plan and S.plan.hitSum and S.plan.hitSum[key]
+    local a0, o0 = before and before.amount or 0, before and before.over or 0
     local str, style = hitText(t, attr)
+    local sum = S.plan and S.plan.hitSum and S.plan.hitSum[key]
     if followUp and not t.absorbed then style.tag = "FOLLOW-UP" end
     -- Void Piercer (#6): a hit that went through a damage void says so.
     if pierced and not t.absorbed and not t.killer then style.tag = "PIERCE" end
@@ -386,10 +413,18 @@ local function landHit(t, attr, slotIdx, followUp, pierced)
     style.tagSide = style.tagSide or "left"
     style.rise = 10
     style.x = x + ((si % 2 == 0) and 10 or -10)
+    local f
     if t.resolved or t.damageAbsorbed then
-      BU.enemyHitText(t.enemy, str, style, STAGE_Y + (t.resolved and 25 or 65))
+      f = BU.enemyHitText(t.enemy, str, style, STAGE_Y + (t.resolved and 25 or 65))
     else
-      BU.enemyHitText(t.enemy, str, style, STAGE_Y + 23 + (5 - si) * 19)
+      f = BU.enemyHitText(t.enemy, str, style, STAGE_Y + 23 + (5 - si) * 19)
+    end
+    -- #58: the number counts up from the total before this hit (one counting number per enemy, not a jump per hit).
+    if f and sum and sum.amount > a0 then
+      local a1, o1, absorbed = sum.amount, sum.over, t.absorbed
+      TC.countHit(f, 0, 1, function(p)
+        return hitString(a0 + (a1 - a0) * p, o0 + (o1 - o0) * p, absorbed)
+      end, 0.3 * animK())
     end
   end
   play("hit" .. (attr and (attr:sub(1, 1):upper() .. attr:sub(2)) or ""))
@@ -508,7 +543,7 @@ function Present.statusTick(ev, seq)
     if ev.team then
       vm.team, vm.status = BU.deepCopy(ev.team), BU.deepCopy(ev.teamStatus)
       vm.hp, vm.maxHp, vm.rcv = ev.hp, ev.maxHp, ev.rcv
-      for slot = 1, 5 do refreshCard(slot) end
+      for slot = 1, #S.cards do refreshCard(slot) end
     end
     if ev.what == "poison" and ev.amount then
       vm.hp = ev.hp or vm.hp
@@ -647,7 +682,7 @@ function Present.enemyAction(ev, seq)
         local maxBefore = vm.maxHp
         vm.team, vm.status = BU.deepCopy(ev.team), BU.deepCopy(ev.teamStatus)
         vm.hp, vm.maxHp, vm.rcv = ev.hp, ev.maxHp, ev.rcv
-        for idx = 1, 5 do
+        for idx = 1, #S.cards do
           refreshCard(idx)
           if ev.action == "skillDelay" and vm.team[idx] then BU.delayCue(idx) end
         end

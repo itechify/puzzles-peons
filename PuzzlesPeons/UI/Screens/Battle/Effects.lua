@@ -449,8 +449,9 @@ end
 -- stage's intents, plates and chips and the team HP row stay readable. A board banner is part of the turn: it
 -- is gone once the presentation ends (its tween is not cosmetic, so FlushState finishes it) and the board is
 -- free again. Default: low in the stage, and it may outlive the turn.
+-- slam: the text drops in from 1.8x (the turn's combo total, #58) instead of the small pop.
 local BOARD_BANNER_Y = BOARD_Y + 150
-local function banner(str, sub, r, g, b, dur, where)
+local function banner(str, sub, r, g, b, dur, where, slam)
   local bn = S.banner
   bn:ClearAllPoints()
   if where == "board" then
@@ -473,7 +474,9 @@ local function banner(str, sub, r, g, b, dur, where)
     elseif t > dur - 0.25 then a = max(0, (dur - t) / 0.25)
     else a = 1 end
     bn:SetAlpha(a)
-    local sc = t < 0.15 and (0.7 + 0.3 * outBack(t / 0.15)) or 1
+    local sc
+    if slam then sc = t < 0.15 and (1.8 - 0.8 * outQuad(t / 0.15)) or 1
+    else sc = t < 0.15 and (0.7 + 0.3 * outBack(t / 0.15)) or 1 end
     bn.text:SetScale(sc)
   end, function() bn:Hide() end, nil, where ~= "board")
 end
@@ -543,7 +546,7 @@ local function enemyHitText(i, str, style, prefRow)
   style.avoid = S.calloutLanes[i]
   style.prefTop = prefRow
   local cx = (S.slots[i] and S.slots[i].cx) or CW / 2
-  floatText(str, style.x or cx, 0, style)
+  return floatText(str, style.x or cx, 0, style)
 end
 BU.enemyHitText = enemyHitText
 BU.enemyBox = enemyBox

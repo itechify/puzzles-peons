@@ -996,3 +996,24 @@ previews are presentation-pass hooks; this core patch does not edit those screen
   offers; `D.bookAwakenings(detail)` for the Book's chips beside the attribute line). `W.AwakeningChips` dims a locked chip and adds the board's
   padlock texture. The Upgrades panel's Awaken block reads `D.awakenRow(entry)`.
   `D.featureOpen("awaken")` (UI/Data/Features.lua) opens it with the first idol or the first unlock; it is never "used", so its hint always shows once.
+
+## Battle pacing presentation (#58, #59)
+
+- `UI/Screens/Battle/PaceRules.lua` (`BU.Pace`) holds the pure rules, loaded by `tests/pace_test.lua` beside the core:
+  `slotStages(events)` (each card's number before the combo multiplier and leader skills, after the combo multiplier, and
+  the attack total, from `attack.raw` and `attack.breakdown.combo/leader`), `baseOf(attack)`, `comboStyle(n)`, `bigTurn(n)`,
+  `stamps(team, combos, bonus, hpFraction, stages)`, `bossFloors(dungeonDef)`, `walkTimes(k, mode, boss)`,
+  `layerOffset(speed, p, width)`, `countValue(from, to, p)`.
+- `stamps` is the only place the screen reads leader skills: it runs `Skills.leaderAtk` per skill on the team from the
+  view-model before the move (`S.vm`, never the committed run, whose HP is already after the turn) and accepts the split
+  only when leader part x helper part equals every attack's `breakdown.leader`. The helper is the member flagged `helper`,
+  never a fixed slot.
+- `UI/Screens/Battle/TurnCount.lua` (`BU.TurnCount`) draws: card count-ups (`countCard`, which queues when given a
+  delay), the combo ring, the big-turn flash, the stamps, the enemy hit count-up and column shake. Present.lua decides when.
+  Stamps and the flash are state tweens, so `FlushState` and a skip put them at rest; count-ups stop when their pooled
+  frame is reused (`useId`) or dropped (`gone`).
+- `BoardView:PlaySteps(steps, { comboStyle = fn })`: the label style of the n-th "N Combo!"; without it the label is as
+  before.
+- Banners still never outlive the turn on the board, but the combo total now holds the sequence for its count
+  (`Present.comboTotal`'s step lasts until the last race ends). Measured hold from banner to first hit: 1.8 s full, 1.1 s
+  reduced, 0.26 s minimal (scenario `pace58`).

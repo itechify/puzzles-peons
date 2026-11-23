@@ -1687,3 +1687,28 @@ bind lasts 2 moves (`arugal_awoken_bind`). Re-measured on the merged tree (feat/
 | L22 evolved leader | 83 / 60 / 90 (14.2 / 16.7 / 13.7) | 80 / 60 / 90 (14.3 / 16.4 / 13.9) |
 
 Pooled, evolved leaders at level 20 are 72% (74% without the bind); the Kobold squad's evolved row is 50%, within a run of 30 of its 53%.
+
+## The turn count (#58)
+
+A move's result counts up on screen in the order Puzzle & Dragons uses. All of it is presentation: the core commits the
+turn first, and every number shown comes from its event log.
+
+1. Each combo pops with a ring and a "N Combo!" label. The label grows from 22 pt gold on the first combo to 36 pt
+   orange-red from the tenth, and the combo chime climbs the existing `combo` ladder.
+2. As a combo lands, each card of its colour hops and counts up by its share of the attack before the combo bonus and
+   the leader skills (the attack split over that colour's combos by orb count, as before).
+3. When the board settles, "N Combos!" slams in over the board with "x3.25 combo bonus" under it (and "+2 from skill" for
+   banked combos). The card numbers pop and race to the value with the combo bonus.
+4. "Leader x3" and "Helper x2" stamps land on the leader's and the helper's cards, and every card races to its attack
+   total. The event log only carries the two skills multiplied together, so the screen works the split out from the
+   leader skills and checks it against every attack. When it cannot match (the x8 cap, for one), a single stamp on the
+   leader shows the combined multiplier. No leader multiplier above x1 means no stamp and no second race.
+5. The attacks fly. Each enemy shows one number that counts up as the hits land, with a hit flash and a short shake of
+   its column. The WEAK!, RESIST, KILLER, PIERCE, BLOCKED, VOID and ABSORBED tags work as before.
+6. A turn of 7 or more combos adds a white flash and a short screen shake when the total lands.
+
+Timing at full animation: the race to the combo value starts 0.12 s after the banner and takes 0.35 s, stamps land from
+0.5 s at 0.26 s apart, and the last race takes 0.4 s; banner to first hit is about 1.8 s on a 10-combo turn. The animation
+setting scales all of it (reduced 0.6, minimal 0.15, about 0.26 s). A click, or a mouse-down on the board, skips to the
+end. "Damage numbers" off hides the enemy hit numbers. The screen loops over the battle's cards, so a team of six works
+the same way.
