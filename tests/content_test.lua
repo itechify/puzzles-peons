@@ -297,6 +297,29 @@ T.test("base creatures and enemies have distinct icons; forms may keep their bas
   end
 end)
 
+-- Lore pass: the recruit that drops is the creature you fought, with its colour (docs/DESIGN.md, Roster). Two drops cross to a
+-- different creature with another main colour; an enemy with the recruit's own key also shares its family.
+T.test("a recruit's main colour matches the enemy it drops from", function()
+  local cross = { murloc_streamrunner = "murloc_forager", rethilgore = "shadowfang_moonwalker" }
+  for _, key in ipairs(sortedKeys(ns.Enemies)) do
+    local e = ns.Enemies[key]
+    local c = e.recruit and ns.Creatures[e.recruit]
+    if c then
+      if cross[key] then
+        T.eq(cross[key], e.recruit, key .. " still drops " .. cross[key])
+        T.ok(c.attr ~= e.attr, key .. " is still an exception (else drop it from the list)")
+      else
+        T.eq(c.attr, e.attr, key .. " drops " .. e.recruit .. " of its own main colour")
+      end
+      if key == e.recruit then
+        T.ok(c.family == e.family or c.family2 == e.family, key .. " recruit shares the enemy's family")
+      end
+    end
+  end
+  T.eq(ns.Creatures.harvest_golem.family, "mechanical", "Harvest Golems are machines")
+  T.eq(ns.Creatures.harvest_reaper.family, "mechanical", "so is the Harvest Watcher")
+end)
+
 T.test("no dead picks: every creature has its own active and leader skill", function()
   local actives, leaders = {}, {}
   for _, key in ipairs(sortedKeys(ns.Creatures)) do

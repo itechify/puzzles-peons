@@ -109,7 +109,7 @@ Each row is independently checked in CDI/CMD/root. “NPC” is the public Class
 | `wailingGuardsman` / Wailing Guardsman | 3877 | 3226 | 7661 → 1011653 | `character/human/male/humanmale_hd.m2`; character customization / embedded textures. **HD**. ExtendedDisplayInfo 1474. Ghost look is a server aura in game; the bare display may render as a plain human. |
 | `tormentedOfficer` / Tormented Officer | 3873 | 3225 | 7661 → 1011653 | `character/human/male/humanmale_hd.m2`; character customization / embedded textures. **HD**. ExtendedDisplayInfo 1473. Ghost look is a server aura in game; the bare display may render as a plain human. |
 | `deathswornCaptain` / Deathsworn Captain | 3872 | 3224 | 7661 → 1011653 | `character/human/male/humanmale_hd.m2`; character customization / embedded textures. **HD**. ExtendedDisplayInfo 1472. Ghost look is a server aura in game; the bare display may render as a plain human. |
-| `tormentedSpirit` / Tormented Spirit | 1533 | 9534 | 144 → 123014 | `creature/banshee/banshee.m2`; bansheeskin.blp. A Silverpine Forest ghost, not a Keep NPC; chosen because the banshee mesh reads as a ghost by itself. |
+| `tormentedSpirit` / Tormented Spirit | 1533 | 9534 | 144 → 123014 | `creature/banshee/banshee.m2`; bansheeskin.blp. A Tirisfal Glades ghost (Classic NPC 1533), not a Keep NPC; chosen because the banshee mesh reads as a ghost by itself. |
 | `blackfathomMyrmidon` / Blackfathom Myrmidon | 4807 | 4762 | 332 → 125078 | `creature/nagamale/nagamale.m2`; nagamaleskinblack.blp, sirenreflect.blp. |
 | `blackfathomSeaWitch` / Blackfathom Sea Witch | 4805 | 4982 | 531 → 125069 | `creature/nagafemale/siren.m2`; sirenskinpurple.blp. |
 | `blackfathomTidePriestess` / Blackfathom Tide Priestess | 4802 | 4983 | 531 → 125069 | `creature/nagafemale/siren.m2`; sirenskinpurple.blp. |
@@ -136,6 +136,10 @@ Each row is independently checked in CDI/CMD/root. “NPC” is the public Class
 | `crowdPummeler960` / Crowd Pummeler 9-60 | 6229 | 6774 | 771 → 124208 | `creature/gnomespidertank/gnomebot.m2`; gnomespidertankskinred.blp. |
 | `mekgineerThermaplugg` / Mekgineer Thermaplugg | 7800 | 6980 | 853 → 124209 | `creature/gnomespidertank/gnomepounder.m2`; gnomespidertankskinred.blp, pilotskin_yellow_01.blp, pilotgoggles_yellow_01.blp. |
 | `mechanizedSentry` / Mechanized Sentry | 6233 | 6978 | 852 → 124865 | `creature/mechastrider/gnomemechastrider.m2`; gnomemechastriderskinred.blp. |
+| `harvestWatcher` / Harvest Watcher | 114 | 378 | 71 → 124235 | `creature/golemharvest/golemharvest.m2`; harvestgolemskingrey.blp, harvestgolembitsgrey.blp. |
+| `murlocTidecaller` / Murloc Tidecaller | 545 | 5293 | 31 → 125024 | `creature/murloc/murloc.m2`; sahauginskin.blp. |
+| `wailingBanshee` / Wailing Banshee | 10464 | 8782 | 144 → 123014 | `creature/banshee/banshee.m2`; bansheeskin.blp. |
+| `undertakerMordo` / Undertaker Mordo | 1568 | 1582 | 7233 → 959310 | `character/scourge/male/scourgemale_hd.m2`; character customization / embedded textures. **HD**. ExtendedDisplayInfo 142. |
 | `earthElemental` / archetype (path/skin only) | — | 69 | 69 → 123747 | `creature/elementalearth/elementalearth.m2`; rockelementalskinbrown.blp. |
 | `airElemental` / archetype (path/skin only) | — | 5187 | 591 → 122877 | `creature/airelemental/airelemental.m2`; airelementalskin.blp. |
 | `skeleton` / archetype (path/skin only) | — | 158 | 70 → 125942 | `creature/skeleton/skeleton.m2`; skeletonskin.blp. |
@@ -244,6 +248,10 @@ Icon names below omit the common interface/icons/ prefix and .blp suffix. Creatu
 | `crowdPummeler960` | 6774 | `creature/gnomespidertank/gnomebot.m2` | `inv_gizmo_01` | NPC 6229; CMD 771; model FDID 124208 |
 | `mekgineerThermaplugg` | 6980 | `creature/gnomespidertank/gnomepounder.m2` | `inv_gizmo_01` | NPC 7800; CMD 853; model FDID 124209 |
 | `mechanizedSentry` | 6978 | `creature/mechastrider/gnomemechastrider.m2` | `inv_gizmo_01` | NPC 6233; CMD 852; model FDID 124865 |
+| `harvestWatcher` | 378 | `creature/golemharvest/golemharvest.m2` | `spell_shadow_animatedead` | NPC 114; CMD 71; model FDID 124235 |
+| `murlocTidecaller` | 5293 | `creature/murloc/murloc.m2` | `inv_misc_head_murloc_01` | NPC 545; CMD 31; model FDID 125024 |
+| `wailingBanshee` | 8782 | `creature/banshee/banshee.m2` | `achievement_halloween_ghost_01` | NPC 10464; CMD 144; model FDID 123014 |
+| `undertakerMordo` | 1582 | `character/scourge/male/scourgemale_hd.m2` | `spell_shadow_animatedead` | NPC 1568; CMD 7233; model FDID 959310 |
 
 ### Family and effect icons
 
@@ -325,6 +333,10 @@ Existing murlocAggro and murlocAttack remain available with their original value
 - `blackfathomTidePriestess`: Shares purple siren mesh/skin with Sea Witch, not a unique priestess model.
 - `ghamooRa`: Shares red sea turtle mesh/skin with Akumai Snapjaw, with a distinct display scale.
 - `grubbis`: Shares green troglodyte mesh/skin with Irradiated Pillager, with a distinct display scale.
+- `harvestWatcher`: Lore pass: the contract Harvest Watcher's own display; the Harvest Reaper form uses Harvest Reaper 379.
+- `murlocTidecaller`: Lore pass: the Tidecaller's own display, replacing Old Murk-Eye's.
+- `wailingBanshee`: Lore pass: the Stratholme Wailing Banshee's own display, replacing Tormented Spirit's.
+- `undertakerMordo`: Lore pass: a Forsaken (Undead player mesh) worker for the Forsaken Gravedigger, replacing the Scourge zombie 1200. The HD outfit (CreatureDisplayInfoExtra 142) needs a client check.
 
 No running client interaction was used. Remaining checks are in-client framing, character customization, animation playback, and audio suitability/volume.
 

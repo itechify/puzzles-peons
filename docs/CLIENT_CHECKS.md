@@ -278,8 +278,8 @@ The audit looks for the client's UI extract beside the repo (`../bispector/_scra
   31 unique referenced skin payloads are in the client root but not cached locally; the
   evidence labels those explicitly. In-client streaming and skin appearance still need
   this check. All selected model and icon payloads were decoded and hashed locally.
-- No unchanged-display fallbacks. Ore Hauler, Ember Miner, Blazing Elemental and Surging
-  Elemental keep the base skin on a larger display; the other 32 change mesh, skin or outfit.
+- No unchanged-display fallbacks. Ore Hauler, Ember Miner, Blazing Elemental, Surging
+  Elemental and Harvest Reaper keep the base skin on a larger display; the other 31 change mesh, skin or outfit.
 
 | Form key | Display | Icon filename |
 |---|---:|---|
@@ -291,11 +291,11 @@ The audit looks for the client's UI extract beside the repo (`../bispector/_scra
 | `electrocutioner_6000_ascended` | 6891 | `spell_nature_chainlightning` |
 | `ember_miner` | 2153 | `spell_fire_flare` |
 | `fire_elemental_ascended` | 5488 | `spell_fire_elemental_totem` |
-| `forsaken_gravedigger_ascended` | 137 | `spell_shadow_raisedead` |
+| `forsaken_gravedigger_ascended` | 7117 | `spell_shadow_raisedead` |
 | `gelihast_ascended` | 5286 | `inv_spear_04` |
 | `ghamoo_ra_ascended` | 7046 | `inv_shield_06` |
 | `gnome_tinker_ascended` | 7006 | `inv_misc_gear_06` |
-| `harvest_golem_ascended` | 378 | `inv_misc_gear_04` |
+| `harvest_golem_ascended` | 379 | `inv_misc_gear_04` |
 | `hogger_ascended` | 603 | `inv_misc_monsterclaw_03` |
 | `human_peasant_ascended` | 2441 | `inv_helmet_03` |
 | `kobold_laborer_ascended` | 511 | `inv_crate_03` |
@@ -315,7 +315,7 @@ The audit looks for the client's UI extract beside the repo (`../bispector/_scra
 | `shadowfang_moonwalker_ascended` | 1098 | `ability_mount_whitedirewolf` |
 | `timber_wolf_ascended` | 2352 | `spell_nature_spiritwolf` |
 | `tormented_spirit_ascended` | 10698 | `spell_shadow_possession` |
-| `twilight_acolyte_ascended` | 11824 | `spell_shadow_twilight` |
+| `twilight_acolyte_ascended` | 2894 | `spell_shadow_twilight` |
 | `water_elemental_ascended` | 5489 | `spell_frost_summonwaterelemental_2` |
 | `winter_wolf` | 801 | `inv_misc_pelt_wolf_01` |
 | `young_forest_bear_ascended` | 707 | `ability_racial_bearform` |
@@ -493,3 +493,17 @@ Nothing here uses a new WoW API. In the client, look at:
       id from `Content/AssetIds.lua` and the fallback (tab click, coin, gem, quest complete, epic loot toast) plays instead.
 - No new WoW API: textures with blend modes and rotation, RegisterForClicks, GetCursorPosition, IsMouseButtonDown, PlayerModel and HasAnimation are
   already used elsewhere.
+
+## Creature lore pass (models and portraits)
+
+The displays below come from each Classic NPC and resolve in this build's tables (`tools/extract/verified-assets.json`,
+`tools/extract/evolution-assets.json`). The emulator draws only a placeholder for a model, so none of them has been seen yet.
+- [ ] Team and Book cards, battle stage and the Prize-o-Matic show for each: Harvest Watcher (378, grey golem), Harvest Reaper (379, the brown golem
+      a size up from the Harvest Golem's 367), Murloc Tidecaller (5293, no longer Old Murk-Eye's grey 5243), Wailing Banshee (8782, a larger banshee than
+      the Tormented Spirit's 9534).
+- [ ] The three HD player-mesh displays render dressed, not as a bare body: Forsaken Gravedigger (Undertaker Mordo, 1582, Undead male, outfit 142),
+      Grave Warden (Deathguard Elite, 7117, outfit 4811) and Twilight Adept (Twilight Loreseeker, 2894, dwarf, outfit 1199). If one shows unclothed or
+      the wrong race, put back its old display (1200 zombie, 137 ghoul, 11824) in `Content/AssetIds.lua` or `tools/extract/evolution_art.json`.
+- [ ] The Harvest Watcher still plays the harvest golem sounds (its asset key is now `harvest_watcher`; `UI/Screens/Battle.lua` matches "harvest").
+- [ ] New portraits read at card size: Prowler `Ability_Tracking`, Murloc Warrior `Ability_Warrior_Cleave`, Shadowfang Ragetooth
+      `INV_Misc_MonsterClaw_02`, Crowd Pummeler 9-60 `INV_Gizmo_01` (recruit and enemy).

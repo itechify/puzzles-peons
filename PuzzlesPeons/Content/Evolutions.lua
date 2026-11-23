@@ -30,7 +30,7 @@ local forms = {
   { "shadowfang_moonwalker", "shadowfang_moonwalker_ascended", "Moonfang Stalker" },
   { "shadowfang_darksoul", "shadowfang_darksoul_ascended", "Moonfang Mender" },
   { "tormented_spirit", "tormented_spirit_ascended", "Restless Wraith" },
-  { "gelihast", "gelihast_ascended", "Deep Warlord" },
+  { "gelihast", "gelihast_ascended", "Warlord Gelihast" },
   { "ghamoo_ra", "ghamoo_ra_ascended", "Ancient Ghamoo-ra" },
   { "twilight_acolyte", "twilight_acolyte_ascended", "Twilight Adept" },
   { "mekgineer_thermaplugg", "mekgineer_thermaplugg_ascended", "Overlord Thermaplugg" },
@@ -83,6 +83,13 @@ local skillNames = {
   ember_miner = { leader = "Ember Vein" },
   rime_elemental = { leader = "Frozen Tide" },
 }
+-- Flavor of the forms whose base's line would contradict them (a grown bear called half grown). Every other form keeps
+-- its base's flavor; the branch pairs get theirs from Content/EvolutionSkills.lua.
+local formFlavor = {
+  young_forest_bear_ascended = "Fully grown now, and still eating your lunch.",
+  black_whelp_ascended = "Outgrew the crate marked 'NOT WHELPS'. Then outgrew the ship.",
+  kobold_vermin_ascended = "Not so small now, and still certain the candle is his.",
+}
 -- Fold the family HP bonus into a compatible stat effect. Split a multi-family scope so
 -- other families keep their old multipliers; attribute/global scopes remain separate.
 local function boostFamilyHp(effects, family, mult)
@@ -131,6 +138,7 @@ local function register(row, branch)
   form.maxLevel = ns.RarityCap[form.rarity]
   form.evolvedFrom, form.evolvesTo = base, nil
   form.evolveItem, form.evolveGold, form.evolutionChoices = nil, nil, nil
+  form.flavor = formFlavor[key] or form.flavor
   -- Awakenings (#5): the base's list plus the form's own orb (a branch form's new colour), so a form has one more (at most 5).
   form.awakenings = ns.Util.copy(c.awakenings or {})
   if #form.awakenings < 5 then form.awakenings[#form.awakenings + 1] = "enhanced_" .. (branch and row[4] or c.attr) end

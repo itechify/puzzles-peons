@@ -243,7 +243,7 @@ ns.Leaders = {
   big_bad_hogger = { name = "Big Bad Hogger",
     effects = { { kind = "stat", families = { "gnoll", "beast" }, hp = 1.5, atk = 2 } } },
   harvest_time = { name = "Harvest Time",
-    effects = { { kind = "stat", family = "elemental", hp = 1.5 }, { kind = "healMult", mult = 1.5 } } },
+    effects = { { kind = "stat", family = "mechanical", hp = 1.5 }, { kind = "healMult", mult = 1.5 } } },
   brotherhood = { name = "Brotherhood",
     effects = { { kind = "stat", family = "defias", atk = 2 }, { kind = "moveTime", seconds = 1 } } },
   torch_the_fields = { name = "Torch the Fields",

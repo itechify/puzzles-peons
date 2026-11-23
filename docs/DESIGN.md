@@ -373,7 +373,7 @@ The evolved leaders match Hogger's flat x2 when their condition fails and beat i
 | Murloc Forager | Elwynn: Murloc Streamrunner 15% |
 | Riverpaw Brute | Elwynn: Riverpaw Runt 12%; Westfall: Brute 15% (*Rampage*: Gnoll ATK x1.5 for 2 turns) |
 | Hogger (3 stars) | Elwynn boss (*Big Bad Hogger*: Gnoll and Beast HP x1.5, ATK x2; *Savage Rend*: strike x6) |
-| Harvest Golem, Riverpaw Mystic | Westfall: 12% each (Golem: *Thresh*, reroll; Mystic: *Healing Wave*, heal 5x RCV) |
+| Harvest Golem, Riverpaw Mystic | Westfall: 12% each (Golem: Machine, Fire/Nature, *Thresh*, reroll; *Harvest Time*: Machine HP x1.5, Heal x1.5. Mystic: Holy/Nature, *Healing Wave*, heal 5x RCV) |
 | Defias Bandit | Westfall: Trapper 15%, Watchman elite 20%; Deadmines: Overseer 12% (*Brotherhood*: Defias ATK x2, +1 s) |
 | Murloc Coastrunner | Westfall 15% |
 | Fire / Water / Earth Elemental | Westfall: Defias Evoker / Brine Elemental / Dust Devil, 12% each (Fire leads *Elemental Fury*: Elemental ATK x1.5, x3.5 with Fire, Frost and Nature matched; Water *Rising Tide*; Earth *Bedrock*) |
@@ -390,9 +390,27 @@ The evolved leaders match Hogger's flat x2 when their condition fails and beat i
 | Electrocutioner 6000 (3 stars) | Gnomeregan floor-4 boss (Machine, Nature; *Megavolt*: 20% of every enemy's current HP; *High Voltage*: Nature ATK x1.5, x2.5 at 4+ combos) |
 | Mekgineer Thermaplugg (3 stars) | Gnomeregan final boss (Gnome and Machine, Fire/Nature; *King of Gnomeregan*: Gnome and Machine ATK x2, x2.5 at 5+ combos, 15% less damage; *Overdrive*: +2 s, 3 Fire and 3 Nature orbs) |
 | Mechano-Tank | Gnomeregan: Mechano-Tank 15%, Crowd Pummeler 9-60 elite 20% (Machine, Fire; *Defusal Kit*: every bomb and Blight orb to Fire; *Armor Plating*: Machine HP x1.5, 10% less damage). Evolves to **Crowd Pummeler 9-60** (needs Thermaplugg's Gyro-Core, level 12, 1,400 gold; *Pummel Protocol*: Machine HP x1.3, ATK x2, x3 at 4+ combos; *Pummel*: defuse and a x5 Fire strike) |
-| Leper Gnome | Gnomeregan: Leper Gnome 15% (Gnome, Nature/Shadow; *Scrub Down*: cleanse and 3 Nature orbs; *Survivors*: Gnome HP x1.5, RCV x1.5) |
+| Leper Gnome | Gnomeregan: Leper Gnome 15% (Gnome, Shadow/Nature; *Scrub Down*: cleanse and 3 Nature orbs; *Survivors*: Gnome HP x1.5, RCV x1.5) |
 
-Foe Reaper 4000 and Gilnid drop nothing. Recruit **pity**: each miss adds 5% to that creature's chance until it drops. A defeat or
+Foe Reaper 4000 and Gilnid drop nothing.
+
+**A recruit's main colour matches the enemy it drops from**, as in PAD, where the monster that joins you is the one you fought. Two drops
+cross to a different creature with a different main colour: the Frost Murloc Streamrunner drops the Nature Murloc Forager, and the
+Nature elite Rethilgore drops the Shadow Shadowfang Moonwalker (whose Nature sub matches him).
+
+**Lore liberties** (kept on purpose; each has a reason, so there is no need to audit them again):
+- Murloc Streamrunner, the Frost enemy, drops the Nature Murloc Forager: the tutorial needs a Frost enemy for Fire leaders to hit.
+- The Riverpaw Mystic recruit is Holy/Nature to match its Holy enemy. The enemy stays Holy for dungeon tuning: a Nature Mystic
+  would make Westfall floor 2 all Nature.
+- The Leper Gnome recruit is Shadow/Nature to match its Shadow enemy. The enemy stays Shadow for dungeon tuning, so Frost does
+  not double against nearly every Gnomeregan enemy (Revision 7). Its kit stays Nature: Scrub Down and Enhanced Nature.
+- Kobold Tunneler is Frost (Revision 1, the underground stream). Kobold Laborer is Holy as candlelight, the Kobold squad's healer.
+- Twilight Acolyte has a Holy sub as the Peon squad's helper. Shadowfang Darksoul has a Holy sub as the Keep's healer.
+- Starter evolution trophies cross dungeons by design. Each trophy's flavor names the creature it evolves.
+- Defias Conjurer keeps its Fire kit and its imp portrait: an imp is a fire demon. Classic Conjurers summon voidwalkers, but the
+  voidwalker icon belongs to the Arugal's Voidwalker enemy, and a recruit may not wear another enemy's icon (`tests/content_test.lua`).
+- Footman is in the Peon family: there is no soldier family.
+- Rhahk'Zor is in the Defias family. That is his allegiance; he is an ogre. Recruit **pity**: each miss adds 5% to that creature's chance until it drops. A defeat or
 abandon keeps its misses but never resets pity.
 
 ## Dungeons (`Content/Dungeons.lua`)
@@ -757,6 +775,45 @@ Candles (`how`), or the shop does not list it.
 
 ## Pacing targets
 
+**Creature lore pass.** Four colour or family changes reach the sim: Hogger the enemy is Nature like the recruit (it was Shadow), the
+Harvest Golem and Harvest Watcher are Machines (were Elemental; *Harvest Time* now gives Machine HP x1.5), the Riverpaw Mystic recruit
+is Holy/Nature (was Nature/Holy) and the Leper Gnome recruit Shadow/Nature (was Nature/Shadow), each matching its enemy. Their
+evolved forms follow: Holy and Shadow essence, Enhanced Holy and Enhanced Shadow. The kits stay: Healing Wave and Enhanced Nature on the
+Mystic, Scrub Down's Nature orbs, the cleanse and Enhanced Nature on the Leper Gnome. Medal eligibility is unchanged, since the colour
+medals check main or sub. Default table (30 runs, 160 samples) against the table before: 90 of 102 rows are byte-identical; the 12 that
+moved contain Hogger (Elwynn), the golem and the Mystic (the elemental roster) or the Leper Gnome (the gnomes roster).
+
+| Row | Win % before / after | Turns before / after | HP left before / after |
+|---|---|---|---|
+| murloc elwynn L1 | 100 / 100 | 11.1 / 8.9 | 80 / 89 |
+| murloc elwynn L3 | 100 / 100 | 9.9 / 8.1 | 89 / 94 |
+| kobold elwynn L1 | 100 / 100 | 11.1 / 13.9 | 91 / 96 |
+| kobold elwynn L3 | 100 / 100 | 9.8 / 12.3 | 97 / 97 |
+| peon elwynn L1 | 100 / 100 | 10.4 / 11.6 | 77 / 75 |
+| peon elwynn L3 | 100 / 100 | 8.6 / 9.6 | 91 / 93 |
+| elemental westfall L6 | 100 / 100 | 15.5 / 17.7 | 84 / 85 |
+| elemental deadmines L12 | 100 / 100 | 17.9 / 18.1 | 94 / 90 |
+| gnomes blackfathom L22 | 57 / 83 | 14.0 / 14.7 | 73 / 63 |
+| gnomes blackfathom L24 | 73 / 77 | 14.2 / 14.7 | 64 / 66 |
+| gnomes gnomeregan L24 | 87 / 83 | 13.1 / 13.6 | 69 / 67 |
+| gnomes gnomeregan L25 | 90 / 83 | 13.1 / 13.5 | 71 / 69 |
+
+The elemental roster keeps the golem: it still wins every run, so there was no need to swap in the Tidewall Elemental.
+A Nature Hogger takes double damage from Frost and half from Fire, and Holy no longer doubles on him. Every starter still clears
+normal Elwynn every time; the Murloc squad is about 2 turns faster and the Kobold squad about 3 turns slower, which is the colour wheel
+at work, so the Kobold squad is left alone. The Elwynn Swift medal stays at 9 turns: the pooled p25 of the medals run (40 runs) is 9
+before and after (p50 11 to 12). Heroic Elwynn with the helper (`elwynn heroic`, 40 runs; win % at L8 / L10): Murloc 63 / 83 to
+78 / 80, Kobold 98 / 100 to 95 / 100, Peon 73 / 88 to 48 / 73. At 100 runs the Peon row is 64 / 85 before and 45 / 73 after, under the
+60 to 80% Heroic band at L8. No small change brought it back, so the Peon squad is unchanged too (100 runs, L8 / L10): a Frost sub on
+the Forsaken Gravedigger 43 / 74, that plus Enhanced Frost Orbs 48 / 75; Enhanced Attack on the Human Peasant changed nothing at
+40 runs (48 / 75). Its Elwynn helper, the Fire Kobold Miner, now does half damage to Hogger. The tutorial floor (`tools/sim/tutorial.lua`)
+does not meet Hogger and is unchanged.
+
+The opt-in `evolutions` set (30 runs) moves on the four rosters with the Riverpaw Mystic or the Leper Gnome; the other seven rows are
+byte-identical. Win % before / after, mean winning turns before / after: Elder Wolf 100 / 100, 11.9 / 11.9; Winter Wolf 100 / 100,
+17.8 / 17.1; Hogger the Dread 80 / 97, 23.3 / 23.0; Overlord Thermaplugg 97 / 97, 12.3 / 12.9. (The "before" here is the tree just
+before this pass; the #51 table further down is older.)
+
 Awakening unlocks (#54) leave the default table unchanged (a sim team is fully unlocked unless `AWOKEN` says otherwise); the arrival model and
 its numbers are in "Unlocking awakenings (#54)".
 
@@ -927,7 +984,7 @@ existing skill policy, not an isolated leader multiplier or optimal human play.
 | Hogger the Dread | 70 / 87 | 27.5 / 24.9 |
 | Master VanCleef | 37 / 40 | 22.1 / 21.0 |
 | Rhahk'Zor the Huge | 47 / 57 | 22.2 / 21.6 |
-| Deep Warlord | 83 / 90 | 16.6 / 15.4 |
+| Warlord Gelihast | 83 / 90 | 16.6 / 15.4 |
 | Overlord Thermaplugg | 90 / 90 | 12.9 / 12.8 |
 
 The attack branches trade safety for faster clears. Deep Miner's mean HP left rises from
@@ -1285,7 +1342,7 @@ Six active effect kinds, all usable by creatures and by supplies (`Content/Skill
 
 The timers (`run.status.bonusCombos`, `run.status.noSkyfall = {turns}`) are optional run fields, repaired by `Run.validate`, so no save version changes.
 
-**Roster additions** (five 2-star creatures, `contractOnly`): Harvest Watcher (key `harvest_reaper`; Fire/Nature elemental, *Reaping Hour*: board to Fire, Nature and Heal, cooldown 8),
+**Roster additions** (five 2-star creatures, `contractOnly`): Harvest Watcher (key `harvest_reaper`; Fire/Nature machine, *Reaping Hour*: board to Fire, Nature and Heal, cooldown 8),
 Kobold Gemcutter (*Gem Seam*: bottom row Fire, 6), Tidewall Elemental (*Tide Pillar*: left column Frost, 6), Master Tinker (Gnome, *Overclock Team*: haste 2, 6)
 and Wailing Banshee (*Dead Calm*: no skyfall for 2 turns and 2 extra combos, 8). Each reuses an existing creature's model and has a modest leader skill (Master Tinker's Quick Fix is +1 s and x2 ATK at 4+ combos).
 No enemy drops them, so no drop table and no RNG stream changed: like the starter-only creatures they are obtained from the contract board (pick one, win three runs).
@@ -1534,7 +1591,7 @@ The rules themselves are in "Integration rule corrections (#52, core)" above.
   owned, so the book can reach its total. While a second copy of the base is still unevolved, the form stays "seen".
   A seen evolved form says "Evolve Timber Wolf to see its stats, skills and story." (a form is never recruited).
 - **Form skill names.** The 36 generated forms have an active and a leader skill name of their own (Black Drake:
-  *Drake's Breath*, *Dragon's Feast*). The contract-only Fire/Nature elemental is Harvest Watcher (key
+  *Drake's Breath*, *Dragon's Feast*). The contract-only Fire/Nature machine is Harvest Watcher (key
   `harvest_reaper`), so the evolved Harvest Golem is the only Harvest Reaper.
 - **The Proving Grounds card** shows the next rank and what it takes ("Scored: rank S from 1,700 points" before a
   scored win, then "Best rank A: 1,693 points    S from 1,700"), from the content's thresholds. Its tooltip lists every
@@ -1602,7 +1659,7 @@ Heroic Archmage Arugal opens with a 2-move Awoken Bind (`arugal_awoken_bind`, hi
 Generated evolved forms (`Content/Evolutions.lua`, `ns.FormAwakenings`) get one each on top of their base's list and Enhanced Orbs: Two-Pronged on the
 Reef Runner, Deep Miner, Elder Wolf and Defias Enforcer; L-Shape Heal on the Riverpaw Elder and Deep Oracle; Rows on the Surging Elemental (Frost), Ember
 Miner (Fire), Electro 9000 (Nature), Twilight Adept (Shadow) and Shire Steward (Holy); Void Piercer on the Blazing Elemental and Black Drake; Recover
-Bind on the Moonfang Mender; Machine, Undead and Naga Killer on the Gearmaster, Grave Warden and Deep Warlord; Resist Poison, Blight, Bind and Rush on
+Bind on the Moonfang Mender; Machine, Undead and Naga Killer on the Gearmaster, Grave Warden and Warlord Gelihast; Resist Poison, Blight, Bind and Rush on
 the Irradiated Veteran, Granite Elemental, Forest Guardian and Restless Wraith. Four recruits swap one entry: the Riverpaw Brute adds Two-Pronged, Hogger
 has Beast Killer for Enhanced Attack, Rhahk'Zor Two-Pronged for an Enhanced HP, Ghamoo-ra Resist Bind for an Enhanced HP.
 
