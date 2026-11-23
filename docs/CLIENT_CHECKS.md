@@ -507,3 +507,13 @@ The displays below come from each Classic NPC and resolve in this build's tables
 - [ ] The Harvest Watcher still plays the harvest golem sounds (its asset key is now `harvest_watcher`; `UI/Screens/Battle.lua` matches "harvest").
 - [ ] New portraits read at card size: Prowler `Ability_Tracking`, Murloc Warrior `Ability_Warrior_Cleave`, Shadowfang Ragetooth
       `INV_Misc_MonsterClaw_02`, Crowd Pummeler 9-60 `INV_Gizmo_01` (recruit and enemy).
+
+## Stage scenery (#60, once #59 draws it)
+
+The drafts were made in the emulator, which has no 3D models: every enemy there is the portrait fallback.
+
+- [ ] The Deadmines layers load from `Media\Stage` (TGA, no extension in the path) and tile with no seam at UI scale 1.0 and 0.64,
+      also while they scroll (bilinear filtering at a tile edge shows no line).
+- [ ] Real enemy models stand on the track (feet near y = 122 of the stage), not floating over it or sunk into the plank walk; a big
+      boss (Rhahk'Zor) still fits under the banners.
+- [ ] Names, hit numbers (gold holy and WEAK! numbers over a lantern), HP bars, intents and chips stay readable over the art.

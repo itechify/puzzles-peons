@@ -1687,3 +1687,16 @@ bind lasts 2 moves (`arugal_awoken_bind`). Re-measured on the merged tree (feat/
 | L22 evolved leader | 83 / 60 / 90 (14.2 / 16.7 / 13.7) | 80 / 60 / 90 (14.3 / 16.4 / 13.9) |
 
 Pooled, evolved leaders at level 20 are 72% (74% without the bind); the Kobold squad's evolved row is 50%, within a run of 30 of its 53%.
+
+### Stage scenery (#60)
+
+Each dungeon gets painted scenery behind its enemies in three layers that scroll at different speeds, so walking
+between floors feels like moving through a place: a far wall that drifts slowly, props in the middle, and the floor the
+enemies stand on, which moves with the camera. The art keeps the stage dark where text sits (names, hit numbers, HP
+bars, intents), with the brightest spots (lanterns) small, so the numbers stay readable over them.
+
+- **The Deadmines** (drafts, for approval before the other six): hewn rock with a timber lintel, posts and braces,
+  hanging lanterns that light the rock round them, and a cave mouth onto the cove with the Defias ship at anchor under
+  moonlight; in the middle, Defias banners, ore carts, crates, barrels and tools, and a lantern on a crate; the floor
+  is a mine track in ballast with a plank walk in front that falls into shadow.
+- Speeds: far 0.25, middle 0.6, floor 1 (the battle prototype's ratios).

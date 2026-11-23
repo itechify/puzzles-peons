@@ -35,3 +35,20 @@ for name in layers:
 print(len(layers), 'prize layers checked;', len(art_bad), 'bad')
 for b in art_bad: print(b)
 if not layers: print('no prize layers found'); art_bad.append(('LAYERS', 'not found'))
+
+# #60: every stage layer in Content/StageArt.lua is a power-of-two, 32-bit uncompressed TGA in Media/Stage with its
+# PNG twin, and its size matches the entry's width and height.
+src = open('PuzzlesPeons/Content/StageArt.lua', encoding='utf-8').read()
+stage = re.findall(r'tex = DIR \.\. "([a-z_]+)", width = (\d+), height = (\d+)', src)
+stage_bad = []
+for name, sw, sh in stage:
+    tga = os.path.join('PuzzlesPeons', 'Media', 'Stage', name + '.tga')
+    if not os.path.isfile(tga) or not os.path.isfile(tga[:-4] + '.png'):
+        stage_bad.append((name, 'missing')); continue
+    head = open(tga, 'rb').read(18)
+    _, _, itype, _, _, _, _, _, w, h, bpp, _ = struct.unpack('<BBBHHBHHHHBB', head)
+    if itype != 2 or bpp != 32 or w & (w - 1) or h & (h - 1) or (w, h) != (int(sw), int(sh)):
+        stage_bad.append((name, 'type %d, %d bpp, %dx%d (entry %sx%s)' % (itype, bpp, w, h, sw, sh)))
+print(len(stage), 'stage layers checked;', len(stage_bad), 'bad')
+for b in stage_bad: print(b)
+if not stage: print('no stage layers found'); stage_bad.append(('StageArt', 'not found'))

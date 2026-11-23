@@ -53,6 +53,7 @@ Content\EvolutionSkills.lua
 Content\Shop.lua
 Content\PrizeQuips.lua
 Content\Latents.lua
+Content\StageArt.lua
 
 # Presentation
 UI\Theme.lua
