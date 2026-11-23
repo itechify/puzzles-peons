@@ -25,6 +25,41 @@ local solid = BU.solid
 local newHpBar = BU.newHpBar
 local newChips = BU.newChips
 
+-- Chip icons of the team's cuts (#52): each has its own, so an unlabelled chip still says which it is. All four are
+-- icons the addon already uses (the attack intent, Wither's own action, Scramble's own action, the Swift medal's watch).
+ACTION_ICON.atkDown = "Interface\\Icons\\INV_Sword_04"
+ACTION_ICON.rcvDown = "Interface\\Icons\\Spell_Shadow_ShadowMend"
+ACTION_ICON.leaderSwap = "Interface\\Icons\\Spell_Nature_Sleep"
+ACTION_ICON.skillDelay = "Interface\\Icons\\INV_Misc_PocketWatch_01"
+
+local ATTR_NAME = { fire = "Fire", frost = "Frost", nature = "Nature", holy = "Holy", shadow = "Shadow" }
+local function attrName(attr) return ATTR_NAME[attr] or tostring(attr or "") end
+
+-- A member whose cooldown was pushed past its maximum (Skill Drain): how many turns over, else nil.
+local function delayedBy(m)
+  if not (m and m.active) then return nil end
+  local over = (tonumber(m.cd) or 0) - (tonumber(m.cdMax) or 0)
+  return (tonumber(m.cdMax) or 0) > 0 and over > 0 and over or nil
+end
+
+-- The attribute the team attacks as while a change runs (Shadow Shift, Kindle the Ranks): attr, turns left, how
+-- many members, and whose change it is ("active": the team's own skill, "enemy", nil: an older run that does not
+-- say). nil when nobody is changed.
+local function teamAttrChange(vm)
+  local attr, turns, n, source = nil, 0, 0, nil
+  for _, m in ipairs(vm.team or {}) do
+    local ch = m.attributeChange
+    if type(ch) == "table" then
+      n = n + 1
+      attr = attr or m.attr
+      source = source or ch.source
+      if (tonumber(ch.turns) or 0) > turns then turns = ch.turns end
+    end
+  end
+  if n == 0 then return nil end
+  return attr, turns, n, source
+end
+
 local function buildTeam(s)
   s.cards = {}
   local total = 5 * CARD_W + 4 * CARD_GAP
@@ -61,6 +96,13 @@ local function buildTeam(s)
     sub:SetSize(14, 14)
     sub:SetPoint("TOPLEFT", border, "TOPLEFT", -2, 2)
     c.sub = sub
+    local plusBg = solid(c, "OVERLAY", 0, 0, 0, 0.85)
+    plusBg:SetSize(30, 12)
+    plusBg:SetPoint("TOPLEFT", border, "TOPLEFT", 1, -14)
+    c.plusBg = plusBg
+    c.plusPoints = text(c, 11, "OUTLINE", "OVERLAY")
+    c.plusPoints:SetPoint("CENTER", plusBg, "CENTER", 0, 0)
+    c.plusPoints:SetTextColor(1, 0.88, 0.3)
     local lv = text(c, 11, "OUTLINE")
     lv:SetTextColor(0.85, 0.82, 0.75)
     c.level = lv
@@ -212,6 +254,10 @@ local function refreshCard(slotIdx)
   if not m then c:Hide() return end
   c:Show()
   c.icon:SetTexture(creatureIcon(m.key))
+  local plus = ns.UI.Data.plusLabel(m)
+  c.plusPoints:SetText(plus)
+  c.plusPoints:SetShown(plus ~= "")
+  c.plusBg:SetShown(plus ~= "")
   local r, g, b = orbColor(m.attr)
   c.border:SetColorTexture(r, g, b, 1)
   if m.sub then
@@ -221,7 +267,9 @@ local function refreshCard(slotIdx)
     c.sub:Hide()
   end
   c.level:SetText("Lv" .. fmtInt(m.level or 1))
-  c.lead:SetText(slotIdx == 1 and "Lead" or (m.helper and "Help" or ""))
+  local swap = S.vm.status.leaderSwap
+  if slotIdx == 1 and swap then c.level:SetText("") end
+  c.lead:SetText(slotIdx == 1 and (swap and ("Lead " .. fmtInt(swap.turns)) or "Lead") or (m.helper and "Help" or ""))
   layoutFooter(c)
   local bound = (m.bound or 0) > 0
   c.boundShade:SetShown(bound)
@@ -231,6 +279,8 @@ local function refreshCard(slotIdx)
   local hasActive = m.active and ns.Actives and ns.Actives[m.active]
   local ready = hasActive and (m.cd or 0) <= 0 and not bound
   c.cd:SetText(hasActive and (ready and "" or fmtInt(m.cd or 0)) or "")
+  -- A delayed skill (pushed past its cooldown by an enemy) counts down in red.
+  if delayedBy(m) then c.cd:SetTextColor(1, 0.42, 0.36) else c.cd:SetTextColor(1, 1, 1) end
   c.cdbg:SetShown(hasActive and not ready)
   c.cd:SetShown(hasActive and not ready)
   c.ready:SetShown(ready and true or false)
@@ -255,6 +305,20 @@ local function boundCue(slotIdx)
   end, nil, nil, true)
 end
 
+-- Delay draws attention to the raised cooldown badge.
+local function delayCue(slotIdx)
+  local c = S.cards[slotIdx]
+  if not c then return end
+  local k = BU.animK()
+  c.glow:SetVertexColor(1, 0.25, 0.2)
+  if c.glowTween then c.glowTween.dead = true end
+  c.glowTween = S.tw:Add(0.1 + 0.5 * k, function(p) c.glow:SetAlpha(0.9 * (1 - p)) end, nil, nil, true)
+  S.tw:Add(0.05 + 0.25 * k, function(p)
+    c.cd:SetScale(p >= 1 and 1 or (1 + 0.35 * math.sin(p * math.pi)))
+  end, nil, nil, true)
+end
+BU.delayCue = delayCue
+
 -- Team status chips: debuffs (red border) on the left of the HP bar, buffs (green) on the right.
 local function teamStatusEntries(vm)
   local bad, good = {}, {}
@@ -265,6 +329,48 @@ local function teamStatusEntries(vm)
   end
   if st.haste then
     bad[#bad + 1] = { icons.lightningBolt or ACTION_ICON.haste, "Rushed " .. fmtInt(st.haste.turns), fmtInt(st.haste.turns), debuff = true }
+  end
+  for _, key in ipairs({ "atkDown", "rcvDown" }) do
+    local effect = st[key]
+    if effect then
+      local label = (key == "atkDown" and "ATK -" or "RCV -") .. fmtInt(effect.reduce * 100) .. "% " .. fmtInt(effect.turns)
+      bad[#bad + 1] = { ACTION_ICON[key], label, fmtInt(effect.turns), debuff = true }
+    end
+  end
+  -- Skill Drain: some skill is pushed past its cooldown. The chip counts the turns still over, the most of any card.
+  local delayed = 0
+  for _, m in ipairs(vm.team or {}) do
+    local over = delayedBy(m)
+    if over and over > delayed then delayed = over end
+  end
+  if delayed > 0 then
+    bad[#bad + 1] = { ACTION_ICON.skillDelay, "Delayed +" .. fmtInt(delayed), "+" .. fmtInt(delayed), debuff = true }
+  end
+  -- Scramble: another member leads for a few turns.
+  if st.leaderSwap then
+    local turns = fmtInt(st.leaderSwap.turns or 0)
+    bad[#bad + 1] = { ACTION_ICON.leaderSwap, "Swapped " .. turns, turns, debuff = true }
+  end
+  -- An attribute change: the orb the team attacks as. An enemy's (Shadow Shift) is a debuff, the team's own
+  -- (Kindle the Ranks) a buff; a run saved before the core marked the source gets a neutral chip.
+  local attr, attrTurns, _, attrSource = teamAttrChange(vm)
+  if attr then
+    local chip = { ns.OrbArt.Media(attr), "As " .. attrName(attr) .. " " .. fmtInt(attrTurns), fmtInt(attrTurns), full = true }
+    if attrSource == "active" then
+      good[#good + 1] = chip
+    elseif attrSource == "enemy" then
+      chip.debuff = true
+      bad[#bad + 1] = chip
+    else
+      chip.neutral, chip.color = true, { 1, 0.9, 0.6 }
+      bad[#bad + 1] = chip
+    end
+  end
+  -- Awoken Bind (#17): an awakening icon, greyed, with the turns left.
+  if st.awokenBind then
+    local a = ns.Awakenings and ns.Awakenings.enhanced_combos
+    bad[#bad + 1] = { a and a.icon or ACTION_ICON.veil, "Awakenings off " .. fmtInt(st.awokenBind.turns),
+      fmtInt(st.awokenBind.turns), debuff = true, grey = true }
   end
   local veil = BU.veilEntry(st)   -- Revision 5: Veil of Shadow
   if veil then bad[#bad + 1] = veil end
@@ -277,6 +383,7 @@ local function teamStatusEntries(vm)
   for _, b in ipairs(st.buffs or {}) do
     good[#good + 1] = { icons.battleShout or ACTION_ICON.enraged, "ATK up " .. fmtInt(b.turns), fmtInt(b.turns) }
   end
+  if BU.activeFxChips then BU.activeFxChips(st, good) end -- banked combos and No Skyfall (Battle/ActiveFx.lua)
   return bad, good
 end
 
@@ -312,6 +419,28 @@ function Battle._cardTooltip(owner, slotIdx)
     if slotIdx == 1 and m.leader then lines[#lines + 1] = { "Leader · " .. D.leader(m.leader), "good" } end
     if m.helper and m.leader then lines[#lines + 1] = { "Helper · " .. D.leader(m.leader), "good" } end
   end
+  -- A guild helper borrowed for this run (#39).
+  local UD = ns.UI and ns.UI.Data
+  local assistLine = UD and UD.assistLine and UD.assistLine(m)
+  if assistLine then lines[#lines + 1] = assistLine end
+  local borrowedLine = UD and UD.borrowedLine and UD.borrowedLine(m) or nil
+  if borrowedLine then lines[#lines + 1] = borrowedLine end
+  -- What an enemy (or a skill) did to this member, each in one line (#52).
+  local ch = m.attributeChange
+  if type(ch) == "table" and ch.original ~= m.attr then
+    lines[#lines + 1] = { "Attacks as " .. attrName(m.attr) .. " for " .. fmtInt(ch.turns or 0) .. " more turn(s). Its own colour is " ..
+      attrName(ch.original) .. ".", "gold" }
+  end
+  local swap = s.vm.status and s.vm.status.leaderSwap
+  if swap and slotIdx == 1 then
+    lines[#lines + 1] = { "Leading for " .. fmtInt(swap.turns or 0) .. " more turn(s): an enemy swapped your leader. Its leader skill applies until then.", "bad" }
+  elseif swap and slotIdx == swap.slot then
+    lines[#lines + 1] = { "Your leader, swapped out for " .. fmtInt(swap.turns or 0) .. " more turn(s). Its leader skill is off until then.", "bad" }
+  end
+  local over = delayedBy(m)
+  if over then
+    lines[#lines + 1] = { "Delayed: an enemy pushed this skill " .. fmtInt(over) .. " turn(s) past its cooldown.", "bad" }
+  end
   if (m.bound or 0) > 0 then
     lines[#lines + 1] = { "Bound for " .. fmtInt(m.bound) .. " more turn(s): no attacks, no skill.", "bad" }
   elseif m.active and (m.cd or 0) > 0 then
@@ -322,6 +451,28 @@ function Battle._cardTooltip(owner, slotIdx)
   tooltipShow(owner, c and c.name or m.key, lines)
 end
 
+
+-- The words for an enemy action on the team, for the HP row: "Skills delayed 2 turns", "Leader swapped. Max HP 2,612",
+-- "Team attacks as Shadow". ev = the enemyAction event, vm = the view model after it, maxBefore = max HP before it.
+function BU.teamActionText(ev, vm, maxBefore)
+  if ev.action == "skillDelay" then
+    local n = 0
+    for _, m in ipairs(vm.team or {}) do
+      local over = delayedBy(m)
+      if over and over > n then n = over end
+    end
+    return n > 0 and ("Skills delayed " .. fmtInt(n) .. (n == 1 and " turn" or " turns")) or "Skills delayed"
+  elseif ev.action == "leaderSwap" then
+    if not ev.swapSlot then return nil end
+    local s = "Leader swapped"
+    if maxBefore and vm.maxHp and vm.maxHp ~= maxBefore then s = s .. ". Max HP " .. ns.Util.fmtThousands(vm.maxHp) end
+    return s
+  elseif ev.action == "attributeChange" then
+    local attr = teamAttrChange(vm)
+    return attr and ("Team attacks as " .. attrName(attr)) or nil
+  end
+  return nil
+end
 
 BU.buildTeam = buildTeam
 BU.buildHp = buildHp

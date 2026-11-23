@@ -58,6 +58,7 @@ local function printHelp()
   say(NAME .. " commands:")
   say("  |cffffd100/pp|r or |cffffd100/peons|r: open or close the window")
   say("  |cffffd100/pp reset window|r: put the window back in the middle at its default size")
+  say("  |cffffd100/pp candles|r: how many Candles you have and how full the meter is")
   say("  |cffffd100/pp check|r: test this client (art, models, APIs) and save a report; |cffffd100/pp check sound|r also tests sounds")
   say("  |cffffd100/pp help|r: this list")
   say("  Esc closes the window. A run in progress is always saved.")
@@ -76,6 +77,9 @@ local function slash(msg)
     if UI.Open then UI.Open() end
   elseif msg == "hide" or msg == "close" then
     if UI.Close then UI.Close() end
+  elseif msg == "candles" or msg == "candle" then
+    local line = UI.Data and UI.Data.currencyLine and UI.Data.currencyLine()
+    say(NAME .. ": " .. (line or "the saved game is not loaded."))
   elseif msg == "check" or msg == "check sound" or msg == "selfcheck" then
     local check = ns.SelfCheck
     if not check then
@@ -141,6 +145,8 @@ function handlers.ADDON_LOADED(name)
   loadSaved()
   if UI.ApplyWindow then UI.ApplyWindow() end
   if UI.RegisterBlizzardOptions then pcall(UI.RegisterBlizzardOptions) end
+  -- Candles from ordinary play (UI/Earn.lua): only with a loaded game to pay into.
+  if ns.Earn and ns.db and not ns.loadError then pcall(ns.Earn.Init) end
 end
 
 -- The chat hint about the combat auto-hide is said once per session (login or /reload): after that the
@@ -150,6 +156,7 @@ local combatHintSaid = false
 -- Entering combat: get out of the way, quietly. The run is already saved, so nothing is lost.
 -- MainFrame plays no close sound for hideReason "combat".
 function handlers.PLAYER_REGEN_DISABLED()
+  if ns.Toasts then ns.Toasts.SetCombat(true) end   -- a Candle toast never shows during a fight
   if not (UI.IsShown and UI.IsShown()) then return end
   if setting("combat") ~= "hide" then return end
   UI.hideReason = "combat"
@@ -169,6 +176,7 @@ function handlers.PLAYER_REGEN_ENABLED()
   local reopen = UI.hiddenByCombat and setting("reopenAfterCombat") == true
   UI.hiddenByCombat = false
   if reopen and UI.Open then UI.Open(true) end   -- true: no open sound for a show the player did not ask for
+  if ns.Toasts then ns.Toasts.SetCombat(false) end -- after the window is back, so the toast docks beside it
 end
 
 events:SetScript("OnEvent", function(_, event, ...)

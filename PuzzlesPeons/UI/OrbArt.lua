@@ -9,6 +9,10 @@ local ADDON, ns = ...
 --   OrbArt.CreateOrb(parent, size)    -- a pooled-friendly orb widget (Frame) with art, glow, shadow, flash
 --   orb:SetFuse(n)                    -- Volatile Bombs: the fuse count drawn on the orb (nil hides it);
 --                                        at 1 a red ring pulses (an AnimationGroup: no OnUpdate)
+--   orb:SetLocked(bool)               -- Locked orbs: a steel ring and a padlock on the orb's lower right
+--   orb:SetHidden(bool)               -- Hidden orbs: the cover art replaces the orb's own (its colour, glow and fuse never show)
+--   orb:SetDim(turns|nil)             -- Dimmed (unmatchable) orbs: a darkened orb with the turns left drawn at its foot
+--   orb:SetPlus(bool)                 -- Enhanced orbs: a gold sparkle on the orb's upper left
 
 local OrbArt = {}
 ns.OrbArt = OrbArt
@@ -20,7 +24,7 @@ end
 
 -- Types that have custom art.
 OrbArt.CUSTOM = { fire = true, frost = true, nature = true, holy = true, shadow = true, heal = true, blight = true,
-  bomb = true }
+  bomb = true, poison = true, hidden = true }
 
 -- The client's standard font (follows font-replacing UI skins), else Friz Quadrata.
 local FONT = (GameFontNormal and GameFontNormal.GetFont and GameFontNormal:GetFont()) or "Fonts\\FRIZQT__.TTF"
@@ -77,15 +81,19 @@ local OrbMixin = {}
 function OrbMixin:SetType(t)
   self.type = t
   if t ~= "bomb" then self:SetFuse(nil) end
-  local custom = OrbArt.Apply(self.art, t)
+  -- A covered orb draws the cover and the cover's glow: nothing on screen depends on its real type.
+  local shown = self.hiddenOn and "hidden" or t
+  local custom = OrbArt.Apply(self.art, shown)
   if custom then
     self.iconRing:Hide()
   else
     self.iconRing:Show()
   end
-  local r, g, b = OrbArt.Glow(t)
+  if self.hiddenOn then self.fuse:Hide(); self.urgent:Hide() end
+  local r, g, b = OrbArt.Glow(shown)
   self.glow:SetVertexColor(r, g, b)
   self.flash:SetVertexColor(1, 1, 1)
+  if self.dimN then self:_paintDim() end
 end
 
 -- Sets the drawn size (the frame itself is resized; never use SetScale on positioned orbs).
@@ -98,11 +106,94 @@ function OrbMixin:SetOrbSize(px)
   self.shadow:SetSize(px * 1.05, px * 1.05)
   self.flash:SetSize(px * 1.5, px * 1.5)
   self.urgent:SetSize(px * 1.12, px * 1.12)
+  self.lockRing:SetSize(px * 1.02, px * 1.02)
+  self.lockIcon:SetSize(px * 0.5, px * 0.5)
+  self.lockIcon:ClearAllPoints()
+  self.lockIcon:SetPoint("CENTER", self, "CENTER", px * 0.25, -px * 0.25)
+  self.plusIcon:SetSize(px * 0.46, px * 0.46)
+  self.plusIcon:ClearAllPoints()
+  self.plusIcon:SetPoint("CENTER", self, "CENTER", -px * 0.26, px * 0.26)
+end
+
+-- Enhanced orbs (Core/Board.lua, the "plus" modifier): a gold four-point sparkle (Media\Orbs\plus) on the orb's
+-- upper left, clear of the padlock (lower right) and the fuse number (centre). It travels with the sprite.
+function OrbMixin:SetPlus(on)
+  on = on and true or false
+  if self.plus == on then return end
+  self.plus = on
+  -- A covered orb (Hidden orbs) shows no sparkle: that would say more about it than the cover allows.
+  self.plusIcon:SetShown(on and not self.hiddenOn)
+end
+
+-- Locked orbs (Core/Board.lua, the "lock" modifier): a steel ring round the orb and a padlock (Media\Orbs\lock,
+-- drawn by tools/art/make_orbs.py) on its lower right, so the orb's own symbol stays readable. Cosmetic: it
+-- travels with the sprite, which is how a lock follows its orb through swaps and falls.
+function OrbMixin:SetLocked(on)
+  on = on and true or false
+  if self.locked == on then return end
+  self.locked = on
+  self.lockRing:SetShown(on)
+  self.lockIcon:SetShown(on)
+end
+
+-- Hidden orbs (Core/Board.lua, the "hidden" modifier): the sprite draws the cover instead of its type. Turning it off puts the real
+-- type back (the fuse of a bomb too).
+function OrbMixin:SetHidden(on)
+  on = on and true or false
+  if (self.hiddenOn or false) == on then return end
+  self.hiddenOn = on
+  self.plusIcon:SetShown((self.plus and not on) and true or false)
+  if self.type then
+    self:SetType(self.type)
+    if not on and self.type == "bomb" and self.fuseN then
+      local n = self.fuseN
+      self.fuseN = nil
+      self:SetFuse(n)
+    end
+  end
+end
+
+-- Dimmed orbs (Core/Board.lua, the "unmatchable" modifier): the art darkens and fades, and the turns left sit at the
+-- orb's foot. Cosmetic and per sprite, so it travels with the orb like a fuse or a padlock.
+function OrbMixin:_paintDim()
+  local on = self.dimN ~= nil
+  if on then
+    self.art:SetVertexColor(0.42, 0.44, 0.55)
+    self.art:SetAlpha(0.62)
+  else
+    self.art:SetVertexColor(1, 1, 1)
+    self.art:SetAlpha(1)
+  end
+  if self.dimText then
+    if on then
+      self.dimText:SetText(string.format("%d", math.floor(self.dimN)))
+      self.dimText:Show()
+    else
+      self.dimText:Hide()
+    end
+  end
+end
+
+function OrbMixin:SetDim(n)
+  n = tonumber(n)
+  if n and n <= 0 then n = nil end
+  if self.dimN == n then return end
+  self.dimN = n
+  -- OrbArt.Apply resets the vertex colour, so a dimmed orb repaints after every SetType (see there).
+  self:_paintDim()
 end
 
 -- The fuse count on a bomb (nil or 0 hides it). Fuse 1 is the last move: red number, pulsing ring.
 function OrbMixin:SetFuse(n)
   n = tonumber(n)
+  if self.hiddenOn then
+    -- A covered bomb shows no number and no pulse; the count is kept so uncovering draws it.
+    self.fuseN = (n and n > 0) and n or nil
+    self.fuse:Hide()
+    self.urgent:Hide()
+    if self.urgentAnim then self.urgentAnim:Stop() end
+    return
+  end
   if not n or n <= 0 then
     if self.fuseN ~= nil then
       self.fuseN = nil
@@ -162,6 +253,27 @@ function OrbArt.CreateOrb(parent, size)
   f.flash:SetBlendMode("ADD")
   f.flash:SetPoint("CENTER")
   f.flash:SetAlpha(0)
+
+  -- Locked orbs: a steel ring and a padlock (hidden until SetLocked).
+  f.lockRing = f:CreateTexture(nil, "OVERLAY", nil, 2)
+  f.lockRing:SetTexture(OrbArt.Media("ring"))
+  f.lockRing:SetVertexColor(0.78, 0.82, 0.9, 0.95)
+  f.lockRing:SetPoint("CENTER")
+  f.lockRing:Hide()
+  f.lockIcon = f:CreateTexture(nil, "OVERLAY", nil, 3)
+  f.lockIcon:SetTexture(OrbArt.Media("lock"))
+  f.lockIcon:Hide()
+  -- Enhanced orbs: a sparkle (hidden until SetPlus).
+  f.plusIcon = f:CreateTexture(nil, "OVERLAY", nil, 3)
+  f.plusIcon:SetTexture(OrbArt.Media("plus"))
+  f.plusIcon:Hide()
+
+  -- Dimmed orbs: the turns left, at the orb's foot (hidden until SetDim).
+  f.dimText = f:CreateFontString(nil, "OVERLAY", nil, 2)
+  f.dimText:SetFont(FONT, 15, "THICKOUTLINE")
+  f.dimText:SetPoint("BOTTOM", f, "BOTTOM", 0, 3)
+  f.dimText:SetTextColor(0.75, 0.88, 1)
+  f.dimText:Hide()
 
   -- Bomb fuse: a number on the orb's centre plate, and a red ring that pulses at fuse 1.
   f.urgent = f:CreateTexture(nil, "OVERLAY", nil, 1)

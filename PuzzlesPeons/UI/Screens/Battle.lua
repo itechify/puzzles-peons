@@ -22,7 +22,7 @@ local ADDON, ns = ...
 --           track, which is pulled in past them; with supplies in the run, the bar is inset and two
 --           24 px supply buttons sit at its ends (310-334)
 --   332-338 move timer, a thin bar shown while you drag (the HP bar stays visible)
---   340-660 board: 6 x 5 cells of 64 px (384 x 320), x = 8
+--   340-660 board: 6 x 5 cells of 64 px (384 x 320), x = 8; a 7 x 6 board (a leader grants it) is 53 px cells, 371 x 318 at x = 14, y = 342
 
 local Battle = {}
 ns.Screens = ns.Screens or {}
@@ -474,7 +474,8 @@ end
 -- Chips flow left to right (or right to left with align = "RIGHT") and wrap onto up to maxRows
 -- rows. When they still do not fit, labels shrink to the turn count; anything left over is shown
 -- as a "+N" chip, so nothing is ever dropped silently.
--- entry = { icon, label, short, debuff = bool, full = bool (icon texture needs no crop) }
+-- entry = { icon, label, short, debuff = bool, neutral = bool (gold edge), full = bool (icon texture needs no crop),
+--   grey = bool (desaturated icon) }
 -- o.used: the width the shown chips take (0 when none), measured from the aligned edge.
 
 local CHIP_H = 15
@@ -526,11 +527,13 @@ local function newChips(parent, width, maxRows, align)
         c.text:ClearAllPoints()
         c.text:SetPoint("LEFT", c.icon, "RIGHT", 2, 0)
         c.icon:SetTexture(e[1])
+        c.icon:SetDesaturated(e.grey and true or false)   -- Awoken Bind (#17): the awakening icon, greyed
         if e.full then c.icon:SetTexCoord(0, 1, 0, 1) else c.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92) end
         c.text:SetText(k >= compactFrom and e[3] or e[2])
         local tc = e.color or (e.debuff and { 1, 0.55, 0.5 } or { 0.65, 1, 0.6 })
         c.text:SetTextColor(tc[1], tc[2], tc[3])
-        if e.debuff then c.edge:SetColorTexture(0.85, 0.15, 0.1, 1) else c.edge:SetColorTexture(0.25, 0.8, 0.25, 1) end
+        if e.neutral then c.edge:SetColorTexture(0.85, 0.68, 0.28, 1)
+        elseif e.debuff then c.edge:SetColorTexture(0.85, 0.15, 0.1, 1) else c.edge:SetColorTexture(0.25, 0.8, 0.25, 1) end
       end
       local w = floor((k > n and 0 or CHIP_H) + 4 + textWidth(c.text) + 0.5)
       c:SetWidth(w)

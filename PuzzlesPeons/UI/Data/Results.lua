@@ -64,9 +64,11 @@ function D.result()
     gold = tonumber(r.gold) or 0,
     xp = tonumber(r.xp) or 0,
     firstClear = r.firstClear and true or false,
+    continues = math.max(0, math.floor(tonumber(r.continues) or 0)),   -- continues bought during the run
     corrupt = r.corrupt and true or false,
     members = {}, recruits = {}, items = {}, lost = {},
     unlocked = r.unlocked, unlockedName = r.unlocked and D.dungeonName(r.unlocked) or nil,
+    unlockedAlso = r.unlockedAlso, unlockedAlsoName = r.unlockedAlso and D.dungeonName(r.unlockedAlso) or nil,
   }
   -- Revision 4: a Heroic run. heroic = { modifier = { key, name, text }, rewardMult, contractGain }; nil for
   -- a normal run, and for a Heroic result this build's content no longer has a Heroic version for.
@@ -136,13 +138,17 @@ function D.result()
   end
 
   -- XP went to the run's team, which is still the active team (it cannot be edited during a run or
-  -- while a result is waiting).
+  -- while a result is waiting). With a borrowed guild helper (#39) the team's own slot 5 stayed home (camp XP),
+  -- so it has no row here; the helper itself earned nothing and is named in the title instead.
+  out.helper = (type(r.helper) == "table" and type(r.helper.from) == "string")
+    and { from = r.helper.from, key = r.helper.key, name = D.name(r.helper.key), level = tonumber(r.helper.level) } or nil
   local team = D.team()
   for slot = 1, D.teamSize() do
     local entry = D.entry(team[slot])
+    if out.helper and slot == D.helperSlot() then entry = nil end
     if entry then
       local level = entry.level or 1
-      local cap = D.maxLevel(entry.key)
+      local cap = D.entryCap(entry)
       local lu = leveled[entry.uid]
       local fromLevel = lu and tonumber(lu.from) or level
       if fromLevel > level then fromLevel = level end
@@ -155,7 +161,8 @@ function D.result()
       if needBefore and xpBefore > needBefore then xpBefore = needBefore end
       local needAfter = level < cap and D.xpToNext(level) or nil
       out.members[#out.members + 1] = {
-        uid = entry.uid, key = entry.key, name = D.name(entry.key),
+        uid = entry.uid, key = entry.key, name = D.name(entry.key), plus = entry.plus, limitBreak = entry.limitBreak,
+        latents = entry.latents, awoken = entry.awoken,
         fromLevel = fromLevel, level = level, atCap = level >= cap,
         fromFrac = (fromLevel < cap and needBefore and needBefore > 0) and (xpBefore / needBefore) or 1,
         frac = (needAfter and needAfter > 0) and ((entry.xp or 0) / needAfter) or 1,
@@ -172,8 +179,12 @@ function D.result()
       key = rec.key, uid = rec.uid, name = D.name(rec.key),
       duplicate = rec.duplicate and true or false,
       skill = rec.skill or 0, gold = rec.gold, cdFrom = rec.cdFrom, cdTo = rec.cdTo,
-      level = entry and entry.level or 1,
+      level = entry and entry.level or 1, awoken = entry and entry.awoken,
+      awokenFrom = rec.awokenFrom, awokenTo = rec.awokenTo, awakening = rec.awakening,
     }
+    -- #54: the awakening a duplicate unlocked, in the core's words ("Unlocked Enhanced Fire Orbs (2/3)").
+    item.awakenText = Describe and Describe.recruitAwaken and
+      Describe.recruitAwaken(rec, entry and ns.Awoken and ns.Awoken.max(entry.key) or nil) or nil
     -- The core's wording: "New recruit", "Skill Lv 2: cd 5->3", "Max skill: +100 gold".
     item.text = Describe and Describe.recruit and Describe.recruit(item) or
       (item.duplicate and "Duplicate" or "New recruit")
@@ -212,7 +223,7 @@ function D.result()
           id = m.id, name = type(m.name) == "string" and m.name or m.id,
           desc = type(m.desc) == "string" and m.desc or
             (Describe and Describe.medalDesc and Describe.medalDesc(r.dungeon, m.id) or ""),
-          need = m.need, got = m.got, icon = D.medalIcon(m.id), earned = false,
+          need = m.need, got = m.got, icon = D.medalIcon(m.id), earned = false, continued = m.continued and true or nil,
         }
         local def = D.dungeon(r.dungeon)
         local spec = def and type(def.medals) == "table" and def.medals[m.id] or nil
@@ -222,6 +233,21 @@ function D.result()
         out.medalsMissed[#out.medalsMissed + 1] = item
       end
     end
+  end
+
+  -- Revision 9 (#38): a scored victory in a ranked dungeon. ranked = { rank, score, parts = { speed, combos, damage,
+  -- hp }, best (a personal best or the first score), bestScore, gold (paid now), firstRank (this rank was new) }.
+  local rk = type(r.ranked) == "table" and r.ranked or nil
+  if rk and outcome == "victory" and type(rk.rank) == "string" then
+    local parts = type(rk.parts) == "table" and rk.parts or {}
+    out.ranked = {
+      rank = rk.rank, score = tonumber(rk.score) or 0,
+      parts = { speed = tonumber(parts.speed) or 0, combos = tonumber(parts.combos) or 0,
+        damage = tonumber(parts.damage) or 0, hp = tonumber(parts.hp) or 0,
+        continued = parts.continued == true or nil },   -- #52: a continued run scores 0 for HP left
+      best = rk.best == true, bestScore = tonumber(rk.bestScore) or 0,
+      gold = tonumber(rk.gold) or 0, firstRank = rk.firstRank == true,
+    }
   end
 
   -- Camp XP for the creatures that stayed behind: { xp, count, levelUps = { {key, name, from, level} } }.
@@ -257,7 +283,8 @@ function D.result()
       contractRecruit = contract.recruit
       local item = recruitItem({ key = contractRecruit.key or contract.key, uid = contractRecruit.uid,
         duplicate = contractRecruit.duplicate, skill = contractRecruit.skill, gold = contractRecruit.gold,
-        cdFrom = contractRecruit.cdFrom, cdTo = contractRecruit.cdTo })
+        cdFrom = contractRecruit.cdFrom, cdTo = contractRecruit.cdTo, awokenFrom = contractRecruit.awokenFrom,
+        awokenTo = contractRecruit.awokenTo, awakening = contractRecruit.awakening })
       item.contract = true
       out.contract.recruit = item
       -- First in the row, so the six-tile limit can never cut it.
@@ -273,7 +300,24 @@ function D.result()
     end
   end
   for _, key in ipairs(type(r.items) == "table" and r.items or {}) do
-    out.items[#out.items + 1] = { key = key, name = D.itemName(key), icon = D.itemIcon(key), use = D.itemUse(key) }
+    local def = ns.Items and ns.Items[key]
+    out.items[#out.items + 1] = { key = key, name = D.itemName(key), icon = D.itemIcon(key), use = D.itemUse(key),
+      material = def and def.kind == "material" or false,
+      latent = def and def.kind == "latent" or nil, idol = def and def.kind == "awakening" or nil }
+  end
+  -- Candles this run paid (#52; rewards.currency from the commit): { total, grants = { { source, amount, text,
+  -- short } } } with the ledger's wording (text) and a few words for the results line (short). nil when it paid none.
+  local cur = type(r.currency) == "table" and r.currency or nil
+  if cur and outcome == "victory" and (tonumber(cur.total) or 0) > 0 then
+    local grants = {}
+    for _, g in ipairs(type(cur.grants) == "table" and cur.grants or {}) do
+      if type(g) == "table" and (tonumber(g.amount) or 0) > 0 then
+        grants[#grants + 1] = { source = g.source, amount = math.floor(tonumber(g.amount)),
+          text = (ns.Describe and ns.Describe.currencySource) and ns.Describe.currencySource(g) or tostring(g.source),
+          short = D.candleSourceShort(g) }
+      end
+    end
+    if #grants > 0 then out.candles = { total = math.floor(tonumber(cur.total)), grants = grants } end
   end
   for _, key in ipairs(type(r.lostDrops) == "table" and r.lostDrops or {}) do
     out.lost[#out.lost + 1] = { key = key, name = D.name(key) }

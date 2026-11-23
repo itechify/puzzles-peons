@@ -19,7 +19,7 @@ local fmtInt = ns.Util.fmtInt
 
 -- One team member: tile, name, XP bar (with its numbers on it) and level, on one line. The roomy and the
 -- tight layouts differ only in row height and tile size, so the rows read the same on every result.
-local NAME_X, BAR_X, LEVEL_W = 30, 172, 48
+local NAME_X, BAR_X, LEVEL_W = 30, 184, 48   -- the name column holds "Mekgineer Thermaplugg" (139 px) with 5% to spare
 
 local function createMemberRow(parent)
   local row = CreateFrame("Frame", nil, parent)

@@ -236,7 +236,7 @@ function D.leaderNoteLines(note)
     lines[#lines + 1] = { note.leaderName .. " evolves into " .. note.toName .. ". " .. (note.needs or "") ..
       (note.needsGold and (" + " .. note.needsGold) or "") .. ".", "goldBright" }
   else
-    lines[#lines + 1] = { note.leaderName .. " has no evolution. Starter leaders and Wolf Master Nandos evolve with a boss trophy.", "dim" }
+    lines[#lines + 1] = { note.leaderName .. " has no further form. Lead with a creature that has evolved, or evolve one on the Team screen.", "dim" }
   end
   return lines
 end
@@ -283,6 +283,8 @@ function D.medalMissedText(m, won)
   if m.id == "swift" and type(m.need) == "number" then
     if won == false then return text .. "win in " .. fmtInt(m.need) .. " turns or fewer" end
     text = text .. fmtInt(m.need) .. " turns or fewer"
+    -- A continued run never earns Swift, however fast it was.
+    if m.continued then return text .. " and no continue" end
     if type(m.got) == "number" then text = text .. " (you took " .. fmtInt(m.got) .. ")" end
     return text
   end

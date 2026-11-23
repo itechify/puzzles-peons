@@ -255,6 +255,9 @@ ns.AssetIds = {
         explosion = 568528, -- sound/spells/smallexplosions_generic_01.ogg
         waterSplash = 540233, -- sound/character/footsteps/enterwatersplash/enterwatermediuma.ogg
         electricShock = 566331, -- sound/doodad/fx_electricitysparkmedium_01.ogg
+        -- #55 (these two and three kits below): verified on wowf 1.60.1.71037; the rest regenerated unchanged there.
+        leverMetal = 565308, -- sound/doodad/g_levermetalcustom0.ogg
+        beholderEggBurst = 805108, -- sound/doodad/fx_beholderegg_burst01.ogg
         orbTick = 567407, -- sound/interface/uchatscrollbutton.ogg
         coin = 567428, -- sound/interface/lootcoinsmall.ogg
         humanMaleAttack = 540732, -- sound/character/human/male/humanmaleattacka.ogg
@@ -277,6 +280,9 @@ ns.AssetIds = {
         PVP_THROUGH_QUEUE = 8459, -- SoundKitConstants.lua + SoundKit.db2
         UI_EPICLOOT_TOAST = 31578, -- SoundKitConstants.lua + SoundKit.db2
         UI_RAID_BOSS_DEFEATED = 50111, -- SoundKitConstants.lua + SoundKit.db2
+        UI_BONUS_LOOT_ROLL_START = 31579, -- SoundKitConstants.lua + SoundKit.db2
+        UI_BONUS_LOOT_ROLL_END = 31581, -- SoundKitConstants.lua + SoundKit.db2
+        UI_LEGENDARY_LOOT_TOAST = 63971, -- SoundKitConstants.lua + SoundKit.db2
     },
     icons = {
         fire = "interface\\icons\\spell_fire_flamebolt", -- CASC file 135812

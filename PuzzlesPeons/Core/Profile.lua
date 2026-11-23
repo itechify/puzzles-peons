@@ -27,7 +27,74 @@ function Profile.new()
     bag = {},       -- [supplyKey] = count (Revision 3)
     loadout = {},   -- up to LOADOUT_MAX supply keys brought on the next run (a preference, Revision 3)
     lastSpend = nil, -- profile.nextRunId when gold was last spent (Game.nextGoal)
+    seen = {},      -- [creatureKey] = true once the creature was met as an enemy, shown as a drop or recruited
+                    -- (the Creature Book, #36). Optional: nil on an older save, filled by Profile.repair.
+    draws = nil,     -- recruit draws: { rng, pity, count } (Core/Draws.lua); nil until the first draw
+    economy = nil,   -- Candles: balance, meter, weekly caps, keys and ledger (Core/Economy.lua); nil until the first grant
   }
+end
+
+-- Marks a creature as seen in the book, with every form it evolves into (a tooltip names the next form,
+-- so the book may too). Keys this build does not know are ignored. Returns true when something was new.
+function Profile.markSeen(p, key)
+  if type(p.seen) ~= "table" then p.seen = {} end
+  local new = false
+  local guard = 0
+  while type(key) == "string" and ns.Creatures and ns.Creatures[key] and guard < 8 do
+    if not p.seen[key] then p.seen[key] = true; new = true end
+    for _, branch in ipairs(ns.Creatures[key].evolutionChoices or {}) do
+      if ns.Creatures[branch] and not p.seen[branch] then p.seen[branch] = true; new = true end
+    end
+    key = ns.Creatures[key].evolvesTo
+    guard = guard + 1
+  end
+  return new
+end
+
+-- Marks every creature a floor's enemies show: the recruit each one can drop, and the enemy itself
+-- when it shares a creature's key (Lady Sarevess and the Crowd Pummeler stand on their own floors).
+function Profile.markEnemiesSeen(p, enemies)
+  if type(enemies) ~= "table" then return end
+  for _, e in ipairs(enemies) do
+    if type(e) == "table" then
+      Profile.markSeen(p, e.recruit)
+      Profile.markSeen(p, e.key)
+    end
+  end
+end
+
+-- Cleans the seen table (string keys, `true` values; unknown keys from a newer build are kept) and keeps
+-- every owned creature seen. On a save from before the book (no table at all) the field is rebuilt: every
+-- owned creature and every creature that can appear in a dungeon the profile has cleared counts as seen.
+function Profile.repairSeen(p)
+  local fresh = type(p.seen) ~= "table"
+  if fresh then p.seen = {} end
+  for k, v in pairs(p.seen) do
+    if type(k) ~= "string" or v ~= true then p.seen[k] = nil end
+  end
+  for _, e in pairs(p.collection) do
+    if type(e) == "table" then Profile.markSeen(p, e.key) end
+  end
+  if fresh and ns.Dungeons and ns.Enemies then
+    for key, d in pairs(ns.Dungeons) do
+      local prog = type(p.dungeons) == "table" and p.dungeons[key]
+      if type(prog) == "table" and (tonumber(prog.clears) or 0) >= 1 then
+        for _, spec in ipairs(d.floors or {}) do
+          local keys = {}
+          if spec.boss then keys[#keys + 1] = spec.boss end
+          if spec.elite then keys[#keys + 1] = spec.elite end
+          for _, k in ipairs(spec.adds or {}) do keys[#keys + 1] = k end
+          for _, k in ipairs(spec.pool or {}) do keys[#keys + 1] = k end
+          for _, k in ipairs(keys) do
+            local en = ns.Enemies[k]
+            if en then Profile.markSeen(p, en.recruit) end
+            Profile.markSeen(p, k)
+          end
+        end
+      end
+    end
+  end
+  return p.seen
 end
 
 Profile.LOADOUT_MAX = 2  -- supplies brought on a run
@@ -128,10 +195,13 @@ function Profile.repair(p)
       p.collection[uid] = nil
     else
       e.uid = uid
+      if ns.Creatures[e.key] then ns.Progression.repairUpgrades(e) end
       e.level = math.max(1, math.floor(tonumber(e.level) or 1))
       e.xp = math.max(0, math.floor(tonumber(e.xp) or 0))
       e.skill = math.max(0, math.min(ns.Progression.SKILL_MAX, math.floor(tonumber(e.skill) or 0)))
       e.acquired = e.acquired or 0
+      -- Awakening unlocks (#54): optional count, nil = every awakening unlocked (Core/Awoken.lua).
+      if ns.Awoken then ns.Awoken.repair(e) end
       if uid > maxUid then maxUid = uid end
     end
   end
@@ -155,6 +225,12 @@ function Profile.repair(p)
   end
   if not Profile.validTeam(p.activeTeam) then p.activeTeam = 1 end
   if type(p.items) ~= "table" then p.items = {} end
+  for key, item in pairs(ns.Items or {}) do
+    if item.kind == "material" and p.items[key] ~= nil then
+      local n = tonumber(p.items[key])
+      p.items[key] = n and n == n and n < math.huge and math.min(9999, math.max(0, math.floor(n))) or 0
+    end
+  end
   if type(p.dungeons) ~= "table" then p.dungeons = {} end
   for key, prog in pairs(p.dungeons) do
     if type(prog) ~= "table" then p.dungeons[key] = nil
@@ -171,18 +247,39 @@ function Profile.repair(p)
   end
   if not p.dungeons.elwynn then p.dungeons.elwynn = d.dungeons.elwynn end
   p.dungeons.elwynn.unlocked = true
+  -- A dungeon with `openedBy` (Revision 9) opens once that dungeon has a clear: a save that cleared it before
+  -- the dungeon existed finds it open. Nothing else is granted.
+  for key, def in pairs(ns.Dungeons or {}) do
+    local by = type(def) == "table" and def.openedBy and p.dungeons[def.openedBy]
+    if type(by) == "table" and (tonumber(by.clears) or 0) >= 1 then
+      local prog = p.dungeons[key]
+      if type(prog) ~= "table" then prog = { clears = 0 }; p.dungeons[key] = prog end
+      prog.unlocked = true
+    end
+  end
+  -- Score-ranked dungeons (Revision 9): the personal bests and the claimed ranks. Optional, so an old save has none.
+  p.ranked = ns.Ranked.repair(p.ranked)
   if type(p.claimed) ~= "table" then p.claimed = {} end
   p.pity = Profile.pityCopy(p)
   p.contract = Profile.repairContract(p.contract)
   p.medals = Profile.repairMedals(p.medals)
   p.bag = Profile.repairBag(p.bag)
   p.loadout = Profile.repairLoadout(p.loadout)
+  -- Candles (Core/Economy.lua): optional, nil until the first one is earned.
+  if p.economy ~= nil and ns.Economy then p.economy = ns.Economy.repair(p.economy) end
+  -- Recruit draws (Core/Draws.lua): optional, nil until the first draw.
+  if p.draws ~= nil and ns.Draws then p.draws = ns.Draws.repair(p.draws) end
   if p.lastSpend ~= nil then
     local n = tonumber(p.lastSpend)
     p.lastSpend = n and math.floor(n) or nil
   end
   if type(p.tutorial) ~= "table" then p.tutorial = d.tutorial end
   for k, v in pairs(d.tutorial) do if type(p.tutorial[k]) ~= "boolean" then p.tutorial[k] = v end end
+  ns.TeamConfig.repair(p)
+  Profile.repairSeen(p)
+  -- The creature shared as a guild helper (#39): optional; dropped when it is no longer owned (the
+  -- leader is shared then, see Helpers.own).
+  if p.sharedHelper ~= nil and not p.collection[p.sharedHelper] then p.sharedHelper = nil end
   -- An unknown starter key is kept (it still means "a starter was chosen").
   if p.starter ~= nil and type(p.starter) ~= "string" then p.starter = "unknown" end
   return p
@@ -191,7 +288,9 @@ end
 function Profile.addCreature(p, key, runId)
   local uid = p.nextUid
   p.nextUid = uid + 1
-  p.collection[uid] = { uid = uid, key = key, level = 1, xp = 0, skill = 0, acquired = runId or 0 }
+  -- awoken = 0: a new creature's awakenings start locked (#54, Core/Awoken.lua).
+  p.collection[uid] = { uid = uid, key = key, level = 1, xp = 0, skill = 0, acquired = runId or 0, awoken = 0 }
+  Profile.markSeen(p, key)
   return uid
 end
 
@@ -212,9 +311,6 @@ function Profile.uids(p)
   return out
 end
 
--- A recruit: a new creature, or a duplicate that raises the skill level (or becomes gold once the
--- creature's skill is maxed, see Progression.skillCap). Returns { uid, key, duplicate, skill, gold,
--- cdFrom, cdTo } (cdFrom/cdTo: the active's base cooldown and its cooldown at the new skill level).
 -- The owned entry of a creature line: the creature itself, or its evolved form. nil if not owned.
 function Profile.lineEntry(p, key)
   local existing = Profile.findByKey(p, key)
@@ -228,6 +324,11 @@ function Profile.lineEntry(p, key)
   return existing
 end
 
+-- A recruit: a new creature, or a duplicate. A duplicate unlocks the owned entry's next awakening (#54) and
+-- also raises the skill level (or becomes gold once the creature's skill is maxed, see Progression.skillCap).
+-- Returns { uid, key, duplicate, skill, gold, cdFrom, cdTo, awokenFrom, awokenTo, awakening } (cdFrom/cdTo: the
+-- active's base cooldown and its cooldown at the new skill level; awokenFrom/awokenTo/awakening: only when a
+-- duplicate unlocked something, with the key it unlocked).
 function Profile.recruit(p, key, runId)
   -- An evolved form counts as the same creature line for duplicates.
   local existing = Profile.lineEntry(p, key)
@@ -236,14 +337,17 @@ function Profile.recruit(p, key, runId)
     local skill = existing.skill or 0
     local c = ns.Creatures and ns.Creatures[existing.key]
     local active = c and c.active
+    local r = { uid = existing.uid, key = key, duplicate = true, skill = skill }
+    if ns.Awoken and c then r.awokenFrom, r.awokenTo, r.awakening = ns.Awoken.unlockOne(existing) end
     if skill < P.skillCap(existing.key) then
       existing.skill = skill + 1
-      return { uid = existing.uid, key = key, duplicate = true, skill = existing.skill,
-        cdFrom = P.cdMax(active, 0), cdTo = P.cdMax(active, existing.skill) }
+      r.skill, r.cdFrom, r.cdTo = existing.skill, P.cdMax(active, 0), P.cdMax(active, existing.skill)
+      return r
     end
     local gold = P.duplicateGold(existing.key)
     p.gold = p.gold + gold
-    return { uid = existing.uid, key = key, duplicate = true, skill = skill, gold = gold }
+    r.gold = gold
+    return r
   end
   local uid = Profile.addCreature(p, key, runId)
   return { uid = uid, key = key, duplicate = false, skill = 0 }

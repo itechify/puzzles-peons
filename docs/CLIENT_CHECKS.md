@@ -72,6 +72,46 @@ animations exist), sounds (only with `sound`), font metrics, and memory. Items b
 - [ ] Team screen: the five colour filter orbs and "Sort: Rarity" sit right of "Collection (N)", and card levels ("Lv 23") are not covered by the skill pips.
 - [ ] Results: each team row shows "+N XP" while its bar fills, then "x / y XP" or "Level up!".
 
+## Awakenings (#5)
+- [ ] The awakening icons (16 px on Team, 18 px on Home) are readable at the smallest window scale, the copy count in the corner (NumberFontNormal) is legible over the icon,
+  and the orb awakening icons (the Fire, Frost, Nature, Holy, Shadow and Heal spell icons) are told apart from one another. No new API: `SetColorTexture` and `NumberFontNormal` were already in use.
+- [ ] Team header: "HP n  RCV n  Move n s" plus the icons fit between "Team" and the gold with five-figure gold (the emulator leaves 2 icons and a "+N" there).
+- [ ] A creature tooltip with four or five awakenings still fits on screen at 1366x768 (W.Tooltip moves a tall one up).
+
+## Locked orbs and Poison orbs (#18, #19)
+- [ ] Dragging an orb toward a locked orb stops it at the lock's edge and the swaps stop with it; going round the lock works; the held orb never rides over a padlock. Feel at brisk and relaxed move time.
+- [ ] A press on a locked orb shakes it, picks up nothing and starts no timer.
+- [ ] A drag that heads diagonally into a lock slides along the free side (a sideways swap that starts the timer) instead of freezing; check it feels like sliding along the board edge and not like a surprise swap.
+- [ ] `lock.tga` (steel ring plus padlock on the orb's lower right) and `poison.tga` (dark gem, neon drop) read at 64 px next to Nature green and Blight olive. Both are drawn textures (`tools/art/make_orbs.py`), not client art.
+- [ ] The padlock drops in and the steel flash plays when an enemy locks orbs; a matched locked orb loses it as it pops. "-N POISON" over the HP bar is readable and not mistaken for an enemy hit.
+- [ ] The lock and Poison hints and the intent lines ("Chains of Justice: locks 4 orbs", "Poison Flask: 3 Poison orbs") fit with the client font.
+
+## Board hazard layers (#20 to #25)
+- [ ] Overlays stack as intended: water below clouds below tape below spinners below the start ring, with sparkles and the held orb on top. The board frame's children use distinct frame levels (8, 9, 10, 11, 13, effects 12), so the draw order should not depend on creation order; check a taped cell inside a cloud and a start ring inside a cloud.
+
+## 7x6 board (#47, #48)
+- [ ] A 7x6 run (lead with the Gnome Surveyor or Kobold Trailblazer, both contract targets) fits the window: the board is 371 x 318 with 53 px orbs, flush with the bottom edge, no part of it under the window border. At UI scale 1.0 the window can shrink to 70% and the cells stay clickable; at UI scale 0.64 the window cannot go under 100% and a cell is about 34 screen px.
+- [ ] Dragging across the whole width and down the whole height of the 7x6 board is as easy as on 6x5 (the hysteresis is 6 px at this size); every overlay (tape, clouds, covers, dimming, spinners, water, bombs, sparkles, padlocks, the start ring) sits on its cell and reads at 53 px, including the numbers.
+- [ ] Switching between a 7x6 run and a 6x5 run (Home, new run) shows the right board each time with no leftover frame, and the window floor goes back up and down with it.
+
+## Dimmed orbs (#24)
+- [ ] A dimmed orb (darkened, the number at its foot) reads as "out of play" next to normal orbs and the number stays legible on every orb colour. The Tormented Spirit's "Numbing Chill: dims 4 orbs, 2 turns" fits its intent line.
+
+## Tape (#22)
+- [ ] The crossed strips leave the orb under them readable at 64 px, and the count in the corner is legible on every orb colour. A drag toward taped cells stops at them like at a lock; a press on a taped orb shakes it and picks nothing up.
+
+## Clouds (#21)
+- [ ] The cloud tiles join into one cloud without visible seams at the client's scale, hide the orb colours under them fully, and the one number stays readable. An orb dragged across a cloud is drawn normally above it.
+
+## Hidden orbs (#20)
+- [ ] The cover (a dark gem with a question mark) is clearly "an orb I cannot read" next to the real ones at 64 px; a covered orb in the hand shows no colour, ghost or enemy arrows. The cover pop-reveal when matched reads well.
+
+## Spinners (#23)
+- [ ] Holding an orb across a spinner flips the orb on the spinner (and the held orb, if it enters one) one colour per swap with no visible lag at the fastest drag speed; the ring and the count stay legible. What is on screen when you let go is what the move resolves from.
+
+## Fixed start (#25)
+- [ ] The gold ring on the marked orb is easy to find on every orb colour and its pulse is not distracting; a press on another orb gives a clear, short refusal ("Start from the glow") without starting the timer.
+
 ## Sound
 - [ ] SoundKit and FileDataID sounds play, and are silent when sound is off (`/pp check sound`).
 - [ ] `PlaySoundFile` exists and plays. It is confirmed only by installed addons, not by the API docs; SoundKit sounds still play without it (`/pp check sound`).
@@ -88,6 +128,9 @@ animations exist), sounds (only with `sound`), font metrics, and memory. Items b
 - [ ] The dungeon card state line beside Start, the one-row Next line, a defeat tip of 3+ lines, and the Home header (Supplies button, two slots, six-digit gold) fit.
 - [ ] Team tabs (Team screen and Home title row) are readable and clickable, their leader icons render, and the Restricted medal tooltip's "Team N qualifies" line fits.
 - [ ] "Normal" and "Heroic" fit their 41 px halves of the card switch, and "The Deadmines" fits beside it (about 5% headroom in the emulator).
+- [ ] Creature Book (#36): the four nav labels fit their 90 px buttons; in the detail panel the two stat lines, the "In your collection as ..." line,
+      the places line ("Drops in Westfall (20%) and The Deadmines (12%).") and the two-line evolution line fit; an unknown card's "???" sits centred
+      and its dark question-mark tile does not read as a creature; a seen card's dimmed icon (alpha 0.55) still reads as the creature.
 
 ## Session fit and performance
 - [ ] With the window hidden, the addon's CPU is about 0 (`C_AddOnProfiler` or the AddOn performance panel). With the Battle screen open, the tutorial finished and no input, it is also about 0 (the emulator shows 0 OnUpdate frames). A parked tutorial pointer uses about 0 CPU, loops three times and wakes when the cursor enters the board.
@@ -103,6 +146,350 @@ animations exist), sounds (only with `sound`), font metrics, and memory. Items b
 - [ ] Animation groups pause while their owner is hidden, and an Alpha animation replaces the region's alpha.
 - [ ] A frame's OnShow and OnHide fire before its children's.
 
+## Candles (earned from ordinary play, #42)
+None of the detection can be proven offline: every event and API is in this client's generated docs (`python -I tools/qa/api_audit/audit.py`), the
+three client strings are in its GlobalStrings, and the emulator fires the documented payloads. `/pp check` has a **candles** category that stores the
+server time, the reset times, the GUID, the three strings and this session's counters (`Earn.stats`): play a few minutes first, then run it.
+- [ ] Kill a few creatures that give experience: the meter in the balance tooltip rises 2 points a kill (`/pp candles` prints it), and `/pp check`
+      shows `kills`, `xpLines` and `paired` rising together. A grey kill adds a kill but no pair.
+- [ ] `PARTY_KILL` fires for the player's own kills while solo, and the experience line arrives within 1.5 s of it (if `paired` stays behind `kills`
+      on green and yellow creatures, the window is too short or the event does not fire solo).
+- [ ] With rested experience and in a group the line still matches (the suffix after "experience." differs). On a non-English client the patterns
+      come from `COMBATLOG_XPGAIN_FIRSTPERSON`, `ERR_ZONE_EXPLORED` and `ERR_ZONE_EXPLORED_XP` (stored by `/pp check`).
+- [ ] At the level cap there is no experience line, so kills pay nothing there (a known gap, DESIGN.md "Candles"). Confirm that is what happens.
+- [ ] Turn in a quest: +25 points once. Level up: +40. Walk into an undiscovered area: +10. `/reload` and none of them pays again.
+- [ ] Kill a dungeon boss: one toast and +1 Candle although both `ENCOUNTER_END` and `BOSS_KILL` fire. `UnitLevel("boss1")` at `ENCOUNTER_START`
+      gives the boss's level (a boss ten or more levels under the player must pay nothing; an unknown level pays).
+- [ ] `secret` in `Earn.stats` stays 0 in the open world. If it rises in instances or in combat, note which payload was secret: a secret
+      experience line is counted as a kill line, any other secret value drops that event.
+- [ ] `C_DateAndTime.GetSecondsUntilWeeklyReset` and `GetSecondsUntilDailyReset` return sensible numbers at login (0 or nonsense is ignored and the
+      fixed UTC resets are used). Dungeon bosses stop paying at 20 in a week and pay again after the reset.
+- [ ] A battleground that ends pays 1 Candle once (`PVP_MATCH_COMPLETE`, `IsInInstance()` type `"pvp"`), also after a `/reload` on the scoreboard.
+- [ ] The toast: readable at the top of the screen with the window closed (60 units from the top, between the top-centre widgets and the red error
+      text), beside the window when it is open, never during combat, never while a move resolves, and it takes no clicks. The coin sound is not too
+      loud for something that can play while questing; "Candle toasts" in Settings turns both off.
+- [ ] The title bar: the balance and its meter line are readable on the red bar, the tooltip lists the recent earnings, and on the battle screen
+      the number clears the Menu button.
+- [ ] A second character on the account: its quests pay, and the weekly caps in the tooltip are the same ones the first character used up.
+
+## The Candle shop (#45)
+No new WoW API (frames, font strings, textures and the existing button and list widgets), so the API audit has nothing new to confirm.
+- [ ] Recruit: the Draw and Shop tabs sit right of the "Recruit" heading and do not touch it; the tab in use is lit.
+- [ ] Shop: both headings and all ten rows fit without scrolling; each row's second line ("You have 3. 240 gold under Supplies.") ends before the price button
+      with the client's font; the material icons (the orb spell icons) and the potion icons render.
+- [ ] A price button that is off shows its reason in the tooltip (not enough Candles, a full bag). Buying plays the coin sound once and the "You have" count rises.
+- [ ] Buy the material a creature at its evolve level needs: the "!" badge appears on the Team nav button at once, and Team offers the evolution.
+- [ ] `/reload` after a purchase: the item or the supplies are there and the Candles were spent once.
+- Emulator evidence: scenario `shop` in `tools/qa/scenarios.mjs`, screenshots from `tools/qa/shots_shop.mjs`.
+
+## Recruit draws and continues (#43, #44)
+No new WoW API: both features use frames, font strings, textures and `C_Timer` the addon already used, so the API audit has nothing new to confirm.
+- [ ] The nav strip's five buttons (Dungeons, Team, Recruit, Book, Settings) fit their 70 px with the client's font, and the Team badge still sits on its corner.
+- [ ] Recruit: the pool list scrolls with the wheel over its rows, every rate is readable, "Owned" does not touch the rate, and the Draw button's reason shows
+      in its tooltip when the Candles are short. A click on the Candle balance in the title bar opens the screen (and does nothing during a battle).
+- [ ] A draw: the reveal's card pops in without a flash of the full-size card, a click anywhere skips it, and "Draw again" cannot be hit by the skip click.
+      `/reload` right after a draw: the creature is in the collection and the Candles were spent once.
+- [ ] The continue offer sits over the board without covering the team cards or the HP bar, its two lines of small print fit, and the orbs under its
+      shade take no clicks. Esc, combat hide and `/reload` bring the offer back. Continue fills the HP bar and removes the Bound ribbons and debuff chips.
+- [ ] Results after a continued run: "Continued once" fits on the recap line with the other figures, and a missed Swift reads "N turns or fewer and no continue".
+- Emulator evidence: scenarios `recruit` and `continue` in `tools/qa/scenarios.mjs`, screenshots from `tools/qa/shots_spend.mjs`.
+
 ## API audit
 `python -I tools/qa/api_audit/audit.py` checks the addon's API use offline against the Forever docs and loaded UI source; its open items are folded into the groups above
 (`PlaySoundFile`, `C_AddOns.GetAddOnMetadata`). Add any new API the addon starts using to that audit and to the relevant group here.
+
+## Enemy hit rules (#10, #11, #12)
+
+- In Heroic Elwynn, confirm Hogger's Resolve chip and plate show above 50%, and a lethal hit from above
+  half leaves 1 HP with Resolve!; a second hit kills. Confirm gravity and strikes follow the same rule.
+- In Heroic Westfall, confirm Watchman's "Void >= 3000" and Foe Reaper's "Heals from hits of 3,000+" plates and intent
+  text fit at minimum scale. Check VOID and green ABSORBED cues, including damage numbers disabled.
+- Confirm the plates disappear when their timers expire, and closing/reopening or reloading during
+  presentation restores committed HP and statuses. Check defeat advice names the correct rule.
+- Emulator evidence: `shots_enemy_rules.mjs` captures each forced intent, plate and hit cue through real
+  clicks and drags. These checks use existing frame/font/model APIs; no new API needs an audit entry.
+
+## Team enemy effects (#13-16)
+
+- Heroic Rhahk'Zor: Skill Drain raises cooldown badges, including READY and bound cards. Check the badge pop.
+- Heroic Gilnid: Scramble moves portraits and leader skill for two moves; helper stays. Bind the replacement,
+  reload during playback, clear a floor, then confirm exactly one restoration and correct HP/RCV totals.
+- Heroic VanCleef and Rethilgore: check ATK/RCV penalty chips, percentage and countdown beside HP.
+- Heroic Silverlaine: Shadow Shift changes main borders and held-Shadow highlights, preserves sub markers,
+  then restores colours after one move, including across reload/floor changes.
+- Skip each action's presentation and compare the final cards, chips and cooldowns with uninterrupted play.
+  Defeat after a swap should name the correct damage MVP. No new WoW APIs were introduced.
+
+## Cave-in (Deadmines Heroic)
+
+- The rubble on the top row and left column reuses the water overlay and its turn count. Check that the ten buried cells read as covered over the real orb art, and that the count (2, then 1) is legible on each of them.
+- The intent line "Cave-in: buries the top row and left column, 2 turns" (long) and "Cave-in: top and left, 2 turns" (short) fit the enemy column at minimum scale, next to a Rising Tide and a Flash Flood line.
+- Emulator evidence: the `cavein` scenario in `scenarios.mjs` and `shots_cavein.mjs` (forced intent, real drags, buried row with no match, dry line, recede). No new API is used, so no audit entry.
+## Active effects: board change, rows and columns, haste, extra combos, no skyfall (#27, #28)
+
+- Give a team the five new creatures (Harvest Reaper, Kobold Gemcutter, Tidewall Elemental, Master Tinker, Wailing Banshee) and use each active from its card. Confirm the
+  board change and the row and column creation play the conversion animation, the board on screen equals the committed board, and Master Tinker's haste drops the
+  other cards' cooldown badges and flashes them.
+- Confirm Dead Calm shows a "+2" chip and a "Calm sky" chip on the team HP bar at minimum UI scale without cutting off, the banner says "+2 from skill" on the next move,
+  and /reload mid-effect restores both chips. These use existing frame, texture and font APIs; no new API needs an audit entry.
+- Emulator evidence: scenario `activefx` in `tools/qa/scenarios.mjs` and `tools/qa/shots_active_fx.mjs`.
+The audit looks for the client's UI extract beside the repo (`../bispector/_scratch/extract/interface`); from a git worktree set `PP_UI_EXTRACT` to that folder.
+## Contract leaders (#30-31)
+
+- Inspect all eight new contract recruits on Team: generated leader text, distinct icons and model identity.
+- Make a row, connected match, cross and L; check the Leader multiplier against the attack that lands.
+- Check both HP leaders just above, exactly at and just below half HP, including a multi-hit enemy action.
+- Match three combos with Prowler and observe FOLLOW-UP after member hits; skip/reload must preserve HP.
+- Match without Heal with Murloc Minor Oracle; confirm flat healing before enemy actions and no poison cure.
+- No new WoW API was introduced. Emulator images use model placeholders and cannot verify client meshes.
+
+
+## Material evolutions (#35)
+
+- In Team, inspect a level-12 Timber Wolf with a Wildheart Seed and 600 gold. Evolve must show
+  Elder Wolf and Winter Wolf, their retained-level stats, and cap/skill tooltips on Choose.
+  Cancel, reopen, choose either form, cancel the cost confirmation, then confirm. Costs must
+  be spent once and the selected form must survive reload. Check all three branch pickers.
+- Verify four-star forms display all stars, and long names and evolution requirements fit.
+- On return trips after a normal first clear, confirm floor materials appear in victory items,
+  survive reload, and are lost on defeat or abandonment. First-clear runs must not roll them.
+- Forms reuse their base models and portraits. The extractor verified all 36 pairs against
+  local CASC build 1.60.1.71037 using cached 1.60.1.70959 display tables. Check those displays
+  in the 70959 client too. Distinct evolved skins and portraits remain an art follow-up.
+- No new WoW APIs. Emulator screenshots cover the picker, confirmation and evolved detail;
+  they do not prove client model or font fidelity.
+
+
+## Evolution art and skill comparison (#50)
+
+- Run `/pp check`. The models category must include all 36 form keys with `evolution=true`
+  and `mapping=true`, successful model loads and the expected display ids below. Texture
+  rows' `evolutions` lists must cover all 36 keys and report successful portrait loads.
+  Keep the missing-model and missing-texture controls in the report for comparison.
+- Check Team and Book on full and minimal animation settings. Full must use the new model;
+  minimal and failed model loads must use its new portrait. Check Results team icons too.
+- Check all three branch pickers at minimum scale and scale 1.0. Both options must show
+  active effects, skill-adjusted cooldown and leader effects without hovering. Verify the
+  family HP difference (x1.1 versus x1.15), Choose tooltips, cancel and confirmation.
+- Inspect the larger displays for clipping and camera distance, especially the black drake,
+  the white crystal Rime Elemental and the pounder. For HD humanoids, check the outfit as
+  well as the mesh. Server-side auras are not part of the selected displays.
+- Current evidence uses exact layout-matched CDI/CMD tables from local build 1.60.1.71037.
+  31 unique referenced skin payloads are in the client root but not cached locally; the
+  evidence labels those explicitly. In-client streaming and skin appearance still need
+  this check. All selected model and icon payloads were decoded and hashed locally.
+- No unchanged-display fallbacks. Ore Hauler, Ember Miner, Blazing Elemental and Surging
+  Elemental keep the base skin on a larger display; the other 32 change mesh, skin or outfit.
+
+| Form key | Display | Icon filename |
+|---|---:|---|
+| `black_whelp_ascended` | 6374 | `inv_misc_head_dragon_01` |
+| `defias_bandit_ascended` | 2314 | `ability_rogue_ambush` |
+| `defias_pillager_ascended` | 4420 | `spell_fire_fire` |
+| `earth_elemental_ascended` | 12164 | `spell_nature_earthelemental_totem` |
+| `edwin_vancleef_ascended` | 2342 | `ability_rogue_slicedice` |
+| `electrocutioner_6000_ascended` | 6891 | `spell_nature_chainlightning` |
+| `ember_miner` | 2153 | `spell_fire_flare` |
+| `fire_elemental_ascended` | 5488 | `spell_fire_elemental_totem` |
+| `forsaken_gravedigger_ascended` | 137 | `spell_shadow_raisedead` |
+| `gelihast_ascended` | 5286 | `inv_spear_04` |
+| `ghamoo_ra_ascended` | 7046 | `inv_shield_06` |
+| `gnome_tinker_ascended` | 7006 | `inv_misc_gear_06` |
+| `harvest_golem_ascended` | 378 | `inv_misc_gear_04` |
+| `hogger_ascended` | 603 | `inv_misc_monsterclaw_03` |
+| `human_peasant_ascended` | 2441 | `inv_helmet_03` |
+| `kobold_laborer_ascended` | 511 | `inv_crate_03` |
+| `kobold_miner_ascended` | 10911 | `inv_pick_03` |
+| `kobold_tunneler_ascended` | 371 | `inv_misc_shovel_02` |
+| `kobold_vermin_ascended` | 774 | `inv_misc_candle_02` |
+| `leper_gnome_ascended` | 6920 | `spell_nature_nullifydisease` |
+| `mekgineer_thermaplugg_ascended` | 117630 | `inv_gizmo_07` |
+| `murloc_coastrunner_ascended` | 478 | `inv_murloc2bronze` |
+| `murloc_forager_ascended` | 3617 | `spell_nature_resistnature` |
+| `murloc_oracle_ascended` | 4920 | `spell_frost_frostnova` |
+| `rhahkzor_ascended` | 11584 | `inv_mace_09` |
+| `rime_elemental` | 13174 | `spell_frost_icestorm` |
+| `riverpaw_brute_ascended` | 10793 | `inv_mace_07` |
+| `riverpaw_mystic_ascended` | 494 | `spell_nature_stoneskintotem` |
+| `shadowfang_darksoul_ascended` | 574 | `spell_shadow_chilltouch` |
+| `shadowfang_moonwalker_ascended` | 1098 | `ability_mount_whitedirewolf` |
+| `timber_wolf_ascended` | 2352 | `spell_nature_spiritwolf` |
+| `tormented_spirit_ascended` | 10698 | `spell_shadow_possession` |
+| `twilight_acolyte_ascended` | 11824 | `spell_shadow_twilight` |
+| `water_elemental_ascended` | 5489 | `spell_frost_summonwaterelemental_2` |
+| `winter_wolf` | 801 | `inv_misc_pelt_wolf_01` |
+| `young_forest_bear_ascended` | 707 | `ability_racial_bearform` |
+## Enhanced orbs and the actives enhance / attribute change (#8, #29)
+
+- `/pp check` must list `Media\Orbs\plus` as loaded (new texture file; existing texture APIs only). Look at the sparkle on every orb colour,
+  Holy gold in particular, and on a locked orb next to its padlock, at minimum and maximum UI scale.
+- Use Gnome Jewelcrafter's Brilliant Cut: sparkles pop onto every Holy orb. Drag an enhanced orb through the board and match it: the sparkle
+  rides with the orb, the combo label says "+N enhanced", and the card numbers land on the committed attack. /reload keeps the sparkles.
+- Use Twilight Flamecaller's Kindle the Ranks: every card border turns Fire for 2 moves, then goes back; the team HP tooltip lists the slots.
+- No new WoW API. Emulator evidence: scenario `enhanced` in `tools/qa/scenarios.mjs` and `tools/qa/shots_enhanced.mjs`.
+
+## Guild helpers (#39): needs two characters in one guild, both with the addon
+
+New API class: `C_ChatInfo.RegisterAddonMessagePrefix`, `C_ChatInfo.SendAddonMessage`, `C_ChatInfo.IsAddonMessagePrefixRegistered`,
+`C_ChatInfo.InChatMessagingLockdown`, `UnitFullName`, `issecretvalue` and the `CHAT_MSG_ADDON` event (all in the Forever API docs;
+`python -I tools/qa/api_audit/audit.py` lists them as "generated docs"; the installed Curator addon uses the same calls on GUILD).
+`/pp check` reports whether the prefix `PzlPeons` is registered after login, the last `SendAddonMessage` result and its name,
+how many messages went out and came in, and the drop reasons. It sends nothing itself.
+
+- [ ] `/pp check` on both characters: the prefix is registered (`isRegistered = true`); `registerResult` is 0 on a fresh login. After a `/reload`, note whether it is 0 or 1 (DuplicatePrefix); the addon treats both as fine.
+- [ ] About 6 seconds after login, with the other character online in the guild, open Home: the slot-5 card reads "Guild (1)" and the Guild helpers panel lists the other character's shared creature (their team leader by default) with their name as the game writes it. Note how the name arrives ("First Surname", "First-Surname" or with a realm): the panel should show "First Surname" either way.
+- [ ] `/pp check` afterwards: `lastSendResult` is 0 and `received` >= 1 on both sides. A character not in a guild should see `lastSendResult = 10` and the panel's foot say so.
+- [ ] Our own guild message echoes back: the drop reasons in `/pp check` show `self` >= 1 on each character, and nobody is listed under their own name.
+- [ ] Borrow the other character's helper, start a run: slot 5 shows it with "Help", its tooltip ends with "Borrowed from <name>", the run plays, `/reload` keeps it, and the results title reads "helper from <name>". The owner's creature gained no XP on either client; your own slot-5 creature shows under Camp.
+- [ ] "Share next" on one character: within about 10 seconds the other character's list shows the new creature. Then, with no chosen share (the leader is shared), change the leader on the Team screen: the other list follows too.
+- [ ] Leave both characters idle for 35 minutes: each still lists the other (the share is re-sent every 10 minutes; a helper is forgotten 30 minutes after its last record).
+- [ ] Enter combat (a training dummy) and click "Share next": nothing is sent until combat ends, then it goes out (`sent` in `/pp check` grows by one after the fight).
+- [ ] The throttle: "Ask again" right after login, then watch `/pp check`'s `lastSendResult` over a minute. Results 3 or 8 mean the client throttled us; the addon retries once a second up to five times. Record the real rate if you can provoke it (the emulator assumes a burst of 10, then one per second).
+- [ ] An instance that locks chat messaging (`InChatMessagingLockdown`): the panel's foot says chat is locked down and nothing errors.
+- [ ] Oversized or garbage messages from another addon on our prefix cannot be produced in the client without a second test addon; the emulator (`tools/qa/scenarios.mjs helpers`) covers them. If BugSack shows anything from `HelperNet.lua` or `Helpers.lua`, send the trace.
+- [ ] Text fit with the real font: the panel's "from <name>" line with a 28-character name, "You share: <creature> Lv N, your leader", the status line "Sharing with the guild as <First Surname>." the results title "Your team, helper from <name>" and, on a lost run, "Half XP, helper from <name>".
+
+Emulator assumptions to confirm (added to the list above): the client echoes a player's own GUILD addon message back to them; `CHAT_MSG_ADDON` delivers the sender as a plain string that `issecretvalue` reports as not secret; the throttle numbers.
+
+
+## Evolution identities (#51)
+
+- Open all three Choose a form pickers at scale 1.0 and the minimum scale. Both active and
+  leader descriptions must differ, and Deep Miner's Kobold HP must appear once as x1.32.
+  Confirm each choice and verify its skill name in Team, Book and the battle-card tooltip.
+- Check Rally the Pack's Beast buff/Nature orbs versus Winter's Guard's shield/conversion;
+  Deep Seam's Blight conversion, Fire orbs and healing versus Candle Line's bottom Fire row; and Surging
+  Tide's conversion/spawns versus Icebound Wall's delay and first Frost column. Skip and
+  reload must end on the committed board and statuses without charging the skill again.
+- Use Dread Maul, Brotherhood Ambush, Quarry Breaker, Warlord's Command and Overlord's Orders.
+  Verify their strike, buff, delay, orb and cooldown cues; the haste must leave the user and
+  any other haste skill uncharged. Check the compact skill text for clipping in Team and Book.
+- All art and WoW APIs are unchanged; the existing #50 model/icon checks still apply.
+
+
+## Limit break and plus points (#32, #33)
+
+- On Team, open Upgrades below the selected creature's portrait. Check the shorter model framing,
+  both cap unlock costs, the cancel/confirm flow, and all three point buttons at minimum and normal
+  scale. Tooltips and blocked clicks must explain level gates, missing essence/gold, maximums and
+  the run lock. Ensure the incoming awakening controls still fit their detail panel.
+- After unlocking +5, buy a level with Train and earn run/camp XP above the rarity cap. Compare the
+  displayed gain with quarter-rate growth. Unlock the second block at its cap and stop at +10.
+- Add HP, ATK and RCV points. Verify +12 and +297 labels on Team, Book, battle and Results cards,
+  without covering rarity stars, skill pips, cooldowns or team markers. During battle damage previews
+  the plus badge hides, then returns. Stats must include each flat bonus once before leaders and
+  awakening stat effects. Repeat with an evolved creature and after a branch evolution.
+- Reload with partial XP, unlocked capacity and stat points; resume a run and verify its saved stats.
+  Repeat-floor essence drops must still use the existing material award, without changing normal
+  recruit rolls. #45's shop should merge the five canonical material rows and grant via the shared
+  material function. No new client APIs or assets; run the existing /pp check as a regression check.
+
+
+## Assists and badges (#9, #37)
+
+- At minimum and normal scale, open every assist socket and both pickers. Check Choose buttons stay
+  inside the panel, disabled rows name the member/duplicate/empty-slot conflict, and scrolling reaches
+  the last owned creature. Verify the two-row collection scrolls and A markers remain distinct from
+  leader/helper and plus labels. Check all five saved teams with badge letters and the Clear control.
+- Assign an off-team creature and verify "Using <skill> from <creature>" in Team and the battle
+  tooltip. The active uses the donor's skill level plus 2 cooldown, its stat effects use the host,
+  and HP/ATK/RCV, leader and awakenings still belong to the host. Use, skip and reload the inherited
+  skill. Verify full recharge, bind, haste and skill-delay behavior through the existing active path.
+- Remove/change the assist, swap hosts, empty a slot, copy and clear teams. A donor can be used on a
+  different saved team but cannot also join or assist a second slot on the same team. Borrow a guild
+  helper: slot 5 gets no assist, and the saved own-helper assignment returns when using your helper.
+  Restricted body/attribute/family rules ignore donors; No healers checks the equipped active.
+- Clear Elwynn, Westfall, Deadmines and Shadowfang normally. Check each badge unlock, switching and
+  removal. Compare preview and battle HP/RCV, +1 s move time, and the Skill Boost badge combined with
+  awakenings and an inherited skill. Starting cooldown stays at least 1; floors/continue/reload must
+  not grant starting charge again. Check HP/RCV badge totals after a leader swap and continue.
+- Reload every choice and refuse edits during a run. Run the existing /pp check as a regression check;
+  no new WoW APIs or asset ids were introduced. Emulator screenshots do not prove client rendering.
+
+## Integration rule corrections (#52, core)
+
+- Temporarily change a restricted attribute both into and out of the forbidden colour before
+  victory. Medal eligibility and the offender list must still use the original attribute.
+- Win Proving Grounds after continuing and healing to full. HP-left points must be zero;
+  after the presentation binding, the parts line must say `(continued)`.
+- Try a row/column active on a fully covered line, then one with a dry cell. The first leaves
+  cooldown and board unchanged; the second works. After the presentation binding, verify the
+  water/rubble refusal text. Clear a floor as flood/rubble expires: the cover must disappear
+  before the next floor, while a surviving bomb keeps its fuse.
+- Use an own-team colour active, continue, reload, then let its turns expire. It must survive
+  continue and restore the original colour on expiry. An enemy colour change must clear.
+- Convert enhanced orbs to Blight, Poison and bombs. No enhancement remains; locks remain.
+- Add a plus point with only a different-colour material. Check the largest stack loses one,
+  ties follow material order, and each stat stops at 30. Limit breaks still use their colour.
+- Draw a full-skill duplicate. Check the reveal and inventory grant one matching material,
+  with no duplicate gold. A normal dungeon duplicate still grants gold.
+- After the continue-warning view binding, compare teams averaging exactly three and just
+  under three levels below normal and Heroic recommendations. Check helper levels count and
+  assists do not. Verify the one-line warning fits at minimum scale.
+- Run `/pp check` as a regression check. These corrections add no WoW APIs or asset ids.
+
+## Integration review, presentation (#52)
+
+Nothing here uses a new WoW API. In the client, look at:
+
+- Heroic Westfall floor 4 on a save that has not seen Poison orbs: "Ambush!" and "Damage Void" play over the Watchman
+  first, and the Poison hint appears after they fade, not over them.
+- Heroic Deadmines: after Skill Drain the delayed cooldowns are red and the card tooltip says "Delayed"; after Scramble
+  the HP row says "Leader swapped" with the new max HP, and the HP bar has a "Swapped" chip.
+- Heroic Shadowfang floor 3: the "As Shadow 1" chip shows the Shadow orb art at chip size (a TGA drawn 13 px high).
+- The Weaken chip (sword), the Wither chip and the Veil chip are three different icons.
+- Heroic Foe Reaper: the plate "Heals from hits of 3,000+" fits its frame above "Absorbs Fire".
+- A flooded cell with a locked orb: the turn count is lower left and the padlock lower right, neither covering the other.
+- A first clear's Results: the Candles line fits on one line under gold and XP, and three medal chips all show gold.
+- The Upgrades panel: the row of five material icons (inline textures in a font string) lines up with its numbers.
+- The gold tooltip and the Candle tooltip wrap the materials line inside the tooltip.
+- The Book page of a form not taken: "Branch not taken. Yours became ..." fits its line for the longest name
+  (Surging Elemental).
+
+## Shapes, resists, killers, Awoken Bind and latents (#6, #7, #17, #34)
+
+- [ ] A drag that makes exactly 4 orbs of a Two-Pronged creature's colour: "4 Orbs!" under the combo label, a separate single-target hit.
+      A full row with a Row awakening ("Row!"), an L of Heal orbs with L-Shape Heal ("L Heal!", "Unbind -1" over the HP bar), a 3x3 box with
+      Void Piercer against Heroic Defias Watchman's Damage Void ("Void Piercer!", the hit tagged PIERCE and landing).
+- [ ] A Killer creature against its family: the hit number tagged KILLER, readable over the enemy model.
+- [ ] Resist Bind against a bind: "Resisted" above the card, the card not bound; a team resist: "Resisted" over the HP bar.
+- [ ] Heroic Shadowfang, Arugal's floor: "Awoken Bind" as he appears, the red chip "Awakenings off 2" with a greyed (desaturated) icon, the move
+      timer without Extend Time; a 5+ Heal combo makes it "Awoken Bind -1"; /reload mid-floor keeps the chip.
+- [ ] Team screen: the latent strip under the portrait (squares do not overlap the portrait or Upgrades), its tooltip, the latent panel (slots, tokens
+      greyed at 0, a killer filling two squares), add and remove, the refusal during a run; Recruit > Shop lists the seven latent rows under Upgrades.
+- No new WoW API: textures, SetDesaturated and SetTexCoord are already used elsewhere.
+
+## Awakening unlocks (#54)
+
+- [ ] A new starter on the Team screen: the three awakening chips are dimmed with a small padlock on their upper right, readable at UI scale 0.64;
+      the creature tooltip heading reads "Awakenings (0/3)". With an Idol of Awakening, Upgrades opens on the Awaken row (the hydra figurine
+      icon shows in Recruit > Shop under Upgrades), Awaken lights one chip at a time, and the row reads "(max)" at the end. A won run lists the
+      idols on Results, and a duplicate's "Awakened: <name> 2/3" line fits its news line. No new WoW API (textures, SetDesaturated, SetAlpha).
+
+## Start over
+- [ ] Settings, "Your game": Start over asks twice ("Start over from scratch?", then "Delete everything?"); either "Keep my game" changes nothing.
+- [ ] After "Delete and start over" the starter screen opens, the settings and the window position are unchanged, and after a /reload
+  the game is still new. A quest or boss already paid before starting over pays no Candles again.
+
+## Gizzik's Prize-o-Matic (#55, Recruit > Draw)
+
+- [ ] The machine matches the approved drafts at UI scale 1.0 and 0.64: no seam between `body` and `body_low` (also while it shakes), the
+      lights and sign glow add light (ADD) rather than paint black boxes, the pile stays inside the glass while it turns, and mid-pull the knob
+      stays inside the panel. The quip strip's text is readable at 0.64.
+- [ ] Texture `SetRotation` turns the crank arm, the dial needle, the pile and the capsule halves about their centres (clockwise for a negative angle),
+      and the arm's shadow follows the arm.
+- [ ] Dragging the knob down follows the cursor at UI scale 0.64 and 1.0 and with the window scaled 0.7 and 1.4; letting go early springs back;
+      releasing outside the window still ends the drag (the `IsMouseButtonDown` fallback). A click on the knob and on Turn both pull.
+- [ ] Mid-show: Esc, the close button, entering combat and `/reload` each leave the last frame waiting when Recruit opens again, and the Candle
+      balance dropped by 5 once.
+- [ ] The creature's model steps out on the stage floor and roars (BattleRoar or EmoteRoar, else an attack); the frame is hidden before the pop. A
+      creature without a model shows the portrait in its ring, centred on the rays.
+- [ ] On a watched show (full animation), a creature that has a model shows the model, not the portrait: the model is set at the start of the show
+      while its frame is still hidden, and `UI/Models.lua` falls back to the portrait if no model file has reported in after 1.5 s. If the client
+      only loads a model once its frame shows, the fallback fires here; then set the creature at the pop instead.
+- [ ] None of these was listened to yet: the lever `sounds.leverMetal` (565308, `g_levermetalcustom0.ogg`), the machine `UI_BONUS_LOOT_ROLL_START` (31579),
+      the capsule landing `UI_BONUS_LOOT_ROLL_END` (31581), the pop `sounds.beholderEggBurst` (805108, `fx_beholderegg_burst01.ogg`) and the 3-star fanfare
+      `UI_LEGENDARY_LOOT_TOAST` (63971). Each should be short, not a loop, and sound like its moment; `/pp check sound` plays them. If one is wrong, drop its
+      id from `Content/AssetIds.lua` and the fallback (tab click, coin, gem, quest complete, epic loot toast) plays instead.
+- No new WoW API: textures with blend modes and rotation, RegisterForClicks, GetCursorPosition, IsMouseButtonDown, PlayerModel and HasAnimation are
+  already used elsewhere.

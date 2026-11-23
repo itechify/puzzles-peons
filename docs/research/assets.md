@@ -327,3 +327,46 @@ Existing murlocAggro and murlocAttack remain available with their original value
 - `grubbis`: Shares green troglodyte mesh/skin with Irradiated Pillager, with a distinct display scale.
 
 No running client interaction was used. Remaining checks are in-client framing, character customization, animation playback, and audio suitability/volume.
+
+
+## Material evolution asset evidence (#35)
+
+All 36 forms deliberately reuse the closest verified model and portrait: their base creature's.
+`tools/extract/evolution-assets.json` records display ids, model and icon file ids, sizes and
+SHA-256 hashes. `verify_evolutions.py` resolves the same aliases as UI/Models, follows cached
+CreatureDisplayInfo -> CreatureModelData, and reads the model and portrait from the local CASC
+without changing the client. The cache is from 1.60.1.70959; the installed CASC is now
+1.60.1.71037, recorded separately in the evidence. No file ids were invented.
+
+Distinct skins and portraits for each form would make collection cards easier to distinguish.
+In particular Winter Wolf would benefit from an arctic wolf skin, Ember Miner from a fiery
+kobold skin and Rime Elemental from an icy water skin. These need their own client evidence
+and emulator art before replacing the current fallbacks.
+
+
+## Distinct material-form art (#50)
+
+`tools/extract/evolution_art.json` is the reviewed input for all 36 forms. Run
+`python -I tools/extract/build_evolution_art.py` (or the existing `verify_evolutions.py`
+entry point) to generate Content/EvolutionArt.lua, evolution-assets.json and the ignored
+emulator portrait PNGs. It reads current local CASC and exact layout-matched CDI/CMD,
+then verifies the model and icon payloads. It checks texture references against the
+client root and records local skin hashes when available. A missing local skin is
+reported as `inRoot=true, locallyCached=false`, not as a decoded payload.
+
+The new evidence supersedes #35's reused-base art evidence: all 36 displays and icons
+differ from their bases, across 22 distinct model files. No unchanged-display fallback
+was needed. Four forms change only the display scale (Ore Hauler, Ember Miner, Blazing
+Elemental and Surging Elemental); all other selections change a mesh, skin or outfit.
+There are 31 unique skin payloads in the root but absent from local CASC indices.
+All 36 icon files and 22 model files were decoded and hashed. No file ids were invented.
+
+The live tables are build 1.60.1.71037 with layouts 7275F5F6 and 0F5449F8; the public
+definitions match those layouts although that build number is not yet listed. Selected
+rows are decoded rows, not encrypted placeholders. Evidence includes table diagnostics,
+source-input SHA-256, base display, changed visual fields, skin references and M2 sequences.
+HD outfit references are also resolved through CreatureDisplayInfoExtra (layout 4D9FE25C,
+exact build definition), with the decoded race/sex and baked-material resource ids recorded.
+Classic NPC names guided candidate selection; custom form names are game content and
+do not claim a Forever server NPC assignment. The emulator renders icons and placeholder
+models, so native model framing, outfits and streamed skins still require client checks.

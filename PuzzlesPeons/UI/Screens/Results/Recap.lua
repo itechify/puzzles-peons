@@ -116,6 +116,12 @@ local function causeTip(res)
     local potion = supplyFor("moveTime")
     if potion then text = text .. " A " .. potion .. " gives you more time to do it." end
     return text
+  elseif cause == "damageVoid" then
+    return (enemy or "An enemy") .. " voided your big hits. Make smaller matches or wait for its void to expire."
+  elseif cause == "damageAbsorb" then
+    return (enemy or "An enemy") .. " healed from your big hits. Keep each hit below its threshold or wait for the absorb to expire."
+  elseif cause == "resolve" then
+    return (enemy or "An enemy") .. " survived a lethal hit with Resolve. Bring it below half HP first, or follow up with another hit."
   elseif cause == "absorb" then
     local attr = info.attr and UI.Data.attrName(info.attr) or nil
     local text
@@ -235,10 +241,16 @@ local function statsText(res)
       local color = frac >= 0.5 and "good" or (frac >= 0.25 and "warn" or "bad")
       add("HP left", Theme.Paint(color, fmt(res.hp) .. " / " .. fmt(res.maxHp)))
     end
-    if rc.lowestHp and res.hp and rc.lowestHp < res.hp then add("Lowest", fmt(math.max(0, rc.lowestHp))) end
+    -- A continued run fell to 0 by definition: "Continued twice" stands where "Lowest 0" would.
+    if (res.continues or 0) > 0 then
+      add("Continued", ns.Describe.times(res.continues))
+    elseif rc.lowestHp and res.hp and rc.lowestHp < res.hp then
+      add("Lowest", fmt(math.max(0, rc.lowestHp)))
+    end
   else
     if res.turns > 0 then add("Turns", fmtInt(res.turns)) end
     if rc.totalDamage and rc.totalDamage > 0 then add("Damage dealt", fmt(rc.totalDamage)) end
+    if (res.continues or 0) > 0 then add("Continued", ns.Describe.times(res.continues)) end
     if res.outcome == "abandoned" and res.hp and res.maxHp and res.maxHp > 0 then
       add("HP", fmt(res.hp) .. " / " .. fmt(res.maxHp))
     end

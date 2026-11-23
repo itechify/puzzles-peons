@@ -69,6 +69,7 @@ function Battle._interrupt()
   local s = S
   if not s then return end
   s.hiding = true
+  s.hintWaiting = nil   -- a hint held back for an enemy label is offered again by the next show's sync
   if s.view:IsDragging() then Battle._handleDragInterrupt() end
   if s.seq:IsRunning() then s.seq:FinishAll() end
   s.tw:FinishAll()
@@ -80,6 +81,13 @@ end
 
 -- Read-only access for development fixtures (tools/art/dev); not used by the addon.
 function Battle._state() return S end
+
+-- True while a move is being dragged or resolved. The Candle toasts wait for it (UI/Toasts.lua).
+function Battle.IsBusy()
+  local s = S
+  if not s then return false end
+  return (s.busy or (s.view and (s.view:IsDragging() or s.view:IsAnimating()))) and true or false
+end
 
 function Battle.hide(frame)
   Battle._interrupt()

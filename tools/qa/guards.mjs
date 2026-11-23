@@ -32,7 +32,7 @@ w.advance(400);
 check(lua1('return V.frame:GetScript("OnUpdate") ~= nil'), 'guide pointer animates at first');
 w.advance(15000);
 check(lua1('return V.guideParked == true and V.frame:GetScript("OnUpdate") == nil'), 'after a few loops the guide parks and OnUpdate stops');
-const board = w.findFrames((f) => f.isVisible() && f.mouseEnabled && Math.abs(f.GetWidth() - 384) < 0.5 && Math.abs(f.GetHeight() - 320) < 0.5)[0];
+const board = w.findFrames((f) => f.isVisible() && f.mouseEnabled && ((Math.abs(f.GetWidth() - 384) < 0.5 && Math.abs(f.GetHeight() - 320) < 0.5) || (Math.abs(f.GetWidth() - 371) < 0.5 && Math.abs(f.GetHeight() - 318) < 0.5)))[0];
 const r = w.uiRect(board);
 w.mouseMove(r.left - 30, r.top + 30); w.advance(50);
 w.mouseMove(r.left + r.width / 2, r.top - r.height / 2); w.advance(50);

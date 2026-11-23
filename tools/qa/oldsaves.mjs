@@ -2,15 +2,17 @@
 // emulator through its own UI, saved mid-run (PLAYER_LOGOUT -> SavedVariables text), and that exact text is then
 // loaded by the HEAD addon, which must resume the same run on the battle screen and finish it.
 //
-// Usage (repo root): node tools/qa/oldsaves.mjs [v1 v2 ...] [--case=first|veteran]   (no names = every version)
+// Usage (repo root): node tools/qa/oldsaves.mjs [v1 v2 ... v8w] [--case=first|veteran]   (no names = every version)
 //
-// Per version, two cases:
+// Per version, up to four cases (heroic only for builds with Heroic dungeons, save v5+):
 //  - first:   starter chosen, 3 moves into the first Elwynn run (the tutorial run).
 //  - veteran: a whole Elwynn run played to its result and acknowledged (gold, XP, maybe a recruit), then a
 //             contract (save v3+: the contract needs a Westfall clear, which is set from Lua the way the
 //             scenarios set up unlocks; the contract itself is made by that build's Game.setContract) and a
 //             supply bought and packed (save v4+: that build's Game.buySupply / Game.setLoadout), then 3 moves into
 //             a second Elwynn run.
+//  - heroic:  Elwynn marked cleared from Lua, then that build's own Game.startRun with heroic = true, 3 moves in.
+//  - pending: the first Elwynn run played to its result and left on the results screen (lastResult not acknowledged).
 // Dungeons are started with the Elwynn card's Start/Replay button and moves are real drags. Run seeds are
 // pinned (the UI passes time()), so every run of this script plays the same.
 //
@@ -36,17 +38,23 @@ const VERSIONS = [
   { v: 5, commit: '8e837b7', what: 'Revision 4 (Heroic dungeons)' },
   { v: 6, commit: 'a4ee060', what: 'Revision 5 (Shadowfang Keep)' },
   { v: 7, commit: '464f51c', what: 'saved teams and the board mechanics, before Blackfathom Deeps and Gnomeregan' },
+  { v: 8, commit: '436e1eb', what: 'main before the PAD-parity wave (the build players have): six dungeons, save v8 without the wave fields' },
+  // #54: the build installed when awakenings began to start locked. Its creatures have no `awoken` count, so every
+  // awakening stays unlocked: the snapshot's "shown" (each creature's shown stats and awakening list) must not move.
+  { v: 8, name: 'v8w', commit: '7afff20', what: 'feat/pad-parity at 7afff20 (the installed build): save v8 with the wave fields, awakenings always on' },
 ];
+const nameOf = (ver) => ver.name || `v${ver.v}`;
 const OUT = path.join(REPO_ROOT, '_scratch', 'oldsaves');
 const argv = process.argv.slice(2);
 const pick = argv.filter((a) => !a.startsWith('--'));
 const flags = Object.fromEntries(argv.filter((a) => a.startsWith('--')).map((a) => a.slice(2).split('=')));
-const CASES = flags.case ? [flags.case] : ['first', 'veteran'];
+const CASES = flags.case ? [flags.case] : ['first', 'veteran', 'heroic', 'pending'];
 const SEED = 4242;
 
 // ------------------------------------------------------------------------------------------- old builds
-function extract({ v, commit }) {
-  const dir = path.join(OUT, `v${v}`);
+function extract(ver) {
+  const { commit } = ver;
+  const dir = path.join(OUT, nameOf(ver));
   const marker = path.join(dir, 'COMMIT');
   if (fs.existsSync(marker) && fs.readFileSync(marker, 'utf8').trim() === commit && fs.existsSync(path.join(dir, 'PuzzlesPeons', 'PuzzlesPeons.toc'))) return dir;
   fs.rmSync(path.join(dir, 'PuzzlesPeons'), { recursive: true, force: true });
@@ -80,9 +88,23 @@ put("gold", p.gold)
 local coll = {}
 for uid, c in pairs(type(p.collection) == "table" and p.collection or {}) do
   coll[#coll + 1] = tostring(uid) .. ":" .. tostring(c.key) .. ":L" .. tostring(c.level) .. ":xp" .. tostring(c.xp) .. ":s" .. tostring(c.skill)
+    .. ":a" .. tostring(c.awoken)
 end
 table.sort(coll)
 put("collection", table.concat(coll, " "))
+-- #54: what each creature brings to a run (Run.shownStats: stats and the awakening list), in builds that have it.
+local Run = PP_NS and PP_NS.Run
+if Run and Run.shownStats then
+  local shown = {}
+  for uid, c in pairs(type(p.collection) == "table" and p.collection or {}) do
+    if PP_NS.Creatures[c.key] then
+      local st = Run.shownStats(c)
+      shown[#shown + 1] = tostring(uid) .. ":" .. st.hp .. "/" .. st.atk .. "/" .. st.rcv .. ":" .. table.concat(st.awakenings or {}, "+")
+    end
+  end
+  table.sort(shown)
+  put("shown", table.concat(shown, " "))
+end
 put("contract", ser(p.contract))
 put("bag", ser(p.bag))
 put("team1", ser(type(p.teams) == "table" and p.teams[1] or nil))
@@ -99,6 +121,10 @@ if run then
   local tm = {}
   for i, m in ipairs(run.team or {}) do tm[i] = tostring(m.uid) .. ":" .. tostring(m.key) .. ":L" .. tostring(m.level) end
   put("run.team", table.concat(tm, " "))
+  -- #54: a run in progress keeps its members' awakenings and stats exactly.
+  local ta = {}
+  for i, m in ipairs(run.team or {}) do ta[i] = tostring(m.hp) .. "/" .. tostring(m.atk) .. "/" .. tostring(m.rcv) .. ":" .. table.concat(m.awakenings or {}, "+") end
+  put("run.teamAwaken", table.concat(ta, " "))
   put("run.supplies", ser(run.supplies))
   put("run.earned", ser(run.earned))
 end
@@ -108,6 +134,8 @@ const parseSnap = (s) => Object.fromEntries(String(s || '').split('\n').filter(B
 // Fields a migration may change on purpose, by the version that changes them (see Core/Save.lua MIGRATIONS).
 function expectedChange(key, fromV, oldVal, newVal) {
   if (key === 'version') return true;
+  // #54: a build without Run.shownStats has no "shown" line to compare with.
+  if (key === 'shown' && oldVal === undefined) return true;
   // v3 -> v4: the bag and a run's supplies start empty.
   if (fromV < 4 && key === 'bag' && oldVal === 'nil' && newVal === '{}') return true;
   if (fromV < 4 && key === 'run.supplies' && oldVal === 'nil' && newVal === '{}') return true;
@@ -210,13 +238,13 @@ end`;
     return ms;
   }
   boardRect() {
-    const f = this.w.findFrames((x) => x.isVisible && x.isVisible() && x.mouseEnabled && Math.abs(x.GetWidth() - 384) < 0.5 && Math.abs(x.GetHeight() - 320) < 0.5)[0];
+    const f = this.w.findFrames((x) => x.isVisible && x.isVisible() && x.mouseEnabled && ((Math.abs(x.GetWidth() - 384) < 0.5 && Math.abs(x.GetHeight() - 320) < 0.5) || (Math.abs(x.GetWidth() - 371) < 0.5 && Math.abs(x.GetHeight() - 318) < 0.5)))[0];
     return f ? this.w.uiRect(f) : null;
   }
   drag(cells) {
     const rect = this.boardRect();
     if (!this.check(!!rect, 'a board on screen')) return false;
-    const at = (i) => { const c = (i - 1) % 6, r = Math.floor((i - 1) / 6), cs = rect.width / 6; return [rect.left + (c + 0.5) * cs, rect.top - (r + 0.5) * cs]; };
+    const at = (i) => { const cols = rect.width / rect.height > 1.18 ? 6 : 7, c = (i - 1) % cols, r = Math.floor((i - 1) / cols), cs = rect.width / cols; return [rect.left + (c + 0.5) * cs, rect.top - (r + 0.5) * cs]; };
     let [x, y] = at(cells[0]);
     this.w.mouseMove(x, y); this.w.mouseDown(x, y); this.w.advance(16);
     for (let k = 1; k < cells.length; k++) {
@@ -282,8 +310,8 @@ end`;
 
 // ------------------------------------------------------------------------------------------- one case
 function runCase(ver, dir, kind) {
-  const label = `v${ver.v}/${kind}`;
-  const rep = { version: ver.v, commit: ver.commit, case: kind, old: {}, head: {}, problems: [], notes: [] };
+  const label = `${nameOf(ver)}/${kind}`;
+  const rep = { version: ver.v, name: nameOf(ver), commit: ver.commit, case: kind, old: {}, head: {}, problems: [], notes: [] };
   console.log(`== ${label} (${ver.commit}: ${ver.what})`);
 
   // ---- old build: play to a mid-run state and log out
@@ -318,8 +346,37 @@ function runCase(ver, dir, kind) {
     // Re-enter Home so the cards show the state set up from Lua.
     old.clickText('Team'); old.w.advance(200); old.clickText('Dungeons'); old.w.advance(200);
   }
-  old.startElwynn();
-  for (let k = 0; k < 3; k++) old.move();
+  if (kind === 'heroic') {
+    const h = old.lua1(`local db = PuzzlesPeonsDB; local d = db.profile.dungeons
+      d.elwynn = type(d.elwynn) == "table" and d.elwynn or {}
+      d.elwynn.clears = math.max(1, tonumber(d.elwynn.clears) or 0); d.elwynn.unlocked = true
+      -- Heroic opens with the Cleared medal (Game.heroicUnlocked in those builds).
+      db.profile.medals = db.profile.medals or {}; db.profile.medals.elwynn = db.profile.medals.elwynn or {}
+      db.profile.medals.elwynn.cleared = true
+      -- A team that can live through Heroic Elwynn's first floors (a level 1 squad is down before HEAD gets a move).
+      for _, e in pairs(db.profile.collection) do e.level = 12 end
+      if db.profile.tutorial then db.profile.tutorial.drag = true end
+      local run, why = PP_NS.Game.startRun(db, "elwynn", 1, { heroic = true })
+      if not run then return "refused " .. tostring(why) end
+      PP_NS.UI.Show("battle")
+      return db.run and db.run.heroic and "heroic" or "not heroic"`);
+    rep.notes.push(`old build: Heroic Elwynn ${h}`);
+    if (!old.check(h === 'heroic', `a Heroic run started (${h})`)) { rep.problems.push(...old.problems.map((p) => `old build: ${p}`)); return rep; }
+    old.w.advance(1500);
+    for (let k = 0; k < 3; k++) old.move();
+  } else if (kind === 'pending') {
+    old.startElwynn();
+    const r = old.playToEnd();
+    rep.notes.push(`old build: first Elwynn run ${r.result} in ${r.moves} moves, left on the results screen`);
+    old.check(old.lua1('return PuzzlesPeonsDB.lastResult ~= nil') === true, 'a result is waiting');
+    old.w.logout();
+    old.harvest('logout');
+    rep.problems.push(...old.problems.map((p) => `old build: ${p}`));
+    return pendingHead(ver, dir, old, rep, label);
+  } else {
+    old.startElwynn();
+    for (let k = 0; k < 3; k++) old.move();
+  }
   old.check(old.lua1('return PuzzlesPeonsDB.run ~= nil') === true && old.screen() === 'battle', `still mid-run after 3 moves (screen ${old.screen()})`);
   old.w.logout();
   old.harvest('logout');
@@ -345,6 +402,7 @@ function runCase(ver, dir, kind) {
     qa.check(false, `${k} kept by the migration: ${before[k]}  ->  ${after[k]}`);
   }
   rep.head.expectedChanges = changed;
+  if (kind === 'heroic') qa.check(qa.lua1('return PuzzlesPeonsDB.run and PuzzlesPeonsDB.run.heroic') === true, 'the Heroic run is still Heroic after the migration');
   qa.open();
   qa.check(qa.screen() === 'battle', `/pp resumes on the battle screen (got ${qa.screen()})`);
   qa.harvest('open');
@@ -408,24 +466,59 @@ function runCase(ver, dir, kind) {
   return rep;
 }
 
+// The pending case on HEAD: the waiting result shows, a /reload and Continue grant nothing more.
+function pendingHead(ver, dir, old, rep, label) {
+  const text = old.store.get('PuzzlesPeons');
+  fs.writeFileSync(path.join(dir, 'pending.SavedVariables.lua'), text);
+  const before = parseSnap(old.lua1(SNAPSHOT));
+  rep.old = before;
+  const qa = new QA(label, { savedVariables: text, seed: SEED });
+  qa.check(qa.lua1('return PP_NS.loadError') === undefined, `HEAD loaded the save (loadError ${qa.lua1('return tostring(PP_NS.loadError)')})`);
+  qa.check(String(qa.lua1('return PuzzlesPeonsDB.version')) === String(qa.lua1('return PP_NS.Save.CURRENT')), 'migrated to the current version');
+  const gold0 = Number(qa.lua1('return PuzzlesPeonsDB.profile.gold'));
+  qa.check(gold0 === Number(before.gold), `gold kept (${before.gold} -> ${gold0})`);
+  // #54: every creature keeps its awakenings and shown stats (the result may have recruited one: compare those kept).
+  if (before.shown !== undefined) {
+    const now = parseSnap(qa.lua1(SNAPSHOT));
+    qa.check(now.shown === before.shown && now.collection === before.collection, `every creature keeps its awakenings and shown stats (${now.shown})`);
+  }
+  qa.open();
+  qa.check(qa.screen() === 'results', `/pp opens on the waiting result (got ${qa.screen()})`);
+  qa.harvest('open');
+  qa.reload();
+  qa.open();
+  qa.check(qa.screen() === 'results' && Number(qa.lua1('return PuzzlesPeonsDB.profile.gold')) === gold0, 'a /reload on the results screen grants nothing more');
+  qa.leaveResults('Continue');
+  qa.check(Number(qa.lua1('return PuzzlesPeonsDB.profile.gold')) === gold0, 'Continue grants nothing more');
+  qa.check(qa.lua1('return PuzzlesPeonsDB.lastResult == nil') === true, 'the result is acknowledged');
+  qa.harvest('end');
+  rep.head.finish = 'result shown and acknowledged';
+  rep.head.checks = qa.checks;
+  rep.problems.push(...qa.failures.map((f) => `HEAD: ${f}`));
+  console.log(`  HEAD: v${qa.lua1('return PuzzlesPeonsDB.version')}, result shown and acknowledged, gold ${gold0}; ${qa.checks - qa.failed}/${qa.checks} checks`);
+  for (const n of rep.notes) console.log(`  - ${n}`);
+  return rep;
+}
+
 // ------------------------------------------------------------------------------------------- main
-const todo = VERSIONS.filter((x) => !pick.length || pick.includes(`v${x.v}`));
-if (!todo.length) { console.log(`no such version: ${pick.join(' ')} (have ${VERSIONS.map((x) => `v${x.v}`).join(' ')})`); process.exit(1); }
+const todo = VERSIONS.filter((x) => !pick.length || pick.includes(nameOf(x)));
+if (!todo.length) { console.log(`no such version: ${pick.join(' ')} (have ${VERSIONS.map(nameOf).join(' ')})`); process.exit(1); }
 const reports = [];
 for (const ver of todo) {
   const dir = extract(ver);
   for (const kind of CASES) {
+    if (kind === 'heroic' && ver.v < 5) continue;   // Heroic dungeons arrived with save v5 (Revision 4)
     try {
       reports.push(runCase(ver, dir, kind));
     } catch (e) {
-      console.log(`  FAIL [v${ver.v}/${kind}] ${e.stack}`);
-      reports.push({ version: ver.v, commit: ver.commit, case: kind, problems: [`exception: ${e.message}`] });
+      console.log(`  FAIL [${nameOf(ver)}/${kind}] ${e.stack}`);
+      reports.push({ version: ver.v, name: nameOf(ver), commit: ver.commit, case: kind, problems: [`exception: ${e.message}`] });
     }
   }
-  fs.writeFileSync(path.join(dir, 'report.json'), JSON.stringify(reports.filter((r) => r.version === ver.v), null, 2));
+  fs.writeFileSync(path.join(dir, 'report.json'), JSON.stringify(reports.filter((r) => r.commit === ver.commit), null, 2));
 }
 const bad = reports.filter((r) => r.problems.length);
 console.log('\n== old saves');
-for (const r of reports) console.log(`  ${r.problems.length ? 'FAIL' : 'ok  '} v${r.version}/${r.case.padEnd(8)} ${r.problems.length ? r.problems.length + ' problem(s)' : (r.head && r.head.finish) || ''}`);
+for (const r of reports) console.log(`  ${r.problems.length ? 'FAIL' : 'ok  '} ${(r.name || `v${r.version}`)}/${r.case.padEnd(8)} ${r.problems.length ? r.problems.length + ' problem(s)' : (r.head && r.head.finish) || ''}`);
 console.log(bad.length ? '\nFAILED' : '\nALL PASSED');
 process.exit(bad.length ? 1 : 0);

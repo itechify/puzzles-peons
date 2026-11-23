@@ -1,7 +1,7 @@
 local ADDON, ns = ...
 -- The orb board: drag input, swap feedback, the move timer and the resolve animations.
 --
---   local view = ns.BoardView.new(parent, { cols = 6, rows = 5, cell = 64 })
+--   local view = ns.BoardView.new(parent, { cols = 6, rows = 5, cell = 64 })   -- 7 x 6 at 53 px when the run's leader grants it
 --   view.frame                       -- the board frame (cols*cell x rows*cell); anchor it yourself
 --   view:SetBoard(board)             -- show a board ({cols, rows, cells}) immediately
 --   view:SetInputEnabled(bool)
@@ -38,6 +38,27 @@ local ADDON, ns = ...
 --   view:PlayFlood(cells, turns) / view:PlayFloodTick(flooded, receded) / view:PlayDrain(cells)
 --   view:SetFuses(list) / view:PlayExplode(cells, onDone) -> seconds / view:GetFx() (board.fx shape)
 --   view:PlayChanged(cells, toType, onDone, fuses)   -- fuses: cell -> fuse when toType is "bomb"
+-- Forced start (UI/BoardCellFx.lua): view:SetStartCell(cell|nil [, animate]) marks the one cell the move may start on with a pulsing gold
+-- ring; a press on any other orb shakes it, shows "Start from the glow" and calls view.onStartRefused(cell).
+-- Clouds (UI/BoardCellFx.lua): self.cloud[i] = turns. A tile per cell on its own layer (over the orbs and the water, under tape, spinners, the start
+-- ring and the held orb): the orbs under it are drawn as cloud, but still move and match. The held orb is drawn normally above it (as in the
+-- genre, you can see what you hold). :PlayCloud(cells, turns) / :TickCloud(left, gone)
+-- Hidden orbs (UI/BoardCellFx.lua): self.hid[i] = turns left. The orb sprite draws the cover (orb:SetHidden) so its colour, glow, ghost and the
+-- strong/weak arrows never show it, and the live combo count leaves covered orbs out. The model (the core, and view.cells) still knows the type.
+--   :PlayHide(cells, turns) / :TickHide(left, revealed)
+-- Spinners (UI/BoardCellFx.lua): self.spin[i] = turns. A ring overlay with the count; _swapInto calls _spinOrbs after each swap, which
+-- advances the orb on every spinner one type along Board.SPIN_ORDER (the same rule as Board.applyPath, so the committed board matches).
+--   :PlaySpin(cells, turns) / :TickSpin(left, gone)
+-- Tape (UI/BoardCellFx.lua): self.tape[i] = turns. A strip overlay on its own layer (over the orbs, under the held orb) with the
+-- count; a taped cell is a wall like a locked orb (lockWall, the pickup refusal, _wallClamp). :PlayTape / :TickTape / :IsWall(i).
+-- Locked orbs (UI/BoardHazards.lua): self.lock[i] = true for a locked orb (read from board.mods; drawn as a steel
+-- ring and a padlock on the sprite, so it travels with the orb). A locked orb cannot be picked up (view.onLockedTouch(cell)
+-- fires instead) and the held orb never enters one: the tracker is given the wall, and the held sprite stops at the
+-- lock's edge (View:_wallClamp), like at the board edge.
+--   view:PlayLock(cells) / view:PlayUnlock(cells) / view:SetLocks(set) / view:IsLocked(i)
+-- Enhanced orbs (UI/BoardHazards.lua): self.plus[i] = true for an enhanced orb (board.mods "plus"; a gold sparkle on
+-- the sprite). Unlike a lock it moves in a drag, so it is swapped, snapshotted and restored like a fuse.
+--   view:PlayEnhance(cells) / view:SetPlusMap(set) / view:SetModsFrom(board)
 --
 -- OnUpdate runs only while dragging, animating or showing the guide (the guide's pointer loops a few
 -- times and then parks until the cursor enters the board). Animation speed follows
@@ -146,6 +167,15 @@ function BoardView.new(parent, opts)
   self.labels = {}  -- board labels showing: { f, w (tween), l, r, t, b } in board pixels
   self.flood = {}   -- cell -> turns (Rising Water)
   self.meta = {}    -- cell -> fuse (Volatile Bombs)
+  self.lock = {}    -- cell -> true (Locked orbs)
+  self.dim = {}     -- cell -> turns left (Dimmed orbs: the "unmatchable" modifier; moves with its orb)
+  self.hid = {}     -- cell -> turns left (Hidden orbs: the "hidden" modifier; moves with its orb; the sprite shows the cover)
+  self.cloud = {}   -- cell -> turns left (Clouds: a cell effect; the orbs under it are drawn as a cloud)
+  self.tape = {}    -- cell -> turns left (Tape: a cell effect; the cell is a wall)
+  self.spin = {}    -- cell -> turns left (Spinners: a cell effect; its orb advances a type per swap of the move)
+  self.startCell = nil   -- the one cell the move may start on (a forced start, #25); the owner sets it from the run
+  self.plus = {}    -- cell -> true (Enhanced orbs)
+  self.lockWall = function(cell) return (self.lock[cell] and self.cells[cell] ~= nil) or self.tape[cell] ~= nil end
 
   local f = CreateFrame("Frame", nil, parent)
   self.frame = f
@@ -207,6 +237,10 @@ function BoardView.new(parent, opts)
 
   -- Flooded cells: water over the orbs, under the effects and the held orb (UI/BoardHazards.lua).
   self:_buildWater(base + 8)
+  self:_buildCloud(base + 9)
+  self:_buildTape(base + 10)
+  self:_buildSpin(base + 11)
+  self:_buildStartMark(base + 13)
 
   self:_buildTimer()
 
@@ -332,6 +366,10 @@ function View:_acquire(t)
   orb.tween = nil
   orb:SetType(t)
   orb:SetFuse(nil)
+  orb:SetLocked(false)
+  orb:SetDim(nil)
+  orb:SetHidden(false)
+  orb:SetPlus(false)
   orb:Show()
   return orb
 end
@@ -390,12 +428,19 @@ function View:_layout()
       local x, y = self:CellCenter(i)
       place(orb, self.clip, x, y)
       orb:SetFuse(t == "bomb" and self.meta[i] or nil)
+      orb:SetLocked(self.lock[i])
+      orb:SetDim(self.dim[i])
+      orb:SetHidden(self.hid[i] ~= nil)
+      orb:SetPlus(self.plus[i])
     elseif orb then
       self:_release(orb)
       self.orbs[i] = nil
     end
   end
   self:_paintWater()
+  self:_paintCloud()
+  self:_paintTape()
+  self:_paintSpin()
   -- Stray sprites (popped orbs, skyfall in flight) go back to the pool.
   if self.loose then
     for orb in pairs(self.loose) do self:_release(orb) end
@@ -772,6 +817,18 @@ function View:_beginDrag()
   local cell = ns.DragPath.cellAt(self.cols, self.rows, x / self.cs, y / self.cs)
   local orb = self.orbs[cell]
   if not orb or not self.cells[cell] then return end
+  -- A forced start (#25): any other orb is refused with a short note.
+  if self.startCell and cell ~= self.startCell then
+    self:_startRefuse(cell)
+    if self.onStartRefused then self.onStartRefused(cell) end
+    return
+  end
+  -- A locked orb or an orb on tape cannot be picked up: it shakes, and the owner may say why (a one-time hint).
+  if self.lock[cell] or self.tape[cell] then
+    self:_lockedBump(cell)
+    if self.onLockedTouch then self.onLockedTouch(cell, self.lock[cell] and "lock" or "tape") end
+    return
+  end
 
   self.dragging = true
   self.swaps = 0
@@ -783,7 +840,13 @@ function View:_beginDrag()
   for i = 1, self.cols * self.rows do self.startCells[i] = self.cells[i] end
   self.startMeta = {}
   for i, v in pairs(self.meta) do self.startMeta[i] = v end
-  self.tracker = ns.DragPath.new(self.cols, self.rows, cell, x / self.cs, y / self.cs)
+  self.startDim = {}
+  for i, v in pairs(self.dim) do self.startDim[i] = v end
+  self.startHid = {}
+  for i, v in pairs(self.hid) do self.startHid[i] = v end
+  self.startPlus = {}
+  for i, v in pairs(self.plus) do self.startPlus[i] = v end
+  self.tracker = ns.DragPath.new(self.cols, self.rows, cell, x / self.cs, y / self.cs, self.lockWall)
   self.held = orb
   self.heldCell = cell
 
@@ -791,20 +854,21 @@ function View:_beginDrag()
   orb:SetParent(self.dragLayer)
   orb:SetFrameLevel(self.dragLayer:GetFrameLevel() + 1)
   orb:SetOrbSize(floor(self.orbSize * HELD_SCALE + 0.5))
-  orb.glow:SetVertexColor(ns.OrbArt.Glow(orb.type))
+  local covered = self.hid[cell] ~= nil   -- a covered orb stays covered in the hand: no colour glow, ghost or arrows
+  orb.glow:SetVertexColor(ns.OrbArt.Glow(covered and "hidden" or orb.type))
   orb.glow:Show()
   orb.glow:SetAlpha(0.55)
   orb.shadow:Show()
   self:_placeHeld(x, y)
 
-  ns.OrbArt.Apply(self.ghost, orb.type)
+  ns.OrbArt.Apply(self.ghost, covered and "hidden" or orb.type)
   self:_moveGhost(cell)
   self.ghost:Show()
   self.ghostRing:Show()
 
   self:_showTimer(false)
   play("pickup")
-  if self.onPickup then self.onPickup(cell, orb.type) end
+  if self.onPickup then self.onPickup(cell, (not covered) and orb.type or nil) end
   self:_wake()
 end
 
@@ -832,11 +896,11 @@ end
 function View:_sampleCursor()
   local x, y = self:_cursor()
   if not x then return end
-  self:_placeHeld(x, y)
   local entered = self.tracker:moveTo(x / self.cs, y / self.cs)
   for k = 1, #entered do
     self:_swapInto(entered[k])
   end
+  self:_placeHeld(self:_wallClamp(x, y))
 end
 
 function View:_timeUp()
@@ -872,12 +936,17 @@ function View:_swapInto(cell)
   self.orbs[cell] = self.held
   self.cells[from], self.cells[cell] = self.cells[cell], self.cells[from]
   self.meta[from], self.meta[cell] = self.meta[cell], self.meta[from]   -- a fuse rides on its orb
+  self.dim[from], self.dim[cell] = self.dim[cell], self.dim[from]       -- and so does a dimming
+  self.hid[from], self.hid[cell] = self.hid[cell], self.hid[from]       -- and a cover
+  self.plus[from], self.plus[cell] = self.plus[cell], self.plus[from]   -- and so does an enhancement
   self.heldCell = cell
   if displaced then
     local x, y = self:CellCenter(from)
     self:_moveOrb(displaced, self.clip, x, y, T.swapSlide, outQuad)
   end
   self:_moveGhost(cell)
+  -- Spinners (#23): after every swap each spinner advances its orb one type, exactly like Board.applyPath.
+  if next(self.spin) ~= nil then self:_spinOrbs() end
   self.swaps = self.swaps + 1
   play("swap")
   if self.swaps == 1 then
@@ -965,6 +1034,12 @@ function View:CancelDrag(restore)
     for i = 1, self.cols * self.rows do self.cells[i] = self.startCells[i] end
     self.meta = {}
     for i, v in pairs(self.startMeta or {}) do self.meta[i] = v end
+    self.dim = {}
+    for i, v in pairs(self.startDim or {}) do self.dim[i] = v end
+    self.hid = {}
+    for i, v in pairs(self.startHid or {}) do self.hid[i] = v end
+    self.plus = {}
+    for i, v in pairs(self.startPlus or {}) do self.plus[i] = v end
     self:_killAnimations()
     self:_layout()
   end
@@ -1050,17 +1125,24 @@ end
 -- Applies the steps to self.cells (the model) without animating.
 -- Fuses move like the core moves them: a matched bomb loses its fuse, a falling orb takes its fuse along.
 function View:_applySteps(steps)
-  local cells, meta = self.cells, self.meta
+  local cells, meta, lock, dim, hid, plus = self.cells, self.meta, self.lock, self.dim, self.hid, self.plus
   for _, step in ipairs(steps) do
     for _, combo in ipairs(step.combos or {}) do
-      for _, i in ipairs(combo.cells) do cells[i] = nil; meta[i] = nil end
+      for _, i in ipairs(combo.cells) do cells[i] = nil; meta[i] = nil; lock[i] = nil; dim[i] = nil; hid[i] = nil; plus[i] = nil end
     end
     for _, f in ipairs(step.falls or {}) do
       cells[f.to] = f.type or cells[f.from]
       cells[f.from] = nil
       meta[f.to], meta[f.from] = meta[f.from], nil
+      lock[f.to], lock[f.from] = lock[f.from], nil
+      dim[f.to], dim[f.from] = dim[f.from], nil
+      hid[f.to], hid[f.from] = hid[f.from], nil
+      plus[f.to], plus[f.from] = plus[f.from], nil
     end
-    for _, s in ipairs(step.spawns or {}) do cells[s.to] = s.type; meta[s.to] = nil end
+    for _, s in ipairs(step.spawns or {}) do
+      cells[s.to] = s.type; meta[s.to] = nil; lock[s.to] = nil; dim[s.to] = nil; hid[s.to] = nil
+      plus[s.to] = s.plus and true or nil   -- an orb may fall in enhanced
+    end
   end
 end
 
@@ -1129,6 +1211,9 @@ function View:_popCombo(combo, n, k, mode, onCombo)
       if orb.tween then orb.tween.dead = true; orb.tween = nil end
       orb:SetFrameLevel(self.clip:GetFrameLevel() + 3)
       orb:SetFuse(nil)
+      orb:SetDim(nil)
+      orb:SetHidden(false)   -- a matched covered orb shows what it was as it pops
+      if orb.locked then self:_breakLock(orb, i) end
       orb.glow:Show()
       orb.glow:SetVertexColor(r, g, b)
       local size0 = self.orbSize
@@ -1160,6 +1245,17 @@ function View:_popCombo(combo, n, k, mode, onCombo)
   self:_floatText(string.format("%d Combo!", n), cx, cy, 1, 0.86, 0.3, 24, 0.2 + 0.2 * k, 0)
   if combo.type == "bomb" then
     self:_floatText("Defused", cx, cy + 24, 0.55, 0.9, 1, 18, 0.35 + 0.2 * k, 0.06)
+  elseif combo.type == "poison" then
+    self:_floatText("Poisoned", cx, cy + 24, 0.7, 1, 0.3, 18, 0.35 + 0.2 * k, 0.06)
+  elseif (combo.plus or 0) > 0 then
+    -- Enhanced orbs in the combo (Core: combo.plus): "+2 enhanced" under the combo label.
+    self:_floatText(string.format("+%d enhanced", combo.plus), cx, cy + 24, 1, 0.92, 0.55, 16, 0.35 + 0.2 * k, 0.06)
+  end
+  -- A shape that paid through an awakening (#6, Core: combo.paid): "4 Orbs!", "Row!", "L Heal!", "Void Piercer!".
+  -- It takes a free spot of its own (the label spots never overlap).
+  local word = combo.paid and ns.Describe and ns.Describe.shapeCallout and ns.Describe.shapeCallout(combo.paid)
+  if word then
+    self:_floatText(word, cx, cy + ((combo.plus or 0) > 0 and 46 or 24), 1, 0.7, 0.3, 18, 0.45 + 0.2 * k, 0.08)
   end
   if onCombo then onCombo(combo, n, cx, cy) end
 end
@@ -1223,6 +1319,7 @@ function View:_fallStep(step, k)
     local old = self.orbs[s.to]
     if old then self:_release(old) end
     local orb = self:_acquire(s.type)
+    orb:SetPlus(s.plus)
     self.orbs[s.to] = orb
     local x, y1 = self:CellCenter(s.to)
     local y0 = y1 - (s.drop or 1) * self.cs
@@ -1244,6 +1341,9 @@ function View:PlayChanged(cells, toType, onDone, fuses)
   for _, i in ipairs(cells) do
     local to = map and map[i] or toType
     local r, g, b = ns.OrbArt.Glow(to)
+    -- A covered orb (hidden, or under a cloud) changes behind its cover: no glow or sparkle in the new colour.
+    local covered = self.hid[i] ~= nil or self.cloud[i] ~= nil
+    if covered then r, g, b = ns.OrbArt.Glow("hidden") end
     self.cells[i] = to
     self.meta[i] = (to == "bomb" and fuses) and fuses[i] or nil
     local orb = self.orbs[i]
@@ -1283,7 +1383,7 @@ function View:PlayChanged(cells, toType, onDone, fuses)
       orb.flash:SetAlpha(0)
       orb.glow:Hide()
     end, t)
-    if mode ~= "minimal" then self:_sparkle(x, y, r, g, b, self.cs, 0.3 * max(k, 0.6), t + dur * 0.4) end
+    if mode ~= "minimal" and not covered then self:_sparkle(x, y, r, g, b, self.cs, 0.3 * max(k, 0.6), t + dur * 0.4) end
     t = t + T.morphStagger * k
   end
   if #cells > 0 then play("convert") end

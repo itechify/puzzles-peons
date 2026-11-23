@@ -17,6 +17,7 @@ local GOAL_HINT = {
   evolve = "Click to open the Team screen with it selected.",
   gold = "Click to open Supplies. Training on the Team screen is the other way to spend gold.",
   dungeon = "Click to see which dungeon that is.",
+  rank = "Click to see the dungeon that ranks it.",
   medal = "Click to see the medal and what it asks for.",
   contract = "Click to see your contract.",
   none = "Click to look at your collection on the Team screen.",
@@ -42,6 +43,9 @@ local function goalShort(goal)
   if goal.kind == "evolve" and goal.key then return D.name(goal.key) .. " can evolve! Open Team." end
   if goal.kind == "contract" and not goal.contract then return "Pick a recruitment contract." end
   if goal.kind == "dungeon" and goal.target then return "Clear " .. D.dungeonName(goal.target) .. "." end
+  if goal.kind == "rank" and goal.target and goal.rank then
+    return "Reach rank " .. goal.rank .. " in " .. D.dungeonName(goal.target) .. "."
+  end
   return nil
 end
 
@@ -49,7 +53,7 @@ local function goalIcon(goal)
   local D = UI.Data
   if goal.kind == "evolve" and goal.key then return D.icon(goal.key) end
   if goal.kind == "gold" then return Theme.Icon("gold") end
-  if goal.kind == "dungeon" and goal.target then return D.dungeonIcon(D.dungeon(goal.target)) end
+  if (goal.kind == "dungeon" or goal.kind == "rank") and goal.target then return D.dungeonIcon(D.dungeon(goal.target)) end
   if goal.kind == "medal" and goal.medal then return D.medalIcon(goal.medal) end
   if goal.kind == "contract" then
     if goal.contract then return D.icon(goal.contract) end
@@ -142,7 +146,7 @@ local function addNextMethods(f)
       UI.Show("team", goal.target)
     elseif goal.kind == "gold" then
       if D.suppliesOn() then self:OpenSupplies() else UI.Show("team") end
-    elseif goal.kind == "dungeon" then
+    elseif goal.kind == "dungeon" or goal.kind == "rank" then
       local row = self:Highlight(goal.target)
       if row then self.message:Say(goal.text, "gold") end
     elseif goal.kind == "medal" then

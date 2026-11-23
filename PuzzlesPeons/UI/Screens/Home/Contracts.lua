@@ -144,7 +144,9 @@ local function updateContract(f)
 
   local def = D.def(cur.key)
   local owned = ns.Profile and ns.Profile.lineEntry and ns.db and ns.Profile.lineEntry(ns.db.profile, cur.key) or nil
-  c.card:SetCreature({ key = cur.key, level = owned and owned.level or 1, skill = owned and owned.skill or 0 })
+  -- #54: the owned creature's unlocks, or a preview's (all locked).
+  c.card:SetCreature({ key = cur.key, level = owned and owned.level or 1, skill = owned and owned.skill or 0,
+    awoken = (owned and owned.key == cur.key) and owned.awoken or 0 })
   c.card.extraTip = "Your contract target: " .. fmtInt(cur.left) .. (cur.left == 1 and " more victory" or " more victories") ..
     " and it joins you. Click to change it."
   c.title:SetText(Theme.Paint("gold", "Contract: ") ..
@@ -169,7 +171,7 @@ end
 
 local function optionTooltip(o)
   local D = UI.Data
-  local title, body = D.creatureTooltip({ key = o.key, level = o.level or 1, skill = o.skill })
+  local title, body = D.creatureTooltip({ key = o.key, level = o.level or 1, skill = o.skill, awoken = D.previewAwoken(o.key) })
   body[#body + 1] = " "
   body[#body + 1] = { "Contract: " .. fmtInt(o.need) .. " victories.", "gold" }
   local text, color = D.contractOutcome(o)
@@ -269,7 +271,7 @@ local function updateOption(row, o)
   local D = UI.Data
   local def = D.def(o.key)
   row.option = o
-  row.card:SetCreature({ key = o.key, level = o.level or 1, skill = o.skill })
+  row.card:SetCreature({ key = o.key, level = o.level or 1, skill = o.skill, awoken = D.previewAwoken(o.key) })
   row.name:SetText(o.name)
   Theme.SetColor(row.name, Theme.rarity[o.rarity] or "text")
   row.kind:SetText(D.attrText(def) .. "   " .. Theme.Paint("dim", D.familyName(def and def.family)))

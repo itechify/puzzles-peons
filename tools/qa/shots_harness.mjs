@@ -9,7 +9,8 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 export const REPO = path.resolve(HERE, '..', '..');
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-export async function launch(outDir, tag = 'sfk') {
+// opts.scale: the emulated UI scale (default 1; 0.64 is the smallest the client allows).
+export async function launch(outDir, tag = 'sfk', opts = {}) {
   const OUT = path.resolve(REPO, outDir);
   const PROFILE = path.join(REPO, '_scratch', 'edge-profile-shots-' + tag);
   fs.rmSync(PROFILE, { recursive: true, force: true });
@@ -21,7 +22,7 @@ export async function launch(outDir, tag = 'sfk') {
   ];
   const BROWSER = candidates.find((p) => fs.existsSync(p));
   if (!BROWSER) throw new Error('no Edge/Chrome found');
-  const page = pathToFileURL(path.join(REPO, 'tools', 'emulator', 'dist', 'index.html')).href + '?addon=PuzzlesPeons&scale=1&res=1366x768';
+  const page = pathToFileURL(path.join(REPO, 'tools', 'emulator', 'dist', 'index.html')).href + '?addon=PuzzlesPeons&scale=' + (opts.scale || 1) + '&res=1366x768';
   const browser = spawn(BROWSER, ['--headless=new', '--disable-gpu', '--remote-debugging-port=0', `--user-data-dir=${PROFILE}`,
     '--window-size=1500,1000', '--force-device-scale-factor=1.5', '--allow-file-access-from-files', '--no-first-run', page], { stdio: 'ignore' });
   let port = null;
@@ -70,6 +71,14 @@ export async function launch(outDir, tag = 'sfk') {
     if (!r) throw new Error('window not in the DOM for ' + name);
     const clip = { x: Math.max(0, r.x - pad), y: Math.max(0, r.y - 6), width: r.width + 2 * pad, height: r.height + 12, scale: 1 };
     const res = await send('Page.captureScreenshot', { format: 'png', clip });
+    fs.writeFileSync(path.join(OUT, name + '.png'), Buffer.from(res.result.data, 'base64'));
+    console.log('shot ' + name);
+  };
+  // The whole emulated screen (for things outside the window, such as a toast while it is closed).
+  h.shotScreen = async (name, waitMs = 250) => {
+    await sleep(waitMs);
+    const r = await evaluate(`(() => { const e = document.getElementById('stage'); const r = e.getBoundingClientRect(); return { x: r.x, y: r.y, width: r.width, height: r.height }; })()`);
+    const res = await send('Page.captureScreenshot', { format: 'png', clip: { ...r, scale: 1 } });
     fs.writeFileSync(path.join(OUT, name + '.png'), Buffer.from(res.result.data, 'base64'));
     console.log('shot ' + name);
   };

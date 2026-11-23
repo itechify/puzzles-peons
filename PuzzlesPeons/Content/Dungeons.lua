@@ -17,6 +17,8 @@ local ADDON, ns = ...
 --   gold x rewardMult, contractGain contract progress per victory (medals still add theirs), bossDrop =
 --   the boss recruit chance (Heroic never counts as a first clear), medal = the Heroic medal (gold once).
 --   recommended = the Heroic's recommended team level (the low end of its sim band).
+--   hazards = { [enemyKey] = { actionKey, ... } } (optional): extra enemy actions put at the front of that enemy's pattern in the
+--   Heroic version only (locked orbs, Poison orbs); the normal dungeon never sees them (Run.applyHazards).
 --   hpMult/atkMult are tuned per dungeon for a team at the Heroic level band (Elwynn 8-10, Westfall 12-14,
 --   Deadmines 16-18) with a helper to win about 60-80% in 12-22 moves: bash scripts/lua.sh
 --   tools/sim/sim.lua 100 160 heroic. DESIGN's x1.6 / x1.35 was far too soft at those levels.
@@ -31,10 +33,15 @@ local ADDON, ns = ...
 --                                   below 1 (Gnomeregan; Combat.skyfallWeights and Combat.makeIntent)
 -- hard = true: a dungeon tuned against evolved leaders with a helper (Game.hardTarget, the cards'
 --   "Best with an evolved leader" note).
+-- openedBy (Revision 9): a second way in. Clearing the named dungeon opens this one too (Game.finishRun, and
+--   Profile.repair for a save that already has that clear). It is not a chain step: `unlock` stays the chain's.
+-- ranked (Revision 9, #38): a victory is scored (Core/Ranked.lua) and sets a rank. `ranks` lists every rank
+--   highest first: { id, min (score needed), gold (paid once, the first run to earn that rank), premium (a hook:
+--   recorded in the result, not granted yet) }. The lowest rank has min 0, so every victory has a rank.
 
 local I = "Interface\\Icons\\"
 
-ns.DungeonOrder = { "elwynn", "westfall", "deadmines", "shadowfang", "blackfathom", "gnomeregan" }
+ns.DungeonOrder = { "elwynn", "westfall", "deadmines", "shadowfang", "blackfathom", "gnomeregan", "proving_grounds" }
 
 -- Medal ids in display order, and their names.
 ns.MedalOrder = { "cleared", "swift", "restricted" }
@@ -56,7 +63,7 @@ ns.Dungeons = {
                 trophy = "hogger_paw" },
     medals = {
       cleared = { gold = 50 },
-      swift = { turns = 10, gold = 75 },
+      swift = { turns = 9, gold = 75 },
       restricted = { rule = "noFire", text = "No Fire creatures (main or sub attribute, helper included)", gold = 75 },
     },
     art = { background = "elwynn", icon = I .. "INV_Misc_Head_Gnoll_01" },
@@ -64,7 +71,9 @@ ns.Dungeons = {
       modifier = { key = "blightSkyfall", name = "Kobold Candlesmoke", weight = 0.6,
         text = "Blight orbs fall in with the rest. Match them away before they clog the board." },
       recommended = 8,
-      hpMult = 4.5, atkMult = 3.5, rewardMult = 1.5, contractGain = 2, bossDrop = 0.5,
+      hpMult = 5.2, atkMult = 3.8, rewardMult = 1.5, contractGain = 2, bossDrop = 0.5,
+      -- The Stonetusk Boar opens with a charge: the next move has to start from one marked orb.
+      hazards = { stonetusk_boar = { "charge_mark" } },
       medal = { gold = 150 },
     },
     tutorial = {
@@ -131,7 +140,9 @@ ns.Dungeons = {
       modifier = { key = "scorched", name = "Scorched Fields", heal = 0.5,
         text = "Heal orbs fall half as often. Don't waste any." },
       recommended = 12,
-      hpMult = 4, atkMult = 1.35, rewardMult = 1.5, contractGain = 2, bossDrop = 0.5,
+      hpMult = 4, atkMult = 1.4, rewardMult = 1.5, contractGain = 2, bossDrop = 0.5,
+      -- The Watchman opens with a flask: three Poison orbs; the Dust Devil opens by kicking up a cloud over a 3x2 patch.
+      hazards = { defias_watchman = { "poison_flask" }, dust_devil = { "dust_cloud" } },
       medal = { gold = 300 },
     },
   },
@@ -151,7 +162,7 @@ ns.Dungeons = {
                 trophy = "vancleef_bandana" },
     medals = {
       cleared = { gold = 150 },
-      swift = { turns = 13, gold = 250 },
+      swift = { turns = 12, gold = 250 },
       restricted = { rule = "noHealers", text = "No healers: no creature whose active heals (helper included)", gold = 250 },
     },
     art = { background = "deadmines", icon = I .. "INV_Misc_Bandana_03" },
@@ -159,7 +170,11 @@ ns.Dungeons = {
       modifier = { key = "fog", name = "Fog of the Foundry", seconds = 1, combos = 1,
         text = "You get 1 s less to move, and boss shields need 1 more combo." },
       recommended = 16,
-      hpMult = 2.5, atkMult = 1.9, rewardMult = 1.5, contractGain = 2, bossDrop = 0.5,
+      -- atkMult: the awakenings pass's 1.8 plus the hazards pass's 0.15 (the Engineer's tape and VanCleef's smokescreen each
+      -- take the place of an attack). Re-measured by the balance pass after both merged.
+      hpMult = 2.35, atkMult = 1.95, rewardMult = 1.5, contractGain = 2, bossDrop = 0.5,
+      -- The Goblin Engineer opens by taping a column shut; VanCleef opens in a smokescreen that covers five orbs.
+      hazards = { goblin_engineer = { "duct_tape" }, edwin_vancleef = { "smokescreen" } },
       medal = { gold = 500 },
     },
   },
@@ -183,7 +198,7 @@ ns.Dungeons = {
                 trophy = "arugal_staff" },
     medals = {
       cleared = { gold = 200 },
-      swift = { turns = 14, gold = 350 },
+      swift = { turns = 13, gold = 350 },
       restricted = { rule = "noShadow", text = "No Shadow creatures (main or sub attribute, helper included)", gold = 350 },
     },
     art = { background = "shadowfang", icon = I .. "Achievement_Boss_ArchmageArugal" },
@@ -192,9 +207,12 @@ ns.Dungeons = {
       modifier = { key = "bloodmoon", name = "Blood Moon", below = 0.75,
         text = "Every enemy enrages the first time it drops below three quarters of its HP. Finish what you start." },
       -- Normal Shadowfang is already tuned against evolved leaders at 18, so its Heroic needs far less on
-      -- top: x1.25 / x1.15 puts evolved leaders with a helper at about 60-70% at levels 20-22 (sim, Revision 5).
+      -- top: x1.25 / x1.15 put evolved leaders with a helper at about 60-70% at levels 20-22 (sim, Revision 5); x1.1 / x1.1
+      -- since awakenings (#5), whose normal-mode HP rise this Heroic also carries (DESIGN.md "Pacing targets").
       recommended = 20,
-      hpMult = 1.25, atkMult = 1.15, rewardMult = 1.5, contractGain = 2, bossDrop = 0.5,
+      hpMult = 1.1, atkMult = 1.1, rewardMult = 1.5, contractGain = 2, bossDrop = 0.5,
+      -- Springvale opens by chaining four orbs; the Tormented Spirit opens with a chill that dims four. Spectral Wail and the Purification Draught unlock them.
+      hazards = { commander_springvale = { "chains_of_justice" }, tormented_spirit = { "numbing_chill" } },
       medal = { gold = 700 },
     },
   },
@@ -218,7 +236,7 @@ ns.Dungeons = {
                 trophy = "fathom_core" },
     medals = {
       cleared = { gold = 250 },
-      swift = { turns = 15, gold = 400 },
+      swift = { turns = 14, gold = 400 },
       restricted = { rule = "noFrost", text = "No Frost creatures (main or sub attribute, helper included)", gold = 400 },
     },
     art = { background = "blackfathom", icon = I .. "Achievement_Boss_Bazil_Akumai" },
@@ -228,9 +246,12 @@ ns.Dungeons = {
       modifier = { key = "tide", name = "The Tide Rises", turns = 1,
         text = "Every flood lasts one turn longer." },
       -- Revision 7.1: x1.05 / x1.0 (was x1.1 / x1.05). The sim lost 10 to 20 points to the old bump on top of the tide,
-      -- which left the Murloc squad at 57% and the Peon squad (with the Whelp) at 41%.
+      -- which left the Murloc squad at 57% and the Peon squad (with the Whelp) at 41%. x1 / x1 since awakenings (#5): the
+      -- normal enemies rose by x1.2 HP and x1.05 ATK, and this Heroic carries that.
       recommended = 24,
-      hpMult = 1.05, atkMult = 1.0, rewardMult = 1.5, contractGain = 2, bossDrop = 0.5,
+      hpMult = 1.0, atkMult = 1.0, rewardMult = 1.5, contractGain = 2, bossDrop = 0.5,
+      -- The Twilight Aquamancer opens with a whirlpool: four cells that spin their orb with every swap.
+      hazards = { twilight_aquamancer = { "whirlpool" } },
       medal = { gold = 850 },
     },
   },
@@ -253,20 +274,50 @@ ns.Dungeons = {
                 trophy = "thermaplugg_gyro_core" },
     medals = {
       cleared = { gold = 300 },
-      swift = { turns = 12, gold = 450 },
+      swift = { turns = 13, gold = 450 },
       restricted = { rule = "smallTeam", text = "Bring at most 3 creatures (helper included)", gold = 450 },
     },
     art = { background = "gnomeregan", icon = I .. "INV_Misc_Bomb_04" },
     heroic = {
-      modifier = { key = "fallout", name = "Fallout", weight = 0.04, fuse = 1,
+      modifier = { key = "fallout", name = "Fallout", weight = 0.02, fuse = 1,
         text = "Blight orbs fall in with the rest, and every bomb's fuse is 1 turn shorter." },
-      -- Revision 7.1: Blight at 0.04 (was 0.15) and x1 HP / x1 ATK (was x1.1 / x1.05): the modifier carries this Heroic.
+      -- Balance pass after awakenings: Blight at 0.02, since this Heroic cannot go below x1 and carried the normal HP rise
+      -- (the evolved leaders were at 60 / 70 / 60). Revision 7.1: Blight at 0.04 (was 0.15) and x1 HP / x1 ATK (was x1.1 / x1.05): the modifier carries this Heroic.
       -- The old numbers put the Peon squad at 29% (the Blight alone cost it 25 points) and the Kobold squad near 55%; the
       -- sim lost 10 to 20 points to the bump alone.
       recommended = 25,
       hpMult = 1.0, atkMult = 1.0, rewardMult = 1.5, contractGain = 2, bossDrop = 0.5,
       medal = { gold = 1000 },
     },
+  },
+  -- Revision 9 (#38): the score-ranked dungeon. Opened by a Shadowfang victory (openedBy), not a chain step, so
+  -- Blackfathom still follows Shadowfang as before. Five floors of Shadowfang enemies: no new models or
+  -- abilities. Every victory is scored (Core/Ranked.lua) and ranked; the scores are not tuned to the sim yet.
+  proving_grounds = {
+    name = "The Proving Grounds", zone = "Stormwind", order = 7, recommended = 19,
+    blurb = "A training yard where every recruit is timed and scored. Win to earn a rank from C up to S.",
+    advice = "Your rank comes from your score: fewer turns, bigger combos, more damage dealt and HP left at the end.",
+    floors = {
+      { pool = { "shadowfang_moonwalker", "bleak_worg", "tormented_spirit" }, count = { 2, 2 }, scale = 0.7 },
+      { pool = { "haunted_servitor", "shadowfang_darksoul", "bleak_worg" }, count = { 2, 2 }, scale = 0.75 },
+      { elite = "commander_springvale", pool = { "tormented_spirit", "shadowfang_darksoul" }, count = { 1, 2 }, scale = 0.8 },
+      { pool = { "haunted_servitor", "shadowfang_moonwalker", "bleak_worg" }, count = { 2, 3 }, scale = 0.8 },
+      { elite = "rethilgore", pool = { "shadowfang_darksoul", "tormented_spirit" }, count = { 1, 1 }, scale = 0.85 },
+    },
+    openedBy = "shadowfang",
+    rewards = { floorXp = 150, bossXp = 260, firstClearXp = 500, floorGold = 50, bossGold = 180, firstClearGold = 600 },
+    medals = {
+      cleared = { gold = 250 },
+    },
+    ranked = {
+      ranks = {
+        { id = "S", min = 1975, gold = 600, premium = 0 },
+        { id = "A", min = 1820, gold = 300, premium = 0 },
+        { id = "B", min = 1650, gold = 150, premium = 0 },
+        { id = "C", min = 0, gold = 75, premium = 0 },
+      },
+    },
+    art = { background = "elwynn", icon = I .. "INV_Mace_01" },
   },
 }
 

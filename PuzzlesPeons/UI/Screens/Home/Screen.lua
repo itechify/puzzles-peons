@@ -34,6 +34,7 @@ local createNext = HU.createNext
 local addContractMethods = HU.addContractMethods
 local addSupplyMethods = HU.addSupplyMethods
 local addNextMethods = HU.addNextMethods
+local addHelperMethods = HU.addHelperMethods
 
 ---------------------------------------------------------------------------------------------------
 -- Screen
@@ -47,13 +48,20 @@ local function create(parent)
   f.header = W.Header(f, "Dungeons", INNER)
   f.header:SetPoint("TOPLEFT", G, -G)
 
+  -- The gold tooltip also lists the five materials once the player holds one (#52): they had no inventory.
+  local function materialsBody(text)
+    local body = { text }
+    local materials = UI.Data.materialsLine and UI.Data.materialsLine() or nil
+    if materials then body[#body + 1] = { materials, "gold" } end
+    return body
+  end
   f.gold = W.Gold(f, "highlight")
   f.gold:SetPoint("TOPRIGHT", -G, -G + 2)
   W.Tooltip.Attach(f.gold, function()
     if UI.Data.suppliesOn() then
-      return "Gold", "Earned in dungeons and from medals. Pays for Supplies here, and for Training and evolutions on the Team screen."
+      return "Gold", materialsBody("Earned in dungeons and from medals. Pays for Supplies here, and for Training and evolutions on the Team screen.")
     end
-    return "Gold", "Earned in dungeons and from medals. Pays for Training and evolutions on the Team screen."
+    return "Gold", materialsBody("Earned in dungeons and from medals. Pays for Training and evolutions on the Team screen.")
   end)
 
   -- Supplies: the two slots for the next run and the button that opens the shop, left of the gold.
@@ -135,10 +143,16 @@ local function create(parent)
   local total = size * 5 + gap * 4
   local x0 = math.floor((INNER - total) / 2)
   for slot = 1, 5 do
-    local card = W.CreatureCard(team, size, { label = true, onClick = function() UI.Show("team") end })
+    -- Slot 5 opens the Guild helpers panel once guildmates have shared helpers (#39); every card opens Team otherwise.
+    local onClick = function() UI.Show("team") end
+    if slot == 5 then onClick = function() f:HelperCardClick() end end
+    local card = W.CreatureCard(team, size, { label = true, onClick = onClick })
     card:SetPoint("TOPLEFT", x0 + (slot - 1) * (size + gap), -36)
     team.cards[slot] = card
   end
+  -- The team's awakenings (#5) in the room right of the cards: two columns, three rows, the last chip "+N".
+  team.awaken = W.AwakeningChips(team, { size = 18, gap = 2, cols = 2, rows = 3 })
+  team.awaken:SetPoint("TOPLEFT", x0 + total + 5, -35)
 
   -- Leader and helper skills: as tall as their text (one to three lines each), stacked.
   local textW = INNER - (G + 4) * 2
@@ -191,6 +205,19 @@ local function create(parent)
 
   addNextMethods(f)
 
+  if addHelperMethods then addHelperMethods(f) end
+  -- Guild helpers (#39): a new or changed helper from a guildmate updates the slot-5 card and the open panel.
+  if ns.HelperNet and ns.HelperNet.OnChange then
+    ns.HelperNet.OnChange(function()
+      if f:IsShown() and ns.db and ns.db.profile then
+        -- With a helper picked its owner may have changed creature: the cards' medal verdicts follow too.
+        local D = UI.Data
+        if D.pickedHelper and D.pickedHelper() then f:Refresh() else f:RefreshTeam() end
+        if f.RefreshHelpers then f:RefreshHelpers() end
+      end
+    end)
+  end
+
   -------------------------------------------------------------------------------------------- team
 
   -- A click on a team tab: that team is the one dungeons get from now on.
@@ -211,6 +238,8 @@ local function create(parent)
   function f:RefreshTeam()
     local D = UI.Data
     local team = self.team
+    -- The share follows the team (a new leader, another team, a level gained): sent only when it changed.
+    if ns.HelperNet and ns.HelperNet.Sync then ns.HelperNet.Sync() end
     local tabs = team.tabs
     tabs:Refresh()
     local several = tabs.saved > 1
@@ -238,6 +267,15 @@ local function create(parent)
         card.emptyTipBody = { D.HELPER_TIP .. ", on top of the leader's.",
           { "Empty. Add a creature on the Team screen.", "dim" } }
         card.extraTip = "Helper: " .. D.HELPER_TIP:sub(1, 1):lower() .. D.HELPER_TIP:sub(2) .. ". Click to open the Team screen."
+        -- Guild helpers (#39): a borrowed one shows in the slot; while helpers are on offer the caption says so.
+        local note = D.helperCardNote and D.helperCardNote(entry) or nil
+        if note then
+          local picked = D.pickedHelper()
+          if picked then card:SetCreature({ key = picked.key, level = picked.level, skill = picked.skill, awoken = picked.awoken }) end
+          card:SetCaption(note.caption, note.color)
+          card.emptyTip, card.emptyTipBody = note.tip, note.body
+          card.extraTip = note.extra
+        end
       else
         card:SetCaption(nil)
         card.emptyTip, card.emptyTipBody = "Empty slot", "Add a creature on the Team screen."
@@ -247,9 +285,11 @@ local function create(parent)
     local preview = D.teamPreview()
     if not preview then
       team.totals:SetText("")
+      team.awaken:SetList({})
       D.skillLines(team.leader, team.helper, nil)
       return
     end
+    team.awaken:SetList(D.teamAwakenings and D.teamAwakenings() or {})
     local move = (preview.moveTime and ns.Describe and ns.Describe.seconds) and
       ("Move " .. ns.Describe.seconds(preview.moveTime)) or nil
     -- The totals share their row with the title or the tabs and the Edit button: the first wording that
@@ -280,6 +320,7 @@ local function create(parent)
     self.supplyButton:SetShown(suppliesOn)
     for i = 1, #self.wells do self.wells[i]:SetShown(suppliesOn) end
     if not suppliesOn then self:CloseSupplies() end
+    if self.CloseHelpers and not (hasCore and D.helpersOn and D.helpersOn()) then self:CloseHelpers() end
     if not hasCore then
       self.continue:Hide()
       self.hint:Hide()
@@ -449,6 +490,7 @@ local function show(f)
   f.message:Clear()
   f:ClosePicker()
   f:CloseSupplies()
+  if f.CloseHelpers then f:CloseHelpers() end
   clearHighlight(f)
   -- A Heroic run in progress (after a /reload, say): its card shows the side being played.
   local run = UI.Data.run()
@@ -461,6 +503,7 @@ local function hide(f)
   f.message:Clear()
   f:ClosePicker()
   f:CloseSupplies()
+  if f.CloseHelpers then f:CloseHelpers() end
   clearHighlight(f)
 end
 

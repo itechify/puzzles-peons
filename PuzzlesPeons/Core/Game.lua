@@ -58,7 +58,13 @@ local function countTarget(fc, run, t)
   local i = tonumber(t.enemy)
   if not i then return end
   local turn = tonumber(run.turn) or 0
-  if t.nullified then
+  if t.voided or t.damageAbsorbed or t.resolved then
+    local key = t.voided and "damageVoid" or (t.resolved and "resolve" or "damageAbsorb")
+    fc[key] = fc[key] or {}
+    local rec = fc[key][i] or { turns = 0 }
+    fc[key][i] = rec
+    if rec.last ~= turn then rec.turns, rec.last = rec.turns + 1, turn end
+  elseif t.nullified then
     local b = fc.blocked[i] or { turns = 0 }
     fc.blocked[i] = b
     if b.last ~= turn then b.turns, b.last = b.turns + 1, turn end
@@ -85,17 +91,24 @@ local function trackStats(run, events, from)
   local fc = floorCounters(st, run)
   for k = from or 1, #events do
     local ev = events[k]
+    if ev.swapSlot then
+      local slot = ev.swapSlot
+      st.damage[1], st.damage[slot] = st.damage[slot], st.damage[1]
+      if st.bestHitSlot == 1 then st.bestHitSlot = slot
+      elseif st.bestHitSlot == slot then st.bestHitSlot = 1 end
+    end
     if ev.type == "active" or ev.type == "supply" then
       local total = 0
       for _, fx in ipairs(ev.effects or {}) do
         for _, t in ipairs(type(fx.targets) == "table" and fx.targets or {}) do
-          total = total + (tonumber(t.amount) or 0)
+          if not t.absorbed then total = total + (tonumber(t.amount) or 0) end
           countTarget(fc, run, t)
         end
       end
       if ev.type == "active" then addDamage(st, ev.slot, total) end
     elseif ev.type == "comboTotal" then
-      if (ev.combos or 0) > (st.bestCombo or 0) then st.bestCombo = ev.combos end
+      local real = (ev.combos or 0) - (ev.bonus or 0) -- skill-added combos are not an achievement
+      if real > (st.bestCombo or 0) then st.bestCombo = real end
     elseif ev.type == "attack" then
       local total = 0
       for _, t in ipairs(ev.targets or {}) do
@@ -129,7 +142,7 @@ local function trackStats(run, events, from)
       fc.poison.amount = fc.poison.amount + (tonumber(ev.amount) or 0)
       fc.poison.ticks = fc.poison.ticks + 1
     end
-    if ev.hp and (ev.type == "enemyAction" or ev.type == "statusTick" or ev.type == "explode") then
+    if ev.hp and (ev.type == "enemyAction" or ev.type == "statusTick" or ev.type == "explode" or ev.type == "poisonOrbs") then
       if not st.lowestHp or ev.hp < st.lowestHp then st.lowestHp = ev.hp end
     end
   end
@@ -159,6 +172,13 @@ local function defeatCause(run, st)
   if i then
     local name, key = enemyName(run, i)
     return "comboShield", { enemy = name, key = key, turns = b.turns, combos = b.combos }
+  end
+  for _, cause in ipairs({ "damageVoid", "damageAbsorb", "resolve" }) do
+    local ei, rec = most(fc[cause], cause == "damageVoid" and 2 or 1)
+    if ei then
+      local name, key = enemyName(run, ei)
+      return cause, { enemy = name, key = key, turns = rec.turns }
+    end
   end
   local ai, a = most(fc.absorbed, 1)
   if ai then
@@ -251,6 +271,8 @@ local function finishRun(db, result, events, opts)
     hp = tonumber(run.hp), maxHp = tonumber(run.maxHp),
     levelUps = {}, recruits = {}, items = {}, unlocked = nil, corrupt = opts.corrupt or nil,
     heroic = heroic and true or nil,
+    continues = (tonumber(run.continues) or 0) > 0 and run.continues or nil,
+    helper = Game.borrowedHelper(run),   -- #39: the borrowed guild helper, nil on the player's own team
   }
   -- Recap: why the run ended. mvp = { slot, key, damage }; lastHit = the enemy action that landed last.
   local st = type(run.stats) == "table" and run.stats or {}
@@ -321,7 +343,7 @@ local function finishRun(db, result, events, opts)
     end
     for _, uid in ipairs(ns.Profile.uids(p)) do
       local entry = p.collection[uid]
-      if not onTeam[uid] and ns.Creatures[entry.key] and entry.level < ns.Progression.maxLevel(entry.key) then
+      if not onTeam[uid] and ns.Creatures[entry.key] and entry.level < ns.Progression.levelCap(entry) then
         camp.count = camp.count + 1
         local levels = ns.Progression.addXp(entry, campXp)
         if #levels > 0 then
@@ -339,7 +361,8 @@ local function finishRun(db, result, events, opts)
         local r = ns.Profile.recruit(p, key, id)
         table.insert(rewards.recruits, r)
         after[#after + 1] = { type = "recruit", uid = r.uid, key = key, duplicate = r.duplicate,
-          skill = r.skill, gold = r.gold, cdFrom = r.cdFrom, cdTo = r.cdTo }
+          skill = r.skill, gold = r.gold, cdFrom = r.cdFrom, cdTo = r.cdTo,
+          awokenFrom = r.awokenFrom, awokenTo = r.awokenTo, awakening = r.awakening }
       end
     end
     -- Trophy (first clear only) and other items.
@@ -347,18 +370,29 @@ local function finishRun(db, result, events, opts)
     if rw.trophy and firstClear then items[#items + 1] = rw.trophy end
     for _, it in ipairs(type(earned.items) == "table" and earned.items or {}) do items[#items + 1] = it end
     for _, it in ipairs(items) do
-      p.items[it] = (p.items[it] or 0) + 1
-      table.insert(rewards.items, it)
+      local listed = true
+      if ns.Items[it] and ns.Items[it].kind == "material" then Game.grantMaterial(db, it, 1)
+      elseif ns.Items[it] and ns.Items[it].kind == "latent" and ns.Latent then
+        -- #34: a token past the cap is lost, and Results never lists what was not granted (#53).
+        local have = ns.Latent.tokens(p, it)
+        if have >= ns.Latent.TOKEN_MAX then listed = false else p.items[it] = have + 1 end
+      elseif ns.Items[it] and ns.Items[it].kind == "awakening" and ns.Awoken then
+        -- #54: an idol past the cap is lost and not listed, like a latent token.
+        listed = ns.Awoken.grant(p, 1) > 0
+      else p.items[it] = (p.items[it] or 0) + 1 end
+      if listed then table.insert(rewards.items, it) end
     end
     local prog = p.dungeons[run.dungeon] or { unlocked = true, clears = 0 }
     p.dungeons[run.dungeon] = prog
+    -- The best turn count stands next to the Swift medal's goal, so like Swift it ignores continued runs.
+    local continued = (tonumber(run.continues) or 0) > 0
     if heroic then
       -- Heroic clears count separately (Revision 4); clears/best (first clear, contracts) are untouched.
       prog.heroicClears = (tonumber(prog.heroicClears) or 0) + 1
-      if not prog.heroicBest or (run.turn or 0) < prog.heroicBest then prog.heroicBest = run.turn end
+      if not continued and (not prog.heroicBest or (run.turn or 0) < prog.heroicBest) then prog.heroicBest = run.turn end
     else
       prog.clears = (prog.clears or 0) + 1
-      if not prog.best or (run.turn or 0) < prog.best then prog.best = run.turn end
+      if not continued and (not prog.best or (run.turn or 0) < prog.best) then prog.best = run.turn end
     end
     if dungeon and dungeon.unlock then
       local nxt = p.dungeons[dungeon.unlock] or { clears = 0 }
@@ -367,6 +401,20 @@ local function finishRun(db, result, events, opts)
         rewards.unlocked = dungeon.unlock
       end
       p.dungeons[dungeon.unlock] = nxt
+    end
+    -- Dungeons this clear also opens (Revision 9, `openedBy`): the news line names rewards.unlocked, and a
+    -- second one goes in rewards.unlockedAlso.
+    for _, key in ipairs(ns.DungeonOrder) do
+      local od = ns.Dungeons[key]
+      if od and od.openedBy == run.dungeon then
+        local opened = p.dungeons[key] or { clears = 0 }
+        if not opened.unlocked then
+          opened.unlocked = true
+          if rewards.unlocked then rewards.unlockedAlso = rewards.unlockedAlso or key
+          else rewards.unlocked = key end
+        end
+        p.dungeons[key] = opened
+      end
     end
     -- Medals (Revision 2): each pays its gold once, judged from the run's team and turn count.
     local defs = dungeon and dungeon.medals or {}
@@ -389,6 +437,17 @@ local function finishRun(db, result, events, opts)
         dungeon = run.dungeon, heroic = true })
     end
     if next(have) ~= nil then p.medals[run.dungeon] = have end
+    -- Score-ranked dungeons (Revision 9, #38): the victory is scored and ranked; the rank's gold is paid once
+    -- per profile (Ranked.record). Heroic has no ranked version, so this is a normal run.
+    if dungeon and dungeon.ranked and not heroic then
+      local ranked = ns.Ranked.record(p, run.dungeon, dungeon,
+        { turns = run.turn, bestCombo = st.bestCombo, totalDamage = st.totalDamage, hp = run.hp, maxHp = run.maxHp,
+          continues = run.continues })
+      if ranked then
+        p.gold = p.gold + ranked.gold
+        rewards.ranked = ranked
+      end
+    end
     -- Contract (Revision 2): +1 for the victory (Heroic: heroic.contractGain) and +1 per new medal. On completion the creature
     -- joins through the normal recruit path (a duplicate gives a skill level or gold), and the
     -- contract is cleared so the player picks the next one. Progress past `need` is dropped.
@@ -403,7 +462,8 @@ local function finishRun(db, result, events, opts)
         info.recruit = r
         p.contract = nil
         after[#after + 1] = { type = "recruit", uid = r.uid, key = c.key, duplicate = r.duplicate,
-          skill = r.skill, gold = r.gold, cdFrom = r.cdFrom, cdTo = r.cdTo, contract = true }
+          skill = r.skill, gold = r.gold, cdFrom = r.cdFrom, cdTo = r.cdTo, contract = true,
+          awokenFrom = r.awokenFrom, awokenTo = r.awokenTo, awakening = r.awakening }
       end
       rewards.contract = info
     end
@@ -411,6 +471,33 @@ local function finishRun(db, result, events, opts)
     rewards.lostDrops = Util.deepCopy(type(earned.drops) == "table" and earned.drops or {})
   end
   rewards.medalsMissed = (dungeon and type(p.medals) == "table") and medalsMissed(p, run, result) or {}
+
+  -- Candles (the earned currency, Core/Economy.lua): a first clear, each new medal, each dungeon's Heroic
+  -- once a week, a new best score in a ranked dungeon once a week, and the first win of the day. Inside the
+  -- claimed guard like every other reward, and each with its own key. The last three need a clock (opts.now);
+  -- without one they are skipped.
+  if victory and ns.Economy then
+    local Economy, now = ns.Economy, opts.now
+    local list, total = {}, 0
+    local function pay(source, key, detail)
+      for _, ev in ipairs(Economy.earn(db, source, key, now, { detail = detail })) do
+        if ev.type == "currency" then
+          list[#list + 1] = { source = ev.source, amount = ev.amount, detail = ev.detail }
+          total = total + ev.amount
+        end
+        after[#after + 1] = ev
+      end
+    end
+    if firstClear then pay("firstClear", "clear:" .. run.dungeon, run.dungeon) end
+    for _, m in ipairs(rewards.medals) do
+      pay("medal", "medal:" .. run.dungeon .. ":" .. m.id, run.dungeon .. ":" .. m.id)
+    end
+    if heroic then pay("heroic", "heroic:" .. run.dungeon, run.dungeon) end
+    -- A new personal best in a score-ranked dungeon (#52): once a week per dungeon (the key lives until the reset).
+    if rewards.ranked and rewards.ranked.best then pay("rankedBest", "rankedBest:" .. run.dungeon, run.dungeon) end
+    pay("daily", "daily")
+    if total > 0 then rewards.currency = { total = total, balance = Economy.balance(db), grants = list } end
+  end
 
   db.lastResult = rewards
   events[#events + 1] = { type = result == "victory" and "victory" or "defeat", result = result,
@@ -421,37 +508,45 @@ end
 Game._finishRun = finishRun
 
 -- If every enemy is dead: floor clear, then the next floor or victory. Shared by moves and actives.
-local function advanceIfCleared(db, rng, events)
+local function advanceIfCleared(db, rng, events, now)
   local run = db.run
   if ns.Combat.alive(run) > 0 then return false end
   local rw = ns.Dungeons[run.dungeon].rewards or {}
   run.earned.xp = run.earned.xp + (rw.floorXp or 0)
   run.earned.gold = run.earned.gold + (rw.floorGold or 0)
   run.earned.floors = (run.earned.floors or 0) + 1
+  local material = Game.rollMaterial(run)
+  if material then run.earned.items[#run.earned.items + 1] = material end
+  local latent = Game.rollLatent(run)
+  if latent then run.earned.items[#run.earned.items + 1] = latent end
+  -- #54: an Idol of Awakening, on every run (first clears too), on its own stream (Core/Awoken.lua).
+  local idol = Game.rollAwakening and Game.rollAwakening(run) or nil
+  if idol then run.earned.items[#run.earned.items + 1] = idol end
   -- xp/gold: the running totals so far, with the Heroic multiplier (what a victory would pay for them).
   local mult = rewardMult(run)
   events[#events + 1] = { type = "floorClear", floor = run.floor, floors = run.floors,
     xp = math.floor(run.earned.xp * mult), gold = math.floor(run.earned.gold * mult) }
   if run.floor >= run.floors then
     saveRng(run, rng)
-    finishRun(db, "victory", events)
+    finishRun(db, "victory", events, { now = now })
     return true
   end
   run.floor = run.floor + 1
   -- Floor-scoped statuses on the team carry over; enemy-side state is per floor.
   ns.Run.spawnFloor(run, rng, events, run.firstClear)
+  ns.Profile.markEnemiesSeen(db.profile, run.enemies)
   return true
 end
 
 -- The tail shared by actives and supplies (no turn passes): `after` (enemyDefeated events) follow
 -- the first event, then thresholds, stats, a floor clear (or victory), refreshed intents, the RNG.
-local function settleEffects(db, rng, events, after)
+local function settleEffects(db, rng, events, after, now)
   local run = db.run
   for _, ev in ipairs(after or {}) do events[#events + 1] = ev end
   ns.Combat.checkThresholds(run, events)
   trackStats(run, events)
   local mark = #events
-  local cleared = advanceIfCleared(db, rng, events)
+  local cleared = advanceIfCleared(db, rng, events, now)
   if db.run then trackStats(db.run, events, mark + 1) end
   if not cleared then
     ns.Combat.refreshDirty(run, rng, events)
@@ -471,6 +566,9 @@ function Game.init(db)
       local events = {}
       finishRun(db, "abandoned", events, { corrupt = true })
       db.run = nil
+    else
+      -- A run saved by a build without the book: its current floor counts as met.
+      ns.Profile.markEnemiesSeen(db.profile, db.run.enemies)
     end
   end
   return db
@@ -515,6 +613,17 @@ function Game.startRun(db, dungeonKey, seed, opts)
   if not ns.Profile.isUnlocked(p, dungeonKey) then return nil, "locked" end
   if heroic and not Game.heroicUnlocked(db, dungeonKey) then return nil, "heroicLocked" end
   if #ns.Profile.teamUids(p) == 0 then return nil, "noTeam" end
+  local tutorial = (not heroic) and (not p.tutorial.drag) and dungeon.tutorial ~= nil
+  -- A guild helper (#39) borrowed for this run: re-checked here (the record came over the wire), never on
+  -- the tutorial run (its calibration assumes the player's own team), and only with a leader to help.
+  local borrowed = nil
+  if opts.helper ~= nil then
+    if not ns.Helpers then return nil, "badHelper" end
+    borrowed = ns.Helpers.sanitize(opts.helper)
+    if not borrowed then return nil, "badHelper" end
+    if tutorial then return nil, "helperTutorial" end
+    if #ns.Run.teamMembers(p, nil, borrowed) == 0 then return nil, "noTeam" end
+  end
   -- Never reuse a claimed id (a repaired profile may have lost nextRunId).
   local id = "r" .. fmtInt(p.nextRunId)
   while p.claimed[id] do
@@ -523,10 +632,10 @@ function Game.startRun(db, dungeonKey, seed, opts)
   end
   p.nextRunId = p.nextRunId + 1
   seed = seed or ns.RNG.seedFrom(dungeonKey, id, fmtInt(p.nextUid))
-  local tutorial = (not heroic) and (not p.tutorial.drag) and dungeon.tutorial ~= nil
   -- A Heroic run is never a first clear (no 100% boss drop, no first-clear bonus or trophy).
   local run = ns.Run.new(p, dungeonKey, seed, { id = id, tutorial = tutorial, heroic = heroic,
-    firstClear = (not heroic) and isFirstClear(p, dungeonKey) or nil })
+    firstClear = (not heroic) and isFirstClear(p, dungeonKey) or nil, borrowed = borrowed })
+  run.materialEligible = not isFirstClear(p, dungeonKey) or nil
   -- Supplies (Revision 3): the loadout, as far as the bag holds it, leaves the bag for the run.
   run.supplies = {}
   if type(p.bag) ~= "table" then p.bag = {} end
@@ -542,17 +651,48 @@ function Game.startRun(db, dungeonKey, seed, opts)
   local events = {}
   local rng = newRng(run)
   ns.Run.spawnFloor(run, rng, events, run.firstClear)
+  ns.Profile.markEnemiesSeen(p, run.enemies)
   saveRng(run, rng)
   table.insert(events, 1, { type = "runStart", runId = id, dungeon = dungeonKey,
     board = ns.Board.serialize(run.board), hp = run.hp, maxHp = run.maxHp, tutorial = run.tutorial and true or nil,
-    heroic = run.heroic, modifier = run.modifier and Util.deepCopy(run.modifier) or nil })
+    heroic = run.heroic, modifier = run.modifier and Util.deepCopy(run.modifier) or nil,
+    helper = borrowed and { from = borrowed.from, key = borrowed.key, level = borrowed.level } or nil })
   return run, events
 end
 
+-- The borrowed guild helper of a run (#39): { from, key, level, skill, awoken } or nil for a run on the player's own team.
+function Game.borrowedHelper(run)
+  for _, m in ipairs(type(run) == "table" and type(run.team) == "table" and run.team or {}) do
+    if type(m) == "table" and type(m.borrowed) == "table" then
+      return { from = m.borrowed.from, key = m.key, level = m.level, skill = m.skill, awoken = m.awoken }
+    end
+  end
+  return nil
+end
+
+-- The creature this player shares with the guild (#39): Helpers.own plus its name.
+-- { uid, key, level, skill, default } or nil with nothing to share.
+function Game.sharedHelper(db)
+  if not ns.Helpers then return nil end
+  return ns.Helpers.own(db.profile)
+end
+
+-- Shares a collection creature with the guild; nil goes back to the default (the active team's leader).
+-- Returns true, or false, "unknown".
+function Game.setSharedHelper(db, uid)
+  local p = db.profile
+  if uid ~= nil and not (p.collection[uid] and ns.Creatures[p.collection[uid].key]) then return false, "unknown" end
+  p.sharedHelper = uid
+  return true
+end
+
 -- Uses the active of team slot `slot`. Costs no turn. Returns true, events  or  false, reason.
-function Game.useActive(db, slot)
+-- now (optional, here and in useSupply and submitMove): the clock for the Candles a victory pays
+-- (see Core/Economy.lua); the UI passes it, and without it the clock-bound grants are skipped.
+function Game.useActive(db, slot, now)
   local run = db.run
   if not run then return false, "noRun" end
+  if run.downed then return false, "downed" end
   local ok, reason = ns.Skills.canUse(run, slot)
   if not ok then return false, reason end
   local rng = newRng(run)
@@ -560,15 +700,16 @@ function Game.useActive(db, slot)
   local effects, after = ns.Skills.useActive(run, slot, rng)
   local events = { { type = "active", slot = slot, skill = member.active, effects = effects,
     cd = member.cd, hp = run.hp } }
-  settleEffects(db, rng, events, after)
+  settleEffects(db, rng, events, after, now)
   return true, events
 end
 
 -- Uses supply `index` of run.supplies (Revision 3). Costs no turn, like an active, and is consumed.
 -- Returns true, events  or  false, reason ("noRun" | "badIndex" | "used" | "unknown").
-function Game.useSupply(db, index)
+function Game.useSupply(db, index, now)
   local run = db.run
   if not run then return false, "noRun" end
+  if run.downed then return false, "downed" end
   local list = type(run.supplies) == "table" and run.supplies or {}
   local s = type(index) == "number" and list[index] or nil
   if type(s) ~= "table" then return false, "badIndex" end
@@ -579,7 +720,7 @@ function Game.useSupply(db, index)
   s.used = true
   local effects, after = ns.Skills.applyEffects(run, def.effects, rng)
   local events = { { type = "supply", index = index, key = s.key, effects = effects, hp = run.hp } }
-  settleEffects(db, rng, events, after)
+  settleEffects(db, rng, events, after, now)
   return true, events
 end
 
@@ -596,7 +737,12 @@ function Game.moveTime(db)
 end
 
 -- Validates a drag path against the board without touching it. Returns swaps or nil, reason.
-local function checkPath(board, path)
+-- Locked orbs (Board.isLocked) are walls: a path that starts on a locked orb, or enters a locked cell, is
+-- rejected with "locked" (no turn, no RNG drawn), not cut short. BoardView and DragPath never produce one,
+-- so a rejection here means a scripted or stale path. Locked cells never move during a path (only the held
+-- orb and the orbs it swaps with do, and neither is locked), so checking the board as it is now is exact.
+-- A forced start (run.startCell, an enemy's Charge): the path must begin on that cell, else "start" (no turn, no RNG).
+local function checkPath(board, path, startCell)
   if type(path) ~= "table" or #path < 2 then return nil, "noSwap" end
   local n = ns.Board.size(board)
   for k = 1, #path do
@@ -611,22 +757,43 @@ local function checkPath(board, path)
     end
   end
   if swaps == 0 then return nil, "noSwap" end
+  if board.mods then
+    for k = 1, #path do
+      if ns.Board.isLocked(board, path[k]) then return nil, "locked" end
+    end
+  end
+  if startCell and path[1] ~= startCell then return nil, "start" end
+  -- Tape (a cell effect, Board.isTaped) is a wall in the same way: reason "taped".
+  if board.tape then
+    for k = 1, #path do
+      if ns.Board.isTaped(board, path[k]) then return nil, "taped" end
+    end
+  end
   return swaps
 end
 
 -- Plays one turn. Returns events (empty plus a reason when the move was rejected: no turn passes).
-function Game.submitMove(db, path)
+-- opts (optional): { offerContinue = true }. With it a lethal move leaves the run downed (0 HP, the
+-- floor kept) when a continue can be bought, instead of ending it: the last event is then `downed` and
+-- the caller must follow with Game.continueRun or Game.giveUp. Only the battle screen asks for this;
+-- without the option a lethal move ends the run as it always did.
+function Game.submitMove(db, path, now, opts)
   local run = db.run
   if not run then return {}, "noRun" end
-  local swaps, why = checkPath(run.board, path)
+  if run.downed then return {}, "downed" end
+  local swaps, why = checkPath(run.board, path, run.startCell)
   if not swaps then return {}, why end
+  run.startCell = nil   -- the forced start is used up by an accepted move; an enemy may force the next one
 
   local Board, Combat = ns.Board, ns.Combat
   local events = {}
   local rng = newRng(run)
   Board.applyPath(run.board, path)
   local before = Board.serialize(run.board)
-  local res = Board.resolve(run.board, rng, { weights = Combat.skyfallWeights(run) })
+  -- No Skyfall (active skill): while run.status.noSkyfall lasts, refilled orbs never make a match.
+  -- Enhanced skyfall (Combat.plusSkyfall): nil today, so no extra draw.
+  local res = Board.resolve(run.board, rng, { weights = Combat.skyfallWeights(run),
+    avoidMatches = run.status.noSkyfall ~= nil or nil, plusChance = Combat.plusSkyfall(run) })
   local n = 0
   for _, step in ipairs(res.steps) do
     for _, c in ipairs(step.combos) do n = n + 1; c.n = n end
@@ -635,16 +802,31 @@ function Game.submitMove(db, path)
   events[#events + 1] = { type = "board", before = before, steps = res.steps, after = Board.serialize(run.board),
     swaps = swaps }
   local summary = Combat.summarize(res.combos)
-  events[#events + 1] = { type = "comboTotal", combos = summary.total, mult = Combat.comboMult(summary.total) }
+  -- Shapes that pay this turn (#6): combo.paid on the board event's own combos, for the board's callout.
+  Combat.markShapes(run, res.combos, summary)
+  -- Extra combos (active skill "addCombos"): banked combos join the count of the next move that makes a combo.
+  -- They raise the combo multiplier, leader combo conditions and combo shields (summary.total), and are listed
+  -- apart in the event so the UI can say "+2 skill" and the stats count only real combos.
+  local bonus = 0
+  if run.status.bonusCombos and summary.total > 0 then
+    bonus = math.max(0, math.floor(tonumber(run.status.bonusCombos) or 0))
+    run.status.bonusCombos = nil
+    summary.total = summary.total + bonus
+    summary.bonus = bonus
+  end
+  events[#events + 1] = { type = "comboTotal", combos = summary.total, mult = Combat.comboMult(summary.total),
+    bonus = bonus > 0 and bonus or nil }
 
   -- 2. attacks, 3. heal
   Combat.applyAttacks(run, summary, rng, events)
   Combat.checkThresholds(run, events)
   Combat.applyHeal(run, summary, events)
-  -- 4. statuses, then the board's hazards (floods recede, fuses burn, bombs go off) while the floor
-  -- is still being fought. After poison, so poison's 1 HP floor never undoes an explosion.
+  Combat.applyUnbind(run, summary, events)
+  Combat.applyPoisonOrbs(run, summary, events)
+  -- 4. statuses, then board hazards. Floods tick on every move; other board clocks only tick while
+  -- the floor is being fought. After poison, so poison's 1 HP floor never undoes an explosion.
   Combat.tickStatuses(run, events)
-  if Combat.alive(run) > 0 then Combat.tickBoard(run, events) end
+  Combat.tickBoard(run, events, { floodOnly = Combat.alive(run) == 0 })
   -- 5. enemies (not when an explosion already felled the team)
   if Combat.alive(run) > 0 and run.hp > 0 then
     Combat.enemyPhase(run, rng, events)
@@ -666,11 +848,18 @@ function Game.submitMove(db, path)
   -- 6. defeat, 7. floor clear
   if run.hp <= 0 then
     saveRng(run, rng)
+    local offer = type(opts) == "table" and opts.offerContinue and Game.continueInfo(db) or nil
+    if offer and offer.left > 0 and offer.affordable then
+      run.hp, run.downed = 0, true
+      events[#events + 1] = { type = "downed", price = offer.price, balance = offer.balance, used = offer.used,
+        left = offer.left }
+      return events
+    end
     finishRun(db, "defeat", events)
     return events
   end
   local mark = #events
-  advanceIfCleared(db, rng, events)
+  advanceIfCleared(db, rng, events, now)
   if db.run then
     trackStats(db.run, events, mark + 1) -- preemptive actions on the next floor
     saveRng(db.run, rng)
@@ -678,10 +867,124 @@ function Game.submitMove(db, path)
   return events
 end
 
+-- Starts the whole game over: every bit of progress goes (starter, collection, teams, gold, Candles, materials,
+-- dungeons, medals, contracts, the run and any waiting result), as if the addon were new. Kept: the settings and
+-- the window (they are preferences, not progress), and the Candles bookkeeping that stops farming (the keys
+-- that say what was already paid, and this week's caps), so starting over never pays the same quest, level or
+-- boss twice nor refills a week's cap. The db table is reset in place (SavedVariables keeps the same table).
+-- Returns events.
+function Game.resetAccount(db)
+  local keep = { settings = db.settings, window = db.window }
+  local old = db.profile and db.profile.economy
+  local fresh = ns.Save.newDb()
+  for k in pairs(db) do db[k] = nil end
+  for k, v in pairs(fresh) do db[k] = v end
+  if type(keep.settings) == "table" then db.settings = keep.settings end
+  if type(keep.window) == "table" then db.window = keep.window end
+  if type(old) == "table" and ns.Economy then
+    local e = ns.Economy.new()
+    e.keys, e.keyCount, e.clock = old.keys, old.keyCount, old.clock
+    if type(old.week) == "table" then e.week = { ends = old.week.ends, used = old.week.used, told = {} } end
+    db.profile.economy = ns.Economy.repair(e)
+  end
+  return { { type = "accountReset" } }
+end
+
 function Game.abandonRun(db)
   if not db.run then return {}, "noRun" end
   local events = {}
-  finishRun(db, "abandoned", events)
+  -- Leaving a downed run is the defeat it already was.
+  finishRun(db, db.run.downed and "defeat" or "abandoned", events)
+  return events
+end
+
+------------------------------------------------------------------------ continue after a defeat
+
+Game.MAX_CONTINUES = 2   -- per run; the price is ns.Economy.PRICE.continue
+
+-- Team debuffs a continue clears (run.status). The team's own buffs (shield, move bonus, attack buffs,
+-- banked combos, no-skyfall) stay, and so do the board, its hazards and the enemies.
+local CONTINUE_CLEARS = { "poison", "haste", "veil", "atkDown", "rcvDown", "awokenBind" }
+
+-- The continue of the run in progress: { price, balance, affordable, used, max, left, downed }.
+-- nil without a run.
+function Game.continueInfo(db)
+  local run = db.run
+  if not run then return nil end
+  local price = ns.Economy.PRICE.continue
+  local balance = ns.Economy.balance(db)
+  local used = math.floor(tonumber(run.continues) or 0)
+  local dungeon = ns.Dungeons[run.dungeon]
+  local heroic = run.heroic and dungeon and dungeon.heroic
+  local recommended = tonumber(heroic and heroic.recommended) or tonumber(dungeon and dungeon.recommended)
+  local levels, count = 0, 0
+  for _, member in ipairs(run.team or {}) do
+    levels, count = levels + (tonumber(member.level) or 1), count + 1
+  end
+  local underleveled = recommended ~= nil and count > 0 and levels / count <= recommended - 3
+  return { price = price, balance = balance, affordable = balance >= price, used = used,
+    max = Game.MAX_CONTINUES, left = math.max(0, Game.MAX_CONTINUES - used), downed = run.downed == true,
+    underleveled = underleveled }
+end
+
+-- Buys a continue for a downed run: the price is spent and the team stands up again in one step.
+-- Full HP on the same floor; binds, skill delays, poison, the move-time cut, the veil, the attack and
+-- recovery cuts and changed attributes are cleared, and a swapped leader goes back to slot 1.
+-- Returns true, events (the spend, then { type = "continue", n, price, balance, hp, maxHp, cleared = { names },
+-- swapSlot?, team, teamStatus, rcv }) or false, "noRun" | "notDowned" | "noContinues" | "funds".
+function Game.continueRun(db, now)
+  local run = db.run
+  if not run then return false, "noRun" end
+  if not run.downed then return false, "notDowned" end
+  local info = Game.continueInfo(db)
+  if info.left <= 0 then return false, "noContinues" end
+  local ok, spent = ns.Economy.spend(db, info.price, "Continue", now)
+  if not ok then return false, spent end
+
+  local st = run.status
+  local cleared, swapSlot = {}, nil
+  -- The leader first: team HP depends on who leads.
+  if st.leaderSwap then
+    swapSlot = st.leaderSwap.slot
+    ns.Combat.swapLeader(run, swapSlot)
+    st.leaderSwap = nil
+    cleared[#cleared + 1] = "leaderSwap"
+  end
+  local bound, changed, delayed = false, false, false
+  for _, m in ipairs(run.team) do
+    if (m.bound or 0) > 0 then m.bound = 0; bound = true end
+    if m.attributeChange and m.attributeChange.source ~= "active" then
+      m.attr, m.attributeChange = m.attributeChange.original, nil; changed = true
+    end
+    if m.active and m.cdMax and (m.cd or 0) > m.cdMax then m.cd = m.cdMax; delayed = true end
+  end
+  if bound then cleared[#cleared + 1] = "bind" end
+  if changed then cleared[#cleared + 1] = "attributeChange" end
+  if delayed then cleared[#cleared + 1] = "skillDelay" end
+  for _, key in ipairs(CONTINUE_CLEARS) do
+    if st[key] then st[key] = nil; cleared[#cleared + 1] = key end
+  end
+  run.maxHp, run.rcv = ns.Run.teamTotals(run.team, run.badge)
+  run.hp = run.maxHp
+  run.downed = nil
+  run.continues = info.used + 1
+
+  local events = {}
+  for i = 1, #spent do events[#events + 1] = spent[i] end
+  events[#events + 1] = { type = "continue", n = run.continues, price = info.price, balance = ns.Economy.balance(db),
+    hp = run.hp, maxHp = run.maxHp, rcv = run.rcv, cleared = cleared, swapSlot = swapSlot,
+    team = Util.deepCopy(run.team), teamStatus = Util.deepCopy(run.status) }
+  trackStats(run, events)   -- a leader swapped back moves its damage tally with it
+  return true, events
+end
+
+-- Turns the continue down: the downed run ends as a defeat. Returns events, or {} plus "noRun" | "notDowned".
+function Game.giveUp(db)
+  local run = db.run
+  if not run then return {}, "noRun" end
+  if not run.downed then return {}, "notDowned" end
+  local events = {}
+  finishRun(db, "defeat", events)
   return events
 end
 
@@ -694,39 +997,79 @@ end
 function Game.trainCost(db, uid)
   local p = db.profile
   local e = p.collection[uid]
-  if not e or not ns.Creatures[e.key] or e.level >= ns.Progression.maxLevel(e.key) then return nil end
+  if not e or not ns.Creatures[e.key] or e.level >= ns.Progression.levelCap(e) then return nil end
   return ns.Progression.trainCostFor(p, e)
 end
 
 -- Training: one instant level for gold. XP already earned toward the next level is kept.
 function Game.train(db, uid)
+  -- No upgrade during a run (#53): the run keeps its snapshot, so a level bought now would not show until the
+  -- next run; Train refuses like evolve, limit break and plus points do.
+  if db.run then return false, "inRun" end
   local p = db.profile
   local e = p.collection[uid]
   if not e then return false, "unknown" end
-  if e.level >= ns.Progression.maxLevel(e.key) then return false, "maxLevel" end
+  if e.level >= ns.Progression.levelCap(e) then return false, "maxLevel" end
   local cost, catchUp = ns.Progression.trainCostFor(p, e)
   if p.gold < cost then return false, "gold" end
   p.gold = p.gold - cost
   p.lastSpend = p.nextRunId
   e.level = e.level + 1
   -- e.xp stays: it was below xpToNext(old level), which is below xpToNext(new level).
-  if e.level >= ns.Progression.maxLevel(e.key) then e.xp = 0 end
+  if e.level >= ns.Progression.levelCap(e) then e.xp = 0 end
   return true, { { type = "levelUp", uid = uid, key = e.key, level = e.level, from = e.level - 1, cost = cost,
     catchUp = catchUp or nil } }
 end
 
-function Game.evolve(db, uid)
+-- Shared grant hook for dungeon rewards and the future Candles shop. No currency is spent here.
+function Game.grantMaterial(db, key, count)
+  local item = ns.Items[key]
+  if not item or item.kind ~= "material" or type(count) ~= "number" or count ~= count or count == math.huge or count < 1 then return false end
+  db.profile.items = db.profile.items or {}
+  db.profile.items[key] = math.min(9999, (db.profile.items[key] or 0) + math.floor(count))
+  return true
+end
+
+-- Called once for each cleared floor. Its stream never advances combat or recruiting RNG.
+function Game.rollMaterial(run)
+  if run.materialEligible ~= true then return nil end
+  local rng = ns.RNG.new(run.materialRng or ns.RNG.seedFrom("materials", ns.Util.fmtInt(run.seed or 1)))
+  local key
+  if rng:float() < 0.2 then key = ns.MaterialOrder[rng:int(1, #ns.MaterialOrder)] end
+  run.materialRng = rng.state
+  return key
+end
+
+-- Latent tokens (#34): called once for each cleared floor, like materials and on the same terms (a dungeon cleared
+-- before), on a stream of its own (run.latentRng), so it never moves combat, recruiting or material numbers.
+-- Each floor has Game.LATENT_CHANCE of one token, chosen equally from ns.LatentOrder.
+Game.LATENT_CHANCE = 0.1
+function Game.rollLatent(run)
+  if run.materialEligible ~= true or type(ns.LatentOrder) ~= "table" or #ns.LatentOrder == 0 then return nil end
+  local rng = ns.RNG.new(run.latentRng or ns.RNG.seedFrom("latents", ns.Util.fmtInt(run.seed or 1)))
+  local key
+  if rng:float() < Game.LATENT_CHANCE then key = ns.LatentOrder[rng:int(1, #ns.LatentOrder)] end
+  run.latentRng = rng.state
+  return key
+end
+
+function Game.evolve(db, uid, target)
+  if db.run then return false, "inRun" end
   local p = db.profile
   local e = p.collection[uid]
   if not e then return false, "unknown" end
-  local ok, reason = ns.Progression.canEvolve(p, e)
+  if not target and #ns.Progression.evolutionChoices(e.key) > 1 then return false, "choiceRequired" end
+  local ok, reason = ns.Progression.canEvolve(p, e, target)
   if not ok then return false, reason end
   local c = ns.Creatures[e.key]
   p.gold = p.gold - (c.evolveGold or 0)
   if (c.evolveGold or 0) > 0 then p.lastSpend = p.nextRunId end
   if c.evolveItem then p.items[c.evolveItem] = p.items[c.evolveItem] - 1 end
   local from = e.key
-  e.key = c.evolvesTo
+  e.key = target or c.evolvesTo
+  -- #54: the unlock count carries over, capped at the new form's list (nil stays nil: all unlocked).
+  if ns.Awoken then ns.Awoken.repair(e) end
+  ns.Profile.markSeen(p, e.key)
   -- The new form keeps level, XP and skill level; its higher cap leaves room to grow.
   return true, { { type = "evolve", uid = uid, from = from, key = e.key } }
 end
@@ -744,10 +1087,12 @@ function Game.setTeamSlot(db, teamIdx, slot, uid)
   if uid == nil then
     if slot == 1 then return false, "leaderRequired" end
     team[slot] = nil
+    ns.TeamConfig.setAssist(p, teamIdx, slot, nil)
     p.teams[teamIdx] = team
     return true
   end
   if not p.collection[uid] then return false, "unknown" end
+  if ns.TeamConfig.assistSlot(p, teamIdx, uid) then return false, "assistBusy" end
   local current = team[slot]
   for s = 1, ns.Profile.TEAM_SIZE do
     if team[s] == uid and s ~= slot then
@@ -807,6 +1152,7 @@ function Game.copyTeam(db, from, to)
   local src, copy = p.teams[from], {}
   for slot = 1, ns.Profile.TEAM_SIZE do copy[slot] = src[slot] end
   p.teams[to] = copy
+  ns.TeamConfig.copy(p, from, to)
   return true
 end
 
@@ -830,17 +1176,26 @@ function Game.clearTeam(db, teamIdx)
     p.activeTeam = nxt
   end
   p.teams[teamIdx] = {}
+  ns.TeamConfig.clear(p, teamIdx)
   return true
 end
 
 -- Would a saved team (default: the active one) earn this dungeon's Restricted medal if it won now?
 -- { rule, need = the rule's text, met, offenders = { creature names } }, or nil when the dungeon has no
 -- such medal. The same judgement as the commit's (Progression.medalProgress on the team's members).
-function Game.restrictedCheck(db, dungeonKey, teamIdx)
+-- A borrowed helper for a preview (#39): opts.helper sanitized, or nil. Judged and shown exactly as the run
+-- would be built with it (the team's own slot 5 stays home).
+local function previewBorrowed(opts)
+  if type(opts) ~= "table" or opts.helper == nil or not ns.Helpers then return nil end
+  return ns.Helpers.sanitize(opts.helper)
+end
+
+-- opts (optional): { helper = record } judges the team with that guild helper in slot 5 (#39).
+function Game.restrictedCheck(db, dungeonKey, teamIdx, opts)
   local d = ns.Dungeons[dungeonKey]
   local m = d and d.medals and d.medals.restricted
   if not m then return nil end
-  local members = ns.Run.teamMembers(db.profile, teamIdx)
+  local members = ns.Run.teamMembers(db.profile, teamIdx, previewBorrowed(opts))
   for _, rec in ipairs(ns.Progression.medalProgress(dungeonKey, { team = members, turn = 0 })) do
     if rec.id == "restricted" then
       return { rule = m.rule, need = rec.need, met = rec.met, offenders = rec.got }
@@ -852,23 +1207,28 @@ end
 -- Team preview for the team screen: { hp, rcv, moveTime, members = {...}, leader, leaderName,
 -- leaderText, helper, helperName, helperText, helperSlot, helperUid }. The helper is the slot-5
 -- creature (members[i].helper == true); its leader skill applies alongside the leader's.
-function Game.teamPreview(db, teamIdx)
+-- opts (optional): { helper = record } previews the team with that guild helper in slot 5 (#39); the preview's
+-- `borrowed` is then { from, key, level } and the helper fields describe the borrowed creature.
+function Game.teamPreview(db, teamIdx, opts)
   local p = db.profile
   teamIdx = teamIdx or p.activeTeam
-  local members = ns.Run.teamMembers(p, teamIdx)
-  local hp, rcv = ns.Run.teamTotals(members)
+  local borrowed = previewBorrowed(opts)
+  local members = ns.Run.teamMembers(p, teamIdx, borrowed)
+  local badge = ns.TeamConfig.badge(p, teamIdx)
+  local hp, rcv = ns.Run.teamTotals(members, badge)
   local leaderKey = members[1] and members[1].leader
   local helper = ns.Skills.helperOf(members)
   local helperKey = helper and helper.leader
-  local fake = { team = members, status = {} }
+  local fake = { team = members, status = {}, badge = badge }
   local function name(k) return k and ns.Leaders[k] and ns.Leaders[k].name or nil end
   local function text(k) return k and ns.Describe and ns.Describe.leader(k) or nil end
   return {
-    hp = hp, rcv = rcv, members = members,
+    hp = hp, rcv = rcv, members = members, badge = badge,
     moveTime = ns.Combat.moveTime(fake, db.settings and db.settings.moveTime),
     leader = leaderKey, leaderName = name(leaderKey), leaderText = text(leaderKey),
     helper = helperKey, helperName = name(helperKey), helperText = text(helperKey),
     helperSlot = helper and ns.Profile.HELPER_SLOT or nil, helperUid = helper and helper.uid or nil,
+    borrowed = (borrowed and helper) and { from = borrowed.from, key = borrowed.key, level = borrowed.level } or nil,
   }
 end
 
@@ -949,6 +1309,18 @@ function Game.dungeonMedals(db, dungeonKey)
       heroic = true, unlocked = Game.heroicUnlocked(db, dungeonKey) }
   end
   return out
+end
+
+-- The ranked state of a score-ranked dungeon (Revision 9) for its card and the Next line, or nil when the
+-- dungeon is not ranked: { best, bestRank, nextRank (the rank above bestRank, nil at S or before a win) }.
+function Game.rankedInfo(db, dungeonKey)
+  local d = ns.Dungeons[dungeonKey]
+  if not (d and d.ranked and type(d.ranked.ranks) == "table") then return nil end
+  local rec = type(db.profile.ranked) == "table" and db.profile.ranked[dungeonKey] or {}
+  local idx = ns.Ranked.rankIndex(d, rec.bestRank)
+  local info = { best = rec.best, bestRank = rec.bestRank, nextRank = nil }
+  if idx and idx > 1 then info.nextRank = d.ranked.ranks[idx - 1] end
+  return info
 end
 
 ------------------------------------------------------------------------ Revision 3: supplies and goals
@@ -1126,6 +1498,15 @@ function Game.nextGoal(db)
             text = ns.Dungeons[key].name .. " medal " .. m.name .. ": " .. m.desc .. "." }
         end
       end
+    end
+  end
+  -- 4b. A score-ranked dungeon (Revision 9): the next rank to reach, once a scored win has set a best rank.
+  for _, key in ipairs(ns.DungeonOrder) do
+    local info = ns.Profile.isUnlocked(p, key) and Game.rankedInfo(db, key) or nil
+    if info and info.nextRank then
+      return { kind = "rank", target = key, rank = info.nextRank.id,
+        text = ns.Dungeons[key].name .. ": reach rank " .. info.nextRank.id .. " for " .. ns.Util.fmtThousands(info.nextRank.min) ..
+          " points. Your best is " .. ns.Util.fmtThousands(info.best) .. "." }
     end
   end
   -- 5. The contract.

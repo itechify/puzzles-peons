@@ -176,7 +176,7 @@ function W.CreatureCard(parent, size, opts)
   end
 
   c.stars = {}
-  for i = 1, 3 do
+  for i = 1, 4 do
     local star = art:CreateTexture(nil, "OVERLAY")
     star:SetTexture(Theme.Tex("star"))
     star:SetBlendMode("ADD")
@@ -192,6 +192,13 @@ function W.CreatureCard(parent, size, opts)
   c.badgeBg:SetColorTexture(0, 0, 0, 0.8)
   c.badge = W.Text(art, "small", nil, "gold")
   c.badge:SetPoint("CENTER", c.badgeBg, "CENTER", 0, 0)
+
+  c.plusBg = art:CreateTexture(nil, "ARTWORK")
+  c.plusBg:SetSize(math.min(30, size), 12)
+  c.plusBg:SetPoint("TOPRIGHT", compact and 0 or -2, -15)
+  c.plusBg:SetColorTexture(0, 0, 0, 0.85)
+  c.plusPoints = W.Text(art, "small", nil, "goldBright")
+  c.plusPoints:SetPoint("CENTER", c.plusBg, "CENTER", 0, 0)
 
   c.plus = W.Text(art, "header", "+", "dim")
   c.plus:SetPoint("CENTER", 0, 0)
@@ -220,12 +227,14 @@ function W.CreatureCard(parent, size, opts)
   function c:SetCreature(info)
     local data = UI.Data
     self.info = info
+    self.plusPoints:SetText(data.plusLabel(info))
+    self.plusBg:SetShown(data.plusLabel(info) ~= "")
     local def = info and data.def(info.key)
     if not info then
       self.icon:Hide()
       self.strip:Hide()
       self.level:SetText("")
-      for i = 1, 3 do self.stars[i]:Hide() end
+      for i = 1, 4 do self.stars[i]:Hide() end
       for i = 1, 2 do self.pips[i]:Hide() end
       self.plus:Show()
       paintEdges(Theme.colors.borderDim, Theme.colors.borderDim)
@@ -240,7 +249,7 @@ function W.CreatureCard(parent, size, opts)
     local subColor = (def and def.sub) and Theme.AttrColor(def.sub) or mainColor
     paintEdges(mainColor, subColor)
     local rarity = def and def.rarity or 1
-    for i = 1, 3 do self.stars[i]:SetShown(i <= rarity) end
+    for i = 1, 4 do self.stars[i]:SetShown(i <= rarity) end
     local skill, skillMax = info.skill or 0, data.skillCap(info.key)
     for i = 1, 2 do
       local pip = self.pips[i]

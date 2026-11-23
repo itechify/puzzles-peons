@@ -113,7 +113,7 @@ local lowHp = run.hp < run.maxHp * 0.5
 local best, bestScore = nil, -1
 for k = 1, 400 do
   local b = Board.copy(run.board)
-  local start = rng:int(1, 30)
+  local start = run.startCell or rng:int(1, Board.size(run.board))   -- a forced start (#25)
   local path = { start }
   local cur = start
   local len = rng:int(3, 14)
@@ -125,7 +125,10 @@ for k = 1, 400 do
       if nxt ~= cur and nxt ~= path[#path - 1] then path[#path + 1] = nxt; cur = nxt end
     end
   end
-  if #path >= 2 then
+  -- Locked orbs (#18) are walls: a path that touches one is not a legal move.
+  local walled = false
+  for _, cell in ipairs(path) do if Board.isWall(run.board, cell) then walled = true end end
+  if #path >= 2 and not walled then
     Board.applyPath(b, path)
     local res = Board.resolve(b, RNG.new(1), { noSkyfall = true })
     local score = 0
@@ -142,13 +145,14 @@ return table.concat(best, ",")
 
 // Board geometry in UIParent units, from the BoardView frame (384x320 at cell 64, scaled with the window).
 const boardRect = () => {
-  const frame = w.findFrames((f) => f.isVisible && f.isVisible() && f.mouseEnabled && Math.abs(f.GetWidth() - 384) < 0.5 && Math.abs(f.GetHeight() - 320) < 0.5)[0];
+  const frame = w.findFrames((f) => f.isVisible && f.isVisible() && f.mouseEnabled && ((Math.abs(f.GetWidth() - 384) < 0.5 && Math.abs(f.GetHeight() - 320) < 0.5) || (Math.abs(f.GetWidth() - 371) < 0.5 && Math.abs(f.GetHeight() - 318) < 0.5)))[0];
   if (!frame) return null;
   return w.uiRect(frame);
 };
 const cellCenter = (rect, i) => {
-  const c = (i - 1) % 6, r = Math.floor((i - 1) / 6);
-  const cs = rect.width / 6;
+  const cols = rect.width / rect.height > 1.18 ? 6 : 7;   // 384x320 (6x5) or 371x318 (7x6)
+  const c = (i - 1) % cols, r = Math.floor((i - 1) / cols);
+  const cs = rect.width / cols;
   return [rect.left + (c + 0.5) * cs, rect.top - (r + 0.5) * cs];
 };
 const drag = (cells, opts = {}) => {

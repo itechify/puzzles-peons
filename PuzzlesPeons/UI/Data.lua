@@ -21,7 +21,8 @@ local fmtInt = ns.Util.fmtInt
 local SETTING_DEFAULTS = {
   sound = true, anim = "full", moveTime = "standard", combat = "hide",
   reopenAfterCombat = false, showDamageNumbers = true,
-  collectionSort = "rarity", collectionFilter = "all",
+  collectionSort = "rarity", collectionFilter = "all", toasts = true,
+  bookMode = "all",
 }
 
 function D.setting(key)
@@ -78,19 +79,40 @@ local REASONS = {
   maxLevel = "Already at maximum level.",
   gold = "Not enough gold.",
   noEvolution = "This creature does not evolve.",
+  choiceRequired = "Choose an evolved form first.",
   notMaxLevel = "Its level is too low to evolve.",
   missingItem = "You need the boss trophy first.",
+  assistBusy = "Remove its assist assignment before adding it to this team.",
   badSlot = "That is not a team slot.",
   badTeam = "That is not a team.",
   leaderRequired = "A team needs a leader. Put another creature in the leader slot first.",
   inRun = "You can't change the team during a run.",
   noTarget = "No enemy can be hit right now.",
+  funds = "Not enough Candles.",
+  unknownRow = "The shop does not sell that.",
+  unknownKind = "The shop cannot sell that yet.",
+  noStarter = "Pick your starter squad first.",
+  emptyPool = "There is nothing to draw right now.",
+  downed = "Your team is down. Continue or give up first.",
+  notDowned = "Your team is still standing.",
+  noContinues = "This run has used its continues.",
+  nothingToCharge = "No other skill needs charging.",
+  lineCovered = "That line is covered by water or rubble.",
+  missingAnyMaterial = "You need one material of any colour.",
+  badHelper = "That helper can't be used. Pick another one.",
+  helperTutorial = "Finish your first run in Elwynn Forest before borrowing a helper.",
 }
 
 function D.reason(code)
   if REASONS[code] then return REASONS[code] end
   if type(code) == "string" and code ~= "" then return code end
   return "That did not work."
+end
+
+-- Kept separate from layout so the continue-offer view can add one warning line.
+function D.continueWarning(info)
+  if not info and ns.Game and ns.db then info = ns.Game.continueInfo(ns.db) end
+  return info and info.underleveled and "Low team level: a continue may not be enough." or nil
 end
 
 ------------------------------------------------------------------------ creatures
@@ -183,10 +205,24 @@ function D.skill(entry)
   return { level = level, cap = cap, maxed = level >= cap, text = text }
 end
 
--- { hp, atk, rcv } at a level.
-function D.stats(key, level)
+-- { hp, atk, rcv } at a level: what the creature brings to a run (Run.shownStats, #53): the level's stats with the
+-- entry's plus points and limit break, then its stat awakenings and stat latents. Every screen shows this number.
+-- `entry` may be a collection entry, a run member or a plain { key, level, skill } (then no plus, no latents).
+function D.stats(key, level, entry)
+  local Run = ns.Run
+  if Run and Run.shownStats then
+    local e = entry
+    -- Without an entry of this creature: a preview, with a fresh recruit's awakenings (#54: all locked).
+    if type(e) ~= "table" or e.key ~= key then e = { key = key, level = level or 1, awoken = 0 } end
+    return Run.shownStats(e, level or e.level or 1)
+  end
   local P = ns.Progression
-  if P and P.stats then return P.stats(key, level or 1) end
+  if P and P.stats then
+    local s = P.stats(key, level or 1, entry)
+    local def = D.def(key)
+    if def and ns.Awaken and ns.Awaken.applyStats then s = ns.Awaken.applyStats(def, s) end
+    return s
+  end
   local def = D.def(key)
   local function first(range)
     if type(range) == "table" then return range[1] or 0 end
@@ -194,6 +230,30 @@ function D.stats(key, level)
   end
   if not def then return { hp = 0, atk = 0, rcv = 0 } end
   return { hp = first(def.hp), atk = first(def.atk), rcv = first(def.rcv) }
+end
+
+-- Tooltip for a creature's stat line: title, body. The layers of D.stats one per line, so the one number every
+-- screen shows can be checked: level stats with plus points, the stat awakenings, the stat latents, the total.
+function D.statsTip(key, level, entry)
+  local s = D.stats(key, level, entry)
+  local base = s.base or s
+  local function line(label, v) return label .. Theme.Paint("hp", "HP ") .. fmtInt(v.hp) .. "   " .. Theme.Paint("atk", "ATK ") .. fmtInt(v.atk) .. "   " .. Theme.Paint("rcv", "RCV ") .. fmtInt(v.rcv) end
+  local plus = (ns.Progression and ns.Progression.plusCount and type(entry) == "table") and ns.Progression.plusCount(entry) or 0
+  local body = { line("Level " .. fmtInt(level or 1) .. (plus > 0 and (", +" .. fmtInt(plus) .. " points") or "") .. ":  ", base) }
+  local function mults(list, label)
+    if not (list and ns.Awaken and ns.Awaken.statMults) then return end
+    local hm, am, rm = ns.Awaken.statMults({ awakenings = label == "Awakenings" and list or nil, latents = label == "Latent tokens" and list or nil })
+    if hm == 1 and am == 1 and rm == 1 then return end
+    local parts = {}
+    local function pct(m, name) if m ~= 1 then parts[#parts + 1] = name .. " +" .. fmtInt(math.floor((m - 1) * 100 + 0.5)) .. "%" end end
+    pct(hm, "HP"); pct(am, "ATK"); pct(rm, "RCV")
+    body[#body + 1] = { label .. ": " .. table.concat(parts, ", "), "dim" }
+  end
+  mults(s.awakenings, "Awakenings")
+  mults(s.latents, "Latent tokens")
+  if #body > 1 then body[#body + 1] = line("In a run:  ", s) end
+  body[#body + 1] = { "The same number on the Team screen, in Upgrades, in battle and on Results.", "dim" }
+  return "Stats", body
 end
 
 function D.xpToNext(level)
@@ -205,7 +265,7 @@ end
 -- Current XP and the XP the next level needs; need is nil at the level cap.
 function D.xp(entry)
   if not entry then return 0, nil end
-  if (entry.level or 1) >= D.maxLevel(entry.key) then return 0, nil end
+  if (entry.level or 1) >= D.entryCap(entry) then return 0, nil end
   return entry.xp or 0, D.xpToNext(entry.level or 1)
 end
 
@@ -387,28 +447,41 @@ end
 function D.teamPreview()
   local Game, db = ns.Game, ns.db
   if not (Game and Game.teamPreview and db and db.profile) then return nil end
-  local ok, preview = pcall(Game.teamPreview, db)
+  -- A guild helper picked for the next run (#39) previews in slot 5; nil keeps the call as before.
+  local helper = D.pickedHelperRecord and D.pickedHelperRecord() or nil
+  local ok, preview = pcall(Game.teamPreview, db, nil, helper and { helper = helper } or nil)
   if ok and type(preview) == "table" then return preview end
   return nil
 end
 
--- Tooltip for a creature: title, body lines. info = { key=, level=, skill= }.
+-- Tooltip for a creature: title, body lines. info = { key=, level=, skill=, awoken= } (a collection entry works as is).
+-- awoken (#54): the unlock count, nil = all unlocked; a preview of a creature the player does not own passes 0.
 function D.creatureTooltip(info)
   local def = D.def(info.key)
   local body = {}
   if not def then return D.name(info.key), body end
   local level = info.level or 1
-  local s = D.stats(info.key, level)
+  local s = D.stats(info.key, level, info)
   local stars = string.rep("*", def.rarity or 1)
   body[#body + 1] = D.attrText(def) .. "  " .. D.familyText(def) .. "  " .. Theme.Paint("gold", stars)
-  body[#body + 1] = { "Level " .. fmtInt(level) .. " / " .. fmtInt(D.maxLevel(info.key)), "dim" }
+  body[#body + 1] = { "Level " .. fmtInt(level) .. " / " .. fmtInt(D.entryCap(info)), "dim" }
   body[#body + 1] = "HP " .. fmtInt(s.hp) .. "   ATK " .. fmtInt(s.atk) .. "   RCV " .. fmtInt(s.rcv)
-  local active = D.active(def.active, info.skill)
+  -- Awakenings (#5): one line each, icon first (UI/Data/Awakenings.lua); locked ones (#54) dimmed, the count in the heading.
+  local awakenings = D.awakeningLines and D.awakeningLines(info) or {}
+  if #awakenings > 0 then
+    body[#body + 1] = " "
+    body[#body + 1] = { D.awakeningHeading and D.awakeningHeading(info) or "Awakenings", "gold" }
+    for _, line in ipairs(awakenings) do body[#body + 1] = line end
+  end
+  local equipped = info.uid and D.teamActive and D.teamActive(info)
+  local active = equipped and equipped.active or D.active(def.active, info.skill)
   if active then
     body[#body + 1] = " "
     body[#body + 1] = { "Active: " .. active.name .. " (cooldown " .. fmtInt(active.cd or 0) .. ")", "gold" }
     body[#body + 1] = active.text
+    if equipped then body[#body + 1] = equipped.line end
     local skill = D.skill(info)
+    if equipped then skill = equipped.skill end
     if skill then
       body[#body + 1] = { skill.text .. (skill.maxed and " (max)" or (" (max Lv " .. fmtInt(skill.cap) .. ")")), "skill" }
     end
@@ -498,11 +571,17 @@ function D.train(uid)
   local full = P.trainCost(level)
   if cost == nil then cost = full end   -- a core without catch-up prices, or a creature at its cap
   local info = { cost = cost, can = true, level = level, catchUp = catchUp and cost < full or false, full = full }
-  if level >= D.maxLevel(entry.key) then
+  if level >= D.entryCap(entry) then
     info.can, info.reason, info.cost = false, D.reason("maxLevel"), nil
+  elseif D.run() then
+    -- No upgrade during a run (#53): the same refusal as evolve, limit break and plus points.
+    info.can, info.reason = false, D.reason("inRun")
+    local now, nxt = D.stats(entry.key, level, entry), D.stats(entry.key, level + 1, entry)
+    info.toLevel = level + 1
+    info.gain = { hp = nxt.hp - now.hp, atk = nxt.atk - now.atk, rcv = nxt.rcv - now.rcv }
   else
     -- What the level buys: the next level and the stats it adds.
-    local now, nxt = D.stats(entry.key, level), D.stats(entry.key, level + 1)
+    local now, nxt = D.stats(entry.key, level, entry), D.stats(entry.key, level + 1, entry)
     info.toLevel = level + 1
     info.gain = { hp = nxt.hp - now.hp, atk = nxt.atk - now.atk, rcv = nxt.rcv - now.rcv }
     if D.gold() < info.cost then
@@ -514,16 +593,28 @@ end
 
 -- Evolution requirements, or nil when the creature has no evolution:
 -- { to, toName, needLevel, level, item, itemName, itemHave, gold, can, reason, lines = { {text, met} } }
-function D.evolve(uid)
+function D.evolve(uid, target)
   local entry = D.entry(uid)
   local def = entry and D.def(entry.key)
   if not def or not def.evolvesTo then return nil end
   local p = D.profile()
   local info = {
-    to = def.evolvesTo, toName = D.name(def.evolvesTo),
+    to = target or def.evolvesTo, toName = D.name(target or def.evolvesTo),
     needLevel = D.evolveLevel(entry.key), level = entry.level or 1,
     item = def.evolveItem, gold = def.evolveGold or 0, lines = {},
   }
+  info.choices = ns.Progression.evolutionChoices(entry.key)
+  info.results = {}
+  for _, key in ipairs(info.choices) do
+    local c = D.def(key)
+    local stats = ns.Progression.stats(key, entry.level, entry)
+    local activeText, leaderText = ns.Describe.evolutionSkills(key, entry.skill)
+    info.results[#info.results + 1] = { key = key, name = D.name(key), icon = c.icon,
+      activeText = activeText, leaderText = leaderText,
+      summary = "HP " .. fmtInt(stats.hp) .. "  ATK " .. fmtInt(stats.atk) .. "  RCV " .. fmtInt(stats.rcv),
+      detail = "Level cap " .. fmtInt(c.maxLevel + ns.Progression.limitBonus(entry)) .. ". Active: " .. ns.Describe.active(c.active) ..
+        " Leader: " .. ns.Describe.leader(c.leader) }
+  end
   info.needs, info.needsGold = D.evolveNeeds(entry.key)
   local levelMet = info.level >= info.needLevel
   info.lines[#info.lines + 1] = { "Level " .. fmtInt(info.needLevel) .. " (now " .. fmtInt(info.level) .. ")", levelMet }
@@ -542,10 +633,15 @@ function D.evolve(uid)
     if not ok then
       -- The core's code for a low level is still "notMaxLevel", whatever the level it asks for.
       info.reason = (not levelMet) and ("It must reach level " .. fmtInt(info.needLevel) .. " first.") or D.reason(reason)
+      if reason == "missingItem" and ns.Items[info.item] and ns.Items[info.item].kind == "material" then
+        info.reason = "Missing: " .. info.itemName .. "."
+      end
     end
   else
     info.can, info.reason = false, D.reason("noCore")
   end
+  -- No upgrade during a run (#53): the button says so instead of lighting up for a refusal.
+  if info.can and D.run() then info.can, info.reason = false, D.reason("inRun") end
   return info
 end
 

@@ -232,7 +232,9 @@
     "oozeDeath": "sound/creature/slime/mslimedeatha.ogg",
     "explosion": "sound/spells/smallexplosions_generic_01.ogg",
     "waterSplash": "sound/character/footsteps/enterwatersplash/enterwatermediuma.ogg",
-    "electricShock": "sound/doodad/fx_electricitysparkmedium_01.ogg"
+    "electricShock": "sound/doodad/fx_electricitysparkmedium_01.ogg",
+    "leverMetal": "sound/doodad/g_levermetalcustom0.ogg",
+    "beholderEggBurst": "sound/doodad/fx_beholderegg_burst01.ogg"
   },
   "notes": {
     "leperGnome": "ModelId1 is the male variant; the reference also lists 6922, 6923 and 6924. This NPC is entry 1211, not the distinct Captured Leper Gnome.",

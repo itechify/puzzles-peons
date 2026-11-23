@@ -9,6 +9,13 @@ emulator shows PNGs). Pillow is the only dependency; numpy is not needed.
 
 Textures:
   <orb>.tga        128x128 glossy gem per orb type, with a distinct symbol (colour-blind safe)
+  poison.tga       128x128 toxic orb (Poison orbs): a dark gem with a neon green venom drop
+  lock.tga         128x128 transparent padlock overlay for Locked orbs (the UI draws it over the orb)
+  spinner.tga      64x64   Spinner overlay (spinning cells): a ring of three curved arrows round the cell edge, drawn over the orbs
+  hidden.tga       128x128 cover for Hidden orbs: a plain dark gem with a pale question mark, drawn instead of the orb's own art
+  cloud.tga        64x64   Cloud tile (clouds): an opaque soft grey-white tile that joins its neighbours into one cloud, drawn over the orbs
+  tape.tga         64x64   Tape overlay (taped cells): two crossed strips of duct tape over a faint tint, drawn over the orbs
+  plus.tga         64x64   gold four-point sparkle with a dark outline for Enhanced orbs (drawn on the orb's top left)
   bomb.tga         128x128 iron bomb orb (Volatile Bombs): fuse cap and spark, a dark centre plate where
                    the UI draws the fuse count
   water.tga        64x64   flooded-cell overlay (Rising Water): translucent water with wave lines
@@ -48,6 +55,8 @@ ORBS = {
     "shadow": {"body": (112, 50, 196),  "light": (196, 150, 255), "sym": (244, 232, 255)},
     "heal":   {"body": (236, 82, 146),  "light": (255, 186, 214), "sym": (255, 244, 248)},
     "blight": {"body": (104, 118, 72),  "light": (176, 196, 120), "sym": (226, 236, 196)},
+    # Poison: a dark gem with a neon venom drop, so it reads apart from Nature green and Blight olive.
+    "poison": {"body": (34, 40, 32),    "light": (98, 176, 44),   "sym": (176, 255, 60)},
 }
 
 
@@ -330,9 +339,32 @@ def sym_skull(N):
     return m
 
 
+def sym_drop(N):
+    """Venom drop (Poison): a teardrop with a bubble inside and a small drip beside it."""
+    m = Image.new("L", (N, N), 0)
+    d = ImageDraw.Draw(m)
+    cx, cy = N / 2, N / 2 + N * 0.04
+    R = N * 0.20
+    # Teardrop: a circle with a pointed top.
+    d.ellipse([cx - R, cy - R * 0.9, cx + R, cy + R * 1.1], fill=255)
+    d.polygon([(cx, cy - R * 2.0), (cx - R * 0.93, cy - R * 0.1), (cx + R * 0.93, cy - R * 0.1)], fill=255)
+    # A bubble cut out of the drop and one small bubble beside it.
+    b = R * 0.36
+    d.ellipse([cx - R * 0.35 - b, cy + R * 0.25 - b, cx - R * 0.35 + b, cy + R * 0.25 + b], fill=0)
+    b2 = R * 0.17
+    d.ellipse([cx + R * 0.38 - b2, cy + R * 0.62 - b2, cx + R * 0.38 + b2, cy + R * 0.62 + b2], fill=0)
+    # A second, smaller drip to the right.
+    r2 = R * 0.30
+    x2, y2 = cx + R * 1.45, cy - R * 0.35
+    d.ellipse([x2 - r2, y2 - r2 * 0.9, x2 + r2, y2 + r2 * 1.1], fill=255)
+    d.polygon([(x2, y2 - r2 * 2.0), (x2 - r2 * 0.93, y2 - r2 * 0.1), (x2 + r2 * 0.93, y2 - r2 * 0.1)], fill=255)
+    return m
+
+
 SYMBOLS = {
     "fire": sym_flame, "frost": sym_snowflake, "nature": sym_leaf, "holy": sym_sun,
     "shadow": sym_eye, "heal": sym_heart, "blight": sym_skull,
+    "poison": sym_drop,
 }
 
 
@@ -427,6 +459,78 @@ def composite_symbol(base, mask, pal):
     return out
 
 
+def make_lock():
+    """Padlock overlay for Locked orbs: a steel shackle over a brass body with a keyhole, dark outline, on a
+    transparent square. The UI draws it over the orb at about half its size."""
+    N = 128 * SS
+    img = Image.new("RGBA", (N, N), (0, 0, 0, 0))
+    d = ImageDraw.Draw(img)
+    cx = N / 2
+    outline = (30, 22, 14, 255)
+    # Shackle: a thick arch rising from the body.
+    sw = N * 0.30
+    top, bot = N * 0.13, N * 0.52
+    t = N * 0.075
+    d.rounded_rectangle([cx - sw, top - t * 0.3, cx + sw, bot + N * 0.2], radius=int(sw), fill=outline)
+    d.rounded_rectangle([cx - sw + t * 0.9, top + t * 0.7, cx + sw - t * 0.9, bot + N * 0.3], radius=int(sw - t), fill=(0, 0, 0, 0))
+    d.rounded_rectangle([cx - sw + t * 0.4, top + t * 0.1, cx + sw - t * 0.4, bot + N * 0.3], radius=int(sw - t * 0.4), outline=(190, 198, 210, 255), width=int(t * 1.1))
+    # Body.
+    bx0, by0, bx1, by1 = cx - N * 0.37, N * 0.47, cx + N * 0.37, N * 0.90
+    d.rounded_rectangle([bx0 - N * 0.02, by0 - N * 0.02, bx1 + N * 0.02, by1 + N * 0.02], radius=int(N * 0.09), fill=outline)
+    body = Image.new("RGBA", (N, N), (0, 0, 0, 0))
+    bp = body.load()
+    mask = Image.new("L", (N, N), 0)
+    ImageDraw.Draw(mask).rounded_rectangle([bx0, by0, bx1, by1], radius=int(N * 0.08), fill=255)
+    top_c, bot_c = (255, 220, 110), (196, 134, 40)
+    for y in range(int(by0), int(by1)):
+        c = mix(top_c, bot_c, (y - by0) / (by1 - by0))
+        for x in range(int(bx0), int(bx1)):
+            bp[x, y] = (int(c[0]), int(c[1]), int(c[2]), 255)
+    body.putalpha(mask)
+    img.alpha_composite(body)
+    d = ImageDraw.Draw(img)
+    # Highlight strip and keyhole.
+    d.rounded_rectangle([bx0 + N * 0.05, by0 + N * 0.04, bx1 - N * 0.05, by0 + N * 0.10], radius=int(N * 0.03), fill=(255, 245, 200, 200))
+    ky = (by0 + by1) / 2 + N * 0.01
+    kr = N * 0.07
+    d.ellipse([cx - kr, ky - kr, cx + kr, ky + kr], fill=outline)
+    d.polygon([(cx - kr * 0.55, ky + kr * 0.3), (cx + kr * 0.55, ky + kr * 0.3), (cx + kr * 0.85, ky + kr * 2.6), (cx - kr * 0.85, ky + kr * 2.6)], fill=outline)
+    return down(img, 128)
+
+
+def make_plus():
+    """Sparkle for Enhanced orbs: a four-point star, gold to pale yellow, with a white heart and a dark outline so it
+    reads on every orb, Holy gold included. The UI draws it on the orb's top left at about 45% of the orb."""
+    N = 64 * SS
+    c = N / 2
+
+    def star(tip, waist):
+        pts = []
+        for j in range(8):
+            a = j * math.pi / 4 - math.pi / 2
+            r = tip if j % 2 == 0 else waist
+            pts.append((c + r * math.cos(a), c + r * math.sin(a)))
+        return pts
+    outline = Image.new("L", (N, N), 0)
+    ImageDraw.Draw(outline).polygon(star(N * 0.49, N * 0.17), fill=255)
+    outline = outline.filter(ImageFilter.GaussianBlur(N * 0.01))
+    img = alpha_only(outline, (40, 26, 8))
+    body = Image.new("L", (N, N), 0)
+    ImageDraw.Draw(body).polygon(star(N * 0.42, N * 0.11), fill=255)
+    gold = Image.new("RGBA", (N, N), (0, 0, 0, 0))
+    gp = gold.load()
+    for y in range(N):
+        for x in range(N):
+            d = math.hypot(x - c, y - c) / (N * 0.42)
+            col = mix((255, 252, 220), (246, 178, 40), clamp(d * 1.3))
+            gp[x, y] = (int(col[0]), int(col[1]), int(col[2]), 255)
+    gold.putalpha(body)
+    img.alpha_composite(gold)
+    core = radial(N, lambda q: clamp(1 - q / 0.22) ** 1.4).getchannel("A")
+    img.alpha_composite(alpha_only(core, (255, 255, 255)))
+    return down(img, 64)
+
+
 BOMB = {"body": (74, 72, 84), "light": (178, 176, 196), "sym": (255, 236, 200)}
 
 
@@ -508,6 +612,124 @@ def make_water():
     ImageDraw.Draw(edge).rounded_rectangle([inset, inset, N - inset, N - inset], radius=int(N * 0.12), outline=200, width=int(N * 0.03))
     edge = ImageChops.multiply(edge, grad.point(lambda v: 255 - v))
     img.alpha_composite(alpha_only(edge, (170, 225, 255)))
+    return down(img, 64)
+
+
+def make_tape():
+    """Taped-cell overlay: a faint warm tint over the cell slot and two crossed strips of cloth tape (an X), so the orb under
+    them stays readable. Drawn over the orbs, under the held orb."""
+    N = 64 * SS
+    img = Image.new("RGBA", (N, N), (0, 0, 0, 0))
+    inset = N * 0.035
+    tint = Image.new("L", (N, N), 0)
+    ImageDraw.Draw(tint).rounded_rectangle([inset, inset, N - inset, N - inset], radius=int(N * 0.12), fill=70)
+    img.alpha_composite(alpha_only(tint, (205, 190, 140)))
+    for ang in (45, -45):
+        strip = Image.new("RGBA", (int(N * 1.6), int(N * 0.13)), (0, 0, 0, 0))
+        d = ImageDraw.Draw(strip)
+        w, h = strip.size
+        # Torn ends: a zig-zag on both short edges.
+        pts = [(0, 0)]
+        for k in range(1, 6):
+            pts.append((w * 0.012 * (1 if k % 2 else -1) + w * 0.012, h * k / 6))
+        pts.append((0, h))
+        pts.append((w, h))
+        for k in range(5, 0, -1):
+            pts.append((w - w * 0.012 * (1 if k % 2 else -1) - w * 0.012, h * k / 6))
+        pts.append((w, 0))
+        d.polygon(pts, fill=(222, 206, 160, 205))
+        d.rectangle([0, int(h * 0.12), w, int(h * 0.20)], fill=(246, 236, 200, 150))
+        d.rectangle([0, int(h * 0.82), w, int(h * 0.90)], fill=(150, 130, 90, 120))
+        for x in range(int(w * 0.04), int(w * 0.98), int(N * 0.06)):
+            d.line([(x, 0), (x, h)], fill=(190, 170, 120, 60), width=max(1, int(N * 0.008)))
+        strip = strip.rotate(ang, expand=True, resample=Image.BICUBIC)
+        shadow = strip.getchannel("A").filter(ImageFilter.GaussianBlur(N * 0.012))
+        sx, sy = (N - strip.width) // 2, (N - strip.height) // 2
+        img.alpha_composite(alpha_only(shadow.point(lambda v: int(v * 0.45)), (40, 30, 10)), (sx + int(N * 0.01), sy + int(N * 0.02)))
+        img.alpha_composite(strip, (sx, sy))
+    # Keep it inside the cell slot.
+    mask = Image.new("L", (N, N), 0)
+    ImageDraw.Draw(mask).rounded_rectangle([inset, inset, N - inset, N - inset], radius=int(N * 0.12), fill=255)
+    img.putalpha(ImageChops.multiply(img.getchannel("A"), mask))
+    return down(img, 64)
+
+
+def make_spinner():
+    """Spinner overlay: three curved arrows chasing each other round the cell, a pale-blue ring on a faint tint. Kept to the
+    cell's edge so the orb inside stays readable. Drawn over the orbs, under the held orb."""
+    N = 64 * SS
+    img = Image.new("RGBA", (N, N), (0, 0, 0, 0))
+    c = N / 2
+    R = N * 0.43
+    tint = Image.new("L", (N, N), 0)
+    ImageDraw.Draw(tint).ellipse([c - R, c - R, c + R, c + R], fill=34)
+    img.alpha_composite(alpha_only(tint, (120, 190, 255)))
+    d = ImageDraw.Draw(img)
+    w = int(N * 0.07)
+    for k in range(3):
+        start = k * 120 + 12
+        end = start + 78
+        d.arc([c - R, c - R, c + R, c + R], start, end, fill=(30, 40, 70, 235), width=w + int(N * 0.03))
+        d.arc([c - R, c - R, c + R, c + R], start, end, fill=(150, 215, 255, 245), width=w)
+        # Arrow head at the end of each arc.
+        a = math.radians(end)
+        tx, ty = c + R * math.cos(a), c + R * math.sin(a)
+        tang = a + math.pi / 2
+        hl = N * 0.11
+        p1 = (tx + math.cos(tang) * hl, ty + math.sin(tang) * hl)
+        p2 = (tx + math.cos(a) * hl * 0.8, ty + math.sin(a) * hl * 0.8)
+        p3 = (tx - math.cos(a) * hl * 0.8, ty - math.sin(a) * hl * 0.8)
+        d.polygon([p1, p2, p3], fill=(30, 40, 70, 235))
+        shrink = 0.72
+        q1 = (tx + math.cos(tang) * hl * shrink, ty + math.sin(tang) * hl * shrink)
+        q2 = (tx + math.cos(a) * hl * 0.55, ty + math.sin(a) * hl * 0.55)
+        q3 = (tx - math.cos(a) * hl * 0.55, ty - math.sin(a) * hl * 0.55)
+        d.polygon([q1, q2, q3], fill=(190, 235, 255, 250))
+    return down(img, 64)
+
+
+HIDDEN = {"body": (58, 56, 74), "light": (150, 146, 182), "sym": (236, 232, 250)}
+
+
+def sym_question(N):
+    """A question mark, for the cover of a Hidden orb."""
+    m = Image.new("L", (N, N), 0)
+    d = ImageDraw.Draw(m)
+    cx = N / 2
+    w = int(N * 0.075)
+    r = N * 0.16
+    cy = N * 0.40
+    d.arc([cx - r, cy - r, cx + r, cy + r], 200, 90 + 360, fill=255, width=w)
+    d.line([(cx, cy + r * 0.95), (cx, N * 0.62)], fill=255, width=w)
+    d.ellipse([cx - w * 0.75, N * 0.70 - w * 0.75, cx + w * 0.75, N * 0.70 + w * 0.75], fill=255)
+    return m
+
+
+def make_hidden():
+    N = 128 * SS
+    base = render_body(N // 2, HIDDEN, matte=True, seed=23).resize((N, N), Image.BICUBIC)
+    out = composite_symbol(base, sym_question(N), HIDDEN)
+    return down(out, 128)
+
+
+def make_cloud():
+    """One cloud tile: a soft grey-white fill with lighter and darker puffs that wrap round the edges, so neighbouring tiles join
+    into one cloud. Opaque enough that the orb under it cannot be read. Drawn over the orbs, under the held orb."""
+    N = 64 * SS
+    rnd = random.Random(31)
+    img = Image.new("RGBA", (N, N), (196, 202, 214, 244))
+    for layer, (col, count, rmin, rmax) in enumerate((((168, 176, 194, 120), 26, 0.10, 0.20),
+                                                      ((236, 240, 248, 150), 30, 0.10, 0.22),
+                                                      ((252, 253, 255, 130), 18, 0.06, 0.14))):
+        puffs = Image.new("RGBA", (N, N), (0, 0, 0, 0))
+        d = ImageDraw.Draw(puffs)
+        for _ in range(count):
+            x, y = rnd.random() * N, rnd.random() * N
+            r = N * (rmin + (rmax - rmin) * rnd.random())
+            for ox in (-N, 0, N):
+                for oy in (-N, 0, N):
+                    d.ellipse([x + ox - r, y + oy - r, x + ox + r, y + oy + r], fill=col)
+        img.alpha_composite(puffs.filter(ImageFilter.GaussianBlur(N * 0.035)))
     return down(img, 64)
 
 
@@ -716,7 +938,8 @@ def make_stage():
 def main():
     jobs = [(name, (lambda n=name: make_orb(n))) for name in ORBS]
     jobs += [
-        ("bomb", make_bomb), ("water", make_water),
+        ("bomb", make_bomb), ("lock", make_lock), ("plus", make_plus), ("water", make_water), ("hidden", make_hidden), ("cloud", make_cloud),
+        ("tape", make_tape), ("spinner", make_spinner),
         ("glow", make_glow), ("ring", make_ring), ("flash", make_flash), ("spark", make_spark),
         ("dropshadow", make_shadow), ("cell", make_cell), ("portrait_ring", make_portrait_ring),
         ("badge", make_badge), ("pointer", make_pointer), ("chevron", make_chevron), ("bar", make_bar),

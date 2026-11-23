@@ -1,15 +1,29 @@
 # Working notes
 
-## Status (2026-11-21)
-Six dungeons (Elwynn, Westfall, Deadmines, Shadowfang Keep, Blackfathom Deeps, Gnomeregan), their Heroic versions, supplies, contracts, medals,
-camp XP, evolutions (including Packleader Nandos, Lady Sarevess and Crowd Pummeler 9-60), up to five saved teams and the dual leader all work end
-to end in the emulator: starter, Elwynn tutorial, Hogger, results, rewards, team, next run, up to Thermaplugg. Blackfathom and Gnomeregan bring the
-board mechanics (Rising Water, Volatile Bombs). Save version 8. **Nothing has been verified in the real client**; the emulator is not proof of client fidelity.
+## Status (2026-11-21, after the PAD-parity wave)
+Seven dungeons (Elwynn, Westfall, Deadmines, Shadowfang Keep, Blackfathom Deeps, Gnomeregan and the score-ranked Proving Grounds), their Heroic versions,
+supplies, contracts, medals, camp XP, saved teams and the dual leader, plus everything the PAD-parity roadmap (GitHub #3) added:
+- Team depth: awakenings (orb, combo, time, skill, stat, shape, resist, killer) and latent awakening slots, enhanced orbs, skill inheritance (assists),
+  team badges, limit break and plus points, 36 generated evolved forms with materials and three branch choices.
+- Enemies and boards: damage void, threshold absorb, resolve, skill delay, leader swap, ATK/RCV down, attribute change, awoken bind; locked, Poison,
+  hidden, clouded, taped, spinning and unmatchable orbs, a forced start, cave-in, and a leader-granted 7x6 board. Most of these live on Heroic enemies only.
+- Skills and leaders: board change, rows and columns, haste, extra combos, no-skyfall, enhance, attribute change; rows, connected orbs, shapes,
+  HP thresholds, follow-up hits and auto-heal, on contract-only recruits so the tuned roster stays as it was.
+- The economy: Candles, earned from ordinary WoW play (kills with experience, quests, levels, new areas, bosses, battlegrounds) and from first clears,
+  medals and the first win of the day, with weekly caps shared by alts. They buy recruit draws (hard pity), continues and a shop; nothing is Candles-only.
+- Social and collection: guild helpers over addon messages (validated, borrowed for one run), the Creature Book.
+Save version 8 (every new field is optional and repaired on load). **Nothing has been verified in the real client**; the emulator is not proof of client
+fidelity, and `docs/CLIENT_CHECKS.md` lists what to look at first. The guild helpers need two characters in one guild; the Candles need ordinary play.
 
-Measured on this tree: `bash scripts/test.sh` passes 235 Lua tests; `node --test tools/emulator/test/` passes 27; `tools/qa/scenarios.mjs` holds 34 scenarios
-(`grep -c "^scenario(" tools/qa/scenarios.mjs`); the 10 sets of `tools/qa/shots_all.sh` produce 269 screenshots (`shots_stress` covers a full collection, five teams, six cleared dungeons and a crowded three-enemy floor).
-`shots_heroic` pins its run seeds, so its boards no longer depend on the clock. `tools/qa/compare_shots.py` now compares colour as well as alpha (it used to call every opaque pair identical).
-Recount these when you change them; do not trust this paragraph.
+Since then (#54, 2026-11-22): awakenings start locked on a new creature and unlock one at a time with an Idol of Awakening (75% per cleared floor of any win)
+or a duplicate. Creatures owned before #54 have no `awoken` count, which means fully unlocked, so no save bump.
+
+#55 (2026-11-22): the Candle draw is Gizzik's Prize-o-Matic, a crank machine with a capsule show (art by `tools/art/make_prize.py`). Its five new
+sounds have not been heard; see `docs/CLIENT_CHECKS.md`.
+
+Measured on this tree: `bash scripts/test.sh` passes 668 Lua tests; `node --test tools/emulator/test/` passes 32; `tools/qa/scenarios.mjs` holds 67
+scenarios (`grep -c "^scenario(" tools/qa/scenarios.mjs`); `tools/qa/shots_all.sh` runs 31 sets. Recount these when you change them; do not trust this paragraph.
+The integrated review of the wave is `docs/research/critiques/2026-11-21-pad-parity-integration.md` (its fixes are #52).
 
 ## How to verify
 - `bash scripts/test.sh`: syntax, accidental globals, TOC files exist, the font lint (ASCII plus the middle dot), and the Lua 5.1 unit tests.
@@ -45,6 +59,9 @@ Not done from the audit: a filter for the contract picker, Heroic results' "x1.5
 - **No live-client access** (the user's choice). Verification is offline: Lua 5.1 unit tests, the Fengari emulator, Blizzard UI source and CASC data. Real-client items live in `docs/CLIENT_CHECKS.md`.
 - **Commit layer:** `Core/Game.lua` mutates `db` synchronously and returns an event log, and the UI only presents it. Interrupting or skipping presentation cannot change the outcome.
   Rewards are guarded by `profile.claimed[run.id]`.
+- **Awakening unlocks (#54):** a count per entry (`awoken`, nil = all), not a set of keys, because 5 evolved forms do not start with their base's list.
+  The drop rate is tuned so a normal player arrives at each dungeon near the old fully-unlocked win rates (`AWOKEN=arrival` in the sim); Westfall L4 and
+  worgen* Shadowfang L16 stay 11 to 15 points under, explained in DESIGN.md. The default sim table (`AWOKEN=full`) is unchanged.
 - **Mid-drag close:** a deliberate close after at least one swap commits the move. With no swap, or on combat auto-hide, the drag is cancelled and the board restored. Cancelling every close would make Esc a free undo.
 - **Cursor leaving the board** clamps the held orb at the edge rather than ending the move.
 - **Orbs:** Fire, Frost, Nature, Holy, Shadow, plus Heal and Blight (a jammer). Fire beats Frost beats Nature beats Fire; Holy and Shadow beat each other.
@@ -77,13 +94,16 @@ Not done from the audit: a filter for the contract picker, Heroic results' "x1.5
   category) beside the emulator's, so the first in-client run can confirm them. `node tools/qa/textfit.mjs` reports nothing cut off;
   a handful of strings sit within 5% of their box and may need a trim once the client's numbers are known.
 - Dungeon cards show the per-encounter drop chance but not "expected clears".
-- The simulator's win rates in `docs/DESIGN.md` were measured at Revisions 4 and 5 for the first four dungeons and at Revision 7.1 for Blackfathom and Gnomeregan (100 runs); rerun before tuning from them.
-- Gelihast leading the Murlocs with the Tidecaller as helper still wins 98 to 100% of sim runs in Blackfathom and Gnomeregan (9 to 12 turns): the late-game Murloc home
-  is the strongest team in the game. Watch it in play before tuning it down. The Murloc squad (Tidecaller and Water Elemental) now wins 85 to 89% in normal Gnomeregan (it was 93 to 95%),
-  still a point or two over the 60-85% target; it loses almost nothing before Thermaplugg, and recolouring enemies does not move it.
-- The Worgen roster wins 41 to 43% in normal Blackfathom and was left alone: its recruits are frozen by the Shadowfang rows, and every Blackfathom change that lifts it past 55% pushes the Murloc or Kobold squad over 85%
-  (`docs/DESIGN.md`, "Pacing targets", has the experiments). Decide whether that roster should be a target at all, or ease Blackfathom as a whole and accept Kobolds near 87%.
-- Heroic at 100 runs (Revision 7.1): Blackfathom (levels 24 and 25) Murloc 67 to 68%, Kobold 74 to 81%, Peon 77 to 78%; Gnomeregan (level 25) Murloc 77%, Kobold 68%, Peon 74%. The unevolved leaders still win under 20%.
+- Balance was re-measured on the combined tree after the PAD-parity wave (awakenings, Heroic hazards, the flood clock); `docs/DESIGN.md`
+  "Pacing targets" has the tables, what was tried and every row still outside 60-85%. Rerun before tuning from them.
+- Out of band by decision: the evolved Worgen roster at 89% in normal Shadowfang (see Decisions). Several Heroic rows sit outside the band
+  because the squads are too far apart for one multiplier (evolved Murloc and Kobold near 100% in Heroic Westfall and Deadmines, evolved
+  Kobold at 50% in Heroic Shadowfang); unevolved leaders still struggle on Heroic, as the cards warn.
+- The Proving Grounds rank lines (S 1,975, A 1,820, B 1,650) come from bot scores (the bot tries 160 paths a move), so S is a stretch for
+  players; watch it in play. The point rules themselves are hand-set.
+- The sim bot has no rules for the newer active effects (board change, rows, haste, extra combos, no-skyfall, enhance), so the contract-only
+  recruits that carry them are measured only through their leader skills.
+- Battle status chips share one row with the HP bar; with many statuses the bar narrows (a second row needs the board moved).
 - The Blackfathom and Gnomeregan models, HD humanoids and family sounds are unchecked in the client (`docs/CLIENT_CHECKS.md`, "Visuals and models" and "Sound").
 
 ## Next priorities
@@ -92,8 +112,15 @@ Not done from the audit: a filter for the contract picker, Heroic results' "x1.5
 3. Packleader Nandos is only reachable after the first Shadowfang clear (the staff is its trophy), so it is a Heroic tool; watch whether players miss it.
    The same holds for Lady Sarevess and Crowd Pummeler 9-60.
 4. Playtest Blackfathom and Gnomeregan for drag feel: whether the water and the fuses read at a glance on the real board, and whether a 3-turn Bomb Frenzy is fair.
+5. The PAD-parity checks in `docs/CLIENT_CHECKS.md`: drag feel at locks and tape, the 7x6 board at UI scale 0.64 (34 px cells), overlays stacked on one orb,
+   and the two things only the client can show: Candles from real play (PARTY_KILL with the experience line, bosses, quests) and guild helpers between two characters.
+6. Watch new players with the economy: whether three currencies (gold, Candles, materials) read clearly, and whether draws feel worth 5 Candles.
 
 ## Where things are
 - `docs/DESIGN.md` the game as built; `docs/ARCHITECTURE.md` module contracts, data shapes, event log, save versions; `docs/EMULATOR.md` the browser harness;
   `docs/research/assets.md` where asset ids come from; `docs/research/critiques/` playtest and critique reports (index in its README).
+- Decision (2026-11-21): the evolved Worgen roster at 89% in normal Shadowfang is accepted. Every lever measured in the
+  balance pass (enemy ATK, Packleader or Tormented Spirit trims) left it near 87-88 while costing another row 13 to 20 points
+  (Kobold* Shadowfang, or the same roster in Blackfathom, which awakenings lifted from 43 to 65-70). Revisit if players find
+  Shadowfang trivial with that roster.
 - Decision (2026-11-20): Worgen at about 41% in normal Blackfathom is accepted as roster-bound. A Nature-led team without Fire in a Frost dungeon should struggle, and easing the dungeon would push the other squads near 87%.

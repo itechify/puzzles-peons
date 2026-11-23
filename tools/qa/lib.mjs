@@ -73,6 +73,7 @@ local function keysOf(events)
           if c.type == "blight" then add("board:blightCombo") end
           if c.type == "heal" then add("board:healCombo") end
           if c.type == "bomb" then add("board:bombCombo") end
+          if (c.plus or 0) > 0 then add("board:plusCombo") end
         end
       end
     elseif t == "recruit" and e.duplicate then
@@ -87,7 +88,7 @@ local function count(set, keys) for _, k in ipairs(keys) do set[k] = (set[k] or 
 
 -- Committed logs (what the core did).
 local G = ns.Game
-for _, name in ipairs({ "submitMove", "useActive", "startRun", "abandonRun", "chooseStarter", "train", "evolve" }) do
+for _, name in ipairs({ "submitMove", "useActive", "startRun", "abandonRun", "chooseStarter", "train", "evolve", "limitBreak", "addPlus", "setAssist", "setTeamBadge" }) do
   local orig = G[name]
   G[name] = function(db, a, b, c)
     if name == "startRun" and PP.seed then b = PP.seed; PP.seed = PP.seed + 1 end
@@ -193,6 +194,8 @@ function PP.give(key, level, skill)
   local e = p.collection[uid]
   e.level = level or 1
   e.skill = skill or 0
+  -- #54: a set-up creature is fully awakened, like one from a late save (the scenario "awaken54" checks the locked start).
+  e.awoken = nil
   return uid
 end
 function PP.uidOf(key)
@@ -224,7 +227,9 @@ end
 `;
 
 export class QA {
-  constructor(name, { uiScale = 0.64, savedVariables, seed = 4242, anim = null, mutate = [] } = {}) {
+  // Other options (playerName, inGuild, ...) go to createWorld: two QA worlds with different player names can be
+  // linked as guildmates (qa.w.link(other.w)) for the addon-message scenarios.
+  constructor(name, { uiScale = 0.64, savedVariables, seed = 4242, anim = null, mutate = [], ...worldOpts } = {}) {
     this.name = name;
     this.checks = 0;
     this.failed = 0;
@@ -243,7 +248,9 @@ export class QA {
       addon.files[file] = addon.files[file].split(find).join(repl);
     }
     this.store = memoryStore();
-    this.w = createWorld({ addon, store: this.store, uiScale, savedVariables });
+    // The server clock is pinned (2026-11-18 16:00 UTC) so nothing depends on the day a scenario runs: the
+    // first win of the day pays Candles once per world. A scenario moves it with w.advanceServerTime.
+    this.w = createWorld({ addon, store: this.store, uiScale, savedVariables, serverTime: 1795017600, ...worldOpts });
     this.lua1(`PP_PROBE.seed = ${seed}; return 1`);
     this.anim = anim;
     this.harvest('load');
@@ -363,7 +370,10 @@ export class QA {
   containing(s) { return this.w.findRegions((r) => r.objectType === 'FontString' && r.isVisible() && r.plainText().includes(s)); }
   exact(s) { return this.w.findRegions((r) => r.objectType === 'FontString' && r.isVisible() && r.plainText() === s); }
   clickText(s, nth = 0) {
-    const hits = this.exact(s);
+    // Never a tooltip's own text: a tooltip titled like the button (the cursor may be resting on that button
+    // after the last click) is not the thing to click.
+    const inTooltip = (r) => { for (let f = r.parent; f; f = f.parent) if (f.objectType === 'GameTooltip') return true; return false; };
+    const hits = this.exact(s).filter((r) => !inTooltip(r));
     if (!hits[nth]) return false;
     this.w.click(...this.w.centerOf(hits[nth].parent));
     this.w.advance(16);
@@ -385,12 +395,13 @@ export class QA {
   // ------------------------------------------------------------------ board input
   boardRect() {
     const frame = this.w.findFrames((f) => f.isVisible && f.isVisible() && f.mouseEnabled
-      && Math.abs(f.GetWidth() - 384) < 0.5 && Math.abs(f.GetHeight() - 320) < 0.5)[0];
+      && ((Math.abs(f.GetWidth() - 384) < 0.5 && Math.abs(f.GetHeight() - 320) < 0.5) || (Math.abs(f.GetWidth() - 371) < 0.5 && Math.abs(f.GetHeight() - 318) < 0.5)))[0];
     return frame ? this.w.uiRect(frame) : null;
   }
   cellCenter(rect, i) {
-    const c = (i - 1) % 6, r = Math.floor((i - 1) / 6);
-    const cs = rect.width / 6;
+    const cols = rect.width / rect.height > 1.18 ? 6 : 7;   // 384x320 (6x5) or 371x318 (7x6)
+    const c = (i - 1) % cols, r = Math.floor((i - 1) / cols);
+    const cs = rect.width / cols;
     return [rect.left + (c + 0.5) * cs, rect.top - (r + 0.5) * cs];
   }
   // Drags through cells with real mouse events. opts.stopAfter leaves the button held after that leg.
@@ -428,7 +439,7 @@ export class QA {
       local best, bestScore = nil, -1
       for k = 1, 300 do
         local b = Board.copy(run.board)
-        local start = rng:int(1, 30)
+        local start = run.startCell or rng:int(1, Board.size(run.board))   -- a forced start (#25)
         local path = { start }
         local cur = start
         for s = 1, rng:int(3, 12) do
@@ -439,7 +450,10 @@ export class QA {
             if nxt ~= cur and nxt ~= path[#path - 1] then path[#path + 1] = nxt; cur = nxt end
           end
         end
-        if #path >= 2 then
+        -- Locked orbs (#18) are walls: a path that touches one is not a legal move.
+        local walled = false
+        for _, cell in ipairs(path) do if Board.isWall(run.board, cell) then walled = true end end
+        if #path >= 2 and not walled then
           Board.applyPath(b, path)
           local res = Board.resolve(b, RNG.new(1), { noSkyfall = true })
           local score = 0
@@ -450,6 +464,13 @@ export class QA {
             if combo.type == "blight" and ${opts.preferBlight ? 'true' : 'false'} then score = score + 25 end
           end
           if ${opts.weak ? 'true' : 'false'} then score = 1000 - score - #path end
+          -- healOnly: heal the team without hurting anyone (Heal combos up, the team's attack colours down).
+          if ${opts.healOnly ? 'true' : 'false'} then
+            score = 1000 - #path
+            for _, combo in ipairs(res.combos) do
+              if combo.type == "heal" then score = score + 20 elseif attrs[combo.type] then score = score - 60 end
+            end
+          end
           if score > bestScore then best, bestScore = path, score end
         end
       end
@@ -569,14 +590,30 @@ export class QA {
     this.unhover();
   }
 
+  // The continue offer: true while the run in progress is downed and waits for the player's answer.
+  downed() { return this.lua1('local r = PuzzlesPeonsDB.run; return r ~= nil and r.downed == true') === true; }
+  // Answers the offer through its buttons: 'giveUp' or 'continue'. Returns false when no offer is up.
+  answerContinue(how = 'giveUp') {
+    if (!this.downed()) return false;
+    this.settle();
+    const btn = how === 'continue' ? 'accept' : 'decline';
+    this.clickRegion(`PP_NS.Screens.battle._state().continue.panel.${btn}`, how === 'continue' ? 'Continue' : 'Give up');
+    this.settle();
+    this.w.advance(600);
+    return true;
+  }
+
   // Plays the current run to its end through the battle screen. Returns { moves, result }.
   // stall = moves per floor played deliberately weak (no combos where possible) while HP is above half, so every
   // enemy gets to act through its pattern before the team kills it.
-  playRun({ actives = true, targets = true, hover = true, maxMoves = 150, onTurn = null, stats = null, preferBlight = false, stall = 0 } = {}) {
+  // onDowned: what to answer when the team falls and the continue offer comes up (the pinned clock gives most
+  // worlds the Candles for it): 'giveUp' (the default: the run ends as it did before continues existed) or 'continue'.
+  playRun({ actives = true, targets = true, hover = true, maxMoves = 150, onTurn = null, stats = null, preferBlight = false, stall = 0, onDowned = 'giveUp' } = {}) {
     let moves = 0, floorKey = null, onFloor = 0;
     while (this.runExists() && moves < maxMoves) {
       this.settle();
       if (!this.runExists()) break;
+      if (this.downed()) { this.answerContinue(onDowned); continue; }
       // onTurn may play the turn itself: it returns 'moved' when it made a move.
       if (onTurn && onTurn(moves) === 'moved') { moves++; continue; }
       if (!this.runExists()) break;

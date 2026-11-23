@@ -43,6 +43,23 @@ function Skills.leaderDef(run)
   return leader and ns.Leaders and ns.Leaders[leader.leader] or nil
 end
 
+-- The board size the slot-1 LEADER grants the run (effect `boardSize = "7x6"`, #48): cols, rows, or nil for the default 6x5.
+-- Only the leader counts, not the slot-5 helper: the helper's leader skill still multiplies like any other, but a helper
+-- could otherwise switch a strong leader onto the bigger board, which the leaders that grant it are priced against (they
+-- carry weaker multipliers). An effect that names a size a run may not have (Run.isBoardSize) grants nothing.
+function Skills.boardSizeOf(team)
+  local leader = type(team) == "table" and team[1] or nil
+  local def = type(leader) == "table" and ns.Leaders and ns.Leaders[leader.leader] or nil
+  for _, e in ipairs(def and def.effects or {}) do
+    if e.kind == "boardSize" then
+      local c, r = tostring(e.size or ""):match("^(%d+)x(%d+)$")
+      c, r = tonumber(c), tonumber(r)
+      if c and r and ns.Run and ns.Run.isBoardSize(c, r) then return c, r end
+    end
+  end
+  return nil
+end
+
 -- Normalizes defs (nil | def | {def, ...}) into a list.
 local function asList(defs)
   if defs == nil then return {} end
@@ -98,7 +115,7 @@ function Skills.staticMults(defs, member)
   return atk, hp, rcv
 end
 
-local CONDITIONAL = { combos = true, bigMatch = true, rainbow = true, attrsAll = true, multiCombo = true }
+local CONDITIONAL = { combos = true, bigMatch = true, rainbow = true, attrsAll = true, multiCombo = true, rows = true, connected = true, shape = true, hpAbove = true, hpBelow = true }
 Skills.CONDITIONAL = CONDITIONAL
 
 -- The multiplier of one conditional effect for a turn summary (base when the condition fails).
@@ -126,6 +143,17 @@ function Skills.condValue(e, summary)
       if not summary.byType[t] then all = false end
     end
     if all then return e.atk, true end
+  elseif k == "rows" then
+    if ((summary.rows or {})[e.attr] or 0) >= e.n then return e.atk or 1, true end
+  elseif k == "connected" then
+    if (summary.maxByType[e.attr] or 0) >= e.n then return e.atk or 1, true end
+  elseif k == "shape" then
+    if ((summary.shapes or {})[e.attr] or {})[e.shape] then return e.atk or 1, true end
+  elseif k == "hpAbove" or k == "hpBelow" then
+    local hp = summary.hpFraction
+    if hp and ((k == "hpAbove" and hp > e.pct) or (k == "hpBelow" and hp < e.pct)) then
+      return e.atk or 1, true
+    end
   elseif k == "multiCombo" then
     -- Revision 5: n+ separate combos of one attribute this turn (cascades count).
     local list = summary.byType[e.attr]
@@ -144,7 +172,7 @@ function Skills.condAtkMult(defs, member, summary)
       local filtered = { family = e.family, families = e.families, attr = e.forAttr }
       if Skills.matches(filtered, member) then
         local m, met = Skills.condValue(e, summary)
-        mult = mult * m
+        mult = mult * (e.atk and m or 1)
         if met then fired = true end
       end
     end
@@ -192,10 +220,14 @@ end
 
 function Skills.leaderMoveTime(defs) return sumKind(defs, "moveTime", "seconds") end
 
-function Skills.damageReduction(defs)
+function Skills.damageReduction(defs, summary)
   local keep = 1
   for e in eachEffect(defs) do
     if e.kind == "damageReduction" then keep = keep * (1 - e.pct) end
+    if (e.kind == "hpAbove" or e.kind == "hpBelow") and e.reduce then
+      local _, met = Skills.condValue(e, summary or {})
+      keep = keep * (1 - (met and e.reduce or (e.base or 0)))
+    end
   end
   return 1 - keep
 end
@@ -222,6 +254,15 @@ end
 
 ------------------------------------------------------------------------ actives
 
+-- Does this active have a haste effect?
+function Skills.hasHaste(activeKey)
+  local a = ns.Actives and ns.Actives[activeKey]
+  for _, e in ipairs(a and a.effects or {}) do
+    if e.kind == "haste" then return true end
+  end
+  return false
+end
+
 -- Can `slot` use its active right now? Returns ok, reason.
 function Skills.canUse(run, slot)
   local m = run.team and run.team[slot]
@@ -236,6 +277,27 @@ function Skills.canUse(run, slot)
     if e.kind ~= "strike" and e.kind ~= "gravity" then onlyHits = false end
   end
   if onlyHits and ns.Combat.currentTarget(run) == nil then return false, "noTarget" end
+  -- A haste-only active is refused while no other member has anything to charge, so it is not spent for nothing.
+  local onlyHaste = #(ns.Actives[m.active].effects or {}) > 0
+  for _, e in ipairs(ns.Actives[m.active].effects or {}) do
+    if e.kind ~= "haste" then onlyHaste = false end
+  end
+  if onlyHaste then
+    local any = false
+    for _, o in ipairs(run.team) do
+      if o ~= m and (o.cd or 0) > 0 and not Skills.hasHaste(o.active) then any = true end
+    end
+    if not any then return false, "nothingToCharge" end
+  end
+  for _, e in ipairs(ns.Actives[m.active].effects or {}) do
+    if e.kind == "makeRow" or e.kind == "makeCol" then
+      local axis = e.kind == "makeRow" and "row" or "col"
+      local cells = ns.Board.lineCells(run.board, axis, e[axis])
+      local covered = #cells > 0
+      for _, cell in ipairs(cells) do if not ns.Board.flooded(run.board, cell) then covered = false; break end end
+      if covered then return false, "lineCovered" end
+    end
+  end
   return true
 end
 
@@ -299,6 +361,12 @@ local function applyEffect(run, member, e, rng, after)
     return { kind = "cure", cured = cured }
   elseif k == "cleanse" then
     local changed = Board.convert(run.board, "blight", "heal")
+    -- Poison orbs turn to Heal too. With none on the board `changed` is exactly the Blight list as before.
+    local poison = Board.convert(run.board, "poison", "heal")
+    if #poison > 0 then
+      for _, i in ipairs(poison) do changed[#changed + 1] = i end
+      table.sort(changed)
+    end
     local cured = run.status.poison ~= nil
     run.status.poison = nil
     return { kind = "cleanse", to = "heal", changed = changed, cured = cured }
@@ -317,9 +385,7 @@ local function applyEffect(run, member, e, rng, after)
     local targets = {}
     for i, en in ipairs(run.enemies) do
       if Combat.targetable(en) then -- a phased enemy (Revision 5) cannot be hit
-        local dmg = Combat.endureCap(run, en, math.max(1, floor(en.hp * e.pct)))
-        en.hp = en.hp - dmg
-        local t = { enemy = i, amount = dmg, hp = math.max(0, en.hp) }
+        local t = Combat.finishHit(run, i, math.max(1, floor(en.hp * e.pct)))
         targets[#targets + 1] = t
         if en.hp <= 0 then t.killed = true; Combat.defeatEnemy(run, i, rng, after) end
       end
@@ -341,10 +407,61 @@ local function applyEffect(run, member, e, rng, after)
   elseif k == "drain" then
     -- Rising Water: every flooded cell is dry again. No RNG.
     return { kind = "drain", cells = Board.drain(run.board) }
+  elseif k == "unlock" then
+    -- Locked orbs: every lock comes off (the orbs stay). No RNG.
+    return { kind = "unlock", cells = Board.unlockAll(run.board) }
   elseif k == "defuse" then
     -- Volatile Bombs: every bomb becomes `to` (default Fire) and its fuse goes. No RNG.
     local to = e.to or "fire"
     return { kind = "defuse", to = to, changed = Board.convert(run.board, "bomb", to) }
+  elseif k == "boardChange" then
+    -- Every orb becomes one of e.types; no ready match unless e.matches. Draws from rng.
+    local changed = Board.changeAll(run.board, rng, e.types, { matches = e.matches })
+    return { kind = "boardChange", types = e.types, changed = changed, board = Board.serialize(run.board) }
+  elseif k == "makeRow" or k == "makeCol" then
+    local line = k == "makeRow" and "row" or "col"
+    local changed, cells = Board.makeLine(run.board, line, e[line], e.type)
+    return { kind = k, to = e.type, changed = changed, cells = cells }
+  elseif k == "haste" then
+    -- Charges every OTHER member's active by e.turns (never below 0). The user's own cooldown is untouched, and
+    -- so is the cooldown of any member whose own active is a haste, so two of them can never loop in one turn.
+    local cds, changed = {}, {}
+    for slot, m in ipairs(run.team) do
+      if m ~= member and (m.cd or 0) > 0 and not Skills.hasHaste(m.active) then
+        local cd = math.max(0, m.cd - e.turns)
+        if cd ~= m.cd then changed[#changed + 1] = slot end
+        m.cd = cd
+      end
+      cds[slot] = m.cd or 0
+    end
+    return { kind = "haste", turns = e.turns, cds = cds, changed = changed }
+  elseif k == "addCombos" then
+    -- Banked on the status: the next move that makes a combo adds it to the combo count (Game.submitMove).
+    local total = floor((tonumber(run.status.bonusCombos) or 0) + e.n)
+    run.status.bonusCombos = total
+    return { kind = "addCombos", n = e.n, total = total }
+  elseif k == "enhance" then
+    -- Enhanced orbs: every orb of `of` (a type or a list; no RNG), else n random orbs (one shuffle).
+    local cells
+    if e.of ~= nil then cells = Board.enhanceType(run.board, e.of)
+    else cells = Board.enhanceRandom(run.board, rng, e.n or 0) end
+    return { kind = "enhance", of = e.of, n = e.n, cells = cells }
+  elseif k == "attributeChange" then
+    -- The team (or only the user, target = "self") attacks as `attr` for `turns` moves. The same member state as the
+    -- enemy action (member.attributeChange = {original, turns}, Combat.attributeChange), so it ticks, expires and
+    -- repairs the same way, and the true original survives a change on top of a change. A member that already
+    -- is `attr` with no change running is left alone.
+    local slots = {}
+    for slot, m in ipairs(run.team) do
+      if (e.target ~= "self" or m == member) and (m.attr ~= e.attr or m.attributeChange) then slots[#slots + 1] = slot end
+    end
+    Combat.attributeChange(run, slots, e.attr, e.turns, "active")
+    return { kind = "attributeChange", attr = e.attr, turns = e.turns, slots = slots, target = e.target, source = "active" }
+  elseif k == "noSkyfall" then
+    -- For e.turns moves, orbs that fall from the sky never make a match (Board.resolve avoidMatches).
+    local cur = run.status.noSkyfall
+    run.status.noSkyfall = { turns = math.max(e.turns, cur and tonumber(cur.turns) or 0) }
+    return { kind = "noSkyfall", turns = run.status.noSkyfall.turns }
   end
   return { kind = k }
 end

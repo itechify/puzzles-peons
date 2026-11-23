@@ -105,6 +105,8 @@ function D.teamTooltip(team, canCreate)
     if inRun then body[#body + 1] = { D.reason("inRun"), "bad" } end
     return team.name .. " (empty)", body
   end
+  local badge = D.teamBadge(team.index)
+  if badge then body[#body + 1] = { badge.name .. ": " .. badge.text, "gold" } end
   local helperSlot = D.helperSlot()
   local rest, helper = {}, nil
   for _, m in ipairs(team.members) do
@@ -144,7 +146,9 @@ end
 function D.restricted(key, teamIdx)
   local Game, db = ns.Game, ns.db
   if not (Game and Game.restrictedCheck and db and db.profile and key) then return nil end
-  local ok, check = pcall(Game.restrictedCheck, db, key, teamIdx)
+  -- The active team is judged with the guild helper picked for the next run (#39), as the run would be.
+  local helper = (teamIdx == nil and D.pickedHelperRecord) and D.pickedHelperRecord() or nil
+  local ok, check = pcall(Game.restrictedCheck, db, key, teamIdx, helper and { helper = helper } or nil)
   if ok and type(check) == "table" then return check end
   return nil
 end

@@ -102,11 +102,63 @@ function D.dungeonState(key)
     best = prog and prog.best or nil,
   }
   if not state.unlocked and type(ns.Dungeons) == "table" then
+    -- A dungeon this one opens (`unlock`) names the lock; a dungeon with `openedBy` names its opener (Revision 9).
+    local def = ns.Dungeons[key]
+    local opener = type(def) == "table" and def.openedBy and ns.Dungeons[def.openedBy] or nil
+    if type(opener) == "table" then state.unlockedBy = opener.name or def.openedBy end
     for otherKey, other in pairs(ns.Dungeons) do
       if type(other) == "table" and other.unlock == key then state.unlockedBy = other.name or otherKey end
     end
   end
   return state
+end
+
+-- The score-ranked state of a dungeon (Revision 9, #38): { best, bestRank } from the profile (nil before a
+-- scored win), or nil when the dungeon is not ranked.
+function D.ranked(key)
+  local def = D.dungeon(key)
+  if not (def and type(def.ranked) == "table" and type(def.ranked.ranks) == "table") then return nil end
+  local p = D.profile()
+  local rec = p and type(p.ranked) == "table" and p.ranked[key] or nil
+  if type(rec) ~= "table" then rec = {} end
+  return { best = tonumber(rec.best), bestRank = type(rec.bestRank) == "string" and rec.bestRank or nil }
+end
+
+-- "S at 1,975 points, A at 1,820 points, B at 1,650 points, C for any other win" for a ranked dungeon (Revision 9),
+-- from its content; "" when the dungeon is not ranked.
+function D.rankThresholds(key)
+  local def = D.dungeon(key)
+  local list = def and type(def.ranked) == "table" and def.ranked.ranks or nil
+  if type(list) ~= "table" then return "" end
+  local parts = {}
+  for i, r in ipairs(list) do
+    if i < #list then parts[#parts + 1] = r.id .. " at " .. ns.Util.fmtThousands(r.min) .. " points"
+    else parts[#parts + 1] = r.id .. " for any other win" end
+  end
+  return table.concat(parts, ", ")
+end
+
+-- The rank to aim for in a ranked dungeon (#52): the one above the best rank earned, or the top rank before any
+-- scored win. { id, min } from content, or nil (not ranked, or the top rank is already earned).
+function D.rankNext(key)
+  local def = D.dungeon(key)
+  local list = def and type(def.ranked) == "table" and def.ranked.ranks or nil
+  if type(list) ~= "table" or #list == 0 then return nil end
+  local best = D.ranked(key)
+  local at = nil
+  for i, r in ipairs(list) do
+    if best and best.bestRank == r.id then at = i end
+  end
+  if at == nil then return { id = list[1].id, min = list[1].min or 0 } end
+  if at <= 1 then return nil end
+  return { id = list[at - 1].id, min = list[at - 1].min or 0 }
+end
+
+-- "A new best score pays 1 Candle, once a week." for a ranked dungeon, or nil without the currency.
+function D.rankCandleLine()
+  local spec = ns.Economy and ns.Economy.SOURCES and ns.Economy.SOURCES.rankedBest
+  if not (spec and ns.Describe and ns.Describe.candles) then return nil end
+  return "A new best score pays " .. ns.Describe.candles(spec.amount) .. ", once a week."
 end
 
 -- The recruits a dungeon can give, best chance first (pity and the boss's first-clear guarantee included):
@@ -292,12 +344,16 @@ end
 -- What finishing a contract on this option gives: text, colour key.
 function D.contractOutcome(o)
   if not o.owned then return "New: it joins your collection.", "good" end
+  -- #54: while the owned one has a locked awakening, the copy unlocks the next one too.
+  local p = D.profile and D.profile()
+  local e = p and ns.Profile and ns.Profile.lineEntry and ns.Profile.lineEntry(p, o.key) or nil
+  local also = (e and ns.Awoken and not ns.Awoken.full(e)) and " It also unlocks an awakening." or ""
   if o.maxed then
     local P = ns.Progression
     local gold = P and P.duplicateGold and P.duplicateGold(o.key) or nil
-    return "Owned at its highest skill level: it pays " .. (gold and (fmtInt(gold) .. " gold") or "gold") .. " instead.", "gold"
+    return "Owned at its highest skill level: it pays " .. (gold and (fmtInt(gold) .. " gold") or "gold") .. " instead." .. also, "gold"
   end
-  return "Owned: its skill level rises to " .. fmtInt(o.skill + 1) .. " (the active recharges one turn sooner).", "skill"
+  return "Owned: its skill level rises to " .. fmtInt(o.skill + 1) .. " (the active recharges one turn sooner)." .. also, "skill"
 end
 
 -- Sets the contract target. Returns true, or false and a sentence.
@@ -424,7 +480,15 @@ end
 -- returns: run, events or nil, reason.
 function D.startRun(key, heroic)
   local seed = time and time() or nil
-  if heroic and D.heroic(key) then return D.game("startRun", key, seed, { heroic = true }) end
+  -- A guild helper picked for this run (#39) rides in opts; without one the call is exactly as before.
+  local helper = D.pickedHelperRecord and D.pickedHelperRecord() or nil
+  local opts = nil
+  if heroic and D.heroic(key) then opts = { heroic = true } end
+  if helper then
+    opts = opts or {}
+    opts.helper = helper
+  end
+  if opts then return D.game("startRun", key, seed, opts) end
   return D.game("startRun", key, seed)
 end
 

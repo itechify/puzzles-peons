@@ -19,18 +19,18 @@ ns.Screens = ns.Screens or {}
 local G = Theme.GRID
 local LINE = Theme.LINE
 local INNER = 400 - G * 2            -- 384
-local TABS_Y, TAB_W, TAB_H, TAB_GAP = -24, 38, 18, 3   -- the saved-team tabs, between the header and the slots
+local TABS_Y, TAB_W, TAB_H, TAB_GAP = -24, 34, 18, 3   -- the saved-team tabs, between the header and the slots
 local SLOT, SLOT_GAP = 48, 22
 local SLOTS_Y = TABS_Y - TAB_H - 5   -- a selected slot's outline reaches 3 px above it
-local SKILLS_Y = SLOTS_Y - SLOT - 15 -- leader and helper skill lines: five lines between them
+local SKILLS_Y = SLOTS_Y - SLOT - 35 -- leader and helper skill lines: five lines between them
 local SKILL_LINES = 5
 local DETAIL_Y, DETAIL_H = SKILLS_Y - 67, 262
 local CALLOUT_H = 32
 local MESSAGE_Y = DETAIL_Y - DETAIL_H - 2
 local TITLE_Y = MESSAGE_Y - 16
 local GRID_Y = TITLE_Y - 18
-local CELL, CELL_GAP_X, CELL_GAP_Y = 44, 9, 3   -- three rows end 7 px above the nav strip (a selected card's outline is 3)
-local GRID_COLS, GRID_ROWS = 7, 3
+local CELL, CELL_GAP_X, CELL_GAP_Y = 44, 9, 3   -- two rows leave room for assist sockets and the saved-team hint
+local GRID_COLS, GRID_ROWS = 7, 2
 local GRID_H = CELL * GRID_ROWS + CELL_GAP_Y * (GRID_ROWS - 1)
 
 local fmtInt = Util.fmtInt
@@ -54,8 +54,57 @@ local function createDetail(f)
   local PADX = G + 2
   local FULL = INNER - PADX * 2      -- 364
 
-  d.portrait = W.Portrait(d, 80, 96)
+  d.portrait = W.Portrait(d, 80, 60)
   d.portrait:SetPoint("TOPLEFT", PADX, -G - 2)
+
+  -- Latent awakenings (#34): the creature's latent slots under the portrait, one small square each (a killer is
+  -- two wide). A click opens the latent panel (Screens/TeamLatents.lua).
+  local LCELL, LGAP = 12, 1
+  d.latent = CreateFrame("Button", nil, d)
+  d.latent:SetSize(80, LCELL)
+  d.latent:SetPoint("TOPLEFT", PADX, -G - 2 - 60 - 1)
+  d.latent.cells = {}
+  for i = 1, 6 do
+    local c = d.latent:CreateTexture(nil, "BORDER")
+    c:SetSize(LCELL, LCELL)
+    c:SetColorTexture(0, 0, 0, 0.6)
+    local icon = d.latent:CreateTexture(nil, "ARTWORK")
+    icon:SetTexCoord(0.1, 0.9, 0.3, 0.7)
+    d.latent.cells[i] = { bg = c, icon = icon }
+  end
+  local hl = d.latent:CreateTexture(nil, "HIGHLIGHT")
+  hl:SetAllPoints()
+  hl:SetColorTexture(1, 1, 1, 0.12)
+  -- Paints the strip from UI.Data.latents(uid): empty squares for free slots, the token's icon for a filled one.
+  function d.latent:SetSlots(v)
+    local cell, k = 1, 1
+    for _, c in ipairs(self.cells) do c.bg:Hide(); c.icon:Hide() end
+    if not v then return end
+    local function place(c, size, at)
+      local w = LCELL * size + LGAP * (size - 1)
+      c.bg:ClearAllPoints(); c.bg:SetPoint("TOPLEFT", (at - 1) * (LCELL + LGAP), 0); c.bg:SetSize(w, LCELL); c.bg:Show()
+      return w
+    end
+    for _, it in ipairs(v.filled) do
+      local c = self.cells[k]
+      if not c or cell + it.size - 1 > v.slots then break end
+      local w = place(c, it.size, cell)
+      c.icon:ClearAllPoints(); c.icon:SetPoint("TOPLEFT", c.bg, "TOPLEFT", 1, -1); c.icon:SetSize(w - 2, LCELL - 2)
+      c.icon:SetTexture(it.icon); c.icon:Show()
+      cell, k = cell + it.size, k + 1
+    end
+    for at = cell, v.slots do
+      local c = self.cells[k]
+      if not c then break end
+      place(c, 1, at)
+      c.bg:SetColorTexture(0.18, 0.14, 0.1, 0.9)
+      k = k + 1
+    end
+    for i = 1, k - 1 do
+      local c = self.cells[i]
+      if c.icon:IsShown() then c.bg:SetColorTexture(0, 0, 0, 0.6) end
+    end
+  end
 
   local X = 100
   local TW = INNER - X - PADX
@@ -65,7 +114,7 @@ local function createDetail(f)
   d.name:SetJustifyH("LEFT")
 
   d.stars = {}
-  for i = 1, 3 do
+  for i = 1, 4 do
     local star = d:CreateTexture(nil, "OVERLAY")
     star:SetTexture(Theme.Tex("star"))
     star:SetBlendMode("ADD")
@@ -79,6 +128,11 @@ local function createDetail(f)
   d.kind:SetPoint("TOPLEFT", X, -30)
   d.kind:SetJustifyH("LEFT")
 
+  -- Awakenings (#5): the creature's passive skills at the right end of the attribute row, one icon each
+  -- (copies in the corner), each with its own tooltip.
+  d.awaken = W.AwakeningChips(d, { size = 16, gap = 2, cols = 5, rows = 1, align = "RIGHT" })
+  d.awaken:SetPoint("TOPRIGHT", -PADX, -27)
+
   d.level = W.Text(d, "normalSmall", nil, "gold")
   d.level:SetPoint("TOPLEFT", X, -48)
   d.level:SetJustifyH("LEFT")
@@ -90,6 +144,10 @@ local function createDetail(f)
   d.stats = W.Text(d, "highlight", nil, "text")
   d.stats:SetPoint("TOPLEFT", X, -65)
   d.stats:SetJustifyH("LEFT")
+  -- The stat line's breakdown (#53): level and plus points, awakenings, latents, the total every screen shows.
+  d.statsHit = CreateFrame("Frame", nil, d)
+  d.statsHit:SetPoint("TOPLEFT", d.stats, "TOPLEFT", 0, 2)
+  d.statsHit:SetPoint("BOTTOMRIGHT", d.stats, "BOTTOMRIGHT", 0, -2)
 
   d.flavor = W.TextBlock(d, "small", TW, LINE * 2, "dim")
   d.flavor:SetPoint("TOPLEFT", X, -82)
@@ -151,7 +209,7 @@ local function createDetail(f)
   d.train = action(3, { text = "Train", icon = Theme.Icon("gold"), onClick = function() f:Train() end })
   d.evolve = action(4, { text = "Evolve", style = "primary", onClick = function() f:Evolve() end })
 
-  d.parts = { d.portrait, d.name, d.kind, d.level, d.xp, d.stats, d.flavor, d.activeName, d.skillHit, d.activeText,
+  d.parts = { d.portrait, d.latent, d.name, d.kind, d.awaken, d.level, d.xp, d.stats, d.flavor, d.activeName, d.skillHit, d.activeText,
               d.leaderName, d.leaderNote, d.leaderText, d.trainLine, d.evolveLine,
               d.setLeader, d.addRemove, d.train, d.evolve }
 
@@ -207,19 +265,24 @@ local function updateDetail(f, animateXp)
   for _, part in ipairs(d.parts) do part:SetShown(has) end
   d.empty:SetShown(not has)
   if not has then
-    for i = 1, 3 do d.stars[i]:Hide() end
+    for i = 1, 4 do d.stars[i]:Hide() end
     return
   end
 
   local level = entry.level or 1
-  local maxLevel = D.maxLevel(entry.key)
-  local s = D.stats(entry.key, level)
+  local maxLevel = D.entryCap(entry)
+  local s = D.stats(entry.key, level, entry)
 
   d.portrait:SetCreature(entry.key)
+  d.latent:SetShown(D.latents ~= nil and (D.featureOpen == nil or D.featureOpen("latents")))   -- #53: once a token exists
+  d.latent:SetSlots(D.latents and D.latents(entry.uid) or nil)
+  W.Tooltip.Attach(d.latent, function() return D.latentTip(f.selected) end)
   d.name:SetText(def.name or entry.key)
   Theme.SetColor(d.name, Theme.rarity[def.rarity or 1] or "text")
-  for i = 1, 3 do d.stars[i]:SetShown(i <= (def.rarity or 1)) end
+  for i = 1, 4 do d.stars[i]:SetShown(i <= (def.rarity or 1)) end
   d.kind:SetText(D.attrText(def) .. "   " .. D.familyText(def))
+  -- #54: the entry's own unlock count; locked ones are greyed with a padlock.
+  d.awaken:SetList(D.creatureAwakenings and D.creatureAwakenings(entry) or {})
   d.level:SetText("Level " .. fmtInt(level) .. " / " .. fmtInt(maxLevel))
 
   local xp, need = D.xp(entry)
@@ -233,11 +296,14 @@ local function updateDetail(f, animateXp)
 
   d.stats:SetText(Theme.Paint("hp", "HP ") .. fmt(s.hp) .. "    " .. Theme.Paint("atk", "ATK ") .. fmt(s.atk) ..
     "    " .. Theme.Paint("rcv", "RCV ") .. fmt(s.rcv))
-  d.flavor:SetText(def.flavor or "")
+  if D.statsTip then W.Tooltip.Attach(d.statsHit, function() return D.statsTip(entry.key, level, entry) end) end
+  local equipped = D.teamActive(entry)
+  d.flavor:SetText(equipped and equipped.line or (def.flavor or ""))
 
   -- Active skill and skill level.
-  local active = D.active(def.active, entry.skill)
+  local active = equipped and equipped.active or D.active(def.active, entry.skill)
   local skill = D.skill(entry)
+  if equipped then skill = equipped.skill end
   if active then
     d.activeName:SetText("Active: " .. active.name .. "    Cooldown " .. fmtInt(active.cd or 0))
     d.activeText:SetText(active.text)
@@ -252,9 +318,13 @@ local function updateDetail(f, animateXp)
     else
       text = skill.text .. (skill.maxed and " (max)" or (" (of " .. fmtInt(skill.cap) .. ")"))
     end
-    d.skill:SetText(text)
+    d.skill:SetText((equipped and "Assist: " or "") .. text)
     Theme.SetColor(d.skill, skill.level > 0 and "skill" or "dim")
-    local tip = { "A duplicate of this creature raises its skill level: the active recharges one turn sooner." }
+    local tip = { equipped and "A duplicate of the assisting creature raises this active skill level." or "A duplicate of this creature raises its skill level: the active recharges one turn sooner." }
+    -- #54: while an awakening is locked, a duplicate unlocks the next one as well.
+    if not equipped and ns.Awoken and not ns.Awoken.full(entry) then
+      tip[#tip + 1] = { "It also unlocks the next locked awakening.", "good" }
+    end
     if skill.maxed then
       tip[#tip + 1] = { "This one is at its highest skill level (Lv " .. fmtInt(skill.cap) ..
         "). Further duplicates become gold.", "good" }
@@ -368,9 +438,7 @@ local function updateDetail(f, animateXp)
       Theme.Paint(evo.can and "good" or "text", rest) ..
       (evo.can and Theme.Paint("good", "  (ready)") or ""))
   else
-    local P = ns.Progression
-    d.evolve:SetTip("Evolve", "Starter leaders and Wolf Master Nandos evolve" ..
-      ((P and P.EVOLVE_LEVEL) and (" at level " .. fmtInt(P.EVOLVE_LEVEL)) or "") .. " with a boss trophy.")
+    d.evolve:SetTip("Evolve", D.NO_EVOLUTION_TIP)
     d.evolve:SetOn(false, D.reason("noEvolution"))
     d.evolve:SetStyle("default")
     d.evolveLine:SetText("")
@@ -392,10 +460,59 @@ local function create(parent)
 
   f.gold = W.Gold(f, "highlight")
   f.gold:SetPoint("TOPRIGHT", -G, -G + 4)
-  W.Tooltip.Attach(f.gold, "Gold", "Pays for Training and evolutions.")
+  W.Tooltip.Attach(f.gold, function()
+    local body = { "Pays for Training, evolutions and upgrades." }
+    local materials = UI.Data.materialsLine and UI.Data.materialsLine() or nil
+    if materials then body[#body + 1] = { materials, "gold" } end
+    return "Gold", body
+  end)
 
   f.totals = W.Text(f, "highlight", nil, "text")
   f.totals:SetPoint("TOP", 0, -G + 1)
+
+  -- The team's awakenings (#5), right of the totals: a count in words ("9 awakenings") whose tooltip lists every
+  -- total (#53: tiny chips and "+N" said nothing at a glance).
+  f.awaken = CreateFrame("Frame", nil, f)
+  f.awaken:SetSize(10, 16)
+  f.awaken:SetPoint("LEFT", f.totals, "RIGHT", 8, 0)
+  f.awaken.text = W.Text(f.awaken, "highlight", nil, "gold")
+  f.awaken.text:SetPoint("LEFT", 0, 0)
+  f.awaken.text:SetJustifyH("LEFT")
+  W.Tooltip.Attach(f.awaken, function()
+    if not UI.Data.teamAwakeningsTip then return nil end
+    return UI.Data.teamAwakeningsTip(f.awaken.list)
+  end)
+
+  -- Totals and the awakening count share the header row with the title and the gold: centred together, never
+  -- over either. parts = { "HP n", "RCV n", "Move n s" } or nil. When the row is tight the parts close up first,
+  -- then the count shortens ("9 awak." never: it becomes "9" with the same tooltip).
+  function f:LayoutTotals(parts)
+    local D = UI.Data
+    local list = (parts and D.teamAwakenings) and D.teamAwakenings() or {}
+    local n = 0
+    for _, a in ipairs(list) do n = n + (a.n or 1) end
+    self.awaken.list = list
+    local left = G + (self.header:GetStringWidth() or 0) + 12
+    local right = 400 - G - (self.gold.text:GetStringWidth() or 0) - 20 - 10
+    local labels = n > 0 and { fmtInt(n) .. (n == 1 and " awakening" or " awakenings"), fmtInt(n) .. " awak.", fmtInt(n) } or { "" }
+    local tw, aw = 0, 0
+    for _, sep in ipairs({ "    ", "  " }) do
+      self.totals:SetText(parts and table.concat(parts, sep) or "")
+      tw = self.totals:GetStringWidth() or 0
+      for _, label in ipairs(labels) do
+        self.awaken.text:SetText(label)
+        aw = label ~= "" and (self.awaken.text:GetStringWidth() or 0) or 0
+        if tw + (aw > 0 and (8 + aw) or 0) <= right - left then break end
+      end
+      if tw + (aw > 0 and (8 + aw) or 0) <= right - left then break end
+    end
+    self.awaken:SetWidth(math.max(1, aw))
+    self.awaken:SetShown(aw > 0)
+    local w = tw + (aw > 0 and (8 + aw) or 0)
+    local x = math.max(left, math.min(math.floor((400 - w) / 2), math.floor(right - w)))
+    self.totals:ClearAllPoints()
+    self.totals:SetPoint("TOPLEFT", self, "TOPLEFT", x, -G + 1)
+  end
 
   -- Saved teams: five tabs above the slots. The hint beside them goes once there is a second team, and
   -- Clear comes then (with one team there is nothing to clear).
@@ -405,7 +522,7 @@ local function create(parent)
   })
   f.tabs:SetPoint("TOPLEFT", G, TABS_Y)
   f.tabsHint = W.Text(f, "small", "+ New saves a copy of this team", "dim")
-  f.tabsHint:SetPoint("LEFT", f.tabs, "RIGHT", 8, 0)
+  f.tabsHint:SetPoint("TOP", 0, GRID_Y - GRID_H - 6)
   f.clearTeam = W.Button(f, {
     text = "Clear", width = 52, height = TAB_H + 2, font = "small", style = "quiet",
     onClick = function() f:ClearTeam() end,
@@ -413,7 +530,7 @@ local function create(parent)
       if reason then f.message:Say(reason) end
     end,
   })
-  f.clearTeam:SetPoint("TOPRIGHT", -G, TABS_Y + 1)
+  f.clearTeam:SetPoint("TOPRIGHT", -G - 116, TABS_Y + 1)
 
   -- Team slots.
   f.slots = {}
@@ -430,18 +547,23 @@ local function create(parent)
     f.slots[slot] = card
   end
 
+  f.tactics = ns.TeamTactics.attach(f)
+
   -- Leader and helper skills of the team as it stands.
   f.leaderLine = W.TextBlock(f, "small", INNER, nil, "text")
   f.leaderLine:SetPoint("TOPLEFT", G, SKILLS_Y)
   f.helperLine = W.TextBlock(f, "small", INNER, nil, "text")
   f.helperLine:SetPoint("TOPLEFT", f.leaderLine, "BOTTOMLEFT", 0, -1)
 
-  -- The one-time helper hint takes the helper line's place until it is dismissed (or slot 5 is filled here).
+  -- One hint at a time takes the helper line's place until it is dismissed: the helper hint (or slot 5 filled
+  -- here), then each system's first-time hint as it opens (UI/Data/Features.lua, #53).
   f.helperHint = W.Callout(f, {
     width = INNER, height = CALLOUT_H, text = UI.Data.HELPER_HINT,
     tooltip = "Got it", tooltipBody = "Hides this hint for good. To fill slot 5, click it and then a creature below.",
     onDismiss = function()
-      UI.Data.helperHintDone()
+      local due = f.hintDue
+      if due and due.name ~= "helper" and UI.Data.featureHintDone then UI.Data.featureHintDone(due.name)
+      else UI.Data.helperHintDone() end
       f:Refresh()
     end,
   })
@@ -450,6 +572,18 @@ local function create(parent)
 
   f.detail = createDetail(f)
   f.detail:SetPoint("TOPLEFT", G, DETAIL_Y)
+
+  f.upgrades = W.Button(f.detail, {text="Upgrades", width=76, height=20, font="small",
+    onClick=function()
+      if not f.upgradePanel then f.upgradePanel = ns.UpgradesUI.create(f) end
+      f.upgradePanel:Open(f.selected)
+    end})
+  f.upgrades:SetPoint("TOPLEFT", 12, -84)
+  f.detail.latent:SetScript("OnClick", function()
+    if not ns.LatentsUI then return end
+    if not f.latentPanel then f.latentPanel = ns.LatentsUI.create(f) end
+    f.latentPanel:Open(f.selected)
+  end)
 
   f.message = W.Message(f, INNER)
   f.message:SetPoint("TOPLEFT", G, MESSAGE_Y)
@@ -487,8 +621,10 @@ local function create(parent)
       card:SetSelected(entry.uid == f.selected)
       local slot = D.teamSlotOf(entry.uid)
       local helperSlot = D.helperSlot()
-      card:SetBadge(slot and (slot == 1 and "L" or (slot == helperSlot and "H" or fmtInt(slot))) or nil)
-      if f.armed then
+      card:SetBadge(slot and (slot == 1 and "L" or (slot == helperSlot and "H" or fmtInt(slot))) or (D.assistSlotOf(entry.uid) and "A" or nil))
+      if D.assistSlotOf(entry.uid) then
+        card.extraTip = "Assisting slot " .. fmtInt(D.assistSlotOf(entry.uid)) .. " on this team. Remove the assist before adding it to the team."
+      elseif f.armed then
         card.extraTip = "Click to put it in " .. slotName(f.armed) .. "."
       elseif slot == 1 then
         card.extraTip = "Your leader."
@@ -715,15 +851,67 @@ local function create(parent)
     self:Refresh(true)
   end
 
-  function f:Evolve()
+  function f:Evolve(target)
+    if self.branchPicker then self.branchPicker:Hide() end
     local D = UI.Data
     local entry = D.entry(self.selected)
-    local evo = entry and D.evolve(entry.uid)
+    local evo = entry and D.evolve(entry.uid, target)
     if not evo then return end
     self.armed = nil
     if not evo.can then
       self.message:Say(evo.reason or D.reason("noEvolution"))
       self:Refresh()
+      return
+    end
+    if not target and #evo.choices > 1 then
+      local picker = self.branchPicker or W.Panel(self, "leather")
+      self.branchPicker = picker
+      picker.uid = entry.uid
+      picker.rows = picker.rows or {}
+      picker:SetSize(INNER, 370)
+      picker:SetPoint("CENTER")
+      picker:SetFrameLevel(self:GetFrameLevel() + 30)
+      picker:EnableMouse(true)
+      if not picker.title then
+        picker.title = W.Text(picker, "header", "Choose a form", "gold")
+        picker.title:SetPoint("TOP", 0, -12)
+      end
+      for i, result in ipairs(evo.results) do
+        local row = picker.rows[i] or {}
+        picker.rows[i] = row
+        row.key = result.key
+        local y = -42 - (i - 1) * 140
+        if not row.name then
+          row.icon = picker:CreateTexture(nil, "ARTWORK")
+          row.icon:SetSize(24, 24)
+          row.icon:SetPoint("TOPLEFT", 12, y)
+          row.name = W.Text(picker, "normal", nil, "text")
+          row.name:SetPoint("TOPLEFT", 44, y)
+          row.name:SetWidth(INNER - 144)
+          row.name:SetJustifyH("LEFT")
+          row.stats = W.Text(picker, "small", nil, "dim")
+          row.stats:SetPoint("TOPLEFT", 12, y - 28)
+          row.active = W.TextBlock(picker, "small", INNER - 24, LINE * 2, "text")
+          row.active:SetPoint("TOPLEFT", 12, y - 48)
+          row.leader = W.TextBlock(picker, "small", INNER - 24, LINE * 3, "text")
+          row.leader:SetPoint("TOPLEFT", 12, y - 82)
+          row.button = W.Button(picker, { text = "Choose", width = 76, height = 26,
+            onClick = function() picker:Hide(); self.selected = picker.uid; self:Evolve(row.key) end })
+          row.button:SetPoint("TOPRIGHT", -12, y)
+        end
+        row.name:SetText(result.name)
+        row.icon:SetTexture(result.icon)
+        row.stats:SetText(result.summary)
+        row.active:SetText(result.activeText)
+        row.leader:SetText(result.leaderText)
+        row.button:SetTip(result.name, { result.detail })
+      end
+      if not picker.close then
+        picker.close = W.Button(picker, { text = "Not yet", width = 90, height = 26,
+          onClick = function() picker:Hide() end })
+        picker.close:SetPoint("BOTTOM", 0, 12)
+      end
+      picker:Show()
       return
     end
     local cost = {}
@@ -736,7 +924,7 @@ local function create(parent)
       text = "It becomes " .. evo.toName .. ". This uses " .. table.concat(cost, " and ") .. " and can't be undone.",
       acceptText = "Evolve", cancelText = "Not yet",
       onAccept = function()
-        if self:Act(fromName .. " evolved into " .. evo.toName .. "!", "evolve", uid) then W.Sound("levelup") end
+        if self:Act(fromName .. " evolved into " .. evo.toName .. "!", "evolve", uid, evo.to) then W.Sound("levelup") end
         self:Refresh()
       end,
     })
@@ -782,6 +970,8 @@ local function create(parent)
   end
 
   function f:Refresh(animateXp)
+    -- The guild share follows the team (a new leader, a tab switch, training): sent only when it changed (#39).
+    if ns.HelperNet and ns.HelperNet.Sync then ns.HelperNet.Sync() end
     local D = UI.Data
     if self.selected and not D.entry(self.selected) then self.selected = nil end
     local inRun = D.run() ~= nil
@@ -805,23 +995,33 @@ local function create(parent)
     end
     self:RefreshSlots()
 
-    -- The helper hint: filling slot 5 while it shows is as good as "Got it".
+    -- The helper hint: filling slot 5 while it shows is as good as "Got it". Then the systems' hints, one at a time.
     local helperFilled = D.team()[D.helperSlot()] ~= nil
     if D.helperHintDue() and self.helperWasEmpty and helperFilled then D.helperHintDone() end
     self.helperWasEmpty = not helperFilled
-    local hintDue = D.helperHintDue()
+    local due = D.helperHintDue() and { name = "helper", text = D.HELPER_HINT, icon = Theme.Icon("helper") }
+      or (D.featureHintDue and D.featureHintDue()) or nil
+    self.hintDue = due
+    if due then
+      self.helperHint:SetText(due.text)
+      self.helperHint.icon:SetTexture(due.icon)
+      self.helperHint.dismiss:SetTip("Got it", due.name == "helper" and
+        "Hides this hint for good. To fill slot 5, click it and then a creature below." or "Hides this hint for good.")
+    end
+    local hintDue = due ~= nil
     self.helperHint:SetShown(hintDue)
     self.helperLine:SetShown(not hintDue)
 
     local preview = D.teamPreview()
     if preview then
-      local text = "HP " .. fmt(preview.hp) .. "    RCV " .. fmt(preview.rcv)
+      local parts = { "HP " .. fmt(preview.hp), "RCV " .. fmt(preview.rcv) }
       if preview.moveTime and ns.Describe and ns.Describe.seconds then
-        text = text .. "    Move " .. ns.Describe.seconds(preview.moveTime)
+        parts[3] = "Move " .. ns.Describe.seconds(preview.moveTime)
       end
-      self.totals:SetText(text)
+      self:LayoutTotals(parts)
     else
       self.totals:SetText("")
+      self:LayoutTotals(nil)
     end
     -- Each skill line ends with the members its multipliers reach ("Affects: Tidehunter, Forager."), and a
     -- skill that reaches one member or none with what it is for ("Works best with: Gnolls, Beasts.").
@@ -857,7 +1057,15 @@ local function create(parent)
     self.collectionHint:SetShown(not self.message:IsSaying())
     self.grid:SetItems(collection)
 
+    -- Progressive disclosure (#53): Upgrades shows once a material is held or an upgrade exists, or (#54) once
+    -- awakenings can be unlocked (an Idol of Awakening, or a first unlock).
+    local awakenOpen = D.featureOpen ~= nil and D.featureOpen("awaken")
+    self.upgrades:SetShown(D.featureOpen == nil or D.featureOpen("upgrades") or awakenOpen)
+    self.upgrades:SetOn(self.selected ~= nil, "Pick a creature first.")
+    self.upgrades:SetTip("Creature upgrades", {(awakenOpen and "Unlock awakenings, raise" or "Raise") ..
+      " the selected creature's cap or add HP, ATK and RCV points.", "Uses idols, materials and gold. Points and unlocked awakenings carry through evolution."})
     updateDetail(self, animateXp)
+    self.tactics:Refresh()
   end
 
   return f
@@ -898,6 +1106,10 @@ local function show(f, uid)
 end
 
 local function hide(f)
+  if f.tactics then f.tactics:Hide() end
+  if f.branchPicker then f.branchPicker:Hide() end
+  if f.upgradePanel then f.upgradePanel:Hide() end
+  if f.latentPanel then f.latentPanel:Hide() end
   f.armed = nil
   f.message:Clear()
   W.StopAnimations(f.detail.xp)

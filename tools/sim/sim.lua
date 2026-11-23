@@ -64,11 +64,36 @@ for d, k, v in (os.getenv("HEROIC_MODPARAM") or ""):gmatch("(%a+)%.(%a+)=([%d%.]
   local h = ns.Dungeons[d] and ns.Dungeons[d].heroic
   if h and h.modifier then h.modifier[k] = tonumber(v) end
 end
+-- Balance guard (#5): NO_AWAKEN=1 takes every creature's awakenings away for this process, so the table must
+-- match the one from before awakenings byte for byte.
+if os.getenv("NO_AWAKEN") == "1" then
+  for _, c in pairs(ns.Creatures) do c.awakenings = nil end
+end
+-- Tuning knob (#5): AWAKEN="enhanced_fire.pct=0.04,extend_time.seconds=0.25" sets awakening parameters, and
+-- AWAKEN_LIST="hogger=enhanced_nature+atk_plus" replaces creatures' lists, for this process only.
+for k, field, v in (os.getenv("AWAKEN") or ""):gmatch("([%w_]+)%.(%a+)=([%d%.]+)") do
+  local a = ns.Awakenings[k]
+  if a then a[field] = tonumber(v) end
+end
+for k, list in (os.getenv("AWAKEN_LIST") or ""):gmatch("([%w_]+)=([%w_%+]*)") do
+  local c = ns.Creatures[k]
+  if c then
+    local keys = {}
+    for a in list:gmatch("[%w_]+") do keys[#keys + 1] = a end
+    c.awakenings = #keys > 0 and keys or nil
+  end
+end
 -- A/B knob (Revision 5): HEROIC_NOMOD="shadowfang" turns those dungeons' heroic modifier off (same HP/ATK).
 for d in (os.getenv("HEROIC_NOMOD") or ""):gmatch("(%a+)") do
   local h = ns.Dungeons[d] and ns.Dungeons[d].heroic
   if h then h.modifier = { key = "none", name = "None", text = "" } end
 end
+
+-- Awakening unlocks (#54): AWOKEN=full (the default: every awakening unlocked, so the table is the one from before
+-- #54), AWOKEN=<n> (every member has its first n unlocked), AWOKEN=arrival (what a normal player has unlocked on
+-- reaching that dungeon at that level: see arrivalCounts below and DESIGN.md "Unlocking awakenings"). Heroic rows
+-- stay on full under arrival: Heroic assumes a fed team.
+local AWOKEN = os.getenv("AWOKEN") or "full"
 
 local RUNS = tonumber(arg and arg[1]) or 40
 local SAMPLES = tonumber(arg and arg[2]) or 160
@@ -87,8 +112,13 @@ end
 local DIRS = { { -1, -1 }, { 0, -1 }, { 1, -1 }, { -1, 0 }, { 1, 0 }, { -1, 1 }, { 0, 1 }, { 1, 1 } }
 
 -- maxLen: longest path the bot tries; it scales with the move window (14 steps at the standard 5 s).
-local function randomPath(b, rng, maxLen)
-  local start = rng:int(1, 30)
+local function randomPath(b, rng, maxLen, forced)
+  local n = Board.size(b)
+  -- A forced start (#25) is the one cell the move may begin on; the draw is skipped only then.
+  local start = forced or rng:int(1, n)
+  -- Locked orbs (#18) and taped cells (#22) cannot be picked up or entered. These draws happen only on a board with walls, so a
+  -- run without them draws exactly what it always did.
+  while Board.isWall(b, start) do start = rng:int(1, n) end
   local len = rng:int(4, maxLen or 14)
   local path = { start }
   local prev
@@ -100,9 +130,10 @@ local function randomPath(b, rng, maxLen)
       local nc, nr = c + d[1], r + d[2]
       if Board.inBounds(b, nc, nr) then
         local j = Board.idx(b, nc, nr)
-        if j ~= prev then opts[#opts + 1] = j end
+        if j ~= prev and not Board.isWall(b, j) then opts[#opts + 1] = j end
       end
     end
+    if #opts == 0 then break end
     local nxt = opts[rng:int(1, #opts)]
     path[#path + 1] = nxt
     prev, cur = cur, nxt
@@ -126,15 +157,23 @@ local function scoreCombos(run, combos)
     local e = run.enemies[i]
     if remaining[i] <= 0 then return end
     local st = e.status or {}
-    if st.comboShield and summary.total < st.comboShield.combos then return end
+    if not a.followUp and st.comboShield and summary.total < st.comboShield.combos then return end
     local am = ns.Orbs.mult(a.attr, e.attr)
     if st.absorb and st.absorb.attr == a.attr then
       dealt = dealt - a.raw * am
       return
     end
-    local d = a.raw * am
-    if st.shield then d = d * (1 - st.shield.reduce) end
-    d = math.max(1, d - (e.def or 0))
+    local d = a.raw * (a.followUp and 1 or am)
+    if not a.followUp and st.shield then d = d * (1 - st.shield.reduce) end
+    d = math.max(1, d - (a.followUp and 0 or (e.def or 0)))
+    if st.damageVoid or st.damageAbsorb or st.resolve then
+      local proxy = { hp = remaining[i], maxHp = e.maxHp, status = st }
+      local t = Combat.finishHit({ enemies = { proxy }, turn = run.turn }, 1, math.floor(d), nil, a)
+      if t.absorbed then dealt = dealt - t.amount else dealt = dealt + t.amount end
+      remaining[i] = proxy.hp
+      if t.killed then kills = kills + 1 end
+      return
+    end
     if d >= remaining[i] then
       dealt = dealt + remaining[i]
       remaining[i] = 0
@@ -166,7 +205,13 @@ local function scoreCombos(run, combos)
     for _, m in pairs(run.board.meta) do sum, n = sum + (m.dmg or 0), n + 1 end
     if n > 0 then defused = summary.orbs.bomb * (sum / n) / run.maxHp * 100 * 1.2 end
   end
+  -- Poison orbs (#19): matching them costs HP, so the bot counts the damage against the move.
+  local poisoned = 0
+  if summary.orbs.poison then
+    poisoned = summary.orbs.poison * math.max(1, math.floor(run.maxHp * Combat.POISON_ORB_PCT)) / run.maxHp * 100 * 1.5
+  end
   return (dealt / math.max(1, totalHp)) * 100 + kills * 15 + (used / run.maxHp) * 100 * w + summary.total * 1.5 + defused
+    - poisoned
 end
 
 local function choosePath(db, rng)
@@ -174,7 +219,7 @@ local function choosePath(db, rng)
   local maxLen = math.floor(14 * Game.moveTime(db) / 5 + 0.5)
   local best, bestScore
   for _ = 1, SAMPLES do
-    local path = randomPath(run.board, rng, maxLen)
+    local path = randomPath(run.board, rng, maxLen, run.startCell)
     local b = Board.copy(run.board)
     Board.applyPath(b, path)
     local res = Board.resolve(b, rng, { noSkyfall = true })
@@ -283,6 +328,22 @@ local function setupDb(starter, level, dungeonKey, helper, roster, evolve, heroi
   return db
 end
 
+-- Sets every collection entry's unlock count for the AWOKEN mode (#54). After setupDb, so an evolved leader is
+-- capped at its new form's list like Game.evolve does.
+local arrivalCounts -- defined below the configurations
+local function applyAwoken(db, cfg)
+  local p = db.profile
+  local n = tonumber(AWOKEN)
+  local counts = (AWOKEN == "arrival" and not cfg.heroic) and arrivalCounts(db, cfg) or nil
+  for _, uid in ipairs(ns.Profile.uids(p)) do
+    local e = p.collection[uid]
+    if counts then e.awoken = counts[uid] or 0
+    elseif n then e.awoken = n
+    else e.awoken = nil end
+    ns.Awoken.repair(e)
+  end
+end
+
 local function pad(s, n) s = tostring(s); return s .. string.rep(" ", math.max(0, n - #s)) end
 local function f1(x) return string.format("%.1f", x) end
 
@@ -329,6 +390,10 @@ local ROSTERS = {
 
 local CONFIGS = {}
 local MEDALS = FILTER == "medals"
+-- Score-ranked dungeon (#38): FILTER "ranked" plays the Proving Grounds with the teams a player has when it opens (a Shadowfang
+-- clear): each squad with its Shadowfang helper, plain and evolved, and the worgen* roster, at levels 19 to 22. It prints the pooled
+-- score percentiles of the wins, the numbers the S/A/B thresholds (Content/Dungeons.lua, ranked.ranks) are set from.
+local RANKED = FILTER == "ranked"
 local HEROIC = FILTER ~= nil and FILTER:find("heroic", 1, true) ~= nil
 -- Heroic (Revision 4): two levels per dungeon inside the DESIGN band (Elwynn 8-10, Westfall 12-14,
 -- Deadmines 16-18), every squad with a helper it could own by then (the Deadmines helpers: Water
@@ -338,7 +403,8 @@ local HEROIC_LEVELS = { elwynn = { 8, 10 }, westfall = { 12, 14 }, deadmines = {
   blackfathom = { 24, 25 }, gnomeregan = { 25 } }
 if HEROIC then
   for _, d in ipairs(ns.DungeonOrder) do
-    for _, level in ipairs(HEROIC_LEVELS[d]) do
+    -- Revision 9: a dungeon without a Heroic version (the ranked Proving Grounds) has no levels here.
+    for _, level in ipairs(HEROIC_LEVELS[d] or {}) do
       for _, starter in ipairs({ "murloc", "kobold", "peon" }) do
         -- an evolved leader only where it could be evolved (Progression.evolveLevel, 12)
         local lead = ns.Starters[starter].leader
@@ -353,6 +419,18 @@ if HEROIC then
       end
     end
   end
+elseif RANKED then
+  for _, level in ipairs({ 19, 20, 21, 22 }) do
+    for _, starter in ipairs({ "murloc", "kobold", "peon" }) do
+      for _, evolve in ipairs({ false, true }) do
+        CONFIGS[#CONFIGS + 1] = { starter = starter, dungeon = "proving_grounds", level = level,
+          helper = HELPERS.shadowfang[starter], evolve = evolve or nil }
+      end
+    end
+    CONFIGS[#CONFIGS + 1] = { starter = "peon", roster = ROSTERS.worgen, name = "worgen", dungeon = "proving_grounds",
+      level = level, evolve = true }
+  end
+  FILTER = nil
 elseif MEDALS then
   -- Each dungeon at its recommended level: every squad alone and with its helper (Elwynn: alone).
   for _, d in ipairs(ns.DungeonOrder) do
@@ -424,7 +502,178 @@ else
   end
 end
 
+-- Extra configurations are opt-in so the normal balance table stays identical.
+if FILTER and FILTER:find("leaders", 1, true) then
+  for _, key in ipairs({ "murloc_warrior", "red_whelp", "gnoll_shaman", "defias_conjurer",
+    "footman", "shadowfang_ragetooth", "prowler", "murloc_minor_oracle" }) do
+    CONFIGS[#CONFIGS + 1] = { name = "leaders " .. key, starter = "peon", dungeon = "westfall",
+      level = (key == "footman" or key == "murloc_minor_oracle") and 12 or 14, heroic = true,
+      roster = key == "murloc_warrior" and
+        { key, "murloc_oracle", "murloc_tidehunter", "murloc_forager", "water_elemental" } or
+        { key, "human_peasant", "gnome_tinker", "forsaken_gravedigger", "kobold_miner" } }
+  end
+end
+
+-- #48: the leaders that grant a 7x6 board. Opt-in ("wide"), so the default rows stay byte-identical. The Peon Work Crew with the new
+-- leader in front (the Peasant, Tinker and Gravedigger behind it) at Westfall L6 and Deadmines L12, once per leader: the plain
+-- "peon westfall L6" (57%) and "peon deadmines L12" (63%) rows are what it is measured against. WIDE=off strips the board-size effect (the control: the
+-- same team and the same multipliers on 6x5); WIDE_STAT="wide_survey=atk:0.9,open_cavern=atk:1.1/hp:0.85" replaces a leader's stat
+-- numbers for this process only (to tune what the bigger board costs).
+if FILTER and FILTER:find("wide", 1, true) then
+  for key, spec in (os.getenv("WIDE_STAT") or ""):gmatch("([%w_]+)=([%w_:%./]+)") do
+    local def = ns.Leaders[key]
+    for _, e in ipairs(def and def.effects or {}) do
+      if e.kind == "stat" then
+        for field, v in spec:gmatch("(%a+):([%d%.]+)") do e[field] = tonumber(v) end
+      end
+    end
+  end
+  -- WIDE=control: the leaders become plain x1.5 ATK leaders for their creature's attribute on the normal 6x5 board (what a typical
+  -- contract leader gives): the team the wide leader has to match.
+  if os.getenv("WIDE") == "control" then
+    ns.Leaders.wide_survey.effects = { { kind = "stat", attr = "frost", atk = 1.5 } }
+    ns.Leaders.open_cavern.effects = { { kind = "stat", attr = "fire", atk = 1.5 } }
+  end
+  if os.getenv("WIDE") == "off" then
+    for _, key in ipairs({ "wide_survey", "open_cavern" }) do
+      local keep = {}
+      for _, e in ipairs(ns.Leaders[key].effects) do if e.kind ~= "boardSize" then keep[#keep + 1] = e end end
+      ns.Leaders[key].effects = keep
+    end
+  end
+  for _, key in ipairs({ "gnome_surveyor", "kobold_trailblazer" }) do
+    for _, d in ipairs({ { "westfall", 6 }, { "deadmines", 12 } }) do
+      CONFIGS[#CONFIGS + 1] = { name = "wide " .. key, starter = "peon", dungeon = d[1], level = d[2],
+        roster = { key, "human_peasant", "gnome_tinker", "forsaken_gravedigger" } }
+    end
+  end
+end
+
 -- The p-th percentile (0..1) of a list of numbers (nearest rank). nil when empty.
+-- #51: same seeds/rosters before and after identity tuning. Opt-in; default rows stay unchanged.
+if FILTER and FILTER:find("evolutions", 1, true) then
+  local specs = {
+    { "timber_wolf_ascended", "westfall", 12, true, "young_forest_bear", "riverpaw_brute", "riverpaw_mystic", "hogger" },
+    { "winter_wolf", "westfall", 12, true, "young_forest_bear", "riverpaw_brute", "riverpaw_mystic", "hogger" },
+    { "kobold_miner_ascended", "westfall", 12, true, "kobold_vermin", "kobold_tunneler", "kobold_laborer", "kobold_geomancer" },
+    { "ember_miner", "westfall", 12, true, "kobold_vermin", "kobold_tunneler", "kobold_laborer", "kobold_geomancer" },
+    { "water_elemental_ascended", "westfall", 12, true, "murloc_oracle", "murloc_forager", "murloc_coastrunner", "murloc_tidehunter" },
+    { "rime_elemental", "westfall", 12, true, "murloc_oracle", "murloc_forager", "murloc_coastrunner", "murloc_tidehunter" },
+    { "hogger_ascended", "shadowfang", 18, false, "young_forest_bear", "timber_wolf", "riverpaw_mystic", "riverpaw_brute" },
+    { "edwin_vancleef_ascended", "blackfathom", 22, false, "defias_bandit", "defias_pillager", "rhahkzor", "black_whelp" },
+    { "rhahkzor_ascended", "shadowfang", 18, false, "human_peasant", "gnome_tinker", "forsaken_gravedigger", "edwin_vancleef" },
+    { "gelihast_ascended", "blackfathom", 22, false, "murloc_forager", "murloc_oracle", "murloc_coastrunner", "water_elemental" },
+    { "mekgineer_thermaplugg_ascended", "gnomeregan", 24, false, "gnome_tinker", "leper_gnome", "mechano_tank", "electrocutioner_6000" },
+  }
+  for _, s in ipairs(specs) do
+    CONFIGS[#CONFIGS + 1] = { name = "evolutions " .. s[1], starter = "peon", dungeon = s[2], level = s[3],
+      heroic = s[4] or nil, roster = { s[1], s[5], s[6], s[7], s[8] } }
+  end
+end
+
+-- The arrival model (#54; DESIGN.md "Unlocking awakenings"): the awakenings a normal player has unlocked on reaching
+-- cfg.dungeon at cfg.level. Deterministic (no randomness, so a row is comparable between tuning passes):
+--  1. Victories: the dungeons in order, each won once (its first clear) before the next one opens, then repeat wins of
+--     the last one cleared until the team has the XP of the row's level. Victory XP only (no training, no defeat XP).
+--     An Elwynn row arrives with no victories.
+--  2. Idols: floor(floors won x the drop chance), the expected drops rounded down. AWAKEN_CHANCE=0.5 overrides
+--     Awoken.CHANCE for this process (tuning).
+--  3. Duplicates: each member's line's expected recruit drops over those victories (base drop rates, no pity, rounded
+--     down); a creature recruited on the way, not a starter, spends its first drop joining.
+--  4. Each member starts from its duplicates; then the idols are fed in slot order (leader first, helper last), each
+--     member up to its form's list. A roster row (recruits from later dungeons) first spends what the starter squad
+--     took while it was the team: the squad's whole list, or every idol when there were fewer.
+local NORMAL_PATH = { "elwynn", "westfall", "deadmines", "shadowfang", "blackfathom", "gnomeregan" }
+local CHANCE = tonumber(os.getenv("AWAKEN_CHANCE")) or ns.Awoken.CHANCE
+local function xpFor(level)
+  local x = 0
+  for l = 1, level - 1 do x = x + ns.Progression.xpToNext(l) end
+  return x
+end
+local function winXp(d, first)
+  local r = ns.Dungeons[d].rewards
+  return #ns.Dungeons[d].floors * r.floorXp + r.bossXp + (first and r.firstClearXp or 0)
+end
+-- The dungeon of each victory on the way to `dungeon` at `level`.
+local function arrivalWins(dungeon, level)
+  local wins, xp, last = {}, 0, nil
+  for _, d in ipairs(NORMAL_PATH) do
+    if d == dungeon then break end
+    wins[#wins + 1] = d
+    xp = xp + winXp(d, true)
+    last = d
+  end
+  while last and xp < xpFor(level) do
+    wins[#wins + 1] = last
+    xp = xp + winXp(last, false)
+  end
+  return wins
+end
+-- { [creatureKey] = expected recruit drops } of one normal victory in dungeon d.
+local dropCache = {}
+local function dropsPerWin(d)
+  if dropCache[d] then return dropCache[d] end
+  local out = {}
+  local function add(enemyKey, n)
+    local e = ns.Enemies[enemyKey]
+    if e and e.recruit and (e.dropRate or 0) > 0 then out[e.recruit] = (out[e.recruit] or 0) + n * e.dropRate end
+  end
+  for _, spec in ipairs(ns.Dungeons[d].floors) do
+    if spec.boss then add(spec.boss, 1) end
+    if spec.elite then add(spec.elite, 1) end
+    for _, k in ipairs(spec.adds or {}) do add(k, 1) end
+    if spec.pool and spec.count then
+      for _, k in ipairs(spec.pool) do add(k, (spec.count[1] + spec.count[2]) / 2 / #spec.pool) end
+    end
+  end
+  dropCache[d] = out
+  return out
+end
+local arrivalShown = {}
+arrivalCounts = function(db, cfg)
+  local p = db.profile
+  local wins = arrivalWins(cfg.dungeon, cfg.level)
+  local floors, drops = 0, {}
+  for _, d in ipairs(wins) do
+    floors = floors + #ns.Dungeons[d].floors
+    for k, n in pairs(dropsPerWin(d)) do drops[k] = (drops[k] or 0) + n end
+  end
+  local idols = math.floor(floors * CHANCE + 1e-9)
+  local starter, squad = {}, 0
+  for _, k in ipairs(ns.Starters[cfg.starter].members) do starter[k] = true; squad = squad + ns.Awoken.max(k) end
+  if cfg.roster then idols = math.max(0, idols - squad) end
+  local counts, slots = {}, {}
+  for slot = 1, ns.Profile.TEAM_SIZE do
+    local uid = p.teams[1][slot]
+    local e = uid and p.collection[uid]
+    if e then
+      local c = ns.Creatures[e.key]
+      local line = c.evolvedFrom or e.key
+      local d = drops[line] or 0
+      if not (starter[line] and not cfg.roster) then d = d - 1 end
+      counts[uid] = math.min(ns.Awoken.max(e.key), math.max(0, math.floor(d + 1e-9)))
+      slots[#slots + 1] = uid
+    end
+  end
+  for _, uid in ipairs(slots) do
+    local room = ns.Awoken.max(p.collection[uid].key) - counts[uid]
+    local feed = math.min(room, idols)
+    counts[uid], idols = counts[uid] + feed, idols - feed
+  end
+  -- ARRIVAL_DEBUG=1 prints each row's model once: victories, floors, and each member's count of its list.
+  if os.getenv("ARRIVAL_DEBUG") and not arrivalShown[cfg] then
+    arrivalShown[cfg] = true
+    local parts = {}
+    for _, uid in ipairs(slots) do
+      local e = p.collection[uid]
+      parts[#parts + 1] = e.key .. " " .. counts[uid] .. "/" .. ns.Awoken.max(e.key)
+    end
+    print(string.format("  arrival %s L%d: %d wins (%s), %d floors, idols left %d: %s", cfg.dungeon, cfg.level, #wins,
+      table.concat(wins, ","), floors, idols, table.concat(parts, ", ")))
+  end
+  return counts
+end
+
 local function percentile(list, p)
   if #list == 0 then return nil end
   local s = {}
@@ -434,9 +683,12 @@ local function percentile(list, p)
   return s[k]
 end
 local pooled = {} -- [dungeon] = turns of every win (medals mode)
+local scores = {} -- ranked mode: the score of every win
 
 print(string.format("runs=%d samples=%d", RUNS, SAMPLES))
-print(pad("config", 31) .. pad("win%", 7) .. pad("turns", 7) .. pad("p25", 6) .. pad("p50", 6) .. pad("floor", 7)
+local configWidth = FILTER and FILTER:find("evolutions", 1, true) and 70 or
+  (FILTER and (FILTER:find("leaders", 1, true) or FILTER:find("wide", 1, true)) and 58 or 31)
+print(pad("config", configWidth) .. pad("win%", 7) .. pad("turns", 7) .. pad("p25", 6) .. pad("p50", 6) .. pad("floor", 7)
   .. pad("mini", 7) .. pad("boss", 7) .. pad("hpLeft", 8) .. pad("diedOn", 10))
 for _, cfg in ipairs(CONFIGS) do
   local label = (cfg.name or cfg.starter) .. (cfg.evolve and "*" or "") .. (cfg.helper and "+helper" or "") .. " "
@@ -455,6 +707,7 @@ for _, cfg in ipairs(CONFIGS) do
     for k = 1, RUNS do
       local seed = 1000 + k * 7919
       local db = setupDb(cfg.starter, cfg.level, cfg.dungeon, cfg.helper, cfg.roster, cfg.evolve, cfg.heroic)
+      applyAwoken(db, cfg)
       assert(Game.startRun(db, cfg.dungeon, seed, cfg.heroic and { heroic = true } or nil))
       if k == 1 then startHp = db.run.maxHp end
       local bot = RNG.new(seed * 7 + 3)
@@ -480,6 +733,7 @@ for _, cfg in ipairs(CONFIGS) do
       end
       local res = db.lastResult
       if res and res.result == "victory" then
+        if RANKED and res.ranked then scores[#scores + 1] = res.ranked.score end
         wins = wins + 1
         turnSum = turnSum + turns
         winTurns[#winTurns + 1] = turns
@@ -497,7 +751,7 @@ for _, cfg in ipairs(CONFIGS) do
     end
     local diedTxt = {}
     for f = 1, nFloors do if died[f] then diedTxt[#diedTxt + 1] = "F" .. f .. ":" .. died[f] end end
-    print(pad(label, 31) .. pad(string.format("%d", math.floor(wins / RUNS * 100 + 0.5)), 7)
+    print(pad(label, configWidth) .. pad(string.format("%d", math.floor(wins / RUNS * 100 + 0.5)), 7)
       .. pad(wins > 0 and f1(turnSum / wins) or "-", 7)
       .. pad(wins > 0 and string.format("%d", percentile(winTurns, 0.25)) or "-", 6)
       .. pad(wins > 0 and string.format("%d", percentile(winTurns, 0.5)) or "-", 6)
@@ -513,6 +767,20 @@ for _, cfg in ipairs(CONFIGS) do
       for i, k in ipairs(keys) do keys[i] = k .. ":" .. causes[k] end
       print(string.format("    team HP %d; causes: %s", math.floor(startHp or 0), table.concat(keys, " ")))
     end
+  end
+end
+
+if RANKED then
+  print("")
+  print(string.format("Ranked score of every win (%d wins): p10=%s p25=%s p50=%s p75=%s p85=%s p90=%s max=%s", #scores,
+    tostring(percentile(scores, 0.1)), tostring(percentile(scores, 0.25)), tostring(percentile(scores, 0.5)),
+    tostring(percentile(scores, 0.75)), tostring(percentile(scores, 0.85)), tostring(percentile(scores, 0.9)),
+    tostring(percentile(scores, 1))))
+  local def = ns.Dungeons.proving_grounds
+  for _, r in ipairs(def.ranked.ranks) do
+    local n = 0
+    for _, v in ipairs(scores) do if v >= r.min then n = n + 1 end end
+    print(string.format("  rank %s (min %d): %d%% of wins", r.id, r.min, math.floor(n / math.max(1, #scores) * 100 + 0.5)))
   end
 end
 

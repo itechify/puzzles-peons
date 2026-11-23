@@ -439,7 +439,7 @@ local function addSupplyMethods(f)
   -- The shop ends level with the team panel's skill lines, and through the dimmer those lines read as cut
   -- by its bottom edge: they step aside while it is open.
   function f:CoverTeamText()
-    local a = self:SuppliesShown() and 0 or 1
+    local a = (self:SuppliesShown() or (self.HelpersShown and self:HelpersShown())) and 0 or 1
     self.team.leader:SetAlpha(a)
     self.team.helper:SetAlpha(a)
   end

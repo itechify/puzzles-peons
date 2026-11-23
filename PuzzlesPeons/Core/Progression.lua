@@ -26,6 +26,46 @@ function Progression.maxLevel(key)
   return c and c.maxLevel or 1
 end
 
+Progression.LIMIT_MAX = 10
+Progression.LIMIT_STEP = 5
+Progression.PLUS_MAX = 30
+Progression.PLUS_VALUE = { hp = 10, atk = 5, rcv = 3 }
+local function bounded(n, cap)
+  n = tonumber(n)
+  if not n or n ~= n or n == math.huge or n == -math.huge then return 0 end
+  return math.max(0, math.min(cap, floor(n)))
+end
+function Progression.limitBonus(entry)
+  return floor(bounded(entry and entry.limitBreak, Progression.LIMIT_MAX) / 5) * 5
+end
+function Progression.levelCap(entry)
+  return Progression.maxLevel(entry and entry.key) + Progression.limitBonus(entry)
+end
+function Progression.plusCount(entry, stat)
+  local p = entry and type(entry.plus) == "table" and entry.plus or {}
+  if stat then return Progression.PLUS_VALUE[stat] and bounded(p[stat], Progression.PLUS_MAX) or 0 end
+  return bounded(p.hp,Progression.PLUS_MAX) + bounded(p.atk,Progression.PLUS_MAX) + bounded(p.rcv,Progression.PLUS_MAX)
+end
+-- Optional save fields: do not add zero-valued fields to an old creature.
+function Progression.repairUpgrades(entry)
+  if entry.limitBreak ~= nil then
+    local n = Progression.limitBonus(entry); entry.limitBreak = n > 0 and n or nil
+  end
+  if entry.plus ~= nil then
+    if type(entry.plus) ~= "table" then entry.plus = nil
+    else
+      for stat in pairs(Progression.PLUS_VALUE) do
+        if entry.plus[stat] ~= nil then
+          local n = Progression.plusCount(entry,stat); entry.plus[stat] = n > 0 and n or nil
+        end
+      end
+      if next(entry.plus) == nil then entry.plus = nil end
+    end
+  end
+  -- Latent awakenings (#34): optional list, repaired in place (Core/Latent.lua).
+  if entry.latents ~= nil and ns.Latent then ns.Latent.repair(entry) end
+end
+
 -- Linear growth from range[1] at level 1 to range[2] at maxLevel.
 function Progression.statAt(range, level, maxLevel)
   if type(range) == "number" then return range end
@@ -36,16 +76,51 @@ function Progression.statAt(range, level, maxLevel)
 end
 
 -- Base stats of a creature at a level: { hp, atk, rcv }.
-function Progression.stats(key, level)
+function Progression.stats(key, level, entry)
   local c = Progression.creature(key)
   if not c then return { hp = 1, atk = 0, rcv = 0 } end
   local m = c.maxLevel
-  level = math.max(1, math.min(level or 1, m))
-  return {
-    hp = Progression.statAt(c.hp, level, m),
-    atk = Progression.statAt(c.atk, level, m),
-    rcv = Progression.statAt(c.rcv, level, m),
-  }
+  level = math.max(1, math.min(level or 1, m + Progression.limitBonus(entry)))
+  local out = {}
+  for _, stat in ipairs({"hp", "atk", "rcv"}) do
+    local range = c[stat]
+    local value = Progression.statAt(range, level, m)
+    if level > m and type(range) == "table" and m > 1 then
+      value = floor(range[2] + (range[2]-range[1])/(m-1) * 0.25 * (level-m) + 0.5)
+    end
+    out[stat] = value + Progression.plusCount(entry,stat) * Progression.PLUS_VALUE[stat]
+  end
+  return out
+end
+
+-- Owned stats before awakenings/leader effects. Those layers can build on this one entry point.
+function Progression.entryStats(entry)
+  return Progression.stats(entry.key, entry.level, entry)
+end
+
+function Progression.upgradeMaterial(key)
+  local c = Progression.creature(key)
+  return c and (c.attr .. "_essence") or nil
+end
+function Progression.limitCost(entry)
+  local second = Progression.limitBonus(entry) >= 5
+  return { item = Progression.upgradeMaterial(entry.key), count = second and 10 or 5,
+    gold = second and 2000 or 1000, cap = math.min(Progression.maxLevel(entry.key)+10, Progression.levelCap(entry)+5) }
+end
+-- Consume the most plentiful known material, with ties broken by MaterialOrder.
+function Progression.plusMaterial(profile)
+  local items = type(profile)=="table" and type(profile.items)=="table" and profile.items or {}
+  local chosen, most = nil, 0
+  for _, item in ipairs(ns.MaterialOrder or {}) do
+    local count = bounded(items[item],9999)
+    if count > most then chosen, most = item, count end
+  end
+  return chosen
+end
+function Progression.plusCost(entry, stat, profile)
+  if not Progression.PLUS_VALUE[stat] then return nil end
+  return { item = Progression.plusMaterial(profile), count = 1, anyMaterial = true,
+    gold = 50 + 10 * Progression.plusCount(entry,stat) }
 end
 
 -- XP needed to go from `level` to level + 1.
@@ -57,7 +132,7 @@ end
 -- XP past the cap is discarded and the entry's xp stays 0 at max level.
 function Progression.addXp(entry, xp)
   local gained = {}
-  local cap = Progression.maxLevel(entry.key)
+  local cap = Progression.levelCap(entry)
   entry.level = entry.level or 1
   entry.xp = (entry.xp or 0) + floor(xp)
   while entry.level < cap and entry.xp >= Progression.xpToNext(entry.level) do
@@ -94,6 +169,9 @@ end
 
 -- Training cost of a collection entry in its profile: cost, catchUp (bool).
 function Progression.trainCostFor(profile, entry)
+  if entry and (entry.level or 1) >= Progression.maxLevel(entry.key) then
+    return 200 + 40 * entry.level, false
+  end
   return Progression.trainCost(entry and entry.level or 1, Progression.highestLevel(profile))
 end
 
@@ -131,11 +209,22 @@ function Progression.evolveLevel(key)
   return math.min(c.evolveLevel or Progression.EVOLVE_LEVEL, c.maxLevel)
 end
 
+-- Ordered targets, including both branches when the base has a choice.
+function Progression.evolutionChoices(key)
+  local c = Progression.creature(key)
+  return c and (c.evolutionChoices or (c.evolvesTo and { c.evolvesTo })) or {}
+end
+
 -- Can this collection entry evolve now? Returns ok, reason. The reason for a low level is still
 -- "notMaxLevel" (the code the UI maps), although the bar is now Progression.evolveLevel.
-function Progression.canEvolve(profile, entry)
+function Progression.canEvolve(profile, entry, target)
   local c = Progression.creature(entry.key)
   if not c or not c.evolvesTo then return false, "noEvolution" end
+  if target then
+    local found = false
+    for _, key in ipairs(Progression.evolutionChoices(entry.key)) do if target == key then found = true end end
+    if not found then return false, "noEvolution" end
+  end
   if (entry.level or 1) < Progression.evolveLevel(entry.key) then return false, "notMaxLevel" end
   if c.evolveItem and ((profile.items or {})[c.evolveItem] or 0) < 1 then return false, "missingItem" end
   if (profile.gold or 0) < (c.evolveGold or 0) then return false, "gold" end
@@ -179,13 +268,18 @@ local function activeHeals(activeKey)
 end
 Progression.activeHeals = activeHeals
 
+-- A temporary attack colour never changes recruitment/medal identity.
+local function originalAttr(m)
+  return type(m.attributeChange)=="table" and m.attributeChange.original or m.attr
+end
+
 -- Restricted-medal rules: RESTRICTIONS[id](team) -> bool, where team is a run's team snapshot
 -- (run.team: present members only, the helper included; empty slots simply are not there).
 Progression.RESTRICTIONS = {
   -- No member whose main or sub attribute is Fire.
   noFire = function(team)
     for _, m in ipairs(team) do
-      if m.attr == "fire" or m.sub == "fire" then return false end
+      if originalAttr(m) == "fire" or m.sub == "fire" then return false end
     end
     return true
   end,
@@ -207,14 +301,14 @@ Progression.RESTRICTIONS = {
   -- No member whose main or sub attribute is Shadow (Revision 5, Shadowfang Keep).
   noShadow = function(team)
     for _, m in ipairs(team) do
-      if m.attr == "shadow" or m.sub == "shadow" then return false end
+      if originalAttr(m) == "shadow" or m.sub == "shadow" then return false end
     end
     return true
   end,
   -- No member whose main or sub attribute is Frost (Blackfathom Deeps).
   noFrost = function(team)
     for _, m in ipairs(team) do
-      if m.attr == "frost" or m.sub == "frost" then return false end
+      if originalAttr(m) == "frost" or m.sub == "frost" then return false end
     end
     return true
   end,
@@ -238,7 +332,9 @@ function Progression.medalsMet(dungeonKey, run)
     local met = false
     if m then
       if id == "cleared" then met = true
-      elseif id == "swift" then met = (tonumber(run.turn) or math.huge) <= (m.turns or 0)
+      -- Swift is for a run won in one go: a continued run (run.continues) never earns it.
+      elseif id == "swift" then
+        met = (tonumber(run.turn) or math.huge) <= (m.turns or 0) and (tonumber(run.continues) or 0) == 0
       elseif id == "restricted" then
         local rule = Progression.RESTRICTIONS[m.rule]
         met = rule ~= nil and #team > 0 and rule(team)
@@ -256,7 +352,7 @@ Progression.OFFENDERS = {
   noFire = function(team)
     local out = {}
     for _, m in ipairs(team) do
-      if m.attr == "fire" or m.sub == "fire" then out[#out + 1] = m end
+      if originalAttr(m) == "fire" or m.sub == "fire" then out[#out + 1] = m end
     end
     return out
   end,
@@ -278,14 +374,14 @@ Progression.OFFENDERS = {
   noShadow = function(team)
     local out = {}
     for _, m in ipairs(team) do
-      if m.attr == "shadow" or m.sub == "shadow" then out[#out + 1] = m end
+      if originalAttr(m) == "shadow" or m.sub == "shadow" then out[#out + 1] = m end
     end
     return out
   end,
   noFrost = function(team)
     local out = {}
     for _, m in ipairs(team) do
-      if m.attr == "frost" or m.sub == "frost" then out[#out + 1] = m end
+      if originalAttr(m) == "frost" or m.sub == "frost" then out[#out + 1] = m end
     end
     return out
   end,
@@ -325,7 +421,8 @@ function Progression.medalProgress(dungeonKey, run)
       if id == "swift" then
         rec.need = m.turns or 0
         rec.got = math.floor(tonumber(run.turn) or 0)
-        rec.met = rec.got <= rec.need
+        rec.continued = (tonumber(run.continues) or 0) > 0 or nil
+        rec.met = rec.got <= rec.need and not rec.continued
       elseif id == "restricted" then
         rec.need = m.text or ""
         local offenders = Progression.restrictionOffenders(m.rule, team) or {}

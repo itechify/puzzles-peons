@@ -195,6 +195,8 @@ function Battle._buildEnemySlot(s, parent, i)
   slot.shieldPlate = Battle._newPlate(slot, 2)
   slot.absorbPlate = Battle._newPlate(slot, 1)
   slot.phasePlate = Battle._newPlate(slot, 2)
+  slot.rulePlates = {}
+  for _, key in ipairs({ "damageVoid", "damageAbsorb", "resolve" }) do slot.rulePlates[key] = Battle._newPlate(slot, 1) end
 
   -- Intent: icon + text (two lines). Lethal intents turn red with a skull.
   local ii = slot:CreateTexture(nil, "OVERLAY")
@@ -329,6 +331,7 @@ end
 local function statusEntries(e)
   local out = {}
   local st = e.status or {}
+  if st.resolve then out[#out + 1] = { ACTION_ICON.shield, "Resolve", "R", color = { 1, 0.85, 0.4 } } end
   if st.shield then
     out[#out + 1] = { ACTION_ICON.shield, "Guard " .. fmtInt(st.shield.turns), fmtInt(st.shield.turns),
       color = { 0.7, 0.85, 1 } }
@@ -392,6 +395,7 @@ local function paintPlates(i)
   local slot = S.slots[i]
   local e = S.vm and S.vm.enemies[i]
   if not slot then return end
+  for _, p in pairs(slot.rulePlates) do p:Hide() end
   if not e then
     slot.shieldPlate:Hide()
     slot.absorbPlate:Hide()
@@ -404,6 +408,35 @@ local function paintPlates(i)
   slot.shieldPlate:SetPoint("BOTTOM", base, "TOP", 0, 2)
   local shielded = paintShieldPlate(slot, e)
   paintAbsorbPlate(slot, e, shielded and slot.shieldPlate or base)
+  local above = slot.absorbPlate:IsShown() and slot.absorbPlate or (shielded and slot.shieldPlate or base)
+  for _, key in ipairs({ "damageVoid", "damageAbsorb", "resolve" }) do
+    local s = not e.dead and e.status and e.status[key]
+    local p = slot.rulePlates[key]
+    if s then
+      p:SetWidth(min(slot:GetWidth() - 6, 132))
+      p.icon:SetTexture(ACTION_ICON.shield)
+      if key == "damageAbsorb" then
+        -- "Heals from hits of 3,000+": a different rule from "Absorbs Fire", so it never says "absorb" (#52). The
+        -- plate may grow to 170 px for it; in a narrow column the wording shortens instead.
+        local n = ns.Util.fmtThousands(s.threshold)
+        local room = min(slot:GetWidth() - 6, 170)
+        for _, label in ipairs({ "Heals from hits of " .. n .. "+", "Heals: hits " .. n .. "+", "Heals at " .. n .. "+" }) do
+          p.line1:SetText(label)
+          local w = (p.line1.GetStringWidth and p.line1:GetStringWidth() or 0) + 24
+          if w <= room then
+            p:SetWidth(max(w, min(room, 132)))
+            break
+          end
+        end
+      else
+        p.line1:SetText(key == "resolve" and ("Resolve > " .. fmtInt(s.threshold * 100) .. "%") or ("Void >= " .. fmtInt(s.threshold)))
+      end
+      p.line1:SetTextColor(1, 0.85, 0.5)
+      p.edge:SetColorTexture(0.85, 0.6, 0.3, 1)
+      p:ClearAllPoints(); p:SetPoint("BOTTOM", above, "TOP", 0, 2); p:Show()
+      above = p
+    end
+  end
 end
 
 -- Repaints the combo shield plates only (called on every swap while dragging and on every combo pop).
@@ -432,7 +465,7 @@ local function liveCombos()
   if not (Board and Board.findCombos and view) then return 0 end
   -- Flooded cells (Rising Water) never match: the count reads the view's water too.
   local ok, list = pcall(Board.findCombos, { cols = view.cols or 6, rows = view.rows or 5, cells = view:GetCells(),
-    fx = view.GetFx and view:GetFx() or nil })
+    fx = view.GetFx and view:GetFx() or nil, mods = view.GetMods and view:GetMods() or nil })
   return ok and type(list) == "table" and #list or 0
 end
 
@@ -482,6 +515,7 @@ local function refreshEnemy(i)
   local slot = S.slots[i]
   local e = S.vm and S.vm.enemies[i]
   if not slot then return end
+  for _, p in pairs(slot.rulePlates) do p:Hide() end
   if not e then slot:Hide() return end
   slot:Show()
   -- A long name steps down a size or two, then gives its short form (content `short`); 5% headroom.

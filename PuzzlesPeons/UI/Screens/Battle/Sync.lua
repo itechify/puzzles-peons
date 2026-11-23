@@ -41,7 +41,10 @@ end
 
 local function setBusy(busy)
   S.busy = busy
-  S.view:SetInputEnabled(not busy and ns.db and ns.db.run ~= nil)
+  if busy and ns.Toasts then ns.Toasts.Hold() end   -- a Candle toast never sits beside a resolving move
+  -- No input while the team is down and the continue offer waits for its answer (Battle/Continue.lua).
+  local run = ns.db and ns.db.run
+  S.view:SetInputEnabled(not busy and run ~= nil and not run.downed)
   S.skip:SetShown(busy)
 end
 
@@ -58,22 +61,32 @@ function Battle._sync(animateEnemies)
     for k = 1, 5 do s.cards[k]:Hide() end
     s.hp:Hide()
     for idx = 1, 2 do s.supplyBtns[idx]:Hide() end
+    for _, v in pairs(s.views or {}) do v.frame:Hide() end
     s.view.frame:Hide()
+    if ns.UI and ns.UI.SetBoardCell then ns.UI.SetBoardCell(nil) end
     s.hint:Hide()
     return
   end
   s.emptyText:Hide()
   s.header:Show()
   s.hp:Show()
+  -- The run's own board size (a leader may grant 7 x 6): the screen drives the view of that size.
+  if run.board and BU.useBoard then BU.useBoard(run.board.cols, run.board.rows) end
   s.view.frame:Show()
   s.vm = vmFromRun(run)
   s.comboLive = nil
   refreshAll(animateEnemies)
   if not s.view:IsDragging() then s.view:SetBoard(run.board) end
+  s.view:SetStartCell(run.startCell)
   local mt = ns.Game and ns.Game.moveTime and ns.Game.moveTime(db) or 5
   s.view:SetMoveTime(mt)
-  if not refreshTutorial() and not s.pressSkip then showContextHint() end
+  if run.downed then
+    s.hint:Hide()
+  elseif not refreshTutorial() and not s.pressSkip then
+    showContextHint()
+  end
   setBusy(false)
+  if BU.refreshContinue then BU.refreshContinue() end
 end
 
 

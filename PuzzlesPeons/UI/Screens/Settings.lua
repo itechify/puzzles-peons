@@ -74,9 +74,9 @@ local function create(parent)
   local y = -30
 
   -- Play.
-  local play = section(f, "Play", 196)
+  local play = section(f, "Play", 220)
   play:SetPoint("TOPLEFT", G, y)
-  y = y - 196 - G
+  y = y - 220 - G
 
   caption(play, "Move time (starts on your first swap)", -30)
   f.moveTime = W.Choice(play, {
@@ -118,8 +118,15 @@ local function create(parent)
   })
   f.numbers:SetPoint("TOPLEFT", PAD + 184, -134)
 
+  f.toasts = W.Checkbox(play, {
+    label = "Candle toasts", width = 170,
+    tooltip = "Candle toasts", tooltipBody = "Show a small notice when you earn Candles. It waits while you are in combat or in the middle of a move.",
+    get = get("toasts"), set = set("toasts"),
+  })
+  f.toasts:SetPoint("TOPLEFT", PAD, -160)
+
   local playNote = W.Text(play, "small", "Changes apply from your next move.", "dim")
-  playNote:SetPoint("TOPLEFT", PAD, -168)
+  playNote:SetPoint("TOPLEFT", PAD, -192)
 
   -- Combat.
   local combat = section(f, "When you enter combat", 112)
@@ -161,19 +168,31 @@ local function create(parent)
   })
   f.resetWindow:SetPoint("TOPRIGHT", -PAD, -34)
 
-  -- Run.
-  local run = section(f, "Current run", 84)
+  -- Your game: the current run, and starting the whole game over (one section, two rows).
+  local run = section(f, "Your game", 118)
   run:SetPoint("TOPLEFT", G, y)
-  y = y - 84 - G
+  y = y - 118 - G
 
-  f.runText = W.TextBlock(run, "small", 210, 40, "text")
+  f.runText = W.TextBlock(run, "small", 210, 30, "text")
   f.runText:SetPoint("TOPLEFT", PAD, -32)
   f.abandon = W.Button(run, {
     text = "Abandon run", width = 140, height = 28, style = "danger",
     tooltip = "Abandon run", tooltipBody = "Ends the run as a defeat. You keep half of the XP and gold from the floors you cleared; recruits are lost.",
     onClick = function() f:AskAbandon() end,
   })
-  f.abandon:SetPoint("TOPRIGHT", -PAD, -34)
+  f.abandon:SetPoint("TOPRIGHT", -PAD, -30)
+
+  -- Start over: the whole game from the starter choice, behind two confirmations.
+  f.restartText = W.TextBlock(run, "small", 210, 30, "text")
+  f.restartText:SetPoint("TOPLEFT", PAD, -72)
+  f.restartText:SetText("Start the whole game over. Your settings stay.")
+  f.restart = W.Button(run, {
+    text = "Start over", width = 140, height = 28, style = "danger",
+    tooltip = "Start over", tooltipBody = "Deletes your creatures, teams, gold, Candles, materials, dungeon progress, "
+      .. "medals and any run in progress. Your settings and window stay. This cannot be undone.",
+    onClick = function() f:AskRestart() end,
+  })
+  f.restart:SetPoint("TOPRIGHT", -PAD, -70)
 
   f.footer = W.TextBlock(f, "small", INNER, 26, "dim")
   f.footer:SetPoint("TOPLEFT", G, y - 2)
@@ -203,12 +222,41 @@ local function create(parent)
     })
   end
 
+  -- Two steps: what goes, then a last chance. Candles already earned from quests, levels and bosses are not
+  -- paid again after starting over (Game.resetAccount keeps that record), so the first dialog says so.
+  function f:AskRestart()
+    W.Confirm({
+      title = "Start over from scratch?",
+      text = "Your creatures, teams, gold, Candles, materials, dungeon progress, medals and any run in progress "
+        .. "will be deleted. Settings stay. Candles already earned for quests, levels and bosses are not paid again.",
+      acceptText = "Continue", cancelText = "Keep my game", danger = true,
+      onAccept = function()
+        W.Confirm({
+          title = "Delete everything?",
+          text = "This cannot be undone.",
+          acceptText = "Delete and start over", cancelText = "Keep my game", danger = true,
+          onAccept = function()
+            local _, reason = UI.Data.game("resetAccount")
+            if reason then
+              W.Sound("error")
+              self:Refresh()
+              return
+            end
+            if UI.OnAccountReset then UI.OnAccountReset() end
+            UI.Show("starter")
+          end,
+        })
+      end,
+    })
+  end
+
   function f:Refresh()
     local D = UI.Data
     self.moveTime:Refresh()
     self.anim:Refresh()
     self.sound:Refresh()
     self.numbers:Refresh()
+    self.toasts:Refresh()
     self.combat:Refresh()
     self.reopen:SetOn(D.setting("combat") == "hide", "Only applies when the window hides for combat.")
 

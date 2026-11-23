@@ -168,11 +168,12 @@ function Theme.Icon(key)
   return (verified and verified[key]) or ICON_FALLBACK[key] or ICON_FALLBACK.unknown
 end
 
--- Rarity (1..3 stars) name colours.
+-- Rarity (1..4 stars) name colours.
 Theme.rarity = {
   [1] = { 0.90, 0.90, 0.90 },
   [2] = { 0.35, 0.80, 1.00 },
   [3] = { 0.80, 0.50, 1.00 },
+  [4] = { 1.00, 0.75, 0.25 },
 }
 
 -- Colour of an orb attribute ("fire", ...), or neutral grey when unknown.

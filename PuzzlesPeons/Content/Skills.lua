@@ -11,12 +11,26 @@ local ADDON, ns = ...
 --   cure{}                                cures poison
 --   buff{attr|family, atkMult, turns}     ATK multiplier for matching members
 --   moveTime{seconds, turns}              longer move window (the current move counts as turn 1)
---   cleanse{}                             Blight -> Heal and cures poison
+--   cleanse{}                             Blight and Poison orbs -> Heal, and cures poison
 --   gravity{pct}                          pct of each living enemy's current HP as damage
 --   strike{atkMult, attr?}                the user's ATK x atkMult at the target (attribute applies)
 --   reroll{}                              a fresh board with no matches
 --   drain{}                               every flooded cell is dry again (Rising Water)
+--   unlock{}                              every locked orb is unlocked (Locked orbs)
 --   defuse{to?}                           every bomb becomes `to` (default fire) and its fuse goes (Volatile Bombs)
+--   boardChange{types, matches?}          the whole board becomes orbs of `types` (equal odds), with no ready match
+--                                         unless matches = true (PAD board change); Content/ActiveFx.lua
+--   makeRow{row, type} / makeCol{col, type}  a whole row (1 = top, -1 = bottom) or column (1 = left, -1 = right)
+--                                         becomes `type`: a ready match that clears on the next move
+--   haste{turns}                          every OTHER member's cooldown -turns (not below 0; members whose own active
+--                                         is a haste are not charged, so two cannot loop). Refused while nothing needs it
+--   addCombos{n}                          banks n extra combos: the next move that makes a combo counts n more (the
+--                                         combo multiplier, leader combo conditions and combo shields); shown as a badge
+--   noSkyfall{turns}                      for the next `turns` moves, orbs falling from the sky never make a match
+--   enhance{of=type|{types}} / enhance{n}  every orb of `of` becomes enhanced (no RNG), or n random orbs that are not
+--                                         yet (Board.enhance*). Each enhanced orb in a combo adds Combat.PLUS_PCT to it
+--   attributeChange{attr, turns, target?} the team (target = "self": only the user) attacks as `attr` for `turns`
+--                                         moves: the member state of the enemy action (member.attributeChange)
 --
 -- Leader effect kinds. The slot-1 leader's skill applies, and so does the slot-5 helper's: their
 -- multipliers multiply. Balance keeps the best obtainable lead/helper pair at about x6-8 ATK
@@ -28,6 +42,12 @@ local ADDON, ns = ...
 --                                         up to max). Heal and Blight never count as attributes.
 --   attrsAll{attrs={...}, atk, base?}     ATK x when every listed orb type is matched this turn
 --   multiCombo{attr, n, atk, base?}       ATK x when the turn has n+ separate combos of `attr` (Revision 5)
+--   rows{attr,n,atk,base?}                n+ full horizontal rows, including touching rows
+--   connected{attr,n,atk,base?}           one combo with n+ orbs of attr
+--   shape{attr,shape,atk,base?}           combo.shape equals cross or L
+--   hpAbove/hpBelow{pct,atk?,reduce?,base?} strict HP fraction condition at attack start
+--   followUp{n,amount,attr?}             fixed single-target hit after n+ combos
+--   autoHeal{amount}                     flat healing after any matched turn
 --   moveTime{seconds}                     longer move window
 --   damageReduction{pct}                  enemy hits deal (1 - pct)
 --   healMult{mult}                        heal combos heal x mult
@@ -38,6 +58,15 @@ local ADDON, ns = ...
 local I = "Interface\\Icons\\"
 
 ns.Actives = {
+  tidal_ranks_call = { name = "Tidal Ranks", cd = 6, icon = I .. "spell_frost_frostbolt02", effects = { { kind = "spawn", type = "frost", n = 6 } } },
+  ember_chain_call = { name = "Ember Chain", cd = 6, icon = I .. "spell_fire_flamebolt", effects = { { kind = "spawn", type = "fire", n = 6 } } },
+  storm_cross_call = { name = "Storm Cross", cd = 6, icon = I .. "spell_nature_invisibilitytotem", effects = { { kind = "spawn", type = "nature", n = 5 } } },
+  flame_corner_call = { name = "Flame Corner", cd = 6, icon = I .. "spell_shadow_summonimp", effects = { { kind = "convert", from = "holy", to = "fire" } } },
+  hold_the_line_call = { name = "Hold the Line", cd = 6, icon = I .. "ability_warrior_shieldwall", effects = { { kind = "shield", reduce = 0.35, turns = 3 } } },
+  cornered_fang_call = { name = "Cornered Fang", cd = 6, icon = I .. "spell_shadow_curseofmannoroth", effects = { { kind = "strike", attr = "shadow", atkMult = 4 } } },
+  pursuit_call = { name = "Pursuit", cd = 6, icon = I .. "ability_hunter_pet_spider", effects = { { kind = "strike", attr = "nature", atkMult = 4 } } },
+  mending_tide_call = { name = "Mending Tide", cd = 6, icon = I .. "spell_nature_healingwavegreater", effects = { { kind = "heal", rcvMult = 3 } } },
+
   -- Murloc Tide
   tide_call = { name = "Tide Call", cd = 5, icon = I .. "Spell_Frost_FrostNova",
     effects = { { kind = "spawn", type = "frost", n = 4 } } },
@@ -116,7 +145,7 @@ ns.Actives = {
   dark_mending = { name = "Dark Mending", cd = 5, icon = I .. "Spell_Shadow_DarkRitual",
     effects = { { kind = "convert", from = "shadow", to = "heal" } } },
   spectral_wail = { name = "Spectral Wail", cd = 7, icon = I .. "Spell_Shadow_Haunting",
-    effects = { { kind = "delay", turns = 1 }, { kind = "cleanse" } } },
+    effects = { { kind = "delay", turns = 1 }, { kind = "cleanse" }, { kind = "unlock" } } },
   call_of_the_pack = { name = "Call of the Pack", cd = 7, icon = I .. "Ability_Warlock_HowlOfTerror",
     effects = { { kind = "buff", family = "worgen", atkMult = 1.5, turns = 2 }, { kind = "spawn", type = "shadow", n = 3 } } },
   lupine_howl = { name = "Lupine Howl", cd = 7, icon = I .. "Spell_Nature_SpiritWolf",
@@ -149,6 +178,16 @@ ns.Actives = {
 }
 
 ns.Leaders = {
+  -- Contract leaders: optional new play styles, existing leaders keep their balance.
+  tidal_ranks = { name = "Tidal Ranks", effects = { { kind = "rows", attr = "frost", n = 1, base = 2, atk = 2.5 } } },
+  ember_chain = { name = "Ember Chain", effects = { { kind = "connected", attr = "fire", n = 6, base = 1.5, atk = 2.5 } } },
+  storm_cross = { name = "Storm Cross", effects = { { kind = "shape", attr = "nature", shape = "cross", base = 2, atk = 2.5 } } },
+  flame_corner = { name = "Flame Corner", effects = { { kind = "shape", attr = "fire", shape = "L", base = 1.5, atk = 2.5 } } },
+  hold_the_line = { name = "Hold the Line", effects = { { kind = "hpAbove", pct = 0.5, base = 1.5, atk = 2.5 }, { kind = "hpAbove", pct = 0.5, reduce = 0.2 } } },
+  cornered_fang = { name = "Cornered Fang", effects = { { kind = "hpBelow", pct = 0.5, base = 2, atk = 2.5 }, { kind = "hpBelow", pct = 0.5, reduce = 0.25 } } },
+  pursuit = { name = "Pursuit", effects = { { kind = "stat", atk = 2 }, { kind = "followUp", n = 3, amount = 150 } } },
+  mending_tide = { name = "Mending Tide", effects = { { kind = "stat", atk = 2 }, { kind = "autoHeal", amount = 100 } } },
+
   -- Starter leaders and their evolved forms. Each evolved form beats the Hogger-class leaders
   -- (flat x2 ATK for a family) once its board condition is met, and matches them when it is not.
   mrglglgl = { name = "Mrglglgl!",
@@ -283,8 +322,35 @@ ns.Leaders = {
 --                                flooded for `turns` of the team's moves (orbs there never match)
 --   bombs{n, fuse, mult | dmg}   Volatile Bombs: n random orbs become bombs; each one still on the board
 --                                after `fuse` moves explodes for ATK x mult (or a flat `dmg`) and turns Blight
+--   lock{n | of}                 Locked orbs: n random orbs, or every orb of type `of`, are locked (they cannot be
+--                                picked up or moved through; matching them frees them). At most Board.lockMax(b) at once (12 on 6x5, 17 on 7x6).
+--   clouds{w, h, turns}          Clouds: a w x h patch of the board (placed at random) is drawn as a cloud for `turns` moves. The orbs under
+--                                it still move and match; the player just cannot read them.
+--   hide{n, turns}               Hidden orbs: n random orbs show a cover for `turns` moves (until matched). Only the board view hides the colour;
+--                                the core and the rules know it.
+--   dim{n, turns}                Dimmed orbs: n random orbs cannot be part of a match for `turns` moves (they break a line, like
+--                                an orb under water). They still move, swap and fall.
+--   tape{axis, n, turns}         Tape: n random columns ("col") or rows ("row"), at most 2, are taped for `turns` moves: nothing in
+--                                them can be picked up or entered by the held orb, but their orbs still match and fall.
+--   spinners{n, turns}           Spinners: n random cells turn the orb on them one type per swap of the move (Fire, Frost, Nature, Holy,
+--                                Shadow, Heal, Fire...; Board.SPIN_ORDER) for `turns` moves. The final type depends only on the path.
+--   forceStart{}                 Forced start: the team's next move must begin on one marked orb (a random free orb picked when it lands).
+--   poisonOrbs{n}                Poison orbs: n random orbs become Poison (matching one hurts the team). At most Board.POISON_MAX.
 -- bind{turns, n}: `n` (default 1) members at once (Blackfathom, Kelris's Sleep).
 ns.EnemyActions = {
+  skill_drain = { action = "skillDelay", name = "Skill Drain", amount = 2, icon = I .. "Spell_Nature_Sleep" },
+  scramble_leader = { action = "leaderSwap", name = "Scramble", turns = 2, icon = I .. "Spell_Nature_Sleep" },
+  weaken_team = { action = "atkDown", name = "Weaken", reduce = 0.25, turns = 2, icon = I .. "Spell_Shadow_ShadowBolt" },
+  wither_team = { action = "rcvDown", name = "Wither", reduce = 0.25, turns = 2, icon = I .. "Spell_Shadow_ShadowMend" },
+  shadow_team = { action = "attributeChange", name = "Shadow Shift", attr = "shadow", turns = 1, icon = I .. "Spell_Shadow_ShadowBolt" },
+  -- Awoken Bind (#17): the team's awakenings are off for `turns` moves (a 5+ Heal combo takes one off).
+  awoken_bind = { action = "awokenBind", name = "Awoken Bind", turns = 3, icon = I .. "Spell_Shadow_NetherCloak" },
+  -- Heroic Arugal's opener: 2 moves (3 took the Kobold squad to 43% in Heroic Shadowfang L20).
+  arugal_awoken_bind = { action = "awokenBind", name = "Awoken Bind", turns = 2, icon = I .. "Spell_Shadow_NetherCloak" },
+
+  damage_void = { action = "damageVoid", name = "Damage Void", threshold = 3000, turns = 2, icon = I .. "Ability_Warrior_ShieldWall" },
+  damage_absorb = { action = "damageAbsorb", name = "Damage Absorb", threshold = 3000, turns = 2, icon = I .. "Spell_Holy_PowerWordShield" },
+  last_stand = { action = "resolve", name = "Last Stand", threshold = 0.5, turns = 3, icon = I .. "Ability_Warrior_ShieldWall" },
   -- Generic attacks
   bite = { action = "attack", name = "Bite", mult = 1, icon = I .. "Ability_Hunter_Pet_Wolf" },
   claw = { action = "attack", name = "Claw", mult = 1, icon = I .. "Ability_Druid_Rake" },
@@ -366,7 +432,20 @@ ns.EnemyActions = {
   rising_water = { action = "flood", name = "Rising Water", rows = 1, turns = 2, icon = I .. "Spell_Shaman_TidalWaves" },
   rising_tide = { action = "flood", name = "Rising Tide", rows = 2, turns = 2, icon = I .. "Spell_Shaman_TidalWaves" },
   flash_flood = { action = "flood", name = "Flash Flood", cells = 6, turns = 2, icon = I .. "Spell_Frost_SummonWaterElemental" },
+  -- Deadmines Heroic (the Overseer's heroicPattern): the top row and left column are buried (Board.caveInCells).
+  cave_in = { action = "flood", name = "Cave-in", area = "cavein", turns = 2, icon = I .. "Spell_Nature_EarthElemental_Totem" },
   bomb_toss = { action = "bombs", name = "Bomb Toss", n = 3, fuse = 3, mult = 1, icon = I .. "INV_Misc_Bomb_01" },
+  -- Hazards that only Heroic enemies cast (Dungeons heroic.hazards): locked orbs and Poison orbs.
+  chains_of_justice = { action = "lock", name = "Chains of Justice", n = 4, icon = I .. "Spell_Frost_ChainsOfIce" },
+  poison_flask = { action = "poisonOrbs", name = "Poison Flask", n = 3, icon = I .. "Spell_Nature_CorrosiveBreath" },
+  dust_cloud = { action = "clouds", name = "Dust Cloud", w = 3, h = 2, turns = 2, icon = I .. "Spell_Shadow_PlagueCloud" },
+  smokescreen = { action = "hide", name = "Smokescreen", n = 5, turns = 2, icon = I .. "Ability_Rogue_Smoke" },
+  whirlpool = { action = "spinners", name = "Whirlpool", n = 4, turns = 3, icon = I .. "Spell_Nature_Cyclone" },
+  charge_mark = { action = "forceStart", name = "Charge", icon = I .. "Ability_Hunter_Pet_Boar" },
+  duct_tape = { action = "tape", name = "Duct Tape", axis = "col", n = 1, turns = 2, icon = I .. "INV_Misc_Net_01" },
+  numbing_chill = { action = "dim", name = "Numbing Chill", n = 4, turns = 2, icon = I .. "Spell_Frost_FrostNova" },
+  -- A template no enemy uses: locks every orb of one type (`of`) instead of random ones.
+  lock_down = { action = "lock", name = "Lock Down", of = "fire", icon = I .. "Spell_Frost_ChainsOfIce" },
   bomb_volley = { action = "bombs", name = "Bomb Volley", n = 5, fuse = 2, mult = 0.7, icon = I .. "INV_Misc_Bomb_02" },
 
   -- Blackfathom Deeps

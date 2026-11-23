@@ -15,6 +15,7 @@ local CAMP_H = RU.CAMP_H
 local CAMP_LEVELS_H = RU.CAMP_LEVELS_H
 local CONTRACT_H = RU.CONTRACT_H
 local MEDALS_H = RU.MEDALS_H
+local RANKED_H = RU.RANKED_H
 local MEDAL_CHIP_X = RU.MEDAL_CHIP_X
 local MEDAL_CHIP_W = RU.MEDAL_CHIP_W
 local MISSED_H = RU.MISSED_H
@@ -24,6 +25,7 @@ local MAX_RECRUITS = RU.MAX_RECRUITS
 local RECRUIT_W = RU.RECRUIT_W
 local RECRUIT_H = RU.RECRUIT_H
 local NEWS_H = RU.NEWS_H
+local CANDLES_H = RU.CANDLES_H
 local BUTTONS_H = RU.BUTTONS_H
 local BADGE_W = RU.BADGE_W
 local BADGE_H = RU.BADGE_H
@@ -42,6 +44,20 @@ local layoutMemberRow = RU.layoutMemberRow
 local setLevelUp = RU.setLevelUp
 local campLevelsText = RU.campLevelsText
 local createRecruit = RU.createRecruit
+
+-- Score-ranked dungeons (Revision 9, #38): the rank's colour, its title and its four score parts.
+local RANK_COLOR = { S = "goldBright", A = "gold", B = "good", C = "text" }
+local function rankTitle(rk)
+  local text = "Rank " .. rk.rank .. ", " .. fmt(rk.score) .. " points"
+  if rk.best then text = text .. Theme.Paint("good", "  New best") end
+  return text
+end
+local function partsText(parts)
+  -- The core's own line (#52): it says "HP left 0 (continued)" for a run that used a continue.
+  if ns.Describe and ns.Describe.rankedParts then return ns.Describe.rankedParts(parts) end
+  return "Speed " .. fmt(parts.speed) .. "    Combos " .. fmt(parts.combos) .. "    Damage " .. fmt(parts.damage) ..
+    "    HP left " .. fmt(parts.hp)
+end
 
 ---------------------------------------------------------------------------------------------------
 -- Screen
@@ -144,6 +160,45 @@ local function create(parent)
   f.xpText:SetPoint("LEFT", f.xpIcon, "RIGHT", 6, 0)
   f.xpFont = { f.xpText:GetFont() }
 
+  -- Candles (#52): one line under gold and XP, "+6 Candles: first clear 3, Cleared medal 1, first win today 2".
+  -- It is the rarest thing a run pays, and the toast beside the window is gone in a few seconds.
+  local candles = CreateFrame("Frame", nil, f)
+  candles:SetSize(INNER, CANDLES_H)
+  f.candlesBox = candles
+  candles.icon = candles:CreateTexture(nil, "ARTWORK")
+  candles.icon:SetSize(16, 16)
+  candles.icon:SetPoint("LEFT", 58, 0)
+  candles.icon:SetTexture(UI.Data.currency().icon)
+  candles.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+  candles.text = W.Text(candles, "small", nil, "text")
+  candles.text:SetPoint("LEFT", candles.icon, "RIGHT", 6, 0)
+  candles.text:SetJustifyH("LEFT")
+  W.Tooltip.Attach(candles, function(self)
+    local c = self.data
+    if not c then return nil end
+    local body = {}
+    for _, g in ipairs(c.grants) do body[#body + 1] = { "+" .. fmtInt(g.amount) .. "  " .. g.text, "text" } end
+    body[#body + 1] = { "Already in your balance. Spend them on the Recruit screen: draws, materials and supplies.", "dim" }
+    return ns.Describe.candles(c.total, true), body
+  end)
+  candles:Hide()
+  -- When the window is too full for that line it folds into the totals row: "+6" and the Candle, between gold
+  -- and XP, with the same tooltip. The line never costs the medal lines their detail.
+  local mini = CreateFrame("Frame", nil, totals)
+  mini:SetSize(64, TOTALS_H)
+  mini:SetPoint("RIGHT", totals, "CENTER", 14, 0)
+  mini:SetFrameLevel(totals:GetFrameLevel() + 4)   -- above the gold total's own tooltip area
+  f.candlesMini = mini
+  mini.icon = mini:CreateTexture(nil, "ARTWORK")
+  mini.icon:SetSize(16, 16)
+  mini.icon:SetPoint("RIGHT", 0, 0)
+  mini.icon:SetTexture(UI.Data.currency().icon)
+  mini.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+  mini.text = W.Text(mini, "normal", nil, "goldBright")
+  mini.text:SetPoint("RIGHT", mini.icon, "LEFT", -3, 0)
+  W.Tooltip.Attach(mini, function() return candles.ppTipTitle(candles) end)
+  mini:Hide()
+
   -- Instead of the two numbers when the run paid nothing.
   f.nothing = W.Text(totals, "highlight", nil, "dim")
   f.nothing:SetPoint("CENTER", 0, 0)
@@ -190,6 +245,44 @@ local function create(parent)
       "Every member of the team earned this much.",
       { "A lost or abandoned run keeps half of the XP and gold from the floors it cleared.", "dim" } })
   end)
+
+  -- Score-ranked dungeon (Revision 9, #38): the rank in a badge, its score and the four parts. Its tooltip
+  -- has the rules and the rank thresholds. Hidden unless the result is a scored win.
+  local ranked = CreateFrame("Frame", nil, f)
+  ranked:SetSize(INNER, RANKED_H)
+  f.rankedBox = ranked
+  ranked.badge = W.Panel(ranked, "leather")
+  ranked.badge:SetSize(36, 36)
+  ranked.badge:SetPoint("LEFT", 4, 0)
+  W.TintPanel(ranked.badge, "leatherDark")
+  -- The letter is a child of the badge: a child frame is drawn over its parent's font strings.
+  ranked.letter = bigText(ranked.badge, 22)
+  ranked.letter:SetPoint("CENTER", ranked.badge, "CENTER", 0, 0)
+  ranked.title = W.Text(ranked, "highlight", nil, "text")
+  ranked.title:SetPoint("TOPLEFT", 50, -4)
+  ranked.title:SetJustifyH("LEFT")
+  ranked.title:SetWidth(INNER - 54)
+  if ranked.title.SetWordWrap then ranked.title:SetWordWrap(false) end
+  ranked.parts = W.Text(ranked, "small", nil, "dim")
+  ranked.parts:SetPoint("TOPLEFT", 50, -22)
+  ranked.parts:SetJustifyH("LEFT")
+  ranked.parts:SetWidth(INNER - 54)
+  if ranked.parts.SetWordWrap then ranked.parts:SetWordWrap(false) end
+  W.Tooltip.Attach(ranked, function(self)
+    local rk = self.data
+    if not rk then return nil end
+    local R = ns.Ranked or {}
+    local lines = {
+      "Speed: " .. fmt(R.SPEED_PER_TURN) .. " points for each turn under " .. fmt(R.SPEED_TURNS) .. ".",
+      "Combos: " .. fmt(R.COMBO_PER_COMBO) .. " points per combo in your best move, up to " .. fmt(R.COMBO_CAP) .. ".",
+      "Damage: 1 point per " .. fmt(R.DAMAGE_PER_POINT) .. " damage dealt, up to " .. fmt(R.DAMAGE_CAP) .. " points.",
+      "HP left: up to " .. fmt(R.HP_POINTS) .. " points at full HP.",
+      { "Ranks: " .. (self.thresholdText or "") .. ".", "dim" },
+      { "Each rank pays its gold once, the first run that earns it.", "gold" },
+    }
+    return "Score rank", lines
+  end)
+  ranked:Hide()
 
   -- Team XP.
   local members = CreateFrame("Frame", nil, f)
@@ -477,7 +570,7 @@ local function create(parent)
         tries = { text .. Theme.Paint("dim", " (" .. percent(mvp.share) .. " of the team's)"),
           text .. Theme.Paint("dim", " (" .. percent(mvp.share) .. ")"), text }
       end
-      local room = (INNER - 2 * RECAP_PAD - 28) * 0.95
+      local room = (INNER - 2 * RECAP_PAD - 28) * 0.92   -- 8% spare: this line showed "(34% of the team'..." at 5%
       for _, t in ipairs(tries) do
         rc.mvp:SetText(t)
         if (rc.mvp:GetStringWidth() or 0) <= room then break end
@@ -542,10 +635,48 @@ local function create(parent)
       self.nothing:SetText("No XP or gold: " .. where .. ".")
     end
 
+    -- Candles: the total and its sources, in the most words that fit the line (5% spare).
+    local candles = res.candles
+    self.candlesBox:SetShown(candles ~= nil)
+    self.candlesBox.data = candles
+    self.candlesMini:Hide()
+    if candles then
+      local head = Theme.Paint("goldBright", ns.Describe.candles(candles.total, true))
+      local room = (INNER - 58 - 16 - 6 - G) * 0.95
+      for level = 1, 3 do
+        self.candlesBox.text:SetText(head .. Theme.Paint("dim", ":  " .. UI.Data.candleSources(candles, level)))
+        if (self.candlesBox.text:GetStringWidth() or 0) <= room then break end
+      end
+    end
+
+    -- Score-ranked dungeon (Revision 9): the box is filled now; the reveal (below) counts the score up and lands the rank.
+    local rk = res.ranked
+    local rankedBox = self.rankedBox
+    rankedBox:SetShown(rk ~= nil)
+    if rk then
+      rankedBox.data = rk
+      rankedBox.thresholdText = UI.Data.rankThresholds(res.dungeon)
+      rankedBox.letter:SetText(rk.rank)
+      Theme.SetColor(rankedBox.letter, RANK_COLOR[rk.rank] or "text")
+      rankedBox.title:SetText(rankTitle(rk))
+      -- The four parts on one line; the gaps close up when "(continued)" makes it too long for the box.
+      local partsLine = partsText(rk.parts)
+      rankedBox.parts:SetText(partsLine)
+      if (rankedBox.parts:GetStringWidth() or 0) > (INNER - 54) * 0.95 then
+        rankedBox.parts:SetText((partsLine:gsub("    ", "  ")))
+      end
+    end
+
     -- Team XP rows: only when XP was earned.
     local memberCount = res.xp > 0 and math.min(#res.members, 5) or 0
     self.membersBox:SetShown(memberCount > 0)
-    self.memberHeader:SetText(won and "Your team" or "Your team (half XP: the run was not cleared)")
+    local teamTitle = won and "Your team" or "Your team (half XP: the run was not cleared)"
+    if res.helper then   -- a guild helper was borrowed (#39): the team's own slot 5 stayed home
+      local UD = UI.Data
+      teamTitle = won and (UD.helperResultTitle and UD.helperResultTitle(res.helper) or teamTitle)
+        or ("Half XP, helper from " .. res.helper.from)
+    end
+    self.memberHeader:SetText(teamTitle)
 
     -- Camp XP, under the team rows (it is a share of the team's XP, so it never shows without them).
     local camp = memberCount > 0 and res.camp or nil
@@ -665,27 +796,125 @@ local function create(parent)
     if res.unlockedName then
       news[#news + 1] = { icon = UI.Data.dungeonIcon(UI.Data.dungeon(res.unlocked)), text = "New dungeon unlocked: " .. res.unlockedName, color = "good" }
     end
+    if res.unlockedAlsoName then
+      news[#news + 1] = { icon = UI.Data.dungeonIcon(UI.Data.dungeon(res.unlockedAlso)), text = "New dungeon unlocked: " .. res.unlockedAlsoName, color = "good" }
+    end
+    if rk and rk.firstRank and rk.gold > 0 then
+      news[#news + 1] = { icon = Theme.Icon("gold"), text = "Rank " .. rk.rank .. " reward: +" .. fmt(rk.gold) .. " gold", color = "gold" }
+    elseif rk and not rk.firstRank then
+      news[#news + 1] = { icon = Theme.Icon("gold"), text = "Rank " .. rk.rank .. " reward: already collected", color = "dim" }
+    end
+    -- Latent tokens (#34): one line for all of them, the first line to go when the window is full (they are granted
+    -- either way, and the Team screen's latent panel lists them).
+    local tokens = {}
+    -- Idols of Awakening (#54): one line with the count ("Idol of Awakening x2"), folded like a material.
+    local idols, idolItem = 0, nil
+    -- The same material twice is one line ("Material: Rime Pearl x2").
+    local itemList, itemAt = {}, {}
     for _, item in ipairs(res.items) do
+      if item.latent then
+        tokens[#tokens + 1] = item
+      elseif item.idol then
+        idols, idolItem = idols + 1, item
+      else
+        local at = item.material and itemAt[item.key] or nil
+        if at then
+          itemList[at].count = itemList[at].count + 1
+        else
+          itemList[#itemList + 1] = { item = item, count = 1 }
+          if item.material then itemAt[item.key] = #itemList end
+        end
+      end
+    end
+    for _, entry in ipairs(itemList) do
+      local item = entry.item
       -- What it is for, in the most words that fit ("Trophy: Arugal's Gnarled Staff. Evolves Wolf Master Nandos",
       -- then "Arugal's Gnarled Staff: evolves Wolf Master Nandos", then the plain trophy line).
-      news[#news + 1] = { icon = item.icon, text = "Trophy: " .. item.name, color = "gold",
-        long = item.use and { "Trophy: " .. item.name .. ". " .. item.use,
-          item.name .. ": " .. item.use:sub(1, 1):lower() .. item.use:sub(2) } or nil }
+      -- A material (Cinder Shard and the like) is named as one: only a first clear's item is a trophy (#52).
+      if item.material then
+        news[#news + 1] = { icon = item.icon, color = "gold", item = "material", count = entry.count,
+          text = "Material: " .. item.name .. (entry.count > 1 and (" x" .. fmtInt(entry.count)) or "") }
+      else
+        news[#news + 1] = { icon = item.icon, text = "Trophy: " .. item.name, color = "gold",
+          long = item.use and { "Trophy: " .. item.name .. ". " .. item.use,
+            item.name .. ": " .. item.use:sub(1, 1):lower() .. item.use:sub(2) } or nil }
+      end
     end
-    -- The Cleared medal opens the dungeon's Heroic version (Revision 4). The line is the last one and is
-    -- the first thing to go when the window is full (the dungeon's card says the same).
-    local heroicNews = nil
+    if idols > 0 then
+      news[#news + 1] = { icon = idolItem.icon, color = "gold", item = "idol", count = idols,
+        text = idolItem.name .. (idols > 1 and (" x" .. fmtInt(idols)) or ""),
+        long = { idolItem.name .. (idols > 1 and (" x" .. fmtInt(idols) .. ". Use them") or ". Use it") .. " in Team > Upgrades." } }
+    end
+    -- A duplicate that unlocked an awakening (#54): "Awakened: Murloc Forager 2/3", one line each.
+    for _, rec in ipairs(res.recruits) do
+      if rec.awokenTo then
+        local total = rec.awakenText and rec.awakenText:match("/(%d+)%)$")
+        news[#news + 1] = { icon = UI.Data.itemIcon("idol_of_awakening"), color = "good", item = "awaken", count = 1,
+          text = "Awakened: " .. rec.name .. (total and (" " .. fmtInt(rec.awokenTo) .. "/" .. total) or ""),
+          long = rec.awakenText and { "Awakened: " .. rec.name .. ". " .. rec.awakenText .. "." } or nil }
+      end
+    end
+    if #tokens > 0 then
+      local names = {}
+      for i, item in ipairs(tokens) do names[i] = item.name end
+      news[#news + 1] = { icon = tokens[1].icon, text = (#tokens == 1 and "Latent token: " or "Latent tokens: ") .. table.concat(names, ", "),
+        color = "gold", item = "token", count = #tokens,
+        long = #tokens == 1 and tokens[1].use and { "Latent token: " .. tokens[1].name .. ". " .. tokens[1].use } or nil }
+    end
+    -- The Cleared medal opens the dungeon's Heroic version (Revision 4); the line comes last (the dungeon's card
+    -- says the same).
     if not heroic then
       local opened = false
       for _, m in ipairs(res.medals) do
         if m.id == "cleared" then opened = true end
       end
       local h = opened and UI.Data.heroic(res.dungeon) or nil
-      if h and h.unlocked and #news < #self.news then
-        news[#news + 1] = { icon = Theme.Icon("heroic"), text = "Heroic unlocked: " .. h.modifier.name, color = "heroic" }
-        heroicNews = #news
+      if h and h.unlocked then
+        news[#news + 1] = { icon = Theme.Icon("heroic"), text = "Heroic unlocked: " .. h.modifier.name, color = "heroic", heroic = true }
       end
     end
+    -- Never silently (#53): when the lines outnumber the box (four lines), the material and token lines fold into
+    -- one ("Also: 2 materials and 1 latent token") with a tooltip that lists them; whatever is still over becomes
+    -- "and N more" with its own tooltip. The same fold tightens the box when the whole layout needs the room.
+    local newsAll = news
+    local function foldNews(list, max)
+      if #list <= max then return list end
+      local kept, items, icon, nm, nt, ni, na = {}, {}, nil, 0, 0, 0, 0
+      for _, n in ipairs(list) do
+        if n.item then
+          items[#items + 1] = n.text
+          icon = icon or n.icon
+          if n.item == "material" then nm = nm + (n.count or 1)
+          elseif n.item == "idol" then ni = ni + (n.count or 1)
+          elseif n.item == "awaken" then na = na + (n.count or 1)
+          else nt = nt + (n.count or 1) end
+        else
+          kept[#kept + 1] = n
+        end
+      end
+      if #items >= 2 then
+        local words = {}
+        if nm > 0 then words[#words + 1] = fmtInt(nm) .. (nm == 1 and " material" or " materials") end
+        if nt > 0 then words[#words + 1] = fmtInt(nt) .. (nt == 1 and " latent token" or " latent tokens") end
+        if ni > 0 then words[#words + 1] = fmtInt(ni) .. (ni == 1 and " idol" or " idols") end
+        if na > 0 then words[#words + 1] = fmtInt(na) .. (na == 1 and " unlock" or " unlocks") end
+        local joined = #words <= 2 and table.concat(words, " and ") or
+          (table.concat(words, ", ", 1, #words - 1) .. " and " .. words[#words])
+        kept[#kept + 1] = { icon = icon, color = "gold", text = "Also: " .. joined,
+          tip = { "Also this run", items } }
+        list = kept
+      end
+      if #list > max then
+        local keep, rest = {}, {}
+        for i = 1, max - 1 do keep[i] = list[i] end
+        for i = math.max(1, max), #list do rest[#rest + 1] = list[i].text end
+        keep[#keep + 1] = { icon = Theme.Icon("chest"), color = "dim", text = "and " .. fmtInt(#rest) .. " more",
+          tip = { "Also this run", rest } }
+        list = keep
+      end
+      return list
+    end
+    news = foldNews(newsAll, #self.news)
     local newsCount = math.min(#news, #self.news)
     self.newsBox:SetShown(newsCount > 0)
     self.newsBox:SetHeight(math.max(1, newsCount * NEWS_H))
@@ -693,12 +922,15 @@ local function create(parent)
     -- Stack the sections, in the roomiest layout that fits above the buttons. Whatever room is left over
     -- is shared between the gaps (up to a point), so a short result is not crammed against the top.
     local limit = UI.CONTENT_H - BUTTONS_H - G
+    local candlesFolded = false
     local function stack(density)
       local campH = camp and (CAMP_H + ((campLeveled and not density.terse) and CAMP_LEVELS_H or 0)) or 0
       local membersH = memberCount > 0 and (HEADER_H + memberCount * density.memberH + campH) or 0
       local sections = {
         { self.banner, BANNER_H }, { self.recap, recapH }, { self.totals, TOTALS_H },
       }
+      if candles and not candlesFolded then sections[#sections + 1] = { self.candlesBox, CANDLES_H } end
+      if rk then sections[#sections + 1] = { self.rankedBox, RANKED_H } end
       if memberCount > 0 then sections[#sections + 1] = { self.membersBox, membersH } end
       if contract then sections[#sections + 1] = { self.contract, CONTRACT_H } end
       sections[#sections + 1] = { self.recruitsBox, recruitsH }
@@ -719,9 +951,29 @@ local function create(parent)
       end
     end
     choose()
-    -- The "Heroic unlocked" line never costs the medal lines their detail: without room for both, it goes.
-    if heroicNews and (density.brief or needed > limit) then
-      table.remove(news, heroicNews)
+    -- The Candles line gives way first: when its 18 px would push the layout into the brief form (or past the
+    -- buttons), it folds into the totals row.
+    if candles and (density.brief or needed > limit) then
+      candlesFolded = true
+      self.candlesBox:Hide()
+      self.candlesMini.text:SetText("+" .. fmtInt(candles.total))
+      self.candlesMini:Show()
+      choose()
+    end
+    -- The "Heroic unlocked" line never costs the medal lines their detail: without room for both, it goes (the
+    -- dungeon's card says the same; it is the one news line that is not a reward).
+    if newsAll[#newsAll] and newsAll[#newsAll].heroic and (density.brief or needed > limit) then
+      table.remove(newsAll, #newsAll)
+      news = foldNews(newsAll, #self.news)
+      newsCount = math.min(#news, #self.news)
+      self.newsBox:SetShown(newsCount > 0)
+      self.newsBox:SetHeight(math.max(1, newsCount * NEWS_H))
+      choose()
+    end
+    -- Then the news fold tighter, a line at a time (#53): nothing is dropped, the last lines go into "and N more".
+    for max = #self.news - 1, 1, -1 do
+      if needed <= limit then break end
+      news = foldNews(newsAll, max)
       newsCount = math.min(#news, #self.news)
       self.newsBox:SetShown(newsCount > 0)
       self.newsBox:SetHeight(math.max(1, newsCount * NEWS_H))
@@ -789,7 +1041,7 @@ local function create(parent)
     end
     -- For the QA harness: which layout was used, and how far it is from the buttons (negative = overlap).
     self.layout = { compact = density.compact, gap = density.gap, room = room, brief = density.brief and true or false,
-      terse = density.terse and true or false }
+      terse = density.terse and true or false, candlesFolded = candlesFolded }
 
     ------------------------------------------------------------------ the reveal
     local t = 0
@@ -823,12 +1075,52 @@ local function create(parent)
     end)
     t = t + 0.5
 
+    -- The Candles line comes in right behind the totals.
+    if candles then
+      local shown = candlesFolded and self.candlesMini or self.candlesBox
+      shown:SetAlpha(0)
+      tl:Add(t, 0.3, function(p) shown:SetAlpha(p) end)
+      t = t + 0.2
+    end
+
+    -- Score-ranked dungeon: the score counts up, then the rank lands with its parts.
+    if rk then
+      local box = self.rankedBox
+      box:SetAlpha(0)
+      box.badge:SetAlpha(0)
+      box.letter:SetAlpha(0)
+      box.parts:SetAlpha(0)
+      box.title:SetText("Scoring this run")
+      tl:Add(t, 0.25, function(p) box:SetAlpha(p) end)
+      t = t + 0.25
+      tl:Add(t, 0.7, function(p)
+        if p >= 1 then
+          box.title:SetText(rankTitle(rk))
+          return
+        end
+        box.title:SetText("Score " .. fmt(math.floor(rk.score * W.EaseOut(p) + 0.5)) .. " points")
+      end)
+      t = t + 0.7
+      local landed = false
+      tl:Add(t, 0.35, function(p)
+        if not landed then
+          landed = true
+          sound("levelup")
+        end
+        box.badge:SetAlpha(p)
+        box.letter:SetAlpha(p)
+        box.parts:SetAlpha(p)
+      end)
+      t = t + 0.35
+    end
+
     -- XP bars: each sweeps from where it was to where it is, wrapping once per level gained.
     for i = 1, 5 do
       local row, m = self.members[i], i <= memberCount and res.members[i] or nil
       row:SetShown(m ~= nil)
       if m then
-        row.card:SetCreature({ key = m.key, level = m.level })
+        row.card:SetCreature({ key = m.key, level = m.level, plus = m.plus, limitBreak = m.limitBreak, latents = m.latents,
+          awoken = m.awoken })
         row.name:SetText(m.name)
         local from = m.fromLevel + (m.fromFrac < 1 and m.fromFrac or 0.999)
         local to = m.atCap and m.level or (m.level + m.frac)
@@ -913,7 +1205,7 @@ local function create(parent)
       r:SetShown(rec ~= nil)
       if rec then
         RU.placeRecruit(r, i, shown, -HEADER_H - 2)
-        r.card:SetCreature({ key = rec.key, level = rec.level, skill = rec.skill })
+        r.card:SetCreature({ key = rec.key, level = rec.level, skill = rec.skill, awoken = rec.awoken })
         -- Name first (rarity colour: 3-star and boss creatures stand out), then one short tag right under it.
         local def = UI.Data.def(rec.key)
         local rarity = def and def.rarity or 1
@@ -949,6 +1241,8 @@ local function create(parent)
           Theme.SetColor(r.tag, "skill")
           detail = "A duplicate: its active skill now recharges one turn sooner."
         end
+        -- #54: a duplicate also unlocks an awakening; the tooltip says which.
+        if rec.awakenText then detail = detail .. " " .. rec.awakenText .. "." end
         r.card.extraTip = detail
         r:SetAlpha(0)
         local played = false
@@ -970,23 +1264,36 @@ local function create(parent)
       label:SetAlpha(0)
       tl:Add(t, 0.2, function(p) label:SetAlpha(p) end)
     end
+    -- The chips flow: each is as wide as its text, so a long name keeps its gold ("Restricted +250", #52). The
+    -- gold in as many marks as fit the row (5% spare): with the coin, the number alone, then names only; a
+    -- chip's tooltip always has it.
+    local function chipText(m, level)
+      if m.gold <= 0 or level >= 3 then return m.name end
+      if level == 2 then return m.name .. Theme.Paint("gold", " +" .. fmt(m.gold)) end
+      return m.name .. Theme.Paint("gold", "  +" .. fmt(m.gold)) .. " |T" .. Theme.Icon("gold") .. ":11:11|t"
+    end
+    local CHIP_GAP = 12
+    local widths = {}
+    for level = 1, 3 do
+      local total = 0
+      for i = 1, medalCount do
+        self.medals[i].text:SetText(chipText(earned[i], level))
+        widths[i] = 22 + math.ceil((self.medals[i].text:GetStringWidth() or 0) / 0.95)
+        total = total + widths[i] + (i > 1 and CHIP_GAP or 0)
+      end
+      if total <= INNER - MEDAL_CHIP_X - G then break end
+    end
+    local chipX = MEDAL_CHIP_X
     for i = 1, #self.medals do
       local chip, m = self.medals[i], i <= medalCount and earned[i] or nil
       chip.medal = m
       chip:SetShown(m ~= nil)
       if m then
+        chip:SetWidth(widths[i])
+        chip:ClearAllPoints()
+        chip:SetPoint("TOPLEFT", chipX, 0)
+        chipX = chipX + widths[i] + CHIP_GAP
         chip.icon:SetTexture(m.icon)
-        -- The gold in as many marks as fit the chip (5% spare); the chip's tooltip always has it.
-        local tries = { m.name }
-        if m.gold > 0 then
-          tries = { m.name .. Theme.Paint("gold", "  +" .. fmt(m.gold)) .. " |T" .. Theme.Icon("gold") .. ":11:11|t",
-            m.name .. Theme.Paint("gold", " +" .. fmt(m.gold)), m.name }
-        end
-        local room = (MEDAL_CHIP_W - 3 - 22) * 0.95
-        for _, tx in ipairs(tries) do
-          chip.text:SetText(tx)
-          if (chip.text:GetStringWidth() or 0) <= room then break end
-        end
         chip:SetAlpha(0)
         local played = false
         tl:Add(t, 0.25, function(p)
@@ -1012,6 +1319,7 @@ local function create(parent)
     for i = 1, #self.news do
       local line, n = self.news[i], news[i]
       line:SetShown(n ~= nil)
+      W.Tooltip.Attach(line, n and n.tip and n.tip[1] or nil, n and n.tip and n.tip[2] or nil)
       if n then
         line.icon:SetTexture(n.icon)
         line.text:SetText(n.text)

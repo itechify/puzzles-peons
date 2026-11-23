@@ -69,12 +69,15 @@ local function rewardLines(def, key, face)
   local rw = type(def.rewards) == "table" and def.rewards or nil
   -- The card has no room for the blurb: it opens the tooltip.
   if def.blurb and def.blurb ~= "" then lines[#lines + 1] = { def.blurb, "dim" } end
-  local length = fmtInt(floors) .. " floors, ending in a boss."
+  -- A dungeon ends on a boss, except the score-ranked one (Revision 9), which ends on an elite: its victory bonus.
+  local last = floors > 0 and def.floors[floors] or nil
+  local elite = last ~= nil and not last.boss and last.elite ~= nil
+  local length = fmtInt(floors) .. (elite and " floors, ending in an elite." or " floors, ending in a boss.")
   if rw and (rw.floorXp or rw.floorGold) then
     length = length .. " Each floor: " .. fmt(rw.floorXp) .. " XP, " .. fmt(rw.floorGold) .. " gold."
   end
   if rw and (rw.bossXp or rw.bossGold) then
-    length = length .. " Boss: " .. fmt(rw.bossXp) .. " XP, " .. fmt(rw.bossGold) .. " gold."
+    length = length .. (elite and " Victory bonus: " or " Boss: ") .. fmt(rw.bossXp) .. " XP, " .. fmt(rw.bossGold) .. " gold."
   end
   lines[#lines + 1] = length
   -- What beats a team in this dungeon comes first; the level comparison is the second, smaller guide.
@@ -92,6 +95,13 @@ local function rewardLines(def, key, face)
     lines[#lines + 1] = { "On Heroic: " .. summary:sub(1, 1):lower() .. summary:sub(2) .. gain, "heroic" }
   elseif advice then
     lines[#lines + 1] = { advice, "goldBright" }
+  end
+  -- A ranked dungeon: every threshold, and what a new best pays (#52).
+  local thresholds = D.rankThresholds(key)
+  if thresholds ~= "" and not face then
+    lines[#lines + 1] = { "Ranks: " .. thresholds .. ".", "text" }
+    local candle = D.rankCandleLine()
+    if candle then lines[#lines + 1] = { candle, "gold" } end
   end
   local prep = D.dungeonPrep(key)
   if prep then lines[#lines + 1] = { prep, "goldBright" } end
@@ -595,14 +605,27 @@ local function updateRow(row, def)
     Theme.SetColor(row.state, "text")
   elseif state.clears > 0 then
     local text = "Cleared " .. fmtInt(state.clears) .. (state.clears == 1 and " time" or " times")
-    if state.best then text = text .. "    Best: " .. fmtInt(state.best) .. " turns" end
+    -- A score-ranked dungeon (Revision 9) shows its best rank and score instead of the best turn count.
+    local ranked = D.ranked(key)
+    if ranked and ranked.bestRank and ranked.best then
+      -- The rank to beat stands beside the best one (#52): "Best rank A: 1,693 points    S from 1,700".
+      local nextRank = D.rankNext(key)
+      text = "Best rank " .. ranked.bestRank .. ": " .. fmt(ranked.best) .. " points"
+      if nextRank then
+        text = text .. Theme.Paint("goldBright", "    " .. nextRank.id .. " from " .. fmt(nextRank.min))
+      end
+    elseif state.best then text = text .. "    Best: " .. fmtInt(state.best) .. " turns" end
     row.state:SetText(text)
     Theme.SetColor(row.state, "good")
   else
     -- The trophy's icon stands for it here; the tooltip names it.
     local trophy = type(def.rewards) == "table" and def.rewards.trophy or nil
+    local topRank = D.rankNext(key)
     if trophy then
       row.state:SetText("|T" .. D.itemIcon(trophy) .. ":13:13|t First clear: trophy + bonus")
+    elseif topRank then
+      -- A ranked dungeon says what the top rank takes before the first scored win.
+      row.state:SetText("Scored: rank " .. topRank.id .. " from " .. fmt(topRank.min) .. " points")
     else
       row.state:SetText("First clear pays a bonus")
     end

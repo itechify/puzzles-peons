@@ -26,6 +26,7 @@ Pillars:
 | Heal | `heal` | restores the team, attacks nothing |
 | Blight | `blight` | a jammer: enemies create it; it matches and clears but does nothing |
 | Bomb | `bomb` | Volatile Bombs (Gnomeregan): an enemy turns orbs into bombs with a fuse; never falls from the sky |
+| Poison | `poison` | Poison orbs (Heroic Westfall): an enemy turns orbs into Poison; matching them hurts your team; never falls from the sky |
 
 Advantage cycle: Fire beats Frost, Frost beats Nature, Nature beats Fire; Holy and Shadow beat each other. Advantage deals
 x2, disadvantage x0.5 (`Orbs.mult`). The battle UI shows a strong/weak arrow over each enemy while you aim. Normal skyfall draws the
@@ -33,7 +34,19 @@ six real orbs at equal weight and never Blight.
 
 ## Board and the move
 
-- The board is 6 columns x 5 rows. A new board never contains a ready match.
+- The board is 6 columns x 5 rows, or 7 x 6 when the leader grants it. A new board never contains a ready match.
+- **Board size (Core, #46, #47, #48):** a run's board carries its own size. Only 6 x 5 (the default) and 7 x 6 are valid
+  (`Run.BOARD_SIZES`); a saved run of either size resumes, and any other size is refused. A **leader effect `boardSize = "7x6"`**
+  makes the run start on 7 x 6: only the slot-1 leader counts (`Skills.boardSizeOf`), never the helper, because the two leaders that grant it
+  (Wide Survey, Open Cavern) are priced against that board and a helper would let any strong leader borrow it. The tutorial run is
+  always 6 x 5. The battle draws the size the run has: a 6 x 5 board takes the 384 x 320 board area with 64 px cells; a 7 x 6 board fits
+  the same area with 53 px cells (371 x 318, centred across, flush with the window's bottom), so the 400 x 660 window never changes. A
+  7 x 6 cell is 17% smaller (69% of the area). While a 7 x 6 run is on screen the window's smallest scale follows the 53 px cell
+  (`UI.SetBoardCell`): at UI scale 1.0 the floor is still 0.70 (a 37 px cell); at UI scale 0.64 the floor would be 1.06, which the window
+  cannot exceed, so it stops at 1.0 and the cell is **34 px on screen**, 2 px under the usual 36 px floor, which is accepted (the orb is
+  still 31 px and the drag hysteresis 4 px). Every board hazard sizes itself from the board, not from 6 x 5 numbers: the cave-in rubble (cols +
+  rows - 1 cells), a bottom-row flood (7 cells), taped lines (6 tall, 7 wide), cloud patches, the forced start and every cap
+  (`Board.lockMax`, `Board.poisonMax` keep the 6 x 5 share of the cells: 12 and 8 on 30 cells, 17 and 11 on 42).
 - **Pick up** any orb with the left mouse button. As the cursor moves, the held orb swaps with every cell it enters, diagonals
   included; moving back swaps back.
 - The **move timer** starts on the first swap, not on pickup, so you can pick up and think. Base time is 6 s (Standard); the
@@ -43,6 +56,10 @@ six real orbs at equal weight and never Blight.
 - **Resolution:** find matches, clear, gravity, seeded skyfall refill, repeat while new matches form (cascades). A match is a
   line of 3+ orbs of one type; matched orbs of one type that touch orthogonally are **one combo** (an L, a T, stacked lines). Every
   cascade adds combos.
+- **Shapes:** each combo records its shape: `four` (exactly 4 orbs), `row` (a full row), `L` (two lines of 3 sharing a corner, 5 orbs),
+  `cross` (a plus of 5) or `box` (a 3x3 square), plus `fullCol`. Shapes pay nothing by themselves; awakenings and leader skills read them.
+- **Orb modifiers:** an orb can carry modifiers (`board.mods`: enhanced, locked, hidden and the like, added by later mechanics). They
+  move with the orb, survive a type change and go when the orb is matched.
 
 ## Team
 
@@ -54,11 +71,72 @@ six real orbs at equal weight and never Blight.
   (the last team cannot be cleared). Home has tabs for the saved teams in its team panel once a second team exists. Teams are locked during a run.
   The same creature can be on several teams. Teams have no names: a tab shows the team's number, and on the Team screen its leader's icon.
 - A creature has a main attribute, an optional sub attribute, a family, HP/ATK/RCV (linear from level 1 to its cap), one active
-  skill and one leader skill. Rarity sets the level cap: 1 star 15, 2 stars 20, 3 stars 25.
+  skill and one leader skill. Rarity sets the level cap: 1 star 15, 2 stars 20, 3 stars 25, 4 stars 30 (only evolved forms of 3-star creatures).
+  A limit break raises a creature's cap by up to 10 more (see "Limit break and plus points").
 - Families: murloc, kobold, peon (peon, peasant, laborer-type folk), gnoll, beast, elemental, undead, defias, dragonkin, worgen, naga,
   twilight (the Twilight's Hammer), gnome and mechanical (shown as Machine). A creature may have a second family that leader skills also
   count: the Peon squad's Gnome Tinker is a Peon and a Gnome, and Mekgineer Thermaplugg a Gnome and a Machine. The one-family medal
   reads the first family only.
+
+- **One stat number everywhere (#53).** A creature's HP / ATK / RCV on the Team detail, in the Upgrades panel, on the
+  battle card, on Results and in the Book are what it brings to a run (`Run.shownStats`): its level stats with plus
+  points and limit break, then its stat awakenings and stat latents. The stat line's tooltip lists those layers.
+
+### When the late systems appear (#53)
+
+- A new save sees none of assists, team badges, Upgrades or latent slots. Each shows on the Team screen the first time
+  it becomes useful, and stays: **badges** when the first badge unlocks (the Elwynn clear), **Upgrades** when the first
+  material is held, **latent slots** when the first token drops (the shop's token rows wait for the same moment),
+  **assists** after the first Westfall clear. A save that already uses a system (an assist assigned, a badge worn, a
+  plus point or limit break bought, a token fitted) opens it at once. Nothing is taken away: an open system stays open.
+- Each system opens with a one-time hint in the helper line's place ("New: team badges. Each saved team can wear one.
+  Your first is unlocked."), one at a time after the helper hint, dismissed with Got it. A save that opened a system by
+  already using it never sees that hint. The flags live in `profile.tutorial` (`open_<system>`, `hint_<system>`) like
+  the helper hint, with no save version change; Start over resets them with the rest of the profile.
+
+### Assists and team badges (#9, #37)
+
+- Each occupied slot of each saved team can carry one **assist**, another owned creature outside
+  that team. It replaces the host's active with the donor's active at the donor's skill level, with
+  **+2 turns added to its cooldown**. The host keeps its level, stats, attributes, families, leader
+  skill and awakenings. No donor stats, plus points or awakenings transfer. Skills still use the
+  host's attack/team recovery as their effects specify. Changing or removing an assist costs nothing.
+- An assist cannot also occupy a member slot or assist a second slot on the same team. Remove its
+  assignment before adding it to that team. Other saved teams may use the same creature independently.
+  Assists stay with their **slots** when members swap, are released when a slot is emptied, and copy
+  or clear with a saved team. An evolved donor supplies its new active the next time a run starts.
+  A running team's active, donor identity and cooldown are fixed snapshots.
+- Assists are **not extra team members**: they add no attributes, families, bodies or full team XP.
+  They can receive ordinary bench/camp XP. Restricted medals inspect the actual hosts, including the
+  equipped active: a healing assist breaks **No healers**, while a Fire assist on a non-Fire host
+  does not break **No Fire**. Borrowed guild helpers use no assist. The saved assist for the team's
+  own slot 5 stays assigned for a later run with that helper.
+- A badge has one name (Surveyor's, Mender's, Defender's, Vanguard's Badge): the Team button reads it ("No badge"
+  with none), the picker lists it, and a saved-team tab shows the team's number with the name's first letter ("1V").
+  The Team header counts the team's awakenings in words ("16 awakenings") with every total in its tooltip (#53).
+- Team shows five assist sockets under the member cards. The picker lists the creatures outside the team (members
+  cannot assist it, so they are not offered), the slot's current assist first and marked In use, in the order and
+  colour filter of the collection grid (the same bar, the same settings), with an empty state when no creature outside
+  the team can assist (#53). It shows the inherited cooldown,
+  and the detail panel names the equipped skill and donor. An assisting creature has an **A** marker
+  in the collection. The collection scrolls two rows at a time to leave space for these sockets.
+- Each saved team can choose **one badge**, for free, or none. There is **no team cost cap**.
+
+  | Badge | Tab mark | Bonus | Unlock: first normal clear |
+  |---|---|---|---|
+  | Surveyor's Badge | M | +1 s move time | Elwynn Forest |
+  | Mender's Badge | R | Team RCV +5% | Westfall |
+  | Defender's Badge | H | Team HP +10% | The Deadmines |
+  | Vanguard's Badge | S | +1 Skill Boost | Shadowfang Keep |
+
+  HP and RCV bonuses apply once to the team's rounded total after leaders, rounded to the nearest
+  integer. They persist through leader swaps, continues and reloads. Move time adds to the setting,
+  leaders and active bonuses before the usual minimum of 2 s. Skill Boost shortens starting cooldowns
+  by one, with **at least 1 turn left**, matching the awakening rule; it also applies to inherited
+  skills and borrowed helpers. It never recharges skills again on a new floor, continue or reload.
+  Badge choice appears in the Team header and as a letter after each saved-team number. Assists and
+  badges are locked during a run. Old teams default to no assists and no badge.
+
 
 ## Damage and healing (per turn)
 
@@ -98,19 +176,155 @@ actions, plus optional HP-threshold overrides that fire once and an optional pre
 | `convert` | every orb of one type on the board becomes another (Curse of the Worgen: Heal to Shadow) |
 | `phase` | Shadow Port: the enemy cannot be hit or selected for N moves, but still counts down and acts |
 | `veil` | Veil of Shadow: Heal-orb healing is multiplied by 0.5 for N moves (actives and supplies are not affected) |
-| `flood` | Rising Water: the bottom rows, or N random dry cells, are under water for N moves (see "Board mechanics") |
+| `flood` | Rising Water: the bottom rows, or N random dry cells, are under water for N moves (see "Board mechanics"). Cave-in (`area = "cavein"`): the top row and left column, see "Cave-in (Deadmines Heroic)" |
 | `bombs` | Volatile Bombs: N random orbs become bombs with a fuse; each one left when its fuse runs out explodes (see "Board mechanics") |
+| `lock` | Locked orbs: N random orbs, or every orb of one colour, are locked until matched or unlocked (see "Board hazards") |
+| `poisonOrbs` | Poison orbs: N random orbs become Poison (see "Board hazards") |
+| `clouds` | Clouds: a w x h patch of the board is drawn as a cloud for T moves (see "Board hazards 2") |
+| `hide` | Hidden orbs: N random orbs show a cover for T moves (see "Board hazards 2") |
+| `dim` | Dimmed orbs: N random orbs cannot be matched for T moves (see "Board hazards 2") |
+| `tape` | Tape: N random columns or rows are walls for T moves (see "Board hazards 2") |
+| `forceStart` | Forced start: the next move has to begin on one marked orb (see "Board hazards 2") |
+| `awokenBind` | Awoken Bind: the team's awakenings are off for N moves (latents stay on); a 5+ Heal combo takes one off (see "Awoken Bind (#17)") |
+| `spinners` | Spinners: N random cells advance their orb one colour per swap of the move for T moves (see "Board hazards 2") |
 | `enrage` (threshold) | ATK x1.5 once, below a HP fraction |
 | `pattern` (threshold) | a second phase: below a HP fraction the enemy plays its threshold action, then a new cycle (Aku'mai, Thermaplugg) |
 
 Elite enemies (a floor's `elite`) always spawn first. The tutorial floor uses `endure`: an enemy that cannot drop below 1 HP
 until a given move.
 
+## Awakenings
+
+Every creature carries 2 to 5 awakenings, passive skills listed in `Content/Creatures.lua` (`awakenings`) and defined in `Content/Awakenings.lua`.
+An evolved form has more than the creature it evolves from. A key can appear twice on one creature, and the copies add up. A new creature's
+awakenings start locked and open one at a time (see "Unlocking awakenings (#54)" below). An unlocked one is always on: it does not depend on
+level, slot or leader. Some count for the whole team: every copy on any of the five members (helper included) adds to the
+team's total, and the total helps everyone. The rest help only the creature that carries them.
+
+| Awakening | Scope | Effect per copy |
+|---|---|---|
+| Enhanced Fire / Frost / Nature / Holy / Shadow Orbs | team | each combo of that orb deals x(1 + 0.05 x copies), x(1 + 0.10 x copies) for a combo of 5+ orbs; it reaches main and sub attacks alike |
+| Enhanced Heal Orbs | team | each Heal combo heals x(1 + 0.10 x copies), x(1 + 0.20 x copies) at 5+ orbs |
+| Enhanced Combos | self | that creature's attacks x1.5 per copy on a turn of 7+ combos |
+| Extend Time | team | +0.5 s of move time |
+| Skill Boost | team | every active starts the run 1 turn more charged, never ready before the first move (start cooldown at least 1) |
+| Enhanced HP / Attack / Recovery | self | that creature's HP +10% / ATK +10% / RCV +20%, fixed when the run starts |
+
+Where the lists come from: every base creature has its own list (the contract-only recruits included). Each generated evolved or branch form
+(`Content/Evolutions.lua`) has its base's list plus one Enhanced Orbs for its own colour (a branch form's new colour), at most five, so a form always has
+one more than its base. Some forms also get a shape, resist or killer awakening (see "Shape awakenings, resists, killers, Awoken Bind and latent awakenings").
+
+The order inside an attack (every step is a multiplier): orb factor x orb awakenings per combo, then the combo multiplier, leader and helper (capped at x8),
+active buffs, the creature's own awakenings (Enhanced Combos), then an enemy's ATK down. A Heal combo works the same way: orb factor x Enhanced Heal Orbs,
+combo multiplier, leader heal, Veil, then RCV down. A leader's flat follow-up hit and flat heal after a matched turn (#30, #31) get their orb's Enhanced
+Orbs (Heal for the heal) at a 3-orb combo's rate; ATK down and RCV down do not reach them.
+
+Orb and combo awakenings multiply the attack after the combo multiplier and are not leader multipliers, so the x8 leader cap does not limit them. A bound
+member's awakenings still count (a bind stops its attacks and its active, nothing else). Awoken Bind (#17) switches off the per-turn ones
+(orbs, combos, time, shapes, resists, killers) while it lasts. Stat awakenings and Skill Boost act once at the start of the run, so it does not touch those.
+
+Where they show: icons with a tooltip each at the right of the creature's attribute line on the Team screen, a list in every creature tooltip, and the team's
+totals (one icon per awakening with its copies, team-wide ones first) in the Team header and right of the cards in Home's team panel. The Team and Home
+totals line's move time includes Extend Time.
+
+### Unlocking awakenings (#54)
+
+**The rule.** A collection entry may carry `awoken`, the number of its current form's awakenings that are unlocked, counted from the start
+of its list in `Content/Creatures.lua`. It is a count, not a set of keys, because five evolved lines do not start with their base form's list
+(the Blackfathom Sea Witch, Mechano-Tank, Orc Peon, Murloc Tidehunter and Kobold Geomancer lines). No count means every awakening is
+unlocked: that is how every creature owned before this change loads, so a player's creatures stay as they were and the save version
+stays 8. A creature that joins now starts at 0. Repair keeps a missing count missing and clamps a number to 0 up to the list's length.
+
+**What unlocks one.** Each unlock opens the next locked awakening in list order.
+- An Idol of Awakening (item kind `awakening`, the hydra figurine icon), fed on Team > Upgrades: no gold, refused during a run and when
+  everything is unlocked.
+- A duplicate recruit (a dungeon drop, a contract or a Candle draw). It still raises the skill level, or pays gold (a material from a draw)
+  once the skill is maxed. Results, the draw reveal and the recruit tile say which awakening it unlocked.
+
+**Evolving** keeps the count, capped at the new form's list. Every evolved form has at least as many awakenings as the form it comes from
+(a content test checks it), so the count never shrinks.
+
+**Idols.** Each cleared floor of any won run has a 75% chance of one (first clears and Heroic runs included), paid by the victory and
+listed on Results. The roll has its own RNG stream (`run.awakenRng`), so combat, recruit, material and latent numbers do not move. A player
+holds up to 999; a drop past that is lost and not listed. The Candle shop sells one for 2 Candles under Upgrades.
+
+**What counts.** Only unlocked awakenings reach the run snapshot (`Run.shownStats` and `Run.member`): the stat awakenings, the team totals and
+every effect. A run already in progress keeps the snapshot it started with. A guild helper's record carries the count in its extra field
+(`a3`); an empty field (an older peer) means all unlocked. A creature you do not own (the Book, recruit and contract offers, the starter
+screen) shows its whole list marked locked, with a fresh recruit's stats.
+
+**On screen.** A locked chip is dimmed with a small padlock; its tooltip says how to unlock it. Creature tooltips head the list
+"Awakenings (2/3)" and dim the locked lines. Team totals count only unlocked copies. Team > Upgrades has an Awaken row (the next awakening,
+1 idol and how many you hold, the button, "(max)" at the end). The row, the Upgrades button and a one-time hint appear with the first idol or
+the first unlock; a save from before the change has nothing locked and sees the hint with its first idol or unlock.
+
+**Balance: the arrival model.** `AWOKEN=arrival` in the sim (`AWOKEN=full`, the default, is the table from before #54 byte for byte;
+`AWOKEN=0` locks everything) gives each member what a normal player has unlocked on reaching that dungeon at that level:
+1. Victories: the dungeons in order, each won once (its first clear) before the next one opens, then repeat wins of the last one cleared
+   until the team has the XP of the row's level. Victory XP only: no training, no defeat XP. An Elwynn row arrives with none.
+2. Idols: floors won x 0.75, rounded down.
+3. Duplicates: the expected recruit drops of each member's line over those wins (base drop rates, no pity), rounded down; a creature recruited
+   on the way spends its first drop joining.
+4. Each member starts from its duplicates, then the idols go in slot order (leader first, helper last). A row with a later roster first spends
+   what the starter squad took while it was the team.
+The rate was tuned on the normal rows; Heroic rows assume a fed team and stay on `full`. 0.6 per floor left Peon Deadmines L9 15 points
+under (100 runs); 0.75 brings every starter-squad row a player can reach within 10 points of today. By Deadmines L12 every starter squad is fully unlocked,
+and every Shadowfang, Blackfathom and Gnomeregan starter row equals `full`.
+
+Win %, 30 runs and 160 samples (`full` is the table from before #54 byte for byte; `0` is `AWOKEN=0` at 30 runs). 76 of the 102 default rows are
+byte-identical between `full` and `arrival`, among them every Deadmines L12 and L14 row and every starter row in Shadowfang, Blackfathom and
+Gnomeregan. The table lists the six rows #54 named and every row that moved. The Elwynn rows stay at 100 in all three modes.
+
+| Row | Full | Arrival | 0 |
+|---|---|---|---|
+| murloc westfall L4 | 60 | 47 | 23 |
+| murloc westfall L7 | 83 | 93 | 67 |
+| murloc deadmines L9 | 43 | 60 | 23 |
+| murloc+helper westfall L6 | 87 | 93 | 83 |
+| kobold westfall L7 | 90 | 77 | 73 |
+| peon westfall L4 | 47 | 30 | 33 |
+| peon westfall L6 | 50 | 47 | 63 |
+| peon westfall L7 | 80 | 73 | 47 |
+| peon deadmines L9 | 43 | 37 | 10 |
+| worgen shadowfang L16 | 57 | 50 | 33 |
+| worgen shadowfang L18 | 50 | 53 | 53 |
+| worgen* shadowfang L16 | 83 | 70 | 60 |
+| worgen* shadowfang L18 | 73 | 87 | 87 |
+| peon*+helper blackfathom L22 | 73 | 73 | 30 |
+| worgen* blackfathom L22 | 70 | 70 | 23 |
+| gnomes gnomeregan L24 | 87 | 87 | 50 |
+
+At 30 runs a row moves about 9 points on noise alone (the worgen L18 rows above have the all-locked team level with or ahead of full), so
+every row more than 10 under, every row that looked odd, and the ones the rate depends on, ran again at 100 runs:
+
+| Row (100 runs) | Full | Arrival | 0 |
+|---|---|---|---|
+| murloc westfall L4 | 56 | 44 | 39 |
+| kobold westfall L4 | 41 | 30 | 26 |
+| peon westfall L4 | 38 | 24 | 27 |
+| murloc westfall L7 | 89 | 89 | 78 |
+| kobold westfall L7 | 74 | 83 | 69 |
+| peon deadmines L9 | 42 | 36 | 16 |
+| murloc deadmines L9 | 39 | 48 | 20 |
+| worgen shadowfang L16 | 53 | 46 | 27 |
+| worgen* shadowfang L16 | 86 | 71 | 56 |
+| worgen shadowfang L18 | 60 | 58 | 49 |
+| worgen* shadowfang L18 | 89 | 94 | 73 |
+
+The Westfall L4 rows miss by 11 to 14 points at 100 runs. They sit below the normal path. An Elwynn first clear pays 340 XP,
+enough for level 5, so a starter squad enters Westfall at level 5, and one Elwynn win pays at most four idols. No rate moves them: at 0.6,
+0.75 and 1.0 per floor they measured murloc 45 / 44 / 46, kobold 29 / 30 / 34 and peon 32 / 24 / 30, inside the noise. Westfall was not retuned for them; that
+would change the default table and the rows a player actually reaches. Peon Deadmines L9 is the row that set the rate (27 at 0.6, 36 at 0.75).
+The worgen* Shadowfang L16 row is the other miss (15 under at 100 runs; L18 and L20 are level). It is a limit of the model more than of the
+rate: the roster is Shadowfang's own recruits, so a player has it only after Shadowfang wins the model does not count, and the model also
+gives the starter squad the first 11 idols. A player who has the roster has more idols than the row assumes.
+
 ## Actives and leaders
 
 Active skills cost no turn. Each has a cooldown in turns that ticks once per player turn and carries across floors. Actives start a
 run partly charged: cooldown `max(1, cd - 2)`. A **skill level** from duplicates lowers the cooldown by 1 per level (maximum 2
-levels, cooldown never below 2). A duplicate of a creature at its skill cap converts to gold (50 x rarity).
+levels, cooldown never below 2). A duplicate of a creature at its skill cap converts to gold (50 x rarity). Either way a duplicate also
+unlocks the creature's next awakening (#54).
 
 Active effects (combinable): `convert`, `spawn`, `delay`, `shield`, `heal` / `healPct`, `cure`, `buff` (by attribute or family),
 `moveTime`, `cleanse` (Blight to Heal and cure poison), `gravity` (percent of current HP to all enemies), `strike` (fixed attack at
@@ -124,9 +338,11 @@ condition fails), so "x1.5, rising to x2.5" is one effect. Each leader skill nam
 
 ## Roster (`Content/Creatures.lua`)
 
-46 entries: 3 starter squads (4 starters + 1 evolved form each), 15 recruits, 4 Shadowfang recruits and 1 evolved form, 4 Blackfathom recruits
-and 1 evolved form, 4 Gnomeregan recruits and 1 evolved form, and 1 retired creature (Mine Skeleton: it no longer drops but saves that own one
-keep a working creature). Evolved forms are not contract targets.
+99 entries: 3 starter squads (4 starters + 1 evolved form each), 27 recruits that drop in the dungeons (15 in the first three, 4 each in Shadowfang
+Keep, Blackfathom Deeps and Gnomeregan) and the 3 evolved forms of their trophies, 17 contract-only recruits (8 with the #30/#31 leaders in
+`Content/Creatures.lua`; 9 in `Content/ActiveFx.lua`: 5 with the #27/#28 actives, 2 with #29's and 2 with the #48 board-size leaders), 36 generated
+evolved forms (`Content/Evolutions.lua`: 33 material evolutions and 3 branch forms, see the evolution sections), and 1 retired creature (Mine Skeleton:
+it no longer drops but saves that own one keep a working creature). Evolved forms are not contract targets.
 
 **Starter squads** (pick one; leader first). Starter creatures have no drop source except where noted, but every starter
 creature is a contract target (see Progression), so no pick locks you out of anything.
@@ -191,6 +407,7 @@ Team HP, cooldowns and statuses carry over; floors do not heal you. A win unlock
 | The Deadmines | 6 | 12 | Floor 3 **Rhahk'Zor** (opens behind a 3-combo Ogre Wall, enrages at 50%), floor 5 **Gilnid** (*Molten Slag* Blight, poison), floor 6 **Edwin VanCleef** (4-combo Cloak of Shadows, multi-hit *Blade Flurry*, Kidney Shot) |
 | Shadowfang Keep | 6 | 18 | Floor 2 elite **Rethilgore** (Curse of the Worgen), floor 3 **Baron Silverlaine** (Veil of Shadow), floor 4 elite **Springvale** (binds, heals), floor 5 **Wolf Master Nandos**, floor 6 **Archmage Arugal** (curse, Void Bolt, Shadow Port, Thundershock) |
 | Blackfathom Deeps | 6 | 22 | Floor 2 **Ghamoo-ra** (opens behind Shell Guard, Shell Crush), floor 3 elite **Lady Sarevess** (three-hit Frost Arrows) with a Tide Priestess that floods the bottom row, floor 4 **Gelihast** (Net), floor 5 elite **Twilight Lord Kelris** (Sleep binds two members), floor 6 **Aku'mai** (floods the bottom row, two rows below half HP, frenzies below a quarter) |
+| The Proving Grounds | 5 | 19 | Scored, not a chain step (opened by a Shadowfang clear). Shadowfang enemies in floors 1, 2 and 4; floor 3 elite **Commander Springvale**, floor 5 elite **Rethilgore**. No boss: the last floor's elite is the victory bonus. See "Score ranks" |
 | Gnomeregan | 6 | 24 | Floor 2 **Grubbis** with Chomper, floor 3 elite **Viscous Fallout** (Radiation Burst Blight, Irradiate poison) beside Dark Iron Agents that throw bombs, floor 4 **Electrocutioner 6000** (Megavolt, Chain Bolt), floor 5 elite **Crowd Pummeler 9-60** (four-hit Pummel), floor 6 **Mekgineer Thermaplugg** (bombs on a 4-turn fuse, then five on a 3-turn fuse below half HP) |
 
 The lessons are staged: countdowns and mass attacks (Hogger), reading intents and switching colours (Foe Reaper), combo shields at 3
@@ -207,12 +424,12 @@ gold, +2 contract progress on a victory, a 50% boss recruit chance after the fir
 
 | Dungeon | Modifier | HP / ATK | Recommended | Medal gold |
 |---|---|---|---|---|
-| Elwynn | **Kobold Candlesmoke**: Blight orbs fall in at 0.6 weight | x4.5 / x3.5 | 8 | 150 |
-| Westfall | **Scorched Fields**: Heal orbs fall half as often | x4 / x1.35 | 12 | 300 |
-| Deadmines | **Fog of the Foundry**: -1 s move time, boss combo shields need +1 combo | x2.5 / x1.9 | 16 | 500 |
-| Shadowfang | **Blood Moon**: every enemy enrages the first time it drops below 3/4 HP | x1.25 / x1.15 | 20 | 700 |
-| Blackfathom | **The Tide Rises**: every flood lasts one turn longer | x1.05 / x1 | 24 | 850 |
-| Gnomeregan | **Fallout**: Blight falls in at 0.04 weight, and every bomb fuse is 1 turn shorter (never below 1) | x1 / x1 | 25 | 1,000 |
+| Elwynn | **Kobold Candlesmoke**: Blight orbs fall in at 0.6 weight | x5.2 / x3.8 | 8 | 150 |
+| Westfall | **Scorched Fields**: Heal orbs fall half as often | x4 / x1.4 | 12 | 300 |
+| Deadmines | **Fog of the Foundry**: -1 s move time, boss combo shields need +1 combo | x2.35 / x1.8 | 16 | 500 |
+| Shadowfang | **Blood Moon**: every enemy enrages the first time it drops below 3/4 HP | x1.1 / x1.1 | 20 | 700 |
+| Blackfathom | **The Tide Rises**: every flood lasts one turn longer | x1 / x1 | 24 | 850 |
+| Gnomeregan | **Fallout**: Blight falls in at 0.02 weight, and every bomb fuse is 1 turn shorter (never below 1) | x1 / x1 | 25 | 1,000 |
 
 The multipliers are per dungeon, set from the balance sim, not a flat x1.6 / x1.35. Shadowfang's is small because its normal
 numbers are already tuned for evolved leaders, and Blackfathom's and Gnomeregan's are smaller still because their modifiers do more: a x1.1 / x1.05
@@ -220,6 +437,13 @@ bump alone cost the sim's Kobold and Murloc squads 10 to 20 points, and Fallout'
 Gnomeregan's x1 / x1, so its modifier is the whole Heroic). The Tide Rises adds a turn rather than a row because the count on every flooded cell
 shows it, and it works the same for the Aquamancer's random cells. A spare modifier `restless` (enemy countdowns 1 lower) exists in the engine
 but no dungeon uses it.
+
+## Starting over
+
+Settings, "Your game", **Start over** wipes every bit of progress after two confirmations: the starter, collection, teams, gold,
+Candles, materials, tokens, dungeon progress, medals, contracts, any run and any waiting result (`Game.resetAccount`). The settings
+and the window stay. The Candles bookkeeping also stays (the keys of what was already paid and this week's caps), so starting over
+never pays the same quest, level or boss twice and never refills a week's cap. The starter screen comes next.
 
 ## Progression and rewards
 
@@ -245,12 +469,13 @@ but no dungeon uses it.
 
   | Dungeon | Swift | Restricted rule | Gold (cleared / swift / restricted) |
   |---|---|---|---|
-  | Elwynn | 10 turns | no Fire creatures (main or sub, helper included) | 50 / 75 / 75 |
+  | Elwynn | 9 turns | no Fire creatures (main or sub, helper included) | 50 / 75 / 75 |
   | Westfall | 10 | one family only | 100 / 150 / 150 |
-  | Deadmines | 13 | no healers (no creature whose active heals) | 150 / 250 / 250 |
-  | Shadowfang | 14 | no Shadow creatures | 200 / 350 / 350 |
-  | Blackfathom | 15 | no Frost creatures | 250 / 400 / 400 |
-  | Gnomeregan | 12 | bring at most 3 creatures (helper included) | 300 / 450 / 450 |
+  | Deadmines | 12 | no healers (no creature whose active heals) | 150 / 250 / 250 |
+  | Shadowfang | 13 | no Shadow creatures | 200 / 350 / 350 |
+  | Blackfathom | 14 | no Frost creatures | 250 / 400 / 400 |
+  | Gnomeregan | 13 | bring at most 3 creatures (helper included) | 300 / 450 / 450 |
+  | The Proving Grounds | none (Cleared only) | none | 250 / - / - |
 
 - **Supplies** (a gold sink with tactical choice): buy with gold, bring up to 2 on a run, use one for no turn; used ones are consumed
   and unused ones return to the bag. Minor Healing Potion 60 g (heal 30% max HP), Elixir of the Mongoose 90 g (team ATK x1.5, 2 turns),
@@ -258,9 +483,312 @@ but no dungeon uses it.
 - **Next goal:** Home always shows one "Next:" line (an evolve ready; then, when Shadowfang, Blackfathom Deeps or Gnomeregan is open and uncleared or every dungeon is open and a Heroic
   is unwon, what the unevolved leader's evolution still needs if its trophy is in the bag; unspent gold, the next locked dungeon, a missing medal, then the
   contract). Defeat recaps name the cause (combo shield, absorb, one big hit, poison, attrition) and the tip is written for it.
-- There are no energy timers, dailies or premium currency.
+- There are no energy timers and nothing is sold. One currency, Candles, is earned by playing (next section) and never
+  gates a run. The only daily is a small bonus for the first win of the day.
+
+### Limit break and plus points (#32, #33)
+
+- Team's **Upgrades** button opens the selected creature's spending panel. Each creature, including
+  evolved and contract creatures, can unlock two blocks of five levels above its rarity cap. Each
+  unlock needs the current cap level: the first costs 5 matching essences and 1,000 gold, the second
+  costs 10 and 2,000 gold. The unlock raises capacity only. Existing Train buys the levels, or run/camp
+  XP earns them. Above the rarity cap, Train costs `200 + 40 x current level` gold without a catch-up
+  discount; XP still needs `30 x current level`. Each extra level adds 25% of the original linear
+  stat growth, rounded from the rarity-cap endpoint rather than accumulating rounded increments.
+- Plus points cap at **30 per stat**, 90 total (#52; it was 99). Each point adds **10 HP**, **5 ATK**, or **3 RCV**.
+  One point costs 1 essence of any colour (the most-held one; ties in Fire, Frost, Nature, Holy, Shadow order) and
+  `50 + 10 x existing points in that stat` gold. Cards show
+  the sum as `+12`; the upgrade panel shows the three counts and bonuses. These flat bonuses and
+  limit-break growth enter the creature's stats before awakening and leader effects.
+- Both use the existing five attribute essences: a limit break the creature's main-attribute colour, a plus point any colour.
+  Repeat dungeon floors already have the independent 20% material roll after that dungeon's first normal
+  clear. No extra roll or item was added. The Candle shop (#45, `Content/Shop.lua`) sells the same five
+  `material_<item>` rows at 2 Candles each; `Game.progressionShopRows()` returns those rows too, but nothing calls it.
+- Unlocks and plus points survive evolution, including branch choices; an evolved form receives the
+  same +5/+10 capacity relative to its new rarity cap. **No upgrade during a run** (#53): limit break, plus points,
+  latent tokens, assists, badges, evolution and Train all refuse with the same reason ("You can't change the team
+  during a run."), since run stats are snapshots and a level bought now would not show until the next run.
+- The Upgrades panel shows the creature's run stats (the same number as the Team detail) and, per plus row, what one
+  more point makes the stat ("HP 12 / 30   1,683 -> 1,694"); it says once that any material counts and names the one
+  the next point takes, while the limit break line names the creature's own colour (#53). Shared guild helper
+  codes retain their existing rarity-cap limits and do not transmit personal upgrades.
+- Optional save fields use the existing version 8 repair path. Old entries gain no new fields, no
+  migration is needed, and default simulator rosters remain unupgraded.
+
+
+
+## Results news lines (#53)
+
+The box under the medals holds four lines: the first-clear line, dungeon unlocks, a rank reward, the trophy, one
+"Material:" line per material (the same one once with its count), one "Latent token(s):" line, one "Idol of Awakening xN" line, one
+"Awakened: <name> 2/3" line per duplicate that unlocked something (#54), and "Heroic unlocked".
+When there are more than four, the material, token, idol and unlock lines fold into one ("Also: 3 materials, 2 idols and 1 unlock")
+whose tooltip lists them; whatever is still over becomes "and N more" with its own tooltip. Nothing is dropped
+without a trace, and a token lost to the 999 cap is not listed at all. The Candles line names a lone medal
+("first clear 3, Cleared medal 1, first win 2") and folds several into "medals 2" when it must shorten. Idols drop on most wins (#54), so
+their line is often there: on an already full screen it can tip the layout into its tighter form (the supplies line's short form, the medals
+still to earn on one line).
+
+## Candles (the earned currency)
+
+Puzzle & Dragons sells Magic Stones. Ours are Candles ("You no take candle!"), and the only way to get them is to play:
+WoW itself, and this game. Nothing is sold, there is no stamina, and starting a run never costs a Candle. They pay for
+recruit draws and for a continue after a defeat (the next two sections); and the Candle shop sells evolution materials and supplies (the section after those). The
+rules are in `Core/Economy.lua` and the detection of WoW events in `UI/Earn.lua`.
+
+**From ordinary WoW play.** Frequent things fill a meter of 100 points and each full meter pays 1 Candle, so one kill
+never pays or toasts by itself. Rare things pay Candles at once.
+
+| Source | Detected by | Pays | Once per |
+|---|---|---|---|
+| A kill that gives experience | `PARTY_KILL` paired with the "X dies, you gain N experience" chat line, either order, within 1.5 s | 2 points (1 inside a dungeon or raid) | kill |
+| A quest turned in | `QUEST_TURNED_IN` | 25 points | quest, per character, per week |
+| A new level | `PLAYER_LEVEL_UP` | 40 points | level, per character |
+| An area discovered | `UI_INFO_MESSAGE` carrying the client's "Discovered" text | 10 points | area, per character |
+| A dungeon boss | `ENCOUNTER_END` (success) or `BOSS_KILL` in a 5-player instance | 1 Candle | boss, per character, per day |
+| A raid boss | the same in a raid | 2 Candles | boss, per character, per day |
+| A finished battleground | `PVP_MATCH_COMPLETE` in a battleground (not an arena) | 1 Candle | match |
+
+**In the addon**, paid inside the run commit and guarded by the run id like every other reward:
+
+| Source | Pays | Once per |
+|---|---|---|
+| First clear of a dungeon | 3 Candles | dungeon, ever |
+| Each medal (Cleared, Swift, Restricted, Heroic) | 1 Candle | medal, ever |
+| Winning a dungeon's Heroic | 2 Candles | dungeon, per week |
+| First win of the day, in any dungeon | 2 Candles | day |
+| A new best score in a score-ranked dungeon (#52) | 1 Candle | dungeon, per week |
+
+**Weekly caps**, for the whole account: 100 Candles from the meter, 20 from dungeon bosses, 16 from raid bosses and 6 from
+battlegrounds. A capped meter stops filling. The first time a cap is reached in a week one toast says so, and then it
+stays quiet. A Heroic that has paid this week, like a boss that has paid today, simply pays nothing until its reset.
+
+**Sizing.** A recruit draw costs 5 Candles, a continue 2, an evolution material 2 and three supplies 1. An hour of questing is roughly 75
+kills (150 points), 10 quests (250), 3 new areas (30) and part of a level (20): 450 points, 4 to 5 Candles, about one
+draw. A dungeon run is 5 bosses (5 Candles), about 120 kills at 1 point (1) and a turn-in or two: 6 to 7, a bit more.
+Inside the addon, the seven dungeons hold 46 Candles once (21 from first clears; 25 from medals: four in each of the six chain dungeons,
+Heroic included, and the Proving Grounds' Cleared), then up to 12 a week from the six Heroics, 14 a week from the first win of each day
+and 1 a week from a new Proving Grounds best.
+
+**Content far below you pays nothing.** A grey kill has no experience line, so it never pairs. A boss whose level was
+ten or more below yours when the fight started pays nothing. Quests are not checked: a quest pays its 25 points whatever
+its level. At the level cap the client sends no experience lines at all, so kills stop feeding the meter there; quests,
+areas, bosses and battlegrounds still pay. That gap is known and waits for a look at the real client.
+
+**Nothing pays twice.** Every grant has a key that is saved with the time it stops blocking, which is the end of the
+period it guards: a quest key lives a week, a boss key until the daily reset, a battleground key ten minutes, a Heroic
+key until the weekly reset. A `/reload` or relog finds the keys again. Only expired keys are ever pruned, and if the
+table were ever full (2,000 live keys) new keyed grants would be refused, never an old key dropped. Kills have no key: a
+death is counted once per session by its GUID and the client does not replay events after a reload.
+
+**Account or character.** The saved game is one per account, so there is one balance, one meter, one set of weekly caps
+and one ledger. Keys for things a character does (quests, levels, areas, bosses, battlegrounds) carry that character's
+GUID: an alt's quest is a different quest, but whatever an alt earns counts against the same weekly caps, so a stable of
+alts cannot multiply them. Nothing is keyed before the client knows the GUID. The in-addon sources are account-wide,
+like the collection they come from. Curator's rule of holding back what characters under level 10 earn is not built: the
+meter's weekly cap bounds what cheap low-level play can pay.
+
+**The clock** is the server's (`GetServerTime`), handed to the core with every call. The week ends at the client's own
+weekly reset when it reports one and at Tuesday 15:00 UTC otherwise; the day at the client's daily reset or 15:00 UTC.
+The end of the current week is saved, and only reaching it starts a new one, so a reset time the client reports now and
+then cannot restart the caps mid-week. A clock that slips back a little is held at the last one seen. One that jumps far
+back is believed, but what was paid this week still counts and every key still blocks.
+
+**What the player sees.** The balance sits in the window's title bar on every screen, with a thin line under it for the
+meter. Its tooltip explains Candles, shows the meter, the caps touched this week and the last six earnings. A toast
+("+3 Candles", and what for) shows when Candles arrive. The Candles are already saved by then. The toast never shows
+during combat or while a move is being dragged or resolved; what was earned meanwhile comes as one toast afterwards. It
+docks beside the open window and sits near the top of the screen when the window is closed. Settings has a "Candle
+toasts" switch, and `/pp candles` prints the balance and the meter.
+
+**Not built.** A bonus for a dungeon's last boss (it needs the encounter journal to know which boss is last). A check
+that the player took part in a battleground; the cap of 6 a week is the guard. (The results screen has its line for Candles since #52, read from
+`rewards.currency`; the toast and the header show them too.)
+
+## Recruit draws (what Candles buy, 1)
+
+A draw costs **5 Candles** (`Economy.PRICE.draw`) and adds one random creature from a fixed pool. The Recruit screen
+has its own button in the nav strip, and a click on the Candle balance in the title bar opens it too. Its Draw tab is
+Gizzik's Prize-o-Matic (below). "Pool and rates" lists the whole pool with every creature's rate before anything is spent,
+and the list is built by the same function the roll uses (`Draws.pool`), so the odds on screen are the odds.
+
+**The pool** is every creature some enemy can drop, of 2 stars or more, in its base form: 25 today (17 two-star, 8
+three-star bosses), from every dungeon whether or not it is open yet. Left out:
+- 1-star creatures. They drop at 12 to 15% per enemy in the first two dungeons, so an hour's Candles would be wasted on one.
+- Starter-only creatures and the seventeen contract-only ones (`contractOnly`, in `Content/Creatures.lua` and `Content/ActiveFx.lua`). Contracts
+  are how those are earned, and a draw must not make the contract board pointless.
+- Evolved forms (evolution is their source) and the retired Mine Skeleton.
+
+**Rates.** A draw is a 3-star 10% of the time and a 2-star 90%, and creatures of one rarity share that equally: 1.25%
+for each 3-star and 5.29% for each 2-star today. The screen shows them to two decimals.
+
+The list names every creature in the pool, including ones the Creature Book still shows as "???": the odds cannot be
+shown without the names. The Book is not changed by looking; a row's tooltip points to the Book only for a creature the
+Book already knows.
+
+**Hard pity.** The 15th draw after the last 3-star is a certain 3-star (`Draws.PITY`). The count is saved, a natural
+3-star resets it, and the screen always says how many draws are left ("A 3-star is certain within 9 draws."). The
+worst case for a 3-star is 75 Candles; the average is about 8 draws.
+
+**Duplicates** follow the drop rule: the creature gains a skill level (its active's cooldown drops by 1, up to 2
+levels), and once the skill is full the copy pays gold (50 x rarity). An evolved form counts as its base creature.
+
+**No re-rolls.** The generator is an `ns.RNG` whose state is saved in the profile after every draw
+(`profile.draws.rng`), so the next creature is fixed before the click and a `/reload` cannot change it. Only the first
+draw takes a seed. A refused draw (not enough Candles) spends nothing and draws no random number. A draw never touches
+a run's generator, so it can be made during a run without changing it.
+
+There is no ten-draw: at about 5 Candles an hour a player rarely holds 50.
+
+### Gizzik's Prize-o-Matic (the draw, as presented; #55)
+
+The Draw tab is a goblin prize machine in green and brass, drawn in layers by `tools/art/make_prize.py`
+(`Media/Prize`). It fills a framed panel; under it are the rates ("3-star 10%", "2-star 90%"), the **Turn: 5 Candles**
+button and **Pool and rates**, which opens the pool list, the count and the pity rule as a panel over the machine. The
+Shop tab is unchanged.
+
+- **The machine:** a sign with two banks of bulbs (lit and still at rest, chasing while it runs), a glass dome holding
+  mostly silver capsules and a few gold (4 in 53, near the real 10%), a coin plate, the tray and the crank.
+- **The luck dial** has 15 ticks. The needle stands at the draws since the last 3-star (`profile.draws.pity`); on the
+  last tick the next capsule is gold. Its tooltip says the guarantee in words. The needle only moves when the player is
+  back at the machine, so it never gives a result away during the show.
+- **Quips:** one line on the strip under the sign (`Content/PrizeQuips.lua`, 16 lines, ASCII, each checked to fit). The
+  moment picks the set (a first visit, the dial within 3 ticks of gold, after a 3-star, after a duplicate, not enough
+  Candles, idle, and mid-pull); the draw count picks the line, so it changes with every pull and never by chance.
+- **First visit:** a one-time hint at the foot of the machine, "Pull the crank down to draw. A click on it works too.",
+  while the crank's knob glows (`profile.tutorial.hint_crank`). "Got it" or the first pull ends it.
+
+**A pull.** Drag the crank's knob down a half turn. Let go short of the bottom (85%) and it springs back; let go at the
+bottom and it pulls. A click on the crank, or on Turn, pulls it for you. Without the Candles the crank does not move,
+Gizzik says so, and Turn is off with its reason. The draw is committed (spent, rolled, recruited and saved) before any
+of the show starts, and its result is kept in `profile.draws.reveal` until the player dismisses the show.
+
+**The show** (about 3 s; about 4 s for a 3-star and 5 s with the tease):
+1. The lever clunks and springs back, the machine whirrs and shakes (the capsule pile only turns about the dome's centre),
+   and a capsule rolls into the tray.
+2. The stage drops over the machine and the capsule comes up large: silver for a 2-star, gold for a 3-star. On about a
+   third of 3-stars (`Draws.teases`: the draw count, never chance) it starts silver, shakes, and turns gold under a
+   flash. A silver capsule never shakes, so a shake always means gold.
+3. Pop: the halves fly apart, light rays, and the creature's model steps out with BattleRoar, EmoteRoar or an attack
+   (the portrait in its gold ring when the model does not load).
+4. The name (with "A certain 3-star!" above it when the dial paid out), then the stars land one at a time, then a big
+   NEW! for a new creature, or for a duplicate the quieter lines it gave ("You own it already.", the skill or material
+   line and any awakening it unlocked).
+5. Last, "Back to the machine" and "Done" (Done goes to the dungeons). There is no automatic repeat.
+
+A click anywhere skips to the last frame. "Reduced" animation halves the show; "minimal" shows the result card at once
+(with the portrait). Closing the window, Esc, combat, a nav button or a `/reload` in the middle loses nothing and spends
+nothing twice: the next time Recruit opens, the show's last frame is waiting.
+
+**Sounds** (the sound setting applies; none of them is a raid or group alert): the lever (`g_levermetalcustom0.ogg`,
+else the tab click), the machine (`UI_BONUS_LOOT_ROLL_START`, else the coin), the capsule landing
+(`UI_BONUS_LOOT_ROLL_END`, else putting down a gem), the pop (`fx_beholderegg_burst01.ogg`, else the quest-complete
+chime) and for 3-stars only the legendary loot fanfare (`UI_LEGENDARY_LOOT_TOAST`, else the epic loot toast).
+
+## Continue after a defeat (what Candles buy, 2)
+
+When a move fells the team and the player has the Candles, the run is not over yet. It waits on its floor ("downed")
+behind an offer on the battle screen: **Continue for 2 Candles** (`Economy.PRICE.continue`), or **Give up**.
+
+- **A continue** restores full HP on the same floor, the same turn count, the same enemies with their HP and countdowns,
+  and the same board.
+- **It clears what was done to the team:** binds, skill delays (a cooldown pushed past its maximum goes back to it),
+  poison, the enemy's move-time cut (`haste`), the Veil of Shadow, the attack and recovery cuts (`atkDown`, `rcvDown`),
+  changed attributes (each creature gets its own back) and a swapped leader, who returns to slot 1 first because team HP
+  depends on who leads.
+- **It keeps what the team did for itself:** its damage shield, move-time bonus, attack buffs, banked extra combos and
+  no-skyfall turns. Water, bombs and Blight on the board stay too: they are the board's state, and the answer to them is
+  still a match.
+- **Two continues per run** (`Game.MAX_CONTINUES`). A third defeat is final even with Candles left, so a pile of Candles
+  cannot buy a win outright.
+- **No offer without the Candles.** With fewer than 2 the defeat is final at once, exactly as before continues existed.
+  The offer shows the price, the balance and what is left ("This is the last continue of this run.").
+- **Giving up** (or abandoning the run from Settings while the offer is up) ends the run as the same defeat it would
+  have been: half the floor XP and gold, drops lost.
+- **A continued run cannot earn the Swift medal**, however few turns it took, and does not set the dungeon's best turn
+  count (the number shown beside the Swift goal). Swift is for a run won in one go. Cleared, Restricted and Heroic medals,
+  first-clear rewards, trophies, contract progress and Candles are earned as usual.
+- The results screen says "Continued once" (or twice) in its recap line, and a missed Swift medal reads "10 turns or
+  fewer and no continue".
+
+The offer is part of the saved run (`run.downed`), so it is there again after Esc, the Menu, combat hiding the window or
+a `/reload`. While it is up the board, the cards and the supplies take no input. Nothing is spent until Continue is
+clicked, and then the Candles and the restored team are saved in one step.
+
+## The Candle shop (what Candles buy, 3)
+
+The Recruit screen has two tabs, Draw and Shop. The Shop tab sells the things that are also earned by playing, for
+players who would rather spend Candles than time. **Nothing in it exists only for Candles**, and every row's tooltip
+says how to get the same thing in play. Prices are content (`Content/Shop.lua`); the rules are in `Core/Shop.lua`.
+
+| Row | Price | What you get | The way without Candles |
+|---|---|---|---|
+| Cinder Shard, Rime Pearl, Wildheart Seed, Dawn Crystal, Grave Dust | 2 Candles each | one evolution material of the colour you pick | when you win a dungeon you have cleared before, each of its floors has a 20% chance of one, of a random colour |
+| Each of the five supplies | 1 Candle for three | three of that supply in the bag | Supplies on the Dungeons screen, one at a time for gold (50 to 90 each) |
+
+- **Materials.** What a Candle buys here is the choice of colour: a drop is random, so the one material a creature
+  needs takes about 25 cleared floors to turn up, four to six repeat wins. Two Candles is less than half a draw.
+- **Supplies at a discount.** Candles and gold have no exchange rate, so the discount is stated against the gold price:
+  the row shows what the bundle costs under Supplies ("240 gold under Supplies") next to its price of 1 Candle. Three
+  supplies are 150 to 270 gold there, less than half of what one Gnomeregan win pays (730 gold).
+- **No partial purchases.** A bundle that does not fit in the bag (99 of a supply) is refused whole and costs nothing,
+  and so is a material past its ceiling. The button is off and says why.
+- A purchase is saved at the click. The header balance, the row's "You have" count and the Team badge (a material can
+  make an evolution ready) follow at once. Spending never toasts; the balance tooltip's recent list shows it.
+
+**All prices in one view:** a recruit draw 5, a continue 2, an evolution material 2, three supplies 1. At about 5
+Candles for an hour of questing, the shop rows are small change beside a draw, which is the intent: the draw stays the
+thing worth saving for.
+
+**A sixth saved team is not sold.** The ticket lists it, and it was left out on purpose. Sold for Candles it would be
+the one thing here with no way through play, which breaks the rule above, so it would also need an unlock in play that
+does not exist. And five is built into the save (`Profile.repair` and the v7 migration pad teams to five), both tab
+strips (five fixed tabs on Team and in Home's title row) and their tests; a sixth means reworking those layouts with no
+save bump allowed in this wave.
+
+**Limit break and plus points (#32, #33) are built but are not shop rows:** they are paid in essences and gold on the Team screen's
+Upgrades panel, and the shop's essence rows are how Candles reach them. **Latent tokens (#34) are the first upgrade kind with rows:** the seven
+one-slot tokens at 2 Candles each, under Upgrades (killers only drop; see "Latent awakenings"). The Idol of Awakening (#54) is the first row
+under Upgrades, 2 Candles, shown from the start (its `how`: any won run, 75% per floor). Any later kind works the same way: a row
+is data plus a kind, and a kind is a handler the owning system registers (`ns.Shop.register`, `ns.Shop.addRow`). The
+screen paints every row from what the core lists, so a new kind needs no change to the shop or the screen. An
+"Upgrades" section is defined and stays hidden until a row lands in it. Each such row must bring its own way without
+Candles (`how`), or the shop does not list it.
 
 ## Pacing targets
+
+Awakening unlocks (#54) leave the default table unchanged (a sim team is fully unlocked unless `AWOKEN` says otherwise); the arrival model and
+its numbers are in "Unlocking awakenings (#54)".
+
+Core integration corrections (#52), measured against 59a15c1 with 30 seeds and 160 path samples
+per configuration: 85 of the 102 default rows remain byte-identical. The 17 changed rows are all
+Blackfathom, where floods now tick on floor-clearing moves. No enemy or leader numbers changed.
+The changed win rates below are percentages; the other changed rows differ only in turns, HP
+or defeat-floor distribution. Plus purchases and Candle draws do not occur in the default sim.
+
+| Blackfathom row | Before | After |
+|---|---|---|
+| Kobold + helper L22 | 27 | 33 |
+| Evolved Peon + helper L22 | 70 | 73 |
+| Evolved Peon + helper L24 | 73 | 77 |
+| Gelihast with Water Elemental helper L22 | 80 | 83 |
+| Gelihast with Water Elemental helper L24 | 80 | 83 |
+| Gnome roster L22 | 80 | 77 |
+**Leader-granted 7 x 6 (#48).** A bigger board is worth a lot by itself (the research sim, `docs/research/board_sizes.md`, measured +19.5 win points over
+102 configurations), so the leaders that grant it carry weaker multipliers. `bash scripts/lua.sh tools/sim/sim.lua 100 160 wide` (opt-in, the default
+rows are untouched) plays the Peon Work Crew with each leader in front of the Peasant, Tinker and Gravedigger at Westfall level 6 and Deadmines level 12 (the plain Peon crew
+wins 57% and 63% there). Three runs of the same team: on 7 x 6 with the leader as shipped, on 6 x 5 with the same multipliers (`WIDE=off`), and on 6 x 5 with a plain
+x1.5 ATK leader for the creature's attribute (`WIDE=control`, what a typical contract leader gives). 100 runs each, win %, Westfall L6 / Deadmines L12:
+
+| Leader | 7 x 6 as shipped | 6 x 5, same multipliers | 6 x 5, plain x1.5 leader |
+|---|---|---|---|
+| Wide Survey (Gnome Surveyor; the whole team ATK x0.85) | 5 / 28 | 1 / 3 | 8 / 27 |
+| Open Cavern (Kobold Trailblazer; Fire members ATK x0.9, HP x0.75) | 14 / 44 | 1 / 12 | 18 / 43 |
+
+The board alone is worth +4, +25, +13 and +32 points on these four rows (+18.5 on average, in line with the research), and the shipped multipliers land within 4 points of a
+plain x1.5 leader on all four rows (-3, +1, -4, +1), so a 7 x 6 team is no stronger than an ordinary contract leader's. The numbers were found by moving the ATK
+multiplier (`WIDE_STAT="wide_survey=atk:0.9,open_cavern=atk:0.9/hp:0.75"`): each 0.1 of team ATK is worth about 6 win points on these rows, and the board about
+18, so x1.0 was still +8 over the control and x0.85 matches it. The default sim is byte-identical (a team with neither leader never reaches the new code).
 
 A normal floor takes 1 to 3 turns and a boss 4 to 7, so a full dungeon is 12 to 20 turns, about 5 to 8 minutes. A level-appropriate team
 with a sensible leader and helper should win Heroic runs roughly 60 to 80% of the time. These are measured by the balance sim
@@ -292,6 +820,123 @@ Revision 7.1 (the sim's outliers) and what caused them:
   49%, and adding Gelihast 53% with the Kobolds at 89%. Without Rising Water it wins 52%, and the other squads gain as much. The roster has no Fire, its leader is Nature in a Frost dungeon and two of its
   five members are not Worgen, so Lord of the Pack skips them. Swapping the Gravedigger for a Black Whelp, or the Moonwalker helper for one, made it worse (34 to 35%).
 
+Awakenings (#5), measured on the merged tree (feat/pad-parity at af8383b plus awakenings; 30 runs, 160 samples, same seeds; "100 runs" marks rows rerun
+at 100). "Before" is af8383b: every mechanic of that tree, no awakenings, the old enemy numbers. Awakenings added 15 to 20 points to the later dungeons and
+took 1 to 2 turns off a run, so enemy numbers came up. The orb, combo, time and Skill Boost numbers are the ones the design asks for; halving the open ones
+(5+ orb bonus, Heal, the stat awakenings) moved no row past the sim's noise. Changes:
+- Base enemy HP x1.2 in Westfall, HP x1.15 / ATK x1.05 in the Deadmines, x1.25 / x1.05 in Shadowfang Keep, x1.2 / x1.05 in Blackfathom Deeps, x1.3 / x1.05
+  in Gnomeregan (Arugal 17,938 HP and 751 ATK, Aku'mai 20,400 and 1,108, Thermaplugg 23,976 and 893). Elwynn's enemies are unchanged (the tutorial reads them).
+  Shadowfang stops at x1.25: at x1.4 the scripted `shadowfang` scenario (the Kobold squad, about 80% in the sim) lost its run.
+- Heroic multipliers: Elwynn x5.2 / x3.8 (was x4.5 / x3.5), Westfall x4 / x1.4 (x4 / x1.35), the Deadmines x2.35 / x1.8 (x2.5 / x1.9), Shadowfang x1.1 / x1.1
+  (x1.25 / x1.15), Blackfathom x1 / x1 (x1.05 / x1). The later Heroics took the normal HP rise on top of the mechanics added since (cave-in, team effects,
+  locked and Poison orbs), which cost the Peon* squad 13 to 24 points before these came down.
+- Targeted awakening trims for the three rows that rose above 85%: the Shadowfang Moonwalker lost Extend Time, Packleader Nandos has a second Enhanced HP in
+  place of Enhanced Combos, the Peon Foreman lost Extend Time, Electrocutioner 6000 lost one Enhanced Nature Orbs.
+
+| Row | Before (af8383b) | After |
+|---|---|---|
+| Westfall L7, starter squads (Murloc / Kobold / Peon) | 97 / 73 / 60 (12.2 / 14.9 / 11.4) | 83 / 90 / 80 (11.5 / 15.2 / 11.9) |
+| Deadmines L12, starter squads | 60 / 100 / 63 (17.1 / 19.2 / 16.5) | 77 / 100 / 77 (16.7 / 18.9 / 16.7) |
+| Deadmines L12 with a helper | 100 / 100 / 93 | 100 / 100 / 97 |
+| Shadowfang L18, evolved leader + helper | 100 / 83 / 87 (14.7 / 16.0 / 12.4) | 90 / 87 / 87 (13.4 / 16.0 / 13.2) |
+| Shadowfang L18, worgen* roster | 83 (13.6) | 73 (14.0); 100 runs: 89 |
+| Blackfathom L22, evolved leader + helper | 77 / 77 / 67 (18.1 / 16.2 / 15.2) | 77 / 80 / 70 (15.7 / 16.0 / 15.1) |
+| Blackfathom L22, worgen* / gelihast / gnomes | 43 / 93 / 70 | 70 / 100 / 80; 100 runs (worgen*): 65 |
+| Gnomeregan L24, evolved leader + helper | 90 / 70 / 80 (13.5 / 17.5 / 12.5) | 90 / 70 / 90 (13.2 / 19.3 / 14.1); 100 runs (Peon*): 78 |
+| Gnomeregan L24, worgen* / gelihast / gnomes | 70 / 100 / 73 | 77 / 100 / 93; 100 runs (gnomes): 88 |
+| Heroic Elwynn L8 with a helper | 50 / 100 / 53 | 60 / 100 / 67 |
+| Heroic Westfall L12 with a helper (starter / evolved leader) | 53, 80, 20 / 97, 100, 87 | 63, 77, 10 / 100, 100, 80 |
+| Heroic Deadmines L16 with a helper (starter / evolved) | 37, 67, 30 / 63, 100, 60 | 63, 77, 23 / 73, 100, 73 |
+| Heroic Shadowfang L20, evolved leader + helper | 73 / 57 / 83 | 87 / 63 / 83 |
+| Heroic Blackfathom L24, evolved leader + helper | 73 / 67 / 80 | 77 / 83 / 83 |
+| Heroic Gnomeregan L25, evolved leader + helper | 77 / 73 / 77 | 60 / 70 / 60 |
+
+What is still outside 60 to 85%, and why:
+- Outside before too, on the same side: the Kobold squad in normal Deadmines (100), the helper rows of normal Westfall and Deadmines (87 to 100), evolved
+  leaders in Heroic Westfall (100), the Kobold* squad in Heroic Deadmines (100), unevolved leaders in the hard dungeons and their Heroics (0 to 63),
+  Gelihast with the Tidecaller (100), Murloc* in normal Shadowfang (90; was 100).
+- The three rows that rose: worgen* in Shadowfang is 89 at 100 runs (96 before the trims); more worgen trims (Packleader's Enhanced Attack for Enhanced
+  Recovery) left it at 88 and took worgen* in Blackfathom to 62. The gnomes in Gnomeregan are 88 at 100 runs; dropping Thermaplugg's Extend Time moved
+  them only to 87 to 90 and took the gnomes in Blackfathom from 80 to 57, so it is not done. Peon* in Gnomeregan is back in the band (78 at 100 runs).
+- Heroic Gnomeregan is 60 / 70 / 60 against 77 / 73 / 77: its multiplier is already x1 / x1, and a Heroic is never softer than normal
+  (`tests/revision4_test.lua`). Undoing part of the normal Gnomeregan HP rise would pull these up and push the gnomes and Peon* rows back over 85.
+- Mean turns of a win stay inside 12 to 20 for every evolved row of the hard dungeons and every Deadmines row; Westfall's Murloc and Peon squads win in
+  11.5 to 12 turns. The worgen roster in Blackfathom, left at 43% in Revision 7.1, is 65 to 70% now.
+
+Swift medals follow the pooled p25 of bot turns at the recommended level, re-measured on this tree: Elwynn 9 (was 10), Westfall 10, the Deadmines 12 (13),
+Shadowfang 13 (14), Blackfathom 14 (15), Gnomeregan 13 (12). The tutorial floor (`tools/sim/tutorial.lua 200`) plays as before: it never clears before
+move 3, and the right-hand enemy always hits on move 2.
+
+**Balance pass on the combined tree** (feat/pad-parity at 32b988b: awakenings, every Heroic hazard of #20 to #25, the #52 core rules; 30 runs, 160 samples, same
+seeds; "100 runs" marks rows rerun at 100). Normal mode matches the awakenings tables above except Blackfathom (the #52 flood rule moved a few rows by one or two
+runs) and the gnomes roster. Two changes, both measured on this tree:
+- Mekgineer Thermaplugg lost Extend Time (Enhanced Fire Orbs, Enhanced Nature Orbs, Enhanced Combos). At 100 runs the gnomes go from 88 to 82 in Gnomeregan
+  and from 75 to 70 in Blackfathom. (An earlier 30-run reading of 57 in Blackfathom was noise.)
+- Heroic Gnomeregan's Fallout drops Blight at 0.02 (was 0.04). Its multiplier is x1 / x1 and cannot go lower (a Heroic is never softer than its normal mode,
+  `tests/revision4_test.lua`), and its evolved leaders were at 60 / 70 / 60 after the normal Gnomeregan HP rise. Now 73 / 70 / 80.
+
+| Heroic row, evolved leader + helper (Murloc / Kobold / Peon) | Start of the pass | After |
+|---|---|---|
+| Westfall L12 / L14 | 100 / 100 / 77; 100 / 100 / 97 | unchanged |
+| Deadmines L16 / L18 | 87 / 100 / 73; 97 / 100 / 80 | unchanged |
+| Shadowfang L20 / L22 | 87 / 53 / 83; 83 / 60 / 90 | unchanged |
+| Blackfathom L24 / L25 | 73 / 87 / 90; 77 / 83 / 83 | 77 / 87 / 90; 80 / 83 / 83 |
+| Gnomeregan L25 | 60 / 70 / 60 | 73 / 70 / 80 |
+
+Tried and not kept (measured on this tree):
+- Heroic Westfall x4.5 / x1.6: Peon* fell from 77 to 33 at L12 while the evolved Murloc and Kobold rows stayed at 100. The squads are too far apart there for a
+  multiplier to fix, so Westfall stays x4 / x1.4. Heroic Deadmines x2.5 / x2.05: evolved Murloc moved from 87 to 97 down to 87 to 90 only, Kobold* stayed 100,
+  and the starter rows lost 7 to 27 points. Heroic Blackfathom x1.05: evolved Murloc fell to 53 to 67.
+- Shadowfang enemy ATK +10% (100 runs): worgen* 89 to 88, Kobold* 81 to 68.
+- The Tormented Spirit without Extend Time (100 runs): worgen* in Shadowfang 87, worgen* in Blackfathom 65 to 56.
+
+Open for a decision: **worgen* in normal Shadowfang stays at 89 (100 runs), over the 85% target.** Every lever measured either leaves it near 88 or costs
+another row: Packleader Nandos with Enhanced Recovery for Enhanced Attack (88, and worgen* in Blackfathom 62), the Spirit trim above (87, Blackfathom 56),
+Shadowfang ATK +10% (88, Kobold* 68), Shadowfang HP x1.4 (the scripted `shadowfang` scenario loses its run). The worgen roster is the same five creatures in
+three dungeons: it is strong in Shadowfang, where it was recruited, and weak in Blackfathom (65 to 70, was 43). Options: accept 89; or trim the roster
+(Moonwalker, Darksoul, Spirit) and accept worgen* in Blackfathom near 56 to 62; or give the roster a Blackfathom-only lift (a recruit that suits it there)
+and then trim. The Peon* squad in Gnomeregan (78 at 100 runs) and the gnomes (82) are inside the band now.
+
+Still outside 60 to 85% after this pass, all outside before awakenings too: evolved Murloc and Kobold in Heroic Westfall (100) and Kobold* in Heroic Deadmines
+(100), evolved Murloc in Heroic Deadmines L18 (97), Kobold* in Heroic Shadowfang (53 to 60), Peon* in Heroic Blackfathom L24 (90), the starter (unevolved)
+rows of every Heroic, the normal Kobold Deadmines and helper rows (100), Gelihast with the Tidecaller (100). Swift p25 on this tree matches every threshold
+(Elwynn 9, Westfall 10, Deadmines 12, Shadowfang 13, Blackfathom 14, Gnomeregan 13).
+
+**Cave-in (Deadmines Heroic, Revision 8).** Only the Overseer's Heroic pattern changed, so only Heroic Deadmines squads that meet an Overseer on
+floors 2 and 4 move. The sim (`sim.lua 30 160 "deadmines heroic"`, same seeds, before and after) changed 2 of 12 rows, each by one run of 30:
+kobold+helper L16 67% to 70% (the fastest 25% of wins 15 to 19 turns), kobold+helper L18 83% to 80% (mean winning turns 21.3 to 21.0). No retune.
+The normal sim (`sim.lua 30`) is byte-identical before and after.
+
+
+### Evolution identity tuning (#51)
+
+The opt-in `evolutions` simulator set uses the same 30 seeds, 160 path samples per turn
+and fixed five-member rosters before and after tuning. Branches lead Heroic Westfall at
+level 12; Hogger and Rhahk'Zor lead Shadowfang at 18, VanCleef and Gelihast lead Blackfathom
+at 22, and Thermaplugg leads Gnomeregan at 24. These measure the whole team and the bot's
+existing skill policy, not an isolated leader multiplier or optimal human play.
+
+| Form | Win % before / after | Mean winning turns before / after |
+|---|---:|---:|
+| Elder Wolf | 100 / 100 | 15.7 / 13.0 |
+| Winter Wolf | 100 / 100 | 14.0 / 18.2 |
+| Deep Miner | 97 / 100 | 17.1 / 19.8 |
+| Ember Miner | 97 / 97 | 16.7 / 15.0 |
+| Surging Elemental | 90 / 93 | 13.6 / 12.8 |
+| Rime Elemental | 90 / 90 | 14.1 / 17.0 |
+| Hogger the Dread | 70 / 87 | 27.5 / 24.9 |
+| Master VanCleef | 37 / 40 | 22.1 / 21.0 |
+| Rhahk'Zor the Huge | 47 / 57 | 22.2 / 21.6 |
+| Deep Warlord | 83 / 90 | 16.6 / 15.4 |
+| Overlord Thermaplugg | 90 / 90 | 12.9 / 12.8 |
+
+The attack branches trade safety for faster clears. Deep Miner's mean HP left rises from
+51% to 71%, while Ember Miner's falls from 57% to 37%. The bot waits until below 55% HP
+to use any active containing healing, so it holds Deep Seam's orb creation as well as its
+heal. It also holds mixed shield/conversion and delay/column skills until all of its existing
+gates are met. The table should not be read as the fastest possible use of those skills.
+No enemy tuning, default simulator rosters or stacked ATK cap changed.
+
 ## Board mechanics (Blackfathom Deeps and Gnomeregan)
 
 Each of the last two dungeons brings a **board** mechanic, something that changes where and how you drag rather than a new number on an enemy.
@@ -316,6 +961,155 @@ The Tide Rises.
 **Gnomeregan** (recommended level 24, 6 floors): leper gnomes, irradiated troggs and Thermaplugg's machines. Dark Iron Agents (floors 3 and 5) throw
 three bombs on a 3-turn fuse; Thermaplugg throws three on a 4-turn fuse, and below half HP five on a 3-turn fuse. Viscous Fallout spills Blight and
 poison. Restricted medal: bring at most 3 creatures. Heroic: Fallout.
+
+## Cave-in (Deadmines Heroic)
+
+A Heroic-only board move: the Defias Overseer's **Cave-in** (`cave_in`, an enemy `flood` with `area = "cavein"`). Heroic runs add it to the
+Overseer's pattern (`heroicPattern`, swapped in at spawn by Run.floorEnemies). Normal Deadmines runs keep the Overseer's `{ slash, rally }`.
+
+A 5x4 area cannot be centred on the 6x5 board, so the dry 5x4 sits flush bottom-right (cols 2 to 6, rows 2 to 5) and the rubble covers the
+top row and the left column:
+
+```
+   c:  1 2 3 4 5 6
+   r1  X X X X X X      X = buried (under water), . = dry
+   r2  X . . . . .
+   r3  X . . . . .
+   r4  X . . . . .
+   r5  X . . . . .
+```
+
+That is ten cells on 6x5 (cols + rows - 1 in general, so 12 on a 7x6 board). `Board.caveInCells` returns them with no RNG, so the action draws nothing.
+The cells use the Rising Water cell effect (`Board.flood`): matching, gravity, drain and the water overlay all work as described above, and
+each cell's count says how many moves it has left. The intent reads "buries the top row and left column, 2 turns" (short form: "top and left, 2 turns").
+Two turns is the default; the Heroic tide modifier would lengthen it like any flood, but no Deadmines modifier does.
+
+The rubble is drawn with the water overlay. A `kind = "rubble"` cell effect would need changes to the save string, the map repair and the paint code,
+so it waits for a later pass. Answers: match on the dry 5x4, or drain the water with a drain active.
+
+## Creature Book (#36)
+
+The Book nav button opens a grid of every creature in the roster with what the player knows about each one.
+
+- **States.** *Owned*: the creature, or the form it evolved into, is in the collection (so a Tidehunter stays owned after it becomes a
+  Tidecaller, and the Tidecaller counts too). *Seen*: `profile.seen[key]` is set. *Unknown*: everything else; the card is a dark tile with
+  "???", and neither the card, its tooltip nor the detail panel shows the creature's name, colours, stars or art.
+- **What marks a creature seen** (all inside core commits, `Profile.markSeen`): recruiting it (starter squad, drop, contract), meeting it as an
+  enemy (every enemy of a spawned floor marks the creature it drops and, when the enemy shares a creature's key such as Lady Sarevess or the
+  Crowd Pummeler, itself), and knowing a creature marks every form it evolves into (its tooltip names the next form anyway). A drop lost to
+  a defeat was still seen. A save from before the book gets the field rebuilt on load: every owned creature, and every creature that can
+  appear in a dungeon with at least one clear.
+- **What each state shows.** Seen: name, colours, family, stars, where it appears (only dungeons the profile has opened; an evolved form with
+  no floor of its own says what it evolves from). Owned: that plus stats at level 1 and at the level cap, the active and leader skills, the
+  evolution requirement or origin, flavor text, and what the player holds ("In your collection: Lv 12, skill 1", or "as Kobold
+  Candlekeeper (Lv 14)"). Awakenings get a line of their own in the panel once they exist.
+- **Grouping and counts.** All (one list: the starter squads in squad order, each evolution right after its base, then the dungeons in order),
+  By family (a creature's first family), By dungeon (the starter squads and their evolutions first, then each dungeon's creatures: those its
+  enemies drop and those standing on its floors, plus the evolutions of creatures with no floor anywhere). A creature that drops in two
+  dungeons is in both groups, so the dungeon counts do not add up to the total. Every group and the header show "owned / total owned, seen".
+  The retired Mine Skeleton is listed (and counted) only while owned, in a Retired group.
+- **Where it drops.** The chance shown is the player's current one, pity included (`Describe.dungeonDrops`); a boss reads "100% first
+  clear" until the dungeon's first clear, then its repeat chance. The full list (enemies, floors) is the places line's tooltip.
+## Board hazards (Heroic: locked orbs and Poison orbs)
+
+Two more things an enemy does to the board. Both reach play through a Heroic spec's `hazards` map, which puts extra actions at the front of one enemy's
+pattern in the Heroic version only: the Heroic Defias Watchman (Westfall) opens with Poison Flask, and the Heroic Commander Springvale (Shadowfang
+Keep) opens with Chains of Justice. A normal run never sees either, and its RNG stream and sim rows are unchanged.
+
+**Locked orbs (an orb modifier, `board.mods[i].lock`).** A locked orb cannot be picked up, and the held orb cannot move through it: the drag stops at the
+lock the way it stops at the board edge (a blocked diagonal slides along the free side). The orb still matches when other orbs or gravity line it up, and
+matching it removes the lock. The lock rides with its orb through swaps and falls and survives a colour change; a reroll drops every lock. There is no
+timer: a lock lasts until the orb is matched or an Unlock removes it. At most 12 orbs are locked at once (a cast locks as many as still fit, lowest cell
+first), which is what guarantees a legal swap always exists. Enemy action `lock{n | of}`: N random unlocked orbs, or every orb of one colour. Answers: match
+them, the `unlock` active effect (Spectral Wail) and the Purification Draught, which now also unlocks. In Core a path that starts on a locked orb or enters a
+locked cell is rejected by `Game.submitMove` with the reason `"locked"` (no turn, no RNG); the board view never produces one. A locked orb shows a steel ring and
+a padlock on its lower right, and the first lock shows a one-time hint.
+
+**Poison orbs (an orb type, `poison`).** Matching Poison counts as a combo (it raises the combo count and multiplier, like Blight and bombs) but never as an
+attribute or toward a big match. It costs the team 4% of max HP per orb matched (at least 1), after the move's attacks and heal and before the statuses tick. It is
+not an enemy hit, so the team shield and leader damage reduction do not apply, and like the poison status it never takes the team below 1 HP. It is its own event
+(`poisonOrbs`), so the poison status counters and the poison defeat cause never include it. Poison never falls from the sky (it is not in `Board.SKY_TYPES`);
+only the enemy action `poisonOrbs{n}` makes it, at most 8 on the board at once. Answers: leave them be, or any cleanse (Purification Draught, Scrub Down, Spectral
+Wail) turns Blight **and** Poison into Heal; with no Poison on the board a cleanse does exactly what it did before. The orb is a dark gem with a neon green drop.
+
+Heroic effect (sim, 60 runs, 160 samples, the hazard opens the enemy's cycle; noise at 60 runs is about 5 points): Westfall Heroic at levels 12 and 14 moves
+by 8 points or less (kobold+helper level 12: 85% to 77%; every other row within 3), and Shadowfang Heroic at level 20 by 7 or less (kobold*+helper 60% to 53%, the
+rest within 5). The normal-mode sim rows are byte-identical. No Heroic multiplier was retuned.
+## Score ranks (The Proving Grounds, Revision 9, #38)
+
+The Proving Grounds is a training yard, opened by a Shadowfang victory (`openedBy`), with five floors of Shadowfang enemies and no new models or moves.
+Every victory is scored from the run's own numbers and given a rank, S, A, B or C. A loss is not scored.
+
+| Part | Points | Cap |
+|---|---|---|
+| Speed | 40 per turn under 24 turns (24 turns or more: 0) | 960 at 0 turns |
+| Combos | 80 per combo in the best move | 640 at 8 combos |
+| Damage | 1 per 100 damage dealt | 400 |
+| HP left | 400 x HP / max HP at the end | 400 |
+
+Ranks: S from 1,975 points, A from 1,820, B from 1,650, C for any other win. The thresholds are measured (balance pass on the combined tree): the sim's
+`ranked` mode (`sim.lua 30 160 ranked`) plays the Proving Grounds with the teams a player has when it opens, each starter squad with its Shadowfang
+helper (plain and evolved) and the worgen* roster, at levels 19 to 22: 28 teams x 30 runs, every one a win. Their scores: p10 1,611, p25 1,705, p50 1,818,
+p75 1,910, p85 1,949, p90 1,988, best 2,200. S is the top 13% of those wins, A the top half, B the top 85%, C any win. The bot plans every move with
+160 tries, so a player's scores will run lower: S is a stretch goal on purpose. The four point rules above are still set by hand, and a playtest should
+confirm the thresholds. Rewards: S 600 gold, A 300, B 150, C 75. Each rank pays its gold once per profile,
+the first run that earns it (so the first win pays C, a later B pays 150, and a repeat rank pays nothing). The result shows the score as it counts up, the rank
+landing, the four parts and the rank reward. The card shows the best rank and score, and the Next line points at the next rank once a scored win is in.
+The personal best is `profile.ranked`; `Ranked.share` is the read a guild-sharing feature will use (#39). The rank's premium currency is a recorded hook, not granted.
+
+## Board hazards 2 (Heroic: dimmed, hidden, cloud, tape, spinner and forced-start)
+
+Six more things an enemy does to the board, all reached through a Heroic spec's `hazards` map like locks and Poison (normal runs never see them, and their sim rows
+are unchanged). Each one is about information or reach, not damage.
+
+**Dimmed orbs (#24, the orb modifier `unmatchable`, value = moves left).** A dimmed orb cannot be part of a match: `Board.findCombos` leaves it out, so it
+breaks a line exactly like an orb under water (`FFF` with a dimmed middle is no match, `FFFF` with a dimmed end is a match of three). It still moves, swaps
+and falls, keeps its other modifiers (a lock, say) and its colour, and its count rides with it. The number drops after every move and the dimming ends at 0
+(a cast with `turns = n` blocks exactly the next n moves, like a flood); a reroll drops it. Enemy action `dim{n, turns}`: N random orbs, any type.
+Heroic: the Tormented Spirit (Shadowfang) opens with Numbing Chill, four orbs for two moves. The orb is drawn darkened with its count at the foot.
+
+**Clouds (#21, a cell effect, `board.cloud[cell] = moves left`).** An enemy covers a w x h patch of the board (placed at random, cut down to the board if it does not fit) with cloud for N
+moves. Like the cover on a hidden orb it is presentation only: the orbs under a cloud still move, swap, fall and match, and the rules are exactly the same with or without it. The cloud
+belongs to the cells, not the orbs, so an orb dragged out of the patch is readable again and one dragged in is covered. A cloud tile is drawn over the orbs (and the water) and under tape,
+spinners, the start ring and the held orb: the orb in your hand is always drawn, as in the genre. Clouds hide the colours from the hints that would name them (Blight, bomb, Poison) and
+from the live combo count; the cloud hint names no colour. One number, in the patch's first cell, counts the moves left. Enemy action `clouds{w, h, turns}`. Heroic: the Dust Devil (Westfall)
+opens by kicking up a 3x2 cloud for two moves.
+
+**Hidden orbs (#20, the orb modifier `hidden`, value = moves left).** An enemy covers a few random orbs. The cover is presentation only: the core, the sim and every rule know
+the colour, a covered orb moves, swaps, falls and matches like any other, and a match (or a reroll) takes the cover with the orb. The board view draws the cover (`hidden.tga`, a
+dark gem with a question mark) in place of the orb's own art, so the colour never shows: not in the sprite, its glow, the ghost that marks a held orb's slot, the strong/weak arrows
+over the enemies when you pick it up, or the fuse of a covered bomb. The one-time hints that say "there is a bomb / Poison / Blight here" skip covered orbs, the hide hint names no
+colour, and the live combo count for combo shields leaves covered orbs out (so it can only undercount). A covered orb shows what it was as it pops when matched, and when the cover
+comes off (after the number of moves it was cast with, ticking once per move). Enemy action `hide{n, turns}`. Heroic: Edwin VanCleef (Deadmines) opens with Smokescreen, five orbs for two
+moves. The sim and QA bots see the colours (they read the core), which is a deliberate simplification.
+
+**Tape (#22, a cell effect, `board.tape[cell] = moves left`).** An enemy tapes one or two columns (or rows) for N moves. A taped cell is a wall exactly like a
+locked orb: nothing there can be picked up and the held orb cannot enter it (the same wall predicate, `Board.isWall`: the drag stops at the tape, a diagonal slides along
+the free side, and `Game.submitMove` rejects a path that touches it with the reason `"taped"`, no turn, no RNG). The tape belongs to the cell: its orbs still match, still
+fall, and swap away when something else moves them, and the tape stays put. It counts down once per move and peels off at 0 (a cast with `turns = n` covers exactly the next
+n moves); a reroll leaves it. At most two lines are taped at once, and a cast never leaves the board without a legal swap (neither does locking, when tape is on the board).
+Enemy action `tape{axis, n, turns}` (random lines). Heroic: the Goblin Engineer (Deadmines) opens with Duct Tape, one column for two moves. Drawn as two crossed strips with
+the count in the corner.
+
+**Spinners (#23, a cell effect, `board.spin[cell] = moves left`).** An enemy puts spinners on a few random cells for N moves. While a spinner is on a cell, the orb there advances
+one type after **every swap of the move**, so the final type depends only on the board and the path (path length, not time): the same move on the same saved board always gives the same
+result, and a `/reload` replays it identically. The cycle is the five attributes and Heal in `Board.ORBS` order: **Fire, Frost, Nature, Holy, Shadow, Heal, then Fire again**. Blight,
+bombs and Poison are not in the cycle and stay as they are. The orb keeps its modifiers and its place; the spinner stays on its cell and ticks down once per move (a cast with
+`turns = n` covers exactly the next n moves). `Board.applyPath` does the spin after each swap, so the sim, the tutorial calibration and every bot see it; the board view applies the
+same rule at each swap of the drag, so the orb flips on screen while you hold it (the held orb too, if you drag it across a spinner), and the committed board is the one on screen.
+Enemy action `spinners{n, turns}`. Heroic: the Twilight Aquamancer (Blackfathom) opens with Whirlpool, four cells for three moves. A ring of three arrows marks a spinner, with the count.
+
+**Heroic effect of the second wave** (sim, 40 runs, 160 samples, hazards at the front of the enemy's cycle; the bots read the core, so covers and clouds cost them nothing and any change
+comes from the action each hazard displaces). Westfall (levels 12 and 14), Elwynn (8 and 10), Shadowfang (20 and 22) and Blackfathom (24 and 25) stay within the noise of 40 runs (about 5 points):
+every row moves 8 points or less (Shadowfang evolved leaders lose up to 8, Blackfathom murloc* gains 8). Deadmines Heroic was the exception: the Engineer's tape and VanCleef's smokescreen each take the
+place of an attack, and the pooled win rate went from 61% to 73% (single rows up 12 to 27 points). Its `atkMult` is now 2.05 (was 1.9), which puts the pooled rate at 63% (rows: murloc 43/48,
+murloc* 80/88, kobold 65/78, kobold* 100/100, peon 13/20, peon* 63/57 at levels 16/18). The normal-mode sim is byte-identical.
+
+**Fixed start position (#25, the optional run field `run.startCell`).** An enemy marks one random orb a move can start from (not a locked orb or a taped cell, and with at least one free neighbour to swap with) and the team's next move
+has to start there. `Game.submitMove` rejects any other path with the reason `"start"` (no turn, no RNG); the board view refuses the press before that (the orb shakes, "Start from
+the glow" floats up) and draws a pulsing gold ring on the marked orb. An accepted move uses the mark up, so an enemy can mark again the same turn; an active or a supply leaves it
+alone. It carries across floors and a `/reload`. A lock or tape that lands on the marked cell (or walls in all its neighbours) later in the same enemy phase clears the mark (the move would be impossible), and a
+saved mark that is no longer such an orb is dropped. Enemy action `forceStart{}`. Heroic: the Stonetusk Boar (Elwynn) opens with Charge. The sim and QA bots begin their paths on the marked cell.
 
 ## History
 
@@ -344,6 +1138,495 @@ One line per revision, with its reason.
   needed late content that changes the drag itself. Gelihast's leader was first x2.5, x3.25 with Frost and Nature: with a Tidecaller helper that hit the cap on an
   easy two-colour condition and won every sim run in 11 turns, so it now asks for 5 combos. Leper Gnome and Viscous Fallout are Shadow, not Nature, so Frost
   does not double against almost every Gnomeregan enemy.
+- **The Candle shop (#45):** a Shop tab on Recruit sells the five evolution materials (2 Candles, the colour you pick) and supply bundles
+  (three for 1 Candle), both also earned in play, with a row-kind registry for later upgrade systems (latent tokens, #34, use it). No sixth team slot:
+  it would have been the only thing with no way through play. Reason: Candles needed small uses besides the draw that never become a gate.
+- **Recruit draws and continues (#43, #44):** Candles buy a draw from a pool of 25 droppable 2-star and 3-star creatures (rates on
+  screen, a certain 3-star by the 15th draw, a saved generator) and up to two continues per run after a defeat (full HP, binds and
+  team debuffs cleared, no Swift medal). Reason: the earned currency needed its two PAD-shaped uses, a gacha and a second chance.
+- **Candles (#42):** one earned currency, paid by ordinary WoW play (a meter for kills, quests, levels and areas; bosses and
+  battlegrounds directly, under weekly caps) and by first clears, medals, weekly Heroic wins and the first win of the day.
+  Reason: recruit draws and continues need a currency, and it should come from playing, not from a shop. This reverses the old
+  "no premium currency" line; there is still no stamina and nothing is sold.
 - **Revision 7.1 (balance pass):** the sim lends the Peon squad the Twilight Acolyte instead of the Black Whelp in Heroic Blackfathom and in Gnomeregan; Thermaplugg is 18,500 HP and 850 ATK;
   Fallout's Blight weight is 0.04 and the two Heroics' multipliers are x1.05 / x1 (Blackfathom) and x1 / x1 (Gnomeregan). Gnomeregan's Swift medal is 12 turns (the pooled sim p25 moved from 13). Reason: the Peon squad won 29% of Heroic Gnomeregan
   and 35 to 41% of Heroic Blackfathom, and the Murloc squad 93% of normal Gnomeregan. The Worgen roster's 41% in Blackfathom is left (see the pacing section).
+- **Awakenings (#5):** every creature carries 2 to 5 passive awakenings (orb, combo, time, Skill Boost and stat), shown on the Team screen, in tooltips and as
+  team totals. Enemy HP (and some ATK) rose in Westfall and later and the Heroic multipliers were retuned, to give back the 15 to 20 points they added; the Swift
+  thresholds moved to the new p25 (Elwynn 9, Deadmines 12, Shadowfang 13, Blackfathom 14, Gnomeregan 13).
+  Reason: PAD's creatures carry passive skills that make team building richer than the leader alone.
+- **Balance pass (combined tree):** Thermaplugg lost Extend Time, Heroic Gnomeregan's Fallout drops Blight at 0.02, and the Proving Grounds ranks are
+  measured by the sim (S 1,975, A 1,820, B 1,650). Reason: the gnomes and Heroic Gnomeregan were off the 60 to 85% target, and S was earned by 76% of bot wins.
+
+## Enemy hit rules (damage void, threshold absorb, Resolve)
+
+Enemy actions apply timed `damageVoid`, `damageAbsorb` and `resolve` statuses. Thresholds and durations
+are fixed in the intent. The countdown expires after player attacks, like a combo shield.
+A combo shield checks first; attribute absorb keeps its existing behaviour. Attribute hits then apply
+attribute advantage, shield reduction and DEF (minimum 1). The resulting single hit is checked against
+void first, threshold absorb second, and Resolve last. A hit at or above the void threshold deals zero
+and shows VOID. A hit carrying `pierce = true` skips only void (the hook for Void Piercer, issue #6).
+A hit at or above the damage-absorb threshold heals by that hit's damage, capped at max HP, and shows
+ABSORBED. This is separate from attribute absorb: changing colour alone does not bypass it.
+
+Resolve checks HP immediately before each hit: strictly above 50% HP, a lethal hit leaves 1 HP and
+shows Resolve! once per enemy per presentation. Exact half HP has no protection. Further hits in the
+same move can finish the enemy. Strikes and gravity count as hits. Gravity remains fixed damage
+without DEF, attribute advantage, attribute absorb or combo-shield checks, but checks damage void,
+threshold absorb and Resolve. Gravity can lower HP below half before a strike. Poison affects the
+team only and does not interact with enemy absorb. Tutorial Endure still caps damage afterwards.
+
+Heroic Hogger opens with Last Stand (Resolve, 3 moves). Heroic Defias Watchman opens with Damage Void
+(3000, 2 moves); Heroic Foe Reaper 4000 opens with Damage Absorb (3000, 2 moves). Normal encounters
+are unchanged. Smaller hits, another target or waiting out the shield provide counters; Resolve also
+allows a follow-up hit. The simulation bot scores these rules using the shared final-hit resolver.
+
+### Enemy hit rule pacing sample
+
+30 runs per row, 160 candidate paths, identical seeds, before/after this change. Each row uses a
+helper; `*` marks the evolved leader. Elwynn L8 pooled wins remain 68%; Westfall L12 pooled wins
+change from 78% to 73%. These pools remain inside the 60-80% Heroic target. Individual squads vary
+(as before): the unevolved Peon L12 row falls from 37% to 17%; an evolved leader is a useful counter.
+Winning move counts remain in the existing session band. No base HP, ATK or normal-mode tuning changed.
+
+| Heroic team | Win % before | Win % after | Winning moves before | Winning moves after |
+|---|---:|---:|---:|---:|
+| murloc+helper elwynn heroic L8 | 50 | 50 | 18.5 | 18.5 |
+| kobold+helper elwynn heroic L8 | 100 | 100 | 16.6 | 16.6 |
+| peon+helper elwynn heroic L8 | 53 | 53 | 15.8 | 15.8 |
+| murloc+helper elwynn heroic L10 | 77 | 77 | 18.1 | 18.1 |
+| kobold+helper elwynn heroic L10 | 100 | 100 | 15.5 | 15.5 |
+| peon+helper elwynn heroic L10 | 83 | 83 | 16.2 | 16.2 |
+| murloc+helper westfall heroic L12 | 63 | 53 | 15.4 | 16.1 |
+| murloc*+helper westfall heroic L12 | 100 | 100 | 11.2 | 11.5 |
+| kobold+helper westfall heroic L12 | 80 | 83 | 17.6 | 18.8 |
+| kobold*+helper westfall heroic L12 | 100 | 100 | 12.7 | 14.1 |
+| peon+helper westfall heroic L12 | 37 | 17 | 13.0 | 14.4 |
+| peon*+helper westfall heroic L12 | 87 | 83 | 12.3 | 13.7 |
+| murloc+helper westfall heroic L14 | 93 | 90 | 14.8 | 15.1 |
+| murloc*+helper westfall heroic L14 | 100 | 100 | 11.0 | 11.5 |
+| kobold+helper westfall heroic L14 | 97 | 97 | 17.3 | 19.0 |
+| kobold*+helper westfall heroic L14 | 100 | 100 | 12.6 | 13.5 |
+| peon+helper westfall heroic L14 | 50 | 43 | 14.2 | 15.0 |
+| peon*+helper westfall heroic L14 | 97 | 97 | 11.7 | 13.2 |
+
+## Enemy actions on the team (#13-16)
+
+Skill Drain delays every active by 2 moves, including ready and bound members. Cooldowns can exceed
+cdMax. The skillDelay action also accepts n to select distinct random members with the saved run RNG;
+targets are fixed in the intent. Cooldowns still charge once per move. Resist awakenings (#7) roll for bind, Blight, poison and rush, not for these.
+
+Scramble swaps the leader with a random non-helper member for 2 moves. All member state travels with
+the card, and the replacement's leader skill applies. The helper stays put. As with an ordinary bound
+leader, binding the replacement blocks its attacks and active, but keeps its leader skill. Team max HP
+and RCV are recalculated on swap and restoration; current HP is capped, never healed by the change.
+Recasts extend the current swap instead of nesting. A one-member team or leader plus helper cannot swap.
+
+Weaken lowers match ATK by 25% for 2 moves. Wither lowers Heal-orb recovery by 25% for 2 moves.
+Both multiply with existing buffs, leader effects and Veil; fixed active/supply effects keep their stated
+amounts. A recast replaces that debuff's strength and duration. The HP bar shows percentage and moves.
+
+Shadow Shift changes every member's main attribute to Shadow for 1 move. Sub attributes stay unchanged.
+Match damage (including the same-attribute sub factor), attribute-filtered attack bonuses, held-orb
+highlights and card borders use the changed attribute. Recasts retain the original attribute for expiry.
+Starting HP/RCV snapshots stay unchanged by attribute shifts.
+
+All timers tick after the team's attacks and healing, before enemies act, including floor-clearing moves.
+The optional statuses persist across floors and reload; swaps restore exactly once on expiry. Damage
+recap totals follow the member across swaps. The new Heroic-only preemptives supplement existing ones:
+Rhahk'Zor uses Skill Drain, Gilnid uses Scramble, VanCleef uses Weaken, Rethilgore uses Wither and
+Baron Silverlaine uses Shadow Shift. Normal content and RNG draws are unchanged.
+
+### Team-effect pacing sample
+
+30 runs per row, 160 candidate paths, identical seeds. The full Heroic sweep was repeated; after the
+first sample put evolved Shadowfang L20 at 58%, Shadow Shift was shortened to one move and all
+12 Shadowfang rows were rerun. At the recommended preparation levels, evolved leaders with helpers
+win 74% in Deadmines L16 and 70% in Shadowfang L20, inside the 60-80% target. Shadowfang L22 wins
+73%. No base enemy HP/ATK or normal content changed. Individual squads still vary, especially teams
+without an evolved leader. Upper-level Deadmines L18 remains easier (84% evolved, previously 95%).
+
+| Heroic team (helper included) | Win % before | Win % final | Winning moves before | Winning moves final |
+|---|---:|---:|---:|---:|
+| Evolved Murloc, Deadmines L16 | 87 | 63 | 14.5 | 16.5 |
+| Evolved Kobold, Deadmines L16 | 100 | 100 | 13.5 | 15.4 |
+| Evolved Peon, Deadmines L16 | 90 | 60 | 13.6 | 14.0 |
+| Evolved Murloc, Shadowfang L20 | 77 | 77 | 15.8 | 15.8 |
+| Evolved Kobold, Shadowfang L20 | 53 | 53 | 17.1 | 17.0 |
+| Evolved Peon, Shadowfang L20 | 67 | 80 | 13.7 | 13.7 |
+| Evolved Murloc, Shadowfang L22 | 80 | 87 | 16.2 | 16.3 |
+| Evolved Kobold, Shadowfang L22 | 50 | 50 | 16.5 | 16.5 |
+| Evolved Peon, Shadowfang L22 | 73 | 83 | 13.0 | 13.6 |
+
+The full normal-mode sweep (102 rows, 30 runs per row, 160 candidate paths) is byte-identical to the
+base commit. The new team effects therefore leave the normal-mode balance guard unchanged.
+## New active effects (board change, rows and columns, haste, extra combos, no skyfall)
+
+Six active effect kinds, all usable by creatures and by supplies (`Content/Skills.lua` header lists the fields). Creatures that carry them are in
+`Content/ActiveFx.lua` (see "Roster" below).
+
+- **`boardChange{types}`**: every orb becomes one of `types`, at equal odds. The new board has no ready match (each orb leaves out the types that
+  would finish a line, and a whole-board retry plus a fixed diagonal fallback catch the rare dead end), unless the skill sets `matches = true`. One
+  type cannot avoid matches: the board becomes that type, so content uses two or more. It uses the conversion animation. Bomb fuses go with the
+  bombs, orb modifiers stay on their cells and water stays where it is.
+- **`makeRow{row, type}` / `makeCol{col, type}`**: a whole row (1 = top, -1 = bottom) or column (1 = left, -1 = right) becomes `type`. It is a ready
+  match: it clears with the next move, as a full row or column combo (5 or 6 orbs, so a mass attack). Fire at the bottom row pays out like any match.
+- **`haste{turns}`**: every other member's cooldown drops by `turns`, never below 0. The user's own cooldown is untouched, and so is the cooldown of a
+  member whose own active is a haste, so two of them can never recharge each other in one turn. A haste-only active is refused ("No other skill needs
+  charging.") while nothing needs charging, so it is not spent for nothing. Do not confuse it with the enemy action `haste`, which shortens the move timer.
+- **`addCombos{n}`**: banks `n` extra combos (stacking). The next move that makes at least one combo adds the bank to its combo count and the bank is spent;
+  a move that makes no combo keeps it. The added combos count wherever the combo count does: the combo multiplier (damage and Heal-orb healing),
+  leader combo conditions and enemy combo shields. They are listed apart in the `comboTotal` event (`bonus`), the banner says "+2 from skill", and
+  `stats.bestCombo` counts real combos only. A "+N combos" chip shows on the team HP bar until it is spent.
+- **`noSkyfall{turns}`**: for the next `turns` moves, an orb that falls from the sky never joins a line of 3 with the orbs around it. Each refilled
+  cell makes its usual single RNG draw, with the types that would form a line left out (checked in all four directions; flooded cells break a line
+  as they do for matching), so a normal board's draws are unchanged and the rule is deterministic. Orbs that fall into line by gravity still cascade;
+  only skyfall is tamed. A "Calm sky N" chip counts the turns down.
+
+The timers (`run.status.bonusCombos`, `run.status.noSkyfall = {turns}`) are optional run fields, repaired by `Run.validate`, so no save version changes.
+
+**Roster additions** (five 2-star creatures, `contractOnly`): Harvest Watcher (key `harvest_reaper`; Fire/Nature elemental, *Reaping Hour*: board to Fire, Nature and Heal, cooldown 8),
+Kobold Gemcutter (*Gem Seam*: bottom row Fire, 6), Tidewall Elemental (*Tide Pillar*: left column Frost, 6), Master Tinker (Gnome, *Overclock Team*: haste 2, 6)
+and Wailing Banshee (*Dead Calm*: no skyfall for 2 turns and 2 extra combos, 8). Each reuses an existing creature's model and has a modest leader skill (Master Tinker's Quick Fix is +1 s and x2 ATK at 4+ combos).
+No enemy drops them, so no drop table and no RNG stream changed: like the starter-only creatures they are obtained from the contract board (pick one, win three runs).
+
+## Contract leaders (#30-31)
+
+Eight contract-only recruits offer new leader conditions without changing existing creatures:
+Murloc Warrior (one Frost row), Red Whelp (six connected Fire orbs), Gnoll Shaman (Nature cross),
+Defias Conjurer (Fire L), Footman (HP above 50%), Shadowfang Ragetooth (HP below 50%),
+Prowler (150 fixed follow-up damage at three combos), and Murloc Minor Oracle (100 HP auto-heal).
+The first six rise to team ATK x2.5 when their condition holds. Warrior, Shaman and Ragetooth
+start at x2; Whelp, Conjurer and Footman start at x1.5. Footman also takes
+20% less damage above half HP; Ragetooth takes 25% less below half HP. The last two give ATK x2.
+All are two-star recruits available through contracts after Westfall. Their models and icons use
+verified client assets. Their actives use the existing effect vocabulary.
+
+Rows count full horizontal rows across all cascades, even when touching rows form one combo.
+Connected conditions require one combo, not a sum of smaller matches. Shapes read the exact
+five-orb cross or L reported by the board. Attribute conditions and recipient filters are separate.
+HP comparisons are strict: exactly 50% satisfies neither condition. ATK checks HP before the
+team attacks; reduction checks HP before each incoming attack, holding for all hits of that attack.
+Follow-ups occur after all member attacks, retarget normally, and can finish a resolved enemy.
+They ignore DEF, attribute advantage and shields, but respect phase, attribute absorb (if typed),
+damage void, damage absorb, resolve and Endure. They carry a FOLLOW-UP hit tag.
+Auto-heal adds flat healing before status ticks and enemy actions on any turn with a match;
+it stacks with the helper, caps at max HP, ignores Veil and RCV penalties, and never cures poison.
+
+The simulator's opt-in `leaders` configurations exercise each recruit in Heroic Westfall;
+the default configurations and seeds remain unchanged. Footman and Minor Oracle are measured at
+level 12, the offensive leaders at 14; Warrior uses a Frost squad and Water Elemental helper.
+The other leaders share Peasant, Tinker, Gravedigger and Miner for comparison.
+
+Leader benchmark (30 runs each, 160 path samples, fixed seeds):
+
+| Leader | Heroic Westfall level | Win rate | Mean turns on a win |
+|---|---:|---:|---:|
+| Murloc Warrior | 14 | 97% | 14.6 |
+| Red Whelp | 14 | 60% | 13.7 |
+| Gnoll Shaman | 14 | 43% | 12.8 |
+| Defias Conjurer | 14 | 57% | 14.1 |
+| Footman | 12 | 67% | 14.3 |
+| Shadowfang Ragetooth | 14 | 83% | 13.8 |
+| Prowler | 14 | 50% | 12.9 |
+| Murloc Minor Oracle | 12 | 87% | 16.0 |
+
+Winning turns meet the 12 to 20 target. Win rates remain outside the 60 to 80 band for
+several squads: the Frost roster is strong, while the greedy random-path bot seldom makes
+a cross. These are small, reproducible benchmark samples, not proof of player win rates.
+Minor Oracle's mean boss takes 7.4 turns, slightly above the 4 to 7 target. No existing
+leader, dungeon or default sim configuration was retuned.
+
+Balance guard: all 102 default configurations (30 runs, 160 samples each) are byte-identical
+to base commit 1d1f4a1. New configurations are opt-in through the `leaders` filter.
+
+
+### Material evolutions (#35)
+
+33 additional base creatures can evolve, with 36 new forms in `Content/Evolutions.lua`.
+Contract-only recruits and existing trophy lines are unchanged. Timber Wolf, Kobold Miner and
+Water Elemental offer two forms; Team's Evolve button opens a picker showing both names and
+stats at the retained level, with cap and skill descriptions in the Choose button tooltips.
+Choosing a form opens the usual cost confirmation. The choice is permanent for that creature.
+
+Each new evolution needs level 12, one material matching its base attribute, and 400 + 200 x
+base rarity gold. Materials are Cinder Shard (Fire), Rime Pearl (Frost), Wildheart Seed (Nature),
+Dawn Crystal (Holy) and Grave Dust (Shadow). After a dungeon's first normal clear, each cleared
+floor of a later Normal or Heroic run has a 20% chance of one material, chosen equally from all
+five. Materials are kept only on victory, shown with the other result items, and stored in the
+item inventory (maximum 9,999 each). A first-clear run and a run saved before this feature do
+not roll materials. Future Candles purchases can use `Game.grantMaterial`; no shop is added here.
+
+Forms retain level, XP, skill level and collection uid. They gain one rarity tier, a higher cap
+(20/25/30), stats scaled by 1.6, the same active with one less turn of base cooldown, and the
+same leader effects plus family HP x1.1. Second branches use HP/ATK x1.45, RCV x1.9, family
+HP x1.15 and an added sub-attribute instead. These growth curves improve all three stats at
+every retained level. New forms reserve an empty `awakenings` table. Existing combat stats,
+skills and the combat/recruiting RNG stream are unchanged.
+
+
+### Evolution art and branch comparison (#50)
+
+All 36 material forms now use a display and an icon different from their base creature's.
+The choices use classic family upgrades: recoloured murlocs, albino kobolds, dark gnolls,
+an adult black drake, worgen and banshee skins, alternate outfits and machine skins. Rime
+Elemental uses a white crystal ice elemental. Four keep their base mesh and skin but use
+a larger client display: Ore Hauler, Ember Miner, Blazing Elemental and Surging Elemental.
+No form needs an unchanged base-display fallback. Icons remain thematic UI symbols.
+
+The Choose a form picker shows each option's icon, retained-level stats, active effects
+and cooldown, and leader effects. The cooldown includes the owned creature's skill level.
+The leader text shows the different family HP bonuses directly. Full descriptions remain
+on the Choose tooltips. Art and text change no combat rules, costs, drops or RNG.
+## Enhanced orbs and the actives enhance and attribute change (#8, #29)
+
+**Enhanced orbs** are P&D's plus orbs: the orb modifier `plus` (`Board.PLUS`), drawn as a gold four-point sparkle on the orb's upper left
+(`Media/Orbs/plus.tga`; the padlock sits lower right and a bomb's fuse in the centre, so all three can show at once).
+
+- Each enhanced orb in a combo adds 6% (`Combat.PLUS_PCT`) to that combo's weight: `orbFactor(count) x (1 + 0.06 x enhanced)`. This is the
+  number every attack of the combo's attribute and every Heal-orb heal already sums, so a main attack, a sub attack (at its own third or tenth)
+  and Heal-orb healing all get it. A 3-orb combo with 1 enhanced orb pays 1.06, with 3 pays 1.18. A combo with none is never multiplied, so a
+  team without enhanced orbs deals and heals exactly what it did before (the sim rows are byte-identical).
+- Only the five attributes and Heal can be enhanced. Like every orb modifier the sparkle rides on its orb through drags and falls, survives a
+  type change (a converted orb stays enhanced), and goes when the orb is matched or the board is rerolled. A board change keeps it on its cell.
+- The combo label adds "+N enhanced" under "N Combo!", and the card previews split each attack over its combos by the same weight, so the
+  numbers that tick up are the real ones. A one-time hint explains the sparkle the first time one is on the board.
+- **Enhanced skyfall** (for the "Enhanced <Attribute> Orbs" awakenings, #5): `Combat.plusSkyfall(run)` returns `{ [type] = chance }` or nil,
+  and `Game.submitMove` hands it to the resolve. Each refilled orb of a type with a chance above 0 draws one extra `rng:chance` after its type
+  draw. A nil table, an empty one or a zero chance draws nothing, so the RNG streams stay as they are. Today it returns nil.
+- No supply enhances orbs: the shop is built for exactly five supplies. `enhance{n}` is ready for one when the shop grows.
+
+**Active effects** (`Content/Skills.lua` header):
+
+- **`enhance{of}`**: every orb of `of` (a type or a list) becomes enhanced. No RNG. **`enhance{n}`**: `n` random orbs that can be enhanced and are
+  not yet, with one shuffle (like a spawn).
+- **`attributeChange{attr, turns, target?}`**: the team (or only the user, `target = "self"`) attacks as `attr` for the next `turns` moves. It uses
+  the member state of the enemy action from #16 (`member.attributeChange = {original, turns}`), so it ticks, expires, repairs and shows on the
+  card border exactly the same way. A change on top of a change keeps the true original. A member that already is `attr` with no change running
+  is left out. HP and RCV never follow the temporary attribute; leader stat multipliers for that attribute do (that is the point of the skill).
+
+**Roster additions** (2-star, `contractOnly`, contract board only): Gnome Jewelcrafter (Holy/Frost Gnome, *Brilliant Cut*: enhance every Holy
+orb, cooldown 6; leader *Polished Edge*: Holy ATK x1.5, HP x1.2) and Twilight Flamecaller (Fire/Shadow Twilight, *Kindle the Ranks*: the team
+attacks as Fire for 2 turns, cooldown 8; leader *Burning Devotion*: Fire ATK x1.5, RCV x1.2). Each reuses an existing model (Gnome Tinker,
+Twilight Acolyte). No drop table and no RNG stream changed.
+
+## Guild helpers (#39)
+
+Other players running the addon lend you their creature as your helper, the way PAD's friend helpers work.
+
+- **What is shared.** Each player shares one creature with the guild: by default the leader of their current team, or
+  the creature they chose with "Share next" in the Guild helpers panel (it cycles through the current team; the choice is
+  `profile.sharedHelper`, and it falls back to the leader when that creature is gone). Only the creature's key, level and
+  skill level travel; the trailing field carries the awakening count (#54, "a3"; empty = all unlocked). The sender's name comes from the game, not the message.
+- **Where it travels.** Guild chat only (`GUILD` addon messages, prefix `PzlPeons`). A player's helper goes out a few
+  seconds after login, whenever it changes (a new leader, another team, a level gained: the Home and Team screens re-send
+  when the share differs from the last one sent), every 10 minutes while unchanged (so guildmates' lists keep it), and
+  whenever a guildmate asks ("Ask again" sends one request; the addon also
+  asks once after login so late joiners see everyone). Nothing is sent in combat, during a chat lockdown, or more often
+  than one message every 5 seconds; a throttled send is retried a few times, then dropped. Friends outside the guild
+  (whispers, BattleTags) are not supported yet.
+- **What is accepted.** A received record is untrusted: it must carry the current wire version and a creature this build
+  knows, its numbers are read within short digit bounds and clamped to that creature's level and skill caps, and every
+  stat is recomputed locally. Malformed, oversized (over 240 bytes), unknown and own messages are dropped, and one sender
+  is read at most once a second. A helper stays listed for 30 minutes after its last record; the list keeps 40 senders.
+  The list and the pick live in the session only (a `/reload` empties them; they fill again from the guild).
+- **Borrowing.** On Home, once helpers have arrived, the slot-5 card reads "Guild (N)" and opens the Guild helpers
+  panel; "Borrow" takes one as your helper for the next run (the card then shows it, captioned "Borrowed"), "Use mine" puts
+  your own slot 5 back. The borrowed creature fills slot 5 in place of your own slot-5 creature, which stays home and
+  gets camp XP like any creature off the team. Its leader skill applies exactly like a helper's (the x8 cap still
+  holds), its stats are its owner's level and skill level, and it is on the run's team snapshot (`borrowed = { from }`,
+  no uid), so a `/reload` keeps it. It earns no XP, never joins your collection, and shows "helper from <name>" on the
+  results screen ("Half XP, helper from <name>" on a lost run). The pick stays for the next run too, until it is cleared or the helper leaves the list.
+- **Medals.** A borrowed helper is part of the team for every medal rule: a Fire helper breaks Elwynn's No Fire rule,
+  a fourth member breaks Gnomeregan's small-team rule, and the one-family rule reads its family. The Restricted medal's
+  tooltip and the Home preview judge the team with the picked helper, as the run will.
+- **Not on the tutorial run.** The first Elwynn run (its calibration assumes your own team) refuses a helper; the panel
+  is hidden until that run is done.
+- **Balance.** A team with no borrowed helper plays exactly as before: the simulator's 102 rows are byte-identical.
+
+
+### Authored evolution identities (#51)
+
+Generic evolved leaders fold their family HP bonus into a compatible existing stat effect.
+Where that stat covers several families, its family scopes are split so other families keep
+their old multipliers. Global or attribute-scoped HP remains separate from a family bonus.
+For example, Hogger the Dread grants Gnoll HP x1.65 and Beast HP x1.5, with neither repeated.
+Deep Miner's own HP is shown once as Kobold HP x1.32. Base leaders are unchanged.
+
+The three branch choices have hand-authored jobs. Their existing stat growth, art, materials,
+gold cost and shortened cooldowns stay as built. All numbers below are base skill cooldowns;
+retained skill levels shorten them by the usual rule.
+
+| Form | Active | Leader job |
+|---|---|---|
+| Elder Wolf | Rally the Pack, cd 5: Beast ATK x1.75 for 2 turns and 3 Nature orbs | Beast/Gnoll HP x1.2, Gnoll ATK x1.5, Beast ATK x1.5 rising to x2.25 at 4 combos |
+| Winter Wolf | Winter's Guard, cd 5: 40% shield for 2 turns and Fire to Frost | Beast ATK x1.5, HP x1.5, RCV x1.25; team takes 15% less damage |
+| Deep Miner | Deep Seam, cd 4: Blight to Fire, 3 Fire orbs, heal 15% max HP | Kobold HP x1.32 and RCV x1.25; team ATK x2 on a 5+ Fire match |
+| Ember Miner | Candle Line, cd 4: bottom row becomes Fire | Kobold HP x1.2; Kobold ATK x1.2 rising to x2.4 on a full Fire row |
+| Surging Elemental | Surging Tide, cd 4: Fire to Frost and 3 Frost orbs | Frost ATK x2 at 4 combos, team RCV x1.2 and Elemental HP x1.2 |
+| Rime Elemental | Icebound Wall, cd 4: delay 1 turn and make the first column Frost | Elemental HP x1.3; Frost ATK x2.25 on a connected 5+ Frost match |
+
+Five bosses get signature active upgrades: Dread Maul hits for ATK x8 and buffs Gnoll ATK
+x1.5 for 2 turns; Brotherhood Ambush keeps VanCleef's five Shadow orbs and move-time bonus
+and adds an ATK x5 Shadow strike; Quarry Breaker doubles the old slam to ATK x8 while keeping
+its delay; Warlord's Command buffs Murloc ATK x1.75 and creates three Nature and three Frost
+orbs; Overlord's Orders keeps the move-time and orb effects and charges other eligible actives
+by one turn. Haste still excludes the user and other haste skills, preventing a charge loop.
+
+### Integration rule corrections (#52, core)
+
+- Restricted attribute medals use a member's original main attribute while a temporary colour
+  change is active. Sub-attributes still count. A temporary change cannot earn or lose a medal.
+- Any continue makes the Proving Grounds HP-left contribution zero, even after healing to full.
+  Ranked parts carry the reason for the Results line: `HP left 0 (continued)`.
+- An active that makes a row or column refuses while that whole line is flooded or covered in
+  rubble. One exposed cell permits it. Refusal spends no cooldown or RNG.
+- Water and rubble recede once on floor-clearing moves too. Bomb fuses and other board clocks
+  stay frozen on those clearing moves.
+- Plus points now cap at 30 per stat, 90 total. Each point costs one material of any colour
+  plus the existing gold price (50 + 10 per point already in that stat). Spend the most-held
+  material first; ties follow the canonical Fire, Frost, Nature, Holy, Shadow material order.
+  Limit breaks still require their own colour. Existing saved plus values are clamped to 30.
+- Continue preserves the team's own temporary colour change and clears enemy colour changes.
+  Older changes without a source retain the old clear-on-continue behavior.
+- Only attribute and Heal orbs can be enhanced. Converting one to Blight, Poison or a bomb
+  removes its enhancement while keeping unrelated modifiers such as a lock.
+- The continue offer exposes a warning when the run team's mean level is at least three below
+  the dungeon recommendation (the Heroic recommendation on Heroic runs). Borrowed helpers
+  count as bodies; assists do not. Compare the unrounded mean.
+- A Candle draw of a full-skill duplicate grants one material matching the drawn creature's
+  colour instead of duplicate gold. Ordinary floor and contract duplicates keep their gold rule.
+
+### Integration review, presentation and text (#52)
+
+What the screens say after the integrated review (`docs/research/critiques/2026-11-21-pad-parity-integration.md`).
+The rules themselves are in "Integration rule corrections (#52, core)" above.
+
+- **Enemy effects on the team.** Skill Drain, Scramble, Shadow Shift, Weaken and Wither each say what they did in the
+  row over the HP bar ("Skills delayed 2 turns", "Leader swapped. Max HP 2,612", "Team attacks as Shadow", "ATK -25%").
+  A card's tooltip has one line per state: attacks as another colour and for how long (with its own colour), leading
+  or swapped out by Scramble, a skill pushed past its cooldown. A delayed cooldown counts down in red.
+- **Team chips.** Weaken (a sword), Wither and the Veil each have their own icon, so a chip that has shrunk to its turn
+  count still says which it is. Skill Drain has a chip while any skill is past its cooldown ("Delayed +2", a pocket
+  watch), Scramble has one ("Swapped 2"), and so does an attribute change ("As Shadow 1"): a
+  debuff when an enemy made it, a buff when the team's own skill did, neutral for a run saved before the core marked
+  the source. A second chip row was not built: the HP bar and the board are 10 px apart and a row needs 17, so it
+  waits for a battle layout with that room.
+- **One-time hints wait for enemy labels.** A hint that would sit in the band over the models is held while an enemy
+  label ("Ambush!", an action's name, "ENRAGED!") still plays there, and shows when the last one has gone, about a
+  second later. Its flag is spent only when it shows. Hit numbers do not hold a hint back, and the first-run tutorial
+  hints are never held.
+- **Threshold absorb.** Its plate reads "Heals from hits of 3,000+" ("Heals: hits 3,000+" or "Heals at 3,000+" in a
+  narrow column), and the intent and the enemy tooltip use the same words. "Absorbs Fire" keeps its wording, so the two
+  rules on Heroic Foe Reaper no longer share a name.
+- **Flood counter.** The turn count on a flooded cell is in the lower left corner. The padlock keeps the lower right,
+  the sparkle the upper left and a bomb's fuse the centre, so all four can show on one orb.
+- **Candles on Results.** A line under gold and XP: "+8 Candles: first clear 3, 3 medals 3, first win today 2". It
+  lists each source while they fit, then groups the medals, then says "from N rewards"; its tooltip always lists
+  every grant. No line when the run paid none.
+- **Materials.** The five items are called materials everywhere, by name. Results says "Material: Rime Pearl x2"
+  (a first clear's item is still "Trophy:"). The gold tooltip on Home and Team and the Candle tooltip list all five
+  counts once the player holds one, and the Upgrades panel shows them as a row of icons with the creature's own
+  material lit. The shop's section is "Materials".
+- **Medal chips on Results** are as wide as their text, so "Restricted +450" keeps its gold beside two others.
+- **Creature Book.** Three creatures choose between two forms, and the one not taken can never be owned. Once the
+  other form is owned it reads "Branch not taken. Yours became Winter Wolf.", shows its full page, and counts as
+  owned, so the book can reach its total. While a second copy of the base is still unevolved, the form stays "seen".
+  A seen evolved form says "Evolve Timber Wolf to see its stats, skills and story." (a form is never recruited).
+- **Form skill names.** The 36 generated forms have an active and a leader skill name of their own (Black Drake:
+  *Drake's Breath*, *Dragon's Feast*). The contract-only Fire/Nature elemental is Harvest Watcher (key
+  `harvest_reaper`), so the evolved Harvest Golem is the only Harvest Reaper.
+- **The Proving Grounds card** shows the next rank and what it takes ("Scored: rank S from 1,700 points" before a
+  scored win, then "Best rank A: 1,693 points    S from 1,700"), from the content's thresholds. Its tooltip lists every
+  threshold and the weekly Candle.
+- **A new best score pays 1 Candle, once a week per ranked dungeon** (`Economy.SOURCES.rankedBest`). "Best" is the
+  all-time personal best, and the first scored win counts. The key lives until the weekly reset, so a second best in
+  the same week pays nothing. Like the Heroic and daily grants it needs a clock.
+- **Small fits.** The MVP line keeps 8% spare room before it shows the share, the guild helpers panel says "You share
+  your leader" on its caption, and the Recruit button's tooltip names the shop.
+- **Bindings for the core half.** A row or column skill on a fully covered line shows "That line is covered by water
+  or rubble." over its card. A continued ranked run's parts line ends "HP left 0 (continued)". The Upgrades rows show
+  the core's cap (30) and the material the next point takes. The continue offer has a line for a team three or more
+  levels under the recommendation. A draw-pool row at full skill says a copy pays a material.
+
+## Shape awakenings, resists, killers, Awoken Bind and latent awakenings (#6, #7, #17, #34)
+
+### Shape awakenings (#6)
+
+A shape pays nothing by itself; these awakenings make it pay. When one pays, the board calls it out under the combo label
+("4 Orbs!", "Row!", "L Heal!", "Void Piercer!", Combat.markShapes marks the combo with `paid`).
+
+| Awakening | Scope | Effect per copy |
+|---|---|---|
+| Two-Pronged Attack | self | each combo of exactly 4 orbs of the creature's main colour leaves its main attack and hits as an attack of its own, single-target (never a mass attack), x1.5 per copy. Main colour only; the same-colour sub attack still counts every combo |
+| Fire / Frost / Nature / Holy / Shadow Row | team | every attack of that colour (main or sub) x(1 + 0.1 x copies x full rows of that colour this turn) |
+| L-Shape Heal | team | a Heal combo that is an L heals x(1 + 0.25 x copies), and every bind loses 1 turn per copy |
+| Void Piercer | self | when the creature's main colour makes a 3x3 box, its main attack ignores damage void (the hit says PIERCE). Damage absorb and Resolve still apply |
+
+### Resists, killers and Recover Bind (#7)
+
+- Resist Bind (self, 50% per copy: two copies make the creature immune), Resist Blight, Resist Poison and Resist Rush (team, 20% per copy, adding up to
+  at most 100%) give a chance to shrug off that enemy action. One roll per action (a bind: one per member, with that member's own chance), drawn
+  from the run's generator when the action lands, never when it is shown. A chance of 0 or 100% draws no number, so a team without resists plays
+  the same numbers as before. A resisted Blight changes no orb; a resisted poison, rush or bind leaves no status. The battle says "Resisted" over
+  the HP bar (team-wide) or above the card (a bind). The intent still shows what the enemy will try.
+- Killer <family> (self): the creature's hits on an enemy of that family x3 per copy, after the attribute multiplier and before shields and DEF.
+  The hit number is tagged KILLER. Every enemy has a family in `Content/Enemies.lua`: the creature families plus humanoid, demon and trogg. Killers
+  exist for Beasts, Undead, Machines, Elementals, Naga and Defias.
+- Recover Bind (team): a Heal combo of 5+ orbs takes 2 turns per copy off every bind, after the heal and before the statuses tick.
+
+### Awoken Bind (#17)
+
+An enemy action (`awoken_bind`, "Awoken Bind": awakenings off for 3 moves) that switches off every awakening of the team while it lasts: the per-turn
+ones (orbs, combos, time, shapes, resists, killers, Recover Bind). Stat awakenings and Skill Boost act at the start of the run and stay. Latent
+awakenings stay on: they are the creature's own training. A recast keeps the longer of the two counts. It ticks with the other team statuses, and any
+Heal combo of 5+ orbs (no awakening needed) takes one more turn off. A continue clears it like the other debuffs. The battle shows a red debuff chip
+with a greyed awakening icon and the turns left ("Awakenings off 3"), and the team HP tooltip says how to end it sooner.
+
+Heroic Archmage Arugal opens with a 2-move Awoken Bind (`arugal_awoken_bind`, his `heroicTeamAction`): the team's awakenings are off for the first two moves against him (3 moves at first; see Pacing). Normal Shadowfang is unchanged.
+
+### Latent awakenings (#34)
+
+- Every creature has latent slots by rarity: 2, 3 and 4 for 1 to 3 stars, 6 for an evolved 4-star form. A slot holds a latent token:
+  Latent HP +3%, Latent Attack +2%, Latent Recovery +6% (that creature), Latent Bind Resist 10% (that creature), Latent Blight / Poison / Rush Resist 5%
+  (team-wide, adding to the awakenings'), and Latent Beast / Undead / Machine / Elemental / Naga / Defias Killer x1.5 (that creature; takes 2 slots).
+- Tokens drop: when you win a dungeon you have cleared before, each floor has a 10% chance of one, chosen equally from the 13 kinds, on a generator of
+  its own (`run.latentRng`, like the materials': it never moves combat, recruit or material numbers). Kept on a victory only, listed with the other items.
+- The Candle shop sells the seven one-slot tokens for 2 Candles each (the Upgrades section). Killers only drop.
+- On the Team screen a strip of small squares under the portrait shows the slots; a click opens the latent panel: the slots on top (a click on a filled
+  slot gives its token back) and every kind of token below with how many you hold (a click puts one in). Changes are refused during a run; a run
+  takes the creature's latents at its start. Latents carry through evolution.
+
+### What carries them
+
+Generated evolved forms (`Content/Evolutions.lua`, `ns.FormAwakenings`) get one each on top of their base's list and Enhanced Orbs: Two-Pronged on the
+Reef Runner, Deep Miner, Elder Wolf and Defias Enforcer; L-Shape Heal on the Riverpaw Elder and Deep Oracle; Rows on the Surging Elemental (Frost), Ember
+Miner (Fire), Electro 9000 (Nature), Twilight Adept (Shadow) and Shire Steward (Holy); Void Piercer on the Blazing Elemental and Black Drake; Recover
+Bind on the Moonfang Mender; Machine, Undead and Naga Killer on the Gearmaster, Grave Warden and Deep Warlord; Resist Poison, Blight, Bind and Rush on
+the Irradiated Veteran, Granite Elemental, Forest Guardian and Restless Wraith. Four recruits swap one entry: the Riverpaw Brute adds Two-Pronged, Hogger
+has Beast Killer for Enhanced Attack, Rhahk'Zor Two-Pronged for an Enhanced HP, Ghamoo-ra Resist Bind for an Enhanced HP.
+
+### Pacing
+
+None of these creatures is on a team of the default balance sim (starter squads, their evolved leaders, the helpers and the rosters), so
+`sim.lua 30` is byte-identical before and after (checked). The only change the sim sees is Heroic Arugal's opener:
+`sim.lua 30 160 "shadowfang heroic"` before and after (win % / mean winning turns; murloc / kobold / peon, each with its helper):
+
+| Heroic Shadowfang | Before | After |
+|---|---|---|
+| L20 unevolved leader | 40 / 13 / 23 (16.9 / 19.8 / 17.4) | 30 / 10 / 20 (16.9 / 21.3 / 17.5) |
+| L20 evolved leader | 87 / 53 / 83 (14.4 / 17.4 / 13.5) | 70 / 43 / 83 (14.8 / 17.4 / 13.8) |
+| L22 unevolved leader | 40 / 13 / 23 | 30 / 10 / 20 |
+| L22 evolved leader | 83 / 60 / 90 (14.2 / 16.7 / 13.7) | 80 / 57 / 90 (14.5 / 16.8 / 13.9) |
+
+With 3 moves, evolved leaders at the recommended level 20 pooled 65% (from 74%), and the Kobold squad fell from 53 to 43%. Decision: Arugal's
+bind lasts 2 moves (`arugal_awoken_bind`). Re-measured on the merged tree (feat/pad-parity at 5bded1f plus this work, same command):
+
+| Heroic Shadowfang, 2 moves | 5bded1f (no Awoken Bind) | With Arugal's 2-move bind |
+|---|---|---|
+| L20 unevolved leader | 40 / 13 / 23 (16.9 / 19.8 / 17.4) | 30 / 7 / 17 (17.3 / 20.0 / 17.0) |
+| L20 evolved leader | 87 / 53 / 83 (14.4 / 17.4 / 13.5) | 80 / 50 / 87 (14.6 / 17.5 / 13.8) |
+| L22 unevolved leader | 40 / 13 / 23 | 30 / 7 / 17 |
+| L22 evolved leader | 83 / 60 / 90 (14.2 / 16.7 / 13.7) | 80 / 60 / 90 (14.3 / 16.4 / 13.9) |
+
+Pooled, evolved leaders at level 20 are 72% (74% without the bind); the Kobold squad's evolved row is 50%, within a run of 30 of its 53%.

@@ -39,8 +39,10 @@ node --test tools/emulator/test/                      # headless smoke tests
 | Reload | `/reload`: fires `PLAYER_LOGOUT`, writes the TOC's `## SavedVariables` (WTF-style Lua text) to `localStorage`, then rebuilds the UI with a fresh Lua state. |
 | Reset SV | Deletes this addon's saved data and boots fresh (no logout save). |
 | Enter / Leave combat | Fires `PLAYER_REGEN_DISABLED` (before `InCombatLockdown()` turns true, like the client) and `PLAYER_REGEN_ENABLED`. |
+| World event... | Fires the client events of ordinary play: a kill with its experience line (one or fifty), a grey kill, a quest turn-in, a level-up, a discovered area, a dungeon or raid boss, a finished battleground, or moves the server clock a day or a week. |
 | UI scale, Screen | `UIParent` scale (0.64 is the client minimum) and the emulated resolution. Fires `UI_SCALE_CHANGED` and `DISPLAY_SIZE_CHANGED`. |
 | Slash box | Runs slash commands (`/pp`, `/run`, `/dump`, `/reload`). Enter in the page focuses it. |
+| Guild message box | Injects a `CHAT_MSG_ADDON` from a player named Guildmate on channel GUILD, with the first prefix the addon registered (`prefix|text` names another). Any size, so malformed and oversized messages can be tried. |
 | Compartment | Calls the TOC's `AddonCompartmentFunc`. Hovering calls `...OnEnter` / `...OnLeave`. |
 | Inspector | Outlines every visible frame (gold = mouse enabled). Hover shows the top-most frame under the cursor, including frames that are not mouse enabled. Click pins it in the Frame tab, which shows the rect, anchors, strata/level, scripts and regions. |
 | Pause / Step | Freezes the clock and advances one 1/60 s frame. |
@@ -84,6 +86,15 @@ World methods:
 - `clickFrame(frameOrName)`, `hover(frameOrName)`, `centerOf(frameOrName)`, `uiRect(region)`
 - `keyDown(key)` (`'Escape'`, `'ENTER'`, `'A'`, ...), `keyUp(key)`, `typeText(str)`, `setModifiers({ shift, ctrl, alt })`
 - `runSlash(text)`, `reload()`, `logout()`, `saveVariables()`, `lua(code)`
+- The world outside the UI, for addons that react to ordinary play. Each helper fires the events the client fires for that moment, with the
+  documented payloads:
+  - `killUnit({ name, xp = 45, guid, xpFirst, bonus })`: `PARTY_KILL`, then the `CHAT_MSG_COMBAT_XP_GAIN` line (`xp: 0` is a grey kill with no
+    line; `xpFirst` sends the line first; `bonus` adds the rested suffix). `gainExperience(xp)` is the unnamed line of a quest.
+  - `turnInQuest(questID, xp, money)`, `levelUp(level?)`, `discoverArea(name, xp?)`, `infoMessage(text)`.
+  - `killBoss(encounterID, name, { level, success, difficulty, size })`: `ENCOUNTER_START`, `ENCOUNTER_END` and, on a kill, `BOSS_KILL`;
+    `UnitLevel("boss1")` is `level` meanwhile (-1 = skull). `finishMatch(winner)`: `PVP_MATCH_COMPLETE`.
+  - `setInstance('party' | 'raid' | 'pvp' | 'arena' | null)` (`IsInInstance`), `setPlayer({ guid, name, level })` (another character of the
+    same account), `setServerTime(t)` / `advanceServerTime(seconds)` (`GetServerTime`; `createWorld({ serverTime })` pins it from the start).
 - `getErrors()`, `clearErrors()`, `getWarnings()`, `getChat()`, `getSounds()`, `getMissingGlobals()`, `getMissingArt()`
 - `textFit({ tightPct })`: the visible strings the client would cut off (see "Text metrics")
 - `getFrame(name)`, `findFrames(pred)`, `findRegions(pred)`, `findText(substring)`, `dumpTree({ visibleOnly, regions })`
@@ -254,9 +265,20 @@ Supported controls:
 - Frames and screen: `CreateFrame`, `CreateFont`, `GetScreenWidth/Height`, `GetPhysicalScreenSize`.
 - Cursor and keys: `GetCursorPosition`, `GetScaledCursorPosition`, `IsMouseButtonDown`, `GetMouseFoci`,
   `IsShift/Control/Alt/ModifierKeyDown`.
-- Time: `GetTime` (driven by the emulated clock), `GetTimePreciseSec`, `debugprofilestart/stop`, `GetServerTime`,
+- Time: `GetTime` (driven by the emulated clock), `GetTimePreciseSec`, `debugprofilestart/stop`, `GetServerTime` (the real clock, or the
+  pinned one), `C_DateAndTime.GetSecondsUntilWeeklyReset/DailyReset` (a fixed grid: daily 15:00 UTC, weekly Tuesday 15:00 UTC),
   `C_Timer.After/NewTimer/NewTicker` (handles with `Cancel` and `IsCancelled`), `RunNextFrame`.
 - Combat: `InCombatLockdown`, `UnitAffectingCombat`.
+- Addon messages: `C_ChatInfo.RegisterAddonMessagePrefix` (result codes as the client's enum: 0 registered, 1 duplicate, 2 an
+  empty or over-16-character prefix), `IsAddonMessagePrefixRegistered`, `SendAddonMessage` (0 success; 1 unregistered prefix;
+  2 empty or over 255 bytes; 4 unknown chat type; 5 PARTY/RAID with no group; 6 a whisper without a target; 10 GUILD when the
+  world was created with `inGuild: false`; 11 while `world.chatLockdown` is set; 12 a whisper to nobody linked; 3 past a burst
+  of 10 sends, refilled one per second), `InChatMessagingLockdown`. Worlds joined with `world.link(other)` are guildmates: a
+  GUILD send reaches every peer and echoes back to the sender, a WHISPER reaches the peer whose first name matches, each as
+  `CHAT_MSG_ADDON(prefix, text, channel, sender, target, 0, 0, "", 0)` on the receiver's next frame, and only for a prefix
+  that session registered. `world.receiveAddonMessage(prefix, text, channel, sender)` injects a raw message with no checks.
+  `createWorld({ playerName, realmName, inGuild })` names the player (`UnitName`, `UnitFullName`, `GetRealmName`, `IsInGuild`).
+  The throttle numbers and the echo are modelling choices, not client facts (docs/CLIENT_CHECKS.md).
 - Sound: `PlaySound`, `PlaySoundFile`, `StopSound`, `SOUNDKIT`.
 - UI glue: `UISpecialFrames`, `SlashCmdList`/`SLASH_*`, `CloseSpecialWindows`, `StaticPopupDialogs`/`StaticPopup_Show`.
 - Addon info: `C_AddOns` (`GetAddOnMetadata` from the TOC, `IsAddOnLoaded`, ...), `GetAddOnMetadata`,
@@ -271,7 +293,9 @@ Supported controls:
 - Debugging: `DevTools_Dump` (`/dump`).
 - Event helpers: `EventUtil.ContinueOnAddOnLoaded`.
 - Tooltip helpers: `GameTooltip_SetDefaultAnchor` and the `GameTooltip_Add*` helpers.
-- Player info: `UnitName`, `UnitClass`, `UnitLevel` and `UnitGUID` return a fixed "Peon", plus `GetLocale` and `GetRealmName`.
+- Player info: `UnitName`, `UnitClass`, `UnitLevel` and `UnitGUID` describe `world.player` (a level 60 "Peon" by default), `IsInInstance`
+  follows `world.instance`, plus `GetLocale` and `GetRealmName`.
+- Client strings: `COMBATLOG_XPGAIN_FIRSTPERSON` (and `_UNNAMED`, `_EXHAUSTION1`), `ERR_ZONE_EXPLORED`, `ERR_ZONE_EXPLORED_XP` (enUS).
 - Events: `ADDON_LOADED(addon)` fires after the files run and SavedVariables are assigned. `PLAYER_LOGIN` follows, then
   `PLAYER_ENTERING_WORLD(isInitialLogin, isReloadingUi)`. `PLAYER_LOGOUT` fires on reload and when the page unloads.
 

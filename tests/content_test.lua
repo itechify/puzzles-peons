@@ -1,4 +1,11 @@
 local T, ns = ...
+-- Revision 9: the chain of dungeons these checks were written for. The score-ranked Proving Grounds has no
+-- boss, Heroic or full medal set; tests/ranked_test.lua checks it.
+local function chainOrder()
+  local out = {}
+  for _, k in ipairs(ns.DungeonOrder) do if not ns.Dungeons[k].ranked then out[#out + 1] = k end end
+  return out
+end
 -- Content integrity: every reference resolves, every entry has its presentation fields, the tutorial
 -- works, and every description renders without Lua-version-specific number formatting.
 local Board, RNG, Describe = ns.Board, ns.RNG, ns.Describe
@@ -34,7 +41,7 @@ T.test("creatures reference real skills, items and evolutions", function()
     end
     if c.evolvesTo then
       T.ok(ns.Creatures[c.evolvesTo], key .. " evolvesTo")
-      T.ok(ns.Items[c.evolveItem] and ns.Items[c.evolveItem].kind == "trophy", key .. " evolveItem")
+      T.ok(ns.Items[c.evolveItem] and (ns.Items[c.evolveItem].kind == "trophy" or ns.Items[c.evolveItem].kind == "material"), key .. " evolveItem")
     end
   end
 end)
@@ -54,9 +61,9 @@ T.test("three starter squads of four, each leader evolves with a different troph
 end)
 
 T.test("enemies reference real actions and recruits; every action is well formed", function()
-  local ACTION = { attack = true, blight = true, poison = true, bind = true, shield = true, absorb = true,
+  local ACTION = { skillDelay = true, leaderSwap = true, atkDown = true, rcvDown = true, attributeChange = true, attack = true, blight = true, poison = true, bind = true, shield = true, absorb = true,
     comboShield = true, haste = true, heal = true, wait = true, convert = true, phase = true, veil = true,
-    flood = true, bombs = true }
+    flood = true, bombs = true, damageVoid = true, damageAbsorb = true, resolve = true, lock = true, poisonOrbs = true, dim = true, hide = true, clouds = true, tape = true, spinners = true, forceStart = true, awokenBind = true }
   for _, key in ipairs(sortedKeys(ns.EnemyActions)) do
     local a = ns.EnemyActions[key]
     T.ok(ACTION[a.action], key .. " action")
@@ -69,6 +76,8 @@ T.test("enemies reference real actions and recruits; every action is well formed
     T.ok(ORB[e.attr], key .. " attr")
     T.ok(#e.pattern > 0, key .. " pattern")
     for _, a in ipairs(e.pattern) do T.ok(ns.EnemyActions[a], key .. " pattern " .. a) end
+    if e.heroicTeamAction then T.ok(ns.EnemyActions[e.heroicTeamAction], key .. " heroic team action") end
+    if e.heroicPreemptive then T.ok(ns.EnemyActions[e.heroicPreemptive], key .. " heroic preemptive") end
     if e.preemptive then T.ok(ns.EnemyActions[e.preemptive], key .. " preemptive") end
     for _, th in ipairs(e.thresholds or {}) do
       T.ok(th.below > 0 and th.below < 1, key .. " threshold")
@@ -89,7 +98,7 @@ end)
 T.test("dungeons: floors resolve, bosses are fixed, unlocks chain, trophies exist", function()
   local expected = { elwynn = { 4, "hogger" }, westfall = { 5, "foe_reaper_4000" }, deadmines = { 6, "edwin_vancleef" },
     shadowfang = { 6, "archmage_arugal" }, blackfathom = { 6, "akumai" }, gnomeregan = { 6, "mekgineer_thermaplugg" } }
-  for _, key in ipairs(ns.DungeonOrder) do
+  for _, key in ipairs(chainOrder()) do
     local d = ns.Dungeons[key]
     T.eq(#d.floors, expected[key][1], key .. " floors")
     T.eq(d.floors[#d.floors].boss, expected[key][2], key .. " boss")
@@ -249,7 +258,13 @@ T.test("every creature has a source: starters, evolutions, or the recruit of a r
   for _, key in ipairs(sortedKeys(ns.Creatures)) do
     local c = ns.Creatures[key]
     if not starter[key] and not c.evolvedFrom and not c.retired then
-      T.ok(dropped[key], key .. " is not the recruit of any enemy reachable in a dungeon")
+      if c.contractOnly then
+        -- Contract-only creatures (Content/ActiveFx.lua) come from the contract board, never from a drop.
+        T.ok(not dropped[key], key .. " is contract-only but also drops")
+        T.ok(ns.Progression.contractable(key), key .. " must be a contract target")
+      else
+        T.ok(dropped[key], key .. " is not the recruit of any enemy reachable in a dungeon")
+      end
     end
     if c.retired then T.ok(not dropped[key], key .. " is retired but still drops") end
   end
@@ -260,12 +275,13 @@ T.test("every creature has a source: starters, evolutions, or the recruit of a r
   T.eq(dropped.skeleton, nil, "Skeleton is cut")
 end)
 
-T.test("every creature and enemy has a distinct icon", function()
+T.test("base creatures and enemies have distinct icons; forms may keep their base portrait", function()
   local byIcon = {}
   for _, key in ipairs(sortedKeys(ns.Creatures)) do
     local icon = ns.Creatures[key].icon
-    T.ok(not byIcon[icon], key .. " shares its icon with " .. tostring(byIcon[icon]))
-    byIcon[icon] = key
+    local base = ns.Creatures[key].evolvedFrom
+    T.ok(not byIcon[icon] or (base and ns.Creatures[base].icon == icon), key .. " shares its icon with " .. tostring(byIcon[icon]))
+    if not ns.Creatures[key].evolvedFrom then byIcon[icon] = key end
   end
   local enemyIcon = {}
   for _, key in ipairs(sortedKeys(ns.Enemies)) do
@@ -305,7 +321,7 @@ end)
 
 T.test("evolution card text names the level, trophy and gold", function()
   T.eq({ Describe.evolveNeeds("murloc_tidehunter") }, { "Needs: level 12 + Foe Reaper Core", "600 gold" })
-  T.eq(Describe.evolveNeeds("timber_wolf"), nil)
+  T.eq(Describe.evolveNeeds("skeleton"), nil)
   T.eq({ Describe.skillLevel("murloc_tidehunter", 2) }, { "Skill Lv 2: cd 5->3", true })
   T.eq({ Describe.skillLevel("murloc_tidehunter", 1) }, { "Skill Lv 1: cd 5->4", false })
   T.eq(Describe.skillLevel("murloc_tidehunter", 0), nil)
@@ -339,4 +355,45 @@ T.test("dungeon likely drops: every recruit with its chance, boss first on a fir
   T.eq(again[1].key, "timber_wolf", "pity can lift a recruit above the boss")
   cleanText(Describe.dropsLine(again), "drops line")
   T.ok(Describe.dropsLine(again):find("^Likely drops: Timber Wolf 30%%"), Describe.dropsLine(again))
+end)
+
+-- Names a player sees side by side (#52): two creatures never share a name, and a form's skills are never
+-- just the form's own name ("Black Drake. Active: Black Drake. Leader skill: Black Drake.").
+T.test("creature names are unique", function()
+  local byName = {}
+  for key, c in pairs(ns.Creatures) do
+    T.ok(type(c.name) == "string" and c.name ~= "", key .. " has a name")
+    T.ok(not byName[c.name], "two creatures are named " .. c.name .. ": " .. tostring(byName[c.name]) .. " and " .. key)
+    byName[c.name] = key
+  end
+end)
+
+T.test("no skill of an evolved form is named after the creature, and form skills keep a name of their own", function()
+  local forms = 0
+  for key, c in pairs(ns.Creatures) do
+    if c.evolvedFrom then
+      forms = forms + 1
+      local base = ns.Creatures[c.evolvedFrom]
+      local active, leader = ns.Actives[c.active], ns.Leaders[c.leader]
+      T.ok(active.name ~= c.name, key .. ": the active skill is named after the creature")
+      T.ok(leader.name ~= c.name, key .. ": the leader skill is named after the creature")
+      -- The form's skills are upgrades, so they do not reuse the base's names either.
+      T.ok(active.name ~= ns.Actives[base.active].name, key .. ": the active keeps the base's name " .. active.name)
+      T.ok(leader.name ~= ns.Leaders[base.leader].name, key .. ": the leader skill keeps the base's name " .. leader.name)
+      cleanText(active.name, key .. " active name")
+      cleanText(leader.name, key .. " leader name")
+      T.ok(#active.name <= 22 and #leader.name <= 22, key .. ": a skill name is over 22 characters")
+    end
+  end
+  T.ok(forms >= 42, "every evolved form was checked (" .. forms .. ")")
+end)
+
+T.test("skill names are unique among actives and among leader skills", function()
+  for label, list in pairs({ active = ns.Actives, leader = ns.Leaders }) do
+    local seen = {}
+    for key, def in pairs(list) do
+      T.ok(not seen[def.name], "two " .. label .. " skills are named " .. tostring(def.name) .. ": " .. tostring(seen[def.name]) .. " and " .. key)
+      seen[def.name] = key
+    end
+  end
 end)
