@@ -500,8 +500,8 @@ T.test("v7 -> v8: Blackfathom opens for a save that cleared Shadowfang, Gnomereg
   end
   local saved = v7(2)
   local m = Game.init(Util.deepCopy(saved))
-  T.eq(Save.CURRENT, 8)
-  T.eq(m.version, 8)
+  T.eq(Save.CURRENT >= 8, true)
+  T.eq(m.version, Save.CURRENT)
   T.eq(m.profile.dungeons.blackfathom, { unlocked = true, clears = 0 })
   T.eq(m.profile.dungeons.gnomeregan, nil)
   T.eq(ns.Profile.isUnlocked(m.profile, "gnomeregan"), false)
@@ -519,11 +519,11 @@ T.test("v7 -> v8: Blackfathom opens for a save that cleared Shadowfang, Gnomereg
   -- Garbage does not break it.
   local junk = Save.migrate({ version = 7, profile = { dungeons = { shadowfang = "x" } } })
   T.eq(junk.version, Save.CURRENT)
-  -- Older saves pass through every migration to v8.
+  -- Older saves pass through every migration to the current version.
   local v5 = v7(1)
   v5.version = 5
   local mm = Game.init(v5)
-  T.eq(mm.version, 8)
+  T.eq(mm.version, Save.CURRENT)
   T.eq(mm.profile.dungeons.blackfathom, { unlocked = true, clears = 0 })
 end)
 

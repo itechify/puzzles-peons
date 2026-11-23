@@ -5,8 +5,13 @@ local ADDON, ns = ...
 local Profile = {}
 ns.Profile = Profile
 
-Profile.TEAM_SIZE = 5
-Profile.HELPER_SLOT = 5   -- the helper: its leader skill applies alongside the slot-1 leader's
+-- A team is five of the player's own creatures (slots 1 to 5, slot 1 the leader) plus a helper on the right (#62).
+-- Saved teams hold only the five own slots. The helper is never one of the player's creatures: it is borrowed for one
+-- run (a friend's, a guildmate's or a wandering adventurer's record, Game.startRun opts.helper), so it has no place
+-- in profile.teams. Its leader skill applies alongside the slot-1 leader's.
+Profile.TEAM_SIZE = 5     -- own slots in a saved team
+Profile.HELPER_SLOT = 6   -- the borrowed helper's place at the right end of a team row
+Profile.ROW_SIZE = 6      -- the most members a run can have: five own creatures and the helper
 Profile.MAX_TEAMS = 5     -- saved teams: profile.teams always holds this many tables (an empty one is a free place)
 
 function Profile.new()
@@ -31,6 +36,7 @@ function Profile.new()
                     -- (the Creature Book, #36). Optional: nil on an older save, filled by Profile.repair.
     draws = nil,     -- recruit draws: { rng, pity, count } (Core/Draws.lua); nil until the first draw
     economy = nil,   -- Candles: balance, meter, weekly caps, keys and ledger (Core/Economy.lua); nil until the first grant
+    adventurers = nil, -- wandering adventurers (#62, Core/Adventurers.lua): { seed, day }; nil until the UI first stamps a day
   }
 end
 
@@ -269,6 +275,8 @@ function Profile.repair(p)
   if p.economy ~= nil and ns.Economy then p.economy = ns.Economy.repair(p.economy) end
   -- Recruit draws (Core/Draws.lua): optional, nil until the first draw.
   if p.draws ~= nil and ns.Draws then p.draws = ns.Draws.repair(p.draws) end
+  -- Wandering adventurers (#62): optional seed and day stamp.
+  if p.adventurers ~= nil and ns.Adventurers then p.adventurers = ns.Adventurers.repair(p.adventurers) end
   if p.lastSpend ~= nil then
     local n = tonumber(p.lastSpend)
     p.lastSpend = n and math.floor(n) or nil
@@ -363,21 +371,6 @@ function Profile.teamUids(p, teamIdx)
     if e and ns.Creatures and ns.Creatures[e.key] then out[#out + 1] = uid end
   end
   return out
-end
-
--- The uid in the helper slot (slot 5) of a team, when it holds a known creature and the team has
--- a leader in slot 1. nil otherwise.
-function Profile.helperUid(p, teamIdx)
-  local team = p.teams and p.teams[teamIdx or p.activeTeam]
-  if type(team) ~= "table" then return nil end
-  local uid = team[Profile.HELPER_SLOT]
-  local lead = team[1]
-  local function known(u)
-    local e = u and p.collection[u]
-    return e and ns.Creatures and ns.Creatures[e.key] and true or false
-  end
-  if known(uid) and known(lead) and uid ~= lead then return uid end
-  return nil
 end
 
 function Profile.isUnlocked(p, dungeonKey)

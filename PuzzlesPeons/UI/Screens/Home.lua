@@ -28,7 +28,8 @@ local ROW_H, ROW_GAP = 80, 4
 local LIST_H = ROW_H * 3 + ROW_GAP * 2   -- 248
 local BANNER_H = 32
 local TEAM_H = 172
-local TEAM_CARD, TEAM_CARD_GAP = 48, 12
+-- Six team cards (#62): the five own ones TEAM_CARD_GAP apart, the borrowed helper after TEAM_HELPER_GAP.
+local TEAM_CARD, TEAM_CARD_GAP, TEAM_HELPER_GAP = 48, 4, 12
 local TEXT_X = 68                    -- dungeon row: text column, right of the icon well
 local TEXT_W = INNER - TEXT_X - 12   -- 304
 local START_W = 88
@@ -77,6 +78,7 @@ HU.BANNER_H = BANNER_H
 HU.TEAM_H = TEAM_H
 HU.TEAM_CARD = TEAM_CARD
 HU.TEAM_CARD_GAP = TEAM_CARD_GAP
+HU.TEAM_HELPER_GAP = TEAM_HELPER_GAP
 HU.TEXT_X = TEXT_X
 HU.TEXT_W = TEXT_W
 HU.START_W = START_W

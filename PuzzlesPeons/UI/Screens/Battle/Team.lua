@@ -8,6 +8,7 @@ local CW = BU.CW
 local CARD_W = BU.CARD_W
 local TEAM_Y = BU.TEAM_Y
 local CARD_GAP = BU.CARD_GAP
+local HELPER_GAP = BU.HELPER_GAP
 local CARD_H = BU.CARD_H
 local HP_Y = BU.HP_Y
 local HP_H = BU.HP_H
@@ -60,19 +61,42 @@ local function teamAttrChange(vm)
   return attr, turns, n, source
 end
 
+-- A team of six (#62): Profile.ROW_SIZE places, the five own ones 2 px apart and the helper's after a wider gap.
+-- Cards are indexed like run.team (card k shows member k, which is what every event's slot means); a card's place in
+-- the row is its index, except that the helper always stands in the last place, also on a team with empty own slots.
+local PLACES = (ns.Profile and ns.Profile.ROW_SIZE) or 6
+BU.TEAM_PLACES = PLACES
+
+-- The x of a place (1 to PLACES) in the strip.
+local function placeX(place)
+  local total = PLACES * CARD_W + (PLACES - 2) * CARD_GAP + HELPER_GAP
+  local x0 = floor((CW - total) / 2)
+  local x = x0 + (place - 1) * (CARD_W + CARD_GAP)
+  if place == PLACES then x = x + HELPER_GAP - CARD_GAP end
+  return x
+end
+BU.placeX = placeX
+
+-- The place member k of the view's team stands in: the helper's is the last one, everyone else's its own index.
+local function placeOf(vm, k)
+  local m = vm and vm.team and vm.team[k]
+  if m and m.helper then return PLACES end
+  return math.min(k, PLACES)
+end
+BU.placeOf = placeOf
+
 local function buildTeam(s)
   s.cards = {}
-  local total = 5 * CARD_W + 4 * CARD_GAP
-  local x0 = floor((CW - total) / 2)
-  for slotIdx = 1, 5 do
+  for slotIdx = 1, PLACES do
     local c = CreateFrame("Button", nil, s.inner)
     c:SetSize(CARD_W, CARD_H)
-    c:SetPoint("TOPLEFT", s.inner, "TOPLEFT", x0 + (slotIdx - 1) * (CARD_W + CARD_GAP), -TEAM_Y)
+    c:SetPoint("TOPLEFT", s.inner, "TOPLEFT", placeX(slotIdx), -TEAM_Y)
     c:RegisterForClicks("LeftButtonUp")
     c.slot = slotIdx
-    c.baseX, c.baseY = x0 + (slotIdx - 1) * (CARD_W + CARD_GAP), -TEAM_Y
+    c.baseX, c.baseY = placeX(slotIdx), -TEAM_Y
     local bg = solid(c, "BACKGROUND", 0.08, 0.07, 0.06, 0.9)
     bg:SetAllPoints()
+    c.bg = bg
     local glow = c:CreateTexture(nil, "BACKGROUND", nil, 2)
     glow:SetTexture(ns.OrbArt.Media("glow"))
     glow:SetBlendMode("ADD")
@@ -183,22 +207,31 @@ local function buildTeam(s)
   end
 end
 
--- A dim frame where a slot has no member, so a four-card team keeps its row even. It is a child of the
--- team HP bar, so it shows and hides with the run's widgets, and it takes no mouse.
+-- A dim frame in every place no member stands in, so a four-card team keeps its row even (the helper's place stays
+-- dim when the run has no helper). It is a child of the team HP bar, so it shows and hides with the run's widgets, and
+-- it takes no mouse.
 local function buildEmptySlots(s)
-  for slotIdx = 1, 5 do
-    local c = s.cards[slotIdx]
+  s.emptySlots = {}
+  for place = 1, PLACES do
     local e = CreateFrame("Frame", nil, s.hp)
     e:SetSize(58, 58)
-    e:SetPoint("TOPLEFT", s.inner, "TOPLEFT", c.baseX + (CARD_W - 58) / 2, c.baseY - 2)
+    e:SetPoint("TOPLEFT", s.inner, "TOPLEFT", placeX(place) + (CARD_W - 58) / 2, -TEAM_Y - 2)
     local edge = solid(e, "BACKGROUND", 0.32, 0.27, 0.2, 0.5)
     edge:SetAllPoints()
     local bg = solid(e, "BORDER", 0.05, 0.045, 0.04, 0.75)
     bg:SetPoint("TOPLEFT", 1, -1)
     bg:SetPoint("BOTTOMRIGHT", -1, 1)
     e:Hide()
-    c.empty = e
+    s.emptySlots[place] = e
   end
+end
+
+-- Shows the empty frame of every place no member of the view's team stands in.
+local function refreshEmptySlots()
+  if not S.emptySlots then return end
+  local taken = {}
+  for k in ipairs(S.vm and S.vm.team or {}) do taken[placeOf(S.vm, k)] = true end
+  for place = 1, PLACES do S.emptySlots[place]:SetShown(not taken[place]) end
 end
 
 -- The footer: "Lead Lv12" (tag and level centred together), or the level alone.
@@ -249,9 +282,19 @@ end
 
 local function refreshCard(slotIdx)
   local c = S.cards[slotIdx]
+  if not c then return end
   local m = S.vm and S.vm.team[slotIdx]
-  if c.empty then c.empty:SetShown(not m) end
+  refreshEmptySlots()
   if not m then c:Hide() return end
+  -- The card stands in its member's place (the helper's is the last one); every effect reads baseX.
+  local x = placeX(placeOf(S.vm, slotIdx))
+  if c.baseX ~= x then
+    c.baseX = x
+    c:ClearAllPoints()
+    c:SetPoint("TOPLEFT", S.inner, "TOPLEFT", c.baseX, c.baseY)
+  end
+  -- A borrowed helper's card is set apart: a warmer backing behind the portrait.
+  if m.helper then c.bg:SetColorTexture(0.16, 0.12, 0.05, 0.95) else c.bg:SetColorTexture(0.08, 0.07, 0.06, 0.9) end
   c:Show()
   c.icon:SetTexture(creatureIcon(m.key))
   local plus = ns.UI.Data.plusLabel(m)

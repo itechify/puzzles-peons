@@ -46,7 +46,8 @@ local MIN_FONT = 11
 local CW, CH = 400, 660
 local HEADER_H = 20
 local STAGE_Y, STAGE_H = 20, 216
-local TEAM_Y, CARD_W, CARD_H, CARD_GAP = 238, 76, 72, 2
+-- Six cards in the team strip (#62): five own creatures 2 px apart, then a wider gap and the borrowed helper.
+local TEAM_Y, CARD_W, CARD_H, CARD_GAP, HELPER_GAP = 238, 62, 72, 2, 12
 local HP_Y, HP_H = 312, 18
 local TIMER_H = 7
 local SUP = 24                                       -- supply button size (Revision 3)
@@ -600,6 +601,7 @@ BU.CARD_W = CARD_W
 BU.TEAM_Y = TEAM_Y
 BU.CARD_H = CARD_H
 BU.CARD_GAP = CARD_GAP
+BU.HELPER_GAP = HELPER_GAP
 BU.HP_Y = HP_Y
 BU.HP_H = HP_H
 BU.TIMER_H = TIMER_H

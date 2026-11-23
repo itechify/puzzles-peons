@@ -55,7 +55,7 @@ function D.helperCount()
   return #D.helperList()
 end
 
--- The helper picked for the next run as a row, or nil (the player's own slot 5 plays).
+-- The helper picked for the next run as a row, or nil (the next run has no helper in slot 6).
 function D.pickedHelper()
   local n = net()
   if not (n and D.helpersOn()) then return nil end
@@ -76,7 +76,7 @@ end
 function D.clearHelperPick()
   local n = net()
   if n then n.ClearPick() end
-  return true, "Your own helper is back in slot 5."
+  return true, "No helper for your next run. Slot 6 stays empty."
 end
 
 -- The creature this player shares: { uid, key, name, level, default } or nil.
@@ -143,10 +143,10 @@ function D.helperCardNote(entry)
       tip = picked.name .. " (helper from " .. picked.from .. ")",
       body = {
         "Lv " .. fmtInt(picked.level) .. (picked.leaderName and (", leader skill " .. picked.leaderName) or "") .. ".",
-        { "Takes slot 5 for your next run. Earns no XP and goes home after it.", "dim" },
-        { "Click to pick another helper or to use your own.", "goldBright" },
+        { "Takes slot 6 for your next run. Earns no XP and goes home after it.", "dim" },
+        { "Click to pick another helper or go without one.", "goldBright" },
       },
-      extra = "Helper from " .. picked.from .. ". Earns no XP and goes home after the run. Click to pick another or use your own.",
+      extra = "Helper from " .. picked.from .. ". Earns no XP and goes home after the run. Click to pick another or go without.",
     }
   end
   if count == 0 then return nil end
@@ -157,9 +157,9 @@ function D.helperCardNote(entry)
     tip = "Helper slot",
     body = {
       offer,
-      { "Click to borrow one for your next run. It fills slot 5 in place of your own helper.", "goldBright" },
+      { "Click to borrow one for your next run. It fills slot 6.", "goldBright" },
     },
-    extra = offer .. " Click to borrow one for your next run in place of this helper.",
+    extra = offer .. " Click to borrow one for your next run.",
   }
 end
 
@@ -173,9 +173,13 @@ end
 function D.borrowedLine(member)
   local b = type(member) == "table" and member.borrowed or nil
   if type(b) ~= "table" or type(b.from) ~= "string" then return nil end
+  -- A wandering adventurer (#62) is a stranger, not a guildmate or a friend.
+  if b.source == "adventurer" then
+    return { "Lent by " .. b.from .. ", a wandering adventurer. Earns no XP and goes home after this run.", "skill" }
+  end
   return { "Borrowed from " .. b.from .. ". Earns no XP and goes home after this run.", "skill" }
 end
 
 D.HELPERS_INTRO = "Guildmates with the addon each share one creature. Borrow one as your helper for the next run: " ..
-  "it fills slot 5 and its leader skill applies. It earns no XP and never joins your collection."
+  "it fills slot 6 and its leader skill applies. It earns no XP and never joins your collection."
 D.HELPERS_EMPTY = "No helpers received yet. Guildmates need the addon running; the list fills as they log in."

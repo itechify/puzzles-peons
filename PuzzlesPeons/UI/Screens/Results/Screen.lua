@@ -671,7 +671,7 @@ local function create(parent)
     local memberCount = res.xp > 0 and math.min(#res.members, 5) or 0
     self.membersBox:SetShown(memberCount > 0)
     local teamTitle = won and "Your team" or "Your team (half XP: the run was not cleared)"
-    if res.helper then   -- a guild helper was borrowed (#39): the team's own slot 5 stayed home
+    if res.helper then   -- a helper was borrowed (#39, #62): slot 6, it earned no XP
       local UD = UI.Data
       teamTitle = won and (UD.helperResultTitle and UD.helperResultTitle(res.helper) or teamTitle)
         or ("Half XP, helper from " .. res.helper.from)

@@ -508,7 +508,7 @@ function Present.statusTick(ev, seq)
     if ev.team then
       vm.team, vm.status = BU.deepCopy(ev.team), BU.deepCopy(ev.teamStatus)
       vm.hp, vm.maxHp, vm.rcv = ev.hp, ev.maxHp, ev.rcv
-      for slot = 1, 5 do refreshCard(slot) end
+      for slot = 1, #S.cards do refreshCard(slot) end
     end
     if ev.what == "poison" and ev.amount then
       vm.hp = ev.hp or vm.hp
@@ -647,7 +647,7 @@ function Present.enemyAction(ev, seq)
         local maxBefore = vm.maxHp
         vm.team, vm.status = BU.deepCopy(ev.team), BU.deepCopy(ev.teamStatus)
         vm.hp, vm.maxHp, vm.rcv = ev.hp, ev.maxHp, ev.rcv
-        for idx = 1, 5 do
+        for idx = 1, #S.cards do
           refreshCard(idx)
           if ev.action == "skillDelay" and vm.team[idx] then BU.delayCue(idx) end
         end
