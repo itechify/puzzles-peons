@@ -780,7 +780,7 @@ Harvest Golem and Harvest Watcher are Machines (were Elemental; *Harvest Time* n
 is Holy/Nature (was Nature/Holy) and the Leper Gnome recruit Shadow/Nature (was Nature/Shadow), each matching its enemy. Their
 evolved forms follow: Holy and Shadow essence, Enhanced Holy and Enhanced Shadow. The kits stay: Healing Wave and Enhanced Nature on the
 Mystic, Scrub Down's Nature orbs, the cleanse and Enhanced Nature on the Leper Gnome. Medal eligibility is unchanged, since the colour
-medals check main or sub. Default table (30 runs, 160 samples) against the table before: 92 of 104 rows are byte-identical; the 12 that
+medals check main or sub. Default table (30 runs, 160 samples) against the table before: 90 of 102 rows are byte-identical; the 12 that
 moved contain Hogger (Elwynn), the golem and the Mystic (the elemental roster) or the Leper Gnome (the gnomes roster).
 
 | Row | Win % before / after | Turns before / after | HP left before / after |
@@ -805,8 +805,14 @@ at work, so the Kobold squad is left alone. The Elwynn Swift medal stays at 9 tu
 before and after (p50 11 to 12). Heroic Elwynn with the helper (`elwynn heroic`, 40 runs; win % at L8 / L10): Murloc 63 / 83 to
 78 / 80, Kobold 98 / 100 to 95 / 100, Peon 73 / 88 to 48 / 73. At 100 runs the Peon row is 64 / 85 before and 45 / 73 after, under the
 60 to 80% Heroic band at L8. No small change brought it back, so the Peon squad is unchanged too (100 runs, L8 / L10): a Frost sub on
-the Forsaken Gravedigger 43 / 74, that plus Enhanced Frost Orbs 48 / 75, Enhanced Attack on the Human Peasant no change. The
-tutorial floor (`tools/sim/tutorial.lua`) does not meet Hogger and is unchanged.
+the Forsaken Gravedigger 43 / 74, that plus Enhanced Frost Orbs 48 / 75; Enhanced Attack on the Human Peasant changed nothing at
+40 runs (48 / 75). Its Elwynn helper, the Fire Kobold Miner, now does half damage to Hogger. The tutorial floor (`tools/sim/tutorial.lua`)
+does not meet Hogger and is unchanged.
+
+The opt-in `evolutions` set (30 runs) moves on the four rosters with the Riverpaw Mystic or the Leper Gnome; the other seven rows are
+byte-identical. Win % before / after, mean winning turns before / after: Elder Wolf 100 / 100, 11.9 / 11.9; Winter Wolf 100 / 100,
+17.8 / 17.1; Hogger the Dread 80 / 97, 23.3 / 23.0; Overlord Thermaplugg 97 / 97, 12.3 / 12.9. (The "before" here is the tree just
+before this pass; the #51 table further down is older.)
 
 Awakening unlocks (#54) leave the default table unchanged (a sim team is fully unlocked unless `AWOKEN` says otherwise); the arrival model and
 its numbers are in "Unlocking awakenings (#54)".
