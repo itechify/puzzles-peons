@@ -181,6 +181,34 @@
       "icon": "mechanical",
       "npc": 6233,
       "display": 6978
+    },
+    {
+      "key": "harvestWatcher",
+      "name": "Harvest Watcher",
+      "icon": "golem",
+      "npc": 114,
+      "display": 378
+    },
+    {
+      "key": "murlocTidecaller",
+      "name": "Murloc Tidecaller",
+      "icon": "murloc",
+      "npc": 545,
+      "display": 5293
+    },
+    {
+      "key": "wailingBanshee",
+      "name": "Wailing Banshee",
+      "icon": "ghost",
+      "npc": 10464,
+      "display": 8782
+    },
+    {
+      "key": "undertakerMordo",
+      "name": "Undertaker Mordo",
+      "icon": "undead",
+      "npc": 1568,
+      "display": 1582
     }
   ],
   "icons": {
@@ -255,6 +283,10 @@
     "blackfathomSeaWitch": "Sea Witch and Tide Priestess use the same siren mesh and purple skin with distinct display rows.",
     "blackfathomTidePriestess": "Shares purple siren mesh/skin with Sea Witch, not a unique priestess model.",
     "ghamooRa": "Shares red sea turtle mesh/skin with Akumai Snapjaw, with a distinct display scale.",
-    "grubbis": "Shares green troglodyte mesh/skin with Irradiated Pillager, with a distinct display scale."
+    "grubbis": "Shares green troglodyte mesh/skin with Irradiated Pillager, with a distinct display scale.",
+    "harvestWatcher": "Lore pass: the contract Harvest Watcher's own display; the Harvest Reaper form uses Harvest Reaper 379.",
+    "murlocTidecaller": "Lore pass: the Tidecaller's own display, replacing Old Murk-Eye's.",
+    "wailingBanshee": "Lore pass: the Stratholme Wailing Banshee's own display, replacing Tormented Spirit's.",
+    "undertakerMordo": "Lore pass: a Forsaken (Undead player mesh) worker for the Forsaken Gravedigger, replacing the Scourge zombie 1200. The HD outfit (CreatureDisplayInfoExtra 142) needs a client check."
   }
 }

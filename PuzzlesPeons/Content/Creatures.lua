@@ -17,7 +17,7 @@ ns.Creatures = {
     hp = { 180, 540 }, atk = { 65, 195 }, rcv = { 22, 66 },
     active = "tidal_ranks_call", leader = "tidal_ranks",
     awakenings = { "enhanced_frost", "hp_plus", "atk_plus" },
-    asset = "murloc_warrior", icon = I .. "spell_frost_frostbolt02", contractOnly = true,
+    asset = "murloc_warrior", icon = I .. "Ability_Warrior_Cleave", contractOnly = true,
     flavor = "Keeps the tide in formation." },
   red_whelp = { name = "Red Whelp", family = "dragonkin", attr = "fire", rarity = 2,
     hp = { 180, 540 }, atk = { 65, 195 }, rcv = { 22, 66 },
@@ -47,13 +47,13 @@ ns.Creatures = {
     hp = { 180, 540 }, atk = { 65, 195 }, rcv = { 22, 66 },
     active = "cornered_fang_call", leader = "cornered_fang",
     awakenings = { "enhanced_shadow", "atk_plus" },
-    asset = "shadowfang_ragetooth", icon = I .. "spell_shadow_curseofmannoroth", contractOnly = true,
+    asset = "shadowfang_ragetooth", icon = I .. "INV_Misc_MonsterClaw_02", contractOnly = true,
     flavor = "Bites hardest when wounded." },
   prowler = { name = "Prowler", family = "beast", attr = "nature", rarity = 2,
     hp = { 180, 540 }, atk = { 65, 195 }, rcv = { 22, 66 },
     active = "pursuit_call", leader = "pursuit",
     awakenings = { "enhanced_nature", "extend_time", "atk_plus" },
-    asset = "prowler", icon = I .. "ability_hunter_pet_spider", contractOnly = true,
+    asset = "prowler", icon = I .. "Ability_Tracking", contractOnly = true,
     flavor = "Follows the scent until the hunt is done." },
   murloc_minor_oracle = { name = "Murloc Minor Oracle", family = "murloc", attr = "frost", rarity = 2,
     hp = { 180, 540 }, atk = { 65, 195 }, rcv = { 22, 66 },
@@ -182,7 +182,7 @@ ns.Creatures = {
     awakenings = { "hp_plus", "hp_plus" },
     asset = "young_forest_bear", icon = I .. "Ability_Hunter_Pet_Bear",
     flavor = "Half grown and fully capable of eating your lunch." },
-  riverpaw_mystic = { name = "Riverpaw Mystic", family = "gnoll", attr = "nature", sub = "holy", rarity = 2,
+  riverpaw_mystic = { name = "Riverpaw Mystic", family = "gnoll", attr = "holy", sub = "nature", rarity = 2,
     hp = { 140, 420 }, atk = { 46, 138 }, rcv = { 26, 78 },
     active = "healing_wave", leader = "riverpaw_totem",
     awakenings = { "enhanced_heal", "rcv_plus", "enhanced_nature" },
@@ -199,8 +199,8 @@ ns.Creatures = {
     active = "savage_rend", leader = "big_bad_hogger",
     awakenings = { "enhanced_nature", "enhanced_combos", "killer_beast", "hp_plus" },
     asset = "hogger", icon = I .. "INV_Misc_Head_Gnoll_01",
-    flavor = "The terror of Elwynn. Bounty: ten silver. Ego: priceless." },
-  harvest_golem = { name = "Harvest Golem", family = "elemental", attr = "fire", sub = "nature", rarity = 2,
+    flavor = "The terror of Elwynn. Marshal Dughan wants his paw." },
+  harvest_golem = { name = "Harvest Golem", family = "mechanical", attr = "fire", sub = "nature", rarity = 2,
     hp = { 190, 570 }, atk = { 50, 150 }, rcv = { 12, 36 },
     active = "thresh", leader = "harvest_time",
     awakenings = { "hp_plus", "enhanced_fire", "extend_time" },
@@ -280,14 +280,14 @@ ns.Creatures = {
     active = "spectral_wail", leader = "chill_of_the_grave",
     awakenings = { "enhanced_frost", "skill_boost", "extend_time" },
     asset = "tormented_spirit", icon = I .. "Achievement_Halloween_Ghost_01",
-    flavor = "A Silverpine ghost with unfinished business. Your business will do." },
+    flavor = "A Tirisfal ghost with unfinished business. Your business will do." },
   wolf_master_nandos = { name = "Wolf Master Nandos", family = "worgen", attr = "nature", sub = "shadow", rarity = 3,
     hp = { 240, 720 }, atk = { 86, 260 }, rcv = { 12, 36 },
     active = "call_of_the_pack", leader = "master_of_the_pack",
     awakenings = { "enhanced_nature", "enhanced_shadow", "atk_plus", "hp_plus" },
     evolvesTo = "packleader_nandos", evolveItem = "arugal_staff", evolveGold = 1000,
     asset = "wolf_master_nandos", icon = I .. "Ability_Mount_BlackDireWolf",
-    flavor = "Arugal's kennel master. He trains the worgen, and the worgen let him think so." },
+    flavor = "Arugal's kennel master, and a worgen himself. When he howls, the worgs come." },
   -- Nandos with Arugal's staff (the Shadowfang trophy): the same worgen model, a stronger leader and an active
   -- for Arugal's floor (a delay against the hit after Shadow Port, and Shadow orbs for the leader's two combos).
   packleader_nandos = { name = "Packleader Nandos", family = "worgen", attr = "nature", sub = "shadow", rarity = 3,
@@ -295,7 +295,7 @@ ns.Creatures = {
     active = "lupine_howl", leader = "lord_of_the_pack",
     awakenings = { "enhanced_nature", "enhanced_shadow", "atk_plus", "hp_plus", "hp_plus" },
     asset = "wolf_master_nandos", icon = I .. "Spell_Beastmaster_wolf",
-    flavor = "He holds Arugal's staff now, and every worgen in the Keep comes when he howls." },
+    flavor = "He took Arugal's staff. His worgs still come when he howls." },
 
   ---------------------------------------------------------------- Blackfathom Deeps
   -- Gelihast is the late-game Murloc leader: x2.5, x3.25 with Frost and Nature. With a Tidecaller helper (x3) a
@@ -332,7 +332,7 @@ ns.Creatures = {
     active = "frost_volley", leader = "call_of_the_deep",
     awakenings = { "enhanced_frost", "enhanced_frost", "enhanced_shadow", "extend_time", "skill_boost" },
     asset = "lady_sarevess", icon = I .. "INV_POLEARM_2H_NAGA_A_01",
-    flavor = "The Fathom Core answers to her now. So does every naga in the Deeps." },
+    flavor = "Sarevess guards the waters of Blackfathom." },
 
   ---------------------------------------------------------------- Gnomeregan
   -- King of Gnomeregan stays at x2.5 for Gnomes: Work Complete! (x4) also counts the Gnome Tinker, a Peon.
@@ -341,7 +341,7 @@ ns.Creatures = {
     active = "overdrive", leader = "king_of_gnomeregan",
     awakenings = { "enhanced_fire", "enhanced_nature", "enhanced_combos" },
     asset = "mekgineer_thermaplugg", icon = I .. "INV_Misc_Head_ClockworkGnome_01",
-    flavor = "He flooded Gnomeregan with radiation to save it. He would like you to stop bringing that up." },
+    flavor = "He talked the High Tinker into flooding Gnomeregan with radiation. He would like you to stop bringing that up." },
   mechano_tank = { name = "Mechano-Tank", short = "Mechano Tank", family = "mechanical", attr = "fire", rarity = 2,
     hp = { 200, 600 }, atk = { 56, 168 }, rcv = { 10, 30 },
     active = "defusal_kit", leader = "armor_plating",
@@ -356,7 +356,7 @@ ns.Creatures = {
     awakenings = { "enhanced_nature", "enhanced_combos", "atk_plus" },
     asset = "electrocutioner_6000", icon = I .. "Spell_Nature_LightningShield",
     flavor = "Built to guard the city. Now it guards whoever keeps it charged." },
-  leper_gnome = { name = "Leper Gnome", family = "gnome", attr = "nature", sub = "shadow", rarity = 2,
+  leper_gnome = { name = "Leper Gnome", family = "gnome", attr = "shadow", sub = "nature", rarity = 2,
     hp = { 150, 450 }, atk = { 58, 174 }, rcv = { 20, 60 },
     active = "scrub_down", leader = "survivors",
     awakenings = { "enhanced_nature", "enhanced_heal", "rcv_plus" },
@@ -367,8 +367,8 @@ ns.Creatures = {
     hp = { 250, 760 }, atk = { 90, 275 }, rcv = { 12, 36 },
     active = "coin_operated", leader = "pummel_protocol",
     awakenings = { "enhanced_fire", "enhanced_fire", "enhanced_combos", "hp_plus", "atk_plus" },
-    asset = "crowd_pummeler_960", icon = I .. "Achievement_Dungeon_CoinOperatedCrowdPummeler",
-    flavor = "Insert one coin to start. Nobody has found the slot that makes it stop." },
+    asset = "crowd_pummeler_960", icon = I .. "INV_Gizmo_01",
+    flavor = "Built for crowd control. The crowd was never consulted." },
 }
 
 -- The three starter squads, leader first.

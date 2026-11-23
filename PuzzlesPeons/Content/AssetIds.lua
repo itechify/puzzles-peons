@@ -95,6 +95,10 @@ ns.AssetIds = {
         crowdPummeler960 = { display = 6774, model = "creature\\gnomespidertank\\gnomebot.m2", scale = 1.10000002, icon = "interface\\icons\\inv_gizmo_01" }, -- CDI -> CMD; creature\gnomespidertank\gnomebot.m2
         mekgineerThermaplugg = { display = 6980, model = "creature\\gnomespidertank\\gnomepounder.m2", scale = 1, icon = "interface\\icons\\inv_gizmo_01" }, -- CDI -> CMD; creature\gnomespidertank\gnomepounder.m2
         mechanizedSentry = { display = 6978, model = "creature\\mechastrider\\gnomemechastrider.m2", scale = 1, icon = "interface\\icons\\inv_gizmo_01" }, -- CDI -> CMD; creature\mechastrider\gnomemechastrider.m2
+        harvestWatcher = { display = 378, model = "creature\\golemharvest\\golemharvest.m2", scale = 1.10000002, icon = "interface\\icons\\spell_shadow_animatedead" }, -- CDI -> CMD; creature\golemharvest\golemharvest.m2
+        murlocTidecaller = { display = 5293, model = "creature\\murloc\\murloc.m2", scale = 2, icon = "interface\\icons\\inv_misc_head_murloc_01" }, -- CDI -> CMD; creature\murloc\murloc.m2
+        wailingBanshee = { display = 8782, model = "creature\\banshee\\banshee.m2", scale = 1.29999995, icon = "interface\\icons\\achievement_halloween_ghost_01" }, -- CDI -> CMD; creature\banshee\banshee.m2
+        undertakerMordo = { display = 1582, model = "character\\scourge\\male\\scourgemale_hd.m2", scale = 1, icon = "interface\\icons\\spell_shadow_animatedead" }, -- CDI -> CMD; character\scourge\male\scourgemale_hd.m2
         earthElemental = { display = 69, model = "creature\\elementalearth\\elementalearth.m2", scale = 1, icon = "interface\\icons\\spell_nature_earthelemental_totem" }, -- CDI -> CMD; creature\elementalearth\elementalearth.m2
         airElemental = { display = 5187, model = "creature\\airelemental\\airelemental.m2", scale = 1, icon = "interface\\icons\\spell_nature_invisibilitytotem" }, -- CDI -> CMD; creature\airelemental\airelemental.m2
         skeleton = { display = 158, model = "creature\\skeleton\\skeleton.m2", scale = 1, icon = "interface\\icons\\spell_shadow_raisedead" }, -- CDI -> CMD; creature\skeleton\skeleton.m2

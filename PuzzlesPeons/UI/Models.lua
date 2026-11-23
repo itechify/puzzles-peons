@@ -47,9 +47,9 @@ end
 -- Content asset keys with no extracted display of their own borrow the closest verified model.
 local ALIAS = {
   defias_evoker = "defiasConjurer", defias_overseer = "defiasThug", defias_trapper = "defiasBandit",
-  dust_devil = "airElemental", edwin_vancleef = "edwinVanCleef", forsaken_gravedigger = "zombie",
+  dust_devil = "airElemental", edwin_vancleef = "edwinVanCleef", forsaken_gravedigger = "undertakerMordo",
   gnome_tinker = "gnome", goblin_engineer = "sneed", kobold_candlekeeper = "goldtooth",
-  kobold_laborer = "koboldMiner", murloc_tidecaller = "oldMurkEye", peon_foreman = "orcPeon",
+  kobold_laborer = "koboldMiner", murloc_tidecaller = "murlocTidecaller", peon_foreman = "orcPeon",
   rhahkzor = "rhahkZor", riverpaw_brute = "riverpawGnoll", riverpaw_mystic = "gnollMystic",
   riverpaw_runt = "riverpawGnoll", stonetusk_boar = "princess",
 }

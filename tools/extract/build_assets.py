@@ -66,7 +66,7 @@ for key,name,icon in [
 # Revision 5 (Shadowfang Keep): named NPCs from the Classic reference (creature_template.ModelId1), each
 # resolved in this build's CDI/CMD like the rows above. The HD-human ghosts (Silverlaine, Servitor, Guardsman,
 # Officer, Captain) get their translucent look from a server aura in game, so the bare display may render as a
-# plain human; Tormented Spirit (Silverpine) is the banshee mesh and reads as a ghost on its own.
+# plain human; Tormented Spirit (a Tirisfal Glades ghost) is the banshee mesh and reads as a ghost on its own.
 for key,name,icon in [('shadowfangMoonwalker','Shadowfang Moonwalker','worgen'),('shadowfangDarksoul','Shadowfang Darksoul','worgen'),('shadowfangWolfguard','Shadowfang Wolfguard','worgen'),('shadowfangRagetooth','Shadowfang Ragetooth','worgen'),('bleakWorg','Bleak Worg','wolf'),('slaveringWorg','Slavering Worg','wolf'),('lupineHorror','Lupine Horror','wolf'),('rethilgore','Rethilgore','worgen'),('razorclawTheButcher','Razorclaw the Butcher','worgen'),('baronSilverlaine','Baron Silverlaine','ghost'),('commanderSpringvale','Commander Springvale','paladin'),('odoTheBlindwatcher','Odo the Blindwatcher','worgen'),('wolfMasterNandos','Wolf Master Nandos','worgen'),('fenrusTheDevourer','Fenrus the Devourer','wolf'),('archmageArugal','Archmage Arugal','arugal'),('arugalVoidwalker',"Arugal's Voidwalker",'voidwalker'),('hauntedServitor','Haunted Servitor','ghost'),('wailingGuardsman','Wailing Guardsman','ghost'),('tormentedOfficer','Tormented Officer','ghost'),('deathswornCaptain','Deathsworn Captain','ghost'),('tormentedSpirit','Tormented Spirit','ghost')]: creature(key,name,icon=icon)
 for entry in EXTRA['creatures']:
  if entry['name'] not in N: raise ValueError(('missing reference NPC',entry))

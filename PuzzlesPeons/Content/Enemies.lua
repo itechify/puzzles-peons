@@ -41,7 +41,7 @@ ns.Enemies = {
     pattern = { "slash" }, recruit = "riverpaw_brute", dropRate = 0.12,
     asset = "riverpaw_runt", icon = I .. "Ability_Hunter_Pet_Hyena",
     flavor = "Hogger's errand boy. Errand: bite you." },
-  hogger = { heroicPreemptive = "last_stand", name = "Hogger", family = "gnoll", attr = "shadow", hp = 3800, atk = 82, def = 10, cd = 2, boss = true,
+  hogger = { heroicPreemptive = "last_stand", name = "Hogger", family = "gnoll", attr = "nature", hp = 3800, atk = 82, def = 10, cd = 2, boss = true,
     pattern = { "hogger_swipe", "savage_maul", "hogger_swipe", "hogger_howl" },
     thresholds = { { below = 0.5, enrage = true } },
     recruit = "hogger",
@@ -305,7 +305,7 @@ ns.Enemies = {
   -- The floor-5 elite: a four-hit Pummel. It drops the Mechano-Tank, the line it evolves from.
   crowd_pummeler_9_60 = { name = "Crowd Pummeler 9-60", family = "mechanical", short = "Pummeler 9-60", attr = "fire", hp = 8748, atk = 698, def = 35, cd = 2, elite = true,
     pattern = { "pummel", "arcing_smash", "arcing_smash" }, recruit = "mechano_tank", dropRate = 0.2,
-    asset = "crowd_pummeler_960", icon = I .. "Achievement_Dungeon_CoinOperatedCrowdPummeler",
+    asset = "crowd_pummeler_960", icon = I .. "INV_Gizmo_01",
     flavor = "Built for crowd control. The crowd was never consulted." },
   -- Revision 7.1: 18500 HP and 850 ATK (was 15750 and 770), a final boss with more HP than Aku'mai. The normal squads
   -- were all high (Murlocs 94%) and the new numbers put them at 73 to 87%. The ATK stays at 850 or less because

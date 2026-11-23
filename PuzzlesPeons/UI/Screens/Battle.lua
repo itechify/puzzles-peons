@@ -80,7 +80,7 @@ local ACTION_ICON = {
 local SOUND_PREFIX = {
   { "murloc", "murloc" }, { "kobold", "kobold" }, { "gnoll", "gnoll" }, { "riverpaw", "gnoll" },
   { "hogger", "gnoll" }, { "wolf", "wolf" }, { "prowler", "wolf" }, { "bear", "bear" }, { "boar", "boar" },
-  { "golem", "harvestGolem" }, { "ogre", "ogre" }, { "rhahk", "ogre" }, { "fire_elemental", "fireElemental" },
+  { "golem", "harvestGolem" }, { "harvest", "harvestGolem" }, { "ogre", "ogre" }, { "rhahk", "ogre" }, { "fire_elemental", "fireElemental" },
   { "water_elemental", "waterElemental" }, { "coastal", "waterElemental" }, { "earth_elemental", "earthElemental" },
   { "dust_devil", "airElemental" }, { "skeleton", "skeleton" }, { "whelp", "whelp" }, { "vancleef", "vanCleef" },
   { "defias", "humanMale" }, { "worg", "wolf" }, { "voidwalker", "voidwalker" },

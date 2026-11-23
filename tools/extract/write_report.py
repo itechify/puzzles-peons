@@ -31,7 +31,7 @@ for key,name,npc,id,mid,f,model,skins,extended in E['creatures']:
  if key=='goldtooth':note+=' Albino skin; not a unique boss mesh.'
  if key=='oldMurkEye':note+=' Shares Nightcrawler display; size in Lua is CDI only.'
  if key in ('baronSilverlaine','hauntedServitor','wailingGuardsman','tormentedOfficer','deathswornCaptain'):note+=' Ghost look is a server aura in game; the bare display may render as a plain human.'
- if key=='tormentedSpirit':note+=' A Silverpine Forest ghost, not a Keep NPC; chosen because the banshee mesh reads as a ghost by itself.'
+ if key=='tormentedSpirit':note+=' A Tirisfal Glades ghost (Classic NPC 1533), not a Keep NPC; chosen because the banshee mesh reads as a ghost by itself.'
  if key in ('rethilgore','razorclawTheButcher'):note+=' Rethilgore and Razorclaw share this display; not a unique boss mesh.'
  lines.append(f'| `{key}` / {name} | {npc or "—"} | {id} | {mid} → {f} | `{model}`; {skin}.{note} |')
 lines += ['', 'No verified NPC named “Defias Captain” was found in the reference; use the verified Watchman/Pirate archetypes or Captain Greenskin as appropriate, without relabeling them as a distinct NPC.', '',
