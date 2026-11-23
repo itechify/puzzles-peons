@@ -86,7 +86,30 @@ function Draws.repair(d)
   d.pity = pity
   local count = floor(tonumber(d.count) or 0)
   d.count = (count == count and count > 0) and count or 0
+  d.reveal = Draws.repairReveal(d.reveal)
   return d
+end
+
+-- d.reveal (#55, optional, written by the UI): the last draw's result while its show waits to be dismissed, so a
+-- show cut short by a close, combat or /reload opens on its last frame. Presentation only: no rule reads it.
+-- { count, key, rarity, pity, recruit = { the recruit event's plain fields } }. Anything else is dropped.
+function Draws.repairReveal(r)
+  if type(r) ~= "table" or type(r.key) ~= "string" or not (ns.Creatures and ns.Creatures[r.key]) then return nil end
+  local rarity, count = tonumber(r.rarity), tonumber(r.count)
+  if not rarity or rarity ~= rarity or not count or count ~= count or type(r.recruit) ~= "table" then return nil end
+  local rec = {}
+  for k, v in pairs(r.recruit) do
+    local t = type(v)
+    if type(k) == "string" and (t == "string" or t == "number" or t == "boolean") then rec[k] = v end
+  end
+  return { count = floor(count), key = r.key, rarity = floor(rarity), pity = r.pity == true or nil, recruit = rec }
+end
+
+-- Presentation (#55): whether a 3-star's capsule starts silver and turns gold on screen. Decided by the draw's
+-- count, never by chance, so a skip or a reload shows the same capsule: about one 3-star in three. A 2-star never
+-- teases (a shaking capsule always means gold).
+function Draws.teases(count, rarity)
+  return (tonumber(rarity) or 0) >= Draws.TOP and floor(tonumber(count) or 0) % 3 == 0
 end
 
 local function state(db)

@@ -261,6 +261,9 @@ local function texturePaths()
                        "portrait_ring", "ring", "spark", "spinner", "stage", "tape", "water" }) do
     if OA then add("effect", OA.Media(n)) end
   end
+  -- #55: every layer of Gizzik's Prize-o-Matic (Recruit > Draw).
+  local RU = ns.RecruitUI
+  for _, n in ipairs(RU and RU.LAYERS or {}) do add("prize", RU.Tex(n)) end
   local ids = ns.AssetIds or {}
   for _, k in ipairs(sortedKeys(ids.textures)) do add("client", ids.textures[k]) end
   for _, k in ipairs(sortedKeys(ids.icons)) do add("icon", ids.icons[k]) end

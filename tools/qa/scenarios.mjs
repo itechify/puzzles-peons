@@ -6561,15 +6561,23 @@ const nextDraw = (qa) => qa.lua1(`local D = PP_NS.Draws; local d = PuzzlesPeonsD
   local forced = d.pity >= D.PITY - 1 and D.TOP or nil
   local key = D._roll(pool, PP_NS.RNG.new(d.rng), forced)
   return PP_NS.Creatures[key].name`);
+// The show's last frame as text: "[head | ]name | NEW!" or "[head | ]name | the duplicate's lines".
 const revealText = (qa) => qa.lua1(`local r = ${RECRUIT}.reveal; if not r:IsVisible() then return "hidden" end
-  return r.head:GetText() .. " | " .. r.name:GetText() .. " | " .. (r.result:GetText() or ""):gsub("\\n", " / ")`);
+  local head = r.head:GetText() or ""
+  local tail = r.banner:IsShown() and "NEW!" or (r.result:GetText() or ""):gsub("\\n", " / ")
+  return (head ~= "" and (head .. " | ") or "") .. r.name:GetText() .. " | " .. tail`);
 const revealButtons = (qa) => qa.lua1(`local r = ${RECRUIT}.reveal; return r.again:IsVisible() and r.done:IsVisible()`) === true;
+const SHOW_MS = 6000;   // longer than the longest show (a teased 3-star, about 5 s)
+// Back to the machine.
+const backToMachine = (qa) => { qa.clickRegion(`${RECRUIT}.reveal.again`, 'Back to the machine'); qa.advance(100); };
+const openPool = (qa) => { if (!qa.lua1(`return ${RECRUIT}.pool:IsShown()`)) { qa.clickRegion(`${RECRUIT}.poolButton`, 'Pool and rates'); qa.advance(50); } };
+const closePool = (qa) => { if (qa.lua1(`return ${RECRUIT}.pool:IsShown()`)) { qa.clickRegion(`${RECRUIT}.pool.close`, 'Close'); qa.advance(50); } };
 
-scenario('recruit', 'recruit draws (#43) through the real UI: the Recruit nav button and the title-bar balance open the screen, the pool and every rate are listed before a Candle is spent and match the core, a draw is committed before its reveal (and survives a /reload mid-reveal), a click skips the reveal, the saved generator decides the creature, the pity line and its certain 3-star, a duplicate raises the skill then pays a material, and the button refuses without the Candles', (ctx) => {
+scenario('recruit', 'recruit draws (#43, #55) through the real UI: the Recruit nav button and the title-bar balance open the machine, the pool and every rate are listed before a Candle is spent and match the core, a draw is committed before its show (and after a /reload mid-show its last frame waits, paid once), a click skips the show, the saved generator decides the creature, the pity line and its certain 3-star, a duplicate raises the skill then pays a material, and Turn refuses without the Candles', (ctx) => {
   const qa = ctx.make({ seed: 4343 });
   const w = qa.w;
   qa.chooseStarter('kobold');
-  qa.lua1('PuzzlesPeonsDB.profile.tutorial.drag = true; return 1');
+  qa.lua1('PuzzlesPeonsDB.profile.tutorial.drag = true; PuzzlesPeonsDB.profile.tutorial.hint_crank = true; return 1');
   toHome(qa);
 
   // --- The nav strip has five buttons now: all on screen, none overlapping, every label whole.
@@ -6583,11 +6591,11 @@ scenario('recruit', 'recruit draws (#43) through the real UI: the Recruit nav bu
   qa.mustClickText('Recruit');
   qa.advance(200);
   qa.check(qa.screen() === 'recruit', `the Recruit nav button opens the screen (${qa.screen()})`);
-  qa.check(qa.lua1(`return ${RECRUIT}.draw.label:GetText()`) === 'Draw: 5 Candles', 'the button shows the price');
+  qa.check(qa.lua1(`return ${RECRUIT}.draw.label:GetText()`) === 'Turn: 5 Candles', 'the button shows the price');
   qa.check(qa.lua1(`return ${RECRUIT}.draw.ppDisabled`) === true, 'with no Candles the button is off');
   qa.check(/You need 5 Candles and have 0\./.test(qa.tipOf(`${RECRUIT}.draw`)), `its tooltip says why (${qa.tip()})`);
   qa.unhover();
-  qa.clickRegion(`${RECRUIT}.draw`, 'Draw');
+  qa.clickRegion(`${RECRUIT}.draw`, 'Turn');
   qa.advance(200);
   qa.check(drawsState(qa) === 'none' && qa.lua1(`return ${RECRUIT}.reveal:IsShown()`) === false, 'a click without Candles draws nothing');
   // The pool on screen is the core's pool, row for row, with the same rates.
@@ -6597,9 +6605,13 @@ scenario('recruit', 'recruit draws (#43) through the real UI: the Recruit nav bu
   qa.check(shown === corePool && shown.split(';').length >= 20, `the list is the core's pool with its rates (${shown.split(';').length} rows)`);
   qa.check(!/Harvest Watcher|Kobold Gemcutter|Tidewall|Master Tinker|Wailing Banshee|Tidecaller|Geomancer|Mine Skeleton|Kobold Vermin/.test(shown),
     'no contract-only, starter-only, evolved, retired or 1-star creature is in it');
+  // Under the machine: the rates by rarity; in the pool panel the count and the pity rule.
+  const rates = qa.lua1(`local out = {} for i, fs in ipairs(${RECRUIT}.rates.parts) do if fs:IsVisible() then out[#out + 1] = fs:GetText() end end return table.concat(out, ", ")`);
+  qa.check(rates === '3-star 10%, 2-star 90%', `the rates are under the machine (${rates})`);
+  openPool(qa);
   const line = qa.lua1(`return ${RECRUIT}.poolLine:GetText()`);
-  qa.check(/^\d+ creatures: 3-star 10%, 2-star 90%$/.test(line), `the rates by rarity are on screen (${line})`);
-  qa.check(qa.lua1(`return ${RECRUIT}.offer.pity:GetText()`) === 'A 3-star is certain within 15 draws.', 'so is the pity rule');
+  qa.check(/^\d+ creatures: 3-star 10%, 2-star 90%$/.test(line), `the pool panel has the rates by rarity (${line})`);
+  qa.check(qa.lua1(`return ${RECRUIT}.pityText:GetText()`) === 'A 3-star is certain within 15 draws.', 'and the pity rule');
   // Every row can be reached with the wheel, and a row's tooltip gives its rate and what the player owns.
   qa.wheel(`${RECRUIT}.list`, -1, 30);
   const lastName = shown.split(';').pop().split('=')[0];
@@ -6611,8 +6623,9 @@ scenario('recruit', 'recruit draws (#43) through the real UI: the Recruit nav bu
   const rateSum = shown.split(';').reduce((sum, row) => sum + Number(row.split('=')[1].replace('%', '')), 0);
   qa.check(Math.abs(rateSum - 100) < 0.2, `the rates on screen add up to 100% (${rateSum.toFixed(2)})`);
   qa.unhover();
+  closePool(qa);
 
-  // --- A draw: committed at the click, then revealed.
+  // --- A draw: committed at the click, then shown.
   giveCandles(qa, 26);
   toHome(qa);
   // The balance in the title bar opens the screen too.
@@ -6623,56 +6636,58 @@ scenario('recruit', 'recruit draws (#43) through the real UI: the Recruit nav bu
   qa.check(qa.lua1(`return ${RECRUIT}.draw.ppDisabled`) !== true, 'with Candles the button is on');
   drainToasts(qa);   // the toast for the Candles this scenario was given
   const before = owned(qa);
-  qa.clickRegion(`${RECRUIT}.draw`, 'Draw');
-  // No time has passed: the Candles are spent and the creature is in the collection before the reveal moves.
+  qa.clickRegion(`${RECRUIT}.draw`, 'Turn');
+  // No time has passed: the Candles are spent and the creature is in the collection before the show moves.
   qa.check(candles(qa) === 21 && drawsState(qa).startsWith('1/') && owned(qa) === before + 1, `the draw is committed at the click (${candles(qa)} Candles, ${drawsState(qa)}, ${owned(qa)} creatures)`);
   qa.check(candleHeader(qa) === '21', `the header shows the new balance (${candleHeader(qa)})`);
-  qa.check(qa.lua1(`return ${RECRUIT}.reveal:IsVisible()`) === true && !revealButtons(qa), 'the reveal is up and its buttons are not there yet');
-  qa.advance(1500);
+  qa.check(qa.lua1(`return ${RECRUIT}.reveal:IsVisible()`) === true && !revealButtons(qa), 'the show is up and its buttons are not there yet');
+  qa.advance(SHOW_MS);
   const first = revealText(qa);
-  const firstName = first.split(' | ')[1];
-  qa.check(/^A (new recruit|3-star!) \| .+ \| New recruit$/.test(first) && revealButtons(qa), `the reveal names the new creature and ends on its buttons (${first})`);
+  const firstName = first.replace(/^A certain 3-star! \| /, '').split(' | ')[0];
+  qa.check(/ \| NEW!$/.test(first) && revealButtons(qa), `the show names the new creature and ends on its buttons (${first})`);
   qa.check(qa.lua1(`local n = 0 for _, e in pairs(PuzzlesPeonsDB.profile.collection) do if PP_NS.Creatures[e.key].name == "${firstName.replace(/"/g, '\\"')}" then n = n + 1 end end return n`) === 1,
     'that creature is in the collection');
-  qa.checkIdle('after a reveal', 500);
+  qa.checkIdle('after a show', 500);
   qa.check(qa.lua1('return PP_NS.Toasts.State().shown') === false && qa.lua1('return #PP_NS.Economy.unseen(PuzzlesPeonsDB)') === 0, 'spending Candles never toasts');
-  qa.check(qa.lua1(`return ${RECRUIT}.reveal.again.label:GetText()`) === 'Draw: 5 Candles', 'the reveal offers another draw at the same price');
+  qa.check(qa.lua1(`return ${RECRUIT}.reveal.again.label:GetText()`) === 'Back to the machine', 'the show ends on "Back to the machine" (no automatic repeat)');
 
-  // --- "Draw again": the saved generator decides, and a click anywhere skips the reveal.
+  // --- Again: the saved generator decides, and a click anywhere skips the show.
   let want = nextDraw(qa);
-  qa.clickRegion(`${RECRUIT}.reveal.again`, 'Draw again');
+  backToMachine(qa);
+  qa.check(qa.lua1(`return ${RECRUIT}.reveal:IsShown()`) === false && qa.lua1(`return ${RECRUIT}.draw:IsVisible()`) === true, 'back at the machine with its Turn button');
+  qa.clickRegion(`${RECRUIT}.draw`, 'Turn');
   qa.check(candles(qa) === 16 && !revealButtons(qa), 'another draw, and the buttons are away again');
   qa.w.click(...qa.centerOf(`${RECRUIT}.reveal`));
   qa.advance(16);
-  qa.check(revealButtons(qa) && revealText(qa).split(' | ')[1] === want, `a click skips to the end, on the creature the saved generator held (${want}; ${revealText(qa)})`);
+  qa.check(revealButtons(qa) && revealText(qa).includes(want + ' | '), `a click skips to the end, on the creature the saved generator held (${want}; ${revealText(qa)})`);
   qa.check(candles(qa) === 16, 'the skip click did not draw again');
-  qa.clickRegion(`${RECRUIT}.reveal.done`, 'Done');
-  qa.advance(100);
-  qa.check(qa.lua1(`return ${RECRUIT}.reveal:IsShown()`) === false, 'Done closes the reveal');
+  backToMachine(qa);
+  qa.check(qa.lua1(`return ${RECRUIT}.reveal:IsShown()`) === false, '"Back to the machine" closes the show');
 
-  // --- /reload in the middle of a reveal: the creature is owned, nothing is spent twice, no reveal comes back.
+  // --- /reload in the middle of a show: the creature is owned, nothing is spent twice, the last frame waits.
   want = nextDraw(qa);
   const n3 = owned(qa);
-  qa.clickRegion(`${RECRUIT}.draw`, 'Draw');
+  qa.clickRegion(`${RECRUIT}.draw`, 'Turn');
   qa.advance(100);
   qa.reload(cov); qa.open();
-  qa.check(candles(qa) === 11 && drawsState(qa).startsWith('3/'), `after /reload mid-reveal the draw stands, paid once (${candles(qa)} Candles, ${drawsState(qa)})`);
+  qa.check(candles(qa) === 11 && drawsState(qa).startsWith('3/'), `after /reload mid-show the draw stands, paid once (${candles(qa)} Candles, ${drawsState(qa)})`);
   qa.check(qa.lua1(`for _, e in pairs(PuzzlesPeonsDB.profile.collection) do if PP_NS.Creatures[e.key].name == "${want.replace(/"/g, '\\"')}" then return true end end return false`) === true
     && owned(qa) >= n3, `the creature drawn is in the collection (${want})`);
-  qa.check(qa.screen() === 'recruit' && qa.lua1(`return ${RECRUIT}.reveal:IsShown()`) === false, `the window reopens on Recruit with no reveal (${qa.screen()})`);
+  qa.check(qa.screen() === 'recruit' && revealButtons(qa) && revealText(qa).includes(want + ' | '), `the window reopens on the show's last frame (${qa.screen()}; ${revealText(qa)})`);
+  backToMachine(qa);
+  qa.check(candles(qa) === 11 && drawsState(qa).startsWith('3/'), 'dismissing it spends nothing');
 
   // --- The pity: 14 draws without a 3-star (state set-up), then the certain one.
   qa.lua1('PuzzlesPeonsDB.profile.draws.pity = 14; PP_NS.UI.Refresh(); return 1');
-  qa.check(qa.lua1(`return ${RECRUIT}.offer.pity:GetText()`) === 'Your next draw is a certain 3-star.', 'at 14 the screen says the next draw is certain');
+  qa.check(qa.lua1(`return ${RECRUIT}.pityText:GetText()`) === 'Your next draw is a certain 3-star.', 'at 14 the screen says the next draw is certain');
   want = nextDraw(qa);
-  qa.clickRegion(`${RECRUIT}.draw`, 'Draw');
-  qa.advance(1500);
+  qa.clickRegion(`${RECRUIT}.draw`, 'Turn');
+  qa.advance(SHOW_MS);
   let rv = revealText(qa);
   qa.check(rv.startsWith('A certain 3-star! | ' + want) && qa.lua1(`for k, c in pairs(PP_NS.Creatures) do if c.name == "${want.replace(/"/g, '\\"')}" then return c.rarity end end`) === 3,
     `the 15th draw is a 3-star and says so (${rv})`);
-  qa.clickRegion(`${RECRUIT}.reveal.done`, 'Done');
-  qa.advance(100);
-  qa.check(qa.lua1(`return ${RECRUIT}.offer.pity:GetText()`) === 'A 3-star is certain within 15 draws.' && drawsState(qa) === '4/0', `and the count starts over (${drawsState(qa)})`);
+  backToMachine(qa);
+  qa.check(qa.lua1(`return ${RECRUIT}.pityText:GetText()`) === 'A 3-star is certain within 15 draws.' && drawsState(qa) === '4/0', `and the count starts over (${drawsState(qa)})`);
   qa.check(candles(qa) === 6, `6 Candles left (${candles(qa)})`);
 
   // --- A duplicate (the generator set to give a creature already owned): a skill level, like a drop.
@@ -6684,22 +6699,23 @@ scenario('recruit', 'recruit draws (#43) through the real UI: the Recruit nav bu
     end return nil`);
   if (qa.check(!!dupSeed, 'a seed that gives an owned creature exists')) {
     const n = owned(qa);
-    qa.clickRegion(`${RECRUIT}.draw`, 'Draw');
-    qa.advance(1500);
+    qa.clickRegion(`${RECRUIT}.draw`, 'Turn');
+    qa.advance(SHOW_MS);
     rv = revealText(qa);
-    qa.check(new RegExp('^A (familiar face|3-star!) \\| ' + dupSeed.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ' \\| You own it already\\. / Skill Lv 1').test(rv) && owned(qa) === n,
+    qa.check(new RegExp('^' + dupSeed.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ' \\| You own it already\\. / Skill Lv 1').test(rv) && owned(qa) === n,
       `a duplicate raises the skill and adds no second copy (${rv})`);
-    // Only 1 Candle is left: the reveal's own button refuses too.
-    qa.check(candles(qa) === 1 && qa.lua1(`return ${RECRUIT}.reveal.again.ppDisabled`) === true, 'with 1 Candle left "Draw again" is off');
-    qa.clickRegion(`${RECRUIT}.reveal.done`, 'Done');
-    qa.advance(100);
+    backToMachine(qa);
+    // Only 1 Candle is left: Turn refuses.
+    qa.check(candles(qa) === 1 && qa.lua1(`return ${RECRUIT}.draw.ppDisabled`) === true, 'with 1 Candle left Turn is off');
+    openPool(qa);
     const row = qa.lua1(`for _, it in ipairs(${RECRUIT}.list.items) do if it.name == "${dupSeed.replace(/"/g, '\\"')}" then return tostring(it.owned) .. "|" .. it.tip end end`);
     qa.check(/^Owned\|You own it\. Another copy raises its skill level \(1 of \d now\)\.|^Owned\|You own it at full skill/.test(row), `its row says it is owned and what a copy does (${row})`);
     const ownedTip = qa.lua1(`for i, c in ipairs(${RECRUIT}.list.cells) do if c:IsVisible() and c.item and c.item.name == "${dupSeed.replace(/"/g, '\\"')}" then return i end end return 0`);
     if (ownedTip > 0) qa.check(/The Book has its skills and where it drops\.$/.test(qa.tipOf(`${RECRUIT}.list.cells[${ownedTip}]`)), `an owned creature's tooltip points at the Book (${qa.tip().slice(-60)})`);
     qa.unhover();
+    closePool(qa);
   }
-  qa.check(qa.lua1(`return ${RECRUIT}.draw.ppDisabled`) === true && /You need 5 Candles and have 1\./.test(qa.tipOf(`${RECRUIT}.draw`)), 'the Draw button is off again and says why');
+  qa.check(qa.lua1(`return ${RECRUIT}.draw.ppDisabled`) === true && /You need 5 Candles and have 1\./.test(qa.tipOf(`${RECRUIT}.draw`)), 'the Turn button is off again and says why');
   qa.unhover();
 
   // --- A duplicate at full skill pays a material (state set-up: that creature's skill at its cap).
@@ -6713,13 +6729,15 @@ scenario('recruit', 'recruit draws (#43) through the real UI: the Recruit nav bu
         if PP_NS.Creatures[D._roll(pool, PP_NS.RNG.new(seed), nil)].name == "${dupSeed.replace(/"/g, '\\"')}" then p.draws.rng = seed; break end
       end
       PP_NS.UI.Refresh(); return 1`);
-    qa.clickRegion(`${RECRUIT}.draw`, 'Draw');
-    qa.advance(1500);
+    qa.clickRegion(`${RECRUIT}.draw`, 'Turn');
+    qa.advance(SHOW_MS);
     rv = revealText(qa);
     const gold2 = qa.lua1('return PuzzlesPeonsDB.profile.gold');
     qa.check(/You own it already\. \/ Max skill: \+1 /.test(rv) && gold2 === gold, `at full skill a duplicate pays a material (${rv}; gold ${gold} -> ${gold2})`);
+    // Done leaves the machine for the dungeons, and the show is dismissed for good.
     qa.clickRegion(`${RECRUIT}.reveal.done`, 'Done');
-    qa.advance(100);
+    qa.advance(200);
+    qa.check(qa.screen() === 'home' && qa.lua1('return PuzzlesPeonsDB.profile.draws.reveal') == null, `Done goes back to the dungeons (${qa.screen()})`);
   }
 
   // --- From a battle the balance is no way into Recruit.
@@ -6731,6 +6749,222 @@ scenario('recruit', 'recruit draws (#43) through the real UI: the Recruit nav bu
   qa.check(!/Click to spend/.test(qa.tipOf('PuzzlesPeonsFrame.candles')), 'and its tooltip does not offer it');
   qa.unhover();
   ctx.info.push(`draws ${drawsState(qa)}, ${candles(qa)} Candles left`);
+});
+
+// Gizzik's Prize-o-Matic (#55): the crank, the dial, the quips, the show's paths and its interruptions.
+const MACH = `${RECRUIT}.machine`;
+const SHOW = `${RECRUIT}.reveal`;
+// The knob's point at crank angle t (0 up .. 1 down), in screen coordinates.
+const knobXY = (qa, t) => qa.lua1(`local m = ${MACH}; local k = m:GetEffectiveScale() / UIParent:GetEffectiveScale()
+  local x, y = m.hub:GetCenter(); local r = 88 * PP_NS.RecruitUI.MACHINE_SCALE
+  local a = math.pi * ${t}
+  return string.format("%f,%f", (x + r * math.sin(a)) * k, (y + r * math.cos(a)) * k)`).split(',').map(Number);
+// A real drag of the knob from the top to angle t, and (unless hold) the release there.
+function crankDrag(qa, t, hold = false) {
+  const [x0, y0] = knobXY(qa, 0);
+  qa.w.mouseMove(x0, y0); qa.w.mouseDown(x0, y0); qa.advance(16);
+  for (let k = 1; k <= 10; k++) {
+    const [x, y] = knobXY(qa, (t * k) / 10);
+    qa.w.mouseMove(x, y); qa.advance(16);
+  }
+  if (!hold) { const [x, y] = knobXY(qa, t); qa.w.mouseUp(x, y); qa.advance(16); }
+}
+const crankT = (qa) => qa.lua1(`return ${MACH}.crankT`);
+const quipText = (qa) => qa.lua1(`return ${MACH}.quip:GetText()`);
+const quipIn = (qa, moment) => qa.lua1(`for _, l in ipairs(PP_NS.PrizeQuips.${moment}) do if l == ${MACH}.quip:GetText() then return true end end return false`) === true;
+const finalFrame = (qa) => qa.lua1(`local s = ${SHOW}; if not s:IsVisible() then return "hidden" end
+  local stars = 0 for i = 1, 4 do if s.stars[i]:IsVisible() then stars = stars + 1 end end
+  return s.name:GetText() .. "|" .. stars .. "|" .. tostring(s.banner:IsShown()) .. "|" .. tostring(s.again:IsVisible() and s.done:IsVisible()) .. "|" .. string.format("%.2f", s.stage:GetAlpha()) .. "|" .. tostring(s.capsule:IsShown())`);
+// The creature the saved generator gives next, forced to one that passes \`test\` (Lua: key, e = owned entry).
+const seedNext = (qa, test) => qa.lua1(`local D = PP_NS.Draws; local pool = D.pool(); local p = PuzzlesPeonsDB.profile
+  p.draws = p.draws or { pity = 0, count = 0 }
+  local forced = p.draws.pity >= D.PITY - 1 and D.TOP or nil
+  for n = 1, 5000 do
+    local seed = (n * 2654435761) % 2147483646 + 1
+    local key = D._roll(pool, PP_NS.RNG.new(seed), forced)
+    local e = PP_NS.Profile.findByKey(p, key)
+    if ${test} then p.draws.rng = seed; return PP_NS.Creatures[key].name end
+  end return nil`);
+
+scenario('prize', "Gizzik's Prize-o-Matic (#55) through the real UI: the first visit's hint and glowing crank, every quip fits its strip, a drag let go early springs back, a drag to the bottom and a click on the crank both pull (committed first), a click skips to the last frame, a close, Esc, combat or /reload mid-show leaves the last frame waiting with no second spend, the minimal setting shows the card at once, a duplicate's line, the luck dial's tick and its guaranteed gold, the tease and a silver capsule that never shakes, refusals without Candles, and the new sounds resolve", (ctx) => {
+  const qa = ctx.make({ seed: 5555 });
+  qa.chooseStarter('kobold');
+  qa.lua1('PuzzlesPeonsDB.profile.tutorial.drag = true; return 1');
+  giveCandles(qa, 60);
+  toHome(qa);
+  drainToasts(qa);
+  qa.mustClickText('Recruit');
+  qa.advance(300);
+  qa.check(qa.screen() === 'recruit', 'Recruit is open');
+
+  // --- The first visit: the hint and the crank's glow; "Got it" hides both for good.
+  qa.check(qa.lua1(`return ${RECRUIT}.hint:IsVisible()`) === true && qa.exact('Pull the crank down to draw. A click on it works too.').length === 1, 'the first visit shows the crank hint');
+  qa.check(qa.lua1(`return ${MACH}.knobGlow:IsVisible()`) === true, "and the crank's knob glows");
+  qa.check(quipIn(qa, 'first'), `before any pull Gizzik greets a first-timer (${quipText(qa)})`);
+  qa.clickRegion(`${RECRUIT}.hint.dismiss`, 'Got it');
+  qa.advance(100);
+  qa.check(qa.lua1(`return ${RECRUIT}.hint:IsVisible()`) === false && qa.lua1(`return ${MACH}.knobGlow:IsVisible()`) === false
+    && qa.lua1('return PuzzlesPeonsDB.profile.tutorial.hint_crank') === true, '"Got it" hides the hint and the glow, and remembers it');
+
+  // --- Every quip fits the strip under the sign (each one shown long enough for the text-fit sweep to see it).
+  const quips = qa.lua1(`local n, bad = 0, {} for moment, list in pairs(PP_NS.PrizeQuips) do for _, l in ipairs(list) do
+      n = n + 1; ${MACH}:SetQuip(l)
+      if ${MACH}.quip:GetStringWidth() > ${MACH}.quip:GetWidth() + 0.5 or l:find("[^%w%s%p]") then bad[#bad + 1] = l end
+    end end return n .. "|" .. table.concat(bad, ";")`);
+  qa.check(Number(quips.split('|')[0]) >= 15 && quips.split('|')[1] === '', `all ${quips.split('|')[0]} quips are ASCII and fit the strip (${quips.split('|')[1] || 'none cut'})`);
+  qa.lua1(`PP_PRIZE_QUIPS = {} for _, list in pairs(PP_NS.PrizeQuips) do for _, l in ipairs(list) do PP_PRIZE_QUIPS[#PP_PRIZE_QUIPS + 1] = l end end return 1`);
+  for (let i = 1; i <= Number(quips.split('|')[0]); i++) { qa.lua1(`${MACH}:SetQuip(PP_PRIZE_QUIPS[${i}]); return 1`); qa.advance(120); }
+  qa.lua1('PP_NS.UI.Refresh(); return 1');
+
+  // --- The luck dial: its tick is the draws since the last 3-star; its tooltip says the guarantee in words.
+  qa.check(qa.lua1(`return ${MACH}.tick`) === 0, 'the dial starts at tick 0');
+  const dialTip = qa.tipOf(`${MACH}.dialHit`);
+  qa.check(/Luck dial/.test(dialTip) && /On the last tick the next capsule is gold: a certain 3-star\./.test(dialTip), `the dial's tooltip explains the guarantee (${dialTip})`);
+  qa.unhover();
+
+  // --- A drag let go short of the bottom springs back and draws nothing.
+  crankDrag(qa, 0.5, true);
+  qa.check(Math.abs(crankT(qa) - 0.5) < 0.08, `the crank follows the drag (${crankT(qa)})`);
+  const [hx, hy] = knobXY(qa, 0.5);
+  qa.w.mouseUp(hx, hy); qa.advance(16);
+  qa.advance(500);
+  qa.check(crankT(qa) === 0 && drawsState(qa) === 'none' && candles(qa) === 60, `let go early, it springs back and nothing is drawn (${crankT(qa)}, ${drawsState(qa)})`);
+
+  // --- A drag to the bottom pulls: the draw is committed at the release, before any of the show.
+  seedNext(qa, 'PP_NS.Creatures[key].rarity == 2 and not e');
+  crankDrag(qa, 1);
+  qa.check(drawsState(qa) === '1/1' && candles(qa) === 55 && qa.lua1('return PuzzlesPeonsDB.profile.draws.reveal ~= nil') === true,
+    `released at the bottom, the draw is committed and its result kept (${drawsState(qa)}, ${candles(qa)} Candles)`);
+  qa.check(qa.lua1(`return ${SHOW}:IsVisible()`) === true && quipIn(qa, 'pull'), `the show starts and Gizzik calls it (${quipText(qa)})`);
+  // A 2-star's capsule is silver and never shakes.
+  qa.advance(1550);
+  const silver = [];
+  for (let i = 0; i < 4; i++) { silver.push(qa.lua1(`local c = ${SHOW}.capsule; return c:IsShown() and (c:GetTexture() or ""):match("capsule_%a+$") .. "@" .. string.format("%.3f", c:GetRotation()) or "none"`)); qa.advance(90); }
+  qa.check(silver.filter((s) => s !== 'none').length >= 2 && silver.every((s) => s === 'none' || /^capsule_silver@0\.140$/.test(s)), `a 2-star's capsule is silver and holds still (${silver.join(' ')})`);
+  qa.advance(SHOW_MS);
+  let ff = finalFrame(qa);
+  qa.check(/\|2\|true\|true\|1\.00\|false$/.test(ff), `the show ends on the name, 2 stars, NEW! and the buttons (${ff})`);
+  const watched = ff;
+  backToMachine(qa);
+  qa.check(qa.lua1('return PuzzlesPeonsDB.profile.draws.reveal') == null && qa.lua1(`return ${MACH}.tick`) === 1, 'back at the machine: the show is dismissed and the dial moved one tick');
+
+  // --- A click on the crank pulls it, and a click on the show skips to the same last frame watching gives.
+  qa.lua1(`local d = PuzzlesPeonsDB.profile.draws; d.rng = ${qa.lua1('return PuzzlesPeonsDB.profile.draws.rng')}; return 1`);
+  seedNext(qa, 'PP_NS.Creatures[key].rarity == 2 and not e');
+  const [kx, ky] = knobXY(qa, 0);
+  qa.w.mouseMove(kx, ky); qa.w.mouseDown(kx, ky); qa.advance(16); qa.w.mouseUp(kx, ky); qa.advance(16);
+  qa.check(drawsState(qa) === '2/2' && qa.lua1(`return ${SHOW}:IsVisible()`) === true, `a click on the crank pulls it (${drawsState(qa)})`);
+  qa.advance(300);
+  qa.check(crankT(qa) > 0.5, `the machine turns the crank itself (${crankT(qa)})`);
+  qa.w.click(...qa.centerOf(SHOW)); qa.advance(16);
+  ff = finalFrame(qa);
+  qa.check(/\|2\|true\|true\|1\.00\|false$/.test(ff) && crankT(qa) === 0, `a click skips to the last frame (${ff}; watched: ${watched})`);
+  qa.check(drawsState(qa) === '2/2', 'the skip click drew nothing');
+  backToMachine(qa);
+
+  // --- Interruptions: close, Esc, combat and /reload mid-show. The last frame waits, nothing is spent twice.
+  // (The dial is held at 0 so no certain 3-star cuts in.)
+  const resetDial = () => qa.lua1('PuzzlesPeonsDB.profile.draws.pity = 0; PP_NS.UI.Refresh(); return 1');
+  const interrupt = (what, cut, reopen) => {
+    resetDial();
+    const name = seedNext(qa, 'PP_NS.Creatures[key].rarity == 2');
+    const c0 = candles(qa), d0 = Number(drawsState(qa).split('/')[0]);
+    qa.clickRegion(`${RECRUIT}.draw`, 'Turn');
+    qa.advance(900);
+    cut();
+    qa.check(qa.shown() === false || what === '/reload', `${what}: the window is closed`);
+    qa.advance(2000);
+    reopen();
+    qa.advance(100);
+    const f2 = finalFrame(qa);
+    qa.check(qa.screen() === 'recruit' && f2.startsWith(name + '|') && /\|true\|1\.00\|false$/.test(f2), `${what}: reopening shows the last frame (${f2})`);
+    qa.check(candles(qa) === c0 - 5 && Number(drawsState(qa).split('/')[0]) === d0 + 1, `${what}: paid once (${candles(qa)} Candles, ${drawsState(qa)})`);
+    qa.check(qa.lua1(`return ${RECRUIT}.draw:IsVisible()`) === false, `${what}: the machine's Turn button stays under the show`);
+    backToMachine(qa);
+    qa.check(candles(qa) === c0 - 5, `${what}: dismissing spends nothing`);
+  };
+  interrupt('close button', () => { qa.clickRegion('PuzzlesPeonsFrame.closeButton', 'close button'); qa.advance(50); }, () => qa.open());
+  interrupt('Esc', () => qa.esc(), () => qa.open());
+  interrupt('combat', () => { qa.w.setCombat(true); qa.advance(100); }, () => { qa.w.setCombat(false); qa.advance(200); if (!qa.shown()) qa.open(); });
+  interrupt('/reload', () => { qa.reload(cov); }, () => qa.open());
+  // A nav button mid-show: the same.
+  resetDial();
+  qa.clickRegion(`${RECRUIT}.draw`, 'Turn');
+  qa.advance(700);
+  qa.mustClickText('Team');
+  qa.advance(200);
+  qa.mustClickText('Recruit');
+  qa.advance(200);
+  qa.check(/\|true\|1\.00\|false$/.test(finalFrame(qa)), `leaving by the nav mid-show: back on Recruit the last frame waits (${finalFrame(qa)})`);
+  backToMachine(qa);
+
+  // --- A duplicate: no NEW!, the line says what it gave; Gizzik says so after.
+  resetDial();
+  const dup = seedNext(qa, 'e and (e.skill or 0) < PP_NS.Progression.skillCap(key) and PP_NS.Creatures[key].rarity == 2');
+  qa.clickRegion(`${RECRUIT}.draw`, 'Turn');
+  qa.advance(SHOW_MS);
+  const dupText = qa.lua1(`return (${SHOW}.result:GetText() or ""):gsub("\\n", " / ")`);
+  qa.check(/\|false\|true\|1\.00\|false$/.test(finalFrame(qa)) && /^You own it already\. \/ Skill Lv \d/.test(dupText), `a duplicate (${dup}) gets its line, not NEW! (${dupText})`);
+  backToMachine(qa);
+  qa.check(quipIn(qa, 'dupe'), `after a duplicate Gizzik says so (${quipText(qa)})`);
+
+  // --- The minimal animation setting: the result card at once, the portrait in place of the model.
+  qa.lua1('PuzzlesPeonsDB.settings.anim = "minimal"; return 1');
+  resetDial();
+  seedNext(qa, 'PP_NS.Creatures[key].rarity == 2');
+  qa.clickRegion(`${RECRUIT}.draw`, 'Turn');
+  ff = finalFrame(qa);
+  qa.check(/\|2\|(true|false)\|true\|1\.00\|false$/.test(ff) && qa.lua1(`return ${SHOW}.model:IsPortrait()`) === true, `minimal: the card is there at once, with the portrait (${ff})`);
+  backToMachine(qa);
+  qa.lua1('PuzzlesPeonsDB.settings.anim = "full"; return 1');
+
+  // --- The dial near its end, then on its last tick: the next capsule is gold.
+  qa.lua1(`local d = PuzzlesPeonsDB.profile.draws; d.pity = 12; PP_NS.UI.Refresh(); return 1`);
+  qa.check(quipIn(qa, 'near'), `near the end of the dial Gizzik says so (${quipText(qa)})`);
+  qa.lua1(`local d = PuzzlesPeonsDB.profile.draws; d.pity = 14; while PP_NS.Draws.teases(d.count + 1, 3) do d.count = d.count + 1 end; PP_NS.UI.Refresh(); return 1`);
+  const needle = qa.lua1(`return string.format("%d %.3f", ${MACH}.tick, ${MACH}.needle:GetRotation())`);
+  qa.check(needle === `14 ${(-240 * Math.PI / 180).toFixed(3)}`, `on the last tick the needle points at the gold capsule (${needle})`);
+  seedNext(qa, 'true');
+  qa.clickRegion(`${RECRUIT}.draw`, 'Turn');
+  qa.advance(1550);
+  const gold = qa.lua1(`return (${SHOW}.capsule:GetTexture() or ""):match("capsule_%a+$")`);
+  qa.check(gold === 'capsule_gold', `the guaranteed capsule is gold from the start (${gold}, no tease on this count)`);
+  qa.advance(SHOW_MS);
+  ff = finalFrame(qa);
+  qa.check(/\|3\|/.test(ff) && qa.lua1(`return ${SHOW}.head:GetText()`) === 'A certain 3-star!', `three stars land (${ff})`);
+  backToMachine(qa);
+  qa.check(qa.lua1(`return ${MACH}.tick`) === 0 && quipIn(qa, 'star'), `the dial is back at 0 and Gizzik crows (${quipText(qa)})`);
+
+  // --- A teased 3-star: the capsule starts silver, shakes and turns gold. Decided by the count, not by chance.
+  qa.lua1(`local d = PuzzlesPeonsDB.profile.draws; d.pity = 14; while not PP_NS.Draws.teases(d.count + 1, 3) do d.count = d.count + 1 end; PP_NS.UI.Refresh(); return 1`);
+  seedNext(qa, 'true');
+  qa.clickRegion(`${RECRUIT}.draw`, 'Turn');
+  qa.advance(1600);
+  const t1 = qa.lua1(`return (${SHOW}.capsule:GetTexture() or ""):match("capsule_%a+$")`);
+  qa.advance(600);
+  const shake = qa.lua1(`return string.format("%.3f", ${SHOW}.capsule:GetRotation())`);
+  qa.advance(1000);
+  const t2 = qa.lua1(`return (${SHOW}.capsule:GetTexture() or ""):match("capsule_%a+$")`);
+  qa.check(t1 === 'capsule_silver' && shake !== '0.140' && t2 === 'capsule_gold', `the tease: silver (${t1}), shaking (${shake}), then gold (${t2})`);
+  qa.advance(SHOW_MS);
+  qa.check(/\|3\|/.test(finalFrame(qa)), 'and a 3-star steps out');
+  backToMachine(qa);
+
+  // --- The new sounds all resolve (to the new kit or file, or to the fallback the addon already plays).
+  const sounds = qa.lua1(`local out = {} for _, k in ipairs({ "prizeLever", "prizeWhirr", "prizeLand", "prizePop", "prizeFanfare" }) do
+    local kind, id = PP_NS.Sound.Resolve(k); out[#out + 1] = k .. "=" .. tostring(kind) .. ":" .. tostring(id) end return table.concat(out, " ")`);
+  qa.check(!/=nil/.test(sounds), `every prize sound resolves (${sounds})`);
+
+  // --- No Candles: the crank will not move, Gizzik says why, Turn is off with its reason.
+  qa.lua1('PP_NS.Economy.spend(PuzzlesPeonsDB, PP_NS.Economy.balance(PuzzlesPeonsDB), "set-up"); PP_NS.UI.RefreshCurrency(); PP_NS.UI.Refresh(); return 1');
+  const dN = drawsState(qa);
+  crankDrag(qa, 1);
+  qa.check(drawsState(qa) === dN && crankT(qa) === 0 && qa.lua1(`return ${SHOW}:IsShown()`) === false, `without Candles the crank refuses (${drawsState(qa)})`);
+  qa.check(quipIn(qa, 'broke'), `and Gizzik says so (${quipText(qa)})`);
+  qa.check(qa.lua1(`return ${RECRUIT}.draw.ppDisabled`) === true && /You need 5 Candles and have 0\./.test(qa.tipOf(`${RECRUIT}.draw`)), 'Turn is off and says why');
+  qa.unhover();
+  qa.checkIdle('at the machine', 500);
+  ctx.info.push(`draws ${drawsState(qa)}`);
 });
 
 const BSC = 'PP_NS.Screens.battle._state()';
@@ -7057,13 +7291,13 @@ scenario('shop', 'the Candle shop (#45) through the real UI: the Shop tab on Rec
   qa.mustClickText('Recruit'); qa.advance(200);
 
   // --- The two tabs. Draw is where the screen opens; Shop swaps the offer and the pool for the shelves.
-  qa.check(qa.lua1(`return ${RECRUIT}.tabs:IsVisible() and ${RECRUIT}.mode`) === 'draw' && qa.lua1(`return ${RECRUIT}.offer:IsVisible() and ${RECRUIT}.list:IsVisible()`) === true,
+  qa.check(qa.lua1(`return ${RECRUIT}.tabs:IsVisible() and ${RECRUIT}.mode`) === 'draw' && qa.lua1(`return ${RECRUIT}.panel:IsVisible() and ${RECRUIT}.machine:IsVisible() and ${RECRUIT}.poolButton:IsVisible()`) === true,
     'Recruit opens on the Draw tab with its two tabs showing');
   const tabs = [rectOf(qa, `${RECRUIT}.tabs`), rectOf(qa, `${RECRUIT}.header`)];
   qa.check(!!tabs[0] && tabs[0].r <= rectOf(qa, 'PuzzlesPeonsFrame').r, 'the tabs are inside the window');
   qa.mustClickText('Shop'); qa.advance(200);
-  qa.check(qa.lua1(`return ${RECRUIT}.mode`) === 'shop' && qa.lua1(`return ${RECRUIT}.shop:IsVisible() and not ${RECRUIT}.offer:IsVisible() and not ${RECRUIT}.list:IsVisible() and not ${RECRUIT}.poolLine:IsVisible()`) === true,
-    'the Shop tab shows the shelves in place of the offer and the pool');
+  qa.check(qa.lua1(`return ${RECRUIT}.mode`) === 'shop' && qa.lua1(`return ${RECRUIT}.shop:IsVisible() and not ${RECRUIT}.panel:IsVisible() and not ${RECRUIT}.draw:IsVisible() and not ${RECRUIT}.poolButton:IsVisible() and not ${RECRUIT}.list:IsVisible()`) === true,
+    'the Shop tab shows the shelves in place of the machine and its buttons');
   qa.check(qa.containing('All of this is also earned by playing. Tooltips say how.').length === 1, 'the shop says up front that nothing here needs Candles');
 
   // --- The shelves are the core's list: two headings, every row with its name, count and price.
@@ -7168,7 +7402,7 @@ scenario('shop', 'the Candle shop (#45) through the real UI: the Shop tab on Rec
   qa.mustClickText('Recruit'); qa.advance(200);
   qa.check(qa.lua1(`return ${RECRUIT}.mode`) === 'shop', 'coming back to Recruit shows the tab that was left');
   qa.mustClickText('Draw'); qa.advance(200);
-  qa.check(qa.lua1(`return ${RECRUIT}.offer:IsVisible() and ${RECRUIT}.list:IsVisible() and not ${RECRUIT}.shop:IsVisible()`) === true && qa.lua1(`return ${RECRUIT}.draw.ppDisabled`) === true,
+  qa.check(qa.lua1(`return ${RECRUIT}.panel:IsVisible() and ${RECRUIT}.machine:IsVisible() and not ${RECRUIT}.shop:IsVisible()`) === true && qa.lua1(`return ${RECRUIT}.draw.ppDisabled`) === true,
     'the Draw tab is back, its button off with no Candles left');
   qa.hoverSweep();
   qa.checkIdle('shop end', 500);
@@ -7893,7 +8127,7 @@ function review52Scenario(ctx, uiScale) {
   qa.check(drawTip === 'You own it at full skill. Another copy from a draw pays 1 Wildheart Seed.', `${at}: the pool row of a full-skill creature (${drawTip})`);
   qa.mustClickText('Recruit');
   qa.advance(200);
-  qa.check(/or it pays a material once the skill is full/.test(plain(qa.lua1(`return ${RECRUIT}.offer.text:GetText()`))), `${at}: the draw offer says so too`);
+  qa.check(/or pays a material once the skill is full/.test(plain(qa.lua1(`return ${RECRUIT}.pool.note:GetText()`))), `${at}: the pool panel says so too`);
   qa.hoverSweep();
 
   // ---- Battle. Heroic Westfall's last floor with the team effects set (forced: natural play needs three dungeons).

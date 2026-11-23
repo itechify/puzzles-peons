@@ -608,9 +608,9 @@ that the player took part in a battleground; the cap of 6 a week is the guard. (
 ## Recruit draws (what Candles buy, 1)
 
 A draw costs **5 Candles** (`Economy.PRICE.draw`) and adds one random creature from a fixed pool. The Recruit screen
-has its own button in the nav strip, and a click on the Candle balance in the title bar opens it too. It lists the whole
-pool with every creature's rate before anything is spent, and the list is built by the same function the roll uses
-(`Draws.pool`), so the odds on screen are the odds.
+has its own button in the nav strip, and a click on the Candle balance in the title bar opens it too. Its Draw tab is
+Gizzik's Prize-o-Matic (below). "Pool and rates" lists the whole pool with every creature's rate before anything is spent,
+and the list is built by the same function the roll uses (`Draws.pool`), so the odds on screen are the odds.
 
 **The pool** is every creature some enemy can drop, of 2 stars or more, in its base form: 25 today (17 two-star, 8
 three-star bosses), from every dungeon whether or not it is open yet. Left out:
@@ -638,10 +638,52 @@ levels), and once the skill is full the copy pays gold (50 x rarity). An evolved
 draw takes a seed. A refused draw (not enough Candles) spends nothing and draws no random number. A draw never touches
 a run's generator, so it can be made during a run without changing it.
 
-**The reveal** is about a second: the card pops in, then the name and what happened ("New recruit", "Skill Lv 2: cd
-5->3", "Max skill: +100 gold"), then "Draw again" and "Done". A click anywhere skips to the end. The creature is in the
-collection before the reveal starts, so closing the window or a `/reload` in the middle loses nothing and spends nothing
-twice. There is no ten-draw: at about 5 Candles an hour a player rarely holds 50.
+There is no ten-draw: at about 5 Candles an hour a player rarely holds 50.
+
+### Gizzik's Prize-o-Matic (the draw, as presented; #55)
+
+The Draw tab is a goblin prize machine in green and brass, drawn in layers by `tools/art/make_prize.py`
+(`Media/Prize`). It fills a framed panel; under it are the rates ("3-star 10%", "2-star 90%"), the **Turn: 5 Candles**
+button and **Pool and rates**, which opens the pool list, the count and the pity rule as a panel over the machine. The
+Shop tab is unchanged.
+
+- **The machine:** a sign with two banks of bulbs (lit and still at rest, chasing while it runs), a glass dome holding
+  mostly silver capsules and a few gold (4 in 53, near the real 10%), a coin plate, the tray and the crank.
+- **The luck dial** has 15 ticks. The needle stands at the draws since the last 3-star (`profile.draws.pity`); on the
+  last tick the next capsule is gold. Its tooltip says the guarantee in words. The needle only moves when the player is
+  back at the machine, so it never gives a result away during the show.
+- **Quips:** one line on the strip under the sign (`Content/PrizeQuips.lua`, 16 lines, ASCII, each checked to fit). The
+  moment picks the set (a first visit, the dial within 3 ticks of gold, after a 3-star, after a duplicate, not enough
+  Candles, idle, and mid-pull); the draw count picks the line, so it changes with every pull and never by chance.
+- **First visit:** a one-time hint at the foot of the machine, "Pull the crank down to draw. A click on it works too.",
+  while the crank's knob glows (`profile.tutorial.hint_crank`). "Got it" or the first pull ends it.
+
+**A pull.** Drag the crank's knob down a half turn. Let go short of the bottom (85%) and it springs back; let go at the
+bottom and it pulls. A click on the crank, or on Turn, pulls it for you. Without the Candles the crank does not move,
+Gizzik says so, and Turn is off with its reason. The draw is committed (spent, rolled, recruited and saved) before any
+of the show starts, and its result is kept in `profile.draws.reveal` until the player dismisses the show.
+
+**The show** (about 3 s; about 4 s for a 3-star and 5 s with the tease):
+1. The lever clunks and springs back, the machine whirrs and shakes (the capsule pile only turns about the dome's centre),
+   and a capsule rolls into the tray.
+2. The stage drops over the machine and the capsule comes up large: silver for a 2-star, gold for a 3-star. On about a
+   third of 3-stars (`Draws.teases`: the draw count, never chance) it starts silver, shakes, and turns gold under a
+   flash. A silver capsule never shakes, so a shake always means gold.
+3. Pop: the halves fly apart, light rays, and the creature's model steps out with BattleRoar, EmoteRoar or an attack
+   (the portrait in its gold ring when the model does not load).
+4. The name (with "A certain 3-star!" above it when the dial paid out), then the stars land one at a time, then a big
+   NEW! for a new creature, or for a duplicate the quieter lines it gave ("You own it already.", the skill or material
+   line and any awakening it unlocked).
+5. Last, "Back to the machine" and "Done" (Done goes to the dungeons). There is no automatic repeat.
+
+A click anywhere skips to the last frame. "Reduced" animation halves the show; "minimal" shows the result card at once
+(with the portrait). Closing the window, Esc, combat, a nav button or a `/reload` in the middle loses nothing and spends
+nothing twice: the next time Recruit opens, the show's last frame is waiting.
+
+**Sounds** (the sound setting applies; none of them is a raid or group alert): the lever (`g_levermetalcustom0.ogg`,
+else the tab click), the machine (`UI_BONUS_LOOT_ROLL_START`, else the coin), the capsule landing
+(`UI_BONUS_LOOT_ROLL_END`, else putting down a gem), the pop (`fx_beholderegg_burst01.ogg`, else the quest-complete
+chime) and for 3-stars only the legendary loot fanfare (`UI_LEGENDARY_LOOT_TOAST`, else the epic loot toast).
 
 ## Continue after a defeat (what Candles buy, 2)
 

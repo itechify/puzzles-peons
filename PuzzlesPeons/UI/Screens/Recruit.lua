@@ -1,73 +1,32 @@
 local ADDON, ns = ...
 -- The Recruit screen: where Candles are spent. Two tabs in the header row.
--- Draw (Core/Draws.lua): what a draw is, the pity line and the Draw button with its price, and under them
--- the whole pool with each creature's rate, so the odds are on screen before a Candle is spent. A draw is
--- committed by the core first; the reveal over the screen only shows what already happened, and a click
--- skips it.
+-- Draw (#55): Gizzik's Prize-o-Matic (Recruit/Machine.lua) fills the tab: crank it (drag the handle down, or click
+-- it or "Turn") and a draw is committed by the core at once (Core/Draws.lua via UI.Data.draw); the show over the
+-- machine (Recruit/Show.lua) only plays what already happened, and a click skips it. Under the machine: the rates,
+-- the Turn button with its price and "Pool and rates" (Recruit/Pool.lua: every creature and its rate). A show cut
+-- short by a close, Esc, combat or /reload is waiting on its last frame the next time the screen opens.
 -- Shop (Core/Shop.lua): the Candle shop's rows by section, each with a price button. The rows are painted
 -- from what the core lists, so a row kind added later needs no change here.
 local Theme = ns.Theme
 local W = ns.Widgets
 local UI = ns.UI
+local R = ns.RecruitUI
 local G = Theme.GRID
-local LINE = Theme.LINE
 local INNER = 400 - G * 2
 
-local OFFER_Y, OFFER_H = -30, 112
-local POOL_HEAD_Y = OFFER_Y - OFFER_H - 10
-local LIST_Y = POOL_HEAD_Y - 22
-local ROW_H, ROW_GAP = 34, 2
-local LIST_ROWS = 12
-local SHOP_Y = -30                      -- the shop's note sits where the offer panel does
+local PANEL_Y, PANEL_H = -32, 518       -- the machine's framed stage (the approved drafts' panel)
+local MACHINE_X, MACHINE_Y = 15, 35     -- the machine in the panel: nudged left so the pulled knob stays inside
+local RATES_Y = PANEL_Y - PANEL_H - 13
+local BUTTONS_Y, BUTTON_H = PANEL_Y - PANEL_H - 24, 31
+local TURN_W, POOL_W = 216, 156
+local HINT_H = 32
+local SHOP_Y = -30                      -- the shop's note sits where the machine panel does
 local SHOP_NOTE_H = 16
 local SHOP_ROW_H, SHOP_ROW_GAP = 44, 2
 local SHOP_ROWS = 12
 local SHOP_LIST_H = SHOP_ROWS * SHOP_ROW_H + (SHOP_ROWS - 1) * SHOP_ROW_GAP
 local SHOP_BUTTON_W = 92
-local LIST_H = LIST_ROWS * ROW_H + (LIST_ROWS - 1) * ROW_GAP
 local fmtInt = ns.Util.fmtInt
-
----------------------------------------------------------------------------------------------------
--- A pool row: card, name and stars, what the player owns, the rate
----------------------------------------------------------------------------------------------------
-
-local function createRow(parent)
-  local row = CreateFrame("Frame", nil, parent)
-  row:SetSize(INNER - 10, ROW_H)
-  row.bg = row:CreateTexture(nil, "BACKGROUND")
-  row.bg:SetAllPoints()
-  row.bg:SetColorTexture(0, 0, 0, 0.28)
-  row.card = W.CreatureCard(row, ROW_H - 4, { compact = true })
-  row.card:SetPoint("LEFT", 2, 0)
-  row.card:EnableMouse(false)
-  row.name = W.Text(row, "highlight", nil, "text")
-  row.name:SetPoint("LEFT", row.card, "RIGHT", 8, 0)
-  row.name:SetJustifyH("LEFT")
-  row.rate = W.Text(row, "highlight", nil, "goldBright")
-  row.rate:SetPoint("RIGHT", -8, 0)
-  row.rate:SetJustifyH("RIGHT")
-  row.owned = W.Text(row, "small", nil, "dim")
-  row.owned:SetPoint("RIGHT", -62, 0)
-  row.owned:SetJustifyH("RIGHT")
-  W.Tooltip.Attach(row, function(self)
-    local item = self.item
-    if not item then return nil end
-    local body = { { fmtInt(item.rarity) .. "-star. " .. item.rate .. " of draws.", "goldBright" }, item.tip }
-    if item.inBook then body[#body + 1] = { "The Book has its skills and where it drops.", "dim" } end
-    return item.name, body
-  end)
-
-  function row:SetItem(item)
-    self.item = item
-    -- A draw offer is a preview (#54): a new recruit's awakenings start locked.
-    self.card:SetCreature({ key = item.key, awoken = 0 })
-    self.name:SetText(item.name)
-    Theme.SetColor(self.name, item.rarity >= 3 and "goldBright" or "text")
-    self.rate:SetText(item.rate)
-    self.owned:SetText(item.owned or "")
-  end
-  return row
-end
 
 ---------------------------------------------------------------------------------------------------
 -- A shop row: a section heading, or an offer (icon, name, what it is, how many you hold, the price)
@@ -140,109 +99,69 @@ local function createShopRow(screen, parent)
   return row
 end
 
+
 ---------------------------------------------------------------------------------------------------
--- The reveal: the creature that was drawn
+-- The machine panel and the rates line
 ---------------------------------------------------------------------------------------------------
 
-local function createReveal(screen)
-  local r = CreateFrame("Button", nil, screen)
-  r:SetAllPoints(screen)
-  r:SetFrameLevel(screen:GetFrameLevel() + 30)
-  r:Hide()
-  local shade = r:CreateTexture(nil, "BACKGROUND")
-  shade:SetAllPoints()
-  local sc = Theme.colors.shade
-  shade:SetColorTexture(sc[1], sc[2], sc[3], 0.86)
+-- The framed stage the machine stands in: dark, with a warm light behind the machine.
+local function createPanel(f)
+  local p = W.Panel(f, "inset")
+  p:SetSize(INNER, PANEL_H)
+  p:SetPoint("TOPLEFT", G, PANEL_Y)
+  p:SetBackdropBorderColor(0.47, 0.36, 0.18, 1)
+  p.fill:SetColorTexture(0.086, 0.05, 0.024, 1)
+  p.light = p:CreateTexture(nil, "BACKGROUND", nil, 2)
+  p.light:SetTexture(R.Tex("glow"))
+  p.light:SetVertexColor(0.5, 0.31, 0.12)
+  p.light:SetAlpha(1)
+  p.light:SetSize(INNER * 2.1, PANEL_H * 1.7)
+  p.light:SetPoint("CENTER", p, "TOPLEFT", INNER * 0.47, -PANEL_H * 0.42)
+  return p
+end
 
-  local box = W.Panel(r, "leather")
-  box:SetSize(300, 264)
-  box:SetPoint("TOP", 0, -130)
-  r.box = box
-
-  r.head = W.Text(box, "normal", nil, "gold")
-  r.head:SetPoint("TOP", 0, -14)
-  -- A fixed holder keeps the card centred while it scales in.
-  local holder = CreateFrame("Frame", nil, box)
-  holder:SetSize(84, 84)
-  holder:SetPoint("TOP", 0, -40)
-  r.card = W.CreatureCard(holder, 76)
-  r.card:SetPoint("CENTER", 0, 0)
-  r.card:EnableMouse(false)
-  r.name = W.Text(box, "header", nil, "goldBright")
-  r.name:SetPoint("TOP", 0, -132)
-  -- Up to three lines: "You own it already.", the skill line and (#54) the awakening a duplicate unlocked.
-  r.result = W.TextBlock(box, "highlight", 268, LINE * 3 + 4, "text")
-  r.result:SetPoint("TOP", 0, -158)
-  r.result:SetJustifyH("CENTER")
-
-  r.again = W.Button(box, {
-    text = "Draw again", width = 164, height = 34, style = "primary",
-    tooltip = "Draw again", tooltipBody = "One more creature from the same pool.",
-    onClick = function() screen:Draw() end,
-  })
-  r.again:SetPoint("BOTTOMLEFT", 12, 12)
-  r.done = W.Button(box, {
-    text = "Done", width = 300 - 36 - 164, height = 34, style = "quiet",
-    tooltip = "Done", tooltipBody = "Back to the pool.",
-    onClick = function() screen:CloseReveal() end,
-  })
-  r.done:SetPoint("BOTTOMRIGHT", -12, 12)
-
-  r.timeline = W.Timeline(r)
-  -- A click anywhere skips to the end of the reveal (the buttons are there from then on).
-  r:SetScript("OnClick", function(self)
-    self.muted = true
-    self.timeline:Finish()
-    self.muted = false
-  end)
-
-  function r:Play(res)
-    self.timeline:Stop()
-    local head = res.duplicate and "A familiar face" or "A new recruit"
-    if res.rarity >= 3 then head = res.pity and "A certain 3-star!" or "A 3-star!" end
-    self.head:SetText(head)
-    Theme.SetColor(self.head, res.rarity >= 3 and "goldBright" or "gold")
-    -- The creature as it is now in the collection (#54: its unlocked awakenings in the tooltip).
-    local owned = res.uid and UI.Data.entry(res.uid) or nil
-    self.card:SetCreature(owned or { key = res.key, awoken = 0 })
-    self.card:SetSelected(res.rarity >= 3)
-    self.name:SetText(res.name)
-    local text = res.text or ""
-    if res.awakenText then text = text .. "\n" .. res.awakenText end
-    if res.duplicate then text = "You own it already.\n" .. text end
-    self.result:SetText(text)
-    Theme.SetColor(self.result, res.duplicate and "text" or "good")
-    self.name:SetAlpha(0)
-    self.result:SetAlpha(0)
-    -- The buttons come last and are not there before: a click meant to skip must never land on "Draw again".
-    self.again:Hide()
-    self.done:Hide()
-    self.card:SetAlpha(0)
-    self:Show()
-    local quiet = W.AnimSpeed() <= 0
-    local sound = res.rarity >= 3 and "levelup" or "reward"
-    if quiet then W.Sound(sound) end
-    local tl = self.timeline
-    local played = false
-    tl:Add(0.15, 0.4, function(p)
-      if not played then
-        played = true
-        if not quiet and not self.muted then W.Sound(sound) end
+-- "3-star 10%  .  2-star 90%", centred under the panel.
+local function createRates(f)
+  local r = CreateFrame("Frame", nil, f)
+  r:SetSize(INNER, 16)
+  r:SetPoint("CENTER", f, "TOPLEFT", G + INNER / 2, RATES_Y)
+  r.parts, r.dots = {}, {}
+  for i = 1, 3 do
+    r.parts[i] = W.Text(r, "small", nil, i == 1 and "gold" or "text")
+    if i > 1 then
+      local d = r:CreateTexture(nil, "ARTWORK")
+      d:SetTexture(R.Tex("glow"))
+      d:SetVertexColor(0.63, 0.51, 0.27)
+      d:SetSize(7, 7)
+      r.dots[i] = d
+    end
+  end
+  function r:SetRates(list)
+    local gap, x = 22, 0
+    for i = 1, 3 do
+      local fs, it = self.parts[i], list[i]
+      fs:SetShown(it ~= nil)
+      if self.dots[i] then self.dots[i]:SetShown(it ~= nil) end
+      if it then
+        fs:SetText(it.text)
+        Theme.SetColor(fs, it.rarity >= 3 and "gold" or "text")
+        x = x + (i > 1 and gap or 0) + fs:GetStringWidth()
       end
-      self.card:SetAlpha(p)
-      self.card:SetScale(0.5 + 0.5 * W.EaseBack(p))
-    end)
-    tl:Add(0.5, 0.25, function(p)
-      self.name:SetAlpha(p)
-      self.result:SetAlpha(p)
-    end)
-    tl:Add(0.75, 0.2, function(p)
-      self.again:Show()
-      self.done:Show()
-      self.again:SetAlpha(p)
-      self.done:SetAlpha(p)
-    end)
-    tl:Play()
+    end
+    local left = (INNER - x) / 2
+    for i = 1, 3 do
+      local fs, it = self.parts[i], list[i]
+      if it then
+        if i > 1 then
+          self.dots[i]:ClearAllPoints()
+          self.dots[i]:SetPoint("CENTER", self, "LEFT", left + gap / 2, 0)
+          left = left + gap
+        end
+        fs:ClearAllPoints()
+        fs:SetPoint("LEFT", self, "LEFT", left, 0)
+        left = left + fs:GetStringWidth()
+      end
+    end
   end
   return r
 end
@@ -264,7 +183,7 @@ local function create(parent)
   f.tabs = W.Choice(f, {
     width = 176, height = 22,
     options = {
-      { key = "draw", label = "Draw", tooltip = "A random creature from the pool for Candles. The pool and every rate are listed." },
+      { key = "draw", label = "Draw", tooltip = "Gizzik's prize machine: a random creature from the pool for Candles. The pool and every rate are one click away." },
       { key = "shop", label = "Shop", tooltip = "Materials and supplies for Candles. All of it can also be earned by playing." },
     },
     get = function() return f.mode end,
@@ -275,47 +194,69 @@ local function create(parent)
   })
   f.tabs:SetPoint("TOPRIGHT", -G, -G + 6)
 
-  -- The offer.
-  local offer = W.Panel(f, "leather")
-  offer:SetSize(INNER, OFFER_H)
-  offer:SetPoint("TOPLEFT", G, OFFER_Y)
-  f.offer = offer
-  offer.well = W.Panel(offer, "inset")
-  offer.well:SetSize(46, 46)
-  offer.well:SetPoint("TOPLEFT", G, -G)
-  offer.icon = offer.well:CreateTexture(nil, "ARTWORK")
-  offer.icon:SetPoint("TOPLEFT", 3, -3)
-  offer.icon:SetPoint("BOTTOMRIGHT", -3, 3)
-  offer.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
-  offer.title = W.Text(offer, "normal", "Recruit draw", "gold")
-  offer.title:SetPoint("TOPLEFT", 64, -9)
-  offer.text = W.TextBlock(offer, "small", INNER - 64 - G, LINE * 3, "text")
-  offer.text:SetPoint("TOPLEFT", 64, -26)
-  offer.text:SetText("One creature from the pool below joins you. If you own it already, its skill level goes up, " ..
-    "or it pays a material once the skill is full.")
-  offer.pity = W.TextBlock(offer, "small", INNER - G * 2 - 172, LINE * 2, "goldBright")
-  offer.pity:SetPoint("BOTTOMLEFT", G + 2, 12)
-  f.draw = W.Button(offer, {
-    text = "Draw", width = 164, height = 34, style = "primary",
-    tooltip = "Recruit draw",
-    tooltipBody = { "Spends the Candles and adds the creature at once. The pool and every rate are listed below.",
-      { "Candles come from playing: the balance at the top of the window says how.", "dim" } },
-    onClick = function() f:Draw() end,
-  })
-  f.draw:SetPoint("BOTTOMRIGHT", -G, G)
+  -- The machine.
+  f.panel = createPanel(f)
+  f.machine = R.CreateMachine(f.panel)
+  f.machine:SetPoint("TOPLEFT", f.panel, "TOPLEFT", MACHINE_X, -MACHINE_Y)
+  f.machine:SetFrameLevel(f.panel:GetFrameLevel() + 2)
+  local m = f.machine
+  m.canPull = function()
+    local info = f.info
+    if not info then return false, nil end
+    if not info.affordable then return false, info.reason end
+    return true
+  end
+  m.onPull = function(how) f:Pull(how) end
+  m.onRefuse = function(why) f:Refuse(why) end
+  m.dialTip = function()
+    local info = f.info
+    if not info then return nil end
+    return "Luck dial", {
+      { "Tick " .. fmtInt(info.tick + 1) .. " of " .. fmtInt(info.ticks) .. ".", "goldBright" },
+      "Each capsule that is not a 3-star moves the needle one tick. On the last tick the next capsule is gold: a certain 3-star.",
+      { info.pity, "dim" },
+    }
+  end
 
-  -- The pool.
-  f.poolTitle = W.Text(f, "normal", "The pool", "gold")
-  f.poolTitle:SetPoint("TOPLEFT", G + 2, POOL_HEAD_Y)
-  f.poolLine = W.Text(f, "small", nil, "dim")
-  f.poolLine:SetPoint("TOPRIGHT", -G - 2, POOL_HEAD_Y - 2)
-  f.poolLine:SetJustifyH("RIGHT")
-  f.list = W.ScrollList(f, {
-    width = INNER, height = LIST_H, rowHeight = ROW_H, gap = ROW_GAP, columns = 1, colWidth = INNER - 10,
-    create = function(listParent) return createRow(listParent) end,
-    update = function(row, item) row:SetItem(item) end,
+  f.rates = createRates(f)
+
+  f.draw = W.Button(f, {
+    text = "Turn", width = TURN_W, height = BUTTON_H, style = "primary",
+    tooltip = "Turn the crank",
+    tooltipBody = { "Spends the Candles and adds the creature at once. You can also pull the crank down yourself.",
+      { "Candles come from playing: the balance at the top of the window says how.", "dim" } },
+    onClick = function() f:Pull("click") end,
+    onBlocked = function(_, why) f:Refuse(why, true) end,
   })
-  f.list:SetPoint("TOPLEFT", G, LIST_Y)
+  f.draw:SetPoint("TOPLEFT", G + 2, BUTTONS_Y)
+  f.poolButton = W.Button(f, {
+    text = "Pool and rates", width = POOL_W, height = BUTTON_H, style = "quiet",
+    tooltip = "Pool and rates", tooltipBody = "Every creature the machine can give, with its chance, and the luck dial's rule.",
+    onClick = function()
+      f.pool:SetShown(not f.pool:IsShown())
+      f:Refresh()
+    end,
+  })
+  f.poolButton:SetPoint("TOPRIGHT", -G - 2, BUTTONS_Y)
+
+  -- The first visit's hint: pull the crank (the knob glows while it shows).
+  f.hint = W.Callout(f.panel, {
+    width = INNER - 8, height = HINT_H, text = "Pull the crank down to draw. A click on it works too.",
+    tooltip = "Got it", tooltipBody = "Hides this hint for good.",
+    onDismiss = function()
+      UI.Data.crankHintDone()
+      f:Refresh()
+    end,
+  })
+  f.hint:SetPoint("BOTTOM", f.panel, "BOTTOM", 0, 4)
+  f.hint:SetFrameLevel(f.machine:GetFrameLevel() + 10)
+  f.hint:Hide()
+
+  f.pool = R.CreatePool(f, INNER, PANEL_H)
+  f.pool:SetPoint("TOPLEFT", f.panel, "TOPLEFT")
+  f.pool:SetFrameLevel(f.panel:GetFrameLevel() + 20)
+  -- The names the QA has always used.
+  f.list, f.poolLine, f.pityText = f.pool.list, f.pool.poolLine, f.pool.pity
 
   -- The shop.
   f.shopNote = W.TextBlock(f, "small", INNER - 4, SHOP_NOTE_H, "dim")
@@ -328,7 +269,14 @@ local function create(parent)
   })
   f.shop:SetPoint("TOPLEFT", G, SHOP_Y - SHOP_NOTE_H)
 
-  f.reveal = createReveal(f)
+  f.show = R.CreateShow(f, f.panel, f.machine)
+  f.show:PlaceButtons(f.draw, f.poolButton)
+  f.show.onBack = function() f:CloseShow() end
+  f.show.onDone = function()
+    f:CloseShow()
+    UI.Show("home")
+  end
+  f.reveal = f.show   -- the old name, for the QA
 
   function f:Refresh()
     -- Which tab: the shop only exists when this core has one.
@@ -340,41 +288,72 @@ local function create(parent)
     self.shopNote:SetShown(shopping)
     self.shop:SetShown(shopping)
     if shopping then self.shop:SetItems(items) end
-    self.poolTitle:SetShown(not shopping)
-    self.poolLine:SetShown(not shopping)
 
     local info = UI.Data.drawInfo and UI.Data.drawInfo() or nil
-    if not info or shopping then
-      self.offer:Hide()
-      self.list:Hide()
-      if not info then self.poolLine:SetText("") end
+    self.info = info
+    local drawing = info ~= nil and not shopping
+    local showing = self.show:IsShown()
+    self.panel:SetShown(drawing)
+    self.rates:SetShown(drawing)
+    self.draw:SetShown(drawing and not showing)
+    self.poolButton:SetShown(drawing and not showing)
+    if not drawing then
+      self.pool:Hide()
+      self.hint:Hide()
+      if showing then self.show:Stop() end
       return
     end
-    self.offer:Show()
-    self.list:Show()
-    self.offer.icon:SetTexture(UI.Data.currency().icon)
-    self.offer.pity:SetText(info.pity)
+    self.rates:SetRates(info.rates)
     self.draw:SetLabel(info.button)
     self.draw:SetOn(info.affordable, info.reason)
-    self.poolLine:SetText(info.poolLine)
-    self.list:SetItems(info.rows)
-    if self.reveal:IsShown() then
-      self.reveal.again:SetLabel(info.button)
-      self.reveal.again:SetOn(info.affordable, info.reason)
+    self.pool:SetInfo(info)
+    if not showing then
+      local mm = self.machine
+      if mm.tick ~= info.tick then mm:SetDial(info.tick) end
+      -- After a pull Gizzik reacts to it (a 3-star, a duplicate), unless the dial is close to gold: that wins.
+      local moment = (info.affordable and self.afterMoment) or nil
+      if moment == "dupe" and info.ticks - info.tick <= 3 then moment = nil end
+      mm:SetQuip((UI.Data.drawQuip(moment)))
     end
+    local hint = (not showing) and UI.Data.crankHintDue() or false
+    self.hint:SetShown(hint and not self.pool:IsShown())
+    self.machine:SetHintGlow(hint)
   end
 
-  -- One draw: the core commits it, then the reveal plays over the refreshed screen.
-  function f:Draw()
-    local res, why = UI.Data.draw()
+  -- Not enough Candles: the crank will not budge, Gizzik says so, and the Turn button's tooltip says why.
+  function f:Refuse(why, fromButton)
+    if not fromButton then W.Sound("error") end
+    self.machine:SetQuip((UI.Data.drawQuip("broke")))
+  end
+
+  -- One pull: the core commits the draw, then the show plays over the machine. One show at a time.
+  function f:Pull(how)
+    if self.show:IsShown() or self.mode ~= "draw" then return end
+    local res = UI.Data.draw()
     if not res then
-      W.Sound("error")
+      self.machine:SetCrank(0)
+      self:Refuse(nil)
       self:Refresh()
       return
     end
-    self.reveal:Show()
+    UI.Data.crankHintDone()
+    self.afterMoment = nil
+    self.pool:Hide()
+    self.machine.locked = true
+    self.machine:CancelDrag()
+    self.machine:SetQuip((UI.Data.drawQuip("pull")))
+    self.show:Play(res, how)
     self:Refresh()
-    self.reveal:Play(res)
+  end
+
+  -- "Back to the machine" (or Done): the show is seen; the dial moves to its new tick.
+  function f:CloseShow()
+    local res = self.show.res
+    UI.Data.drawSeen()
+    self.show:Stop()
+    self.machine.locked = false
+    self.afterMoment = res and ((res.rarity >= 3 and "star") or (res.duplicate and "dupe")) or nil
+    self:Refresh()
   end
 
   -- One purchase: the core commits it, then the rows repaint (the header and the Team badge already have).
@@ -385,27 +364,30 @@ local function create(parent)
     self:Refresh()
   end
 
-  function f:CloseReveal()
-    self.reveal.timeline:Stop()
-    self.reveal:Hide()
-    self:Refresh()
-  end
-
   return f
 end
 
--- mode (optional): "draw" or "shop". Without one the screen opens on the tab it was left on.
+-- mode (optional): "draw" or "shop". Without one the screen opens on the tab it was left on. A draw whose show
+-- was cut short opens the Draw tab on its last frame.
 local function show(f, mode)
-  f.reveal.timeline:Stop()
-  f.reveal:Hide()
+  f.show:Stop()
+  f.machine.locked = false
+  f.pool:Hide()
   if mode == "draw" or mode == "shop" then f.mode = mode end
+  local pending = UI.Data.drawPending and UI.Data.drawPending() or nil
+  if pending then
+    f.mode = "draw"
+    f.machine.locked = true
+    f.show:Final(pending)
+  end
   f:Refresh()
 end
 
 local function hide(f)
-  -- The draw is already saved; the reveal is decoration and simply stops.
-  f.reveal.timeline:Stop()
-  f.reveal:Hide()
+  -- The draw is already saved (and so is its result, until the player dismisses it): the show simply stops.
+  f.show:Stop()
+  f.machine.locked = false
+  f.pool:Hide()
 end
 
 ns.Screens.recruit = { create = create, show = show, hide = hide }

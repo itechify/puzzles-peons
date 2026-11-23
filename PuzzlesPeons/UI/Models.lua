@@ -22,12 +22,12 @@ local MODEL_TIMEOUT = 1.5
 -- Anim fallbacks if AssetIds.anims lacks a name (AnimationData ids).
 local ANIM_DEFAULT = {
   Stand = 0, Death = 1, Dead = 6, CombatWound = 9, AttackUnarmed = 16, Attack1H = 17, Attack2H = 18,
-  SpellCastDirected = 53, SpellCastOmni = 54, BattleRoar = 55, EmoteCheer = 68, Ready1H = 26, Stun = 14,
+  SpellCastDirected = 53, SpellCastOmni = 54, BattleRoar = 55, EmoteCheer = 68, EmoteRoar = 74, Ready1H = 26, Stun = 14,
 }
 -- How long one-shot anims play before returning to Stand.
 local ANIM_LENGTH = {
   Attack1H = 0.9, Attack2H = 1.0, AttackUnarmed = 0.9, CombatWound = 0.5, SpellCastDirected = 1.1,
-  SpellCastOmni = 1.2, BattleRoar = 1.4, EmoteCheer = 1.6, Stun = 0.8,
+  SpellCastOmni = 1.2, BattleRoar = 1.4, EmoteRoar = 1.6, EmoteCheer = 1.6, Stun = 0.8,
 }
 
 local function animId(name)
@@ -233,6 +233,18 @@ function Widget:PlayAnim(name, loop)
       if self.token == token and not self.dead then self:_setAnim("Stand") end
     end)
   end
+end
+
+-- Plays the first of `names` the model has (#55: a roar, else an attack). A portrait gets the first name's bump.
+function Widget:PlayFirst(names)
+  local m = self.model
+  if not self.usingPortrait and m and m.HasAnimation then
+    for _, name in ipairs(names) do
+      local id = animId(name)
+      if id and m:HasAnimation(id) then return self:PlayAnim(name) end
+    end
+  end
+  return self:PlayAnim(names[1])
 end
 
 -- Portraits have no animations: nudge them instead (attack = lunge, wound = shake).

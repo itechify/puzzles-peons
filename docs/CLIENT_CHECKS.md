@@ -470,3 +470,23 @@ Nothing here uses a new WoW API. In the client, look at:
 - [ ] Settings, "Your game": Start over asks twice ("Start over from scratch?", then "Delete everything?"); either "Keep my game" changes nothing.
 - [ ] After "Delete and start over" the starter screen opens, the settings and the window position are unchanged, and after a /reload
   the game is still new. A quest or boss already paid before starting over pays no Candles again.
+
+## Gizzik's Prize-o-Matic (#55, Recruit > Draw)
+
+- [ ] The machine matches the approved drafts at UI scale 1.0 and 0.64: no seam between `body` and `body_low` (also while it shakes), the
+      lights and sign glow add light (ADD) rather than paint black boxes, the pile stays inside the glass while it turns, and mid-pull the knob
+      stays inside the panel. The quip strip's text is readable at 0.64.
+- [ ] Texture `SetRotation` turns the crank arm, the dial needle, the pile and the capsule halves about their centres (clockwise for a negative angle),
+      and the arm's shadow follows the arm.
+- [ ] Dragging the knob down follows the cursor at UI scale 0.64 and 1.0 and with the window scaled 0.7 and 1.4; letting go early springs back;
+      releasing outside the window still ends the drag (the `IsMouseButtonDown` fallback). A click on the knob and on Turn both pull.
+- [ ] Mid-show: Esc, the close button, entering combat and `/reload` each leave the last frame waiting when Recruit opens again, and the Candle
+      balance dropped by 5 once.
+- [ ] The creature's model steps out on the stage floor and roars (BattleRoar or EmoteRoar, else an attack); the frame is hidden before the pop. A
+      creature without a model shows the portrait in its ring, centred on the rays.
+- [ ] None of these was listened to yet: the lever `sounds.leverMetal` (565308, `g_levermetalcustom0.ogg`), the machine `UI_BONUS_LOOT_ROLL_START` (31579),
+      the capsule landing `UI_BONUS_LOOT_ROLL_END` (31581), the pop `sounds.beholderEggBurst` (805108, `fx_beholderegg_burst01.ogg`) and the 3-star fanfare
+      `UI_LEGENDARY_LOOT_TOAST` (63971). Each should be short, not a loop, and sound like its moment; `/pp check sound` plays them. If one is wrong, drop its
+      id from `Content/AssetIds.lua` and the fallback (tab click, coin, gem, quest complete, epic loot toast) plays instead.
+- No new WoW API: textures with blend modes and rotation, RegisterForClicks, GetCursorPosition, IsMouseButtonDown, PlayerModel and HasAnimation are
+  already used elsewhere.

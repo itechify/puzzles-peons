@@ -33,6 +33,12 @@ local FALLBACK = {
   victory = { "IG_QUEST_LIST_COMPLETE" },
   defeat = { "IG_SPELLBOOK_CLOSE" },
   coin = { "LOOT_WINDOW_COIN_SOUND" },
+  -- #55 Gizzik's Prize-o-Matic: if a new sound below is missing, the nearest one the addon already plays.
+  prizeLever = { "IG_CHARACTER_INFO_TAB" },
+  prizeWhirr = { "LOOT_WINDOW_COIN_SOUND" },
+  prizeLand = { "PUT_DOWN_GEMS" },
+  prizePop = { "IG_QUEST_LIST_COMPLETE" },
+  prizeFanfare = { "UI_EPICLOOT_TOAST" },
 }
 
 -- Semantic keys -> candidate keys in ns.AssetIds.sounds / soundKits (first hit wins).
@@ -53,6 +59,12 @@ local ALIAS = {
   floorClear = { "IG_QUEST_LIST_COMPLETE", "questComplete" },
   hitFire = { "fireImpact" }, hitFrost = { "frostImpact" }, hitNature = { "natureImpact" },
   hitHoly = { "holyImpact" }, hitShadow = { "shadowImpact" },
+  -- #55 Gizzik's Prize-o-Matic (none of these was listened to yet: docs/CLIENT_CHECKS.md). The fanfare is 3-stars only.
+  prizeLever = { "leverMetal" },                -- sound/doodad/g_levermetalcustom0.ogg: the crank's clunk
+  prizeWhirr = { "UI_BONUS_LOOT_ROLL_START" },  -- the machine runs (the bonus roll's start, a one-shot)
+  prizeLand = { "UI_BONUS_LOOT_ROLL_END" },     -- the capsule lands in the tray
+  prizePop = { "beholderEggBurst" },            -- sound/doodad/fx_beholderegg_burst01.ogg: the capsule pops
+  prizeFanfare = { "UI_LEGENDARY_LOOT_TOAST" }, -- a 3-star steps out
 }
 
 -- Minimum seconds between two plays of the same key (swap ticks during a fast flick).

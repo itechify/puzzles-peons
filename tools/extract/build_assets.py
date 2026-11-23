@@ -100,7 +100,9 @@ for k,p in EXTRA['sounds'].items():
 skpath='interface/addons/blizzard_sharedxml/mainline/soundkitconstants.lua'
 sk=read(bypath[skpath]).decode('utf8')
 (OUT/'SoundKitConstants.lua').write_text(sk)
-want=['IG_MAINMENU_OPEN','IG_MAINMENU_CLOSE','IG_CHARACTER_INFO_TAB','U_CHAT_SCROLL_BUTTON','LEVELUPSOUND','LEVEL_UP','IG_QUEST_LIST_COMPLETE','LOOT_WINDOW_COIN_SOUND','IG_BACKPACK_COIN_SELECT','IG_BACKPACK_COIN_OK','IG_BACKPACK_COIN_CANCEL','READY_CHECK','RAID_WARNING','ALARM_CLOCK_WARNING_3','PVP_THROUGH_QUEUE','UI_EPICLOOT_TOAST','UI_RAID_BOSS_DEFEATED']
+want=['IG_MAINMENU_OPEN','IG_MAINMENU_CLOSE','IG_CHARACTER_INFO_TAB','U_CHAT_SCROLL_BUTTON','LEVELUPSOUND','LEVEL_UP','IG_QUEST_LIST_COMPLETE','LOOT_WINDOW_COIN_SOUND','IG_BACKPACK_COIN_SELECT','IG_BACKPACK_COIN_OK','IG_BACKPACK_COIN_CANCEL','READY_CHECK','RAID_WARNING','ALARM_CLOCK_WARNING_3','PVP_THROUGH_QUEUE','UI_EPICLOOT_TOAST','UI_RAID_BOSS_DEFEATED',
+ # #55 Gizzik's Prize-o-Matic: the capsule's roll and landing, and the 3-star fanfare.
+ 'UI_BONUS_LOOT_ROLL_START','UI_BONUS_LOOT_ROLL_END','UI_LEGENDARY_LOOT_TOAST']
 constants={k:int(v) for k,v in re.findall(r'^\s*(\w+)\s*=\s*(\d+)',sk,re.M)}
 kits={k:constants[k] for k in want if k in constants and str(constants[k]) in D['SoundKit']}
 for key,kit in [('orbTick','U_CHAT_SCROLL_BUTTON'),('coin','LOOT_WINDOW_COIN_SOUND')]:

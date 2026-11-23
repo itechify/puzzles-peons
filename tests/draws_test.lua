@@ -288,6 +288,33 @@ T.test("repair cleans saved draw state; the profile keeps it optional", function
   T.eq(db.profile.draws.count, 1)
 end)
 
+T.test("#55: the saved reveal keeps only a valid result's plain fields", function()
+  T.eq(Draws.repairReveal(nil), nil)
+  T.eq(Draws.repairReveal("x"), nil)
+  T.eq(Draws.repairReveal({ key = "no_such_creature", rarity = 2, count = 1, recruit = {} }), nil)
+  T.eq(Draws.repairReveal({ key = "hogger", rarity = "x", count = 1, recruit = {} }), nil)
+  T.eq(Draws.repairReveal({ key = "hogger", rarity = 3, count = 4 }), nil)
+  T.eq(Draws.repairReveal({ key = "hogger", rarity = 3.0, count = 4.5, pity = "yes",
+    recruit = { uid = 7, duplicate = true, skill = 2, junk = {}, [1] = "x" } }),
+    { key = "hogger", rarity = 3, count = 4, recruit = { uid = 7, duplicate = true, skill = 2 } })
+  T.eq(Draws.repairReveal({ key = "hogger", rarity = 3, count = 4, pity = true, recruit = {} }).pity, true)
+  -- Through the profile repair: kept when valid, dropped when not, the rest of the draw state untouched.
+  local d = Draws.repair({ pity = 2, count = 5, reveal = { key = "hogger", rarity = 3, count = 5, recruit = { uid = 1 } } })
+  T.eq(d.reveal.key, "hogger"); T.eq(d.pity, 2)
+  T.eq(Draws.repair({ pity = 2, count = 5, reveal = 9 }).reveal, nil)
+end)
+
+T.test("#55: a tease is decided by the draw count, about one 3-star in three, never a 2-star", function()
+  local n = 0
+  for count = 1, 30 do
+    T.eq(Draws.teases(count, 2), false)
+    if Draws.teases(count, 3) then n = n + 1 end
+    T.eq(Draws.teases(count, 3), Draws.teases(count, 3))
+  end
+  T.eq(n, 10)
+  T.eq(Draws.teases(nil, 3), true)
+end)
+
 ------------------------------------------------------------------------ text
 
 T.test("Describe renders rates and the pity line", function()

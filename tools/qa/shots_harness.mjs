@@ -9,7 +9,8 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 export const REPO = path.resolve(HERE, '..', '..');
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-export async function launch(outDir, tag = 'sfk') {
+// opts.scale: the emulated UI scale (default 1; 0.64 is the smallest the client allows).
+export async function launch(outDir, tag = 'sfk', opts = {}) {
   const OUT = path.resolve(REPO, outDir);
   const PROFILE = path.join(REPO, '_scratch', 'edge-profile-shots-' + tag);
   fs.rmSync(PROFILE, { recursive: true, force: true });
@@ -21,7 +22,7 @@ export async function launch(outDir, tag = 'sfk') {
   ];
   const BROWSER = candidates.find((p) => fs.existsSync(p));
   if (!BROWSER) throw new Error('no Edge/Chrome found');
-  const page = pathToFileURL(path.join(REPO, 'tools', 'emulator', 'dist', 'index.html')).href + '?addon=PuzzlesPeons&scale=1&res=1366x768';
+  const page = pathToFileURL(path.join(REPO, 'tools', 'emulator', 'dist', 'index.html')).href + '?addon=PuzzlesPeons&scale=' + (opts.scale || 1) + '&res=1366x768';
   const browser = spawn(BROWSER, ['--headless=new', '--disable-gpu', '--remote-debugging-port=0', `--user-data-dir=${PROFILE}`,
     '--window-size=1500,1000', '--force-device-scale-factor=1.5', '--allow-file-access-from-files', '--no-first-run', page], { stdio: 'ignore' });
   let port = null;

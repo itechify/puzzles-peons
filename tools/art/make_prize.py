@@ -68,6 +68,7 @@ sparkle           64x64    ADD    centre                               four-poin
 new_banner        256x128  BLEND  centre                               "NEW!" plaque on a red ribbon
 stage             512x512  BLEND  stretched over the reveal area       opaque: green curtains, valance, spotlight,
                                                                        boards; the floor line is at 72% of its height
+star              64x64    BLEND  centre                               bevelled gold rarity star (added in step 2)
 """
 
 import math
@@ -1283,6 +1284,23 @@ def make_new_banner():
     return img.resize(N, Image.LANCZOS)
 
 
+def make_star():
+    """A rarity star for the reveal (#55 step 2): bevelled gold with the sign lettering's outline and shadow, the star
+    the approved 05-reveal draft draws. 64x64, centred; the UI lands them one at a time under the name."""
+    N = 64
+    Wk = (P(N), P(N))
+    m = mask(Wk)
+    pts = []
+    for k in range(10):
+        a = -math.pi / 2 + k * math.pi / 5
+        rr = 26 if k % 2 == 0 else 11.7
+        pts.append((P(32 + rr * math.cos(a)), P(33 + rr * math.sin(a))))
+    draw(m).polygon(pts, fill=255)
+    img = Image.new("RGBA", Wk, (0, 0, 0, 0))
+    lettering(img, m, outline=1.8, shadow=(1.0, 1.8, 1.6, 0.8), bev=2.4, base=165)
+    return img.resize((N, N), Image.LANCZOS)
+
+
 def make_stage():
     """Reveal backdrop, opaque: green velvet curtains under a scalloped valance with gold fringe, a spotlight cone and a
     lit pool on wooden boards. Stretch it over the reveal area; the floor line is at 72% of its height."""
@@ -1400,6 +1418,7 @@ JOBS = [
     ("sparkle", make_sparkle),
     ("new_banner", make_new_banner),
     ("stage", make_stage),
+    ("star", make_star),
 ]
 
 

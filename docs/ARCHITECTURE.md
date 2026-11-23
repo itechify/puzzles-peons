@@ -51,13 +51,14 @@ state. Reloading mid-presentation shows the committed state. Rewards are granted
 - **UI (presentation)**, in this order: `Theme, Widgets, Cards, TeamTabs, CollectionBar, AwakeningChips, Data,
   Data/{Dungeons,Skills,Supplies,Results,Teams,Awakenings,Book,Economy,Draws,Helpers,Upgrades,TeamConfig,Latents}, HelperNet, Data/Shop, Sequencer, Sound, OrbArt,
   Models, BoardView, BoardHazards, BoardCellFx, MainFrame, Toasts, Earn, SelfCheck`, then `Screens/*` (Home and its folder, `Starter`, `TeamUpgrades`,
-  `TeamTactics`, `TeamLatents`, `Team`, `Book`, `Dungeons`, Battle and its folder, Results and its folder, `Recruit`, `Settings`), then `Main.lua`.
+  `TeamTactics`, `TeamLatents`, `Team`, `Book`, `Dungeons`, Battle and its folder, Results and its folder, `Recruit` and its folder, `Settings`), then `Main.lua`.
   - `UI/Earn.lua` (`ns.Earn`) turns WoW events into Economy sources and `UI/Toasts.lua` (`ns.Toasts`) announces Candles; see "UI contracts".
     `UI/HelperNet.lua` is the guild-helper transport (#39).
   - `UI/Data.lua` (`ns.UI.Data`) is the **only** UI code that reads core data shapes; `Data/*` add to the same table.
   - Big screens are folders that share one table each, never globals: `ns.WidgetKit` (Widgets/Cards), `ns.BattleUI` (`Screens/Battle/*`: Effects, Shadow,
     ActiveFx, Stage, Team, Supplies, Hints, Sync, Present, PresentFlow, Board, Continue, Screen), `ns.HomeUI` (`Screens/Home/*`: LeaderNote, Dungeons, List,
-    Contracts, Supplies, Next, Helpers, Screen), `ns.ResultsUI` (`Screens/Results/*`: Recap, Rows, Screen). `Battle.lua`, `Home.lua` and `Results.lua` create
+    Contracts, Supplies, Next, Helpers, Screen), `ns.ResultsUI` (`Screens/Results/*`: Recap, Rows, Screen), `ns.RecruitUI` (`Screens/Recruit/*`: Machine, Show,
+    Pool; created by `Machine.lua`, used by `Recruit.lua`). `Battle.lua`, `Home.lua` and `Results.lua` create
     the table; the folder files extend it. `TeamUpgrades.lua`, `TeamTactics.lua` and `TeamLatents.lua` (#34) are panels of the Team screen.
   - `Screens/Dungeons.lua` is the Home screen under a second name; the others are `Starter`, `Team`, `Recruit`, `Book`, `Battle`, `Results`, `Settings`.
   - `Main.lua` wires events, slash commands, SavedVariables, the AddonCompartment entry and combat auto-hide.
@@ -165,7 +166,8 @@ profile = {
   lastSpend = runId,                                               -- when gold was last spent (nextGoal)
   seen = { [creatureKey] = true },                                 -- the Creature Book (#36): met as an enemy, shown as a drop, recruited,
                                                                    -- or the next form of a known creature (Profile.markSeen, inside commits)
-  draws = nil | { rng, pity, count },                              -- recruit draws (Core/Draws.lua); nil until the first draw
+  draws = nil | { rng, pity, count,                                -- recruit draws (Core/Draws.lua); nil until the first draw
+                  reveal = nil | { count, key, rarity, pity, recruit = {...} } },  -- #55, UI-owned: a draw whose show waits to be dismissed
   economy = nil | { balance, earned, spent, meter, serial, told, clock, keys = { [key] = expiry }, keyCount,
                     week = { ends, used = { [family] = n }, told = { [family] = true } },
                     log = { { n, t, a, s, d } } },                 -- Candles (Core/Economy.lua); nil until the first grant
@@ -315,6 +317,9 @@ cleaned by `Draws.repair` from `Profile.repair`).
   derived from the profile. A roll always takes two numbers (rarity, then index), so the stream is the same whether or not the pity fired. `run.rng` is never touched.
 - `pity` counts draws since the last 3-star; at `PITY - 1` the next draw is forced to the top rarity. `guaranteedIn = PITY - pity`.
 - Events: the `currencySpend`, then `draw {key, rarity, pity?, price, balance, count, guaranteedIn}` and `recruit {uid, key, duplicate, skill, gold?, cdFrom?, cdTo?, draw = true}`.
+- #55 presentation helpers (no rule reads them): `Draws.teases(count, rarity)` says whether a 3-star's capsule starts silver and turns gold (count % 3 == 0;
+  never a 2-star). `Draws.repairReveal(r)` cleans `draws.reveal`, the result `UI.Data.draw` keeps (in the same call as the commit) until the player dismisses
+  the show: a valid creature key, numeric `rarity` and `count`, and only the plain (string, number, boolean) fields of the recruit event; anything else is dropped.
 
 ## Core/Shop API (the Candle shop; pure, takes `db`)
 
@@ -586,10 +591,21 @@ medals (medal gold goes to `profile.gold` but is not in `rewards.gold`); `reward
   the header balance and the nav's Team badge). The list is a `W.ScrollList` of 12 rows; one cell type paints a heading or an offer from the item alone, with no
   code per row kind.
 - Recruit (`UI/Screens/Recruit.lua`, screen name `recruit`, a nav item between Team and Book; `UI.CanRecruit()` and a click on the title-bar balance open it from
-  any nav screen): the offer panel with the pity line and the Draw button (off with its reason when the Candles are short), and the pool as a scroll list of
-  12 rows (card, name, "Owned", rate). `UI/Data/Draws.lua` adds `D.drawInfo()`, `D.draw()` (commits, returns what the reveal shows), `D.continueOffer()`,
-  `D.continueRun()`, `D.giveUp()`. The reveal is a `W.Timeline` over the screen; its two buttons are hidden until the end so a skip click can never land on
-  "Draw again".
+  any nav screen). The Draw tab is Gizzik's Prize-o-Matic (#55), split by responsibility over `ns.RecruitUI`:
+  - `Recruit/Machine.lua`: `R.CreateMachine(parent)` builds the layered machine (`R.LAYERS`, `R.Tex(name)` = `Media\Prize\name`; one body texel is
+    `R.MACHINE_SCALE` = 0.72 units, the pivots are in `tools/art/make_prize.py`'s header) and moves it: `SetCrank(t)`, `SetDial(tick)`, `SetQuip`, `SetRunning`,
+    `SetShake(dx, dy, rot)` (the pile only rotates), `SetTray`, `SetHintGlow`. The crank drag uses the hit frame's OnMouseDown/OnMouseUp, `GetCursorPosition`
+    and the `IsMouseButtonDown` fallback like the board; its OnUpdate runs only while a drag or the running lights need it (the machine is idle at rest).
+    `m.canPull`, `m.onPull(how)` and `m.onRefuse(why)` are the screen's hooks. Every texture has its own draw layer or sublevel.
+  - `Recruit/Show.lua`: `R.CreateShow(screen, panel, machine)`, the show over the panel: one `W.Timeline`, and `PaintFinal()`, the last frame, which every path
+    ends on (watching, a skip, minimal, a reopened show). Sounds and the roar play only while it runs live (`s.live`), never from a skip. The model frame is
+    hidden until the pop.
+  - `Recruit/Pool.lua`: `R.CreatePool(screen, w, h)`, the "Pool and rates" panel (the pool rows, the pity line, the count line).
+  - `Recruit.lua` wires them: Turn and "Pool and rates" under the panel, the rates line, the first-visit hint, `f:Pull(how)` (commits with `D.draw`, then
+    plays), `f:CloseShow()`. `show()` opens on the waiting result's last frame when `D.drawPending()` has one; `hide()` only stops the show.
+  `UI/Data/Draws.lua` adds `D.drawInfo()` (also `rates`, `tick`, `ticks`, `count`), `D.draw()` (commits, keeps `draws.reveal`, returns what the show plays,
+  texts derived from the saved record), `D.drawPending()`, `D.drawSeen()`, `D.drawQuip(moment)`, `D.crankHintDue()`/`D.crankHintDone()`,
+  `D.continueOffer()`, `D.continueRun()`, `D.giveUp()`. `Models:PlayFirst(names)` plays the first animation a model has.
 - Battle, the continue offer (`UI/Screens/Battle/Continue.lua`): `BU.refreshContinue()` runs at the end of every `_sync` and shows a panel over the board
   whenever `run.downed` (built on first use); `setBusy` keeps the board's input off and the hints stay hidden while it is up. `Battle._onContinue` /
   `_onGiveUp` call the core and present its events; `Present.downed` and `Present.continue` are the two presenter steps (the continue applies the event's team
