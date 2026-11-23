@@ -71,7 +71,7 @@ try {
   };
   const live = async () => h.lua(`local n = 0 for _, e in ipairs(PP_NS.db.run.enemies) do n = n + 1 end return n`);
 
-  // At rest: two enemies, then three, then the boss floor.
+  // At rest: floor 2 (two enemies), floor 4 (its own spawn) and the boss floor.
   await scene(2, 902, 0);
   h.expect(await live() >= 2, 'two enemies on floor 2');
   await h.shot('01-at-rest', 200);
@@ -92,9 +92,17 @@ try {
   await h.lua(`local S = ${BS}; for _, slot in ipairs(S.slots) do slot:Hide() end; PP_STAGE(2600); return 1`);
   await h.adv(50);
   await h.shot('05-walking-empty-cam2600', 150);
+  // The same without Stage.lua's 15% black shade over the stage (#59 decides whether to keep it over painted art).
+  await h.lua(`local S = ${BS}; local r = { S.stage:GetRegions() }
+    for _, t in ipairs(r) do if t ~= S.stageBg and t.GetDrawLayer and select(2, t:GetDrawLayer()) == 1 then t:Hide() end end
+    return 1`);
+  await h.adv(50);
+  await h.shot('05b-walking-empty-no-shade', 150);
+  await h.lua(`local S = ${BS}; for _, t in ipairs({ S.stage:GetRegions() }) do if t ~= S.stageBg then t:Show() end end; S.stageBg:Hide(); return 1`);
 
   // Hit numbers over the enemies, through the real presenter. cam 0 is the worst case: a far lantern stands behind
-  // enemy 1 and the crate lantern behind enemy 2; holy (gold) and WEAK! (gold) numbers are the lantern's hue.
+  // enemy 1 and the crate lantern behind enemy 2. A holy hit from slot 5 and a WEAK! hit from slot 4 land on the top
+  // rows, where the lanterns hang, in the lanterns' own gold; no later hit merges into them.
   for (const [name, cam] of [['06-damage-numbers-cam0', 0], ['07-damage-numbers-cam2600', 2600]]) {
     await scene(2, 902, cam);
     await h.lua(`local ns = PP_NS; local run = ns.db.run; local e1, e2 = run.enemies[1], run.enemies[2]
@@ -102,12 +110,9 @@ try {
         { type = "comboTotal", combos = 4, mult = 1.75 },
         { type = "attack", slot = 5, attr = "holy", raw = 300, targets = { { enemy = 1, amount = 412, hp = e1.hp - 412 } } },
         { type = "attack", slot = 4, attr = "fire", raw = 300, targets = { { enemy = 2, amount = 268, hp = e2.hp - 268, mult = "strong" } } },
-        { type = "attack", slot = 2, attr = "shadow", raw = 200, targets = { { enemy = 2, amount = 97, hp = e2.hp - 365, mult = "weak" } } },
-        { type = "attack", slot = 1, attr = "frost", raw = 200, targets = { { enemy = 1, amount = 180, hp = e1.hp - 592 } } },
       }); PP_STAGE(${cam}); PP_PORTRAITS(); return 1`);
-    // Early: the first hits (holy from slot 5, then WEAK! from slot 4) land on the top rows, where the lanterns
-    // hang; late: the merged totals.
-    for (const [tag, ms] of [['a', 520], ['b', 120]]) {
+    // a: both numbers up at full strength; b: a moment later, risen.
+    for (const [tag, ms] of [['a', 560], ['b', 220]]) {
       await h.adv(ms);
       await h.lua('PP_PORTRAITS(); return 1');
       await h.shot(name + '-' + tag, 0);

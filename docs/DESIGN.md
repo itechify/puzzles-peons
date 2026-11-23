@@ -1688,7 +1688,7 @@ bind lasts 2 moves (`arugal_awoken_bind`). Re-measured on the merged tree (feat/
 
 Pooled, evolved leaders at level 20 are 72% (74% without the bind); the Kobold squad's evolved row is 50%, within a run of 30 of its 53%.
 
-### Stage scenery (#60)
+## Stage scenery (#60)
 
 Each dungeon gets painted scenery behind its enemies in three layers that scroll at different speeds, so walking
 between floors feels like moving through a place: a far wall that drifts slowly, props in the middle, and the floor the

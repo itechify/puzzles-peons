@@ -42,11 +42,11 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-from PIL import Image, ImageChops, ImageDraw, ImageFilter  # noqa: E402
+from PIL import Image, ImageChops, ImageDraw  # noqa: E402
 
 from prize_kit import (  # noqa: E402
     BRASS, IRON,
-    add_signed, bevel, bleed, blur, clamp, flat, grow, material, mul, offset, profile_v, ramp, scale_l,
+    add_signed, bevel, bleed, blur, clamp, flat, grow, material, mul, offset, profile_v, scale_l,
     smoothstep, sub, tinted,
 )
 from make_prize import write_tga  # noqa: E402
@@ -55,9 +55,6 @@ ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), 
 OUT = os.path.join(ROOT, "PuzzlesPeons", "Media", "Stage")
 
 S = 2  # working supersample
-
-# Feet line and the text zones (stage px), for the drafts and the docs.
-FEET_Y = 122
 
 # ---------------------------------------------------------------- materials (128 = base tone)
 
@@ -709,7 +706,6 @@ def make_deadmines_mid():
     for bx in (200, 728):
         banner(st, bm, bx, 0, 34, 64)
     fold = st.noise(int(W / 6), 1, 705, octaves=2, amp=1.0)
-    folds = Image.new("L", st.size)
     # Vertical folds: a periodic sine across x (period divides the tile) plus noise.
     row = Image.new("L", (st.W * S, 1))
     rp = row.load()
@@ -732,7 +728,7 @@ def make_deadmines_mid():
 
     # Props on the ground.
     pm = {k: st.m() for k in ("body", "frame", "gaps", "nails", "barrel", "hoops", "lid", "tub", "rim", "bands",
-                               "ore", "glint", "wheel", "hub", "axle", "inner", "handle", "head")}
+                               "ore", "glint", "wheel", "hub", "axle", "handle", "head")}
     base = GROUND_Y + 6
     cart(st, pm, 70, base + 1)
     crate(st, pm, 268, base, 38, 32)
@@ -771,17 +767,13 @@ def make_deadmines_mid():
     # Barrels: a cylinder light across each one comes from the staves' own bevel plus a soft vertical sheen.
     put(st, pm["barrel"], WOOD, shade(st, pm["barrel"], base=112, bev=4.0, bev_k=1.2, terms=[(vgrain, 0.7)]),
         outline=0.8, outline_col=(8, 5, 2))
-    st.img.alpha_composite(tinted(pm["gaps"], (14, 8, 4), 0.0))
     put(st, pm["lid"], WOOD_DARK, shade(st, pm["lid"], base=150, bev=0.8, bev_k=1.0))
     put(st, pm["hoops"], IRON, shade(st, pm["hoops"], base=126, bev=0.8, bev_k=1.6, terms=[(rust, 0.4)]))
     # Carts.
     put(st, pm["tub"], IRON, shade(st, pm["tub"], base=124, bev=2.2, bev_k=1.2, top=24, bottom=-30, y0=base - 40,
                                    y1=base, terms=[(rust, 0.9), st.grain(712, 8)]), outline=0.9)
-    put(st, pm["inner"], [(0, (6, 5, 5)), (128, (20, 17, 16)), (255, (50, 44, 40))],
-        shade(st, pm["inner"], base=110, bev=2.0, bev_k=-0.8))
     put(st, pm["bands"], IRON, shade(st, pm["bands"], base=150, bev=0.9, bev_k=1.4, terms=[(rust, 0.5)]))
     put(st, pm["rim"], IRON, shade(st, pm["rim"], base=160, bev=0.9, bev_k=1.6))
-    st.img.alpha_composite(tinted(pm["nails"], (150, 140, 128), 0.0))
     put(st, pm["ore"], ORE, shade(st, pm["ore"], base=122, bev=1.3, bev_k=1.8, terms=[st.grain(713, 12)]),
         outline=0.5)
     st.img.alpha_composite(tinted(pm["glint"], (255, 214, 120), 0.9))

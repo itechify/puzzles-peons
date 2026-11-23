@@ -8,7 +8,8 @@ local ADDON, ns = ...
 --   tex     the texture path (no extension). The texture tiles horizontally: copies placed side by side
 --           join without a seam.
 --   width, height   one tile's on-screen size in stage px (1 texel per px; power-of-two textures).
---   y       the tile's top edge, in px down from the stage's top (the stage is 400 x 216).
+--   y       the tile's top edge, in px down from the stage's top (the stage is 400 x 216; its frame is 218 tall,
+--           so a layer that must reach the frame's bottom edge can be stretched 2 px or backed by black).
 --   speed   the share of the camera's travel the layer scrolls: when the camera moves d px to the right,
 --           the layer moves d * speed px to the left. The floor, where the enemies stand, has speed 1.
 -- Enemies stand on y = 122 (the feet line). The floor layer covers the stage from y = 110 down; the far and
