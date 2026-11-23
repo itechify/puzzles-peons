@@ -203,6 +203,7 @@ function Save.migrate(db)
   if version >= Save.CURRENT then db.version = version end
   db.settings = repairSettings(db.settings)
   db.profile = ns.Profile.repair(db.profile)
+  if ns.Helpers then ns.Helpers.repairFriends(db) end
   if db.run ~= nil and type(db.run) ~= "table" then db.run = nil end
   if db.lastResult ~= nil and type(db.lastResult) ~= "table" then db.lastResult = nil end
   if db.window ~= nil and type(db.window) ~= "table" then db.window = nil end

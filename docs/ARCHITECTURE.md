@@ -764,7 +764,7 @@ Three layers, one direction of trust: the wire is untrusted, the core sanitizes,
   drops when it is no longer owned. No save version bump: every new field is optional.
 - **`UI/HelperNet.lua` (`ns.HelperNet`).** The only file that calls `C_ChatInfo`. Registers the prefix at `PLAYER_LOGIN`
   (results 0 and 1 both count as registered), listens to `CHAT_MSG_ADDON` (every field through `issecretvalue` first,
-  GUILD only, then `Helpers.receive` with every spelling of the player's own name: the name and name-realm), tracks
+  then GUILD routes to `Helpers.receive` with the player's own name spellings), tracks
   combat from the REGEN events, and sends with one pending record and one pending request at most, `SEND_GAP` 5 s
   between sends, retries on results 3 and 8, nothing in combat or lockdown; a hard refusal counts the text as sent. A
   request from a guildmate answers after `REPLY_DELAY` plus a jitter by name. `Net.Sync()` sends only when the encoded
@@ -776,8 +776,8 @@ Three layers, one direction of trust: the wire is untrusted, the core sanitizes,
   `sharedHelper`, `shareNextTeamMember`, `requestHelpers`, `helperStatusLine`, `helperCardNote`, `helperResultTitle`,
   `borrowedLine`); `D.teamPreview`, `D.restricted` (active team) and `D.startRun` pass the picked helper in `opts`.
   `UI/Screens/Home/Helpers.lua` (`HU.addHelperMethods`: `OpenHelpers`, `RefreshHelpers`, `BorrowHelper`, `UseOwnHelper`,
-  `ShareNext`, `AskHelpers`, `HelperCardClick`) is a modal in the Supplies pattern; Home's slot-5 card opens it once the
-  roster has entries and shows the picked helper captioned "Borrowed". The battle card tooltip adds the owner line
+  `ShareNext`, `AskHelpers`, `HelperCardClick`) is a modal in the Supplies pattern. Home's helper card opens it after
+  the tutorial and shows the picked helper captioned "Borrowed". The battle card tooltip adds the owner line
   (`D.borrowedLine`); Results skip the team's own slot-5 row and title the rows "helper from <name>" when `rewards.helper`
   is set. `/pp check` lists the four `C_ChatInfo` functions, `UnitFullName`, `UnitName` and `issecretvalue` as optional,
   the two events, and whether the prefix is registered with the last send result.
@@ -785,6 +785,28 @@ Three layers, one direction of trust: the wire is untrusted, the core sanitizes,
   guildmates, GUILD echoes to the sender, delivery is on the receiver's next frame, `receiveAddonMessage` injects raw
   text. `tools/qa/scenarios.mjs helpers` runs two clients; `tools/qa/shots_helpers.mjs` takes the screenshots.
 
+
+### Friend helper transport and cache (#61)
+
+`HelperNet` reads character friends through `C_FriendList.GetNumFriends` and `GetFriendInfoByIndex` at login and
+on `FRIENDLIST_UPDATE`. It combines those targets with optional account-wide `db.helperFriends`. Matching uses
+full, case-insensitive addresses. Bare names are qualified with the local realm when the client uses realm
+suffixes. In the regional name mode, the client supplies the surname separator.
+
+The existing prefix carries `R:1` requests and validated `H:1:...` records by WHISPER. The transport checks friend
+membership at receive and again before sending queued work. Outgoing whispers share the guild send gap, respect
+combat and chat lockdown, and have per-friend request and reply cooldowns. Login, presence changes, periodic
+refresh and Ask again request records. Known offline WoW friends are skipped on requests. Puzzles-only friends
+have no presence feed and are probed on refresh.
+
+`db.helperCache` optionally stores each friend's last validated wire record and server timestamp. `Save.migrate`
+repairs both optional fields without a version bump. The transport prunes records after seven days and exposes
+them only for current friends. Fresh records from online friends sort ahead of cached ones, and the guild roster
+keeps its existing session lifetime. The picker deduplicates friends also seen in the guild roster.
+
+When `Helpers.adventurers(profile, dungeonKey)` exists, Data appends its records. The Home picker uses the first
+uncompleted unlocked dungeon, or the last unlocked dungeon if all are clear. Borrowing passes the chosen record
+through the same core path as a guild helper.
 
 ### Evolution identity content (#51)
 

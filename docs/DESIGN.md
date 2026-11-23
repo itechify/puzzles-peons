@@ -1475,20 +1475,19 @@ Other players running the addon lend you their creature as your helper, the way 
   the creature they chose with "Share next" in the Guild helpers panel (it cycles through the current team; the choice is
   `profile.sharedHelper`, and it falls back to the leader when that creature is gone). Only the creature's key, level and
   skill level travel; the trailing field carries the awakening count (#54, "a3"; empty = all unlocked). The sender's name comes from the game, not the message.
-- **Where it travels.** Guild chat only (`GUILD` addon messages, prefix `PzlPeons`). A player's helper goes out a few
+- **Where it travels.** Guildmates use `GUILD` addon messages under the `PzlPeons` prefix. A player's helper goes out a few
   seconds after login, whenever it changes (a new leader, another team, a level gained: the Home and Team screens re-send
   when the share differs from the last one sent), every 10 minutes while unchanged (so guildmates' lists keep it), and
   whenever a guildmate asks ("Ask again" sends one request; the addon also
   asks once after login so late joiners see everyone). Nothing is sent in combat, during a chat lockdown, or more often
-  than one message every 5 seconds; a throttled send is retried a few times, then dropped. Friends outside the guild
-  (whispers, BattleTags) are not supported yet.
+  than one message every 5 seconds; a throttled send is retried a few times, then dropped. Friend sharing is described below.
 - **What is accepted.** A received record is untrusted: it must carry the current wire version and a creature this build
   knows, its numbers are read within short digit bounds and clamped to that creature's level and skill caps, and every
   stat is recomputed locally. Malformed, oversized (over 240 bytes), unknown and own messages are dropped, and one sender
   is read at most once a second. A helper stays listed for 30 minutes after its last record; the list keeps 40 senders.
-  The list and the pick live in the session only (a `/reload` empties them; they fill again from the guild).
-- **Borrowing.** On Home, once helpers have arrived, the slot-5 card reads "Guild (N)" and opens the Guild helpers
-  panel; "Borrow" takes one as your helper for the next run (the card then shows it, captioned "Borrowed"), "Use mine" puts
+  The guild list and the pick live in the session only.
+- **Borrowing.** On Home, the helper card reads "Guild (N)" when all available helpers are guildmates. It opens the
+  Helpers panel. "Borrow" takes one as your helper for the next run (the card then shows it, captioned "Borrowed"), "Use mine" puts
   your own slot 5 back. The borrowed creature fills slot 5 in place of your own slot-5 creature, which stays home and
   gets camp XP like any creature off the team. Its leader skill applies exactly like a helper's (the x8 cap still
   holds), its stats are its owner's level and skill level, and it is on the run's team snapshot (`borrowed = { from }`,
@@ -1501,6 +1500,18 @@ Other players running the addon lend you their creature as your helper, the way 
   is hidden until that run is done.
 - **Balance.** A team with no borrowed helper plays exactly as before: the simulator's 102 rows are byte-identical.
 
+
+### Helpers from friends (#61)
+
+Open the helper card after the tutorial to borrow from a friend or guildmate, or choose a wandering adventurer
+when the roster offers one. The picker shows online friends first, then cached friends, guildmates and adventurers.
+Friend rows show when the addon last received their shared creature. You can borrow a cached helper for seven days
+after that update, even while the friend is offline. Lending earns no rewards.
+
+WoW character friends are included automatically. Use Friends in the picker to add or remove Puzzles friends by
+character name, or use `Name-Realm` for a different realm. The Puzzles friends list is shared across the account.
+Supported player menus also offer Add as Puzzles friend outside combat.
+Both players need each other on a friends list to exchange whispers. Guildmates can still share through guild chat.
 
 ### Authored evolution identities (#51)
 

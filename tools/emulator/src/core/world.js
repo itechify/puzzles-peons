@@ -94,6 +94,8 @@ export class World {
     this.player.name = this.playerName;
     this.realmName = opts.realmName || 'Emulator';
     this.inGuild = opts.inGuild !== false;
+    this.wowFriends = (opts.wowFriends || []).map((friend) => ({ ...friend }));
+    this.regionalNames = opts.regionalNames === true;
     this.chatLockdown = false;
     this.peers = new Set();
     this.addonInbox = [];
@@ -107,6 +109,7 @@ export class World {
 
   // ---------------------------------------------------------------- boot / reload
   resetState() {
+    this.menuModifiers = new Map();
     this.nextId = 1;
     this.geomGen = 1;
     this.visGen = 1;
@@ -769,6 +772,19 @@ export class World {
     this.peers.delete(other);
     if (other) other.peers.delete(this);
   }
+  setWowFriends(friends) {
+    this.wowFriends = friends.map((friend) => ({ ...friend }));
+    this.fireEvent('FRIENDLIST_UPDATE');
+  }
+  playerMenu(context, tag = 'MENU_UNIT_PLAYER') {
+    const items = [];
+    const modifier = this.menuModifiers.get(tag);
+    if (modifier) {
+      const root = { CreateButton: (_self, text, callback) => { items.push({ text, click: () => this.invoke(callback, [], text) }); } };
+      this.invoke(modifier, [null, root, context], tag);
+    }
+    return items;
+  }
   registerAddonPrefix(prefix) {
     if (typeof prefix !== 'string' || !prefix || prefix.length > ADDON_PREFIX_MAX) return REGISTER_RESULT.InvalidPrefix;
     if (this.addonPrefixes.has(prefix)) return REGISTER_RESULT.DuplicatePrefix;
@@ -792,10 +808,12 @@ export class World {
       this.addonInbox.push({ prefix, text, channel: type, sender, target: '' });
       for (const p of this.peers) if (p.inGuild) p.addonInbox.push({ prefix, text, channel: type, sender, target: '' });
     } else if (type === 'WHISPER') {
-      const norm = (s) => String(s).toLowerCase().replace(/\s+/g, '-').split('-')[0];
-      const peer = [...this.peers].find((p) => norm(p.playerName) === norm(target));
+      const realm = (p) => p.realmName.replace(/[\s-]/g, '');
+      const qualify = (name, p) => (p.regionalNames ? name.replace(/ +/g, '-') : (name.includes('-') ? name : `${name}-${realm(p)}`)).toLowerCase();
+      const peer = [...this.peers].find((p) => qualify(p.playerName, p) === qualify(target, this));
       if (!peer) return log(SEND_RESULT.TargetOffline);
-      peer.addonInbox.push({ prefix, text, channel: 'WHISPER', sender, target: peer.playerName });
+      const from = realm(this) === realm(peer) ? sender : `${sender}-${realm(this)}`;
+      peer.addonInbox.push({ prefix, text, channel: 'WHISPER', sender: from, target: peer.playerName });
     } else {
       for (const p of this.peers) p.addonInbox.push({ prefix, text, channel: type, sender, target: '' });
     }

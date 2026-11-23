@@ -1,7 +1,6 @@
 local ADDON, ns = ...
--- Guild helpers (#39): the wire format of a shared helper, the roster of helpers received from other
--- players, and the player's own shared helper. Pure: the transport (UI/HelperNet.lua) hands every received
--- message to Helpers.receive and reads the roster back; it never builds game state itself.
+-- Helpers (#39, #61): the wire format, guild roster, saved friends, cache and the player's shared creature.
+-- The transport validates messages here and reads back the records. All clocks come from the caller.
 --
 -- Trust: every field of a received message is untrusted. A record is accepted only when its version matches,
 -- its creature key is one this build knows, and its numbers parse within short digit bounds; level and skill
@@ -22,6 +21,10 @@ Helpers.EXPIRY = 30 * 60         -- seconds a helper stays listed without a fres
 Helpers.MAX = 40                 -- helpers kept; the oldest goes when a new sender arrives past this
 Helpers.NAME_MAX = 28            -- display name length cap
 Helpers.EXTRA_MAX = 40           -- the trailing field: the awakening count (#54), "a<n>"; empty = all unlocked
+Helpers.FRIEND_MAX = 200
+Helpers.FRIEND_NAME_MAX = 80
+Helpers.CACHE_MAX = 2 * Helpers.FRIEND_MAX
+Helpers.CACHE_EXPIRY = 7 * 24 * 60 * 60
 
 local function creature(key) return ns.Creatures and ns.Creatures[key] end
 
@@ -126,6 +129,119 @@ function Helpers.sanitize(record)
   if not r then return nil end
   r.from = Helpers.displayName(record.from) or "a guildmate"
   return r
+end
+
+------------------------------------------------------------------------ account-wide friends and their cache
+
+-- Address validation is separate from display cleaning. Preserve the full name and realm and reject
+-- markup, control characters and separators that cannot occur in a character address.
+function Helpers.friendAddress(name, realm, surnameSeparator)
+  if type(name) ~= "string" or #name > Helpers.FRIEND_NAME_MAX then return nil end
+  name = name:gsub("^ +", ""):gsub(" +$", ""):gsub(" +", " ")
+  if not name:match("^[%a\128-\255][%a\128-\255 '%-]*$") or name:match("[- ']$") or name:find("--", 1, true) then
+    return nil
+  end
+  if surnameSeparator then
+    name = name:gsub("[ %-]", surnameSeparator)
+  elseif realm and not name:find("-", 1, true) then
+    return Helpers.friendAddress(name .. "-" .. realm)
+  end
+  return name, name:lower()
+end
+
+function Helpers.setFriend(db, name, realm, remove, surnameSeparator)
+  local target, key = Helpers.friendAddress(name, realm, surnameSeparator)
+  if not key then return false, "name" end
+  local list = db.helperFriends or {}
+  if remove then
+    list[key] = nil
+  else
+    if list[key] then return false, "duplicate" end
+    local n = 0
+    for _ in pairs(list) do n = n + 1 end
+    if n >= Helpers.FRIEND_MAX then return false, "full" end
+    list[key] = target
+  end
+  db.helperFriends = next(list) and list or nil
+  return true
+end
+
+local function cacheEntry(entry, clock)
+  if type(entry) ~= "table" then return nil end
+  local name, key = Helpers.friendAddress(entry.name)
+  local at = entry.at
+  if not key or type(at) ~= "number" or at ~= floor(at) or at <= 0 or at == math.huge then return nil end
+  if clock and (at > clock or clock - at >= Helpers.CACHE_EXPIRY) then return nil end
+  local kind, rec = Helpers.decode(entry.text)
+  if kind ~= "record" then return nil end
+  return key, { name = name, text = Helpers.encode(rec), at = at }, rec
+end
+
+function Helpers.repairFriends(db)
+  local list, keys = {}, {}
+  if type(db.helperFriends) == "table" then
+    for key, value in pairs(db.helperFriends) do
+      local name, norm = Helpers.friendAddress(value)
+      if norm and key == norm then list[key], keys[#keys + 1] = name, key end
+    end
+  end
+  table.sort(keys)
+  for i = Helpers.FRIEND_MAX + 1, #keys do list[keys[i]] = nil end
+  db.helperFriends = next(list) and list or nil
+
+  local cache, entries = {}, {}
+  if type(db.helperCache) == "table" then
+    for key, value in pairs(db.helperCache) do
+      local norm, entry = cacheEntry(value)
+      if norm and key == norm then entries[#entries + 1] = entry end
+    end
+  end
+  table.sort(entries, function(a, b)
+    if a.at ~= b.at then return a.at > b.at end
+    return a.name < b.name
+  end)
+  for i = 1, math.min(#entries, Helpers.CACHE_MAX) do
+    local entry = entries[i]
+    cache[entry.name:lower()] = entry
+  end
+  db.helperCache = next(cache) and cache or nil
+end
+
+function Helpers.pruneFriendCache(db, clock)
+  if not db.helperCache then return end
+  for key, entry in pairs(db.helperCache) do
+    if entry.at > clock or clock - entry.at >= Helpers.CACHE_EXPIRY then db.helperCache[key] = nil end
+  end
+  if not next(db.helperCache) then db.helperCache = nil end
+end
+
+function Helpers.cacheFriend(db, name, text, clock)
+  local key, entry = cacheEntry({ name = name, text = text, at = clock }, clock)
+  if not key then return false end
+  Helpers.pruneFriendCache(db, clock)
+  local cache = db.helperCache or {}
+  if not cache[key] then
+    local count, oldest = 0, nil
+    for k, value in pairs(cache) do
+      count = count + 1
+      if not oldest or value.at < cache[oldest].at or (value.at == cache[oldest].at and k < oldest) then oldest = k end
+    end
+    if count >= Helpers.CACHE_MAX then cache[oldest] = nil end
+  end
+  cache[key], db.helperCache = entry, cache
+  return true
+end
+
+function Helpers.cachedFriend(db, key, clock)
+  local entry = db.helperCache and db.helperCache[key]
+  local _, valid, rec = cacheEntry(entry, clock)
+  if valid then return rec, clock - valid.at end
+end
+
+function Helpers.forgetCachedFriend(db, key)
+  if not db.helperCache then return end
+  db.helperCache[key] = nil
+  if not next(db.helperCache) then db.helperCache = nil end
 end
 
 ------------------------------------------------------------------------ the roster

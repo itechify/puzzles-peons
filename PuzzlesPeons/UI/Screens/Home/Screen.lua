@@ -143,9 +143,8 @@ local function create(parent)
   local total = size * 5 + gap * 4
   local x0 = math.floor((INNER - total) / 2)
   for slot = 1, 5 do
-    -- Slot 5 opens the Guild helpers panel once guildmates have shared helpers (#39); every card opens Team otherwise.
     local onClick = function() UI.Show("team") end
-    if slot == 5 then onClick = function() f:HelperCardClick() end end
+    if slot == UI.Data.helperSlot() then onClick = function() f:HelperCardClick() end end
     local card = W.CreatureCard(team, size, { label = true, onClick = onClick })
     card:SetPoint("TOPLEFT", x0 + (slot - 1) * (size + gap), -36)
     team.cards[slot] = card

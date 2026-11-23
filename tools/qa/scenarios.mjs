@@ -5150,7 +5150,7 @@ scenario('helpers', 'GUILD HELPERS (#39): two linked clients exchange helpers at
   toHome(qa);
   qa.check(helperCaption(qa) === 'Guild (3)', `the slot-5 card reads "Guild (3)" (${helperCaption(qa)})`);
   let tip = qa.tipOf(`${HOME}.team.cards[5]`);
-  qa.check(/3 guildmates share helpers\./.test(tip) && /Click to borrow one/.test(tip), `its tooltip says so (${tip})`);
+  qa.check(/3 helpers available\./.test(tip) && /Click to open the helper picker/.test(tip), `its tooltip says so (${tip})`);
   qa.unhover();
   checkHomeTeamRow(qa, 'home, helpers on offer');
   const hpBefore = qa.lua1('return PP_NS.UI.Data.teamPreview().hp');
@@ -5164,10 +5164,10 @@ scenario('helpers', 'GUILD HELPERS (#39): two linked clients exchange helpers at
   qa.check(plain(qa.lua1(`return ${helpersPanel}.list.cells[${gromm}].from:GetText()`)) === 'from Gromm Stonebreaker', 'and who shares it');
   qa.check(plain(qa.lua1(`return ${helpersPanel}.own.name:GetText()`)) === 'Murloc Tidehunter  Lv 1' && qa.lua1(`return ${helpersPanel}.own.label:GetText()`) === 'You share your leader',
     `Alice shares her leader by default (${plain(qa.lua1(`return ${helpersPanel}.own.name:GetText()`))})`);
-  qa.check(plain(qa.lua1(`return ${helpersPanel}.status:GetText()`)) === 'Sharing with the guild as Alice Peon.', `the status line names the link (${plain(qa.lua1(`return ${helpersPanel}.status:GetText()`))})`);
+  qa.check(plain(qa.lua1(`return ${helpersPanel}.status:GetText()`)) === 'Sharing with friends and guildmates.', `the status line names the link (${plain(qa.lua1(`return ${helpersPanel}.status:GetText()`))})`);
   qa.check(qa.lua1(`return ${helpersPanel}.mine:IsOn()`) === false, '"Use mine" is off while nothing is borrowed');
   tip = qa.tipOf(`${helpersPanel}.list.cells[${gromm}]`);
-  qa.check(/^Black Whelp/.test(tip) && /Shared by Gromm Stonebreaker\./.test(tip) && /Level 9/.test(tip), `the row's tooltip is the creature's, with its owner (${tip})`);
+  qa.check(/^Black Whelp/.test(tip) && /Gromm Stonebreaker \(Guildmate\)/.test(tip) && /Level 9/.test(tip), `the row's tooltip is the creature's, with its owner (${tip})`);
   qa.unhover();
   qa.hoverSweep();
 
@@ -5244,8 +5244,8 @@ scenario('helpers', 'GUILD HELPERS (#39): two linked clients exchange helpers at
   toHome(qa);
   qa.check(helperCaption(qa) === 'Helper' && qa.lua1(`return ${HOME}.team.cards[5].info.uid`) === ownWhelp, `with no helpers received the card is Alice's own helper again (${helperCaption(qa)})`);
   qa.clickRegion(`${HOME}.team.cards[5]`, 'the slot-5 card with an empty roster');
-  qa.check(qa.screen() === 'team', 'it opens the Team screen, as before');
-  toHome(qa);
+  qa.check(panelShown(qa), 'the empty picker opens so Alice can add friends');
+  qa.clickRegion(`${helpersPanel}.done`, 'Done with the empty list');
 
   // --- Ask again: Gromm answers the request and Alice's list fills; Use mine puts a borrowed helper back.
   qa.w.link(peer.w);   // links survive a /reload; this is a no-op that documents the dependency
@@ -5263,12 +5263,12 @@ scenario('helpers', 'GUILD HELPERS (#39): two linked clients exchange helpers at
   qa.clickRegion(`${helpersPanel}.list.cells[1].borrow`, 'Borrow');
   qa.check(qa.lua1(`return ${NET}.Picked() ~= nil`) === true, 'borrowed');
   qa.clickRegion(`${helpersPanel}.mine`, 'Use mine');
-  qa.check(qa.lua1(`return ${NET}.Picked() == nil`) === true && plain(qa.lua1(`return ${helpersPanel}.status:GetText()`)) === 'Your own helper is back in slot 5.', `Use mine puts Alice's own helper back (${plain(qa.lua1(`return ${helpersPanel}.status:GetText()`))})`);
+  qa.check(qa.lua1(`return ${NET}.Picked() == nil`) === true && plain(qa.lua1(`return ${helpersPanel}.status:GetText()`)) === 'Your own helper is back.', `Use mine puts Alice's own helper back (${plain(qa.lua1(`return ${helpersPanel}.status:GetText()`))})`);
   qa.check(qa.lua1(`return ${helpersPanel}.mine:IsOn()`) === false && plain(qa.lua1(`return ${helpersPanel}.list.cells[1].borrow.label:GetText()`)) === 'Borrow', 'the buttons follow');
   // Share next: Alice shares her second member; Gromm sees the change.
   qa.clickRegion(`${helpersPanel}.own.next`, 'Share next');
   qa.check(qa.lua1('return PP_NS.Game.sharedHelper(PuzzlesPeonsDB).key') === 'murloc_forager', 'Share next moves to the second member');
-  qa.check(/^Now sharing Murloc Forager with the guild\.$/.test(plain(qa.lua1(`return ${helpersPanel}.status:GetText()`))), `and says so (${plain(qa.lua1(`return ${helpersPanel}.status:GetText()`))})`);
+  qa.check(/^Now sharing Murloc Forager\.$/.test(plain(qa.lua1(`return ${helpersPanel}.status:GetText()`))), `and says so (${plain(qa.lua1(`return ${helpersPanel}.status:GetText()`))})`);
   tickBoth(qa, peer, 8000);
   // Any skill level: the run Alice just won may have recruited a duplicate Forager (it depends on the drops).
   qa.check(/^Alice Peon=murloc_forager:\d+:\d+$/.test(rosterKeys(peer)), `Gromm's list follows (${rosterKeys(peer)})`);
@@ -5321,6 +5321,116 @@ scenario('helpers', 'GUILD HELPERS (#39): two linked clients exchange helpers at
 });
 
 // ---------------------------------------------------------------------------------------------------------------
+scenario('friendhelpers', 'FRIEND HELPERS (#61): reciprocal WoW friends exchange whispers outside a guild, Puzzles friends can be added and removed, and offline records survive reload and expire', (ctx) => {
+  const qa = ctx.make({ seed: 611, playerName: 'Alice Peon', inGuild: false });
+  const peer = new QA('friendhelpers-peer', { seed: 612, playerName: 'Brynn Stone', inGuild: false });
+  qa.chooseStarter('murloc');
+  peer.chooseStarter('kobold');
+  qa.lua1('PuzzlesPeonsDB.profile.tutorial.drag = true; return 1');
+  toHome(qa);
+
+  const panel = helpersPanel;
+  const helperCard = `${HOME}.team.cards[PP_NS.UI.Data.helperSlot()]`;
+  const friends = `${panel}.friendsPanel`;
+  const source = (row) => qa.lua1(`return ${panel}.list.cells[${row}].source:GetText()`);
+  const prefix = qa.lua1('return PP_NS.Helpers.PREFIX');
+  const inject = (name, text, channel = 'WHISPER') => {
+    qa.w.receiveAddonMessage(prefix, text, channel, name);
+    qa.advance(1100);
+  };
+  const rowCount = () => qa.lua1('return #PP_NS.UI.Data.helperList()');
+  qa.clickRegion(helperCard, 'Helper with an empty list');
+  qa.check(panelShown(qa) && rowCount() === 0, 'the empty picker is reachable');
+  qa.clickRegion(`${panel}.friends`, 'Friends');
+  qa.check(qa.exact('Your Puzzles friends list is empty.').length === 1, 'the empty Friends panel opens');
+  qa.clickRegion(`${friends}.input`, 'Character name');
+  qa.w.typeText('Alda-OtherRealm\n');
+  qa.check(qa.lua1('return PuzzlesPeonsDB.helperFriends["alda-otherrealm"]') === 'Alda-OtherRealm', 'Enter adds a realm-qualified Puzzles friend to the account save');
+  qa.check(qa.exact('Friend added.').length === 1, 'the panel confirms the add');
+  qa.clickRegion(`${friends}.back`, 'Back');
+  qa.check(panelShown(qa) && qa.exact('Available helpers').length === 1, 'Back returns to the picker');
+  const menu = qa.w.playerMenu({ unit: 'target', name: 'Rook', fullName: 'Rook-Emulator' });
+  const entry = menu.find((item) => item.text === 'Add as Puzzles friend');
+  qa.check(!!entry && qa.w.playerMenu({ name: 'Rook' }).length === 0, 'the context action needs a player unit with a usable address');
+  if (entry) {
+    qa.w.setCombat(true);
+    entry.click();
+    qa.w.setCombat(false);
+    qa.check(qa.lua1('return PuzzlesPeonsDB.helperFriends["rook-emulator"] == nil') === true, 'a menu action queued before combat cannot add a friend in combat');
+    qa.open(); toHome(qa);
+    if (!panelShown(qa)) qa.clickRegion(helperCard, 'Open helper picker');
+    entry.click();
+    qa.check(qa.lua1('return PuzzlesPeonsDB.helperFriends["rook-emulator"]') === 'Rook-Emulator', 'the supported player menu adds a Puzzles friend');
+    qa.clickRegion(`${panel}.friends`, 'Friends after menu add');
+    qa.clickRegion(`${friends}.list.cells[2].remove`, 'Remove menu friend');
+    qa.clickRegion(`${friends}.back`, 'Back after menu add');
+  }
+
+  qa.w.link(peer.w);
+  qa.w.setWowFriends([{ name: 'Brynn Stone', connected: true }, { name: 'Dara', connected: false }]);
+  peer.w.setWowFriends([{ name: 'Alice Peon', connected: true }]);
+  tickBoth(qa, peer, 32000);
+  const whispers = (q) => q.w.addonLog.filter((e) => e.chatType === 'WHISPER');
+  qa.check(whispers(qa).some((e) => e.text === 'R:1' && e.target === 'Brynn Stone' && e.result === 0), 'an online WoW friend receives a request');
+  qa.check(whispers(peer).some((e) => e.text.startsWith('H:1:') && e.target === 'Alice Peon' && e.result === 0), 'the peer answers by whisper');
+  qa.check(whispers(qa).every((e) => ['Brynn Stone', 'Alda-OtherRealm'].includes(e.target)), 'only friends are contacted, and offline WoW entries are skipped');
+  qa.check(whispers(qa).every((e, i, all) => i === 0 || e.time - all[i - 1].time >= 4.9), 'whisper attempts respect the send gap');
+
+  inject('Brynn Stone-OtherRealm', 'H:1:black_whelp:9:0:');
+  inject('Intruder', 'R:1');
+  inject('Dara', 'H:1:unknown:9:0:');
+  qa.check(dropped(qa, 'notFriend') === 2 && dropped(qa, 'unknownCreature') === 1, 'nonfriends, cross-realm homonyms and unknown creatures are rejected');
+  qa.w.receiveAddonMessage(prefix, 'H:1:water_elemental:12:0:a1', 'WHISPER', 'Alda-OtherRealm');
+  qa.w.receiveAddonMessage(prefix, 'H:1:black_whelp:9:0:', 'WHISPER', 'Alda-OtherRealm');
+  qa.advance(1100);
+  qa.check(dropped(qa, 'rateLimited') >= 1, 'a burst from a friend is rate limited');
+  qa.w.setWowFriends([{ name: 'Brynn Stone', connected: true }, { name: 'Alda-OtherRealm', connected: false }]);
+  qa.w.advanceServerTime(120);
+  inject('Guildmate', 'H:1:black_whelp:9:0:', 'GUILD');
+  inject('Brynn Stone', 'H:1:kobold_geomancer:1:0:', 'GUILD');
+  qa.check(rowCount() === 3, 'a friend in both rosters has one row');
+  qa.check(source(1) === 'WoW friend, online (just now)' && source(2) === 'WoW friend, cached (2m ago)' && source(3) === 'Guildmate', 'the picker lists online then cached friends, then guildmates');
+  qa.w.runSlash('/pp check');
+  for (let t = 0; t < 10000 && !qa.lua1('return PuzzlesPeonsDB.selfCheck and PuzzlesPeonsDB.selfCheck.done'); t += 250) qa.advance(250);
+  qa.check(qa.lua1(`local report = PuzzlesPeonsDB.selfCheck
+    for _, item in ipairs(report.results.api.items) do
+      if item.what == "WoW friends list" then return item.readable == 2 end
+    end`) === true, '/pp check reports readable WoW friends');
+  qa.check(qa.lua1(`for _, item in ipairs(PuzzlesPeonsDB.selfCheck.results.api.items) do
+    if item.what == "addon message prefix registered" then return item.lastWhisperResultName == "Success" end
+  end`) === true, '/pp check reports the observed whisper result without sending a probe');
+  qa.lua1(`PP_NS.Helpers.adventurers = PP_NS.Helpers.adventurers or function(p, key)
+    assert(p == PuzzlesPeonsDB.profile and key ~= nil)
+    return { { key = "black_whelp", level = 3, skill = 0, awoken = 1, from = "Rook", source = "adventurer" } }
+  end
+  ${HOME}:RefreshHelpers(); return 1`);
+  qa.check(rowCount() > 3 && source(4) === 'Wandering adventurer', 'the optional core hook supplies rows after network helpers');
+  qa.clickRegion(`${panel}.list.cells[4].borrow`, 'Borrow a wandering adventurer');
+  qa.check(qa.lua1('return PP_NS.UI.Data.pickedHelper().source') === 'adventurer', 'an adventurer is available to the next run');
+  qa.clickRegion(`${panel}.mine`, 'Put the adventurer back');
+
+  qa.w.unlink(peer.w);
+  qa.w.setWowFriends([{ name: 'Brynn Stone', connected: false }]);
+  qa.advance(500);
+  qa.reload();
+  qa.open();
+  toHome(qa);
+  qa.clickRegion(helperCard, 'Helper after reload');
+  qa.check(source(1) === 'Puzzles friend, cached (2m ago)' && source(2) === 'WoW friend, cached (just now)', 'both offline records survive reload and retain their ages and sources');
+  qa.clickRegion(`${panel}.list.cells[1].borrow`, 'Borrow an offline helper');
+  qa.check(qa.lua1('return PP_NS.UI.Data.pickedHelperRecord().key') === 'water_elemental', 'the cached helper is selected for the next run');
+  qa.clickRegion(`${panel}.friends`, 'Friends after reload');
+  qa.clickRegion(`${friends}.list.cells[1].remove`, 'Remove Puzzles friend');
+  qa.clickRegion(`${friends}.back`, 'Back after removal');
+  qa.check(qa.lua1('return PuzzlesPeonsDB.helperFriends == nil and PP_NS.UI.Data.pickedHelperRecord() == nil') === true, 'removing a friend removes their cached pick');
+  qa.w.advanceServerTime(7 * 86400);
+  qa.lua1(`${HOME}:RefreshHelpers(); return 1`);
+  qa.check(qa.lua1('return #PP_NS.HelperNet.List() == 0 and PuzzlesPeonsDB.helperCache == nil') === true, 'seven days expires and prunes the remaining offline record');
+  qa.hoverSweep();
+  peer.harvest('friend transport');
+  qa.check(peer.failed === 0, 'the whisper peer had no Lua errors');
+});
+
 // Candles (#42): the currency earned by ordinary play. World events are fired by the emulator's world helpers
 // (qa.w.killUnit, turnInQuest, levelUp, discoverArea, killBoss, finishMatch) with the client's payloads; the
 // server clock is pinned and moved by hand.

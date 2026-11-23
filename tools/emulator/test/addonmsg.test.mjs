@@ -63,8 +63,8 @@ test('addon messages: a GUILD send echoes to the sender and reaches linked peers
   a.advance(20); b.advance(20); c.advance(20);
   assert.equal(got(c), 'Test|hello|GUILD|Alice|', 'c is not in b\'s guild');
   assert.equal(got(a), 'Test|hello|GUILD|Alice|;Test|from b|GUILD|Bob Builder|');
-  // A whisper reaches only its target, by first name, and is not echoed.
-  assert.equal(a.lua('return C_ChatInfo.SendAddonMessage("Test", "psst", "WHISPER", "Bob")')[0], 0);
+  // A whisper uses the full character address and is not echoed.
+  assert.equal(a.lua('return C_ChatInfo.SendAddonMessage("Test", "psst", "WHISPER", "Bob Builder-Emulator")')[0], 0);
   a.advance(20); b.advance(20); c.advance(20);
   assert.equal(got(b), 'Test|hello|GUILD|Alice|;Test|from b|GUILD|Bob Builder|;Test|psst|WHISPER|Alice|Bob Builder');
   assert.equal(got(a).includes('psst'), false);
