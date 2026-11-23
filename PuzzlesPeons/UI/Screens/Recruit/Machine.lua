@@ -224,10 +224,10 @@ function R.CreateMachine(parent)
   hit:RegisterForClicks("LeftButtonUp")
   m.crankHit = hit
   W.Tooltip.Attach(hit, function()
-    local ok, why = m.canPull and m.canPull()
-    if m.locked then return nil end
+    if m.locked or not m.canPull then return nil end
+    local ok, why = m.canPull()
     if ok then return "The crank", "Pull it down to draw. A click pulls it for you." end
-    return "The crank", { why or "", "dim" }
+    return "The crank", { { why or "It will not turn right now.", "dim" } }
   end)
 
   -- Cursor in machine texels.

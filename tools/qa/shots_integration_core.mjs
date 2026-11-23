@@ -19,9 +19,9 @@ try {
     ns.Economy.grant(ns.db,"gift","core52shots",20,1795017600)
     p.draws={rng=52,pity=0,count=0}; ns.UI.Show("recruit"); return true`);
   h.expect(await h.lua(`for _,c in ipairs({PP_NS.UI.frame.content:GetChildren()}) do
-    if c:IsShown() and c.reveal and c.draw then PP_SCREEN.recruit=c end end
+    if c:IsShown() and c.show and c.machine then PP_SCREEN.recruit=c end end
     return PP_SCREEN.recruit~=nil`), 'Recruit screen available');
-  await h.click('PP_SCREEN.recruit.draw'); await h.adv(2500);
+  await h.click('PP_SCREEN.recruit.draw'); await h.adv(5500);
   await h.shot('01-full-skill-material');
   await h.click('PP_SCREEN.recruit.reveal.done');
 

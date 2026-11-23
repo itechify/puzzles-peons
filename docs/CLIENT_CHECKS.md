@@ -484,6 +484,9 @@ Nothing here uses a new WoW API. In the client, look at:
       balance dropped by 5 once.
 - [ ] The creature's model steps out on the stage floor and roars (BattleRoar or EmoteRoar, else an attack); the frame is hidden before the pop. A
       creature without a model shows the portrait in its ring, centred on the rays.
+- [ ] On a watched show (full animation), a creature that has a model shows the model, not the portrait: the model is set at the start of the show
+      while its frame is still hidden, and `UI/Models.lua` falls back to the portrait if no model file has reported in after 1.5 s. If the client
+      only loads a model once its frame shows, the fallback fires here; then set the creature at the pop instead.
 - [ ] None of these was listened to yet: the lever `sounds.leverMetal` (565308, `g_levermetalcustom0.ogg`), the machine `UI_BONUS_LOOT_ROLL_START` (31579),
       the capsule landing `UI_BONUS_LOOT_ROLL_END` (31581), the pop `sounds.beholderEggBurst` (805108, `fx_beholderegg_burst01.ogg`) and the 3-star fanfare
       `UI_LEGENDARY_LOOT_TOAST` (63971). Each should be short, not a loop, and sound like its moment; `/pp check sound` plays them. If one is wrong, drop its

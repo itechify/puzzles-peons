@@ -6821,6 +6821,9 @@ scenario('prize', "Gizzik's Prize-o-Matic (#55) through the real UI: the first v
   const dialTip = qa.tipOf(`${MACH}.dialHit`);
   qa.check(/Luck dial/.test(dialTip) && /On the last tick the next capsule is gold: a certain 3-star\./.test(dialTip), `the dial's tooltip explains the guarantee (${dialTip})`);
   qa.unhover();
+  const crankTip = qa.tipOf(`${MACH}.crankHit`);
+  qa.check(/^The crank \| Pull it down to draw\. A click pulls it for you\.$/.test(crankTip), `the crank's tooltip says how to pull it (${crankTip})`);
+  qa.unhover();
 
   // --- A drag let go short of the bottom springs back and draws nothing.
   crankDrag(qa, 0.5, true);
@@ -6961,6 +6964,9 @@ scenario('prize', "Gizzik's Prize-o-Matic (#55) through the real UI: the first v
   crankDrag(qa, 1);
   qa.check(drawsState(qa) === dN && crankT(qa) === 0 && qa.lua1(`return ${SHOW}:IsShown()`) === false, `without Candles the crank refuses (${drawsState(qa)})`);
   qa.check(quipIn(qa, 'broke'), `and Gizzik says so (${quipText(qa)})`);
+  const brokeTip = qa.tipOf(`${MACH}.crankHit`);
+  qa.check(/^The crank \| You need 5 Candles and have 0\.$/.test(brokeTip), `the crank's tooltip says why it will not turn (${brokeTip})`);
+  qa.unhover();
   qa.check(qa.lua1(`return ${RECRUIT}.draw.ppDisabled`) === true && /You need 5 Candles and have 0\./.test(qa.tipOf(`${RECRUIT}.draw`)), 'Turn is off and says why');
   qa.unhover();
   qa.checkIdle('at the machine', 500);

@@ -18,7 +18,7 @@ try {
     p.gold = 1250
     PP_SCREEN.recruit = nil
     ns.UI.Refresh(); return 1`);
-  const grab = () => h.lua(`for _, c in ipairs({ PP_NS.UI.frame.content:GetChildren() }) do if c:IsShown() and c.reveal and c.draw then PP_SCREEN.recruit = c end end return PP_SCREEN.recruit ~= nil`);
+  const grab = () => h.lua(`for _, c in ipairs({ PP_NS.UI.frame.content:GetChildren() }) do if c:IsShown() and c.show and c.machine then PP_SCREEN.recruit = c end end return PP_SCREEN.recruit ~= nil`);
   const give = (n, key) => h.lua(`PP_NS.Economy.grant(PP_NS.db, "gift", "${key}", ${n}, 1795017600); PP_NS.Economy.markSeen(PP_NS.db, 999); PP_NS.UI.RefreshCurrency(); PP_NS.UI.Refresh(); return 1`);
 
   // --- The nav strip with its five buttons, and the Recruit screen without Candles.
@@ -35,6 +35,8 @@ try {
   // --- With Candles: the screen, a row's tooltip, the list scrolled to its end.
   await give(40, 'a');
   await h.shot('04-recruit-ready', 250);
+  await h.click(`${R}.poolButton`);
+  await h.adv(100);
   await h.hover(`${R}.list.cells[2]`);
   await h.shot('05-recruit-row-tooltip', 200, 300);
   await h.unhover();
@@ -42,23 +44,25 @@ try {
   await h.shot('06-recruit-pool-end', 250);
   await h.wheel(`${R}.list`, 1, 30);
   await h.unhover();
+  await h.click(`${R}.pool.close`);
+  await h.adv(100);
 
   // --- A draw: mid-reveal, then its end.
   await h.click(`${R}.draw`);
   await h.adv(380);
   await h.shot('07-reveal-midway', 60);
-  await h.adv(1500);
+  await h.adv(5500);
   await h.shot('08-reveal-new-recruit', 200);
-  await h.click(`${R}.reveal.done`);
+  await h.click(`${R}.reveal.again`);
   await h.adv(200);
 
   // --- The pity: the line at 14, then the certain 3-star.
   await h.lua(`PP_NS.db.profile.draws.pity = 14; PP_NS.UI.Refresh(); return 1`);
   await h.shot('09-recruit-pity-next', 250);
   await h.click(`${R}.draw`);
-  await h.adv(1800);
+  await h.adv(5500);
   await h.shot('10-reveal-certain-3-star', 200);
-  await h.click(`${R}.reveal.done`);
+  await h.click(`${R}.reveal.again`);
   await h.adv(200);
 
   // --- A duplicate (the generator set to an owned creature), with the Candles for one more draw gone.
@@ -71,9 +75,9 @@ try {
     ns.Economy.spend(ns.db, ns.Economy.balance(ns.db) - 6, "set-up")
     ns.UI.Refresh(); return 1`);
   await h.click(`${R}.draw`);
-  await h.adv(1800);
+  await h.adv(5500);
   await h.shot('11-reveal-duplicate-last-candle', 200);
-  await h.click(`${R}.reveal.done`);
+  await h.click(`${R}.reveal.again`);
   await h.adv(200);
   await h.shot('12-recruit-owned-rows', 250);
 
