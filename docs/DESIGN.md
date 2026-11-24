@@ -2520,9 +2520,10 @@ squads alone fell to 67 to 97 at L10.
 | Razorfen Kraul (the Stockade) | The Thorn Gate (23): Roogug. The Bramblewalk (23): Aggem Thorncurse. Death's Head Hall (24): Death Speaker Jargba. Razorfen Kraul (24): Aggem, Jargba, Overlord Ramtusk, Agathelos the Raging and Charlga Razorflank. | Razorfen Totemic, in all four stages |
 
 Durotar pays 130 creature XP across its first clears and the Barrens pays 213. With only main-chain first clears, the
-uncapped arrival levels are 6.14 for Durotar, 10.82 for the Barrens, 29.65 for the Kraul's first stage and 29.96 for
-its main stage. The Kraul pays 528 XP and moves arrival at Gnomeregan's main stage from 30.24 to 30.83 on
-that curve. The real 3-star cap is 25 throughout both late dungeons. The Kraul's main stage opens Gnomeregan.
+uncapped arrival levels are 6.14 for Durotar, 10.82 for the Barrens, 30.24 for the Kraul's first stage and 30.54 for
+its main stage (29.65 and 29.96 before Wailing Caverns' 515 XP joined the chain in wave 7). The Kraul pays 528 XP and
+moves arrival at Gnomeregan's main stage from 30.82 to 31.39 on that curve (30.24 to 30.83 before Wailing Caverns).
+Measured by winning every main-chain stage once, in order, through the real `Game` commits. The real 3-star cap is 25 throughout both late dungeons. The Kraul's main stage opens Gnomeregan.
 A save that already cleared the Stockade or unlocked Gnomeregan finds the Kraul open at its first stage. This repair
 keeps the existing save version and leaves the Kraul's rewards to earn. Razorflank's Idol evolves a level 18 Razorfen
 Totemic into a Razorfen Earthcaller for 1,400 gold. The Kraul awards Cleared, Swift, Restricted and Heroic medals.
@@ -2535,6 +2536,14 @@ lead-up stages, 3 from the main stage and 4 from medals).
 At 30 runs and 160 sampled paths per turn, all 24 zone rows and 9 Kraul lead-up rows won every run. The Kraul's
 main stage won 83% / 77% / 77% at level 24 (Murloc / Kobold / Peon), and Heroic won 73% / 57% / 63% at level 25.
 Kobold clears took about 26 moves in both modes. Murloc and Peon clears took 12 to 20 moves.
+
+**Kobold pace (wave 7, left as is).** The Kobold squad hits with Fire, and Nature resists Fire: the Thorn Gate's and
+Bramblewalk's quilboar, Roogug, Aggem and the first floor's Servitors and Totemics are all Nature, and five of the main
+stage's six floors are boss floors. Its per-floor pace matches Gnomeregan's (about 3 moves a normal floor, 5 a boss), where
+it also runs slow (21 moves). The walls are not the cause: with every thorn wall removed the main stage took 24.0 moves
+instead of 25.5 (30 runs, 160 samples), and Heroic 23.5. Closing the gap would mean recolouring the Kraul's quilboar,
+which the lore table ties to Nature, or easing every squad's run. It is the colour wheel at work, as in Elwynn, so the
+Kobold squad is left alone and Murloc (Frost) is the Kraul's natural counter.
 
 **Lore liberties.** The stages cover routes through each sub-zone and its approaches. Benedict guards nearby Tiragarde
 Keep. Zalazane follows the trail inland from the Echo Isles to Drygulch Ravine. The Merchant Coast borrows a Witchwing

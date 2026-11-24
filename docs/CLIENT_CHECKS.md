@@ -822,3 +822,10 @@ scale 1.0 and 0.64 (`_scratch/wave6-shots`).
   orbs behind it. Check that it lifts after two moves. In Heroic Charlga opens with both a row and a column blocked.
 - Check the three recruit portraits and drops, the Kraul's first-clear trophy and medal rewards, and the Totemic's
   Earthcaller evolution with Razorflank's Idol.
+
+## Wave 7 together (#76, #77)
+
+- Load a live v11 save that has cleared Shadowfang Keep and the Stockade. Wailing Caverns starts at The Cavern Mouth and
+  Razorfen Kraul at The Thorn Gate, both uncleared with no medals; Blackfathom Deeps, the Stockade and Gnomeregan stay open.
+- Home's Dungeons section lists eleven cards in chain order (Wailing Caverns after Shadowfang Keep, the Kraul after the
+  Stockade), and the "Next:" line points at the first uncleared one.
