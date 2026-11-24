@@ -414,3 +414,13 @@ models, so native model framing, outfits and streamed skins still require client
 Elementalist display the Twilight Invoker wears. Five are meshes no verified display used before (worm, satyr,
 felguard, orcmalewarriorlight, ogremage); each model was decoded and its sequence ids recorded. No read failed and
 no substitute was needed. The HD humanoids among them carry the same client caveat as every HD humanoid.
+
+## Zones, part A (#70)
+
+`tools/extract/dungeon_assets.json` lists 44 more displays, read from the local CASC (wowf 1.60.1.71037) by
+`build_assets.py` like every row above: one row per enemy of Loch Modan, Silverpine Forest and Redridge Mountains, each
+the NPC's own Classic `ModelId1`. None is a new mesh: every model file was already among the verified ones (kobold,
+troglodyte, ogre, gnollmelee, gnollcaster, direwolf, worgen, ghoul, banshee, boar, murloc, humanmale_hd, orcmale_hd), so
+no new sequence set was recorded. Seven rows reuse a display an earlier row already had (163, 729, 915, 1079, 1305, 5243,
+and 160 twice) under the zone NPC's own name. The Dalaran mages and the Blackrock orcs are HD humanoids and carry the
+same client caveat as every HD humanoid. `verified-assets.json` gained the 44 creature joins.

@@ -9792,6 +9792,23 @@ const zonesScenario = (ctx, scale) => {
   }
   qa.reload(cov); qa.open(); qa.settle(); toHome(qa);
   qa.check(qa.lua1(`return #${L}.items`) === 5, 'the fold survives a /reload');
+  // The "Next:" line points at a card in the folded section: a click opens the section and lights the card.
+  qa.lua1('PuzzlesPeonsDB.profile.gold = 0; PP_NS.UI.Refresh(); return 1');
+  toHome(qa);
+  const goal = qa.lua1(`local g = ${HOME}.goal; return g and (g.kind .. ":" .. tostring(g.target)) or ""`);
+  if (qa.check(goal === 'dungeon:westfall', `the Next line points at Westfall's next stage (${goal})`)) {
+    qa.clickRegion(`${HOME}.next`, 'the Next line');
+    qa.unhover();
+    qa.check(qa.lua1('return PuzzlesPeonsDB.settings.foldDungeons == nil') === true, 'the Next line opens the folded Dungeons section');
+    qa.check(qa.lua1(`for _, c in ipairs(${L}.cells) do if c:IsVisible() and c.key == "westfall" then return true end end return false`) === true,
+      "and Westfall's card is on screen");
+    // The "more" tab below names the hidden cards and the Zones header.
+    const moreTip = qa.lua1(`return ${L}.more[2]:IsShown()`) ? qa.tipOf(`${L}.more[2]`) : '';
+    qa.check(/Zones: /.test(moreTip), `the "more" tab's tooltip names the Zones header (${moreTip})`);
+    qa.unhover();
+  }
+  qa.lua1('PP_NS.UI.Data.setSectionFolded("dungeon", true); PP_NS.UI.Refresh(); return 1');
+  toHome(qa);
   // A strip icon brings Westfall's card back and unfolds the section.
   const dh2 = header('dungeon');
   if (qa.check(!!dh2, 'the folded Dungeons header is on screen')) {

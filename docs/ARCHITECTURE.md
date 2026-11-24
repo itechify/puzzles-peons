@@ -1272,8 +1272,9 @@ The main stage's key is the dungeon key and its floors, rewards and level are th
   "`opensAfter` is the chain dungeon just below the zone's first stage".
 - Opening is read, never written: `Profile.isUnlocked(p, zone)` asks `Zones.isOpen`, which is true once the opener has a
   main-stage clear (or a stored `unlocked` flag, which the sim sets). No save version, no migration; a veteran's zones are
-  open on load. `Game.finishRun` names the zones an opener's first clear opened in `rewards.unlockedZones` (Results' "New
-  zones" line, the first news line to give way when the box is full).
+  open on load. `Game.finishRun` names the zones an opener's first clear opened in `rewards.unlockedZones`. Results adds them
+  to the "New dungeon unlocked" line (", and 2 zones", the names in its tooltip); a clear that opened no dungeon gets a
+  "New zones" line of its own, marked `zones = true`, the first news line to give way when the box is full.
 - Candles: `Game.finishRun` pays a zone's last stage `Zones.finalCandles()` (the stage's 1 and the zone's 1) through
   Economy's `firstClear` source instead of a dungeon's 3. `Zones.oneTimeCandles()` is the zones' share of the one-time
   total (`tests/stages_test.lua`, `tests/rank_test.lua`).

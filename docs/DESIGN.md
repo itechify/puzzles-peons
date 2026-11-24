@@ -2052,7 +2052,7 @@ Stone on its first clear (`docs/research/pad_progression.md` 1.2, 1.3). Each cha
   migration grants nothing, and Rank counts none of it. Each back-filled stage still pays its first clear, with its 1
   Candle, XP, gold and 100% boss recruit, on the player's first real win; that win replaces the mark with a real clear
   and does not announce "Next stage open" again. Home shows these stages as open with "First clear: 1 Candle", as for a
-  new player. So a veteran can reach all 102 one-time Candles (71 before wave 4), the 19 stage Candles included. An open dungeon that was not
+  new player. So a veteran can reach all 115 one-time Candles (71 before wave 4, 102 before the zones), the 19 stage Candles included. An open dungeon that was not
   cleared starts at its first stage. A run in progress plays on as the main stage.
 
 **Home.** A dungeon card shows its progress as a chip at the start of its info line ("Stage 2/4"). The card plays its
@@ -2138,7 +2138,7 @@ dungeon entries in `Content/Dungeons.lua`.
   and trophy is still there to win, and Rank counts none of it. Nothing the profile had open closes, and a run in progress
   plays on.
 - **One-time Candles.** 19 more than the 71 before: 6 from two first clears, 8 from medals, 5 from lead-up stages. With the
-  daily dungeons (#67) and Feats (#68) the total is 102 (see "Candles").
+  daily dungeons (#67) and Feats (#68) the total was 102, and 115 with the zones of #70 (see "Candles").
 - **Levels on the way (the XP trim).** As first written Ragefire paid 1,330 XP on first clears (195 and 205 for its stages,
   930 for the main stage), which took a new player from Westfall (level 10.8) to 14.5 at the Deadmines' first stage and 16.1 at
   its main stage, against 10.8 and 12.9 before. The lead's call at integration: a new player should reach the Deadmines at
@@ -2266,7 +2266,8 @@ anything. The rules are in `Core/Zones.lua`; part A's content (Loch Modan, Silve
 
 - **Opening.** A zone opens once the chain dungeon just below its level band has a main-stage clear (`opensAfter`). Nothing
   is written to the save: a veteran's zones are open the moment they load. The first clear that opens one says so on
-  Results ("New zones: Loch Modan, Silverpine Forest"); that line is the first to give way when the results box is full.
+  Results, on the line that names the dungeon it opened ("New dungeon unlocked: Westfall, and 2 zones"; its tooltip names
+  the zones), so the Elwynn and Ragefire results need no extra line.
 - **Stages.** As #64's: stage N+1 opens when stage N is cleared, the card plays the first stage not cleared, and the
   battle header, Results and the Continue banner name the stage. A zone's last stage is a sub-zone too ("Loch Modan:
   Mo'grosh Stronghold"), and once it is won the card keeps playing it.
@@ -2313,13 +2314,13 @@ squad alone), their L10 last stages like Ragefire's (with the squad's Westfall r
 | Row (Murloc / Kobold / Peon) | Win % | Turns per win | The chain at that level |
 |---|---|---|---|
 | Silver Stream Mine L6, The Dead Field L6 | 100 / 100 / 100 each | 4.5 to 5.3 | Westfall L6: 97 / 100 / 97 |
-| Ironband's Excavation Site L8, Pyrewood Village L8 | 100 / 100 / 100 each | 5.6 to 6.7 | Westfall L8: 100 / 100 / 100 |
+| Ironband's Excavation Site L8, Pyrewood Village L8 | 100 / 100 / 100 each | 6.0 to 6.7 | Westfall L8: 100 / 100 / 100 |
 | Mo'grosh Stronghold L10, Ambermill L10, with the recruit | 100 / 100 / 100 each | 5.6 to 6.8 | Ragefire L10 with the recruit: 100 / 93 / 97 |
 | Lakeshire L12, Lake Everstill L13 | 100 / 100 / 100 each | 4.7 to 6.5 | the Deadmines L12 with the recruit: 90 / 93 / 87 |
 | Render's Rock L14 | 100 / 100 / 93 | 6.0 to 6.5 | the Deadmines L14, squad alone: 73 / 93 / 57 |
 | Stonewatch Keep L16 | 100 / 93 / 97 | 6.4 to 8.7 | |
 
-A stage's last floor takes 2.0 to 4.0 turns. The first draft's stats won 100 everywhere with 80 to 98% HP left; the last
+A stage's last floor takes 2.0 to 3.8 turns. The first draft's stats won 100 in every row but one (93) with 79 to 99% HP left; the last
 stages then took x1.25 HP and x1.35 ATK (Loch Modan, Silverpine) and x1.2 / x1.3 (Stonewatch Keep), the middle stages
 x1.1 / x1.2 (Loch Modan and Silverpine) and x1.15 / x1.3 (Redridge). Chok'sul came down to 5,500 HP and 320 ATK when the
 squads alone fell to 67 to 97 at L10.

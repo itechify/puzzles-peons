@@ -307,7 +307,24 @@ T.test("goals: the Next line, the hard target and the adventurers' frontier neve
     p.dungeons[k] = { unlocked = true, clears = 1 }
     Stages.markCleared(p.dungeons[k], k)
   end
+  -- A zone record with a clear, as after playing one, must not pull the chain's pointers onto it.
+  p.dungeons.loch_modan = { unlocked = true, clears = 1 }
   local goal = Game.nextGoal(db)
   T.ok(not Zones.isZone(goal.target or ""), "the Next line stays on the chain (" .. tostring(goal.text) .. ")")
+  local hard = Game.hardTarget(db)
+  T.ok(hard == nil or not Zones.isZone(hard), "the hard target stays on the chain (" .. tostring(hard) .. ")")
   for _, z in ipairs(MINE) do T.ok(ns.Profile.isUnlocked(p, z), z .. " is open") end
+  -- The adventurers for a zone run are pitched at the zone's level (not the chain's frontier); without a dungeon the
+  -- frontier is a chain dungeon, never a zone.
+  local zoneAdv = ns.Helpers.adventurers(p, "loch_modan")
+  T.eq(#zoneAdv, ns.Adventurers.COUNT)
+  for _, a in ipairs(zoneAdv) do
+    T.ok(math.abs(a.level - ns.Dungeons.loch_modan.recommended) <= 1 or a.level == ns.Progression.maxLevel(a.key),
+      a.key .. " at about Loch Modan's level (" .. a.level .. ")")
+  end
+  local frontierAdv = ns.Helpers.adventurers(p, nil)
+  local last = ns.Dungeons[ns.DungeonOrder[#ns.DungeonOrder - 1]].recommended -- the last chain dungeon before the scored one
+  for _, a in ipairs(frontierAdv) do
+    T.ok(math.abs(a.level - last) <= 1 or a.level == ns.Progression.maxLevel(a.key), a.key .. " at the chain's frontier (" .. a.level .. ")")
+  end
 end)
