@@ -958,6 +958,265 @@
       "icon": "elderCoin",
       "npc": 15565,
       "display": 15643
+    },
+    {
+      "key": "razormaneScout",
+      "name": "Razormane Scout",
+      "icon": "razormaneScout",
+      "npc": 3112,
+      "display": 1252
+    },
+    {
+      "key": "scorpidWorker",
+      "name": "Scorpid Worker",
+      "icon": "scorpid",
+      "npc": 3124,
+      "display": 2485
+    },
+    {
+      "key": "sarkoth",
+      "name": "Sarkoth",
+      "icon": "sarkoth",
+      "npc": 3281,
+      "display": 2864
+    },
+    {
+      "key": "burningBladeNeophyte",
+      "name": "Burning Blade Neophyte",
+      "icon": "burningBladeNeophyte",
+      "npc": 3196,
+      "display": 4186
+    },
+    {
+      "key": "felweaverScornn",
+      "name": "Felweaver Scornn",
+      "icon": "felweaverScornn",
+      "npc": 5822,
+      "display": 4594
+    },
+    {
+      "key": "kulTirasSailor",
+      "name": "Kul Tiras Sailor",
+      "icon": "kulTirasSailor",
+      "npc": 3128,
+      "display": 3734
+    },
+    {
+      "key": "lieutenantBenedict",
+      "name": "Lieutenant Benedict",
+      "icon": "lieutenantBenedict",
+      "npc": 3192,
+      "display": 1276
+    },
+    {
+      "key": "bloodtalonTaillasher",
+      "name": "Bloodtalon Taillasher",
+      "icon": "talon",
+      "npc": 3122,
+      "display": 1960
+    },
+    {
+      "key": "durotarThunderLizard",
+      "name": "Thunder Lizard",
+      "icon": "durotarThunderLizard",
+      "npc": 3130,
+      "display": 2179
+    },
+    {
+      "key": "deathFlayer",
+      "name": "Death Flayer",
+      "icon": "deathFlayer",
+      "npc": 5823,
+      "display": 2491
+    },
+    {
+      "key": "dustwindHarpy",
+      "name": "Dustwind Harpy",
+      "icon": "dustwindHarpy",
+      "npc": 3115,
+      "display": 3012
+    },
+    {
+      "key": "zalazane",
+      "name": "Zalazane",
+      "icon": "zalazane",
+      "npc": 3205,
+      "display": 4078
+    },
+    {
+      "key": "zhevraRunner",
+      "name": "Zhevra Runner",
+      "icon": "zhevra",
+      "npc": 3242,
+      "display": 6087
+    },
+    {
+      "key": "barrensKodo",
+      "name": "Barrens Kodo",
+      "icon": "barrensKodo",
+      "npc": 3236,
+      "display": 1453
+    },
+    {
+      "key": "takkTheLeaper",
+      "name": "Takk the Leaper",
+      "icon": "takkTheLeaper",
+      "npc": 5842,
+      "display": 1337
+    },
+    {
+      "key": "kolkarWrangler",
+      "name": "Kolkar Wrangler",
+      "icon": "kolkarWrangler",
+      "npc": 3272,
+      "display": 9442
+    },
+    {
+      "key": "kolkarStormer",
+      "name": "Kolkar Stormer",
+      "icon": "kolkarStormer",
+      "npc": 3273,
+      "display": 9443
+    },
+    {
+      "key": "hezrulBloodmark",
+      "name": "Hezrul Bloodmark",
+      "icon": "hezrulBloodmark",
+      "npc": 3396,
+      "display": 9448
+    },
+    {
+      "key": "witchwingHarpy",
+      "name": "Witchwing Harpy",
+      "icon": "witchwingHarpy",
+      "npc": 3276,
+      "display": 3218
+    },
+    {
+      "key": "southseaCannoneer",
+      "name": "Southsea Cannoneer",
+      "icon": "southseaCannoneer",
+      "npc": 3382,
+      "display": 3827
+    },
+    {
+      "key": "baronLongshore",
+      "name": "Baron Longshore",
+      "icon": "baronLongshore",
+      "npc": 3467,
+      "display": 797
+    },
+    {
+      "key": "ventureCoMercenary",
+      "name": "Venture Co. Mercenary",
+      "icon": "ventureCoMercenary",
+      "npc": 3282,
+      "display": 7237
+    },
+    {
+      "key": "baeldunRifleman",
+      "name": "Bael'dun Rifleman",
+      "icon": "baeldunRifleman",
+      "npc": 3377,
+      "display": 3837
+    },
+    {
+      "key": "thunderhead",
+      "name": "Thunderhead",
+      "icon": "thunderhead",
+      "npc": 3239,
+      "display": 1538
+    },
+    {
+      "key": "haggTaurenbane",
+      "name": "Hagg Taurenbane",
+      "icon": "haggTaurenbane",
+      "npc": 5859,
+      "display": 6114
+    },
+    {
+      "key": "prospectorKhazgorm",
+      "name": "Prospector Khazgorm",
+      "icon": "prospectorKhazgorm",
+      "npc": 3392,
+      "display": 1400
+    },
+    {
+      "key": "razorfenServitor",
+      "name": "Razorfen Servitor",
+      "icon": "razorfenServitor",
+      "npc": 6132,
+      "display": 1343
+    },
+    {
+      "key": "razorfenQuilguard",
+      "name": "Razorfen Quilguard",
+      "icon": "razorfenQuilguard",
+      "npc": 4436,
+      "display": 6108
+    },
+    {
+      "key": "razorfenTotemic",
+      "name": "Razorfen Totemic",
+      "icon": "razorfenTotemic",
+      "npc": 4440,
+      "display": 6112
+    },
+    {
+      "key": "deathsHeadAcolyte",
+      "name": "Death's Head Acolyte",
+      "icon": "deathsHeadAcolyte",
+      "npc": 4515,
+      "display": 6093
+    },
+    {
+      "key": "roogug",
+      "name": "Roogug",
+      "icon": "roogug",
+      "npc": 6168,
+      "display": 6110
+    },
+    {
+      "key": "aggemThorncurse",
+      "name": "Aggem Thorncurse",
+      "icon": "aggemThorncurse",
+      "npc": 4424,
+      "display": 6097
+    },
+    {
+      "key": "deathSpeakerJargba",
+      "name": "Death Speaker Jargba",
+      "icon": "deathSpeakerJargba",
+      "npc": 4428,
+      "display": 4644
+    },
+    {
+      "key": "overlordRamtusk",
+      "name": "Overlord Ramtusk",
+      "icon": "overlordRamtusk",
+      "npc": 4420,
+      "display": 4652
+    },
+    {
+      "key": "agathelos",
+      "name": "Agathelos the Raging",
+      "icon": "agathelos",
+      "npc": 4422,
+      "display": 2450
+    },
+    {
+      "key": "charlgaRazorflank",
+      "name": "Charlga Razorflank",
+      "icon": "razorfenKraul",
+      "npc": 4421,
+      "display": 4642
+    },
+    {
+      "key": "earthcallerHalmgar",
+      "name": "Earthcaller Halmgar",
+      "icon": "razorfenIdol",
+      "npc": 4842,
+      "display": 6102
     }
   ],
   "icons": {
@@ -1004,7 +1263,47 @@
     "present": "inv_holiday_christmas_present_01",
     "treatBag": "inv_misc_bag_28_halloween",
     "innkeeper": "trade_archaeology_theinnkeepersdaughter",
-    "ledgerBook": "inv_misc_book_09"
+    "ledgerBook": "inv_misc_book_09",
+    "durotarZone": "achievement_zone_durotar",
+    "barrensZone": "achievement_zone_barrens_01",
+    "razorfenKraul": "achievement_boss_charlgarazorflank",
+    "razorfenIdol": "inv_jewelry_talisman_08",
+    "thornWall": "spell_nature_thorns",
+    "razormaneScout": "inv_weapon_shortblade_05",
+    "razorfenTotemic": "ability_shaman_stoneskintotem",
+    "zhevra": "ability_hunter_beastcall",
+    "barrensKodo": "ability_mount_kodo_01",
+    "talon": "ability_hunter_pet_raptor",
+    "scorpid": "ability_hunter_pet_scorpid",
+    "sarkoth": "ability_mount_hordescorpionamber",
+    "burningBladeNeophyte": "spell_shadow_curseofachimonde",
+    "felweaverScornn": "spell_shadow_curseoftongues_amplified",
+    "kulTirasSailor": "ability_warrior_swordandboard",
+    "lieutenantBenedict": "spell_holy_avengersshield",
+    "deathFlayer": "ability_rogue_venomouswounds",
+    "dustwindHarpy": "ability_druid_galewinds",
+    "zalazane": "spell_shaman_hex",
+    "kolkarWrangler": "inv_spear_07",
+    "kolkarStormer": "ability_monk_cracklingjadelightning",
+    "hezrulBloodmark": "ability_warrior_shieldbreak",
+    "witchwingHarpy": "ability_monk_rushingjadewind",
+    "southseaCannoneer": "ability_rogue_cannonballbarrage",
+    "baronLongshore": "ability_rogue_ghostpirate",
+    "ventureCoMercenary": "ability_warrior_shieldcharge",
+    "baeldunRifleman": "inv_firearm_2h_vulperapirate_d_01",
+    "thunderhead": "ability_golemstormbolt",
+    "haggTaurenbane": "ability_piercedamage",
+    "prospectorKhazgorm": "ability_warrior_shieldmastery",
+    "razorfenServitor": "inv_misc_thornnecklace",
+    "razorfenQuilguard": "ability_warrior_shieldguard",
+    "deathsHeadAcolyte": "warlock_curse_shadow",
+    "roogug": "spell_nature_thorns_iron",
+    "aggemThorncurse": "spell_nature_thorns_nightmare",
+    "deathSpeakerJargba": "warlock_curse_shadow_aura",
+    "overlordRamtusk": "ability_butcher_cleave",
+    "agathelos": "inv_giantboarmount_brown",
+    "takkTheLeaper": "ability_hunter_raptorstrike",
+    "durotarThunderLizard": "ability_shaman_watershield"
   },
   "sounds": {
     "nagaAggro": "sound/creature/naga/nagaaggro.ogg",

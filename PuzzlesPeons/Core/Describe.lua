@@ -248,6 +248,7 @@ local FAMILY_PLURAL = {
   murloc = "Murlocs", kobold = "Kobolds", gnoll = "Gnolls", beast = "Beasts", elemental = "Elementals",
   undead = "Undead", dragonkin = "Dragonkin", defias = "Defias", peon = "Peons", ogre = "Ogres",
   worgen = "Worgen", naga = "Naga", twilight = "Twilight", gnome = "Gnomes", mechanical = "Machines",
+  quilboar = "Quilboar", -- #77
 }
 function Describe.familyPlural(f)
   return FAMILY_PLURAL[f] or (Describe.family(f) .. "s")

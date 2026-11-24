@@ -812,7 +812,7 @@ local function create(parent)
     end
     -- #70: the zones the same clear opened ride on that line ("..., and 2 zones"); its tooltip names them.
     local zonesTip = res.unlockedZonesText and { #res.unlockedZones > 1 and "New zones" or "New zone",
-      { res.unlockedZonesText, { "Find them under Zones on the Dungeons screen.", "dim" } } } or nil
+      { res.unlockedZonesText, { "Find them by continent on the Dungeons screen.", "dim" } } } or nil
     if res.unlockedName then
       local n = res.unlockedZones and #res.unlockedZones or 0
       news[#news + 1] = { icon = UI.Data.dungeonIcon(UI.Data.dungeon(res.unlocked)), color = "good", tip = zonesTip,

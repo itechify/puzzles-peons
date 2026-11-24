@@ -314,10 +314,13 @@ local SEEN_PATH = { "elwynn", "westfall", "deadmines", "shadowfang", "blackfatho
 -- #69: the chain with Ragefire Chasm and the Stockade, for their own rows only. SEEN_PATH stays as it was, so every
 -- older row keeps the adventurers it drew before the two dungeons were inserted.
 local SEEN_PATH_69 = { "elwynn", "westfall", "ragefire", "deadmines", "shadowfang", "blackfathom", "stockade", "gnomeregan" }
+-- #77: only the Kraul rows use the inserted chain as their arrival history.
+local KRAUL_PATH = { "elwynn", "westfall", "ragefire", "deadmines", "shadowfang", "blackfathom", "stockade", "razorfen_kraul" }
 local function seeArrival(p, cfg)
   local stop = cfg.dungeon == "proving_grounds" and "blackfathom" or cfg.dungeon
   local inclusive = cfg.heroic or cfg.dungeon == "elwynn"
   local path = (cfg.dungeon == "ragefire" or cfg.dungeon == "stockade") and SEEN_PATH_69 or SEEN_PATH
+  if cfg.dungeon == "razorfen_kraul" then path = KRAUL_PATH end
   for _, d in ipairs(path) do
     if d == stop and not inclusive then break end
     for _, spec in ipairs(ns.Dungeons[d].floors) do
@@ -697,6 +700,25 @@ else
       end
     end
   end
+  -- #77: append rows so the baseline keeps its order and teams. The Barrens spans the Deadmines' level band.
+  for _, z in ipairs({ "durotar", "barrens" }) do
+    local arrive = z == "durotar" and "westfall" or "deadmines"
+    for _, st in ipairs(ns.Stages.list(z)) do
+      for _, starter in ipairs({ "murloc", "kobold", "peon" }) do
+        CONFIGS[#CONFIGS + 1] = { starter = starter, dungeon = z, zone = true, stage = not st.main and st.key or nil,
+          level = st.recommended, arrive = arrive, helper = z == "barrens" and HELPERS[arrive][starter] or nil }
+      end
+    end
+  end
+  for _, starter in ipairs({ "murloc", "kobold", "peon" }) do
+    local helper = HELPERS.gnomeregan[starter]
+    for _, st in ipairs(ns.Stages.list("razorfen_kraul")) do
+      CONFIGS[#CONFIGS + 1] = { starter = starter, dungeon = "razorfen_kraul", stage = not st.main and st.key or nil,
+        level = st.recommended, helper = helper, evolve = true }
+    end
+    CONFIGS[#CONFIGS + 1] = { starter = starter, dungeon = "razorfen_kraul", heroic = true,
+      level = 25, helper = helper, evolve = true }
+  end
 end
 
 -- Extra configurations are opt-in so the normal balance table stays identical.
@@ -808,7 +830,7 @@ end
 -- The dungeon of each victory on the way to `dungeon` at `level`.
 local function arrivalWins(dungeon, level)
   local wins, xp, last = {}, 0, nil
-  for _, d in ipairs(NORMAL_PATH) do
+  for _, d in ipairs(dungeon == "razorfen_kraul" and KRAUL_PATH or NORMAL_PATH) do -- #77
     if d == dungeon then break end
     wins[#wins + 1] = d
     xp = xp + winXp(d, true)

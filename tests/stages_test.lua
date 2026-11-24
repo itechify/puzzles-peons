@@ -450,8 +450,8 @@ T.test("the one-time Candle count in DESIGN.md is the content's", function()
   -- Wave 4 on the 71 before it: #69's Ragefire Chasm and the Stockade add 19 (2 first clears, 8 medals, 5 lead-up
   -- stages), #67's 7 daily dungeons 7 and #68's Feats 5.
   -- #70's five zones add 21: part A's 13 (Loch Modan 4, Silverpine Forest 4, Redridge Mountains 5) and part B's 8
-  -- (Duskwood 4, the Wetlands 4).
-  T.eq({ firstClears, stages, medals, rank, daily, feats, zones, total }, { 27, 19, 33, 11, 7, 5, 21, 123 })
+  -- (Duskwood 4, the Wetlands 4). #77 adds five for each Kalimdor zone, and ten from Razorfen Kraul.
+  T.eq({ firstClears, stages, medals, rank, daily, feats, zones, total }, { 30, 22, 37, 11, 7, 5, 31, 143 })
 end)
 
 T.test("content: every stage-only enemy has a verified display of its own name and recruits nothing", function()

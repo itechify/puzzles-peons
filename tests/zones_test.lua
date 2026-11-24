@@ -115,7 +115,7 @@ end)
 
 T.test("contract: zones sort by level, after the chain, and the chain stays as it was", function()
   T.eq(ns.DungeonOrder, { "elwynn", "westfall", "ragefire", "deadmines", "shadowfang", "blackfathom", "stockade",
-    "gnomeregan", "proving_grounds" })
+    "razorfen_kraul", "gnomeregan", "proving_grounds" })
   local zones = Zones.order()
   for i = 2, #zones do
     T.ok(ns.Dungeons[zones[i]].recommended >= ns.Dungeons[zones[i - 1]].recommended, zones[i] .. " sorts by level")
@@ -206,7 +206,7 @@ end)
 
 ------------------------------------------------------------------------ opening
 
-T.test("opening: Elwynn's first clear opens Loch Modan and Silverpine, Ragefire's opens Redridge, and nothing is written", function()
+T.test("opening: Elwynn's first clear opens Durotar, Loch Modan and Silverpine, Ragefire's opens Redridge, and nothing is written", function()
   local db = newDb()
   local p = db.profile
   for _, z in ipairs(MINE) do T.eq(ns.Profile.isUnlocked(p, z), false, z .. " starts closed") end
@@ -214,7 +214,7 @@ T.test("opening: Elwynn's first clear opens Loch Modan and Silverpine, Ragefire'
   T.openStages(p)
   local res = winRun(db, "elwynn")
   T.eq(res.unlocked, "westfall", "the chain goes on as before")
-  T.eq(res.unlockedZones, { "loch_modan", "silverpine" }, "the result names the zones it opened")
+  T.eq(res.unlockedZones, { "durotar", "loch_modan", "silverpine" }, "the result names the zones it opened")
   T.ok(ns.Profile.isUnlocked(p, "loch_modan") and ns.Profile.isUnlocked(p, "silverpine"), "both are open")
   T.eq(ns.Profile.isUnlocked(p, "redridge"), false, "Redridge waits for Ragefire Chasm")
   T.eq(p.dungeons.loch_modan, nil, "opening writes nothing to the save")

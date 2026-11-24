@@ -206,6 +206,43 @@ ns.AssetIds = {
         minionOfOmen = { display = 15878, model = "creature\\wolf\\wolf.m2", scale = 1.5, icon = "interface\\icons\\inv_holiday_hearthstonelunarfestival" }, -- CDI -> CMD; creature\wolf\wolf.m2
         omen = { display = 15879, model = "creature\\nian\\nian.m2", scale = 2, icon = "interface\\icons\\inv_holiday_hearthstonelunarfestival" }, -- CDI -> CMD; creature\nian\nian.m2
         elderStormbrow = { display = 15643, model = "character\\dwarf\\male\\dwarfmale_hd.m2", scale = 1.20000005, icon = "interface\\icons\\inv_misc_elvencoins" }, -- CDI -> CMD; character\dwarf\male\dwarfmale_hd.m2
+        razormaneScout = { display = 1252, model = "creature\\quillboar\\quillboar.m2", scale = 0.899999976, icon = "interface\\icons\\inv_weapon_shortblade_05" }, -- CDI -> CMD; creature\quillboar\quillboar.m2
+        scorpidWorker = { display = 2485, model = "creature\\scorpion\\scorpion.m2", scale = 0.699999988, icon = "interface\\icons\\ability_hunter_pet_scorpid" }, -- CDI -> CMD; creature\scorpion\scorpion.m2
+        sarkoth = { display = 2864, model = "creature\\scorpion\\scorpion.m2", scale = 0.850000024, icon = "interface\\icons\\ability_mount_hordescorpionamber" }, -- CDI -> CMD; creature\scorpion\scorpion.m2
+        burningBladeNeophyte = { display = 4186, model = "character\\orc\\male\\orcmale_hd.m2", scale = 1, icon = "interface\\icons\\spell_shadow_curseofachimonde" }, -- CDI -> CMD; character\orc\male\orcmale_hd.m2
+        felweaverScornn = { display = 4594, model = "character\\orc\\male\\orcmale_hd.m2", scale = 1, icon = "interface\\icons\\spell_shadow_curseoftongues_amplified" }, -- CDI -> CMD; character\orc\male\orcmale_hd.m2
+        kulTirasSailor = { display = 3734, model = "character\\human\\male\\humanmale_hd.m2", scale = 1, icon = "interface\\icons\\ability_warrior_swordandboard" }, -- CDI -> CMD; character\human\male\humanmale_hd.m2
+        lieutenantBenedict = { display = 1276, model = "character\\human\\male\\humanmale_hd.m2", scale = 1, icon = "interface\\icons\\spell_holy_avengersshield" }, -- CDI -> CMD; character\human\male\humanmale_hd.m2
+        bloodtalonTaillasher = { display = 1960, model = "creature\\raptor\\raptor.m2", scale = 0.550000012, icon = "interface\\icons\\ability_hunter_pet_raptor" }, -- CDI -> CMD; creature\raptor\raptor.m2
+        durotarThunderLizard = { display = 2179, model = "creature\\thunderlizard\\thunderlizard.m2", scale = 0.850000024, icon = "interface\\icons\\ability_shaman_watershield" }, -- CDI -> CMD; creature\thunderlizard\thunderlizard.m2
+        deathFlayer = { display = 2491, model = "creature\\scorpion\\scorpion.m2", scale = 1.14999998, icon = "interface\\icons\\ability_rogue_venomouswounds" }, -- CDI -> CMD; creature\scorpion\scorpion.m2
+        dustwindHarpy = { display = 3012, model = "creature\\harpy\\harpy.m2", scale = 0.850000024, icon = "interface\\icons\\ability_druid_galewinds" }, -- CDI -> CMD; creature\harpy\harpy.m2
+        zalazane = { display = 4078, model = "character\\troll\\male\\trollmale_hd.m2", scale = 1, icon = "interface\\icons\\spell_shaman_hex" }, -- CDI -> CMD; character\troll\male\trollmale_hd.m2
+        zhevraRunner = { display = 6087, model = "creature\\unicorn\\unicorn.m2", scale = 0.850000024, icon = "interface\\icons\\ability_hunter_beastcall" }, -- CDI -> CMD; creature\unicorn\unicorn.m2
+        barrensKodo = { display = 1453, model = "creature\\kodobeast\\kodobeast.m2", scale = 1.29999995, icon = "interface\\icons\\ability_mount_kodo_01" }, -- CDI -> CMD; creature\kodobeast\kodobeast.m2
+        takkTheLeaper = { display = 1337, model = "creature\\raptor\\raptor.m2", scale = 1, icon = "interface\\icons\\ability_hunter_raptorstrike" }, -- CDI -> CMD; creature\raptor\raptor.m2
+        kolkarWrangler = { display = 9442, model = "creature\\centaur\\centaur.m2", scale = 0.850000024, icon = "interface\\icons\\inv_spear_07" }, -- CDI -> CMD; creature\centaur\centaur.m2
+        kolkarStormer = { display = 9443, model = "creature\\centaur\\centaurcaster.m2", scale = 0.850000024, icon = "interface\\icons\\ability_monk_cracklingjadelightning" }, -- CDI -> CMD; creature\centaur\centaurcaster.m2
+        hezrulBloodmark = { display = 9448, model = "creature\\centaur\\centaurwarrior.m2", scale = 1.29999995, icon = "interface\\icons\\ability_warrior_shieldbreak" }, -- CDI -> CMD; creature\centaur\centaurwarrior.m2
+        witchwingHarpy = { display = 3218, model = "creature\\harpy\\harpy.m2", scale = 1.14999998, icon = "interface\\icons\\ability_monk_rushingjadewind" }, -- CDI -> CMD; creature\harpy\harpy.m2
+        southseaCannoneer = { display = 3827, model = "character\\human\\male\\humanmale_hd.m2", scale = 1, icon = "interface\\icons\\ability_rogue_cannonballbarrage" }, -- CDI -> CMD; character\human\male\humanmale_hd.m2
+        baronLongshore = { display = 797, model = "creature\\humanmalepiratecaptain\\humanmalepiratecaptain.m2", scale = 1, icon = "interface\\icons\\ability_rogue_ghostpirate" }, -- CDI -> CMD; creature\humanmalepiratecaptain\humanmalepiratecaptain.m2
+        ventureCoMercenary = { display = 7237, model = "character\\goblin\\male\\goblinmale.m2", scale = 1, icon = "interface\\icons\\ability_warrior_shieldcharge" }, -- CDI -> CMD; character\goblin\male\goblinmale.m2
+        baeldunRifleman = { display = 3837, model = "character\\dwarf\\male\\dwarfmale_hd.m2", scale = 1, icon = "interface\\icons\\inv_firearm_2h_vulperapirate_d_01" }, -- CDI -> CMD; character\dwarf\male\dwarfmale_hd.m2
+        thunderhead = { display = 1538, model = "creature\\thunderlizard\\thunderlizard.m2", scale = 1, icon = "interface\\icons\\ability_golemstormbolt" }, -- CDI -> CMD; creature\thunderlizard\thunderlizard.m2
+        haggTaurenbane = { display = 6114, model = "creature\\quillboar\\quillboar.m2", scale = 1.39999998, icon = "interface\\icons\\ability_piercedamage" }, -- CDI -> CMD; creature\quillboar\quillboar.m2
+        prospectorKhazgorm = { display = 1400, model = "character\\dwarf\\male\\dwarfmale_hd.m2", scale = 1, icon = "interface\\icons\\ability_warrior_shieldmastery" }, -- CDI -> CMD; character\dwarf\male\dwarfmale_hd.m2
+        razorfenServitor = { display = 1343, model = "creature\\quillboar\\quillboar.m2", scale = 1.20000005, icon = "interface\\icons\\inv_misc_thornnecklace" }, -- CDI -> CMD; creature\quillboar\quillboar.m2
+        razorfenQuilguard = { display = 6108, model = "creature\\quillboar\\quillboarwarrior.m2", scale = 1.25, icon = "interface\\icons\\ability_warrior_shieldguard" }, -- CDI -> CMD; creature\quillboar\quillboarwarrior.m2
+        razorfenTotemic = { display = 6112, model = "creature\\quillboar\\quillboarcaster.m2", scale = 1.39999998, icon = "interface\\icons\\ability_shaman_stoneskintotem" }, -- CDI -> CMD; creature\quillboar\quillboarcaster.m2
+        deathsHeadAcolyte = { display = 6093, model = "creature\\quillboar\\quillboarcaster.m2", scale = 1.14999998, icon = "interface\\icons\\warlock_curse_shadow" }, -- CDI -> CMD; creature\quillboar\quillboarcaster.m2
+        roogug = { display = 6110, model = "creature\\quillboar\\quillboarcaster.m2", scale = 1.20000005, icon = "interface\\icons\\spell_nature_thorns_iron" }, -- CDI -> CMD; creature\quillboar\quillboarcaster.m2
+        aggemThorncurse = { display = 6097, model = "creature\\quillboar\\quillboar.m2", scale = 1.5, icon = "interface\\icons\\spell_nature_thorns_nightmare" }, -- CDI -> CMD; creature\quillboar\quillboar.m2
+        deathSpeakerJargba = { display = 4644, model = "creature\\quillboar\\quillboarwarrior.m2", scale = 1.5, icon = "interface\\icons\\warlock_curse_shadow_aura" }, -- CDI -> CMD; creature\quillboar\quillboarwarrior.m2
+        overlordRamtusk = { display = 4652, model = "creature\\quillboar\\quillboarwarrior.m2", scale = 1.60000002, icon = "interface\\icons\\ability_butcher_cleave" }, -- CDI -> CMD; creature\quillboar\quillboarwarrior.m2
+        agathelos = { display = 2450, model = "creature\\boar\\boar.m2", scale = 3, icon = "interface\\icons\\inv_giantboarmount_brown" }, -- CDI -> CMD; creature\boar\boar.m2
+        charlgaRazorflank = { display = 4642, model = "creature\\quillboar\\quillboarcaster.m2", scale = 1.39999998, icon = "interface\\icons\\achievement_boss_charlgarazorflank" }, -- CDI -> CMD; creature\quillboar\quillboarcaster.m2
+        earthcallerHalmgar = { display = 6102, model = "creature\\quillboar\\quillboarcaster.m2", scale = 1.60000002, icon = "interface\\icons\\inv_jewelry_talisman_08" }, -- CDI -> CMD; creature\quillboar\quillboarcaster.m2
         earthElemental = { display = 69, model = "creature\\elementalearth\\elementalearth.m2", scale = 1, icon = "interface\\icons\\spell_nature_earthelemental_totem" }, -- CDI -> CMD; creature\elementalearth\elementalearth.m2
         airElemental = { display = 5187, model = "creature\\airelemental\\airelemental.m2", scale = 1, icon = "interface\\icons\\spell_nature_invisibilitytotem" }, -- CDI -> CMD; creature\airelemental\airelemental.m2
         skeleton = { display = 158, model = "creature\\skeleton\\skeleton.m2", scale = 1, icon = "interface\\icons\\spell_shadow_raisedead" }, -- CDI -> CMD; creature\skeleton\skeleton.m2
@@ -487,6 +524,46 @@ ns.AssetIds = {
         treatBag = "interface\\icons\\inv_misc_bag_28_halloween", -- CASC file 133661
         innkeeper = "interface\\icons\\trade_archaeology_theinnkeepersdaughter", -- CASC file 458254
         ledgerBook = "interface\\icons\\inv_misc_book_09", -- CASC file 133741
+        durotarZone = "interface\\icons\\achievement_zone_durotar", -- CASC file 236756
+        barrensZone = "interface\\icons\\achievement_zone_barrens_01", -- CASC file 236717
+        razorfenKraul = "interface\\icons\\achievement_boss_charlgarazorflank", -- CASC file 236405
+        razorfenIdol = "interface\\icons\\inv_jewelry_talisman_08", -- CASC file 133441
+        thornWall = "interface\\icons\\spell_nature_thorns", -- CASC file 136104
+        razormaneScout = "interface\\icons\\inv_weapon_shortblade_05", -- CASC file 135641
+        razorfenTotemic = "interface\\icons\\ability_shaman_stoneskintotem", -- CASC file 4667425
+        zhevra = "interface\\icons\\ability_hunter_beastcall", -- CASC file 132161
+        barrensKodo = "interface\\icons\\ability_mount_kodo_01", -- CASC file 132243
+        talon = "interface\\icons\\ability_hunter_pet_raptor", -- CASC file 132193
+        scorpid = "interface\\icons\\ability_hunter_pet_scorpid", -- CASC file 132195
+        sarkoth = "interface\\icons\\ability_mount_hordescorpionamber", -- CASC file 620833
+        burningBladeNeophyte = "interface\\icons\\spell_shadow_curseofachimonde", -- CASC file 136137
+        felweaverScornn = "interface\\icons\\spell_shadow_curseoftongues_amplified", -- CASC file 5449818
+        kulTirasSailor = "interface\\icons\\ability_warrior_swordandboard", -- CASC file 236315
+        lieutenantBenedict = "interface\\icons\\spell_holy_avengersshield", -- CASC file 135874
+        deathFlayer = "interface\\icons\\ability_rogue_venomouswounds", -- CASC file 458736
+        dustwindHarpy = "interface\\icons\\ability_druid_galewinds", -- CASC file 236154
+        zalazane = "interface\\icons\\spell_shaman_hex", -- CASC file 237579
+        kolkarWrangler = "interface\\icons\\inv_spear_07", -- CASC file 135130
+        kolkarStormer = "interface\\icons\\ability_monk_cracklingjadelightning", -- CASC file 606542
+        hezrulBloodmark = "interface\\icons\\ability_warrior_shieldbreak", -- CASC file 132358
+        witchwingHarpy = "interface\\icons\\ability_monk_rushingjadewind", -- CASC file 606549
+        southseaCannoneer = "interface\\icons\\ability_rogue_cannonballbarrage", -- CASC file 1373903
+        baronLongshore = "interface\\icons\\ability_rogue_ghostpirate", -- CASC file 1373905
+        ventureCoMercenary = "interface\\icons\\ability_warrior_shieldcharge", -- CASC file 4667427
+        baeldunRifleman = "interface\\icons\\inv_firearm_2h_vulperapirate_d_01", -- CASC file 1719413
+        thunderhead = "interface\\icons\\ability_golemstormbolt", -- CASC file 132153
+        haggTaurenbane = "interface\\icons\\ability_piercedamage", -- CASC file 132271
+        prospectorKhazgorm = "interface\\icons\\ability_warrior_shieldmastery", -- CASC file 132360
+        razorfenServitor = "interface\\icons\\inv_misc_thornnecklace", -- CASC file 415052
+        razorfenQuilguard = "interface\\icons\\ability_warrior_shieldguard", -- CASC file 132359
+        deathsHeadAcolyte = "interface\\icons\\warlock_curse_shadow", -- CASC file 615099
+        roogug = "interface\\icons\\spell_nature_thorns_iron", -- CASC file 1769008
+        aggemThorncurse = "interface\\icons\\spell_nature_thorns_nightmare", -- CASC file 1357816
+        deathSpeakerJargba = "interface\\icons\\warlock_curse_shadow_aura", -- CASC file 615100
+        overlordRamtusk = "interface\\icons\\ability_butcher_cleave", -- CASC file 999948
+        agathelos = "interface\\icons\\inv_giantboarmount_brown", -- CASC file 1044799
+        takkTheLeaper = "interface\\icons\\ability_hunter_raptorstrike", -- CASC file 1376046
+        durotarThunderLizard = "interface\\icons\\ability_shaman_watershield", -- CASC file 132315
     },
     textures = {
         dialogBorder = "interface\\dialogframe\\ui-dialogbox-border", -- CASC file 131072

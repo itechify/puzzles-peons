@@ -63,6 +63,7 @@ Content\Items.lua
 Content\RagefireStockade.lua
 Content\Zones.lua
 Content\ZonesB.lua
+Content\Kalimdor.lua
 Content\Events.lua
 Content\TeamBadges.lua
 Content\Evolutions.lua

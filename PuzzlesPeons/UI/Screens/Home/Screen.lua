@@ -423,7 +423,7 @@ local function create(parent)
     end
     self.list:ClearAllPoints()
     self.list:SetPoint("TOPLEFT", G, listY)
-    -- #70: grouped into Dungeons and Zones once a zone is open (UI/Data/Zones.lua), else the chain alone.
+    -- #70/#77: the chain and continent groups once a zone is open (UI/Data/Zones.lua).
     self.list:SetItems(D.homeList and D.homeList() or D.dungeons())
     if self.RefreshStages then self:RefreshStages() end
     if contractH > 0 then

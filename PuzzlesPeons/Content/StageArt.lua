@@ -157,3 +157,26 @@ ns.StageArt.event_lunar_festival = {
     { tex = DIR .. "lunar_festival_floor", width = 512, height = 128, y = 88, speed = 1 },
   },
 }
+
+-- #77: Durotar, the Barrens and Razorfen Kraul.
+ns.StageArt.durotar = {
+  layers = {
+    { tex = DIR .. "durotar_far", width = 1024, height = 128, y = 0, speed = 0.25 },
+    { tex = DIR .. "durotar_mid", width = 1024, height = 128, y = 0, speed = 0.6 },
+    { tex = DIR .. "durotar_floor", width = 512, height = 128, y = 88, speed = 1 },
+  },
+}
+ns.StageArt.barrens = {
+  layers = {
+    { tex = DIR .. "barrens_far", width = 1024, height = 128, y = 0, speed = 0.25 },
+    { tex = DIR .. "barrens_mid", width = 1024, height = 128, y = 0, speed = 0.6 },
+    { tex = DIR .. "barrens_floor", width = 512, height = 128, y = 88, speed = 1 },
+  },
+}
+ns.StageArt.razorfen_kraul = {
+  layers = {
+    { tex = DIR .. "razorfen_kraul_far", width = 1024, height = 128, y = 0, speed = 0.25 },
+    { tex = DIR .. "razorfen_kraul_mid", width = 1024, height = 128, y = 0, speed = 0.6 },
+    { tex = DIR .. "razorfen_kraul_floor", width = 512, height = 128, y = 88, speed = 1 },
+  },
+}

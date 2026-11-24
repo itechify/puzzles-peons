@@ -43,7 +43,7 @@ for (const scale of [1, 0.64]) {
     h.expect(await grabShown('results', 'timeline'), 'the Results frame');
     for (let k = 0; k < 40 && await h.lua('return PP_SCREEN.results.timeline and PP_SCREEN.results.timeline:IsPlaying() or false'); k++) await h.adv(250);
     const news = await h.lua('local r = PP_NS.db.lastResult; return r and r.unlockedZones and table.concat(r.unlockedZones, ",") or ""');
-    h.expect(news === 'loch_modan,silverpine', `the first Elwynn clear opens Loch Modan and Silverpine (${news})`);
+    h.expect(news === 'durotar,loch_modan,silverpine', `the first Elwynn clear opens Durotar, Loch Modan and Silverpine (${news})`);
     await h.unhover();
     await h.shot('zones-01-results-new-zones', 300);
     await h.lua('PP_NS.Game.ackResult(PP_NS.db); PP_NS.UI.Show("home"); return 1');
@@ -275,7 +275,7 @@ for (const scale of [1, 0.64]) {
       ns.UI.Refresh(); return 1`);
     await h.goHome();
     const count = await h.lua(`return #${HS}.list.items`);
-    h.expect(count === 27, `the list holds 9 dungeons, 16 zones and 2 headers (${count})`);
+    h.expect(count === 31, `the list holds 10 dungeons, 18 zones and 3 headers (${count})`);
     await h.shot('zones-17-home-23-entries', 250);
     await h.wheel(`${HS}.list`, -1, 30);
     await h.adv(300);

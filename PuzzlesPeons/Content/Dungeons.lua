@@ -63,8 +63,9 @@ local I = "Interface\\Icons\\"
 
 -- #69: Ragefire Chasm (after Westfall) and the Stockade (after Blackfathom Deeps) are inserted into the chain. Save v11
 -- opens each for a profile that is already past it.
-ns.DungeonOrder = { "elwynn", "westfall", "ragefire", "deadmines", "shadowfang", "blackfathom", "stockade", "gnomeregan",
-  "proving_grounds" }
+-- #77: Razorfen Kraul follows the Stockade. Profile.repair opens it for players already past it.
+ns.DungeonOrder = { "elwynn", "westfall", "ragefire", "deadmines", "shadowfang", "blackfathom", "stockade",
+  "razorfen_kraul", "gnomeregan", "proving_grounds" }
 
 -- Medal ids in display order, and their names.
 ns.MedalOrder = { "cleared", "swift", "restricted" }
@@ -500,7 +501,7 @@ ns.Dungeons = {
         rewards = { floorXp = 76, bossXp = 118, firstClearXp = 150, floorGold = 46, bossGold = 132, firstClearGold = 330 } },
       { main = true },
     },
-    unlock = "gnomeregan",
+    unlock = "razorfen_kraul", -- #77: the Kraul opens Gnomeregan now
     rewards = { floorXp = 195, bossXp = 355, firstClearXp = 700, floorGold = 70, bossGold = 260, firstClearGold = 925,
                 trophy = "wardens_keys" },
     medals = {
@@ -524,7 +525,7 @@ ns.Dungeons = {
   -- with an elite (Viscous Fallout, Crowd Pummeler 9-60), and Thermaplugg ends it. Dark Iron Agents throw the
   -- first bombs on floor 3.
   gnomeregan = {
-    name = "Gnomeregan", zone = "Dun Morogh", order = 8, recommended = 24, hard = true,
+    name = "Gnomeregan", zone = "Dun Morogh", order = 9, recommended = 24, hard = true, -- #77
     blurb = "Leper gnomes, irradiated troggs, Thermaplugg's machines, and bombs that tick down on your board.",
     floors = {
       { pool = { "leper_gnome", "irradiated_pillager", "caverndeep_burrower" }, count = { 2, 2 }, scale = 0.75 },
@@ -570,7 +571,7 @@ ns.Dungeons = {
   -- Blackfathom still follows Shadowfang as before. Five floors of Shadowfang enemies: no new models or
   -- abilities. Every victory is scored (Core/Ranked.lua) and ranked; the scores are not tuned to the sim yet.
   proving_grounds = {
-    name = "The Proving Grounds", zone = "Stormwind", order = 9, recommended = 19,
+    name = "The Proving Grounds", zone = "Stormwind", order = 10, recommended = 19, -- #77
     blurb = "A training yard where every recruit is timed and scored. Win to earn a rank from C up to S.",
     advice = "Your rank comes from your score: fewer turns, bigger combos, more damage dealt and HP left at the end.",
     floors = {

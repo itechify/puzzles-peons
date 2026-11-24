@@ -341,8 +341,8 @@ condition fails), so "x1.5, rising to x2.5" is one effect. Each leader skill nam
 
 ## Roster (`Content/Creatures.lua`)
 
-108 entries: 3 starter squads (4 starters + 1 evolved form each), 34 recruits that drop in the dungeons and zones (15 in the first three, 4 each in
-Shadowfang Keep, Blackfathom Deeps and Gnomeregan, 1 each in Ragefire Chasm and the Stockade, #69, and 1 in each zone of #70) and the 3 evolved forms of their trophies, 2 trophy forms of
+112 permanent entries: 3 starter squads (4 starters + 1 evolved form each), 37 recruits that drop in the dungeons and zones (15 in the first three, 4 each in
+Shadowfang Keep, Blackfathom Deeps and Gnomeregan, 1 each in Ragefire Chasm, the Stockade and Razorfen Kraul, and 1 in each zone) and the 4 evolved forms of their trophies, 2 trophy forms of
 contract creatures (#69: the Twilight Invoker and the Defias Ringleader), 17 contract-only recruits (8 with the #30/#31 leaders in
 `Content/Creatures.lua`; 9 in `Content/ActiveFx.lua`: 5 with the #27/#28 actives, 2 with #29's and 2 with the #48 board-size leaders), 36 generated
 evolved forms (`Content/Evolutions.lua`: 33 material evolutions and 3 branch forms, see the evolution sections), and 1 retired creature (Mine Skeleton:
@@ -474,6 +474,7 @@ table below is each dungeon's main stage.
 | Blackfathom Deeps | 6 | 22 | Floor 2 **Ghamoo-ra** (opens behind Shell Guard, Shell Crush), floor 3 elite **Lady Sarevess** (three-hit Frost Arrows) with a Tide Priestess that floods the bottom row, floor 4 **Gelihast** (Net), floor 5 elite **Twilight Lord Kelris** (Sleep binds two members), floor 6 **Aku'mai** (floods the bottom row, two rows below half HP, frenzies below a quarter) |
 | The Proving Grounds | 5 | 19 | Scored, not a chain step (opened by a Shadowfang clear). Shadowfang enemies in floors 1, 2 and 4; floor 3 elite **Commander Springvale**, floor 5 elite **Rethilgore**. No boss: the last floor's elite is the victory bonus. See "Score ranks" |
 | The Stockade (#69) | 5 | 23 | Stormwind's prison in a Defias riot. **Cell doors**: every prisoner opens by locking 2 orbs, and every lock left opens when the floor is cleared. Floor 2 elite **Bruegal Ironknuckle**, floor 3 **Dextren Ward** (*Intimidating Shout* swaps the leader for 2 turns), floor 5 **Bazil Thredd** (opens behind a 4-combo Smoke Bomb; below half HP, *Lockdown* locks 6 orbs) |
+| Razorfen Kraul (#77) | 6 | 24 | Aggem, Jargba, Ramtusk, Agathelos and Charlga. Thorn walls block the drag path for two moves. |
 | Gnomeregan | 6 | 24 | Floor 2 **Grubbis** with Chomper, floor 3 elite **Viscous Fallout** (Radiation Burst Blight, Irradiate poison) beside Dark Iron Agents that throw bombs, floor 4 **Electrocutioner 6000** (Megavolt, Chain Bolt), floor 5 elite **Crowd Pummeler 9-60** (four-hit Pummel), floor 6 **Mekgineer Thermaplugg** (bombs on a 4-turn fuse, then five on a 3-turn fuse below half HP) |
 
 The lessons are staged: countdowns and mass attacks (Hogger), reading intents and switching colours (Foe Reaper), combo shields at 3
@@ -524,7 +525,8 @@ never pays the same quest, level or boss twice and never refills a week's cap. T
   The trophy is cross-dungeon: Tidehunter needs Foe Reaper Core (Westfall), Geomancer Hogger's Paw (Elwynn), Orc Peon VanCleef's Bandana (Deadmines).
   Trophies drop on a dungeon's first normal clear only. Shadowfang's Arugal's Gnarled Staff evolves Wolf Master Nandos into Packleader Nandos by the same
   rule (level 12, the staff, 1,000 gold). Blackfathom's Fathom Core evolves the Blackfathom Sea Witch into Lady Sarevess (1,200 gold), and Gnomeregan's
-  Thermaplugg's Gyro-Core evolves the Mechano-Tank into Crowd Pummeler 9-60 (1,400 gold). Since #69 two trophies evolve contract creatures:
+  Thermaplugg's Gyro-Core evolves the Mechano-Tank into Crowd Pummeler 9-60 (1,400 gold). Razorflank's Idol evolves the
+  Razorfen Totemic into a Razorfen Earthcaller (level 18, 1,400 gold). Since #69 two trophies evolve contract creatures:
   Ragefire Chasm's Searing Blade Grimoire turns the Twilight Flamecaller into the Twilight Invoker (700 gold; *Searing Pact*: Twilight HP x1.3,
   ATK x2, x3 with Fire and Shadow matched; *Searing Ritual*: the team attacks as Fire for 2 turns and 4 Fire orbs), and the Stockade's Warden's
   Key Ring turns the Defias Conjurer into the Defias Ringleader (1,300 gold; *Ringleader*: Defias HP x1.3, ATK x2, x3 with Fire and Shadow
@@ -652,16 +654,15 @@ stays quiet. A Heroic that has paid this week, like a boss that has paid today, 
 **Sizing.** A recruit draw costs 5 Candles, a continue 2, an evolution material 2 and three supplies 1. An hour of questing is roughly 75
 kills (150 points), 10 quests (250), 3 new areas (30) and part of a level (20): 450 points, 4 to 5 Candles, about one
 draw. A dungeon run is 5 bosses (5 Candles), about 120 kills at 1 point (1) and a turn-in or two: 6 to 7, a bit more.
-Inside the addon, the nine dungeons, the five zones, the seven daily dungeons, Adventurer Rank and Feats hold 123 Candles once (a veteran can reach all of them, see "Stages inside dungeons",
-"Ragefire Chasm and the Stockade" and "Zones"): 27 from the dungeons' first clears; 19 from stage first clears, one for each lead-up stage (#64); 33 from medals
-(four in each of the eight chain dungeons, Heroic included, and the Proving Grounds' Cleared); 7 from daily first clears, one for each daily dungeon (#67);
-11 from rank milestones (#65); 5 from Feats (#68); and 21 from the zones (#70: one for each zone stage's first clear and one more for each zone's last
-stage). That is 24 draws at 5 Candles, up from 20 (102 before the zones, 71 before Ragefire Chasm, the Stockade, the daily
-dungeons and Feats, 46 before stages and rank).
-The addon can pay up to 35 per week: 16 from the eight Heroics, 14 from the first win of each day, 1 from a new Proving Grounds best, 3 from bounties and 1 from the Innkeeper's Ledger (#73). In a week with a holiday event live it can pay up to 4 more, one event's stages; each event pays its 4 once per event year, 12 a year for the three.
-The ledger and the events repeat, so they add nothing to the one-time total above. Release and the Quartermaster (#74)
-add no Candles at all: they pay and spend Commendations, a currency of their own. So the totals after wave 6 are 123 once
-and 35 a week, plus up to 4 in a festival week.
+Inside the addon, ten dungeons, seven zones, seven daily dungeons, Adventurer Rank and Feats hold 143 Candles once.
+The sources are 30 from dungeon first clears, 22 from stage first clears, 37 from medals (four per chain dungeon and one
+from the Proving Grounds), 7 from daily first clears, 11 from rank milestones, 5 from Feats and 31 from the zones.
+That is 28 draws at 5 Candles, up from 24 before Kalimdor (#77). Old profiles can still earn every unclaimed first clear.
+
+The addon can pay up to 37 per week: 18 from the nine Heroics, 14 from the first win of each day, 1 from a new Proving
+Grounds best, 3 from bounties and 1 from the Innkeeper's Ledger. A holiday adds up to 4 in its opening week. The ledger
+and events repeat. The Quartermaster pays and spends Commendations.
+
 Rank and Feat grants sit outside the weekly caps. `tests/stages_test.lua` derives the one-time total from the content, the rank milestones, the
 daily dungeons, the Feats and the zones.
 
@@ -2326,8 +2327,8 @@ anything. The rules are in `Core/Zones.lua`; part A's content (Loch Modan, Silve
 
 - **Opening.** A zone opens once the chain dungeon just below its level band has a main-stage clear (`opensAfter`). Nothing
   is written to the save: a veteran's zones are open the moment they load. The first clear that opens one says so on
-  Results, on the line that names the dungeon it opened ("New dungeon unlocked: Westfall, and 2 zones"; its tooltip names
-  the zones), so the Elwynn and Ragefire results need no extra line.
+  Results, on the line that names the dungeon it opened ("New dungeon unlocked: Westfall, and 3 zones"; its tooltip names
+  the zones), so the results need no extra line.
 - **Stages.** As #64's: stage N+1 opens when stage N is cleared, the card plays the first stage not cleared, and the
   battle header, Results and the Continue banner name the stage. A zone's last stage is a sub-zone too ("Loch Modan:
   Mo'grosh Stronghold"), and once it is won the card keeps playing it.
@@ -2340,13 +2341,11 @@ anything. The rules are in `Core/Zones.lua`; part A's content (Loch Modan, Silve
   gates and the adventurers' frontier stay on the chain. The Book lists each zone as a group after the dungeons, a place
   reads "Silverpine Forest: Ambermill", and zone recruits are in the draw pool and the contract picker's drop list.
 
-**Home.** Once a zone is open the list is grouped by kind: a **Dungeons** header over the chain's cards and a **Zones**
-header over the zones'. A header takes one card's place and holds the kind's emblem, its count, a summary ("Side trips beside
-the chain: 1 cleared, 2 to play."), a Hide/Show button that folds its cards away, and a strip of one small icon per entry
-(ticked when cleared, gold-edged when there is something to play, dim when locked; the tooltip names it and its lock). A
-click on an icon unfolds the section and brings that card to the top. The fold is kept in the settings, so it survives a
-/reload; the "Next:" line's highlight unfolds a folded section. With both sections folded the list is two headers, so 15 or
-more entries stay one wheel away. A new player, with no zone open, sees the chain alone as before.
+**Home.** Once a zone is open, the dungeon chain has its own header and zones are grouped under Eastern Kingdoms
+and Kalimdor. A header shows the count, a progress summary and a strip of small icons. A tick means cleared, a gold
+edge means ready to play and a dim icon means locked. Hover for the name and prerequisite. Each group has its own
+Hide/Show button and saves its fold across a reload. Clicking an icon unfolds its group and scrolls to the card.
+With all groups folded, the three headers fit together. Before any zone opens, Home shows the chain alone.
 
 | Zone (opens after) | Stages (recommended level): boss | Recruit |
 |---|---|---|
@@ -2403,6 +2402,42 @@ A stage's last floor takes 2.0 to 3.8 turns. The first draft's stats won 100 in 
 stages then took x1.25 HP and x1.35 ATK (Loch Modan, Silverpine) and x1.2 / x1.3 (Stonewatch Keep), the middle stages
 x1.1 / x1.2 (Loch Modan and Silverpine) and x1.15 / x1.3 (Redridge). Chok'sul came down to 5,500 HP and 320 ATK when the
 squads alone fell to 67 to 97 at L10.
+
+## Kalimdor (#77)
+
+| Place (opens after) | Stages and bosses | Recruit (15%) |
+|---|---|---|
+| Durotar (Elwynn Forest) | Valley of Trials (2): Sarkoth and elite Felweaver Scornn. Razor Hill (4): Lieutenant Benedict. Thunder Ridge (5): Death Flayer. Drygulch Ravine (6): Zalazane. | Razormane Scout, at Razor Hill and Drygulch Ravine |
+| The Barrens (Westfall) | The Crossroads (8): Takk the Leaper. The Stagnant Oasis (10): Hezrul Bloodmark. The Merchant Coast (12): Baron Longshore. Bael Modan (15): Prospector Khazgorm and elite Hagg Taurenbane. | Kolkar Stormer, at the Stagnant Oasis |
+| Razorfen Kraul (the Stockade) | The Thorn Gate (23): Roogug. The Bramblewalk (23): Aggem Thorncurse. Death's Head Hall (24): Death Speaker Jargba. Razorfen Kraul (24): Aggem, Jargba, Overlord Ramtusk, Agathelos the Raging and Charlga Razorflank. | Razorfen Totemic, in all four stages |
+
+Durotar pays 130 creature XP across its first clears and the Barrens pays 213. With only main-chain first clears, the
+uncapped arrival levels are 6.14 for Durotar, 10.82 for the Barrens, 29.65 for the Kraul's first stage and 29.96 for
+its main stage. The Kraul pays 528 XP and moves arrival at Gnomeregan's main stage from 30.24 to 30.83 on
+that curve. The real 3-star cap is 25 throughout both late dungeons. The Kraul's main stage opens Gnomeregan.
+A save that already cleared the Stockade or unlocked Gnomeregan finds the Kraul open at its first stage. This repair
+keeps the existing save version and leaves the Kraul's rewards to earn. Razorflank's Idol evolves a level 18 Razorfen
+Totemic into a Razorfen Earthcaller for 1,400 gold. The Kraul awards Cleared, Swift, Restricted and Heroic medals.
+
+Thorn Wall blocks one column for two moves. The orbs in those cells still match and fall. Aggem, Ramtusk and Charlga
+raise a wall as they enter. In Heroic (level 25), enemies enrage below 55% HP and Charlga raises a second wall across
+a row. Agathelos enrages at half HP in both modes. The two zones add 5 Candles each. The Kraul adds 10 (3 from its
+lead-up stages, 3 from the main stage and 4 from medals).
+
+At 30 runs and 160 sampled paths per turn, all 24 zone rows and 9 Kraul lead-up rows won every run. The Kraul's
+main stage won 83% / 77% / 77% at level 24 (Murloc / Kobold / Peon), and Heroic won 73% / 57% / 63% at level 25.
+Kobold clears took about 26 moves in both modes. Murloc and Peon clears took 12 to 20 moves.
+
+**Lore liberties.** The stages cover routes through each sub-zone and its approaches. Benedict guards nearby Tiragarde
+Keep. Zalazane follows the trail inland from the Echo Isles to Drygulch Ravine. The Merchant Coast borrows a Witchwing
+patrol from farther north, and Venture Co. mercenaries and Hagg appear on the southern approach to Bael Modan.
+Nature covers scorpids, lightning casters and most quilboar. Curses put Zalazane and Jargba in Shadow. Charlga is Holy
+for her healing. Physical fighters use the remaining colours to spread the matchups: the Quilguard and Ramtusk are
+Frost, Agathelos and Hezrul Fire, and Takk Shadow.
+
+Durotar's stage shows a sandstone canyon and watch post. The Barrens has dry grass, acacias and a Crossroads watchtower.
+The Kraul uses dark bramble arches and lamplight. All three use the existing three-layer parallax and feet line.
+The new displays are verified from the local Forever client archive. Zhevra uses the client's unicorn mesh and coat.
 
 ## The Innkeeper's Ledger and holiday events (#73)
 

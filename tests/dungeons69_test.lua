@@ -73,11 +73,11 @@ T.test("content: Ragefire Chasm follows Westfall and the Stockade follows Blackf
   T.eq(indexOf(order, "ragefire"), indexOf(order, "westfall") + 1)
   T.eq(indexOf(order, "deadmines"), indexOf(order, "ragefire") + 1)
   T.eq(indexOf(order, "stockade"), indexOf(order, "blackfathom") + 1)
-  T.eq(indexOf(order, "gnomeregan"), indexOf(order, "stockade") + 1)
+  T.eq(indexOf(order, "razorfen_kraul"), indexOf(order, "stockade") + 1)
   T.eq(ns.Dungeons.westfall.unlock, "ragefire")
   T.eq(ns.Dungeons.ragefire.unlock, "deadmines")
   T.eq(ns.Dungeons.blackfathom.unlock, "stockade")
-  T.eq(ns.Dungeons.stockade.unlock, "gnomeregan")
+  T.eq(ns.Dungeons.stockade.unlock, "razorfen_kraul")
   -- `order` is the place in the list, and recommended levels climb along the chain.
   for i, k in ipairs(order) do T.eq(ns.Dungeons[k].order, i, k .. " order") end
   T.ok(ns.Dungeons.westfall.recommended < ns.Dungeons.ragefire.recommended
@@ -193,7 +193,7 @@ end)
 
 ------------------------------------------------------------------------ first clears open the chain
 
-T.test("a new player's Westfall clear opens Ragefire, whose clear opens the Deadmines; Blackfathom, the Stockade, Gnomeregan", function()
+T.test("a new player's Westfall clear opens Ragefire, whose clear opens the Deadmines; Blackfathom, the Stockade, Razorfen Kraul", function()
   local db = newDb("kobold")
   local p = db.profile
   p.dungeons.westfall = { unlocked = true, clears = 0 }
@@ -215,7 +215,7 @@ T.test("a new player's Westfall clear opens Ragefire, whose clear opens the Dead
   T.eq(rw.unlocked, "stockade")
   Stages.markCleared(p.dungeons.stockade, "stockade")
   rw = winRun(db, "stockade", nil, 32)
-  T.eq(rw.unlocked, "gnomeregan")
+  T.eq(rw.unlocked, "razorfen_kraul")
   T.eq(T.noIdols(rw.items), { "wardens_keys" })
 end)
 

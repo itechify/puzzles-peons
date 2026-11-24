@@ -15,6 +15,7 @@ const ALL = [
   ['shadowfang', 'shadow', 'frost'], ['blackfathom', 'frost', 'nature'], ['gnomeregan', 'nature', 'shadow'],
   ['proving_grounds', 'holy', 'fire'], ['ragefire', 'fire', 'shadow'], ['stockade', 'shadow', 'frost'],
   ['duskwood', 'shadow', 'holy'], ['wetlands', 'nature', 'fire'],
+  ['durotar', 'fire', 'frost'], ['barrens', 'holy', 'shadow'], ['razorfen_kraul', 'shadow', 'nature'],
 ];
 const pick = process.argv.slice(4);
 const DUNGEONS = pick.length ? ALL.filter(([k]) => pick.includes(k)) : ALL;

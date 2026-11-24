@@ -222,7 +222,9 @@ Save.MIGRATIONS = {
             past = true
           end
         end
-        local after = d.unlock and p.dungeons[d.unlock]
+        -- #77: keep v11's original successor after the Stockade so pre-v11 saves still backfill it.
+        local successor = key == "stockade" and "gnomeregan" or d.unlock
+        local after = successor and p.dungeons[successor]
         if type(after) == "table" and after.unlocked == true then past = true end
         if past then
           local prog = p.dungeons[key]

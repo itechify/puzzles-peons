@@ -779,3 +779,18 @@ scale 1.0 and 0.64 (`_scratch/wave6-shots`).
       12 Commendations at level 1, the last copy cannot be released, and the event panel still says "(yours)".
 - [ ] With spare copies in the collection, the Book's owned count and the Feats' progress match the number of different
       creatures, and Team's "Collection (N)" counts every copy.
+
+## Kalimdor (#77)
+
+- At UI scales 1.0 and 0.64, open Home after Elwynn. Check Eastern Kingdoms and Kalimdor, locked zone tooltips,
+  independent folds across reload and clicks on both continent strips. The Barrens opens when Westfall's main stage clears.
+- Load a save with the Stockade cleared or Gnomeregan open. Check that Gnomeregan stays open and Razorfen Kraul starts
+  at The Thorn Gate with its first-clear rewards available. Resume a Gnomeregan run saved before the update.
+- Check model framing, textures and stand, attack, cast and death animations on the three quilboar meshes, three centaur
+  meshes, harpy, scorpid, zhevra, kodo, thunder lizard, raptor, Zalazane and Baron Longshore. Check Agathelos's larger boar
+  display and the HD humanoids. Emulator shots show portraits, so check the actual PlayerModel frames in the client.
+- Walk through Durotar's canyon, the Barrens' savanna and the Kraul's bramble tunnel. Check tile joins, legibility over
+  the ground, and the parallax during floor transitions. In the Kraul, try dragging across a thorn wall, then match
+  orbs behind it. Check that it lifts after two moves. In Heroic Charlga opens with both a row and a column blocked.
+- Check the three recruit portraits and drops, the Kraul's first-clear trophy and medal rewards, and the Totemic's
+  Earthcaller evolution with Razorflank's Idol.

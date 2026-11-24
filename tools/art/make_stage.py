@@ -65,7 +65,9 @@ DUNGEONS = ["deadmines", "elwynn", "westfall", "shadowfang", "blackfathom", "gno
             # #70: the zones (Content/Zones.lua, Content/ZonesB.lua)
             "loch_modan", "silverpine", "redridge", "duskwood", "wetlands",
             # #73: the holiday events (Content/Events.lua)
-            "hallows_end", "winter_veil", "lunar_festival"]
+            "hallows_end", "winter_veil", "lunar_festival",
+            # #77: Kalimdor's zones and Razorfen Kraul
+            "durotar", "barrens", "razorfen_kraul"]
 
 
 def wanted(key, only):
