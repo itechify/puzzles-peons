@@ -31,14 +31,15 @@ local function build()
     local s = ns.Starters[squad]
     for _, key in ipairs(s and s.members or {}) do index.starters[key] = squad end
   end
-  local function add(creatureKey, dk, f, enemyKey, asDrop)
+  -- stage (#70): a zone's appearances are kept per stage (floor numbers start again in each), nil for a dungeon's.
+  local function add(creatureKey, dk, f, enemyKey, asDrop, stage)
     if not (creatureKey and ns.Creatures and ns.Creatures[creatureKey]) then return end
     local list = index.appear[creatureKey] or {}
     index.appear[creatureKey] = list
     local rec
-    for _, r in ipairs(list) do if r.dungeon == dk then rec = r end end
+    for _, r in ipairs(list) do if r.dungeon == dk and r.stage == stage then rec = r end end
     if not rec then
-      rec = { dungeon = dk, floors = {}, enemies = {}, drop = false, self = false }
+      rec = { dungeon = dk, stage = stage, floors = {}, enemies = {}, drop = false, self = false }
       list[#list + 1] = rec
     end
     if rec.floors[#rec.floors] ~= f then rec.floors[#rec.floors + 1] = f end
@@ -47,9 +48,8 @@ local function build()
     if not known then rec.enemies[#rec.enemies + 1] = enemyKey end
     if asDrop then rec.drop = true else rec.self = true end
   end
-  for _, dk in ipairs(ns.DungeonOrder or {}) do
-    local d = ns.Dungeons and ns.Dungeons[dk]
-    for f, spec in ipairs(d and d.floors or {}) do
+  local function scan(dk, floors, stage)
+    for f, spec in ipairs(floors or {}) do
       local keys = {}
       if spec.boss then keys[#keys + 1] = spec.boss end
       if spec.elite then keys[#keys + 1] = spec.elite end
@@ -57,10 +57,18 @@ local function build()
       for _, k in ipairs(spec.pool or {}) do keys[#keys + 1] = k end
       for _, ek in ipairs(keys) do
         local en = ns.Enemies and ns.Enemies[ek]
-        if en and en.recruit and ((en.dropRate or 0) > 0 or en.boss) then add(en.recruit, dk, f, ek, true) end
-        if ns.Creatures and ns.Creatures[ek] then add(ek, dk, f, ek, false) end
+        if en and en.recruit and ((en.dropRate or 0) > 0 or en.boss) then add(en.recruit, dk, f, ek, true, stage) end
+        if ns.Creatures and ns.Creatures[ek] then add(ek, dk, f, ek, false, stage) end
       end
     end
+  end
+  for _, dk in ipairs(ns.DungeonOrder or {}) do
+    local d = ns.Dungeons and ns.Dungeons[dk]
+    scan(dk, d and d.floors)
+  end
+  -- #70: every stage of every zone (a zone recruit may drop only in one of its earlier stages).
+  for _, dk in ipairs(ns.Zones and ns.Zones.order() or {}) do
+    for _, s in ipairs(ns.Stages.list(dk)) do scan(dk, s.floors, s.key) end
   end
   return index
 end
@@ -75,16 +83,27 @@ local function root(key)
   return key
 end
 
--- Where a creature appears in the content: { {dungeon, order, floors, enemies, drop, self}, ... } in dungeon order.
+-- A dungeon's place in the book's order: the chain's `order`, then the zones (#70, Zones.rank).
+local function dungeonRank(dk)
+  if ns.Zones then return ns.Zones.rank(dk) end
+  local d = ns.Dungeons[dk]
+  return d and d.order or 99
+end
+
+-- Where a creature appears in the content: { {dungeon, stage, order, floors, enemies, drop, self}, ... } in dungeon
+-- order. `stage` (#70) is a zone stage's key (the zone's own key for its last stage), nil for a dungeon.
 function Book.appearances(key)
   local list = build().appear[key] or {}
   local out = {}
   for _, r in ipairs(list) do
-    local d = ns.Dungeons[r.dungeon]
-    out[#out + 1] = { dungeon = r.dungeon, order = d and d.order or 99, floors = r.floors, enemies = r.enemies,
-      drop = r.drop, self = r.self }
+    local s = r.stage and ns.Stages.get(r.dungeon, r.stage) or nil
+    out[#out + 1] = { dungeon = r.dungeon, stage = r.stage, order = dungeonRank(r.dungeon), stageIndex = s and s.index or 0,
+      floors = r.floors, enemies = r.enemies, drop = r.drop, self = r.self }
   end
-  table.sort(out, function(a, b) return a.order < b.order end)
+  table.sort(out, function(a, b)
+    if a.order ~= b.order then return a.order < b.order end
+    return a.stageIndex < b.stageIndex
+  end)
   return out
 end
 
@@ -103,7 +122,9 @@ function Book.dungeonGroups(key)
   while k and guard < 8 do
     local apps = Book.appearances(k)
     if #apps > 0 then
-      for _, a in ipairs(apps) do out[#out + 1] = a.dungeon end
+      for _, a in ipairs(apps) do
+        if out[#out] ~= a.dungeon then out[#out + 1] = a.dungeon end -- a zone's stages are one group
+      end
       break
     end
     k = ns.Creatures[k] and ns.Creatures[k].evolvedFrom
@@ -129,7 +150,7 @@ local function sourceRank(key)
   end
   local best
   for _, g in ipairs(Book.dungeonGroups(key)) do
-    local r = SOURCE_RANK[g] or (ns.Dungeons[g] and 100 + ns.Dungeons[g].order) or 150
+    local r = SOURCE_RANK[g] or (ns.Dungeons[g] and 100 + dungeonRank(g)) or 350
     if not best or r < best then best = r end
   end
   return best or 150
@@ -286,6 +307,7 @@ function Book.groups(profile, mode)
   elseif mode == "dungeon" then
     get("starter", "Starter squads")
     for _, dk in ipairs(ns.DungeonOrder or {}) do get(dk, ns.Dungeons[dk].name) end
+    for _, dk in ipairs(ns.Zones and ns.Zones.order() or {}) do get(dk, ns.Dungeons[dk].name) end -- #70
     for _, e in ipairs(entries) do
       for _, g in ipairs(e.groups) do
         tally(get(g, g == "retired" and "Retired" or (ns.Dungeons[g] and ns.Dungeons[g].name) or g), e)
@@ -311,13 +333,17 @@ function Book.places(profile, key, unlockedOnly)
   for _, a in ipairs(Book.appearances(key)) do
     if not unlockedOnly or (profile and ns.Profile.isUnlocked(profile, a.dungeon)) then
       local d = ns.Dungeons[a.dungeon]
-      local p = { dungeon = a.dungeon, name = d and d.name or a.dungeon, floors = a.floors, enemies = {}, self = a.self }
+      -- #70: a zone's place names its stage: "Loch Modan: Ironband's Excavation Site".
+      local s = a.stage and ns.Stages.get(a.dungeon, a.stage) or nil
+      local name = d and d.name or a.dungeon
+      if s and s.name and s.name ~= name then name = name .. ": " .. s.name end
+      local p = { dungeon = a.dungeon, stage = a.stage, name = name, floors = a.floors, enemies = {}, self = a.self }
       for _, ek in ipairs(a.enemies) do
         local en = ns.Enemies[ek]
         p.enemies[#p.enemies + 1] = en and en.name or ek
       end
       if a.drop then
-        for _, r in ipairs(ns.Describe.dungeonDrops(a.dungeon, profile)) do
+        for _, r in ipairs(ns.Describe.dungeonDrops(a.dungeon, profile, a.stage)) do
           if r.key == key then
             p.chance, p.base, p.boss, p.firstClear, p.pity = r.chance, r.base, r.boss, r.firstClear, r.pity
           end

@@ -77,7 +77,10 @@ local function rewardLines(def, key, face)
     local text = "Stages: " .. fmtInt(done) .. " of " .. fmtInt(#stages) .. " cleared."
     if cur and not cur.cleared then text = text .. " Next: " .. cur.name .. "." end
     lines[#lines + 1] = { text, "gold" }
-    lines[#lines + 1] = { "The lines below are for the last stage, the whole dungeon.", "dim" }
+    -- #70: a zone's last stage is a sub-zone of its own, not "the whole dungeon".
+    local final = D.zoneFinalName(key)
+    lines[#lines + 1] = { final and ("The lines below are for the last stage, " .. final .. ".")
+      or "The lines below are for the last stage, the whole dungeon.", "dim" }
   end
   -- A dungeon ends on a boss, except the score-ranked one (Revision 9), which ends on an elite: its victory bonus.
   local last = floors > 0 and def.floors[floors] or nil
@@ -413,6 +416,9 @@ local function createRow(parent, screen)
   })
   row.start:SetPoint("BOTTOMRIGHT", -G - 2, G)
 
+  -- #70: the row also draws the list's section headers (Home/Sections.lua) on a face of its own.
+  if HU.createSectionHead then row.head = HU.createSectionHead(row, screen) end
+
   -- The whole card explains the dungeon on hover: blurb, level check, rewards and every drop with its chance.
   W.Tooltip.Attach(row, function(self)
     if not self.def then return nil end
@@ -472,6 +478,12 @@ local placeNote = HU.placeLeaderNote
 
 local function updateRow(row, def)
   local D = UI.Data
+  -- #70: a row draws either a dungeon card or a section header (Home/Sections.lua).
+  if def.section then
+    HU.updateSectionHead(row, def)
+    return
+  end
+  if row.head then HU.setCardShown(row, true) end
   local key = D.dungeonKey(def)
   local state = D.dungeonState(key)
   local run = D.run()
@@ -501,7 +513,8 @@ local function updateRow(row, def)
   local lead = fmtInt(floors) .. " floors"
   if cur then
     floors, recommended = cur.floors, cur.recommended
-    lead = cur.main and (fmtInt(floors) .. " floors") or cur.name
+    -- #70: a zone's last stage is a named sub-zone too.
+    lead = (cur.main and not D.isZone(key)) and (fmtInt(floors) .. " floors") or cur.name
   end
   local x0 = HU.updateStageChip(row, stages, cur, locked)
   row.infoX = x0
@@ -636,9 +649,10 @@ local function updateRow(row, def)
   if locked then
     row.state:SetText("Locked: clear " .. (state.unlockedBy or "the previous dungeon") .. " first")
     Theme.SetColor(row.state, "bad")
-  elseif cur and not cur.main then
-    -- #64: a lead-up stage is next. Its first clear pays a Candle (the icon is the Candle's) and a bonus.
-    local candles = D.stageCandles()
+  elseif cur and (not cur.main or (D.isZone(key) and state.clears == 0)) then
+    -- #64: a lead-up stage is next. Its first clear pays a Candle (the icon is the Candle's) and a bonus. #70: so does a
+    -- zone's last stage, with the zone's Candle too.
+    local candles = D.stageFirstCandles(key, cur)
     row.state:SetText(candles and ("|T" .. Theme.Icon(ns.Economy.ICON) .. ":13:13|t First clear: " .. candles .. " and a bonus")
       or "First clear pays a bonus")
     Theme.SetColor(row.state, "goldBright")
@@ -677,7 +691,7 @@ local function updateRow(row, def)
 
   local startTip = { (face and "Begins a Heroic run" or "Begins a run") ..
     " with your current team. You can leave at any time and come back to the same turn." }
-  if cur and not cur.main then
+  if cur and (not cur.main or D.isZone(key)) then
     startTip[1] = "Stage " .. fmtInt(cur.index) .. " of " .. fmtInt(cur.count) .. ". " .. startTip[1]
   end
   local advice = D.dungeonAdvice(key)
@@ -692,7 +706,7 @@ local function updateRow(row, def)
   local bringing, bringColor = D.loadoutLine()
   if bringing then startTip[#startTip + 1] = { bringing, bringColor } end
   row.start:SetTip("Start " .. (def.name or key) .. (face and ", Heroic" or "") ..
-    ((cur and not cur.main) and (": " .. cur.name) or ""), startTip)
+    ((cur and (not cur.main or D.isZone(key))) and (": " .. cur.name) or ""), startTip)
   if locked then
     row.start:SetLabel("Locked")
     row.start:SetOn(false, "Clear " .. (state.unlockedBy or "the previous dungeon") .. " first.")

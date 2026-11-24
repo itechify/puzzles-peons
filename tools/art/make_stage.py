@@ -40,6 +40,9 @@ module's docstring describes its layers:
   proving_grounds.py  an arena with banners and crowds
   ragefire.py         lava caves under Orgrimmar, a lava fall, the Searing Blade's altar (#69)
   stockade.py         Stormwind's prison: barred cells, torches, the stocks and the riot's barricade (#69)
+  loch_modan.py       Loch Modan (#70): the loch under the Stonewrought Dam, dwarven hills, trogg and kobold country
+  silverpine.py       Silverpine Forest (#70): Shadowfang Keep over foggy pines, Pyrewood's houses and the Dead Field's graves
+  redridge.py         Redridge Mountains (#70): red cliffs over Lake Everstill, Lakeshire's bridge, Stonewatch Keep
 
 How it tiles: each layer is painted at 2x on a canvas three tiles wide, every element drawn once per tile, and
 noise comes from grids repeated per tile, so every blur, bevel and resample sees the wrapped neighbourhood. The
@@ -55,20 +58,29 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from stage.kit import save  # noqa: E402
 
 DUNGEONS = ["deadmines", "elwynn", "westfall", "shadowfang", "blackfathom", "gnomeregan", "proving_grounds", "ragefire",
-            "stockade"]
+            "stockade",
+            # #70: the zones (Content/Zones.lua, Content/ZonesB.lua)
+            "loch_modan", "silverpine", "redridge", "duskwood", "wetlands"]
 
 
-def jobs():
+def wanted(key, only):
+    """A dungeon's module is imported only when the run asks for it (or for everything), so one painter's module can be
+    run on its own while another is still being written."""
+    return not only or any(n == key or n.startswith(key + "_") for n in only)
+
+
+def jobs(only=()):
     out = []
     for key in DUNGEONS:
-        mod = importlib.import_module("stage." + key)
-        out.extend((key, name, fn) for name, fn in mod.JOBS)
+        if wanted(key, only):
+            mod = importlib.import_module("stage." + key)
+            out.extend((key, name, fn) for name, fn in mod.JOBS)
     return out
 
 
 def main():
     only = set(sys.argv[1:])
-    js = jobs()
+    js = jobs(only)
     known = {name for _, name, _ in js} | set(DUNGEONS)
     unknown = only - known
     if unknown:

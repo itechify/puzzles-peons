@@ -125,6 +125,12 @@ local function addNextMethods(f)
   -- Lights up a dungeon's card: a flash that fades, and a bright border that stays until the screen is left.
   function f:Highlight(key)
     self.highlight = key
+    -- #70: a card in a folded section: the section opens first.
+    local D = UI.Data
+    if D.homeGrouped and D.homeGrouped() and D.sectionFolded(D.sectionOf(key)) then
+      D.setSectionFolded(D.sectionOf(key), false)
+      self:Refresh()
+    end
     local items = self.list.items
     for i = 1, #items do
       if UI.Data.dungeonKey(items[i]) == key then self.list:EnsureVisible(i) end

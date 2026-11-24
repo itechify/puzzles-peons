@@ -700,3 +700,38 @@ may differ.
 - [ ] The Fire Invasion runs on Ragefire Chasm's painted lava, both tiers.
 - [ ] Ragefire's far wall is a little brighter than #69 painted it; hit numbers over the lava fall and the lake stay readable.
 - [ ] A player who already saw Shadowfang's Blood Moon hint still gets "Heroic: The Riot." on a first Stockade Heroic.
+
+## Zones, part A (#70)
+
+`tools/qa/shots_zones.mjs` drew Home grouped, a zone's stage list, the Results line and each zone's painted stage at UI scale
+1.0 and 0.64; scenario `zones` checks the rest in the emulator.
+
+- [ ] Home after the first Elwynn clear: a Dungeons header and a Zones header, each with its emblem, count, summary,
+      Hide/Show button and icon strip, nothing overlapping or cut off at UI scale 0.64 and 1.0. Hide folds the section and
+      survives a /reload; a strip icon brings its card back.
+- [ ] The zone icons (`Achievement_Zone_LochModan`, `Achievement_Zone_Silverpine_01`, `Achievement_Zone_RedridgeMountains`)
+      and the two header emblems (`Achievement_Dungeon_ClassicDungeonMaster`, `INV_Misc_Map_01`) show on the cards and the strip.
+- [ ] The 44 zone enemies render and animate. New display rows on meshes we already ship: the Tunnel Rat kobolds, the
+      Stonesplinter troggs (troglodyte), the Mo'grosh ogres, the Rot Hide gnolls (gnollmelee, gnollcaster), the Moonrage
+      worgen, Mottled Worg (direwolf), Ivar the Foul (ghoul), Bellygrub (boar) and the Redridge gnolls and murlocs. HD
+      humanoids: the Dalaran mages and Archmage Ataeric (humanmale_hd) and the nine Blackrock orcs (orcmale_hd); check that
+      their outfits load rather than a bare body.
+- [ ] Each zone's painted stage (the Stonewrought Dam, Shadowfang Keep over the pines, Lakeshire's bridge) keeps hit numbers
+      and intents readable.
+- [ ] The battle header of a zone's last stage names its sub-zone ("Stonewatch Keep") when the zone's name does not fit beside it.
+
+## Zones, part B (#70)
+
+`tools/qa/shots_zones.mjs` also draws the Deadmines result that opens Duskwood and the Wetlands, Home with all five zones
+open (the Zones header, its five-icon strip and the last zone cards), both painted stages, the Wetlands' last stage and the
+Bluegill Oracle in the Book, at UI scale 1.0 and 0.64; scenario `zonesB` plays a stage of each.
+
+- [ ] After the first Deadmines clear, Results reads "New dungeon unlocked: Shadowfang Keep, and 2 zones" and its tooltip
+      names Duskwood and the Wetlands; the Zones header then counts 5 and its strip shows five icons without crowding.
+- [ ] The zone icons `Achievement_Zone_Duskwood` and `Achievement_Zone_Wetlands_01` show on the cards and the strip.
+- [ ] The 15 part B enemies render and animate: the Flesh Eater and Eliza (ghoul), Lupos (direwolf), Fenros and the Nightbane
+      (worgen), the Bluegills and Gobbler (murloc). HD humanoids: the Dark Iron saboteurs and Balgaras (dwarfmale_hd) and
+      the Dragonmaw (orcmale_hd); check that their outfits load rather than a bare body.
+- [ ] Duskwood's painted stage (Raven Hill graves and Darkshire lanterns) and the Wetlands' (the Dun Modr ruins and a
+      Dragonmaw camp) keep hit numbers and intents readable.
+- [ ] "The Wetlands: Grim Batol Foothills" fits the battle header at UI scale 0.64 (the stage name alone if not).

@@ -77,7 +77,13 @@ function D.result()
   out.unlockedStage, out.unlockedStageName = D.stageOf(r.dungeon, r.unlockedStage)
   -- The result's title ("Elwynn Forest: Northshire Valley"), the place a level tip names and the level it recommends.
   out.title = D.placeName(r.dungeon, r.stage)
-  out.placeName = out.stageName or out.dungeonName
+  out.placeName = out.stageName or (D.zoneFinalName and D.zoneFinalName(r.dungeon)) or out.dungeonName
+  -- #70: the zones this first clear opened ("New zones: Loch Modan, Silverpine Forest").
+  if type(r.unlockedZones) == "table" and #r.unlockedZones > 0 then
+    local names = {}
+    for _, k in ipairs(r.unlockedZones) do names[#names + 1] = D.dungeonName(k) end
+    out.unlockedZones, out.unlockedZonesText = r.unlockedZones, table.concat(names, ", ")
+  end
   local stageDef = ns.Stages and ns.Stages.get and ns.Stages.get(r.dungeon, r.stage) or nil
   local def = D.dungeon(r.dungeon)
   out.recommended = tonumber(stageDef and stageDef.recommended) or tonumber(def and def.recommended) or 1

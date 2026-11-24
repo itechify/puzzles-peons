@@ -654,6 +654,30 @@ else
       end
     end
   end
+  -- #70: the zones (Core/Zones.lua), after every row above so those rows keep their numbers. Each stage at its
+  -- recommended level with the team of the chain dungeon at that level (`arrive`: its Book, adventurers and awakenings),
+  -- so "easier than or equal to the main dungeon at that level" compares row to row: Loch Modan and Silverpine open with
+  -- Elwynn, and their L6 and L8 stages are played as Westfall's rows are (each squad alone), their L10 last stage as
+  -- Ragefire's (with its Westfall recruit); Redridge opens with Ragefire and is played as the Deadmines' rows are (with
+  -- its Deadmines recruit). Labels read "zone:<stage>" (the zone's key for its last stage); the filter "zone:" picks them.
+  -- Part B's Duskwood and the Wetlands (both open after the Deadmines) are played by a player who has reached Shadowfang
+  -- and Blackfathom Deeps: evolved leader and that dungeon's helper on every stage.
+  local ZONE_TEAM = { loch_modan = { arrive = "westfall", helper = "ragefire", helperFrom = 9 },
+    silverpine = { arrive = "westfall", helper = "ragefire", helperFrom = 9 },
+    redridge = { arrive = "deadmines", helper = "deadmines", helperFrom = 1 },
+    duskwood = { arrive = "shadowfang", helper = "shadowfang", helperFrom = 1, evolve = true },
+    wetlands = { arrive = "blackfathom", helper = "blackfathom", helperFrom = 1, evolve = true } }
+  for _, z in ipairs(ns.Zones.order()) do
+    local t = ZONE_TEAM[z]
+    for _, st in ipairs(t and ns.Stages.list(z) or {}) do
+      local helped = st.recommended >= t.helperFrom
+      for _, starter in ipairs({ "murloc", "kobold", "peon" }) do
+        CONFIGS[#CONFIGS + 1] = { starter = starter, dungeon = z, zone = true, stage = (not st.main) and st.key or nil,
+          level = st.recommended, arrive = t.arrive, helper = helped and HELPERS[t.helper][starter] or nil,
+          evolve = t.evolve }
+      end
+    end
+  end
 end
 
 -- Extra configurations are opt-in so the normal balance table stays identical.
@@ -861,7 +885,8 @@ print(pad("config", configWidth) .. pad("win%", 7) .. pad("turns", 7) .. pad("p2
   .. pad("mini", 7) .. pad("boss", 7) .. pad("hpLeft", 8) .. pad("diedOn", 10))
 for _, cfg in ipairs(CONFIGS) do
   local label = (cfg.name or cfg.starter) .. (cfg.evolve and "*" or "") .. (cfg.helper and "+helper" or "") .. " "
-    .. (cfg.stage and ("stage:" .. cfg.stage) or (cfg.daily and ("daily:" .. cfg.dungeon)) or cfg.dungeon)
+    .. (cfg.zone and ("zone:" .. (cfg.stage or cfg.dungeon)) or (cfg.stage and ("stage:" .. cfg.stage))
+      or (cfg.daily and ("daily:" .. cfg.dungeon)) or cfg.dungeon)
     .. (cfg.heroic and " heroic" or "") .. " L" .. cfg.level
   local mine = labelMatches(label)
   if mine and SHARD_N then
@@ -887,6 +912,11 @@ for _, cfg in ipairs(CONFIGS) do
       local acfg = cfg.arrive and setmetatable({ dungeon = cfg.arrive }, { __index = cfg }) or cfg
       local db = setupDb(cfg.starter, cfg.level, acfg.dungeon, cfg.helper, cfg.roster, cfg.evolve, cfg.heroic, cfg.keep)
       applyAwoken(db, acfg)
+      -- #70: a zone row's zone is open (its opener cleared) with the stages before the row's own cleared.
+      if cfg.zone then
+        db.profile.dungeons[cfg.dungeon] = { unlocked = true, clears = 0 }
+        ns.Stages.markCleared(db.profile.dungeons[cfg.dungeon], cfg.dungeon)
+      end
       -- #64: a stage row plays that stage as its first clear (the stages before it stay cleared).
       if cfg.stage then db.profile.dungeons[cfg.dungeon].stages[cfg.stage] = nil end
       local opts = { heroic = cfg.heroic and true or nil, helper = adventurerFor(db, acfg, k), stage = cfg.stage }
@@ -938,7 +968,7 @@ for _, cfg in ipairs(CONFIGS) do
     local diedTxt = {}
     for f = 1, nFloors do if died[f] then diedTxt[#diedTxt + 1] = "F" .. f .. ":" .. died[f] end end
     local tag = SHARD_N and ("@" .. string.format("%d", shardRow) .. "	") or ""
-    print(tag .. pad(label, cfg.daily and math.max(configWidth, 50) or (cfg.stage and math.max(configWidth, 40)) or configWidth) .. pad(string.format("%d", math.floor(wins / RUNS * 100 + 0.5)), 7)
+    print(tag .. pad(label, cfg.daily and math.max(configWidth, 50) or ((cfg.stage or cfg.zone) and math.max(configWidth, 40)) or configWidth) .. pad(string.format("%d", math.floor(wins / RUNS * 100 + 0.5)), 7)
       .. pad(wins > 0 and f1(turnSum / wins) or "-", 7)
       .. pad(wins > 0 and string.format("%d", percentile(winTurns, 0.25)) or "-", 6)
       .. pad(wins > 0 and string.format("%d", percentile(winTurns, 0.5)) or "-", 6)

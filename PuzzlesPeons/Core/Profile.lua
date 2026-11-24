@@ -389,6 +389,8 @@ function Profile.teamUids(p, teamIdx)
 end
 
 function Profile.isUnlocked(p, dungeonKey)
+  -- #70: a zone is open once its opener has a clear (Zones.isOpen reads it; the save is not written).
+  if ns.Zones and ns.Zones.isZone(dungeonKey) then return ns.Zones.isOpen(p, dungeonKey) end
   local d = p.dungeons[dungeonKey]
   return d ~= nil and d.unlocked == true
 end

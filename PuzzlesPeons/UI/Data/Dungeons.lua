@@ -96,15 +96,18 @@ end
 function D.dungeonState(key)
   local p = D.profile()
   local prog = p and p.dungeons and p.dungeons[key] or nil
+  -- #70: a zone is open once its opener has a clear (the core's rule; the save holds no flag for it).
+  local zoneOpen = p ~= nil and ns.Zones ~= nil and ns.Zones.isZone(key) and ns.Zones.isOpen(p, key)
   local state = {
-    unlocked = prog ~= nil and prog.unlocked == true,
+    unlocked = zoneOpen or (prog ~= nil and prog.unlocked == true),
     clears = prog and prog.clears or 0,
     best = prog and prog.best or nil,
   }
   if not state.unlocked and type(ns.Dungeons) == "table" then
     -- A dungeon this one opens (`unlock`) names the lock; a dungeon with `openedBy` names its opener (Revision 9).
     local def = ns.Dungeons[key]
-    local opener = type(def) == "table" and def.openedBy and ns.Dungeons[def.openedBy] or nil
+    local opener = type(def) == "table" and (def.openedBy or (ns.Zones and ns.Zones.opener(key))) or nil
+    opener = opener and ns.Dungeons[opener] or nil
     if type(opener) == "table" then state.unlockedBy = opener.name or def.openedBy end
     for otherKey, other in pairs(ns.Dungeons) do
       if type(other) == "table" and other.unlock == key then state.unlockedBy = other.name or otherKey end
@@ -220,6 +223,8 @@ function D.run()
   local heroic = run.heroic == true
   local _, stageName = D.stageOf(run.dungeon, run.stage)
   if stageName and run.stage == run.dungeon then stageName = nil end
+  -- #70: a zone's last stage is a named sub-zone ("Mo'grosh Stronghold").
+  if not stageName and not heroic and D.zoneFinalName then stageName = D.zoneFinalName(run.dungeon) end
   return { key = run.dungeon, stage = run.stage, dungeonName = name, floor = run.floor or 1, floors = run.floors or 1,
     heroic = heroic, title = heroic and (name .. ", Heroic") or (stageName or name) }
 end
@@ -536,6 +541,9 @@ function D.placeName(dungeonKey, stageKey)
   local name = D.dungeonName(dungeonKey)
   local _, stageName = D.stageOf(dungeonKey, stageKey)
   if stageName and stageKey ~= dungeonKey then return name .. ": " .. stageName end
+  -- #70: a zone's last stage names its sub-zone too: "Loch Modan: Mo'grosh Stronghold".
+  local final = D.zoneFinalName and D.zoneFinalName(dungeonKey)
+  if final then return name .. ": " .. final end
   return name
 end
 

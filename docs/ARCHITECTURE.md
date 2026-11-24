@@ -1261,3 +1261,39 @@ The main stage's key is the dungeon key and its floors, rewards and level are th
 - The Fire Invasion's `scenery` is `ragefire`.
 - The sim's order: the older rows, #69's dungeon and stage rows, then #67's daily rows. Seeds depend on the run index, not
   the row, so each block keeps its numbers.
+
+## Zones (#70)
+
+- The contract (`Core/Zones.lua`, its header): a zone is an `ns.Dungeons` entry with `kind = "zone"`, `continent`
+  (`"eastern"` or `"kalimdor"`), `opensAfter` (a chain dungeon key) and `stages` like #64's, the last one
+  `{ main = true, name = <its sub-zone> }`. It has no `unlock`, `openedBy`, `medals`, `heroic`, `hard`, `ranked` or trophy,
+  and it is never in `ns.DungeonOrder`. `Zones.order()` finds the zones by `kind` (level, then `order`, then key) and sets
+  each one's `key`, so a zone file only adds entries; `tests/zones_test.lua` holds every zone to the contract, including
+  "`opensAfter` is the chain dungeon just below the zone's first stage".
+- Opening is read, never written: `Profile.isUnlocked(p, zone)` asks `Zones.isOpen`, which is true once the opener has a
+  main-stage clear (or a stored `unlocked` flag, which the sim sets). No save version, no migration; a veteran's zones are
+  open on load. `Game.finishRun` names the zones an opener's first clear opened in `rewards.unlockedZones`. Results adds them
+  to the "New dungeon unlocked" line (", and 2 zones", the names in its tooltip); a clear that opened no dungeon gets a
+  "New zones" line of its own, marked `zones = true`, the first news line to give way when the box is full.
+- Candles: `Game.finishRun` pays a zone's last stage `Zones.finalCandles()` (the stage's 1 and the zone's 1) through
+  Economy's `firstClear` source instead of a dungeon's 3. `Zones.oneTimeCandles()` is the zones' share of the one-time
+  total (`tests/stages_test.lua`, `tests/rank_test.lua`).
+- Who lists zones: Home (`UI.Data.homeList`, below), the Book (`Book` indexes every zone stage with a `stage` key, so a place
+  reads "Loch Modan: Ironband's Excavation Site", and a zone is a Book group after the chain), the draw pool (through the
+  Book), and the contract picker's drop list (`Game.contractOptions`, the zone at its best chance). Who does not: Feats,
+  bounties, `nextGoal`, `hardTarget`, the adventurers' frontier, `Stages.leadUpCount`, the daily gates and the chain's sim rows.
+- Home (`UI/Data/Zones.lua`, `UI/Screens/Home/Sections.lua`): `D.homeList()` is the chain's defs alone until a zone is open,
+  then a header item (`D.homeSection`: `{ section = "dungeon" | "zone", title, entries, folded, summary, ... }`) before
+  each kind's cards. A header takes a card's place in the list and is drawn on the card row's own frame (`row.head`; the
+  card's parts hide), so the list keeps its three rows of one height. `row.key` is nil on a header row. Folding is a
+  presentation setting (`db.settings.foldDungeons`, `foldZones`, nil when open); a strip icon (`screen:ShowCard(key)`) and
+  the "Next:" line's highlight unfold the card's section.
+- A zone's last stage names its sub-zone: `Zones.finalName`, used by `UI.Data.placeName`, the run title, Results' place and
+  the battle header.
+- Content: `Content/Zones.lua` (part A: Loch Modan, Silverpine Forest, Redridge Mountains), loaded after
+  `Content/RagefireStockade.lua` (it reuses that file's enemy actions), then `Content/ZonesB.lua` (part B: Duskwood and the
+  Wetlands, both `opensAfter = "deadmines"`, with their own recruits' actives and leaders). A zone file only adds entries:
+  enemy, stage and recruit keys and enemy icons are unique across both files.
+- Balance: `tools/sim/sim.lua` adds a row per zone stage and squad after the daily rows ("zone:<stage>", the zone's key for
+  its last stage; filter `"zone:"`), each with the team and arrival of the chain dungeon at that level (`ZONE_TEAM`; part
+  B's rows add `evolve = true`, arriving from Shadowfang Keep and Blackfathom Deeps).

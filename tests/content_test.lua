@@ -232,15 +232,20 @@ T.test("progression: linear stats, XP curve, cooldown floor", function()
 end)
 
 -- Enemy keys that can appear in a dungeon run: floor pools, elites, boss adds and bosses (not the tutorial).
+-- #70: and every stage of a zone (a zone's recruit may live in one of its earlier stages).
 local function reachableEnemies()
   local set = {}
-  for _, dk in ipairs(ns.DungeonOrder) do
-    for _, spec in ipairs(ns.Dungeons[dk].floors) do
+  local function scan(dk, floors)
+    for _, spec in ipairs(floors) do
       if spec.boss then set[spec.boss] = dk end
       if spec.elite then set[spec.elite] = dk end
       for _, k in ipairs(spec.adds or {}) do set[k] = dk end
       for _, k in ipairs(spec.pool or {}) do set[k] = dk end
     end
+  end
+  for _, dk in ipairs(ns.DungeonOrder) do scan(dk, ns.Dungeons[dk].floors) end
+  for _, dk in ipairs(ns.Zones.order()) do
+    for _, s in ipairs(ns.Stages.list(dk)) do scan(dk, s.floors) end
   end
   return set
 end

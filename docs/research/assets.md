@@ -414,3 +414,24 @@ models, so native model framing, outfits and streamed skins still require client
 Elementalist display the Twilight Invoker wears. Five are meshes no verified display used before (worm, satyr,
 felguard, orcmalewarriorlight, ogremage); each model was decoded and its sequence ids recorded. No read failed and
 no substitute was needed. The HD humanoids among them carry the same client caveat as every HD humanoid.
+
+## Zones, part A (#70)
+
+`tools/extract/dungeon_assets.json` lists 44 more displays, read from the local CASC (wowf 1.60.1.71037) by
+`build_assets.py` like every row above: one row per enemy of Loch Modan, Silverpine Forest and Redridge Mountains, each
+the NPC's own Classic `ModelId1`. None is a new mesh: every model file was already among the verified ones (kobold,
+troglodyte, ogre, gnollmelee, gnollcaster, direwolf, worgen, ghoul, banshee, boar, murloc, humanmale_hd, orcmale_hd), so
+no new sequence set was recorded. Seven rows reuse a display an earlier row already had (163, 729, 915, 1079, 1305, 5243,
+and 160 twice) under the zone NPC's own name. The Dalaran mages and the Blackrock orcs are HD humanoids and carry the
+same client caveat as every HD humanoid. `verified-assets.json` gained the 44 creature joins.
+
+## Zones, part B (#70)
+
+`dungeon_assets.json` lists 15 more displays for Duskwood and the Wetlands, each the NPC's own Classic `ModelId1`, and four
+icons (`achievement_zone_duskwood`, `achievement_zone_wetlands_01`, and the Nightbane and Bluegill icons). None is a new mesh
+(ghoul, direwolf, worgen, murloc, dwarfmale_hd, orcmale_hd). Five rows reuse a display an earlier row already had (11179
+Wolf Master Nandos, 736 Shadowfang Ragetooth, 203 Shadowfang Wolfguard, 506 Murloc Flesheater, 486 Murloc Minor Oracle)
+under the zone NPC's own name. At integration `build_assets.py` regenerated `AssetIds.lua` from both parts' rows on wowf
+1.60.1.71091 (from the cached DB2 tables in `_scratch/extract`), and every older row came out unchanged; the file's header now
+names 71091. `verified-assets.json` is part A's snapshot extended with part B's 15 creature joins, 4 icons and 4 verified
+files, and the new `dungeon_assets.json` input hash; its `buildNotes` record the build.
