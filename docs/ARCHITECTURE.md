@@ -160,7 +160,7 @@ profile = {
   items = { hogger_paw = 1 },                                      -- trophies
   dungeons = { [key] = { unlocked, clears, best, heroicClears, heroicBest } },
   claimed = { r12 = true },                                        -- run ids already paid out
-  tutorial = { drag, active, target, helperHint, heroic_<modifierKey>, shadowfang, curse, veil, phased, ... },   -- UI-owned hint flags
+  tutorial = { drag, active, target, helperHint, heroic_<modifier hint or key>, shadowfang, curse, veil, phased, ... },   -- UI-owned hint flags
   pity = { [creatureKey] = misses },
   contract = nil | { key, progress, need = 3|5 },
   medals = { [dungeonKey] = { cleared, swift, restricted, heroic } },

@@ -292,7 +292,7 @@ local function showContextHint()
     return
   end
   -- A Heroic modifier met for the first time comes before everything else (Revision 4). The flag is
-  -- profile.tutorial["heroic_" .. modifier key]; UI.Data.heroicHint sets it and gives the text once.
+  -- profile.tutorial["heroic_" .. (modifier hint or key)]; UI.Data.heroicHint sets it and gives the text once.
   local D = ns.UI and ns.UI.Data
   local heroicHint = run.heroic == true and D and D.heroicHint and D.heroicHint() or nil
   if heroicHint then

@@ -53,9 +53,15 @@ for (const scale of [1, 0.64]) {
     await h.shot('wave4-04-daily-panel', 250);
     await h.click(`${HS}.dailyPanel.close`);
     await h.unhover();
-    // The Feats tab with nine dungeon rows.
-    h.expect(await h.evaluate("T.clickText('Bounties')"), 'Bounties opens');
+        h.expect(await h.evaluate("T.clickText('Bounties')"), 'Bounties opens');
     await h.adv(150);
+    // The posters the inserted dungeons add to the pool, on one board.
+    await h.lua(`local b = PP_NS.Bounties.board(PP_NS.db, PP_NS.UI.Data.clock())
+      b.rows = { { id = "swift:ragefire", progress = 0 }, { id = "restricted:ragefire", progress = 0 }, { id = "restricted:stockade", progress = 0 } }
+      PP_NS.UI.Refresh(); return 1`);
+    await h.adv(150);
+    await h.unhover();
+    await h.shot('wave4-05a-new-posters', 250);
     h.expect(await h.evaluate("T.clickText('Feats')"), 'Feats tab');
     await h.adv(150);
     await h.unhover();
@@ -70,7 +76,11 @@ for (const scale of [1, 0.64]) {
     await h.lua(`${BS}.hint:Hide(); return 1`);
     await h.shot('wave4-06-fire-invasion', 300);
     // Home with a run in progress: the Continue banner takes the daily banner's place.
-    await h.goHome();
+    await h.lua('PP_NS.UI.Show("home"); return 1');
+    await h.adv(300);
+    await h.repaint('home');
+    h.expect(await h.lua('return PP_NS.UI.current') === 'home' && await h.lua(`return ${HS}.dailyBanner:IsShown()`) === false,
+      'Home with the run in progress, the daily banner gives way');
     await h.shot('wave4-07-home-run-in-progress', 250);
     await h.lua('PP_NS.Game.abandonRun(PP_NS.db); PP_NS.Game.ackResult(PP_NS.db); PP_NS.UI.Show("home"); return 1');
     // Ragefire's main stage: hit numbers over the brightened far wall and the lava fall.

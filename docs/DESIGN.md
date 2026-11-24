@@ -2082,8 +2082,10 @@ its helper, Shadowfang and later evolved with a helper):
 A stage takes 3 to 9 turns; its last floor 1 to 4.5. A stage floor pays an eighth to two fifths of a main floor's XP (Elwynn 5 or 10
 against 40, Westfall 20 or 25 against 70, Gnomeregan 80 against 210). On first clears alone Elwynn's stages take a new player from
 level 1 to 3, and Westfall's main stage is reached at level 8, the Deadmines' at 12 and Shadowfang's at 18, about the recommended
-levels the main stages are tuned at. (Before #69: Ragefire Chasm's first clears now come between Westfall and the Deadmines, see
-"Ragefire Chasm and the Stockade".)
+levels the main stages are tuned at. (That was before #69. With Ragefire Chasm's trimmed first clears between Westfall and the
+Deadmines the main stages are reached at 8.2, 13.9 (the Deadmines) and 18.8 (Shadowfang); the Stockade's first clears, between
+Blackfathom (22.4) and Gnomeregan, bring Gnomeregan's main stage to 30.2 against its recommended 24. See "Ragefire Chasm and the
+Stockade".)
 
 Replays the sim does not see: The Mine ends on Rhahk'Zor, so his 25% repeat drop can be farmed in a shorter run than the whole
 Deadmines, and every stage win adds 1 contract progress like any other victory. Both are kept on purpose: a 3-star recruit is
