@@ -2,9 +2,10 @@
 // emulator through its own UI, saved mid-run (PLAYER_LOGOUT -> SavedVariables text), and that exact text is then
 // loaded by the HEAD addon, which must resume the same run on the battle screen and finish it.
 //
-// Usage (repo root): node tools/qa/oldsaves.mjs [v1 v2 ... v8w] [--case=first|veteran]   (no names = every version)
+// Usage (repo root): node tools/qa/oldsaves.mjs [v1 v2 ... v8w] [--case=first|veteran|heroic|pending|helper]   (no names = every version)
 //
-// Per version, up to four cases (heroic only for builds with Heroic dungeons, save v5+):
+// Per version, up to five cases (heroic only for builds with Heroic dungeons, save v5+; helper only for builds with a slot-5
+// helper, save v2+):
 //  - first:   starter chosen, 3 moves into the first Elwynn run (the tutorial run).
 //  - veteran: a whole Elwynn run played to its result and acknowledged (gold, XP, maybe a recruit), then a
 //             contract (save v3+: the contract needs a Westfall clear, which is set from Lua the way the
@@ -13,6 +14,10 @@
 //             a second Elwynn run.
 //  - heroic:  Elwynn marked cleared from Lua, then that build's own Game.startRun with heroic = true, 3 moves in.
 //  - pending: the first Elwynn run played to its result and left on the results screen (lastResult not acknowledged).
+//  - helper:  (#62, the v9 migration) a Timber Wolf put in slot 5 from Lua (that build's helper slot) and the helper hint
+//             marked seen, then 3 moves into an Elwynn run with that helper. HEAD keeps the saved team as it is, keeps the
+//             run's helper flag (its leader skill plays on until the run ends), shows the helper hint again, and previews
+//             the team with no helper (slot 5 is a plain fifth member now).
 // Dungeons are started with the Elwynn card's Start/Replay button and moves are real drags. Run seeds are
 // pinned (the UI passes time()), so every run of this script plays the same.
 //
@@ -48,7 +53,7 @@ const OUT = path.join(REPO_ROOT, '_scratch', 'oldsaves');
 const argv = process.argv.slice(2);
 const pick = argv.filter((a) => !a.startsWith('--'));
 const flags = Object.fromEntries(argv.filter((a) => a.startsWith('--')).map((a) => a.slice(2).split('=')));
-const CASES = flags.case ? [flags.case] : ['first', 'veteran', 'heroic', 'pending'];
+const CASES = flags.case ? [flags.case] : ['first', 'veteran', 'heroic', 'pending', 'helper'];
 const SEED = 4242;
 
 // ------------------------------------------------------------------------------------------- old builds
@@ -109,6 +114,7 @@ put("contract", ser(p.contract))
 put("bag", ser(p.bag))
 put("team1", ser(type(p.teams) == "table" and p.teams[1] or nil))
 put("activeTeam", p.activeTeam)
+put("helperHint", tostring(type(p.tutorial) == "table" and p.tutorial.helperHint))
 put("lastResult", db.lastResult and "yes" or "no")
 put("run", run and "yes" or "no")
 if run then
@@ -121,6 +127,10 @@ if run then
   local tm = {}
   for i, m in ipairs(run.team or {}) do tm[i] = tostring(m.uid) .. ":" .. tostring(m.key) .. ":L" .. tostring(m.level) end
   put("run.team", table.concat(tm, " "))
+  -- #62: which members are flagged as the helper (and whether borrowed); the migration keeps a run's snapshot.
+  local hm = {}
+  for i, m in ipairs(run.team or {}) do if m.helper then hm[#hm + 1] = tostring(i) .. (m.borrowed and "b" or "") end end
+  put("run.helper", table.concat(hm, " "))
   -- #54: a run in progress keeps its members' awakenings and stats exactly.
   local ta = {}
   for i, m in ipairs(run.team or {}) do ta[i] = tostring(m.hp) .. "/" .. tostring(m.atk) .. "/" .. tostring(m.rcv) .. ":" .. table.concat(m.awakenings or {}, "+") end
@@ -139,6 +149,10 @@ function expectedChange(key, fromV, oldVal, newVal) {
   // v3 -> v4: the bag and a run's supplies start empty.
   if (fromV < 4 && key === 'bag' && oldVal === 'nil' && newVal === '{}') return true;
   if (fromV < 4 && key === 'run.supplies' && oldVal === 'nil' && newVal === '{}') return true;
+  // v8 -> v9 (#62): the helper hint shows again (slot 6 is the helper now).
+  if (fromV < 9 && key === 'helperHint' && oldVal === 'true' && newVal === 'false') return true;
+  // A build before the hint had no flag; Profile.repair fills it.
+  if (key === 'helperHint' && (oldVal === 'nil' || oldVal === undefined) && newVal === 'false') return true;
   return false;
 }
 
@@ -364,6 +378,19 @@ function runCase(ver, dir, kind) {
     if (!old.check(h === 'heroic', `a Heroic run started (${h})`)) { rep.problems.push(...old.problems.map((p) => `old build: ${p}`)); return rep; }
     old.w.advance(1500);
     for (let k = 0; k < 3; k++) old.move();
+  } else if (kind === 'helper') {
+    const h = old.lua1(`local db = PuzzlesPeonsDB; local p = db.profile
+      local uid = PP_NS.Profile.addCreature(p, "timber_wolf", 0)
+      local t = p.teams[p.activeTeam or 1]
+      t[5] = uid
+      if type(p.tutorial) == "table" then p.tutorial.helperHint = true end
+      return uid`);
+    rep.notes.push(`old build: a Timber Wolf (uid ${h}) in slot 5, the helper hint seen`);
+    old.clickText('Team'); old.w.advance(200); old.clickText('Dungeons'); old.w.advance(200);
+    old.startElwynn();
+    for (let k = 0; k < 3; k++) old.move();
+    old.check(/^\d+$/.test(old.lua1('local m = PuzzlesPeonsDB.run.team[#PuzzlesPeonsDB.run.team]; return m.helper and tostring(#PuzzlesPeonsDB.run.team) or "none"') || ''),
+      'the old run flags its slot-5 helper');
   } else if (kind === 'pending') {
     old.startElwynn();
     const r = old.playToEnd();
@@ -403,6 +430,14 @@ function runCase(ver, dir, kind) {
   }
   rep.head.expectedChanges = changed;
   if (kind === 'heroic') qa.check(qa.lua1('return PuzzlesPeonsDB.run and PuzzlesPeonsDB.run.heroic') === true, 'the Heroic run is still Heroic after the migration');
+  if (kind === 'helper') {
+    qa.check(after['run.helper'] !== '' && after['run.helper'] === before['run.helper'], `the run keeps its slot-5 helper flag (${before['run.helper']} -> ${after['run.helper']})`);
+    qa.check(qa.lua1('return #PP_NS.Skills.leaderDefs(PuzzlesPeonsDB.run)') === 2, 'its leader skill still applies in that run');
+    qa.check(after.team1 === before.team1, 'the saved team keeps its five slots');
+    qa.check(after.helperHint === 'false', `the helper hint shows again (${before.helperHint} -> ${after.helperHint})`);
+    qa.check(qa.lua1('local pv = PP_NS.Game.teamPreview(PuzzlesPeonsDB); return pv.helper == nil and pv.members[#pv.members].helper == nil') === true,
+      'the saved team previews with no helper: slot 5 is a plain member now');
+  }
   qa.open();
   qa.check(qa.screen() === 'battle', `/pp resumes on the battle screen (got ${qa.screen()})`);
   qa.harvest('open');
@@ -508,6 +543,7 @@ for (const ver of todo) {
   const dir = extract(ver);
   for (const kind of CASES) {
     if (kind === 'heroic' && ver.v < 5) continue;   // Heroic dungeons arrived with save v5 (Revision 4)
+    if (kind === 'helper' && ver.v < 2) continue;   // the slot-5 helper arrived with save v2 (Revision 1)
     try {
       reports.push(runCase(ver, dir, kind));
     } catch (e) {

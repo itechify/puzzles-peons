@@ -507,3 +507,16 @@ The displays below come from each Classic NPC and resolve in this build's tables
 - [ ] The Harvest Watcher still plays the harvest golem sounds (its asset key is now `harvest_watcher`; `UI/Screens/Battle.lua` matches "harvest").
 - [ ] New portraits read at card size: Prowler `Ability_Tracking`, Murloc Warrior `Ability_Warrior_Cleave`, Shadowfang Ragetooth
       `INV_Misc_MonsterClaw_02`, Crowd Pummeler 9-60 `INV_Gizmo_01` (recruit and enemy).
+
+## A team of six (#62)
+
+- [ ] Battle at UI scale 1.0 and 0.64: six 62 px cards fit the strip with the helper's card after the wider gap; the cooldown badge, READY pill,
+      Bound ribbon, damage preview and "Lead Lv25" / "Help Lv25" footers stay inside their cards. A team with an empty own slot keeps the
+      helper in the right-hand place and dims the empty one; the card bounce, hit projectiles and skill flashes start from the card where it
+      stands (they read `baseX`).
+- [ ] Home and Team at both scales: six cards on one row, the helper's set apart, its caption ("+ Helper", "Borrowed", "Helper") whole; Home's
+      awakening chips still fit right of the helper card. The Team screen's helper card opens the Dungeons screen with the helper list.
+- [ ] An old save (v8) loads: slot 5 shows as a plain member with its assist, the helper hint appears once, and a run saved mid-dungeon by the
+      old build finishes with its slot-5 helper's leader skill.
+- [ ] The adventurers change at UTC midnight and not on `/reload` (`time()` is the only clock read; Home stamps the day on every refresh).
+- No new WoW API: `time()` is already used (draws, the run seed).
