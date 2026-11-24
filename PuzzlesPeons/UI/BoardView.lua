@@ -18,6 +18,7 @@ local ADDON, ns = ...
 --   view:PlaySteps(steps, opts, onCombo, onDone) -> seconds
 --       steps = Board.resolve(...).steps. opts.before = board or serialized board to start from.
 --       onCombo(combo, n, x, y) fires as each combo pops (x, y = centre in board pixels, y down).
+--       opts.comboStyle(n) -> size, r, g, b (optional): the style of the n-th "N Combo!" label.
 --       onDone() fires once at the end, also when skipped with FinishAnimations.
 --   view:PlayChanged(cells, toType, onDone) -> seconds   (conversions: morph flash; toType may be
 --                                    a table cell -> type, e.g. for a reroll)
@@ -1169,6 +1170,7 @@ function View:PlaySteps(steps, opts, onCombo, onDone)
 
   local k, mode = intensity()
   if opts.speed then k = k * opts.speed end
+  self.comboStyle = opts.comboStyle   -- optional fn(n) -> size, r, g, b of the "N Combo!" label (the battle's ladder, #58)
   local t = 0
   local comboN = 0
   self.resolving = true
@@ -1242,7 +1244,9 @@ function View:_popCombo(combo, n, k, mode, onCombo)
   end
   local cx, cy = sx / max(cnt, 1), sy / max(cnt, 1)
   play("combo", n)
-  self:_floatText(string.format("%d Combo!", n), cx, cy, 1, 0.86, 0.3, 24, 0.2 + 0.2 * k, 0)
+  local size, lr, lg, lb = 24, 1, 0.86, 0.3
+  if self.comboStyle then size, lr, lg, lb = self.comboStyle(n) end
+  self:_floatText(string.format("%d Combo!", n), cx, cy, lr, lg, lb, size, 0.2 + 0.2 * k, 0)
   if combo.type == "bomb" then
     self:_floatText("Defused", cx, cy + 24, 0.55, 0.9, 1, 18, 0.35 + 0.2 * k, 0.06)
   elseif combo.type == "poison" then

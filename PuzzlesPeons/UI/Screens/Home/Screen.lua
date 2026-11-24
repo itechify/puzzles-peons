@@ -12,6 +12,7 @@ local BANNER_H = HU.BANNER_H
 local TEAM_H = HU.TEAM_H
 local TEAM_CARD_GAP = HU.TEAM_CARD_GAP
 local TEAM_CARD = HU.TEAM_CARD
+local TEAM_HELPER_GAP = HU.TEAM_HELPER_GAP
 local CALLOUT_H = HU.CALLOUT_H
 local SECTION_GAP = HU.SECTION_GAP
 local TIGHT_GAP = HU.TIGHT_GAP
@@ -138,21 +139,26 @@ local function create(parent)
   })
   team.edit:SetPoint("TOPRIGHT", -G - 2, -G)
 
+  -- A team of six (#62): the five own cards, then the borrowed helper's card set apart by a wider gap, then the team's
+  -- awakenings (#5) in two columns of three chips (the last one "+N"). The row is centred as a whole.
   team.cards = {}
   local size, gap = TEAM_CARD, TEAM_CARD_GAP
-  local total = size * 5 + gap * 4
-  local x0 = math.floor((INNER - total) / 2)
-  for slot = 1, 5 do
-    -- Slot 5 opens the Guild helpers panel once guildmates have shared helpers (#39); every card opens Team otherwise.
+  local helperSlot = UI.Data.helperSlot()
+  local chipsW, chipsGap = 2 * 18 + 2, 8
+  local cardsW = size * helperSlot + gap * (helperSlot - 2) + TEAM_HELPER_GAP
+  local x0 = math.floor((INNER - (cardsW + chipsGap + chipsW)) / 2)
+  for slot = 1, helperSlot do
+    -- The helper's card opens the helper picker (#39, #61); every other card opens Team.
     local onClick = function() UI.Show("team") end
-    if slot == 5 then onClick = function() f:HelperCardClick() end end
+    if slot == helperSlot then onClick = function() f:HelperCardClick() end end
     local card = W.CreatureCard(team, size, { label = true, onClick = onClick })
-    card:SetPoint("TOPLEFT", x0 + (slot - 1) * (size + gap), -36)
+    local x = x0 + (slot - 1) * (size + gap)
+    if slot == helperSlot then x = x + TEAM_HELPER_GAP - gap end
+    card:SetPoint("TOPLEFT", x, -36)
     team.cards[slot] = card
   end
-  -- The team's awakenings (#5) in the room right of the cards: two columns, three rows, the last chip "+N".
   team.awaken = W.AwakeningChips(team, { size = 18, gap = 2, cols = 2, rows = 3 })
-  team.awaken:SetPoint("TOPLEFT", x0 + total + 5, -35)
+  team.awaken:SetPoint("TOPLEFT", x0 + cardsW + chipsGap, -35)
 
   -- Leader and helper skills: as tall as their text (one to three lines each), stacked.
   local textW = INNER - (G + 4) * 2
@@ -164,7 +170,7 @@ local function create(parent)
   -- The one-time helper hint, just above the team it talks about.
   f.helperHint = W.Callout(f, {
     width = INNER, height = CALLOUT_H, text = UI.Data.HELPER_HINT,
-    tooltip = "Got it", tooltipBody = "Hides this hint for good. The Team screen is where you fill slot 5.",
+    tooltip = "Got it", tooltipBody = "Hides this hint for good.",
     onDismiss = function()
       UI.Data.helperHintDone()
       f:Refresh()
@@ -253,21 +259,21 @@ local function create(parent)
     end
     local teamUids = D.team()
     local helperSlot = D.helperSlot()
-    for slot = 1, 5 do
+    for slot = 1, helperSlot do
       local card = team.cards[slot]
-      local entry = D.entry(teamUids[slot])
+      -- Slot 6 is never one of the player's own creatures (#62): it shows the helper borrowed for the next run.
+      local entry = slot ~= helperSlot and D.entry(teamUids[slot]) or nil
       card:SetCreature(entry)
       if slot == 1 then
         card:SetCaption("Leader", "gold")
         card.emptyTip, card.emptyTipBody = "Leader slot", "Empty. Pick a leader on the Team screen."
         card.extraTip = "Leader: its leader skill shapes the team. Click to open the Team screen."
       elseif slot == helperSlot then
-        card:SetCaption(entry and "Helper" or "+ Helper", entry and "gold" or "dim")
+        card:SetCaption("+ Helper", "dim")
         card.emptyTip = "Helper slot"
-        card.emptyTipBody = { D.HELPER_TIP .. ", on top of the leader's.",
-          { "Empty. Add a creature on the Team screen.", "dim" } }
-        card.extraTip = "Helper: " .. D.HELPER_TIP:sub(1, 1):lower() .. D.HELPER_TIP:sub(2) .. ". Click to open the Team screen."
-        -- Guild helpers (#39): a borrowed one shows in the slot; while helpers are on offer the caption says so.
+        card.emptyTipBody = { D.HELPER_TIP, { D.HELPER_HOW, "dim" } }
+        card.extraTip = D.HELPER_TIP
+        -- A borrowed helper (#39) shows in the slot; while helpers are on offer the caption says so.
         local note = D.helperCardNote and D.helperCardNote(entry) or nil
         if note then
           local picked = D.pickedHelper()
@@ -312,6 +318,11 @@ local function create(parent)
   function f:Refresh()
     local D = UI.Data
     local hasCore = ns.db ~= nil and ns.db.profile ~= nil and ns.Game ~= nil
+    -- The wandering adventurers (#62) change once a day: the core has no clock, so the day is stamped here (UTC days).
+    if hasCore and type(time) == "function" then
+      local now = time()
+      if type(now) == "number" then D.game("adventurerDay", math.floor(now / 86400), now) end
+    end
     self.problem:SetShown(not hasCore)
     self.list:SetShown(hasCore)
     self.team:SetShown(hasCore)
@@ -486,7 +497,8 @@ local function clearHighlight(f)
   f.contract:SetBackdropBorderColor(c[1], c[2], c[3], 1)
 end
 
-local function show(f)
+-- what (optional): "helpers" opens the helper list as well (the Team screen's slot-6 card, #62).
+local function show(f, what)
   f.message:Clear()
   f:ClosePicker()
   f:CloseSupplies()
@@ -497,6 +509,8 @@ local function show(f)
   if run and run.heroic and run.key then f.heroicOn[run.key] = true end
   f:Refresh()
   focusList(f)
+  -- The panel itself (it has an empty state): HelperCardClick would send an empty roster back to the Team screen.
+  if what == "helpers" and f.OpenHelpers then f:OpenHelpers() end
 end
 
 local function hide(f)

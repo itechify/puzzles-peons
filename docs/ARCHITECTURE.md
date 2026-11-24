@@ -152,8 +152,10 @@ profile = {
   collection = { [uid] = { uid, key, level, xp, skill, acquired, limitBreak?, plus? = { hp, atk, rcv }, latents? = { key, ... } } },
                                                                    -- limit break and plus points (#32, #33); latent awakenings (#34)
   teams = { {uid1, ... uid5}, {}, {}, {}, {} }, activeTeam = 1,   -- saved teams: always Profile.MAX_TEAMS (5) tables of uids by slot
-                                                                   -- (holes allowed; slot 5 is the helper; {} is a free place);
+                                                                   -- (holes allowed; slots 1-5 are own creatures, the helper is
+                                                                   -- borrowed per run, #62; {} is a free place);
                                                                    -- activeTeam (1..5) is the team runs, previews and goals use
+  adventurers = nil | { seed, day },                              -- wandering adventurers (#62): the day Home last stamped
   items = { hogger_paw = 1 },                                      -- trophies
   dungeons = { [key] = { unlocked, clears, best, heroicClears, heroicBest } },
   claimed = { r12 = true },                                        -- run ids already paid out
@@ -191,7 +193,7 @@ settings = { sound, anim = "full"|"reduced"|"minimal", moveTime = "relaxed"|"sta
              reopenAfterCombat, scale, showDamageNumbers, toasts }  -- optional orbStyle = "icons" selects the icon fallback art
 ```
 
-### Save versions (`Core/Save.lua`, `Save.CURRENT = 8`)
+### Save versions (`Core/Save.lua`, `Save.CURRENT = 9`)
 `Save.migrate(db)` takes nil or any older version and returns a valid current db without wiping data; unknown fields are preserved, and a db from a
 newer build keeps its version and only gets what this build needs repaired. A shipped migration is never edited. Each one only adds optional fields:
 - v1: early builds kept profile fields at the top level and called the run `currentRun`; move them into `db.profile` / `db.run`.
@@ -227,6 +229,10 @@ newer build keeps its version and only gets what this build needs repaired. A sh
 - v8: Blackfathom Deeps and Gnomeregan. The v6 rule again: a dungeon whose `unlock` target is closed opens it if the profile has `clears >= 1`, so a save that beat
   Shadowfang finds Blackfathom open and Gnomeregan still locked. Nothing is granted; a run in progress is untouched (its team snapshot has no `family2`, which only
   King of Gnomeregan reads, and no old run can hold him).
+- v9 (#62): a team of six. Saved teams are untouched (slot 5, the helper until now, is the fifth own member and keeps its assist);
+  `profile.tutorial.helperHint` is cleared once so the new helper hint shows. A run in progress is untouched: its own slot-5 helper keeps
+  `helper = true` (and its leader skill) until it ends, a borrowed one stays borrowed. `Run.validate` refuses a team of more than
+  `Profile.ROW_SIZE` (6) members.
 
 ## Core/Game API (the commit layer; pure, takes `db`)
 
@@ -248,7 +254,9 @@ newer build keeps its version and only gets what this build needs repaired. A sh
 | `Game.clearTeam(db, i)` | `true` or `false, reason`: `"badTeam"`, `"inRun"`, `"lastTeam"`. Clearing the active team makes the nearest saved team active (the one before it first) |
 | `Game.restrictedCheck(db, dungeonKey, teamIdx?)` | `{ rule, need, met, offenders = {names} }` for a saved team (default: the active one), or nil when the dungeon has no Restricted medal |
 | `Game.trainCost(db, uid)` | `cost, catchUp` (nil at the cap). The UI must use this, not the one-argument `Progression.trainCost(level)` |
-| `Game.teamPreview(db, teamIdx?)` | `{ hp, rcv, members, leaderText, helper, helperName, helperText, helperSlot, helperUid }` (default: the active team) |
+| `Game.teamPreview(db, teamIdx?, opts?)` | `{ hp, rcv, members, leaderText, helper, helperName, helperText, helperSlot, helperUid, borrowed }` (default: the active team; `opts.helper` previews a borrowed helper in slot 6, else there is none) |
+| `Game.helperRecord(record)` | a helper record made safe for a run (`Helpers.sanitize`, plus `source` when it is a short lower-case word) or nil (#62) |
+| `Game.adventurerDay(db, day, seed?)` | stamps the UTC day the wandering adventurers are drawn for (the first stamp also sets the seed): `true, changed` or `false, "badDay"` (#62) |
 | `Game.likelyDrops(db, dungeonKey)` | the dungeon's drops with chances (`Describe.dungeonDrops`, `Describe.dropsLine`) |
 | `Game.contractsUnlocked(db)`, `Game.contractOptions(db)`, `Game.setContract(db, key)` | see Progression |
 | `Game.heroicUnlocked(db, key)` | true when the dungeon has a Heroic spec and `profile.medals[key].cleared` |
@@ -433,11 +441,11 @@ medals (medal gold goes to `profile.gold` but is not in `rewards.gold`); `reward
 - **Rewards once:** XP, gold, drops, contract progress, camp XP, medals and unused-supply returns are all granted in `finishRun`, after the `claimed[run.id]` guard.
   A Heroic win never touches the normal `clears` / `best` (they drive first clear and contract unlock).
 - **Medals** are judged in the commit by `Progression.medalsMet(dungeonKey, run)` from `run.team` (the start snapshot, helper included) and `run.turn`.
-  Restricted rules are `Progression.RESTRICTIONS`: `noFire`, `oneFamily` (the first family only), `noHealers`, `noShadow`, `noFrost`, `smallTeam` (at most `Progression.SMALL_TEAM` = 3
-  members); `Progression.restrictionOffenders(rule, team)` lists who broke one (`smallTeam`: every member after the third, in slot order). The cards' verdict reads the offenders, so each
+  Restricted rules are `Progression.RESTRICTIONS`: `noFire`, `oneFamily` (the first family only), `noHealers`, `noShadow`, `noFrost`, `smallTeam` (at most `Progression.SMALL_TEAM` = 4
+  members since #62, the helper included); `Progression.restrictionOffenders(rule, team)` lists who broke one (`smallTeam`: every member after the fourth, in slot order). The cards' verdict reads the offenders, so each
   rule's offender list is empty exactly when the rule holds.
   `Game.restrictedCheck` runs the same judgement (`Progression.medalProgress`) on a saved team's members before a run, so the cards can say whether a team qualifies.
-- **The active team:** `Run.new`, `Profile.teamUids` / `helperUid`, `Game.teamPreview`, `Game.leaderEvolution` and through it `Game.nextGoal` all read `profile.activeTeam`.
+- **The active team:** `Run.new`, `Profile.teamUids`, `Game.teamPreview`, `Game.leaderEvolution` and through it `Game.nextGoal` all read `profile.activeTeam`.
   A run plays from its own snapshot (`run.team`); while one is in progress `setActiveTeam`, `copyTeam` and `clearTeam` refuse (`setTeamSlot` does not: the Team screen locks slot edits itself).
   Once a starter is chosen the active team is never empty through these calls: an empty team cannot be made active and the last saved team cannot be cleared.
 
@@ -452,7 +460,8 @@ medals (medal gold goes to `profile.gold` but is not in `rewards.gold`); `reward
   completion goes through `Profile.recruit` and the recruit is not repeated in `rewards.recruits`. `Describe.contractLine(contract)` renders progress.
 - **Camp XP:** `floor(rewards.xp x Progression.CAMP_SHARE (0.3))` to owned creatures off the run's team (by uid) below their cap; recruits of this run join after it.
 - **Leader cap:** `Skills.LEADER_ATK_CAP = 8` clamps stacked leader x helper ATK (`Skills.leaderAtk`); `Skills.conditions(defs, summary)` says which conditions a turn met.
-  The slot-5 helper is marked `run.team[i].helper = true` and its skill multiplies with the leader's (`Skills.leaderDefs(run)`).
+  The helper (the borrowed slot-6 member since #62, always the last of `run.team`) is marked `run.team[i].helper = true` and its skill
+  multiplies with the leader's (`Skills.leaderDefs(run)`).
 - **Pity:** `Combat.PITY_STEP = 0.05` per miss. A victory commits `run.pity`; a defeat or abandon adds only `run.misses` (lost drops never reset pity). Enemy instances carry `chance`.
 - **Supplies** (`ns.Supplies`, `ns.SupplyOrder` in `Content/Items.lua`; effects use the active vocabulary): `Game.supplies(db)` lists `{key, name, icon, cost, desc, count, loadout}`;
   `Game.buySupply` reasons `"unknown"`, `"badCount"`, `"gold"`, `"full"`; `Game.setLoadout` reasons `"badLoadout"`, `"tooMany"`, `"unknown"`, `"notOwned"`. `startRun` copies the loadout into `run.supplies`
@@ -626,7 +635,9 @@ medals (medal gold goes to `profile.gold` but is not in `rewards.gold`); `reward
 - `DragPath.moveTo` steps exactly where the gesture crosses a hysteresis or corner line (CORNER 0.33, MARGIN 0.12), so the same gesture gives the same swaps however it is sampled. On release, BoardView samples the final cursor position before ending the move.
 - The move timer is a deadline (`GetTime()` at the first swap plus the move time) and expiry is checked before new movement counts. A cursor leaving the board clamps the held orb at the edge.
 - A mouse-down on the board during presentation fast-forwards it and starts the drag. Per-frame loops are pcall-guarded.
-- Measured input lock after a move: about 2 s at full animation, 1.2 s reduced, 0.4 s minimal (`node tools/qa/playthrough.mjs kobold elwynn 2` prints it).
+- Measured input lock after a move (median, with the #58 count): 2.4 s at full animation, 1.5 s reduced, 0.4 s minimal; after a floor
+  change (the #59 walk, and the WARNING before a boss floor) 4.8 s, 2.9 s and 0.8 s, up to 7.5 s at full before a boss. A click skips
+  either at once (`node tools/qa/playthrough.mjs kobold elwynn 2 --anim=full|reduced|minimal` prints it).
 
 ## Enemy threshold hit contracts
 
@@ -752,8 +763,8 @@ Three layers, one direction of trust: the wire is untrusted, the core sanitizes,
   `sanitize(record)` (a fresh clamped copy with a clean `from`, what `Game.startRun` trusts) and the player's own share
   (`own(profile)`: `profile.sharedHelper` when still owned, else the active team's leader, `default = true`; `encodeOwn`).
 - **Run and Game.** `Run.borrowedMember(record)` builds the helper member from Content (`uid = nil`, `helper = true`,
-  `borrowed = { from }`); `Run.teamMembers(profile, teamIdx, borrowed)` leaves the team's own slot 5 home and appends it
-  (an empty slots-1-to-4 team gets none). `Run.new` takes `opts.borrowed`. `Run.validate` drops a malformed `borrowed`
+  `borrowed = { from, source? }`); `Run.teamMembers(profile, teamIdx, borrowed)` builds the team's own slots 1 to 5 and appends
+  it as the sixth member (#62; a team with nobody of its own gets none). Without `borrowed` there is no helper. `Run.new` takes `opts.borrowed`. `Run.validate` drops a malformed `borrowed`
   marker and clears the uid of a marked member. `Game.startRun(db, key, seed, { helper = record })` sanitizes the record
   (refusals `"badHelper"`, `"helperTutorial"` on the tutorial run, `"noTeam"` without a leader; all before the run id is
   taken), the `runStart` event carries `helper = { from, key, level }`, `Game.borrowedHelper(run)` reads the marker and
@@ -764,7 +775,7 @@ Three layers, one direction of trust: the wire is untrusted, the core sanitizes,
   drops when it is no longer owned. No save version bump: every new field is optional.
 - **`UI/HelperNet.lua` (`ns.HelperNet`).** The only file that calls `C_ChatInfo`. Registers the prefix at `PLAYER_LOGIN`
   (results 0 and 1 both count as registered), listens to `CHAT_MSG_ADDON` (every field through `issecretvalue` first,
-  GUILD only, then `Helpers.receive` with every spelling of the player's own name: the name and name-realm), tracks
+  then GUILD routes to `Helpers.receive` with the player's own name spellings), tracks
   combat from the REGEN events, and sends with one pending record and one pending request at most, `SEND_GAP` 5 s
   between sends, retries on results 3 and 8, nothing in combat or lockdown; a hard refusal counts the text as sent. A
   request from a guildmate answers after `REPLY_DELAY` plus a jitter by name. `Net.Sync()` sends only when the encoded
@@ -775,16 +786,39 @@ Three layers, one direction of trust: the wire is untrusted, the core sanitizes,
 - **UI.** `UI/Data/Helpers.lua` (`D.helpersOn`, `helperList`, `pickedHelper(Record)`, `pickHelper`, `clearHelperPick`,
   `sharedHelper`, `shareNextTeamMember`, `requestHelpers`, `helperStatusLine`, `helperCardNote`, `helperResultTitle`,
   `borrowedLine`); `D.teamPreview`, `D.restricted` (active team) and `D.startRun` pass the picked helper in `opts`.
-  `UI/Screens/Home/Helpers.lua` (`HU.addHelperMethods`: `OpenHelpers`, `RefreshHelpers`, `BorrowHelper`, `UseOwnHelper`,
-  `ShareNext`, `AskHelpers`, `HelperCardClick`) is a modal in the Supplies pattern; Home's slot-5 card opens it once the
-  roster has entries and shows the picked helper captioned "Borrowed". The battle card tooltip adds the owner line
-  (`D.borrowedLine`); Results skip the team's own slot-5 row and title the rows "helper from <name>" when `rewards.helper`
+  `UI/Screens/Home/Helpers.lua` (`HU.addHelperMethods`: `OpenHelpers`, `RefreshHelpers`, `BorrowHelper`, `OpenFriends`,
+  `ShareNext`, `AskHelpers`, `HelperCardClick`) is a modal in the Supplies pattern. Home's slot-6 card opens it after
+  the tutorial (the list always holds #62's adventurers) and shows the picked helper captioned "Borrowed"; there is no
+  "use your own" path, since the helper is always borrowed (#62). The battle card tooltip adds the owner line
+  (`D.borrowedLine`); Results list the team's own five and title the rows "helper from <name>" when `rewards.helper`
   is set. `/pp check` lists the four `C_ChatInfo` functions, `UnitFullName`, `UnitName` and `issecretvalue` as optional,
   the two events, and whether the prefix is registered with the last send result.
 - **Emulator.** `C_ChatInfo` is modelled in `tools/emulator` (`docs/EMULATOR.md`, "Supported API"): linked worlds are
   guildmates, GUILD echoes to the sender, delivery is on the receiver's next frame, `receiveAddonMessage` injects raw
   text. `tools/qa/scenarios.mjs helpers` runs two clients; `tools/qa/shots_helpers.mjs` takes the screenshots.
 
+
+### Friend helper transport and cache (#61)
+
+`HelperNet` reads character friends through `C_FriendList.GetNumFriends` and `GetFriendInfoByIndex` at login and
+on `FRIENDLIST_UPDATE`. It combines those targets with optional account-wide `db.helperFriends`. Matching uses
+full, case-insensitive addresses. Bare names are qualified with the local realm when the client uses realm
+suffixes. In the regional name mode, the client supplies the surname separator.
+
+The existing prefix carries `R:1` requests and validated `H:1:...` records by WHISPER. The transport checks friend
+membership at receive and again before sending queued work. Outgoing whispers share the guild send gap, respect
+combat and chat lockdown, and have per-friend request and reply cooldowns. Login, presence changes, periodic
+refresh and Ask again request records. Known offline WoW friends are skipped on requests. Puzzles-only friends
+have no presence feed and are probed on refresh.
+
+`db.helperCache` optionally stores each friend's last validated wire record and server timestamp. `Save.migrate`
+repairs both optional fields without a version bump. The transport prunes records after seven days and exposes
+them only for current friends. Fresh records from online friends sort ahead of cached ones, and the guild roster
+keeps its existing session lifetime. The picker deduplicates friends also seen in the guild roster.
+
+Data appends the records of #62's `Helpers.adventurers(profile, nil)`. Home has no selected dungeon, so it passes no key
+and the core pitches them at its frontier (the furthest open dungeon that is not ranked). Borrowing passes the chosen
+record, with its `source`, through the same core path as a guild helper (`Game.helperRecord` keeps the source).
 
 ### Evolution identity content (#51)
 
@@ -814,7 +848,7 @@ Run validation repairs those optional markers without recomputing stats.
 `Core/Upgrades.lua`, loaded after Game, exports `canLimitBreak`/`limitBreak` and `canAddPlus`/`addPlus`.
 They reject a current run, validate all costs before mutation, debit existing essences/gold once,
 and return a committed `limitBreak` or `plus` event. Profile repair bounds only known creatures'
-optional fields and preserves unknown keys. Save.CURRENT remains 8 per the shared roadmap brief.
+optional fields and preserves unknown keys. Save.CURRENT remained 8 per that roadmap brief (it is 9 since #62).
 The existing material RNG stream and floor eligibility are reused unchanged.
 
 `Game.progressionShopRows()` returns #45-compatible material rows (stable keys, material kind,
@@ -860,6 +894,32 @@ owns the socket row and pooled assist/badge picker, with small hooks into Team. 
 space names an equipped source; skills show the donor's skill level. TeamTabs appends the badge's
 letter and its tooltip includes the full bonus. Collection cards mark current-team donors A;
 battle tooltips name the inherited source. The shared helper wire stays unchanged. No new WoW API.
+
+
+## A team of six and wandering adventurers (#62)
+
+- **Shape.** `Profile.TEAM_SIZE = 5` own slots (what `profile.teams[t]` holds), `Profile.HELPER_SLOT = 6`, `Profile.ROW_SIZE = 6`
+  (the most members a run has). `Run.members(profile, uids)` builds own members and never flags a helper; `Run.teamMembers`
+  appends the borrowed member last. `Profile.helperUid` is gone. Every own-slot loop runs over `TEAM_SIZE`; every run-member loop
+  (battle cards, refreshes) runs over the members or `#S.cards`.
+- **`Core/Adventurers.lua`** (pure, after `Core/Helpers.lua`): `ns.Adventurers` and `ns.Helpers.adventurers(profile, dungeonKey, opts?)`
+  = `Adventurers.list`. It returns `Adventurers.COUNT` (3) records `{ key, level, skill, awoken, from, source = "adventurer", id }`; the
+  first five fields pass `Helpers.sanitize` unchanged, so the picker hands a record straight to `Game.startRun` as `opts.helper`.
+  A nil or unknown dungeon means the furthest open one; `opts.heroic` uses the Heroic's recommended level. Draw: rendezvous hashing
+  over the seen base forms (`RNG.seedFrom(seed, day, dungeon, key)`, the lowest three; see DESIGN "A team of six"), with fallbacks so
+  the list is never short. State: `profile.adventurers = { seed, day }` (optional; `Adventurers.repair` in `Profile.repair`), written
+  only by `Game.adventurerDay` through `Adventurers.stamp`. No clock in the core: `Home:Refresh` stamps `floor(time() / 86400)`.
+- **Battle cards** (`UI/Screens/Battle/Team.lua`): `S.cards[k]` shows `vm.team[k]` (the index every event's `slot` means). `BU.placeOf(vm, k)`
+  puts the helper in place `BU.TEAM_PLACES` (6) and everyone else in place k; `BU.placeX(place)` is the x. `refreshCard` moves a
+  card to its place by updating `c.baseX` (Present, Effects and ActiveFx read `baseX`), and `S.emptySlots[place]` dims every place
+  nobody stands in. `BU.CARD_W = 62`, `BU.CARD_GAP = 2`, `BU.HELPER_GAP = 12` (`UI/Screens/Battle.lua`).
+- **Home and Team rows.** Home: `HU.TEAM_CARD = 48`, `TEAM_CARD_GAP = 4`, `TEAM_HELPER_GAP = 12`; `team.cards[6]` is the helper card
+  (`D.pickedHelper`, else "+ Helper"), `team.cards[1..5]` the own slots. Team: `f.slots[1..5]` are armable own slots, `f.slots[6]` shows the
+  picked helper and opens Home with the helper list (`UI.Show("home", "helpers")`). `D.HELPER_TIP`, `D.HELPER_HOW` and `D.HELPER_HINT`
+  say slot 6; `D.helperHintDue` is due once `tutorial.drag` is set.
+- **Sim** (`tools/sim/sim.lua`): every row lends an adventurer (`adventurerFor`: seed 4242, day = run index, best `helperFit` of the three)
+  after `seeArrival` marks the Book with the dungeons on the way; `NOADV=1` turns it off, `SHARD=k/n` plays a slice of the rows and
+  `tools/sim/par.sh` runs the shards in parallel and merges them into the same table. Opt-in `smallteam` rows measure the small-team medal.
 
 ## Polish contracts (#53)
 
@@ -996,3 +1056,57 @@ previews are presentation-pass hooks; this core patch does not edit those screen
   offers; `D.bookAwakenings(detail)` for the Book's chips beside the attribute line). `W.AwakeningChips` dims a locked chip and adds the board's
   padlock texture. The Upgrades panel's Awaken block reads `D.awakenRow(entry)`.
   `D.featureOpen("awaken")` (UI/Data/Features.lua) opens it with the first idol or the first unlock; it is never "used", so its hint always shows once.
+
+## Battle pacing presentation (#58, #59)
+
+- `UI/Screens/Battle/PaceRules.lua` (`BU.Pace`) holds the pure rules, loaded by `tests/pace_test.lua` beside the core:
+  `slotStages(events)` (each card's number before the combo multiplier and leader skills, after the combo multiplier, and
+  the attack total, from `attack.raw` and `attack.breakdown.combo/leader`), `baseOf(attack)`, `comboStyle(n)`, `bigTurn(n)`,
+  `stamps(team, combos, bonus, hpFraction, stages)`, `bossFloors(dungeonDef)`, `walkTimes(k, mode, boss)`,
+  `layerOffset(speed, p, width)`, `countValue(from, to, p)`.
+- `stamps` is the only place the screen reads leader skills: it runs `Skills.leaderAtk` per skill on the team from the
+  view-model before the move (`S.vm`, never the committed run, whose HP is already after the turn) and accepts the split
+  only when leader part x helper part equals every attack's `breakdown.leader`. The helper is the member flagged `helper`,
+  never a fixed slot.
+- `UI/Screens/Battle/TurnCount.lua` (`BU.TurnCount`) draws: card count-ups (`countCard`, which queues when given a
+  delay), the combo ring, the big-turn flash, the stamps, the enemy hit count-up and column shake. Present.lua decides when.
+  Stamps and the flash are state tweens, so `FlushState` and a skip put them at rest; count-ups stop when their pooled
+  frame is reused (`useId`) or dropped (`gone`).
+- `BoardView:PlaySteps(steps, { comboStyle = fn })`: the label style of the n-th "N Combo!"; without it the label is as
+  before.
+- Banners still never outlive the turn on the board, but the combo total now holds the sequence for its count
+  (`Present.comboTotal`'s step lasts until the last race ends). Measured hold from banner to first hit: 1.8 s full, 1.1 s
+  reduced, 0.26 s minimal (scenario `pace58`).
+- `UI/Screens/Battle/Walk.lua` (`BU.Walk`): the parallax layers on the stage frame and the walk and alert steps.
+  `Walk.layersFor(key)` reads `ns.StageArt` at use time (QA injects a fake entry after load); `Walk.apply(key, tint)` is
+  called from `refreshHeader` when the dungeon or its entry changes; copy 1 of the fallback layer is `S.stageBg`, which
+  keeps the zone tint. Layer textures sit on the stage's BACKGROUND sublevels -8..-1; the stage's 15% shade (`S.stageShade`,
+  sublevel 1) covers only the fallback and is hidden under painted layers (`S.layersPainted`). `S.walks` counts
+  finished walks so the offset carries on (`Pace.layerOffset(speed, p, period, walked)`).
+- `Present.floorStart` adds the walk step when the log has a `floorClear` (`plan.walk`), the alert step when
+  `Pace.bossFloors(def)[ev.floor]`, then the old step (enemies in, BOSS banner, Aggro) with a short shake on a boss floor.
+  Walk and alert tweens are state tweens, so a skip, a close or `FlushState` put them at rest; a /reload rebuilds from
+  `db.run`, which already holds the new floor.
+- Sound key `bossWarn` resolves to the verified kit `ALARM_CLOCK_WARNING_3` (12889), the move timer's warning too.
+- `BU.clearFloats()` (Effects.lua) fades every floating text still up, except those shown with `style.keepWalk`; the walk and
+  the alert call it so the old floor's numbers stay behind. A floor clear with a recruit note waits 0.85 s (times k) instead of
+  0.25 s so the note can be read first.
+
+## Stage scenery (#60)
+
+`Content/StageArt.lua` (`ns.StageArt`), pure data, loaded with the other Content files. `Battle/Walk.lua` (#59) draws it
+(`Walk.layersFor`, `Walk.apply`); a dungeon without an entry keeps the tinted `stage` texture. Only the Deadmines has an entry so far.
+
+- **Contract.** `ns.StageArt[dungeonKey] = { layers = { { tex, width, height, y, speed }, ... } }`, back to front. `tex` is a
+  `Media\Stage\<dungeon>_<layer>` path without extension. `width` x `height` is one tile's on-screen size in stage px (1 texel per
+  px, power-of-two). `y` is the tile's top edge in px down from the stage's top (400 x 216). `speed` is the share of the camera's
+  travel the layer scrolls (camera d px right, layer d * speed px left). The floor has speed 1. Every texture tiles horizontally.
+- **Geometry.** Enemies stand on the feet line, y = 122 (the target ring's centre and the portrait fallback's bottom). The Deadmines
+  floor is opaque from y = 110; the far and middle layers fill everything above it. The art keeps the text zones dark: names
+  (3..18), hit numbers (20..140), HP bars (134..148), intents and chips (148..216).
+- **Art.** `tools/art/make_stage.py` paints the layers (Pillow and `prize_kit.py`, seeded, byte-identical runs; TGA plus a PNG twin).
+  Each layer is painted at 2x on a canvas three tiles wide with every element and every noise grid repeated per tile, so blurs,
+  bevels and the final resample wrap; the middle tile is kept. `tools/art/stage_drafts.py` writes the 3x tiling strips and a
+  measured seam score; `tools/art/stage_shots.mjs` draws the layers into the real battle stage in the emulator for the drafts.
+- **Checks.** `tests/stage_art_test.lua` (shape, power-of-two sizes, back-to-front speeds, the floor under the feet line) and
+  `tools/check_paths.py` (each listed texture exists as a 32-bit TGA with its PNG twin, at the entry's size).

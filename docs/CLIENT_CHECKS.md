@@ -352,6 +352,26 @@ how many messages went out and came in, and the drop reasons. It sends nothing i
 Emulator assumptions to confirm (added to the list above): the client echoes a player's own GUILD addon message back to them; `CHAT_MSG_ADDON` delivers the sender as a plain string that `issecretvalue` reports as not secret; the throttle numbers.
 
 
+## Friend helpers (#61)
+
+- [ ] On two characters with the addon, add each other as WoW character friends and test outside a guild after login.
+      Open Helpers, use Ask again, and verify both characters exchange records. In `/pp check`, verify the readable
+      WoW friends count, the `FRIENDLIST_UPDATE` event, and `lastWhisperResultName = "Success"` after the exchange.
+      Verify the exact name spelling delivered by `CHAT_MSG_ADDON`, including characters with surnames.
+- [ ] Repeat with Puzzles friends only. Open Friends from an empty picker, enter a name, and remove it after a successful
+      exchange. A character absent from both lists should get no whisper or reply. Try entering combat between
+      requesting and sending, and confirm the queue resumes after combat.
+- [ ] With a known friend offline, reload and borrow their cached helper. Check its age and confirm it sorts below a live
+      friend and above a guildmate. Bring the offline friend back online and verify their new record replaces the cached one.
+- [ ] Try a connected-realm friend and a character on an unconnected realm. Verify the name and realm that the client
+      accepts, the delivered sender string, and the reported result when the whisper is refused. Check that a same-first-name
+      character with a different realm or surname never receives the request.
+- [ ] On a player, party member and raid member, use the right-click Add as Puzzles friend action outside combat.
+      Verify the saved character address and check for blocked or tainted stock menu actions. In combat, verify the add
+      action is absent. The Friends panel name box is also available.
+- [ ] Check the picker and Friends panel at UI scale 0.64 and 1.0. Try a long Name-Realm, Enter to add, the Remove button,
+      Back and Escape with the name field focused. Check that the window and the WoW chat input keep their expected focus.
+
 ## Evolution identities (#51)
 
 - Open all three Choose a form pickers at scale 1.0 and the minimum scale. Both active and
@@ -507,3 +527,51 @@ The displays below come from each Classic NPC and resolve in this build's tables
 - [ ] The Harvest Watcher still plays the harvest golem sounds (its asset key is now `harvest_watcher`; `UI/Screens/Battle.lua` matches "harvest").
 - [ ] New portraits read at card size: Prowler `Ability_Tracking`, Murloc Warrior `Ability_Warrior_Cleave`, Shadowfang Ragetooth
       `INV_Misc_MonsterClaw_02`, Crowd Pummeler 9-60 `INV_Gizmo_01` (recruit and enemy).
+
+## A team of six (#62)
+
+- [ ] Battle at UI scale 1.0 and 0.64: six 62 px cards fit the strip with the helper's card after the wider gap; the cooldown badge, READY pill,
+      Bound ribbon, damage preview and "Lead Lv25" / "Help Lv25" footers stay inside their cards. A team with an empty own slot keeps the
+      helper in the right-hand place and dims the empty one; the card bounce, hit projectiles and skill flashes start from the card where it
+      stands (they read `baseX`).
+- [ ] Home and Team at both scales: six cards on one row, the helper's set apart, its caption ("+ Helper", "Guild (N)", "Helpers", "Borrowed", "Helper") whole; Home's
+      awakening chips still fit right of the helper card. The Team screen's helper card opens the Dungeons screen with the helper list.
+- [ ] An old save (v8) loads: slot 5 shows as a plain member with its assist, the helper hint appears once, and a run saved mid-dungeon by the
+      old build finishes with its slot-5 helper's leader skill.
+- [ ] The adventurers change at UTC midnight and not on `/reload` (`time()` is the only clock read; Home stamps the day on every refresh).
+- No new WoW API: `time()` is already used (draws, the run seed).
+
+## The turn count (#58)
+
+- [ ] A 7+ combo move at UI scale 0.64 and 1.0: the combo labels grow and redden, each pops a gold ring, the cards hop and
+      count up, "N Combos!" drops in from large, the white flash and shake play once, the Leader and Helper stamps land
+      over the two cards (the helper's stays inside the window), the cards race twice, and each enemy shows one number
+      counting up. The stamp is a frame scaled from 2.4 to 1 (`SetScale` each frame), as the floating numbers already do.
+- [ ] A click during the count skips to the end with no stamp, flash or card number left, and the board takes the next drag.
+- No new sound and no new WoW API: the combo chime ladder is unchanged, and the ring is `Media/Orbs/ring`.
+
+## Walking between floors and the boss alert (#59)
+
+- [ ] Clearing a floor at UI scale 0.64 and 1.0: the stage scrolls left (the far layer slower than the floor), the cards
+      bob, "Floor N / M" slides through, the next enemies step in. Nothing scrolls past the stage's edges: the layers are the
+      stage frame's own textures placed partly outside it, so this relies on `SetClipsChildren` clipping the frame's own
+      regions as well as its children (earlier uses only needed child frames clipped). If the layers spill over the header
+      or the cards, put them on a child frame of the stage.
+- [ ] Before Deadmines floor 3 (Rhahk'zor): the stage dims, the stripe bands run in opposite directions with their words
+      clipped to the band (a FontString on a child frame of a clipping frame), WARNING pulses three times, "Rhahk'zor
+      approaches" shows, the boss steps in with a shake, then BOSS and the Aggro voice.
+- [ ] The alarm is `ALARM_CLOCK_WARNING_3` (12889, already verified and played by the move timer at 3 s left); listen that
+      three plays 0.87 s apart read as an alarm and do not overlap the boss's Aggro voice. `/pp check sound` plays it.
+- [ ] `Media/Orbs/hazard.tga` (64 x 32, generated by `tools/art/make_orbs.py hazard`) tiles without a seam.
+- [ ] Minimal animation: a short scroll and a brief red flash with WARNING, no stripes.
+- [ ] Esc or `/reload` during the walk or the alert: the window comes back on the committed floor with nothing left over.
+
+## Stage scenery (#60, drawn by #59's walk)
+
+The drafts were made in the emulator, which has no 3D models: every enemy there is the portrait fallback.
+
+- [ ] The Deadmines layers load from `Media\Stage` (TGA, no extension in the path) and tile with no seam at UI scale 1.0 and 0.64,
+      also while they scroll (bilinear filtering at a tile edge shows no line).
+- [ ] Real enemy models stand on the track (feet near y = 122 of the stage), not floating over it or sunk into the plank walk; a big
+      boss (Rhahk'Zor) still fits under the banners.
+- [ ] Names, hit numbers (gold holy and WEAK! numbers over a lantern), HP bars, intents and chips stay readable over the art.

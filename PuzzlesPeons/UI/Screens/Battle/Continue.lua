@@ -139,7 +139,7 @@ function Present.continue(ev, seq)
     if vm and ev.team then
       vm.team, vm.status = BU.deepCopy(ev.team), BU.deepCopy(ev.teamStatus or {})
       vm.hp, vm.maxHp, vm.rcv = ev.hp, ev.maxHp, ev.rcv
-      for slot = 1, 5 do BU.refreshCard(slot) end
+      for slot = 1, #S.cards do BU.refreshCard(slot) end
       BU.refreshTeamHp(not instant)
     end
     if instant then return end

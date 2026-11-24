@@ -600,6 +600,17 @@ function Game.heroicUnlocked(db, dungeonKey)
   return type(have) == "table" and have.cleared == true
 end
 
+-- A helper record made safe for a run or a preview (#39, #62): Helpers.sanitize's record, plus its source
+-- ("adventurer", "friend", "guild": a short lower-case word the screens may name) when it has one. nil when unusable.
+function Game.helperRecord(record)
+  if not ns.Helpers then return nil end
+  local r = ns.Helpers.sanitize(record)
+  if not r then return nil end
+  local source = type(record) == "table" and record.source or nil
+  if type(source) == "string" and #source <= 16 and source:find("^%l+$") then r.source = source end
+  return r
+end
+
 -- Starts a run. seed is optional (the UI passes time(); the default is derived from the run id).
 -- opts (optional): { heroic = true } starts the Heroic version (Revision 4).
 -- Returns run, events  or  nil, reason.
@@ -614,12 +625,12 @@ function Game.startRun(db, dungeonKey, seed, opts)
   if heroic and not Game.heroicUnlocked(db, dungeonKey) then return nil, "heroicLocked" end
   if #ns.Profile.teamUids(p) == 0 then return nil, "noTeam" end
   local tutorial = (not heroic) and (not p.tutorial.drag) and dungeon.tutorial ~= nil
-  -- A guild helper (#39) borrowed for this run: re-checked here (the record came over the wire), never on
-  -- the tutorial run (its calibration assumes the player's own team), and only with a leader to help.
+  -- The helper (#39, #62) borrowed for this run, slot 6: re-checked here (the record may have come over the wire),
+  -- never on the tutorial run (its calibration assumes the player's own team), and only with a leader to help.
   local borrowed = nil
   if opts.helper ~= nil then
     if not ns.Helpers then return nil, "badHelper" end
-    borrowed = ns.Helpers.sanitize(opts.helper)
+    borrowed = Game.helperRecord(opts.helper)
     if not borrowed then return nil, "badHelper" end
     if tutorial then return nil, "helperTutorial" end
     if #ns.Run.teamMembers(p, nil, borrowed) == 0 then return nil, "noTeam" end
@@ -660,11 +671,12 @@ function Game.startRun(db, dungeonKey, seed, opts)
   return run, events
 end
 
--- The borrowed guild helper of a run (#39): { from, key, level, skill, awoken } or nil for a run on the player's own team.
+-- The borrowed helper of a run (#39, #62): { from, key, level, skill, awoken, source } or nil for a run without one.
 function Game.borrowedHelper(run)
   for _, m in ipairs(type(run) == "table" and type(run.team) == "table" and run.team or {}) do
     if type(m) == "table" and type(m.borrowed) == "table" then
-      return { from = m.borrowed.from, key = m.key, level = m.level, skill = m.skill, awoken = m.awoken }
+      return { from = m.borrowed.from, key = m.key, level = m.level, skill = m.skill, awoken = m.awoken,
+        source = m.borrowed.source }
     end
   end
   return nil
@@ -684,6 +696,15 @@ function Game.setSharedHelper(db, uid)
   if uid ~= nil and not (p.collection[uid] and ns.Creatures[p.collection[uid].key]) then return false, "unknown" end
   p.sharedHelper = uid
   return true
+end
+
+-- Stamps the day the wandering adventurers (#62, Core/Adventurers.lua) are drawn for. `day` is a whole day
+-- number from the UI's clock (the core has none); `seed` (optional, the UI passes time()) starts the profile's
+-- own seed the first time. A new day gives three new adventurers; the same day changes nothing.
+-- Returns true (and whether the day changed), or false, "badDay".
+function Game.adventurerDay(db, day, seed)
+  if not ns.Adventurers then return false, "badDay" end
+  return ns.Adventurers.stamp(db.profile, day, seed)
 end
 
 -- Uses the active of team slot `slot`. Costs no turn. Returns true, events  or  false, reason.
@@ -1184,13 +1205,13 @@ end
 -- { rule, need = the rule's text, met, offenders = { creature names } }, or nil when the dungeon has no
 -- such medal. The same judgement as the commit's (Progression.medalProgress on the team's members).
 -- A borrowed helper for a preview (#39): opts.helper sanitized, or nil. Judged and shown exactly as the run
--- would be built with it (the team's own slot 5 stays home).
+-- would be built with it (slot 6, after the team's own five).
 local function previewBorrowed(opts)
-  if type(opts) ~= "table" or opts.helper == nil or not ns.Helpers then return nil end
-  return ns.Helpers.sanitize(opts.helper)
+  if type(opts) ~= "table" or opts.helper == nil then return nil end
+  return Game.helperRecord(opts.helper)
 end
 
--- opts (optional): { helper = record } judges the team with that guild helper in slot 5 (#39).
+-- opts (optional): { helper = record } judges the team with that helper in slot 6 (#39, #62).
 function Game.restrictedCheck(db, dungeonKey, teamIdx, opts)
   local d = ns.Dungeons[dungeonKey]
   local m = d and d.medals and d.medals.restricted
@@ -1205,10 +1226,11 @@ function Game.restrictedCheck(db, dungeonKey, teamIdx, opts)
 end
 
 -- Team preview for the team screen: { hp, rcv, moveTime, members = {...}, leader, leaderName,
--- leaderText, helper, helperName, helperText, helperSlot, helperUid }. The helper is the slot-5
--- creature (members[i].helper == true); its leader skill applies alongside the leader's.
--- opts (optional): { helper = record } previews the team with that guild helper in slot 5 (#39); the preview's
--- `borrowed` is then { from, key, level } and the helper fields describe the borrowed creature.
+-- leaderText, helper, helperName, helperText, helperSlot, helperUid }. The helper is the borrowed slot-6
+-- creature (members[i].helper == true, #62); its leader skill applies alongside the leader's. Without
+-- opts.helper the team has no helper and the helper fields are nil.
+-- opts (optional): { helper = record } previews the team with that helper in slot 6 (#39, #62); the preview's
+-- `borrowed` is then { from, key, level, source } and the helper fields describe the borrowed creature.
 function Game.teamPreview(db, teamIdx, opts)
   local p = db.profile
   teamIdx = teamIdx or p.activeTeam
@@ -1228,7 +1250,8 @@ function Game.teamPreview(db, teamIdx, opts)
     leader = leaderKey, leaderName = name(leaderKey), leaderText = text(leaderKey),
     helper = helperKey, helperName = name(helperKey), helperText = text(helperKey),
     helperSlot = helper and ns.Profile.HELPER_SLOT or nil, helperUid = helper and helper.uid or nil,
-    borrowed = (borrowed and helper) and { from = borrowed.from, key = borrowed.key, level = borrowed.level } or nil,
+    borrowed = (borrowed and helper) and { from = borrowed.from, key = borrowed.key, level = borrowed.level,
+      source = borrowed.source } or nil,
   }
 end
 

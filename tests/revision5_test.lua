@@ -381,7 +381,7 @@ T.test("noShadow: no member with Shadow as main or sub; offenders are named", fu
   T.eq(off[1].key, "forsaken_gravedigger")
   T.eq(off[2].key, "wolf_master_nandos")
   T.eq(Describe.medalDesc("shadowfang", "restricted"), "No Shadow creatures (main or sub attribute, helper included)")
-  T.eq(Describe.medalDesc("shadowfang", "swift"), "Win in 13 turns or fewer")
+  T.eq(Describe.medalDesc("shadowfang", "swift"), "Win in 12 turns or fewer")
   -- A Murloc team wins it; the Peon crew (Forsaken Gravedigger) does not.
   local db = newDb("murloc")
   local rw = winRun(db, "shadowfang", 21)

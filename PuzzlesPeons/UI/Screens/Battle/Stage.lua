@@ -32,6 +32,7 @@ local newHpBar = BU.newHpBar
 local newChips = BU.newChips
 local slotLayout = BU.slotLayout
 local phased = BU.phased
+local Pace = BU.Pace
 
 ------------------------------------------------------------------------ construction
 
@@ -68,13 +69,19 @@ local function buildStage(s)
   st:SetSize(CW, STAGE_H + 2)
   st:SetPoint("TOPLEFT", s.inner, "TOPLEFT", 0, -STAGE_Y)
   if st.SetClipsChildren then st:SetClipsChildren(true) end
+  -- The tinted stage texture: copy 1 of the fallback parallax layer (#59, Battle/Walk.lua places it and its copies, or
+  -- hides it under a dungeon's painted layers).
   local bg = st:CreateTexture(nil, "BACKGROUND")
   bg:SetTexture(ns.OrbArt.Media("stage"))
-  bg:SetAllPoints()
+  bg:SetSize(CW, STAGE_H + 2)
+  bg:SetPoint("TOPLEFT", st, "TOPLEFT", 0, 0)
   s.stageBg = bg
+  -- A light shade over the tinted fallback only: painted scenery (#60) keeps its text zones dark itself, and the hit
+  -- numbers read the same with or without it there, so Walk.apply hides it under painted layers.
   local shade = st:CreateTexture(nil, "BACKGROUND", nil, 1)
   shade:SetAllPoints()
   shade:SetColorTexture(0, 0, 0, 0.15)
+  s.stageShade = shade
   s.stage = st
   -- Click on empty stage clears the target.
   st:EnableMouse(false)
@@ -264,12 +271,14 @@ end
 ------------------------------------------------------------------------ refresh from the view-model
 
 -- One pip per floor after "Floor 2/4": cleared floors gold, the current one bright and larger, the ones
--- ahead dim, and the last (the boss floor) red. Returns the pips' width, for the centre text's room.
+-- ahead dim, and every boss floor (its spec names a boss, #59: mid-dungeon bosses too) red. p.isBoss says which.
+-- Returns the pips' width, for the centre text's room.
 local PIP, PIP_CUR, PIP_GAP = 6, 8, 3
 local function refreshPips(vm)
   local n = vm and floor(vm.floors or 0) or 0
   if n > 12 then n = 0 end
   local cur = vm and floor(vm.floor or 1) or 1
+  local bossSet = Pace.bossFloors(ns.Dungeons and vm and ns.Dungeons[vm.dungeon])
   local pips = S.floorPips
   if not pips then pips = {}; S.floorPips = pips end
   local x = 7
@@ -285,7 +294,8 @@ local function refreshPips(vm)
       p:ClearAllPoints()
       p:SetPoint("LEFT", S.floorText, "RIGHT", x, 0)
       x = x + size + PIP_GAP
-      local boss = (i == n)
+      local boss = bossSet[i] and true or false
+      p.isBoss = boss
       if i < cur then p:SetColorTexture(1, 0.82, 0.2, 0.95)
       elseif i == cur then
         if boss then p:SetColorTexture(1, 0.38, 0.28, 1) else p:SetColorTexture(1, 0.97, 0.85, 1) end
@@ -324,7 +334,17 @@ local function refreshHeader()
   end
   S.modTip:SetShown(mod ~= nil)
   local tint = ZONE_TINT[d and d.art and d.art.background or ""] or ZONE_TINT[vm and vm.dungeon or ""] or { 0.7, 0.7, 0.7 }
+  -- The parallax layers (#59): the dungeon's painted ones when ns.StageArt has them, else the tinted stage. The stage
+  -- texture keeps the zone tint either way (hidden under painted layers).
   S.stageBg:SetVertexColor(tint[1], tint[2], tint[3])
+  local key = vm and vm.dungeon
+  local artKey = tostring(key) .. ":" .. tostring(ns.StageArt and key and ns.StageArt[key])
+  if S.layersKey ~= artKey or not S.layers then
+    S.layersKey = artKey
+    BU.Walk.apply(key, tint)
+  else
+    BU.Walk.tint(tint)
+  end
 end
 
 -- Status chip entries for an enemy (its own buffs: green border).

@@ -63,8 +63,11 @@ six real orbs at equal weight and never Blight.
 
 ## Team
 
-- Five slots. **Slot 1 is the leader. Slot 5 is the helper**: its leader skill also applies and multiplies with the leader's.
-  The stacked ATK multiplier is capped at x8 (`Skills.LEADER_ATK_CAP`).
+- Six places (#62): five of your own creatures and a helper. **Slot 1 is the leader. Slot 6 is the helper**, a creature
+  borrowed for one run from a friend, a guildmate or a wandering adventurer, never one of your own: its leader skill also
+  applies and multiplies with the leader's. The stacked ATK multiplier is capped at x8 (`Skills.LEADER_ATK_CAP`; the PAD
+  research keeps it, `docs/research/pad_difficulty.md`). Saved teams hold slots 1 to 5. Slot 6 is drawn at the right end of
+  every team row (battle, Home, Team), after a wider gap; a run with no helper picked plays without one. See "A team of six".
 - Team HP is the sum of member HP and team RCV the sum of RCV, after leader multipliers. Empty slots are allowed.
 - **Saved teams:** up to five, numbered Team 1 to Team 5. One is the current team, the one dungeons take. On the Team screen a row of five tabs
   switches between them; "+" on a free place saves a copy of the current team there and switches to it, and Clear frees the current team's place
@@ -109,8 +112,8 @@ six real orbs at equal weight and never Blight.
 - Assists are **not extra team members**: they add no attributes, families, bodies or full team XP.
   They can receive ordinary bench/camp XP. Restricted medals inspect the actual hosts, including the
   equipped active: a healing assist breaks **No healers**, while a Fire assist on a non-Fire host
-  does not break **No Fire**. Borrowed guild helpers use no assist. The saved assist for the team's
-  own slot 5 stays assigned for a later run with that helper.
+  does not break **No Fire**. Borrowed helpers use no assist. Slot 5 is an own slot like the others (#62),
+  so its assist plays whenever the team does.
 - A badge has one name (Surveyor's, Mender's, Defender's, Vanguard's Badge): the Team button reads it ("No badge"
   with none), the picker lists it, and a saved-team tab shows the team's number with the name's first letter ("1V").
   The Team header counts the team's awakenings in words ("16 awakenings") with every total in its tooltip (#53).
@@ -442,8 +445,8 @@ gold, +2 contract progress on a victory, a 50% boss recruit chance after the fir
 
 | Dungeon | Modifier | HP / ATK | Recommended | Medal gold |
 |---|---|---|---|---|
-| Elwynn | **Kobold Candlesmoke**: Blight orbs fall in at 0.6 weight | x5.2 / x3.8 | 8 | 150 |
-| Westfall | **Scorched Fields**: Heal orbs fall half as often | x4 / x1.4 | 12 | 300 |
+| Elwynn | **Kobold Candlesmoke**: Blight orbs fall in at 0.6 weight | x6.2 / x4.6 | 8 | 150 |
+| Westfall | **Scorched Fields**: Heal orbs fall half as often | x5.5 / x2.2 | 12 | 300 |
 | Deadmines | **Fog of the Foundry**: -1 s move time, boss combo shields need +1 combo | x2.35 / x1.8 | 16 | 500 |
 | Shadowfang | **Blood Moon**: every enemy enrages the first time it drops below 3/4 HP | x1.1 / x1.1 | 20 | 700 |
 | Blackfathom | **The Tide Rises**: every flood lasts one turn longer | x1 / x1 | 24 | 850 |
@@ -487,12 +490,12 @@ never pays the same quest, level or boss twice and never refills a week's cap. T
 
   | Dungeon | Swift | Restricted rule | Gold (cleared / swift / restricted) |
   |---|---|---|---|
-  | Elwynn | 9 turns | no Fire creatures (main or sub, helper included) | 50 / 75 / 75 |
-  | Westfall | 10 | one family only | 100 / 150 / 150 |
+  | Elwynn | 7 turns | no Fire creatures (main or sub, helper included) | 50 / 75 / 75 |
+  | Westfall | 7 | one family only | 100 / 150 / 150 |
   | Deadmines | 12 | no healers (no creature whose active heals) | 150 / 250 / 250 |
-  | Shadowfang | 13 | no Shadow creatures | 200 / 350 / 350 |
+  | Shadowfang | 12 | no Shadow creatures | 200 / 350 / 350 |
   | Blackfathom | 14 | no Frost creatures | 250 / 400 / 400 |
-  | Gnomeregan | 13 | bring at most 3 creatures (helper included) | 300 / 450 / 450 |
+  | Gnomeregan | 9 | bring at most 4 creatures (helper included) | 300 / 450 / 450 |
   | The Proving Grounds | none (Cleared only) | none | 250 / - / - |
 
 - **Supplies** (a gold sink with tactical choice): buy with gold, bring up to 2 on a run, use one for no turn; used ones are consumed
@@ -775,6 +778,68 @@ Candles (`how`), or the shop does not list it.
 
 ## Pacing targets
 
+**Team of six and the PAD-based retune (#62).** The targets come from `docs/research/pad_difficulty.md` ("Targets for Puzzles & Peons"):
+the first two dungeons nearly always won (98 to 100 and 95 to 100), the Deadmines a first bump (85 to 95), Shadowfang Keep the first wall
+(70 to 85 with an evolved leader, 60 or less without), Blackfathom Deeps 65 to 80, Gnomeregan 60 to 80, every Heroic 50 to 70 at its
+recommended level and at most 85 at the top of its band. The rows that carry them are the full team: a starter squad with a recruit as its fifth
+own member (`+helper` in the sim's labels, the slot-5 helper until #62) and a wandering adventurer in slot 6. The sim now lends every row an
+adventurer (drawn from what the profile has seen on the way, a new day each run, the one whose leader skill suits the team best; `NOADV=1` turns it
+off) and runs in parallel (`bash tools/sim/par.sh 30 160 [filter]`, the same table as one process). Three tables, 30 runs and 160 samples each,
+same seeds: the baseline at 22a4fd5, the team of six on the old enemy numbers, and the retuned tree. The baseline matches the main
+checkout's `_scratch/sim_final_normal.txt` (the reference from before the lore pass) except exactly the 12 lore-pass rows, which match the
+lore-pass table below.
+
+| Row (Murloc / Kobold / Peon) | Baseline | Six, old numbers | Retuned | Turns per win, retuned |
+|---|---|---|---|---|
+| Elwynn L1, squad | 100 / 100 / 100 | 100 / 100 / 100 | 100 / 100 / 100 | 7.2 / 9.6 / 7.9 |
+| Westfall L7, squad | 83 / 90 / 80 | 100 / 100 / 97 | 100 / 100 / 97 | 9.1 / 10.3 / 9.4 |
+| Westfall L6, squad and recruit | 87 / 100 / 97 | 100 / 100 / 100 | 100 / 100 / 100 | 9.1 / 8.7 / 8.6 |
+| Deadmines L12, squad and recruit | 100 / 100 / 97 | 100 / 100 / 100 | 90 / 93 / 87 | 11.3 / 14.6 / 11.9 |
+| Deadmines L12, squad alone | 77 / 100 / 77 | 100 / 100 / 100 | 73 / 83 / 57 | 13.2 / 19.1 / 14.2 |
+| Shadowfang L18, evolved leader and recruit | 90 / 87 / 87 | 97 / 93 / 93 | 93 / 67 / 70 | 13.4 / 16.2 / 13.0 |
+| Shadowfang L18, leader not evolved | 67 / 20 / 17 | 87 / 70 / 70 | 57 / 43 / 53 | 16.1 / 18.5 / 15.9 |
+| Blackfathom L22, evolved leader and recruit | 77 / 80 / 73 | 97 / 97 / 93 | 70 / 87 / 70 | 16.0 / 17.8 / 15.8 |
+| Gnomeregan L24, evolved leader and recruit | 90 / 70 / 90 | 100 / 90 / 90 | 93 / 57 / 73 | 10.5 / 20.7 / 15.1 |
+| Rosters: worgen* Shadowfang L18, gelihast Blackfathom L22, gnomes Gnomeregan L24 | 73, 100, 83 | 100, 100, 100 | 97, 90, 80 | 12.9, 14.7, 14.0 |
+
+| Heroic row, best leader the level allows, recruit and adventurer | Baseline | Six, old numbers | Retuned |
+|---|---|---|---|
+| Elwynn L8 / L10 (starter leader) | 77, 93, 47 / 80, 100, 73 | 93, 100, 90 / 93, 100, 97 | 73, 100, 60 / 93, 97, 73 |
+| Westfall L12 / L14 (evolved) | 100, 100, 77 / 100, 100, 97 | 97, 100, 100 / 100, 100, 100 | 67, 77, 37 / 87, 87, 57 |
+| Deadmines L16 / L18 (evolved) | 87, 100, 73 / 97, 100, 80 | 97, 97, 97 / 100, 100, 97 | 70, 57, 50 / 80, 80, 57 |
+| Shadowfang L20 / L22 (evolved) | 80, 50, 87 / 80, 60, 90 | 93, 87, 93 / 87, 80, 97 | 80, 60, 73 / 83, 63, 63 |
+| Blackfathom L24 / L25 (evolved) | 77, 87, 90 / 80, 83, 83 | 97, 100, 93 / 90, 100, 93 | 83, 70, 67 / 87, 83, 60 |
+| Gnomeregan L25 (evolved) | 73, 70, 80 | 100, 87, 90 | 80, 43, 67 |
+
+The sixth member alone lifted almost every row by 10 to 50 points and took 2 to 5 turns off a win (the squads without a recruit gained the most:
+Kobold Westfall L4 33 to 97, Peon Deadmines L9 43 to 97). Changes, all measured on this tree:
+- Base enemy HP and ATK of every enemy on a dungeon's floors: the Deadmines x1.6 / x1.7, Shadowfang Keep, Blackfathom Deeps and Gnomeregan
+  x1.3 / x1.2 (Edwin VanCleef 8,464 HP and 626 ATK, Archmage Arugal 23,319 and 901, Aku'mai 26,520 and 1,330, Mekgineer Thermaplugg 31,169
+  and 1,072). Elwynn and Westfall are unchanged: they were already in their bands, and the tutorial reads Elwynn's enemies (`tools/sim/tutorial.lua 200`
+  plays as before). Sweeps that were not kept: all four at x1.5 / x1.35 put the evolved rows at 53 to 77 in Shadowfang and 13 to 83 in Gnomeregan;
+  the Deadmines at x1.3 / x1.2 and x1.5 / x1.35 left its recruit rows at 97 to 100, x1.7 / x1.5 at 93 to 100, x1.5 / x1.8 at 87 to 97.
+- Heroic multipliers: Elwynn x6.2 / x4.6 (was x5.2 / x3.8), Westfall x5.5 / x2.2 (was x4 / x1.4); the later Heroics keep theirs, since the normal
+  rise carries them into the band. At 100 runs Elwynn Heroic L8 / L10 is 68, 95, 52 / 90, 99, 70 at x6.2 / x4.6; x6.4 / x4.8 gave 63, 89, 35 /
+  87, 99, 63 and x6.5 / x5 gave 63, 82, 30 / 78, 98, 60, which take the Peon squad far under the band.
+- Swift medals follow the pooled p25 again (`sim.lua 30 160 medals`): Elwynn 7 (was 9), Westfall 7 (10), the Deadmines 12, Shadowfang 12 (13),
+  Blackfathom 14, Gnomeregan 9 (13: the Murloc squad's 9 to 10 turn wins now fill the fastest quarter there).
+- Gnomeregan's small-team medal allows 4 creatures (was 3), helper included. The opt-in `smallteam` rows (each evolved squad at L24, its first two to
+  four own creatures, with and without an adventurer): before the retune three bodies won 50 / 0 / 0, after it 10 / 0 / 0, and four bodies 57 / 0 / 3.
+- The Proving Grounds' S rank moved to 2,015 points (see "Score ranks").
+
+The target rows at 100 runs (Murloc / Kobold / Peon, the same seeds): the Deadmines 90 / 97 / 88, Shadowfang 91 / 71 / 78, Blackfathom
+71 / 81 / 68, Gnomeregan 90 / 50 / 60, so the averages are 92, 80, 73 and 67, all inside their bands. The same rows with no helper at all
+(`NOADV=1`, 30 runs, five own creatures): the Deadmines 40 / 50 / 37, Shadowfang 30 / 7 / 7, Blackfathom 3 / 43 / 7, Gnomeregan 20 / 0 / 0. The
+numbers assume a helper in slot 6, so the picker has to offer one (the wandering adventurers) every time.
+
+Outside the bands after the retune: the Murloc squad in Shadowfang and Gnomeregan (91 and 90 at 100 runs), the Kobold squad in Gnomeregan (50)
+and one point over in Blackfathom (81). A flat multiplier per dungeon moves the squads together, not apart. Likely causes, not measured one by one:
+the Murloc squad's two-colour x3 is easy to meet, and its helper lifts it most (Gnomeregan 20 without one, 90 with); the Kobold squad's damage is
+Fire only and slow (20.7 turns a win in Gnomeregan). Without a recruit the Peon squad wins 57 in the Deadmines (a player who reaches it has one).
+Heroic: the Kobold squad in Elwynn (100) and Gnomeregan (43) and the Peon squad in Westfall (37 at L12, 57 at L14) sit outside, the same squads that
+sat outside before. The worgen* roster is 97 in Shadowfang, where its own five come from. Mean winning turns are inside the research's per-floor
+ranges everywhere except Gnomeregan's Murloc (10.5) and Kobold (20.7) rows. Not remeasured: the opt-in `wide`, `leaders` and `evolutions` sets.
+
 **Creature lore pass.** Four colour or family changes reach the sim: Hogger the enemy is Nature like the recruit (it was Shadow), the
 Harvest Golem and Harvest Watcher are Machines (were Elemental; *Harvest Time* now gives Machine HP x1.5), the Riverpaw Mystic recruit
 is Holy/Nature (was Nature/Holy) and the Leper Gnome recruit Shadow/Nature (was Nature/Shadow), each matching its enemy. Their
@@ -848,7 +913,8 @@ multiplier (`WIDE_STAT="wide_survey=atk:0.9,open_cavern=atk:0.9/hp:0.75"`): each
 18, so x1.0 was still +8 over the control and x0.85 matches it. The default sim is byte-identical (a team with neither leader never reaches the new code).
 
 A normal floor takes 1 to 3 turns and a boss 4 to 7, so a full dungeon is 12 to 20 turns, about 5 to 8 minutes. A level-appropriate team
-with a sensible leader and helper should win Heroic runs roughly 60 to 80% of the time. These are measured by the balance sim
+with a sensible leader and helper should win Heroic runs roughly 60 to 80% of the time. (Before #62. The current targets are the PAD-based ones in
+"Team of six and the PAD-based retune" above: Heroic 50 to 70 at the recommended level, normal floors 1 to 2 turns, bosses 3 to 6.) These are measured by the balance sim
 (`bash scripts/lua.sh tools/sim/sim.lua [runs] [samples] [filter]`, same seeds every run), not by the unit tests; `tests/balance_test.lua` only
 checks the leader multiplier cap. Figures last measured with the sim (Revision 4 and 5; rerun before relying on them): Heroic pooled win rates at the
 recommended levels about 70% Elwynn, 75% Westfall and 64% Deadmines; Shadowfang at level 18 about 82 to 94% for an evolved leader plus helper
@@ -1017,7 +1083,7 @@ The Tide Rises.
 
 **Gnomeregan** (recommended level 24, 6 floors): leper gnomes, irradiated troggs and Thermaplugg's machines. Dark Iron Agents (floors 3 and 5) throw
 three bombs on a 3-turn fuse; Thermaplugg throws three on a 4-turn fuse, and below half HP five on a 3-turn fuse. Viscous Fallout spills Blight and
-poison. Restricted medal: bring at most 3 creatures. Heroic: Fallout.
+poison. Restricted medal: bring at most 4 creatures (3 before the team of six, #62). Heroic: Fallout.
 
 ## Cave-in (Deadmines Heroic)
 
@@ -1104,12 +1170,15 @@ Every victory is scored from the run's own numbers and given a rank, S, A, B or 
 | Damage | 1 per 100 damage dealt | 400 |
 | HP left | 400 x HP / max HP at the end | 400 |
 
-Ranks: S from 1,975 points, A from 1,820, B from 1,650, C for any other win. The thresholds are measured (balance pass on the combined tree): the sim's
+Ranks: S from 2,015 points (1,975 until #62), A from 1,820, B from 1,650, C for any other win. The thresholds are measured (balance pass on the combined tree): the sim's
 `ranked` mode (`sim.lua 30 160 ranked`) plays the Proving Grounds with the teams a player has when it opens, each starter squad with its Shadowfang
 helper (plain and evolved) and the worgen* roster, at levels 19 to 22: 28 teams x 30 runs, every one a win. Their scores: p10 1,611, p25 1,705, p50 1,818,
 p75 1,910, p85 1,949, p90 1,988, best 2,200. S is the top 13% of those wins, A the top half, B the top 85%, C any win. The bot plans every move with
 160 tries, so a player's scores will run lower: S is a stretch goal on purpose. The four point rules above are still set by hand, and a playtest should
-confirm the thresholds. Rewards: S 600 gold, A 300, B 150, C 75. Each rank pays its gold once per profile,
+confirm the thresholds. The team-of-six retune (#62) made Shadowfang's enemies stronger and the team bigger: the same
+`ranked` run (28 teams, each with an adventurer in slot 6) scores p10 1,596, p25 1,728, p50 1,840, p75 1,920, p85 2,000, p90 2,040,
+best 2,200, so S moved to 2,015 to stay the top 13%; A (55% of wins) and B (87%) moved by less than the sim's noise and stay.
+Rewards: S 600 gold, A 300, B 150, C 75. Each rank pays its gold once per profile,
 the first run that earns it (so the first win pays C, a later B pays 150, and a repeat rank pays nothing). The result shows the score as it counts up, the rank
 landing, the four parts and the rank reward. The card shows the best rank and score, and the Next line points at the next rank once a scored win is in.
 The personal best is `profile.ranked`; `Ranked.share` is the read a guild-sharing feature will use (#39). The rank's premium currency is a recorded hook, not granted.
@@ -1475,32 +1544,76 @@ Other players running the addon lend you their creature as your helper, the way 
   the creature they chose with "Share next" in the Guild helpers panel (it cycles through the current team; the choice is
   `profile.sharedHelper`, and it falls back to the leader when that creature is gone). Only the creature's key, level and
   skill level travel; the trailing field carries the awakening count (#54, "a3"; empty = all unlocked). The sender's name comes from the game, not the message.
-- **Where it travels.** Guild chat only (`GUILD` addon messages, prefix `PzlPeons`). A player's helper goes out a few
+- **Where it travels.** Guildmates use `GUILD` addon messages under the `PzlPeons` prefix. A player's helper goes out a few
   seconds after login, whenever it changes (a new leader, another team, a level gained: the Home and Team screens re-send
   when the share differs from the last one sent), every 10 minutes while unchanged (so guildmates' lists keep it), and
   whenever a guildmate asks ("Ask again" sends one request; the addon also
   asks once after login so late joiners see everyone). Nothing is sent in combat, during a chat lockdown, or more often
-  than one message every 5 seconds; a throttled send is retried a few times, then dropped. Friends outside the guild
-  (whispers, BattleTags) are not supported yet.
+  than one message every 5 seconds; a throttled send is retried a few times, then dropped. Friend sharing is described below.
 - **What is accepted.** A received record is untrusted: it must carry the current wire version and a creature this build
   knows, its numbers are read within short digit bounds and clamped to that creature's level and skill caps, and every
   stat is recomputed locally. Malformed, oversized (over 240 bytes), unknown and own messages are dropped, and one sender
   is read at most once a second. A helper stays listed for 30 minutes after its last record; the list keeps 40 senders.
-  The list and the pick live in the session only (a `/reload` empties them; they fill again from the guild).
-- **Borrowing.** On Home, once helpers have arrived, the slot-5 card reads "Guild (N)" and opens the Guild helpers
-  panel; "Borrow" takes one as your helper for the next run (the card then shows it, captioned "Borrowed"), "Use mine" puts
-  your own slot 5 back. The borrowed creature fills slot 5 in place of your own slot-5 creature, which stays home and
-  gets camp XP like any creature off the team. Its leader skill applies exactly like a helper's (the x8 cap still
+  The guild list and the pick live in the session only (a `/reload` empties them; they fill again from the guild).
+- **Borrowing.** On Home, the slot-6 card reads "Guild (N)" when every helper on offer is a guildmate and "Helpers"
+  once friends or the wandering adventurers are listed too (with #62 the adventurers are always there). It opens the
+  Helpers panel. "Borrow" takes one as your helper for the next run (the card then shows it, captioned "Borrowed");
+  clicking "Borrowed" again puts it back and leaves slot 6 empty. Helpers come only from friends, guildmates and
+  wandering adventurers, never from your own collection. Since #62 the borrowed creature is the sixth member, after
+  your own five (before #62 it replaced your own slot 5, which stayed home). Its leader skill applies exactly like a helper's (the x8 cap still
   holds), its stats are its owner's level and skill level, and it is on the run's team snapshot (`borrowed = { from }`,
   no uid), so a `/reload` keeps it. It earns no XP, never joins your collection, and shows "helper from <name>" on the
   results screen ("Half XP, helper from <name>" on a lost run). The pick stays for the next run too, until it is cleared or the helper leaves the list.
 - **Medals.** A borrowed helper is part of the team for every medal rule: a Fire helper breaks Elwynn's No Fire rule,
-  a fourth member breaks Gnomeregan's small-team rule, and the one-family rule reads its family. The Restricted medal's
+  a fifth body breaks Gnomeregan's small-team rule (at most 4 since #62), and the one-family rule reads its family. The Restricted medal's
   tooltip and the Home preview judge the team with the picked helper, as the run will.
 - **Not on the tutorial run.** The first Elwynn run (its calibration assumes your own team) refuses a helper; the panel
   is hidden until that run is done.
 - **Balance.** A team with no borrowed helper plays exactly as before: the simulator's 102 rows are byte-identical.
+  (Before #62. Since the team of six, the sim lends every row a wandering adventurer: see "A team of six".)
 
+## A team of six: five own creatures and a borrowed helper (#62)
+
+- **Shape.** Slots 1 to 5 are the player's own creatures (slot 1 the leader); slot 6 is the helper, borrowed for one run.
+  `Profile.TEAM_SIZE` = 5 own slots, `Profile.HELPER_SLOT` = 6, `Profile.ROW_SIZE` = 6. A run's team is the own five
+  (holes closed up) and then the helper, so it has at most six members; a saved run with seven is refused on load.
+  The helper is never one of the player's own creatures: the picker offers friends, guildmates and wandering adventurers
+  (#61 owns the picker; `ns.Helpers.adventurers` feeds its third group). With no helper picked a run has none.
+- **Rows.** Every team row draws the helper at the right end, set apart. Battle: six 62 px cards, 2 px apart, the helper's
+  after a 12 px gap on a warmer backing, its footer "Help"; a team with empty own slots keeps the helper in the sixth place and
+  dims the empty ones. Home: six 48 px cards 4 px apart, the helper's after 12 px, the awakening chips right of it. Team: five
+  slots 14 px apart and the helper's after 24 px; the helper's card shows the picked helper ("Helper") or "+ Helper", and a click
+  opens the helper list on the Dungeons screen. Slot 5 is a plain member everywhere.
+- **Wandering adventurers.** Three strangers who lend a creature, so a team can always have a helper. Each is a creature
+  the player has seen in the Book: a base form (never an evolved one), not retired, whose level cap is at most 2 under the
+  dungeon's recommended level. It comes at that level, one up or down inside its cap, with up to half its skill levels and one
+  awakening per five recommended levels unlocked. `opts.heroic` pitches them at the Heroic's recommended level. The three are
+  drawn from the profile's own seed and the day: every eligible creature gets a score from (seed, day, dungeon, creature)
+  and the lowest three win, so a creature seen later in the day only joins when it beats one of them, and a `/reload` changes
+  nothing. The core has no clock: Home stamps the UTC day (`Game.adventurerDay`), which also sets the seed the first time
+  (`profile.adventurers = { seed, day }`, optional). Too few eligible creatures: the seen ones with the highest caps step in,
+  then the starter squads, so there are always three. Each lender has a name from a fixed list; the battle card says
+  "Lent by <name>, a wandering adventurer".
+- **Medals.** The Restricted rules judge the whole run team, the helper included, as before. Gnomeregan's small-team rule is
+  now at most 4 creatures (it was 3 of 5): in the sim's opt-in `smallteam` rows, four bodies at level 24 win about as often after
+  the retune as three did before it (Murloc* 57 against 50; the Kobold* and Peon* squads near 0 either way).
+- **Save v9.** Saved teams keep their slots: the creature in slot 5, the helper until v9, is the fifth member now (its leader
+  skill no longer applies) and keeps its assist. The one-time helper hint shows again ("Slot 6 holds a helper you borrow for
+  each run. Its leader skill also applies."); it is due once the first run is done. A run in progress plays on from its own
+  snapshot: a borrowed helper stays its helper, and an own slot-5 helper keeps its leader skill until that run ends.
+
+
+### Helpers from friends (#61)
+
+Open the helper card after the tutorial to borrow from a friend or guildmate, or choose one of the day's three
+wandering adventurers (#62), who are always there. The picker shows online friends first, then cached friends, guildmates and adventurers.
+Friend rows show when the addon last received their shared creature. You can borrow a cached helper for seven days
+after that update, even while the friend is offline. Lending earns no rewards.
+
+WoW character friends are included automatically. Use Friends in the picker to add or remove Puzzles friends by
+character name, or use `Name-Realm` for a different realm. The Puzzles friends list is shared across the account.
+Supported player menus also offer Add as Puzzles friend outside combat.
+Both players need each other on a friends list to exchange whispers. Guildmates can still share through guild chat.
 
 ### Authored evolution identities (#51)
 
@@ -1687,3 +1800,67 @@ bind lasts 2 moves (`arugal_awoken_bind`). Re-measured on the merged tree (feat/
 | L22 evolved leader | 83 / 60 / 90 (14.2 / 16.7 / 13.7) | 80 / 60 / 90 (14.3 / 16.4 / 13.9) |
 
 Pooled, evolved leaders at level 20 are 72% (74% without the bind); the Kobold squad's evolved row is 50%, within a run of 30 of its 53%.
+
+## The turn count (#58)
+
+A move's result counts up on screen in the order Puzzle & Dragons uses. All of it is presentation: the core commits the
+turn first, and every number shown comes from its event log.
+
+1. Each combo pops with a ring and a "N Combo!" label. The label grows from 22 pt gold on the first combo to 36 pt
+   orange-red from the tenth, and the combo chime climbs the existing `combo` ladder.
+2. As a combo lands, each card of its colour hops and counts up by its share of the attack before the combo bonus and
+   the leader skills (the attack split over that colour's combos by orb count, as before).
+3. When the board settles, "N Combos!" slams in over the board with "x3.25 combo bonus" under it (and "+2 from skill" for
+   banked combos). The card numbers pop and race to the value with the combo bonus.
+4. "Leader x3" and "Helper x2" stamps land on the leader's and the helper's cards, and every card races to its attack
+   total. The event log only carries the two skills multiplied together, so the screen works the split out from the
+   leader skills and checks it against every attack. When it cannot match (the x8 cap, for one), a single stamp on the
+   leader shows the combined multiplier. No leader multiplier above x1 means no stamp and no second race.
+5. The attacks fly. Each enemy shows one number that counts up as the hits land, with a hit flash and a short shake of
+   its column. The WEAK!, RESIST, KILLER, PIERCE, BLOCKED, VOID and ABSORBED tags work as before.
+6. A turn of 7 or more combos adds a white flash and a short screen shake when the total lands.
+
+Timing at full animation: the race to the combo value starts 0.12 s after the banner and takes 0.35 s, stamps land from
+0.5 s at 0.26 s apart, and the last race takes 0.4 s; banner to first hit is about 1.8 s on a 10-combo turn. The animation
+setting scales all of it (reduced 0.6, minimal 0.15, about 0.26 s). A click, or a mouse-down on the board, skips to the
+end. "Damage numbers" off hides the enemy hit numbers. The screen loops over the battle's cards, so a team of six works
+the same way.
+
+## Walking between floors and the boss alert (#59)
+
+After a floor clear the team walks on to the next floor. The stage scrolls past in parallax layers: far wall slow,
+middle props faster, floor fastest. The old enemies ride off with the floor, the team cards bob in step, and
+"Floor 3 / 6" slides in from the right, holds and slides out. Then the next enemies step in. The walk takes 1.5 s at full
+animation, and the floor layer moves one stage width (400 px) per walk.
+
+The layers come from `ns.StageArt[dungeonKey].layers`, each `{ tex, width, height, y, speed }`: `tex` is a file in
+`Media/Stage/` (or a full path), `width` and `height` the size it is drawn at, `y` its top below the stage's top, and
+`speed` how far it moves per walk as a share of the floor layer's (1 = the floor, 0.25 = a far wall). A dungeon without an
+entry scrolls its tinted stage texture, with mirrored copies so the edges meet. The offset carries over from walk to walk.
+
+Before every boss floor, including the mid-dungeon bosses (Deadmines floors 3 and 5, Shadowfang and Blackfathom), the
+WARNING plays after the walk: the stage dims, red hazard stripes run along its top and bottom edges with "WARNING  BOSS
+BATTLE", the big WARNING pulses three times with an alarm, and "<Boss name> approaches" shows under it. It holds 2.6 s
+at full animation. The boss then steps in with a short shake, and the BOSS banner and the boss's Aggro voice play as
+before. A floor is a boss floor when its spec in `Content/Dungeons.lua` names a `boss`; the header pip of every such floor
+is red, not only the last one. The Proving Grounds has elites and no boss floor, so it has no alert.
+
+All of it is presentation. A click skips it. The reduced setting scales it by 0.6; the minimal setting keeps a 0.25 s
+walk and shortens the alert to a 0.35 s red flash with WARNING and one alarm, without the stripes. A close or a /reload
+mid-walk shows the committed floor at once.
+
+## Stage scenery (#60)
+
+Each dungeon gets painted scenery behind its enemies in three layers that scroll at different speeds, so walking
+between floors feels like moving through a place: a far wall that drifts slowly, props in the middle, and the floor the
+enemies stand on, which moves with the camera. The art keeps the stage dark where text sits (names, hit numbers, HP
+bars, intents), with the brightest spots (lanterns) small, so the numbers stay readable over them.
+
+- **The Deadmines** (drafts, for approval before the other six): hewn rock with a timber lintel, posts and braces,
+  hanging lanterns that light the rock round them, and a cave mouth onto the cove with the Defias ship at anchor under
+  moonlight; in the middle, Defias banners, ore carts, crates, barrels and tools, and a lantern on a crate; the floor
+  is a mine track in ballast with a plank walk in front that falls into shadow.
+- Speeds: far 0.25, middle 0.6, floor 1 (the battle prototype's ratios). The floor moves one stage width (400 px) per
+  walk, so the far wall moves 100 px and the props 240 px.
+- The stage's light black shade covers only the plain tinted stage. Painted scenery shows at full strength: it is dark
+  where text sits, and the hit numbers read the same with or without the shade over it.

@@ -91,6 +91,25 @@ function setupTeam(qa, keys, level, extra = '') {
     ${extra}
     return 1`);
 }
+// #62: the helper rides in slot 6, borrowed for the next run, never an own creature. A scenario that played with an own
+// slot-5 helper borrows the same creature through the real transport (a guildmate's record, then the pick), so its run
+// keeps that leader skill; the creature in slot 5 is now a plain fifth member.
+function borrowFor(qa, key, level, from = 'Ada Lender') {
+  const P = qa.lua1('return PP_NS.Helpers.PREFIX');
+  qa.w.receiveAddonMessage(P, `H:1:${key}:${level}:0:`, 'GUILD', from);
+  qa.w.advance(1100);
+  const ok = qa.lua1(`return PP_NS.HelperNet.Pick(PP_NS.Helpers.normName("${from}")) and 1 or 0`) === 1;
+  qa.check(ok, `${from}'s ${key} is borrowed for the next run`);
+  return ok;
+}
+// #62: moves a creature that played as the team's own slot-5 helper over to slot 6, borrowed at the same level, so the run's
+// team is the same five bodies with the same two leader skills as before the team of six.
+function lendBack(qa, key, from = 'Ada Lender') {
+  const level = qa.lua1(`local p = PuzzlesPeonsDB.profile; local t = p.teams[p.activeTeam]
+    for s = 1, 5 do local e = t[s] and p.collection[t[s]]; if e and e.key == "${key}" then t[s] = nil; return e.level end end return nil`);
+  qa.check(level != null, `${key} leaves the own slots to be borrowed for slot 6`);
+  return borrowFor(qa, key, level, from);
+}
 const teamShape = (qa) => qa.lua1(`local out = {} for i, m in ipairs(PuzzlesPeonsDB.run.team) do
   out[#out + 1] = m.key .. (m.helper and "*" or "") end return #PuzzlesPeonsDB.run.team .. ":" .. table.concat(out, ",")`);
 
@@ -149,7 +168,9 @@ scenario('loop', 'starter -> Elwynn first clear -> recruit -> Team (place, swap,
   qa.check(!!hc, 'Hogger is in the collection grid');
   if (hc) qa.clickRegion(`${T}.grid.cells[${hc}]`, 'Hogger card');
   qa.check(team().split(',')[4] === String(hogger), `Hogger placed in slot 5 (team ${team()})`);
-  qa.check(qa.exact('Helper').length > 0, 'slot 5 caption reads Helper');
+  const capText = (slot) => qa.lua1(`local t = ${T}.slots[${slot}].caption:GetText() or ""; return (t:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""))`);
+  qa.check(capText(5) !== 'Helper' && capText(6) === '+ Helper',
+    `slot 5 is a plain member; slot 6, the helper's place, reads "+ Helper" (#62) (${capText(5)} / ${capText(6)})`);
   // Swap: slot 2 armed, then the creature in slot 3.
   const before = team().split(',');
   qa.clickRegion(`${T}.slots[2]`, 'team slot 2');
@@ -209,12 +230,13 @@ scenario('loop', 'starter -> Elwynn first clear -> recruit -> Team (place, swap,
   qa.checkIdle('battle idle (no tutorial)');
 });
 
-scenario('westfall', 'Westfall full run, 5-member team with a helper, every ready active clicked, targets switched', (ctx) => {
+scenario('westfall', 'Westfall full run, a team of six (five own and a borrowed helper), every ready active clicked, targets switched', (ctx) => {
   const qa = ctx.make({ seed: 202 });
   qa.chooseStarter('peon');
   setupTeam(qa, ['orc_peon', 'human_peasant', 'murloc_forager', 'murloc_oracle', 'harvest_golem'], 9);
+  borrowFor(qa, 'harvest_golem', 9);
   qa.startDungeon('westfall');
-  qa.check(teamShape(qa) === '5:orc_peon,human_peasant,murloc_forager,murloc_oracle,harvest_golem*', `team snapshot with helper flag (${teamShape(qa)})`);
+  qa.check(teamShape(qa) === '6:orc_peon,human_peasant,murloc_forager,murloc_oracle,harvest_golem,harvest_golem*', `team snapshot with helper flag (${teamShape(qa)})`);
   const shape = teamShape(qa);
   let reloaded = false;
   const r = qa.playRun({
@@ -241,7 +263,9 @@ scenario('westfall', 'Westfall full run, 5-member team with a helper, every read
 scenario('deadmines', 'The Deadmines full run (preemptives, combo shield, enrage, threshold action, multi-hit, poison, bind)', (ctx) => {
   const qa = ctx.make({ seed: 303 });
   qa.chooseStarter('murloc');
-  setupTeam(qa, ['black_whelp', 'defias_bandit', 'kobold_tunneler', 'murloc_forager', 'hogger'], 15);
+  // #62: level 20 (was 15) against the retuned Deadmines, and Hogger's leader skill plays from slot 6.
+  setupTeam(qa, ['black_whelp', 'defias_bandit', 'kobold_tunneler', 'murloc_forager', 'hogger'], 20);
+  borrowFor(qa, 'hogger', 20);
   qa.startDungeon('deadmines');
   const r = qa.playRun({ stats: ctx.stats, preferBlight: true, stall: 6 });
   ctx.info.push(`Deadmines ${r.result} in ${r.moves} moves`);
@@ -259,11 +283,15 @@ scenario('holes', 'team 1,2,_,4,5 with a helper: play, /reload mid-presentation 
   qa.check(qa.lua1(`local f = PP_PROBE.screens.team; local t = PuzzlesPeonsDB.profile.teams[1]
     return f.slots[3].info == nil and f.slots[5].info ~= nil and f.slots[5].info.uid == t[5] and f.slots[4].info.uid == t[4]`),
     'team screen: slot 3 shows empty, slots 4 and 5 show their creatures');
-  qa.check(qa.exact('Helper').length === 1, 'slot 5 caption reads Helper');
+  borrowFor(qa, 'hogger', 18);
+  qa.mustClickText('Team'); qa.advance(300);
+  qa.check(qa.exact('Helper').length === 1 && qa.lua1('return PP_PROBE.screens.team.slots[6].info.key') === 'hogger', 'slot 6 shows the borrowed helper, captioned Helper');
   qa.startDungeon('westfall');
-  const shape = '4:kobold_geomancer,kobold_tunneler,riverpaw_mystic,hogger*';
+  const shape = '5:kobold_geomancer,kobold_tunneler,riverpaw_mystic,hogger,hogger*';
   qa.check(teamShape(qa) === shape, `run team is compacted, helper flagged (${teamShape(qa)})`);
-  qa.check(qa.lua1('local S = PP_NS.Screens.battle._state(); return S.cards[4]:IsVisible() and not S.cards[5]:IsVisible()'), 'four team cards shown, the fifth hidden');
+  qa.check(qa.lua1(`local S = PP_NS.Screens.battle._state()
+    return S.cards[5]:IsVisible() and not S.cards[6]:IsVisible() and S.cards[5].baseX > S.cards[4].baseX + 2 * S.cards[4]:GetWidth()
+      and S.emptySlots[5]:IsVisible() and not S.emptySlots[6]:IsVisible()`), 'five cards shown, the helper in the last place and place 5 empty (#62)');
   qa.check(qa.exact('Help').length === 1, 'the helper card is labelled Help');
   let reloads = 0;
   const r = qa.playRun({
@@ -1195,7 +1223,7 @@ scenario('contracts', 'Revision 2 UI on the real core: contract panel locked -> 
   goHome(qa);
   qa.check(qa.exact('Choose a contract').length === 1, 'Westfall cleared: the Choose a contract button shows');
   const HINT = qa.lua1('return PP_NS.UI.Data.HELPER_HINT');
-  qa.check(HINT === 'Slot 5 is your Helper: its leader skill also applies.', 'helper hint wording');
+  qa.check(HINT === 'Slot 6 holds a helper you borrow for each run. Its leader skill also applies.', 'helper hint wording');
   qa.check(qa.exact(HINT).length === 1, 'five creatures: the helper hint shows on Home');
   qa.check(qa.containing('Affects:').length >= 1, 'the leader skill line names who it affects');
 
@@ -1286,19 +1314,15 @@ scenario('contracts', 'Revision 2 UI on the real core: contract panel locked -> 
   qa.check(qa.containing(`Affects: ${affects}.`).length === 1, 'and the Team screen shows them');
   qa.mustClickText('Got it');
   qa.check(qa.lua1('return PuzzlesPeonsDB.profile.tutorial.helperHint') === true && qa.exact(HINT).length === 0, 'Got it dismisses the hint and sets profile.tutorial.helperHint');
-  // The other way out: with the hint up and slot 5 empty, filling slot 5 on this screen dismisses it too.
-  const helper = qa.lua1('return PuzzlesPeonsDB.profile.teams[1][5]');
-  qa.lua1('PuzzlesPeonsDB.profile.tutorial.helperHint = nil; PuzzlesPeonsDB.profile.teams[1][5] = nil; return 1');
+  // On the Team screen the hint stands in for the helper line until Got it (#62: slot 6 is filled from the helper list).
+  qa.lua1('PuzzlesPeonsDB.profile.tutorial.helperHint = nil; return 1');
   qa.clickText('Team'); qa.advance(200);
-  qa.check(qa.exact(HINT).length === 1 && qa.containing('Helper · ').length === 0 && qa.containing('No helper skill yet').length === 0, 'hint up again with slot 5 empty: it stands in for the helper line');
-  qa.clickRegion(`${TEAMS}.slots[5]`, 'team slot 5');
-  const hcell = qa.lua1(`for i, c in ipairs(${TEAMS}.grid.cells) do if c:IsVisible() and c.info and c.info.uid == ${helper} then return i end end return nil`);
-  qa.clickRegion(`${TEAMS}.grid.cells[${hcell}]`, 'the helper-to-be');
-  qa.check(qa.lua1('return PuzzlesPeonsDB.profile.teams[1][5]') === helper, 'slot 5 filled through the Team screen');
-  qa.check(qa.lua1('return PuzzlesPeonsDB.profile.tutorial.helperHint') === true && qa.exact(HINT).length === 0, 'filling slot 5 with the hint up dismisses it');
+  qa.check(qa.exact(HINT).length === 1 && qa.containing('Helper · ').length === 0 && qa.containing('No helper yet').length === 0, 'hint up again: it stands in for the helper line');
+  qa.clickRegion(`${TEAMS}.helperHint.dismiss`, 'Got it');
+  qa.check(qa.lua1('return PuzzlesPeonsDB.profile.tutorial.helperHint') === true && qa.exact(HINT).length === 0, 'Got it on the Team screen dismisses it');
   // #53: the first badge opened with the Elwynn clear, so its one-time hint takes the line next; Got it clears it.
   for (let k = 0; k < 4 && qa.lua1(`return ${TEAMS}.helperHint:IsShown()`); k++) qa.clickRegion(`${TEAMS}.helperHint.dismiss`, 'the next hint');
-  qa.check(qa.containing('Helper · ').length === 1, 'the helper skill line is back in its place');
+  qa.check(qa.containing('No helper yet').length === 1, 'the helper line is back in its place (no helper borrowed)');
 
   // --- Catch-up training: a level 1 creature next to level 15s trains at the catch-up price; the button's
   // price is what the click takes.
@@ -2091,8 +2115,10 @@ scenario('supplies', 'Revision 3 shell on the real core: Supplies shop (buy, bri
   qa.clickRegion(`${TEAMS}.detail.train`, 'Train');
   qa.check(qa.exact('Pick below').length === 0, 'Train disarms the slot as well');
 
-  // --- "Works best with": Hogger as the helper of a kobold team reaches only himself.
-  qa.lua1(`local p = PuzzlesPeonsDB.profile; PP_NS.Game.setTeamSlot(PuzzlesPeonsDB, p.activeTeam, 5, PP_PROBE.uidOf("hogger")); return 1`);
+  // --- "Works best with": Hogger as the helper of a kobold team reaches only himself (borrowed for slot 6, #62).
+  qa.lua1(`local p = PuzzlesPeonsDB.profile; local t = p.teams[p.activeTeam]
+    for s = 2, 5 do if t[s] == PP_PROBE.uidOf("hogger") then PP_NS.Game.setTeamSlot(PuzzlesPeonsDB, p.activeTeam, s, nil) end end return 1`);
+  borrowFor(qa, 'hogger', 12, 'Hob Lender');
   qa.clickText('Team'); qa.advance(200);
   const helperLine = plain(qa.lua1(`return ${TEAMS}.helperLine:GetText()`));
   qa.check(/Affects: Hogger\. Works best with: Gnolls, Beasts\.$/.test(helperLine), `the helper line says what Hogger's skill is for (${helperLine})`);
@@ -2177,7 +2203,8 @@ scenario('supplies', 'Revision 3 shell on the real core: Supplies shop (buy, bri
   qa.check(qa.lua1(`return ${HOME}.highlight`) === 'westfall' && /^Swift medal/.test(qa.tip()), `clicking it marks Westfall and shows the Swift medal's tooltip (${qa.tip()})`);
   qa.unhover();
   // --- A long pairing: a three-line leader skill and a helper that reaches only itself.
-  setupTeam(qa, ['murloc_tidehunter', 'murloc_forager', 'murloc_oracle', 'murloc_coastrunner', 'kobold_geomancer'], 12);
+  setupTeam(qa, ['murloc_tidehunter', 'murloc_forager', 'murloc_oracle', 'murloc_coastrunner'], 12);
+  borrowFor(qa, 'kobold_geomancer', 12, 'Geo Lender');
   qa.clickText('Team'); qa.advance(200);
   const longHelper = plain(qa.lua1(`return ${TEAMS}.helperLine:GetText()`));
   qa.check(/Works best with: Fire creatures\.$/.test(longHelper), `a helper that reaches only itself says what it is for (${longHelper})`);
@@ -2320,7 +2347,8 @@ scenario('norev3', 'a core WITHOUT Revision 3 (functions and fields removed in m
   checkHomeLayout(qa, 'home without Revision 3');
   qa.hoverSweep();
   // Team with a helper that reaches only itself: the shell works the wording out from the skill's own filters.
-  setupTeam(qa, ['orc_peon', 'human_peasant', 'gnome_tinker', 'forsaken_gravedigger', 'hogger'], 12, 'p.dungeons.westfall.clears = 1; p.gold = 900');
+  setupTeam(qa, ['orc_peon', 'human_peasant', 'gnome_tinker', 'forsaken_gravedigger'], 12, 'p.dungeons.westfall.clears = 1; p.gold = 900');
+  borrowFor(qa, 'hogger', 12);
   qa.mustClickText('Team');
   qa.advance(200);
   qa.check(/Affects: Hogger\. Works best with: Gnolls, Beasts\.$/.test(plain(qa.lua1(`return ${TEAMS}.helperLine:GetText()`))), 'the helper line still says "Works best with: Gnolls, Beasts"');
@@ -2795,9 +2823,10 @@ scenario('shadowfang', 'Revision 5 on the real core: Home with four dungeons (wh
   qa.check(qa.lua1(`return ${sf}.icon:GetTexture() ~= nil and ${sf}.icon:GetTexture() ~= ""`) === true, 'the card has an icon');
   checkNameRow(qa, 'shadowfang', 'Shadowfang open');
 
-  // --- The run, through the real UI.
+  // --- The run, through the real UI, with a borrowed Hogger in slot 6 (the team's own Hogger is its fifth member, #62).
+  borrowFor(qa, 'hogger', qa.lua1('return PuzzlesPeonsDB.profile.collection[PP_PROBE.uidOf("hogger")].level'));
   if (!qa.startDungeon('shadowfang')) return;
-  qa.check(teamShape(qa) === '5:kobold_candlekeeper,kobold_tunneler,riverpaw_mystic,kobold_laborer,hogger*', `evolved leader and helper in the run (${teamShape(qa)})`);
+  qa.check(teamShape(qa) === '6:kobold_candlekeeper,kobold_tunneler,riverpaw_mystic,kobold_laborer,hogger,hogger*', `evolved leader and helper in the run (${teamShape(qa)})`);
   qa.check(qa.lua1(`local r, g, b = ${BS}.stageBg:GetVertexColor(); return string.format("%.2f,%.2f,%.2f", r, g, b)`) === '0.36,0.48,0.62', 'the stage has the Shadowfang tint');
   qa.check(plain(qa.lua1(`return ${BS}.zoneText:GetText()`)) === 'Shadowfang Keep', 'the header names the dungeon');
   qa.advance(600);
@@ -2944,7 +2973,9 @@ scenario('shadowfang', 'Revision 5 on the real core: Home with four dungeons (wh
           for _, m in ipairs(run.team) do if m.active == "savage_rend" then m.cd = 0; m.bound = 0 end end
           PP_NS.Screens.battle._sync(false); return 1`);
         const refused = qa.refusedActives();
-        if (qa.check(refused.length === 1 && qa.lua1(`return PuzzlesPeonsDB.run.team[${refused[0]}].active`) === 'savage_rend', `Savage Rend is the one skill the core would refuse (${refused})`)) {
+        // #62: the team's own Hogger and the borrowed one both have it.
+        const rends = refused.filter((k) => qa.lua1(`return PuzzlesPeonsDB.run.team[${k}].active`) === 'savage_rend');
+        if (qa.check(refused.length >= 1 && rends.length === refused.length, `Savage Rend is the only skill the core would refuse (${refused})`)) {
           const used = qa.lua1('return PP_PROBE.actives');
           qa.clickRegion(`${BS}.cards[${refused[0]}]`, 'the Savage Rend card');
           qa.check(qa.lua1('return PP_PROBE.actives') === used && qa.lua1(`return PuzzlesPeonsDB.run.team[${refused[0]}].cd`) === 0, 'the click spends nothing: the skill is still ready');
@@ -3255,9 +3286,15 @@ function newDungeonRun(qa, ctx, key, o) {
   qa.check(qa.lua1(`return ${cell}.icon:GetTexture() ~= nil and ${cell}.icon:GetTexture() ~= ""`) === true, 'the card has an icon');
   qa.check(qa.lua1(`return ${cell}.evo:IsShown()`) === false, 'an evolved leader gets no "Best with an evolved leader" note');
   checkNameRow(qa, key, `open ${key}`);
-  // --- The run.
+  // --- The run. #62: the team's slot-5 creature (the helper before the team of six) is borrowed for slot 6 instead, so
+  // the run has the same five bodies and two leader skills as before.
+  // o.keepOwn: the creature also stays in slot 5, a team of six (the retuned floors and a four-fold boss need it).
+  const last = o.shape.replace(/\*$/, '').split(',').pop();
+  if (o.keepOwn) borrowFor(qa, last, qa.lua1(`return PuzzlesPeonsDB.profile.collection[PP_PROBE.uidOf("${last}")].level`));
+  else lendBack(qa, last);
   if (!qa.startDungeon(key)) return null;
-  qa.check(teamShape(qa) === o.shape, `evolved leader and helper in the run (${teamShape(qa)})`);
+  const shape = o.keepOwn ? o.shape.replace(/^5:/, '6:').replace(/\*$/, `,${last}*`) : o.shape;
+  qa.check(teamShape(qa) === shape, `evolved leader and helper in the run (${teamShape(qa)})`);
   qa.check(qa.lua1(`local r, g, b = ${BS}.stageBg:GetVertexColor(); return string.format("%.2f,%.2f,%.2f", r, g, b)`) === o.tint, `the stage has the ${key} tint`);
   qa.check(plain(qa.lua1(`return ${BS}.zoneText:GetText()`)) === o.name, 'the header names the dungeon');
   checkHeader(qa, `${key} header`);
@@ -3287,6 +3324,13 @@ function newDungeonRun(qa, ctx, key, o) {
         seen.phase = true;
         const line = qa.lua1(`for i, e in ipairs(PuzzlesPeonsDB.run.enemies) do if e.key == "${o.boss}" then return ${BS}.slots[i].intentText:GetText() end end`);
         ctx.info.push(`${o.boss} second phase: "${line}"`);
+        // #62: the phase is seen, so the forced pool goes back to the boss's own (at 45%, under the threshold that already
+        // fired): the rest of the fight is the dungeon's own numbers.
+        if ((o.bossPool || 1) > 1) {
+          qa.lua1(`for _, e in ipairs(PuzzlesPeonsDB.run.enemies) do if e.key == "${o.boss}" and not e.dead then
+              e.maxHp = math.floor(e.maxHp / ${o.bossPool}); e.hp = math.max(1, math.min(e.hp, math.floor(e.maxHp * 0.45))) end end
+            PP_NS.Screens.battle._sync(false) return 1`);
+        }
       }
       // FORCED (once): an enemy whose pattern binds two members casts it on the next move, which a strong team
       // would otherwise never see (Kelris dies before his countdown runs out).
@@ -3308,9 +3352,11 @@ function newDungeonRun(qa, ctx, key, o) {
       // stall (giving a boss free turns at full HP loses runs, which proves nothing about the phase).
       if (!seen.bossForced && qa.lua1(`for _, e in ipairs(PuzzlesPeonsDB.run.enemies) do if e.key == "${o.boss}" and not e.dead then return true end end return false`) === true) {
         seen.bossForced = true;
-        // o.bossPool x the HP pool, at 51% of it: one weak move crosses half without killing him (Blackfathom's team
-        // reaches the x8 cap, so Aku'mai gets twice his pool there).
-        qa.lua1(`for _, e in ipairs(PuzzlesPeonsDB.run.enemies) do if e.key == "${o.boss}" then e.maxHp = e.maxHp * ${o.bossPool || 1}; e.hp = math.floor(e.maxHp * 0.51) end end
+        // o.bossPool x the HP pool, at 51% of it: one move crosses half without killing him (#62: a team of six at the x8 cap
+        // one-shots several pools, so both bosses get ten; the pool goes back to normal once the phase is seen).
+        // #62: the team's HP is topped up too, so the weak moves below get played (the retuned floors leave it under half by now).
+        qa.lua1(`local run = PuzzlesPeonsDB.run; run.hp = run.maxHp
+          for _, e in ipairs(run.enemies) do if e.key == "${o.boss}" then e.maxHp = e.maxHp * ${o.bossPool || 1}; e.hp = math.floor(e.maxHp * 0.51) end end
           PP_NS.Screens.battle._sync(false) return 1`);
         ctx.info.push(`forced ${o.boss} to 51% of ${o.bossPool || 1}x his HP`);
       }
@@ -3350,7 +3396,7 @@ scenario('blackfathom', 'Blackfathom Deeps on the real core: the locked card and
     advice: "Orbs under water can't match.", prep: 'bring a Blackfathom Sea Witch to drain it',
     trophy: 'First clear trophy: Fathom Core (evolves Blackfathom Sea Witch).', restricted: 'No Frost creatures',
     shape: '5:murloc_tidecaller,murloc_oracle,blackfathom_sea_witch,murloc_forager,gelihast*',
-    hint: 'a Blackfathom Sea Witch drains it at once', mech: 'fx', boss: 'akumai', bossPool: 2,
+    hint: 'a Blackfathom Sea Witch drains it at once', mech: 'fx', boss: 'akumai', bossPool: 10, keepOwn: true,
     phaseCheck: 'for _, e in ipairs(PuzzlesPeonsDB.run.enemies) do if e.key == "akumai" and not e.dead and e.fired and e.fired[1] then return true end end return false',
     item: 'fathom_core', unlocks: 'gnomeregan', itemName: 'Fathom Core',
   });
@@ -3371,17 +3417,22 @@ scenario('gnomeregan', 'Gnomeregan on the real core: the locked card and its unl
   const seen = newDungeonRun(qa, ctx, 'gnomeregan', {
     before: 'Blackfathom Deeps', prev: 'blackfathom', name: 'Gnomeregan', level: 24, tint: '0.56,0.62,0.38',
     advice: 'Bombs go off when their count runs out', prep: 'pack a Purification Draught, or bring a Mechano-Tank',
-    trophy: "First clear trophy: Thermaplugg's Gyro-Core (evolves Mechano-Tank).", restricted: 'Bring at most 3 creatures',
+    trophy: "First clear trophy: Thermaplugg's Gyro-Core (evolves Mechano-Tank).", restricted: 'Bring at most 4 creatures',
     shape: '5:murloc_tidecaller,murloc_oracle,mechano_tank,murloc_forager,water_elemental*',
-    hint: 'let a Mechano-Tank defuse them all', mech: 'meta', boss: 'mekgineer_thermaplugg',
+    hint: 'let a Mechano-Tank defuse them all', mech: 'meta', boss: 'mekgineer_thermaplugg', bossPool: 10, keepOwn: true,
     phaseCheck: 'for _, e in ipairs(PuzzlesPeonsDB.run.enemies) do if e.key == "mekgineer_thermaplugg" and not e.dead and e.fired and e.fired[1] then return true end end return false',
     item: 'thermaplugg_gyro_core', unlocks: 'nil', itemName: "Thermaplugg's Gyro-Core",
   });
   if (!seen) return;
   qa.check(ctx.stats.actives.has('defusal_kit'), 'the Mechano-Tank\'s Defusal Kit was clicked in the run');
   qa.check(pres('active:defuse') > 0, 'and its defuse presented');
-  qa.check(qa.lua1('local c = PP_NS.Game.restrictedCheck(PuzzlesPeonsDB, "gnomeregan"); return c.met == false and #c.offenders == 2') === true,
-    'the Restricted verdict: five creatures do not qualify, and the last two are named');
+  // #62: at most four bodies, the helper included. The team's own five do not qualify and the fifth is named; with a helper
+  // the helper is named too.
+  qa.check(qa.lua1('local c = PP_NS.Game.restrictedCheck(PuzzlesPeonsDB, "gnomeregan"); return c.met == false and #c.offenders == 1 and c.offenders[1] == "Water Elemental"') === true,
+    'the Restricted verdict: five own creatures do not qualify, and the fifth is named');
+  qa.check(qa.lua1(`local c = PP_NS.Game.restrictedCheck(PuzzlesPeonsDB, "gnomeregan", nil, { helper = { key = "black_whelp", level = 20, skill = 0, from = "Ada Lender" } })
+    return c.met == false and #c.offenders == 2 and c.offenders[2] == "Black Whelp"`) === true,
+    'with a helper six do not qualify, and the helper is named after the fifth');
 });
 
 // Hit numbers and action callouts over one enemy keep to separate lanes (the "WEAK! 32" over "Bomb Toss" wart).
@@ -3463,7 +3514,7 @@ scenario('lanes', 'hit numbers and enemy action callouts never overlap (bomb int
   };
   // The old placement: every slot's hit number on its fixed row, ignoring the callouts.
   const old = new QA('lanes-old', { seed: 1501, anim: 'minimal', mutate: [['UI/Screens/Battle/Present.lua',
-    'BU.enemyHitText(t.enemy, str, style, STAGE_Y + 23 + (5 - si) * 19)', 'floatText(str, style.x, STAGE_Y + 47 + (5 - si) * 19, style)']] });
+    'BU.enemyHitText(t.enemy, str, style, row)', 'floatText(str, style.x, row + 24, style)']] });
   setup(old);
   const before = laneClashes(old, 6);
   ctx.info.push(`old placement: ${before.worst} overlap(s), e.g. ${before.example}`);
@@ -5046,7 +5097,7 @@ scenario('book', 'the Creature Book (#36) through the real UI: a fresh save (fou
 // and run is a real click or drag.
 const NET = 'PP_NS.HelperNet';
 const helpersPanel = `${HOME}.helpers`;
-const helperCaption = (qa) => plain(qa.lua1(`return ${HOME}.team.cards[5].caption:GetText()`));
+const helperCaption = (qa) => plain(qa.lua1(`return ${HOME}.team.cards[6].caption:GetText()`));
 const rosterKeys = (qa) => qa.lua1(`local o = {} for _, r in ipairs(${NET}.List()) do o[#o + 1] = r.name .. "=" .. r.key .. ":" .. r.level .. ":" .. r.skill end return table.concat(o, ";")`) || '';
 const dropped = (qa, reason) => qa.lua1(`return ${NET}._state().dropped["${reason}"] or 0`);
 const panelShown = (qa) => qa.lua1(`local h = ${helpersPanel}; return h ~= nil and h:IsShown()`) === true;
@@ -5056,7 +5107,7 @@ function tickBoth(a, b, ms, step = 100) {
   for (let t = 0; t < ms; t += step) { a.w.advance(step); b.w.advance(step); }
 }
 
-scenario('helpers', 'GUILD HELPERS (#39): two linked clients exchange helpers at login (own echo ignored), garbage, oversized, unknown, wrong-version and flooding messages are dropped without errors, Home\'s slot-5 card offers the helpers, the panel borrows one (the Restricted medal and the preview follow), a run plays with the borrowed helper (no uid, tooltip, /reload, no XP, results title), combat defers a send, Use mine and Ask again work', (ctx) => {
+scenario('helpers', 'GUILD HELPERS (#39): two linked clients exchange helpers at login (own echo ignored), garbage, oversized, unknown, wrong-version and flooding messages are dropped without errors, Home\'s slot-6 card offers the helpers, the panel borrows one (the Restricted medal and the preview follow), a run plays with the borrowed helper (no uid, tooltip, /reload, no XP, results title), combat defers a send, Ask again and putting a helper back work', (ctx) => {
   // The guildmate: a kobold player who shares a Black Whelp.
   const peer = new QA('helpers-peer', { seed: 910, playerName: 'Gromm Stonebreaker' });
   peer.chooseStarter('kobold');
@@ -5146,17 +5197,18 @@ scenario('helpers', 'GUILD HELPERS (#39): two linked clients exchange helpers at
   qa.check(typeof longName === 'string' && longName.length <= qa.lua1('return PP_NS.Helpers.NAME_MAX'), `the long sender name is capped (${longName})`);
   qa.harvest('untrusted input');
 
-  // --- Home: the slot-5 card offers the helpers; an empty roster would have left it exactly as before.
+  // --- Home: the slot-6 card offers the helpers; an empty roster would have left it exactly as before.
   toHome(qa);
-  qa.check(helperCaption(qa) === 'Guild (3)', `the slot-5 card reads "Guild (3)" (${helperCaption(qa)})`);
-  let tip = qa.tipOf(`${HOME}.team.cards[5]`);
-  qa.check(/3 guildmates share helpers\./.test(tip) && /Click to borrow one/.test(tip), `its tooltip says so (${tip})`);
+  // Merged with #62: the list also holds the day's three wandering adventurers, so the caption no longer says "Guild".
+  qa.check(helperCaption(qa) === 'Helpers', `the slot-6 card reads "Helpers" (${helperCaption(qa)})`);
+  let tip = qa.tipOf(`${HOME}.team.cards[6]`);
+  qa.check(/6 helpers available\./.test(tip) && /Click to open the helper picker/.test(tip), `its tooltip says so (${tip})`);
   qa.unhover();
   checkHomeTeamRow(qa, 'home, helpers on offer');
   const hpBefore = qa.lua1('return PP_NS.UI.Data.teamPreview().hp');
-  qa.clickRegion(`${HOME}.team.cards[5]`, 'the slot-5 card');
+  qa.clickRegion(`${HOME}.team.cards[6]`, 'the slot-6 card');
   qa.check(panelShown(qa), 'the Guild helpers panel opens');
-  qa.check(qa.lua1(`local n = 0 for _, c in ipairs(${helpersPanel}.list.cells) do if c:IsVisible() then n = n + 1 end end return n`) === 3, 'three rows');
+  qa.check(qa.lua1(`local n = 0 for _, c in ipairs(${helpersPanel}.list.cells) do if c:IsVisible() and c.helper and c.helper.source == "guild" then n = n + 1 end end return n`) === 3, "three guildmates' rows");
   const rowOf = (name) => qa.lua1(`for i, c in ipairs(${helpersPanel}.list.cells) do if c:IsVisible() and c.helper and c.helper.from == "${name}" then return i end end return nil`);
   const gromm = rowOf('Gromm Stonebreaker');
   qa.check(!!gromm, 'Gromm\'s row is listed');
@@ -5164,10 +5216,9 @@ scenario('helpers', 'GUILD HELPERS (#39): two linked clients exchange helpers at
   qa.check(plain(qa.lua1(`return ${helpersPanel}.list.cells[${gromm}].from:GetText()`)) === 'from Gromm Stonebreaker', 'and who shares it');
   qa.check(plain(qa.lua1(`return ${helpersPanel}.own.name:GetText()`)) === 'Murloc Tidehunter  Lv 1' && qa.lua1(`return ${helpersPanel}.own.label:GetText()`) === 'You share your leader',
     `Alice shares her leader by default (${plain(qa.lua1(`return ${helpersPanel}.own.name:GetText()`))})`);
-  qa.check(plain(qa.lua1(`return ${helpersPanel}.status:GetText()`)) === 'Sharing with the guild as Alice Peon.', `the status line names the link (${plain(qa.lua1(`return ${helpersPanel}.status:GetText()`))})`);
-  qa.check(qa.lua1(`return ${helpersPanel}.mine:IsOn()`) === false, '"Use mine" is off while nothing is borrowed');
+  qa.check(plain(qa.lua1(`return ${helpersPanel}.status:GetText()`)) === 'Sharing with friends and guildmates.', `the status line names the link (${plain(qa.lua1(`return ${helpersPanel}.status:GetText()`))})`);
   tip = qa.tipOf(`${helpersPanel}.list.cells[${gromm}]`);
-  qa.check(/^Black Whelp/.test(tip) && /Shared by Gromm Stonebreaker\./.test(tip) && /Level 9/.test(tip), `the row's tooltip is the creature's, with its owner (${tip})`);
+  qa.check(/^Black Whelp/.test(tip) && /Gromm Stonebreaker \(Guildmate\)/.test(tip) && /Level 9/.test(tip), `the row's tooltip is the creature's, with its owner (${tip})`);
   qa.unhover();
   qa.hoverSweep();
 
@@ -5175,13 +5226,13 @@ scenario('helpers', 'GUILD HELPERS (#39): two linked clients exchange helpers at
   qa.clickRegion(`${helpersPanel}.list.cells[${gromm}].borrow`, 'Borrow on Gromm\'s row');
   qa.check(qa.lua1(`return ${NET}.Picked() ~= nil and ${NET}.Picked().name == "Gromm Stonebreaker"`) === true, 'the helper is picked');
   qa.check(plain(qa.lua1(`return ${helpersPanel}.status:GetText()`)) === 'Black Whelp from Gromm Stonebreaker joins your next run as the helper.', `the note says so (${plain(qa.lua1(`return ${helpersPanel}.status:GetText()`))})`);
-  qa.check(plain(qa.lua1(`return ${helpersPanel}.list.cells[${gromm}].borrow.label:GetText()`)) === 'Borrowed' && qa.lua1(`return ${helpersPanel}.mine:IsOn()`) === true, 'the button reads Borrowed and "Use mine" is on');
+  qa.check(plain(qa.lua1(`return ${helpersPanel}.list.cells[${gromm}].borrow.label:GetText()`)) === 'Borrowed', 'the button reads Borrowed');
   const pv = qa.lua1('local p = PP_NS.UI.Data.teamPreview(); return (p.borrowed and p.borrowed.from or "-") .. "|" .. p.hp .. "|" .. tostring(p.helper)');
   qa.check(pv === `Gromm Stonebreaker|${qa.lua1('return PP_NS.UI.Data.teamPreview().hp')}|${qa.lua1('return PP_NS.Creatures.black_whelp.leader')}` && qa.lua1('return PP_NS.UI.Data.teamPreview().hp') > hpBefore, `the preview has the borrowed helper and more HP (${pv} vs ${hpBefore})`);
   qa.clickRegion(`${helpersPanel}.done`, 'Done');
   qa.check(!panelShown(qa), 'Done closes the panel');
-  qa.check(helperCaption(qa) === 'Borrowed' && qa.lua1(`return ${HOME}.team.cards[5].info.key`) === 'black_whelp', `the slot-5 card shows the borrowed whelp captioned "Borrowed" (${helperCaption(qa)})`);
-  tip = qa.tipOf(`${HOME}.team.cards[5]`);
+  qa.check(helperCaption(qa) === 'Borrowed' && qa.lua1(`return ${HOME}.team.cards[6].info.key`) === 'black_whelp', `the slot-6 card shows the borrowed whelp captioned "Borrowed" (${helperCaption(qa)})`);
+  tip = qa.tipOf(`${HOME}.team.cards[6]`);
   qa.check(/^Black Whelp/.test(tip) && /Helper from Gromm Stonebreaker\./.test(tip), `its tooltip names the owner (${tip})`);
   qa.unhover();
   qa.check(/Helper · Dragon's Hunger/.test(plain(qa.lua1(`return ${HOME}.team.helper:GetText()`))), `the helper skill line is the whelp's (${plain(qa.lua1(`return ${HOME}.team.helper:GetText()`))})`);
@@ -5193,16 +5244,16 @@ scenario('helpers', 'GUILD HELPERS (#39): two linked clients exchange helpers at
   checkHomeTeamRow(qa, 'home, a helper borrowed');
   qa.harvest('home with a borrowed helper');
 
-  // --- A run with the borrowed helper. Alice's own slot 5 (a level-3 whelp of her own) stays home.
+  // --- A run with the borrowed helper (#62: slot 6). Alice's own whelp in slot 5 is her fifth member and plays too.
   const ownWhelp = qa.lua1('local p = PuzzlesPeonsDB.profile; local uid = PP_PROBE.give("black_whelp", 3); p.teams[p.activeTeam][5] = uid; return uid');
   toHome(qa);
-  qa.check(helperCaption(qa) === 'Borrowed', 'with an own helper in slot 5 the borrowed one still shows');
+  qa.check(helperCaption(qa) === 'Borrowed' && qa.lua1(`return ${HOME}.team.cards[5].info.uid`) === ownWhelp, 'Alice\'s whelp shows in slot 5 and the borrowed one in slot 6');
   if (!qa.startDungeon('elwynn')) return;
   const shape = teamShape(qa);
-  qa.check(shape === '5:murloc_tidehunter,murloc_forager,murloc_oracle,murloc_coastrunner,black_whelp*', `the run's team has the borrowed whelp as the helper, Alice's own whelp stays home (${shape})`);
-  qa.check(qa.lua1('local m = PuzzlesPeonsDB.run.team[5]; return m.uid == nil and m.level == 9 and m.skill == 1 and m.borrowed.from') === 'Gromm Stonebreaker', 'the member has no uid, level 9, skill 1 and its owner');
-  qa.check(qa.lua1(`return PuzzlesPeonsDB.run.team[5].hp == PP_NS.Progression.stats("black_whelp", 9).hp`) === true, 'its stats were recomputed here');
-  tip = qa.tipOf('PP_NS.Screens.battle._state().cards[5]');
+  qa.check(shape === '6:murloc_tidehunter,murloc_forager,murloc_oracle,murloc_coastrunner,black_whelp,black_whelp*', `the run's team has Alice's whelp in slot 5 and the borrowed whelp as the helper (${shape})`);
+  qa.check(qa.lua1('local m = PuzzlesPeonsDB.run.team[6]; return m.uid == nil and m.level == 9 and m.skill == 1 and m.borrowed.from') === 'Gromm Stonebreaker', 'the member has no uid, level 9, skill 1 and its owner');
+  qa.check(qa.lua1(`return PuzzlesPeonsDB.run.team[6].hp == PP_NS.Progression.stats("black_whelp", 9).hp`) === true, 'its stats were recomputed here');
+  tip = qa.tipOf('PP_NS.Screens.battle._state().cards[6]');
   qa.check(/Borrowed from Gromm Stonebreaker\. Earns no XP and goes home after this run\./.test(tip), `the battle card says whose it is (${tip})`);
   qa.unhover();
   qa.drag(qa.plan()); qa.settle();
@@ -5219,7 +5270,7 @@ scenario('helpers', 'GUILD HELPERS (#39): two linked clients exchange helpers at
 
   // /reload mid-run: the borrowed helper is still on the team (the roster starts empty: it lives in the session).
   qa.reload(cov);
-  qa.check(teamShape(qa) === shape && qa.lua1('return PuzzlesPeonsDB.run.team[5].borrowed.from') === 'Gromm Stonebreaker', 'the run keeps its borrowed helper across /reload');
+  qa.check(teamShape(qa) === shape && qa.lua1('return PuzzlesPeonsDB.run.team[6].borrowed.from') === 'Gromm Stonebreaker', 'the run keeps its borrowed helper across /reload');
   qa.check(qa.lua1(`return ${NET}.Count()`) === 0 && qa.lua1(`return ${NET}.Picked() == nil`) === true, 'the roster and the pick start over after /reload');
   qa.open();
   qa.check(qa.screen() === 'battle', 'back on the battle screen');
@@ -5231,8 +5282,8 @@ scenario('helpers', 'GUILD HELPERS (#39): two linked clients exchange helpers at
   const res = qa.lua1('local r = PuzzlesPeonsDB.lastResult; return (r.helper and r.helper.from or "-") .. "|" .. #PP_NS.UI.Data.result().members .. "|" .. r.camp.count');
   const [resFrom, resRows, campCount] = res.split('|');
   qa.check(resFrom === 'Gromm Stonebreaker', `the result names the borrowed helper (${res})`);
-  qa.check(Number(resRows) === 4, `the results list four XP rows: Alice's own slot 5 stayed home (${res})`);
-  qa.check(Number(campCount) >= 1 && qa.lua1(`return PuzzlesPeonsDB.profile.collection[${ownWhelp}].xp .. ":" .. PuzzlesPeonsDB.profile.collection[${ownWhelp}].level`) !== whelpXp, `Alice's own whelp got camp XP instead (${whelpXp} -> ${qa.lua1(`return PuzzlesPeonsDB.profile.collection[${ownWhelp}].xp .. ":" .. PuzzlesPeonsDB.profile.collection[${ownWhelp}].level`)})`);
+  qa.check(Number(resRows) === 5 && Number(campCount) === 0, `the results list five XP rows, Alice's own five (${res})`);
+  qa.check(qa.lua1(`return PuzzlesPeonsDB.profile.collection[${ownWhelp}].xp .. ":" .. PuzzlesPeonsDB.profile.collection[${ownWhelp}].level`) !== whelpXp, `Alice's own whelp earned the run's XP (${whelpXp} -> ${qa.lua1(`return PuzzlesPeonsDB.profile.collection[${ownWhelp}].xp .. ":" .. PuzzlesPeonsDB.profile.collection[${ownWhelp}].level`)})`);
   const newRecruits = qa.lua1('local n = 0 for _, r in ipairs(PuzzlesPeonsDB.lastResult.recruits) do if not r.duplicate then n = n + 1 end end return n');
   qa.check(qa.lua1('local n = 0 for _ in pairs(PuzzlesPeonsDB.profile.collection) do n = n + 1 end return n') === collectionN + newRecruits, `only the run's recruits joined the collection, never the borrowed helper (${newRecruits} recruits)`);
   qa.check(qa.lua1('for _, lu in ipairs(PuzzlesPeonsDB.lastResult.levelUps) do if lu.uid == nil then return false end end return true') === true, 'no level-up without a uid');
@@ -5240,14 +5291,22 @@ scenario('helpers', 'GUILD HELPERS (#39): two linked clients exchange helpers at
   qa.hoverSweep();
   qa.leaveResults('Continue', { watch: true });
 
-  // --- Back home with an empty roster: the card reads as before (Alice's own whelp, "Helper").
+  // --- Back home with an empty roster: slot 6 is an empty place for a helper (#62).
   toHome(qa);
-  qa.check(helperCaption(qa) === 'Helper' && qa.lua1(`return ${HOME}.team.cards[5].info.uid`) === ownWhelp, `with no helpers received the card is Alice's own helper again (${helperCaption(qa)})`);
-  qa.clickRegion(`${HOME}.team.cards[5]`, 'the slot-5 card with an empty roster');
-  qa.check(qa.screen() === 'team', 'it opens the Team screen, as before');
+  qa.check(helperCaption(qa) === 'Helpers' && qa.lua1(`return ${HOME}.team.cards[6].info == nil`) === true, `with no guild helpers received slot 6 is empty, the adventurers still on offer (${helperCaption(qa)})`);
+  qa.clickRegion(`${HOME}.team.cards[6]`, 'the slot-6 card with an empty roster');
+  qa.check(panelShown(qa), 'the picker opens: the wandering adventurers are always there');
+  qa.clickRegion(`${helpersPanel}.done`, 'Done');
+  qa.clickRegion(`${HOME}.team.edit`, 'Edit team');
+  qa.check(qa.screen() === 'team', 'Edit team opens the Team screen');
+  // #62: the Team screen's slot-6 card opens the helper list on Home (no bounce back to Team).
+  qa.clickRegion(`${TEAMS}.slots[6]`, "the Team screen's slot-6 card");
+  qa.check(qa.screen() === 'home' && panelShown(qa), `it opens the helper list on Home (screen ${qa.screen()})`);
+  qa.check(qa.lua1(`local n = 0 for _, c in ipairs(${helpersPanel}.list.cells) do if c:IsVisible() and c.helper and c.helper.source == "adventurer" then n = n + 1 end end return n`) === 3, 'with the three wandering adventurers');
+  qa.clickRegion(`${helpersPanel}.done`, 'Done');
   toHome(qa);
 
-  // --- Ask again: Gromm answers the request and Alice's list fills; Use mine puts a borrowed helper back.
+  // --- Ask again: Gromm answers the request and Alice's list fills; clicking Borrowed again puts the helper back.
   qa.w.link(peer.w);   // links survive a /reload; this is a no-op that documents the dependency
   tickBoth(qa, peer, 3000);   // Gromm's client catches up on what arrived while only Alice's clock ran
   const peerSent = sends(peer);
@@ -5258,17 +5317,17 @@ scenario('helpers', 'GUILD HELPERS (#39): two linked clients exchange helpers at
   const again = qa.lua1('return PP_NS.UI.Data.requestHelpers()');
   qa.check(again === false, 'a second request right away is refused (one per 30 s)');
   toHome(qa);
-  qa.check(helperCaption(qa) === 'Guild (1)', `the card offers it (${helperCaption(qa)})`);
-  qa.clickRegion(`${HOME}.team.cards[5]`, 'the slot-5 card');
+  qa.check(helperCaption(qa) === 'Helpers', `the card offers it with the adventurers (${helperCaption(qa)})`);
+  qa.clickRegion(`${HOME}.team.cards[6]`, 'the slot-6 card');
   qa.clickRegion(`${helpersPanel}.list.cells[1].borrow`, 'Borrow');
   qa.check(qa.lua1(`return ${NET}.Picked() ~= nil`) === true, 'borrowed');
-  qa.clickRegion(`${helpersPanel}.mine`, 'Use mine');
-  qa.check(qa.lua1(`return ${NET}.Picked() == nil`) === true && plain(qa.lua1(`return ${helpersPanel}.status:GetText()`)) === 'Your own helper is back in slot 5.', `Use mine puts Alice's own helper back (${plain(qa.lua1(`return ${helpersPanel}.status:GetText()`))})`);
-  qa.check(qa.lua1(`return ${helpersPanel}.mine:IsOn()`) === false && plain(qa.lua1(`return ${helpersPanel}.list.cells[1].borrow.label:GetText()`)) === 'Borrow', 'the buttons follow');
+  qa.clickRegion(`${helpersPanel}.list.cells[1].borrow`, 'Borrowed (put it back)');
+  qa.check(qa.lua1(`return ${NET}.Picked() == nil`) === true && plain(qa.lua1(`return ${helpersPanel}.status:GetText()`)) === 'No helper for your next run. Slot 6 stays empty.', `Borrowed puts the borrowed helper back (${plain(qa.lua1(`return ${helpersPanel}.status:GetText()`))})`);
+  qa.check(plain(qa.lua1(`return ${helpersPanel}.list.cells[1].borrow.label:GetText()`)) === 'Borrow', 'the buttons follow');
   // Share next: Alice shares her second member; Gromm sees the change.
   qa.clickRegion(`${helpersPanel}.own.next`, 'Share next');
   qa.check(qa.lua1('return PP_NS.Game.sharedHelper(PuzzlesPeonsDB).key') === 'murloc_forager', 'Share next moves to the second member');
-  qa.check(/^Now sharing Murloc Forager with the guild\.$/.test(plain(qa.lua1(`return ${helpersPanel}.status:GetText()`))), `and says so (${plain(qa.lua1(`return ${helpersPanel}.status:GetText()`))})`);
+  qa.check(/^Now sharing Murloc Forager\.$/.test(plain(qa.lua1(`return ${helpersPanel}.status:GetText()`))), `and says so (${plain(qa.lua1(`return ${helpersPanel}.status:GetText()`))})`);
   tickBoth(qa, peer, 8000);
   // Any skill level: the run Alice just won may have recruited a duplicate Forager (it depends on the drops).
   qa.check(/^Alice Peon=murloc_forager:\d+:\d+$/.test(rosterKeys(peer)), `Gromm's list follows (${rosterKeys(peer)})`);
@@ -5278,7 +5337,7 @@ scenario('helpers', 'GUILD HELPERS (#39): two linked clients exchange helpers at
   qa.hoverSweep();
   qa.clickRegion(`${helpersPanel}.done`, 'Done');
   // The shade closes the panel too, and Escape (the window) never leaves it half open.
-  qa.clickRegion(`${HOME}.team.cards[5]`, 'the slot-5 card');
+  qa.clickRegion(`${HOME}.team.cards[6]`, 'the slot-6 card');
   qa.w.click(...qa.w.centerOf(qa.w.getFrame('PuzzlesPeonsFrame')).map((v, i) => v + (i === 0 ? 0 : 300)));
   qa.advance(50);
   qa.check(!panelShown(qa), 'a click on the shade closes the panel');
@@ -5289,7 +5348,7 @@ scenario('helpers', 'GUILD HELPERS (#39): two linked clients exchange helpers at
   qa.w.receiveAddonMessage(qa.lua1(`return ${P}`), `H:1:${longKey}:${longLevel}:0:`, 'GUILD', 'Verylongfirstname Verylongsurnamehere');
   qa.w.advance(500);
   toHome(qa);
-  qa.clickRegion(`${HOME}.team.cards[5]`, 'the slot-5 card');
+  qa.clickRegion(`${HOME}.team.cards[6]`, 'the slot-6 card');
   const longRow = rowOf(longName);
   if (qa.check(!!longRow, `the long-named helper is listed (${longName})`)) qa.clickRegion(`${helpersPanel}.list.cells[${longRow}].borrow`, 'Borrow the long-named helper');
   qa.clickRegion(`${helpersPanel}.done`, 'Done');
@@ -5321,6 +5380,115 @@ scenario('helpers', 'GUILD HELPERS (#39): two linked clients exchange helpers at
 });
 
 // ---------------------------------------------------------------------------------------------------------------
+scenario('friendhelpers', 'FRIEND HELPERS (#61): reciprocal WoW friends exchange whispers outside a guild, Puzzles friends can be added and removed, and offline records survive reload and expire', (ctx) => {
+  const qa = ctx.make({ seed: 611, playerName: 'Alice Peon', inGuild: false });
+  const peer = new QA('friendhelpers-peer', { seed: 612, playerName: 'Brynn Stone', inGuild: false });
+  qa.chooseStarter('murloc');
+  peer.chooseStarter('kobold');
+  qa.lua1('PuzzlesPeonsDB.profile.tutorial.drag = true; return 1');
+  toHome(qa);
+
+  const panel = helpersPanel;
+  const helperCard = `${HOME}.team.cards[PP_NS.UI.Data.helperSlot()]`;
+  const friends = `${panel}.friendsPanel`;
+  const source = (row) => qa.lua1(`return ${panel}.list.cells[${row}].source:GetText()`);
+  const prefix = qa.lua1('return PP_NS.Helpers.PREFIX');
+  const inject = (name, text, channel = 'WHISPER') => {
+    qa.w.receiveAddonMessage(prefix, text, channel, name);
+    qa.advance(1100);
+  };
+  const rowCount = () => qa.lua1('return #PP_NS.UI.Data.helperList()');
+  qa.clickRegion(helperCard, 'Helper with an empty list');
+  // Merged with #62: with no friends or guildmates the picker still holds the day's three wandering adventurers.
+  qa.check(panelShown(qa) && rowCount() === 3 && qa.lua1('for _, h in ipairs(PP_NS.UI.Data.helperList()) do if h.source ~= "adventurer" then return false end end return true') === true,
+    `the picker opens with only the three wandering adventurers (${rowCount()} rows)`);
+  qa.clickRegion(`${panel}.friends`, 'Friends');
+  qa.check(qa.exact('Your Puzzles friends list is empty.').length === 1, 'the empty Friends panel opens');
+  qa.clickRegion(`${friends}.input`, 'Character name');
+  qa.w.typeText('Alda-OtherRealm\n');
+  qa.check(qa.lua1('return PuzzlesPeonsDB.helperFriends["alda-otherrealm"]') === 'Alda-OtherRealm', 'Enter adds a realm-qualified Puzzles friend to the account save');
+  qa.check(qa.exact('Friend added.').length === 1, 'the panel confirms the add');
+  qa.clickRegion(`${friends}.back`, 'Back');
+  qa.check(panelShown(qa) && qa.exact('Available helpers').length === 1, 'Back returns to the picker');
+  const menu = qa.w.playerMenu({ unit: 'target', name: 'Rook', fullName: 'Rook-Emulator' });
+  const entry = menu.find((item) => item.text === 'Add as Puzzles friend');
+  qa.check(!!entry && qa.w.playerMenu({ name: 'Rook' }).length === 0, 'the context action needs a player unit with a usable address');
+  if (entry) {
+    qa.w.setCombat(true);
+    entry.click();
+    qa.w.setCombat(false);
+    qa.check(qa.lua1('return PuzzlesPeonsDB.helperFriends["rook-emulator"] == nil') === true, 'a menu action queued before combat cannot add a friend in combat');
+    qa.open(); toHome(qa);
+    if (!panelShown(qa)) qa.clickRegion(helperCard, 'Open helper picker');
+    entry.click();
+    qa.check(qa.lua1('return PuzzlesPeonsDB.helperFriends["rook-emulator"]') === 'Rook-Emulator', 'the supported player menu adds a Puzzles friend');
+    qa.clickRegion(`${panel}.friends`, 'Friends after menu add');
+    qa.clickRegion(`${friends}.list.cells[2].remove`, 'Remove menu friend');
+    qa.clickRegion(`${friends}.back`, 'Back after menu add');
+  }
+
+  qa.w.link(peer.w);
+  qa.w.setWowFriends([{ name: 'Brynn Stone', connected: true }, { name: 'Dara', connected: false }]);
+  peer.w.setWowFriends([{ name: 'Alice Peon', connected: true }]);
+  tickBoth(qa, peer, 32000);
+  const whispers = (q) => q.w.addonLog.filter((e) => e.chatType === 'WHISPER');
+  qa.check(whispers(qa).some((e) => e.text === 'R:1' && e.target === 'Brynn Stone' && e.result === 0), 'an online WoW friend receives a request');
+  qa.check(whispers(peer).some((e) => e.text.startsWith('H:1:') && e.target === 'Alice Peon' && e.result === 0), 'the peer answers by whisper');
+  qa.check(whispers(qa).every((e) => ['Brynn Stone', 'Alda-OtherRealm'].includes(e.target)), 'only friends are contacted, and offline WoW entries are skipped');
+  qa.check(whispers(qa).every((e, i, all) => i === 0 || e.time - all[i - 1].time >= 4.9), 'whisper attempts respect the send gap');
+
+  inject('Brynn Stone-OtherRealm', 'H:1:black_whelp:9:0:');
+  inject('Intruder', 'R:1');
+  inject('Dara', 'H:1:unknown:9:0:');
+  qa.check(dropped(qa, 'notFriend') === 2 && dropped(qa, 'unknownCreature') === 1, 'nonfriends, cross-realm homonyms and unknown creatures are rejected');
+  qa.w.receiveAddonMessage(prefix, 'H:1:water_elemental:12:0:a1', 'WHISPER', 'Alda-OtherRealm');
+  qa.w.receiveAddonMessage(prefix, 'H:1:black_whelp:9:0:', 'WHISPER', 'Alda-OtherRealm');
+  qa.advance(1100);
+  qa.check(dropped(qa, 'rateLimited') >= 1, 'a burst from a friend is rate limited');
+  qa.w.setWowFriends([{ name: 'Brynn Stone', connected: true }, { name: 'Alda-OtherRealm', connected: false }]);
+  qa.w.advanceServerTime(120);
+  inject('Guildmate', 'H:1:black_whelp:9:0:', 'GUILD');
+  inject('Brynn Stone', 'H:1:kobold_geomancer:1:0:', 'GUILD');
+  qa.check(rowCount() === 6, `a friend in both rosters has one row (3 network rows and 3 adventurers: ${rowCount()})`);
+  qa.check(source(1) === 'WoW friend, online (just now)' && source(2) === 'WoW friend, cached (2m ago)' && source(3) === 'Guildmate', 'the picker lists online then cached friends, then guildmates');
+  qa.w.runSlash('/pp check');
+  for (let t = 0; t < 10000 && !qa.lua1('return PuzzlesPeonsDB.selfCheck and PuzzlesPeonsDB.selfCheck.done'); t += 250) qa.advance(250);
+  qa.check(qa.lua1(`local report = PuzzlesPeonsDB.selfCheck
+    for _, item in ipairs(report.results.api.items) do
+      if item.what == "WoW friends list" then return item.readable == 2 end
+    end`) === true, '/pp check reports readable WoW friends');
+  qa.check(qa.lua1(`for _, item in ipairs(PuzzlesPeonsDB.selfCheck.results.api.items) do
+    if item.what == "addon message prefix registered" then return item.lastWhisperResultName == "Success" end
+  end`) === true, '/pp check reports the observed whisper result without sending a probe');
+  qa.lua1(`${HOME}:RefreshHelpers(); return 1`);
+  qa.check(rowCount() === 6 && source(4) === 'Wandering adventurer' && source(6) === 'Wandering adventurer', "#62's adventurers follow the network helpers");
+  qa.clickRegion(`${panel}.list.cells[4].borrow`, 'Borrow a wandering adventurer');
+  qa.check(qa.lua1('return PP_NS.UI.Data.pickedHelper().source') === 'adventurer', 'an adventurer is available to the next run');
+  qa.clickRegion(`${panel}.list.cells[4].borrow`, 'Borrowed: put the adventurer back');
+  qa.check(qa.lua1('return PP_NS.UI.Data.pickedHelper() == nil') === true, 'clicking Borrowed again puts it back (no helper)');
+
+  qa.w.unlink(peer.w);
+  qa.w.setWowFriends([{ name: 'Brynn Stone', connected: false }]);
+  qa.advance(500);
+  qa.reload();
+  qa.open();
+  toHome(qa);
+  qa.clickRegion(helperCard, 'Helper after reload');
+  qa.check(source(1) === 'Puzzles friend, cached (2m ago)' && source(2) === 'WoW friend, cached (just now)', 'both offline records survive reload and retain their ages and sources');
+  qa.clickRegion(`${panel}.list.cells[1].borrow`, 'Borrow an offline helper');
+  qa.check(qa.lua1('return PP_NS.UI.Data.pickedHelperRecord().key') === 'water_elemental', 'the cached helper is selected for the next run');
+  qa.clickRegion(`${panel}.friends`, 'Friends after reload');
+  qa.clickRegion(`${friends}.list.cells[1].remove`, 'Remove Puzzles friend');
+  qa.clickRegion(`${friends}.back`, 'Back after removal');
+  qa.check(qa.lua1('return PuzzlesPeonsDB.helperFriends == nil and PP_NS.UI.Data.pickedHelperRecord() == nil') === true, 'removing a friend removes their cached pick');
+  qa.w.advanceServerTime(7 * 86400);
+  qa.lua1(`${HOME}:RefreshHelpers(); return 1`);
+  qa.check(qa.lua1('return #PP_NS.HelperNet.List() == 0 and PuzzlesPeonsDB.helperCache == nil') === true, 'seven days expires and prunes the remaining offline record');
+  qa.hoverSweep();
+  peer.harvest('friend transport');
+  qa.check(peer.failed === 0, 'the whisper peer had no Lua errors');
+});
+
 // Candles (#42): the currency earned by ordinary play. World events are fired by the emulator's world helpers
 // (qa.w.killUnit, turnInQuest, levelUp, discoverArea, killBoss, finishMatch) with the client's payloads; the
 // server clock is pinned and moved by hand.
@@ -5524,7 +5692,7 @@ scenario('candles', 'Candles (#42) through the real UI and emulated world events
   qa.advance(600);
   qa.check(qa.battleBusy() === true && qa.lua1('return PP_NS.Toasts.Blocked()') === 'battle', 'the toast is held back by the battle screen');
   let early = false;
-  for (let t = 0; t < 3000 && qa.battleBusy(); t += 50) { qa.advance(50); if (qa.battleBusy() && candleToast(qa).shown) early = true; }
+  for (let t = 0; t < 9000 && qa.battleBusy(); t += 50) { qa.advance(50); if (qa.battleBusy() && candleToast(qa).shown) early = true; }
   qa.check(!early, 'no toast while the battle screen is busy');
   qa.advance(1200);
   toast = candleToast(qa);
@@ -5535,12 +5703,13 @@ scenario('candles', 'Candles (#42) through the real UI and emulated world events
   qa.check(candleHeader(qa) === '30', `the header follows (${candleHeader(qa)})`);
   w.setInstance(null);
   // A toast that is up when the next drag starts steps aside, and comes back when that move is over.
+  // (A move that clears a floor walks on, and before a boss floor plays the WARNING, #59: up to about 6 s at full animation.)
   if (qa.runExists()) {
     qa.check(candleToast(qa).shown === true, 'the toast is still up');
     qa.drag(qa.plan());
     qa.check(candleToast(qa).shown === false && candleToast(qa).queued === 1, `a drag takes the toast away (${JSON.stringify(candleToast(qa))})`);
     let during = false;
-    for (let t = 0; t < 3000 && qa.battleBusy(); t += 50) { qa.advance(50); if (qa.battleBusy() && candleToast(qa).shown) during = true; }
+    for (let t = 0; t < 9000 && qa.battleBusy(); t += 50) { qa.advance(50); if (qa.battleBusy() && candleToast(qa).shown) during = true; }
     qa.check(!during, 'and it stays away while the move resolves');
     if (qa.runExists()) {
       qa.advance(1500);
@@ -8361,7 +8530,7 @@ scenario('awaken54', 'AWAKENING UNLOCKS (#54) through the real UI: a new starter
   qa.check(qa.lua1(`local r = ${NET}.List()[1]; return r and (r.key .. ":" .. tostring(r.awoken))`) === 'water_elemental:1', 'the record keeps the count');
   qa.lua1(`assert(${NET}.Pick(${NET}.List()[1].norm)); return 1`);
   toHome(qa);
-  tip = qa.tipOf(`${HOME}.team.cards[5]`);
+  tip = qa.tipOf(`${HOME}.team.cards[6]`);
   qa.check(/Awakenings \(1\/3\)/.test(tip), `the borrowed helper's card counts 1/3 (${(tip.match(/Awakenings \([^)]*\)/) || [''])[0]})`);
   qa.unhover();
   if (!qa.startDungeon('elwynn')) return;
@@ -8465,6 +8634,324 @@ function polish53Scenario(ctx, uiScale) {
 }
 scenario('polish53', 'the late systems open when they become useful, one hint at a time; one shown-stats number; no Train in a run; badges by name; Candles wording; a reset closes them again (#53)', (ctx) => polish53Scenario(ctx, 1));
 scenario('polish53Small', 'the same at UI scale 0.64', (ctx) => polish53Scenario(ctx, 0.64));
+
+// ---- #58 the PAD-style turn count. Ten (or four) ready matches on the board, so one swap resolves them all; a five-colour
+// team led by a static x3 leader with a x2-at-3-combos helper in slot 6 (#62) (test leaders: state set-up only).
+const PACE_TEN = ['FFFIII', 'NNNLLL', 'FFFIII', 'NNNLLL', 'DDDHHH'];
+const PACE_FOUR = ['FFFIII', 'NNNLLL', 'DINLDI', 'NLDINL', 'DINLDI'];
+function paceSetup(qa, rows) {
+  qa.lua1(`local ns = PP_NS; local r = PuzzlesPeonsDB.run
+    ns.Leaders.qa_pace_lead = { name = "Pace Lead", effects = { { kind = "stat", atk = 3 } } }
+    ns.Leaders.qa_pace_help = { name = "Pace Help", effects = { { kind = "combos", n = 3, atk = 2 } } }
+    ns.Leaders.qa_pace_none = { name = "None", effects = {} }
+    -- A team of six (#62): five own members, then the helper in slot 6.
+    local attrs = { "fire", "frost", "nature", "shadow", "holy", "fire" }
+    local base = r.team[1]
+    for i = 1, 6 do
+      local m = ns.Util.deepCopy(base); m.attr = attrs[i]; m.sub = nil; m.atk = 120 + 10 * i; m.bound = 0
+      m.helper, m.borrowed = nil, nil
+      m.cd = m.cdMax or 5
+      m.leader = (i == 1) and "qa_pace_lead" or ((i == 6) and "qa_pace_help" or "qa_pace_none")
+      r.team[i] = m
+    end
+    r.team[6].helper = true; r.team[6].uid = nil; r.team[6].borrowed = { from = "Mira Coppervein", source = "adventurer" }
+    for _, e in ipairs(r.enemies) do e.hp, e.maxHp = 900000, 900000; e.cd = 9 end
+    r.target = 1
+    r.hp = r.maxHp
+    r.board = ns.Board.fromRows({ "${rows.join('","')}" })
+    local TC = ns.BattleUI.TurnCount
+    PP_PROBE.pace = { stamps = {}, flash = 0 }
+    if not PP_PROBE.paceHooked then
+      PP_PROBE.paceHooked = true
+      local st, fl = TC.stamp, TC.bigFlash
+      TC.stamp = function(i, slot, label, mult, ...)
+        table.insert(PP_PROBE.pace.stamps, slot .. ":" .. label .. " " .. ns.Util.fmtMult(mult))
+        return st(i, slot, label, mult, ...)
+      end
+      TC.bigFlash = function(...) PP_PROBE.pace.flash = PP_PROBE.pace.flash + 1; return fl(...) end
+      local G = ns.Game; local orig = G.submitMove
+      G.submitMove = function(...) local a, b, c = orig(...); PP_PROBE.paceEvents = a; return a, b, c end
+    end
+    ns.Screens.battle._sync(false); return 1`);
+  qa.advance(200);
+}
+// One sample of the turn as it plays: banner, subline, cards whose remembered value is not their base stage (read at the
+// banner's first frame), whether every attacking card shows its attack total, enemy 1's hit number, busy, the clock.
+const PACE_SAMPLE = `local S = PP_NS.Screens.battle._state(); local bn = S.banner
+  local up = bn:IsShown() and bn:GetAlpha() > 0.05
+  local badBase, all, any = 0, true, false
+  for i, c in ipairs(S.cards) do
+    local st = S.plan and S.plan.stages and S.plan.stages[i]
+    if st and st.total > 0 then
+      any = true
+      if math.abs((c.shown or 0) - st.base) > 0.01 then badBase = badBase + 1 end
+      if not (c.preview:IsShown() and c.preview:GetText() == PP_NS.Util.fmtInt(st.total)) then all = false end
+    end
+  end
+  local hit = ""
+  for _, r in ipairs(S.hitLanes and S.hitLanes[1] or {}) do if r.f:IsShown() and not r.f.gone then hit = r.f.text:GetText() end end
+  return table.concat({ up and bn.text:GetText() or "", up and bn.sub:GetText() or "", badBase, (any and all) and 1 or 0, hit,
+    S.busy and 1 or 0, string.format("%.3f", GetTime()) }, "|")`;
+function paceWatch(qa, maxMs = 9000) {
+  const out = { banner: '', sub: '', badBase: -1, totals: false, hits: [], bannerAt: null, firstHitAt: null, endAt: null };
+  for (let t = 0; t < maxMs; t += 20) {
+    qa.advance(20);
+    const [bt, sub, badBase, totals, hit, busy, now] = qa.lua1(PACE_SAMPLE).split('|');
+    if (bt && out.bannerAt === null) { out.banner = bt; out.sub = sub; out.badBase = Number(badBase); out.bannerAt = Number(now); }
+    if (totals === '1') out.totals = true;
+    if (hit && (!out.hits.length || out.hits[out.hits.length - 1] !== hit)) {
+      out.hits.push(hit);
+      if (out.firstHitAt === null) out.firstHitAt = Number(now);
+    }
+    if (busy === '0' && t > 300) { out.endAt = Number(now); break; }
+  }
+  return out;
+}
+// The banner and subline the core's comboTotal event calls for ("11 Combos!", "x3.5 combo bonus").
+const paceBanner = (qa) => qa.lua1(`for _, e in ipairs(PP_PROBE.paceEvents or {}) do
+    if e.type == "comboTotal" then return e.combos .. " Combos!|" .. PP_NS.Util.fmtMult(e.mult) .. " combo bonus" end
+  end return "|"`).split('|');
+// The core's damage on enemy 1 this turn (every attack's hits on it, absorbed heals left out).
+const paceCoreHit = (qa) => qa.lua1(`local sum = 0
+  for _, e in ipairs(PP_PROBE.paceEvents or {}) do
+    if e.type == "attack" then for _, t in ipairs(e.targets or {}) do if t.enemy == 1 and not t.absorbed then sum = sum + (t.amount or 0) end end end
+  end
+  return PP_NS.Util.fmtInt(sum)`);
+const paceRest = (qa) => qa.lua1(`local S = PP_NS.Screens.battle._state()
+  local n = 0
+  for _, f in ipairs(S.stamps or {}) do if f:IsShown() then n = n + 1 end end
+  if S.bigFlash and S.bigFlash:IsShown() then n = n + 10 end
+  for _, c in ipairs(S.cards) do if c.preview:IsShown() then n = n + 100 end end
+  local _, _, _, x, y = S.inner:GetPoint(1)
+  if math.abs(x or 0) > 0.01 or math.abs(y or 0) > 0.01 then n = n + 1000 end
+  return n`);
+
+scenario('pace58', 'THE TURN COUNT (#58) through the real UI: a 10-combo swap ticks each card up to its share before the multipliers, "10 Combos!" slams in with "x3.25 combo bonus", a white flash, the Leader x3 and Helper x2 stamps on the leader and the helper, the cards race to the core\'s attack totals, enemy 1\'s one hit number counts up to the core\'s sum; a 4-combo turn has no flash; a click mid-count skips to the committed end with nothing left over; reduced and minimal shorten the count; damage numbers off hide the hit number', (ctx) => {
+  const qa = ctx.make({ seed: 5801, uiScale: 1 });
+  qa.chooseStarter('peon');
+  qa.startDungeon('elwynn');
+  paceSetup(qa, PACE_TEN);
+  const pres0 = qa.lua1('return PP_PROBE.logs');
+  qa.drag([29, 30]);
+  const ten = paceWatch(qa);
+  const want = paceBanner(qa);
+  qa.check(ten.banner === want[0] && ten.sub === want[1] && /^1\d Combos!$/.test(ten.banner), `the total banner: "${ten.banner}" / "${ten.sub}" (core: ${want.join(' / ')})`);
+  qa.check(ten.badBase === 0, `at the banner every card holds its share before the combo bonus and leader skills (${ten.badBase} off)`);
+  qa.check(ten.totals, 'the cards race to the core\'s attack totals before the attacks fly');
+  const stamps = qa.lua1('return table.concat(PP_PROBE.pace.stamps, ",")');
+  qa.check(stamps === '1:Leader x3,6:Helper x2', `the stamps land on the leader and the helper (${stamps})`);
+  qa.check(qa.lua1('return PP_PROBE.pace.flash') === 1, 'a 10+ combo turn flashes once');
+  const core = paceCoreHit(qa);
+  qa.check(ten.hits.length >= 2 && ten.hits[ten.hits.length - 1] === core, `enemy 1's number counts up to the core's ${core} (${ten.hits.slice(-4).join(' > ')})`);
+  qa.check(paceRest(qa) === 0, `at rest after the turn: no stamp, flash, card number or offset (${paceRest(qa)})`);
+  const fullHold = ten.firstHitAt - ten.bannerAt;
+  ctx.info.push(`full: banner to first hit ${fullHold.toFixed(2)} s, ${ten.hits.length} hit counts`);
+  qa.check(qa.lua1('return PP_PROBE.logs') > pres0, 'the turn was presented');
+
+  // A 4-combo turn: the helper still fires (3+ combos), no flash.
+  qa.settle();
+  qa.advance(2500);
+  paceSetup(qa, PACE_FOUR);
+  qa.drag([25, 26]);
+  const four = paceWatch(qa);
+  qa.check(/^\d+ Combos!$/.test(four.banner) && qa.lua1('return PP_PROBE.pace.flash') === 0, `a ${four.banner} turn has no flash`);
+
+  // Skip: a click on the stage while a stamp shows ends the turn on the committed state at once.
+  qa.settle();
+  paceSetup(qa, PACE_TEN);
+  const turn = qa.lua1('return PuzzlesPeonsDB.run.turn');
+  const stampUp = 'local S = PP_NS.Screens.battle._state(); return S.stamps and S.stamps[1] and S.stamps[1]:IsShown() or false';
+  qa.drag([29, 30]);
+  for (let t = 0; t < 4000; t += 20) {
+    qa.advance(20);
+    if (qa.lua1(stampUp)) break;
+  }
+  qa.check(qa.lua1(stampUp), 'a stamp is showing before the skip');
+  qa.clickRegion('PP_NS.Screens.battle._state().skip', 'the skip catcher');
+  qa.advance(100);
+  qa.check(!qa.battleBusy(), 'the click skipped to the end');
+  qa.check(paceRest(qa) === 0, `skipped: no stamp, flash, card number or offset left (${paceRest(qa)})`);
+  qa.check(qa.lua1('return PuzzlesPeonsDB.run.turn') === turn + 1, 'the committed turn stands');
+  qa.check(qa.lua1('local S = PP_NS.Screens.battle._state(); return S.slots[1].hp.value == PuzzlesPeonsDB.run.enemies[1].hp'),
+    'enemy 1\'s HP bar shows the committed HP');
+  qa.harvest('pace58 full');
+
+  // Reduced and minimal: the same turn holds the count for less (k 0.6 and 0.15).
+  const holds = { full: fullHold };
+  for (const anim of ['reduced', 'minimal']) {
+    const q = new QA('pace58-' + anim, { seed: 5801, uiScale: 1, anim });
+    q.chooseStarter('peon');
+    q.startDungeon('elwynn');
+    paceSetup(q, PACE_TEN);
+    q.drag([29, 30]);
+    const w = paceWatch(q);
+    holds[anim] = w.firstHitAt - w.bannerAt;
+    q.check(w.banner === paceBanner(q)[0] && w.hits.length >= 1, `${anim}: the banner and the hit number show (${w.banner}, ${w.hits.length})`);
+    q.check(q.lua1('return table.concat(PP_PROBE.pace.stamps, ",")') === '1:Leader x3,6:Helper x2', `${anim}: the stamps still land`);
+    if (anim === 'minimal') {
+      // Damage numbers off: the turn plays without a hit number.
+      q.settle();
+      q.advance(2500);   // the last turn's number has faded
+      q.lua1('PuzzlesPeonsDB.settings.showDamageNumbers = false; return 1');
+      paceSetup(q, PACE_FOUR);
+      q.drag([25, 26]);
+      const off = paceWatch(q);
+      q.check(off.hits.length === 0, `damage numbers off: no hit number (${off.hits.join(',')})`);
+    }
+    q.harvest('pace58 ' + anim);
+    qa.checks += q.checks; qa.failed += q.failed; qa.failures.push(...q.failures);
+  }
+  ctx.info.push(`hold: full ${holds.full.toFixed(2)} s, reduced ${holds.reduced.toFixed(2)} s, minimal ${holds.minimal.toFixed(2)} s`);
+  qa.check(holds.full > holds.reduced && holds.reduced > holds.minimal && holds.minimal < 0.5, `the count shortens with the setting (${JSON.stringify(holds)})`);
+});
+
+// ---- #59 the walk between floors and the boss WARNING. Each floor is cleared by one real swap: the floor's enemies are
+// set to 1 HP with no statuses (state set-up), and the five-colour team of paceSetup hits them.
+function paceKillFloor(qa) {
+  paceSetup(qa, PACE_FOUR);
+  qa.lua1(`local r = PuzzlesPeonsDB.run
+    for _, e in ipairs(r.enemies) do e.hp = 1; e.status = {}; e.cd = 9 end
+    if not PP_PROBE.warnHooked then
+      PP_PROBE.warnHooked = true; PP_PROBE.warns = 0
+      local S = PP_NS.Sound; local orig = S.Play
+      S.Play = function(key, ...) if key == "bossWarn" then PP_PROBE.warns = PP_PROBE.warns + 1 end return orig(key, ...) end
+    end
+    PP_PROBE.warns = 0
+    PP_NS.Screens.battle._sync(false); return 1`);
+  qa.drag([25, 26]);
+}
+// One sample of the walk and the alert as they play.
+const WALK_SAMPLE = `local S = PP_NS.Screens.battle._state()
+  local lab = (S.walkLabel and S.walkLabel:IsShown() and S.walkLabel:GetAlpha() > 0.05) and S.walkLabel.text:GetText() or ""
+  local bob = 0
+  for _, c in ipairs(S.cards) do local _, _, _, _, y = c:GetPoint(1); bob = math.max(bob, math.abs((y or 0) - c.baseY)) end
+  local tex = (S.layersPainted and S.layerTex and S.layerTex[1] and S.layerTex[1][1]) or S.stageBg
+  local _, _, _, lx = tex:GetPoint(1)
+  local a = S.alert
+  local alert = (a and a.mid:IsShown()) and a.mid.sub:GetText() or ""
+  local bands = (a and a.top:IsShown()) and 1 or 0
+  return table.concat({ lab, string.format("%.1f", bob), string.format("%.2f", lx or 0), alert, bands, S.busy and 1 or 0,
+    string.format("%.3f", GetTime()), PP_PROBE.warns or 0, S.layersPainted and 1 or 0 }, "|")`;
+function walkWatch(qa, { until = null, maxMs = 12000 } = {}) {
+  const out = { labels: new Set(), bob: 0, xs: new Set(), alert: '', bands: false, alertFrom: null, alertTo: null, warns: 0, painted: false, stopped: false };
+  for (let t = 0; t < maxMs; t += 20) {
+    qa.advance(20);
+    const [lab, bob, lx, alert, bands, busy, now, warns, painted] = qa.lua1(WALK_SAMPLE).split('|');
+    if (lab) out.labels.add(lab);
+    out.bob = Math.max(out.bob, Number(bob));
+    out.xs.add(lx);
+    if (alert) { out.alert = alert; if (out.alertFrom === null) out.alertFrom = Number(now); out.alertTo = Number(now); }
+    if (bands === '1') out.bands = true;
+    if (painted === '1') out.painted = true;
+    out.warns = Number(warns);
+    if (until && until({ lab, alert })) { out.stopped = true; return out; }
+    if (busy === '0' && t > 300) break;
+  }
+  return out;
+}
+// Nothing of the walk or the alert left: label and alert hidden, cards at their base, the floor's enemies shown.
+const walkRest = (qa) => qa.lua1(`local S = PP_NS.Screens.battle._state(); local r = PuzzlesPeonsDB.run
+  local bad = {}
+  if S.walkLabel and S.walkLabel:IsShown() then bad[#bad + 1] = "label" end
+  local a = S.alert
+  if a and (a.mid:IsShown() or a.top:IsShown() or a.dim:IsShown() or a.red:IsShown()) then bad[#bad + 1] = "alert" end
+  for i, c in ipairs(S.cards) do local _, _, _, x, y = c:GetPoint(1); if math.abs(y - c.baseY) > 0.01 then bad[#bad + 1] = "card" .. i end end
+  local shown = 0
+  for i = 1, 3 do if S.slots[i]:IsShown() and S.slots[i]:GetAlpha() > 0.3 then shown = shown + 1 end end
+  if shown ~= #r.enemies then bad[#bad + 1] = "slots " .. shown .. "/" .. #r.enemies end
+  if S.floorText:GetText() ~= ("Floor " .. r.floor .. "/" .. r.floors) then bad[#bad + 1] = S.floorText:GetText() end
+  return #bad == 0 and "ok" or table.concat(bad, ",")`);
+const bossName = (qa) => qa.lua1(`for _, e in ipairs(PuzzlesPeonsDB.run.enemies) do if e.boss then return e.name end end return ""`);
+
+scenario('pace59', 'THE WALK AND THE BOSS ALERT (#59) through the real UI, in the Deadmines: a floor clear walks on (the stage scrolls, the cards bob, "Floor 2 / 6" slides through, the next enemies step in); every boss floor has a red pip, mid-dungeon ones included; before Rhahk\'zor (floor 3) the stage dims, the stripes run, WARNING pulses three times with the alarm and "<boss> approaches" shows; a click mid-walk skips to the committed floor; a /reload mid-alert resumes on the committed floor; the painted Deadmines layers (#60) scroll at their own speeds with no shade over them; the minimal setting keeps a brief flash', (ctx) => {
+  const qa = ctx.make({ seed: 5901, uiScale: 1 });
+  qa.chooseStarter('kobold');
+  setupTeam(qa, ['fire_elemental', 'water_elemental', 'earth_elemental', 'human_peasant', 'defias_bandit'], 30);
+  // Floors 1 to 5 play on the tinted fallback (the Deadmines entry held back); floor 5 -> 6 walks on #60's painted layers.
+  qa.lua1('PP_PROBE.dmArt = PP_NS.StageArt.deadmines; PP_NS.StageArt.deadmines = nil; return 1');
+  qa.startDungeon('deadmines');
+  qa.check(qa.lua1('return PP_NS.Screens.battle._state().layersPainted') === false, 'without an entry the stage is the tinted fallback');
+  const pips = qa.lua1('local S = PP_NS.Screens.battle._state(); local out = {} for i, p in ipairs(S.floorPips) do if p:IsShown() and p.isBoss then out[#out + 1] = i end end return table.concat(out, ",")');
+  qa.check(pips === '3,5,6', `every boss floor has a red pip, mid-dungeon ones included (${pips})`);
+
+  // Floor 1 -> 2: the walk.
+  paceKillFloor(qa);
+  const w2 = walkWatch(qa);
+  qa.check(w2.labels.has('Floor 2 / 6'), `"Floor 2 / 6" slides through (${[...w2.labels].join(',')})`);
+  qa.check(w2.bob >= 2, `the cards bob in step (${w2.bob} px)`);
+  qa.check(w2.xs.size >= 5, `the stage scrolls (${w2.xs.size} positions)`);
+  qa.check(w2.alert === '' && !w2.bands && w2.warns === 0, 'no alert before a normal floor');
+  qa.check(walkRest(qa) === 'ok', `floor 2 at rest (${walkRest(qa)})`);
+
+  // Floor 2 -> 3: Rhahk'zor, a mid-dungeon boss.
+  paceKillFloor(qa);
+  const w3 = walkWatch(qa);
+  const boss3 = bossName(qa);
+  qa.check(qa.lua1('return PuzzlesPeonsDB.run.floor') === 3 && boss3 !== '', `floor 3 has a boss (${boss3})`);
+  qa.check(w3.labels.has('Floor 3 / 6') && w3.alert === `${boss3} approaches` && w3.bands, `the alert: "${w3.alert}", stripes ${w3.bands}`);
+  qa.check(w3.warns === 3, `the alarm sounds three times (${w3.warns})`);
+  const fullAlert = w3.alertTo - w3.alertFrom;
+  qa.check(fullAlert >= 2.2, `the alert holds about 2.6 s at full animation (${fullAlert.toFixed(2)} s)`);
+  qa.check(qa.lua1('local S = PP_NS.Screens.battle._state(); return S.banner.text:GetText()') === 'BOSS', 'the BOSS banner still plays after it');
+  qa.check(walkRest(qa) === 'ok', `floor 3 at rest (${walkRest(qa)})`);
+  const sound = qa.lua1('local k, id = PP_NS.Sound.Resolve("bossWarn"); return tostring(k) .. ":" .. tostring(id)');
+  qa.check(sound !== 'nil:nil', `the alarm resolves (${sound})`);
+
+  // Floor 3 -> 4: a click mid-walk skips to the committed floor.
+  paceKillFloor(qa);
+  const w4 = walkWatch(qa, { until: (s) => s.lab !== '' });
+  qa.check(w4.stopped, 'the walk is under way');
+  qa.clickRegion('PP_NS.Screens.battle._state().skip', 'the skip catcher');
+  qa.advance(150);
+  qa.check(!qa.battleBusy() && qa.lua1('return PuzzlesPeonsDB.run.floor') === 4, 'skipped onto floor 4');
+  qa.check(walkRest(qa) === 'ok', `skipped: floor 4 at rest (${walkRest(qa)})`);
+
+  // Floor 4 -> 5 (Gilnid): a /reload mid-alert resumes on the committed floor.
+  paceKillFloor(qa);
+  const w5 = walkWatch(qa, { until: (s) => s.alert !== '' });
+  qa.check(w5.stopped, 'the alert is up before the /reload');
+  qa.reload(cov); qa.open(); qa.settle();
+  qa.check(qa.screen() === 'battle' && qa.lua1('return PuzzlesPeonsDB.run.floor') === 5, 'after /reload: the battle on floor 5');
+  qa.check(walkRest(qa) === 'ok', `after /reload: floor 5 at rest (${walkRest(qa)})`);
+
+  // Floor 5 -> 6 on the Deadmines' painted layers (#60, Content/StageArt.lua): they scroll at their own speeds.
+  // (The /reload above reloaded Content/StageArt.lua, so the entry may already be back.)
+  qa.lua1('PP_NS.StageArt.deadmines = PP_NS.StageArt.deadmines or PP_PROBE.dmArt; PP_NS.Screens.battle._sync(false); return 1');
+  const layered = qa.lua1(`local S = PP_NS.Screens.battle._state(); local n = 0
+    for li = 1, 3 do for _, t in pairs(S.layerTex[li] or {}) do if t:IsShown() then n = n + 1 end end end
+    return (S.layersPainted and 1 or 0) .. ":" .. (S.stageBg:IsShown() and 1 or 0) .. ":" .. n`);
+  qa.check(/^1:0:\d+$/.test(layered) && Number(layered.split(':')[2]) >= 6, `the painted layers replace the tinted stage (${layered})`);
+  qa.check(qa.lua1('return PP_NS.Screens.battle._state().stageShade:IsShown()') === false, 'no shade over the painted layers');
+  qa.check(qa.lua1(`local r, g, b = ${'PP_NS.Screens.battle._state()'}.stageBg:GetVertexColor(); return string.format("%.2f,%.2f,%.2f", r, g, b)`) === '0.55,0.52,0.68',
+    'the hidden stage texture keeps the Deadmines tint');
+  const before = qa.lua1('local S = PP_NS.Screens.battle._state(); local o = {} for li = 1, 3 do local _, _, _, x = S.layerTex[li][1]:GetPoint(1); o[li] = string.format("%.2f", x) end return table.concat(o, ",")');
+  paceKillFloor(qa);
+  const w6 = walkWatch(qa);
+  const after = qa.lua1('local S = PP_NS.Screens.battle._state(); local o = {} for li = 1, 3 do local _, _, _, x = S.layerTex[li][1]:GetPoint(1); o[li] = string.format("%.2f", x) end return table.concat(o, ",")');
+  qa.check(w6.painted && w6.xs.size >= 5 && w6.alert === `${bossName(qa)} approaches`, `the layered walk to the last boss (${w6.xs.size} positions, "${w6.alert}")`);
+  // Far 0.25 x 400 = 100 px, middle 0.6 x 400 = 240 px (tiles 1024 wide), floor 400 px (tiles 512 wide): each left of where it was.
+  const moved = after.split(',').map(Number).map((x, i) => Number(before.split(',')[i]) - x);
+  const want = [100, 240, 400].map((d, i) => [d, [1024, 1024, 512][i]]);
+  const okMove = moved.every((m, i) => Math.abs(((m % want[i][1]) + want[i][1]) % want[i][1] - want[i][0]) < 0.5);
+  qa.check(okMove, `each layer moved by its own speed (${before} -> ${after})`);
+  qa.check(walkRest(qa) === 'ok', `floor 6 at rest (${walkRest(qa)})`);
+  qa.harvest('pace59 full');
+
+  // Minimal: the walk is short and the alert is a brief flash with one alarm and no stripes.
+  const q = new QA('pace59-minimal', { seed: 5902, uiScale: 1, anim: 'minimal' });
+  q.chooseStarter('kobold');
+  setupTeam(q, ['fire_elemental', 'water_elemental', 'earth_elemental', 'human_peasant', 'defias_bandit'], 30);
+  q.startDungeon('deadmines');
+  paceKillFloor(q); walkWatch(q);
+  paceKillFloor(q);
+  const m3 = walkWatch(q);
+  const minAlert = m3.alertTo - m3.alertFrom;
+  q.check(m3.alert !== '' && !m3.bands && m3.warns === 1 && minAlert <= 0.4, `minimal: a brief flash (${minAlert.toFixed(2)} s, stripes ${m3.bands}, ${m3.warns} alarm)`);
+  q.check(walkRest(q) === 'ok', `minimal: floor 3 at rest (${walkRest(q)})`);
+  q.harvest('pace59 minimal');
+  qa.checks += q.checks; qa.failed += q.failed; qa.failures.push(...q.failures);
+  ctx.info.push(`alert full ${fullAlert.toFixed(2)} s, minimal ${minAlert.toFixed(2)} s; walk bob ${w2.bob} px`);
+});
 
 const finish = () => {
   console.log('\n== coverage (presented in full / committed)');

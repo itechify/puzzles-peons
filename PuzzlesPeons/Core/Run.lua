@@ -76,56 +76,40 @@ function Run.applySkillBoost(team)
   return boost
 end
 
--- Members for a list of uids (leader first). Missing uids are skipped. helperUid (optional) is
--- the slot-5 helper: its member is flagged `helper = true` and its leader skill also applies.
-function Run.members(profile, uids, helperUid)
+-- Members for a list of uids (leader first). Missing uids are skipped. None of them is the helper: the helper is
+-- always borrowed (#62, Run.borrowedMember).
+function Run.members(profile, uids)
   local out = {}
   for _, uid in ipairs(uids) do
     local entry = profile.collection[uid]
-    if entry and ns.Creatures[entry.key] then
-      local m = Run.member(entry)
-      if helperUid ~= nil and uid == helperUid and #out > 0 then m.helper = true end
-      out[#out + 1] = m
-    end
+    if entry and ns.Creatures[entry.key] then out[#out + 1] = Run.member(entry) end
   end
   return out
 end
 
--- A borrowed helper (#39) as a team member: the record's creature at its level and skill level, every stat
+-- A borrowed helper (#39, #62) as a team member: the record's creature at its level and skill level, every stat
 -- recomputed here from Content. No uid (it is not in the collection, so it earns no XP), flagged as the
--- helper, and `borrowed = { from = name }` says whose it is. The record must already be Helpers.sanitize'd.
+-- helper, and `borrowed = { from = name }` says whose it is (`source`, when the record says, is kept:
+-- "adventurer" for a wandering adventurer). The record must already be Helpers.sanitize'd.
 function Run.borrowedMember(record)
   -- awoken (#54): the record's count; nil (an older peer) means every awakening is unlocked.
   local m = Run.member({ key = record.key, level = record.level, skill = record.skill, awoken = record.awoken })
   m.uid = nil
   m.helper = true
-  m.borrowed = { from = record.from }
+  m.borrowed = { from = record.from, source = record.source }
   return m
 end
 
--- The members of a profile team (leader first, helper flagged). With `borrowed` (a sanitized helper
--- record), the team's own slot 5 stays home and the borrowed creature is the helper instead; a team with
--- no member in slots 1 to 4 gets no helper (an empty list, so the run is refused as usual).
+-- The members of a profile team (leader first): the team's own slots 1 to 5, then, with `borrowed` (a sanitized
+-- helper record), the helper as the last member (#62: a team of six). A team with nobody of its own gets no helper
+-- (an empty list, so the run is refused as usual). Without `borrowed` the team plays without a helper.
 function Run.teamMembers(profile, teamIdx, borrowed)
   -- Skill Boost awakenings (#5) charge every member first; then the team's assists and badge (#9, #37):
   -- an assisted member restarts from its inherited skill with the same awakening charge, so nobody is boosted twice.
-  local function finish(members)
-    Run.applySkillBoost(members)
-    return ns.TeamConfig.applyMembers(profile, teamIdx, members)
-  end
-  if not borrowed then
-    return finish(Run.members(profile, ns.Profile.teamUids(profile, teamIdx), ns.Profile.helperUid(profile, teamIdx)))
-  end
-  local team = profile.teams[teamIdx or profile.activeTeam] or {}
-  local uids = {}
-  for slot = 1, ns.Profile.HELPER_SLOT - 1 do
-    local uid = team[slot]
-    local e = uid and profile.collection[uid]
-    if e and ns.Creatures[e.key] then uids[#uids + 1] = uid end
-  end
-  local out = Run.members(profile, uids, nil)
-  if #out > 0 then out[#out + 1] = Run.borrowedMember(borrowed) end
-  return finish(out)
+  local out = Run.members(profile, ns.Profile.teamUids(profile, teamIdx))
+  if borrowed and #out > 0 then out[#out + 1] = Run.borrowedMember(borrowed) end
+  Run.applySkillBoost(out)
+  return ns.TeamConfig.applyMembers(profile, teamIdx, out)
 end
 
 -- Team totals under the leader and helper static multipliers: maxHp, rcv (both integers).
@@ -312,7 +296,7 @@ end
 
 -- A new run (state only; Game.startRun handles ids, the profile and events).
 -- opts: { id, tutorial, firstClear, heroic, borrowed } (heroic: the dungeon's Heroic version, Revision 4;
--- borrowed: a sanitized guild helper record that takes slot 5 for this run, #39).
+-- borrowed: a sanitized helper record that joins as slot 6 for this run, #39 and #62).
 function Run.new(profile, dungeonKey, seed, opts)
   opts = opts or {}
   local dungeon = ns.Dungeons[dungeonKey]
@@ -452,7 +436,8 @@ function Run.validate(run)
       run.startCell = nil
     end
   end
-  if type(run.team) ~= "table" or #run.team == 0 then return false, "team" end
+  -- At most five own creatures and the helper (#62); a run saved before #62 has five members at most.
+  if type(run.team) ~= "table" or #run.team == 0 or #run.team > ns.Profile.ROW_SIZE then return false, "team" end
   for _, m in ipairs(run.team) do
     if type(m) ~= "table" or not ns.Creatures[m.key] then return false, "team" end
     for _, f in ipairs({ "hp", "atk", "rcv" }) do
@@ -467,7 +452,10 @@ function Run.validate(run)
     -- collection entry can be paid for this member (its uid is cleared, so it never earns XP).
     if m.borrowed ~= nil then
       if type(m.borrowed) ~= "table" or type(m.borrowed.from) ~= "string" then m.borrowed = nil
-      else m.uid = nil end
+      else
+        m.uid = nil
+        if m.borrowed.source ~= nil and type(m.borrowed.source) ~= "string" then m.borrowed.source = nil end
+      end
     end
     -- Awakenings (#5) are optional: a malformed list is repaired (strings only, nil when empty), never a reason
     -- to drop the run. An unknown key (a newer build's) is kept; the formulas skip it.

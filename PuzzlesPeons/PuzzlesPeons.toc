@@ -33,6 +33,7 @@ Core\Upgrades.lua
 Core\TeamConfig.lua
 Core\TeamConfigGame.lua
 Core\Helpers.lua
+Core\Adventurers.lua
 Core\Latent.lua
 Core\Awoken.lua
 
@@ -53,6 +54,7 @@ Content\EvolutionSkills.lua
 Content\Shop.lua
 Content\PrizeQuips.lua
 Content\Latents.lua
+Content\StageArt.lua
 
 # Presentation
 UI\Theme.lua
@@ -97,6 +99,7 @@ UI\Screens\Home\Contracts.lua
 UI\Screens\Home\Supplies.lua
 UI\Screens\Home\Next.lua
 UI\Screens\Home\Helpers.lua
+UI\Screens\Home\Friends.lua
 UI\Screens\Home\Screen.lua
 UI\Screens\Starter.lua
 UI\Screens\TeamUpgrades.lua
@@ -106,6 +109,7 @@ UI\Screens\Team.lua
 UI\Screens\Book.lua
 UI\Screens\Dungeons.lua
 UI\Screens\Battle.lua
+UI\Screens\Battle\PaceRules.lua
 UI\Screens\Battle\Effects.lua
 UI\Screens\Battle\Shadow.lua
 UI\Screens\Battle\ActiveFx.lua
@@ -114,6 +118,8 @@ UI\Screens\Battle\Team.lua
 UI\Screens\Battle\Supplies.lua
 UI\Screens\Battle\Hints.lua
 UI\Screens\Battle\Sync.lua
+UI\Screens\Battle\TurnCount.lua
+UI\Screens\Battle\Walk.lua
 UI\Screens\Battle\Present.lua
 UI\Screens\Battle\PresentFlow.lua
 UI\Screens\Battle\Board.lua

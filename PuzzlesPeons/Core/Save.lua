@@ -6,7 +6,7 @@ local ADDON, ns = ...
 local Save = {}
 ns.Save = Save
 
-Save.CURRENT = 8
+Save.CURRENT = 9
 
 Save.DEFAULT_SETTINGS = {
   sound = true,
@@ -174,6 +174,19 @@ Save.MIGRATIONS = {
       end
     end
   end,
+
+  [9] = function(db)
+    -- v8 -> v9 (#62): a team of six, five of the player's own creatures and a borrowed helper on the right. Saved teams
+    -- already hold slots 1 to 5, so nothing moves: the creature in slot 5, the helper until now, becomes the team's
+    -- fifth member (its leader skill no longer applies) and keeps its assist. The helper is now borrowed for each run
+    -- in slot 6 (a friend's, a guildmate's or a wandering adventurer's record), so the one-time helper hint shows
+    -- again. Nothing is granted. A run in progress plays on from its own snapshot: a borrowed helper stays its
+    -- helper, and an own slot-5 helper keeps its leader skill until that run ends.
+    local p = db.profile
+    if type(p) == "table" and type(p.tutorial) == "table" and p.tutorial.helperHint == true then
+      p.tutorial.helperHint = false
+    end
+  end,
 }
 
 local function repairSettings(s)
@@ -203,6 +216,7 @@ function Save.migrate(db)
   if version >= Save.CURRENT then db.version = version end
   db.settings = repairSettings(db.settings)
   db.profile = ns.Profile.repair(db.profile)
+  if ns.Helpers then ns.Helpers.repairFriends(db) end
   if db.run ~= nil and type(db.run) ~= "table" then db.run = nil end
   if db.lastResult ~= nil and type(db.lastResult) ~= "table" then db.lastResult = nil end
   if db.window ~= nil and type(db.window) ~= "table" then db.window = nil end

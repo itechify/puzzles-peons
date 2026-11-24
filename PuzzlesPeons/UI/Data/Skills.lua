@@ -183,7 +183,7 @@ function D.skillLines(leaderFs, helperFs, preview, lines, leaderMax)
     helperFs:SetText(head .. suffix)
     if works then helperShort = head .. works end
   else
-    helperFs:SetText(Theme.Paint("dim", "No helper skill yet. Slot 5 is the helper: its leader skill also applies."))
+    helperFs:SetText(Theme.Paint("dim", "No helper yet. Borrow one for slot 6: its leader skill also applies."))
   end
   local leaderH = W.TextHeight(leaderFs, leaderMax or 3)
   leaderFs:SetHeight(max(LINE, leaderH))
@@ -192,21 +192,15 @@ function D.skillLines(leaderFs, helperFs, preview, lines, leaderMax)
   helperFs:SetHeight(W.TextHeight(helperFs, room))
 end
 
-D.HELPER_HINT = "Slot 5 is your Helper: its leader skill also applies."
-D.HELPER_HINT_AT = 5
+D.HELPER_HINT = "Slot 6 holds a helper you borrow for each run. Its leader skill also applies."
 
--- The one-time helper hint is due: the collection has reached five creatures and the hint has not been
--- dismissed. The flag (profile.tutorial.helperHint) is the shell's own, like a setting.
+-- The one-time helper hint is due (#62): the first run (the tutorial, which takes no helper) is done and the hint has
+-- not been dismissed. The flag (profile.tutorial.helperHint) is the shell's own, like a setting; the v9 save
+-- migration clears it once, since slot 5 was the helper before.
 function D.helperHintDue()
   local p = D.profile()
   if not p or type(p.tutorial) ~= "table" or p.tutorial.helperHint then return false end
-  if type(p.collection) ~= "table" then return false end
-  local n = 0
-  for _ in pairs(p.collection) do
-    n = n + 1
-    if n >= D.HELPER_HINT_AT then return true end
-  end
-  return false
+  return p.tutorial.drag == true
 end
 
 function D.helperHintDone()
