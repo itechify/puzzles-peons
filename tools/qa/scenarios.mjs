@@ -9119,6 +9119,12 @@ scenario('rank65', 'Adventurer Rank, offline Rested, Results and the added loado
   qa.check(news.includes('Adventurer Rank 21!') && news.includes('+1 Candle') && news.includes('+1 supply slot'), `Results shows the rank and milestone reward (${news})`);
   qa.check(qa.tipOf(`${RES}.xpTip`).includes('+680 Adventurer Rank EXP'), 'the XP tooltip explains the Rested award');
   qa.unhover();
+  // The Candles line names every Candle the run paid, the rank milestone's too, and its total is the balance rise.
+  const rankCandles = plain(qa.lua1(`return ${RES}.candlesBox:IsVisible() and ${RES}.candlesBox.text:GetText() or ""`));
+  qa.check(/^[+]\d+ Candles?:  .*rank 1/.test(rankCandles), `the Candles line lists the rank milestone's Candle (${rankCandles})`);
+  qa.check(qa.lua1(`local c = PuzzlesPeonsDB.lastResult.currency; local n = 0; for _, g in ipairs(c.grants) do n = n + g.amount end
+    return c.total == n and c.balance == PP_NS.Economy.balance(PuzzlesPeonsDB)`) === true, 'the total is the sum of the grants and the balance');
+  qa.check(qa.lua1(`local fs = ${RES}.candlesBox.text; return fs:IsVisible() and not fs:IsTruncated()`) === true, 'and the Candles line is not cut off');
   qa.check(qa.lua1(`local p = PuzzlesPeonsDB.profile; local n = 0; for _, row in ipairs(p.economy.log) do
     if row.s == "rank" then n = n + row.a end end; return n`) === 1, 'the milestone is credited once to the ledger');
   qa.reload(cov);
@@ -9251,6 +9257,14 @@ const waveScenario = (ctx, scale) => {
     and r.adventurerRank.from == 9 and r.adventurerRank.rank >= 10 and r.adventurerRank.teams == 1 and r.adventurerRank.rested`) === true,
     'a Rested stage first clear that crosses Rank 10 (a saved team) and opens Jangolode Mine');
   const real = waveNewsCheck(qa, 'stage first clear with a rank-up');
+  // The Candles line under the totals names the stage's Candle and the rank milestone's, and adds up to the balance.
+  const realCandles = plain(qa.lua1(`return ${RES}.candlesBox:IsVisible() and ${RES}.candlesBox.text:GetText() or ""`));
+  qa.check(/^[+]\d+ Candles?:  first clear 1, (first win (today )?2, )?rank 1$/.test(realCandles),
+    `the Candles line names the first clear and the rank milestone (${realCandles})`);
+  qa.check(qa.lua1(`local fs = ${RES}.candlesBox.text; return fs:IsVisible() and not fs:IsTruncated()`) === true, 'and the Candles line is not cut off');
+  qa.check(qa.lua1(`local c = PuzzlesPeonsDB.lastResult.currency; local n = 0; for _, g in ipairs(c.grants) do n = n + g.amount end
+    return c.total == n and c.balance == PP_NS.Economy.balance(PuzzlesPeonsDB)`) === true, 'its total is the sum of its grants and the balance');
+  ctx.info.push(`candles: ${realCandles}`);
   qa.check(/^Adventurer Rank 1\d! \+1 Candle, \+1 team slot@/.test(real) && /Next stage open: Jangolode Mine/.test(real), `the rank line leads and the next stage is named (${real})`);
   qa.check(/First clear bonus collected!/.test(qa.tipOf(`${RES}.news[1]`)), 'the rank line\'s tooltip carries the first clear bonus');
   qa.unhover();
@@ -9261,7 +9275,7 @@ const waveScenario = (ctx, scale) => {
     r.hp = 900; r.xp = 640; r.gold = 210; r.recap.lastHit = nil
     r.adventurerRank = { from = 9, rank = 10, xp = 860, rested = true, candles = 1, teams = 1, supplies = 0 }
     r.items = { "frost_essence", "holy_essence", "fire_essence", "latent_hp", "latent_killer_beast", "idol_of_awakening", "idol_of_awakening" }
-    r.currency = { total = 2, balance = 12, grants = { { source = "firstClear", amount = 1, detail = "westfall:molsen_farm" } } }`);
+    r.currency = { total = 2, balance = 12, grants = { { source = "firstClear", amount = 1, detail = "westfall:molsen_farm" }, { source = "rank", amount = 1, detail = "10" } } }`);
   const crowded = waveNewsCheck(qa, 'a crowded stage first clear with a rank-up');
   qa.check(/^Adventurer Rank 10!/.test(crowded) && /Next stage open: Jangolode Mine/.test(crowded) && /Also: /.test(crowded),
     `crowded: rank first, the next stage kept, the items folded (${crowded})`);
@@ -9283,7 +9297,7 @@ const waveScenario = (ctx, scale) => {
     r.camp = { xp = 90, count = 4, levelUps = { { uid = a.uid, key = "defias_pillager", from = 1, level = 3 } } }
     r.supplies = { used = { "frost_oil" }, returned = { "minor_healing_potion" } }
     r.items = { "frost_essence", "holy_essence", "latent_hp", "idol_of_awakening", "idol_of_awakening" }
-    r.currency = { total = 3, balance = 14, grants = { { source = "firstClear", amount = 1, detail = "westfall:molsen_farm" }, { source = "daily", amount = 2 } } }`);
+    r.currency = { total = 4, balance = 14, grants = { { source = "firstClear", amount = 1, detail = "westfall:molsen_farm" }, { source = "daily", amount = 2 }, { source = "rank", amount = 1, detail = "10" } } }`);
   const full = waveNewsCheck(qa, 'a full column: stage first clear, rank-up, team, recruits, contract');
   const lay = qa.lua1(`local l = ${RES}.layout; return string.format("room %d, compact %s, brief %s, candlesFolded %s", l.room or -1, tostring(l.compact), tostring(l.brief), tostring(l.candlesFolded))`);
   qa.check(/^Adventurer Rank 10!/.test(full), `full: the rank line leads (${full})`);

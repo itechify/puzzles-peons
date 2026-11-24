@@ -71,6 +71,7 @@ try {
   await h.unhover();
 
   // --- Battle: the balance sits left of the Menu button. Results: a won run's Candles and their toast.
+  await h.openDungeon('elwynn');
   await h.lua(`local ns = PP_NS
     ns.Game.startRun(ns.db, "elwynn", 77); ns.UI.Show("battle"); return 1`);
   await h.adv(1500);

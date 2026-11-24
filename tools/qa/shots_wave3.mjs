@@ -72,7 +72,7 @@ for (const scale of [1, 0.64]) {
       r.camp = { xp = 90, count = 4, levelUps = { { uid = a.uid, key = "defias_pillager", from = 1, level = 3 } } }
       r.supplies = { used = { "frost_oil" }, returned = { "minor_healing_potion" } }
       r.items = { "frost_essence", "holy_essence", "latent_hp", "idol_of_awakening", "idol_of_awakening" }
-      r.currency = { total = 3, balance = 14, grants = { { source = "firstClear", amount = 1, detail = "westfall:molsen_farm" }, { source = "daily", amount = 2 } } }
+      r.currency = { total = 4, balance = 14, grants = { { source = "firstClear", amount = 1, detail = "westfall:molsen_farm" }, { source = "daily", amount = 2 }, { source = "rank", amount = 1, detail = "10" } } }
       ns.db.lastResult = r; ns.UI.Show("home"); ns.UI.Show("results"); return 1`);
     await h.adv(6000);
     await h.shot('wave3-07-results-full-column', 400);

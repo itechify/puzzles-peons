@@ -5,6 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { pathToFileURL, fileURLToPath } from 'node:url';
+import { openDungeonLua } from './shots_harness.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const REPO = path.resolve(HERE, '..', '..');
@@ -133,7 +134,7 @@ try {
   await lua('PuzzlesPeonsDB.window.scale=PP_NS.UI.MinScale(); PP_NS.UI.ApplyWindow(true); return true'); await evaluate(`T.clickText("Defender's Badge")`); await adv(250); await shot('badges-min-scale');
   await evaluate(`T.clickText('Done')`); await lua('PuzzlesPeonsDB.window.scale=1; PP_NS.UI.ApplyWindow(true); return true');
   await lua('assert(PP_NS.Game.setTeamBadge(PuzzlesPeonsDB,1,"quick_start")); PP_NS.UI.Refresh(); return true');
-  await lua('assert(PP_NS.Game.startRun(PuzzlesPeonsDB,"elwynn",937)); PP_NS.UI.Show("battle"); return true'); await adv(1000);
+  await lua(`${openDungeonLua('elwynn')} assert(PP_NS.Game.startRun(PuzzlesPeonsDB,"elwynn",937)); PP_NS.UI.Show("battle"); return true`); await adv(1000);
   const card=await centerOf('PP_NS.Screens.battle._state().cards[1]');
   await evaluate(`T.w().mouseMove(${card[0]},${card[1]}); true`); await shot('battle-assist-tooltip',250,250);
   await evaluate('T.w().mouseMove(0,0); true');

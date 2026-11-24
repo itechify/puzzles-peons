@@ -395,8 +395,10 @@ local function finishRun(db, result, events, opts)
     local continued = (tonumber(run.continues) or 0) > 0
     if not main then
       -- #64: a lead-up stage keeps its own clears and best; its first clear opens the next stage.
+      -- The next stage is only "unlocked" when this win opens it: a back-filled stage (Save v10) was passed already.
+      local wasPassed = ns.Stages.passed(p, run.dungeon, stage and stage.key)
       ns.Stages.recordWin(prog, run.stage, run.turn, continued)
-      local nextStage = firstClear and stage and ns.Stages.list(run.dungeon)[stage.index + 1] or nil
+      local nextStage = firstClear and not wasPassed and stage and ns.Stages.list(run.dungeon)[stage.index + 1] or nil
       if nextStage then rewards.unlockedStage = nextStage.key end
     elseif heroic then
       -- Heroic clears count separately (Revision 4); clears/best (first clear, contracts) are untouched.
@@ -515,6 +517,14 @@ local function finishRun(db, result, events, opts)
     -- A new personal best in a score-ranked dungeon (#52): once a week per dungeon (the key lives until the reset).
     if rewards.ranked and rewards.ranked.best then pay("rankedBest", "rankedBest:" .. run.dungeon, run.dungeon) end
     pay("daily", "daily")
+    -- The rank milestone's Candle was granted by Rank.commit above (into `after`). The Results line names every Candle the
+    -- run paid, so it lists that one too and the total matches the balance.
+    for _, ev in ipairs(after) do
+      if ev.type == "currency" and ev.source == "rank" and (tonumber(ev.amount) or 0) > 0 then
+        list[#list + 1] = { source = ev.source, amount = ev.amount, detail = ev.detail }
+        total = total + ev.amount
+      end
+    end
     if total > 0 then rewards.currency = { total = total, balance = Economy.balance(db), grants = list } end
   end
 

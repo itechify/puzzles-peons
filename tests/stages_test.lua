@@ -142,19 +142,20 @@ T.test("a new profile starts each dungeon at its first stage; the next stage ope
   T.eq(Stages.frontier(p, "westfall").key, Stages.list("westfall")[1].key, "the next dungeon starts at its first stage")
 end)
 
-T.test("a cleared main stage counts every stage of its dungeon cleared", function()
+T.test("a cleared main stage passes every lead-up stage of its dungeon, but their first clears are still to win", function()
   local db = newDb()
   local p = db.profile
   p.dungeons.westfall = { unlocked = true, clears = 1 }
   for _, s in ipairs(Stages.list("westfall")) do
-    T.ok(Stages.cleared(p, "westfall", s.key), s.key .. " counts as cleared")
+    T.ok(Stages.passed(p, "westfall", s.key), s.key .. " is passed")
     T.ok(Stages.isOpen(p, "westfall", s.key), s.key .. " is open")
+    T.eq(Stages.cleared(p, "westfall", s.key), s.main, s.key .. ": only the main stage is really cleared")
   end
   T.eq(Stages.frontier(p, "westfall").main, true)
   local first = Stages.list("westfall")[1]
-  T.eq(Stages.stats(p, "westfall", first.key), { clears = 1, best = nil })
+  T.eq(Stages.stats(p, "westfall", first.key), { clears = 0, best = nil })
   T.ok(Game.startRun(db, "westfall", 3, { stage = first.key }))
-  T.eq(db.run.firstClear, nil, "no first clear behind a cleared dungeon")
+  T.eq(db.run.firstClear, true, "the first clear is still there to win")
 end)
 
 ------------------------------------------------------------------------ what a lead-up stage pays and keeps
@@ -255,7 +256,7 @@ end)
 
 ------------------------------------------------------------------------ saves
 
-T.test("Save v10: a cleared dungeon's stages are marked cleared, nothing is granted, and a run keeps playing", function()
+T.test("Save v10: a cleared dungeon's stages are back-filled open (not cleared), nothing is granted, and a run keeps playing", function()
   local db = newDb()
   local p = db.profile
   T.ok(Game.startRun(db, "elwynn", 6, { stage = Stages.list("elwynn")[1].key }))
@@ -271,7 +272,11 @@ T.test("Save v10: a cleared dungeon's stages are marked cleared, nothing is gran
   T.ok(Save.CURRENT >= 10)
   for _, k in ipairs({ "elwynn", "deadmines" }) do
     for _, s in ipairs(Stages.list(k)) do
-      if not s.main then T.eq(m.profile.dungeons[k].stages[s.key], { clears = 1 }, k .. ":" .. s.key .. " marked") end
+      if not s.main then
+        T.eq(m.profile.dungeons[k].stages[s.key], { clears = 0, backfilled = true }, k .. ":" .. s.key .. " back-filled")
+        T.ok(Stages.passed(m.profile, k, s.key) and not Stages.cleared(m.profile, k, s.key), k .. ":" .. s.key .. " is open, not cleared")
+        T.ok(Stages.isOpen(m.profile, k, s.key), k .. ":" .. s.key .. " can start")
+      end
     end
   end
   T.eq(m.profile.dungeons.deadmines.clears, 2)
@@ -281,10 +286,58 @@ T.test("Save v10: a cleared dungeon's stages are marked cleared, nothing is gran
   T.eq(m.profile.gold, gold)
   T.eq(Economy.balance(m), balance)
   T.ok(m.run and m.run.stage == nil and m.run.floor == db.run.floor, "the run in progress plays on")
-  -- A save already at v10 is not marked again: a stage record keeps its clears and best.
+  -- A save already at v10 is not back-filled again: a stage record keeps its clears and best.
   m.profile.dungeons.elwynn.stages[Stages.list("elwynn")[1].key] = { clears = 4, best = 3 }
   local again = Game.init(Util.deepCopy(m))
   T.eq(again.profile.dungeons.elwynn.stages[Stages.list("elwynn")[1].key], { clears = 4, best = 3 })
+  -- The migration also keeps a lead-up stage the player already won before the update (a record with clears).
+  db.profile.dungeons.elwynn.stages = { northshire = { clears = 2, best = 9 } }
+  local kept = Game.init(Util.deepCopy(db))
+  T.eq(kept.profile.dungeons.elwynn.stages.northshire, { clears = 2, best = 9 })
+end)
+
+T.test("a veteran's back-filled stage pays its first clear and 1 Candle on the first real win, then no more", function()
+  local db = newDb()
+  local p = db.profile
+  p.dungeons.elwynn.clears = 1
+  db.version = 9
+  db = Game.init(Util.deepCopy(db))
+  p = db.profile
+  local list = Stages.list("elwynn")
+  local s = list[1]
+  local balance = Economy.balance(db)
+  T.eq(p.dungeons.elwynn.stages[s.key], { clears = 0, backfilled = true })
+  T.eq(Stages.stats(p, "elwynn", s.key), { clears = 0, best = nil }, "no clears shown for a back-filled stage")
+  T.eq(Stages.frontier(p, "elwynn").main, true, "Start keeps playing the dungeon as it was")
+  T.eq(Stages.progress(p, "elwynn"), 1, "only the main stage is cleared")
+  -- Its first clear is still there.
+  local rw = winRun(db, "elwynn", s.key, 7)
+  T.eq(rw.firstClear, true)
+  T.eq(rw.xp, #s.floors * s.rewards.floorXp + s.rewards.bossXp + s.rewards.firstClearXp)
+  T.eq(rw.currency.grants[1], { source = "firstClear", amount = 1, detail = "elwynn:" .. s.key })
+  T.eq(Economy.balance(db), balance + Stages.FIRST_CLEAR_CANDLES + rw.adventurerRank.candles)
+  T.eq(rw.unlockedStage, nil, "the next stage was open already")
+  T.eq(p.dungeons.elwynn.stages[s.key].clears, 1)
+  T.eq(p.dungeons.elwynn.stages[s.key].backfilled, nil, "a real win replaces the mark")
+  T.ok(Stages.cleared(p, "elwynn", s.key))
+  -- The second win of the same stage pays nothing more.
+  local rw2 = winRun(db, "elwynn", s.key, 8)
+  T.eq(rw2.firstClear, false)
+  T.eq(rw2.currency, nil)
+  -- A stage the veteran never played still counts as open: the chain and the main stage stay reachable.
+  T.ok(Stages.isOpen(p, "elwynn", list[#list].key))
+end)
+
+T.test("Profile.repair keeps the back-fill mark only on a stage not won yet", function()
+  local db = newDb()
+  db.profile.dungeons.elwynn.stages = { northshire = { clears = 0, backfilled = true }, fargodeep = { clears = 2, backfilled = true },
+    other = { clears = 0, backfilled = "yes" } }
+  local m = Game.init(Util.deepCopy(db))
+  local s = m.profile.dungeons.elwynn.stages
+  T.eq(s.northshire, { clears = 0, backfilled = true })
+  T.eq(s.fargodeep, { clears = 2 })
+  T.eq(s.other, { clears = 0 })
+  T.ok(Stages.passed(m.profile, "elwynn", "northshire") and not Stages.cleared(m.profile, "elwynn", "northshire"))
 end)
 
 T.test("Profile.repair cleans stage records and keeps unknown stage keys", function()

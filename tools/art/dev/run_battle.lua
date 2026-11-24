@@ -49,6 +49,7 @@ db.settings.anim = animSetting
 local Game = ns.Game
 local events, why = Game.chooseStarter(db, "murloc")
 assert(not why, why)
+W.openDungeon(ns, db, "elwynn")
 local run, why2 = Game.startRun(db, "elwynn", seed)
 assert(run, why2)
 

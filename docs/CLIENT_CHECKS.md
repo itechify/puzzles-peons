@@ -622,6 +622,7 @@ The emulator draws every enemy as its portrait, and only some client icons exist
       its tile on floor 1, and the next stage's run starts back there.
 - [ ] A Rested stage first clear that ranks up: Results reads the rank line first and "Next stage open" under it, the first
       clear bonus is in the rank line's tooltip, and the Candle balance went up by the stage's Candle plus the milestone's
-      (the Candles line under the totals names only the first clear; the milestone Candle is on the rank line).
-- [ ] An old v9 save with cleared dungeons: one "Welcome back" grant, the cleared dungeons' stages ticked, and no Candles or
-      Rank EXP for those back-filled stages.
+      (the Candles line under the totals names both: "+2 Candles: first clear 1, rank 1").
+- [ ] An old v9 save with cleared dungeons: one "Welcome back" grant, the cleared dungeons' stages open with no tick and "First
+      clear: 1 Candle", and no Candles or Rank EXP from the back-fill itself. Winning one of those stages the first time pays its
+      Candle (the balance goes up by 1), shows no "Next stage open", and gives the tick; a second win pays nothing.

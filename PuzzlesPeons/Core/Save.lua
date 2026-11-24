@@ -191,14 +191,15 @@ Save.MIGRATIONS = {
   [10] = function(db)
     -- v9 -> v10 (#64): stages inside dungeons. A dungeon is now a list of short stages that open one after another, and
     -- the dungeon as it was is the last (main) stage. Every lead-up stage of a dungeon this profile has already cleared
-    -- is marked cleared (one clear, no best turns), so a cleared dungeon stays fully open. Nothing is granted: no XP,
-    -- gold or first-clear Candle for those stages. A dungeon that is open but not cleared now starts at its first stage.
+    -- is back-filled `{ clears = 0, backfilled = true }`: open, so a cleared dungeon stays reachable, but not cleared,
+    -- so each stage still pays its first clear (and its Candle) on the player's first real win. The migration grants
+    -- nothing itself. A dungeon that is open but not cleared now starts at its first stage.
     -- A run in progress was started before stages: it has no `stage`, so it is the main stage and plays on as it is.
     local p = db.profile
     if type(p) ~= "table" or type(p.dungeons) ~= "table" or not ns.Stages then return end
     for key, prog in pairs(p.dungeons) do
       if type(key) == "string" and type(prog) == "table" and (tonumber(prog.clears) or 0) >= 1 then
-        ns.Stages.markCleared(prog, key)
+        ns.Stages.backfill(prog, key)
       end
     end
   end,

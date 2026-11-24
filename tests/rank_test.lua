@@ -181,7 +181,7 @@ T.test("Welcome back counts a cleared dungeon once: v10's back-filled stage reco
   -- A v9 save: the migration marks Elwynn's stages cleared and the grant still counts Elwynn once.
   db.version = 9
   local migrated = G.init(ns.Util.deepCopy(db))
-  T.eq(migrated.profile.dungeons.elwynn.stages.northshire, { clears = 1 })
+  T.eq(migrated.profile.dungeons.elwynn.stages.northshire, { clears = 0, backfilled = true })
   T.eq(migrated.profile.adventurerRank.xp, 650 + creatures)
   -- Lead-up stages cleared without the main stage count nothing either.
   p.dungeons.elwynn.clears = 0

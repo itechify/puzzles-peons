@@ -5,6 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { pathToFileURL, fileURLToPath } from 'node:url';
+import { openDungeonLua } from './shots_harness.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const REPO = path.resolve(HERE, '..', '..');
@@ -110,7 +111,7 @@ try {
     for _, e in pairs(p.collection) do e.level = 15 end
     p.teams[p.activeTeam] = t
     return 1`);
-  await lua(`local ns = PP_NS; local run = ns.Game.startRun(ns.db, "elwynn", 77); ns.UI.Show("battle"); return run and 1 or 0`);
+  await lua(`local ns = PP_NS; ${openDungeonLua('elwynn')} local run = ns.Game.startRun(ns.db, "elwynn", 77); ns.UI.Show("battle"); return run and 1 or 0`);
   await adv(900);
   console.log('board: ' + await lua('local v = PP_NS.Screens.battle._state().view; return v.cols .. "x" .. v.rows .. " cell " .. v.cs .. " scale " .. PP_NS.UI.GetScale() .. " floor " .. PP_NS.UI.MinScale()'));
 

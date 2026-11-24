@@ -221,9 +221,9 @@ T.test("v8 -> v9: saved teams keep their five slots, slot 5 becomes a plain memb
   T.eq(db.profile.teams[1][5], whelp)
   T.eq(ns.TeamConfig.assistUid(db.profile, 1, 5), wolf)
   T.eq(db.profile.tutorial.helperHint, false, "the helper hint shows once more")
-  -- Unchanged, but for the lead-up stages Save v10 marks cleared behind a cleared dungeon (#64).
+  -- Unchanged, but for the lead-up stages Save v10 back-fills open behind a cleared dungeon (#64).
   local westfall = Util.deepCopy(db.profile.dungeons.westfall)
-  T.eq(westfall.stages.molsen_farm, { clears = 1 })
+  T.eq(westfall.stages.molsen_farm, { clears = 0, backfilled = true })
   westfall.stages = nil
   T.eq(westfall, saved.profile.dungeons.westfall)
   local preview = Game.teamPreview(db)

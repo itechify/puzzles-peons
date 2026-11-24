@@ -22,8 +22,10 @@
 // pinned (the UI passes time()), so every run of this script plays the same.
 //
 // Save v10 (#64, stages inside dungeons), checked on HEAD right after every old save loads: every lead-up stage of a
-// dungeon the old save had cleared is marked cleared (one clear) and its card plays the main stage; an open dungeon
-// that was not cleared starts at its first stage; a run in progress has no stage, so it is the main stage and plays on.
+// dungeon the old save had cleared is back-filled open ({ clears = 0, backfilled = true }: it can be started, the chain
+// and the main stage stay reachable, but it shows no tick and its first clear and Candle are still to win) and the card
+// plays the main stage; an open dungeon that was not cleared starts at its first stage; a run in progress has no stage,
+// so it is the main stage and plays on.
 //
 // HEAD side (tools/qa/lib.mjs QA: LOUD patches, probe, missing-global checks), with the old text as SavedVariables:
 //  - loads with no Lua error and no load error; the db is version Save.CURRENT;
@@ -154,13 +156,16 @@ local bad = {}
 for _, k in ipairs(PP_NS.DungeonOrder) do
   local prog = p.dungeons[k]
   if type(prog) == "table" and prog.unlocked == true then
-    local n, total = S.progress(p, k)
     local f = S.frontier(p, k)
     if (tonumber(prog.clears) or 0) >= 1 then
-      if n ~= total or not f.main then bad[#bad + 1] = k .. " cleared but " .. n .. "/" .. total .. " stages" end
+      if not f.main then bad[#bad + 1] = k .. " cleared but its card starts at stage " .. f.index end
       for _, s in ipairs(S.list(k)) do
         local r = not s.main and type(prog.stages) == "table" and prog.stages[s.key] or nil
-        if not s.main and not (type(r) == "table" and r.clears == 1 and r.best == nil) then bad[#bad + 1] = k .. ":" .. s.key .. " not marked" end
+        if not s.main then
+          if not (type(r) == "table" and r.clears == 0 and r.best == nil and r.backfilled == true) then bad[#bad + 1] = k .. ":" .. s.key .. " not back-filled" end
+          if not S.isOpen(p, k, s.key) then bad[#bad + 1] = k .. ":" .. s.key .. " not open" end
+          if S.cleared(p, k, s.key) then bad[#bad + 1] = k .. ":" .. s.key .. " shows cleared" end
+        end
       end
     elseif f.index ~= 1 then
       bad[#bad + 1] = k .. " open, not cleared, but starts at stage " .. f.index
@@ -174,7 +179,7 @@ function checkStagesV10(qa, ver, rep) {
   if (ver.v >= 10) return;
   const r = qa.lua1(STAGES_V10);
   rep.notes.push(`HEAD: v10 stages ${r}`);
-  qa.check(r === 'ok', `v10 marks the stages of every cleared dungeon cleared and keeps the run on its main stage (${r})`);
+  qa.check(r === 'ok', `v10 back-fills the stages of every cleared dungeon open, not cleared, and keeps the run on its main stage (${r})`);
 }
 
 // Fields a migration may change on purpose, by the version that changes them (see Core/Save.lua MIGRATIONS).

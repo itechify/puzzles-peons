@@ -5,6 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { pathToFileURL, fileURLToPath } from 'node:url';
+import { openDungeonLua } from './shots_harness.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const REPO = path.resolve(HERE, '..', '..');
@@ -237,6 +238,7 @@ try {
     local a = { ns.Game.buySupply(db, "minor_healing_potion", 1) }
     local b = { ns.Game.buySupply(db, "frost_oil", 1) }
     local c = { ns.Game.setLoadout(db, { "minor_healing_potion", "frost_oil" }) }
+    ${openDungeonLua('elwynn')}
     local d = { ns.Game.startRun(db, "elwynn") }
     ns.UI.Show("battle")
     return tostring(a[1]) .. tostring(a[2]) .. " " .. tostring(b[1]) .. " " .. tostring(c[1]) .. tostring(c[2]) .. " " .. tostring(d[1]) .. tostring(d[2]) .. " supplies " .. #(db.run and db.run.supplies or {})`));

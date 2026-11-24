@@ -6,6 +6,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { pathToFileURL, fileURLToPath } from 'node:url';
+import { openDungeonLua } from './shots_harness.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const REPO = path.resolve(HERE, '..', '..');
@@ -182,7 +183,7 @@ try {
   await unhover();
 
   // 4. The fullest Home: a run in progress, an active contract, the helper hint.
-  await lua(`PP_NS.db.profile.tutorial.helperHint = nil; PP_NS.Game.startRun(PP_NS.db, "elwynn", 5); return 1`);
+  await lua(`PP_NS.db.profile.tutorial.helperHint = nil; ${openDungeonLua('elwynn')} PP_NS.Game.startRun(PP_NS.db, "elwynn", 5); return 1`);
   await goHome();
   await shot('r3-16-home-fullest', 400);
   await click(`${H}.list.cells[2].start`);

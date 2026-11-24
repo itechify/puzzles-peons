@@ -16,6 +16,7 @@ end
 W.fire("ADDON_LOADED", "PuzzlesPeons")
 local db = ns.db
 ns.Game.chooseStarter(db, "murloc")
+W.openDungeon(ns, db, "elwynn")
 ns.Game.startRun(db, "elwynn", 7)
 ns.UI.Open()
 ns.UI.frame:SetScale(1)

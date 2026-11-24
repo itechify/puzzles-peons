@@ -552,7 +552,7 @@ The box under the medals holds four lines: the first-clear line, dungeon unlocks
 When there are more than four, the material, token, idol and unlock lines fold into one ("Also: 3 materials, 2 idols and 1 unlock")
 whose tooltip lists them; whatever is still over becomes "and N more" with its own tooltip. Nothing is dropped
 without a trace, and a token lost to the 999 cap is not listed at all. The Candles line names a lone medal
-("first clear 3, Cleared medal 1, first win 2") and folds several into "medals 2" when it must shorten. Idols drop on most wins (#54), so
+("first clear 3, Cleared medal 1, first win 2"; a rank milestone's Candle is listed too, "rank 1") and folds several into "medals 2" when it must shorten. Idols drop on most wins (#54), so
 their line is often there: on an already full screen it can tip the layout into its tighter form (the supplies line's short form, the medals
 still to earn on one line).
 With stages and rank (#64, #65) the order is: the rank-up line ("Adventurer Rank 10! +1 Candle, +1 team slot"), which takes the
@@ -598,7 +598,7 @@ stays quiet. A Heroic that has paid this week, like a boss that has paid today, 
 **Sizing.** A recruit draw costs 5 Candles, a continue 2, an evolution material 2 and three supplies 1. An hour of questing is roughly 75
 kills (150 points), 10 quests (250), 3 new areas (30) and part of a level (20): 450 points, 4 to 5 Candles, about one
 draw. A dungeon run is 5 bosses (5 Candles), about 120 kills at 1 point (1) and a turn-in or two: 6 to 7, a bit more.
-Inside the addon, the seven dungeons and Adventurer Rank hold 71 Candles once: 21 from the dungeons' first clears;
+Inside the addon, the seven dungeons and Adventurer Rank hold 71 Candles once (a veteran can reach all of them, see "Stages inside dungeons"): 21 from the dungeons' first clears;
 14 from stage first clears, one for each lead-up stage (#64); 25 from medals (four in each of the six chain dungeons, Heroic
 included, and the Proving Grounds' Cleared); and 11 from rank milestones (#65). That is 14 draws at 5 Candles, up from 9 (46 before stages and rank).
 Then up to 12 a week from the six Heroics, 14 a week from the first win of each day and 1 a week from a new Proving Grounds best.
@@ -668,9 +668,9 @@ An older save starts with 650 EXP per distinct known Normal dungeon cleared, 350
 15 per level above 1 for each of the five highest-level owned creatures, and 30 per known creature past the first five.
 Creature levels count up to their current cap. The starting rank makes the earned slots available immediately and pays
 the Candles for all milestones already reached in one "Welcome back" grant.
-Only a dungeon's main stage counts toward that EXP. Save v10 marks the lead-up stages of every dungeon an older save had
-cleared, and those records add nothing: the 650 EXP stands for the whole dungeon, stages included, so a dungeon is never
-counted twice. The back-filled stages also pay no Candles. A save written by this build always has its rank already, so
+Only a dungeon's main stage counts toward that EXP. Save v10 back-fills the lead-up stages of every dungeon an older save had
+cleared (open, not cleared), and those records add nothing: the 650 EXP stands for the whole dungeon, stages included, so a dungeon is never
+counted twice. The back-fill itself pays no Candles: each back-filled stage still pays its 1 Candle on the player's first real win of it. A save written by this build always has its rank already, so
 stages cleared after the update earn Rank EXP from their runs and are never converted.
 
 ## Recruit draws (what Candles buy, 1)
@@ -1944,7 +1944,7 @@ Stone on its first clear (`docs/research/pad_progression.md` 1.2, 1.3). Each cha
   when stage N is cleared; the first stage opens with the dungeon.
 - **The main stage** is the last one: the dungeon exactly as it was, with its floors, rewards, medals, Heroic, trophy and
   score untouched. It opens when the stage before it is cleared, and its first clear opens the next dungeon, as before.
-  Clearing it counts every stage of that dungeon as cleared.
+  A cleared main stage keeps every lead-up stage of its dungeon open, so nothing earlier can be locked behind it.
 - **First clear of a lead-up stage:** its own first-clear XP and gold, 1 Candle (Economy's first-clear source), a 100%
   boss recruit chance and the news line "Next stage open". No medal, trophy or dungeon unlock. Replays pay floor and stage
   rewards like any run. Every victory still adds contract progress and counts for the first win of the day.
@@ -1952,13 +1952,18 @@ Stone on its first clear (`docs/research/pad_progression.md` 1.2, 1.3). Each cha
 - **Recruits drop as before.** The lead-up stages reuse their dungeon's own enemies, so they drop the same recruits as
   the main stage. The 23 new enemies (named below) recruit nothing, so the Book and the contracts list stay true.
 - **Heroic** is the main stage's only.
-- **Save v10:** every lead-up stage of a dungeon a save had already cleared is marked cleared (no XP, gold or Candle). An
-  open dungeon that was not cleared starts at its first stage. A run in progress plays on as the main stage.
+- **Save v10:** every lead-up stage of a dungeon a save had already cleared is back-filled `{ clears = 0, backfilled = true }`:
+  open (so the chain and the main stage stay reachable and the card keeps playing the main stage) but not cleared. The
+  migration grants nothing, and Rank counts none of it. Each back-filled stage still pays its first clear, with its 1
+  Candle, XP, gold and 100% boss recruit, on the player's first real win; that win replaces the mark with a real clear
+  and does not announce "Next stage open" again. Home shows these stages as open with "First clear: 1 Candle", as for a
+  new player. So a veteran can reach all 71 one-time Candles, the 14 stage Candles included. An open dungeon that was not
+  cleared starts at its first stage. A run in progress plays on as the main stage.
 
 **Home.** A dungeon card shows its progress as a chip at the start of its info line ("Stage 2/4"). The card plays its
 current stage, the first not cleared (the main stage once all are): the info line names it, the drops are that stage's,
 and its state line says what the first clear pays. Clicking the chip expands the card into its stage list, which covers
-the dungeon list until the chip is clicked again. Each row has the stage number (a tick once cleared), name, floors,
+the dungeon list until the chip is clicked again. Each row has the stage number (a tick once won; a veteran's back-filled stage has none), name, floors,
 recommended level, best turns or what its first clear pays, and Start, Replay or Locked; the main stage's row carries the
 medals. The Heroic face has no chip. The battle header and the results title name a lead-up stage ("Westfall: Jangolode
 Mine"), and "Next:" names the next stage of an open dungeon.

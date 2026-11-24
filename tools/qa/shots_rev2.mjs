@@ -8,6 +8,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { pathToFileURL, fileURLToPath } from 'node:url';
+import { openDungeonLua } from './shots_harness.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const REPO = path.resolve(HERE, '..', '..');
@@ -215,6 +216,7 @@ try {
 
   // 8. Home at its fullest: a run in progress, an active contract and the helper hint still up.
   await lua(`PP_NS.db.profile.tutorial.helperHint = nil; PP_NS.db.profile.tutorial.drag = true
+    ${openDungeonLua('elwynn')}
     PP_NS.Game.startRun(PP_NS.db, "elwynn", 5); return 1`);
   await evaluate(`T.clickText('Dungeons')`);
   await repaintHome();

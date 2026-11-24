@@ -52,6 +52,7 @@ end
 for _, e in pairs(db.profile.collection) do
   e.level = math.min(level, ns.Progression.maxLevel(e.key))
 end
+W.openDungeon(ns, db, dungeon)
 local run, why = ns.Game.startRun(db, dungeon, seed)
 assert(run, why)
 ns.UI.Open()

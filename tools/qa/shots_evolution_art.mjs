@@ -5,6 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { pathToFileURL, fileURLToPath } from 'node:url';
+import { openDungeonLua } from './shots_harness.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const REPO = path.resolve(HERE, '..', '..');
@@ -153,6 +154,7 @@ try {
       local e = PP_NS.Profile.findByKey(p,key); e.level = 12; team[i] = e.uid
     end
     p.teams[p.activeTeam] = team; p.tutorial.drag = true
+    ${openDungeonLua('elwynn')}
     assert(PP_NS.Game.startRun(PuzzlesPeonsDB,"elwynn",50))
     local r=PuzzlesPeonsDB.run; r.earned.xp=240; r.earned.gold=80; r.earned.floors=r.floors
     r.turn=16

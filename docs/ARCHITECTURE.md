@@ -234,9 +234,11 @@ newer build keeps its version and only gets what this build needs repaired. A sh
   `profile.tutorial.helperHint` is cleared once so the new helper hint shows. A run in progress is untouched: its own slot-5 helper keeps
   `helper = true` (and its leader skill) until it ends, a borrowed one stays borrowed. `Run.validate` refuses a team of more than
   `Profile.ROW_SIZE` (6) members.
-- v10 (#64): stages inside dungeons. Every dungeon the save had cleared gets its lead-up stages marked cleared
-  (`Stages.markCleared`, `{ clears = 1 }`), so its card still plays the main stage. Nothing is granted (no XP, gold or
-  Candles for the marked stages); a run in progress is a main-stage run (`run.stage` nil) and plays on.
+- v10 (#64): stages inside dungeons. Every dungeon the save had cleared gets its lead-up stages back-filled
+  (`Stages.backfill`, `{ clears = 0, backfilled = true }`): passed (open) but not cleared, so each still pays its first clear
+  and Candle on the first real win and the card still plays the main stage. Nothing is granted by the migration; a run in
+  progress is a main-stage run (`run.stage` nil) and plays on. `Stages.repair` keeps `backfilled` only on `true` with no
+  clears. (Test and QA set-ups use `Stages.markCleared`, a real clear, instead.)
 - (no version) Adventurer Rank (#65) adds only the optional `profile.adventurerRank`, repaired by `Rank.repair`. A save
   without it is converted once ("Welcome back", see the Adventurer Rank section); the conversion ignores v10's stage records.
 
@@ -308,7 +310,8 @@ expires or rolls over and the sources marked `clock = true` (`heroic`, `daily`) 
 - **From a run:** `finishRun` pays `firstClear` (key `clear:<dungeon>`), `medal` (`medal:<dungeon>:<id>`), `heroic`
   (`heroic:<dungeon>`, weekly) and `daily` (`daily`) on a victory, inside the `claimed` guard, appends their `currency` events after
   the `victory` event and sets `rewards.currency = { total, balance, grants = { {source, amount, detail} } }` (absent when nothing was
-  paid). `Game.submitMove(db, path, now)`, `Game.useActive(db, slot, now)` and `Game.useSupply(db, index, now)` take the clock as an
+  paid). `rewards.currency` also lists the rank milestone's Candle (`source = "rank"`, #65) that `Rank.commit` granted in the same
+  run, so its total is every Candle the run paid and the Results line names them all. `Game.submitMove(db, path, now)`, `Game.useActive(db, slot, now)` and `Game.useSupply(db, index, now)` take the clock as an
   optional last argument for this; without it the two clock-bound grants are skipped and everything else is unchanged.
 - **Balance guard:** the economy reads and writes nothing a run's outcome depends on (`tests/economy_test.lua` plays one run with and
   without a clock; `tools/sim` output is byte-identical).
@@ -1135,10 +1138,12 @@ The main stage's key is the dungeon key and its floors, rewards and level are th
   main stage; an index works too), `Stages.ofRun(run)`, `Stages.floors(run)`, `Stages.rewards(run)`, `Stages.runKey(stage)`
   (nil for the main stage).
 - Progress: the main stage is `profile.dungeons[dk].clears / best`; a lead-up stage is
-  `profile.dungeons[dk].stages[stageKey] = { clears, best }` (optional; `Stages.repair` cleans it from `Profile.repair`, and
-  unknown keys are kept). `Stages.cleared(p, dk, key)` is the only test: a cleared main stage counts every stage cleared.
-  `Stages.isOpen` (dungeon unlocked, and the stage before cleared), `Stages.frontier` (what a card plays),
-  `Stages.progress`, `Stages.stats`, `Stages.markCleared` (Save v10), `Stages.recordWin`.
+  `profile.dungeons[dk].stages[stageKey] = { clears, best, backfilled }` (optional; `Stages.repair` cleans it from
+  `Profile.repair`, and unknown keys are kept). Two tests: `Stages.cleared(p, dk, key)` (a real win: a tick, and the first
+  clear is spent) and `Stages.passed` (cleared, back-filled by Save v10, or its dungeon's main stage is cleared: it no
+  longer holds the next stage back). `Stages.isOpen` (dungeon unlocked, and the stage before passed), `Stages.frontier`
+  (the first stage not passed: what a card plays), `Stages.progress` (cleared stages), `Stages.stats`,
+  `Stages.backfill` (Save v10), `Stages.markCleared` (test and QA set-ups), `Stages.recordWin` (drops the mark).
 - A run carries `run.stage` = the lead-up stage key, nil on the main stage (so every run saved before stages is a
   main-stage run). `Run.new`, `Run.floorEnemies`, `Run.validate` (an unknown stage is refused, and Game.init ends that run
   safely), `advanceIfCleared` and `continueInfo` read the stage.
@@ -1165,7 +1170,7 @@ The main stage's key is the dungeon key and its floors, rewards and level are th
 
 - `Core/Rank.lua` owns the curve, milestone table (`Rank.MILESTONES`, read-only; the docs test totals its Candles) and
   Rested reserve. The legacy conversion (`legacyXp`) reads only `profile.dungeons[dk].clears` and `heroicClears`, never
-  the stage records Save v10 back-fills, so a cleared dungeon counts once. Optional `profile.adventurerRank` stores
+  the stage records Save v10 back-fills (`clears = 0`), so a cleared dungeon counts once. Optional `profile.adventurerRank` stores
   `{ xp, rest, awaySince }`. `Profile.repair` converts old progress after repairing the collection, dungeons and
   Candle ledger. It repairs the rank before using it to size the loadout and validate team slots. The save version
   stays the same.

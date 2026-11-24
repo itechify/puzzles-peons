@@ -14,6 +14,7 @@ W.fire("ADDON_LOADED", "PuzzlesPeons")
 local db = ns.db
 ns.Game.chooseStarter(db, "peon")
 db.profile.tutorial.drag = true
+W.openDungeon(ns, db, "elwynn")
 ns.Game.startRun(db, "elwynn", 5)
 ns.UI.Open()
 W.run(0.8)

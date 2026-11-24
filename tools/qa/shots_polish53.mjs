@@ -4,6 +4,7 @@
 // Results whose news lines fold into one with a tooltip. Real clicks; Lua only sets up state (marked forced).
 // Usage (repo root): node tools/emulator/build.mjs && node tools/qa/shots_polish53.mjs [outDir] [scale=1]
 import { launch } from './shots_harness.mjs';
+import { openDungeonLua } from './shots_harness.mjs';
 const scale = process.argv[3] || '1';
 const h = await launch(process.argv[2] || ('_scratch/shots-polish53' + (scale === '1' ? '' : '-064')), 'polish53-' + scale.replace('.', ''));
 const TM = 'PP_SCREEN.team';
@@ -57,7 +58,7 @@ try {
   await h.click(`${TM}.tactics.badge`); await h.adv(200); await h.unhover(); await h.shot('16-badge-picker', 100);
   await h.evaluate(`T.clickText('Done')`); await h.adv(100);
   // Train during a run: off, with the shared refusal.
-  await h.lua(`assert(PP_NS.Game.startRun(PP_NS.db, "elwynn", 53)); PP_NS.UI.Show("team", PP_LEAD); return 1`);
+  await h.lua(`${openDungeonLua('elwynn')} assert(PP_NS.Game.startRun(PP_NS.db, "elwynn", 53)); PP_NS.UI.Show("team", PP_LEAD); return 1`);
   await h.adv(200);
   await h.lua(`local p = PP_NS.db.profile; local t = p.teams[1]; p.collection[t[3]].level = 10; p.gold = 250000; PP_NS.UI.Show("team", t[3]); return 1`); await h.adv(150);
   await h.hover(`${TM}.detail.train`); await h.adv(150); await h.shot('17-train-in-run-tooltip', 80, 340); await h.unhover();
