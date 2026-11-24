@@ -9478,6 +9478,20 @@ const dungeons69Scenario = (ctx, scale) => {
   qa.check(qa.lua1('return PP_NS.Board.lockedCount(PuzzlesPeonsDB.run.board) <= 2 * #PuzzlesPeonsDB.run.enemies') === true, 'no lock from floor 1 is left');
   abandonRun(qa);
   qa.leaveResults('Continue');
+  // ---- Wave 4: the Riot (Blood Moon's rule) has its own one-time hint, so a player who saw Shadowfang's still reads it.
+  qa.lua1(`local p = PuzzlesPeonsDB.profile; p.tutorial.heroic_bloodmoon = true; p.tutorial.heroic_riot = nil
+    p.dungeons.stockade.clears = 1; PP_PROBE.clearStages("stockade"); p.medals.stockade = { cleared = true }
+    assert(PP_NS.Game.startRun(PuzzlesPeonsDB, "stockade", 6903, { heroic = true })); PP_NS.UI.Show("battle"); return 1`);
+  qa.advance(1500);
+  qa.settle();
+  const riotHint = qa.lua1('local S = PP_NS.Screens.battle._state(); return S.hint:IsShown() and S.hint.text:GetText() or ""');
+  qa.check(riotHint.startsWith('Heroic: The Riot.'), `the Riot's hint shows after Blood Moon's was seen (${riotHint})`);
+  qa.check(qa.lua1('return PuzzlesPeonsDB.profile.tutorial.heroic_riot') === true, 'it sets its own flag, heroic_riot');
+  abandonRun(qa);
+  qa.leaveResults('Continue');
+  qa.reload(cov); qa.open(); qa.settle();
+  qa.check(qa.lua1('local t = PuzzlesPeonsDB.profile.tutorial; return t.heroic_riot == true and t.heroic_bloodmoon == true') === true,
+    'both Heroic hint flags survive a reload');
   qa.checkIdle('home idle after the #69 runs');
   ctx.info.push(`#69: Trogg Tunnels ${r1.moves} moves`);
 };
@@ -9552,7 +9566,7 @@ const dailyScenario = (ctx, scale) => {
   qa.check(qa.lua1('local S = PP_NS.Screens.battle._state(); return S.zoneText:GetText()') === 'Fire Invasion, Lesser', 'the battle header names the tier');
   const look = qa.lua1(`local S = PP_NS.Screens.battle._state(); local o = {}
     for li, l in ipairs(S.layers) do o[li] = (l.tex:match("([%w_]+)$") or "?") end return (S.layersPainted and "painted:" or "fallback:") .. table.concat(o, ",")`);
-  qa.check(look === 'painted:deadmines_far,deadmines_mid,deadmines_floor', `the invasion borrows the Deadmines' painted rock (${look})`);
+  qa.check(look === 'painted:ragefire_far,ragefire_mid,ragefire_floor', `the Fire Invasion borrows Ragefire Chasm's painted lava (${look})`);
   const r1 = qa.playRun({ stats: ctx.stats });
   qa.check(r1.result === 'victory', `the Lesser invasion is won (got ${r1.result})`);
   qa.check(qa.lua1(`local r = PuzzlesPeonsDB.lastResult; local fc, day = 0, 0
@@ -9658,7 +9672,10 @@ scenario('bountiesFeats', 'weekly posters and Feats through Home, real clears, a
     return b.ends .. ":" .. b.rows[1].id .. "," .. b.rows[2].id .. "," .. b.rows[3].id`);
   const first = board();
   qa.mustClickText('Feats');
-  qa.check(qa.containing('0 / 21 earned').length === 1, 'a new profile can browse the Feats list');
+  // 14 milestone Feats and one "every stage" Feat per chain dungeon (nine since #69: 23 in all).
+  const featCount = qa.lua1('return #PP_NS.Feats.list(PuzzlesPeonsDB)');
+  qa.check(featCount === 14 + qa.lua1('return #PP_NS.DungeonOrder') && featCount === 23, `the Feats list has a row per chain dungeon (${featCount})`);
+  qa.check(qa.containing(`0 / ${featCount} earned`).length === 1, 'a new profile can browse the Feats list');
   qa.mustClickText('Back');
   // Play the main-stage run from Home, with the lead-up wins and levels set up as saved progress.
   qa.lua1(`PP_PROBE.openDungeon("elwynn")

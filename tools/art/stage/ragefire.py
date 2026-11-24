@@ -235,7 +235,7 @@ def make_ragefire_far():
              (radial(st, 440, 110, 70, 26, 24), LAVA_GLOW, 0.4),
              (radial(st, 990, 110, 60, 24, 22), LAVA_GLOW, 0.4),
              (from_below(st, 50, 128, 1.0), (170, 52, 18), 0.8)]
-    lt = light_rgb(st, (158, 112, 102), pools)
+    lt = light_rgb(st, (206, 146, 132), pools)   # wave 4: lifted from (158, 112, 102); the darkest stage behind hit numbers
     st.img = light_mult(rock, lt)
 
     # Lava veins: thin glowing cracks in the rock, more of them low down near the heat.

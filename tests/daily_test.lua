@@ -133,6 +133,7 @@ T.test("content: each daily has a Lesser and a Greater tier, short, off the dung
       T.ok(d.floors[#d.floors].boss, dk .. " ends on a boss")
       T.ok(not d.medals and not d.heroic and not d.unlock and not d.stages and not d.rewards.trophy, dk .. " is plain")
       T.ok(ns.StageArt[dk], dk .. " shows painted scenery")
+      T.eq(ns.StageArt[dk], ns.StageArt[spec.scenery], dk .. " shows its daily's scenery")
       T.eq(Daily.spec(dk), spec)
       T.eq(Daily.tierOf(dk), tier)
       for _, f in ipairs(d.floors) do
@@ -371,4 +372,11 @@ T.test("bossScale: a daily tier scales its boss; a floor without it keeps the bo
   T.eq(ns.Dungeons.elwynn.floors[4].bossScale, nil)
   local e = ns.Run.makeEnemy("hogger", 1, true)
   T.eq(e.maxHp, ns.Enemies.hogger.hp)
+end)
+
+-- Wave 4 integration: Ragefire Chasm is painted (#69), so the Fire Invasion borrows its lava.
+T.test("the Fire Invasion borrows Ragefire Chasm's painted stage", function()
+  T.eq(ns.DailyDungeons.invasion_fire.scenery, "ragefire")
+  T.eq(ns.StageArt.invasion_fire_lesser, ns.StageArt.ragefire)
+  T.eq(ns.StageArt.invasion_fire_greater, ns.StageArt.ragefire)
 end)

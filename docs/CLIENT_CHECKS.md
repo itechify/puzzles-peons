@@ -652,7 +652,8 @@ enemy is its portrait. Every display below was read from the local CASC by `tool
       ("Stage 1/3", "Stage 1/4") and lists; the Stockade card says "Best with an evolved leader". The two Heroic faces (Searing
       Frenzy, The Riot) fit their text.
 - [ ] An old save that cleared Westfall (and Blackfathom) loads with Ragefire Chasm (and the Stockade) open at its first stage,
-      no Candles or Rank EXP from the update, and every dungeon it had open still open. Its first clears pay their Candles.
+      no Candles or Rank EXP from the inserted dungeons, and every dungeon it had open still open. Its first clears pay their
+      Candles. (The same load may pay the Feats welcome (#68) for milestones it already reached: one alert, outside the caps.)
 
 ## Daily dungeons (#67)
 
@@ -677,3 +678,25 @@ may differ.
 - [ ] The Treasure Goblin's Vault: its goblins never attack (Counts the Loot, Hides Behind the Loot, Revs Its Saws), and Results
       pays about 800 gold a repeat Lesser run and 2,140 a Greater one.
 - [ ] The Darkmoon Faire in the first week of a month pays triple creature XP on Results, and double in any other week.
+
+## Bounty Board and Feats (#68)
+
+`tools/qa/shots_bounties.mjs` and scenario `bountiesFeats` drew these in the emulator with a pinned server clock.
+
+- [ ] Home's Bounties button opens the board: three wanted posters that fit their frames, and the Feats tab scrolls through
+      all 23 rows at UI scale 0.64 and 1.0.
+- [ ] The board refreshes at the realm's real weekly reset (`C_DateAndTime.GetSecondsUntilWeeklyReset`), with Home or the
+      board open.
+- [ ] A Feat earned in a battle plays its gold-framed alert after the move, and a veteran's first load shows one alert for all
+      the Feats it already had.
+
+## Progression wave 4 together (#67, #68, #69)
+
+`tools/qa/shots_wave4.mjs` drew Home with all three at UI scale 1.0 and 0.64; scenarios `dungeons69` (the Riot's hint) and
+`daily` (the Fire Invasion's scenery) check the rest in the emulator.
+
+- [ ] Home with every dungeon open: the rank bar, the daily banner, nine dungeon cards (Ragefire under Westfall, the Stockade
+      under Blackfathom) and six nav buttons along the bottom, with nothing overlapping or cut off at UI scale 0.64 and 1.0.
+- [ ] The Fire Invasion runs on Ragefire Chasm's painted lava, both tiers.
+- [ ] Ragefire's far wall is a little brighter than #69 painted it; hit numbers over the lava fall and the lake stay readable.
+- [ ] A player who already saw Shadowfang's Blood Moon hint still gets "Heroic: The Riot." on a first Stockade Heroic.

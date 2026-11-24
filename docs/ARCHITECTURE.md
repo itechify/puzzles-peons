@@ -528,7 +528,7 @@ medals (medal gold goes to `profile.gold` but is not in `rewards.gold`); `reward
 - `Skills.lua`: `ns.Actives[key]`, `ns.Leaders[key]`, `ns.EnemyActions[key]`; effect vocabularies are in the file header. Board-mechanic actions: `rising_water` (bottom row, 2 turns:
   Tide Priestess, Aku'mai), `rising_tide` (bottom 2 rows: Aku'mai below half HP), `flash_flood` (6 random cells: Twilight Aquamancer), `bomb_toss` (3 bombs, fuse 3, ATK x1: Dark Iron Agent),
   `thermaplugg_bombs` (3, fuse 4, x0.8), `thermaplugg_volley` (5, fuse 3, x0.6); `bomb_volley` (5, fuse 2, x0.7) is a template no enemy uses. `kelris_sleep` is a bind with `n = 2`.
-- `Dungeons.lua`: `ns.Dungeons[key] = { name, zone, order, recommended, hard?, floors = { {pool, count, scale, elite?} | {boss, adds, scale} }, unlock, rewards, medals, heroic, tutorial?, art }`; `ns.DungeonOrder` (seven dungeons: the six of the chain and the Proving Grounds), `ns.MedalOrder` (the three normal medals), `ns.MedalNames`.
+- `Dungeons.lua`: `ns.Dungeons[key] = { name, zone, order, recommended, hard?, floors = { {pool, count, scale, elite?} | {boss, adds, scale} }, unlock, rewards, medals, heroic, tutorial?, art }`; `ns.DungeonOrder` (nine dungeons: the eight of the chain, Ragefire Chasm and the Stockade included, and the Proving Grounds; the daily dungeons (#67) are in `ns.Dungeons` but not in the order), `ns.MedalOrder` (the three normal medals), `ns.MedalNames`.
 - `Shop.lua` (loaded last): `ns.ShopRows` (the Candle shop's rows with their prices) and `ns.ShopSections`; see "Core/Shop API".
 - `Items.lua`: trophies (`ns.Items`), supplies. `AssetIds.lua`: verified client ids (evidence in `docs/research/assets.md`). Every enemy and creature `asset` key is the snake_case form of an `ns.AssetIds.creatures` entry.
 
@@ -1113,7 +1113,8 @@ previews are presentation-pass hooks; this core patch does not edit those screen
 ## Stage scenery (#60)
 
 `Content/StageArt.lua` (`ns.StageArt`), pure data, loaded with the other Content files. `Battle/Walk.lua` (#59) draws it
-(`Walk.layersFor`, `Walk.apply`); a dungeon without an entry keeps the tinted `stage` texture. All seven dungeons have an entry.
+(`Walk.layersFor`, `Walk.apply`); a dungeon without an entry keeps the tinted `stage` texture. All nine dungeons have an entry, and each daily dungeon tier shares
+the entry of the dungeon its daily borrows (`scenery`: the Fire Invasion Ragefire Chasm's).
 
 - **Contract.** `ns.StageArt[dungeonKey] = { layers = { { tex, width, height, y, speed }, ... } }`, back to front. `tex` is a
   `Media\Stage\<dungeon>_<layer>` path without extension. `width` x `height` is one tile's on-screen size in stage px (1 texel per
@@ -1231,3 +1232,32 @@ The main stage's key is the dungeon key and its floors, rewards and level are th
   is in progress; `Home/List.lua` hides the "N more" tabs while the panel covers the list.
 - Tests and tools: `tests/daily_test.lua`; scenarios `daily` and `dailySmall`; `tools/qa/shots_daily.mjs`; the sim's
   `daily:<key>` rows come after the stage rows (`arrive` names the dungeon whose arrival model a row uses).
+
+## Bounty Board and Feats (#68)
+
+- `Core/Bounties.lua` (pure): `Bounties.board(db, clock)` posts or returns the week's three posters (`profile.bounties =
+  { ends, rows = { { id, progress } } }`, drawn from `RNG.seedFrom("bounties", weekEnd)` and the profile's eligible pool, held to
+  the weekly reset from `Economy.weekEnd`); `Bounties.active` is the same once a board exists. `Bounties.move` (from
+  `Game.submitMove`: landed orb damage, real combos) and `Bounties.win` (from `finishRun` on every victory) advance them; a
+  finished poster pays `Bounties.GOLD`, an Idol and a Candle from the `bounty` family's weekly cap of 3. Poster ids: `clear`,
+  `patrol`, `combo`, `murloc`, `holy`, `proving`, `damage`, `swift:<dungeon>`, `restricted:<dungeon>` (`Bounties.definition`).
+  The Swift and Restricted pool walks `ns.DungeonOrder` and takes a dungeon whose main stage is open, so the inserted
+  dungeons (#69) join on their own and the daily dungeons (outside the order, no medals) never post.
+- `Core/Feats.lua` (pure): `Feats.list(db)` (14 milestone rows plus one "every stage" row per `ns.DungeonOrder` dungeon),
+  `Feats.observe` (the best real combo, `profile.featBestCombo`), `Feats.commit` (marks `profile.feats[id]`, pays one-time Candles
+  through `Economy.grantMilestone`, Idols otherwise; `welcome` folds a veteran's first load into one event),
+  `Feats.candleTotal()` (the one-time Candles, counted in DESIGN's total).
+- UI: `UI/Data/Bounties.lua`, `UI/Screens/Bounties.lua` (the board and the Feats tab, a `W.ScrollList`), the Feat toast in
+  `UI/Toasts.lua`, Home's Bounties nav button (`UI/MainFrame.lua`). Tests: `tests/bounties_feats_test.lua`, scenario
+  `bountiesFeats`, `tools/qa/shots_bounties.mjs`.
+
+## Progression wave 4 together (#67, #68, #69)
+
+- One-time Candles: `tests/stages_test.lua` derives the total (102) from the content (first clears, medals, stages), the rank
+  milestones, `Daily.oneTimeCandles()` and `Feats.candleTotal()`; `tests/rank_test.lua` checks DESIGN's number against the same
+  parts. `tests/wave4_test.lua` covers the bounty pool with the inserted dungeons and a daily win on the win posters.
+- Heroic hints: `UI.Data.heroicHint` keys `profile.tutorial["heroic_" .. (modifier.hint or modifier.key)]`; the Stockade's
+  Riot reuses Blood Moon's rule (`key = "bloodmoon"`) with `hint = "riot"`.
+- The Fire Invasion's `scenery` is `ragefire`.
+- The sim's order: the older rows, #69's dungeon and stage rows, then #67's daily rows. Seeds depend on the run index, not
+  the row, so each block keeps its numbers.

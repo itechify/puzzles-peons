@@ -24,7 +24,8 @@ local ADDON, ns = ...
 --   Deadmines 16-18, ...): five own creatures and a wandering adventurer helper (#62) win about 50-70% at the
 --   recommended level, at most about 85% at the top of the band (docs/research/pad_difficulty.md):
 --   bash tools/sim/par.sh 30 160 heroic.
---   modifier = { key, name, text, ...params }:
+--   modifier = { key, name, text, hint, ...params }: `hint` (optional) names the one-time hint's own flag
+--   (profile.tutorial["heroic_" .. hint], UI.Data.heroicHint) when the modifier reuses another's rule (key).
 --     blightSkyfall { weight }      skyfall includes Blight at `weight` x a normal orb's weight
 --     restless      { cd }          enemy countdowns are `cd` lower (minimum 1), at spawn and on every reset
 --     fog           { seconds, combos }  move time `seconds` shorter; boss combo shields need `combos` more
@@ -239,7 +240,7 @@ ns.Dungeons = {
           { pool = { "ragefire_trogg", "ragefire_shaman", "earthborer" }, count = { 2, 2 }, scale = 0.75 },
           { boss = "oggleflint", adds = { "ragefire_trogg" }, scale = 0.75 },
         },
-        rewards = { floorXp = 30, bossXp = 45, firstClearXp = 60, floorGold = 18, bossGold = 45, firstClearGold = 130 } },
+        rewards = { floorXp = 9, bossXp = 13, firstClearXp = 17, floorGold = 18, bossGold = 45, firstClearGold = 130 } },
       { key = "searing_den", name = "The Searing Blade's Den", recommended = 8,
         blurb = "Cultists in the lava caves, and Jergosh at their altar.",
         floors = {
@@ -247,11 +248,11 @@ ns.Dungeons = {
           { pool = { "searing_blade_cultist", "molten_elemental", "searing_blade_enforcer" }, count = { 2, 2 }, scale = 0.8 },
           { boss = "jergosh_the_invoker", adds = { "searing_blade_cultist" }, scale = 0.8 },
         },
-        rewards = { floorXp = 30, bossXp = 50, firstClearXp = 65, floorGold = 20, bossGold = 50, firstClearGold = 140 } },
+        rewards = { floorXp = 9, bossXp = 14, firstClearXp = 19, floorGold = 20, bossGold = 50, firstClearGold = 140 } },
       { main = true },
     },
     unlock = "deadmines",
-    rewards = { floorXp = 90, bossXp = 160, firstClearXp = 320, floorGold = 32, bossGold = 115, firstClearGold = 400,
+    rewards = { floorXp = 25, bossXp = 45, firstClearXp = 100, floorGold = 32, bossGold = 115, firstClearGold = 400,
                 trophy = "searing_grimoire" },
     medals = {
       cleared = { gold = 125 },
@@ -503,7 +504,7 @@ ns.Dungeons = {
     art = { background = "stockade", icon = I .. "Achievement_Boss_Bazil_Thredd" },
     heroic = {
       -- Blood Moon's rule (Combat.applyBloodmoon) as a prison riot.
-      modifier = { key = "bloodmoon", name = "The Riot", below = 0.75,
+      modifier = { key = "bloodmoon", hint = "riot", name = "The Riot", below = 0.75,
         text = "Prisoners riot: each enemy enrages the first time it drops below 3/4 of its HP." },
       recommended = 25,
       hpMult = 1.0, atkMult = 1.0, rewardMult = 1.5, contractGain = 2, bossDrop = 0.5,
@@ -607,7 +608,7 @@ ns.DailyGates = { lesser = "westfall", greater = "shadowfang" }
 
 ns.DailyDungeons = {
   invasion_fire = { weekday = 1, kind = "invasion", title = "Fire Invasion", element = "fire", essence = "fire_essence",
-    scenery = "deadmines", icon = I .. "INV_Elemental_Primal_Fire",
+    scenery = "ragefire", icon = I .. "INV_Elemental_Primal_Fire",
     blurb = "Fire elementals and imps pour out of a rift in the rock.",
     pool = { "living_ember", "blazing_imp", "searing_whelp" }, boss = "flamewaker_herald" },
   invasion_frost = { weekday = 2, kind = "invasion", title = "Frost Invasion", element = "frost", essence = "frost_essence",

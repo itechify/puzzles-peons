@@ -372,3 +372,20 @@ T.test("the two dungeons add 19 one-time Candles to the 71 before them", functio
   end
   T.eq(added, 19)
 end)
+
+-- Wave 4 integration: the Riot reuses Blood Moon's rule (key "bloodmoon") but has a one-time hint of its own, so a
+-- player who saw Shadowfang's hint still reads the Stockade's (UI.Data.heroicHint keys the flag on `hint` or `key`).
+T.test("the Riot has its own one-time hint flag, apart from Blood Moon's", function()
+  local riot, moon = ns.Dungeons.stockade.heroic.modifier, ns.Dungeons.shadowfang.heroic.modifier
+  T.eq(riot.key, moon.key)
+  local flags = {}
+  for _, k in ipairs(ns.DungeonOrder) do
+    local h = ns.Dungeons[k].heroic
+    local m = type(h) == "table" and h.modifier
+    if m then
+      local flag = "heroic_" .. (m.hint or m.key)
+      T.ok(not flags[flag], k .. "'s Heroic hint flag " .. flag .. " is its own (also " .. tostring(flags[flag]) .. ")")
+      flags[flag] = k
+    end
+  end
+end)

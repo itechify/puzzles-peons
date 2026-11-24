@@ -678,9 +678,9 @@ that the player took part in a battleground; the cap of 6 a week is the guard. (
 Each completed run gives Rank EXP equal to its base creature XP, including the usual first-clear and Heroic bonuses.
 A loss or abandon gives the XP the run keeps. Rank starts at 1 and needs `50 + 12 * (rank - 1)` EXP for the next
 rank. Rank 10 takes 882 total EXP, about an Elwynn first clear and three repeats. Rank 30 takes 6,322 EXP.
-A first clear of each of the eight main dungeons totals 11,460 EXP, enough for Rank 41 before any Rested bonus (8,500 and Rank 35
-for the six before #69). With stages (#64) a new player also first-clears the 19 lead-up stages on the way, 5,140 EXP more: 16,600 EXP,
-Rank 50, before any repeats or Rested. Elwynn's three stages and its main stage give 475 EXP (Rank 6), so Rank 10 now lands in Westfall.
+A first clear of each of the eight main dungeons totals 10,800 EXP, enough for Rank 39 before any Rested bonus (8,500 and Rank 35
+for the six before #69). With stages (#64) a new player also first-clears the 19 lead-up stages on the way, 4,857 EXP more: 15,657 EXP,
+Rank 48, before any repeats or Rested (Ragefire's XP trim, below, took it from 16,600 and Rank 50). Elwynn's three stages and its main stage give 475 EXP (Rank 6), so Rank 10 now lands in Westfall.
 Home shows Rank EXP beside Candles, with the next milestone in the tooltip. Results names the new rank and what it unlocked.
 Dungeon access follows the existing clear and medal rules. A lead-up stage run (#64) pays Rank EXP the same way, from its own
 XP (its boss and first-clear XP included), and spends a Rested charge like any other run.
@@ -714,7 +714,8 @@ seed based on the server's weekly reset and saved until that reset. After the fi
 board even while it is closed. Each job pays 1 Candle from the account's weekly bounty cap of 3, 100 gold and
 1 Idol of Awakening, subject to the usual balance and inventory limits.
 
-- Swift and Restricted posters name a dungeon whose main stage is open. Swift uses that dungeon's turn limit and
+- Swift and Restricted posters name a chain dungeon whose main stage is open: Ragefire Chasm and the Stockade join the pool
+  once their main stage opens, like the others. The daily dungeons have no medals, so they post no Swift or Restricted job. Swift uses that dungeon's turn limit and
   requires a win without a continue. Restricted uses its medal's team rule, including the helper. The same
   rules count even after the player has earned the medals. Restricted needs at least one compatible owned creature.
 - The Proving Grounds can post an S rank once it opens. Opening it also adds a 10,000-damage poster, which
@@ -724,6 +725,8 @@ board even while it is closed. Each job pays 1 Candle from the account's weekly 
   attribute, including the helper. Both count lead-up stages.
 - If there are fewer than three eligible jobs, starter posters fill the open slots: win any run, win three runs,
   or match four real combos in a move.
+- A daily dungeon's win is a normal victory, so it counts for every "win" poster (any run, three runs, the Murloc and Holy
+  teams), and its moves count for the combo and damage posters.
 
 **Feats.** The Feats tab shows progress and rewards. Each completed feat pays once and uses the same alerts queue as
 Candles, with a gold-framed achievement alert. A veteran's saved milestones pay in one grant with one alert. The
@@ -733,7 +736,7 @@ can establish an older ten-combo move if still present. Evolutions count distinc
 | Feat | Goals | Candle rewards |
 |---|---|---|
 | Creature Book | See 25, 50 and all. Own 10, 25 and 50. | See all and own 50 |
-| Dungeons | All stages of each dungeon. Win every Heroic. | Every Heroic |
+| Dungeons | All stages of each chain dungeon (nine rows with Ragefire Chasm and the Stockade; the daily dungeons have none). Win every Heroic (eight). | Every Heroic |
 | Combos | Match at least 10 real combos in one move. | |
 | Adventurer Rank | 10, 30 and 50. | Rank 50 |
 | Evolutions | Evolve 1, 5 and 10 creatures. | Evolve 10 |
@@ -2032,7 +2035,7 @@ Stone on its first clear (`docs/research/pad_progression.md` 1.2, 1.3). Each cha
   migration grants nothing, and Rank counts none of it. Each back-filled stage still pays its first clear, with its 1
   Candle, XP, gold and 100% boss recruit, on the player's first real win; that win replaces the mark with a real clear
   and does not announce "Next stage open" again. Home shows these stages as open with "First clear: 1 Candle", as for a
-  new player. So a veteran can reach all 102 one-time Candles (71 before wave 4), the 14 stage Candles included. An open dungeon that was not
+  new player. So a veteran can reach all 102 one-time Candles (71 before wave 4), the 19 stage Candles included. An open dungeon that was not
   cleared starts at its first stage. A run in progress plays on as the main stage.
 
 **Home.** A dungeon card shows its progress as a chip at the start of its info line ("Stage 2/4"). The card plays its
@@ -2115,10 +2118,23 @@ dungeon entries in `Content/Dungeons.lua`.
   finds it open at its first stage. Nothing is granted and no stage record is written, so every first clear, Candle, medal
   and trophy is still there to win, and Rank counts none of it. Nothing the profile had open closes, and a run in progress
   plays on.
-- **One-time Candles.** 19 more than the 71 before: 6 from two first clears, 8 from medals, 5 from lead-up stages. 90 in all.
-- **Levels on the way.** First clears alone take a new player from Westfall (about level 10) through Ragefire's 1,330 XP to
-  about 14 at the Deadmines' first stage and 16 at its main stage, where it was 12 before. The Deadmines' rows are tuned at
-  12, so that dungeon now plays a little easier for a player who clears everything once.
+- **One-time Candles.** 19 more than the 71 before: 6 from two first clears, 8 from medals, 5 from lead-up stages. With the
+  daily dungeons (#67) and Feats (#68) the total is 102 (see "Candles").
+- **Levels on the way (the XP trim).** As first written Ragefire paid 1,330 XP on first clears (195 and 205 for its stages,
+  930 for the main stage), which took a new player from Westfall (level 10.8) to 14.5 at the Deadmines' first stage and 16.1 at
+  its main stage, against 10.8 and 12.9 before. The lead's call at integration: a new player should reach the Deadmines at
+  about 12 to 13 again. Ragefire now pays 387 XP on first clears: The Trogg Tunnels 57 (3 floors x 9, boss 13, first clear 17),
+  The Searing Blade's Den 60 (9, 14, 19) and the main stage 270 (5 floors x 25, boss 45, first clear 100), each about 29% of
+  what it was, so the stages keep their share of the main stage. First clears alone (`xpToNext(level) = 30 x level`, every
+  team member) now reach The Mine at level 12.0 and the Deadmines' main stage at 13.9. The Deadmines' own lead-up stages pay
+  710 XP, about two levels, so the two cannot both sit inside 12 to 13; a smaller total (about 230) would bring the main stage
+  to 13.5 but pay less a stage than Elwynn's. A repeat Ragefire run now pays 170 XP against Westfall's 470: Ragefire is for its
+  recruit, trophy and Candles, and Westfall stays the better XP farm at that level. Rank EXP follows the same base XP. The
+  win rates do not move (every sim row sets its level).
+- **Stage art brightness (wave 4).** Ragefire was the darkest stage behind hit numbers (`tools/art/stage_drafts.py`, the hits
+  zone's mean luma 25 / 25 / 29 at cameras 0 / 400 / 1300, against 28 to 43 elsewhere). The far layer's ambient light went from
+  (158, 112, 102) to (206, 146, 132): 28 / 29 / 33, with the 98th percentile unchanged (112 / 89 / 101), so the lava is no
+  brighter and only the basalt lifts. `python -I tools/art/make_stage.py ragefire_far` regenerates it byte for byte.
 
 **Pacing** (`bash tools/sim/par.sh 30 160 "ragefire|stockade|trogg_tunnels|searing_den|long_hall|east_cells|west_cells"`, and
 `"ragefire heroic|stockade heroic"`). `docs/research/pad_difficulty.md` sets no band for these two, so their targets are taken
@@ -2160,7 +2176,7 @@ enemies in `Content/Enemies.lua`'s.
 
 | Day | Daily | Enemies (verified displays) | What it is for | Scenery |
 |---|---|---|---|---|
-| Monday | Fire Invasion | Living Ember, Blazing Imp, Searing Whelp; boss Flamewaker Herald | Cinder Shards | The Deadmines' rock |
+| Monday | Fire Invasion | Living Ember, Blazing Imp, Searing Whelp; boss Flamewaker Herald | Cinder Shards | Ragefire Chasm |
 | Tuesday | Frost Invasion | Tidal Surger, Icefin Raider, Brinecaller Siren; boss Frostwave Lord | Rime Pearls | Blackfathom Deeps |
 | Wednesday | Nature Invasion | Rumbling Earth, Emerald Whelp, Gale Spirit; boss Earthshaker | Wildheart Seeds | Elwynn Forest |
 | Thursday | Holy Invasion | Crackling Gale, Scarlet Zealot; boss Skyfury Tempest | Dawn Crystals | Westfall |
@@ -2201,8 +2217,8 @@ a row per tier (floors, level, what the first clear pays, best turns; Start, Rep
 banner wakes with a timer when its last shown minute runs out (Home runs no OnUpdate) and changes to the next daily at the
 reset on its own.
 
-**Scenery.** Each daily borrows a painted stage (`scenery` in its entry; `Content/StageArt.lua` maps both tiers to it), so one
-line moves the Fire Invasion to Ragefire Chasm once that is painted (#69).
+**Scenery.** Each daily borrows a painted stage (`scenery` in its entry; `Content/StageArt.lua` maps both tiers to it). The Fire
+Invasion borrows Ragefire Chasm's lava (#69); it used the Deadmines' rock until Ragefire was painted.
 
 **Pacing** (`bash tools/sim/par.sh 30 160 daily`, 30 runs a row; Lesser with the Deadmines' stage teams at level 9, Greater with
 the Forgotten Pool's evolved teams at level 20):
