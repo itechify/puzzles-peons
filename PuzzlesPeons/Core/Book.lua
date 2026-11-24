@@ -70,6 +70,10 @@ local function build()
   for _, dk in ipairs(ns.Zones and ns.Zones.order() or {}) do
     for _, s in ipairs(ns.Stages.list(dk)) do scan(dk, s.floors, s.key) end
   end
+  -- #73: every stage of every holiday event (its limited recruit is listed once seen, Book.listed).
+  for _, dk in ipairs(ns.Events and ns.Events.dungeons() or {}) do
+    for _, s in ipairs(ns.Stages.list(dk)) do scan(dk, s.floors, s.key) end
+  end
   return index
 end
 
@@ -85,6 +89,8 @@ end
 
 -- A dungeon's place in the book's order: the chain's `order`, then the zones (#70, Zones.rank).
 local function dungeonRank(dk)
+  -- #73: the holiday events after the zones, in ns.EventOrder.
+  if ns.Events and ns.Events.isEvent(dk) then return 300 + (tonumber(ns.Dungeons[dk].order) or 0) end
   if ns.Zones then return ns.Zones.rank(dk) end
   local d = ns.Dungeons[dk]
   return d and d.order or 99
@@ -213,6 +219,8 @@ function Book.listed(profile, key)
   local c = ns.Creatures[key]
   if not c then return false end
   if c.retired then return Book.owned(profile, key) ~= nil end
+  -- #73: a holiday event's recruit is listed once seen, so "See every creature" never waits a year for an event.
+  if c.limited then return Book.state(profile, key) ~= "unknown" end
   return true
 end
 
@@ -308,6 +316,7 @@ function Book.groups(profile, mode)
     get("starter", "Starter squads")
     for _, dk in ipairs(ns.DungeonOrder or {}) do get(dk, ns.Dungeons[dk].name) end
     for _, dk in ipairs(ns.Zones and ns.Zones.order() or {}) do get(dk, ns.Dungeons[dk].name) end -- #70
+    for _, dk in ipairs(ns.Events and ns.Events.dungeons() or {}) do get(dk, ns.Dungeons[dk].name) end -- #73
     for _, e in ipairs(entries) do
       for _, g in ipairs(e.groups) do
         tally(get(g, g == "retired" and "Retired" or (ns.Dungeons[g] and ns.Dungeons[g].name) or g), e)

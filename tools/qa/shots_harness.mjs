@@ -141,6 +141,9 @@ export async function launch(outDir, tag = 'sfk', opts = {}) {
     await evaluate(`T.clickText('To the dungeons!')`);
     await sleep(400);
     h.expect(await h.lua(GRAB), 'namespace grabbed');
+    // #73: the starter's first Home stamps the Innkeeper's Ledger and opens its page. The shots that are not about the
+    // ledger close it and turn the daily stamp off (opts.ledger keeps it).
+    if (!opts.ledger) await h.lua('if PP_NS.LedgerUI then PP_NS.LedgerUI.AUTO = false; PP_NS.LedgerUI.Close() end return 1');
     h.expect(await h.lua(SCREENS), 'screen frames found');
   };
   h.cellXY = async (i) => {

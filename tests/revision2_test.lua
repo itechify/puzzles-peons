@@ -146,7 +146,8 @@ T.test("contract options: every non-evolved creature, starter-only ones included
   T.eq(byKey.orc_peon.need, 3)
   T.eq(byKey.timber_wolf.skillCap, P.skillCap("timber_wolf"))
   local n = 0
-  for k, c in pairs(ns.Creatures) do if not c.evolvedFrom and not c.retired then n = n + 1 end end
+  -- #73: a holiday event's limited recruit comes only with its event.
+  for k, c in pairs(ns.Creatures) do if not c.evolvedFrom and not c.retired and not c.limited then n = n + 1 end end
   T.eq(#opts, n)
 end)
 

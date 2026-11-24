@@ -43,6 +43,8 @@ if G and G.submitMove then
 end
 `;
 
+// #73: the Innkeeper's Ledger's daily stamp stays off here, as in the scenarios (tools/qa/lib.mjs LEDGER_OFF).
+if (addon.files['UI/Ledger.lua']) addon.files['UI/Ledger.lua'] = addon.files['UI/Ledger.lua'].split('UIL.AUTO = true').join('UIL.AUTO = false');
 const store = memoryStore();
 const w = createWorld({ addon, store, uiScale: UI_SCALE });
 

@@ -572,6 +572,8 @@ end
 function D.startRun(key, heroic, stage)
   -- #67: a daily dungeon starts with the clock (Results' "Run again" comes here too).
   if D.startDaily and ns.Daily and ns.Daily.isDaily(key) then return D.startDaily(key) end
+  -- #73: so does a holiday event's stage (stage nil: its last stage).
+  if D.startEvent and D.isEvent and D.isEvent(key) then return D.startEvent(key, stage ~= key and stage or nil) end
   local seed = time and time() or nil
   -- A guild helper picked for this run (#39) rides in opts; without one the call is exactly as before.
   local helper = D.pickedHelperRecord and D.pickedHelperRecord() or nil

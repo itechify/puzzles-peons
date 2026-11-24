@@ -181,6 +181,31 @@ ns.AssetIds = {
         dragonmawRaider = { display = 4916, model = "character\\orc\\male\\orcmale_hd.m2", scale = 1, icon = "interface\\icons\\achievement_character_orc_male" }, -- CDI -> CMD; character\orc\male\orcmale_hd.m2
         dragonmawShadowwarder = { display = 4924, model = "character\\orc\\male\\orcmale_hd.m2", scale = 1, icon = "interface\\icons\\spell_shadow_shadowbolt" }, -- CDI -> CMD; character\orc\male\orcmale_hd.m2
         dragonmawNekrosh = { display = 4915, model = "character\\orc\\male\\orcmale_hd.m2", scale = 1.10000002, icon = "interface\\icons\\ability_racial_bloodrage" }, -- CDI -> CMD; character\orc\male\orcmale_hd.m2
+        hallowsRattlecage = { display = 11400, model = "creature\\skeletonnaked\\skeletonnaked.m2", scale = 0.850000024, icon = "interface\\icons\\spell_shadow_raisedead" }, -- CDI -> CMD; creature\skeletonnaked\skeletonnaked.m2
+        hallowsBonecaster = { display = 11398, model = "creature\\skeletonnaked\\skeletonnaked.m2", scale = 0.850000024, icon = "interface\\icons\\spell_shadow_raisedead" }, -- CDI -> CMD; creature\skeletonnaked\skeletonnaked.m2
+        hallowsDevlin = { display = 11399, model = "creature\\skeletonmage\\skeletonmage.m2", scale = 0.850000024, icon = "interface\\icons\\spell_shadow_raisedead" }, -- CDI -> CMD; creature\skeletonmage\skeletonmage.m2
+        hallowsZombie = { display = 10970, model = "creature\\zombie\\zombie.m2", scale = 1.14999998, icon = "interface\\icons\\spell_shadow_animatedead" }, -- CDI -> CMD; creature\zombie\zombie.m2
+        hallowsWraith = { display = 3123, model = "creature\\wolf\\wolf_ghost.m2", scale = 0.699999988, icon = "interface\\icons\\achievement_halloween_ghost_01" }, -- CDI -> CMD; creature\wolf\wolf_ghost.m2
+        hallowsBayne = { display = 7892, model = "creature\\darkhound\\darkhound.m2", scale = 0.899999976, icon = "interface\\icons\\inv_holiday_hearthstonehallowsend" }, -- CDI -> CMD; creature\darkhound\darkhound.m2
+        shriekingBanshee = { display = 10728, model = "creature\\banshee\\banshee.m2", scale = 1.14999998, icon = "interface\\icons\\achievement_halloween_ghost_01" }, -- CDI -> CMD; creature\banshee\banshee.m2
+        wickermanGuardian = { display = 10699, model = "creature\\fleshgolem\\fleshgolem.m2", scale = 1.29999995, icon = "interface\\icons\\inv_holiday_hearthstonehallowsend" }, -- CDI -> CMD; creature\fleshgolem\fleshgolem.m2
+        hallowsPirate = { display = 3494, model = "character\\scourge\\male\\scourgemale_hd.m2", scale = 1, icon = "interface\\icons\\spell_shadow_animatedead" }, -- CDI -> CMD; character\scourge\male\scourgemale_hd.m2
+        tinySnowman = { display = 15671, model = "creature\\snowman\\snowman.m2", scale = 0.5, icon = "interface\\icons\\inv_pet_snowman" }, -- CDI -> CMD; creature\snowman\snowman.m2
+        alteracWolf = { display = 785, model = "creature\\wolf\\wolf.m2", scale = 0.730000019, icon = "interface\\icons\\ability_hunter_pet_wolf" }, -- CDI -> CMD; creature\wolf\wolf.m2
+        strangeSnowman = { display = 13730, model = "creature\\snowman\\snowman.m2", scale = 1.39999998, icon = "interface\\icons\\inv_pet_snowman" }, -- CDI -> CMD; creature\snowman\snowman.m2
+        mountainYeti = { display = 1050, model = "creature\\wendigo\\wendigo.m2", scale = 1, icon = "interface\\icons\\inv_yetigreench2pet" }, -- CDI -> CMD; creature\wendigo\wendigo.m2
+        feralMountainLion = { display = 1056, model = "creature\\tiger\\tiger.m2", scale = 1, icon = "interface\\icons\\inv_holiday_hearthstonewinterveil" }, -- CDI -> CMD; creature\tiger\tiger.m2
+        alteracYeti = { display = 10946, model = "creature\\wendigo\\wendigo.m2", scale = 1.75, icon = "interface\\icons\\inv_yetigreench2pet" }, -- CDI -> CMD; creature\wendigo\wendigo.m2
+        abominableGreench = { display = 13644, model = "creature\\wendigo\\wendigo.m2", scale = 2, icon = "interface\\icons\\inv_holiday_hearthstonewinterveil" }, -- CDI -> CMD; creature\wendigo\wendigo.m2
+        metzenReindeer = { display = 15903, model = "creature\\reindeer\\reindeer.m2", scale = 1, icon = "interface\\icons\\achievement_worldevent_reindeer" }, -- CDI -> CMD; creature\reindeer\reindeer.m2
+        youngMoonkin = { display = 9390, model = "creature\\forceofnature\\forceofnature.m2", scale = 0.850000024, icon = "interface\\icons\\ability_druid_forceofnature" }, -- CDI -> CMD; creature\forceofnature\forceofnature.m2
+        lunarWisp = { display = 10045, model = "creature\\wisp\\wisp.m2", scale = 1, icon = "interface\\icons\\inv_holiday_hearthstonelunarfestival" }, -- CDI -> CMD; creature\wisp\wisp.m2
+        moonkinOracle = { display = 12236, model = "creature\\forceofnature\\forceofnature.m2", scale = 1, icon = "interface\\icons\\ability_druid_forceofnature" }, -- CDI -> CMD; creature\forceofnature\forceofnature.m2
+        ragingMoonkin = { display = 12237, model = "creature\\forceofnature\\forceofnature.m2", scale = 1, icon = "interface\\icons\\ability_druid_forceofnature" }, -- CDI -> CMD; creature\forceofnature\forceofnature.m2
+        moonkinElder = { display = 5927, model = "creature\\forceofnature\\forceofnature.m2", scale = 1, icon = "interface\\icons\\ability_druid_forceofnature" }, -- CDI -> CMD; creature\forceofnature\forceofnature.m2
+        minionOfOmen = { display = 15878, model = "creature\\wolf\\wolf.m2", scale = 1.5, icon = "interface\\icons\\inv_holiday_hearthstonelunarfestival" }, -- CDI -> CMD; creature\wolf\wolf.m2
+        omen = { display = 15879, model = "creature\\nian\\nian.m2", scale = 2, icon = "interface\\icons\\inv_holiday_hearthstonelunarfestival" }, -- CDI -> CMD; creature\nian\nian.m2
+        elderStormbrow = { display = 15643, model = "character\\dwarf\\male\\dwarfmale_hd.m2", scale = 1.20000005, icon = "interface\\icons\\inv_misc_elvencoins" }, -- CDI -> CMD; character\dwarf\male\dwarfmale_hd.m2
         earthElemental = { display = 69, model = "creature\\elementalearth\\elementalearth.m2", scale = 1, icon = "interface\\icons\\spell_nature_earthelemental_totem" }, -- CDI -> CMD; creature\elementalearth\elementalearth.m2
         airElemental = { display = 5187, model = "creature\\airelemental\\airelemental.m2", scale = 1, icon = "interface\\icons\\spell_nature_invisibilitytotem" }, -- CDI -> CMD; creature\airelemental\airelemental.m2
         skeleton = { display = 158, model = "creature\\skeleton\\skeleton.m2", scale = 1, icon = "interface\\icons\\spell_shadow_raisedead" }, -- CDI -> CMD; creature\skeleton\skeleton.m2
@@ -450,6 +475,18 @@ ns.AssetIds = {
         wetlands = "interface\\icons\\achievement_zone_wetlands_01", -- CASC file 236853
         nightbane = "interface\\icons\\spell_shadow_curseoftounges", -- CASC file 136140
         bluegill = "interface\\icons\\spell_nature_healingway", -- CASC file 136044
+        hallowsEnd = "interface\\icons\\inv_holiday_hearthstonehallowsend", -- CASC file 2124575
+        winterVeil = "interface\\icons\\inv_holiday_hearthstonewinterveil", -- CASC file 2124576
+        lunar = "interface\\icons\\inv_holiday_hearthstonelunarfestival", -- CASC file 2491049
+        snowman = "interface\\icons\\inv_pet_snowman", -- CASC file 655957
+        yeti = "interface\\icons\\inv_yetigreench2pet", -- CASC file 6027035
+        reindeer = "interface\\icons\\achievement_worldevent_reindeer", -- CASC file 236707
+        moonkin = "interface\\icons\\ability_druid_forceofnature", -- CASC file 132129
+        elderCoin = "interface\\icons\\inv_misc_elvencoins", -- CASC file 133858
+        present = "interface\\icons\\inv_holiday_christmas_present_01", -- CASC file 133202
+        treatBag = "interface\\icons\\inv_misc_bag_28_halloween", -- CASC file 133661
+        innkeeper = "interface\\icons\\trade_archaeology_theinnkeepersdaughter", -- CASC file 458254
+        ledgerBook = "interface\\icons\\inv_misc_book_09", -- CASC file 133741
     },
     textures = {
         dialogBorder = "interface\\dialogframe\\ui-dialogbox-border", -- CASC file 131072

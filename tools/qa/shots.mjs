@@ -144,6 +144,11 @@ try {
   await evaluate(`T.clickText('Choose', ${squad}); T.clickText('Recruit them')`);
   await shot('02-reveal', 2600);
   await evaluate(`T.clickText('To the dungeons!')`);
+  // #73: the first Home of the day opens the Innkeeper's Ledger; these shots are about the rest, so its page closes.
+  await sleep(1200);
+  await evaluate(`T.clickText('Continue'); true`);   // skips the stamp if it still plays
+  await sleep(300);
+  await evaluate(`T.clickText('Continue'); true`);   // closes the page
   await shot('03-home', 400);
   await evaluate(`T.clickText('Team')`);
   await shot('04-team', 400);

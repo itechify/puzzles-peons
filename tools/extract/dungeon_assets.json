@@ -783,6 +783,181 @@
       "icon": "orcWarrior",
       "npc": 2091,
       "display": 4915
+    },
+    {
+      "key": "hallowsRattlecage",
+      "name": "Rattlecage Skeleton",
+      "icon": "skeleton",
+      "npc": 1890,
+      "display": 11400
+    },
+    {
+      "key": "hallowsBonecaster",
+      "name": "Darkeye Bonecaster",
+      "icon": "skeleton",
+      "npc": 1522,
+      "display": 11398
+    },
+    {
+      "key": "hallowsDevlin",
+      "name": "Devlin Agamand",
+      "icon": "skeleton",
+      "npc": 1657,
+      "display": 11399
+    },
+    {
+      "key": "hallowsZombie",
+      "name": "Blighted Zombie",
+      "icon": "undead",
+      "npc": 4475,
+      "display": 10970
+    },
+    {
+      "key": "hallowsWraith",
+      "name": "Illusory Wraith",
+      "icon": "ghost",
+      "npc": 11027,
+      "display": 3123
+    },
+    {
+      "key": "hallowsBayne",
+      "name": "Bayne",
+      "icon": "hallowsEnd",
+      "npc": 10356,
+      "display": 7892
+    },
+    {
+      "key": "shriekingBanshee",
+      "name": "Shrieking Banshee",
+      "icon": "ghost",
+      "npc": 10463,
+      "display": 10728
+    },
+    {
+      "key": "wickermanGuardian",
+      "name": "Wickerman Guardian",
+      "icon": "hallowsEnd",
+      "npc": 15195,
+      "display": 10699
+    },
+    {
+      "key": "hallowsPirate",
+      "name": "Halloween Undead Pirate",
+      "icon": "undead",
+      "npc": 15374,
+      "display": 3494
+    },
+    {
+      "key": "tinySnowman",
+      "name": "Tiny Snowman",
+      "icon": "snowman",
+      "npc": 15710,
+      "display": 15671
+    },
+    {
+      "key": "alteracWolf",
+      "name": "Winter Wolf",
+      "icon": "wolf",
+      "npc": 1131,
+      "display": 785
+    },
+    {
+      "key": "strangeSnowman",
+      "name": "Strange Snowman",
+      "icon": "snowman",
+      "npc": 13636,
+      "display": 13730
+    },
+    {
+      "key": "mountainYeti",
+      "name": "Mountain Yeti",
+      "icon": "yeti",
+      "npc": 2250,
+      "display": 1050
+    },
+    {
+      "key": "feralMountainLion",
+      "name": "Feral Mountain Lion",
+      "icon": "winterVeil",
+      "npc": 2385,
+      "display": 1056
+    },
+    {
+      "key": "alteracYeti",
+      "name": "Alterac Yeti",
+      "icon": "yeti",
+      "npc": 13959,
+      "display": 10946
+    },
+    {
+      "key": "abominableGreench",
+      "name": "The Abominable Greench",
+      "icon": "winterVeil",
+      "npc": 13602,
+      "display": 13644
+    },
+    {
+      "key": "metzenReindeer",
+      "name": "Metzen the Reindeer",
+      "icon": "reindeer",
+      "npc": 15664,
+      "display": 15903
+    },
+    {
+      "key": "youngMoonkin",
+      "name": "Young Moonkin",
+      "icon": "moonkin",
+      "npc": 10159,
+      "display": 9390
+    },
+    {
+      "key": "lunarWisp",
+      "name": "Wisp",
+      "icon": "lunar",
+      "npc": 3681,
+      "display": 10045
+    },
+    {
+      "key": "moonkinOracle",
+      "name": "Moonkin Oracle",
+      "icon": "moonkin",
+      "npc": 10157,
+      "display": 12236
+    },
+    {
+      "key": "ragingMoonkin",
+      "name": "Raging Moonkin",
+      "icon": "moonkin",
+      "npc": 10160,
+      "display": 12237
+    },
+    {
+      "key": "moonkinElder",
+      "name": "Moonkin",
+      "icon": "moonkin",
+      "npc": 10158,
+      "display": 5927
+    },
+    {
+      "key": "minionOfOmen",
+      "name": "Minion of Omen",
+      "icon": "lunar",
+      "npc": 15466,
+      "display": 15878
+    },
+    {
+      "key": "omen",
+      "name": "Omen",
+      "icon": "lunar",
+      "npc": 15467,
+      "display": 15879
+    },
+    {
+      "key": "elderStormbrow",
+      "name": "Elder Stormbrow",
+      "icon": "elderCoin",
+      "npc": 15565,
+      "display": 15643
     }
   ],
   "icons": {
@@ -817,7 +992,19 @@
     "duskwood": "achievement_zone_duskwood",
     "wetlands": "achievement_zone_wetlands_01",
     "nightbane": "spell_shadow_curseoftounges",
-    "bluegill": "spell_nature_healingway"
+    "bluegill": "spell_nature_healingway",
+    "hallowsEnd": "inv_holiday_hearthstonehallowsend",
+    "winterVeil": "inv_holiday_hearthstonewinterveil",
+    "lunar": "inv_holiday_hearthstonelunarfestival",
+    "snowman": "inv_pet_snowman",
+    "yeti": "inv_yetigreench2pet",
+    "reindeer": "achievement_worldevent_reindeer",
+    "moonkin": "ability_druid_forceofnature",
+    "elderCoin": "inv_misc_elvencoins",
+    "present": "inv_holiday_christmas_present_01",
+    "treatBag": "inv_misc_bag_28_halloween",
+    "innkeeper": "trade_archaeology_theinnkeepersdaughter",
+    "ledgerBook": "inv_misc_book_09"
   },
   "sounds": {
     "nagaAggro": "sound/creature/naga/nagaaggro.ogg",

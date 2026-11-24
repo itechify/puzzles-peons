@@ -44,6 +44,13 @@ local BACKSTEP = DAY           -- a clock this far behind the last one seen is t
 -- Weekly caps by source family, for the whole account (the db is account-wide, so alts share them).
 Economy.CAPS = { world = 100, dungeon = 20, raid = 16, pvp = 6, bounty = 3 }
 Economy.FAMILIES = { "world", "dungeon", "raid", "pvp", "bounty" }
+-- #73: the Innkeeper's Ledger (its day 7, Core/Ledger.lua) and the holiday events' yearly first clears (Core/Events.lua).
+-- Repeatable sources in weekly families of their own. Their own rules already hold them to one ledger Candle a week (a page
+-- takes seven days) and 4 an event a year (its stages, once each); the caps sit above that as a guard, so the "weekly limit
+-- reached" toast never shows in normal play.
+Economy.CAPS.ledger, Economy.CAPS.event = 2, 8
+Economy.FAMILIES[#Economy.FAMILIES + 1] = "ledger"
+Economy.FAMILIES[#Economy.FAMILIES + 1] = "event"
 
 -- points: feeds the meter (Economy.feed). amount: paid at once (Economy.grant).
 -- life: how long the key blocks a repeat, in seconds, or "day" / "week" (until that reset).
@@ -66,6 +73,8 @@ Economy.SOURCES = {
   -- after its four rank rewards are collected.
   rankedBest = { amount = 1, life = "week", clock = true },
   bounty = { amount = 1, family = "bounty", life = "week", clock = true }, -- #68
+  ledger = { amount = 1, family = "ledger", life = "week", clock = true }, -- #73: the ledger's day 7
+  event = { amount = 1, family = "event", clock = true },                  -- #73: an event stage, once a year (own key life)
 }
 
 function Economy.new()
