@@ -1636,6 +1636,553 @@
       "character/orc/male/orcmale_hd.m2",
       [],
       1195
+    ],
+    [
+      "tunnelRatKobold",
+      "Tunnel Rat Kobold",
+      1202,
+      26,
+      26,
+      124691,
+      "creature/kobold/kobold.m2",
+      [
+        "creature/kobold/koboldskinnormal.blp"
+      ],
+      0
+    ],
+    [
+      "tunnelRatForager",
+      "Tunnel Rat Forager",
+      1176,
+      10912,
+      26,
+      124691,
+      "creature/kobold/kobold.m2",
+      [
+        "creature/kobold/koboldskinalbino.blp"
+      ],
+      0
+    ],
+    [
+      "tunnelRatGeomancer",
+      "Tunnel Rat Geomancer",
+      1174,
+      163,
+      26,
+      124691,
+      "creature/kobold/kobold.m2",
+      [
+        "creature/kobold/koboldskinalbino.blp"
+      ],
+      0
+    ],
+    [
+      "grizlak",
+      "Grizlak",
+      1425,
+      774,
+      26,
+      124691,
+      "creature/kobold/kobold.m2",
+      [
+        "creature/kobold/koboldskinalbino.blp"
+      ],
+      0
+    ],
+    [
+      "stonesplinterDigger",
+      "Stonesplinter Digger",
+      1167,
+      722,
+      41,
+      126239,
+      "creature/troglodyte/troglodyte.m2",
+      [
+        "creature/troglodyte/troglodyteskinnormal.blp"
+      ],
+      0
+    ],
+    [
+      "stonesplinterGeomancer",
+      "Stonesplinter Geomancer",
+      1165,
+      160,
+      41,
+      126239,
+      "creature/troglodyte/troglodyte.m2",
+      [
+        "creature/troglodyte/troglodyteskinnormal.blp"
+      ],
+      0
+    ],
+    [
+      "stonesplinterSeer",
+      "Stonesplinter Seer",
+      1166,
+      764,
+      41,
+      126239,
+      "creature/troglodyte/troglodyte.m2",
+      [
+        "creature/troglodyte/troglodyteskinnormal.blp"
+      ],
+      0
+    ],
+    [
+      "magosh",
+      "Magosh",
+      1399,
+      160,
+      41,
+      126239,
+      "creature/troglodyte/troglodyte.m2",
+      [
+        "creature/troglodyte/troglodyteskinnormal.blp"
+      ],
+      0
+    ],
+    [
+      "bossGalgosh",
+      "Boss Galgosh",
+      1398,
+      1194,
+      41,
+      126239,
+      "creature/troglodyte/troglodyte.m2",
+      [
+        "creature/troglodyte/troglodyteskinnormal.blp"
+      ],
+      0
+    ],
+    [
+      "mogroshOgre",
+      "Mo'grosh Ogre",
+      1178,
+      1122,
+      32,
+      125263,
+      "creature/ogre/ogre.m2",
+      [
+        "creature/ogre/ogreskinbeige.blp"
+      ],
+      0
+    ],
+    [
+      "mogroshEnforcer",
+      "Mo'grosh Enforcer",
+      1179,
+      6692,
+      32,
+      125263,
+      "creature/ogre/ogre.m2",
+      [
+        "creature/ogre/ogreskinbeige.blp"
+      ],
+      0
+    ],
+    [
+      "mogroshShaman",
+      "Mo'grosh Shaman",
+      1181,
+      1045,
+      32,
+      125263,
+      "creature/ogre/ogre.m2",
+      [
+        "creature/ogre/ogreskingray.blp"
+      ],
+      0
+    ],
+    [
+      "emoggTheCrusher",
+      "Emogg the Crusher",
+      14267,
+      3189,
+      32,
+      125263,
+      "creature/ogre/ogre.m2",
+      [
+        "creature/ogre/ogreskingray.blp"
+      ],
+      0
+    ],
+    [
+      "chokSul",
+      "Chok'sul",
+      1210,
+      1054,
+      32,
+      125263,
+      "creature/ogre/ogre.m2",
+      [
+        "creature/ogre/ogreskingray.blp"
+      ],
+      0
+    ],
+    [
+      "rotHideBrute",
+      "Rot Hide Brute",
+      1939,
+      10851,
+      123,
+      124192,
+      "creature/gnollmelee/gnollmelee.m2",
+      [
+        "creature/gnollmelee/rothidegnollfighterskin.blp"
+      ],
+      0
+    ],
+    [
+      "rotHideMystic",
+      "Rot Hide Mystic",
+      1773,
+      10854,
+      122,
+      124186,
+      "creature/gnollcaster/gnollcaster.m2",
+      [
+        "creature/gnollcaster/rothidegnollcasterskin.blp"
+      ],
+      0
+    ],
+    [
+      "mottledWorg",
+      "Mottled Worg",
+      1766,
+      246,
+      73,
+      123388,
+      "creature/direwolf/direwolf.m2",
+      [
+        "creature/direwolf/direwolfskindarkblack.blp",
+        "creature/direwolf/direwolfskindarkblackalpha.blp"
+      ],
+      0
+    ],
+    [
+      "ivarTheFoul",
+      "Ivar the Foul",
+      1971,
+      1065,
+      45,
+      124160,
+      "creature/ghoul/ghoul.m2",
+      [
+        "creature/ghoul/ghoulskinwhite.blp"
+      ],
+      0
+    ],
+    [
+      "moonrageWhitescalp",
+      "Moonrage Whitescalp",
+      1769,
+      11180,
+      44,
+      126511,
+      "creature/worgen/worgen.m2",
+      [
+        "creature/worgen/wargenskinwhite.blp"
+      ],
+      0
+    ],
+    [
+      "moonrageGlutton",
+      "Moonrage Glutton",
+      1779,
+      1947,
+      44,
+      126511,
+      "creature/worgen/worgen.m2",
+      [
+        "creature/worgen/wargenskinwhite.blp"
+      ],
+      0
+    ],
+    [
+      "moonrageBloodhowler",
+      "Moonrage Bloodhowler",
+      1924,
+      574,
+      44,
+      126511,
+      "creature/worgen/worgen.m2",
+      [
+        "creature/worgen/wargenskinwhite.blp"
+      ],
+      0
+    ],
+    [
+      "moonrageElder",
+      "Moonrage Elder",
+      1896,
+      729,
+      44,
+      126511,
+      "creature/worgen/worgen.m2",
+      [
+        "creature/worgen/wargenskinwhite.blp"
+      ],
+      0
+    ],
+    [
+      "nightlash",
+      "Nightlash",
+      1983,
+      915,
+      144,
+      123014,
+      "creature/banshee/banshee.m2",
+      [
+        "creature/banshee/bansheeskin.blp"
+      ],
+      0
+    ],
+    [
+      "dalaranApprentice",
+      "Dalaran Apprentice",
+      1867,
+      3767,
+      7661,
+      1011653,
+      "character/human/male/humanmale_hd.m2",
+      [],
+      2015
+    ],
+    [
+      "dalaranMage",
+      "Dalaran Mage",
+      1914,
+      3559,
+      7661,
+      1011653,
+      "character/human/male/humanmale_hd.m2",
+      [],
+      1819
+    ],
+    [
+      "dalaranConjuror",
+      "Dalaran Conjuror",
+      1915,
+      3581,
+      7661,
+      1011653,
+      "character/human/male/humanmale_hd.m2",
+      [],
+      1829
+    ],
+    [
+      "archmageAtaeric",
+      "Archmage Ataeric",
+      2120,
+      3601,
+      7661,
+      1011653,
+      "character/human/male/humanmale_hd.m2",
+      [],
+      1855
+    ],
+    [
+      "redridgeThrasher",
+      "Redridge Thrasher",
+      712,
+      489,
+      123,
+      124192,
+      "creature/gnollmelee/gnollmelee.m2",
+      [
+        "creature/gnollmelee/redridgegnollfighterskin.blp"
+      ],
+      0
+    ],
+    [
+      "redridgeBrute",
+      "Redridge Brute",
+      426,
+      500,
+      123,
+      124192,
+      "creature/gnollmelee/gnollmelee.m2",
+      [
+        "creature/gnollmelee/redridgegnollfighterskin.blp"
+      ],
+      0
+    ],
+    [
+      "redridgeMystic",
+      "Redridge Mystic",
+      430,
+      10789,
+      122,
+      124186,
+      "creature/gnollcaster/gnollcaster.m2",
+      [
+        "creature/gnollcaster/redridgegnollcasterskin.blp"
+      ],
+      0
+    ],
+    [
+      "bellygrub",
+      "Bellygrub",
+      345,
+      703,
+      66,
+      123090,
+      "creature/boar/boar.m2",
+      [
+        "creature/boar/boarskinbrown.blp"
+      ],
+      0
+    ],
+    [
+      "murlocShorestriker",
+      "Murloc Shorestriker",
+      1083,
+      1305,
+      31,
+      125024,
+      "creature/murloc/murloc.m2",
+      [
+        "creature/murloc/sahauginskinblue.blp"
+      ],
+      0
+    ],
+    [
+      "murlocMinorTidecaller",
+      "Murloc Minor Tidecaller",
+      548,
+      1079,
+      31,
+      125024,
+      "creature/murloc/murloc.m2",
+      [
+        "creature/murloc/sahauginskinblue.blp"
+      ],
+      0
+    ],
+    [
+      "murlocFlesheater",
+      "Murloc Flesheater",
+      422,
+      506,
+      31,
+      125024,
+      "creature/murloc/murloc.m2",
+      [
+        "creature/murloc/sahauginskinblue.blp"
+      ],
+      0
+    ],
+    [
+      "squiddic",
+      "Squiddic",
+      14270,
+      5243,
+      31,
+      125024,
+      "creature/murloc/murloc.m2",
+      [
+        "creature/murloc/sahauginskingray.blp"
+      ],
+      0
+    ],
+    [
+      "blackrockSummoner",
+      "Blackrock Summoner",
+      4463,
+      6030,
+      6838,
+      917116,
+      "character/orc/male/orcmale_hd.m2",
+      [],
+      4006
+    ],
+    [
+      "blackrockChampion",
+      "Blackrock Champion",
+      435,
+      6044,
+      6838,
+      917116,
+      "character/orc/male/orcmale_hd.m2",
+      [],
+      4012
+    ],
+    [
+      "blackrockTracker",
+      "Blackrock Tracker",
+      615,
+      6040,
+      6838,
+      917116,
+      "character/orc/male/orcmale_hd.m2",
+      [],
+      4009
+    ],
+    [
+      "kazon",
+      "Kazon",
+      584,
+      6041,
+      6838,
+      917116,
+      "character/orc/male/orcmale_hd.m2",
+      [],
+      3983
+    ],
+    [
+      "blackrockShadowcaster",
+      "Blackrock Shadowcaster",
+      436,
+      6039,
+      6838,
+      917116,
+      "character/orc/male/orcmale_hd.m2",
+      [],
+      4007
+    ],
+    [
+      "blackrockGladiator",
+      "Blackrock Gladiator",
+      4464,
+      6042,
+      6838,
+      917116,
+      "character/orc/male/orcmale_hd.m2",
+      [],
+      4010
+    ],
+    [
+      "blackrockSentry",
+      "Blackrock Sentry",
+      4065,
+      6029,
+      6838,
+      917116,
+      "character/orc/male/orcmale_hd.m2",
+      [],
+      4005
+    ],
+    [
+      "tharilZun",
+      "Tharil'zun",
+      486,
+      6043,
+      6838,
+      917116,
+      "character/orc/male/orcmale_hd.m2",
+      [],
+      4011
+    ],
+    [
+      "gathIlzogg",
+      "Gath'Ilzogg",
+      334,
+      6050,
+      6838,
+      917116,
+      "character/orc/male/orcmale_hd.m2",
+      [],
+      4014
     ]
   ],
   "sequences": {
@@ -7503,6 +8050,314 @@
         "icon": "fireElemental",
         "npc": 4814,
         "display": 2890
+      },
+      {
+        "key": "tunnelRatKobold",
+        "name": "Tunnel Rat Kobold",
+        "icon": "kobold",
+        "npc": 1202,
+        "display": 26
+      },
+      {
+        "key": "tunnelRatForager",
+        "name": "Tunnel Rat Forager",
+        "icon": "kobold",
+        "npc": 1176,
+        "display": 10912
+      },
+      {
+        "key": "tunnelRatGeomancer",
+        "name": "Tunnel Rat Geomancer",
+        "icon": "kobold",
+        "npc": 1174,
+        "display": 163
+      },
+      {
+        "key": "grizlak",
+        "name": "Grizlak",
+        "icon": "kobold",
+        "npc": 1425,
+        "display": 774
+      },
+      {
+        "key": "stonesplinterDigger",
+        "name": "Stonesplinter Digger",
+        "icon": "trogg",
+        "npc": 1167,
+        "display": 722
+      },
+      {
+        "key": "stonesplinterGeomancer",
+        "name": "Stonesplinter Geomancer",
+        "icon": "trogg",
+        "npc": 1165,
+        "display": 160
+      },
+      {
+        "key": "stonesplinterSeer",
+        "name": "Stonesplinter Seer",
+        "icon": "trogg",
+        "npc": 1166,
+        "display": 764
+      },
+      {
+        "key": "magosh",
+        "name": "Magosh",
+        "icon": "trogg",
+        "npc": 1399,
+        "display": 160
+      },
+      {
+        "key": "bossGalgosh",
+        "name": "Boss Galgosh",
+        "icon": "trogg",
+        "npc": 1398,
+        "display": 1194
+      },
+      {
+        "key": "mogroshOgre",
+        "name": "Mo'grosh Ogre",
+        "icon": "ogre",
+        "npc": 1178,
+        "display": 1122
+      },
+      {
+        "key": "mogroshEnforcer",
+        "name": "Mo'grosh Enforcer",
+        "icon": "ogre",
+        "npc": 1179,
+        "display": 6692
+      },
+      {
+        "key": "mogroshShaman",
+        "name": "Mo'grosh Shaman",
+        "icon": "ogreMage",
+        "npc": 1181,
+        "display": 1045
+      },
+      {
+        "key": "emoggTheCrusher",
+        "name": "Emogg the Crusher",
+        "icon": "ogre",
+        "npc": 14267,
+        "display": 3189
+      },
+      {
+        "key": "chokSul",
+        "name": "Chok'sul",
+        "icon": "ogre",
+        "npc": 1210,
+        "display": 1054
+      },
+      {
+        "key": "rotHideBrute",
+        "name": "Rot Hide Brute",
+        "icon": "gnoll",
+        "npc": 1939,
+        "display": 10851
+      },
+      {
+        "key": "rotHideMystic",
+        "name": "Rot Hide Mystic",
+        "icon": "gnoll",
+        "npc": 1773,
+        "display": 10854
+      },
+      {
+        "key": "mottledWorg",
+        "name": "Mottled Worg",
+        "icon": "wolf",
+        "npc": 1766,
+        "display": 246
+      },
+      {
+        "key": "ivarTheFoul",
+        "name": "Ivar the Foul",
+        "icon": "undead",
+        "npc": 1971,
+        "display": 1065
+      },
+      {
+        "key": "moonrageWhitescalp",
+        "name": "Moonrage Whitescalp",
+        "icon": "worgen",
+        "npc": 1769,
+        "display": 11180
+      },
+      {
+        "key": "moonrageGlutton",
+        "name": "Moonrage Glutton",
+        "icon": "worgen",
+        "npc": 1779,
+        "display": 1947
+      },
+      {
+        "key": "moonrageBloodhowler",
+        "name": "Moonrage Bloodhowler",
+        "icon": "worgen",
+        "npc": 1924,
+        "display": 574
+      },
+      {
+        "key": "moonrageElder",
+        "name": "Moonrage Elder",
+        "icon": "worgen",
+        "npc": 1896,
+        "display": 729
+      },
+      {
+        "key": "nightlash",
+        "name": "Nightlash",
+        "icon": "ghost",
+        "npc": 1983,
+        "display": 915
+      },
+      {
+        "key": "dalaranApprentice",
+        "name": "Dalaran Apprentice",
+        "icon": "frost",
+        "npc": 1867,
+        "display": 3767
+      },
+      {
+        "key": "dalaranMage",
+        "name": "Dalaran Mage",
+        "icon": "fire",
+        "npc": 1914,
+        "display": 3559
+      },
+      {
+        "key": "dalaranConjuror",
+        "name": "Dalaran Conjuror",
+        "icon": "shadow",
+        "npc": 1915,
+        "display": 3581
+      },
+      {
+        "key": "archmageAtaeric",
+        "name": "Archmage Ataeric",
+        "icon": "frostNova",
+        "npc": 2120,
+        "display": 3601
+      },
+      {
+        "key": "redridgeThrasher",
+        "name": "Redridge Thrasher",
+        "icon": "gnoll",
+        "npc": 712,
+        "display": 489
+      },
+      {
+        "key": "redridgeBrute",
+        "name": "Redridge Brute",
+        "icon": "gnoll",
+        "npc": 426,
+        "display": 500
+      },
+      {
+        "key": "redridgeMystic",
+        "name": "Redridge Mystic",
+        "icon": "gnoll",
+        "npc": 430,
+        "display": 10789
+      },
+      {
+        "key": "bellygrub",
+        "name": "Bellygrub",
+        "icon": "boar",
+        "npc": 345,
+        "display": 703
+      },
+      {
+        "key": "murlocShorestriker",
+        "name": "Murloc Shorestriker",
+        "icon": "murloc",
+        "npc": 1083,
+        "display": 1305
+      },
+      {
+        "key": "murlocMinorTidecaller",
+        "name": "Murloc Minor Tidecaller",
+        "icon": "murloc",
+        "npc": 548,
+        "display": 1079
+      },
+      {
+        "key": "murlocFlesheater",
+        "name": "Murloc Flesheater",
+        "icon": "murloc",
+        "npc": 422,
+        "display": 506
+      },
+      {
+        "key": "squiddic",
+        "name": "Squiddic",
+        "icon": "murloc",
+        "npc": 14270,
+        "display": 5243
+      },
+      {
+        "key": "blackrockSummoner",
+        "name": "Blackrock Summoner",
+        "icon": "orcWarrior",
+        "npc": 4463,
+        "display": 6030
+      },
+      {
+        "key": "blackrockChampion",
+        "name": "Blackrock Champion",
+        "icon": "orcWarrior",
+        "npc": 435,
+        "display": 6044
+      },
+      {
+        "key": "blackrockTracker",
+        "name": "Blackrock Tracker",
+        "icon": "orcWarrior",
+        "npc": 615,
+        "display": 6040
+      },
+      {
+        "key": "kazon",
+        "name": "Kazon",
+        "icon": "orcWarrior",
+        "npc": 584,
+        "display": 6041
+      },
+      {
+        "key": "blackrockShadowcaster",
+        "name": "Blackrock Shadowcaster",
+        "icon": "shadow",
+        "npc": 436,
+        "display": 6039
+      },
+      {
+        "key": "blackrockGladiator",
+        "name": "Blackrock Gladiator",
+        "icon": "orcWarrior",
+        "npc": 4464,
+        "display": 6042
+      },
+      {
+        "key": "blackrockSentry",
+        "name": "Blackrock Sentry",
+        "icon": "orcWarrior",
+        "npc": 4065,
+        "display": 6029
+      },
+      {
+        "key": "tharilZun",
+        "name": "Tharil'zun",
+        "icon": "orcWarrior",
+        "npc": 486,
+        "display": 6043
+      },
+      {
+        "key": "gathIlzogg",
+        "name": "Gath'Ilzogg",
+        "icon": "orcWarrior",
+        "npc": 334,
+        "display": 6050
       }
     ],
     "icons": {
@@ -7594,7 +8449,27 @@
       "taragamanTheHungerer": "#69: felguard.m2, a new mesh (Ragefire Chasm final boss). Framing and animations need a client check.",
       "targorrTheDread": "#69: orcmalewarriorlight.m2, a new mesh (Stockade boss). Framing and animations need a client check.",
       "hamhock": "#69: ogremage.m2, a new mesh (Stockade boss). Framing and animations need a client check.",
-      "twilightElementalist": "#69: the Twilight Invoker (the Twilight Flamecaller evolved with the Ragefire trophy) wears a Twilight Elementalist display (orcmale_hd)."
+      "twilightElementalist": "#69: the Twilight Invoker (the Twilight Flamecaller evolved with the Ragefire trophy) wears a Twilight Elementalist display (orcmale_hd).",
+      "tunnelRatGeomancer": "#70: the Kobold Geomancer display (163) under its Loch Modan name.",
+      "stonesplinterGeomancer": "#70: Stonesplinter Geomancer and Magosh share display 160 in the Classic reference.",
+      "moonrageElder": "#70: the Shadowfang Moonwalker display (729) under its Silverpine name.",
+      "nightlash": "#70: the generic banshee display (915).",
+      "murlocShorestriker": "#70: Cookie's display (1305) under its Redridge name.",
+      "murlocMinorTidecaller": "#70: the Murloc Oracle display (1079) under its Redridge name.",
+      "squiddic": "#70: Old Murk-Eye's display (5243) under its Redridge name.",
+      "dalaranApprentice": "#70: humanmale_hd (ModelId1; the female variants are not used). The HD humanoids need a client check.",
+      "dalaranMage": "#70: humanmale_hd (ModelId1; the female variants are not used). The HD humanoids need a client check.",
+      "dalaranConjuror": "#70: humanmale_hd (ModelId1; the female variants are not used). The HD humanoids need a client check.",
+      "archmageAtaeric": "#70: humanmale_hd (ModelId1; the female variants are not used). The HD humanoids need a client check.",
+      "blackrockSummoner": "#70: orcmale_hd (the mesh of the Twilight Elementalist display). The HD humanoids need a client check.",
+      "blackrockChampion": "#70: orcmale_hd (the mesh of the Twilight Elementalist display). The HD humanoids need a client check.",
+      "blackrockTracker": "#70: orcmale_hd (the mesh of the Twilight Elementalist display). The HD humanoids need a client check.",
+      "kazon": "#70: orcmale_hd (the mesh of the Twilight Elementalist display). The HD humanoids need a client check.",
+      "blackrockShadowcaster": "#70: orcmale_hd (the mesh of the Twilight Elementalist display). The HD humanoids need a client check.",
+      "blackrockGladiator": "#70: orcmale_hd (the mesh of the Twilight Elementalist display). The HD humanoids need a client check.",
+      "blackrockSentry": "#70: orcmale_hd (the mesh of the Twilight Elementalist display). The HD humanoids need a client check.",
+      "tharilZun": "#70: orcmale_hd (the mesh of the Twilight Elementalist display). The HD humanoids need a client check.",
+      "gathIlzogg": "#70: orcmale_hd (the mesh of the Twilight Elementalist display). The HD humanoids need a client check."
     }
   },
   "buildNotes": "Rows added later were read on wowf 1.60.1.71037 (the #55 sounds and kits; the #69 Ragefire Chasm and Stockade displays); every older row regenerated unchanged there.",
@@ -9318,6 +10193,6 @@
     "listfile.csv": "9f1cb739f386bf345483e9e44151b8cb14c8820a60d02e17893f5cff329ff021",
     "classic.sql.gz": "4f92db520868ab4e566726f68b5b2e380ae781209beaf22237b4f7f04600d0c0",
     "anims.txt": "4832b8e0da45211143acae7c42173fea42732e2acdbf190692725e51b020bfe8",
-    "dungeon_assets.json": "3eb81b81b67372d12fc5994099623a30a64792769957665a4281cce907bef398"
+    "dungeon_assets.json": "6b4a26331fa7c2e6d1b03c08d408f0fc76a9744e2377b471bed68b35a20789e4"
   }
 }

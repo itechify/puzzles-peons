@@ -27,6 +27,7 @@ local GOLD_LEFT = 400 - G - 96
 -- One line for a card that is off screen: its name and whether it can be played.
 local function hiddenLine(def)
   local D = UI.Data
+  if def.section then return HU.sectionLine(def) end -- #70: a section header
   local key = D.dungeonKey(def)
   local state = D.dungeonState(key)
   local name = def.name or tostring(key)

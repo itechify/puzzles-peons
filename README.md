@@ -12,6 +12,9 @@ across the board. Every orb it passes swaps along the way, and matches, cascades
   Taragaman the Hungerer), the Deadmines (Rhahk'Zor, Gilnid, Edwin VanCleef), Shadowfang Keep (Arugal and his curses),
   Blackfathom Deeps (water that rises around your orbs), the Stockade (a prison riot whose cell doors lock your orbs) and
   Gnomeregan (bombs that tick down on your board). Each one you beat opens the next.
+- Three zones beside the dungeons: Loch Modan and Silverpine Forest open after Elwynn Forest, Redridge Mountains after
+  Ragefire Chasm. Each is a short chain of stages through the zone's places, with a named rare or quest boss at the end of
+  every stage. They are optional and never hold the dungeons back, and Home lists them under their own heading.
 - The Proving Grounds: a scored dungeon that opens after Shadowfang Keep. Every win earns a rank from C to S, and a new
   best score pays a Candle once a week.
 - A Heroic version of every dungeon. It opens when you earn the Cleared medal and adds one visible twist, such as Blight

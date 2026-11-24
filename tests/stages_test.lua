@@ -367,7 +367,9 @@ T.test("the one-time Candle count in DESIGN.md is the content's", function()
   -- #67: each daily dungeon pays one first-clear Candle, once. #68: some Feats pay one.
   local daily = ns.Daily.oneTimeCandles()
   local feats = ns.Feats.candleTotal()
-  local total = firstClears + medals + stages + rank + daily + feats
+  -- #70: each zone stage's first clear pays one, and each zone's last stage one more (Core/Zones.lua).
+  local zones = ns.Zones.oneTimeCandles()
+  local total = firstClears + medals + stages + rank + daily + feats + zones
   local f = assert(io.open("docs/DESIGN.md", "r"))
   local text = f:read("*a")
   f:close()
@@ -378,9 +380,11 @@ T.test("the one-time Candle count in DESIGN.md is the content's", function()
   T.ok(text:find(string.format("That is %d draws", math.floor(total / ns.Economy.PRICE.draw)), 1, true), "and the draws it buys")
   T.ok(text:find(string.format("%d from daily first clears", daily), 1, true), "and the daily dungeons' share")
   T.ok(text:find(string.format("%d from Feats", feats), 1, true), "and the Feats' share")
+  T.ok(text:find(string.format("%d from the zones", zones), 1, true), "and the zones' share")
   -- Wave 4 on the 71 before it: #69's Ragefire Chasm and the Stockade add 19 (2 first clears, 8 medals, 5 lead-up
   -- stages), #67's 7 daily dungeons 7 and #68's Feats 5.
-  T.eq({ firstClears, stages, medals, rank, daily, feats, total }, { 27, 19, 33, 11, 7, 5, 102 })
+  -- #70 part A's three zones add 13 (Loch Modan 4, Silverpine Forest 4, Redridge Mountains 5).
+  T.eq({ firstClears, stages, medals, rank, daily, feats, zones, total }, { 27, 19, 33, 11, 7, 5, 13, 115 })
 end)
 
 T.test("content: every stage-only enemy has a verified display of its own name and recruits nothing", function()

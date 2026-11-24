@@ -51,6 +51,13 @@ local ADDON, ns = ...
 --   untouched (its balance rows in tools/sim are the tuned ones). Stage keys are unique and never a dungeon key.
 --   recommended levels climb from the dungeon before up to this dungeon's own, and each lead-up stage is easier than
 --   the main stage (docs/research/pad_difficulty.md; the sim's stage rows: bash tools/sim/par.sh 30 160 stage).
+-- #70, zones (the contract and its rules are in Core/Zones.lua; the entries are in Content/Zones.lua and later zone files):
+--   kind = "zone"          a zone, beside the chain: never in ns.DungeonOrder, never an `unlock`, `openedBy`, medals,
+--                          Heroic, `hard` or trophy; Home groups it under "Zones"
+--   continent = "eastern" | "kalimdor"
+--   opensAfter = key       the chain dungeon whose main-stage clear opens the zone (the last one below the zone's band)
+--   stages                 as above, 3 or 4 of them; the last is { main = true, name = <its sub-zone> }, and every stage's
+--                          first clear pays a Candle, the last one a second for the zone
 
 local I = "Interface\\Icons\\"
 

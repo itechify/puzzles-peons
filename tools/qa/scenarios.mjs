@@ -4791,9 +4791,16 @@ const EXPECT_BOOK = `local ns = PP_NS; local p = PuzzlesPeonsDB.profile
   local famOut = {}
   for f, g in pairs(fam) do famOut[#famOut + 1] = ns.Describe.family(f) .. ":" .. fmt(g) end
   table.sort(famOut)
+  -- #70: a zone's creatures stand on every one of its stages; a dungeon's on its main floors.
   local function floorCreatures(dk)
     local out = {}
-    for _, spec in ipairs(ns.Dungeons[dk].floors) do
+    local specs = {}
+    if ns.Zones.isZone(dk) then
+      for _, st in ipairs(ns.Stages.list(dk)) do for _, spec in ipairs(st.floors) do specs[#specs + 1] = spec end end
+    else
+      specs = ns.Dungeons[dk].floors
+    end
+    for _, spec in ipairs(specs) do
       local keys = {}
       if spec.boss then keys[#keys + 1] = spec.boss end
       if spec.elite then keys[#keys + 1] = spec.elite end
@@ -4808,7 +4815,7 @@ const EXPECT_BOOK = `local ns = PP_NS; local p = PuzzlesPeonsDB.profile
     return out
   end
   local anywhere = {}
-  for _, dk in ipairs(ns.DungeonOrder) do for key in pairs(floorCreatures(dk)) do anywhere[key] = true end end
+  for _, dk in ipairs(ns.Zones.listed()) do for key in pairs(floorCreatures(dk)) do anywhere[key] = true end end
   local groupsOut = {}
   local starters = { t = 0, o = 0, s = 0 }
   for _, sq in ipairs(ns.Starters.order) do for _, key in ipairs(ns.Starters[sq].members) do
@@ -4817,7 +4824,7 @@ const EXPECT_BOOK = `local ns = PP_NS; local p = PuzzlesPeonsDB.profile
     while to do tally(starters, to); to = ns.Creatures[to].evolvesTo end
   end end
   groupsOut[#groupsOut + 1] = "Starter squads:" .. fmt(starters)
-  for _, dk in ipairs(ns.DungeonOrder) do
+  for _, dk in ipairs(ns.Zones.listed()) do
     local g = { t = 0, o = 0, s = 0 }
     local set = floorCreatures(dk)
     for key in pairs(floorCreatures(dk)) do
@@ -9710,6 +9717,141 @@ scenario('bountiesFeats', 'weekly posters and Feats through Home, real clears, a
     if r.progress ~= 0 then return false end
   end return true`) === true, 'the new posters begin at zero');
 });
+
+// ---- Zones (#70, part A) through the real UI. A new player's Home is the chain alone; the first Elwynn clear names the two
+// zones it opened (nothing is written for them), and Home groups its list into Dungeons and Zones. Each header counts its
+// entries and folds away with its Hide button (remembered over a /reload); an icon in a folded header's strip brings its
+// card back. A zone's stages play from its card: the battle header names the stage, a first clear pays 1 Candle and opens
+// the next stage, and the last stage (Mo'grosh Stronghold) pays 2 Candles, opens nothing and has no medals.
+const zonesScenario = (ctx, scale) => {
+  const qa = ctx.make({ seed: 7001 + (scale === 1 ? 0 : 1), uiScale: scale, anim: 'minimal' });
+  qa.chooseStarter('kobold');
+  const L = `${HOME}.list`;
+  const header = (id) => qa.lua1(`for i, c in ipairs(${L}.cells) do
+    if c:IsVisible() and c.head and c.head:IsShown() and c.head.section.section == "${id}" then return i end end return nil`);
+  const headers = () => qa.lua1(`local o = {} for _, it in ipairs(${L}.items) do if it.section then o[#o + 1] = it.section end end
+    return table.concat(o, ",")`);
+  const toTop = () => { for (let k = 0; k < 20 && qa.lua1(`return ${L}.offset`) > 0; k++) qa.wheel(L, 1); qa.unhover(); };
+  const firstClearGrant = () => qa.lua1(`local r = PuzzlesPeonsDB.lastResult
+    for _, g in ipairs(r and r.currency and r.currency.grants or {}) do if g.source == "firstClear" then return g.amount .. ":" .. g.detail end end
+    return ""`);
+  toHome(qa);
+  qa.check(headers() === '', 'a new player sees the chain alone, with no section headers');
+
+  // ---- Elwynn's main stage, won through the battle UI: Results names the zones it opened.
+  qa.lua1(`PP_PROBE.openDungeon("elwynn"); local p = PuzzlesPeonsDB.profile; p.tutorial.drag = true; p.tutorial.helperHint = true
+    for _, e in pairs(p.collection) do e.level = 8 end; PP_NS.UI.Refresh(); return 1`);
+  qa.startDungeon('elwynn');
+  const r0 = qa.playRun({ stats: ctx.stats });
+  qa.check(r0.result === 'victory', `Elwynn Forest won (got ${r0.result})`);
+  qa.check(qa.lua1('local r = PuzzlesPeonsDB.lastResult; return table.concat(r.unlockedZones or {}, ",")') === 'loch_modan,silverpine',
+    'the first Elwynn clear opens Loch Modan and Silverpine Forest');
+  qa.check(qa.containing('New dungeon unlocked: Westfall, and 2 zones').length > 0, 'Results adds the two zones to the unlock line');
+  const zoneTip = qa.tipOf(`${RES}.news[${qa.lua1(`for i, l in ipairs(${RES}.news) do if l:IsShown() and l.text:GetText():find("2 zones", 1, true) then return i end end return 1`)}]`);
+  qa.check(/^New zones \| Loch Modan, Silverpine Forest/.test(zoneTip), `and its tooltip names them (${zoneTip})`);
+  qa.unhover();
+  qa.check(qa.lua1('local d = PuzzlesPeonsDB.profile.dungeons; return d.loch_modan == nil and d.silverpine == nil') === true,
+    'opening a zone writes nothing to the save');
+  qa.leaveResults('Continue');
+
+  // ---- Home, grouped.
+  toHome(qa);
+  qa.check(headers() === 'dungeon,zone', `the list is grouped: Dungeons, then Zones (${headers()})`);
+  qa.check(qa.lua1(`return ${L}.items[1].section`) === 'dungeon' && qa.lua1(`return ${L}.items[2].key`) === 'elwynn',
+    'the Dungeons header leads the list, Elwynn under it');
+  const lm = qa.homeCell('loch_modan');
+  qa.check(!!lm && qa.lua1(`return ${L}.cells[${lm}].stagesChip.label:GetText()`) === 'Stage 1/3', 'Loch Modan starts at Stage 1/3');
+  qa.check(/First clear: 1 Candle/.test(plain(qa.lua1(`return ${L}.cells[${lm}].state:GetText()`))), "its card says what the stage's first clear pays");
+  const rr = qa.homeCell('redridge');
+  qa.check(!!rr && plain(qa.lua1(`return ${L}.cells[${rr}].state:GetText()`)) === 'Locked: clear Ragefire Chasm first',
+    `Redridge waits for Ragefire Chasm (${rr && plain(qa.lua1(`return ${L}.cells[${rr}].state:GetText()`))})`);
+  // The Zones header sits just above Loch Modan's card: the wheel brings it on screen.
+  qa.homeCell('loch_modan');
+  for (let k = 0; k < 4 && !header('zone'); k++) qa.wheel(L, 1);
+  qa.unhover();
+  const zh = header('zone');
+  if (qa.check(!!zh, 'the Zones header is on screen over the zone cards')) {
+    qa.check(/^Zones +3$/.test(plain(qa.lua1(`return ${L}.cells[${zh}].head.title:GetText()`))), 'the Zones header counts its three zones');
+    qa.check(qa.lua1(`local n = 0 for _, c in ipairs(${L}.cells[${zh}].head.chips) do if c:IsShown() then n = n + 1 end end return n`) === 3,
+      'its strip has an icon for each zone');
+    const tip = qa.tipOf(`${L}.cells[${zh}].head.chips[3]`);
+    qa.check(/Redridge Mountains/.test(tip) && /Ragefire Chasm/.test(tip), `a locked zone's icon names it and its lock (${tip})`);
+    qa.unhover();
+  }
+
+  // ---- Fold the Dungeons: the Zones header moves up, and the fold survives a /reload.
+  toTop();
+  const dh = header('dungeon');
+  if (qa.check(!!dh, 'the Dungeons header is on screen at the top')) {
+    qa.clickRegion(`${L}.cells[${dh}].head.fold`, 'Hide the dungeons');
+    qa.unhover();
+    qa.check(qa.lua1('return PuzzlesPeonsDB.settings.foldDungeons') === true, 'Hide folds the Dungeons section');
+    qa.check(qa.lua1(`return #${L}.items`) === 5 && qa.lua1(`return ${L}.items[3].key`) === 'loch_modan',
+      'the list is the two headers and the three zones');
+    qa.check(plain(qa.lua1(`return ${L}.cells[${dh}].head.fold.label:GetText()`)) === 'Show', 'the button now says Show');
+  }
+  qa.reload(cov); qa.open(); qa.settle(); toHome(qa);
+  qa.check(qa.lua1(`return #${L}.items`) === 5, 'the fold survives a /reload');
+  // The "Next:" line points at a card in the folded section: a click opens the section and lights the card.
+  qa.lua1('PuzzlesPeonsDB.profile.gold = 0; PP_NS.UI.Refresh(); return 1');
+  toHome(qa);
+  const goal = qa.lua1(`local g = ${HOME}.goal; return g and (g.kind .. ":" .. tostring(g.target)) or ""`);
+  if (qa.check(goal === 'dungeon:westfall', `the Next line points at Westfall's next stage (${goal})`)) {
+    qa.clickRegion(`${HOME}.next`, 'the Next line');
+    qa.unhover();
+    qa.check(qa.lua1('return PuzzlesPeonsDB.settings.foldDungeons == nil') === true, 'the Next line opens the folded Dungeons section');
+    qa.check(qa.lua1(`for _, c in ipairs(${L}.cells) do if c:IsVisible() and c.key == "westfall" then return true end end return false`) === true,
+      "and Westfall's card is on screen");
+    // The "more" tab below names the hidden cards and the Zones header.
+    const moreTip = qa.lua1(`return ${L}.more[2]:IsShown()`) ? qa.tipOf(`${L}.more[2]`) : '';
+    qa.check(/Zones: /.test(moreTip), `the "more" tab's tooltip names the Zones header (${moreTip})`);
+    qa.unhover();
+  }
+  qa.lua1('PP_NS.UI.Data.setSectionFolded("dungeon", true); PP_NS.UI.Refresh(); return 1');
+  toHome(qa);
+  // A strip icon brings Westfall's card back and unfolds the section.
+  const dh2 = header('dungeon');
+  if (qa.check(!!dh2, 'the folded Dungeons header is on screen')) {
+    qa.clickRegion(`${L}.cells[${dh2}].head.chips[2]`, 'the Westfall icon');
+    qa.unhover();
+    qa.check(qa.lua1('return PuzzlesPeonsDB.settings.foldDungeons == nil') === true, 'the icon unfolds the section');
+    qa.check(qa.lua1(`for _, c in ipairs(${L}.cells) do if c:IsVisible() and c.key == "westfall" then return true end end return false`) === true,
+      "and Westfall's card is on screen");
+  }
+
+  // ---- Loch Modan's first stage from its card: the battle header, its Candle and the next stage.
+  qa.startDungeon('loch_modan');
+  qa.check(qa.lua1('return PuzzlesPeonsDB.run.stage') === 'silver_stream_mine', "the card plays the zone's first stage");
+  qa.check(qa.containing('Loch Modan: Silver Stream Mine').length > 0 || qa.containing('Silver Stream Mine').length > 0,
+    'the battle header names the stage');
+  const r1 = qa.playRun({ stats: ctx.stats });
+  qa.check(r1.result === 'victory', `Silver Stream Mine won (got ${r1.result})`);
+  qa.check(firstClearGrant() === '1:loch_modan:silver_stream_mine' && qa.lua1('return PuzzlesPeonsDB.lastResult.unlockedStage') === 'ironband_excavation',
+    `its first clear pays 1 Candle and opens Ironband's Excavation Site (${firstClearGrant()})`);
+  qa.check(qa.containing('Next stage open').length > 0, 'the result says the next stage is open');
+  qa.leaveResults('Continue');
+
+  // ---- The last stage: 2 Candles, nothing opened, no medals.
+  qa.lua1(`local p = PuzzlesPeonsDB.profile; PP_NS.Stages.markCleared(p.dungeons.loch_modan, "loch_modan")
+    for _, e in pairs(p.collection) do e.level = 20 end; PP_NS.UI.Refresh(); return 1`);
+  qa.startDungeon('loch_modan');
+  qa.check(qa.lua1('return PuzzlesPeonsDB.run.dungeon == "loch_modan" and PuzzlesPeonsDB.run.stage == nil') === true, "the card plays the zone's last stage");
+  qa.check(qa.containing("Mo'grosh Stronghold").length > 0, "the battle header names Mo'grosh Stronghold");
+  const r2 = qa.playRun({ stats: ctx.stats });
+  qa.check(r2.result === 'victory', `Mo'grosh Stronghold won (got ${r2.result})`);
+  qa.check(firstClearGrant() === '2:loch_modan', `the zone's last stage pays 2 Candles (${firstClearGrant()})`);
+  qa.check(qa.lua1('local r = PuzzlesPeonsDB.lastResult; return r.unlocked == nil and r.unlockedZones == nil and #r.medals == 0') === true,
+    'it opens nothing and pays no medal');
+  qa.leaveResults('Continue');
+  const lm2 = qa.homeCell('loch_modan');
+  qa.check(!!lm2 && /^Cleared 1 time/.test(plain(qa.lua1(`return ${L}.cells[${lm2}].state:GetText()`))), 'the Loch Modan card says it is cleared');
+  qa.check(qa.lua1(`local n = 0 for _, m in ipairs(${L}.cells[${lm2}].medals) do if m:IsShown() then n = n + 1 end end return n`) === 0,
+    'a zone card shows no medals');
+  qa.checkIdle('home idle after the zones');
+  ctx.info.push(`#70: Silver Stream Mine ${r1.moves} moves, Mo'grosh Stronghold ${r2.moves}`);
+};
+scenario('zones', 'ZONES (#70) through the real UI: a new player has no sections; the first Elwynn clear names the zones it opened and Home groups into Dungeons and Zones; a header folds its section (kept over a /reload) and a strip icon brings a card back; a zone stage pays 1 Candle and opens the next; the last stage pays 2 and opens nothing', (ctx) => zonesScenario(ctx, 1));
+scenario('zonesSmall', 'the same at UI scale 0.64', (ctx) => zonesScenario(ctx, 0.64));
 
 
 const finish = () => {
