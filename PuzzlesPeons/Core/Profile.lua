@@ -306,6 +306,8 @@ function Profile.repair(p)
   -- The creature shared as a guild helper (#39): optional; dropped when it is no longer owned (the
   -- leader is shared then, see Helpers.own).
   if p.sharedHelper ~= nil and not p.collection[p.sharedHelper] then p.sharedHelper = nil end
+  -- #74: older profiles have no Commendation balance.
+  if p.commendations ~= nil and ns.Commendations then ns.Commendations.repair(p) end
   -- An unknown starter key is kept (it still means "a starter was chosen").
   if p.starter ~= nil and type(p.starter) ~= "string" then p.starter = "unknown" end
   return p
@@ -337,17 +339,21 @@ function Profile.uids(p)
   return out
 end
 
--- The owned entry of a creature line: the creature itself, or its evolved form. nil if not owned.
-function Profile.lineEntry(p, key)
-  local existing = Profile.findByKey(p, key)
-  if not existing and ns.Creatures then
-    for _, uid in ipairs(Profile.uids(p)) do
-      local e = p.collection[uid]
-      local c = ns.Creatures[e.key]
-      if c and c.evolvedFrom == key then existing = e break end
-    end
+-- #74: duplicates stay in the collection, including across branches of the same evolution line.
+function Profile.lineRoot(key)
+  while ns.Creatures[key] and ns.Creatures[key].evolvedFrom do
+    key = ns.Creatures[key].evolvedFrom
   end
-  return existing
+  return key
+end
+
+-- The oldest owned entry of a creature line, regardless of form. nil if not owned.
+function Profile.lineEntry(p, key)
+  local root, oldest = Profile.lineRoot(key), nil
+  for uid, entry in pairs(p.collection) do
+    if (not oldest or uid < oldest) and Profile.lineRoot(entry.key) == root then oldest = uid end
+  end
+  return oldest and p.collection[oldest] or nil
 end
 
 -- A recruit: a new creature, or a duplicate. A duplicate unlocks the owned entry's next awakening (#54) and
@@ -359,6 +365,8 @@ function Profile.recruit(p, key, runId)
   -- An evolved form counts as the same creature line for duplicates.
   local existing = Profile.lineEntry(p, key)
   if existing then
+    -- #74: keep the new copy as well as the existing duplicate rewards.
+    Profile.addCreature(p, key, runId)
     local P = ns.Progression
     local skill = existing.skill or 0
     local c = ns.Creatures and ns.Creatures[existing.key]

@@ -326,8 +326,8 @@ gives the starter squad the first 11 idols. A player who has the roster has more
 
 Active skills cost no turn. Each has a cooldown in turns that ticks once per player turn and carries across floors. Actives start a
 run partly charged: cooldown `max(1, cd - 2)`. A **skill level** from duplicates lowers the cooldown by 1 per level (maximum 2
-levels, cooldown never below 2). A duplicate of a creature at its skill cap converts to gold (50 x rarity). Either way a duplicate also
-unlocks the creature's next awakening (#54).
+levels, cooldown never below 2). A duplicate of a creature at its skill cap pays gold (50 x rarity), or a material from a Candle draw.
+Either way it unlocks the owned creature's next awakening (#54) and joins the collection as a fresh copy (#74).
 
 Active effects (combinable): `convert`, `spawn`, `delay`, `shield`, `heal` / `healPct`, `cure`, `buff` (by attribute or family),
 `moveTime`, `cleanse` (Blight to Heal and cure poison), `gravity` (percent of current HP to all enemies), `strike` (fixed attack at
@@ -793,8 +793,10 @@ Book already knows.
 3-star resets it, and the screen always says how many draws are left ("A 3-star is certain within 9 draws."). The
 worst case for a 3-star is 75 Candles; the average is about 8 draws.
 
-**Duplicates** follow the drop rule: the creature gains a skill level (its active's cooldown drops by 1, up to 2
-levels), and once the skill is full the copy pays gold (50 x rarity). An evolved form counts as its base creature.
+**Duplicates** follow the drop rule: the oldest creature of that line gains a skill level (its active's cooldown
+drops by 1, up to 2 levels), or the draw pays an evolution material once the skill is full. It also unlocks the
+next awakening if one is locked. The new copy joins at level 1 with its own skill and awakening progress. Base
+and evolved forms count as one line.
 
 **No re-rolls.** The generator is an `ns.RNG` whose state is saved in the profile after every draw
 (`profile.draws.rng`), so the next creature is fixed before the click and a `/reload` cannot change it. Only the first
@@ -880,7 +882,7 @@ clicked, and then the Candles and the restored team are saved in one step.
 
 ## The Candle shop (what Candles buy, 3)
 
-The Recruit screen has two tabs, Draw and Shop. The Shop tab sells the things that are also earned by playing, for
+The Recruit screen has Draw, Shop and Quartermaster tabs. The Shop tab sells the things that are also earned by playing, for
 players who would rather spend Candles than time. **Nothing in it exists only for Candles**, and every row's tooltip
 says how to get the same thing in play. Prices are content (`Content/Shop.lua`); the rules are in `Core/Shop.lua`.
 
@@ -917,6 +919,42 @@ is data plus a kind, and a kind is a handler the owning system registers (`ns.Sh
 screen paints every row from what the core lists, so a new kind needs no change to the shop or the screen. An
 "Upgrades" section is defined and stays hidden until a row lands in it. Each such row must bring its own way without
 Candles (`how`), or the shop does not list it.
+
+## Release and the Commendation Quartermaster (#74)
+
+Dungeon drops, contracts and Candle draws keep the duplicate's existing skill, awakening and gold or material
+rewards. Those rewards go to the oldest owned copy of the evolution line where applicable. The duplicate itself
+joins at level 1 with its awakenings locked.
+
+On Team, **Release** lists what each copy pays and why a protected creature must stay. In **Bulk release**, select
+copies and review the combined payout. Both flows ask for confirmation. A release is final and fails as a whole
+if any selection is invalid. Keep at least one copy across all forms of each evolution line. Every saved team's
+members and assists, the shared helper, and every form of the active contract's creature are protected. Release
+is locked during a run. Above 100 creatures, Team suggests releasing spare copies. Recruits can still join.
+
+| Current rarity | Gold at level 1 | Commendations at level 1 |
+|---|---:|---:|
+| 1 star | 25 | 1 |
+| 2 stars | 50 | 1 |
+| 3 stars | 75 | 12 |
+| 4 stars and up | 25 per star | 12 plus 2 per star above 3 |
+
+Each level above 1 adds 5 gold. Every five levels above 1 add one Commendation (levels 6, 11, 16, and so on).
+Releasing leaves the Creature Book's discovery record intact.
+
+The **Commendation Quartermaster** in Recruit sells one item or level-1 recruit per purchase. Its permanent
+stock is always available. One boss recruit rotates each Tuesday at 15:00 UTC, in the order below, using server time.
+
+| Stock | Commendations |
+|---|---:|
+| Harvest Golem, Defias Pillager | 15 each |
+| Cinder Shard, Rime Pearl, Wildheart Seed, Dawn Crystal, Grave Dust | 4 each |
+| Idol of Awakening | 6 |
+| Hogger (rotation) | 90 |
+| Edwin VanCleef, Gelihast (rotation) | 120 each |
+
+Creature purchases add a fresh copy. Material and Idol purchases respect the existing holding limits. Rotating
+stock needs a server clock. Candles remain the only draw currency. The one-time total stays at 123 Candles.
 
 ## Pacing targets
 

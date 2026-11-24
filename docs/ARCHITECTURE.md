@@ -368,6 +368,20 @@ the row's kind owns (`profile.items`, `profile.bag`).
 - **Prices** live with what they price: `Economy.PRICE` for the draw and the continue, `ns.ShopRows[i].price` for shop rows.
 - Events: the `currencySpend`, then `shopBuy {key, kind, item, count, price, balance, have}`.
 
+## Commendations (#74)
+
+`Core/Commendations.lua` owns release quotes, protection checks and Quartermaster purchases. `profile.commendations`
+is an optional nonnegative integer balance, repaired on load with no save version change. `Profile.recruit` retains
+spare copies while using the oldest owned form of the line for the existing duplicate rewards.
+
+- `Commendations.releaseOptions(db, uids)` returns per-copy availability and a bulk quote. `Game.releaseCreatures(db, uids)`
+  rechecks the entire selection, including counts by evolution root and all saved team references, before deleting
+  any copy or crediting either currency. The commit returns a `release` receipt with the quantity and both rewards.
+- `Commendations.shop(db, now)` lists the permanent offers plus a boss from `Content/Quartermaster.lua` when server
+  seconds are available. `Game.buyQuartermaster(db, key, now, shownWeek)` rechecks the displayed week for a boss and
+  verifies room and funds at the click. It uses the existing shop handlers for materials and idols and returns a
+  `quartermasterBuy` receipt. Its stock and balance are independent of Candle spending and draw RNG.
+
 ## Continue after a defeat (in `Core/Game`)
 
 - `Game.submitMove(db, path, now?, opts?)`: with `opts.offerContinue` a lethal move leaves the run **downed** when a continue can be bought (continues left and

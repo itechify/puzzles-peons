@@ -1,5 +1,5 @@
 local ADDON, ns = ...
--- The Recruit screen: where Candles are spent. Two tabs in the header row.
+-- Recruit draws, the Candle shop, and the Commendation Quartermaster.
 -- Draw (#55): Gizzik's Prize-o-Matic (Recruit/Machine.lua) fills the tab: crank it (drag the handle down, or click
 -- it or "Turn") and a draw is committed by the core at once (Core/Draws.lua via UI.Data.draw); the show over the
 -- machine (Recruit/Show.lua) only plays what already happened, and a click skips it. Under the machine: the rates,
@@ -94,7 +94,8 @@ local function createShopRow(screen, parent)
     b.detail:SetText(have .. ((have ~= "" and item.detail ~= "") and " " or "") .. item.detail)
     b.buy:SetLabel(item.button)
     b.buy:SetOn(item.enabled, item.reason)
-    b.buy:SetTip(item.enabled and "Buy" or nil, item.enabled and ("Spends " .. item.button .. " and adds it at once.") or nil)
+    -- #74: the Quartermaster's button shows the price without repeating the currency.
+    b.buy:SetTip(item.enabled and "Buy" or nil, item.enabled and (item.buyTip or ("Spends " .. item.button .. " and adds it at once.")) or nil)
   end
   return row
 end
@@ -178,17 +179,20 @@ local function create(parent)
   f.header = W.Header(f, "Recruit", INNER)
   f.header:SetPoint("TOPLEFT", G, -G + 2)
 
-  -- Draw or Shop: the two things Candles are spent on here.
+  -- #74: the Quartermaster sits alongside the two Candle tabs.
   f.mode = "draw"
   f.tabs = W.Choice(f, {
-    width = 176, height = 22,
+    width = 264, height = 22,
     options = {
       { key = "draw", label = "Draw", tooltip = "Gizzik's prize machine: a random creature from the pool for Candles. The pool and every rate are one click away." },
       { key = "shop", label = "Shop", tooltip = "Materials and supplies for Candles. All of it can also be earned by playing." },
+      { key = "quartermaster", label = "Quartermaster", tooltip = "Spend Commendations earned by releasing spare creatures on the Team screen." },
     },
     get = function() return f.mode end,
     set = function(key)
       f.mode = key
+      f.quartermasterMessage:Clear()
+      f.shop:ScrollTo(0)
       f:Refresh()
     end,
   })
@@ -269,6 +273,21 @@ local function create(parent)
   })
   f.shop:SetPoint("TOPLEFT", G, SHOP_Y - SHOP_NOTE_H)
 
+  -- #74: the Quartermaster reuses the shop rows and shows its own balance and feedback.
+  f.quartermasterTitle = W.Text(f, "normal", "Commendation Quartermaster", "gold")
+  f.quartermasterTitle:SetPoint("TOPLEFT", G + 2, SHOP_Y)
+  f.quartermasterMessage = W.Message(f, INNER)
+  f.quartermasterMessage:SetPoint("TOPLEFT", G, -580)
+  local function pollRotation(self, elapsed)
+    self.rotationPoll = (self.rotationPoll or 0) + elapsed
+    if self.rotationPoll < 1 then return end
+    self.rotationPoll = 0
+    if self.rotationWeek ~= UI.Data.quartermasterWeek() then
+      self.quartermasterMessage:Clear()
+      self:Refresh()
+    end
+  end
+
   f.show = R.CreateShow(f, f.panel, f.machine)
   f.show:PlaceButtons(f.draw, f.poolButton)
   f.show.onBack = function() f:CloseShow() end
@@ -284,7 +303,21 @@ local function create(parent)
     self.tabs:SetShown(items ~= nil)
     if not items then self.mode = "draw" end
     self.tabs:Refresh()
-    local shopping = self.mode == "shop"
+    -- #74: only one catalog is visible, and each uses its own currency.
+    local quartermaster = self.mode == "quartermaster"
+    local shopping = self.mode == "shop" or quartermaster
+    self:SetScript("OnUpdate", quartermaster and pollRotation or nil)
+    local note = UI.Data.SHOP_NOTE
+    local shopY = SHOP_Y
+    if quartermaster then
+      items, note, self.rotationWeek = UI.Data.quartermasterItems()
+      shopY = SHOP_Y - 18
+    end
+    self.quartermasterTitle:SetShown(quartermaster)
+    self.quartermasterMessage:SetShown(quartermaster and self.quartermasterMessage:IsSaying())
+    self.shopNote:SetPoint("TOPLEFT", G + 2, shopY)
+    self.shopNote:SetText(note or "")
+    self.shop:SetPoint("TOPLEFT", G, shopY - SHOP_NOTE_H)
     self.shopNote:SetShown(shopping)
     self.shop:SetShown(shopping)
     if shopping then self.shop:SetItems(items) end
@@ -359,6 +392,14 @@ local function create(parent)
   -- One purchase: the core commits it, then the rows repaint (the header and the Team badge already have).
   function f:Buy(item)
     if not item or item.head then return end
+    -- #74: recheck the current week at the purchase, even if the rows have not repainted yet.
+    if self.mode == "quartermaster" then
+      local ok, why = UI.Data.buyQuartermaster(item.key, item.week)
+      self.quartermasterMessage:Say(ok and ("Bought " .. item.name .. ".") or why, ok and "good" or "bad")
+      W.Sound(ok and "coin" or "error")
+      self:Refresh()
+      return
+    end
     local ok = UI.Data.shopBuy(item.key)
     W.Sound(ok and "coin" or "error")
     self:Refresh()
@@ -367,13 +408,15 @@ local function create(parent)
   return f
 end
 
--- mode (optional): "draw" or "shop". Without one the screen opens on the tab it was left on. A draw whose show
+-- mode (optional): "draw", "shop" or "quartermaster". Without one the screen opens on the tab it was left on. A draw whose show
 -- was cut short opens the Draw tab on its last frame.
 local function show(f, mode)
   f.show:Stop()
   f.machine.locked = false
   f.pool:Hide()
-  if mode == "draw" or mode == "shop" then f.mode = mode end
+  -- #74: allow the Quartermaster to be opened directly.
+  if mode == "draw" or mode == "shop" or mode == "quartermaster" then f.mode = mode end
+  f.quartermasterMessage:Clear()
   local pending = UI.Data.drawPending and UI.Data.drawPending() or nil
   if pending then
     f.mode = "draw"
@@ -384,6 +427,8 @@ local function show(f, mode)
 end
 
 local function hide(f)
+  -- #74: stop polling the stock while the screen is hidden.
+  f:SetScript("OnUpdate", nil)
   -- The draw is already saved (and so is its result, until the player dismisses it): the show simply stops.
   f.show:Stop()
   f.machine.locked = false
