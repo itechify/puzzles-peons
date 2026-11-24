@@ -566,3 +566,13 @@ The displays below come from each Classic NPC and resolve in this build's tables
 - [ ] Minimal animation: a short scroll and a brief red flash with WARNING, no stripes.
 - [ ] Esc or `/reload` during the walk or the alert: the window comes back on the committed floor with nothing left over.
 - [ ] Once #60's `Content/StageArt.lua` lands: each dungeon's layers line up at rest and scroll without gaps.
+
+## Stage scenery (#60, once #59 draws it)
+
+The drafts were made in the emulator, which has no 3D models: every enemy there is the portrait fallback.
+
+- [ ] The Deadmines layers load from `Media\Stage` (TGA, no extension in the path) and tile with no seam at UI scale 1.0 and 0.64,
+      also while they scroll (bilinear filtering at a tile edge shows no line).
+- [ ] Real enemy models stand on the track (feet near y = 122 of the stage), not floating over it or sunk into the plank walk; a big
+      boss (Rhahk'Zor) still fits under the banners.
+- [ ] Names, hit numbers (gold holy and WEAK! numbers over a lantern), HP bars, intents and chips stay readable over the art.

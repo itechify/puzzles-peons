@@ -1848,3 +1848,16 @@ is red, not only the last one. The Proving Grounds has elites and no boss floor,
 All of it is presentation. A click skips it. The reduced setting scales it by 0.6; the minimal setting keeps a 0.25 s
 walk and shortens the alert to a 0.35 s red flash with WARNING and one alarm, without the stripes. A close or a /reload
 mid-walk shows the committed floor at once.
+
+## Stage scenery (#60)
+
+Each dungeon gets painted scenery behind its enemies in three layers that scroll at different speeds, so walking
+between floors feels like moving through a place: a far wall that drifts slowly, props in the middle, and the floor the
+enemies stand on, which moves with the camera. The art keeps the stage dark where text sits (names, hit numbers, HP
+bars, intents), with the brightest spots (lanterns) small, so the numbers stay readable over them.
+
+- **The Deadmines** (drafts, for approval before the other six): hewn rock with a timber lintel, posts and braces,
+  hanging lanterns that light the rock round them, and a cave mouth onto the cove with the Defias ship at anchor under
+  moonlight; in the middle, Defias banners, ore carts, crates, barrels and tools, and a lantern on a crate; the floor
+  is a mine track in ballast with a plank walk in front that falls into shadow.
+- Speeds: far 0.25, middle 0.6, floor 1 (the battle prototype's ratios).

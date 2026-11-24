@@ -1090,3 +1090,22 @@ previews are presentation-pass hooks; this core patch does not edit those screen
 - `BU.clearFloats()` (Effects.lua) fades every floating text still up, except those shown with `style.keepWalk`; the walk and
   the alert call it so the old floor's numbers stay behind. A floor clear with a recruit note waits 0.85 s (times k) instead of
   0.25 s so the note can be read first.
+
+## Stage scenery (#60)
+
+`Content/StageArt.lua` (`ns.StageArt`), pure data, loaded with the other Content files. Nothing reads it yet: the battle
+presentation (#59) draws it, and a dungeon without an entry keeps the tinted `stage` texture.
+
+- **Contract.** `ns.StageArt[dungeonKey] = { layers = { { tex, width, height, y, speed }, ... } }`, back to front. `tex` is a
+  `Media\Stage\<dungeon>_<layer>` path without extension. `width` x `height` is one tile's on-screen size in stage px (1 texel per
+  px, power-of-two). `y` is the tile's top edge in px down from the stage's top (400 x 216). `speed` is the share of the camera's
+  travel the layer scrolls (camera d px right, layer d * speed px left). The floor has speed 1. Every texture tiles horizontally.
+- **Geometry.** Enemies stand on the feet line, y = 122 (the target ring's centre and the portrait fallback's bottom). The Deadmines
+  floor is opaque from y = 110; the far and middle layers fill everything above it. The art keeps the text zones dark: names
+  (3..18), hit numbers (20..140), HP bars (134..148), intents and chips (148..216).
+- **Art.** `tools/art/make_stage.py` paints the layers (Pillow and `prize_kit.py`, seeded, byte-identical runs; TGA plus a PNG twin).
+  Each layer is painted at 2x on a canvas three tiles wide with every element and every noise grid repeated per tile, so blurs,
+  bevels and the final resample wrap; the middle tile is kept. `tools/art/stage_drafts.py` writes the 3x tiling strips and a
+  measured seam score; `tools/art/stage_shots.mjs` draws the layers into the real battle stage in the emulator for the drafts.
+- **Checks.** `tests/stage_art_test.lua` (shape, power-of-two sizes, back-to-front speeds, the floor under the feet line) and
+  `tools/check_paths.py` (each listed texture exists as a 32-bit TGA with its PNG twin, at the entry's size).
