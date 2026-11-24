@@ -810,11 +810,22 @@ local function create(parent)
     if res.firstClear and not rankLine then
       news[#news + 1] = { icon = Theme.Icon("chest"), text = "First clear bonus collected!", color = "good" }
     end
+    -- #70: the zones the same clear opened ride on that line ("..., and 2 zones"); its tooltip names them.
+    local zonesTip = res.unlockedZonesText and { #res.unlockedZones > 1 and "New zones" or "New zone",
+      { res.unlockedZonesText, { "Find them under Zones on the Dungeons screen.", "dim" } } } or nil
     if res.unlockedName then
-      news[#news + 1] = { icon = UI.Data.dungeonIcon(UI.Data.dungeon(res.unlocked)), text = "New dungeon unlocked: " .. res.unlockedName, color = "good" }
+      local n = res.unlockedZones and #res.unlockedZones or 0
+      news[#news + 1] = { icon = UI.Data.dungeonIcon(UI.Data.dungeon(res.unlocked)), color = "good", tip = zonesTip,
+        text = "New dungeon unlocked: " .. res.unlockedName .. (n > 0 and (", and " .. fmtInt(n) .. (n > 1 and " zones" or " zone")) or "") }
     end
     if res.unlockedAlsoName then
       news[#news + 1] = { icon = UI.Data.dungeonIcon(UI.Data.dungeon(res.unlockedAlso)), text = "New dungeon unlocked: " .. res.unlockedAlsoName, color = "good" }
+    end
+    -- #70: the zones a clear opened when it opened no dungeon to name them beside.
+    if res.unlockedZonesText and not res.unlockedName then
+      news[#news + 1] = { icon = UI.Data.dungeonIcon(UI.Data.dungeon(res.unlockedZones[1])),
+        text = (#res.unlockedZones > 1 and "New zones: " or "New zone: ") .. res.unlockedZonesText, color = "good", zones = true,
+        tip = zonesTip }
     end
     -- #64: a lead-up stage's first clear opens the next stage.
     if res.unlockedStageName then
@@ -941,6 +952,10 @@ local function create(parent)
       end
       return list
     end
+    -- #70: more lines than the box holds: the "New zones" line goes before anything folds (Home's Zones section says it).
+    if #newsAll > #self.news then
+      for i = #newsAll, 1, -1 do if newsAll[i].zones then table.remove(newsAll, i) end end
+    end
     news = foldNews(newsAll, #self.news)
     local newsCount = math.min(#news, #self.news)
     self.newsBox:SetShown(newsCount > 0)
@@ -986,6 +1001,18 @@ local function create(parent)
       self.candlesMini.text:SetText("+" .. fmtInt(candles.total))
       self.candlesMini:Show()
       choose()
+    end
+    -- #70: the "New zones" line goes first when the box is full: Home's Zones section says the same, so it never costs
+    -- the medal lines their detail or the Heroic line its place.
+    for i = #newsAll, 1, -1 do
+      if newsAll[i].zones and (density.brief or needed > limit) then
+        table.remove(newsAll, i)
+        news = foldNews(newsAll, #self.news)
+        newsCount = math.min(#news, #self.news)
+        self.newsBox:SetShown(newsCount > 0)
+        self.newsBox:SetHeight(math.max(1, newsCount * NEWS_H))
+        choose()
+      end
     end
     -- The "Heroic unlocked" line never costs the medal lines their detail: without room for both, it goes (the
     -- dungeon's card says the same; it is the one news line that is not a reward).

@@ -211,6 +211,8 @@ local function create(parent)
   if addHelperMethods then addHelperMethods(f) end
   -- #64: a card's stage list (Home/Stages.lua).
   if HU.addStageMethods then HU.addStageMethods(f) end
+  -- #70: the list's sections (Home/Sections.lua).
+  if HU.addSectionMethods then HU.addSectionMethods(f) end
   -- #67: today's daily dungeon, a banner in the Continue banner's place and its panel (Home/Daily.lua).
   if HU.addDailyMethods then HU.addDailyMethods(f) end
   -- Guild helpers (#39): a new or changed helper from a guildmate updates the slot-5 card and the open panel.
@@ -411,7 +413,8 @@ local function create(parent)
     if self.RefreshDaily then self:RefreshDaily(daily and bannerY or nil, daily) end
     self.list:ClearAllPoints()
     self.list:SetPoint("TOPLEFT", G, listY)
-    self.list:SetItems(D.dungeons())
+    -- #70: grouped into Dungeons and Zones once a zone is open (UI/Data/Zones.lua), else the chain alone.
+    self.list:SetItems(D.homeList and D.homeList() or D.dungeons())
     if self.RefreshStages then self:RefreshStages() end
     if contractH > 0 then
       self.contract:ClearAllPoints()

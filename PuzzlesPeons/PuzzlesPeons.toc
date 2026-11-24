@@ -75,6 +75,7 @@ UI\CollectionBar.lua
 UI\AwakeningChips.lua
 UI\Data.lua
 UI\Data\Dungeons.lua
+UI\Data\Zones.lua
 UI\Data\Skills.lua
 UI\Data\Supplies.lua
 UI\Data\Results.lua
@@ -110,6 +111,7 @@ UI\Screens\Home\Dungeons.lua
 UI\Screens\Home\Stages.lua
 UI\Screens\Home\Daily.lua
 UI\Screens\Home\List.lua
+UI\Screens\Home\Sections.lua
 UI\Screens\Home\Contracts.lua
 UI\Screens\Home\Supplies.lua
 UI\Screens\Home\Next.lua

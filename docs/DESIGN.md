@@ -341,8 +341,8 @@ condition fails), so "x1.5, rising to x2.5" is one effect. Each leader skill nam
 
 ## Roster (`Content/Creatures.lua`)
 
-103 entries: 3 starter squads (4 starters + 1 evolved form each), 29 recruits that drop in the dungeons (15 in the first three, 4 each in Shadowfang
-Keep, Blackfathom Deeps and Gnomeregan, 1 each in Ragefire Chasm and the Stockade, #69) and the 3 evolved forms of their trophies, 2 trophy forms of
+106 entries: 3 starter squads (4 starters + 1 evolved form each), 32 recruits that drop in the dungeons and zones (15 in the first three, 4 each in
+Shadowfang Keep, Blackfathom Deeps and Gnomeregan, 1 each in Ragefire Chasm and the Stockade, #69, and 1 in each zone of #70) and the 3 evolved forms of their trophies, 2 trophy forms of
 contract creatures (#69: the Twilight Invoker and the Defias Ringleader), 17 contract-only recruits (8 with the #30/#31 leaders in
 `Content/Creatures.lua`; 9 in `Content/ActiveFx.lua`: 5 with the #27/#28 actives, 2 with #29's and 2 with the #48 board-size leaders), 36 generated
 evolved forms (`Content/Evolutions.lua`: 33 material evolutions and 3 branch forms, see the evolution sections), and 1 retired creature (Mine Skeleton:
@@ -397,6 +397,9 @@ The evolved leaders match Hogger's flat x2 when their condition fails and beat i
 | Leper Gnome | Gnomeregan: Leper Gnome 15% (Gnome, Shadow/Nature; *Scrub Down*: cleanse and 3 Nature orbs; *Survivors*: Gnome HP x1.5, RCV x1.5) |
 | Molten Elemental | Ragefire Chasm (#69): Molten Elemental 15% (Elemental, Fire/Nature; *Fire Shield*: 30% shield for 2 turns and 3 Fire orbs; *Living Magma*: Elemental HP x1.3, ATK x1.5, x2.5 with Fire and Nature matched) |
 | Defias Insurgent | The Stockade (#69): Defias Insurgent 15% (Defias, Holy; *Jailbreak*: unlock every locked orb and 4 Holy orbs, the answer to the cell doors; *Riot*: Defias HP x1.2, ATK x1.5, x2.5 with Holy and Shadow matched) |
+| Stonesplinter Seer | Loch Modan (#70): Stonesplinter Seer 15%, at Ironband's Excavation Site (Trogg, Nature; *Stone Storm*: a x5 Nature strike and 3 Nature orbs; *Stonesplinter Lore*: Trogg HP x1.3, Nature ATK x1.5) |
+| Dalaran Apprentice | Silverpine Forest (#70): Dalaran Apprentice 15%, at Ambermill (Humanoid, Frost; *Frost Nova*: delay every enemy 1 and 3 Frost orbs; *Kirin Tor Studies*: Frost ATK x1.5, RCV x1.2) |
+| Blackrock Shadowcaster | Redridge Mountains (#70): Blackrock Shadowcaster 15%, at Stonewatch Keep (Humanoid, Shadow; *Shadow Volley*: a x5 Shadow strike and Heal to Shadow; *Blackrock Ritual*: Shadow HP x1.2, ATK x1.5) |
 
 Foe Reaper 4000 and Gilnid drop nothing.
 
@@ -434,6 +437,18 @@ Nature elite Rethilgore drops the Shadow Shadowfang Moonwalker (whose Nature sub
   natural warden, but it is a Peon, and any Peon leader above x2.5 would pair with the Peon Foreman's x4 past the x10 limit.
 - The stage names The Trogg Tunnels, The Searing Blade's Den, The Long Hall, The East Cells and The West Cells describe the places;
   they are not Classic sub-zone names.
+- Zones (#70): every enemy and boss stands where its spawns are in the Classic dump (`creature` rows read against the
+  `game_tele` names), except Grizlak, the Moonrage Elder and Nightlash, which have no spawn row: Grizlak (a kobold rare) is
+  placed in Silver Stream Mine with the Tunnel Rats, the Moonrage Elder is Pyrewood's elder turned at moonrise (the
+  villagers' worgen forms), and Nightlash, the ghost of Beren's Peril, ends the Pyrewood stage next door. The Stonesplinter
+  Seer spawns in Stonesplinter Valley but joins the tribe at Ironband's Excavation Site, where Magosh and Boss Galgosh are.
+  Bellygrub ends Lakeshire, where the dump puts him (the issue's sketch had him at Stonewatch); Kazon ends Render's Rock,
+  his camp, not Render's Valley. Colours follow the spell schools in the dump's `spell_template` (Renew makes Grizlak
+  Holy, Frost Armor the Whitescalp Frost, Devotion Aura the Blackrock Champion Holy, Thunder Clap and Infected Wound
+  Nature); physical fighters take their kind's colour (troggs, gnolls, ogres and boars Nature, murlocs Frost, worgen
+  Shadow) and are spread over the colours left where a stage would otherwise be one colour (the Tunnel Rat Kobold Frost
+  like the Kobold Tunneler, Boss Galgosh Frost, the Mo'grosh Ogre Frost, Emogg Fire, Chok'sul Shadow, the Redridge
+  Thrasher Fire, the Blackrock Tracker Shadow, Kazon Frost, the Blackrock Gladiator Fire).
 
 Recruit **pity**: each miss adds 5% to that creature's chance until it drops. A defeat or
 abandon keeps its misses but never resets pity.
@@ -2240,3 +2255,71 @@ the Forgotten Pool's evolved teams at level 20):
 Lesser plays a little easier than The Mine (100% with 86 to 90% HP left) and Greater about like the Forgotten Pool (87 to
 100% with 70 to 86%), so a team that has just opened a tier can win it. One enemy definition serves both tiers: the floors'
 `scale` and `bossScale` (a boss is otherwise unscaled, `Core/Run.lua`) set each tier's numbers.
+
+## Zones (#70)
+
+PAD's Normal dungeons were many short dungeons with sub-dungeons (`docs/research/pad_progression.md` 4.5). Ours are Classic
+zones: each zone is a stage chain of 3 or 4 sub-zones, each a 3-floor stage with a named rare or quest boss at the end. A
+zone sits beside the dungeon chain as optional side content: it opens with a chain dungeon's clear and never blocks or opens
+anything. The rules are in `Core/Zones.lua`; part A's content (Loch Modan, Silverpine Forest, Redridge Mountains) is in
+`Content/Zones.lua`.
+
+- **Opening.** A zone opens once the chain dungeon just below its level band has a main-stage clear (`opensAfter`). Nothing
+  is written to the save: a veteran's zones are open the moment they load. The first clear that opens one says so on
+  Results ("New zones: Loch Modan, Silverpine Forest"); that line is the first to give way when the results box is full.
+- **Stages.** As #64's: stage N+1 opens when stage N is cleared, the card plays the first stage not cleared, and the
+  battle header, Results and the Continue banner name the stage. A zone's last stage is a sub-zone too ("Loch Modan:
+  Mo'grosh Stronghold"), and once it is won the card keeps playing it.
+- **Candles.** Each stage's first clear pays 1 Candle; the last stage pays 1 more for the zone (2), in place of a
+  dungeon's 3. A zone holds its stage count plus one: Loch Modan 4, Silverpine Forest 4, Redridge Mountains 5 (13 in all).
+- **No medals, Heroic or trophy.** A zone card has no medal icons and no Normal/Heroic switch. Every win still adds
+  contract progress, counts for the first win of the day, and pays Rank EXP.
+- **Kept out of the chain.** Zones are not in `ns.DungeonOrder`: the "Next:" line, Feats, the bounty posters, the daily
+  gates and the adventurers' frontier stay on the chain. The Book lists each zone as a group after the dungeons, a place
+  reads "Silverpine Forest: Ambermill", and zone recruits are in the draw pool and the contract picker's drop list.
+
+**Home.** Once a zone is open the list is grouped by kind: a **Dungeons** header over the chain's cards and a **Zones**
+header over the zones'. A header takes one card's place and holds the kind's emblem, its count, a summary ("Side trips beside
+the chain: 1 cleared, 2 to play."), a Hide/Show button that folds its cards away, and a strip of one small icon per entry
+(ticked when cleared, gold-edged when there is something to play, dim when locked; the tooltip names it and its lock). A
+click on an icon unfolds the section and brings that card to the top. The fold is kept in the settings, so it survives a
+/reload; the "Next:" line's highlight unfolds a folded section. With both sections folded the list is two headers, so 15 or
+more entries stay one wheel away. A new player, with no zone open, sees the chain alone as before.
+
+| Zone (opens after) | Stages (recommended level): boss | Recruit |
+|---|---|---|
+| Loch Modan (Elwynn Forest) | Silver Stream Mine (6): Grizlak; Ironband's Excavation Site (8): elite Magosh, Boss Galgosh; Mo'grosh Stronghold (10): elite Emogg the Crusher, Chok'sul | Stonesplinter Seer |
+| Silverpine Forest (Elwynn Forest) | The Dead Field (6): Ivar the Foul; Pyrewood Village (8): elite Moonrage Elder, Nightlash; Ambermill (10): Archmage Ataeric | Dalaran Apprentice |
+| Redridge Mountains (Ragefire Chasm) | Lakeshire (12): Bellygrub; Lake Everstill (13): Squiddic; Render's Rock (14): Kazon; Stonewatch Keep (16): elite Tharil'zun, Gath'Ilzogg | Blackrock Shadowcaster |
+
+- **Levels.** Classic's 10 to 20 for Loch Modan and Silverpine and 15 to 27 for Redridge map to our 6 to 10 and 12 to 16
+  (`pad_progression.md` 4.2). The opener is the last chain dungeon below the band: Elwynn Forest (1) for the first two,
+  Ragefire Chasm (9) for Redridge (`tests/zones_test.lua` checks the rule for every zone).
+- **Enemies.** 44 new definitions, each on its NPC's own Classic display, verified by `tools/extract/build_assets.py`. None
+  is a new mesh; the Dalaran mages and the Blackrock orcs are HD humanoids (a client check). The bosses' telegraphs:
+  Chok'sul's *Crushing Blow* and Gath'Ilzogg's *Backhand* (two-turn countdowns), Bellygrub's *Rushing Charge*; below half
+  HP Archmage Ataeric's *Polymorph* binds two members for a turn.
+- **XP.** A zone's first clears pay little: Loch Modan and Silverpine Forest 99 XP each, Redridge 264. A new player who
+  plays every zone stage once as it opens reaches Westfall's main stage at level 9.0 (8.1 without the zones), the
+  Deadmines' at 15.0 (13.9) and Shadowfang's at 19.6 (18.8), first clears alone (`xpToNext(level) = 30 x level`).
+- **Stage art.** `tools/art/stage/loch_modan.py`, `silverpine.py` and `redridge.py` (the Stonewrought Dam, Shadowfang Keep
+  over the pines, Lakeshire's bridge on Lake Everstill).
+
+**Pacing** (`bash tools/sim/par.sh 30 160 "zone:"`). A zone is never harder than the chain dungeon at its level, so each
+row plays with that dungeon's team and arrival: Loch Modan and Silverpine's L6 and L8 stages like Westfall's rows (the
+squad alone), their L10 last stages like Ragefire's (with the squad's Westfall recruit), Redridge like the Deadmines' rows
+(with the Deadmines recruit). Every older row of the default and Heroic tables is byte-identical to 7087c08.
+
+| Row (Murloc / Kobold / Peon) | Win % | Turns per win | The chain at that level |
+|---|---|---|---|
+| Silver Stream Mine L6, The Dead Field L6 | 100 / 100 / 100 each | 4.5 to 5.3 | Westfall L6: 97 / 100 / 97 |
+| Ironband's Excavation Site L8, Pyrewood Village L8 | 100 / 100 / 100 each | 5.6 to 6.7 | Westfall L8: 100 / 100 / 100 |
+| Mo'grosh Stronghold L10, Ambermill L10, with the recruit | 100 / 100 / 100 each | 5.6 to 6.8 | Ragefire L10 with the recruit: 100 / 93 / 97 |
+| Lakeshire L12, Lake Everstill L13 | 100 / 100 / 100 each | 4.7 to 6.5 | the Deadmines L12 with the recruit: 90 / 93 / 87 |
+| Render's Rock L14 | 100 / 100 / 93 | 6.0 to 6.5 | the Deadmines L14, squad alone: 73 / 93 / 57 |
+| Stonewatch Keep L16 | 100 / 93 / 97 | 6.4 to 8.7 | |
+
+A stage's last floor takes 2.0 to 4.0 turns. The first draft's stats won 100 everywhere with 80 to 98% HP left; the last
+stages then took x1.25 HP and x1.35 ATK (Loch Modan, Silverpine) and x1.2 / x1.3 (Stonewatch Keep), the middle stages
+x1.1 / x1.2 (Loch Modan and Silverpine) and x1.15 / x1.3 (Redridge). Chok'sul came down to 5,500 HP and 320 ATK when the
+squads alone fell to 67 to 97 at L10.

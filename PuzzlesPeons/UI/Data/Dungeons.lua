@@ -223,6 +223,8 @@ function D.run()
   local heroic = run.heroic == true
   local _, stageName = D.stageOf(run.dungeon, run.stage)
   if stageName and run.stage == run.dungeon then stageName = nil end
+  -- #70: a zone's last stage is a named sub-zone ("Mo'grosh Stronghold").
+  if not stageName and not heroic and D.zoneFinalName then stageName = D.zoneFinalName(run.dungeon) end
   return { key = run.dungeon, stage = run.stage, dungeonName = name, floor = run.floor or 1, floors = run.floors or 1,
     heroic = heroic, title = heroic and (name .. ", Heroic") or (stageName or name) }
 end
@@ -539,6 +541,9 @@ function D.placeName(dungeonKey, stageKey)
   local name = D.dungeonName(dungeonKey)
   local _, stageName = D.stageOf(dungeonKey, stageKey)
   if stageName and stageKey ~= dungeonKey then return name .. ": " .. stageName end
+  -- #70: a zone's last stage names its sub-zone too: "Loch Modan: Mo'grosh Stronghold".
+  local final = D.zoneFinalName and D.zoneFinalName(dungeonKey)
+  if final then return name .. ": " .. final end
   return name
 end
 

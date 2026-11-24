@@ -334,6 +334,8 @@ local function refreshHeader()
   else
     -- #64: a lead-up stage names itself: "Elwynn Forest: Northshire Valley", or the stage alone when that is too wide.
     local stage = vm and vm.stage and ns.Stages and ns.Stages.get(vm.dungeon, vm.stage) or nil
+    -- #70: a zone's last stage names its sub-zone too ("Loch Modan: Mo'grosh Stronghold").
+    if not stage and vm and ns.Zones and ns.Zones.finalName(vm.dungeon) then stage = ns.Stages.main(vm.dungeon) end
     S.zoneText:SetText(stage and (name .. ": " .. stage.name) or name)
     if stage then
       local side = max((S.floorText.GetStringWidth and S.floorText:GetStringWidth() or 70) + pipW,

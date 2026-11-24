@@ -700,3 +700,22 @@ may differ.
 - [ ] The Fire Invasion runs on Ragefire Chasm's painted lava, both tiers.
 - [ ] Ragefire's far wall is a little brighter than #69 painted it; hit numbers over the lava fall and the lake stay readable.
 - [ ] A player who already saw Shadowfang's Blood Moon hint still gets "Heroic: The Riot." on a first Stockade Heroic.
+
+## Zones, part A (#70)
+
+`tools/qa/shots_zones.mjs` drew Home grouped, a zone's stage list, the Results line and each zone's painted stage at UI scale
+1.0 and 0.64; scenario `zones` checks the rest in the emulator.
+
+- [ ] Home after the first Elwynn clear: a Dungeons header and a Zones header, each with its emblem, count, summary,
+      Hide/Show button and icon strip, nothing overlapping or cut off at UI scale 0.64 and 1.0. Hide folds the section and
+      survives a /reload; a strip icon brings its card back.
+- [ ] The zone icons (`Achievement_Zone_LochModan`, `Achievement_Zone_Silverpine_01`, `Achievement_Zone_RedridgeMountains`)
+      and the two header emblems (`Achievement_Dungeon_ClassicDungeonMaster`, `INV_Misc_Map_01`) show on the cards and the strip.
+- [ ] The 44 zone enemies render and animate. New display rows on meshes we already ship: the Tunnel Rat kobolds, the
+      Stonesplinter troggs (troglodyte), the Mo'grosh ogres, the Rot Hide gnolls (gnollmelee, gnollcaster), the Moonrage
+      worgen, Mottled Worg (direwolf), Ivar the Foul (ghoul), Bellygrub (boar) and the Redridge gnolls and murlocs. HD
+      humanoids: the Dalaran mages and Archmage Ataeric (humanmale_hd) and the nine Blackrock orcs (orcmale_hd); check that
+      their outfits load rather than a bare body.
+- [ ] Each zone's painted stage (the Stonewrought Dam, Shadowfang Keep over the pines, Lakeshire's bridge) keeps hit numbers
+      and intents readable.
+- [ ] The battle header of a zone's last stage names its sub-zone ("Stonewatch Keep") when the zone's name does not fit beside it.

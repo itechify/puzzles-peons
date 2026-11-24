@@ -90,7 +90,8 @@ local function chipTip(key)
   for _, s in ipairs(stages) do if s.cleared then done = done + 1 end end
   local body = {
     name .. " is " .. fmtInt(#stages) .. " stages, played in order. Clearing one opens the next.",
-    { "The last stage is the whole dungeon, with its medals and Heroic.", "dim" },
+    { D.isZone(key) and ("The last stage, " .. (D.zoneFinalName(key) or name) .. ", finishes the zone.")
+      or "The last stage is the whole dungeon, with its medals and Heroic.", "dim" },
     { fmtInt(done) .. " of " .. fmtInt(#stages) .. " cleared.", done == #stages and "good" or "gold" },
   }
   return "Stages", body
@@ -121,7 +122,7 @@ end
 ------------------------------------------------------------------------ the stage list
 
 -- One line about a stage for its row: floors and level, then its state.
-local function detailTries(s, dungeonLocked, unlockedBy)
+local function detailTries(s, dungeonLocked, unlockedBy, key)
   local D = UI.Data
   local base = fmtInt(s.floors) .. " floors    Lv " .. fmtInt(s.recommended)
   local state
@@ -131,10 +132,10 @@ local function detailTries(s, dungeonLocked, unlockedBy)
     state = Theme.Paint("dim", "Clear " .. (unlockedBy or "the previous dungeon") .. " first")
   elseif not s.open then
     state = Theme.Paint("dim", "Clear " .. (s.before or "the stage before") .. " first")
-  elseif s.main then
+  elseif s.main and not D.isZone(key) then
     state = Theme.Paint("goldBright", "First clear: trophy and bonus")
   else
-    local candles = D.stageCandles()
+    local candles = D.stageFirstCandles(key, s) -- #70: a zone's last stage pays the zone's Candle too
     state = Theme.Paint("goldBright", candles and ("First clear: " .. candles) or "First clear bonus")
   end
   if not s.open and not s.cleared then return { state, base } end
@@ -148,9 +149,11 @@ local function rowTip(row)
   if not s then return nil end
   local lines = {}
   if s.blurb and s.blurb ~= "" then lines[#lines + 1] = { s.blurb, "dim" } end
+  local zone = D.isZone(key)
   lines[#lines + 1] = "Stage " .. fmtInt(s.index) .. " of " .. fmtInt(s.count) ..
-    (s.main and ", the whole dungeon. Its medals, trophy and Heroic are won here." or ".")
-  if s.main then
+    ((s.main and zone) and ", the last of the zone." or
+     (s.main and ", the whole dungeon. Its medals, trophy and Heroic are won here." or "."))
+  if s.main and not zone then
     local todo = {}
     for _, m in ipairs(D.medals(key)) do if not m.earned then todo[#todo + 1] = m.name end end
     if #todo > 0 then lines[#lines + 1] = { "Medals to earn: " .. table.concat(todo, ", ") .. ".", "gold" } end
@@ -170,7 +173,7 @@ local function rowTip(row)
       ok and "dim" or (teamLevel >= s.recommended - 2 and "warn" or "bad") }
   end
   if not s.cleared and (rw.firstClearXp or rw.firstClearGold) then
-    local candles = (not s.main) and D.stageCandles() or nil
+    local candles = D.stageFirstCandles(key, s)
     lines[#lines + 1] = { "First clear bonus: " .. fmt(rw.firstClearXp) .. " XP, " .. fmt(rw.firstClearGold) .. " gold" ..
       (candles and (" and " .. candles) or "") .. ".", "good" }
   end
@@ -270,7 +273,7 @@ local function updateRow(row, s, key, state, run, h)
   end
   row.detail:ClearAllPoints()
   row.detail:SetPoint("TOPLEFT", TEXT_L, -math.floor(h / 2) - 2)
-  local tries = detailTries(s, dungeonLocked, state.unlockedBy)
+  local tries = detailTries(s, dungeonLocked, state.unlockedBy, key)
   for i = 1, #tries do
     row.detail:SetText(tries[i])
     if (row.detail.GetStringWidth and row.detail:GetStringWidth() or 0) <= TEXT_R then break end
@@ -286,7 +289,7 @@ local function updateRow(row, s, key, state, run, h)
   row.badge:SetBackdropBorderColor(wc[1], wc[2], wc[3], 1)
   W.TintPanel(row.badge, locked and "leatherDark" or "leather")
 
-  local stageTitle = D.dungeonName(key) .. (s.main and "" or (": " .. s.name))
+  local stageTitle = D.dungeonName(key) .. ((s.main and not D.isZone(key)) and "" or (": " .. s.name))
   row.start:SetTip("Start " .. stageTitle, {
     "Begins a run of this stage with your current team. You can leave at any time and come back to the same turn." })
   if locked then
