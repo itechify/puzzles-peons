@@ -32,13 +32,13 @@ local Board, RNG, Combat, Game, Util = ns.Board, ns.RNG, ns.Combat, ns.Game, ns.
 
 -- Tuning knob (Revision 4): HEROIC_MULT="elwynn=4/3.5,westfall=3/2" overrides those dungeons' heroic
 -- hpMult/atkMult for this process only (content is not touched).
-for d, hp, atk in (os.getenv("HEROIC_MULT") or ""):gmatch("(%a+)=([%d%.]+)/([%d%.]+)") do
+for d, hp, atk in (os.getenv("HEROIC_MULT") or ""):gmatch("([%a_]+)=([%d%.]+)/([%d%.]+)") do -- #76: keys with "_"
   local h = ns.Dungeons[d] and ns.Dungeons[d].heroic
   if h then h.hpMult, h.atkMult = tonumber(hp), tonumber(atk) end
 end
 -- Tuning knob (Revision 5): DUNGEON_MULT="shadowfang=2.5/1.9" multiplies the base HP/ATK of every enemy that
 -- appears on those dungeons' floors, for this process only.
-for d, hp, atk in (os.getenv("DUNGEON_MULT") or ""):gmatch("(%a+)=([%d%.]+)/([%d%.]+)") do
+for d, hp, atk in (os.getenv("DUNGEON_MULT") or ""):gmatch("([%a_]+)=([%d%.]+)/([%d%.]+)") do -- #76: keys with "_"
   local seen = {}
   for _, spec in ipairs(ns.Dungeons[d] and ns.Dungeons[d].floors or {}) do
     local keys = { spec.boss, spec.elite }
@@ -314,10 +314,14 @@ local SEEN_PATH = { "elwynn", "westfall", "deadmines", "shadowfang", "blackfatho
 -- #69: the chain with Ragefire Chasm and the Stockade, for their own rows only. SEEN_PATH stays as it was, so every
 -- older row keeps the adventurers it drew before the two dungeons were inserted.
 local SEEN_PATH_69 = { "elwynn", "westfall", "ragefire", "deadmines", "shadowfang", "blackfathom", "stockade", "gnomeregan" }
+-- #76: the chain with Wailing Caverns too, for its own rows only (the older rows keep their paths).
+local SEEN_PATH_76 = { "elwynn", "westfall", "ragefire", "deadmines", "shadowfang", "wailing_caverns", "blackfathom",
+  "stockade", "gnomeregan" }
 local function seeArrival(p, cfg)
   local stop = cfg.dungeon == "proving_grounds" and "blackfathom" or cfg.dungeon
   local inclusive = cfg.heroic or cfg.dungeon == "elwynn"
   local path = (cfg.dungeon == "ragefire" or cfg.dungeon == "stockade") and SEEN_PATH_69 or SEEN_PATH
+  if cfg.dungeon == "wailing_caverns" then path = SEEN_PATH_76 end
   for _, d in ipairs(path) do
     if d == stop and not inclusive then break end
     for _, spec in ipairs(ns.Dungeons[d].floors) do
@@ -446,6 +450,8 @@ local HELPERS = {
   -- comes after Blackfathom Deeps, so its helpers are Gnomeregan's (the Acolyte is a Blackfathom recruit).
   ragefire = { murloc = "water_elemental", kobold = "kobold_miner", peon = "kobold_miner" },
   stockade = { murloc = "water_elemental", kobold = "black_whelp", peon = "twilight_acolyte" },
+  -- #76: Wailing Caverns comes right after Shadowfang Keep, so its helpers are Shadowfang's.
+  wailing_caverns = { murloc = "water_elemental", kobold = "black_whelp", peon = "black_whelp" },
 }
 -- Heroic helpers that differ from the normal dungeon's: Heroic needs the Cleared medal, so the dungeon's own recruits are
 -- in the collection by then. Blackfathom's normal row keeps the Whelp (the Acolyte would make it 88%, and it is only a
@@ -489,9 +495,14 @@ local HEROIC_LEVELS = { elwynn = { 8, 10 }, westfall = { 12, 14 }, deadmines = {
   blackfathom = { 24, 25 }, gnomeregan = { 25 } }
 -- #69: the inserted dungeons' Heroic levels. Their rows come after every other Heroic row, so those keep their order.
 local HEROIC_LEVELS_69 = { ragefire = { 14, 16 }, stockade = { 25 } }
+-- #76: Wailing Caverns' Heroic rows come after #69's, so every older row keeps its place.
+local HEROIC_LEVELS_76 = { wailing_caverns = { 22, 24 } }
 local HEROIC_ORDER = {}
-for _, d in ipairs(ns.DungeonOrder) do if not HEROIC_LEVELS_69[d] then HEROIC_ORDER[#HEROIC_ORDER + 1] = d end end
+for _, d in ipairs(ns.DungeonOrder) do
+  if not HEROIC_LEVELS_69[d] and not HEROIC_LEVELS_76[d] then HEROIC_ORDER[#HEROIC_ORDER + 1] = d end
+end
 for _, d in ipairs({ "ragefire", "stockade" }) do HEROIC_ORDER[#HEROIC_ORDER + 1] = d; HEROIC_LEVELS[d] = HEROIC_LEVELS_69[d] end
+for _, d in ipairs({ "wailing_caverns" }) do HEROIC_ORDER[#HEROIC_ORDER + 1] = d; HEROIC_LEVELS[d] = HEROIC_LEVELS_76[d] end
 if HEROIC then
   for _, d in ipairs(HEROIC_ORDER) do
     -- Revision 9: a dungeon without a Heroic version (the ranked Proving Grounds) has no levels here.
@@ -694,6 +705,26 @@ else
       for _, starter in ipairs({ "murloc", "kobold", "peon" }) do
         CONFIGS[#CONFIGS + 1] = { starter = starter, dungeon = spec.dungeon, event = true, stage = (not st.main) and st.key or nil,
           level = st.recommended, arrive = t.arrive, helper = HELPERS[t.arrive][starter], evolve = t.evolve, now = now }
+      end
+    end
+  end
+  -- #76: Wailing Caverns (recommended 20, between Shadowfang Keep and Blackfathom Deeps), after every row above so those
+  -- rows keep their numbers. Each squad with its helper, its leader plain at 20 and evolved at 18 / 20 / 22 (the target
+  -- is the evolved row at 20, like its neighbours'); then the lead-up stages at their levels, evolved with the helper.
+  -- Filter "wailing_caverns|cavern_mouth|serpent_pools|fanglords_den" picks them alone.
+  for _, starter in ipairs({ "murloc", "kobold", "peon" }) do
+    CONFIGS[#CONFIGS + 1] = { starter = starter, dungeon = "wailing_caverns", level = 20,
+      helper = HELPERS.wailing_caverns[starter] }
+    for _, level in ipairs({ 18, 20, 22 }) do
+      CONFIGS[#CONFIGS + 1] = { starter = starter, dungeon = "wailing_caverns", level = level,
+        helper = HELPERS.wailing_caverns[starter], evolve = true }
+    end
+  end
+  for _, st in ipairs(ns.Stages.list("wailing_caverns")) do
+    if not st.main then
+      for _, starter in ipairs({ "murloc", "kobold", "peon" }) do
+        CONFIGS[#CONFIGS + 1] = { starter = starter, dungeon = "wailing_caverns", stage = st.key, level = st.recommended,
+          helper = HELPERS.wailing_caverns[starter], evolve = true }
       end
     end
   end
@@ -919,6 +950,7 @@ for _, cfg in ipairs(CONFIGS) do
     local died = {}
     local startHp
     local causes = {} -- DIAG=1: "F<floor>/<cause>" counts of the defeats (Game's recap)
+    local songWins = 0 -- DIAG=1: #76, wins Naralex's song ended (Mutanus banished, not killed)
     local winTurns = {}
     -- #64: the row's stage (nil = the main stage, the dungeon's own floors).
     local floorList = ns.Stages.get(cfg.dungeon, cfg.stage).floors
@@ -958,6 +990,7 @@ for _, cfg in ipairs(CONFIGS) do
         local events = Game.submitMove(db, choosePath(db, bot))
         turns = turns + 1
         for _, ev in ipairs(events) do
+          if ev.type == "naralexWakes" then songWins = songWins + 1 end
           if ev.type == "floorClear" then
             local t = turns - floorStart
             floorStart = turns
@@ -989,7 +1022,7 @@ for _, cfg in ipairs(CONFIGS) do
     local diedTxt = {}
     for f = 1, nFloors do if died[f] then diedTxt[#diedTxt + 1] = "F" .. f .. ":" .. died[f] end end
     local tag = SHARD_N and ("@" .. string.format("%d", shardRow) .. "	") or ""
-    print(tag .. pad(label, (cfg.daily or cfg.event) and math.max(configWidth, 50) or ((cfg.stage or cfg.zone) and math.max(configWidth, 40)) or configWidth) .. pad(string.format("%d", math.floor(wins / RUNS * 100 + 0.5)), 7)
+    print(tag .. pad(label, (cfg.daily or cfg.event) and math.max(configWidth, 50) or (cfg.dungeon == "wailing_caverns" and math.max(configWidth, 44)) or ((cfg.stage or cfg.zone) and math.max(configWidth, 40)) or configWidth) .. pad(string.format("%d", math.floor(wins / RUNS * 100 + 0.5)), 7)
       .. pad(wins > 0 and f1(turnSum / wins) or "-", 7)
       .. pad(wins > 0 and string.format("%d", percentile(winTurns, 0.25)) or "-", 6)
       .. pad(wins > 0 and string.format("%d", percentile(winTurns, 0.5)) or "-", 6)
@@ -1003,7 +1036,8 @@ for _, cfg in ipairs(CONFIGS) do
       for k in pairs(causes) do keys[#keys + 1] = k end
       table.sort(keys)
       for i, k in ipairs(keys) do keys[i] = k .. ":" .. causes[k] end
-      print(tag .. string.format("    team HP %d; causes: %s", math.floor(startHp or 0), table.concat(keys, " ")))
+      print(tag .. string.format("    team HP %d; causes: %s", math.floor(startHp or 0), table.concat(keys, " "))
+        .. (songWins > 0 and string.format("; Naralex woke in %d wins", songWins) or ""))
     end
   end
 end

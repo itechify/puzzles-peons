@@ -637,6 +637,32 @@ local function advanceIfCleared(db, rng, events, now)
   return true
 end
 
+-- #76, Naralex's Awakening (the Wailing Caverns' last floor; Run.startSong sets run.status.song). After a move the team
+-- survived, with enemies still standing, the song counts down by 1 when the team's HP is at `below` of its max or more,
+-- and falters (the count holds) when it is lower. At 0 Naralex wakes and banishes every enemy left on the floor: each
+-- falls without a drop roll (no RNG), and the floor clear that follows (advanceIfCleared) wins the run. A move that
+-- clears the floor never reaches the song, and actives and supplies (no turn passes) never tick it.
+function Game.tickSong(run, events)
+  local s = type(run.status) == "table" and run.status.song or nil
+  if type(s) ~= "table" or run.hp <= 0 or ns.Combat.alive(run) == 0 then return end
+  local held = run.hp >= run.maxHp * (s.below or 0.5)
+  if held then s.left = s.left - 1 end
+  events[#events + 1] = { type = "song", left = s.left, turns = s.turns, below = s.below, faltered = (not held) or nil }
+  if s.left > 0 then return end
+  run.status.song = nil
+  local banished = {}
+  for i, e in ipairs(run.enemies) do
+    if not e.dead then banished[#banished + 1] = i end
+  end
+  events[#events + 1] = { type = "naralexWakes", enemies = banished }
+  for _, i in ipairs(banished) do
+    local e = run.enemies[i]
+    e.dead, e.hp, e.intent = true, 0, nil
+    if run.target == i then run.target = nil end
+    events[#events + 1] = { type = "enemyDefeated", enemy = i, banished = true }
+  end
+end
+
 -- The tail shared by actives and supplies (no turn passes): `after` (enemyDefeated events) follow
 -- the first event, then thresholds, stats, a floor clear (or victory), refreshed intents, the RNG.
 local function settleEffects(db, rng, events, after, now)
@@ -1008,6 +1034,7 @@ function Game.submitMove(db, path, now, opts)
     finishRun(db, "defeat", events)
     return events
   end
+  Game.tickSong(run, events) -- #76: Naralex's Awakening (a no-op on every floor without the song)
   local mark = #events
   advanceIfCleared(db, rng, events, now)
   if db.run then

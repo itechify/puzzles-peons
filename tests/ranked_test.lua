@@ -138,7 +138,9 @@ T.test("openedBy: Proving Grounds is a second way in from Shadowfang, not a chai
   T.eq(ns.DungeonOrder[#ns.DungeonOrder], "proving_grounds")
   T.eq(PG.openedBy, "shadowfang")
   T.eq(PG.unlock, nil)
-  T.eq(ns.Dungeons.shadowfang.unlock, "blackfathom", "Shadowfang still opens Blackfathom")
+  -- #76: Wailing Caverns now follows Shadowfang and opens Blackfathom.
+  T.eq(ns.Dungeons.shadowfang.unlock, "wailing_caverns", "Shadowfang opens the next chain step")
+  T.eq(ns.Dungeons.wailing_caverns.unlock, "blackfathom")
   -- #69: the Stockade now follows Blackfathom; the Proving Grounds are still not a chain step.
   T.eq(ns.Dungeons.blackfathom.unlock, "stockade", "the chain goes on past Blackfathom")
   T.eq(ns.Dungeons.stockade.unlock, "gnomeregan")
@@ -153,8 +155,8 @@ T.test("openedBy: a Shadowfang victory opens the Proving Grounds, and the news n
   local events = {}
   Game._finishRun(db, "victory", events)
   T.eq(db.profile.dungeons.proving_grounds.unlocked, true)
-  T.eq(db.profile.dungeons.blackfathom.unlocked, true)
-  T.eq(db.lastResult.unlocked, "blackfathom")
+  T.eq(db.profile.dungeons.wailing_caverns.unlocked, true) -- #76: the chain's next step after Shadowfang
+  T.eq(db.lastResult.unlocked, "wailing_caverns")
   T.eq(db.lastResult.unlockedAlso, "proving_grounds")
   T.eq(db.lastResult.ranked, nil, "Shadowfang is not ranked")
 end)

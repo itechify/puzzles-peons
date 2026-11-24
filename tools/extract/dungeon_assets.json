@@ -958,6 +958,167 @@
       "icon": "elderCoin",
       "npc": 15565,
       "display": 15643
+    },
+    {
+      "key": "deviateStalker",
+      "name": "Deviate Stalker",
+      "icon": "raptor",
+      "npc": 3634,
+      "display": 1746
+    },
+    {
+      "key": "deviateRavager",
+      "name": "Deviate Ravager",
+      "icon": "raptor",
+      "npc": 3636,
+      "display": 1747
+    },
+    {
+      "key": "deviateLurker",
+      "name": "Deviate Lurker",
+      "icon": "threshadon",
+      "npc": 3641,
+      "display": 1752
+    },
+    {
+      "key": "deviateCrocolisk",
+      "name": "Deviate Crocolisk",
+      "icon": "crocolisk",
+      "npc": 5053,
+      "display": 2996
+    },
+    {
+      "key": "deviateViper",
+      "name": "Deviate Viper",
+      "icon": "serpent",
+      "npc": 5755,
+      "display": 4312
+    },
+    {
+      "key": "deviateShambler",
+      "name": "Deviate Shambler",
+      "icon": "bogbeast",
+      "npc": 5761,
+      "display": 1084
+    },
+    {
+      "key": "deviateDreadfang",
+      "name": "Deviate Dreadfang",
+      "icon": "windSerpent",
+      "npc": 5056,
+      "display": 3006
+    },
+    {
+      "key": "deviateVenomwing",
+      "name": "Deviate Venomwing",
+      "icon": "windSerpent",
+      "npc": 5756,
+      "display": 2706
+    },
+    {
+      "key": "deviateFaerieDragon",
+      "name": "Deviate Faerie Dragon",
+      "icon": "faerieDragon",
+      "npc": 5912,
+      "display": 1267
+    },
+    {
+      "key": "druidOfTheFang",
+      "name": "Druid of the Fang",
+      "icon": "fangDruid",
+      "npc": 3840,
+      "display": 4211
+    },
+    {
+      "key": "fangSerpent",
+      "name": "Deviate Moccasin",
+      "icon": "serpent",
+      "npc": 5762,
+      "display": 4305
+    },
+    {
+      "key": "ladyAnacondra",
+      "name": "Lady Anacondra",
+      "icon": "fangDruidFemale",
+      "npc": 3671,
+      "display": 4313
+    },
+    {
+      "key": "lordCobrahn",
+      "name": "Lord Cobrahn",
+      "icon": "fangDruid",
+      "npc": 3669,
+      "display": 4213
+    },
+    {
+      "key": "cobrahnSnakeForm",
+      "name": "Cobrahn Snake Form",
+      "icon": "serpent",
+      "npc": 5791,
+      "display": 4435
+    },
+    {
+      "key": "lordPythas",
+      "name": "Lord Pythas",
+      "icon": "fangDruid",
+      "npc": 3670,
+      "display": 4214
+    },
+    {
+      "key": "lordSerpentis",
+      "name": "Lord Serpentis",
+      "icon": "fangDruid",
+      "npc": 3673,
+      "display": 4215
+    },
+    {
+      "key": "kresh",
+      "name": "Kresh",
+      "icon": "turtle",
+      "npc": 3653,
+      "display": 5126
+    },
+    {
+      "key": "skum",
+      "name": "Skum",
+      "icon": "thunderLizard",
+      "npc": 3674,
+      "display": 4203
+    },
+    {
+      "key": "verdanTheEverliving",
+      "name": "Verdan the Everliving",
+      "icon": "bogbeast",
+      "npc": 5775,
+      "display": 4256
+    },
+    {
+      "key": "mutanusTheDevourer",
+      "name": "Mutanus the Devourer",
+      "icon": "mutanus",
+      "npc": 3654,
+      "display": 4088
+    },
+    {
+      "key": "boahn",
+      "name": "Boahn",
+      "icon": "fangDruid",
+      "npc": 3672,
+      "display": 4212
+    },
+    {
+      "key": "discipleOfNaralex",
+      "name": "Disciple of Naralex",
+      "icon": "tauren",
+      "npc": 3678,
+      "display": 1941
+    },
+    {
+      "key": "naralex",
+      "name": "Naralex",
+      "icon": "naralex",
+      "npc": 3679,
+      "display": 4216
     }
   ],
   "icons": {
@@ -1004,7 +1165,19 @@
     "present": "inv_holiday_christmas_present_01",
     "treatBag": "inv_misc_bag_28_halloween",
     "innkeeper": "trade_archaeology_theinnkeepersdaughter",
-    "ledgerBook": "inv_misc_book_09"
+    "ledgerBook": "inv_misc_book_09",
+    "raptor": "ability_hunter_pet_raptor",
+    "crocolisk": "ability_hunter_pet_crocolisk",
+    "serpent": "ability_hunter_snaketrap",
+    "bogbeast": "spell_nature_resistnature",
+    "windSerpent": "ability_hunter_pet_windserpent",
+    "faerieDragon": "inv_babyfaeriedragon",
+    "fangDruid": "achievement_character_nightelf_male",
+    "fangDruidFemale": "achievement_character_nightelf_female",
+    "thunderLizard": "inv_thunderlizardprimal_green",
+    "mutanus": "achievement_boss_mutanus_the_devourer",
+    "tauren": "achievement_character_tauren_male",
+    "naralex": "ability_druid_dreamstate"
   },
   "sounds": {
     "nagaAggro": "sound/creature/naga/nagaaggro.ogg",
@@ -1085,6 +1258,16 @@
     "blackrockGladiator": "#70: orcmale_hd (the mesh of the Twilight Elementalist display). The HD humanoids need a client check.",
     "blackrockSentry": "#70: orcmale_hd (the mesh of the Twilight Elementalist display). The HD humanoids need a client check.",
     "tharilZun": "#70: orcmale_hd (the mesh of the Twilight Elementalist display). The HD humanoids need a client check.",
-    "gathIlzogg": "#70: orcmale_hd (the mesh of the Twilight Elementalist display). The HD humanoids need a client check."
+    "gathIlzogg": "#70: orcmale_hd (the mesh of the Twilight Elementalist display). The HD humanoids need a client check.",
+    "druidOfTheFang": "#76: nightelfmale_hd. The HD humanoids need a client check.",
+    "lordCobrahn": "#76: nightelfmale_hd. The HD humanoids need a client check.",
+    "lordPythas": "#76: nightelfmale_hd. The HD humanoids need a client check.",
+    "lordSerpentis": "#76: nightelfmale_hd. The HD humanoids need a client check.",
+    "boahn": "#76: nightelfmale_hd. The HD humanoids need a client check.",
+    "naralex": "#76: nightelfmale_hd. The HD humanoids need a client check.",
+    "ladyAnacondra": "#76: nightelffemale_hd, the first night elf female display we ship. The HD humanoids need a client check.",
+    "discipleOfNaralex": "#76: taurenmale_hd (the mesh of the Mr. Smite display). The HD humanoids need a client check.",
+    "fangSerpent": "#76: a Druid of the Fang's serpent form wears the Deviate Moccasin's display (serpent.m2); the druid's own Serpent Form spell has no display row in the dump.",
+    "cobrahnSnakeForm": "#76: Lord Cobrahn's serpent form, the Classic NPC Cobrahn Snake Form."
   }
 }

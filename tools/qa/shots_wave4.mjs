@@ -38,7 +38,7 @@ for (const scale of [1, 0.64]) {
     await h.wheel(`${HS}.list`, -1, 12);
     await h.adv(300);
     await h.shot('wave4-02-home-list-end', 250);
-    const sk = await cell('stockade');
+    const sk = await h.seekCell('stockade'); // #76: the list grew by one
     if (h.expect(sk > 0, 'the Stockade card is on screen')) {
       await h.click(`${HS}.list.cells[${sk}].stagesChip`);
       await h.unhover();

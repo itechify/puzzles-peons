@@ -8,9 +8,9 @@ across the board. Every orb it passes swaps along the way, and matches, cascades
 
 ## What is in it
 
-- Eight dungeons: Elwynn Forest (Hogger), Westfall (Foe Reaper 4000), Ragefire Chasm (the Searing Blade cult and
+- Nine dungeons: Elwynn Forest (Hogger), Westfall (Foe Reaper 4000), Ragefire Chasm (the Searing Blade cult and
   Taragaman the Hungerer), the Deadmines (Rhahk'Zor, Gilnid, Edwin VanCleef), Shadowfang Keep (Arugal and his curses),
-  Blackfathom Deeps (water that rises around your orbs), the Stockade (a prison riot whose cell doors lock your orbs) and
+  Wailing Caverns (druids who turn into serpents, and a song that wakes Naralex), Blackfathom Deeps (water that rises around your orbs), the Stockade (a prison riot whose cell doors lock your orbs) and
   Gnomeregan (bombs that tick down on your board). Each one you beat opens the next.
 - Five zones beside the dungeons: Loch Modan and Silverpine Forest open after Elwynn Forest, Redridge Mountains after
   Ragefire Chasm, and Duskwood and the Wetlands after the Deadmines. Each is a short chain of stages through the zone's places, with a named rare or quest boss at the end of

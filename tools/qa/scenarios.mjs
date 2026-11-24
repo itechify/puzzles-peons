@@ -47,6 +47,8 @@ const REQUIRED = [
   'active:enhance', 'active:attributeChange', 'board:plusCombo',
   // Awoken Bind (#17) and the unbind of L-Shape Heal / Recover Bind / a 5+ Heal combo (#6, #7) (scenario "awaken2").
   'enemyAction:awokenBind', 'statusTick:awokenBind', 'unbind',
+  // #76 (scenario "wailing76"): the snake forms, Naralex's song and his waking.
+  'enemyAction:transform', 'song', 'naralexWakes',
 ];
 
 // Orthogonal paths: each must reach the core exactly as dragged.
@@ -3159,7 +3161,7 @@ scenario('rev6', 'Revision 6 on the real core: the evolve-prep Next goal, "Best 
   qa.check(qa.screen() === 'team' && qa.lua1(`return ${TEAMS}.selected`) === lead, 'it opens Team with the leader selected');
   // --- A Heroic face (Shadowfang cleared): the modifier leads, the note follows.
   qa.lua1(`local p = PuzzlesPeonsDB.profile; p.collection[${lead}].level = 11; p.dungeons.shadowfang.clears = 1; p.medals.shadowfang = { cleared = true }
-    for _, k in ipairs({ "blackfathom", "stockade", "gnomeregan" }) do if p.dungeons[k] then p.dungeons[k].clears = 1 end end; return 1`);
+    for _, k in ipairs({ "wailing_caverns", "blackfathom", "stockade", "gnomeregan" }) do if p.dungeons[k] then p.dungeons[k].clears = 1 end end; return 1`); // #76
   toHome(qa);
   sf = `${L}.cells[${homeCell(qa, 'shadowfang')}]`;
   qa.clickRegion(`${sf}.mode.halves[2]`, 'the Shadowfang Heroic half');
@@ -3416,10 +3418,11 @@ scenario('blackfathom', 'Blackfathom Deeps on the real core: the locked card and
   qa.chooseStarter('murloc');
   if (!qa.check(qa.lua1('return PP_NS.Dungeons.blackfathom ~= nil') === true, 'the core has Blackfathom Deeps')) return;
   setupTeam(qa, ['murloc_tidecaller', 'murloc_oracle', 'blackfathom_sea_witch', 'murloc_forager', 'gelihast'], 25,
-    `PP_PROBE.setLevels(99); p.dungeons.blackfathom = nil; p.dungeons.stockade = nil; p.dungeons.gnomeregan = nil; p.dungeons.shadowfang.clears = 0
+    `PP_PROBE.setLevels(99); p.dungeons.blackfathom = nil; p.dungeons.stockade = nil; p.dungeons.gnomeregan = nil
+     p.dungeons.wailing_caverns = { unlocked = true, clears = 0 } -- #76: Wailing Caverns opens Blackfathom now
      for _, k in ipairs({ "active", "bind", "comboShield", "absorb", "blight", "target", "helperHint" }) do p.tutorial[k] = true end`);
   const seen = newDungeonRun(qa, ctx, 'blackfathom', {
-    before: 'Shadowfang Keep', prev: 'shadowfang', name: 'Blackfathom Deeps', level: 22, tint: '0.28,0.56,0.60',
+    before: 'Wailing Caverns', prev: 'wailing_caverns', name: 'Blackfathom Deeps', level: 22, tint: '0.28,0.56,0.60',
     advice: "Orbs under water can't match.", prep: 'bring a Blackfathom Sea Witch to drain it',
     trophy: 'First clear trophy: Fathom Core (evolves Blackfathom Sea Witch).', restricted: 'No Frost creatures',
     shape: '5:murloc_tidecaller,murloc_oracle,blackfathom_sea_witch,murloc_forager,gelihast*',
@@ -9220,7 +9223,7 @@ scenario('stage60', 'THE PAINTED STAGES (#60) through the real UI: every dungeon
   const zones = qa.lua1(`local n = 0
     for _, k in ipairs(PP_NS.DungeonOrder) do if PP_NS.Dungeons[k].kind == "zone" then n = n + 1 end end
     return n`);
-  qa.check(keys.length === 9 + zones, `nine dungeons plus ${zones} zones (${keys.length})`);
+  qa.check(keys.length === 10 + zones, `ten dungeons (#76: Wailing Caverns) plus ${zones} zones (${keys.length})`);
   for (const key of keys) {
     if (!qa.startDungeon(key)) { if (qa.runExists()) { abandonRun(qa); qa.leaveResults('Continue'); } continue; }
     const look = qa.lua1(`local S = PP_NS.Screens.battle._state(); local o = {}
@@ -9436,7 +9439,8 @@ const dungeons69Scenario = (ctx, scale) => {
   const rankXp = qa.lua1('return PuzzlesPeonsDB.profile.adventurerRank.xp');
   const balance0 = qa.lua1('return PP_NS.Economy.balance(PuzzlesPeonsDB)');
   qa.reload(cov); qa.open(); qa.settle();
-  qa.check(qa.lua1('return PuzzlesPeonsDB.version') === qa.lua1('return PP_NS.Save.CURRENT') && qa.lua1('return PP_NS.Save.CURRENT') === 11, 'the v10 save migrated to v11');
+  // #76: v12 follows v11 in the same load; the v11 step is what this checks.
+  qa.check(qa.lua1('return PuzzlesPeonsDB.version') === qa.lua1('return PP_NS.Save.CURRENT') && qa.lua1('return PP_NS.Save.CURRENT') >= 11, 'the v10 save migrated through v11');
   qa.check(qa.lua1(`local d = PuzzlesPeonsDB.profile.dungeons
     return d.ragefire.unlocked == true and d.ragefire.clears == 0 and d.ragefire.stages == nil
       and d.stockade.unlocked == true and d.stockade.clears == 0 and d.stockade.stages == nil`) === true,
@@ -9515,6 +9519,114 @@ const dungeons69Scenario = (ctx, scale) => {
 };
 scenario('dungeons69', 'RAGEFIRE CHASM AND THE STOCKADE (#69) through the real UI: a v10 save past Westfall and Blackfathom meets Save v11 (both open at stage 1, nothing granted, nothing locked); the cards follow Westfall and Blackfathom; a Ragefire stage pays its first-clear Candle and opens the next; a Stockade floor opens with cell doors that match the core and a clearing move opens every cell', (ctx) => dungeons69Scenario(ctx, 1));
 scenario('dungeons69Small', 'the same at UI scale 0.64', (ctx) => dungeons69Scenario(ctx, 0.64));
+
+// #76: Wailing Caverns through the real UI. A v11 save past Shadowfang Keep (Blackfathom open) meets Save v12: the caverns
+// open at their first stage with nothing granted. The card follows Shadowfang; The Cavern Mouth plays from its row to its
+// first clear; a Druid of the Fang's Serpent Form lands and the stage swaps its model (kept through a /reload); on
+// Mutanus's floor the Disciple of Naralex sings (singer, chip and hint), a move at full HP counts down, a /reload keeps
+// the count, a move below half falters, and the last count wakes Naralex: the floor is won and Blackfathom opens.
+const wailing76Scenario = (ctx, scale) => {
+  const qa = ctx.make({ seed: 7601 + (scale === 1 ? 0 : 1), uiScale: scale, anim: 'minimal' });
+  qa.chooseStarter('murloc');
+  const H = 'PP_PROBE.screens.home';
+  const P = `${H}.stagePanel`;
+  const BS = 'PP_NS.Screens.battle._state()';
+  const pres = (k) => qa.coverage().pres[k] || 0;
+  setupTeam(qa, ['murloc_tidecaller', 'murloc_oracle', 'murloc_forager', 'murloc_coastrunner', 'water_elemental'], 25);
+  qa.lua1(`local p = PuzzlesPeonsDB.profile; p.tutorial.drag = true; p.tutorial.helperHint = true
+    for _, k in ipairs({ "elwynn", "westfall", "ragefire", "deadmines", "shadowfang" }) do p.dungeons[k] = { unlocked = true, clears = 1, best = 12 }; PP_PROBE.clearStages(k) end
+    p.dungeons.blackfathom = { unlocked = true, clears = 0 }
+    p.dungeons.wailing_caverns, p.dungeons.stockade, p.dungeons.gnomeregan = nil, nil, nil
+    PuzzlesPeonsDB.version = 11; return 1`);
+  const balance0 = qa.lua1('return PP_NS.Economy.balance(PuzzlesPeonsDB)');
+  qa.reload(cov); qa.open(); qa.settle();
+  qa.check(qa.lua1('return PuzzlesPeonsDB.version') === 12 && qa.lua1('return PP_NS.Save.CURRENT') === 12, 'the v11 save migrated to v12');
+  qa.check(qa.lua1(`local d = PuzzlesPeonsDB.profile.dungeons.wailing_caverns
+    return d ~= nil and d.unlocked == true and d.clears == 0 and d.stages == nil`) === true, 'Wailing Caverns is open, uncleared, with no stage record');
+  qa.check(qa.lua1('return PP_NS.Profile.isUnlocked(PuzzlesPeonsDB.profile, "blackfathom")') === true, 'Blackfathom stays open');
+  qa.check(qa.lua1('return PP_NS.Economy.balance(PuzzlesPeonsDB)') === balance0, 'the migration paid no Candles');
+
+  // ---- The card after Shadowfang and its stage list; The Cavern Mouth from its row to its first clear.
+  const wc = qa.homeCell('wailing_caverns');
+  qa.check(wc > 0 && wc === qa.homeCell('shadowfang') + 1, `the Wailing Caverns card follows Shadowfang Keep (${wc})`);
+  qa.check(qa.lua1(`return ${H}.list.cells[${wc}].stagesChip.label:GetText()`) === 'Stage 1/4', 'it starts at Stage 1/4');
+  qa.clickRegion(`${H}.list.cells[${wc}].stagesChip`, 'Wailing Caverns stage chip');
+  const rows = () => qa.lua1(`local o = {} for i, r in ipairs(${P} and ${P}.rows or {}) do if r:IsShown() then
+      o[#o + 1] = r.stage.key .. ":" .. r.start.label:GetText() end end return table.concat(o, " ")`);
+  qa.check(rows() === 'cavern_mouth:Start serpent_pools:Locked fanglords_den:Locked wailing_caverns:Locked', `one open stage, three locked (${rows()})`);
+  qa.clickRegion(`${P}.rows[1].start`, 'The Cavern Mouth Start');
+  qa.advance(1500);
+  qa.check(qa.lua1('return PuzzlesPeonsDB.run.stage') === 'cavern_mouth', 'Start on the row plays The Cavern Mouth');
+  qa.check(qa.containing('Wailing Caverns: The Cavern Mouth').length > 0, 'the battle header names the stage');
+  const r1 = qa.playRun({ stats: ctx.stats });
+  qa.check(r1.result === 'victory', `The Cavern Mouth won (got ${r1.result})`);
+  qa.check(qa.lua1(`local r = PuzzlesPeonsDB.lastResult; for _, x in ipairs(r.currency and r.currency.grants or {}) do
+      if x.source == "firstClear" then return r.unlockedStage == "serpent_pools" and x.amount == 1 end end return false`) === true,
+    'its first clear pays 1 Candle and opens The Serpent Pools');
+  qa.check(qa.lua1('return PuzzlesPeonsDB.profile.tutorial.wailing_caverns') === true, "the caverns' first-floor hint was shown");
+  qa.leaveResults('Continue');
+
+  // ---- Serpent Form: a Druid of the Fang below half HP turns where it stands, and stays a serpent through a /reload.
+  qa.lua1(`assert(PP_NS.Game.startRun(PuzzlesPeonsDB, "wailing_caverns", 7602, { stage = "cavern_mouth" })); PP_NS.UI.Show("battle"); return 1`);
+  qa.advance(1500); qa.settle();
+  qa.lua1(`local ns, r = PP_NS, PuzzlesPeonsDB.run
+    r.enemies = { ns.Run.makeEnemy("druid_of_the_fang", 1, false), ns.Run.makeEnemy("deviate_stalker", 1, false) }
+    for _, e in ipairs(r.enemies) do e.hp, e.maxHp = 40000, 100000; ns.Combat.setNextIntent(r, e, ns.RNG.new(3)) end
+    r.enemies[1].fired = { true }; r.enemies[2].cd = 9; r.hp = r.maxHp
+    ns.Screens.battle._sync(false); return 1`);
+  qa.lua1('PP_PROBE.forceIntent(1, "serpent_form", 1); PP_NS.Screens.battle._sync(false); return 1');
+  qa.check(qa.lua1(`return ${BS}.slots[1].modelKey`) === 'druid_of_the_fang', 'before it lands the druid wears its own display');
+  const t0 = pres('enemyAction:transform');
+  qa.drag(qa.plan({ weak: true }));
+  qa.settle();
+  qa.check(pres('enemyAction:transform') > t0, 'Serpent Form was presented');
+  qa.check(qa.lua1('return PuzzlesPeonsDB.run.enemies[1].form') === 'serpent', 'the core made it a serpent');
+  qa.check(qa.lua1(`return ${BS}.slots[1].modelKey`) === 'druid_of_the_fang:serpent', 'the stage swapped its model to the serpent');
+  qa.check(qa.lua1('return PuzzlesPeonsDB.run.enemies[1].intent.key') === 'serpent_bite', 'it bites from now on');
+  qa.reload(cov); qa.open(); qa.settle();
+  qa.check(qa.lua1(`return ${BS}.slots[1].modelKey`) === 'druid_of_the_fang:serpent', 'a /reload keeps the serpent');
+  abandonRun(qa);
+  qa.leaveResults('Continue');
+
+  // ---- Naralex's Awakening on Mutanus's floor.
+  qa.lua1(`local ns, p = PP_NS, PuzzlesPeonsDB.profile; PP_PROBE.clearStages("wailing_caverns")
+    p.tutorial.naralex = nil
+    assert(ns.Game.startRun(PuzzlesPeonsDB, "wailing_caverns", 7603)); local r = PuzzlesPeonsDB.run
+    r.floor = #ns.Dungeons.wailing_caverns.floors; ns.Run.spawnFloor(r, ns.RNG.new(9), {}, true)
+    for _, e in ipairs(r.enemies) do e.cd = 99 end
+    ns.UI.Show("battle"); return 1`);
+  qa.advance(1500); qa.settle();
+  qa.check(qa.lua1('local s = PuzzlesPeonsDB.run.status.song; return s and s.left') === 6, 'the song starts at 6');
+  qa.check(qa.lua1(`return ${BS}.singer ~= nil and ${BS}.singer:IsShown() and ${BS}.singer.label:GetText()`) === 'Wakes in 6', 'the Disciple sings at the stage edge: "Wakes in 6"');
+  qa.check(qa.lua1('return PuzzlesPeonsDB.profile.tutorial.naralex') === true, "the song's one-time hint was shown");
+  const s0 = pres('song');
+  qa.lua1('local r = PuzzlesPeonsDB.run; r.hp = r.maxHp; for _, e in ipairs(r.enemies) do e.cd = 99 end; PP_NS.Screens.battle._sync(false); return 1');
+  qa.drag(qa.plan({ weak: true }));
+  qa.settle();
+  qa.check(pres('song') > s0, 'the count was presented');
+  qa.check(qa.lua1('return PuzzlesPeonsDB.run.status.song.left') === 5 && qa.lua1(`return ${BS}.singer.label:GetText()`) === 'Wakes in 5',
+    'a move at full HP counts down to 5, on the stage too');
+  qa.reload(cov); qa.open(); qa.settle();
+  qa.check(qa.lua1(`return ${BS}.singer:IsShown() and ${BS}.singer.label:GetText()`) === 'Wakes in 5', 'a /reload keeps the singer and the count');
+  qa.lua1('local r = PuzzlesPeonsDB.run; r.hp = math.floor(r.maxHp * 0.3); for _, e in ipairs(r.enemies) do e.cd = 99 end; PP_NS.Screens.battle._sync(false); return 1');
+  qa.drag(qa.plan({ weak: true }));
+  qa.settle();
+  qa.check(qa.lua1('return PuzzlesPeonsDB.run.status.song.left') === 5, 'below half HP the song falters and the count holds');
+  qa.lua1('local r = PuzzlesPeonsDB.run; r.hp = r.maxHp; r.status.song.left = 1; for _, e in ipairs(r.enemies) do e.cd = 99 end; PP_NS.Screens.battle._sync(false); return 1');
+  const w0 = pres('naralexWakes');
+  qa.drag(qa.plan({ weak: true }));
+  qa.settle();
+  qa.check(pres('naralexWakes') > w0, "Naralex's waking was presented");
+  qa.check(qa.lua1('local r = PuzzlesPeonsDB.lastResult; return r and r.result == "victory" and r.unlocked == nil') === true,
+    'the last count wins the run (Blackfathom was open already)');
+  qa.check(qa.lua1(`for _, it in ipairs(PuzzlesPeonsDB.lastResult.items or {}) do if it == "glowing_shard" then return true end end return false`) === true,
+    'the first clear pays the Glowing Shard');
+  qa.leaveResults('Continue');
+  qa.checkIdle('home idle after the #76 runs');
+  ctx.info.push(`#76: Cavern Mouth ${r1.moves} moves`);
+};
+scenario('wailing76', 'WAILING CAVERNS (#76) through the real UI: a v11 save past Shadowfang meets Save v12 (open at stage 1, nothing granted); the card follows Shadowfang; The Cavern Mouth pays its first-clear Candle; a druid\'s Serpent Form swaps its model and survives a /reload; on Mutanus\'s floor the Disciple sings, counts down, keeps the count through a /reload, falters below half HP, and the last count wakes Naralex and wins', (ctx) => wailing76Scenario(ctx, 1));
+scenario('wailing76Small', 'the same at UI scale 0.64', (ctx) => wailing76Scenario(ctx, 0.64));
 
 // ---- Daily dungeons (#67): the weekday Elemental Invasions, the Vault and the Faire. The server clock is pinned to a known
 // Monday (2026-11-23), so every check names its day. The banner sits in the Continue banner's place with its countdown; its
@@ -9867,9 +9979,9 @@ scenario('bountiesFeats', 'weekly posters and Feats through Home, real clears, a
     return b.ends .. ":" .. b.rows[1].id .. "," .. b.rows[2].id .. "," .. b.rows[3].id`);
   const first = board();
   qa.mustClickText('Feats');
-  // 14 milestone Feats and one "every stage" Feat per chain dungeon (nine since #69: 23 in all).
+  // 14 milestone Feats and one "every stage" Feat per chain dungeon (nine since #69: 23; ten since #76: 24 in all).
   const featCount = qa.lua1('return #PP_NS.Feats.list(PuzzlesPeonsDB)');
-  qa.check(featCount === 23, `the Feats list has a row per chain dungeon (${featCount})`);
+  qa.check(featCount === 24, `the Feats list has a row per chain dungeon (${featCount})`);
   qa.check(qa.containing(`0 / ${featCount} earned`).length === 1, 'a new profile can browse the Feats list');
   qa.mustClickText('Back');
   // Play the main-stage run from Home, with the lead-up wins and levels set up as saved progress.

@@ -6,7 +6,7 @@ local ADDON, ns = ...
 local Save = {}
 ns.Save = Save
 
-Save.CURRENT = 11
+Save.CURRENT = 12
 
 Save.DEFAULT_SETTINGS = {
   sound = true,
@@ -230,6 +230,23 @@ Save.MIGRATIONS = {
           prog.unlocked = true
         end
       end
+    end
+  end,
+
+  [12] = function(db)
+    -- v11 -> v12 (#76): Wailing Caverns is inserted into the chain after Shadowfang Keep, and opens Blackfathom Deeps. The
+    -- v11 rule: a profile already past it (Shadowfang cleared, or Blackfathom already open) finds it open at its first
+    -- stage. Nothing is granted and no stage record is written, so every first clear, Candle, medal and the trophy are
+    -- still to win, and nothing the profile had open closes. A run in progress needs nothing.
+    local p = db.profile
+    if type(p) ~= "table" or type(p.dungeons) ~= "table" or not ns.Dungeons or not ns.Dungeons.wailing_caverns then return end
+    local before, after = p.dungeons.shadowfang, p.dungeons.blackfathom
+    local past = (type(before) == "table" and (tonumber(before.clears) or 0) >= 1)
+      or (type(after) == "table" and after.unlocked == true)
+    if past then
+      local prog = p.dungeons.wailing_caverns
+      if type(prog) ~= "table" then prog = { clears = 0 }; p.dungeons.wailing_caverns = prog end
+      prog.unlocked = true
     end
   end,
 }

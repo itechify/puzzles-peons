@@ -346,7 +346,8 @@ Shadowfang Keep, Blackfathom Deeps and Gnomeregan, 1 each in Ragefire Chasm and 
 contract creatures (#69: the Twilight Invoker and the Defias Ringleader), 17 contract-only recruits (8 with the #30/#31 leaders in
 `Content/Creatures.lua`; 9 in `Content/ActiveFx.lua`: 5 with the #27/#28 actives, 2 with #29's and 2 with the #48 board-size leaders), 36 generated
 evolved forms (`Content/Evolutions.lua`: 33 material evolutions and 3 branch forms, see the evolution sections), and 1 retired creature (Mine Skeleton:
-it no longer drops but saves that own one keep a working creature). Evolved forms are not contract targets.
+it no longer drops but saves that own one keep a working creature). Evolved forms are not contract targets. #76 adds two:
+the Druid of the Fang (a Wailing Caverns recruit) and the Fanglord, its trophy form.
 
 **Starter squads** (pick one; leader first). Starter creatures have no drop source except where noted, but every starter
 creature is a contract target (see Progression), so no pick locks you out of anything.
@@ -396,6 +397,7 @@ The evolved leaders match Hogger's flat x2 when their condition fails and beat i
 | Mechano-Tank | Gnomeregan: Mechano-Tank 15%, Crowd Pummeler 9-60 elite 20% (Machine, Fire; *Defusal Kit*: every bomb and Blight orb to Fire; *Armor Plating*: Machine HP x1.5, 10% less damage). Evolves to **Crowd Pummeler 9-60** (needs Thermaplugg's Gyro-Core, level 12, 1,400 gold; *Pummel Protocol*: Machine HP x1.3, ATK x2, x3 at 4+ combos; *Pummel*: defuse and a x5 Fire strike) |
 | Leper Gnome | Gnomeregan: Leper Gnome 15% (Gnome, Shadow/Nature; *Scrub Down*: cleanse and 3 Nature orbs; *Survivors*: Gnome HP x1.5, RCV x1.5) |
 | Molten Elemental | Ragefire Chasm (#69): Molten Elemental 15% (Elemental, Fire/Nature; *Fire Shield*: 30% shield for 2 turns and 3 Fire orbs; *Living Magma*: Elemental HP x1.3, ATK x1.5, x2.5 with Fire and Nature matched) |
+| Druid of the Fang | Wailing Caverns (#76): Druid of the Fang 15%, from The Cavern Mouth on (Humanoid, Nature/Shadow; *Healing Touch*: heal 25% of max HP and cure poison; *Fang Rites*: Nature HP x1.2, ATK x1.5). Evolves to **Fanglord** (needs the Glowing Shard, level 12, 1,200 gold; *Lords of the Fang*: Nature HP x1.3, Nature humanoids and beasts ATK x2, x3 at 2+ Nature combos; *Serpent Aspect*: Nature ATK x1.5 for 2 turns and 3 Shadow orbs) |
 | Defias Insurgent | The Stockade (#69): Defias Insurgent 15% (Defias, Holy; *Jailbreak*: unlock every locked orb and 4 Holy orbs, the answer to the cell doors; *Riot*: Defias HP x1.2, ATK x1.5, x2.5 with Holy and Shadow matched) |
 | Stonesplinter Seer | Loch Modan (#70): Stonesplinter Seer 15%, at Ironband's Excavation Site (Trogg, Nature; *Stone Storm*: a x5 Nature strike and 3 Nature orbs; *Stonesplinter Lore*: Trogg HP x1.3, Nature ATK x1.5) |
 | Dalaran Apprentice | Silverpine Forest (#70): Dalaran Apprentice 15%, at Ambermill (Humanoid, Frost; *Frost Nova*: delay every enemy 1 and 3 Frost orbs; *Kirin Tor Studies*: Frost ATK x1.5, RCV x1.2) |
@@ -441,6 +443,17 @@ Nature elite Rethilgore drops the Shadow Shadowfang Moonwalker (whose Nature sub
   natural warden, but it is a Peon, and any Peon leader above x2.5 would pair with the Peon Foreman's x4 past the x10 limit.
 - The stage names The Trogg Tunnels, The Searing Blade's Den, The Long Hall, The East Cells and The West Cells describe the places;
   they are not Classic sub-zone names.
+- Wailing Caverns (#76): colours follow the EventAI casts in the dump read against `spell_template`: Lightning Bolt,
+  Thunderclap, Chained Bolt, Localized Toxin, Toxic Spit and Wild Regeneration are Nature; Sleep, Druid Slumber, Terrify and
+  Naralex's Nightmare are Shadow. A Fanglord who casts both takes the one that spreads the stages (Anacondra and Serpentis
+  Shadow, Cobrahn and Pythas Nature; Mutanus Shadow for his Nightmare). Beasts with only physical attacks take their kind's
+  colour: the raptors Fire, the crocolisk, lurker and Kresh Frost (water beasts, like the murlocs). The faerie dragon is
+  Holy: its spells are Arcane, which we do not have. A druid's serpent form wears the Deviate Moccasin's display (the
+  druids' Serpent Form spell has no display row of its own), and the Fanglord wears Boahn's, another Druid of the Fang.
+  Verdan is in the elemental family, Mutanus in the murloc family (his model). The Disciple of Naralex and Naralex are not
+  enemies: the Disciple sings on Mutanus's floor. The stage names The Cavern Mouth, The Serpent Pools and The Fanglords'
+  Den describe the places; they are not Classic sub-zone names. The research's Mad Magglish is left out (a goblin in a cave of
+  druids and deviates, he would be the only one).
 - Zones (#70): every enemy and boss stands where its spawns are in the Classic dump (`creature` rows read against the
   `game_tele` names), except Grizlak, the Moonrage Elder and Nightlash, which have no spawn row: Grizlak (a kobold rare) is
   placed in Silver Stream Mine with the Tunnel Rats, the Moonrage Elder is Pyrewood's elder turned at moonrise (the
@@ -471,6 +484,7 @@ table below is each dungeon's main stage.
 | Ragefire Chasm (#69) | 5 | 9 | Troggs and the Searing Blade cult under Orgrimmar. Floor 3 **Bazzalan** (poison, a twin slash, enrages at half), floor 4 elite **Searing Blade Warlock** with his voidwalker (Curse of Weakness), floor 5 **Taragaman the Hungerer** (*Fire Nova*: x2.6 on a 3-turn countdown, enrages at half) |
 | The Deadmines | 6 | 12 | Floor 3 **Rhahk'Zor** (opens behind a 3-combo Ogre Wall, enrages at 50%), floor 5 **Gilnid** (*Molten Slag* Blight, poison), floor 6 **Edwin VanCleef** (4-combo Cloak of Shadows, multi-hit *Blade Flurry*, Kidney Shot) |
 | Shadowfang Keep | 6 | 18 | Floor 2 elite **Rethilgore** (Curse of the Worgen), floor 3 **Baron Silverlaine** (Veil of Shadow), floor 4 elite **Springvale** (binds, heals), floor 5 **Wolf Master Nandos**, floor 6 **Archmage Arugal** (curse, Void Bolt, Shadow Port, Thundershock) |
+| Wailing Caverns (#76) | 5 | 20 | The Druids of the Fang under the Barrens. Druids turn into serpents below half HP (*Serpent Form*, a telegraph). Floor 2 **Verdan the Everliving** (*Grasping Vines* lock 3 orbs), floor 4 **Lord Serpentis**, floor 5 **Mutanus the Devourer** with **Naralex's Awakening**: keep HP at half or more for 6 moves and Naralex wakes and banishes him. See "Wailing Caverns" |
 | Blackfathom Deeps | 6 | 22 | Floor 2 **Ghamoo-ra** (opens behind Shell Guard, Shell Crush), floor 3 elite **Lady Sarevess** (three-hit Frost Arrows) with a Tide Priestess that floods the bottom row, floor 4 **Gelihast** (Net), floor 5 elite **Twilight Lord Kelris** (Sleep binds two members), floor 6 **Aku'mai** (floods the bottom row, two rows below half HP, frenzies below a quarter) |
 | The Proving Grounds | 5 | 19 | Scored, not a chain step (opened by a Shadowfang clear). Shadowfang enemies in floors 1, 2 and 4; floor 3 elite **Commander Springvale**, floor 5 elite **Rethilgore**. No boss: the last floor's elite is the victory bonus. See "Score ranks" |
 | The Stockade (#69) | 5 | 23 | Stormwind's prison in a Defias riot. **Cell doors**: every prisoner opens by locking 2 orbs, and every lock left opens when the floor is cleared. Floor 2 elite **Bruegal Ironknuckle**, floor 3 **Dextren Ward** (*Intimidating Shout* swaps the leader for 2 turns), floor 5 **Bazil Thredd** (opens behind a 4-combo Smoke Bomb; below half HP, *Lockdown* locks 6 orbs) |
@@ -528,7 +542,8 @@ never pays the same quest, level or boss twice and never refills a week's cap. T
   Ragefire Chasm's Searing Blade Grimoire turns the Twilight Flamecaller into the Twilight Invoker (700 gold; *Searing Pact*: Twilight HP x1.3,
   ATK x2, x3 with Fire and Shadow matched; *Searing Ritual*: the team attacks as Fire for 2 turns and 4 Fire orbs), and the Stockade's Warden's
   Key Ring turns the Defias Conjurer into the Defias Ringleader (1,300 gold; *Ringleader*: Defias HP x1.3, ATK x2, x3 with Fire and Shadow
-  matched; *Firebrand*: Holy to Fire and 3 Shadow orbs). The dungeon cards and the Results trophy line name the creature a trophy evolves.
+  matched; *Firebrand*: Holy to Fire and 3 Shadow orbs). Wailing Caverns' Glowing Shard (#76) evolves its own recruit, the Druid of the
+  Fang, into the Fanglord (1,200 gold). The dungeon cards and the Results trophy line name the creature a trophy evolves.
 - **Evolved leader before hard content (Revision 6):** the Shadowfang, Blackfathom and Gnomeregan cards and every Heroic face say "Best with an evolved leader" while the team's leader
   is not an evolved form; when some creature can evolve right now the note is a link to Team. The sim shows why: Heroic Westfall and later, and normal
   Shadowfang, are 20 to 60 points easier with the evolved leader.
@@ -652,16 +667,16 @@ stays quiet. A Heroic that has paid this week, like a boss that has paid today, 
 **Sizing.** A recruit draw costs 5 Candles, a continue 2, an evolution material 2 and three supplies 1. An hour of questing is roughly 75
 kills (150 points), 10 quests (250), 3 new areas (30) and part of a level (20): 450 points, 4 to 5 Candles, about one
 draw. A dungeon run is 5 bosses (5 Candles), about 120 kills at 1 point (1) and a turn-in or two: 6 to 7, a bit more.
-Inside the addon, the nine dungeons, the five zones, the seven daily dungeons, Adventurer Rank and Feats hold 123 Candles once (a veteran can reach all of them, see "Stages inside dungeons",
-"Ragefire Chasm and the Stockade" and "Zones"): 27 from the dungeons' first clears; 19 from stage first clears, one for each lead-up stage (#64); 33 from medals
-(four in each of the eight chain dungeons, Heroic included, and the Proving Grounds' Cleared); 7 from daily first clears, one for each daily dungeon (#67);
+Inside the addon, the ten dungeons, the five zones, the seven daily dungeons, Adventurer Rank and Feats hold 133 Candles once (a veteran can reach all of them, see "Stages inside dungeons",
+"Ragefire Chasm and the Stockade", "Wailing Caverns" and "Zones"): 30 from the dungeons' first clears; 22 from stage first clears, one for each lead-up stage (#64); 37 from medals
+(four in each of the nine chain dungeons, Heroic included, and the Proving Grounds' Cleared); 7 from daily first clears, one for each daily dungeon (#67);
 11 from rank milestones (#65); 5 from Feats (#68); and 21 from the zones (#70: one for each zone stage's first clear and one more for each zone's last
-stage). That is 24 draws at 5 Candles, up from 20 (102 before the zones, 71 before Ragefire Chasm, the Stockade, the daily
+stage). That is 26 draws at 5 Candles, up from 24 (123 before Wailing Caverns, 102 before the zones, 71 before Ragefire Chasm, the Stockade, the daily
 dungeons and Feats, 46 before stages and rank).
-The addon can pay up to 35 per week: 16 from the eight Heroics, 14 from the first win of each day, 1 from a new Proving Grounds best, 3 from bounties and 1 from the Innkeeper's Ledger (#73). In a week with a holiday event live it can pay up to 4 more, one event's stages; each event pays its 4 once per event year, 12 a year for the three.
+The addon can pay up to 37 per week: 18 from the nine Heroics, 14 from the first win of each day, 1 from a new Proving Grounds best, 3 from bounties and 1 from the Innkeeper's Ledger (#73). In a week with a holiday event live it can pay up to 4 more, one event's stages; each event pays its 4 once per event year, 12 a year for the three.
 The ledger and the events repeat, so they add nothing to the one-time total above. Release and the Quartermaster (#74)
-add no Candles at all: they pay and spend Commendations, a currency of their own. So the totals after wave 6 are 123 once
-and 35 a week, plus up to 4 in a festival week.
+add no Candles at all: they pay and spend Commendations, a currency of their own. So the totals after wave 6 were 123 once
+and 35 a week; with Wailing Caverns (#76) they are 133 once and 37 a week, plus up to 4 in a festival week.
 Rank and Feat grants sit outside the weekly caps. `tests/stages_test.lua` derives the one-time total from the content, the rank milestones, the
 daily dungeons, the Feats and the zones.
 
@@ -967,7 +982,7 @@ stock is always available. One boss recruit rotates each Tuesday at 15:00 UTC, i
 | Edwin VanCleef, Gelihast (rotation) | 120 each |
 
 Creature purchases add a fresh copy. Material and Idol purchases respect the existing holding limits. Rotating
-stock needs a server clock. Candles remain the only draw currency. The one-time total stays at 123 Candles.
+stock needs a server clock. Candles remain the only draw currency. The one-time total stayed at 123 Candles (133 since #76's Wailing Caverns).
 
 ## Pacing targets
 
@@ -2112,7 +2127,7 @@ Stone on its first clear (`docs/research/pad_progression.md` 1.2, 1.3). Each cha
   migration grants nothing, and Rank counts none of it. Each back-filled stage still pays its first clear, with its 1
   Candle, XP, gold and 100% boss recruit, on the player's first real win; that win replaces the mark with a real clear
   and does not announce "Next stage open" again. Home shows these stages as open with "First clear: 1 Candle", as for a
-  new player. So a veteran can reach all 123 one-time Candles (71 before wave 4, 102 before the zones), the 19 stage Candles included. An open dungeon that was not
+  new player. So a veteran can reach all 133 one-time Candles (71 before wave 4, 102 before the zones, 123 before Wailing Caverns), the 22 stage Candles included. An open dungeon that was not
   cleared starts at its first stage. A run in progress plays on as the main stage.
 
 **Home.** A dungeon card shows its progress as a chip at the start of its info line ("Stage 2/4"). The card plays its
@@ -2245,6 +2260,97 @@ and the Kobold squad's Fire-only damage is slow. Without the evolved leader the 
 which the card's "Best with an evolved leader" says. The Heroics: Ragefire x2.4 / x1.8 (x2.7 / x2.0 put the evolved
 leaders at 30 to 43 at L14; the Deadmines' Heroic is x2.35 / x1.95); the Stockade x1 / x1 with The Riot carrying it, like
 Gnomeregan's Heroic (80 / 43 / 67).
+
+## Wailing Caverns (#76)
+
+The Druids of the Fang and their deviate beasts, in the caves under the Barrens. The dungeon sits in the chain after
+**Shadowfang Keep** and before **Blackfathom Deeps**, recommended at 20, and like its neighbours it is tuned against
+evolved leaders with a helper (`hard`). Shadowfang now opens Wailing Caverns, and Wailing Caverns opens Blackfathom. Its
+content, its dungeon entry included, is in `Content/WailingCaverns.lua`; `Content/Dungeons.lua` only lists it in
+`ns.DungeonOrder` and points Shadowfang's `unlock` at it.
+
+Placement differs from `docs/research/pad_progression.md` 4.4, which put it at about 14 to 15 (between the Deadmines and
+Shadowfang). Issue #76 places it between Shadowfang (18) and Blackfathom (22), the range of its Classic mobs' upper half
+(19 to 22), and that is what the game does.
+
+| Stage (recommended level) | Floors | Elite and boss |
+|---|---|---|
+| The Cavern Mouth (18) | raptors and Druids of the Fang; deviates in the stream | **Kresh** (elite, Snap and a shell), **Lady Anacondra** (Thorns Aura, Sleep on two members, Healing Touch below half) |
+| The Serpent Pools (19) | crocolisks and vipers in the green water | **Skum** (elite, Chained Bolt), **Lord Pythas** (Thunderclap cuts ATK, Sleep, enrages at half) |
+| The Fanglords' Den (19) | druids at their rites, ravagers, a shambler | **Deviate Faerie Dragon** (elite, the rare; Faerie Fire cuts RCV), **Lord Cobrahn** (Serpent Form at 30%) |
+| Wailing Caverns (20) | 5 floors | floor 2 **Verdan the Everliving** (*Grasping Vines* lock 3 orbs, enrages at half), floor 4 **Lord Serpentis** (Sleep, Healing Touch, enrages at half), floor 5 **Mutanus the Devourer** (*Devour* x2.2 on a 3-turn countdown, Naralex's Nightmare binds two, Terrify swaps the leader below half), with **Naralex's Awakening** |
+
+- **Snake forms (a transform telegraph).** Below half HP a Druid of the Fang (Lord Cobrahn below 30%) turns its next intent into
+  *Serpent Form*, a 2-turn countdown like any telegraph ("Serpent Form: becomes a serpent, ATK x1.3"). When it lands the druid
+  becomes a serpent: its model changes where it stands, its ATK rises x1.3 and it bites with poison from then on. The enemy
+  action is `transform { form, atkMult }`; an enemy's `forms[form]` gives the display and the pattern (Core/Combat.lua). It
+  happens once, draws no RNG, and `e.form` is saved with the run (a form its definition lacks is dropped on load).
+- **Naralex's Awakening.** Mutanus's floor has `song = { turns = 6, below = 0.5 }`. When it spawns, the Disciple of Naralex
+  stands at the stage's left edge and sings: a chip on the team HP bar and a label under him count the turns left. After
+  every move the team survives with Mutanus still standing, the count goes down by 1 if the team's HP is at half or more,
+  and holds ("The song falters") if it is lower. At 0 Naralex wakes ("Naralex wakes!") and every enemy left on the floor is
+  banished: it falls without a drop roll, and the floor clear wins the run with every reward, the first clear's included.
+  Killing Mutanus first wins it the usual way; a move that clears the floor never reaches the song, a team that falls on
+  the last count loses, and actives and supplies (no turn passes) never tick it. The state is `run.status.song = { left,
+  turns, below }`, set by `Run.startSong` and counted by `Game.tickSong`; it survives a /reload and a continue, and a
+  malformed one is dropped on load. It reuses the countdown idea from the enemies' side: the hint, the chip and the singer
+  say how to win it.
+- **Enemies.** 18 new definitions on 23 new verified displays (`tools/extract/dungeon_assets.json`, each the NPC's Classic
+  `ModelId1`, read from the local CASC by `build_assets.py`): the raptors (Deviate Stalker 1746, Deviate Ravager 1747), the
+  Deviate Lurker (1752, threshadon), Deviate Crocolisk (2996, crocodile), Deviate Viper (4312, serpent), Deviate Shambler
+  (1084) and Verdan (4256, scale 4.5) on bogbeast, the Deviate Dreadfang and Venomwing (3006, 2706, wind serpent), the Deviate
+  Faerie Dragon (1267), Skum (4203, thunder lizard), Kresh (5126, sea turtle), Mutanus (4088, murloc, scale 4), and the night
+  elves: the Druid of the Fang (4211), Lord Cobrahn, Lord Pythas, Lord Serpentis (4213 to 4215) and Lady Anacondra (4313, the
+  first night elf female display we ship). The forms: a druid's serpent wears the Deviate Moccasin's display (4305), Lord
+  Cobrahn's the Classic Cobrahn Snake Form (4435). The Disciple of Naralex is the tauren druid (1941, taurenmale_hd); Naralex
+  (4216) and Boahn (4212, the Fanglord) are night elves. Every model file was in the local client; no substitute was needed.
+- **Recruit and trophy.** The **Druid of the Fang** (2 stars, Nature/Shadow, Humanoid) drops at 15% from the Druid of the Fang
+  on the first lead-up stage and on the main stage; *Healing Touch* heals 25% of max HP and cures poison (the caverns' answer);
+  *Fang Rites*: Nature HP x1.2, ATK x1.5. Mutanus's **Glowing Shard** (the first clear's trophy) evolves it into the
+  **Fanglord** (3 stars, level 12 and 1,200 gold; on Boahn's display): *Serpent Aspect* (Nature ATK x1.5 for 2 turns and 3
+  Shadow orbs), *Lords of the Fang* (Nature HP x1.3; Nature humanoids and beasts ATK x2, x3 at 2 or more separate Nature
+  combos; the family scope keeps a Lord of the Pack pair at x10 before the x8 cap). Bosses recruit nothing.
+- **Medals and Heroic.** Cleared 225, Swift 14 turns (375, the pooled p25 of the medals sim), Restricted *No healers* (375), the Heroic medal 775. The Heroic,
+  *Waking Nightmare*, reuses the Deadmines' fog rule (every move 1 second shorter; its one-time hint has its own flag,
+  `heroic_nightmare`) with x1.2 HP and x1.15 ATK; the Venomwing opens by spitting 3 Poison orbs and Lord Serpentis in a 3x2
+  cloud of mist.
+- **Save v12.** A profile already past Wailing Caverns (Shadowfang cleared, or Blackfathom open) finds it open at its first
+  stage, with no clear and no stage record. Nothing is granted, nothing it had open closes, and a run in progress plays on.
+  (A save from before v8 reaches it through v8's rule, which opens the dungeon a cleared one opens today: a v7 save that beat
+  Shadowfang finds Wailing Caverns open and Blackfathom still to win.)
+- **One-time Candles.** 10 more: 3 for the first clear, 4 medals (Heroic included), 3 lead-up stages. The total is 133.
+- **Levels on the way.** Trimmed from the start, like Ragefire Chasm's after wave 4: first clears pay 515 XP (the stages 65,
+  67 and 73, the main stage 310: 5 floors x 30, boss 50, first clear 110), so first clears alone (`xpToNext(level) = 30 x
+  level`) reach The Cavern Mouth at 21.7 (Shadowfang's main stage pays 1,730), the main stage at 22.0, and Blackfathom's
+  Forgotten Pool and main stage at 22.5 and 23.2 (21.7 and 22.4 before). A repeat main-stage run pays 200 XP against
+  Shadowfang's 1,180: the caverns are for the recruit, the trophy and the Candles.
+- **Stage art.** `tools/art/stage/wailing_caverns.py`: mossy green rock, a dark vault with dripping stalactites and hanging
+  vines, glowing fungus, the great steaming fissure at x 214 (floor 1's landmark), the opening onto the underground lake;
+  a steam vent mound breathing a plume, stalagmites, giant cave mushrooms, mossy boulders, root curtains, serpentbloom and
+  ferns; a wet mossy floor with a green stream (ragged banks, stones) behind the feet line. Seams 0.61 / 0.32 / 1.35; the
+  hits zone's mean luma is 43 / 38 / 33 at cameras 0 / 400 / 1300 (Ragefire's 28 / 29 / 33 is the darkest we ship). `python -I tools/art/make_stage.py wailing_caverns` regenerates it byte for byte.
+
+**Pacing** (`bash tools/sim/par.sh 30 160 "wailing_caverns|cavern_mouth|serpent_pools|fanglords_den"` and `"wailing_caverns
+heroic"`). `docs/research/pad_difficulty.md` has no band for it, so the target comes from its neighbours: Shadowfang 70 to
+85 and Blackfathom 65 to 80, so 65 to 85 for the evolved leader with a helper at 20. Each squad's helper is its Shadowfang
+helper. Every older row of the default and Heroic tables is byte-identical to 9ac6aed; the new rows come after them. The
+first draft (Shadowfang-like stats) won 100 / 100 / 97 with 81 to 96% HP left; the main stage's enemies then took x1.4 HP and
+x1.35 ATK, Verdan x0.6 / x0.9 of that (his vines and heal made the Peon squad's floor 2 a wall: Grasping Vines went from 4
+locks to 3 and his heal came out) and Mutanus x1.45 / x0.88 (so killing him takes about as long as the song, and the song
+decides some runs). `DIAG=1` counts the wins Naralex ended: 9 of 27, 6 of 25 and 4 of 23 at L20.
+
+| Row (Murloc / Kobold / Peon) | Win % | Turns per win |
+|---|---|---|
+| L20, evolved leader with the helper (the target) | 90 / 83 / 77 | 15.1 / 19.2 / 16.1 |
+| L18 and L22, evolved | 73 / 77 / 60 and 87 / 83 / 80 | 15.0 to 19.8 |
+| L20, leader not evolved | 53 / 23 / 10 | |
+| The Cavern Mouth L18, the Serpent Pools L19, the Fanglords' Den L19 | 100 / 100 / 100, 100 / 100 / 93, 100 / 100 / 100 | 6.0 to 10.2 |
+| Heroic L22 and L24, evolved | 77 / 60 / 47 and 90 / 60 / 47 | 14.6 to 20.2 |
+
+Turns per floor sit in the research's ranges (a normal floor 1.7 to 3.5, mid bosses 2.5 to 4.3, Mutanus 5.0 to 6.1 with the
+song). The squads spread as they do in Gnomeregan and the Stockade: the Murloc squad's 90 is 5 over the band (inside the
+sim's noise of about 8 at 30 runs, like Shadowfang's murloc* 93), and the Peon squad's many colours suffer most from the vines. The Heroic is x1.2 / x1.15 (x1 / x1 won 87 / 80 / 77, x1.3 / x1.2 67 / 43
+/ 40); the Murloc squad's 90 at L24 is over the band's 85 by about the sim's noise.
 
 ## Daily dungeons (#67)
 
@@ -2473,7 +2579,7 @@ daily reset, with Home open, like a daily dungeon.
 - **Candles.** Each stage's first win of an event year pays 1 Candle, the last stage 2: 4 an event, 12 a year. They go
   through Economy's `event` source, in a weekly family of its own (a guard cap of 8), and are guarded twice: by
   `profile.events[key] = { year, won }` and by a Candle key that lives 400 days. A stage won this year shows a tick. Event
-  stages never pay the one-time first-clear Candle, so the one-time total stays 123. Each stage's first clear (ever) still
+  stages never pay the one-time first-clear Candle, so the one-time total stays 123 (133 since #76). Each stage's first clear (ever) still
   pays its first-clear XP and gold.
 - **The recruit** is the boss's drop: 100% on the first win of the last stage, then the usual repeat chance. It is
   `limited`: never in the draw pool or the contract list, and the Book lists it (under its festival) once seen, so "See

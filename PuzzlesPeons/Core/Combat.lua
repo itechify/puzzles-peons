@@ -845,6 +845,9 @@ function Combat.makeIntent(run, e, rng)
     -- Heroic "fallout" (Gnomeregan): every fuse is `fuse` shorter, never below 1.
     local fallout, m = Combat.hasModifier(run, "fallout")
     if fallout then intent.fuse = math.max(1, (intent.fuse or 1) - (tonumber(m.fuse) or 1)) end
+  elseif a == "transform" then
+    -- #76 (Wailing Caverns, the snake forms): when it lands the enemy takes `form` and its ATK x atkMult.
+    intent.form, intent.mult = spec.form, spec.atkMult
   end
   return intent, spec
 end
@@ -1107,6 +1110,20 @@ function Combat.enemyAct(run, i, rng, events, preemptive)
   elseif a == "bombs" then
     ev.changed = ns.Board.placeBombs(run.board, rng, it.n or 0, it.fuse, it.amount, it.key, e.key)
     ev.to, ev.fuse, ev.dmg = "bomb", it.fuse, it.amount
+  elseif a == "transform" then
+    -- #76: the enemy turns into its form (its definition's forms[form]): e.form names it for the view (its display),
+    -- its ATK rises, and it cycles the form's pattern from the first action on. Once only; no RNG.
+    local def = ns.Enemies[e.key]
+    local f = def and type(def.forms) == "table" and def.forms[it.form] or nil
+    if f and e.form ~= it.form then
+      e.form = it.form
+      e.atk = floor(e.atk * (tonumber(it.mult) or 1) + 0.5)
+      if type(f.pattern) == "table" and #f.pattern > 0 then
+        e.pattern = ns.Util.deepCopy(f.pattern)
+        e.step, e.fresh = 1, true
+      end
+      ev.form, ev.atk = it.form, e.atk
+    end
   end
   -- A lock or tape that landed on the forced start cell, or took all its neighbours, frees the move instead (the player could not
   -- start at all).

@@ -628,11 +628,13 @@ local function layoutEnemies(animateIn)
       slot.phasePlate:SetPoint("BOTTOM", slot.hp, "TOP", 0, 2)
       local e = vm.enemies[i]
       local d = enemyDef(e.key)
-      if slot.modelKey ~= e.key or animateIn then
-        slot.modelKey = e.key
+      -- #76: an enemy in a snake form wears its form's display (Battle/Naralex.lua).
+      local modelKey = BU.enemyModelKey and BU.enemyModelKey(e) or e.key
+      if slot.modelKey ~= modelKey or animateIn then
+        slot.modelKey = modelKey
         slot.deadShown = false
         slot.ghostShown = nil
-        slot.model:SetCreature(d and d.asset or e.key, d and d.icon)
+        slot.model:SetCreature(BU.enemyAsset and BU.enemyAsset(e) or (d and d.asset) or e.key, d and d.icon)
       end
       refreshEnemy(i)
       if animateIn then

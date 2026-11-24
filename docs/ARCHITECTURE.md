@@ -194,7 +194,7 @@ settings = { sound, anim = "full"|"reduced"|"minimal", moveTime = "relaxed"|"sta
              reopenAfterCombat, scale, showDamageNumbers, toasts }  -- optional orbStyle = "icons" selects the icon fallback art
 ```
 
-### Save versions (`Core/Save.lua`, `Save.CURRENT = 11`)
+### Save versions (`Core/Save.lua`, `Save.CURRENT = 12`)
 `Save.migrate(db)` takes nil or any older version and returns a valid current db without wiping data; unknown fields are preserved, and a db from a
 newer build keeps its version and only gets what this build needs repaired. A shipped migration is never edited. Each one only adds optional fields:
 - v1: early builds kept profile fields at the top level and called the run `currentRun`; move them into `db.profile` / `db.run`.
@@ -246,6 +246,10 @@ newer build keeps its version and only gets what this build needs repaired. A sh
   dungeon it unlocks is already open. No stage record is written and nothing is granted, so it starts at its first stage with
   every first clear, Candle, medal and trophy still to win, and Rank counts none of it. Every dungeon the profile had open stays
   open. A run in progress is untouched.
+- v12 (#76): Wailing Caverns is inserted after Shadowfang Keep (it opens Blackfathom Deeps). The v11 rule for it alone: it opens
+  for a profile with a Shadowfang clear or with Blackfathom already open; nothing is granted or written beyond
+  `{ unlocked = true, clears = 0 }`. The v6 and v8 rules walk today's `unlock` chain, so a save from before v8 that beat
+  Shadowfang reaches Wailing Caverns through v8, and Blackfathom waits for its clear.
 
 ## Core/Game API (the commit layer; pure, takes `db`)
 
@@ -1229,6 +1233,32 @@ The main stage's key is the dungeon key and its floors, rewards and level are th
 - Balance: `tools/sim/sim.lua` adds their rows after every older row, with their own seen path (`SEEN_PATH_69`) so the older
   rows keep their adventurers; filter `"ragefire|stockade|trogg_tunnels|searing_den|long_hall|east_cells|west_cells"` (and
   `"ragefire heroic|stockade heroic"`).
+
+## Wailing Caverns (#76)
+
+- Content: `Content/WailingCaverns.lua`, loaded after `Content/ZonesB.lua`, holds the whole dungeon: its entry in `ns.Dungeons`
+  (it sets `key` itself, as the zone files do), the Glowing Shard, its enemy actions, 18 enemies, the actives and leader skills,
+  the Druid of the Fang and the Fanglord with their evolution. `Content/Dungeons.lua` only lists it in `ns.DungeonOrder` after
+  Shadowfang (whose `unlock` names it) and renumbers the later dungeons' `order`.
+- Snake forms: the enemy action `transform { form, atkMult }`. `Combat.makeIntent` copies `form` and `mult` into the intent;
+  `Combat.enemyAct` sets `e.form`, multiplies `e.atk` and swaps `e.pattern` to the definition's `forms[form].pattern` (from its
+  first action), once, with no RNG; the enemyAction event carries `form` and the new `atk`. `Run.validate` drops a form the
+  definition lacks. The view: `BU.enemyAsset(e)` and `BU.enemyModelKey(e)` (UI/Screens/Battle/Naralex.lua) pick the display,
+  and `BU.transformCue` swaps the model when the event plays.
+- Naralex's Awakening: a floor spec with `song = { turns, below }`. `Run.startSong` (called by `Run.spawnFloor`) sets
+  `run.status.song = { left, turns, below }` on that floor and clears it on any other, and the floorStart event carries it.
+  `Game.tickSong` runs in `Game.submitMove` after the defeat check and before `advanceIfCleared`: with enemies standing it
+  appends `{ type = "song", left, turns, below, faltered }` and, at 0, `{ type = "naralexWakes", enemies }` plus an
+  `enemyDefeated { banished = true }` per enemy (no drop roll, no RNG), so the floor clear that follows wins the run. A floor
+  without `song` is untouched (no event, no state). `Run.repairSong` drops a malformed song on load; a continue keeps it.
+  The view (Naralex.lua): `Present.song`, `Present.naralexWakes`, the team HP bar chip (`BU.songChips`) and the Disciple of
+  Naralex at the stage's left edge (`BU.refreshSinger`, called with the HP bar's refresh).
+- Save v12 opens it for a profile past it (see Save versions).
+- Displays: 23 `tools/extract/dungeon_assets.json` rows verified by `build_assets.py`. Stage art: `tools/art/stage/wailing_caverns.py`.
+- Balance: `tools/sim/sim.lua` adds its rows after every older row, with its own seen path (`SEEN_PATH_76`) and Heroic levels
+  (`HEROIC_LEVELS_76`) so the older rows keep their adventurers and their order; filter
+  `"wailing_caverns|cavern_mouth|serpent_pools|fanglords_den"` (and `"wailing_caverns heroic"`). `DUNGEON_MULT` and
+  `HEROIC_MULT` now take keys with "_", and `DIAG=1` also counts the wins Naralex ended.
 
 ## Daily dungeons (#67)
 

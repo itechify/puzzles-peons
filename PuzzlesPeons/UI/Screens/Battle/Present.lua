@@ -679,6 +679,7 @@ function Present.enemyAction(ev, seq)
       local label = ev.text or ev.action
       -- In the enemy's callout area under its name (Revision 6): "Curse of the Worgen" never covers a name.
       enemyCallout(ev.enemy, label, { size = 13, r = 1, g = 0.85, b = 0.5, hold = 0.6 })
+      if ev.action == "transform" and BU.transformCue then BU.transformCue(ev, e, slot) end -- #76: the snake forms
       if ev.action == "heal" and ev.enemyHp then
         e.hp = ev.enemyHp
         slot.hp:Set(e.hp, e.maxHp, true)
