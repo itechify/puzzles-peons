@@ -9261,11 +9261,40 @@ const waveScenario = (ctx, scale) => {
     r.hp = 900; r.xp = 640; r.gold = 210; r.recap.lastHit = nil
     r.adventurerRank = { from = 9, rank = 10, xp = 860, rested = true, candles = 1, teams = 1, supplies = 0 }
     r.items = { "frost_essence", "holy_essence", "fire_essence", "latent_hp", "latent_killer_beast", "idol_of_awakening", "idol_of_awakening" }
-    r.currency = { total = 2, balance = 12, grants = { { source = "firstClear", amount = 1, detail = "westfall:molsen_farm" }, { source = "rank", amount = 1, detail = "10" } } }`);
+    r.currency = { total = 2, balance = 12, grants = { { source = "firstClear", amount = 1, detail = "westfall:molsen_farm" } } }`);
   const crowded = waveNewsCheck(qa, 'a crowded stage first clear with a rank-up');
   qa.check(/^Adventurer Rank 10!/.test(crowded) && /Next stage open: Jangolode Mine/.test(crowded) && /Also: /.test(crowded),
     `crowded: rank first, the next stage kept, the items folded (${crowded})`);
   ctx.info.push(`crowded: ${crowded}`);
+  qa.leaveResults();
+  // A full column: five own members with level-ups, camp level-ups, two recruits, contract progress, supplies, the first
+  // clear and the daily Candles, and the items. The news box shrinks; the rank line stays first and whatever gives way
+  // (the stage line included) is listed in a tooltip.
+  setupTeam(qa, ['fire_elemental', 'water_elemental', 'earth_elemental', 'human_peasant', 'defias_bandit'], 12);
+  showResult(qa, `r.result = "victory"; r.dungeon = "westfall"; r.stage = "molsen_farm"; r.unlockedStage = "jangolode"; r.firstClear = true
+    r.floor = 3; r.floors = 3; r.hp = 900; r.xp = 640; r.gold = 210; r.recap.lastHit = nil
+    r.adventurerRank = { from = 9, rank = 10, xp = 860, rested = true, candles = 1, teams = 1, supplies = 0 }
+    r.levelUps = {}
+    for i = 1, 5 do local uid = team[i]; if uid then r.levelUps[#r.levelUps + 1] = { uid = uid, key = p.collection[uid].key, from = 12, level = 13 } end end
+    local a = ns.Profile.recruit(p, "defias_pillager", r.runId); a.key = "defias_pillager"
+    local b = ns.Profile.recruit(p, "murloc_forager", r.runId); b.key = "murloc_forager"
+    r.recruits = { a, b }
+    r.contract = { key = "kobold_miner", progress = 2, need = 3, gained = 1, completed = false }
+    r.camp = { xp = 90, count = 4, levelUps = { { uid = a.uid, key = "defias_pillager", from = 1, level = 3 } } }
+    r.supplies = { used = { "frost_oil" }, returned = { "minor_healing_potion" } }
+    r.items = { "frost_essence", "holy_essence", "latent_hp", "idol_of_awakening", "idol_of_awakening" }
+    r.currency = { total = 3, balance = 14, grants = { { source = "firstClear", amount = 1, detail = "westfall:molsen_farm" }, { source = "daily", amount = 2 } } }`);
+  const full = waveNewsCheck(qa, 'a full column: stage first clear, rank-up, team, recruits, contract');
+  const lay = qa.lua1(`local l = ${RES}.layout; return string.format("room %d, compact %s, brief %s, candlesFolded %s", l.room or -1, tostring(l.compact), tostring(l.brief), tostring(l.candlesFolded))`);
+  qa.check(/^Adventurer Rank 10!/.test(full), `full: the rank line leads (${full})`);
+  const shown = full.split(' | ').length;
+  if (!/Next stage open: Jangolode Mine/.test(full)) {
+    const tips = qa.lua1(`local o = {} for i, l in ipairs(${RES}.news) do if l:IsVisible() then o[#o + 1] = tostring(i) end end return table.concat(o, ",")`).split(',');
+    let found = false;
+    for (const i of tips) { if (/Next stage open: Jangolode Mine/.test(qa.tipOf(`${RES}.news[${i}]`))) found = true; qa.unhover(); }
+    qa.check(found, `full: "Next stage open" gave way into a tooltip (${full})`);
+  }
+  ctx.info.push(`full (${lay}, ${shown} lines): ${full}`);
   qa.leaveResults();
   qa.checkIdle('home idle after the results');
 };

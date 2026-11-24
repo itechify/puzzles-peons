@@ -12,7 +12,7 @@ supplies, contracts, medals, camp XP, saved teams and the dual leader, plus ever
 - The economy: Candles, earned from ordinary WoW play (kills with experience, quests, levels, new areas, bosses, battlegrounds) and from first clears,
   medals and the first win of the day, with weekly caps shared by alts. They buy recruit draws (hard pity), continues and a shop; nothing is Candles-only.
 - Social and collection: guild helpers over addon messages (validated, borrowed for one run), the Creature Book.
-Save version 10 (every new field is optional and repaired on load). **Nothing has been verified in the real client**; the emulator is not proof of client
+Save version 8 (every new field is optional and repaired on load). **Nothing has been verified in the real client**; the emulator is not proof of client
 fidelity, and `docs/CLIENT_CHECKS.md` lists what to look at first. The guild helpers need two characters in one guild; the Candles need ordinary play.
 
 Since then (#54, 2026-11-22): awakenings start locked on a new creature and unlock one at a time with an Idol of Awakening (75% per cleared floor of any win)

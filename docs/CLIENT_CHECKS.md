@@ -617,10 +617,11 @@ The emulator draws every enemy as its portrait, and only some client icons exist
 `tools/qa/shots_wave3.mjs` and scenario `wave3` drew these in the emulator; the client may differ.
 
 - [ ] Home at UI scale 0.64 and 1.0 with a stage list open: the rank bar in the title bar and the stage list do not overlap,
-      and the rank tooltip draws over the list.
+      and the rank tooltip (beside the window in the emulator) is whole and readable.
 - [ ] A lead-up stage run (for example Westfall: The Molsen Farm) shows its parent dungeon's painted layers, each at the start of
       its tile on floor 1, and the next stage's run starts back there.
 - [ ] A Rested stage first clear that ranks up: Results reads the rank line first and "Next stage open" under it, the first
-      clear bonus is in the rank line's tooltip, and the Candle balance went up by the stage's Candle plus the milestone's.
+      clear bonus is in the rank line's tooltip, and the Candle balance went up by the stage's Candle plus the milestone's
+      (the Candles line under the totals names only the first clear; the milestone Candle is on the rank line).
 - [ ] An old v9 save with cleared dungeons: one "Welcome back" grant, the cleared dungeons' stages ticked, and no Candles or
       Rank EXP for those back-filled stages.

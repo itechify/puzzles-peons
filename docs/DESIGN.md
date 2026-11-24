@@ -644,7 +644,9 @@ that the player took part in a battleground; the cap of 6 a week is the guard. (
 Each completed run gives Rank EXP equal to its base creature XP, including the usual first-clear and Heroic bonuses.
 A loss or abandon gives the XP the run keeps. Rank starts at 1 and needs `50 + 12 * (rank - 1)` EXP for the next
 rank. Rank 10 takes 882 total EXP, about an Elwynn first clear and three repeats. Rank 30 takes 6,322 EXP.
-A first clear of each of the six main dungeons totals 8,500 EXP, enough for Rank 35 before any Rested bonus.
+A first clear of each of the six main dungeons totals 8,500 EXP, enough for Rank 35 before any Rested bonus. With stages
+(#64) a new player also first-clears the 14 lead-up stages on the way, 3,285 EXP more: 11,785 EXP, Rank 41, before any
+repeats or Rested. Elwynn's three stages and its main stage give 475 EXP (Rank 6), so Rank 10 now lands in Westfall.
 Home shows Rank EXP beside Candles, with the next milestone in the tooltip. Results names the new rank and what it unlocked.
 Dungeon access follows the existing clear and medal rules. A lead-up stage run (#64) pays Rank EXP the same way, from its own
 XP (its boss and first-clear XP included), and spends a Rested charge like any other run.
