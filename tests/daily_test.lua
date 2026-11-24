@@ -310,6 +310,7 @@ T.test("the Darkmoon Faire: double creature XP, triple in its week; Rank EXP is 
   local base = rw.floorXp * 2 + rw.bossXp + rw.firstClearXp
   local late, rankLate = run({ now = SUN_LATE + 18 * H })
   T.eq(late.xp, base * 2, "double creature XP")
+  T.eq(late.dailyXpMult, 2, "the result names the multiplier")
   T.eq(rankLate, base, "Rank EXP is the base")
   local faire, rankFaire = run({ now = SUN_FAIRE + 18 * H })
   T.eq(faire.xp, base * 3, "triple in the Faire's week")

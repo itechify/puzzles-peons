@@ -431,15 +431,19 @@ local function refreshPanel(screen, info)
   p.prizeIcon:ClearAllPoints()
   p.prizeIcon:SetPoint("TOPLEFT", G + 2, y)
   p.prize:SetText(text)
-  y = y - 16 - 8
+  y = y - 16 - 6
+  -- The week sits along the panel's bottom edge; the tier rows share what is left above it and its title (a blurb of
+  -- two lines leaves them a little less height).
+  local bottom = -(LIST_H - G - 40)
+  local room = y - (bottom + 18)
+  local rowH = math.min(ROW_H, math.floor((room - ROW_GAP * #p.rows) / #p.rows))
   for i, row in ipairs(p.rows) do
     row:ClearAllPoints()
     row:SetPoint("TOPLEFT", G, y)
+    row:SetHeight(rowH)
     updateRow(row, info.tiers[i], info, run)
-    y = y - ROW_H - ROW_GAP
+    y = y - rowH - ROW_GAP
   end
-  -- The week, along the panel's bottom edge.
-  local bottom = -(LIST_H - G - 40)
   p.weekTitle:ClearAllPoints()
   p.weekTitle:SetPoint("BOTTOMLEFT", p, "TOPLEFT", G + 2, bottom + 2)
   for i, d in ipairs(p.days) do

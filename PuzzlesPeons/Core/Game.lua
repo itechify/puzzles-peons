@@ -327,6 +327,7 @@ local function finishRun(db, result, events, opts)
   if ns.Daily and run.daily then
     xp = ns.Daily.creatureXp(run, xp)
     rewards.xp = xp
+    rewards.dailyXpMult = tonumber(run.daily.xpMult) -- Results' XP tooltip names it
   end
   -- XP to every team member still in the collection (slot order).
   if type(run.team) == "table" then

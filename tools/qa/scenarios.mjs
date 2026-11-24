@@ -9492,6 +9492,9 @@ const dailyScenario = (ctx, scale) => {
     qa.check(panelOpen() && qa.lua1(`return ${P}.name:GetText()`) === DAILY_TITLES[wd - 1], `${key}: the panel shows it`);
     for (let i = 1; i <= 2; i++) qa.check(fits(`${P}.rows[${i}].detail`), `${key}: tier row ${i} fits`);
     qa.check(fits(`${P}.prize`), `${key}: the prize line fits`);
+    const row2 = rectOf(qa, `${P}.rows[2]`), week = rectOf(qa, `${P}.weekTitle`), prizeR = rectOf(qa, `${P}.prize`), row1 = rectOf(qa, `${P}.rows[1]`);
+    qa.check(row2 && week && row2.b >= week.t - 0.5 && prizeR && row1 && row1.t <= prizeR.b + 0.5,
+      `${key}: the tier rows sit between the prize line and the week`);
     qa.check(qa.lua1(`return PP_NS.UI.Data.startDaily("${DAILY_KEYS[(wd + 5) % 7]}_lesser") == nil`) === true, `${key}: yesterday's daily no longer starts`);
   }
   // A run begun seconds before the reset plays on after it and pays.

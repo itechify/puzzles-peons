@@ -87,6 +87,24 @@ for (const scale of [1, 0.64]) {
     await open();
     await h.shot('daily-22-faire-week-panel', 250);
     await close();
+    // A Faire win in its own week, plain and Rested: Results' XP line and its tooltip.
+    for (const rested of [false, true]) {
+      await h.lua(`local r = PP_NS.db.profile.adventurerRank; if r then r.rest = ${rested ? '8 * 3600' : '0'} end
+        assert(PP_NS.UI.Data.startDaily("darkmoon_faire_lesser")); local run = PP_NS.db.run
+        for _, e in ipairs(run.enemies) do e.hp = 0; e.dead = true end; run.floor = run.floors; run.turn = 6
+        run.earned.xp = 80
+        local events = {}; PP_NS.Game._finishRun(PP_NS.db, "victory", events, { now = PP_NS.UI.Data.clock() }); PP_NS.UI.Show("results"); return 1`);
+      await h.adv(4000);
+      const name = rested ? 'daily-22c-faire-result-rested' : 'daily-22a-faire-result';
+      await h.shot(name, 400);
+      await h.lua('for _, c in ipairs({ PP_NS.UI.frame.content:GetChildren() }) do if c:IsShown() and c.xpTip then PP_RES = c end end return 1');
+      await h.hover('PP_RES.xpTip');
+      await h.shot(name + '-xp-tooltip', 200, 340);
+      await h.unhover();
+      const tip = await h.lua('return PP_NS.db.lastResult.dailyXpMult');
+      h.expect(tip === 3, `the Faire week result carries x3 (${tip})`);
+      await h.lua('PP_NS.Game.ackResult(PP_NS.db); PP_NS.UI.Show("home"); return 1');
+    }
     // Each daily's first floor and boss floor, Greater tier, on its own day.
     for (let wd = 1; wd <= 7; wd++) {
       const key = KEYS[wd - 1] + '_greater';
