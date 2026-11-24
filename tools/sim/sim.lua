@@ -311,10 +311,14 @@ end
 -- enemy and recruit of the dungeons before it on the normal path, and of the dungeon itself for an Elwynn row (the
 -- tutorial run met them) and a Heroic one (it needs a clear). The Proving Grounds follow Shadowfang.
 local SEEN_PATH = { "elwynn", "westfall", "deadmines", "shadowfang", "blackfathom", "gnomeregan" }
+-- #69: the chain with Ragefire Chasm and the Stockade, for their own rows only. SEEN_PATH stays as it was, so every
+-- older row keeps the adventurers it drew before the two dungeons were inserted.
+local SEEN_PATH_69 = { "elwynn", "westfall", "ragefire", "deadmines", "shadowfang", "blackfathom", "stockade", "gnomeregan" }
 local function seeArrival(p, cfg)
   local stop = cfg.dungeon == "proving_grounds" and "blackfathom" or cfg.dungeon
   local inclusive = cfg.heroic or cfg.dungeon == "elwynn"
-  for _, d in ipairs(SEEN_PATH) do
+  local path = (cfg.dungeon == "ragefire" or cfg.dungeon == "stockade") and SEEN_PATH_69 or SEEN_PATH
+  for _, d in ipairs(path) do
     if d == stop and not inclusive then break end
     for _, spec in ipairs(ns.Dungeons[d].floors) do
       local keys = { spec.boss, spec.elite }
@@ -438,6 +442,10 @@ local HELPERS = {
   -- with it won 57% here and 29% in Heroic). The Twilight Acolyte (Dark Devotion: Shadow and Holy ATK x1.5, two of the
   -- squad's colours) is a Blackfathom recruit, so it is in hand by Gnomeregan.
   gnomeregan = { murloc = "water_elemental", kobold = "black_whelp", peon = "twilight_acolyte" },
+  -- #69: Ragefire Chasm comes right after Westfall, so its helpers are the Deadmines' (Westfall recruits); the Stockade
+  -- comes after Blackfathom Deeps, so its helpers are Gnomeregan's (the Acolyte is a Blackfathom recruit).
+  ragefire = { murloc = "water_elemental", kobold = "kobold_miner", peon = "kobold_miner" },
+  stockade = { murloc = "water_elemental", kobold = "black_whelp", peon = "twilight_acolyte" },
 }
 -- Heroic helpers that differ from the normal dungeon's: Heroic needs the Cleared medal, so the dungeon's own recruits are
 -- in the collection by then. Blackfathom's normal row keeps the Whelp (the Acolyte would make it 88%, and it is only a
@@ -479,8 +487,13 @@ local HEROIC = FILTER ~= nil and FILTER:find("heroic", 1, true) ~= nil
 -- on, its evolved form ("*").
 local HEROIC_LEVELS = { elwynn = { 8, 10 }, westfall = { 12, 14 }, deadmines = { 16, 18 }, shadowfang = { 20, 22 },
   blackfathom = { 24, 25 }, gnomeregan = { 25 } }
+-- #69: the inserted dungeons' Heroic levels. Their rows come after every other Heroic row, so those keep their order.
+local HEROIC_LEVELS_69 = { ragefire = { 14, 16 }, stockade = { 25 } }
+local HEROIC_ORDER = {}
+for _, d in ipairs(ns.DungeonOrder) do if not HEROIC_LEVELS_69[d] then HEROIC_ORDER[#HEROIC_ORDER + 1] = d end end
+for _, d in ipairs({ "ragefire", "stockade" }) do HEROIC_ORDER[#HEROIC_ORDER + 1] = d; HEROIC_LEVELS[d] = HEROIC_LEVELS_69[d] end
 if HEROIC then
-  for _, d in ipairs(ns.DungeonOrder) do
+  for _, d in ipairs(HEROIC_ORDER) do
     -- Revision 9: a dungeon without a Heroic version (the ranked Proving Grounds) has no levels here.
     for _, level in ipairs(HEROIC_LEVELS[d] or {}) do
       for _, starter in ipairs({ "murloc", "kobold", "peon" }) do
@@ -591,6 +604,35 @@ else
           local team = STAGE_TEAM[d]
           CONFIGS[#CONFIGS + 1] = { starter = starter, dungeon = d, stage = st.key, level = st.recommended,
             helper = team ~= "plain" and HELPERS[d][starter] or nil, evolve = team == "evolved" or nil }
+        end
+      end
+    end
+  end
+  -- #69: Ragefire Chasm (recommended 9, between Westfall and the Deadmines) and the Stockade (23, between Blackfathom
+  -- and Gnomeregan), after every row above so those rows keep their numbers. Ragefire: each squad alone at 9 and with
+  -- its recruit (a Westfall one) at 8 / 9 / 10. The Stockade: each squad with its helper, its leader plain at 23 and
+  -- evolved at 22 / 23 / 24. Then their lead-up stages, at the stage's level with the team the dungeon's rows use.
+  -- Filter "ragefire|stockade" picks them alone.
+  for _, starter in ipairs({ "murloc", "kobold", "peon" }) do
+    CONFIGS[#CONFIGS + 1] = { starter = starter, dungeon = "ragefire", level = 9 }
+    for _, level in ipairs({ 8, 9, 10 }) do
+      CONFIGS[#CONFIGS + 1] = { starter = starter, dungeon = "ragefire", level = level, helper = HELPERS.ragefire[starter] }
+    end
+  end
+  for _, starter in ipairs({ "murloc", "kobold", "peon" }) do
+    CONFIGS[#CONFIGS + 1] = { starter = starter, dungeon = "stockade", level = 23, helper = HELPERS.stockade[starter] }
+    for _, level in ipairs({ 22, 23, 24 }) do
+      CONFIGS[#CONFIGS + 1] = { starter = starter, dungeon = "stockade", level = level, helper = HELPERS.stockade[starter],
+        evolve = true }
+    end
+  end
+  for _, dt in ipairs({ { "ragefire", "helper" }, { "stockade", "evolved" } }) do
+    local d, team = dt[1], dt[2]
+    for _, st in ipairs(ns.Stages.list(d)) do
+      if not st.main then
+        for _, starter in ipairs({ "murloc", "kobold", "peon" }) do
+          CONFIGS[#CONFIGS + 1] = { starter = starter, dungeon = d, stage = st.key, level = st.recommended,
+            helper = HELPERS[d][starter], evolve = team == "evolved" or nil }
         end
       end
     end

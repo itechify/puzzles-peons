@@ -22,6 +22,8 @@ try {
   await h.hover(`${H}.list.more[2]`);
   await h.shot('home-02-more-tab-tooltip', 200, 340);
   await h.unhover();
+  // #69: Ragefire Chasm comes before the Deadmines, so the list may open a row down; the top tab returns it there.
+  const offset0 = await h.lua(`return ${H}.list.offset`);
   await h.wheel(`${H}.list`, -1, 1);
   await h.unhover();
   await h.repaint('home');
@@ -32,7 +34,7 @@ try {
   // The top tab scrolls back with a click.
   await h.click(`${H}.list.more[1]`);
   await h.unhover();
-  h.expect(await h.lua(`return ${H}.list.offset`) === 0, 'a click on the top tab scrolls the list back up');
+  h.expect(await h.lua(`return ${H}.list.offset`) === offset0, 'a click on the top tab scrolls the list back up');
 
   // The Deadmines cleared: Shadowfang opens, and the list opens on it.
   await h.lua(`local ns = PP_NS; local p = ns.db.profile

@@ -8,9 +8,10 @@ across the board. Every orb it passes swaps along the way, and matches, cascades
 
 ## What is in it
 
-- Six dungeons: Elwynn Forest (Hogger), Westfall (Foe Reaper 4000), the Deadmines (Rhahk'Zor, Gilnid, Edwin VanCleef),
-  Shadowfang Keep (Arugal and his curses), Blackfathom Deeps (water that rises around your orbs) and Gnomeregan (bombs
-  that tick down on your board). Each one you beat opens the next.
+- Eight dungeons: Elwynn Forest (Hogger), Westfall (Foe Reaper 4000), Ragefire Chasm (the Searing Blade cult and
+  Taragaman the Hungerer), the Deadmines (Rhahk'Zor, Gilnid, Edwin VanCleef), Shadowfang Keep (Arugal and his curses),
+  Blackfathom Deeps (water that rises around your orbs), the Stockade (a prison riot whose cell doors lock your orbs) and
+  Gnomeregan (bombs that tick down on your board). Each one you beat opens the next.
 - The Proving Grounds: a scored dungeon that opens after Shadowfang Keep. Every win earns a rank from C to S, and a new
   best score pays a Candle once a week.
 - A Heroic version of every dungeon. It opens when you earn the Cleared medal and adds one visible twist, such as Blight

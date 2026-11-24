@@ -27,6 +27,10 @@
 // plays the main stage; an open dungeon that was not cleared starts at its first stage; a run in progress has no stage,
 // so it is the main stage and plays on.
 //
+// Save v11 (#69, Ragefire Chasm after Westfall and the Stockade after Blackfathom Deeps), checked on HEAD right after every
+// old save loads: an old save past an inserted dungeon (the dungeon before it cleared, or the one after it open) finds it
+// open at its first stage with no clear and no stage record; one that is not past it finds it closed.
+//
 // HEAD side (tools/qa/lib.mjs QA: LOUD patches, probe, missing-global checks), with the old text as SavedVariables:
 //  - loads with no Lua error and no load error; the db is version Save.CURRENT;
 //  - before any input: starter, gold, collection, contract, bag and the run (id, dungeon, floor, turn, HP, board,
@@ -55,6 +59,8 @@ const VERSIONS = [
   { v: 8, name: 'v8w', commit: '7afff20', what: 'feat/pad-parity at 7afff20 (the installed build): save v8 with the wave fields, awakenings always on' },
   // #64: the last v9 build (a team of six), the base of the stages work: its saves meet the v10 migration alone.
   { v: 9, commit: 'da319c4', what: 'main with the team of six (#62) and the progression research, before stages' },
+  // #69: the last v10 build (stages, Adventurer Rank, stage art), the base of Ragefire Chasm and the Stockade.
+  { v: 10, commit: '7e9e774', what: 'main with stages (#64), Adventurer Rank (#65) and stage art (#60), before Ragefire Chasm and the Stockade' },
 ];
 const nameOf = (ver) => ver.name || `v${ver.v}`;
 const OUT = path.join(REPO_ROOT, '_scratch', 'oldsaves');
@@ -180,6 +186,34 @@ function checkStagesV10(qa, ver, rep) {
   const r = qa.lua1(STAGES_V10);
   rep.notes.push(`HEAD: v10 stages ${r}`);
   qa.check(r === 'ok', `v10 back-fills the stages of every cleared dungeon open, not cleared, and keeps the run on its main stage (${r})`);
+}
+
+// v10 -> v11 (#69): the inserted dungeons. Each is open, uncleared and stage-less when the save is past it, closed otherwise.
+const DUNGEONS_V11 = `local p = PuzzlesPeonsDB.profile
+local bad = {}
+for _, k in ipairs({ "ragefire", "stockade" }) do
+  local d = PP_NS.Dungeons[k]
+  local past = false
+  for before, def in pairs(PP_NS.Dungeons) do
+    local prog = p.dungeons[before]
+    if def.unlock == k and type(prog) == "table" and (tonumber(prog.clears) or 0) >= 1 then past = true end
+  end
+  local after = p.dungeons[d.unlock]
+  if type(after) == "table" and after.unlocked == true then past = true end
+  local prog = p.dungeons[k]
+  local open = type(prog) == "table" and prog.unlocked == true
+  if past and not (open and (tonumber(prog.clears) or 0) == 0 and prog.stages == nil) then bad[#bad + 1] = k .. " not opened at its first stage" end
+  if not past and open then bad[#bad + 1] = k .. " opened for a save not past it" end
+  if past then bad[#bad + 1] = "(" .. k .. " opened)" end
+end
+local real = {}
+for _, b in ipairs(bad) do if b:sub(1, 1) ~= "(" then real[#real + 1] = b end end
+return #real == 0 and ("ok " .. table.concat(bad, " ")) or table.concat(real, "; ")`;
+function checkDungeonsV11(qa, ver, rep) {
+  if (ver.v >= 11) return;
+  const r = qa.lua1(DUNGEONS_V11);
+  rep.notes.push(`HEAD: v11 dungeons ${r}`);
+  qa.check(String(r).startsWith('ok'), `v11 opens Ragefire Chasm and the Stockade for a save past them, at their first stage, and no other (${r})`);
 }
 
 // Fields a migration may change on purpose, by the version that changes them (see Core/Save.lua MIGRATIONS).
@@ -465,6 +499,7 @@ function runCase(ver, dir, kind) {
   const current = String(qa.lua1('return PP_NS.Save.CURRENT'));
   qa.check(after.version === current, `migrated to version ${current} (got ${after.version})`);
   checkStagesV10(qa, ver, rep);
+  checkDungeonsV11(qa, ver, rep);
   const keys = [...new Set([...Object.keys(before), ...Object.keys(after)])];
   const changed = [];
   for (const k of keys) {
@@ -555,6 +590,7 @@ function pendingHead(ver, dir, old, rep, label) {
   qa.check(qa.lua1('return PP_NS.loadError') === undefined, `HEAD loaded the save (loadError ${qa.lua1('return tostring(PP_NS.loadError)')})`);
   qa.check(String(qa.lua1('return PuzzlesPeonsDB.version')) === String(qa.lua1('return PP_NS.Save.CURRENT')), 'migrated to the current version');
   checkStagesV10(qa, ver, rep);
+  checkDungeonsV11(qa, ver, rep);
   const gold0 = Number(qa.lua1('return PuzzlesPeonsDB.profile.gold'));
   qa.check(gold0 === Number(before.gold), `gold kept (${before.gold} -> ${gold0})`);
   // #54: every creature keeps its awakenings and shown stats (the result may have recruited one: compare those kept).

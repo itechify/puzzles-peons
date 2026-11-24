@@ -38,6 +38,8 @@ module's docstring describes its layers:
   blackfathom.py      a flooded cave, night elf ruins, glowing water
   gnomeregan.py       machinery, pipes, green radiation glow
   proving_grounds.py  an arena with banners and crowds
+  ragefire.py         lava caves under Orgrimmar, a lava fall, the Searing Blade's altar (#69)
+  stockade.py         Stormwind's prison: barred cells, torches, the stocks and the riot's barricade (#69)
 
 How it tiles: each layer is painted at 2x on a canvas three tiles wide, every element drawn once per tile, and
 noise comes from grids repeated per tile, so every blur, bevel and resample sees the wrapped neighbourhood. The
@@ -52,7 +54,8 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from stage.kit import save  # noqa: E402
 
-DUNGEONS = ["deadmines", "elwynn", "westfall", "shadowfang", "blackfathom", "gnomeregan", "proving_grounds"]
+DUNGEONS = ["deadmines", "elwynn", "westfall", "shadowfang", "blackfathom", "gnomeregan", "proving_grounds", "ragefire",
+            "stockade"]
 
 
 def jobs():

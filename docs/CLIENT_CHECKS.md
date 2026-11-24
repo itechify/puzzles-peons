@@ -626,3 +626,30 @@ The emulator draws every enemy as its portrait, and only some client icons exist
 - [ ] An old v9 save with cleared dungeons: one "Welcome back" grant, the cleared dungeons' stages open with no tick and "First
       clear: 1 Candle", and no Candles or Rank EXP from the back-fill itself. Winning one of those stages the first time pays its
       Candle (the balance goes up by 1), shows no "Next stage open", and gives the tick; a second win pays nothing.
+
+## Ragefire Chasm and the Stockade (#69)
+
+`tools/qa/shots_dungeons69.mjs`, `tools/qa/shots_stage.mjs` and scenario `dungeons69` drew these in the emulator, where every
+enemy is its portrait. Every display below was read from the local CASC by `tools/extract/build_assets.py`.
+
+- [ ] The five new meshes render, animate and frame like their neighbours (a mesh no verified display used before): the
+      Earthborer (11010, worm.m2, scale 0.5), Bazzalan (2007, satyr.m2), Taragaman the Hungerer (7970, felguard.m2, scale 1.5),
+      Targorr the Dread (517, orcmalewarriorlight.m2) and Hamhock (3250, ogremage.m2). If one is missing, too small or floats,
+      fall back to its icon.
+- [ ] The new displays on known meshes frame like their neighbours: Ragefire Trogg (11609), Ragefire Shaman (11610), Oggleflint
+      (11611) and the Molten Elemental (2075). The HD humanoids are unchecked in the client, like every HD humanoid so far: the
+      Searing Blade Cultist (11434), Enforcer (11430) and Warlock (11438), Jergosh the Invoker (11429), the Twilight Invoker
+      (2890, a Twilight Elementalist), Kam Deepfury (825) and Bruegal Ironknuckle (2142) on dwarfmale_hd, and the Defias
+      Prisoner, Convict, Inmate, Captive and Insurgent (2148, 2145, 2146, 2144, 2147), Dextren Ward (2149) and Bazil Thredd
+      (1621) on humanmale_hd. A bare or broken model falls back to its icon.
+- [ ] The two painted stages draw in the battle window at UI scale 0.64 and 1.0: Ragefire's lava fall and the Stockade's open
+      cell door at the start of floor 1, three layers with no shade, and hit numbers (fire over the lava, shadow over the cells)
+      still readable over the brightest spots.
+- [ ] The Stockade: the prisoners' Cell Door preemptive shows padlocks on floor 1; a clearing move with locks left plays
+      "The cells open" and the padlocks come off before the walk; the next floor's doors lock new orbs. The first-floor hint
+      fits its box.
+- [ ] Home: the Ragefire card sits under Westfall and the Stockade card under Blackfathom Deeps, with their stage chips
+      ("Stage 1/3", "Stage 1/4") and lists; the Stockade card says "Best with an evolved leader". The two Heroic faces (Searing
+      Frenzy, The Riot) fit their text.
+- [ ] An old save that cleared Westfall (and Blackfathom) loads with Ragefire Chasm (and the Stockade) open at its first stage,
+      no Candles or Rank EXP from the update, and every dungeon it had open still open. Its first clears pay their Candles.

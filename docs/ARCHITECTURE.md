@@ -194,7 +194,7 @@ settings = { sound, anim = "full"|"reduced"|"minimal", moveTime = "relaxed"|"sta
              reopenAfterCombat, scale, showDamageNumbers, toasts }  -- optional orbStyle = "icons" selects the icon fallback art
 ```
 
-### Save versions (`Core/Save.lua`, `Save.CURRENT = 9`)
+### Save versions (`Core/Save.lua`, `Save.CURRENT = 11`)
 `Save.migrate(db)` takes nil or any older version and returns a valid current db without wiping data; unknown fields are preserved, and a db from a
 newer build keeps its version and only gets what this build needs repaired. A shipped migration is never edited. Each one only adds optional fields:
 - v1: early builds kept profile fields at the top level and called the run `currentRun`; move them into `db.profile` / `db.run`.
@@ -241,6 +241,11 @@ newer build keeps its version and only gets what this build needs repaired. A sh
   clears. (Test and QA set-ups use `Stages.markCleared`, a real clear, instead.)
 - (no version) Adventurer Rank (#65) adds only the optional `profile.adventurerRank`, repaired by `Rank.repair`. A save
   without it is converted once ("Welcome back", see the Adventurer Rank section); the conversion ignores v10's stage records.
+- v11 (#69): Ragefire Chasm (after Westfall) and the Stockade (after Blackfathom Deeps) are inserted into the chain. Each
+  opens (`{ unlocked = true, clears = 0 }`) for a profile already past it: the dungeon whose `unlock` names it has a clear, or the
+  dungeon it unlocks is already open. No stage record is written and nothing is granted, so it starts at its first stage with
+  every first clear, Candle, medal and trophy still to win, and Rank counts none of it. Every dungeon the profile had open stays
+  open. A run in progress is untouched.
 
 ## Core/Game API (the commit layer; pure, takes `db`)
 
@@ -428,6 +433,9 @@ without the maps), then (unless an explosion felled the team) `countdown` for ea
   `shield {reduce, turns}`, `heal {amount, hp}`, `cure`, `cleanse {to, changed, cured}`, `buff {attr|family, atkMult, turns}`, `moveTime {seconds, turns}`,
   `gravity {pct, targets}`, `strike {attr, targets}`, `reroll {board}`, `drain {cells}` (every flooded cell dries), `defuse {to, changed}` (every bomb becomes `to`, default Fire), `unlock {cells}` (every lock comes off); `cleanse` also turns Poison orbs to Heal (`changed` lists Blight and Poison cells together, sorted). `enemyDefeated`, `floorClear` and friends can follow.
 - `floorClear {floor, floors, xp, gold}` (a Heroic run: the totals are already x`rewardMult`, floored) and `floorStart {floor, floors, enemies}`.
+- `cellsOpen {floor, cells}` (#69): in a dungeon with `cells` (the Stockade), every orb still locked when a floor is cleared is
+  unlocked (`Board.unlockAll`), between `floorClear` and the next `floorStart`; `cells` lists them, sorted. Not sent when no lock
+  was left. `Present.cellsOpen` takes the padlocks off and shows "The cells open" before the walk.
 - `victory {result, rewards}` and `defeat {result = "defeat"|"abandoned", rewards}`; `rewards` is also `db.lastResult`.
 - `currency {amount, source, detail?, balance, family?, n}` after a `victory`, one per Candle grant of the run (see "Core/Economy API"). The battle
   presenter has no step for it: the header and the toast show it once the results screen is up.
@@ -1186,3 +1194,19 @@ The main stage's key is the dungeon key and its floors, rewards and level are th
   The optional result feeds the Results news and XP tooltip through `UI/Data/Rank.lua`. Rank news stays visible
   when the Results column has room for only one news line. When a first clear raises the rank, its bonus moves to the
   rank line's tooltip. The Home title bar reads the same rank view.
+
+## Ragefire Chasm and the Stockade (#69)
+
+- Content: `Content/Dungeons.lua` holds the two dungeon entries (their own commented blocks; `ns.DungeonOrder` lists them after
+  Westfall and Blackfathom, and `order` is each dungeon's place in that list). Everything else they add is in
+  `Content/RagefireStockade.lua`, loaded after `Content/Items.lua`: the two trophies (`ns.Items`), their enemy actions
+  (`ns.EnemyActions`), 23 enemies, the actives and leader skills, the two recruits and the two trophy forms, and the
+  `evolvesTo` / `evolveItem` / `evolveGold` of the two contract creatures they evolve. It asserts that no key is reused.
+- `cells = true` on a dungeon (the Stockade): `Game` opens every lock left when a floor is cleared (`cellsOpen`, above). The
+  locks themselves are ordinary enemy actions (`cell_door`, a preemptive on every prisoner; Bazil Thredd's `lockdown` threshold).
+- Save v11 opens each inserted dungeon for a profile past it (see Save versions).
+- Displays: every new enemy and form display is a `tools/extract/dungeon_assets.json` row verified by `build_assets.py`.
+- Stage art: `tools/art/stage/ragefire.py` and `stockade.py` (driven by `make_stage.py`), listed in `Content/StageArt.lua`.
+- Balance: `tools/sim/sim.lua` adds their rows after every older row, with their own seen path (`SEEN_PATH_69`) so the older
+  rows keep their adventurers; filter `"ragefire|stockade|trogg_tunnels|searing_den|long_hall|east_cells|west_cells"` (and
+  `"ragefire heroic|stockade heroic"`).

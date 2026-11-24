@@ -341,8 +341,9 @@ condition fails), so "x1.5, rising to x2.5" is one effect. Each leader skill nam
 
 ## Roster (`Content/Creatures.lua`)
 
-99 entries: 3 starter squads (4 starters + 1 evolved form each), 27 recruits that drop in the dungeons (15 in the first three, 4 each in Shadowfang
-Keep, Blackfathom Deeps and Gnomeregan) and the 3 evolved forms of their trophies, 17 contract-only recruits (8 with the #30/#31 leaders in
+103 entries: 3 starter squads (4 starters + 1 evolved form each), 29 recruits that drop in the dungeons (15 in the first three, 4 each in Shadowfang
+Keep, Blackfathom Deeps and Gnomeregan, 1 each in Ragefire Chasm and the Stockade, #69) and the 3 evolved forms of their trophies, 2 trophy forms of
+contract creatures (#69: the Twilight Invoker and the Defias Ringleader), 17 contract-only recruits (8 with the #30/#31 leaders in
 `Content/Creatures.lua`; 9 in `Content/ActiveFx.lua`: 5 with the #27/#28 actives, 2 with #29's and 2 with the #48 board-size leaders), 36 generated
 evolved forms (`Content/Evolutions.lua`: 33 material evolutions and 3 branch forms, see the evolution sections), and 1 retired creature (Mine Skeleton:
 it no longer drops but saves that own one keep a working creature). Evolved forms are not contract targets.
@@ -394,6 +395,8 @@ The evolved leaders match Hogger's flat x2 when their condition fails and beat i
 | Mekgineer Thermaplugg (3 stars) | Gnomeregan final boss (Gnome and Machine, Fire/Nature; *King of Gnomeregan*: Gnome and Machine ATK x2, x2.5 at 5+ combos, 15% less damage; *Overdrive*: +2 s, 3 Fire and 3 Nature orbs) |
 | Mechano-Tank | Gnomeregan: Mechano-Tank 15%, Crowd Pummeler 9-60 elite 20% (Machine, Fire; *Defusal Kit*: every bomb and Blight orb to Fire; *Armor Plating*: Machine HP x1.5, 10% less damage). Evolves to **Crowd Pummeler 9-60** (needs Thermaplugg's Gyro-Core, level 12, 1,400 gold; *Pummel Protocol*: Machine HP x1.3, ATK x2, x3 at 4+ combos; *Pummel*: defuse and a x5 Fire strike) |
 | Leper Gnome | Gnomeregan: Leper Gnome 15% (Gnome, Shadow/Nature; *Scrub Down*: cleanse and 3 Nature orbs; *Survivors*: Gnome HP x1.5, RCV x1.5) |
+| Molten Elemental | Ragefire Chasm (#69): Molten Elemental 15% (Elemental, Fire/Nature; *Fire Shield*: 30% shield for 2 turns and 3 Fire orbs; *Living Magma*: Elemental HP x1.3, ATK x1.5, x2.5 with Fire and Nature matched) |
+| Defias Insurgent | The Stockade (#69): Defias Insurgent 15% (Defias, Holy; *Jailbreak*: unlock every locked orb and 4 Holy orbs, the answer to the cell doors; *Riot*: Defias HP x1.2, ATK x1.5, x2.5 with Holy and Shadow matched) |
 
 Foe Reaper 4000 and Gilnid drop nothing.
 
@@ -417,7 +420,22 @@ Nature elite Rethilgore drops the Shadow Shadowfang Moonwalker (whose Nature sub
 - Stage enemies (#64): the Mechanized Sentry, a Classic trash mob, is Hall of Gears' boss, the one named machine its displays
   give that stage. The Tormented Officer is Holy, a fallen officer of the keep like Springvale, so the Courtyard is not all
   Frost and Shadow. Odo the Blindwatcher is Nature, so the Halls' boss differs from Razorclaw's Shadow. Cookie heals with Tidal
-  Mend, the closest existing heal for a cook. Mr. Smite and Captain Greenskin are in the humanoid family. Recruit **pity**: each miss adds 5% to that creature's chance until it drops. A defeat or
+  Mend, the closest existing heal for a cook. Mr. Smite and Captain Greenskin are in the humanoid family.
+- Ragefire Chasm and the Stockade (#69): an enemy's colour follows its Classic spells where it has one (the Ragefire Shaman's
+  Lightning Bolt is Nature, the Searing Blade's Curse of Agony and Shadow Bolt are Shadow, the Molten Elemental's Fire Shield and
+  Taragaman's Fire Nova are Fire, Hamhock's Chain Lightning and the Defias Captive's Infected Wound are Nature). Fighters with only
+  physical spells take their kind's colour: troggs Nature like Gnomeregan's, Dark Iron dwarves (Kam Deepfury, Bruegal Ironknuckle)
+  Fire like the Dark Iron Agent, rogues (the Defias Prisoner, Bazil Thredd, Bazzalan) Shadow like the Defias. The Stockade's other
+  warriors are spread over the colours left (the Convict Frost, the Inmate Fire, Targorr Fire, Dextren Ward Shadow), so no colour
+  runs the prison. The Defias Insurgent is Holy: its Battle Shout rallies the riot, and the recruit keeps its colour.
+- The trophies (#69) evolve contract creatures from nearby cults and crews: the Searing Blade Grimoire (Jergosh's book) turns the
+  Twilight Flamecaller, a Fire and Shadow cultist like the Searing Blade, into the Twilight Invoker (in a Twilight Elementalist's
+  robes), and the Warden's Key Ring turns the Defias Conjurer into the Defias Ringleader. The Footman would be the Stockade's
+  natural warden, but it is a Peon, and any Peon leader above x2.5 would pair with the Peon Foreman's x4 past the x10 limit.
+- The stage names The Trogg Tunnels, The Searing Blade's Den, The Long Hall, The East Cells and The West Cells describe the places;
+  they are not Classic sub-zone names.
+
+Recruit **pity**: each miss adds 5% to that creature's chance until it drops. A defeat or
 abandon keeps its misses but never resets pity.
 
 ## Dungeons (`Content/Dungeons.lua`)
@@ -431,10 +449,12 @@ table below is each dungeon's main stage.
 |---|---|---|---|
 | Elwynn Forest | 4 | level 1 | **Hogger**: telegraphed *Savage Maul* (x3 ATK, 3-turn countdown), enrages at 50%. Floor 1 of the first run is the guided tutorial |
 | Westfall | 5 | 7 | Floor 4 elite **Defias Watchman** opens with Smoke Bomb (3-combo shield). **Foe Reaper 4000**: *Overheat* absorbs Fire, then *Oil Spill* makes Blight |
+| Ragefire Chasm (#69) | 5 | 9 | Troggs and the Searing Blade cult under Orgrimmar. Floor 3 **Bazzalan** (poison, a twin slash, enrages at half), floor 4 elite **Searing Blade Warlock** with his voidwalker (Curse of Weakness), floor 5 **Taragaman the Hungerer** (*Fire Nova*: x2.6 on a 3-turn countdown, enrages at half) |
 | The Deadmines | 6 | 12 | Floor 3 **Rhahk'Zor** (opens behind a 3-combo Ogre Wall, enrages at 50%), floor 5 **Gilnid** (*Molten Slag* Blight, poison), floor 6 **Edwin VanCleef** (4-combo Cloak of Shadows, multi-hit *Blade Flurry*, Kidney Shot) |
 | Shadowfang Keep | 6 | 18 | Floor 2 elite **Rethilgore** (Curse of the Worgen), floor 3 **Baron Silverlaine** (Veil of Shadow), floor 4 elite **Springvale** (binds, heals), floor 5 **Wolf Master Nandos**, floor 6 **Archmage Arugal** (curse, Void Bolt, Shadow Port, Thundershock) |
 | Blackfathom Deeps | 6 | 22 | Floor 2 **Ghamoo-ra** (opens behind Shell Guard, Shell Crush), floor 3 elite **Lady Sarevess** (three-hit Frost Arrows) with a Tide Priestess that floods the bottom row, floor 4 **Gelihast** (Net), floor 5 elite **Twilight Lord Kelris** (Sleep binds two members), floor 6 **Aku'mai** (floods the bottom row, two rows below half HP, frenzies below a quarter) |
 | The Proving Grounds | 5 | 19 | Scored, not a chain step (opened by a Shadowfang clear). Shadowfang enemies in floors 1, 2 and 4; floor 3 elite **Commander Springvale**, floor 5 elite **Rethilgore**. No boss: the last floor's elite is the victory bonus. See "Score ranks" |
+| The Stockade (#69) | 5 | 23 | Stormwind's prison in a Defias riot. **Cell doors**: every prisoner opens by locking 2 orbs, and every lock left opens when the floor is cleared. Floor 2 elite **Bruegal Ironknuckle**, floor 3 **Dextren Ward** (*Intimidating Shout* swaps the leader for 2 turns), floor 5 **Bazil Thredd** (opens behind a 4-combo Smoke Bomb; below half HP, *Lockdown* locks 6 orbs) |
 | Gnomeregan | 6 | 24 | Floor 2 **Grubbis** with Chomper, floor 3 elite **Viscous Fallout** (Radiation Burst Blight, Irradiate poison) beside Dark Iron Agents that throw bombs, floor 4 **Electrocutioner 6000** (Megavolt, Chain Bolt), floor 5 elite **Crowd Pummeler 9-60** (four-hit Pummel), floor 6 **Mekgineer Thermaplugg** (bombs on a 4-turn fuse, then five on a 3-turn fuse below half HP) |
 
 The lessons are staged: countdowns and mass attacks (Hogger), reading intents and switching colours (Foe Reaper), combo shields at 3
@@ -453,17 +473,19 @@ gold, +2 contract progress on a victory, a 50% boss recruit chance after the fir
 |---|---|---|---|---|
 | Elwynn | **Kobold Candlesmoke**: Blight orbs fall in at 0.6 weight | x6.2 / x4.6 | 8 | 150 |
 | Westfall | **Scorched Fields**: Heal orbs fall half as often | x5.5 / x2.2 | 12 | 300 |
+| Ragefire Chasm | **Searing Frenzy** (the restless rule): every enemy's countdown is 1 shorter; the Earthborer opens with 3 Poison orbs | x2.4 / x1.8 | 14 | 400 |
 | Deadmines | **Fog of the Foundry**: -1 s move time, boss combo shields need +1 combo | x2.35 / x1.95 | 16 | 500 |
 | Shadowfang | **Blood Moon**: every enemy enrages the first time it drops below 3/4 HP | x1.1 / x1.1 | 20 | 700 |
 | Blackfathom | **The Tide Rises**: every flood lasts one turn longer | x1 / x1 | 24 | 850 |
+| The Stockade | **The Riot** (the bloodmoon rule): every enemy enrages the first time it drops below 3/4 HP; Bazil Thredd opens in a smokescreen over 5 orbs | x1 / x1 | 25 | 925 |
 | Gnomeregan | **Fallout**: Blight falls in at 0.02 weight, and every bomb fuse is 1 turn shorter (never below 1) | x1 / x1 | 25 | 1,000 |
 
 The multipliers are per dungeon, set from the balance sim, not a flat x1.6 / x1.35. Shadowfang's is small because its normal
 numbers are already tuned for evolved leaders, and Blackfathom's and Gnomeregan's are smaller still because their modifiers do more: a x1.1 / x1.05
 bump alone cost the sim's Kobold and Murloc squads 10 to 20 points, and Fallout's Blight cost the Peon squad 25 (Revision 7.1: the Blackfathom Heroic is x1.05 / x1 and
 Gnomeregan's x1 / x1, so its modifier is the whole Heroic). The Tide Rises adds a turn rather than a row because the count on every flooded cell
-shows it, and it works the same for the Aquamancer's random cells. A spare modifier `restless` (enemy countdowns 1 lower) exists in the engine
-but no dungeon uses it.
+shows it, and it works the same for the Aquamancer's random cells. The modifier `restless` (enemy countdowns 1 lower) waited in the engine
+until Ragefire Chasm's Heroic used it (#69).
 
 ## Starting over
 
@@ -483,7 +505,11 @@ never pays the same quest, level or boss twice and never refills a week's cap. T
   The trophy is cross-dungeon: Tidehunter needs Foe Reaper Core (Westfall), Geomancer Hogger's Paw (Elwynn), Orc Peon VanCleef's Bandana (Deadmines).
   Trophies drop on a dungeon's first normal clear only. Shadowfang's Arugal's Gnarled Staff evolves Wolf Master Nandos into Packleader Nandos by the same
   rule (level 12, the staff, 1,000 gold). Blackfathom's Fathom Core evolves the Blackfathom Sea Witch into Lady Sarevess (1,200 gold), and Gnomeregan's
-  Thermaplugg's Gyro-Core evolves the Mechano-Tank into Crowd Pummeler 9-60 (1,400 gold). The dungeon cards and the Results trophy line name the creature a trophy evolves.
+  Thermaplugg's Gyro-Core evolves the Mechano-Tank into Crowd Pummeler 9-60 (1,400 gold). Since #69 two trophies evolve contract creatures:
+  Ragefire Chasm's Searing Blade Grimoire turns the Twilight Flamecaller into the Twilight Invoker (700 gold; *Searing Pact*: Twilight HP x1.3,
+  ATK x2, x3 with Fire and Shadow matched; *Searing Ritual*: the team attacks as Fire for 2 turns and 4 Fire orbs), and the Stockade's Warden's
+  Key Ring turns the Defias Conjurer into the Defias Ringleader (1,300 gold; *Ringleader*: Defias HP x1.3, ATK x2, x3 with Fire and Shadow
+  matched; *Firebrand*: Holy to Fire and 3 Shadow orbs). The dungeon cards and the Results trophy line name the creature a trophy evolves.
 - **Evolved leader before hard content (Revision 6):** the Shadowfang, Blackfathom and Gnomeregan cards and every Heroic face say "Best with an evolved leader" while the team's leader
   is not an evolved form; when some creature can evolve right now the note is a link to Team. The sim shows why: Heroic Westfall and later, and normal
   Shadowfang, are 20 to 60 points easier with the evolved leader.
@@ -498,9 +524,11 @@ never pays the same quest, level or boss twice and never refills a week's cap. T
   |---|---|---|---|
   | Elwynn | 7 turns | no Fire creatures (main or sub, helper included) | 50 / 75 / 75 |
   | Westfall | 7 | one family only | 100 / 150 / 150 |
+  | Ragefire Chasm | 10 | no Fire creatures (main or sub, helper included) | 125 / 200 / 200 |
   | Deadmines | 12 | no healers (no creature whose active heals) | 150 / 250 / 250 |
   | Shadowfang | 12 | no Shadow creatures | 200 / 350 / 350 |
   | Blackfathom | 14 | no Frost creatures | 250 / 400 / 400 |
+  | The Stockade | 10 | one family only | 275 / 425 / 425 |
   | Gnomeregan | 9 | bring at most 4 creatures (helper included) | 300 / 450 / 450 |
   | The Proving Grounds | none (Cleared only) | none | 250 / - / - |
 
@@ -598,10 +626,11 @@ stays quiet. A Heroic that has paid this week, like a boss that has paid today, 
 **Sizing.** A recruit draw costs 5 Candles, a continue 2, an evolution material 2 and three supplies 1. An hour of questing is roughly 75
 kills (150 points), 10 quests (250), 3 new areas (30) and part of a level (20): 450 points, 4 to 5 Candles, about one
 draw. A dungeon run is 5 bosses (5 Candles), about 120 kills at 1 point (1) and a turn-in or two: 6 to 7, a bit more.
-Inside the addon, the seven dungeons and Adventurer Rank hold 71 Candles once (a veteran can reach all of them, see "Stages inside dungeons"): 21 from the dungeons' first clears;
-14 from stage first clears, one for each lead-up stage (#64); 25 from medals (four in each of the six chain dungeons, Heroic
-included, and the Proving Grounds' Cleared); and 11 from rank milestones (#65). That is 14 draws at 5 Candles, up from 9 (46 before stages and rank).
-Then up to 12 a week from the six Heroics, 14 a week from the first win of each day and 1 a week from a new Proving Grounds best.
+Inside the addon, the nine dungeons and Adventurer Rank hold 90 Candles once (a veteran can reach all of them, see "Stages inside dungeons" and
+"Ragefire Chasm and the Stockade"): 27 from the dungeons' first clears; 19 from stage first clears, one for each lead-up stage (#64); 33 from medals
+(four in each of the eight chain dungeons, Heroic included, and the Proving Grounds' Cleared); and 11 from rank milestones (#65). That is 18 draws
+at 5 Candles, up from 14 (71 before Ragefire Chasm and the Stockade, 46 before stages and rank).
+Then up to 16 a week from the eight Heroics, 14 a week from the first win of each day and 1 a week from a new Proving Grounds best.
 The rank grants are outside the weekly caps. `tests/stages_test.lua` derives the total from the content and the rank milestones.
 
 **Content far below you pays nothing.** A grey kill has no experience line, so it never pairs. A boss whose level was
@@ -644,9 +673,9 @@ that the player took part in a battleground; the cap of 6 a week is the guard. (
 Each completed run gives Rank EXP equal to its base creature XP, including the usual first-clear and Heroic bonuses.
 A loss or abandon gives the XP the run keeps. Rank starts at 1 and needs `50 + 12 * (rank - 1)` EXP for the next
 rank. Rank 10 takes 882 total EXP, about an Elwynn first clear and three repeats. Rank 30 takes 6,322 EXP.
-A first clear of each of the six main dungeons totals 8,500 EXP, enough for Rank 35 before any Rested bonus. With stages
-(#64) a new player also first-clears the 14 lead-up stages on the way, 3,285 EXP more: 11,785 EXP, Rank 41, before any
-repeats or Rested. Elwynn's three stages and its main stage give 475 EXP (Rank 6), so Rank 10 now lands in Westfall.
+A first clear of each of the eight main dungeons totals 11,460 EXP, enough for Rank 41 before any Rested bonus (8,500 and Rank 35
+for the six before #69). With stages (#64) a new player also first-clears the 19 lead-up stages on the way, 5,140 EXP more: 16,600 EXP,
+Rank 50, before any repeats or Rested. Elwynn's three stages and its main stage give 475 EXP (Rank 6), so Rank 10 now lands in Westfall.
 Home shows Rank EXP beside Candles, with the next milestone in the tooltip. Results names the new rank and what it unlocked.
 Dungeon access follows the existing clear and medal rules. A lead-up stage run (#64) pays Rank EXP the same way, from its own
 XP (its boss and first-clear XP included), and spends a Rested charge like any other run.
@@ -680,8 +709,8 @@ has its own button in the nav strip, and a click on the Candle balance in the ti
 Gizzik's Prize-o-Matic (below). "Pool and rates" lists the whole pool with every creature's rate before anything is spent,
 and the list is built by the same function the roll uses (`Draws.pool`), so the odds on screen are the odds.
 
-**The pool** is every creature some enemy can drop, of 2 stars or more, in its base form: 25 today (17 two-star, 8
-three-star bosses), from every dungeon whether or not it is open yet. Left out:
+**The pool** is every creature some enemy can drop, of 2 stars or more, in its base form: 27 today (19 two-star, 8
+three-star bosses; the Molten Elemental and the Defias Insurgent joined with #69), from every dungeon whether or not it is open yet. Left out:
 - 1-star creatures. They drop at 12 to 15% per enemy in the first two dungeons, so an hour's Candles would be wasted on one.
 - Starter-only creatures and the seventeen contract-only ones (`contractOnly`, in `Content/Creatures.lua` and `Content/ActiveFx.lua`). Contracts
   are how those are earned, and a draw must not make the contract board pointless.
@@ -1929,6 +1958,14 @@ opens on it:
 - **The Proving Grounds:** a torchlit grandstand with its crowd under a dusk sky, Stormwind banners and the royal box; the
   arena wall with shields, a gatehouse, braziers, training dummies, weapon racks and target butts; raked sand with a chalk
   start line, footprints and straw.
+- **Ragefire Chasm (#69):** faceted basalt lit red from below, stalactites, thin lava veins and a lava fall pouring from a
+  cleft (floor 1's landmark), an opening onto the lava lake with crust plates and rising embers; basalt columns, the
+  Searing Blade's altar with a burning brazier between two cult standards, cooled lava boulders with glowing seams,
+  obsidian shards and trogg bones; cracked basalt plates with a crusted lava channel behind the feet line and ash drifts.
+- **The Stockade (#69):** grey-brown ashlar with damp streaks, four barred cells in round-arched recesses (the first one's
+  door torn open and hanging, floor 1's landmark), torches in iron brackets, chains with shackles; the stocks, an overturned
+  table and bench, the riot's barricade of crates under a Defias banner, straw heaps, buckets, a toppled weapon rack and
+  barrels; flagstones with an iron drain grate, blown straw and a puddle with a torch glint.
 - Speeds: far 0.25, middle 0.6, floor 1 (the battle prototype's ratios). The floor moves one stage width (400 px) per
   walk, so the far wall moves 100 px and the props 240 px.
 - The stage's light black shade covers only the plain tinted stage. Painted scenery shows at full strength: it is dark
@@ -1957,7 +1994,7 @@ Stone on its first clear (`docs/research/pad_progression.md` 1.2, 1.3). Each cha
   migration grants nothing, and Rank counts none of it. Each back-filled stage still pays its first clear, with its 1
   Candle, XP, gold and 100% boss recruit, on the player's first real win; that win replaces the mark with a real clear
   and does not announce "Next stage open" again. Home shows these stages as open with "First clear: 1 Candle", as for a
-  new player. So a veteran can reach all 71 one-time Candles, the 14 stage Candles included. An open dungeon that was not
+  new player. So a veteran can reach all 71 one-time Candles (90 since #69), the 14 stage Candles included. An open dungeon that was not
   cleared starts at its first stage. A run in progress plays on as the main stage.
 
 **Home.** A dungeon card shows its progress as a chip at the start of its info line ("Stage 2/4"). The card plays its
@@ -2004,10 +2041,74 @@ its helper, Shadowfang and later evolved with a helper):
 A stage takes 3 to 9 turns; its last floor 1 to 4.5. A stage floor pays an eighth to two fifths of a main floor's XP (Elwynn 5 or 10
 against 40, Westfall 20 or 25 against 70, Gnomeregan 80 against 210). On first clears alone Elwynn's stages take a new player from
 level 1 to 3, and Westfall's main stage is reached at level 8, the Deadmines' at 12 and Shadowfang's at 18, about the recommended
-levels the main stages are tuned at.
+levels the main stages are tuned at. (Before #69: Ragefire Chasm's first clears now come between Westfall and the Deadmines, see
+"Ragefire Chasm and the Stockade".)
 
 Replays the sim does not see: The Mine ends on Rhahk'Zor, so his 25% repeat drop can be farmed in a shorter run than the whole
 Deadmines, and every stage win adds 1 contract progress like any other victory. Both are kept on purpose: a 3-star recruit is
 still a long farm, and short wins feeding the contract fit PAD's quick stamina runs. The stage names Northshire Valley,
 Fargodeep Mine, Crystal Lake, The Molsen Farm and Jangolode Mine come from the research; The Longshore, The Goblin Foundry,
 Ironclad Cove, The Forgotten Pool and Hall of Gears are Classic place names from memory, not from repo data.
+
+## Ragefire Chasm and the Stockade (#69)
+
+Two Classic dungeons join the chain where their mobs' levels fit (`docs/research/pad_progression.md` 4.4): **Ragefire
+Chasm** after Westfall (recommended 9; Classic mobs 13 to 16) and **the Stockade** after Blackfathom Deeps (recommended 23;
+Classic mobs 23 to 29). Westfall now opens Ragefire Chasm, which opens the Deadmines; Blackfathom opens the Stockade, which
+opens Gnomeregan. Each is a stage chain like the others (#64). Their content is in `Content/RagefireStockade.lua`, their
+dungeon entries in `Content/Dungeons.lua`.
+
+| Dungeon | Stages (recommended level) | Bosses | Recruit | Trophy |
+|---|---|---|---|---|
+| Ragefire Chasm | The Trogg Tunnels (8), The Searing Blade's Den (8), Ragefire Chasm (9) | Oggleflint, Jergosh the Invoker, then Bazzalan and Taragaman the Hungerer on the main stage | Molten Elemental (2 stars, Fire/Nature), 15% from the Molten Elemental | Searing Blade Grimoire: the Twilight Flamecaller becomes the Twilight Invoker |
+| The Stockade | The Long Hall (22), The East Cells (22), The West Cells (23), The Stockade (23) | Targorr the Dread, Kam Deepfury, Hamhock, then Dextren Ward and Bazil Thredd on the main stage (elite Bruegal Ironknuckle) | Defias Insurgent (2 stars, Holy), 15% from the Defias Insurgent | Warden's Key Ring: the Defias Conjurer becomes the Defias Ringleader |
+
+- **Enemies.** 23 new definitions, 12 in Ragefire and 11 in the Stockade, every display verified by
+  `tools/extract/build_assets.py`. Five are new meshes (the Earthborer's worm, Bazzalan's satyr, Taragaman's felguard,
+  Targorr's light orc warrior, Hamhock's ogre mage); the rest use meshes we already ship, and the Searing Blade Warlock
+  brings the verified voidwalker. Colours follow their Classic spells (see "Lore liberties"). Bosses recruit nothing.
+- **Cell doors (the Stockade).** Every prisoner opens by locking 2 orbs (*Cell Door*, a preemptive). A match frees a locked
+  orb as always, and every lock still on the board opens when the floor is cleared ("The cells open", the dungeon's `cells`
+  rule). Below half HP Bazil Thredd locks 6 orbs (*Lockdown*). The Defias Insurgent's *Jailbreak* and the Purification
+  Draught unlock every orb, and the card's tip and a first-floor hint say so.
+- **Ragefire Chasm** brings poison (Curse of Agony, Immolate, Deadly Poison), Curse of Weakness and Taragaman's *Fire Nova*,
+  a x2.6 hit on a 3-turn countdown. Its Heroic uses the restless rule: every countdown is 1 shorter.
+- **Save v11.** A profile past an inserted dungeon (the dungeon before it cleared, or the dungeon after it already open)
+  finds it open at its first stage. Nothing is granted and no stage record is written, so every first clear, Candle, medal
+  and trophy is still there to win, and Rank counts none of it. Nothing the profile had open closes, and a run in progress
+  plays on.
+- **One-time Candles.** 19 more than the 71 before: 6 from two first clears, 8 from medals, 5 from lead-up stages. 90 in all.
+- **Levels on the way.** First clears alone take a new player from Westfall (about level 10) through Ragefire's 1,330 XP to
+  about 14 at the Deadmines' first stage and 16 at its main stage, where it was 12 before. The Deadmines' rows are tuned at
+  12, so that dungeon now plays a little easier for a player who clears everything once.
+
+**Pacing** (`bash tools/sim/par.sh 30 160 "ragefire|stockade|trogg_tunnels|searing_den|long_hall|east_cells|west_cells"`, and
+`"ragefire heroic|stockade heroic"`). `docs/research/pad_difficulty.md` sets no band for these two, so their targets are taken
+from their neighbours: Ragefire 90 to 97 (between Westfall's 95 to 100 and the Deadmines' 85 to 95) with the squad and its
+recruit at L9, the Stockade 60 to 80 (Blackfathom 65 to 80, Gnomeregan 60 to 80) with the evolved leader and recruit at L23.
+Every older row of the default and Heroic tables is byte-identical to 7e9e774. The new rows come after them and draw their
+adventurers from the chain with the two dungeons in it. The enemies carry the first draft's stats x1.15 HP / x1.1 ATK in
+Ragefire and x1.25 / x1.2 in the Stockade, set with `DUNGEON_MULT`: at x1 Ragefire's recruit rows won 100 / 100 / 100 and the
+Stockade's evolved rows 97 / 97 / 80; at x1.3 / x1.2 Ragefire fell to 87 / 93 / 87, and at x1.35 / x1.25 the Stockade to
+83 / 60 / 60.
+
+| Row (Murloc / Kobold / Peon) | Win % | Turns per win |
+|---|---|---|
+| Ragefire L9, squad and recruit (the target) | 93 / 90 / 100 | 10.9 / 11.7 / 11.2 |
+| Ragefire L8 and L10, squad and recruit | 93 / 93 / 90 and 100 / 93 / 97 | 10.6 to 11.8 |
+| Ragefire L9, squad alone | 67 / 70 / 87 | 12.2 / 14.1 / 11.7 |
+| The Stockade L23, evolved leader and recruit (the target) | 83 / 60 / 83 | 9.6 / 17.2 / 13.4 |
+| The Stockade L22 and L24, evolved | 83 / 67 / 77 and 87 / 53 / 83 | 9.5 to 16.6 |
+| The Stockade L23, leader not evolved | 73 / 3 / 27 | |
+| Ragefire's stages | 100 / 100 / 100 each | 3.7 to 6.0 |
+| The Long Hall, the East Cells, the West Cells | 97 / 100 / 90, 100 / 100 / 100, 97 / 80 / 87 | 4.6 to 9.0 |
+| Heroic Ragefire L14 and L16, evolved | 60 / 70 / 47 and 60 / 87 / 60 | 9.3 to 11.4 |
+| Heroic Stockade L25, evolved | 90 / 43 / 70 | 10.1 / 17.0 / 12.8 |
+
+Turns per floor sit inside the research's ranges (a normal floor 1.3 to 2.8, an elite or mid boss 2.0 to 3.2, the last boss
+2.5 to 4.8). A squad alone in Ragefire sits up to 23 points under the band, as the Deadmines' squads alone do (73 / 83 / 57).
+In the Stockade the squads spread as they do in Gnomeregan (93 / 57 / 73): the Murloc squad meets its two-colour x3 easily
+and the Kobold squad's Fire-only damage is slow. Without the evolved leader the Kobold and Peon squads hardly win (3 and 27),
+which the card's "Best with an evolved leader" says. The Heroics: Ragefire x2.4 / x1.8 (x2.7 / x2.0 put the evolved
+leaders at 30 to 43 at L14; the Deadmines' Heroic is x2.35 / x1.95); the Stockade x1 / x1 with The Riot carrying it, like
+Gnomeregan's Heroic (80 / 43 / 67).

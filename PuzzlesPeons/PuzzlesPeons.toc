@@ -50,6 +50,7 @@ Content\ActiveFx.lua
 Content\Enemies.lua
 Content\Dungeons.lua
 Content\Items.lua
+Content\RagefireStockade.lua
 Content\TeamBadges.lua
 Content\Evolutions.lua
 Content\EvolutionSkills.lua

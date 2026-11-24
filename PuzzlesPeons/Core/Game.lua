@@ -560,6 +560,12 @@ local function advanceIfCleared(db, rng, events, now)
     finishRun(db, "victory", events, { now = now })
     return true
   end
+  -- #69: a dungeon with `cells` (the Stockade) opens every orb still locked before the next floor spawns.
+  local def = ns.Dungeons[run.dungeon]
+  if def and def.cells and type(run.board) == "table" then
+    local opened = ns.Board.unlockAll(run.board)
+    if #opened > 0 then events[#events + 1] = { type = "cellsOpen", floor = run.floor, cells = opened } end
+  end
   run.floor = run.floor + 1
   -- Floor-scoped statuses on the team carry over; enemy-side state is per floor.
   ns.Run.spawnFloor(run, rng, events, run.firstClear)

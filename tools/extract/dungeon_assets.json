@@ -209,6 +209,167 @@
       "icon": "undead",
       "npc": 1568,
       "display": 1582
+    },
+    {
+      "key": "ragefireTrogg",
+      "name": "Ragefire Trogg",
+      "icon": "trogg",
+      "npc": 11318,
+      "display": 11609
+    },
+    {
+      "key": "ragefireShaman",
+      "name": "Ragefire Shaman",
+      "icon": "trogg",
+      "npc": 11319,
+      "display": 11610
+    },
+    {
+      "key": "earthborer",
+      "name": "Earthborer",
+      "icon": "worm",
+      "npc": 11320,
+      "display": 11010
+    },
+    {
+      "key": "moltenElemental",
+      "name": "Molten Elemental",
+      "icon": "earthElemental",
+      "npc": 11321,
+      "display": 2075
+    },
+    {
+      "key": "searingBladeCultist",
+      "name": "Searing Blade Cultist",
+      "icon": "curse",
+      "npc": 11322,
+      "display": 11434
+    },
+    {
+      "key": "searingBladeEnforcer",
+      "name": "Searing Blade Enforcer",
+      "icon": "peon",
+      "npc": 11323,
+      "display": 11430
+    },
+    {
+      "key": "searingBladeWarlock",
+      "name": "Searing Blade Warlock",
+      "icon": "voidwalker",
+      "npc": 11324,
+      "display": 11438
+    },
+    {
+      "key": "oggleflint",
+      "name": "Oggleflint",
+      "icon": "trogg",
+      "npc": 11517,
+      "display": 11611
+    },
+    {
+      "key": "jergoshTheInvoker",
+      "name": "Jergosh the Invoker",
+      "icon": "curse",
+      "npc": 11518,
+      "display": 11429
+    },
+    {
+      "key": "bazzalan",
+      "name": "Bazzalan",
+      "icon": "satyr",
+      "npc": 11519,
+      "display": 2007
+    },
+    {
+      "key": "taragamanTheHungerer",
+      "name": "Taragaman the Hungerer",
+      "icon": "felguard",
+      "npc": 11520,
+      "display": 7970
+    },
+    {
+      "key": "targorrTheDread",
+      "name": "Targorr the Dread",
+      "icon": "orcWarrior",
+      "npc": 1696,
+      "display": 517
+    },
+    {
+      "key": "kamDeepfury",
+      "name": "Kam Deepfury",
+      "icon": "darkIron",
+      "npc": 1666,
+      "display": 825
+    },
+    {
+      "key": "dextrenWard",
+      "name": "Dextren Ward",
+      "icon": "defias",
+      "npc": 1663,
+      "display": 2149
+    },
+    {
+      "key": "defiasCaptive",
+      "name": "Defias Captive",
+      "icon": "defias",
+      "npc": 1707,
+      "display": 2144
+    },
+    {
+      "key": "defiasConvict",
+      "name": "Defias Convict",
+      "icon": "defias",
+      "npc": 1711,
+      "display": 2145
+    },
+    {
+      "key": "defiasInmate",
+      "name": "Defias Inmate",
+      "icon": "defias",
+      "npc": 1708,
+      "display": 2146
+    },
+    {
+      "key": "defiasInsurgent",
+      "name": "Defias Insurgent",
+      "icon": "defias",
+      "npc": 1715,
+      "display": 2147
+    },
+    {
+      "key": "defiasPrisoner",
+      "name": "Defias Prisoner",
+      "icon": "defias",
+      "npc": 1706,
+      "display": 2148
+    },
+    {
+      "key": "bazilThredd",
+      "name": "Bazil Thredd",
+      "icon": "stockade",
+      "npc": 1716,
+      "display": 1621
+    },
+    {
+      "key": "hamhock",
+      "name": "Hamhock",
+      "icon": "ogreMage",
+      "npc": 1717,
+      "display": 3250
+    },
+    {
+      "key": "bruegalIronknuckle",
+      "name": "Bruegal Ironknuckle",
+      "icon": "darkIron",
+      "npc": 1720,
+      "display": 2142
+    },
+    {
+      "key": "twilightElementalist",
+      "name": "Twilight Elementalist",
+      "icon": "fireElemental",
+      "npc": 4814,
+      "display": 2890
     }
   ],
   "icons": {
@@ -232,7 +393,14 @@
     "threshadon": "ability_hunter_pet_crocolisk",
     "gnomePortrait": "achievement_character_gnome_male",
     "darkIron": "achievement_character_dwarf_male",
-    "basilisk": "inv_misc_monsterscales_03"
+    "basilisk": "inv_misc_monsterscales_03",
+    "worm": "ability_hunter_pet_worm",
+    "satyr": "ability_rogue_dualweild",
+    "felguard": "spell_shadow_summonfelguard",
+    "orcWarrior": "ability_racial_bloodrage",
+    "ogreMage": "spell_nature_bloodlust",
+    "stockade": "achievement_boss_bazil_thredd",
+    "lava": "spell_fire_volcano"
   },
   "sounds": {
     "nagaAggro": "sound/creature/naga/nagaaggro.ogg",
@@ -287,6 +455,12 @@
     "harvestWatcher": "Lore pass: the contract Harvest Watcher's own display; the Harvest Reaper form uses Harvest Reaper 379.",
     "murlocTidecaller": "Lore pass: the Tidecaller's own display, replacing Old Murk-Eye's.",
     "wailingBanshee": "Lore pass: the Stratholme Wailing Banshee's own display, replacing Tormented Spirit's.",
-    "undertakerMordo": "Lore pass: a Forsaken (Undead player mesh) worker for the Forsaken Gravedigger, replacing the Scourge zombie 1200. The HD outfit (CreatureDisplayInfoExtra 142) needs a client check."
+    "undertakerMordo": "Lore pass: a Forsaken (Undead player mesh) worker for the Forsaken Gravedigger, replacing the Scourge zombie 1200. The HD outfit (CreatureDisplayInfoExtra 142) needs a client check.",
+    "earthborer": "#69: worm.m2, a new mesh (Ragefire Chasm). Framing and animations need a client check.",
+    "bazzalan": "#69: satyr.m2, a new mesh (Ragefire Chasm boss). Framing and animations need a client check.",
+    "taragamanTheHungerer": "#69: felguard.m2, a new mesh (Ragefire Chasm final boss). Framing and animations need a client check.",
+    "targorrTheDread": "#69: orcmalewarriorlight.m2, a new mesh (Stockade boss). Framing and animations need a client check.",
+    "hamhock": "#69: ogremage.m2, a new mesh (Stockade boss). Framing and animations need a client check.",
+    "twilightElementalist": "#69: the Twilight Invoker (the Twilight Flamecaller evolved with the Ragefire trophy) wears a Twilight Elementalist display (orcmale_hd)."
   }
 }

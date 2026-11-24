@@ -62,6 +62,21 @@ ns.StageArt = {
       { tex = DIR .. "gnomeregan_floor", width = 512, height = 128, y = 88, speed = 1 },
     },
   },
+  -- #69: Ragefire Chasm's lava caves and the Stockade's cell block (tools/art/stage/ragefire.py, stockade.py).
+  ragefire = {
+    layers = {
+      { tex = DIR .. "ragefire_far", width = 1024, height = 128, y = 0, speed = 0.25 },
+      { tex = DIR .. "ragefire_mid", width = 1024, height = 128, y = 0, speed = 0.6 },
+      { tex = DIR .. "ragefire_floor", width = 512, height = 128, y = 88, speed = 1 },
+    },
+  },
+  stockade = {
+    layers = {
+      { tex = DIR .. "stockade_far", width = 1024, height = 128, y = 0, speed = 0.25 },
+      { tex = DIR .. "stockade_mid", width = 1024, height = 128, y = 0, speed = 0.6 },
+      { tex = DIR .. "stockade_floor", width = 512, height = 128, y = 88, speed = 1 },
+    },
+  },
   proving_grounds = {
     layers = {
       { tex = DIR .. "proving_grounds_far", width = 1024, height = 128, y = 0, speed = 0.25 },
