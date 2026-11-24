@@ -9,7 +9,7 @@ local IDOL = "idol_of_awakening"
 
 local function newDb(starter)
   local db = Game.init(nil)
-  Game.chooseStarter(db, starter or "murloc")
+  Game.chooseStarter(db, starter or "murloc"); T.openStages(db.profile)
   db.profile.tutorial.drag = true
   return db
 end

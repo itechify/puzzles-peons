@@ -19,6 +19,7 @@ Core\Awaken.lua
 Core\Combat.lua
 Core\Skills.lua
 Core\Run.lua
+Core\Stages.lua
 Core\Profile.lua
 Core\Progression.lua
 Core\Economy.lua
@@ -94,6 +95,7 @@ UI\SelfCheck.lua
 UI\Screens\Home.lua
 UI\Screens\Home\LeaderNote.lua
 UI\Screens\Home\Dungeons.lua
+UI\Screens\Home\Stages.lua
 UI\Screens\Home\List.lua
 UI\Screens\Home\Contracts.lua
 UI\Screens\Home\Supplies.lua

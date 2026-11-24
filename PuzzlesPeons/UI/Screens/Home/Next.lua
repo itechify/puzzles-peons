@@ -42,7 +42,11 @@ local function goalShort(goal)
   end
   if goal.kind == "evolve" and goal.key then return D.name(goal.key) .. " can evolve! Open Team." end
   if goal.kind == "contract" and not goal.contract then return "Pick a recruitment contract." end
-  if goal.kind == "dungeon" and goal.target then return "Clear " .. D.dungeonName(goal.target) .. "." end
+  if goal.kind == "dungeon" and goal.target then
+    -- #64: the next stage of an open dungeon, by its own name.
+    local _, stageName = D.stageOf and D.stageOf(goal.target, goal.stage)
+    return "Clear " .. (stageName or D.dungeonName(goal.target)) .. "."
+  end
   if goal.kind == "rank" and goal.target and goal.rank then
     return "Reach rank " .. goal.rank .. " in " .. D.dungeonName(goal.target) .. "."
   end

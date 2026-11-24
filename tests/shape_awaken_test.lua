@@ -163,7 +163,7 @@ end)
 
 T.test("a real move: Two-Pronged Attack marks the board's combo and makes its own attack event", function()
   local db = Game.init(nil)
-  Game.chooseStarter(db, "kobold")
+  Game.chooseStarter(db, "kobold"); T.openStages(db.profile)
   db.profile.tutorial.drag = true
   Game.startRun(db, "elwynn", 31)
   local run = db.run
@@ -213,7 +213,7 @@ T.test("content: every new awakening is carried by some creature; Heroic Arugal 
   T.eq(ns.Enemies.archmage_arugal.heroicTeamAction, "arugal_awoken_bind")
   -- A Heroic Shadowfang run reaching Arugal starts his floor with the awakenings off.
   local db = Game.init(nil)
-  Game.chooseStarter(db, "kobold")
+  Game.chooseStarter(db, "kobold"); T.openStages(db.profile)
   db.profile.tutorial.drag = true
   db.profile.dungeons.shadowfang = { unlocked = true, clears = 1 }
   T.ok((Game.startRun(db, "shadowfang", 9)))

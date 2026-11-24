@@ -88,10 +88,10 @@ end
 local function levelNote(res)
   local D = UI.Data
   local def = D.dungeon(res.dungeon)
-  local recommended = def and def.recommended or 1
+  local recommended = res.recommended or (def and def.recommended) or 1   -- #64: the stage's level
   local teamLevel, members = D.teamLevel()
   if members > 0 and teamLevel < recommended - 1 then
-    return "Your team is level " .. fmtInt(teamLevel) .. " and " .. res.dungeonName .. " recommends " ..
+    return "Your team is level " .. fmtInt(teamLevel) .. " and " .. (res.placeName or res.dungeonName) .. " recommends " ..
       fmtInt(recommended) .. ": train, or replay an earlier dungeon."
   end
   return nil
@@ -206,10 +206,10 @@ function tipBody(res)
   end
 
   local def = D.dungeon(res.dungeon)
-  local recommended = def and def.recommended or 1
+  local recommended = res.recommended or (def and def.recommended) or 1   -- #64: the stage's level
   local teamLevel, members = D.teamLevel()
   if members > 0 and teamLevel < recommended - 1 then
-    return "Your team averages level " .. fmtInt(teamLevel) .. " and " .. res.dungeonName .. " recommends level " ..
+    return "Your team averages level " .. fmtInt(teamLevel) .. " and " .. (res.placeName or res.dungeonName) .. " recommends level " ..
       fmtInt(recommended) .. ". Train on the Team screen, or replay an earlier dungeon for XP."
   end
   if hit and share >= BIG_HIT then

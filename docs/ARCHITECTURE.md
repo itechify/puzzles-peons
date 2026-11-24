@@ -1110,3 +1110,39 @@ previews are presentation-pass hooks; this core patch does not edit those screen
   measured seam score; `tools/art/stage_shots.mjs` draws the layers into the real battle stage in the emulator for the drafts.
 - **Checks.** `tests/stage_art_test.lua` (shape, power-of-two sizes, back-to-front speeds, the floor under the feet line) and
   `tools/check_paths.py` (each listed texture exists as a 32-bit TGA with its PNG twin, at the entry's size).
+
+## Stages inside dungeons (#64)
+
+`Core/Stages.lua` (pure) owns the stage model; `Content/Dungeons.lua` gives a chain dungeon `stages = { leadUp..., { main =
+true } }`. A lead-up entry is `{ key, name, recommended, blurb, floors, rewards }`; its key is unique and never a dungeon key.
+The main stage's key is the dungeon key and its floors, rewards and level are the dungeon's own tables.
+
+- `Stages.list(dk)` (every stage in play order, built per call), `Stages.get(dk, stageKey)` (nil or the dungeon key = the
+  main stage; an index works too), `Stages.ofRun(run)`, `Stages.floors(run)`, `Stages.rewards(run)`, `Stages.runKey(stage)`
+  (nil for the main stage).
+- Progress: the main stage is `profile.dungeons[dk].clears / best`; a lead-up stage is
+  `profile.dungeons[dk].stages[stageKey] = { clears, best }` (optional; `Stages.repair` cleans it from `Profile.repair`, and
+  unknown keys are kept). `Stages.cleared(p, dk, key)` is the only test: a cleared main stage counts every stage cleared.
+  `Stages.isOpen` (dungeon unlocked, and the stage before cleared), `Stages.frontier` (what a card plays),
+  `Stages.progress`, `Stages.stats`, `Stages.markCleared` (Save v10), `Stages.recordWin`.
+- A run carries `run.stage` = the lead-up stage key, nil on the main stage (so every run saved before stages is a
+  main-stage run). `Run.new`, `Run.floorEnemies`, `Run.validate` (an unknown stage is refused, and Game.init ends that run
+  safely), `advanceIfCleared` and `continueInfo` read the stage.
+- `Game.startRun(db, dk, seed, { stage = key })`: nil is the main stage; refuses `unknownStage`, `heroicStage` (Heroic is
+  the main stage's only) and `stageLocked`, after `locked`. A lead-up stage's default seed hashes its key too; the main
+  stage's seed is unchanged. `runStart` carries `stage`.
+- `finishRun`: `rewards.stage` (nil on the main stage) and, on a lead-up stage's first clear, `rewards.unlockedStage` (the
+  next stage's key). Medals, medalsMissed, the dungeon unlocks (`unlock`, `openedBy`) and the score happen only on the main
+  stage (`main` in the code). A lead-up stage's first clear pays `Stages.FIRST_CLEAR_CANDLES` through
+  `Economy.grant(db, "firstClear", "clear:<dk>:<stageKey>", 1, ...)`; the stage record is the lasting guard (the key
+  expires after a week). The ledger detail "dk:stageKey" reads as the stage's name (`Describe.currencySource`).
+- `Describe.dungeonDrops(dk, profile, stageKey)` and `Game.likelyDrops(db, dk, stageKey)` take an optional stage.
+- `Game.nextGoal`: an open dungeon whose current stage is a lead-up stage gives `{ kind = "dungeon", target, stage }`.
+- UI: `UI.Data.stages(dk)`, `currentStage`, `frontierStage`, `stageOf`, `placeName`, `stageCandles`; `D.run().title` is a
+  lead-up stage's own name (the Continue banner and Settings); `D.startRun(dk,
+  heroic, stage)` plays the frontier stage when no stage is given. `UI/Screens/Home/Stages.lua` draws the chip and the stage
+  list (`screen.stagePanel`, `screen.stagesOpen`; UI state only, so a `/reload` closes it). The battle view model has
+  `stage`, and the boss pips and alert read the stage's floors. `D.result()` adds `stage`, `stageName`, `unlockedStage`,
+  `unlockedStageName`, `title`, `placeName` and `recommended`.
+- Tests and tools: `tests/stages_test.lua`; `T.openStages(p)` for a test about another system that plays a main stage;
+  `PP_PROBE.clearStages(dk)` for such a scenario; the sim's `stage:<key>` rows come after every older row.

@@ -6,7 +6,7 @@ local Game, Profile, Book, Save, P = ns.Game, ns.Profile, ns.Book, ns.Save, ns.P
 
 local function newDb(starter)
   local db = Game.init(nil)
-  Game.chooseStarter(db, starter or "murloc")
+  Game.chooseStarter(db, starter or "murloc"); T.openStages(db.profile)
   db.profile.tutorial.drag = true
   return db
 end

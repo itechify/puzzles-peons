@@ -25,7 +25,7 @@ end
 -- Builds the view-model from db.run (plain copies; presentation advances it from events).
 local function vmFromRun(run)
   return {
-    dungeon = run.dungeon, floor = run.floor, floors = run.floors, turn = run.turn,
+    dungeon = run.dungeon, stage = run.stage, floor = run.floor, floors = run.floors, turn = run.turn,
     hp = run.hp, maxHp = run.maxHp, rcv = run.rcv,
     team = deepCopy(run.team or {}), enemies = deepCopy(run.enemies or {}),
     status = deepCopy(run.status or {}), target = run.target,

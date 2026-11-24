@@ -29,6 +29,7 @@ Textures:
   badge.tga        64x64   countdown badge plate
   pointer.tga      64x64   tutorial pointer (gauntlet arrow)
   chevron.tga      32x32   white chevron (path guide arrows, strong/weak arrows; rotate)
+  tick.tga         32x32   white check mark with a dark rim (a cleared stage on the Home stage list, #64; tint)
   bar.tga          128x16  white glossy bar fill (tint)
   stage.tga        256x256 greyscale battle stage backdrop (tint per zone)
   hazard.tga       64x32   red and dark hazard stripes at 45 degrees, tiling left to right (the boss WARNING bands, #59)
@@ -892,6 +893,22 @@ def make_chevron():
     return down(alpha_only(m), 32)
 
 
+def make_tick():
+    """A check mark for a cleared stage (#64): a thick white tick over a slightly wider dark rim, so it reads on leather
+    and on the light row tint alike. The UI tints it (SetVertexColor), which darkens the rim with it."""
+    N = 32 * SS
+    pts = [(N * 0.18, N * 0.54), (N * 0.40, N * 0.76), (N * 0.84, N * 0.24)]
+    rim = Image.new("L", (N, N), 0)
+    ImageDraw.Draw(rim).line(pts, fill=255, width=int(N * 0.24), joint="curve")
+    rim = rim.filter(ImageFilter.GaussianBlur(SS * 0.6))
+    core = Image.new("L", (N, N), 0)
+    ImageDraw.Draw(core).line(pts, fill=255, width=int(N * 0.14), joint="curve")
+    img = Image.new("RGBA", (N, N), (40, 26, 8, 0))
+    img.putalpha(rim)
+    img.alpha_composite(alpha_only(core))
+    return down(img, 32)
+
+
 def make_bar():
     W, H = 128, 16
     img = Image.new("RGBA", (W, H))
@@ -964,7 +981,7 @@ def main():
         ("tape", make_tape), ("spinner", make_spinner),
         ("glow", make_glow), ("ring", make_ring), ("flash", make_flash), ("spark", make_spark),
         ("dropshadow", make_shadow), ("cell", make_cell), ("portrait_ring", make_portrait_ring),
-        ("badge", make_badge), ("pointer", make_pointer), ("chevron", make_chevron), ("bar", make_bar),
+        ("badge", make_badge), ("pointer", make_pointer), ("chevron", make_chevron), ("tick", make_tick), ("bar", make_bar),
         ("stage", make_stage), ("hazard", make_hazard),
     ]
     only = set(sys.argv[1:])

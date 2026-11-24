@@ -22,7 +22,9 @@ local function rewardMult(run)
 end
 Game._rewardMult = rewardMult
 
-local function isFirstClear(profile, dungeonKey)
+local function isFirstClear(profile, dungeonKey, stageKey)
+  -- #64: a lead-up stage's first clear is its own (Core/Stages.lua); the main stage's is the dungeon's, as before.
+  if stageKey ~= nil then return not ns.Stages.cleared(profile, dungeonKey, stageKey) end
   local d = profile.dungeons[dungeonKey]
   return not d or (d.clears or 0) == 0
 end
@@ -246,13 +248,17 @@ local function finishRun(db, result, events, opts)
   end
 
   local dungeon = ns.Dungeons[run.dungeon]
-  local rw = dungeon and dungeon.rewards or {}
+  -- #64: a lead-up stage (run.stage) pays its own rewards and first clear; medals, the trophy, the dungeon unlocks
+  -- and the score stay on the main stage (`main` below). Without stages every run is a main-stage run.
+  local stage = ns.Stages.ofRun(run)
+  local main = stage == nil or stage.main
+  local rw = (stage and stage.rewards) or (dungeon and dungeon.rewards) or {}
   local earned = type(run.earned) == "table" and run.earned or {}
   local floorXp = tonumber(earned.xp) or 0
   local floorGold = tonumber(earned.gold) or 0
   local victory = result == "victory"
   local heroic = ns.Run.heroicSpec(run) -- Revision 4: the dungeon's heroic spec on a Heroic run, else nil
-  local firstClear = victory and (not heroic) and isFirstClear(p, run.dungeon)
+  local firstClear = victory and (not heroic) and isFirstClear(p, run.dungeon, run.stage)
 
   local xp, gold
   if victory then
@@ -266,7 +272,7 @@ local function finishRun(db, result, events, opts)
   if mult ~= 1 then xp, gold = math.floor(xp * mult), math.floor(gold * mult) end
 
   local rewards = {
-    result = result, runId = id, dungeon = run.dungeon, floor = run.floor, floors = run.floors,
+    result = result, runId = id, dungeon = run.dungeon, stage = run.stage, floor = run.floor, floors = run.floors,
     turns = run.turn, xp = xp, gold = gold, firstClear = firstClear or false,
     hp = tonumber(run.hp), maxHp = tonumber(run.maxHp),
     levelUps = {}, recruits = {}, items = {}, unlocked = nil, corrupt = opts.corrupt or nil,
@@ -386,7 +392,12 @@ local function finishRun(db, result, events, opts)
     p.dungeons[run.dungeon] = prog
     -- The best turn count stands next to the Swift medal's goal, so like Swift it ignores continued runs.
     local continued = (tonumber(run.continues) or 0) > 0
-    if heroic then
+    if not main then
+      -- #64: a lead-up stage keeps its own clears and best; its first clear opens the next stage.
+      ns.Stages.recordWin(prog, run.stage, run.turn, continued)
+      local nextStage = firstClear and stage and ns.Stages.list(run.dungeon)[stage.index + 1] or nil
+      if nextStage then rewards.unlockedStage = nextStage.key end
+    elseif heroic then
       -- Heroic clears count separately (Revision 4); clears/best (first clear, contracts) are untouched.
       prog.heroicClears = (tonumber(prog.heroicClears) or 0) + 1
       if not continued and (not prog.heroicBest or (run.turn or 0) < prog.heroicBest) then prog.heroicBest = run.turn end
@@ -394,7 +405,7 @@ local function finishRun(db, result, events, opts)
       prog.clears = (prog.clears or 0) + 1
       if not continued and (not prog.best or (run.turn or 0) < prog.best) then prog.best = run.turn end
     end
-    if dungeon and dungeon.unlock then
+    if main and dungeon and dungeon.unlock then
       local nxt = p.dungeons[dungeon.unlock] or { clears = 0 }
       if not nxt.unlocked then
         nxt.unlocked = true
@@ -406,7 +417,7 @@ local function finishRun(db, result, events, opts)
     -- second one goes in rewards.unlockedAlso.
     for _, key in ipairs(ns.DungeonOrder) do
       local od = ns.Dungeons[key]
-      if od and od.openedBy == run.dungeon then
+      if main and od and od.openedBy == run.dungeon then
         local opened = p.dungeons[key] or { clears = 0 }
         if not opened.unlocked then
           opened.unlocked = true
@@ -419,7 +430,7 @@ local function finishRun(db, result, events, opts)
     -- Medals (Revision 2): each pays its gold once, judged from the run's team and turn count.
     local defs = dungeon and dungeon.medals or {}
     local have = type(p.medals[run.dungeon]) == "table" and p.medals[run.dungeon] or {}
-    for _, mid in ipairs(ns.Progression.medalsMet(run.dungeon, run)) do
+    for _, mid in ipairs(main and ns.Progression.medalsMet(run.dungeon, run) or {}) do
       if not have[mid] then
         have[mid] = true
         local g = math.floor(tonumber(defs[mid] and defs[mid].gold) or 0)
@@ -439,7 +450,7 @@ local function finishRun(db, result, events, opts)
     if next(have) ~= nil then p.medals[run.dungeon] = have end
     -- Score-ranked dungeons (Revision 9, #38): the victory is scored and ranked; the rank's gold is paid once
     -- per profile (Ranked.record). Heroic has no ranked version, so this is a normal run.
-    if dungeon and dungeon.ranked and not heroic then
+    if main and dungeon and dungeon.ranked and not heroic then
       local ranked = ns.Ranked.record(p, run.dungeon, dungeon,
         { turns = run.turn, bestCombo = st.bestCombo, totalDamage = st.totalDamage, hp = run.hp, maxHp = run.maxHp,
           continues = run.continues })
@@ -470,7 +481,7 @@ local function finishRun(db, result, events, opts)
   else
     rewards.lostDrops = Util.deepCopy(type(earned.drops) == "table" and earned.drops or {})
   end
-  rewards.medalsMissed = (dungeon and type(p.medals) == "table") and medalsMissed(p, run, result) or {}
+  rewards.medalsMissed = (main and dungeon and type(p.medals) == "table") and medalsMissed(p, run, result) or {}
 
   -- Candles (the earned currency, Core/Economy.lua): a first clear, each new medal, each dungeon's Heroic
   -- once a week, a new best score in a ranked dungeon once a week, and the first win of the day. Inside the
@@ -479,8 +490,11 @@ local function finishRun(db, result, events, opts)
   if victory and ns.Economy then
     local Economy, now = ns.Economy, opts.now
     local list, total = {}, 0
-    local function pay(source, key, detail)
-      for _, ev in ipairs(Economy.earn(db, source, key, now, { detail = detail })) do
+    -- amount (optional): a grant of that many instead of the source's own (#64: a lead-up stage's first clear).
+    local function pay(source, key, detail, amount)
+      local evs = amount and Economy.grant(db, source, key, amount, now, { detail = detail })
+        or Economy.earn(db, source, key, now, { detail = detail })
+      for _, ev in ipairs(evs) do
         if ev.type == "currency" then
           list[#list + 1] = { source = ev.source, amount = ev.amount, detail = ev.detail }
           total = total + ev.amount
@@ -488,7 +502,11 @@ local function finishRun(db, result, events, opts)
         after[#after + 1] = ev
       end
     end
-    if firstClear then pay("firstClear", "clear:" .. run.dungeon, run.dungeon) end
+    if firstClear and main then pay("firstClear", "clear:" .. run.dungeon, run.dungeon) end
+    if firstClear and not main then
+      local where = run.dungeon .. ":" .. run.stage
+      pay("firstClear", "clear:" .. where, where, ns.Stages.FIRST_CLEAR_CANDLES)
+    end
     for _, m in ipairs(rewards.medals) do
       pay("medal", "medal:" .. run.dungeon .. ":" .. m.id, run.dungeon .. ":" .. m.id)
     end
@@ -511,7 +529,7 @@ Game._finishRun = finishRun
 local function advanceIfCleared(db, rng, events, now)
   local run = db.run
   if ns.Combat.alive(run) > 0 then return false end
-  local rw = ns.Dungeons[run.dungeon].rewards or {}
+  local rw = ns.Stages.rewards(run) -- #64: the stage's floor rewards (the main stage's are the dungeon's)
   run.earned.xp = run.earned.xp + (rw.floorXp or 0)
   run.earned.gold = run.earned.gold + (rw.floorGold or 0)
   run.earned.floors = (run.earned.floors or 0) + 1
@@ -612,8 +630,10 @@ function Game.helperRecord(record)
 end
 
 -- Starts a run. seed is optional (the UI passes time(); the default is derived from the run id).
--- opts (optional): { heroic = true } starts the Heroic version (Revision 4).
--- Returns run, events  or  nil, reason.
+-- opts (optional): { heroic = true } starts the Heroic version (Revision 4); { stage = key } a lead-up stage (#64,
+-- Core/Stages.lua; nil or the dungeon key is the main stage, the dungeon itself).
+-- Returns run, events  or  nil, reason ("stageLocked": the stage before it is not cleared; "heroicStage": Heroic is
+-- the main stage's only; "unknownStage").
 function Game.startRun(db, dungeonKey, seed, opts)
   local p = db.profile
   opts = type(opts) == "table" and opts or {}
@@ -622,6 +642,11 @@ function Game.startRun(db, dungeonKey, seed, opts)
   local dungeon = ns.Dungeons[dungeonKey]
   if not dungeon then return nil, "unknownDungeon" end
   if not ns.Profile.isUnlocked(p, dungeonKey) then return nil, "locked" end
+  local stage = ns.Stages.get(dungeonKey, opts.stage)
+  if not stage then return nil, "unknownStage" end
+  local stageKey = ns.Stages.runKey(stage)
+  if heroic and stageKey then return nil, "heroicStage" end
+  if not ns.Stages.isOpen(p, dungeonKey, stage.key) then return nil, "stageLocked" end
   if heroic and not Game.heroicUnlocked(db, dungeonKey) then return nil, "heroicLocked" end
   if #ns.Profile.teamUids(p) == 0 then return nil, "noTeam" end
   local tutorial = (not heroic) and (not p.tutorial.drag) and dungeon.tutorial ~= nil
@@ -642,11 +667,12 @@ function Game.startRun(db, dungeonKey, seed, opts)
     id = "r" .. fmtInt(p.nextRunId)
   end
   p.nextRunId = p.nextRunId + 1
+  if stageKey then seed = seed or ns.RNG.seedFrom(dungeonKey, stageKey, id, fmtInt(p.nextUid)) end
   seed = seed or ns.RNG.seedFrom(dungeonKey, id, fmtInt(p.nextUid))
   -- A Heroic run is never a first clear (no 100% boss drop, no first-clear bonus or trophy).
-  local run = ns.Run.new(p, dungeonKey, seed, { id = id, tutorial = tutorial, heroic = heroic,
-    firstClear = (not heroic) and isFirstClear(p, dungeonKey) or nil, borrowed = borrowed })
-  run.materialEligible = not isFirstClear(p, dungeonKey) or nil
+  local run = ns.Run.new(p, dungeonKey, seed, { id = id, tutorial = tutorial, heroic = heroic, stage = stageKey,
+    firstClear = (not heroic) and isFirstClear(p, dungeonKey, stageKey) or nil, borrowed = borrowed })
+  run.materialEligible = not isFirstClear(p, dungeonKey, stageKey) or nil
   -- Supplies (Revision 3): the loadout, as far as the bag holds it, leaves the bag for the run.
   run.supplies = {}
   if type(p.bag) ~= "table" then p.bag = {} end
@@ -664,7 +690,7 @@ function Game.startRun(db, dungeonKey, seed, opts)
   ns.Run.spawnFloor(run, rng, events, run.firstClear)
   ns.Profile.markEnemiesSeen(p, run.enemies)
   saveRng(run, rng)
-  table.insert(events, 1, { type = "runStart", runId = id, dungeon = dungeonKey,
+  table.insert(events, 1, { type = "runStart", runId = id, dungeon = dungeonKey, stage = stageKey,
     board = ns.Board.serialize(run.board), hp = run.hp, maxHp = run.maxHp, tutorial = run.tutorial and true or nil,
     heroic = run.heroic, modifier = run.modifier and Util.deepCopy(run.modifier) or nil,
     helper = borrowed and { from = borrowed.from, key = borrowed.key, level = borrowed.level } or nil })
@@ -937,7 +963,9 @@ function Game.continueInfo(db)
   local used = math.floor(tonumber(run.continues) or 0)
   local dungeon = ns.Dungeons[run.dungeon]
   local heroic = run.heroic and dungeon and dungeon.heroic
-  local recommended = tonumber(heroic and heroic.recommended) or tonumber(dungeon and dungeon.recommended)
+  local stage = ns.Stages.ofRun(run) -- #64: a lead-up stage has its own recommended level
+  local recommended = tonumber(heroic and heroic.recommended) or tonumber(stage and stage.recommended)
+    or tonumber(dungeon and dungeon.recommended)
   local levels, count = 0, 0
   for _, member in ipairs(run.team or {}) do
     levels, count = levels + (tonumber(member.level) or 1), count + 1
@@ -1257,8 +1285,9 @@ end
 
 -- The recruits a dungeon can give, with their current chance (pity included): see
 -- Describe.dungeonDrops. For the dungeon cards ("Likely drops").
-function Game.likelyDrops(db, dungeonKey)
-  return ns.Describe.dungeonDrops(dungeonKey, db.profile)
+-- stageKey (optional, #64): a lead-up stage's floors instead of the main stage's.
+function Game.likelyDrops(db, dungeonKey, stageKey)
+  return ns.Describe.dungeonDrops(dungeonKey, db.profile, stageKey)
 end
 
 ------------------------------------------------------------------------ Revision 2: contracts and medals
@@ -1503,9 +1532,14 @@ function Game.nextGoal(db)
     return { kind = "gold", gold = p.gold,
       text = ns.Util.fmtThousands(p.gold) .. " gold to spend: buy Supplies for your next run or train your team." }
   end
-  -- 3. The next locked dungeon.
+  -- 3. The next stage of an open dungeon (#64), or the next locked dungeon.
   for _, key in ipairs(ns.DungeonOrder) do
     local d = ns.Dungeons[key]
+    local stage = d and ns.Profile.isUnlocked(p, key) and ns.Stages.frontier(p, key) or nil
+    if stage and not stage.main then
+      return { kind = "dungeon", target = key, stage = stage.key, unlocks = d.unlock,
+        text = "Next stage: " .. stage.name .. ", " .. fmtInt(stage.index) .. " of " .. fmtInt(stage.count) .. " in " .. d.name .. "." }
+    end
     local nxt = d and d.unlock and ns.Dungeons[d.unlock]
     if nxt and ns.Profile.isUnlocked(p, key) and not ns.Profile.isUnlocked(p, d.unlock) then
       return { kind = "dungeon", target = key, unlocks = d.unlock,

@@ -9,7 +9,7 @@ local TUTORIAL_PATH = ns.Dungeons.elwynn.tutorial.path -- lines up Fire, Frost a
 
 local function newDb(starter)
   local db = Game.init(nil)
-  Game.chooseStarter(db, starter or "murloc")
+  Game.chooseStarter(db, starter or "murloc"); T.openStages(db.profile)
   db.profile.tutorial.drag = true
   for _, k in ipairs(ns.DungeonOrder) do
     db.profile.dungeons[k] = db.profile.dungeons[k] or { clears = 0 }
@@ -564,7 +564,7 @@ end)
 T.test("nextGoal: evolve > gold > dungeon > medal > contract > none", function()
   local db = Game.init(nil)
   T.eq(Game.nextGoal(db), { kind = "none", text = "" })
-  Game.chooseStarter(db, "murloc")
+  Game.chooseStarter(db, "murloc"); T.openStages(db.profile)
   local p = db.profile
   local g = Game.nextGoal(db)
   T.eq(g.kind, "dungeon")
@@ -602,8 +602,9 @@ T.test("nextGoal: evolve > gold > dungeon > medal > contract > none", function()
   p.items.foe_reaper_core = nil
   p.gold = 0
 
-  -- Medal: every dungeon unlocked, first missing medal in order.
+  -- Medal: every dungeon unlocked (#64: and its stages cleared), first missing medal in order.
   for _, k in ipairs(ns.DungeonOrder) do p.dungeons[k] = { unlocked = true, clears = 0 } end
+  T.openStages(p)
   g = Game.nextGoal(db)
   T.eq(g.kind, "medal")
   T.eq(g.target, "elwynn")
@@ -747,7 +748,7 @@ end)
 
 local function tutorialDb(starter)
   local db = Game.init(nil)
-  Game.chooseStarter(db, starter)
+  Game.chooseStarter(db, starter); T.openStages(db.profile)
   return db
 end
 
@@ -863,7 +864,7 @@ end)
 
 T.test("a loadout entry whose stock ran out doesn't block editing the other slot", function()
   local db = ns.Game.init(nil)
-  ns.Game.chooseStarter(db, "murloc")
+  ns.Game.chooseStarter(db, "murloc"); T.openStages(db.profile)
   db.profile.gold = 1000
   local keys = {}
   for _, k in ipairs(ns.SupplyOrder) do keys[#keys + 1] = k end

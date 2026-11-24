@@ -4,7 +4,7 @@ local Latent, Game, Run, Awaken, Shop, Util = ns.Latent, ns.Game, ns.Run, ns.Awa
 
 local function newDb(seed)
   local db = Game.init(nil)
-  Game.chooseStarter(db, "murloc")
+  Game.chooseStarter(db, "murloc"); T.openStages(db.profile)
   db.profile.tutorial.drag = true
   return db
 end

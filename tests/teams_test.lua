@@ -5,7 +5,7 @@ local Game, Save, Profile, Progression, Util = ns.Game, ns.Save, ns.Profile, ns.
 
 local function newDb(starter)
   local db = Game.init(nil)
-  Game.chooseStarter(db, starter or "murloc")
+  Game.chooseStarter(db, starter or "murloc"); T.openStages(db.profile)
   db.profile.tutorial.drag = true
   return db
 end
@@ -206,7 +206,7 @@ T.test("an empty active team is safe everywhere it is read", function()
   T.eq(#Game.teamPreview(db).members, 0)
   T.eq(Game.leaderEvolution(db), nil)
   T.eq(Game.restrictedCheck(db, "elwynn").met, false)
-  T.eq(select(2, Game.startRun(db, "elwynn")), "noTeam")
+  T.eq(select(2, Game.startRun(db, "elwynn", nil, { stage = ns.Stages.list("elwynn")[1].key })), "noTeam")
   T.eq(Game.nextGoal(db).kind, "none")
   -- a team emptied behind the core's back (a hand-edited save) still refuses to start a run
   local db2 = newDb()
@@ -382,7 +382,7 @@ end)
 
 T.test("setTeamSlot refuses during a run", function()
   local db = ns.Game.init(nil)
-  ns.Game.chooseStarter(db, "murloc")
+  ns.Game.chooseStarter(db, "murloc"); T.openStages(db.profile)
   db.profile.tutorial.drag = true
   ns.Game.startRun(db, "elwynn", 3)
   local ok, why = ns.Game.setTeamSlot(db, 1, 2, nil)

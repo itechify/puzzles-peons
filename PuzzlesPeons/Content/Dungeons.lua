@@ -39,6 +39,14 @@ local ADDON, ns = ...
 -- ranked (Revision 9, #38): a victory is scored (Core/Ranked.lua) and sets a rank. `ranks` lists every rank
 --   highest first: { id, min (score needed), gold (paid once, the first run to earn that rank), premium (a hook:
 --   recorded in the result, not granted yet) }. The lowest rank has min 0, so every victory has a rank.
+-- stages (#64, PAD's Stage Dungeons; Core/Stages.lua): the dungeon as a list of stages played one after another, each
+--   opened by clearing the one before it. A lead-up stage is { key, name, recommended, blurb, floors, rewards }: a short
+--   run of 2 to 4 floors (the same floor shapes as above) with its own rewards (floorXp, floorGold, bossXp, bossGold,
+--   firstClearXp, firstClearGold; no trophy). Its first clear also pays Stages.FIRST_CLEAR_CANDLES. The last entry is
+--   { main = true }: the dungeon itself, with the floors, rewards, recommended level, medals, Heroic and trophy above,
+--   untouched (its balance rows in tools/sim are the tuned ones). Stage keys are unique and never a dungeon key.
+--   recommended levels climb from the dungeon before up to this dungeon's own, and each lead-up stage is easier than
+--   the main stage (docs/research/pad_difficulty.md; the sim's stage rows: bash tools/sim/par.sh 30 160 stage).
 
 local I = "Interface\\Icons\\"
 
@@ -58,6 +66,33 @@ ns.Dungeons = {
       { pool = { "kobold_vermin", "kobold_worker", "timber_wolf", "murloc_streamrunner" }, count = { 2, 2 }, scale = 1.6 },
       { pool = { "timber_wolf", "stonetusk_boar", "young_forest_bear", "kobold_worker" }, count = { 2, 3 }, scale = 1.8 },
       { boss = "hogger", adds = { "riverpaw_runt" }, scale = 1.6 },
+    },
+    stages = {
+      { key = "northshire", name = "Northshire Valley", recommended = 1,
+        blurb = "Kobolds in the vineyard and wolves at the abbey gate.",
+        floors = {
+          { pool = { "kobold_vermin", "timber_wolf" }, count = { 1, 2 }, scale = 1.0 },
+          { pool = { "kobold_vermin", "kobold_worker", "timber_wolf" }, count = { 2, 2 }, scale = 1.1 },
+          { elite = "defias_thug", pool = { "kobold_vermin", "timber_wolf" }, count = { 1, 1 }, scale = 1.2 },
+        },
+        rewards = { floorXp = 5, bossXp = 10, firstClearXp = 10, floorGold = 5, bossGold = 10, firstClearGold = 30 } },
+      { key = "fargodeep", name = "Fargodeep Mine", recommended = 1,
+        blurb = "A kobold mine full of candles and short tempers.",
+        floors = {
+          { pool = { "kobold_vermin", "kobold_worker" }, count = { 2, 2 }, scale = 1.1 },
+          { pool = { "kobold_worker", "kobold_tunneler", "kobold_vermin" }, count = { 2, 3 }, scale = 1.2 },
+          { boss = "goldtooth", adds = { "kobold_vermin" }, scale = 1.2 },
+        },
+        rewards = { floorXp = 5, bossXp = 10, firstClearXp = 15, floorGold = 6, bossGold = 12, firstClearGold = 40 } },
+      { key = "crystal_lake", name = "Crystal Lake", recommended = 1,
+        blurb = "Murlocs on the shore, and something big in the reeds.",
+        floors = {
+          { pool = { "murloc_streamrunner", "timber_wolf" }, count = { 2, 2 }, scale = 1.2 },
+          { pool = { "murloc_streamrunner", "young_forest_bear", "stonetusk_boar" }, count = { 2, 2 }, scale = 1.3 },
+          { elite = "murloc_lurker", pool = { "murloc_streamrunner", "young_forest_bear" }, count = { 1, 1 }, scale = 1.3 },
+        },
+        rewards = { floorXp = 10, bossXp = 10, firstClearXp = 20, floorGold = 7, bossGold = 14, firstClearGold = 50 } },
+      { main = true },
     },
     unlock = "westfall",
     rewards = { floorXp = 40, bossXp = 60, firstClearXp = 120, floorGold = 15, bossGold = 40, firstClearGold = 150,
@@ -128,6 +163,33 @@ ns.Dungeons = {
         count = { 1, 1 }, scale = 1.1 },
       { boss = "foe_reaper_4000" },
     },
+    stages = {
+      { key = "molsen_farm", name = "The Molsen Farm", recommended = 4,
+        blurb = "Harvest golems tend the fields. Nobody told them to stop.",
+        floors = {
+          { pool = { "harvest_golem", "dust_devil" }, count = { 1, 2 }, scale = 0.6 },
+          { pool = { "harvest_golem", "riverpaw_brute", "dust_devil" }, count = { 2, 2 }, scale = 0.65 },
+          { elite = "harvest_watcher", pool = { "harvest_golem", "riverpaw_brute" }, count = { 1, 1 }, scale = 0.7 },
+        },
+        rewards = { floorXp = 20, bossXp = 25, firstClearXp = 35, floorGold = 12, bossGold = 25, firstClearGold = 80 } },
+      { key = "jangolode", name = "Jangolode Mine", recommended = 5,
+        blurb = "The Brotherhood digs here, and does not like visitors.",
+        floors = {
+          { pool = { "defias_trapper", "riverpaw_brute" }, count = { 2, 2 }, scale = 0.65 },
+          { pool = { "defias_evoker", "defias_trapper", "riverpaw_mystic" }, count = { 2, 2 }, scale = 0.7 },
+          { elite = "defias_watchman", pool = { "defias_trapper", "riverpaw_mystic" }, count = { 1, 1 }, scale = 0.75 },
+        },
+        rewards = { floorXp = 20, bossXp = 25, firstClearXp = 40, floorGold = 14, bossGold = 28, firstClearGold = 90 } },
+      { key = "longshore", name = "The Longshore", recommended = 6,
+        blurb = "Murlocs and brine elementals all along the Westfall coast.",
+        floors = {
+          { pool = { "murloc_coastrunner", "coastal_elemental" }, count = { 2, 2 }, scale = 0.7 },
+          { pool = { "murloc_coastrunner", "coastal_elemental", "dust_devil" }, count = { 2, 2 }, scale = 0.75 },
+          { boss = "old_murk_eye", adds = { "murloc_coastrunner" }, scale = 0.75 },
+        },
+        rewards = { floorXp = 25, bossXp = 30, firstClearXp = 50, floorGold = 16, bossGold = 32, firstClearGold = 100 } },
+      { main = true },
+    },
     unlock = "deadmines",
     rewards = { floorXp = 70, bossXp = 120, firstClearXp = 250, floorGold = 25, bossGold = 80, firstClearGold = 300,
                 trophy = "foe_reaper_core" },
@@ -157,6 +219,33 @@ ns.Dungeons = {
       { pool = { "goblin_engineer", "defias_pillager", "black_whelp", "defias_overseer" }, count = { 1, 2 }, scale = 0.9 },
       { boss = "gilnid", adds = { "goblin_engineer" }, scale = 0.8 },
       { boss = "edwin_vancleef" },
+    },
+    stages = {
+      { key = "the_mine", name = "The Mine", recommended = 9,
+        blurb = "Skeletons in the tunnels, and an ogre at the end of them.",
+        floors = {
+          { pool = { "defias_pillager", "mine_skeleton" }, count = { 1, 2 }, scale = 0.7 },
+          { pool = { "mine_spider", "mine_skeleton", "defias_overseer" }, count = { 2, 2 }, scale = 0.7 },
+          { boss = "rhahkzor", adds = { "mine_spider" }, scale = 0.7 },
+        },
+        rewards = { floorXp = 35, bossXp = 50, firstClearXp = 65, floorGold = 22, bossGold = 55, firstClearGold = 150 } },
+      { key = "foundry", name = "The Goblin Foundry", recommended = 10,
+        blurb = "Goblin engineers, molten slag and a very loud machine.",
+        floors = {
+          { pool = { "goblin_engineer", "defias_pillager" }, count = { 2, 2 }, scale = 0.75 },
+          { boss = "sneeds_shredder", adds = { "goblin_engineer" }, scale = 0.7 },
+          { boss = "gilnid", adds = { "goblin_engineer" }, scale = 0.7 },
+        },
+        rewards = { floorXp = 35, bossXp = 55, firstClearXp = 70, floorGold = 24, bossGold = 60, firstClearGold = 165 } },
+      { key = "ironclad_cove", name = "Ironclad Cove", recommended = 11,
+        blurb = "The Brotherhood's ship, its crew and its cook.",
+        floors = {
+          { pool = { "defias_pillager", "defias_overseer", "black_whelp" }, count = { 2, 2 }, scale = 0.8 },
+          { boss = "mr_smite", adds = { "defias_overseer" }, scale = 0.75 },
+          { boss = "captain_greenskin", adds = { "cookie" }, scale = 0.8 },
+        },
+        rewards = { floorXp = 40, bossXp = 60, firstClearXp = 80, floorGold = 26, bossGold = 65, firstClearGold = 180 } },
+      { main = true },
     },
     unlock = "shadowfang", -- Revision 5 (Save v6 opens it for a profile that already cleared the Deadmines)
     rewards = { floorXp = 110, bossXp = 200, firstClearXp = 400, floorGold = 40, bossGold = 150, firstClearGold = 500,
@@ -193,6 +282,33 @@ ns.Dungeons = {
         count = { 1, 1 }, scale = 0.9 },
       { boss = "wolf_master_nandos", adds = { "bleak_worg" }, scale = 0.8 },
       { boss = "archmage_arugal", adds = { "arugal_voidwalker", "arugal_voidwalker" }, scale = 0.8 },
+    },
+    stages = {
+      { key = "courtyard", name = "The Courtyard", recommended = 14,
+        blurb = "Worgs at the gate and the ghosts of the old guard.",
+        floors = {
+          { pool = { "bleak_worg", "wailing_guardsman", "tormented_spirit" }, count = { 2, 2 }, scale = 0.6 },
+          { elite = "deathsworn_captain", pool = { "tormented_officer", "haunted_servitor" }, count = { 1, 1 }, scale = 0.6 },
+          { boss = "razorclaw_the_butcher", adds = { "bleak_worg" }, scale = 0.6 },
+        },
+        rewards = { floorXp = 50, bossXp = 80, firstClearXp = 100, floorGold = 32, bossGold = 85, firstClearGold = 220 } },
+      { key = "halls", name = "The Halls", recommended = 15,
+        blurb = "Restless servants and a worgen who hunts by smell.",
+        floors = {
+          { pool = { "haunted_servitor", "tormented_officer", "wailing_guardsman" }, count = { 2, 2 }, scale = 0.65 },
+          { pool = { "shadowfang_wolfguard", "shadowfang_darksoul" }, count = { 2, 2 }, scale = 0.65 },
+          { boss = "odo_the_blindwatcher", adds = { "shadowfang_wolfguard" }, scale = 0.65 },
+        },
+        rewards = { floorXp = 55, bossXp = 85, firstClearXp = 110, floorGold = 34, bossGold = 90, firstClearGold = 240 } },
+      { key = "tower", name = "The Tower", recommended = 16,
+        blurb = "Wolves on the stairs and a hungry beast at the top.",
+        floors = {
+          { pool = { "slavering_worg", "lupine_horror" }, count = { 2, 2 }, scale = 0.75 },
+          { pool = { "bleak_worg", "slavering_worg", "shadowfang_moonwalker" }, count = { 2, 2 }, scale = 0.75 },
+          { boss = "fenrus_the_devourer", adds = { "slavering_worg" }, scale = 0.75 },
+        },
+        rewards = { floorXp = 55, bossXp = 90, firstClearXp = 115, floorGold = 36, bossGold = 95, firstClearGold = 260 } },
+      { main = true },
     },
     unlock = "blackfathom", -- Save v8 opens it for a profile that already cleared Shadowfang
     rewards = { floorXp = 150, bossXp = 280, firstClearXp = 550, floorGold = 55, bossGold = 200, firstClearGold = 700,
@@ -232,6 +348,17 @@ ns.Dungeons = {
       { elite = "twilight_lord_kelris", pool = { "twilight_acolyte", "twilight_aquamancer" }, count = { 1, 1 }, scale = 0.9 },
       { boss = "akumai" },
     },
+    stages = {
+      { key = "forgotten_pool", name = "The Forgotten Pool", recommended = 20,
+        blurb = "Turtles, crabs and an old shark in the drowned halls.",
+        floors = {
+          { pool = { "akumai_fisher", "murkshallow_snapclaw" }, count = { 2, 2 }, scale = 0.6 },
+          { elite = "akumai_snapjaw", pool = { "blackfathom_myrmidon", "akumai_fisher" }, count = { 1, 1 }, scale = 0.65 },
+          { boss = "old_serrakis", adds = { "murkshallow_snapclaw" }, scale = 0.6 },
+        },
+        rewards = { floorXp = 70, bossXp = 110, firstClearXp = 140, floorGold = 42, bossGold = 120, firstClearGold = 300 } },
+      { main = true },
+    },
     unlock = "gnomeregan",
     rewards = { floorXp = 180, bossXp = 330, firstClearXp = 650, floorGold = 65, bossGold = 240, firstClearGold = 850,
                 trophy = "fathom_core" },
@@ -269,6 +396,17 @@ ns.Dungeons = {
       { boss = "electrocutioner_6000", adds = { "leper_gnome" }, scale = 0.8 },
       { elite = "crowd_pummeler_9_60", pool = { "dark_iron_agent", "mechano_tank", "caverndeep_burrower" }, count = { 1, 1 }, scale = 0.9 },
       { boss = "mekgineer_thermaplugg" },
+    },
+    stages = {
+      { key = "hall_of_gears", name = "Hall of Gears", recommended = 23,
+        blurb = "Leper gnomes, troggs and the city's old sentries.",
+        floors = {
+          { pool = { "leper_gnome", "caverndeep_burrower" }, count = { 2, 2 }, scale = 0.8 },
+          { pool = { "irradiated_pillager", "dark_iron_agent", "leper_gnome" }, count = { 2, 2 }, scale = 0.85 },
+          { boss = "mechanized_sentry", adds = { "leper_gnome" }, scale = 0.85 },
+        },
+        rewards = { floorXp = 80, bossXp = 125, firstClearXp = 155, floorGold = 48, bossGold = 140, firstClearGold = 340 } },
+      { main = true },
     },
     unlock = nil,
     rewards = { floorXp = 210, bossXp = 380, firstClearXp = 750, floorGold = 75, bossGold = 280, firstClearGold = 1000,

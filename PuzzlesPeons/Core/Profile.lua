@@ -21,8 +21,9 @@ function Profile.new()
     collection = {},
     teams = { {}, {}, {}, {}, {} }, activeTeam = 1,   -- MAX_TEAMS teams; activeTeam is the one runs use
     items = {},
-    -- [dungeonKey] = { unlocked, clears, best, heroicClears, heroicBest } (heroic*: Revision 4, set by the
-    -- first Heroic win; read them as `tonumber(prog.heroicClears) or 0`)
+    -- [dungeonKey] = { unlocked, clears, best, heroicClears, heroicBest, stages } (heroic*: Revision 4, set by the
+    -- first Heroic win; read them as `tonumber(prog.heroicClears) or 0`. stages: #64, { [stageKey] = { clears,
+    -- best } } for the lead-up stages, nil until one is won; see Core/Stages.lua)
     dungeons = { elwynn = { unlocked = true, clears = 0 } },
     claimed = {},
     tutorial = { drag = false, active = false, target = false, helperHint = false }, -- helperHint: UI-owned (Revision 2)
@@ -249,6 +250,8 @@ function Profile.repair(p)
         local n = tonumber(prog.heroicBest)
         prog.heroicBest = n and math.floor(n) or nil
       end
+      -- Stages (#64): optional { [stageKey] = { clears, best } } for the lead-up stages (Core/Stages.lua).
+      if ns.Stages then ns.Stages.repair(prog) end
     end
   end
   if not p.dungeons.elwynn then p.dungeons.elwynn = d.dungeons.elwynn end

@@ -513,8 +513,8 @@ local function create(parent)
     D.game("ackResult")
     self.result = nil
     if again and res and res.dungeon then
-      -- The same dungeon at the same difficulty.
-      local run = D.startRun(res.dungeon, res.heroic ~= nil)
+      -- The same dungeon (#64: the same stage) at the same difficulty.
+      local run = D.startRun(res.dungeon, res.heroic ~= nil, res.stage)
       if run then
         UI.Show("battle")
         return
@@ -596,7 +596,7 @@ local function create(parent)
     Theme.SetColor(self.title, look.color)
     Theme.SetColor(self.burst, look.color)
     self.burst:SetShown(won)
-    self.dungeon:SetText(res.dungeonName)
+    self.dungeon:SetText(res.title or res.dungeonName)   -- #64: a lead-up stage's result names the stage
     -- Heroic: the badge sits right of the name, and the pair is centred.
     local heroic = res.heroic
     self.badge:SetShown(heroic ~= nil)
@@ -798,6 +798,10 @@ local function create(parent)
     end
     if res.unlockedAlsoName then
       news[#news + 1] = { icon = UI.Data.dungeonIcon(UI.Data.dungeon(res.unlockedAlso)), text = "New dungeon unlocked: " .. res.unlockedAlsoName, color = "good" }
+    end
+    -- #64: a lead-up stage's first clear opens the next stage.
+    if res.unlockedStageName then
+      news[#news + 1] = { icon = UI.Data.dungeonIcon(UI.Data.dungeon(res.dungeon)), text = "Next stage open: " .. res.unlockedStageName, color = "good" }
     end
     if rk and rk.firstRank and rk.gold > 0 then
       news[#news + 1] = { icon = Theme.Icon("gold"), text = "Rank " .. rk.rank .. " reward: +" .. fmt(rk.gold) .. " gold", color = "gold" }

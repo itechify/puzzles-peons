@@ -212,6 +212,17 @@ function PP.unlockAll()
   for _, key in ipairs(ns.DungeonOrder) do
     d[key] = d[key] or { clears = 0 }
     d[key].unlocked = true
+    -- #64: and every lead-up stage cleared, so each card's Start plays the dungeon as it was (its main stage).
+    if ns.Stages then ns.Stages.markCleared(d[key], key) end
+  end
+end
+-- #64: marks a dungeon's lead-up stages cleared (every dungeon's without a key), so its card plays its main stage, the
+-- dungeon as it was. State set-up for scenarios about a dungeon's own floors.
+function PP.clearStages(key)
+  local d = PuzzlesPeonsDB.profile.dungeons
+  for _, k in ipairs(key and { key } or ns.DungeonOrder) do
+    d[k] = d[k] or { clears = 0 }
+    if ns.Stages then ns.Stages.markCleared(d[k], k) end
   end
 end
 -- Forces enemy i's next action (cd 1 = it acts on the next move). A "specific intent" setup.

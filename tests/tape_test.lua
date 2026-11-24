@@ -120,7 +120,7 @@ end)
 
 local function newDb()
   local db = Game.init(nil)
-  Game.chooseStarter(db, "murloc")
+  Game.chooseStarter(db, "murloc"); T.openStages(db.profile)
   db.profile.tutorial.drag = true
   return db
 end

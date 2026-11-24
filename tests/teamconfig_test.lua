@@ -1,7 +1,7 @@
 local T,ns=...
 local G,C=ns.Game,ns.TeamConfig
 local function fixture()
-  local db=G.init(nil); G.chooseStarter(db,"murloc")
+  local db=G.init(nil); G.chooseStarter(db,"murloc"); T.openStages(db.profile)
   local p=db.profile; p.tutorial.drag=true
   local a=ns.Profile.addCreature(p,"kobold_miner",0)
   local b=ns.Profile.addCreature(p,"riverpaw_mystic",0)

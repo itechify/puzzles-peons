@@ -1,7 +1,7 @@
 local T, ns = ...
 local G,P = ns.Game,ns.Progression
 local function fixture(key)
-  local db=G.init(nil); G.chooseStarter(db,"murloc")
+  local db=G.init(nil); G.chooseStarter(db,"murloc"); T.openStages(db.profile)
   local uid=ns.Profile.addCreature(db.profile,key or "timber_wolf",0)
   local e=db.profile.collection[uid]; e.level=P.maxLevel(e.key)
   T.awakenAll(db.profile) -- every awakening on (#54), as these tests were written

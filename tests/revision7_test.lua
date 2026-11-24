@@ -46,7 +46,7 @@ end
 
 local function newDb(starter)
   local db = Game.init(nil)
-  Game.chooseStarter(db, starter or "murloc")
+  Game.chooseStarter(db, starter or "murloc"); T.openStages(db.profile)
   db.profile.tutorial.drag = true
   for _, k in ipairs(ns.DungeonOrder) do
     db.profile.dungeons[k] = db.profile.dungeons[k] or { clears = 0 }
@@ -74,6 +74,7 @@ end
 
 -- keep = keep the enemies' recruits (boss drops are certain on a first clear).
 local function winRun(db, dungeon, seed, opts, keep)
+  T.openStages(db.profile) -- #64: these wins are the dungeons' main stages
   local run, why = Game.startRun(db, dungeon, seed or 5, opts)
   assert(run, why)
   while db.run do
@@ -494,7 +495,7 @@ end)
 T.test("v7 -> v8: Blackfathom opens for a save that cleared Shadowfang, Gnomeregan stays locked; runs untouched", function()
   local function v7(sfClears)
     local db = Game.init(nil)
-    Game.chooseStarter(db, "murloc")
+    Game.chooseStarter(db, "murloc"); T.openStages(db.profile)
     db.profile.tutorial.drag = true
     for _, k in ipairs({ "westfall", "deadmines", "shadowfang" }) do db.profile.dungeons[k] = { unlocked = true, clears = 1 } end
     db.profile.dungeons.shadowfang.clears = sfClears
