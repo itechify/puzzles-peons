@@ -16,6 +16,7 @@ const ALL = [
   ['proving_grounds', 'holy', 'fire'], ['ragefire', 'fire', 'shadow'], ['stockade', 'shadow', 'frost'],
   ['duskwood', 'shadow', 'holy'], ['wetlands', 'nature', 'fire'],
   ['wailing_caverns', 'nature', 'shadow'], // #76
+  ['durotar', 'fire', 'frost'], ['barrens', 'holy', 'shadow'], ['razorfen_kraul', 'shadow', 'nature'], // #77
 ];
 const pick = process.argv.slice(4);
 const DUNGEONS = pick.length ? ALL.filter(([k]) => pick.includes(k)) : ALL;

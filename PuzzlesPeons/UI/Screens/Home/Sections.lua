@@ -1,6 +1,6 @@
 local ADDON, ns = ...
--- Home screen: the list's section headers (#70). Once a zone is open the list is grouped by kind: a "Dungeons" header over
--- the chain's cards and a "Zones" header over the zones' (UI.Data.homeList). A header takes one card's place in the list
+-- Home screen: a header for the dungeon chain and for each continent's zones (#70, #77, UI.Data.homeList).
+-- A header takes one card's place in the list
 -- and is drawn on a card row's own frame (so the list keeps three rows of one height): its emblem, its title and count,
 -- a summary line, a Hide/Show button that folds the section, and a strip with one small icon per entry. The strip keeps
 -- a folded section scannable: each icon shows its entry's state (bright and ticked when cleared, gold-edged when there is
@@ -143,7 +143,7 @@ function HU.updateSectionHead(row, s)
   head.icon:SetTexture(s.icon)
   head.title:SetText(s.title .. "  " .. Theme.Paint("dim", fmtInt(s.total)))
   head.summary:SetText(s.summary)
-  local what = s.section == "zone" and "zones" or "dungeons"
+  local what = s.section == "dungeon" and "dungeons" or "zones"
   head.fold:SetLabel(s.folded and "Show" or "Hide")
   head.fold:SetTip(s.folded and ("Show the " .. what) or ("Hide the " .. what), {
     s.folded and ("Puts the " .. what .. " back in the list.") or ("Folds the " .. what .. " away to shorten the list."),

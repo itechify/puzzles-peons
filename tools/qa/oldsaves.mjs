@@ -66,7 +66,8 @@ const VERSIONS = [
   // #69: the last v10 build (stages, Adventurer Rank, stage art), the base of Ragefire Chasm and the Stockade.
   { v: 10, commit: '7e9e774', what: 'main with stages (#64), Adventurer Rank (#65) and stage art (#60), before Ragefire Chasm and the Stockade' },
   // #76: the last v11 build (wave 6: the Ledger, holiday events, Commendations), the base of Wailing Caverns.
-  { v: 11, commit: '9ac6aed', what: 'main after wave 6 (#73, #74), before Wailing Caverns' },
+  // #77: the same build is the last with Gnomeregan opened by the Stockade, before Razorfen Kraul.
+  { v: 11, commit: '9ac6aed', what: 'main after wave 6 (#73, #74), before Wailing Caverns and Razorfen Kraul' },
 ];
 const nameOf = (ver) => ver.name || `v${ver.v}`;
 const OUT = path.join(REPO_ROOT, '_scratch', 'oldsaves');
@@ -204,7 +205,7 @@ for _, k in ipairs({ "ragefire", "stockade" }) do
     local prog = p.dungeons[before]
     if def.unlock == k and type(prog) == "table" and (tonumber(prog.clears) or 0) >= 1 then past = true end
   end
-  local after = p.dungeons[d.unlock]
+  local after = p.dungeons[k == "stockade" and "gnomeregan" or d.unlock]
   if type(after) == "table" and after.unlocked == true then past = true end
   local prog = p.dungeons[k]
   local open = type(prog) == "table" and prog.unlocked == true
@@ -481,6 +482,23 @@ function runCase(ver, dir, kind) {
     if (!old.check(h === 'heroic', `a Heroic run started (${h})`)) { rep.problems.push(...old.problems.map((p) => `old build: ${p}`)); return rep; }
     old.w.advance(1500);
     for (let k = 0; k < 3; k++) old.move();
+  } else if (kind === 'kraul') {
+    // Wave 7: a save past both inserted dungeons (Shadowfang cleared for Wailing Caverns, the Stockade for the Kraul).
+    old.lua1(`local ns = PP_NS; local db = PuzzlesPeonsDB; local p = db.profile
+      p.dungeons.shadowfang = { unlocked = true, clears = 1 }
+      ns.Stages.markCleared(p.dungeons.shadowfang, "shadowfang")
+      p.dungeons.blackfathom = { unlocked = true, clears = 1 }
+      ns.Stages.markCleared(p.dungeons.blackfathom, "blackfathom")
+      p.dungeons.stockade = { unlocked = true, clears = 1 }
+      p.dungeons.gnomeregan = { unlocked = true, clears = 0 }
+      ns.Stages.markCleared(p.dungeons.gnomeregan, "gnomeregan")
+      p.teams[p.activeTeam][1] = ns.Profile.addCreature(p, "murloc_tidecaller", 0)
+      for _, e in pairs(p.collection) do e.level = ns.Progression.maxLevel(e.key) end
+      p.tutorial.drag, p.tutorial.helperHint = true, true
+      assert(ns.Game.startRun(db, "gnomeregan", 77))
+      ns.UI.Show("battle"); return 1`);
+    old.w.advance(1500);
+    for (let k = 0; k < 3; k++) old.move();
   } else if (kind === 'helper') {
     const h = old.lua1(`local db = PuzzlesPeonsDB; local p = db.profile
       local uid = PP_NS.Profile.addCreature(p, "timber_wolf", 0)
@@ -527,6 +545,19 @@ function runCase(ver, dir, kind) {
   checkStagesV10(qa, ver, rep);
   checkDungeonsV11(qa, ver, rep);
   checkDungeonsV12(qa, ver, rep); // #76
+  if (kind === 'kraul') {
+    qa.check(qa.lua1(`local ns = PP_NS; local p = PuzzlesPeonsDB.profile; local k = p.dungeons.razorfen_kraul
+      return p.dungeons.gnomeregan.unlocked and PuzzlesPeonsDB.run.dungeon == "gnomeregan"
+        and k and k.unlocked and k.clears == 0 and k.stages == nil and p.items.razorflank_idol == nil
+        and ns.Stages.frontier(p, "razorfen_kraul").key == "thorn_gate"`) === true,
+      'the v11 Gnomeregan run resumes and the new Kraul opens with its first-clear rewards still available');
+    // Wave 7: the same save is past Wailing Caverns too (v12): open at its first stage, nothing granted.
+    qa.check(qa.lua1(`local ns = PP_NS; local p = PuzzlesPeonsDB.profile; local w = p.dungeons.wailing_caverns
+      return w and w.unlocked and w.clears == 0 and w.stages == nil and p.dungeons.blackfathom.unlocked
+        and p.dungeons.stockade.unlocked and ns.Stages.frontier(p, "wailing_caverns").key == ns.Stages.list("wailing_caverns")[1].key
+        and (p.medals.wailing_caverns == nil or next(p.medals.wailing_caverns) == nil)`) === true,
+      'the same save finds Wailing Caverns open at its first stage with every first clear still to win');
+  }
   const keys = [...new Set([...Object.keys(before), ...Object.keys(after)])];
   const changed = [];
   for (const k of keys) {
@@ -650,7 +681,11 @@ if (!todo.length) { console.log(`no such version: ${pick.join(' ')} (have ${VERS
 const reports = [];
 for (const ver of todo) {
   const dir = extract(ver);
-  for (const kind of CASES) {
+  // #77 is the first content insertion without a save version bump. Exercise the exact pre-insertion run.
+  // Wave 7: v11 runs every case (#76's v12 checks) and the kraul case too.
+  const cases = ver.v === 11 && !flags.case ? [...CASES, 'kraul'] : CASES;
+  for (const kind of cases) {
+    if (kind === 'kraul' && ver.v !== 11) continue;
     if (kind === 'heroic' && ver.v < 5) continue;   // Heroic dungeons arrived with save v5 (Revision 4)
     if (kind === 'helper' && ver.v < 2) continue;   // the slot-5 helper arrived with save v2 (Revision 1)
     if (kind === 'helper' && ver.v >= 9) continue;  // and left with save v9 (#62): slot 5 is a plain member since

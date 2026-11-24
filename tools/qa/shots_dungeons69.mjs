@@ -159,7 +159,7 @@ try {
   await h.lua(`local ns = PP_NS; local run = ns.db.run; for _, e in ipairs(run.enemies) do e.hp = 0; e.dead = true end
     ns.Game._finishRun(ns.db, "victory", {}); ns.UI.Show("results"); return 1`);
   await h.adv(4000);
-  h.expect(await h.lua('local r = PP_NS.db.lastResult; return r.unlocked == "gnomeregan" and r.items[1] == "wardens_keys"'), 'the Stockade\'s first clear: the key ring, Gnomeregan open');
+  h.expect(await h.lua('local r = PP_NS.db.lastResult; return r.unlocked == "razorfen_kraul" and r.items[1] == "wardens_keys"'), 'the Stockade\'s first clear: the key ring, Razorfen Kraul open');
   await h.shot('d69-22-stockade-first-clear', 400);
 
   // ---- Heroic faces (the Cleared medals).

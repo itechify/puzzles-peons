@@ -263,6 +263,14 @@ function Profile.repair(p)
   end
   if not p.dungeons.elwynn then p.dungeons.elwynn = d.dungeons.elwynn end
   p.dungeons.elwynn.unlocked = true
+  -- #77: existing saves past Razorfen Kraul keep their access to Gnomeregan and can play the new stages.
+  -- Only open the card. The first real clears still pay all of their rewards.
+  local stockade, gnomeregan = p.dungeons.stockade, p.dungeons.gnomeregan
+  if ns.Dungeons.razorfen_kraul and ((stockade and stockade.clears > 0) or (gnomeregan and gnomeregan.unlocked == true)) then
+    local kraul = p.dungeons.razorfen_kraul or { clears = 0 }
+    kraul.unlocked = true
+    p.dungeons.razorfen_kraul = kraul
+  end
   -- A dungeon with `openedBy` (Revision 9) opens once that dungeon has a clear: a save that cleared it before
   -- the dungeon existed finds it open. Nothing else is granted.
   for key, def in pairs(ns.Dungeons or {}) do

@@ -2984,6 +2984,485 @@
       "character/nightelf/male/nightelfmale_hd.m2",
       [],
       2466
+    ],
+    [
+      "razormaneScout",
+      "Razormane Scout",
+      3112,
+      1252,
+      145,
+      125497,
+      "creature/quillboar/quillboar.m2",
+      [
+        "creature/quillboar/quilboarskingrey.blp",
+        "creature/quillboar/quilboarskingrey_alpha.blp"
+      ],
+      0
+    ],
+    [
+      "scorpidWorker",
+      "Scorpid Worker",
+      3124,
+      2485,
+      218,
+      125815,
+      "creature/scorpion/scorpion.m2",
+      [
+        "creature/scorpion/scorpionskinbeige.blp"
+      ],
+      0
+    ],
+    [
+      "sarkoth",
+      "Sarkoth",
+      3281,
+      2864,
+      218,
+      125815,
+      "creature/scorpion/scorpion.m2",
+      [
+        "creature/scorpion/scorpionskinblack.blp"
+      ],
+      0
+    ],
+    [
+      "burningBladeNeophyte",
+      "Burning Blade Neophyte",
+      3196,
+      4186,
+      6838,
+      917116,
+      "character/orc/male/orcmale_hd.m2",
+      [],
+      2437
+    ],
+    [
+      "felweaverScornn",
+      "Felweaver Scornn",
+      5822,
+      4594,
+      6838,
+      917116,
+      "character/orc/male/orcmale_hd.m2",
+      [],
+      2853
+    ],
+    [
+      "kulTirasSailor",
+      "Kul Tiras Sailor",
+      3128,
+      3734,
+      7661,
+      1011653,
+      "character/human/male/humanmale_hd.m2",
+      [],
+      1982
+    ],
+    [
+      "lieutenantBenedict",
+      "Lieutenant Benedict",
+      3192,
+      1276,
+      7661,
+      1011653,
+      "character/human/male/humanmale_hd.m2",
+      [],
+      45
+    ],
+    [
+      "bloodtalonTaillasher",
+      "Bloodtalon Taillasher",
+      3122,
+      1960,
+      34,
+      125559,
+      "creature/raptor/raptor.m2",
+      [
+        "creature/raptor/raptorskinred.blp"
+      ],
+      0
+    ],
+    [
+      "durotarThunderLizard",
+      "Thunder Lizard",
+      3130,
+      2179,
+      191,
+      126169,
+      "creature/thunderlizard/thunderlizard.m2",
+      [
+        "creature/thunderlizard/thunderbeastskinlightbrown.blp"
+      ],
+      0
+    ],
+    [
+      "deathFlayer",
+      "Death Flayer",
+      5823,
+      2491,
+      218,
+      125815,
+      "creature/scorpion/scorpion.m2",
+      [
+        "creature/scorpion/scorpionskinblack.blp"
+      ],
+      0
+    ],
+    [
+      "dustwindHarpy",
+      "Dustwind Harpy",
+      3115,
+      3012,
+      12,
+      124329,
+      "creature/harpy/harpy.m2",
+      [
+        "creature/harpy/harpyred.blp"
+      ],
+      0
+    ],
+    [
+      "zalazane",
+      "Zalazane",
+      3205,
+      4078,
+      7778,
+      1022938,
+      "character/troll/male/trollmale_hd.m2",
+      [],
+      2330
+    ],
+    [
+      "zhevraRunner",
+      "Zhevra Runner",
+      3242,
+      6087,
+      212,
+      126320,
+      "creature/unicorn/unicorn.m2",
+      [
+        "creature/unicorn/unicornskinbrownzebra.blp"
+      ],
+      0
+    ],
+    [
+      "barrensKodo",
+      "Barrens Kodo",
+      3236,
+      1453,
+      27,
+      124694,
+      "creature/kodobeast/kodobeast.m2",
+      [
+        "creature/kodobeast/kotobeastskinbrown.blp"
+      ],
+      0
+    ],
+    [
+      "takkTheLeaper",
+      "Takk the Leaper",
+      5842,
+      1337,
+      34,
+      125559,
+      "creature/raptor/raptor.m2",
+      [
+        "creature/raptor/raptorskingrey.blp"
+      ],
+      0
+    ],
+    [
+      "kolkarWrangler",
+      "Kolkar Wrangler",
+      3272,
+      9442,
+      3,
+      123170,
+      "creature/centaur/centaur.m2",
+      [
+        "creature/centaur/centaurskin.blp"
+      ],
+      0
+    ],
+    [
+      "kolkarStormer",
+      "Kolkar Stormer",
+      3273,
+      9443,
+      492,
+      123171,
+      "creature/centaur/centaurcaster.m2",
+      [
+        "creature/centaur/centaurcasterskinbrown.blp",
+        "creature/centaur/centaurcasterskinbrown_alpha.blp"
+      ],
+      0
+    ],
+    [
+      "hezrulBloodmark",
+      "Hezrul Bloodmark",
+      3396,
+      9448,
+      511,
+      123194,
+      "creature/centaur/centaurwarrior.m2",
+      [
+        "creature/centaur/centaurwarriorskinbrown.blp"
+      ],
+      0
+    ],
+    [
+      "witchwingHarpy",
+      "Witchwing Harpy",
+      3276,
+      3218,
+      12,
+      124329,
+      "creature/harpy/harpy.m2",
+      [
+        "creature/harpy/harpyblack.blp"
+      ],
+      0
+    ],
+    [
+      "southseaCannoneer",
+      "Southsea Cannoneer",
+      3382,
+      3827,
+      7661,
+      1011653,
+      "character/human/male/humanmale_hd.m2",
+      [],
+      2081
+    ],
+    [
+      "baronLongshore",
+      "Baron Longshore",
+      3467,
+      797,
+      127,
+      124516,
+      "creature/humanmalepiratecaptain/humanmalepiratecaptain.m2",
+      [
+        "creature/humanmalepiratecaptain/piratecaptain01.blp"
+      ],
+      0
+    ],
+    [
+      "ventureCoMercenary",
+      "Venture Co. Mercenary",
+      3282,
+      7237,
+      831,
+      119376,
+      "character/goblin/male/goblinmale.m2",
+      [],
+      4934
+    ],
+    [
+      "baeldunRifleman",
+      "Bael'dun Rifleman",
+      3377,
+      3837,
+      5408,
+      878772,
+      "character/dwarf/male/dwarfmale_hd.m2",
+      [],
+      2092
+    ],
+    [
+      "thunderhead",
+      "Thunderhead",
+      3239,
+      1538,
+      191,
+      126169,
+      "creature/thunderlizard/thunderlizard.m2",
+      [
+        "creature/thunderlizard/thunderbeastskinred.blp"
+      ],
+      0
+    ],
+    [
+      "haggTaurenbane",
+      "Hagg Taurenbane",
+      5859,
+      6114,
+      145,
+      125497,
+      "creature/quillboar/quillboar.m2",
+      [
+        "creature/quillboar/quilboarskinwhite.blp",
+        "creature/quillboar/quilboarskinwhite_alpha.blp"
+      ],
+      0
+    ],
+    [
+      "prospectorKhazgorm",
+      "Prospector Khazgorm",
+      3392,
+      1400,
+      5408,
+      878772,
+      "character/dwarf/male/dwarfmale_hd.m2",
+      [],
+      148
+    ],
+    [
+      "razorfenServitor",
+      "Razorfen Servitor",
+      6132,
+      1343,
+      145,
+      125497,
+      "creature/quillboar/quillboar.m2",
+      [
+        "creature/quillboar/quilboarskin.blp",
+        "creature/quillboar/quilboarskin_alpha.blp"
+      ],
+      0
+    ],
+    [
+      "razorfenQuilguard",
+      "Razorfen Quilguard",
+      4436,
+      6108,
+      372,
+      125499,
+      "creature/quillboar/quillboarwarrior.m2",
+      [
+        "creature/quillboar/quilboarskinarmoredblack.blp",
+        "creature/quillboar/quilboarskinarmoredblack_alpha.blp",
+        "creature/quillboar/quilboarskin_alpha.blp"
+      ],
+      0
+    ],
+    [
+      "razorfenTotemic",
+      "Razorfen Totemic",
+      4440,
+      6112,
+      392,
+      125498,
+      "creature/quillboar/quillboarcaster.m2",
+      [
+        "creature/quillboar/quilboarcasterskinbeige.blp",
+        "creature/quillboar/quilboarcasterskinbeige_alpha.blp"
+      ],
+      0
+    ],
+    [
+      "deathsHeadAcolyte",
+      "Death's Head Acolyte",
+      4515,
+      6093,
+      392,
+      125498,
+      "creature/quillboar/quillboarcaster.m2",
+      [
+        "creature/quillboar/quilboarcasterskinblack.blp",
+        "creature/quillboar/quilboarcasterskinblack_alpha.blp"
+      ],
+      0
+    ],
+    [
+      "roogug",
+      "Roogug",
+      6168,
+      6110,
+      392,
+      125498,
+      "creature/quillboar/quillboarcaster.m2",
+      [
+        "creature/quillboar/quilboarcasterskinbeige.blp",
+        "creature/quillboar/quilboarcasterskinbeige_alpha.blp"
+      ],
+      0
+    ],
+    [
+      "aggemThorncurse",
+      "Aggem Thorncurse",
+      4424,
+      6097,
+      145,
+      125497,
+      "creature/quillboar/quillboar.m2",
+      [
+        "creature/quillboar/quilboarskindeathshead.blp",
+        "creature/quillboar/quilboarskindeathshead_alpha.blp"
+      ],
+      0
+    ],
+    [
+      "deathSpeakerJargba",
+      "Death Speaker Jargba",
+      4428,
+      4644,
+      372,
+      125499,
+      "creature/quillboar/quillboarwarrior.m2",
+      [
+        "creature/quillboar/quilboarskinarmoreddeathshead.blp",
+        "creature/quillboar/quilboarskinarmoreddeathshead_alpha.blp",
+        "creature/quillboar/quilboarskin_alpha.blp"
+      ],
+      0
+    ],
+    [
+      "overlordRamtusk",
+      "Overlord Ramtusk",
+      4420,
+      4652,
+      372,
+      125499,
+      "creature/quillboar/quillboarwarrior.m2",
+      [
+        "creature/quillboar/quilboarskinarmoredwhite.blp",
+        "creature/quillboar/quilboarskinarmoredwhite_alpha.blp",
+        "creature/quillboar/quilboarskin_alpha.blp"
+      ],
+      0
+    ],
+    [
+      "agathelos",
+      "Agathelos the Raging",
+      4422,
+      2450,
+      66,
+      123090,
+      "creature/boar/boar.m2",
+      [
+        "creature/boar/boarskinivoryarmored.blp"
+      ],
+      0
+    ],
+    [
+      "charlgaRazorflank",
+      "Charlga Razorflank",
+      4421,
+      4642,
+      392,
+      125498,
+      "creature/quillboar/quillboarcaster.m2",
+      [
+        "creature/quillboar/quilboarcasterskinpink.blp",
+        "creature/quillboar/quilboarcasterskinpink_alpha.blp"
+      ],
+      0
+    ],
+    [
+      "earthcallerHalmgar",
+      "Earthcaller Halmgar",
+      4842,
+      6102,
+      392,
+      125498,
+      "creature/quillboar/quillboarcaster.m2",
+      [
+        "creature/quillboar/quilboarcasterskinbrown.blp",
+        "creature/quillboar/quilboarcasterskinbrown_alpha.blp"
+      ],
+      0
     ]
   ],
   "sequences": {
@@ -8278,6 +8757,763 @@
         143
       ],
       "subsequenceCount": 30
+    },
+    "creature/quillboar/quillboar.m2": {
+      "fdid": 125497,
+      "ids": [
+        0,
+        1,
+        4,
+        5,
+        9,
+        10,
+        15,
+        16,
+        17,
+        48,
+        49,
+        51,
+        52,
+        53,
+        54,
+        106,
+        110,
+        124,
+        125
+      ],
+      "subsequenceCount": 23
+    },
+    "creature/scorpion/scorpion.m2": {
+      "fdid": 125815,
+      "ids": [
+        0,
+        1,
+        4,
+        5,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        16,
+        25,
+        32,
+        37,
+        38,
+        39,
+        40,
+        41,
+        42,
+        43,
+        44,
+        45,
+        51,
+        52,
+        53,
+        54,
+        94,
+        118,
+        124,
+        125,
+        131,
+        132,
+        143,
+        187,
+        225,
+        532,
+        534,
+        536,
+        538,
+        540,
+        542,
+        544,
+        546
+      ],
+      "subsequenceCount": 45
+    },
+    "creature/harpy/harpy.m2": {
+      "fdid": 124329,
+      "ids": [
+        0,
+        1,
+        4,
+        5,
+        9,
+        10,
+        14,
+        16,
+        32,
+        51,
+        52
+      ],
+      "subsequenceCount": 13
+    },
+    "character/troll/male/trollmale_hd.m2": {
+      "fdid": 1022938,
+      "ids": [
+        0,
+        1,
+        3,
+        4,
+        5,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15,
+        16,
+        17,
+        18,
+        19,
+        20,
+        21,
+        22,
+        23,
+        24,
+        25,
+        26,
+        27,
+        28,
+        29,
+        30,
+        37,
+        38,
+        39,
+        40,
+        41,
+        42,
+        43,
+        44,
+        45,
+        46,
+        48,
+        49,
+        50,
+        51,
+        52,
+        53,
+        54,
+        55,
+        56,
+        57,
+        58,
+        59,
+        60,
+        61,
+        62,
+        63,
+        64,
+        65,
+        66,
+        67,
+        68,
+        69,
+        70,
+        73,
+        74,
+        75,
+        76,
+        77,
+        78,
+        79,
+        80,
+        81,
+        82,
+        83,
+        84,
+        85,
+        87,
+        88,
+        89,
+        90,
+        91,
+        95,
+        96,
+        97,
+        98,
+        99,
+        100,
+        101,
+        102,
+        103,
+        104,
+        105,
+        106,
+        107,
+        108,
+        109,
+        110,
+        111,
+        112,
+        113,
+        114,
+        115,
+        116,
+        118,
+        119,
+        120,
+        121,
+        123,
+        124,
+        125,
+        126,
+        128,
+        129,
+        131,
+        132,
+        133,
+        134,
+        136,
+        137,
+        138,
+        142,
+        143,
+        181,
+        185,
+        186,
+        187,
+        193,
+        195,
+        199,
+        203,
+        208,
+        209,
+        210,
+        212,
+        223,
+        225,
+        474,
+        476,
+        477,
+        478,
+        482,
+        484,
+        500,
+        508,
+        510,
+        512,
+        514,
+        516,
+        518,
+        520,
+        522,
+        524,
+        526,
+        576,
+        578,
+        580,
+        582,
+        650,
+        654,
+        656,
+        660,
+        662,
+        664,
+        666,
+        668,
+        670,
+        672,
+        674,
+        676,
+        678,
+        680,
+        682,
+        684,
+        686,
+        688,
+        690,
+        692,
+        698,
+        702,
+        704,
+        706,
+        716,
+        718,
+        720,
+        722,
+        724,
+        726,
+        728,
+        730,
+        732,
+        734,
+        736,
+        774,
+        794,
+        796,
+        804,
+        806,
+        808,
+        810,
+        812,
+        814,
+        816,
+        818,
+        820,
+        822,
+        824,
+        826,
+        828,
+        830,
+        836,
+        838,
+        840,
+        842,
+        852,
+        854,
+        858,
+        860,
+        862,
+        874,
+        876,
+        878,
+        880,
+        882,
+        888,
+        890,
+        896,
+        898,
+        900,
+        904,
+        918,
+        920,
+        922,
+        926,
+        940,
+        942,
+        944,
+        962,
+        964,
+        966,
+        968,
+        970,
+        972,
+        978,
+        982,
+        984,
+        988,
+        992,
+        994,
+        996,
+        998,
+        1000,
+        1002,
+        1004,
+        1006,
+        1034,
+        1064,
+        1074,
+        1076,
+        1078,
+        1080,
+        1088,
+        1092,
+        1102,
+        1104,
+        1106,
+        1108,
+        1110,
+        1112,
+        1114,
+        1116,
+        1118,
+        1120,
+        1122,
+        1128,
+        1130,
+        1132,
+        1134,
+        1136,
+        1138,
+        1140,
+        1142,
+        1144,
+        1146,
+        1148,
+        1150,
+        1168,
+        1172,
+        1174,
+        1176,
+        1178,
+        1180,
+        1208,
+        1210,
+        1212,
+        1214,
+        1216,
+        1220,
+        1224,
+        1226,
+        1228,
+        1230,
+        1240,
+        1242,
+        1244,
+        1260,
+        1262,
+        1264,
+        1272,
+        1274,
+        1276,
+        1284,
+        1286,
+        1302,
+        1320,
+        1322,
+        1326,
+        1330,
+        1332,
+        1334,
+        1336,
+        1338,
+        1342,
+        1388,
+        1390,
+        1392,
+        1394,
+        1448,
+        1488,
+        1490,
+        1492,
+        1716,
+        1736,
+        1740,
+        1742,
+        1744,
+        1770,
+        1772,
+        1776,
+        1778,
+        1780,
+        1782,
+        1784,
+        1786
+      ],
+      "subsequenceCount": 373
+    },
+    "creature/unicorn/unicorn.m2": {
+      "fdid": 126320,
+      "ids": [
+        0,
+        1,
+        4,
+        5,
+        9,
+        10,
+        11,
+        12,
+        16,
+        37,
+        38,
+        39,
+        40,
+        41,
+        42
+      ],
+      "subsequenceCount": 17
+    },
+    "creature/kodobeast/kodobeast.m2": {
+      "fdid": 124694,
+      "ids": [
+        0,
+        1,
+        4,
+        5,
+        9,
+        10,
+        11,
+        12,
+        13,
+        16,
+        32,
+        37,
+        38,
+        39,
+        40,
+        41,
+        42,
+        43,
+        44,
+        45,
+        51,
+        52,
+        53,
+        54,
+        94,
+        131,
+        132,
+        143,
+        532,
+        534,
+        536,
+        538,
+        540,
+        542
+      ],
+      "subsequenceCount": 36
+    },
+    "creature/centaur/centaur.m2": {
+      "fdid": 123170,
+      "ids": [
+        0,
+        1,
+        4,
+        5,
+        9,
+        10,
+        16,
+        17,
+        19,
+        29,
+        32,
+        41,
+        42,
+        43,
+        44,
+        46,
+        51,
+        52,
+        105,
+        107,
+        109,
+        131,
+        132
+      ],
+      "subsequenceCount": 23
+    },
+    "creature/centaur/centaurcaster.m2": {
+      "fdid": 123171,
+      "ids": [
+        0,
+        1,
+        4,
+        5,
+        9,
+        10,
+        16,
+        17,
+        19,
+        29,
+        32,
+        41,
+        42,
+        46,
+        51,
+        52,
+        105,
+        107,
+        109,
+        131,
+        132
+      ],
+      "subsequenceCount": 21
+    },
+    "creature/centaur/centaurwarrior.m2": {
+      "fdid": 123194,
+      "ids": [
+        0,
+        1,
+        4,
+        5,
+        9,
+        10,
+        16,
+        17,
+        19,
+        29,
+        32,
+        46,
+        51,
+        52,
+        105,
+        107,
+        109
+      ],
+      "subsequenceCount": 17
+    },
+    "creature/humanmalepiratecaptain/humanmalepiratecaptain.m2": {
+      "fdid": 124516,
+      "ids": [
+        0,
+        1,
+        3,
+        4,
+        5,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15,
+        16,
+        17,
+        18,
+        19,
+        20,
+        21,
+        22,
+        23,
+        24,
+        25,
+        26,
+        27,
+        28,
+        29,
+        30,
+        37,
+        38,
+        39,
+        40,
+        41,
+        42,
+        43,
+        44,
+        45,
+        46,
+        48,
+        49,
+        50,
+        51,
+        52,
+        53,
+        54,
+        55,
+        56,
+        57,
+        58,
+        59,
+        60,
+        61,
+        62,
+        64,
+        65,
+        66,
+        67,
+        68,
+        69,
+        70,
+        73,
+        74,
+        75,
+        76,
+        77,
+        78,
+        79,
+        80,
+        81,
+        82,
+        83,
+        84,
+        85,
+        87,
+        88,
+        89,
+        90,
+        91,
+        95,
+        96,
+        97,
+        98,
+        99,
+        100,
+        101,
+        102,
+        103,
+        104,
+        105,
+        106,
+        107,
+        108,
+        109,
+        110,
+        111,
+        112,
+        113,
+        114,
+        115,
+        116,
+        118,
+        119,
+        120,
+        121,
+        123,
+        124,
+        125,
+        126,
+        128,
+        129,
+        131,
+        132,
+        133,
+        134,
+        143,
+        181,
+        185,
+        186,
+        187,
+        193,
+        195,
+        211,
+        212,
+        223,
+        225
+      ],
+      "subsequenceCount": 139
+    },
+    "creature/quillboar/quillboarwarrior.m2": {
+      "fdid": 125499,
+      "ids": [
+        0,
+        1,
+        4,
+        5,
+        9,
+        10,
+        15,
+        16,
+        17,
+        48,
+        49,
+        53,
+        54,
+        106,
+        110,
+        124,
+        125
+      ],
+      "subsequenceCount": 21
+    },
+    "creature/quillboar/quillboarcaster.m2": {
+      "fdid": 125498,
+      "ids": [
+        0,
+        1,
+        4,
+        5,
+        9,
+        10,
+        15,
+        16,
+        17,
+        48,
+        49,
+        51,
+        52,
+        53,
+        54,
+        106,
+        110,
+        124,
+        125
+      ],
+      "subsequenceCount": 23
     }
   },
   "verified": {
@@ -9805,6 +11041,261 @@
       "path": "creature/thunderlizard/thunderlizard.m2",
       "bytes": 393076,
       "sha256": "268e4fcc542d78ac8b051abeaf427eb0b8451c5070790d8a6c482b87caa84666"
+    },
+    "236756": {
+      "path": "interface/icons/achievement_zone_durotar.blp",
+      "bytes": 3916,
+      "sha256": "40d17466226e240660cfd4ad6a4cab41fc0b7eec2f9cc42908c7326d1c9362ff"
+    },
+    "236717": {
+      "path": "interface/icons/achievement_zone_barrens_01.blp",
+      "bytes": 3916,
+      "sha256": "d59f56ce66a8d184355321ad7ba171a03628af455d475ff5b927bd6908f8c35d"
+    },
+    "236405": {
+      "path": "interface/icons/achievement_boss_charlgarazorflank.blp",
+      "bytes": 6660,
+      "sha256": "8870874847737b3500a3f539b354cde3b22a5ce5066f3c2ee102af5834f9e6e0"
+    },
+    "133441": {
+      "path": "interface/icons/inv_jewelry_talisman_08.blp",
+      "bytes": 6660,
+      "sha256": "a0270177b28c28cc5a1999caa27851a877568d9a581bb1d32128a1cde738b798"
+    },
+    "136104": {
+      "path": "interface/icons/spell_nature_thorns.blp",
+      "bytes": 6660,
+      "sha256": "7b0b48ef9220bb2ca96a26ac50151a50dd16512aa50fedb8e099144431f4ee68"
+    },
+    "135641": {
+      "path": "interface/icons/inv_weapon_shortblade_05.blp",
+      "bytes": 3916,
+      "sha256": "c0e32875fa1c1f5b23de6d314b70e655e1258a8fb0b498b006250c1c49028379"
+    },
+    "4667425": {
+      "path": "interface/icons/ability_shaman_stoneskintotem.blp",
+      "bytes": 5268,
+      "sha256": "f7f10af8ef31614935085aa8dc22e1aae8b979212b0e6f25d51953390f8c6d59"
+    },
+    "132161": {
+      "path": "interface/icons/ability_hunter_beastcall.blp",
+      "bytes": 6660,
+      "sha256": "208ece914ee21079468f8e75f53eaa9c1d4b1e1bb932685c10f7ed7907bd1e2e"
+    },
+    "132243": {
+      "path": "interface/icons/ability_mount_kodo_01.blp",
+      "bytes": 6660,
+      "sha256": "23605016510ffa859a48f046c2902e74df5d42a7ed4a9667e0cf1a886884c573"
+    },
+    "132195": {
+      "path": "interface/icons/ability_hunter_pet_scorpid.blp",
+      "bytes": 3916,
+      "sha256": "3edd6961e54ecc21e83a5c0dd920c9aef8f44b0ceae4eea59f7eb243b83c07ca"
+    },
+    "620833": {
+      "path": "interface/icons/ability_mount_hordescorpionamber.blp",
+      "bytes": 6660,
+      "sha256": "2677f4fbd11d3a61e732ee454003da6e45a1413bc89bde6ed0a7c5b5719ea649"
+    },
+    "136137": {
+      "path": "interface/icons/spell_shadow_curseofachimonde.blp",
+      "bytes": 6660,
+      "sha256": "bc568678a009bb5b5b0fd5d2ac993366115260077938baf37380f5f1c35b6cff"
+    },
+    "5449818": {
+      "path": "interface/icons/spell_shadow_curseoftongues_amplified.blp",
+      "bytes": 5268,
+      "sha256": "53e03293eb87654487e90f6edf3f6e9bbce682f03a534293ca876e8d937c6fe0"
+    },
+    "236315": {
+      "path": "interface/icons/ability_warrior_swordandboard.blp",
+      "bytes": 6660,
+      "sha256": "24962ae78fe356a3da28ff7785d810f787aa9122364881f7bd06c38d61467794"
+    },
+    "135874": {
+      "path": "interface/icons/spell_holy_avengersshield.blp",
+      "bytes": 6660,
+      "sha256": "7045b6f147717230660c7dcc1d44114535b0833c09f101593c840b45cbf24b01"
+    },
+    "458736": {
+      "path": "interface/icons/ability_rogue_venomouswounds.blp",
+      "bytes": 6660,
+      "sha256": "daa58b8ae984bcddc148c89a466c64d4feb344502951a7605845ea70be8e67fb"
+    },
+    "236154": {
+      "path": "interface/icons/ability_druid_galewinds.blp",
+      "bytes": 6660,
+      "sha256": "6821c4cab1e2d35b732d974f5cb974145638a161cdd7c7191feb0c462c863321"
+    },
+    "237579": {
+      "path": "interface/icons/spell_shaman_hex.blp",
+      "bytes": 3916,
+      "sha256": "92e0d2e6eee0f519d92ae15f9409107c042237dbee94ce7d19efc939fb15d58f"
+    },
+    "135130": {
+      "path": "interface/icons/inv_spear_07.blp",
+      "bytes": 3916,
+      "sha256": "f8db479ad7ec0b6ac6f2ab5fe3c464d95077deed74d5dac49e17043755bcc5a6"
+    },
+    "606542": {
+      "path": "interface/icons/ability_monk_cracklingjadelightning.blp",
+      "bytes": 3916,
+      "sha256": "c0b995dba96c05af714065b4135adb2f0f8cdfce6fa6c88b3718ea723fe723bc"
+    },
+    "132358": {
+      "path": "interface/icons/ability_warrior_shieldbreak.blp",
+      "bytes": 6660,
+      "sha256": "805e72a1334b783f773726f16856431602dc502e4ab72e530b63944ab065ec58"
+    },
+    "606549": {
+      "path": "interface/icons/ability_monk_rushingjadewind.blp",
+      "bytes": 3916,
+      "sha256": "86a833981a73b33f066700055d4d53752acb5346412809ec8d5dfc20d0bab387"
+    },
+    "1373903": {
+      "path": "interface/icons/ability_rogue_cannonballbarrage.blp",
+      "bytes": 6660,
+      "sha256": "8f847fd51de35e3c492ea71bad45b43250c858a81a183e5a6ae68a3c972a9c6d"
+    },
+    "1373905": {
+      "path": "interface/icons/ability_rogue_ghostpirate.blp",
+      "bytes": 6660,
+      "sha256": "604d1a91e347577125417eeebe7197d3a94101ccd96a23bcd2198536a51a8428"
+    },
+    "4667427": {
+      "path": "interface/icons/ability_warrior_shieldcharge.blp",
+      "bytes": 5268,
+      "sha256": "c2a05b7df4c529317cfe215d72a430d4fa63717ab0a040c0295519267239306d"
+    },
+    "1719413": {
+      "path": "interface/icons/inv_firearm_2h_vulperapirate_d_01.blp",
+      "bytes": 5268,
+      "sha256": "25c12faad71ef606c760c6eb1c64433f392f38a5f3996aeec20ad2fc4b4d148c"
+    },
+    "132153": {
+      "path": "interface/icons/ability_golemstormbolt.blp",
+      "bytes": 6660,
+      "sha256": "ef1adb1150f454f1d75ad1ab1c811d6f669786f843eb0909b56c3c8b4d8ac714"
+    },
+    "132271": {
+      "path": "interface/icons/ability_piercedamage.blp",
+      "bytes": 6660,
+      "sha256": "f2d1ea61bfcbeff2c6d3c30a31ff7b62714581f1162fa37ca658ae5df1343020"
+    },
+    "132360": {
+      "path": "interface/icons/ability_warrior_shieldmastery.blp",
+      "bytes": 6660,
+      "sha256": "7d6273df3c2c46ac0e6f07346dd95a64467eb9a6bb4debe789102a4dabc16af1"
+    },
+    "415052": {
+      "path": "interface/icons/inv_misc_thornnecklace.blp",
+      "bytes": 6660,
+      "sha256": "c76c08b7bc03dbf65130b273b02b917be40e8cd1b516f0d2b9b57e34724ddcc7"
+    },
+    "132359": {
+      "path": "interface/icons/ability_warrior_shieldguard.blp",
+      "bytes": 6660,
+      "sha256": "5d68087a688cda8608e3883cafb8bd3673e2136519ba14caa4b12b6a62e24c0c"
+    },
+    "615099": {
+      "path": "interface/icons/warlock_curse_shadow.blp",
+      "bytes": 3916,
+      "sha256": "6a8c12d323ebabdb73e542b736c3bddc03047a012d1928c08f2c2b8041849c84"
+    },
+    "1769008": {
+      "path": "interface/icons/spell_nature_thorns_iron.blp",
+      "bytes": 5268,
+      "sha256": "04b1161b5ace70962a9dcdc71318b41021e2dde8178d549f1f8f691eba73d8d5"
+    },
+    "1357816": {
+      "path": "interface/icons/spell_nature_thorns_nightmare.blp",
+      "bytes": 3916,
+      "sha256": "03dab9f633654b62a7d75075f8b482c69c2b3b6b955c53ac1c36b1a4c7e3d653"
+    },
+    "615100": {
+      "path": "interface/icons/warlock_curse_shadow_aura.blp",
+      "bytes": 3916,
+      "sha256": "f8539f34c9aff0611ca0f07e4d2ef3cd65b62a284eab7ae22c5518c6ed4f047e"
+    },
+    "999948": {
+      "path": "interface/icons/ability_butcher_cleave.blp",
+      "bytes": 6660,
+      "sha256": "fbf80bbf1394c3605f30efc799172c388596351c796943943eceece86f567caf"
+    },
+    "1044799": {
+      "path": "interface/icons/inv_giantboarmount_brown.blp",
+      "bytes": 6660,
+      "sha256": "2a8147ead91d0829282ba99eb72ecac309886a59134acbc1a352b19df15802c7"
+    },
+    "1376046": {
+      "path": "interface/icons/ability_hunter_raptorstrike.blp",
+      "bytes": 6660,
+      "sha256": "807d9292a262a0ed9502d54cc102a9fcdb8cd7d7acbf6b6cc45777d10aca5a3c"
+    },
+    "132315": {
+      "path": "interface/icons/ability_shaman_watershield.blp",
+      "bytes": 6660,
+      "sha256": "7f4291a9c43f29903df08bf5c6d4ee5fa0a65269d3e6d27ca1e4737336d8b116"
+    },
+    "125497": {
+      "path": "creature/quillboar/quillboar.m2",
+      "bytes": 319000,
+      "sha256": "0390969cdaee1f0263d6d53e4b9c3794e1cb6c8c9ef8a0fc350f47a5cb3e015b"
+    },
+    "125815": {
+      "path": "creature/scorpion/scorpion.m2",
+      "bytes": 1090104,
+      "sha256": "5efc37a2e2dbbfc30f1a5111814ae1d9e2a86996b51d449a18f470122adf0b41"
+    },
+    "124329": {
+      "path": "creature/harpy/harpy.m2",
+      "bytes": 223420,
+      "sha256": "05ebd30263883e3e13bc963d5b53cfd4bf86c504c9039848242a1a0e00fddf2b"
+    },
+    "1022938": {
+      "path": "character/troll/male/trollmale_hd.m2",
+      "bytes": 33048602,
+      "sha256": "fee4d011d111e59146df15a067678499eac459c764bd0f44d7a490ebd3961265"
+    },
+    "126320": {
+      "path": "creature/unicorn/unicorn.m2",
+      "bytes": 171460,
+      "sha256": "c049ddf147fcdceedead738263521dbbe2bb2fd3076fdcc12612b840908b9eac"
+    },
+    "124694": {
+      "path": "creature/kodobeast/kodobeast.m2",
+      "bytes": 614884,
+      "sha256": "504c26bf11a5aa8cba0920d04763138222bca9639c637459df491df9181fb69f"
+    },
+    "123170": {
+      "path": "creature/centaur/centaur.m2",
+      "bytes": 312088,
+      "sha256": "57cce63e7751ff7e651c9d477ed269cc9dd797d5fe7dd4d4004fc345c8f77ca8"
+    },
+    "123171": {
+      "path": "creature/centaur/centaurcaster.m2",
+      "bytes": 287328,
+      "sha256": "717b159113756cb6b1af360a5e63de44f0baeda9ed75f79018c0ab7e68f8cafb"
+    },
+    "123194": {
+      "path": "creature/centaur/centaurwarrior.m2",
+      "bytes": 211684,
+      "sha256": "3fedb539fcbf3339f53285996fc019e351257232855d06ddc82ca747c6e70a74"
+    },
+    "124516": {
+      "path": "creature/humanmalepiratecaptain/humanmalepiratecaptain.m2",
+      "bytes": 651516,
+      "sha256": "afe3f63305d393e2c99bebf2b26c884232b9536313b23cadfe6c131bc54ed247"
+    },
+    "125499": {
+      "path": "creature/quillboar/quillboarwarrior.m2",
+      "bytes": 260796,
+      "sha256": "62d36642a35959311c1ecdabe40938998fdf56f0e31b85d982b9b93bcab3f4f7"
+    },
+    "125498": {
+      "path": "creature/quillboar/quillboarcaster.m2",
+      "bytes": 255896,
+      "sha256": "6bdf5a5edb6459ab2b28f538b4519f1b2e130074bfbb4003aa51c4e4c8dda6c6"
     }
   },
   "anims": {
@@ -10087,7 +11578,47 @@
     "thunderLizard": "interface\\icons\\inv_thunderlizardprimal_green",
     "mutanus": "interface\\icons\\achievement_boss_mutanus_the_devourer",
     "tauren": "interface\\icons\\achievement_character_tauren_male",
-    "naralex": "interface\\icons\\ability_druid_dreamstate"
+    "naralex": "interface\\icons\\ability_druid_dreamstate",
+    "durotarZone": "interface\\icons\\achievement_zone_durotar",
+    "barrensZone": "interface\\icons\\achievement_zone_barrens_01",
+    "razorfenKraul": "interface\\icons\\achievement_boss_charlgarazorflank",
+    "razorfenIdol": "interface\\icons\\inv_jewelry_talisman_08",
+    "thornWall": "interface\\icons\\spell_nature_thorns",
+    "razormaneScout": "interface\\icons\\inv_weapon_shortblade_05",
+    "razorfenTotemic": "interface\\icons\\ability_shaman_stoneskintotem",
+    "zhevra": "interface\\icons\\ability_hunter_beastcall",
+    "barrensKodo": "interface\\icons\\ability_mount_kodo_01",
+    "talon": "interface\\icons\\ability_hunter_pet_raptor",
+    "scorpid": "interface\\icons\\ability_hunter_pet_scorpid",
+    "sarkoth": "interface\\icons\\ability_mount_hordescorpionamber",
+    "burningBladeNeophyte": "interface\\icons\\spell_shadow_curseofachimonde",
+    "felweaverScornn": "interface\\icons\\spell_shadow_curseoftongues_amplified",
+    "kulTirasSailor": "interface\\icons\\ability_warrior_swordandboard",
+    "lieutenantBenedict": "interface\\icons\\spell_holy_avengersshield",
+    "deathFlayer": "interface\\icons\\ability_rogue_venomouswounds",
+    "dustwindHarpy": "interface\\icons\\ability_druid_galewinds",
+    "zalazane": "interface\\icons\\spell_shaman_hex",
+    "kolkarWrangler": "interface\\icons\\inv_spear_07",
+    "kolkarStormer": "interface\\icons\\ability_monk_cracklingjadelightning",
+    "hezrulBloodmark": "interface\\icons\\ability_warrior_shieldbreak",
+    "witchwingHarpy": "interface\\icons\\ability_monk_rushingjadewind",
+    "southseaCannoneer": "interface\\icons\\ability_rogue_cannonballbarrage",
+    "baronLongshore": "interface\\icons\\ability_rogue_ghostpirate",
+    "ventureCoMercenary": "interface\\icons\\ability_warrior_shieldcharge",
+    "baeldunRifleman": "interface\\icons\\inv_firearm_2h_vulperapirate_d_01",
+    "thunderhead": "interface\\icons\\ability_golemstormbolt",
+    "haggTaurenbane": "interface\\icons\\ability_piercedamage",
+    "prospectorKhazgorm": "interface\\icons\\ability_warrior_shieldmastery",
+    "razorfenServitor": "interface\\icons\\inv_misc_thornnecklace",
+    "razorfenQuilguard": "interface\\icons\\ability_warrior_shieldguard",
+    "deathsHeadAcolyte": "interface\\icons\\warlock_curse_shadow",
+    "roogug": "interface\\icons\\spell_nature_thorns_iron",
+    "aggemThorncurse": "interface\\icons\\spell_nature_thorns_nightmare",
+    "deathSpeakerJargba": "interface\\icons\\warlock_curse_shadow_aura",
+    "overlordRamtusk": "interface\\icons\\ability_butcher_cleave",
+    "agathelos": "interface\\icons\\inv_giantboarmount_brown",
+    "takkTheLeaper": "interface\\icons\\ability_hunter_raptorstrike",
+    "durotarThunderLizard": "interface\\icons\\ability_shaman_watershield"
   },
   "textures": {
     "dialogBorder": "interface\\dialogframe\\ui-dialogbox-border",
@@ -11222,6 +12753,265 @@
         "icon": "naralex",
         "npc": 3679,
         "display": 4216
+      },
+      {
+        "key": "razormaneScout",
+        "name": "Razormane Scout",
+        "icon": "razormaneScout",
+        "npc": 3112,
+        "display": 1252
+      },
+      {
+        "key": "scorpidWorker",
+        "name": "Scorpid Worker",
+        "icon": "scorpid",
+        "npc": 3124,
+        "display": 2485
+      },
+      {
+        "key": "sarkoth",
+        "name": "Sarkoth",
+        "icon": "sarkoth",
+        "npc": 3281,
+        "display": 2864
+      },
+      {
+        "key": "burningBladeNeophyte",
+        "name": "Burning Blade Neophyte",
+        "icon": "burningBladeNeophyte",
+        "npc": 3196,
+        "display": 4186
+      },
+      {
+        "key": "felweaverScornn",
+        "name": "Felweaver Scornn",
+        "icon": "felweaverScornn",
+        "npc": 5822,
+        "display": 4594
+      },
+      {
+        "key": "kulTirasSailor",
+        "name": "Kul Tiras Sailor",
+        "icon": "kulTirasSailor",
+        "npc": 3128,
+        "display": 3734
+      },
+      {
+        "key": "lieutenantBenedict",
+        "name": "Lieutenant Benedict",
+        "icon": "lieutenantBenedict",
+        "npc": 3192,
+        "display": 1276
+      },
+      {
+        "key": "bloodtalonTaillasher",
+        "name": "Bloodtalon Taillasher",
+        "icon": "talon",
+        "npc": 3122,
+        "display": 1960
+      },
+      {
+        "key": "durotarThunderLizard",
+        "name": "Thunder Lizard",
+        "icon": "durotarThunderLizard",
+        "npc": 3130,
+        "display": 2179
+      },
+      {
+        "key": "deathFlayer",
+        "name": "Death Flayer",
+        "icon": "deathFlayer",
+        "npc": 5823,
+        "display": 2491
+      },
+      {
+        "key": "dustwindHarpy",
+        "name": "Dustwind Harpy",
+        "icon": "dustwindHarpy",
+        "npc": 3115,
+        "display": 3012
+      },
+      {
+        "key": "zalazane",
+        "name": "Zalazane",
+        "icon": "zalazane",
+        "npc": 3205,
+        "display": 4078
+      },
+      {
+        "key": "zhevraRunner",
+        "name": "Zhevra Runner",
+        "icon": "zhevra",
+        "npc": 3242,
+        "display": 6087
+      },
+      {
+        "key": "barrensKodo",
+        "name": "Barrens Kodo",
+        "icon": "barrensKodo",
+        "npc": 3236,
+        "display": 1453
+      },
+      {
+        "key": "takkTheLeaper",
+        "name": "Takk the Leaper",
+        "icon": "takkTheLeaper",
+        "npc": 5842,
+        "display": 1337
+      },
+      {
+        "key": "kolkarWrangler",
+        "name": "Kolkar Wrangler",
+        "icon": "kolkarWrangler",
+        "npc": 3272,
+        "display": 9442
+      },
+      {
+        "key": "kolkarStormer",
+        "name": "Kolkar Stormer",
+        "icon": "kolkarStormer",
+        "npc": 3273,
+        "display": 9443
+      },
+      {
+        "key": "hezrulBloodmark",
+        "name": "Hezrul Bloodmark",
+        "icon": "hezrulBloodmark",
+        "npc": 3396,
+        "display": 9448
+      },
+      {
+        "key": "witchwingHarpy",
+        "name": "Witchwing Harpy",
+        "icon": "witchwingHarpy",
+        "npc": 3276,
+        "display": 3218
+      },
+      {
+        "key": "southseaCannoneer",
+        "name": "Southsea Cannoneer",
+        "icon": "southseaCannoneer",
+        "npc": 3382,
+        "display": 3827
+      },
+      {
+        "key": "baronLongshore",
+        "name": "Baron Longshore",
+        "icon": "baronLongshore",
+        "npc": 3467,
+        "display": 797
+      },
+      {
+        "key": "ventureCoMercenary",
+        "name": "Venture Co. Mercenary",
+        "icon": "ventureCoMercenary",
+        "npc": 3282,
+        "display": 7237
+      },
+      {
+        "key": "baeldunRifleman",
+        "name": "Bael'dun Rifleman",
+        "icon": "baeldunRifleman",
+        "npc": 3377,
+        "display": 3837
+      },
+      {
+        "key": "thunderhead",
+        "name": "Thunderhead",
+        "icon": "thunderhead",
+        "npc": 3239,
+        "display": 1538
+      },
+      {
+        "key": "haggTaurenbane",
+        "name": "Hagg Taurenbane",
+        "icon": "haggTaurenbane",
+        "npc": 5859,
+        "display": 6114
+      },
+      {
+        "key": "prospectorKhazgorm",
+        "name": "Prospector Khazgorm",
+        "icon": "prospectorKhazgorm",
+        "npc": 3392,
+        "display": 1400
+      },
+      {
+        "key": "razorfenServitor",
+        "name": "Razorfen Servitor",
+        "icon": "razorfenServitor",
+        "npc": 6132,
+        "display": 1343
+      },
+      {
+        "key": "razorfenQuilguard",
+        "name": "Razorfen Quilguard",
+        "icon": "razorfenQuilguard",
+        "npc": 4436,
+        "display": 6108
+      },
+      {
+        "key": "razorfenTotemic",
+        "name": "Razorfen Totemic",
+        "icon": "razorfenTotemic",
+        "npc": 4440,
+        "display": 6112
+      },
+      {
+        "key": "deathsHeadAcolyte",
+        "name": "Death's Head Acolyte",
+        "icon": "deathsHeadAcolyte",
+        "npc": 4515,
+        "display": 6093
+      },
+      {
+        "key": "roogug",
+        "name": "Roogug",
+        "icon": "roogug",
+        "npc": 6168,
+        "display": 6110
+      },
+      {
+        "key": "aggemThorncurse",
+        "name": "Aggem Thorncurse",
+        "icon": "aggemThorncurse",
+        "npc": 4424,
+        "display": 6097
+      },
+      {
+        "key": "deathSpeakerJargba",
+        "name": "Death Speaker Jargba",
+        "icon": "deathSpeakerJargba",
+        "npc": 4428,
+        "display": 4644
+      },
+      {
+        "key": "overlordRamtusk",
+        "name": "Overlord Ramtusk",
+        "icon": "overlordRamtusk",
+        "npc": 4420,
+        "display": 4652
+      },
+      {
+        "key": "agathelos",
+        "name": "Agathelos the Raging",
+        "icon": "agathelos",
+        "npc": 4422,
+        "display": 2450
+      },
+      {
+        "key": "charlgaRazorflank",
+        "name": "Charlga Razorflank",
+        "icon": "razorfenKraul",
+        "npc": 4421,
+        "display": 4642
+      },
+      {
+        "key": "earthcallerHalmgar",
+        "name": "Earthcaller Halmgar",
+        "icon": "razorfenIdol",
+        "npc": 4842,
+        "display": 6102
       }
     ],
     "icons": {
@@ -11280,7 +13070,47 @@
       "thunderLizard": "inv_thunderlizardprimal_green",
       "mutanus": "achievement_boss_mutanus_the_devourer",
       "tauren": "achievement_character_tauren_male",
-      "naralex": "ability_druid_dreamstate"
+      "naralex": "ability_druid_dreamstate",
+      "durotarZone": "achievement_zone_durotar",
+      "barrensZone": "achievement_zone_barrens_01",
+      "razorfenKraul": "achievement_boss_charlgarazorflank",
+      "razorfenIdol": "inv_jewelry_talisman_08",
+      "thornWall": "spell_nature_thorns",
+      "razormaneScout": "inv_weapon_shortblade_05",
+      "razorfenTotemic": "ability_shaman_stoneskintotem",
+      "zhevra": "ability_hunter_beastcall",
+      "barrensKodo": "ability_mount_kodo_01",
+      "talon": "ability_hunter_pet_raptor",
+      "scorpid": "ability_hunter_pet_scorpid",
+      "sarkoth": "ability_mount_hordescorpionamber",
+      "burningBladeNeophyte": "spell_shadow_curseofachimonde",
+      "felweaverScornn": "spell_shadow_curseoftongues_amplified",
+      "kulTirasSailor": "ability_warrior_swordandboard",
+      "lieutenantBenedict": "spell_holy_avengersshield",
+      "deathFlayer": "ability_rogue_venomouswounds",
+      "dustwindHarpy": "ability_druid_galewinds",
+      "zalazane": "spell_shaman_hex",
+      "kolkarWrangler": "inv_spear_07",
+      "kolkarStormer": "ability_monk_cracklingjadelightning",
+      "hezrulBloodmark": "ability_warrior_shieldbreak",
+      "witchwingHarpy": "ability_monk_rushingjadewind",
+      "southseaCannoneer": "ability_rogue_cannonballbarrage",
+      "baronLongshore": "ability_rogue_ghostpirate",
+      "ventureCoMercenary": "ability_warrior_shieldcharge",
+      "baeldunRifleman": "inv_firearm_2h_vulperapirate_d_01",
+      "thunderhead": "ability_golemstormbolt",
+      "haggTaurenbane": "ability_piercedamage",
+      "prospectorKhazgorm": "ability_warrior_shieldmastery",
+      "razorfenServitor": "inv_misc_thornnecklace",
+      "razorfenQuilguard": "ability_warrior_shieldguard",
+      "deathsHeadAcolyte": "warlock_curse_shadow",
+      "roogug": "spell_nature_thorns_iron",
+      "aggemThorncurse": "spell_nature_thorns_nightmare",
+      "deathSpeakerJargba": "warlock_curse_shadow_aura",
+      "overlordRamtusk": "ability_butcher_cleave",
+      "agathelos": "inv_giantboarmount_brown",
+      "takkTheLeaper": "ability_hunter_raptorstrike",
+      "durotarThunderLizard": "ability_shaman_watershield"
     },
     "sounds": {
       "nagaAggro": "sound/creature/naga/nagaaggro.ogg",
@@ -11376,7 +13206,8 @@
   },
   "buildNotes": [
     "Rows added later were read on wowf 1.60.1.71037 (the #55 sounds and kits; the #69 Ragefire Chasm and Stockade displays); every older row regenerated unchanged there. The #70 zone rows (Loch Modan, Silverpine Forest and Redridge Mountains; Duskwood and the Wetlands, with their four icons) were read on wowf 1.60.1.71091, where every older row regenerated unchanged.",
-    "#76 (Wailing Caverns) re-ran build_assets.py on wowf 1.60.1.71091 with its 23 rows: every older AssetIds.lua row came out unchanged. This snapshot gained the 23 #76 creature joins and its 12 icons, and with them the 25 joins, 11 model sequence sets and 12 icons of the #73 holiday rows, which were in dungeon_assets.json but not yet here (48 joins, 20 sequence sets, 24 icons and 43 verified files in all)."
+    "#76 (Wailing Caverns) re-ran build_assets.py on wowf 1.60.1.71091 with its 23 rows: every older AssetIds.lua row came out unchanged. This snapshot gained the 23 #76 creature joins and its 12 icons, and with them the 25 joins, 11 model sequence sets and 12 icons of the #73 holiday rows, which were in dungeon_assets.json but not yet here (48 joins, 20 sequence sets, 24 icons and 43 verified files in all).",
+    "Wave 7 (#76 merged with #77, Durotar, the Barrens and Razorfen Kraul) re-ran build_assets.py on wowf 1.60.1.71091 with the merged dungeon_assets.json: AssetIds.lua came out identical to the merged file. This snapshot gained the 37 #77 creature joins, 12 model sequence sets, 40 icons and 51 verified files; every row already here regenerated unchanged."
   ],
   "tables": {
     "CreatureDisplayInfo": {
@@ -13098,6 +14929,6 @@
     "listfile.csv": "9f1cb739f386bf345483e9e44151b8cb14c8820a60d02e17893f5cff329ff021",
     "classic.sql.gz": "4f92db520868ab4e566726f68b5b2e380ae781209beaf22237b4f7f04600d0c0",
     "anims.txt": "4832b8e0da45211143acae7c42173fea42732e2acdbf190692725e51b020bfe8",
-    "dungeon_assets.json": "5e5dc2c5e806b9f1fecd59be7a94171fc17531c5c1a68a146fb65753c0bc0fd3"
+    "dungeon_assets.json": "bc6752e54bb8c8cc83f91ed40f7b4975235c31524f73c148be46c2bed4041115"
   }
 }

@@ -409,16 +409,17 @@ end)
 
 T.test("content: Blackfathom Deeps and Gnomeregan follow Shadowfang, with their beats and recruits", function()
   -- #69: Ragefire Chasm comes before the Deadmines and the Stockade between Blackfathom and Gnomeregan.
-  -- #76: Wailing Caverns comes between Shadowfang and Blackfathom.
+  -- #76: Wailing Caverns comes between Shadowfang and Blackfathom. #77: Razorfen Kraul between the Stockade and Gnomeregan.
   T.eq(ns.DungeonOrder[7], "blackfathom")
-  T.eq(ns.DungeonOrder[9], "gnomeregan")
+  T.eq(ns.DungeonOrder[10], "gnomeregan")
   local bf, gn = ns.Dungeons.blackfathom, ns.Dungeons.gnomeregan
   T.eq(bf.order, 7)
-  T.eq(gn.order, 9)
+  T.eq(gn.order, 10)
   T.eq(ns.Dungeons.shadowfang.unlock, "wailing_caverns")
   T.eq(ns.Dungeons.wailing_caverns.unlock, "blackfathom")
   T.eq(bf.unlock, "stockade")
-  T.eq(ns.Dungeons.stockade.unlock, "gnomeregan")
+  T.eq(ns.Dungeons.stockade.unlock, "razorfen_kraul")
+  T.eq(ns.Dungeons.razorfen_kraul.unlock, "gnomeregan")
   T.eq(gn.unlock, nil)
   T.eq(#bf.floors, 6)
   T.eq(#gn.floors, 6)

@@ -155,6 +155,9 @@ local HINTS = {
     when = function(_, _, run) return run ~= nil and run.dungeon == "wailing_caverns" and run.floor == 1 end },
   { key = "naralex", text = "The Disciple sings to wake Naralex. End each move at half HP or more and the count goes down. At 0 Mutanus is banished.",
     when = function(vm) return vm.status ~= nil and vm.status.song ~= nil end },
+  -- #77: explain the Kraul's walls before the first one appears.
+  { key = "razorfen_kraul", text = "Thorn walls block your drag path for two moves. Orbs behind them can still fall and match.",
+    when = function(_, _, run) return run ~= nil and run.dungeon == "razorfen_kraul" and run.floor == 1 end },
   -- Revision 5 (Shadowfang Keep). These come first: what they explain lasts a move or two.
   { key = "phased", text = "An enemy that is out of reach can't be hit or targeted. It still counts down, so heal, shield or attack another enemy.",
     when = function(vm)
@@ -202,7 +205,8 @@ local HINTS = {
       end
     end },
   { key = "tape", text = "Taped cells can't be picked up and your orb can't cross them, but orbs there still match and fall. The tape peels off when its number runs out.",
-    when = function(vm, board)
+    when = function(vm, board, run)
+      if run and run.dungeon == "razorfen_kraul" then return false end
       if board and type(board.tape) == "table" and next(board.tape) then return true end
       for _, e in ipairs(vm.enemies) do
         if not e.dead and e.intent and e.intent.action == "tape" then return true end
