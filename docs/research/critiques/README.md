@@ -11,5 +11,6 @@ The screenshots and logs they cite were not kept (they lived in `_scratch/`, whi
 | `playtest-2.md`, `playtest-2-diary.md` | Second playtest after Revision 3 (report and a run-by-run diary) | Revision 3.1: tutorial enemy by leader attribute, Ogre Wall opener, hints off the board, named recruits |
 | `ui.md` | UI critique findings (status overflow, preview numbers, intent text size, attribute advantage, results) | Revision 3 shell and polish passes |
 | `wow-fit.md` | Review of how the addon sits alongside normal WoW play: combat auto-hide, sounds, taint, camera, memory | The WoW-fit section of `../../CLIENT_CHECKS.md` |
+| `2026-11-24-whole-game-review.md` | Whole-game review (#78): a new player's first hour and a veteran's first open through the real UI, and a 10-hour economy model. Its scripts are `tools/qa/review78_*` | Tickets from its top 10 |
 
 The feel experiments (`critique-feel`) produced only data and no written report, and Revision 1's design critique has no surviving report; the decisions they led to are in DESIGN's History.
