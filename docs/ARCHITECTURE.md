@@ -1297,3 +1297,35 @@ The main stage's key is the dungeon key and its floors, rewards and level are th
 - Balance: `tools/sim/sim.lua` adds a row per zone stage and squad after the daily rows ("zone:<stage>", the zone's key for
   its last stage; filter `"zone:"`), each with the team and arrival of the chain dungeon at that level (`ZONE_TEAM`; part
   B's rows add `evolve = true`, arriving from Shadowfang Keep and Blackfathom Deeps).
+
+## The Innkeeper's Ledger and holiday events (#73)
+
+- `Core/Ledger.lua` (pure): `Ledger.view(profile, clock)` (page, lines stamped, today), `Ledger.due` and `Ledger.stamp(db,
+  clock)`, which `Game.stampLedger(db, now)` wraps: it stamps the next line of `profile.ledger = { stamps, day }` (optional,
+  repaired by `Ledger.repair`) and pays it in the same call (gold, `profile.bag`, `Game.grantMaterial`, `Awoken.grant`, or
+  Economy's `ledger` source for day 7). It returns `{ type = "ledgerStamp", day, page, line, paid }` and any Candle events.
+- `Core/Events.lua` (pure): the calendar (`Events.window(spec, year)`, `Events.current(clock)`, `Events.upcoming`, the lunar
+  table `Events.LUNAR_NEW_YEAR`), opening (`Events.isOpen`: the Westfall gate, read like a zone's; `Profile.isUnlocked` asks
+  it), `Events.canStart(profile, key, clock)` (`Game.startRun` calls it for an event key, then the usual stage check),
+  `Events.stamp` (`run.event = { key, year }`), the yearly Candles (`Events.recordWin` against `profile.events[key] = { year,
+  won }`, paid by `Game.finishRun` through Economy's `event` source with a 400-day key; event stages never take the
+  `firstClear` branches) and `Events.rollGift` (stream `run.giftRng`; `finishRun` adds it to the items or the gold and
+  `rewards.eventGift`).
+- Content (`Content/Events.lua`): `ns.EventOrder`, `ns.EventDefs[key]` (title, dungeon, window, icon, colors, blurb, prize,
+  recruit, gift) and one staged dungeon per event in `ns.Dungeons` with `kind = "event"` and `event = key`, outside
+  `ns.DungeonOrder` and the zones. Recruits carry `limited = <event>`: `Draws.eligible` and `Progression.contractable` refuse
+  them, and `Book.listed` lists them once seen. `Book.appearances` scans the event stages; the Book groups them after the
+  zones.
+- Economy: two sources and weekly families, `ledger` and `event`, with guard caps (2 and 8) above what their rules can pay
+  in a week (1 and 4); `Describe` and `D.candleSourceShort` name them.
+- UI: `UI/Data/Ledger.lua` (`D.ledger`, `D.ledgerDue`, `D.stampLedger`, `D.ledgerPaidText`) and `UI/Ledger.lua`
+  (`ns.LedgerUI`: the page over the window, a `W.Timeline` stamp that a click finishes; `LedgerUI.Check()` runs from Home's
+  show and does nothing unless a stamp is due and `LedgerUI.AUTO` is on). `UI/Data/Events.lua` (`D.eventInfo`, `D.startEvent`,
+  `D.eventGiftNews`, and an event's last-stage name through `D.zoneFinalName`) and `UI/Screens/Home/Events.lua` (the banner
+  `screen.eventBanner` beside `screen.dailyBanner`, the panel `screen.eventPanel`, `screen.eventOpen`; animation groups and a
+  reset timer, no OnUpdate). `Home/Screen.lua` splits the top row when both banners show; `HU.layoutBannerText` stacks a half
+  banner's name over its time left.
+- Tests and tools: `tests/events_ledger_test.lua`; scenarios `ledger`, `ledgerSmall`, `events`, `eventsSmall` (QA's `ledger`
+  option keeps the ledger's stamp on; it is off by default); `tools/qa/shots_events.mjs`; the sim's `event:<stage>` rows come
+  after the zone rows; stage art in `tools/art/stage/hallows_end.py`, `winter_veil.py`, `lunar_festival.py`; the wax seal
+  from `tools/art/make_ledger.py`.

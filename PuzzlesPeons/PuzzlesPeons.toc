@@ -44,6 +44,8 @@ Core\Awoken.lua
 Core\Daily.lua
 # #70: zones, optional stage chains beside the dungeon chain (the contract is in Core/Zones.lua)
 Core\Zones.lua
+Core\Events.lua
+Core\Ledger.lua
 
 # Content (pure data)
 Content\AssetIds.lua
@@ -59,6 +61,7 @@ Content\Items.lua
 Content\RagefireStockade.lua
 Content\Zones.lua
 Content\ZonesB.lua
+Content\Events.lua
 Content\TeamBadges.lua
 Content\Evolutions.lua
 Content\EvolutionSkills.lua
@@ -85,6 +88,8 @@ UI\Data\Awakenings.lua
 UI\Data\Book.lua
 UI\Data\Economy.lua
 UI\Data\Daily.lua
+UI\Data\Events.lua
+UI\Data\Ledger.lua
 UI\Data\Rank.lua
 UI\Data\Bounties.lua
 UI\Data\Draws.lua
@@ -104,6 +109,7 @@ UI\BoardHazards.lua
 UI\BoardCellFx.lua
 UI\MainFrame.lua
 UI\Toasts.lua
+UI\Ledger.lua
 UI\Earn.lua
 UI\SelfCheck.lua
 UI\Screens\Home.lua
@@ -111,6 +117,7 @@ UI\Screens\Home\LeaderNote.lua
 UI\Screens\Home\Dungeons.lua
 UI\Screens\Home\Stages.lua
 UI\Screens\Home\Daily.lua
+UI\Screens\Home\Events.lua
 UI\Screens\Home\List.lua
 UI\Screens\Home\Sections.lua
 UI\Screens\Home\Contracts.lua

@@ -641,9 +641,12 @@ never pays or toasts by itself. Rare things pay Candles at once.
 | A new best score in a score-ranked dungeon (#52) | 1 Candle | dungeon, per week |
 | A weekly bounty (#68) | 1 Candle | poster, per week |
 | A Candle-paying Feat (#68) | 1 Candle | Feat, ever |
+| A holiday event stage's first win in an event year (#73) | 1 Candle, 2 for its last stage | stage, per event year |
+| Day 7 of the Innkeeper's Ledger (#73) | 1 Candle | ledger page (at most one a week) |
 
 **Weekly caps**, for the whole account: 100 Candles from the meter, 20 from dungeon bosses, 16 from raid bosses and 6 from
-battlegrounds, plus 3 from bounties. A capped meter stops filling. The first time a cap is reached in a week one toast says so, and then it
+battlegrounds, plus 3 from bounties. The Innkeeper's Ledger and the holiday events (#73) have weekly caps of 2 and 8 as guards;
+their own rules keep them to 1 and 4, so those caps are never reached in normal play. A capped meter stops filling. The first time a cap is reached in a week one toast says so, and then it
 stays quiet. A Heroic that has paid this week, like a boss that has paid today, simply pays nothing until its reset.
 
 **Sizing.** A recruit draw costs 5 Candles, a continue 2, an evolution material 2 and three supplies 1. An hour of questing is roughly 75
@@ -655,7 +658,8 @@ Inside the addon, the nine dungeons, the five zones, the seven daily dungeons, A
 11 from rank milestones (#65); 5 from Feats (#68); and 21 from the zones (#70: one for each zone stage's first clear and one more for each zone's last
 stage). That is 24 draws at 5 Candles, up from 20 (102 before the zones, 71 before Ragefire Chasm, the Stockade, the daily
 dungeons and Feats, 46 before stages and rank).
-The addon can pay up to 34 per week: 16 from the eight Heroics, 14 from the first win of each day, 1 from a new Proving Grounds best and 3 from bounties.
+The addon can pay up to 35 per week: 16 from the eight Heroics, 14 from the first win of each day, 1 from a new Proving Grounds best, 3 from bounties and 1 from the Innkeeper's Ledger (#73). In a week with a holiday event live it can pay up to 4 more, one event's stages; each event pays its 4 once per event year, 12 a year for the three.
+The ledger and the events repeat, so they add nothing to the one-time total above.
 Rank and Feat grants sit outside the weekly caps. `tests/stages_test.lua` derives the one-time total from the content, the rank milestones, the
 daily dungeons, the Feats and the zones.
 
@@ -2347,3 +2351,109 @@ A stage's last floor takes 2.0 to 3.8 turns. The first draft's stats won 100 in 
 stages then took x1.25 HP and x1.35 ATK (Loch Modan, Silverpine) and x1.2 / x1.3 (Stonewatch Keep), the middle stages
 x1.1 / x1.2 (Loch Modan and Silverpine) and x1.15 / x1.3 (Redridge). Chok'sul came down to 5,500 HP and 320 ATK when the
 squads alone fell to 67 to 97 at L10.
+
+## The Innkeeper's Ledger and holiday events (#73)
+
+PAD brings players back with login bonuses and limited-time events (`docs/research/pad_progression.md` 1.1 and 1.7). Ours are
+the Innkeeper's Ledger and three of WoW's own holidays. The rules are in `Core/Ledger.lua` and `Core/Events.lua`, the event
+content in `Content/Events.lua`.
+
+**The day** is the daily reset period, as for the daily dungeons (#67): the UI hands the core the server clock
+(`UI.Data.clock`), and the period's date is the UTC date of the reset that opened it. `C_Calendar` is not used: the clock
+the Candles already trust is enough to place a holiday. QA moves the emulator's server clock to show each event; no
+override exists in the addon.
+
+### The Innkeeper's Ledger
+
+The first time Home shows in a daily period (the window's first open of the WoW day), the ledger stamps its next line and
+pays it. The stamp is a commit: the reward is saved before the page plays, so closing the window or a `/reload` during the
+stamp loses nothing and stamps nothing twice.
+
+| Day | Pays |
+|---|---|
+| 1 | 250 gold |
+| 2 | 2 Minor Healing Potions |
+| 3 | an essence, the next colour each page (Fire on page 1, Frost on page 2, ...) |
+| 4 | 500 gold |
+| 5 | an Idol of Awakening (200 gold instead when the profile holds the most it can) |
+| 6 | 2 Elixirs of the Mongoose |
+| 7 | 1 Candle |
+
+- A missed day pauses the ledger: the next stamp is the next line, whenever it comes. It never resets. After day 7 the page
+  turns and day 1 comes again.
+- Supplies over the bag's limit are not paid. A saved stamp day one day ahead of the clock counts as today (clock jitter);
+  one further ahead is ignored, so a clock that was once wrong never locks the ledger.
+- **Candles.** Day 7 pays Economy's `ledger` source in a weekly family of its own (a guard cap of 2). A page needs seven
+  different days, so it pays at most one Candle a week. It is repeatable, so it is in the weekly budget and not in the one-time total.
+- **The page.** An inn ledger over the window: a parchment page in a leather frame under a lamp's glow, seven day cells (day
+  7 a double gold cell), and the innkeeper's red wax seal (`tools/art/make_ledger.py`, a tankard pressed into the wax) on
+  every stamped day. Today's seal comes down big and faint, lands with a ring of dust, a shake of the cell and a coin sound,
+  and the reward rises out of the cell. A click skips to the end; a click after that, or Continue, closes the page.
+- The scenarios written before the ledger run with its daily stamp off (`tools/qa/lib.mjs`, an in-memory patch of
+  `UIL.AUTO`); the ledger's own scenarios turn it on.
+
+### Seasonal events
+
+Each event has a date window, a three-stage dungeon (#64's stage chain), a limited recruit, a gift on every win and a Home
+banner. An event is live on every day whose date falls inside its window, both ends included; it arrives and leaves at the
+daily reset, with Home open, like a daily dungeon.
+
+| Event | Window | Stages (level): boss | Recruit |
+|---|---|---|---|
+| Hallow's End | Oct 18 to Nov 1 | Agamand Mills (9): Devlin Agamand; Brill Graveyard (14): Bayne; The Wickerman (20): elite Shrieking Banshee, Wickerman Guardian | Shrieking Banshee (3 stars, Shadow/Frost) |
+| Feast of Winter Veil | Dec 16 to Jan 2 | The Snowy Road (9): Strange Snowman; Alterac Foothills (14): Alterac Yeti; The Greench's Lair (20): elite Alterac Yeti, The Abominable Greench | Metzen the Reindeer (3 stars, Frost/Holy) |
+| Lunar Festival | the day before the lunar new year, for two weeks | Nighthaven (9): Moonkin Oracle; The Barrow Dens (14): Moonkin Matriarch; Lake Elune'ara (20): elite Moonkin Matriarch, Omen | Elder Stormbrow (3 stars, Holy/Nature) |
+
+- **Windows.** Hallow's End and Winter Veil are WoW's fixed dates (the issue's "about Dec 15" is WoW's Dec 16). WoW's Lunar
+  Festival opens the day before the lunar new year and runs two weeks (2025: Jan 28 to Feb 11; 2026: Feb 16 to Mar 2). The
+  lunar new year comes from a table for 2024 to 2040 (`Events.LUNAR_NEW_YEAR`, from published Chinese calendars); a year
+  outside it has no Lunar Festival rather than a guessed one. A Winter Veil that crosses New Year belongs to the year it
+  started.
+- **Opening.** An event dungeon opens with a Westfall clear, like a Lesser daily; its banner shows from the first Elwynn
+  clear ("opens after Westfall" until then). Its stages open in order and stay open from year to year.
+- **A run** carries its event and year from its start (`run.event`): begun inside the window, it plays on and pays after
+  the window closes. A Start after the window is refused ("That festival has ended").
+- **Candles.** Each stage's first win of an event year pays 1 Candle, the last stage 2: 4 an event, 12 a year. They go
+  through Economy's `event` source, in a weekly family of its own (a guard cap of 8), and are guarded twice: by
+  `profile.events[key] = { year, won }` and by a Candle key that lives 400 days. A stage won this year shows a tick. Event
+  stages never pay the one-time first-clear Candle, so the one-time total stays 123. Each stage's first clear (ever) still
+  pays its first-clear XP and gold.
+- **The recruit** is the boss's drop: 100% on the first win of the last stage, then the usual repeat chance. It is
+  `limited`: never in the draw pool or the contract list, and the Book lists it (under its festival) once seen, so "See
+  every creature" never waits a year. It comes back with its event every year.
+- **The gift.** Every win brings one, on its own random stream: Hallow's End a Treat Bag (gold, an essence or an Idol),
+  Winter Veil a Gaily Wrapped Present (the same, more generous), the Lunar Festival the elders' coins (40 gold a floor).
+  Results names it. The elder coins are gold, so the issue's "Elder coins" adds no currency without a use.
+- **Presents as orbs.** The Greench opens by wrapping 3 orbs (*Gift Wrap*, the Stockade's lock action) and wraps 3 more
+  in his pattern. A wrapped orb is a locked orb: a match frees it. It wears the usual padlock; a ribbon skin is not built.
+- **Displays.** Every enemy and recruit is its Classic NPC's own display, verified by `tools/extract/build_assets.py` (25
+  new). The Headless Horseman has a model file in this client but no model-data row pointing at it (the Treasure Goblin's
+  case, research 4.9), so there is no display for `SetDisplayInfo`; the Wickerman Guardian holds Hallow's End. The HD
+  humanoids (Elder Stormbrow, the Undead Reveler) are a client check.
+- **Home.** While an event is live its banner shares the top row with the daily's: the daily on the left, the event on the
+  right, each with its name over its time left. The banner wears the festival's two colours, a ribbon edge, a pulsing glow
+  behind its icon and a few twinkling sparks (looping alpha animations, no OnUpdate); the tooltip names the recruit and the
+  Candles left this year. Clicking it opens the event's panel over the dungeon list: the dates and days left, the recruit,
+  the gift and the three stages with Start, Replay or Locked and what each pays this year.
+- **Scenery.** `tools/art/stage/hallows_end.py` (Tirisfal under a harvest moon, Brill's roofs, the burning Wickerman,
+  jack-o'-lanterns), `winter_veil.py` (Alterac peaks at night, a lit Winter Veil tree with presents, the Greench's cave) and
+  `lunar_festival.py` (Moonglade under fireworks, red lanterns, the elders' shrine).
+
+**Pacing** (`bash tools/sim/par.sh 30 160 "event:"`). Each stage at its level with the team a player brings there: the L9
+stage like a Lesser daily (the Deadmines' stage teams, plain leader and helper), the L14 stage like Shadowfang's Courtyard
+(evolved leader and helper) and the L20 last stage like a Greater daily (the Forgotten Pool's evolved teams). One set of
+enemy numbers serves all three stages through each floor's `scale` and `bossScale` (1.3 / 1.2, 2.3 / 1.8, 3.3 / 2.5), as the
+daily tiers do; an elite that is a stage boss elsewhere takes the boss scale. Every older row of the default and Heroic
+tables is byte-identical to 6e56bd0.
+
+| Row (Murloc / Kobold / Peon) | Win % | Turns per win |
+|---|---|---|
+| Agamand Mills, The Snowy Road, Nighthaven (L9) | 100 / 100 / 100 each | 5.8 to 7.6 |
+| Brill Graveyard, Alterac Foothills (L14) | 100 / 100 / 100 each | 4.8 to 6.5 |
+| The Barrow Dens (L14) | 100 / 93 / 100 | 4.7 to 8.9 |
+| The Wickerman (L20) | 100 / 100 / 100 | 7.0 to 10.5 |
+| The Greench's Lair (L20) | 97 / 100 / 97 | 7.8 to 9.3 |
+| Lake Elune'ara (L20) | 100 / 83 / 97 | 6.7 to 10.6 |
+
+The last stages play about like a Greater daily (87 to 100%), a little harder for the Kobold squad against Omen. Their XP
+sits a little under the daily tiers at the same levels: an event is for its Candles, gift and recruit.

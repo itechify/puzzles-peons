@@ -148,14 +148,17 @@ end
 
 -- Fills the banner: "Fire Invasion  Cinder Shards" and the time left. A daily whose tiers are all locked says what
 -- opens it.
-local function updateBanner(b, info, open)
+local function updateBanner(b, info, open, width)
   local D = UI.Data
+  b:SetWidth(width or INNER) -- #73: the row is shared with a holiday event's banner
   b.info = info
   b.lit = open
   b.icon:SetTexture(info.icon)
   if b.icon.SetDesaturated then b.icon:SetDesaturated(not info.open) end
   local c = tint(info)
-  local lead = Theme.Paint(info.open and c or "dim", info.title)
+  -- #73: beside an event's banner the daily goes by its short name ("Treasure Vault").
+  local compact = (width or INNER) < INNER * 0.8
+  local lead = Theme.Paint(info.open and c or "dim", compact and (info.short or info.title) or info.title)
   local tail
   if info.open then
     tail = Theme.Paint("goldBright", D.dailyPrize(info))
@@ -163,7 +166,9 @@ local function updateBanner(b, info, open)
     tail = Theme.Paint("dim", "opens after " .. (info.tiers[1].gateName or "Westfall"))
   end
   b.left:SetText(D.dailyLeft(info.left) .. " left")
-  local room = INNER - 10 - ICON - 7 - 10 - 9 - 6 - (b.left:GetStringWidth() or 60) - 8
+  local room = (width or INNER) - 10 - ICON - 7 - 10 - 9 - 6 - (b.left:GetStringWidth() or 60) - 8
+  -- #73: beside a holiday event's banner the name and the time left take two lines (Home/Events.lua).
+  if HU.layoutBannerText then room = HU.layoutBannerText(b, width or INNER, ICON) end
   local tries = { lead .. "    " .. tail, lead .. "  " .. tail, lead }
   for i = 1, #tries do
     b.title:SetText(tries[i])
@@ -470,8 +475,9 @@ function HU.addDailyMethods(f)
     return nil
   end
 
-  -- y: where the banner goes (the Continue banner's place), or nil to hide it (a run is in progress).
-  function f:RefreshDaily(y, info)
+  -- y: where the banner goes (the Continue banner's place), or nil to hide it (a run is in progress). width: its share
+  -- of the row (#73: a holiday event's banner takes the rest), the whole row when nil.
+  function f:RefreshDaily(y, info, width)
     local b = self.dailyBanner
     info = info or (y and self:DailyInfo()) or nil
     if not (y and info) then
@@ -481,7 +487,7 @@ function HU.addDailyMethods(f)
     end
     b:ClearAllPoints()
     b:SetPoint("TOPLEFT", self, "TOPLEFT", G, y)
-    updateBanner(b, info, self.dailyOpen == true)
+    updateBanner(b, info, self.dailyOpen == true, width)
     b:Show()
     if self.dailyOpen and self.stagesOpen then self:CloseDaily(true) end
     if self.dailyOpen then refreshPanel(self, info) elseif self.dailyPanel then self.dailyPanel:Hide() end
@@ -491,6 +497,7 @@ function HU.addDailyMethods(f)
     local info = self:DailyInfo()
     if not info then return end
     if self.CloseStages then self:CloseStages() end
+    if self.CloseEvent then self:CloseEvent(true) end -- #73
     if not self.dailyPanel then self.dailyPanel = createPanel(self) end
     self.dailyOpen = true
     self:Refresh()

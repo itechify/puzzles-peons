@@ -48,7 +48,8 @@ end
 local function expectedTotal(p)
   local n = 0
   for key, c in pairs(ns.Creatures) do
-    if not c.retired or Profile.findByKey(p, key) then n = n + 1 end
+    -- #73: a holiday event's limited recruit is listed once seen.
+    if (not c.retired or Profile.findByKey(p, key)) and (not c.limited or Book.state(p, key) ~= "unknown") then n = n + 1 end
   end
   return n
 end

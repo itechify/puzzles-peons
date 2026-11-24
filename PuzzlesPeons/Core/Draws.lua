@@ -32,7 +32,8 @@ end
 -- Can a draw give this creature?
 function Draws.eligible(key)
   local c = ns.Creatures and ns.Creatures[key]
-  if not c or c.retired or c.contractOnly or c.evolvedFrom then return false end
+  -- #73: a holiday event's recruit (`limited`) comes only with its event, never from a draw.
+  if not c or c.retired or c.contractOnly or c.evolvedFrom or c.limited then return false end
   if not Draws.RATES[c.rarity or 1] then return false end
   for _, place in ipairs(ns.Book.appearances(key)) do
     if place.drop then return true end

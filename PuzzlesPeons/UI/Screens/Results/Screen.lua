@@ -831,6 +831,10 @@ local function create(parent)
     if res.unlockedStageName then
       news[#news + 1] = { icon = UI.Data.dungeonIcon(UI.Data.dungeon(res.dungeon)), text = "Next stage open: " .. res.unlockedStageName, color = "good" }
     end
+    -- #73: a holiday event's gift on every win.
+    if res.eventGift then
+      news[#news + 1] = { icon = res.eventGift.icon, text = res.eventGift.text, color = "goldBright" }
+    end
     if rk and rk.firstRank and rk.gold > 0 then
       news[#news + 1] = { icon = Theme.Icon("gold"), text = "Rank " .. rk.rank .. " reward: +" .. fmt(rk.gold) .. " gold", color = "gold" }
     elseif rk and not rk.firstRank then

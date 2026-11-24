@@ -678,6 +678,25 @@ else
       end
     end
   end
+  -- #73: the holiday events (Core/Events.lua), after every row above so those rows keep their numbers. Each stage at its
+  -- recommended level with the team a player brings to that level: the L9 stage like a Lesser daily (the Deadmines'
+  -- stage teams, plain leader and helper), the L14 stage like Shadowfang's Courtyard (evolved leader, Shadowfang helper)
+  -- and the L20 last stage like a Greater daily (the Forgotten Pool's evolved teams). `now` is a day inside the window.
+  -- Labels read "event:<stage>" (the event dungeon's key for its last stage); the filter "event:" picks them.
+  local EVENT_DAY = { hallows_end = { 2026, 10, 25 }, winter_veil = { 2026, 12, 20 }, lunar_festival = { 2027, 2, 10 } }
+  local EVENT_TEAM = { { arrive = "deadmines" }, { arrive = "shadowfang", evolve = true },
+    { arrive = "blackfathom", evolve = true } }
+  for _, key in ipairs(ns.EventOrder or {}) do
+    local spec, d = ns.EventDefs[key], EVENT_DAY[key]
+    local now = ns.Events._dayOf(d[1], d[2], d[3]) * 86400 + 18 * 3600
+    for i, st in ipairs(ns.Stages.list(spec.dungeon)) do
+      local t = EVENT_TEAM[i]
+      for _, starter in ipairs({ "murloc", "kobold", "peon" }) do
+        CONFIGS[#CONFIGS + 1] = { starter = starter, dungeon = spec.dungeon, event = true, stage = (not st.main) and st.key or nil,
+          level = st.recommended, arrive = t.arrive, helper = HELPERS[t.arrive][starter], evolve = t.evolve, now = now }
+      end
+    end
+  end
 end
 
 -- Extra configurations are opt-in so the normal balance table stays identical.
@@ -885,7 +904,8 @@ print(pad("config", configWidth) .. pad("win%", 7) .. pad("turns", 7) .. pad("p2
   .. pad("mini", 7) .. pad("boss", 7) .. pad("hpLeft", 8) .. pad("diedOn", 10))
 for _, cfg in ipairs(CONFIGS) do
   local label = (cfg.name or cfg.starter) .. (cfg.evolve and "*" or "") .. (cfg.helper and "+helper" or "") .. " "
-    .. (cfg.zone and ("zone:" .. (cfg.stage or cfg.dungeon)) or (cfg.stage and ("stage:" .. cfg.stage))
+    .. (cfg.zone and ("zone:" .. (cfg.stage or cfg.dungeon)) or (cfg.event and ("event:" .. (cfg.stage or cfg.dungeon)))
+      or (cfg.stage and ("stage:" .. cfg.stage))
       or (cfg.daily and ("daily:" .. cfg.dungeon)) or cfg.dungeon)
     .. (cfg.heroic and " heroic" or "") .. " L" .. cfg.level
   local mine = labelMatches(label)
@@ -913,7 +933,7 @@ for _, cfg in ipairs(CONFIGS) do
       local db = setupDb(cfg.starter, cfg.level, acfg.dungeon, cfg.helper, cfg.roster, cfg.evolve, cfg.heroic, cfg.keep)
       applyAwoken(db, acfg)
       -- #70: a zone row's zone is open (its opener cleared) with the stages before the row's own cleared.
-      if cfg.zone then
+      if cfg.zone or cfg.event then -- #73: an event row the same, inside its window (opts.now below)
         db.profile.dungeons[cfg.dungeon] = { unlocked = true, clears = 0 }
         ns.Stages.markCleared(db.profile.dungeons[cfg.dungeon], cfg.dungeon)
       end
@@ -924,6 +944,7 @@ for _, cfg in ipairs(CONFIGS) do
         for _, gate in pairs(ns.DailyGates) do db.profile.dungeons[gate].clears = 1 end
         opts.now = cfg.now
       end
+      if cfg.event then opts.now = cfg.now end
       assert(Game.startRun(db, cfg.dungeon, seed, opts))
       if k == 1 then startHp = db.run.maxHp end
       local bot = RNG.new(seed * 7 + 3)
@@ -968,7 +989,7 @@ for _, cfg in ipairs(CONFIGS) do
     local diedTxt = {}
     for f = 1, nFloors do if died[f] then diedTxt[#diedTxt + 1] = "F" .. f .. ":" .. died[f] end end
     local tag = SHARD_N and ("@" .. string.format("%d", shardRow) .. "	") or ""
-    print(tag .. pad(label, cfg.daily and math.max(configWidth, 50) or ((cfg.stage or cfg.zone) and math.max(configWidth, 40)) or configWidth) .. pad(string.format("%d", math.floor(wins / RUNS * 100 + 0.5)), 7)
+    print(tag .. pad(label, (cfg.daily or cfg.event) and math.max(configWidth, 50) or ((cfg.stage or cfg.zone) and math.max(configWidth, 40)) or configWidth) .. pad(string.format("%d", math.floor(wins / RUNS * 100 + 0.5)), 7)
       .. pad(wins > 0 and f1(turnSum / wins) or "-", 7)
       .. pad(wins > 0 and string.format("%d", percentile(winTurns, 0.25)) or "-", 6)
       .. pad(wins > 0 and string.format("%d", percentile(winTurns, 0.5)) or "-", 6)

@@ -282,6 +282,9 @@ function Profile.repair(p)
   p.bag = Profile.repairBag(p.bag)
   -- Candles (Core/Economy.lua): optional, nil until the first one is earned.
   if p.economy ~= nil and ns.Economy then p.economy = ns.Economy.repair(p.economy) end
+  -- #73: the Innkeeper's Ledger and the holiday events' yearly wins: optional, nil until the first stamp or event win.
+  if p.ledger ~= nil and ns.Ledger then p.ledger = ns.Ledger.repair(p.ledger) end
+  if p.events ~= nil and ns.Events then p.events = ns.Events.repair(p.events) end
   ns.Rank.repair(p)
   for t = 1, Profile.teamCount(p) do
     if type(p.teams[t]) ~= "table" then p.teams[t] = {} end
@@ -391,6 +394,8 @@ end
 function Profile.isUnlocked(p, dungeonKey)
   -- #70: a zone is open once its opener has a clear (Zones.isOpen reads it; the save is not written).
   if ns.Zones and ns.Zones.isZone(dungeonKey) then return ns.Zones.isOpen(p, dungeonKey) end
+  -- #73: an event dungeon opens with its gate (Events.isOpen); its window is Events.canStart's, at the run's start.
+  if ns.Events and ns.Events.isEvent(dungeonKey) then return ns.Events.isOpen(p, dungeonKey) end
   local d = p.dungeons[dungeonKey]
   return d ~= nil and d.unlocked == true
 end

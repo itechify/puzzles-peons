@@ -76,7 +76,7 @@ T.test("a profile has no economy table until the first Candle, and reads as empt
   T.eq(Economy.balance(db), 0)
   local s = Economy.summary(db, NOW)
   T.eq(s.balance, 0); T.eq(s.meter, 0); T.eq(s.meterSize, 100); T.eq(#s.log, 0)
-  T.eq(#s.caps, 5)
+  T.eq(#s.caps, #Economy.FAMILIES) -- the five world families, then #73's ledger and event
   T.eq({ Economy.unseen(db) }, { {}, 0 })
   T.eq(db.profile.economy, nil, "reading creates nothing")
   T.eq({ Economy.spend(db, 1, "x") }, { false, "funds" })

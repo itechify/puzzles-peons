@@ -78,6 +78,8 @@ function D.result()
   -- The result's title ("Elwynn Forest: Northshire Valley"), the place a level tip names and the level it recommends.
   out.title = D.placeName(r.dungeon, r.stage)
   out.placeName = out.stageName or (D.zoneFinalName and D.zoneFinalName(r.dungeon)) or out.dungeonName
+  -- #73: a holiday event's gift ("Gaily Wrapped Present: 200 gold"), for its news line.
+  if r.eventGift and D.eventGiftNews then out.eventGift = D.eventGiftNews(r.eventGift, r.dungeon) end
   -- #70: the zones this first clear opened ("New zones: Loch Modan, Silverpine Forest").
   if type(r.unlockedZones) == "table" and #r.unlockedZones > 0 then
     local names = {}

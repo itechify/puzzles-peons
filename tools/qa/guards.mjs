@@ -9,6 +9,8 @@ import { createWorld, loadAddonDir, REPO_ROOT } from '../emulator/src/node/index
 const addon = loadAddonDir(path.join(REPO_ROOT, 'PuzzlesPeons'));
 addon.toc += '\n_Probe.lua\n';
 addon.files['_Probe.lua'] = 'local ADDON, ns = ...\nPP_NS = ns\n';
+// #73: the Innkeeper's Ledger's daily stamp stays off here, as in the scenarios (tools/qa/lib.mjs LEDGER_OFF).
+if (addon.files['UI/Ledger.lua']) addon.files['UI/Ledger.lua'] = addon.files['UI/Ledger.lua'].split('UIL.AUTO = true').join('UIL.AUTO = false');
 const w = createWorld({ addon, uiScale: 0.64 });
 const lua1 = (code) => { const out = w.lua(code); return out ? out[0] : undefined; };
 let checks = 0, failed = 0;
