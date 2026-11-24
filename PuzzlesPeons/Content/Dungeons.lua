@@ -20,8 +20,9 @@ local ADDON, ns = ...
 --   hazards = { [enemyKey] = { actionKey, ... } } (optional): extra enemy actions put at the front of that enemy's pattern in the
 --   Heroic version only (locked orbs, Poison orbs); the normal dungeon never sees them (Run.applyHazards).
 --   hpMult/atkMult are tuned per dungeon for a team at the Heroic level band (Elwynn 8-10, Westfall 12-14,
---   Deadmines 16-18) with a helper to win about 60-80% in 12-22 moves: bash scripts/lua.sh
---   tools/sim/sim.lua 100 160 heroic. DESIGN's x1.6 / x1.35 was far too soft at those levels.
+--   Deadmines 16-18, ...): five own creatures and a wandering adventurer helper (#62) win about 50-70% at the
+--   recommended level, at most about 85% at the top of the band (docs/research/pad_difficulty.md):
+--   bash tools/sim/par.sh 30 160 heroic.
 --   modifier = { key, name, text, ...params }:
 --     blightSkyfall { weight }      skyfall includes Blight at `weight` x a normal orb's weight
 --     restless      { cd }          enemy countdowns are `cd` lower (minimum 1), at spawn and on every reset
@@ -63,7 +64,7 @@ ns.Dungeons = {
                 trophy = "hogger_paw" },
     medals = {
       cleared = { gold = 50 },
-      swift = { turns = 9, gold = 75 },
+      swift = { turns = 7, gold = 75 },
       restricted = { rule = "noFire", text = "No Fire creatures (main or sub attribute, helper included)", gold = 75 },
     },
     art = { background = "elwynn", icon = I .. "INV_Misc_Head_Gnoll_01" },
@@ -71,7 +72,7 @@ ns.Dungeons = {
       modifier = { key = "blightSkyfall", name = "Kobold Candlesmoke", weight = 0.6,
         text = "Blight orbs fall in with the rest. Match them away before they clog the board." },
       recommended = 8,
-      hpMult = 5.2, atkMult = 3.8, rewardMult = 1.5, contractGain = 2, bossDrop = 0.5,
+      hpMult = 6.2, atkMult = 4.6, rewardMult = 1.5, contractGain = 2, bossDrop = 0.5,
       -- The Stonetusk Boar opens with a charge: the next move has to start from one marked orb.
       hazards = { stonetusk_boar = { "charge_mark" } },
       medal = { gold = 150 },
@@ -132,7 +133,7 @@ ns.Dungeons = {
                 trophy = "foe_reaper_core" },
     medals = {
       cleared = { gold = 100 },
-      swift = { turns = 10, gold = 150 },
+      swift = { turns = 7, gold = 150 },
       restricted = { rule = "oneFamily", text = "One family only (helper included)", gold = 150 },
     },
     art = { background = "westfall", icon = I .. "INV_Misc_Gear_01" },
@@ -140,7 +141,7 @@ ns.Dungeons = {
       modifier = { key = "scorched", name = "Scorched Fields", heal = 0.5,
         text = "Heal orbs fall half as often. Don't waste any." },
       recommended = 12,
-      hpMult = 4, atkMult = 1.4, rewardMult = 1.5, contractGain = 2, bossDrop = 0.5,
+      hpMult = 5.5, atkMult = 2.2, rewardMult = 1.5, contractGain = 2, bossDrop = 0.5,
       -- The Watchman opens with a flask: three Poison orbs; the Dust Devil opens by kicking up a cloud over a 3x2 patch.
       hazards = { defias_watchman = { "poison_flask" }, dust_devil = { "dust_cloud" } },
       medal = { gold = 300 },
@@ -198,7 +199,7 @@ ns.Dungeons = {
                 trophy = "arugal_staff" },
     medals = {
       cleared = { gold = 200 },
-      swift = { turns = 13, gold = 350 },
+      swift = { turns = 12, gold = 350 },
       restricted = { rule = "noShadow", text = "No Shadow creatures (main or sub attribute, helper included)", gold = 350 },
     },
     art = { background = "shadowfang", icon = I .. "Achievement_Boss_ArchmageArugal" },
@@ -274,8 +275,8 @@ ns.Dungeons = {
                 trophy = "thermaplugg_gyro_core" },
     medals = {
       cleared = { gold = 300 },
-      swift = { turns = 13, gold = 450 },
-      restricted = { rule = "smallTeam", text = "Bring at most 3 creatures (helper included)", gold = 450 },
+      swift = { turns = 9, gold = 450 },
+      restricted = { rule = "smallTeam", text = "Bring at most 4 creatures (helper included)", gold = 450 },
     },
     art = { background = "gnomeregan", icon = I .. "INV_Misc_Bomb_04" },
     heroic = {
@@ -311,7 +312,7 @@ ns.Dungeons = {
     },
     ranked = {
       ranks = {
-        { id = "S", min = 1975, gold = 600, premium = 0 },
+        { id = "S", min = 2015, gold = 600, premium = 0 },
         { id = "A", min = 1820, gold = 300, premium = 0 },
         { id = "B", min = 1650, gold = 150, premium = 0 },
         { id = "C", min = 0, gold = 75, premium = 0 },

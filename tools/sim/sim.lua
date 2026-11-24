@@ -1,9 +1,12 @@
 -- Balance simulator: plays dungeons headlessly through the real Game.* commit path with a greedy bot.
 -- Usage: bash scripts/lua.sh tools/sim/sim.lua [runs] [samples] [filter]
--- Configurations: each starter squad alone (4 creatures) and with a recruited slot-5 helper
--- ("+helper"), whose leader skill applies alongside the leader's (Revision 1), plus recruited
--- rosters ("elemental": Fire Elemental lead, Harvest Golem, Water Elemental, Riverpaw Mystic,
--- Earth Elemental helper; the progression critique's team).
+--        bash tools/sim/par.sh [runs] [samples] [filter]   (the same table from parallel processes, byte for byte)
+-- A team of six (#62): every row borrows a wandering adventurer for slot 6 (Helpers.adventurers, drawn from what the
+-- profile has seen on the way to the dungeon, a different day each run, the one whose leader skill suits the team
+-- best; NOADV=1 plays without one). Configurations: each starter squad (4 own creatures) and the squad with a recruit
+-- as its fifth own member ("+helper": the slot-5 helper until #62, now a plain member), plus recruited rosters of five
+-- ("elemental": Fire Elemental lead, Harvest Golem, Water Elemental, Riverpaw Mystic, Earth Elemental; the
+-- progression critique's team).
 --   runs     runs per configuration (default 40)
 --   samples  random drag paths tried per turn (default 160)
 --   filter   only configurations whose label contains this text (e.g. "westfall"), or "medals":
@@ -94,6 +97,13 @@ end
 -- reaching that dungeon at that level: see arrivalCounts below and DESIGN.md "Unlocking awakenings"). Heroic rows
 -- stay on full under arrival: Heroic assumes a fed team.
 local AWOKEN = os.getenv("AWOKEN") or "full"
+
+-- A team of six (#62): NOADV=1 leaves slot 6 empty (no borrowed helper), to see what the adventurer is worth.
+local NOADV = os.getenv("NOADV") == "1"
+-- Parallel shards (tools/sim/par.sh): SHARD="k/n" plays only every n-th matching row, starting at the k-th, and prefixes
+-- each row with "@<row number><tab>" so the shards can be merged back into one table in order.
+local SHARD_K, SHARD_N = (os.getenv("SHARD") or ""):match("^(%d+)/(%d+)$")
+SHARD_K, SHARD_N = tonumber(SHARD_K), tonumber(SHARD_N)
 
 local RUNS = tonumber(arg and arg[1]) or 40
 local SAMPLES = tonumber(arg and arg[2]) or 160
@@ -297,7 +307,30 @@ end
 
 ------------------------------------------------------------------------ runner
 
-local function setupDb(starter, level, dungeonKey, helper, roster, evolve, heroic)
+-- What the profile has seen in the Book on the way to a row's dungeon (#62: the adventurers are drawn from it): every
+-- enemy and recruit of the dungeons before it on the normal path, and of the dungeon itself for an Elwynn row (the
+-- tutorial run met them) and a Heroic one (it needs a clear). The Proving Grounds follow Shadowfang.
+local SEEN_PATH = { "elwynn", "westfall", "deadmines", "shadowfang", "blackfathom", "gnomeregan" }
+local function seeArrival(p, cfg)
+  local stop = cfg.dungeon == "proving_grounds" and "blackfathom" or cfg.dungeon
+  local inclusive = cfg.heroic or cfg.dungeon == "elwynn"
+  for _, d in ipairs(SEEN_PATH) do
+    if d == stop and not inclusive then break end
+    for _, spec in ipairs(ns.Dungeons[d].floors) do
+      local keys = { spec.boss, spec.elite }
+      for _, k in ipairs(spec.adds or {}) do keys[#keys + 1] = k end
+      for _, k in ipairs(spec.pool or {}) do keys[#keys + 1] = k end
+      for _, k in pairs(keys) do
+        local e = ns.Enemies[k]
+        if e then ns.Profile.markSeen(p, e.recruit) end
+        ns.Profile.markSeen(p, k)
+      end
+    end
+    if d == stop then break end
+  end
+end
+
+local function setupDb(starter, level, dungeonKey, helper, roster, evolve, heroic, keep)
   local db = Game.init(nil)
   Game.chooseStarter(db, starter)
   db.profile.tutorial.drag = true
@@ -306,8 +339,13 @@ local function setupDb(starter, level, dungeonKey, helper, roster, evolve, heroi
     p.collection, p.teams[1], p.nextUid = {}, {}, 1
     for i, key in ipairs(roster) do p.teams[1][i] = ns.Profile.addCreature(p, key, 0) end
   elseif helper then
+    -- The recruit is the squad's fifth own member (#62; it was the slot-5 helper before).
     local uid = ns.Profile.addCreature(db.profile, helper, 0)
     db.profile.teams[1][5] = uid
+  end
+  -- keep (the opt-in "smallteam" rows): only the first `keep` own slots stay on the team.
+  if keep then
+    for slot = keep + 1, ns.Profile.TEAM_SIZE do db.profile.teams[1][slot] = nil end
   end
   -- After the roster: a roster's leader evolves too ("worgen*": Packleader Nandos).
   if evolve then
@@ -325,7 +363,44 @@ local function setupDb(starter, level, dungeonKey, helper, roster, evolve, heroi
       db.profile.medals[k] = { cleared = true }
     end
   end
+  seeArrival(db.profile, { dungeon = dungeonKey, heroic = heroic })
   return db
+end
+
+-- How well a helper's leader skill suits the team (#62), the way a player reads the picker: for each member (the helper
+-- too), the product of the skill's ATK and HP multipliers that reach it (a conditional one counted at its first tier,
+-- as if met). Higher is better.
+local function helperFit(db, rec)
+  local def = ns.Leaders[ns.Creatures[rec.key].leader]
+  local members = ns.Run.teamMembers(db.profile, nil, ns.Helpers.sanitize(rec))
+  local total = 0
+  for _, m in ipairs(members) do
+    local v = 1
+    for _, e in ipairs(def and def.effects or {}) do
+      if e.kind == "stat" and ns.Skills.matches(e, m) then
+        v = v * (e.atk or 1) * (e.hp or 1)
+      elseif ns.Skills.CONDITIONAL[e.kind] and e.atk
+        and ns.Skills.matches({ family = e.family, families = e.families, attr = e.forAttr }, m) then
+        v = v * e.atk
+      end
+    end
+    total = total + v
+  end
+  return total
+end
+
+-- The adventurer a row borrows on run k (#62): the day's three for the dungeon (a fixed seed, day k, so the rows
+-- average over many draws), and of those the best fit (the first on a tie). nil with NOADV=1.
+local ADV_SEED = 4242
+local function adventurerFor(db, cfg, k)
+  if NOADV or cfg.noadv then return nil end
+  db.profile.adventurers = { seed = ADV_SEED, day = k }
+  local best, bestFit
+  for _, rec in ipairs(ns.Helpers.adventurers(db.profile, cfg.dungeon, cfg.heroic and { heroic = true } or nil)) do
+    local f = helperFit(db, rec)
+    if not bestFit or f > bestFit + 1e-9 then best, bestFit = rec, f end
+  end
+  return best
 end
 
 -- Sets every collection entry's unlock count for the AWOKEN mode (#54). After setupDb, so an evolved leader is
@@ -549,6 +624,20 @@ if FILTER and FILTER:find("wide", 1, true) then
   end
 end
 
+-- #62: the Gnomeregan Restricted medal (smallTeam: Progression.SMALL_TEAM bodies at most, the helper included). Opt-in
+-- ("smallteam"): each evolved squad at level 24 with its first two or three own creatures, with an adventurer ("+adv")
+-- and without one (NOADV=1 plays every row without one).
+if FILTER and FILTER:find("smallteam", 1, true) then
+  for _, starter in ipairs({ "murloc", "kobold", "peon" }) do
+    for _, keep in ipairs({ 2, 3, 4 }) do
+      for _, adv in ipairs({ true, false }) do
+        CONFIGS[#CONFIGS + 1] = { name = "smallteam " .. starter .. " " .. keep .. (adv and "+adv" or ""), starter = starter,
+          dungeon = "gnomeregan", level = 24, evolve = true, keep = keep, noadv = not adv or nil }
+      end
+    end
+  end
+end
+
 -- The p-th percentile (0..1) of a list of numbers (nearest rank). nil when empty.
 -- #51: same seeds/rosters before and after identity tuning. Opt-in; default rows stay unchanged.
 if FILTER and FILTER:find("evolutions", 1, true) then
@@ -683,17 +772,23 @@ local function percentile(list, p)
   return s[k]
 end
 local pooled = {} -- [dungeon] = turns of every win (medals mode)
+local shardRow = 0 -- rows matched so far (SHARD)
 local scores = {} -- ranked mode: the score of every win
 
-print(string.format("runs=%d samples=%d", RUNS, SAMPLES))
+print(string.format("runs=%d samples=%d", RUNS, SAMPLES) .. (NOADV and " (no adventurer)" or ""))
 local configWidth = FILTER and FILTER:find("evolutions", 1, true) and 70 or
-  (FILTER and (FILTER:find("leaders", 1, true) or FILTER:find("wide", 1, true)) and 58 or 31)
+  (FILTER and (FILTER:find("leaders", 1, true) or FILTER:find("wide", 1, true) or FILTER:find("smallteam", 1, true)) and 58 or 31)
 print(pad("config", configWidth) .. pad("win%", 7) .. pad("turns", 7) .. pad("p25", 6) .. pad("p50", 6) .. pad("floor", 7)
   .. pad("mini", 7) .. pad("boss", 7) .. pad("hpLeft", 8) .. pad("diedOn", 10))
 for _, cfg in ipairs(CONFIGS) do
   local label = (cfg.name or cfg.starter) .. (cfg.evolve and "*" or "") .. (cfg.helper and "+helper" or "") .. " "
     .. cfg.dungeon .. (cfg.heroic and " heroic" or "") .. " L" .. cfg.level
-  if labelMatches(label) then
+  local mine = labelMatches(label)
+  if mine and SHARD_N then
+    shardRow = shardRow + 1
+    mine = (shardRow - 1) % SHARD_N + 1 == SHARD_K
+  end
+  if mine then
     local wins, turnSum, normalTurns, normalN, bossTurns, bossN, hpSum = 0, 0, 0, 0, 0, 0, 0
     local miniTurns, miniN = 0, 0
     local died = {}
@@ -706,9 +801,10 @@ for _, cfg in ipairs(CONFIGS) do
     for f, spec in ipairs(ns.Dungeons[cfg.dungeon].floors) do if spec.boss or spec.elite then bossFloors[f] = true end end
     for k = 1, RUNS do
       local seed = 1000 + k * 7919
-      local db = setupDb(cfg.starter, cfg.level, cfg.dungeon, cfg.helper, cfg.roster, cfg.evolve, cfg.heroic)
+      local db = setupDb(cfg.starter, cfg.level, cfg.dungeon, cfg.helper, cfg.roster, cfg.evolve, cfg.heroic, cfg.keep)
       applyAwoken(db, cfg)
-      assert(Game.startRun(db, cfg.dungeon, seed, cfg.heroic and { heroic = true } or nil))
+      local opts = { heroic = cfg.heroic and true or nil, helper = adventurerFor(db, cfg, k) }
+      assert(Game.startRun(db, cfg.dungeon, seed, opts))
       if k == 1 then startHp = db.run.maxHp end
       local bot = RNG.new(seed * 7 + 3)
       local turns, floorStart, guard = 0, 0, 0
@@ -751,7 +847,8 @@ for _, cfg in ipairs(CONFIGS) do
     end
     local diedTxt = {}
     for f = 1, nFloors do if died[f] then diedTxt[#diedTxt + 1] = "F" .. f .. ":" .. died[f] end end
-    print(pad(label, configWidth) .. pad(string.format("%d", math.floor(wins / RUNS * 100 + 0.5)), 7)
+    local tag = SHARD_N and ("@" .. string.format("%d", shardRow) .. "	") or ""
+    print(tag .. pad(label, configWidth) .. pad(string.format("%d", math.floor(wins / RUNS * 100 + 0.5)), 7)
       .. pad(wins > 0 and f1(turnSum / wins) or "-", 7)
       .. pad(wins > 0 and string.format("%d", percentile(winTurns, 0.25)) or "-", 6)
       .. pad(wins > 0 and string.format("%d", percentile(winTurns, 0.5)) or "-", 6)
@@ -765,12 +862,12 @@ for _, cfg in ipairs(CONFIGS) do
       for k in pairs(causes) do keys[#keys + 1] = k end
       table.sort(keys)
       for i, k in ipairs(keys) do keys[i] = k .. ":" .. causes[k] end
-      print(string.format("    team HP %d; causes: %s", math.floor(startHp or 0), table.concat(keys, " ")))
+      print(tag .. string.format("    team HP %d; causes: %s", math.floor(startHp or 0), table.concat(keys, " ")))
     end
   end
 end
 
-if RANKED then
+if RANKED and not SHARD_N then
   print("")
   print(string.format("Ranked score of every win (%d wins): p10=%s p25=%s p50=%s p75=%s p85=%s p90=%s max=%s", #scores,
     tostring(percentile(scores, 0.1)), tostring(percentile(scores, 0.25)), tostring(percentile(scores, 0.5)),
@@ -784,7 +881,7 @@ if RANKED then
   end
 end
 
-if MEDALS then
+if MEDALS and not SHARD_N then
   print("")
   print("Swift medal: pooled turns of every win above (p25 is the suggested N; Content/Dungeons.lua medals.swift.turns)")
   for _, d in ipairs(ns.DungeonOrder) do

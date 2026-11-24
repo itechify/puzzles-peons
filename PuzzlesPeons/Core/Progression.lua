@@ -317,7 +317,9 @@ Progression.RESTRICTIONS = {
     return #team <= Progression.SMALL_TEAM
   end,
 }
-Progression.SMALL_TEAM = 3
+-- #62: 4 with a team of six (it was 3 of 5). The sim's opt-in "smallteam" rows: after the retune, four bodies in Gnomeregan
+-- at level 24 win about as often as three did before it.
+Progression.SMALL_TEAM = 4
 
 -- The medal ids a won run earns (whether or not already owned), in ns.MedalOrder order.
 -- run = the finished run (its team snapshot and turn count).
@@ -385,7 +387,7 @@ Progression.OFFENDERS = {
     end
     return out
   end,
-  -- smallTeam: every member after the third, in slot order (the ones to leave behind).
+  -- smallTeam: every member after the SMALL_TEAM-th, in slot order (the ones to leave behind).
   smallTeam = function(team)
     local out = {}
     for i, m in ipairs(team) do

@@ -257,16 +257,16 @@ T.test("noFrost and smallTeam: the rules, their offenders, and the medal verdict
   T.eq(#off, 2)
   T.eq(off[1].key, "murloc_tidehunter")
   T.eq(off[2].key, "gnome_tinker")
-  T.eq(P.SMALL_TEAM, 3)
-  local three = team({ "kobold_geomancer", "kobold_vermin", "hogger" })
-  local five = team({ "kobold_geomancer", "kobold_vermin", "kobold_tunneler", "kobold_laborer", "hogger" })
+  T.eq(P.SMALL_TEAM, 4, "#62: four of a team of six")
+  local three = team({ "kobold_geomancer", "kobold_vermin", "hogger", "kobold_tunneler" })
+  local five = team({ "kobold_geomancer", "kobold_vermin", "kobold_tunneler", "kobold_laborer", "hogger", "timber_wolf" })
   T.eq(P.RESTRICTIONS.smallTeam(three), true)
   T.eq(P.RESTRICTIONS.smallTeam(five), false)
   T.eq(P.restrictionOffenders("smallTeam", three), {})
   off = P.restrictionOffenders("smallTeam", five)
-  T.eq(#off, 2, "the members after the third")
-  T.eq(off[1].key, "kobold_laborer")
-  T.eq(off[2].key, "hogger")
+  T.eq(#off, 2, "the members after the fourth")
+  T.eq(off[1].key, "hogger")
+  T.eq(off[2].key, "timber_wolf")
   -- medalProgress (the cards' verdict) reads the offenders: it must agree with the rule both ways.
   local function verdict(dungeon, t)
     for _, rec in ipairs(P.medalProgress(dungeon, { team = t, turn = 1 })) do
@@ -277,19 +277,19 @@ T.test("noFrost and smallTeam: the rules, their offenders, and the medal verdict
   T.eq(verdict("gnomeregan", five), false)
   T.eq(verdict("blackfathom", team({ "kobold_geomancer" })), true)
   T.eq(verdict("blackfathom", team({ "murloc_tidehunter" })), false)
-  T.eq(Describe.medalDesc("gnomeregan", "restricted"), "Bring at most 3 creatures (helper included)")
+  T.eq(Describe.medalDesc("gnomeregan", "restricted"), "Bring at most 4 creatures (helper included)")
   T.eq(Describe.medalDesc("blackfathom", "restricted"), "No Frost creatures (main or sub attribute, helper included)")
 end)
 
-T.test("a Gnomeregan win with three creatures earns Restricted; with five it does not", function()
+T.test("a Gnomeregan win with four creatures earns Restricted; with five, or four and a helper, it does not (#62)", function()
   local db = newDb("kobold")
   local p = db.profile
   local t = p.teams[p.activeTeam]
-  t[4], t[5] = nil, nil
+  t[5] = nil
   local rw = winRun(db, "gnomeregan", 7)
   local ids = {}
   for _, m in ipairs(rw.medals) do ids[m.id] = true end
-  T.ok(ids.cleared and ids.restricted, "cleared and restricted with 3")
+  T.ok(ids.cleared and ids.restricted, "cleared and restricted with 4")
   local db2 = newDb("kobold")
   db2.profile.teams[1][5] = ns.Profile.addCreature(db2.profile, "hogger", 0)
   rw = winRun(db2, "gnomeregan", 7)
@@ -298,7 +298,12 @@ T.test("a Gnomeregan win with three creatures earns Restricted; with five it doe
   T.ok(ids.cleared and not ids.restricted, "not with 5")
   local check = Game.restrictedCheck(db2, "gnomeregan")
   T.eq(check.met, false)
-  T.eq(check.offenders, { "Kobold Laborer", "Hogger" })
+  T.eq(check.offenders, { "Hogger" })
+  -- The borrowed helper counts: four own creatures and a helper are five bodies.
+  local db3 = newDb("kobold")
+  check = Game.restrictedCheck(db3, "gnomeregan", nil, { helper = { key = "timber_wolf", level = 5, skill = 0, from = "Ona Thistlefoot" } })
+  T.eq(check.met, false)
+  T.eq(check.offenders, { "Timber Wolf" })
 end)
 
 ------------------------------------------------------------------------ second families
