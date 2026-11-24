@@ -626,3 +626,27 @@ The emulator draws every enemy as its portrait, and only some client icons exist
 - [ ] An old v9 save with cleared dungeons: one "Welcome back" grant, the cleared dungeons' stages open with no tick and "First
       clear: 1 Candle", and no Candles or Rank EXP from the back-fill itself. Winning one of those stages the first time pays its
       Candle (the balance goes up by 1), shows no "Next stage open", and gives the tick; a second win pays nothing.
+
+## Daily dungeons (#67)
+
+`tools/qa/shots_daily.mjs` and scenarios `daily` and `dailySmall` drew these in the emulator with a pinned server clock; the client
+may differ.
+
+- [ ] `C_DateAndTime.GetSecondsUntilDailyReset` and `GetServerTime` agree with the realm's real daily reset: Home's banner shows the
+      day's daily (Monday Fire, Tuesday Frost, Wednesday Nature, Thursday Holy, Friday Shadow, Saturday the Vault, Sunday the
+      Faire) and its "Nh Nm left" counts to the reset the client itself uses. Before the reset on a weekday morning the previous
+      day's daily is still live, by design.
+- [ ] Leave Home open across a daily reset: within a minute the banner changes to the next daily without a click, and a Start on
+      the old daily's panel says "That daily has left." `C_Timer.After` drives this (Home runs no OnUpdate).
+- [ ] A daily run started a minute before the reset can be finished after it and pays (the daily's Candle on its first win).
+- [ ] The new enemies' displays at their battle slots: Blazing Imp (imp 4449), Living Ember and Flamewaker Herald (fire elemental
+      1405), Searing Whelp (red whelp 9583), Tidal Surger and Frostwave Lord (water elemental 525), Icefin Raider (murloc 617),
+      Brinecaller Siren (sea witch 4982), Rumbling Earth and Earthshaker (earth elemental 69), Emerald Whelp (green whelp 621),
+      Gale Spirit, Crackling Gale and Skyfury Tempest (air elemental 5187), Scarlet Zealot (the Footman's HD human 4125), Void
+      Invader and Void Reaver (voidwalker 1130), Fel Stalker (felhunter 850), Shadow Temptress (succubus 159), Goblin Coinbearer
+      (Sneed's goblin 7125), Vault Shredder (shredder 1269), Treasure Goblin (Gilnid's goblin 7124), Darkmoon Carnie (peasant
+      308), Whack-a-Gnoll (Riverpaw gnoll 175), Tonk Pilot (gnome 352) and Sayge (gnoll mystic 502). Each is framed and animated
+      like the dungeon enemy that shares its mesh.
+- [ ] The Treasure Goblin's Vault: its goblins never attack (Counts the Loot, Hides Behind the Loot, Revs Its Saws), and Results
+      pays about 800 gold a repeat Lesser run and 2,140 a Greater one.
+- [ ] The Darkmoon Faire in the first week of a month pays triple creature XP on Results, and double in any other week.

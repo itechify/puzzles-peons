@@ -323,6 +323,11 @@ local function finishRun(db, result, events, opts)
     end
   end
   xp = ns.Rank.commit(db, rewards, after, opts.now) -- Rank uses base XP, then Rested can raise creature XP.
+  -- #67: the Darkmoon Faire multiplies the creature XP (Rank EXP stays the base).
+  if ns.Daily and run.daily then
+    xp = ns.Daily.creatureXp(run, xp)
+    rewards.xp = xp
+  end
   -- XP to every team member still in the collection (slot order).
   if type(run.team) == "table" then
     for _, m in ipairs(run.team) do
@@ -505,7 +510,12 @@ local function finishRun(db, result, events, opts)
         after[#after + 1] = ev
       end
     end
-    if firstClear and main then pay("firstClear", "clear:" .. run.dungeon, run.dungeon) end
+    local daily = ns.Daily and ns.Daily.spec(run.dungeon) -- #67: a daily pays its own first-clear Candle, once
+    if daily then
+      if ns.Daily.paysFirstClear(p, run.dungeon, firstClear) then
+        pay("firstClear", "clear:" .. daily.key, run.dungeon, ns.Daily.FIRST_CLEAR_CANDLES)
+      end
+    elseif firstClear and main then pay("firstClear", "clear:" .. run.dungeon, run.dungeon) end
     if firstClear and not main then
       local where = run.dungeon .. ":" .. run.stage
       pay("firstClear", "clear:" .. where, where, ns.Stages.FIRST_CLEAR_CANDLES)
@@ -544,7 +554,9 @@ local function advanceIfCleared(db, rng, events, now)
   run.earned.xp = run.earned.xp + (rw.floorXp or 0)
   run.earned.gold = run.earned.gold + (rw.floorGold or 0)
   run.earned.floors = (run.earned.floors or 0) + 1
-  local material = Game.rollMaterial(run)
+  local material
+  if ns.Daily and ns.Daily.dropsEssence(run) then material = ns.Daily.rollEssence(run) -- #67: the day's essence
+  else material = Game.rollMaterial(run) end
   if material then run.earned.items[#run.earned.items + 1] = material end
   local latent = Game.rollLatent(run)
   if latent then run.earned.items[#run.earned.items + 1] = latent end
@@ -652,12 +664,17 @@ function Game.startRun(db, dungeonKey, seed, opts)
   if db.run then return nil, "runInProgress" end
   local dungeon = ns.Dungeons[dungeonKey]
   if not dungeon then return nil, "unknownDungeon" end
-  if not ns.Profile.isUnlocked(p, dungeonKey) then return nil, "locked" end
+  -- #67: a daily dungeon (Core/Daily.lua) opens by its own rule: today's daily, its tier's gate. opts.now is the clock.
+  local daily = ns.Daily and ns.Daily.isDaily(dungeonKey)
+  if daily then
+    local ok, why = ns.Daily.canStart(p, dungeonKey, opts.now)
+    if not ok then return nil, why end
+  elseif not ns.Profile.isUnlocked(p, dungeonKey) then return nil, "locked" end
   local stage = ns.Stages.get(dungeonKey, opts.stage)
   if not stage then return nil, "unknownStage" end
   local stageKey = ns.Stages.runKey(stage)
   if heroic and stageKey then return nil, "heroicStage" end
-  if not ns.Stages.isOpen(p, dungeonKey, stage.key) then return nil, "stageLocked" end
+  if not daily and not ns.Stages.isOpen(p, dungeonKey, stage.key) then return nil, "stageLocked" end
   if heroic and not Game.heroicUnlocked(db, dungeonKey) then return nil, "heroicLocked" end
   if #ns.Profile.teamUids(p) == 0 then return nil, "noTeam" end
   local tutorial = (not heroic) and (not p.tutorial.drag) and dungeon.tutorial ~= nil
@@ -684,6 +701,7 @@ function Game.startRun(db, dungeonKey, seed, opts)
   local run = ns.Run.new(p, dungeonKey, seed, { id = id, tutorial = tutorial, heroic = heroic, stage = stageKey,
     firstClear = (not heroic) and isFirstClear(p, dungeonKey, stageKey) or nil, borrowed = borrowed })
   run.materialEligible = not isFirstClear(p, dungeonKey, stageKey) or nil
+  if daily then run.daily = ns.Daily.stamp(dungeonKey, opts.now) end -- #67: the day's terms, kept across the reset
   -- Supplies (Revision 3): the loadout, as far as the bag holds it, leaves the bag for the run.
   run.supplies = {}
   if type(p.bag) ~= "table" then p.bag = {} end

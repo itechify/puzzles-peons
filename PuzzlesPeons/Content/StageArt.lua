@@ -70,3 +70,13 @@ ns.StageArt = {
     },
   },
 }
+
+-- Daily dungeons (#67): each daily borrows the painted stage its `scenery` names (Content/Dungeons.lua's daily block),
+-- for both tiers, so one line there repoints a daily when a dungeon of its own colour is painted.
+for _, key in ipairs(ns.DailyOrder or {}) do
+  local spec = ns.DailyDungeons and ns.DailyDungeons[key]
+  local art = spec and ns.StageArt[spec.scenery]
+  if art then
+    for _, dk in pairs(spec.tiers or {}) do ns.StageArt[dk] = art end
+  end
+end

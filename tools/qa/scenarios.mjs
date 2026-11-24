@@ -1722,7 +1722,7 @@ const nextLine = (qa) => (qa.lua1(`return ${HOME}.next:IsVisible()`) ? plain(qa.
 const goalOf = (qa) => qa.lua1('local g = PP_NS.Game.nextGoal(PuzzlesPeonsDB); return g.kind .. "|" .. g.text .. "|" .. tostring(g.target)').split('|');
 // Home's stacked pieces must not touch each other (measured, at whatever state the screen is in).
 function checkHomeLayout(qa, where) {
-  const parts = ['continue', 'list', 'contract', 'next', 'helperHint', 'team'];
+  const parts = ['continue', 'dailyBanner', 'list', 'contract', 'next', 'helperHint', 'team'];   // #67: the daily banner
   const rects = parts.map((p) => [p, rectOf(qa, `${HOME}.${p}`)]).filter(([, r]) => r);
   for (let i = 0; i < rects.length; i++) {
     for (let j = i + 1; j < rects.length; j++) {
@@ -2200,7 +2200,10 @@ scenario('supplies', 'Revision 3 shell on the real core: Supplies shop (buy, bri
     return 1`);
   toHome(qa);
   [kind, text] = goalOf(qa);
-  qa.check(kind === 'contract' && nextLine(qa) === `Next: ${text}`, `with everything else done the goal is the contract (${kind}: ${nextLine(qa)})`);
+  // #67: with the daily banner up the line may have room for the goal's short form only (Home/Next.lua goalShort).
+  const shortGoal = qa.lua1('return PP_NS.HomeUI.goalShort(PP_NS.Game.nextGoal(PuzzlesPeonsDB)) or ""');
+  qa.check(kind === 'contract' && (nextLine(qa) === `Next: ${text}` || nextLine(qa) === `Next: ${shortGoal}`),
+    `with everything else done the goal is the contract (${kind}: ${nextLine(qa)})`);
   qa.clickRegion(`${HOME}.next`, 'the Next line (contract)');
   qa.advance(100);
   qa.check(pickerShown(qa), 'clicking it opens the contract picker');
@@ -9380,6 +9383,166 @@ const veteranScenario = (ctx, scale) => {
 };
 scenario('veteran', 'VETERAN STAGES (#64 follow-up) through the real UI: a v9 save that cleared Elwynn meets Save v10; its lead-up stages are open with no tick and "First clear: 1 Candle", the card plays the main stage, no Rank EXP or Candles from the back-fill; a first real win pays 1 Candle, ticks, announces no "Next stage open" and adds up with the rank milestone on the Candles line', (ctx) => veteranScenario(ctx, 1));
 scenario('veteranSmall', 'the same at UI scale 0.64', (ctx) => veteranScenario(ctx, 0.64));
+
+// ---- Daily dungeons (#67): the weekday Elemental Invasions, the Vault and the Faire. The server clock is pinned to a known
+// Monday (2026-11-23), so every check names its day. The banner sits in the Continue banner's place with its countdown; its
+// panel lists the two tiers (Lesser open after Westfall, Greater after Shadowfang Keep) and the week. Each weekday's daily
+// appears at that day's reset and leaves at the next without a manual refresh (a timer, never an OnUpdate); a run begun
+// before the reset plays on and pays after it; a Lesser run shows its daily's title and its borrowed painted stage, pays
+// the daily's one first-clear Candle and the day's essence, and counts as a normal victory.
+const DAILY_MON = 1795392000, DAILY_DAY = 86400, DAILY_H = 3600;
+const DAILY_KEYS = ['invasion_fire', 'invasion_frost', 'invasion_nature', 'invasion_holy', 'invasion_shadow', 'treasure_vault', 'darkmoon_faire'];
+const DAILY_TITLES = ['Fire Invasion', 'Frost Invasion', 'Nature Invasion', 'Holy Invasion', 'Shadow Invasion', "Treasure Goblin's Vault", 'Darkmoon Faire'];
+const dailyScenario = (ctx, scale) => {
+  const qa = ctx.make({ seed: 6702 + (scale === 1 ? 0 : 1), uiScale: scale, anim: 'minimal', serverTime: DAILY_MON + 18 * DAILY_H });
+  qa.chooseStarter('kobold');
+  const B = `${HOME}.dailyBanner`, P = `${HOME}.dailyPanel`;
+  const bannerTitle = () => plain(qa.lua1(`return ${B}:IsVisible() and ${B}.title:GetText() or ""`));
+  const bannerLeft = () => qa.lua1(`return ${B}:IsVisible() and ${B}.left:GetText() or ""`);
+  const panelOpen = () => qa.lua1(`return ${P} ~= nil and ${P}:IsVisible()`) === true;
+  const rowState = (i) => qa.lua1(`local r = ${P}.rows[${i}]; return r.name:GetText() .. ":" .. r.start.label:GetText()`);
+  const fits = (expr) => qa.lua1(`local f = ${expr}; return (f:GetStringWidth() or 0) <= f:GetWidth() + 0.5`) === true;
+  const prize = () => plain(qa.lua1(`return ${P}.prize:GetText()`));
+  const openPanel = () => { if (!panelOpen()) qa.clickRegion(B, 'daily banner'); };
+  // A brand-new player: no banner until Elwynn is cleared.
+  toHome(qa);
+  qa.check(bannerTitle() === '', 'no daily banner before the first Elwynn clear');
+  qa.lua1(`local p = PuzzlesPeonsDB.profile; p.tutorial.drag = true; p.tutorial.helperHint = true
+    p.dungeons.elwynn = { unlocked = true, clears = 1 }; PP_NS.Stages.markCleared(p.dungeons.elwynn, "elwynn")
+    p.dungeons.westfall = { unlocked = true, clears = 0 }; PP_PROBE.setLevels(10); return 1`);
+  toHome(qa);
+  qa.check(/^Fire Invasion +opens after Westfall$/.test(bannerTitle()), `Monday: the Fire Invasion, locked before Westfall (${bannerTitle()})`);
+  qa.check(bannerLeft() === '21h 0m left', `the countdown runs to the 15:00 UTC reset (${bannerLeft()})`);
+  openPanel();
+  qa.check(panelOpen(), 'the banner opens the daily panel');
+  qa.check(rowState(1) === 'Lesser:Locked' && rowState(2) === 'Greater:Locked', `both tiers locked (${rowState(1)} ${rowState(2)})`);
+  qa.check(/Opens when you clear Westfall\./.test(qa.tipOf(`${P}.rows[1]`)), 'the Lesser row says what opens it');
+  qa.unhover();
+  qa.clickRegion(`${P}.close`, 'panel close');
+  qa.check(!panelOpen(), 'the Dungeons button closes it');
+  // Westfall cleared: Lesser opens.
+  qa.lua1(`local p = PuzzlesPeonsDB.profile; p.dungeons.westfall.clears = 1; PP_NS.Stages.markCleared(p.dungeons.westfall, "westfall")
+    p.dungeons.deadmines = { unlocked = true, clears = 0 }; return 1`);
+  toHome(qa);
+  qa.check(bannerTitle() === 'Fire Invasion    Cinder Shards', `the open banner names the day's essence (${bannerTitle()})`);
+  checkHomeLayout(qa, 'home with the daily banner');
+  const banner = rectOf(qa, B), list = rectOf(qa, `${HOME}.list`);
+  qa.check(banner && list && banner.b >= list.t - 0.5, 'the banner sits above the dungeon list');
+  qa.check(fits(`${B}.title`), 'the banner title fits');
+  openPanel();
+  qa.check(rowState(1) === 'Lesser:Start' && rowState(2) === 'Greater:Locked', `Lesser open, Greater locked (${rowState(1)} ${rowState(2)})`);
+  qa.check(/First clear: .*1 Candle/.test(plain(qa.lua1(`return ${P}.rows[1].detail:GetText()`))), 'Lesser says what its first clear pays');
+  qa.check(/Opens when you clear Shadowfang Keep\./.test(qa.tipOf(`${P}.rows[2]`)), 'Greater waits for Shadowfang Keep');
+  qa.unhover();
+  qa.check(qa.lua1(`local o = {} for i, d in ipairs(${P}.days) do o[i] = d.label:GetText() .. (d.day.today and "*" or "") end return table.concat(o, " ")`) ===
+    'Mon* Tue Wed Thu Fri Sat Sun', 'the week strip lights Monday');
+  for (let i = 1; i <= 2; i++) qa.check(fits(`${P}.rows[${i}].detail`), `tier row ${i} text fits`);
+  qa.check(fits(`${P}.prize`), 'the prize line fits');
+  qa.hoverSweep();
+  qa.unhover();
+  qa.checkIdle('home idle with the daily banner and panel');
+  // A Lesser run: its title, its borrowed scenery, a normal victory, the daily's Candle and the essence.
+  const balance0 = qa.lua1('return PP_NS.Economy.balance(PuzzlesPeonsDB)');
+  qa.lua1('PuzzlesPeonsDB.profile.contract = { key = "timber_wolf", progress = 0, need = 3 }; return 1');
+  openPanel();
+  qa.clickRegion(`${P}.rows[1].start`, 'Lesser Start');
+  qa.advance(1500);
+  qa.check(qa.screen() === 'battle' && qa.lua1('return PuzzlesPeonsDB.run.dungeon') === 'invasion_fire_lesser', 'Start plays the Lesser Fire Invasion');
+  qa.check(qa.lua1('return PuzzlesPeonsDB.run.daily.key') === 'invasion_fire', 'the run carries its day');
+  qa.check(qa.lua1('local S = PP_NS.Screens.battle._state(); return S.zoneText:GetText()') === 'Fire Invasion, Lesser', 'the battle header names the tier');
+  const look = qa.lua1(`local S = PP_NS.Screens.battle._state(); local o = {}
+    for li, l in ipairs(S.layers) do o[li] = (l.tex:match("([%w_]+)$") or "?") end return (S.layersPainted and "painted:" or "fallback:") .. table.concat(o, ",")`);
+  qa.check(look === 'painted:deadmines_far,deadmines_mid,deadmines_floor', `the invasion borrows the Deadmines' painted rock (${look})`);
+  const r1 = qa.playRun({ stats: ctx.stats });
+  qa.check(r1.result === 'victory', `the Lesser invasion is won (got ${r1.result})`);
+  qa.check(qa.lua1(`local r = PuzzlesPeonsDB.lastResult; local fc, day = 0, 0
+    for _, g in ipairs(r.currency and r.currency.grants or {}) do if g.source == "firstClear" then fc = fc + g.amount elseif g.source == "daily" then day = day + g.amount end end
+    return r.firstClear == true and fc == 1 and day == 2 and r.contract ~= nil and r.contract.gained == 1 and r.unlocked == nil and #r.medals == 0`) === true,
+    'a normal victory: the daily\'s first-clear Candle, the first win of the day and contract progress; no medal or unlock');
+  qa.check(qa.lua1(`local n = 0 for _, it in ipairs(PuzzlesPeonsDB.lastResult.items) do if it == "fire_essence" then n = n + 1 end end
+    return n == (PuzzlesPeonsDB.profile.items.fire_essence or 0)`) === true, 'the Cinder Shards dropped are in the bag');
+  qa.check(qa.containing('Fire Invasion, Lesser').length > 0, 'Results names the tier');
+  qa.leaveResults('Continue');
+  qa.check(qa.lua1('return PP_NS.Economy.balance(PuzzlesPeonsDB)') > balance0, 'the Candles arrived');
+  toHome(qa);
+  qa.check(!panelOpen() && bannerTitle() === 'Fire Invasion    Cinder Shards', 'back home: the banner, the panel closed');
+  openPanel();
+  qa.check(rowState(1) === 'Lesser:Replay', `the won tier replays (${rowState(1)})`);
+  // Shadowfang cleared: Greater opens; its first clear pays no second Candle.
+  qa.lua1('local p = PuzzlesPeonsDB.profile; p.dungeons.shadowfang = { unlocked = true, clears = 1 }; PP_PROBE.setLevels(20); return 1');
+  toHome(qa);
+  openPanel();
+  qa.check(rowState(2) === 'Greater:Start', `Greater opens after Shadowfang Keep (${rowState(2)})`);
+  qa.check(!/Candle/.test(plain(qa.lua1(`return ${P}.rows[2].detail:GetText()`))), 'Greater no longer offers a Candle: the daily paid it');
+  // Each weekday's daily appears at its reset and leaves at the next, with Home open and no refresh.
+  for (let wd = 1; wd <= 7; wd++) {
+    const key = DAILY_KEYS[wd - 1];
+    const at = DAILY_MON + (wd - 1) * DAILY_DAY + 15 * DAILY_H;
+    qa.w.setServerTime(at - 30);
+    toHome(qa);
+    const before = DAILY_TITLES[(wd + 5) % 7];
+    qa.check(bannerTitle().startsWith(before), `${key}: before the reset the banner still shows ${before} (${bannerTitle()})`);
+    qa.check(bannerLeft() === 'under a minute left', `${key}: seconds before the reset (${bannerLeft()})`);
+    qa.w.setServerTime(at + 1);   // the clock jumps; the banner wakes when its last minute runs out (30.5 s)
+    qa.advance(31000);
+    qa.check(bannerTitle().startsWith(DAILY_TITLES[wd - 1]), `${key} arrives at the reset on its own (${bannerTitle()})`);
+    qa.check(bannerLeft() === '23h 59m left', `${key}: a fresh day (${bannerLeft()})`);
+    qa.check(fits(`${B}.title`), `${key}: the banner title fits`);
+    openPanel();
+    qa.check(panelOpen() && qa.lua1(`return ${P}.name:GetText()`) === DAILY_TITLES[wd - 1], `${key}: the panel shows it`);
+    for (let i = 1; i <= 2; i++) qa.check(fits(`${P}.rows[${i}].detail`), `${key}: tier row ${i} fits`);
+    qa.check(fits(`${P}.prize`), `${key}: the prize line fits`);
+    qa.check(qa.lua1(`return PP_NS.UI.Data.startDaily("${DAILY_KEYS[(wd + 5) % 7]}_lesser") == nil`) === true, `${key}: yesterday's daily no longer starts`);
+  }
+  // A run begun seconds before the reset plays on after it and pays.
+  qa.w.setServerTime(DAILY_MON + 2 * DAILY_DAY + 15 * DAILY_H - 20);   // Wednesday 14:59:40: Tuesday's Frost Invasion
+  toHome(qa);
+  openPanel();
+  qa.clickRegion(`${P}.rows[1].start`, 'Frost Lesser Start');
+  qa.advance(1500);
+  qa.check(qa.lua1('return PuzzlesPeonsDB.run and PuzzlesPeonsDB.run.dungeon') === 'invasion_frost_lesser', 'a Frost run starts just before the reset');
+  qa.w.setServerTime(DAILY_MON + 2 * DAILY_DAY + 16 * DAILY_H);
+  const look2 = qa.lua1('local S = PP_NS.Screens.battle._state(); return S.layers[1].tex:match("([%w_]+)$")');
+  qa.check(look2 === 'blackfathom_far', `the Frost Invasion borrows Blackfathom's flooded cavern (${look2})`);
+  const r2 = qa.playRun({ stats: ctx.stats });
+  qa.check(r2.result === 'victory' && qa.lua1(`local r = PuzzlesPeonsDB.lastResult
+    for _, g in ipairs(r.currency and r.currency.grants or {}) do if g.source == "firstClear" then return g.amount end end return 0`) === 1,
+    `the run that crossed the reset is won and pays its daily's Candle (${r2.result})`);
+  qa.leaveResults('Continue');
+  toHome(qa);
+  qa.check(bannerTitle().startsWith('Nature Invasion'), `after it, Home shows Wednesday's daily (${bannerTitle()})`);
+  // The weekend: the Vault's gold line and the Faire's XP, and its own week.
+  qa.w.setServerTime(DAILY_MON + 5 * DAILY_DAY + 18 * DAILY_H);
+  toHome(qa);
+  openPanel();
+  qa.check(/^About [\d,]+ gold a run on Lesser, [\d,]+ on Greater$/.test(prize()), `Saturday: the Vault pays in gold (${prize()})`);
+  qa.w.setServerTime(DAILY_MON + 6 * DAILY_DAY + 18 * DAILY_H);
+  toHome(qa);
+  openPanel();
+  qa.check(prize() === "Creatures earn double XP, triple in the Faire's week", `Sunday the 29th: double XP (${prize()})`);
+  qa.w.setServerTime(1796515200 + 18 * DAILY_H);   // Sunday 2026-12-06, the Faire's week
+  toHome(qa);
+  openPanel();
+  qa.check(prize() === "Creatures earn triple XP: it is the Faire's own week", `Sunday the 6th: triple XP (${prize()})`);
+  qa.clickRegion(`${P}.rows[1].start`, 'Faire Lesser Start');
+  qa.advance(1500);
+  const look3 = qa.lua1('local S = PP_NS.Screens.battle._state(); return S.zoneText:GetText() .. "|" .. S.layers[1].tex:match("([%w_]+)$")');
+  qa.check(look3 === 'Darkmoon Faire, Lesser|proving_grounds_far', `the Faire runs under the Proving Grounds' grandstand (${look3})`);
+  const r3 = qa.playRun({ stats: ctx.stats });
+  qa.check(r3.result === 'victory' && qa.lua1(`local r = PuzzlesPeonsDB.lastResult; local rw = PP_NS.Dungeons.darkmoon_faire_lesser.rewards
+    local base = rw.floorXp * 2 + rw.bossXp + (r.firstClear and rw.firstClearXp or 0)
+    return r.adventurerRank ~= nil and r.adventurerRank.xp == base and r.xp == base * 3 * (r.adventurerRank.rested and 1.5 or 1)`) === true,
+    'the Faire week pays triple creature XP and the usual Rank EXP');
+  qa.leaveResults('Run again');
+  qa.check(qa.screen() === 'battle' && qa.lua1('return PuzzlesPeonsDB.run and PuzzlesPeonsDB.run.dungeon') === 'darkmoon_faire_lesser',
+    'Run again plays the same daily tier');
+  qa.lua1('PP_NS.Game.abandonRun(PuzzlesPeonsDB); PP_NS.Game.ackResult(PuzzlesPeonsDB); PP_NS.UI.Show("home"); return 1');
+  toHome(qa);
+  qa.checkIdle('home idle after the daily runs');
+  ctx.info.push(`daily runs ${r1.moves}/${r2.moves}/${r3.moves} moves`);
+};
+scenario('daily', 'DAILY DUNGEONS (#67) through the real UI: the banner and its countdown, the tiers and their gates, each weekday\'s daily arriving and leaving at the reset on its own, a run that crosses the reset, the borrowed scenery, a Lesser win that pays the daily\'s Candle and essence, the Vault\'s gold and the Faire\'s XP in and out of its week', (ctx) => dailyScenario(ctx, 1));
+scenario('dailySmall', 'the same at UI scale 0.64', (ctx) => dailyScenario(ctx, 0.64));
 
 const finish = () => {
   console.log('\n== coverage (presented in full / committed)');
