@@ -509,7 +509,8 @@ local function show(f, what)
   if run and run.heroic and run.key then f.heroicOn[run.key] = true end
   f:Refresh()
   focusList(f)
-  if what == "helpers" and f.HelperCardClick and UI.Data.helpersOn and UI.Data.helpersOn() then f:HelperCardClick() end
+  -- The panel itself (it has an empty state): HelperCardClick would send an empty roster back to the Team screen.
+  if what == "helpers" and f.OpenHelpers then f:OpenHelpers() end
 end
 
 local function hide(f)

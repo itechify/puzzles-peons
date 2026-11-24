@@ -194,8 +194,9 @@ local function buildTeam(s)
     boundText:SetPoint("CENTER", boundBar, "CENTER", 0, 0)
     boundText:SetTextColor(1, 0.72, 0.66)
     c.boundText = boundText
-    -- Damage preview (the member's real total for this turn, revealed as combos pop).
-    local prev = text(c, 16, "THICKOUTLINE")
+    -- Damage preview (the member's real total for this turn, revealed as combos pop). 14 px since the cards are 62 wide
+    -- (#62): a six-digit total still fits its own card.
+    local prev = text(c, 14, "THICKOUTLINE")
     prev:SetPoint("CENTER", border, "CENTER", 0, 2)
     c.preview = prev
 

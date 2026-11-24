@@ -5296,6 +5296,11 @@ scenario('helpers', 'GUILD HELPERS (#39): two linked clients exchange helpers at
   qa.check(helperCaption(qa) === '+ Helper' && qa.lua1(`return ${HOME}.team.cards[6].info == nil`) === true, `with no helpers received slot 6 is empty (${helperCaption(qa)})`);
   qa.clickRegion(`${HOME}.team.cards[6]`, 'the slot-6 card with an empty roster');
   qa.check(qa.screen() === 'team', 'it opens the Team screen, as before');
+  // #62: the Team screen's slot-6 card opens the helper list on Home, its empty state included (no bounce back to Team).
+  qa.clickRegion(`${TEAMS}.slots[6]`, 'the Team screen's slot-6 card');
+  qa.check(qa.screen() === 'home' && panelShown(qa), `it opens the helper list on Home (screen ${qa.screen()})`);
+  qa.check(qa.lua1(`return ${helpersPanel}.empty:IsShown()`) === true, 'with its empty state');
+  qa.clickRegion(`${helpersPanel}.done`, 'Done');
   toHome(qa);
 
   // --- Ask again: Gromm answers the request and Alice's list fills; Use mine puts a borrowed helper back.

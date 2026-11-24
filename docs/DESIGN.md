@@ -785,8 +785,9 @@ recommended level and at most 85 at the top of its band. The rows that carry the
 own member (`+helper` in the sim's labels, the slot-5 helper until #62) and a wandering adventurer in slot 6. The sim now lends every row an
 adventurer (drawn from what the profile has seen on the way, a new day each run, the one whose leader skill suits the team best; `NOADV=1` turns it
 off) and runs in parallel (`bash tools/sim/par.sh 30 160 [filter]`, the same table as one process). Three tables, 30 runs and 160 samples each,
-same seeds: the baseline at 22a4fd5, the team of six on the old enemy numbers, and the retuned tree. The baseline matches
-`_scratch/sim_final_normal.txt` except the 12 lore-pass rows, which match the lore-pass table below.
+same seeds: the baseline at 22a4fd5, the team of six on the old enemy numbers, and the retuned tree. The baseline matches the main
+checkout's `_scratch/sim_final_normal.txt` (the reference from before the lore pass) except exactly the 12 lore-pass rows, which match the
+lore-pass table below.
 
 | Row (Murloc / Kobold / Peon) | Baseline | Six, old numbers | Retuned | Turns per win, retuned |
 |---|---|---|---|---|
@@ -826,12 +827,18 @@ Kobold Westfall L4 33 to 97, Peon Deadmines L9 43 to 97). Changes, all measured 
   four own creatures, with and without an adventurer): before the retune three bodies won 50 / 0 / 0, after it 10 / 0 / 0, and four bodies 57 / 0 / 3.
 - The Proving Grounds' S rank moved to 2,015 points (see "Score ranks").
 
-Outside the bands after the retune, and why they stay: the Murloc squad in Shadowfang and Gnomeregan (93; its two-colour x3 is easy to meet and the
-evolved Tidecaller pairs with a Murloc adventurer), the Kobold squad there (67 and 57; slow Fire-only damage, 20.7 turns in Gnomeregan) and in
-Blackfathom (87). A flat multiplier cannot pull squads apart, and their averages are in the band (77, 76 and 74). Without a recruit the Peon squad
-wins 57 in the Deadmines (a player who reaches it has a recruit). Heroic: the Kobold squad in Elwynn (100) and Gnomeregan (43) and the Peon squad
-in Westfall (37 at L12, 57 at L14) sit outside, the same squads that sat outside before. The worgen* roster is 97 in Shadowfang, where its own five
-come from. Mean winning turns are inside the research's per-floor ranges everywhere except Gnomeregan's Murloc (10.5) and Kobold (20.7) rows.
+The target rows at 100 runs (Murloc / Kobold / Peon, the same seeds): the Deadmines 90 / 97 / 88, Shadowfang 91 / 71 / 78, Blackfathom
+71 / 81 / 68, Gnomeregan 90 / 50 / 60, so the averages are 92, 80, 73 and 67, all inside their bands. The same rows with no helper at all
+(`NOADV=1`, 30 runs, five own creatures): the Deadmines 40 / 50 / 37, Shadowfang 30 / 7 / 7, Blackfathom 3 / 43 / 7, Gnomeregan 20 / 0 / 0. The
+numbers assume a helper in slot 6, so the picker has to offer one (the wandering adventurers) every time.
+
+Outside the bands after the retune: the Murloc squad in Shadowfang and Gnomeregan (91 and 90 at 100 runs), the Kobold squad in Gnomeregan (50)
+and one point over in Blackfathom (81). A flat multiplier per dungeon moves the squads together, not apart. Likely causes, not measured one by one:
+the Murloc squad's two-colour x3 is easy to meet, and its helper lifts it most (Gnomeregan 20 without one, 90 with); the Kobold squad's damage is
+Fire only and slow (20.7 turns a win in Gnomeregan). Without a recruit the Peon squad wins 57 in the Deadmines (a player who reaches it has one).
+Heroic: the Kobold squad in Elwynn (100) and Gnomeregan (43) and the Peon squad in Westfall (37 at L12, 57 at L14) sit outside, the same squads that
+sat outside before. The worgen* roster is 97 in Shadowfang, where its own five come from. Mean winning turns are inside the research's per-floor
+ranges everywhere except Gnomeregan's Murloc (10.5) and Kobold (20.7) rows. Not remeasured: the opt-in `wide`, `leaders` and `evolutions` sets.
 
 **Creature lore pass.** Four colour or family changes reach the sim: Hogger the enemy is Nature like the recruit (it was Shadow), the
 Harvest Golem and Harvest Watcher are Machines (were Elemental; *Harvest Time* now gives Machine HP x1.5), the Riverpaw Mystic recruit

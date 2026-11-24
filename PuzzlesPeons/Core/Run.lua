@@ -296,7 +296,7 @@ end
 
 -- A new run (state only; Game.startRun handles ids, the profile and events).
 -- opts: { id, tutorial, firstClear, heroic, borrowed } (heroic: the dungeon's Heroic version, Revision 4;
--- borrowed: a sanitized guild helper record that takes slot 5 for this run, #39).
+-- borrowed: a sanitized helper record that joins as slot 6 for this run, #39 and #62).
 function Run.new(profile, dungeonKey, seed, opts)
   opts = opts or {}
   local dungeon = ns.Dungeons[dungeonKey]
