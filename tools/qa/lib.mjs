@@ -212,6 +212,8 @@ function PP.unlockAll()
   for _, key in ipairs(ns.DungeonOrder) do
     d[key] = d[key] or { clears = 0 }
     d[key].unlocked = true
+    -- #64: and every lead-up stage cleared, so each card's Start plays the dungeon as it was (its main stage).
+    if ns.Stages then ns.Stages.markCleared(d[key], key) end
   end
 end
 -- Forces enemy i's next action (cd 1 = it acts on the next move). A "specific intent" setup.

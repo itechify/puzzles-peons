@@ -67,12 +67,13 @@ T.test("a db from a newer build keeps its version and unknown fields", function(
   T.eq(db.profile.starter, "naga", "an unknown starter still blocks a second starter")
   T.eq(db.profile.collection[1].level, 30)
   T.eq(select(2, Game.chooseStarter(db, "murloc")), "alreadyChosen")
-  T.eq(select(2, Game.startRun(db, "elwynn")), "noTeam", "unknown creatures are skipped, not crashed on")
+  T.eq(select(2, Game.startRun(db, "elwynn", nil, { stage = ns.Stages.list("elwynn")[1].key })), "noTeam",
+    "unknown creatures are skipped, not crashed on")
 end)
 
 T.test("a repaired profile never reuses a claimed run id", function()
   local fresh = Game.init(nil)
-  Game.chooseStarter(fresh, "murloc")
+  Game.chooseStarter(fresh, "murloc"); T.openStages(fresh.profile)
   fresh.profile.claimed = { r1 = true, r2 = true }
   local run = Game.startRun(fresh, "elwynn", 1)
   T.eq(run.id, "r3")
@@ -81,7 +82,7 @@ end)
 
 T.test("init twice is a no-op", function()
   local db = Game.init(nil)
-  Game.chooseStarter(db, "murloc")
+  Game.chooseStarter(db, "murloc"); T.openStages(db.profile)
   Game.startRun(db, "elwynn", 3)
   local once = Util.deepCopy(Game.init(db))
   T.eq(Game.init(db), once)
@@ -89,7 +90,7 @@ end)
 
 T.test("init abandons a corrupt run safely and records why", function()
   local db = Game.init(nil)
-  Game.chooseStarter(db, "murloc")
+  Game.chooseStarter(db, "murloc"); T.openStages(db.profile)
   Game.startRun(db, "elwynn", 3)
   db.run.earned.xp = 40
   db.run.board = nil
@@ -113,7 +114,7 @@ T.test("init abandons a corrupt run safely and records why", function()
     function(run) run.rng = "abc" end,
   }) do
     local d = Game.init(nil)
-    Game.chooseStarter(d, "peon")
+    Game.chooseStarter(d, "peon"); T.openStages(d.profile)
     Game.startRun(d, "elwynn", 4)
     breakIt(d.run)
     Game.init(d)
@@ -121,7 +122,7 @@ T.test("init abandons a corrupt run safely and records why", function()
   end
   -- a healthy run survives init untouched
   local ok = Game.init(nil)
-  Game.chooseStarter(ok, "peon")
+  Game.chooseStarter(ok, "peon"); T.openStages(ok.profile)
   Game.startRun(ok, "elwynn", 4)
   local copy = Util.deepCopy(ok.run)
   Game.init(ok)
@@ -133,7 +134,7 @@ end)
 -- no longer has), a Mine Skeleton (retired) in the team and a Black Whelp in slot 5.
 local function v1Db()
   local db = Game.init(nil)
-  Game.chooseStarter(db, "kobold")
+  Game.chooseStarter(db, "kobold"); T.openStages(db.profile)
   local p = db.profile
   p.tutorial.drag = true
   local peasant = ns.Profile.addCreature(p, "human_peasant", "r1")

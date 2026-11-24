@@ -362,6 +362,9 @@ local function setupDb(starter, level, dungeonKey, helper, roster, evolve, heroi
       db.profile.dungeons[k].clears = math.max(1, db.profile.dungeons[k].clears or 0)
       db.profile.medals[k] = { cleared = true }
     end
+    -- #64: the main stage opens once its lead-up stages are cleared. Only their records are written, never `clears`,
+    -- so a main-stage row is still its dungeon's first clear (the boss drop, no materials) and plays as before.
+    ns.Stages.markCleared(db.profile.dungeons[k], k)
   end
   seeArrival(db.profile, { dungeon = dungeonKey, heroic = heroic })
   return db

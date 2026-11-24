@@ -5,7 +5,7 @@ local Game, Helpers, Profile, Save, Adv, Util = ns.Game, ns.Helpers, ns.Profile,
 
 local function newDb(starter)
   local db = Game.init(nil)
-  Game.chooseStarter(db, starter or "murloc")
+  Game.chooseStarter(db, starter or "murloc"); T.openStages(db.profile)
   db.profile.tutorial.drag = true
   return db
 end
@@ -75,6 +75,7 @@ T.test("adventurers: three records Game.startRun takes as they are, seen base fo
   -- A run takes one as its slot-6 helper.
   local rec = Helpers.adventurers(p, "westfall")[2]
   p.dungeons.westfall = { unlocked = true, clears = 0 }
+  T.openStages(p)
   local run = Game.startRun(db, "westfall", 3, { helper = rec })
   T.ok(run)
   T.eq(run.team[#run.team].key, rec.key)
@@ -214,13 +215,17 @@ end
 T.test("v8 -> v9: saved teams keep their five slots, slot 5 becomes a plain member with its assist, the hint shows again", function()
   local saved, whelp, wolf = v8Save(false)
   local db = Game.init(Util.deepCopy(saved))
-  T.eq(Save.CURRENT, 9)
-  T.eq(db.version, 9)
+  T.ok(Save.CURRENT >= 9, "v9 or later (stages add v10, #64)")
+  T.eq(db.version, Save.CURRENT)
   T.eq(db.profile.teams, saved.profile.teams, "nothing moves")
   T.eq(db.profile.teams[1][5], whelp)
   T.eq(ns.TeamConfig.assistUid(db.profile, 1, 5), wolf)
   T.eq(db.profile.tutorial.helperHint, false, "the helper hint shows once more")
-  T.eq(db.profile.dungeons.westfall, saved.profile.dungeons.westfall)
+  -- Unchanged, but for the lead-up stages Save v10 marks cleared behind a cleared dungeon (#64).
+  local westfall = Util.deepCopy(db.profile.dungeons.westfall)
+  T.eq(westfall.stages.molsen_farm, { clears = 1 })
+  westfall.stages = nil
+  T.eq(westfall, saved.profile.dungeons.westfall)
   local preview = Game.teamPreview(db)
   T.eq(#preview.members, 5)
   T.eq(preview.members[5].key, "black_whelp")

@@ -738,12 +738,16 @@ end
 -- The recruits a dungeon can give: a list of { key, name, chance, base, pity, boss, firstClear,
 -- owned, skill, maxed, enemies = {enemyKeys}, floors = {n} }, best chance first. `chance` includes
 -- pity and the boss's first-clear guarantee. profile (optional) supplies pity, clears and ownership.
-function Describe.dungeonDrops(dungeonKey, profile)
+-- stageKey (optional, #64): a lead-up stage's floors and first clear; nil is the main stage (the dungeon's own).
+function Describe.dungeonDrops(dungeonKey, profile, stageKey)
   local d = ns.Dungeons[dungeonKey]
   if not d then return {} end
+  local stage = ns.Stages and ns.Stages.get(dungeonKey, stageKey) or nil
+  if stageKey ~= nil and not stage then return {} end
   local pity = profile and ns.Profile.pityCopy(profile) or {}
   local prog = profile and type(profile.dungeons) == "table" and profile.dungeons[dungeonKey]
   local firstClear = not prog or (prog.clears or 0) == 0
+  if stage and not stage.main then firstClear = not (profile and ns.Stages.cleared(profile, dungeonKey, stage.key)) end
   local byKey, order = {}, {}
   local function add(enemyKey, f)
     local en = ns.Enemies[enemyKey]
@@ -771,7 +775,7 @@ function Describe.dungeonDrops(dungeonKey, profile)
     if not seen then r.enemies[#r.enemies + 1] = enemyKey end
     if r.floors[#r.floors] ~= f then r.floors[#r.floors + 1] = f end
   end
-  for f, spec in ipairs(d.floors) do
+  for f, spec in ipairs(stage and stage.floors or d.floors) do
     if spec.boss then add(spec.boss, f) end
     if spec.elite then add(spec.elite, f) end
     for _, k in ipairs(spec.adds or {}) do add(k, f) end
@@ -885,6 +889,12 @@ end
 
 local function dungeonName(key)
   local d = key and ns.Dungeons and ns.Dungeons[key]
+  if not d and type(key) == "string" and ns.Stages then
+    -- #64: a lead-up stage's ledger detail is "dungeonKey:stageKey"; it reads as the stage's name.
+    local dk, sk = key:match("^(.-):(.+)$")
+    local stage = dk and ns.Dungeons[dk] and ns.Stages.get(dk, sk) or nil
+    if stage then return stage.name end
+  end
   return d and d.name or tostring(key or "")
 end
 

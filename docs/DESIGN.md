@@ -574,7 +574,8 @@ never pays or toasts by itself. Rare things pay Candles at once.
 
 | Source | Pays | Once per |
 |---|---|---|
-| First clear of a dungeon | 3 Candles | dungeon, ever |
+| First clear of a dungeon (its main stage) | 3 Candles | dungeon, ever |
+| First clear of a lead-up stage (#64) | 1 Candle | stage, ever |
 | Each medal (Cleared, Swift, Restricted, Heroic) | 1 Candle | medal, ever |
 | Winning a dungeon's Heroic | 2 Candles | dungeon, per week |
 | First win of the day, in any dungeon | 2 Candles | day |
@@ -587,9 +588,10 @@ stays quiet. A Heroic that has paid this week, like a boss that has paid today, 
 **Sizing.** A recruit draw costs 5 Candles, a continue 2, an evolution material 2 and three supplies 1. An hour of questing is roughly 75
 kills (150 points), 10 quests (250), 3 new areas (30) and part of a level (20): 450 points, 4 to 5 Candles, about one
 draw. A dungeon run is 5 bosses (5 Candles), about 120 kills at 1 point (1) and a turn-in or two: 6 to 7, a bit more.
-Inside the addon, the seven dungeons hold 46 Candles once (21 from first clears; 25 from medals: four in each of the six chain dungeons,
-Heroic included, and the Proving Grounds' Cleared), then up to 12 a week from the six Heroics, 14 a week from the first win of each day
-and 1 a week from a new Proving Grounds best.
+Inside the addon, the seven dungeons hold 60 Candles once (21 from the dungeons' first clears; 14 from stage first clears, one for
+each lead-up stage; 25 from medals: four in each of the six chain dungeons, Heroic included, and the Proving Grounds' Cleared). That is
+12 draws at 5 Candles, up from 9 (46 before stages, #64). Then up to 12 a week from the six Heroics, 14 a week from the first win of each
+day and 1 a week from a new Proving Grounds best. `tests/stages_test.lua` derives the total from the content.
 
 **Content far below you pays nothing.** A grey kill has no experience line, so it never pairs. A boss whose level was
 ten or more below yours when the fight started pays nothing. Quests are not checked: a quest pays its 25 points whatever

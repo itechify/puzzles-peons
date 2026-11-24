@@ -10,7 +10,7 @@ local TUTORIAL_PATH = ns.Dungeons.elwynn.tutorial.path
 
 local function newDb(candles, starter)
   local db = Game.init(nil)
-  Game.chooseStarter(db, starter or "kobold")
+  Game.chooseStarter(db, starter or "kobold"); T.openStages(db.profile)
   db.profile.tutorial.drag = true
   for _, k in ipairs(ns.DungeonOrder) do
     db.profile.dungeons[k] = db.profile.dungeons[k] or { clears = 0 }

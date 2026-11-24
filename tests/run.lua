@@ -54,6 +54,19 @@ function T.awakenAll(p)
   for _, e in pairs(p.collection) do e.awoken = nil end
   return p
 end
+-- Stages (#64): a dungeon's main stage opens once its lead-up stages are cleared. A test about another system that
+-- plays a dungeon "as it was" (its main stage) clears every lead-up stage first. Only the stage records are written:
+-- the dungeons' own clears, unlocks and first clears are untouched. A dungeon with no entry yet gets a locked one.
+function T.openStages(p)
+  for _, key in ipairs(p and T.ns.DungeonOrder or {}) do
+    if #T.ns.Stages.list(key) > 1 then
+      local prog = p.dungeons[key]
+      if type(prog) ~= "table" then prog = { clears = 0 }; p.dungeons[key] = prog end
+      T.ns.Stages.markCleared(prog, key)
+    end
+  end
+  return p
+end
 -- A reward list without the Idols of Awakening every victory may drop (#54), for tests about other drops.
 function T.noIdols(list)
   local out = {}
@@ -69,7 +82,8 @@ for i = 1, #arg do
     results.failed = results.failed + 1
     table.insert(results.failures, path .. ": " .. tostring(err))
   else
-    local ok, loadErr = xpcall(function() chunk(T, loadCore()) end, debug.traceback)
+    -- T.ns: this file's namespace, for helpers such as T.openStages (each file loads its own).
+    local ok, loadErr = xpcall(function() T.ns = loadCore(); chunk(T, T.ns) end, debug.traceback)
     if not ok then
       results.failed = results.failed + 1
       table.insert(results.failures, path .. ": " .. tostring(loadErr))

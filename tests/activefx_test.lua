@@ -335,7 +335,7 @@ end)
 
 T.test("Run.validate repairs the new statuses", function()
   local db = Game.init(nil)
-  Game.chooseStarter(db, "murloc")
+  Game.chooseStarter(db, "murloc"); T.openStages(db.profile)
   local run = Game.startRun(db, "elwynn", 4)
   run.status.bonusCombos = 2.7
   run.status.noSkyfall = { turns = 3 }
@@ -356,7 +356,7 @@ end)
 
 local function gameWith(keys, seed)
   local db = Game.init(nil)
-  Game.chooseStarter(db, "murloc")
+  Game.chooseStarter(db, "murloc"); T.openStages(db.profile)
   db.profile.tutorial.drag = true
   local p = db.profile
   for slot, key in ipairs(keys) do

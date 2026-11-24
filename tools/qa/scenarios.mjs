@@ -141,6 +141,17 @@ scenario('loop', 'starter -> Elwynn first clear -> recruit -> Team (place, swap,
   qa.chooseStarter('kobold');
   qa.check(qa.screen() === 'home', 'home after the starter');
   qa.startDungeon('elwynn');
+  const r0 = qa.playRun({ stats: ctx.stats });
+  ctx.info.push(`Elwynn stage 1 ${r0.result} in ${r0.moves} moves`);
+  // #64: the first run is Elwynn's first stage (the tutorial floor first); its clear opens the second stage. The second
+  // and third are then set as cleared from Lua, so the next Start plays the dungeon itself (Hogger).
+  qa.check(r0.result === 'victory' && qa.lua1(`local p = PuzzlesPeonsDB.profile; local S = PP_NS.Stages
+    return p.dungeons.elwynn.stages.northshire.clears == 1 and S.frontier(p, "elwynn").key == "fargodeep" and p.dungeons.westfall == nil`) === true,
+    `the first run clears Northshire and opens Fargodeep Mine, and Westfall stays closed (got ${r0.result})`);
+  qa.leaveResults('Continue', { watch: true });
+  qa.lua1(`local p = PuzzlesPeonsDB.profile; p.dungeons.elwynn.stages.fargodeep = { clears = 1 }; p.dungeons.elwynn.stages.crystal_lake = { clears = 1 }; return 1`);
+  qa.startDungeon('elwynn');
+  qa.check(qa.lua1('return PuzzlesPeonsDB.run.stage == nil and PuzzlesPeonsDB.run.floors') === 4, 'with the stages cleared the Start plays the main stage');
   const r1 = qa.playRun({ stats: ctx.stats });
   ctx.info.push(`Elwynn ${r1.result} in ${r1.moves} moves`);
   qa.check(r1.result === 'victory', `Elwynn first run is a victory (got ${r1.result})`);

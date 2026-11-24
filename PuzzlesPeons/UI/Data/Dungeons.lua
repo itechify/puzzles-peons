@@ -166,10 +166,13 @@ end
 -- summary ("Likely drops: Hogger 100%, Timber Wolf 20%").
 -- heroic (optional): a D.heroic entry. The list is then the Heroic run's: the boss recruits at the Heroic
 -- bossDrop chance (plus pity) and never as a first clear, as Run.makeEnemy sets it for a Heroic run.
-function D.drops(key, heroic)
+-- stage (optional, #64): a lead-up stage's key; its own floors and first clear.
+function D.drops(key, heroic, stage)
   local Game, db, Describe = ns.Game, ns.db, ns.Describe
   if not (Game and Game.likelyDrops and db and db.profile) then return {}, "" end
-  local ok, list = pcall(Game.likelyDrops, db, key)
+  local ok, list
+  if stage ~= nil and not heroic then ok, list = pcall(Game.likelyDrops, db, key, stage)
+  else ok, list = pcall(Game.likelyDrops, db, key) end
   if not ok or type(list) ~= "table" then return {}, "" end
   if heroic and heroic.bossDrop then
     local step = ns.Combat and tonumber(ns.Combat.PITY_STEP) or 0.05
@@ -206,16 +209,18 @@ function D.pityStep()
   return D.percent(Combat and Combat.PITY_STEP or 0.05)
 end
 
--- { key, dungeonName, floor, floors, heroic, title } for the run in progress, or nil. title = the name
--- with its difficulty: "The Deadmines" or "The Deadmines, Heroic".
+-- { key, stage, dungeonName, floor, floors, heroic, title } for the run in progress, or nil. title = the name
+-- with its difficulty or stage: "The Deadmines", "The Deadmines, Heroic" or "The Deadmines: The Mine" (#64).
 function D.run()
   local db = ns.db
   local run = db and db.run
   if type(run) ~= "table" then return nil end
   local name = D.dungeonName(run.dungeon)
   local heroic = run.heroic == true
-  return { key = run.dungeon, dungeonName = name, floor = run.floor or 1, floors = run.floors or 1,
-    heroic = heroic, title = heroic and (name .. ", Heroic") or name }
+  -- #64: a lead-up stage's run says which stage ("Elwynn Forest: Northshire Valley").
+  local place = D.placeName(run.dungeon, run.stage)
+  return { key = run.dungeon, stage = run.stage, dungeonName = name, floor = run.floor or 1, floors = run.floors or 1,
+    heroic = heroic, title = heroic and (name .. ", Heroic") or place }
 end
 
 -- One line about what is waiting, for the AddonCompartment tooltip. nil when there is nothing to say.
@@ -476,14 +481,93 @@ function D.runModifier()
   return modifierInfo(m, run)
 end
 
+------------------------------------------------------------------------ stages (#64)
+
+-- The stages of a dungeon for its card and the Home stage list, in play order, or nil on a core without stages:
+-- { { key, runKey (what Game.startRun takes: nil for the main stage), index, count, name, main, floors (a count),
+--     recommended, blurb, rewards, endsOnBoss, cleared, clears, best, open, current (the stage the card's Start plays),
+--     before (the name of the stage to clear first, when the stage before it is not cleared) } }
+function D.stages(key)
+  local S, p = ns.Stages, D.profile()
+  if not (S and S.list and p) then return nil end
+  local ok, list = pcall(S.list, key)
+  if not ok or type(list) ~= "table" or #list == 0 then return nil end
+  local frontier = S.frontier(p, key)
+  local unlocked = D.dungeonState(key).unlocked
+  local out = {}
+  for i, s in ipairs(list) do
+    local stats = S.stats(p, key, s.key)
+    local last = type(s.floors) == "table" and s.floors[#s.floors] or nil
+    local open = unlocked and S.isOpen(p, key, s.key) and true or false
+    out[i] = {
+      key = s.key, runKey = S.runKey(s), index = s.index, count = s.count, name = s.name, main = s.main and true or false,
+      floors = type(s.floors) == "table" and #s.floors or 0, recommended = tonumber(s.recommended) or 1, blurb = s.blurb,
+      rewards = type(s.rewards) == "table" and s.rewards or {}, endsOnBoss = type(last) == "table" and last.boss ~= nil,
+      cleared = S.cleared(p, key, s.key) and true or false, clears = stats.clears or 0, best = stats.best,
+      open = open, current = frontier ~= nil and frontier.key == s.key,
+      before = (unlocked and not open and i > 1) and list[i - 1].name or nil,
+    }
+  end
+  return out
+end
+
+-- The stage a card plays, from a D.stages list: the current one, or nil.
+function D.currentStage(stages)
+  for _, s in ipairs(stages or {}) do
+    if s.current then return s end
+  end
+  return nil
+end
+
+-- "+1 Candle" for a lead-up stage's first clear, or nil on a core without stages or Candles.
+function D.stageCandles()
+  local S, Describe = ns.Stages, ns.Describe
+  if not (S and S.FIRST_CLEAR_CANDLES and Describe and Describe.candles and ns.Economy) then return nil end
+  return Describe.candles(S.FIRST_CLEAR_CANDLES)
+end
+
+-- The run's place for the Continue banner and the battle: "Elwynn Forest: Northshire Valley" on a lead-up stage, the
+-- dungeon's name on its main stage.
+function D.placeName(dungeonKey, stageKey)
+  local name = D.dungeonName(dungeonKey)
+  local _, stageName = D.stageOf(dungeonKey, stageKey)
+  if stageName and stageKey ~= dungeonKey then return name .. ": " .. stageName end
+  return name
+end
+
+-- A stage of a dungeon, for a result or a run (#64): its key and name, or nil when there is none (stageKey nil) or this
+-- build does not know it. The main stage's key is the dungeon's own.
+function D.stageOf(dungeonKey, stageKey)
+  local S = ns.Stages
+  if stageKey == nil or not (S and S.get) then return nil end
+  local s = S.get(dungeonKey, stageKey)
+  if not s then return nil end
+  return s.key, s.name
+end
+
+-- The stage a dungeon card's Start plays (#64): the first stage not cleared yet, or the main stage once all are.
+-- Returns the stage key Game.startRun takes (nil for the main stage), or nil on a core without stages.
+function D.frontierStage(key)
+  local S, p = ns.Stages, D.profile()
+  if not (S and S.frontier and p) then return nil end
+  local ok, s = pcall(S.frontier, p, key)
+  return ok and S.runKey(s) or nil
+end
+
 -- Starts a run (Heroic when asked for and this core has one for the dungeon). Returns what Game.startRun
--- returns: run, events or nil, reason.
-function D.startRun(key, heroic)
+-- returns: run, events or nil, reason. stage (optional, #64): a stage key; without one a normal run plays the
+-- dungeon's next stage (D.frontierStage). Heroic is the main stage's only.
+function D.startRun(key, heroic, stage)
   local seed = time and time() or nil
   -- A guild helper picked for this run (#39) rides in opts; without one the call is exactly as before.
   local helper = D.pickedHelperRecord and D.pickedHelperRecord() or nil
   local opts = nil
-  if heroic and D.heroic(key) then opts = { heroic = true } end
+  if heroic and D.heroic(key) then opts = { heroic = true }
+  else
+    local s = stage
+    if s == nil then s = D.frontierStage(key) end
+    if s ~= nil and s ~= key then opts = { stage = s } end
+  end
   if helper then
     opts = opts or {}
     opts.helper = helper

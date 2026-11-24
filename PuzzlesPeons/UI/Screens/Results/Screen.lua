@@ -513,8 +513,8 @@ local function create(parent)
     D.game("ackResult")
     self.result = nil
     if again and res and res.dungeon then
-      -- The same dungeon at the same difficulty.
-      local run = D.startRun(res.dungeon, res.heroic ~= nil)
+      -- The same dungeon (#64: the same stage) at the same difficulty.
+      local run = D.startRun(res.dungeon, res.heroic ~= nil, res.stage)
       if run then
         UI.Show("battle")
         return

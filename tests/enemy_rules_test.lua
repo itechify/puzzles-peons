@@ -67,7 +67,7 @@ T.test("new intents apply honest thresholds and durations", function()
 end)
 T.test("run repair drops malformed optional rule statuses and keeps valid ones", function()
   local db = ns.Game.init(nil)
-  ns.Game.chooseStarter(db, "kobold")
+  ns.Game.chooseStarter(db, "kobold"); T.openStages(db.profile)
   ns.Game.startRun(db, "elwynn", 12)
   local r = db.run
   r.enemies[1].status.damageVoid = { threshold = "oops", turns = 1 }
@@ -80,7 +80,7 @@ end)
 
 T.test("Heroic preemptives belong to existing bosses and elites; normal spawns keep their rules", function()
   for _, spec in ipairs({ { "elwynn", 4, "hogger", "resolve" }, { "westfall", 4, "defias_watchman", "damageVoid" }, { "westfall", 5, "foe_reaper_4000", "damageAbsorb" } }) do
-    local db = ns.Game.init(nil); ns.Game.chooseStarter(db, "kobold")
+    local db = ns.Game.init(nil); ns.Game.chooseStarter(db, "kobold"); T.openStages(db.profile)
     ns.Game.startRun(db, "elwynn", 12)
     local r = db.run; r.dungeon, r.floor, r.heroic = spec[1], spec[2], true
     local events = {}; ns.Run.spawnFloor(r, R.new(12), events, false)
@@ -93,7 +93,7 @@ T.test("Heroic preemptives belong to existing bosses and elites; normal spawns k
 end)
 T.test("defeat recap names threshold rules and resolve separately", function()
   for _, cause in ipairs({ "damageVoid", "damageAbsorb", "resolve" }) do
-    local db = ns.Game.init(nil); ns.Game.chooseStarter(db, "kobold")
+    local db = ns.Game.init(nil); ns.Game.chooseStarter(db, "kobold"); T.openStages(db.profile)
     db.profile.tutorial.drag = true
     ns.Game.startRun(db, "elwynn", 12)
     local r = db.run; local e = r.enemies[1]

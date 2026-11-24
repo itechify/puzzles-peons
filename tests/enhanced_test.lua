@@ -169,7 +169,7 @@ T.test("Combat.plusSkyfall is nil by default and Game.submitMove hands it to the
   T.eq(Combat.plusSkyfall({ team = {} }), nil)
   local function game(seed)
     local db = Game.init(nil)
-    Game.chooseStarter(db, "murloc")
+    Game.chooseStarter(db, "murloc"); T.openStages(db.profile)
     db.profile.tutorial.drag = true
     local run = assert(Game.startRun(db, "elwynn", seed))
     for _, e in ipairs(run.enemies) do e.hp, e.maxHp, e.cd = 1000000, 1000000, 50 end
@@ -207,7 +207,7 @@ end)
 T.test("a move matching enhanced orbs: the combo carries plus and the attack is 6% bigger per orb", function()
   local function play(plusCells)
     local db = Game.init(nil)
-    Game.chooseStarter(db, "murloc")
+    Game.chooseStarter(db, "murloc"); T.openStages(db.profile)
     db.profile.tutorial.drag = true
     local run = assert(Game.startRun(db, "elwynn", 9))
     for _, e in ipairs(run.enemies) do e.hp, e.maxHp, e.def, e.cd = 1000000, 1000000, 0, 50 end
@@ -323,7 +323,7 @@ end)
 
 local function gameWith(keys, seed)
   local db = Game.init(nil)
-  Game.chooseStarter(db, "murloc")
+  Game.chooseStarter(db, "murloc"); T.openStages(db.profile)
   db.profile.tutorial.drag = true
   for slot, key in ipairs(keys) do
     local uid = ns.Profile.addCreature(db.profile, key, 0)

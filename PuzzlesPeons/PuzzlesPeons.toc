@@ -19,6 +19,7 @@ Core\Awaken.lua
 Core\Combat.lua
 Core\Skills.lua
 Core\Run.lua
+Core\Stages.lua
 Core\Profile.lua
 Core\Progression.lua
 Core\Economy.lua

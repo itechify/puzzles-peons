@@ -8,7 +8,7 @@ local TUTORIAL_PATH = ns.Dungeons.elwynn.tutorial.path -- lines up Fire, Frost a
 local function newDb(starter, opts)
   opts = opts or {}
   local db = Game.init(nil)
-  Game.chooseStarter(db, starter or "murloc")
+  Game.chooseStarter(db, starter or "murloc"); T.openStages(db.profile)
   -- These tests are about other systems: the squad plays with every awakening on (#54 locks a new one).
   T.awakenAll(db.profile)
   if not opts.tutorial then db.profile.tutorial.drag = true end
@@ -323,6 +323,7 @@ end)
 T.test("preemptive actions fire on spawn without consuming the first pattern step", function()
   local db = newDb("kobold")
   db.profile.dungeons.deadmines = { unlocked = true, clears = 0 }
+  T.openStages(db.profile)
   Game.startRun(db, "deadmines", 12)
   for _ = 1, 4 do winFloor(db) end
   T.eq(db.run.floor, 5)

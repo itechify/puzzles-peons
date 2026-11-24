@@ -70,6 +70,9 @@ function D.result()
     unlocked = r.unlocked, unlockedName = r.unlocked and D.dungeonName(r.unlocked) or nil,
     unlockedAlso = r.unlockedAlso, unlockedAlsoName = r.unlockedAlso and D.dungeonName(r.unlockedAlso) or nil,
   }
+  -- #64: the stage the run played (nil = the dungeon's main stage) and the stage its first clear opened.
+  out.stage, out.stageName = D.stageOf(r.dungeon, r.stage)
+  out.unlockedStage, out.unlockedStageName = D.stageOf(r.dungeon, r.unlockedStage)
   -- Revision 4: a Heroic run. heroic = { modifier = { key, name, text }, rewardMult, contractGain }; nil for
   -- a normal run, and for a Heroic result this build's content no longer has a Heroic version for.
   if r.heroic == true then

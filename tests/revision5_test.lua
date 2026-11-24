@@ -50,7 +50,7 @@ end
 
 local function newDb(starter)
   local db = Game.init(nil)
-  Game.chooseStarter(db, starter or "murloc")
+  Game.chooseStarter(db, starter or "murloc"); T.openStages(db.profile)
   db.profile.tutorial.drag = true
   for _, k in ipairs(ns.DungeonOrder) do
     db.profile.dungeons[k] = db.profile.dungeons[k] or { clears = 0 }
@@ -78,6 +78,7 @@ local function winFloor(db)
 end
 
 local function winRun(db, dungeon, seed, opts)
+  T.openStages(db.profile) -- #64: these wins are the dungeons' main stages
   local run, why = Game.startRun(db, dungeon, seed or 5, opts)
   assert(run, why)
   while db.run do winFloor(db) end
@@ -470,7 +471,7 @@ end)
 
 T.test("a Deadmines victory unlocks Shadowfang; before that it is locked", function()
   local db = Game.init(nil)
-  Game.chooseStarter(db, "murloc")
+  Game.chooseStarter(db, "murloc"); T.openStages(db.profile)
   db.profile.tutorial.drag = true
   T.eq(ns.Profile.isUnlocked(db.profile, "shadowfang"), false)
   T.eq(select(2, Game.startRun(db, "shadowfang", 1)), "locked")
@@ -485,7 +486,7 @@ end)
 T.test("v5 -> v6: Shadowfang opens for a save that cleared the Deadmines, stays locked otherwise; runs untouched", function()
   local function v5(clears)
     local db = Game.init(nil)
-    Game.chooseStarter(db, "peon")
+    Game.chooseStarter(db, "peon"); T.openStages(db.profile)
     db.profile.tutorial.drag = true
     db.profile.dungeons.westfall = { unlocked = true, clears = 2 }
     db.profile.dungeons.deadmines = { unlocked = true, clears = clears, best = clears > 0 and 14 or nil }

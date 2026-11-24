@@ -250,10 +250,10 @@ T.test("balance guard: with no awakenings a run and its numbers are what they we
   for _, c in pairs(bare.Creatures) do c.awakenings = nil end
   for _, starter in ipairs({ "murloc", "kobold", "peon" }) do
     local db = bare.Game.init(nil)
-    bare.Game.chooseStarter(db, starter)
+    bare.Game.chooseStarter(db, starter); T.openStages(db.profile)
     db.profile.tutorial.drag = true
     local withDb = Game.init(nil)
-    Game.chooseStarter(withDb, starter)
+    Game.chooseStarter(withDb, starter); T.openStages(withDb.profile)
     withDb.profile.tutorial.drag = true
     bare.Game.startRun(db, "elwynn", 77)
     Game.startRun(withDb, "elwynn", 77)
@@ -286,7 +286,7 @@ end)
 
 T.test("Run.validate repairs a malformed awakenings list and never drops the run for it", function()
   local db = Game.init(nil)
-  Game.chooseStarter(db, "peon")
+  Game.chooseStarter(db, "peon"); T.openStages(db.profile)
   db.profile.tutorial.drag = true
   Game.startRun(db, "elwynn", 5)
   local run = db.run
@@ -307,7 +307,7 @@ end)
 
 T.test("a real move carries the awakenings' part on its attack events", function()
   local db = Game.init(nil)
-  Game.chooseStarter(db, "kobold")
+  Game.chooseStarter(db, "kobold"); T.openStages(db.profile)
   T.awakenAll(db.profile)
   db.profile.tutorial.drag = true
   Game.startRun(db, "elwynn", 31)
@@ -328,7 +328,7 @@ end)
 
 T.test("teamPreview's move time includes Extend Time", function()
   local db = Game.init(nil)
-  Game.chooseStarter(db, "murloc")
+  Game.chooseStarter(db, "murloc"); T.openStages(db.profile)
   -- A fresh squad has its awakenings locked (#54): no Extend Time yet.
   T.eq(Game.teamPreview(db).moveTime, 6)
   T.awakenAll(db.profile)

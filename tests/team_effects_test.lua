@@ -2,7 +2,7 @@ local T, ns = ...
 local C, U = ns.Combat, ns.Util
 local function setup()
   local db = ns.Game.init(nil)
-  ns.Game.chooseStarter(db, "kobold")
+  ns.Game.chooseStarter(db, "kobold"); T.openStages(db.profile)
   db.profile.tutorial.drag = true
   ns.Game.startRun(db, "elwynn", 19)
   return db, db.run
