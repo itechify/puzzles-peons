@@ -225,6 +225,7 @@ local function animate(f, x, y, rise, hold, k, boxed, lane, lanes, delay, again)
     if f.tween == w then f.tween = nil end
     f:Hide()
     f:ClearAllPoints()
+    if s.floatsUp then s.floatsUp[f] = nil end
     s.fxText[#s.fxText + 1] = f
     if lane and lanes then
       for i = #lanes, 1, -1 do
@@ -355,9 +356,21 @@ local function floatText(str, x, y, style)
   end
   f.gone = hidden or nil
   f.askX = x
+  f.keepWalk = style.keepWalk
+  s.floatsUp = s.floatsUp or {}
+  s.floatsUp[f] = true
   animate(f, x, y, rise, hold, k, box ~= nil, lane, style.lanes, style.delay)
   return f
 end
+
+-- Every floating text still showing fades out now (the walk to the next floor leaves the old floor's numbers and
+-- callouts behind, #59), except those shown with style.keepWalk.
+local function clearFloats()
+  for f in pairs(S.floatsUp or {}) do
+    if not f.keepWalk then f.gone = true; f:SetAlpha(0) end
+  end
+end
+BU.clearFloats = clearFloats
 
 -- The team HP row's lane: numbers and words about the team (hits taken, heals, poison, "Veiled", "Cured") sit
 -- just above the HP bar, over the card footers, stacking upward from the bar. The bar's own "738 / 1642" and
@@ -449,8 +462,9 @@ end
 -- stage's intents, plates and chips and the team HP row stay readable. A board banner is part of the turn: it
 -- is gone once the presentation ends (its tween is not cosmetic, so FlushState finishes it) and the board is
 -- free again. Default: low in the stage, and it may outlive the turn.
+-- slam: the text drops in from 1.8x (the turn's combo total, #58) instead of the small pop.
 local BOARD_BANNER_Y = BOARD_Y + 150
-local function banner(str, sub, r, g, b, dur, where)
+local function banner(str, sub, r, g, b, dur, where, slam)
   local bn = S.banner
   bn:ClearAllPoints()
   if where == "board" then
@@ -473,7 +487,9 @@ local function banner(str, sub, r, g, b, dur, where)
     elseif t > dur - 0.25 then a = max(0, (dur - t) / 0.25)
     else a = 1 end
     bn:SetAlpha(a)
-    local sc = t < 0.15 and (0.7 + 0.3 * outBack(t / 0.15)) or 1
+    local sc
+    if slam then sc = t < 0.15 and (1.8 - 0.8 * outQuad(t / 0.15)) or 1
+    else sc = t < 0.15 and (0.7 + 0.3 * outBack(t / 0.15)) or 1 end
     bn.text:SetScale(sc)
   end, function() bn:Hide() end, nil, where ~= "board")
 end
@@ -512,7 +528,9 @@ end
 
 local function cardCenter(slotIdx)
   local c = S.cards[slotIdx]
-  return c.baseX + CARD_W / 2, TEAM_Y + 34
+  local w = (c.GetWidth and c:GetWidth()) or CARD_W   -- the card's own width (a team of six has narrower cards)
+  if not w or w <= 0 then w = CARD_W end
+  return c.baseX + w / 2, TEAM_Y + 34
 end
 
 local function hpCenter()
@@ -543,7 +561,7 @@ local function enemyHitText(i, str, style, prefRow)
   style.avoid = S.calloutLanes[i]
   style.prefTop = prefRow
   local cx = (S.slots[i] and S.slots[i].cx) or CW / 2
-  floatText(str, style.x or cx, 0, style)
+  return floatText(str, style.x or cx, 0, style)
 end
 BU.enemyHitText = enemyHitText
 BU.enemyBox = enemyBox

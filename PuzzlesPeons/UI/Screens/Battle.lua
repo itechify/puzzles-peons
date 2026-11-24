@@ -8,8 +8,10 @@ local ADDON, ns = ...
 -- finishes the presentation instantly and re-syncs from db.run. Numbers shown (card totals, hits)
 -- come from the events; this file never recomputes damage.
 --
--- Pacing: team attacks overlap (a short stagger, projectiles fly together); the combo banner, kill
--- animations, floating numbers and the boss banner are cosmetic and never hold the input lock.
+-- Pacing: team attacks overlap (a short stagger, projectiles fly together); kill animations, floating
+-- numbers and the boss banner are cosmetic and never hold the input lock. The combo total holds the
+-- sequence while the cards count, the stamps land and the numbers race (#58, Battle/TurnCount.lua),
+-- scaled by the animation setting and skippable like every step.
 -- Tweens that carry state (projectile hits, enemy hits on the team HP) finish inside their step.
 --
 -- Pixel budget of the 400 x 660 content area (top to bottom):

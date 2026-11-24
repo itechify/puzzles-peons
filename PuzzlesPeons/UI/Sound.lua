@@ -39,6 +39,7 @@ local FALLBACK = {
   prizeLand = { "PUT_DOWN_GEMS" },
   prizePop = { "IG_QUEST_LIST_COMPLETE" },
   prizeFanfare = { "UI_EPICLOOT_TOAST" },
+  bossWarn = { "ALARM_CLOCK_WARNING_3" },
 }
 
 -- Semantic keys -> candidate keys in ns.AssetIds.sounds / soundKits (first hit wins).
@@ -65,6 +66,8 @@ local ALIAS = {
   prizeLand = { "UI_BONUS_LOOT_ROLL_END" },     -- the capsule lands in the tray
   prizePop = { "beholderEggBurst" },            -- sound/doodad/fx_beholderegg_burst01.ogg: the capsule pops
   prizeFanfare = { "UI_LEGENDARY_LOOT_TOAST" }, -- a 3-star steps out
+  -- #59 the boss WARNING: the alarm clock kit the move timer already plays at 3 s (verified; docs/CLIENT_CHECKS.md).
+  bossWarn = { "ALARM_CLOCK_WARNING_3" },
 }
 
 -- Minimum seconds between two plays of the same key (swap ticks during a fast flick).

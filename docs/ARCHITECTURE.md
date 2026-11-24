@@ -635,7 +635,9 @@ medals (medal gold goes to `profile.gold` but is not in `rewards.gold`); `reward
 - `DragPath.moveTo` steps exactly where the gesture crosses a hysteresis or corner line (CORNER 0.33, MARGIN 0.12), so the same gesture gives the same swaps however it is sampled. On release, BoardView samples the final cursor position before ending the move.
 - The move timer is a deadline (`GetTime()` at the first swap plus the move time) and expiry is checked before new movement counts. A cursor leaving the board clamps the held orb at the edge.
 - A mouse-down on the board during presentation fast-forwards it and starts the drag. Per-frame loops are pcall-guarded.
-- Measured input lock after a move: about 2 s at full animation, 1.2 s reduced, 0.4 s minimal (`node tools/qa/playthrough.mjs kobold elwynn 2` prints it).
+- Measured input lock after a move (median, with the #58 count): 2.4 s at full animation, 1.5 s reduced, 0.4 s minimal; after a floor
+  change (the #59 walk, and the WARNING before a boss floor) 4.8 s, 2.9 s and 0.8 s, up to 7.5 s at full before a boss. A click skips
+  either at once (`node tools/qa/playthrough.mjs kobold elwynn 2 --anim=full|reduced|minimal` prints it).
 
 ## Enemy threshold hit contracts
 
@@ -1031,3 +1033,37 @@ previews are presentation-pass hooks; this core patch does not edit those screen
   offers; `D.bookAwakenings(detail)` for the Book's chips beside the attribute line). `W.AwakeningChips` dims a locked chip and adds the board's
   padlock texture. The Upgrades panel's Awaken block reads `D.awakenRow(entry)`.
   `D.featureOpen("awaken")` (UI/Data/Features.lua) opens it with the first idol or the first unlock; it is never "used", so its hint always shows once.
+
+## Battle pacing presentation (#58, #59)
+
+- `UI/Screens/Battle/PaceRules.lua` (`BU.Pace`) holds the pure rules, loaded by `tests/pace_test.lua` beside the core:
+  `slotStages(events)` (each card's number before the combo multiplier and leader skills, after the combo multiplier, and
+  the attack total, from `attack.raw` and `attack.breakdown.combo/leader`), `baseOf(attack)`, `comboStyle(n)`, `bigTurn(n)`,
+  `stamps(team, combos, bonus, hpFraction, stages)`, `bossFloors(dungeonDef)`, `walkTimes(k, mode, boss)`,
+  `layerOffset(speed, p, width)`, `countValue(from, to, p)`.
+- `stamps` is the only place the screen reads leader skills: it runs `Skills.leaderAtk` per skill on the team from the
+  view-model before the move (`S.vm`, never the committed run, whose HP is already after the turn) and accepts the split
+  only when leader part x helper part equals every attack's `breakdown.leader`. The helper is the member flagged `helper`,
+  never a fixed slot.
+- `UI/Screens/Battle/TurnCount.lua` (`BU.TurnCount`) draws: card count-ups (`countCard`, which queues when given a
+  delay), the combo ring, the big-turn flash, the stamps, the enemy hit count-up and column shake. Present.lua decides when.
+  Stamps and the flash are state tweens, so `FlushState` and a skip put them at rest; count-ups stop when their pooled
+  frame is reused (`useId`) or dropped (`gone`).
+- `BoardView:PlaySteps(steps, { comboStyle = fn })`: the label style of the n-th "N Combo!"; without it the label is as
+  before.
+- Banners still never outlive the turn on the board, but the combo total now holds the sequence for its count
+  (`Present.comboTotal`'s step lasts until the last race ends). Measured hold from banner to first hit: 1.8 s full, 1.1 s
+  reduced, 0.26 s minimal (scenario `pace58`).
+- `UI/Screens/Battle/Walk.lua` (`BU.Walk`): the parallax layers on the stage frame and the walk and alert steps.
+  `Walk.layersFor(key)` reads `ns.StageArt` at use time (QA injects a fake entry after load); `Walk.apply(key, tint)` is
+  called from `refreshHeader` when the dungeon or its entry changes; copy 1 of the fallback layer is `S.stageBg`, which
+  keeps the zone tint. Layer textures sit on the stage's BACKGROUND sublevels -8..-1 under its shade. `S.walks` counts
+  finished walks so the offset carries on (`Pace.layerOffset(speed, p, period, walked)`).
+- `Present.floorStart` adds the walk step when the log has a `floorClear` (`plan.walk`), the alert step when
+  `Pace.bossFloors(def)[ev.floor]`, then the old step (enemies in, BOSS banner, Aggro) with a short shake on a boss floor.
+  Walk and alert tweens are state tweens, so a skip, a close or `FlushState` put them at rest; a /reload rebuilds from
+  `db.run`, which already holds the new floor.
+- Sound key `bossWarn` resolves to the verified kit `ALARM_CLOCK_WARNING_3` (12889), the move timer's warning too.
+- `BU.clearFloats()` (Effects.lua) fades every floating text still up, except those shown with `style.keepWalk`; the walk and
+  the alert call it so the old floor's numbers stay behind. A floor clear with a recruit note waits 0.85 s (times k) instead of
+  0.25 s so the note can be read first.

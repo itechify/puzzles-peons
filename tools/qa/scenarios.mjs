@@ -5580,7 +5580,7 @@ scenario('candles', 'Candles (#42) through the real UI and emulated world events
   qa.advance(600);
   qa.check(qa.battleBusy() === true && qa.lua1('return PP_NS.Toasts.Blocked()') === 'battle', 'the toast is held back by the battle screen');
   let early = false;
-  for (let t = 0; t < 3000 && qa.battleBusy(); t += 50) { qa.advance(50); if (qa.battleBusy() && candleToast(qa).shown) early = true; }
+  for (let t = 0; t < 9000 && qa.battleBusy(); t += 50) { qa.advance(50); if (qa.battleBusy() && candleToast(qa).shown) early = true; }
   qa.check(!early, 'no toast while the battle screen is busy');
   qa.advance(1200);
   toast = candleToast(qa);
@@ -5591,12 +5591,13 @@ scenario('candles', 'Candles (#42) through the real UI and emulated world events
   qa.check(candleHeader(qa) === '30', `the header follows (${candleHeader(qa)})`);
   w.setInstance(null);
   // A toast that is up when the next drag starts steps aside, and comes back when that move is over.
+  // (A move that clears a floor walks on, and before a boss floor plays the WARNING, #59: up to about 6 s at full animation.)
   if (qa.runExists()) {
     qa.check(candleToast(qa).shown === true, 'the toast is still up');
     qa.drag(qa.plan());
     qa.check(candleToast(qa).shown === false && candleToast(qa).queued === 1, `a drag takes the toast away (${JSON.stringify(candleToast(qa))})`);
     let during = false;
-    for (let t = 0; t < 3000 && qa.battleBusy(); t += 50) { qa.advance(50); if (qa.battleBusy() && candleToast(qa).shown) during = true; }
+    for (let t = 0; t < 9000 && qa.battleBusy(); t += 50) { qa.advance(50); if (qa.battleBusy() && candleToast(qa).shown) during = true; }
     qa.check(!during, 'and it stays away while the move resolves');
     if (qa.runExists()) {
       qa.advance(1500);
@@ -8521,6 +8522,323 @@ function polish53Scenario(ctx, uiScale) {
 }
 scenario('polish53', 'the late systems open when they become useful, one hint at a time; one shown-stats number; no Train in a run; badges by name; Candles wording; a reset closes them again (#53)', (ctx) => polish53Scenario(ctx, 1));
 scenario('polish53Small', 'the same at UI scale 0.64', (ctx) => polish53Scenario(ctx, 0.64));
+
+// ---- #58 the PAD-style turn count. Ten (or four) ready matches on the board, so one swap resolves them all; a five-colour
+// team led by a static x3 leader with a x2-at-3-combos helper in slot 5 (test leaders: state set-up only).
+const PACE_TEN = ['FFFIII', 'NNNLLL', 'FFFIII', 'NNNLLL', 'DDDHHH'];
+const PACE_FOUR = ['FFFIII', 'NNNLLL', 'DINLDI', 'NLDINL', 'DINLDI'];
+function paceSetup(qa, rows) {
+  qa.lua1(`local ns = PP_NS; local r = PuzzlesPeonsDB.run
+    ns.Leaders.qa_pace_lead = { name = "Pace Lead", effects = { { kind = "stat", atk = 3 } } }
+    ns.Leaders.qa_pace_help = { name = "Pace Help", effects = { { kind = "combos", n = 3, atk = 2 } } }
+    ns.Leaders.qa_pace_none = { name = "None", effects = {} }
+    local attrs = { "fire", "frost", "nature", "shadow", "holy" }
+    local base = r.team[1]
+    for i = 1, 5 do
+      local m = ns.Util.deepCopy(base); m.attr = attrs[i]; m.sub = nil; m.atk = 120 + 10 * i; m.bound = 0; m.helper = nil
+      m.cd = m.cdMax or 5
+      m.leader = (i == 1) and "qa_pace_lead" or ((i == 5) and "qa_pace_help" or "qa_pace_none")
+      r.team[i] = m
+    end
+    r.team[5].helper = true
+    for _, e in ipairs(r.enemies) do e.hp, e.maxHp = 900000, 900000; e.cd = 9 end
+    r.target = 1
+    r.hp = r.maxHp
+    r.board = ns.Board.fromRows({ "${rows.join('","')}" })
+    local TC = ns.BattleUI.TurnCount
+    PP_PROBE.pace = { stamps = {}, flash = 0 }
+    if not PP_PROBE.paceHooked then
+      PP_PROBE.paceHooked = true
+      local st, fl = TC.stamp, TC.bigFlash
+      TC.stamp = function(i, slot, label, mult, ...)
+        table.insert(PP_PROBE.pace.stamps, slot .. ":" .. label .. " " .. ns.Util.fmtMult(mult))
+        return st(i, slot, label, mult, ...)
+      end
+      TC.bigFlash = function(...) PP_PROBE.pace.flash = PP_PROBE.pace.flash + 1; return fl(...) end
+      local G = ns.Game; local orig = G.submitMove
+      G.submitMove = function(...) local a, b, c = orig(...); PP_PROBE.paceEvents = a; return a, b, c end
+    end
+    ns.Screens.battle._sync(false); return 1`);
+  qa.advance(200);
+}
+// One sample of the turn as it plays: banner, subline, cards whose remembered value is not their base stage (read at the
+// banner's first frame), whether every attacking card shows its attack total, enemy 1's hit number, busy, the clock.
+const PACE_SAMPLE = `local S = PP_NS.Screens.battle._state(); local bn = S.banner
+  local up = bn:IsShown() and bn:GetAlpha() > 0.05
+  local badBase, all, any = 0, true, false
+  for i, c in ipairs(S.cards) do
+    local st = S.plan and S.plan.stages and S.plan.stages[i]
+    if st and st.total > 0 then
+      any = true
+      if math.abs((c.shown or 0) - st.base) > 0.01 then badBase = badBase + 1 end
+      if not (c.preview:IsShown() and c.preview:GetText() == PP_NS.Util.fmtInt(st.total)) then all = false end
+    end
+  end
+  local hit = ""
+  for _, r in ipairs(S.hitLanes and S.hitLanes[1] or {}) do if r.f:IsShown() and not r.f.gone then hit = r.f.text:GetText() end end
+  return table.concat({ up and bn.text:GetText() or "", up and bn.sub:GetText() or "", badBase, (any and all) and 1 or 0, hit,
+    S.busy and 1 or 0, string.format("%.3f", GetTime()) }, "|")`;
+function paceWatch(qa, maxMs = 9000) {
+  const out = { banner: '', sub: '', badBase: -1, totals: false, hits: [], bannerAt: null, firstHitAt: null, endAt: null };
+  for (let t = 0; t < maxMs; t += 20) {
+    qa.advance(20);
+    const [bt, sub, badBase, totals, hit, busy, now] = qa.lua1(PACE_SAMPLE).split('|');
+    if (bt && out.bannerAt === null) { out.banner = bt; out.sub = sub; out.badBase = Number(badBase); out.bannerAt = Number(now); }
+    if (totals === '1') out.totals = true;
+    if (hit && (!out.hits.length || out.hits[out.hits.length - 1] !== hit)) {
+      out.hits.push(hit);
+      if (out.firstHitAt === null) out.firstHitAt = Number(now);
+    }
+    if (busy === '0' && t > 300) { out.endAt = Number(now); break; }
+  }
+  return out;
+}
+// The banner and subline the core's comboTotal event calls for ("11 Combos!", "x3.5 combo bonus").
+const paceBanner = (qa) => qa.lua1(`for _, e in ipairs(PP_PROBE.paceEvents or {}) do
+    if e.type == "comboTotal" then return e.combos .. " Combos!|" .. PP_NS.Util.fmtMult(e.mult) .. " combo bonus" end
+  end return "|"`).split('|');
+// The core's damage on enemy 1 this turn (every attack's hits on it, absorbed heals left out).
+const paceCoreHit = (qa) => qa.lua1(`local sum = 0
+  for _, e in ipairs(PP_PROBE.paceEvents or {}) do
+    if e.type == "attack" then for _, t in ipairs(e.targets or {}) do if t.enemy == 1 and not t.absorbed then sum = sum + (t.amount or 0) end end end
+  end
+  return PP_NS.Util.fmtInt(sum)`);
+const paceRest = (qa) => qa.lua1(`local S = PP_NS.Screens.battle._state()
+  local n = 0
+  for _, f in ipairs(S.stamps or {}) do if f:IsShown() then n = n + 1 end end
+  if S.bigFlash and S.bigFlash:IsShown() then n = n + 10 end
+  for _, c in ipairs(S.cards) do if c.preview:IsShown() then n = n + 100 end end
+  local _, _, _, x, y = S.inner:GetPoint(1)
+  if math.abs(x or 0) > 0.01 or math.abs(y or 0) > 0.01 then n = n + 1000 end
+  return n`);
+
+scenario('pace58', 'THE TURN COUNT (#58) through the real UI: a 10-combo swap ticks each card up to its share before the multipliers, "10 Combos!" slams in with "x3.25 combo bonus", a white flash, the Leader x3 and Helper x2 stamps on the leader and the helper, the cards race to the core\'s attack totals, enemy 1\'s one hit number counts up to the core\'s sum; a 4-combo turn has no flash; a click mid-count skips to the committed end with nothing left over; reduced and minimal shorten the count; damage numbers off hide the hit number', (ctx) => {
+  const qa = ctx.make({ seed: 5801, uiScale: 1 });
+  qa.chooseStarter('peon');
+  qa.startDungeon('elwynn');
+  paceSetup(qa, PACE_TEN);
+  const pres0 = qa.lua1('return PP_PROBE.logs');
+  qa.drag([29, 30]);
+  const ten = paceWatch(qa);
+  const want = paceBanner(qa);
+  qa.check(ten.banner === want[0] && ten.sub === want[1] && /^1\d Combos!$/.test(ten.banner), `the total banner: "${ten.banner}" / "${ten.sub}" (core: ${want.join(' / ')})`);
+  qa.check(ten.badBase === 0, `at the banner every card holds its share before the combo bonus and leader skills (${ten.badBase} off)`);
+  qa.check(ten.totals, 'the cards race to the core\'s attack totals before the attacks fly');
+  const stamps = qa.lua1('return table.concat(PP_PROBE.pace.stamps, ",")');
+  qa.check(stamps === '1:Leader x3,5:Helper x2', `the stamps land on the leader and the helper (${stamps})`);
+  qa.check(qa.lua1('return PP_PROBE.pace.flash') === 1, 'a 10+ combo turn flashes once');
+  const core = paceCoreHit(qa);
+  qa.check(ten.hits.length >= 2 && ten.hits[ten.hits.length - 1] === core, `enemy 1's number counts up to the core's ${core} (${ten.hits.slice(-4).join(' > ')})`);
+  qa.check(paceRest(qa) === 0, `at rest after the turn: no stamp, flash, card number or offset (${paceRest(qa)})`);
+  const fullHold = ten.firstHitAt - ten.bannerAt;
+  ctx.info.push(`full: banner to first hit ${fullHold.toFixed(2)} s, ${ten.hits.length} hit counts`);
+  qa.check(qa.lua1('return PP_PROBE.logs') > pres0, 'the turn was presented');
+
+  // A 4-combo turn: the helper still fires (3+ combos), no flash.
+  qa.settle();
+  qa.advance(2500);
+  paceSetup(qa, PACE_FOUR);
+  qa.drag([25, 26]);
+  const four = paceWatch(qa);
+  qa.check(/^\d+ Combos!$/.test(four.banner) && qa.lua1('return PP_PROBE.pace.flash') === 0, `a ${four.banner} turn has no flash`);
+
+  // Skip: a click on the stage while a stamp shows ends the turn on the committed state at once.
+  qa.settle();
+  paceSetup(qa, PACE_TEN);
+  const turn = qa.lua1('return PuzzlesPeonsDB.run.turn');
+  const stampUp = 'local S = PP_NS.Screens.battle._state(); return S.stamps and S.stamps[1] and S.stamps[1]:IsShown() or false';
+  qa.drag([29, 30]);
+  for (let t = 0; t < 4000; t += 20) {
+    qa.advance(20);
+    if (qa.lua1(stampUp)) break;
+  }
+  qa.check(qa.lua1(stampUp), 'a stamp is showing before the skip');
+  qa.clickRegion('PP_NS.Screens.battle._state().skip', 'the skip catcher');
+  qa.advance(100);
+  qa.check(!qa.battleBusy(), 'the click skipped to the end');
+  qa.check(paceRest(qa) === 0, `skipped: no stamp, flash, card number or offset left (${paceRest(qa)})`);
+  qa.check(qa.lua1('return PuzzlesPeonsDB.run.turn') === turn + 1, 'the committed turn stands');
+  qa.check(qa.lua1('local S = PP_NS.Screens.battle._state(); return S.slots[1].hp.value == PuzzlesPeonsDB.run.enemies[1].hp'),
+    'enemy 1\'s HP bar shows the committed HP');
+  qa.harvest('pace58 full');
+
+  // Reduced and minimal: the same turn holds the count for less (k 0.6 and 0.15).
+  const holds = { full: fullHold };
+  for (const anim of ['reduced', 'minimal']) {
+    const q = new QA('pace58-' + anim, { seed: 5801, uiScale: 1, anim });
+    q.chooseStarter('peon');
+    q.startDungeon('elwynn');
+    paceSetup(q, PACE_TEN);
+    q.drag([29, 30]);
+    const w = paceWatch(q);
+    holds[anim] = w.firstHitAt - w.bannerAt;
+    q.check(w.banner === paceBanner(q)[0] && w.hits.length >= 1, `${anim}: the banner and the hit number show (${w.banner}, ${w.hits.length})`);
+    q.check(q.lua1('return table.concat(PP_PROBE.pace.stamps, ",")') === '1:Leader x3,5:Helper x2', `${anim}: the stamps still land`);
+    if (anim === 'minimal') {
+      // Damage numbers off: the turn plays without a hit number.
+      q.settle();
+      q.advance(2500);   // the last turn's number has faded
+      q.lua1('PuzzlesPeonsDB.settings.showDamageNumbers = false; return 1');
+      paceSetup(q, PACE_FOUR);
+      q.drag([25, 26]);
+      const off = paceWatch(q);
+      q.check(off.hits.length === 0, `damage numbers off: no hit number (${off.hits.join(',')})`);
+    }
+    q.harvest('pace58 ' + anim);
+    qa.checks += q.checks; qa.failed += q.failed; qa.failures.push(...q.failures);
+  }
+  ctx.info.push(`hold: full ${holds.full.toFixed(2)} s, reduced ${holds.reduced.toFixed(2)} s, minimal ${holds.minimal.toFixed(2)} s`);
+  qa.check(holds.full > holds.reduced && holds.reduced > holds.minimal && holds.minimal < 0.5, `the count shortens with the setting (${JSON.stringify(holds)})`);
+});
+
+// ---- #59 the walk between floors and the boss WARNING. Each floor is cleared by one real swap: the floor's enemies are
+// set to 1 HP with no statuses (state set-up), and the five-colour team of paceSetup hits them.
+function paceKillFloor(qa) {
+  paceSetup(qa, PACE_FOUR);
+  qa.lua1(`local r = PuzzlesPeonsDB.run
+    for _, e in ipairs(r.enemies) do e.hp = 1; e.status = {}; e.cd = 9 end
+    if not PP_PROBE.warnHooked then
+      PP_PROBE.warnHooked = true; PP_PROBE.warns = 0
+      local S = PP_NS.Sound; local orig = S.Play
+      S.Play = function(key, ...) if key == "bossWarn" then PP_PROBE.warns = PP_PROBE.warns + 1 end return orig(key, ...) end
+    end
+    PP_PROBE.warns = 0
+    PP_NS.Screens.battle._sync(false); return 1`);
+  qa.drag([25, 26]);
+}
+// One sample of the walk and the alert as they play.
+const WALK_SAMPLE = `local S = PP_NS.Screens.battle._state()
+  local lab = (S.walkLabel and S.walkLabel:IsShown() and S.walkLabel:GetAlpha() > 0.05) and S.walkLabel.text:GetText() or ""
+  local bob = 0
+  for _, c in ipairs(S.cards) do local _, _, _, _, y = c:GetPoint(1); bob = math.max(bob, math.abs((y or 0) - c.baseY)) end
+  local tex = (S.layersPainted and S.layerTex and S.layerTex[1] and S.layerTex[1][1]) or S.stageBg
+  local _, _, _, lx = tex:GetPoint(1)
+  local a = S.alert
+  local alert = (a and a.mid:IsShown()) and a.mid.sub:GetText() or ""
+  local bands = (a and a.top:IsShown()) and 1 or 0
+  return table.concat({ lab, string.format("%.1f", bob), string.format("%.2f", lx or 0), alert, bands, S.busy and 1 or 0,
+    string.format("%.3f", GetTime()), PP_PROBE.warns or 0, S.layersPainted and 1 or 0 }, "|")`;
+function walkWatch(qa, { until = null, maxMs = 12000 } = {}) {
+  const out = { labels: new Set(), bob: 0, xs: new Set(), alert: '', bands: false, alertFrom: null, alertTo: null, warns: 0, painted: false, stopped: false };
+  for (let t = 0; t < maxMs; t += 20) {
+    qa.advance(20);
+    const [lab, bob, lx, alert, bands, busy, now, warns, painted] = qa.lua1(WALK_SAMPLE).split('|');
+    if (lab) out.labels.add(lab);
+    out.bob = Math.max(out.bob, Number(bob));
+    out.xs.add(lx);
+    if (alert) { out.alert = alert; if (out.alertFrom === null) out.alertFrom = Number(now); out.alertTo = Number(now); }
+    if (bands === '1') out.bands = true;
+    if (painted === '1') out.painted = true;
+    out.warns = Number(warns);
+    if (until && until({ lab, alert })) { out.stopped = true; return out; }
+    if (busy === '0' && t > 300) break;
+  }
+  return out;
+}
+// Nothing of the walk or the alert left: label and alert hidden, cards at their base, the floor's enemies shown.
+const walkRest = (qa) => qa.lua1(`local S = PP_NS.Screens.battle._state(); local r = PuzzlesPeonsDB.run
+  local bad = {}
+  if S.walkLabel and S.walkLabel:IsShown() then bad[#bad + 1] = "label" end
+  local a = S.alert
+  if a and (a.mid:IsShown() or a.top:IsShown() or a.dim:IsShown() or a.red:IsShown()) then bad[#bad + 1] = "alert" end
+  for i, c in ipairs(S.cards) do local _, _, _, x, y = c:GetPoint(1); if math.abs(y - c.baseY) > 0.01 then bad[#bad + 1] = "card" .. i end end
+  local shown = 0
+  for i = 1, 3 do if S.slots[i]:IsShown() and S.slots[i]:GetAlpha() > 0.3 then shown = shown + 1 end end
+  if shown ~= #r.enemies then bad[#bad + 1] = "slots " .. shown .. "/" .. #r.enemies end
+  if S.floorText:GetText() ~= ("Floor " .. r.floor .. "/" .. r.floors) then bad[#bad + 1] = S.floorText:GetText() end
+  return #bad == 0 and "ok" or table.concat(bad, ",")`);
+const bossName = (qa) => qa.lua1(`for _, e in ipairs(PuzzlesPeonsDB.run.enemies) do if e.boss then return e.name end end return ""`);
+
+scenario('pace59', 'THE WALK AND THE BOSS ALERT (#59) through the real UI, in the Deadmines: a floor clear walks on (the stage scrolls, the cards bob, "Floor 2 / 6" slides through, the next enemies step in); every boss floor has a red pip, mid-dungeon ones included; before Rhahk\'zor (floor 3) the stage dims, the stripes run, WARNING pulses three times with the alarm and "<boss> approaches" shows; a click mid-walk skips to the committed floor; a /reload mid-alert resumes on the committed floor; a fake ns.StageArt entry scrolls its own layers; the minimal setting keeps a brief flash', (ctx) => {
+  const qa = ctx.make({ seed: 5901, uiScale: 1 });
+  qa.chooseStarter('kobold');
+  setupTeam(qa, ['fire_elemental', 'water_elemental', 'earth_elemental', 'human_peasant', 'defias_bandit'], 30);
+  qa.startDungeon('deadmines');
+  const pips = qa.lua1('local S = PP_NS.Screens.battle._state(); local out = {} for i, p in ipairs(S.floorPips) do if p:IsShown() and p.isBoss then out[#out + 1] = i end end return table.concat(out, ",")');
+  qa.check(pips === '3,5,6', `every boss floor has a red pip, mid-dungeon ones included (${pips})`);
+
+  // Floor 1 -> 2: the walk.
+  paceKillFloor(qa);
+  const w2 = walkWatch(qa);
+  qa.check(w2.labels.has('Floor 2 / 6'), `"Floor 2 / 6" slides through (${[...w2.labels].join(',')})`);
+  qa.check(w2.bob >= 2, `the cards bob in step (${w2.bob} px)`);
+  qa.check(w2.xs.size >= 5, `the stage scrolls (${w2.xs.size} positions)`);
+  qa.check(w2.alert === '' && !w2.bands && w2.warns === 0, 'no alert before a normal floor');
+  qa.check(walkRest(qa) === 'ok', `floor 2 at rest (${walkRest(qa)})`);
+
+  // Floor 2 -> 3: Rhahk'zor, a mid-dungeon boss.
+  paceKillFloor(qa);
+  const w3 = walkWatch(qa);
+  const boss3 = bossName(qa);
+  qa.check(qa.lua1('return PuzzlesPeonsDB.run.floor') === 3 && boss3 !== '', `floor 3 has a boss (${boss3})`);
+  qa.check(w3.labels.has('Floor 3 / 6') && w3.alert === `${boss3} approaches` && w3.bands, `the alert: "${w3.alert}", stripes ${w3.bands}`);
+  qa.check(w3.warns === 3, `the alarm sounds three times (${w3.warns})`);
+  const fullAlert = w3.alertTo - w3.alertFrom;
+  qa.check(fullAlert >= 2.2, `the alert holds about 2.6 s at full animation (${fullAlert.toFixed(2)} s)`);
+  qa.check(qa.lua1('local S = PP_NS.Screens.battle._state(); return S.banner.text:GetText()') === 'BOSS', 'the BOSS banner still plays after it');
+  qa.check(walkRest(qa) === 'ok', `floor 3 at rest (${walkRest(qa)})`);
+  const sound = qa.lua1('local k, id = PP_NS.Sound.Resolve("bossWarn"); return tostring(k) .. ":" .. tostring(id)');
+  qa.check(sound !== 'nil:nil', `the alarm resolves (${sound})`);
+
+  // Floor 3 -> 4: a click mid-walk skips to the committed floor.
+  paceKillFloor(qa);
+  const w4 = walkWatch(qa, { until: (s) => s.lab !== '' });
+  qa.check(w4.stopped, 'the walk is under way');
+  qa.clickRegion('PP_NS.Screens.battle._state().skip', 'the skip catcher');
+  qa.advance(150);
+  qa.check(!qa.battleBusy() && qa.lua1('return PuzzlesPeonsDB.run.floor') === 4, 'skipped onto floor 4');
+  qa.check(walkRest(qa) === 'ok', `skipped: floor 4 at rest (${walkRest(qa)})`);
+
+  // Floor 4 -> 5 (Gilnid): a /reload mid-alert resumes on the committed floor.
+  paceKillFloor(qa);
+  const w5 = walkWatch(qa, { until: (s) => s.alert !== '' });
+  qa.check(w5.stopped, 'the alert is up before the /reload');
+  qa.reload(cov); qa.open(); qa.settle();
+  qa.check(qa.screen() === 'battle' && qa.lua1('return PuzzlesPeonsDB.run.floor') === 5, 'after /reload: the battle on floor 5');
+  qa.check(walkRest(qa) === 'ok', `after /reload: floor 5 at rest (${walkRest(qa)})`);
+
+  // Floor 5 -> 6 with painted layers (a fake ns.StageArt entry from existing textures): they scroll at their own speeds.
+  qa.lua1(`local M = PP_NS.OrbArt.Media
+    PP_NS.StageArt = { deadmines = { layers = {
+      { tex = M("water"), width = 128, height = 120, y = 0, speed = 0.25 },
+      { tex = M("cell"), width = 64, height = 64, y = 90, speed = 0.6 },
+      { tex = M("bar"), width = 128, height = 40, y = 176, speed = 1 } } } }
+    PP_NS.Screens.battle._sync(false); return 1`);
+  const layered = qa.lua1(`local S = PP_NS.Screens.battle._state(); local n = 0
+    for li = 1, 3 do for _, t in pairs(S.layerTex[li] or {}) do if t:IsShown() then n = n + 1 end end end
+    return (S.layersPainted and 1 or 0) .. ":" .. (S.stageBg:IsShown() and 1 or 0) .. ":" .. n`);
+  qa.check(/^1:0:\d+$/.test(layered) && Number(layered.split(':')[2]) >= 9, `the painted layers replace the tinted stage (${layered})`);
+  qa.check(qa.lua1(`local r, g, b = ${'PP_NS.Screens.battle._state()'}.stageBg:GetVertexColor(); return string.format("%.2f,%.2f,%.2f", r, g, b)`) === '0.55,0.52,0.68',
+    'the hidden stage texture keeps the Deadmines tint');
+  const before = qa.lua1('local S = PP_NS.Screens.battle._state(); local o = {} for li = 1, 3 do local _, _, _, x = S.layerTex[li][1]:GetPoint(1); o[li] = string.format("%.2f", x) end return table.concat(o, ",")');
+  paceKillFloor(qa);
+  const w6 = walkWatch(qa);
+  const after = qa.lua1('local S = PP_NS.Screens.battle._state(); local o = {} for li = 1, 3 do local _, _, _, x = S.layerTex[li][1]:GetPoint(1); o[li] = string.format("%.2f", x) end return table.concat(o, ",")');
+  qa.check(w6.painted && w6.xs.size >= 5 && w6.alert === `${bossName(qa)} approaches`, `the layered walk to the last boss (${w6.xs.size} positions, "${w6.alert}")`);
+  // Far 0.25 x 400 = 100 px, middle 0.6 x 400 = 240 px (mod 64 = 48), floor 400 px (mod 128 = 16): each left of where it was.
+  const moved = after.split(',').map(Number).map((x, i) => Number(before.split(',')[i]) - x);
+  const want = [100, 48, 16].map((d, i) => [d, [128, 64, 128][i]]);
+  const okMove = moved.every((m, i) => Math.abs(((m % want[i][1]) + want[i][1]) % want[i][1] - want[i][0]) < 0.5);
+  qa.check(okMove, `each layer moved by its own speed (${before} -> ${after})`);
+  qa.check(walkRest(qa) === 'ok', `floor 6 at rest (${walkRest(qa)})`);
+  qa.lua1('PP_NS.StageArt = nil; return 1');
+  qa.harvest('pace59 full');
+
+  // Minimal: the walk is short and the alert is a brief flash with one alarm and no stripes.
+  const q = new QA('pace59-minimal', { seed: 5902, uiScale: 1, anim: 'minimal' });
+  q.chooseStarter('kobold');
+  setupTeam(q, ['fire_elemental', 'water_elemental', 'earth_elemental', 'human_peasant', 'defias_bandit'], 30);
+  q.startDungeon('deadmines');
+  paceKillFloor(q); walkWatch(q);
+  paceKillFloor(q);
+  const m3 = walkWatch(q);
+  const minAlert = m3.alertTo - m3.alertFrom;
+  q.check(m3.alert !== '' && !m3.bands && m3.warns === 1 && minAlert <= 0.4, `minimal: a brief flash (${minAlert.toFixed(2)} s, stripes ${m3.bands}, ${m3.warns} alarm)`);
+  q.check(walkRest(q) === 'ok', `minimal: floor 3 at rest (${walkRest(q)})`);
+  q.harvest('pace59 minimal');
+  qa.checks += q.checks; qa.failed += q.failed; qa.failures.push(...q.failures);
+  ctx.info.push(`alert full ${fullAlert.toFixed(2)} s, minimal ${minAlert.toFixed(2)} s; walk bob ${w2.bob} px`);
+});
 
 const finish = () => {
   console.log('\n== coverage (presented in full / committed)');
