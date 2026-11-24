@@ -40,6 +40,8 @@ Core\Helpers.lua
 Core\Adventurers.lua
 Core\Latent.lua
 Core\Awoken.lua
+# #74: release and the Quartermaster
+Core\Commendations.lua
 # #67: the daily dungeons (Elemental Invasions, the Vault, the Faire)
 Core\Daily.lua
 # #70: zones, optional stage chains beside the dungeon chain (the contract is in Core/Zones.lua)
@@ -63,6 +65,7 @@ Content\TeamBadges.lua
 Content\Evolutions.lua
 Content\EvolutionSkills.lua
 Content\Shop.lua
+Content\Quartermaster.lua
 Content\PrizeQuips.lua
 Content\Latents.lua
 Content\StageArt.lua
@@ -95,6 +98,7 @@ UI\Data\Latents.lua
 UI\Data\Features.lua
 UI\HelperNet.lua
 UI\Data\Shop.lua
+UI\Data\Commendations.lua
 UI\Sequencer.lua
 UI\Sound.lua
 UI\OrbArt.lua
@@ -124,6 +128,7 @@ UI\Screens\Starter.lua
 UI\Screens\TeamUpgrades.lua
 UI\Screens\TeamTactics.lua
 UI\Screens\TeamLatents.lua
+UI\Screens\TeamRelease.lua
 UI\Screens\Team.lua
 UI\Screens\Book.lua
 UI\Screens\Dungeons.lua

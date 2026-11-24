@@ -6899,7 +6899,7 @@ scenario('recruit', 'recruit draws (#43, #55) through the real UI: the Recruit n
   qa.check(qa.lua1(`return ${RECRUIT}.pityText:GetText()`) === 'A 3-star is certain within 15 draws.' && drawsState(qa) === '4/0', `and the count starts over (${drawsState(qa)})`);
   qa.check(candles(qa) === 6, `6 Candles left (${candles(qa)})`);
 
-  // --- A duplicate (the generator set to give a creature already owned): a skill level, like a drop.
+  // --- #74: a duplicate raises the owned creature's skill and adds a spare copy.
   const dupSeed = qa.lua1(`local D = PP_NS.Draws; local pool = D.pool(); local p = PuzzlesPeonsDB.profile
     for seed = 1, 5000 do
       local key = D._roll(pool, PP_NS.RNG.new(seed), nil)
@@ -6911,8 +6911,8 @@ scenario('recruit', 'recruit draws (#43, #55) through the real UI: the Recruit n
     qa.clickRegion(`${RECRUIT}.draw`, 'Turn');
     qa.advance(SHOW_MS);
     rv = revealText(qa);
-    qa.check(new RegExp('^' + dupSeed.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ' \\| You own it already\\. / Skill Lv 1').test(rv) && owned(qa) === n,
-      `a duplicate raises the skill and adds no second copy (${rv})`);
+    qa.check(new RegExp('^' + dupSeed.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ' \\| You own it already\\. / Skill Lv 1').test(rv) && owned(qa) === n + 1,
+      `a duplicate raises the skill and adds a spare copy (${rv})`);
     backToMachine(qa);
     // Only 1 Candle is left: Turn refuses.
     qa.check(candles(qa) === 1 && qa.lua1(`return ${RECRUIT}.draw.ppDisabled`) === true, 'with 1 Candle left Turn is off');
@@ -9930,6 +9930,89 @@ scenario('zonesB', 'Duskwood and the Wetlands open after the Deadmines, show sta
   }
   qa.check(qa.lua1(`local place = PP_NS.Book.places(PuzzlesPeonsDB.profile, "bluegill_oracle", true)[1]
     return place and place.name == "The Wetlands: Menethil Harbor" and place.base == 0.15`) === true, 'the Book points to Menethil Harbor');
+});
+
+scenario('commendations', 'release single and bulk copies with protection and confirmation, then buy and see the Quartermaster rotate', (ctx) => {
+  const reset = 5 * 86400 + 15 * 3600 + 3000 * 604800;
+  const qa = ctx.make({ seed: 7474, serverTime: reset - 120 });
+  qa.chooseStarter('kobold');
+  const panel = `${TEAMS}.releasePanel`;
+  const fixture = `local p = PuzzlesPeonsDB.profile; local add = PP_NS.Profile.addCreature
+    PP_RELEASE = { single = add(p, "harvest_golem"), bulk1 = add(p, "hogger"), bulk2 = add(p, "hogger"),
+      team = add(p, "harvest_golem"), helper = add(p, "harvest_golem"), last = add(p, "timber_wolf"),
+      contract = add(p, "defias_pillager") }
+    add(p, "defias_pillager"); add(p, "hogger")
+    p.teams[5][1] = PP_RELEASE.team; p.sharedHelper = PP_RELEASE.helper
+    p.contract = { key = "defias_pillager", progress = 1, need = 3 }
+    for i = 1, 94 do add(p, "gnoll_shaman") end
+    return 1`;
+  qa.lua1(fixture);
+  const balance = () => qa.lua1('return PuzzlesPeonsDB.profile.commendations or 0');
+  const candles = () => qa.lua1('return PP_NS.Economy.balance(PuzzlesPeonsDB)');
+  const before = candles();
+  qa.mustClickText('Team');
+  qa.check(qa.containing('Collection over 100').length === 1, 'the oversized collection gets a release reminder');
+  qa.clickRegion(`${TEAMS}.collectionBar.chips[2]`, 'show the Frost collection');
+  qa.check(qa.lua1(`local f = ${TEAMS}
+    return f.collectionTitle:GetLeft() + f.collectionTitle:GetStringWidth() < f.collectionBar:GetLeft()
+      and f.releaseButton:GetTop() < f.grid:GetBottom()
+      and f.releaseButton:GetBottom() > PP_NS.UI.frame.nav:GetTop()`) === true,
+    'the filtered count, collection controls and release button fit above navigation');
+  qa.clickRegion(`${TEAMS}.collectionBar.chips[2]`, 'show the whole collection again');
+  qa.clickRegion(`${TEAMS}.releaseButton`, 'open release');
+  const item = (key) => `(function() for _, r in ipairs(${panel}.list.items) do if r.uid == PP_RELEASE.${key} then return r end end end)()`;
+  for (const [key, reason] of Object.entries({
+    team: 'On a saved team', helper: 'Shared as your helper', contract: 'Active contract', last: 'Last of its line',
+  })) {
+    qa.check(qa.lua1(`return ${item(key)}.reason`) === reason, `${key} is protected`);
+  }
+  const pick = (key) => {
+    const index = qa.lua1(`for i, c in ipairs(${panel}.list.cells) do
+      if c:IsVisible() and c.item.uid == PP_RELEASE.${key} then return i end end`);
+    if (qa.check(!!index, `${key} is visible`)) qa.clickRegion(`${panel}.list.cells[${index}].action`, key);
+  };
+  const clickRelease = () => qa.mustClickText('Release'); // the confirmation covers the Team controls
+  pick('single');
+  qa.check(qa.containing('gone for good').length === 1 && balance() === 0, 'single release is quoted before commitment');
+  qa.mustClickText('Cancel');
+  qa.check(balance() === 0, 'cancel leaves the balance alone');
+  pick('single');
+  clickRelease();
+  qa.check(balance() === 1, 'single release pays one Commendation');
+  qa.clickRegion(`${panel}.bulkButton`, 'bulk release');
+  pick('bulk1');
+  pick('bulk2');
+  qa.check(qa.containing('2 selected').length === 1, 'bulk mode totals two selections');
+  qa.clickRegion(`${panel}.release`, 'review bulk release');
+  qa.check(qa.containing('Release 2 creatures?').length === 1 && balance() === 1, 'bulk release needs confirmation');
+  clickRelease();
+  qa.check(balance() === 25, 'two bosses pay 24 Commendations');
+  qa.mustClickText('Done');
+  qa.mustClickText('Recruit');
+  qa.mustClickText('Quartermaster');
+  qa.check(qa.containing('Commendation Quartermaster').length === 1 && qa.containing('25 Commendations').length > 0,
+    'the shop displays its own balance');
+  qa.check(!qa.lua1(`return ${RECRUIT}.panel:IsVisible()`), 'the Candle draw is hidden in this tab');
+  qa.check(!!shopCell(qa, 'gelihast'), 'Gelihast is on sale before reset');
+  shopBuy(qa, 'fire_essence');
+  shopBuy(qa, 'idol_of_awakening');
+  shopBuy(qa, 'harvest_golem');
+  qa.check(balance() === 0 && candles() === before, 'the material, idol and creature use only Commendations');
+  qa.check(qa.lua1(`local p = PuzzlesPeonsDB.profile
+    return p.items.fire_essence == 1 and p.items.idol_of_awakening == 1
+      and p.collection[p.nextUid - 1].acquired == "quartermaster"`) === true, 'all three purchases were granted above the soft limit');
+  qa.w.setServerTime(reset + 1);
+  qa.advance(1200);
+  qa.check(!shopCell(qa, 'gelihast') && !!shopCell(qa, 'hogger'), 'the open shop swaps bosses at the weekly reset');
+  qa.mustClickText('Dungeons');
+  qa.check(qa.lua1(`return ${RECRUIT}:GetScript("OnUpdate") == nil`) === true, 'leaving the Quartermaster stops the rotation poll');
+  qa.startDungeon('elwynn');
+  qa.mustClickText('Menu');
+  qa.mustClickText('Team');
+  qa.clickRegion(`${TEAMS}.releaseButton`, 'release during a run');
+  qa.check(!qa.lua1(`return ${panel}:IsVisible()`), 'release is locked during a run');
+  qa.reload();
+  qa.check(balance() === 0 && candles() === before, 'the spends survive reload');
 });
 
 const finish = () => {
