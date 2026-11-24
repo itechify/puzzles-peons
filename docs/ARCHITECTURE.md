@@ -1082,7 +1082,8 @@ previews are presentation-pass hooks; this core patch does not edit those screen
   called from `refreshHeader` when the dungeon or its entry changes; copy 1 of the fallback layer is `S.stageBg`, which
   keeps the zone tint. Layer textures sit on the stage's BACKGROUND sublevels -8..-1; the stage's 15% shade (`S.stageShade`,
   sublevel 1) covers only the fallback and is hidden under painted layers (`S.layersPainted`). `S.walks` counts
-  finished walks so the offset carries on (`Pace.layerOffset(speed, p, period, walked)`).
+  finished walks so the offset carries on (`Pace.layerOffset(speed, p, period, walked)`); `Battle._sync` resets it to
+  `run.floor - 1` (`Walk.at`), so every run starts at the start of its tiles and a /reload keeps the place.
 - `Present.floorStart` adds the walk step when the log has a `floorClear` (`plan.walk`), the alert step when
   `Pace.bossFloors(def)[ev.floor]`, then the old step (enemies in, BOSS banner, Aggro) with a short shake on a boss floor.
   Walk and alert tweens are state tweens, so a skip, a close or `FlushState` put them at rest; a /reload rebuilds from
@@ -1095,18 +1096,25 @@ previews are presentation-pass hooks; this core patch does not edit those screen
 ## Stage scenery (#60)
 
 `Content/StageArt.lua` (`ns.StageArt`), pure data, loaded with the other Content files. `Battle/Walk.lua` (#59) draws it
-(`Walk.layersFor`, `Walk.apply`); a dungeon without an entry keeps the tinted `stage` texture. Only the Deadmines has an entry so far.
+(`Walk.layersFor`, `Walk.apply`); a dungeon without an entry keeps the tinted `stage` texture. All seven dungeons have an entry.
 
 - **Contract.** `ns.StageArt[dungeonKey] = { layers = { { tex, width, height, y, speed }, ... } }`, back to front. `tex` is a
   `Media\Stage\<dungeon>_<layer>` path without extension. `width` x `height` is one tile's on-screen size in stage px (1 texel per
   px, power-of-two). `y` is the tile's top edge in px down from the stage's top (400 x 216). `speed` is the share of the camera's
   travel the layer scrolls (camera d px right, layer d * speed px left). The floor has speed 1. Every texture tiles horizontally.
-- **Geometry.** Enemies stand on the feet line, y = 122 (the target ring's centre and the portrait fallback's bottom). The Deadmines
-  floor is opaque from y = 110; the far and middle layers fill everything above it. The art keeps the text zones dark: names
+- **Geometry.** Enemies stand on the feet line, y = 122 (the target ring's centre and the portrait fallback's bottom). Every
+  dungeon has the same three layers at the same places: far 1024 x 128 at y 0 (speed 0.25, opaque), middle 1024 x 128 at y 0
+  (0.6, transparent), floor 512 x 128 at y 88 (1, opaque from y 110). The far and middle layers fill everything above the floor. The art keeps the text zones dark: names
   (3..18), hit numbers (20..140), HP bars (134..148), intents and chips (148..216).
-- **Art.** `tools/art/make_stage.py` paints the layers (Pillow and `prize_kit.py`, seeded, byte-identical runs; TGA plus a PNG twin).
+- **Art.** `tools/art/make_stage.py` paints the layers (Pillow and `prize_kit.py`, seeded, byte-identical runs; TGA plus a PNG twin):
+  it is the driver, `tools/art/stage/kit.py` the shared canvas, materials and helpers, and `tools/art/stage/<dungeon>.py` one
+  painter per dungeon (its docstring lists its layers).
   Each layer is painted at 2x on a canvas three tiles wide with every element and every noise grid repeated per tile, so blurs,
-  bevels and the final resample wrap; the middle tile is kept. `tools/art/stage_drafts.py` writes the 3x tiling strips and a
-  measured seam score; `tools/art/stage_shots.mjs` draws the layers into the real battle stage in the emulator for the drafts.
-- **Checks.** `tests/stage_art_test.lua` (shape, power-of-two sizes, back-to-front speeds, the floor under the feet line) and
-  `tools/check_paths.py` (each listed texture exists as a 32-bit TGA with its PNG twin, at the entry's size).
+  bevels and the final resample wrap; the middle tile is kept. `tools/art/stage_drafts.py <dungeon>` writes the 3x tiling strips,
+  a measured seam score (pass under 1.5), a composite of the three layers at three camera positions with the text zones marked,
+  and each text zone's brightness against a budget (it exits non-zero on a seam or a zone over budget).
+  `tools/qa/shots_stage.mjs` shoots every dungeon in the real battle screen: at rest, under hit numbers and mid-walk.
+- **Checks.** `tests/stage_art_test.lua` (shape, power-of-two sizes, back-to-front speeds, the floor under the feet line, every
+  dungeon's far, mid and floor layers at the shared geometry), `tools/check_paths.py` (each listed texture exists as a 32-bit TGA
+  with its PNG twin, at the entry's size; every tex line is read, every dungeon has its three layers, and `Media/Stage` holds
+  nothing unlisted) and scenario `stage60` (every dungeon's run shows its own layers at the start of their tiles).

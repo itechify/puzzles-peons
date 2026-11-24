@@ -8953,6 +8953,33 @@ scenario('pace59', 'THE WALK AND THE BOSS ALERT (#59) through the real UI, in th
   ctx.info.push(`alert full ${fullAlert.toFixed(2)} s, minimal ${minAlert.toFixed(2)} s; walk bob ${w2.bob} px`);
 });
 
+scenario('stage60', 'THE PAINTED STAGES (#60) through the real UI: every dungeon\'s run shows its own three painted layers (far, mid, floor) with no shade over them, each at the start of its tile on floor 1, where the dungeon paints its landmark; after a walk the scenery has moved on, and the next run starts back at the landmark', (ctx) => {
+  const qa = ctx.make({ seed: 6001, uiScale: 1 });
+  qa.chooseStarter('kobold');
+  setupTeam(qa, ['fire_elemental', 'water_elemental', 'earth_elemental', 'human_peasant', 'defias_bandit'], 30);
+  qa.lua1('local p = PuzzlesPeonsDB.profile; for _, k in ipairs(PP_NS.DungeonOrder) do p.dungeons[k] = p.dungeons[k] or { clears = 0 }; p.dungeons[k].unlocked = true end; return 1');
+  const xs = () => qa.lua1(`local S = PP_NS.Screens.battle._state(); local o = {}
+    for li = 1, #S.layers do local _, _, _, x = S.layerTex[li][1]:GetPoint(1); o[li] = string.format("%.1f", x) end return table.concat(o, ",")`);
+  const keys = qa.lua1('return table.concat(PP_NS.DungeonOrder, ",")').split(',');
+  qa.check(keys.length === 7, `seven dungeons (${keys.length})`);
+  for (const key of keys) {
+    if (!qa.startDungeon(key)) { if (qa.runExists()) { abandonRun(qa); qa.leaveResults('Continue'); } continue; }
+    const look = qa.lua1(`local S = PP_NS.Screens.battle._state(); local o = {}
+      for li, l in ipairs(S.layers) do o[li] = (l.tex:match("([%w_]+)$") or "?") .. (S.layerTex[li][1]:IsShown() and "" or "(hidden)") end
+      return (S.layersPainted and "painted" or "fallback") .. ":" .. (S.stageShade:IsShown() and "shade" or "clear") .. ":" .. table.concat(o, ",")`);
+    qa.check(look === `painted:clear:${key}_far,${key}_mid,${key}_floor`, `${key}: its own painted layers, no shade (${look})`);
+    qa.check(xs() === '0.0,0.0,0.0', `${key}: floor 1 shows the start of every layer (${xs()})`);
+    if (key === 'deadmines') {
+      paceKillFloor(qa);
+      walkWatch(qa);
+      qa.check(qa.lua1('return PuzzlesPeonsDB.run.floor') === 2 && xs() !== '0.0,0.0,0.0', `deadmines: after the walk the scenery has moved on (${xs()})`);
+    }
+    abandonRun(qa);
+    qa.leaveResults('Continue');
+  }
+  qa.harvest('stage60');
+});
+
 const finish = () => {
   console.log('\n== coverage (presented in full / committed)');
   const missing = [];

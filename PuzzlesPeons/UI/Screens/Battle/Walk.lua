@@ -106,6 +106,12 @@ function W.tint(tint)
   end
 end
 
+-- Puts the scenery at rest after `walks` walks (the floor number less one).
+function W.at(walks)
+  S.walks = math.max(0, tonumber(walks) or 0)
+  W.place(0)
+end
+
 -- Places every layer p of the way through the current walk (S.walks walks done before it).
 function W.place(p)
   local walked = S.walks or 0

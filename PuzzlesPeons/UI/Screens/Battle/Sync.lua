@@ -77,6 +77,9 @@ function Battle._sync(animateEnemies)
   s.vm = vmFromRun(run)
   s.comboLive = nil
   refreshAll(animateEnemies)
+  -- The scenery stands where the run's walks have brought it (#60): floor 1 shows the start of every layer, where each
+  -- dungeon paints its landmark, and a new run or a /reload puts it back in step with the floor.
+  if BU.Walk and BU.Walk.at then BU.Walk.at((run.floor or 1) - 1) end
   if not s.view:IsDragging() then s.view:SetBoard(run.board) end
   s.view:SetStartCell(run.startCell)
   local mt = ns.Game and ns.Game.moveTime and ns.Game.moveTime(db) or 5
