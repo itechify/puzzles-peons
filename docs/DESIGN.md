@@ -453,7 +453,7 @@ gold, +2 contract progress on a victory, a 50% boss recruit chance after the fir
 |---|---|---|---|---|
 | Elwynn | **Kobold Candlesmoke**: Blight orbs fall in at 0.6 weight | x6.2 / x4.6 | 8 | 150 |
 | Westfall | **Scorched Fields**: Heal orbs fall half as often | x5.5 / x2.2 | 12 | 300 |
-| Deadmines | **Fog of the Foundry**: -1 s move time, boss combo shields need +1 combo | x2.35 / x1.8 | 16 | 500 |
+| Deadmines | **Fog of the Foundry**: -1 s move time, boss combo shields need +1 combo | x2.35 / x1.95 | 16 | 500 |
 | Shadowfang | **Blood Moon**: every enemy enrages the first time it drops below 3/4 HP | x1.1 / x1.1 | 20 | 700 |
 | Blackfathom | **The Tide Rises**: every flood lasts one turn longer | x1 / x1 | 24 | 850 |
 | Gnomeregan | **Fallout**: Blight falls in at 0.02 weight, and every bomb fuse is 1 turn shorter (never below 1) | x1 / x1 | 25 | 1,000 |
@@ -539,7 +539,7 @@ never pays the same quest, level or boss twice and never refills a week's cap. T
   more point makes the stat ("HP 12 / 30   1,683 -> 1,694"); it says once that any material counts and names the one
   the next point takes, while the limit break line names the creature's own colour (#53). Shared guild helper
   codes retain their existing rarity-cap limits and do not transmit personal upgrades.
-- Optional save fields use the existing version 8 repair path. Old entries gain no new fields, no
+- Optional save fields use the existing optional-field repair path (the save version was 8 then; it is 10 now). Old entries gain no new fields, no
   migration is needed, and default simulator rosters remain unupgraded.
 
 
@@ -555,6 +555,10 @@ without a trace, and a token lost to the 999 cap is not listed at all. The Candl
 ("first clear 3, Cleared medal 1, first win 2") and folds several into "medals 2" when it must shorten. Idols drop on most wins (#54), so
 their line is often there: on an already full screen it can tip the layout into its tighter form (the supplies line's short form, the medals
 still to earn on one line).
+With stages and rank (#64, #65) the order is: the rank-up line ("Adventurer Rank 10! +1 Candle, +1 team slot"), which takes the
+first-clear line's place and carries it in its tooltip; the dungeon unlocks; "Next stage open: <stage>"; the score rank's reward;
+then the items. Items fold first, so a stage first clear that ranks up keeps its rank and next-stage lines (scenario `wave3`).
+When the box has room for one line only, the rank line stays and its tooltip lists the rest.
 
 ## Candles (the earned currency)
 
@@ -991,7 +995,7 @@ took 1 to 2 turns off a run, so enemy numbers came up. The orb, combo, time and 
 - Base enemy HP x1.2 in Westfall, HP x1.15 / ATK x1.05 in the Deadmines, x1.25 / x1.05 in Shadowfang Keep, x1.2 / x1.05 in Blackfathom Deeps, x1.3 / x1.05
   in Gnomeregan (Arugal 17,938 HP and 751 ATK, Aku'mai 20,400 and 1,108, Thermaplugg 23,976 and 893). Elwynn's enemies are unchanged (the tutorial reads them).
   Shadowfang stops at x1.25: at x1.4 the scripted `shadowfang` scenario (the Kobold squad, about 80% in the sim) lost its run.
-- Heroic multipliers: Elwynn x5.2 / x3.8 (was x4.5 / x3.5), Westfall x4 / x1.4 (x4 / x1.35), the Deadmines x2.35 / x1.8 (x2.5 / x1.9), Shadowfang x1.1 / x1.1
+- Heroic multipliers: Elwynn x5.2 / x3.8 (was x4.5 / x3.5), Westfall x4 / x1.4 (x4 / x1.35), the Deadmines x2.35 / x1.8 (x2.5 / x1.9; the hazards pass later added 0.15 ATK, so x1.95 today), Shadowfang x1.1 / x1.1
   (x1.25 / x1.15), Blackfathom x1 / x1 (x1.05 / x1). The later Heroics took the normal HP rise on top of the mechanics added since (cave-in, team effects,
   locked and Poison orbs), which cost the Peon* squad 13 to 24 points before these came down.
 - Targeted awakening trims for the three rows that rose above 85%: the Shadowfang Moonwalker lost Extend Time, Packleader Nandos has a second Enhanced HP in

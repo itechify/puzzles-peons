@@ -9223,6 +9223,55 @@ scenario('stage60', 'THE PAINTED STAGES (#60) through the real UI: every dungeon
   qa.harvest('stage60');
 });
 
+// ---- Integration of #64 and #65: a lead-up stage's first clear that also raises the Adventurer Rank and opens the next
+// stage, played through the real core, then the same result crowded with items; at UI scale 1.0 and 0.64. The rank line
+// leads, "Next stage open" stays above the folded items, every news line ends inside the box and nothing reaches the buttons.
+const waveNewsCheck = (qa, where) => {
+  checkResultsFit(qa, where);
+  const lines = qa.lua1(`local f = ${RES}; local o = {}
+    for i, l in ipairs(f.news) do if l:IsVisible() then
+      o[#o + 1] = l.text:GetText() .. "@" .. ((l.text:GetRight() <= f.newsBox:GetRight() + 0.5) and "in" or "OUT") end end
+    return table.concat(o, " | ")`) || '';
+  qa.check(!/@OUT/.test(lines), `${where}: every news line ends inside the box (${lines})`);
+  return lines;
+};
+const waveScenario = (ctx, scale) => {
+  const qa = ctx.make({ seed: 6601 + (scale === 1 ? 0 : 1), uiScale: scale, anim: 'minimal' });
+  qa.chooseStarter('kobold');
+  qa.lua1(`local p = PuzzlesPeonsDB.profile; p.tutorial.drag = true; p.tutorial.helperHint = true
+    p.dungeons.elwynn.clears = 1; PP_PROBE.clearStages("elwynn"); p.dungeons.westfall = { unlocked = true, clears = 0 }
+    p.medals.elwynn = { cleared = true }; PP_PROBE.setLevels(8)
+    p.adventurerRank.xp = PP_NS.Rank.threshold(10) - 20; p.adventurerRank.rest = 8 * 3600; PP_NS.UI.Refresh(); return 1`);
+  qa.startDungeon('westfall');
+  qa.check(qa.lua1('return PuzzlesPeonsDB.run.stage') === 'molsen_farm', 'the Westfall card plays The Molsen Farm');
+  for (let i = 0; i < 6 && qa.screen() === 'battle'; i++) { paceKillFloor(qa); qa.settle(); }
+  qa.check(qa.screen() === 'results', 'the stage run reaches Results');
+  qa.lua1(`${RES}.timeline:Finish(); return 1`); qa.advance(50); qa.unhover();
+  qa.check(qa.lua1(`local r = PuzzlesPeonsDB.lastResult; return r.stage == "molsen_farm" and r.firstClear and r.unlockedStage == "jangolode"
+    and r.adventurerRank.from == 9 and r.adventurerRank.rank >= 10 and r.adventurerRank.teams == 1 and r.adventurerRank.rested`) === true,
+    'a Rested stage first clear that crosses Rank 10 (a saved team) and opens Jangolode Mine');
+  const real = waveNewsCheck(qa, 'stage first clear with a rank-up');
+  qa.check(/^Adventurer Rank 1\d! \+1 Candle, \+1 team slot@/.test(real) && /Next stage open: Jangolode Mine/.test(real), `the rank line leads and the next stage is named (${real})`);
+  qa.check(/First clear bonus collected!/.test(qa.tipOf(`${RES}.news[1]`)), 'the rank line\'s tooltip carries the first clear bonus');
+  qa.unhover();
+  ctx.info.push(`news: ${real}`);
+  qa.leaveResults('Continue');
+  // The same result with every item kind: the items fold, the rank and stage lines stay.
+  showResult(qa, `r.result = "victory"; r.dungeon = "westfall"; r.stage = "molsen_farm"; r.unlockedStage = "jangolode"; r.firstClear = true
+    r.hp = 900; r.xp = 640; r.gold = 210; r.recap.lastHit = nil
+    r.adventurerRank = { from = 9, rank = 10, xp = 860, rested = true, candles = 1, teams = 1, supplies = 0 }
+    r.items = { "frost_essence", "holy_essence", "fire_essence", "latent_hp", "latent_killer_beast", "idol_of_awakening", "idol_of_awakening" }
+    r.currency = { total = 2, balance = 12, grants = { { source = "firstClear", amount = 1, detail = "westfall:molsen_farm" }, { source = "rank", amount = 1, detail = "10" } } }`);
+  const crowded = waveNewsCheck(qa, 'a crowded stage first clear with a rank-up');
+  qa.check(/^Adventurer Rank 10!/.test(crowded) && /Next stage open: Jangolode Mine/.test(crowded) && /Also: /.test(crowded),
+    `crowded: rank first, the next stage kept, the items folded (${crowded})`);
+  ctx.info.push(`crowded: ${crowded}`);
+  qa.leaveResults();
+  qa.checkIdle('home idle after the results');
+};
+scenario('wave3', 'INTEGRATION (#64 + #65) through the real core: a Rested stage first clear that reaches Rank 10 and opens the next stage; the rank line leads, "Next stage open" stays, the first clear bonus moves to the rank line\'s tooltip, a crowded copy folds its items, and every news line ends inside the box', (ctx) => waveScenario(ctx, 1));
+scenario('wave3Small', 'the same at UI scale 0.64', (ctx) => waveScenario(ctx, 0.64));
+
 const finish = () => {
   console.log('\n== coverage (presented in full / committed)');
   const missing = [];

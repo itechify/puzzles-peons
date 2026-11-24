@@ -234,6 +234,11 @@ newer build keeps its version and only gets what this build needs repaired. A sh
   `profile.tutorial.helperHint` is cleared once so the new helper hint shows. A run in progress is untouched: its own slot-5 helper keeps
   `helper = true` (and its leader skill) until it ends, a borrowed one stays borrowed. `Run.validate` refuses a team of more than
   `Profile.ROW_SIZE` (6) members.
+- v10 (#64): stages inside dungeons. Every dungeon the save had cleared gets its lead-up stages marked cleared
+  (`Stages.markCleared`, `{ clears = 1 }`), so its card still plays the main stage. Nothing is granted (no XP, gold or
+  Candles for the marked stages); a run in progress is a main-stage run (`run.stage` nil) and plays on.
+- (no version) Adventurer Rank (#65) adds only the optional `profile.adventurerRank`, repaired by `Rank.repair`. A save
+  without it is converted once ("Welcome back", see the Adventurer Rank section); the conversion ignores v10's stage records.
 
 ## Core/Game API (the commit layer; pure, takes `db`)
 
