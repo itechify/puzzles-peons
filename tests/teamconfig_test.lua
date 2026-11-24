@@ -18,7 +18,7 @@ T.test("unconfigured teams retain old shapes and exact base members",function()
   local db=fixture(); local p=db.profile
   local before=ns.Util.deepCopy(p); C.repair(p); T.eq(p,before); T.eq(p.teamConfig,nil)
   -- Members as Run.members makes them, with the team's Skill Boost awakenings (#5) applied once.
-  local plain=ns.Run.members(p,ns.Profile.teamUids(p),ns.Profile.helperUid(p)); ns.Run.applySkillBoost(plain)
+  local plain=ns.Run.members(p,ns.Profile.teamUids(p)); ns.Run.applySkillBoost(plain)
   T.eq(ns.Run.teamMembers(p),plain)
   local r=ns.Run.new(p,"elwynn",9,{id="r99"}); T.eq(r.badge,nil)
   T.eq({r.maxHp,r.rcv},{ns.Run.teamTotals(plain)})
@@ -75,9 +75,11 @@ T.test("holes retain the assist's original slot and a guild helper receives none
   local db,a,b=fixture(); local p=db.profile
   T.ok(G.setTeamSlot(db,1,5,p.teams[1][4])); G.setTeamSlot(db,1,2,nil); G.setTeamSlot(db,1,3,nil)
   G.setAssist(db,1,5,a); G.setAssist(db,1,1,b)
-  local own=ns.Run.teamMembers(p); T.eq(#own,2); T.eq(own[2].assist.uid,a); T.ok(own[2].helper)
+  local own=ns.Run.teamMembers(p); T.eq(#own,2); T.eq(own[2].assist.uid,a); T.eq(own[2].helper,nil)
+  -- #62: the borrowed helper joins as slot 6, after the team's own slot 5 (which keeps its assist).
   local borrowed=ns.Run.teamMembers(p,nil,{key="water_elemental",level=12,skill=1,from="Guildie"})
-  T.eq(#borrowed,2); T.eq(borrowed[1].assist.uid,b); T.eq(borrowed[2].assist,nil); T.eq(borrowed[2].uid,nil)
+  T.eq(#borrowed,3); T.eq(borrowed[1].assist.uid,b); T.eq(borrowed[2].assist.uid,a); T.eq(borrowed[3].assist,nil); T.eq(borrowed[3].uid,nil)
+  T.ok(borrowed[3].helper)
   T.eq(C.assistUid(p,1,5),a)
 end)
 T.test("assists do not add bodies, families or attributes; no-healers judges the equipped skill",function()
@@ -177,7 +179,7 @@ T.test("repair accepts old saves and cleans corrupt choices in deterministic slo
     [2]={badge="quick_start"},[7]={assists={a}},bad="no"}
   ns.Profile.repair(p)
   T.eq(p.teamConfig,{[1]={badge="stalwart_guard",assists={[1]=a},future=8}})
-  local resumed=G.init(ns.Util.deepCopy(db)); T.eq(resumed.version,8); T.eq(resumed.profile.teamConfig,p.teamConfig)
+  local resumed=G.init(ns.Util.deepCopy(db)); T.eq(resumed.version,ns.Save.CURRENT); T.eq(resumed.profile.teamConfig,p.teamConfig)
   p.teamConfig="no"; ns.Profile.repair(p); T.eq(p.teamConfig,nil)
   p.teamConfig={[1]={badge={},assists="bad"}}; ns.Profile.repair(p); T.eq(p.teamConfig,nil)
 end)

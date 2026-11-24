@@ -435,7 +435,9 @@ function D.teamShield()
   return nil
 end
 
-D.HELPER_TIP = "Slot 5's leader skill also applies"
+-- The helper (#62): slot 6, borrowed for each run, never one of the player's own creatures.
+D.HELPER_TIP = "Slot 6 holds a helper you borrow for each run. Its leader skill works alongside your leader's."
+D.HELPER_HOW = "Pick one from friends, guildmates or wandering adventurers."
 
 function D.helperSlot()
   return ns.Profile and ns.Profile.HELPER_SLOT or 5
@@ -443,11 +445,11 @@ end
 
 -- { hp, rcv, moveTime, leader, leaderName, leaderText, helper, helperName, helperText, helperSlot,
 --   helperUid } for the active team, or nil. leaderText / helperText are the core's full sentences
--- ("Mrglglgl!: Murloc HP x1.3. ..."); helper* are nil while slot 5 is empty.
+-- ("Mrglglgl!: Murloc HP x1.3. ..."); helper* are nil while no helper is borrowed for slot 6.
 function D.teamPreview()
   local Game, db = ns.Game, ns.db
   if not (Game and Game.teamPreview and db and db.profile) then return nil end
-  -- A guild helper picked for the next run (#39) previews in slot 5; nil keeps the call as before.
+  -- A helper picked for the next run (#39) previews in slot 6; nil keeps the call as before.
   local helper = D.pickedHelperRecord and D.pickedHelperRecord() or nil
   local ok, preview = pcall(Game.teamPreview, db, nil, helper and { helper = helper } or nil)
   if ok and type(preview) == "table" then return preview end

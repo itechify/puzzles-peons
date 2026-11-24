@@ -1,6 +1,7 @@
 local ADDON, ns = ...
 -- Team: the saved-team tabs (five places: a click switches teams, "+ New" saves a copy of the current one in
--- a free place, "Clear N" frees the current one), the five team slots (slot 1 is the leader, slot 5 the helper),
+-- a free place, "Clear N" frees the current one), the five team slots (slot 1 is the leader) and, set apart on the
+-- right, slot 6: the helper borrowed for the next run (#62; it is picked on the Dungeons screen, never placed here),
 -- the team's leader and helper skills,
 -- a detail panel for the selected creature with its actions (set as leader, add, remove, train, evolve),
 -- and the scrollable collection grid.
@@ -20,7 +21,7 @@ local G = Theme.GRID
 local LINE = Theme.LINE
 local INNER = 400 - G * 2            -- 384
 local TABS_Y, TAB_W, TAB_H, TAB_GAP = -24, 34, 18, 3   -- the saved-team tabs, between the header and the slots
-local SLOT, SLOT_GAP = 48, 22
+local SLOT, SLOT_GAP, HELPER_GAP = 48, 14, 24   -- five own slots, then the borrowed helper's (#62)
 local SLOTS_Y = TABS_Y - TAB_H - 5   -- a selected slot's outline reaches 3 px above it
 local SKILLS_Y = SLOTS_Y - SLOT - 35 -- leader and helper skill lines: five lines between them
 local SKILL_LINES = 5
@@ -340,7 +341,6 @@ local function updateDetail(f, animateXp)
 
   -- Leader skill and whether it is in effect.
   local slot = D.teamSlotOf(entry.uid)
-  local helperSlot = D.helperSlot()
   local leader = D.leader(def.leader)
   d.leaderName:SetText(leader and ("Leader skill: " .. leader.name) or "No leader skill")
   d.leaderText:SetText(leader and leader.text or "")
@@ -349,11 +349,9 @@ local function updateDetail(f, animateXp)
   elseif slot == 1 then
     d.leaderNote:SetText("In effect (Leader)")
     Theme.SetColor(d.leaderNote, "good")
-  elseif slot == helperSlot then
-    d.leaderNote:SetText("In effect (Helper)")
-    Theme.SetColor(d.leaderNote, "good")
   else
-    d.leaderNote:SetText("Leader or Helper slot only")
+    -- Your own creatures lead from slot 1 only; the helper's skill comes from a borrowed creature (#62).
+    d.leaderNote:SetText("Leader slot only")
     Theme.SetColor(d.leaderNote, "dim")
   end
 
@@ -532,16 +530,22 @@ local function create(parent)
   })
   f.clearTeam:SetPoint("TOPRIGHT", -G - 116, TABS_Y + 1)
 
-  -- Team slots.
+  -- Team slots: the five own ones, then slot 6, the helper borrowed for the next run (#62), after a wider gap. A click
+  -- on the helper's card opens the helper list on the Dungeons screen.
   f.slots = {}
-  local total = SLOT * 5 + SLOT_GAP * 4
+  local helperSlot = UI.Data.helperSlot()
+  local total = SLOT * helperSlot + SLOT_GAP * (helperSlot - 2) + HELPER_GAP
   local x0 = math.floor((400 - total) / 2)
-  for slot = 1, 5 do
+  for slot = 1, helperSlot do
     local card = W.CreatureCard(f, SLOT, {
       label = true,
-      onClick = function() f:ClickSlot(slot) end,
+      onClick = function()
+        if slot == helperSlot then UI.Show("home", "helpers") else f:ClickSlot(slot) end
+      end,
     })
-    card:SetPoint("TOPLEFT", x0 + (slot - 1) * (SLOT + SLOT_GAP), SLOTS_Y)
+    local x = x0 + (slot - 1) * (SLOT + SLOT_GAP)
+    if slot == helperSlot then x = x + HELPER_GAP - SLOT_GAP end
+    card:SetPoint("TOPLEFT", x, SLOTS_Y)
     -- The caption may use most of the gap to the next slot ("Pick below", a long family name).
     card.caption:SetWidth(SLOT + SLOT_GAP - 4)
     f.slots[slot] = card
@@ -559,7 +563,7 @@ local function create(parent)
   -- here), then each system's first-time hint as it opens (UI/Data/Features.lua, #53).
   f.helperHint = W.Callout(f, {
     width = INNER, height = CALLOUT_H, text = UI.Data.HELPER_HINT,
-    tooltip = "Got it", tooltipBody = "Hides this hint for good. To fill slot 5, click it and then a creature below.",
+    tooltip = "Got it", tooltipBody = "Hides this hint for good. You fill slot 6 from the helper list on the Dungeons screen.",
     onDismiss = function()
       local due = f.hintDue
       if due and due.name ~= "helper" and UI.Data.featureHintDone then UI.Data.featureHintDone(due.name)
@@ -620,16 +624,13 @@ local function create(parent)
       card:SetCreature(entry)
       card:SetSelected(entry.uid == f.selected)
       local slot = D.teamSlotOf(entry.uid)
-      local helperSlot = D.helperSlot()
-      card:SetBadge(slot and (slot == 1 and "L" or (slot == helperSlot and "H" or fmtInt(slot))) or (D.assistSlotOf(entry.uid) and "A" or nil))
+      card:SetBadge(slot and (slot == 1 and "L" or fmtInt(slot)) or (D.assistSlotOf(entry.uid) and "A" or nil))
       if D.assistSlotOf(entry.uid) then
         card.extraTip = "Assisting slot " .. fmtInt(D.assistSlotOf(entry.uid)) .. " on this team. Remove the assist before adding it to the team."
       elseif f.armed then
         card.extraTip = "Click to put it in " .. slotName(f.armed) .. "."
       elseif slot == 1 then
         card.extraTip = "Your leader."
-      elseif slot == helperSlot then
-        card.extraTip = "Your helper: its leader skill also applies."
       elseif slot then
         card.extraTip = "On your team, slot " .. fmtInt(slot) .. "."
       else
@@ -658,12 +659,11 @@ local function create(parent)
     self:Refresh()
   end
 
-  -- After the active team changed (a switch, a new team, a cleared one): nothing stays armed, the panel
-  -- shows the new team's leader, and a slot 5 that is filled on the new team is no answer to the helper hint.
+  -- After the active team changed (a switch, a new team, a cleared one): nothing stays armed and the panel
+  -- shows the new team's leader.
   function f:TeamChanged()
     local team, index = UI.Data.team()
     self.armed = nil
-    self.helperWasEmpty = false
     self.selected, self.teamIndex = team[1], index
     self:Refresh()
   end
@@ -934,9 +934,22 @@ local function create(parent)
     local D = UI.Data
     local team = D.team()
     local helperSlot = D.helperSlot()
-    local helperTip = D.HELPER_TIP
     local how = "Click this slot, then a creature in your collection, to put it here."
-    for slot = 1, 5 do
+    -- Slot 6: the helper borrowed for the next run, or an empty place for one (#62).
+    local hcard = self.slots[helperSlot]
+    local picked = D.pickedHelper and D.pickedHelper() or nil
+    hcard:SetSelected(false)
+    if picked then
+      hcard:SetCreature({ key = picked.key, level = picked.level, skill = picked.skill, awoken = picked.awoken })
+      hcard:SetCaption("Helper", "gold")
+      hcard.extraTip = "Helper from " .. picked.from .. " for your next run. " .. D.HELPER_TIP
+    else
+      hcard:SetCreature(nil)
+      hcard:SetCaption("+ Helper", "dim")
+      hcard.emptyTip, hcard.emptyTipBody = "Helper slot", { D.HELPER_TIP, { D.HELPER_HOW, "dim" },
+        { "Click to choose one on the Dungeons screen.", "goldBright" } }
+    end
+    for slot = 1, helperSlot - 1 do
       local card = self.slots[slot]
       local entry = D.entry(team[slot])
       local armed = self.armed == slot
@@ -951,17 +964,12 @@ local function create(parent)
         card:SetCaption("Pick below", "goldBright")
       elseif slot == 1 then
         card:SetCaption("Leader", "gold")
-      elseif slot == helperSlot then
-        card:SetCaption(entry and "Helper" or "+ Helper", entry and "gold" or "dim")
       else
         card:SetCaption(nil)
       end
       if slot == 1 then
         card.emptyTip, card.emptyTipBody = "Leader slot", { "The leader's skill sets how the team plays.", { how, "dim" } }
         card.extraTip = "Leader. " .. how
-      elseif slot == helperSlot then
-        card.emptyTip, card.emptyTipBody = "Helper slot", { helperTip .. ", on top of the leader's.", { how, "dim" } }
-        card.extraTip = "Helper: " .. helperTip:sub(1, 1):lower() .. helperTip:sub(2) .. ". " .. how
       else
         card.emptyTip, card.emptyTipBody = "Team slot " .. fmtInt(slot), { "Empty.", { how, "dim" } }
         card.extraTip = how
@@ -995,10 +1003,7 @@ local function create(parent)
     end
     self:RefreshSlots()
 
-    -- The helper hint: filling slot 5 while it shows is as good as "Got it". Then the systems' hints, one at a time.
-    local helperFilled = D.team()[D.helperSlot()] ~= nil
-    if D.helperHintDue() and self.helperWasEmpty and helperFilled then D.helperHintDone() end
-    self.helperWasEmpty = not helperFilled
+    -- The helper hint, then the systems' hints, one at a time.
     local due = D.helperHintDue() and { name = "helper", text = D.HELPER_HINT, icon = Theme.Icon("helper") }
       or (D.featureHintDue and D.featureHintDue()) or nil
     self.hintDue = due
@@ -1006,7 +1011,7 @@ local function create(parent)
       self.helperHint:SetText(due.text)
       self.helperHint.icon:SetTexture(due.icon)
       self.helperHint.dismiss:SetTip("Got it", due.name == "helper" and
-        "Hides this hint for good. To fill slot 5, click it and then a creature below." or "Hides this hint for good.")
+        "Hides this hint for good. You fill slot 6 from the helper list on the Dungeons screen." or "Hides this hint for good.")
     end
     local hintDue = due ~= nil
     self.helperHint:SetShown(hintDue)
@@ -1076,7 +1081,6 @@ local function show(f, uid)
   local D = UI.Data
   f.message:Clear()
   f.armed = nil
-  f.helperWasEmpty = false   -- set by Refresh: only a slot 5 filled on this visit dismisses the helper hint
   -- Another team than on the last visit (switched on Home): the panel starts on its leader again.
   local team, index = D.team()
   if f.teamIndex ~= index then f.selected = nil end

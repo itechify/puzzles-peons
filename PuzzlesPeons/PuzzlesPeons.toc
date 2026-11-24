@@ -33,6 +33,7 @@ Core\Upgrades.lua
 Core\TeamConfig.lua
 Core\TeamConfigGame.lua
 Core\Helpers.lua
+Core\Adventurers.lua
 Core\Latent.lua
 Core\Awoken.lua
 

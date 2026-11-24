@@ -91,6 +91,25 @@ function setupTeam(qa, keys, level, extra = '') {
     ${extra}
     return 1`);
 }
+// #62: the helper rides in slot 6, borrowed for the next run, never an own creature. A scenario that played with an own
+// slot-5 helper borrows the same creature through the real transport (a guildmate's record, then the pick), so its run
+// keeps that leader skill; the creature in slot 5 is now a plain fifth member.
+function borrowFor(qa, key, level, from = 'Ada Lender') {
+  const P = qa.lua1('return PP_NS.Helpers.PREFIX');
+  qa.w.receiveAddonMessage(P, `H:1:${key}:${level}:0:`, 'GUILD', from);
+  qa.w.advance(1100);
+  const ok = qa.lua1(`return PP_NS.HelperNet.Pick(PP_NS.Helpers.normName("${from}")) and 1 or 0`) === 1;
+  qa.check(ok, `${from}'s ${key} is borrowed for the next run`);
+  return ok;
+}
+// #62: moves a creature that played as the team's own slot-5 helper over to slot 6, borrowed at the same level, so the run's
+// team is the same five bodies with the same two leader skills as before the team of six.
+function lendBack(qa, key, from = 'Ada Lender') {
+  const level = qa.lua1(`local p = PuzzlesPeonsDB.profile; local t = p.teams[p.activeTeam]
+    for s = 1, 5 do local e = t[s] and p.collection[t[s]]; if e and e.key == "${key}" then t[s] = nil; return e.level end end return nil`);
+  qa.check(level != null, `${key} leaves the own slots to be borrowed for slot 6`);
+  return borrowFor(qa, key, level, from);
+}
 const teamShape = (qa) => qa.lua1(`local out = {} for i, m in ipairs(PuzzlesPeonsDB.run.team) do
   out[#out + 1] = m.key .. (m.helper and "*" or "") end return #PuzzlesPeonsDB.run.team .. ":" .. table.concat(out, ",")`);
 
@@ -149,7 +168,9 @@ scenario('loop', 'starter -> Elwynn first clear -> recruit -> Team (place, swap,
   qa.check(!!hc, 'Hogger is in the collection grid');
   if (hc) qa.clickRegion(`${T}.grid.cells[${hc}]`, 'Hogger card');
   qa.check(team().split(',')[4] === String(hogger), `Hogger placed in slot 5 (team ${team()})`);
-  qa.check(qa.exact('Helper').length > 0, 'slot 5 caption reads Helper');
+  const capText = (slot) => qa.lua1(`local t = ${T}.slots[${slot}].caption:GetText() or ""; return (t:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""))`);
+  qa.check(capText(5) !== 'Helper' && capText(6) === '+ Helper',
+    `slot 5 is a plain member; slot 6, the helper's place, reads "+ Helper" (#62) (${capText(5)} / ${capText(6)})`);
   // Swap: slot 2 armed, then the creature in slot 3.
   const before = team().split(',');
   qa.clickRegion(`${T}.slots[2]`, 'team slot 2');
@@ -209,12 +230,13 @@ scenario('loop', 'starter -> Elwynn first clear -> recruit -> Team (place, swap,
   qa.checkIdle('battle idle (no tutorial)');
 });
 
-scenario('westfall', 'Westfall full run, 5-member team with a helper, every ready active clicked, targets switched', (ctx) => {
+scenario('westfall', 'Westfall full run, a team of six (five own and a borrowed helper), every ready active clicked, targets switched', (ctx) => {
   const qa = ctx.make({ seed: 202 });
   qa.chooseStarter('peon');
   setupTeam(qa, ['orc_peon', 'human_peasant', 'murloc_forager', 'murloc_oracle', 'harvest_golem'], 9);
+  borrowFor(qa, 'harvest_golem', 9);
   qa.startDungeon('westfall');
-  qa.check(teamShape(qa) === '5:orc_peon,human_peasant,murloc_forager,murloc_oracle,harvest_golem*', `team snapshot with helper flag (${teamShape(qa)})`);
+  qa.check(teamShape(qa) === '6:orc_peon,human_peasant,murloc_forager,murloc_oracle,harvest_golem,harvest_golem*', `team snapshot with helper flag (${teamShape(qa)})`);
   const shape = teamShape(qa);
   let reloaded = false;
   const r = qa.playRun({
@@ -241,7 +263,9 @@ scenario('westfall', 'Westfall full run, 5-member team with a helper, every read
 scenario('deadmines', 'The Deadmines full run (preemptives, combo shield, enrage, threshold action, multi-hit, poison, bind)', (ctx) => {
   const qa = ctx.make({ seed: 303 });
   qa.chooseStarter('murloc');
-  setupTeam(qa, ['black_whelp', 'defias_bandit', 'kobold_tunneler', 'murloc_forager', 'hogger'], 15);
+  // #62: level 20 (was 15) against the retuned Deadmines, and Hogger's leader skill plays from slot 6.
+  setupTeam(qa, ['black_whelp', 'defias_bandit', 'kobold_tunneler', 'murloc_forager', 'hogger'], 20);
+  borrowFor(qa, 'hogger', 20);
   qa.startDungeon('deadmines');
   const r = qa.playRun({ stats: ctx.stats, preferBlight: true, stall: 6 });
   ctx.info.push(`Deadmines ${r.result} in ${r.moves} moves`);
@@ -259,11 +283,15 @@ scenario('holes', 'team 1,2,_,4,5 with a helper: play, /reload mid-presentation 
   qa.check(qa.lua1(`local f = PP_PROBE.screens.team; local t = PuzzlesPeonsDB.profile.teams[1]
     return f.slots[3].info == nil and f.slots[5].info ~= nil and f.slots[5].info.uid == t[5] and f.slots[4].info.uid == t[4]`),
     'team screen: slot 3 shows empty, slots 4 and 5 show their creatures');
-  qa.check(qa.exact('Helper').length === 1, 'slot 5 caption reads Helper');
+  borrowFor(qa, 'hogger', 18);
+  qa.mustClickText('Team'); qa.advance(300);
+  qa.check(qa.exact('Helper').length === 1 && qa.lua1('return PP_PROBE.screens.team.slots[6].info.key') === 'hogger', 'slot 6 shows the borrowed helper, captioned Helper');
   qa.startDungeon('westfall');
-  const shape = '4:kobold_geomancer,kobold_tunneler,riverpaw_mystic,hogger*';
+  const shape = '5:kobold_geomancer,kobold_tunneler,riverpaw_mystic,hogger,hogger*';
   qa.check(teamShape(qa) === shape, `run team is compacted, helper flagged (${teamShape(qa)})`);
-  qa.check(qa.lua1('local S = PP_NS.Screens.battle._state(); return S.cards[4]:IsVisible() and not S.cards[5]:IsVisible()'), 'four team cards shown, the fifth hidden');
+  qa.check(qa.lua1(`local S = PP_NS.Screens.battle._state()
+    return S.cards[5]:IsVisible() and not S.cards[6]:IsVisible() and S.cards[5].baseX > S.cards[4].baseX + 2 * S.cards[4]:GetWidth()
+      and S.emptySlots[5]:IsVisible() and not S.emptySlots[6]:IsVisible()`), 'five cards shown, the helper in the last place and place 5 empty (#62)');
   qa.check(qa.exact('Help').length === 1, 'the helper card is labelled Help');
   let reloads = 0;
   const r = qa.playRun({
@@ -1195,7 +1223,7 @@ scenario('contracts', 'Revision 2 UI on the real core: contract panel locked -> 
   goHome(qa);
   qa.check(qa.exact('Choose a contract').length === 1, 'Westfall cleared: the Choose a contract button shows');
   const HINT = qa.lua1('return PP_NS.UI.Data.HELPER_HINT');
-  qa.check(HINT === 'Slot 5 is your Helper: its leader skill also applies.', 'helper hint wording');
+  qa.check(HINT === 'Slot 6 holds a helper you borrow for each run. Its leader skill also applies.', 'helper hint wording');
   qa.check(qa.exact(HINT).length === 1, 'five creatures: the helper hint shows on Home');
   qa.check(qa.containing('Affects:').length >= 1, 'the leader skill line names who it affects');
 
@@ -1286,19 +1314,15 @@ scenario('contracts', 'Revision 2 UI on the real core: contract panel locked -> 
   qa.check(qa.containing(`Affects: ${affects}.`).length === 1, 'and the Team screen shows them');
   qa.mustClickText('Got it');
   qa.check(qa.lua1('return PuzzlesPeonsDB.profile.tutorial.helperHint') === true && qa.exact(HINT).length === 0, 'Got it dismisses the hint and sets profile.tutorial.helperHint');
-  // The other way out: with the hint up and slot 5 empty, filling slot 5 on this screen dismisses it too.
-  const helper = qa.lua1('return PuzzlesPeonsDB.profile.teams[1][5]');
-  qa.lua1('PuzzlesPeonsDB.profile.tutorial.helperHint = nil; PuzzlesPeonsDB.profile.teams[1][5] = nil; return 1');
+  // On the Team screen the hint stands in for the helper line until Got it (#62: slot 6 is filled from the helper list).
+  qa.lua1('PuzzlesPeonsDB.profile.tutorial.helperHint = nil; return 1');
   qa.clickText('Team'); qa.advance(200);
-  qa.check(qa.exact(HINT).length === 1 && qa.containing('Helper · ').length === 0 && qa.containing('No helper skill yet').length === 0, 'hint up again with slot 5 empty: it stands in for the helper line');
-  qa.clickRegion(`${TEAMS}.slots[5]`, 'team slot 5');
-  const hcell = qa.lua1(`for i, c in ipairs(${TEAMS}.grid.cells) do if c:IsVisible() and c.info and c.info.uid == ${helper} then return i end end return nil`);
-  qa.clickRegion(`${TEAMS}.grid.cells[${hcell}]`, 'the helper-to-be');
-  qa.check(qa.lua1('return PuzzlesPeonsDB.profile.teams[1][5]') === helper, 'slot 5 filled through the Team screen');
-  qa.check(qa.lua1('return PuzzlesPeonsDB.profile.tutorial.helperHint') === true && qa.exact(HINT).length === 0, 'filling slot 5 with the hint up dismisses it');
+  qa.check(qa.exact(HINT).length === 1 && qa.containing('Helper · ').length === 0 && qa.containing('No helper yet').length === 0, 'hint up again: it stands in for the helper line');
+  qa.clickRegion(`${TEAMS}.helperHint.dismiss`, 'Got it');
+  qa.check(qa.lua1('return PuzzlesPeonsDB.profile.tutorial.helperHint') === true && qa.exact(HINT).length === 0, 'Got it on the Team screen dismisses it');
   // #53: the first badge opened with the Elwynn clear, so its one-time hint takes the line next; Got it clears it.
   for (let k = 0; k < 4 && qa.lua1(`return ${TEAMS}.helperHint:IsShown()`); k++) qa.clickRegion(`${TEAMS}.helperHint.dismiss`, 'the next hint');
-  qa.check(qa.containing('Helper · ').length === 1, 'the helper skill line is back in its place');
+  qa.check(qa.containing('No helper yet').length === 1, 'the helper line is back in its place (no helper borrowed)');
 
   // --- Catch-up training: a level 1 creature next to level 15s trains at the catch-up price; the button's
   // price is what the click takes.
@@ -2091,8 +2115,10 @@ scenario('supplies', 'Revision 3 shell on the real core: Supplies shop (buy, bri
   qa.clickRegion(`${TEAMS}.detail.train`, 'Train');
   qa.check(qa.exact('Pick below').length === 0, 'Train disarms the slot as well');
 
-  // --- "Works best with": Hogger as the helper of a kobold team reaches only himself.
-  qa.lua1(`local p = PuzzlesPeonsDB.profile; PP_NS.Game.setTeamSlot(PuzzlesPeonsDB, p.activeTeam, 5, PP_PROBE.uidOf("hogger")); return 1`);
+  // --- "Works best with": Hogger as the helper of a kobold team reaches only himself (borrowed for slot 6, #62).
+  qa.lua1(`local p = PuzzlesPeonsDB.profile; local t = p.teams[p.activeTeam]
+    for s = 2, 5 do if t[s] == PP_PROBE.uidOf("hogger") then PP_NS.Game.setTeamSlot(PuzzlesPeonsDB, p.activeTeam, s, nil) end end return 1`);
+  borrowFor(qa, 'hogger', 12, 'Hob Lender');
   qa.clickText('Team'); qa.advance(200);
   const helperLine = plain(qa.lua1(`return ${TEAMS}.helperLine:GetText()`));
   qa.check(/Affects: Hogger\. Works best with: Gnolls, Beasts\.$/.test(helperLine), `the helper line says what Hogger's skill is for (${helperLine})`);
@@ -2177,7 +2203,8 @@ scenario('supplies', 'Revision 3 shell on the real core: Supplies shop (buy, bri
   qa.check(qa.lua1(`return ${HOME}.highlight`) === 'westfall' && /^Swift medal/.test(qa.tip()), `clicking it marks Westfall and shows the Swift medal's tooltip (${qa.tip()})`);
   qa.unhover();
   // --- A long pairing: a three-line leader skill and a helper that reaches only itself.
-  setupTeam(qa, ['murloc_tidehunter', 'murloc_forager', 'murloc_oracle', 'murloc_coastrunner', 'kobold_geomancer'], 12);
+  setupTeam(qa, ['murloc_tidehunter', 'murloc_forager', 'murloc_oracle', 'murloc_coastrunner'], 12);
+  borrowFor(qa, 'kobold_geomancer', 12, 'Geo Lender');
   qa.clickText('Team'); qa.advance(200);
   const longHelper = plain(qa.lua1(`return ${TEAMS}.helperLine:GetText()`));
   qa.check(/Works best with: Fire creatures\.$/.test(longHelper), `a helper that reaches only itself says what it is for (${longHelper})`);
@@ -2320,7 +2347,8 @@ scenario('norev3', 'a core WITHOUT Revision 3 (functions and fields removed in m
   checkHomeLayout(qa, 'home without Revision 3');
   qa.hoverSweep();
   // Team with a helper that reaches only itself: the shell works the wording out from the skill's own filters.
-  setupTeam(qa, ['orc_peon', 'human_peasant', 'gnome_tinker', 'forsaken_gravedigger', 'hogger'], 12, 'p.dungeons.westfall.clears = 1; p.gold = 900');
+  setupTeam(qa, ['orc_peon', 'human_peasant', 'gnome_tinker', 'forsaken_gravedigger'], 12, 'p.dungeons.westfall.clears = 1; p.gold = 900');
+  borrowFor(qa, 'hogger', 12);
   qa.mustClickText('Team');
   qa.advance(200);
   qa.check(/Affects: Hogger\. Works best with: Gnolls, Beasts\.$/.test(plain(qa.lua1(`return ${TEAMS}.helperLine:GetText()`))), 'the helper line still says "Works best with: Gnolls, Beasts"');
@@ -2795,9 +2823,10 @@ scenario('shadowfang', 'Revision 5 on the real core: Home with four dungeons (wh
   qa.check(qa.lua1(`return ${sf}.icon:GetTexture() ~= nil and ${sf}.icon:GetTexture() ~= ""`) === true, 'the card has an icon');
   checkNameRow(qa, 'shadowfang', 'Shadowfang open');
 
-  // --- The run, through the real UI.
+  // --- The run, through the real UI, with a borrowed Hogger in slot 6 (the team's own Hogger is its fifth member, #62).
+  borrowFor(qa, 'hogger', qa.lua1('return PuzzlesPeonsDB.profile.collection[PP_PROBE.uidOf("hogger")].level'));
   if (!qa.startDungeon('shadowfang')) return;
-  qa.check(teamShape(qa) === '5:kobold_candlekeeper,kobold_tunneler,riverpaw_mystic,kobold_laborer,hogger*', `evolved leader and helper in the run (${teamShape(qa)})`);
+  qa.check(teamShape(qa) === '6:kobold_candlekeeper,kobold_tunneler,riverpaw_mystic,kobold_laborer,hogger,hogger*', `evolved leader and helper in the run (${teamShape(qa)})`);
   qa.check(qa.lua1(`local r, g, b = ${BS}.stageBg:GetVertexColor(); return string.format("%.2f,%.2f,%.2f", r, g, b)`) === '0.36,0.48,0.62', 'the stage has the Shadowfang tint');
   qa.check(plain(qa.lua1(`return ${BS}.zoneText:GetText()`)) === 'Shadowfang Keep', 'the header names the dungeon');
   qa.advance(600);
@@ -2944,7 +2973,9 @@ scenario('shadowfang', 'Revision 5 on the real core: Home with four dungeons (wh
           for _, m in ipairs(run.team) do if m.active == "savage_rend" then m.cd = 0; m.bound = 0 end end
           PP_NS.Screens.battle._sync(false); return 1`);
         const refused = qa.refusedActives();
-        if (qa.check(refused.length === 1 && qa.lua1(`return PuzzlesPeonsDB.run.team[${refused[0]}].active`) === 'savage_rend', `Savage Rend is the one skill the core would refuse (${refused})`)) {
+        // #62: the team's own Hogger and the borrowed one both have it.
+        const rends = refused.filter((k) => qa.lua1(`return PuzzlesPeonsDB.run.team[${k}].active`) === 'savage_rend');
+        if (qa.check(refused.length >= 1 && rends.length === refused.length, `Savage Rend is the only skill the core would refuse (${refused})`)) {
           const used = qa.lua1('return PP_PROBE.actives');
           qa.clickRegion(`${BS}.cards[${refused[0]}]`, 'the Savage Rend card');
           qa.check(qa.lua1('return PP_PROBE.actives') === used && qa.lua1(`return PuzzlesPeonsDB.run.team[${refused[0]}].cd`) === 0, 'the click spends nothing: the skill is still ready');
@@ -3255,9 +3286,15 @@ function newDungeonRun(qa, ctx, key, o) {
   qa.check(qa.lua1(`return ${cell}.icon:GetTexture() ~= nil and ${cell}.icon:GetTexture() ~= ""`) === true, 'the card has an icon');
   qa.check(qa.lua1(`return ${cell}.evo:IsShown()`) === false, 'an evolved leader gets no "Best with an evolved leader" note');
   checkNameRow(qa, key, `open ${key}`);
-  // --- The run.
+  // --- The run. #62: the team's slot-5 creature (the helper before the team of six) is borrowed for slot 6 instead, so
+  // the run has the same five bodies and two leader skills as before.
+  // o.keepOwn: the creature also stays in slot 5, a team of six (the retuned floors and a four-fold boss need it).
+  const last = o.shape.replace(/\*$/, '').split(',').pop();
+  if (o.keepOwn) borrowFor(qa, last, qa.lua1(`return PuzzlesPeonsDB.profile.collection[PP_PROBE.uidOf("${last}")].level`));
+  else lendBack(qa, last);
   if (!qa.startDungeon(key)) return null;
-  qa.check(teamShape(qa) === o.shape, `evolved leader and helper in the run (${teamShape(qa)})`);
+  const shape = o.keepOwn ? o.shape.replace(/^5:/, '6:').replace(/\*$/, `,${last}*`) : o.shape;
+  qa.check(teamShape(qa) === shape, `evolved leader and helper in the run (${teamShape(qa)})`);
   qa.check(qa.lua1(`local r, g, b = ${BS}.stageBg:GetVertexColor(); return string.format("%.2f,%.2f,%.2f", r, g, b)`) === o.tint, `the stage has the ${key} tint`);
   qa.check(plain(qa.lua1(`return ${BS}.zoneText:GetText()`)) === o.name, 'the header names the dungeon');
   checkHeader(qa, `${key} header`);
@@ -3287,6 +3324,13 @@ function newDungeonRun(qa, ctx, key, o) {
         seen.phase = true;
         const line = qa.lua1(`for i, e in ipairs(PuzzlesPeonsDB.run.enemies) do if e.key == "${o.boss}" then return ${BS}.slots[i].intentText:GetText() end end`);
         ctx.info.push(`${o.boss} second phase: "${line}"`);
+        // #62: the phase is seen, so the forced pool goes back to the boss's own (at 45%, under the threshold that already
+        // fired): the rest of the fight is the dungeon's own numbers.
+        if ((o.bossPool || 1) > 1) {
+          qa.lua1(`for _, e in ipairs(PuzzlesPeonsDB.run.enemies) do if e.key == "${o.boss}" and not e.dead then
+              e.maxHp = math.floor(e.maxHp / ${o.bossPool}); e.hp = math.max(1, math.min(e.hp, math.floor(e.maxHp * 0.45))) end end
+            PP_NS.Screens.battle._sync(false) return 1`);
+        }
       }
       // FORCED (once): an enemy whose pattern binds two members casts it on the next move, which a strong team
       // would otherwise never see (Kelris dies before his countdown runs out).
@@ -3308,9 +3352,11 @@ function newDungeonRun(qa, ctx, key, o) {
       // stall (giving a boss free turns at full HP loses runs, which proves nothing about the phase).
       if (!seen.bossForced && qa.lua1(`for _, e in ipairs(PuzzlesPeonsDB.run.enemies) do if e.key == "${o.boss}" and not e.dead then return true end end return false`) === true) {
         seen.bossForced = true;
-        // o.bossPool x the HP pool, at 51% of it: one weak move crosses half without killing him (Blackfathom's team
-        // reaches the x8 cap, so Aku'mai gets twice his pool there).
-        qa.lua1(`for _, e in ipairs(PuzzlesPeonsDB.run.enemies) do if e.key == "${o.boss}" then e.maxHp = e.maxHp * ${o.bossPool || 1}; e.hp = math.floor(e.maxHp * 0.51) end end
+        // o.bossPool x the HP pool, at 51% of it: one move crosses half without killing him (#62: a team of six at the x8 cap
+        // one-shots several pools, so both bosses get ten; the pool goes back to normal once the phase is seen).
+        // #62: the team's HP is topped up too, so the weak moves below get played (the retuned floors leave it under half by now).
+        qa.lua1(`local run = PuzzlesPeonsDB.run; run.hp = run.maxHp
+          for _, e in ipairs(run.enemies) do if e.key == "${o.boss}" then e.maxHp = e.maxHp * ${o.bossPool || 1}; e.hp = math.floor(e.maxHp * 0.51) end end
           PP_NS.Screens.battle._sync(false) return 1`);
         ctx.info.push(`forced ${o.boss} to 51% of ${o.bossPool || 1}x his HP`);
       }
@@ -3350,7 +3396,7 @@ scenario('blackfathom', 'Blackfathom Deeps on the real core: the locked card and
     advice: "Orbs under water can't match.", prep: 'bring a Blackfathom Sea Witch to drain it',
     trophy: 'First clear trophy: Fathom Core (evolves Blackfathom Sea Witch).', restricted: 'No Frost creatures',
     shape: '5:murloc_tidecaller,murloc_oracle,blackfathom_sea_witch,murloc_forager,gelihast*',
-    hint: 'a Blackfathom Sea Witch drains it at once', mech: 'fx', boss: 'akumai', bossPool: 2,
+    hint: 'a Blackfathom Sea Witch drains it at once', mech: 'fx', boss: 'akumai', bossPool: 10, keepOwn: true,
     phaseCheck: 'for _, e in ipairs(PuzzlesPeonsDB.run.enemies) do if e.key == "akumai" and not e.dead and e.fired and e.fired[1] then return true end end return false',
     item: 'fathom_core', unlocks: 'gnomeregan', itemName: 'Fathom Core',
   });
@@ -3371,17 +3417,22 @@ scenario('gnomeregan', 'Gnomeregan on the real core: the locked card and its unl
   const seen = newDungeonRun(qa, ctx, 'gnomeregan', {
     before: 'Blackfathom Deeps', prev: 'blackfathom', name: 'Gnomeregan', level: 24, tint: '0.56,0.62,0.38',
     advice: 'Bombs go off when their count runs out', prep: 'pack a Purification Draught, or bring a Mechano-Tank',
-    trophy: "First clear trophy: Thermaplugg's Gyro-Core (evolves Mechano-Tank).", restricted: 'Bring at most 3 creatures',
+    trophy: "First clear trophy: Thermaplugg's Gyro-Core (evolves Mechano-Tank).", restricted: 'Bring at most 4 creatures',
     shape: '5:murloc_tidecaller,murloc_oracle,mechano_tank,murloc_forager,water_elemental*',
-    hint: 'let a Mechano-Tank defuse them all', mech: 'meta', boss: 'mekgineer_thermaplugg',
+    hint: 'let a Mechano-Tank defuse them all', mech: 'meta', boss: 'mekgineer_thermaplugg', bossPool: 10, keepOwn: true,
     phaseCheck: 'for _, e in ipairs(PuzzlesPeonsDB.run.enemies) do if e.key == "mekgineer_thermaplugg" and not e.dead and e.fired and e.fired[1] then return true end end return false',
     item: 'thermaplugg_gyro_core', unlocks: 'nil', itemName: "Thermaplugg's Gyro-Core",
   });
   if (!seen) return;
   qa.check(ctx.stats.actives.has('defusal_kit'), 'the Mechano-Tank\'s Defusal Kit was clicked in the run');
   qa.check(pres('active:defuse') > 0, 'and its defuse presented');
-  qa.check(qa.lua1('local c = PP_NS.Game.restrictedCheck(PuzzlesPeonsDB, "gnomeregan"); return c.met == false and #c.offenders == 2') === true,
-    'the Restricted verdict: five creatures do not qualify, and the last two are named');
+  // #62: at most four bodies, the helper included. The team's own five do not qualify and the fifth is named; with a helper
+  // the helper is named too.
+  qa.check(qa.lua1('local c = PP_NS.Game.restrictedCheck(PuzzlesPeonsDB, "gnomeregan"); return c.met == false and #c.offenders == 1 and c.offenders[1] == "Water Elemental"') === true,
+    'the Restricted verdict: five own creatures do not qualify, and the fifth is named');
+  qa.check(qa.lua1(`local c = PP_NS.Game.restrictedCheck(PuzzlesPeonsDB, "gnomeregan", nil, { helper = { key = "black_whelp", level = 20, skill = 0, from = "Ada Lender" } })
+    return c.met == false and #c.offenders == 2 and c.offenders[2] == "Black Whelp"`) === true,
+    'with a helper six do not qualify, and the helper is named after the fifth');
 });
 
 // Hit numbers and action callouts over one enemy keep to separate lanes (the "WEAK! 32" over "Bomb Toss" wart).
@@ -5046,7 +5097,7 @@ scenario('book', 'the Creature Book (#36) through the real UI: a fresh save (fou
 // and run is a real click or drag.
 const NET = 'PP_NS.HelperNet';
 const helpersPanel = `${HOME}.helpers`;
-const helperCaption = (qa) => plain(qa.lua1(`return ${HOME}.team.cards[5].caption:GetText()`));
+const helperCaption = (qa) => plain(qa.lua1(`return ${HOME}.team.cards[6].caption:GetText()`));
 const rosterKeys = (qa) => qa.lua1(`local o = {} for _, r in ipairs(${NET}.List()) do o[#o + 1] = r.name .. "=" .. r.key .. ":" .. r.level .. ":" .. r.skill end return table.concat(o, ";")`) || '';
 const dropped = (qa, reason) => qa.lua1(`return ${NET}._state().dropped["${reason}"] or 0`);
 const panelShown = (qa) => qa.lua1(`local h = ${helpersPanel}; return h ~= nil and h:IsShown()`) === true;
@@ -5056,7 +5107,7 @@ function tickBoth(a, b, ms, step = 100) {
   for (let t = 0; t < ms; t += step) { a.w.advance(step); b.w.advance(step); }
 }
 
-scenario('helpers', 'GUILD HELPERS (#39): two linked clients exchange helpers at login (own echo ignored), garbage, oversized, unknown, wrong-version and flooding messages are dropped without errors, Home\'s slot-5 card offers the helpers, the panel borrows one (the Restricted medal and the preview follow), a run plays with the borrowed helper (no uid, tooltip, /reload, no XP, results title), combat defers a send, Use mine and Ask again work', (ctx) => {
+scenario('helpers', 'GUILD HELPERS (#39): two linked clients exchange helpers at login (own echo ignored), garbage, oversized, unknown, wrong-version and flooding messages are dropped without errors, Home\'s slot-6 card offers the helpers, the panel borrows one (the Restricted medal and the preview follow), a run plays with the borrowed helper (no uid, tooltip, /reload, no XP, results title), combat defers a send, Use mine and Ask again work', (ctx) => {
   // The guildmate: a kobold player who shares a Black Whelp.
   const peer = new QA('helpers-peer', { seed: 910, playerName: 'Gromm Stonebreaker' });
   peer.chooseStarter('kobold');
@@ -5146,15 +5197,15 @@ scenario('helpers', 'GUILD HELPERS (#39): two linked clients exchange helpers at
   qa.check(typeof longName === 'string' && longName.length <= qa.lua1('return PP_NS.Helpers.NAME_MAX'), `the long sender name is capped (${longName})`);
   qa.harvest('untrusted input');
 
-  // --- Home: the slot-5 card offers the helpers; an empty roster would have left it exactly as before.
+  // --- Home: the slot-6 card offers the helpers; an empty roster would have left it exactly as before.
   toHome(qa);
-  qa.check(helperCaption(qa) === 'Guild (3)', `the slot-5 card reads "Guild (3)" (${helperCaption(qa)})`);
-  let tip = qa.tipOf(`${HOME}.team.cards[5]`);
+  qa.check(helperCaption(qa) === 'Guild (3)', `the slot-6 card reads "Guild (3)" (${helperCaption(qa)})`);
+  let tip = qa.tipOf(`${HOME}.team.cards[6]`);
   qa.check(/3 guildmates share helpers\./.test(tip) && /Click to borrow one/.test(tip), `its tooltip says so (${tip})`);
   qa.unhover();
   checkHomeTeamRow(qa, 'home, helpers on offer');
   const hpBefore = qa.lua1('return PP_NS.UI.Data.teamPreview().hp');
-  qa.clickRegion(`${HOME}.team.cards[5]`, 'the slot-5 card');
+  qa.clickRegion(`${HOME}.team.cards[6]`, 'the slot-6 card');
   qa.check(panelShown(qa), 'the Guild helpers panel opens');
   qa.check(qa.lua1(`local n = 0 for _, c in ipairs(${helpersPanel}.list.cells) do if c:IsVisible() then n = n + 1 end end return n`) === 3, 'three rows');
   const rowOf = (name) => qa.lua1(`for i, c in ipairs(${helpersPanel}.list.cells) do if c:IsVisible() and c.helper and c.helper.from == "${name}" then return i end end return nil`);
@@ -5180,8 +5231,8 @@ scenario('helpers', 'GUILD HELPERS (#39): two linked clients exchange helpers at
   qa.check(pv === `Gromm Stonebreaker|${qa.lua1('return PP_NS.UI.Data.teamPreview().hp')}|${qa.lua1('return PP_NS.Creatures.black_whelp.leader')}` && qa.lua1('return PP_NS.UI.Data.teamPreview().hp') > hpBefore, `the preview has the borrowed helper and more HP (${pv} vs ${hpBefore})`);
   qa.clickRegion(`${helpersPanel}.done`, 'Done');
   qa.check(!panelShown(qa), 'Done closes the panel');
-  qa.check(helperCaption(qa) === 'Borrowed' && qa.lua1(`return ${HOME}.team.cards[5].info.key`) === 'black_whelp', `the slot-5 card shows the borrowed whelp captioned "Borrowed" (${helperCaption(qa)})`);
-  tip = qa.tipOf(`${HOME}.team.cards[5]`);
+  qa.check(helperCaption(qa) === 'Borrowed' && qa.lua1(`return ${HOME}.team.cards[6].info.key`) === 'black_whelp', `the slot-6 card shows the borrowed whelp captioned "Borrowed" (${helperCaption(qa)})`);
+  tip = qa.tipOf(`${HOME}.team.cards[6]`);
   qa.check(/^Black Whelp/.test(tip) && /Helper from Gromm Stonebreaker\./.test(tip), `its tooltip names the owner (${tip})`);
   qa.unhover();
   qa.check(/Helper · Dragon's Hunger/.test(plain(qa.lua1(`return ${HOME}.team.helper:GetText()`))), `the helper skill line is the whelp's (${plain(qa.lua1(`return ${HOME}.team.helper:GetText()`))})`);
@@ -5193,16 +5244,16 @@ scenario('helpers', 'GUILD HELPERS (#39): two linked clients exchange helpers at
   checkHomeTeamRow(qa, 'home, a helper borrowed');
   qa.harvest('home with a borrowed helper');
 
-  // --- A run with the borrowed helper. Alice's own slot 5 (a level-3 whelp of her own) stays home.
+  // --- A run with the borrowed helper (#62: slot 6). Alice's own whelp in slot 5 is her fifth member and plays too.
   const ownWhelp = qa.lua1('local p = PuzzlesPeonsDB.profile; local uid = PP_PROBE.give("black_whelp", 3); p.teams[p.activeTeam][5] = uid; return uid');
   toHome(qa);
-  qa.check(helperCaption(qa) === 'Borrowed', 'with an own helper in slot 5 the borrowed one still shows');
+  qa.check(helperCaption(qa) === 'Borrowed' && qa.lua1(`return ${HOME}.team.cards[5].info.uid`) === ownWhelp, 'Alice\'s whelp shows in slot 5 and the borrowed one in slot 6');
   if (!qa.startDungeon('elwynn')) return;
   const shape = teamShape(qa);
-  qa.check(shape === '5:murloc_tidehunter,murloc_forager,murloc_oracle,murloc_coastrunner,black_whelp*', `the run's team has the borrowed whelp as the helper, Alice's own whelp stays home (${shape})`);
-  qa.check(qa.lua1('local m = PuzzlesPeonsDB.run.team[5]; return m.uid == nil and m.level == 9 and m.skill == 1 and m.borrowed.from') === 'Gromm Stonebreaker', 'the member has no uid, level 9, skill 1 and its owner');
-  qa.check(qa.lua1(`return PuzzlesPeonsDB.run.team[5].hp == PP_NS.Progression.stats("black_whelp", 9).hp`) === true, 'its stats were recomputed here');
-  tip = qa.tipOf('PP_NS.Screens.battle._state().cards[5]');
+  qa.check(shape === '6:murloc_tidehunter,murloc_forager,murloc_oracle,murloc_coastrunner,black_whelp,black_whelp*', `the run's team has Alice's whelp in slot 5 and the borrowed whelp as the helper (${shape})`);
+  qa.check(qa.lua1('local m = PuzzlesPeonsDB.run.team[6]; return m.uid == nil and m.level == 9 and m.skill == 1 and m.borrowed.from') === 'Gromm Stonebreaker', 'the member has no uid, level 9, skill 1 and its owner');
+  qa.check(qa.lua1(`return PuzzlesPeonsDB.run.team[6].hp == PP_NS.Progression.stats("black_whelp", 9).hp`) === true, 'its stats were recomputed here');
+  tip = qa.tipOf('PP_NS.Screens.battle._state().cards[6]');
   qa.check(/Borrowed from Gromm Stonebreaker\. Earns no XP and goes home after this run\./.test(tip), `the battle card says whose it is (${tip})`);
   qa.unhover();
   qa.drag(qa.plan()); qa.settle();
@@ -5219,7 +5270,7 @@ scenario('helpers', 'GUILD HELPERS (#39): two linked clients exchange helpers at
 
   // /reload mid-run: the borrowed helper is still on the team (the roster starts empty: it lives in the session).
   qa.reload(cov);
-  qa.check(teamShape(qa) === shape && qa.lua1('return PuzzlesPeonsDB.run.team[5].borrowed.from') === 'Gromm Stonebreaker', 'the run keeps its borrowed helper across /reload');
+  qa.check(teamShape(qa) === shape && qa.lua1('return PuzzlesPeonsDB.run.team[6].borrowed.from') === 'Gromm Stonebreaker', 'the run keeps its borrowed helper across /reload');
   qa.check(qa.lua1(`return ${NET}.Count()`) === 0 && qa.lua1(`return ${NET}.Picked() == nil`) === true, 'the roster and the pick start over after /reload');
   qa.open();
   qa.check(qa.screen() === 'battle', 'back on the battle screen');
@@ -5231,8 +5282,8 @@ scenario('helpers', 'GUILD HELPERS (#39): two linked clients exchange helpers at
   const res = qa.lua1('local r = PuzzlesPeonsDB.lastResult; return (r.helper and r.helper.from or "-") .. "|" .. #PP_NS.UI.Data.result().members .. "|" .. r.camp.count');
   const [resFrom, resRows, campCount] = res.split('|');
   qa.check(resFrom === 'Gromm Stonebreaker', `the result names the borrowed helper (${res})`);
-  qa.check(Number(resRows) === 4, `the results list four XP rows: Alice's own slot 5 stayed home (${res})`);
-  qa.check(Number(campCount) >= 1 && qa.lua1(`return PuzzlesPeonsDB.profile.collection[${ownWhelp}].xp .. ":" .. PuzzlesPeonsDB.profile.collection[${ownWhelp}].level`) !== whelpXp, `Alice's own whelp got camp XP instead (${whelpXp} -> ${qa.lua1(`return PuzzlesPeonsDB.profile.collection[${ownWhelp}].xp .. ":" .. PuzzlesPeonsDB.profile.collection[${ownWhelp}].level`)})`);
+  qa.check(Number(resRows) === 5 && Number(campCount) === 0, `the results list five XP rows, Alice's own five (${res})`);
+  qa.check(qa.lua1(`return PuzzlesPeonsDB.profile.collection[${ownWhelp}].xp .. ":" .. PuzzlesPeonsDB.profile.collection[${ownWhelp}].level`) !== whelpXp, `Alice's own whelp earned the run's XP (${whelpXp} -> ${qa.lua1(`return PuzzlesPeonsDB.profile.collection[${ownWhelp}].xp .. ":" .. PuzzlesPeonsDB.profile.collection[${ownWhelp}].level`)})`);
   const newRecruits = qa.lua1('local n = 0 for _, r in ipairs(PuzzlesPeonsDB.lastResult.recruits) do if not r.duplicate then n = n + 1 end end return n');
   qa.check(qa.lua1('local n = 0 for _ in pairs(PuzzlesPeonsDB.profile.collection) do n = n + 1 end return n') === collectionN + newRecruits, `only the run's recruits joined the collection, never the borrowed helper (${newRecruits} recruits)`);
   qa.check(qa.lua1('for _, lu in ipairs(PuzzlesPeonsDB.lastResult.levelUps) do if lu.uid == nil then return false end end return true') === true, 'no level-up without a uid');
@@ -5240,11 +5291,16 @@ scenario('helpers', 'GUILD HELPERS (#39): two linked clients exchange helpers at
   qa.hoverSweep();
   qa.leaveResults('Continue', { watch: true });
 
-  // --- Back home with an empty roster: the card reads as before (Alice's own whelp, "Helper").
+  // --- Back home with an empty roster: slot 6 is an empty place for a helper (#62).
   toHome(qa);
-  qa.check(helperCaption(qa) === 'Helper' && qa.lua1(`return ${HOME}.team.cards[5].info.uid`) === ownWhelp, `with no helpers received the card is Alice's own helper again (${helperCaption(qa)})`);
-  qa.clickRegion(`${HOME}.team.cards[5]`, 'the slot-5 card with an empty roster');
+  qa.check(helperCaption(qa) === '+ Helper' && qa.lua1(`return ${HOME}.team.cards[6].info == nil`) === true, `with no helpers received slot 6 is empty (${helperCaption(qa)})`);
+  qa.clickRegion(`${HOME}.team.cards[6]`, 'the slot-6 card with an empty roster');
   qa.check(qa.screen() === 'team', 'it opens the Team screen, as before');
+  // #62: the Team screen's slot-6 card opens the helper list on Home, its empty state included (no bounce back to Team).
+  qa.clickRegion(`${TEAMS}.slots[6]`, "the Team screen's slot-6 card");
+  qa.check(qa.screen() === 'home' && panelShown(qa), `it opens the helper list on Home (screen ${qa.screen()})`);
+  qa.check(qa.lua1(`return ${helpersPanel}.empty:IsShown()`) === true, 'with its empty state');
+  qa.clickRegion(`${helpersPanel}.done`, 'Done');
   toHome(qa);
 
   // --- Ask again: Gromm answers the request and Alice's list fills; Use mine puts a borrowed helper back.
@@ -5259,11 +5315,11 @@ scenario('helpers', 'GUILD HELPERS (#39): two linked clients exchange helpers at
   qa.check(again === false, 'a second request right away is refused (one per 30 s)');
   toHome(qa);
   qa.check(helperCaption(qa) === 'Guild (1)', `the card offers it (${helperCaption(qa)})`);
-  qa.clickRegion(`${HOME}.team.cards[5]`, 'the slot-5 card');
+  qa.clickRegion(`${HOME}.team.cards[6]`, 'the slot-6 card');
   qa.clickRegion(`${helpersPanel}.list.cells[1].borrow`, 'Borrow');
   qa.check(qa.lua1(`return ${NET}.Picked() ~= nil`) === true, 'borrowed');
   qa.clickRegion(`${helpersPanel}.mine`, 'Use mine');
-  qa.check(qa.lua1(`return ${NET}.Picked() == nil`) === true && plain(qa.lua1(`return ${helpersPanel}.status:GetText()`)) === 'Your own helper is back in slot 5.', `Use mine puts Alice's own helper back (${plain(qa.lua1(`return ${helpersPanel}.status:GetText()`))})`);
+  qa.check(qa.lua1(`return ${NET}.Picked() == nil`) === true && plain(qa.lua1(`return ${helpersPanel}.status:GetText()`)) === 'No helper for your next run. Slot 6 stays empty.', `Use mine puts the borrowed helper back (${plain(qa.lua1(`return ${helpersPanel}.status:GetText()`))})`);
   qa.check(qa.lua1(`return ${helpersPanel}.mine:IsOn()`) === false && plain(qa.lua1(`return ${helpersPanel}.list.cells[1].borrow.label:GetText()`)) === 'Borrow', 'the buttons follow');
   // Share next: Alice shares her second member; Gromm sees the change.
   qa.clickRegion(`${helpersPanel}.own.next`, 'Share next');
@@ -5278,7 +5334,7 @@ scenario('helpers', 'GUILD HELPERS (#39): two linked clients exchange helpers at
   qa.hoverSweep();
   qa.clickRegion(`${helpersPanel}.done`, 'Done');
   // The shade closes the panel too, and Escape (the window) never leaves it half open.
-  qa.clickRegion(`${HOME}.team.cards[5]`, 'the slot-5 card');
+  qa.clickRegion(`${HOME}.team.cards[6]`, 'the slot-6 card');
   qa.w.click(...qa.w.centerOf(qa.w.getFrame('PuzzlesPeonsFrame')).map((v, i) => v + (i === 0 ? 0 : 300)));
   qa.advance(50);
   qa.check(!panelShown(qa), 'a click on the shade closes the panel');
@@ -5289,7 +5345,7 @@ scenario('helpers', 'GUILD HELPERS (#39): two linked clients exchange helpers at
   qa.w.receiveAddonMessage(qa.lua1(`return ${P}`), `H:1:${longKey}:${longLevel}:0:`, 'GUILD', 'Verylongfirstname Verylongsurnamehere');
   qa.w.advance(500);
   toHome(qa);
-  qa.clickRegion(`${HOME}.team.cards[5]`, 'the slot-5 card');
+  qa.clickRegion(`${HOME}.team.cards[6]`, 'the slot-6 card');
   const longRow = rowOf(longName);
   if (qa.check(!!longRow, `the long-named helper is listed (${longName})`)) qa.clickRegion(`${helpersPanel}.list.cells[${longRow}].borrow`, 'Borrow the long-named helper');
   qa.clickRegion(`${helpersPanel}.done`, 'Done');
@@ -8361,7 +8417,7 @@ scenario('awaken54', 'AWAKENING UNLOCKS (#54) through the real UI: a new starter
   qa.check(qa.lua1(`local r = ${NET}.List()[1]; return r and (r.key .. ":" .. tostring(r.awoken))`) === 'water_elemental:1', 'the record keeps the count');
   qa.lua1(`assert(${NET}.Pick(${NET}.List()[1].norm)); return 1`);
   toHome(qa);
-  tip = qa.tipOf(`${HOME}.team.cards[5]`);
+  tip = qa.tipOf(`${HOME}.team.cards[6]`);
   qa.check(/Awakenings \(1\/3\)/.test(tip), `the borrowed helper's card counts 1/3 (${(tip.match(/Awakenings \([^)]*\)/) || [''])[0]})`);
   qa.unhover();
   if (!qa.startDungeon('elwynn')) return;

@@ -17,7 +17,7 @@ local showContextHint = BU.showContextHint
 local function refreshAll(animateEnemies)
   refreshHeader()
   layoutEnemies(animateEnemies)
-  for k = 1, 5 do refreshCard(k) end
+  for k = 1, #S.cards do refreshCard(k) end
   refreshSupplies()
   refreshTeamHp(false)
 end
@@ -58,7 +58,8 @@ function Battle._sync(animateEnemies)
     s.emptyText:Show()
     s.header:Hide()
     for i = 1, 3 do s.slots[i]:Hide() end
-    for k = 1, 5 do s.cards[k]:Hide() end
+    for k = 1, #s.cards do s.cards[k]:Hide() end
+    for _, e in ipairs(s.emptySlots or {}) do e:Hide() end
     s.hp:Hide()
     for idx = 1, 2 do s.supplyBtns[idx]:Hide() end
     for _, v in pairs(s.views or {}) do v.frame:Hide() end

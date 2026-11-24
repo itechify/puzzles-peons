@@ -152,8 +152,10 @@ profile = {
   collection = { [uid] = { uid, key, level, xp, skill, acquired, limitBreak?, plus? = { hp, atk, rcv }, latents? = { key, ... } } },
                                                                    -- limit break and plus points (#32, #33); latent awakenings (#34)
   teams = { {uid1, ... uid5}, {}, {}, {}, {} }, activeTeam = 1,   -- saved teams: always Profile.MAX_TEAMS (5) tables of uids by slot
-                                                                   -- (holes allowed; slot 5 is the helper; {} is a free place);
+                                                                   -- (holes allowed; slots 1-5 are own creatures, the helper is
+                                                                   -- borrowed per run, #62; {} is a free place);
                                                                    -- activeTeam (1..5) is the team runs, previews and goals use
+  adventurers = nil | { seed, day },                              -- wandering adventurers (#62): the day Home last stamped
   items = { hogger_paw = 1 },                                      -- trophies
   dungeons = { [key] = { unlocked, clears, best, heroicClears, heroicBest } },
   claimed = { r12 = true },                                        -- run ids already paid out
@@ -191,7 +193,7 @@ settings = { sound, anim = "full"|"reduced"|"minimal", moveTime = "relaxed"|"sta
              reopenAfterCombat, scale, showDamageNumbers, toasts }  -- optional orbStyle = "icons" selects the icon fallback art
 ```
 
-### Save versions (`Core/Save.lua`, `Save.CURRENT = 8`)
+### Save versions (`Core/Save.lua`, `Save.CURRENT = 9`)
 `Save.migrate(db)` takes nil or any older version and returns a valid current db without wiping data; unknown fields are preserved, and a db from a
 newer build keeps its version and only gets what this build needs repaired. A shipped migration is never edited. Each one only adds optional fields:
 - v1: early builds kept profile fields at the top level and called the run `currentRun`; move them into `db.profile` / `db.run`.
@@ -227,6 +229,10 @@ newer build keeps its version and only gets what this build needs repaired. A sh
 - v8: Blackfathom Deeps and Gnomeregan. The v6 rule again: a dungeon whose `unlock` target is closed opens it if the profile has `clears >= 1`, so a save that beat
   Shadowfang finds Blackfathom open and Gnomeregan still locked. Nothing is granted; a run in progress is untouched (its team snapshot has no `family2`, which only
   King of Gnomeregan reads, and no old run can hold him).
+- v9 (#62): a team of six. Saved teams are untouched (slot 5, the helper until now, is the fifth own member and keeps its assist);
+  `profile.tutorial.helperHint` is cleared once so the new helper hint shows. A run in progress is untouched: its own slot-5 helper keeps
+  `helper = true` (and its leader skill) until it ends, a borrowed one stays borrowed. `Run.validate` refuses a team of more than
+  `Profile.ROW_SIZE` (6) members.
 
 ## Core/Game API (the commit layer; pure, takes `db`)
 
@@ -248,7 +254,9 @@ newer build keeps its version and only gets what this build needs repaired. A sh
 | `Game.clearTeam(db, i)` | `true` or `false, reason`: `"badTeam"`, `"inRun"`, `"lastTeam"`. Clearing the active team makes the nearest saved team active (the one before it first) |
 | `Game.restrictedCheck(db, dungeonKey, teamIdx?)` | `{ rule, need, met, offenders = {names} }` for a saved team (default: the active one), or nil when the dungeon has no Restricted medal |
 | `Game.trainCost(db, uid)` | `cost, catchUp` (nil at the cap). The UI must use this, not the one-argument `Progression.trainCost(level)` |
-| `Game.teamPreview(db, teamIdx?)` | `{ hp, rcv, members, leaderText, helper, helperName, helperText, helperSlot, helperUid }` (default: the active team) |
+| `Game.teamPreview(db, teamIdx?, opts?)` | `{ hp, rcv, members, leaderText, helper, helperName, helperText, helperSlot, helperUid, borrowed }` (default: the active team; `opts.helper` previews a borrowed helper in slot 6, else there is none) |
+| `Game.helperRecord(record)` | a helper record made safe for a run (`Helpers.sanitize`, plus `source` when it is a short lower-case word) or nil (#62) |
+| `Game.adventurerDay(db, day, seed?)` | stamps the UTC day the wandering adventurers are drawn for (the first stamp also sets the seed): `true, changed` or `false, "badDay"` (#62) |
 | `Game.likelyDrops(db, dungeonKey)` | the dungeon's drops with chances (`Describe.dungeonDrops`, `Describe.dropsLine`) |
 | `Game.contractsUnlocked(db)`, `Game.contractOptions(db)`, `Game.setContract(db, key)` | see Progression |
 | `Game.heroicUnlocked(db, key)` | true when the dungeon has a Heroic spec and `profile.medals[key].cleared` |
@@ -433,11 +441,11 @@ medals (medal gold goes to `profile.gold` but is not in `rewards.gold`); `reward
 - **Rewards once:** XP, gold, drops, contract progress, camp XP, medals and unused-supply returns are all granted in `finishRun`, after the `claimed[run.id]` guard.
   A Heroic win never touches the normal `clears` / `best` (they drive first clear and contract unlock).
 - **Medals** are judged in the commit by `Progression.medalsMet(dungeonKey, run)` from `run.team` (the start snapshot, helper included) and `run.turn`.
-  Restricted rules are `Progression.RESTRICTIONS`: `noFire`, `oneFamily` (the first family only), `noHealers`, `noShadow`, `noFrost`, `smallTeam` (at most `Progression.SMALL_TEAM` = 3
-  members); `Progression.restrictionOffenders(rule, team)` lists who broke one (`smallTeam`: every member after the third, in slot order). The cards' verdict reads the offenders, so each
+  Restricted rules are `Progression.RESTRICTIONS`: `noFire`, `oneFamily` (the first family only), `noHealers`, `noShadow`, `noFrost`, `smallTeam` (at most `Progression.SMALL_TEAM` = 4
+  members since #62, the helper included); `Progression.restrictionOffenders(rule, team)` lists who broke one (`smallTeam`: every member after the fourth, in slot order). The cards' verdict reads the offenders, so each
   rule's offender list is empty exactly when the rule holds.
   `Game.restrictedCheck` runs the same judgement (`Progression.medalProgress`) on a saved team's members before a run, so the cards can say whether a team qualifies.
-- **The active team:** `Run.new`, `Profile.teamUids` / `helperUid`, `Game.teamPreview`, `Game.leaderEvolution` and through it `Game.nextGoal` all read `profile.activeTeam`.
+- **The active team:** `Run.new`, `Profile.teamUids`, `Game.teamPreview`, `Game.leaderEvolution` and through it `Game.nextGoal` all read `profile.activeTeam`.
   A run plays from its own snapshot (`run.team`); while one is in progress `setActiveTeam`, `copyTeam` and `clearTeam` refuse (`setTeamSlot` does not: the Team screen locks slot edits itself).
   Once a starter is chosen the active team is never empty through these calls: an empty team cannot be made active and the last saved team cannot be cleared.
 
@@ -452,7 +460,8 @@ medals (medal gold goes to `profile.gold` but is not in `rewards.gold`); `reward
   completion goes through `Profile.recruit` and the recruit is not repeated in `rewards.recruits`. `Describe.contractLine(contract)` renders progress.
 - **Camp XP:** `floor(rewards.xp x Progression.CAMP_SHARE (0.3))` to owned creatures off the run's team (by uid) below their cap; recruits of this run join after it.
 - **Leader cap:** `Skills.LEADER_ATK_CAP = 8` clamps stacked leader x helper ATK (`Skills.leaderAtk`); `Skills.conditions(defs, summary)` says which conditions a turn met.
-  The slot-5 helper is marked `run.team[i].helper = true` and its skill multiplies with the leader's (`Skills.leaderDefs(run)`).
+  The helper (the borrowed slot-6 member since #62, always the last of `run.team`) is marked `run.team[i].helper = true` and its skill
+  multiplies with the leader's (`Skills.leaderDefs(run)`).
 - **Pity:** `Combat.PITY_STEP = 0.05` per miss. A victory commits `run.pity`; a defeat or abandon adds only `run.misses` (lost drops never reset pity). Enemy instances carry `chance`.
 - **Supplies** (`ns.Supplies`, `ns.SupplyOrder` in `Content/Items.lua`; effects use the active vocabulary): `Game.supplies(db)` lists `{key, name, icon, cost, desc, count, loadout}`;
   `Game.buySupply` reasons `"unknown"`, `"badCount"`, `"gold"`, `"full"`; `Game.setLoadout` reasons `"badLoadout"`, `"tooMany"`, `"unknown"`, `"notOwned"`. `startRun` copies the loadout into `run.supplies`
@@ -752,8 +761,8 @@ Three layers, one direction of trust: the wire is untrusted, the core sanitizes,
   `sanitize(record)` (a fresh clamped copy with a clean `from`, what `Game.startRun` trusts) and the player's own share
   (`own(profile)`: `profile.sharedHelper` when still owned, else the active team's leader, `default = true`; `encodeOwn`).
 - **Run and Game.** `Run.borrowedMember(record)` builds the helper member from Content (`uid = nil`, `helper = true`,
-  `borrowed = { from }`); `Run.teamMembers(profile, teamIdx, borrowed)` leaves the team's own slot 5 home and appends it
-  (an empty slots-1-to-4 team gets none). `Run.new` takes `opts.borrowed`. `Run.validate` drops a malformed `borrowed`
+  `borrowed = { from, source? }`); `Run.teamMembers(profile, teamIdx, borrowed)` builds the team's own slots 1 to 5 and appends
+  it as the sixth member (#62; a team with nobody of its own gets none). Without `borrowed` there is no helper. `Run.new` takes `opts.borrowed`. `Run.validate` drops a malformed `borrowed`
   marker and clears the uid of a marked member. `Game.startRun(db, key, seed, { helper = record })` sanitizes the record
   (refusals `"badHelper"`, `"helperTutorial"` on the tutorial run, `"noTeam"` without a leader; all before the run id is
   taken), the `runStart` event carries `helper = { from, key, level }`, `Game.borrowedHelper(run)` reads the marker and
@@ -776,9 +785,9 @@ Three layers, one direction of trust: the wire is untrusted, the core sanitizes,
   `sharedHelper`, `shareNextTeamMember`, `requestHelpers`, `helperStatusLine`, `helperCardNote`, `helperResultTitle`,
   `borrowedLine`); `D.teamPreview`, `D.restricted` (active team) and `D.startRun` pass the picked helper in `opts`.
   `UI/Screens/Home/Helpers.lua` (`HU.addHelperMethods`: `OpenHelpers`, `RefreshHelpers`, `BorrowHelper`, `UseOwnHelper`,
-  `ShareNext`, `AskHelpers`, `HelperCardClick`) is a modal in the Supplies pattern; Home's slot-5 card opens it once the
+  `ShareNext`, `AskHelpers`, `HelperCardClick`) is a modal in the Supplies pattern; Home's slot-6 card opens it once the
   roster has entries and shows the picked helper captioned "Borrowed". The battle card tooltip adds the owner line
-  (`D.borrowedLine`); Results skip the team's own slot-5 row and title the rows "helper from <name>" when `rewards.helper`
+  (`D.borrowedLine`); Results list the team's own five and title the rows "helper from <name>" when `rewards.helper`
   is set. `/pp check` lists the four `C_ChatInfo` functions, `UnitFullName`, `UnitName` and `issecretvalue` as optional,
   the two events, and whether the prefix is registered with the last send result.
 - **Emulator.** `C_ChatInfo` is modelled in `tools/emulator` (`docs/EMULATOR.md`, "Supported API"): linked worlds are
@@ -814,7 +823,7 @@ Run validation repairs those optional markers without recomputing stats.
 `Core/Upgrades.lua`, loaded after Game, exports `canLimitBreak`/`limitBreak` and `canAddPlus`/`addPlus`.
 They reject a current run, validate all costs before mutation, debit existing essences/gold once,
 and return a committed `limitBreak` or `plus` event. Profile repair bounds only known creatures'
-optional fields and preserves unknown keys. Save.CURRENT remains 8 per the shared roadmap brief.
+optional fields and preserves unknown keys. Save.CURRENT remained 8 per that roadmap brief (it is 9 since #62).
 The existing material RNG stream and floor eligibility are reused unchanged.
 
 `Game.progressionShopRows()` returns #45-compatible material rows (stable keys, material kind,
@@ -860,6 +869,32 @@ owns the socket row and pooled assist/badge picker, with small hooks into Team. 
 space names an equipped source; skills show the donor's skill level. TeamTabs appends the badge's
 letter and its tooltip includes the full bonus. Collection cards mark current-team donors A;
 battle tooltips name the inherited source. The shared helper wire stays unchanged. No new WoW API.
+
+
+## A team of six and wandering adventurers (#62)
+
+- **Shape.** `Profile.TEAM_SIZE = 5` own slots (what `profile.teams[t]` holds), `Profile.HELPER_SLOT = 6`, `Profile.ROW_SIZE = 6`
+  (the most members a run has). `Run.members(profile, uids)` builds own members and never flags a helper; `Run.teamMembers`
+  appends the borrowed member last. `Profile.helperUid` is gone. Every own-slot loop runs over `TEAM_SIZE`; every run-member loop
+  (battle cards, refreshes) runs over the members or `#S.cards`.
+- **`Core/Adventurers.lua`** (pure, after `Core/Helpers.lua`): `ns.Adventurers` and `ns.Helpers.adventurers(profile, dungeonKey, opts?)`
+  = `Adventurers.list`. It returns `Adventurers.COUNT` (3) records `{ key, level, skill, awoken, from, source = "adventurer", id }`; the
+  first five fields pass `Helpers.sanitize` unchanged, so the picker hands a record straight to `Game.startRun` as `opts.helper`.
+  A nil or unknown dungeon means the furthest open one; `opts.heroic` uses the Heroic's recommended level. Draw: rendezvous hashing
+  over the seen base forms (`RNG.seedFrom(seed, day, dungeon, key)`, the lowest three; see DESIGN "A team of six"), with fallbacks so
+  the list is never short. State: `profile.adventurers = { seed, day }` (optional; `Adventurers.repair` in `Profile.repair`), written
+  only by `Game.adventurerDay` through `Adventurers.stamp`. No clock in the core: `Home:Refresh` stamps `floor(time() / 86400)`.
+- **Battle cards** (`UI/Screens/Battle/Team.lua`): `S.cards[k]` shows `vm.team[k]` (the index every event's `slot` means). `BU.placeOf(vm, k)`
+  puts the helper in place `BU.TEAM_PLACES` (6) and everyone else in place k; `BU.placeX(place)` is the x. `refreshCard` moves a
+  card to its place by updating `c.baseX` (Present, Effects and ActiveFx read `baseX`), and `S.emptySlots[place]` dims every place
+  nobody stands in. `BU.CARD_W = 62`, `BU.CARD_GAP = 2`, `BU.HELPER_GAP = 12` (`UI/Screens/Battle.lua`).
+- **Home and Team rows.** Home: `HU.TEAM_CARD = 48`, `TEAM_CARD_GAP = 4`, `TEAM_HELPER_GAP = 12`; `team.cards[6]` is the helper card
+  (`D.pickedHelper`, else "+ Helper"), `team.cards[1..5]` the own slots. Team: `f.slots[1..5]` are armable own slots, `f.slots[6]` shows the
+  picked helper and opens Home with the helper list (`UI.Show("home", "helpers")`). `D.HELPER_TIP`, `D.HELPER_HOW` and `D.HELPER_HINT`
+  say slot 6; `D.helperHintDue` is due once `tutorial.drag` is set.
+- **Sim** (`tools/sim/sim.lua`): every row lends an adventurer (`adventurerFor`: seed 4242, day = run index, best `helperFit` of the three)
+  after `seeArrival` marks the Book with the dungeons on the way; `NOADV=1` turns it off, `SHARD=k/n` plays a slice of the rows and
+  `tools/sim/par.sh` runs the shards in parallel and merges them into the same table. Opt-in `smallteam` rows measure the small-team medal.
 
 ## Polish contracts (#53)
 

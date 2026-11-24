@@ -3,7 +3,7 @@
 # Puzzles & Peons
 
 A Puzzle & Dragons style orb puzzle RPG that runs inside the WoW Forever client. Collect murlocs, kobolds, gnolls,
-elementals, Defias, worgen and dragons, build a team of five, and fight through miniature dungeons by dragging one orb
+elementals, Defias, worgen and dragons, build a team of five with a borrowed helper, and fight through miniature dungeons by dragging one orb
 across the board. Every orb it passes swaps along the way, and matches, cascades and combos power your creatures' attacks.
 
 ## What is in it
@@ -16,7 +16,7 @@ across the board. Every orb it passes swaps along the way, and matches, cascades
 - A Heroic version of every dungeon. It opens when you earn the Cleared medal and adds one visible twist, such as Blight
   orbs falling in or a shorter move timer, for 1.5 times the XP and gold.
 - Three starter squads that play differently: Murloc family stacking, Kobold big Fire matches, and Peon rainbow matches.
-- Leader and helper skills (slot 1 and slot 5 both count), actives, and recruits that drop from defeated enemies.
+- Leader and helper skills (your slot-1 leader and the helper you borrow for slot 6 both count), actives, and recruits that drop from defeated enemies.
 - Evolution: most creatures evolve at level 12 for gold and either a boss trophy or a material of their colour. Three of
   them choose between two forms.
 - Upgrades: materials and gold raise a creature's level cap and add points to its HP, ATK and RCV.

@@ -180,15 +180,17 @@ end)
 
 ------------------------------------------------------------------------ a borrowed helper on a run
 
-T.test("a run with a borrowed helper: slot 5 stays home, the helper's stats come from Content, it earns no XP", function()
+T.test("a run with a borrowed helper (#62): slot 5 plays, the helper is slot 6, its stats come from Content, it earns no XP", function()
   local db = newDb("murloc")
   local p = db.profile
-  local ownHelper = give(db, "black_whelp", 3)
-  p.teams[1][5] = ownHelper
+  local fifth = give(db, "black_whelp", 3)
+  p.teams[1][5] = fifth
   local run, events = Game.startRun(db, "elwynn", 11, { helper = WHELP })
   T.ok(run, events)
-  T.eq(#run.team, 5)
-  local helper = run.team[5]
+  T.eq(#run.team, 6)
+  T.eq(run.team[5].uid, fifth, "the team's own slot 5 is on the run")
+  T.eq(run.team[5].helper, nil)
+  local helper = run.team[6]
   T.eq(helper.helper, true)
   T.eq(helper.uid, nil)
   T.eq(helper.key, "black_whelp")
@@ -198,8 +200,6 @@ T.test("a run with a borrowed helper: slot 5 stays home, the helper's stats come
   local s = Progression.stats("black_whelp", 7)
   T.eq({ helper.hp, helper.atk, helper.rcv }, { s.hp, s.atk, s.rcv }, "stats recomputed locally")
   T.eq(helper.cdMax, Progression.cdMax(ns.Creatures.black_whelp.active, 1))
-  -- The player's own slot-5 creature is not on the run.
-  for _, m in ipairs(run.team) do T.ok(m.uid ~= ownHelper) end
   T.eq(events[1].type, "runStart")
   T.eq(events[1].helper, { from = "Gromm Stonebreaker", key = "black_whelp", level = 7 })
   T.eq(Game.borrowedHelper(run), { from = "Gromm Stonebreaker", key = "black_whelp", level = 7, skill = 1 })
@@ -207,19 +207,18 @@ T.test("a run with a borrowed helper: slot 5 stays home, the helper's stats come
   local defs = ns.Skills.leaderDefs(run)
   T.eq(#defs, 2)
   T.eq(defs[2], ns.Leaders[ns.Creatures.black_whelp.leader])
-  -- Finishing: the borrowed one gets nothing, the creature left at home gets camp XP, nothing joins the collection.
-  local before, count = p.collection[ownHelper].level, 0
+  -- Finishing: the borrowed one gets nothing and nothing joins the collection; slot 5 earned run XP with the team.
+  local count = 0
   for _ in pairs(p.collection) do count = count + 1 end
-  local xpBefore = p.collection[ownHelper].xp
-  db.run.earned.xp = 100   -- as if floors had been cleared: an abandon pays half, so camp XP flows
+  local xpBefore = p.collection[fifth].xp + p.collection[fifth].level * 1000
+  db.run.earned.xp = 100   -- as if floors had been cleared: an abandon pays half
   Game.abandonRun(db)
   local r = db.lastResult
   T.eq(r.helper, { from = "Gromm Stonebreaker", key = "black_whelp", level = 7, skill = 1 })
   local n = 0
   for _ in pairs(p.collection) do n = n + 1 end
   T.eq(n, count, "no new collection entry")
-  T.ok(r.camp.count >= 1)
-  T.ok(p.collection[ownHelper].xp > xpBefore or p.collection[ownHelper].level > before, "the own helper got camp XP")
+  T.ok(p.collection[fifth].xp + p.collection[fifth].level * 1000 > xpBefore, "slot 5 got the team's XP")
   for _, lu in ipairs(r.levelUps) do T.ok(lu.uid ~= nil) end
 end)
 
@@ -243,11 +242,14 @@ T.test("startRun refuses a bad helper, a helper on the tutorial run, and a helpe
   p.tutorial.drag = false
   T.eq({ Game.startRun(db, "elwynn", 11, { helper = WHELP }) }, { nil, "helperTutorial" })
   p.tutorial.drag = true
-  -- Only slot 5 filled: the borrowed helper would have no leader.
+  -- Nobody of the player's own: the borrowed helper would have no one to help.
   local only = p.teams[1][1]
-  p.teams[1] = { nil, nil, nil, nil, only }
+  p.teams[1] = {}
   T.eq({ Game.startRun(db, "elwynn", 11, { helper = WHELP }) }, { nil, "noTeam" })
   T.eq(p.nextRunId, 1)
+  -- Only slot 5 filled (#62): slot 5 is an own slot, so its creature plays (and leads), with the helper beside it.
+  p.teams[1] = { nil, nil, nil, nil, only }
+  T.eq(#ns.Run.teamMembers(p, nil, Helpers.sanitize(WHELP)), 2)
   -- The helper rides in opts, so a Heroic helper run works the same way.
   p.teams[1] = { only }
   p.dungeons.elwynn.unlocked = true
