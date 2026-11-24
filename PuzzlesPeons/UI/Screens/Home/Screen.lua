@@ -215,6 +215,8 @@ local function create(parent)
   if HU.addSectionMethods then HU.addSectionMethods(f) end
   -- #67: today's daily dungeon, a banner in the Continue banner's place and its panel (Home/Daily.lua).
   if HU.addDailyMethods then HU.addDailyMethods(f) end
+  -- #73: a holiday event's banner beside the daily's and its panel (Home/Events.lua).
+  if HU.addEventMethods then HU.addEventMethods(f) end
   -- Guild helpers (#39): a new or changed helper from a guildmate updates the slot-5 card and the open panel.
   if ns.HelperNet and ns.HelperNet.OnChange then
     ns.HelperNet.OnChange(function()
@@ -350,6 +352,7 @@ local function create(parent)
       self.next:Hide()
       self:ClosePicker()
       if self.RefreshDaily then self:RefreshDaily(nil) end
+      if self.RefreshEvent then self:RefreshEvent(nil) end
       self.problem:SetText("Puzzles & Peons could not load its game data.\n\n" .. tostring(ns.loadError or "") ..
         "\n\nYour saved progress was not changed.")
       return
@@ -377,11 +380,13 @@ local function create(parent)
 
     -- #67: with no run in progress, today's daily takes the banner's place (nil when it hides).
     local daily = (not run) and self.DailyInfo and self:DailyInfo() or nil
+    -- #73: a holiday event shares that row: beside the daily, or across it alone.
+    local event = (not run) and self.EventInfo and self:EventInfo() or nil
     -- Top down: banner, dungeon list, contract panel. Returns where each starts and where the stack ends.
     local function stack(gap)
       local y = -G - 26
       local bannerY = y
-      if run or daily then y = y - BANNER_H - 4 end
+      if run or daily or event then y = y - BANNER_H - 4 end
       local listY = y
       y = y - LIST_H - gap
       local contractY = y
@@ -410,7 +415,12 @@ local function create(parent)
     else
       self.continue:Hide()
     end
-    if self.RefreshDaily then self:RefreshDaily(daily and bannerY or nil, daily) end
+    local dailyW = (daily and event) and math.floor((INNER - 4) * 0.5) or INNER
+    if self.RefreshDaily then self:RefreshDaily(daily and bannerY or nil, daily, dailyW) end
+    if self.RefreshEvent then
+      local x = daily and (G + dailyW + 4) or G
+      self:RefreshEvent(event and bannerY or nil, event, x, daily and (INNER - dailyW - 4) or INNER)
+    end
     self.list:ClearAllPoints()
     self.list:SetPoint("TOPLEFT", G, listY)
     -- #70: grouped into Dungeons and Zones once a zone is open (UI/Data/Zones.lua), else the chain alone.
@@ -518,6 +528,7 @@ local function show(f, what)
   f:CloseSupplies()
   if f.CloseHelpers then f:CloseHelpers() end
   if f.CloseDaily then f:CloseDaily(true) end
+  if f.CloseEvent then f:CloseEvent(true) end
   clearHighlight(f)
   -- A Heroic run in progress (after a /reload, say): its card shows the side being played.
   local run = UI.Data.run()
@@ -526,9 +537,13 @@ local function show(f, what)
   focusList(f)
   -- The panel itself (it has an empty state): HelperCardClick would send an empty roster back to the Team screen.
   if what == "helpers" and f.OpenHelpers then f:OpenHelpers() end
+  -- #73: Home's first show of the WoW day stamps the Innkeeper's Ledger and opens its page (UI/Ledger.lua); Home repaints
+  -- under the page, so the gold and supplies it paid show at once.
+  if ns.LedgerUI then W.Safe(function() if ns.LedgerUI.Check() then f:Refresh() end end) end
 end
 
 local function hide(f)
+  if ns.LedgerUI then ns.LedgerUI.Close() end -- #73
   f.message:Clear()
   f:ClosePicker()
   f:CloseSupplies()

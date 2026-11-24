@@ -40,10 +40,14 @@ Core\Helpers.lua
 Core\Adventurers.lua
 Core\Latent.lua
 Core\Awoken.lua
+# #74: release and the Quartermaster
+Core\Commendations.lua
 # #67: the daily dungeons (Elemental Invasions, the Vault, the Faire)
 Core\Daily.lua
 # #70: zones, optional stage chains beside the dungeon chain (the contract is in Core/Zones.lua)
 Core\Zones.lua
+Core\Events.lua
+Core\Ledger.lua
 
 # Content (pure data)
 Content\AssetIds.lua
@@ -59,10 +63,12 @@ Content\Items.lua
 Content\RagefireStockade.lua
 Content\Zones.lua
 Content\ZonesB.lua
+Content\Events.lua
 Content\TeamBadges.lua
 Content\Evolutions.lua
 Content\EvolutionSkills.lua
 Content\Shop.lua
+Content\Quartermaster.lua
 Content\PrizeQuips.lua
 Content\Latents.lua
 Content\StageArt.lua
@@ -85,6 +91,8 @@ UI\Data\Awakenings.lua
 UI\Data\Book.lua
 UI\Data\Economy.lua
 UI\Data\Daily.lua
+UI\Data\Events.lua
+UI\Data\Ledger.lua
 UI\Data\Rank.lua
 UI\Data\Bounties.lua
 UI\Data\Draws.lua
@@ -95,6 +103,7 @@ UI\Data\Latents.lua
 UI\Data\Features.lua
 UI\HelperNet.lua
 UI\Data\Shop.lua
+UI\Data\Commendations.lua
 UI\Sequencer.lua
 UI\Sound.lua
 UI\OrbArt.lua
@@ -104,6 +113,7 @@ UI\BoardHazards.lua
 UI\BoardCellFx.lua
 UI\MainFrame.lua
 UI\Toasts.lua
+UI\Ledger.lua
 UI\Earn.lua
 UI\SelfCheck.lua
 UI\Screens\Home.lua
@@ -111,6 +121,7 @@ UI\Screens\Home\LeaderNote.lua
 UI\Screens\Home\Dungeons.lua
 UI\Screens\Home\Stages.lua
 UI\Screens\Home\Daily.lua
+UI\Screens\Home\Events.lua
 UI\Screens\Home\List.lua
 UI\Screens\Home\Sections.lua
 UI\Screens\Home\Contracts.lua
@@ -124,6 +135,7 @@ UI\Screens\Starter.lua
 UI\Screens\TeamUpgrades.lua
 UI\Screens\TeamTactics.lua
 UI\Screens\TeamLatents.lua
+UI\Screens\TeamRelease.lua
 UI\Screens\Team.lua
 UI\Screens\Book.lua
 UI\Screens\Dungeons.lua

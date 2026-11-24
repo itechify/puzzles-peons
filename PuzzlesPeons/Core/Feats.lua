@@ -52,10 +52,11 @@ end
 function Feats.list(db, bestCombo)
   local p = db.profile
   local book = ns.Book.counts(p)
-  local evolved = 0
+  -- Different creatures: #74 keeps duplicates as spare copies, so two copies evolved into the same form count once.
+  local evolved, forms = 0, {}
   for _, entry in pairs(p.collection) do
     local c = ns.Creatures[entry.key]
-    if c and c.evolvedFrom then evolved = evolved + 1 end
+    if c and c.evolvedFrom and not forms[entry.key] then forms[entry.key], evolved = true, evolved + 1 end
   end
   local rows, heroicWins, heroicTotal = dungeonCounts(p)
   local values = { seen = book.seen, owned = book.owned, seenAll = book.seen, heroics = heroicWins,

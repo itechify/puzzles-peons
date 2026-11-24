@@ -1725,7 +1725,7 @@ const nextLine = (qa) => (qa.lua1(`return ${HOME}.next:IsVisible()`) ? plain(qa.
 const goalOf = (qa) => qa.lua1('local g = PP_NS.Game.nextGoal(PuzzlesPeonsDB); return g.kind .. "|" .. g.text .. "|" .. tostring(g.target)').split('|');
 // Home's stacked pieces must not touch each other (measured, at whatever state the screen is in).
 function checkHomeLayout(qa, where) {
-  const parts = ['continue', 'dailyBanner', 'list', 'contract', 'next', 'helperHint', 'team'];   // #67: the daily banner
+  const parts = ['continue', 'dailyBanner', 'eventBanner', 'list', 'contract', 'next', 'helperHint', 'team'];   // #67, #73: the top row
   const rects = parts.map((p) => [p, rectOf(qa, `${HOME}.${p}`)]).filter(([, r]) => r);
   for (let i = 0; i < rects.length; i++) {
     for (let j = i + 1; j < rects.length; j++) {
@@ -4782,7 +4782,9 @@ const EXPECT_BOOK = `local ns = PP_NS; local p = PuzzlesPeonsDB.profile
     end
     return false
   end
-  local function listed(key) local c = ns.Creatures[key]; return (not c.retired) or inColl(key) end
+  -- #73: a holiday event's limited recruit is listed once seen.
+  local function listed(key) local c = ns.Creatures[key]
+    return ((not c.retired) or inColl(key)) and ((not c.limited) or inColl(key) or (p.seen and p.seen[key] == true)) end
   local function state(key) if ownedLine(key) then return "owned" elseif p.seen and p.seen[key] == true then return "seen" end return "unknown" end
   local function tally(g, key) local s = state(key); g.t = g.t + 1; if s ~= "unknown" then g.s = g.s + 1 end; if s == "owned" then g.o = g.o + 1 end end
   local function fmt(g) return g.o .. "/" .. g.t .. "/" .. g.s end
@@ -4798,7 +4800,7 @@ const EXPECT_BOOK = `local ns = PP_NS; local p = PuzzlesPeonsDB.profile
   local function floorCreatures(dk)
     local out = {}
     local specs = {}
-    if ns.Zones.isZone(dk) then
+    if ns.Zones.isZone(dk) or ns.Events.isEvent(dk) then
       for _, st in ipairs(ns.Stages.list(dk)) do for _, spec in ipairs(st.floors) do specs[#specs + 1] = spec end end
     else
       specs = ns.Dungeons[dk].floors
@@ -4818,7 +4820,9 @@ const EXPECT_BOOK = `local ns = PP_NS; local p = PuzzlesPeonsDB.profile
     return out
   end
   local anywhere = {}
-  for _, dk in ipairs(ns.Zones.listed()) do for key in pairs(floorCreatures(dk)) do anywhere[key] = true end end
+  local places = ns.Zones.listed()
+  for _, dk in ipairs(ns.Events.dungeons()) do places[#places + 1] = dk end -- #73
+  for _, dk in ipairs(places) do for key in pairs(floorCreatures(dk)) do anywhere[key] = true end end
   local groupsOut = {}
   local starters = { t = 0, o = 0, s = 0 }
   for _, sq in ipairs(ns.Starters.order) do for _, key in ipairs(ns.Starters[sq].members) do
@@ -4827,7 +4831,7 @@ const EXPECT_BOOK = `local ns = PP_NS; local p = PuzzlesPeonsDB.profile
     while to do tally(starters, to); to = ns.Creatures[to].evolvesTo end
   end end
   groupsOut[#groupsOut + 1] = "Starter squads:" .. fmt(starters)
-  for _, dk in ipairs(ns.Zones.listed()) do
+  for _, dk in ipairs(places) do
     local g = { t = 0, o = 0, s = 0 }
     local set = floorCreatures(dk)
     for key in pairs(floorCreatures(dk)) do
@@ -4836,7 +4840,8 @@ const EXPECT_BOOK = `local ns = PP_NS; local p = PuzzlesPeonsDB.profile
       while to and not anywhere[to] do set[to] = true; to = ns.Creatures[to].evolvesTo end
     end
     for key in pairs(set) do if listed(key) then tally(g, key) end end
-    groupsOut[#groupsOut + 1] = ns.Dungeons[dk].name .. ":" .. fmt(g)
+    -- #73: an event's group shows once its recruit is seen (the Book leaves out empty groups).
+    if g.t > 0 or not ns.Events.isEvent(dk) then groupsOut[#groupsOut + 1] = ns.Dungeons[dk].name .. ":" .. fmt(g) end
   end
   return fmt(all) .. "|" .. table.concat(famOut, ";") .. "|" .. table.concat(groupsOut, ";")`;
 const expectBook = (qa) => {
@@ -6899,7 +6904,7 @@ scenario('recruit', 'recruit draws (#43, #55) through the real UI: the Recruit n
   qa.check(qa.lua1(`return ${RECRUIT}.pityText:GetText()`) === 'A 3-star is certain within 15 draws.' && drawsState(qa) === '4/0', `and the count starts over (${drawsState(qa)})`);
   qa.check(candles(qa) === 6, `6 Candles left (${candles(qa)})`);
 
-  // --- A duplicate (the generator set to give a creature already owned): a skill level, like a drop.
+  // --- #74: a duplicate raises the owned creature's skill and adds a spare copy.
   const dupSeed = qa.lua1(`local D = PP_NS.Draws; local pool = D.pool(); local p = PuzzlesPeonsDB.profile
     for seed = 1, 5000 do
       local key = D._roll(pool, PP_NS.RNG.new(seed), nil)
@@ -6911,8 +6916,8 @@ scenario('recruit', 'recruit draws (#43, #55) through the real UI: the Recruit n
     qa.clickRegion(`${RECRUIT}.draw`, 'Turn');
     qa.advance(SHOW_MS);
     rv = revealText(qa);
-    qa.check(new RegExp('^' + dupSeed.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ' \\| You own it already\\. / Skill Lv 1').test(rv) && owned(qa) === n,
-      `a duplicate raises the skill and adds no second copy (${rv})`);
+    qa.check(new RegExp('^' + dupSeed.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ' \\| You own it already\\. / Skill Lv 1').test(rv) && owned(qa) === n + 1,
+      `a duplicate raises the skill and adds a spare copy (${rv})`);
     backToMachine(qa);
     // Only 1 Candle is left: Turn refuses.
     qa.check(candles(qa) === 1 && qa.lua1(`return ${RECRUIT}.draw.ppDisabled`) === true, 'with 1 Candle left Turn is off');
@@ -9674,6 +9679,183 @@ const dailyScenario = (ctx, scale) => {
 scenario('daily', 'DAILY DUNGEONS (#67) through the real UI: the banner and its countdown, the tiers and their gates, each weekday\'s daily arriving and leaving at the reset on its own, a run that crosses the reset, the borrowed scenery, a Lesser win that pays the daily\'s Candle and essence, the Vault\'s gold and the Faire\'s XP in and out of its week', (ctx) => dailyScenario(ctx, 1));
 scenario('dailySmall', 'the same at UI scale 0.64', (ctx) => dailyScenario(ctx, 0.64));
 
+// ---- The Innkeeper's Ledger (#73): the daily login bonus. This world keeps the ledger's daily stamp on (QA's `ledger`
+// option; the older scenarios run with it off). The first Home of a WoW day stamps the next line and opens the page: the
+// stamp plays and a click skips it, a click closes the page, the same day stamps nothing more, a missed day pauses the
+// ledger, day 7 pays a Candle, and the page turns. The reward is in the save before the page plays (a /reload mid-stamp
+// keeps it and does not stamp again).
+const LEDGER_T0 = Date.UTC(2026, 10, 24) / 1000 + 18 * 3600;   // 2026-11-24 18:00 UTC, three hours past the daily reset
+const ledgerScenario = (ctx, scale) => {
+  const qa = ctx.make({ seed: 7301 + (scale === 1 ? 0 : 1), uiScale: scale, anim: 'full', serverTime: LEDGER_T0, ledger: true });
+  const L = 'PP_NS.LedgerUI';
+  const shown = () => qa.lua1(`return ${L}.IsShown()`) === true;
+  const playing = () => qa.lua1(`return ${L}.frame ~= nil and ${L}.frame.timeline:IsPlaying()`) === true;
+  const stamps = () => qa.lua1('local l = PuzzlesPeonsDB.profile.ledger; return l and l.stamps or 0');
+  const today = () => plain(qa.lua1(`return ${L}.frame.panel.today:GetText()`));
+  const fits = (expr) => qa.lua1(`local f = ${expr}; return (f:GetStringWidth() or 0) <= f:GetWidth() + 0.5`) === true;
+  const reopen = () => { qa.w.runSlash('/pp'); qa.advance(200); qa.open(); qa.advance(100); };
+  const nextDay = (days = 1) => { qa.w.advanceServerTime(days * 86400); reopen(); };
+  const finish = () => { if (shown() && playing()) qa.clickRegion(`${L}.frame.panel`, 'the ledger (skip)'); };
+  const close = () => { if (shown()) qa.clickRegion(`${L}.frame.panel.ok`, 'Continue'); };
+  qa.chooseStarter('murloc');
+  // The starter's first Home: day 1 stamped and paid before anything plays.
+  qa.check(shown(), 'the first Home of the day opens the ledger');
+  qa.check(stamps() === 1, `day 1 is stamped (${stamps()})`);
+  qa.check(qa.lua1('return PuzzlesPeonsDB.profile.gold') >= 250, 'its 250 gold is already in the save');
+  qa.check(playing(), 'the stamp plays');
+  qa.check(qa.containing("The Innkeeper's Ledger").length > 0, 'the page has its title');
+  finish();
+  qa.check(shown() && !playing(), 'a click skips the stamp to its end and keeps the page');
+  qa.check(today() === 'Today: 250 gold', `the page says what today paid (${today()})`);
+  qa.check(qa.lua1(`return ${L}.frame.panel.cells[1].seal:IsShown()`) === true, "day 1 carries the innkeeper's seal");
+  for (let d = 1; d <= 7; d++) qa.check(fits(`${L}.frame.panel.cells[${d}].what`), `day ${d}'s words fit their cell`);
+  qa.check(fits(`${L}.frame.panel.today`), 'the today line fits');
+  qa.hoverSweep();
+  qa.unhover();
+  qa.checkIdle('the ledger page open after its stamp');
+  qa.clickRegion(`${L}.frame`, 'the dimmed window (close)');
+  qa.check(!shown(), 'a click after the stamp closes the page');
+  qa.check(qa.screen() === 'home', 'Home is under it');
+  const homeGold = () => Number(plain(qa.lua1(`return ${HOME}.gold.text:GetText()`)).replace(/[^0-9]/g, ''));
+  qa.check(homeGold() === qa.lua1('return PuzzlesPeonsDB.profile.gold'), `Home's gold shows what the ledger paid (${homeGold()})`);
+  // The same day: nothing more.
+  reopen();
+  qa.check(!shown() && stamps() === 1, 'reopening the window the same day stamps nothing');
+  // Day 2 the next morning, after the reset: two potions.
+  nextDay();
+  qa.check(shown() && stamps() === 2, `the next day stamps day 2 (${stamps()})`);
+  finish();
+  qa.check(today() === 'Today: 2 Minor Healing Potions', `day 2 pays two potions (${today()})`);
+  qa.check(qa.lua1('return PuzzlesPeonsDB.profile.bag.minor_healing_potion') === 2, 'they are in the bag');
+  close();
+  qa.check(homeGold() === qa.lua1('return PuzzlesPeonsDB.profile.gold'), "Home's gold still matches the save");
+  // Three days away: the ledger waits on day 3.
+  nextDay(3);
+  qa.check(stamps() === 3, `a missed day pauses the ledger: day 3 now (${stamps()})`);
+  finish();
+  qa.check(/^Today: an? .+/.test(today()), `day 3 pays an essence (${today()})`);
+  close();
+  // A /reload while today's stamp plays: the reward stays, and no second stamp.
+  nextDay();
+  qa.check(stamps() === 4 && playing(), 'day 4 stamps and plays');
+  const gold4 = qa.lua1('return PuzzlesPeonsDB.profile.gold');
+  qa.reload();
+  qa.open();
+  qa.advance(300);
+  qa.check(stamps() === 4 && qa.lua1('return PuzzlesPeonsDB.profile.gold') === gold4 && !shown(),
+    'after a /reload mid-stamp the reward stands and nothing stamps twice');
+  for (const want of [5, 6]) { nextDay(); finish(); qa.check(stamps() === want, `day ${want}`); close(); }
+  // Day 7: a Candle.
+  const balance = qa.lua1('return PP_NS.Economy.balance(PuzzlesPeonsDB)');
+  nextDay();
+  finish();
+  qa.check(qa.lua1('return PP_NS.Economy.balance(PuzzlesPeonsDB)') === balance + 1, 'day 7 pays a Candle');
+  qa.check(today() === 'Today: 1 Candle', `the page says so (${today()})`);
+  qa.check(/a new page starts/.test(plain(qa.lua1(`return ${L}.frame.panel.next:GetText()`))), 'and that a new page starts tomorrow');
+  close();
+  nextDay();
+  finish();
+  qa.check(stamps() === 8 && qa.lua1('return PP_NS.UI.Data.ledger().page') === 2 && today() === 'Today: 250 gold',
+    'the page turns: page 2 starts again at day 1');
+  close();
+  qa.checkIdle('home idle after the ledger');
+};
+scenario('ledger', "THE INNKEEPER'S LEDGER (#73) through the real UI: the first Home of each WoW day stamps the next line with its animation, a click skips and a click closes, the same day stamps nothing, a missed day pauses, a /reload mid-stamp keeps the reward, day 7 pays a Candle and the page turns", (ctx) => ledgerScenario(ctx, 1));
+scenario('ledgerSmall', 'the same at UI scale 0.64', (ctx) => ledgerScenario(ctx, 0.64));
+
+// ---- Seasonal holiday events (#73): Hallow's End, the Feast of Winter Veil and the Lunar Festival. Each shows only inside
+// its window, arriving and leaving at the daily reset with Home open. Its banner shares the top row with the daily's; its
+// panel lists the three stages. A stage run plays on the festival's painted stage, pays its yearly Candle and the gift;
+// the next stage opens; and outside the window the dungeon does not start.
+const evAt = (y, m, d, hour = 18) => Date.UTC(y, m - 1, d) / 1000 + hour * 3600;
+const eventsScenario = (ctx, scale) => {
+  const qa = ctx.make({ seed: 7310 + (scale === 1 ? 0 : 1), uiScale: scale, anim: 'minimal', serverTime: evAt(2026, 10, 17) });
+  qa.chooseStarter('peon');
+  const EB = `${HOME}.eventBanner`, DB = `${HOME}.dailyBanner`, EP = `${HOME}.eventPanel`;
+  const eventTitle = () => plain(qa.lua1(`return ${EB}:IsVisible() and ${EB}.title:GetText() or ""`));
+  const panelOpen = () => qa.lua1(`return ${EP} ~= nil and ${EP}:IsVisible()`) === true;
+  const openPanel = () => { if (!panelOpen()) qa.clickRegion(EB, 'event banner'); };
+  const rowState = (i) => qa.lua1(`local r = ${EP}.rows[${i}]; return r.name:GetText() .. ":" .. r.start.label:GetText()`);
+  const fits = (expr) => qa.lua1(`local f = ${expr}; return (f:GetStringWidth() or 0) <= f:GetWidth() + 0.5`) === true;
+  const liveAt = (t) => { qa.w.setServerTime(t); toHome(qa); return eventTitle(); };
+  qa.lua1(`local p = PuzzlesPeonsDB.profile; p.tutorial.drag = true; p.tutorial.helperHint = true
+    for _, k in ipairs({ "elwynn", "westfall" }) do p.dungeons[k] = { unlocked = true, clears = 1 }; PP_NS.Stages.markCleared(p.dungeons[k], k) end
+    p.dungeons.ragefire = { unlocked = true, clears = 0 }; PP_PROBE.setLevels(20); return 1`);
+  toHome(qa);
+  qa.check(eventTitle() === '', "the day before Hallow's End: no event banner");
+  const full = rectOf(qa, DB);
+  // Hallow's End arrives at the reset on Oct 18 with Home open (the daily banner's reset timer refreshes the screen).
+  qa.w.setServerTime(evAt(2026, 10, 18, 15) - 30);
+  toHome(qa);
+  qa.w.setServerTime(evAt(2026, 10, 18, 15) + 1);
+  qa.advance(31000);
+  qa.check(eventTitle() === "Hallow's End", `Hallow's End arrives at the reset on its own (${eventTitle()})`);
+  const d = rectOf(qa, DB), e = rectOf(qa, EB);
+  qa.check(d && e && d.r <= e.l + 0.5 && Math.abs(d.t - e.t) < 1 && (d.r - d.l) < (full.r - full.l) * 0.6, 'the daily and the event share the top row, side by side');
+  qa.check(fits(`${EB}.title`) && fits(`${DB}.title`), 'both banner names fit');
+  const left = qa.lua1(`return ${EB}.left:GetText()`);
+  qa.check(left === '15 days left', `the event counts its days (${left})`);
+  checkHomeLayout(qa, 'home with the daily and event banners');
+  qa.check(/Shrieking Banshee/.test(qa.tipOf(EB)), 'the banner tooltip names the limited recruit');
+  qa.unhover();
+  openPanel();
+  qa.check(panelOpen(), 'the banner opens the event panel');
+  qa.check(rowState(1) === 'Agamand Mills:Start' && rowState(2) === 'Brill Graveyard:Locked' && rowState(3) === 'The Wickerman:Locked',
+    `three stages, the first open (${rowState(1)} ${rowState(2)} ${rowState(3)})`);
+  qa.check(/This year: 1 Candle/.test(plain(qa.lua1(`return ${EP}.rows[1].detail:GetText()`))), 'the first stage says what it pays this year');
+  for (let i = 1; i <= 3; i++) qa.check(fits(`${EP}.rows[${i}].detail`) && fits(`${EP}.rows[${i}].name`), `stage row ${i} fits`);
+  qa.check(fits(`${EP}.gift`), 'the gift line fits');
+  qa.check(qa.lua1(`return ${EP}.recruitText:GetText()`).includes('Shrieking Banshee'), 'the panel shows the recruit');
+  qa.hoverSweep();
+  qa.unhover();
+  qa.checkIdle('home idle with the event banner and panel');
+  // The first stage through Start: the festival's painted stage, a normal win, the yearly Candle and the gift.
+  qa.clickRegion(`${EP}.rows[1].start`, 'Agamand Mills Start');
+  qa.advance(1500);
+  qa.check(qa.screen() === 'battle' && qa.lua1('return PuzzlesPeonsDB.run.dungeon') === 'event_hallows_end', 'Start plays the event');
+  qa.check(qa.lua1('return PuzzlesPeonsDB.run.event.year') === 2026, 'the run carries its event year');
+  const look = qa.lua1(`local S = PP_NS.Screens.battle._state(); local o = {}
+    for li, l in ipairs(S.layers) do o[li] = (l.tex:match("([%w_]+)$") or "?") end return (S.layersPainted and "painted:" or "fallback:") .. table.concat(o, ",")`);
+  qa.check(look === 'painted:hallows_end_far,hallows_end_mid,hallows_end_floor', `Hallow's End has its own painted stage (${look})`);
+  const r1 = qa.playRun({ stats: ctx.stats });
+  qa.check(r1.result === 'victory', `the stage is won (${r1.result})`);
+  qa.check(qa.lua1(`local r = PuzzlesPeonsDB.lastResult; local ev, fc = 0, 0
+    for _, g in ipairs(r.currency and r.currency.grants or {}) do if g.source == "event" then ev = ev + g.amount elseif g.source == "firstClear" then fc = fc + g.amount end end
+    return ev == 1 and fc == 0 and r.eventGift ~= nil and r.unlockedStage == "brill_graveyard"`) === true,
+    'the win pays the yearly event Candle (no one-time first-clear Candle), the gift, and opens the next stage');
+  qa.check(qa.containing('Treat Bag:').length > 0, 'Results names the Treat Bag');
+  qa.leaveResults('Run again');
+  qa.check(qa.screen() === 'battle' && qa.lua1('local r = PuzzlesPeonsDB.run; return r and (r.dungeon .. ":" .. tostring(r.stage))') === 'event_hallows_end:agamand_mills',
+    'Run again replays the same event stage (it takes the clock like a daily)');
+  qa.lua1('PP_NS.Game.abandonRun(PuzzlesPeonsDB); PP_NS.Game.ackResult(PuzzlesPeonsDB); PP_NS.UI.Show("home"); return 1');
+  toHome(qa);
+  openPanel();
+  qa.check(rowState(1) === 'Agamand Mills:Replay' && rowState(2) === 'Brill Graveyard:Start', `the next stage opens (${rowState(1)} ${rowState(2)})`);
+  qa.check(qa.lua1(`return ${EP}.rows[1].tick:IsShown()`) === true, 'the won stage carries a tick');
+  // Its last day, and gone at the reset after it; it no longer starts.
+  qa.check(liveAt(evAt(2026, 11, 1)) === "Hallow's End", 'Nov 1 is its last day');
+  qa.check(liveAt(evAt(2026, 11, 2)) === '', "Nov 2: Hallow's End has left");
+  qa.check(qa.lua1('return PP_NS.UI.Data.startEvent("event_hallows_end", "agamand_mills") == nil') === true, 'and its dungeon no longer starts');
+  qa.check((rectOf(qa, DB).r - rectOf(qa, DB).l) > (full.r - full.l) - 1, 'the daily banner has the row to itself again');
+  // Winter Veil, across New Year, and the Lunar Festival by the lunar new year (2027: Feb 6).
+  for (const [t, want, what] of [[evAt(2026, 12, 15), '', 'Dec 15'], [evAt(2026, 12, 16), 'Winter Veil', 'Dec 16'],
+    [evAt(2027, 1, 2), 'Winter Veil', 'Jan 2'], [evAt(2027, 1, 3), '', 'Jan 3'], [evAt(2027, 2, 4), '', 'Feb 4'],
+    [evAt(2027, 2, 5), 'Lunar Festival', 'Feb 5'], [evAt(2027, 2, 19), 'Lunar Festival', 'Feb 19'], [evAt(2027, 2, 20), '', 'Feb 20']]) {
+    const got = liveAt(t);
+    qa.check(got === want, `${what}: ${want || 'no event'} (${got})`);
+    if (want) {
+      openPanel();
+      qa.check(panelOpen() && fits(`${EP}.gift`), `${what}: the panel and its gift line`);
+      for (let i = 1; i <= 3; i++) qa.check(fits(`${EP}.rows[${i}].detail`), `${what}: stage row ${i} fits`);
+      checkHomeLayout(qa, `home on ${what}`);
+    }
+  }
+  qa.checkIdle('home idle after the events');
+  ctx.info.push(`event stage ${r1.moves} moves`);
+};
+scenario('events', "SEASONAL EVENTS (#73) through the real UI: each festival shows only inside its window and arrives at the reset on its own, its banner beside the daily one, its panel and stages, a stage won on the festival's painted stage that pays its yearly Candle and gift and opens the next, and a dungeon that stops starting when the festival leaves", (ctx) => eventsScenario(ctx, 1));
+scenario('eventsSmall', 'the same at UI scale 0.64', (ctx) => eventsScenario(ctx, 0.64));
+
 scenario('bountiesFeats', 'weekly posters and Feats through Home, real clears, an achievement alert and the server reset', (ctx) => {
   const qa = ctx.make({ seed: 6804 });
   qa.w.setServerTime(CANDLE_T0);
@@ -9930,6 +10112,89 @@ scenario('zonesB', 'Duskwood and the Wetlands open after the Deadmines, show sta
   }
   qa.check(qa.lua1(`local place = PP_NS.Book.places(PuzzlesPeonsDB.profile, "bluegill_oracle", true)[1]
     return place and place.name == "The Wetlands: Menethil Harbor" and place.base == 0.15`) === true, 'the Book points to Menethil Harbor');
+});
+
+scenario('commendations', 'release single and bulk copies with protection and confirmation, then buy and see the Quartermaster rotate', (ctx) => {
+  const reset = 5 * 86400 + 15 * 3600 + 3000 * 604800;
+  const qa = ctx.make({ seed: 7474, serverTime: reset - 120 });
+  qa.chooseStarter('kobold');
+  const panel = `${TEAMS}.releasePanel`;
+  const fixture = `local p = PuzzlesPeonsDB.profile; local add = PP_NS.Profile.addCreature
+    PP_RELEASE = { single = add(p, "harvest_golem"), bulk1 = add(p, "hogger"), bulk2 = add(p, "hogger"),
+      team = add(p, "harvest_golem"), helper = add(p, "harvest_golem"), last = add(p, "timber_wolf"),
+      contract = add(p, "defias_pillager") }
+    add(p, "defias_pillager"); add(p, "hogger")
+    p.teams[5][1] = PP_RELEASE.team; p.sharedHelper = PP_RELEASE.helper
+    p.contract = { key = "defias_pillager", progress = 1, need = 3 }
+    for i = 1, 94 do add(p, "gnoll_shaman") end
+    return 1`;
+  qa.lua1(fixture);
+  const balance = () => qa.lua1('return PuzzlesPeonsDB.profile.commendations or 0');
+  const candles = () => qa.lua1('return PP_NS.Economy.balance(PuzzlesPeonsDB)');
+  const before = candles();
+  qa.mustClickText('Team');
+  qa.check(qa.containing('Collection over 100').length === 1, 'the oversized collection gets a release reminder');
+  qa.clickRegion(`${TEAMS}.collectionBar.chips[2]`, 'show the Frost collection');
+  qa.check(qa.lua1(`local f = ${TEAMS}
+    return f.collectionTitle:GetLeft() + f.collectionTitle:GetStringWidth() < f.collectionBar:GetLeft()
+      and f.releaseButton:GetTop() < f.grid:GetBottom()
+      and f.releaseButton:GetBottom() > PP_NS.UI.frame.nav:GetTop()`) === true,
+    'the filtered count, collection controls and release button fit above navigation');
+  qa.clickRegion(`${TEAMS}.collectionBar.chips[2]`, 'show the whole collection again');
+  qa.clickRegion(`${TEAMS}.releaseButton`, 'open release');
+  const item = (key) => `(function() for _, r in ipairs(${panel}.list.items) do if r.uid == PP_RELEASE.${key} then return r end end end)()`;
+  for (const [key, reason] of Object.entries({
+    team: 'On a saved team', helper: 'Shared as your helper', contract: 'Active contract', last: 'Last of its line',
+  })) {
+    qa.check(qa.lua1(`return ${item(key)}.reason`) === reason, `${key} is protected`);
+  }
+  const pick = (key) => {
+    const index = qa.lua1(`for i, c in ipairs(${panel}.list.cells) do
+      if c:IsVisible() and c.item.uid == PP_RELEASE.${key} then return i end end`);
+    if (qa.check(!!index, `${key} is visible`)) qa.clickRegion(`${panel}.list.cells[${index}].action`, key);
+  };
+  const clickRelease = () => qa.mustClickText('Release'); // the confirmation covers the Team controls
+  pick('single');
+  qa.check(qa.containing('gone for good').length === 1 && balance() === 0, 'single release is quoted before commitment');
+  qa.mustClickText('Cancel');
+  qa.check(balance() === 0, 'cancel leaves the balance alone');
+  pick('single');
+  clickRelease();
+  qa.check(balance() === 1, 'single release pays one Commendation');
+  qa.clickRegion(`${panel}.bulkButton`, 'bulk release');
+  pick('bulk1');
+  pick('bulk2');
+  qa.check(qa.containing('2 selected').length === 1, 'bulk mode totals two selections');
+  qa.clickRegion(`${panel}.release`, 'review bulk release');
+  qa.check(qa.containing('Release 2 creatures?').length === 1 && balance() === 1, 'bulk release needs confirmation');
+  clickRelease();
+  qa.check(balance() === 25, 'two bosses pay 24 Commendations');
+  qa.mustClickText('Done');
+  qa.mustClickText('Recruit');
+  qa.mustClickText('Quartermaster');
+  qa.check(qa.containing('Commendation Quartermaster').length === 1 && qa.containing('25 Commendations').length > 0,
+    'the shop displays its own balance');
+  qa.check(!qa.lua1(`return ${RECRUIT}.panel:IsVisible()`), 'the Candle draw is hidden in this tab');
+  qa.check(!!shopCell(qa, 'gelihast'), 'Gelihast is on sale before reset');
+  shopBuy(qa, 'fire_essence');
+  shopBuy(qa, 'idol_of_awakening');
+  shopBuy(qa, 'harvest_golem');
+  qa.check(balance() === 0 && candles() === before, 'the material, idol and creature use only Commendations');
+  qa.check(qa.lua1(`local p = PuzzlesPeonsDB.profile
+    return p.items.fire_essence == 1 and p.items.idol_of_awakening == 1
+      and p.collection[p.nextUid - 1].acquired == "quartermaster"`) === true, 'all three purchases were granted above the soft limit');
+  qa.w.setServerTime(reset + 1);
+  qa.advance(1200);
+  qa.check(!shopCell(qa, 'gelihast') && !!shopCell(qa, 'hogger'), 'the open shop swaps bosses at the weekly reset');
+  qa.mustClickText('Dungeons');
+  qa.check(qa.lua1(`return ${RECRUIT}:GetScript("OnUpdate") == nil`) === true, 'leaving the Quartermaster stops the rotation poll');
+  qa.startDungeon('elwynn');
+  qa.mustClickText('Menu');
+  qa.mustClickText('Team');
+  qa.clickRegion(`${TEAMS}.releaseButton`, 'release during a run');
+  qa.check(!qa.lua1(`return ${panel}:IsVisible()`), 'release is locked during a run');
+  qa.reload();
+  qa.check(balance() === 0 && candles() === before, 'the spends survive reload');
 });
 
 const finish = () => {

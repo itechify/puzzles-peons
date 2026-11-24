@@ -258,7 +258,7 @@ T.test("a duplicate follows the drop rule: a skill level, then a material", func
     results[i] = ofType(events, "recruit")
   end
   T.eq(results[1].duplicate, false)
-  T.eq(owns(db, key), 1)
+  T.eq(owns(db, key), cap + 2)
   for i = 2, cap + 1 do
     T.eq(results[i].duplicate, true); T.eq(results[i].skill, i - 1); T.eq(results[i].gold, nil)
     T.ok(results[i].cdTo <= results[i].cdFrom)
@@ -268,7 +268,7 @@ T.test("a duplicate follows the drop rule: a skill level, then a material", func
   local item=ns.Progression.upgradeMaterial(key)
   T.eq(last.material,item); T.eq(last.materialCount,1); T.eq(db.profile.items[item],1)
   T.eq(db.profile.gold, gold)
-  T.eq(owns(db, key), 1, "a duplicate never adds a second copy")
+  T.eq(db.profile.collection[results[1].uid].skill, cap, "the oldest copy gets all skill levels")
   T.eq(Describe.recruit(results[1]), "New recruit")
 end)
 

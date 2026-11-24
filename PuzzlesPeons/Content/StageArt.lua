@@ -133,3 +133,27 @@ for _, key in ipairs(ns.DailyOrder or {}) do
     for _, dk in pairs(spec.tiers or {}) do ns.StageArt[dk] = art end
   end
 end
+
+-- #73: the holiday events' painted stages (tools/art/stage/hallows_end.py, winter_veil.py, lunar_festival.py), the same
+-- three layers, on each event's dungeon key.
+ns.StageArt.event_hallows_end = {
+  layers = {
+    { tex = DIR .. "hallows_end_far", width = 1024, height = 128, y = 0, speed = 0.25 },
+    { tex = DIR .. "hallows_end_mid", width = 1024, height = 128, y = 0, speed = 0.6 },
+    { tex = DIR .. "hallows_end_floor", width = 512, height = 128, y = 88, speed = 1 },
+  },
+}
+ns.StageArt.event_winter_veil = {
+  layers = {
+    { tex = DIR .. "winter_veil_far", width = 1024, height = 128, y = 0, speed = 0.25 },
+    { tex = DIR .. "winter_veil_mid", width = 1024, height = 128, y = 0, speed = 0.6 },
+    { tex = DIR .. "winter_veil_floor", width = 512, height = 128, y = 88, speed = 1 },
+  },
+}
+ns.StageArt.event_lunar_festival = {
+  layers = {
+    { tex = DIR .. "lunar_festival_far", width = 1024, height = 128, y = 0, speed = 0.25 },
+    { tex = DIR .. "lunar_festival_mid", width = 1024, height = 128, y = 0, speed = 0.6 },
+    { tex = DIR .. "lunar_festival_floor", width = 512, height = 128, y = 88, speed = 1 },
+  },
+}

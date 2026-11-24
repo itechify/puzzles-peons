@@ -389,6 +389,13 @@ local function finishRun(db, result, events, opts)
     local items = {}
     if rw.trophy and firstClear then items[#items + 1] = rw.trophy end
     for _, it in ipairs(type(earned.items) == "table" and earned.items or {}) do items[#items + 1] = it end
+    -- #73: a holiday event's gift on every win (Core/Events.lua, its own stream): gold, or an item granted below.
+    local gift = run.event and ns.Events and ns.Events.rollGift(run) or nil
+    if gift then
+      rewards.eventGift = gift
+      if gift.item then items[#items + 1] = gift.item end
+      if gift.gold and gift.gold > 0 then p.gold = p.gold + gift.gold; rewards.gold = rewards.gold + gift.gold end
+    end
     for _, it in ipairs(items) do
       local listed = true
       if ns.Items[it] and ns.Items[it].kind == "material" then Game.grantMaterial(db, it, 1)
@@ -543,7 +550,22 @@ local function finishRun(db, result, events, opts)
       end
     end
     local daily = ns.Daily and ns.Daily.spec(run.dungeon) -- #67: a daily pays its own first-clear Candle, once
-    if daily then
+    local eventSpec = ns.Events and ns.Events.spec(run.dungeon) -- #73: an event stage pays once per event year instead
+    if eventSpec then
+      -- The stage counts as won this year only once the Candles are paid (or their key shows they were): a win without a
+      -- clock, or against a weekly cap or a full balance, leaves them to the next win.
+      local amount, ekey, year, skey = ns.Events.yearlyCandles(p, run)
+      if amount > 0 then
+        local evs, why = Economy.grant(db, "event", string.format("event:%s:%d:%s", ekey, year, skey), amount, now,
+          { detail = ekey .. ":" .. skey, life = ns.Events.KEY_LIFE })
+        local paid = 0
+        for _, ev in ipairs(evs) do
+          include(ev); after[#after + 1] = ev
+          if ev.type == "currency" then paid = paid + ev.amount end
+        end
+        if paid > 0 or why == "duplicate" then ns.Events.markWon(p, ekey, year, skey) end
+      end
+    elseif daily then
       if ns.Daily.paysFirstClear(p, run.dungeon, firstClear) then
         pay("firstClear", "clear:" .. daily.key, run.dungeon, ns.Daily.FIRST_CLEAR_CANDLES)
       end
@@ -552,7 +574,7 @@ local function finishRun(db, result, events, opts)
       local zone = ns.Zones and ns.Zones.isZone(run.dungeon)
       pay("firstClear", "clear:" .. run.dungeon, run.dungeon, zone and ns.Zones.finalCandles() or nil)
     end
-    if firstClear and not main then
+    if firstClear and not main and not eventSpec then
       local where = run.dungeon .. ":" .. run.stage
       pay("firstClear", "clear:" .. where, where, ns.Stages.FIRST_CLEAR_CANDLES)
     end
@@ -709,8 +731,13 @@ function Game.startRun(db, dungeonKey, seed, opts)
   if not dungeon then return nil, "unknownDungeon" end
   -- #67: a daily dungeon (Core/Daily.lua) opens by its own rule: today's daily, its tier's gate. opts.now is the clock.
   local daily = ns.Daily and ns.Daily.isDaily(dungeonKey)
+  -- #73: a holiday event's dungeon (Core/Events.lua) starts only inside its window; its stages open in order as any.
+  local event = ns.Events and ns.Events.isEvent(dungeonKey)
   if daily then
     local ok, why = ns.Daily.canStart(p, dungeonKey, opts.now)
+    if not ok then return nil, why end
+  elseif event then
+    local ok, why = ns.Events.canStart(p, dungeonKey, opts.now)
     if not ok then return nil, why end
   elseif not ns.Profile.isUnlocked(p, dungeonKey) then return nil, "locked" end
   local stage = ns.Stages.get(dungeonKey, opts.stage)
@@ -745,6 +772,7 @@ function Game.startRun(db, dungeonKey, seed, opts)
     firstClear = (not heroic) and isFirstClear(p, dungeonKey, stageKey) or nil, borrowed = borrowed })
   run.materialEligible = not isFirstClear(p, dungeonKey, stageKey) or nil
   if daily then run.daily = ns.Daily.stamp(dungeonKey, opts.now) end -- #67: the day's terms, kept across the reset
+  if event then run.event = ns.Events.stamp(dungeonKey, opts.now) end -- #73: the event year, kept past the window
   -- Supplies (Revision 3): the loadout, as far as the bag holds it, leaves the bag for the run.
   run.supplies = {}
   if type(p.bag) ~= "table" then p.bag = {} end
@@ -1674,4 +1702,14 @@ function Game.nextGoal(db)
     end
   end
   return { kind = "none", text = "Collection: " .. fmtInt(owned) .. " / " .. fmtInt(total) .. " creatures." }
+end
+
+-- #73: the Innkeeper's Ledger (Core/Ledger.lua). Stamps today's line and pays it; `now` is the UI's clock. Returns the
+-- stamp event ({ type = "ledgerStamp", day, page, line, paid }) and the whole event list, or nil and a reason ("noStarter",
+-- "noClock", "stamped").
+function Game.stampLedger(db, now)
+  if not ns.Ledger then return nil, "noCore" end
+  local events, why = ns.Ledger.stamp(db, now)
+  if not events then return nil, why end
+  return events[1], events
 end

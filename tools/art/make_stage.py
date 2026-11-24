@@ -43,6 +43,9 @@ module's docstring describes its layers:
   loch_modan.py       Loch Modan (#70): the loch under the Stonewrought Dam, dwarven hills, trogg and kobold country
   silverpine.py       Silverpine Forest (#70): Shadowfang Keep over foggy pines, Pyrewood's houses and the Dead Field's graves
   redridge.py         Redridge Mountains (#70): red cliffs over Lake Everstill, Lakeshire's bridge, Stonewatch Keep
+  hallows_end.py      Hallow's End (#73): Tirisfal under a harvest moon, Brill's roofs, the burning Wickerman, jack-o'-lanterns
+  winter_veil.py      Feast of Winter Veil (#73): snowy Alterac peaks, a lit Winter Veil tree, presents, the Greench's cave
+  lunar_festival.py   Lunar Festival (#73): Moonglade by night, fireworks over Lake Elune'ara, red lanterns, the elders' shrine
 
 How it tiles: each layer is painted at 2x on a canvas three tiles wide, every element drawn once per tile, and
 noise comes from grids repeated per tile, so every blur, bevel and resample sees the wrapped neighbourhood. The
@@ -60,7 +63,9 @@ from stage.kit import save  # noqa: E402
 DUNGEONS = ["deadmines", "elwynn", "westfall", "shadowfang", "blackfathom", "gnomeregan", "proving_grounds", "ragefire",
             "stockade",
             # #70: the zones (Content/Zones.lua, Content/ZonesB.lua)
-            "loch_modan", "silverpine", "redridge", "duskwood", "wetlands"]
+            "loch_modan", "silverpine", "redridge", "duskwood", "wetlands",
+            # #73: the holiday events (Content/Events.lua)
+            "hallows_end", "winter_veil", "lunar_festival"]
 
 
 def wanted(key, only):

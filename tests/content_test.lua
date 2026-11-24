@@ -247,6 +247,10 @@ local function reachableEnemies()
   for _, dk in ipairs(ns.Zones.order()) do
     for _, s in ipairs(ns.Stages.list(dk)) do scan(dk, s.floors) end
   end
+  -- #73: the holiday events' stages (their limited recruits drop only there).
+  for _, dk in ipairs(ns.Events.dungeons()) do
+    for _, s in ipairs(ns.Stages.list(dk)) do scan(dk, s.floors) end
+  end
   return set
 end
 

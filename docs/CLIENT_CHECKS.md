@@ -735,3 +735,47 @@ Bluegill Oracle in the Book, at UI scale 1.0 and 0.64; scenario `zonesB` plays a
 - [ ] Duskwood's painted stage (Raven Hill graves and Darkshire lanterns) and the Wetlands' (the Dun Modr ruins and a
       Dragonmaw camp) keep hit numbers and intents readable.
 - [ ] "The Wetlands: Grim Batol Foothills" fits the battle header at UI scale 0.64 (the stage name alone if not).
+
+## The Innkeeper's Ledger and holiday events (#73)
+
+Emulator coverage: scenarios `ledger`, `ledgerSmall`, `events` and `eventsSmall`; `tools/qa/shots_events.mjs` (the ledger's
+stamp falling, landing and landed, a day-7 page, both top-row banners, each festival's panel, the Greench's battle and its
+Results, at UI scale 1.0 and 0.64).
+
+- [ ] The first open of the window on a new WoW day (after the daily reset) stamps the ledger once, and a `/reload` or a
+      relog the same day does not stamp again. Day 7 pays a Candle and its toast reads "Innkeeper's Ledger".
+- [ ] The wax seal (`Media\Ledger\seal.tga`) shows with its slight tilt (`Texture:SetRotation`), and its fall, the dust ring
+      and the coin sound play; a click anywhere skips, a second click closes.
+- [ ] The icons load: `trade_archaeology_theinnkeepersdaughter` (the ledger), the three holiday hearthstones,
+      `Achievement_Halloween_Cat_01`, `Achievement_WorldEvent_Merrymaker`, `Achievement_WorldEvent_Lunar`, the Treat Bag,
+      the present and `INV_Misc_ElvenCoins`.
+- [ ] The event banner's glow and sparks twinkle (looping alpha AnimationGroups on textures) and stop when the banner hides.
+- [ ] New meshes render and animate: the Wickerman Guardian (fleshgolem), the snowmen, Mountain and Alterac Yetis and the
+      Greench (wendigo skins), Metzen (reindeer), the Feral Mountain Lion (tiger), the moonkin (forceofnature), the Lunar Wisp,
+      Omen (nian), the Rattlecage Skeleton and Darkeye Bonecaster (skeletonnaked), Devlin Agamand (skeletonmage), Bayne
+      (darkhound). HD humanoids: Elder Stormbrow (dwarfmale_hd) and the Undead Reveler (scourgemale_hd); check their outfits.
+- [ ] The Greench's Gift Wrap locks orbs at the start of his floor and in his pattern, like the Stockade's cell doors.
+- [ ] Each festival's painted stage keeps hit numbers and intents readable (Hallow's End's fire behind the enemies most).
+- [ ] The server date matches the festival dates on a real realm (the daily reset in each region): Hallow's End from Oct 18,
+      Winter Veil from Dec 16, the Lunar Festival the day before the lunar new year.
+- [ ] The ledger stamps once per day on a realm whose daily reset is not 15:00 UTC. The day comes from the client's reset
+      hint (`C_DateAndTime.GetSecondsUntilDailyReset`), else the reset saved with the last stamp (15:00 UTC before the first).
+      Wave 6 saves the stamp's time and reset and stamps only 24 hours or more after the last stamp and in a new period on
+      today's basis, so a hint that is missing at the first open and present later no longer stamps twice
+      (`tests/events_ledger_test.lua`). On the client: log in right after a reset and check `/dump PuzzlesPeonsDB.profile.ledger`
+      shows `offset` as the realm's reset (seconds after 00:00 UTC), and a second open that day does not stamp.
+
+## Release and the Commendation Quartermaster (#74), and wave 6
+
+Emulator coverage: scenario `commendations` (single and bulk release with protection and confirmation, a purchase, the
+weekly rotation); wave 6's shots of Home with the daily and event banners and the ledger, and Recruit's three tabs at UI
+scale 1.0 and 0.64 (`_scratch/wave6-shots`).
+
+- [ ] Release on Team: the confirmation reads the payout in gold and Commendations, a protected copy says why it must stay,
+      and Bulk release refuses the whole selection when one copy is protected.
+- [ ] The Quartermaster tab fits beside Draw and Shop in the client font, its rows use the shop's layout, and the rotating
+      boss changes at Tuesday 15:00 UTC (server time) while the tab is open.
+- [ ] A festival recruit (Shrieking Banshee, Metzen, Elder Stormbrow) with a spare copy: the spare releases for 75 gold and
+      12 Commendations at level 1, the last copy cannot be released, and the event panel still says "(yours)".
+- [ ] With spare copies in the collection, the Book's owned count and the Feats' progress match the number of different
+      creatures, and Team's "Collection (N)" counts every copy.

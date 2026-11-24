@@ -368,6 +368,24 @@ the row's kind owns (`profile.items`, `profile.bag`).
 - **Prices** live with what they price: `Economy.PRICE` for the draw and the continue, `ns.ShopRows[i].price` for shop rows.
 - Events: the `currencySpend`, then `shopBuy {key, kind, item, count, price, balance, have}`.
 
+## Commendations (#74)
+
+`Core/Commendations.lua` owns release quotes, protection checks and Quartermaster purchases. `profile.commendations`
+is an optional nonnegative integer balance, repaired on load with no save version change. `Profile.recruit` retains
+spare copies while using the oldest owned form of the line for the existing duplicate rewards.
+
+- `Commendations.releaseOptions(db, uids)` returns per-copy availability and a bulk quote. `Game.releaseCreatures(db, uids)`
+  rechecks the entire selection, including counts by evolution root and all saved team references, before deleting
+  any copy or crediting either currency. The commit returns a `release` receipt with the quantity and both rewards.
+- `Commendations.shop(db, now)` lists the permanent offers plus a boss from `Content/Quartermaster.lua` when server
+  seconds are available. `Game.buyQuartermaster(db, key, now, shownWeek)` rechecks the displayed week for a boss and
+  verifies room and funds at the click. It uses the existing shop handlers for materials and idols and returns a
+  `quartermasterBuy` receipt. Its stock and balance are independent of Candle spending and draw RNG. Its check refuses
+  a `limited` creature (#73's holiday recruits) whatever a stock row says.
+- Wave 6: spare copies are not more creatures. `Book.counts` and the own-N Feats count Book entries, the evolve Feats
+  count different evolved forms, `Rank`'s legacy conversion takes each line's best level, `Book.branchTaken` is not
+  reopened by a spare base copy, and the event panel's "yours" is `Profile.lineEntry`. `tests/wave6_integration_test.lua`.
+
 ## Continue after a defeat (in `Core/Game`)
 
 - `Game.submitMove(db, path, now?, opts?)`: with `opts.offerContinue` a lethal move leaves the run **downed** when a continue can be bought (continues left and
@@ -994,7 +1012,7 @@ previews are presentation-pass hooks; this core patch does not edit those screen
 
 - **Book state `branch`.** `Book.state` returns "owned" | "branch" | "seen" | "unknown". `Book.branchTaken(profile, key)`
   returns the entry and the key of the form the line became when `key` is the other form of a branch pair
-  (`evolutionChoices`), no entry holds `key` and no copy of the base is left to evolve. Entries carry `branchOf`,
+  (`evolutionChoices`), no entry holds `key` and a copy of the base became the other form (a spare base copy, #74, does not reopen it). Entries carry `branchOf`,
   `Book.detail` adds `branchOf` / `branchOfName` and fills the page like an owned one without `entry`. Counts tally a
   branch as owned. `Book.owned` is unchanged.
 - **Economy source `rankedBest`** (amount 1, life "week", clock). `finishRun` pays it in its Candle block when
@@ -1297,3 +1315,38 @@ The main stage's key is the dungeon key and its floors, rewards and level are th
 - Balance: `tools/sim/sim.lua` adds a row per zone stage and squad after the daily rows ("zone:<stage>", the zone's key for
   its last stage; filter `"zone:"`), each with the team and arrival of the chain dungeon at that level (`ZONE_TEAM`; part
   B's rows add `evolve = true`, arriving from Shadowfang Keep and Blackfathom Deeps).
+
+## The Innkeeper's Ledger and holiday events (#73)
+
+- `Core/Ledger.lua` (pure): `Ledger.view(profile, clock)` (page, lines stamped, today), `Ledger.due` and `Ledger.stamp(db,
+  clock)`, which `Game.stampLedger(db, now)` wraps: it stamps the next line of `profile.ledger = { stamps, day, at, offset }`
+  (optional, repaired by `Ledger.repair`; `at` is the clock at the last stamp and `offset` the daily reset it used, both
+  missing before wave 6). The day key is `Ledger.period(clock, ledger)`: the client's reset hint, else the saved reset.
+  A stamp is due once 24 hours have passed since `at` and today's period began after `at`, so a hint that comes and goes
+  never pays twice in a day. The stamp pays its line in the same call (gold, `profile.bag`, `Game.grantMaterial`, `Awoken.grant`, or
+  Economy's `ledger` source for day 7). It returns `{ type = "ledgerStamp", day, page, line, paid }` and any Candle events.
+- `Core/Events.lua` (pure): the calendar (`Events.window(spec, year)`, `Events.current(clock)`, `Events.upcoming`, the lunar
+  table `Events.LUNAR_NEW_YEAR`), opening (`Events.isOpen`: the Westfall gate, read like a zone's; `Profile.isUnlocked` asks
+  it), `Events.canStart(profile, key, clock)` (`Game.startRun` calls it for an event key, then the usual stage check),
+  `Events.stamp` (`run.event = { key, year }`), the yearly Candles (`Events.recordWin` against `profile.events[key] = { year,
+  won }`, paid by `Game.finishRun` through Economy's `event` source with a 400-day key; event stages never take the
+  `firstClear` branches) and `Events.rollGift` (stream `run.giftRng`; `finishRun` adds it to the items or the gold and
+  `rewards.eventGift`).
+- Content (`Content/Events.lua`): `ns.EventOrder`, `ns.EventDefs[key]` (title, dungeon, window, icon, colors, blurb, prize,
+  recruit, gift) and one staged dungeon per event in `ns.Dungeons` with `kind = "event"` and `event = key`, outside
+  `ns.DungeonOrder` and the zones. Recruits carry `limited = <event>`: `Draws.eligible` and `Progression.contractable` refuse
+  them, and `Book.listed` lists them once seen. `Book.appearances` scans the event stages; the Book groups them after the
+  zones.
+- Economy: two sources and weekly families, `ledger` and `event`, with guard caps (2 and 8) above what their rules can pay
+  in a week (1 and 4); `Describe` and `D.candleSourceShort` name them.
+- UI: `UI/Data/Ledger.lua` (`D.ledger`, `D.ledgerDue`, `D.stampLedger`, `D.ledgerPaidText`) and `UI/Ledger.lua`
+  (`ns.LedgerUI`: the page over the window, a `W.Timeline` stamp that a click finishes; `LedgerUI.Check()` runs from Home's
+  show and does nothing unless a stamp is due and `LedgerUI.AUTO` is on). `UI/Data/Events.lua` (`D.eventInfo`, `D.startEvent`,
+  `D.eventGiftNews`, and an event's last-stage name through `D.zoneFinalName`) and `UI/Screens/Home/Events.lua` (the banner
+  `screen.eventBanner` beside `screen.dailyBanner`, the panel `screen.eventPanel`, `screen.eventOpen`; animation groups and a
+  reset timer, no OnUpdate). `Home/Screen.lua` splits the top row when both banners show; `HU.layoutBannerText` stacks a half
+  banner's name over its time left.
+- Tests and tools: `tests/events_ledger_test.lua`; scenarios `ledger`, `ledgerSmall`, `events`, `eventsSmall` (QA's `ledger`
+  option keeps the ledger's stamp on; it is off by default); `tools/qa/shots_events.mjs`; the sim's `event:<stage>` rows come
+  after the zone rows; stage art in `tools/art/stage/hallows_end.py`, `winter_veil.py`, `lunar_festival.py`; the wax seal
+  from `tools/art/make_ledger.py`.

@@ -607,6 +607,12 @@ local function create(parent)
   end)
   f.collectionBar:SetPoint("TOPRIGHT", -G, TITLE_Y + 2)
 
+  -- #74: release uses a separate list so picking a creature cannot change a team slot.
+  f.releasePanel = ns.Screens.teamRelease(f)
+  f.releaseButton = W.Button(f, { text = "Release", width = 65, height = 20, font = "small", style = "quiet",
+    tooltip = "Release creatures", tooltipBody = "Trade spare copies for gold and Commendations.",
+    onClick = function() f.releasePanel:Open(f.selected) end })
+
   local gridW = CELL * GRID_COLS + CELL_GAP_X * (GRID_COLS - 1)
   local gridX = math.floor((400 - gridW) / 2)
   f.grid = W.ScrollList(f, {
@@ -645,6 +651,8 @@ local function create(parent)
     end,
   })
   f.grid:SetPoint("TOPLEFT", gridX, GRID_Y)
+  -- #74: keep the action below the grid so the filtered collection count has room.
+  f.releaseButton:SetPoint("TOPRIGHT", f.grid, "BOTTOMRIGHT", -G, -6)
 
   function f:FirstEmptySlot()
     local team = UI.Data.team()
@@ -1059,6 +1067,11 @@ local function create(parent)
       self.collectionHint:SetText("No " .. (info and info.name or "such") .. " creatures yet. Click the lit orb to show all creatures.")
       Theme.SetColor(self.collectionHint, "dim")
     end
+    -- #74: the collection can grow past the soft limit. This is only a reminder.
+    self.releaseButton:SetOn(not inRun, D.reason("inRun"))
+    if owned > D.RELEASE_SOFT_LIMIT and not inRun and not self.armed and #collection > 0 then
+      self.collectionHint:SetText("Collection over " .. fmtInt(D.RELEASE_SOFT_LIMIT) .. ". Release spare copies for Commendations.")
+    end
     self.collectionHint:SetShown(not self.message:IsSaying())
     self.grid:SetItems(collection)
 
@@ -1110,6 +1123,8 @@ local function show(f, uid)
 end
 
 local function hide(f)
+  -- #74: clear the release panel on navigation.
+  f.releasePanel:Hide()
   if f.tactics then f.tactics:Hide() end
   if f.branchPicker then f.branchPicker:Hide() end
   if f.upgradePanel then f.upgradePanel:Hide() end

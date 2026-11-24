@@ -885,6 +885,8 @@ local CURRENCY_FAMILY = { world = "Kills and quests", dungeon = "Dungeon bosses"
   pvp = "Battlegrounds" }
 function Describe.currencyFamily(family)
   if family == "bounty" then return "Bounties" end
+  if family == "ledger" then return "Innkeeper's Ledger" end -- #73
+  if family == "event" then return "Holiday events" end       -- #73
   return CURRENCY_FAMILY[family] or Describe.family(family)
 end
 
@@ -916,6 +918,15 @@ function Describe.currencySource(entry)
   if source == "heroic" then return "Heroic win: " .. dungeonName(detail) end
   if source == "daily" then return "First win of the day" end
   if source == "bounty" then return "Weekly bounty" end
+  -- #73: the Innkeeper's Ledger's day 7, and a holiday event stage's yearly first win (detail "eventKey:stageKey").
+  if source == "ledger" then return "Innkeeper's Ledger" end
+  if source == "event" then
+    local ek, sk = tostring(detail or ""):match("^(.-):(.+)$")
+    local spec = ek and ns.EventDefs and ns.EventDefs[ek] or nil
+    local stage = spec and ns.Stages and ns.Stages.get(spec.dungeon, sk) or nil
+    if spec then return spec.title .. ": " .. (stage and stage.name or spec.title) end
+    return "Holiday event"
+  end
   if source == "feat" then return "Feat earned" end
   if source == "featWelcome" then return "Welcome back! Feats earned" end
   if source == "rankedBest" then return "New best score: " .. dungeonName(detail) end

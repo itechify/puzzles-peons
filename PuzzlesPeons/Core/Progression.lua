@@ -247,7 +247,8 @@ end
 -- (starter-only creatures included).
 function Progression.contractable(key)
   local c = Progression.creature(key)
-  return c ~= nil and not c.evolvedFrom and not c.retired
+  -- #73: a holiday event's recruit (`limited`) is never a contract target: it comes only with its event.
+  return c ~= nil and not c.evolvedFrom and not c.retired and not c.limited
 end
 
 -- Victories a contract on this creature needs: 5 for a 3-star (boss) creature, else 3.
