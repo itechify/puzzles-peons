@@ -544,7 +544,7 @@ BU.hpText = hpText
 BU.enemyCallout = enemyCallout
 
 -- A hit number over enemy i (Present's landHit). Its own lane, separate from the callouts: it starts on its
--- attacker's row (slot 5 just under the name row, slot 1 just over the HP bar) and moves down past any
+-- attacker's row (the rightmost card's row just under the name row, slot 1 just over the HP bar) and moves down past any
 -- callout or other hit number showing there, so "WEAK! 32" never covers "Bomb Toss". prefRow is that row's top.
 -- Hits merge (style.merge): while the enemy's number is up, the next hit turns it into the running total, so
 -- five attackers make one number that counts up, never five stacked ones.

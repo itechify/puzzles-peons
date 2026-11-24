@@ -411,9 +411,11 @@ local function landHit(t, attr, slotIdx, followUp, pierced)
     if pierced and not t.absorbed and not t.killer then style.tag = "PIERCE" end
     -- The first hit's row comes from its attacker slot (19 px steps), tag beside the number, in the enemy's hit
     -- lane; later hits turn that number into the running total, so hit numbers never overlap each other or an
-    -- action callout (BU.enemyHitText). Slot 5's row is just under the name row (Revision 6), slot 1's just
-    -- over the HP bar.
-    local si = max(1, min(5, slotIdx or 3))
+    -- action callout (BU.enemyHitText). The rightmost card's row (the helper's, in a team of six) is just under the
+    -- name row (Revision 6), slot 1's just over the HP bar; the rows between share that span, however many cards.
+    local nCards = max(2, #S.cards)
+    local si = max(1, min(nCards, slotIdx or 3))
+    local row = STAGE_Y + 23 + math.floor((nCards - si) * 76 / (nCards - 1) + 0.5)
     style.tagSide = style.tagSide or "left"
     style.rise = 10
     style.x = x + ((si % 2 == 0) and 10 or -10)
@@ -421,7 +423,7 @@ local function landHit(t, attr, slotIdx, followUp, pierced)
     if t.resolved or t.damageAbsorbed then
       f = BU.enemyHitText(t.enemy, str, style, STAGE_Y + (t.resolved and 25 or 65))
     else
-      f = BU.enemyHitText(t.enemy, str, style, STAGE_Y + 23 + (5 - si) * 19)
+      f = BU.enemyHitText(t.enemy, str, style, row)
     end
     -- #58: the number counts up from the total before this hit (one counting number per enemy, not a jump per hit).
     if f and sum and sum.amount > a0 then

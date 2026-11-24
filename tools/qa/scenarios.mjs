@@ -3514,7 +3514,7 @@ scenario('lanes', 'hit numbers and enemy action callouts never overlap (bomb int
   };
   // The old placement: every slot's hit number on its fixed row, ignoring the callouts.
   const old = new QA('lanes-old', { seed: 1501, anim: 'minimal', mutate: [['UI/Screens/Battle/Present.lua',
-    'BU.enemyHitText(t.enemy, str, style, STAGE_Y + 23 + (5 - si) * 19)', 'floatText(str, style.x, STAGE_Y + 47 + (5 - si) * 19, style)']] });
+    'BU.enemyHitText(t.enemy, str, style, row)', 'floatText(str, style.x, row + 24, style)']] });
   setup(old);
   const before = laneClashes(old, 6);
   ctx.info.push(`old placement: ${before.worst} overlap(s), e.g. ${before.example}`);
