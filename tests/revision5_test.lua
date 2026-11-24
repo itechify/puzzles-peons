@@ -403,8 +403,9 @@ end)
 
 T.test("content: Shadowfang Keep is the 4th dungeon, after the Deadmines, with its beats and recruits", function()
   local d = ns.Dungeons.shadowfang
-  T.eq(ns.DungeonOrder[4], "shadowfang")
-  T.eq(d.order, 4)
+  -- #69: Ragefire Chasm comes before the Deadmines, so Shadowfang is 5th in the list; it still follows the Deadmines.
+  T.eq(ns.DungeonOrder[5], "shadowfang")
+  T.eq(d.order, 5)
   T.eq(d.recommended, 18)
   T.eq(#d.floors, 6)
   T.eq(ns.Dungeons.deadmines.unlock, "shadowfang")

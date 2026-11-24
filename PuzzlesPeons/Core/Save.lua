@@ -6,7 +6,7 @@ local ADDON, ns = ...
 local Save = {}
 ns.Save = Save
 
-Save.CURRENT = 10
+Save.CURRENT = 11
 
 Save.DEFAULT_SETTINGS = {
   sound = true,
@@ -200,6 +200,35 @@ Save.MIGRATIONS = {
     for key, prog in pairs(p.dungeons) do
       if type(key) == "string" and type(prog) == "table" and (tonumber(prog.clears) or 0) >= 1 then
         ns.Stages.backfill(prog, key)
+      end
+    end
+  end,
+
+  [11] = function(db)
+    -- v10 -> v11 (#69): two dungeons inserted into the chain. Ragefire Chasm follows Westfall and opens the Deadmines;
+    -- the Stockade follows Blackfathom Deeps and opens Gnomeregan. A profile already past one gets it opened: the
+    -- dungeon before it has a clear, or the dungeon after it is already open. Every dungeon the profile had open stays
+    -- open. Nothing is granted and no stage record is written, so the inserted dungeon starts at its first stage with
+    -- every first clear, Candle, medal and trophy still to win. A run in progress needs nothing.
+    local p = db.profile
+    if type(p) ~= "table" or type(p.dungeons) ~= "table" or not ns.Dungeons then return end
+    for _, key in ipairs({ "ragefire", "stockade" }) do
+      local d = ns.Dungeons[key]
+      if d then
+        local past = false
+        for before, def in pairs(ns.Dungeons) do
+          local prog = p.dungeons[before]
+          if type(def) == "table" and def.unlock == key and type(prog) == "table" and (tonumber(prog.clears) or 0) >= 1 then
+            past = true
+          end
+        end
+        local after = d.unlock and p.dungeons[d.unlock]
+        if type(after) == "table" and after.unlocked == true then past = true end
+        if past then
+          local prog = p.dungeons[key]
+          if type(prog) ~= "table" then prog = { clears = 0 }; p.dungeons[key] = prog end
+          prog.unlocked = true
+        end
       end
     end
   end,

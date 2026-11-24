@@ -2268,7 +2268,8 @@ scenario('rev3polish', 'playtest 2 fixes: Bring replaces a run-out slot and ever
   // --- Dungeon cards: the rule that beats the team comes first, the level is the second line.
   qa.lua1('PP_PROBE.setLevels(5); return 1');
   toHome(qa);
-  const mines = qa.lua1(`for i, c in ipairs(${HOME}.list.cells) do if c.key == "deadmines" then return i end end return 0`);
+  // #69: Ragefire Chasm comes before the Deadmines, so their card may need a scroll to come on screen.
+  const mines = qa.homeCell('deadmines') || 0;
   const tipM = qa.tipOf(`${HOME}.list.cells[${mines}]`);
   qa.check(/Bosses need 3-4 combos per move/.test(tipM), `the Deadmines card names the combo rule (${tipM})`);
   qa.check(!/Too low|train your team/.test(tipM) && /Recommended level 12\. Your team averages level 5\./.test(tipM), 'the level comparison stays, without "Too low: train your team"');
@@ -2481,6 +2482,8 @@ scenario('heroic', 'Revision 4 on the real core: Heroic locked (tooltip only) ->
   qa.check(qa.lua1(`return ${HOME}.list.cells[${homeCell(qa, 'westfall')}].mode:IsShown()`) === false, 'Westfall (no Cleared medal) has none');
   qa.check(qa.lua1(`return ${e}.face == nil and ${e}.dropLabel:IsShown() and ${e}.state:IsShown() and not ${e}.modText:IsShown()`) === true, 'the card opens on its normal face');
   for (const k of ['shadowfang', 'elwynn', 'westfall', 'deadmines']) checkNameRow(qa, k, 'Heroic open');   // Shadowfang first: reaching it scrolls the list, the others scroll it back
+  // #69: with Ragefire Chasm in the list the Deadmines sit lower, so reaching them scrolls Elwynn's card off: find it again.
+  e = `${HOME}.list.cells[${homeCell(qa, 'elwynn')}]`;
   qa.check(qa.tipOf(`${e}.mode.halves[1]`).startsWith('Normal'), `the Normal half has a tooltip (${qa.tip()})`);
   qa.check(qa.tipOf(`${e}.mode.halves[2]`).startsWith(`Heroic: ${elwynnName} | ${elwynnText}`), `the Heroic half names the modifier and what it does (${qa.tip()})`);
   qa.check(new RegExp(`Heroic is open: ${elwynnName}`).test(qa.tipOf(e)), 'the normal face\'s tooltip says Heroic is open');
@@ -2652,7 +2655,9 @@ scenario('heroic', 'Revision 4 on the real core: Heroic locked (tooltip only) ->
   qa.check(wholeText(qa, `${w}.modText`), 'and that sentence is whole');
   qa.check(/They do not wait for you/.test(qa.tipOf(w)), 'the tooltip still has all of it');
   qa.unhover();
-  qa.check(qa.lua1(`return ${w}.medals[1]:GetWidth() < ${HOME}.list.cells[${homeCell(qa, 'elwynn')}].medals[1]:GetWidth()`) === true, 'a long dungeon name makes the medals smaller');
+  // #69: find Elwynn first (it may scroll the list), then Westfall below it, so both rows are on screen at once.
+  const eRow = homeCell(qa, 'elwynn'), wRow = homeCell(qa, 'westfall');
+  qa.check(qa.lua1(`return ${HOME}.list.cells[${wRow}].medals[1]:GetWidth() < ${HOME}.list.cells[${eRow}].medals[1]:GetWidth()`) === true, 'a long dungeon name makes the medals smaller');
   qa.check(qa.lua1(`return ${w}.name:GetStringWidth() <= ${w}.name:GetWidth() + 0.5`) === true, 'so the name is not cut short');
   checkNameRow(qa, 'westfall', 'long name');
   qa.lua1(`local d = PP_NS.Dungeons.westfall; d.heroic.modifier.text, d.name = PP_KEEP[1], PP_KEEP[2]; PP_KEEP = nil; ${HOME}:Refresh(); return 1`);
@@ -2777,20 +2782,23 @@ scenario('shadowfang', 'Revision 5 on the real core: Home with four dungeons (wh
   toHome(qa);
   qa.check(qa.lua1(`return #${L}.items`) === nItems && qa.lua1(`local n = 0 for _, c in ipairs(${L}.cells) do if c:IsVisible() then n = n + 1 end end return n`) === 3,
     `the list holds every dungeon (${nItems}) and shows three cards`);
-  qa.check(qa.lua1(`return ${L}.offset`) === 0 && onScreen('elwynn') && !onScreen('shadowfang'), 'with Shadowfang locked the list opens at the top');
-  qa.check(qa.lua1(`return ${L}.more[2]:IsVisible() and ${L}.more[2].label:GetText()`) === `${nItems - 3} more` && qa.lua1(`return ${L}.more[1]:IsVisible()`) === false,
-    `a "${nItems - 3} more" tab sits on the bottom edge, none on the top`);
+  // #69: Ragefire Chasm sits before the Deadmines, so the list opens one row down, on the Deadmines (the "Next:" dungeon);
+  // the checks below follow the list's own offset instead of assuming the top.
+  const o0 = qa.lua1(`return ${L}.offset`);
+  qa.check(onScreen('deadmines') && !onScreen('shadowfang'), `with Shadowfang locked the list opens on the Deadmines, the next step (offset ${o0})`);
+  qa.check(qa.lua1(`return ${L}.more[2]:IsVisible() and ${L}.more[2].label:GetText()`) === `${nItems - 3 - o0} more` && qa.lua1(`return ${L}.more[1]:IsVisible()`) === (o0 > 0),
+    `a "${nItems - 3 - o0} more" tab sits on the bottom edge${o0 > 0 ? ` and a "${o0} more" one on the top` : ', none on the top'}`);
   qa.check(qa.lua1(`return ${L}.track:IsVisible()`) === true, 'the scroll rail shows');
   let tip = qa.tipOf(`${L}.more[2]`);
-  qa.check(/^More dungeons below \| Shadowfang Keep: locked\. Clear The Deadmines first\./.test(tip) && /Gnomeregan: locked\. Clear Blackfathom Deeps first\./.test(tip),
+  qa.check(/^More dungeons below \| Shadowfang Keep: locked\. Clear The Deadmines first\./.test(tip) && /Gnomeregan: locked\. Clear The Stockade first\./.test(tip),
     `the tab's tooltip names the hidden dungeons and their locks (${tip})`);
   qa.unhover();
   checkTabsClear(qa, 'list at the top');
   checkHomeLayout(qa, 'home, four dungeons');
   // One notch of the wheel: the locked card, with its unlock rule and a dead Start button.
   qa.wheel(L, -1); qa.unhover();
-  qa.check(qa.lua1(`return ${L}.offset`) === 1 && onScreen('shadowfang') && !onScreen('elwynn'), 'one wheel notch brings Shadowfang Keep on screen');
-  qa.check(qa.lua1(`return ${L}.more[1]:IsVisible() and ${L}.more[1].label:GetText()`) === '1 more' && qa.lua1(`return ${L}.more[2]:IsVisible() and ${L}.more[2].label:GetText()`) === `${nItems - 4} more`,
+  qa.check(qa.lua1(`return ${L}.offset`) === o0 + 1 && onScreen('shadowfang'), 'one wheel notch brings Shadowfang Keep on screen');
+  qa.check(qa.lua1(`return ${L}.more[1]:IsVisible() and ${L}.more[1].label:GetText()`) === `${o0 + 1} more` && qa.lua1(`return ${L}.more[2]:IsVisible() and ${L}.more[2].label:GetText()`) === `${nItems - 4 - o0} more`,
     'a tab on each edge once the list has moved');
   checkTabsClear(qa, 'list scrolled');
   let sf = `${L}.cells[${homeCell(qa, 'shadowfang')}]`;
@@ -2808,7 +2816,7 @@ scenario('shadowfang', 'Revision 5 on the real core: Home with four dungeons (wh
   qa.check(/^Shadowfang Keep \|/.test(tip) && /6 floors, ending in a boss\./.test(tip), `the locked card still has its tooltip (${tip.slice(0, 120)})`);
   qa.unhover();
   qa.clickRegion(`${L}.more[1]`, 'the top tab'); qa.unhover();
-  qa.check(qa.lua1(`return ${L}.offset`) === 0, 'a click on the top tab scrolls back up');
+  qa.check(qa.lua1(`return ${L}.offset`) === o0, 'a click on the top tab scrolls back up a row');
   qa.hoverSweep();
 
   // --- Shadowfang opens (state set-up, as a Deadmines clear does): the list opens on it, then stays put.
@@ -2816,9 +2824,10 @@ scenario('shadowfang', 'Revision 5 on the real core: Home with four dungeons (wh
   toHome(qa);
   qa.check(onScreen('shadowfang'), 'once Shadowfang is open, Home opens with its card on screen');
   qa.wheel(L, 1); qa.unhover();
+  const left = qa.lua1(`return ${L}.offset`);
   qa.mustClickText('Team'); qa.advance(200);
   toHome(qa);
-  qa.check(qa.lua1(`return ${L}.offset`) === 0, 'after that the list stays where the player left it');
+  qa.check(qa.lua1(`return ${L}.offset`) === left, `after that the list stays where the player left it (${left})`);
   sf = `${L}.cells[${homeCell(qa, 'shadowfang')}]`;
   tip = qa.tipOf(sf);
   qa.check(/Curse of the Worgen turns Heal orbs to Shadow/.test(tip) && /Recommended level 18\./.test(tip), `the card's tooltip has the dungeon's rule and level (${tip.slice(0, 200)})`);
@@ -3144,7 +3153,7 @@ scenario('rev6', 'Revision 6 on the real core: the evolve-prep Next goal, "Best 
   qa.check(qa.screen() === 'team' && qa.lua1(`return ${TEAMS}.selected`) === lead, 'it opens Team with the leader selected');
   // --- A Heroic face (Shadowfang cleared): the modifier leads, the note follows.
   qa.lua1(`local p = PuzzlesPeonsDB.profile; p.collection[${lead}].level = 11; p.dungeons.shadowfang.clears = 1; p.medals.shadowfang = { cleared = true }
-    for _, k in ipairs({ "blackfathom", "gnomeregan" }) do if p.dungeons[k] then p.dungeons[k].clears = 1 end end; return 1`);
+    for _, k in ipairs({ "blackfathom", "stockade", "gnomeregan" }) do if p.dungeons[k] then p.dungeons[k].clears = 1 end end; return 1`);
   toHome(qa);
   sf = `${L}.cells[${homeCell(qa, 'shadowfang')}]`;
   qa.clickRegion(`${sf}.mode.halves[2]`, 'the Shadowfang Heroic half');
@@ -3396,12 +3405,12 @@ function newDungeonRun(qa, ctx, key, o) {
   return seen;
 }
 
-scenario('blackfathom', 'Blackfathom Deeps on the real core: the locked card and its unlock, the open card (rule, prep, trophy, Restricted rule, icon) -> a full run with an evolved leader and a helper (tint, header, first-floor hint, natural floods matching the core, Kelris\'s Sleep on two cards, Aku\'mai\'s two-row phase) -> trophy and the Gnomeregan unlock', (ctx) => {
+scenario('blackfathom', 'Blackfathom Deeps on the real core: the locked card and its unlock, the open card (rule, prep, trophy, Restricted rule, icon) -> a full run with an evolved leader and a helper (tint, header, first-floor hint, natural floods matching the core, Kelris\'s Sleep on two cards, Aku\'mai\'s two-row phase) -> trophy and the Stockade unlock (#69)', (ctx) => {
   const qa = ctx.make({ seed: 1301 });
   qa.chooseStarter('murloc');
   if (!qa.check(qa.lua1('return PP_NS.Dungeons.blackfathom ~= nil') === true, 'the core has Blackfathom Deeps')) return;
   setupTeam(qa, ['murloc_tidecaller', 'murloc_oracle', 'blackfathom_sea_witch', 'murloc_forager', 'gelihast'], 25,
-    `PP_PROBE.setLevels(99); p.dungeons.blackfathom = nil; p.dungeons.gnomeregan = nil; p.dungeons.shadowfang.clears = 0
+    `PP_PROBE.setLevels(99); p.dungeons.blackfathom = nil; p.dungeons.stockade = nil; p.dungeons.gnomeregan = nil; p.dungeons.shadowfang.clears = 0
      for _, k in ipairs({ "active", "bind", "comboShield", "absorb", "blight", "target", "helperHint" }) do p.tutorial[k] = true end`);
   const seen = newDungeonRun(qa, ctx, 'blackfathom', {
     before: 'Shadowfang Keep', prev: 'shadowfang', name: 'Blackfathom Deeps', level: 22, tint: '0.28,0.56,0.60',
@@ -3410,12 +3419,14 @@ scenario('blackfathom', 'Blackfathom Deeps on the real core: the locked card and
     shape: '5:murloc_tidecaller,murloc_oracle,blackfathom_sea_witch,murloc_forager,gelihast*',
     hint: 'a Blackfathom Sea Witch drains it at once', mech: 'fx', boss: 'akumai', bossPool: 10, keepOwn: true,
     phaseCheck: 'for _, e in ipairs(PuzzlesPeonsDB.run.enemies) do if e.key == "akumai" and not e.dead and e.fired and e.fired[1] then return true end end return false',
-    item: 'fathom_core', unlocks: 'gnomeregan', itemName: 'Fathom Core',
+    item: 'fathom_core', unlocks: 'stockade', itemName: 'Fathom Core',
   });
   if (!seen) return;
   qa.check(seen.binds > 0, `Sleep showed two bound cards (${seen.binds} turns)`);
   qa.check(ctx.stats.actives.has('ebb_tide'), "the Sea Witch's Ebb Tide was clicked in the run");
-  qa.check(qa.lua1('return PP_NS.Profile.isUnlocked(PuzzlesPeonsDB.profile, "gnomeregan")') === true, 'Gnomeregan is open');
+  // #69: the Stockade now follows Blackfathom; Gnomeregan waits for the Stockade.
+  qa.check(qa.lua1('return PP_NS.Profile.isUnlocked(PuzzlesPeonsDB.profile, "stockade")') === true, 'the Stockade is open');
+  qa.check(qa.lua1('return PP_NS.Profile.isUnlocked(PuzzlesPeonsDB.profile, "gnomeregan")') === false, 'Gnomeregan waits for the Stockade');
 });
 
 scenario('gnomeregan', 'Gnomeregan on the real core: the locked card and its unlock, the open card (rule, prep, trophy, Restricted rule, icon) -> a full run with an evolved leader, a Mechano-Tank and a helper (tint, header, first-floor hint, natural bombs matching the core, Defusal Kit, Thermaplugg\'s bomb frenzy) -> trophy, nothing more to unlock', (ctx) => {
@@ -3423,11 +3434,11 @@ scenario('gnomeregan', 'Gnomeregan on the real core: the locked card and its unl
   qa.chooseStarter('murloc');
   if (!qa.check(qa.lua1('return PP_NS.Dungeons.gnomeregan ~= nil') === true, 'the core has Gnomeregan')) return;
   setupTeam(qa, ['murloc_tidecaller', 'murloc_oracle', 'mechano_tank', 'murloc_forager', 'water_elemental'], 25,
-    `PP_PROBE.setLevels(99); p.dungeons.gnomeregan = nil; p.dungeons.blackfathom.clears = 0
+    `PP_PROBE.setLevels(99); p.dungeons.gnomeregan = nil; p.dungeons.stockade.clears = 0
      for _, k in ipairs({ "active", "bind", "comboShield", "absorb", "blight", "target", "helperHint" }) do p.tutorial[k] = true end`);
   const pres = (k) => qa.coverage().pres[k] || 0;
   const seen = newDungeonRun(qa, ctx, 'gnomeregan', {
-    before: 'Blackfathom Deeps', prev: 'blackfathom', name: 'Gnomeregan', level: 24, tint: '0.56,0.62,0.38',
+    before: 'The Stockade', prev: 'stockade', name: 'Gnomeregan', level: 24, tint: '0.56,0.62,0.38',
     advice: 'Bombs go off when their count runs out', prep: 'pack a Purification Draught, or bring a Mechano-Tank',
     trophy: "First clear trophy: Thermaplugg's Gyro-Core (evolves Mechano-Tank).", restricted: 'Bring at most 4 creatures',
     shape: '5:murloc_tidecaller,murloc_oracle,mechano_tank,murloc_forager,water_elemental*',
@@ -9068,7 +9079,8 @@ const stagesScenario = (ctx, scale) => {
   const dm = cellOf('deadmines');
   qa.clickRegion(`${H}.list.cells[${dm}].stagesChip`, 'Deadmines chip');
   qa.check(rows() === 'the_mine:Locked:- foundry:Locked:- ironclad_cove:Locked:- deadmines:Locked:-', `a locked dungeon's stages are all locked (${rows()})`);
-  qa.check(/Clear Westfall first/.test(plain(qa.lua1(`return ${P}.rows[1].detail:GetText()`))), 'and say which dungeon opens them');
+  // #69: Ragefire Chasm now opens the Deadmines.
+  qa.check(/Clear Ragefire Chasm first/.test(plain(qa.lua1(`return ${P}.rows[1].detail:GetText()`))), 'and say which dungeon opens them');
   qa.clickRegion(`${P}.chip`, 'Deadmines list chip');
   // The longest stage name in a run: the battle header, the Continue banner and the Settings run line fit (textfit reads them).
   qa.lua1(`local p = PuzzlesPeonsDB.profile
@@ -9185,7 +9197,7 @@ scenario('stage60', 'THE PAINTED STAGES (#60) through the real UI: every dungeon
   const xs = () => qa.lua1(`local S = PP_NS.Screens.battle._state(); local o = {}
     for li = 1, #S.layers do local _, _, _, x = S.layerTex[li][1]:GetPoint(1); o[li] = string.format("%.1f", x) end return table.concat(o, ",")`);
   const keys = qa.lua1('return table.concat(PP_NS.DungeonOrder, ",")').split(',');
-  qa.check(keys.length === 7, `seven dungeons (${keys.length})`);
+  qa.check(keys.length === 9, `nine dungeons (#69: Ragefire Chasm and the Stockade) (${keys.length})`);
   for (const key of keys) {
     if (!qa.startDungeon(key)) { if (qa.runExists()) { abandonRun(qa); qa.leaveResults('Continue'); } continue; }
     const look = qa.lua1(`local S = PP_NS.Screens.battle._state(); local o = {}
@@ -9380,6 +9392,92 @@ const veteranScenario = (ctx, scale) => {
 };
 scenario('veteran', 'VETERAN STAGES (#64 follow-up) through the real UI: a v9 save that cleared Elwynn meets Save v10; its lead-up stages are open with no tick and "First clear: 1 Candle", the card plays the main stage, no Rank EXP or Candles from the back-fill; a first real win pays 1 Candle, ticks, announces no "Next stage open" and adds up with the rank milestone on the Candles line', (ctx) => veteranScenario(ctx, 1));
 scenario('veteranSmall', 'the same at UI scale 0.64', (ctx) => veteranScenario(ctx, 0.64));
+
+// #69: Ragefire Chasm and the Stockade through the real UI. A v10 save past Westfall and Blackfathom meets Save v11: both
+// dungeons open at their first stage with nothing granted, and every dungeon it had open stays open. The cards sit in
+// the chain (Ragefire after Westfall, the Stockade after Blackfathom) with their stage lists; a Ragefire stage's first
+// clear pays its Candle and opens the next stage; a Stockade floor opens with cell doors (padlocks on screen are the
+// core's), and a clearing move opens every cell, after which the view's padlocks are the next floor's doors.
+const dungeons69Scenario = (ctx, scale) => {
+  const qa = ctx.make({ seed: 6901 + (scale === 1 ? 0 : 1), uiScale: scale, anim: 'minimal' });
+  qa.chooseStarter('murloc');
+  const H = 'PP_PROBE.screens.home';
+  const P = `${H}.stagePanel`;
+  const plain = (s) => String(s || '').replace(/\|c[0-9a-fA-F]{8}/g, '').replace(/\|r/g, '').replace(/\|T[^|]*\|t ?/g, '');
+  setupTeam(qa, ['murloc_tidecaller', 'murloc_oracle', 'murloc_forager', 'murloc_coastrunner', 'water_elemental'], 25);
+  qa.lua1(`local p = PuzzlesPeonsDB.profile; p.tutorial.drag = true; p.tutorial.helperHint = true
+    for _, k in ipairs({ "elwynn", "westfall", "deadmines", "shadowfang", "blackfathom" }) do p.dungeons[k] = { unlocked = true, clears = 1, best = 12 }; PP_PROBE.clearStages(k) end
+    p.dungeons.gnomeregan = { unlocked = true, clears = 0 }
+    p.dungeons.ragefire, p.dungeons.stockade = nil, nil
+    PuzzlesPeonsDB.version = 10; return 1`);
+  const rankXp = qa.lua1('return PuzzlesPeonsDB.profile.adventurerRank.xp');
+  const balance0 = qa.lua1('return PP_NS.Economy.balance(PuzzlesPeonsDB)');
+  qa.reload(cov); qa.open(); qa.settle();
+  qa.check(qa.lua1('return PuzzlesPeonsDB.version') === qa.lua1('return PP_NS.Save.CURRENT') && qa.lua1('return PP_NS.Save.CURRENT') === 11, 'the v10 save migrated to v11');
+  qa.check(qa.lua1(`local d = PuzzlesPeonsDB.profile.dungeons
+    return d.ragefire.unlocked == true and d.ragefire.clears == 0 and d.ragefire.stages == nil
+      and d.stockade.unlocked == true and d.stockade.clears == 0 and d.stockade.stages == nil`) === true,
+    'Ragefire Chasm and the Stockade are open, uncleared, with no stage record');
+  qa.check(qa.lua1(`local p = PuzzlesPeonsDB.profile; for _, k in ipairs({ "deadmines", "shadowfang", "blackfathom", "gnomeregan" }) do
+      if not PP_NS.Profile.isUnlocked(p, k) then return k end end return "all"`) === 'all', 'every dungeon the save had open stays open');
+  qa.check(qa.lua1('return PuzzlesPeonsDB.profile.adventurerRank.xp') === rankXp && qa.lua1('return PP_NS.Economy.balance(PuzzlesPeonsDB)') === balance0,
+    'the migration added no Rank EXP and no Candles');
+
+  // ---- The cards in the chain and Ragefire's stage list.
+  const rf = qa.homeCell('ragefire');
+  qa.check(rf > 0 && rf === qa.homeCell('westfall') + 1, `the Ragefire card follows Westfall (${rf})`);
+  qa.check(qa.lua1(`return ${H}.list.cells[${rf}].stagesChip.label:GetText()`) === 'Stage 1/3', 'it starts at Stage 1/3');
+  qa.clickRegion(`${H}.list.cells[${rf}].stagesChip`, 'Ragefire stage chip');
+  const rows = () => qa.lua1(`local o = {} for i, r in ipairs(${P} and ${P}.rows or {}) do if r:IsShown() then
+      o[#o + 1] = r.stage.key .. ":" .. r.start.label:GetText() end end return table.concat(o, " ")`);
+  qa.check(rows() === 'trogg_tunnels:Start searing_den:Locked ragefire:Locked', `one open stage, two locked (${rows()})`);
+  qa.check(/First clear: .*1 Candle/.test(plain(qa.lua1(`return ${P}.rows[1].detail:GetText()`))), 'the open row says "First clear: 1 Candle"');
+  // ---- A Ragefire stage, played from its row to its first clear.
+  qa.clickRegion(`${P}.rows[1].start`, 'The Trogg Tunnels Start');
+  qa.advance(1500);
+  qa.check(qa.lua1('return PuzzlesPeonsDB.run.stage') === 'trogg_tunnels', 'Start on the row plays The Trogg Tunnels');
+  qa.check(qa.containing('Ragefire Chasm: The Trogg Tunnels').length > 0, 'the battle header names the stage');
+  const r1 = qa.playRun({ stats: ctx.stats });
+  qa.check(r1.result === 'victory', `The Trogg Tunnels won (got ${r1.result})`);
+  qa.check(qa.lua1(`local r = PuzzlesPeonsDB.lastResult; local g = r.currency and r.currency.grants or {}
+    for _, x in ipairs(g) do if x.source == "firstClear" then return r.firstClear == true and r.unlockedStage == "searing_den" and x.amount == 1 and x.detail == "ragefire:trogg_tunnels" end end
+    return false`) === true, "its first clear pays 1 Candle and opens The Searing Blade's Den");
+  qa.check(qa.containing('Next stage open').length > 0, 'the result says the next stage is open');
+  qa.leaveResults('Continue');
+
+  // ---- The Stockade: after Blackfathom; a Long Hall run with its cell doors. Home kept Ragefire's list open: close it.
+  if (qa.lua1(`return ${P} ~= nil and ${P}:IsShown()`) === true) qa.clickRegion(`${P}.chip`, 'close the stage list');
+  const sk = qa.homeCell('stockade');
+  qa.check(sk > 0 && sk === qa.homeCell('blackfathom') + 1, `the Stockade card follows Blackfathom (${sk})`);
+  qa.clickRegion(`${H}.list.cells[${sk}].stagesChip`, 'Stockade stage chip');
+  qa.check(rows() === 'long_hall:Start east_cells:Locked west_cells:Locked stockade:Locked', `the Stockade's four stages (${rows()})`);
+  qa.clickRegion(`${P}.rows[1].start`, 'The Long Hall Start');
+  qa.advance(1500);
+  qa.settle();
+  qa.check(qa.lua1('return PuzzlesPeonsDB.run.stage') === 'long_hall', 'Start plays The Long Hall');
+  qa.check(qa.lua1('return PP_NS.Board.lockedCount(PuzzlesPeonsDB.run.board)') >= 2, `the prisoners' cell doors locked orbs (${lockedList(qa)})`);
+  qa.check(qa.lua1(VIEW_HAZARDS) === '', `the padlocks on screen are the core's (${qa.lua1(VIEW_HAZARDS)})`);
+  qa.check(qa.lua1('return PuzzlesPeonsDB.profile.tutorial.stockade') === true, "the Stockade's first-floor hint was shown");
+  // A clearing move with locks left on the board: the first enemy at 1 HP, the rest dead, a move that avoids the locks.
+  qa.lua1(`local r = PuzzlesPeonsDB.run; local first = true
+    for _, e in ipairs(r.enemies) do if not e.dead then if first then e.hp, e.def, first = 1, 0, false; e.recruit = nil else e.hp, e.dead = 0, true end end end
+    r.board = PP_NS.Board.fromRows({ "INLDIN", "LDINLD", "NLDINL", "DINLDI", "IIHINL" })
+    PP_NS.Board.lock(r.board, { 1, 2, 3, 4, 5, 6 })
+    PP_NS.Screens.battle._sync(false); return 1`);
+  const p0 = qa.coverage().pres['cellsOpen'] || 0;
+  qa.drag([28, 27]);
+  qa.settle();
+  qa.check(qa.lua1('return PuzzlesPeonsDB.run and PuzzlesPeonsDB.run.floor') === 2, 'the floor was cleared');
+  qa.check((qa.coverage().pres['cellsOpen'] || 0) > p0, `the cells opening was presented (${qa.coverage().pres['cellsOpen'] || 0})`);
+  qa.check(qa.lua1(VIEW_HAZARDS) === '', `after the walk the padlocks on screen are the next floor's doors (${qa.lua1(VIEW_HAZARDS)})`);
+  qa.check(qa.lua1('return PP_NS.Board.lockedCount(PuzzlesPeonsDB.run.board) <= 2 * #PuzzlesPeonsDB.run.enemies') === true, 'no lock from floor 1 is left');
+  abandonRun(qa);
+  qa.leaveResults('Continue');
+  qa.checkIdle('home idle after the #69 runs');
+  ctx.info.push(`#69: Trogg Tunnels ${r1.moves} moves`);
+};
+scenario('dungeons69', 'RAGEFIRE CHASM AND THE STOCKADE (#69) through the real UI: a v10 save past Westfall and Blackfathom meets Save v11 (both open at stage 1, nothing granted, nothing locked); the cards follow Westfall and Blackfathom; a Ragefire stage pays its first-clear Candle and opens the next; a Stockade floor opens with cell doors that match the core and a clearing move opens every cell', (ctx) => dungeons69Scenario(ctx, 1));
+scenario('dungeons69Small', 'the same at UI scale 0.64', (ctx) => dungeons69Scenario(ctx, 0.64));
 
 const finish = () => {
   console.log('\n== coverage (presented in full / committed)');

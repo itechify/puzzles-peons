@@ -99,6 +99,30 @@ ns.AssetIds = {
         murlocTidecaller = { display = 5293, model = "creature\\murloc\\murloc.m2", scale = 2, icon = "interface\\icons\\inv_misc_head_murloc_01" }, -- CDI -> CMD; creature\murloc\murloc.m2
         wailingBanshee = { display = 8782, model = "creature\\banshee\\banshee.m2", scale = 1.29999995, icon = "interface\\icons\\achievement_halloween_ghost_01" }, -- CDI -> CMD; creature\banshee\banshee.m2
         undertakerMordo = { display = 1582, model = "character\\scourge\\male\\scourgemale_hd.m2", scale = 1, icon = "interface\\icons\\spell_shadow_animatedead" }, -- CDI -> CMD; character\scourge\male\scourgemale_hd.m2
+        -- #69 (these 23 rows and seven icons below): verified on wowf 1.60.1.71037; the rest regenerated unchanged there.
+        ragefireTrogg = { display = 11609, model = "creature\\troglodyte\\troglodyte.m2", scale = 0.850000024, icon = "interface\\icons\\inv_misc_monsterclaw_04" }, -- CDI -> CMD; creature\troglodyte\troglodyte.m2
+        ragefireShaman = { display = 11610, model = "creature\\troglodyte\\troglodyte.m2", scale = 0.699999988, icon = "interface\\icons\\inv_misc_monsterclaw_04" }, -- CDI -> CMD; creature\troglodyte\troglodyte.m2
+        earthborer = { display = 11010, model = "creature\\worm\\worm.m2", scale = 0.5, icon = "interface\\icons\\ability_hunter_pet_worm" }, -- CDI -> CMD; creature\worm\worm.m2
+        moltenElemental = { display = 2075, model = "creature\\elementalearth\\elementalearth.m2", scale = 1, icon = "interface\\icons\\spell_nature_earthelemental_totem" }, -- CDI -> CMD; creature\elementalearth\elementalearth.m2
+        searingBladeCultist = { display = 11434, model = "character\\orc\\male\\orcmale_hd.m2", scale = 1, icon = "interface\\icons\\spell_shadow_curseofmannoroth" }, -- CDI -> CMD; character\orc\male\orcmale_hd.m2
+        searingBladeEnforcer = { display = 11430, model = "character\\orc\\male\\orcmale_hd.m2", scale = 1, icon = "interface\\icons\\achievement_character_orc_male" }, -- CDI -> CMD; character\orc\male\orcmale_hd.m2
+        searingBladeWarlock = { display = 11438, model = "character\\orc\\male\\orcmale_hd.m2", scale = 1, icon = "interface\\icons\\spell_shadow_summonvoidwalker" }, -- CDI -> CMD; character\orc\male\orcmale_hd.m2
+        oggleflint = { display = 11611, model = "creature\\troglodyte\\troglodyte.m2", scale = 1, icon = "interface\\icons\\inv_misc_monsterclaw_04" }, -- CDI -> CMD; creature\troglodyte\troglodyte.m2
+        jergoshTheInvoker = { display = 11429, model = "character\\orc\\male\\orcmale_hd.m2", scale = 1, icon = "interface\\icons\\spell_shadow_curseofmannoroth" }, -- CDI -> CMD; character\orc\male\orcmale_hd.m2
+        bazzalan = { display = 2007, model = "creature\\satyr\\satyr.m2", scale = 1, icon = "interface\\icons\\ability_rogue_dualweild" }, -- CDI -> CMD; creature\satyr\satyr.m2
+        taragamanTheHungerer = { display = 7970, model = "creature\\felguard\\felguard.m2", scale = 1.5, icon = "interface\\icons\\spell_shadow_summonfelguard" }, -- CDI -> CMD; creature\felguard\felguard.m2
+        targorrTheDread = { display = 517, model = "creature\\orcmalewarriorlight\\orcmalewarriorlight.m2", scale = 1.20000005, icon = "interface\\icons\\ability_racial_bloodrage" }, -- CDI -> CMD; creature\orcmalewarriorlight\orcmalewarriorlight.m2
+        kamDeepfury = { display = 825, model = "character\\dwarf\\male\\dwarfmale_hd.m2", scale = 1, icon = "interface\\icons\\achievement_character_dwarf_male" }, -- CDI -> CMD; character\dwarf\male\dwarfmale_hd.m2
+        dextrenWard = { display = 2149, model = "character\\human\\male\\humanmale_hd.m2", scale = 1, icon = "interface\\icons\\inv_misc_bandana_03" }, -- CDI -> CMD; character\human\male\humanmale_hd.m2
+        defiasCaptive = { display = 2144, model = "character\\human\\male\\humanmale_hd.m2", scale = 1, icon = "interface\\icons\\inv_misc_bandana_03" }, -- CDI -> CMD; character\human\male\humanmale_hd.m2
+        defiasConvict = { display = 2145, model = "character\\human\\male\\humanmale_hd.m2", scale = 1, icon = "interface\\icons\\inv_misc_bandana_03" }, -- CDI -> CMD; character\human\male\humanmale_hd.m2
+        defiasInmate = { display = 2146, model = "character\\human\\male\\humanmale_hd.m2", scale = 1, icon = "interface\\icons\\inv_misc_bandana_03" }, -- CDI -> CMD; character\human\male\humanmale_hd.m2
+        defiasInsurgent = { display = 2147, model = "character\\human\\male\\humanmale_hd.m2", scale = 1, icon = "interface\\icons\\inv_misc_bandana_03" }, -- CDI -> CMD; character\human\male\humanmale_hd.m2
+        defiasPrisoner = { display = 2148, model = "character\\human\\male\\humanmale_hd.m2", scale = 1, icon = "interface\\icons\\inv_misc_bandana_03" }, -- CDI -> CMD; character\human\male\humanmale_hd.m2
+        bazilThredd = { display = 1621, model = "character\\human\\male\\humanmale_hd.m2", scale = 1, icon = "interface\\icons\\achievement_boss_bazil_thredd" }, -- CDI -> CMD; character\human\male\humanmale_hd.m2
+        hamhock = { display = 3250, model = "creature\\ogre\\ogremage.m2", scale = 1, icon = "interface\\icons\\spell_nature_bloodlust" }, -- CDI -> CMD; creature\ogre\ogremage.m2
+        bruegalIronknuckle = { display = 2142, model = "character\\dwarf\\male\\dwarfmale_hd.m2", scale = 1, icon = "interface\\icons\\achievement_character_dwarf_male" }, -- CDI -> CMD; character\dwarf\male\dwarfmale_hd.m2
+        twilightElementalist = { display = 2890, model = "character\\orc\\male\\orcmale_hd.m2", scale = 1, icon = "interface\\icons\\spell_fire_elemental_totem" }, -- CDI -> CMD; character\orc\male\orcmale_hd.m2
         earthElemental = { display = 69, model = "creature\\elementalearth\\elementalearth.m2", scale = 1, icon = "interface\\icons\\spell_nature_earthelemental_totem" }, -- CDI -> CMD; creature\elementalearth\elementalearth.m2
         airElemental = { display = 5187, model = "creature\\airelemental\\airelemental.m2", scale = 1, icon = "interface\\icons\\spell_nature_invisibilitytotem" }, -- CDI -> CMD; creature\airelemental\airelemental.m2
         skeleton = { display = 158, model = "creature\\skeleton\\skeleton.m2", scale = 1, icon = "interface\\icons\\spell_shadow_raisedead" }, -- CDI -> CMD; creature\skeleton\skeleton.m2
@@ -358,6 +382,13 @@ ns.AssetIds = {
         gnomePortrait = "interface\\icons\\achievement_character_gnome_male", -- CASC file 236446
         darkIron = "interface\\icons\\achievement_character_dwarf_male", -- CASC file 236444
         basilisk = "interface\\icons\\inv_misc_monsterscales_03", -- CASC file 134305
+        worm = "interface\\icons\\ability_hunter_pet_worm", -- CASC file 236197
+        satyr = "interface\\icons\\ability_rogue_dualweild", -- CASC file 132290
+        felguard = "interface\\icons\\spell_shadow_summonfelguard", -- CASC file 136216
+        orcWarrior = "interface\\icons\\ability_racial_bloodrage", -- CASC file 132277
+        ogreMage = "interface\\icons\\spell_nature_bloodlust", -- CASC file 136012
+        stockade = "interface\\icons\\achievement_boss_bazil_thredd", -- CASC file 236404
+        lava = "interface\\icons\\spell_fire_volcano", -- CASC file 135830
     },
     textures = {
         dialogBorder = "interface\\dialogframe\\ui-dialogbox-border", -- CASC file 131072

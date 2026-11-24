@@ -139,7 +139,9 @@ T.test("openedBy: Proving Grounds is a second way in from Shadowfang, not a chai
   T.eq(PG.openedBy, "shadowfang")
   T.eq(PG.unlock, nil)
   T.eq(ns.Dungeons.shadowfang.unlock, "blackfathom", "Shadowfang still opens Blackfathom")
-  T.eq(ns.Dungeons.blackfathom.unlock, "gnomeregan", "the chain is unchanged")
+  -- #69: the Stockade now follows Blackfathom; the Proving Grounds are still not a chain step.
+  T.eq(ns.Dungeons.blackfathom.unlock, "stockade", "the chain goes on past Blackfathom")
+  T.eq(ns.Dungeons.stockade.unlock, "gnomeregan")
 end)
 
 T.test("openedBy: a Shadowfang victory opens the Proving Grounds, and the news names the first unlock", function()

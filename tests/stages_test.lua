@@ -373,7 +373,8 @@ T.test("the one-time Candle count in DESIGN.md is the content's", function()
   T.ok(text:find(string.format("%d from stage first clears", stages), 1, true), "and the stages' share")
   T.ok(text:find(string.format("%d from rank milestones", rank), 1, true), "and the rank milestones' share")
   T.ok(text:find(string.format("That is %d draws", math.floor(total / ns.Economy.PRICE.draw)), 1, true), "and the draws it buys")
-  T.eq({ firstClears, stages, medals, rank, total }, { 21, 14, 25, 11, 71 })
+  -- #69: Ragefire Chasm and the Stockade add 19 (2 first clears, 8 medals, 5 lead-up stages) to the 71 before them.
+  T.eq({ firstClears, stages, medals, rank, total }, { 27, 19, 33, 11, 90 })
 end)
 
 T.test("content: every stage-only enemy has a verified display of its own name and recruits nothing", function()

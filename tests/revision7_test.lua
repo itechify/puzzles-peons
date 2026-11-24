@@ -408,13 +408,15 @@ end)
 ------------------------------------------------------------------------ content
 
 T.test("content: Blackfathom Deeps and Gnomeregan follow Shadowfang, with their beats and recruits", function()
-  T.eq(ns.DungeonOrder[5], "blackfathom")
-  T.eq(ns.DungeonOrder[6], "gnomeregan")
+  -- #69: Ragefire Chasm comes before the Deadmines and the Stockade between Blackfathom and Gnomeregan.
+  T.eq(ns.DungeonOrder[6], "blackfathom")
+  T.eq(ns.DungeonOrder[8], "gnomeregan")
   local bf, gn = ns.Dungeons.blackfathom, ns.Dungeons.gnomeregan
-  T.eq(bf.order, 5)
-  T.eq(gn.order, 6)
+  T.eq(bf.order, 6)
+  T.eq(gn.order, 8)
   T.eq(ns.Dungeons.shadowfang.unlock, "blackfathom")
-  T.eq(bf.unlock, "gnomeregan")
+  T.eq(bf.unlock, "stockade")
+  T.eq(ns.Dungeons.stockade.unlock, "gnomeregan")
   T.eq(gn.unlock, nil)
   T.eq(#bf.floors, 6)
   T.eq(#gn.floors, 6)
@@ -466,14 +468,16 @@ T.test("first clears: each pays its trophy and boss recruit and opens the next d
   local db = newDb("kobold")
   local p = db.profile
   p.dungeons.blackfathom = { unlocked = true, clears = 0 }
-  p.dungeons.gnomeregan = nil
+  p.dungeons.stockade, p.dungeons.gnomeregan = nil, nil
   local rw = winRun(db, "blackfathom", 13, nil, true)
   T.eq(rw.result, "victory")
   T.eq(T.noIdols(rw.items), { "fathom_core" })
-  T.eq(rw.unlocked, "gnomeregan")
+  T.eq(rw.unlocked, "stockade", "#69: the Stockade comes between Blackfathom and Gnomeregan")
   local got = {}
   for _, r in ipairs(rw.recruits) do got[r.key] = true end
   T.ok(got.gelihast and got.ghamoo_ra, "both Blackfathom bosses join on the first clear")
+  -- Since #69 the Stockade's clear opens Gnomeregan (tests/dungeons69_test.lua); open it here.
+  p.dungeons.gnomeregan = { unlocked = true, clears = 0 }
   rw = winRun(db, "gnomeregan", 17, nil, true)
   T.eq(T.noIdols(rw.items), { "thermaplugg_gyro_core" })
   T.eq(rw.unlocked, nil)
@@ -518,10 +522,13 @@ T.test("v7 -> v8: Blackfathom opens for a save that cleared Shadowfang, Gnomereg
   T.eq(ns.Profile.isUnlocked(fresh.profile, "blackfathom"), false)
   -- Migrating again changes nothing.
   T.eq(Save.migrate(Util.deepCopy(m)).profile, m.profile)
-  -- A v7 save that somehow already holds a Blackfathom clear finds Gnomeregan open too.
+  -- A v7 save that somehow already holds a Blackfathom clear finds the next dungeon open too: since #69 that is the
+  -- Stockade, which opens Gnomeregan in turn.
   local odd = v7(1)
   odd.profile.dungeons.blackfathom = { unlocked = true, clears = 1 }
-  T.eq(Game.init(odd).profile.dungeons.gnomeregan, { unlocked = true, clears = 0 })
+  local oddM = Game.init(odd)
+  T.eq({ oddM.profile.dungeons.stockade.unlocked, oddM.profile.dungeons.stockade.clears }, { true, 0 })
+  T.eq(oddM.profile.dungeons.gnomeregan, nil)
   -- Garbage does not break it.
   local junk = Save.migrate({ version = 7, profile = { dungeons = { shadowfang = "x" } } })
   T.eq(junk.version, Save.CURRENT)

@@ -201,6 +201,18 @@ function Present.floorClear(ev, seq)
   end, (drop and 0.85 or 0.25) * k)
 end
 
+-- #69: the Stockade's cells open when a floor is cleared (Game's "cellsOpen"): every padlock comes off before the walk.
+function Present.cellsOpen(ev, seq)
+  local k = animK()
+  seq:Add(function(instant)
+    if instant then return end
+    S.view:PlayUnlock(ev.cells or {})
+    floatText("The cells open", CW / 2, STAGE_Y + 120,
+      { size = 14, r = 0.8, g = 0.9, b = 1, rise = 10, hold = 0.3, keepWalk = true })
+    play("convert")
+  end, 0.35 * k)
+end
+
 function Present.floorStart(ev, seq)
   local k = animK()
   local vm0 = S.vm

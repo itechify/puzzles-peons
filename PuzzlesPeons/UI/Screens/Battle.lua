@@ -63,6 +63,8 @@ local ZONE_TINT = {
   shadowfang = { 0.36, 0.48, 0.62 },
   blackfathom = { 0.28, 0.56, 0.60 },
   gnomeregan = { 0.56, 0.62, 0.38 },
+  ragefire = { 0.70, 0.36, 0.24 },   -- #69
+  stockade = { 0.52, 0.50, 0.46 },
 }
 
 local ACTION_ICON = {
