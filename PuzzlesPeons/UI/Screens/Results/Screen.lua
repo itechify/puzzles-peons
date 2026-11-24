@@ -249,6 +249,12 @@ local function create(parent)
       body[#body + 1] = { "+" .. fmt(rank.xp) .. " Adventurer Rank EXP", "goldBright" }
       if rank.rested then body[#body + 1] = "Rested: double Rank EXP and 50% more creature XP." end
     end
+    -- #67: the Darkmoon Faire's multiplier, after Rested's bonus.
+    local mult = f.result and f.result.dailyXpMult
+    if mult and mult > 1 then
+      body[#body + 1] = { "Darkmoon Faire: " .. (mult >= 3 and "triple" or "double") .. " creature XP" ..
+        (mult >= 3 and ", for the Faire's own week." or "."), "goldBright" }
+    end
     return "Experience", body
   end)
 

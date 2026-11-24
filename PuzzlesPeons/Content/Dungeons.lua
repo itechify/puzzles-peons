@@ -3,6 +3,7 @@ local ADDON, ns = ...
 --   { pool = {enemy keys}, count = {min, max}, scale = x }   enemies picked from the pool by the run RNG
 --     optional elite = enemy key: always spawned first, next to the `count` pool picks (Revision 3)
 --   { boss = key, adds = {enemy keys}, scale = x }            fixed boss (adds are scaled, the boss is not)
+--     optional bossScale = x (#67): scales the boss too (the daily dungeons' tiers share one boss definition)
 -- `scale` multiplies HP and ATK of pool enemies and adds.
 -- rewards: floorXp/floorGold per cleared floor, bossXp/bossGold for the final boss (victory only),
 -- firstClearXp/firstClearGold on the first victory, trophy = item key granted on the first victory only.
@@ -589,3 +590,105 @@ ns.Dungeons = {
 }
 
 for key, d in pairs(ns.Dungeons) do d.key = key end
+
+------------------------------------------------------------------------ Daily dungeons (#67)
+-- One daily is live each day, from one daily reset to the next (Core/Daily.lua has the rules): an Elemental Invasion on
+-- each weekday, the Treasure Goblin's Vault on Saturday (a gold run) and the Darkmoon Faire on Sunday (an XP run).
+-- Each has two tiers, and each tier is an ordinary one-stage dungeon in ns.Dungeons with `daily` (the daily's key) and
+-- `tier`. They are not in ns.DungeonOrder: never a chain step, never on the dungeon list, no medals, Heroic or trophy.
+-- Lesser opens with a Westfall clear and sits at the level the Deadmines' first stage asks; Greater opens with a
+-- Shadowfang Keep clear and sits at the level the Forgotten Pool asks (ns.DailyGates). A daily's first win of either
+-- tier pays Daily.FIRST_CLEAR_CANDLES once, ever. `scenery` names the dungeon whose painted stage (Content/StageArt.lua)
+-- the daily borrows: one line to change when a dungeon of its own colour is painted.
+
+ns.DailyOrder = { "invasion_fire", "invasion_frost", "invasion_nature", "invasion_holy", "invasion_shadow",
+  "treasure_vault", "darkmoon_faire" }
+ns.DailyGates = { lesser = "westfall", greater = "shadowfang" }
+
+ns.DailyDungeons = {
+  invasion_fire = { weekday = 1, kind = "invasion", title = "Fire Invasion", element = "fire", essence = "fire_essence",
+    scenery = "deadmines", icon = I .. "INV_Elemental_Primal_Fire",
+    blurb = "Fire elementals and imps pour out of a rift in the rock.",
+    pool = { "living_ember", "blazing_imp", "searing_whelp" }, boss = "flamewaker_herald" },
+  invasion_frost = { weekday = 2, kind = "invasion", title = "Frost Invasion", element = "frost", essence = "frost_essence",
+    scenery = "blackfathom", icon = I .. "INV_Elemental_Primal_Water",
+    blurb = "A cold tide comes inland with water elementals riding it.",
+    pool = { "tidal_surger", "icefin_raider", "brinecaller_siren" }, boss = "frostwave_lord" },
+  invasion_nature = { weekday = 3, kind = "invasion", title = "Nature Invasion", element = "nature", essence = "nature_essence",
+    scenery = "elwynn", icon = I .. "INV_Elemental_Primal_Earth",
+    blurb = "The hills get up and walk, and the wind comes with them.",
+    pool = { "rumbling_earth", "emerald_whelp", "gale_spirit" }, boss = "earthshaker" },
+  invasion_holy = { weekday = 4, kind = "invasion", title = "Holy Invasion", element = "holy", essence = "holy_essence",
+    scenery = "westfall", icon = I .. "Spell_Holy_HolyBolt",
+    blurb = "A bright storm rolls over the fields, and zealots follow it.",
+    pool = { "crackling_gale", "scarlet_zealot" }, boss = "skyfury_tempest" },
+  invasion_shadow = { weekday = 5, kind = "invasion", title = "Shadow Invasion", element = "shadow", essence = "shadow_essence",
+    scenery = "shadowfang", icon = I .. "Spell_Shadow_SummonVoidwalker",
+    blurb = "A rift opens in the old keep, and the void comes through.",
+    pool = { "void_invader", "fel_stalker", "shadow_temptress" }, boss = "void_reaver" },
+  treasure_vault = { weekday = 6, kind = "gold", title = "Treasure Goblin's Vault", short = "Treasure Vault",
+    scenery = "gnomeregan", icon = I .. "INV_Misc_Coin_01",
+    blurb = "A goblin vault full of gold. The goblins never fight back, but they are hard to knock over.",
+    pool = { "goblin_coinbearer", "vault_shredder" }, boss = "treasure_goblin" },
+  darkmoon_faire = { weekday = 7, kind = "xp", title = "Darkmoon Faire", element = "shadow",
+    scenery = "proving_grounds", icon = I .. "XP_Icon", xpMult = 2, faireXpMult = 3,
+    blurb = "Games, prizes and a fortune teller. Your creatures earn double XP here, triple in the Faire's own week.",
+    pool = { "darkmoon_carnie", "whack_a_gnoll", "tonk_pilot" }, boss = "sayge" },
+}
+
+-- An invasion's essence chance per cleared floor, by tier (every run, first clears included).
+local ESSENCE_CHANCE = { lesser = 0.5, greater = 0.75 }
+
+-- The tiers' floors and rewards, by kind. `scale` scales the Lesser-tier stats in Content/Enemies.lua's daily block.
+local TIER = {
+  lesser = { recommended = 9, scale = 1.3, bossScale = 1.2,
+    rewards = { floorXp = 40, bossXp = 60, firstClearXp = 80, floorGold = 25, bossGold = 60, firstClearGold = 150 } },
+  greater = { recommended = 20, scale = 3.6, bossScale = 2.6,
+    rewards = { floorXp = 75, bossXp = 120, firstClearXp = 160, floorGold = 45, bossGold = 130, firstClearGold = 320 } },
+}
+-- The Vault is two floors of sturdy goblins that never strike, and it pays in gold.
+local VAULT = {
+  lesser = { scale = 1.0, bossScale = 1.0,
+    rewards = { floorXp = 10, bossXp = 15, firstClearXp = 20, floorGold = 160, bossGold = 480, firstClearGold = 200 } },
+  greater = { scale = 3.0, bossScale = 2.0,
+    rewards = { floorXp = 20, bossXp = 40, firstClearXp = 40, floorGold = 420, bossGold = 1300, firstClearGold = 400 } },
+}
+
+local TIER_NAME = { lesser = "Lesser", greater = "Greater" }
+
+for _, key in ipairs(ns.DailyOrder) do
+  local spec = ns.DailyDungeons[key]
+  spec.key = key
+  spec.tiers = {}
+  if spec.essence then spec.essenceChance = ESSENCE_CHANCE end
+  for _, tier in ipairs({ "lesser", "greater" }) do
+    local t = TIER[tier]
+    local v = spec.kind == "gold" and VAULT[tier] or t
+    local first, last = spec.pool[1], spec.pool[#spec.pool]
+    local floors
+    if spec.kind == "gold" then
+      floors = {
+        { pool = spec.pool, count = { 2, 2 }, scale = v.scale },
+        { boss = spec.boss, adds = { first }, scale = v.scale, bossScale = v.bossScale },
+      }
+    elseif tier == "lesser" then
+      floors = {
+        { pool = spec.pool, count = { 2, 2 }, scale = v.scale },
+        { boss = spec.boss, adds = { first }, scale = v.scale, bossScale = v.bossScale },
+      }
+    else
+      floors = {
+        { pool = spec.pool, count = { 2, 2 }, scale = v.scale },
+        { pool = spec.pool, count = { 2, 3 }, scale = v.scale },
+        { boss = spec.boss, adds = { last }, scale = v.scale, bossScale = v.bossScale },
+      }
+    end
+    local dkey = key .. "_" .. tier
+    spec.tiers[tier] = dkey
+    ns.Dungeons[dkey] = {
+      key = dkey, name = spec.title .. ", " .. TIER_NAME[tier], zone = spec.title, daily = key, tier = tier,
+      recommended = t.recommended, blurb = spec.blurb, floors = floors, rewards = v.rewards,
+      art = { background = spec.scenery, icon = spec.icon },
+    }
+  end
+end

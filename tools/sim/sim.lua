@@ -637,6 +637,23 @@ else
       end
     end
   end
+  -- #67: the daily dungeons (Core/Daily.lua), after the stage rows. Each tier at its recommended level with the team a
+  -- player brings when it opens: Lesser (a Westfall clear) like the Deadmines' stage rows (plain leader, helper), Greater
+  -- (a Shadowfang clear) like the Forgotten Pool's (evolved leader, helper). `arrive` is the dungeon whose arrival model
+  -- (the Book seen, the adventurers, the awakenings) the row uses; `now` is a clock on the daily's own weekday (the
+  -- Faire outside its week, so x2 creature XP). Labels read "daily:<key>" (the filter "daily" picks them alone).
+  local DAILY_MON = 1795392000 + 18 * 3600   -- 2026-11-23 18:00 UTC, a Monday after the reset
+  for _, key in ipairs(ns.DailyOrder or {}) do
+    local spec = ns.DailyDungeons[key]
+    for _, tier in ipairs({ "lesser", "greater" }) do
+      local arrive = tier == "lesser" and "deadmines" or "blackfathom"
+      for _, starter in ipairs({ "murloc", "kobold", "peon" }) do
+        CONFIGS[#CONFIGS + 1] = { starter = starter, dungeon = spec.tiers[tier], daily = true, arrive = arrive,
+          level = ns.Dungeons[spec.tiers[tier]].recommended, now = DAILY_MON + (spec.weekday - 1) * 86400,
+          helper = HELPERS[arrive][starter], evolve = tier == "greater" or nil }
+      end
+    end
+  end
 end
 
 -- Extra configurations are opt-in so the normal balance table stays identical.
@@ -844,7 +861,8 @@ print(pad("config", configWidth) .. pad("win%", 7) .. pad("turns", 7) .. pad("p2
   .. pad("mini", 7) .. pad("boss", 7) .. pad("hpLeft", 8) .. pad("diedOn", 10))
 for _, cfg in ipairs(CONFIGS) do
   local label = (cfg.name or cfg.starter) .. (cfg.evolve and "*" or "") .. (cfg.helper and "+helper" or "") .. " "
-    .. (cfg.stage and ("stage:" .. cfg.stage) or cfg.dungeon) .. (cfg.heroic and " heroic" or "") .. " L" .. cfg.level
+    .. (cfg.stage and ("stage:" .. cfg.stage) or (cfg.daily and ("daily:" .. cfg.dungeon)) or cfg.dungeon)
+    .. (cfg.heroic and " heroic" or "") .. " L" .. cfg.level
   local mine = labelMatches(label)
   if mine and SHARD_N then
     shardRow = shardRow + 1
@@ -865,11 +883,17 @@ for _, cfg in ipairs(CONFIGS) do
     for f, spec in ipairs(floorList) do if spec.boss or spec.elite then bossFloors[f] = true end end
     for k = 1, RUNS do
       local seed = 1000 + k * 7919
-      local db = setupDb(cfg.starter, cfg.level, cfg.dungeon, cfg.helper, cfg.roster, cfg.evolve, cfg.heroic, cfg.keep)
-      applyAwoken(db, cfg)
+      -- #67: a daily row arrives as a player of its `arrive` dungeon does (acfg), and its gates are cleared.
+      local acfg = cfg.arrive and setmetatable({ dungeon = cfg.arrive }, { __index = cfg }) or cfg
+      local db = setupDb(cfg.starter, cfg.level, acfg.dungeon, cfg.helper, cfg.roster, cfg.evolve, cfg.heroic, cfg.keep)
+      applyAwoken(db, acfg)
       -- #64: a stage row plays that stage as its first clear (the stages before it stay cleared).
       if cfg.stage then db.profile.dungeons[cfg.dungeon].stages[cfg.stage] = nil end
-      local opts = { heroic = cfg.heroic and true or nil, helper = adventurerFor(db, cfg, k), stage = cfg.stage }
+      local opts = { heroic = cfg.heroic and true or nil, helper = adventurerFor(db, acfg, k), stage = cfg.stage }
+      if cfg.daily then
+        for _, gate in pairs(ns.DailyGates) do db.profile.dungeons[gate].clears = 1 end
+        opts.now = cfg.now
+      end
       assert(Game.startRun(db, cfg.dungeon, seed, opts))
       if k == 1 then startHp = db.run.maxHp end
       local bot = RNG.new(seed * 7 + 3)
@@ -914,7 +938,7 @@ for _, cfg in ipairs(CONFIGS) do
     local diedTxt = {}
     for f = 1, nFloors do if died[f] then diedTxt[#diedTxt + 1] = "F" .. f .. ":" .. died[f] end end
     local tag = SHARD_N and ("@" .. string.format("%d", shardRow) .. "	") or ""
-    print(tag .. pad(label, cfg.stage and math.max(configWidth, 40) or configWidth) .. pad(string.format("%d", math.floor(wins / RUNS * 100 + 0.5)), 7)
+    print(tag .. pad(label, cfg.daily and math.max(configWidth, 50) or (cfg.stage and math.max(configWidth, 40)) or configWidth) .. pad(string.format("%d", math.floor(wins / RUNS * 100 + 0.5)), 7)
       .. pad(wins > 0 and f1(turnSum / wins) or "-", 7)
       .. pad(wins > 0 and string.format("%d", percentile(winTurns, 0.25)) or "-", 6)
       .. pad(wins > 0 and string.format("%d", percentile(winTurns, 0.5)) or "-", 6)

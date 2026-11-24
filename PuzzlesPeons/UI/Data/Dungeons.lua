@@ -561,6 +561,8 @@ end
 -- returns: run, events or nil, reason. stage (optional, #64): a stage key; without one a normal run plays the
 -- dungeon's next stage (D.frontierStage). Heroic is the main stage's only.
 function D.startRun(key, heroic, stage)
+  -- #67: a daily dungeon starts with the clock (Results' "Run again" comes here too).
+  if D.startDaily and ns.Daily and ns.Daily.isDaily(key) then return D.startDaily(key) end
   local seed = time and time() or nil
   -- A guild helper picked for this run (#39) rides in opts; without one the call is exactly as before.
   local helper = D.pickedHelperRecord and D.pickedHelperRecord() or nil

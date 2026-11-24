@@ -64,6 +64,7 @@ function D.result()
     gold = tonumber(r.gold) or 0,
     xp = tonumber(r.xp) or 0,
     adventurerRank = D.adventurerRankResult(r),
+    dailyXpMult = tonumber(r.dailyXpMult),   -- #67: the Darkmoon Faire's creature XP multiplier
     firstClear = r.firstClear and true or false,
     continues = math.max(0, math.floor(tonumber(r.continues) or 0)),   -- continues bought during the run
     corrupt = r.corrupt and true or false,

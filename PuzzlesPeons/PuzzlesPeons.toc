@@ -38,6 +38,8 @@ Core\Helpers.lua
 Core\Adventurers.lua
 Core\Latent.lua
 Core\Awoken.lua
+# #67: the daily dungeons (Elemental Invasions, the Vault, the Faire)
+Core\Daily.lua
 
 # Content (pure data)
 Content\AssetIds.lua
@@ -75,6 +77,7 @@ UI\Data\Teams.lua
 UI\Data\Awakenings.lua
 UI\Data\Book.lua
 UI\Data\Economy.lua
+UI\Data\Daily.lua
 UI\Data\Rank.lua
 UI\Data\Draws.lua
 UI\Data\Helpers.lua
@@ -99,6 +102,7 @@ UI\Screens\Home.lua
 UI\Screens\Home\LeaderNote.lua
 UI\Screens\Home\Dungeons.lua
 UI\Screens\Home\Stages.lua
+UI\Screens\Home\Daily.lua
 UI\Screens\Home\List.lua
 UI\Screens\Home\Contracts.lua
 UI\Screens\Home\Supplies.lua

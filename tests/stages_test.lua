@@ -364,7 +364,9 @@ T.test("the one-time Candle count in DESIGN.md is the content's", function()
   -- #65: Adventurer Rank's milestones pay one-time Candles too (outside the weekly caps).
   local rank = 0
   for _, m in ipairs(ns.Rank.MILESTONES) do rank = rank + m.candles end
-  local total = firstClears + medals + stages + rank
+  -- #67: each daily dungeon pays one first-clear Candle, once.
+  local daily = ns.Daily.oneTimeCandles()
+  local total = firstClears + medals + stages + rank + daily
   local f = assert(io.open("docs/DESIGN.md", "r"))
   local text = f:read("*a")
   f:close()
@@ -373,8 +375,10 @@ T.test("the one-time Candle count in DESIGN.md is the content's", function()
   T.ok(text:find(string.format("%d from stage first clears", stages), 1, true), "and the stages' share")
   T.ok(text:find(string.format("%d from rank milestones", rank), 1, true), "and the rank milestones' share")
   T.ok(text:find(string.format("That is %d draws", math.floor(total / ns.Economy.PRICE.draw)), 1, true), "and the draws it buys")
-  -- #69: Ragefire Chasm and the Stockade add 19 (2 first clears, 8 medals, 5 lead-up stages) to the 71 before them.
-  T.eq({ firstClears, stages, medals, rank, total }, { 27, 19, 33, 11, 90 })
+  T.ok(text:find(string.format("%d from daily first clears", daily), 1, true), "and the daily dungeons' share")
+  -- #69: Ragefire Chasm and the Stockade add 19 (2 first clears, 8 medals, 5 lead-up stages) to the 71 before them;
+  -- #67: the 7 daily dungeons add 7.
+  T.eq({ firstClears, stages, medals, rank, daily, total }, { 27, 19, 33, 11, 7, 97 })
 end)
 
 T.test("content: every stage-only enemy has a verified display of its own name and recruits nothing", function()

@@ -438,3 +438,148 @@ ns.Enemies = {
 }
 
 for key, e in pairs(ns.Enemies) do e.key = key end
+
+------------------------------------------------------------------------ Daily dungeons (#67)
+-- The weekday Elemental Invasions and the weekend Vault and Faire (Core/Daily.lua, Content/Dungeons.lua's daily block).
+-- Every `asset` is a verified display in Content/AssetIds.lua (the camelCase of its key); the Scarlet Zealot is the
+-- Footman's HD human, the display the Footman creature already uses. None of them recruits, so the Book and the
+-- contracts list stay true. One definition serves both tiers: the Lesser and Greater floors scale it. Stats are the
+-- Lesser tier's at scale 1; tools/sim's "daily" rows tune them.
+
+-- The Vault's goblins never attack: they count their loot and hide behind it.
+local DAILY_ACTIONS = {
+  count_coins = { action = "wait", name = "Counts the Loot", icon = I .. "INV_Misc_Coin_01" },
+  stash_the_loot = { action = "shield", name = "Hides Behind the Loot", reduce = 0.5, turns = 2, icon = I .. "INV_Crate_03" },
+  rev_the_saws = { action = "wait", name = "Revs Its Saws", icon = I .. "INV_Gizmo_05" },
+}
+for key, a in pairs(DAILY_ACTIONS) do ns.EnemyActions[key] = a end
+
+local DAILY_ENEMIES = {
+  -- Fire (Monday).
+  blazing_imp = { name = "Blazing Imp", family = "demon", attr = "fire", hp = 1300, atk = 300, def = 5, cd = 2,
+    pattern = { "fireball", "hide_up" },
+    asset = "imp", icon = I .. "Spell_Fire_Flare",
+    flavor = "Small, loud and always on fire, and sure that this makes it scary. It has a point." },
+  living_ember = { name = "Living Ember", family = "elemental", attr = "fire", hp = 1700, atk = 280, def = 15, cd = 2,
+    pattern = { "fireball", "slag_burn" },
+    asset = "fire_elemental", icon = I .. "Spell_Fire_SelfDestruct",
+    flavor = "A spark from the Firelands that landed and kept going." },
+  searing_whelp = { name = "Searing Whelp", family = "dragonkin", attr = "fire", hp = 1400, atk = 320, def = 10, cd = 2,
+    pattern = { "bite", "fireball" },
+    asset = "red_whelp", icon = I .. "Spell_Fire_Fire",
+    flavor = "Followed the heat out of the rift and has not stopped biting since." },
+  flamewaker_herald = { name = "Flamewaker Herald", short = "Herald", family = "elemental", attr = "fire", hp = 3800, atk = 360,
+    def = 25, cd = 2, boss = true, pattern = { "fireball", "molten_slag", "fireball", "hide_up" },
+    thresholds = { { below = 0.5, enrage = true } },
+    asset = "fire_elemental", icon = I .. "Spell_Fire_FireArmor",
+    flavor = "It comes ahead of the invasion to say the rest are on their way." },
+
+  -- Frost (Tuesday).
+  tidal_surger = { name = "Tidal Surger", family = "elemental", attr = "frost", hp = 1700, atk = 280, def = 15, cd = 2,
+    pattern = { "wave_crash", "frost_bolt" },
+    asset = "water_elemental", icon = I .. "Spell_Frost_IceStorm",
+    flavor = "A wave that decided to keep walking up the beach." },
+  icefin_raider = { name = "Icefin Raider", family = "murloc", attr = "frost", hp = 1400, atk = 310, def = 5, cd = 2,
+    pattern = { "murloc_spear", "bite" },
+    asset = "murloc", icon = I .. "INV_Misc_Fish_02",
+    flavor = "Rides the cold current inland. Brought a spear and no plan." },
+  brinecaller_siren = { name = "Brinecaller Siren", short = "Siren", family = "naga", attr = "frost", hp = 1500, atk = 290, def = 10,
+    cd = 2, pattern = { "frost_arrows", "tidal_mend" },
+    asset = "blackfathom_sea_witch", icon = I .. "Spell_Frost_ChainsOfIce",
+    flavor = "Sings the tide higher with every verse." },
+  frostwave_lord = { name = "Frostwave Lord", short = "Frostwave", family = "elemental", attr = "frost", hp = 3800, atk = 350,
+    def = 25, cd = 2, boss = true, pattern = { "frost_bolt", "numbing_chill", "wave_crash", "tidal_mend" },
+    thresholds = { { below = 0.5, enrage = true } },
+    asset = "water_elemental", icon = I .. "Spell_Frost_FrostBolt02",
+    flavor = "Leads the cold tide inland. Everything it touches goes numb." },
+
+  -- Nature (Wednesday).
+  rumbling_earth = { name = "Rumbling Earth", family = "elemental", attr = "nature", hp = 1900, atk = 260, def = 25, cd = 2,
+    pattern = { "dust_slam", "hide_up" },
+    asset = "earth_elemental", icon = I .. "Spell_Nature_StoneSkinTotem",
+    flavor = "A hill that got up and started walking." },
+  emerald_whelp = { name = "Emerald Whelp", family = "dragonkin", attr = "nature", hp = 1400, atk = 310, def = 10, cd = 2,
+    pattern = { "bite", "poison_bite" },
+    asset = "green_whelp", icon = I .. "INV_Misc_Head_Dragon_01",
+    flavor = "Dreams of the Emerald Dream. Bites in the meantime." },
+  gale_spirit = { name = "Gale Spirit", family = "elemental", attr = "nature", hp = 1500, atk = 300, def = 10, cd = 2,
+    pattern = { "dust_slam", "rally" },
+    asset = "air_elemental", icon = I .. "Spell_Nature_LightningBolt",
+    flavor = "A storm with somewhere to be. It is here now." },
+  earthshaker = { name = "Earthshaker", family = "elemental", attr = "nature", hp = 4000, atk = 340, def = 35, cd = 2,
+    boss = true, pattern = { "dust_slam", "net", "smash", "hide_up" },
+    thresholds = { { below = 0.5, enrage = true } },
+    asset = "earth_elemental", icon = I .. "Spell_Nature_EarthElemental_Totem",
+    flavor = "When it stamps, the ground holds your feet in place." },
+
+  -- Holy (Thursday).
+  crackling_gale = { name = "Crackling Gale", family = "elemental", attr = "holy", hp = 1500, atk = 310, def = 10, cd = 2,
+    pattern = { "chain_bolt", "static_field" },
+    asset = "air_elemental", icon = I .. "Spell_Nature_Lightning",
+    flavor = "A bright storm full of loud light. It hums before it strikes." },
+  scarlet_zealot = { name = "Scarlet Zealot", short = "Zealot", family = "humanoid", attr = "holy", hp = 1700, atk = 290, def = 20,
+    cd = 2, pattern = { "crusader_strike", "holy_light" },
+    asset = "footman", icon = I .. "Spell_Holy_HolySmite",
+    flavor = "Followed the storm here, sure it was a sign. It was weather." },
+  skyfury_tempest = { name = "Skyfury Tempest", short = "Tempest", family = "elemental", attr = "holy", hp = 3700, atk = 360,
+    def = 25, cd = 2, boss = true, pattern = { "chain_bolt", "chains_of_justice", "megavolt_bolt", "static_field" },
+    thresholds = { { below = 0.5, enrage = true } },
+    asset = "air_elemental", icon = I .. "Spell_Nature_LightningOverload",
+    flavor = "The eye of the bright storm. Its lightning locks orbs where they lie." },
+
+  -- Shadow (Friday).
+  void_invader = { name = "Void Invader", family = "demon", attr = "shadow", hp = 1900, atk = 270, def = 25, cd = 2,
+    pattern = { "void_slam", "hide_up" },
+    asset = "voidwalker", icon = I .. "Spell_Shadow_ShadowFury",
+    flavor = "A shape of nothing that blocks the way. It is good at that." },
+  fel_stalker = { name = "Fel Stalker", family = "demon", attr = "shadow", hp = 1400, atk = 320, def = 10, cd = 2,
+    pattern = { "bite", "skill_drain" },
+    asset = "felhunter", icon = I .. "Spell_Shadow_SummonFelhunter",
+    flavor = "Hunts by smell, and what it smells is magic. It eats some." },
+  shadow_temptress = { name = "Shadow Temptress", short = "Temptress", family = "demon", attr = "shadow", hp = 1500, atk = 300,
+    def = 10, cd = 2, pattern = { "shadow_bolt", "weaken_team" },
+    asset = "succubus", icon = I .. "Spell_Shadow_SummonSuccubus",
+    flavor = "Whispers that you are tired. You are, a bit." },
+  void_reaver = { name = "Void Reaver", short = "Reaver", family = "demon", attr = "shadow", hp = 3900, atk = 360, def = 30, cd = 2,
+    boss = true, pattern = { "void_bolt", "veil_of_shadow", "void_slam", "dark_mend" },
+    thresholds = { { below = 0.5, enrage = true } },
+    asset = "voidwalker", icon = I .. "Spell_Shadow_Possession",
+    flavor = "Opened the rift and stepped through first. Its veil dims every heal." },
+
+  -- The Treasure Goblin's Vault (Saturday): sturdy and harmless. They hide behind their loot and never strike.
+  goblin_coinbearer = { name = "Goblin Coinbearer", short = "Coinbearer", family = "humanoid", attr = "holy", hp = 1800, atk = 10,
+    def = 20, cd = 2, pattern = { "count_coins", "stash_the_loot" },
+    asset = "sneed", icon = I .. "INV_Misc_Bag_08",
+    flavor = "Carries the vault's small change. Small to a goblin, anyway." },
+  vault_shredder = { name = "Vault Shredder", short = "Shredder", family = "mechanical", attr = "fire", hp = 2400, atk = 10, def = 40,
+    cd = 2, pattern = { "rev_the_saws", "stash_the_loot" },
+    asset = "sneeds_shredder", icon = I .. "INV_Gizmo_07",
+    flavor = "Guards the vault. Its saws are for show. The show is very loud." },
+  treasure_goblin = { name = "Treasure Goblin", short = "Goblin", family = "humanoid", attr = "holy", hp = 5200, atk = 10, def = 30,
+    cd = 2, boss = true, pattern = { "count_coins", "stash_the_loot", "count_coins" },
+    asset = "gilnid", icon = I .. "INV_Misc_TreasureChest01a",
+    flavor = "It never fights and never stops counting. Hit it hard enough and the gold falls out." },
+
+  -- The Darkmoon Faire (Sunday).
+  darkmoon_carnie = { name = "Darkmoon Carnie", short = "Carnie", family = "humanoid", attr = "shadow", hp = 1500, atk = 280, def = 10,
+    cd = 2, pattern = { "slash", "dust_cloud" },
+    asset = "human_peasant", icon = I .. "Ability_Rogue_SliceDice",
+    flavor = "Runs the ring toss. Nobody has ever won the big prize." },
+  whack_a_gnoll = { name = "Whack-a-Gnoll", family = "gnoll", attr = "nature", hp = 1600, atk = 290, def = 15, cd = 2,
+    pattern = { "smash", "hide_up" },
+    asset = "riverpaw_gnoll", icon = I .. "INV_Mace_07",
+    flavor = "Pops up, gets whacked, pops up again. It is paid by the whack." },
+  tonk_pilot = { name = "Tonk Pilot", family = "gnome", attr = "fire", hp = 1400, atk = 320, def = 20, cd = 2,
+    pattern = { "cannon_blast", "wrench" },
+    asset = "gnome", icon = I .. "INV_Misc_Bomb_01",
+    flavor = "Drives a little tank in the tonk arena. Aims mostly at you." },
+  sayge = { name = "Sayge", family = "gnoll", attr = "holy", hp = 3600, atk = 330, def = 20, cd = 2,
+    boss = true, pattern = { "mind_blast", "scramble_leader", "mystic_mend", "weaken_team" },
+    thresholds = { { below = 0.5, enrage = true } },
+    asset = "gnoll_mystic", icon = I .. "Spell_Holy_Renew",
+    flavor = "Reads your fortune for free. The fortune is that you lose." },
+}
+for key, e in pairs(DAILY_ENEMIES) do
+  e.key = key
+  ns.Enemies[key] = e
+end

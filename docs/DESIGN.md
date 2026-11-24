@@ -539,7 +539,7 @@ never pays the same quest, level or boss twice and never refills a week's cap. T
   is unwon, what the unevolved leader's evolution still needs if its trophy is in the bag; unspent gold, the next locked dungeon, a missing medal, then the
   contract). Defeat recaps name the cause (combo shield, absorb, one big hit, poison, attrition) and the tip is written for it.
 - There are no energy timers and nothing is sold. One currency, Candles, is earned by playing (next section) and never
-  gates a run. The only daily is a small bonus for the first win of the day.
+  gates a run. The dailies are a small bonus for the first win of the day and the day's daily dungeon (#67, "Daily dungeons").
 
 ### Limit break and plus points (#32, #33)
 
@@ -614,6 +614,7 @@ never pays or toasts by itself. Rare things pay Candles at once.
 |---|---|---|
 | First clear of a dungeon (its main stage) | 3 Candles | dungeon, ever |
 | First clear of a lead-up stage (#64) | 1 Candle | stage, ever |
+| First clear of a daily dungeon (#67), either tier | 1 Candle | daily, ever |
 | Each medal (Cleared, Swift, Restricted, Heroic) | 1 Candle | medal, ever |
 | Winning a dungeon's Heroic | 2 Candles | dungeon, per week |
 | First win of the day, in any dungeon | 2 Candles | day |
@@ -626,10 +627,11 @@ stays quiet. A Heroic that has paid this week, like a boss that has paid today, 
 **Sizing.** A recruit draw costs 5 Candles, a continue 2, an evolution material 2 and three supplies 1. An hour of questing is roughly 75
 kills (150 points), 10 quests (250), 3 new areas (30) and part of a level (20): 450 points, 4 to 5 Candles, about one
 draw. A dungeon run is 5 bosses (5 Candles), about 120 kills at 1 point (1) and a turn-in or two: 6 to 7, a bit more.
-Inside the addon, the nine dungeons and Adventurer Rank hold 90 Candles once (a veteran can reach all of them, see "Stages inside dungeons" and
+Inside the addon, the nine dungeons, the seven daily dungeons and Adventurer Rank hold 97 Candles once (a veteran can reach all of them, see "Stages inside dungeons" and
 "Ragefire Chasm and the Stockade"): 27 from the dungeons' first clears; 19 from stage first clears, one for each lead-up stage (#64); 33 from medals
-(four in each of the eight chain dungeons, Heroic included, and the Proving Grounds' Cleared); and 11 from rank milestones (#65). That is 18 draws
-at 5 Candles, up from 14 (71 before Ragefire Chasm and the Stockade, 46 before stages and rank).
+(four in each of the eight chain dungeons, Heroic included, and the Proving Grounds' Cleared); 7 from daily first clears, one for each daily dungeon (#67);
+and 11 from rank milestones (#65). That is 19 draws at 5 Candles, up from 14 (71 before Ragefire Chasm, the Stockade and the daily dungeons, 46
+before stages and rank).
 Then up to 16 a week from the eight Heroics, 14 a week from the first win of each day and 1 a week from a new Proving Grounds best.
 The rank grants are outside the weekly caps. `tests/stages_test.lua` derives the total from the content and the rank milestones.
 
@@ -1994,7 +1996,7 @@ Stone on its first clear (`docs/research/pad_progression.md` 1.2, 1.3). Each cha
   migration grants nothing, and Rank counts none of it. Each back-filled stage still pays its first clear, with its 1
   Candle, XP, gold and 100% boss recruit, on the player's first real win; that win replaces the mark with a real clear
   and does not announce "Next stage open" again. Home shows these stages as open with "First clear: 1 Candle", as for a
-  new player. So a veteran can reach all 71 one-time Candles (90 since #69), the 14 stage Candles included. An open dungeon that was not
+  new player. So a veteran can reach all 71 one-time Candles (97 since #69 and #67), the 14 stage Candles included. An open dungeon that was not
   cleared starts at its first stage. A run in progress plays on as the main stage.
 
 **Home.** A dungeon card shows its progress as a chip at the start of its info line ("Stage 2/4"). The card plays its
@@ -2112,3 +2114,73 @@ and the Kobold squad's Fire-only damage is slow. Without the evolved leader the 
 which the card's "Best with an evolved leader" says. The Heroics: Ragefire x2.4 / x1.8 (x2.7 / x2.0 put the evolved
 leaders at 30 to 43 at L14; the Deadmines' Heroic is x2.35 / x1.95); the Stockade x1 / x1 with The Riot carrying it, like
 Gnomeregan's Heroic (80 / 43 / 67).
+
+## Daily dungeons (#67)
+
+PAD's daily pull comes from its weekday dungeons: one material a day, plus coin and XP days (`docs/research/pad_progression.md`
+1.5). Ours are the Elemental Invasions. One daily dungeon is live at a time, from one daily reset to the next, and Home shows it at
+the top with the time left. The rules are in `Core/Daily.lua`, the content in `Content/Dungeons.lua`'s daily block and the
+enemies in `Content/Enemies.lua`'s.
+
+| Day | Daily | Enemies (verified displays) | What it is for | Scenery |
+|---|---|---|---|---|
+| Monday | Fire Invasion | Living Ember, Blazing Imp, Searing Whelp; boss Flamewaker Herald | Cinder Shards | The Deadmines' rock |
+| Tuesday | Frost Invasion | Tidal Surger, Icefin Raider, Brinecaller Siren; boss Frostwave Lord | Rime Pearls | Blackfathom Deeps |
+| Wednesday | Nature Invasion | Rumbling Earth, Emerald Whelp, Gale Spirit; boss Earthshaker | Wildheart Seeds | Elwynn Forest |
+| Thursday | Holy Invasion | Crackling Gale, Scarlet Zealot; boss Skyfury Tempest | Dawn Crystals | Westfall |
+| Friday | Shadow Invasion | Void Invader, Fel Stalker, Shadow Temptress; boss Void Reaver | Grave Dust | Shadowfang Keep |
+| Saturday | Treasure Goblin's Vault | Goblin Coinbearer, Vault Shredder; boss Treasure Goblin | gold | Gnomeregan |
+| Sunday | Darkmoon Faire | Darkmoon Carnie, Whack-a-Gnoll, Tonk Pilot; boss Sayge | creature XP x2, x3 in the Faire's week | The Proving Grounds |
+
+- **The day** is the daily reset period. The UI hands the core the server clock and the client's daily reset (`UI.Data.clock`,
+  the clock the Candles use; 15:00 UTC when the client gives none), and the period's date is the UTC date of the reset that
+  opened it. Resets fall in the server's morning in every region, so that is the server's date too. Until Monday's reset, on
+  Monday morning, Sunday's daily is still live.
+- **Two tiers**, each its own one-stage dungeon (`invasion_fire_lesser`, `invasion_fire_greater`, ...) that is not on the
+  dungeon list and never a chain step: **Lesser** (2 floors, recommended level 9) opens with a Westfall clear, **Greater** (3
+  floors, level 20) with a Shadowfang Keep clear (`ns.DailyGates`). The levels are those of the Deadmines' first stage and the
+  Forgotten Pool, the content each clear opens. The Vault has two floors in both tiers. The issue asked for tiers on weekdays;
+  the weekend has them too, so a level 9 team and a level 20 team both have a run there.
+- **No stamina.** A daily can be run any number of times while it is live. Each win is a normal victory: 1 contract progress,
+  Rank EXP and the first win of the day. A daily has no medals, Heroic, trophy or unlock.
+- **First clear.** Each tier pays its own first-clear XP and gold. The daily's 1 Candle is paid once, ever, on its first win of
+  either tier (key `clear:<daily>`, guarded by both tiers' clears, so a later week never pays it again): 7 one-time Candles.
+- **Drops.** An invasion's floors drop the day's essence: 50% a floor on Lesser and 75% on Greater, on every run, first clears
+  included, on a stream of its own. It takes the place of a repeat clear's 20% random material. Idols of Awakening roll as on
+  every run (75% a floor), which already gives the issue's chance of an Idol. The daily enemies recruit nothing.
+- **The Vault.** Its goblins only count their loot and hide behind it (a wait and a 50% shield) and never strike. A repeat run
+  pays 800 gold on Lesser and 2,140 on Greater, against 110 and 265 for an invasion. It uses a goblin display we ship: the
+  Treasure Goblin's own model has no display id (research 4.9).
+- **The Faire** multiplies the creature XP a run pays: x2, and x3 in the Faire's own week (the first seven days of the month, as
+  WoW's Faire opens on the month's first Sunday). Rank EXP stays the run's base XP. Rested's +50% comes first and is then
+  multiplied. The run keeps the multiplier it started with.
+- **The reset.** A run begun before the reset plays on after it and pays. A Start after the reset is refused ("That daily has
+  left").
+
+**Home.** The banner sits in the Continue banner's place, so it gives way while a run is in progress, and shows from the first
+Elwynn clear. It has the daily's icon, its name in its element's colour, what it is for ("Cinder Shards", "lots of gold",
+"double creature XP"), and the time left ("7h 12m left"); before Westfall it says "opens after Westfall". Clicking it opens the
+daily's panel over the dungeon list: the name, "Monday's daily. It leaves at the reset, in 7h 12m.", the blurb, the prize line,
+a row per tier (floors, level, what the first clear pays, best turns; Start, Replay or Locked) and the week, today lit. The
+banner wakes with a timer when its last shown minute runs out (Home runs no OnUpdate) and changes to the next daily at the
+reset on its own.
+
+**Scenery.** Each daily borrows a painted stage (`scenery` in its entry; `Content/StageArt.lua` maps both tiers to it), so one
+line moves the Fire Invasion to Ragefire Chasm once that is painted (#69).
+
+**Pacing** (`bash tools/sim/par.sh 30 160 daily`, 30 runs a row; Lesser with the Deadmines' stage teams at level 9, Greater with
+the Forgotten Pool's evolved teams at level 20):
+
+| Daily | Lesser: win % (murloc / kobold / peon), turns, HP left | Greater: win %, turns, HP left |
+|---|---|---|
+| Fire | 100 / 100 / 100, 4.0 to 4.6, 90 to 97% | 100 / 87 / 100, 5.6 to 7.5, 83 to 89% |
+| Frost | 100 / 100 / 100, 3.7 to 4.7, 85 to 99% | 93 / 97 / 100, 6.0 to 6.6, 81 to 87% |
+| Nature | 100 / 100 / 100, 3.4 to 5.8, 89 to 99% | 100 / 97 / 100, 4.8 to 10.0, 76 to 96% |
+| Holy | 100 / 100 / 97, 4.4 to 5.1, 84 to 97% | 93 / 97 / 97, 5.9 to 7.7, 82 to 89% |
+| Shadow | 100 / 100 / 100, 4.3 to 5.0, 90 to 97% | 97 / 93 / 100, 5.8 to 7.5, 78 to 88% |
+| Vault | 100 / 100 / 100, 4.7 to 5.3, 100% | 100 / 100 / 100, 3.2 to 6.0, 100% |
+| Faire | 100 / 100 / 100, 4.2 to 4.5, 93 to 99% | 93 / 93 / 100, 5.6 to 8.4, 81 to 89% |
+
+Lesser plays a little easier than The Mine (100% with 86 to 90% HP left) and Greater about like the Forgotten Pool (87 to
+100% with 70 to 86%), so a team that has just opened a tier can win it. One enemy definition serves both tiers: the floors'
+`scale` and `bossScale` (a boss is otherwise unscaled, `Core/Run.lua`) set each tier's numbers.

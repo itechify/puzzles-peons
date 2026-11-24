@@ -1210,3 +1210,24 @@ The main stage's key is the dungeon key and its floors, rewards and level are th
 - Balance: `tools/sim/sim.lua` adds their rows after every older row, with their own seen path (`SEEN_PATH_69`) so the older
   rows keep their adventurers; filter `"ragefire|stockade|trogg_tunnels|searing_den|long_hall|east_cells|west_cells"` (and
   `"ragefire heroic|stockade heroic"`).
+
+## Daily dungeons (#67)
+
+- `Core/Daily.lua` (pure) owns the schedule and the day: `Daily.date(clock)` turns the UI's clock (`UI.Data.clock()`:
+  `{ now, dayEnds }`, the one Core/Economy takes) into the reset period and its UTC date (weekday, day of the month), and
+  `Daily.today(clock)` names the live daily. `Daily.canStart(profile, tierKey, clock)` checks today's daily and the tier's gate
+  (`ns.DailyGates`); `Game.startRun` calls it for a daily key instead of the chain's unlock and stage checks, and needs
+  `opts.now`. The run carries `run.daily = Daily.stamp(...)` (key, tier, day, Faire multiplier) from its start.
+- Content: `ns.DailyOrder`, `ns.DailyDungeons[key]` (weekday, title, kind, element, essence, scenery, pool, boss, tiers) and
+  one `ns.Dungeons` entry per tier with `daily` and `tier`, outside `ns.DungeonOrder`. Floors may set `bossScale` (a boss is
+  otherwise unscaled; `Run.floorEnemies`). `Content/StageArt.lua` maps each tier to its daily's `scenery` art.
+- `Game.finishRun`: a daily pays `Daily.FIRST_CLEAR_CANDLES` once (`Daily.paysFirstClear`: the tier's first clear with no other
+  tier of the daily cleared) instead of a dungeon's first-clear Candles, and `Daily.creatureXp` applies the Faire's multiplier
+  after `Rank.commit`. `advanceIfCleared` rolls `Daily.rollEssence` (stream `run.essenceRng`) instead of the random material
+  for an invasion. Contracts, Rank and the first win of the day are untouched, so a daily win counts like any other.
+- UI: `UI/Data/Daily.lua` (`D.daily()`, `D.dailyWeek`, `D.dailyLeft`, `D.dailyPrize`, `D.startDaily`) and
+  `UI/Screens/Home/Daily.lua` (the banner `screen.dailyBanner` in the Continue banner's place, the panel `screen.dailyPanel`,
+  `screen.dailyOpen`; a `C_Timer.After` per shown minute, no OnUpdate). `Home/Screen.lua` reserves the banner's row when no run
+  is in progress; `Home/List.lua` hides the "N more" tabs while the panel covers the list.
+- Tests and tools: `tests/daily_test.lua`; scenarios `daily` and `dailySmall`; `tools/qa/shots_daily.mjs`; the sim's
+  `daily:<key>` rows come after the stage rows (`arrive` names the dungeon whose arrival model a row uses).

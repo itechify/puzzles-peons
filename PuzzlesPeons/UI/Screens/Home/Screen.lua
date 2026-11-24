@@ -211,6 +211,8 @@ local function create(parent)
   if addHelperMethods then addHelperMethods(f) end
   -- #64: a card's stage list (Home/Stages.lua).
   if HU.addStageMethods then HU.addStageMethods(f) end
+  -- #67: today's daily dungeon, a banner in the Continue banner's place and its panel (Home/Daily.lua).
+  if HU.addDailyMethods then HU.addDailyMethods(f) end
   -- Guild helpers (#39): a new or changed helper from a guildmate updates the slot-5 card and the open panel.
   if ns.HelperNet and ns.HelperNet.OnChange then
     ns.HelperNet.OnChange(function()
@@ -345,6 +347,7 @@ local function create(parent)
       self.goal = nil
       self.next:Hide()
       self:ClosePicker()
+      if self.RefreshDaily then self:RefreshDaily(nil) end
       self.problem:SetText("Puzzles & Peons could not load its game data.\n\n" .. tostring(ns.loadError or "") ..
         "\n\nYour saved progress was not changed.")
       return
@@ -370,11 +373,13 @@ local function create(parent)
     local floorY = -(UI.CONTENT_H - UI.NAV_H - 6 - TEAM_H)     -- y of the team panel's top edge
     if hintDue then floorY = floorY + CALLOUT_H + 4 end
 
+    -- #67: with no run in progress, today's daily takes the banner's place (nil when it hides).
+    local daily = (not run) and self.DailyInfo and self:DailyInfo() or nil
     -- Top down: banner, dungeon list, contract panel. Returns where each starts and where the stack ends.
     local function stack(gap)
       local y = -G - 26
       local bannerY = y
-      if run then y = y - BANNER_H - 4 end
+      if run or daily then y = y - BANNER_H - 4 end
       local listY = y
       y = y - LIST_H - gap
       local contractY = y
@@ -403,6 +408,7 @@ local function create(parent)
     else
       self.continue:Hide()
     end
+    if self.RefreshDaily then self:RefreshDaily(daily and bannerY or nil, daily) end
     self.list:ClearAllPoints()
     self.list:SetPoint("TOPLEFT", G, listY)
     self.list:SetItems(D.dungeons())
@@ -508,6 +514,7 @@ local function show(f, what)
   f:ClosePicker()
   f:CloseSupplies()
   if f.CloseHelpers then f:CloseHelpers() end
+  if f.CloseDaily then f:CloseDaily(true) end
   clearHighlight(f)
   -- A Heroic run in progress (after a /reload, say): its card shows the side being played.
   local run = UI.Data.run()
