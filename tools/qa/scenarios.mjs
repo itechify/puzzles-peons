@@ -8997,7 +8997,7 @@ const stagesScenario = (ctx, scale) => {
   qa.wheel(P, -1, 2);
   qa.check(qa.lua1(`return ${H}.list.offset`) === off, 'the wheel over the stage list leaves the dungeon list alone');
   qa.check(/^Fargodeep Mine \|.*Stage 2 of 4\..*Clear Northshire Valley first\./.test(qa.tipOf(`${P}.rows[2]`)), `a locked row says what opens it (${qa.tip().slice(0, 90)})`);
-  qa.check(/^Northshire Valley \|.*First clear bonus: 20 XP, 30 gold and 1 Candle\./.test(qa.tipOf(`${P}.rows[1]`)), `an open row says what it pays (${qa.tip().slice(0, 90)})`);
+  qa.check(/^Northshire Valley \|.*First clear bonus: 10 XP, 30 gold and 1 Candle\./.test(qa.tipOf(`${P}.rows[1]`)), `an open row says what it pays (${qa.tip().slice(0, 90)})`);
   qa.unhover();
   qa.clickRegion(`${P}.rows[2].start`, 'a locked stage\'s button');
   qa.check(!qa.runExists() && qa.containing('Clear Northshire Valley first.').length > 0, 'a locked stage does not start; the message says why');

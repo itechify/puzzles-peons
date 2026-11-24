@@ -575,3 +575,23 @@ The drafts were made in the emulator, which has no 3D models: every enemy there 
 - [ ] Real enemy models stand on the track (feet near y = 122 of the stage), not floating over it or sunk into the plank walk; a big
       boss (Rhahk'Zor) still fits under the banners.
 - [ ] Names, hit numbers (gold holy and WEAK! numbers over a lantern), HP bars, intents and chips stay readable over the art.
+
+## Stages inside dungeons (#64)
+
+The emulator draws every enemy as its portrait, and only some client icons exist there.
+
+- [ ] The new displays render and frame like their neighbours: Goldtooth (2299), Defias Thug (5035), Murloc Lurker (983),
+      Harvest Watcher (378), Old Murk-Eye (5243), Mine Spider (368), Sneed's Shredder (1269), Captain Greenskin (7113),
+      Cookie (1305), Razorclaw the Butcher (524), Shadowfang Wolfguard (203), Odo the Blindwatcher (522), Fenrus the Devourer
+      (2352), Slavering Worg (11421), Lupine Horror (2446), Aku'mai Snapjaw (5026), Old Serra'kis (1816), Mechanized Sentry
+      (6978). The HD humanoids are unchecked in the client: Mr. Smite (2026, tauren), Deathsworn Captain (3224), Wailing
+      Guardsman (3226) and Tormented Officer (3225); if one shows a bare or broken model, fall back to its icon.
+- [ ] The new enemy icons draw (every path is in the client's listfile, but none is in the emulator's art): for example
+      INV_Jewelry_Necklace_04 (Goldtooth), Achievement_GoblinHead (Captain Greenskin), INV_Misc_Fish_Turtle_02 (Aku'mai Snapjaw).
+- [ ] `Media/Orbs/tick.tga` (32 x 32, `tools/art/make_orbs.py tick`) draws green and crisp on a stage row's badge.
+- [ ] Home at UI scale 0.64 and 1.0: the "Stage 2/4" chip sits at the start of the card's info line and the line beside it
+      is not cut; clicking it covers the dungeon list with the stage list; the mouse wheel over it does not scroll the
+      cards; the "N more" tabs hide while it is open; the chevron points down on a card and up on the list.
+- [ ] A stage run: the battle header reads "Westfall: Jangolode Mine" (or the stage alone when that is too wide), the
+      floor pips mark the stage's boss floor, and the boss alert names the stage's boss. The result title and the "Next
+      stage open" line fit.

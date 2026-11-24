@@ -420,6 +420,8 @@ abandon keeps its misses but never resets pity.
 
 A dungeon is a fixed sequence of floors; a floor draws enemies from a small pool by the run seed, and bosses and elites are fixed.
 Team HP, cooldowns and statuses carry over; floors do not heal you. A win unlocks the next dungeon, and clears are repeatable.
+Since #64 each dungeon is played as stages, short lead-up runs before the dungeon itself (see "Stages inside dungeons"); the
+table below is each dungeon's main stage.
 
 | Dungeon | Floors | Recommended | Boss and mechanics |
 |---|---|---|---|
@@ -1866,3 +1868,69 @@ bars, intents), with the brightest spots (lanterns) small, so the numbers stay r
   walk, so the far wall moves 100 px and the props 240 px.
 - The stage's light black shade covers only the plain tinted stage. Painted scenery shows at full strength: it is dark
   where text sits, and the hit numbers read the same with or without the shade over it.
+
+## Stages inside dungeons (#64)
+
+PAD's main progression is Stage Dungeons: short dungeons whose sub-stages open one after another, each paying a Magic
+Stone on its first clear (`docs/research/pad_progression.md` 1.2, 1.3). Each chain dungeon here is now a list of stages
+(`Content/Dungeons.lua` `stages`, rules in `Core/Stages.lua`):
+
+- **The lead-up stages** are short runs of 3 floors with their own enemies, rewards and recommended level. Stage N+1 opens
+  when stage N is cleared; the first stage opens with the dungeon.
+- **The main stage** is the last one: the dungeon exactly as it was, with its floors, rewards, medals, Heroic, trophy and
+  score untouched. It opens when the stage before it is cleared, and its first clear opens the next dungeon, as before.
+  Clearing it counts every stage of that dungeon as cleared.
+- **First clear of a lead-up stage:** its own first-clear XP and gold, 1 Candle (Economy's first-clear source), a 100%
+  boss recruit chance and the news line "Next stage open". No medal, trophy or dungeon unlock. Replays pay floor and stage
+  rewards like any run. Every victory still adds contract progress and counts for the first win of the day.
+- **Saved per stage:** clears and best turns (a continued run sets no best). Medals stay on the main stage.
+- **Recruits drop as before.** The lead-up stages reuse their dungeon's own enemies, so they drop the same recruits as
+  the main stage. The 23 new enemies (named below) recruit nothing, so the Book and the contracts list stay true.
+- **Heroic** is the main stage's only.
+- **Save v10:** every lead-up stage of a dungeon a save had already cleared is marked cleared (no XP, gold or Candle). An
+  open dungeon that was not cleared starts at its first stage. A run in progress plays on as the main stage.
+
+**Home.** A dungeon card shows its progress as a chip at the start of its info line ("Stage 2/4"). The card plays its
+current stage, the first not cleared (the main stage once all are): the info line names it, the drops are that stage's,
+and its state line says what the first clear pays. Clicking the chip expands the card into its stage list, which covers
+the dungeon list until the chip is clicked again. Each row has the stage number (a tick once cleared), name, floors,
+recommended level, best turns or what its first clear pays, and Start, Replay or Locked; the main stage's row carries the
+medals. The Heroic face has no chip. The battle header and the results title name a lead-up stage ("Westfall: Jangolode
+Mine"), and "Next:" names the next stage of an open dungeon.
+
+| Dungeon | Stages (recommended level) | New enemies, all from shipped art |
+|---|---|---|
+| Elwynn Forest | Northshire Valley (1), Fargodeep Mine (1), Crystal Lake (1), Elwynn Forest | Defias Thug (Northshire elite), Kobold Tunneler, Goldtooth (Fargodeep boss), Murloc Lurker (Crystal Lake elite) |
+| Westfall | The Molsen Farm (4), Jangolode Mine (5), The Longshore (6), Westfall | Harvest Watcher (Molsen Farm elite), Old Murk-Eye (Longshore boss); Jangolode Mine ends on the Defias Watchman |
+| The Deadmines | The Mine (9), The Goblin Foundry (10), Ironclad Cove (11), The Deadmines | Mine Spider; Rhahk'Zor ends the Mine; Sneed's Shredder and Gilnid in the Foundry; Mr. Smite, then Captain Greenskin with Cookie in Ironclad Cove |
+| Shadowfang Keep | The Courtyard (14), The Halls (15), The Tower (16), Shadowfang Keep | Wailing Guardsman, Tormented Officer, Deathsworn Captain (Courtyard elite), Razorclaw the Butcher (Courtyard boss), Shadowfang Wolfguard, Odo the Blindwatcher (Halls boss), Slavering Worg, Lupine Horror, Fenrus the Devourer (Tower boss) |
+| Blackfathom Deeps | The Forgotten Pool (20), Blackfathom Deeps | Aku'mai Snapjaw (elite), Old Serra'kis (boss) |
+| Gnomeregan | Hall of Gears (23), Gnomeregan | Mechanized Sentry (boss, throws bombs) |
+| The Proving Grounds | one stage | |
+
+Choices against the issue's sketch (kept on purpose):
+
+- The main stages keep their floors and recommended levels, so their balance rows stay exactly as tuned (the sim's
+  adventurers are pitched at the recommended level). The Deadmines' bosses are not folded out of its main stage: The Mine
+  and The Goblin Foundry meet Rhahk'Zor and Gilnid first, and the full run meets them again.
+- Elwynn's lead-up stages are all level 1, because Elwynn's main stage is level 1 and a stage is never harder than the
+  dungeon it leads up to. Westfall's run 4 to 6 before its 7, and so on up the chain.
+
+**One-time Candles:** 60 (see "Candles"), 12 draws at 5. The 14 lead-up stages add 14 to the 46 from before.
+
+**Pacing.** Lead-up stages are easier than their main stage, for every squad (`bash tools/sim/par.sh 30 160 stage`, 30
+runs a row, at the stage's level with the team the dungeon's own rows use: Elwynn and Westfall plain, the Deadmines with
+its helper, Shadowfang and later evolved with a helper):
+
+| Stages | Win % (murloc / kobold / peon) | Main stage target |
+|---|---|---|
+| Elwynn (3) | 100 / 100 / 100 each | 98 to 100 |
+| Westfall (3) | 100 / 100 / 100 each | 95 to 100 |
+| The Mine, Foundry, Ironclad Cove | 100 / 100 / 100, 100 / 97 / 100, 100 / 100 / 97 | 85 to 95 |
+| The Courtyard, Halls, Tower | 97 / 97 / 97, 97 / 100 / 83, 100 / 100 / 83 | 70 to 85 |
+| The Forgotten Pool | 90 / 100 / 87 | 65 to 80 |
+| Hall of Gears | 100 / 80 / 97 | 60 to 80 |
+
+A stage takes 3 to 9 turns; its last floor 1 to 4.5. Stage XP is small next to the main stage's (about 0.6 of a main floor's per
+floor): on first clears alone Elwynn's stages take a new player from level 1 to 3, and Westfall's main stage is reached at level
+8, the Deadmines' at 12 and Shadowfang's at 18, about the recommended levels the main stages are tuned at.

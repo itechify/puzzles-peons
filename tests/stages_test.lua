@@ -316,3 +316,38 @@ T.test("the one-time Candle count in DESIGN.md is the content's", function()
   T.eq(tonumber(quoted), total, "DESIGN.md quotes the one-time total")
   T.ok(text:find(string.format("%d from stage first clears", stages), 1, true), "and the stages' share")
 end)
+
+T.test("content: every stage-only enemy has a verified display of its own name and recruits nothing", function()
+  local onMain = {}
+  for _, k in ipairs(ns.DungeonOrder) do
+    for _, spec in ipairs(ns.Dungeons[k].floors) do
+      if spec.boss then onMain[spec.boss] = true end
+      if spec.elite then onMain[spec.elite] = true end
+      for _, e in ipairs(spec.adds or {}) do onMain[e] = true end
+      for _, e in ipairs(spec.pool or {}) do onMain[e] = true end
+    end
+  end
+  local n = 0
+  for _, k in ipairs(chain()) do
+    for _, s in ipairs(Stages.list(k)) do
+      for _, spec in ipairs(s.main and {} or s.floors) do
+        local keys = { spec.boss, spec.elite }
+        for _, e in ipairs(spec.adds or {}) do keys[#keys + 1] = e end
+        for _, e in ipairs(spec.pool or {}) do keys[#keys + 1] = e end
+        for _, key in pairs(keys) do
+          if not onMain[key] then
+            onMain[key] = true
+            n = n + 1
+            local def = ns.Enemies[key]
+            local camel = def.asset:gsub("_(%w)", function(ch) return ch:upper() end)
+            local a = ns.AssetIds.creatures[camel]
+            T.ok(a and type(a.display) == "number", key .. ": asset " .. def.asset .. " is a verified display (" .. camel .. ")")
+            T.eq(def.recruit, nil, key .. " recruits nothing")
+            T.ok(#def.flavor <= 90, key .. " flavor fits its tooltip line")
+          end
+        end
+      end
+    end
+  end
+  T.ok(n >= 20, "the stages bring their own enemies (" .. n .. ")")
+end)

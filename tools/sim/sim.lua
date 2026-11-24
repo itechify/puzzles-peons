@@ -578,6 +578,23 @@ else
       end
     end
   end
+  -- #64: the lead-up stages (Core/Stages.lua), after every row above so those rows keep their numbers. Each squad at the
+  -- stage's recommended level, with the team the dungeon's own rows use: Elwynn and Westfall plain, the Deadmines with
+  -- its helper, Shadowfang and later evolved with a helper. A stage is a first clear. Labels read "stage:<key>" (the
+  -- filter "stage" picks them alone): bash tools/sim/par.sh 30 160 stage.
+  local STAGE_TEAM = { elwynn = "plain", westfall = "plain", deadmines = "helper", shadowfang = "evolved",
+    blackfathom = "evolved", gnomeregan = "evolved" }
+  for _, d in ipairs(ns.DungeonOrder) do
+    for _, st in ipairs(ns.Stages.list(d)) do
+      if not st.main and STAGE_TEAM[d] then
+        for _, starter in ipairs({ "murloc", "kobold", "peon" }) do
+          local team = STAGE_TEAM[d]
+          CONFIGS[#CONFIGS + 1] = { starter = starter, dungeon = d, stage = st.key, level = st.recommended,
+            helper = team ~= "plain" and HELPERS[d][starter] or nil, evolve = team == "evolved" or nil }
+        end
+      end
+    end
+  end
 end
 
 -- Extra configurations are opt-in so the normal balance table stays identical.
@@ -785,7 +802,7 @@ print(pad("config", configWidth) .. pad("win%", 7) .. pad("turns", 7) .. pad("p2
   .. pad("mini", 7) .. pad("boss", 7) .. pad("hpLeft", 8) .. pad("diedOn", 10))
 for _, cfg in ipairs(CONFIGS) do
   local label = (cfg.name or cfg.starter) .. (cfg.evolve and "*" or "") .. (cfg.helper and "+helper" or "") .. " "
-    .. cfg.dungeon .. (cfg.heroic and " heroic" or "") .. " L" .. cfg.level
+    .. (cfg.stage and ("stage:" .. cfg.stage) or cfg.dungeon) .. (cfg.heroic and " heroic" or "") .. " L" .. cfg.level
   local mine = labelMatches(label)
   if mine and SHARD_N then
     shardRow = shardRow + 1
@@ -798,15 +815,19 @@ for _, cfg in ipairs(CONFIGS) do
     local startHp
     local causes = {} -- DIAG=1: "F<floor>/<cause>" counts of the defeats (Game's recap)
     local winTurns = {}
-    local nFloors = #ns.Dungeons[cfg.dungeon].floors
+    -- #64: the row's stage (nil = the main stage, the dungeon's own floors).
+    local floorList = ns.Stages.get(cfg.dungeon, cfg.stage).floors
+    local nFloors = #floorList
     local bossFloors = {}
     -- "mini" = mid-dungeon bosses and elite floors (Revision 3: Westfall floor 4).
-    for f, spec in ipairs(ns.Dungeons[cfg.dungeon].floors) do if spec.boss or spec.elite then bossFloors[f] = true end end
+    for f, spec in ipairs(floorList) do if spec.boss or spec.elite then bossFloors[f] = true end end
     for k = 1, RUNS do
       local seed = 1000 + k * 7919
       local db = setupDb(cfg.starter, cfg.level, cfg.dungeon, cfg.helper, cfg.roster, cfg.evolve, cfg.heroic, cfg.keep)
       applyAwoken(db, cfg)
-      local opts = { heroic = cfg.heroic and true or nil, helper = adventurerFor(db, cfg, k) }
+      -- #64: a stage row plays that stage as its first clear (the stages before it stay cleared).
+      if cfg.stage then db.profile.dungeons[cfg.dungeon].stages[cfg.stage] = nil end
+      local opts = { heroic = cfg.heroic and true or nil, helper = adventurerFor(db, cfg, k), stage = cfg.stage }
       assert(Game.startRun(db, cfg.dungeon, seed, opts))
       if k == 1 then startHp = db.run.maxHp end
       local bot = RNG.new(seed * 7 + 3)
@@ -851,7 +872,7 @@ for _, cfg in ipairs(CONFIGS) do
     local diedTxt = {}
     for f = 1, nFloors do if died[f] then diedTxt[#diedTxt + 1] = "F" .. f .. ":" .. died[f] end end
     local tag = SHARD_N and ("@" .. string.format("%d", shardRow) .. "	") or ""
-    print(tag .. pad(label, configWidth) .. pad(string.format("%d", math.floor(wins / RUNS * 100 + 0.5)), 7)
+    print(tag .. pad(label, cfg.stage and math.max(configWidth, 40) or configWidth) .. pad(string.format("%d", math.floor(wins / RUNS * 100 + 0.5)), 7)
       .. pad(wins > 0 and f1(turnSum / wins) or "-", 7)
       .. pad(wins > 0 and string.format("%d", percentile(winTurns, 0.25)) or "-", 6)
       .. pad(wins > 0 and string.format("%d", percentile(winTurns, 0.5)) or "-", 6)
