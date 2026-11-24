@@ -1882,8 +1882,8 @@ scenario('supplies', 'Revision 3 shell on the real core: Supplies shop (buy, bri
   qa.open();
   qa.check(loadoutOf(qa) === 'frost_oil,minor_healing_potion' && bagOf(qa) === '1,0,1,0,1', 'bag and loadout survive /reload');
 
-  // --- Into a run: the loadout leaves the bag for run.supplies.
-  qa.lua1('PuzzlesPeonsDB.profile.tutorial.drag = true; return 1');
+  // --- Into a run: the loadout leaves the bag for run.supplies. (#64: Elwynn's stages cleared, so this is the dungeon itself.)
+  qa.lua1('PuzzlesPeonsDB.profile.tutorial.drag = true; PP_PROBE.clearStages("elwynn"); return 1');
   qa.startDungeon('elwynn');
   qa.settle();
   qa.check(qa.lua1('local o = {} for i, s in ipairs(PuzzlesPeonsDB.run.supplies) do o[i] = s.key .. ":" .. tostring(s.used) end return table.concat(o, ",")') === 'frost_oil:false,minor_healing_potion:false',
@@ -2770,7 +2770,7 @@ scenario('shadowfang', 'Revision 5 on the real core: Home with four dungeons (wh
   // An evolved leader (the Candlekeeper) and a helper (Hogger, whose Savage Rend only hits), at their level caps.
   // Shadowfang starts locked, as on a save that has not cleared the Deadmines.
   setupTeam(qa, ['kobold_candlekeeper', 'kobold_tunneler', 'riverpaw_mystic', 'kobold_laborer', 'hogger'], 20,
-    'PP_PROBE.setLevels(99); p.dungeons.shadowfang = nil; p.dungeons.blackfathom = nil; p.dungeons.gnomeregan = nil; p.dungeons.deadmines.clears = 0');
+    'PP_PROBE.setLevels(99); p.dungeons.shadowfang = nil; p.dungeons.blackfathom = nil; p.dungeons.gnomeregan = nil; p.dungeons.deadmines.clears = 0; PP_PROBE.clearStages("shadowfang")');
 
   // --- Home: six dungeons (Blackfathom Deeps and Gnomeregan follow Shadowfang), three cards on screen.
   const nItems = qa.lua1('return #PP_NS.DungeonOrder');
@@ -2812,7 +2812,7 @@ scenario('shadowfang', 'Revision 5 on the real core: Home with four dungeons (wh
   qa.hoverSweep();
 
   // --- Shadowfang opens (state set-up, as a Deadmines clear does): the list opens on it, then stays put.
-  qa.lua1('local p = PuzzlesPeonsDB.profile; p.dungeons.deadmines.clears = 1; p.dungeons.shadowfang = { unlocked = true, clears = 0 }; return 1');
+  qa.lua1('local p = PuzzlesPeonsDB.profile; p.dungeons.deadmines.clears = 1; p.dungeons.shadowfang = { unlocked = true, clears = 0 }; PP_PROBE.clearStages("shadowfang"); return 1');
   toHome(qa);
   qa.check(onScreen('shadowfang'), 'once Shadowfang is open, Home opens with its card on screen');
   qa.wheel(L, 1); qa.unhover();
@@ -3285,7 +3285,8 @@ function newDungeonRun(qa, ctx, key, o) {
   qa.check(qa.lua1(`return ${cell}.start:IsOn()`) === false, 'its button is off');
   checkNameRow(qa, key, `locked ${key}`);
   // --- Open it, as clearing the dungeon before does.
-  qa.lua1(`local p = PuzzlesPeonsDB.profile; p.dungeons.${o.prev}.clears = 1; p.dungeons.${key} = { unlocked = true, clears = 0 }; return 1`);
+  // #64: with its stages cleared (state set-up), so the card plays the dungeon itself.
+  qa.lua1(`local p = PuzzlesPeonsDB.profile; p.dungeons.${o.prev}.clears = 1; p.dungeons.${key} = { unlocked = true, clears = 0 }; PP_PROBE.clearStages("${key}"); return 1`);
   toHome(qa);
   cell = `${L}.cells[${homeCell(qa, key)}]`;
   const tip = qa.tipOf(cell);
@@ -7433,7 +7434,7 @@ function upgradesScenario(ctx,uiScale) {
   qa.lua1(`PP_NS.UI.Show("team",${uid}); return 1`);
   qa.check(qa.lua1(`return ${entry}.limitBreak`)===10,'capacity survives reload');
   qa.check(qa.lua1(`return ${team}.slots[1].plusPoints:GetText()`)==='+12','plus card survives reload');
-  qa.lua1(`assert(PP_NS.Game.startRun(PuzzlesPeonsDB,"elwynn",3233)); PP_NS.UI.Show("battle"); return 1`);
+  qa.lua1(`PP_PROBE.clearStages("elwynn"); assert(PP_NS.Game.startRun(PuzzlesPeonsDB,"elwynn",3233)); PP_NS.UI.Show("battle"); return 1`);
   qa.check(qa.lua1('return PP_NS.Screens.battle._state().cards[1].plusPoints:GetText()')==='+12','run card shows snapshot plus points');
   qa.lua1(`PP_NS.UI.Show("team",${uid}); return 1`);
   qa.clickRegion(team+'.upgrades','Upgrades during run');
@@ -8963,6 +8964,111 @@ scenario('pace59', 'THE WALK AND THE BOSS ALERT (#59) through the real UI, in th
   qa.checks += q.checks; qa.failed += q.failed; qa.failures.push(...q.failures);
   ctx.info.push(`alert full ${fullAlert.toFixed(2)} s, minimal ${minAlert.toFixed(2)} s; walk bob ${w2.bob} px`);
 });
+
+// ---- #64 stages inside dungeons. A new profile meets Elwynn as four stages: the card's "Stage 1/4" chip opens the stage
+// list, stage 1 is the only one open, its first clear pays a Candle and opens stage 2, Run again replays the stage, the
+// main stage waits for every stage before it, Heroic stays on the main stage, and a locked dungeon's list says why.
+const stagesScenario = (ctx, scale) => {
+  const qa = ctx.make({ seed: 6401 + (scale === 1 ? 0 : 1), uiScale: scale });
+  const H = 'PP_PROBE.screens.home';
+  const P = `${H}.stagePanel`;
+  qa.chooseStarter('kobold');
+  const plain = (s) => String(s || '').replace(/\|c[0-9a-fA-F]{8}/g, '').replace(/\|r/g, '').replace(/\|T[^|]*\|t ?/g, '');
+  const cellOf = (key) => qa.homeCell(key);
+  const e = cellOf('elwynn');
+  qa.check(!!e, 'the Elwynn card is listed');
+  const chip = `${H}.list.cells[${e}].stagesChip`;
+  qa.check(qa.lua1(`return ${chip}:IsShown() and ${chip}.label:GetText()`) === 'Stage 1/4', 'a new profile: the Elwynn card reads "Stage 1/4"');
+  qa.check(/First clear: 1 Candle and a bonus/.test(plain(qa.lua1(`return ${H}.list.cells[${e}].state:GetText()`))),
+    'its state line says what the first stage pays');
+  qa.check(/^Start Elwynn Forest: Northshire Valley \| Stage 1 of 4\./.test(qa.tipOf(`${H}.list.cells[${e}].start`)),
+    `the Start tooltip names the stage (${qa.tip().slice(0, 80)})`);
+  qa.check(/^Stages \| Elwynn Forest is 4 stages, played in order\./.test(qa.tipOf(chip)), `the chip explains the stages (${qa.tip().slice(0, 80)})`);
+  qa.unhover();
+
+  // The chip opens the list; the wheel does not scroll the dungeon list under it, and the "more" tabs go away.
+  qa.clickRegion(chip, 'Stage 1/4 chip');
+  qa.check(qa.lua1(`return ${P} ~= nil and ${P}:IsShown() and ${H}.stagesOpen`) === 'elwynn', 'the chip opens Elwynn\'s stage list');
+  const rows = () => qa.lua1(`local o = {} for i, r in ipairs(${P} and ${P}.rows or {}) do if r:IsShown() then
+      o[#o + 1] = r.stage.key .. ":" .. r.start.label:GetText() .. ":" .. (r.tick:IsShown() and "tick" or "-") end end return table.concat(o, " ")`);
+  qa.check(rows() === 'northshire:Start:- fargodeep:Locked:- crystal_lake:Locked:- elwynn:Locked:-', `one open stage, three locked (${rows()})`);
+  qa.check(qa.lua1(`return ${H}.list.more[1]:IsShown() or ${H}.list.more[2]:IsShown()`) === false, 'the "N more" tabs hide while the list covers the cards');
+  const off = qa.lua1(`return ${H}.list.offset`);
+  qa.wheel(P, -1, 2);
+  qa.check(qa.lua1(`return ${H}.list.offset`) === off, 'the wheel over the stage list leaves the dungeon list alone');
+  qa.check(/^Fargodeep Mine \|.*Stage 2 of 4\..*Clear Northshire Valley first\./.test(qa.tipOf(`${P}.rows[2]`)), `a locked row says what opens it (${qa.tip().slice(0, 90)})`);
+  qa.check(/^Northshire Valley \|.*First clear bonus: 20 XP, 30 gold and 1 Candle\./.test(qa.tipOf(`${P}.rows[1]`)), `an open row says what it pays (${qa.tip().slice(0, 90)})`);
+  qa.unhover();
+  qa.clickRegion(`${P}.rows[2].start`, 'a locked stage\'s button');
+  qa.check(!qa.runExists() && qa.containing('Clear Northshire Valley first.').length > 0, 'a locked stage does not start; the message says why');
+
+  // Stage 1 from its row: the tutorial run, a /reload keeps the stage, the first clear opens stage 2.
+  qa.clickRegion(`${P}.rows[1].start`, 'Northshire Valley Start');
+  qa.advance(1500);
+  qa.check(qa.screen() === 'battle' && qa.lua1('local r = PuzzlesPeonsDB.run; return r.stage .. ":" .. r.floors .. ":" .. tostring(r.tutorial ~= nil)') === 'northshire:3:true',
+    'Start on the row plays Northshire Valley (3 floors, the tutorial)');
+  qa.check(qa.lua1('return PP_NS.Screens.battle._state().zoneText:GetText()') === 'Elwynn Forest: Northshire Valley' ||
+    qa.lua1('return PP_NS.Screens.battle._state().zoneText:GetText()') === 'Northshire Valley', 'the battle header names the stage');
+  qa.drag(qa.plan()); qa.settle();
+  qa.reload(cov); qa.open(); qa.settle();
+  qa.check(qa.lua1('return PuzzlesPeonsDB.run and PuzzlesPeonsDB.run.stage') === 'northshire', 'a /reload keeps the stage run');
+  const r1 = qa.playRun({ stats: ctx.stats });
+  qa.check(r1.result === 'victory', `Northshire Valley won (got ${r1.result})`);
+  qa.check(qa.lua1('return PP_PROBE.screens.results.dungeon:GetText()') === 'Elwynn Forest: Northshire Valley', 'the result names the stage');
+  qa.check(qa.containing('Next stage open: Fargodeep Mine').length === 1, 'the result says the next stage is open');
+  qa.check(qa.lua1('local r = PuzzlesPeonsDB.lastResult; local c = r.currency; return c and c.grants[1].source .. ":" .. c.grants[1].amount') === 'firstClear:1',
+    'the stage\'s first clear paid 1 Candle');
+  // Run again replays the same stage; its second clear pays no first clear.
+  qa.leaveResults('Run again');
+  qa.check(qa.lua1('return PuzzlesPeonsDB.run and PuzzlesPeonsDB.run.stage') === 'northshire', 'Run again replays Northshire Valley');
+  const r2 = qa.playRun({ stats: ctx.stats });
+  qa.check(r2.result === 'victory' && qa.lua1('return PuzzlesPeonsDB.lastResult.firstClear') === false, 'a replay is no first clear');
+  qa.leaveResults('Continue');
+
+  // Home (rebuilt by the /reload, so the list is closed): the card reads 2/4; its list has stage 1 ticked and stage 2
+  // next; the Next line names it.
+  const e1 = cellOf('elwynn');
+  const chip1 = `${H}.list.cells[${e1}].stagesChip`;
+  qa.check(qa.screen() === 'home' && qa.lua1(`return ${chip1}.label:GetText()`) === 'Stage 2/4', 'Home: the card reads "Stage 2/4"');
+  qa.clickRegion(chip1, 'Stage 2/4 chip');
+  qa.check(rows() === 'northshire:Replay:tick fargodeep:Start:- crystal_lake:Locked:- elwynn:Locked:-', `stage 1 ticked, stage 2 open (${rows()})`);
+  qa.check(qa.lua1(`return ${P}.chip.label:GetText()`) === 'Stage 2/4', 'the list\'s chip reads 2/4');
+  qa.check(/Best: \d+ turns/.test(plain(qa.lua1(`return ${P}.rows[1].detail:GetText()`))), 'the cleared row shows its best turns');
+  qa.check(qa.containing('Next stage: Fargodeep Mine, 2 of 4 in Elwynn Forest.').length === 1, 'the Next line names the next stage');
+  qa.clickRegion(`${P}.chip`, 'the list\'s chip');
+  qa.check(qa.lua1(`return ${P}:IsShown()`) === false && qa.lua1(`return ${chip1}.label:GetText()`) === 'Stage 2/4', 'the chip closes the list; the card reads 2/4');
+
+  // Stages 2 and 3 cleared from Lua: the card's Start plays the main stage (the dungeon as it was).
+  qa.lua1('local s = PuzzlesPeonsDB.profile.dungeons.elwynn.stages; s.fargodeep = { clears = 1 }; s.crystal_lake = { clears = 1 }; return 1');
+  qa.startDungeon('elwynn');
+  qa.check(qa.lua1('local r = PuzzlesPeonsDB.run; return tostring(r.stage) .. ":" .. r.floors') === 'nil:4', 'then the card plays the main stage, 4 floors');
+  qa.check(qa.lua1('return PP_NS.Screens.battle._state().zoneText:GetText()') === 'Elwynn Forest', 'the main stage\'s header is the dungeon');
+  const r3 = qa.playRun({ stats: ctx.stats });
+  qa.check(r3.result === 'victory' && qa.lua1('return PuzzlesPeonsDB.profile.dungeons.westfall.unlocked') === true, `the main stage opens Westfall (got ${r3.result})`);
+  qa.leaveResults('Continue');
+
+  // The Heroic face is the main stage only: no chip. The Westfall card starts at its first stage.
+  qa.lua1('local p = PuzzlesPeonsDB.profile; p.medals.elwynn = p.medals.elwynn or {}; p.medals.elwynn.cleared = true; PP_NS.UI.Refresh(); return 1');
+  qa.clickText('Team'); qa.advance(200); qa.clickText('Dungeons'); qa.advance(200);
+  const e2 = cellOf('elwynn');
+  qa.clickRegion(`${H}.list.cells[${e2}].mode.halves[2]`, 'Elwynn Heroic switch');
+  qa.check(qa.lua1(`return ${H}.list.cells[${e2}].stagesChip:IsShown()`) === false, 'the Heroic face has no stage chip');
+  qa.clickRegion(`${H}.list.cells[${e2}].mode.halves[1]`, 'Elwynn Normal switch');
+  qa.check(qa.lua1(`return ${H}.list.cells[${e2}].stagesChip.label:GetText()`) === 'Stage 4/4', 'the normal face reads 4/4 when every stage is cleared');
+  const w = cellOf('westfall');
+  qa.check(qa.lua1(`return ${H}.list.cells[${w}].stagesChip.label:GetText()`) === 'Stage 1/4', 'Westfall starts at its first stage');
+
+  // A locked dungeon's list: every row locked, the first names the dungeon to clear.
+  const dm = cellOf('deadmines');
+  qa.clickRegion(`${H}.list.cells[${dm}].stagesChip`, 'Deadmines chip');
+  qa.check(rows() === 'the_mine:Locked:- foundry:Locked:- ironclad_cove:Locked:- deadmines:Locked:-', `a locked dungeon's stages are all locked (${rows()})`);
+  qa.check(/Clear Westfall first/.test(plain(qa.lua1(`return ${P}.rows[1].detail:GetText()`))), 'and say which dungeon opens them');
+  qa.clickRegion(`${P}.chip`, 'Deadmines list chip');
+  qa.checkIdle('home idle after the stage list');
+  ctx.info.push(`stage runs ${r1.moves}/${r2.moves} moves, main ${r3.moves}`);
+};
+scenario('stages', 'STAGES (#64) through the real UI: a new profile\'s "Stage 1/4" chip opens the stage list (one open row, three locked, the wheel and "more" tabs held back, row tooltips); a locked row refuses; stage 1 plays from its row with the tutorial, survives /reload, its first clear pays 1 Candle and opens stage 2 (result title and news); Run again replays the stage; Home keeps the list open with a tick and best turns, the Next line names stage 2; with the stages cleared the card plays the main stage, which opens Westfall; the Heroic face has no chip; a locked dungeon\'s list says why', (ctx) => stagesScenario(ctx, 1));
+scenario('stagesSmall', 'the same at UI scale 0.64', (ctx) => stagesScenario(ctx, 0.64));
 
 const finish = () => {
   console.log('\n== coverage (presented in full / committed)');

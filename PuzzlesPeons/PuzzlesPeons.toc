@@ -95,6 +95,7 @@ UI\SelfCheck.lua
 UI\Screens\Home.lua
 UI\Screens\Home\LeaderNote.lua
 UI\Screens\Home\Dungeons.lua
+UI\Screens\Home\Stages.lua
 UI\Screens\Home\List.lua
 UI\Screens\Home\Contracts.lua
 UI\Screens\Home\Supplies.lua

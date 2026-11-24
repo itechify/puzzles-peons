@@ -193,9 +193,10 @@ local function create(parent)
     self.list:Refresh()
   end
 
-  function f:StartRun(key, heroic)
+  -- stage (optional, #64): a stage key from the stage list; the card's own Start plays the dungeon's current stage.
+  function f:StartRun(key, heroic, stage)
     local D = UI.Data
-    local run, reason = D.startRun(key, heroic)
+    local run, reason = D.startRun(key, heroic, stage)
     if run then
       UI.Show("battle")
     else
@@ -212,6 +213,8 @@ local function create(parent)
   addNextMethods(f)
 
   if addHelperMethods then addHelperMethods(f) end
+  -- #64: a card's stage list (Home/Stages.lua).
+  if HU.addStageMethods then HU.addStageMethods(f) end
   -- Guild helpers (#39): a new or changed helper from a guildmate updates the slot-5 card and the open panel.
   if ns.HelperNet and ns.HelperNet.OnChange then
     ns.HelperNet.OnChange(function()
@@ -402,6 +405,7 @@ local function create(parent)
     self.list:ClearAllPoints()
     self.list:SetPoint("TOPLEFT", G, listY)
     self.list:SetItems(D.dungeons())
+    if self.RefreshStages then self:RefreshStages() end
     if contractH > 0 then
       self.contract:ClearAllPoints()
       self.contract:SetPoint("TOPLEFT", G, contractY)

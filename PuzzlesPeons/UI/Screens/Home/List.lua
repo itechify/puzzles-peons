@@ -107,8 +107,10 @@ local function updateMore(list)
     return b:GetWidth()
   end
   local shown = {}
+  -- #64: an open stage list covers the cards, so there is nothing to scroll to.
+  local covered = screen ~= nil and screen.stagesOpen ~= nil
   for _, b in ipairs(list.more) do
-    local n = b.dir < 0 and above or below
+    local n = (not covered) and (b.dir < 0 and above or below) or 0
     b:SetShown(n > 0)
     if n > 0 then
       b.hidden, b.count = {}, n

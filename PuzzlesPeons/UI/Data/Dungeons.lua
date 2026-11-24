@@ -485,7 +485,8 @@ end
 
 -- The stages of a dungeon for its card and the Home stage list, in play order, or nil on a core without stages:
 -- { { key, runKey (what Game.startRun takes: nil for the main stage), index, count, name, main, floors (a count),
---     recommended, blurb, rewards, endsOnBoss, cleared, clears, best, open, current (the stage the card's Start plays),
+--     recommended, blurb, rewards, endsOn ("boss" | "elite" | nil), cleared, clears, best, open, current (the stage the
+--     card's Start plays),
 --     before (the name of the stage to clear first, when the stage before it is not cleared) } }
 function D.stages(key)
   local S, p = ns.Stages, D.profile()
@@ -502,7 +503,8 @@ function D.stages(key)
     out[i] = {
       key = s.key, runKey = S.runKey(s), index = s.index, count = s.count, name = s.name, main = s.main and true or false,
       floors = type(s.floors) == "table" and #s.floors or 0, recommended = tonumber(s.recommended) or 1, blurb = s.blurb,
-      rewards = type(s.rewards) == "table" and s.rewards or {}, endsOnBoss = type(last) == "table" and last.boss ~= nil,
+      rewards = type(s.rewards) == "table" and s.rewards or {},
+      endsOn = type(last) == "table" and (last.boss and "boss" or (last.elite and "elite")) or nil,
       cleared = S.cleared(p, key, s.key) and true or false, clears = stats.clears or 0, best = stats.best,
       open = open, current = frontier ~= nil and frontier.key == s.key,
       before = (unlocked and not open and i > 1) and list[i - 1].name or nil,

@@ -49,6 +49,8 @@ local NOTE_WAIT = { NOTE, "Evolve your leader" }
 -- The info line with the evolved-leader note: the first wording and prefix that fit TEXT_W.
 function HU.placeLeaderNote(row, note, prefixes)
   local evo = row.evo
+  -- #64: the stage chip may take the start of the info line (row.infoX px).
+  local x0 = tonumber(row.infoX) or 0
   local texts = note.readyUid and NOTE_READY or NOTE_WAIT
   evo.note, evo.uid = note, note.readyUid
   -- Only the link takes the mouse: as plain text the card's own tooltip (which has the note) stays reachable.
@@ -62,9 +64,9 @@ function HU.placeLeaderNote(row, note, prefixes)
       evo.label:SetText(t)
       -- 6% spare on the label's own width (the client's glyphs may run a little wider than measured).
       local tw = math.ceil((evo.label.GetStringWidth and evo.label:GetStringWidth() or 0) * 1.06)
-      if pw + tw <= TEXT_W then
+      if pw + tw <= TEXT_W - x0 then
         evo:ClearAllPoints()
-        evo:SetPoint("TOPLEFT", row, "TOPLEFT", TEXT_X + pw, -26)
+        evo:SetPoint("TOPLEFT", row, "TOPLEFT", TEXT_X + x0 + pw, -26)
         evo:SetWidth(tw)
         evo:Show()
         return

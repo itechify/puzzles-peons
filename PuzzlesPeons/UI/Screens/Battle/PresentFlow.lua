@@ -204,7 +204,8 @@ end
 function Present.floorStart(ev, seq)
   local k = animK()
   local vm0 = S.vm
-  local def = ns.Dungeons and vm0 and ns.Dungeons[vm0.dungeon]
+  -- #64: the run's stage's floors (a lead-up stage has its own bosses).
+  local def = vm0 and ns.Stages and ns.Stages.get(vm0.dungeon, vm0.stage) or (ns.Dungeons and vm0 and ns.Dungeons[vm0.dungeon])
   local bossFloor = Pace.bossFloors(def)[ev.floor] and true or false
   local bossName
   for _, e in ipairs(ev.enemies or {}) do
