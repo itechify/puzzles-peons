@@ -16,7 +16,15 @@ local function count(t) local n = 0; for _ in pairs(t) do n = n + 1 end; return 
 -- Every creature a dungeon's floors can show (drops and enemies that share a creature key).
 local function floorCreatures(dk)
   local out = {}
-  for _, spec in ipairs(ns.Dungeons[dk].floors) do
+  local d = ns.Dungeons[dk]
+  local floors = d.floors
+  if d.kind == "zone" then
+    floors = {}
+    for _, stage in ipairs(ns.Stages.list(dk)) do
+      for _, spec in ipairs(stage.floors) do floors[#floors + 1] = spec end
+    end
+  end
+  for _, spec in ipairs(floors) do
     local keys = {}
     if spec.boss then keys[#keys + 1] = spec.boss end
     if spec.elite then keys[#keys + 1] = spec.elite end

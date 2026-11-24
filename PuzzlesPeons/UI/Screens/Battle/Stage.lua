@@ -332,14 +332,15 @@ local function refreshHeader()
     local tag = heroicPaint("Heroic: " .. mod.name)
     if not fits(name .. "  " .. tag) and not fits(tag) then S.zoneText:SetText(heroicPaint("Heroic")) end
   else
-    -- #64: a lead-up stage names itself: "Elwynn Forest: Northshire Valley", or the stage alone when that is too wide.
-    local stage = vm and vm.stage and ns.Stages and ns.Stages.get(vm.dungeon, vm.stage) or nil
-    S.zoneText:SetText(stage and (name .. ": " .. stage.name) or name)
-    if stage then
+    -- #64 and #70: lead-ups and zone finales show the stage name. Use the stage alone if the full title is too wide.
+    local _, stageName
+    if vm then _, stageName = ns.UI.Data.stageOf(vm.dungeon, vm.stage, true) end
+    S.zoneText:SetText(stageName and (name .. ": " .. stageName) or name)
+    if stageName then
       local side = max((S.floorText.GetStringWidth and S.floorText:GetStringWidth() or 70) + pipW,
         S.turnText.GetStringWidth and S.turnText:GetStringWidth() or 60)
       if (S.zoneText.GetStringWidth and S.zoneText:GetStringWidth() or 0) > CW - 2 * (side + 8 + 10) then
-        S.zoneText:SetText(stage.name)
+        S.zoneText:SetText(stageName)
       end
     end
   end

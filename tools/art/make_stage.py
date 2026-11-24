@@ -55,7 +55,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from stage.kit import save  # noqa: E402
 
 DUNGEONS = ["deadmines", "elwynn", "westfall", "shadowfang", "blackfathom", "gnomeregan", "proving_grounds", "ragefire",
-            "stockade"]
+            "stockade", "duskwood", "wetlands"]
 
 
 def jobs():

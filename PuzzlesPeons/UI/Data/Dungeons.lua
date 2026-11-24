@@ -218,7 +218,7 @@ function D.run()
   if type(run) ~= "table" then return nil end
   local name = D.dungeonName(run.dungeon)
   local heroic = run.heroic == true
-  local _, stageName = D.stageOf(run.dungeon, run.stage)
+  local _, stageName = D.stageOf(run.dungeon, run.stage, true)
   if stageName and run.stage == run.dungeon then stageName = nil end
   return { key = run.dungeon, stage = run.stage, dungeonName = name, floor = run.floor or 1, floors = run.floors or 1,
     heroic = heroic, title = heroic and (name .. ", Heroic") or (stageName or name) }
@@ -497,6 +497,7 @@ function D.stages(key)
   if not ok or type(list) ~= "table" or #list == 0 then return nil end
   local frontier = S.frontier(p, key)
   local unlocked = D.dungeonState(key).unlocked
+  local zone = ns.Dungeons[key].kind == "zone"
   local out = {}
   for i, s in ipairs(list) do
     local stats = S.stats(p, key, s.key)
@@ -506,6 +507,7 @@ function D.stages(key)
       key = s.key, runKey = S.runKey(s), index = s.index, count = s.count, name = s.name, main = s.main and true or false,
       floors = type(s.floors) == "table" and #s.floors or 0, recommended = tonumber(s.recommended) or 1, blurb = s.blurb,
       rewards = type(s.rewards) == "table" and s.rewards or {},
+      zone = zone, firstClearCandles = (zone or not s.main) and S.firstClearCandles(key, s.main) or nil,
       endsOn = type(last) == "table" and (last.boss and "boss" or (last.elite and "elite")) or nil,
       cleared = S.cleared(p, key, s.key) and true or false, clears = stats.clears or 0, best = stats.best,
       open = open, current = frontier ~= nil and frontier.key == s.key,
@@ -524,26 +526,27 @@ function D.currentStage(stages)
 end
 
 -- "+1 Candle" for a lead-up stage's first clear, or nil on a core without stages or Candles.
-function D.stageCandles()
+function D.stageCandles(amount)
   local S, Describe = ns.Stages, ns.Describe
   if not (S and S.FIRST_CLEAR_CANDLES and Describe and Describe.candles and ns.Economy) then return nil end
-  return Describe.candles(S.FIRST_CLEAR_CANDLES)
+  return Describe.candles(amount or S.FIRST_CLEAR_CANDLES)
 end
 
 -- The run's place for the Continue banner and the battle: "Elwynn Forest: Northshire Valley" on a lead-up stage, the
 -- dungeon's name on its main stage.
 function D.placeName(dungeonKey, stageKey)
   local name = D.dungeonName(dungeonKey)
-  local _, stageName = D.stageOf(dungeonKey, stageKey)
+  local _, stageName = D.stageOf(dungeonKey, stageKey, true)
   if stageName and stageKey ~= dungeonKey then return name .. ": " .. stageName end
   return name
 end
 
--- A stage of a dungeon, for a result or a run (#64): its key and name, or nil when there is none (stageKey nil) or this
--- build does not know it. The main stage's key is the dungeon's own.
-function D.stageOf(dungeonKey, stageKey)
+-- A stage's key and name. Run and result titles may ask for the name of a zone's final stage when the saved key is nil.
+function D.stageOf(dungeonKey, stageKey, zoneFinal)
   local S = ns.Stages
-  if stageKey == nil or not (S and S.get) then return nil end
+  local d = ns.Dungeons[dungeonKey]
+  if stageKey == nil and not (zoneFinal and d and d.kind == "zone") then return nil end
+  if not (S and S.get) then return nil end
   local s = S.get(dungeonKey, stageKey)
   if not s then return nil end
   return s.key, s.name

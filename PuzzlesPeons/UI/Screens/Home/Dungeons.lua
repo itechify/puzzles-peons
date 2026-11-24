@@ -636,9 +636,9 @@ local function updateRow(row, def)
   if locked then
     row.state:SetText("Locked: clear " .. (state.unlockedBy or "the previous dungeon") .. " first")
     Theme.SetColor(row.state, "bad")
-  elseif cur and not cur.main then
+  elseif cur and (not cur.main or (cur.zone and not cur.cleared)) then
     -- #64: a lead-up stage is next. Its first clear pays a Candle (the icon is the Candle's) and a bonus.
-    local candles = D.stageCandles()
+    local candles = D.stageCandles(cur.firstClearCandles)
     row.state:SetText(candles and ("|T" .. Theme.Icon(ns.Economy.ICON) .. ":13:13|t First clear: " .. candles .. " and a bonus")
       or "First clear pays a bonus")
     Theme.SetColor(row.state, "goldBright")

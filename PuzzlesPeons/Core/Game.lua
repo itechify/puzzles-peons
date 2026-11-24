@@ -541,7 +541,10 @@ local function finishRun(db, result, events, opts)
       if ns.Daily.paysFirstClear(p, run.dungeon, firstClear) then
         pay("firstClear", "clear:" .. daily.key, run.dungeon, ns.Daily.FIRST_CLEAR_CANDLES)
       end
-    elseif firstClear and main then pay("firstClear", "clear:" .. run.dungeon, run.dungeon) end
+    elseif firstClear and main then
+      local amount = dungeon and dungeon.kind == "zone" and ns.Stages.firstClearCandles(run.dungeon, true) or nil
+      pay("firstClear", "clear:" .. run.dungeon, run.dungeon, amount)
+    end
     if firstClear and not main then
       local where = run.dungeon .. ":" .. run.stage
       pay("firstClear", "clear:" .. where, where, ns.Stages.FIRST_CLEAR_CANDLES)
@@ -1547,7 +1550,7 @@ function Game.hardTarget(db)
     end
   end
   for _, key in ipairs(ns.DungeonOrder) do
-    if not ns.Profile.isUnlocked(p, key) then return nil end
+    if ns.Dungeons[key].kind ~= "zone" and not ns.Profile.isUnlocked(p, key) then return nil end
   end
   for _, key in ipairs(ns.DungeonOrder) do
     local d = p.dungeons[key]
@@ -1603,7 +1606,7 @@ function Game.nextGoal(db)
   -- 3. The next stage of an open dungeon (#64), or the next locked dungeon.
   for _, key in ipairs(ns.DungeonOrder) do
     local d = ns.Dungeons[key]
-    local stage = d and ns.Profile.isUnlocked(p, key) and ns.Stages.frontier(p, key) or nil
+    local stage = d and d.kind ~= "zone" and ns.Profile.isUnlocked(p, key) and ns.Stages.frontier(p, key) or nil
     if stage and not stage.main then
       return { kind = "dungeon", target = key, stage = stage.key, unlocks = d.unlock,
         text = "Next stage: " .. stage.name .. ", " .. fmtInt(stage.index) .. " of " .. fmtInt(stage.count) .. " in " .. d.name .. "." }

@@ -31,14 +31,14 @@ local function build()
     local s = ns.Starters[squad]
     for _, key in ipairs(s and s.members or {}) do index.starters[key] = squad end
   end
-  local function add(creatureKey, dk, f, enemyKey, asDrop)
+  local function add(creatureKey, dk, stage, f, enemyKey, asDrop)
     if not (creatureKey and ns.Creatures and ns.Creatures[creatureKey]) then return end
     local list = index.appear[creatureKey] or {}
     index.appear[creatureKey] = list
     local rec
-    for _, r in ipairs(list) do if r.dungeon == dk then rec = r end end
+    for _, r in ipairs(list) do if r.dungeon == dk and r.stage == stage then rec = r end end
     if not rec then
-      rec = { dungeon = dk, floors = {}, enemies = {}, drop = false, self = false }
+      rec = { dungeon = dk, stage = stage, floors = {}, enemies = {}, drop = false, self = false }
       list[#list + 1] = rec
     end
     if rec.floors[#rec.floors] ~= f then rec.floors[#rec.floors + 1] = f end
@@ -47,9 +47,8 @@ local function build()
     if not known then rec.enemies[#rec.enemies + 1] = enemyKey end
     if asDrop then rec.drop = true else rec.self = true end
   end
-  for _, dk in ipairs(ns.DungeonOrder or {}) do
-    local d = ns.Dungeons and ns.Dungeons[dk]
-    for f, spec in ipairs(d and d.floors or {}) do
+  local function scan(dk, stage, floors)
+    for f, spec in ipairs(floors) do
       local keys = {}
       if spec.boss then keys[#keys + 1] = spec.boss end
       if spec.elite then keys[#keys + 1] = spec.elite end
@@ -57,9 +56,18 @@ local function build()
       for _, k in ipairs(spec.pool or {}) do keys[#keys + 1] = k end
       for _, ek in ipairs(keys) do
         local en = ns.Enemies and ns.Enemies[ek]
-        if en and en.recruit and ((en.dropRate or 0) > 0 or en.boss) then add(en.recruit, dk, f, ek, true) end
-        if ns.Creatures and ns.Creatures[ek] then add(ek, dk, f, ek, false) end
+        if en and en.recruit and ((en.dropRate or 0) > 0 or en.boss) then add(en.recruit, dk, stage, f, ek, true) end
+        if ns.Creatures and ns.Creatures[ek] then add(ek, dk, stage, f, ek, false) end
       end
+    end
+  end
+  -- #70: zone recruits may live entirely in a lead-up stage. Keep their floor numbers local to that stage.
+  for _, dk in ipairs(ns.DungeonOrder or {}) do
+    local d = ns.Dungeons and ns.Dungeons[dk]
+    if d and d.kind == "zone" then
+      for _, stage in ipairs(ns.Stages.list(dk)) do scan(dk, stage.key, stage.floors) end
+    elseif d then
+      scan(dk, nil, d.floors or {})
     end
   end
   return index
@@ -82,9 +90,15 @@ function Book.appearances(key)
   for _, r in ipairs(list) do
     local d = ns.Dungeons[r.dungeon]
     out[#out + 1] = { dungeon = r.dungeon, order = d and d.order or 99, floors = r.floors, enemies = r.enemies,
-      drop = r.drop, self = r.self }
+      stage = r.stage, drop = r.drop, self = r.self }
   end
-  table.sort(out, function(a, b) return a.order < b.order end)
+  table.sort(out, function(a, b)
+    if a.order ~= b.order then return a.order < b.order end
+    if a.dungeon == b.dungeon and a.stage and b.stage then
+      return ns.Stages.get(a.dungeon, a.stage).index < ns.Stages.get(b.dungeon, b.stage).index
+    end
+    return a.dungeon < b.dungeon
+  end)
   return out
 end
 
@@ -103,7 +117,9 @@ function Book.dungeonGroups(key)
   while k and guard < 8 do
     local apps = Book.appearances(k)
     if #apps > 0 then
-      for _, a in ipairs(apps) do out[#out + 1] = a.dungeon end
+      for _, a in ipairs(apps) do
+        if out[#out] ~= a.dungeon then out[#out + 1] = a.dungeon end
+      end
       break
     end
     k = ns.Creatures[k] and ns.Creatures[k].evolvedFrom
@@ -311,13 +327,15 @@ function Book.places(profile, key, unlockedOnly)
   for _, a in ipairs(Book.appearances(key)) do
     if not unlockedOnly or (profile and ns.Profile.isUnlocked(profile, a.dungeon)) then
       local d = ns.Dungeons[a.dungeon]
-      local p = { dungeon = a.dungeon, name = d and d.name or a.dungeon, floors = a.floors, enemies = {}, self = a.self }
+      local stage = a.stage and ns.Stages.get(a.dungeon, a.stage)
+      local p = { dungeon = a.dungeon, name = stage and stage.name or d and d.name or a.dungeon,
+        floors = a.floors, enemies = {}, self = a.self }
       for _, ek in ipairs(a.enemies) do
         local en = ns.Enemies[ek]
         p.enemies[#p.enemies + 1] = en and en.name or ek
       end
       if a.drop then
-        for _, r in ipairs(ns.Describe.dungeonDrops(a.dungeon, profile)) do
+        for _, r in ipairs(ns.Describe.dungeonDrops(a.dungeon, profile, a.stage)) do
           if r.key == key then
             p.chance, p.base, p.boss, p.firstClear, p.pity = r.chance, r.base, r.boss, r.firstClear, r.pity
           end

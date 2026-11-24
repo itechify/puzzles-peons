@@ -57,7 +57,8 @@ local I = "Interface\\Icons\\"
 -- #69: Ragefire Chasm (after Westfall) and the Stockade (after Blackfathom Deeps) are inserted into the chain. Save v11
 -- opens each for a profile that is already past it.
 ns.DungeonOrder = { "elwynn", "westfall", "ragefire", "deadmines", "shadowfang", "blackfathom", "stockade", "gnomeregan",
-  "proving_grounds" }
+  "proving_grounds",
+  "duskwood", "wetlands" } -- #70, part B: optional side zones in the shared list.
 
 -- Medal ids in display order, and their names.
 ns.MedalOrder = { "cleared", "swift", "restricted" }

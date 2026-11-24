@@ -135,7 +135,11 @@ end)
 ------------------------------------------------------------------------ the unlock
 
 T.test("openedBy: Proving Grounds is a second way in from Shadowfang, not a chain step", function()
-  T.eq(ns.DungeonOrder[#ns.DungeonOrder], "proving_grounds")
+  local last
+  for _, key in ipairs(ns.DungeonOrder) do
+    if ns.Dungeons[key].kind ~= "zone" then last = key end
+  end
+  T.eq(last, "proving_grounds")
   T.eq(PG.openedBy, "shadowfang")
   T.eq(PG.unlock, nil)
   T.eq(ns.Dungeons.shadowfang.unlock, "blackfathom", "Shadowfang still opens Blackfathom")

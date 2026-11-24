@@ -370,6 +370,111 @@
       "icon": "fireElemental",
       "npc": 4814,
       "display": 2890
+    },
+    {
+      "key": "duskwoodFleshEater",
+      "name": "Flesh Eater",
+      "icon": "undead",
+      "npc": 3,
+      "display": 987
+    },
+    {
+      "key": "duskwoodEliza",
+      "name": "Eliza",
+      "icon": "undead",
+      "npc": 314,
+      "display": 10487
+    },
+    {
+      "key": "duskwoodLupos",
+      "name": "Lupos",
+      "icon": "wolf",
+      "npc": 521,
+      "display": 11412
+    },
+    {
+      "key": "duskwoodFenros",
+      "name": "Fenros",
+      "icon": "worgen",
+      "npc": 507,
+      "display": 11179
+    },
+    {
+      "key": "nightbaneDarkRunner",
+      "name": "Nightbane Dark Runner",
+      "icon": "worgen",
+      "npc": 205,
+      "display": 736
+    },
+    {
+      "key": "nightbaneShadowWeaver",
+      "name": "Nightbane Shadow Weaver",
+      "icon": "nightbane",
+      "npc": 533,
+      "display": 203
+    },
+    {
+      "key": "bluegillWarrior",
+      "name": "Bluegill Warrior",
+      "icon": "murloc",
+      "npc": 1027,
+      "display": 506
+    },
+    {
+      "key": "bluegillOracle",
+      "name": "Bluegill Oracle",
+      "icon": "bluegill",
+      "npc": 1029,
+      "display": 486
+    },
+    {
+      "key": "wetlandsGobbler",
+      "name": "Gobbler",
+      "icon": "murloc",
+      "npc": 1259,
+      "display": 652
+    },
+    {
+      "key": "dunModrSaboteur",
+      "name": "Dark Iron Saboteur",
+      "icon": "darkIron",
+      "npc": 1052,
+      "display": 3490
+    },
+    {
+      "key": "dunModrDemolitionist",
+      "name": "Dark Iron Demolitionist",
+      "icon": "darkIron",
+      "npc": 1054,
+      "display": 3487
+    },
+    {
+      "key": "dunModrBalgaras",
+      "name": "Balgaras the Foul",
+      "icon": "shadow",
+      "npc": 1364,
+      "display": 1398
+    },
+    {
+      "key": "dragonmawRaider",
+      "name": "Dragonmaw Raider",
+      "icon": "peon",
+      "npc": 1034,
+      "display": 4916
+    },
+    {
+      "key": "dragonmawShadowwarder",
+      "name": "Dragonmaw Shadowwarder",
+      "icon": "shadow",
+      "npc": 1038,
+      "display": 4924
+    },
+    {
+      "key": "dragonmawNekrosh",
+      "name": "Chieftain Nek'rosh",
+      "icon": "orcWarrior",
+      "npc": 2091,
+      "display": 4915
     }
   ],
   "icons": {
@@ -400,7 +505,11 @@
     "orcWarrior": "ability_racial_bloodrage",
     "ogreMage": "spell_nature_bloodlust",
     "stockade": "achievement_boss_bazil_thredd",
-    "lava": "spell_fire_volcano"
+    "lava": "spell_fire_volcano",
+    "duskwood": "achievement_zone_duskwood",
+    "wetlands": "achievement_zone_wetlands_01",
+    "nightbane": "spell_shadow_curseoftounges",
+    "bluegill": "spell_nature_healingway"
   },
   "sounds": {
     "nagaAggro": "sound/creature/naga/nagaaggro.ogg",

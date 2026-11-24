@@ -36,7 +36,10 @@ end
 
 local function chain()
   local out = {}
-  for _, k in ipairs(ns.DungeonOrder) do if not ns.Dungeons[k].ranked then out[#out + 1] = k end end
+  for _, k in ipairs(ns.DungeonOrder) do
+    local d = ns.Dungeons[k]
+    if not d.ranked and d.kind ~= "zone" then out[#out + 1] = k end
+  end
   return out
 end
 
@@ -87,7 +90,11 @@ T.test("content: every chain dungeon is a list of stages that ends on the dungeo
       end
     end
   end
-  T.eq(Stages.leadUpCount(), leadUps)
+  local zoneLeadUps = 0
+  for _, key in ipairs(ns.DungeonOrder) do
+    if ns.Dungeons[key].kind == "zone" then zoneLeadUps = zoneLeadUps + #Stages.list(key) - 1 end
+  end
+  T.eq(Stages.leadUpCount(), leadUps + zoneLeadUps)
   -- The score-ranked Proving Grounds is one stage.
   T.eq(#Stages.list("proving_grounds"), 1)
   T.eq(Stages.list("nowhere"), {})
@@ -352,22 +359,89 @@ end)
 
 ------------------------------------------------------------------------ the one-time Candles (DESIGN.md "Candles")
 
+T.test("side zones open for new and old clears and pay four first-clear Candles apiece", function()
+  local total = 0
+  for _, key in ipairs({ "duskwood", "wetlands" }) do
+    local db = newDb()
+    local d = ns.Dungeons[key]
+    local gate = d.opensAfter
+    local chainNext = ns.Dungeons[gate].unlock
+    local list = Stages.list(key)
+    T.eq(d.kind, "zone")
+    T.eq(d.continent, "eastern")
+    T.eq(d.unlock, nil)
+    T.eq(d.medals, nil)
+    T.eq(d.heroic, nil)
+    T.eq(#list, 3)
+    T.eq(select(2, Stages.isOpen(db.profile, key, list[1].key)), "locked")
+    db.profile.dungeons[gate] = { unlocked = true, clears = 0 }
+    Stages.markCleared(db.profile.dungeons[gate], gate)
+    local chainWin = winRun(db, gate, nil, 70)
+    T.eq(chainWin.unlocked, chainNext)
+    T.ok(ns.Profile.isUnlocked(db.profile, key), "the prerequisite's main stage opens the zone")
+    db.profile.dungeons[key] = nil
+    local balance = Economy.balance(db)
+    db = Game.init(Util.deepCopy(db))
+    T.eq(Economy.balance(db), balance)
+    T.eq(db.profile.dungeons[key], { unlocked = true, clears = 0 })
+    T.eq(select(2, Stages.isOpen(db.profile, key, list[2].key)), "stageLocked")
+    for i, stage in ipairs(list) do
+      T.ok(#stage.floors >= 2 and #stage.floors <= 3)
+      T.ok(ns.Enemies[stage.floors[#stage.floors].boss].boss)
+      local result = winRun(db, key, stage.key, 70 + i)
+      local amount = 0
+      for _, g in ipairs(result.currency and result.currency.grants or {}) do
+        if g.source == "firstClear" then amount = amount + g.amount end
+      end
+      T.eq(amount, stage.main and 2 or 1)
+      total = total + amount
+      T.eq(result.unlockedStage, list[i + 1] and list[i + 1].key or nil)
+      T.eq(result.unlocked, nil)
+      T.eq(#result.medals, 0)
+      local replay = winRun(db, key, stage.key, 80 + i)
+      T.eq(replay.firstClear, false)
+      for _, g in ipairs(replay.currency and replay.currency.grants or {}) do T.ok(g.source ~= "firstClear") end
+    end
+  end
+  T.eq(total, 8)
+end)
+
+T.test("the Book gives both zone recruits their own stage and base drop chance", function()
+  local p = newDb().profile
+  for _, site in ipairs({
+    { "duskwood", "nightbane_shadow_weaver", "Roland's Doom" },
+    { "wetlands", "bluegill_oracle", "Menethil Harbor" },
+  }) do
+    local dungeon, key, stage = unpack(site)
+    T.eq(ns.Book.dungeonGroups(key), { dungeon })
+    local place = ns.Book.places(p, key)[1]
+    T.eq({ place.name, place.dungeon, place.base }, { stage, dungeon, 0.15 })
+    T.eq(ns.Creatures[key].rarity, 2)
+    T.eq(ns.Enemies[key].attr, ns.Creatures[key].attr)
+  end
+end)
+
 T.test("the one-time Candle count in DESIGN.md is the content's", function()
-  local firstClears, medals = 0, 0
+  local firstClears, medals, zoneCandles = 0, 0, 0
   for _, k in ipairs(ns.DungeonOrder) do
     local d = ns.Dungeons[k]
-    firstClears = firstClears + Economy.SOURCES.firstClear.amount
+    if d.kind == "zone" then
+      for _, s in ipairs(Stages.list(k)) do zoneCandles = zoneCandles + Stages.firstClearCandles(k, s.main) end
+    else
+      firstClears = firstClears + Stages.firstClearCandles(k, true)
+    end
     for _ in pairs(d.medals or {}) do medals = medals + Economy.SOURCES.medal.amount end
     if type(d.heroic) == "table" and d.heroic.medal then medals = medals + Economy.SOURCES.medal.amount end
   end
-  local stages = Stages.leadUpCount() * Stages.FIRST_CLEAR_CANDLES
+  local stages = 0
+  for _, k in ipairs(chain()) do stages = stages + (#Stages.list(k) - 1) * Stages.FIRST_CLEAR_CANDLES end
   -- #65: Adventurer Rank's milestones pay one-time Candles too (outside the weekly caps).
   local rank = 0
   for _, m in ipairs(ns.Rank.MILESTONES) do rank = rank + m.candles end
   -- #67: each daily dungeon pays one first-clear Candle, once. #68: some Feats pay one.
   local daily = ns.Daily.oneTimeCandles()
   local feats = ns.Feats.candleTotal()
-  local total = firstClears + medals + stages + rank + daily + feats
+  local total = firstClears + medals + stages + rank + daily + feats + zoneCandles
   local f = assert(io.open("docs/DESIGN.md", "r"))
   local text = f:read("*a")
   f:close()
@@ -380,7 +454,8 @@ T.test("the one-time Candle count in DESIGN.md is the content's", function()
   T.ok(text:find(string.format("%d from Feats", feats), 1, true), "and the Feats' share")
   -- Wave 4 on the 71 before it: #69's Ragefire Chasm and the Stockade add 19 (2 first clears, 8 medals, 5 lead-up
   -- stages), #67's 7 daily dungeons 7 and #68's Feats 5.
-  T.eq({ firstClears, stages, medals, rank, daily, feats, total }, { 27, 19, 33, 11, 7, 5, 102 })
+  T.eq({ firstClears, stages, medals, rank, daily, feats }, { 27, 19, 33, 11, 7, 5 })
+  T.ok(text:find(string.format("%d from zone first clears", zoneCandles), 1, true), "and the zones' share")
 end)
 
 T.test("content: every stage-only enemy has a verified display of its own name and recruits nothing", function()

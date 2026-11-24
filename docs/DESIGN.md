@@ -428,6 +428,10 @@ Nature elite Rethilgore drops the Shadow Shadowfang Moonwalker (whose Nature sub
   Fire like the Dark Iron Agent, rogues (the Defias Prisoner, Bazil Thredd, Bazzalan) Shadow like the Defias. The Stockade's other
   warriors are spread over the colours left (the Convict Frost, the Inmate Fire, Targorr Fire, Dextren Ward Shadow), so no colour
   runs the prison. The Defias Insurgent is Holy: its Battle Shout rallies the riot, and the recruit keeps its colour.
+- Duskwood and the Wetlands (#70): Eliza's Fireball makes her Fire, and Fenros's Frost Armor makes him Frost.
+  The Nightbane Shadow Weaver and Dragonmaw Shadowwarder cast Shadow Bolt. Balgaras is a Shadow warlock.
+  The Bluegill Oracle's Healing Wave makes it Nature, and the Bluegill spearfighters are Frost like other coastal murlocs.
+  Dark Iron sappers use Fire for their explosives, and Dragonmaw warriors are Fire like the other orc fighters.
 - The trophies (#69) evolve contract creatures from nearby cults and crews: the Searing Blade Grimoire (Jergosh's book) turns the
   Twilight Flamecaller, a Fire and Shadow cultist like the Searing Blade, into the Twilight Invoker (in a Twilight Elementalist's
   robes), and the Warden's Key Ring turns the Defias Conjurer into the Defias Ringleader. The Footman would be the Stockade's
@@ -629,11 +633,10 @@ stays quiet. A Heroic that has paid this week, like a boss that has paid today, 
 **Sizing.** A recruit draw costs 5 Candles, a continue 2, an evolution material 2 and three supplies 1. An hour of questing is roughly 75
 kills (150 points), 10 quests (250), 3 new areas (30) and part of a level (20): 450 points, 4 to 5 Candles, about one
 draw. A dungeon run is 5 bosses (5 Candles), about 120 kills at 1 point (1) and a turn-in or two: 6 to 7, a bit more.
-Inside the addon, the nine dungeons, the seven daily dungeons, Adventurer Rank and Feats hold 102 Candles once (a veteran can reach all of them, see "Stages inside dungeons" and
-"Ragefire Chasm and the Stockade"): 27 from the dungeons' first clears; 19 from stage first clears, one for each lead-up stage (#64); 33 from medals
-(four in each of the eight chain dungeons, Heroic included, and the Proving Grounds' Cleared); 7 from daily first clears, one for each daily dungeon (#67);
-11 from rank milestones (#65); and 5 from Feats (#68). That is 20 draws at 5 Candles, up from 14 (71 before Ragefire Chasm, the Stockade, the daily
-dungeons and Feats, 46 before stages and rank).
+Inside the addon, the nine dungeons, Duskwood, the Wetlands, the seven daily dungeons, Adventurer Rank and Feats hold 110 Candles once.
+A veteran can still earn all of them. The dungeons pay 27 on main-stage first clears, 19 from stage first clears (#64), and 33 from medals
+(four in each of the eight chain dungeons, Heroic included, and the Proving Grounds' Cleared). Add 8 from zone first clears (#70),
+7 from daily first clears (#67), 11 from rank milestones (#65), and 5 from Feats (#68). That is 22 draws at 5 Candles each.
 The addon can pay up to 34 per week: 16 from the eight Heroics, 14 from the first win of each day, 1 from a new Proving Grounds best and 3 from bounties.
 Rank and Feat grants sit outside the weekly caps. `tests/stages_test.lua` derives the one-time total from the content, the rank milestones, the
 daily dungeons and the Feats.
@@ -2035,7 +2038,7 @@ Stone on its first clear (`docs/research/pad_progression.md` 1.2, 1.3). Each cha
   migration grants nothing, and Rank counts none of it. Each back-filled stage still pays its first clear, with its 1
   Candle, XP, gold and 100% boss recruit, on the player's first real win; that win replaces the mark with a real clear
   and does not announce "Next stage open" again. Home shows these stages as open with "First clear: 1 Candle", as for a
-  new player. So a veteran can reach all 102 one-time Candles (71 before wave 4), the 19 stage Candles included. An open dungeon that was not
+  new player. An open dungeon that was not
   cleared starts at its first stage. A run in progress plays on as the main stage.
 
 **Home.** A dungeon card shows its progress as a chip at the start of its info line ("Stage 2/4"). The card plays its
@@ -2092,6 +2095,37 @@ Deadmines, and every stage win adds 1 contract progress like any other victory. 
 still a long farm, and short wins feeding the contract fit PAD's quick stamina runs. The stage names Northshire Valley,
 Fargodeep Mine, Crystal Lake, The Molsen Farm and Jangolode Mine come from the research; The Longshore, The Goblin Foundry,
 Ironclad Cove, The Forgotten Pool and Hall of Gears are Classic place names from memory, not from repo data.
+
+## Duskwood and the Wetlands (#70)
+
+These Eastern Kingdoms zones open alongside the dungeon chain when their prerequisite's main stage is cleared.
+A save that has already won the prerequisite opens the zone at stage one, with no rewards granted. Each stage's
+first win pays 1 Candle. The final stage pays a second Candle for completing the zone. Four per zone, eight in all.
+Each stage has two or three floors. The zones have no trophies, medals or Heroic tiers.
+
+| Zone | Opens after | Stages (recommended level and boss) | Recruit |
+|---|---|---|---|
+| Duskwood | The Deadmines | Raven Hill (16, Eliza), The Rotting Orchard (18, Lupos), Roland's Doom (20, Fenros) | Nightbane Shadow Weaver, 2 stars, Shadow. Drops at 15% from Shadow Weavers in Roland's Doom. |
+| The Wetlands | Shadowfang Keep | Menethil Harbor (18, Gobbler), Dun Modr (20, Balgaras the Foul), Grim Batol Foothills (22, Chieftain Nek'rosh) | Bluegill Oracle, 2 stars, Nature. Drops at 15% from Oracles in Menethil Harbor. |
+
+Lupos hunts at the edge of the orchard, and Fenros holds the mine with the Nightbane. Gobbler raids shipping from
+Bluegill Marsh, Balgaras holds the approach to the Thandol Span, and the Dragonmaw guard the mountain road.
+The 15 Classic displays use meshes already in the addon. Duskwood's scene shows Raven Hill graves under tangled
+trees and Darkshire lanterns. The Wetlands scene shows the Dun Modr ruins beyond a reed bank and a Dragonmaw camp.
+
+The sim uses 30 runs per team with 160 path samples, an evolved leader, a fifth recruit from the chain, and a borrowed
+adventurer. At the listed levels the side stages are shorter and at least as easy as the nearby main dungeons.
+Shadowfang at level 18 wins 93 / 67 / 70% in 13.4 / 16.2 / 13.0 turns, and Blackfathom at level 22 wins
+70 / 87 / 70% in 16.0 / 17.8 / 15.8 turns. The teams below are Murloc / Kobold / Peon.
+
+| Stage | Win % | Average turns per win |
+|---|---|---|
+| Raven Hill | 100 / 100 / 100 | 4.0 / 6.0 / 4.6 |
+| The Rotting Orchard | 100 / 100 / 97 | 4.5 / 5.9 / 4.3 |
+| Roland's Doom | 100 / 97 / 97 | 6.6 / 7.4 / 7.0 |
+| Menethil Harbor | 97 / 100 / 87 | 4.6 / 5.7 / 4.9 |
+| Dun Modr | 100 / 100 / 97 | 4.4 / 6.8 / 4.7 |
+| Grim Batol Foothills | 100 / 100 / 100 | 7.0 / 9.3 / 6.9 |
 
 ## Ragefire Chasm and the Stockade (#69)
 

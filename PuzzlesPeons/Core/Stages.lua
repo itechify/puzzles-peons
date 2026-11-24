@@ -27,6 +27,14 @@ ns.Stages = Stages
 -- clear keeps that source's own amount).
 Stages.FIRST_CLEAR_CANDLES = 1
 
+-- #70: every zone stage pays one Candle, with one more for finishing the zone.
+function Stages.firstClearCandles(dungeonKey, main)
+  if not main then return Stages.FIRST_CLEAR_CANDLES end
+  local d = ns.Dungeons[dungeonKey]
+  if d and d.kind == "zone" then return Stages.FIRST_CLEAR_CANDLES + 1 end
+  return ns.Economy.SOURCES.firstClear.amount
+end
+
 local function count(t) return type(t) == "table" and #t or 0 end
 
 -- One stage in play order. `src` is the content entry (a lead-up stage, or the `main` entry) or false (the main stage

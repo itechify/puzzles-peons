@@ -3,7 +3,10 @@ local T, ns = ...
 -- boss, Heroic or full medal set; tests/ranked_test.lua checks it.
 local function chainOrder()
   local out = {}
-  for _, k in ipairs(ns.DungeonOrder) do if not ns.Dungeons[k].ranked then out[#out + 1] = k end end
+  for _, k in ipairs(ns.DungeonOrder) do
+    local d = ns.Dungeons[k]
+    if not d.ranked and d.kind ~= "zone" then out[#out + 1] = k end
+  end
   return out
 end
 -- Content integrity: every reference resolves, every entry has its presentation fields, the tutorial
@@ -235,11 +238,13 @@ end)
 local function reachableEnemies()
   local set = {}
   for _, dk in ipairs(ns.DungeonOrder) do
-    for _, spec in ipairs(ns.Dungeons[dk].floors) do
-      if spec.boss then set[spec.boss] = dk end
-      if spec.elite then set[spec.elite] = dk end
-      for _, k in ipairs(spec.adds or {}) do set[k] = dk end
-      for _, k in ipairs(spec.pool or {}) do set[k] = dk end
+    for _, stage in ipairs(ns.Stages.list(dk)) do
+      for _, spec in ipairs(stage.floors) do
+        if spec.boss then set[spec.boss] = dk end
+        if spec.elite then set[spec.elite] = dk end
+        for _, k in ipairs(spec.adds or {}) do set[k] = dk end
+        for _, k in ipairs(spec.pool or {}) do set[k] = dk end
+      end
     end
   end
   return set

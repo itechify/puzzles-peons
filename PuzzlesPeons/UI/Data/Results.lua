@@ -73,7 +73,7 @@ function D.result()
     unlockedAlso = r.unlockedAlso, unlockedAlsoName = r.unlockedAlso and D.dungeonName(r.unlockedAlso) or nil,
   }
   -- #64: the stage the run played (nil = the dungeon's main stage) and the stage its first clear opened.
-  out.stage, out.stageName = D.stageOf(r.dungeon, r.stage)
+  out.stage, out.stageName = D.stageOf(r.dungeon, r.stage, true)
   out.unlockedStage, out.unlockedStageName = D.stageOf(r.dungeon, r.unlockedStage)
   -- The result's title ("Elwynn Forest: Northshire Valley"), the place a level tip names and the level it recommends.
   out.title = D.placeName(r.dungeon, r.stage)

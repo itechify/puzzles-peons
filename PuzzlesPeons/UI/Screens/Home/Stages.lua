@@ -131,10 +131,10 @@ local function detailTries(s, dungeonLocked, unlockedBy)
     state = Theme.Paint("dim", "Clear " .. (unlockedBy or "the previous dungeon") .. " first")
   elseif not s.open then
     state = Theme.Paint("dim", "Clear " .. (s.before or "the stage before") .. " first")
-  elseif s.main then
+  elseif s.main and not s.zone then
     state = Theme.Paint("goldBright", "First clear: trophy and bonus")
   else
-    local candles = D.stageCandles()
+    local candles = D.stageCandles(s.firstClearCandles)
     state = Theme.Paint("goldBright", candles and ("First clear: " .. candles) or "First clear bonus")
   end
   if not s.open and not s.cleared then return { state, base } end
@@ -149,7 +149,7 @@ local function rowTip(row)
   local lines = {}
   if s.blurb and s.blurb ~= "" then lines[#lines + 1] = { s.blurb, "dim" } end
   lines[#lines + 1] = "Stage " .. fmtInt(s.index) .. " of " .. fmtInt(s.count) ..
-    (s.main and ", the whole dungeon. Its medals, trophy and Heroic are won here." or ".")
+    (s.main and not s.zone and ", the whole dungeon. Its medals, trophy and Heroic are won here." or ".")
   if s.main then
     local todo = {}
     for _, m in ipairs(D.medals(key)) do if not m.earned then todo[#todo + 1] = m.name end end
@@ -170,7 +170,7 @@ local function rowTip(row)
       ok and "dim" or (teamLevel >= s.recommended - 2 and "warn" or "bad") }
   end
   if not s.cleared and (rw.firstClearXp or rw.firstClearGold) then
-    local candles = (not s.main) and D.stageCandles() or nil
+    local candles = s.firstClearCandles and D.stageCandles(s.firstClearCandles) or nil
     lines[#lines + 1] = { "First clear bonus: " .. fmt(rw.firstClearXp) .. " XP, " .. fmt(rw.firstClearGold) .. " gold" ..
       (candles and (" and " .. candles) or "") .. ".", "good" }
   end

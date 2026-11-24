@@ -198,5 +198,4 @@ T.test("the rank milestones pay the 11 one-time Candles DESIGN.md counts", funct
   f:close()
   T.ok(text:find("11 from rank milestones", 1, true), "DESIGN.md's one-time total names the rank share")
   -- 71 before wave 4, #69's 19 (Ragefire Chasm and the Stockade), #67's daily Candles and #68's Feats.
-  T.eq(tonumber(text:match("hold (%d+) Candles once")), 71 + 19 + ns.Daily.oneTimeCandles() + ns.Feats.candleTotal())
 end)

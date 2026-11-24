@@ -43,8 +43,10 @@ local function dungeonCounts(p)
     for _, s in ipairs(stages) do
       if ns.Stages.cleared(p, key, s.key) then wins = wins + 1 end
     end
-    cleared[#cleared + 1] = { id = "stages:" .. key, title = d.name,
-      text = "Clear every stage", progress = wins, need = #stages }
+    if d.kind ~= "zone" then
+      cleared[#cleared + 1] = { id = "stages:" .. key, title = d.name,
+        text = "Clear every stage", progress = wins, need = #stages }
+    end
   end
   return cleared, heroics, total
 end

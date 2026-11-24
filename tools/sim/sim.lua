@@ -317,7 +317,7 @@ local SEEN_PATH_69 = { "elwynn", "westfall", "ragefire", "deadmines", "shadowfan
 local function seeArrival(p, cfg)
   local stop = cfg.dungeon == "proving_grounds" and "blackfathom" or cfg.dungeon
   local inclusive = cfg.heroic or cfg.dungeon == "elwynn"
-  local path = (cfg.dungeon == "ragefire" or cfg.dungeon == "stockade") and SEEN_PATH_69 or SEEN_PATH
+  local path = (cfg.dungeon == "ragefire" or cfg.dungeon == "stockade" or cfg.zone) and SEEN_PATH_69 or SEEN_PATH
   for _, d in ipairs(path) do
     if d == stop and not inclusive then break end
     for _, spec in ipairs(ns.Dungeons[d].floors) do
@@ -657,6 +657,20 @@ else
 end
 
 -- Extra configurations are opt-in so the normal balance table stays identical.
+-- #70 part B: side zones at each stage's recommended level, with the recruits and adventurers
+-- available on arrival through the main chain. Keep these after all the original default rows.
+if not FILTER or FILTER:find("duskwood", 1, true) or FILTER:find("wetlands", 1, true) then
+  for _, dungeon in ipairs({ "duskwood", "wetlands" }) do
+    local arrive = dungeon == "duskwood" and "shadowfang" or "blackfathom"
+    for _, stage in ipairs(ns.Stages.list(dungeon)) do
+      for _, starter in ipairs({ "murloc", "kobold", "peon" }) do
+        CONFIGS[#CONFIGS + 1] = { starter = starter, dungeon = dungeon, stage = ns.Stages.runKey(stage),
+          level = stage.recommended, helper = HELPERS[arrive][starter], evolve = true, arrive = arrive, zone = true }
+      end
+    end
+  end
+end
+
 if FILTER and FILTER:find("leaders", 1, true) then
   for _, key in ipairs({ "murloc_warrior", "red_whelp", "gnoll_shaman", "defias_conjurer",
     "footman", "shadowfang_ragetooth", "prowler", "murloc_minor_oracle" }) do
@@ -861,7 +875,8 @@ print(pad("config", configWidth) .. pad("win%", 7) .. pad("turns", 7) .. pad("p2
   .. pad("mini", 7) .. pad("boss", 7) .. pad("hpLeft", 8) .. pad("diedOn", 10))
 for _, cfg in ipairs(CONFIGS) do
   local label = (cfg.name or cfg.starter) .. (cfg.evolve and "*" or "") .. (cfg.helper and "+helper" or "") .. " "
-    .. (cfg.stage and ("stage:" .. cfg.stage) or (cfg.daily and ("daily:" .. cfg.dungeon)) or cfg.dungeon)
+    .. (cfg.zone and (cfg.dungeon .. "/" .. (cfg.stage or "final"))
+      or (cfg.stage and ("stage:" .. cfg.stage) or (cfg.daily and ("daily:" .. cfg.dungeon)) or cfg.dungeon))
     .. (cfg.heroic and " heroic" or "") .. " L" .. cfg.level
   local mine = labelMatches(label)
   if mine and SHARD_N then
@@ -938,7 +953,9 @@ for _, cfg in ipairs(CONFIGS) do
     local diedTxt = {}
     for f = 1, nFloors do if died[f] then diedTxt[#diedTxt + 1] = "F" .. f .. ":" .. died[f] end end
     local tag = SHARD_N and ("@" .. string.format("%d", shardRow) .. "	") or ""
-    print(tag .. pad(label, cfg.daily and math.max(configWidth, 50) or (cfg.stage and math.max(configWidth, 40)) or configWidth) .. pad(string.format("%d", math.floor(wins / RUNS * 100 + 0.5)), 7)
+    local rowWidth = cfg.zone and math.max(configWidth, #label + 2) or
+      (cfg.daily and math.max(configWidth, 50) or (cfg.stage and math.max(configWidth, 40)) or configWidth)
+    print(tag .. pad(label, rowWidth) .. pad(string.format("%d", math.floor(wins / RUNS * 100 + 0.5)), 7)
       .. pad(wins > 0 and f1(turnSum / wins) or "-", 7)
       .. pad(wins > 0 and string.format("%d", percentile(winTurns, 0.25)) or "-", 6)
       .. pad(wins > 0 and string.format("%d", percentile(winTurns, 0.5)) or "-", 6)
