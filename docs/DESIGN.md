@@ -2436,9 +2436,10 @@ stamp loses nothing and stamps nothing twice.
 - Supplies over the bag's limit are not paid. A saved stamp day one day ahead of the clock counts as today (clock jitter);
   one further ahead is ignored, so a clock that was once wrong never locks the ledger.
 - **The day (wave 6).** The day comes from the client's daily reset, or the reset saved with the last stamp when the client
-  gives none (15:00 UTC before the first). The stamp saves its time and its reset. The next stamp waits until the last
-  stamp's day is over and today's day began after the last stamp, so a reset hint that is missing at one open and present
-  at the next never stamps twice in one day.
+  gives none (15:00 UTC before the first). The stamp saves its time and its reset. The next stamp waits until 24 hours
+  have passed since the last one and today's day began after it, so a reset hint that is missing at one open and present
+  at the next never stamps twice in one day. A stamp taken just before a reset holds the next one until the 24 hours are
+  up; the ledger pauses, so no line is lost.
 - **Candles.** Day 7 pays Economy's `ledger` source in a weekly family of its own (a guard cap of 2). A page needs seven
   different days, so it pays at most one Candle a week. It is repeatable, so it is in the weekly budget and not in the one-time total.
 - **The page.** An inn ledger over the window: a parchment page in a leather frame under a lamp's glow, seven day cells (day

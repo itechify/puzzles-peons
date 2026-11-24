@@ -1322,8 +1322,8 @@ The main stage's key is the dungeon key and its floors, rewards and level are th
   clock)`, which `Game.stampLedger(db, now)` wraps: it stamps the next line of `profile.ledger = { stamps, day, at, offset }`
   (optional, repaired by `Ledger.repair`; `at` is the clock at the last stamp and `offset` the daily reset it used, both
   missing before wave 6). The day key is `Ledger.period(clock, ledger)`: the client's reset hint, else the saved reset.
-  A stamp is due once the last stamp's period (`day`, `offset`) has ended and today's period began after `at`, so a hint
-  that comes and goes never pays twice in a day. The stamp pays its line in the same call (gold, `profile.bag`, `Game.grantMaterial`, `Awoken.grant`, or
+  A stamp is due once 24 hours have passed since `at` and today's period began after `at`, so a hint that comes and goes
+  never pays twice in a day. The stamp pays its line in the same call (gold, `profile.bag`, `Game.grantMaterial`, `Awoken.grant`, or
   Economy's `ledger` source for day 7). It returns `{ type = "ledgerStamp", day, page, line, paid }` and any Candle events.
 - `Core/Events.lua` (pure): the calendar (`Events.window(spec, year)`, `Events.current(clock)`, `Events.upcoming`, the lunar
   table `Events.LUNAR_NEW_YEAR`), opening (`Events.isOpen`: the Westfall gate, read like a zone's; `Profile.isUnlocked` asks

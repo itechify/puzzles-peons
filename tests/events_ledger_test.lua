@@ -318,27 +318,36 @@ T.test("the ledger without a clock or a starter, with a clock a little back, and
   T.eq({ full.day, full.paid.gold, #full.paid.items }, { 5, Ledger.IDOL_FALLBACK_GOLD, 0 })
 end)
 
-T.test("the ledger's day key: a reset hint missing at the first open and present later never stamps twice in a day", function()
+T.test("the ledger's day key: a reset hint that comes and goes never stamps twice inside 24 hours", function()
   local db = newDb()
   local D = Events._dayOf(2026, 11, 24)
   local reset = 4 * H -- this realm's real daily reset: 04:00 UTC
   local function hinted(t) return { now = t, dayEnds = (math.floor((t - reset) / DAY) + 1) * DAY + reset } end
+  local function refused(clock, msg) T.eq({ Game.stampLedger(db, clock) }, { nil, "stamped" }, msg) end
   -- 10:00 with no hint: the fallback grid (15:00 UTC) puts this in yesterday's period.
-  T.ok(Game.stampLedger(db, { now = D * DAY + 10 * H }), "the first open of the day stamps")
+  local t0 = D * DAY + 10 * H
+  T.ok(Game.stampLedger(db, { now = t0 }), "the first open of the day stamps")
   local s = db.profile.ledger
-  T.eq({ s.stamps, s.at, s.offset }, { 1, D * DAY + 10 * H, 15 * H })
-  -- 12:00, the hint arrives: its period (from 04:00 today) has a new day number, but the last stamp's period runs to 15:00.
-  T.eq({ Game.stampLedger(db, hinted(D * DAY + 12 * H)) }, { nil, "stamped" })
-  T.eq(Ledger.view(db.profile, hinted(D * DAY + 12 * H)).today, true)
-  -- 16:00 with the hint: the last stamp's period is over, but today's real period began before the stamp.
-  T.eq({ Game.stampLedger(db, hinted(D * DAY + 16 * H)) }, { nil, "stamped" })
+  T.eq({ s.stamps, s.at, s.offset }, { 1, t0, 15 * H })
+  -- 12:00, the hint arrives: its period (from 04:00 today) has a new day number, but it is the same day.
+  refused(hinted(t0 + 2 * H), "hint present two hours later")
+  T.eq(Ledger.view(db.profile, hinted(t0 + 2 * H)).today, true)
+  -- 16:00 with the hint, then without it again (the saved 15:00 grid has turned): both inside 24 hours.
+  refused(hinted(t0 + 6 * H), "hint present, past the fallback reset")
+  refused({ now = t0 + 6 * H }, "hint missing, present, missing again")
+  -- The next morning after the real reset, 19 hours on: still inside 24 hours; one second short of 24 on each basis.
+  refused(hinted(t0 + 19 * H), "the next real day, 19 hours later")
+  refused(hinted(t0 + DAY - 1), "one second short of 24 hours, with the hint")
+  refused({ now = t0 + DAY - 1 }, "one second short of 24 hours, without it")
   T.eq(s.stamps, 1)
-  -- After the real reset the next line is due, and the stamp saves the hint's reset.
-  local ev = Game.stampLedger(db, hinted((D + 1) * DAY + 5 * H))
-  T.eq({ ev.day, s.stamps, s.offset }, { 2, 2, reset })
-  -- The hint gone again: the saved reset is the grid, so 16:00 is still the same day (the fallback 15:00 would not be).
-  T.eq({ Game.stampLedger(db, { now = (D + 1) * DAY + 16 * H }) }, { nil, "stamped" })
-  T.eq(Game.stampLedger(db, { now = (D + 2) * DAY + 4 * H + 60 }).day, 3)
+  -- 24 hours on, in a new period on the hint's basis: day 2, and the stamp saves the hint's reset.
+  local t1 = t0 + DAY
+  local ev = Game.stampLedger(db, hinted(t1))
+  T.eq({ ev.day, s.stamps, s.at, s.offset }, { 2, 2, t1, reset })
+  -- The hint gone again: the saved reset is the grid, so 24 hours later is a new day and day 3 is due.
+  refused({ now = t1 + 6 * H }, "same day, hint gone")
+  refused({ now = t1 + DAY - 1 }, "one second short, on the saved grid")
+  T.eq(Game.stampLedger(db, { now = t1 + DAY }).day, 3)
   -- A save from before the fix (no `at` or `offset`) keeps the day-number rule, then picks up both on its next stamp.
   local old = newDb()
   old.profile.ledger = ns.Ledger.repair({ stamps = 3, day = D })

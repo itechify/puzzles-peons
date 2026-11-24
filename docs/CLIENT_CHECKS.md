@@ -760,8 +760,8 @@ Results, at UI scale 1.0 and 0.64).
       Winter Veil from Dec 16, the Lunar Festival the day before the lunar new year.
 - [ ] The ledger stamps once per day on a realm whose daily reset is not 15:00 UTC. The day comes from the client's reset
       hint (`C_DateAndTime.GetSecondsUntilDailyReset`), else the reset saved with the last stamp (15:00 UTC before the first).
-      Wave 6 saves the stamp's time and reset and stamps only once both the last stamp's day and today's (on today's basis)
-      have turned, so a hint that is missing at the first open and present later no longer stamps twice
+      Wave 6 saves the stamp's time and reset and stamps only 24 hours or more after the last stamp and in a new period on
+      today's basis, so a hint that is missing at the first open and present later no longer stamps twice
       (`tests/events_ledger_test.lua`). On the client: log in right after a reset and check `/dump PuzzlesPeonsDB.profile.ledger`
       shows `offset` as the realm's reset (seconds after 00:00 UTC), and a second open that day does not stamp.
 

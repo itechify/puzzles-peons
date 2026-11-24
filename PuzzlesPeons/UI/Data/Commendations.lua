@@ -32,8 +32,9 @@ function D.releaseOptions(uids)
   local rows, offer = C.releaseOptions(ns.db, uids)
   for _, row in ipairs(rows) do
     row.name, row.icon = D.name(row.key), D.icon(row.key)
-    row.detail = "Lv " .. fmt(row.level) .. "  |  " ..
-      (row.reason and D.commendationReason(row.reason) or D.releaseRewards(row))
+    -- Wave 6: the short form ("Lv 40 | 295 gold, 21 Commendations"), so a level-40 4-star's payout clears the button.
+    row.detail = "Lv " .. fmt(row.level) .. " | " ..
+      (row.reason and D.commendationReason(row.reason) or (fmt(row.gold) .. " gold, " .. D.commendationAmount(row.commendations)))
     if row.reason then row.reason = D.commendationReason(row.reason) end
   end
   return rows, offer, C.balance(ns.db)

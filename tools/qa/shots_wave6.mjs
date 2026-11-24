@@ -26,6 +26,11 @@ for (const scale of [1, 0.64]) {
       PP_NS.Profile.addCreature(p, "metzen_the_reindeer")
       local spare = PP_NS.Profile.addCreature(p, "metzen_the_reindeer")
       p.collection[spare].level = 6
+      -- The widest release line: a 4-star past its cap (limit breaks), beside a second copy.
+      local four
+      for k, c in pairs(PP_NS.Creatures) do if c.rarity == 4 and not c.retired and (not four or k < four) then four = k end end
+      PP_NS.Profile.addCreature(p, four)
+      p.collection[PP_NS.Profile.addCreature(p, four)].level = 40
       PP_NS.Economy.grant(PP_NS.db, "gift", "w6", 12, ${at(2026, 12, 20)}); PP_NS.Economy.markSeen(PP_NS.db, 999)
       p.commendations = 40
       PP_NS.UI.RefreshCurrency(); PP_NS.UI.Refresh(); return 1`);
@@ -71,6 +76,13 @@ for (const scale of [1, 0.64]) {
     await h.adv(300);
     await h.shot('07-team-release-list', 250);
     await h.shotScreen('08-team-release-whole-screen', 100);
+    // The bottom of the list: the level-40 4-star's line beside its button.
+    await h.wheel('PP_SCREEN.team.releasePanel.list', -1, 6);
+    await h.adv(200);
+    await h.shot('09-team-release-widest-line', 250);
+    h.expect(await h.lua(`local w = 0; for _, r in ipairs(PP_SCREEN.team.releasePanel.list.cells or {}) do
+      if r:IsShown() and r.detail then local right = r.detail:GetLeft() + r.detail:GetStringWidth()
+        if right > r.action:GetLeft() - 2 then w = w + 1 end end end return w`) === 0, 'no release line runs under its button');
   } catch (e) {
     console.log('ERROR', e.stack || e);
     h.failed++;

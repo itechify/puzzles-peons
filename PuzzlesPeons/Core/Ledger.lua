@@ -14,9 +14,10 @@ local ADDON, ns = ...
 --
 -- The day key. The daily period comes from the client's reset hint (clock.dayEnds) when it has one, and otherwise from the
 -- reset saved with the last stamp (Daily.DAY_OFFSET before the first). A hint can be missing at one open and present at
--- the next, which moves the period's start. So a stamp is due only when both hold: the last stamp's own period (its day
--- and offset, 24 hours long) has ended, and the period on today's basis began after the last stamp. Either basis alone
--- can never pay twice in one of the other's periods.
+-- the next, which moves the period's start. So a stamp is due only when both hold: 24 hours have passed since the last
+-- stamp, and the period on today's basis began after it. Whichever basis is used, the ledger never stamps twice in a
+-- day; the price is that a stamp taken just before a reset holds the next one until 24 hours have passed (the ledger
+-- pauses, so no line is lost).
 --
 -- Candles: day 7 pays Economy's "ledger" source, keyed by the day, inside its own weekly family (a guard cap of 2). A page
 -- needs seven different days, so it pays at most one Candle a week. It is repeatable, so it adds nothing to DESIGN's one-time
@@ -116,8 +117,8 @@ local function spent(s, per)
   -- A saved stamp far ahead of the clock: the clock was wrong once; believe today's.
   if ahead > Ledger.BACKSTEP_DAYS then return false end
   if not (s.at and s.offset) then return ahead >= 0 end
-  local lastEnds = s.day * DAY + s.offset + DAY
-  return per.now < lastEnds or per.starts <= s.at
+  -- Never twice inside 24 hours of the last stamp, on either basis; and never twice in today's period.
+  return per.now - s.at < DAY or per.starts <= s.at
 end
 Ledger._spent = spent
 
