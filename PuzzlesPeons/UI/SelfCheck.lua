@@ -152,7 +152,9 @@ function steps.api(done)
     "UnitGUID", "UnitLevel", "IsInInstance", "IsLoggedIn",
     -- Guild helpers (#39): without these the helper panel stays hidden and nothing is sent.
     "C_ChatInfo.RegisterAddonMessagePrefix", "C_ChatInfo.SendAddonMessage", "C_ChatInfo.IsAddonMessagePrefixRegistered",
-    "C_ChatInfo.InChatMessagingLockdown", "UnitFullName", "UnitName", "issecretvalue" }
+    "C_ChatInfo.InChatMessagingLockdown", "UnitFullName", "UnitName", "GetNormalizedRealmName", "issecretvalue",
+    "C_FriendList.GetNumFriends", "C_FriendList.GetFriendInfoByIndex", "C_FriendList.ShowFriends",
+    "RegionalUniqueNamesEnabled", "Menu.ModifyMenu", "UnitPopupSharedUtil.GetFullPlayerName" }
   for _, path in ipairs(REQUIRED) do
     local ok, kind = has(path)
     record("api", ok, { what = path, type = kind, required = true })
@@ -176,7 +178,8 @@ function steps.api(done)
     -- The world events Candles are earned from (UI/Earn.lua). One the client does not have only switches
     -- that source off, so it is listed as skipped, not failed.
     for _, ev in ipairs({ "PLAYER_LOGIN", "PARTY_KILL", "CHAT_MSG_COMBAT_XP_GAIN", "QUEST_TURNED_IN", "PLAYER_LEVEL_UP",
-                          "UI_INFO_MESSAGE", "ENCOUNTER_START", "ENCOUNTER_END", "BOSS_KILL", "PVP_MATCH_COMPLETE" }) do
+                          "UI_INFO_MESSAGE", "ENCOUNTER_START", "ENCOUNTER_END", "BOSS_KILL", "PVP_MATCH_COMPLETE",
+                          "FRIENDLIST_UPDATE" }) do
       local ok, valid = try(C_EventUtils.IsEventValid, ev)
       local item = { what = "event " .. ev, required = false }
       if ok then item.valid = valid else item.error = tostring(valid) end
@@ -194,11 +197,19 @@ function steps.api(done)
     local st = Net.Status()
     item.registerResult = Net._state().registerResult
     item.lastSendResult, item.lastSendResultName = st.lastResult, st.resultName
+    item.lastWhisperResult = st.lastWhisperResult
+    if st.lastWhisperResult ~= nil then item.lastWhisperResultName = Net.ResultName(st.lastWhisperResult) end
     item.sent, item.received, item.me = st.sent, st.received, st.me
     item.dropped = st.dropped
     item.lastError = st.lastError
     if not st.available then record("api", nil, item)
     else record("api", okReg and reg == true, item) end
+    local friends, count = Net.ReadWowFriends()
+    local readable = 0
+    for _ in pairs(friends or {}) do readable = readable + 1 end
+    record("api", friends and (count == 0 or readable > 0), {
+      what = "WoW friends list", count = count, readable = readable, required = false,
+    })
   end
   done()
 end

@@ -352,6 +352,26 @@ how many messages went out and came in, and the drop reasons. It sends nothing i
 Emulator assumptions to confirm (added to the list above): the client echoes a player's own GUILD addon message back to them; `CHAT_MSG_ADDON` delivers the sender as a plain string that `issecretvalue` reports as not secret; the throttle numbers.
 
 
+## Friend helpers (#61)
+
+- [ ] On two characters with the addon, add each other as WoW character friends and test outside a guild after login.
+      Open Helpers, use Ask again, and verify both characters exchange records. In `/pp check`, verify the readable
+      WoW friends count, the `FRIENDLIST_UPDATE` event, and `lastWhisperResultName = "Success"` after the exchange.
+      Verify the exact name spelling delivered by `CHAT_MSG_ADDON`, including characters with surnames.
+- [ ] Repeat with Puzzles friends only. Open Friends from an empty picker, enter a name, and remove it after a successful
+      exchange. A character absent from both lists should get no whisper or reply. Try entering combat between
+      requesting and sending, and confirm the queue resumes after combat.
+- [ ] With a known friend offline, reload and borrow their cached helper. Check its age and confirm it sorts below a live
+      friend and above a guildmate. Bring the offline friend back online and verify their new record replaces the cached one.
+- [ ] Try a connected-realm friend and a character on an unconnected realm. Verify the name and realm that the client
+      accepts, the delivered sender string, and the reported result when the whisper is refused. Check that a same-first-name
+      character with a different realm or surname never receives the request.
+- [ ] On a player, party member and raid member, use the right-click Add as Puzzles friend action outside combat.
+      Verify the saved character address and check for blocked or tainted stock menu actions. In combat, verify the add
+      action is absent. The Friends panel name box is also available.
+- [ ] Check the picker and Friends panel at UI scale 0.64 and 1.0. Try a long Name-Realm, Enter to add, the Remove button,
+      Back and Escape with the name field focused. Check that the window and the WoW chat input keep their expected focus.
+
 ## Evolution identities (#51)
 
 - Open all three Choose a form pickers at scale 1.0 and the minimum scale. Both active and

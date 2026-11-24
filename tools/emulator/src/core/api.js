@@ -112,7 +112,17 @@ export function installApi(world) {
   G('UnitHealthMax', () => 100);
   G('GetRealmName', () => world.realmName);
   G('GetNormalizedRealmName', () => world.realmName.replace(/[\s-]/g, ''));
+  G('RegionalUniqueNamesEnabled', () => world.regionalNames);
+  NS('Constants', { CharacterNameSeparatorConsts: { CHARACTERNAME_SURNAME_SEPARATOR: '-' } });
   G('IsInGuild', () => world.inGuild);
+
+  NS('C_FriendList', {
+    GetNumFriends: () => world.wowFriends.length,
+    GetFriendInfoByIndex: (index) => world.wowFriends[index - 1],
+    ShowFriends: () => {},
+  });
+  NS('Menu', { ModifyMenu: (tag, callback) => { world.menuModifiers.set(tag, callback); } });
+  NS('UnitPopupSharedUtil', { GetFullPlayerName: (context) => context.fullName || context.name });
 
   // ---- addon messages (world.js: link(), sendAddonMessage(), receiveAddonMessage())
   NS('C_ChatInfo', {
