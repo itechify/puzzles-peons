@@ -534,7 +534,7 @@ The displays below come from each Classic NPC and resolve in this build's tables
       Bound ribbon, damage preview and "Lead Lv25" / "Help Lv25" footers stay inside their cards. A team with an empty own slot keeps the
       helper in the right-hand place and dims the empty one; the card bounce, hit projectiles and skill flashes start from the card where it
       stands (they read `baseX`).
-- [ ] Home and Team at both scales: six cards on one row, the helper's set apart, its caption ("+ Helper", "Borrowed", "Helper") whole; Home's
+- [ ] Home and Team at both scales: six cards on one row, the helper's set apart, its caption ("+ Helper", "Guild (N)", "Helpers", "Borrowed", "Helper") whole; Home's
       awakening chips still fit right of the helper card. The Team screen's helper card opens the Dungeons screen with the helper list.
 - [ ] An old save (v8) loads: slot 5 shows as a plain member with its assist, the helper hint appears once, and a run saved mid-dungeon by the
       old build finishes with its slot-5 helper's leader skill.

@@ -1605,8 +1605,8 @@ Other players running the addon lend you their creature as your helper, the way 
 
 ### Helpers from friends (#61)
 
-Open the helper card after the tutorial to borrow from a friend or guildmate, or choose a wandering adventurer
-when the roster offers one. The picker shows online friends first, then cached friends, guildmates and adventurers.
+Open the helper card after the tutorial to borrow from a friend or guildmate, or choose one of the day's three
+wandering adventurers (#62), who are always there. The picker shows online friends first, then cached friends, guildmates and adventurers.
 Friend rows show when the addon last received their shared creature. You can borrow a cached helper for seven days
 after that update, even while the friend is offline. Lending earns no rewards.
 

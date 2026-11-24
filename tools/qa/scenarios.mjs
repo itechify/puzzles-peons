@@ -8644,15 +8644,17 @@ function paceSetup(qa, rows) {
     ns.Leaders.qa_pace_lead = { name = "Pace Lead", effects = { { kind = "stat", atk = 3 } } }
     ns.Leaders.qa_pace_help = { name = "Pace Help", effects = { { kind = "combos", n = 3, atk = 2 } } }
     ns.Leaders.qa_pace_none = { name = "None", effects = {} }
-    local attrs = { "fire", "frost", "nature", "shadow", "holy" }
+    -- A team of six (#62): five own members, then the helper in slot 6.
+    local attrs = { "fire", "frost", "nature", "shadow", "holy", "fire" }
     local base = r.team[1]
-    for i = 1, 5 do
-      local m = ns.Util.deepCopy(base); m.attr = attrs[i]; m.sub = nil; m.atk = 120 + 10 * i; m.bound = 0; m.helper = nil
+    for i = 1, 6 do
+      local m = ns.Util.deepCopy(base); m.attr = attrs[i]; m.sub = nil; m.atk = 120 + 10 * i; m.bound = 0
+      m.helper, m.borrowed = nil, nil
       m.cd = m.cdMax or 5
-      m.leader = (i == 1) and "qa_pace_lead" or ((i == 5) and "qa_pace_help" or "qa_pace_none")
+      m.leader = (i == 1) and "qa_pace_lead" or ((i == 6) and "qa_pace_help" or "qa_pace_none")
       r.team[i] = m
     end
-    r.team[5].helper = true
+    r.team[6].helper = true; r.team[6].uid = nil; r.team[6].borrowed = { from = "Mira Coppervein", source = "adventurer" }
     for _, e in ipairs(r.enemies) do e.hp, e.maxHp = 900000, 900000; e.cd = 9 end
     r.target = 1
     r.hp = r.maxHp
@@ -8737,7 +8739,7 @@ scenario('pace58', 'THE TURN COUNT (#58) through the real UI: a 10-combo swap ti
   qa.check(ten.badBase === 0, `at the banner every card holds its share before the combo bonus and leader skills (${ten.badBase} off)`);
   qa.check(ten.totals, 'the cards race to the core\'s attack totals before the attacks fly');
   const stamps = qa.lua1('return table.concat(PP_PROBE.pace.stamps, ",")');
-  qa.check(stamps === '1:Leader x3,5:Helper x2', `the stamps land on the leader and the helper (${stamps})`);
+  qa.check(stamps === '1:Leader x3,6:Helper x2', `the stamps land on the leader and the helper (${stamps})`);
   qa.check(qa.lua1('return PP_PROBE.pace.flash') === 1, 'a 10+ combo turn flashes once');
   const core = paceCoreHit(qa);
   qa.check(ten.hits.length >= 2 && ten.hits[ten.hits.length - 1] === core, `enemy 1's number counts up to the core's ${core} (${ten.hits.slice(-4).join(' > ')})`);
@@ -8785,7 +8787,7 @@ scenario('pace58', 'THE TURN COUNT (#58) through the real UI: a 10-combo swap ti
     const w = paceWatch(q);
     holds[anim] = w.firstHitAt - w.bannerAt;
     q.check(w.banner === paceBanner(q)[0] && w.hits.length >= 1, `${anim}: the banner and the hit number show (${w.banner}, ${w.hits.length})`);
-    q.check(q.lua1('return table.concat(PP_PROBE.pace.stamps, ",")') === '1:Leader x3,5:Helper x2', `${anim}: the stamps still land`);
+    q.check(q.lua1('return table.concat(PP_PROBE.pace.stamps, ",")') === '1:Leader x3,6:Helper x2', `${anim}: the stamps still land`);
     if (anim === 'minimal') {
       // Damage numbers off: the turn plays without a hit number.
       q.settle();
@@ -8861,11 +8863,14 @@ const walkRest = (qa) => qa.lua1(`local S = PP_NS.Screens.battle._state(); local
   return #bad == 0 and "ok" or table.concat(bad, ",")`);
 const bossName = (qa) => qa.lua1(`for _, e in ipairs(PuzzlesPeonsDB.run.enemies) do if e.boss then return e.name end end return ""`);
 
-scenario('pace59', 'THE WALK AND THE BOSS ALERT (#59) through the real UI, in the Deadmines: a floor clear walks on (the stage scrolls, the cards bob, "Floor 2 / 6" slides through, the next enemies step in); every boss floor has a red pip, mid-dungeon ones included; before Rhahk\'zor (floor 3) the stage dims, the stripes run, WARNING pulses three times with the alarm and "<boss> approaches" shows; a click mid-walk skips to the committed floor; a /reload mid-alert resumes on the committed floor; a fake ns.StageArt entry scrolls its own layers; the minimal setting keeps a brief flash', (ctx) => {
+scenario('pace59', 'THE WALK AND THE BOSS ALERT (#59) through the real UI, in the Deadmines: a floor clear walks on (the stage scrolls, the cards bob, "Floor 2 / 6" slides through, the next enemies step in); every boss floor has a red pip, mid-dungeon ones included; before Rhahk\'zor (floor 3) the stage dims, the stripes run, WARNING pulses three times with the alarm and "<boss> approaches" shows; a click mid-walk skips to the committed floor; a /reload mid-alert resumes on the committed floor; the painted Deadmines layers (#60) scroll at their own speeds with no shade over them; the minimal setting keeps a brief flash', (ctx) => {
   const qa = ctx.make({ seed: 5901, uiScale: 1 });
   qa.chooseStarter('kobold');
   setupTeam(qa, ['fire_elemental', 'water_elemental', 'earth_elemental', 'human_peasant', 'defias_bandit'], 30);
+  // Floors 1 to 5 play on the tinted fallback (the Deadmines entry held back); floor 5 -> 6 walks on #60's painted layers.
+  qa.lua1('PP_PROBE.dmArt = PP_NS.StageArt.deadmines; PP_NS.StageArt.deadmines = nil; return 1');
   qa.startDungeon('deadmines');
+  qa.check(qa.lua1('return PP_NS.Screens.battle._state().layersPainted') === false, 'without an entry the stage is the tinted fallback');
   const pips = qa.lua1('local S = PP_NS.Screens.battle._state(); local out = {} for i, p in ipairs(S.floorPips) do if p:IsShown() and p.isBoss then out[#out + 1] = i end end return table.concat(out, ",")');
   qa.check(pips === '3,5,6', `every boss floor has a red pip, mid-dungeon ones included (${pips})`);
 
@@ -8909,17 +8914,14 @@ scenario('pace59', 'THE WALK AND THE BOSS ALERT (#59) through the real UI, in th
   qa.check(qa.screen() === 'battle' && qa.lua1('return PuzzlesPeonsDB.run.floor') === 5, 'after /reload: the battle on floor 5');
   qa.check(walkRest(qa) === 'ok', `after /reload: floor 5 at rest (${walkRest(qa)})`);
 
-  // Floor 5 -> 6 with painted layers (a fake ns.StageArt entry from existing textures): they scroll at their own speeds.
-  qa.lua1(`local M = PP_NS.OrbArt.Media
-    PP_NS.StageArt = { deadmines = { layers = {
-      { tex = M("water"), width = 128, height = 120, y = 0, speed = 0.25 },
-      { tex = M("cell"), width = 64, height = 64, y = 90, speed = 0.6 },
-      { tex = M("bar"), width = 128, height = 40, y = 176, speed = 1 } } } }
-    PP_NS.Screens.battle._sync(false); return 1`);
+  // Floor 5 -> 6 on the Deadmines' painted layers (#60, Content/StageArt.lua): they scroll at their own speeds.
+  // (The /reload above reloaded Content/StageArt.lua, so the entry may already be back.)
+  qa.lua1('PP_NS.StageArt.deadmines = PP_NS.StageArt.deadmines or PP_PROBE.dmArt; PP_NS.Screens.battle._sync(false); return 1');
   const layered = qa.lua1(`local S = PP_NS.Screens.battle._state(); local n = 0
     for li = 1, 3 do for _, t in pairs(S.layerTex[li] or {}) do if t:IsShown() then n = n + 1 end end end
     return (S.layersPainted and 1 or 0) .. ":" .. (S.stageBg:IsShown() and 1 or 0) .. ":" .. n`);
-  qa.check(/^1:0:\d+$/.test(layered) && Number(layered.split(':')[2]) >= 9, `the painted layers replace the tinted stage (${layered})`);
+  qa.check(/^1:0:\d+$/.test(layered) && Number(layered.split(':')[2]) >= 6, `the painted layers replace the tinted stage (${layered})`);
+  qa.check(qa.lua1('return PP_NS.Screens.battle._state().stageShade:IsShown()') === false, 'no shade over the painted layers');
   qa.check(qa.lua1(`local r, g, b = ${'PP_NS.Screens.battle._state()'}.stageBg:GetVertexColor(); return string.format("%.2f,%.2f,%.2f", r, g, b)`) === '0.55,0.52,0.68',
     'the hidden stage texture keeps the Deadmines tint');
   const before = qa.lua1('local S = PP_NS.Screens.battle._state(); local o = {} for li = 1, 3 do local _, _, _, x = S.layerTex[li][1]:GetPoint(1); o[li] = string.format("%.2f", x) end return table.concat(o, ",")');
@@ -8927,13 +8929,12 @@ scenario('pace59', 'THE WALK AND THE BOSS ALERT (#59) through the real UI, in th
   const w6 = walkWatch(qa);
   const after = qa.lua1('local S = PP_NS.Screens.battle._state(); local o = {} for li = 1, 3 do local _, _, _, x = S.layerTex[li][1]:GetPoint(1); o[li] = string.format("%.2f", x) end return table.concat(o, ",")');
   qa.check(w6.painted && w6.xs.size >= 5 && w6.alert === `${bossName(qa)} approaches`, `the layered walk to the last boss (${w6.xs.size} positions, "${w6.alert}")`);
-  // Far 0.25 x 400 = 100 px, middle 0.6 x 400 = 240 px (mod 64 = 48), floor 400 px (mod 128 = 16): each left of where it was.
+  // Far 0.25 x 400 = 100 px, middle 0.6 x 400 = 240 px (tiles 1024 wide), floor 400 px (tiles 512 wide): each left of where it was.
   const moved = after.split(',').map(Number).map((x, i) => Number(before.split(',')[i]) - x);
-  const want = [100, 48, 16].map((d, i) => [d, [128, 64, 128][i]]);
+  const want = [100, 240, 400].map((d, i) => [d, [1024, 1024, 512][i]]);
   const okMove = moved.every((m, i) => Math.abs(((m % want[i][1]) + want[i][1]) % want[i][1] - want[i][0]) < 0.5);
   qa.check(okMove, `each layer moved by its own speed (${before} -> ${after})`);
   qa.check(walkRest(qa) === 'ok', `floor 6 at rest (${walkRest(qa)})`);
-  qa.lua1('PP_NS.StageArt = nil; return 1');
   qa.harvest('pace59 full');
 
   // Minimal: the walk is short and the alert is a brief flash with one alarm and no stripes.

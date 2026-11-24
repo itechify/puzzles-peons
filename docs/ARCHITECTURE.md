@@ -816,9 +816,9 @@ repairs both optional fields without a version bump. The transport prunes record
 them only for current friends. Fresh records from online friends sort ahead of cached ones, and the guild roster
 keeps its existing session lifetime. The picker deduplicates friends also seen in the guild roster.
 
-When `Helpers.adventurers(profile, dungeonKey)` exists, Data appends its records. The Home picker uses the first
-uncompleted unlocked dungeon, or the last unlocked dungeon if all are clear. Borrowing passes the chosen record
-through the same core path as a guild helper.
+Data appends the records of #62's `Helpers.adventurers(profile, nil)`. Home has no selected dungeon, so it passes no key
+and the core pitches them at its frontier (the furthest open dungeon that is not ranked). Borrowing passes the chosen
+record, with its `source`, through the same core path as a guild helper (`Game.helperRecord` keeps the source).
 
 ### Evolution identity content (#51)
 
