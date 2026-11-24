@@ -66,12 +66,14 @@ end
 -- when it shares a creature's key (Lady Sarevess and the Crowd Pummeler stand on their own floors).
 function Profile.markEnemiesSeen(p, enemies)
   if type(enemies) ~= "table" then return end
+  local changed
   for _, e in ipairs(enemies) do
     if type(e) == "table" then
-      Profile.markSeen(p, e.recruit)
-      Profile.markSeen(p, e.key)
+      changed = Profile.markSeen(p, e.recruit) or changed
+      changed = Profile.markSeen(p, e.key) or changed
     end
   end
+  return changed
 end
 
 -- Cleans the seen table (string keys, `true` values; unknown keys from a newer build are kept) and keeps

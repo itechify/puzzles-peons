@@ -237,12 +237,16 @@ function Book.entries(profile)
   return out
 end
 
-local function tally(group, e)
+local function tallyState(group, state)
   group.total = group.total + 1
-  if e.state ~= "unknown" then group.seen = group.seen + 1 end
+  if state ~= "unknown" then group.seen = group.seen + 1 end
   -- A branch pair counts once either form is owned (#52): the form not taken is settled too, so the book can
   -- reach its full count.
-  if e.state == "owned" or e.state == "branch" then group.owned = group.owned + 1 end
+  if state == "owned" or state == "branch" then group.owned = group.owned + 1 end
+end
+
+local function tally(group, e)
+  tallyState(group, e.state)
   group.entries[#group.entries + 1] = e
 end
 
@@ -253,7 +257,13 @@ end
 -- Overall counts: { total, seen, owned } (seen includes owned).
 function Book.counts(profile, entries)
   local g = newGroup("all", "All")
-  for _, e in ipairs(entries or Book.entries(profile)) do tally(g, e) end
+  if entries then
+    for _, e in ipairs(entries) do tallyState(g, e.state) end
+  else
+    for key in pairs(ns.Creatures) do
+      if Book.listed(profile, key) then tallyState(g, Book.state(profile, key)) end
+    end
+  end
   g.entries = nil
   return g
 end

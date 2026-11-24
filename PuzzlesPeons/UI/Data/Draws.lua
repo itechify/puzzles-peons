@@ -91,6 +91,7 @@ function D.draw()
   local now = D.now()
   local seed = now or (type(time) == "function" and time()) or nil
   local ok, events = Draws.draw(ns.db, D.clock(), seed)
+  if ok and D.presentProgress then D.presentProgress(events) end
   if not ok then return nil, D.reason(events) end
   local rec = { recruit = {} }
   for _, ev in ipairs(events) do

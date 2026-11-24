@@ -275,6 +275,7 @@ function Battle._present(events)
   events = events or {}
   s.seq:Clear()
   setBusy(true)
+  local progress = ns.UI.Data.presentProgress(events, true)
   clearPreviews()
   hideHint()
   s.plan = buildPlan(events)
@@ -299,7 +300,10 @@ function Battle._present(events)
     if ev.type == "attack" then inAttacks = true end
   end
   if inAttacks then s.seq:Wait(afterAttacks(k)) end
-  s.seq:Run(function() Battle._presentDone() end)
+  s.seq:Run(function()
+    Battle._presentDone()
+    if progress and not s.hiding then ns.Toasts.Poke() end
+  end)
 end
 
 function Battle._presentDone()

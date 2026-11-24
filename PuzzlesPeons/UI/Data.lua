@@ -61,7 +61,9 @@ end
 function D.game(name, ...)
   local Game, db = ns.Game, ns.db
   if not (Game and Game[name] and db) then return nil, "noCore" end
-  return Game[name](db, ...)
+  local value, extra = Game[name](db, ...)
+  if D.presentProgress then D.presentProgress(extra) end
+  return value, extra
 end
 
 -- Reason codes returned by ns.Game, as sentences.

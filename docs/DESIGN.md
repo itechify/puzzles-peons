@@ -619,21 +619,24 @@ never pays or toasts by itself. Rare things pay Candles at once.
 | Winning a dungeon's Heroic | 2 Candles | dungeon, per week |
 | First win of the day, in any dungeon | 2 Candles | day |
 | A new best score in a score-ranked dungeon (#52) | 1 Candle | dungeon, per week |
+| A weekly bounty (#68) | 1 Candle | poster, per week |
+| A Candle-paying Feat (#68) | 1 Candle | Feat, ever |
 
 **Weekly caps**, for the whole account: 100 Candles from the meter, 20 from dungeon bosses, 16 from raid bosses and 6 from
-battlegrounds. A capped meter stops filling. The first time a cap is reached in a week one toast says so, and then it
+battlegrounds, plus 3 from bounties. A capped meter stops filling. The first time a cap is reached in a week one toast says so, and then it
 stays quiet. A Heroic that has paid this week, like a boss that has paid today, simply pays nothing until its reset.
 
 **Sizing.** A recruit draw costs 5 Candles, a continue 2, an evolution material 2 and three supplies 1. An hour of questing is roughly 75
 kills (150 points), 10 quests (250), 3 new areas (30) and part of a level (20): 450 points, 4 to 5 Candles, about one
 draw. A dungeon run is 5 bosses (5 Candles), about 120 kills at 1 point (1) and a turn-in or two: 6 to 7, a bit more.
-Inside the addon, the nine dungeons, the seven daily dungeons and Adventurer Rank hold 97 Candles once (a veteran can reach all of them, see "Stages inside dungeons" and
+Inside the addon, the nine dungeons, the seven daily dungeons, Adventurer Rank and Feats hold 102 Candles once (a veteran can reach all of them, see "Stages inside dungeons" and
 "Ragefire Chasm and the Stockade"): 27 from the dungeons' first clears; 19 from stage first clears, one for each lead-up stage (#64); 33 from medals
 (four in each of the eight chain dungeons, Heroic included, and the Proving Grounds' Cleared); 7 from daily first clears, one for each daily dungeon (#67);
-and 11 from rank milestones (#65). That is 19 draws at 5 Candles, up from 14 (71 before Ragefire Chasm, the Stockade and the daily dungeons, 46
-before stages and rank).
-Then up to 16 a week from the eight Heroics, 14 a week from the first win of each day and 1 a week from a new Proving Grounds best.
-The rank grants are outside the weekly caps. `tests/stages_test.lua` derives the total from the content and the rank milestones.
+11 from rank milestones (#65); and 5 from Feats (#68). That is 20 draws at 5 Candles, up from 14 (71 before Ragefire Chasm, the Stockade, the daily
+dungeons and Feats, 46 before stages and rank).
+The addon can pay up to 34 per week: 16 from the eight Heroics, 14 from the first win of each day, 1 from a new Proving Grounds best and 3 from bounties.
+Rank and Feat grants sit outside the weekly caps. `tests/stages_test.lua` derives the one-time total from the content, the rank milestones, the
+daily dungeons and the Feats.
 
 **Content far below you pays nothing.** A grey kill has no experience line, so it never pairs. A boss whose level was
 ten or more below yours when the fight started pays nothing. Quests are not checked: a quest pays its 25 points whatever
@@ -703,6 +706,39 @@ Only a dungeon's main stage counts toward that EXP. Save v10 back-fills the lead
 cleared (open, not cleared), and those records add nothing: the 650 EXP stands for the whole dungeon, stages included, so a dungeon is never
 counted twice. The back-fill itself pays no Candles: each back-filled stage still pays its 1 Candle on the player's first real win of it. A save written by this build always has its rank already, so
 stages cleared after the update earn Rank EXP from their runs and are never converted.
+
+## Bounty Board and Feats (#68)
+
+**Bounties.** Open Bounties from the Dungeons screen to post the first board. It offers three jobs, drawn from a
+seed based on the server's weekly reset and saved until that reset. After the first visit, play counts toward the
+board even while it is closed. Each job pays 1 Candle from the account's weekly bounty cap of 3, 100 gold and
+1 Idol of Awakening, subject to the usual balance and inventory limits.
+
+- Swift and Restricted posters name a dungeon whose main stage is open. Swift uses that dungeon's turn limit and
+  requires a win without a continue. Restricted uses its medal's team rule, including the helper. The same
+  rules count even after the player has earned the medals. Restricted needs at least one compatible owned creature.
+- The Proving Grounds can post an S rank once it opens. Opening it also adds a 10,000-damage poster, which
+  measures the best total of landed orb attacks in one move. Active skills are separate actions.
+- Owning a Murloc adds a poster to win three runs with a Murloc in the original leader slot. Owning a creature
+  with Holy as its main attribute adds a poster to win with a team whose members all have Holy as their main
+  attribute, including the helper. Both count lead-up stages.
+- If there are fewer than three eligible jobs, starter posters fill the open slots: win any run, win three runs,
+  or match four real combos in a move.
+
+**Feats.** The Feats tab shows progress and rewards. Each completed feat pays once and uses the same alerts queue as
+Candles, with a gold-framed achievement alert. A veteran's saved milestones pay in one grant with one alert. The
+Book decides what counts as seen and owned. Back-filled stages count once won. A saved run or pending Results recap
+can establish an older ten-combo move if still present. Evolutions count distinct owned evolved creatures.
+
+| Feat | Goals | Candle rewards |
+|---|---|---|
+| Creature Book | See 25, 50 and all. Own 10, 25 and 50. | See all and own 50 |
+| Dungeons | All stages of each dungeon. Win every Heroic. | Every Heroic |
+| Combos | Match at least 10 real combos in one move. | |
+| Adventurer Rank | 10, 30 and 50. | Rank 50 |
+| Evolutions | Evolve 1, 5 and 10 creatures. | Evolve 10 |
+
+Each Candle feat pays one Candle. The other feats pay one Idol of Awakening each.
 
 ## Recruit draws (what Candles buy, 1)
 
@@ -1996,7 +2032,7 @@ Stone on its first clear (`docs/research/pad_progression.md` 1.2, 1.3). Each cha
   migration grants nothing, and Rank counts none of it. Each back-filled stage still pays its first clear, with its 1
   Candle, XP, gold and 100% boss recruit, on the player's first real win; that win replaces the mark with a real clear
   and does not announce "Next stage open" again. Home shows these stages as open with "First clear: 1 Candle", as for a
-  new player. So a veteran can reach all 71 one-time Candles (97 since #69 and #67), the 14 stage Candles included. An open dungeon that was not
+  new player. So a veteran can reach all 102 one-time Candles (71 before wave 4), the 14 stage Candles included. An open dungeon that was not
   cleared starts at its first stage. A run in progress plays on as the main stage.
 
 **Home.** A dungeon card shows its progress as a chip at the start of its info line ("Stage 2/4"). The card plays its

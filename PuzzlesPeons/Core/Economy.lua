@@ -42,8 +42,8 @@ local SLACK = 3600             -- a reset hint may be this far past one period a
 local BACKSTEP = DAY           -- a clock this far behind the last one seen is treated as jitter
 
 -- Weekly caps by source family, for the whole account (the db is account-wide, so alts share them).
-Economy.CAPS = { world = 100, dungeon = 20, raid = 16, pvp = 6 }
-Economy.FAMILIES = { "world", "dungeon", "raid", "pvp" }
+Economy.CAPS = { world = 100, dungeon = 20, raid = 16, pvp = 6, bounty = 3 }
+Economy.FAMILIES = { "world", "dungeon", "raid", "pvp", "bounty" }
 
 -- points: feeds the meter (Economy.feed). amount: paid at once (Economy.grant).
 -- life: how long the key blocks a repeat, in seconds, or "day" / "week" (until that reset).
@@ -65,6 +65,7 @@ Economy.SOURCES = {
   -- A new personal best in a score-ranked dungeon (#52), once a week per dungeon: the score keeps a purpose
   -- after its four rank rewards are collected.
   rankedBest = { amount = 1, life = "week", clock = true },
+  bounty = { amount = 1, family = "bounty", life = "week", clock = true }, -- #68
 }
 
 function Economy.new()
@@ -197,6 +198,17 @@ local function weekOf(e, t, hint)
   return w
 end
 
+-- #68: share the persisted server reset and clock correction with the weekly board.
+function Economy.weekEnd(db, now, savedEnd)
+  local t, hint = clockOf(now)
+  if not (t and t == t and t > 0) then return nil end
+  local e = state(db, false)
+  if e and e.clock and t < e.clock and e.clock - t <= BACKSTEP then t = e.clock end
+  local ends = e and e.week.ends
+  if not ends or ends == 0 then ends = savedEnd end
+  return periodEnd(t, ends and ends > t and ends or hint, WEEK, WEEK_OFFSET), t
+end
+
 local function blocked(e, key, t)
   local exp = e.keys[key]
   if exp == nil then return false end
@@ -271,15 +283,18 @@ end
 
 ------------------------------------------------------------------------ earning
 
--- Rank pays once when its permanent EXP crosses a milestone. Its owning commit is the guard,
--- so the aggregate grant needs neither an expiring key nor a weekly allowance.
-function Economy.grantRank(profile, source, amount, rank, now)
+-- Rank and Feat milestones have permanent guards in their own commits.
+function Economy.grantMilestone(profile, source, amount, detail, now)
   if amount <= 0 then return nil end
   local e = state({ profile = profile }, true)
   local t = tick(e, (clockOf(now)))
   local events = {}
-  credit(e, e.week, source, nil, amount, t, string.format("%d", rank), events)
+  credit(e, e.week, source, nil, amount, t, detail, events)
   return events[1]
+end
+
+function Economy.grantRank(profile, source, amount, rank, now)
+  return Economy.grantMilestone(profile, source, amount, string.format("%d", rank), now)
 end
 
 -- Pays `amount` for `source`, once per `key` while the key lives. opts: { detail, life }.
