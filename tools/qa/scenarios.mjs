@@ -8636,7 +8636,7 @@ scenario('polish53', 'the late systems open when they become useful, one hint at
 scenario('polish53Small', 'the same at UI scale 0.64', (ctx) => polish53Scenario(ctx, 0.64));
 
 // ---- #58 the PAD-style turn count. Ten (or four) ready matches on the board, so one swap resolves them all; a five-colour
-// team led by a static x3 leader with a x2-at-3-combos helper in slot 5 (test leaders: state set-up only).
+// team led by a static x3 leader with a x2-at-3-combos helper in slot 6 (#62) (test leaders: state set-up only).
 const PACE_TEN = ['FFFIII', 'NNNLLL', 'FFFIII', 'NNNLLL', 'DDDHHH'];
 const PACE_FOUR = ['FFFIII', 'NNNLLL', 'DINLDI', 'NLDINL', 'DINLDI'];
 function paceSetup(qa, rows) {
