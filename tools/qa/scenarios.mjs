@@ -5738,8 +5738,9 @@ scenario('candles', 'Candles (#42) through the real UI and emulated world events
   const pay = qa.lua1(`local r = PuzzlesPeonsDB.lastResult; local c, m = r.currency, #r.medals
     local s = {} for _, g in ipairs(c.grants) do s[#s + 1] = g.source .. "=" .. g.amount end
     return c.total .. "|" .. m .. "|" .. table.concat(s, ",") .. "|" .. r.adventurerRank.candles`).split('|');
-  const runCandles = Number(pay[0]) + Number(pay[3]);
-  qa.check(Number(pay[0]) === 3 + Number(pay[1]) + 2 && pay[3] === '1' && candles(qa) === before + runCandles,
+  // The result's Candles include the rank milestone's (Rank.commit's grant is listed with the run's own).
+  const runCandles = Number(pay[0]);
+  qa.check(Number(pay[0]) === 3 + Number(pay[1]) + 2 + 1 && pay[3] === '1' && candles(qa) === before + runCandles,
     `the win paid first clear 3 + ${pay[1]} medals + daily 2 + rank 1 (${pay[2]}; ${before} -> ${candles(qa)})`);
   qa.check(qa.screen() === 'results' && candleHeader(qa) === String(candles(qa)), `the results screen's header shows the new balance (${candleHeader(qa)})`);
   qa.advance(1500);
@@ -9314,6 +9315,71 @@ const waveScenario = (ctx, scale) => {
 };
 scenario('wave3', 'INTEGRATION (#64 + #65) through the real core: a Rested stage first clear that reaches Rank 10 and opens the next stage; the rank line leads, "Next stage open" stays, the first clear bonus moves to the rank line\'s tooltip, a crowded copy folds its items, and every news line ends inside the box', (ctx) => waveScenario(ctx, 1));
 scenario('wave3Small', 'the same at UI scale 0.64', (ctx) => waveScenario(ctx, 0.64));
+
+// ---- Veterans keep their stage Candles (follow-up to #64/#65): a v9 save that cleared Elwynn meets Save v10, which opens
+// its lead-up stages without marking them cleared. Home lists them open with no tick and "First clear: 1 Candle", the card
+// still plays the main stage, Rank is not converted again, and the first real win of one stage pays its Candle (counted
+// in the Results line with the rank milestone's), shows its tick and does not announce "Next stage open" a second time.
+const veteranScenario = (ctx, scale) => {
+  const qa = ctx.make({ seed: 6701 + (scale === 1 ? 0 : 1), uiScale: scale, anim: 'minimal' });
+  qa.chooseStarter('kobold');
+  const H = 'PP_PROBE.screens.home';
+  const P = `${H}.stagePanel`;
+  const plain = (s) => String(s || '').replace(/\|c[0-9a-fA-F]{8}/g, '').replace(/\|r/g, '').replace(/\|T[^|]*\|t ?/g, '');
+  qa.lua1(`local p = PuzzlesPeonsDB.profile; p.tutorial.drag = true; p.tutorial.helperHint = true
+    p.dungeons.elwynn = { unlocked = true, clears = 1, best = 9 }; p.dungeons.elwynn.stages = nil
+    p.dungeons.westfall = { unlocked = true, clears = 0 }
+    p.medals.elwynn = { cleared = true }; PP_PROBE.setLevels(8)
+    p.adventurerRank.xp = PP_NS.Rank.threshold(10) - 20
+    PuzzlesPeonsDB.version = 9; return 1`);
+  const rankXp = qa.lua1('return PuzzlesPeonsDB.profile.adventurerRank.xp');
+  const balance0 = qa.lua1('return PP_NS.Economy.balance(PuzzlesPeonsDB)');
+  qa.reload(cov); qa.open(); qa.settle();
+  qa.check(qa.lua1('return PuzzlesPeonsDB.version') === qa.lua1('return PP_NS.Save.CURRENT'), 'the v9 save migrated');
+  qa.check(qa.lua1('return PuzzlesPeonsDB.profile.adventurerRank.xp') === rankXp, 'the back-fill added no Rank EXP');
+  qa.check(qa.lua1('return PP_NS.Economy.balance(PuzzlesPeonsDB)') === balance0, 'and no Candles');
+  qa.check(qa.lua1(`local s = PuzzlesPeonsDB.profile.dungeons.elwynn.stages.northshire
+    return s.clears == 0 and s.backfilled == true`) === true, 'the stage records are back-filled, not cleared');
+  const e = qa.homeCell('elwynn');
+  const chip = `${H}.list.cells[${e}].stagesChip`;
+  qa.check(qa.lua1(`return ${chip}.label:GetText()`) === 'Stage 4/4', 'the card still plays the main stage (Stage 4/4)');
+  qa.clickRegion(chip, 'Stage 4/4 chip');
+  const rows = () => qa.lua1(`local o = {} for i, r in ipairs(${P} and ${P}.rows or {}) do if r:IsShown() then
+      o[#o + 1] = r.stage.key .. ":" .. r.start.label:GetText() .. ":" .. (r.tick:IsShown() and "tick" or "-") end end return table.concat(o, " ")`);
+  qa.check(rows() === 'northshire:Start:- fargodeep:Start:- crystal_lake:Start:- elwynn:Replay:tick',
+    `three open stages with no tick and the main stage ticked (${rows()})`);
+  qa.check(/First clear: .*1 Candle/.test(plain(qa.lua1(`return ${P}.rows[1].detail:GetText()`))), 'an open back-filled row says "First clear: 1 Candle"');
+  qa.check(/^Northshire Valley \|.*First clear bonus: 10 XP, 30 gold and 1 Candle\./.test(qa.tipOf(`${P}.rows[1]`)),
+    `its tooltip says what the first clear pays (${qa.tip().slice(0, 90)})`);
+  qa.unhover();
+  qa.check(qa.lua1(`return ${P}.rows[3].start.label:GetText()`) === 'Start', 'a later stage can start without the ones before it');
+  // The first real win of Northshire Valley (a Rank 10 crossing): its Candle and the rank milestone's on one line.
+  qa.clickRegion(`${P}.rows[1].start`, 'Northshire Valley Start');
+  qa.advance(1500);
+  qa.check(qa.lua1('return PuzzlesPeonsDB.run.stage') === 'northshire', 'Start on the row plays Northshire Valley');
+  const r1 = qa.playRun({ stats: ctx.stats });
+  qa.check(r1.result === 'victory', `Northshire Valley won (got ${r1.result})`);
+  qa.check(qa.lua1(`local r = PuzzlesPeonsDB.lastResult; return r.firstClear == true and r.unlockedStage == nil and r.currency.grants[1].source == "firstClear"
+    and r.currency.grants[1].amount == 1 and r.currency.grants[1].detail == "elwynn:northshire"`) === true,
+    'the first real win pays the stage\'s first clear (1 Candle) and unlocks nothing: the next stage was open');
+  qa.check(qa.containing('Next stage open').length === 0, 'the result does not announce a next stage');
+  qa.check(qa.lua1(`local c = PuzzlesPeonsDB.lastResult.currency; local n = 0; for _, g in ipairs(c.grants) do n = n + g.amount end
+    return c.total == n and PP_NS.Economy.balance(PuzzlesPeonsDB) == ${balance0} + c.total`) === true,
+    'the Candles line adds up to the balance rise');
+  // Run again replays the stage: a second win pays no first clear and no stage Candle.
+  qa.leaveResults('Run again');
+  const r2 = qa.playRun({ stats: ctx.stats });
+  qa.check(r2.result === 'victory' && qa.lua1('return PuzzlesPeonsDB.lastResult.firstClear') === false, 'a second win is no first clear');
+  qa.check(qa.lua1(`local c = PuzzlesPeonsDB.lastResult.currency; if not c then return true end
+    for _, g in ipairs(c.grants) do if g.source == "firstClear" then return false end end return true`) === true, 'and pays no stage Candle');
+  qa.leaveResults('Continue');
+  qa.clickRegion(`${H}.list.cells[${qa.homeCell('elwynn')}].stagesChip`, 'Stage chip');
+  qa.check(rows() === 'northshire:Replay:tick fargodeep:Start:- crystal_lake:Start:- elwynn:Replay:tick', `the won stage ticks, the others stay open (${rows()})`);
+  qa.checkIdle('home idle after the veteran stage wins');
+  ctx.info.push(`veteran stage wins ${r1.moves}/${r2.moves} moves`);
+};
+scenario('veteran', 'VETERAN STAGES (#64 follow-up) through the real UI: a v9 save that cleared Elwynn meets Save v10; its lead-up stages are open with no tick and "First clear: 1 Candle", the card plays the main stage, no Rank EXP or Candles from the back-fill; a first real win pays 1 Candle, ticks, announces no "Next stage open" and adds up with the rank milestone on the Candles line', (ctx) => veteranScenario(ctx, 1));
+scenario('veteranSmall', 'the same at UI scale 0.64', (ctx) => veteranScenario(ctx, 0.64));
 
 const finish = () => {
   console.log('\n== coverage (presented in full / committed)');

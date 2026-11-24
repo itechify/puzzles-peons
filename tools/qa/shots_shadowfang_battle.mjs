@@ -2,7 +2,7 @@
 // Shadow Port (ghost, plate, click, attacks passing by, the refused skill), and Blood Moon (header, hint, marks).
 // Real drags and clicks; Lua only sets up the profile, jumps to a floor, forces an intent or places orbs.
 // Usage (repo root): node tools/emulator/build.mjs && node tools/qa/shots_shadowfang_battle.mjs [outDir=_scratch/shots-shadowfang-battle]
-import { launch } from './shots_harness.mjs';
+import { launch, openDungeonLua } from './shots_harness.mjs';
 const h = await launch(process.argv[2] || '_scratch/shots-shadowfang-battle', 'sfk-battle');
 const BS = 'PP_NS.Screens.battle._state()';
 try {
@@ -12,6 +12,7 @@ try {
   await h.lua(`local ns = PP_NS; local p = ns.db.profile
     for _, k in ipairs(ns.DungeonOrder) do p.dungeons[k] = { unlocked = true, clears = 2, best = 15 } end
     p.dungeons.shadowfang = { unlocked = true, clears = 0 }
+    ${openDungeonLua('shadowfang')} -- the card's Start plays the main stage (#64)
     p.medals = { elwynn = { cleared = true }, westfall = { cleared = true }, deadmines = { cleared = true } }
     p.gold = 900
     for _, e in pairs(p.collection) do e.level = 22 end
