@@ -8970,9 +8970,16 @@ scenario('stage60', 'THE PAINTED STAGES (#60) through the real UI: every dungeon
     qa.check(look === `painted:clear:${key}_far,${key}_mid,${key}_floor`, `${key}: its own painted layers, no shade (${look})`);
     qa.check(xs() === '0.0,0.0,0.0', `${key}: floor 1 shows the start of every layer (${xs()})`);
     if (key === 'deadmines') {
+      // One walk moves the far wall 0.25 x 400, the props 0.6 x 400 and the floor 400 px (tiles 1024, 1024, 512 wide).
       paceKillFloor(qa);
       walkWatch(qa);
-      qa.check(qa.lua1('return PuzzlesPeonsDB.run.floor') === 2 && xs() !== '0.0,0.0,0.0', `deadmines: after the walk the scenery has moved on (${xs()})`);
+      qa.check(qa.lua1('return PuzzlesPeonsDB.run.floor') === 2 && xs() === '-100.0,-240.0,-400.0', `deadmines: after the walk the scenery has moved on one walk (${xs()})`);
+      // A click mid-walk skips to floor 3 with the scenery two walks in.
+      paceKillFloor(qa);
+      walkWatch(qa, { until: (st) => st.lab !== '' });
+      qa.clickRegion('PP_NS.Screens.battle._state().skip', 'the skip catcher');
+      qa.advance(300);
+      qa.check(qa.lua1('return PuzzlesPeonsDB.run.floor') === 3 && xs() === '-200.0,-480.0,-288.0', `deadmines: skipped mid-walk, two walks in (${xs()})`);
     }
     abandonRun(qa);
     qa.leaveResults('Continue');
