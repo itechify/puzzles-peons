@@ -342,7 +342,7 @@ ns.Enemies = {
   murloc_lurker = { name = "Murloc Lurker", family = "murloc", attr = "nature", hp = 520, atk = 44, def = 0, cd = 2, elite = true,
     pattern = { "bite", "poison_bite", "bite" },
     asset = "murloc_coastrunner", icon = I .. "INV_Misc_Fish_09",
-    flavor = "Waits in the reeds of Crystal Lake. Mostly for fish. Sometimes for you." },
+    flavor = "Waits in the reeds of Crystal Lake, usually for fish and sometimes for you." },
 
   -- Westfall: the Molsen Farm, Jangolode Mine, the Longshore.
   harvest_watcher = { name = "Harvest Watcher", family = "mechanical", attr = "fire", hp = 1300, atk = 160, def = 25, cd = 2, elite = true,
@@ -353,7 +353,7 @@ ns.Enemies = {
     pattern = { "bite", "poison_bite", "murloc_spear" },
     thresholds = { { below = 0.5, enrage = true } },
     asset = "old_murk_eye", icon = I .. "INV_Misc_Fish_14",
-    flavor = "The oldest murloc on the coast, and half blind. The other half is enough." },
+    flavor = "The oldest murloc on the coast, half blind and still quick with a spear." },
 
   -- The Deadmines: the mine, the Goblin Foundry, Ironclad Cove.
   mine_spider = { name = "Mine Spider", family = "beast", attr = "nature", hp = 1300, atk = 340, def = 10, cd = 2,
@@ -363,7 +363,7 @@ ns.Enemies = {
   sneeds_shredder = { name = "Sneed's Shredder", family = "mechanical", attr = "fire", hp = 3600, atk = 380, def = 35, cd = 1, boss = true,
     pattern = { "scythe", "reaper_harvest", "hide_up" },
     asset = "sneeds_shredder", icon = I .. "INV_Gizmo_06",
-    flavor = "Sneed sits inside and steers with his feet. The saws do the rest." },
+    flavor = "Sneed sits inside and steers with his feet while the saws do the work." },
   mr_smite = { name = "Mr. Smite", family = "humanoid", attr = "nature", hp = 4000, atk = 420, def = 35, cd = 1, boss = true,
     pattern = { "slash", "smash", "hide_up" },
     thresholds = { { below = 0.5, enrage = true } },
@@ -386,16 +386,16 @@ ns.Enemies = {
   tormented_officer = { name = "Tormented Officer", family = "undead", short = "Officer", attr = "holy", hp = 5200, atk = 600, def = 20, cd = 2,
     pattern = { "crusader_strike", "slash" },
     asset = "tormented_officer", icon = I .. "INV_Helmet_08",
-    flavor = "Swore to defend the keep. The oath outlived him." },
+    flavor = "Swore to defend the keep, and is still at it long after dying." },
   deathsworn_captain = { name = "Deathsworn Captain", family = "undead", short = "Deathsworn", attr = "frost", hp = 10000, atk = 660, def = 25, cd = 2, elite = true,
     pattern = { "spectral_blade", "chill_touch", "hide_up" },
     asset = "deathsworn_captain", icon = I .. "INV_Sword_19",
-    flavor = "Captain of the dead guard. Walks the courtyard on a patrol that never ends." },
+    flavor = "Captain of the dead guard, on a patrol that never ends." },
   razorclaw_the_butcher = { name = "Razorclaw the Butcher", family = "worgen", short = "Razorclaw", attr = "shadow", hp = 13000, atk = 660, def = 25, cd = 1, boss = true,
     pattern = { "slash", "maul", "slash", "feral_maul" },
     thresholds = { { below = 0.5, enrage = true } },
     asset = "razorclaw_the_butcher", icon = I .. "INV_Axe_14",
-    flavor = "Runs the keep's kitchen. The menu has one dish, and it is you." },
+    flavor = "A worgen butcher whose menu has one dish, and it is you." },
   shadowfang_wolfguard = { name = "Shadowfang Wolfguard", family = "worgen", short = "Wolfguard", attr = "shadow", hp = 5400, atk = 650, def = 20, cd = 2,
     pattern = { "claw", "bite", "hide_up" },
     asset = "shadowfang_wolfguard", icon = I .. "INV_Shield_05",
@@ -417,7 +417,7 @@ ns.Enemies = {
     pattern = { "bite", "poison_bite", "feral_maul" },
     thresholds = { { below = 0.5, enrage = true } },
     asset = "fenrus_the_devourer", icon = I .. "INV_Misc_MonsterFang_01",
-    flavor = "Arugal's pet worg. Its bite carries a poison that makes wounds stay open." },
+    flavor = "A giant worg whose bite leaves a poison that keeps wounds open." },
 
   -- Blackfathom Deeps: the Forgotten Pool.
   akumai_snapjaw = { name = "Aku'mai Snapjaw", family = "beast", attr = "nature", hp = 9500, atk = 980, def = 40, cd = 2, elite = true,
@@ -427,7 +427,7 @@ ns.Enemies = {
   old_serrakis = { name = "Old Serra'kis", family = "beast", attr = "frost", hp = 13000, atk = 1000, def = 30, cd = 1, boss = true,
     pattern = { "chomp", "snapping_bite", "chomp", "hide_up" },
     asset = "old_serrakis", icon = I .. "Ability_Hunter_Pet_Crocolisk",
-    flavor = "An old threshadon that circles the pool and has never been hungry for long." },
+    flavor = "An old threshadon that circles the deep water and is never hungry for long." },
 
   -- Gnomeregan: the Hall of Gears.
   mechanized_sentry = { name = "Mechanized Sentry", family = "mechanical", short = "Sentry", attr = "fire", hp = 19000, atk = 860, def = 40, cd = 1, boss = true,

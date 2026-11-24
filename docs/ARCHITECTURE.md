@@ -1138,7 +1138,8 @@ The main stage's key is the dungeon key and its floors, rewards and level are th
   expires after a week). The ledger detail "dk:stageKey" reads as the stage's name (`Describe.currencySource`).
 - `Describe.dungeonDrops(dk, profile, stageKey)` and `Game.likelyDrops(db, dk, stageKey)` take an optional stage.
 - `Game.nextGoal`: an open dungeon whose current stage is a lead-up stage gives `{ kind = "dungeon", target, stage }`.
-- UI: `UI.Data.stages(dk)`, `currentStage`, `frontierStage`, `stageOf`, `placeName`, `stageCandles`; `D.startRun(dk,
+- UI: `UI.Data.stages(dk)`, `currentStage`, `frontierStage`, `stageOf`, `placeName`, `stageCandles`; `D.run().title` is a
+  lead-up stage's own name (the Continue banner and Settings); `D.startRun(dk,
   heroic, stage)` plays the frontier stage when no stage is given. `UI/Screens/Home/Stages.lua` draws the chip and the stage
   list (`screen.stagePanel`, `screen.stagesOpen`; UI state only, so a `/reload` closes it). The battle view model has
   `stage`, and the boss pips and alert read the stage's floors. `D.result()` adds `stage`, `stageName`, `unlockedStage`,

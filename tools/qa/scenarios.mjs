@@ -9035,6 +9035,10 @@ const stagesScenario = (ctx, scale) => {
   qa.check(qa.lua1(`return ${P}.chip.label:GetText()`) === 'Stage 2/4', 'the list\'s chip reads 2/4');
   qa.check(/Best: \d+ turns/.test(plain(qa.lua1(`return ${P}.rows[1].detail:GetText()`))), 'the cleared row shows its best turns');
   qa.check(qa.containing('Next stage: Fargodeep Mine, 2 of 4 in Elwynn Forest.').length === 1, 'the Next line names the next stage');
+  // The Supplies shop opens over the stage list.
+  qa.clickRegion(`${H}.supplyButton`, 'Supplies over the stage list');
+  qa.check(qa.lua1(`return ${H}.shop:IsVisible() and ${H}.shop:GetFrameLevel() > ${P}:GetFrameLevel()`) === true, 'the shop draws over the stage list');
+  qa.mustClickText('Done');
   qa.clickRegion(`${P}.chip`, 'the list\'s chip');
   qa.check(qa.lua1(`return ${P}:IsShown()`) === false && qa.lua1(`return ${chip1}.label:GetText()`) === 'Stage 2/4', 'the chip closes the list; the card reads 2/4');
 
@@ -9064,6 +9068,21 @@ const stagesScenario = (ctx, scale) => {
   qa.check(rows() === 'the_mine:Locked:- foundry:Locked:- ironclad_cove:Locked:- deadmines:Locked:-', `a locked dungeon's stages are all locked (${rows()})`);
   qa.check(/Clear Westfall first/.test(plain(qa.lua1(`return ${P}.rows[1].detail:GetText()`))), 'and say which dungeon opens them');
   qa.clickRegion(`${P}.chip`, 'Deadmines list chip');
+  // The longest stage name in a run: the battle header, the Continue banner and the Settings run line fit (textfit reads them).
+  qa.lua1(`local p = PuzzlesPeonsDB.profile
+    for _, k in ipairs({ "westfall", "deadmines", "shadowfang" }) do p.dungeons[k] = p.dungeons[k] or {}; p.dungeons[k].unlocked = true; p.dungeons[k].clears = 1 end
+    p.dungeons.blackfathom = { unlocked = true, clears = 0 }; PP_PROBE.setLevels(22); return 1`);
+  qa.startDungeon('blackfathom');
+  qa.check(qa.lua1('return PuzzlesPeonsDB.run.stage') === 'forgotten_pool', 'the Blackfathom card plays The Forgotten Pool');
+  const zone = qa.lua1('local t = PP_NS.Screens.battle._state().zoneText; return t:GetText()');
+  qa.check(zone === 'Blackfathom Deeps: The Forgotten Pool' || zone === 'The Forgotten Pool', `the battle header names the stage (${zone})`);
+  qa.mustClickText('Menu'); qa.advance(300);
+  const banner = qa.lua1(`return ${H}.continue.label:GetText()`);
+  qa.check(banner === 'Continue run: The Forgotten Pool (floor 1 of 3)', `the Continue banner names the stage (${banner})`);
+  qa.check(qa.lua1(`local l = ${H}.continue.label; return l:GetStringWidth() <= ${H}.continue:GetWidth() - 8`) === true, 'and fits its button');
+  qa.mustClickText('Settings'); qa.advance(300);
+  qa.check(qa.containing('The Forgotten Pool').length >= 1, 'Settings names the stage run');
+  qa.clickText('Dungeons'); qa.advance(200);
   qa.checkIdle('home idle after the stage list');
   ctx.info.push(`stage runs ${r1.moves}/${r2.moves} moves, main ${r3.moves}`);
 };

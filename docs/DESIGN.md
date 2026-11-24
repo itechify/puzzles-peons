@@ -413,7 +413,11 @@ Nature elite Rethilgore drops the Shadow Shadowfang Moonwalker (whose Nature sub
 - Defias Conjurer keeps its Fire kit and its imp portrait: an imp is a fire demon. Classic Conjurers summon voidwalkers, but the
   voidwalker icon belongs to the Arugal's Voidwalker enemy, and a recruit may not wear another enemy's icon (`tests/content_test.lua`).
 - Footman is in the Peon family: there is no soldier family.
-- Rhahk'Zor is in the Defias family. That is his allegiance; he is an ogre. Recruit **pity**: each miss adds 5% to that creature's chance until it drops. A defeat or
+- Rhahk'Zor is in the Defias family. That is his allegiance; he is an ogre.
+- Stage enemies (#64): the Mechanized Sentry, a Classic trash mob, is Hall of Gears' boss, the one named machine its displays
+  give that stage. The Tormented Officer is Holy, a fallen officer of the keep like Springvale, so the Courtyard is not all
+  Frost and Shadow. Odo the Blindwatcher is Nature, so the Halls' boss differs from Razorclaw's Shadow. Cookie heals with Tidal
+  Mend, the closest existing heal for a cook. Mr. Smite and Captain Greenskin are in the humanoid family. Recruit **pity**: each miss adds 5% to that creature's chance until it drops. A defeat or
 abandon keeps its misses but never resets pity.
 
 ## Dungeons (`Content/Dungeons.lua`)
@@ -1931,6 +1935,13 @@ its helper, Shadowfang and later evolved with a helper):
 | The Forgotten Pool | 90 / 100 / 87 | 65 to 80 |
 | Hall of Gears | 100 / 80 / 97 | 60 to 80 |
 
-A stage takes 3 to 9 turns; its last floor 1 to 4.5. Stage XP is small next to the main stage's (about 0.6 of a main floor's per
-floor): on first clears alone Elwynn's stages take a new player from level 1 to 3, and Westfall's main stage is reached at level
-8, the Deadmines' at 12 and Shadowfang's at 18, about the recommended levels the main stages are tuned at.
+A stage takes 3 to 9 turns; its last floor 1 to 4.5. A stage floor pays an eighth to two fifths of a main floor's XP (Elwynn 5 or 10
+against 40, Westfall 20 or 25 against 70, Gnomeregan 80 against 210). On first clears alone Elwynn's stages take a new player from
+level 1 to 3, and Westfall's main stage is reached at level 8, the Deadmines' at 12 and Shadowfang's at 18, about the recommended
+levels the main stages are tuned at.
+
+Replays the sim does not see: The Mine ends on Rhahk'Zor, so his 25% repeat drop can be farmed in a shorter run than the whole
+Deadmines, and every stage win adds 1 contract progress like any other victory. Both are kept on purpose: a 3-star recruit is
+still a long farm, and short wins feeding the contract fit PAD's quick stamina runs. The stage names Northshire Valley,
+Fargodeep Mine, Crystal Lake, The Molsen Farm and Jangolode Mine come from the research; The Longshore, The Goblin Foundry,
+Ironclad Cove, The Forgotten Pool and Hall of Gears are Classic place names from memory, not from repo data.

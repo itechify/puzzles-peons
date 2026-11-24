@@ -210,17 +210,18 @@ function D.pityStep()
 end
 
 -- { key, stage, dungeonName, floor, floors, heroic, title } for the run in progress, or nil. title = the name
--- with its difficulty or stage: "The Deadmines", "The Deadmines, Heroic" or "The Deadmines: The Mine" (#64).
+-- with its difficulty: "The Deadmines" or "The Deadmines, Heroic"; a lead-up stage's run is the stage's own name
+-- ("The Mine", #64), which the Continue banner and Settings have room for.
 function D.run()
   local db = ns.db
   local run = db and db.run
   if type(run) ~= "table" then return nil end
   local name = D.dungeonName(run.dungeon)
   local heroic = run.heroic == true
-  -- #64: a lead-up stage's run says which stage ("Elwynn Forest: Northshire Valley").
-  local place = D.placeName(run.dungeon, run.stage)
+  local _, stageName = D.stageOf(run.dungeon, run.stage)
+  if stageName and run.stage == run.dungeon then stageName = nil end
   return { key = run.dungeon, stage = run.stage, dungeonName = name, floor = run.floor or 1, floors = run.floors or 1,
-    heroic = heroic, title = heroic and (name .. ", Heroic") or place }
+    heroic = heroic, title = heroic and (name .. ", Heroic") or (stageName or name) }
 end
 
 -- One line about what is waiting, for the AddonCompartment tooltip. nil when there is nothing to say.
