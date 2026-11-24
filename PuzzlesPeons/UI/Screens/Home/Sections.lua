@@ -119,10 +119,27 @@ function HU.createSectionHead(row, screen)
   return head
 end
 
+-- A row shows either a dungeon card or a header. The card's own parts hide while the row is a header; when it is a card
+-- again the header face hides and updateRow shows the rest of the card's parts as the card needs them.
+function HU.setCardShown(row, on)
+  for _, part in ipairs({ row.well, row.name, row.info, row.start }) do part:SetShown(on) end
+  if row.head then row.head:SetShown(not on and row.head.section ~= nil) end
+  if on then return end
+  for _, part in ipairs({ row.mode, row.modText, row.stagesChip, row.evo, row.dropLabel, row.dropMore, row.state }) do
+    part:Hide()
+  end
+  for _, m in ipairs(row.medals) do m:Hide() end
+  for _, d in ipairs(row.drops) do d.icon:Hide(); d.text:Hide() end
+end
+
 -- Draws a header item (UI.Data.homeSection) on the row's header face.
 function HU.updateSectionHead(row, s)
+  row.key, row.def, row.stage, row.face = nil, nil, nil, nil
+  W.StopAnimations(row)
+  row.glow:SetAlpha(0)
   local head = row.head
   head.section = s
+  HU.setCardShown(row, false)
   head.icon:SetTexture(s.icon)
   head.title:SetText(s.title .. "  " .. Theme.Paint("dim", fmtInt(s.total)))
   head.summary:SetText(s.summary)

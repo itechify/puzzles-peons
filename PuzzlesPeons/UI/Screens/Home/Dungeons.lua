@@ -476,31 +476,14 @@ end
 local NOTE = HU.LEADER_NOTE
 local placeNote = HU.placeLeaderNote
 
--- #70: a row shows either a dungeon card or a section header (Home/Sections.lua). The card's own parts, hidden while the
--- row is a header; updateRow shows the rest of them as the card needs.
-local function setCardShown(row, on)
-  for _, part in ipairs({ row.well, row.name, row.info, row.start }) do part:SetShown(on) end
-  if not on then
-    for _, part in ipairs({ row.mode, row.modText, row.stagesChip, row.evo, row.dropLabel, row.dropMore, row.state }) do
-      part:Hide()
-    end
-    for _, m in ipairs(row.medals) do m:Hide() end
-    for _, d in ipairs(row.drops) do d.icon:Hide(); d.text:Hide() end
-  end
-end
-
 local function updateRow(row, def)
   local D = UI.Data
+  -- #70: a row draws either a dungeon card or a section header (Home/Sections.lua).
   if def.section then
-    row.key, row.def, row.stage, row.face = nil, nil, nil, nil
-    W.StopAnimations(row)
-    row.glow:SetAlpha(0)
-    setCardShown(row, false)
     HU.updateSectionHead(row, def)
     return
   end
-  if row.head then row.head:Hide() end
-  setCardShown(row, true)
+  if row.head then HU.setCardShown(row, true) end
   local key = D.dungeonKey(def)
   local state = D.dungeonState(key)
   local run = D.run()
