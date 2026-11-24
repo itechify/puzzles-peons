@@ -76,9 +76,12 @@ local function buildStage(s)
   bg:SetSize(CW, STAGE_H + 2)
   bg:SetPoint("TOPLEFT", st, "TOPLEFT", 0, 0)
   s.stageBg = bg
+  -- A light shade over the tinted fallback only: painted scenery (#60) keeps its text zones dark itself, and the hit
+  -- numbers read the same with or without it there, so Walk.apply hides it under painted layers.
   local shade = st:CreateTexture(nil, "BACKGROUND", nil, 1)
   shade:SetAllPoints()
   shade:SetColorTexture(0, 0, 0, 0.15)
+  s.stageShade = shade
   s.stage = st
   -- Click on empty stage clears the target.
   st:EnableMouse(false)

@@ -30,7 +30,7 @@ BU.Walk = W
 
 ------------------------------------------------------------------------ the parallax layers
 
-local MAX_LAYERS = 8   -- BACKGROUND sublevels -8 .. -1; the stage's shade stays on top at 1
+local MAX_LAYERS = 8   -- BACKGROUND sublevels -8 .. -1; the stage's shade (fallback only) sits on top at 1
 
 -- A layer's texture path: a full path as given, or a file name in Media\Stage\.
 local function texPath(tex)
@@ -81,6 +81,7 @@ end
 function W.apply(key, tint)
   local list, painted = W.layersFor(key)
   S.layers, S.layersPainted = list, painted
+  if S.stageShade then S.stageShade:SetShown(not painted) end
   for _, row in pairs(S.layerTex or {}) do for _, t in pairs(row) do t:Hide() end end
   S.stageBg:Hide()
   for li, l in ipairs(list) do

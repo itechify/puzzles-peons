@@ -1,7 +1,7 @@
 // The PAD-feel battle pacing (#58 turn count, #59 walk between floors and the boss alert): shots of a 10-combo turn mid-count,
 // at the total, at the Leader and Helper stamps and as the hits count up, a 4-combo turn's total, then the walk to the next
 // floor, the WARNING alert before a mid-dungeon boss, and the minimal setting's flash. Real drags and the real presenter;
-// Lua sets up the run (team, board, enemy HP) and, for the layered walk, a fake ns.StageArt entry.
+// Lua sets up the run (team, board, enemy HP). The Deadmines walk shows #60's painted layers (Content/StageArt.lua).
 // Usage (repo root): node tools/emulator/build.mjs && node tools/qa/shots_pace.mjs [outDir=_scratch/shots-pace] [uiScale=1] [part=all|count|walk]
 // Emulator rendering only: models are placeholders and fonts approximate the client's.
 import { launch } from './shots_harness.mjs';
@@ -16,18 +16,19 @@ const setRows = (rows) => `local ns = PP_NS; local r = ns.db.run; r.board = ns.B
 const TEN = ['FFFIII', 'NNNLLL', 'FFFIII', 'NNNLLL', 'DDDHHH'];
 const FOUR = ['FFFIII', 'NNNLLL', 'DINLDI', 'NLDINL', 'DINLDI'];
 
-// A five-colour team: a static x3 leader and a x2-at-3-combos helper in slot 5.
+// A team of six (#62): five own members in five colours with a static x3 leader, and a x2-at-3-combos helper in slot 6.
 const TEAM = `local ns = PP_NS; local r = ns.db.run
   ns.Leaders.qa_pace_lead = { name = "Pace Lead", effects = { { kind = "stat", atk = 3 } } }
   ns.Leaders.qa_pace_help = { name = "Pace Help", effects = { { kind = "combos", n = 3, atk = 2 } } }
   local base = r.team[1]
-  local attrs = { "fire", "frost", "nature", "shadow", "holy" }
-  for i = 1, 5 do
-    local m = ns.Util.deepCopy(base); m.attr = attrs[i]; m.sub = nil; m.atk = 120 + 10 * i; m.bound = 0; m.cd = m.cdMax or 5; m.helper = nil
-    m.leader = (i == 1) and "qa_pace_lead" or ((i == 5) and "qa_pace_help" or "qa_none")
+  local attrs = { "fire", "frost", "nature", "shadow", "holy", "fire" }
+  for i = 1, 6 do
+    local m = ns.Util.deepCopy(base); m.attr = attrs[i]; m.sub = nil; m.atk = 120 + 10 * i; m.bound = 0; m.cd = m.cdMax or 5
+    m.helper, m.borrowed = nil, nil
+    m.leader = (i == 1) and "qa_pace_lead" or ((i == 6) and "qa_pace_help" or "qa_none")
     r.team[i] = m
   end
-  r.team[5].helper = true
+  r.team[6].helper = true; r.team[6].uid = nil; r.team[6].borrowed = { from = "Mira Coppervein", source = "adventurer" }
   ns.Leaders.qa_none = { name = "None", effects = {} }
   for _, e in ipairs(r.enemies) do e.hp, e.maxHp = 900000, 900000; e.cd = 9 end
   r.hp = r.maxHp
@@ -92,8 +93,8 @@ try {
     await idle();
   }
   if (part === 'all' || part === 'walk') {
-    // ---- #59: Deadmines floors 1 -> 2 (the walk), 2 -> 3 (Rhahk'zor: the alert), 3 -> 4 with a fake painted StageArt entry,
-    // 4 -> 5 (Gilnid) on the minimal setting.
+    // ---- #59 on #60's painted Deadmines layers: floors 1 -> 2 (the walk), 2 -> 3 (Rhahk'zor: the alert), 3 -> 4 (the walk
+    // again, the scenery carrying on), 4 -> 5 (Gilnid) on the minimal setting.
     if (part === 'walk') await startRun('deadmines');
     const kill = async () => {
       await h.lua(TEAM);
@@ -104,6 +105,7 @@ try {
     };
     const labelUp = `local f = ${BS}.walkLabel; return f ~= nil and f:IsShown() and f:GetAlpha() > 0.95`;
     const alertUp = `local a = ${BS}.alert; return a ~= nil and a.mid:IsShown() and a.mid:GetAlpha() > 0.9`;
+    h.expect(await h.lua(`return ${BS}.layersPainted == true and #${BS}.layers == 3`), 'the Deadmines stage shows its three painted layers');
     await h.shot(`pace-walk-pips-${tag}`, 60);
     await kill();
     await h.advUntil(labelUp, 8000, 20);
@@ -120,18 +122,12 @@ try {
     await h.adv(260);
     await h.shot(`pace-alert-boss-${tag}`, 60);
     await idle(); await h.adv(600);
-    await h.lua(`local M = PP_NS.OrbArt.Media
-      PP_NS.StageArt = { deadmines = { layers = {
-        { tex = M("water"), width = 128, height = 120, y = 0, speed = 0.25 },
-        { tex = M("cell"), width = 64, height = 64, y = 90, speed = 0.6 },
-        { tex = M("bar"), width = 128, height = 40, y = 176, speed = 1 } } } }
-      PP_NS.Screens.battle._sync(false); return 1`);
     await kill();
     await h.advUntil(labelUp, 8000, 20);
     await h.adv(150);
     await h.shot(`pace-walk-layered-${tag}`, 60);
     await idle(); await h.adv(600);
-    await h.lua('PP_NS.StageArt = nil; PP_NS.db.settings.anim = "minimal"; PP_NS.Screens.battle._sync(false); return 1');
+    await h.lua('PP_NS.db.settings.anim = "minimal"; PP_NS.Screens.battle._sync(false); return 1');
     await kill();
     await h.advUntil(alertUp, 6000, 10);
     await h.shot(`pace-alert-minimal-${tag}`, 30);

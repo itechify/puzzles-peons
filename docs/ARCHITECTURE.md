@@ -1080,7 +1080,8 @@ previews are presentation-pass hooks; this core patch does not edit those screen
 - `UI/Screens/Battle/Walk.lua` (`BU.Walk`): the parallax layers on the stage frame and the walk and alert steps.
   `Walk.layersFor(key)` reads `ns.StageArt` at use time (QA injects a fake entry after load); `Walk.apply(key, tint)` is
   called from `refreshHeader` when the dungeon or its entry changes; copy 1 of the fallback layer is `S.stageBg`, which
-  keeps the zone tint. Layer textures sit on the stage's BACKGROUND sublevels -8..-1 under its shade. `S.walks` counts
+  keeps the zone tint. Layer textures sit on the stage's BACKGROUND sublevels -8..-1; the stage's 15% shade (`S.stageShade`,
+  sublevel 1) covers only the fallback and is hidden under painted layers (`S.layersPainted`). `S.walks` counts
   finished walks so the offset carries on (`Pace.layerOffset(speed, p, period, walked)`).
 - `Present.floorStart` adds the walk step when the log has a `floorClear` (`plan.walk`), the alert step when
   `Pace.bossFloors(def)[ev.floor]`, then the old step (enemies in, BOSS banner, Aggro) with a short shake on a boss floor.
@@ -1093,8 +1094,8 @@ previews are presentation-pass hooks; this core patch does not edit those screen
 
 ## Stage scenery (#60)
 
-`Content/StageArt.lua` (`ns.StageArt`), pure data, loaded with the other Content files. Nothing reads it yet: the battle
-presentation (#59) draws it, and a dungeon without an entry keeps the tinted `stage` texture.
+`Content/StageArt.lua` (`ns.StageArt`), pure data, loaded with the other Content files. `Battle/Walk.lua` (#59) draws it
+(`Walk.layersFor`, `Walk.apply`); a dungeon without an entry keeps the tinted `stage` texture. Only the Deadmines has an entry so far.
 
 - **Contract.** `ns.StageArt[dungeonKey] = { layers = { { tex, width, height, y, speed }, ... } }`, back to front. `tex` is a
   `Media\Stage\<dungeon>_<layer>` path without extension. `width` x `height` is one tile's on-screen size in stage px (1 texel per

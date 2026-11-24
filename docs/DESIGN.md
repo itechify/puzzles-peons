@@ -1860,4 +1860,7 @@ bars, intents), with the brightest spots (lanterns) small, so the numbers stay r
   hanging lanterns that light the rock round them, and a cave mouth onto the cove with the Defias ship at anchor under
   moonlight; in the middle, Defias banners, ore carts, crates, barrels and tools, and a lantern on a crate; the floor
   is a mine track in ballast with a plank walk in front that falls into shadow.
-- Speeds: far 0.25, middle 0.6, floor 1 (the battle prototype's ratios).
+- Speeds: far 0.25, middle 0.6, floor 1 (the battle prototype's ratios). The floor moves one stage width (400 px) per
+  walk, so the far wall moves 100 px and the props 240 px.
+- The stage's light black shade covers only the plain tinted stage. Painted scenery shows at full strength: it is dark
+  where text sits, and the hit numbers read the same with or without the shade over it.
