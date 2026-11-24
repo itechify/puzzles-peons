@@ -8752,6 +8752,8 @@ scenario('pace59', 'THE WALK AND THE BOSS ALERT (#59) through the real UI, in th
     for li = 1, 3 do for _, t in pairs(S.layerTex[li] or {}) do if t:IsShown() then n = n + 1 end end end
     return (S.layersPainted and 1 or 0) .. ":" .. (S.stageBg:IsShown() and 1 or 0) .. ":" .. n`);
   qa.check(/^1:0:\d+$/.test(layered) && Number(layered.split(':')[2]) >= 9, `the painted layers replace the tinted stage (${layered})`);
+  qa.check(qa.lua1(`local r, g, b = ${'PP_NS.Screens.battle._state()'}.stageBg:GetVertexColor(); return string.format("%.2f,%.2f,%.2f", r, g, b)`) === '0.55,0.52,0.68',
+    'the hidden stage texture keeps the Deadmines tint');
   const before = qa.lua1('local S = PP_NS.Screens.battle._state(); local o = {} for li = 1, 3 do local _, _, _, x = S.layerTex[li][1]:GetPoint(1); o[li] = string.format("%.2f", x) end return table.concat(o, ",")');
   paceKillFloor(qa);
   const w6 = walkWatch(qa);

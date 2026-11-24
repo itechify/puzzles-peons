@@ -58,6 +58,9 @@ try {
     await h.drag([29, 30]);
     await h.advUntil(`return (${BS}.comboLive or 0) >= 5`, 4000, 20);
     await h.shot(`pace-count-mid-${tag}`, 60);
+    // The 7+ combo flash: the frame it is brightest in.
+    await h.advUntil(`local f = ${BS}.bigFlash; return f ~= nil and f:IsShown() and f:GetAlpha() > 0.4`, 6000, 10);
+    await h.shot(`pace-count-flash-${tag}`, 30);
     await h.advUntil(`return ${BS}.banner:IsShown() and ${BS}.banner:GetAlpha() > 0.95`, 6000, 20);
     await h.adv(120);
     await h.shot(`pace-count-total-${tag}`, 60);

@@ -626,7 +626,9 @@ medals (medal gold goes to `profile.gold` but is not in `rewards.gold`); `reward
 - `DragPath.moveTo` steps exactly where the gesture crosses a hysteresis or corner line (CORNER 0.33, MARGIN 0.12), so the same gesture gives the same swaps however it is sampled. On release, BoardView samples the final cursor position before ending the move.
 - The move timer is a deadline (`GetTime()` at the first swap plus the move time) and expiry is checked before new movement counts. A cursor leaving the board clamps the held orb at the edge.
 - A mouse-down on the board during presentation fast-forwards it and starts the drag. Per-frame loops are pcall-guarded.
-- Measured input lock after a move: about 2 s at full animation, 1.2 s reduced, 0.4 s minimal (`node tools/qa/playthrough.mjs kobold elwynn 2` prints it).
+- Measured input lock after a move (median, with the #58 count): 2.4 s at full animation, 1.5 s reduced, 0.4 s minimal; after a floor
+  change (the #59 walk, and the WARNING before a boss floor) 4.8 s, 2.9 s and 0.8 s, up to 7.5 s at full before a boss. A click skips
+  either at once (`node tools/qa/playthrough.mjs kobold elwynn 2 --anim=full|reduced|minimal` prints it).
 
 ## Enemy threshold hit contracts
 

@@ -520,8 +520,10 @@ The displays below come from each Classic NPC and resolve in this build's tables
 ## Walking between floors and the boss alert (#59)
 
 - [ ] Clearing a floor at UI scale 0.64 and 1.0: the stage scrolls left (the far layer slower than the floor), the cards
-      bob, "Floor N / M" slides through, the next enemies step in. The stage clips the layers (`SetClipsChildren`, used
-      before) so nothing scrolls past its edges.
+      bob, "Floor N / M" slides through, the next enemies step in. Nothing scrolls past the stage's edges: the layers are the
+      stage frame's own textures placed partly outside it, so this relies on `SetClipsChildren` clipping the frame's own
+      regions as well as its children (earlier uses only needed child frames clipped). If the layers spill over the header
+      or the cards, put them on a child frame of the stage.
 - [ ] Before Deadmines floor 3 (Rhahk'zor): the stage dims, the stripe bands run in opposite directions with their words
       clipped to the band (a FontString on a child frame of a clipping frame), WARNING pulses three times, "Rhahk'zor
       approaches" shows, the boss steps in with a shake, then BOSS and the Aggro voice.

@@ -528,7 +528,9 @@ end
 
 local function cardCenter(slotIdx)
   local c = S.cards[slotIdx]
-  return c.baseX + CARD_W / 2, TEAM_Y + 34
+  local w = (c.GetWidth and c:GetWidth()) or CARD_W   -- the card's own width (a team of six has narrower cards)
+  if not w or w <= 0 then w = CARD_W end
+  return c.baseX + w / 2, TEAM_Y + 34
 end
 
 local function hpCenter()

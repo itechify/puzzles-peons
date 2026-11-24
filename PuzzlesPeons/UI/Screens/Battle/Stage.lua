@@ -331,7 +331,9 @@ local function refreshHeader()
   end
   S.modTip:SetShown(mod ~= nil)
   local tint = ZONE_TINT[d and d.art and d.art.background or ""] or ZONE_TINT[vm and vm.dungeon or ""] or { 0.7, 0.7, 0.7 }
-  -- The parallax layers (#59): the dungeon's painted ones when ns.StageArt has them, else the tinted stage.
+  -- The parallax layers (#59): the dungeon's painted ones when ns.StageArt has them, else the tinted stage. The stage
+  -- texture keeps the zone tint either way (hidden under painted layers).
+  S.stageBg:SetVertexColor(tint[1], tint[2], tint[3])
   local key = vm and vm.dungeon
   local artKey = tostring(key) .. ":" .. tostring(ns.StageArt and key and ns.StageArt[key])
   if S.layersKey ~= artKey or not S.layers then
