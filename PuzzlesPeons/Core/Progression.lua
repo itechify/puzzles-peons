@@ -273,6 +273,14 @@ local function originalAttr(m)
   return type(m.attributeChange)=="table" and m.attributeChange.original or m.attr
 end
 
+-- #68: use the same unmodified lineup attributes as the Restricted medals.
+function Progression.holyTeam(team)
+  for _, m in ipairs(team) do
+    if originalAttr(m) ~= "holy" then return false end
+  end
+  return #team > 0
+end
+
 -- Restricted-medal rules: RESTRICTIONS[id](team) -> bool, where team is a run's team snapshot
 -- (run.team: present members only, the helper included; empty slots simply are not there).
 Progression.RESTRICTIONS = {

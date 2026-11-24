@@ -18,7 +18,10 @@ try {
     for _, k in ipairs(ns.DungeonOrder) do p.dungeons[k] = p.dungeons[k] or { clears = 0 }; p.dungeons[k].unlocked = true end
     ns.UI.Refresh(); return 1`);
   await h.goHome();
-  const idx = await h.lua(`for i, row in ipairs(PP_SCREEN.home.list.cells) do if row.key == "deadmines" then return i end end return 3`);
+  // #69: Ragefire Chasm comes before the Deadmines, so bring their card on screen first.
+  await h.lua(`local l = PP_SCREEN.home.list; for i, d in ipairs(l.items) do if d.key == "deadmines" then l:EnsureVisible(i) end end return 1`);
+  await h.repaint('home');
+  const idx = await h.lua(`for i, row in ipairs(PP_SCREEN.home.list.cells) do if row:IsShown() and row.key == "deadmines" then return i end end return 3`);
   await h.click(`PP_SCREEN.home.list.cells[${idx}].start`);
   await h.sleep(1200); await h.setPaused(true); await h.adv(1000);
   h.expect(await h.lua('return PP_NS.db.run ~= nil and PP_NS.db.run.dungeon == "deadmines"'), 'a Deadmines run started');

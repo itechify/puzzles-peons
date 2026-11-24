@@ -147,6 +147,9 @@ local HINTS = {
     when = function(_, _, run) return run ~= nil and run.dungeon == "blackfathom" and run.floor == 1 end },
   { key = "gnomeregan", text = "Bombs tick down on the board here. Match three in a line to defuse them, or let a Mechano-Tank defuse them all.",
     when = function(_, _, run) return run ~= nil and run.dungeon == "gnomeregan" and run.floor == 1 end },
+  -- #69: the Stockade's cell doors lock orbs on every floor, and the cells open when the floor is cleared.
+  { key = "stockade", text = "Cell doors lock orbs here. Match a locked orb to free it. Every cell opens when the floor is cleared.",
+    when = function(_, _, run) return run ~= nil and run.dungeon == "stockade" and run.floor == 1 end },
   -- Revision 5 (Shadowfang Keep). These come first: what they explain lasts a move or two.
   { key = "phased", text = "An enemy that is out of reach can't be hit or targeted. It still counts down, so heal, shield or attack another enemy.",
     when = function(vm)
@@ -289,7 +292,7 @@ local function showContextHint()
     return
   end
   -- A Heroic modifier met for the first time comes before everything else (Revision 4). The flag is
-  -- profile.tutorial["heroic_" .. modifier key]; UI.Data.heroicHint sets it and gives the text once.
+  -- profile.tutorial["heroic_" .. (modifier hint or key)]; UI.Data.heroicHint sets it and gives the text once.
   local D = ns.UI and ns.UI.Data
   local heroicHint = run.heroic == true and D and D.heroicHint and D.heroicHint() or nil
   if heroicHint then

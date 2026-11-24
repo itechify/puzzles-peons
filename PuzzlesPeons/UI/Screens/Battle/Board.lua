@@ -210,7 +210,8 @@ function Battle._handleDragInterrupt()
   local path = s.view:CancelDrag(involuntary)
   Battle._onDragEnd()
   if path and not involuntary and ns.db and ns.db.run and ns.Game then
-    ns.Game.submitMove(ns.db, path, clock(), OFFER)
+    local events = ns.Game.submitMove(ns.db, path, clock(), OFFER)
+    ns.UI.Data.presentProgress(events, true)
   end
 end
 

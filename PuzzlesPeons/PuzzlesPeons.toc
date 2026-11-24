@@ -30,6 +30,8 @@ Core\Describe.lua
 Core\Book.lua
 Core\Draws.lua
 Core\Shop.lua
+Core\Bounties.lua
+Core\Feats.lua
 Core\Game.lua
 Core\Upgrades.lua
 Core\TeamConfig.lua
@@ -38,6 +40,8 @@ Core\Helpers.lua
 Core\Adventurers.lua
 Core\Latent.lua
 Core\Awoken.lua
+# #67: the daily dungeons (Elemental Invasions, the Vault, the Faire)
+Core\Daily.lua
 
 # Content (pure data)
 Content\AssetIds.lua
@@ -50,6 +54,7 @@ Content\ActiveFx.lua
 Content\Enemies.lua
 Content\Dungeons.lua
 Content\Items.lua
+Content\RagefireStockade.lua
 Content\TeamBadges.lua
 Content\Evolutions.lua
 Content\EvolutionSkills.lua
@@ -74,7 +79,9 @@ UI\Data\Teams.lua
 UI\Data\Awakenings.lua
 UI\Data\Book.lua
 UI\Data\Economy.lua
+UI\Data\Daily.lua
 UI\Data\Rank.lua
+UI\Data\Bounties.lua
 UI\Data\Draws.lua
 UI\Data\Helpers.lua
 UI\Data\Upgrades.lua
@@ -98,6 +105,7 @@ UI\Screens\Home.lua
 UI\Screens\Home\LeaderNote.lua
 UI\Screens\Home\Dungeons.lua
 UI\Screens\Home\Stages.lua
+UI\Screens\Home\Daily.lua
 UI\Screens\Home\List.lua
 UI\Screens\Home\Contracts.lua
 UI\Screens\Home\Supplies.lua
@@ -105,6 +113,7 @@ UI\Screens\Home\Next.lua
 UI\Screens\Home\Helpers.lua
 UI\Screens\Home\Friends.lua
 UI\Screens\Home\Screen.lua
+UI\Screens\Bounties.lua
 UI\Screens\Starter.lua
 UI\Screens\TeamUpgrades.lua
 UI\Screens\TeamTactics.lua

@@ -311,10 +311,14 @@ end
 -- enemy and recruit of the dungeons before it on the normal path, and of the dungeon itself for an Elwynn row (the
 -- tutorial run met them) and a Heroic one (it needs a clear). The Proving Grounds follow Shadowfang.
 local SEEN_PATH = { "elwynn", "westfall", "deadmines", "shadowfang", "blackfathom", "gnomeregan" }
+-- #69: the chain with Ragefire Chasm and the Stockade, for their own rows only. SEEN_PATH stays as it was, so every
+-- older row keeps the adventurers it drew before the two dungeons were inserted.
+local SEEN_PATH_69 = { "elwynn", "westfall", "ragefire", "deadmines", "shadowfang", "blackfathom", "stockade", "gnomeregan" }
 local function seeArrival(p, cfg)
   local stop = cfg.dungeon == "proving_grounds" and "blackfathom" or cfg.dungeon
   local inclusive = cfg.heroic or cfg.dungeon == "elwynn"
-  for _, d in ipairs(SEEN_PATH) do
+  local path = (cfg.dungeon == "ragefire" or cfg.dungeon == "stockade") and SEEN_PATH_69 or SEEN_PATH
+  for _, d in ipairs(path) do
     if d == stop and not inclusive then break end
     for _, spec in ipairs(ns.Dungeons[d].floors) do
       local keys = { spec.boss, spec.elite }
@@ -438,6 +442,10 @@ local HELPERS = {
   -- with it won 57% here and 29% in Heroic). The Twilight Acolyte (Dark Devotion: Shadow and Holy ATK x1.5, two of the
   -- squad's colours) is a Blackfathom recruit, so it is in hand by Gnomeregan.
   gnomeregan = { murloc = "water_elemental", kobold = "black_whelp", peon = "twilight_acolyte" },
+  -- #69: Ragefire Chasm comes right after Westfall, so its helpers are the Deadmines' (Westfall recruits); the Stockade
+  -- comes after Blackfathom Deeps, so its helpers are Gnomeregan's (the Acolyte is a Blackfathom recruit).
+  ragefire = { murloc = "water_elemental", kobold = "kobold_miner", peon = "kobold_miner" },
+  stockade = { murloc = "water_elemental", kobold = "black_whelp", peon = "twilight_acolyte" },
 }
 -- Heroic helpers that differ from the normal dungeon's: Heroic needs the Cleared medal, so the dungeon's own recruits are
 -- in the collection by then. Blackfathom's normal row keeps the Whelp (the Acolyte would make it 88%, and it is only a
@@ -479,8 +487,13 @@ local HEROIC = FILTER ~= nil and FILTER:find("heroic", 1, true) ~= nil
 -- on, its evolved form ("*").
 local HEROIC_LEVELS = { elwynn = { 8, 10 }, westfall = { 12, 14 }, deadmines = { 16, 18 }, shadowfang = { 20, 22 },
   blackfathom = { 24, 25 }, gnomeregan = { 25 } }
+-- #69: the inserted dungeons' Heroic levels. Their rows come after every other Heroic row, so those keep their order.
+local HEROIC_LEVELS_69 = { ragefire = { 14, 16 }, stockade = { 25 } }
+local HEROIC_ORDER = {}
+for _, d in ipairs(ns.DungeonOrder) do if not HEROIC_LEVELS_69[d] then HEROIC_ORDER[#HEROIC_ORDER + 1] = d end end
+for _, d in ipairs({ "ragefire", "stockade" }) do HEROIC_ORDER[#HEROIC_ORDER + 1] = d; HEROIC_LEVELS[d] = HEROIC_LEVELS_69[d] end
 if HEROIC then
-  for _, d in ipairs(ns.DungeonOrder) do
+  for _, d in ipairs(HEROIC_ORDER) do
     -- Revision 9: a dungeon without a Heroic version (the ranked Proving Grounds) has no levels here.
     for _, level in ipairs(HEROIC_LEVELS[d] or {}) do
       for _, starter in ipairs({ "murloc", "kobold", "peon" }) do
@@ -592,6 +605,52 @@ else
           CONFIGS[#CONFIGS + 1] = { starter = starter, dungeon = d, stage = st.key, level = st.recommended,
             helper = team ~= "plain" and HELPERS[d][starter] or nil, evolve = team == "evolved" or nil }
         end
+      end
+    end
+  end
+  -- #69: Ragefire Chasm (recommended 9, between Westfall and the Deadmines) and the Stockade (23, between Blackfathom
+  -- and Gnomeregan), after every row above so those rows keep their numbers. Ragefire: each squad alone at 9 and with
+  -- its recruit (a Westfall one) at 8 / 9 / 10. The Stockade: each squad with its helper, its leader plain at 23 and
+  -- evolved at 22 / 23 / 24. Then their lead-up stages, at the stage's level with the team the dungeon's rows use.
+  -- Filter "ragefire|stockade" picks them alone.
+  for _, starter in ipairs({ "murloc", "kobold", "peon" }) do
+    CONFIGS[#CONFIGS + 1] = { starter = starter, dungeon = "ragefire", level = 9 }
+    for _, level in ipairs({ 8, 9, 10 }) do
+      CONFIGS[#CONFIGS + 1] = { starter = starter, dungeon = "ragefire", level = level, helper = HELPERS.ragefire[starter] }
+    end
+  end
+  for _, starter in ipairs({ "murloc", "kobold", "peon" }) do
+    CONFIGS[#CONFIGS + 1] = { starter = starter, dungeon = "stockade", level = 23, helper = HELPERS.stockade[starter] }
+    for _, level in ipairs({ 22, 23, 24 }) do
+      CONFIGS[#CONFIGS + 1] = { starter = starter, dungeon = "stockade", level = level, helper = HELPERS.stockade[starter],
+        evolve = true }
+    end
+  end
+  for _, dt in ipairs({ { "ragefire", "helper" }, { "stockade", "evolved" } }) do
+    local d, team = dt[1], dt[2]
+    for _, st in ipairs(ns.Stages.list(d)) do
+      if not st.main then
+        for _, starter in ipairs({ "murloc", "kobold", "peon" }) do
+          CONFIGS[#CONFIGS + 1] = { starter = starter, dungeon = d, stage = st.key, level = st.recommended,
+            helper = HELPERS[d][starter], evolve = team == "evolved" or nil }
+        end
+      end
+    end
+  end
+  -- #67: the daily dungeons (Core/Daily.lua), after the stage rows. Each tier at its recommended level with the team a
+  -- player brings when it opens: Lesser (a Westfall clear) like the Deadmines' stage rows (plain leader, helper), Greater
+  -- (a Shadowfang clear) like the Forgotten Pool's (evolved leader, helper). `arrive` is the dungeon whose arrival model
+  -- (the Book seen, the adventurers, the awakenings) the row uses; `now` is a clock on the daily's own weekday (the
+  -- Faire outside its week, so x2 creature XP). Labels read "daily:<key>" (the filter "daily" picks them alone).
+  local DAILY_MON = 1795392000 + 18 * 3600   -- 2026-11-23 18:00 UTC, a Monday after the reset
+  for _, key in ipairs(ns.DailyOrder or {}) do
+    local spec = ns.DailyDungeons[key]
+    for _, tier in ipairs({ "lesser", "greater" }) do
+      local arrive = tier == "lesser" and "deadmines" or "blackfathom"
+      for _, starter in ipairs({ "murloc", "kobold", "peon" }) do
+        CONFIGS[#CONFIGS + 1] = { starter = starter, dungeon = spec.tiers[tier], daily = true, arrive = arrive,
+          level = ns.Dungeons[spec.tiers[tier]].recommended, now = DAILY_MON + (spec.weekday - 1) * 86400,
+          helper = HELPERS[arrive][starter], evolve = tier == "greater" or nil }
       end
     end
   end
@@ -802,7 +861,8 @@ print(pad("config", configWidth) .. pad("win%", 7) .. pad("turns", 7) .. pad("p2
   .. pad("mini", 7) .. pad("boss", 7) .. pad("hpLeft", 8) .. pad("diedOn", 10))
 for _, cfg in ipairs(CONFIGS) do
   local label = (cfg.name or cfg.starter) .. (cfg.evolve and "*" or "") .. (cfg.helper and "+helper" or "") .. " "
-    .. (cfg.stage and ("stage:" .. cfg.stage) or cfg.dungeon) .. (cfg.heroic and " heroic" or "") .. " L" .. cfg.level
+    .. (cfg.stage and ("stage:" .. cfg.stage) or (cfg.daily and ("daily:" .. cfg.dungeon)) or cfg.dungeon)
+    .. (cfg.heroic and " heroic" or "") .. " L" .. cfg.level
   local mine = labelMatches(label)
   if mine and SHARD_N then
     shardRow = shardRow + 1
@@ -823,11 +883,17 @@ for _, cfg in ipairs(CONFIGS) do
     for f, spec in ipairs(floorList) do if spec.boss or spec.elite then bossFloors[f] = true end end
     for k = 1, RUNS do
       local seed = 1000 + k * 7919
-      local db = setupDb(cfg.starter, cfg.level, cfg.dungeon, cfg.helper, cfg.roster, cfg.evolve, cfg.heroic, cfg.keep)
-      applyAwoken(db, cfg)
+      -- #67: a daily row arrives as a player of its `arrive` dungeon does (acfg), and its gates are cleared.
+      local acfg = cfg.arrive and setmetatable({ dungeon = cfg.arrive }, { __index = cfg }) or cfg
+      local db = setupDb(cfg.starter, cfg.level, acfg.dungeon, cfg.helper, cfg.roster, cfg.evolve, cfg.heroic, cfg.keep)
+      applyAwoken(db, acfg)
       -- #64: a stage row plays that stage as its first clear (the stages before it stay cleared).
       if cfg.stage then db.profile.dungeons[cfg.dungeon].stages[cfg.stage] = nil end
-      local opts = { heroic = cfg.heroic and true or nil, helper = adventurerFor(db, cfg, k), stage = cfg.stage }
+      local opts = { heroic = cfg.heroic and true or nil, helper = adventurerFor(db, acfg, k), stage = cfg.stage }
+      if cfg.daily then
+        for _, gate in pairs(ns.DailyGates) do db.profile.dungeons[gate].clears = 1 end
+        opts.now = cfg.now
+      end
       assert(Game.startRun(db, cfg.dungeon, seed, opts))
       if k == 1 then startHp = db.run.maxHp end
       local bot = RNG.new(seed * 7 + 3)
@@ -872,7 +938,7 @@ for _, cfg in ipairs(CONFIGS) do
     local diedTxt = {}
     for f = 1, nFloors do if died[f] then diedTxt[#diedTxt + 1] = "F" .. f .. ":" .. died[f] end end
     local tag = SHARD_N and ("@" .. string.format("%d", shardRow) .. "	") or ""
-    print(tag .. pad(label, cfg.stage and math.max(configWidth, 40) or configWidth) .. pad(string.format("%d", math.floor(wins / RUNS * 100 + 0.5)), 7)
+    print(tag .. pad(label, cfg.daily and math.max(configWidth, 50) or (cfg.stage and math.max(configWidth, 40)) or configWidth) .. pad(string.format("%d", math.floor(wins / RUNS * 100 + 0.5)), 7)
       .. pad(wins > 0 and f1(turnSum / wins) or "-", 7)
       .. pad(wins > 0 and string.format("%d", percentile(winTurns, 0.25)) or "-", 6)
       .. pad(wins > 0 and string.format("%d", percentile(winTurns, 0.5)) or "-", 6)

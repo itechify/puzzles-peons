@@ -28,11 +28,12 @@ local function loadSaved()
     -- Migrate a copy: if any stage throws, the saved table is left exactly as it was read.
     local input = PuzzlesPeonsDB
     if type(input) == "table" and ns.Util and ns.Util.deepCopy then input = ns.Util.deepCopy(input) end
-    local ok, db = pcall(Game.init, input)
+    local ok, db, events = pcall(Game.init, input)
     if ok and type(db) == "table" then
       PuzzlesPeonsDB = db
       ns.db = db
       ns.Rank.login(db, UI.Data.now())
+      UI.Data.presentProgress(events, true)
     else
       -- Leave the saved data exactly as it was read, so a core error can never wipe a profile.
       ns.db = nil

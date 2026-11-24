@@ -88,7 +88,7 @@ end
 
 T.test("content: every dungeon has a Heroic version with the DESIGN numbers and a modifier", function()
   local keys = { elwynn = "blightSkyfall", westfall = "scorched", deadmines = "fog", shadowfang = "bloodmoon",
-    blackfathom = "tide", gnomeregan = "fallout" }
+    blackfathom = "tide", gnomeregan = "fallout", ragefire = "restless", stockade = "bloodmoon" }
   for _, d in ipairs(chainOrder()) do
     local h = ns.Dungeons[d].heroic
     T.ok(type(h) == "table", d)

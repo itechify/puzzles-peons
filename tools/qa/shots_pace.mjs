@@ -42,7 +42,10 @@ async function startRun(dungeon, starter = 'peon') {
     ns.UI.Refresh(); return 1`);
   await h.openDungeon(dungeon); // the card's Start plays the main stage, the dungeon as it was
   await h.goHome();
-  const idx = await h.lua(`for i, row in ipairs(PP_SCREEN.home.list.cells) do if row.key == "${dungeon}" then return i end end return 1`);
+  // #69: with Ragefire Chasm before the Deadmines, the card may need a scroll to come on screen.
+  await h.lua(`local l = PP_SCREEN.home.list; for i, d in ipairs(l.items) do if d.key == "${dungeon}" then l:EnsureVisible(i) end end return 1`);
+  await h.repaint('home');
+  const idx = await h.lua(`for i, row in ipairs(PP_SCREEN.home.list.cells) do if row:IsShown() and row.key == "${dungeon}" then return i end end return 1`);
   await h.click(`PP_SCREEN.home.list.cells[${idx}].start`);
   await h.sleep(1200); await h.setPaused(true); await h.adv(1500);
   h.expect(await h.lua(`return PP_NS.db.run ~= nil and PP_NS.db.run.dungeon == "${dungeon}"`), `a ${dungeon} run started`);

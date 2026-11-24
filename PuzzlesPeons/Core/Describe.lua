@@ -884,6 +884,7 @@ end
 local CURRENCY_FAMILY = { world = "Kills and quests", dungeon = "Dungeon bosses", raid = "Raid bosses",
   pvp = "Battlegrounds" }
 function Describe.currencyFamily(family)
+  if family == "bounty" then return "Bounties" end
   return CURRENCY_FAMILY[family] or Describe.family(family)
 end
 
@@ -914,6 +915,9 @@ function Describe.currencySource(entry)
   if source == "firstClear" then return "First clear: " .. dungeonName(detail) end
   if source == "heroic" then return "Heroic win: " .. dungeonName(detail) end
   if source == "daily" then return "First win of the day" end
+  if source == "bounty" then return "Weekly bounty" end
+  if source == "feat" then return "Feat earned" end
+  if source == "featWelcome" then return "Welcome back! Feats earned" end
   if source == "rankedBest" then return "New best score: " .. dungeonName(detail) end
   if source == "rank" then return "Adventurer Rank " .. tostring(detail or "") end
   if source == "rankWelcome" then return "Welcome back! Adventurer Rank " .. tostring(detail or "") end
@@ -945,7 +949,7 @@ local CURRENCY_MANY = { boss = "Dungeon bosses", raidBoss = "Raid bosses", medal
 function Describe.currencyToasts(entries)
   local out, total, count, first, same, source, oneSource = {}, 0, 0, nil, true, nil, true
   for _, entry in ipairs(entries or {}) do
-    if (entry.amount or 0) > 0 then
+    if (entry.amount or 0) > 0 and entry.source ~= "feat" and entry.source ~= "featWelcome" then
       total, count = total + entry.amount, count + 1
       local text = Describe.currencySource(entry)
       if not first then first, source = text, entry.source end

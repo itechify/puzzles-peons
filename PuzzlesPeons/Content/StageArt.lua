@@ -62,6 +62,21 @@ ns.StageArt = {
       { tex = DIR .. "gnomeregan_floor", width = 512, height = 128, y = 88, speed = 1 },
     },
   },
+  -- #69: Ragefire Chasm's lava caves and the Stockade's cell block (tools/art/stage/ragefire.py, stockade.py).
+  ragefire = {
+    layers = {
+      { tex = DIR .. "ragefire_far", width = 1024, height = 128, y = 0, speed = 0.25 },
+      { tex = DIR .. "ragefire_mid", width = 1024, height = 128, y = 0, speed = 0.6 },
+      { tex = DIR .. "ragefire_floor", width = 512, height = 128, y = 88, speed = 1 },
+    },
+  },
+  stockade = {
+    layers = {
+      { tex = DIR .. "stockade_far", width = 1024, height = 128, y = 0, speed = 0.25 },
+      { tex = DIR .. "stockade_mid", width = 1024, height = 128, y = 0, speed = 0.6 },
+      { tex = DIR .. "stockade_floor", width = 512, height = 128, y = 88, speed = 1 },
+    },
+  },
   proving_grounds = {
     layers = {
       { tex = DIR .. "proving_grounds_far", width = 1024, height = 128, y = 0, speed = 0.25 },
@@ -70,3 +85,13 @@ ns.StageArt = {
     },
   },
 }
+
+-- Daily dungeons (#67): each daily borrows the painted stage its `scenery` names (Content/Dungeons.lua's daily block),
+-- for both tiers, so one line there repoints a daily when a dungeon of its own colour is painted.
+for _, key in ipairs(ns.DailyOrder or {}) do
+  local spec = ns.DailyDungeons and ns.DailyDungeons[key]
+  local art = spec and ns.StageArt[spec.scenery]
+  if art then
+    for _, dk in pairs(spec.tiers or {}) do ns.StageArt[dk] = art end
+  end
+end

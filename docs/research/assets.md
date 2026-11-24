@@ -151,6 +151,29 @@ Each row is independently checked in CDI/CMD/root. “NPC” is the public Class
 | `succubus` / archetype (path/skin only) | — | 159 | 37 → 126081 | `creature/succubus/succubus.m2`; succubusnewskinmagenta.blp, succubusskinwingmagenta.blp, succubushairmagenta.blp. |
 | `humanPeasant` / archetype (path/skin only) | — | 308 | 74 → 124507 | `creature/humanmalepeasant/humanmalepeasant.m2`; humanmalepeasantlightskin.blp. |
 | `gnome` / archetype (path/skin only) | — | 352 | 131 → 124198 | `creature/gnome/gnome.m2`; gnomeskin.blp. |
+| `ragefireTrogg` / Ragefire Trogg | 11318 | 11609 | 41 → 126239 | `creature/troglodyte/troglodyte.m2`; troglodyteskinash.blp. |
+| `ragefireShaman` / Ragefire Shaman | 11319 | 11610 | 41 → 126239 | `creature/troglodyte/troglodyte.m2`; troglodyteskinash.blp. |
+| `earthborer` / Earthborer | 11320 | 11010 | 911 → 126512 | `creature/worm/worm.m2`; wormskinbrown.blp. |
+| `moltenElemental` / Molten Elemental | 11321 | 2075 | 69 → 123747 | `creature/elementalearth/elementalearth.m2`; rockelementalskinblack.blp. |
+| `searingBladeCultist` / Searing Blade Cultist | 11322 | 11434 | 6838 → 917116 | `character/orc/male/orcmale_hd.m2`; character customization / embedded textures. **HD**. ExtendedDisplayInfo 8148. |
+| `searingBladeEnforcer` / Searing Blade Enforcer | 11323 | 11430 | 6838 → 917116 | `character/orc/male/orcmale_hd.m2`; character customization / embedded textures. **HD**. ExtendedDisplayInfo 8144. |
+| `searingBladeWarlock` / Searing Blade Warlock | 11324 | 11438 | 6838 → 917116 | `character/orc/male/orcmale_hd.m2`; character customization / embedded textures. **HD**. ExtendedDisplayInfo 8152. |
+| `oggleflint` / Oggleflint | 11517 | 11611 | 41 → 126239 | `creature/troglodyte/troglodyte.m2`; troglodyteskinash.blp. |
+| `jergoshTheInvoker` / Jergosh the Invoker | 11518 | 11429 | 6838 → 917116 | `character/orc/male/orcmale_hd.m2`; character customization / embedded textures. **HD**. ExtendedDisplayInfo 8143. |
+| `bazzalan` / Bazzalan | 11519 | 2007 | 78 → 125796 | `creature/satyr/satyr.m2`; satyrskinred.blp, satyrskinredalpha.blp. |
+| `taragamanTheHungerer` / Taragaman the Hungerer | 11520 | 7970 | 551 → 123870 | `creature/felguard/felguard.m2`; felguardskinblack.blp. |
+| `targorrTheDread` / Targorr the Dread | 1696 | 517 | 112 → 125377 | `creature/orcmalewarriorlight/orcmalewarriorlight.m2`; blackrockclanorcwarriorskin.blp. |
+| `kamDeepfury` / Kam Deepfury | 1666 | 825 | 5408 → 878772 | `character/dwarf/male/dwarfmale_hd.m2`; character customization / embedded textures. **HD**. ExtendedDisplayInfo 1713. |
+| `dextrenWard` / Dextren Ward | 1663 | 2149 | 7661 → 1011653 | `character/human/male/humanmale_hd.m2`; character customization / embedded textures. **HD**. ExtendedDisplayInfo 747. |
+| `defiasCaptive` / Defias Captive | 1707 | 2144 | 7661 → 1011653 | `character/human/male/humanmale_hd.m2`; character customization / embedded textures. **HD**. ExtendedDisplayInfo 742. |
+| `defiasConvict` / Defias Convict | 1711 | 2145 | 7661 → 1011653 | `character/human/male/humanmale_hd.m2`; character customization / embedded textures. **HD**. ExtendedDisplayInfo 744. |
+| `defiasInmate` / Defias Inmate | 1708 | 2146 | 7661 → 1011653 | `character/human/male/humanmale_hd.m2`; character customization / embedded textures. **HD**. ExtendedDisplayInfo 745. |
+| `defiasInsurgent` / Defias Insurgent | 1715 | 2147 | 7661 → 1011653 | `character/human/male/humanmale_hd.m2`; character customization / embedded textures. **HD**. ExtendedDisplayInfo 746. |
+| `defiasPrisoner` / Defias Prisoner | 1706 | 2148 | 7661 → 1011653 | `character/human/male/humanmale_hd.m2`; character customization / embedded textures. **HD**. ExtendedDisplayInfo 743. |
+| `bazilThredd` / Bazil Thredd | 1716 | 1621 | 7661 → 1011653 | `character/human/male/humanmale_hd.m2`; character customization / embedded textures. **HD**. ExtendedDisplayInfo 328. |
+| `hamhock` / Hamhock | 1717 | 3250 | 33 → 125264 | `creature/ogre/ogremage.m2`; ogreskinyellow.blp. |
+| `bruegalIronknuckle` / Bruegal Ironknuckle | 1720 | 2142 | 5408 → 878772 | `character/dwarf/male/dwarfmale_hd.m2`; character customization / embedded textures. **HD**. ExtendedDisplayInfo 368. |
+| `twilightElementalist` / Twilight Elementalist | 4814 | 2890 | 6838 → 917116 | `character/orc/male/orcmale_hd.m2`; character customization / embedded textures. **HD**. ExtendedDisplayInfo 1195. |
 
 No verified NPC named “Defias Captain” was found in the reference; use the verified Watchman/Pirate archetypes or Captain Greenskin as appropriate, without relabeling them as a distinct NPC.
 
@@ -191,7 +214,7 @@ Notably, the classic whelp declares no `Dead` 6 or dedicated `Fly` 135; it anima
 
 ## Sounds, icons and UI art
 
-Catalog totals: **103 creatures, 32 animation constants, 118 sound files, 15 sound kits, 69 icon keys, 10 texture keys**. Shared paths export once; the export manifest is `_scratch/extract/art-export.json`.
+Catalog totals: **130 creatures, 32 animation constants, 120 sound files, 18 sound kits, 76 icon keys, 10 texture keys**. Shared paths export once; the export manifest is `_scratch/extract/art-export.json`.
 
 Creature audio keys cover aggro/attack/wound/death for murloc, kobold, gnoll, wolf, bear, boar, harvest golem, ogre, air/earth/fire/water elementals, skeleton, ghoul, zombie, voidwalker, whelp and dragon. Imp samples use the modern **demonfelimp** voice set, not a verified classic imp linkage. Human male attack/wound/death use character combat sounds. VanCleef has verified aggro and slay lines. Hogger has no separately named sound found; use gnoll audio as a deliberate substitute, not a claim of unique Hogger voice.
 
@@ -382,3 +405,12 @@ exact build definition), with the decoded race/sex and baked-material resource i
 Classic NPC names guided candidate selection; custom form names are game content and
 do not claim a Forever server NPC assignment. The emulator renders icons and placeholder
 models, so native model framing, outfits and streamed skins still require client checks.
+
+
+## Ragefire Chasm and the Stockade (#69)
+
+`tools/extract/dungeon_assets.json` lists 23 more displays, read from the local CASC (wowf 1.60.1.71037) by
+`build_assets.py` like every row above: the 11 Ragefire Chasm enemies, the 11 Stockade enemies and the Twilight
+Elementalist display the Twilight Invoker wears. Five are meshes no verified display used before (worm, satyr,
+felguard, orcmalewarriorlight, ogremage); each model was decoded and its sequence ids recorded. No read failed and
+no substitute was needed. The HD humanoids among them carry the same client caveat as every HD humanoid.

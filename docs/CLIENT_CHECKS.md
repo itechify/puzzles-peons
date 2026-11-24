@@ -626,3 +626,77 @@ The emulator draws every enemy as its portrait, and only some client icons exist
 - [ ] An old v9 save with cleared dungeons: one "Welcome back" grant, the cleared dungeons' stages open with no tick and "First
       clear: 1 Candle", and no Candles or Rank EXP from the back-fill itself. Winning one of those stages the first time pays its
       Candle (the balance goes up by 1), shows no "Next stage open", and gives the tick; a second win pays nothing.
+
+## Ragefire Chasm and the Stockade (#69)
+
+`tools/qa/shots_dungeons69.mjs`, `tools/qa/shots_stage.mjs` and scenario `dungeons69` drew these in the emulator, where every
+enemy is its portrait. Every display below was read from the local CASC by `tools/extract/build_assets.py`.
+
+- [ ] The five new meshes render, animate and frame like their neighbours (a mesh no verified display used before): the
+      Earthborer (11010, worm.m2, scale 0.5), Bazzalan (2007, satyr.m2), Taragaman the Hungerer (7970, felguard.m2, scale 1.5),
+      Targorr the Dread (517, orcmalewarriorlight.m2) and Hamhock (3250, ogremage.m2). If one is missing, too small or floats,
+      fall back to its icon.
+- [ ] The new displays on known meshes frame like their neighbours: Ragefire Trogg (11609), Ragefire Shaman (11610), Oggleflint
+      (11611) and the Molten Elemental (2075). The HD humanoids are unchecked in the client, like every HD humanoid so far: the
+      Searing Blade Cultist (11434), Enforcer (11430) and Warlock (11438), Jergosh the Invoker (11429), the Twilight Invoker
+      (2890, a Twilight Elementalist), Kam Deepfury (825) and Bruegal Ironknuckle (2142) on dwarfmale_hd, and the Defias
+      Prisoner, Convict, Inmate, Captive and Insurgent (2148, 2145, 2146, 2144, 2147), Dextren Ward (2149) and Bazil Thredd
+      (1621) on humanmale_hd. A bare or broken model falls back to its icon.
+- [ ] The two painted stages draw in the battle window at UI scale 0.64 and 1.0: Ragefire's lava fall and the Stockade's open
+      cell door at the start of floor 1, three layers with no shade, and hit numbers (fire over the lava, shadow over the cells)
+      still readable over the brightest spots.
+- [ ] The Stockade: the prisoners' Cell Door preemptive shows padlocks on floor 1; a clearing move with locks left plays
+      "The cells open" and the padlocks come off before the walk; the next floor's doors lock new orbs. The first-floor hint
+      fits its box.
+- [ ] Home: the Ragefire card sits under Westfall and the Stockade card under Blackfathom Deeps, with their stage chips
+      ("Stage 1/3", "Stage 1/4") and lists; the Stockade card says "Best with an evolved leader". The two Heroic faces (Searing
+      Frenzy, The Riot) fit their text.
+- [ ] An old save that cleared Westfall (and Blackfathom) loads with Ragefire Chasm (and the Stockade) open at its first stage,
+      no Candles or Rank EXP from the inserted dungeons, and every dungeon it had open still open. Its first clears pay their
+      Candles. (The same load may pay the Feats welcome (#68) for milestones it already reached: one alert, outside the caps.)
+
+## Daily dungeons (#67)
+
+`tools/qa/shots_daily.mjs` and scenarios `daily` and `dailySmall` drew these in the emulator with a pinned server clock; the client
+may differ.
+
+- [ ] `C_DateAndTime.GetSecondsUntilDailyReset` and `GetServerTime` agree with the realm's real daily reset: Home's banner shows the
+      day's daily (Monday Fire, Tuesday Frost, Wednesday Nature, Thursday Holy, Friday Shadow, Saturday the Vault, Sunday the
+      Faire) and its "Nh Nm left" counts to the reset the client itself uses. Before the reset on a weekday morning the previous
+      day's daily is still live, by design.
+- [ ] Leave Home open across a daily reset: within a minute the banner changes to the next daily without a click, and a Start on
+      the old daily's panel says "That daily has left." `C_Timer.After` drives this (Home runs no OnUpdate).
+- [ ] A daily run started a minute before the reset can be finished after it and pays (the daily's Candle on its first win).
+- [ ] The new enemies' displays at their battle slots: Blazing Imp (imp 4449), Living Ember and Flamewaker Herald (fire elemental
+      1405), Searing Whelp (red whelp 9583), Tidal Surger and Frostwave Lord (water elemental 525), Icefin Raider (murloc 617),
+      Brinecaller Siren (sea witch 4982), Rumbling Earth and Earthshaker (earth elemental 69), Emerald Whelp (green whelp 621),
+      Gale Spirit, Crackling Gale and Skyfury Tempest (air elemental 5187), Scarlet Zealot (the Footman's HD human 4125), Void
+      Invader and Void Reaver (voidwalker 1130), Fel Stalker (felhunter 850), Shadow Temptress (succubus 159), Goblin Coinbearer
+      (Sneed's goblin 7125), Vault Shredder (shredder 1269), Treasure Goblin (Gilnid's goblin 7124), Darkmoon Carnie (peasant
+      308), Whack-a-Gnoll (Riverpaw gnoll 175), Tonk Pilot (gnome 352) and Sayge (gnoll mystic 502). Each is framed and animated
+      like the dungeon enemy that shares its mesh.
+- [ ] The Treasure Goblin's Vault: its goblins never attack (Counts the Loot, Hides Behind the Loot, Revs Its Saws), and Results
+      pays about 800 gold a repeat Lesser run and 2,140 a Greater one.
+- [ ] The Darkmoon Faire in the first week of a month pays triple creature XP on Results, and double in any other week.
+
+## Bounty Board and Feats (#68)
+
+`tools/qa/shots_bounties.mjs` and scenario `bountiesFeats` drew these in the emulator with a pinned server clock.
+
+- [ ] Home's Bounties button opens the board: three wanted posters that fit their frames, and the Feats tab scrolls through
+      all 23 rows at UI scale 0.64 and 1.0.
+- [ ] The board refreshes at the realm's real weekly reset (`C_DateAndTime.GetSecondsUntilWeeklyReset`), with Home or the
+      board open.
+- [ ] A Feat earned in a battle plays its gold-framed alert after the move, and a veteran's first load shows one alert for all
+      the Feats it already had.
+
+## Progression wave 4 together (#67, #68, #69)
+
+`tools/qa/shots_wave4.mjs` drew Home with all three at UI scale 1.0 and 0.64; scenarios `dungeons69` (the Riot's hint) and
+`daily` (the Fire Invasion's scenery) check the rest in the emulator.
+
+- [ ] Home with every dungeon open: the rank bar, the daily banner, nine dungeon cards (Ragefire under Westfall, the Stockade
+      under Blackfathom) and six nav buttons along the bottom, with nothing overlapping or cut off at UI scale 0.64 and 1.0.
+- [ ] The Fire Invasion runs on Ragefire Chasm's painted lava, both tiers.
+- [ ] Ragefire's far wall is a little brighter than #69 painted it; hit numbers over the lava fall and the lake stay readable.
+- [ ] A player who already saw Shadowfang's Blood Moon hint still gets "Heroic: The Riot." on a first Stockade Heroic.

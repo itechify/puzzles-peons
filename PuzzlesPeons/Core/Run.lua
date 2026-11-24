@@ -195,7 +195,7 @@ function Run.floorEnemies(run, rng, firstClear)
     end
     -- The boss stands in the middle when there are adds on both sides, else first.
     table.insert(keys, (#keys >= 2) and 2 or 1, spec.boss)
-    table.insert(scales, (#scales >= 2) and 2 or 1, 1)
+    table.insert(scales, (#scales >= 2) and 2 or 1, spec.bossScale or 1) -- #67: a boss is unscaled unless its floor says so
   else
     -- An elite (Revision 3) always spawns first, next to the pool picks.
     if spec.elite then

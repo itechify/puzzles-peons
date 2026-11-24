@@ -435,7 +435,8 @@ local function modifierInfo(m, source)
       if line ~= "" then text = line end
     end
   end
-  return { key = type(m.key) == "string" and m.key or "", name = m.name, text = text }
+  return { key = type(m.key) == "string" and m.key or "", name = m.name, text = text,
+    hint = type(m.hint) == "string" and m.hint ~= "" and m.hint or nil }
 end
 
 -- The Heroic version of a dungeon: { unlocked, modifier = { key, name, text }, recommended (or nil: the
@@ -561,6 +562,8 @@ end
 -- returns: run, events or nil, reason. stage (optional, #64): a stage key; without one a normal run plays the
 -- dungeon's next stage (D.frontierStage). Heroic is the main stage's only.
 function D.startRun(key, heroic, stage)
+  -- #67: a daily dungeon starts with the clock (Results' "Run again" comes here too).
+  if D.startDaily and ns.Daily and ns.Daily.isDaily(key) then return D.startDaily(key) end
   local seed = time and time() or nil
   -- A guild helper picked for this run (#39) rides in opts; without one the call is exactly as before.
   local helper = D.pickedHelperRecord and D.pickedHelperRecord() or nil
@@ -579,14 +582,15 @@ function D.startRun(key, heroic, stage)
   return D.game("startRun", key, seed)
 end
 
--- The one-time hint for a Heroic modifier (profile.tutorial["heroic_" .. modifier key], the shell's own
+-- The one-time hint for a Heroic modifier (profile.tutorial["heroic_" .. its `hint` or its key], the shell's own
 -- flag like the other hints): the text to show once, or nil when it has been shown or there is no modifier.
--- Asking marks it as shown.
+-- Asking marks it as shown. A modifier that reuses another's rule under its own name (the Stockade's Riot is
+-- Blood Moon's rule) names its own `hint`, so a player who saw the first one still sees it.
 function D.heroicHint()
   local p = D.profile()
   local m = D.runModifier()
   if not (p and m) or m.key == "" or type(p.tutorial) ~= "table" then return nil end
-  local flag = "heroic_" .. m.key
+  local flag = "heroic_" .. (m.hint or m.key)
   if p.tutorial[flag] then return nil end
   p.tutorial[flag] = true
   local text = "Heroic: " .. m.name .. "."

@@ -22,8 +22,12 @@ Since then (2026-11-23/24):
 - the lore pass (#57);
 - the PAD-feel wave (#63): a team of six with friend, guild and adventurer helpers; the turn count; walking between floors and boss warnings; painted stage art for all seven dungeons;
 - progression (#64, #65): every dungeon is a stage chain with 1 Candle per stage first clear, plus an Adventurer Rank with Rested.
-The one-time Candle total is 71.
-Roadmap #66 lists the next waves: #67 Elemental Invasions, #68 Bounties and Feats, #69 the Stockade and Ragefire Chasm, #70 zones.
+Progression wave 2 (#67, #68, #69):
+- weekday Elemental Invasions plus the weekend Treasure Goblin's Vault and Darkmoon Faire;
+- a weekly Bounty Board and 21 Feats;
+- Ragefire Chasm (level 9) and the Stockade (level 23) as new stage dungeons. Ragefire's XP is trimmed so new players reach the Deadmines at about 12 to 14.
+The one-time Candle total is 102. Next on roadmap #66: #70, five zones as stage dungeons.
+Known: the Stockade's first clears leave a new player above Gnomeregan's recommended 24, though creatures cap at 20 or 25 by rarity.
 
 #55 (2026-11-22): the Candle draw is Gizzik's Prize-o-Matic, a crank machine with a capsule show (art by `tools/art/make_prize.py`). Its five new
 sounds have not been heard; see `docs/CLIENT_CHECKS.md`.

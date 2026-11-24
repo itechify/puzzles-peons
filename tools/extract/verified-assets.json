@@ -1364,6 +1364,278 @@
         "creature/gnome/gnomeskin.blp"
       ],
       0
+    ],
+    [
+      "ragefireTrogg",
+      "Ragefire Trogg",
+      11318,
+      11609,
+      41,
+      126239,
+      "creature/troglodyte/troglodyte.m2",
+      [
+        "creature/troglodyte/troglodyteskinash.blp"
+      ],
+      0
+    ],
+    [
+      "ragefireShaman",
+      "Ragefire Shaman",
+      11319,
+      11610,
+      41,
+      126239,
+      "creature/troglodyte/troglodyte.m2",
+      [
+        "creature/troglodyte/troglodyteskinash.blp"
+      ],
+      0
+    ],
+    [
+      "earthborer",
+      "Earthborer",
+      11320,
+      11010,
+      911,
+      126512,
+      "creature/worm/worm.m2",
+      [
+        "creature/worm/wormskinbrown.blp"
+      ],
+      0
+    ],
+    [
+      "moltenElemental",
+      "Molten Elemental",
+      11321,
+      2075,
+      69,
+      123747,
+      "creature/elementalearth/elementalearth.m2",
+      [
+        "creature/elementalearth/rockelementalskinblack.blp"
+      ],
+      0
+    ],
+    [
+      "searingBladeCultist",
+      "Searing Blade Cultist",
+      11322,
+      11434,
+      6838,
+      917116,
+      "character/orc/male/orcmale_hd.m2",
+      [],
+      8148
+    ],
+    [
+      "searingBladeEnforcer",
+      "Searing Blade Enforcer",
+      11323,
+      11430,
+      6838,
+      917116,
+      "character/orc/male/orcmale_hd.m2",
+      [],
+      8144
+    ],
+    [
+      "searingBladeWarlock",
+      "Searing Blade Warlock",
+      11324,
+      11438,
+      6838,
+      917116,
+      "character/orc/male/orcmale_hd.m2",
+      [],
+      8152
+    ],
+    [
+      "oggleflint",
+      "Oggleflint",
+      11517,
+      11611,
+      41,
+      126239,
+      "creature/troglodyte/troglodyte.m2",
+      [
+        "creature/troglodyte/troglodyteskinash.blp"
+      ],
+      0
+    ],
+    [
+      "jergoshTheInvoker",
+      "Jergosh the Invoker",
+      11518,
+      11429,
+      6838,
+      917116,
+      "character/orc/male/orcmale_hd.m2",
+      [],
+      8143
+    ],
+    [
+      "bazzalan",
+      "Bazzalan",
+      11519,
+      2007,
+      78,
+      125796,
+      "creature/satyr/satyr.m2",
+      [
+        "creature/satyr/satyrskinred.blp",
+        "creature/satyr/satyrskinredalpha.blp"
+      ],
+      0
+    ],
+    [
+      "taragamanTheHungerer",
+      "Taragaman the Hungerer",
+      11520,
+      7970,
+      551,
+      123870,
+      "creature/felguard/felguard.m2",
+      [
+        "creature/felguard/felguardskinblack.blp"
+      ],
+      0
+    ],
+    [
+      "targorrTheDread",
+      "Targorr the Dread",
+      1696,
+      517,
+      112,
+      125377,
+      "creature/orcmalewarriorlight/orcmalewarriorlight.m2",
+      [
+        "creature/orcmalewarriorlight/blackrockclanorcwarriorskin.blp"
+      ],
+      0
+    ],
+    [
+      "kamDeepfury",
+      "Kam Deepfury",
+      1666,
+      825,
+      5408,
+      878772,
+      "character/dwarf/male/dwarfmale_hd.m2",
+      [],
+      1713
+    ],
+    [
+      "dextrenWard",
+      "Dextren Ward",
+      1663,
+      2149,
+      7661,
+      1011653,
+      "character/human/male/humanmale_hd.m2",
+      [],
+      747
+    ],
+    [
+      "defiasCaptive",
+      "Defias Captive",
+      1707,
+      2144,
+      7661,
+      1011653,
+      "character/human/male/humanmale_hd.m2",
+      [],
+      742
+    ],
+    [
+      "defiasConvict",
+      "Defias Convict",
+      1711,
+      2145,
+      7661,
+      1011653,
+      "character/human/male/humanmale_hd.m2",
+      [],
+      744
+    ],
+    [
+      "defiasInmate",
+      "Defias Inmate",
+      1708,
+      2146,
+      7661,
+      1011653,
+      "character/human/male/humanmale_hd.m2",
+      [],
+      745
+    ],
+    [
+      "defiasInsurgent",
+      "Defias Insurgent",
+      1715,
+      2147,
+      7661,
+      1011653,
+      "character/human/male/humanmale_hd.m2",
+      [],
+      746
+    ],
+    [
+      "defiasPrisoner",
+      "Defias Prisoner",
+      1706,
+      2148,
+      7661,
+      1011653,
+      "character/human/male/humanmale_hd.m2",
+      [],
+      743
+    ],
+    [
+      "bazilThredd",
+      "Bazil Thredd",
+      1716,
+      1621,
+      7661,
+      1011653,
+      "character/human/male/humanmale_hd.m2",
+      [],
+      328
+    ],
+    [
+      "hamhock",
+      "Hamhock",
+      1717,
+      3250,
+      33,
+      125264,
+      "creature/ogre/ogremage.m2",
+      [
+        "creature/ogre/ogreskinyellow.blp"
+      ],
+      0
+    ],
+    [
+      "bruegalIronknuckle",
+      "Bruegal Ironknuckle",
+      1720,
+      2142,
+      5408,
+      878772,
+      "character/dwarf/male/dwarfmale_hd.m2",
+      [],
+      368
+    ],
+    [
+      "twilightElementalist",
+      "Twilight Elementalist",
+      4814,
+      2890,
+      6838,
+      917116,
+      "character/orc/male/orcmale_hd.m2",
+      [],
+      1195
     ]
   ],
   "sequences": {
@@ -4993,6 +5265,312 @@
         1786
       ],
       "subsequenceCount": 332
+    },
+    "creature/worm/worm.m2": {
+      "fdid": 126512,
+      "ids": [
+        0,
+        1,
+        4,
+        5,
+        9,
+        10,
+        14,
+        16,
+        25,
+        41,
+        42,
+        51,
+        52,
+        53,
+        54,
+        131,
+        132,
+        201,
+        202,
+        224,
+        225
+      ],
+      "subsequenceCount": 23
+    },
+    "creature/satyr/satyr.m2": {
+      "fdid": 125796,
+      "ids": [
+        0,
+        1,
+        4,
+        5,
+        8,
+        9,
+        10,
+        14,
+        15,
+        16,
+        17,
+        18,
+        19,
+        25,
+        26,
+        27,
+        28,
+        29,
+        30,
+        37,
+        38,
+        39,
+        41,
+        42,
+        46,
+        51,
+        52,
+        53,
+        54,
+        55,
+        60,
+        70,
+        75,
+        81,
+        91,
+        96,
+        97,
+        98,
+        105,
+        107,
+        108,
+        109,
+        111,
+        112,
+        114,
+        115,
+        116,
+        124,
+        125,
+        131,
+        132,
+        474
+      ],
+      "subsequenceCount": 57
+    },
+    "creature/felguard/felguard.m2": {
+      "fdid": 123870,
+      "ids": [
+        0,
+        1,
+        4,
+        5,
+        9,
+        10,
+        13,
+        14,
+        16,
+        17,
+        18,
+        19,
+        25,
+        26,
+        27,
+        28,
+        37,
+        38,
+        39,
+        40,
+        41,
+        42,
+        51,
+        52,
+        53,
+        54,
+        55,
+        60,
+        84,
+        87,
+        107,
+        113,
+        121,
+        126,
+        131,
+        132,
+        143,
+        181,
+        187,
+        210
+      ],
+      "subsequenceCount": 46
+    },
+    "creature/orcmalewarriorlight/orcmalewarriorlight.m2": {
+      "fdid": 125377,
+      "ids": [
+        0,
+        1,
+        3,
+        4,
+        5,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15,
+        16,
+        17,
+        18,
+        19,
+        20,
+        21,
+        22,
+        23,
+        24,
+        25,
+        26,
+        27,
+        28,
+        29,
+        30,
+        37,
+        38,
+        39,
+        40,
+        41,
+        42,
+        46,
+        48,
+        49,
+        50,
+        51,
+        52,
+        53,
+        54,
+        56,
+        57,
+        58,
+        59,
+        66,
+        67,
+        68,
+        85,
+        87,
+        88,
+        89,
+        91,
+        107,
+        108,
+        118
+      ],
+      "subsequenceCount": 63
+    },
+    "creature/ogre/ogremage.m2": {
+      "fdid": 125264,
+      "ids": [
+        0,
+        1,
+        3,
+        4,
+        5,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15,
+        16,
+        17,
+        18,
+        19,
+        20,
+        21,
+        22,
+        23,
+        25,
+        26,
+        27,
+        28,
+        29,
+        30,
+        37,
+        38,
+        39,
+        40,
+        41,
+        42,
+        43,
+        44,
+        45,
+        46,
+        48,
+        49,
+        50,
+        51,
+        52,
+        53,
+        54,
+        55,
+        57,
+        58,
+        59,
+        60,
+        61,
+        62,
+        67,
+        69,
+        70,
+        74,
+        75,
+        79,
+        84,
+        87,
+        89,
+        90,
+        91,
+        95,
+        96,
+        97,
+        98,
+        99,
+        100,
+        101,
+        105,
+        106,
+        107,
+        108,
+        109,
+        110,
+        111,
+        112,
+        114,
+        115,
+        116,
+        118,
+        123,
+        124,
+        125,
+        126,
+        128,
+        129,
+        131,
+        132,
+        133,
+        134,
+        136,
+        143,
+        181,
+        187,
+        193,
+        213,
+        214,
+        215,
+        216,
+        217,
+        218,
+        219,
+        225,
+        484,
+        500
+      ],
+      "subsequenceCount": 115
     }
   },
   "verified": {
@@ -6225,6 +6803,66 @@
       "path": "sound/doodad/fx_beholderegg_burst01.ogg",
       "bytes": 10126,
       "sha256": "f52d2f58c1ee1f95e560d1ca4ad9b9508f0e41976015ca35fe2361d8b977df48"
+    },
+    "236197": {
+      "path": "interface/icons/ability_hunter_pet_worm.blp",
+      "bytes": 6660,
+      "sha256": "af5e192f38378f5b0f6d1aab392d615429408038276fb4e2b6bb20717e5d57d0"
+    },
+    "132290": {
+      "path": "interface/icons/ability_rogue_dualweild.blp",
+      "bytes": 6660,
+      "sha256": "d61abb13659fd158961c50e9c3727d8bbd6fd873f007819ec31c2a022a7caf55"
+    },
+    "136216": {
+      "path": "interface/icons/spell_shadow_summonfelguard.blp",
+      "bytes": 6660,
+      "sha256": "f63d9ecc2b662008c5e5190849ab4edbb94bfb775298d700e221b5f3bef2574a"
+    },
+    "132277": {
+      "path": "interface/icons/ability_racial_bloodrage.blp",
+      "bytes": 6660,
+      "sha256": "ae86e98a056a4cc4c7f42093ef92fcbd19c7871190c9397ac6a423b0fa7e9b66"
+    },
+    "136012": {
+      "path": "interface/icons/spell_nature_bloodlust.blp",
+      "bytes": 6660,
+      "sha256": "eb603655ddee3585cada02379b2c11ab53af38b3a870cad0c2bcba71e394bbc6"
+    },
+    "236404": {
+      "path": "interface/icons/achievement_boss_bazil_thredd.blp",
+      "bytes": 6660,
+      "sha256": "22cff1b246d920cdaec53e0ce75b49b8dc108cbaf151c38210bc5fb92307ba82"
+    },
+    "135830": {
+      "path": "interface/icons/spell_fire_volcano.blp",
+      "bytes": 6660,
+      "sha256": "ecdf50d3fe8eaadd3b991c5d7b74f79ffc776064c3d58d71aab327bf45932e57"
+    },
+    "126512": {
+      "path": "creature/worm/worm.m2",
+      "bytes": 392704,
+      "sha256": "81d0779700592c3fb1b99a32fea9a8515ab7471868b262f9508eeffefefc11c6"
+    },
+    "125796": {
+      "path": "creature/satyr/satyr.m2",
+      "bytes": 1345540,
+      "sha256": "89cef081afb9a9016c72be521d3bdeb0677c0da56ff2d6d95a8022ff89abbd0c"
+    },
+    "123870": {
+      "path": "creature/felguard/felguard.m2",
+      "bytes": 415044,
+      "sha256": "9b402621abfb71e6d7bd0b58d65ce842066fdd9046afbbee5a1a564f5afc637e"
+    },
+    "125377": {
+      "path": "creature/orcmalewarriorlight/orcmalewarriorlight.m2",
+      "bytes": 713400,
+      "sha256": "822fc07704a3293f40b9c608b7b18c7524f9ac69c385711cd53f149ba60f9c0e"
+    },
+    "125264": {
+      "path": "creature/ogre/ogremage.m2",
+      "bytes": 1354648,
+      "sha256": "fd90249d3f5b824a49ab16e54f16cd4ef8464ada518cb32308e9bd1b531b150e"
     }
   },
   "anims": {
@@ -6379,7 +7017,9 @@
     "coin": 567428,
     "humanMaleAttack": 540732,
     "humanMaleWound": 540733,
-    "humanMaleDeath": 540722
+    "humanMaleDeath": 540722,
+    "leverMetal": 565308,
+    "beholderEggBurst": 805108
   },
   "soundKits": {
     "IG_MAINMENU_OPEN": 850,
@@ -6396,7 +7036,10 @@
     "ALARM_CLOCK_WARNING_3": 12889,
     "PVP_THROUGH_QUEUE": 8459,
     "UI_EPICLOOT_TOAST": 31578,
-    "UI_RAID_BOSS_DEFEATED": 50111
+    "UI_RAID_BOSS_DEFEATED": 50111,
+    "UI_BONUS_LOOT_ROLL_START": 31579,
+    "UI_BONUS_LOOT_ROLL_END": 31581,
+    "UI_LEGENDARY_LOOT_TOAST": 63971
   },
   "icons": {
     "fire": "interface\\icons\\spell_fire_flamebolt",
@@ -6467,7 +7110,14 @@
     "threshadon": "interface\\icons\\ability_hunter_pet_crocolisk",
     "gnomePortrait": "interface\\icons\\achievement_character_gnome_male",
     "darkIron": "interface\\icons\\achievement_character_dwarf_male",
-    "basilisk": "interface\\icons\\inv_misc_monsterscales_03"
+    "basilisk": "interface\\icons\\inv_misc_monsterscales_03",
+    "worm": "interface\\icons\\ability_hunter_pet_worm",
+    "satyr": "interface\\icons\\ability_rogue_dualweild",
+    "felguard": "interface\\icons\\spell_shadow_summonfelguard",
+    "orcWarrior": "interface\\icons\\ability_racial_bloodrage",
+    "ogreMage": "interface\\icons\\spell_nature_bloodlust",
+    "stockade": "interface\\icons\\achievement_boss_bazil_thredd",
+    "lava": "interface\\icons\\spell_fire_volcano"
   },
   "textures": {
     "dialogBorder": "interface\\dialogframe\\ui-dialogbox-border",
@@ -6692,6 +7342,167 @@
         "icon": "undead",
         "npc": 1568,
         "display": 1582
+      },
+      {
+        "key": "ragefireTrogg",
+        "name": "Ragefire Trogg",
+        "icon": "trogg",
+        "npc": 11318,
+        "display": 11609
+      },
+      {
+        "key": "ragefireShaman",
+        "name": "Ragefire Shaman",
+        "icon": "trogg",
+        "npc": 11319,
+        "display": 11610
+      },
+      {
+        "key": "earthborer",
+        "name": "Earthborer",
+        "icon": "worm",
+        "npc": 11320,
+        "display": 11010
+      },
+      {
+        "key": "moltenElemental",
+        "name": "Molten Elemental",
+        "icon": "earthElemental",
+        "npc": 11321,
+        "display": 2075
+      },
+      {
+        "key": "searingBladeCultist",
+        "name": "Searing Blade Cultist",
+        "icon": "curse",
+        "npc": 11322,
+        "display": 11434
+      },
+      {
+        "key": "searingBladeEnforcer",
+        "name": "Searing Blade Enforcer",
+        "icon": "peon",
+        "npc": 11323,
+        "display": 11430
+      },
+      {
+        "key": "searingBladeWarlock",
+        "name": "Searing Blade Warlock",
+        "icon": "voidwalker",
+        "npc": 11324,
+        "display": 11438
+      },
+      {
+        "key": "oggleflint",
+        "name": "Oggleflint",
+        "icon": "trogg",
+        "npc": 11517,
+        "display": 11611
+      },
+      {
+        "key": "jergoshTheInvoker",
+        "name": "Jergosh the Invoker",
+        "icon": "curse",
+        "npc": 11518,
+        "display": 11429
+      },
+      {
+        "key": "bazzalan",
+        "name": "Bazzalan",
+        "icon": "satyr",
+        "npc": 11519,
+        "display": 2007
+      },
+      {
+        "key": "taragamanTheHungerer",
+        "name": "Taragaman the Hungerer",
+        "icon": "felguard",
+        "npc": 11520,
+        "display": 7970
+      },
+      {
+        "key": "targorrTheDread",
+        "name": "Targorr the Dread",
+        "icon": "orcWarrior",
+        "npc": 1696,
+        "display": 517
+      },
+      {
+        "key": "kamDeepfury",
+        "name": "Kam Deepfury",
+        "icon": "darkIron",
+        "npc": 1666,
+        "display": 825
+      },
+      {
+        "key": "dextrenWard",
+        "name": "Dextren Ward",
+        "icon": "defias",
+        "npc": 1663,
+        "display": 2149
+      },
+      {
+        "key": "defiasCaptive",
+        "name": "Defias Captive",
+        "icon": "defias",
+        "npc": 1707,
+        "display": 2144
+      },
+      {
+        "key": "defiasConvict",
+        "name": "Defias Convict",
+        "icon": "defias",
+        "npc": 1711,
+        "display": 2145
+      },
+      {
+        "key": "defiasInmate",
+        "name": "Defias Inmate",
+        "icon": "defias",
+        "npc": 1708,
+        "display": 2146
+      },
+      {
+        "key": "defiasInsurgent",
+        "name": "Defias Insurgent",
+        "icon": "defias",
+        "npc": 1715,
+        "display": 2147
+      },
+      {
+        "key": "defiasPrisoner",
+        "name": "Defias Prisoner",
+        "icon": "defias",
+        "npc": 1706,
+        "display": 2148
+      },
+      {
+        "key": "bazilThredd",
+        "name": "Bazil Thredd",
+        "icon": "stockade",
+        "npc": 1716,
+        "display": 1621
+      },
+      {
+        "key": "hamhock",
+        "name": "Hamhock",
+        "icon": "ogreMage",
+        "npc": 1717,
+        "display": 3250
+      },
+      {
+        "key": "bruegalIronknuckle",
+        "name": "Bruegal Ironknuckle",
+        "icon": "darkIron",
+        "npc": 1720,
+        "display": 2142
+      },
+      {
+        "key": "twilightElementalist",
+        "name": "Twilight Elementalist",
+        "icon": "fireElemental",
+        "npc": 4814,
+        "display": 2890
       }
     ],
     "icons": {
@@ -6715,7 +7526,14 @@
       "threshadon": "ability_hunter_pet_crocolisk",
       "gnomePortrait": "achievement_character_gnome_male",
       "darkIron": "achievement_character_dwarf_male",
-      "basilisk": "inv_misc_monsterscales_03"
+      "basilisk": "inv_misc_monsterscales_03",
+      "worm": "ability_hunter_pet_worm",
+      "satyr": "ability_rogue_dualweild",
+      "felguard": "spell_shadow_summonfelguard",
+      "orcWarrior": "ability_racial_bloodrage",
+      "ogreMage": "spell_nature_bloodlust",
+      "stockade": "achievement_boss_bazil_thredd",
+      "lava": "spell_fire_volcano"
     },
     "sounds": {
       "nagaAggro": "sound/creature/naga/nagaaggro.ogg",
@@ -6770,9 +7588,16 @@
       "harvestWatcher": "Lore pass: the contract Harvest Watcher's own display; the Harvest Reaper form uses Harvest Reaper 379.",
       "murlocTidecaller": "Lore pass: the Tidecaller's own display, replacing Old Murk-Eye's.",
       "wailingBanshee": "Lore pass: the Stratholme Wailing Banshee's own display, replacing Tormented Spirit's.",
-      "undertakerMordo": "Lore pass: a Forsaken (Undead player mesh) worker for the Forsaken Gravedigger, replacing the Scourge zombie 1200. The HD outfit (CreatureDisplayInfoExtra 142) needs a client check."
+      "undertakerMordo": "Lore pass: a Forsaken (Undead player mesh) worker for the Forsaken Gravedigger, replacing the Scourge zombie 1200. The HD outfit (CreatureDisplayInfoExtra 142) needs a client check.",
+      "earthborer": "#69: worm.m2, a new mesh (Ragefire Chasm). Framing and animations need a client check.",
+      "bazzalan": "#69: satyr.m2, a new mesh (Ragefire Chasm boss). Framing and animations need a client check.",
+      "taragamanTheHungerer": "#69: felguard.m2, a new mesh (Ragefire Chasm final boss). Framing and animations need a client check.",
+      "targorrTheDread": "#69: orcmalewarriorlight.m2, a new mesh (Stockade boss). Framing and animations need a client check.",
+      "hamhock": "#69: ogremage.m2, a new mesh (Stockade boss). Framing and animations need a client check.",
+      "twilightElementalist": "#69: the Twilight Invoker (the Twilight Flamecaller evolved with the Ragefire trophy) wears a Twilight Elementalist display (orcmale_hd)."
     }
   },
+  "buildNotes": "Rows added later were read on wowf 1.60.1.71037 (the #55 sounds and kits; the #69 Ragefire Chasm and Stockade displays); every older row regenerated unchanged there.",
   "tables": {
     "CreatureDisplayInfo": {
       "fdid": 1108759,
@@ -8493,6 +9318,6 @@
     "listfile.csv": "9f1cb739f386bf345483e9e44151b8cb14c8820a60d02e17893f5cff329ff021",
     "classic.sql.gz": "4f92db520868ab4e566726f68b5b2e380ae781209beaf22237b4f7f04600d0c0",
     "anims.txt": "4832b8e0da45211143acae7c42173fea42732e2acdbf190692725e51b020bfe8",
-    "dungeon_assets.json": "1c97d116e6dfbee253623e9d9c4f386b2ee442357c37c9f0c0b1fd0f00685c80"
+    "dungeon_assets.json": "3eb81b81b67372d12fc5994099623a30a64792769957665a4281cce907bef398"
   }
 }
