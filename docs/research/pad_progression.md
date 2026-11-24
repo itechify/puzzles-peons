@@ -96,7 +96,8 @@ material dungeons [S4].
 - A permanent **Stage Dungeon Quest** (it replaced the Novice Quest): 100 stones and 2.5M Monster Points [S1].
 - Achievement rewards for Arena clears without continues: 225 stones and 2.7M MP per the Ver.23.0 post [S1]; GameWith lists
   150 achievement stones instead and a grand total of 386 stones and 5.2M MP that its own parts (61 + 100 + 150 = 311) do not add
-  up to [S3, JP, read verbatim]. The exact achievement count is unresolved.
+  up to [S3, JP, read verbatim]. The official 225 reconciles it: 61 + 100 + 225 = 386 stones and 2.5M + 2.7M = 5.2M MP
+  (derived), so GameWith's "150" looks like a typo or an older figure.
 - **History:** Normal first clears paid stones (reset once, in Mar 2022, so they paid again) [S23]; a 2018 guide reads it as 1
   stone per dungeon [S19, old]. Technical floors paid 10,000 MP per first clear (2024) [S12, S24]. Story Dungeons pay 1 stone per
   first-clear floor; Sonia's Chapter adds 100 for the full clear (121 in all) [S17, JP; S12].
@@ -122,7 +123,7 @@ material dungeons [S4].
 
 ### 1.5 Daily and rotating dungeons, fodder and fusion
 
-- **Weekday dungeons** (kamigame, Nov 2026; Mon to Fri read verbatim) [S4, JP]: Monday a high-EXP dungeon "suited to ranking up"
+- **Weekday dungeons** (kamigame, updated 2026-07-24; Mon to Fri read verbatim) [S4, JP]: Monday a high-EXP dungeon "suited to ranking up"
   (it also drops metal dragons in its Arena); Tuesday Keepers evo materials; Wednesday Masks; Thursday Dragon Fruit and a
   rare Diamond Dragon Fruit; Friday Lits; Saturday Rare Stones and Sunday coins (about 1.7M per run) from the summary only.
   Each weekday also has an Arena (99 stamina, 10 battles); Sunday's drops Gold Dragons [S4, JP].
@@ -164,7 +165,7 @@ material dungeons [S4].
 
 - **First hours**: a five-part tutorial (controls, helpers, team and fusion, attributes, skills and egg machines) [S40]; one pull
   during it and 50 stones by mail after [S29, JP]; a mailed Beginners Support Team [S9]; Stage 1 is free until first clear and
-  pays a stone a dungeon [S1, S20]; the Stage Dungeon Quest pays 100 more [S1]; Story Dungeons from rank 20 (Sonia's Chapter,
+  pays about a stone a dungeon (derived from the total) [S1, S20]; the Stage Dungeon Quest pays 100 more [S1]; Story Dungeons from rank 20 (Sonia's Chapter,
   121 stones) [S29, S17, JP]; Master Fagan's Training with a fixed team per floor [S24]. Rank 120 in about a day [S14, JP].
   (derived) After a day or two the stage gates (200, 300...) become a rank grind.
 - **Daily hooks**: stamina that refills (3 min a point) plus 2 video refills [S28, S17]; the daily video stone [S9]; the
@@ -247,7 +248,7 @@ the code is quoted (two such cases are flagged below).
   (`Core/Game.lua:409`). Gnomeregan's `unlock` is nil (`Content/Dungeons.lua:273`): the chain ends there.
 - The recommended level stops at 24 because of the level caps: `ns.RarityCap = { 15, 20, 25 }` for 1 to 3 stars
   (`Content/Creatures.lua:12`) and 30 for the 4-star evolved forms (`Content/Evolutions.lua:4`); DESIGN.md explains it at
-  `docs/DESIGN.md:440-441`. Since #32 a limit break adds up to 10 levels to any creature (`Core/Progression.lua:28-29`,
+  `docs/DESIGN.md:440-441`. Since #32 a limit break adds up to 10 levels to any creature (`Core/Progression.lua:29-30`,
   `LIMIT_MAX = 10`, two blocks of 5), so a 3-star can reach 35 and a 4-star 40. (derived) The cap that pinned Gnomeregan at
   24 is softer now: content up to about 30 to 35 has room, at the price of essences and gold.
 - Floors draw enemies with the run RNG; elites and bosses are fixed (`docs/DESIGN.md:421-422`). Team HP, cooldowns and
@@ -274,7 +275,7 @@ the code is quoted (two such cases are flagged below).
 - First clear (normal only; `Core/Game.lua:25` `isFirstClear`, applied at `:254-260`): `firstClearXp` and `firstClearGold`
   per dungeon (Elwynn 120 XP and 150 gold up to Gnomeregan 750 and 1,000), the dungeon's trophy (`Core/Game.lua:370`), a
   100% boss recruit chance (`Core/Run.lua:134-142`), 3 Candles (`Core/Economy.lua:61`, paid at `Core/Game.lua:491`).
-- Trophies are evolution keys: `Content/Items.lua:8-19`. Each evolves a named creature, often from an earlier dungeon
+- Trophies are evolution keys: `Content/Items.lua:9-20`. Each evolves a named creature, often from an earlier dungeon
   (`docs/DESIGN.md:476-480`).
 - Score ranks exist in one dungeon: the Proving Grounds scores every win from speed, combos, damage and HP left and gives
   S, A, B or C (`Core/Ranked.lua:21-27`, `Content/Dungeons.lua:313-320`). Each rank's gold pays once (S 600 down to C 75);
@@ -282,12 +283,12 @@ the code is quoted (two such cases are flagged below).
 
 ### 2.4 Candles (the earned premium currency)
 
-- Rules in `Core/Economy.lua`; sources at `:56-67`, weekly caps at `:45` (world 100, dungeon bosses 20, raid bosses 16,
+- Rules in `Core/Economy.lua`; sources at `:52-67`, weekly caps at `:45` (world 100, dungeon bosses 20, raid bosses 16,
   battlegrounds 6), prices at `:32` (draw 5, continue 2).
 - In the addon: first clear 3 (once), each medal 1 (once), each Heroic win 2 (per dungeon per week), first win of the day 2,
   a new Proving Grounds best 1 a week (`:61-67`). The seven dungeons hold 46 one-time Candles (`docs/DESIGN.md:590-592`).
 - From WoW play: kills with experience, quests, levels and new areas feed a 100-point meter; dungeon bosses, raid bosses
-  and battlegrounds pay at once (`Core/Economy.lua:56-60`, detection in `UI/Earn.lua`). (derived) This is our analogue of
+  and battlegrounds pay at once (`Core/Economy.lua:52-60`, detection in `UI/Earn.lua`). (derived) This is our analogue of
   PAD's login and event stones: the player is paid for playing WoW, not for logging in.
 - What Candles buy: a recruit draw (5), a continue (2, at most two per run, `Core/Game.lua:924`), and shop rows
   (`Content/Shop.lua:21-35`: a chosen essence 2, three supplies 1, an Idol of Awakening 2; latent tokens 2 each from
@@ -307,8 +308,9 @@ the code is quoted (two such cases are flagged below).
 - Duplicates: one collection entry per creature line. A duplicate raises the skill level (up to 2) and unlocks one
   awakening, then pays `50 x rarity` gold (`Core/Profile.lua:340-362`, `Core/Progression.lua:11, 199-203`). There is no
   second copy to keep, feed or sell.
-- Roster: 58 base creatures in `Content/Creatures.lua` (three starter squads at `:375-387`) plus 36 generated evolved
-  forms (`Content/Evolutions.lua`).
+- Roster, counted by loading the content with `tests/loader.lua`: 57 base creatures (the retired Mine Skeleton included; 17
+  contract-only, most of them in `Content/ActiveFx.lua`) and 42 evolved forms (36 generated in `Content/Evolutions.lua`, 6
+  authored), against 60 enemy definitions. Starter squads: `Content/Creatures.lua:375-387`.
 
 ### 2.6 XP, levels and gold sinks
 
@@ -432,21 +434,23 @@ root, not the bytes or the skins. Two cautions:
 
 ### 4.2 Our level scale against Classic's
 
-Classic levels map onto ours at roughly 0.7 (derived from the anchors): Elwynn (Classic 1 to 10) is our 1, Westfall
-(10 to 20) our 7, the Deadmines (mobs 15 to 20) our 12, Shadowfang (mobs 18 to 25) our 18, Blackfathom (21 to 28) our 22,
-Gnomeregan (25 to 32) our 24. Inserting a dungeon mid-chain touches `unlock` in `Content/Dungeons.lua`, a save repair that
+There is no single ratio: the curve is compressed at the top. The anchors, by the Classic levels of the enemies we
+already use (looked up the same way as below): Elwynn (Classic 1 to 11) is our 1, Westfall (10 to 20) our 7, the Deadmines
+(mobs 14 to 21) our 12, Shadowfang (18 to 26) our 18, Blackfathom (22 to 27) our 22, Gnomeregan (25 to 34) our 24. Each candidate
+below is placed by its own mob range against these anchors (derived). By that placement Ragefire, Wailing Caverns, the Stockade and
+Razorfen Kraul all fit under the current cap of 25; only Scarlet Monastery's later wings (and Razorfen Downs) need more. Inserting a dungeon mid-chain touches `unlock` in `Content/Dungeons.lua`, a save repair that
 opens it for profiles past it (as Save v6 and v8 did), the sim rows, the medal and Candle totals (46 one-time Candles today),
 and the Book's dungeon groups. Content past Gnomeregan needs creature levels above 25 (limit break, or a cap change).
 
 ### 4.3 The cheapest levels: verified displays we ship and never use
 
-`Content/AssetIds.lua` holds 28 verified displays that no enemy or creature uses (checked against every `asset =` in
+`Content/AssetIds.lua` holds 28 verified display keys (26 distinct looks) that no enemy or creature uses (checked against every `asset =` in
 `Content/` and the aliases at `UI/Models.lua:48-55`):
 
 | Group | Unused verified displays | Fits |
 |---|---|---|
-| Deadmines bosses left out | mrSmite 2026, sneedsShredder 1269, captainGreenskin 7113, cookie 1305, mineSpider 368 | a longer Deadmines, or its sub-stages (mine, foundry, ship) |
-| Shadowfang bosses and trash left out | razorclawTheButcher 524, odoTheBlindwatcher 522, fenrusTheDevourer 2352, deathswornCaptain 3224, wailingGuardsman 3226, tormentedOfficer 3225, shadowfangWolfguard 203, slaveringWorg 11421, lupineHorror 2446 | a longer Shadowfang, or the courtyard and the tower as sub-stages; Duskwood's Nightbane worgen share these meshes |
+| Deadmines bosses left out | mrSmite 2026, sneedsShredder 1269, captainGreenskin 7113, mineSpider 368; cookie 1305 is the Murloc Warrior's display, so not a new look | a longer Deadmines, or its sub-stages (mine, foundry, ship) |
+| Shadowfang bosses and trash left out | razorclawTheButcher 524 (Rethilgore's display, not a new look), odoTheBlindwatcher 522, fenrusTheDevourer 2352, deathswornCaptain 3224, wailingGuardsman 3226, tormentedOfficer 3225, shadowfangWolfguard 203, slaveringWorg 11421, lupineHorror 2446 | a longer Shadowfang, or the courtyard and the tower as sub-stages; Duskwood's Nightbane worgen share these meshes |
 | Blackfathom and Gnomeregan | akumaiSnapjaw 5026, oldSerrakis 1816, mechanizedSentry 6978 | extra floors or a rare spawn |
 | Westfall rare | oldMurkEye 5243 | a Westfall sub-stage boss (Old Murk-Eye, level 20) |
 | Generic | murloc 617, felhunter 850, greenWhelp 621, blackDrake 6374, ghoul 137, zombie 1200, banshee 915, imp 4449, voidwalker 1130, succubus 159 | Tirisfal and Duskwood undead, a Searing Blade warlock's pets (Ragefire), a dragon event |
@@ -457,9 +461,9 @@ PAD-style dungeon with sub-stages at no art cost.
 
 ### 4.4 Dungeons in Classic level order
 
-Levels are the Classic dump's. "Ours" is a suggested recommended level on the 0.7 scale (derived).
+Levels are the Classic dump's. "Ours" is a suggested recommended level placed against the anchors in 4.2 (derived).
 
-#### Ragefire Chasm (Classic mobs 13 to 16; ours about 9, between Westfall and the Deadmines)
+#### Ragefire Chasm (Classic mobs 13 to 16; ours about 9 to 10, between Westfall and the Deadmines)
 
 | Enemy | Level | Display, model | Tag |
 |---|---|---|---|
@@ -482,7 +486,7 @@ Levels are the Classic dump's. "Ours" is a suggested recommended level on the 0.
 - Fit: a Horde dungeon at the point where Alliance players are in Westfall. Short (4 to 5 floors), a good first
   "Normal dungeon 3" before the Deadmines.
 
-#### Wailing Caverns (Classic mobs 15 to 22; ours about 15, between the Deadmines and Shadowfang)
+#### Wailing Caverns (Classic mobs 15 to 22; ours about 14 to 15, between the Deadmines and Shadowfang)
 
 | Enemy | Level | Display, model | Tag |
 |---|---|---|---|
@@ -511,7 +515,7 @@ Levels are the Classic dump's. "Ours" is a suggested recommended level on the 0.
   event: survive N turns while Mutanus is "asleep" (new, small).
 - Fit: the natural "sub-dungeon" dungeon (four Fang lords, each a short stage, then Mutanus).
 
-#### The Stockade (Classic mobs 23 to 29; ours about 20, between Shadowfang and Blackfathom)
+#### The Stockade (Classic mobs 23 to 29; ours about 23, between Blackfathom and Gnomeregan)
 
 | Enemy | Level | Display, model | Tag |
 |---|---|---|---|
@@ -531,7 +535,7 @@ Levels are the Classic dump's. "Ours" is a suggested recommended level on the 0.
   Bazil Thredd's smoke bomb is `comboShield` (exists). Dextren Ward's fear could be `leaderSwap` (exists).
 - Fit: the cheapest new dungeon on this list. Short (4 to 5 floors).
 
-#### Razorfen Kraul (Classic mobs 23 to 33; ours about 26, after Gnomeregan)
+#### Razorfen Kraul (Classic mobs 23 to 33; ours about 24, a peer of Gnomeregan)
 
 | Enemy | Level | Display, model | Tag |
 |---|---|---|---|
@@ -552,10 +556,10 @@ Levels are the Classic dump's. "Ours" is a suggested recommended level on the 0.
   leaders, a background.
 - Boss mechanics: thorns are new (a "thorn" hazard that hurts the team when a marked orb is moved through, or damage back on
   big hits); Agathelos's rampage is `enrage` (exists); Charlga's heals are `heal`; the Death's Head priests are Shadow casters.
-- Fit: the first dungeon past the old 25 cap. The quilboar meshes also unlock Durotar, Mulgore, the Barrens and Razorfen
-  Downs, so they pay for themselves.
+- Fit: a second end-of-chain dungeon beside Gnomeregan (a branch, like the Proving Grounds' `openedBy`), its Heroic at 25.
+  The quilboar meshes also unlock Durotar, Mulgore, the Barrens and Razorfen Downs, so they pay for themselves.
 
-#### Scarlet Monastery, four wings (Classic mobs 29 to 42; ours about 27 to 34)
+#### Scarlet Monastery, four wings (Classic mobs 29 to 42; ours about 25 for the Graveyard, 27 to 34 for the rest)
 
 | Wing and enemy | Level | Display, model | Tag |
 |---|---|---|---|
@@ -649,6 +653,39 @@ and `resolve` (`:341-353`), thresholds with `enrage`, preemptives, and the Heroi
 rules the candidates above would want: a revive (Whitemane), thorns (Razorfen), a "survive N turns" floor (Naralex), and a
 molten or lava hazard if Ragefire wants its own.
 
+### 4.8 Enemy and creature definitions, not only art
+
+"Have" above is about art. Enemy definitions (`Content/Enemies.lua`, 60 today) and creatures (`Content/Creatures.lua`) are a
+separate cost: each new enemy needs stats, a pattern, a family and an icon, and each new recruit a creature entry with an
+active, a leader skill, awakenings and a **distinct** icon (`Content/Creatures.lua:4-5`, tested by `tests/content_test.lua`).
+
+| Candidate | Enemy definitions that exist today | New definitions |
+|---|---|---|
+| Elwynn stages | Kobold Vermin, Kobold Worker, Timber Wolf, Stonetusk Boar, Young Forest Bear, Murloc Streamrunner, Riverpaw Runt, Hogger | Kobold Tunneler, Miner, Geomancer, Prowler and Murloc Forager exist as creatures but not as enemies (a definition each); Goldtooth, Mine Spider, Defias Bandit and Thug are new |
+| Westfall stages | Harvest Golem, Riverpaw Brute and Mystic, Defias Trapper, Murloc Coastrunner, Dust Devil, Brine Elemental, Defias Evoker, Defias Watchman, Foe Reaper 4000 | Harvest Watcher, Old Murk-Eye, Coyote and the named rares |
+| Deadmines and Shadowfang stages | the current floors' enemies | Mr. Smite, Sneed's Shredder, Captain Greenskin, Cookie; Razorclaw, Odo, Fenrus, the Deathsworn Captain and the Keep's trash (about 12) |
+| Duskwood, Silverpine, Redridge, Wetlands | none by name; the Shadowfang worgen, gnoll, murloc and whelp definitions are templates | all, but many are copies with a new name, attribute and pattern |
+| Ragefire, Wailing Caverns, the Stockade, Razorfen Kraul, Scarlet Monastery | none | all (about 10, 20, 11, 18 and 25) |
+
+(derived) So the cheapest "more levels" are the stages of the dungeons we already have, where most enemies exist.
+
+### 4.9 Event and daily candidates (the same check)
+
+| Idea | Candidates | Tag |
+|---|---|---|
+| Darkmoon Faire (XP or draw weekend) | Darkmoon Faire Carnie (humanmale_hd), Silas Darkmoon (gnomemale_hd), Sayge (gnollcaster) | model known |
+| Gold day (goblins) | Goblin Shipbuilder and the Venture Co. goblins (goblinmale); Venture Co. Shredder (display 1269, the unused sneedsShredder) | model known; have |
+| XP or rare day (whelplings) | Bronze Whelpling, Azure Whelpling (dragonwhelp) | model known |
+| A Treasure Goblin | No Classic NPC row. The client root has `creature/treasuregoblinpet/treasuregoblinpet.m2`, but no CreatureModelData row points at it, so there is no display id for `SetDisplayInfo`. Showing it would need `PlayerModel:SetModel` by file, unverified in this client; a goblin courier on the known goblin mesh is the safe choice | no display |
+| World bosses (a boss week) | Azuregos (dragonazurgoz), Lord Kazzak (lordkezzak), the Emerald dragons (lethon, taerar, dragon) | new models, level 63 |
+| Mechanical Chicken (a joke floor) | display 7920, chicken mesh | new model |
+
+Icons in the client root that fit these: `inv_misc_ticket_darkmoon_01`, `inv_misc_token_darkmoon_01`,
+`inv_misc_darkmoonfaresigil_color1` to `5`, `inv_misc_coin_01` to `09`, `inv_misc_treasurechest01a` and its siblings,
+`inv_cape_special_treasuregoblin_d_01`, `achievement_boss_zuldazar_treasuregolem`, `xp_icon`, `inv_misc_book_08` and `09`,
+`inv_misc_token_scarletcrusade`, and `achievement_challengemode_scarletmonastery_bronze` to `platinum`. They are in the root
+only; none is verified by `build_assets.py` yet.
+
 ## 5. Suggested order (derived)
 
 1. **Stages inside dungeons** (M). A `stages` level in `Content/Dungeons.lua` with per-stage unlock, first clear and best turns,
@@ -658,16 +695,18 @@ molten or lava hazard if Ragefire wants its own.
    with Mr. Smite, Sneed's Shredder, Captain Greenskin and Cookie; Shadowfang with Razorclaw, Odo, Fenrus and the Deathsworn
    Captain; Elwynn and Westfall split into sub-zone stages with Goldtooth, Princess, the unused Mine Spider and Old Murk-Eye (4.3, 4.5).
 3. **A first-clear Candle per stage** (S), with the one-time Candle total recounted against the draw price.
-4. **The Stockade** as the first new dungeon (S to M: two new meshes, Defias family, the lock mechanic as cell doors), then
-   **Ragefire Chasm** (three new meshes) to fill the gap between Westfall and the Deadmines.
+4. **The Stockade** as the first new dungeon (S to M: two new meshes, Defias family, the lock mechanic as cell doors; its mobs
+   place it about 23, between Blackfathom and Gnomeregan), then **Ragefire Chasm** (three new meshes) to fill the gap between
+   Westfall and the Deadmines. Every enemy in both is a new enemy definition (4.8).
 5. **Weekday Elemental Invasions** (M): one element a day with that essence at a high rate, plus a weekend gold or XP day. The
    first daily reason to come back that is not the first-win bonus; it reuses the day clock we already have.
 6. **Adventurer Rank** (M): run XP raises it; milestones pay Candles once and open saved-team and supply slots; later, zone
    stages gate on it the way PAD's Stages gate at ranks 200 to 500. A Rested bonus, not stamina.
 7. **A weekly Bounty board and Feats** (M): three weekly tasks built from the Restricted rules, Swift and ranks; one-time Feats for
    Book counts and clears. The monthly Quest and achievement analogues.
-8. **The 25-plus band** (L): decide how creature levels pass 25 for everyone (limit break today, or a cap change), then the quilboar
-   meshes, which open Razorfen Kraul, Durotar, Mulgore and the Barrens at once; Scarlet Monastery's four wings come after.
+8. **The quilboar meshes, then the 25-plus band** (L): the three quilboar meshes open Razorfen Kraul (a Gnomeregan peer, under
+   the cap), Durotar, Mulgore and the Barrens at once. Scarlet Monastery's wings past the Graveyard need creature levels above 25
+   for everyone (limit break today, or a cap change), so that decision comes before them.
 
 ## Appendix: how the art check in part 4 was run
 
