@@ -8,8 +8,8 @@ Each system holds up on its own screen. Together they have two problems that mor
 
 1. **The game runs out in about two hours.** A player who follows the game's own prompts first-clears six of the eight
    chain dungeons in the first 71 minutes and hits the level cap at about minute 60. The economy model clears the whole
-   chain, every zone and the Proving Grounds in 1.3 to 2.4 hours across nine runs. After that there is nothing left to
-   win except one Candle source a day, and every currency except Candles piles up.
+   chain, every zone and the Proving Grounds in 1.3 to 2.4 hours across nine runs. After that there is nothing new to
+   win, the addon pays about 4 Candles a day from its repeating sources, and every currency except Candles piles up.
 2. **Everything is introduced in the first 25 minutes.** By minute 4 a new player has seen the Ledger, the helper
    hint, the awakenings hint, the Upgrades panel with limit breaks and plus points, and a gold nudge. By minute 25 they
    have met 20 named systems. Nothing is held back for later, so nothing arrives later.
@@ -24,7 +24,7 @@ All three scripts are in `tools/qa/` and repeat exactly (pinned seeds, pinned se
 |---|---|---|
 | New player | `review78_newplayer.mjs` (driver: `review78_lib.mjs`) | The browser emulator with the Ledger on, clock 2026-11-24 18:00 UTC. Real clicks and real drags. Lua reads state and plans a move; it sets nothing. The bot does what the screen asks: it follows the "Next:" line (train, evolve), borrows a helper when the hint offers one, spends Idols, draws at 5 Candles, picks a contract when the panel asks. |
 | Veteran | `review78_veteran.mjs` | The old build 7afff20 (save v8, the build `oldsaves.mjs` calls the installed one) plays its first Elwynn run through its own UI. A long-time player's progress is then set in that build's shapes and through its own `Game.*` calls, and it logs out at rest. HEAD loads that text (v8 to v11). State is diffed headless; the first open is captured frame by frame on 2026-11-24 and inside Winter Veil (2026-12-20). |
-| Economy | `review78_economy.lua` | Lua 5.1 on the pure core through the real `Game.*` commits, with the balance sim's bot (160 paths a move). One profile plays 10 hours under a fixed spending policy written at the top of the file. Nine runs: three squads, four seeds, three session plans, a slow player, WoW Candles, and a spend-on-everything policy. |
+| Economy | `review78_economy.lua` | Lua 5.1 on the pure core through the real `Game.*` commits, with a trimmed copy of the balance sim's bot (160 paths a move; its bomb, flood, Blight-conversion and reroll rules are left out, so it plays Blackfathom and Gnomeregan a little worse than the sim does). One profile plays 10 hours under a fixed spending policy written at the top of the file. Nine runs: three squads, four seeds, three session plans, a slow player, WoW Candles, and a spend-on-everything policy. |
 | Screen load | `review78_count.mjs` | Visible strings and hover or click targets on Home, Team and Recruit for four profiles. |
 
 Time. The emulator plays the presentation in real seconds (about 5 s a move with the walk between floors). A person
@@ -33,11 +33,14 @@ also thinks and drags, so the walkthrough adds 8 s a move and 12 s for each Resu
 
 Limits. The bots do not get tired, confused or bored, and they lose less than a person will: the walkthrough bot lost
 1 run of 26, the model's 1 to 5 of about 175. A person who loses a third of the late runs adds perhaps an hour.
-Nothing here was seen in the real client. Models are placeholders in every screenshot. Icons that show as pink
+Two things the walkthrough bot does not do: it fills the fifth team slot once and never changes the team again, so
+Hogger, VanCleef, Nandos and Gelihast sat on the bench; and it evolves only creatures on the team. Where a finding
+leans on either, it says so. Nothing here was seen in the real client. Models are placeholders in every screenshot. Icons that show as pink
 checkers are missing from the emulator's art export only (finding 21).
 
-Screenshots are in `C:\Users\itech\.t3\worktrees\puzzles-peons\t3-b7f516c4-930455a572a92551\_scratch\review78\`,
-called `S\` below. The diaries are `S\newplayer\diary.txt`, `S\veteran\veteran.log.txt` and `S\economy\*.txt`.
+Screenshots are in `C:\Users\itech\.t3\worktrees\puzzles-peons\t3-b7f516c4-930455a572a92551\_scratch\review78\`. The diaries are `C:\Users\itech\.t3\worktrees\puzzles-peons\t3-b7f516c4-930455a572a92551\_scratch\review78\newplayer\diary.txt`,
+`C:\Users\itech\.t3\worktrees\puzzles-peons\t3-b7f516c4-930455a572a92551\_scratch\review78\veteran\veteran.log.txt` and
+`C:\Users\itech\.t3\worktrees\puzzles-peons\t3-b7f516c4-930455a572a92551\_scratch\review78\economy\*.txt`.
 
 ## Walkthrough 1: the first hour (Kobold squad)
 
@@ -71,7 +74,7 @@ The old save: version 8, 39 creatures, 23,590 gold, 23 Candles, six dungeons cle
 an evolved leader with 8 plus points and a limit break, a contract at 2 of 3, two saved teams. No run and no waiting
 result.
 
-What the migration changed at login (headless diff, `S\veteran\veteran.log.txt`):
+What the migration changed at login (headless diff, `C:\Users\itech\.t3\worktrees\puzzles-peons\t3-b7f516c4-930455a572a92551\_scratch\review78\veteran\veteran.log.txt`):
 
 | Field | Old build | HEAD after login |
 |---|---|---|
@@ -95,7 +98,7 @@ Finding 4 has the detail.
 
 ## Economy over 10 hours
 
-Base case: Kobold squad, ten sessions of one hour on ten days, no WoW income (`S\economy\kobold_10x1_s1.txt`).
+Base case: Kobold squad, ten sessions of one hour on ten days, no WoW income (`C:\Users\itech\.t3\worktrees\puzzles-peons\t3-b7f516c4-930455a572a92551\_scratch\review78\economy\kobold_10x1_s1.txt`).
 
 | Hour | Gold held | Candles in / out | Commendations held | Idols held | Essences held | Rank | Team level | Chain |
 |---:|---:|---:|---:|---:|---:|---:|---:|---|
@@ -159,29 +162,40 @@ run hours 3 to 10 are repeat runs: 107 of the 173. `DESIGN.md` pillar 3 says a d
 stage took 25 to 69 s of presentation plus 3 to 11 moves, about 1 to 2.5 minutes, and a main stage 50 to 130 s plus
 8 to 23 moves, 2 to 5 minutes.
 
-Why. Win rates on the way up are near 100%, against the 60 to 85% the late dungeons are tuned for: chain main stages
-went 72 wins in 76 tries across the nine model runs. The sim rows assume a squad and one recruit at the recommended
-level. A real profile arrives with a 3-star fifth member, a fully awakened team (minute 12), an adventurer helper,
-plus points and spare gold, and first-clear XP alone carries the levels. With no stamina by design, difficulty is the
-only brake, and it is not braking.
+Why. Mostly arithmetic. The chain is 27 runs (19 lead-up stages and 8 main stages) of 1 to 5 minutes, there is no
+stamina by design, and first clears with the day's daily and the zones pay enough XP to arrive at every main stage at or above its
+recommended level, so nothing has to be played twice. Five further 3-hour model runs printed the team at each main stage
+(`C:\Users\itech\.t3\worktrees\puzzles-peons\t3-b7f516c4-930455a572a92551\_scratch\review78\economy\arr_*.txt`): it was within about
+one level at Shadowfang (17.4 to 19.0 against 18), Blackfathom (21.0 to 22.4 against 22) and Gnomeregan (23.0 to
+25.0 against 24), up to two above at the Stockade, and two to three above at Ragefire Chasm and the Deadmines.
 
-Fix. Stop adding breadth until this has an answer; two more dungeons at these win rates add about 25 minutes.
-(a) Re-measure the late rows from a played profile: `review78_economy.lua` saves one at any hour. (b) Tune
-Shadowfang and later against that arrival state, or cut first-clear XP so arrival sits at the recommended level.
-(c) Give the cleared-everything player a ladder: the Heroic and medal goals belong on the "Next:" line with their
-Candles, and the Proving Grounds needs a weekly reason. (d) Make the level-cap decision that NOTES says is waiting on
-the user before #76 and #77 land, since both add content for teams that are already capped.
+Retries do not slow it down either. Chain main stages went 72 wins in 76 tries across the nine 10-hour runs; even if
+all four losses fell on the late five that is 45 of 49. In the five 3-hour runs the late five went 25 of 27. The
+targets in `DESIGN.md` are 85 to 95% for the Deadmines and 60 to 85% for the four after it. The sim rows already have
+full awakenings and an adventurer, so those are not the difference. What the played teams had that the rows do not is
+roster: by Blackfathom one to four evolved members and a 3-star boss in slot 5 (often in its 4-star form), where a
+row has the evolved leader and one 2-star recruit. I did not isolate how much of the gap that explains.
+
+Fix. Decide what the long game is before adding breadth: at this pace two more dungeons add 20 to 25 minutes.
+(a) Add the played roster as sim rows (the arrival lines above give it per squad) and tune Shadowfang and later
+against them. At the target win rates the chain gains perhaps 15 minutes, so this helps the feel more than the length.
+(b) Give repeats a purpose inside the chain. Today the recommended level is met by first clears; if first clears paid
+about half the XP, each dungeon from the Deadmines on would ask for a few repeat runs (my estimate, not measured),
+which is where medals, drops and contracts already pay. (c) Give the cleared-everything player a ladder: Heroic and medal goals on the
+"Next:" line with their Candles, and a weekly reason to play the Proving Grounds. (d) Make the level-cap decision that
+NOTES says is waiting on the user before #76 and #77 land. In the model every team member is at its cap by the
+Stockade, and the team's average (23.0) sits under Gnomeregan's recommended 24 with no way up except a limit break.
 
 ### 2. Idols are worthless within 15 minutes, and they are the reward for almost everything
 
 Evidence. 71 unspent after one hour
-(`S\newplayer\np-118-home-end.png`), 657 to 999 after ten. The walkthrough's team had nothing left to unlock at minute 12, after 12 Idols; the two
+(`C:\Users\itech\.t3\worktrees\puzzles-peons\t3-b7f516c4-930455a572a92551\_scratch\review78\newplayer\np-118-home-end.png`), 657 to 999 after ten. The walkthrough's team had nothing left to unlock at minute 12, after 12 Idols; the two
 evolutions and a new member later took 3 more.
-Yet 18 of 23 Feats pay "1 Idol" (`S\newplayer\np-49-bounties-feats.png`), every bounty pays one
-(`S\newplayer\np-48-bounties-first-board.png`), the veteran's welcome is "8 Idols"
-(`S\veteran\today\vet-today-04-first-open-6s.png`), the Ledger's day 5 is one, the Candle shop sells one for 2 Candles
-and the Quartermaster for 6 Commendations (`S\newplayer\np-16-day0-recruit-quartermaster.png`). Every Results screen
-ends on "Idol of Awakening x3. Use them in Team > Upgrades." (`S\newplayer\np-26-results-01-elwynn-northshire.png`).
+Yet 18 of 23 Feats pay "1 Idol" (`C:\Users\itech\.t3\worktrees\puzzles-peons\t3-b7f516c4-930455a572a92551\_scratch\review78\newplayer\np-49-bounties-feats.png`), every bounty pays one
+(`C:\Users\itech\.t3\worktrees\puzzles-peons\t3-b7f516c4-930455a572a92551\_scratch\review78\newplayer\np-48-bounties-first-board.png`), the veteran's welcome is "8 Idols"
+(`C:\Users\itech\.t3\worktrees\puzzles-peons\t3-b7f516c4-930455a572a92551\_scratch\review78\veteran\today\vet-today-04-first-open-6s.png`), the Ledger's day 5 is one, the Candle shop sells one for 2 Candles
+and the Quartermaster for 6 Commendations (`C:\Users\itech\.t3\worktrees\puzzles-peons\t3-b7f516c4-930455a572a92551\_scratch\review78\newplayer\np-16-day0-recruit-quartermaster.png`). Every Results screen
+ends on "Idol of Awakening x3. Use them in Team > Upgrades." (`C:\Users\itech\.t3\worktrees\puzzles-peons\t3-b7f516c4-930455a572a92551\_scratch\review78\newplayer\np-26-results-01-elwynn-northshire.png`).
 
 Fix. Drop the roll from 75% a floor to one roll a run (about 25% on a stage, 50% on a main stage), which still
 finishes a team in the first hour. Take the Idol out of the two shops. Pay Feats and bounties in something scarce:
@@ -192,8 +206,9 @@ creature on the team is fully awakened.
 
 Evidence. 151,282 gold idle at hour 10 against 10,510 spent. In the walkthrough gold went from 21 at minute 40 to
 6,597 at minute 71, the moment the team hit its cap and Train went grey
-(`S\newplayer\np-119-team-end.png`). The "Next:" line then said "2,427 gold to spend: buy Supplies or train your team"
-on two Homes in a row while Train was disabled for all five members. The spend-everything player does drain it, with
+(`C:\Users\itech\.t3\worktrees\puzzles-peons\t3-b7f516c4-930455a572a92551\_scratch\review78\newplayer\np-119-team-end.png`). The "Next:" line then said "2,427 gold to spend" and "2,973 gold to spend: buy Supplies or train your team"
+on two Homes in a row while Train was disabled for all five members
+(`C:\Users\itech\.t3\worktrees\puzzles-peons\t3-b7f516c4-930455a572a92551\_scratch\review78\newplayer\np-106-home-after-21-blackfathom-forgotten_pool.png`). The spend-everything player does drain it, with
 818 clicks.
 
 Fix. Make the next sink visible when the last one closes. When a team member is at its cap, the Train button's place
@@ -203,11 +218,11 @@ revisit prices: 1,000 and 2,000 gold for a limit break is four minutes of Gnomer
 
 ### 4. The veteran is told about two of seven changes
 
-Evidence. The alerts name the Rank and the Feats (`S\veteran\today\vet-today-02-first-open-1s.png`,
-`S\veteran\today\vet-today-04-first-open-6s.png`). Nothing mentions Ragefire Chasm and the Stockade (two dungeons
+Evidence. The alerts name the Rank and the Feats (`C:\Users\itech\.t3\worktrees\puzzles-peons\t3-b7f516c4-930455a572a92551\_scratch\review78\veteran\today\vet-today-02-first-open-1s.png`,
+`C:\Users\itech\.t3\worktrees\puzzles-peons\t3-b7f516c4-930455a572a92551\_scratch\review78\veteran\today\vet-today-04-first-open-6s.png`). Nothing mentions Ragefire Chasm and the Stockade (two dungeons
 inserted mid-chain), the four open zones, the 14 back-filled stages worth 14 Candles, the daily dungeon, the Bounty
 Board, or the Quartermaster. Home opens scrolled past the Dungeons header onto Elwynn, Westfall and Ragefire
-(`S\veteran\veil\vet-veil-07-home.png`); the zones are 12 cards down (`S\veteran\today\vet-today-14-home-list-09.png`).
+(`C:\Users\itech\.t3\worktrees\puzzles-peons\t3-b7f516c4-930455a572a92551\_scratch\review78\veteran\veil\vet-veil-07-home.png`); the zones are 12 cards down (`C:\Users\itech\.t3\worktrees\puzzles-peons\t3-b7f516c4-930455a572a92551\_scratch\review78\veteran\today\vet-today-14-home-list-09.png`).
 The "Next:" line says "Kobold Tunneler can evolve!". Team then queues four one-time hints in a row (helper, badges,
 awakenings, assists), and the awakenings hint goes to a player whose creatures are all fully awakened.
 A player away for 14 days gets 0 of 3 Rested runs, because an old save has no logout time.
@@ -219,9 +234,11 @@ system the save has no use for.
 
 ### 5. The level cap arrives at minute 60 and nothing says what comes after
 
-Evidence. `S\newplayer\np-110-results-23-stockade-long_hall.png`: all five XP bars read "Max level" on the first
+Evidence. `C:\Users\itech\.t3\worktrees\puzzles-peons\t3-b7f516c4-930455a572a92551\_scratch\review78\newplayer\np-110-results-23-stockade-long_hall.png`: all five XP bars read "Max level" on the first
 defeat of the hour. The team is 25, 25, 15, 20, 20: the Kobold Vermin is a 1-star that stops at 15, which a new player
-cannot know when they keep the starter squad. Train is off, XP is thrown away, and the next step (a limit break)
+cannot know when they keep the starter squad. (The bot never swapped in the 3-stars it had recruited; a player who
+does gets a few more levels of room. The model, which does swap, has every member at its cap by the Stockade, at
+1.0 to 1.8 hours, and a flat team level from hour 2.) Train is off, XP is thrown away, and the next step (a limit break)
 needs five essences of one colour when the player holds none and has never seen one drop from a chain dungeon
 (they drop only on repeat clears and in dailies).
 
@@ -231,7 +248,7 @@ the first limit break is reachable when it is first wanted. Add a "Next:" goal f
 
 ### 6. The first thing a new player sees on Home is a login-bonus page
 
-Evidence. `S\newplayer\np-05-first-home-ledger.png`: the Ledger covers Home before the player has seen it or played a
+Evidence. `C:\Users\itech\.t3\worktrees\puzzles-peons\t3-b7f516c4-930455a572a92551\_scratch\review78\newplayer\np-05-first-home-ledger.png`: the Ledger covers Home before the player has seen it or played a
 move. Its seven cells name potions, an essence, an Idol and elixirs, none of which mean anything yet.
 
 Fix. Stamp the first line after the first win. On later days, play the stamp inside a banner in the daily row and open
@@ -240,25 +257,27 @@ the full page on a click; a modal each morning for 250 gold is more ceremony tha
 ### 7. Twenty systems in 25 minutes
 
 Evidence. The walkthrough table. By minute 4, after one three-floor run, the player has two Team hints
-(`S\newplayer\np-30-team-hint-1-45.png`), an Upgrades panel that explains limit breaks and plus points to a level 2
-creature (`S\newplayer\np-33-team-upgrades-panel.png`), a helper picker with sharing, "Ask again" and "Friends"
-(`S\newplayer\np-35-helpers-panel.png`), and a gold nudge. Before any run, Recruit already has three tabs with nothing
+(`C:\Users\itech\.t3\worktrees\puzzles-peons\t3-b7f516c4-930455a572a92551\_scratch\review78\newplayer\np-30-team-hint-1-45.png`), an Upgrades panel that explains limit breaks and plus points to a level 2
+creature (`C:\Users\itech\.t3\worktrees\puzzles-peons\t3-b7f516c4-930455a572a92551\_scratch\review78\newplayer\np-33-team-upgrades-panel.png`), a helper picker with sharing, "Ask again" and "Friends"
+(`C:\Users\itech\.t3\worktrees\puzzles-peons\t3-b7f516c4-930455a572a92551\_scratch\review78\newplayer\np-35-helpers-panel.png`), and a gold nudge. Before any run, Recruit already has three tabs with nothing
 affordable, including a Quartermaster that prices things in a currency the player has never heard of
-(`S\newplayer\np-16-day0-recruit-quartermaster.png`), and Bounties has a 23-row Feats list. Targets on Home grow from
+(`C:\Users\itech\.t3\worktrees\puzzles-peons\t3-b7f516c4-930455a572a92551\_scratch\review78\newplayer\np-16-day0-recruit-quartermaster.png`), and Bounties has a 23-row Feats list. Targets on Home grow from
 47 to 61 in the hour, on Team from 43 to 65.
 
 Fix. Open systems when they pay off, the way #53 already does for badges and assists: the Quartermaster tab with the
 first spare copy; Bounties after the Elwynn clear; the daily banner when a tier is open, where today it sits locked
-for ten minutes saying "opens after Westfall" (`S\newplayer\np-46-home-after-04-elwynn.png`); the Upgrades panel as
+for ten minutes saying "opens after Westfall" (`C:\Users\itech\.t3\worktrees\puzzles-peons\t3-b7f516c4-930455a572a92551\_scratch\review78\newplayer\np-46-home-after-04-elwynn.png`); the Upgrades panel as
 its Awaken section alone until a material is held; the helper picker's Friends and Share rows after the first borrow.
 
 ### 8. The "Next:" line gives advice that is stale, blocked or beside the point
 
 Evidence. It showed the gold nudge on 10 of 27 Homes, starting after the first run with 405 gold
-(`S\newplayer\np-27-home-after-01-elwynn-northshire.png`), because the threshold is a flat 300 and the Ledger pays 250
-on day one. It told a capped team to train (finding 3). For the last five Homes it said "Blackfathom Sea Witch can
-evolve!" about a bench creature, hiding the next stage. It reads "Next: Next stage: Northshire Valley"
-(`S\newplayer\np-07-first-home.png`). It has no goal for 71 Idols, for 5 Candles in hand, for an unplayed daily, for an
+(`C:\Users\itech\.t3\worktrees\puzzles-peons\t3-b7f516c4-930455a572a92551\_scratch\review78\newplayer\np-27-home-after-01-elwynn-northshire.png`), because the threshold is a flat 300 and the Ledger pays 250
+on day one. It told a capped team to train (finding 3). From the Stockade on it said "Blackfathom Sea Witch can
+evolve!" about a bench creature, ahead of the next stage. (It stayed for five Homes only because the bot does not
+evolve bench creatures; the point is the order, an evolution of a creature that is not on the team outranking the
+next stage.) It reads "Next: Next stage: Northshire Valley"
+(`C:\Users\itech\.t3\worktrees\puzzles-peons\t3-b7f516c4-930455a572a92551\_scratch\review78\newplayer\np-07-first-home.png`). It has no goal for 71 Idols, for 5 Candles in hand, for an unplayed daily, for an
 unopened Bounty Board or for a zone. For the veteran it leads with a bench evolution over two new dungeons.
 
 Fix. Order: the next stage or dungeon; then one line for whatever is unspent and spendable right now (Candles for a
@@ -269,7 +288,7 @@ stage 1 of 4 in Elwynn Forest.").
 ### 9. Rank goes up on almost every run, so it stops meaning anything
 
 Evidence. A rank-up on 22 of 26 runs. Rank 6 after Hogger, 14 after Westfall
-(`S\newplayer\np-64-results-08-westfall.png`), 40 at minute 71. The model: 44 at one hour, 96 at three, 194 at ten.
+(`C:\Users\itech\.t3\worktrees\puzzles-peons\t3-b7f516c4-930455a572a92551\_scratch\review78\newplayer\np-64-results-08-westfall.png`), 40 at minute 71. The model: 44 at one hour, 96 at three, 194 at ten.
 The last milestone is Rank 100, reached before hour 4. The rank-up line takes the first news slot on Results each
 time and pushes real news into "and 2 more".
 
@@ -280,8 +299,8 @@ the rank unlocks something.
 ### 10. A borrowed helper never goes home
 
 Evidence. The picker says "Borrow a creature for your next run and use its leader skill. It goes home after the run."
-(`S\newplayer\np-35-helpers-panel.png`). The Kobold Vermin borrowed at level 2 at minute 4 was still slot 6 at
-minute 71 beside a level 25 leader (`S\newplayer\np-118-home-end.png`). `UI/Data/Helpers.lua` keeps the adventurer
+(`C:\Users\itech\.t3\worktrees\puzzles-peons\t3-b7f516c4-930455a572a92551\_scratch\review78\newplayer\np-35-helpers-panel.png`). The Kobold Vermin borrowed at level 2 at minute 4 was still slot 6 at
+minute 71 beside a level 25 leader (`C:\Users\itech\.t3\worktrees\puzzles-peons\t3-b7f516c4-930455a572a92551\_scratch\review78\newplayer\np-118-home-end.png`). `UI/Data/Helpers.lua` keeps the adventurer
 pick in a local with the level it had when picked; nothing clears it after a run. `DESIGN.md` says the adventurers
 sit "at about the dungeon's recommended level", which is true only at the moment of picking.
 
@@ -299,13 +318,13 @@ Counts (`review78_count.mjs`):
 | Veteran, today | 75 | 66 | 78 | 68 |
 | Veteran, Winter Veil | 77 | 67 | 78 | 68 |
 
-The veteran's Home in Winter Veil (`S\veteran\veil\vet-veil-07-home.png`) has fourteen blocks asking for attention:
+The veteran's Home in Winter Veil (`C:\Users\itech\.t3\worktrees\puzzles-peons\t3-b7f516c4-930455a572a92551\_scratch\review78\veteran\veil\vet-veil-07-home.png`) has fourteen blocks asking for attention:
 the rank bar, the Candle balance, the "9 more / 4 more" chips, Supplies with three slots, gold, the daily banner, the
 event banner, three dungeon cards (each with a stage chip, a Normal/Heroic switch, four medals, three drop chances, a
 status line and a button), the contract panel, the "Next:" line, the helper hint, the team tabs, the team panel with
 six cards and six awakening chips, and two paragraphs of leader and helper text. A new player's first Home also
 carries a medals legend for medals they cannot earn for ten minutes and a locked contract line for twenty
-(`S\newplayer\np-07-first-home.png`).
+(`C:\Users\itech\.t3\worktrees\puzzles-peons\t3-b7f516c4-930455a572a92551\_scratch\review78\newplayer\np-07-first-home.png`).
 
 The window is 400 x 660 and Home is doing three jobs: choosing a run, managing the team and reading news.
 
@@ -325,8 +344,8 @@ That takes a new player's Home from 60 strings to about 30 without removing a fe
 ### 12. Spare copies turn into a chore, and their currency undercuts the draw
 
 Evidence. 205 to 386 releases in ten hours. A weekend session reaches 180 creatures in hand before releasing
-(`S\economy\kobold_2x5_s1.txt`). The veteran's Release list is 39 rows that all read "Kept"
-(`S\veteran\today\vet-today-30-team-release.png`). A 3-star boss costs 90 to 120 Commendations at the Quartermaster,
+(`C:\Users\itech\.t3\worktrees\puzzles-peons\t3-b7f516c4-930455a572a92551\_scratch\review78\economy\kobold_2x5_s1.txt`). The veteran's Release list is 39 rows that all read "Kept"
+(`C:\Users\itech\.t3\worktrees\puzzles-peons\t3-b7f516c4-930455a572a92551\_scratch\review78\veteran\today\vet-today-30-team-release.png`). A 3-star boss costs 90 to 120 Commendations at the Quartermaster,
 which is 35 to 50 minutes of Gnomeregan repeats, against an average of about 8 draws (40 Candles) for a 3-star from
 the machine and five wins for a 3-star contract.
 
@@ -336,18 +355,18 @@ with income at 100 to 280 an hour, 600 is closer than 120.
 
 ### 13. Results is dense but readable; three things make it noisier than it needs to be
 
-Evidence. `S\newplayer\np-45-results-04-elwynn.png` has 24 lines in nine groups and a Feat alert beside it, and it
+Evidence. `C:\Users\itech\.t3\worktrees\puzzles-peons\t3-b7f516c4-930455a572a92551\_scratch\review78\newplayer\np-45-results-04-elwynn.png` has 24 lines in nine groups and a Feat alert beside it, and it
 still reads top to bottom. The noise: the rank line on every screen (finding 9), the Idol line on every screen
 (finding 2), and a Feat alert that plays over the reveal for a reward of "1 Idol". Alerts do not stack: they queue,
-one at a time, 3.6 s each, and the most seen after one run was two (`S\newplayer\np-66-toast-08-westfall-1.png`,
-`S\newplayer\np-67-toast-08-westfall-2.png`). That part works.
+one at a time, 3.6 s each, and the most seen after one run was two (`C:\Users\itech\.t3\worktrees\puzzles-peons\t3-b7f516c4-930455a572a92551\_scratch\review78\newplayer\np-66-toast-08-westfall-1.png`,
+`C:\Users\itech\.t3\worktrees\puzzles-peons\t3-b7f516c4-930455a572a92551\_scratch\review78\newplayer\np-67-toast-08-westfall-2.png`). That part works.
 
 Fix. Findings 2 and 9, and hold Feat alerts until the Results reveal has finished.
 
 ### 14. Contracts complete every eight minutes and each one asks for a pick from 63 rows
 
 Evidence. Seven contracts picked in the first hour. The picker lists 63 creatures by rarity and name with no filter
-(`S\newplayer\np-69-contract-picker.png`); NOTES already lists the missing filter. A 2-star needs 3 victories and a
+(`C:\Users\itech\.t3\worktrees\puzzles-peons\t3-b7f516c4-930455a572a92551\_scratch\review78\newplayer\np-69-contract-picker.png`); NOTES already lists the missing filter. A 2-star needs 3 victories and a
 stage win takes two minutes.
 
 Fix. "New only" on by default, and "Same again" on the completed line. Or count main-stage wins only, which makes a
@@ -357,14 +376,14 @@ contract a goal again.
 
 Evidence. `Bounties.active` only counts play once a board exists, and a board is posted by the first visit
 (`DESIGN.md`, "Bounty Board"). Nothing on Home points there. When the walkthrough came back at minute 12, two of three
-posters were complete with no alert in between (`S\newplayer\np-48-bounties-first-board.png`).
+posters were complete with no alert in between (`C:\Users\itech\.t3\worktrees\puzzles-peons\t3-b7f516c4-930455a572a92551\_scratch\review78\newplayer\np-48-bounties-first-board.png`).
 
 Fix. Post the first board with the Elwynn clear, put an alert on a completed poster, and show "Bounties 2/3" on the
 nav button.
 
 ### 16. Bug: the "N more" chips run under the Supplies button once the third supply slot unlocks
 
-Evidence. `S\newplayer\np-118-home-end.png` and `S\veteran\today\vet-today-14-home-list-09.png`: "8 more" and
+Evidence. `C:\Users\itech\.t3\worktrees\puzzles-peons\t3-b7f516c4-930455a572a92551\_scratch\review78\newplayer\np-118-home-end.png` and `C:\Users\itech\.t3\worktrees\puzzles-peons\t3-b7f516c4-930455a572a92551\_scratch\review78\veteran\today\vet-today-14-home-list-09.png`: "8 more" and
 "4 more" overlap the Supplies icon. `UI/Screens/Home/List.lua:24` computes the free stretch for two slots
 (`SUPPLIES_LEFT`); `Home/Screen.lua:337` moves the button 23 px left for the third slot, which Rank 20 grants at about
 minute 40.
@@ -380,13 +399,13 @@ strings fit their own boxes.
   "Materials", the Quartermaster says "Evolution material", Upgrades says "any material counts", the keys say essence.
   Pick "material" and use the item names.
 - "Dungeons" is the nav button, the screen title, the section header ("Dungeons 9") and the button that closes the
-  daily panel (`S\newplayer\np-74-daily-panel-open.png`). The last one should read "Back".
+  daily panel (`C:\Users\itech\.t3\worktrees\puzzles-peons\t3-b7f516c4-930455a572a92551\_scratch\review78\newplayer\np-74-daily-panel-open.png`). The last one should read "Back".
 - Slot 6 is captioned "+ Helper", "Helpers", "Helper" and "Borrowed" on different screens and states.
 - Quartermaster buttons read "Buy 15" with no currency word or icon, on a screen whose title bar shows Candles. Write
   "15 Commendations" or add an icon. The only explanation of how to earn Commendations is the tab's tooltip.
 - The Recruit nav tooltip (`UI/MainFrame.lua:526`) names the draw and the shop and leaves out the Quartermaster.
 - The helper hint and the helper line say the same thing twice on one screen
-  (`S\newplayer\np-27-home-after-01-elwynn-northshire.png`).
+  (`C:\Users\itech\.t3\worktrees\puzzles-peons\t3-b7f516c4-930455a572a92551\_scratch\review78\newplayer\np-27-home-after-01-elwynn-northshire.png`).
 - The Candle balance tooltip says "You earn Candles by playing WoW" first. In the first two hours 100% of them come
   from the addon.
 
@@ -403,37 +422,38 @@ strings fit their own boxes.
 
 ### 19. Small things
 
-- The starter screen shows a Candle balance of 0 before Candles exist for the player (`S\newplayer\np-01-starter.png`).
-- "Ten in a row" paid on the tutorial run in the walkthrough: a 13-combo cascade from skyfall
-  (`S\newplayer\np-26-results-01-elwynn-northshire.png`). Eight headless first runs gave a best of 4 to 6, so this is
-  rare luck, but a Feat for skyfall on move one teaches nothing. Count combos the player's path made.
+- The starter screen shows a Candle balance of 0 before Candles exist for the player (`C:\Users\itech\.t3\worktrees\puzzles-peons\t3-b7f516c4-930455a572a92551\_scratch\review78\newplayer\np-01-starter.png`).
+- "Ten in a row" paid on the tutorial run in the walkthrough, with "Best combo 13" on Results
+  (`C:\Users\itech\.t3\worktrees\puzzles-peons\t3-b7f516c4-930455a572a92551\_scratch\review78\newplayer\np-26-results-01-elwynn-northshire.png`). Eight headless first runs gave a best of 4 to 6, so it is
+  rare. I did not check how many of the 13 came from the drag and how many fell in afterwards.
 - The veteran's Elwynn card offers three level 1 stages to a level 20 team for a Candle each
-  (`S\veteran\today\vet-today-17-stages-elwynn.png`). It is 14 runs of about 90 s for 14 Candles. Fine as it is if
+  (`C:\Users\itech\.t3\worktrees\puzzles-peons\t3-b7f516c4-930455a572a92551\_scratch\review78\veteran\today\vet-today-17-stages-elwynn.png`). It is 14 runs of about 90 s for 14 Candles. Fine as it is if
   finding 4's page says so.
 - Recruit reopens on the last tab used, so a player who looked at the Quartermaster lands there when they come to draw.
 
 ### 20. What works and should not be touched
 
-- The four tutorial hints arrive one a move and sit clear of the enemies (`S\newplayer\np-22-tutorial-move-1.png`).
+- The four tutorial hints arrive one a move and sit clear of the enemies (`C:\Users\itech\.t3\worktrees\puzzles-peons\t3-b7f516c4-930455a572a92551\_scratch\review78\newplayer\np-22-tutorial-move-1.png`).
 - The defeat recap names the hit, its share of HP and two concrete counters
-  (`S\newplayer\np-110-results-23-stockade-long_hall.png`).
+  (`C:\Users\itech\.t3\worktrees\puzzles-peons\t3-b7f516c4-930455a572a92551\_scratch\review78\newplayer\np-110-results-23-stockade-long_hall.png`).
 - The stage list and the daily panel are the clearest screens in the game
-  (`S\veteran\today\vet-today-17-stages-elwynn.png`, `S\newplayer\np-74-daily-panel-open.png`).
+  (`C:\Users\itech\.t3\worktrees\puzzles-peons\t3-b7f516c4-930455a572a92551\_scratch\review78\veteran\today\vet-today-17-stages-elwynn.png`, `C:\Users\itech\.t3\worktrees\puzzles-peons\t3-b7f516c4-930455a572a92551\_scratch\review78\newplayer\np-74-daily-panel-open.png`).
 - The Candles line on Results says what each Candle was for.
-- The migration: nothing lost, nothing paid twice, no error, in two dates and five old-save cases.
+- The migration: nothing lost, nothing paid twice and no error for the veteran's save on both dates. `oldsaves.mjs`
+  passes all 48 of its cases on this tree.
 - Alerts queue and never stack.
 
 ### 21. Tooling note
 
 The Ledger's header icon, the zone emblems and cards, the event icon and several zone recruits draw as pink checkers
-in every screenshot (`S\veteran\today\vet-today-14-home-list-09.png`). `python -I tools/check_paths.py` reports 749
+in every screenshot (`C:\Users\itech\.t3\worktrees\puzzles-peons\t3-b7f516c4-930455a572a92551\_scratch\review78\veteran\today\vet-today-14-home-list-09.png`). `python -I tools/check_paths.py` reports 749
 paths checked and 0 missing, so the client has them; the emulator's `client-art` export predates waves 5 and 6. Rerun
 `tools/qa/export_used_art.py` before anyone reviews those screens by eye.
 
 ## The top 10 changes, by player impact
 
-1. Fix the two-hour ceiling before adding dungeons: re-tune Shadowfang and later against a played profile's arrival
-   state, and settle the level cap for content above 25 (finding 1).
+1. Decide the long game before adding dungeons: tune Shadowfang and later against played rosters, give repeats a
+   purpose inside the chain, and settle the level cap for content above 25 (finding 1).
 2. Cut Idol drops to one roll a run and stop paying Idols for Feats, bounties, the Ledger and in both shops
    (finding 2).
 3. Surface the gold sinks when Train closes, and add "x10 / Max" to plus points and a quantity to the Quartermaster
@@ -456,8 +476,8 @@ Next in line: the Home layout in finding 11, auto-release and the boss price in 
 
 - `bash scripts/test.sh`: 803 passed, 0 failed.
 - `node tools/qa/scenarios.mjs`: all 103 scenario rows passed, no failed check.
-- `node tools/qa/textfit.mjs`: RESULT_TEXTFIT
-- `node tools/qa/oldsaves.mjs`: RESULT_OLDSAVES
+- `node tools/qa/textfit.mjs`: "TEXT FIT: nothing cut off".
+- `node tools/qa/oldsaves.mjs`: all 48 cases passed (save v1 to v10, the first, veteran, heroic, pending and helper cases).
 - `python -I tools/check_paths.py`: 749 paths checked, 0 missing.
 - The three review scripts ended with no Lua error.
 

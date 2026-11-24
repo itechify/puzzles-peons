@@ -213,6 +213,7 @@ local stats = { runs = 0, wins = 0, losses = 0, turns = 0, draws = 0, drawNew = 
   evolves = 0, awakens = 0, plus = 0, released = 0, bought = 0, bounties = 0, limit = 0, qmItems = 0, byKind = {} }
 local blocked = {}   -- [stage id] = team level at the last loss there
 local milestones = {}
+local arrivals = {}
 
 local function teamLevel()
   local p = db.profile
@@ -569,6 +570,19 @@ for day = 1, days do
     manage(c, pick.level or 1)
     local before = wallet(db)
     local lvBefore = teamLevel()
+    local arrivalNote
+    do
+      local p = db.profile
+      local parts, plus = {}, 0
+      for s = 1, 5 do
+        local e = p.teams[p.activeTeam][s] and p.collection[p.teams[p.activeTeam][s]]
+        if e then
+          parts[#parts + 1] = string.format("%d*L%d%s", rarity(e.key), e.level, ns.Creatures[e.key].evolvedFrom and "e" or "")
+          plus = plus + ns.Progression.plusCount(e)
+        end
+      end
+      arrivalNote = table.concat(parts, " ") .. ", " .. plus .. " plus points"
+    end
     local res, turns = track(db, "run: " .. pick.kind, function() return play(pick, c) end)
     if not res then say("    could not start " .. pick.id .. ": " .. tostring(turns)); blocked[pick.id] = 99; else
       local secs = turns * TURN_S + RUN_S
@@ -588,6 +602,11 @@ for day = 1, days do
       say(string.format("  %5.2fh %-11s %-34s %-7s %2d turns  gold %+5d  candles %+d  idols %+d  ess %+d  -> team L%.1f",
         playS / 3600, pick.kind, pick.id, res.result, turns, after.gold - before.gold, after.candles - before.candles,
         after.idols - before.idols, after.essences - before.essences, teamLevel()))
+      -- What the team brought to each chain main stage, against the level the stage is tuned at.
+      if pick.kind == "chain main" then
+        arrivals[#arrivals + 1] = string.format("%-12s rec L%-2d  team L%4.1f (%s)  %s in %d turns", pick.dungeon, pick.level or 1,
+          lvBefore, arrivalNote or "", res.result, turns)
+      end
     end
     while playS >= nextMark * 3600 do mark("hour " .. nextMark); nextMark = nextMark + 1 end
   end
@@ -605,6 +624,8 @@ print(string.format("== %s squad, plan %s, seed %d, %d s a turn + %d s a run, Wo
 print(string.format("runs %d (%d won, %d lost), %d turns, %.1f turns a run, %.1f runs an hour", stats.runs, stats.wins, stats.losses, stats.turns,
   stats.turns / math.max(1, stats.runs), stats.runs / (playS / 3600)))
 print("chain first clears at: " .. table.concat(milestones, ", "))
+print("chain main stages, as the team arrived (stars*level, e = evolved):")
+for _, a in ipairs(arrivals) do print("    " .. a) end
 local kinds = {}
 for k, v in pairs(stats.byKind) do kinds[#kinds + 1] = string.format("%s %d/%d", k, v.wins, v.n) end
 table.sort(kinds)
