@@ -77,6 +77,21 @@ ns.StageArt = {
       { tex = DIR .. "stockade_floor", width = 512, height = 128, y = 88, speed = 1 },
     },
   },
+  -- #70, part B: Raven Hill and the marsh road from Menethil.
+  duskwood = {
+    layers = {
+      { tex = DIR .. "duskwood_far", width = 1024, height = 128, y = 0, speed = 0.25 },
+      { tex = DIR .. "duskwood_mid", width = 1024, height = 128, y = 0, speed = 0.6 },
+      { tex = DIR .. "duskwood_floor", width = 512, height = 128, y = 88, speed = 1 },
+    },
+  },
+  wetlands = {
+    layers = {
+      { tex = DIR .. "wetlands_far", width = 1024, height = 128, y = 0, speed = 0.25 },
+      { tex = DIR .. "wetlands_mid", width = 1024, height = 128, y = 0, speed = 0.6 },
+      { tex = DIR .. "wetlands_floor", width = 512, height = 128, y = 88, speed = 1 },
+    },
+  },
   proving_grounds = {
     layers = {
       { tex = DIR .. "proving_grounds_far", width = 1024, height = 128, y = 0, speed = 0.25 },

@@ -14,6 +14,7 @@ const ALL = [
   ['elwynn', 'nature', 'holy'], ['westfall', 'holy', 'fire'], ['deadmines', 'fire', 'holy'],
   ['shadowfang', 'shadow', 'frost'], ['blackfathom', 'frost', 'nature'], ['gnomeregan', 'nature', 'shadow'],
   ['proving_grounds', 'holy', 'fire'], ['ragefire', 'fire', 'shadow'], ['stockade', 'shadow', 'frost'],
+  ['duskwood', 'shadow', 'holy'], ['wetlands', 'nature', 'fire'],
 ];
 const pick = process.argv.slice(4);
 const DUNGEONS = pick.length ? ALL.filter(([k]) => pick.includes(k)) : ALL;
@@ -40,6 +41,8 @@ try {
   await h.start('peon');
   await h.lua(`local ns = PP_NS; local p = ns.db.profile
     for _, k in ipairs(ns.DungeonOrder) do p.dungeons[k] = { unlocked = true, clears = 2, best = 15 } end
+    -- #70: the zones (open once the chain is cleared) with their earlier stages cleared, so a run plays the last stage.
+    for _, k in ipairs(ns.Zones and ns.Zones.order() or {}) do p.dungeons[k] = { clears = 2 }; ns.Stages.markCleared(p.dungeons[k], k) end
     for _, e in pairs(p.collection) do e.level = 22 end
     for _, k in ipairs({ "active", "bind", "comboShield", "absorb", "blight", "target", "helperHint", "drag" }) do p.tutorial[k] = true end
     return 1`);

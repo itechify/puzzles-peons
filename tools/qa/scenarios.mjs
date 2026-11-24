@@ -1128,11 +1128,14 @@ scenario('selfcheck-timeout', 'the self-check when no model ever fires OnModelLo
   const qa = ctx.make({ mutate: [['UI/SelfCheck.lua', 'if m.HasScript and m:HasScript("OnModelLoaded") then', 'if false then']] });
   qa.open(); qa.esc();
   qa.w.runSlash('/pp check');
-  let t = 0;
-  for (; t < 180000 && !qa.lua1('return PuzzlesPeonsDB.selfCheck.done'); t += 500) qa.advance(500);
-  qa.check(t < 180000, `the check finishes with every model timing out (${t} ms)`);
-  const rows = qa.lua1('return #PuzzlesPeonsDB.selfCheck.results.models.items');
   const displays = qa.lua1(`local n = 0 for _, c in pairs(PP_NS.AssetIds.creatures) do if type(c) == 'table' and c.display then n = n + 1 end end return n`);
+  // #70: the bound grows with the content. Every model (and the control) waits out its 3 s, four at a time
+  // (UI/SelfCheck.lua MODEL_POOL, MODEL_TIMEOUT), and the other steps get a minute.
+  const limit = 60000 + Math.ceil((displays + 1) / 4) * 3000;
+  let t = 0;
+  for (; t < limit && !qa.lua1('return PuzzlesPeonsDB.selfCheck.done'); t += 500) qa.advance(500);
+  qa.check(t < limit, `the check finishes with every model timing out (${t} ms, bound ${limit})`);
+  const rows = qa.lua1('return #PuzzlesPeonsDB.selfCheck.results.models.items');
   qa.check(rows === displays + 1, `one model row per display plus the control (${rows} = ${displays} + 1)`);
   const slow = qa.lua1(`local n = 0 for _, it in ipairs(PuzzlesPeonsDB.selfCheck.results.models.items) do
     if not it.control and it.loaded == false and (it.seconds or 0) >= 2.9 then n = n + 1 end end return n`);
@@ -9209,7 +9212,10 @@ scenario('stage60', 'THE PAINTED STAGES (#60) through the real UI: every dungeon
   const xs = () => qa.lua1(`local S = PP_NS.Screens.battle._state(); local o = {}
     for li = 1, #S.layers do local _, _, _, x = S.layerTex[li][1]:GetPoint(1); o[li] = string.format("%.1f", x) end return table.concat(o, ",")`);
   const keys = qa.lua1('return table.concat(PP_NS.DungeonOrder, ",")').split(',');
-  qa.check(keys.length === 9, `nine dungeons (#69: Ragefire Chasm and the Stockade) (${keys.length})`);
+  const zones = qa.lua1(`local n = 0
+    for _, k in ipairs(PP_NS.DungeonOrder) do if PP_NS.Dungeons[k].kind == "zone" then n = n + 1 end end
+    return n`);
+  qa.check(keys.length === 9 + zones, `nine dungeons plus ${zones} zones (${keys.length})`);
   for (const key of keys) {
     if (!qa.startDungeon(key)) { if (qa.runExists()) { abandonRun(qa); qa.leaveResults('Continue'); } continue; }
     const look = qa.lua1(`local S = PP_NS.Screens.battle._state(); local o = {}
@@ -9681,7 +9687,7 @@ scenario('bountiesFeats', 'weekly posters and Feats through Home, real clears, a
   qa.mustClickText('Feats');
   // 14 milestone Feats and one "every stage" Feat per chain dungeon (nine since #69: 23 in all).
   const featCount = qa.lua1('return #PP_NS.Feats.list(PuzzlesPeonsDB)');
-  qa.check(featCount === 14 + qa.lua1('return #PP_NS.DungeonOrder') && featCount === 23, `the Feats list has a row per chain dungeon (${featCount})`);
+  qa.check(featCount === 23, `the Feats list has a row per chain dungeon (${featCount})`);
   qa.check(qa.containing(`0 / ${featCount} earned`).length === 1, 'a new profile can browse the Feats list');
   qa.mustClickText('Back');
   // Play the main-stage run from Home, with the lead-up wins and levels set up as saved progress.
@@ -9770,9 +9776,11 @@ const zonesScenario = (ctx, scale) => {
   for (let k = 0; k < 4 && !header('zone'); k++) qa.wheel(L, 1);
   qa.unhover();
   const zh = header('zone');
+  // Every zone is listed, open or locked (part A's three and part B's two).
+  const nZones = qa.lua1('return #PP_NS.Zones.order()');
   if (qa.check(!!zh, 'the Zones header is on screen over the zone cards')) {
-    qa.check(/^Zones +3$/.test(plain(qa.lua1(`return ${L}.cells[${zh}].head.title:GetText()`))), 'the Zones header counts its three zones');
-    qa.check(qa.lua1(`local n = 0 for _, c in ipairs(${L}.cells[${zh}].head.chips) do if c:IsShown() then n = n + 1 end end return n`) === 3,
+    qa.check(new RegExp(`^Zones +${nZones}$`).test(plain(qa.lua1(`return ${L}.cells[${zh}].head.title:GetText()`))), `the Zones header counts its ${nZones} zones`);
+    qa.check(qa.lua1(`local n = 0 for _, c in ipairs(${L}.cells[${zh}].head.chips) do if c:IsShown() then n = n + 1 end end return n`) === nZones,
       'its strip has an icon for each zone');
     const tip = qa.tipOf(`${L}.cells[${zh}].head.chips[3]`);
     qa.check(/Redridge Mountains/.test(tip) && /Ragefire Chasm/.test(tip), `a locked zone's icon names it and its lock (${tip})`);
@@ -9786,12 +9794,12 @@ const zonesScenario = (ctx, scale) => {
     qa.clickRegion(`${L}.cells[${dh}].head.fold`, 'Hide the dungeons');
     qa.unhover();
     qa.check(qa.lua1('return PuzzlesPeonsDB.settings.foldDungeons') === true, 'Hide folds the Dungeons section');
-    qa.check(qa.lua1(`return #${L}.items`) === 5 && qa.lua1(`return ${L}.items[3].key`) === 'loch_modan',
-      'the list is the two headers and the three zones');
+    qa.check(qa.lua1(`return #${L}.items`) === 2 + nZones && qa.lua1(`return ${L}.items[3].key`) === 'loch_modan',
+      'the list is the two headers and the zones');
     qa.check(plain(qa.lua1(`return ${L}.cells[${dh}].head.fold.label:GetText()`)) === 'Show', 'the button now says Show');
   }
   qa.reload(cov); qa.open(); qa.settle(); toHome(qa);
-  qa.check(qa.lua1(`return #${L}.items`) === 5, 'the fold survives a /reload');
+  qa.check(qa.lua1(`return #${L}.items`) === 2 + nZones, 'the fold survives a /reload');
   // The "Next:" line points at a card in the folded section: a click opens the section and lights the card.
   qa.lua1('PuzzlesPeonsDB.profile.gold = 0; PP_NS.UI.Refresh(); return 1');
   toHome(qa);
@@ -9853,6 +9861,76 @@ const zonesScenario = (ctx, scale) => {
 scenario('zones', 'ZONES (#70) through the real UI: a new player has no sections; the first Elwynn clear names the zones it opened and Home groups into Dungeons and Zones; a header folds its section (kept over a /reload) and a strip icon brings a card back; a zone stage pays 1 Candle and opens the next; the last stage pays 2 and opens nothing', (ctx) => zonesScenario(ctx, 1));
 scenario('zonesSmall', 'the same at UI scale 0.64', (ctx) => zonesScenario(ctx, 0.64));
 
+// ---- Zones (#70, part B): Duskwood and the Wetlands, both opened by the Deadmines' main-stage clear (Core/Zones.lua).
+scenario('zonesB', 'Duskwood and the Wetlands open after the Deadmines, show stage names and Candle rewards, and offer a Book source for the Bluegill Oracle', (ctx) => {
+  const qa = ctx.make({ seed: 7002, uiScale: 0.64, anim: 'minimal' });
+  qa.chooseStarter('murloc');
+  setupTeam(qa, ['murloc_tidecaller', 'murloc_oracle', 'murloc_forager', 'murloc_coastrunner', 'water_elemental'], 25,
+    // An Elwynn clear opens Loch Modan and Silverpine Forest, so Home lists the Zones section (A's grouping).
+    'p.dungeons.duskwood, p.dungeons.wetlands = nil, nil; p.dungeons.elwynn.clears = 1');
+  const H = 'PP_PROBE.screens.home';
+  const P = `${H}.stagePanel`;
+  const view = (key) => {
+    for (let i = 0; i < 12 && !qa.homeCell(key); i++) qa.wheel(`${H}.list`, -1);
+    qa.unhover();
+    return qa.homeCell(key);
+  };
+  toHome(qa);
+  const locked = view('duskwood');
+  qa.check(locked > 0 && qa.containing('Locked: clear The Deadmines first').length > 0, 'Duskwood names its prerequisite');
+  qa.lua1(`local p = PuzzlesPeonsDB.profile
+    p.tutorial.drag, p.tutorial.helperHint = true, true
+    for _, k in ipairs({ "elwynn", "westfall", "ragefire", "deadmines", "shadowfang" }) do
+      p.dungeons[k] = { unlocked = true, clears = 1 }
+      PP_PROBE.clearStages(k)
+    end
+    return 1`);
+  qa.reload(cov); qa.open(); qa.settle();
+  for (const [zone, name, first, next, last, zoneName] of [
+    ['duskwood', 'Raven Hill', 'raven_hill', 'rotting_orchard', "Roland's Doom", 'Duskwood'],
+    ['wetlands', 'Menethil Harbor', 'menethil_harbor', 'dun_modr', 'Grim Batol Foothills', 'The Wetlands'],
+  ]) {
+    const cell = view(zone);
+    qa.check(cell > 0, `${zone} is visible`);
+    qa.clickRegion(`${H}.list.cells[${cell}].stagesChip`, `${zone} stage chip`);
+    const rows = () => qa.lua1(`local out = {} for _, r in ipairs(${P}.rows) do if r:IsShown() then
+      out[#out + 1] = r.stage.name .. ":" .. r.start.label:GetText() end end return table.concat(out, "|")`);
+    qa.check(rows().startsWith(`${name}:Start|`) && rows().endsWith(`|${last}:Locked`), `the zone starts at its first stage (${rows()})`);
+    qa.clickRegion(`${P}.rows[1].start`, `${name} Start`);
+    qa.advance(1500);
+    qa.check(qa.lua1('return PuzzlesPeonsDB.run.stage') === first, `the row starts ${name}`);
+    qa.check(qa.containing(`${zoneName}: ${name}`).length > 0, `the battle header names ${name}`);
+    const result = qa.playRun({ stats: ctx.stats });
+    qa.check(result.result === 'victory', `${name} won in ${result.moves} moves`);
+    qa.check(qa.lua1(`local r = PuzzlesPeonsDB.lastResult
+      for _, g in ipairs(r.currency and r.currency.grants or {}) do
+        if g.source == "firstClear" then return r.unlockedStage == "${next}" and g.amount == 1 end
+      end return false`) === true, 'the win pays 1 Candle and opens the next stage');
+    qa.leaveResults('Continue');
+    if (qa.lua1(`return ${P}:IsShown()`)) qa.clickRegion(`${P}.chip`, 'close stage list');
+    qa.lua1(`PP_PROBE.clearStages("${zone}"); PP_NS.UI.Refresh(); return 1`);
+    view(zone);
+    qa.startDungeon(zone);
+    qa.advance(1500);
+    qa.check(qa.containing(`${zoneName}: ${last}`).length > 0, `the final battle names ${last}`);
+    qa.lua1(`local ns = PP_NS
+      local run = PuzzlesPeonsDB.run
+      run.floor = run.floors
+      for _, enemy in ipairs(run.enemies) do enemy.hp, enemy.dead = 0, true end
+      ns.Game._finishRun(PuzzlesPeonsDB, "victory", {})
+      ns.UI.Show("results")
+      return 1`);
+    qa.advance(1000);
+    qa.check(qa.containing('Next stage open').length === 0, 'the zone result opens no next stage');
+    qa.check(qa.lua1(`local r = PuzzlesPeonsDB.lastResult
+      for _, g in ipairs(r.currency and r.currency.grants or {}) do
+        if g.source == "firstClear" then return g.amount == 2 end
+      end return false`) === true, 'the final clear pays 2 Candles');
+    qa.leaveResults('Continue');
+  }
+  qa.check(qa.lua1(`local place = PP_NS.Book.places(PuzzlesPeonsDB.profile, "bluegill_oracle", true)[1]
+    return place and place.name == "The Wetlands: Menethil Harbor" and place.base == 0.15`) === true, 'the Book points to Menethil Harbor');
+});
 
 const finish = () => {
   console.log('\n== coverage (presented in full / committed)');

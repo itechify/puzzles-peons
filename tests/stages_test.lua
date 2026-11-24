@@ -352,6 +352,72 @@ end)
 
 ------------------------------------------------------------------------ the one-time Candles (DESIGN.md "Candles")
 
+-- #70 part B: Duskwood and the Wetlands (Content/ZonesB.lua) open with the Deadmines' main-stage clear, as Core/Zones.lua
+-- reads it (nothing is written to the save), and pay 1 Candle per stage and 1 more for the zone.
+T.test("side zones open for new and old clears and pay four first-clear Candles apiece", function()
+  local total = 0
+  for _, key in ipairs({ "duskwood", "wetlands" }) do
+    local db = newDb()
+    local d = ns.Dungeons[key]
+    local gate = d.opensAfter
+    T.eq(gate, "deadmines", key .. " opens after the Deadmines")
+    local chainNext = ns.Dungeons[gate].unlock
+    local list = Stages.list(key)
+    T.eq(d.kind, "zone")
+    T.eq(d.continent, "eastern")
+    T.eq(d.unlock, nil)
+    T.eq(d.medals, nil)
+    T.eq(d.heroic, nil)
+    T.eq(#list, 3)
+    T.eq(select(2, Stages.isOpen(db.profile, key, list[1].key)), "locked")
+    db.profile.dungeons[gate] = { unlocked = true, clears = 0 }
+    Stages.markCleared(db.profile.dungeons[gate], gate)
+    local chainWin = winRun(db, gate, nil, 70)
+    T.eq(chainWin.unlocked, chainNext, "the chain still opens its next dungeon")
+    T.ok(ns.Profile.isUnlocked(db.profile, key), "the prerequisite's main stage opens the zone")
+    -- A save from before the zones finds the zone open without a migration, and nothing is granted.
+    local balance = Economy.balance(db)
+    db = Game.init(Util.deepCopy(db))
+    T.eq(Economy.balance(db), balance)
+    T.ok(ns.Profile.isUnlocked(db.profile, key), key .. " is still open after a reload")
+    T.eq(select(2, Stages.isOpen(db.profile, key, list[2].key)), "stageLocked")
+    for i, stage in ipairs(list) do
+      T.ok(#stage.floors >= 2 and #stage.floors <= 3)
+      T.ok(ns.Enemies[stage.floors[#stage.floors].boss].boss)
+      local result = winRun(db, key, stage.key, 70 + i)
+      local amount = 0
+      for _, g in ipairs(result.currency and result.currency.grants or {}) do
+        if g.source == "firstClear" then amount = amount + g.amount end
+      end
+      T.eq(amount, stage.main and 2 or 1)
+      total = total + amount
+      T.eq(result.unlockedStage, list[i + 1] and list[i + 1].key or nil)
+      T.eq(result.unlocked, nil)
+      T.eq(#result.medals, 0)
+      local replay = winRun(db, key, stage.key, 80 + i)
+      T.eq(replay.firstClear, false)
+      for _, g in ipairs(replay.currency and replay.currency.grants or {}) do T.ok(g.source ~= "firstClear") end
+    end
+    T.eq(ns.Zones.candles(key), 4, key .. "'s one-time Candles")
+  end
+  T.eq(total, 8)
+end)
+
+T.test("the Book gives both zone recruits their own stage and base drop chance", function()
+  local p = newDb().profile
+  for _, site in ipairs({
+    { "duskwood", "nightbane_shadow_weaver", "Duskwood: Roland's Doom" },
+    { "wetlands", "bluegill_oracle", "The Wetlands: Menethil Harbor" },
+  }) do
+    local dungeon, key, stage = site[1], site[2], site[3]
+    T.eq(ns.Book.dungeonGroups(key), { dungeon })
+    local place = ns.Book.places(p, key)[1]
+    T.eq({ place.name, place.dungeon, place.base }, { stage, dungeon, 0.15 })
+    T.eq(ns.Creatures[key].rarity, 2)
+    T.eq(ns.Enemies[key].attr, ns.Creatures[key].attr)
+  end
+end)
+
 T.test("the one-time Candle count in DESIGN.md is the content's", function()
   local firstClears, medals = 0, 0
   for _, k in ipairs(ns.DungeonOrder) do
@@ -383,8 +449,9 @@ T.test("the one-time Candle count in DESIGN.md is the content's", function()
   T.ok(text:find(string.format("%d from the zones", zones), 1, true), "and the zones' share")
   -- Wave 4 on the 71 before it: #69's Ragefire Chasm and the Stockade add 19 (2 first clears, 8 medals, 5 lead-up
   -- stages), #67's 7 daily dungeons 7 and #68's Feats 5.
-  -- #70 part A's three zones add 13 (Loch Modan 4, Silverpine Forest 4, Redridge Mountains 5).
-  T.eq({ firstClears, stages, medals, rank, daily, feats, zones, total }, { 27, 19, 33, 11, 7, 5, 13, 115 })
+  -- #70's five zones add 21: part A's 13 (Loch Modan 4, Silverpine Forest 4, Redridge Mountains 5) and part B's 8
+  -- (Duskwood 4, the Wetlands 4).
+  T.eq({ firstClears, stages, medals, rank, daily, feats, zones, total }, { 27, 19, 33, 11, 7, 5, 21, 123 })
 end)
 
 T.test("content: every stage-only enemy has a verified display of its own name and recruits nothing", function()

@@ -1,6 +1,7 @@
-// Zones (#70, part A): Home grouped into Dungeons and Zones (a mid-game player and a veteran, the list scrolled, each section
+// Zones (#70, parts A and B): Home grouped into Dungeons and Zones (a mid-game player and a veteran, the list scrolled, each section
 // folded, a header's icon strip and its tooltip), a zone's stage list, the Results line that names the zones an Elwynn
-// clear opened, and a battle on each zone's painted stage. UI scale 1.0 and 0.64. The server clock is pinned to a Monday.
+// clear opened (and the Deadmines clear that opens Duskwood and the Wetlands), the five zones open, and a battle on each zone's
+// painted stage. UI scale 1.0 and 0.64. The server clock is pinned to a Monday.
 // Usage (repo root): node tools/emulator/build.mjs && node tools/qa/shots_zones.mjs [outDir=_scratch/shots-zones]
 import { launch, openDungeonLua } from './shots_harness.mjs';
 
@@ -8,7 +9,8 @@ const base = process.argv[2] || '_scratch/shots-zones';
 const MON = 1795392000, H = 3600;                       // 2026-11-23, a Monday (the reset is 15:00 UTC)
 const HS = 'PP_SCREEN.home';
 const BS = 'PP_NS.Screens.battle._state()';
-const ZONES = [['loch_modan', 'silver_stream_mine'], ['silverpine', 'pyrewood_village'], ['redridge', 'lake_everstill']];
+const ZONES = [['loch_modan', 'silver_stream_mine'], ['silverpine', 'pyrewood_village'], ['redridge', 'lake_everstill'],
+  ['duskwood', 'raven_hill'], ['wetlands', 'menethil_harbor']];
 let failed = 0;
 for (const scale of [1, 0.64]) {
   const tag = scale === 1 ? '100' : '064';
@@ -64,7 +66,7 @@ for (const scale of [1, 0.64]) {
       for _, e in pairs(p.collection) do e.level = 12 end
       PP_NS.UI.Refresh(); return 1`);
     await h.goHome();
-    // Scroll to the end: the Zones header and the three zone cards.
+    // Scroll to the end: the Zones header and the zone cards.
     await h.wheel(`${HS}.list`, -1, 16);
     await h.adv(300);
     h.expect(await headerCell('zone') > 0 || await cellOf('redridge') > 0, 'the zones are at the end of the list');
@@ -76,10 +78,10 @@ for (const scale of [1, 0.64]) {
       await h.shot('zones-03b-more-tab-tooltip', 150, 340);
       await h.unhover();
     }
-    await h.wheel(`${HS}.list`, 1, 1);
-    await h.adv(300);
+    // Up from the end until the Zones header shows (one row up with three zone cards, more with five).
+    for (let k = 0; k < 8 && !(await headerCell('zone')); k++) { await h.wheel(`${HS}.list`, 1, 1); await h.adv(150); }
     const zc = await headerCell('zone');
-    if (h.expect(zc > 0, 'the Zones header is on screen one row up')) {
+    if (h.expect(zc > 0, 'the Zones header is on screen a few rows up')) {
       await h.hover(`${HS}.list.cells[${zc}].head.chips[3]`);
       await h.adv(200);
       await h.shot('zones-04-strip-tooltip', 150, 340);
@@ -105,13 +107,53 @@ for (const scale of [1, 0.64]) {
     await h.goHome();
     await h.shot('zones-07-both-folded', 250);
     await h.lua('local D = PP_NS.UI.Data; D.setSectionFolded("dungeon", false); D.setSectionFolded("zone", false); PP_NS.UI.Refresh(); return 1');
-    // A veteran: every chain dungeon cleared, all three zones open; Loch Modan's stage list.
+    // Part B: the Deadmines' first clear opens Duskwood and the Wetlands, and Results says so on its unlock line.
+    await h.lua(`local p = PP_NS.db.profile
+      ${openDungeonLua('deadmines')} assert(PP_NS.Game.startRun(PP_NS.db, "deadmines", 4405)); PP_NS.UI.Show("battle"); return 1`);
+    await h.adv(1500);
+    await h.lua(`local ns = PP_NS
+      while ns.db.run do
+        for i, e in ipairs(ns.db.run.enemies) do if not e.dead then if i == 1 then e.hp, e.def = 1, 0; e.recruit = nil else e.dead, e.hp = true, 0 end end end
+        ns.db.run.board = ns.Board.fromRows(ns.Dungeons.elwynn.tutorial.board)
+        ns.Game.submitMove(ns.db, ns.Dungeons.elwynn.tutorial.path)
+      end
+      ns.UI.Show("results"); return 1`);
+    await h.adv(500);
+    h.expect(await grabShown('results', 'timeline'), 'the Results frame');
+    for (let k = 0; k < 40 && await h.lua('return PP_SCREEN.results.timeline and PP_SCREEN.results.timeline:IsPlaying() or false'); k++) await h.adv(250);
+    const dmZones = await h.lua('local r = PP_NS.db.lastResult; return r and r.unlockedZones and table.concat(r.unlockedZones, ",") or ""');
+    h.expect(dmZones === 'duskwood,wetlands', `the first Deadmines clear opens Duskwood and the Wetlands (${dmZones})`);
+    const dmLine = await h.lua(`for _, l in ipairs(PP_SCREEN.results.news or {}) do if l:IsShown() and (l.text:GetText() or ""):find("zones", 1, true) then return l.text:GetText() end end return ""`);
+    h.expect(/Shadowfang Keep, and 2 zones/.test(dmLine), `Results names Shadowfang Keep and the two zones (${dmLine})`);
+    await h.unhover();
+    await h.shot('zones-07b-results-deadmines-zones', 300);
+    await h.lua('PP_NS.Game.ackResult(PP_NS.db); PP_NS.UI.Show("home"); return 1');
+    // A veteran: every chain dungeon cleared, all five zones open; Loch Modan's stage list.
     await h.lua(`local p = PP_NS.db.profile
       for _, k in ipairs(PP_NS.DungeonOrder) do p.dungeons[k] = { unlocked = true, clears = 1, best = 12 }; PP_NS.Stages.markCleared(p.dungeons[k], k) end
       for _, e in pairs(p.collection) do e.level = 25 end
       PP_NS.UI.Refresh(); return 1`);
     await h.goHome();
     await h.shot('zones-08-home-veteran', 250);
+    // The Zones section with all five open: its header and strip, then the cards below it.
+    await h.wheel(`${HS}.list`, -1, 30);
+    await h.adv(300);
+    for (let k = 0; k < 8 && !(await headerCell('zone')); k++) { await h.wheel(`${HS}.list`, 1, 1); await h.adv(150); }
+    const zc5 = await headerCell('zone');
+    if (h.expect(zc5 > 0, 'the Zones header is on screen')) {
+      const chips = await h.lua(`local n = 0 for _, c in ipairs(${HS}.list.cells[${zc5}].head.chips) do if c:IsShown() then n = n + 1 end end return n`);
+      h.expect(chips === 5, `the strip has one icon for each of the five zones (${chips})`);
+      const title = await h.lua(`return ${HS}.list.cells[${zc5}].head.title:GetText() or ""`);
+      h.expect(/^Zones +5$/.test(title.replace(/\|c[0-9a-fA-F]{8}|\|r/g, '')), `the header counts five zones (${title})`);
+      await h.shot('zones-08c-zones-section-five', 250);
+      await h.hover(`${HS}.list.cells[${zc5}].head.chips[5]`);
+      await h.adv(200);
+      await h.shot('zones-08d-strip-tooltip-wetlands', 150, 340);
+      await h.unhover();
+      await h.wheel(`${HS}.list`, -1, 30);
+      await h.adv(300);
+      await h.shot('zones-08e-zones-section-five-end', 250);
+    }
     await h.lua(`${HS}:ShowCard("loch_modan"); return 1`);
     await h.adv(300);
     const lm = await cellOf('loch_modan');
@@ -168,9 +210,9 @@ for (const scale of [1, 0.64]) {
     const lmState = await h.lua(`for _, c in ipairs(${HS}.list.cells) do if c:IsShown() and c.key == "loch_modan" then return c.state:GetText() end end return ""`);
     h.expect(/^Cleared 1 time/.test(lmState), `the Loch Modan card is cleared (${lmState})`);
     await h.shot('zones-16-zone-card-cleared', 250);
-    // The Book, by dungeon: the three zone groups after the chain, and a zone recruit's places named by stage.
+    // The Book, by dungeon: the zone groups after the chain, and a zone recruit's places named by stage.
     await h.lua(`local ns = PP_NS; local p = ns.db.profile
-      for _, k in ipairs({ "stonesplinter_seer", "dalaran_apprentice", "blackrock_shadowcaster" }) do local uid = ns.Profile.addCreature(p, k, 0); p.collection[uid].level = 12 end
+      for _, k in ipairs({ "stonesplinter_seer", "dalaran_apprentice", "blackrock_shadowcaster", "nightbane_shadow_weaver", "bluegill_oracle" }) do local uid = ns.Profile.addCreature(p, k, 0); p.collection[uid].level = 12 end
       ns.UI.Refresh(); return 1`);
     h.expect(await h.evaluate("T.clickText('Book')"), 'Book opens');
     await h.adv(200);
@@ -187,6 +229,12 @@ for (const scale of [1, 0.64]) {
     await h.lua('PP_SCREEN.book:Select("dalaran_apprentice"); PP_SCREEN.book:ShowSelected(); return 1');
     await h.adv(200);
     await h.shot('zones-13b-book-dalaran-apprentice', 250);
+    // Part B's Menethil Harbor recruit, its place named by stage.
+    await h.lua('PP_SCREEN.book:Select("bluegill_oracle"); PP_SCREEN.book:ShowSelected(); return 1');
+    await h.adv(200);
+    const oraclePlaces = await h.lua('return PP_SCREEN.book.detail.places:GetText() or ""');
+    h.expect(/The Wetlands: Menethil Harbor/.test(oraclePlaces), `the Oracle's place names its stage (${oraclePlaces})`);
+    await h.shot('zones-13c-book-bluegill-oracle', 250);
     await h.goHome();
     // A battle on each zone's painted stage.
     for (const [zone, stage] of ZONES) {
@@ -208,8 +256,16 @@ for (const scale of [1, 0.64]) {
     await h.lua(`${BS}.hint:Hide(); return 1`);
     await h.shot('zones-12-battle-redridge-final', 300);
     await h.lua('PP_NS.Game.abandonRun(PP_NS.db); PP_NS.Game.ackResult(PP_NS.db); PP_NS.UI.Show("home"); return 1');
-    // A list of 23 entries (a fixture, not content): eleven copies of Silverpine join the three zones, so the Zones strip
-    // holds 14 entries and overflows into "+N", and the whole list is nine dungeons, fourteen zones and two headers.
+    // The longest zone title: "The Wetlands: Grim Batol Foothills" (the stage alone when it does not fit).
+    await h.lua(`assert(PP_NS.Game.startRun(PP_NS.db, "wetlands", 4406)); PP_NS.UI.Show("battle"); return 1`);
+    await h.adv(1500);
+    const wetText = await h.lua(`return ${BS}.zoneText:GetText()`);
+    h.expect(/Grim Batol Foothills/.test(wetText), `the battle header names Grim Batol Foothills (${wetText})`);
+    await h.lua(`${BS}.hint:Hide(); return 1`);
+    await h.shot('zones-12b-battle-wetlands-final', 300);
+    await h.lua('PP_NS.Game.abandonRun(PP_NS.db); PP_NS.Game.ackResult(PP_NS.db); PP_NS.UI.Show("home"); return 1');
+    // A long list (a fixture, not content): eleven copies of Silverpine join the five zones, so the Zones strip holds 16
+    // entries and overflows into "+N", and the whole list is nine dungeons, sixteen zones and two headers.
     await h.lua(`local ns = PP_NS
       for i = 1, 11 do
         local z = ns.Util.deepCopy(ns.Dungeons.silverpine)
@@ -219,7 +275,7 @@ for (const scale of [1, 0.64]) {
       ns.UI.Refresh(); return 1`);
     await h.goHome();
     const count = await h.lua(`return #${HS}.list.items`);
-    h.expect(count === 25, `the list holds 9 dungeons, 14 zones and 2 headers (${count})`);
+    h.expect(count === 27, `the list holds 9 dungeons, 16 zones and 2 headers (${count})`);
     await h.shot('zones-17-home-23-entries', 250);
     await h.wheel(`${HS}.list`, -1, 30);
     await h.adv(300);
@@ -230,7 +286,7 @@ for (const scale of [1, 0.64]) {
     await h.adv(300);
     const zc2 = await headerCell('zone');
     const more = zc2 > 0 ? await h.lua(`local m = ${HS}.list.cells[${zc2}].head.more; return m:IsShown() and m:GetText() or ""`) : '';
-    h.expect(more === '+3', `the Zones strip overflows into "+3" (${more})`);
+    h.expect(more === '+5', `the Zones strip overflows into "+5" (${more})`);
     await h.shot('zones-19-strip-overflow', 250);
     await h.lua(`local ns = PP_NS; for i = 1, 11 do ns.Dungeons["fixture_zone_" .. i] = nil end
       ns.UI.Data.setSectionFolded("dungeon", false); ns.UI.Refresh(); return 1`);

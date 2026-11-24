@@ -2183,6 +2183,190 @@
       "character/orc/male/orcmale_hd.m2",
       [],
       4014
+    ],
+    [
+      "duskwoodFleshEater",
+      "Flesh Eater",
+      3,
+      987,
+      45,
+      124160,
+      "creature/ghoul/ghoul.m2",
+      [
+        "creature/ghoul/ghoulskinblue.blp"
+      ],
+      0
+    ],
+    [
+      "duskwoodEliza",
+      "Eliza",
+      314,
+      10487,
+      45,
+      124160,
+      "creature/ghoul/ghoul.m2",
+      [
+        "creature/ghoul/ghoulskinblue.blp"
+      ],
+      0
+    ],
+    [
+      "duskwoodLupos",
+      "Lupos",
+      521,
+      11412,
+      73,
+      123388,
+      "creature/direwolf/direwolf.m2",
+      [
+        "creature/direwolf/direwolfskinlightblue.blp",
+        "creature/direwolf/direwolfskinlightbluealpha.blp"
+      ],
+      0
+    ],
+    [
+      "duskwoodFenros",
+      "Fenros",
+      507,
+      11179,
+      44,
+      126511,
+      "creature/worgen/worgen.m2",
+      [
+        "creature/worgen/wargenskinbrown.blp"
+      ],
+      0
+    ],
+    [
+      "nightbaneDarkRunner",
+      "Nightbane Dark Runner",
+      205,
+      736,
+      44,
+      126511,
+      "creature/worgen/worgen.m2",
+      [
+        "creature/worgen/wargenskinblack.blp"
+      ],
+      0
+    ],
+    [
+      "nightbaneShadowWeaver",
+      "Nightbane Shadow Weaver",
+      533,
+      203,
+      44,
+      126511,
+      "creature/worgen/worgen.m2",
+      [
+        "creature/worgen/wargenskinblack.blp"
+      ],
+      0
+    ],
+    [
+      "bluegillWarrior",
+      "Bluegill Warrior",
+      1027,
+      506,
+      31,
+      125024,
+      "creature/murloc/murloc.m2",
+      [
+        "creature/murloc/sahauginskinblue.blp"
+      ],
+      0
+    ],
+    [
+      "bluegillOracle",
+      "Bluegill Oracle",
+      1029,
+      486,
+      31,
+      125024,
+      "creature/murloc/murloc.m2",
+      [
+        "creature/murloc/sahauginskinblue.blp"
+      ],
+      0
+    ],
+    [
+      "wetlandsGobbler",
+      "Gobbler",
+      1259,
+      652,
+      31,
+      125024,
+      "creature/murloc/murloc.m2",
+      [
+        "creature/murloc/sahauginskingray.blp"
+      ],
+      0
+    ],
+    [
+      "dunModrSaboteur",
+      "Dark Iron Saboteur",
+      1052,
+      3490,
+      5408,
+      878772,
+      "character/dwarf/male/dwarfmale_hd.m2",
+      [],
+      1748
+    ],
+    [
+      "dunModrDemolitionist",
+      "Dark Iron Demolitionist",
+      1054,
+      3487,
+      5408,
+      878772,
+      "character/dwarf/male/dwarfmale_hd.m2",
+      [],
+      1745
+    ],
+    [
+      "dunModrBalgaras",
+      "Balgaras the Foul",
+      1364,
+      1398,
+      5408,
+      878772,
+      "character/dwarf/male/dwarfmale_hd.m2",
+      [],
+      145
+    ],
+    [
+      "dragonmawRaider",
+      "Dragonmaw Raider",
+      1034,
+      4916,
+      6838,
+      917116,
+      "character/orc/male/orcmale_hd.m2",
+      [],
+      3145
+    ],
+    [
+      "dragonmawShadowwarder",
+      "Dragonmaw Shadowwarder",
+      1038,
+      4924,
+      6838,
+      917116,
+      "character/orc/male/orcmale_hd.m2",
+      [],
+      3150
+    ],
+    [
+      "dragonmawNekrosh",
+      "Chieftain Nek'rosh",
+      2091,
+      4915,
+      6838,
+      917116,
+      "character/orc/male/orcmale_hd.m2",
+      [],
+      3144
     ]
   ],
   "sequences": {
@@ -7410,6 +7594,26 @@
       "path": "creature/ogre/ogremage.m2",
       "bytes": 1354648,
       "sha256": "fd90249d3f5b824a49ab16e54f16cd4ef8464ada518cb32308e9bd1b531b150e"
+    },
+    "236757": {
+      "path": "interface/icons/achievement_zone_duskwood.blp",
+      "bytes": 3916,
+      "sha256": "53026df38cee550ad7c2da60b72a76a8d160a2ec165a34196ca4c182deccc6ff"
+    },
+    "236853": {
+      "path": "interface/icons/achievement_zone_wetlands_01.blp",
+      "bytes": 6660,
+      "sha256": "d7369fd87c9039ef2419a69f18d0896e3a4c047132539e27c4699f761eb35d9d"
+    },
+    "136140": {
+      "path": "interface/icons/spell_shadow_curseoftounges.blp",
+      "bytes": 6660,
+      "sha256": "3a6396912ef3979f8e7ea1486eba30a0cff5b23cb49bf72e5799cddd4edea844"
+    },
+    "136044": {
+      "path": "interface/icons/spell_nature_healingway.blp",
+      "bytes": 6660,
+      "sha256": "aa5f4226afc5d0d3ca295865cc6f7985d29c5f340d56e9c1151f2884dab88825"
     }
   },
   "anims": {
@@ -7664,7 +7868,11 @@
     "orcWarrior": "interface\\icons\\ability_racial_bloodrage",
     "ogreMage": "interface\\icons\\spell_nature_bloodlust",
     "stockade": "interface\\icons\\achievement_boss_bazil_thredd",
-    "lava": "interface\\icons\\spell_fire_volcano"
+    "lava": "interface\\icons\\spell_fire_volcano",
+    "duskwood": "interface\\icons\\achievement_zone_duskwood",
+    "wetlands": "interface\\icons\\achievement_zone_wetlands_01",
+    "nightbane": "interface\\icons\\spell_shadow_curseoftounges",
+    "bluegill": "interface\\icons\\spell_nature_healingway"
   },
   "textures": {
     "dialogBorder": "interface\\dialogframe\\ui-dialogbox-border",
@@ -8358,6 +8566,111 @@
         "icon": "orcWarrior",
         "npc": 334,
         "display": 6050
+      },
+      {
+        "key": "duskwoodFleshEater",
+        "name": "Flesh Eater",
+        "icon": "undead",
+        "npc": 3,
+        "display": 987
+      },
+      {
+        "key": "duskwoodEliza",
+        "name": "Eliza",
+        "icon": "undead",
+        "npc": 314,
+        "display": 10487
+      },
+      {
+        "key": "duskwoodLupos",
+        "name": "Lupos",
+        "icon": "wolf",
+        "npc": 521,
+        "display": 11412
+      },
+      {
+        "key": "duskwoodFenros",
+        "name": "Fenros",
+        "icon": "worgen",
+        "npc": 507,
+        "display": 11179
+      },
+      {
+        "key": "nightbaneDarkRunner",
+        "name": "Nightbane Dark Runner",
+        "icon": "worgen",
+        "npc": 205,
+        "display": 736
+      },
+      {
+        "key": "nightbaneShadowWeaver",
+        "name": "Nightbane Shadow Weaver",
+        "icon": "nightbane",
+        "npc": 533,
+        "display": 203
+      },
+      {
+        "key": "bluegillWarrior",
+        "name": "Bluegill Warrior",
+        "icon": "murloc",
+        "npc": 1027,
+        "display": 506
+      },
+      {
+        "key": "bluegillOracle",
+        "name": "Bluegill Oracle",
+        "icon": "bluegill",
+        "npc": 1029,
+        "display": 486
+      },
+      {
+        "key": "wetlandsGobbler",
+        "name": "Gobbler",
+        "icon": "murloc",
+        "npc": 1259,
+        "display": 652
+      },
+      {
+        "key": "dunModrSaboteur",
+        "name": "Dark Iron Saboteur",
+        "icon": "darkIron",
+        "npc": 1052,
+        "display": 3490
+      },
+      {
+        "key": "dunModrDemolitionist",
+        "name": "Dark Iron Demolitionist",
+        "icon": "darkIron",
+        "npc": 1054,
+        "display": 3487
+      },
+      {
+        "key": "dunModrBalgaras",
+        "name": "Balgaras the Foul",
+        "icon": "shadow",
+        "npc": 1364,
+        "display": 1398
+      },
+      {
+        "key": "dragonmawRaider",
+        "name": "Dragonmaw Raider",
+        "icon": "peon",
+        "npc": 1034,
+        "display": 4916
+      },
+      {
+        "key": "dragonmawShadowwarder",
+        "name": "Dragonmaw Shadowwarder",
+        "icon": "shadow",
+        "npc": 1038,
+        "display": 4924
+      },
+      {
+        "key": "dragonmawNekrosh",
+        "name": "Chieftain Nek'rosh",
+        "icon": "orcWarrior",
+        "npc": 2091,
+        "display": 4915
       }
     ],
     "icons": {
@@ -8388,7 +8701,11 @@
       "orcWarrior": "ability_racial_bloodrage",
       "ogreMage": "spell_nature_bloodlust",
       "stockade": "achievement_boss_bazil_thredd",
-      "lava": "spell_fire_volcano"
+      "lava": "spell_fire_volcano",
+      "duskwood": "achievement_zone_duskwood",
+      "wetlands": "achievement_zone_wetlands_01",
+      "nightbane": "spell_shadow_curseoftounges",
+      "bluegill": "spell_nature_healingway"
     },
     "sounds": {
       "nagaAggro": "sound/creature/naga/nagaaggro.ogg",
@@ -8472,7 +8789,7 @@
       "gathIlzogg": "#70: orcmale_hd (the mesh of the Twilight Elementalist display). The HD humanoids need a client check."
     }
   },
-  "buildNotes": "Rows added later were read on wowf 1.60.1.71037 (the #55 sounds and kits; the #69 Ragefire Chasm and Stockade displays); every older row regenerated unchanged there.",
+  "buildNotes": "Rows added later were read on wowf 1.60.1.71037 (the #55 sounds and kits; the #69 Ragefire Chasm and Stockade displays); every older row regenerated unchanged there. The #70 zone rows (Loch Modan, Silverpine Forest and Redridge Mountains; Duskwood and the Wetlands, with their four icons) were read on wowf 1.60.1.71091, where every older row regenerated unchanged.",
   "tables": {
     "CreatureDisplayInfo": {
       "fdid": 1108759,
@@ -10193,6 +10510,6 @@
     "listfile.csv": "9f1cb739f386bf345483e9e44151b8cb14c8820a60d02e17893f5cff329ff021",
     "classic.sql.gz": "4f92db520868ab4e566726f68b5b2e380ae781209beaf22237b4f7f04600d0c0",
     "anims.txt": "4832b8e0da45211143acae7c42173fea42732e2acdbf190692725e51b020bfe8",
-    "dungeon_assets.json": "6b4a26331fa7c2e6d1b03c08d408f0fc76a9744e2377b471bed68b35a20789e4"
+    "dungeon_assets.json": "dbdeac3cf0f14986f64729e0f2553dd9d0641a2e7118440df00720ade6560ff1"
   }
 }

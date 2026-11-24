@@ -660,16 +660,21 @@ else
   -- Elwynn, and their L6 and L8 stages are played as Westfall's rows are (each squad alone), their L10 last stage as
   -- Ragefire's (with its Westfall recruit); Redridge opens with Ragefire and is played as the Deadmines' rows are (with
   -- its Deadmines recruit). Labels read "zone:<stage>" (the zone's key for its last stage); the filter "zone:" picks them.
+  -- Part B's Duskwood and the Wetlands (both open after the Deadmines) are played by a player who has reached Shadowfang
+  -- and Blackfathom Deeps: evolved leader and that dungeon's helper on every stage.
   local ZONE_TEAM = { loch_modan = { arrive = "westfall", helper = "ragefire", helperFrom = 9 },
     silverpine = { arrive = "westfall", helper = "ragefire", helperFrom = 9 },
-    redridge = { arrive = "deadmines", helper = "deadmines", helperFrom = 1 } }
+    redridge = { arrive = "deadmines", helper = "deadmines", helperFrom = 1 },
+    duskwood = { arrive = "shadowfang", helper = "shadowfang", helperFrom = 1, evolve = true },
+    wetlands = { arrive = "blackfathom", helper = "blackfathom", helperFrom = 1, evolve = true } }
   for _, z in ipairs(ns.Zones.order()) do
     local t = ZONE_TEAM[z]
     for _, st in ipairs(t and ns.Stages.list(z) or {}) do
       local helped = st.recommended >= t.helperFrom
       for _, starter in ipairs({ "murloc", "kobold", "peon" }) do
         CONFIGS[#CONFIGS + 1] = { starter = starter, dungeon = z, zone = true, stage = (not st.main) and st.key or nil,
-          level = st.recommended, arrive = t.arrive, helper = helped and HELPERS[t.helper][starter] or nil }
+          level = st.recommended, arrive = t.arrive, helper = helped and HELPERS[t.helper][starter] or nil,
+          evolve = t.evolve }
       end
     end
   end

@@ -1291,6 +1291,9 @@ The main stage's key is the dungeon key and its floors, rewards and level are th
 - A zone's last stage names its sub-zone: `Zones.finalName`, used by `UI.Data.placeName`, the run title, Results' place and
   the battle header.
 - Content: `Content/Zones.lua` (part A: Loch Modan, Silverpine Forest, Redridge Mountains), loaded after
-  `Content/RagefireStockade.lua` (it reuses that file's enemy actions); a later zone file sits next to it in the TOC.
+  `Content/RagefireStockade.lua` (it reuses that file's enemy actions), then `Content/ZonesB.lua` (part B: Duskwood and the
+  Wetlands, both `opensAfter = "deadmines"`, with their own recruits' actives and leaders). A zone file only adds entries:
+  enemy, stage and recruit keys and enemy icons are unique across both files.
 - Balance: `tools/sim/sim.lua` adds a row per zone stage and squad after the daily rows ("zone:<stage>", the zone's key for
-  its last stage; filter `"zone:"`), each with the team and arrival of the chain dungeon at that level (`ZONE_TEAM`).
+  its last stage; filter `"zone:"`), each with the team and arrival of the chain dungeon at that level (`ZONE_TEAM`; part
+  B's rows add `evolve = true`, arriving from Shadowfang Keep and Blackfathom Deeps).

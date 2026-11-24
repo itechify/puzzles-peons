@@ -424,3 +424,14 @@ troglodyte, ogre, gnollmelee, gnollcaster, direwolf, worgen, ghoul, banshee, boa
 no new sequence set was recorded. Seven rows reuse a display an earlier row already had (163, 729, 915, 1079, 1305, 5243,
 and 160 twice) under the zone NPC's own name. The Dalaran mages and the Blackrock orcs are HD humanoids and carry the
 same client caveat as every HD humanoid. `verified-assets.json` gained the 44 creature joins.
+
+## Zones, part B (#70)
+
+`dungeon_assets.json` lists 15 more displays for Duskwood and the Wetlands, each the NPC's own Classic `ModelId1`, and four
+icons (`achievement_zone_duskwood`, `achievement_zone_wetlands_01`, and the Nightbane and Bluegill icons). None is a new mesh
+(ghoul, direwolf, worgen, murloc, dwarfmale_hd, orcmale_hd). Five rows reuse a display an earlier row already had (11179
+Wolf Master Nandos, 736 Shadowfang Ragetooth, 203 Shadowfang Wolfguard, 506 Murloc Flesheater, 486 Murloc Minor Oracle)
+under the zone NPC's own name. At integration `build_assets.py` regenerated `AssetIds.lua` from both parts' rows on wowf
+1.60.1.71091 (from the cached DB2 tables in `_scratch/extract`), and every older row came out unchanged; the file's header now
+names 71091. `verified-assets.json` is part A's snapshot extended with part B's 15 creature joins, 4 icons and 4 verified
+files, and the new `dungeon_assets.json` input hash; its `buildNotes` record the build.

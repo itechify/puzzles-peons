@@ -59,8 +59,8 @@ from stage.kit import save  # noqa: E402
 
 DUNGEONS = ["deadmines", "elwynn", "westfall", "shadowfang", "blackfathom", "gnomeregan", "proving_grounds", "ragefire",
             "stockade",
-            # #70: the zones (Content/Zones.lua)
-            "loch_modan", "silverpine", "redridge"]
+            # #70: the zones (Content/Zones.lua, Content/ZonesB.lua)
+            "loch_modan", "silverpine", "redridge", "duskwood", "wetlands"]
 
 
 def wanted(key, only):

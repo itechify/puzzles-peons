@@ -58,6 +58,7 @@ Content\Dungeons.lua
 Content\Items.lua
 Content\RagefireStockade.lua
 Content\Zones.lua
+Content\ZonesB.lua
 Content\TeamBadges.lua
 Content\Evolutions.lua
 Content\EvolutionSkills.lua
