@@ -26,7 +26,8 @@ Progression wave 2 (#67, #68, #69):
 - weekday Elemental Invasions plus the weekend Treasure Goblin's Vault and Darkmoon Faire;
 - a weekly Bounty Board and 21 Feats;
 - Ragefire Chasm (level 9) and the Stockade (level 23) as new stage dungeons. Ragefire's XP is trimmed so new players reach the Deadmines at about 12 to 14.
-The one-time Candle total is 102. Next on roadmap #66: #70, five zones as stage dungeons.
+Zones (#70): Loch Modan, Silverpine, Redridge, Duskwood and the Wetlands are optional stage chains beside the main chain, grouped on Home. The one-time Candle total is 123.
+Next: #73 (the Innkeeper's Ledger and holiday events) and #74 (Commendations). The level-cap decision for content above 25 is waiting on the user.
 Known: the Stockade's first clears leave a new player above Gnomeregan's recommended 24, though creatures cap at 20 or 25 by rarity.
 
 #55 (2026-11-22): the Candle draw is Gizzik's Prize-o-Matic, a crank machine with a capsule show (art by `tools/art/make_prize.py`). Its five new
