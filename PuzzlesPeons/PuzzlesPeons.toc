@@ -116,6 +116,7 @@ UI\Screens\Battle\Supplies.lua
 UI\Screens\Battle\Hints.lua
 UI\Screens\Battle\Sync.lua
 UI\Screens\Battle\TurnCount.lua
+UI\Screens\Battle\Walk.lua
 UI\Screens\Battle\Present.lua
 UI\Screens\Battle\PresentFlow.lua
 UI\Screens\Battle\Board.lua

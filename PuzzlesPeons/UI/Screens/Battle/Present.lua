@@ -101,6 +101,8 @@ local function buildPlan(events)
       end
     elseif ty == "comboTotal" then
       plan.comboMult = ev.mult or 1
+    elseif ty == "floorClear" then
+      plan.walk = true   -- the next floorStart walks on (#59, Battle/Walk.lua)
     elseif ty == "attack" and ev.slot then
       plan.total[ev.slot] = (plan.total[ev.slot] or 0) + (ev.raw or 0)
       spread(ev.attr, Pace.baseOf(ev), plan.inc, ev.slot)
@@ -110,6 +112,7 @@ local function buildPlan(events)
     elseif ty == "active" then
       for _, eff in ipairs(ev.effects or {}) do noteTargets(eff.targets) end
     elseif ty == "enemyDefeated" then
+      if ev.drop then plan.drop = true end   -- a recruit note shows (the floor clear waits for it, #59)
       local t = lastHit[ev.enemy]
       if t then
         plan.defeat[t] = ev
@@ -174,6 +177,7 @@ local function clearPreviews()
     c.glow:SetAlpha(0)
   end
   if TC.rest then TC.rest() end
+  if BU.Walk then BU.Walk.rest() end
 end
 
 function Present.board(ev, seq)

@@ -1712,3 +1712,26 @@ Timing at full animation: the race to the combo value starts 0.12 s after the ba
 setting scales all of it (reduced 0.6, minimal 0.15, about 0.26 s). A click, or a mouse-down on the board, skips to the
 end. "Damage numbers" off hides the enemy hit numbers. The screen loops over the battle's cards, so a team of six works
 the same way.
+
+## Walking between floors and the boss alert (#59)
+
+After a floor clear the team walks on to the next floor. The stage scrolls past in parallax layers: far wall slow,
+middle props faster, floor fastest. The old enemies ride off with the floor, the team cards bob in step, and
+"Floor 3 / 6" slides in from the right, holds and slides out. Then the next enemies step in. The walk takes 1.5 s at full
+animation, and the floor layer moves one stage width (400 px) per walk.
+
+The layers come from `ns.StageArt[dungeonKey].layers`, each `{ tex, width, height, y, speed }`: `tex` is a file in
+`Media/Stage/` (or a full path), `width` and `height` the size it is drawn at, `y` its top below the stage's top, and
+`speed` how far it moves per walk as a share of the floor layer's (1 = the floor, 0.25 = a far wall). A dungeon without an
+entry scrolls its tinted stage texture, with mirrored copies so the edges meet. The offset carries over from walk to walk.
+
+Before every boss floor, including the mid-dungeon bosses (Deadmines floors 3 and 5, Shadowfang and Blackfathom), the
+WARNING plays after the walk: the stage dims, red hazard stripes run along its top and bottom edges with "WARNING  BOSS
+BATTLE", the big WARNING pulses three times with an alarm, and "<Boss name> approaches" shows under it. It holds 2.6 s
+at full animation. The boss then steps in with a short shake, and the BOSS banner and the boss's Aggro voice play as
+before. A floor is a boss floor when its spec in `Content/Dungeons.lua` names a `boss`; the header pip of every such floor
+is red, not only the last one. The Proving Grounds has elites and no boss floor, so it has no alert.
+
+All of it is presentation. A click skips it. The reduced setting scales it by 0.6; the minimal setting keeps a 0.25 s
+walk and shortens the alert to a 0.35 s red flash with WARNING and one alarm, without the stripes. A close or a /reload
+mid-walk shows the committed floor at once.

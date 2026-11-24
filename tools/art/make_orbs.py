@@ -31,6 +31,7 @@ Textures:
   chevron.tga      32x32   white chevron (path guide arrows, strong/weak arrows; rotate)
   bar.tga          128x16  white glossy bar fill (tint)
   stage.tga        256x256 greyscale battle stage backdrop (tint per zone)
+  hazard.tga       64x32   red and dark hazard stripes at 45 degrees, tiling left to right (the boss WARNING bands, #59)
 """
 
 import math
@@ -935,6 +936,27 @@ def make_stage():
     return img.filter(ImageFilter.GaussianBlur(0.6))
 
 
+def make_hazard():
+    """Boss WARNING band (#59): diagonal stripes, warning red and near-black, 16 px each, so the 64 px tile repeats seamlessly
+    side by side (the period divides the width). A soft highlight along the top edge and a shade along the bottom."""
+    W, H = 64 * SS, 32 * SS
+    period = 32 * SS
+    img = Image.new("RGBA", (W, H), (0, 0, 0, 255))
+    px = img.load()
+    for y in range(H):
+        for x in range(W):
+            t = (x + y) % period
+            # Anti-aliased edges: distance to the nearest stripe boundary, in supersampled pixels.
+            d = min(t, period // 2 - t if t < period // 2 else t - period // 2, period - t)
+            red = t < period // 2
+            a = clamp(d / (SS * 0.75))
+            c1, c2 = ((196, 22, 14), (34, 4, 2)) if red else ((34, 4, 2), (196, 22, 14))
+            r, g, b = (c2[k] + (c1[k] - c2[k]) * (0.5 + 0.5 * a) for k in range(3))
+            shade = 1.0 + 0.18 * (1 - y / (H * 0.25)) if y < H * 0.25 else (1.0 - 0.35 * (y - H * 0.75) / (H * 0.25) if y > H * 0.75 else 1.0)
+            px[x, y] = (int(clamp(r * shade, 0, 255)), int(clamp(g * shade, 0, 255)), int(clamp(b * shade, 0, 255)), 255)
+    return img.resize((64, 32), Image.LANCZOS)
+
+
 def main():
     jobs = [(name, (lambda n=name: make_orb(n))) for name in ORBS]
     jobs += [
@@ -943,7 +965,7 @@ def main():
         ("glow", make_glow), ("ring", make_ring), ("flash", make_flash), ("spark", make_spark),
         ("dropshadow", make_shadow), ("cell", make_cell), ("portrait_ring", make_portrait_ring),
         ("badge", make_badge), ("pointer", make_pointer), ("chevron", make_chevron), ("bar", make_bar),
-        ("stage", make_stage),
+        ("stage", make_stage), ("hazard", make_hazard),
     ]
     only = set(sys.argv[1:])
     unknown = only - {name for name, _ in jobs}

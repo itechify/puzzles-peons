@@ -1017,3 +1017,16 @@ previews are presentation-pass hooks; this core patch does not edit those screen
 - Banners still never outlive the turn on the board, but the combo total now holds the sequence for its count
   (`Present.comboTotal`'s step lasts until the last race ends). Measured hold from banner to first hit: 1.8 s full, 1.1 s
   reduced, 0.26 s minimal (scenario `pace58`).
+- `UI/Screens/Battle/Walk.lua` (`BU.Walk`): the parallax layers on the stage frame and the walk and alert steps.
+  `Walk.layersFor(key)` reads `ns.StageArt` at use time (QA injects a fake entry after load); `Walk.apply(key, tint)` is
+  called from `refreshHeader` when the dungeon or its entry changes; copy 1 of the fallback layer is `S.stageBg`, which
+  keeps the zone tint. Layer textures sit on the stage's BACKGROUND sublevels -8..-1 under its shade. `S.walks` counts
+  finished walks so the offset carries on (`Pace.layerOffset(speed, p, period, walked)`).
+- `Present.floorStart` adds the walk step when the log has a `floorClear` (`plan.walk`), the alert step when
+  `Pace.bossFloors(def)[ev.floor]`, then the old step (enemies in, BOSS banner, Aggro) with a short shake on a boss floor.
+  Walk and alert tweens are state tweens, so a skip, a close or `FlushState` put them at rest; a /reload rebuilds from
+  `db.run`, which already holds the new floor.
+- Sound key `bossWarn` resolves to the verified kit `ALARM_CLOCK_WARNING_3` (12889), the move timer's warning too.
+- `BU.clearFloats()` (Effects.lua) fades every floating text still up, except those shown with `style.keepWalk`; the walk and
+  the alert call it so the old floor's numbers stay behind. A floor clear with a recruit note waits 0.85 s (times k) instead of
+  0.25 s so the note can be read first.

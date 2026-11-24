@@ -154,6 +154,9 @@ T.test("layer offsets stay in (-width, 0] and the floor layer moves one stage wi
   T.near(Pace.layerOffset(0.25, 1, 512), -Pace.WALK_DISTANCE * 0.25)
   T.near(Pace.layerOffset(1, 0, 512), 0)
   T.ok(math.abs(Pace.layerOffset(0.5, 0.5, 512)) < math.abs(Pace.layerOffset(1, 0.5, 512)), "slow layers move less")
+  -- The next walk starts where the last one ended.
+  T.near(Pace.layerOffset(0.6, 0, 800, 1), Pace.layerOffset(0.6, 1, 800, 0))
+  T.near(Pace.layerOffset(1, 1, 256, 2), -((3 * Pace.WALK_DISTANCE) % 256))
 end)
 
 T.test("count-up eases from the start value to the end value", function()

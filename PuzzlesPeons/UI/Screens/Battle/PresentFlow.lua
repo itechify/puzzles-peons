@@ -40,6 +40,10 @@ local afterAttacks = BU.afterAttacks
 local buildPlan = BU.buildPlan
 local clearPreviews = BU.clearPreviews
 local landHit = BU.landHit
+local Pace = BU.Pace
+local max = math.max
+local Walk = BU.Walk
+local shake = BU.shake
 
 -- The effect records of an active or a supply (Skills effect vocabulary): board conversions, heal, damage,
 -- delays and the status notes. (x0, y0) = where projectiles start; ownAttr = the user's attribute;
@@ -182,20 +186,35 @@ function Present.supply(ev, seq)
   Battle._presentEffects(ev.effects, seq, x0, y0, nil, nil)
 end
 
--- Floor transitions are short: a note on the stage, then the next enemies slide in. Only a boss
--- floor gets a banner, and it does not hold the input.
+-- Floor transitions (#59): a note on the stage; then, after a clear, the walk to the next floor (Battle/Walk.lua);
+-- before a boss floor (its spec names a boss) the WARNING; then the next enemies step in, a boss with a short shake,
+-- the BOSS banner and its Aggro voice.
 function Present.floorClear(ev, seq)
   local k = animK()
+  -- A recruit dropped this turn: its note gets time to be read before the walk clears the stage.
+  local drop = S.plan and S.plan.drop
   seq:Add(function(instant)
     if instant then return end
     floatText("Floor " .. fmtInt(ev.floor) .. " cleared", CW / 2, STAGE_Y + 96,
-      { size = 18, r = 1, g = 0.85, b = 0.3, rise = 14, hold = 0.35 })
+      { size = 18, r = 1, g = 0.85, b = 0.3, rise = 14, hold = 0.35, keepWalk = true })
     play("floorClear")
-  end, 0.25 * k)
+  end, (drop and 0.85 or 0.25) * k)
 end
 
 function Present.floorStart(ev, seq)
   local k = animK()
+  local vm0 = S.vm
+  local def = ns.Dungeons and vm0 and ns.Dungeons[vm0.dungeon]
+  local bossFloor = Pace.bossFloors(def)[ev.floor] and true or false
+  local bossName
+  for _, e in ipairs(ev.enemies or {}) do
+    if e.boss then
+      local d = enemyDef(e.key)
+      bossName = e.name or (d and d.name) or nil
+    end
+  end
+  if S.plan and S.plan.walk then Walk.addWalk(seq, ev) end
+  if bossFloor then Walk.addAlert(seq, bossName) end
   seq:Add(function(instant)
     if instant then return end
     local vm = S.vm
@@ -208,6 +227,10 @@ function Present.floorStart(ev, seq)
     local boss
     for _, e in ipairs(vm.enemies) do if e.boss then boss = e end end
     if boss then
+      if bossFloor then
+        -- The boss steps in with a short shake as it lands.
+        S.tw:Add(0.01, function() end, function() shake(4, 0.26 * max(k, 0.4)) end, 0.25 * k)
+      end
       banner("BOSS", boss.name or "", 1, 0.3, 0.2, 0.5 + 0.7 * k)
       local d = enemyDef(boss.key)
       creatureSound(d and d.asset, "Aggro")

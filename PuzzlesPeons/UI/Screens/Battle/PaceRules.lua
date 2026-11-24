@@ -9,7 +9,7 @@ local ADDON, ns = ...
 --   Pace.stamps(team, combos, bonus, hpFrac, stages) -> { { slot, label, mult }, ... } the Leader and Helper stamps
 --   Pace.bossFloors(dungeonDef)    -> set of floor numbers that have a boss
 --   Pace.walkTimes(k, mode, boss)  -> { walk, alert, minimal }: seconds of the walk and of the boss alert
---   Pace.layerOffset(speed, p, width) -> x offset of a parallax layer p of the way through a walk
+--   Pace.layerOffset(speed, p, width, walked) -> x offset of a parallax layer p of the way through a walk
 --   Pace.countValue(from, to, p)   -> the number a count-up shows p of the way through
 local BU = ns.BattleUI or {}
 ns.BattleUI = BU
@@ -157,10 +157,11 @@ local function easeInOut(p)
 end
 Pace.easeInOut = easeInOut
 
--- The left edge of the first of a layer's two side-by-side copies: always in (-width, 0], so the pair covers the stage.
-function Pace.layerOffset(speed, p, width)
+-- The left edge of the first of a layer's side-by-side copies: always in (-width, 0], so the copies cover the stage.
+-- walked = walks already done, so the scenery carries on from where the last walk left it.
+function Pace.layerOffset(speed, p, width, walked)
   local w = max(1, tonumber(width) or 1)
-  local d = (tonumber(speed) or 1) * Pace.WALK_DISTANCE * easeInOut(p or 0)
+  local d = (tonumber(speed) or 1) * Pace.WALK_DISTANCE * ((tonumber(walked) or 0) + easeInOut(p or 0))
   local x = -(d % w)
   if x <= -w then x = x + w end
   return x
