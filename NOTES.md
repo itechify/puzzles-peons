@@ -27,7 +27,11 @@ Progression wave 2 (#67, #68, #69):
 - a weekly Bounty Board and 21 Feats;
 - Ragefire Chasm (level 9) and the Stockade (level 23) as new stage dungeons. Ragefire's XP is trimmed so new players reach the Deadmines at about 12 to 14.
 Zones (#70): Loch Modan, Silverpine, Redridge, Duskwood and the Wetlands are optional stage chains beside the main chain, grouped on Home. The one-time Candle total is 123.
-Next: #73 (the Innkeeper's Ledger and holiday events) and #74 (Commendations). The level-cap decision for content above 25 is waiting on the user.
+Wave 6 (#73, #74):
+- the Innkeeper's Ledger, a 7-day login reward;
+- Hallow's End, Winter Veil and the Lunar Festival as event dungeons with limited 3-star recruits;
+- releasing creatures for Commendations, and the Commendation Quartermaster. Duplicates now also arrive as spare copies.
+Next: #78, a whole-game review; #76, Wailing Caverns; #77, Kalimdor with Durotar, the Barrens and Razorfen Kraul. The level-cap decision for content above 25 is waiting on the user.
 Known: the Stockade's first clears leave a new player above Gnomeregan's recommended 24, though creatures cap at 20 or 25 by rarity.
 
 #55 (2026-11-22): the Candle draw is Gizzik's Prize-o-Matic, a crank machine with a capsule show (art by `tools/art/make_prize.py`). Its five new
