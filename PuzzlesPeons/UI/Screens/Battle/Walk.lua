@@ -106,6 +106,12 @@ function W.tint(tint)
   end
 end
 
+-- Puts the scenery at rest after `walks` walks (the floor number less one).
+function W.at(walks)
+  S.walks = math.max(0, tonumber(walks) or 0)
+  W.place(0)
+end
+
 -- Places every layer p of the way through the current walk (S.walks walks done before it).
 function W.place(p)
   local walked = S.walks or 0
@@ -227,8 +233,8 @@ function W.addWalk(seq, ev)
   local k, mode = animK()
   local dur = Pace.walkTimes(k, mode, false).walk
   local function done()
-    S.walks = (S.walks or 0) + 1
-    W.place(0)
+    -- At floor ev.floor the scenery is ev.floor - 1 walks in, the same place Battle._sync puts it (Walk.at).
+    W.at(tonumber(ev.floor) and (ev.floor - 1) or ((S.walks or 0) + 1))
   end
   seq:Add(function(instant)
     if instant then done() return end

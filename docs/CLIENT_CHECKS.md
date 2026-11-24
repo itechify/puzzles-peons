@@ -570,8 +570,13 @@ The displays below come from each Classic NPC and resolve in this build's tables
 
 The drafts were made in the emulator, which has no 3D models: every enemy there is the portrait fallback.
 
-- [ ] The Deadmines layers load from `Media\Stage` (TGA, no extension in the path) and tile with no seam at UI scale 1.0 and 0.64,
-      also while they scroll (bilinear filtering at a tile edge shows no line).
+- [ ] Every dungeon's layers (Elwynn, Westfall, Deadmines, Shadowfang, Blackfathom, Gnomeregan, Proving Grounds) load from
+      `Media\Stage` (TGA, no extension in the path) and tile with no seam at UI scale 1.0 and 0.64, also while they scroll
+      (bilinear filtering at a tile edge shows no line).
+- [ ] A second run in one session opens on floor 1's landmark (the abbey, the windmill, the moonlit window, the temple arch, the
+      cogs, the royal box), not mid-tile where the last run's walks left the scenery.
+- [ ] Readability over the brightest spots: green nature numbers over Gnomeregan's ooze and vents, frost numbers over
+      Blackfathom's glowing water and Shadowfang's moonlight, gold holy numbers over Westfall's sunset and the arena braziers.
 - [ ] Real enemy models stand on the track (feet near y = 122 of the stage), not floating over it or sunk into the plank walk; a big
       boss (Rhahk'Zor) still fits under the banners.
 - [ ] Names, hit numbers (gold holy and WEAK! numbers over a lantern), HP bars, intents and chips stay readable over the art.

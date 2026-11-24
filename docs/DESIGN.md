@@ -1877,7 +1877,9 @@ animation, and the floor layer moves one stage width (400 px) per walk.
 The layers come from `ns.StageArt[dungeonKey].layers`, each `{ tex, width, height, y, speed }`: `tex` is a file in
 `Media/Stage/` (or a full path), `width` and `height` the size it is drawn at, `y` its top below the stage's top, and
 `speed` how far it moves per walk as a share of the floor layer's (1 = the floor, 0.25 = a far wall). A dungeon without an
-entry scrolls its tinted stage texture, with mirrored copies so the edges meet. The offset carries over from walk to walk.
+entry scrolls its tinted stage texture, with mirrored copies so the edges meet. The scenery stands where the run's walks
+have brought it (floor n is n - 1 walks in), so floor 1 of every run shows the start of each layer, and a /reload keeps the
+place.
 
 Before every boss floor, including the mid-dungeon bosses (Deadmines floors 3 and 5, Shadowfang and Blackfathom), the
 WARNING plays after the walk: the stage dims, red hazard stripes run along its top and bottom edges with "WARNING  BOSS
@@ -1897,10 +1899,30 @@ between floors feels like moving through a place: a far wall that drifts slowly,
 enemies stand on, which moves with the camera. The art keeps the stage dark where text sits (names, hit numbers, HP
 bars, intents), with the brightest spots (lanterns) small, so the numbers stay readable over them.
 
-- **The Deadmines** (drafts, for approval before the other six): hewn rock with a timber lintel, posts and braces,
-  hanging lanterns that light the rock round them, and a cave mouth onto the cove with the Defias ship at anchor under
-  moonlight; in the middle, Defias banners, ore carts, crates, barrels and tools, and a lantern on a crate; the floor
-  is a mine track in ballast with a plank walk in front that falls into shadow.
+Every dungeon is painted, all in the Deadmines' approved style, with its landmark in the first 400 px so floor 1
+opens on it:
+
+- **Elwynn Forest:** dusk over oak and pine silhouettes with Northshire Abbey in the distance; oaks, split-rail fences, lamp
+  posts, a Goldshire signpost and a hay cart; the Goldshire road (ruts and cobbles) with dark grass and flowers in front.
+- **Westfall:** a sky just after sunset over striped fields, a windmill with torn sails and a second one far off; wheat,
+  a scarecrow, pumpkins, hay bales, a slumped harvest golem and a farmhouse the Defias burned, still smouldering; a farm
+  track with a ploughed field in front.
+- **The Deadmines:** layered rock ledges with a timber lintel, posts and braces, hanging lanterns that light the rock round
+  them, and a cave mouth onto the cove with the Defias ship at anchor under moonlight; in the middle, Defias banners,
+  ore carts, crates, barrels and tools, and a lantern on a crate; the floor is a mine track in ballast with a plank walk
+  in front that falls into shadow, with a lifted board, a broken one over a hole, puddles and spilled rubble.
+- **Shadowfang Keep:** a grey-blue hall with a vaulted ceiling, gothic windows onto the Silverpine night (a full moon in
+  one), cobwebs and cold-flame sconces; worgen banners, armour, candelabras, a coffin and overturned furniture; a dark red
+  runner along the flagstones with cracked stones and bones in front.
+- **Blackfathom Deeps:** a flooded teal cavern with the drowned temple's great arch (a crescent keystone, a glowing pool
+  inside) and broken columns; fluted columns, a fallen priestess of Elune, kelp, coral and glowing mushrooms; drowned
+  flagstones with glowing puddles and a step down to submerged sand.
+- **Gnomeregan:** riveted steel walls, girders, a pipe bundle, gauges, lamps and two meshing brass cogs, with vents leaking
+  a faint green glow; pipe runs with valves, a broken robot, toxic drums, a control panel and a boiler; a bar-grate walkway
+  with hazard edging and a puddle of green ooze, then dark deck plates.
+- **The Proving Grounds:** a torchlit grandstand with its crowd under a dusk sky, Stormwind banners and the royal box; the
+  arena wall with shields, a gatehouse, braziers, training dummies, weapon racks and target butts; raked sand with a chalk
+  start line, footprints and straw.
 - Speeds: far 0.25, middle 0.6, floor 1 (the battle prototype's ratios). The floor moves one stage width (400 px) per
   walk, so the far wall moves 100 px and the props 240 px.
 - The stage's light black shade covers only the plain tinted stage. Painted scenery shows at full strength: it is dark

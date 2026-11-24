@@ -9097,7 +9097,8 @@ scenario('rank65', 'Adventurer Rank, offline Rested, Results and the added loado
   qa.check(qa.exact('Rank 1').length === 1, 'Home starts at Rank 1');
   qa.check(qa.tipOf(bar).includes('Rank 5 unlocks +1 Candle'), 'the rank tooltip names the first milestone');
   qa.unhover();
-  qa.lua1(`local p = PuzzlesPeonsDB.profile; p.tutorial.drag = true
+  // #64: the Elwynn card plays its main stage (the 340 base XP below is the main stage's).
+  qa.lua1(`local p = PuzzlesPeonsDB.profile; p.tutorial.drag = true; PP_PROBE.clearStages("elwynn")
     p.adventurerRank.xp = PP_NS.Rank.threshold(20) - 150; return 1`);
   qa.w.logout();
   qa.w.advanceServerTime(8 * 3600);
@@ -9166,6 +9167,60 @@ scenario('rank65', 'Adventurer Rank, offline Rested, Results and the added loado
   qa.check(qa.lua1(welcome), 'one Welcome back grant covers the legacy milestones');
   qa.reload(cov);
   qa.check(qa.lua1(welcome), 'reload leaves the Welcome back grant alone');
+});
+
+scenario('stage60', 'THE PAINTED STAGES (#60) through the real UI: every dungeon\'s run shows its own three painted layers (far, mid, floor) with no shade over them, each at the start of its tile on floor 1, where the dungeon paints its landmark; after a walk the scenery has moved on, and the next run starts back at the landmark', (ctx) => {
+  const qa = ctx.make({ seed: 6001, uiScale: 1 });
+  qa.chooseStarter('kobold');
+  setupTeam(qa, ['fire_elemental', 'water_elemental', 'earth_elemental', 'human_peasant', 'defias_bandit'], 30);
+  // #64: setupTeam's unlockAll clears every lead-up stage; drop those records so each card plays its first stage.
+  qa.lua1('local p = PuzzlesPeonsDB.profile; for _, k in ipairs(PP_NS.DungeonOrder) do p.dungeons[k] = p.dungeons[k] or { clears = 0 }; p.dungeons[k].unlocked = true; p.dungeons[k].stages = nil end; return 1');
+  const xs = () => qa.lua1(`local S = PP_NS.Screens.battle._state(); local o = {}
+    for li = 1, #S.layers do local _, _, _, x = S.layerTex[li][1]:GetPoint(1); o[li] = string.format("%.1f", x) end return table.concat(o, ",")`);
+  const keys = qa.lua1('return table.concat(PP_NS.DungeonOrder, ",")').split(',');
+  qa.check(keys.length === 7, `seven dungeons (${keys.length})`);
+  for (const key of keys) {
+    if (!qa.startDungeon(key)) { if (qa.runExists()) { abandonRun(qa); qa.leaveResults('Continue'); } continue; }
+    const look = qa.lua1(`local S = PP_NS.Screens.battle._state(); local o = {}
+      for li, l in ipairs(S.layers) do o[li] = (l.tex:match("([%w_]+)$") or "?") .. (S.layerTex[li][1]:IsShown() and "" or "(hidden)") end
+      return (S.layersPainted and "painted" or "fallback") .. ":" .. (S.stageShade:IsShown() and "shade" or "clear") .. ":" .. table.concat(o, ",")`);
+    qa.check(look === `painted:clear:${key}_far,${key}_mid,${key}_floor`, `${key}: its own painted layers, no shade (${look})`);
+    qa.check(xs() === '0.0,0.0,0.0', `${key}: floor 1 shows the start of every layer (${xs()})`);
+    // #64: a new profile's card plays the dungeon's first stage, so this is a stage run on its parent dungeon's art.
+    const stageKey = qa.lua1('return tostring(PuzzlesPeonsDB.run.stage)');
+    qa.check(key === 'proving_grounds' || stageKey !== 'nil', `${key}: the card played a lead-up stage (${stageKey})`);
+    if (key === 'deadmines') {
+      // One walk moves the far wall 0.25 x 400, the props 0.6 x 400 and the floor 400 px (tiles 1024, 1024, 512 wide).
+      paceKillFloor(qa);
+      walkWatch(qa);
+      qa.check(qa.lua1('return PuzzlesPeonsDB.run.floor') === 2 && xs() === '-100.0,-240.0,-400.0', `deadmines: after the walk the scenery has moved on one walk (${xs()})`);
+      // A click mid-walk skips to floor 3 with the scenery two walks in.
+      paceKillFloor(qa);
+      walkWatch(qa, { until: (st) => st.lab !== '' });
+      qa.clickRegion('PP_NS.Screens.battle._state().skip', 'the skip catcher');
+      qa.advance(300);
+      qa.check(qa.lua1('return PuzzlesPeonsDB.run.floor') === 3 && xs() === '-200.0,-480.0,-288.0', `deadmines: skipped mid-walk, two walks in (${xs()})`);
+      // #64: the next stage and the main stage start on floor 1 at the landmark too, on the Deadmines' layers.
+      abandonRun(qa);
+      qa.leaveResults('Continue');
+      for (const [setup, want] of [[`local p = PuzzlesPeonsDB.profile.dungeons.deadmines; p.stages = p.stages or {}
+          p.stages[PP_NS.Stages.list("deadmines")[1].key] = { clears = 1 }; return 1`, 'stage 2'],
+        ['PP_PROBE.clearStages("deadmines"); return 1', 'the main stage']]) {
+        qa.lua1(setup);
+        qa.check(qa.startDungeon('deadmines'), `deadmines: ${want} starts`);
+        const at = qa.lua1(`local r = PuzzlesPeonsDB.run; local S = PP_NS.Screens.battle._state()
+          return tostring(r.stage) .. ":" .. r.floor .. ":" .. (S.layers[1].tex:match("([%w_]+)$") or "?")`);
+        qa.check(at.endsWith(':1:deadmines_far') && xs() === '0.0,0.0,0.0', `deadmines ${want}: floor 1 at the landmark (${at}; ${xs()})`);
+        if (want === 'the main stage') qa.check(at.startsWith('nil:'), `the main stage has no stage key (${at})`);
+        abandonRun(qa);
+        qa.leaveResults('Continue');
+      }
+      continue;
+    }
+    abandonRun(qa);
+    qa.leaveResults('Continue');
+  }
+  qa.harvest('stage60');
 });
 
 const finish = () => {

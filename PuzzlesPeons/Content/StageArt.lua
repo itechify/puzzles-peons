@@ -17,12 +17,56 @@ local ADDON, ns = ...
 
 local DIR = "Interface\\AddOns\\PuzzlesPeons\\Media\\Stage\\"
 
+-- Every dungeon has the same three layers at the same places (tools/art/make_stage.py), so the feet line and the
+-- text zones need no per-dungeon tuning.
 ns.StageArt = {
+  elwynn = {
+    layers = {
+      { tex = DIR .. "elwynn_far", width = 1024, height = 128, y = 0, speed = 0.25 },
+      { tex = DIR .. "elwynn_mid", width = 1024, height = 128, y = 0, speed = 0.6 },
+      { tex = DIR .. "elwynn_floor", width = 512, height = 128, y = 88, speed = 1 },
+    },
+  },
+  westfall = {
+    layers = {
+      { tex = DIR .. "westfall_far", width = 1024, height = 128, y = 0, speed = 0.25 },
+      { tex = DIR .. "westfall_mid", width = 1024, height = 128, y = 0, speed = 0.6 },
+      { tex = DIR .. "westfall_floor", width = 512, height = 128, y = 88, speed = 1 },
+    },
+  },
   deadmines = {
     layers = {
       { tex = DIR .. "deadmines_far", width = 1024, height = 128, y = 0, speed = 0.25 },
       { tex = DIR .. "deadmines_mid", width = 1024, height = 128, y = 0, speed = 0.6 },
       { tex = DIR .. "deadmines_floor", width = 512, height = 128, y = 88, speed = 1 },
+    },
+  },
+  shadowfang = {
+    layers = {
+      { tex = DIR .. "shadowfang_far", width = 1024, height = 128, y = 0, speed = 0.25 },
+      { tex = DIR .. "shadowfang_mid", width = 1024, height = 128, y = 0, speed = 0.6 },
+      { tex = DIR .. "shadowfang_floor", width = 512, height = 128, y = 88, speed = 1 },
+    },
+  },
+  blackfathom = {
+    layers = {
+      { tex = DIR .. "blackfathom_far", width = 1024, height = 128, y = 0, speed = 0.25 },
+      { tex = DIR .. "blackfathom_mid", width = 1024, height = 128, y = 0, speed = 0.6 },
+      { tex = DIR .. "blackfathom_floor", width = 512, height = 128, y = 88, speed = 1 },
+    },
+  },
+  gnomeregan = {
+    layers = {
+      { tex = DIR .. "gnomeregan_far", width = 1024, height = 128, y = 0, speed = 0.25 },
+      { tex = DIR .. "gnomeregan_mid", width = 1024, height = 128, y = 0, speed = 0.6 },
+      { tex = DIR .. "gnomeregan_floor", width = 512, height = 128, y = 88, speed = 1 },
+    },
+  },
+  proving_grounds = {
+    layers = {
+      { tex = DIR .. "proving_grounds_far", width = 1024, height = 128, y = 0, speed = 0.25 },
+      { tex = DIR .. "proving_grounds_mid", width = 1024, height = 128, y = 0, speed = 0.6 },
+      { tex = DIR .. "proving_grounds_floor", width = 512, height = 128, y = 88, speed = 1 },
     },
   },
 }
