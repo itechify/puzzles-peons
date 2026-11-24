@@ -14,14 +14,14 @@ local tooltipShow = BU.tooltipShow
 local tooltipHide = BU.tooltipHide
 local solid = BU.solid
 
--- Up to two supply buttons at the ends of the team HP bar (refreshSupplies shows them and insets the bar).
+-- Supplies flank the team HP bar. The third slot sits next to the first.
 local function buildSupplies(s)
   s.supplyBtns = {}
-  for idx = 1, 2 do
+  for idx = 1, 3 do
     local b = CreateFrame("Button", nil, s.inner)
     b:SetSize(SUP, SUP)
-    if idx == 1 then
-      b:SetPoint("TOPLEFT", s.inner, "TOPLEFT", 6, -(HP_Y - 2))
+    if idx ~= 2 then
+      b:SetPoint("TOPLEFT", s.inner, "TOPLEFT", 6 + (idx == 3 and SUP + 4 or 0), -(HP_Y - 2))
     else
       b:SetPoint("TOPRIGHT", s.inner, "TOPLEFT", CW - 6, -(HP_Y - 2))
     end
@@ -50,9 +50,10 @@ end
 local function refreshSupplies()
   local s = S
   local list = s.vm and s.vm.supplies
-  local n = list and min(2, #list) or 0
+  local n = list and min(#s.supplyBtns, #list) or 0
   local barW = CW - 12
   if n > 0 then barW = CW - 12 - 2 * (SUP + 4) end
+  if n > 2 then barW = barW - 2 * (SUP + 4) end
   s.hp:SetBarWidth(barW)
   s.hp:ClearAllPoints()
   s.hp:SetPoint("TOPLEFT", s.inner, "TOPLEFT", floor((CW - barW) / 2), -HP_Y)
@@ -60,8 +61,7 @@ local function refreshSupplies()
   s.debuffChips:SetWidth(side)
   s.buffChips:SetWidth(side)
   s.view:SetTimerWidth(barW)
-  for idx = 1, 2 do
-    local b = s.supplyBtns[idx]
+  for idx, b in ipairs(s.supplyBtns) do
     local entry = list and list[idx]
     if entry then
       local def = ns.Supplies and ns.Supplies[entry.key]

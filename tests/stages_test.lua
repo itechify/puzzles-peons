@@ -1,6 +1,6 @@
 local T, ns = ...
 -- Stages inside dungeons (#64): the content shape, the unlock chain, what a lead-up stage pays and keeps, the main
--- stage as the dungeon it was, Save v10 and the one-time Candle count DESIGN.md quotes.
+-- stage as the dungeon it was, Save v10 and the one-time Candle count DESIGN.md quotes (rank milestones included, #65).
 local Game, Board, Stages, Util, Save, Economy = ns.Game, ns.Board, ns.Stages, ns.Util, ns.Save, ns.Economy
 
 local TUTORIAL_BOARD = ns.Dungeons.elwynn.tutorial.board
@@ -308,13 +308,19 @@ T.test("the one-time Candle count in DESIGN.md is the content's", function()
     if type(d.heroic) == "table" and d.heroic.medal then medals = medals + Economy.SOURCES.medal.amount end
   end
   local stages = Stages.leadUpCount() * Stages.FIRST_CLEAR_CANDLES
-  local total = firstClears + medals + stages
+  -- #65: Adventurer Rank's milestones pay one-time Candles too (outside the weekly caps).
+  local rank = 0
+  for _, m in ipairs(ns.Rank.MILESTONES) do rank = rank + m.candles end
+  local total = firstClears + medals + stages + rank
   local f = assert(io.open("docs/DESIGN.md", "r"))
   local text = f:read("*a")
   f:close()
   local quoted = text:match("hold (%d+) Candles once")
   T.eq(tonumber(quoted), total, "DESIGN.md quotes the one-time total")
   T.ok(text:find(string.format("%d from stage first clears", stages), 1, true), "and the stages' share")
+  T.ok(text:find(string.format("%d from rank milestones", rank), 1, true), "and the rank milestones' share")
+  T.ok(text:find(string.format("That is %d draws", math.floor(total / ns.Economy.PRICE.draw)), 1, true), "and the draws it buys")
+  T.eq({ firstClears, stages, medals, rank, total }, { 21, 14, 25, 11, 71 })
 end)
 
 T.test("content: every stage-only enemy has a verified display of its own name and recruits nothing", function()

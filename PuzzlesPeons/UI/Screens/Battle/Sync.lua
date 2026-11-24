@@ -61,7 +61,7 @@ function Battle._sync(animateEnemies)
     for k = 1, #s.cards do s.cards[k]:Hide() end
     for _, e in ipairs(s.emptySlots or {}) do e:Hide() end
     s.hp:Hide()
-    for idx = 1, 2 do s.supplyBtns[idx]:Hide() end
+    for _, button in ipairs(s.supplyBtns) do button:Hide() end
     for _, v in pairs(s.views or {}) do v.frame:Hide() end
     s.view.frame:Hide()
     if ns.UI and ns.UI.SetBoardCell then ns.UI.SetBoardCell(nil) end

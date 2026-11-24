@@ -271,6 +271,17 @@ end
 
 ------------------------------------------------------------------------ earning
 
+-- Rank pays once when its permanent EXP crosses a milestone. Its owning commit is the guard,
+-- so the aggregate grant needs neither an expiring key nor a weekly allowance.
+function Economy.grantRank(profile, source, amount, rank, now)
+  if amount <= 0 then return nil end
+  local e = state({ profile = profile }, true)
+  local t = tick(e, (clockOf(now)))
+  local events = {}
+  credit(e, e.week, source, nil, amount, t, string.format("%d", rank), events)
+  return events[1]
+end
+
 -- Pays `amount` for `source`, once per `key` while the key lives. opts: { detail, life }.
 -- Returns events ({ type = "currency", amount, source, detail, balance, family, n } and, when a weekly
 -- cap is reached, { type = "currencyCap", family, n }), or an empty list (a cap notice at most) plus a

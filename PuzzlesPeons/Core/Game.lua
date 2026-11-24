@@ -322,6 +322,7 @@ local function finishRun(db, result, events, opts)
       if type(k) == "string" and n and n > 0 then p.pity[k] = (tonumber(p.pity[k]) or 0) + math.floor(n) end
     end
   end
+  xp = ns.Rank.commit(db, rewards, after, opts.now) -- Rank uses base XP, then Rested can raise creature XP.
   -- XP to every team member still in the collection (slot order).
   if type(run.team) == "table" then
     for _, m in ipairs(run.team) do
@@ -1131,7 +1132,7 @@ function Game.setTeamSlot(db, teamIdx, slot, uid)
   if type(slot) ~= "number" or slot < 1 or slot > ns.Profile.TEAM_SIZE or slot ~= math.floor(slot) then
     return false, "badSlot"
   end
-  if not ns.Profile.validTeam(teamIdx) then return false, "badTeam" end
+  if not ns.Profile.validTeam(teamIdx, p) then return false, "badTeam" end
   local team = p.teams[teamIdx] or {}
   if uid == nil then
     if slot == 1 then return false, "leaderRequired" end
@@ -1156,13 +1157,13 @@ end
 
 ------------------------------------------------------------------------ saved teams
 
--- The saved teams for the team tabs, one record per place (Profile.MAX_TEAMS of them):
+-- The saved teams for the team tabs, one record per available place:
 -- { index, active, empty, count, leader = creatureKey|nil, members = { { slot, uid, key } } }.
 -- members are in slot order and hold only creatures this build knows; leader is the slot-1 creature.
 function Game.teams(db)
   local p = db.profile
   local out = {}
-  for t = 1, ns.Profile.MAX_TEAMS do
+  for t = 1, ns.Profile.teamCount(p) do
     local team = type(p.teams[t]) == "table" and p.teams[t] or {}
     local rec = { index = t, active = t == p.activeTeam, empty = ns.Profile.teamEmpty(p, t), members = {} }
     for slot = 1, ns.Profile.TEAM_SIZE do
@@ -1183,7 +1184,7 @@ end
 -- the active team always has someone in it). Returns true or false, reason.
 function Game.setActiveTeam(db, teamIdx)
   local p = db.profile
-  if not ns.Profile.validTeam(teamIdx) then return false, "badTeam" end
+  if not ns.Profile.validTeam(teamIdx, p) then return false, "badTeam" end
   if teamIdx == p.activeTeam then return true end
   if db.run then return false, "inRun" end
   if ns.Profile.teamEmpty(p, teamIdx) then return false, "emptyTeam" end
@@ -1195,7 +1196,7 @@ end
 -- Returns true or false, reason ("badTeam", also for from == to; "inRun"; "emptyTeam" when `from` is empty).
 function Game.copyTeam(db, from, to)
   local p = db.profile
-  if not (ns.Profile.validTeam(from) and ns.Profile.validTeam(to)) or from == to then return false, "badTeam" end
+  if not (ns.Profile.validTeam(from, p) and ns.Profile.validTeam(to, p)) or from == to then return false, "badTeam" end
   if db.run then return false, "inRun" end
   if ns.Profile.teamEmpty(p, from) then return false, "emptyTeam" end
   local src, copy = p.teams[from], {}
@@ -1210,14 +1211,14 @@ end
 -- Returns true or false, reason ("badTeam" | "inRun" | "lastTeam").
 function Game.clearTeam(db, teamIdx)
   local p = db.profile
-  if not ns.Profile.validTeam(teamIdx) then return false, "badTeam" end
+  if not ns.Profile.validTeam(teamIdx, p) then return false, "badTeam" end
   if db.run then return false, "inRun" end
   if teamIdx == p.activeTeam then
     local nxt
     for t = teamIdx - 1, 1, -1 do
       if not ns.Profile.teamEmpty(p, t) then nxt = t break end
     end
-    for t = teamIdx + 1, ns.Profile.MAX_TEAMS do
+    for t = teamIdx + 1, ns.Profile.teamCount(p) do
       if nxt then break end
       if not ns.Profile.teamEmpty(p, t) then nxt = t end
     end
@@ -1420,18 +1421,19 @@ end
 function Game.setLoadout(db, list)
   local p = db.profile
   if type(list) ~= "table" then return false, "badLoadout" end
+  local cap = ns.Profile.loadoutMax(p)
   local keys, need = {}, {}
-  for i = 1, ns.Profile.LOADOUT_MAX + 1 do
+  for i = 1, cap + 1 do
     local k = list[i]
     if k ~= nil then
-      if #keys >= ns.Profile.LOADOUT_MAX then return false, "tooMany" end
+      if #keys >= cap then return false, "tooMany" end
       if type(k) ~= "string" or not ns.Supplies[k] then return false, "unknown" end
       keys[#keys + 1] = k
       need[k] = (need[k] or 0) + 1
     end
   end
   for k in pairs(list) do
-    if type(k) ~= "number" or k < 1 or k > ns.Profile.LOADOUT_MAX + 1 or k ~= math.floor(k) then
+    if type(k) ~= "number" or k < 1 or k > cap + 1 or k ~= math.floor(k) then
       return false, "badLoadout"
     end
   end

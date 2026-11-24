@@ -595,3 +595,14 @@ The emulator draws every enemy as its portrait, and only some client icons exist
 - [ ] A stage run: the battle header reads "Westfall: Jangolode Mine" (or the stage alone when that is too wide), the
       floor pips mark the stage's boss floor, and the boss alert names the stage's boss. The result title and the "Next
       stage open" line fit.
+
+## Adventurer Rank (#65)
+
+- [ ] At UI scales 0.64 and 1.0, verify the rank bar sits beside Candles even with a five-digit balance. Hover the bar
+      to read the next milestone and Rested reserve.
+- [ ] Log out for at least 8 hours and reopen Home. The bar shows blue. Finish a run with XP and check the creature
+      XP and Rank EXP in the Results tooltip. An immediate `/reload` keeps the reserve and the committed award.
+- [ ] Check the rank-up news on a crowded first clear. At Rank 20 pack three supplies and use the third in battle.
+      At Rank 30 fill all seven saved team tabs and verify Clear, team selection and the Home team strip.
+- [ ] Load a pre-Rank veteran save, check the single Welcome back grant in the Candle ledger, then reload and check
+      the balance again.

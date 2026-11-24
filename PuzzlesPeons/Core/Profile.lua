@@ -12,7 +12,11 @@ ns.Profile = Profile
 Profile.TEAM_SIZE = 5     -- own slots in a saved team
 Profile.HELPER_SLOT = 6   -- the borrowed helper's place at the right end of a team row
 Profile.ROW_SIZE = 6      -- the most members a run can have: five own creatures and the helper
-Profile.MAX_TEAMS = 5     -- saved teams: profile.teams always holds this many tables (an empty one is a free place)
+Profile.MAX_TEAMS = 5     -- starting number of saved teams
+
+function Profile.teamCount(p)
+  return Profile.MAX_TEAMS + ns.Rank.slotBonus(p, "teams")
+end
 
 function Profile.new()
   return {
@@ -104,7 +108,11 @@ function Profile.repairSeen(p)
   return p.seen
 end
 
-Profile.LOADOUT_MAX = 2  -- supplies brought on a run
+Profile.LOADOUT_MAX = 2  -- starting supply loadout size
+
+function Profile.loadoutMax(p)
+  return Profile.LOADOUT_MAX + ns.Rank.slotBonus(p, "supplies")
+end
 Profile.BAG_MAX = 99     -- of each supply in the bag
 
 -- Cleans the bag: string keys, positive integer counts (capped at BAG_MAX). Unknown keys (a newer
@@ -122,13 +130,14 @@ function Profile.repairBag(bag)
   return bag
 end
 
--- Cleans the loadout: a list of at most LOADOUT_MAX string keys (holes and non-strings dropped).
-function Profile.repairLoadout(list)
+-- Cleans the loadout up to the profile's capacity (holes and non-strings dropped).
+function Profile.repairLoadout(list, p)
   local out = {}
   if type(list) ~= "table" then return out end
-  for i = 1, Profile.LOADOUT_MAX + 4 do
+  local cap = Profile.loadoutMax(p)
+  for i = 1, cap + 4 do
     local k = list[i]
-    if type(k) == "string" and #out < Profile.LOADOUT_MAX then out[#out + 1] = k end
+    if type(k) == "string" and #out < cap then out[#out + 1] = k end
   end
   return out
 end
@@ -171,9 +180,9 @@ function Profile.pityCopy(p)
   return out
 end
 
--- Is this a saved-team index (an integer from 1 to MAX_TEAMS)?
-function Profile.validTeam(teamIdx)
-  return type(teamIdx) == "number" and teamIdx >= 1 and teamIdx <= Profile.MAX_TEAMS and teamIdx == math.floor(teamIdx)
+-- A saved-team index, using the starting count when no profile is supplied.
+function Profile.validTeam(teamIdx, p)
+  return type(teamIdx) == "number" and teamIdx >= 1 and teamIdx <= Profile.teamCount(p) and teamIdx == math.floor(teamIdx)
 end
 
 -- A team with no creature of the collection in any slot is empty: a free place for a new team.
@@ -215,9 +224,6 @@ function Profile.repair(p)
   if type(p.nextUid) ~= "number" or p.nextUid <= maxUid then p.nextUid = maxUid + 1 end
   if type(p.nextRunId) ~= "number" or p.nextRunId < 1 then p.nextRunId = 1 end
   if type(p.teams) ~= "table" then p.teams = {} end
-  for t = 1, Profile.MAX_TEAMS do
-    if type(p.teams[t]) ~= "table" then p.teams[t] = {} end
-  end
   for t, team in pairs(p.teams) do
     if type(team) ~= "table" then
       p.teams[t] = {}
@@ -230,7 +236,6 @@ function Profile.repair(p)
       end
     end
   end
-  if not Profile.validTeam(p.activeTeam) then p.activeTeam = 1 end
   if type(p.items) ~= "table" then p.items = {} end
   for key, item in pairs(ns.Items or {}) do
     if item.kind == "material" and p.items[key] ~= nil then
@@ -273,9 +278,14 @@ function Profile.repair(p)
   p.contract = Profile.repairContract(p.contract)
   p.medals = Profile.repairMedals(p.medals)
   p.bag = Profile.repairBag(p.bag)
-  p.loadout = Profile.repairLoadout(p.loadout)
   -- Candles (Core/Economy.lua): optional, nil until the first one is earned.
   if p.economy ~= nil and ns.Economy then p.economy = ns.Economy.repair(p.economy) end
+  ns.Rank.repair(p)
+  for t = 1, Profile.teamCount(p) do
+    if type(p.teams[t]) ~= "table" then p.teams[t] = {} end
+  end
+  if not Profile.validTeam(p.activeTeam, p) then p.activeTeam = 1 end
+  p.loadout = Profile.repairLoadout(p.loadout, p)
   -- Recruit draws (Core/Draws.lua): optional, nil until the first draw.
   if p.draws ~= nil and ns.Draws then p.draws = ns.Draws.repair(p.draws) end
   -- Wandering adventurers (#62): optional seed and day stamp.

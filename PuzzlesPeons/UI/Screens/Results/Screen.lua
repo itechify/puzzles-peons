@@ -241,9 +241,15 @@ local function create(parent)
   f.xpTip:SetPoint("TOPLEFT", totals, "TOP", 0, 0)
   f.xpTip:SetPoint("BOTTOMRIGHT", -40, 0)
   W.Tooltip.Attach(f.xpTip, function()
-    return "Experience", heroicLine({
+    local body = heroicLine({
       "Every member of the team earned this much.",
       { "A lost or abandoned run keeps half of the XP and gold from the floors it cleared.", "dim" } })
+    local rank = f.result and f.result.adventurerRank
+    if rank then
+      body[#body + 1] = { "+" .. fmt(rank.xp) .. " Adventurer Rank EXP", "goldBright" }
+      if rank.rested then body[#body + 1] = "Rested: double Rank EXP and 50% more creature XP." end
+    end
+    return "Experience", body
   end)
 
   -- Score-ranked dungeon (Revision 9, #38): the rank in a badge, its score and the four parts. Its tooltip
@@ -787,10 +793,15 @@ local function create(parent)
 
     -- News lines.
     local news = {}
+    local rankLine = res.adventurerRank and res.adventurerRank.line
+    if rankLine then
+      local tip = res.firstClear and { "First clear bonus collected!", "The first clear bonus is included in the XP and gold above." } or nil
+      news[1] = { icon = Theme.Icon("chest"), text = rankLine, color = "goldBright", tip = tip }
+    end
     if res.corrupt then
       news[#news + 1] = { icon = Theme.Icon("unknown"), text = "The saved run could not be resumed and was closed safely.", color = "bad" }
     end
-    if res.firstClear then
+    if res.firstClear and not rankLine then
       news[#news + 1] = { icon = Theme.Icon("chest"), text = "First clear bonus collected!", color = "good" }
     end
     if res.unlockedName then
@@ -909,6 +920,12 @@ local function create(parent)
         list = kept
       end
       if #list > max then
+        if max == 1 and rankLine then
+          local rest = {}
+          if res.firstClear then rest[1] = "First clear bonus collected!" end
+          for i = 2, #list do rest[#rest + 1] = list[i].text end
+          return {{ icon = list[1].icon, color = list[1].color, text = rankLine, tip = { "Also this run", rest } }}
+        end
         local keep, rest = {}, {}
         for i = 1, max - 1 do keep[i] = list[i] end
         for i = math.max(1, max), #list do rest[#rest + 1] = list[i].text end

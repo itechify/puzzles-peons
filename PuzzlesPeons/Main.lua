@@ -32,6 +32,7 @@ local function loadSaved()
     if ok and type(db) == "table" then
       PuzzlesPeonsDB = db
       ns.db = db
+      ns.Rank.login(db, UI.Data.now())
     else
       -- Leave the saved data exactly as it was read, so a core error can never wipe a profile.
       ns.db = nil
@@ -149,6 +150,10 @@ function handlers.ADDON_LOADED(name)
   if ns.Earn and ns.db and not ns.loadError then pcall(ns.Earn.Init) end
 end
 
+function handlers.PLAYER_LOGOUT()
+  if ns.db and not ns.loadError then ns.Rank.logout(ns.db, UI.Data.now()) end
+end
+
 -- The chat hint about the combat auto-hide is said once per session (login or /reload): after that the
 -- player knows, and a line per pull would only be noise in the chat frame.
 local combatHintSaid = false
@@ -185,5 +190,6 @@ events:SetScript("OnEvent", function(_, event, ...)
 end)
 
 register("ADDON_LOADED")
+register("PLAYER_LOGOUT")
 register("PLAYER_REGEN_DISABLED")
 register("PLAYER_REGEN_ENABLED")

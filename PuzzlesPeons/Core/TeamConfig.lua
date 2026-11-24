@@ -26,7 +26,7 @@ function C.assistSlot(p, team, uid)
   for slot=1,ns.Profile.TEAM_SIZE do if C.assistUid(p,team,slot)==uid then return slot end end
 end
 function C.canAssist(p, teamIdx, slot, uid)
-  if not ns.Profile.validTeam(teamIdx) then return false,"badTeam" end
+  if not ns.Profile.validTeam(teamIdx, p) then return false,"badTeam" end
   if type(slot)~="number" or slot~=math.floor(slot) or slot<1 or slot>ns.Profile.TEAM_SIZE then return false,"badSlot" end
   if uid==nil then return true end
   local team=p.teams[teamIdx] or {}
@@ -70,7 +70,7 @@ function C.repair(p)
   if p.teamConfig==nil then return end
   if type(p.teamConfig)~="table" then p.teamConfig=nil; return end
   for team,cfg in pairs(p.teamConfig) do
-    if not ns.Profile.validTeam(team) or type(cfg)~="table" or ns.Profile.teamEmpty(p,team) then p.teamConfig[team]=nil
+    if not ns.Profile.validTeam(team, p) or type(cfg)~="table" or ns.Profile.teamEmpty(p,team) then p.teamConfig[team]=nil
     else
       if cfg.badge~=nil and (type(cfg.badge)~="string" or
         (ns.TeamBadges[cfg.badge] and not C.badgeUnlocked(p,cfg.badge))) then cfg.badge=nil end

@@ -5735,15 +5735,16 @@ scenario('candles', 'Candles (#42) through the real UI and emulated world events
   const before = candles(qa);
   const r = qa.playRun({ hover: false });
   qa.check(r.result === 'victory', `Elwynn won (${r.result})`);
-  const pay = qa.lua1(`local c = PuzzlesPeonsDB.lastResult.currency; local m = #PuzzlesPeonsDB.lastResult.medals
+  const pay = qa.lua1(`local r = PuzzlesPeonsDB.lastResult; local c, m = r.currency, #r.medals
     local s = {} for _, g in ipairs(c.grants) do s[#s + 1] = g.source .. "=" .. g.amount end
-    return c.total .. "|" .. m .. "|" .. table.concat(s, ",")`).split('|');
-  qa.check(Number(pay[0]) === 3 + Number(pay[1]) + 2 && candles(qa) === before + Number(pay[0]),
-    `the win paid first clear 3 + ${pay[1]} medals + daily 2 (${pay[2]}; ${before} -> ${candles(qa)})`);
+    return c.total .. "|" .. m .. "|" .. table.concat(s, ",") .. "|" .. r.adventurerRank.candles`).split('|');
+  const runCandles = Number(pay[0]) + Number(pay[3]);
+  qa.check(Number(pay[0]) === 3 + Number(pay[1]) + 2 && pay[3] === '1' && candles(qa) === before + runCandles,
+    `the win paid first clear 3 + ${pay[1]} medals + daily 2 + rank 1 (${pay[2]}; ${before} -> ${candles(qa)})`);
   qa.check(qa.screen() === 'results' && candleHeader(qa) === String(candles(qa)), `the results screen's header shows the new balance (${candleHeader(qa)})`);
   qa.advance(1500);
   toast = candleToast(qa);
-  qa.check(toast.shown && toast.title === `+${pay[0]} Candles` && /^From \d rewards$/.test(toast.text), `one toast for the run's Candles (${JSON.stringify(toast)})`);
+  qa.check(toast.shown && toast.title === `+${runCandles} Candles` && /^From \d rewards$/.test(toast.text), `one toast for the run's Candles (${JSON.stringify(toast)})`);
   const after = candles(qa);
   qa.reload(cov); qa.open();
   qa.check(candles(qa) === after && qa.screen() === 'results', 'a /reload on the results screen pays nothing more');
@@ -9088,6 +9089,84 @@ const stagesScenario = (ctx, scale) => {
 };
 scenario('stages', 'STAGES (#64) through the real UI: a new profile\'s "Stage 1/4" chip opens the stage list (one open row, three locked, the wheel and "more" tabs held back, row tooltips); a locked row refuses; stage 1 plays from its row with the tutorial, survives /reload, its first clear pays 1 Candle and opens stage 2 (result title and news); Run again replays the stage; Home keeps the list open with a tick and best turns, the Next line names stage 2; with the stages cleared the card plays the main stage, which opens Westfall; the Heroic face has no chip; a locked dungeon\'s list says why', (ctx) => stagesScenario(ctx, 1));
 scenario('stagesSmall', 'the same at UI scale 0.64', (ctx) => stagesScenario(ctx, 0.64));
+
+scenario('rank65', 'Adventurer Rank, offline Rested, Results and the added loadout and team slots', (ctx) => {
+  const qa = ctx.make({ seed: 6501, anim: 'minimal' });
+  qa.chooseStarter('kobold');
+  const bar = 'PuzzlesPeonsFrame.adventurerRank';
+  qa.check(qa.exact('Rank 1').length === 1, 'Home starts at Rank 1');
+  qa.check(qa.tipOf(bar).includes('Rank 5 unlocks +1 Candle'), 'the rank tooltip names the first milestone');
+  qa.unhover();
+  qa.lua1(`local p = PuzzlesPeonsDB.profile; p.tutorial.drag = true
+    p.adventurerRank.xp = PP_NS.Rank.threshold(20) - 150; return 1`);
+  qa.w.logout();
+  qa.w.advanceServerTime(8 * 3600);
+  qa.w.boot(true);
+  qa.open();
+  qa.check(qa.exact('Rank 19').length === 1 && qa.lua1(`return ${bar}.rested:IsVisible()`), 'eight hours away shows the blue Rested segment');
+  const tip = qa.tipOf(bar);
+  qa.check(tip.includes('1 / 3 Rested runs') && tip.includes('+1 supply slot'), 'the tooltip names the Rested reserve and supply slot milestone');
+  qa.unhover();
+  qa.startDungeon('elwynn');
+  for (let i = 0; i < 4 && qa.screen() === 'battle'; i++) {
+    paceKillFloor(qa);
+    qa.settle();
+  }
+  qa.check(qa.screen() === 'results', 'the rested run reaches Results');
+  qa.check(qa.lua1(`local r = PuzzlesPeonsDB.lastResult; return r and r.xp == 510 and r.adventurerRank.xp == 680`), '340 base XP pays 510 creature XP and 680 Rank EXP');
+  const news = qa.lua1(`return ${RES}.news[1].text:GetText()`) || '';
+  qa.check(news.includes('Adventurer Rank 21!') && news.includes('+1 Candle') && news.includes('+1 supply slot'), `Results shows the rank and milestone reward (${news})`);
+  qa.check(qa.tipOf(`${RES}.xpTip`).includes('+680 Adventurer Rank EXP'), 'the XP tooltip explains the Rested award');
+  qa.unhover();
+  qa.check(qa.lua1(`local p = PuzzlesPeonsDB.profile; local n = 0; for _, row in ipairs(p.economy.log) do
+    if row.s == "rank" then n = n + row.a end end; return n`) === 1, 'the milestone is credited once to the ledger');
+  qa.reload(cov);
+  qa.open();
+  qa.check(qa.screen() === 'results' && qa.lua1(`return ${RES}.news[1].text:GetText()`) === news, 'Results survives reload without another grant');
+  qa.leaveResults();
+  qa.check(!qa.lua1(`return ${bar}.rested:IsVisible()`) && qa.lua1(`return ${HOME}.wells[3]:IsVisible()`), 'Rested is spent and Home shows the third supply well');
+  qa.clickRegion(`${HOME}.supplyButton`, 'Supplies');
+  qa.check(qa.lua1(`return ${HOME}.shop.slots[3].name:GetText()`) === 'Empty slot', 'the shop has a third empty slot');
+  qa.esc();
+  if (!qa.shown()) qa.open();
+  qa.lua1(`local p = PuzzlesPeonsDB.profile; p.bag = { elixir_of_the_mongoose = 1, minor_healing_potion = 1, frost_oil = 1 }
+    PP_NS.Game.setLoadout(PuzzlesPeonsDB, { "elixir_of_the_mongoose", "minor_healing_potion", "frost_oil" }); PP_NS.UI.Refresh(); return 1`);
+  qa.clickRegion(`${HOME}.supplyButton`, 'Supplies');
+  qa.check(qa.lua1(`return ${HOME}.shop.slots[3]:IsVisible()`), 'the shop displays the third packed supply');
+  qa.esc();
+  if (!qa.shown()) qa.open();
+  qa.startDungeon('elwynn');
+  const supply = 'PP_NS.Screens.battle._state().supplyBtns[3]';
+  qa.check(qa.lua1(`return ${supply}:IsVisible()`), 'the third supply appears in battle');
+  qa.clickRegion(supply, 'third supply');
+  qa.settle();
+  qa.check(qa.lua1('return PuzzlesPeonsDB.run.supplies[3].used'), 'the third supply can be used');
+
+  // Set up a rank-30 profile with six saved teams to exercise the strip at its widest.
+  qa.lua1(`local db = PuzzlesPeonsDB; local p = db.profile; db.run = nil
+    p.adventurerRank.xp = PP_NS.Rank.threshold(30)
+    for i = 2, 6 do PP_NS.Game.copyTeam(db, 1, i) end
+    PP_NS.UI.Show("team"); return 1`);
+  qa.check(qa.lua1(`local f = ${TEAMS}; return f.tabs:GetRight() < f.clearTeam:GetLeft()
+    and f.tactics.badge:IsVisible() and f.clearTeam:GetRight() < f.tactics.badge:GetLeft()`), 'the seventh free tab, Clear and the badge fit on one row');
+  qa.clickRegion(`${TEAMS}.tabs.tabs[7]`, 'seventh team tab');
+  qa.check(qa.lua1('return PuzzlesPeonsDB.profile.activeTeam') === 7, 'the seventh team can be saved and selected');
+  qa.check(qa.lua1(`return ${TEAMS}.tabs:GetRight() < ${TEAMS}.clearTeam:GetLeft()`), 'the full team strip fits beside Clear');
+
+  // A pre-Rank save is granted all earned Candles in one ledger entry.
+  qa.lua1(`local p = PuzzlesPeonsDB.profile; p.adventurerRank = nil
+    p.dungeons.elwynn.clears = 1; p.dungeons.westfall.clears = 1
+    for _, e in pairs(p.collection) do e.level = 10 end
+    return 1`);
+  qa.reload(cov);
+  qa.open();
+  const welcome = `local rows = PuzzlesPeonsDB.profile.economy.log; local n, a = 0, 0
+    for _, row in ipairs(rows) do if row.s == "rankWelcome" then n = n + 1; a = a + row.a end end
+    return n == 1 and a >= 2`;
+  qa.check(qa.lua1(welcome), 'one Welcome back grant covers the legacy milestones');
+  qa.reload(cov);
+  qa.check(qa.lua1(welcome), 'reload leaves the Welcome back grant alone');
+});
 
 const finish = () => {
   console.log('\n== coverage (presented in full / committed)');

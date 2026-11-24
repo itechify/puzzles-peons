@@ -63,6 +63,7 @@ function D.result()
     hp = tonumber(r.hp), maxHp = tonumber(r.maxHp),
     gold = tonumber(r.gold) or 0,
     xp = tonumber(r.xp) or 0,
+    adventurerRank = D.adventurerRankResult(r),
     firstClear = r.firstClear and true or false,
     continues = math.max(0, math.floor(tonumber(r.continues) or 0)),   -- continues bought during the run
     corrupt = r.corrupt and true or false,
