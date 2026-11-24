@@ -261,7 +261,7 @@ T.test("idols drop on any victory, first clears included, and are paid on the wi
   local n = 0
   for _, k in ipairs(res.items) do if k == IDOL then n = n + 1 end end
   T.eq(n, #ns.Dungeons.elwynn.floors)
-  T.eq(db.profile.items[IDOL], n)
+  T.eq(db.profile.items[IDOL], n + 1) -- the separate Elwynn stages Feat also pays an Idol
 end)
 
 T.test("the idol roll has a stream of its own: nothing else in the run moves", function()

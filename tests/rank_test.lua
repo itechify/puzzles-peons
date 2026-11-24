@@ -111,7 +111,7 @@ T.test("crossed milestones pay once, outside weekly caps, and unlock saved team 
   db.run.earned.xp = 2 * (R.threshold(100) - R.threshold(30))
   local later = G._finishRun(db, "defeat", {})
   T.eq(later.adventurerRank.candles, 5)
-  T.eq(E.balance(db), 11)
+  T.eq(E.balance(db), 12) -- includes the Rank 50 Feat
   T.eq(R.summary(db.profile).milestone, nil)
 end)
 
@@ -197,5 +197,5 @@ T.test("the rank milestones pay the 11 one-time Candles DESIGN.md counts", funct
   local text = f:read("*a")
   f:close()
   T.ok(text:find("11 from rank milestones", 1, true), "DESIGN.md's one-time total names the rank share")
-  T.eq(tonumber(text:match("hold (%d+) Candles once")), 71)
+  T.eq(tonumber(text:match("hold (%d+) Candles once")), 71 + ns.Feats.candleTotal())
 end)

@@ -4891,9 +4891,9 @@ function checkNoLeak(qa, where) {
   qa.check(leaks === 0, `${where}: no unknown creature's name is on screen (${leaks} of ${names.length} leaked: ${leaked.join(', ')})`);
   return names.length;
 }
-// The nav strip with four buttons: each inside the window, none overlapping, every label inside its button.
+// Every nav button is inside the window, with room for its label and no overlap.
 function checkNav(qa, where) {
-  const keys = ['home', 'team', 'book', 'settings'];
+  const keys = ['home', 'team', 'recruit', 'book', 'bounties', 'settings'];
   const content = rectOf(qa, 'PuzzlesPeonsFrame.content');
   const rects = keys.map((k) => [k, rectOf(qa, `${NAV}.buttons.${k}`)]);
   for (const [k, r] of rects) {
@@ -6650,6 +6650,8 @@ scenario('ranked', 'Revision 9 (#38), The Proving Grounds: the locked card names
   const goldOf = qa.lua1(`for _, k in ipairs(PP_NS.Dungeons.proving_grounds.ranked.ranks) do if k.id == "${rank}" then return k.gold end end return -1`);
   qa.check(Number(gold) === goldOf, `the rank paid its gold (${gold}, the content's ${goldOf})`);
   qa.leaveResults('Continue');
+  qa.check(qa.lua1('return PuzzlesPeonsDB.profile.feats["stages:proving_grounds"]') === true, 'the clear earns the Proving Grounds Feat');
+  drainToasts(qa);
   qa.checkIdle('home after the Proving Grounds');
   // --- The card now shows the best rank and score.
   toHome(qa);
@@ -9380,6 +9382,54 @@ const veteranScenario = (ctx, scale) => {
 };
 scenario('veteran', 'VETERAN STAGES (#64 follow-up) through the real UI: a v9 save that cleared Elwynn meets Save v10; its lead-up stages are open with no tick and "First clear: 1 Candle", the card plays the main stage, no Rank EXP or Candles from the back-fill; a first real win pays 1 Candle, ticks, announces no "Next stage open" and adds up with the rank milestone on the Candles line', (ctx) => veteranScenario(ctx, 1));
 scenario('veteranSmall', 'the same at UI scale 0.64', (ctx) => veteranScenario(ctx, 0.64));
+
+scenario('bountiesFeats', 'weekly posters and Feats through Home, real clears, an achievement alert and the server reset', (ctx) => {
+  const qa = ctx.make({ seed: 6804 });
+  qa.w.setServerTime(CANDLE_T0);
+  qa.chooseStarter('murloc');
+  toHome(qa);
+  qa.mustClickText('Bounties');
+  qa.check(qa.screen() === 'bounties' && qa.containing('WANTED').length === 3, 'Home opens three wanted posters');
+  const board = () => qa.lua1(`local b = PuzzlesPeonsDB.profile.bounties
+    return b.ends .. ":" .. b.rows[1].id .. "," .. b.rows[2].id .. "," .. b.rows[3].id`);
+  const first = board();
+  qa.mustClickText('Feats');
+  qa.check(qa.containing('0 / 21 earned').length === 1, 'a new profile can browse the Feats list');
+  qa.mustClickText('Back');
+  // Play the main-stage run from Home, with the lead-up wins and levels set up as saved progress.
+  qa.lua1(`PP_PROBE.openDungeon("elwynn")
+    local p = PuzzlesPeonsDB.profile
+    p.tutorial.drag = true
+    for _, e in pairs(p.collection) do e.level = 10 end
+    PP_NS.UI.Refresh()
+    return 1`);
+  qa.startDungeon('elwynn');
+  const result = qa.playRun({ stats: ctx.stats });
+  qa.check(result.result === 'victory', 'wins Elwynn through the battle UI');
+  qa.check(qa.lua1('return PuzzlesPeonsDB.profile.feats["stages:elwynn"]') === true,
+    'the last stage earns the Elwynn Feat in the commit');
+  const featShown = () => qa.lua1('local t = PP_NS.Toasts.State(); return t.shown and t.current.feat') === true;
+  for (let i = 0; i < 40 && !featShown(); i++) qa.advance(200);
+  qa.check(featShown(),
+    'the Feat alert plays after the move');
+  qa.leaveResults();
+  qa.mustClickText('Bounties');
+  qa.check(board() === first, 'winning and unlocking more stages leaves the current posters in place');
+  qa.check(qa.lua1(`local b = PuzzlesPeonsDB.profile.bounties
+    for _, r in ipairs(b.rows) do if r.id == "murloc" then return r.progress end end`) === 1,
+    'the Murloc leader gets one of three wins');
+  qa.mustClickText('Feats');
+  qa.check(qa.containing('Earned').length > 0, 'the Feats list marks Elwynn earned');
+  qa.mustClickText('Weekly');
+  const reset = qa.lua1('return PuzzlesPeonsDB.profile.bounties.ends');
+  qa.w.setServerTime(reset + 1);
+  qa.advance(15200);
+  qa.check(board() !== first, 'the board refreshes at the server reset while open');
+  qa.check(qa.lua1(`for _, r in ipairs(PuzzlesPeonsDB.profile.bounties.rows) do
+    if r.progress ~= 0 then return false end
+  end return true`) === true, 'the new posters begin at zero');
+});
+
 
 const finish = () => {
   console.log('\n== coverage (presented in full / committed)');

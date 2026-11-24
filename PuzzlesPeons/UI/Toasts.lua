@@ -33,6 +33,7 @@ local BATCH = 0.4                     -- how long a new toast waits for more Can
 local TOP_OFFSET = -60                -- window closed: under the top-centre widgets, over the error text
 
 local queue = {}        -- { title, text, cap|amount } waiting to be shown
+local feats = {}        -- achievement alerts wait for the addon window
 local current = nil     -- the toast on screen
 local token = 0         -- bumps whenever the toast on screen changes, so stale timers do nothing
 local inCombat = false
@@ -49,6 +50,20 @@ local function build()
   f:EnableMouse(false)
   f:Hide()
   Theme.ApplyBackdrop(f, "panel")
+  -- #68: frame an achievement icon in gold and give the alert its own nameplate.
+  f.featFill = f:CreateTexture(nil, "BACKGROUND")
+  f.featFill:SetPoint("TOPLEFT", 3, -3)
+  f.featFill:SetPoint("BOTTOMRIGHT", -3, 3)
+  f.featFill:SetTexture(Theme.Tex("parchment"))
+  f.featFill:SetVertexColor(0.37, 0.23, 0.12)
+  f.featRim = f:CreateTexture(nil, "BORDER")
+  f.featRim:SetSize(ICON + 4, ICON + 4)
+  f.featRim:SetPoint("TOPLEFT", PAD - 2, -PAD + 2)
+  f.featRim:SetColorTexture(0.84, 0.65, 0.29, 1)
+  f.featReward = W.Text(f, "small", nil, "gold")
+  f.featReward:SetPoint("BOTTOMLEFT", PAD * 2 + ICON, 6)
+  f.featReward:SetWidth(TEXT_W)
+  f.featReward:SetJustifyH("LEFT")
   f.icon = f:CreateTexture(nil, "ARTWORK")
   f.icon:SetSize(ICON, ICON)
   f.icon:SetPoint("TOPLEFT", PAD, -PAD)
@@ -125,18 +140,25 @@ local function show(toast)
   token = token + 1
   local mine = token
   local data = UI.Data
-  f.icon:SetTexture(data.currency().icon)
-  f.title:SetText(toast.title or "")
+  local feat = toast.feat
+  f.featFill:SetShown(feat == true)
+  f.featRim:SetShown(feat == true)
+  f.featReward:SetShown(feat == true)
+  f.featReward:SetText(toast.reward or "")
+  Theme.ApplyBackdrop(f, "panel", nil, feat and Theme.colors.borderBright or nil)
+  f.icon:SetTexture(feat and Theme.Icon("medalCleared") or data.currency().icon)
+  f.title:SetText(feat and (toast.welcome and "Welcome back" or "Feat earned") or toast.title or "")
   Theme.SetColor(f.title, toast.cap and "warn" or "goldBright")
-  f.text:SetText(toast.text or "")
+  f.text:SetText(feat and toast.title or toast.text or "")
   local textH = W.TextHeight(f.text, 2)
   f.text:SetHeight(math.max(textH, Theme.LINE))
-  f:SetHeight(math.max(ICON, 14 + 3 + math.max(textH, Theme.LINE)) + PAD * 2)
+  local height = 14 + 3 + math.max(textH, Theme.LINE) + (feat and 17 or 0)
+  f:SetHeight(math.max(ICON, height) + PAD * 2)
   place(f)
   W.StopAnimations(f)
   f:SetAlpha(0)
   f:Show()
-  if not toast.cap then W.Sound("coin") end
+  if feat then W.Sound("victory") elseif not toast.cap then W.Sound("coin") end
   W.Animate(f, FADE_IN, function(p) f:SetAlpha(p) end)
   local hold = #queue > 0 and HOLD_QUEUED or HOLD
   local function leave()
@@ -155,11 +177,10 @@ showNext = function()
   local data = UI.Data
   if not (data and data.toasts) then return end
   if data.setting("toasts") == false then
-    -- Switched off: forget what is waiting, so turning them on later starts clean.
+    -- Switched off: forget waiting Candle notices. Feats have their own alerts.
     for i = #queue, 1, -1 do queue[i] = nil end
     local _, serial = data.toasts()
     data.toastsSeen(serial)
-    return
   end
   local why = Toasts.Blocked()
   if why then
@@ -178,6 +199,7 @@ showNext = function()
     data.toastsSeen(serial)
   end
   local toast = table.remove(queue, 1)
+  if not toast and UI.IsShown() then toast = table.remove(feats, 1) end
   if toast then show(toast) end
 end
 
@@ -190,12 +212,17 @@ showSafely = function()
   end
 end
 
+function Toasts.AddFeat(title, reward, welcome)
+  feats[#feats + 1] = { feat = true, title = title, reward = reward, welcome = welcome }
+end
+
 -- Called after anything that may have earned Candles, and whenever a reason to wait may be over.
 function Toasts.Poke()
   if UI.RefreshCurrency then UI.RefreshCurrency() end
   if current or gathering then return end
   local data = UI.Data
-  if #queue == 0 and not (data and data.toastsWaiting and data.toastsWaiting()) then return end
+  if #queue == 0 and not (#feats > 0 and UI.IsShown())
+    and not (data and data.toastsWaiting and data.toastsWaiting()) then return end
   gathering = after(BATCH, function()
     gathering = false
     showSafely()
@@ -206,9 +233,13 @@ end
 -- Takes the toast on screen away and puts it back at the head of the queue.
 local function putBack()
   if not current then return false end
-  table.insert(queue, 1, current)
+  table.insert(current.feat and feats or queue, 1, current)
   hide()
   return true
+end
+
+function Toasts.WindowClosed()
+  if current and current.feat then putBack() end
 end
 
 function Toasts.SetCombat(on)
@@ -227,5 +258,5 @@ end
 
 -- For QA and /pp check: the frame (nil until the first toast), what is showing and how many wait.
 function Toasts.State()
-  return { frame = frame, current = current, queued = #queue, shown = (frame and frame:IsShown()) and true or false }
+  return { frame = frame, current = current, queued = #queue + #feats, shown = (frame and frame:IsShown()) and true or false }
 end

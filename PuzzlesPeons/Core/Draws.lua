@@ -188,5 +188,6 @@ function Draws.draw(db, now, seed)
     gold = r.gold, material = r.material, materialCount = r.materialCount,
     cdFrom = r.cdFrom, cdTo = r.cdTo, awokenFrom = r.awokenFrom, awokenTo = r.awokenTo, awakening = r.awakening,
     draw = true }
+  ns.Feats.commit(db, events, nil, now)
   return true, events
 end

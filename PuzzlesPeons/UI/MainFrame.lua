@@ -46,7 +46,7 @@ UI.NAV_H = 40
 UI.MIN_SCALE, UI.MAX_SCALE = SCALE_FLOOR, MAX_SCALE
 
 -- Screens that show the nav strip, and are remembered as "where the player was".
-local NAV_SCREENS = { home = true, dungeons = true, team = true, recruit = true, book = true, settings = true }
+local NAV_SCREENS = { home = true, dungeons = true, team = true, recruit = true, book = true, settings = true, bounties = true }
 
 local function clamp(x, lo, hi)
   if x < lo then return lo end
@@ -521,11 +521,12 @@ nav:Hide()
 frame.nav = nav
 
 local NAV_ITEMS = {
-  { key = "home", label = "Dungeons", tip = "Pick a dungeon and start a run." },
-  { key = "team", label = "Team", tip = "Edit your team, browse your collection, train and evolve creatures." },
-  { key = "recruit", label = "Recruit", tip = "Spend Candles on a recruit draw, with the pool and every rate listed, or in the shop on materials and supplies." },
-  { key = "book", label = "Book", tip = "Every creature in the game, with what you own and what you have met so far." },
-  { key = "settings", label = "Settings", tip = "Sound, animation, move time and combat behaviour." },
+  { key = "home", label = "Dungeons", width = 68, tip = "Pick a dungeon and start a run." },
+  { key = "team", label = "Team", width = 52, tip = "Edit your team, browse your collection, train and evolve creatures." },
+  { key = "recruit", label = "Recruit", width = 60, tip = "Spend Candles on a recruit draw, with the pool and every rate listed, or in the shop on materials and supplies." },
+  { key = "book", label = "Book", width = 54, tip = "Every creature in the game, with what you own and what you have met so far." },
+  { key = "bounties", label = "Bounties", width = 64, tip = "See this week's wanted posters and your Feats." },
+  { key = "settings", label = "Settings", width = 60, tip = "Sound, animation, move time and combat behaviour." },
 }
 
 do
@@ -533,16 +534,16 @@ do
   rule:SetPoint("TOPLEFT", 0, 0)
   rule:SetPoint("TOPRIGHT", 0, 0)
   nav.buttons = {}
-  local gap = 8
-  local bw = math.floor((CONTENT_W - gap * (#NAV_ITEMS + 1)) / #NAV_ITEMS)
-  for i = 1, #NAV_ITEMS do
-    local item = NAV_ITEMS[i]
+  local gap = 6
+  local x = gap
+  for _, item in ipairs(NAV_ITEMS) do
     local b = W.Button(nav, {
-      text = item.label, width = bw, height = 28, style = "quiet", sound = "tab",
+      text = item.label, width = item.width, height = 28, style = "quiet", sound = "tab",
       tooltip = item.label, tooltipBody = item.tip,
       onClick = function() UI.Show(item.key) end,
     })
-    b:SetPoint("BOTTOMLEFT", gap + (i - 1) * (bw + gap), 5)
+    b:SetPoint("BOTTOMLEFT", x, 5)
+    x = x + item.width + gap
     nav.buttons[item.key] = b
   end
 
@@ -751,5 +752,6 @@ frame:SetScript("OnHide", function()
     if current.def.hide then W.Safe(current.def.hide, current.frame) end
   end
   -- Hidden by combat: the player is busy, and a click sound for something they did not do is noise.
+  if ns.Toasts then ns.Toasts.WindowClosed() end
   if UI.hideReason ~= "combat" then W.Sound("close") end
 end)

@@ -519,8 +519,9 @@ T.test("v2 -> v3: a v2 save mid-run keeps everything, gains contract and medal f
   T.eq(db.profile.contract, nil)
   T.eq(db.profile.gold, 444, "no medal gold is granted outside a run's commit")
   for k, v in pairs(profileBefore) do
-    if k ~= "medals" and k ~= "contract" then T.eq(db.profile[k], v, "profile." .. k) end
+    if k ~= "medals" and k ~= "contract" and k ~= "items" then T.eq(db.profile[k], v, "profile." .. k) end
   end
+  T.eq(db.profile.items, { idol_of_awakening = 2 }, "the veteran Feat grant adds two Idols")
   -- contracts are open (Westfall was cleared), and the migrated run finishes with all of Revision 2
   T.eq(Game.contractsUnlocked(db), true)
   T.ok(Game.setContract(db, "kobold_miner"))

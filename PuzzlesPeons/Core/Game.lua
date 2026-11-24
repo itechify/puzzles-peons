@@ -91,6 +91,7 @@ local function trackStats(run, events, from)
   run.stats = st
   st.damage = type(st.damage) == "table" and st.damage or {}
   local fc = floorCounters(st, run)
+  local turnDamage, realCombos = 0, nil -- #68: same landed damage and real combos as the recap
   for k = from or 1, #events do
     local ev = events[k]
     if ev.swapSlot then
@@ -110,6 +111,7 @@ local function trackStats(run, events, from)
       if ev.type == "active" then addDamage(st, ev.slot, total) end
     elseif ev.type == "comboTotal" then
       local real = (ev.combos or 0) - (ev.bonus or 0) -- skill-added combos are not an achievement
+      realCombos = real
       if real > (st.bestCombo or 0) then st.bestCombo = real end
     elseif ev.type == "attack" then
       local total = 0
@@ -118,6 +120,7 @@ local function trackStats(run, events, from)
         countTarget(fc, run, t)
       end
       addDamage(st, ev.slot, total)
+      turnDamage = turnDamage + total
     elseif ev.type == "enemyAction" and type(ev.hits) == "table" and #ev.hits > 0 then
       local amount = 0
       for _, h in ipairs(ev.hits) do amount = amount + (tonumber(h) or 0) end
@@ -148,6 +151,7 @@ local function trackStats(run, events, from)
       if not st.lowestHp or ev.hp < st.lowestHp then st.lowestHp = ev.hp end
     end
   end
+  return turnDamage, realCombos
 end
 
 -- Why the team fell (Revision 3), from the counters of the floor it fell on. Precedence follows
@@ -258,6 +262,8 @@ local function finishRun(db, result, events, opts)
   local floorGold = tonumber(earned.gold) or 0
   local victory = result == "victory"
   local heroic = ns.Run.heroicSpec(run) -- Revision 4: the dungeon's heroic spec on a Heroic run, else nil
+  -- #68: select this week's posters using progress before this victory.
+  local bounties = victory and ns.Bounties.active(db, opts.now)
   local firstClear = victory and (not heroic) and isFirstClear(p, run.dungeon, run.stage)
 
   local xp, gold
@@ -361,6 +367,7 @@ local function finishRun(db, result, events, opts)
   end
 
   rewards.medals = {}
+  local medalsMet = {}
   if victory then
     -- Drops (rolled when each enemy fell), in order.
     for _, key in ipairs(type(earned.drops) == "table" and earned.drops or {}) do
@@ -433,7 +440,8 @@ local function finishRun(db, result, events, opts)
     -- Medals (Revision 2): each pays its gold once, judged from the run's team and turn count.
     local defs = dungeon and dungeon.medals or {}
     local have = type(p.medals[run.dungeon]) == "table" and p.medals[run.dungeon] or {}
-    for _, mid in ipairs(main and ns.Progression.medalsMet(run.dungeon, run) or {}) do
+    if main then medalsMet = ns.Progression.medalsMet(run.dungeon, run) end
+    for _, mid in ipairs(medalsMet) do
       if not have[mid] then
         have[mid] = true
         local g = math.floor(tonumber(defs[mid] and defs[mid].gold) or 0)
@@ -486,6 +494,19 @@ local function finishRun(db, result, events, opts)
   end
   rewards.medalsMissed = (main and dungeon and type(p.medals) == "table") and medalsMissed(p, run, result) or {}
 
+  -- #68: bonuses share the run's claim guard. This also checks the clears, rank and Book after rewards.
+  if victory then ns.Bounties.win(db, bounties, run, rewards, medalsMet, after, opts.now) end
+  ns.Feats.observe(p, st.bestCombo)
+  if not opts.corrupt then ns.Feats.commit(db, after, nil, opts.now) end
+  if victory then
+    for _, ev in ipairs(events) do
+      if ev.type == "bounty" then
+        rewards.gold = rewards.gold + ev.gold
+        if ev.idols > 0 then rewards.items[#rewards.items + 1] = ns.Awoken.ITEM end
+      end
+    end
+  end
+
   -- Candles (the earned currency, Core/Economy.lua): a first clear, each new medal, each dungeon's Heroic
   -- once a week, a new best score in a ranked dungeon once a week, and the first win of the day. Inside the
   -- claimed guard like every other reward, and each with its own key. The last three need a clock (opts.now);
@@ -493,15 +514,19 @@ local function finishRun(db, result, events, opts)
   if victory and ns.Economy then
     local Economy, now = ns.Economy, opts.now
     local list, total = {}, 0
+    local function include(ev)
+      if ev.type == "currency" and ev.amount > 0 then
+        list[#list + 1] = { source = ev.source, amount = ev.amount, detail = ev.detail }
+        total = total + ev.amount
+      end
+    end
+    local prior = #after
     -- amount (optional): a grant of that many instead of the source's own (#64: a lead-up stage's first clear).
     local function pay(source, key, detail, amount)
       local evs = amount and Economy.grant(db, source, key, amount, now, { detail = detail })
         or Economy.earn(db, source, key, now, { detail = detail })
       for _, ev in ipairs(evs) do
-        if ev.type == "currency" then
-          list[#list + 1] = { source = ev.source, amount = ev.amount, detail = ev.detail }
-          total = total + ev.amount
-        end
+        include(ev)
         after[#after + 1] = ev
       end
     end
@@ -517,14 +542,8 @@ local function finishRun(db, result, events, opts)
     -- A new personal best in a score-ranked dungeon (#52): once a week per dungeon (the key lives until the reset).
     if rewards.ranked and rewards.ranked.best then pay("rankedBest", "rankedBest:" .. run.dungeon, run.dungeon) end
     pay("daily", "daily")
-    -- The rank milestone's Candle was granted by Rank.commit above (into `after`). The Results line names every Candle the
-    -- run paid, so it lists that one too and the total matches the balance.
-    for _, ev in ipairs(after) do
-      if ev.type == "currency" and ev.source == "rank" and (tonumber(ev.amount) or 0) > 0 then
-        list[#list + 1] = { source = ev.source, amount = ev.amount, detail = ev.detail }
-        total = total + ev.amount
-      end
-    end
+    for _, ev in ipairs(events) do include(ev) end
+    for i = 1, prior do include(after[i]) end
     if total > 0 then rewards.currency = { total = total, balance = Economy.balance(db), grants = list } end
   end
 
@@ -563,7 +582,7 @@ local function advanceIfCleared(db, rng, events, now)
   run.floor = run.floor + 1
   -- Floor-scoped statuses on the team carry over; enemy-side state is per floor.
   ns.Run.spawnFloor(run, rng, events, run.firstClear)
-  ns.Profile.markEnemiesSeen(db.profile, run.enemies)
+  if ns.Profile.markEnemiesSeen(db.profile, run.enemies) then ns.Feats.commit(db, events, nil, now) end
   return true
 end
 
@@ -600,7 +619,14 @@ function Game.init(db)
       ns.Profile.markEnemiesSeen(db.profile, db.run.enemies)
     end
   end
-  return db
+  -- #68: a veteran's saved milestones are settled in one grant on upgrade.
+  local p, events = db.profile, {}
+  local active = type(db.run) == "table" and db.run.stats
+  local last = type(db.lastResult) == "table" and db.lastResult.recap
+  ns.Feats.observe(p, type(active) == "table" and tonumber(active.bestCombo) or nil)
+  ns.Feats.observe(p, type(last) == "table" and tonumber(last.bestCombo) or nil)
+  ns.Feats.commit(db, events, p.feats == nil)
+  return db, events
 end
 
 function Game.chooseStarter(db, starterKey)
@@ -699,7 +725,7 @@ function Game.startRun(db, dungeonKey, seed, opts)
   local events = {}
   local rng = newRng(run)
   ns.Run.spawnFloor(run, rng, events, run.firstClear)
-  ns.Profile.markEnemiesSeen(p, run.enemies)
+  if ns.Profile.markEnemiesSeen(p, run.enemies) then ns.Feats.commit(db, events) end
   saveRng(run, rng)
   table.insert(events, 1, { type = "runStart", runId = id, dungeon = dungeonKey, stage = stageKey,
     board = ns.Board.serialize(run.board), hp = run.hp, maxHp = run.maxHp, tutorial = run.tutorial and true or nil,
@@ -901,7 +927,10 @@ function Game.submitMove(db, path, now, opts)
     if not d or run.tutorial.step > #d.hints then run.tutorial = nil end
   end
 
-  trackStats(run, events)
+  local damage, combos = trackStats(run, events)
+  -- #68: turn posters and the combo Feat can complete even on a turn that ends in defeat.
+  ns.Bounties.move(db, events, damage, combos, now)
+  if ns.Feats.observe(db.profile, run.stats.bestCombo) then ns.Feats.commit(db, events, nil, now) end
 
   -- 6. defeat, 7. floor clear
   if run.hp <= 0 then
@@ -1131,7 +1160,9 @@ function Game.evolve(db, uid, target)
   if ns.Awoken then ns.Awoken.repair(e) end
   ns.Profile.markSeen(p, e.key)
   -- The new form keeps level, XP and skill level; its higher cap leaves room to grow.
-  return true, { { type = "evolve", uid = uid, from = from, key = e.key } }
+  local events = { { type = "evolve", uid = uid, from = from, key = e.key } }
+  ns.Feats.commit(db, events)
+  return true, events
 end
 
 -- Puts uid (or nil to clear) into a team slot. The leader slot cannot be emptied. A uid already
