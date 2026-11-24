@@ -2312,13 +2312,11 @@ more entries stay one wheel away. A new player, with no zone open, sees the chai
   and the Dragonmaw guard the mountain road. The bosses' telegraphs:
   Chok'sul's *Crushing Blow* and Gath'Ilzogg's *Backhand* (two-turn countdowns), Bellygrub's *Rushing Charge*; below half
   HP Archmage Ataeric's *Polymorph* binds two members for a turn.
-- **XP.** Part A's first clears pay little: Loch Modan and Silverpine Forest 99 XP each, Redridge 264. Part B's pay about
-  half a nearby dungeon's (the Deadmines' stages 1,970, Shadowfang's 2,790): Duskwood 1,030 and the Wetlands 1,160. A new player who plays every zone stage once as it opens
-  reaches Westfall's main stage at level 9.0 (8.1 without the zones) and the Deadmines' at 15.0 (13.9), first clears alone
-  (`xpToNext(level) = 30 x level`). With part A's zones alone Shadowfang's comes at 19.6 (18.8 without zones); with
-  Duskwood and the Wetlands too, both opened by the Deadmines, it comes at 23.1 and Blackfathom's at 26.1 (22.4 without
-  zones). That is past both dungeons' recommended levels (18 and 22): an open question for the next balance pass, not
-  settled here.
+- **XP.** Zone first clears pay little, so optional zones barely move the main chain's levels:
+  - Loch Modan and Silverpine Forest pay 99 XP each.
+  - Redridge pays 264.
+  - Duskwood and the Wetlands are trimmed to the same scale: about 190 and 210 by floors and first clears, down from 1,030 and 1,160.
+  A new player who plays every zone stage once as it opens reaches Westfall's main stage at level 9.0 (8.1 without zones) and the Deadmines' at 15.0 (13.9). These are first clears alone (`xpToNext(level) = 30 x level`). With the trim, Shadowfang's arrival stays near part A's 19.6, so the zones no longer over-level the chain by about 5. That 19.6 is estimated, not re-measured after the trim.
 - **Stage art.** `tools/art/stage/loch_modan.py`, `silverpine.py` and `redridge.py` (the Stonewrought Dam, Shadowfang Keep
   over the pines, Lakeshire's bridge on Lake Everstill); `duskwood.py` (Raven Hill graves under tangled trees and Darkshire
   lanterns) and `wetlands.py` (the Dun Modr ruins beyond a reed bank and a Dragonmaw camp).

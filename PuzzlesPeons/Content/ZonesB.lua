@@ -105,7 +105,8 @@ ns.Dungeons.duskwood = {
         { pool = { "duskwood_flesh_eater" }, count = { 2, 2 } },
         { boss = "duskwood_eliza", adds = { "duskwood_flesh_eater" } },
       },
-      rewards = { floorXp = 48, bossXp = 82, firstClearXp = 105, floorGold = 36, bossGold = 90, firstClearGold = 200 },
+      -- XP on Loch Modan/Redridge's scale (lead's trim: B's first numbers over-levelled the chain by about 5).
+      rewards = { floorXp = 12, bossXp = 18, firstClearXp = 24, floorGold = 36, bossGold = 90, firstClearGold = 200 },
     },
     { key = "rotting_orchard", name = "The Rotting Orchard", recommended = 18,
       blurb = "Lupos hunts along the edge of the orchard.",
@@ -113,7 +114,7 @@ ns.Dungeons.duskwood = {
         { pool = { "nightbane_dark_runner" }, count = { 2, 2 } },
         { boss = "duskwood_lupos", adds = { "nightbane_dark_runner" } },
       },
-      rewards = { floorXp = 55, bossXp = 92, firstClearXp = 120, floorGold = 38, bossGold = 100, firstClearGold = 220 },
+      rewards = { floorXp = 13, bossXp = 20, firstClearXp = 26, floorGold = 38, bossGold = 100, firstClearGold = 220 },
     },
     { main = true, name = "Roland's Doom" },
   },
@@ -122,7 +123,7 @@ ns.Dungeons.duskwood = {
     { pool = { "nightbane_dark_runner", "nightbane_shadow_weaver" }, count = { 2, 2 } },
     { boss = "duskwood_fenros", adds = { "nightbane_shadow_weaver" } },
   },
-  rewards = { floorXp = 60, bossXp = 105, firstClearXp = 140, floorGold = 40, bossGold = 110, firstClearGold = 250 },
+  rewards = { floorXp = 14, bossXp = 22, firstClearXp = 28, floorGold = 40, bossGold = 110, firstClearGold = 250 },
 }
 
 ns.Dungeons.wetlands = {
@@ -136,7 +137,7 @@ ns.Dungeons.wetlands = {
         { pool = { "bluegill_oracle" }, count = { 2, 2 } },
         { boss = "wetlands_gobbler", adds = { "bluegill_warrior" } },
       },
-      rewards = { floorXp = 55, bossXp = 92, firstClearXp = 120, floorGold = 38, bossGold = 100, firstClearGold = 220 },
+      rewards = { floorXp = 13, bossXp = 20, firstClearXp = 26, floorGold = 38, bossGold = 100, firstClearGold = 220 },
     },
     { key = "dun_modr", name = "Dun Modr", recommended = 20,
       blurb = "The Dark Irons hold the ruined keep and the road to the bridge.",
@@ -144,7 +145,7 @@ ns.Dungeons.wetlands = {
         { pool = { "dun_modr_saboteur", "dun_modr_demolitionist" }, count = { 2, 2 } },
         { boss = "dun_modr_balgaras", adds = { "dun_modr_saboteur" } },
       },
-      rewards = { floorXp = 60, bossXp = 105, firstClearXp = 140, floorGold = 40, bossGold = 110, firstClearGold = 250 },
+      rewards = { floorXp = 14, bossXp = 22, firstClearXp = 28, floorGold = 40, bossGold = 110, firstClearGold = 250 },
     },
     { main = true, name = "Grim Batol Foothills" },
   },
@@ -153,5 +154,5 @@ ns.Dungeons.wetlands = {
     { pool = { "dragonmaw_raider", "dragonmaw_shadowwarder" }, count = { 2, 2 } },
     { boss = "dragonmaw_nekrosh", adds = { "dragonmaw_shadowwarder" } },
   },
-  rewards = { floorXp = 66, bossXp = 120, firstClearXp = 155, floorGold = 44, bossGold = 125, firstClearGold = 280 },
+  rewards = { floorXp = 15, bossXp = 24, firstClearXp = 30, floorGold = 44, bossGold = 125, firstClearGold = 280 },
 }
