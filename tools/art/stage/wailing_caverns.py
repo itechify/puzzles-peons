@@ -72,7 +72,7 @@ def leaf(st, m, x, y, s, rnd):
 
 def steam_plume(st, cx, base, h, w, seed, soft=1.0):
     """Steam: soft noise in a widening column above (cx, base), fading as it rises. Returns an L mask."""
-    n = st.noise(int(st.W / 6), 5, seed, octaves=4, amp=1.0).point(lambda v: int(clamp((v - 100) * 2.6, 0, 255)))
+    n = st.noise(int(st.W / 8), 5, seed, octaves=4, amp=1.0).point(lambda v: int(clamp((v - 84) * 2.4, 0, 255)))
     col = st.m()
     left, right = [], []
     for i in range(13):
@@ -172,8 +172,8 @@ def paint_lake(st):
 def fissure_mask(st):
     """The great fissure: a tall crack in the wall, narrow at the top and wider at its foot (behind mid)."""
     rnd = random.Random(sx(21))
-    left = jagged(rnd, [(WC_VENT - 2, 10), (WC_VENT - 6, 40), (WC_VENT - 9, 72), (WC_VENT - 16, 112)], 4, 2.4)
-    right = jagged(rnd, [(WC_VENT + 16, 112), (WC_VENT + 9, 74), (WC_VENT + 5, 42), (WC_VENT + 2, 10)], 4, 2.4)
+    left = jagged(rnd, [(WC_VENT - 1, 6), (WC_VENT - 5, 30), (WC_VENT - 3, 50), (WC_VENT - 12, 78), (WC_VENT - 22, 112)], 4, 2.6)
+    right = jagged(rnd, [(WC_VENT + 24, 112), (WC_VENT + 13, 80), (WC_VENT + 6, 54), (WC_VENT + 8, 30), (WC_VENT + 1, 6)], 4, 2.6)
     m = st.m()
     st.poly(m, left + right)
     return blur(m, P(0.4))
@@ -244,21 +244,27 @@ def make_wailing_caverns_far():
     fm = fissure_mask(st)
     st.img.alpha_composite(tinted(blur(grow(fm, P(1.5)), P(2)), (0, 0, 0), 0.6))
     st.img.alpha_composite(tinted(fm, (2, 5, 4), 0.95))
-    # The glow deep in the crack: a thin bright core down its middle, brightest low down where the vents are.
+    # The glow deep in the crack: dark at the top, a green light rising from the vents at its foot.
+    deep = mul(fm, profile_v(st.size, P(40), P(112), lambda u: 255 * u ** 1.6))
+    st.img = add_light(st.img, blur(deep, P(1.5)), (60, 170, 110), 0.75)
     core = st.m()
-    st.line(core, [(WC_VENT, 18), (WC_VENT - 1, 46), (WC_VENT - 2, 78), (WC_VENT - 1, 108)], 2.4)
-    core = mul(mul(blur(core, P(1.2)), fm), profile_v(st.size, P(10), P(110), lambda u: 255 * (0.3 + 0.7 * u)))
-    st.img = add_light(st.img, core, (110, 230, 150), 0.6)
-    st.img = add_light(st.img, blur(core, P(6)), GLOW, 0.35)
-    rim = sub(grow(fm, P(1.0)), fm)
-    st.img = add_light(st.img, blur(rim, P(0.4)), (120, 190, 150), 0.35)
-    for k, (cx, base, h, w, gain) in enumerate(((WC_VENT, 70, 62, 22, 1.0), (WC_VENT + 2, 112, 70, 32, 0.9))):
+    st.line(core, [(WC_VENT - 1, 60), (WC_VENT - 2, 84), (WC_VENT, 110)], 2.0)
+    core = mul(blur(core, P(1.0)), fm)
+    st.img = add_light(st.img, core, (160, 240, 190), 0.55)
+    st.img = add_light(st.img, blur(deep, P(8)), GLOW, 0.3)
+    # The rock lip round the crack: its left edge catches the light from inside.
+    rim = sub(grow(fm, P(1.2)), fm)
+    rim = mul(rim, profile_v(st.size, P(30), P(112), lambda u: 255 * u))
+    st.img = add_light(st.img, blur(rim, P(0.4)), (130, 210, 160), 0.45)
+    # Steam pours out of it as a soft pale veil: two plumes, the higher one thinner.
+    for k, (cx, base, h, w, a) in enumerate(((WC_VENT - 1, 76, 66, 20, 0.42), (WC_VENT + 1, 112, 74, 30, 0.5))):
         plume = steam_plume(st, cx, base, h, w, sx(22 + k))
-        st.img = add_light(st.img, scale_l(plume, gain), STEAM, 0.6)
+        st.img.alpha_composite(tinted(scale_l(plume, a), (176, 214, 192)))
+        st.img = add_light(st.img, scale_l(blur(plume, P(3)), 0.5), GLOW, 0.25)
     # A few thin side vents letting off wisps along the wall.
     for k, vx in enumerate((452, 958)):
         plume = steam_plume(st, vx, 100, 40, 12, sx(30 + k), soft=0.7)
-        st.img = add_light(st.img, scale_l(plume, 0.45), STEAM, 0.45)
+        st.img.alpha_composite(tinted(scale_l(plume, 0.3), (160, 200, 180)))
 
     # Ceiling: a dark vault with stalactites whose tips drip.
     ceil = profile_v(st.size, 0, P(40), lambda u: 255 * (1 - u) ** 1.5)
@@ -289,9 +295,9 @@ def make_wailing_caverns_far():
         n = 3 if near else 1
         for _ in range(n):
             vx = clamp(x + rnd.uniform(-6, 6), 8, W - 8)   # clear of the tile's edge
-            length = rnd.uniform(18, 46) * (1.25 if near else 1.0)
-            for lx, ly in vine(st, vm, vx, 0, length, rnd, sway=rnd.uniform(1.5, 4), width=0.8):
-                leaf(st, lm2, lx, ly, rnd.uniform(0.9, 1.6), rnd)
+            length = rnd.uniform(26, 64) if near else rnd.uniform(16, 40)
+            for lx, ly in vine(st, vm, vx, 0, length, rnd, sway=rnd.uniform(1.5, 4), width=1.1):
+                leaf(st, lm2, lx, ly, rnd.uniform(1.2, 2.2), rnd)
         x += rnd.uniform(14, 38) if near else rnd.uniform(30, 70)
     allv = ImageChops.lighter(vm, lm2)
     st.img.alpha_composite(tinted(blur(offset(allv, P(1), P(1.5)), P(1.2)), (0, 0, 0), 0.45))
@@ -385,6 +391,16 @@ def fern(st, masks, x, base, s, rnd):
         st.line(masks["fern"], [(x, base), ((x + tip[0]) / 2, (base + tip[1]) / 2 - 1.2), tip], 0.7)
 
 
+def stalagmite(st, masks, x, base, h, w, rnd):
+    """A stalagmite: a tapered, slightly leaning spike of wet rock, moss round its foot."""
+    lean = rnd.uniform(-3, 3)
+    pts = jagged(rnd, [(x - w / 2, base), (x - w * 0.3 + lean * 0.4, base - h * 0.5), (x + lean, base - h)], 2, 1.2)
+    pts += jagged(rnd, [(x + lean + 0.8, base - h + 1.5), (x + w * 0.3 + lean * 0.4, base - h * 0.5), (x + w / 2, base)], 2, 1.2)
+    st.poly(masks["mite"], pts)
+    st.poly(masks["moss"], [(x - w * 0.62, base), (x - w * 0.4, base - h * 0.18), (x, base - h * 0.24 + rnd.uniform(-1, 1)),
+                            (x + w * 0.42, base - h * 0.16), (x + w * 0.62, base)])
+
+
 def make_wailing_caverns_mid():
     st = Strip(1024, 128)
     W = st.W
@@ -400,7 +416,7 @@ def make_wailing_caverns_mid():
     st.img.alpha_composite(material(gm, MOSS, shade(st, gm, base=116, bev=0.6, terms=[st.grain(sx(37), 12)])))
 
     mk = {k: st.m() for k in ("stalk", "cap", "gills", "spots", "mound", "mouth", "boulder", "moss", "root", "stem",
-                               "bloom", "fern")}
+                               "bloom", "fern", "mite")}
     base = GROUND_Y + 6
     caps = []
     # The vent mound breathing steam: the landmark of floor 1, with mushrooms on either side.
@@ -415,6 +431,9 @@ def make_wailing_caverns_mid():
     caps.append(mushroom(st, mk, 936, base, 28, 22, rnd))
     for bx, bw, bh in ((270, 30, 14), (530, 40, 18), (612, 22, 10), (860, 32, 14), (1000, 24, 11)):
         boulder(st, mk, bx, base + 1, bw, bh, rnd)
+    # Stalagmites: dark spikes that give the strip its depth, a tall pair framing floor 1's left edge.
+    for mx, mh, mw in ((30, 62, 16), (50, 40, 11), (318, 34, 10), (586, 56, 15), (604, 30, 9), (842, 46, 13), (990, 36, 11)):
+        stalagmite(st, mk, mx, base + 1, mh, mw, rnd)
     roots(st, mk, 532, base - 30, base - 4, 6, rnd)
     roots(st, mk, 862, base - 22, base - 2, 4, rnd)
     for bx in (240, 330, 470, 580, 726, 818, 900, 984):
@@ -423,12 +442,14 @@ def make_wailing_caverns_mid():
         fern(st, mk, fx + rnd.uniform(-4, 4), base + 1, rnd.uniform(6, 10), rnd)
 
     solid = st.m()
-    for k in ("stalk", "mound", "boulder"):
+    for k in ("stalk", "mound", "boulder", "mite"):
         solid = ImageChops.lighter(solid, mk[k])
     foot = mul(solid, profile_v(st.size, P(base - 12), P(base + 2), lambda u: 255 * u))
     st.img.alpha_composite(tinted(scale_l(blur(offset(foot, P(3), P(1)), P(3.5)), 0.9), (0, 0, 0)))
 
     vn = st.noise(int(W / 4), 3, sx(38), octaves=3, amp=0.8)
+    put(st, mk["mite"], STONE, shade(st, mk["mite"], base=96, bev=1.6, bev_k=1.4, light=(-0.7, -0.6),
+                                     terms=[st.grain(sx(48), 12), (vn, 0.6)]), outline=0.6, outline_col=(2, 4, 3), outline_a=0.8)
     put(st, mk["mound"], STONE, shade(st, mk["mound"], base=112, bev=2.2, bev_k=1.3, terms=[st.grain(sx(39), 12), (vn, 0.5)]),
         outline=0.5, outline_col=(2, 4, 3), outline_a=0.7)
     st.img.alpha_composite(tinted(blur(mk["mouth"], P(0.3)), (2, 4, 3), 0.95))
@@ -496,17 +517,34 @@ def make_wailing_caverns_floor():
     st.img.alpha_composite(material(moss, MOSS, shade(st, moss, base=118, bev=0.8, terms=[st.grain(sx(58), 12)])))
     # Puddles: dark still water with a pale rim of reflected light.
     pud, rimm = st.m(), st.m()
-    for _ in range(9):
-        px, py = rnd.uniform(0, W), rnd.uniform(40, 112)
-        rx = rnd.uniform(6, 16) * (0.7 + (py - FLOOR_LIP) / 120)
+    for _ in range(7):
+        px, py = rnd.uniform(10, W - 10), rnd.uniform(40, 112)
+        rx = rnd.uniform(7, 16) * (0.7 + (py - FLOOR_LIP) / 120)
         ry = rx * rnd.uniform(0.16, 0.24)
-        st.ellipse(pud, px, py, rx, ry)
-        st.ellipse(rimm, px - rx * 0.25, py - ry * 0.3, rx * 0.5, ry * 0.25)
-    pud = mul(pud, g)
-    st.img.alpha_composite(material(pud, WATER, shade(st, pud, base=92, bev=0.4, terms=[st.grain(sx(59), 8)])))
+        pts = []
+        for i in range(14):
+            a = 2 * math.pi * i / 14
+            r = 1 + rnd.uniform(-0.28, 0.22)
+            pts.append((px + math.cos(a) * rx * r, py + math.sin(a) * ry * r))
+        st.poly(pud, pts)
+        st.ellipse(rimm, px - rx * 0.25, py - ry * 0.3, rx * 0.45, ry * 0.22)
+    pud = mul(blur(pud, P(0.4)), g)
+    pud = mul(pud, profile_v(st.size, 0, P(1), lambda u: 0))   # #76 review: no puddles (they read as flat bars)
+    rimm = mul(rimm, pud)
 
     # The stream along the back, behind the feet line: dark green water with flowing glints and mossy banks.
-    chan = mul(st.rect(st.m(), -2, CH_TOP, W + 2, CH_BOT), g)
+    # Ragged banks: the stream widens and narrows, and a few stones break its surface.
+    brnd = random.Random(sx(62))
+    top_edge = jagged(brnd, [(x, CH_TOP + brnd.uniform(-0.8, 0.8)) for x in range(0, W + 1, 32)], 3, 0.9)
+    bot_edge = jagged(brnd, [(x, CH_BOT + brnd.uniform(-0.8, 0.8)) for x in range(W, -1, -32)], 3, 0.9)
+    top_edge[-1] = (W, top_edge[0][1])
+    bot_edge[0] = (W, bot_edge[-1][1])
+    chan = mul(st.poly(st.m(), [(-2, top_edge[0][1])] + top_edge + [(W + 2, top_edge[0][1]), (W + 2, bot_edge[-1][1])]
+                       + bot_edge + [(-2, bot_edge[-1][1])]), g)
+    stones_m = st.m()
+    for _ in range(9):
+        cx = brnd.uniform(12, W - 12)
+        st.ellipse(stones_m, cx, (CH_TOP + CH_BOT) / 2 + brnd.uniform(-0.8, 0.8), brnd.uniform(2.0, 4.0), brnd.uniform(1.2, 1.8))
     flow = st.noise(int(W / 5), 2, sx(60), octaves=3, amp=1.0)
     chan_lit = material(chan, WATER, shade(st, chan, base=118, bev=0, top=14, bottom=-26, y0=CH_TOP, y1=CH_BOT,
                                            terms=[(flow, 0.6)]))
@@ -517,7 +555,7 @@ def make_wailing_caverns_floor():
         st.rect(gl, x, y, x + rnd.uniform(1.5, 4), y + 0.3)
         x += rnd.uniform(9, 26)
     gl = mul(gl, chan)
-    banks = sub(st.rect(st.m(), -2, CH_TOP - 1.4, W + 2, CH_BOT + 1.6), st.rect(st.m(), -2, CH_TOP, W + 2, CH_BOT))
+    banks = mul(sub(grow(chan, P(1.4)), chan), g)
 
     key = profile_v(st.size, P(FLOOR_LIP), P(128), lambda u: 255 * (1 - u) ** 1.4)
     lt = light_rgb(st, (104, 120, 110), [(key, (70, 140, 100), 1.0),
@@ -529,6 +567,8 @@ def make_wailing_caverns_floor():
     st.img.alpha_composite(tinted(mul(front, a), (2, 4, 3), 0.66))
     st.img.alpha_composite(chan_lit)
     st.img.alpha_composite(material(banks, MOSS, shade(st, banks, base=86, bev=0.5, bev_k=1.2)))
+    st.img.alpha_composite(material(stones_m, STONE, shade(st, stones_m, base=104, bev=0.8, bev_k=1.4, terms=[st.grain(sx(63), 10)])))
+    st.img = add_light(st.img, blur(sub(grow(stones_m, P(0.8)), stones_m), P(0.4)), (150, 230, 190), 0.3)
     st.img = add_light(st.img, blur(gl, P(0.6)), (150, 230, 190), 0.4)
     st.img = add_light(st.img, blur(chan, P(1.4)), GLOW, 0.12)
     st.img = add_light(st.img, mul(blur(rimm, P(0.4)), profile_v(st.size, P(FLOOR_LIP), P(WALK_Y + 10),

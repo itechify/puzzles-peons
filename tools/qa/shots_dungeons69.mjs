@@ -97,7 +97,9 @@ try {
   await h.wheel(`${H}.list`, -1, 3);
   await h.unhover();
   await h.repaint('home');
-  const sk = await cell('stockade');
+  // #76: Wailing Caverns lengthens the list; find the Stockade with Blackfathom above it.
+  let sk = await h.seekCell('stockade');
+  if ((await cell('blackfathom')) === 0) { await h.wheel(`${H}.list`, 1, 1); await h.unhover(); await h.repaint('home'); sk = await cell('stockade'); }
   h.expect(sk > 0 && sk === (await cell('blackfathom')) + 1, 'the Stockade card follows Blackfathom');
   await h.shot('d69-11-home-stockade', 250);
   await h.click(`${H}.list.cells[${sk}].stagesChip`);

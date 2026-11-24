@@ -332,11 +332,12 @@ T.test("Naralex's song survives a /reload and a continue, and a malformed one is
   bad2.run.status.song = { left = 9, turns = 6, below = 0.5 }
   T.eq(Game.init(bad2).run.status.song, nil, "a count above its length is dropped")
   -- A continue keeps the song (it is not a debuff).
+  ns.Economy.grant(db, "gift", "test", 10, 1795017600)
   db.run.downed = true
   db.run.hp = 0
-  db.profile.economy = ns.Economy.repair({ balance = 50 })
-  local ok = Game.continueRun(db, 1000)
-  if ok then T.eq(db.run.status.song.left, 5, "the continue keeps the count") end
+  local ok, why = Game.continueRun(db, 1795017600)
+  T.ok(ok, "the continue went through (" .. tostring(why) .. ")")
+  T.eq(db.run.status.song.left, 5, "the continue keeps the count")
 end)
 
 T.test("the song is a strict no-op elsewhere: no events, no state, the same RNG", function()

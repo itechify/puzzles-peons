@@ -63,6 +63,7 @@ function Battle._sync(animateEnemies)
     s.hp:Hide()
     for _, button in ipairs(s.supplyBtns) do button:Hide() end
     for _, v in pairs(s.views or {}) do v.frame:Hide() end
+    if s.singer then s.singer:Hide(); s.singer.shown = nil end -- #76: the Disciple of Naralex (Battle/Naralex.lua)
     s.view.frame:Hide()
     if ns.UI and ns.UI.SetBoardCell then ns.UI.SetBoardCell(nil) end
     s.hint:Hide()

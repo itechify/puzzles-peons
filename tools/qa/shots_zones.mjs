@@ -275,7 +275,7 @@ for (const scale of [1, 0.64]) {
       ns.UI.Refresh(); return 1`);
     await h.goHome();
     const count = await h.lua(`return #${HS}.list.items`);
-    h.expect(count === 27, `the list holds 9 dungeons, 16 zones and 2 headers (${count})`);
+    h.expect(count === 28, `the list holds 10 dungeons (#76), 16 zones and 2 headers (${count})`);
     await h.shot('zones-17-home-23-entries', 250);
     await h.wheel(`${HS}.list`, -1, 30);
     await h.adv(300);

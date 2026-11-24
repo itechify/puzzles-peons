@@ -59,13 +59,12 @@ try {
   await h.hover(`${H}.list.cells[${await cell('blackfathom')}]`);
   await h.shot('home-02-blackfathom-tooltip', 200, 340);
   await h.unhover();
-  if ((await cell('gnomeregan')) === 0) { await h.wheel(`${H}.list`, -1, 1); await h.unhover(); await h.repaint('home'); }
-  await h.hover(`${H}.list.cells[${await cell('gnomeregan')}]`);
+  await h.hover(`${H}.list.cells[${await h.seekCell('gnomeregan')}]`); // #76: two rows down now
   await h.shot('home-03-gnomeregan-locked-tooltip', 200, 340);
   await h.unhover();
 
   // --- Blackfathom in battle: the stage and the first floor's hint.
-  await h.click(`${H}.list.cells[${await cell('blackfathom')}].start`);
+  await h.click(`${H}.list.cells[${await h.seekCell('blackfathom')}].start`);
   await h.sleep(1800);
   h.expect(await h.lua('return PP_NS.db.run ~= nil and PP_NS.db.run.dungeon == "blackfathom"'), 'the Blackfathom run started from its card');
   await h.setPaused(true);
@@ -120,14 +119,14 @@ try {
   await h.goHome();
   h.expect((await cell('gnomeregan')) > 0, 'Home opens with the newly opened Gnomeregan card on screen');
   await h.shot('home-04-gnomeregan-open', 250);
-  await h.hover(`${H}.list.cells[${await cell('gnomeregan')}]`);
+  await h.hover(`${H}.list.cells[${await h.seekCell('gnomeregan')}]`);
   await h.shot('home-05-gnomeregan-tooltip', 200, 340);
   await h.unhover();
-  await h.click(`${H}.list.cells[${await cell('blackfathom')}].mode.halves[2]`);
+  await h.click(`${H}.list.cells[${await h.seekCell('blackfathom')}].mode.halves[2]`);
   await h.unhover();
   await h.repaint('home');
   await h.shot('home-06-blackfathom-heroic-face', 250);
-  await h.click(`${H}.list.cells[${await cell('gnomeregan')}].start`);
+  await h.click(`${H}.list.cells[${await h.seekCell('gnomeregan')}].start`);
   await h.sleep(1800);
   h.expect(await h.lua('return PP_NS.db.run ~= nil and PP_NS.db.run.dungeon == "gnomeregan"'), 'the Gnomeregan run started from its card');
   await h.setPaused(true);

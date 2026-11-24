@@ -2326,9 +2326,9 @@ Shadowfang). Issue #76 places it between Shadowfang (18) and Blackfathom (22), t
   Shadowfang's 1,180: the caverns are for the recruit, the trophy and the Candles.
 - **Stage art.** `tools/art/stage/wailing_caverns.py`: mossy green rock, a dark vault with dripping stalactites and hanging
   vines, glowing fungus, the great steaming fissure at x 214 (floor 1's landmark), the opening onto the underground lake;
-  a steam vent mound breathing a plume, giant cave mushrooms, mossy boulders, root curtains, serpentbloom and ferns; a wet
-  mossy floor with a green stream behind the feet line and puddles. Seams 0.62 / 0.34 / 1.28; the hits zone's mean luma is
-  42 / 37 / 34 at cameras 0 / 400 / 1300. `python -I tools/art/make_stage.py wailing_caverns` regenerates it byte for byte.
+  a steam vent mound breathing a plume, stalagmites, giant cave mushrooms, mossy boulders, root curtains, serpentbloom and
+  ferns; a wet mossy floor with a green stream (ragged banks, stones) behind the feet line. Seams 0.61 / 0.32 / 1.35; the
+  hits zone's mean luma is 43 / 38 / 33 at cameras 0 / 400 / 1300 (Ragefire's 28 / 29 / 33 is the darkest we ship). `python -I tools/art/make_stage.py wailing_caverns` regenerates it byte for byte.
 
 **Pacing** (`bash tools/sim/par.sh 30 160 "wailing_caverns|cavern_mouth|serpent_pools|fanglords_den"` and `"wailing_caverns
 heroic"`). `docs/research/pad_difficulty.md` has no band for it, so the target comes from its neighbours: Shadowfang 70 to
@@ -2348,8 +2348,8 @@ decides some runs). `DIAG=1` counts the wins Naralex ended: 9 of 27, 6 of 25 and
 | Heroic L22 and L24, evolved | 77 / 60 / 47 and 90 / 60 / 47 | 14.6 to 20.2 |
 
 Turns per floor sit in the research's ranges (a normal floor 1.7 to 3.5, mid bosses 2.5 to 4.3, Mutanus 5.0 to 6.1 with the
-song). The squads spread as they do in Gnomeregan and the Stockade: the Murloc squad sits at the top of the band, the Peon
-squad's many colours suffer most from the vines. The Heroic is x1.2 / x1.15 (x1 / x1 won 87 / 80 / 77, x1.3 / x1.2 67 / 43
+song). The squads spread as they do in Gnomeregan and the Stockade: the Murloc squad's 90 is 5 over the band (inside the
+sim's noise of about 8 at 30 runs, like Shadowfang's murloc* 93), and the Peon squad's many colours suffer most from the vines. The Heroic is x1.2 / x1.15 (x1 / x1 won 87 / 80 / 77, x1.3 / x1.2 67 / 43
 / 40); the Murloc squad's 90 at L24 is over the band's 85 by about the sim's noise.
 
 ## Daily dungeons (#67)

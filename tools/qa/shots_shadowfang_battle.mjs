@@ -41,7 +41,7 @@ try {
     end
     ns.UI.Refresh(); return 1`);
   await h.goHome();
-  await h.click(`${H}.list.cells[${await cell('shadowfang')}].start`);
+  await h.click(`${H}.list.cells[${await h.seekCell('shadowfang')}].start`);
   await h.sleep(1800);
   h.expect(await h.lua('return PP_NS.db.run ~= nil and PP_NS.db.run.dungeon == "shadowfang"'), 'the Shadowfang run started from its card');
   await h.setPaused(true);
@@ -150,8 +150,8 @@ try {
     ns.UI.Show("home"); return 1`);
   await h.setPaused(false);
   await h.goHome();
-  await h.click(`${H}.list.cells[${await cell('shadowfang')}].mode.halves[2]`);
-  await h.click(`${H}.list.cells[${await cell('shadowfang')}].start`);
+  await h.click(`${H}.list.cells[${await h.seekCell('shadowfang')}].mode.halves[2]`);
+  await h.click(`${H}.list.cells[${await h.seekCell('shadowfang')}].start`);
   await h.sleep(1800);
   h.expect(await h.lua('local r = PP_NS.db.run; return r ~= nil and r.heroic == true and r.dungeon == "shadowfang"'), 'the Blood Moon run started from the Heroic face');
   await h.unhover();

@@ -116,6 +116,21 @@ export async function launch(outDir, tag = 'sfk', opts = {}) {
     await evaluate(`T.w().mouseMove(${x}, ${y}); T.w().advance(30); for (let k = 0; k < ${n}; k++) { T.w().mouseWheel(${delta}); T.w().advance(16); } true`);
   };
   h.unhover = () => evaluate('T.w().mouseMove(5, 5); T.w().advance(50); true');
+  // #76: the index of `key`'s Home card, wheeling the list (down first, then up) until it is on screen; 0 when it never is.
+  // A longer chain moves cards off the three visible rows, so scripts written for a shorter one look it up this way.
+  h.seekCell = async (key) => {
+    const find = () => h.lua(`for i, c in ipairs(PP_SCREEN.home.list.cells) do if c:IsShown() and c.key == "${key}" then return i end end return 0`);
+    for (const dir of [-1, 1]) {
+      for (let n = 0; n < 14; n++) {
+        const i = await find();
+        if (i > 0) { await h.repaint('home'); return i; }
+        await h.wheel('PP_SCREEN.home.list', dir, 1);
+        await h.unhover();
+      }
+    }
+    await h.repaint('home');
+    return find();
+  };
   // A static region that comes back exactly where it was stays display:none in the DOM: nudge its alpha.
   h.repaint = (name) => h.lua(`PP_NUDGE = (rawget(_G, "PP_NUDGE") == 0.99) and 1 or 0.99
     for _, r in ipairs({ PP_SCREEN.${name}:GetRegions() }) do r:SetAlpha(PP_NUDGE) end return 1`);
