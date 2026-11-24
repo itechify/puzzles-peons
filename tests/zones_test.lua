@@ -114,8 +114,8 @@ T.test("contract: a zone opens after the main dungeon just below its level band"
 end)
 
 T.test("contract: zones sort by level, after the chain, and the chain stays as it was", function()
-  T.eq(ns.DungeonOrder, { "elwynn", "westfall", "ragefire", "deadmines", "shadowfang", "blackfathom", "stockade",
-    "gnomeregan", "proving_grounds" })
+  T.eq(ns.DungeonOrder, { "elwynn", "westfall", "ragefire", "deadmines", "shadowfang", "wailing_caverns", "blackfathom",
+    "stockade", "gnomeregan", "proving_grounds" }) -- #76: Wailing Caverns after Shadowfang
   local zones = Zones.order()
   for i = 2, #zones do
     T.ok(ns.Dungeons[zones[i]].recommended >= ns.Dungeons[zones[i - 1]].recommended, zones[i] .. " sorts by level")

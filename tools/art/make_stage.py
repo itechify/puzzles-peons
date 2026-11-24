@@ -46,6 +46,7 @@ module's docstring describes its layers:
   hallows_end.py      Hallow's End (#73): Tirisfal under a harvest moon, Brill's roofs, the burning Wickerman, jack-o'-lanterns
   winter_veil.py      Feast of Winter Veil (#73): snowy Alterac peaks, a lit Winter Veil tree, presents, the Greench's cave
   lunar_festival.py   Lunar Festival (#73): Moonglade by night, fireworks over Lake Elune'ara, red lanterns, the elders' shrine
+  wailing_caverns.py  Wailing Caverns (#76): a green cave, the steaming fissure, hanging vines, giant mushrooms, the lake
 
 How it tiles: each layer is painted at 2x on a canvas three tiles wide, every element drawn once per tile, and
 noise comes from grids repeated per tile, so every blur, bevel and resample sees the wrapped neighbourhood. The
@@ -65,7 +66,9 @@ DUNGEONS = ["deadmines", "elwynn", "westfall", "shadowfang", "blackfathom", "gno
             # #70: the zones (Content/Zones.lua, Content/ZonesB.lua)
             "loch_modan", "silverpine", "redridge", "duskwood", "wetlands",
             # #73: the holiday events (Content/Events.lua)
-            "hallows_end", "winter_veil", "lunar_festival"]
+            "hallows_end", "winter_veil", "lunar_festival",
+            # #76: Wailing Caverns (Content/WailingCaverns.lua)
+            "wailing_caverns"]
 
 
 def wanted(key, only):

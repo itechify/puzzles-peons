@@ -235,8 +235,11 @@ function Present.floorStart(ev, seq)
     vm.floors = ev.floors or vm.floors
     vm.enemies = deepCopy(ev.enemies or {})
     vm.target = nil
+    -- #76: Naralex's song starts with its floor (and any other floor has none).
+    if vm.status then vm.status.song = ev.song and deepCopy(ev.song) or nil end
     refreshHeader()
     layoutEnemies(true)
+    refreshTeamHp(false)
     local boss
     for _, e in ipairs(vm.enemies) do if e.boss then boss = e end end
     if boss then

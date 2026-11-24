@@ -31,6 +31,10 @@
 // old save loads: an old save past an inserted dungeon (the dungeon before it cleared, or the one after it open) finds it
 // open at its first stage with no clear and no stage record; one that is not past it finds it closed.
 //
+// Save v12 (#76, Wailing Caverns after Shadowfang Keep), checked on HEAD right after every old save loads: a save past it
+// (Shadowfang cleared, or Blackfathom open) finds it open at its first stage with no clear and no stage record; one that
+// is not past it finds it closed.
+//
 // HEAD side (tools/qa/lib.mjs QA: LOUD patches, probe, missing-global checks), with the old text as SavedVariables:
 //  - loads with no Lua error and no load error; the db is version Save.CURRENT;
 //  - before any input: starter, gold, collection, contract, bag and the run (id, dungeon, floor, turn, HP, board,
@@ -42,7 +46,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { QA, createWorld, loadAddonDir, memoryStore, REPO_ROOT } from './lib.mjs';
+import { QA, createWorld, loadAddonDir, memoryStore, REPO_ROOT, LEDGER_OFF } from './lib.mjs';
 
 // The last commit at each save version (the shell UI for a version lands after its core bump).
 const VERSIONS = [
@@ -61,6 +65,8 @@ const VERSIONS = [
   { v: 9, commit: 'da319c4', what: 'main with the team of six (#62) and the progression research, before stages' },
   // #69: the last v10 build (stages, Adventurer Rank, stage art), the base of Ragefire Chasm and the Stockade.
   { v: 10, commit: '7e9e774', what: 'main with stages (#64), Adventurer Rank (#65) and stage art (#60), before Ragefire Chasm and the Stockade' },
+  // #76: the last v11 build (wave 6: the Ledger, holiday events, Commendations), the base of Wailing Caverns.
+  { v: 11, commit: '9ac6aed', what: 'main after wave 6 (#73, #74), before Wailing Caverns' },
 ];
 const nameOf = (ver) => ver.name || `v${ver.v}`;
 const OUT = path.join(REPO_ROOT, '_scratch', 'oldsaves');
@@ -216,6 +222,21 @@ function checkDungeonsV11(qa, ver, rep) {
   qa.check(String(r).startsWith('ok'), `v11 opens Ragefire Chasm and the Stockade for a save past them, at their first stage, and no other (${r})`);
 }
 
+// v11 -> v12 (#76): Wailing Caverns, open, uncleared and stage-less when the save is past it, closed otherwise.
+const DUNGEONS_V12 = `local p = PuzzlesPeonsDB.profile
+local sf, bf, wc = p.dungeons.shadowfang, p.dungeons.blackfathom, p.dungeons.wailing_caverns
+local past = (type(sf) == "table" and (tonumber(sf.clears) or 0) >= 1) or (type(bf) == "table" and bf.unlocked == true)
+local open = type(wc) == "table" and wc.unlocked == true
+if past and not (open and (tonumber(wc.clears) or 0) == 0 and wc.stages == nil) then return "not opened at its first stage" end
+if not past and open then return "opened for a save not past it" end
+return past and "ok (opened)" or "ok (closed)"`;
+function checkDungeonsV12(qa, ver, rep) {
+  if (ver.v >= 12) return;
+  const r = qa.lua1(DUNGEONS_V12);
+  rep.notes.push(`HEAD: v12 Wailing Caverns ${r}`);
+  qa.check(String(r).startsWith('ok'), `v12 opens Wailing Caverns for a save past Shadowfang, at its first stage, and for no other (${r})`);
+}
+
 // Fields a migration may change on purpose, by the version that changes them (see Core/Save.lua MIGRATIONS).
 function expectedChange(key, fromV, oldVal, newVal) {
   if (key === 'version') return true;
@@ -284,6 +305,11 @@ class OldClient {
       if (/Models\.lua$/.test(name) && src.includes('SetMask(')) {
         addon.files[name] = src.replace(/^(\s*)icon:SetTexCoord\(([^)]*)\)\s*$/m, '$1if not icon.SetMask then icon:SetTexCoord($2) end');
       }
+    }
+    // #76: a build with the Innkeeper's Ledger (#73; the v11 build on) stamps it on the first Home of the day. The old
+    // side turns that off the way HEAD's QA worlds do (lib.mjs LEDGER_OFF), so Home's Start button takes the click.
+    for (const [name, src] of Object.entries(addon.files)) {
+      if (name.replace(/\\/g, '/').endsWith(LEDGER_OFF[0]) && src.includes(LEDGER_OFF[1])) addon.files[name] = src.replace(LEDGER_OFF[1], LEDGER_OFF[2]);
     }
     addon.toc += '\n_OldProbe.lua\n';
     addon.files['_OldProbe.lua'] = `local ADDON, ns = ...
@@ -500,6 +526,7 @@ function runCase(ver, dir, kind) {
   qa.check(after.version === current, `migrated to version ${current} (got ${after.version})`);
   checkStagesV10(qa, ver, rep);
   checkDungeonsV11(qa, ver, rep);
+  checkDungeonsV12(qa, ver, rep); // #76
   const keys = [...new Set([...Object.keys(before), ...Object.keys(after)])];
   const changed = [];
   for (const k of keys) {
@@ -591,6 +618,7 @@ function pendingHead(ver, dir, old, rep, label) {
   qa.check(String(qa.lua1('return PuzzlesPeonsDB.version')) === String(qa.lua1('return PP_NS.Save.CURRENT')), 'migrated to the current version');
   checkStagesV10(qa, ver, rep);
   checkDungeonsV11(qa, ver, rep);
+  checkDungeonsV12(qa, ver, rep); // #76
   const gold0 = Number(qa.lua1('return PuzzlesPeonsDB.profile.gold'));
   qa.check(gold0 === Number(before.gold), `gold kept (${before.gold} -> ${gold0})`);
   // #54: every creature keeps its awakenings and shown stats (the result may have recruited one: compare those kept).

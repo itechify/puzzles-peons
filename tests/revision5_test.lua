@@ -409,7 +409,7 @@ T.test("content: Shadowfang Keep is the 4th dungeon, after the Deadmines, with i
   T.eq(d.recommended, 18)
   T.eq(#d.floors, 6)
   T.eq(ns.Dungeons.deadmines.unlock, "shadowfang")
-  T.eq(d.unlock, "blackfathom", "Blackfathom Deeps comes next")
+  T.eq(d.unlock, "wailing_caverns", "#76: Wailing Caverns comes next, then Blackfathom Deeps")
   local bosses, elites = {}, {}
   for f, spec in ipairs(d.floors) do
     if spec.boss then bosses[#bosses + 1] = spec.boss end
@@ -454,15 +454,15 @@ T.test("content: Shadowfang Keep is the 4th dungeon, after the Deadmines, with i
   end
 end)
 
-T.test("a full Shadowfang win: first clear pays the trophy and Nandos, and opens Blackfathom Deeps", function()
+T.test("a full Shadowfang win: first clear pays the trophy and Nandos, and opens the next dungeon", function()
   local db = newDb("kobold")
   db.profile.dungeons.shadowfang = { unlocked = true, clears = 0 }
-  db.profile.dungeons.blackfathom = nil
+  db.profile.dungeons.blackfathom, db.profile.dungeons.wailing_caverns = nil, nil
   local rw = winRun(db, "shadowfang", 31)
   T.eq(rw.result, "victory")
   T.eq(rw.firstClear, true)
   T.eq(T.noIdols(rw.items), { "arugal_staff" })
-  T.eq(rw.unlocked, "blackfathom")
+  T.eq(rw.unlocked, "wailing_caverns", "#76: Wailing Caverns comes between Shadowfang and Blackfathom")
   local d = ns.Dungeons.shadowfang
   T.eq(rw.xp, #d.floors * d.rewards.floorXp + d.rewards.bossXp + d.rewards.firstClearXp)
   T.eq(db.profile.dungeons.shadowfang.clears, 1)

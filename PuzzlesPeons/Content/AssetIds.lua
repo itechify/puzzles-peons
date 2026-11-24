@@ -206,6 +206,29 @@ ns.AssetIds = {
         minionOfOmen = { display = 15878, model = "creature\\wolf\\wolf.m2", scale = 1.5, icon = "interface\\icons\\inv_holiday_hearthstonelunarfestival" }, -- CDI -> CMD; creature\wolf\wolf.m2
         omen = { display = 15879, model = "creature\\nian\\nian.m2", scale = 2, icon = "interface\\icons\\inv_holiday_hearthstonelunarfestival" }, -- CDI -> CMD; creature\nian\nian.m2
         elderStormbrow = { display = 15643, model = "character\\dwarf\\male\\dwarfmale_hd.m2", scale = 1.20000005, icon = "interface\\icons\\inv_misc_elvencoins" }, -- CDI -> CMD; character\dwarf\male\dwarfmale_hd.m2
+        deviateStalker = { display = 1746, model = "creature\\raptor\\raptor.m2", scale = 0.699999988, icon = "interface\\icons\\ability_hunter_pet_raptor" }, -- CDI -> CMD; creature\raptor\raptor.m2
+        deviateRavager = { display = 1747, model = "creature\\raptor\\raptor.m2", scale = 0.850000024, icon = "interface\\icons\\ability_hunter_pet_raptor" }, -- CDI -> CMD; creature\raptor\raptor.m2
+        deviateLurker = { display = 1752, model = "creature\\threshadon\\threshadon.m2", scale = 0.600000024, icon = "interface\\icons\\ability_hunter_pet_crocolisk" }, -- CDI -> CMD; creature\threshadon\threshadon.m2
+        deviateCrocolisk = { display = 2996, model = "creature\\crocodile\\crocodile.m2", scale = 0.550000012, icon = "interface\\icons\\ability_hunter_pet_crocolisk" }, -- CDI -> CMD; creature\crocodile\crocodile.m2
+        deviateViper = { display = 4312, model = "creature\\serpent\\serpent.m2", scale = 0.75, icon = "interface\\icons\\ability_hunter_snaketrap" }, -- CDI -> CMD; creature\serpent\serpent.m2
+        deviateShambler = { display = 1084, model = "creature\\bogbeast\\bogbeast.m2", scale = 1, icon = "interface\\icons\\spell_nature_resistnature" }, -- CDI -> CMD; creature\bogbeast\bogbeast.m2
+        deviateDreadfang = { display = 3006, model = "creature\\windserpent\\windserpent.m2", scale = 0.550000012, icon = "interface\\icons\\ability_hunter_pet_windserpent" }, -- CDI -> CMD; creature\windserpent\windserpent.m2
+        deviateVenomwing = { display = 2706, model = "creature\\windserpent\\windserpent.m2", scale = 0.699999988, icon = "interface\\icons\\ability_hunter_pet_windserpent" }, -- CDI -> CMD; creature\windserpent\windserpent.m2
+        deviateFaerieDragon = { display = 1267, model = "creature\\faeriedragon\\faeriedragon.m2", scale = 1, icon = "interface\\icons\\inv_babyfaeriedragon" }, -- CDI -> CMD; creature\faeriedragon\faeriedragon.m2
+        druidOfTheFang = { display = 4211, model = "character\\nightelf\\male\\nightelfmale_hd.m2", scale = 1, icon = "interface\\icons\\achievement_character_nightelf_male" }, -- CDI -> CMD; character\nightelf\male\nightelfmale_hd.m2
+        fangSerpent = { display = 4305, model = "creature\\serpent\\serpent.m2", scale = 1, icon = "interface\\icons\\ability_hunter_snaketrap" }, -- CDI -> CMD; creature\serpent\serpent.m2
+        ladyAnacondra = { display = 4313, model = "character\\nightelf\\female\\nightelffemale_hd.m2", scale = 1, icon = "interface\\icons\\achievement_character_nightelf_female" }, -- CDI -> CMD; character\nightelf\female\nightelffemale_hd.m2
+        lordCobrahn = { display = 4213, model = "character\\nightelf\\male\\nightelfmale_hd.m2", scale = 1.20000005, icon = "interface\\icons\\achievement_character_nightelf_male" }, -- CDI -> CMD; character\nightelf\male\nightelfmale_hd.m2
+        cobrahnSnakeForm = { display = 4435, model = "creature\\serpent\\serpent.m2", scale = 1.5, icon = "interface\\icons\\ability_hunter_snaketrap" }, -- CDI -> CMD; creature\serpent\serpent.m2
+        lordPythas = { display = 4214, model = "character\\nightelf\\male\\nightelfmale_hd.m2", scale = 1.20000005, icon = "interface\\icons\\achievement_character_nightelf_male" }, -- CDI -> CMD; character\nightelf\male\nightelfmale_hd.m2
+        lordSerpentis = { display = 4215, model = "character\\nightelf\\male\\nightelfmale_hd.m2", scale = 1.20000005, icon = "interface\\icons\\achievement_character_nightelf_male" }, -- CDI -> CMD; character\nightelf\male\nightelfmale_hd.m2
+        kresh = { display = 5126, model = "creature\\seaturtle\\seaturtle.m2", scale = 1, icon = "interface\\icons\\ability_hunter_pet_turtle" }, -- CDI -> CMD; creature\seaturtle\seaturtle.m2
+        skum = { display = 4203, model = "creature\\thunderlizard\\thunderlizard.m2", scale = 1, icon = "interface\\icons\\inv_thunderlizardprimal_green" }, -- CDI -> CMD; creature\thunderlizard\thunderlizard.m2
+        verdanTheEverliving = { display = 4256, model = "creature\\bogbeast\\bogbeast.m2", scale = 4.5, icon = "interface\\icons\\spell_nature_resistnature" }, -- CDI -> CMD; creature\bogbeast\bogbeast.m2
+        mutanusTheDevourer = { display = 4088, model = "creature\\murloc\\murloc.m2", scale = 4, icon = "interface\\icons\\achievement_boss_mutanus_the_devourer" }, -- CDI -> CMD; creature\murloc\murloc.m2
+        boahn = { display = 4212, model = "character\\nightelf\\male\\nightelfmale_hd.m2", scale = 1.10000002, icon = "interface\\icons\\achievement_character_nightelf_male" }, -- CDI -> CMD; character\nightelf\male\nightelfmale_hd.m2
+        discipleOfNaralex = { display = 1941, model = "character\\tauren\\male\\taurenmale_hd.m2", scale = 1.20000005, icon = "interface\\icons\\achievement_character_tauren_male" }, -- CDI -> CMD; character\tauren\male\taurenmale_hd.m2
+        naralex = { display = 4216, model = "character\\nightelf\\male\\nightelfmale_hd.m2", scale = 1, icon = "interface\\icons\\ability_druid_dreamstate" }, -- CDI -> CMD; character\nightelf\male\nightelfmale_hd.m2
         earthElemental = { display = 69, model = "creature\\elementalearth\\elementalearth.m2", scale = 1, icon = "interface\\icons\\spell_nature_earthelemental_totem" }, -- CDI -> CMD; creature\elementalearth\elementalearth.m2
         airElemental = { display = 5187, model = "creature\\airelemental\\airelemental.m2", scale = 1, icon = "interface\\icons\\spell_nature_invisibilitytotem" }, -- CDI -> CMD; creature\airelemental\airelemental.m2
         skeleton = { display = 158, model = "creature\\skeleton\\skeleton.m2", scale = 1, icon = "interface\\icons\\spell_shadow_raisedead" }, -- CDI -> CMD; creature\skeleton\skeleton.m2
@@ -487,6 +510,18 @@ ns.AssetIds = {
         treatBag = "interface\\icons\\inv_misc_bag_28_halloween", -- CASC file 133661
         innkeeper = "interface\\icons\\trade_archaeology_theinnkeepersdaughter", -- CASC file 458254
         ledgerBook = "interface\\icons\\inv_misc_book_09", -- CASC file 133741
+        raptor = "interface\\icons\\ability_hunter_pet_raptor", -- CASC file 132193
+        crocolisk = "interface\\icons\\ability_hunter_pet_crocolisk", -- CASC file 132187
+        serpent = "interface\\icons\\ability_hunter_snaketrap", -- CASC file 132211
+        bogbeast = "interface\\icons\\spell_nature_resistnature", -- CASC file 136085
+        windSerpent = "interface\\icons\\ability_hunter_pet_windserpent", -- CASC file 132202
+        faerieDragon = "interface\\icons\\inv_babyfaeriedragon", -- CASC file 4080512
+        fangDruid = "interface\\icons\\achievement_character_nightelf_male", -- CASC file 236450
+        fangDruidFemale = "interface\\icons\\achievement_character_nightelf_female", -- CASC file 236449
+        thunderLizard = "interface\\icons\\inv_thunderlizardprimal_green", -- CASC file 4008181
+        mutanus = "interface\\icons\\achievement_boss_mutanus_the_devourer", -- CASC file 236425
+        tauren = "interface\\icons\\achievement_character_tauren_male", -- CASC file 236454
+        naralex = "interface\\icons\\ability_druid_dreamstate", -- CASC file 132123
     },
     textures = {
         dialogBorder = "interface\\dialogframe\\ui-dialogbox-border", -- CASC file 131072

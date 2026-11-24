@@ -415,6 +415,18 @@ Elementalist display the Twilight Invoker wears. Five are meshes no verified dis
 felguard, orcmalewarriorlight, ogremage); each model was decoded and its sequence ids recorded. No read failed and
 no substitute was needed. The HD humanoids among them carry the same client caveat as every HD humanoid.
 
+## Wailing Caverns (#76)
+
+`dungeon_assets.json` lists 23 more displays, each the NPC's own Classic `ModelId1`, read from the local CASC (wowf
+1.60.1.71091) by `build_assets.py`, and 12 icons. Eight are meshes no verified display used before (raptor, crocodile,
+serpent, bogbeast, windserpent, faeriedragon, thunderlizard, and the night elf male and female HD humanoids); each model
+was decoded and its sequence ids recorded. Threshadon, seaturtle, murloc and taurenmale_hd were known. The forms use the
+Deviate Moccasin (4305) and Cobrahn Snake Form (4435) rows; Boahn (4212) is the Fanglord's display, and the Disciple of
+Naralex (1941) and Naralex (4216) are there for the song. Every model file was in the local client, so no substitute was
+needed; the skins are not in the local indices, as for every creature we ship (they stream). `AssetIds.lua` gained the 23
+rows and 12 icons, every older row unchanged. `verified-assets.json` gained them too, with the #73 holiday rows that were in
+`dungeon_assets.json` but not yet in the snapshot (48 joins, 20 sequence sets, 24 icons and 43 verified files in all).
+
 ## Zones, part A (#70)
 
 `tools/extract/dungeon_assets.json` lists 44 more displays, read from the local CASC (wowf 1.60.1.71037) by

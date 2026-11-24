@@ -240,8 +240,9 @@ function Run.spawnFloor(run, rng, events, firstClear)
   if run.floor == 1 and run.tutorial and ns.Dungeons[run.dungeon].tutorial then
     Run.calibrateTutorial(run, rng.state)
   end
+  Run.startSong(run)
   events[#events + 1] = { type = "floorStart", floor = run.floor, floors = run.floors,
-    enemies = Util.deepCopy(run.enemies) }
+    enemies = Util.deepCopy(run.enemies), song = run.status and Util.deepCopy(run.status.song) or nil }
   for i, e in ipairs(run.enemies) do
     local d = ns.Enemies[e.key]
     local actions = {}
@@ -256,6 +257,33 @@ function Run.spawnFloor(run, rng, events, firstClear)
       e.intent, e.cd = keepIntent, keepCd
       events[#events + 1] = { type = "intent", enemy = i, intent = Util.deepCopy(e.intent), cd = e.cd }
     end
+  end
+end
+
+-- #76, Naralex's Awakening (Wailing Caverns): a floor with `song = { turns, below }` starts the Disciple's song on the
+-- team (run.status.song = { left, turns, below }); any other floor ends it. Game.submitMove counts it down. No RNG.
+function Run.startSong(run)
+  if type(run.status) ~= "table" then return end
+  local spec = ns.Stages.floors(run)[run.floor]
+  local song = type(spec) == "table" and type(spec.song) == "table" and spec.song or nil
+  local n = song and tonumber(song.turns)
+  if n and n >= 1 then
+    run.status.song = { left = floor(n), turns = floor(n), below = tonumber(song.below) or 0.5 }
+  else
+    run.status.song = nil
+  end
+end
+
+-- A saved song (Run.validate): a malformed one is dropped, never a reason to drop the run.
+function Run.repairSong(st)
+  local s = st.song
+  if s == nil then return end
+  local left, n, below = type(s) == "table" and tonumber(s.left), type(s) == "table" and tonumber(s.turns),
+    type(s) == "table" and tonumber(s.below)
+  if left and n and below and left >= 1 and n >= left and n <= 99 and below > 0 and below < 1 then
+    st.song = { left = floor(left), turns = floor(n), below = below }
+  else
+    st.song = nil
   end
 end
 
@@ -490,6 +518,11 @@ function Run.validate(run)
       if type(e.cd) ~= "number" then return false, "enemies" end
     end
     if type(e.status) ~= "table" then e.status = {} end
+    -- #76: a form (the snake forms) names one of its definition's forms, else it is dropped (the default display).
+    if e.form ~= nil then
+      local forms = ns.Enemies[e.key].forms
+      if type(e.form) ~= "string" or type(forms) ~= "table" or type(forms[e.form]) ~= "table" then e.form = nil end
+    end
     for _, key in ipairs({ "damageVoid", "damageAbsorb", "resolve" }) do
       local s = e.status[key]
       if s ~= nil then
@@ -515,6 +548,7 @@ function Run.validate(run)
   if type(run.status) ~= "table" then run.status = {} end
   if type(run.status.buffs) ~= "table" then run.status.buffs = {} end
   Run.repairTeamEffects(run)
+  Run.repairSong(run.status) -- #76
   -- Active-skill statuses (optional; nil = none): banked extra combos and the no-skyfall timer.
   local bonus = tonumber(run.status.bonusCombos)
   run.status.bonusCombos = (bonus and bonus >= 1) and math.min(20, math.floor(bonus)) or nil

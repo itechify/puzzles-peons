@@ -65,6 +65,7 @@ local ZONE_TINT = {
   gnomeregan = { 0.56, 0.62, 0.38 },
   ragefire = { 0.70, 0.36, 0.24 },   -- #69
   stockade = { 0.52, 0.50, 0.46 },
+  wailing_caverns = { 0.38, 0.62, 0.44 },   -- #76
 }
 
 local ACTION_ICON = {

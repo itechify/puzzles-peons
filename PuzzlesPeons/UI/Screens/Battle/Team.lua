@@ -428,6 +428,7 @@ local function teamStatusEntries(vm)
     good[#good + 1] = { icons.battleShout or ACTION_ICON.enraged, "ATK up " .. fmtInt(b.turns), fmtInt(b.turns) }
   end
   if BU.activeFxChips then BU.activeFxChips(st, good) end -- banked combos and No Skyfall (Battle/ActiveFx.lua)
+  if BU.songChips then BU.songChips(st, good) end -- #76: Naralex's song (Battle/Naralex.lua)
   return bad, good
 end
 
@@ -444,6 +445,7 @@ local function refreshTeamHp(animate)
   local used = max(S.debuffChips.used or 0, S.buffChips.used or 0)
   S.hp:SetInset(used > 0 and (used + 2 + CHIP_GAP) or 0)
   S.hp:Set(vm.hp or 0, vm.maxHp or 1, animate)
+  if BU.refreshSinger then BU.refreshSinger() end -- #76: the Disciple of Naralex while the song lasts
 end
 
 function Battle._cardTooltip(owner, slotIdx)

@@ -63,8 +63,10 @@ local I = "Interface\\Icons\\"
 
 -- #69: Ragefire Chasm (after Westfall) and the Stockade (after Blackfathom Deeps) are inserted into the chain. Save v11
 -- opens each for a profile that is already past it.
-ns.DungeonOrder = { "elwynn", "westfall", "ragefire", "deadmines", "shadowfang", "blackfathom", "stockade", "gnomeregan",
-  "proving_grounds" }
+-- #76: Wailing Caverns (Content/WailingCaverns.lua) after Shadowfang Keep, before Blackfathom Deeps. Save v12 opens it for a
+-- profile that is already past it.
+ns.DungeonOrder = { "elwynn", "westfall", "ragefire", "deadmines", "shadowfang", "wailing_caverns", "blackfathom", "stockade",
+  "gnomeregan", "proving_grounds" }
 
 -- Medal ids in display order, and their names.
 ns.MedalOrder = { "cleared", "swift", "restricted" }
@@ -381,7 +383,7 @@ ns.Dungeons = {
         rewards = { floorXp = 55, bossXp = 90, firstClearXp = 115, floorGold = 36, bossGold = 95, firstClearGold = 260 } },
       { main = true },
     },
-    unlock = "blackfathom", -- Save v8 opens it for a profile that already cleared Shadowfang
+    unlock = "wailing_caverns", -- #76 (was Blackfathom Deeps, which Save v8 opened; Wailing Caverns opens it now)
     rewards = { floorXp = 150, bossXp = 280, firstClearXp = 550, floorGold = 55, bossGold = 200, firstClearGold = 700,
                 trophy = "arugal_staff" },
     medals = {
@@ -408,7 +410,8 @@ ns.Dungeons = {
   -- Sarevess, Twilight Lord Kelris), and Aku'mai floods the board on floor 6. The Tide Priestess on floor 3
   -- floods the bottom row first, so the water is met before the boss leans on it.
   blackfathom = {
-    name = "Blackfathom Deeps", zone = "Ashenvale", order = 6, recommended = 22, hard = true,
+    name = "Blackfathom Deeps", zone = "Ashenvale", order = 7, -- #76: 6 before Wailing Caverns
+    recommended = 22, hard = true,
     blurb = "Naga, the Twilight's Hammer and the murlocs of a drowned temple, and water that rises around your orbs.",
     floors = {
       { pool = { "blackfathom_myrmidon", "murkshallow_snapclaw", "akumai_fisher" }, count = { 2, 2 }, scale = 0.75 },
@@ -461,7 +464,8 @@ ns.Dungeons = {
   -- Dextren Ward (floor 3) fears the leader out of place; Bazil Thredd ends it behind a Smoke Bomb. The lead-up stages
   -- end on Targorr the Dread, Kam Deepfury and Hamhock.
   stockade = {
-    name = "The Stockade", zone = "Stormwind", order = 7, recommended = 23, hard = true,
+    name = "The Stockade", zone = "Stormwind", order = 8, -- #76
+    recommended = 23, hard = true,
     blurb = "Stormwind's prison has rioted. The Defias hold the keys, and the cells lock your orbs.",
     advice = "Cell doors lock orbs on every floor. Match a locked orb to free it; the rest open when the floor is cleared.",
     prep = "Locked orbs block your paths: pack a Purification Draught, or bring a Defias Insurgent to open the cells.",
@@ -524,7 +528,8 @@ ns.Dungeons = {
   -- with an elite (Viscous Fallout, Crowd Pummeler 9-60), and Thermaplugg ends it. Dark Iron Agents throw the
   -- first bombs on floor 3.
   gnomeregan = {
-    name = "Gnomeregan", zone = "Dun Morogh", order = 8, recommended = 24, hard = true,
+    name = "Gnomeregan", zone = "Dun Morogh", order = 9, -- #76
+    recommended = 24, hard = true,
     blurb = "Leper gnomes, irradiated troggs, Thermaplugg's machines, and bombs that tick down on your board.",
     floors = {
       { pool = { "leper_gnome", "irradiated_pillager", "caverndeep_burrower" }, count = { 2, 2 }, scale = 0.75 },
@@ -570,7 +575,8 @@ ns.Dungeons = {
   -- Blackfathom still follows Shadowfang as before. Five floors of Shadowfang enemies: no new models or
   -- abilities. Every victory is scored (Core/Ranked.lua) and ranked; the scores are not tuned to the sim yet.
   proving_grounds = {
-    name = "The Proving Grounds", zone = "Stormwind", order = 9, recommended = 19,
+    name = "The Proving Grounds", zone = "Stormwind", order = 10, -- #76
+    recommended = 19,
     blurb = "A training yard where every recruit is timed and scored. Win to earn a rank from C up to S.",
     advice = "Your rank comes from your score: fewer turns, bigger combos, more damage dealt and HP left at the end.",
     floors = {
