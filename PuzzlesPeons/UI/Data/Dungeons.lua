@@ -96,15 +96,18 @@ end
 function D.dungeonState(key)
   local p = D.profile()
   local prog = p and p.dungeons and p.dungeons[key] or nil
+  -- #70: a zone is open once its opener has a clear (the core's rule; the save holds no flag for it).
+  local zoneOpen = p ~= nil and ns.Zones ~= nil and ns.Zones.isZone(key) and ns.Zones.isOpen(p, key)
   local state = {
-    unlocked = prog ~= nil and prog.unlocked == true,
+    unlocked = zoneOpen or (prog ~= nil and prog.unlocked == true),
     clears = prog and prog.clears or 0,
     best = prog and prog.best or nil,
   }
   if not state.unlocked and type(ns.Dungeons) == "table" then
     -- A dungeon this one opens (`unlock`) names the lock; a dungeon with `openedBy` names its opener (Revision 9).
     local def = ns.Dungeons[key]
-    local opener = type(def) == "table" and def.openedBy and ns.Dungeons[def.openedBy] or nil
+    local opener = type(def) == "table" and (def.openedBy or (ns.Zones and ns.Zones.opener(key))) or nil
+    opener = opener and ns.Dungeons[opener] or nil
     if type(opener) == "table" then state.unlockedBy = opener.name or def.openedBy end
     for otherKey, other in pairs(ns.Dungeons) do
       if type(other) == "table" and other.unlock == key then state.unlockedBy = other.name or otherKey end

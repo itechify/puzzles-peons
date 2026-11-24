@@ -86,6 +86,17 @@ ns.StageArt = {
   },
 }
 
+-- #70, part A: the zones' painted stages (tools/art/stage/loch_modan.py, silverpine.py, redridge.py), the same three layers.
+for _, key in ipairs({ "loch_modan", "silverpine", "redridge" }) do
+  ns.StageArt[key] = {
+    layers = {
+      { tex = DIR .. key .. "_far", width = 1024, height = 128, y = 0, speed = 0.25 },
+      { tex = DIR .. key .. "_mid", width = 1024, height = 128, y = 0, speed = 0.6 },
+      { tex = DIR .. key .. "_floor", width = 512, height = 128, y = 88, speed = 1 },
+    },
+  }
+end
+
 -- Daily dungeons (#67): each daily borrows the painted stage its `scenery` names (Content/Dungeons.lua's daily block),
 -- for both tiers, so one line there repoints a daily when a dungeon of its own colour is painted.
 for _, key in ipairs(ns.DailyOrder or {}) do

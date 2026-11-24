@@ -123,6 +123,51 @@ ns.AssetIds = {
         hamhock = { display = 3250, model = "creature\\ogre\\ogremage.m2", scale = 1, icon = "interface\\icons\\spell_nature_bloodlust" }, -- CDI -> CMD; creature\ogre\ogremage.m2
         bruegalIronknuckle = { display = 2142, model = "character\\dwarf\\male\\dwarfmale_hd.m2", scale = 1, icon = "interface\\icons\\achievement_character_dwarf_male" }, -- CDI -> CMD; character\dwarf\male\dwarfmale_hd.m2
         twilightElementalist = { display = 2890, model = "character\\orc\\male\\orcmale_hd.m2", scale = 1, icon = "interface\\icons\\spell_fire_elemental_totem" }, -- CDI -> CMD; character\orc\male\orcmale_hd.m2
+        -- #70 (these 44 rows, the zones of part A): verified on wowf 1.60.1.71037; the rest regenerated unchanged there.
+        tunnelRatKobold = { display = 26, model = "creature\\kobold\\kobold.m2", scale = 1, icon = "interface\\icons\\inv_misc_candle_01" }, -- CDI -> CMD; creature\kobold\kobold.m2
+        tunnelRatForager = { display = 10912, model = "creature\\kobold\\kobold.m2", scale = 0.850000024, icon = "interface\\icons\\inv_misc_candle_01" }, -- CDI -> CMD; creature\kobold\kobold.m2
+        tunnelRatGeomancer = { display = 163, model = "creature\\kobold\\kobold.m2", scale = 1, icon = "interface\\icons\\inv_misc_candle_01" }, -- CDI -> CMD; creature\kobold\kobold.m2
+        grizlak = { display = 774, model = "creature\\kobold\\kobold.m2", scale = 1.29999995, icon = "interface\\icons\\inv_misc_candle_01" }, -- CDI -> CMD; creature\kobold\kobold.m2
+        stonesplinterDigger = { display = 722, model = "creature\\troglodyte\\troglodyte.m2", scale = 1.14999998, icon = "interface\\icons\\inv_misc_monsterclaw_04" }, -- CDI -> CMD; creature\troglodyte\troglodyte.m2
+        stonesplinterGeomancer = { display = 160, model = "creature\\troglodyte\\troglodyte.m2", scale = 1, icon = "interface\\icons\\inv_misc_monsterclaw_04" }, -- CDI -> CMD; creature\troglodyte\troglodyte.m2
+        stonesplinterSeer = { display = 764, model = "creature\\troglodyte\\troglodyte.m2", scale = 0.699999988, icon = "interface\\icons\\inv_misc_monsterclaw_04" }, -- CDI -> CMD; creature\troglodyte\troglodyte.m2
+        magosh = { display = 160, model = "creature\\troglodyte\\troglodyte.m2", scale = 1, icon = "interface\\icons\\inv_misc_monsterclaw_04" }, -- CDI -> CMD; creature\troglodyte\troglodyte.m2
+        bossGalgosh = { display = 1194, model = "creature\\troglodyte\\troglodyte.m2", scale = 1.5, icon = "interface\\icons\\inv_misc_monsterclaw_04" }, -- CDI -> CMD; creature\troglodyte\troglodyte.m2
+        mogroshOgre = { display = 1122, model = "creature\\ogre\\ogre.m2", scale = 1.10000002, icon = "interface\\icons\\inv_misc_monsterhead_02" }, -- CDI -> CMD; creature\ogre\ogre.m2
+        mogroshEnforcer = { display = 6692, model = "creature\\ogre\\ogre.m2", scale = 0.850000024, icon = "interface\\icons\\inv_misc_monsterhead_02" }, -- CDI -> CMD; creature\ogre\ogre.m2
+        mogroshShaman = { display = 1045, model = "creature\\ogre\\ogre.m2", scale = 1, icon = "interface\\icons\\spell_nature_bloodlust" }, -- CDI -> CMD; creature\ogre\ogre.m2
+        emoggTheCrusher = { display = 3189, model = "creature\\ogre\\ogre.m2", scale = 0.850000024, icon = "interface\\icons\\inv_misc_monsterhead_02" }, -- CDI -> CMD; creature\ogre\ogre.m2
+        chokSul = { display = 1054, model = "creature\\ogre\\ogre.m2", scale = 1.29999995, icon = "interface\\icons\\inv_misc_monsterhead_02" }, -- CDI -> CMD; creature\ogre\ogre.m2
+        rotHideBrute = { display = 10851, model = "creature\\gnollmelee\\gnollmelee.m2", scale = 1, icon = "interface\\icons\\inv_misc_monsterclaw_04" }, -- CDI -> CMD; creature\gnollmelee\gnollmelee.m2
+        rotHideMystic = { display = 10854, model = "creature\\gnollcaster\\gnollcaster.m2", scale = 1, icon = "interface\\icons\\inv_misc_monsterclaw_04" }, -- CDI -> CMD; creature\gnollcaster\gnollcaster.m2
+        mottledWorg = { display = 246, model = "creature\\direwolf\\direwolf.m2", scale = 1, icon = "interface\\icons\\ability_hunter_pet_wolf" }, -- CDI -> CMD; creature\direwolf\direwolf.m2
+        ivarTheFoul = { display = 1065, model = "creature\\ghoul\\ghoul.m2", scale = 1, icon = "interface\\icons\\spell_shadow_animatedead" }, -- CDI -> CMD; creature\ghoul\ghoul.m2
+        moonrageWhitescalp = { display = 11180, model = "creature\\worgen\\worgen.m2", scale = 0.850000024, icon = "interface\\icons\\ability_worgen_darkflight" }, -- CDI -> CMD; creature\worgen\worgen.m2
+        moonrageGlutton = { display = 1947, model = "creature\\worgen\\worgen.m2", scale = 1.14999998, icon = "interface\\icons\\ability_worgen_darkflight" }, -- CDI -> CMD; creature\worgen\worgen.m2
+        moonrageBloodhowler = { display = 574, model = "creature\\worgen\\worgen.m2", scale = 1.29999995, icon = "interface\\icons\\ability_worgen_darkflight" }, -- CDI -> CMD; creature\worgen\worgen.m2
+        moonrageElder = { display = 729, model = "creature\\worgen\\worgen.m2", scale = 1, icon = "interface\\icons\\ability_worgen_darkflight" }, -- CDI -> CMD; creature\worgen\worgen.m2
+        nightlash = { display = 915, model = "creature\\banshee\\banshee.m2", scale = 1, icon = "interface\\icons\\achievement_halloween_ghost_01" }, -- CDI -> CMD; creature\banshee\banshee.m2
+        dalaranApprentice = { display = 3767, model = "character\\human\\male\\humanmale_hd.m2", scale = 1, icon = "interface\\icons\\spell_frost_frostbolt02" }, -- CDI -> CMD; character\human\male\humanmale_hd.m2
+        dalaranMage = { display = 3559, model = "character\\human\\male\\humanmale_hd.m2", scale = 1, icon = "interface\\icons\\spell_fire_flamebolt" }, -- CDI -> CMD; character\human\male\humanmale_hd.m2
+        dalaranConjuror = { display = 3581, model = "character\\human\\male\\humanmale_hd.m2", scale = 1, icon = "interface\\icons\\spell_shadow_shadowbolt" }, -- CDI -> CMD; character\human\male\humanmale_hd.m2
+        archmageAtaeric = { display = 3601, model = "character\\human\\male\\humanmale_hd.m2", scale = 1, icon = "interface\\icons\\spell_frost_frostnova" }, -- CDI -> CMD; character\human\male\humanmale_hd.m2
+        redridgeThrasher = { display = 489, model = "creature\\gnollmelee\\gnollmelee.m2", scale = 1, icon = "interface\\icons\\inv_misc_monsterclaw_04" }, -- CDI -> CMD; creature\gnollmelee\gnollmelee.m2
+        redridgeBrute = { display = 500, model = "creature\\gnollmelee\\gnollmelee.m2", scale = 1.14999998, icon = "interface\\icons\\inv_misc_monsterclaw_04" }, -- CDI -> CMD; creature\gnollmelee\gnollmelee.m2
+        redridgeMystic = { display = 10789, model = "creature\\gnollcaster\\gnollcaster.m2", scale = 1, icon = "interface\\icons\\inv_misc_monsterclaw_04" }, -- CDI -> CMD; creature\gnollcaster\gnollcaster.m2
+        bellygrub = { display = 703, model = "creature\\boar\\boar.m2", scale = 1.29999995, icon = "interface\\icons\\ability_hunter_pet_boar" }, -- CDI -> CMD; creature\boar\boar.m2
+        murlocShorestriker = { display = 1305, model = "creature\\murloc\\murloc.m2", scale = 1.29999995, icon = "interface\\icons\\inv_misc_head_murloc_01" }, -- CDI -> CMD; creature\murloc\murloc.m2
+        murlocMinorTidecaller = { display = 1079, model = "creature\\murloc\\murloc.m2", scale = 1.5, icon = "interface\\icons\\inv_misc_head_murloc_01" }, -- CDI -> CMD; creature\murloc\murloc.m2
+        murlocFlesheater = { display = 506, model = "creature\\murloc\\murloc.m2", scale = 1.75, icon = "interface\\icons\\inv_misc_head_murloc_01" }, -- CDI -> CMD; creature\murloc\murloc.m2
+        squiddic = { display = 5243, model = "creature\\murloc\\murloc.m2", scale = 2, icon = "interface\\icons\\inv_misc_head_murloc_01" }, -- CDI -> CMD; creature\murloc\murloc.m2
+        blackrockSummoner = { display = 6030, model = "character\\orc\\male\\orcmale_hd.m2", scale = 1, icon = "interface\\icons\\ability_racial_bloodrage" }, -- CDI -> CMD; character\orc\male\orcmale_hd.m2
+        blackrockChampion = { display = 6044, model = "character\\orc\\male\\orcmale_hd.m2", scale = 1.20000005, icon = "interface\\icons\\ability_racial_bloodrage" }, -- CDI -> CMD; character\orc\male\orcmale_hd.m2
+        blackrockTracker = { display = 6040, model = "character\\orc\\male\\orcmale_hd.m2", scale = 1.10000002, icon = "interface\\icons\\ability_racial_bloodrage" }, -- CDI -> CMD; character\orc\male\orcmale_hd.m2
+        kazon = { display = 6041, model = "character\\orc\\male\\orcmale_hd.m2", scale = 1.29999995, icon = "interface\\icons\\ability_racial_bloodrage" }, -- CDI -> CMD; character\orc\male\orcmale_hd.m2
+        blackrockShadowcaster = { display = 6039, model = "character\\orc\\male\\orcmale_hd.m2", scale = 1, icon = "interface\\icons\\spell_shadow_shadowbolt" }, -- CDI -> CMD; character\orc\male\orcmale_hd.m2
+        blackrockGladiator = { display = 6042, model = "character\\orc\\male\\orcmale_hd.m2", scale = 1.20000005, icon = "interface\\icons\\ability_racial_bloodrage" }, -- CDI -> CMD; character\orc\male\orcmale_hd.m2
+        blackrockSentry = { display = 6029, model = "character\\orc\\male\\orcmale_hd.m2", scale = 1.10000002, icon = "interface\\icons\\ability_racial_bloodrage" }, -- CDI -> CMD; character\orc\male\orcmale_hd.m2
+        tharilZun = { display = 6043, model = "character\\orc\\male\\orcmale_hd.m2", scale = 1.20000005, icon = "interface\\icons\\ability_racial_bloodrage" }, -- CDI -> CMD; character\orc\male\orcmale_hd.m2
+        gathIlzogg = { display = 6050, model = "character\\orc\\male\\orcmale_hd.m2", scale = 1.5, icon = "interface\\icons\\ability_racial_bloodrage" }, -- CDI -> CMD; character\orc\male\orcmale_hd.m2
         earthElemental = { display = 69, model = "creature\\elementalearth\\elementalearth.m2", scale = 1, icon = "interface\\icons\\spell_nature_earthelemental_totem" }, -- CDI -> CMD; creature\elementalearth\elementalearth.m2
         airElemental = { display = 5187, model = "creature\\airelemental\\airelemental.m2", scale = 1, icon = "interface\\icons\\spell_nature_invisibilitytotem" }, -- CDI -> CMD; creature\airelemental\airelemental.m2
         skeleton = { display = 158, model = "creature\\skeleton\\skeleton.m2", scale = 1, icon = "interface\\icons\\spell_shadow_raisedead" }, -- CDI -> CMD; creature\skeleton\skeleton.m2

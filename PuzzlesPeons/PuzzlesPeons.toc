@@ -42,6 +42,8 @@ Core\Latent.lua
 Core\Awoken.lua
 # #67: the daily dungeons (Elemental Invasions, the Vault, the Faire)
 Core\Daily.lua
+# #70: zones, optional stage chains beside the dungeon chain (the contract is in Core/Zones.lua)
+Core\Zones.lua
 
 # Content (pure data)
 Content\AssetIds.lua
@@ -55,6 +57,7 @@ Content\Enemies.lua
 Content\Dungeons.lua
 Content\Items.lua
 Content\RagefireStockade.lua
+Content\Zones.lua
 Content\TeamBadges.lua
 Content\Evolutions.lua
 Content\EvolutionSkills.lua

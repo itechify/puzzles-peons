@@ -443,6 +443,12 @@ local function finishRun(db, result, events, opts)
         p.dungeons[key] = opened
       end
     end
+    -- #70: the zones this first clear opens (a zone's `opensAfter`, Zones.isOpen: nothing is written). They never block
+    -- the chain.
+    if main and firstClear and ns.Zones then
+      local zones = ns.Zones.openedBy(run.dungeon)
+      if #zones > 0 then rewards.unlockedZones = zones end
+    end
     -- Medals (Revision 2): each pays its gold once, judged from the run's team and turn count.
     local defs = dungeon and dungeon.medals or {}
     local have = type(p.medals[run.dungeon]) == "table" and p.medals[run.dungeon] or {}
@@ -541,7 +547,11 @@ local function finishRun(db, result, events, opts)
       if ns.Daily.paysFirstClear(p, run.dungeon, firstClear) then
         pay("firstClear", "clear:" .. daily.key, run.dungeon, ns.Daily.FIRST_CLEAR_CANDLES)
       end
-    elseif firstClear and main then pay("firstClear", "clear:" .. run.dungeon, run.dungeon) end
+    elseif firstClear and main then
+      -- #70: a zone's last stage pays its stage Candle and the zone's, not a dungeon's first clear.
+      local zone = ns.Zones and ns.Zones.isZone(run.dungeon)
+      pay("firstClear", "clear:" .. run.dungeon, run.dungeon, zone and ns.Zones.finalCandles() or nil)
+    end
     if firstClear and not main then
       local where = run.dungeon .. ":" .. run.stage
       pay("firstClear", "clear:" .. where, where, ns.Stages.FIRST_CLEAR_CANDLES)
@@ -1377,6 +1387,19 @@ function Game.contractOptions(db)
     for _, r in ipairs(ns.Describe.dungeonDrops(dk, p)) do
       dropsBy[r.key] = dropsBy[r.key] or {}
       table.insert(dropsBy[r.key], { dungeon = dk, chance = r.base })
+    end
+  end
+  -- #70: a zone's recruits drop in its stages; the zone is listed once, at its best chance.
+  for _, dk in ipairs(ns.Zones and ns.Zones.order() or {}) do
+    local best = {}
+    for _, s in ipairs(ns.Stages.list(dk)) do
+      for _, r in ipairs(ns.Describe.dungeonDrops(dk, p, s.key)) do
+        if not best[r.key] or r.base > best[r.key] then best[r.key] = r.base end
+      end
+    end
+    for key, chance in pairs(best) do
+      dropsBy[key] = dropsBy[key] or {}
+      table.insert(dropsBy[key], { dungeon = dk, chance = chance })
     end
   end
   for key, c in pairs(ns.Creatures) do

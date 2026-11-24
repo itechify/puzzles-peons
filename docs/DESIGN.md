@@ -614,6 +614,7 @@ never pays or toasts by itself. Rare things pay Candles at once.
 |---|---|---|
 | First clear of a dungeon (its main stage) | 3 Candles | dungeon, ever |
 | First clear of a lead-up stage (#64) | 1 Candle | stage, ever |
+| First clear of a zone stage (#70) | 1 Candle, 2 for a zone's last stage | stage, ever |
 | First clear of a daily dungeon (#67), either tier | 1 Candle | daily, ever |
 | Each medal (Cleared, Swift, Restricted, Heroic) | 1 Candle | medal, ever |
 | Winning a dungeon's Heroic | 2 Candles | dungeon, per week |
@@ -629,14 +630,15 @@ stays quiet. A Heroic that has paid this week, like a boss that has paid today, 
 **Sizing.** A recruit draw costs 5 Candles, a continue 2, an evolution material 2 and three supplies 1. An hour of questing is roughly 75
 kills (150 points), 10 quests (250), 3 new areas (30) and part of a level (20): 450 points, 4 to 5 Candles, about one
 draw. A dungeon run is 5 bosses (5 Candles), about 120 kills at 1 point (1) and a turn-in or two: 6 to 7, a bit more.
-Inside the addon, the nine dungeons, the seven daily dungeons, Adventurer Rank and Feats hold 102 Candles once (a veteran can reach all of them, see "Stages inside dungeons" and
-"Ragefire Chasm and the Stockade"): 27 from the dungeons' first clears; 19 from stage first clears, one for each lead-up stage (#64); 33 from medals
+Inside the addon, the nine dungeons, the three zones, the seven daily dungeons, Adventurer Rank and Feats hold 115 Candles once (a veteran can reach all of them, see "Stages inside dungeons",
+"Ragefire Chasm and the Stockade" and "Zones"): 27 from the dungeons' first clears; 19 from stage first clears, one for each lead-up stage (#64); 33 from medals
 (four in each of the eight chain dungeons, Heroic included, and the Proving Grounds' Cleared); 7 from daily first clears, one for each daily dungeon (#67);
-11 from rank milestones (#65); and 5 from Feats (#68). That is 20 draws at 5 Candles, up from 14 (71 before Ragefire Chasm, the Stockade, the daily
+11 from rank milestones (#65); 5 from Feats (#68); and 13 from the zones (#70: one for each zone stage's first clear and one more for each zone's last
+stage). That is 23 draws at 5 Candles, up from 20 (102 before the zones, 71 before Ragefire Chasm, the Stockade, the daily
 dungeons and Feats, 46 before stages and rank).
 The addon can pay up to 34 per week: 16 from the eight Heroics, 14 from the first win of each day, 1 from a new Proving Grounds best and 3 from bounties.
 Rank and Feat grants sit outside the weekly caps. `tests/stages_test.lua` derives the one-time total from the content, the rank milestones, the
-daily dungeons and the Feats.
+daily dungeons, the Feats and the zones.
 
 **Content far below you pays nothing.** A grey kill has no experience line, so it never pairs. A boss whose level was
 ten or more below yours when the fight started pays nothing. Quests are not checked: a quest pays its 25 points whatever
