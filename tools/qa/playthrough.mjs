@@ -202,7 +202,10 @@ for (let runNo = 1; runNo <= RUNS; runNo++) {
   console.log(`== run ${runNo}: ${dungeonName}`);
   const goldBefore = lua1('return PuzzlesPeonsDB.profile.gold');
   // Start through the UI: select the dungeon card then press its start button.
-  const started = lua1(`local run, why = PP_NS.Game.startRun(PuzzlesPeonsDB, "${DUNGEON}"); if run then PP_NS.UI.Show("battle"); return "ok" end; return tostring(why)`);
+  // #64: the card's Start plays the dungeon's frontier stage (a new profile's Elwynn is Northshire Valley, then the next stage).
+  const started = lua1(`local st = PP_NS.Stages.frontier(PuzzlesPeonsDB.profile, "${DUNGEON}")
+    local run, why = PP_NS.Game.startRun(PuzzlesPeonsDB, "${DUNGEON}", nil, { stage = st and PP_NS.Stages.runKey(st) })
+    if run then PP_NS.UI.Show("battle"); return "ok" end; return tostring(why)`);
   check(started === 'ok', 'startRun: ' + started);
   w.advance(1500);
   errorsSince('start run');

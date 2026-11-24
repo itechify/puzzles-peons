@@ -21,7 +21,8 @@ const clickText = (s) => {
 
 w.runSlash('/pp'); w.advance(200);
 clickText('Choose'); clickText('Recruit them'); w.advance(3000); clickText('To the dungeons!'); w.advance(300);
-lua1('PP_NS.Game.startRun(PuzzlesPeonsDB, "elwynn"); PP_NS.UI.Show("battle"); return 1');
+// #64: a new profile's Elwynn is its first stage (the tutorial); the main stage waits for the stages before it.
+lua1('assert(PP_NS.Game.startRun(PuzzlesPeonsDB, "elwynn", nil, { stage = "northshire" })); PP_NS.UI.Show("battle"); return 1');
 w.advance(1500);
 w.clearErrors();
 lua1('S = PP_NS.Screens.battle._state(); V = S.view; return 1');
