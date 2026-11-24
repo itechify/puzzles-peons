@@ -128,7 +128,8 @@ end
 
 local function check(db, row)
   if row.kind == "creature" then
-    if not ns.Creatures[row.item] then return false, "unknown" end
+    -- #73's holiday recruits (`limited`) come only with their event: never for sale, whatever the stock says.
+    if not ns.Creatures[row.item] or ns.Creatures[row.item].limited then return false, "unknown" end
   else
     local ok, why = ns.Shop.kind(row.kind).check(db, row)
     if not ok then return false, why end

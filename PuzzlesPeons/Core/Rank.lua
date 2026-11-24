@@ -78,9 +78,16 @@ local function legacyXp(p)
       if (record.heroicClears or 0) > 0 then xp = xp + 350 end
     end
   end
+  -- One level per creature line, its best copy's: #74's spare copies are not more creatures. (Saves from before #74
+  -- held one entry per line, so their conversion is unchanged.)
+  local best = {}
   for _, entry in pairs(p.collection) do
-    if ns.Creatures[entry.key] then levels[#levels + 1] = min(entry.level, ns.Progression.levelCap(entry)) end
+    if ns.Creatures[entry.key] then
+      local line = ns.Profile.lineRoot(entry.key)
+      best[line] = max(best[line] or 0, min(entry.level, ns.Progression.levelCap(entry)))
+    end
   end
+  for _, level in pairs(best) do levels[#levels + 1] = level end
   table.sort(levels, function(a, b) return a > b end)
   for i = 1, min(5, #levels) do xp = xp + 15 * (levels[i] - 1) end
   return xp + 30 * max(0, #levels - ns.Profile.TEAM_SIZE)

@@ -759,5 +759,23 @@ Results, at UI scale 1.0 and 0.64).
 - [ ] The server date matches the festival dates on a real realm (the daily reset in each region): Hallow's End from Oct 18,
       Winter Veil from Dec 16, the Lunar Festival the day before the lunar new year.
 - [ ] The ledger stamps once per day on a realm whose daily reset is not 15:00 UTC. The day comes from the client's reset
-      hint (`C_DateAndTime.GetSecondsUntilDailyReset`), with 15:00 UTC when the client gives none: if the hint is missing at
-      the first open and present later, the day's date can shift and the ledger could stamp twice that day.
+      hint (`C_DateAndTime.GetSecondsUntilDailyReset`), else the reset saved with the last stamp (15:00 UTC before the first).
+      Wave 6 saves the stamp's time and reset and stamps only once both the last stamp's day and today's (on today's basis)
+      have turned, so a hint that is missing at the first open and present later no longer stamps twice
+      (`tests/events_ledger_test.lua`). On the client: log in right after a reset and check `/dump PuzzlesPeonsDB.profile.ledger`
+      shows `offset` as the realm's reset (seconds after 00:00 UTC), and a second open that day does not stamp.
+
+## Release and the Commendation Quartermaster (#74), and wave 6
+
+Emulator coverage: scenario `commendations` (single and bulk release with protection and confirmation, a purchase, the
+weekly rotation); wave 6's shots of Home with the daily and event banners and the ledger, and Recruit's three tabs at UI
+scale 1.0 and 0.64 (`_scratch/wave6-shots`).
+
+- [ ] Release on Team: the confirmation reads the payout in gold and Commendations, a protected copy says why it must stay,
+      and Bulk release refuses the whole selection when one copy is protected.
+- [ ] The Quartermaster tab fits beside Draw and Shop in the client font, its rows use the shop's layout, and the rotating
+      boss changes at Tuesday 15:00 UTC (server time) while the tab is open.
+- [ ] A festival recruit (Shrieking Banshee, Metzen, Elder Stormbrow) with a spare copy: the spare releases for 75 gold and
+      12 Commendations at level 1, the last copy cannot be released, and the event panel still says "(yours)".
+- [ ] With spare copies in the collection, the Book's owned count and the Feats' progress match the number of different
+      creatures, and Team's "Collection (N)" counts every copy.

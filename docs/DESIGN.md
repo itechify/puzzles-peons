@@ -659,7 +659,9 @@ Inside the addon, the nine dungeons, the five zones, the seven daily dungeons, A
 stage). That is 24 draws at 5 Candles, up from 20 (102 before the zones, 71 before Ragefire Chasm, the Stockade, the daily
 dungeons and Feats, 46 before stages and rank).
 The addon can pay up to 35 per week: 16 from the eight Heroics, 14 from the first win of each day, 1 from a new Proving Grounds best, 3 from bounties and 1 from the Innkeeper's Ledger (#73). In a week with a holiday event live it can pay up to 4 more, one event's stages; each event pays its 4 once per event year, 12 a year for the three.
-The ledger and the events repeat, so they add nothing to the one-time total above.
+The ledger and the events repeat, so they add nothing to the one-time total above. Release and the Quartermaster (#74)
+add no Candles at all: they pay and spend Commendations, a currency of their own. So the totals after wave 6 are 123 once
+and 35 a week, plus up to 4 in a festival week.
 Rank and Feat grants sit outside the weekly caps. `tests/stages_test.lua` derives the one-time total from the content, the rank milestones, the
 daily dungeons, the Feats and the zones.
 
@@ -931,6 +933,17 @@ copies and review the combined payout. Both flows ask for confirmation. A releas
 if any selection is invalid. Keep at least one copy across all forms of each evolution line. Every saved team's
 members and assists, the shared helper, and every form of the active contract's creature are protected. Release
 is locked during a run. Above 100 creatures, Team suggests releasing spare copies. Recruits can still join.
+
+**Holiday recruits (#73, wave 6).** The festival recruits are limited 3-stars that come back with their event each year.
+The Quartermaster never sells them (its check refuses a `limited` creature even if a stock row named one), draws and
+contracts never offer them, and a spare copy releases like any 3-star (75 gold and 12 Commendations at level 1). The
+last copy is protected like any line's.
+
+**Spare copies are not more creatures (wave 6).** Everything that counts creatures counts each one once: the Book's
+owned count and the own-N Feats count Book entries, the evolve Feats count different evolved forms, the Rank conversion
+of an old save takes each line's best level, and an event's "yours" asks whether the line is owned. A spare copy of a
+branch base does not reopen the branch not taken, so the Book's count never drops when a creature joins. Team's
+"Collection (N)" does count copies: it is the size of the list below it.
 
 | Current rarity | Gold at level 1 | Commendations at level 1 |
 |---|---:|---:|
@@ -1879,9 +1892,10 @@ The rules themselves are in "Integration rule corrections (#52, core)" above.
   counts once the player holds one, and the Upgrades panel shows them as a row of icons with the creature's own
   material lit. The shop's section is "Materials".
 - **Medal chips on Results** are as wide as their text, so "Restricted +450" keeps its gold beside two others.
-- **Creature Book.** Three creatures choose between two forms, and the one not taken can never be owned. Once the
-  other form is owned it reads "Branch not taken. Yours became Winter Wolf.", shows its full page, and counts as
-  owned, so the book can reach its total. While a second copy of the base is still unevolved, the form stays "seen".
+- **Creature Book.** Three creatures choose between two forms. Once one form is owned the other reads "Branch not
+  taken. Yours became Winter Wolf.", shows its full page, and counts as owned, so the book can reach its total. Since
+  #74 a duplicate is a spare copy of the base, which can still take the other form; the spare does not reopen the
+  branch (wave 6), so the Book's count never drops when a creature joins.
   A seen evolved form says "Evolve Timber Wolf to see its stats, skills and story." (a form is never recruited).
 - **Form skill names.** The 36 generated forms have an active and a leader skill name of their own (Black Drake:
   *Drake's Breath*, *Dragon's Feast*). The contract-only Fire/Nature machine is Harvest Watcher (key
@@ -2421,6 +2435,10 @@ stamp loses nothing and stamps nothing twice.
   turns and day 1 comes again.
 - Supplies over the bag's limit are not paid. A saved stamp day one day ahead of the clock counts as today (clock jitter);
   one further ahead is ignored, so a clock that was once wrong never locks the ledger.
+- **The day (wave 6).** The day comes from the client's daily reset, or the reset saved with the last stamp when the client
+  gives none (15:00 UTC before the first). The stamp saves its time and its reset. The next stamp waits until the last
+  stamp's day is over and today's day began after the last stamp, so a reset hint that is missing at one open and present
+  at the next never stamps twice in one day.
 - **Candles.** Day 7 pays Economy's `ledger` source in a weekly family of its own (a guard cap of 2). A page needs seven
   different days, so it pays at most one Candle a week. It is repeatable, so it is in the weekly budget and not in the one-time total.
 - **The page.** An inn ledger over the window: a parchment page in a leather frame under a lamp's glow, seven day cells (day

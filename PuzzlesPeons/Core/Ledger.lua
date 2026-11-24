@@ -7,8 +7,16 @@ local ADDON, ns = ...
 -- A missed day pauses the ledger (the next stamp is simply the next line); it never resets it. After day 7 the ledger
 -- turns its page and starts again at day 1, and the essence on day 3 moves to the next colour.
 --
--- State: profile.ledger = { stamps = <lines stamped, ever>, day = <the day number of the last stamp> } (optional, nil
--- until the first stamp). The stamp is a commit like any other: the reward is in the profile before the panel plays.
+-- State: profile.ledger = { stamps = <lines stamped, ever>, day = <the day number of the last stamp>, at = <the clock at
+-- the last stamp>, offset = <the daily reset used for the last stamp, seconds after 00:00 UTC> } (optional, nil until the
+-- first stamp; `at` and `offset` are missing in saves from before the integration of wave 6). The stamp is a commit like
+-- any other: the reward is in the profile before the panel plays.
+--
+-- The day key. The daily period comes from the client's reset hint (clock.dayEnds) when it has one, and otherwise from the
+-- reset saved with the last stamp (Daily.DAY_OFFSET before the first). A hint can be missing at one open and present at
+-- the next, which moves the period's start. So a stamp is due only when both hold: the last stamp's own period (its day
+-- and offset, 24 hours long) has ended, and the period on today's basis began after the last stamp. Either basis alone
+-- can never pay twice in one of the other's periods.
 --
 -- Candles: day 7 pays Economy's "ledger" source, keyed by the day, inside its own weekly family (a guard cap of 2). A page
 -- needs seven different days, so it pays at most one Candle a week. It is repeatable, so it adds nothing to DESIGN's one-time
@@ -18,6 +26,7 @@ local Ledger = {}
 ns.Ledger = Ledger
 
 local floor = math.floor
+local DAY = 86400
 
 Ledger.DAYS = 7
 -- The essence a page's day 3 pays, by page: the colours in ns.MaterialOrder in turn.
@@ -51,6 +60,10 @@ function Ledger.repair(t)
   t.stamps = int(t.stamps, 0)
   local d = tonumber(t.day)
   t.day = (d and d == d and d > 0 and d < 1e7) and floor(d) + 0.0 or nil
+  local at, off = tonumber(t.at), tonumber(t.offset)
+  t.at = (t.day and at and at == at and at > 0 and at < 1e11) and at + 0.0 or nil
+  t.offset = (t.at and off and off == off and off >= 0 and off < DAY) and floor(off) + 0.0 or nil
+  if not t.offset then t.at = nil end
   return t
 end
 
@@ -75,18 +88,46 @@ local function state(p)
   return type(p) == "table" and type(p.ledger) == "table" and p.ledger or nil
 end
 
+
+-- The daily period of a clock for this ledger: { now, starts, day, offset }, or nil without a clock. The client's hint
+-- wins; without one the grid is the last stamp's reset (s.offset), else Daily's fallback.
+function Ledger.period(clock, s)
+  local t, hint
+  if type(clock) == "table" then t, hint = tonumber(clock.now), tonumber(clock.dayEnds) else t = tonumber(clock) end
+  if not t or t ~= t or t <= 0 then return nil end
+  t = t + 0.0
+  if hint and (hint ~= hint or hint <= 0) then hint = nil end
+  local offset = (s and s.offset) or (ns.Daily and ns.Daily.DAY_OFFSET) or 0
+  local ends
+  if ns.Economy and ns.Economy._periodEnd then
+    ends = ns.Economy._periodEnd(t, hint and hint + 0.0 or nil, DAY, offset)
+  else
+    ends = (floor((t - offset) / DAY) + 0.0) * DAY + offset + DAY
+  end
+  local starts = ends - DAY
+  local day = floor(starts / DAY)
+  return { now = t, starts = starts, day = day, offset = starts - day * DAY }
+end
+
+-- Is today's stamp spent? (s: profile.ledger; per: Ledger.period.)
+local function spent(s, per)
+  if not (s and s.day and per) then return false end
+  local ahead = s.day - per.day
+  -- A saved stamp far ahead of the clock: the clock was wrong once; believe today's.
+  if ahead > Ledger.BACKSTEP_DAYS then return false end
+  if not (s.at and s.offset) then return ahead >= 0 end
+  local lastEnds = s.day * DAY + s.offset + DAY
+  return per.now < lastEnds or per.starts <= s.at
+end
+Ledger._spent = spent
+
 -- Where the ledger stands: { stamps, page (1 for the first week), next (the line the next stamp takes, 1..7), done (the
 -- lines of this page already stamped), today (true when today's stamp is spent), lines = { line, ... } with `stamped` }.
 -- clock is optional; without one `today` is false.
 function Ledger.view(p, clock)
   local s = state(p)
   local stamps = s and s.stamps or 0
-  local today = false
-  local date = clock and ns.Daily and ns.Daily.date(clock) or nil
-  if date and s and s.day then
-    local ahead = s.day - date.day
-    today = ahead >= 0 and ahead <= Ledger.BACKSTEP_DAYS
-  end
+  local today = clock ~= nil and spent(s, Ledger.period(clock, s))
   -- The page on show: the one the next stamp goes on, except right after a page is finished today (day 7 still shows).
   local done = stamps % Ledger.DAYS
   local page = floor(stamps / Ledger.DAYS) + 1
@@ -104,13 +145,10 @@ end
 function Ledger.due(p, clock)
   if type(p) ~= "table" then return false, "noProfile" end
   if not p.starter then return false, "noStarter" end
-  local date = ns.Daily and ns.Daily.date(clock) or nil
-  if not date then return false, "noClock" end
   local s = state(p)
-  if s and s.day then
-    local ahead = s.day - date.day
-    if ahead >= 0 and ahead <= Ledger.BACKSTEP_DAYS then return false, "stamped" end
-  end
+  local per = Ledger.period(clock, s)
+  if not per then return false, "noClock" end
+  if spent(s, per) then return false, "stamped" end
   return true
 end
 
@@ -154,14 +192,14 @@ function Ledger.stamp(db, clock)
   local p = type(db) == "table" and db.profile or nil
   local ok, why = Ledger.due(p, clock)
   if not ok then return nil, why end
-  local date = ns.Daily.date(clock)
   local s = state(p) or { stamps = 0 }
+  local date = Ledger.period(clock, s)
   p.ledger = s
   local day = (s.stamps % Ledger.DAYS) + 1
   local page = floor(s.stamps / Ledger.DAYS) + 1
   local line = Ledger.line(day, page)
   s.stamps = s.stamps + 1
-  s.day = date.day
+  s.day, s.at, s.offset = date.day + 0.0, date.now, date.offset
   local events = {}
   local paid = pay(db, line, date.day, clock, events)
   table.insert(events, 1, { type = "ledgerStamp", day = day, page = page, line = line, paid = paid, dayNumber = date.day })

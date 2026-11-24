@@ -380,7 +380,11 @@ spare copies while using the oldest owned form of the line for the existing dupl
 - `Commendations.shop(db, now)` lists the permanent offers plus a boss from `Content/Quartermaster.lua` when server
   seconds are available. `Game.buyQuartermaster(db, key, now, shownWeek)` rechecks the displayed week for a boss and
   verifies room and funds at the click. It uses the existing shop handlers for materials and idols and returns a
-  `quartermasterBuy` receipt. Its stock and balance are independent of Candle spending and draw RNG.
+  `quartermasterBuy` receipt. Its stock and balance are independent of Candle spending and draw RNG. Its check refuses
+  a `limited` creature (#73's holiday recruits) whatever a stock row says.
+- Wave 6: spare copies are not more creatures. `Book.counts` and the own-N Feats count Book entries, the evolve Feats
+  count different evolved forms, `Rank`'s legacy conversion takes each line's best level, `Book.branchTaken` is not
+  reopened by a spare base copy, and the event panel's "yours" is `Profile.lineEntry`. `tests/wave6_integration_test.lua`.
 
 ## Continue after a defeat (in `Core/Game`)
 
@@ -1008,7 +1012,7 @@ previews are presentation-pass hooks; this core patch does not edit those screen
 
 - **Book state `branch`.** `Book.state` returns "owned" | "branch" | "seen" | "unknown". `Book.branchTaken(profile, key)`
   returns the entry and the key of the form the line became when `key` is the other form of a branch pair
-  (`evolutionChoices`), no entry holds `key` and no copy of the base is left to evolve. Entries carry `branchOf`,
+  (`evolutionChoices`), no entry holds `key` and a copy of the base became the other form (a spare base copy, #74, does not reopen it). Entries carry `branchOf`,
   `Book.detail` adds `branchOf` / `branchOfName` and fills the page like an owned one without `entry`. Counts tally a
   branch as owned. `Book.owned` is unchanged.
 - **Economy source `rankedBest`** (amount 1, life "week", clock). `finishRun` pays it in its Candle block when
@@ -1315,8 +1319,11 @@ The main stage's key is the dungeon key and its floors, rewards and level are th
 ## The Innkeeper's Ledger and holiday events (#73)
 
 - `Core/Ledger.lua` (pure): `Ledger.view(profile, clock)` (page, lines stamped, today), `Ledger.due` and `Ledger.stamp(db,
-  clock)`, which `Game.stampLedger(db, now)` wraps: it stamps the next line of `profile.ledger = { stamps, day }` (optional,
-  repaired by `Ledger.repair`) and pays it in the same call (gold, `profile.bag`, `Game.grantMaterial`, `Awoken.grant`, or
+  clock)`, which `Game.stampLedger(db, now)` wraps: it stamps the next line of `profile.ledger = { stamps, day, at, offset }`
+  (optional, repaired by `Ledger.repair`; `at` is the clock at the last stamp and `offset` the daily reset it used, both
+  missing before wave 6). The day key is `Ledger.period(clock, ledger)`: the client's reset hint, else the saved reset.
+  A stamp is due once the last stamp's period (`day`, `offset`) has ended and today's period began after `at`, so a hint
+  that comes and goes never pays twice in a day. The stamp pays its line in the same call (gold, `profile.bag`, `Game.grantMaterial`, `Awoken.grant`, or
   Economy's `ledger` source for day 7). It returns `{ type = "ledgerStamp", day, page, line, paid }` and any Candle events.
 - `Core/Events.lua` (pure): the calendar (`Events.window(spec, year)`, `Events.current(clock)`, `Events.upcoming`, the lunar
   table `Events.LUNAR_NEW_YEAR`), opening (`Events.isOpen`: the Westfall gate, read like a zone's; `Profile.isUnlocked` asks

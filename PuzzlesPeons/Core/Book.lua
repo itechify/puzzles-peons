@@ -187,15 +187,16 @@ end
 
 -- The branch not taken (#52). `key` is one form of a branch pair (its base lists it in evolutionChoices) and the
 -- player's creature of that line became the other form, so this one can no longer be reached: a second copy of the
--- base is a skill level, never a second creature. Returns the collection entry and the key of the form it became,
--- or nil (also nil while a copy of the base is still there to evolve, and when the player holds `key` itself).
+-- base is a skill level, never a second creature. Since #74 a duplicate is kept as a spare copy of the base, which could
+-- still become `key`; the pair stays settled anyway, so a spare never takes an owned entry off the Book's count. Returns
+-- the collection entry and the key of the form it became, or nil (also nil when the player holds `key` itself).
 function Book.branchTaken(profile, key)
   if not (profile and type(profile.collection) == "table") then return nil end
   local c = ns.Creatures[key]
   local base = c and c.evolvedFrom and ns.Creatures[c.evolvedFrom] or nil
   local choices = base and base.evolutionChoices
   if type(choices) ~= "table" or #choices < 2 then return nil end
-  if ns.Profile.findByKey(profile, key) or ns.Profile.findByKey(profile, c.evolvedFrom) then return nil end
+  if ns.Profile.findByKey(profile, key) then return nil end
   for _, other in ipairs(choices) do
     if other ~= key then
       local e = ns.Profile.findByKey(profile, other)

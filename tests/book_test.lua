@@ -398,14 +398,15 @@ T.test("the branch not taken is settled once the other form is owned, and counts
   end
 end)
 
-T.test("a branch stays open while a copy of the base is still there to evolve, and a single-form line has no branch", function()
+T.test("a branch stays settled beside a spare copy of the base, and a single-form line has no branch", function()
   local db = newDb("murloc")
   local p = db.profile
   local uid = withBase(db, "timber_wolf")
-  withBase(db, "timber_wolf")   -- a second copy (an old save can hold one)
+  withBase(db, "timber_wolf")   -- a spare copy (#74 keeps duplicates)
   T.ok(Game.evolve(db, uid, "winter_wolf"))
-  T.eq(Book.state(p, "timber_wolf_ascended"), "seen", "the second wolf can still take the other branch")
-  T.eq(Book.branchTaken(p, "timber_wolf_ascended"), nil)
+  -- Wave 6: a spare never takes an owned entry off the Book's count, so the branch not taken stays settled.
+  T.eq(Book.state(p, "timber_wolf_ascended"), "branch", "settled, though the spare wolf could still take it")
+  T.eq(select(2, Book.branchTaken(p, "timber_wolf_ascended")), "winter_wolf")
   -- Hogger has one form: nothing about it is ever a branch.
   T.eq(Book.branchTaken(p, "hogger_ascended"), nil)
   T.eq(Book.branchTaken(p, "hogger"), nil)
