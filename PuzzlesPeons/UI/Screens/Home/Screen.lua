@@ -65,17 +65,13 @@ local function create(parent)
     return "Gold", materialsBody("Earned in dungeons and from medals. Pays for Training and evolutions on the Team screen.")
   end)
 
-  -- Supplies: the two slots for the next run and the button that opens the shop, left of the gold.
+  -- Supplies for the next run, left of the gold.
   f.wells = {}
-  for i = 2, 1, -1 do
-    local well = createWell(f, i)
-    well:SetPoint("TOPRIGHT", -G - 74 - (2 - i) * (WELL + 3), -G + 4)
-    f.wells[i] = well
-  end
+  for i = 1, 3 do f.wells[i] = createWell(f, i) end
   f.supplyButton = W.Button(f, {
     text = "Supplies", width = HU.SUPPLY_BUTTON_W, height = WELL, font = "small", icon = Theme.Icon("supplies"),
     tooltip = "Supplies", tooltipBody = {
-      "Potions and oils for the hard moments. Buy them with gold and bring up to two into a dungeon.",
+      "Buy potions and oils with gold and pack them for your next run.",
       { UI.Data.SUPPLY_HOW, "goldBright" }, { UI.Data.SUPPLY_BACK, "dim" } },
     onClick = function() f:OpenSupplies() end,
   })
@@ -134,7 +130,7 @@ local function create(parent)
     text = "Edit team", width = 84, height = 24, font = "small",
     tooltip = "Edit team", tooltipBody = {
       "Change the leader, the helper and the members; train and evolve creatures.",
-      { "You can save up to five teams there and switch between them.", "dim" } },
+      { "Save teams there and switch between them.", "dim" } },
     onClick = function() UI.Show("team") end,
   })
   team.edit:SetPoint("TOPRIGHT", -G - 2, -G)
@@ -329,7 +325,12 @@ local function create(parent)
     self.gold:SetShown(hasCore)
     local suppliesOn = hasCore and D.suppliesOn()
     self.supplyButton:SetShown(suppliesOn)
-    for i = 1, #self.wells do self.wells[i]:SetShown(suppliesOn) end
+    local capacity = suppliesOn and D.loadoutMax() or 0
+    for i, well in ipairs(self.wells) do
+      well:ClearAllPoints()
+      well:SetPoint("TOPRIGHT", -G - 74 - (capacity - i) * (WELL + 3), -G + 4)
+      well:SetShown(i <= capacity)
+    end
     if not suppliesOn then self:CloseSupplies() end
     if self.CloseHelpers and not (hasCore and D.helpersOn and D.helpersOn()) then self:CloseHelpers() end
     if not hasCore then

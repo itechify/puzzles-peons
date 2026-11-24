@@ -21,6 +21,13 @@ local SUPPLY_REASONS = {
   notOwned = "You have none of that supply left in your bag. Buy one first.",
 }
 
+local SHORT_NAMES = {
+  minor_healing_potion = "Heal Potion",
+  elixir_of_the_mongoose = "Mongoose",
+  swiftness_potion = "Swiftness",
+  purification_draught = "Purification",
+}
+
 -- How to use a supply, for every tooltip that names one.
 D.SUPPLY_HOW = "Costs no turn. Use it from the battle screen, once."
 D.SUPPLY_BACK = "A supply you don't use comes back to your bag after the run."
@@ -34,10 +41,7 @@ end
 
 -- How many supplies a run can bring.
 function D.loadoutMax()
-  local P = ns.Profile
-  local n = P and tonumber(P.LOADOUT_MAX) or 2
-  if n < 1 then n = 1 end
-  return math.floor(n)
+  return ns.Profile.loadoutMax(D.profile())
 end
 
 -- "Heal 30% of max HP." for a supply key ("" when unknown).
@@ -62,7 +66,7 @@ end
 function D.supply(key)
   local def = type(key) == "string" and type(ns.Supplies) == "table" and ns.Supplies[key] or nil
   if type(def) ~= "table" then return nil end
-  return { key = key, name = def.name or key, icon = def.icon or Theme.Icon("supplies"),
+  return { key = key, name = def.name or key, shortName = SHORT_NAMES[key], icon = def.icon or Theme.Icon("supplies"),
     cost = max(0, floor(tonumber(def.cost) or 0)), text = D.supplyText(key) }
 end
 

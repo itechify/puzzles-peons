@@ -589,14 +589,15 @@ kills (150 points), 10 quests (250), 3 new areas (30) and part of a level (20): 
 draw. A dungeon run is 5 bosses (5 Candles), about 120 kills at 1 point (1) and a turn-in or two: 6 to 7, a bit more.
 Inside the addon, the seven dungeons hold 46 Candles once (21 from first clears; 25 from medals: four in each of the six chain dungeons,
 Heroic included, and the Proving Grounds' Cleared), then up to 12 a week from the six Heroics, 14 a week from the first win of each day
-and 1 a week from a new Proving Grounds best.
+and 1 a week from a new Proving Grounds best. Adventurer Rank adds 11 one-time Candles, bringing the total to **57**
+(21 first clears, 25 medals, 11 rank milestones). The rank grants are outside the weekly caps.
 
 **Content far below you pays nothing.** A grey kill has no experience line, so it never pairs. A boss whose level was
 ten or more below yours when the fight started pays nothing. Quests are not checked: a quest pays its 25 points whatever
 its level. At the level cap the client sends no experience lines at all, so kills stop feeding the meter there; quests,
 areas, bosses and battlegrounds still pay. That gap is known and waits for a look at the real client.
 
-**Nothing pays twice.** Every grant has a key that is saved with the time it stops blocking, which is the end of the
+**Nothing pays twice.** Keyed grants save the time their key stops blocking, which is the end of the
 period it guards: a quest key lives a week, a boss key until the daily reset, a battleground key ten minutes, a Heroic
 key until the weekly reset. A `/reload` or relog finds the keys again. Only expired keys are ever pruned, and if the
 table were ever full (2,000 live keys) new keyed grants would be refused, never an old key dropped. Kills have no key: a
@@ -625,6 +626,33 @@ toasts" switch, and `/pp candles` prints the balance and the meter.
 **Not built.** A bonus for a dungeon's last boss (it needs the encounter journal to know which boss is last). A check
 that the player took part in a battleground; the cap of 6 a week is the guard. (The results screen has its line for Candles since #52, read from
 `rewards.currency`; the toast and the header show them too.)
+
+## Adventurer Rank and Rested (#65)
+
+Each completed run gives Rank EXP equal to its base creature XP, including the usual first-clear and Heroic bonuses.
+A loss or abandon gives the XP the run keeps. Rank starts at 1 and needs `50 + 12 * (rank - 1)` EXP for the next
+rank. Rank 10 takes 882 total EXP, about an Elwynn first clear and three repeats. Rank 30 takes 6,322 EXP.
+A first clear of each of the six main dungeons totals 8,500 EXP, enough for Rank 35 before any Rested bonus.
+Home shows Rank EXP beside Candles, with the next milestone in the tooltip. Results names the new rank and what it unlocked.
+Dungeon access follows the existing clear and medal rules.
+
+| Rank | One-time Candles | Extra slot |
+|---|---:|---|
+| 5, 15, 25 | 1 each | |
+| 10 | 1 | Sixth saved team |
+| 20 | 1 | Third supply |
+| 30 | 1 | Seventh saved team |
+| 40, 50, 65, 80, 100 | 1 each | |
+
+Every 8 hours logged out earns one Rested run, up to three runs after 24 hours. Shorter absences add up.
+The next run that pays XP spends one charge for double Rank EXP and 50% more creature XP, rounded down.
+Camp XP is still 30% of the creature XP paid to the team. The blue section of the Home rank bar shows the
+reserve as a share of its three-run cap, drawn in the space after current EXP. Runs can start at any Rested level.
+
+An older save starts with 650 EXP per distinct known Normal dungeon cleared, 350 per distinct known Heroic cleared,
+15 per level above 1 for each of the five highest-level owned creatures, and 30 per known creature past the first five.
+Creature levels count up to their current cap. The starting rank makes the earned slots available immediately and pays
+the Candles for all milestones already reached in one "Welcome back" grant.
 
 ## Recruit draws (what Candles buy, 1)
 

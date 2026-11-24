@@ -22,6 +22,7 @@ Core\Run.lua
 Core\Profile.lua
 Core\Progression.lua
 Core\Economy.lua
+Core\Rank.lua
 Core\Ranked.lua
 Core\Save.lua
 Core\Describe.lua
@@ -72,6 +73,7 @@ UI\Data\Teams.lua
 UI\Data\Awakenings.lua
 UI\Data\Book.lua
 UI\Data\Economy.lua
+UI\Data\Rank.lua
 UI\Data\Draws.lua
 UI\Data\Helpers.lua
 UI\Data\Upgrades.lua

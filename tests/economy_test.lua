@@ -463,7 +463,8 @@ T.test("a victory pays its Candles inside the commit: first clear, medals and th
   local medals = #rw.medals
   T.eq(rw.currency.total, 3 + medals + 2)
   T.eq(rw.currency.balance, Economy.balance(db))
-  T.eq(Economy.balance(db), 3 + medals + 2)
+  T.eq(rw.adventurerRank.candles, 1)
+  T.eq(Economy.balance(db), 3 + medals + 2 + 1)
   T.eq(#rw.currency.grants, 2 + medals)
   T.eq(rw.currency.grants[1], { source = "firstClear", amount = 3, detail = "elwynn" })
   T.eq(rw.currency.grants[#rw.currency.grants].source, "daily")
@@ -473,13 +474,13 @@ T.test("a victory pays its Candles inside the commit: first clear, medals and th
     if ev.type == "victory" then seenVictory = true end
     if ev.type == "currency" then n = n + 1; T.ok(seenVictory, "currency events follow the victory") end
   end
-  T.eq(n, 2 + medals)
+  T.eq(n, 3 + medals)
   T.eq(db.lastResult.currency.total, rw.currency.total)
 
   -- A second win the same day: no first clear, no new medal, no daily.
   local rw2 = winRun(db, "elwynn", 12, { now = NOW + 600, turn = 999 })
   T.eq(rw2.currency, nil)
-  T.eq(Economy.balance(db), 3 + medals + 2)
+  T.eq(Economy.balance(db), 3 + medals + 2 + 1)
   -- The next day pays the daily again; a Swift win adds its medal.
   local rw3 = winRun(db, "elwynn", 13, { now = DAY_END + 60 })
   local swift = 0
@@ -534,11 +535,12 @@ T.test("each dungeon's Heroic pays once a week", function()
   T.eq(h.currency.total, 3)
   T.eq(h.currency.grants[1], { source = "medal", amount = 1, detail = "elwynn:heroic" })
   T.eq(h.currency.grants[2], { source = "heroic", amount = 2, detail = "elwynn" })
-  T.eq(winRun(db, "elwynn", 44, { heroic = true, now = NOW + 120, turn = 999 }).currency, nil)
+  local repeatWin = winRun(db, "elwynn", 44, { heroic = true, now = NOW + 120, turn = 999 })
+  T.eq(repeatWin.currency, nil)
   -- Another dungeon's Heroic has its own key.
   local w = winRun(db, "westfall", 45, { heroic = true, now = NOW + 180, turn = 999 })
   T.eq(w.currency.total, 3)
-  T.eq(Economy.balance(db), base + 6)
+  T.eq(Economy.balance(db), base + 6 + h.adventurerRank.candles + repeatWin.adventurerRank.candles + w.adventurerRank.candles)
   -- After the weekly reset it pays again (with that day's first win).
   local later = winRun(db, "elwynn", 46, { heroic = true, now = WEEK_END + 60, turn = 999 })
   T.eq(later.currency.grants, { { source = "heroic", amount = 2, detail = "elwynn" }, { source = "daily", amount = 2 } })

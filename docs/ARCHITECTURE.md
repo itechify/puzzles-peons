@@ -151,11 +151,12 @@ profile = {
   gold = 0, nextUid = 1, nextRunId = 1,
   collection = { [uid] = { uid, key, level, xp, skill, acquired, limitBreak?, plus? = { hp, atk, rcv }, latents? = { key, ... } } },
                                                                    -- limit break and plus points (#32, #33); latent awakenings (#34)
-  teams = { {uid1, ... uid5}, {}, {}, {}, {} }, activeTeam = 1,   -- saved teams: always Profile.MAX_TEAMS (5) tables of uids by slot
+  teams = { {uid1, ... uid5}, {}, {}, {}, {} }, activeTeam = 1,   -- saved teams: 5 to 7 tables of uids by slot
                                                                    -- (holes allowed; slots 1-5 are own creatures, the helper is
                                                                    -- borrowed per run, #62; {} is a free place);
-                                                                   -- activeTeam (1..5) is the team runs, previews and goals use
+                                                                   -- activeTeam is the team runs, previews and goals use
   adventurers = nil | { seed, day },                              -- wandering adventurers (#62): the day Home last stamped
+  adventurerRank = nil | { xp, rest, awaySince },                  -- Adventurer Rank and Rested (#65)
   items = { hogger_paw = 1 },                                      -- trophies
   dungeons = { [key] = { unlocked, clears, best, heroicClears, heroicBest } },
   claimed = { r12 = true },                                        -- run ids already paid out
@@ -164,7 +165,7 @@ profile = {
   contract = nil | { key, progress, need = 3|5 },
   medals = { [dungeonKey] = { cleared, swift, restricted, heroic } },
   ranked = { [dungeonKey] = { best = score, bestRank = "A", claimed = { S = true, A = true } } },   -- optional (Revision 9, #38); Ranked.repair cleans it
-  bag = { [supplyKey] = count },  loadout = { supplyKey, supplyKey },   -- bag max 99 each, loadout max 2 (a preference)
+  bag = { [supplyKey] = count },  loadout = { supplyKey, supplyKey, ... },   -- bag max 99 each, loadout max 2 or 3
   lastSpend = runId,                                               -- when gold was last spent (nextGoal)
   seen = { [creatureKey] = true },                                 -- the Creature Book (#36): met as an enemy, shown as a drop, recruited,
                                                                    -- or the next form of a known creature (Profile.markSeen, inside commits)
@@ -178,7 +179,7 @@ profile = {
 }
 ```
 `Profile.repair(p)` keeps unknown fields and unknown keys from newer builds (an unknown contract key or supply key is kept, never advanced).
-It pads `teams` to five tables, drops unknown and repeated uids from every team, and resets an `activeTeam` outside 1..5 to 1.
+It pads `teams` to the rank's capacity, drops unknown and repeated uids from every team, and resets an out-of-range `activeTeam` to 1.
 `Profile.repairSeen` keeps `seen` a table of `key = true` (unknown keys kept), keeps every owned creature seen, and on a save without the
 field at all rebuilds it from the collection and the floors of every dungeon with `clears >= 1`. `Profile.markSeen(p, key)` marks a creature
 and its `evolvesTo` chain; `Profile.markEnemiesSeen(p, enemies)` marks each enemy's `recruit` and the enemy's own key when it is a creature.
@@ -248,7 +249,7 @@ newer build keeps its version and only gets what this build needs repaired. A sh
 | `Game.submitMove(db, path, now?, opts?)` | events (`{}, "downed"` while a continue is on offer; `opts.offerContinue`: see "Continue after a defeat"). Applies the path, resolves, attacks, enemy turn, floor change; on victory/defeat claims rewards into the profile, sets `db.lastResult`, sets `db.run = nil`. Rejections return no events plus a reason: `"noRun"`, `"noSwap"`, `"badPath"`, `"locked"` (the path starts on or enters a locked orb), `"taped"` (the same for a taped cell), `"start"` (`run.startCell` is set and the path begins elsewhere); no turn, no RNG drawn |
 | `Game.abandonRun(db)` / `Game.ackResult(db)` | events (defeat-like result, 50% floor XP) / clears `db.lastResult` |
 | `Game.train(db, uid)` / `Game.evolve(db, uid)` / `Game.setTeamSlot(db, teamIdx, slot, uid)` | ok, reason (`setTeamSlot`: `teamIdx` 1..5, else `"badTeam"`) |
-| `Game.teams(db)` | the five team places: `{ index, active, empty, count, leader = creatureKey, members = { {slot, uid, key} } }` |
+| `Game.teams(db)` | the available team places: `{ index, active, empty, count, leader = creatureKey, members = { {slot, uid, key} } }` |
 | `Game.setActiveTeam(db, i)` | `true` or `false, reason`: `"badTeam"`, `"inRun"` (never during a run), `"emptyTeam"`; choosing the active team again is `true` |
 | `Game.copyTeam(db, from, to)` | `true` or `false, reason`: `"badTeam"` (also `from == to`), `"inRun"`, `"emptyTeam"`. Copies slot for slot into a new table and replaces `to` |
 | `Game.clearTeam(db, i)` | `true` or `false, reason`: `"badTeam"`, `"inRun"`, `"lastTeam"`. Clearing the active team makes the nearest saved team active (the one before it first) |
@@ -567,7 +568,7 @@ medals (medal gold goes to `profile.gold` but is not in `rewards.gold`); `reward
   Battle layout top to bottom: scene about 250 px, team strip about 74 px, team HP bar about 18 px, board 6 x 5 cells of 64 px = 384 x 320 (a 7 x 6 board, #47: 7 x 6 cells of 53 px = 371 x 318 at x 14, y 342, flush with the bottom). The window swallows the mouse wheel so it never zooms the camera; lists have their own handler.
 - Saved teams: `W.TeamTabs(parent, opts)` (`UI/TeamTabs.lua`) draws the tabs and reports clicks (`onPick(team)`); `ns.UI.Data` (`Data/Teams.lua`) has `teams`, `teamCount`, `teamName`,
   `switchTeam`, `newTeam` (copy the active team into a free place and switch), `clearTeam`, `teamTooltip`, `restricted` and `restrictedLines`.
-  Team shows all five places in a row between the header and the slots (number plus leader icon, "+" for a free place: a click saves a copy of the current team there), and a Clear button once
+  Team shows all available places in a row between the header and the slots (number plus leader icon, "+ New" for the first free place: a click saves a copy of the current team there), and a Clear button once
   there is a second team (it asks first). Home shows the saved teams as number tabs in the team panel's title row once there is a second one ("Your team" until then); a click switches and refreshes the screen.
   A Restricted medal still to earn carries `teamLines` in its `D.medals` entry: whether the active team qualifies, who breaks the rule, and which other saved teams would qualify.
 - Home: three dungeon cards at a time in a list that scrolls one card per wheel notch (rail plus "N more" tabs), opening on the newest open dungeon or the run in progress. Cards whose Heroic is open get a Normal/Heroic switch.
@@ -1110,3 +1111,21 @@ previews are presentation-pass hooks; this core patch does not edit those screen
   measured seam score; `tools/art/stage_shots.mjs` draws the layers into the real battle stage in the emulator for the drafts.
 - **Checks.** `tests/stage_art_test.lua` (shape, power-of-two sizes, back-to-front speeds, the floor under the feet line) and
   `tools/check_paths.py` (each listed texture exists as a 32-bit TGA with its PNG twin, at the entry's size).
+
+## Adventurer Rank (#65)
+
+- `Core/Rank.lua` owns the curve, milestone table and Rested reserve. Optional `profile.adventurerRank` stores
+  `{ xp, rest, awaySince }`. `Profile.repair` converts old progress after repairing the collection, dungeons and
+  Candle ledger. It repairs the rank before using it to size the loadout and validate team slots. The save version
+  stays the same.
+- `Main.lua` passes the server epoch through `UI.Data.now()` at `PLAYER_LOGOUT` and on load. `Rank.login` consumes
+  the logout timestamp, credits elapsed seconds up to the cap and ignores backwards time. A run's reserve persists
+  across reloads. A clockless caller earns base Rank EXP and only spends Rested if its profile already has a charge.
+- `Game.finishRun` calls `Rank.commit` once after computing base XP and checking the run claim. The function returns
+  creature XP for both the team and camp. It writes optional `lastResult.adventurerRank` and appends a `rankUp` event
+  when the rank changes. `Economy.grantRank` credits one ledger entry for the crossed milestones. The run claim and
+  the saved XP establish eligibility. Rank grants consume neither expiring ledger keys nor weekly caps.
+- `Profile.teamCount(p)` and `Profile.loadoutMax(p)` apply the rank bonuses to the five-team and two-supply floors.
+  The optional result feeds the Results news and XP tooltip through `UI/Data/Rank.lua`. Rank news stays visible
+  when the Results column has room for only one news line. When a first clear raises the rank, its bonus moves to the
+  rank line's tooltip. The Home title bar reads the same rank view.

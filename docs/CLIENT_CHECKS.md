@@ -575,3 +575,14 @@ The drafts were made in the emulator, which has no 3D models: every enemy there 
 - [ ] Real enemy models stand on the track (feet near y = 122 of the stage), not floating over it or sunk into the plank walk; a big
       boss (Rhahk'Zor) still fits under the banners.
 - [ ] Names, hit numbers (gold holy and WEAK! numbers over a lantern), HP bars, intents and chips stay readable over the art.
+
+## Adventurer Rank (#65)
+
+- [ ] At UI scales 0.64 and 1.0, verify the rank bar sits beside Candles even with a five-digit balance. Hover the bar
+      to read the next milestone and Rested reserve.
+- [ ] Log out for at least 8 hours and reopen Home. The bar shows blue. Finish a run with XP and check the creature
+      XP and Rank EXP in the Results tooltip. An immediate `/reload` keeps the reserve and the committed award.
+- [ ] Check the rank-up news on a crowded first clear. At Rank 20 pack three supplies and use the third in battle.
+      At Rank 30 fill all seven saved team tabs and verify Clear, team selection and the Home team strip.
+- [ ] Load a pre-Rank veteran save, check the single Welcome back grant in the Candle ledger, then reload and check
+      the balance again.

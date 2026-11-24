@@ -117,10 +117,10 @@ local function updateWell(w, s)
   w.edge:SetColorTexture(c[1], c[2], c[3], 1)
 end
 
--- One of the shop's two "bringing" slots: the icon, the name and what a click does.
-local function createShopSlot(parent, f, index, width)
+-- One of the shop's "bringing" slots: the icon, the name and what a click does.
+local function createShopSlot(parent, f, index)
   local b = CreateFrame("Button", nil, parent, "BackdropTemplate")
-  b:SetSize(width, SUP_SLOT_H)
+  b:SetHeight(SUP_SLOT_H)
   Theme.ApplyBackdrop(b, "thin", nil, Theme.colors.borderDim)
   b.bg = b:CreateTexture(nil, "BACKGROUND")
   b.bg:SetPoint("TOPLEFT", 2, -2)
@@ -132,12 +132,10 @@ local function createShopSlot(parent, f, index, width)
   b.name = W.Text(b, "small", nil, "text")
   b.name:SetPoint("TOPLEFT", 40, -6)
   b.name:SetJustifyH("LEFT")
-  b.name:SetWidth(width - 46)
   if b.name.SetWordWrap then b.name:SetWordWrap(false) end
   b.sub = W.Text(b, "small", nil, "dim")
   b.sub:SetPoint("TOPLEFT", 40, -21)
   b.sub:SetJustifyH("LEFT")
-  b.sub:SetWidth(width - 46)
   if b.sub.SetWordWrap then b.sub:SetWordWrap(false) end
   local function paint(self)
     local s = self.slot
@@ -167,35 +165,39 @@ local function createShopSlot(parent, f, index, width)
   return b
 end
 
-local function updateShopSlot(b, s)
+local function updateShopSlot(b, s, narrow)
   b.slot = s
   b.icon:SetShown(s and true or false)
   if s then
     b.icon:SetTexture(s.icon)
     if b.icon.SetDesaturated then b.icon:SetDesaturated(not s.stocked) end
     b.icon:SetAlpha(s.stocked and 1 or 0.45)
-    b.name:SetText(s.name)
+    b.name:SetText(narrow and s.shortName or s.name)
     Theme.SetColor(b.name, s.stocked and "text" or "dim")
     if s.stocked then
-      b.sub:SetText("Click to leave it behind")
+      b.sub:SetText(narrow and "Click to leave" or "Click to leave it behind")
       Theme.SetColor(b.sub, "dim")
     elseif s.onRun then
-      b.sub:SetText("On the run in progress")
+      b.sub:SetText(narrow and "On this run" or "On the run in progress")
       Theme.SetColor(b.sub, "dim")
     else
-      b.sub:SetText("Out: click to clear")
+      b.sub:SetText(narrow and "Out of stock" or "Out: click to clear")
       Theme.SetColor(b.sub, "bad")
     end
   else
     b.name:SetText("Empty slot")
     Theme.SetColor(b.name, "dim")
-    b.sub:SetText("Press Bring on a supply")
+    b.sub:SetText(narrow and "Press Bring" or "Press Bring on a supply")
     Theme.SetColor(b.sub, "dim")
   end
   b.name:ClearAllPoints()
-  b.name:SetPoint("TOPLEFT", s and 40 or 10, -6)
+  local left = s and (narrow and 32 or 40) or 10
+  b.icon:SetSize(narrow and 22 or 28, narrow and 22 or 28)
+  b.name:SetPoint("TOPLEFT", left, -6)
+  b.name:SetWidth(b:GetWidth() - left - 4)
   b.sub:ClearAllPoints()
-  b.sub:SetPoint("TOPLEFT", s and 40 or 10, -21)
+  b.sub:SetPoint("TOPLEFT", left, -21)
+  b.sub:SetWidth(b:GetWidth() - left - 4)
   b:Paint()
 end
 
@@ -351,13 +353,7 @@ local function createSupplies(f)
   shade.bringing = W.Text(box, "normalSmall", "Bringing on your next run", "gold")
   shade.bringing:SetPoint("TOPLEFT", G + 4, -70)
   shade.slots = {}
-  local slotGap = 6
-  local slotW = math.floor((SUP_COL_W - slotGap) / 2)
-  for i = 1, 2 do
-    local slot = createShopSlot(box, f, i, slotW)
-    slot:SetPoint("TOPLEFT", G + (i - 1) * (slotW + slotGap), -86)
-    shade.slots[i] = slot
-  end
+  for i = 1, 3 do shade.slots[i] = createShopSlot(box, f, i) end
 
   shade.list = W.ScrollList(box, {
     width = SUP_COL_W + 12, height = SUP_LIST_H, rowHeight = SUP_ROW_H, gap = SUP_ROW_GAP, colWidth = SUP_COL_W,
@@ -405,7 +401,17 @@ local function addSupplyMethods(f)
     local shop = self.shop
     shop.gold:SetAmount(D.gold())
     local slots = loadoutSlots()
-    for i = 1, #shop.slots do updateShopSlot(shop.slots[i], slots[i] or false) end
+    local cap, gap = D.loadoutMax(), 6
+    local width = math.floor((SUP_COL_W - (cap - 1) * gap) / cap)
+    for i, slot in ipairs(shop.slots) do
+      slot:SetShown(i <= cap)
+      if i <= cap then
+        slot:ClearAllPoints()
+        slot:SetPoint("TOPLEFT", G + (i - 1) * (width + gap), -86)
+        slot:SetWidth(width)
+        updateShopSlot(slot, slots[i] or false, cap > 2)
+      end
+    end
     shop.list:SetItems(D.supplies())
   end
 

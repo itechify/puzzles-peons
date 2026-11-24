@@ -512,10 +512,10 @@ local function create(parent)
     self.totals:SetPoint("TOPLEFT", self, "TOPLEFT", x, -G + 1)
   end
 
-  -- Saved teams: five tabs above the slots. The hint beside them goes once there is a second team, and
+  -- Saved-team tabs above the slots. The hint goes once there is a second team, and
   -- Clear comes then (with one team there is nothing to clear).
   f.tabs = W.TeamTabs(f, {
-    tabW = TAB_W, tabH = TAB_H, gap = TAB_GAP, icons = true, empties = true,
+    tabW = TAB_W, compactTabW = 25, tabH = TAB_H, gap = TAB_GAP, icons = true, empties = true,
     onPick = function(team) f:PickTeam(team) end,
   })
   f.tabs:SetPoint("TOPLEFT", G, TABS_Y)
