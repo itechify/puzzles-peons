@@ -4,6 +4,7 @@ local function fixture(key, dungeon, level)
   local db=G.init(nil); G.chooseStarter(db,"murloc")
   local p=db.profile; p.tutorial.drag=true
   for _,d in ipairs(ns.DungeonOrder) do p.dungeons[d]={unlocked=true,clears=0} end
+  T.openStages(p)
   local uid=ns.Profile.addCreature(p,key or "earth_elemental",0)
   p.collection[uid].level=level or 20; p.teams[1]={uid}
   T.ok(G.startRun(db,dungeon or "elwynn",52))
@@ -29,7 +30,7 @@ T.test("#52.1 restricted medal and offender list use original attributes in both
 end)
 
 T.test("#52.13 a full-skill draw pays the drawn colour's material, never duplicate gold",function()
-  local db=G.init(nil); G.chooseStarter(db,"murloc")
+  local db=G.init(nil); G.chooseStarter(db,"murloc"); T.openStages(db.profile)
   local p=db.profile
   for _,entry in ipairs(ns.Draws.pool().list) do
     local uid=ns.Profile.addCreature(p,entry.key,0)

@@ -455,7 +455,7 @@ end)
 
 T.test("intentDamage matches what the attack deals, shield included; overkill is reported", function()
   local db = ns.Game.init(nil)
-  ns.Game.chooseStarter(db, "murloc")
+  ns.Game.chooseStarter(db, "murloc"); T.openStages(db.profile)
   db.profile.tutorial.drag = true
   ns.Game.startRun(db, "elwynn", 3)
   local run = db.run

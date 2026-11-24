@@ -170,9 +170,10 @@ end
 
 -- Picks and builds the enemies of the run's current floor. Returns the list (without intents).
 -- A Heroic run multiplies every enemy's HP and ATK (bosses included) by the heroic hpMult/atkMult.
+-- The floor is the run's stage's (#64, Core/Stages.lua; the main stage's floors are the dungeon's own).
 function Run.floorEnemies(run, rng, firstClear)
   local dungeon = ns.Dungeons[run.dungeon]
-  local spec = dungeon.floors[run.floor]
+  local spec = ns.Stages.floors(run)[run.floor]
   local keys, scales = {}, {}
   if run.floor == 1 and run.tutorial and dungeon.tutorial then
     -- The tutorial floor (Revision 3): sturdier but weak enemies with scripted first countdowns.
@@ -295,16 +296,18 @@ function Run.calibrateTutorial(run, rngState)
 end
 
 -- A new run (state only; Game.startRun handles ids, the profile and events).
--- opts: { id, tutorial, firstClear, heroic, borrowed } (heroic: the dungeon's Heroic version, Revision 4;
--- borrowed: a sanitized helper record that joins as slot 6 for this run, #39 and #62).
+-- opts: { id, tutorial, firstClear, heroic, borrowed, stage } (heroic: the dungeon's Heroic version, Revision 4;
+-- borrowed: a sanitized helper record that joins as slot 6 for this run, #39 and #62; stage: a lead-up stage key,
+-- #64, nil for the main stage).
 function Run.new(profile, dungeonKey, seed, opts)
   opts = opts or {}
   local dungeon = ns.Dungeons[dungeonKey]
+  local stage = ns.Stages.get(dungeonKey, opts.stage)
   local team = Run.teamMembers(profile, nil, opts.borrowed)
   local badge = ns.TeamConfig.badge(profile)
   local maxHp, rcv = Run.teamTotals(team, badge)
   local run = {
-    id = opts.id, dungeon = dungeonKey, floor = 1, floors = #dungeon.floors, turn = 0,
+    id = opts.id, dungeon = dungeonKey, stage = ns.Stages.runKey(stage), floor = 1, floors = #stage.floors, turn = 0,
     rng = ns.RNG.new(seed).state, seed = seed,
     tutorial = opts.tutorial and { step = 1 } or nil,
     hp = maxHp, maxHp = maxHp, rcv = rcv,
@@ -409,7 +412,12 @@ function Run.validate(run)
   if type(run.id) ~= "string" then return false, "id" end
   if not (ns.Dungeons and ns.Dungeons[run.dungeon]) then return false, "dungeon" end
   local d = ns.Dungeons[run.dungeon]
-  if type(run.floor) ~= "number" or run.floor < 1 or run.floor > #d.floors then return false, "floor" end
+  -- #64: the run's stage (nil = the main stage, as every run saved before stages); one this build lacks is refused.
+  if run.stage ~= nil and type(run.stage) ~= "string" then return false, "stage" end
+  local stage = ns.Stages.ofRun(run)
+  if not stage then return false, "stage" end
+  local floors = stage.floors
+  if type(run.floor) ~= "number" or run.floor < 1 or run.floor > #floors then return false, "floor" end
   if type(run.rng) ~= "number" then return false, "rng" end
   -- A downed run (the team fell and a continue is on offer, Game.continueRun) waits at 0 HP.
   if run.downed ~= nil and (run.downed ~= true or run.hp ~= 0) then run.downed = nil end
@@ -420,7 +428,7 @@ function Run.validate(run)
   end
   if type(run.rcv) ~= "number" then return false, "rcv" end
   if type(run.turn) ~= "number" then return false, "turn" end
-  if run.floors ~= #d.floors then return false, "floors" end
+  if run.floors ~= #floors then return false, "floors" end
   local b = run.board
   if type(b) ~= "table" or not Run.isBoardSize(b.cols, b.rows) or type(b.cells) ~= "table" then
     return false, "board"

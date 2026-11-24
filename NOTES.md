@@ -12,11 +12,18 @@ supplies, contracts, medals, camp XP, saved teams and the dual leader, plus ever
 - The economy: Candles, earned from ordinary WoW play (kills with experience, quests, levels, new areas, bosses, battlegrounds) and from first clears,
   medals and the first win of the day, with weekly caps shared by alts. They buy recruit draws (hard pity), continues and a shop; nothing is Candles-only.
 - Social and collection: guild helpers over addon messages (validated, borrowed for one run), the Creature Book.
-Save version 8 (every new field is optional and repaired on load). **Nothing has been verified in the real client**; the emulator is not proof of client
+Save version 10 (v9: the team of six; v10: stages. Every other new field is optional and repaired on load). **Nothing has been verified in the real client**; the emulator is not proof of client
 fidelity, and `docs/CLIENT_CHECKS.md` lists what to look at first. The guild helpers need two characters in one guild; the Candles need ordinary play.
 
 Since then (#54, 2026-11-22): awakenings start locked on a new creature and unlock one at a time with an Idol of Awakening (75% per cleared floor of any win)
 or a duplicate. Creatures owned before #54 have no `awoken` count, which means fully unlocked, so no save bump.
+
+Since then (2026-11-23/24):
+- the lore pass (#57);
+- the PAD-feel wave (#63): a team of six with friend, guild and adventurer helpers; the turn count; walking between floors and boss warnings; painted stage art for all seven dungeons;
+- progression (#64, #65): every dungeon is a stage chain with 1 Candle per stage first clear, plus an Adventurer Rank with Rested.
+The one-time Candle total is 71.
+Roadmap #66 lists the next waves: #67 Elemental Invasions, #68 Bounties and Feats, #69 the Stockade and Ragefire Chasm, #70 zones.
 
 #55 (2026-11-22): the Candle draw is Gizzik's Prize-o-Matic, a crank machine with a capsule show (art by `tools/art/make_prize.py`). Its five new
 sounds have not been heard; see `docs/CLIENT_CHECKS.md`.
@@ -41,7 +48,7 @@ The integrated review of the wave is `docs/research/critiques/2026-11-21-pad-par
   One row at 100 runs has a standard error of about 5 points, so 40-run rows cannot separate changes under about 10.
 - `python -I tools/check_paths.py`: every art path the addon uses must be in the client listfile. It needs the cache at `_scratch/extract/net/listfile.csv`; re-create it with `tools/extract`.
 - `python -I tools/qa/api_audit/audit.py`: the offline WoW API audit.
-- `node tools/qa/oldsaves.mjs`: real saves from every past save version (v1 to v7) load at HEAD and finish their runs. The old builds get one in-memory guard: their
+- `node tools/qa/oldsaves.mjs`: real saves from every past save version (v1 to v10) load at HEAD and finish their runs. The old builds get one in-memory guard: their
   SetTexCoord on the masked portrait icon, which the client and the emulator refuse since 464f51c.
 - `node tools/qa/textfit.mjs`: text fit with the client's real fonts. `node tools/qa/selfcheck_coverage.mjs`: `/pp check` probes every referenced texture.
 - `bash tools/install.sh <dir> && python -I tools/qa/check_install.py <dir>/PuzzlesPeons`: the installed copy is complete.

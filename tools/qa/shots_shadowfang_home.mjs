@@ -2,6 +2,7 @@
 // Shadowfang open (the list opens on it), its Heroic face (Blood Moon), a run in progress with a contract.
 // Usage (repo root): node tools/emulator/build.mjs && node tools/qa/shots_shadowfang_home.mjs [outDir=_scratch/shots-shadowfang-home]
 import { launch } from './shots_harness.mjs';
+import { openDungeonLua } from './shots_harness.mjs';
 const h = await launch(process.argv[2] || '_scratch/shots-shadowfang-home', 'sfk-home');
 try {
   await h.start('peon');
@@ -66,6 +67,7 @@ try {
   await h.lua(`local ns = PP_NS; local p = ns.db.profile
     p.tutorial.helperHint = nil
     ns.Game.setContract(ns.db, "kobold_miner")
+    ${openDungeonLua('shadowfang')}
     ns.Game.startRun(ns.db, "shadowfang", 77)
     return 1`);
   await h.goHome();

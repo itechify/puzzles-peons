@@ -9,7 +9,7 @@ function G.setAssist(db, team, slot, uid)
 end
 function G.setTeamBadge(db, team, key)
   if db.run then return false,"inRun" end
-  if not ns.Profile.validTeam(team) then return false,"badTeam" end
+  if not ns.Profile.validTeam(team, db.profile) then return false,"badTeam" end
   if ns.Profile.teamEmpty(db.profile,team) then return false,"emptyTeam" end
   if key~=nil and (type(key)~="string" or not ns.TeamBadges[key]) then return false,"unknownBadge" end
   if not C.badgeUnlocked(db.profile,key) then return false,"badgeLocked" end

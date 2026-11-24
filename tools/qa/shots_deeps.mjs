@@ -3,7 +3,7 @@
 // and a hit landing while an enemy's action callout shows (separate lanes).
 // Real drags and clicks; Lua only sets up the profile, jumps to a floor, forces an intent, sets an HP or places orbs.
 // Usage (repo root): node tools/emulator/build.mjs && node tools/qa/shots_deeps.mjs [outDir=_scratch/shots-deeps]
-import { launch } from './shots_harness.mjs';
+import { launch, openDungeonLua } from './shots_harness.mjs';
 const h = await launch(process.argv[2] || '_scratch/shots-deeps', 'deeps');
 const BS = 'PP_NS.Screens.battle._state()';
 const H = 'PP_SCREEN.home';
@@ -13,6 +13,7 @@ try {
   await h.lua(`local ns = PP_NS; local p = ns.db.profile
     for _, k in ipairs({ "elwynn", "westfall", "deadmines", "shadowfang" }) do p.dungeons[k] = { unlocked = true, clears = 2, best = 15 } end
     p.dungeons.blackfathom = { unlocked = true, clears = 0 }
+    ${openDungeonLua('blackfathom')} -- the card's Start plays the main stage (#64)
     p.dungeons.gnomeregan = nil
     p.medals = { elwynn = { cleared = true }, westfall = { cleared = true }, deadmines = { cleared = true }, shadowfang = { cleared = true } }
     p.gold = 1500
@@ -110,6 +111,7 @@ try {
     ns.Game.ackResult(ns.db)
     p.dungeons.blackfathom = { unlocked = true, clears = 1, best = 16 }
     p.dungeons.gnomeregan = { unlocked = true, clears = 0 }
+    ${openDungeonLua('gnomeregan')} -- the card's Start plays the main stage (#64)
     p.medals.blackfathom = { cleared = true }
     local t = p.teams[p.activeTeam]
     t[3] = ns.Profile.addCreature(p, "mechano_tank", 0); p.collection[t[3]].level = 20

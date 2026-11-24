@@ -49,6 +49,19 @@ for name, sw, sh in stage:
     _, _, itype, _, _, _, _, _, w, h, bpp, _ = struct.unpack('<BBBHHBHHHHBB', head)
     if itype != 2 or bpp != 32 or w & (w - 1) or h & (h - 1) or (w, h) != (int(sw), int(sh)):
         stage_bad.append((name, 'type %d, %d bpp, %dx%d (entry %sx%s)' % (itype, bpp, w, h, sw, sh)))
+# Every tex line is one the pattern above read (a line it misses would go unchecked), every dungeon has its far, mid
+# and floor layers, and Media/Stage holds no texture the data does not list.
+if src.count('tex = DIR') != len(stage):
+    stage_bad.append(('StageArt', '%d tex lines, %d read' % (src.count('tex = DIR'), len(stage))))
+order = re.search(r'ns\.DungeonOrder = \{([^}]*)\}', open('PuzzlesPeons/Content/Dungeons.lua', encoding='utf-8').read())
+names = {n for n, _, _ in stage}
+for key in re.findall(r'"([a-z_]+)"', order.group(1)) if order else []:
+    for part in ('far', 'mid', 'floor'):
+        if key + '_' + part not in names:
+            stage_bad.append((key + '_' + part, 'no StageArt entry'))
+for f in sorted(os.listdir(os.path.join('PuzzlesPeons', 'Media', 'Stage'))):
+    if os.path.splitext(f)[0] not in names:
+        stage_bad.append((f, 'not listed in StageArt'))
 print(len(stage), 'stage layers checked;', len(stage_bad), 'bad')
 for b in stage_bad: print(b)
 if not stage: print('no stage layers found'); stage_bad.append(('StageArt', 'not found'))

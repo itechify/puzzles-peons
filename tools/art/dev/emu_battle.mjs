@@ -16,6 +16,7 @@ export default async ({ createWorld, loadAddonDir, toc }) => {
 
   L(`local ns = PPDEV; local db = ns.db
      ns.Game.chooseStarter(db, "kobold")
+     do local d = db.profile.dungeons; d.elwynn = d.elwynn or { clears = 0 }; ns.Stages.markCleared(d.elwynn, "elwynn") end -- open the stages (#64)
      ns.Game.startRun(db, "elwynn", 11)
      ns.UI.Open()`);
   w.advance(600);

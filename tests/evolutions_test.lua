@@ -2,7 +2,7 @@ local T, ns = ...
 local G, P = ns.Game, ns.Progression
 local function fixture(key)
   local db = G.init(nil)
-  G.chooseStarter(db, "murloc")
+  G.chooseStarter(db, "murloc"); T.openStages(db.profile)
   local uid = ns.Profile.addCreature(db.profile, key, 0)
   local e = db.profile.collection[uid]
   e.level, e.xp, e.skill = 12, 40, 1

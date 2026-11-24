@@ -7,7 +7,7 @@ local NOW = 1795017600
 
 local function playedDb()
   local db = Game.init(nil)
-  Game.chooseStarter(db, "kobold")
+  Game.chooseStarter(db, "kobold"); T.openStages(db.profile)
   db.profile.gold = 12345
   db.profile.tutorial.drag = true
   Profile.addCreature(db.profile, "hogger", 10)
@@ -35,9 +35,10 @@ T.test("starting over wipes all progress and leaves a new player's db, in the sa
   T.eq(db.profile.dungeons.westfall and db.profile.dungeons.westfall.clears or 0, 0)
   T.eq(Economy.balance(db), 0)
   T.eq(db.version, Save.CURRENT)
-  -- It plays like a new save: the starter screen is next.
+  -- It plays like a new save: the starter screen is next, then Elwynn's first stage (#64).
   T.ok(Game.chooseStarter(db, "murloc"))
-  T.ok(Game.startRun(db, "elwynn", 5))
+  T.eq(select(2, Game.startRun(db, "elwynn", 5)), "stageLocked", "the dungeon's main stage waits for its stages")
+  T.ok(Game.startRun(db, "elwynn", 5, { stage = ns.Stages.list("elwynn")[1].key }))
 end)
 
 T.test("starting over keeps the settings and the window", function()
@@ -66,7 +67,7 @@ end)
 
 T.test("starting over a save that never earned Candles leaves no economy table", function()
   local db = Game.init(nil)
-  Game.chooseStarter(db, "peon")
+  Game.chooseStarter(db, "peon"); T.openStages(db.profile)
   Game.resetAccount(db)
   T.eq(db.profile.economy, nil)
 end)

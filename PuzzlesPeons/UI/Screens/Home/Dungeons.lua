@@ -69,6 +69,16 @@ local function rewardLines(def, key, face)
   local rw = type(def.rewards) == "table" and def.rewards or nil
   -- The card has no room for the blurb: it opens the tooltip.
   if def.blurb and def.blurb ~= "" then lines[#lines + 1] = { def.blurb, "dim" } end
+  -- #64: the stages, when the card shows its normal face (the rest of this tooltip is the main stage, the dungeon).
+  local stages = (not face) and D.stages(key) or nil
+  if stages and #stages > 1 then
+    local cur, done = D.currentStage(stages), 0
+    for _, s in ipairs(stages) do if s.cleared then done = done + 1 end end
+    local text = "Stages: " .. fmtInt(done) .. " of " .. fmtInt(#stages) .. " cleared."
+    if cur and not cur.cleared then text = text .. " Next: " .. cur.name .. "." end
+    lines[#lines + 1] = { text, "gold" }
+    lines[#lines + 1] = { "The lines below are for the last stage, the whole dungeon.", "dim" }
+  end
   -- A dungeon ends on a boss, except the score-ranked one (Revision 9), which ends on an elite: its victory bonus.
   local last = floors > 0 and def.floors[floors] or nil
   local elite = last ~= nil and not last.boss and last.elite ~= nil
@@ -367,6 +377,10 @@ local function createRow(parent, screen)
   row.info:SetWidth(TEXT_W)
   if row.info.SetWordWrap then row.info:SetWordWrap(false) end
 
+  -- #64: "Stage 2/4" at the start of the info line; it expands the card into its stage list (Home/Stages.lua).
+  row.stagesChip = HU.createStageChip(row, screen)
+  row.stagesChip:SetPoint("TOPLEFT", TEXT_X, -26)
+
   row.evo = HU.createLeaderNote(row)
 
   -- Likely drops: a label, then up to four recruit icons with their chance.
@@ -409,9 +423,10 @@ local function createRow(parent, screen)
 end
 
 -- hidden: the card shows its Heroic face, which has the modifier's text here (the drops are in the tooltip).
-local function updateDrops(row, key, locked, hidden)
+-- stage (#64): the key of the lead-up stage the card plays (nil: the main stage).
+local function updateDrops(row, key, locked, hidden, stage)
   local D = UI.Data
-  local drops = hidden and {} or D.drops(key)
+  local drops = hidden and {} or D.drops(key, nil, stage)
   local shown = #drops
   local more = 0
   if shown >= MAX_DROPS then
@@ -477,6 +492,22 @@ local function updateRow(row, def)
 
   local floors = type(def.floors) == "table" and #def.floors or 0
   local recommended = def.recommended or 1
+  -- #64: the normal face plays the dungeon's current stage (the first not cleared, else the main stage), and the chip
+  -- on the info line says which ("Stage 2/4"). The Heroic face is the main stage only.
+  local stages = (face == nil) and D.stages(key) or nil
+  if stages and #stages < 2 then stages = nil end
+  local cur = stages and D.currentStage(stages) or nil
+  row.stage = cur
+  local lead = fmtInt(floors) .. " floors"
+  if cur then
+    floors, recommended = cur.floors, cur.recommended
+    lead = cur.main and (fmtInt(floors) .. " floors") or cur.name
+  end
+  local x0 = HU.updateStageChip(row, stages, cur, locked)
+  row.infoX = x0
+  row.info:ClearAllPoints()
+  row.info:SetPoint("TOPLEFT", TEXT_X + x0, -28)
+  row.info:SetWidth(TEXT_W - x0)
   local teamLevel, members = D.teamLevel()
   local note = (not locked and (face or D.dungeonHard(key))) and D.leaderNote() or nil
   row.evo:Hide()
@@ -507,8 +538,8 @@ local function updateRow(row, def)
         end
       end
     else
-      placeNote(row, note, { fmtInt(floors) .. " floors    Recommended Lv " .. fmtInt(recommended),
-        "Recommended Lv " .. fmtInt(recommended), "Lv " .. fmtInt(recommended), "" })
+      placeNote(row, note, { lead .. "    Recommended Lv " .. fmtInt(recommended),
+        lead .. "    Lv " .. fmtInt(recommended), "Recommended Lv " .. fmtInt(recommended), "Lv " .. fmtInt(recommended), "" })
     end
   elseif face then
     -- The modifier's name leads; then the Heroic level when the content names one, else what changes.
@@ -533,12 +564,18 @@ local function updateRow(row, def)
       row.info:SetText(lead .. "    Enemy HP " .. D.mult(face.hpMult) .. ", ATK " .. D.mult(face.atkMult))
     end
   else
-    local info = fmtInt(floors) .. " floors    Recommended Lv " .. fmtInt(recommended)
+    local mine = ""
     if members > 0 then
-      local mine = "Your team: Lv " .. fmtInt(teamLevel)
-      info = info .. "    " .. (locked and mine or Theme.Paint(levelColor(teamLevel, recommended), mine))
+      mine = "Your team: Lv " .. fmtInt(teamLevel)
+      mine = "    " .. (locked and mine or Theme.Paint(levelColor(teamLevel, recommended), mine))
     end
-    row.info:SetText(info)
+    -- The first wording that fits beside the chip (the tooltip has the whole comparison).
+    local tries = { lead .. "    Recommended Lv " .. fmtInt(recommended) .. mine, lead .. "    Lv " .. fmtInt(recommended) .. mine,
+      lead .. "    Lv " .. fmtInt(recommended), lead }
+    for i = 1, #tries do
+      row.info:SetText(tries[i])
+      if (row.info.GetStringWidth and row.info:GetStringWidth() or 0) <= TEXT_W - x0 then break end
+    end
   end
 
   if row.icon.SetDesaturated then row.icon:SetDesaturated(locked) end
@@ -556,7 +593,7 @@ local function updateRow(row, def)
     row.glow:SetAlpha(0)
   end
 
-  updateDrops(row, key, locked, face ~= nil)
+  updateDrops(row, key, locked, face ~= nil, cur and cur.runKey or nil)
   local medalsW = updateMedals(row, key, locked)
 
   -- The name row, right to left: medals, the switch, and the name in what is left. A name too long for
@@ -599,6 +636,12 @@ local function updateRow(row, def)
   if locked then
     row.state:SetText("Locked: clear " .. (state.unlockedBy or "the previous dungeon") .. " first")
     Theme.SetColor(row.state, "bad")
+  elseif cur and not cur.main then
+    -- #64: a lead-up stage is next. Its first clear pays a Candle (the icon is the Candle's) and a bonus.
+    local candles = D.stageCandles()
+    row.state:SetText(candles and ("|T" .. Theme.Icon(ns.Economy.ICON) .. ":13:13|t First clear: " .. candles .. " and a bonus")
+      or "First clear pays a bonus")
+    Theme.SetColor(row.state, "goldBright")
   elseif medal then
     -- Cleared, with a medal still to earn: its goal in words (the clears and the best time are in the tooltip).
     row.state:SetText(medalGoalLine(medal, state))
@@ -634,6 +677,9 @@ local function updateRow(row, def)
 
   local startTip = { (face and "Begins a Heroic run" or "Begins a run") ..
     " with your current team. You can leave at any time and come back to the same turn." }
+  if cur and not cur.main then
+    startTip[1] = "Stage " .. fmtInt(cur.index) .. " of " .. fmtInt(cur.count) .. ". " .. startTip[1]
+  end
   local advice = D.dungeonAdvice(key)
   if face then
     startTip[#startTip + 1] = { face.modifier.name .. ": " .. face.modifier.text, "heroic" }
@@ -645,20 +691,22 @@ local function updateRow(row, def)
   if note then startTip[#startTip + 1] = { NOTE .. ". " .. D.leaderNoteLines(note)[2][1], "warn" } end
   local bringing, bringColor = D.loadoutLine()
   if bringing then startTip[#startTip + 1] = { bringing, bringColor } end
-  row.start:SetTip("Start " .. (def.name or key) .. (face and ", Heroic" or ""), startTip)
+  row.start:SetTip("Start " .. (def.name or key) .. (face and ", Heroic" or "") ..
+    ((cur and not cur.main) and (": " .. cur.name) or ""), startTip)
   if locked then
     row.start:SetLabel("Locked")
     row.start:SetOn(false, "Clear " .. (state.unlockedBy or "the previous dungeon") .. " first.")
   elseif run then
     -- One run at a time: the button says so without a click (the Continue run bar above is the way back).
     local own = run.key == key and (run.heroic and true or false) == (face ~= nil)
+      and (face ~= nil or cur == nil or (run.stage or key) == cur.key)
     row.start:SetLabel(own and "In progress" or "In a run")
     row.start:SetOn(false, own and ("Your run is waiting on floor " .. fmtInt(run.floor) ..
       ". Continue run, above the list, takes you back.") or
       ("Finish or abandon your current run first (" .. run.title .. ")."))
   else
     local played = state.clears > 0
-    if face then played = face.clears > 0 end
+    if face then played = face.clears > 0 elseif cur then played = cur.cleared end
     row.start:SetLabel(played and "Replay" or "Start")
     row.start:SetOn(true)
   end

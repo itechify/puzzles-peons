@@ -25,7 +25,7 @@ end
 -- Builds the view-model from db.run (plain copies; presentation advances it from events).
 local function vmFromRun(run)
   return {
-    dungeon = run.dungeon, floor = run.floor, floors = run.floors, turn = run.turn,
+    dungeon = run.dungeon, stage = run.stage, floor = run.floor, floors = run.floors, turn = run.turn,
     hp = run.hp, maxHp = run.maxHp, rcv = run.rcv,
     team = deepCopy(run.team or {}), enemies = deepCopy(run.enemies or {}),
     status = deepCopy(run.status or {}), target = run.target,
@@ -61,7 +61,7 @@ function Battle._sync(animateEnemies)
     for k = 1, #s.cards do s.cards[k]:Hide() end
     for _, e in ipairs(s.emptySlots or {}) do e:Hide() end
     s.hp:Hide()
-    for idx = 1, 2 do s.supplyBtns[idx]:Hide() end
+    for _, button in ipairs(s.supplyBtns) do button:Hide() end
     for _, v in pairs(s.views or {}) do v.frame:Hide() end
     s.view.frame:Hide()
     if ns.UI and ns.UI.SetBoardCell then ns.UI.SetBoardCell(nil) end
@@ -77,6 +77,9 @@ function Battle._sync(animateEnemies)
   s.vm = vmFromRun(run)
   s.comboLive = nil
   refreshAll(animateEnemies)
+  -- The scenery stands where the run's walks have brought it (#60): floor 1 shows the start of every layer, where each
+  -- dungeon paints its landmark, and a new run or a /reload puts it back in step with the floor.
+  if BU.Walk and BU.Walk.at then BU.Walk.at((run.floor or 1) - 1) end
   if not s.view:IsDragging() then s.view:SetBoard(run.board) end
   s.view:SetStartCell(run.startCell)
   local mt = ns.Game and ns.Game.moveTime and ns.Game.moveTime(db) or 5

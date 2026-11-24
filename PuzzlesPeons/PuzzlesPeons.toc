@@ -19,9 +19,11 @@ Core\Awaken.lua
 Core\Combat.lua
 Core\Skills.lua
 Core\Run.lua
+Core\Stages.lua
 Core\Profile.lua
 Core\Progression.lua
 Core\Economy.lua
+Core\Rank.lua
 Core\Ranked.lua
 Core\Save.lua
 Core\Describe.lua
@@ -72,6 +74,7 @@ UI\Data\Teams.lua
 UI\Data\Awakenings.lua
 UI\Data\Book.lua
 UI\Data\Economy.lua
+UI\Data\Rank.lua
 UI\Data\Draws.lua
 UI\Data\Helpers.lua
 UI\Data\Upgrades.lua
@@ -94,6 +97,7 @@ UI\SelfCheck.lua
 UI\Screens\Home.lua
 UI\Screens\Home\LeaderNote.lua
 UI\Screens\Home\Dungeons.lua
+UI\Screens\Home\Stages.lua
 UI\Screens\Home\List.lua
 UI\Screens\Home\Contracts.lua
 UI\Screens\Home\Supplies.lua

@@ -50,6 +50,7 @@ try {
   await h.shot('awaken-09-home-five-teams', 250);
 
   // Battle: the move timer with the team's Extend Time (Tidecaller, Coastrunner, Water Elemental).
+  await h.openDungeon('elwynn');
   await h.lua('PP_NS.Game.startRun(PP_NS.db, "elwynn", 42); PP_NS.UI.Show("battle"); return 1');
   await h.adv(1500);
   await h.shot('awaken-10-battle', 250);

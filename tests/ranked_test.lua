@@ -7,7 +7,7 @@ local PG = ns.Dungeons.proving_grounds
 
 local function newDb()
   local db = Game.init(nil)
-  Game.chooseStarter(db, "murloc")
+  Game.chooseStarter(db, "murloc"); T.openStages(db.profile)
   db.profile.tutorial.drag = true
   return db
 end
@@ -145,6 +145,7 @@ end)
 T.test("openedBy: a Shadowfang victory opens the Proving Grounds, and the news names the first unlock", function()
   local db = newDb()
   db.profile.dungeons.shadowfang = { unlocked = true, clears = 0 }
+  T.openStages(db.profile)
   Game.startRun(db, "shadowfang", 9)
   db.run.turn = 15
   local events = {}

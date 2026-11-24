@@ -498,4 +498,13 @@ function W.dump(path)
   out:close()
 end
 
+-- Opens a dungeon's stages for a tool that starts the dungeon's own run (#64): a fresh profile begins every dungeon at
+-- its first stage, so Game.startRun(db, key, seed) answers "stageLocked". Clears the lead-up stages (Stages.markCleared,
+-- nothing granted), so the same call plays the main stage, the dungeon as it was. ns is the loaded addon namespace.
+function W.openDungeon(ns, db, key)
+  local d = db.profile.dungeons
+  d[key] = d[key] or { clears = 0 }
+  ns.Stages.markCleared(d[key], key)
+end
+
 return W

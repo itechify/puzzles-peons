@@ -3,6 +3,7 @@
 // Usage: node tools/emulator/build.mjs && node tools/qa/shots_teamsix.mjs [outDir]
 // Rendering in the emulator only: models are placeholders and fonts approximate the client's.
 import { launch } from './shots_harness.mjs';
+import { openDungeonLua } from './shots_harness.mjs';
 
 const base = process.argv[2] || '_scratch/shots-teamsix';
 let failed = false;
@@ -41,6 +42,7 @@ for (const scale of [1, 0.64]) {
     // Battle: five own and an adventurer in slot 6.
     const adv = await h.lua(`local ns = PP_NS
       local rec = ns.Helpers.adventurers(ns.db.profile, "westfall")[1]
+      ${openDungeonLua('westfall')}
       assert(ns.Game.startRun(ns.db, "westfall", 62, { helper = rec }))
       ns.UI.Show("battle"); return rec.key .. " " .. rec.from`);
     await h.adv(1800);
@@ -54,6 +56,7 @@ for (const scale of [1, 0.64]) {
     await h.lua(`local ns = PP_NS; ns.Game.abandonRun(ns.db); ns.Game.ackResult(ns.db)
       ns.db.profile.teams[1][5] = nil
       local rec = ns.Helpers.adventurers(ns.db.profile, "westfall")[2]
+      ${openDungeonLua('westfall')}
       assert(ns.Game.startRun(ns.db, "westfall", 63, { helper = rec }))
       ns.UI.Show("battle"); return true`);
     await h.adv(1800);

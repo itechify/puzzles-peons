@@ -278,7 +278,9 @@ local function refreshPips(vm)
   local n = vm and floor(vm.floors or 0) or 0
   if n > 12 then n = 0 end
   local cur = vm and floor(vm.floor or 1) or 1
-  local bossSet = Pace.bossFloors(ns.Dungeons and vm and ns.Dungeons[vm.dungeon])
+  -- #64: the floors of the run's stage (the main stage's are the dungeon's own).
+  local def = vm and ns.Stages and ns.Stages.get(vm.dungeon, vm.stage) or (ns.Dungeons and vm and ns.Dungeons[vm.dungeon])
+  local bossSet = Pace.bossFloors(def)
   local pips = S.floorPips
   if not pips then pips = {}; S.floorPips = pips end
   local x = 7
@@ -330,7 +332,16 @@ local function refreshHeader()
     local tag = heroicPaint("Heroic: " .. mod.name)
     if not fits(name .. "  " .. tag) and not fits(tag) then S.zoneText:SetText(heroicPaint("Heroic")) end
   else
-    S.zoneText:SetText(name)
+    -- #64: a lead-up stage names itself: "Elwynn Forest: Northshire Valley", or the stage alone when that is too wide.
+    local stage = vm and vm.stage and ns.Stages and ns.Stages.get(vm.dungeon, vm.stage) or nil
+    S.zoneText:SetText(stage and (name .. ": " .. stage.name) or name)
+    if stage then
+      local side = max((S.floorText.GetStringWidth and S.floorText:GetStringWidth() or 70) + pipW,
+        S.turnText.GetStringWidth and S.turnText:GetStringWidth() or 60)
+      if (S.zoneText.GetStringWidth and S.zoneText:GetStringWidth() or 0) > CW - 2 * (side + 8 + 10) then
+        S.zoneText:SetText(stage.name)
+      end
+    end
   end
   S.modTip:SetShown(mod ~= nil)
   local tint = ZONE_TINT[d and d.art and d.art.background or ""] or ZONE_TINT[vm and vm.dungeon or ""] or { 0.7, 0.7, 0.7 }

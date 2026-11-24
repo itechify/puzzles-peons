@@ -570,8 +570,59 @@ The displays below come from each Classic NPC and resolve in this build's tables
 
 The drafts were made in the emulator, which has no 3D models: every enemy there is the portrait fallback.
 
-- [ ] The Deadmines layers load from `Media\Stage` (TGA, no extension in the path) and tile with no seam at UI scale 1.0 and 0.64,
-      also while they scroll (bilinear filtering at a tile edge shows no line).
+- [ ] Every dungeon's layers (Elwynn, Westfall, Deadmines, Shadowfang, Blackfathom, Gnomeregan, Proving Grounds) load from
+      `Media\Stage` (TGA, no extension in the path) and tile with no seam at UI scale 1.0 and 0.64, also while they scroll
+      (bilinear filtering at a tile edge shows no line).
+- [ ] A second run in one session opens on floor 1's landmark (the abbey, the windmill, the moonlit window, the temple arch, the
+      cogs, the royal box), not mid-tile where the last run's walks left the scenery.
+- [ ] Readability over the brightest spots: green nature numbers over Gnomeregan's ooze and vents, frost numbers over
+      Blackfathom's glowing water and Shadowfang's moonlight, gold holy numbers over Westfall's sunset and the arena braziers.
 - [ ] Real enemy models stand on the track (feet near y = 122 of the stage), not floating over it or sunk into the plank walk; a big
       boss (Rhahk'Zor) still fits under the banners.
 - [ ] Names, hit numbers (gold holy and WEAK! numbers over a lantern), HP bars, intents and chips stay readable over the art.
+
+## Stages inside dungeons (#64)
+
+The emulator draws every enemy as its portrait, and only some client icons exist there.
+
+- [ ] The new displays render and frame like their neighbours: Goldtooth (2299), Defias Thug (5035), Murloc Lurker (983),
+      Harvest Watcher (378), Old Murk-Eye (5243), Mine Spider (368), Sneed's Shredder (1269), Captain Greenskin (7113),
+      Cookie (1305), Razorclaw the Butcher (524), Shadowfang Wolfguard (203), Odo the Blindwatcher (522), Fenrus the Devourer
+      (2352), Slavering Worg (11421), Lupine Horror (2446), Aku'mai Snapjaw (5026), Old Serra'kis (1816), Mechanized Sentry
+      (6978). The HD humanoids are unchecked in the client: Mr. Smite (2026, tauren), Deathsworn Captain (3224), Wailing
+      Guardsman (3226) and Tormented Officer (3225); if one shows a bare or broken model, fall back to its icon.
+- [ ] The new enemy icons draw (every path is in the client's listfile, but none is in the emulator's art): for example
+      INV_Jewelry_Necklace_04 (Goldtooth), Achievement_GoblinHead (Captain Greenskin), INV_Misc_Fish_Turtle_02 (Aku'mai Snapjaw).
+- [ ] `Media/Orbs/tick.tga` (32 x 32, `tools/art/make_orbs.py tick`) draws green and crisp on a stage row's badge.
+- [ ] Home at UI scale 0.64 and 1.0: the "Stage 2/4" chip sits at the start of the card's info line and the line beside it
+      is not cut; clicking it covers the dungeon list with the stage list; the mouse wheel over it does not scroll the
+      cards; the "N more" tabs hide while it is open; the chevron points down on a card and up on the list.
+- [ ] A stage run: the battle header reads "Westfall: Jangolode Mine" (or the stage alone when that is too wide), the
+      floor pips mark the stage's boss floor, and the boss alert names the stage's boss. The result title and the "Next
+      stage open" line fit.
+
+## Adventurer Rank (#65)
+
+- [ ] At UI scales 0.64 and 1.0, verify the rank bar sits beside Candles even with a five-digit balance. Hover the bar
+      to read the next milestone and Rested reserve.
+- [ ] Log out for at least 8 hours and reopen Home. The bar shows blue. Finish a run with XP and check the creature
+      XP and Rank EXP in the Results tooltip. An immediate `/reload` keeps the reserve and the committed award.
+- [ ] Check the rank-up news on a crowded first clear. At Rank 20 pack three supplies and use the third in battle.
+      At Rank 30 fill all seven saved team tabs and verify Clear, team selection and the Home team strip.
+- [ ] Load a pre-Rank veteran save, check the single Welcome back grant in the Candle ledger, then reload and check
+      the balance again.
+
+## The progression wave together (#64 stages, #65 rank, #60 stage art)
+
+`tools/qa/shots_wave3.mjs` and scenario `wave3` drew these in the emulator; the client may differ.
+
+- [ ] Home at UI scale 0.64 and 1.0 with a stage list open: the rank bar in the title bar and the stage list do not overlap,
+      and the rank tooltip (beside the window in the emulator) is whole and readable.
+- [ ] A lead-up stage run (for example Westfall: The Molsen Farm) shows its parent dungeon's painted layers, each at the start of
+      its tile on floor 1, and the next stage's run starts back there.
+- [ ] A Rested stage first clear that ranks up: Results reads the rank line first and "Next stage open" under it, the first
+      clear bonus is in the rank line's tooltip, and the Candle balance went up by the stage's Candle plus the milestone's
+      (the Candles line under the totals names both: "+2 Candles: first clear 1, rank 1").
+- [ ] An old v9 save with cleared dungeons: one "Welcome back" grant, the cleared dungeons' stages open with no tick and "First
+      clear: 1 Candle", and no Candles or Rank EXP from the back-fill itself. Winning one of those stages the first time pays its
+      Candle (the balance goes up by 1), shows no "Next stage open", and gives the tick; a second win pays nothing.

@@ -40,6 +40,7 @@ async function startRun(dungeon, starter = 'peon') {
     for _, e in pairs(p.collection) do e.level = 20 end
     for _, k in ipairs(ns.DungeonOrder) do p.dungeons[k] = p.dungeons[k] or { clears = 0 }; p.dungeons[k].unlocked = true end
     ns.UI.Refresh(); return 1`);
+  await h.openDungeon(dungeon); // the card's Start plays the main stage, the dungeon as it was
   await h.goHome();
   const idx = await h.lua(`for i, row in ipairs(PP_SCREEN.home.list.cells) do if row.key == "${dungeon}" then return i end end return 1`);
   await h.click(`PP_SCREEN.home.list.cells[${idx}].start`);

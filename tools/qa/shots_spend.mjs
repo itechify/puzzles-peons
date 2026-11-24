@@ -4,6 +4,7 @@
 // Real clicks and drags; Lua only sets up the profile, the generator's state or a lethal enemy turn.
 // Usage (repo root): node tools/emulator/build.mjs && node tools/qa/shots_spend.mjs [outDir=_scratch/shots-spend]
 import { launch } from './shots_harness.mjs';
+import { openDungeonLua } from './shots_harness.mjs';
 const h = await launch(process.argv[2] || '_scratch/shots-spend', 'spend');
 const R = 'PP_SCREEN.recruit';
 const BS = 'PP_NS.Screens.battle._state()';
@@ -83,7 +84,7 @@ try {
 
   // --- The continue offer.
   await give(9, 'b');
-  await h.lua(`local ns = PP_NS; ns.Game.startRun(ns.db, "elwynn", 77); ns.UI.Show("battle"); return 1`);
+  await h.lua(`local ns = PP_NS; ${openDungeonLua('elwynn')} ns.Game.startRun(ns.db, "elwynn", 77); ns.UI.Show("battle"); return 1`);
   await h.adv(1500);
   const fall = async () => {
     await h.lua(`local ns = PP_NS; local run = ns.db.run; run.hp = 1
@@ -126,7 +127,7 @@ try {
   await h.adv(600);
 
   // --- A continued win: "Continued once" and the Swift line that rules it out.
-  await h.lua(`local ns = PP_NS; ns.Game.startRun(ns.db, "elwynn", 78); ns.UI.Show("battle"); return 1`);
+  await h.lua(`local ns = PP_NS; ${openDungeonLua('elwynn')} ns.Game.startRun(ns.db, "elwynn", 78); ns.UI.Show("battle"); return 1`);
   await h.adv(1500);
   await fall();
   await h.click(`${BS}.continue.panel.accept`);

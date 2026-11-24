@@ -15,7 +15,7 @@ local TUTORIAL_PATH = ns.Dungeons.elwynn.tutorial.path
 
 local function newDb(starter)
   local db = Game.init(nil)
-  Game.chooseStarter(db, starter or "murloc")
+  Game.chooseStarter(db, starter or "murloc"); T.openStages(db.profile)
   db.profile.tutorial.drag = true
   for _, k in ipairs(ns.DungeonOrder) do
     db.profile.dungeons[k] = db.profile.dungeons[k] or { clears = 0 }
@@ -461,25 +461,28 @@ T.test("a victory pays its Candles inside the commit: first clear, medals and th
   T.eq(rw.result, "victory")
   -- First clear 3, the Cleared medal 1 and the Restricted medal 1 (a Murloc team has no Fire), daily 2.
   local medals = #rw.medals
-  T.eq(rw.currency.total, 3 + medals + 2)
+  -- The rank milestone's Candle (Adventurer Rank 5) is listed too, so the line names every Candle the run paid.
+  T.eq(rw.adventurerRank.candles, 1)
+  T.eq(rw.currency.total, 3 + medals + 2 + 1)
   T.eq(rw.currency.balance, Economy.balance(db))
-  T.eq(Economy.balance(db), 3 + medals + 2)
-  T.eq(#rw.currency.grants, 2 + medals)
+  T.eq(Economy.balance(db), 3 + medals + 2 + 1)
+  T.eq(#rw.currency.grants, 2 + medals + 1)
   T.eq(rw.currency.grants[1], { source = "firstClear", amount = 3, detail = "elwynn" })
-  T.eq(rw.currency.grants[#rw.currency.grants].source, "daily")
+  T.eq(rw.currency.grants[#rw.currency.grants - 1].source, "daily")
+  T.eq(rw.currency.grants[#rw.currency.grants], { source = "rank", amount = 1, detail = "5" })
   -- The events come after the victory event, like level-ups and recruits.
   local seenVictory, n = false, 0
   for _, ev in ipairs(events) do
     if ev.type == "victory" then seenVictory = true end
     if ev.type == "currency" then n = n + 1; T.ok(seenVictory, "currency events follow the victory") end
   end
-  T.eq(n, 2 + medals)
+  T.eq(n, 3 + medals)
   T.eq(db.lastResult.currency.total, rw.currency.total)
 
   -- A second win the same day: no first clear, no new medal, no daily.
   local rw2 = winRun(db, "elwynn", 12, { now = NOW + 600, turn = 999 })
   T.eq(rw2.currency, nil)
-  T.eq(Economy.balance(db), 3 + medals + 2)
+  T.eq(Economy.balance(db), 3 + medals + 2 + 1)
   -- The next day pays the daily again; a Swift win adds its medal.
   local rw3 = winRun(db, "elwynn", 13, { now = DAY_END + 60 })
   local swift = 0
@@ -515,7 +518,7 @@ end)
 T.test("without a clock a victory still pays the one-time Candles and skips the daily", function()
   local db = newDb()
   local rw = winRun(db, "elwynn", 31, { turn = 999 })
-  T.eq(rw.currency.total, 3 + #rw.medals)
+  T.eq(rw.currency.total, 3 + #rw.medals + rw.adventurerRank.candles)
   for _, g in ipairs(rw.currency.grants) do T.ok(g.source ~= "daily" and g.source ~= "heroic") end
   -- The daily is still there for the first win that has a clock.
   local rw2 = winRun(db, "elwynn", 32, { now = NOW, turn = 999 })
@@ -531,14 +534,15 @@ T.test("each dungeon's Heroic pays once a week", function()
   local h = winRun(db, "elwynn", 43, { heroic = true, now = NOW + 60, turn = 999 })
   T.eq(h.heroic, true)
   -- The Heroic medal 1 and the weekly Heroic 2 (the daily went to the first win).
-  T.eq(h.currency.total, 3)
+  T.eq(h.currency.total, 3 + h.adventurerRank.candles)
   T.eq(h.currency.grants[1], { source = "medal", amount = 1, detail = "elwynn:heroic" })
   T.eq(h.currency.grants[2], { source = "heroic", amount = 2, detail = "elwynn" })
-  T.eq(winRun(db, "elwynn", 44, { heroic = true, now = NOW + 120, turn = 999 }).currency, nil)
+  local repeatWin = winRun(db, "elwynn", 44, { heroic = true, now = NOW + 120, turn = 999 })
+  T.eq(repeatWin.currency, nil)
   -- Another dungeon's Heroic has its own key.
   local w = winRun(db, "westfall", 45, { heroic = true, now = NOW + 180, turn = 999 })
-  T.eq(w.currency.total, 3)
-  T.eq(Economy.balance(db), base + 6)
+  T.eq(w.currency.total, 3 + w.adventurerRank.candles)
+  T.eq(Economy.balance(db), base + 6 + h.adventurerRank.candles + repeatWin.adventurerRank.candles + w.adventurerRank.candles)
   -- After the weekly reset it pays again (with that day's first win).
   local later = winRun(db, "elwynn", 46, { heroic = true, now = WEEK_END + 60, turn = 999 })
   T.eq(later.currency.grants, { { source = "heroic", amount = 2, detail = "elwynn" }, { source = "daily", amount = 2 } })

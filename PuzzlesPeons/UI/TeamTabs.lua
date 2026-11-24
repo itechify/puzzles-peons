@@ -1,6 +1,6 @@
 local ADDON, ns = ...
 -- The saved-team tabs on ns.Widgets: W.TeamTabs (see Widgets.lua for the rules widgets follow).
--- The Team screen shows all five places (a saved team is its number and its leader's icon; the first free
+-- The Team screen shows all available places (a saved team is its number and its leader's icon; the first free
 -- place reads "+ New", a click there saves a copy of the current team; the other free places are blank, so
 -- the strip shows how many teams fit without a row of identical "+" signs); Home shows the saved teams
 -- only, as numbers. The strip only draws and reports clicks: the screen
@@ -35,7 +35,8 @@ local function paint(tab)
   end
 end
 
--- opts: tabW, tabH, gap, icons (the leader's icon beside the number), empties (also show free places, as
+-- opts: tabW, compactTabW (optional width when there are more than five teams), tabH, gap,
+--       icons (the leader's icon beside the number), empties (also show free places, as
 --       "+"), onPick(team) (a click on a tab; team is a ns.UI.Data.teams() entry).
 -- strip:Refresh() re-reads the saved teams and returns how many tabs it shows; strip.saved is the number
 -- of saved teams. The strip sizes itself to its tabs.
@@ -84,6 +85,7 @@ function W.TeamTabs(parent, opts)
   function strip:Refresh()
     local D = UI.Data
     local teams = D.teams()
+    local width = #teams > 5 and opts.compactTabW or tabW
     local locked = D.run() ~= nil
     local shown, saved, x, newShown = 0, 0, 0, false
     for i = 1, #teams do
@@ -102,8 +104,8 @@ function W.TeamTabs(parent, opts)
         local label = D.teamTabLabel(team)
         if team.empty then label = tab.isNew and "+ New" or "" end
         tab.label:SetText(label)
-        local w = tabW
-        if tab.isNew then w = math.max(tabW, math.ceil((tab.label.GetStringWidth and tab.label:GetStringWidth() or 30) + 10)) end
+        local w = width
+        if tab.isNew then w = math.max(width, math.ceil((tab.label.GetStringWidth and tab.label:GetStringWidth() or 30) + 10)) end
         tab:SetWidth(w)
         tab:ClearAllPoints()
         tab:SetPoint("TOPLEFT", x, 0)
@@ -129,7 +131,7 @@ function W.TeamTabs(parent, opts)
     return shown
   end
 
-  -- The tab of a team place (1 to 5), or nil when it is not shown.
+  -- The tab of a team place, or nil when it is not shown.
   function strip:TabOf(index)
     for i = 1, #self.tabs do
       local tab = self.tabs[i]

@@ -7,7 +7,7 @@ local NOW = 1795017600
 
 local function newDb(candles, starter)
   local db = Game.init(nil)
-  Game.chooseStarter(db, starter or "murloc")
+  Game.chooseStarter(db, starter or "murloc"); T.openStages(db.profile)
   db.profile.tutorial.drag = true
   if (candles or 0) > 0 then Economy.grant(db, "gift", "test", candles, NOW) end
   return db

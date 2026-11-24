@@ -75,7 +75,7 @@ T.test("authored branch peaks respect stacked leader tuning, including ready row
   end
 end)
 local function fixture(key)
-  local db = G.init(nil); G.chooseStarter(db,"murloc")
+  local db = G.init(nil); G.chooseStarter(db,"murloc"); T.openStages(db.profile)
   local p = db.profile
   local uid = ns.Profile.addCreature(p,key,0)
   local ally = ns.Profile.addCreature(p,"gnome_tinker",0)

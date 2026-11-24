@@ -413,13 +413,19 @@ Nature elite Rethilgore drops the Shadow Shadowfang Moonwalker (whose Nature sub
 - Defias Conjurer keeps its Fire kit and its imp portrait: an imp is a fire demon. Classic Conjurers summon voidwalkers, but the
   voidwalker icon belongs to the Arugal's Voidwalker enemy, and a recruit may not wear another enemy's icon (`tests/content_test.lua`).
 - Footman is in the Peon family: there is no soldier family.
-- Rhahk'Zor is in the Defias family. That is his allegiance; he is an ogre. Recruit **pity**: each miss adds 5% to that creature's chance until it drops. A defeat or
+- Rhahk'Zor is in the Defias family. That is his allegiance; he is an ogre.
+- Stage enemies (#64): the Mechanized Sentry, a Classic trash mob, is Hall of Gears' boss, the one named machine its displays
+  give that stage. The Tormented Officer is Holy, a fallen officer of the keep like Springvale, so the Courtyard is not all
+  Frost and Shadow. Odo the Blindwatcher is Nature, so the Halls' boss differs from Razorclaw's Shadow. Cookie heals with Tidal
+  Mend, the closest existing heal for a cook. Mr. Smite and Captain Greenskin are in the humanoid family. Recruit **pity**: each miss adds 5% to that creature's chance until it drops. A defeat or
 abandon keeps its misses but never resets pity.
 
 ## Dungeons (`Content/Dungeons.lua`)
 
 A dungeon is a fixed sequence of floors; a floor draws enemies from a small pool by the run seed, and bosses and elites are fixed.
 Team HP, cooldowns and statuses carry over; floors do not heal you. A win unlocks the next dungeon, and clears are repeatable.
+Since #64 each dungeon is played as stages, short lead-up runs before the dungeon itself (see "Stages inside dungeons"); the
+table below is each dungeon's main stage.
 
 | Dungeon | Floors | Recommended | Boss and mechanics |
 |---|---|---|---|
@@ -447,7 +453,7 @@ gold, +2 contract progress on a victory, a 50% boss recruit chance after the fir
 |---|---|---|---|---|
 | Elwynn | **Kobold Candlesmoke**: Blight orbs fall in at 0.6 weight | x6.2 / x4.6 | 8 | 150 |
 | Westfall | **Scorched Fields**: Heal orbs fall half as often | x5.5 / x2.2 | 12 | 300 |
-| Deadmines | **Fog of the Foundry**: -1 s move time, boss combo shields need +1 combo | x2.35 / x1.8 | 16 | 500 |
+| Deadmines | **Fog of the Foundry**: -1 s move time, boss combo shields need +1 combo | x2.35 / x1.95 | 16 | 500 |
 | Shadowfang | **Blood Moon**: every enemy enrages the first time it drops below 3/4 HP | x1.1 / x1.1 | 20 | 700 |
 | Blackfathom | **The Tide Rises**: every flood lasts one turn longer | x1 / x1 | 24 | 850 |
 | Gnomeregan | **Fallout**: Blight falls in at 0.02 weight, and every bomb fuse is 1 turn shorter (never below 1) | x1 / x1 | 25 | 1,000 |
@@ -533,7 +539,7 @@ never pays the same quest, level or boss twice and never refills a week's cap. T
   more point makes the stat ("HP 12 / 30   1,683 -> 1,694"); it says once that any material counts and names the one
   the next point takes, while the limit break line names the creature's own colour (#53). Shared guild helper
   codes retain their existing rarity-cap limits and do not transmit personal upgrades.
-- Optional save fields use the existing version 8 repair path. Old entries gain no new fields, no
+- Optional save fields use the existing optional-field repair path (the save version was 8 then; it is 10 now). Old entries gain no new fields, no
   migration is needed, and default simulator rosters remain unupgraded.
 
 
@@ -546,9 +552,13 @@ The box under the medals holds four lines: the first-clear line, dungeon unlocks
 When there are more than four, the material, token, idol and unlock lines fold into one ("Also: 3 materials, 2 idols and 1 unlock")
 whose tooltip lists them; whatever is still over becomes "and N more" with its own tooltip. Nothing is dropped
 without a trace, and a token lost to the 999 cap is not listed at all. The Candles line names a lone medal
-("first clear 3, Cleared medal 1, first win 2") and folds several into "medals 2" when it must shorten. Idols drop on most wins (#54), so
+("first clear 3, Cleared medal 1, first win 2"; a rank milestone's Candle is listed too, "rank 1") and folds several into "medals 2" when it must shorten. Idols drop on most wins (#54), so
 their line is often there: on an already full screen it can tip the layout into its tighter form (the supplies line's short form, the medals
 still to earn on one line).
+With stages and rank (#64, #65) the order is: the rank-up line ("Adventurer Rank 10! +1 Candle, +1 team slot"), which takes the
+first-clear line's place and carries it in its tooltip; the dungeon unlocks; "Next stage open: <stage>"; the score rank's reward;
+then the items. Items fold first, so a stage first clear that ranks up keeps its rank and next-stage lines (scenario `wave3`).
+When the box has room for one line only, the rank line stays and its tooltip lists the rest.
 
 ## Candles (the earned currency)
 
@@ -574,7 +584,8 @@ never pays or toasts by itself. Rare things pay Candles at once.
 
 | Source | Pays | Once per |
 |---|---|---|
-| First clear of a dungeon | 3 Candles | dungeon, ever |
+| First clear of a dungeon (its main stage) | 3 Candles | dungeon, ever |
+| First clear of a lead-up stage (#64) | 1 Candle | stage, ever |
 | Each medal (Cleared, Swift, Restricted, Heroic) | 1 Candle | medal, ever |
 | Winning a dungeon's Heroic | 2 Candles | dungeon, per week |
 | First win of the day, in any dungeon | 2 Candles | day |
@@ -587,16 +598,18 @@ stays quiet. A Heroic that has paid this week, like a boss that has paid today, 
 **Sizing.** A recruit draw costs 5 Candles, a continue 2, an evolution material 2 and three supplies 1. An hour of questing is roughly 75
 kills (150 points), 10 quests (250), 3 new areas (30) and part of a level (20): 450 points, 4 to 5 Candles, about one
 draw. A dungeon run is 5 bosses (5 Candles), about 120 kills at 1 point (1) and a turn-in or two: 6 to 7, a bit more.
-Inside the addon, the seven dungeons hold 46 Candles once (21 from first clears; 25 from medals: four in each of the six chain dungeons,
-Heroic included, and the Proving Grounds' Cleared), then up to 12 a week from the six Heroics, 14 a week from the first win of each day
-and 1 a week from a new Proving Grounds best.
+Inside the addon, the seven dungeons and Adventurer Rank hold 71 Candles once (a veteran can reach all of them, see "Stages inside dungeons"): 21 from the dungeons' first clears;
+14 from stage first clears, one for each lead-up stage (#64); 25 from medals (four in each of the six chain dungeons, Heroic
+included, and the Proving Grounds' Cleared); and 11 from rank milestones (#65). That is 14 draws at 5 Candles, up from 9 (46 before stages and rank).
+Then up to 12 a week from the six Heroics, 14 a week from the first win of each day and 1 a week from a new Proving Grounds best.
+The rank grants are outside the weekly caps. `tests/stages_test.lua` derives the total from the content and the rank milestones.
 
 **Content far below you pays nothing.** A grey kill has no experience line, so it never pairs. A boss whose level was
 ten or more below yours when the fight started pays nothing. Quests are not checked: a quest pays its 25 points whatever
 its level. At the level cap the client sends no experience lines at all, so kills stop feeding the meter there; quests,
 areas, bosses and battlegrounds still pay. That gap is known and waits for a look at the real client.
 
-**Nothing pays twice.** Every grant has a key that is saved with the time it stops blocking, which is the end of the
+**Nothing pays twice.** Keyed grants save the time their key stops blocking, which is the end of the
 period it guards: a quest key lives a week, a boss key until the daily reset, a battleground key ten minutes, a Heroic
 key until the weekly reset. A `/reload` or relog finds the keys again. Only expired keys are ever pruned, and if the
 table were ever full (2,000 live keys) new keyed grants would be refused, never an old key dropped. Kills have no key: a
@@ -625,6 +638,40 @@ toasts" switch, and `/pp candles` prints the balance and the meter.
 **Not built.** A bonus for a dungeon's last boss (it needs the encounter journal to know which boss is last). A check
 that the player took part in a battleground; the cap of 6 a week is the guard. (The results screen has its line for Candles since #52, read from
 `rewards.currency`; the toast and the header show them too.)
+
+## Adventurer Rank and Rested (#65)
+
+Each completed run gives Rank EXP equal to its base creature XP, including the usual first-clear and Heroic bonuses.
+A loss or abandon gives the XP the run keeps. Rank starts at 1 and needs `50 + 12 * (rank - 1)` EXP for the next
+rank. Rank 10 takes 882 total EXP, about an Elwynn first clear and three repeats. Rank 30 takes 6,322 EXP.
+A first clear of each of the six main dungeons totals 8,500 EXP, enough for Rank 35 before any Rested bonus. With stages
+(#64) a new player also first-clears the 14 lead-up stages on the way, 3,285 EXP more: 11,785 EXP, Rank 41, before any
+repeats or Rested. Elwynn's three stages and its main stage give 475 EXP (Rank 6), so Rank 10 now lands in Westfall.
+Home shows Rank EXP beside Candles, with the next milestone in the tooltip. Results names the new rank and what it unlocked.
+Dungeon access follows the existing clear and medal rules. A lead-up stage run (#64) pays Rank EXP the same way, from its own
+XP (its boss and first-clear XP included), and spends a Rested charge like any other run.
+
+| Rank | One-time Candles | Extra slot |
+|---|---:|---|
+| 5, 15, 25 | 1 each | |
+| 10 | 1 | Sixth saved team |
+| 20 | 1 | Third supply |
+| 30 | 1 | Seventh saved team |
+| 40, 50, 65, 80, 100 | 1 each | |
+
+Every 8 hours logged out earns one Rested run, up to three runs after 24 hours. Shorter absences add up.
+The next run that pays XP spends one charge for double Rank EXP and 50% more creature XP, rounded down.
+Camp XP is still 30% of the creature XP paid to the team. The blue section of the Home rank bar shows the
+reserve as a share of its three-run cap, drawn in the space after current EXP. Runs can start at any Rested level.
+
+An older save starts with 650 EXP per distinct known Normal dungeon cleared, 350 per distinct known Heroic cleared,
+15 per level above 1 for each of the five highest-level owned creatures, and 30 per known creature past the first five.
+Creature levels count up to their current cap. The starting rank makes the earned slots available immediately and pays
+the Candles for all milestones already reached in one "Welcome back" grant.
+Only a dungeon's main stage counts toward that EXP. Save v10 back-fills the lead-up stages of every dungeon an older save had
+cleared (open, not cleared), and those records add nothing: the 650 EXP stands for the whole dungeon, stages included, so a dungeon is never
+counted twice. The back-fill itself pays no Candles: each back-filled stage still pays its 1 Candle on the player's first real win of it. A save written by this build always has its rank already, so
+stages cleared after the update earn Rank EXP from their runs and are never converted.
 
 ## Recruit draws (what Candles buy, 1)
 
@@ -950,7 +997,7 @@ took 1 to 2 turns off a run, so enemy numbers came up. The orb, combo, time and 
 - Base enemy HP x1.2 in Westfall, HP x1.15 / ATK x1.05 in the Deadmines, x1.25 / x1.05 in Shadowfang Keep, x1.2 / x1.05 in Blackfathom Deeps, x1.3 / x1.05
   in Gnomeregan (Arugal 17,938 HP and 751 ATK, Aku'mai 20,400 and 1,108, Thermaplugg 23,976 and 893). Elwynn's enemies are unchanged (the tutorial reads them).
   Shadowfang stops at x1.25: at x1.4 the scripted `shadowfang` scenario (the Kobold squad, about 80% in the sim) lost its run.
-- Heroic multipliers: Elwynn x5.2 / x3.8 (was x4.5 / x3.5), Westfall x4 / x1.4 (x4 / x1.35), the Deadmines x2.35 / x1.8 (x2.5 / x1.9), Shadowfang x1.1 / x1.1
+- Heroic multipliers: Elwynn x5.2 / x3.8 (was x4.5 / x3.5), Westfall x4 / x1.4 (x4 / x1.35), the Deadmines x2.35 / x1.8 (x2.5 / x1.9; the hazards pass later added 0.15 ATK, so x1.95 today), Shadowfang x1.1 / x1.1
   (x1.25 / x1.15), Blackfathom x1 / x1 (x1.05 / x1). The later Heroics took the normal HP rise on top of the mechanics added since (cave-in, team effects,
   locked and Poison orbs), which cost the Peon* squad 13 to 24 points before these came down.
 - Targeted awakening trims for the three rows that rose above 85%: the Shadowfang Moonwalker lost Extend Time, Packleader Nandos has a second Enhanced HP in
@@ -1836,7 +1883,9 @@ animation, and the floor layer moves one stage width (400 px) per walk.
 The layers come from `ns.StageArt[dungeonKey].layers`, each `{ tex, width, height, y, speed }`: `tex` is a file in
 `Media/Stage/` (or a full path), `width` and `height` the size it is drawn at, `y` its top below the stage's top, and
 `speed` how far it moves per walk as a share of the floor layer's (1 = the floor, 0.25 = a far wall). A dungeon without an
-entry scrolls its tinted stage texture, with mirrored copies so the edges meet. The offset carries over from walk to walk.
+entry scrolls its tinted stage texture, with mirrored copies so the edges meet. The scenery stands where the run's walks
+have brought it (floor n is n - 1 walks in), so floor 1 of every run shows the start of each layer, and a /reload keeps the
+place.
 
 Before every boss floor, including the mid-dungeon bosses (Deadmines floors 3 and 5, Shadowfang and Blackfathom), the
 WARNING plays after the walk: the stage dims, red hazard stripes run along its top and bottom edges with "WARNING  BOSS
@@ -1856,11 +1905,109 @@ between floors feels like moving through a place: a far wall that drifts slowly,
 enemies stand on, which moves with the camera. The art keeps the stage dark where text sits (names, hit numbers, HP
 bars, intents), with the brightest spots (lanterns) small, so the numbers stay readable over them.
 
-- **The Deadmines** (drafts, for approval before the other six): hewn rock with a timber lintel, posts and braces,
-  hanging lanterns that light the rock round them, and a cave mouth onto the cove with the Defias ship at anchor under
-  moonlight; in the middle, Defias banners, ore carts, crates, barrels and tools, and a lantern on a crate; the floor
-  is a mine track in ballast with a plank walk in front that falls into shadow.
+Every dungeon is painted, all in the Deadmines' approved style, with its landmark in the first 400 px so floor 1
+opens on it:
+
+- **Elwynn Forest:** dusk over oak and pine silhouettes with Northshire Abbey in the distance; oaks, split-rail fences, lamp
+  posts, a Goldshire signpost and a hay cart; the Goldshire road (ruts and cobbles) with dark grass and flowers in front.
+- **Westfall:** a sky just after sunset over striped fields, a windmill with torn sails and a second one far off; wheat,
+  a scarecrow, pumpkins, hay bales, a slumped harvest golem and a farmhouse the Defias burned, still smouldering; a farm
+  track with a ploughed field in front.
+- **The Deadmines:** layered rock ledges with a timber lintel, posts and braces, hanging lanterns that light the rock round
+  them, and a cave mouth onto the cove with the Defias ship at anchor under moonlight; in the middle, Defias banners,
+  ore carts, crates, barrels and tools, and a lantern on a crate; the floor is a mine track in ballast with a plank walk
+  in front that falls into shadow, with a lifted board, a broken one over a hole, puddles and spilled rubble.
+- **Shadowfang Keep:** a grey-blue hall with a vaulted ceiling, gothic windows onto the Silverpine night (a full moon in
+  one), cobwebs and cold-flame sconces; worgen banners, armour, candelabras, a coffin and overturned furniture; a dark red
+  runner along the flagstones with cracked stones and bones in front.
+- **Blackfathom Deeps:** a flooded teal cavern with the drowned temple's great arch (a crescent keystone, a glowing pool
+  inside) and broken columns; fluted columns, a fallen priestess of Elune, kelp, coral and glowing mushrooms; drowned
+  flagstones with glowing puddles and a step down to submerged sand.
+- **Gnomeregan:** riveted steel walls, girders, a pipe bundle, gauges, lamps and two meshing brass cogs, with vents leaking
+  a faint green glow; pipe runs with valves, a broken robot, toxic drums, a control panel and a boiler; a bar-grate walkway
+  with hazard edging and a puddle of green ooze, then dark deck plates.
+- **The Proving Grounds:** a torchlit grandstand with its crowd under a dusk sky, Stormwind banners and the royal box; the
+  arena wall with shields, a gatehouse, braziers, training dummies, weapon racks and target butts; raked sand with a chalk
+  start line, footprints and straw.
 - Speeds: far 0.25, middle 0.6, floor 1 (the battle prototype's ratios). The floor moves one stage width (400 px) per
   walk, so the far wall moves 100 px and the props 240 px.
 - The stage's light black shade covers only the plain tinted stage. Painted scenery shows at full strength: it is dark
   where text sits, and the hit numbers read the same with or without the shade over it.
+
+## Stages inside dungeons (#64)
+
+PAD's main progression is Stage Dungeons: short dungeons whose sub-stages open one after another, each paying a Magic
+Stone on its first clear (`docs/research/pad_progression.md` 1.2, 1.3). Each chain dungeon here is now a list of stages
+(`Content/Dungeons.lua` `stages`, rules in `Core/Stages.lua`):
+
+- **The lead-up stages** are short runs of 3 floors with their own enemies, rewards and recommended level. Stage N+1 opens
+  when stage N is cleared; the first stage opens with the dungeon.
+- **The main stage** is the last one: the dungeon exactly as it was, with its floors, rewards, medals, Heroic, trophy and
+  score untouched. It opens when the stage before it is cleared, and its first clear opens the next dungeon, as before.
+  A cleared main stage keeps every lead-up stage of its dungeon open, so nothing earlier can be locked behind it.
+- **First clear of a lead-up stage:** its own first-clear XP and gold, 1 Candle (Economy's first-clear source), a 100%
+  boss recruit chance and the news line "Next stage open". No medal, trophy or dungeon unlock. Replays pay floor and stage
+  rewards like any run. Every victory still adds contract progress and counts for the first win of the day.
+- **Saved per stage:** clears and best turns (a continued run sets no best). Medals stay on the main stage.
+- **Recruits drop as before.** The lead-up stages reuse their dungeon's own enemies, so they drop the same recruits as
+  the main stage. The 23 new enemies (named below) recruit nothing, so the Book and the contracts list stay true.
+- **Heroic** is the main stage's only.
+- **Save v10:** every lead-up stage of a dungeon a save had already cleared is back-filled `{ clears = 0, backfilled = true }`:
+  open (so the chain and the main stage stay reachable and the card keeps playing the main stage) but not cleared. The
+  migration grants nothing, and Rank counts none of it. Each back-filled stage still pays its first clear, with its 1
+  Candle, XP, gold and 100% boss recruit, on the player's first real win; that win replaces the mark with a real clear
+  and does not announce "Next stage open" again. Home shows these stages as open with "First clear: 1 Candle", as for a
+  new player. So a veteran can reach all 71 one-time Candles, the 14 stage Candles included. An open dungeon that was not
+  cleared starts at its first stage. A run in progress plays on as the main stage.
+
+**Home.** A dungeon card shows its progress as a chip at the start of its info line ("Stage 2/4"). The card plays its
+current stage, the first not cleared (the main stage once all are): the info line names it, the drops are that stage's,
+and its state line says what the first clear pays. Clicking the chip expands the card into its stage list, which covers
+the dungeon list until the chip is clicked again. Each row has the stage number (a tick once won; a veteran's back-filled stage has none), name, floors,
+recommended level, best turns or what its first clear pays, and Start, Replay or Locked; the main stage's row carries the
+medals. The Heroic face has no chip. The battle header and the results title name a lead-up stage ("Westfall: Jangolode
+Mine"), and "Next:" names the next stage of an open dungeon.
+
+| Dungeon | Stages (recommended level) | New enemies, all from shipped art |
+|---|---|---|
+| Elwynn Forest | Northshire Valley (1), Fargodeep Mine (1), Crystal Lake (1), Elwynn Forest | Defias Thug (Northshire elite), Kobold Tunneler, Goldtooth (Fargodeep boss), Murloc Lurker (Crystal Lake elite) |
+| Westfall | The Molsen Farm (4), Jangolode Mine (5), The Longshore (6), Westfall | Harvest Watcher (Molsen Farm elite), Old Murk-Eye (Longshore boss); Jangolode Mine ends on the Defias Watchman |
+| The Deadmines | The Mine (9), The Goblin Foundry (10), Ironclad Cove (11), The Deadmines | Mine Spider; Rhahk'Zor ends the Mine; Sneed's Shredder and Gilnid in the Foundry; Mr. Smite, then Captain Greenskin with Cookie in Ironclad Cove |
+| Shadowfang Keep | The Courtyard (14), The Halls (15), The Tower (16), Shadowfang Keep | Wailing Guardsman, Tormented Officer, Deathsworn Captain (Courtyard elite), Razorclaw the Butcher (Courtyard boss), Shadowfang Wolfguard, Odo the Blindwatcher (Halls boss), Slavering Worg, Lupine Horror, Fenrus the Devourer (Tower boss) |
+| Blackfathom Deeps | The Forgotten Pool (20), Blackfathom Deeps | Aku'mai Snapjaw (elite), Old Serra'kis (boss) |
+| Gnomeregan | Hall of Gears (23), Gnomeregan | Mechanized Sentry (boss, throws bombs) |
+| The Proving Grounds | one stage | |
+
+Choices against the issue's sketch (kept on purpose):
+
+- The main stages keep their floors and recommended levels, so their balance rows stay exactly as tuned (the sim's
+  adventurers are pitched at the recommended level). The Deadmines' bosses are not folded out of its main stage: The Mine
+  and The Goblin Foundry meet Rhahk'Zor and Gilnid first, and the full run meets them again.
+- Elwynn's lead-up stages are all level 1, because Elwynn's main stage is level 1 and a stage is never harder than the
+  dungeon it leads up to. Westfall's run 4 to 6 before its 7, and so on up the chain.
+
+**One-time Candles:** 60 (see "Candles"), 12 draws at 5. The 14 lead-up stages add 14 to the 46 from before.
+
+**Pacing.** Lead-up stages are easier than their main stage, for every squad (`bash tools/sim/par.sh 30 160 stage`, 30
+runs a row, at the stage's level with the team the dungeon's own rows use: Elwynn and Westfall plain, the Deadmines with
+its helper, Shadowfang and later evolved with a helper):
+
+| Stages | Win % (murloc / kobold / peon) | Main stage target |
+|---|---|---|
+| Elwynn (3) | 100 / 100 / 100 each | 98 to 100 |
+| Westfall (3) | 100 / 100 / 100 each | 95 to 100 |
+| The Mine, Foundry, Ironclad Cove | 100 / 100 / 100, 100 / 97 / 100, 100 / 100 / 97 | 85 to 95 |
+| The Courtyard, Halls, Tower | 97 / 97 / 97, 97 / 100 / 83, 100 / 100 / 83 | 70 to 85 |
+| The Forgotten Pool | 90 / 100 / 87 | 65 to 80 |
+| Hall of Gears | 100 / 80 / 97 | 60 to 80 |
+
+A stage takes 3 to 9 turns; its last floor 1 to 4.5. A stage floor pays an eighth to two fifths of a main floor's XP (Elwynn 5 or 10
+against 40, Westfall 20 or 25 against 70, Gnomeregan 80 against 210). On first clears alone Elwynn's stages take a new player from
+level 1 to 3, and Westfall's main stage is reached at level 8, the Deadmines' at 12 and Shadowfang's at 18, about the recommended
+levels the main stages are tuned at.
+
+Replays the sim does not see: The Mine ends on Rhahk'Zor, so his 25% repeat drop can be farmed in a shorter run than the whole
+Deadmines, and every stage win adds 1 contract progress like any other victory. Both are kept on purpose: a 3-star recruit is
+still a long farm, and short wins feeding the contract fit PAD's quick stamina runs. The stage names Northshire Valley,
+Fargodeep Mine, Crystal Lake, The Molsen Farm and Jangolode Mine come from the research; The Longshore, The Goblin Foundry,
+Ironclad Cove, The Forgotten Pool and Hall of Gears are Classic place names from memory, not from repo data.

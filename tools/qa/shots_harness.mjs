@@ -9,6 +9,15 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 export const REPO = path.resolve(HERE, '..', '..');
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
+// The shared set-up for a shots file that starts a dungeon's own run (#64): a fresh profile begins every dungeon at
+// its first stage, so Game.startRun(db, "elwynn", seed) answers "stageLocked". This Lua statement clears the dungeon's
+// lead-up stages (Stages.markCleared, no grants), so the same call plays the main stage, the dungeon as it was.
+// Put it before the startRun call in the same Lua chunk, or run h.openDungeon(key). A shots file with its own launcher
+// imports this too. Needs PP_NS (the namespace) in the page. A set-up that wants a stage instead passes
+// { stage = key } to startRun.
+export const openDungeonLua = (key) =>
+  `do local k = "${key}"; local d = PP_NS.db.profile.dungeons; d[k] = d[k] or { clears = 0 }; PP_NS.Stages.markCleared(d[k], k) end`;
+
 // opts.scale: the emulated UI scale (default 1; 0.64 is the smallest the client allows).
 export async function launch(outDir, tag = 'sfk', opts = {}) {
   const OUT = path.resolve(REPO, outDir);
@@ -83,6 +92,7 @@ export async function launch(outDir, tag = 'sfk', opts = {}) {
     console.log('shot ' + name);
   };
   h.lua = (c) => evaluate(`T.lua(${JSON.stringify(c)})`);
+  h.openDungeon = (key) => h.lua(openDungeonLua(key) + ' return 1');
   h.expect = (cond, what) => { if (!cond) { h.failed++; console.log('FAIL ' + what); } return !!cond; };
   h.setPaused = (on) => evaluate(`(() => { const b = document.getElementById('pause'); const isOn = b.classList.contains('on'); if (isOn !== ${on}) b.click(); return true; })()`);
   h.adv = async (ms) => { await evaluate(`T.w().advance(${ms}); true`); await sleep(60); };

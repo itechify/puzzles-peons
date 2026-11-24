@@ -2,10 +2,10 @@
 // emulator through its own UI, saved mid-run (PLAYER_LOGOUT -> SavedVariables text), and that exact text is then
 // loaded by the HEAD addon, which must resume the same run on the battle screen and finish it.
 //
-// Usage (repo root): node tools/qa/oldsaves.mjs [v1 v2 ... v8w] [--case=first|veteran|heroic|pending|helper]   (no names = every version)
+// Usage (repo root): node tools/qa/oldsaves.mjs [v1 v2 ... v8w v9] [--case=first|veteran|heroic|pending|helper]   (no names = every version)
 //
 // Per version, up to five cases (heroic only for builds with Heroic dungeons, save v5+; helper only for builds with a slot-5
-// helper, save v2+):
+// helper, save v2 to v8):
 //  - first:   starter chosen, 3 moves into the first Elwynn run (the tutorial run).
 //  - veteran: a whole Elwynn run played to its result and acknowledged (gold, XP, maybe a recruit), then a
 //             contract (save v3+: the contract needs a Westfall clear, which is set from Lua the way the
@@ -20,6 +20,12 @@
 //             the team with no helper (slot 5 is a plain fifth member now).
 // Dungeons are started with the Elwynn card's Start/Replay button and moves are real drags. Run seeds are
 // pinned (the UI passes time()), so every run of this script plays the same.
+//
+// Save v10 (#64, stages inside dungeons), checked on HEAD right after every old save loads: every lead-up stage of a
+// dungeon the old save had cleared is back-filled open ({ clears = 0, backfilled = true }: it can be started, the chain
+// and the main stage stay reachable, but it shows no tick and its first clear and Candle are still to win) and the card
+// plays the main stage; an open dungeon that was not cleared starts at its first stage; a run in progress has no stage,
+// so it is the main stage and plays on.
 //
 // HEAD side (tools/qa/lib.mjs QA: LOUD patches, probe, missing-global checks), with the old text as SavedVariables:
 //  - loads with no Lua error and no load error; the db is version Save.CURRENT;
@@ -47,6 +53,8 @@ const VERSIONS = [
   // #54: the build installed when awakenings began to start locked. Its creatures have no `awoken` count, so every
   // awakening stays unlocked: the snapshot's "shown" (each creature's shown stats and awakening list) must not move.
   { v: 8, name: 'v8w', commit: '7afff20', what: 'feat/pad-parity at 7afff20 (the installed build): save v8 with the wave fields, awakenings always on' },
+  // #64: the last v9 build (a team of six), the base of the stages work: its saves meet the v10 migration alone.
+  { v: 9, commit: 'da319c4', what: 'main with the team of six (#62) and the progression research, before stages' },
 ];
 const nameOf = (ver) => ver.name || `v${ver.v}`;
 const OUT = path.join(REPO_ROOT, '_scratch', 'oldsaves');
@@ -140,6 +148,39 @@ if run then
 end
 return table.concat(s, "\\n")`;
 const parseSnap = (s) => Object.fromEntries(String(s || '').split('\n').filter(Boolean).map((l) => { const i = l.indexOf('\t'); return [l.slice(0, i), l.slice(i + 1)]; }));
+
+// v9 -> v10 (#64): the stage rule, read on HEAD right after the old save loaded (before any input). Returns "ok" or
+// what broke it. A run in progress must still be its dungeon's main stage (no stage key).
+const STAGES_V10 = `local p, S = PuzzlesPeonsDB.profile, PP_NS.Stages
+local bad = {}
+for _, k in ipairs(PP_NS.DungeonOrder) do
+  local prog = p.dungeons[k]
+  if type(prog) == "table" and prog.unlocked == true then
+    local f = S.frontier(p, k)
+    if (tonumber(prog.clears) or 0) >= 1 then
+      if not f.main then bad[#bad + 1] = k .. " cleared but its card starts at stage " .. f.index end
+      for _, s in ipairs(S.list(k)) do
+        local r = not s.main and type(prog.stages) == "table" and prog.stages[s.key] or nil
+        if not s.main then
+          if not (type(r) == "table" and r.clears == 0 and r.best == nil and r.backfilled == true) then bad[#bad + 1] = k .. ":" .. s.key .. " not back-filled" end
+          if not S.isOpen(p, k, s.key) then bad[#bad + 1] = k .. ":" .. s.key .. " not open" end
+          if S.cleared(p, k, s.key) then bad[#bad + 1] = k .. ":" .. s.key .. " shows cleared" end
+        end
+      end
+    elseif f.index ~= 1 then
+      bad[#bad + 1] = k .. " open, not cleared, but starts at stage " .. f.index
+    end
+  end
+end
+local run = PuzzlesPeonsDB.run
+if run and run.stage ~= nil then bad[#bad + 1] = "the run has a stage: " .. tostring(run.stage) end
+return #bad == 0 and "ok" or table.concat(bad, "; ")`;
+function checkStagesV10(qa, ver, rep) {
+  if (ver.v >= 10) return;
+  const r = qa.lua1(STAGES_V10);
+  rep.notes.push(`HEAD: v10 stages ${r}`);
+  qa.check(r === 'ok', `v10 back-fills the stages of every cleared dungeon open, not cleared, and keeps the run on its main stage (${r})`);
+}
 
 // Fields a migration may change on purpose, by the version that changes them (see Core/Save.lua MIGRATIONS).
 function expectedChange(key, fromV, oldVal, newVal) {
@@ -350,6 +391,8 @@ function runCase(ver, dir, kind) {
     if (old.lua1('return PP_NS.Game.buySupply ~= nil')) {
       const s = old.lua1(`local db = PuzzlesPeonsDB; local best
         for key, s in pairs(PP_NS.Supplies) do if not best or s.cost < PP_NS.Supplies[best].cost or (s.cost == PP_NS.Supplies[best].cost and key < best) then best = key end end
+        -- A first run lost by the plan bot leaves too little gold (the v9 build's Kobold squad of four): top it up to the price.
+        if db.profile.gold < PP_NS.Supplies[best].cost then db.profile.gold = PP_NS.Supplies[best].cost end
         local ok, why = PP_NS.Game.buySupply(db, best, 1)
         if not ok then return "refused " .. tostring(why) .. " (" .. best .. ", gold " .. tostring(db.profile.gold) .. ")" end
         local ok2, why2 = PP_NS.Game.setLoadout(db, { best })
@@ -421,6 +464,7 @@ function runCase(ver, dir, kind) {
   const after = parseSnap(qa.lua1(SNAPSHOT));
   const current = String(qa.lua1('return PP_NS.Save.CURRENT'));
   qa.check(after.version === current, `migrated to version ${current} (got ${after.version})`);
+  checkStagesV10(qa, ver, rep);
   const keys = [...new Set([...Object.keys(before), ...Object.keys(after)])];
   const changed = [];
   for (const k of keys) {
@@ -510,6 +554,7 @@ function pendingHead(ver, dir, old, rep, label) {
   const qa = new QA(label, { savedVariables: text, seed: SEED });
   qa.check(qa.lua1('return PP_NS.loadError') === undefined, `HEAD loaded the save (loadError ${qa.lua1('return tostring(PP_NS.loadError)')})`);
   qa.check(String(qa.lua1('return PuzzlesPeonsDB.version')) === String(qa.lua1('return PP_NS.Save.CURRENT')), 'migrated to the current version');
+  checkStagesV10(qa, ver, rep);
   const gold0 = Number(qa.lua1('return PuzzlesPeonsDB.profile.gold'));
   qa.check(gold0 === Number(before.gold), `gold kept (${before.gold} -> ${gold0})`);
   // #54: every creature keeps its awakenings and shown stats (the result may have recruited one: compare those kept).
@@ -544,6 +589,7 @@ for (const ver of todo) {
   for (const kind of CASES) {
     if (kind === 'heroic' && ver.v < 5) continue;   // Heroic dungeons arrived with save v5 (Revision 4)
     if (kind === 'helper' && ver.v < 2) continue;   // the slot-5 helper arrived with save v2 (Revision 1)
+    if (kind === 'helper' && ver.v >= 9) continue;  // and left with save v9 (#62): slot 5 is a plain member since
     try {
       reports.push(runCase(ver, dir, kind));
     } catch (e) {

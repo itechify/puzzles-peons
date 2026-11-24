@@ -194,7 +194,7 @@ end)
 
 T.test("Awoken Bind: a whole move turns the awakenings off for exactly its turns, then they return", function()
   local db = Game.init(nil)
-  Game.chooseStarter(db, "kobold")
+  Game.chooseStarter(db, "kobold"); T.openStages(db.profile)
   db.profile.tutorial.drag = true
   Game.startRun(db, "elwynn", 31)
   local run = db.run
@@ -217,7 +217,7 @@ end)
 
 T.test("Run.validate repairs a malformed Awoken Bind and member latents without dropping the run", function()
   local db = Game.init(nil)
-  Game.chooseStarter(db, "peon")
+  Game.chooseStarter(db, "peon"); T.openStages(db.profile)
   db.profile.tutorial.drag = true
   Game.startRun(db, "elwynn", 5)
   local run = db.run

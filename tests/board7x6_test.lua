@@ -4,7 +4,7 @@ local Board, RNG, Run, Game, Skills, Combat, Describe = ns.Board, ns.RNG, ns.Run
 
 local function newDb()
   local db = Game.init(nil)
-  Game.chooseStarter(db, "murloc")
+  Game.chooseStarter(db, "murloc"); T.openStages(db.profile)
   db.profile.tutorial.drag = true
   return db
 end

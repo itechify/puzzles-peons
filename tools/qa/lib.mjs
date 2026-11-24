@@ -212,8 +212,21 @@ function PP.unlockAll()
   for _, key in ipairs(ns.DungeonOrder) do
     d[key] = d[key] or { clears = 0 }
     d[key].unlocked = true
+    -- #64: and every lead-up stage cleared, so each card's Start plays the dungeon as it was (its main stage).
+    if ns.Stages then ns.Stages.markCleared(d[key], key) end
   end
 end
+-- #64: marks a dungeon's lead-up stages cleared (every dungeon's without a key), so its card plays its main stage, the
+-- dungeon as it was, and Game.startRun(db, key, seed) plays it (a fresh profile answers "stageLocked"). State set-up for
+-- scenarios about a dungeon's own floors. The shots files use the same set-up as openDungeonLua in shots_harness.mjs.
+function PP.openDungeon(key)
+  local d = PuzzlesPeonsDB.profile.dungeons
+  for _, k in ipairs(key and { key } or ns.DungeonOrder) do
+    d[k] = d[k] or { clears = 0 }
+    if ns.Stages then ns.Stages.markCleared(d[k], k) end
+  end
+end
+PP.clearStages = PP.openDungeon -- the name the scenarios already use
 -- Forces enemy i's next action (cd 1 = it acts on the next move). A "specific intent" setup.
 function PP.forceIntent(i, actionKey, cd)
   local run = PuzzlesPeonsDB.run

@@ -5,6 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { pathToFileURL, fileURLToPath } from 'node:url';
+import { openDungeonLua } from './shots_harness.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const REPO = path.resolve(HERE, '..', '..');
@@ -131,7 +132,7 @@ try {
   await evaluate(`T.clickText('Done'); T.clickText('Upgrades'); T.clickText('Add point',1)`); await shot('missing-material');
   await evaluate(`T.clickText('Done')`);
   await lua('PP_NS.UI.Show("book","hogger_ascended"); return true'); await shot('book');
-  await lua(`PP_NS.UI.Show("team",PP_UPGRADE_UID); assert(PP_NS.Game.startRun(PuzzlesPeonsDB,"elwynn",3233))
+  await lua(`PP_NS.UI.Show("team",PP_UPGRADE_UID); ${openDungeonLua('elwynn')} assert(PP_NS.Game.startRun(PuzzlesPeonsDB,"elwynn",3233))
     PP_NS.UI.Show("battle"); return true`); await adv(1000); await shot('battle');
   await lua(`PP_NS.UI.Show("team",PP_UPGRADE_UID); return true`);
   await evaluate(`T.clickText('Upgrades'); T.clickText('Add point')`); await shot('run-locked');

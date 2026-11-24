@@ -288,6 +288,27 @@ do
   candles:Hide()
   frame.candles = candles
 
+  local rank = CreateFrame("Frame", nil, titleBar)
+  rank:SetSize(86, 20)
+  rank:SetPoint("RIGHT", candles, "LEFT", -8, 0)
+  rank.text = W.Text(rank, "small", nil, "goldBright")
+  rank.text:SetPoint("TOP", 0, 0)
+  rank.track = rank:CreateTexture(nil, "BACKGROUND")
+  rank.track:SetSize(86, 3)
+  rank.track:SetPoint("BOTTOMLEFT", 0, 0)
+  rank.track:SetColorTexture(0, 0, 0, 0.65)
+  rank.xp = rank:CreateTexture(nil, "BORDER")
+  rank.xp:SetHeight(3)
+  rank.xp:SetPoint("LEFT", rank.track, "LEFT")
+  rank.xp:SetColorTexture(0.94, 0.67, 0.25, 1)
+  rank.rested = rank:CreateTexture(nil, "ARTWORK")
+  rank.rested:SetHeight(3)
+  local blue = Theme.colors.rested
+  rank.rested:SetColorTexture(blue[1], blue[2], blue[3], 1)
+  W.Tooltip.Attach(rank, function() return UI.Data.adventurerRankTip() end)
+  rank:Hide()
+  frame.adventurerRank = rank
+
   -- Right-aligned status; screens may set it with UI.SetStatus.
   local status = W.Text(titleBar, "small", "", "dim")
   status:SetPoint("RIGHT", candles, "LEFT", -8, 0)
@@ -357,6 +378,21 @@ function UI.RefreshCurrency()
   local c = frame.candles
   if not c or not frame:IsShown() then return end
   local data = UI.Data
+  local rank = frame.adventurerRank
+  local infoRank = UI.current == "home" and data and data.adventurerRank()
+  rank:SetShown(infoRank and true or false)
+  if infoRank then
+    rank.text:SetText("Rank " .. ns.Util.fmtInt(infoRank.rank))
+    local width = rank.track:GetWidth()
+    local xp = width * infoRank.xp / infoRank.nextXp
+    local rested = (width - xp) * infoRank.restedRuns / infoRank.restCap
+    rank.xp:SetWidth(math.max(0.01, xp))
+    rank.xp:SetShown(xp > 0)
+    rank.rested:ClearAllPoints()
+    rank.rested:SetPoint("LEFT", rank.track, "LEFT", xp, 0)
+    rank.rested:SetWidth(math.max(0.01, rested))
+    rank.rested:SetShown(rested > 0)
+  end
   if not (data and data.hasCurrency and data.hasCurrency()) then
     c:Hide()
     return

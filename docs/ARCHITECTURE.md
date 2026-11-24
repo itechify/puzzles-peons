@@ -151,11 +151,12 @@ profile = {
   gold = 0, nextUid = 1, nextRunId = 1,
   collection = { [uid] = { uid, key, level, xp, skill, acquired, limitBreak?, plus? = { hp, atk, rcv }, latents? = { key, ... } } },
                                                                    -- limit break and plus points (#32, #33); latent awakenings (#34)
-  teams = { {uid1, ... uid5}, {}, {}, {}, {} }, activeTeam = 1,   -- saved teams: always Profile.MAX_TEAMS (5) tables of uids by slot
+  teams = { {uid1, ... uid5}, {}, {}, {}, {} }, activeTeam = 1,   -- saved teams: 5 to 7 tables of uids by slot
                                                                    -- (holes allowed; slots 1-5 are own creatures, the helper is
                                                                    -- borrowed per run, #62; {} is a free place);
-                                                                   -- activeTeam (1..5) is the team runs, previews and goals use
+                                                                   -- activeTeam is the team runs, previews and goals use
   adventurers = nil | { seed, day },                              -- wandering adventurers (#62): the day Home last stamped
+  adventurerRank = nil | { xp, rest, awaySince },                  -- Adventurer Rank and Rested (#65)
   items = { hogger_paw = 1 },                                      -- trophies
   dungeons = { [key] = { unlocked, clears, best, heroicClears, heroicBest } },
   claimed = { r12 = true },                                        -- run ids already paid out
@@ -164,7 +165,7 @@ profile = {
   contract = nil | { key, progress, need = 3|5 },
   medals = { [dungeonKey] = { cleared, swift, restricted, heroic } },
   ranked = { [dungeonKey] = { best = score, bestRank = "A", claimed = { S = true, A = true } } },   -- optional (Revision 9, #38); Ranked.repair cleans it
-  bag = { [supplyKey] = count },  loadout = { supplyKey, supplyKey },   -- bag max 99 each, loadout max 2 (a preference)
+  bag = { [supplyKey] = count },  loadout = { supplyKey, supplyKey, ... },   -- bag max 99 each, loadout max 2 or 3
   lastSpend = runId,                                               -- when gold was last spent (nextGoal)
   seen = { [creatureKey] = true },                                 -- the Creature Book (#36): met as an enemy, shown as a drop, recruited,
                                                                    -- or the next form of a known creature (Profile.markSeen, inside commits)
@@ -178,7 +179,7 @@ profile = {
 }
 ```
 `Profile.repair(p)` keeps unknown fields and unknown keys from newer builds (an unknown contract key or supply key is kept, never advanced).
-It pads `teams` to five tables, drops unknown and repeated uids from every team, and resets an `activeTeam` outside 1..5 to 1.
+It pads `teams` to the rank's capacity, drops unknown and repeated uids from every team, and resets an out-of-range `activeTeam` to 1.
 `Profile.repairSeen` keeps `seen` a table of `key = true` (unknown keys kept), keeps every owned creature seen, and on a save without the
 field at all rebuilds it from the collection and the floors of every dungeon with `clears >= 1`. `Profile.markSeen(p, key)` marks a creature
 and its `evolvesTo` chain; `Profile.markEnemiesSeen(p, enemies)` marks each enemy's `recruit` and the enemy's own key when it is a creature.
@@ -233,6 +234,13 @@ newer build keeps its version and only gets what this build needs repaired. A sh
   `profile.tutorial.helperHint` is cleared once so the new helper hint shows. A run in progress is untouched: its own slot-5 helper keeps
   `helper = true` (and its leader skill) until it ends, a borrowed one stays borrowed. `Run.validate` refuses a team of more than
   `Profile.ROW_SIZE` (6) members.
+- v10 (#64): stages inside dungeons. Every dungeon the save had cleared gets its lead-up stages back-filled
+  (`Stages.backfill`, `{ clears = 0, backfilled = true }`): passed (open) but not cleared, so each still pays its first clear
+  and Candle on the first real win and the card still plays the main stage. Nothing is granted by the migration; a run in
+  progress is a main-stage run (`run.stage` nil) and plays on. `Stages.repair` keeps `backfilled` only on `true` with no
+  clears. (Test and QA set-ups use `Stages.markCleared`, a real clear, instead.)
+- (no version) Adventurer Rank (#65) adds only the optional `profile.adventurerRank`, repaired by `Rank.repair`. A save
+  without it is converted once ("Welcome back", see the Adventurer Rank section); the conversion ignores v10's stage records.
 
 ## Core/Game API (the commit layer; pure, takes `db`)
 
@@ -248,7 +256,7 @@ newer build keeps its version and only gets what this build needs repaired. A sh
 | `Game.submitMove(db, path, now?, opts?)` | events (`{}, "downed"` while a continue is on offer; `opts.offerContinue`: see "Continue after a defeat"). Applies the path, resolves, attacks, enemy turn, floor change; on victory/defeat claims rewards into the profile, sets `db.lastResult`, sets `db.run = nil`. Rejections return no events plus a reason: `"noRun"`, `"noSwap"`, `"badPath"`, `"locked"` (the path starts on or enters a locked orb), `"taped"` (the same for a taped cell), `"start"` (`run.startCell` is set and the path begins elsewhere); no turn, no RNG drawn |
 | `Game.abandonRun(db)` / `Game.ackResult(db)` | events (defeat-like result, 50% floor XP) / clears `db.lastResult` |
 | `Game.train(db, uid)` / `Game.evolve(db, uid)` / `Game.setTeamSlot(db, teamIdx, slot, uid)` | ok, reason (`setTeamSlot`: `teamIdx` 1..5, else `"badTeam"`) |
-| `Game.teams(db)` | the five team places: `{ index, active, empty, count, leader = creatureKey, members = { {slot, uid, key} } }` |
+| `Game.teams(db)` | the available team places: `{ index, active, empty, count, leader = creatureKey, members = { {slot, uid, key} } }` |
 | `Game.setActiveTeam(db, i)` | `true` or `false, reason`: `"badTeam"`, `"inRun"` (never during a run), `"emptyTeam"`; choosing the active team again is `true` |
 | `Game.copyTeam(db, from, to)` | `true` or `false, reason`: `"badTeam"` (also `from == to`), `"inRun"`, `"emptyTeam"`. Copies slot for slot into a new table and replaces `to` |
 | `Game.clearTeam(db, i)` | `true` or `false, reason`: `"badTeam"`, `"inRun"`, `"lastTeam"`. Clearing the active team makes the nearest saved team active (the one before it first) |
@@ -302,7 +310,8 @@ expires or rolls over and the sources marked `clock = true` (`heroic`, `daily`) 
 - **From a run:** `finishRun` pays `firstClear` (key `clear:<dungeon>`), `medal` (`medal:<dungeon>:<id>`), `heroic`
   (`heroic:<dungeon>`, weekly) and `daily` (`daily`) on a victory, inside the `claimed` guard, appends their `currency` events after
   the `victory` event and sets `rewards.currency = { total, balance, grants = { {source, amount, detail} } }` (absent when nothing was
-  paid). `Game.submitMove(db, path, now)`, `Game.useActive(db, slot, now)` and `Game.useSupply(db, index, now)` take the clock as an
+  paid). `rewards.currency` also lists the rank milestone's Candle (`source = "rank"`, #65) that `Rank.commit` granted in the same
+  run, so its total is every Candle the run paid and the Results line names them all. `Game.submitMove(db, path, now)`, `Game.useActive(db, slot, now)` and `Game.useSupply(db, index, now)` take the clock as an
   optional last argument for this; without it the two clock-bound grants are skipped and everything else is unchanged.
 - **Balance guard:** the economy reads and writes nothing a run's outcome depends on (`tests/economy_test.lua` plays one run with and
   without a clock; `tools/sim` output is byte-identical).
@@ -567,7 +576,7 @@ medals (medal gold goes to `profile.gold` but is not in `rewards.gold`); `reward
   Battle layout top to bottom: scene about 250 px, team strip about 74 px, team HP bar about 18 px, board 6 x 5 cells of 64 px = 384 x 320 (a 7 x 6 board, #47: 7 x 6 cells of 53 px = 371 x 318 at x 14, y 342, flush with the bottom). The window swallows the mouse wheel so it never zooms the camera; lists have their own handler.
 - Saved teams: `W.TeamTabs(parent, opts)` (`UI/TeamTabs.lua`) draws the tabs and reports clicks (`onPick(team)`); `ns.UI.Data` (`Data/Teams.lua`) has `teams`, `teamCount`, `teamName`,
   `switchTeam`, `newTeam` (copy the active team into a free place and switch), `clearTeam`, `teamTooltip`, `restricted` and `restrictedLines`.
-  Team shows all five places in a row between the header and the slots (number plus leader icon, "+" for a free place: a click saves a copy of the current team there), and a Clear button once
+  Team shows all available places in a row between the header and the slots (number plus leader icon, "+ New" for the first free place: a click saves a copy of the current team there), and a Clear button once
   there is a second team (it asks first). Home shows the saved teams as number tabs in the team panel's title row once there is a second one ("Your team" until then); a click switches and refreshes the screen.
   A Restricted medal still to earn carries `teamLines` in its `D.medals` entry: whether the active team qualifies, who breaks the rule, and which other saved teams would qualify.
 - Home: three dungeon cards at a time in a list that scrolls one card per wheel notch (rail plus "N more" tabs), opening on the newest open dungeon or the run in progress. Cards whose Heroic is open get a Normal/Heroic switch.
@@ -1082,7 +1091,8 @@ previews are presentation-pass hooks; this core patch does not edit those screen
   called from `refreshHeader` when the dungeon or its entry changes; copy 1 of the fallback layer is `S.stageBg`, which
   keeps the zone tint. Layer textures sit on the stage's BACKGROUND sublevels -8..-1; the stage's 15% shade (`S.stageShade`,
   sublevel 1) covers only the fallback and is hidden under painted layers (`S.layersPainted`). `S.walks` counts
-  finished walks so the offset carries on (`Pace.layerOffset(speed, p, period, walked)`).
+  finished walks so the offset carries on (`Pace.layerOffset(speed, p, period, walked)`); `Battle._sync` resets it to
+  `run.floor - 1` (`Walk.at`), so every run starts at the start of its tiles and a /reload keeps the place.
 - `Present.floorStart` adds the walk step when the log has a `floorClear` (`plan.walk`), the alert step when
   `Pace.bossFloors(def)[ev.floor]`, then the old step (enemies in, BOSS banner, Aggro) with a short shake on a boss floor.
   Walk and alert tweens are state tweens, so a skip, a close or `FlushState` put them at rest; a /reload rebuilds from
@@ -1095,18 +1105,84 @@ previews are presentation-pass hooks; this core patch does not edit those screen
 ## Stage scenery (#60)
 
 `Content/StageArt.lua` (`ns.StageArt`), pure data, loaded with the other Content files. `Battle/Walk.lua` (#59) draws it
-(`Walk.layersFor`, `Walk.apply`); a dungeon without an entry keeps the tinted `stage` texture. Only the Deadmines has an entry so far.
+(`Walk.layersFor`, `Walk.apply`); a dungeon without an entry keeps the tinted `stage` texture. All seven dungeons have an entry.
 
 - **Contract.** `ns.StageArt[dungeonKey] = { layers = { { tex, width, height, y, speed }, ... } }`, back to front. `tex` is a
   `Media\Stage\<dungeon>_<layer>` path without extension. `width` x `height` is one tile's on-screen size in stage px (1 texel per
   px, power-of-two). `y` is the tile's top edge in px down from the stage's top (400 x 216). `speed` is the share of the camera's
   travel the layer scrolls (camera d px right, layer d * speed px left). The floor has speed 1. Every texture tiles horizontally.
-- **Geometry.** Enemies stand on the feet line, y = 122 (the target ring's centre and the portrait fallback's bottom). The Deadmines
-  floor is opaque from y = 110; the far and middle layers fill everything above it. The art keeps the text zones dark: names
+- **Geometry.** Enemies stand on the feet line, y = 122 (the target ring's centre and the portrait fallback's bottom). Every
+  dungeon has the same three layers at the same places: far 1024 x 128 at y 0 (speed 0.25, opaque), middle 1024 x 128 at y 0
+  (0.6, transparent), floor 512 x 128 at y 88 (1, opaque from y 110). The far and middle layers fill everything above the floor. The art keeps the text zones dark: names
   (3..18), hit numbers (20..140), HP bars (134..148), intents and chips (148..216).
-- **Art.** `tools/art/make_stage.py` paints the layers (Pillow and `prize_kit.py`, seeded, byte-identical runs; TGA plus a PNG twin).
+- **Art.** `tools/art/make_stage.py` paints the layers (Pillow and `prize_kit.py`, seeded, byte-identical runs; TGA plus a PNG twin):
+  it is the driver, `tools/art/stage/kit.py` the shared canvas, materials and helpers, and `tools/art/stage/<dungeon>.py` one
+  painter per dungeon (its docstring lists its layers).
   Each layer is painted at 2x on a canvas three tiles wide with every element and every noise grid repeated per tile, so blurs,
-  bevels and the final resample wrap; the middle tile is kept. `tools/art/stage_drafts.py` writes the 3x tiling strips and a
-  measured seam score; `tools/art/stage_shots.mjs` draws the layers into the real battle stage in the emulator for the drafts.
-- **Checks.** `tests/stage_art_test.lua` (shape, power-of-two sizes, back-to-front speeds, the floor under the feet line) and
-  `tools/check_paths.py` (each listed texture exists as a 32-bit TGA with its PNG twin, at the entry's size).
+  bevels and the final resample wrap; the middle tile is kept. `tools/art/stage_drafts.py <dungeon>` writes the 3x tiling strips,
+  a measured seam score (pass under 1.5), a composite of the three layers at three camera positions with the text zones marked,
+  and each text zone's brightness against a budget (it exits non-zero on a seam or a zone over budget).
+  `tools/qa/shots_stage.mjs` shoots every dungeon in the real battle screen: at rest, under hit numbers and mid-walk.
+- **Checks.** `tests/stage_art_test.lua` (shape, power-of-two sizes, back-to-front speeds, the floor under the feet line, every
+  dungeon's far, mid and floor layers at the shared geometry), `tools/check_paths.py` (each listed texture exists as a 32-bit TGA
+  with its PNG twin, at the entry's size; every tex line is read, every dungeon has its three layers, and `Media/Stage` holds
+  nothing unlisted) and scenario `stage60` (every dungeon's run shows its own layers at the start of their tiles).
+
+## Stages inside dungeons (#64)
+
+`Core/Stages.lua` (pure) owns the stage model; `Content/Dungeons.lua` gives a chain dungeon `stages = { leadUp..., { main =
+true } }`. A lead-up entry is `{ key, name, recommended, blurb, floors, rewards }`; its key is unique and never a dungeon key.
+The main stage's key is the dungeon key and its floors, rewards and level are the dungeon's own tables.
+
+- `Stages.list(dk)` (every stage in play order, built per call), `Stages.get(dk, stageKey)` (nil or the dungeon key = the
+  main stage; an index works too), `Stages.ofRun(run)`, `Stages.floors(run)`, `Stages.rewards(run)`, `Stages.runKey(stage)`
+  (nil for the main stage).
+- Progress: the main stage is `profile.dungeons[dk].clears / best`; a lead-up stage is
+  `profile.dungeons[dk].stages[stageKey] = { clears, best, backfilled }` (optional; `Stages.repair` cleans it from
+  `Profile.repair`, and unknown keys are kept). Two tests: `Stages.cleared(p, dk, key)` (a real win: a tick, and the first
+  clear is spent) and `Stages.passed` (cleared, back-filled by Save v10, or its dungeon's main stage is cleared: it no
+  longer holds the next stage back). `Stages.isOpen` (dungeon unlocked, and the stage before passed), `Stages.frontier`
+  (the first stage not passed: what a card plays), `Stages.progress` (cleared stages), `Stages.stats`,
+  `Stages.backfill` (Save v10), `Stages.markCleared` (test and QA set-ups), `Stages.recordWin` (drops the mark).
+- A run carries `run.stage` = the lead-up stage key, nil on the main stage (so every run saved before stages is a
+  main-stage run). `Run.new`, `Run.floorEnemies`, `Run.validate` (an unknown stage is refused, and Game.init ends that run
+  safely), `advanceIfCleared` and `continueInfo` read the stage.
+- `Game.startRun(db, dk, seed, { stage = key })`: nil is the main stage; refuses `unknownStage`, `heroicStage` (Heroic is
+  the main stage's only) and `stageLocked`, after `locked`. A lead-up stage's default seed hashes its key too; the main
+  stage's seed is unchanged. `runStart` carries `stage`.
+- `finishRun`: `rewards.stage` (nil on the main stage) and, on a lead-up stage's first clear, `rewards.unlockedStage` (the
+  next stage's key). Medals, medalsMissed, the dungeon unlocks (`unlock`, `openedBy`) and the score happen only on the main
+  stage (`main` in the code). A lead-up stage's first clear pays `Stages.FIRST_CLEAR_CANDLES` through
+  `Economy.grant(db, "firstClear", "clear:<dk>:<stageKey>", 1, ...)`; the stage record is the lasting guard (the key
+  expires after a week). The ledger detail "dk:stageKey" reads as the stage's name (`Describe.currencySource`).
+- `Describe.dungeonDrops(dk, profile, stageKey)` and `Game.likelyDrops(db, dk, stageKey)` take an optional stage.
+- `Game.nextGoal`: an open dungeon whose current stage is a lead-up stage gives `{ kind = "dungeon", target, stage }`.
+- UI: `UI.Data.stages(dk)`, `currentStage`, `frontierStage`, `stageOf`, `placeName`, `stageCandles`; `D.run().title` is a
+  lead-up stage's own name (the Continue banner and Settings); `D.startRun(dk,
+  heroic, stage)` plays the frontier stage when no stage is given. `UI/Screens/Home/Stages.lua` draws the chip and the stage
+  list (`screen.stagePanel`, `screen.stagesOpen`; UI state only, so a `/reload` closes it). The battle view model has
+  `stage`, and the boss pips and alert read the stage's floors. `D.result()` adds `stage`, `stageName`, `unlockedStage`,
+  `unlockedStageName`, `title`, `placeName` and `recommended`.
+- Tests and tools: `tests/stages_test.lua`; `T.openStages(p)` for a test about another system that plays a main stage;
+  `PP_PROBE.clearStages(dk)` for such a scenario; the sim's `stage:<key>` rows come after every older row.
+
+## Adventurer Rank (#65)
+
+- `Core/Rank.lua` owns the curve, milestone table (`Rank.MILESTONES`, read-only; the docs test totals its Candles) and
+  Rested reserve. The legacy conversion (`legacyXp`) reads only `profile.dungeons[dk].clears` and `heroicClears`, never
+  the stage records Save v10 back-fills (`clears = 0`), so a cleared dungeon counts once. Optional `profile.adventurerRank` stores
+  `{ xp, rest, awaySince }`. `Profile.repair` converts old progress after repairing the collection, dungeons and
+  Candle ledger. It repairs the rank before using it to size the loadout and validate team slots. The save version
+  stays the same.
+- `Main.lua` passes the server epoch through `UI.Data.now()` at `PLAYER_LOGOUT` and on load. `Rank.login` consumes
+  the logout timestamp, credits elapsed seconds up to the cap and ignores backwards time. A run's reserve persists
+  across reloads. A clockless caller earns base Rank EXP and only spends Rested if its profile already has a charge.
+- `Game.finishRun` calls `Rank.commit` once after computing base XP and checking the run claim. The base XP is the
+  run's `xp` local, which reads the stage's rewards on a lead-up stage (#64), so stage runs feed Rank and spend Rested too. The function returns
+  creature XP for both the team and camp. It writes optional `lastResult.adventurerRank` and appends a `rankUp` event
+  when the rank changes. `Economy.grantRank` credits one ledger entry for the crossed milestones. The run claim and
+  the saved XP establish eligibility. Rank grants consume neither expiring ledger keys nor weekly caps.
+- `Profile.teamCount(p)` and `Profile.loadoutMax(p)` apply the rank bonuses to the five-team and two-supply floors.
+  The optional result feeds the Results news and XP tooltip through `UI/Data/Rank.lua`. Rank news stays visible
+  when the Results column has room for only one news line. When a first clear raises the rank, its bonus moves to the
+  rank line's tooltip. The Home title bar reads the same rank view.

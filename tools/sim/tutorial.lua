@@ -43,7 +43,7 @@ for _, st in ipairs({ "murloc", "kobold", "peon" }) do
     local hpRange
     for seed = 1, SEEDS do
       local db = Game.init(nil); Game.chooseStarter(db, st)
-      Game.startRun(db, "elwynn", seed * 7919)
+      Game.startRun(db, "elwynn", seed * 7919, { stage = "northshire" }) -- #64: the tutorial is Elwynn's first stage
       local run = db.run
       if seed == 1 then hpRange = string.format("hp %d/%d", run.enemies[1].maxHp, run.enemies[2].maxHp) end
       local rng = RNG.new(seed * 31 + 7)

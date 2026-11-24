@@ -63,6 +63,7 @@ function D.result()
     hp = tonumber(r.hp), maxHp = tonumber(r.maxHp),
     gold = tonumber(r.gold) or 0,
     xp = tonumber(r.xp) or 0,
+    adventurerRank = D.adventurerRankResult(r),
     firstClear = r.firstClear and true or false,
     continues = math.max(0, math.floor(tonumber(r.continues) or 0)),   -- continues bought during the run
     corrupt = r.corrupt and true or false,
@@ -70,6 +71,15 @@ function D.result()
     unlocked = r.unlocked, unlockedName = r.unlocked and D.dungeonName(r.unlocked) or nil,
     unlockedAlso = r.unlockedAlso, unlockedAlsoName = r.unlockedAlso and D.dungeonName(r.unlockedAlso) or nil,
   }
+  -- #64: the stage the run played (nil = the dungeon's main stage) and the stage its first clear opened.
+  out.stage, out.stageName = D.stageOf(r.dungeon, r.stage)
+  out.unlockedStage, out.unlockedStageName = D.stageOf(r.dungeon, r.unlockedStage)
+  -- The result's title ("Elwynn Forest: Northshire Valley"), the place a level tip names and the level it recommends.
+  out.title = D.placeName(r.dungeon, r.stage)
+  out.placeName = out.stageName or out.dungeonName
+  local stageDef = ns.Stages and ns.Stages.get and ns.Stages.get(r.dungeon, r.stage) or nil
+  local def = D.dungeon(r.dungeon)
+  out.recommended = tonumber(stageDef and stageDef.recommended) or tonumber(def and def.recommended) or 1
   -- Revision 4: a Heroic run. heroic = { modifier = { key, name, text }, rewardMult, contractGain }; nil for
   -- a normal run, and for a Heroic result this build's content no longer has a Heroic version for.
   if r.heroic == true then

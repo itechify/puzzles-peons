@@ -25,6 +25,7 @@ try {
   await h.shot('01-full-skill-material');
   await h.click('PP_SCREEN.recruit.reveal.done');
 
+  await h.openDungeon('elwynn');
   await h.lua(`local ns=PP_NS; local p=ns.db.profile
     PP_HOST=ns.Profile.addCreature(p,"rime_elemental",0); p.collection[PP_HOST].level=20
     local other=ns.Profile.addCreature(p,"earth_elemental",0); p.collection[other].level=20
@@ -50,6 +51,7 @@ try {
   await h.hover(`${S}.cards[1]`);
   await h.shot('04-continued-own-colour',250,260); await h.unhover();
 
+  await h.openDungeon('proving_grounds');
   await h.lua(`local ns=PP_NS; ns.Game.abandonRun(ns.db)
     assert(ns.Game.startRun(ns.db,"proving_grounds",52))
     local r=ns.db.run; r.turn=12; r.hp=r.maxHp; r.continues=1
