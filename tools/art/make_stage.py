@@ -41,7 +41,7 @@ module's docstring describes its layers:
   ragefire.py         lava caves under Orgrimmar, a lava fall, the Searing Blade's altar (#69)
   stockade.py         Stormwind's prison: barred cells, torches, the stocks and the riot's barricade (#69)
   loch_modan.py       Loch Modan (#70): the loch under the Stonewrought Dam, dwarven hills, trogg and kobold country
-  silverpine.py       Silverpine Forest (#70): dark pines, the grey sea fog, Pyrewood's roofs and the Greymane Wall
+  silverpine.py       Silverpine Forest (#70): Shadowfang Keep over foggy pines, Pyrewood's houses and the Dead Field's graves
   redridge.py         Redridge Mountains (#70): red cliffs over Lake Everstill, Lakeshire's bridge, Stonewatch Keep
 
 How it tiles: each layer is painted at 2x on a canvas three tiles wide, every element drawn once per tile, and
