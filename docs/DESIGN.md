@@ -166,8 +166,12 @@ cleared stage is a level under the team. It overrides #81's "the line is the sta
 that sits ahead of the frontier stage. It comes after a ready evolution and before the leader's evolution prep in
 `Goals.FIX_ORDER` (evolveReady, replay, evolvePrep, train, atCap, awaken); it checks train, atCap and awaken itself and
 stays quiet when they have something, so the order of #81's other fixes is unchanged. The economy model leaves the chain by
-the same rule and farms the stage the goal names (`Goals.replayGoal`; its report counts the farm runs the line named and any
-it would have named differently: none in the wave 8 runs).
+the same rule and farms the stage the goal names (`Goals.replayStage`); its report counts its farm runs by why it left the
+chain and what the line said. In the twelve wave 8 runs (three squads, seeds 1 to 4) 167 to 180 runs each were behind the
+frontier stage and the line named the same stage before all but 12 to 14 of them, never another stage; the 12 to 14 are
+Gnomeregan's main stage, which opens nothing new, so #81's frontier (the stage, or the dungeon whose clear opens the next) has
+nothing there and the line shows a medal. The model applies the rule to its own chain stage. Up to 10 more left the chain after
+a loss (the model waits half a level, the line says the stage), and 124 to 221 came after the chain was done.
 
 Before wave 8, #83's curve left a new team at level 7 in front of Ragefire Chasm (recommended 9) and a Train level cost
 1,675 against 565 to 965 gold in hand: the wave 8 integration walkthrough lost Ragefire's last stage 10 times in a row,
@@ -646,7 +650,8 @@ never pays the same quest, level or boss twice and never refills a week's cap. T
   factor, which made levels 5 to 11 cost 510 to 6,680 (2,230 at level 7) and left a new team at level 7 in front of Ragefire
   Chasm (9) on first clears alone. It was `30 x level` before #83, when the whole chain cleared in 1.6 to 2.7 hours. The curve
   is tuned with the economy model against "Pacing targets". Save v13 moves each creature's XP onto it at the same share of
-  its level.
+  its level, so a v12 save keeps every level; no new save version was needed. (A development save already migrated to v13 on
+  #83's curve can hold more XP than a level 5 to 11 now costs: it levels up on its next XP.)
 - **Repeat XP rises along the chain (#83).** A main stage's repeat run (its floors and boss, no first clear) pays more than the
   one before it in the chain, so the dungeon a player farms is the newest one they can win: Elwynn 220, Westfall 470, Ragefire
   Chasm 525, the Deadmines 860, Shadowfang 1,180, Wailing Caverns 1,280, Blackfathom 1,410, the Stockade 1,475, Razorfen Kraul
@@ -1154,7 +1159,7 @@ enemy are unchanged, so the default sim table (`bash tools/sim/par.sh 30 160`) i
 last helper is not on offer (#82's section).
 
 **First clears alone (the guided player).** `GUIDED=1` in the economy model plays only what the Next line says: first clears,
-its Train, evolve, Idol and replay goals, no dailies, zones or farming of its own. Three squads, seeds 1 to 4, 20 x 1 hour,
+its Train, evolve, Idol and replay goals, no dailies, zones or farming of its own. Three squads, seeds 1 to 4, 4 x 1 hour,
 13 s a turn: every run reaches Westfall's main stage at team level 7.6 (recommended 7), Ragefire Chasm's at 9.6 (9) and the
 Deadmines' at 12.0 (12), and wins each, except one Ragefire and one Deadmines defeat in 12 runs (peon, seed 3), each followed
 by a win. A starter member's XP from first clears alone is 6.9, 9.3 and 12.0 levels at those three (`tests/early_pace_test.lua`).
@@ -1172,6 +1177,14 @@ longest run of them, replay goals followed:
 | Murloc, 7 | 7.4 | 10.0 | 12.0 | minute 36.0 | 0 (0) | 14 |
 | Peon, 1 | 7.4 | 10.0 | 12.0 | minute 41.9 | 0 (0) | 11 |
 | Peon, 7 | 7.4 | 10.0, then 11.6 | 12.0 | minute 38.5 | 1 (1) | 13 |
+| Kobold, literal 1 | 7.4 | 10.0 | 12.0 | minute 39.7 | 0 (0) | 10 |
+| Murloc, literal 1 | 7.4 | 10.0 | 12.0 | minute 36.3 | 0 (0) | 14 |
+| Peon, literal 1 | 7.4 | 10.0 | 12.0 | minute 36.7 | 0 (0) | 11 |
+
+Each run lasts 70.1 to 72.8 minutes; the only run without a helper is the tutorial. Against the integrator's script the bot
+also closes the Ledger page, picks the first form in "Choose a form", follows Idol goals, clicks a replay goal, and follows a
+goal again when its text changes; its move planner and its use of skills are unchanged. Every run ends on 10 to 14 straight
+replays (Ragefire Chasm at team level 12, then the Deadmines at 13): the slowdown before Shadowfang Keep.
 
 Before wave 8 the same script on kobold lost Ragefire's last stage 10 times in a row from minute 33 at level 7 and ended at
 minute 73 with Elwynn and Westfall cleared (rank 7). The early dungeons are now each cleared at their level; the replay goals
@@ -1193,7 +1206,8 @@ start after the Deadmines (Ragefire Chasm at team level 12, the Deadmines at 13)
 Seeds 1 to 4 of the three squads: Westfall 0.19 to 0.25, Ragefire 0.32 to 0.46, the Deadmines 0.44 to 1.43, Shadowfang 2.91 to
 3.27, Wailing Caverns 4.17 to 4.60, Blackfathom 5.15 to 6.08, the Stockade 6.18 to 6.95, Razorfen Kraul 7.96 to 9.59, Gnomeregan
 9.88 to 11.92; 0 to 5 losses in 406 to 507 runs. Outside a band besides the Deadmines: Shadowfang at 2.97 (Murloc, seed 2) and
-2.91 (Peon, seed 4), Razorfen Kraul at 7.96 (Murloc, seed 2). The model's runs vary by about half an hour between seeds, so
+2.91 (Peon, seed 4), Razorfen Kraul at 7.96 (Murloc, seed 2), and Murloc seed 1's Shadowfang, printed 3.00, is 2.9986 hours
+(5 seconds early). The model's runs vary by about half an hour between seeds, so
 the curve was set by the middle of the spread (level 12's cost, the level the plateau runs to and the long curve's factor
 were swept over these 12 runs; `PROG=` tries numbers without editing Progression.lua).
 

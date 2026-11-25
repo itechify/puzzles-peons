@@ -463,6 +463,8 @@ local function endSession(clock)
   end
 end
 
+-- Why the last choose() left the chain: "behind" (the line's rule), "lost" (it waits half a level after a loss), "done".
+local leaveWhy
 -- What to play next: { dungeon, stage (run key or nil), heroic, kind, level, id }.
 local function choose(clock)
   local p = db.profile
@@ -489,6 +491,7 @@ local function choose(clock)
   end
   local chain
   local ctx = ns.Goals.context(db)
+  leaveWhy = frontier and nil or "done"
   if frontier then
     local s = ns.Stages.frontier(p, frontier)
     chain = { dungeon = frontier, stage = ns.Stages.runKey(s), kind = s.main and "chain main" or "chain stage",
@@ -498,6 +501,7 @@ local function choose(clock)
     -- opens nothing new), and there the model still waits until the team is within a level.
     local far = ctx.frontier and ns.Goals.farBehind(ctx) or (ctx.level < chain.level - 1)
     if not far and not (lost and tl < lost + 0.5) then return chain end
+    leaveWhy = far and "behind" or "lost"
   end
   -- An open zone's next stage, at or under the team's level.
   for _, key in ipairs(ns.Zones.order()) do
@@ -657,14 +661,20 @@ for day = 1, days do
     local pick
     if GUIDED then pick = chooseGuided(c) else pick = choose(c) end
     if not pick then break end
-    -- The model and the line agree: whenever the model leaves the chain for XP, the line says replay the same stage.
-    if pick.kind == "farm" and ctx0.frontier then
+    -- The model and the line: why each farm run left the chain, and what the line said then. Behind the frontier stage the
+    -- line says replay (the same stage, counted when not); after a loss it says the stage (the model waits half a level).
+    if pick.kind == "farm" then
+      local why = leaveWhy or "other"
+      stats.farmWhy = stats.farmWhy or {}
+      stats.farmWhy[why] = (stats.farmWhy[why] or 0) + 1
       local g = ns.Goals.replayGoal(db)
       if g then
         stats.replayGoals = (stats.replayGoals or 0) + 1
         if not (g.target == pick.dungeon and ns.Stages.runKey(ns.Stages.get(g.target, g.stage)) == pick.stage) then
           stats.replayDisagree = (stats.replayDisagree or 0) + 1
         end
+      elseif why == "behind" then
+        stats.behindNoGoal = (stats.behindNoGoal or 0) + 1
       end
     end
     local before = wallet(db)
@@ -774,8 +784,10 @@ local kinds = {}
 for k, v in pairs(stats.byKind) do kinds[#kinds + 1] = string.format("%s %d/%d", k, v.wins, v.n) end
 table.sort(kinds)
 print("wins by kind: " .. table.concat(kinds, ", "))
-print(string.format("replay goal on Home before a farm run: %d (it named another stage %d times)%s", stats.replayGoals or 0,
-  stats.replayDisagree or 0, GUIDED and "; GUIDED: every replay run is the line's" or ""))
+local fw = stats.farmWhy or {}
+print(string.format("farm runs: %d behind the frontier stage, %d after a loss there, %d with the chain done; the line said replay before %d of them"
+  .. " (another stage %d times; behind with no replay goal %d times)%s", fw.behind or 0, fw.lost or 0, fw.done or 0, stats.replayGoals or 0,
+  stats.replayDisagree or 0, stats.behindNoGoal or 0, GUIDED and "; GUIDED: every replay run is the line's" or ""))
 print(string.format("draws %d (%d new, %d duplicates, %d three-star); trains %d; evolves %d; awakenings %d; plus points %d; limit breaks %d; released %d; quartermaster recruits %d, materials %d",
   stats.draws, stats.drawNew, stats.drawDup, stats.three, stats.trains, stats.evolves, stats.awakens, stats.plus, stats.limit, stats.released, stats.bought, stats.qmItems))
 print("")

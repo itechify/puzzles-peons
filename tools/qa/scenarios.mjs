@@ -10981,6 +10981,12 @@ const behindScenario = (ctx, scale) => {
   qa.check(asked && best !== '' && pickedKey === best && /^Your last helper is not on offer\. Start run takes .+, Lv \d+\.$/.test(note),
     `the helper question picks the best-fitting adventurer (${pickedKey}, best ${best}): "${note}"`);
   qa.check(qa.lua1(`local t = ${HOME}.helpers.status; return t:GetStringWidth() <= t:GetWidth() * 2 + 1`) === true, 'the note fits');
+  // The longest creature name (23 letters) at level 30 still fits the note's two lines.
+  const keepNote = qa.lua1(`return ${HOME}.helpers.status:GetText()`);
+  qa.lua1(`${HOME}:HelperNote("Your last helper is not on offer. Start run takes Nightbane Shadow Weaver, Lv 30.", "good"); return 1`);
+  qa.check(qa.lua1(`local t = ${HOME}.helpers.status; return t:GetStringWidth() <= t:GetWidth() * 2 + 1 and t:GetStringHeight() <= t:GetHeight() + 1`) === true,
+    'the note fits with the longest creature name');
+  qa.lua1(`${HOME}:HelperNote(${JSON.stringify(keepNote)}, "good"); return 1`);
   if (asked) qa.clickRegion(`${HOME}.helpers.done`, 'Start run');
   qa.advance(1500);
   qa.check(qa.lua1(`local r = PuzzlesPeonsDB.run; for _, m in ipairs(r and r.team or {}) do if m.borrowed then return m.key end end return ""`) === best,
@@ -11002,6 +11008,15 @@ const behindScenario = (ctx, scale) => {
   } else {
     qa.check(goal().split('|')[0] === 'replay', `after a defeat the team is still behind and the line still says replay (${line()})`);
   }
+  // The longest replay goal: the longest stage name on both sides (23 letters each) and two-digit levels. It fits the line's
+  // two lines, or the line shows its short form.
+  qa.lua1(`local G = PP_NS.Game; PP_BEHIND_NG = G.nextGoal
+    G.nextGoal = function() return { kind = "replay", target = "ragefire", stage = "searing_den", level = 28, want = 30, source = "prepare",
+      text = "Replay The Searing Blade's Den for XP: your team is level 28 and The Searing Blade's Den asks for level 30." } end
+    return 1`);
+  toHome(qa);
+  qa.check(fits() && /^Next: Replay The Searing Blade's Den for XP/.test(line()), `the longest replay goal fits (${line()})`);
+  qa.lua1('PP_NS.Game.nextGoal = PP_BEHIND_NG; return 1');
   // With gold for a Train level, Train comes first.
   qa.lua1(`local p = PuzzlesPeonsDB.profile; for _, e in pairs(p.collection) do e.level, e.xp = 7, 0 end; p.gold = 5000; return 1`);
   toHome(qa);

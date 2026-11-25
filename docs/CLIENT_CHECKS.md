@@ -869,3 +869,14 @@ scale 1.0 and 0.64 (`_scratch/wave6-shots`).
   the buttons still clear the Evolve line.
 - Take the team to its cap with the material and gold for a limit break and clear the chain: the Next line names the limit
   break (never Train), and its click opens Team on that creature.
+
+## Wave 8: the gentle early curve and the behind goal
+
+- A new save, any squad: Westfall's, Ragefire Chasm's and the Deadmines' main stages each come with the team at about their
+  level on first clears (7, 9 to 10, 12) and Train offers a level for about one run's gold until the Deadmines.
+- After the Deadmines, with no gold for a level: the Next line reads "Replay Ragefire Chasm for XP: your team is level 12
+  and The Courtyard asks for level 14." in two lines at UI scale 1.0 and 0.64; its tooltip ends "Click to start that stage."
+  Click it: the helper question opens first when it is due, then Ragefire Chasm's main stage starts.
+- With a helper borrowed earlier that is no longer on offer (clear a new dungeon, then Start): the question has a wandering
+  adventurer already marked Borrowed, the one whose leader skill suits the team, and the note reads "Your last helper is not
+  on offer. Start run takes <name>, Lv <n>." in at most two lines. Start run takes it; No helper still starts without one.
