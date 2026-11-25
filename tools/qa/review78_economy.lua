@@ -68,6 +68,29 @@ local QUIET = os.getenv("QUIET") == "1"
 local SINKS = os.getenv("SINKS") == "1"
 -- GUIDED=1 (wave 8): the player who only follows the Next line (chooseGuided below).
 local GUIDED = os.getenv("GUIDED") == "1"
+-- TOMES (wave 9, #87): 1 (the default) is the player who feeds every Tome of Knowledge they hold to the team member furthest
+-- behind (the most the tomes can shorten the chain: they never go to the bench), spends Commendations on the Quartermaster's
+-- tome stock each session after the two stock recruits, and has the Scribe make what the week allows. TOMES=0 plays the player
+-- of wave 8, who ignores them (the tables of before #87 are reproduced byte for byte). TOMES=bench feeds the bench instead:
+-- the most-behind creature outside the team, to see what the tomes buy a new recruit.
+local TOMES_MODE = os.getenv("TOMES") or "1"
+local TOMES = TOMES_MODE ~= "0"
+-- ONLY="faire,bounty" keeps just those tome sources on (faire, bounty, qm, scribe, drop; "all" is the default), to see which one
+-- moves a row of the hour table.
+local ONLY = os.getenv("ONLY")
+if ONLY and ONLY ~= "all" and ns.Tomes then
+  local on = {}
+  for k in ONLY:gmatch("[%a]+") do on[k] = true end
+  if not on.faire then ns.Tomes.FAIRE_PRIZE, ns.Tomes.FAIRE_WEEK_PRIZE = {}, {} end
+  if not on.drop then ns.Tomes.DROP_CHANCE = 0 end
+  if not on.scribe then ns.Tomes.SCRIBE_WEEKLY = 0 end
+  if not on.bounty then ns.Tomes.bountyPrizes = function() return {} end end
+  if not on.qm then
+    local keep = {}
+    for _, r in ipairs(ns.Quartermaster.permanent) do if r.kind ~= "tome" then keep[#keep + 1] = r end end
+    ns.Quartermaster.permanent = keep
+  end
+end
 
 ------------------------------------------------------------------------ the sim's bot (tools/sim/sim.lua)
 local DIRS = { { -1, -1 }, { 0, -1 }, { 1, -1 }, { -1, 0 }, { 1, 0 }, { -1, 1 }, { 0, 1 }, { 1, 1 } }
@@ -250,6 +273,24 @@ local clearedAt = {}  -- [dungeon] = play hours at its main stage's first clear
 local awakenedAt, cappedAt, breakableAt
 local arrivals = {}
 
+-- Tomes (#87): what came in by source and what was fed, counted by wrapping the core calls (the core is untouched).
+local tomeIn = { drop = { n = 0, xp = 0 }, faire = { n = 0, xp = 0 }, bounty = { n = 0, xp = 0 }, quartermaster = { n = 0, xp = 0 },
+  scribe = { n = 0, xp = 0 } }
+local tomeFed = { n = 0, xp = 0, levels = 0, wasted = 0, benchLevels = 0 }
+local function countTomes(src, keys)
+  for _, k in ipairs(keys or {}) do
+    local t = tomeIn[src]
+    t.n, t.xp = t.n + 1, t.xp + ns.Tomes.xp(k)
+  end
+  return keys
+end
+if ns.Tomes then
+  local roll, faire, bounty = ns.Tomes.roll, ns.Tomes.faireItems, ns.Tomes.bountyPrizes
+  ns.Tomes.roll = function(run) local k = roll(run); if k then countTomes("drop", { k }) end return k end
+  ns.Tomes.faireItems = function(d, run) return countTomes("faire", faire(d, run)) end
+  ns.Tomes.bountyPrizes = function(d, b) return countTomes("bounty", bounty(d, b)) end
+end
+
 local function teamLevel()
   local p = db.profile
   local sum, n = 0, 0
@@ -284,9 +325,46 @@ local function helperFor(dungeonKey, heroic)
   return best
 end
 
+-- Tomes of Knowledge (#87, TOMES): feed every tome held to the creature furthest behind, the team member (TOMES=1) or the
+-- most-behind creature outside the team that is not at its cap (TOMES=bench). The largest tome that does not overshoot the
+-- cap first, else the smallest held.
+local function feedTomes()
+  if not TOMES or not ns.Tomes then return end
+  local p = db.profile
+  for _ = 1, 200 do
+    local team = onTeam()
+    local low, lowUid
+    for uid, e in pairs(p.collection) do
+      local inTeam = team[uid] ~= nil
+      if ns.Creatures[e.key] and e.level < ns.Progression.levelCap(e) and (TOMES_MODE == "bench") ~= inTeam
+        and (not low or e.level < low or (e.level == low and uid < lowUid)) then low, lowUid = e.level, uid end
+    end
+    if not lowUid then return end
+    local e = p.collection[lowUid]
+    local toCap = ns.Tomes.xpToCap(e)
+    local pick
+    for i = #ns.TomeOrder, 1, -1 do
+      local key = ns.TomeOrder[i]
+      if ns.Tomes.held(p, key) > 0 and ns.Tomes.xp(key) <= toCap then pick = key; break end
+    end
+    if not pick then
+      for _, key in ipairs(ns.TomeOrder) do if ns.Tomes.held(p, key) > 0 then pick = key; break end end
+    end
+    if not pick then return end
+    local each = ns.Tomes.xp(pick)
+    local want = math.max(1, math.min(ns.Tomes.held(p, pick), math.floor(toCap / each)))
+    local ok, evs = Game.feedTomes(db, lowUid, pick, want)
+    if not ok then return end
+    local ev = evs[1]
+    tomeFed.n, tomeFed.xp, tomeFed.levels, tomeFed.wasted = tomeFed.n + ev.count, tomeFed.xp + ev.xp, tomeFed.levels + ev.levels, tomeFed.wasted + ev.wasted
+    if TOMES_MODE == "bench" then tomeFed.benchLevels = tomeFed.benchLevels + ev.levels end
+  end
+end
+
 -- Between runs: everything the policy does on Home, Team and Recruit.
 local function manage(clock, nextLevel)
   local p = db.profile
+  feedTomes()
   -- Contract.
   if Game.contractsUnlocked(db) and not p.contract then
     for _, o in ipairs(Game.contractOptions(db)) do
@@ -459,6 +537,29 @@ local function endSession(clock)
     if row.kind == "creature" and row.enabled and not ns.Profile.lineEntry(p, row.key) then
       local ok = track(db, "quartermaster", function() return Game.buyQuartermaster(db, row.key, clock.now, week) end)
       if ok then stats.bought = stats.bought + 1; say("    quartermaster: bought " .. row.key .. " for " .. row.price) end
+    end
+  end
+  -- Wave 9 (#87): the veteran stock's tomes, and the Scribe.
+  if TOMES and ns.Tomes then
+    for _ = 1, 60 do
+      local bought
+      rows, week = ns.Commendations.shop(db, clock.now)
+      for i = #rows, 1, -1 do
+        local row = rows[i]
+        if row.kind == "tome" and row.enabled then
+          local ok = track(db, "quartermaster", function() return Game.buyQuartermaster(db, row.key, clock.now, week) end)
+          if ok then countTomes("quartermaster", { row.key }); say("    quartermaster: bought " .. row.key .. " for " .. row.price); bought = true; break end
+        end
+      end
+      if not bought then break end
+    end
+    local q = Game.scribeQuote(db, clock.now)
+    if q.open and q.max > 0 then
+      local ok, evs = Game.scribeTome(db, clock.now, q.max)
+      if ok then
+        for _ = 1, evs[1].count do countTomes("scribe", { "tome_minor" }) end
+        say("    scribe: " .. evs[1].count .. " minor tome(s) for " .. evs[1].essences .. " essences")
+      end
     end
   end
 end
@@ -790,6 +891,19 @@ print(string.format("farm runs: %d behind the frontier stage, %d after a loss th
   stats.replayDisagree or 0, stats.behindNoGoal or 0, GUIDED and "; GUIDED: every replay run is the line's" or ""))
 print(string.format("draws %d (%d new, %d duplicates, %d three-star); trains %d; evolves %d; awakenings %d; plus points %d; limit breaks %d; released %d; quartermaster recruits %d, materials %d",
   stats.draws, stats.drawNew, stats.drawDup, stats.three, stats.trains, stats.evolves, stats.awakens, stats.plus, stats.limit, stats.released, stats.bought, stats.qmItems))
+if TOMES and ns.Tomes then
+  local parts, n, xp = {}, 0, 0
+  for _, src in ipairs({ "drop", "faire", "bounty", "quartermaster", "scribe" }) do
+    local t = tomeIn[src]
+    parts[#parts + 1] = string.format("%s %d (%s XP)", src, t.n, ns.Util.fmtThousands(t.xp))
+    n, xp = n + t.n, xp + t.xp
+  end
+  local heldN, heldXp = ns.Tomes.total(db.profile)
+  print(string.format("tomes (%s): earned %d worth %s XP: %s; fed %d for %s XP (%d levels%s, %s XP past the cap); held %d",
+    TOMES_MODE == "bench" and "fed to the bench" or "fed to the team's last", n, ns.Util.fmtThousands(xp), table.concat(parts, ", "),
+    tomeFed.n, ns.Util.fmtThousands(tomeFed.xp), tomeFed.levels, TOMES_MODE == "bench" and ", all on the bench" or "",
+    ns.Util.fmtThousands(tomeFed.wasted), heldN))
+end
 print("")
 for _, m in ipairs(marks) do print(m) end
 print("")

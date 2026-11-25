@@ -396,9 +396,14 @@ local function finishRun(db, result, events, opts)
       if gift.item then items[#items + 1] = gift.item end
       if gift.gold and gift.gold > 0 then p.gold = p.gold + gift.gold; rewards.gold = rewards.gold + gift.gold end
     end
+    -- #87: the Darkmoon Faire's prize, once a day (Core/Tomes.lua): a tome, granted below with the other items.
+    if ns.Tomes then for _, tome in ipairs(ns.Tomes.faireItems(db, run)) do items[#items + 1] = tome end end
     for _, it in ipairs(items) do
       local listed = true
       if ns.Items[it] and ns.Items[it].kind == "material" then Game.grantMaterial(db, it, 1)
+      elseif ns.Items[it] and ns.Items[it].kind == "tome" and ns.Tomes then
+        -- #87: a tome past the cap is lost, and Results never lists what was not granted.
+        listed = ns.Tomes.grant(p, it, 1) > 0
       elseif ns.Items[it] and ns.Items[it].kind == "latent" and ns.Latent then
         -- #34: a token past the cap is lost, and Results never lists what was not granted (#53).
         local have = ns.Latent.tokens(p, it)
@@ -617,6 +622,9 @@ local function advanceIfCleared(db, rng, events, now)
   -- #54: an Idol of Awakening, on every run (first clears too), on its own stream (Core/Awoken.lua).
   local idol = Game.rollAwakening and Game.rollAwakening(run) or nil
   if idol then run.earned.items[#run.earned.items + 1] = idol end
+  -- #87: a Tome of Knowledge, rarely, on a repeat clear of a late dungeon (its own stream, Core/Tomes.lua).
+  local tome = ns.Tomes and ns.Tomes.roll(run) or nil
+  if tome then run.earned.items[#run.earned.items + 1] = tome end
   -- xp/gold: the running totals so far, with the Heroic multiplier (what a victory would pay for them).
   local mult = rewardMult(run)
   events[#events + 1] = { type = "floorClear", floor = run.floor, floors = run.floors,

@@ -880,3 +880,17 @@ scale 1.0 and 0.64 (`_scratch/wave6-shots`).
 - With a helper borrowed earlier that is no longer on offer (clear a new dungeon, then Start): the question has a wandering
   adventurer already marked Borrowed, the one whose leader skill suits the team, and the note reads "Your last helper is not
   on offer. Start run takes <name>, Lv <n>." in at most two lines. Start run takes it; No helper still starts without one.
+
+## Wave 9: Tomes of Knowledge (#87)
+
+- The three tome icons (INV_Scroll_03, INV_Misc_Book_06, INV_Misc_Book_09) draw in the Tomes panel, the Quartermaster rows and
+  Results. They are the art the emulator already ships; swap them if the client's books read better as a set.
+- At Adventurer Rank 50 (or with a tome in hand) Team shows the "New: Tomes of Knowledge" hint once, and Upgrades has a
+  "Tomes (n)" button at its top right clear of the creature's name at UI scale 1.0 and 0.64. It opens the Tomes panel in the
+  Upgrades panel's place, and Done brings Upgrades back.
+- In the Tomes panel pick a bench creature: "Feed 1" and "Feed max" each show the XP and the levels in their tooltip, and the click
+  matches it. A creature at its cap turns every button off and says why. The Scribe line wraps in two lines with no clipping.
+- The Quartermaster's "Veteran stock" lists three tome rows under the always-in-stock items (scroll the list): a tier below your
+  rank says "Opens at Rank N", one sold out says "0 of 3 left", and the counts return after Tuesday's 15:00 UTC reset.
+- Sunday, Greater tier: the first win of the day shows a Greater Tome (a Grand Tome in the Faire's first week) in Results, the
+  second win shows none, and the banner tooltip says "(taken today)" after the first.

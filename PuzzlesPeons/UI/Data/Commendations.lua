@@ -13,6 +13,8 @@ local REASONS = {
   releaseSelection = "Pick creatures to release.",
   noCommendations = "You need more Commendations.",
   quartermasterRotated = "This offer is no longer available.",
+  quartermasterStock = "Sold out until the weekly reset.",
+  rankLocked = "Your Adventurer Rank is too low for this.",
   full = "You cannot hold any more of these.",
 }
 
@@ -53,19 +55,32 @@ end
 function D.quartermasterItems()
   local rows, week = C.shop(ns.db, D.now())
   local out = { { head = "Always in stock" } }
+  local veteran
   for _, row in ipairs(rows) do
     if row.week then out[#out + 1] = { head = "This week's boss recruit" } end
+    -- #87: the veteran stock, a tier for each Adventurer Rank, a few a week.
+    if row.rank and not veteran then veteran = true; out[#out + 1] = { head = "Veteran stock" } end
     local creature = row.kind == "creature"
     local name = creature and D.name(row.key) or D.itemName(row.key)
     local icon = creature and D.icon(row.key) or D.itemIcon(row.key)
     local detail = creature and "Level 1 recruit" or
-      (row.kind == "material" and "Evolution material" or "Unlocks one awakening")
+      (row.kind == "material" and "Evolution material" or row.kind == "tome" and "Feeds a creature XP" or "Unlocks one awakening")
     local reason = row.reason and D.commendationReason(row.reason)
+    if row.kind == "tome" then
+      local xp = ns.Tomes and ns.Tomes.xp(row.key) or 0
+      detail = fmt(xp) .. " XP | " .. fmt(row.left or 0) .. " of " .. fmt(row.weekly or 0) .. " left"
+      if row.reason == "rankLocked" then
+        detail = "Opens at Rank " .. fmt(row.rank)
+        reason = "Opens at Adventurer Rank " .. fmt(row.rank) .. "."
+      end
+    end
     out[#out + 1] = { key = row.key, week = row.week, name = name, icon = icon, count = 1,
       detail = detail, have = row.have, button = D.commendationAmount(row.price), buttonW = 116, enabled = row.enabled, reason = reason,
       buyTip = "Spend " .. D.commendationAmount(row.price) .. " for one " .. name .. ".",
       tip = { "Costs " .. D.commendationAmount(row.price) .. ".",
-        row.week and "Boss stock changes Tuesday at 15:00 UTC." or detail .. "." } }
+        row.week and "Boss stock changes Tuesday at 15:00 UTC."
+          or (row.kind == "tome" and "The week's stock resets Tuesday at 15:00 UTC.")
+          or detail .. "." } }
   end
   return out, D.commendationAmount(C.balance(ns.db)), week
 end
