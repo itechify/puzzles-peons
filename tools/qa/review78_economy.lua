@@ -2,10 +2,13 @@
 -- Game.* commits (the pure core, tests/loader.lua) with the balance sim's bot (tools/sim/sim.lua's path search and
 -- active-skill rules, copied here so the sim stays untouched).
 -- Usage: bash scripts/lua.sh tools/qa/review78_economy.lua [starter=kobold] [plan=10x1] [seed=1] [wowCandlesPerDay=0]
---   plan  "10x1" ten daily sessions of 1 hour, "5x2" five of 2 hours, "2x5" a weekend of two 5-hour sessions.
+--   plan  "<days>x<hours>": "10x1" ten daily sessions of 1 hour, "5x2" five of 2 hours, "2x5" a weekend of two 5-hour
+--         sessions (it starts on a Saturday), "20x1" twenty daily sessions of 1 hour (#83's long game).
 -- Env: TURN_S (seconds a turn takes a person, default 13: about 8 s to think and drag plus the 5 s the emulator
 --   walkthrough measured for the presentation), RUN_S (seconds between runs: Results and Home, default 30),
---   HOURS (default 10), SAMPLES (paths the bot tries per move, default 160).
+--   HOURS (default: the plan's days x hours), SAMPLES (paths the bot tries per move, default 160).
+-- #83: the report ends with the hour table, each chain dungeon's first clear against the long game's targets
+-- (DESIGN.md "Pacing targets"). Every run line carries the run's creature XP.
 -- The player's rules (one fixed, stated policy; no continues, no supplies):
 --   - every session: the Innkeeper's Ledger stamps, the Bounty Board is looked at;
 --   - a new creature fills an empty team slot (a 3-star takes slot 5 from a lower rarity);
@@ -30,7 +33,6 @@ local SEED = tonumber(arg and arg[3]) or 1
 local WOW = tonumber(arg and arg[4]) or 0
 local TURN_S = tonumber(os.getenv("TURN_S")) or 13
 local RUN_S = tonumber(os.getenv("RUN_S")) or 30
-local HOURS = tonumber(os.getenv("HOURS")) or 10
 local SAMPLES = tonumber(os.getenv("SAMPLES")) or 160
 local QUIET = os.getenv("QUIET") == "1"
 -- SINKS=1: the player who spends on everything the game sells. Limit breaks as soon as a team member is at its cap,
@@ -209,10 +211,11 @@ local bot = RNG.new(SEED * 7919 + 3)
 local runSeed = SEED * 100003
 local log = {}
 local function say(s) if not QUIET then print(s) end log[#log + 1] = s end
-local stats = { runs = 0, wins = 0, losses = 0, turns = 0, draws = 0, drawNew = 0, drawDup = 0, three = 0, trains = 0,
+local stats = { runs = 0, wins = 0, losses = 0, turns = 0, draws = 0, drawNew = 0, drawDup = 0, three = 0, trains = 0, trainClicks = 0,
   evolves = 0, awakens = 0, plus = 0, released = 0, bought = 0, bounties = 0, limit = 0, qmItems = 0, byKind = {} }
 local blocked = {}   -- [stage id] = team level at the last loss there
 local milestones = {}
+local clearedAt = {}  -- [dungeon] = play hours at its main stage's first clear
 local arrivals = {}
 
 local function teamLevel()
@@ -328,6 +331,7 @@ local function manage(clock, nextLevel)
     if not cost or p.gold < cost then break end
     track(db, "train", function() return Game.train(db, lowUid) end)
     stats.trains = stats.trains + 1
+    stats.trainClicks = stats.trainClicks + 1
   end
   if SINKS then
     -- Limit breaks, then levels past the cap.
@@ -519,9 +523,10 @@ local function play(pick, clock)
 end
 
 ------------------------------------------------------------------------ the sessions
-local days, perDay
-if PLAN == "2x5" then days, perDay = 2, 5 elseif PLAN == "5x2" then days, perDay = 5, 2 else days, perDay = 10, 1 end
-perDay = perDay * HOURS / 10
+local days, perDay = PLAN:match("^(%d+)x([%d%.]+)$")
+days, perDay = tonumber(days) or 10, tonumber(perDay) or 1
+local HOURS = tonumber(os.getenv("HOURS")) or days * perDay
+if HOURS < days * perDay then perDay = HOURS / days end
 -- 2026-11-24 is a Tuesday; a weekend plan starts on Saturday the 28th. Sessions start at 19:00 UTC, after the 15:00 reset.
 local function epoch(y, m, d, h)
   -- days from civil (Howard Hinnant), UTC
@@ -532,7 +537,7 @@ local function epoch(y, m, d, h)
   local doe = yoe * 365 + math.floor(yoe / 4) - math.floor(yoe / 100) + doy
   return (era * 146097 + doe - 719468) * 86400 + h * 3600
 end
-local day0 = PLAN == "2x5" and epoch(2026, 11, 28, 19) or epoch(2026, 11, 24, 19)
+local day0 = (days <= 2 and perDay >= 5) and epoch(2026, 11, 28, 19) or epoch(2026, 11, 24, 19)
 local marks = {}
 local function mark(label)
   local w = wallet(db)
@@ -593,14 +598,17 @@ for day = 1, days do
       stats.byKind[pick.kind] = k
       k.n = k.n + 1
       local won = res.result == "victory"
-      if won and res.firstClear and pick.kind == "chain main" then milestones[#milestones + 1] = string.format("%s %.2fh", pick.dungeon, playS / 3600) end
+      if won and res.firstClear and pick.kind == "chain main" then
+        milestones[#milestones + 1] = string.format("%s %.2fh", pick.dungeon, playS / 3600)
+        clearedAt[pick.dungeon] = playS / 3600
+      end
       if won then stats.wins = stats.wins + 1; k.wins = k.wins + 1 else stats.losses = stats.losses + 1; blocked[pick.id] = lvBefore end
       if pick.kind == "daily" and won then db.profile._r78daily = pick.daily .. math.floor((c.now - 15 * 3600) / 86400) end
       if pick.kind == "daily" and not won then blocked["daily:" .. pick.daily .. ":" .. math.floor(c.now / 86400)] = true end
       if pick.kind == "heroic" and won then db.profile["_r78" .. pick.id] = true end
       local after = wallet(db)
-      say(string.format("  %5.2fh %-11s %-34s %-7s %2d turns  gold %+5d  candles %+d  idols %+d  ess %+d  -> team L%.1f",
-        playS / 3600, pick.kind, pick.id, res.result, turns, after.gold - before.gold, after.candles - before.candles,
+      say(string.format("  %5.2fh %-11s %-34s %-7s %2d turns  xp %5d  gold %+5d  candles %+d  idols %+d  ess %+d  -> team L%.1f",
+        playS / 3600, pick.kind, pick.id, res.result, turns, tonumber(res.xp) or 0, after.gold - before.gold, after.candles - before.candles,
         after.idols - before.idols, after.essences - before.essences, teamLevel()))
       -- What the team brought to each chain main stage, against the level the stage is tuned at.
       if pick.kind == "chain main" then
@@ -624,6 +632,29 @@ print(string.format("== %s squad, plan %s, seed %d, %d s a turn + %d s a run, Wo
 print(string.format("runs %d (%d won, %d lost), %d turns, %.1f turns a run, %.1f runs an hour", stats.runs, stats.wins, stats.losses, stats.turns,
   stats.turns / math.max(1, stats.runs), stats.runs / (playS / 3600)))
 print("chain first clears at: " .. table.concat(milestones, ", "))
+-- #83: the hour table. Each row is the hour its last dungeon's main stage was first cleared ("-" = not within HOURS).
+local HOUR_TARGETS = {
+  { "Elwynn and Westfall", { "elwynn", "westfall" }, 0, 1 },
+  { "Ragefire Chasm", { "ragefire" } },
+  { "The Deadmines", { "deadmines" }, 2, 3 },
+  { "Shadowfang Keep", { "shadowfang" }, 4, 6 },
+  { "Wailing Caverns", { "wailing_caverns" } },
+  { "Blackfathom Deeps and the Stockade", { "blackfathom", "stockade" }, 6, 9 },
+  { "Gnomeregan and Razorfen Kraul", { "gnomeregan", "razorfen_kraul" }, 9, 13 },
+}
+print("hour table (first clear of each main stage, play hours; target from DESIGN.md \"Pacing targets\"):")
+for _, row in ipairs(HOUR_TARGETS) do
+  local parts, last = {}, 0
+  for _, key in ipairs(row[2]) do
+    local h = clearedAt[key]
+    parts[#parts + 1] = h and string.format("%.2f", h) or "-"
+    last = (h and last) and math.max(last, h) or nil
+  end
+  local target = row[3] and string.format("%d to %d", row[3], row[4]) or ""
+  local verdict = ""
+  if row[3] and last then verdict = (last >= row[3] and last <= row[4]) and "in" or (last < row[3] and "early" or "late") end
+  print(string.format("    %-36s %-14s target %-8s %s", row[1], table.concat(parts, " / "), target, verdict))
+end
 print("chain main stages, as the team arrived (stars*level, e = evolved):")
 for _, a in ipairs(arrivals) do print("    " .. a) end
 local kinds = {}

@@ -989,6 +989,29 @@ stock needs a server clock. Candles remain the only draw currency. The one-time 
 
 ## Pacing targets
 
+### The long game in hours (#83)
+
+Decided 2026-11-24 (the user): an ordinary player takes a PAD-length 15 to 20 hours over the main chain. The chain that exists
+today (Elwynn to Gnomeregan and Razorfen Kraul) fills the first 13 of them; the level-30-plus band that later waves add fills
+hours 13 to 20. Each row is the play hour at which the dungeon's main stage is first cleared:
+
+| Milestone | Target (play hours) |
+|---|---|
+| Elwynn Forest and Westfall | the first hour |
+| Ragefire Chasm | between Westfall and the Deadmines (about hour 1.5) |
+| The Deadmines | hours 2 to 3 |
+| Shadowfang Keep | hours 4 to 6 |
+| Wailing Caverns | between Shadowfang and Blackfathom (about hour 6) |
+| Blackfathom Deeps and the Stockade | hours 6 to 9 |
+| Gnomeregan and Razorfen Kraul | hours 9 to 13 |
+| The level-30-plus band | hours 13 to 20, built by the next content waves |
+
+Zones, dailies and Heroics stay side content: they help the climb without skipping it. Rank milestones spread over the whole
+curve. The measuring stick is the #78 economy model (`tools/qa/review78_economy.lua`), extended for #83: a `<days>x<hours>` plan
+(`20x1`, twenty one-hour sessions on twenty days, is the long-game base case) and an hour table at the end of its report that
+prints each row's first-clear hour against these targets. "An ordinary player" is the model's fixed policy at 13 s a turn
+and 30 s between runs, across the three starter squads; the slow player (20 s and 45 s) may run up to a third longer.
+
 **Team of six and the PAD-based retune (#62).** The targets come from `docs/research/pad_difficulty.md` ("Targets for Puzzles & Peons"):
 the first two dungeons nearly always won (98 to 100 and 95 to 100), the Deadmines a first bump (85 to 95), Shadowfang Keep the first wall
 (70 to 85 with an evolved leader, 60 or less without), Blackfathom Deeps 65 to 80, Gnomeregan 60 to 80, every Heroic 50 to 70 at its
