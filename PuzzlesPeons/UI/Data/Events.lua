@@ -55,15 +55,21 @@ local function stageInfo(p, spec, year, s)
   }
 end
 
--- The event live now, or nil (no core, no clock, no starter, no event today):
+-- The event live now, or nil (no core, no clock, no starter, no event today). #94: two events can be live at once (the Lunar
+-- Festival with Love is in the Air, Noblegarden with Children's Week), so `key` picks one of them (the first live one when
+-- it is nil or no longer live) and `others` lists the rest, for the banner's badge and the panel's switch.
 -- { key, title, short, icon, emblem, colors, blurb, prize, year, daysLeft, left, first, last, dateRange, dungeon,
 --   recruit = { key, name, icon, owned }, gift = { name, icon }, stages = { stage info, ... }, candlesLeft, open,
---   gateName, shown (the banner shows: Elwynn is cleared) }
-function D.eventInfo(clock)
+--   gateName, shown (the banner shows: Elwynn is cleared), others = { { key, title, short }, ... } }
+function D.eventInfo(clock, key)
   local E, p = ns.Events, D.profile()
   if not (E and ns.EventDefs and p and p.starter) then return nil end
   clock = clock or D.clock()
-  local o = E.current(clock)
+  local list = E.live(clock)
+  local o = list[1]
+  for _, cand in ipairs(list) do
+    if key and cand.key == key then o = cand end
+  end
   if not o then return nil end
   local spec = o.spec
   local out = {
@@ -71,7 +77,13 @@ function D.eventInfo(clock)
     colors = spec.colors, blurb = spec.blurb, prize = spec.prize, year = o.year, daysLeft = o.daysLeft, left = o.left,
     first = o.first, last = o.last, dungeon = spec.dungeon,
     dateRange = D.eventDate(o.first) .. " to " .. D.eventDate(o.last),
+    others = {},
   }
+  for _, other in ipairs(list) do
+    if other.key ~= spec.key then
+      out.others[#out.others + 1] = { key = other.key, title = other.spec.title, short = other.spec.short or other.spec.title }
+    end
+  end
   local c = ns.Creatures[spec.recruit]
   if c then
     out.recruit = { key = spec.recruit, name = c.name, icon = c.icon, attr = c.attr,

@@ -9,6 +9,9 @@ local ADDON, ns = ...
 --                          gift, theme }
 --     window = { from = { month, day }, to = { month, day } }   a fixed window; `to` before `from` wraps into January
 --            | { lunar = true, before = n, after = n }          the lunar new year (Events.LUNAR_NEW_YEAR) - before to + after
+--            | { easter = true, from = n, to = n }              Western Easter Sunday + from to + to days (#94)
+--            | { weekday = d, on = { month, day }, days = n }   the first weekday d (0 = Sunday) on or after that date, then n days (#94)
+--            | { thanksgiving = true, from = n, to = n }        the US Thanksgiving (4th Thursday of November) + from to + to days (#94)
 --   ns.Dungeons[key]     the event dungeon: an ordinary staged dungeon (#64) with `kind = "event"` and `event = <key>`. It is
 --                        not in ns.DungeonOrder and not a zone, so it is never a chain step, never on the dungeon list, has
 --                        no medals, Heroic, trophy or unlock, and the chain's Feats, bounties and sim rows never see it.
@@ -65,6 +68,47 @@ local function dayOf(y, m, d)
 end
 Events._dayOf = dayOf
 
+-- The weekday of a day number: 0 = Sunday .. 6 = Saturday (1970-01-01 was a Thursday).
+local function weekdayOf(day)
+  return floor((day + 4) % 7)
+end
+Events._weekdayOf = weekdayOf
+
+-- #94: Western (Gregorian) Easter Sunday of a year, as a day number: the anonymous Gregorian algorithm (Meeus/Jones/Butcher).
+-- Integer maths only (floor and %), so Lua 5.1 and Fengari agree.
+local function easterOf(y)
+  local a = y % 19
+  local b = floor(y / 100)
+  local c = y % 100
+  local d = floor(b / 4)
+  local e = b % 4
+  local f = floor((b + 8) / 25)
+  local g = floor((b - f + 1) / 3)
+  local h = (19 * a + b - d - g + 15) % 30
+  local i = floor(c / 4)
+  local k = c % 4
+  local l = (32 + 2 * e + 2 * i - h - k) % 7
+  local m = floor((a + 11 * h + 22 * l) / 451)
+  local month = floor((h + l - 7 * m + 114) / 31)
+  local day = (h + l - 7 * m + 114) % 31 + 1
+  return dayOf(y, month, day)
+end
+Events.easter = easterOf
+
+-- The US Thanksgiving of a year (the fourth Thursday of November), as a day number.
+local function thanksgivingOf(y)
+  local first = dayOf(y, 11, 1)
+  return first + (4 - weekdayOf(first)) % 7 + 21
+end
+Events.thanksgiving = thanksgivingOf
+
+-- The first `weekday` (0 = Sunday) on or after a civil date, as a day number.
+local function weekdayOnOrAfter(y, m, d, weekday)
+  local day = dayOf(y, m, d)
+  return day + (weekday - weekdayOf(day)) % 7
+end
+Events.weekdayOnOrAfter = weekdayOnOrAfter
+
 ------------------------------------------------------------------------ content lookups
 
 -- Is this dungeon key an event dungeon?
@@ -95,6 +139,17 @@ function Events.window(spec, year)
     if not ny then return nil end
     local day = dayOf(year, ny[1], ny[2])
     return day - (tonumber(w.before) or 0), day + (tonumber(w.after) or 0)
+  end
+  -- #94: the moving holidays. Each is a rule that gives the same dates for any year, with no table to run out.
+  if w.easter then
+    local e = easterOf(year)
+    return e + (tonumber(w.from) or 0), e + (tonumber(w.to) or 0)
+  elseif w.thanksgiving then
+    local t = thanksgivingOf(year)
+    return t + (tonumber(w.from) or 0), t + (tonumber(w.to) or 0)
+  elseif w.weekday and type(w.on) == "table" then
+    local first = weekdayOnOrAfter(year, w.on[1], w.on[2], w.weekday)
+    return first, first + (tonumber(w.days) or 0)
   end
   local from, to = w.from, w.to
   local first = dayOf(year, from[1], from[2])

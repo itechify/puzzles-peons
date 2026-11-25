@@ -401,6 +401,34 @@ ns.AssetIds = {
         vileSting = { display = 10988, model = "creature\\scorpion\\scorpion.m2", scale = 1.29999995, icon = "interface\\icons\\ability_hunter_pet_scorpid" }, -- CDI -> CMD; creature\scorpion\scorpion.m2
         gnomeRacer = { display = 2490, model = "creature\\gnomerocketcar\\gnomerocketcar.m2", scale = 1, icon = "interface\\icons\\inv_gizmo_01" }, -- CDI -> CMD; creature\gnomerocketcar\gnomerocketcar.m2
         goblinRacer = { display = 10318, model = "creature\\goblinrocketcar\\goblinrocketcar.m2", scale = 1, icon = "interface\\icons\\inv_gizmo_01" }, -- CDI -> CMD; creature\goblinrocketcar\goblinrocketcar.m2
+        apothecaryHelbrim = { display = 1965, model = "character\\scourge\\male\\scourgemale_hd.m2", scale = 1, icon = "interface\\icons\\inv_valentineperfumebottle" }, -- CDI -> CMD; character\scourge\male\scourgemale_hd.m2
+        apothecaryJohaan = { display = 1565, model = "character\\scourge\\male\\scourgemale_hd.m2", scale = 1, icon = "interface\\icons\\inv_valentineperfumebottle" }, -- CDI -> CMD; character\scourge\male\scourgemale_hd.m2
+        apothecaryRenferrel = { display = 1661, model = "character\\scourge\\male\\scourgemale_hd.m2", scale = 1, icon = "interface\\icons\\inv_valentineperfumebottle" }, -- CDI -> CMD; character\scourge\male\scourgemale_hd.m2
+        apothecaryLydon = { display = 1660, model = "character\\scourge\\male\\scourgemale_hd.m2", scale = 1, icon = "interface\\icons\\inv_valentineperfumebottle" }, -- CDI -> CMD; character\scourge\male\scourgemale_hd.m2
+        apothecaryFaranell = { display = 1680, model = "character\\scourge\\male\\scourgemale_hd.m2", scale = 1, icon = "interface\\icons\\inv_valentineperfumebottle" }, -- CDI -> CMD; character\scourge\male\scourgemale_hd.m2
+        chemistCuely = { display = 7597, model = "character\\scourge\\male\\scourgemale_hd.m2", scale = 1, icon = "interface\\icons\\inv_valentineperfumebottle" }, -- CDI -> CMD; character\scourge\male\scourgemale_hd.m2
+        peddlefeet = { display = 15990, model = "creature\\cupid\\cupid.m2", scale = 1, icon = "interface\\icons\\inv_valentinescandy" }, -- CDI -> CMD; creature\cupid\cupid.m2
+        spottedRabbit = { display = 6302, model = "creature\\rabbit\\rabbit.m2", scale = 1, icon = "interface\\icons\\inv_misc_rabbit_2" }, -- CDI -> CMD; creature\rabbit\rabbit.m2
+        cottontailRabbit = { display = 4626, model = "creature\\rabbit\\rabbit.m2", scale = 1, icon = "interface\\icons\\inv_misc_rabbit_2" }, -- CDI -> CMD; creature\rabbit\rabbit.m2
+        theGoodRabbit = { display = 328, model = "creature\\rabbit\\rabbit.m2", scale = 1, icon = "interface\\icons\\inv_misc_rabbit_2" }, -- CDI -> CMD; creature\rabbit\rabbit.m2
+        theEvilRabbit = { display = 4626, model = "creature\\rabbit\\rabbit.m2", scale = 1, icon = "interface\\icons\\inv_misc_rabbit_2" }, -- CDI -> CMD; creature\rabbit\rabbit.m2
+        megaRabbit = { display = 328, model = "creature\\rabbit\\rabbit.m2", scale = 1, icon = "interface\\icons\\inv_misc_rabbit_2" }, -- CDI -> CMD; creature\rabbit\rabbit.m2
+        farmChicken = { display = 304, model = "creature\\chicken\\chicken.m2", scale = 1, icon = "interface\\icons\\inv_chicken2_white" }, -- CDI -> CMD; creature\chicken\chicken.m2
+        wildTurkey = { display = 5369, model = "creature\\chicken\\chicken.m2", scale = 1, icon = "interface\\icons\\inv_chicken2_white" }, -- CDI -> CMD; creature\chicken\chicken.m2
+        gobblerGus = { display = 304, model = "creature\\chicken\\chicken.m2", scale = 1, icon = "interface\\icons\\inv_chicken2_white" }, -- CDI -> CMD; creature\chicken\chicken.m2
+        mechanicalChicken = { display = 7920, model = "creature\\chicken\\chicken.m2", scale = 1, icon = "interface\\icons\\inv_gizmo_01" }, -- CDI -> CMD; creature\chicken\chicken.m2
+        mechanicalSquirrel = { display = 7937, model = "creature\\squirrel\\squirrel.m2", scale = 1.29999995, icon = "interface\\icons\\inv_gizmo_01" }, -- CDI -> CMD; creature\squirrel\squirrel.m2
+        rustyHarvestGolem = { display = 514, model = "creature\\golemharvest\\golemharvest.m2", scale = 0.850000024, icon = "interface\\icons\\inv_gizmo_01" }, -- CDI -> CMD; creature\golemharvest\golemharvest.m2
+        commonKitten = { display = 9990, model = "creature\\cat\\cat.m2", scale = 0.5, icon = "interface\\icons\\ability_hunter_pet_cat" }, -- CDI -> CMD; creature\cat\cat.m2
+        battleChicken = { display = 6909, model = "creature\\chicken\\chicken.m2", scale = 3, icon = "interface\\icons\\inv_gizmo_01" }, -- CDI -> CMD; creature\chicken\chicken.m2
+        mechanicalDragonling = { display = 4465, model = "creature\\dragonwhelp\\dragonwhelp.m2", scale = 1, icon = "interface\\icons\\inv_gizmo_01" }, -- CDI -> CMD; creature\dragonwhelp\dragonwhelp.m2
+        iceGiant = { display = 10041, model = "creature\\mountaingiant\\mountaingiant.m2", scale = 1.29999995, icon = "interface\\icons\\spell_frost_frozencore" }, -- CDI -> CMD; creature\mountaingiant\mountaingiant.m2
+        festivalFlamekeeper = { display = 16334, model = "character\\tauren\\female\\taurenfemale_hd.m2", scale = 1, icon = "interface\\icons\\inv_cape_special_midsummer_d_01" }, -- CDI -> CMD; character\tauren\female\taurenfemale_hd.m2
+        darkIronDwarf = { display = 825, model = "character\\dwarf\\male\\dwarfmale_hd.m2", scale = 1, icon = "interface\\icons\\achievement_character_dwarf_male" }, -- CDI -> CMD; character\dwarf\male\dwarfmale_hd.m2
+        darkIronRaider = { display = 3451, model = "character\\dwarf\\male\\dwarfmale_hd.m2", scale = 1, icon = "interface\\icons\\achievement_character_dwarf_male" }, -- CDI -> CMD; character\dwarf\male\dwarfmale_hd.m2
+        darkIronAmbusher = { display = 3452, model = "character\\dwarf\\male\\dwarfmale_hd.m2", scale = 1, icon = "interface\\icons\\achievement_character_dwarf_male" }, -- CDI -> CMD; character\dwarf\male\dwarfmale_hd.m2
+        drunkenFootpad = { display = 3732, model = "character\\human\\male\\humanmale_hd.m2", scale = 1, icon = "interface\\icons\\inv_misc_bandana_03" }, -- CDI -> CMD; character\human\male\humanmale_hd.m2
+        festivalRam = { display = 10000, model = "creature\\ram\\ram.m2", scale = 1, icon = "interface\\icons\\ability_mount_mountainram" }, -- CDI -> CMD; creature\ram\ram.m2
         earthElemental = { display = 69, model = "creature\\elementalearth\\elementalearth.m2", scale = 1, icon = "interface\\icons\\spell_nature_earthelemental_totem" }, -- CDI -> CMD; creature\elementalearth\elementalearth.m2
         airElemental = { display = 5187, model = "creature\\airelemental\\airelemental.m2", scale = 1, icon = "interface\\icons\\spell_nature_invisibilitytotem" }, -- CDI -> CMD; creature\airelemental\airelemental.m2
         skeleton = { display = 158, model = "creature\\skeleton\\skeleton.m2", scale = 1, icon = "interface\\icons\\spell_shadow_raisedead" }, -- CDI -> CMD; creature\skeleton\skeleton.m2
@@ -792,6 +820,14 @@ ns.AssetIds = {
         shadowforgeDigger = "interface\\icons\\inv_pick_03", -- CASC file 134709
         amnennarPhylactery = "interface\\icons\\inv_misc_rune_07", -- CASC file 134420
         platesOfUldaman = "interface\\icons\\inv_misc_stonetablet_11", -- CASC file 134465
+        rabbit = "interface\\icons\\inv_misc_rabbit_2", -- CASC file 254858
+        chicken = "interface\\icons\\inv_chicken2_white", -- CASC file 2027866
+        cupid = "interface\\icons\\inv_valentinescandy", -- CASC file 135451
+        kitten = "interface\\icons\\ability_hunter_pet_cat", -- CASC file 132185
+        ram = "interface\\icons\\ability_mount_mountainram", -- CASC file 132248
+        iceGiant = "interface\\icons\\spell_frost_frozencore", -- CASC file 135851
+        flamekeeper = "interface\\icons\\inv_cape_special_midsummer_d_01", -- CASC file 5735058
+        apothecary = "interface\\icons\\inv_valentineperfumebottle", -- CASC file 135447
     },
     textures = {
         dialogBorder = "interface\\dialogframe\\ui-dialogbox-border", -- CASC file 131072

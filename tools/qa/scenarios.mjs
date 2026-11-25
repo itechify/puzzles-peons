@@ -10101,7 +10101,7 @@ const eventsScenario = (ctx, scale) => {
   // Winter Veil, across New Year, and the Lunar Festival by the lunar new year (2027: Feb 6).
   for (const [t, want, what] of [[evAt(2026, 12, 15), '', 'Dec 15'], [evAt(2026, 12, 16), 'Winter Veil', 'Dec 16'],
     [evAt(2027, 1, 2), 'Winter Veil', 'Jan 2'], [evAt(2027, 1, 3), '', 'Jan 3'], [evAt(2027, 2, 4), '', 'Feb 4'],
-    [evAt(2027, 2, 5), 'Lunar Festival', 'Feb 5'], [evAt(2027, 2, 19), 'Lunar Festival', 'Feb 19'], [evAt(2027, 2, 20), '', 'Feb 20']]) {
+    [evAt(2027, 2, 5), 'Lunar Festival', 'Feb 5'], [evAt(2027, 2, 19), 'Lunar Festival', 'Feb 19'], [evAt(2027, 2, 23), '', 'Feb 23']]) {
     const got = liveAt(t);
     qa.check(got === want, `${what}: ${want || 'no event'} (${got})`);
     if (want) {
@@ -10116,6 +10116,130 @@ const eventsScenario = (ctx, scale) => {
 };
 scenario('events', "SEASONAL EVENTS (#73) through the real UI: each festival shows only inside its window and arrives at the reset on its own, its banner beside the daily one, its panel and stages, a stage won on the festival's painted stage that pays its yearly Candle and gift and opens the next, and a dungeon that stops starting when the festival leaves", (ctx) => eventsScenario(ctx, 1));
 scenario('eventsSmall', 'the same at UI scale 0.64', (ctx) => eventsScenario(ctx, 0.64));
+
+// #94: six more holidays (Content/Events2.lua) through the real UI. Each festival shows only inside its WoW window (the
+// date rules in Core/Events.lua), its banner and panel list the three stages and the limited recruit, Start plays it on
+// its own painted stage, and when two festivals run together (the Lunar Festival with Love is in the Air, Noblegarden with
+// Children's Week) the banner wears a "+1" and the panel switches between them.
+const EV94 = [
+  // key, banner name, [stage names], recruit, days [before, first, last, after] (null: that end is inside an overlap), dungeon, first stage
+  ['love_is_in_the_air', 'Love in the Air', ['The Apothecarium', 'Perfume Cellar', "The Laboratory"], 'Peddlefeet',
+    [evAt(2029, 2, 4), evAt(2029, 2, 5), null, null], 'event_love_is_in_the_air', 'apothecarium'],
+  ['noblegarden', 'Noblegarden', ['Elwynn Meadow', 'Stonefield Farm', 'The Egg Grove'], 'Noblegarden Bunny',
+    [evAt(2026, 4, 5), evAt(2026, 4, 6), evAt(2026, 4, 13), evAt(2026, 4, 14)], 'event_noblegarden', 'goldshire_meadow'],
+  ['childrens_week', "Children's Week", ['Orphanage Yard', 'The Toy Shop', 'The Play Field'], 'Mechanical Squirrel',
+    [evAt(2026, 4, 26), evAt(2026, 4, 27), evAt(2026, 5, 4), evAt(2026, 5, 5)], 'event_childrens_week', 'orphanage_yard'],
+  ['midsummer', 'Midsummer', ['The Bonfire Hills', 'The Melt Pool', "Ahune's Throne"], 'Festival Flamekeeper',
+    [evAt(2026, 6, 20), evAt(2026, 6, 21), evAt(2026, 7, 5), evAt(2026, 7, 6)], 'event_midsummer', 'bonfire_hills'],
+  ['brewfest', 'Brewfest', ['The Distillery', 'Festival Tent', 'Direbrew Hollow'], 'Brewfest Ram',
+    [evAt(2026, 9, 19), evAt(2026, 9, 20), evAt(2026, 10, 6), evAt(2026, 10, 7)], 'event_brewfest', 'thunderbrew_distillery'],
+  ['pilgrims_bounty', "Pilgrim's", ['The Cranberry Bog', 'The Pumpkin Patch', 'The Feast Table'], 'Plump Turkey',
+    [evAt(2026, 11, 21), evAt(2026, 11, 22), evAt(2026, 11, 29), evAt(2026, 11, 30)], 'event_pilgrims_bounty', 'cranberry_bog'],
+];
+const events94Scenario = (ctx, scale) => {
+  const qa = ctx.make({ seed: 9410 + (scale === 1 ? 0 : 7), uiScale: scale, anim: 'minimal', serverTime: evAt(2029, 2, 4) });
+  qa.chooseStarter('peon');
+  const EB = `${HOME}.eventBanner`, DB = `${HOME}.dailyBanner`, EP = `${HOME}.eventPanel`;
+  const eventTitle = () => plain(qa.lua1(`return ${EB}:IsVisible() and ${EB}.title:GetText() or ""`));
+  const badge = () => plain(qa.lua1(`return ${EB}:IsVisible() and ${EB}.more:GetText() or ""`));
+  const panelOpen = () => qa.lua1(`return ${EP} ~= nil and ${EP}:IsVisible()`) === true;
+  const openPanel = () => { if (!panelOpen()) qa.clickRegion(EB, 'event banner'); };
+  const rowState = (i) => qa.lua1(`local r = ${EP}.rows[${i}]; return r.name:GetText() .. ":" .. r.start.label:GetText()`);
+  const fits = (expr) => qa.lua1(`local f = ${expr}; return (f:GetStringWidth() or 0) <= f:GetWidth() + 0.5`) === true;
+  const liveAt = (t) => { qa.w.setServerTime(t); toHome(qa); return eventTitle(); };
+  const abandon = () => {
+    qa.lua1('PP_NS.Game.abandonRun(PuzzlesPeonsDB); PP_NS.Game.ackResult(PuzzlesPeonsDB); PP_NS.UI.Show("home"); return 1');
+    toHome(qa);
+  };
+  qa.lua1(`local p = PuzzlesPeonsDB.profile; p.tutorial.drag = true; p.tutorial.helperHint = true
+    for _, k in ipairs({ "elwynn", "westfall" }) do p.dungeons[k] = { unlocked = true, clears = 1 }; PP_NS.Stages.markCleared(p.dungeons[k], k) end
+    p.dungeons.ragefire = { unlocked = true, clears = 0 }; PP_PROBE.setLevels(20); return 1`);
+  toHome(qa);
+  qa.check(eventTitle() === '', 'a day with no festival: no event banner');
+  let played = null;
+  for (const [key, name, stages, recruit, edges, dungeon, firstStage] of EV94) {
+    const [before, first, last, after] = edges;
+    qa.check(liveAt(before) === '', `${key}: the day before its window has no banner`);
+    const got = liveAt(first);
+    qa.check(got.startsWith(name), `${key}: the first day shows "${name}" (${got})`);
+    qa.check(badge() === '', `${key}: a lone festival has no +1 badge`);
+    if (last) {
+      qa.check(liveAt(last).startsWith(name), `${key}: its last day still shows it`);
+      qa.check(liveAt(after) === '', `${key}: the day after its window it has left`);
+      liveAt(first);
+    }
+    qa.check(fits(`${EB}.title`) && fits(`${DB}.title`), `${key}: both banner names fit`);
+    checkHomeLayout(qa, `home with the ${key} banner`);
+    openPanel();
+    qa.check(panelOpen(), `${key}: the banner opens the panel`);
+    qa.check(rowState(1) === `${stages[0]}:Start` && rowState(2) === `${stages[1]}:Locked` && rowState(3) === `${stages[2]}:Locked`,
+      `${key}: three stages, the first open (${rowState(1)} ${rowState(2)} ${rowState(3)})`);
+    qa.check(qa.lua1(`return ${EP}.recruitText:GetText()`).includes(recruit), `${key}: the panel shows ${recruit}`);
+    qa.check(/Candle/.test(plain(qa.lua1(`return ${EP}.rows[1].detail:GetText()`))), `${key}: the first stage says what it pays this year`);
+    for (let i = 1; i <= 3; i++) qa.check(fits(`${EP}.rows[${i}].detail`) && fits(`${EP}.rows[${i}].name`), `${key}: stage row ${i} fits`);
+    qa.check(fits(`${EP}.gift`) && fits(`${EP}.name`), `${key}: the gift line and the title fit`);
+    qa.check(qa.lua1(`return ${EP}.other:IsShown()`) === false, `${key}: no switch button for a lone festival`);
+    qa.hoverSweep();
+    qa.unhover();
+    // Start plays the festival's painted stage.
+    qa.clickRegion(`${EP}.rows[1].start`, `${firstStage} Start`);
+    qa.advance(1500);
+    qa.check(qa.screen() === 'battle' && qa.lua1('return PuzzlesPeonsDB.run.dungeon') === dungeon, `${key}: Start plays the event`);
+    const look = qa.lua1(`local S = PP_NS.Screens.battle._state(); local o = {}
+      for li, l in ipairs(S.layers) do o[li] = (l.tex:match("([%w_]+)$") or "?") end return (S.layersPainted and "painted:" or "fallback:") .. table.concat(o, ",")`);
+    qa.check(look === `painted:${key}_far,${key}_mid,${key}_floor`, `${key} has its own painted stage (${look})`);
+    if (key === 'brewfest') {
+      const r = qa.playRun({ stats: ctx.stats });
+      played = r;
+      qa.check(r.result === 'victory', `Brewfest's first stage is won (${r.result})`);
+      qa.check(qa.lua1(`local r = PuzzlesPeonsDB.lastResult; local ev, fc = 0, 0
+        for _, g in ipairs(r.currency and r.currency.grants or {}) do if g.source == "event" then ev = ev + g.amount elseif g.source == "firstClear" then fc = fc + g.amount end end
+        return ev == 1 and fc == 0 and r.eventGift ~= nil and r.unlockedStage == "festival_grounds"`) === true,
+        'the win pays the yearly event Candle, the Brewfest prize, and opens the next stage');
+      qa.check(qa.containing('Brewfest Prize:').length > 0, 'Results names the Brewfest Prize');
+      qa.leaveResults('Continue');
+      toHome(qa);
+    } else {
+      abandon();
+    }
+  }
+  // Two festivals at once: the Lunar Festival (2027: Feb 5 to 19) with Love is in the Air (Feb 8 to 22), and the end of
+  // Noblegarden with the start of Children's Week in 2038 (Easter Apr 25: Noblegarden to May 3; Children's Week from May 3).
+  for (const [t, a, b, bName, bDungeon, bStage, what] of [
+    [evAt(2027, 2, 10), 'Lunar Festival', 'Love in the Air', 'Love is in the Air', 'event_love_is_in_the_air', 'apothecarium', 'Feb 10 2027'],
+    [evAt(2038, 5, 3), 'Noblegarden', "Children's Week", "Children's Week", 'event_childrens_week', 'orphanage_yard', 'May 3 2038']]) {
+    const got = liveAt(t);
+    qa.check(got.startsWith(a), `${what}: the first festival leads the banner (${got})`);
+    qa.check(badge() === '+1', `${what}: the banner wears a +1 (${badge()})`);
+    qa.check(qa.tipOf(EB).includes(bName), `${what}: its tooltip names the other festival`);
+    qa.unhover();
+    checkHomeLayout(qa, `home with two festivals on ${what}`);
+    openPanel();
+    qa.check(panelOpen() && qa.lua1(`return ${EP}.other:IsShown()`) === true, `${what}: the panel has a switch`);
+    qa.check(/^Also:/.test(plain(qa.lua1(`return ${EP}.other.label:GetText()`))), `${what}: the switch names the other festival`);
+    qa.check(fits(`${EP}.other.label`), `${what}: the switch label fits`);
+    qa.hoverSweep();
+    qa.unhover();
+    qa.clickRegion(`${EP}.other`, 'the switch');
+    const shown = plain(qa.lua1(`return ${EP}.name:GetText()`));
+    qa.check(panelOpen() && shown === bName, `${what}: the panel shows ${bName} (${shown})`);
+    qa.check(eventTitle().startsWith(b), `${what}: the banner follows (${eventTitle()})`);
+    qa.check(fits(`${EP}.rows[1].detail`) && fits(`${EP}.gift`), `${what}: the second festival's panel fits`);
+    // The second festival starts too, on its own stage.
+    qa.clickRegion(`${EP}.rows[1].start`, `${bStage} Start`);
+    qa.advance(1500);
+    qa.check(qa.screen() === 'battle' && qa.lua1('return PuzzlesPeonsDB.run.dungeon') === bDungeon, `${what}: ${bName} starts from the switched panel`);
+    abandon();
+    // The switch goes back to the first.
+    openPanel();
+    qa.clickRegion(`${EP}.other`, 'the switch back');
+    qa.check(plain(qa.lua1(`return ${EP}.name:GetText()`)) !== bName, `${what}: the switch goes back`);
+    qa.checkIdle(`home idle with two festivals on ${what}`);
+  }
+  ctx.info.push(`Brewfest stage ${played ? played.moves : 0} moves`);
+};
+scenario('events94', "SIX MORE HOLIDAYS (#94) through the real UI: Love is in the Air, Noblegarden, Children's Week, Midsummer, Brewfest and Pilgrim's Bounty each show inside their WoW window only, with their banner, three-stage panel and limited recruit, start on their own painted stage, and a stage won pays its Candle and gift; two festivals at once get a +1 badge and a panel switch", (ctx) => events94Scenario(ctx, 1));
+scenario('events94Small', 'the same at UI scale 0.64', (ctx) => events94Scenario(ctx, 0.64));
 
 scenario('bountiesFeats', 'weekly posters and Feats through Home, real clears, an achievement alert and the server reset', (ctx) => {
   const qa = ctx.make({ seed: 6804 });

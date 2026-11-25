@@ -2323,6 +2323,202 @@
       "icon": "mechanical",
       "npc": 4251,
       "display": 10318
+    },
+    {
+      "key": "apothecaryHelbrim",
+      "name": "Apothecary Helbrim",
+      "icon": "apothecary",
+      "npc": 3390,
+      "display": 1965
+    },
+    {
+      "key": "apothecaryJohaan",
+      "name": "Apothecary Johaan",
+      "icon": "apothecary",
+      "npc": 1518,
+      "display": 1565
+    },
+    {
+      "key": "apothecaryRenferrel",
+      "name": "Apothecary Renferrel",
+      "icon": "apothecary",
+      "npc": 1937,
+      "display": 1661
+    },
+    {
+      "key": "apothecaryLydon",
+      "name": "Apothecary Lydon",
+      "icon": "apothecary",
+      "npc": 2216,
+      "display": 1660
+    },
+    {
+      "key": "apothecaryFaranell",
+      "name": "Master Apothecary Faranell",
+      "icon": "apothecary",
+      "npc": 2055,
+      "display": 1680
+    },
+    {
+      "key": "chemistCuely",
+      "name": "Chemist Cuely",
+      "icon": "apothecary",
+      "npc": 8390,
+      "display": 7597
+    },
+    {
+      "key": "peddlefeet",
+      "name": "Kwee Q. Peddlefeet",
+      "icon": "cupid",
+      "npc": 16075,
+      "display": 15990
+    },
+    {
+      "key": "spottedRabbit",
+      "name": "Spotted Rabbit",
+      "icon": "rabbit",
+      "npc": 7559,
+      "display": 6302
+    },
+    {
+      "key": "cottontailRabbit",
+      "name": "Cottontail Rabbit",
+      "icon": "rabbit",
+      "npc": 7558,
+      "display": 4626
+    },
+    {
+      "key": "theGoodRabbit",
+      "name": "The Good Rabbit",
+      "icon": "rabbit",
+      "npc": 14886,
+      "display": 328
+    },
+    {
+      "key": "theEvilRabbit",
+      "name": "The Evil Rabbit",
+      "icon": "rabbit",
+      "npc": 18078,
+      "display": 4626
+    },
+    {
+      "key": "megaRabbit",
+      "name": "Mega Rabbit",
+      "icon": "rabbit",
+      "npc": 1757,
+      "display": 328
+    },
+    {
+      "key": "farmChicken",
+      "name": "Farm Chicken",
+      "icon": "chicken",
+      "npc": 9256,
+      "display": 304
+    },
+    {
+      "key": "wildTurkey",
+      "name": "Ancona Chicken",
+      "icon": "chicken",
+      "npc": 7394,
+      "display": 5369
+    },
+    {
+      "key": "gobblerGus",
+      "name": "Prairie Chicken",
+      "icon": "chicken",
+      "npc": 7392,
+      "display": 304
+    },
+    {
+      "key": "mechanicalChicken",
+      "name": "Mechanical Chicken",
+      "icon": "mechanical",
+      "npc": 8376,
+      "display": 7920
+    },
+    {
+      "key": "mechanicalSquirrel",
+      "name": "Mechanical Squirrel",
+      "icon": "mechanical",
+      "npc": 2671,
+      "display": 7937
+    },
+    {
+      "key": "rustyHarvestGolem",
+      "name": "Rusty Harvest Golem",
+      "icon": "mechanical",
+      "npc": 480,
+      "display": 514
+    },
+    {
+      "key": "commonKitten",
+      "name": "Common Kitten",
+      "icon": "kitten",
+      "npc": 9937,
+      "display": 9990
+    },
+    {
+      "key": "battleChicken",
+      "name": "Battle Chicken",
+      "icon": "mechanical",
+      "npc": 8836,
+      "display": 6909
+    },
+    {
+      "key": "mechanicalDragonling",
+      "name": "Mechanical Dragonling",
+      "icon": "mechanical",
+      "npc": 2678,
+      "display": 4465
+    },
+    {
+      "key": "iceGiant",
+      "name": "Ice Giant",
+      "icon": "iceGiant",
+      "npc": 10985,
+      "display": 10041
+    },
+    {
+      "key": "festivalFlamekeeper",
+      "name": "Festival Flamekeeper",
+      "icon": "flamekeeper",
+      "npc": 16788,
+      "display": 16334
+    },
+    {
+      "key": "darkIronDwarf",
+      "name": "Dark Iron Dwarf",
+      "icon": "darkIron",
+      "npc": 1051,
+      "display": 825
+    },
+    {
+      "key": "darkIronRaider",
+      "name": "Dark Iron Raider",
+      "icon": "darkIron",
+      "npc": 2149,
+      "display": 3451
+    },
+    {
+      "key": "darkIronAmbusher",
+      "name": "Dark Iron Ambusher",
+      "icon": "darkIron",
+      "npc": 1981,
+      "display": 3452
+    },
+    {
+      "key": "drunkenFootpad",
+      "name": "Drunken Footpad",
+      "icon": "defias",
+      "npc": 2440,
+      "display": 3732
+    },
+    {
+      "key": "festivalRam",
+      "name": "Ram",
+      "icon": "ram",
+      "npc": 2098,
+      "display": 10000
     }
   ],
   "icons": {
@@ -2478,7 +2674,15 @@
     "stonevaultBrawler": "inv_mace_15",
     "shadowforgeDigger": "inv_pick_03",
     "amnennarPhylactery": "inv_misc_rune_07",
-    "platesOfUldaman": "inv_misc_stonetablet_11"
+    "platesOfUldaman": "inv_misc_stonetablet_11",
+    "rabbit": "inv_misc_rabbit_2",
+    "chicken": "inv_chicken2_white",
+    "cupid": "inv_valentinescandy",
+    "kitten": "ability_hunter_pet_cat",
+    "ram": "ability_mount_mountainram",
+    "iceGiant": "spell_frost_frozencore",
+    "flamekeeper": "inv_cape_special_midsummer_d_01",
+    "apothecary": "inv_valentineperfumebottle"
   },
   "sounds": {
     "nagaAggro": "sound/creature/naga/nagaaggro.ogg",
@@ -2604,6 +2808,15 @@
     "tornFinTidehunter": "#88: the Murloc Tidehunter display (1079) under its Hillsbrad name.",
     "tornFinMuckdweller": "#88: Cookie's display (1305) under its Hillsbrad name.",
     "gravelsnoutSurveyor": "#88: the Gravelsnout Surveyor's own display (774), already shipped for another kobold.",
-    "colonelKurzen": "#88: humanmalewarriorheavy.m2, a new mesh (Kurzen's Compound). Framing and animations need a client check."
+    "colonelKurzen": "#88: humanmalewarriorheavy.m2, a new mesh (Kurzen's Compound). Framing and animations need a client check.",
+    "peddlefeet": "#94: Kwee Q. Peddlefeet, the Valentine cupid (Classic NPC 16075), cupid.m2 with the goblin cupid skin. Love is in the Air's recruit.",
+    "apothecaryFaranell": "#94: Apothecary Hummel has no display row in this client's Classic reference; he wears Master Apothecary Faranell's Forsaken display. Baxter wears Renferrel's, Frye Lydon's. The HD humanoids need a client check.",
+    "apothecaryHelbrim": "#94: Forsaken apothecary displays (scourgemale_hd) for Hummel's crew. The HD humanoids need a client check.",
+    "iceGiant": "#94: Ahune, the Frost Lord has no display row in this client; he wears the Ice Giant (mountaingiant.m2, tundragiant skin).",
+    "darkIronDwarf": "#94: Coren Direbrew, Ursula and the Dark Iron brewers wear Dark Iron dwarf displays (dwarfmale_hd). The HD humanoids need a client check.",
+    "wildTurkey": "#94: no turkey display row exists (turkey.m2 has a model row but no CreatureDisplayInfo row, the Headless Horseman's case); the wild turkeys wear the Ancona Chicken's black chicken display, Old Tom and Gobbler Gus the Prairie Chicken's.",
+    "festivalRam": "#94: the Brewfest Ram wears the Ram NPC's display (ram.m2).",
+    "theGoodRabbit": "#94: Noblegarden's bunny is The Good Rabbit (white rabbit.m2); the Evil Rabbit and Cottontail share the brown skin.",
+    "mechanicalSquirrel": "#94: Children's Week's recruit and its toys. Tiny models (rabbits, chickens, squirrels) need a framing check in the client."
   }
 }

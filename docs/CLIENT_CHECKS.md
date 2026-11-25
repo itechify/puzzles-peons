@@ -835,6 +835,40 @@ Results, at UI scale 1.0 and 0.64).
       (`tests/events_ledger_test.lua`). On the client: log in right after a reset and check `/dump PuzzlesPeonsDB.profile.ledger`
       shows `offset` as the realm's reset (seconds after 00:00 UTC), and a second open that day does not stamp.
 
+
+## Six more holidays (#94)
+
+Emulator coverage: scenarios `events94` and `events94Small` (each festival's window edges, banner, panel, limited recruit, first
+stage on its painted stage, a Brewfest win paying its Candle and gift, and the two overlap days with the +1 badge and the panel
+switch); `tools/qa/shots_events94.mjs` (every festival's Home, panel, first stage, boss floor and Results, and both overlaps, at UI
+scale 1.0 and 0.64); `tests/events2_test.lua` (the date rules against every announced window, the overlaps for 2024 to 2040, the
+Candles and the twists).
+
+- [ ] The server's date and the daily reset put each festival on the same days as the game's own calendar on a real realm:
+      Love is in the Air (a Monday for 14 days, the first Monday on or after Feb 3), Noblegarden (the Monday after Easter for a week),
+      Children's Week (a Monday for 7 days, the first on or after Apr 27), Midsummer (Jun 21 to Jul 5), Brewfest (Sep 20 to Oct 6) and
+      Pilgrim's Bounty (the Sunday before Thanksgiving to the Sunday after). The rules were fitted to retail's announced dates; Classic
+      and a hotfixed year can differ by a day or a week. Compare against the in-game calendar (`C_Calendar`) once a year.
+- [ ] The icons load: `INV_Holiday_HearthstoneLoveIsInTheAir`, `INV_Holiday_HearthstoneNoblegarden`, `Achievement_WorldEvent_ChildrensWeek`,
+      `INV_Holiday_HearthstoneMidsummerFireFestival`, `INV_Holiday_HearthstoneBrewfest`, `INV_Thanksgiving_Turkey`, the gift icons and every
+      enemy and action icon in `Content/Events2.lua` (every path is in the client's listfile).
+- [ ] New meshes and displays render and animate: the Forsaken apothecaries (scourgemale_hd; Faranell, Renferrel, Lydon, Helbrim,
+      Johaan, Cuely), Peddlefeet (cupid), the rabbits (The Evil, Good and Mega Rabbit, Spotted and Cottontail), the chickens (Farm,
+      Ancona and Prairie, which stand in for the wild turkeys), the Mechanical Chicken, Squirrel and Dragonling, the Rusty Harvest Golem,
+      the Battle Chicken, the Ice Giant (Ahune's stand-in), the Festival Flamekeeper (taurenfemale_hd), the Dark Iron dwarves (dwarfmale_hd,
+      Coren Direbrew's stand-in), the Drunken Footpad and the Ram. Check each one's outfit, size and framing in the enemy slot and on the
+      card: the rabbits, chickens and squirrel are tiny meshes and may need a larger display scale than the other models.
+- [ ] Hummel, Baxter and Frye, Ahune, Coren Direbrew and the turkeys are stand-ins (no display row in this client for them); decide whether
+      the stand-ins are acceptable on screen.
+- [ ] Each festival's painted stage keeps hit numbers and intents readable at UI scale 1.0 and 0.64 (the Midsummer bonfire and Brewfest's
+      amber beams are the brightest).
+- [ ] Love is in the Air's Perfume Spray turns Frost orbs into Hearts and Cologne Cloud blights orbs; Brewfest's Hops Haze spins four orbs
+      and Keg Toss lands bombs; Midsummer's Ice Block locks orbs and Keeper's Flame turns Frost orbs to Fire; Noblegarden's Egg Hunt hides
+      five orbs; Pilgrim's Bounty's Bountiful Table turns Nature orbs into Hearts. Check each plays its board effect and its announcement.
+- [ ] With the Lunar Festival and Love is in the Air both live (about 140 days of 2024 to 2040) the banner shows the Lunar Festival with a "+1"
+      over its icon, its tooltip names Love is in the Air, and the panel's "Also: ..." button swaps the panel and the banner. Check the
+      button's label fits at UI scale 0.64.
+
 ## Release and the Commendation Quartermaster (#74), and wave 6
 
 Emulator coverage: scenario `commendations` (single and bulk release with protection and confirmation, a purchase, the

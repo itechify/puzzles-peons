@@ -53,6 +53,8 @@ module's docstring describes its layers:
   scarlet_cathedral.py  Scarlet Monastery, Cathedral (#85): the nave's columns and vaults, the great stained-glass window
   scarlet_kit.py        the four wings' shared palette, sunburst, banners, candles and floors
   hillsbrad.py ... thousand_needles.py   the zones for levels 25 to 40 (#88); each module's docstring describes it
+  love_is_in_the_air.py, noblegarden.py, childrens_week.py, midsummer.py, brewfest.py, pilgrims_bounty.py
+                      the six holidays of #94 (Content/Events2.lua); each module's docstring describes it
 
 How it tiles: each layer is painted at 2x on a canvas three tiles wide, every element drawn once per tile, and
 noise comes from grids repeated per tile, so every blur, bevel and resample sees the wrapped neighbourhood. The
@@ -82,7 +84,9 @@ DUNGEONS = ["deadmines", "elwynn", "westfall", "shadowfang", "blackfathom", "gno
             # #86: the Downs' frozen crypt and the Titan vault
             "razorfen_downs", "uldaman",
             # #88: the zones for levels 25 to 40 (Content/ZonesC.lua, Content/ZonesD.lua)
-            "hillsbrad", "arathi", "stranglethorn", "ashenvale", "stonetalon", "thousand_needles"]
+            "hillsbrad", "arathi", "stranglethorn", "ashenvale", "stonetalon", "thousand_needles",
+            # #94: six more holiday events (Content/Events2.lua)
+            "love_is_in_the_air", "noblegarden", "childrens_week", "midsummer", "brewfest", "pilgrims_bounty"]
 
 
 def wanted(key, only):

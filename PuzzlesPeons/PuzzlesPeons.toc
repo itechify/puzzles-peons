@@ -77,6 +77,8 @@ Content\ScarletMonastery.lua
 Content\ZonesC.lua
 Content\ZonesD.lua
 Content\Events.lua
+# #94: six more holidays on the same framework (Love is in the Air, Noblegarden, Children's Week, Midsummer, Brewfest, Pilgrim's Bounty)
+Content\Events2.lua
 Content\TeamBadges.lua
 Content\Evolutions.lua
 Content\DownsUldaman.lua

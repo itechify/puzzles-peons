@@ -840,11 +840,11 @@ dungeons and Feats, 46 before stages and rank). Wave 7 added 30: Wailing Caverns
 Wave 9's Scarlet Monastery (#85) adds 35: four first clears (12), sixteen medals (16) and seven lead-up stages (7).
 Razorfen Downs and Uldaman (#86) add 20: two first clears (6), eight medals (8) and six lead-up stages (6).
 Old profiles that cleared the predecessor find the next dungeon open and can still earn every first clear in it.
-The addon can pay up to 51 per week: 32 from the sixteen Heroics, 14 from the first win of each day, 1 from a new Proving Grounds best, 3 from bounties and 1 from the Innkeeper's Ledger (#73). In a week with a holiday event live it can pay up to 4 more, one event's stages; each event pays its 4 once per event year, 12 a year for the three.
+The addon can pay up to 51 per week: 32 from the sixteen Heroics, 14 from the first win of each day, 1 from a new Proving Grounds best, 3 from bounties and 1 from the Innkeeper's Ledger (#73). In a week with a holiday event live it can pay up to 4 more, one event's stages (up to 8 on the few days two festivals overlap); each event pays its 4 once per event year, 36 a year for the nine (#73's three and #94's six, see "Six more holidays").
 The ledger and the events repeat, so they add nothing to the one-time total above. Release and the Quartermaster (#74)
 add no Candles at all: they pay and spend Commendations, a currency of their own. So the totals after wave 6 were 123 once
 and 35 a week; with Wailing Caverns (#76) and Razorfen Kraul (#77) they were 153 once and 39 a week. Wave 9 makes them 233 once
-and 51 a week, plus up to 4 in a festival week: the Scarlet Monastery's four wings (#85) add 35 once and 8 a week, Razorfen
+and 51 a week, plus up to 4 in a festival week (#94's six more holidays add 24 a year, none to the one-time total or the weekly cap): the Scarlet Monastery's four wings (#85) add 35 once and 8 a week, Razorfen
 Downs and Uldaman (#86) 20 once and 4 a week, and #88's six zones for levels 25 to 40 add 25 once (Hillsbrad, Arathi,
 Stonetalon, Ashenvale and Thousand Needles 4 each, Stranglethorn 5) and nothing weekly.
 Rank and Feat grants sit outside the weekly caps. `tests/stages_test.lua` derives the one-time total from the content, the rank milestones, the
@@ -3553,7 +3553,7 @@ daily reset, with Home open, like a daily dungeon.
 - **Candles.** Each stage's first win of an event year pays 1 Candle, the last stage 2: 4 an event, 12 a year. They go
   through Economy's `event` source, in a weekly family of its own (a guard cap of 8), and are guarded twice: by
   `profile.events[key] = { year, won }` and by a Candle key that lives 400 days. A stage won this year shows a tick. Event
-  stages never pay the one-time first-clear Candle, so the one-time total stays 123 (153 since wave 7). Each stage's first clear (ever) still
+  stages never pay the one-time first-clear Candle, so the one-time total stays 123 (153 since wave 7). #94 adds six more events on the same rules ("Six more holidays" below), 36 a year in all. Each stage's first clear (ever) still
   pays its first-clear XP and gold.
 - **The recruit** is the boss's drop: 100% on the first win of the last stage, then the usual repeat chance. It is
   `limited`: never in the draw pool or the contract list, and the Book lists it (under its festival) once seen, so "See
@@ -3594,3 +3594,97 @@ tables is byte-identical to 6e56bd0.
 
 The last stages play about like a Greater daily (87 to 100%), a little harder for the Kobold squad against Omen. Their XP
 sits a little under the daily tiers at the same levels: an event is for its Candles, gift and recruit.
+
+### Six more holidays (#94)
+
+Six more of WoW's holidays run on the same framework (`Content/Events2.lua`; the window rules are in `Core/Events.lua`), so the
+year has a festival most months. Each is a three-stage dungeon, a limited 3-star recruit, a gift on every win and a Home banner,
+and pays 4 Candles per event year (1, 1 and 2). `ns.EventOrder` lists all nine; its order is also the banner's priority when two
+run at once.
+
+| Event | Window (the rule) | Stages (level): boss | Recruit |
+|---|---|---|---|
+| Love is in the Air | the first Monday on or after Feb 3, for 14 days | The Apothecarium (9): Apothecary Baxter; Perfume Cellar (14): Apothecary Frye; The Laboratory (20): elite Frye, Apothecary Hummel | Peddlefeet (3 stars, Holy/Shadow) |
+| Noblegarden | Easter Monday for a week (Easter + 1 to Easter + 8) | Elwynn Meadow (9): Meadow Thief; Stonefield Farm (14): Mega Rabbit; The Egg Grove (20): elite Mega Rabbit, The Evil Rabbit | Noblegarden Bunny (3 stars, Nature/Holy) |
+| Children's Week | the first Monday on or after Apr 27, for 7 days | Orphanage Yard (9): Rusty Toy Golem; The Toy Shop (14): Battle Chicken; The Play Field (20): elite Rusty Toy Golem, Clockwork Dragonling | Mechanical Squirrel (3 stars, Frost/Nature) |
+| Midsummer Fire Festival | Jun 21 to Jul 5 | The Bonfire Hills (9): Ahunite Coldwave; The Melt Pool (14): Ahunite Frostwind Lord; Ahune's Throne (20): elite Frostwind Lord, Ahune, the Frost Lord | Festival Flamekeeper (3 stars, Fire/Frost) |
+| Brewfest | Sep 20 to Oct 6 | The Distillery (9): Dark Iron Brewmaster; Festival Tent (14): Dark Iron Brewmaiden; Direbrew Hollow (20): elite Brewmaiden, Coren Direbrew | Brewfest Ram (3 stars, Shadow/Fire) |
+| Pilgrim's Bounty | the Sunday before US Thanksgiving to the Sunday after (Thanksgiving - 4 to + 3) | The Cranberry Bog (9): Gobbler Gus; The Pumpkin Patch (14): Patch Watcher; The Feast Table (20): elite Patch Watcher, Old Tom, King of the Flock | Plump Turkey (3 stars, Fire/Nature) |
+
+- **Dates follow WoW's own rules.** Blizzard sets each year's dates by hand, and they differ between retail and Classic. So each window is
+  a rule fitted to every retail window found, not a table of years that would run out. `tests/events2_test.lua` pins every date below:
+  - Love is in the Air: Feb 6 to 20 2023 (a WotLK Classic news item), Feb 5 to 19 2024
+    ([Blizzard](https://worldofwarcraft.blizzard.com/en-us/news/24064535)), Feb 3 to 17 2025 (the last day is
+    [Wowhead's](https://www.wowhead.com/news=371093/last-day-for-love-is-in-the-air-2025-event-ends-feb-17th)), Feb 9 to 23 2026
+    ([Warcraft Wiki](https://warcraft.wiki.gg/wiki/Love_is_in_the_Air)). The wiki's old fixed "Feb 7 to 20" is the 2006 launch.
+  - Noblegarden: Apr 1 to 8 2024 ([Blizzard's weekly news](https://worldofwarcraft.blizzard.com/en-us/news/24078327)), Apr 21 to 28 2025
+    ([Blizzard](https://worldofwarcraft.blizzard.com/en-gb/news/10045863)), Apr 6 to 13 2026
+    ([Warcraft Wiki](https://warcraft.wiki.gg/wiki/Noblegarden)). Each starts the Monday after Western Easter (Mar 31 2024, Apr 20 2025,
+    Apr 5 2026). The wiki's prose says "starts on Easter Sunday", but its own dates and Blizzard's start a day later. Classic runs it on
+    Easter Sunday alone.
+  - Children's Week: Apr 30 to May 7 2018 ([Blizzard](https://worldofwarcraft.blizzard.com/en-gb/news/20732232); the page gives no year; Apr 30 was a Monday in 2018), Apr 29 to May 6 2024 (Icy Veins; Blizzard then extended it a
+    week), Apr 28 to May 5 2025
+    ([Blizzard](https://news.blizzard.com/en-gb/article/24194664/befriend-the-orphans-of-azeroth-during-children-s-week)), Apr 27 to May 4 2026
+    ([Warcraft Wiki](https://warcraft.wiki.gg/wiki/Children%27s_Week)). Classic runs two weeks; we keep retail's one.
+  - Midsummer Fire Festival and Brewfest are fixed dates: Jun 21 to Jul 5 and Sep 20 to Oct 6
+    ([Midsummer](https://warcraft.wiki.gg/wiki/Midsummer_Fire_Festival), [Brewfest](https://warcraft.wiki.gg/wiki/Brewfest); Blizzard's blog
+    gives the same Brewfest dates). Older guides end them a day early (Jul 4, Oct 5).
+  - Pilgrim's Bounty: the last day was Nov 27 in 2022 (Gamewatcher), Nov 19 to 26 2023
+    ([Blizzard](https://worldofwarcraft.blizzard.com/en-us/news/24029405)), Nov 23 to 30 2025 (Warcraft Tavern and Warcraft Secrets; one
+    other guide says Nov 24 to Dec 1), Nov 22 to 29 2026 ([Warcraft Wiki](https://warcraft.wiki.gg/wiki/Pilgrim%27s_Bounty)). Thanksgiving
+    fell on Nov 24 2022, Nov 23 2023, Nov 27 2025 and Nov 26 2026, so each window starts the Sunday before. Older years started on a Monday,
+    Classic starts later in the week, and a Nov 26 to Dec 3 2024 listing is Classic's; we follow the current retail Sunday start.
+  - The rules are weekday, Easter and Thanksgiving arithmetic on the date the daily reset opens (`Events.easter`, `Events.thanksgiving`,
+    `Events.weekdayOnOrAfter`; integer maths only, so Lua 5.1 and the emulator agree). They answer for any year; the Lunar Festival's table
+    ends in 2040. Tests check Easter and Thanksgiving for 1990 to 2060, and each rule's weekday, length and season for 2000 to 2060.
+- **Two festivals at once.** The Lunar Festival and Love is in the Air share about 140 days across 2024 to 2040 (every year but one);
+  Noblegarden and Children's Week share 3 days (2038 is one of those years). A third never joins: `tests/events2_test.lua` walks every day
+  of those years. Home gives the first event in `ns.EventOrder` the banner and puts a "+1" over its icon. The banner's tooltip names the
+  other, and the open panel has an "Also: <other>" button that swaps the panel and the banner to it. Start, the yearly Candles and the gift
+  work for either, and the choice is kept while both run. Two events' 8 Candles fill the event family's weekly guard cap (8) exactly.
+- **Opening, runs, recruits and gifts** are #73's: an event dungeon opens with a Westfall clear, a run carries its event year, and each
+  recruit drops only from its dungeon's last boss (100% on the first win, then the usual repeat chance). A limited recruit shares its boss's
+  main colour, except Ahune (Frost) who drops the Fire Flamekeeper, listed in `tests/content_test.lua` beside the two older exceptions.
+- **Twists** use the enemy actions the game already has, so there is no new board rule, orb type or playback:
+  - Love is in the Air: *Perfume Spray* turns every Frost orb into a Heart (a buff; Hummel opens with it) and *Cologne Cloud* blights 3 orbs
+    (a debuff). Each boss uses one or both.
+  - Noblegarden: *Egg Hunt* hides 5 orbs for two moves, the eggs among the orbs, and the gift is the hunt's bonus gold: 55 gold a floor,
+    over the Lunar Festival's 40. Egg orbs that pay gold from the board would need a new orb type and a payout in the core; this keeps the
+    gold and drops the orb.
+  - Children's Week is the gentle one. Its toys hit for about 20% less than the other events' foes at the same level, its worst effect is a
+    *Confetti Cannon* that dims 3 orbs, and the last boss is a wind-up dragon. The orphans are the setting in each stage's text, not a team
+    mechanic.
+  - Midsummer: Ahune and his Frostwind Lord freeze 3 orbs with *Ice Block*, and the flame-keepers' *Keeper's Flame* turns every Frost orb to
+    Fire. Fire orbs freeing locks on their own would change the lock rule for every dungeon, so any match frees a lock as before.
+  - Brewfest: *Hops Haze* sets 4 orbs spinning for 3 moves (the board is drunk) and *Keg Toss* drops bombs. Coren opens with the haze.
+  - Pilgrim's Bounty: *Bountiful Table* feeds the team by turning every Nature orb into a Heart, and *Cranberry Splat* dims 4 orbs. Old Tom
+    opens with the table.
+- **Displays** (`tools/extract/dungeon_assets.json`, 28 new keys; each is CDI to CMD to a model in this client's files). Not every NPC in the
+  issue has a display here, so: Apothecary Hummel, Baxter and Frye wear Forsaken apothecary displays (Faranell's, Renferrel's and Lydon's);
+  Ahune wears the Ice Giant's; Coren Direbrew and the Dark Iron brewers wear Dark Iron dwarf displays; there is no turkey display row
+  (`turkey.m2` has a model row and no display row, the Headless Horseman's case), so the wild turkeys wear the Ancona and Prairie Chicken
+  displays. Peddlefeet is Classic NPC 16075, Kwee Q. Peddlefeet. Children's Week's toys are Classic NPCs (the Mechanical Chicken, Squirrel
+  and Dragonling, the Rusty Harvest Golem, the Battle Chicken); the Evil, Good and Mega Rabbits and the Ram are their own. The HD humanoids
+  and the tiny models (rabbits, chickens, the squirrel) are a client check.
+- **Scenery.** Six painters in `tools/art/stage/`, through the same three-layer pipeline: `love_is_in_the_air.py` (a rose-lit laboratory
+  yard with flasks and heart garlands), `noblegarden.py` (a Goldshire meadow at dusk with painted eggs), `childrens_week.py` (an orphanage
+  play yard with toys and bunting), `midsummer.py` (a bonfire hill with ribbon poles that meets a glacier wall), `brewfest.py` (a timbered
+  beer hall with kegs and bunting) and `pilgrims_bounty.py` (a long feast table under bare oaks).
+- **Candles: the yearly budget goes from 12 to 36.** Nine events, 4 each. The one-time total stays 233 and the weekly cap stays 51: events
+  repeat, so they sit in the event family, up to 4 in a week with one festival live and up to 8 on the days two overlap.
+
+**Pacing** (`bash tools/sim/par.sh 30 160 "event:"`). The rows are appended after every older row, so each older row is byte-identical
+to 50c8f31. The same three stage teams as #73's events (a Deadmines team at 9, an evolved Shadowfang team at 14, an evolved Blackfathom
+team at 20), on a day inside each window.
+
+| Event: stages at L9, L14, L20 (Murloc / Kobold / Peon win %) | Turns per win |
+|---|---|
+| Love is in the Air: 100 / 100 / 100 each | 5.6 to 7.7, 4.6 to 7.4, 7.6 to 9.6 |
+| Noblegarden: L9 100 each; L14 100 / 100 / 97; L20 100 / 97 / 100 | 5.1 to 7.9, 5.2 to 6.8, 6.8 to 11.8 |
+| Children's Week: 100 / 100 / 100 each | 5.6 to 6.4, 4.4 to 5.6, 6.9 to 9.4 |
+| Midsummer: L9 and L14 100 each; L20 100 / 100 / 97 | 6.2 to 6.9, 5.7 to 6.4, 7.8 to 8.8 |
+| Brewfest: L9 and L14 100 each; L20 100 / 97 / 100 | 6.0 to 7.1, 4.6 to 7.6, 7.2 to 9.9 |
+| Pilgrim's Bounty: L9 97 / 100 / 100; L14 100 each; L20 100 each | 5.9 to 7.4, 4.6 to 8.2, 7.0 to 11.2 |
+
+They sit with #73's three (97 to 100% and a Kobold 83% on Lake Elune'ara). Children's Week plays shortest, as it should: its stages end in
+4.4 to 9.4 turns against 4.6 to 11.8 for the others.

@@ -321,7 +321,8 @@ end)
 -- Lore pass: the recruit that drops is the creature you fought, with its colour (docs/DESIGN.md, Roster). Two drops cross to a
 -- different creature with another main colour; an enemy with the recruit's own key also shares its family.
 T.test("a recruit's main colour matches the enemy it drops from", function()
-  local cross = { murloc_streamrunner = "murloc_forager", rethilgore = "shadowfang_moonwalker" }
+  -- #94: Ahune (Frost) drops the Festival Flamekeeper (Fire), the keeper who lights the fires he comes to put out.
+  local cross = { murloc_streamrunner = "murloc_forager", rethilgore = "shadowfang_moonwalker", ahune = "festival_flamekeeper" }
   for _, key in ipairs(sortedKeys(ns.Enemies)) do
     local e = ns.Enemies[key]
     local c = e.recruit and ns.Creatures[e.recruit]
