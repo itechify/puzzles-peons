@@ -1346,7 +1346,8 @@ scenario('contracts', 'Revision 2 UI on the real core: contract panel locked -> 
   qa.clickText('Team'); qa.advance(200);
   qa.lua1(`${TEAMS}:Select(${low}); return 1`);
   const price = qa.lua1(`return (PP_NS.Game.trainCost(PuzzlesPeonsDB, ${low}))`);
-  qa.check(price === 15 && qa.lua1(`return select(2, PP_NS.Game.trainCost(PuzzlesPeonsDB, ${low}))`) === true, `the core charges the catch-up price for it (${price})`);
+  // #83: priced from the XP curve (a quarter of 0.75 gold per XP at level 1: 5 gold; it was 15).
+  qa.check(price === qa.lua1('return (PP_NS.Progression.trainCost(1, 15))') && qa.lua1(`return select(2, PP_NS.Game.trainCost(PuzzlesPeonsDB, ${low}))`) === true, `the core charges the catch-up price for it (${price})`);
   qa.check(qa.lua1(`return ${TEAMS}.detail.train.label:GetText()`) === `Train ${price}`, 'the Train button shows the catch-up price');
   qa.check(qa.containing('(catch-up price)').length === 1, 'the Train line says "catch-up price"');
   qa.check(/Catch-up price/.test(qa.tipOf(`${TEAMS}.detail.train`)), 'and so does the tooltip');
@@ -1439,12 +1440,12 @@ scenario('norev2', 'a core WITHOUT Revision 2 (functions removed in memory): con
   qa.check(qa.exact('Start').length === 1, 'the dungeon list still works');
   qa.hoverSweep();
   // Team: plain training price and the evolve line from the core's own text.
-  setupTeam(qa, ['murloc_tidehunter', 'murloc_forager', 'murloc_oracle', 'murloc_coastrunner', 'timber_wolf'], 12, 'p.gold = 900');
+  setupTeam(qa, ['murloc_tidehunter', 'murloc_forager', 'murloc_oracle', 'murloc_coastrunner', 'timber_wolf'], 12, 'p.gold = 9000'); // #83: a level costs 5,670 at 12
   qa.mustClickText('Team');
   qa.advance(200);
   qa.lua1(`${TEAMS}:Select(PuzzlesPeonsDB.profile.teams[1][1]); return 1`);
   const label = qa.lua1(`return ${TEAMS}.detail.train.label:GetText()`);
-  qa.check(label === `Train ${qa.lua1('return (PP_NS.Progression.trainCost(12))')}`, `Train shows the plain price (${label})`);
+  qa.check(label === `Train ${qa.lua1('return PP_NS.Util.fmtThousands((PP_NS.Progression.trainCost(12)))')}`, `Train shows the plain price (${label})`);
   qa.check(qa.containing('(catch-up price)').length === 0, 'no catch-up note');
   qa.check(qa.containing('Evolve needs: level 12').length === 1, 'the Evolve line is still the core\'s text');
   qa.check(/Level 12 \(now 12\)/.test(qa.tipOf(`${TEAMS}.detail.evolve`)), `the Evolve tooltip still checks level 12 (${qa.tip()})`);
@@ -2127,7 +2128,8 @@ scenario('supplies', 'Revision 3 shell on the real core: Supplies shop (buy, bri
   qa.check(qa.lua1(`return PuzzlesPeonsDB.profile.collection[${evoUid}].key`) === 'kobold_candlekeeper', 'the leader evolved');
   qa.check(qa.exact('Pick below').length === 0 && qa.exact('Leader').length === 1 && qa.lua1(`return ${TEAMS}.armed == nil`) === true, 'no "Pick below" under the evolved leader: the slot reads "Leader"');
   qa.check(qa.lua1(`return ${NAV}.teamBadge:IsVisible()`) === false, 'the Team badge is gone once nothing can evolve');
-  // Training disarms too.
+  // Training disarms too. #83: gold for a level priced from the XP curve.
+  qa.lua1('PuzzlesPeonsDB.profile.gold = PuzzlesPeonsDB.profile.gold + 100000; PP_NS.UI.Refresh(); return 1');
   qa.clickRegion(`${TEAMS}.slots[2]`, 'team slot 2');
   qa.clickRegion(`${TEAMS}.detail.train`, 'Train');
   qa.check(qa.exact('Pick below').length === 0, 'Train disarms the slot as well');
@@ -3385,10 +3387,12 @@ function newDungeonRun(qa, ctx, key, o) {
         // o.bossPool x the HP pool, at 51% of it: one move crosses half without killing him (#62: a team of six at the x8 cap
         // one-shots several pools, so both bosses get ten; the pool goes back to normal once the phase is seen).
         // #62: the team's HP is topped up too, so the weak moves below get played (the retuned floors leave it under half by now).
+        // #83: 50.3% (it was 51%): Gnomeregan's enemies have x1.25 HP since the long game, and 1% of a tenfold pool was more
+        // than a weak move dealt there, so the fight ran on at ten times his HP and the run was lost before the phase.
         qa.lua1(`local run = PuzzlesPeonsDB.run; run.hp = run.maxHp
-          for _, e in ipairs(run.enemies) do if e.key == "${o.boss}" then e.maxHp = e.maxHp * ${o.bossPool || 1}; e.hp = math.floor(e.maxHp * 0.51) end end
+          for _, e in ipairs(run.enemies) do if e.key == "${o.boss}" then e.maxHp = e.maxHp * ${o.bossPool || 1}; e.hp = math.floor(e.maxHp * 0.503) end end
           PP_NS.Screens.battle._sync(false) return 1`);
-        ctx.info.push(`forced ${o.boss} to 51% of ${o.bossPool || 1}x his HP`);
+        ctx.info.push(`forced ${o.boss} to 50.3% of ${o.bossPool || 1}x his HP`);
       }
       // Weak moves while the team is healthy until the boss's second phase (a strong team ends the floor first).
       const want = qa.lua1(`local run = PuzzlesPeonsDB.run; if run.hp * 2 <= run.maxHp then return false end
@@ -4964,7 +4968,7 @@ scenario('book', 'the Creature Book (#36) through the real UI: a fresh save (fou
     qa.check(hidden >= exp.total - exp.seen, `${at}: ${hidden} creatures are hidden (the retired Skeleton among them)`);
     // The first owned creature is open (the panel is never empty; the Murloc squad before it is unknown).
     qa.check(detailText(qa, 'name') === 'Kobold Geomancer', `${at}: the panel opens on the first owned creature (${detailText(qa, 'name')})`);
-    qa.check(detailText(qa, 'stats1') === 'Lv 1: HP 156  ATK 72  RCV 14' && detailText(qa, 'statsMax') === 'Lv 20: HP 468  ATK 215  RCV 42', `${at}: stats at level 1 and the cap (${detailText(qa, 'stats1')} / ${detailText(qa, 'statsMax')})`);
+    qa.check(detailText(qa, 'stats1') === 'Lv 1: HP 156  ATK 72  RCV 14' && detailText(qa, 'statsMax') === 'Lv 30: HP 632  ATK 290  RCV 57', `${at}: stats at level 1 and the cap (${detailText(qa, 'stats1')} / ${detailText(qa, 'statsMax')})`);
     qa.check(detailText(qa, 'evolve') === 'Evolves into Kobold Candlekeeper.', `${at}: the evolution line (${detailText(qa, 'evolve')})`);
     const evoTip = qa.tipOf(`${BOOK}.detail.evolveHit`);
     qa.check(/^Evolution \| Evolves into Kobold Candlekeeper\. Needs: level 12 \+ Hogger's Trophy Paw \+ 500 gold\./.test(evoTip), `${at}: the evolution tooltip carries the requirement (${evoTip.slice(0, 90)})`);
@@ -5773,8 +5777,10 @@ scenario('candles', 'Candles (#42) through the real UI and emulated world events
     return c.total .. "|" .. m .. "|" .. table.concat(s, ",") .. "|" .. r.adventurerRank.candles`).split('|');
   // The result's Candles include the rank milestone's (Rank.commit's grant is listed with the run's own).
   const runCandles = Number(pay[0]);
-  qa.check(Number(pay[0]) === 3 + Number(pay[1]) + 2 + 1 && pay[3] === '1' && candles(qa) === before + runCandles,
-    `the win paid first clear 3 + ${pay[1]} medals + daily 2 + rank 1 (${pay[2]}; ${before} -> ${candles(qa)})`);
+  // #83: the steeper Rank curve no longer reaches the Rank 5 milestone on this first clear, so the rank's share is what the
+  // result lists (0 here, 1 when a milestone is crossed).
+  qa.check(Number(pay[0]) === 3 + Number(pay[1]) + 2 + Number(pay[3]) && candles(qa) === before + runCandles,
+    `the win paid first clear 3 + ${pay[1]} medals + daily 2 + rank ${pay[3]} (${pay[2]}; ${before} -> ${candles(qa)})`);
   qa.check(qa.screen() === 'results' && candleHeader(qa) === String(candles(qa)), `the results screen's header shows the new balance (${candleHeader(qa)})`);
   qa.advance(1500);
   toast = candleToast(qa);
@@ -7431,7 +7437,7 @@ function upgradesScenario(ctx,uiScale) {
   const qa=ctx.make({uiScale}); qa.chooseStarter('murloc'); openFeatures(qa);
   const uid=qa.lua1(`local p=PuzzlesPeonsDB.profile; local uid=PP_PROBE.give("hogger_ascended",35)
     local e=p.collection[uid]; e.level=PP_NS.Progression.maxLevel(e.key)
-    p.gold=100000; p.items.nature_essence=1000
+    p.gold=10000000; p.items.nature_essence=1000 -- #83/#80: limit breaks and levels past the cap are priced from the XP curve
     p.teams[p.activeTeam]={uid}; p.tutorial.drag=true; return uid`);
   const team='PP_PROBE.screens.team', panel=team+'.upgradePanel';
   const entry=`PuzzlesPeonsDB.profile.collection[${uid}]`;
@@ -7444,7 +7450,7 @@ function upgradesScenario(ctx,uiScale) {
   qa.check(qa.lua1(`return ${entry}.limitBreak`)==null,'cancelling spends nothing');
   qa.clickRegion(panel+'.limit','Unlock +5'); qa.clickTopText('Unlock');
   qa.check(qa.lua1(`return ${entry}.limitBreak`)===5,'first five levels unlocked');
-  qa.check(qa.lua1('return PuzzlesPeonsDB.profile.gold')===99000,'unlock gold charged once');
+  qa.check(qa.lua1('return PuzzlesPeonsDB.profile.gold')===10000000-qa.lua1(`local e=${entry}; return PP_NS.Progression.limitCost({key=e.key,level=e.level}).gold`),'unlock gold charged once');
   qa.clickRegion(panel+'.limit','not at cap');
   qa.check(qa.containing('Reach the current level cap first.').length>0,'next unlock explains level gate');
   for(let i=1;i<=3;i++) qa.clickRegion(`${panel}.rows[${i}].button`,'Add point');
@@ -7548,7 +7554,8 @@ scenario('shop', 'the Candle shop (#45) through the real UI: the Shop tab on Rec
   qa.wheel(`${RECRUIT}.shop`, -1, 4);
   const idolCell = shopCell(qa, 'idol_of_awakening');
   const idolTip = idolCell ? qa.tipOf(`${RECRUIT}.shop.cells[${idolCell}].body`) : '';
-  qa.check(/Also found in play: each floor of a won run has a 75% chance of one, first clears included\./.test(idolTip), `the idol row says how it drops (${idolTip.slice(-140)})`);
+  // #80: one roll a won run (15%, 6% on a lead-up stage or a daily; it was 75% a floor).
+  qa.check(/Also found in play: a won run has a 15% chance of one, 6% on a lead-up stage or a daily, first clears included\./.test(idolTip), `the idol row says how it drops (${idolTip.slice(-140)})`);
   qa.unhover();
   qa.wheel(`${RECRUIT}.shop`, 1, 12);
 
@@ -8317,7 +8324,9 @@ function review52Scenario(ctx, uiScale) {
   qa.advance(150);
   const panel = `${TEAMS}.upgradePanel`;
   const material = plain(qa.lua1(`return ${panel}.material:GetText()`));
-  qa.check(/23\s+4\s+1036\s+0\s+112$/.test(material.replace(/\n/g, ' ')), `${at}: the Upgrades panel shows all five material counts (${material.replace(/\n/g, ' / ')})`);
+  // #80: the Feats this set-up earns pay Cinder Shards (the leader's colour), so the Fire count is read from the bag.
+  const fireHeld = qa.lua1('return PuzzlesPeonsDB.profile.items.fire_essence or 0');
+  qa.check(new RegExp(`${fireHeld}\\s+4\\s+1036\\s+0\\s+112$`).test(material.replace(/\n/g, ' ')), `${at}: the Upgrades panel shows all five material counts (${material.replace(/\n/g, ' / ')})`);
   const cap = qa.lua1('return PP_NS.Progression.PLUS_MAX');
   const row = plain(qa.lua1(`return ${panel}.rows[1].label:GetText() .. " ; " .. ${panel}.rows[1].cost:GetText() .. " ; " .. ${panel}.limitCost:GetText()`));
   qa.check(row.includes(`HP 0 / ${cap} `) && /1 Wildheart Seed \+ 50 gold/.test(row) && !/essence/i.test(row + material),
@@ -9153,7 +9162,8 @@ scenario('rank65', 'Adventurer Rank, offline Rested, Results and the added loado
   qa.check(qa.screen() === 'results', 'the rested run reaches Results');
   qa.check(qa.lua1(`local r = PuzzlesPeonsDB.lastResult; return r and r.xp == 510 and r.adventurerRank.xp == 680`), '340 base XP pays 510 creature XP and 680 Rank EXP');
   const news = qa.lua1(`return ${RES}.news[1].text:GetText()`) || '';
-  qa.check(news.includes('Adventurer Rank 21!') && news.includes('+1 Candle') && news.includes('+1 supply slot'), `Results shows the rank and milestone reward (${news})`);
+  // #83: the steeper curve stops this run's 680 Rank EXP at Rank 20 (it reached 21 before), the supply milestone's rank.
+  qa.check(news.includes('Adventurer Rank 20!') && news.includes('+1 Candle') && news.includes('+1 supply slot'), `Results shows the rank and milestone reward (${news})`);
   qa.check(qa.tipOf(`${RES}.xpTip`).includes('+680 Adventurer Rank EXP'), 'the XP tooltip explains the Rested award');
   qa.unhover();
   // The Candles line names every Candle the run paid, the rank milestone's too, and its total is the balance rise.
@@ -9376,7 +9386,8 @@ const veteranScenario = (ctx, scale) => {
   const balance0 = qa.lua1('return PP_NS.Economy.balance(PuzzlesPeonsDB)');
   qa.reload(cov); qa.open(); qa.settle();
   qa.check(qa.lua1('return PuzzlesPeonsDB.version') === qa.lua1('return PP_NS.Save.CURRENT'), 'the v9 save migrated');
-  qa.check(qa.lua1('return PuzzlesPeonsDB.profile.adventurerRank.xp') === rankXp, 'the back-fill added no Rank EXP');
+  // #83: save v13 moves a pre-v13 rank onto the new curve (Rank.fromV12, same rank and share); the back-fill adds nothing to it.
+  qa.check(qa.lua1('return PuzzlesPeonsDB.profile.adventurerRank.xp') === qa.lua1(`return (PP_NS.Rank.fromV12(${rankXp}))`), 'the back-fill added no Rank EXP');
   qa.check(qa.lua1('return PP_NS.Economy.balance(PuzzlesPeonsDB)') === balance0, 'and no Candles');
   qa.check(qa.lua1(`local s = PuzzlesPeonsDB.profile.dungeons.elwynn.stages.northshire
     return s.clears == 0 and s.backfilled == true`) === true, 'the stage records are back-filled, not cleared');
@@ -9542,7 +9553,7 @@ const wailing76Scenario = (ctx, scale) => {
     PuzzlesPeonsDB.version = 11; return 1`);
   const balance0 = qa.lua1('return PP_NS.Economy.balance(PuzzlesPeonsDB)');
   qa.reload(cov); qa.open(); qa.settle();
-  qa.check(qa.lua1('return PuzzlesPeonsDB.version') === 12 && qa.lua1('return PP_NS.Save.CURRENT') === 12, 'the v11 save migrated to v12');
+  qa.check(qa.lua1('return PuzzlesPeonsDB.version') === qa.lua1('return PP_NS.Save.CURRENT') && qa.lua1('return PP_NS.Save.CURRENT') >= 12, 'the v11 save migrated to v12 (and on to the current version)');
   qa.check(qa.lua1(`local d = PuzzlesPeonsDB.profile.dungeons.wailing_caverns
     return d ~= nil and d.unlocked == true and d.clears == 0 and d.stages == nil`) === true, 'Wailing Caverns is open, uncleared, with no stage record');
   qa.check(qa.lua1('return PP_NS.Profile.isUnlocked(PuzzlesPeonsDB.profile, "blackfathom")') === true, 'Blackfathom stays open');
@@ -9706,7 +9717,7 @@ const dailyScenario = (ctx, scale) => {
     return r.firstClear == true and fc == 1 and day == 2 and r.contract ~= nil and r.contract.gained == 1 and r.unlocked == nil and #r.medals == 0`) === true,
     'a normal victory: the daily\'s first-clear Candle, the first win of the day and contract progress; no medal or unlock');
   qa.check(qa.lua1(`local n = 0 for _, it in ipairs(PuzzlesPeonsDB.lastResult.items) do if it == "fire_essence" then n = n + 1 end end
-    return n == (PuzzlesPeonsDB.profile.items.fire_essence or 0)`) === true, 'the Cinder Shards dropped are in the bag');
+    return n <= (PuzzlesPeonsDB.profile.items.fire_essence or 0)`) === true, 'the Cinder Shards dropped are in the bag'); // #80: Feats add the leader's colour too
   qa.check(qa.containing('Fire Invasion, Lesser').length > 0, 'Results names the tier');
   qa.leaveResults('Continue');
   qa.check(qa.lua1('return PP_NS.Economy.balance(PuzzlesPeonsDB)') > balance0, 'the Candles arrived');
@@ -10267,6 +10278,9 @@ function kalimdorScenario(ctx, scale) {
     PP_NS.UI.Data.setSectionFolded("dungeon", false)
     PP_PROBE.openDungeon("razorfen_kraul"); PP_NS.UI.Refresh(); return 1`);
   qa.check(qa.lua1('return PP_NS.Profile.isUnlocked(PuzzlesPeonsDB.profile, "barrens")') === true, 'Westfall opens the Barrens');
+  // #83: the Kraul's enemies have x1.2 HP and ATK since the long game; a borrowed helper makes the team of six every balance
+  // row plays with (#62), so the scripted planner still wins the run whose wall, trophy and Heroic this scenario checks.
+  borrowFor(qa, 'murloc_tidecaller', 50);
   if (!qa.startDungeon('razorfen_kraul')) return;
   qa.check(qa.lua1(`return ${BS}.hintKey`) === 'razorfen_kraul', 'the battle explains the thorn walls');
   let testedWall = false;
@@ -10282,7 +10296,7 @@ function kalimdorScenario(ctx, scale) {
     qa.check(qa.lua1('return PuzzlesPeonsDB.run.turn') === turn, 'a drag starting in the wall uses no turn');
   } });
   qa.check(testedWall, 'a natural thorn wall was presented');
-  qa.check(r.result === 'victory', 'Razorfen Kraul won');
+  qa.check(r.result === 'victory', `Razorfen Kraul won (got ${r.result} in ${r.moves} moves, floor ${qa.lua1('local r = PuzzlesPeonsDB.lastResult; return r and r.floor')})`);
   qa.check(qa.lua1(`local res = PuzzlesPeonsDB.lastResult
     return res.unlocked == "gnomeregan" and PuzzlesPeonsDB.profile.items.razorflank_idol == 1`) === true,
     'the first clear awards Razorflank\'s Idol and opens Gnomeregan');
@@ -10358,6 +10372,8 @@ scenario('commendations', 'release single and bulk copies with protection and co
     'the shop displays its own balance');
   qa.check(!qa.lua1(`return ${RECRUIT}.panel:IsVisible()`), 'the Candle draw is hidden in this tab');
   qa.check(!!shopCell(qa, 'gelihast'), 'Gelihast is on sale before reset');
+  // #80: the Idol costs 25 Commendations (6 before), so the three buys take 44: the 25 from the releases and 19 more.
+  qa.lua1('PuzzlesPeonsDB.profile.commendations = PuzzlesPeonsDB.profile.commendations + 19; PP_NS.UI.Refresh(); return 1');
   shopBuy(qa, 'fire_essence');
   shopBuy(qa, 'idol_of_awakening');
   shopBuy(qa, 'harvest_golem');
@@ -10402,7 +10418,7 @@ scenario('longgame83', 'THE LONG GAME (#83, #80) through the real UI: a creature
   qa.clickRegion(`${T}.grid.cells[${cardOf(1)}]`, 'the leader at the cap');
   const line = () => plainText(qa.lua1(`return ${T}.detail.trainLine:GetText()`));
   qa.check(line() === 'Train: at the cap. Limit break: 15,500 gold, Rime Pearl x5.', `the Train line names the limit break (${line()})`);
-  qa.check(qa.lua1(`return ${T}.detail.train:IsEnabled() and 1 or 0`) === 0, 'Train is off at the cap');
+  qa.check(qa.lua1(`return ${T}.detail.train:IsOn() and 1 or 0`) === 0, 'Train is off at the cap');
   qa.hoverRegion(`${T}.detail.train`);
   qa.check(qa.containing('A limit break in Upgrades raises the cap to 35.').length > 0, 'the tooltip says what the limit break does');
   qa.check(qa.containing('It costs 15,500 gold and Rime Pearl x5. You have 2.').length > 0, 'and what it costs and what is held');
