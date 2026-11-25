@@ -810,15 +810,17 @@ else
     end
   end
   -- #86: append each stage and Heroic. Leave every older row's index and encounter seed alone.
+  -- Wave 9 integration: every own member evolved (`evolveAll`, #85's convention for the level-30-plus band). With the
+  -- leader alone evolved, the Kobold squad fielded its 1-star Vermin at its cap of 15 in a level-38 dungeon.
   for _, dungeon in ipairs(LATE_DUNGEONS) do
     for _, starter in ipairs({ "murloc", "kobold", "peon" }) do
       local helper = LATE_RECRUIT[starter]
       for _, st in ipairs(ns.Stages.list(dungeon)) do
         CONFIGS[#CONFIGS + 1] = { starter = starter, dungeon = dungeon, stage = not st.main and st.key or nil,
-          level = st.recommended, helper = helper, evolve = true }
+          level = st.recommended, helper = helper, evolve = true, evolveAll = true }
       end
       CONFIGS[#CONFIGS + 1] = { starter = starter, dungeon = dungeon, heroic = true,
-        level = ns.Dungeons[dungeon].heroic.recommended, helper = helper, evolve = true }
+        level = ns.Dungeons[dungeon].heroic.recommended, helper = helper, evolve = true, evolveAll = true }
     end
   end
   -- #88: the zones for levels 25 to 40, appended so every row above keeps its numbers. Each stage at its recommended

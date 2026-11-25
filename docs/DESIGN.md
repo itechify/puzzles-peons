@@ -1216,7 +1216,7 @@ byte for byte; `TOMES=bench` feeds the bench). Seed 1, 20 one-hour sessions, pla
 
 | Milestone (target) | Kobold | Murloc | Peon |
 |---|---|---|---|
-| Westfall, Ragefire Chasm, the Deadmines (1 to 1.5) | unchanged | unchanged | unchanged |
+| Westfall, Ragefire Chasm, the Deadmines (about 0.5) | unchanged | unchanged | unchanged |
 | Shadowfang Keep (3 to 4) | 3.07 / 3.07 | 3.00 / 3.00 | 3.23 / 3.23 |
 | Wailing Caverns | 4.38 / 4.38 | 4.24 / 4.24 | 4.54 / 4.54 |
 | Blackfathom Deeps, the Stockade (5 to 8) | 5.69, 6.84 / same | 5.23, 6.33 / same | 5.69, 6.73 / same |
@@ -1262,7 +1262,7 @@ Keep. These hour targets for an ordinary player replace #83's (the next section 
 | Milestone | Target (play hours) |
 |---|---|
 | Westfall | under 0.5 |
-| The Deadmines | 1 to 1.5 |
+| The Deadmines | about 0.5 (the wave 8 integration accepted it for the gentle early game; 1 to 1.5 before) |
 | Shadowfang Keep | 3 to 4 |
 | Blackfathom Deeps and the Stockade | 5 to 8 |
 | Gnomeregan and Razorfen Kraul | 8 to 12 |
@@ -2629,7 +2629,8 @@ Stone on its first clear (`docs/research/pad_progression.md` 1.2, 1.3). Each cha
   migration grants nothing, and Rank counts none of it. Each back-filled stage still pays its first clear, with its 1
   Candle, XP, gold and 100% boss recruit, on the player's first real win; that win replaces the mark with a real clear
   and does not announce "Next stage open" again. Home shows these stages as open with "First clear: 1 Candle", as for a
-  new player. A veteran can reach all 173 one-time Candles, including the 31 stage Candles. An open dungeon that was not
+  new player. So a veteran can reach all 233 one-time Candles (71 before wave 4, 102 before the zones, 123 before wave 7, 153 before
+  wave 9), the 38 stage Candles included. An open dungeon that was not
   cleared starts at its first stage. A run in progress plays on as the main stage.
 
 **Home.** A dungeon card shows its progress as a chip at the start of its info line ("Stage 2/4"). The card plays its
@@ -3065,8 +3066,8 @@ The new displays are verified from the local Forever client archive. Zhevra uses
 
 The Scarlet Crusade's monastery in Tirisfal Glades joins the chain after Gnomeregan as four chain dungeons, one per wing,
 in Classic's order: the first of the level-30-plus band (wave 9). Gnomeregan opens the Graveyard, the Graveyard the
-Library, the Library the Armory and the Armory the Cathedral, which ends the chain for now (#86's Razorfen Downs and
-Uldaman follow it at merge). The content, the four dungeon entries included, is in `Content/ScarletMonastery.lua`;
+Library, the Library the Armory and the Armory the Cathedral, which opens #86's Razorfen Downs (wave 9 integration; on
+#85's own branch the Cathedral ended the chain). The content, the four dungeon entries included, is in `Content/ScarletMonastery.lua`;
 `Content/Dungeons.lua` only lists the wings in `ns.DungeonOrder` and points Gnomeregan's `unlock` at the Graveyard. Each
 wing is a stage dungeon like #64's and is tuned against evolved teams with a helper (`hard`).
 
@@ -3106,8 +3107,8 @@ wing is a stage dungeon like #64's and is tuned against evolved teams with a hel
   x9.6 before the x8 cap, under the x10 every lead and helper pair keeps (`tests/balance_test.lua`).
 - **Save.** No version bump: `Profile.repair` opens the Graveyard, at its first stage, for a save with a Gnomeregan clear.
   Nothing is granted and every first clear, Candle, medal and trophy is still to win.
-- **One-time Candles.** 35 more: four first clears (12), sixteen medals (16) and seven lead-up stages (7). The total is 188
-  (see "Candles"), and 47 a week with the four Heroics.
+- **One-time Candles.** 35 more: four first clears (12), sixteen medals (16) and seven lead-up stages (7), and 8 a week
+  from the four Heroics. With #86 and #88 the totals are 233 once and 51 a week (see "Candles").
 - **Displays.** 36 `tools/extract/dungeon_assets.json` rows, each its NPC's Classic ModelId1 read from the local CASC by
   `build_assets.py`; no substitute. The Scarlet humans are HD humanoids; humanfemale_hd (Whitemane, the Beastmaster, the
   Chaplain, the Protector, the Wizard, the Champion), ghost (the Unfettered Spirit), shade (the Haunting Phantasm) and
@@ -3182,9 +3183,8 @@ recruit draw pool holds every recruit from the start, so the new ones change wha
 
 ## Razorfen Downs and Uldaman (#86)
 
-Each has three lead-up stages and a main stage, listed under "Stages inside dungeons." On this branch Gnomeregan opens
-the Downs, and the Downs open Uldaman. At wave 9 integration, the Scarlet Monastery wings go between Gnomeregan and the
-Downs. A save that already cleared the predecessor opens the next dungeon at its first stage with its rewards still to earn.
+Each has three lead-up stages and a main stage, listed under "Stages inside dungeons." The Scarlet Cathedral opens the
+Downs, and the Downs open Uldaman (wave 9 integration; on #86's own branch Gnomeregan opened the Downs). A save that already cleared the predecessor opens the next dungeon at its first stage with its rewards still to earn.
 Uldaman's main stage stays on the Next line until a win, with the same XP replay goal when the team is behind.
 
 - **The Gong.** One Withered Quilguard starts the gong floor. Match 5 or more Holy orbs in a single set to ring the gong

@@ -867,14 +867,16 @@ print(string.format("runs %d (%d won, %d lost), %d turns, %.1f turns a run, %.1f
   stats.turns / math.max(1, stats.runs), stats.runs / (playS / 3600)))
 print("chain first clears at: " .. table.concat(milestones, ", "))
 -- #83: the hour table. Each row is the hour its last dungeon's main stage was first cleared ("-" = not within HOURS).
+-- Wave 9 integration: the wave 8 targets (DESIGN.md "A gentle early curve"), which replaced #83's 0-1, 2-3, 4-6, 6-9 and 9-13.
+-- The Deadmines is "about 0.5", accepted at wave 8 for the gentle early game, so it has no range here.
 local HOUR_TARGETS = {
-  { "Elwynn and Westfall", { "elwynn", "westfall" }, 0, 1 },
+  { "Elwynn and Westfall", { "elwynn", "westfall" }, 0, 0.5 },
   { "Ragefire Chasm", { "ragefire" } },
-  { "The Deadmines", { "deadmines" }, 2, 3 },
-  { "Shadowfang Keep", { "shadowfang" }, 4, 6 },
+  { "The Deadmines (about 0.5)", { "deadmines" } },
+  { "Shadowfang Keep", { "shadowfang" }, 3, 4 },
   { "Wailing Caverns", { "wailing_caverns" } },
-  { "Blackfathom Deeps and the Stockade", { "blackfathom", "stockade" }, 6, 9 },
-  { "Gnomeregan and Razorfen Kraul", { "gnomeregan", "razorfen_kraul" }, 9, 13 },
+  { "Blackfathom Deeps and the Stockade", { "blackfathom", "stockade" }, 5, 8 },
+  { "Gnomeregan and Razorfen Kraul", { "gnomeregan", "razorfen_kraul" }, 8, 12 },
   -- #85: the Scarlet Monastery's wings, the first of the level-30-plus band (wave 9: hours 12 to 16).
   { "Scarlet Graveyard", { "scarlet_graveyard" } },
   { "Scarlet Library", { "scarlet_library" } },
@@ -892,7 +894,7 @@ for _, row in ipairs(HOUR_TARGETS) do
     parts[#parts + 1] = h and string.format("%.2f", h) or "-"
     last = (h and last) and math.max(last, h) or nil
   end
-  local target = row[3] and string.format("%d to %d", row[3], row[4]) or ""
+  local target = row[3] and string.format("%g to %g", row[3], row[4]) or ""
   local verdict = ""
   if row[3] and last then verdict = (last >= row[3] and last <= row[4]) and "in" or (last < row[3] and "early" or "late") end
   print(string.format("    %-36s %-14s target %-8s %s", row[1], table.concat(parts, " / "), target, verdict))

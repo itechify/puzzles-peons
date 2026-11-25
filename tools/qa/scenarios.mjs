@@ -2814,7 +2814,7 @@ scenario('shadowfang', 'Revision 5 on the real core: Home with four dungeons (wh
   // the checks below follow the list's own offset instead of assuming the top.
   const o0 = qa.lua1(`return ${L}.offset`);
   qa.check(onScreen('deadmines') && !onScreen('shadowfang'), `with Shadowfang locked the list opens on the Deadmines, the next step (offset ${o0})`);
-  // #85: with fifteen dungeons the tabs may drop the word "more" when both do not fit beside the title (Home/List.lua).
+  // #85, #86: with fifteen or more dungeons the tabs may drop the word "more" when both do not fit beside the title (Home/List.lua).
   const tabIs = (i, n) => [`${n} more`, `${n}`].includes(qa.lua1(`return ${L}.more[${i}]:IsVisible() and ${L}.more[${i}].label:GetText()`));
   qa.check(tabIs(2, nItems - 3 - o0) && qa.lua1(`return ${L}.more[1]:IsVisible()`) === (o0 > 0),
     `a "${nItems - 3 - o0} more" tab sits on the bottom edge${o0 > 0 ? ` and a "${o0} more" one on the top` : ', none on the top'}`);
@@ -11165,7 +11165,7 @@ const downsUldamanScenario = (ctx, scale) => {
   qa.check(qa.lua1('return PuzzlesPeonsDB.version') === 13, 'uses the existing save version');
   qa.check(qa.lua1('return PP_NS.Economy.balance(PuzzlesPeonsDB)') === balance, 'repair grants no Candles');
   const cell = qa.homeCell('razorfen_downs');
-  qa.check(cell > 0, 'a Gnomeregan veteran can enter the Downs');
+  qa.check(cell > 0, 'a veteran past the Scarlet Cathedral can enter the Downs');
   qa.clickRegion(`${H}.list.cells[${cell}].stagesChip`, 'Razorfen Downs stages');
   qa.check(qa.lua1(`return ${H}.stagePanel.rows[1].stage.key`) === 'the_gong', 'the first stage is The Gong');
   qa.check(qa.lua1(`return ${H}.stagePanel.rows[2].start.label:GetText()`) === 'Locked', 'the next stage waits for a clear');

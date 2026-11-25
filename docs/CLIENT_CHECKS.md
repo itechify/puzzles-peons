@@ -981,3 +981,18 @@ in the Book, at UI scale 1.0 and 0.64. Scenario `zones88` opens the six zones an
   rank says "Opens at Rank N", one sold out says "0 of 3 left", and the counts return after Tuesday's 15:00 UTC reset.
 - Sunday, Greater tier: the first win of the day shows a Greater Tome (a Grand Tome in the Faire's first week) in Results, the
   second win shows none, and the banner tooltip says "(taken today)" after the first.
+
+## Wave 9 together (#85, #86, #87, #88)
+
+- Load a live v13 save that has cleared Gnomeregan (and nothing later). Home's Dungeons section lists seventeen cards in chain
+  order: Gnomeregan, the Scarlet Graveyard, Library, Armory and Cathedral, Razorfen Downs, Uldaman, then the Proving Grounds.
+  Only the Graveyard is open, at The Chapel Graves (Stage 1/3); the other five read Locked, and the wallet is unchanged.
+  Clear the Cathedral's main stage: Results says Razorfen Downs is open, and the Next line points at The Gong.
+- The cards scroll and the tabs keep their words at UI scale 1.0 and 0.64 with the six new cards and the six new zones.
+- Portraits changed at the merge so no two enemies share one: Interrogator Vishas (Spell_Shadow_MindRot), Kovork
+  (Ability_Warrior_Rampage), the Burning Ravager (Spell_Fire_MeteorStorm), Sister Riven (Spell_Fire_Fireball) and the Severed
+  Keeper (Spell_Holy_SealOfWisdom). Each draws on its plate and in the Book (every path is in the client's listfile).
+- Sister Riven's Flame Spike (now keyed `riven_flame_spike`) still shows "Flame Spike" with its two-turn countdown, and
+  Bloodmage Thalnos's Flame Spike still lands as a plain hit.
+- A tome dropped in the Scarlet wings, the Downs or Uldaman (a repeat clear) reads "Tome: <name>" on Results.
+

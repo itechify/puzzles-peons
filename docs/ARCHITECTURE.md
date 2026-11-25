@@ -258,6 +258,10 @@ newer build keeps its version and only gets what this build needs repaired. A sh
   (v12) and the Kraul (repair) open at their first stages (`tests/wave7_chain_test.lua`, `tools/qa/oldsaves.mjs` case `kraul`).
 - No bump (#85): the Scarlet Monastery's Graveyard follows Gnomeregan. `Profile.repair` gives a profile with a Gnomeregan
   clear `{ unlocked = true, clears = 0 }` for it, and nothing else; the other wings open through the chain.
+- No bump (#86): `Profile.repair` reads each chain dungeon's `unlock` and opens Razorfen Downs or Uldaman at its first stage
+  for a profile whose predecessor has a clear. Wave 9 order: Gnomeregan, the four Scarlet wings (11 to 14), the Downs (15),
+  Uldaman (16), the Proving Grounds (17), so a save past Gnomeregan finds only the Graveyard open and each of the other five
+  opens with the one before it, every first clear still to earn (`tests/wave9_chain_test.lua`).
 - v13 (#83, the long game): the XP and Rank curves are slower. Every collection entry keeps its `level`; its `xp` (on the old
   `30 x level` curve) is rescaled to the same share of `Progression.xpToNext(level)`. `profile.adventurerRank.xp` moves onto the
   new curve at the same rank and share (`Rank.convertV12`, `Rank.fromV12`), and the optional `adventurerRank.owed` (a small
@@ -412,6 +416,29 @@ spare copies while using the oldest owned form of the line for the existing dupl
 - Wave 6: spare copies are not more creatures. `Book.counts` and the own-N Feats count Book entries, the evolve Feats
   count different evolved forms, `Rank`'s legacy conversion takes each line's best level, `Book.branchTaken` is not
   reopened by a spare base copy, and the event panel's "yours" is `Profile.lineEntry`. `tests/wave6_integration_test.lua`.
+- #87, the veteran stock: a `Content/Quartermaster.lua` row may carry `rank` (the Adventurer Rank that opens it) and `weekly`
+  (how many the Quartermaster sells a week, from the Tuesday reset). `profile.qmBought = { week, [item] = n }` is optional and
+  repaired by `Commendations.repair`; the check refuses `"rankLocked"` and `"quartermasterStock"`, and `shop` rows carry
+  `rank`, `weekly` and `left`. A row of kind `"tome"` sells one tome (the shop handler in `Core/Tomes.lua`).
+
+## Tomes of Knowledge (#87)
+
+`Core/Tomes.lua` (pure) and `Content/Tomes.lua` (`ns.TomeOrder`; items of kind `"tome"` with a fixed `xp`). A tome is a
+stack in `profile.items`, at most `Tomes.HOLD_MAX`; a grant past it is lost and never listed (`Tomes.grant` returns what it
+added). No save version: `Tomes.repair` (from `Profile.repair`) keeps whole stacks and drops a bad `faireTomeDay` or Scribe
+counter.
+
+- `Tomes.quote(db, uid, key, count?)` and `Game.feedTomes(db, uid, key, count?)`: one commit through `Progression.addXp` to
+  any creature, bench included; feeding takes only what the creature can use before its cap and returns one `tomeFeed`
+  event (`from`, `level`, `levels`, `wasted`), or `false, "inRun" | "unknown" | "unknownTome" | "noTome" | "maxLevel"`.
+- Sources: `Tomes.roll(run)` once per cleared floor of a repeat clear at or above `DROP_LEVEL` (24), on its own stream
+  `run.tomeRng` (validated by `Run.validate`), so no combat, recruit, material, latent or Idol number moves; the wave 9
+  dungeons (31 to 40) use `DROP_TABLE`'s level-30 row. `Tomes.faireItems` (the Faire's first win of a day, inside
+  `finishRun`), `Tomes.bountyPrizes`, the Quartermaster's tome rows and the Scribe (`Game.scribeQuote`,
+  `Game.scribeTome`: essences of the colour held most, `SCRIBE_WEEKLY` a week) open at Adventurer Rank `OPEN_RANK` (50).
+- The view: Team's Tomes panel (`UI/Screens/TeamTomes.lua`, `UI/Data/Tomes.lua`, opened from Team Upgrades); Results folds a
+  dropped tome like a material ("Tome: <name> xN"). QA: scenario `tomes87`, `tools/qa/shots_tomes.mjs`. The economy model's
+  `TOMES` knob (default 1, the feeding player; `TOMES=0` reproduces wave 8) and `ONLY`.
 
 ## Continue after a defeat (in `Core/Game`)
 
@@ -1318,7 +1345,7 @@ The main stage's key is the dungeon key and its floors, rewards and level are th
   `scarlet_library`, `scarlet_armory`, `scarlet_cathedral`; each sets its `key`), their enemy actions, 32 enemies, the actives
   and leader skills, the three recruits and their trophy forms, Mograine and Whitemane and their 4-star forms, and the five
   trophies. `Content/Dungeons.lua` lists the wings in `ns.DungeonOrder` after Gnomeregan (whose `unlock` names the
-  Graveyard; the Cathedral's is nil) and renumbers the Proving Grounds' `order` (15).
+  Graveyard). Wave 9: the Cathedral's `unlock` names #86's Razorfen Downs, and the Proving Grounds' `order` is 17.
 - Scarlet Zeal: a dungeon field `zeal = { per }` (every wing) or the Heroic modifier `zealous { per }` (the Cathedral's,
   which replaces it). `Combat.zealMult(run, e)` is 1 + per x the other living, non-waiting Scarlet enemies (family
   `scarlet`) for a Scarlet enemy that is not waiting itself, else 1. `Combat.makeIntent` computes ATK through it (with the
@@ -1368,7 +1395,7 @@ The main stage's key is the dungeon key and its floors, rewards and level are th
 - Displays: 81 `tools/extract/dungeon_assets.json` rows, verified by `build_assets.py` (`AssetIds.lua` 274 to 355 creatures).
 - Balance: `tools/sim/sim.lua` appends 57 zone rows after the Kraul's ("zone:<stage>"), so every older row keeps its numbers.
 - Tests: `tests/zones88_test.lua`; the one-time Candle totals in `tests/stages_test.lua` and `tests/events_ledger_test.lua`
-  (153 to 178). QA: scenario `zones88`, `tools/qa/shots_zones88.mjs`, and the six zones in `tools/qa/shots_stage.mjs`.
+  (153 to 178 on the branch; 233 with #85 and #86 at the wave 9 integration). QA: scenario `zones88`, `tools/qa/shots_zones88.mjs`, and the six zones in `tools/qa/shots_stage.mjs`.
 
 ## Daily dungeons (#67)
 
