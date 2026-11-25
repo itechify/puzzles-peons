@@ -525,7 +525,8 @@ local function create(parent)
     D.game("ackResult")
     self.result = nil
     if again and res and res.dungeon then
-      -- The same dungeon (#64: the same stage) at the same difficulty.
+      -- The same dungeon (#64: the same stage) at the same difficulty, and (#82) the same helper when it is still there.
+      if D.repickLastHelper then D.repickLastHelper() end
       local run = D.startRun(res.dungeon, res.heroic ~= nil, res.stage)
       if run then
         UI.Show("battle")
@@ -1451,4 +1452,11 @@ local function hide(f)
   f.muted = false
 end
 
-ns.Screens.results = { create = create, show = show, hide = hide }
+-- #82: is the reveal still playing? Feat alerts wait for it (UI/Toasts.lua).
+local shown
+local function trackedShow(f) shown = f; return show(f) end
+local function isRevealing()
+  return shown ~= nil and shown:IsShown() and shown.timeline:IsPlaying() and true or false
+end
+
+ns.Screens.results = { create = create, show = trackedShow, hide = hide, IsRevealing = isRevealing }

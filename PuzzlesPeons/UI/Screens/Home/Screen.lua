@@ -192,14 +192,17 @@ local function create(parent)
   -- stage (optional, #64): a stage key from the stage list; the card's own Start plays the dungeon's current stage.
   function f:StartRun(key, heroic, stage)
     local D = UI.Data
-    local run, reason = D.startRun(key, heroic, stage)
-    if run then
-      UI.Show("battle")
-    else
-      self.message:Say(D.reason(reason))
-      W.Sound("error")
-      self:Refresh()
-    end
+    -- #82: the helper question first, when it is due (Home/Helpers.lua).
+    self:WithHelper(function()
+      local run, reason = D.startRun(key, heroic, stage)
+      if run then
+        UI.Show("battle")
+      else
+        self.message:Say(D.reason(reason))
+        W.Sound("error")
+        self:Refresh()
+      end
+    end)
   end
 
   addContractMethods(f)
@@ -274,7 +277,7 @@ local function create(parent)
         card.emptyTip, card.emptyTipBody = "Leader slot", "Empty. Pick a leader on the Team screen."
         card.extraTip = "Leader: its leader skill shapes the team. Click to open the Team screen."
       elseif slot == helperSlot then
-        card:SetCaption("+ Helper", "dim")
+        card:SetCaption("Helper", "dim")   -- #82: "Helper" until one is borrowed, then "Borrowed", as on Team
         card.emptyTip = "Helper slot"
         card.emptyTipBody = { D.HELPER_TIP, { D.HELPER_HOW, "dim" } }
         card.extraTip = D.HELPER_TIP
@@ -318,6 +321,8 @@ local function create(parent)
     -- skill that reaches one member or none with what it is for ("Works best with: Gnolls, Beasts.").
     -- Five lines between them: the leader's skill takes up to three, the helper's what is left.
     D.skillLines(team.leader, team.helper, preview, 5, 3)
+    -- #82: the one-time helper hint above the team already says what slot 6 is for; the line under it would repeat it.
+    if not preview.helper and D.helperHintDue() then team.helper:SetText("") end
   end
 
   function f:Refresh()

@@ -129,9 +129,11 @@ end
 function D.startEvent(dungeonKey, stageKey)
   local seed = time and time() or nil
   local opts = { now = D.clock(), stage = stageKey }
-  local helper = D.pickedHelperRecord and D.pickedHelperRecord() or nil
-  if helper then opts.helper = helper end
-  local run, events = D.game("startRun", dungeonKey, seed, opts)
+  -- #82: the borrowed helper goes home after this run (D.withRunHelper).
+  local run, events = D.withRunHelper(function(helper)
+    opts.helper = helper
+    return D.game("startRun", dungeonKey, seed, opts)
+  end)
   if not run then return nil, D.eventReason(events) end
   return run, events
 end

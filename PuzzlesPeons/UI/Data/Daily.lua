@@ -120,9 +120,11 @@ end
 function D.startDaily(tierKey)
   local seed = time and time() or nil
   local opts = { now = D.clock() }
-  local helper = D.pickedHelperRecord and D.pickedHelperRecord() or nil
-  if helper then opts.helper = helper end
-  local run, events = D.game("startRun", tierKey, seed, opts)
+  -- #82: the borrowed helper goes home after this run (D.withRunHelper).
+  local run, events = D.withRunHelper(function(helper)
+    opts.helper = helper
+    return D.game("startRun", tierKey, seed, opts)
+  end)
   if not run then return nil, D.dailyReason(events) end
   return run, events
 end

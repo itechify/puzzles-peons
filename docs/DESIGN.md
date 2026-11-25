@@ -1793,8 +1793,8 @@ Other players running the addon lend you their creature as your helper, the way 
 - **Rows.** Every team row draws the helper at the right end, set apart. Battle: six 62 px cards, 2 px apart, the helper's
   after a 12 px gap on a warmer backing, its footer "Help"; a team with empty own slots keeps the helper in the sixth place and
   dims the empty ones. Home: six 48 px cards 4 px apart, the helper's after 12 px, the awakening chips right of it. Team: five
-  slots 14 px apart and the helper's after 24 px; the helper's card shows the picked helper ("Helper") or "+ Helper", and a click
-  opens the helper list on the Dungeons screen. Slot 5 is a plain member everywhere.
+  slots 14 px apart and the helper's after 24 px; the helper's card shows the picked helper ("Borrowed") or an empty "Helper" (#82: the
+  same two captions as Home), and a click opens the helper list on the Dungeons screen. Slot 5 is a plain member everywhere.
 - **Wandering adventurers.** Three strangers who lend a creature, so a team can always have a helper. Each is a creature
   the player has seen in the Book: a base form (never an evolved one), not retired, whose level cap is at most 2 under the
   dungeon's recommended level. It comes at that level, one up or down inside its cap, with up to half its skill levels and one
@@ -1825,6 +1825,29 @@ WoW character friends are included automatically. Use Friends in the picker to a
 character name, or use `Name-Realm` for a different realm. The Puzzles friends list is shared across the account.
 Supported player menus also offer Add as Puzzles friend outside combat.
 Both players need each other on a friends list to exchange whispers. Guildmates can still share through guild chat.
+
+### A borrow lasts one run (#82)
+
+The picker promised that a helper "goes home after the run", and it never did: a level 2 helper picked at minute 4 was
+still in slot 6 at minute 71. Now the pick clears the moment a run starts with it, on every path (`UI.Data.withRunHelper`
+wraps the start of a card, a stage, the daily and an event).
+
+Before the next start Home asks which helper goes along, the way PAD asks before each dungeon. The question is the helper
+panel itself, titled "Helper for this run", with "Start run" in place of Done and "No helper" in place of Friends. The last
+run's helper is already picked again at today's level, so one click on Start run takes it. A guildmate or friend is the same
+helper while they are in the roster. A wandering adventurer counts as the same helper while the same creature is on offer,
+since the day's three are drawn for the furthest dungeon open and a new frontier brings new lenders. When the last helper
+is gone the panel says so and nothing is picked.
+
+| Start | Helper |
+|---|---|
+| A dungeon card, a stage, the daily, an event | Asks first, once the player has borrowed at least once. A player who never borrows is never asked. |
+| The same, with a helper already picked on Home | Goes with it. |
+| Results, Run again | Takes the last helper again when it is still on offer, otherwise none. Never asks. |
+| The tutorial run | No helper, as before. |
+
+The pick and the last helper live in the session, like the roster they point into: after a `/reload` the panel opens with
+nothing picked. Slot 6 reads "Helper" when empty and "Borrowed" when picked, on Home and on Team.
 
 ### Authored evolution identities (#51)
 

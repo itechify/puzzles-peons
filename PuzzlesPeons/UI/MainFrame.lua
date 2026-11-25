@@ -393,7 +393,8 @@ function UI.RefreshCurrency()
     rank.rested:SetWidth(math.max(0.01, rested))
     rank.rested:SetShown(rested > 0)
   end
-  if not (data and data.hasCurrency and data.hasCurrency()) then
+  -- #82: no balance on the starter screen, before the player has a team that can earn one.
+  if not (data and data.hasCurrency and data.hasCurrency()) or UI.current == "starter" then
     c:Hide()
     return
   end
@@ -523,7 +524,7 @@ frame.nav = nav
 local NAV_ITEMS = {
   { key = "home", label = "Dungeons", width = 68, tip = "Pick a dungeon and start a run." },
   { key = "team", label = "Team", width = 52, tip = "Edit your team, browse your collection, train and evolve creatures." },
-  { key = "recruit", label = "Recruit", width = 60, tip = "Spend Candles on a recruit draw, with the pool and every rate listed, or in the shop on materials and supplies." },
+  { key = "recruit", label = "Recruit", width = 60, tip = "Spend Candles on a recruit draw or in the shop, and Commendations at the Quartermaster." },
   { key = "book", label = "Book", width = 54, tip = "Every creature in the game, with what you own and what you have met so far." },
   { key = "bounties", label = "Bounties", width = 64, tip = "See this week's wanted posters and your Feats." },
   { key = "settings", label = "Settings", width = 60, tip = "Sound, animation, move time and combat behaviour." },

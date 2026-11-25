@@ -949,11 +949,11 @@ local function create(parent)
     hcard:SetSelected(false)
     if picked then
       hcard:SetCreature({ key = picked.key, level = picked.level, skill = picked.skill, awoken = picked.awoken })
-      hcard:SetCaption("Helper", "gold")
+      hcard:SetCaption("Borrowed", "gold") -- #82: the same two captions as Home's slot 6: "Helper" and "Borrowed"
       hcard.extraTip = "Helper from " .. picked.from .. " for your next run. " .. D.HELPER_TIP
     else
       hcard:SetCreature(nil)
-      hcard:SetCaption("+ Helper", "dim")
+      hcard:SetCaption("Helper", "dim")
       hcard.emptyTip, hcard.emptyTipBody = "Helper slot", { D.HELPER_TIP, { D.HELPER_HOW, "dim" },
         { "Click to choose one on the Dungeons screen.", "goldBright" } }
     end

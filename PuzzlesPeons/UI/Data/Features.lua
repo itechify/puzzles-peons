@@ -67,10 +67,12 @@ local FEATURES = {
     icon = "gold",
   },
   -- #54: awakenings unlock one at a time. Opens with the first Idol of Awakening or the first unlock (a duplicate's).
-  -- Never "used" (that would mark the hint seen): a save from before #54 has every awakening unlocked and nothing to do.
+  -- #82: only while some creature still has one locked. A save from before #54 has every awakening unlocked: the hint
+  -- would explain a system with nothing to do, so it waits until a creature with a locked one arrives.
   awaken = {
     core = function() return ns.Awoken ~= nil and ns.Game.awaken ~= nil end,
     ready = function(p)
+      if not anyEntry(p, function(e) return not ns.Awoken.full(e) end) then return false end
       return anyItem(p, "awakening") or anyEntry(p, function(e) return (tonumber(e.awoken) or 0) >= 1 end)
     end,
     used = function() return false end,

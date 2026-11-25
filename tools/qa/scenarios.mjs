@@ -182,8 +182,8 @@ scenario('loop', 'starter -> Elwynn first clear -> recruit -> Team (place, swap,
   if (hc) qa.clickRegion(`${T}.grid.cells[${hc}]`, 'Hogger card');
   qa.check(team().split(',')[4] === String(hogger), `Hogger placed in slot 5 (team ${team()})`);
   const capText = (slot) => qa.lua1(`local t = ${T}.slots[${slot}].caption:GetText() or ""; return (t:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""))`);
-  qa.check(capText(5) !== 'Helper' && capText(6) === '+ Helper',
-    `slot 5 is a plain member; slot 6, the helper's place, reads "+ Helper" (#62) (${capText(5)} / ${capText(6)})`);
+  qa.check(capText(5) !== 'Helper' && capText(6) === 'Helper',
+    `slot 5 is a plain member; slot 6, the helper's place, reads "Helper" (#62, #82) (${capText(5)} / ${capText(6)})`);
   // Swap: slot 2 armed, then the creature in slot 3.
   const before = team().split(',');
   qa.clickRegion(`${T}.slots[2]`, 'team slot 2');
@@ -298,7 +298,7 @@ scenario('holes', 'team 1,2,_,4,5 with a helper: play, /reload mid-presentation 
     'team screen: slot 3 shows empty, slots 4 and 5 show their creatures');
   borrowFor(qa, 'hogger', 18);
   qa.mustClickText('Team'); qa.advance(300);
-  qa.check(qa.exact('Helper').length === 1 && qa.lua1('return PP_PROBE.screens.team.slots[6].info.key') === 'hogger', 'slot 6 shows the borrowed helper, captioned Helper');
+  qa.check(qa.exact('Borrowed').length === 1 && qa.lua1('return PP_PROBE.screens.team.slots[6].info.key') === 'hogger', 'slot 6 shows the borrowed helper, captioned Borrowed (#82)');
   qa.startDungeon('westfall');
   const shape = '5:kobold_geomancer,kobold_tunneler,riverpaw_mystic,hogger,hogger*';
   qa.check(teamShape(qa) === shape, `run team is compacted, helper flagged (${teamShape(qa)})`);
@@ -5245,7 +5245,7 @@ scenario('helpers', 'GUILD HELPERS (#39): two linked clients exchange helpers at
   // --- Home: the slot-6 card offers the helpers; an empty roster would have left it exactly as before.
   toHome(qa);
   // Merged with #62: the list also holds the day's three wandering adventurers, so the caption no longer says "Guild".
-  qa.check(helperCaption(qa) === 'Helpers', `the slot-6 card reads "Helpers" (${helperCaption(qa)})`);
+  qa.check(helperCaption(qa) === 'Helper', `the slot-6 card reads "Helper" (#82) (${helperCaption(qa)})`);
   let tip = qa.tipOf(`${HOME}.team.cards[6]`);
   qa.check(/6 helpers available\./.test(tip) && /Click to open the helper picker/.test(tip), `its tooltip says so (${tip})`);
   qa.unhover();
@@ -5338,7 +5338,7 @@ scenario('helpers', 'GUILD HELPERS (#39): two linked clients exchange helpers at
 
   // --- Back home with an empty roster: slot 6 is an empty place for a helper (#62).
   toHome(qa);
-  qa.check(helperCaption(qa) === 'Helpers' && qa.lua1(`return ${HOME}.team.cards[6].info == nil`) === true, `with no guild helpers received slot 6 is empty, the adventurers still on offer (${helperCaption(qa)})`);
+  qa.check(helperCaption(qa) === 'Helper' && qa.lua1(`return ${HOME}.team.cards[6].info == nil`) === true, `with no guild helpers received slot 6 is empty, the adventurers still on offer (${helperCaption(qa)})`);
   qa.clickRegion(`${HOME}.team.cards[6]`, 'the slot-6 card with an empty roster');
   qa.check(panelShown(qa), 'the picker opens: the wandering adventurers are always there');
   qa.clickRegion(`${helpersPanel}.done`, 'Done');
@@ -5362,7 +5362,7 @@ scenario('helpers', 'GUILD HELPERS (#39): two linked clients exchange helpers at
   const again = qa.lua1('return PP_NS.UI.Data.requestHelpers()');
   qa.check(again === false, 'a second request right away is refused (one per 30 s)');
   toHome(qa);
-  qa.check(helperCaption(qa) === 'Helpers', `the card offers it with the adventurers (${helperCaption(qa)})`);
+  qa.check(helperCaption(qa) === 'Helper', `the card offers it with the adventurers (${helperCaption(qa)})`);
   qa.clickRegion(`${HOME}.team.cards[6]`, 'the slot-6 card');
   qa.clickRegion(`${helpersPanel}.list.cells[1].borrow`, 'Borrow');
   qa.check(qa.lua1(`return ${NET}.Picked() ~= nil`) === true, 'borrowed');
@@ -5410,6 +5410,9 @@ scenario('helpers', 'GUILD HELPERS (#39): two linked clients exchange helpers at
 
   // --- The keepalive: past Helpers.EXPIRY, a guildmate still online is still listed (their share went out again),
   // while a sender that never spoke again has gone.
+  // #82: the borrow ended when its run started; borrow the long-named helper again to see the pick go with its record.
+  qa.check(qa.lua1(`return ${NET}.Picked() == nil`) === true, 'the borrow ended when its run started (#82)');
+  qa.lua1(`return ${NET}.Pick(PP_NS.Helpers.normName("${longName}"))`);
   const alicePicked = qa.lua1(`return ${NET}.Picked() ~= nil`);
   const expiry = qa.lua1('return PP_NS.Helpers.EXPIRY');
   const [aliceSent, peerSentBefore] = [sends(qa), sends(peer)];
@@ -5571,7 +5574,7 @@ scenario('candles', 'Candles (#42) through the real UI and emulated world events
   qa.check(qa.lua1(`return ${ECO} == nil`) === true, 'no economy table before the first Candle');
   qa.check(candleHeader(qa) === '0', `the header shows 0 Candles (${candleHeader(qa)})`);
   let tip = qa.tipOf('PuzzlesPeonsFrame.candles');
-  qa.check(/^Candles: 0 \|/.test(tip) && /You earn Candles by playing WoW/.test(tip) && /Next Candle from kills and quests: 0 \/ 100/.test(tip) && /Nothing earned yet\./.test(tip),
+  qa.check(/^Candles: 0 \|/.test(tip) && /First clears, medals and your first win each day pay Candles\. So does playing WoW/.test(tip) && /Next Candle from kills and quests: 0 \/ 100/.test(tip) && /Nothing earned yet\./.test(tip),
     `the balance tooltip explains Candles and shows an empty meter (${tip})`);
   qa.unhover();
   qa.check(qa.lua1('return PP_NS.Earn.stats.registered') === 9, 'the nine world events are registered');
@@ -8214,7 +8217,7 @@ function review52Scenario(ctx, uiScale) {
   tipInside(qa, `${at}, gold tooltip`);
   qa.check(five.test(qa.tipOf('PuzzlesPeonsFrame.candles')), `${at}: so does the Candle tooltip (${qa.tip().slice(0, 80)})`);
   tipInside(qa, `${at}, Candle tooltip`);
-  qa.check(/or in the shop on materials and supplies/.test(qa.tipOf('PuzzlesPeonsFrame.nav.buttons.recruit')), `${at}: the Recruit button's tooltip names the shop (${qa.tip()})`);
+  qa.check(/or in the shop, and Commendations at the Quartermaster/.test(qa.tipOf('PuzzlesPeonsFrame.nav.buttons.recruit')), `${at}: the Recruit button's tooltip names the shop and the Quartermaster (#82) (${qa.tip()})`);
   qa.unhover();
 
   // ---- Item 14: the Proving Grounds card. The numbers come from content, never from this file.
@@ -9999,7 +10002,8 @@ scenario('bountiesFeats', 'weekly posters and Feats through Home, real clears, a
   qa.check(qa.lua1('return PuzzlesPeonsDB.profile.feats["stages:elwynn"]') === true,
     'the last stage earns the Elwynn Feat in the commit');
   const featShown = () => qa.lua1('local t = PP_NS.Toasts.State(); return t.shown and t.current.feat') === true;
-  for (let i = 0; i < 40 && !featShown(); i++) qa.advance(200);
+  // #82: the alert waits for the Results reveal to finish.
+  for (let i = 0; i < 120 && !featShown(); i++) qa.advance(200);
   qa.check(featShown(),
     'the Feat alert plays after the move');
   qa.leaveResults();
@@ -10378,6 +10382,146 @@ scenario('commendations', 'release single and bulk copies with protection and co
   qa.reload();
   qa.check(balance() === 0 && candles() === before, 'the spends survive reload');
 });
+
+// ---- #82: the bugs from the #78 review. A borrowed helper is for one run: the pick clears when the run starts, Home asks
+// which helper goes along before the next start (the last one picked again at today's level, one click on "Start run";
+// "No helper" goes without), and Run again takes the same helper. The "N more" tabs stop short of the Supplies button
+// once Rank 20 adds the third supply slot. Smaller ones: no Candle balance on the starter screen, Recruit opens on Draw,
+// the Quartermaster's button names its currency, the daily panel's close button reads Back, slot 6 has two captions,
+// the helper hint is not said twice, the awakenings hint skips a collection with nothing left to unlock, and a Feat
+// alert waits for the Results reveal.
+const review82Scenario = (ctx, scale) => {
+  const qa = ctx.make({ seed: 8201 + (scale === 1 ? 0 : 1), uiScale: scale, helperAsk: true, anim: 'minimal', serverTime: CANDLE_T0 });
+  const D = 'PP_NS.UI.Data';
+  const panel = `${HOME}.helpers`;
+  const panelShown = () => qa.lua1(`local h = ${panel}; return h ~= nil and h:IsShown()`) === true;
+  const caption6 = () => plain(qa.lua1(`return ${HOME}.team.cards[6].caption:GetText()`));
+  // The run's borrowed member (the team array is packed: a four-creature squad has its helper fifth).
+  const helperOf = () => qa.lua1('local r = PuzzlesPeonsDB.run; for _, m in ipairs(r and r.team or {}) do if m.borrowed then return m.key .. "|" .. m.borrowed.from end end return ""');
+  // The starter screen: no Candle balance before there is a team to earn one.
+  qa.open();
+  qa.check(qa.screen() === 'starter' && qa.lua1('return PuzzlesPeonsFrame.candles:IsShown()') === false, 'the starter screen shows no Candle balance');
+  qa.esc();
+  qa.chooseStarter('kobold');
+  qa.check(qa.lua1('return PuzzlesPeonsFrame.candles:IsShown()') === true, 'Home shows the balance');
+  // The first run, the tutorial: its Feat alert waits for the reveal.
+  if (!qa.startDungeon('elwynn')) return;
+  qa.playRun({ stats: ctx.stats });
+  let featDuringReveal = false;
+  for (let t = 0; t < 30000 && qa.lua1(`return ${RES}.timeline:IsPlaying()`); t += 100) {
+    if (qa.lua1('local s = PP_NS.Toasts.State(); return s.shown and s.current ~= nil and s.current.feat == true') === true) featDuringReveal = true;
+    qa.advance(100);
+  }
+  qa.check(!featDuringReveal, 'no Feat alert plays over the Results reveal');
+  qa.leaveResults('Continue');
+  toHome(qa);
+  // The helper hint and the line under the team said the same thing: with the hint up, the line is empty.
+  qa.check(qa.lua1(`return ${HOME}.helperHint:IsShown()`) === true && plain(qa.lua1(`return ${HOME}.team.helper:GetText()`)) === '',
+    `the helper hint is up and the team's helper line does not repeat it (${plain(qa.lua1(`return ${HOME}.team.helper:GetText()`))})`);
+  qa.mustClickText('Got it');
+  qa.check(/^No helper yet\./.test(plain(qa.lua1(`return ${HOME}.team.helper:GetText()`))), 'after Got it the line says it once');
+  qa.check(caption6() === 'Helper', `slot 6 reads Helper (${caption6()})`);
+  // Borrow a guildmate's helper from the slot-6 card (a guild record stays put; the day's adventurers follow the frontier).
+  qa.w.receiveAddonMessage(qa.lua1('return PP_NS.Helpers.PREFIX'), 'H:1:black_whelp:9:1:', 'GUILD', 'Ada Lender');
+  qa.advance(1100);
+  qa.clickRegion(`${HOME}.team.cards[6]`, 'the slot-6 card');
+  qa.check(panelShown() && plain(qa.lua1(`return ${panel}.title:GetText()`)) === 'Helpers' && plain(qa.lua1(`return ${panel}.done.label:GetText()`)) === 'Done',
+    'the picker opens as before from the card');
+  qa.clickRegion(`${panel}.list.cells[1].borrow`, 'Borrow');
+  const borrowed = qa.lua1(`local h = ${D}.pickedHelper(); return h and (h.key .. "|" .. h.from) or ""`);
+  qa.check(borrowed !== '', `a helper is borrowed (${borrowed})`);
+  qa.clickRegion(`${panel}.done`, 'Done');
+  qa.check(caption6() === 'Borrowed', `slot 6 reads Borrowed (${caption6()})`);
+  qa.mustClickText('Team'); qa.advance(300);
+  qa.check(plain(qa.lua1(`return ${TEAMS}.slots[6].caption:GetText()`)) === 'Borrowed', 'so does Team');
+  // A pick is a choice already made: the next start asks nothing. The pick goes out with the run and is gone from Home.
+  qa.lua1('PP_PROBE.openDungeon("elwynn"); return 1');
+  if (!qa.startDungeon('elwynn')) return;
+  qa.check(helperOf() === borrowed, `the run has the borrowed helper in slot 6 (${helperOf()})`);
+  qa.check(qa.lua1(`return ${D}.pickedHelper() == nil`) === true, 'the borrow is used up when the run starts');
+  qa.playRun({ stats: ctx.stats });
+  // Run again takes the same helper again.
+  qa.leaveResults('Run again');
+  qa.check(qa.screen() === 'battle' && helperOf() === borrowed, `Run again goes with the same helper (${helperOf()})`);
+  qa.playRun({ stats: ctx.stats });
+  qa.leaveResults('Continue');
+  toHome(qa);
+  qa.check(caption6() === 'Helper' && qa.lua1(`return ${HOME}.team.cards[6].info == nil`) === true, `after the run slot 6 is empty again (${caption6()})`);
+  // The next Start asks first, with the last helper picked again.
+  qa.clickRegion(`${HOME}.list.cells[${qa.homeCell('elwynn')}].start`, 'Elwynn Start');
+  qa.advance(300);
+  qa.check(qa.screen() === 'home' && panelShown(), 'Start asks which helper goes along');
+  qa.check(plain(qa.lua1(`return ${panel}.title:GetText()`)) === 'Helper for this run' && plain(qa.lua1(`return ${panel}.done.label:GetText()`)) === 'Start run'
+    && qa.lua1(`return ${panel}.without:IsShown() and not ${panel}.friends:IsShown()`) === true, 'the panel offers Start run and No helper');
+  qa.check(qa.lua1(`local h = ${D}.pickedHelper(); return h and (h.key .. "|" .. h.from) or ""`) === borrowed, 'the last helper is picked again');
+  qa.check(/^Same helper as last time: /.test(plain(qa.lua1(`return ${panel}.status:GetText()`))), `the note says so (${plain(qa.lua1(`return ${panel}.status:GetText()`))})`);
+  qa.hoverSweep();
+  qa.unhover();
+  qa.clickRegion(`${panel}.done`, 'Start run');
+  qa.advance(1500);
+  qa.check(qa.screen() === 'battle' && helperOf() === borrowed, 'one click starts the run with the same helper');
+  qa.playRun({ stats: ctx.stats });
+  qa.leaveResults('Continue');
+  toHome(qa);
+  qa.clickRegion(`${HOME}.list.cells[${qa.homeCell('elwynn')}].start`, 'Elwynn Start');
+  qa.advance(300);
+  qa.check(panelShown(), 'asked again');
+  qa.clickRegion(`${panel}.without`, 'No helper');
+  qa.advance(1500);
+  qa.check(qa.screen() === 'battle' && helperOf() === '', `No helper starts without one (${helperOf()})`);
+  qa.playRun({ stats: ctx.stats });
+  qa.leaveResults('Continue');
+  // Rank 20's third supply slot: the "N more" tabs stop short of the Supplies button, at both ends of the list.
+  qa.lua1(`local p = PuzzlesPeonsDB.profile
+    p.adventurerRank = p.adventurerRank or {}
+    p.adventurerRank.xp = PP_NS.Rank.threshold(20)
+    PP_PROBE.unlockAll()
+    p.dungeons.westfall.clears = 1
+    return 1`);
+  toHome(qa);
+  qa.check(qa.lua1(`return ${HOME}.wells[3]:IsShown()`) === true, 'Rank 20 shows a third supply slot');
+  const tabsClear = () => qa.lua1(`local f = ${HOME}; local edge = f.supplyButton:GetLeft()
+    for _, b in ipairs(f.list.more) do
+      if b:IsShown() and (b:GetRight() > edge or b.label:GetStringWidth() > b:GetWidth()) then return false end
+    end return true`) === true;
+  const tabsShown = () => qa.lua1(`local n = 0 for _, b in ipairs(${HOME}.list.more) do if b:IsShown() then n = n + 1 end end return n`);
+  qa.check(tabsShown() >= 1 && tabsClear(), `the "N more" tab clears the Supplies button (${tabsShown()} shown)`);
+  for (let k = 0; k < 4 && tabsShown() < 2; k++) qa.wheel(`${HOME}.list`, -1);
+  qa.check(tabsShown() === 2 && tabsClear(), `both tabs clear it mid-list (${tabsShown()} shown)`);
+  // The daily panel goes back with "Back".
+  if (qa.check(qa.lua1(`return ${HOME}.dailyBanner ~= nil and ${HOME}.dailyBanner:IsShown()`) === true, 'the daily banner is up')) {
+    qa.clickRegion(`${HOME}.dailyBanner`, 'the daily banner');
+    qa.check(plain(qa.lua1(`return ${HOME}.dailyPanel.close.label:GetText()`)) === 'Back', 'the daily panel closes with Back');
+    qa.clickRegion(`${HOME}.dailyPanel.close`, 'Back');
+  }
+  // Recruit opens on Draw after the Quartermaster was looked at last (#82); the Quartermaster's button names its currency.
+  qa.mustClickText('Recruit'); qa.advance(200);
+  qa.mustClickText('Quartermaster'); qa.advance(200);
+  const qmLabel = plain(qa.lua1(`for _, c in ipairs(${RECRUIT}.shop.cells) do if c:IsVisible() and c.body and c.body:IsShown() and c.body.buy:IsShown() then return c.body.buy.label:GetText() end end return ""`));
+  qa.check(/^\d+ Commendations?$/.test(qmLabel), `the Quartermaster's button reads "${qmLabel}"`);
+  const qmFit = qa.lua1(`for _, c in ipairs(${RECRUIT}.shop.cells) do local b = c.body and c.body.buy
+    if c:IsVisible() and b and b:IsShown() and b.label:GetStringWidth() > b:GetWidth() - 4 then return b.label:GetText() .. " " .. b.label:GetStringWidth() .. "/" .. b:GetWidth() end end return "ok"`);
+  qa.check(qmFit === 'ok', `every Quartermaster button label fits (${qmFit})`);
+  qa.mustClickText('Dungeons'); qa.advance(200);
+  qa.mustClickText('Recruit'); qa.advance(200);
+  qa.check(qa.lua1(`return ${RECRUIT}.mode`) === 'draw', `Recruit opens on Draw, not the Quartermaster left last time (${qa.lua1(`return ${RECRUIT}.mode`)})`);
+  qa.unhover();
+  const tip = qa.tipOf('PuzzlesPeonsFrame.nav.buttons.recruit');
+  qa.check(/Quartermaster/.test(tip), `the Recruit button's tooltip names the Quartermaster (${tip})`);
+  qa.unhover();
+  // The awakenings hint waits for a creature with something left to unlock.
+  qa.lua1(`local p = PuzzlesPeonsDB.profile; p.tutorial.open_awaken = nil; p.tutorial.hint_awaken = nil
+    for _, e in pairs(p.collection) do e.awoken = nil end
+    p.items.idol_of_awakening = 3
+    return 1`);
+  qa.check(qa.lua1(`return ${D}.featureStates().awaken.open`) === false, 'with every awakening unlocked the awakenings hint stays closed');
+  qa.lua1('PP_NS.Profile.addCreature(PuzzlesPeonsDB.profile, "hogger", 0); return 1');
+  qa.check(qa.lua1(`return ${D}.featureStates().awaken.open`) === true, 'a new creature with locked awakenings opens it');
+  qa.mustClickText('Dungeons'); qa.advance(200);
+  qa.checkIdle('home after the review82 checks');
+};
+scenario('review82', 'BUGS FROM #78 (#82): the borrowed helper goes home after one run, Start asks for the next one with the same helper one click away, Run again keeps it, the header tabs clear Supplies at Rank 20, and the small fixes', (ctx) => review82Scenario(ctx, 1));
+scenario('review82Small', 'the same at UI scale 0.64', (ctx) => review82Scenario(ctx, 0.64));
 
 const finish = () => {
   console.log('\n== coverage (presented in full / committed)');

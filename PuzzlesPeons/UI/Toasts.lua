@@ -114,6 +114,13 @@ function Toasts.Blocked()
   return nil
 end
 
+-- #82: a Feat alert waits until the Results reveal has finished, so it never plays over the run's own news.
+local function revealBusy()
+  if not (UI.IsShown and UI.IsShown()) or UI.current ~= "results" then return false end
+  local results = ns.Screens and ns.Screens.results
+  return results ~= nil and results.IsRevealing ~= nil and results.IsRevealing() == true
+end
+
 local function after(seconds, fn)
   if C_Timer and C_Timer.After then
     C_Timer.After(seconds, fn)
@@ -199,7 +206,18 @@ showNext = function()
     data.toastsSeen(serial)
   end
   local toast = table.remove(queue, 1)
-  if not toast and UI.IsShown() then toast = table.remove(feats, 1) end
+  if not toast and UI.IsShown() and #feats > 0 then
+    if revealBusy() then
+      if not retrying then
+        retrying = after(RETRY, function()
+          retrying = false
+          Toasts.Poke()
+        end)
+      end
+      return
+    end
+    toast = table.remove(feats, 1)
+  end
   if toast then show(toast) end
 end
 

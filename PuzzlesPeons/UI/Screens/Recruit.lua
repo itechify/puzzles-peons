@@ -88,13 +88,17 @@ local function createShopRow(screen, parent)
       return
     end
     local b = self.body
+    -- #82: a Quartermaster price names its currency ("120 Commendations"), so its button is wider than a Candle price's.
+    local buyW = item.buttonW or SHOP_BUTTON_W
+    b.buy:SetWidth(buyW)
+    b.detail:SetWidth(INNER - 10 - 48 - buyW - 14)
     b.icon:SetTexture(item.icon)
     b.name:SetText(item.name .. (item.count > 1 and ("  x" .. fmtInt(item.count)) or ""))
     local have = item.have and ("You have " .. fmtInt(item.have) .. ".") or ""
     b.detail:SetText(have .. ((have ~= "" and item.detail ~= "") and " " or "") .. item.detail)
     b.buy:SetLabel(item.button)
     b.buy:SetOn(item.enabled, item.reason)
-    -- #74: the Quartermaster's button shows the price without repeating the currency.
+    -- #74, #82: the button names its price and currency, like the Candle shop's ("15 Commendations").
     b.buy:SetTip(item.enabled and "Buy" or nil, item.enabled and (item.buyTip or ("Spends " .. item.button .. " and adds it at once.")) or nil)
   end
   return row
@@ -408,8 +412,8 @@ local function create(parent)
   return f
 end
 
--- mode (optional): "draw", "shop" or "quartermaster". Without one the screen opens on the tab it was left on. A draw whose show
--- was cut short opens the Draw tab on its last frame.
+-- mode (optional): "draw", "shop" or "quartermaster". Without one the screen opens on the Candle tab it was left on (#82:
+-- never on the Quartermaster, see hide). A draw whose show was cut short opens the Draw tab on its last frame.
 local function show(f, mode)
   f.show:Stop()
   f.machine.locked = false
@@ -427,6 +431,8 @@ local function show(f, mode)
 end
 
 local function hide(f)
+  -- #82: a player who once looked at the Quartermaster came back to draw and landed there. Leaving it goes back to Draw.
+  if f.mode == "quartermaster" then f.mode = "draw" end
   -- #74: stop polling the stock while the screen is hidden.
   f:SetScript("OnUpdate", nil)
   -- The draw is already saved (and so is its result, until the player dismisses it): the show simply stops.
