@@ -30,6 +30,13 @@ for (const scale of [1, 0.64]) {
     await h.hover('PP_REC.tabs.buttons[3]');
     await h.shotScreen('new-03-quartermaster-locked-tip', 250);
     await h.unhover();
+    // The first Feat opens Bounties on Feats, the weekly board still locked.
+    await h.lua('PP_NS.db.profile.feats = { first_win = true } PP_NS.UI.Show("bounties") return 1');
+    await h.adv(300);
+    await h.lua(`for _, c in ipairs({ PP_NS.UI.frame.content:GetChildren() }) do if c:IsShown() and c.boardTab then PP_BOUNTY = c end end return 1`);
+    await h.hover('PP_BOUNTY.boardTab');
+    await h.shotScreen('new-04-feats-weekly-locked', 250);
+    await h.unhover();
 
     // ---- Mid-game: Westfall cleared, Ragefire next, a team under its level with gold to train; a helper borrowed before.
     await h.lua(`local p = PP_NS.db.profile; p.tutorial.drag = true; p.tutorial.helperHint = true; p.tutorial.helperBorrowed = true
@@ -44,6 +51,8 @@ for (const scale of [1, 0.64]) {
       p.contract = { key = "timber_wolf", progress = 1, need = 3 }
       PP_NS.UI.Refresh(); return 1`);
     await h.goHome();
+    await h.adv(1200);
+    await h.shotScreen('mid-00-board-notice', 100);
     await h.adv(4000);   // the board's notice plays and goes
     await h.unhover();
     const mid = plain(await h.lua(`return ${H}.next.text:GetText()`));
@@ -63,7 +72,10 @@ for (const scale of [1, 0.64]) {
       p.dungeons.ragefire = { unlocked = true, clears = 0 }; p.dungeons.stockade = { unlocked = true, clears = 0 }
       p.dungeons.gnomeregan = { unlocked = true, clears = 0 }
       for _, e in pairs(p.collection) do e.level = 20 end
-      p.gold = 23840; p.adventurerRank.xp = PP_NS.Rank.threshold(34)
+      local third = 20
+      for _, m in ipairs(PP_NS.Rank.MILESTONES) do if (m.supplies or 0) > 0 then third = m.rank; break end end
+      p.gold = 23840; p.adventurerRank.xp = PP_NS.Rank.threshold(math.max(34, third))
+      p.dungeons.wailing_caverns = { unlocked = true, clears = 0 }
       for k in pairs(p.tutorial) do if k:find("^away_") then p.tutorial[k] = nil end end
       return 1`);
     await h.lua('PP_NS.UI.Show("team") PP_NS.UI.Show("home") return 1');
@@ -79,6 +91,10 @@ for (const scale of [1, 0.64]) {
       for _, b in ipairs(f.list.more) do if b:IsShown() and b:GetRight() > edge then return false end end return f.wells[3]:IsShown()`);
     h.expect(clear === true, 'three supply slots and the N more tabs clear of Supplies');
     await h.shot('vet-02-home', 250);
+    await h.lua('PP_NS.UI.Show("settings") return 1');
+    await h.adv(300);
+    await h.unhover();
+    await h.shot('vet-03-settings-whats-new', 250);
   } catch (e) {
     console.log('EXCEPTION ' + e.stack);
     h.failed++;

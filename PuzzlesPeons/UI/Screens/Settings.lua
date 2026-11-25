@@ -169,9 +169,9 @@ local function create(parent)
   f.resetWindow:SetPoint("TOPRIGHT", -PAD, -34)
 
   -- Your game: the current run, and starting the whole game over (one section, two rows).
-  local run = section(f, "Your game", 158)
+  local run = section(f, "Your game", 118)
   run:SetPoint("TOPLEFT", G, y)
-  y = y - 158 - G
+  y = y - 118 - G
 
   f.runText = W.TextBlock(run, "small", 210, 30, "text")
   f.runText:SetPoint("TOPLEFT", PAD, -32)
@@ -194,12 +194,10 @@ local function create(parent)
   })
   f.restart:SetPoint("TOPRIGHT", -PAD, -70)
 
-  -- #81: the "While you were away" page, shown once after an update, stays reachable here.
-  f.awayText = W.TextBlock(run, "small", 210, 30, "text")
-  f.awayText:SetPoint("TOPLEFT", PAD, -112)
-  f.awayText:SetText("What is open for you that you have not tried yet.")
-  f.away = W.Button(run, {
-    text = "What's new", width = 140, height = 28,
+  -- #81: the "While you were away" page, shown once after an update, stays reachable here, in the footer row (the page
+  -- has no spare height for another section row).
+  f.away = W.Button(f, {
+    text = "What's new", width = 110, height = 24, font = "small",
     tooltip = "What's new", tooltipBody = "Opens the While you were away page: new dungeons, stages to win and the systems you have not tried.",
     onClick = function()
       UI.Show("home")
@@ -209,11 +207,11 @@ local function create(parent)
       end
     end,
   })
-  f.away:SetPoint("TOPRIGHT", -PAD, -110)
 
-  f.footer = W.TextBlock(f, "small", INNER, 26, "dim")
+  f.footer = W.TextBlock(f, "small", INNER - 110 - 8, 26, "dim")
   f.footer:SetPoint("TOPLEFT", G, y - 2)
-  f.footer:SetJustifyH("CENTER")
+  f.footer:SetJustifyH("LEFT")
+  f.away:SetPoint("TOPRIGHT", f, "TOPLEFT", G + INNER, y - 3)
 
   function f:AskAbandon()
     local D = UI.Data

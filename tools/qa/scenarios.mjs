@@ -1957,8 +1957,8 @@ scenario('supplies', 'Revision 3 shell on the real core: Supplies shop (buy, bri
   // Medals still to earn after this win: one line each, with what this run did.
   const missed = qa.lua1(`local n = 0 for _, m in ipairs(PuzzlesPeonsDB.lastResult.medalsMissed or {}) do if not m.met then n = n + 1 end end return n`);
   const lines = qa.lua1(`local n = 0 for _, l in ipairs(${RES}.missed) do if l:IsVisible() then n = n + 1 end end return n`);
-  // One line each, or in the tightest layout one line that names them all (#81: the Bounty Board now posts with Westfall,
-  // so its progress line can take the room).
+  // One line each, or in the tightest layout one line that names them all. This win's news can fill the screen (four
+  // recruits, a finished contract, a rank-up, a trophy, an awakening), and then Results folds the medal lines by design.
   const folded = lines === 1 && missed > 1 && /^Still to earn: /.test(plain(qa.lua1(`return ${RES}.missed[1].text:GetText()`)));
   qa.check(lines === missed || folded, `one line per medal still to earn, or one folded line (${lines} of ${missed})`);
   for (let i = 1; i <= lines; i++) {
@@ -10490,13 +10490,16 @@ const review82Scenario = (ctx, scale) => {
   // Rank 20's third supply slot: the "N more" tabs stop short of the Supplies button, at both ends of the list.
   qa.lua1(`local p = PuzzlesPeonsDB.profile
     p.adventurerRank = p.adventurerRank or {}
-    p.adventurerRank.xp = PP_NS.Rank.threshold(20)
+    -- The rank that adds the third supply slot (Rank 20 today; Core/Rank.lua owns the milestones).
+    local third = 20
+    for _, m in ipairs(PP_NS.Rank.MILESTONES) do if (m.supplies or 0) > 0 then third = m.rank; break end end
+    p.adventurerRank.xp = PP_NS.Rank.threshold(third)
     PP_PROBE.unlockAll()
     p.dungeons.westfall.clears = 1
     p.dungeons.ragefire.clears = 1   -- #81: the Quartermaster opens with Ragefire Chasm
     return 1`);
   toHome(qa);
-  qa.check(qa.lua1(`return ${HOME}.wells[3]:IsShown()`) === true, 'Rank 20 shows a third supply slot');
+  qa.check(qa.lua1(`return ${HOME}.wells[3]:IsShown()`) === true, 'the supplies milestone shows a third supply slot');
   const tabsClear = () => qa.lua1(`local f = ${HOME}; local edge = f.supplyButton:GetLeft()
     for _, b in ipairs(f.list.more) do
       if b:IsShown() and (b:GetRight() > edge or b.label:GetStringWidth() > b:GetWidth()) then return false end
@@ -10693,6 +10696,66 @@ const awayScenario = (ctx, scale) => {
 };
 scenario('away81', "WHILE YOU WERE AWAY (#81): a veteran's first open after the update lists what is new for that save, before the Ledger, with working buttons; once only; Settings opens it again", (ctx) => awayScenario(ctx, 1));
 scenario('away81Small', 'the same at UI scale 0.64', (ctx) => awayScenario(ctx, 0.64));
+
+// ---- #81: the Next line's new kinds through the real UI. Each is forced with a state set-up, shown in full or in its short
+// form, fits its line, and its click goes where it says: Train and an Idol open Team on the creature, a draw opens Recruit
+// on Draw, the daily opens its panel.
+const nextKindsScenario = (ctx, scale) => {
+  const qa = ctx.make({ seed: 8121 + (scale === 1 ? 0 : 1), uiScale: scale, anim: 'minimal', serverTime: LEDGER_T0 });
+  qa.chooseStarter('kobold');
+  const goal = () => qa.lua1(`local g = ${HOME}.goal; return g and (g.kind .. "|" .. tostring(g.target)) or ""`);
+  const line = () => plain(qa.lua1(`return ${HOME}.next:IsShown() and ${HOME}.next.text:GetText() or ""`));
+  const fits = () => qa.lua1(`local t = ${HOME}.next.text; return t:GetStringHeight() <= t:GetHeight() + 1 and t:GetStringWidth() <= t:GetWidth() * 2 + 1`) === true;
+  const follow = (what) => { qa.unhover(); qa.clickRegion(`${HOME}.next`, `the Next line (${what})`); qa.advance(300); };
+  // Train: Westfall cleared, Ragefire next (level 9), the team at 6 with gold.
+  qa.lua1(`local p = PuzzlesPeonsDB.profile; p.tutorial.drag = true; p.tutorial.helperHint = true
+    p.dungeons.elwynn = { unlocked = true, clears = 1 }; PP_NS.Stages.markCleared(p.dungeons.elwynn, "elwynn")
+    p.dungeons.westfall = { unlocked = true, clears = 1 }; PP_NS.Stages.markCleared(p.dungeons.westfall, "westfall")
+    p.dungeons.ragefire = { unlocked = true, clears = 0 }
+    for _, e in pairs(p.collection) do e.level = 6 end
+    p.gold = 900; p.items.idol_of_awakening = nil
+    return 1`);
+  toHome(qa);
+  let [kind, target] = goal().split('|');
+  qa.check(kind === 'train' && /^Next: Train /.test(line()) && fits(), `a team under Ragefire's level is told to train (${line()})`);
+  follow('train');
+  qa.check(qa.screen() === 'team' && String(qa.lua1(`return ${TEAMS}.selected`)) === target, 'its click opens Team on that creature');
+  toHome(qa);
+  // An Idol: no gold, three Idols, a locked awakening on the team.
+  qa.lua1('local p = PuzzlesPeonsDB.profile; p.gold = 0; p.items.idol_of_awakening = 3; return 1');
+  toHome(qa);
+  [kind, target] = goal().split('|');
+  qa.check(kind === 'awaken' && /Idols of Awakening: unlock an awakening on /.test(line()) && fits(), `with no gold the Idols are the fix (${line()})`);
+  follow('awaken');
+  qa.check(qa.screen() === 'team' && String(qa.lua1(`return ${TEAMS}.selected`)) === target, 'its click opens Team on that creature');
+  toHome(qa);
+  // The chain done and every Heroic won: Candles for a draw, then today's daily.
+  qa.lua1(`local p = PuzzlesPeonsDB.profile; p.items.idol_of_awakening = nil
+    for _, k in ipairs(PP_NS.DungeonOrder) do p.dungeons[k] = { unlocked = true, clears = 1, heroicClears = 1 }; p.medals[k] = { cleared = true } end
+    for _, k in ipairs(PP_NS.DungeonOrder) do PP_NS.Stages.markCleared(p.dungeons[k], k) end
+    for _, e in pairs(p.collection) do e.level = 20 end
+    PP_NS.Economy.grant(PuzzlesPeonsDB, "gift", "qa81", 6, ${LEDGER_T0})
+    return 1`);
+  toHome(qa);
+  kind = goal().split('|')[0];
+  qa.check(kind === 'draw' && line() === 'Next: 6 Candles: enough for a recruit draw.' && fits(), `six Candles: a draw (${line()})`);
+  follow('draw');
+  qa.check(qa.screen() === 'recruit' && qa.lua1(`return ${RECRUIT}.mode`) === 'draw', 'its click opens Recruit on Draw');
+  qa.lua1('PuzzlesPeonsDB.profile.economy.balance = 0; return 1');
+  toHome(qa);
+  kind = goal().split('|')[0];
+  qa.check(kind === 'daily' && /^Next: Today's daily: .+\. Its first win pays a Candle\.$/.test(line()) && fits(), `then today's daily (${line()})`);
+  qa.check(/^Interface/.test(String(qa.lua1(`return ${HOME}.next.icon:GetTexture()`))) || typeof qa.lua1(`return ${HOME}.next.icon:GetTexture()`) === 'number',
+    `the daily's icon is a texture (${qa.lua1(`return ${HOME}.next.icon:GetTexture()`)})`);
+  follow('daily');
+  qa.check(qa.lua1(`return ${HOME}.dailyPanel ~= nil and ${HOME}.dailyPanel:IsShown()`) === true, 'its click opens the daily panel');
+  qa.clickRegion(`${HOME}.dailyPanel.close`, 'Back');
+  qa.hoverSweep();
+  qa.unhover();
+  qa.checkIdle('home after the Next line kinds');
+};
+scenario('nextline81', "THE NEXT LINE'S NEW KINDS (#81): Train, an Idol, a draw and today's daily each shown, fitted and followed", (ctx) => nextKindsScenario(ctx, 1));
+scenario('nextline81Small', 'the same at UI scale 0.64', (ctx) => nextKindsScenario(ctx, 0.64));
 
 const finish = () => {
   console.log('\n== coverage (presented in full / committed)');
