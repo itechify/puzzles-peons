@@ -1537,3 +1537,26 @@ The main stage's key is the dungeon key and its floors, rewards and level are th
   option keeps the ledger's stamp on; it is off by default); `tools/qa/shots_events.mjs`; the sim's `event:<stage>` rows come
   after the zone rows; stage art in `tools/art/stage/hallows_end.py`, `winter_veil.py`, `lunar_festival.py`; the wax seal
   from `tools/art/make_ledger.py`.
+
+## Ranking Tournaments (#93)
+
+- `Core/Tournament.lua` (pure). `Tournament.week(db, clock)` gives `{ id, ends, left }`; the id is the Tuesday 15:00 UTC grid
+  week nearest `Economy.weekEnd`. `Tournament.build(week)` is a pure, cached function of the week number alone (themes,
+  elite, boss, rule, five floors). `Tournament.install(week)` writes a week's floors into `ns.Dungeons.tournament.floors` in
+  place. `Game.startRun` installs the current week and stamps `run.tournament = { week, rule }`, and `Stages.ofRun`
+  reinstalls the run's own week before any floor is read, so a run never plays another week's floors.
+- Hooks in shared code, each one commented `#93`: `Run.scaledEnemy` calls `Tournament.shape(run, e)` (the floor's strength,
+  no recruit); `Game.startRun` checks the gate, the clock and the rule (`tournamentLocked`, `noClock`, `tournamentRule`);
+  `Game.finishRun` calls `Tournament.record` inside the claimed guard (`rewards.tournament`), and its Candle chain gives the
+  tournament its own branch, so the generic first-clear Candle never pays; `Profile.isUnlocked` and `Profile.repair`;
+  `Economy.CAPS.tournament = 2` and the `tournament` source.
+- `Game.settleTournament(db, clock)` closes a finished week (place, first-place bonus) and opens the current one. Home, a
+  heard score and a Start call it, and it pays once per week.
+- `Tournament.hear(p, week, norm, name, score, champ, via, now)` files a heard score on the saved board after validation.
+  The wire codec is `Tournament.encodeScore`, `encodeRequest`, `decode` and `encodeOwn`.
+- `UI/TournamentNet.lua` is the transport, on the prefix `PzlPeonsT`. It shares the helper transport's send gap, combat and
+  lockdown rules and friend gate through `HelperNet.Shared` (`gapLeft`, `send`, `address`, `friendTarget`, `friendKeys`,
+  `me`, `inCombat`), and keeps its own queue and diagnostics (`TournamentNet.Status`, shown by `/pp check`).
+- `UI/Data/Tournament.lua` (`D.tournamentInfo`, `D.startTournament`, `D.tournamentResult` and the Results lines) and
+  `UI/Screens/Home/Tournament.lua` (the card, the panel and the board; `HU.addTournamentMethods`). Results reuses the ranked
+  score box with `res.ranked.tournament` set.

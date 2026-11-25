@@ -511,6 +511,11 @@ local MEDALS = FILTER == "medals"
 -- clear): each squad with its Shadowfang helper, plain and evolved, and the worgen* roster, at levels 19 to 22. It prints the pooled
 -- score percentiles of the wins, the numbers the S/A/B thresholds (Content/Dungeons.lua, ranked.ranks) are set from.
 local RANKED = FILTER == "ranked"
+-- #93: FILTER "tournament" plays ten weeks of the Ranking Tournament (from the week of 2025-11-25) with the Proving Grounds'
+-- teams (each squad with its Shadowfang helper, plain and evolved, and the worgen roster) at levels 20 and 24. A team the
+-- week's rule bars is skipped ("barred"). Each row also prints its wins' scores ("scores:"), for the grade thresholds
+-- (Content/Tournament.lua, ns.TournamentGrades): bash tools/sim/par.sh 30 160 tournament | python tools/sim/tournament_scores.py
+local TOURNAMENT = FILTER == "tournament"
 local HEROIC = FILTER ~= nil and FILTER:find("heroic", 1, true) ~= nil
 -- Heroic (Revision 4): two levels per dungeon inside the DESIGN band (Elwynn 8-10, Westfall 12-14,
 -- Deadmines 16-18), every squad with a helper it could own by then (the Deadmines helpers: Water
@@ -565,6 +570,22 @@ elseif RANKED then
     end
     CONFIGS[#CONFIGS + 1] = { starter = "peon", roster = ROSTERS.worgen, name = "worgen", dungeon = "proving_grounds",
       level = level, evolve = true }
+  end
+  FILTER = nil
+elseif TOURNAMENT then
+  local week0 = ns.Tournament.week(nil, 1764072000).id
+  for w = week0, week0 + 9 do
+    local now = 1764072000 + (w - week0) * 604800
+    for _, level in ipairs({ 20, 24 }) do
+      for _, starter in ipairs({ "murloc", "kobold", "peon" }) do
+        for _, evolve in ipairs({ false, true }) do
+          CONFIGS[#CONFIGS + 1] = { starter = starter, dungeon = "tournament", arrive = "proving_grounds", level = level,
+            helper = HELPERS.shadowfang[starter], evolve = evolve or nil, tournament = w, now = now }
+        end
+      end
+      CONFIGS[#CONFIGS + 1] = { starter = "peon", roster = ROSTERS.worgen, name = "worgen", dungeon = "tournament",
+        arrive = "proving_grounds", level = level, evolve = true, tournament = w, now = now }
+    end
   end
   FILTER = nil
 elseif MEDALS then
@@ -1052,7 +1073,8 @@ for _, cfg in ipairs(CONFIGS) do
     .. (cfg.helper and "+helper" or "") .. " "
     .. (cfg.zone and ("zone:" .. (cfg.stage or cfg.dungeon)) or (cfg.event and ("event:" .. (cfg.stage or cfg.dungeon)))
       or (cfg.stage and ("stage:" .. cfg.stage))
-      or (cfg.daily and ("daily:" .. cfg.dungeon)) or cfg.dungeon)
+      or (cfg.daily and ("daily:" .. cfg.dungeon)) or (cfg.tournament and string.format("tournament:%d", cfg.tournament))
+      or cfg.dungeon)
     .. (cfg.heroic and " heroic" or "") .. " L" .. cfg.level
   local mine = labelMatches(label)
   if mine and SHARD_N then
@@ -1067,6 +1089,7 @@ for _, cfg in ipairs(CONFIGS) do
     local causes = {} -- DIAG=1: "F<floor>/<cause>" counts of the defeats (Game's recap)
     local songWins = 0 -- DIAG=1: #76, wins Naralex's song ended (Mutanus banished, not killed)
     local winTurns = {}
+    local barred, rowScores, rowRule, trimmed = false, {}, nil, nil -- #93
     -- #64: the row's stage (nil = the main stage, the dungeon's own floors).
     local floorList = ns.Stages.get(cfg.dungeon, cfg.stage).floors
     local nFloors = #floorList
@@ -1093,6 +1116,30 @@ for _, cfg in ipairs(CONFIGS) do
         opts.now = cfg.now
       end
       if cfg.event then opts.now = cfg.now end
+      if cfg.tournament then -- #93: the row's week; a team its rule bars plays nothing
+        opts.now = cfg.now
+        db.profile.dungeons.shadowfang = db.profile.dungeons.shadowfang or { unlocked = true, clears = 1 }
+        db.profile.dungeons.shadowfang.clears = math.max(1, db.profile.dungeons.shadowfang.clears or 0)
+        -- A team the rule bars plays without its offenders (the helper too), as a player with no spares would; a team
+        -- left empty is barred.
+        local rule = ns.Tournament.build(cfg.tournament).rule.id
+        rowRule = rule
+        local members = ns.Run.teamMembers(db.profile, nil, opts.helper and Game.helperRecord(opts.helper))
+        local ok, offenders = ns.Tournament.teamAllowed(rule, members)
+        if not ok then
+          local team = db.profile.teams[db.profile.activeTeam]
+          for _, m in ipairs(offenders) do
+            if m.helper then opts.helper = nil end
+            for slot = 1, 6 do if m.uid and team[slot] == m.uid then team[slot] = nil end end
+          end
+          members = ns.Run.teamMembers(db.profile, nil, opts.helper and Game.helperRecord(opts.helper))
+          trimmed = #members
+          if #members == 0 or not ns.Tournament.teamAllowed(rule, members) then
+            barred = true
+            break
+          end
+        end
+      end
       assert(Game.startRun(db, cfg.dungeon, seed, opts))
       if k == 1 then startHp = db.run.maxHp end
       local bot = RNG.new(seed * 7 + 3)
@@ -1120,6 +1167,7 @@ for _, cfg in ipairs(CONFIGS) do
       local res = db.lastResult
       if res and res.result == "victory" then
         if RANKED and res.ranked then scores[#scores + 1] = res.ranked.score end
+        if TOURNAMENT and res.tournament and res.tournament.score then rowScores[#rowScores + 1] = res.tournament.score end
         wins = wins + 1
         turnSum = turnSum + turns
         winTurns[#winTurns + 1] = turns
@@ -1139,7 +1187,8 @@ for _, cfg in ipairs(CONFIGS) do
     for f = 1, nFloors do if died[f] then diedTxt[#diedTxt + 1] = "F" .. f .. ":" .. died[f] end end
     local tag = SHARD_N and ("@" .. string.format("%d", shardRow) .. "	") or ""
     local late = cfg.dungeon == "razorfen_downs" or cfg.dungeon == "uldaman" -- #86
-    print(tag .. pad(label, (cfg.daily or cfg.event) and math.max(configWidth, 50) or ((cfg.dungeon == "wailing_caverns" or late) and math.max(configWidth, 44)) or ((cfg.stage or cfg.zone) and math.max(configWidth, 40)) or configWidth) .. pad(string.format("%d", math.floor(wins / RUNS * 100 + 0.5)), 7)
+    if barred then diedTxt = { "barred" } end
+    print(tag .. pad(label, (cfg.daily or cfg.event or cfg.tournament) and math.max(configWidth, 50) or ((cfg.dungeon == "wailing_caverns" or late) and math.max(configWidth, 44)) or ((cfg.stage or cfg.zone) and math.max(configWidth, 40)) or configWidth) .. pad(string.format("%d", math.floor(wins / RUNS * 100 + 0.5)), 7)
       .. pad(wins > 0 and f1(turnSum / wins) or "-", 7)
       .. pad(wins > 0 and string.format("%d", percentile(winTurns, 0.25)) or "-", 6)
       .. pad(wins > 0 and string.format("%d", percentile(winTurns, 0.5)) or "-", 6)
@@ -1148,6 +1197,12 @@ for _, cfg in ipairs(CONFIGS) do
       .. pad(bossN > 0 and f1(bossTurns / bossN) or "-", 7)
       .. pad(wins > 0 and (string.format("%d", math.floor(hpSum / wins * 100 + 0.5)) .. "%") or "-", 8)
       .. table.concat(diedTxt, " "))
+    if TOURNAMENT then
+      local parts = {}
+      for i, v in ipairs(rowScores) do parts[i] = string.format("%d", v) end
+      print(tag .. "scores[" .. tostring(rowRule) .. (trimmed and string.format(":%d", trimmed) or "") .. "]: "
+        .. table.concat(parts, ","))
+    end
     if os.getenv("DIAG") then
       local keys = {}
       for k in pairs(causes) do keys[#keys + 1] = k end

@@ -51,6 +51,10 @@ Economy.FAMILIES = { "world", "dungeon", "raid", "pvp", "bounty" }
 Economy.CAPS.ledger, Economy.CAPS.event = 2, 8
 Economy.FAMILIES[#Economy.FAMILIES + 1] = "ledger"
 Economy.FAMILIES[#Economy.FAMILIES + 1] = "event"
+-- #93: the Ranking Tournament's grade prizes (A and S, 1 Candle each, once a week; Core/Tournament.lua). The cap is the
+-- whole of it: 2 a week.
+Economy.CAPS.tournament = 2
+Economy.FAMILIES[#Economy.FAMILIES + 1] = "tournament"
 
 -- points: feeds the meter (Economy.feed). amount: paid at once (Economy.grant).
 -- life: how long the key blocks a repeat, in seconds, or "day" / "week" (until that reset).
@@ -75,6 +79,7 @@ Economy.SOURCES = {
   bounty = { amount = 1, family = "bounty", life = "week", clock = true }, -- #68
   ledger = { amount = 1, family = "ledger", life = "week", clock = true }, -- #73: the ledger's day 7
   event = { amount = 1, family = "event", clock = true },                  -- #73: an event stage, once a year (own key life)
+  tournament = { amount = 1, family = "tournament", clock = true },        -- #93: a tournament grade, once a week (own key life)
 }
 
 function Economy.new()

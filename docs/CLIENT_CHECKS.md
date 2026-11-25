@@ -999,3 +999,35 @@ in the Book, at UI scale 1.0 and 0.64. Scenario `zones88` opens the six zones an
   Fire with Frost, and their new flavor lines fit the card at UI scale 1.0 and 0.64. In a battle with Candle Is Mine! leading,
   the Warden's Frost hit carries the leader's x2 (the hit breakdown tooltip), and the Candle Guard adds a small Frost hit when
   Frost orbs are matched.
+
+## Ranking Tournaments (#93): needs two characters in one guild, and a friend, all with the addon
+
+No new WoW API: the same `C_ChatInfo` calls as the guild helpers (#39) and friend helpers (#61), on a second prefix,
+`PzlPeonsT`. `python -I tools/qa/api_audit/audit.py` lists no new names. `/pp check` has a "tournament prefix registered"
+item: `isRegistered`, `registerResult`, the week number, the last GUILD and WHISPER results, sent, received, the drop reasons
+and what is still queued. It sends nothing itself. Emulator evidence: scenario `tournament93` in `tools/qa/scenarios.mjs`
+and `tools/qa/shots_tournament.mjs`.
+
+- [ ] `/pp check` on both characters after login: the tournament prefix is registered beside `PzlPeons`. Note `registerResult`
+      on a fresh login and after a `/reload` (0 or 1; both are fine). Two prefixes from one addon are well under the client's
+      limit, but note any failure.
+- [ ] Both characters report the same `week` in `/pp check`, and Home's card names the same dungeon and rule on both
+      (open the panel: "This week: ..."). If one character is on another region or the client gives no weekly reset, note it.
+- [ ] Clear Shadowfang Keep on a test save: the card appears at the right of the top row, half the row beside the daily and
+      an icon tile (with the best grade on its corner) beside the daily and a holiday banner. Its text, and the two other
+      banners' names beside the tile, fit at UI scale 1.0 and 0.64.
+- [ ] Win a tournament run on character A. Within about a minute, B's board (Home, the card's panel) lists A's score as
+      "Guild". `/pp check` on A: `sent` grew and the last GUILD result is 0. On B: `received` grew.
+- [ ] The same with a WoW friend outside the guild: the score arrives by whisper and the row says "Friend". A character on
+      neither list gets nothing.
+- [ ] The throttle: does the client throttle each prefix on its own, or both together? Trigger "Ask again" on the helper panel
+      and on the tournament board within a few seconds and watch both items' last results (3 or 8 = throttled). The addon
+      keeps one send gap for both transports, so it should never be throttled; note it if it is.
+- [ ] Enter combat right after a win: the score is not sent until combat ends (`pending` in `/pp check` stays at 1, then 0).
+- [ ] Results after a tournament win: the score box says "Grade X, N points", the parts line fits, and the news lines read
+      "Your board: 2nd of 3 this week" and "Grade B prize: 8 Commendations". A run that used a continue says it is not scored.
+- [ ] The weekly reset: leave a character logged out over the Tuesday (or your region's) reset with a board of at least five
+      scores. On login the card's panel shows "Last week: Nth of M", and first place pays 300 gold and 10 Commendations once.
+- [ ] A run started before the reset and finished after it: it plays the old week's dungeon to the end and scores for the old
+      week (or says the week ended, if the new week was already opened on Home).
+- [ ] If BugSack shows anything from `TournamentNet.lua`, `Tournament.lua` or `Home/Tournament.lua`, send the trace.

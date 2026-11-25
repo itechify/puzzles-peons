@@ -268,6 +268,12 @@ function D.result()
     }
   end
 
+  -- #93: a Ranking Tournament win fills the same score box (UI/Data/Tournament.lua), with its grade, prizes and board place.
+  if D.tournamentResult and outcome == "victory" then
+    out.ranked = D.tournamentResult(r) or out.ranked
+    out.tournamentUnscored = D.tournamentUnscored(r)
+  end
+
   -- Camp XP for the creatures that stayed behind: { xp, count, levelUps = { {key, name, from, level} } }.
   local camp = type(r.camp) == "table" and r.camp or nil
   if camp and (tonumber(camp.xp) or 0) > 0 and (tonumber(camp.count) or 0) > 0 then

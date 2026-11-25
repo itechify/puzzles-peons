@@ -585,6 +585,8 @@ function D.startRun(key, heroic, stage)
   if D.startDaily and ns.Daily and ns.Daily.isDaily(key) then return D.startDaily(key) end
   -- #73: so does a holiday event's stage (stage nil: its last stage).
   if D.startEvent and D.isEvent and D.isEvent(key) then return D.startEvent(key, stage ~= key and stage or nil) end
+  -- #93: and the Ranking Tournament (this week's dungeon).
+  if D.startTournament and D.isTournament and D.isTournament(key) then return D.startTournament() end
   local seed = time and time() or nil
   local opts = nil
   if heroic and D.heroic(key) then opts = { heroic = true }

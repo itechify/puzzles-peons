@@ -822,6 +822,7 @@ never pays or toasts by itself. Rare things pay Candles at once.
 | A Candle-paying Feat (#68) | 1 Candle | Feat, ever |
 | A holiday event stage's first win in an event year (#73) | 1 Candle, 2 for its last stage | stage, per event year |
 | Day 7 of the Innkeeper's Ledger (#73) | 1 Candle | ledger page (at most one a week) |
+| A Ranking Tournament grade, A and S (#93) | 1 Candle each | grade, per week (weekly cap 2) |
 
 **Weekly caps**, for the whole account: 100 Candles from the meter, 20 from dungeon bosses, 16 from raid bosses and 6 from
 battlegrounds, plus 3 from bounties. The Innkeeper's Ledger and the holiday events (#73) have weekly caps of 2 and 8 as guards;
@@ -3594,3 +3595,101 @@ tables is byte-identical to 6e56bd0.
 
 The last stages play about like a Greater daily (87 to 100%), a little harder for the Kobold squad against Omen. Their XP
 sits a little under the daily tiers at the same levels: an event is for its Candles, gift and recruit.
+
+## Ranking Tournaments (#93)
+
+PAD's Ranking Dungeons (`docs/research/pad_progression.md` 1.1 and 1.3) score every clear of a limited dungeon and rank it
+against every other player. Ours runs each week, scores the way the Proving Grounds do, and ranks you against the guildmates
+and friends whose scores your client has heard. There is no server. The rules are in `Core/Tournament.lua`, the content in
+`Content/Tournament.lua`, the transport in `UI/TournamentNet.lua` and the Home card, panel and board in
+`UI/Screens/Home/Tournament.lua`.
+
+**The week.** Its number is the Tuesday 15:00 UTC grid week nearest the end of the current week. The end comes from
+`Economy.weekEnd`: the client's own weekly reset when it reports a believable one, Tuesday 15:00 UTC otherwise. Everyone on one
+realm shares a reset, so everyone gets the same number; a region whose reset is within three and a half days of Tuesday 15:00
+gets the same number with or without the hint.
+
+**The dungeon** is one entry, `ns.Dungeons.tournament` (`kind = "tournament"`), outside the chain: no medals, Heroic, trophy,
+unlock or first-clear pay. It opens with a Shadowfang Keep clear, like the Proving Grounds. Each week a seed made from the
+week number alone draws two trash themes from thirteen (Elwynn wildlife, Riverpaw gnolls, Defias raiders, Ragefire troggs, the
+Searing Blade, the Deadmines crew, Shadowfang's worgen and haunts, and the five daily-dungeon hosts), one of four elites, one of
+fifteen bosses from Elwynn to Shadowfang Keep and the daily dungeons, and a team rule. Every week has five floors: theme A, theme
+B, the elite with theme A, theme B again, and the boss with one add.
+
+- Every enemy is reshaped as it spawns (`Tournament.shape`, called from `Run.scaledEnemy`) to its floor's strength in
+  `ns.TournamentShape`: the Proving Grounds' floors (pool average times the floor's scale), and a boss a bit stronger than
+  Rethilgore. A pool enemy keeps its share of its pool's average HP and ATK. An Elwynn wolf and a Shadowfang worg hit about
+  equally hard here, so one week's score means what another week's does. The patterns and abilities are the enemies' own.
+- A tournament enemy never recruits, the boss included, so the tournament is no way to farm a recruit early. Floor drops and
+  Idols of Awakening roll as on any run. Every enemy was met before Shadowfang Keep, so the tournament spoils nothing.
+- **The rule**: about one week in four is open ("Any team"); the others use a Restricted medal's rule: No Fire, No Frost, No
+  Shadow, No healers or One family, helper included. It is checked once, at Start (`tournamentRule`), and the panel names the
+  creatures that break it. Small Team (four bodies) is left out, because it would move every score of that week.
+- A run carries its week (`run.tournament = { week, rule }`). `Stages.ofRun` reinstalls that week's floors, so a run that
+  crosses the reset, or resumes after a `/reload` in the next week, plays and scores the dungeon it began.
+
+**The score** is `Ranked.parts`, the Proving Grounds' four parts unchanged: 40 a turn under 24, 80 a combo in the best move up to
+8, 1 per 100 damage up to 400, and up to 400 for HP left. The most is 2,400. A run that used a continue is not scored, though it
+still pays its XP and gold. The best score of the week counts. A win whose week was already closed on Home is not scored.
+
+**Grades and prizes.** Grades follow fixed thresholds, never rank, because ranking against five guildmates is not fair:
+
+| Grade | Score | Prize, once a week |
+|---|---|---|
+| S | 2,015 | 16 Commendations, 1 Candle and the Champion title |
+| A | 1,820 | 12 Commendations, 1 Candle |
+| B | 1,650 | 8 Commendations |
+| C | any win | 4 Commendations |
+
+Reaching a grade pays its prize and the prizes below it that the week has not paid yet: 40 Commendations and 2 Candles at most.
+The Champion title counts the weeks with an S (`profile.tournament.champion`). It shows as a badge on the board, on your row
+and, through the wire, on your guildmates' boards.
+
+**Candle effect.** The A and S Candles come from a new weekly family, "tournament", capped at 2. Each has a key per week and grade,
+and a grade's Candle counts as claimed only once it is paid, so a win without a clock, or against a full balance, leaves it to
+the next win that week. The one-time total stays 233. The weekly total rises from 51 to 53 (57 in a festival week).
+
+**The board.** Scores travel on a prefix of their own, `PzlPeonsT`, so a score never takes a helper record's place in the
+per-sender rate limit. They follow the helper transport's rules (#39, #61; `HelperNet.Shared`): one send gap for both
+transports, nothing in combat or under chat lockdown, throttled sends retried, and whispers only to and from WoW or Puzzles
+friends who are online.
+
+- Wire: `S:1:<week>:<score>:<extra>` (a best score; extra `c<n>` = Champion weeks, display only) and `Q:1:<week>` (please send
+  yours). Your score goes to the guild and to online friends when it changes and at login. A request goes out at login and
+  when the panel opens (at most once a minute). A guildmate's request is answered after a short delay, a friend's by whisper.
+- What is read is checked like a helper record. The sender's name is display text only, one message a second per sender, own
+  messages dropped, the week must be the receiver's, and the score a whole number from 0 to 2,400. The grade is never read from
+  the wire. A lower score from someone already on the board is an old message and changes nothing. The board keeps 50 names,
+  and once it is full a score below the lowest is not filed.
+- The board is saved (`profile.tournament.board`), so it survives a `/reload` and a relog, and it is cleared when the week rolls over.
+
+**The week's end.** The first look in a new week (Home, a heard score, or a Start) closes the old week: your place on its board
+(one plus the scores above yours) and, with at least five scores on it (yours included) and first place (a tie counts), a
+bonus of 300 gold and 10 Commendations. It never pays Candles, since the other scores came over the wire. It is paid once. The
+panel then shows "Last week: 1st of 6".
+
+**Home** (from the Shadowfang clear, with no run in progress): the card sits at the right of the banner row. It fills the row
+alone or takes half of it beside the daily banner, and shows your best grade and score, your place, or the time left to the
+reset. Beside the daily and a holiday banner it is a 44 px icon tile with your best grade on its corner, so the other two keep
+room for their names; its tooltip has the rest. Clicking it opens the panel over the dungeon list: the week's
+themes and boss, the rule (with who breaks it), four grade chips (ticked once paid; the tooltip has the prize), the board
+(top six, your row kept on it, Friend or Guild, Champion badges), Ask again and Start. Results reuses the Proving Grounds'
+score box ("Grade A, 1,888 points"), with news lines for your board place and each prize paid.
+
+**Balance** (`bash tools/sim/par.sh 30 160 tournament | python -I tools/sim/tournament_scores.py`): ten weeks from the week of
+2025-11-25, with the Proving Grounds' teams (each squad with its Shadowfang helper, plain and evolved, and the worgen roster) at
+levels 20 and 24, 30 runs a row. In a rule week a team plays without its offenders (the helper too). That is a worst case,
+since a player brings substitutes. Win rates are 90 to 100% in open weeks and 64 to 100% in rule weeks with the trimmed teams.
+
+| Weeks | Wins | p25 | p50 | p75 | p90 | S | A | B |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| Open (4) | 1,674 | 1,720 | 1,840 | 1,960 | 2,040 | 13% | 58% | 85% |
+| No healers (2) | 818 | 1,674 | 1,788 | 1,910 | 2,007 | 10% | 45% | 77% |
+| No Shadow (3) | 832 | 1,551 | 1,736 | 1,868 | 1,995 | 7% | 33% | 64% |
+| One family (1) | 286 | 1,425 | 1,602 | 1,766 | 1,920 | 5% | 18% | 42% |
+
+The open weeks land on the Proving Grounds' own curve (S 13%, A 55%, B 87%), so its thresholds carry over unchanged. A rule week
+is harder for a team that loses members to it. The grades stay fixed anyway, as the issue asks.
+
+**Not built.** A global board (there are no servers). Rule weeks for one family by name ("Murlocs only"): that would bar two of
+the three starter squads outright, so One family stands in for it. A board history beyond last week's line.

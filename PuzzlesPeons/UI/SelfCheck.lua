@@ -211,6 +211,22 @@ function steps.api(done)
       what = "WoW friends list", count = count, readable = readable, required = false,
     })
   end
+  -- #93: the Ranking Tournament's own prefix (UI/TournamentNet.lua registers it at PLAYER_LOGIN), its week, and what the
+  -- client answered to its sends. Nothing is sent by the check itself.
+  local TNet = ns.TournamentNet
+  if TNet and ns.Tournament then
+    local item = { what = "tournament prefix registered", prefix = TNet.PREFIX }
+    local okReg, reg = try(C_ChatInfo and C_ChatInfo.IsAddonMessagePrefixRegistered, TNet.PREFIX)
+    item.isRegistered = okReg and reg or nil
+    local st = TNet.Status()
+    item.registerResult, item.week = st.registerResult, st.week
+    item.lastSendResult, item.lastWhisperResult = st.lastResult, st.lastWhisperResult
+    if st.lastResult ~= nil and ns.HelperNet then item.lastSendResultName = ns.HelperNet.ResultName(st.lastResult) end
+    item.sent, item.received, item.dropped, item.pending, item.lastError = st.sent, st.received, st.dropped, st.pending,
+      st.lastError
+    if not st.available then record("api", nil, item)
+    else record("api", okReg and reg == true, item) end
+  end
   done()
 end
 

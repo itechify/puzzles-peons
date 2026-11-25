@@ -172,6 +172,8 @@ local function scaledEnemy(run, key, scale, firstClear)
   local h = Run.heroicSpec(run)
   local e = Run.makeEnemy(key, scale * (h and h.hpMult or 1), firstClear,
     scale * (h and h.atkMult or 1), h and h.bossDrop or nil)
+  -- #93: a tournament enemy takes its floor's strength and never recruits (Core/Tournament.lua).
+  if run.tournament and ns.Tournament then ns.Tournament.shape(run, e) end
   if run.heroic and ns.Enemies[key].heroicPattern then
     e.pattern = Util.deepCopy(ns.Enemies[key].heroicPattern)
   end
