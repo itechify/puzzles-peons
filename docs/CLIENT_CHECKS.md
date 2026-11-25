@@ -829,3 +829,17 @@ scale 1.0 and 0.64 (`_scratch/wave6-shots`).
   Razorfen Kraul at The Thorn Gate, both uncleared with no medals; Blackfathom Deeps, the Stockade and Gnomeregan stay open.
 - Home's Dungeons section lists eleven cards in chain order (Wailing Caverns after Shadowfang Keep, the Kraul after the
   Stockade), and the "Next:" line points at the first uncleared one.
+
+## The long game and the economy (#83, #80)
+
+- Load a live save from before #83 (v12 or older). Every creature keeps its level and its XP bar's share; a creature that sat
+  at 20 (2-star) or 25 (3-star) now shows room to 30 or 40 and earns XP again. Adventurer Rank keeps its number, and a rank
+  between 60 and 80 gets its re-timed milestone Candle once with the "Welcome back" alert, never again on a reload.
+- On Team, take a creature to its cap: Train goes grey, and the Train line names the limit break, its gold and its material
+  ("Limit break: 15,500 gold, Rime Pearl x5."), inside the panel's width with the longest material name. Its tooltip says what
+  is held. At the final cap the line names plus points instead.
+- Win a run with the Bounty Board open and a poster near done: the poster pays 2 materials of the leader's colour, and Results
+  lists them. A Feat's alert names its materials ("Rime Pearl x3").
+- Play an hour at ordinary speed and note when the Deadmines first clears (the model says hour 2 to 2.3) and how often the
+  rank goes up (about one run in three in the first hour).
+

@@ -361,7 +361,7 @@ end)
 ------------------------------------------------------------------------ Save v12
 
 T.test("v11 -> v12: a profile past Shadowfang finds Wailing Caverns open, nothing granted, every stage to play", function()
-  T.eq(Save.CURRENT, 12)
+  T.ok(Save.CURRENT >= 12) -- v13 (#83) came after
   local function v11(fn)
     local db = newDb()
     db.profile.dungeons.wailing_caverns = nil
@@ -375,7 +375,7 @@ T.test("v11 -> v12: a profile past Shadowfang finds Wailing Caverns open, nothin
   end)
   Game.startRun(saved, "westfall", 5)
   local m = Game.init(Util.deepCopy(saved))
-  T.eq(m.version, 12)
+  T.eq(m.version, Save.CURRENT)
   T.eq(m.profile.dungeons.wailing_caverns, { unlocked = true, clears = 0 })
   T.eq(m.profile.gold, saved.profile.gold, "nothing granted")
   T.eq(m.profile.economy, saved.profile.economy, "no Candles")
@@ -391,7 +391,7 @@ T.test("v11 -> v12: a profile past Shadowfang finds Wailing Caverns open, nothin
   local fresh = Game.init(v11(function(p) p.dungeons.shadowfang = { unlocked = true, clears = 0 } end))
   T.eq(fresh.profile.dungeons.wailing_caverns, nil)
   T.eq(ns.Profile.isUnlocked(fresh.profile, "wailing_caverns"), false)
-  T.eq(Save.migrate({ version = 11, profile = { dungeons = { shadowfang = "x", blackfathom = 3 } } }).version, 12)
+  T.eq(Save.migrate({ version = 11, profile = { dungeons = { shadowfang = "x", blackfathom = 3 } } }).version, Save.CURRENT)
 end)
 
 T.test("a veteran's opened Wailing Caverns still pays its one-time Candles: 1 per stage, 3 for the first clear, medals", function()

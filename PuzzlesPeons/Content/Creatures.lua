@@ -1,5 +1,6 @@
 local ADDON, ns = ...
--- The creature roster. Pure data. Stats grow linearly from level 1 to maxLevel (Core/Progression.lua).
+-- The creature roster. Pure data. A stat range { at level 1, at the rarity's stat level } grows linearly, and on at the same
+-- slope up to maxLevel (Core/Progression.lua, #83).
 -- `asset` is a key into ns.AssetIds.creatures (display IDs, reconciled by the integrator);
 -- `icon` is the creature's portrait icon: distinct for every creature (tests/content_test.lua) and checked
 -- against the client listfile (python -I tools/check_paths.py). `retired` = no longer obtainable.
@@ -8,8 +9,12 @@ local ADDON, ns = ...
 
 local I = "Interface\\Icons\\"
 
--- Rarity sets the level cap.
-ns.RarityCap = { [1] = 15, [2] = 20, [3] = 25 }
+-- Rarity sets the level cap (#83: 2 stars 30, 3 stars 40; Content/Evolutions.lua adds 4 stars at 50). A stat range's second
+-- number is the creature's stat at its rarity's stat level, the cap before #83 (ns.RarityStatLevel; a creature may set its
+-- own `statLevel`), and growth keeps that slope up to the cap. So a creature is exactly as strong as before #83 at every
+-- level it could reach then, and stronger above.
+ns.RarityCap = { [1] = 15, [2] = 30, [3] = 40 }
+ns.RarityStatLevel = { [1] = 15, [2] = 20, [3] = 25, [4] = 30 }
 
 ns.Creatures = {
   -- Contract-only recruits; models and icons are verified in AssetIds.lua.

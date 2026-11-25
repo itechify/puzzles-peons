@@ -563,6 +563,7 @@ function runCase(ver, dir, kind) {
   for (const k of keys) {
     if (before[k] === after[k]) continue;
     if (expectedChange(k, ver.v, before[k], after[k])) { changed.push(k); continue; }
+    if (k === 'collection' && after[k] === v13Collection(qa, before[k])) { changed.push(k); continue; } // #83
     qa.check(false, `${k} kept by the migration: ${before[k]}  ->  ${after[k]}`);
   }
   rep.head.expectedChanges = changed;
@@ -638,6 +639,17 @@ function runCase(ver, dir, kind) {
   return rep;
 }
 
+// #83 (save v13): a creature keeps its level and its share of the way to the next one; only its XP number moves onto the
+// new curve. The collection snapshot a pre-v13 save should migrate to, computed by HEAD's core (Progression.xpToNext).
+function v13Collection(qa, snap) {
+  return String(snap || '').replace(/:L(\d+):xp(\d+)/g, (m, L, xp) => {
+    if (!(Number(xp) > 0)) return m;
+    const conv = qa.lua1(`local L, xp = ${L}, ${xp}; local old = 30 * L
+      return math.floor(math.min(xp, old - 1) / old * PP_NS.Progression.xpToNext(L))`);
+    return `:L${L}:xp${conv}`;
+  });
+}
+
 // The pending case on HEAD: the waiting result shows, a /reload and Continue grant nothing more.
 function pendingHead(ver, dir, old, rep, label) {
   const text = old.store.get('PuzzlesPeons');
@@ -655,7 +667,9 @@ function pendingHead(ver, dir, old, rep, label) {
   // #54: every creature keeps its awakenings and shown stats (the result may have recruited one: compare those kept).
   if (before.shown !== undefined) {
     const now = parseSnap(qa.lua1(SNAPSHOT));
-    qa.check(now.shown === before.shown && now.collection === before.collection, `every creature keeps its awakenings and shown stats (${now.shown})`);
+    // #83: the XP numbers move onto v13's curve at the same share of each level (v13Collection); levels and stats stay.
+    qa.check(now.shown === before.shown && (now.collection === before.collection || now.collection === v13Collection(qa, before.collection)),
+      `every creature keeps its awakenings and shown stats (${now.shown})`);
   }
   qa.open();
   qa.check(qa.screen() === 'results', `/pp opens on the waiting result (got ${qa.screen()})`);

@@ -1,0 +1,362 @@
+runs=30 samples=160
+config                         win%   turns  p25   p50   floor  mini   boss   hpLeft  diedOn    
+murloc elwynn L1               100    7.2    6     7     1.2    -      3.5    95%     
+murloc elwynn L3               100    6.5    5     7     1.1    -      3.0    96%     
+murloc westfall L4             90     9.9    7     10    1.5    2.0    3.6    76%     F5:3
+murloc westfall L6             97     9.6    7     8     1.4    1.9    3.5    77%     F5:1
+murloc westfall L7             100    9.1    7     8     1.4    1.8    3.1    82%     
+murloc westfall L8             100    8.8    7     8     1.4    1.8    2.9    85%     
+murloc deadmines L9            37     12.3   10    12    1.5    2.9    3.0    80%     F3:1 F6:18
+murloc deadmines L12           73     13.2   12    12    1.4    2.6    4.1    70%     F5:1 F6:7
+murloc deadmines L14           73     12.1   10    12    1.4    2.8    3.3    75%     F6:8
+murloc+helper westfall L6      100    9.1    7     8     1.3    1.8    3.4    78%     
+murloc+helper deadmines L12    90     11.3   9     12    1.3    2.3    3.0    71%     F6:3
+kobold elwynn L1               100    9.6    8     9     1.6    -      5.1    96%     
+kobold elwynn L3               100    8.6    6     8     1.5    -      4.5    96%     
+kobold westfall L4             97     11.5   10    13    1.7    2.3    4.1    76%     F5:1
+kobold westfall L6             100    10.9   9     10    1.7    1.9    4.1    80%     
+kobold westfall L7             100    10.3   8     10    1.7    1.9    3.7    86%     
+kobold westfall L8             100    10.1   8     10    1.7    1.8    3.7    86%     
+kobold deadmines L9            50     19.9   14    19    2.0    4.1    5.1    55%     F5:3 F6:12
+kobold deadmines L12           83     19.1   15    18    1.9    4.0    5.7    71%     F6:5
+kobold deadmines L14           93     16.5   13    16    1.8    3.6    4.8    79%     F6:2
+kobold+helper westfall L6      100    8.7    7     7     1.6    1.9    2.7    95%     
+kobold+helper deadmines L12    93     14.6   12    14    1.5    3.4    3.8    74%     F6:2
+peon elwynn L1                 100    7.9    6     7     1.4    -      3.6    94%     
+peon elwynn L3                 100    7.7    7     7     1.3    -      3.8    94%     
+peon westfall L4               90     10.1   7     10    1.6    1.7    3.7    65%     F5:3
+peon westfall L6               97     9.5    8     9     1.5    1.6    3.4    71%     F5:1
+peon westfall L7               97     9.4    8     9     1.5    1.6    3.5    71%     F5:1
+peon westfall L8               100    9.1    7     9     1.4    1.7    3.2    78%     
+peon deadmines L9              33     14.3   12    13    1.6    3.4    3.2    40%     F4:1 F5:7 F6:12
+peon deadmines L12             57     14.2   12    14    1.4    3.1    4.0    66%     F5:2 F6:11
+peon deadmines L14             57     13.4   12    14    1.5    2.9    3.6    71%     F5:1 F6:12
+peon+helper westfall L6        100    8.6    7     8     1.5    1.5    2.8    80%     
+peon+helper deadmines L12      87     11.9   9     12    1.4    2.8    2.2    72%     F6:4
+elemental westfall L6          100    11.4   10    12    1.7    1.6    4.9    87%     
+elemental deadmines L12        93     16.4   14    17    1.7    3.5    4.8    81%     F6:2
+murloc shadowfang L18          17     24.6   21    22    2.1    3.4    6.4    48%     F3:8 F4:1 F5:5 F6:11
+murloc+helper shadowfang L16   60     18.1   16    17    1.9    2.9    4.5    61%     F3:1 F5:2 F6:9
+murloc+helper shadowfang L18   57     16.1   13    17    1.9    2.7    3.9    76%     F6:13
+murloc+helper shadowfang L20   70     16.0   13    16    1.8    2.7    4.2    70%     F5:2 F6:7
+murloc*+helper shadowfang L16  87     13.5   11    13    1.8    2.2    3.2    78%     F6:4
+murloc*+helper shadowfang L18  93     13.4   10    13    1.8    2.1    3.1    78%     F6:2
+murloc*+helper shadowfang L20  93     12.5   10    12    1.7    2.1    2.6    76%     F6:2
+kobold shadowfang L18          30     15.9   12    16    2.4    3.3    3.3    53%     F3:1 F4:2 F5:12 F6:6
+kobold+helper shadowfang L16   33     16.3   11    13    2.3    2.9    4.1    63%     F3:1 F5:16 F6:3
+kobold+helper shadowfang L18   43     18.5   11    18    2.3    3.1    3.9    73%     F3:1 F5:10 F6:6
+kobold+helper shadowfang L20   57     18.1   11    18    2.3    3.1    3.5    68%     F5:7 F6:6
+kobold*+helper shadowfang L16  60     15.7   12    15    2.4    2.7    3.1    79%     F5:4 F6:8
+kobold*+helper shadowfang L18  67     16.2   13    16    2.3    2.8    3.0    76%     F5:2 F6:8
+kobold*+helper shadowfang L20  70     15.6   12    13    2.2    2.6    3.4    74%     F3:1 F5:2 F6:6
+peon shadowfang L18            20     19.7   16    17    2.4    3.2    4.0    49%     F3:2 F4:2 F5:12 F6:8
+peon+helper shadowfang L16     37     16.6   14    16    2.2    2.9    3.2    76%     F3:3 F5:13 F6:3
+peon+helper shadowfang L18     53     15.9   14    15    2.2    2.8    2.8    65%     F3:2 F4:1 F5:8 F6:3
+peon+helper shadowfang L20     40     15.3   11    15    2.2    2.9    3.3    69%     F3:2 F5:8 F6:8
+peon*+helper shadowfang L16    70     13.8   12    13    1.9    2.3    3.2    66%     F3:1 F5:6 F6:2
+peon*+helper shadowfang L18    70     13.0   12    13    1.9    2.3    2.7    71%     F4:1 F5:3 F6:5
+peon*+helper shadowfang L20    87     13.2   11    13    1.9    2.2    2.8    66%     F3:1 F5:2 F6:1
+worgen shadowfang L16          60     13.6   11    13    1.8    2.4    3.1    75%     F5:5 F6:7
+worgen shadowfang L18          63     13.4   10    14    1.8    2.4    3.0    70%     F5:1 F6:10
+worgen shadowfang L20          87     12.8   11    12    1.7    2.2    2.7    70%     F6:4
+worgen* shadowfang L16         90     13.3   12    13    1.7    2.2    3.0    72%     F6:3
+worgen* shadowfang L18         97     12.9   11    12    1.8    2.2    2.3    77%     F6:1
+worgen* shadowfang L20         100    13.5   11    12    1.7    2.2    2.9    75%     
+murloc+helper blackfathom L22  37     19.3   15    18    1.9    3.4    5.1    77%     F2:5 F3:2 F4:6 F6:6
+murloc*+helper blackfathom L20 77     16.4   15    16    1.8    2.5    4.9    72%     F4:5 F6:2
+murloc*+helper blackfathom L22 67     16.6   14    16    1.8    2.5    4.8    69%     F4:7 F6:3
+murloc*+helper blackfathom L24 83     16.4   14    17    1.8    2.5    4.8    72%     F4:2 F6:3
+kobold+helper blackfathom L22  27     20.4   15    17    2.4    4.1    4.0    86%     F2:12 F3:1 F4:6 F6:3
+kobold*+helper blackfathom L20 70     18.3   16    18    2.7    3.3    3.5    74%     F2:2 F3:2 F4:1 F6:4
+kobold*+helper blackfathom L22 83     18.0   16    16    2.6    3.0    4.0    74%     F2:1 F3:1 F4:1 F6:2
+kobold*+helper blackfathom L24 90     17.5   15    16    2.6    2.9    3.9    78%     F2:1 F4:2
+peon+helper blackfathom L22    30     18.3   16    16    2.0    3.2    4.8    60%     F2:13 F3:1 F4:4 F5:1 F6:2
+peon*+helper blackfathom L20   70     15.5   12    15    1.9    2.8    3.4    67%     F2:2 F3:1 F4:2 F6:4
+peon*+helper blackfathom L22   80     16.2   13    16    1.9    2.6    4.0    63%     F2:2 F4:1 F6:3
+peon*+helper blackfathom L24   80     15.2   13    14    1.9    2.5    3.5    62%     F2:2 F4:1 F6:3
+worgen* blackfathom L22        67     15.7   12    14    1.8    2.6    3.8    74%     F3:1 F4:4 F6:5
+worgen* blackfathom L24        87     17.0   13    17    1.8    2.7    4.2    68%     F4:3 F6:1
+gelihast blackfathom L22       87     14.2   12    14    1.7    2.3    4.1    75%     F6:4
+gelihast blackfathom L24       90     14.1   11    13    1.7    2.2    4.0    75%     F4:1 F6:2
+gelihastw blackfathom L22      70     15.4   12    17    1.8    2.5    4.1    82%     F2:1 F4:5 F6:3
+gelihastw blackfathom L24      80     15.5   12    15    1.8    2.4    4.0    83%     F2:1 F4:3 F6:2
+gnomes blackfathom L22         60     14.2   12    13    1.8    2.5    3.5    67%     F2:7 F4:3 F6:2
+gnomes blackfathom L24         70     15.2   12    13    1.8    2.5    3.9    68%     F2:7 F4:2
+murloc+helper gnomeregan L30   47     16.9   12    13    1.9    2.6    5.3    73%     F2:1 F4:2 F5:1 F6:12
+murloc*+helper gnomeregan L28  73     13.3   9     14    1.8    2.0    4.1    64%     F2:1 F4:1 F6:6
+murloc*+helper gnomeregan L30  87     13.2   9     13    1.7    2.0    3.8    75%     F4:1 F6:3
+murloc*+helper gnomeregan L32  87     13.1   9     13    1.7    2.0    3.7    73%     F6:4
+kobold+helper gnomeregan L30   10     26.0   22    23    3.2    4.4    7.3    74%     F2:7 F3:1 F4:11 F5:2 F6:6
+kobold*+helper gnomeregan L28  47     21.6   16    22    2.9    3.5    4.9    57%     F2:2 F4:6 F5:1 F6:7
+kobold*+helper gnomeregan L30  63     21.5   17    22    2.9    3.5    5.6    56%     F2:2 F4:2 F5:4 F6:3
+kobold*+helper gnomeregan L32  57     19.8   16    22    2.9    3.4    4.9    71%     F2:2 F4:4 F5:1 F6:6
+peon+helper gnomeregan L30     27     15.8   12    17    1.9    2.9    3.0    73%     F2:7 F4:6 F5:1 F6:8
+peon*+helper gnomeregan L28    67     14.9   13    14    1.8    2.3    4.0    51%     F2:2 F4:2 F6:6
+peon*+helper gnomeregan L30    73     14.0   13    14    1.8    2.3    3.5    66%     F2:1 F4:2 F5:1 F6:4
+peon*+helper gnomeregan L32    67     14.0   12    14    1.8    2.3    3.8    60%     F2:1 F4:3 F5:1 F6:5
+worgen* gnomeregan L30         90     13.1   11    12    1.7    2.2    3.0    78%     F6:3
+worgen* gnomeregan L32         90     12.3   11    12    1.7    2.1    2.6    81%     F4:1 F6:2
+gelihast gnomeregan L30        83     11.4   9     12    1.6    1.8    2.9    82%     F5:1 F6:4
+gelihast gnomeregan L32        80     11.2   9     11    1.6    1.9    2.5    81%     F5:1 F6:5
+gelihastw gnomeregan L30       83     13.6   11    13    1.7    2.2    3.4    87%     F4:1 F5:1 F6:3
+gelihastw gnomeregan L32       90     13.6   11    13    1.7    2.2    3.6    80%     F4:1 F5:1 F6:1
+gnomes gnomeregan L30          53     16.3   13    16    2.1    2.9    3.0    70%     F2:5 F4:2 F5:3 F6:4
+gnomes gnomeregan L32          57     16.0   13    16    2.1    2.8    3.3    69%     F2:6 F4:1 F5:2 F6:4
+murloc stage:northshire L1              100    3.4    3     3     1.0    -      1.3    100%    
+kobold stage:northshire L1              100    3.5    3     3     1.3    -      1.2    100%    
+peon stage:northshire L1                100    3.6    3     3     1.1    -      1.4    99%     
+murloc stage:fargodeep L1               100    4.0    3     4     1.1    -      1.8    99%     
+kobold stage:fargodeep L1               100    4.5    3     4     1.5    -      1.9    99%     
+peon stage:fargodeep L1                 100    4.6    3     4     1.3    -      1.9    99%     
+murloc stage:crystal_lake L1            100    3.7    3     3     1.2    -      1.4    100%    
+kobold stage:crystal_lake L1            100    4.8    3     5     1.5    -      2.0    99%     
+peon stage:crystal_lake L1              100    4.4    3     4     1.3    -      1.8    100%    
+murloc stage:molsen_farm L4             100    3.9    3     3     1.1    -      1.6    99%     
+kobold stage:molsen_farm L4             100    4.5    3     4     1.5    -      1.6    97%     
+peon stage:molsen_farm L4               100    4.1    3     4     1.3    -      1.5    99%     
+murloc stage:jangolode L5               100    4.0    3     3     1.3    -      1.6    100%    
+kobold stage:jangolode L5               100    4.0    3     4     1.4    -      1.4    100%    
+peon stage:jangolode L5                 100    3.9    3     4     1.3    -      1.4    100%    
+murloc stage:longshore L6               100    5.7    4     6     1.3    -      3.3    89%     
+kobold stage:longshore L6               100    4.3    3     4     1.6    -      1.6    99%     
+peon stage:longshore L6                 100    5.0    4     4     1.3    -      2.4    96%     
+murloc+helper stage:the_mine L9         100    4.9    3     4     1.4    -      2.1    90%     
+kobold+helper stage:the_mine L9         100    6.7    6     7     1.5    -      3.9    90%     
+peon+helper stage:the_mine L9           100    5.9    5     6     1.5    -      3.0    86%     
+murloc+helper stage:foundry L10         100    6.7    6     7     1.7    1.7    3.4    74%     
+kobold+helper stage:foundry L10         97     7.8    6     7     1.8    2.8    3.7    79%     F3:1
+peon+helper stage:foundry L10           100    6.6    6     7     1.7    2.2    2.8    77%     
+murloc+helper stage:ironclad_cove L11   100    5.9    4     6     1.6    1.7    2.6    89%     
+kobold+helper stage:ironclad_cove L11   100    7.1    5     7     1.7    2.9    2.9    84%     
+peon+helper stage:ironclad_cove L11     97     6.0    5     7     1.7    2.5    2.0    83%     F2:1
+murloc*+helper stage:courtyard L14      97     5.7    5     6     1.7    1.2    2.8    82%     F3:1
+kobold*+helper stage:courtyard L14      97     6.4    4     5     2.2    1.7    2.7    93%     F3:1
+peon*+helper stage:courtyard L14        97     5.9    5     7     1.8    1.4    2.9    78%     F3:1
+murloc*+helper stage:halls L15          97     5.6    4     6     1.4    -      2.8    89%     F3:1
+kobold*+helper stage:halls L15          100    7.6    4     9     1.9    -      3.7    79%     
+peon*+helper stage:halls L15            83     6.7    6     7     1.5    -      3.6    68%     F3:5
+murloc*+helper stage:tower L16          100    5.3    4     5     1.3    -      2.7    90%     
+kobold*+helper stage:tower L16          100    8.9    7     10    2.2    -      4.5    76%     
+peon*+helper stage:tower L16            83     6.6    5     7     1.5    -      3.6    72%     F3:5
+murloc*+helper stage:forgotten_pool L20 90     5.7    5     6     1.8    1.0    2.9    81%     F3:3
+kobold*+helper stage:forgotten_pool L20 100    7.3    6     7     2.6    2.3    2.7    84%     
+peon*+helper stage:forgotten_pool L20   83     6.0    5     6     1.9    1.6    2.4    72%     F3:5
+murloc*+helper stage:hall_of_gears L29  83     5.5    4     6     1.5    -      2.6    88%     F3:5
+kobold*+helper stage:hall_of_gears L29  83     9.2    9     10    2.6    -      3.9    65%     F3:5
+peon*+helper stage:hall_of_gears L29    97     6.4    5     7     1.7    -      2.9    73%     F3:1
+murloc ragefire L9             67     12.2   9     12    1.6    2.9    3.5    69%     F3:1 F4:1 F5:8
+murloc+helper ragefire L8      93     11.6   9     12    1.3    2.7    3.4    87%     F3:1 F5:1
+murloc+helper ragefire L9      93     10.9   9     12    1.3    2.5    3.4    80%     F3:1 F5:1
+murloc+helper ragefire L10     100    10.6   9     11    1.3    2.5    3.1    80%     
+kobold ragefire L9             70     14.1   9     14    2.0    3.2    4.1    72%     F3:1 F5:8
+kobold+helper ragefire L8      93     11.8   10    12    1.6    2.9    3.2    88%     F5:2
+kobold+helper ragefire L9      90     11.7   10    12    1.5    2.9    3.1    86%     F5:3
+kobold+helper ragefire L10     93     11.6   9     12    1.6    2.9    2.9    88%     F5:2
+peon ragefire L9               87     11.7   10    12    1.7    2.6    3.0    72%     F3:1 F4:1 F5:2
+peon+helper ragefire L8        90     11.1   9     11    1.5    2.6    3.0    72%     F5:3
+peon+helper ragefire L9        100    11.2   9     12    1.5    2.6    3.0    74%     
+peon+helper ragefire L10       97     11.1   9     11    1.5    2.5    3.1    76%     F5:1
+murloc+helper stockade L24     47     15.5   12    14    2.0    3.5    5.2    67%     F3:7 F4:1 F5:8
+murloc*+helper stockade L23    77     12.5   10    13    1.8    2.7    3.9    64%     F3:1 F5:6
+murloc*+helper stockade L24    80     12.5   10    12    1.8    2.6    3.6    68%     F3:2 F5:4
+murloc*+helper stockade L25    87     12.2   11    12    1.7    2.5    3.9    68%     F5:4
+kobold+helper stockade L24     13     16.5   9     13    3.0    3.9    5.3    50%     F2:3 F3:15 F4:1 F5:7
+kobold*+helper stockade L23    53     18.0   15    16    2.8    3.1    5.3    53%     F3:6 F4:2 F5:6
+kobold*+helper stockade L24    73     17.4   16    16    2.9    3.2    4.8    63%     F3:5 F4:1 F5:2
+kobold*+helper stockade L25    77     17.0   16    16    2.9    3.2    4.6    59%     F3:4 F5:3
+peon+helper stockade L24       27     16.0   10    14    2.2    3.5    4.6    68%     F3:8 F4:1 F5:13
+peon*+helper stockade L23      60     12.2   9     13    2.0    2.6    3.3    59%     F3:2 F4:2 F5:8
+peon*+helper stockade L24      77     12.8   9     13    1.9    2.5    4.0    58%     F3:2 F5:5
+peon*+helper stockade L25      83     12.5   9     13    1.9    2.5    3.8    61%     F5:5
+murloc+helper stage:trogg_tunnels L8    100    3.7    3     3     1.1    -      1.4    98%     
+kobold+helper stage:trogg_tunnels L8    100    6.0    5     6     1.4    -      3.3    95%     
+peon+helper stage:trogg_tunnels L8      100    5.6    5     6     1.5    -      2.7    85%     
+murloc+helper stage:searing_den L8      100    5.2    4     5     1.3    -      2.5    93%     
+kobold+helper stage:searing_den L8      100    5.9    4     7     1.6    -      3.0    94%     
+peon+helper stage:searing_den L8        100    5.4    4     6     1.5    -      2.5    90%     
+murloc*+helper stage:long_hall L23      90     5.3    4     5     1.5    -      2.3    88%     F3:3
+kobold*+helper stage:long_hall L23      87     7.4    6     7     2.0    -      3.1    72%     F3:4
+peon*+helper stage:long_hall L23        90     5.9    4     6     1.6    -      2.7    72%     F3:3
+murloc*+helper stage:east_cells L23     100    5.7    4     6     1.4    -      2.9    85%     
+kobold*+helper stage:east_cells L23     100    8.5    7     10    2.4    -      3.7    82%     
+peon*+helper stage:east_cells L23       100    7.1    7     7     1.6    -      3.9    68%     
+murloc*+helper stage:west_cells L24     93     5.3    4     5     1.5    -      2.4    83%     F3:2
+kobold*+helper stage:west_cells L24     97     9.2    9     10    2.5    -      4.2    57%     F3:1
+peon*+helper stage:west_cells L24       83     6.6    6     7     1.6    -      3.4    57%     F3:5
+murloc+helper daily:invasion_fire_lesser L9       100    4.0    3     4     1.8    -      2.3    97%     
+kobold+helper daily:invasion_fire_lesser L9       100    4.6    3     4     1.8    -      2.9    96%     
+peon+helper daily:invasion_fire_lesser L9         100    4.2    3     4     1.9    -      2.3    90%     
+murloc*+helper daily:invasion_fire_greater L20    100    5.6    4     6     1.5    -      2.7    88%     
+kobold*+helper daily:invasion_fire_greater L20    90     7.6    5     8     2.6    -      2.6    82%     F2:3
+peon*+helper daily:invasion_fire_greater L20      100    5.8    5     6     1.7    -      2.6    89%     
+murloc+helper daily:invasion_frost_lesser L9      100    4.7    3     4     1.9    -      2.9    91%     
+kobold+helper daily:invasion_frost_lesser L9      100    3.7    2     3     1.7    -      2.2    99%     
+peon+helper daily:invasion_frost_lesser L9        100    4.7    3     5     1.9    -      2.8    85%     
+murloc*+helper daily:invasion_frost_greater L20   97     6.3    5     7     1.8    -      2.7    85%     F2:1
+kobold*+helper daily:invasion_frost_greater L20   97     6.6    5     7     2.2    -      2.2    88%     F1:1
+peon*+helper daily:invasion_frost_greater L20     100    5.9    5     6     1.8    -      2.4    83%     
+murloc+helper daily:invasion_nature_lesser L9     100    3.4    2     3     1.6    -      1.8    99%     
+kobold+helper daily:invasion_nature_lesser L9     100    5.8    4     6     2.0    -      3.8    96%     
+peon+helper daily:invasion_nature_lesser L9       100    5.6    4     5     2.2    -      3.4    89%     
+murloc*+helper daily:invasion_nature_greater L20  100    4.8    4     5     1.4    -      1.9    96%     
+kobold*+helper daily:invasion_nature_greater L20  100    10.0   8     10    3.2    -      3.7    91%     
+peon*+helper daily:invasion_nature_greater L20    100    7.1    6     7     2.1    -      3.0    73%     
+murloc+helper daily:invasion_holy_lesser L9       100    4.4    2     4     1.9    -      2.5    92%     
+kobold+helper daily:invasion_holy_lesser L9       100    4.5    3     4     1.9    -      2.7    97%     
+peon+helper daily:invasion_holy_lesser L9         97     5.1    4     5     2.0    -      3.1    84%     F2:1
+murloc*+helper daily:invasion_holy_greater L20    93     5.8    4     6     1.6    -      2.6    91%     F3:2
+kobold*+helper daily:invasion_holy_greater L20    97     7.8    6     8     2.4    -      2.9    88%     F2:1
+peon*+helper daily:invasion_holy_greater L20      97     5.8    4     6     1.6    -      2.6    82%     F3:1
+murloc+helper daily:invasion_shadow_lesser L9     100    4.5    3     4     1.9    -      2.6    95%     
+kobold+helper daily:invasion_shadow_lesser L9     100    4.3    3     4     1.8    -      2.6    97%     
+peon+helper daily:invasion_shadow_lesser L9       100    5.0    3     4     2.0    -      3.0    90%     
+murloc*+helper daily:invasion_shadow_greater L20  97     5.8    4     6     1.6    -      2.5    88%     F3:1
+kobold*+helper daily:invasion_shadow_greater L20  93     7.4    6     7     2.4    -      2.7    89%     F3:2
+peon*+helper daily:invasion_shadow_greater L20    100    5.9    5     6     1.7    -      2.5    76%     
+murloc+helper daily:treasure_vault_lesser L9      100    4.7    3     5     1.9    -      2.8    100%    
+kobold+helper daily:treasure_vault_lesser L9      100    5.0    3     5     2.1    -      3.0    100%    
+peon+helper daily:treasure_vault_lesser L9        100    5.3    3     5     2.0    -      3.3    100%    
+murloc*+helper daily:treasure_vault_greater L20   100    3.2    3     3     1.9    -      1.4    100%    
+kobold*+helper daily:treasure_vault_greater L20   100    6.0    4     4     3.2    -      2.9    100%    
+peon*+helper daily:treasure_vault_greater L20     100    3.7    3     3     1.9    -      1.8    100%    
+murloc+helper daily:darkmoon_faire_lesser L9      100    4.2    3     4     1.8    -      2.4    94%     
+kobold+helper daily:darkmoon_faire_lesser L9      100    4.5    3     4     1.9    -      2.6    99%     
+peon+helper daily:darkmoon_faire_lesser L9        100    4.4    3     4     1.9    -      2.6    93%     
+murloc*+helper daily:darkmoon_faire_greater L20   93     5.5    4     6     1.5    -      2.6    89%     F3:2
+kobold*+helper daily:darkmoon_faire_greater L20   93     8.2    6     9     2.6    -      3.3    83%     F2:1 F3:1
+peon*+helper daily:darkmoon_faire_greater L20     100    6.0    5     6     1.8    -      2.4    81%     
+murloc zone:silver_stream_mine L6       100    4.9    4     4     1.2    -      2.6    96%     
+kobold zone:silver_stream_mine L6       100    5.0    3     4     1.5    -      2.4    97%     
+peon zone:silver_stream_mine L6         100    4.9    4     5     1.3    -      2.4    96%     
+murloc zone:ironband_excavation L8      100    6.1    5     6     1.5    1.6    2.9    81%     
+kobold zone:ironband_excavation L8      100    6.7    6     7     2.3    1.7    2.9    91%     
+peon zone:ironband_excavation L8        100    6.2    5     6     1.8    2.0    2.4    86%     
+murloc+helper zone:loch_modan L10       100    6.6    4     7     1.7    2.0    3.0    86%     
+kobold+helper zone:loch_modan L10       100    6.8    6     7     1.7    2.2    2.9    89%     
+peon+helper zone:loch_modan L10         100    6.6    6     7     1.9    2.4    2.4    87%     
+murloc zone:dead_field L6               100    4.5    3     4     1.1    -      2.2    97%     
+kobold zone:dead_field L6               100    5.3    3     4     1.5    -      2.5    99%     
+peon zone:dead_field L6                 100    5.2    4     6     1.3    -      2.7    97%     
+murloc zone:pyrewood_village L8         100    6.6    5     6     1.6    2.0    3.0    82%     
+kobold zone:pyrewood_village L8         100    6.0    5     6     2.0    2.1    2.6    89%     
+peon zone:pyrewood_village L8           100    6.2    5     7     1.7    1.9    2.6    86%     
+murloc+helper zone:silverpine L10       100    6.6    6     7     1.7    -      3.2    83%     
+kobold+helper zone:silverpine L10       100    5.6    5     6     1.6    -      2.9    89%     
+peon+helper zone:silverpine L10         100    6.6    6     7     1.6    -      3.3    75%     
+murloc+helper zone:lakeshire L12        100    4.7    3     4     1.4    -      2.0    97%     
+kobold+helper zone:lakeshire L12        100    6.5    6     7     1.7    -      3.4    95%     
+peon+helper zone:lakeshire L12          100    6.5    5     7     1.7    -      3.0    80%     
+murloc+helper zone:lake_everstill L13   100    6.1    5     7     1.5    -      3.0    87%     
+kobold+helper zone:lake_everstill L13   100    5.5    4     6     1.6    -      2.7    87%     
+peon+helper zone:lake_everstill L13     100    6.2    6     6     1.8    -      2.6    71%     
+murloc+helper zone:renders_rock L14     100    6.5    6     7     1.6    -      3.3    84%     
+kobold+helper zone:renders_rock L14     100    6.3    6     7     1.8    -      3.1    88%     
+peon+helper zone:renders_rock L14       93     6.0    4     7     1.6    -      2.8    84%     F3:2
+murloc+helper zone:redridge L16         100    6.4    5     6     1.7    1.7    3.0    85%     
+kobold+helper zone:redridge L16         93     8.7    7     8     1.9    3.3    3.8    81%     F3:2
+peon+helper zone:redridge L16           97     7.6    7     7     1.8    2.7    3.3    67%     F3:1
+murloc*+helper zone:raven_hill L16      100    4.0    3     3     1.9    -      2.1    95%     
+kobold*+helper zone:raven_hill L16      100    6.0    4     4     2.6    -      3.5    91%     
+peon*+helper zone:raven_hill L16        100    4.6    3     4     1.9    -      2.8    84%     
+murloc*+helper zone:rotting_orchard L18 100    4.5    3     4     1.9    -      2.7    90%     
+kobold*+helper zone:rotting_orchard L18 100    5.9    4     4     2.6    -      3.3    89%     
+peon*+helper zone:rotting_orchard L18   97     4.3    3     4     1.9    -      2.5    88%     F2:1
+murloc*+helper zone:duskwood L20        100    6.6    7     7     1.5    -      3.7    83%     
+kobold*+helper zone:duskwood L20        97     7.4    6     8     2.1    -      3.1    93%     F3:1
+peon*+helper zone:duskwood L20          97     7.0    6     7     1.6    -      3.8    75%     F3:1
+murloc*+helper zone:menethil_harbor L18 97     4.6    3     4     1.7    -      2.9    90%     F2:1
+kobold*+helper zone:menethil_harbor L18 100    5.8    4     5     3.2    -      2.6    89%     
+peon*+helper zone:menethil_harbor L18   93     4.9    3     4     2.1    -      2.8    84%     F2:2
+murloc*+helper zone:dun_modr L20        100    4.4    3     4     1.8    -      2.6    96%     
+kobold*+helper zone:dun_modr L20        100    6.8    4     6     3.2    -      3.7    90%     
+peon*+helper zone:dun_modr L20          97     4.8    3     4     1.9    -      2.9    87%     F2:1
+murloc*+helper zone:wetlands L22        100    6.6    6     7     1.5    -      3.7    84%     
+kobold*+helper zone:wetlands L22        100    9.2    8     10    2.6    -      4.3    89%     
+peon*+helper zone:wetlands L22          100    6.7    5     7     1.7    -      3.4    81%     
+murloc+helper event:agamand_mills L9              100    6.0    5     7     1.7    -      2.6    86%     
+kobold+helper event:agamand_mills L9              100    7.1    6     7     2.0    -      3.3    93%     
+peon+helper event:agamand_mills L9                100    6.2    5     7     1.9    -      2.5    89%     
+murloc*+helper event:brill_graveyard L14          100    4.8    4     4     1.4    -      2.0    98%     
+kobold*+helper event:brill_graveyard L14          100    6.5    5     6     2.4    -      2.0    94%     
+peon*+helper event:brill_graveyard L14            100    5.6    4     5     1.8    -      2.1    94%     
+murloc*+helper event:event_hallows_end L20        100    6.9    7     7     1.5    2.1    2.0    98%     
+kobold*+helper event:event_hallows_end L20        100    10.4   9     10    2.6    2.4    3.1    93%     
+peon*+helper event:event_hallows_end L20          100    7.7    7     7     1.7    2.0    2.3    89%     
+murloc+helper event:snowy_road L9                 100    6.4    6     7     1.9    -      2.6    90%     
+kobold+helper event:snowy_road L9                 100    5.8    5     6     1.8    -      2.6    97%     
+peon+helper event:snowy_road L9                   100    6.4    5     7     2.0    -      2.5    90%     
+murloc*+helper event:alterac_foothills L14        100    5.7    4     6     1.5    -      2.8    89%     
+kobold*+helper event:alterac_foothills L14        100    6.1    5     6     2.0    -      2.2    93%     
+peon*+helper event:alterac_foothills L14          100    5.3    4     5     1.7    -      2.0    91%     
+murloc*+helper event:event_winter_veil L20        100    9.2    7     9     2.0    2.6    2.7    85%     
+kobold*+helper event:event_winter_veil L20        100    8.9    8     9     2.1    2.1    2.4    89%     
+peon*+helper event:event_winter_veil L20          97     7.7    7     7     1.7    2.2    2.2    82%     F4:1
+murloc+helper event:nighthaven L9                 100    5.8    4     6     1.7    -      2.4    95%     
+kobold+helper event:nighthaven L9                 100    7.6    7     7     2.2    -      3.3    94%     
+peon+helper event:nighthaven L9                   100    6.5    5     7     2.0    -      2.4    94%     
+murloc*+helper event:barrow_dens L14              100    4.7    3     4     1.4    -      1.9    93%     
+kobold*+helper event:barrow_dens L14              93     8.9    6     8     2.8    -      3.5    86%     F2:1 F3:1
+peon*+helper event:barrow_dens L14                100    6.0    5     6     1.6    -      2.9    86%     
+murloc*+helper event:event_lunar_festival L20     100    6.7    6     7     1.4    1.9    2.0    98%     
+kobold*+helper event:event_lunar_festival L20     83     10.6   10    10    2.4    3.4    2.5    82%     F3:3 F4:2
+peon*+helper event:event_lunar_festival L20       97     8.4    7     8     1.8    2.6    2.2    83%     F4:1
+murloc+helper wailing_caverns L20           53     17.9   13    18    2.3    3.7    6.1    86%     F2:5 F3:1 F4:7 F5:1
+murloc*+helper wailing_caverns L18          73     15.0   12    15    2.2    2.7    5.5    86%     F2:1 F4:2 F5:5
+murloc*+helper wailing_caverns L20          90     15.1   12    15    2.1    2.5    5.7    81%     F4:3
+murloc*+helper wailing_caverns L22          93     15.4   12    14    2.0    2.8    5.9    80%     F5:2
+kobold+helper wailing_caverns L20           20     21.2   18    18    3.5    4.1    5.7    85%     F2:15 F4:8 F5:1
+kobold*+helper wailing_caverns L18          77     20.2   16    22    3.2    4.4    5.6    81%     F2:3 F3:2 F4:1 F5:1
+kobold*+helper wailing_caverns L20          83     19.2   16    22    3.4    3.9    5.1    81%     F2:2 F3:1 F4:2
+kobold*+helper wailing_caverns L22          87     18.7   16    18    3.2    3.7    5.4    87%     F2:3 F4:1
+peon+helper wailing_caverns L20             13     21.3   18    22    2.8    4.3    6.5    89%     F2:14 F4:7 F5:5
+peon*+helper wailing_caverns L18            60     17.4   16    17    2.3    3.4    6.1    75%     F2:7 F4:1 F5:4
+peon*+helper wailing_caverns L20            80     16.3   14    16    2.2    3.4    5.1    75%     F2:3 F4:1 F5:2
+peon*+helper wailing_caverns L22            83     15.7   15    15    2.1    3.2    5.3    79%     F2:2 F4:2 F5:1
+murloc*+helper stage:cavern_mouth L18       100    6.6    7     7     1.8    1.4    3.4    87%     
+kobold*+helper stage:cavern_mouth L18       100    9.0    8     10    3.2    1.7    4.4    93%     
+peon*+helper stage:cavern_mouth L18         100    7.0    6     7     2.2    1.6    3.3    86%     
+murloc*+helper stage:serpent_pools L19      100    6.0    5     7     1.9    1.2    2.9    87%     
+kobold*+helper stage:serpent_pools L19      100    10.1   9     10    2.9    2.9    4.4    84%     
+peon*+helper stage:serpent_pools L19        93     8.3    7     8     2.0    2.1    4.1    67%     F3:2
+murloc*+helper stage:fanglords_den L19      100    6.1    4     7     1.8    1.2    3.1    87%     
+kobold*+helper stage:fanglords_den L19      100    10.2   10    10    3.2    2.6    4.4    86%     
+peon*+helper stage:fanglords_den L19        100    8.0    7     8     2.2    2.0    3.9    76%     
+murloc zone:valley_of_trials L2         100    3.8    3     3     1.2    1.3    1.3    100%    
+kobold zone:valley_of_trials L2         100    4.4    4     4     1.3    1.4    1.8    100%    
+peon zone:valley_of_trials L2           100    4.2    3     4     1.4    1.2    1.6    100%    
+murloc zone:razor_hill L4               100    3.1    2     3     1.4    -      1.7    100%    
+kobold zone:razor_hill L4               100    3.0    3     3     1.4    -      2.1    100%    
+peon zone:razor_hill L4                 100    2.9    2     3     1.6    -      1.3    100%    
+murloc zone:thunder_ridge L5            100    3.0    2     2     1.5    -      1.6    99%     
+kobold zone:thunder_ridge L5            100    3.9    3     3     2.1    -      2.0    99%     
+peon zone:thunder_ridge L5              100    3.3    3     3     1.6    -      1.7    99%     
+murloc zone:durotar L6                  100    3.8    2     3     1.4    -      2.4    98%     
+kobold zone:durotar L6                  100    3.2    3     3     1.7    -      1.8    100%    
+peon zone:durotar L6                    100    3.5    2     3     1.6    -      2.0    97%     
+murloc+helper zone:crossroads L8        100    4.2    3     4     1.7    -      2.4    98%     
+kobold+helper zone:crossroads L8        100    4.8    3     5     1.9    -      3.0    98%     
+peon+helper zone:crossroads L8          100    5.0    3     5     2.0    -      3.0    95%     
+murloc+helper zone:stagnant_oasis L10   100    4.8    2     5     1.7    -      3.1    90%     
+kobold+helper zone:stagnant_oasis L10   100    5.5    3     6     1.9    -      3.7    95%     
+peon+helper zone:stagnant_oasis L10     100    5.4    3     6     2.0    -      3.4    89%     
+murloc+helper zone:merchant_coast L12   100    4.8    3     5     1.7    -      3.1    92%     
+kobold+helper zone:merchant_coast L12   100    5.6    3     6     2.0    -      3.6    95%     
+peon+helper zone:merchant_coast L12     100    6.2    5     6     2.0    -      4.2    90%     
+murloc+helper zone:barrens L15          100    7.4    7     7     2.2    1.8    3.4    83%     
+kobold+helper zone:barrens L15          100    8.9    7     8     2.7    2.4    3.9    88%     
+peon+helper zone:barrens L15            100    8.5    7     7     2.2    2.4    3.9    79%     
+murloc*+helper stage:thorn_gate L26     100    4.8    3     4     1.3    -      2.3    94%     
+murloc*+helper stage:bramblewalk L26    100    5.6    4     6     1.5    -      2.5    92%     
+murloc*+helper stage:deaths_head_hall L27100    5.9    4     6     1.5    -      3.0    87%     
+murloc*+helper razorfen_kraul L2773     16.6   12    17    1.9    3.0    3.4    77%     F4:6 F5:1 F6:1
+murloc*+helper razorfen_kraul heroic L2867     16.4   12    17    1.9    2.8    3.9    70%     F3:1 F4:7 F5:1 F6:1
+kobold*+helper stage:thorn_gate L26     100    8.7    7     9     2.4    -      4.0    89%     
+kobold*+helper stage:bramblewalk L26    100    9.3    9     10    2.4    -      4.7    96%     
+kobold*+helper stage:deaths_head_hall L27100    8.4    7     9     2.5    -      3.6    87%     
+kobold*+helper razorfen_kraul L2773     25.0   22    26    2.9    4.1    6.2    96%     F4:3 F5:4 F6:1
+kobold*+helper razorfen_kraul heroic L2857     25.2   22    27    2.9    4.2    5.9    91%     F3:3 F4:8 F5:2
+peon*+helper stage:thorn_gate L26       100    7.3    7     7     1.8    -      3.7    77%     
+peon*+helper stage:bramblewalk L26      100    7.0    6     7     1.9    -      3.2    85%     
+peon*+helper stage:deaths_head_hall L27 100    6.5    6     7     1.9    -      2.7    76%     
+peon*+helper razorfen_kraul L2773     18.5   15    18    2.0    3.3    3.7    79%     F3:3 F4:4 F5:1
+peon*+helper razorfen_kraul heroic L2853     17.4   14    17    2.0    3.2    3.4    82%     F3:5 F4:4 F5:3 F6:2

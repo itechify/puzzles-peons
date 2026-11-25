@@ -264,8 +264,8 @@ ns.Creatures.fanglord.evolvedFrom = "druid_of_the_fang"
 -- Lady Anacondra, Lord Pythas and Lord Cobrahn end the three lead-up stages, Lord Serpentis waits on the main stage
 -- with Verdan the Everliving, and Mutanus the Devourer ends it while the Disciple of Naralex sings. Kresh and Skum are
 -- the stages' elites, the rare Deviate Faerie Dragon the third's.
--- XP: trimmed from the start, as Ragefire Chasm's was (DESIGN.md "Wailing Caverns"): the first clears pay about 500 XP,
--- so a new player reaches Blackfathom Deeps' main stage near 23 instead of 22.4.
+-- XP: #83 lifted the trim it started with (DESIGN.md "Wailing Caverns"): with the long game's curve a repeat pays between
+-- Shadowfang Keep's and Blackfathom Deeps'.
 local dungeon = {
   name = "Wailing Caverns", zone = "The Barrens", order = 6, recommended = 20, hard = true,
   blurb = "The Druids of the Fang, their deviate beasts, and Naralex asleep in a bad dream.",
@@ -287,7 +287,7 @@ local dungeon = {
         { elite = "kresh", pool = { "deviate_stalker", "deviate_lurker" }, count = { 1, 1 }, scale = 0.65 },
         { boss = "lady_anacondra", adds = { "druid_of_the_fang" }, scale = 0.65 },
       },
-      rewards = { floorXp = 10, bossXp = 15, firstClearXp = 20, floorGold = 40, bossGold = 110, firstClearGold = 280 } },
+      rewards = { floorXp = 60, bossXp = 90, firstClearXp = 120, floorGold = 40, bossGold = 110, firstClearGold = 280 } },
     { key = "serpent_pools", name = "The Serpent Pools", recommended = 19,
       blurb = "Crocolisks in the green water, Skum below and Lord Pythas.",
       floors = {
@@ -295,7 +295,7 @@ local dungeon = {
         { elite = "skum", pool = { "deviate_lurker", "deviate_viper" }, count = { 1, 1 }, scale = 0.7 },
         { boss = "lord_pythas", adds = { "deviate_viper" }, scale = 0.7 },
       },
-      rewards = { floorXp = 10, bossXp = 15, firstClearXp = 22, floorGold = 42, bossGold = 115, firstClearGold = 290 } },
+      rewards = { floorXp = 62, bossXp = 95, firstClearXp = 125, floorGold = 42, bossGold = 115, firstClearGold = 290 } },
     { key = "fanglords_den", name = "The Fanglords' Den", recommended = 19,
       blurb = "Druids at their rites, a faerie dragon and Lord Cobrahn.",
       floors = {
@@ -303,11 +303,11 @@ local dungeon = {
         { elite = "deviate_faerie_dragon", pool = { "druid_of_the_fang", "deviate_shambler" }, count = { 1, 1 }, scale = 0.7 },
         { boss = "lord_cobrahn", adds = { "deviate_dreadfang" }, scale = 0.7 },
       },
-      rewards = { floorXp = 11, bossXp = 16, firstClearXp = 24, floorGold = 44, bossGold = 120, firstClearGold = 300 } },
+      rewards = { floorXp = 65, bossXp = 100, firstClearXp = 130, floorGold = 44, bossGold = 120, firstClearGold = 300 } },
     { main = true },
   },
   unlock = "blackfathom",
-  rewards = { floorXp = 30, bossXp = 50, firstClearXp = 110, floorGold = 60, bossGold = 220, firstClearGold = 775,
+  rewards = { floorXp = 190, bossXp = 330, firstClearXp = 600, floorGold = 60, bossGold = 220, firstClearGold = 775,
               trophy = "glowing_shard" },
   medals = {
     cleared = { gold = 225 },
@@ -319,10 +319,11 @@ local dungeon = {
     -- The Deadmines' fog rule (Combat.moveTime) as the Nightmare's mist: one second less for every move.
     modifier = { key = "fog", hint = "nightmare", name = "Waking Nightmare", seconds = 1, combos = 1,
       text = "The Nightmare's mist clouds your mind: every move has 1 second less." },
-    -- x1.2 / x1.15 puts the evolved leaders at 77 / 60 / 47 at L22 (bash tools/sim/par.sh 30 160 "wailing_caverns heroic");
-    -- at x1 / x1 they won 87 / 80 / 77, at x1.3 / x1.2 67 / 43 / 40.
+    -- x1.2 / x1.15 put the evolved leaders at 77 / 60 / 47 at L22 (bash tools/sim/par.sh 30 160 "wailing_caverns heroic");
+    -- at x1 / x1 they won 87 / 80 / 77, at x1.3 / x1.2 67 / 43 / 40. #83: 2-stars grow past 20 now, which took x1.2 / x1.15
+    -- to 83 / 77 / 63; x1.3 / x1.25 gave 67 / 43 / 37, so x1.25 / x1.2.
     recommended = 22,
-    hpMult = 1.2, atkMult = 1.15, rewardMult = 1.5, contractGain = 2, bossDrop = 0.5,
+    hpMult = 1.25, atkMult = 1.2, rewardMult = 1.5, contractGain = 2, bossDrop = 0.5,
     -- The Venomwing spits Poison orbs; Lord Serpentis opens in a cloud of the Nightmare's mist.
     hazards = { deviate_venomwing = { "venom_spit" }, lord_serpentis = { "nightmare_mist" } },
     medal = { gold = 775 },

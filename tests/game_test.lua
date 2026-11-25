@@ -539,7 +539,7 @@ T.test("evolution needs max level, the trophy and gold; keeps level and skill", 
   T.ok(ok)
   T.eq(ev[1].key, "kobold_candlekeeper")
   T.eq(e.key, "kobold_candlekeeper")
-  T.eq(e.level, 20)
+  T.eq(e.level, ns.Progression.maxLevel("kobold_geomancer"))
   T.eq(e.skill, 1)
   T.eq(p.items.hogger_paw, 0)
   T.eq(p.gold, 1000 - ns.Creatures.kobold_geomancer.evolveGold)

@@ -75,18 +75,37 @@ function Progression.statAt(range, level, maxLevel)
   return floor(range[1] + (range[2] - range[1]) * t + 0.5)
 end
 
--- Base stats of a creature at a level: { hp, atk, rcv }.
+-- #83: the level a creature's stat range ends at (its `statLevel`, else its rarity's ns.RarityStatLevel: the caps before
+-- #83), never above its cap. Growth keeps the range's slope from there up to the cap.
+function Progression.statLevel(key)
+  local c = Progression.creature(key)
+  if not c then return 1 end
+  local s = tonumber(c.statLevel) or (ns.RarityStatLevel and ns.RarityStatLevel[c.rarity]) or c.maxLevel
+  return math.max(1, math.min(floor(s), c.maxLevel))
+end
+
+-- Base stats of a creature at a level: { hp, atk, rcv }. Linear from range[1] at level 1 through range[2] at the stat level
+-- and on at that slope to the cap (#83); past the cap (a limit break) each level adds a quarter of the slope, counted from
+-- the cap's unrounded value.
 function Progression.stats(key, level, entry)
   local c = Progression.creature(key)
   if not c then return { hp = 1, atk = 0, rcv = 0 } end
   local m = c.maxLevel
+  local span = Progression.statLevel(key)
   level = math.max(1, math.min(level or 1, m + Progression.limitBonus(entry)))
   local out = {}
   for _, stat in ipairs({"hp", "atk", "rcv"}) do
     local range = c[stat]
-    local value = Progression.statAt(range, level, m)
-    if level > m and type(range) == "table" and m > 1 then
-      value = floor(range[2] + (range[2]-range[1])/(m-1) * 0.25 * (level-m) + 0.5)
+    local value
+    if type(range) ~= "table" or span <= 1 then
+      value = Progression.statAt(range, level, span)
+    else
+      -- The same expression as before #83 up to the stat level, so those levels give the same numbers byte for byte.
+      value = floor(range[1] + (range[2] - range[1]) * ((math.min(level, m) - 1) / (span - 1)) + 0.5)
+      if level > m then
+        local top = m == span and range[2] or (range[1] + (range[2] - range[1]) * ((m - 1) / (span - 1)))
+        value = floor(top + (range[2]-range[1])/(span-1) * 0.25 * (level-m) + 0.5)
+      end
     end
     out[stat] = value + Progression.plusCount(entry,stat) * Progression.PLUS_VALUE[stat]
   end
@@ -102,10 +121,24 @@ function Progression.upgradeMaterial(key)
   local c = Progression.creature(key)
   return c and (c.attr .. "_essence") or nil
 end
+-- #80: a limit break's gold follows the XP curve at the creature's rarity cap: half a level's XP there for the first
+-- (rounded to 100), twice that for the second. A 1-star (cap 15) pays 5,200 and 10,400, a 2-star (30) 15,500 and 31,000,
+-- a 4-star (50) 37,100 and 74,200 (1,000 and 2,000 before #80: four minutes of Gnomeregan, the #78 review found).
+Progression.LIMIT_GOLD = 0.5
 function Progression.limitCost(entry)
   local second = Progression.limitBonus(entry) >= 5
+  local first = math.max(100, floor(Progression.xpToNext(Progression.maxLevel(entry.key)) * Progression.LIMIT_GOLD / 100 + 0.5) * 100)
   return { item = Progression.upgradeMaterial(entry.key), count = second and 10 or 5,
-    gold = second and 2000 or 1000, cap = math.min(Progression.maxLevel(entry.key)+10, Progression.levelCap(entry)+5) }
+    gold = second and 2 * first or first, cap = math.min(Progression.maxLevel(entry.key)+10, Progression.levelCap(entry)+5) }
+end
+-- #80: the material a Feat or a bounty pays: the colour of the current team's leader, the one its first limit break needs
+-- (the first in ns.MaterialOrder when there is no team).
+function Progression.leaderMaterial(profile)
+  local p = type(profile) == "table" and profile or {}
+  local team = type(p.teams) == "table" and p.teams[tonumber(p.activeTeam) or 1]
+  local uid = type(team) == "table" and team[1]
+  local e = uid and type(p.collection) == "table" and p.collection[uid]
+  return (e and Progression.upgradeMaterial(e.key)) or (ns.MaterialOrder and ns.MaterialOrder[1]) or nil
 end
 -- Consume the most plentiful known material, with ties broken by MaterialOrder.
 function Progression.plusMaterial(profile)
@@ -123,9 +156,24 @@ function Progression.plusCost(entry, stat, profile)
     gold = 50 + 10 * Progression.plusCount(entry,stat) }
 end
 
--- XP needed to go from `level` to level + 1.
+-- XP needed to go from `level` to level + 1 (#83, the long game): 30 x level x a factor, rounded to tens. The factor is
+-- 1 up to level 3 and climbs fast, 1 + 0.6 x (level - 3)^2, while the first dungeons teach the game; from level 10 it
+-- grows by three quarters a level, 0.75 x (level + 16), so each level past Ragefire Chasm takes a little longer than the
+-- one before. 30, 60, 90, 190, 510, 1,150, 2,230, 3,840, 5,060, 5,850 (level 10), 6,680, 7,560 (12), 16,200 (20),
+-- 31,050 (30), 50,400 (40); 370,660 from level 1 to 31. Never decreasing (Training keeps the XP already earned, Game.train). The curve before #83 was 30 x level
+-- (Save v13 moves a creature's XP onto this one at the same share of its level). Tuned with tools/qa/review78_economy.lua
+-- against DESIGN.md "Pacing targets".
+Progression.XP_RAMP = 0.6
 function Progression.xpToNext(level)
-  return 30 * level
+  level = math.max(1, floor(tonumber(level) or 1))
+  local factor = math.min(1 + Progression.XP_RAMP * math.max(0, level - 3) ^ 2, 0.75 * (level + 16))
+  return floor(30 * level * factor / 10 + 0.5) * 10
+end
+-- XP from level 1 to `level` (0 at level 1).
+function Progression.xpTotal(level)
+  local total = 0
+  for l = 1, math.max(1, floor(tonumber(level) or 1)) - 1 do total = total + Progression.xpToNext(l) end
+  return total
 end
 
 -- Adds XP to a collection entry. Returns the list of levels reached (may be empty).
@@ -144,15 +192,22 @@ function Progression.addXp(entry, xp)
   return gained
 end
 
--- Gold for one Training level (instant level-up) from `level`. With `highest` (the collection's
--- highest level, Progression.highestLevel), a creature below highest - CATCHUP_GAP trains at the
--- catch-up price 10 + 5 x level. Second return: true when the catch-up price applies.
+-- Gold for one Training level (instant level-up) from `level` (#83: priced from the XP curve, so gold keeps pace with
+-- the climb and stays the main sink): TRAIN_GOLD gold per XP of the level, rounded to fives (three quarters). With `highest` (the
+-- collection's highest level, Progression.highestLevel), a creature below highest - CATCHUP_GAP trains at the
+-- catch-up price, CATCHUP_SHARE of that. Second return: true when the catch-up price applies.
+-- (Before #83: 20 + 15 x level, catch-up 10 + 5 x level, above the cap 200 + 40 x level.)
+Progression.TRAIN_GOLD = 0.75
+Progression.CATCHUP_SHARE = 0.25
+Progression.TRAIN_GOLD_ABOVE_CAP = 1   -- gold per XP for the levels a limit break opens
+local function fives(x) return math.max(5, floor(x / 5 + 0.5) * 5) end
 function Progression.trainCost(level, highest)
   level = level or 1
+  local full = fives(Progression.xpToNext(level) * Progression.TRAIN_GOLD)
   if highest and level < highest - Progression.CATCHUP_GAP then
-    return 10 + 5 * level, true
+    return fives(full * Progression.CATCHUP_SHARE), true
   end
-  return 20 + 15 * level, false
+  return full, false
 end
 
 -- The highest level in a profile's collection (creatures this build knows). 1 when empty.
@@ -170,7 +225,7 @@ end
 -- Training cost of a collection entry in its profile: cost, catchUp (bool).
 function Progression.trainCostFor(profile, entry)
   if entry and (entry.level or 1) >= Progression.maxLevel(entry.key) then
-    return 200 + 40 * entry.level, false
+    return fives(Progression.xpToNext(entry.level) * Progression.TRAIN_GOLD_ABOVE_CAP), false
   end
   return Progression.trainCost(entry and entry.level or 1, Progression.highestLevel(profile))
 end

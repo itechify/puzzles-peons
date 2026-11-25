@@ -31,7 +31,7 @@ local function poster(parent, slot)
   local border = W.Line(f, "goldDim", 0.65)
   border:SetPoint("BOTTOMLEFT", 16, 42)
   border:SetPoint("BOTTOMRIGHT", -16, 42)
-  label(f, "1 Candle   100 Gold   1 Idol", "small", "text", 210, 16, -112)
+  label(f, "1 Candle   100 Gold   2 materials", "small", "text", 210, 16, -112) -- #80: materials, not an Idol
   f.status = label(f, "", "small", "goldBright", 100, WIDTH - 140, -112)
   f.status:SetJustifyH("RIGHT")
   return f

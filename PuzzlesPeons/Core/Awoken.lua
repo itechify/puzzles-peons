@@ -9,8 +9,8 @@ local ADDON, ns = ...
 -- writes 0. Evolving keeps the count, capped at the new form's list.
 --
 -- Two things unlock the next one: feeding an Idol of Awakening (Awoken.awaken, the Upgrades panel) and a
--- duplicate recruit (Profile.recruit). Idols drop on any victory, first clears included (Awoken.roll, on
--- its own RNG stream, run.awakenRng), and the Candle shop sells them.
+-- duplicate recruit (Profile.recruit). Idols drop on won runs, first clears included (Awoken.roll, one roll a run since
+-- #80, on its own RNG stream, run.awakenRng), and the Candle shop and the Quartermaster sell them.
 --
 -- Run.shownStats and Run.member read only the unlocked part (Awoken.list), so the run snapshot, the team
 -- totals and every hook in Core/Awaken.lua see what is unlocked. A run in progress keeps its snapshot.
@@ -22,7 +22,11 @@ local floor = math.floor
 
 Awoken.ITEM = "idol_of_awakening"   -- the material (Content/Items.lua, kind "awakening")
 Awoken.HOLD_MAX = 999                -- idols one profile can hold (a drop past it is lost; a purchase is refused)
-Awoken.CHANCE = 0.75                 -- chance per cleared floor of one idol, paid on a victory (tuned with the sim, DESIGN.md)
+-- #80: one roll a run, on its last floor, paid by the victory (it was 0.75 a cleared floor, and a team was fully awakened
+-- in the first quarter hour). CHANCE for a main stage (a dungeon's, a zone's or an event's), CHANCE_STAGE for a lead-up
+-- stage or a daily dungeon. Tuned with tools/qa/review78_economy.lua so a team is fully awakened over the main chain.
+Awoken.CHANCE = 0.15
+Awoken.CHANCE_STAGE = 0.06
 
 -- The creature's full list, or an empty table.
 local function fullList(key)
@@ -139,14 +143,24 @@ end
 ns.Game.awaken = Awoken.awaken
 ns.Game.canAwaken = Awoken.canAwaken
 
+-- The chance a won run of this kind drops an idol.
+function Awoken.chance(run)
+  if type(run) == "table" and (run.stage ~= nil or (ns.Daily and ns.Daily.isDaily(run.dungeon))) then
+    return Awoken.CHANCE_STAGE
+  end
+  return Awoken.CHANCE
+end
+
 -- Called once for each cleared floor of any run (first clears and Heroic too), on a stream of its own
--- (run.awakenRng), so it never moves combat, recruiting, material or latent numbers. Returns the item key or nil.
+-- (run.awakenRng), so it never moves combat, recruiting, material or latent numbers. The stream draws on every floor as
+-- it always has; only the last floor's draw can pay (#80: one idol a run at most). Returns the item key or nil.
 function Awoken.roll(run)
   if not (ns.Items and ns.Items[Awoken.ITEM]) then return nil end
   local rng = ns.RNG.new(run.awakenRng or ns.RNG.seedFrom("awakenings", ns.Util.fmtInt(run.seed or 1)))
-  local key = rng:float() < Awoken.CHANCE and Awoken.ITEM or nil
+  local x = rng:float()
   run.awakenRng = rng.state
-  return key
+  if (tonumber(run.floor) or 0) < (tonumber(run.floors) or 1) then return nil end
+  return x < Awoken.chance(run) and Awoken.ITEM or nil
 end
 ns.Game.rollAwakening = Awoken.roll
 
