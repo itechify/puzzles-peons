@@ -1025,7 +1025,8 @@ and `tools/qa/shots_tournament.mjs`.
       keeps one send gap for both transports, so it should never be throttled; note it if it is.
 - [ ] Enter combat right after a win: the score is not sent until combat ends (`pending` in `/pp check` stays at 1, then 0).
 - [ ] Results after a tournament win: the score box says "Grade X, N points", the parts line fits, and the news lines read
-      "Your board: 2nd of 3 this week" and "Grade B prize: 8 Commendations". A run that used a continue says it is not scored.
+      "Your board: 2nd of 3 this week" and "Grade B prize: 8 Commendations" (a first win at S: "Grades C to S: 40
+      Commendations and 2 Candles" and "Tournament Champion this week!"). A run that used a continue says it is not scored.
 - [ ] The weekly reset: leave a character logged out over the Tuesday (or your region's) reset with a board of at least five
       scores. On login the card's panel shows "Last week: Nth of M", and first place pays 300 gold and 10 Commendations once.
 - [ ] A run started before the reset and finished after it: it plays the old week's dungeon to the end and scores for the old

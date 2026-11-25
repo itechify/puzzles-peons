@@ -53,6 +53,15 @@ end
 
 local function fakeRun(week) return { tournament = { week = week, rule = Tour.build(week).rule.id }, dungeon = "tournament" } end
 
+-- A clock inside the first week from NOW whose rule the profile's team meets.
+local function openNow(db)
+  for i = 0, 60 do
+    local t = NOW + i * WEEK
+    if Tour.teamAllowed(Tour.build(Tour.week(nil, t).id).rule.id, ns.Run.teamMembers(db.profile)) then return t end
+  end
+  error("no week the team may enter")
+end
+
 ------------------------------------------------------------------------ the week
 
 T.test("the week number: the Tuesday 15:00 UTC grid, the same with or without the client's reset, and fmtInt on the wire", function()
@@ -136,10 +145,10 @@ end)
 
 T.test("a run: reshaped enemies that never recruit, scored on the Proving Grounds' formula, no first-clear Candle", function()
   local db = newDb()
-  local week = Tour.week(nil, NOW).id
+  local START = openNow(db)
+  local week = Tour.week(nil, START).id
   local rule = Tour.build(week).rule.id
-  if not Tour.teamAllowed(rule, ns.Run.teamMembers(db.profile)) then return end -- this week's rule bars the murlocs
-  local run = assert(Game.startRun(db, "tournament", 7, { now = NOW }))
+  local run = assert(Game.startRun(db, "tournament", 7, { now = START }))
   T.eq(run.tournament, { week = week, rule = rule })
   T.eq(run.floors, 5)
   local shape = ns.TournamentShape[1]
@@ -149,7 +158,7 @@ T.test("a run: reshaped enemies that never recruit, scored on the Proving Ground
     total = total + e.maxHp
   end
   T.near(total / #run.enemies, shape.hp, shape.hp * 0.45, "floor 1 averages near its shape")
-  while db.run do winFloor(db, NOW) end
+  while db.run do winFloor(db, START) end
   local r = db.lastResult
   T.eq(r.result, "victory")
   T.ok(r.tournament and r.tournament.score, "scored")
@@ -185,16 +194,16 @@ end)
 
 T.test("a run that crosses the reset plays and scores the week it began in, also after a reload", function()
   local db = newDb()
-  local week = Tour.week(nil, NOW).id
-  if not Tour.teamAllowed(Tour.build(week).rule.id, ns.Run.teamMembers(db.profile)) then return end
-  assert(Game.startRun(db, "tournament", 9, { now = NOW }))
-  winFloor(db, NOW)
+  local START = openNow(db)
+  local week = Tour.week(nil, START).id
+  assert(Game.startRun(db, "tournament", 9, { now = START }))
+  winFloor(db, START)
   -- Next week's dungeon is installed (the Home card), then the run goes on: its own week comes back.
   Tour.install(week + 1)
   T.eq(ns.Run.validate(db.run), true)
   local floor2 = Tour.build(week).floors[2].pool
   local copy = ns.Util.deepCopy(db)
-  local later = NOW + WEEK
+  local later = START + WEEK
   while db.run do winFloor(db, later) end
   T.eq(db.lastResult.tournament.week, week)
   T.eq(ns.Stages.floors({ dungeon = "tournament", tournament = { week = week } })[2].pool, floor2)
@@ -212,6 +221,91 @@ T.test("a continued run is not scored", function()
   T.eq(res.continued, true)
   T.eq(res.score, nil)
   T.eq(db.profile.tournament, nil)
+end)
+
+T.test("a new week heard during a tournament run waits: the run scores its own week, the next look closes it", function()
+  local db = newDb()
+  local START = openNow(db)
+  local week = Tour.week(nil, START).id
+  Tour.settle(db, START)
+  assert(Game.startRun(db, "tournament", 11, { now = START }))
+  winFloor(db, START)
+  -- A guildmate's message of the next week arrives (TournamentNet settles first): the week stays open for the run.
+  T.eq(#Tour.settle(db, START + WEEK), 0)
+  T.eq(db.profile.tournament.week, week)
+  while db.run do winFloor(db, START + WEEK) end
+  local r = db.lastResult.tournament
+  T.eq({ r.week, r.late }, { week, nil })
+  T.ok(r.score, "scored for its own week")
+  -- With the run over, the next look closes the week.
+  local evs = Tour.settle(db, START + WEEK)
+  T.eq(evs[1] and evs[1].week, week)
+  T.eq(db.profile.tournament.week, week + 1)
+end)
+
+T.test("a tie for first counts as first", function()
+  local db = newDb()
+  local week = Tour.week(nil, NOW).id
+  Tour.record(db, fakeRun(week), { turns = 4, bestCombo = 5, totalDamage = 20000, hp = 90, maxHp = 100 }, NOW)
+  local mine = db.profile.tournament.best
+  for i, s in ipairs({ mine, 1000, 1100, 1200 }) do Tour.hear(db.profile, week, "peer" .. i, "Peer " .. i, s, nil, "guild", NOW) end
+  local evs = Tour.settle(db, NOW + WEEK)
+  T.eq({ evs[1].place, evs[1].of, evs[1].bonus }, { 1, 5, true })
+end)
+
+-- Plays the floor `n` of a week: wins the floors before it, then lets its enemies act through their whole pattern, past
+-- their HP thresholds, with the team kept alive. Returns the keys of the enemies that acted.
+local function exercise(week, n)
+  local db = newDb()
+  local t = NOW + (week - Tour.week(nil, NOW).id) * WEEK
+  local rule = Tour.build(week).rule.id
+  if not Tour.teamAllowed(rule, ns.Run.teamMembers(db.profile)) then return nil end
+  assert(Game.startRun(db, "tournament", 13, { now = t }))
+  for _ = 1, n - 1 do winFloor(db, t) end
+  local run = db.run
+  T.eq(run.floor, n)
+  local acted = {}
+  for e_i, e in ipairs(run.enemies) do
+    e.hp, e.maxHp = 1000000, 1000000
+    acted[#acted + 1] = e.key
+  end
+  for turn = 1, 10 do
+    if not db.run then break end
+    db.run.maxHp, db.run.hp = 10000000, 10000000
+    if turn == 5 then for _, e in ipairs(db.run.enemies) do if not e.dead then e.hp = math.floor(e.maxHp * 0.3) end end end
+    db.run.board = Board.fromRows(TUTORIAL_BOARD)
+    Game.submitMove(db, TUTORIAL_PATH, t)
+  end
+  T.ok(db.run ~= nil and db.run.floor == n, "the floor is still being played")
+  Game.abandonRun(db)
+  return acted
+end
+
+T.test("every boss, elite and pool enemy acts through its pattern and thresholds under the tournament's shape", function()
+  local want = {}
+  for _, k in ipairs(ns.TournamentBosses) do want[k] = 5 end
+  for _, k in ipairs(ns.TournamentElites) do want[k] = 3 end
+  for _, pool in ipairs(ns.TournamentPools) do for _, k in ipairs(pool.pool) do want[k] = want[k] or 0 end end
+  local seen = {}
+  local week0 = Tour.week(nil, NOW).id
+  for week = week0, week0 + 400 do
+    local w = Tour.build(week)
+    -- A week is worth playing when it has a boss, an elite or a theme not yet seen.
+    local new = not seen[w.boss] or not seen[w.elite]
+    for _, th in ipairs(w.themes) do for _, k in ipairs(th.pool) do new = new or not seen[k] end end
+    if new then
+      for _, n in ipairs({ 1, 2, 3, 5 }) do
+        for _, k in ipairs(exercise(week, n) or {}) do seen[k] = true end
+      end
+    end
+    local done = true
+    for k in pairs(want) do if not seen[k] then done = false end end
+    if done then break end
+  end
+  local missing = {}
+  for k in pairs(want) do if not seen[k] then missing[#missing + 1] = k end end
+  table.sort(missing)
+  T.eq(missing, {}, "enemies never exercised")
 end)
 
 ------------------------------------------------------------------------ grades and prizes

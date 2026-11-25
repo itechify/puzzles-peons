@@ -338,9 +338,16 @@ function Tournament.settleTo(p, week)
 end
 
 -- The same from a clock. Returns events, the current week ({ id, ends, left }) or nil without a clock.
+-- A tournament run of the saved week still in progress holds the week open: it scores for that week when it ends, and the
+-- next call after it closes the week.
 function Tournament.settle(db, clock)
   local w = Tournament.week(db, clock)
   if not w then return {}, nil end
+  local run, t = db.run, db.profile and db.profile.tournament
+  if type(run) == "table" and type(run.tournament) == "table" and type(t) == "table"
+    and whole(run.tournament.week) == whole(t.week) then
+    return {}, w
+  end
   return Tournament.settleTo(db.profile, w.id), w
 end
 

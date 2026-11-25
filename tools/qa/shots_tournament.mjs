@@ -62,6 +62,8 @@ for (const scale of [1, 0.64]) {
     await h.shot('tournament-06-battle', 300);
     await h.lua(`local ns = PP_NS
       while ns.db.run do
+        -- A fast, big-combo win: grade S, so Results shows every prize and the title.
+        ns.db.run.stats = ns.db.run.stats or {}; ns.db.run.turn = 0; ns.db.run.stats.bestCombo = 9; ns.db.run.stats.totalDamage = 50000
         for i, e in ipairs(ns.db.run.enemies) do if not e.dead then if i == 1 then e.hp, e.def = 1, 0 else e.dead, e.hp = true, 0 end end end
         ns.db.run.board = ns.Board.fromRows(ns.Dungeons.elwynn.tutorial.board)
         ns.Game.submitMove(ns.db, ns.Dungeons.elwynn.tutorial.path, ns.UI.Data.clock())
@@ -100,7 +102,8 @@ for (const scale of [1, 0.64]) {
     await h.adv(150);
     // Three banners: Winter Veil, the daily and the tournament.
     await h.evaluate(`T.w().setServerTime(${at(2026, 12, 20)}); true`);
-    await h.lua('PP_NS.UI.Refresh() return 1');
+    await h.lua(`local db = PP_NS.db; PP_NS.Game.settleTournament(db, PP_NS.UI.Data.clock())
+      local t = db.profile.tournament; t.best, t.grade = 2100, "S"; PP_NS.UI.Refresh() return 1`);
     await h.goHome();
     h.expect(await h.lua(`return ${HS}.eventBanner:IsShown() and ${HS}.dailyBanner:IsShown() and ${HS}.tournamentBanner:IsShown()`) === true, 'three banners share the row');
     await h.shot('tournament-12-home-three-banners', 250);

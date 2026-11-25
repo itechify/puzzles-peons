@@ -25,13 +25,17 @@ local CHIP_GAP = 4
 local CHIP_W = math.floor((ROW_W - CHIP_GAP * 3) / 4)
 local GRADE_COLOR = { S = "goldBright", A = "gold", B = "good", C = "text" }
 
--- Sets a one-line text, shortened with "..." until it fits its width (a 28-character name does not always).
+-- Sets a one-line text, shortened with "..." until it fits its width (a 28-character name does not always). Colour codes
+-- survive the cut: a half code is dropped, and an open colour is closed.
 local function fitText(fs, text)
   fs:SetText(text)
   local w = fs:GetWidth() or 0
   if w <= 0 or (fs:GetStringWidth() or 0) <= w then return end
   for n = #text - 1, 1, -1 do
-    fs:SetText(text:sub(1, n):gsub("%s+$", "") .. "...")
+    local cut = text:sub(1, n):gsub("|c%x*$", ""):gsub("|$", ""):gsub("%s+$", "")
+    local _, opened = cut:gsub("|c%x%x%x%x%x%x%x%x", "")
+    local _, closed = cut:gsub("|r", "")
+    fs:SetText(cut .. "..." .. (opened > closed and "|r" or ""))
     if (fs:GetStringWidth() or 0) <= w then return end
   end
 end
@@ -411,16 +415,28 @@ local function refreshPanel(screen, info)
   p.icon:SetTexture(info.icon)
   p.name:SetText(info.title)
   p.left:SetText("The week ends in " .. info.leftText .. ".")
-  p.week:SetText("This week: " .. info.themes[1] .. ", " .. info.themes[2] .. ", then " .. info.boss)
+  -- A long week loses its "This week:" before anything else.
+  local weekText = info.themes[1] .. ", " .. info.themes[2] .. ", then " .. info.boss
+  p.week:SetText("This week: " .. weekText)
+  if (p.week:GetStringWidth() or 0) > (p.week:GetWidth() or 0) then fitText(p.week, weekText) end
   local ruleText = Theme.Paint("gold", "Rule: ") .. info.rule.name .. ". "
   if info.rule.id == "open" then
     ruleText = Theme.Paint("gold", "Rule: ") .. Theme.Paint("good", "none this week. Bring any team.")
   elseif info.allowed then
     ruleText = ruleText .. Theme.Paint("good", "Your team qualifies.")
   else
-    ruleText = ruleText .. Theme.Paint("bad", "Your team breaks it: " .. table.concat(info.offenders, ", "))
+    -- Two names at most on the line, or only the count when they do not fit; the tooltip lists them all.
+    local names = info.offenders
+    local list = table.concat(names, ", ", 1, math.min(2, #names))
+    if #names > 2 then list = list .. " and " .. fmtInt(#names - 2) .. " more" end
+    local full = ruleText .. Theme.Paint("bad", "Your team breaks it: " .. list)
+    p.rule:SetText(full)
+    if (p.rule:GetStringWidth() or 0) > (p.rule:GetWidth() or 0) then
+      full = ruleText .. Theme.Paint("bad", "Your team breaks it (" .. fmtInt(#names) .. (#names == 1 and " creature)." or " creatures)."))
+    end
+    ruleText = full
   end
-  p.rule:SetText(ruleText)
+  fitText(p.rule, ruleText)
 
   for i, c in ipairs(p.chips) do
     local g = info.grades[i]
@@ -489,7 +505,7 @@ local function refreshPanel(screen, info)
     box.empty:ClearAllPoints()
     box.empty:SetPoint("TOPLEFT", 8, -26)
   end
-  box.empty:SetHeight(W.TextHeight(box.empty, 3))
+  box.empty:SetHeight(W.TextHeight(box.empty, 6)) -- the empty board and last week's bonus line: up to five lines
   p:Show()
 end
 

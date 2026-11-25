@@ -188,7 +188,7 @@ function D.tournamentResultTitle(rk, paint)
   return text
 end
 
--- The news lines under the box: the board place, each prize paid, the title.
+-- The news lines under the box: the board place, the prizes this win paid (one line), and the Champion title when won.
 function D.tournamentNews(rk)
   local out = {}
   local t = rk and rk.tournament
@@ -198,12 +198,20 @@ function D.tournamentNews(rk)
   elseif (t.of or 0) <= 1 then
     out[#out + 1] = { text = "Your board: no other scores heard this week yet", color = "dim" }
   end
+  -- Every prize this win paid, on one line: "Grade B prize: 8 Commendations" or "Grades C to S: 40 Commendations, ...".
+  local sum = { commendations = 0, candles = 0 }
   for _, pr in ipairs(t.prizes) do
-    local g = { commendations = pr.commendations, candles = pr.candles, title = pr.title }
-    local what = D.tournamentPrize(g)
-    if what ~= "" then out[#out + 1] = { text = "Grade " .. pr.grade .. " prize: " .. what, color = "gold", grade = pr.grade } end
+    sum.commendations = sum.commendations + (pr.commendations or 0)
+    sum.candles = sum.candles + (pr.candles or 0)
+  end
+  local what = D.tournamentPrize(sum)
+  if #t.prizes == 1 and what ~= "" then
+    out[#out + 1] = { text = "Grade " .. t.prizes[1].grade .. " prize: " .. what, color = "gold" }
+  elseif #t.prizes > 1 and what ~= "" then
+    out[#out + 1] = { text = "Grades " .. t.prizes[1].grade .. " to " .. t.prizes[#t.prizes].grade .. ": " .. what, color = "gold" }
   end
   if #t.prizes == 0 then out[#out + 1] = { text = "Grade " .. rk.rank .. " prize: already won this week", color = "dim" } end
+  if t.champion then out[#out + 1] = { text = "Tournament Champion this week!", color = "goldBright" } end
   return out
 end
 

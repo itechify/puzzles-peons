@@ -3674,12 +3674,15 @@ reset. Beside the daily and a holiday banner it is a 44 px icon tile with your b
 room for their names; its tooltip has the rest. Clicking it opens the panel over the dungeon list: the week's
 themes and boss, the rule (with who breaks it), four grade chips (ticked once paid; the tooltip has the prize), the board
 (top six, your row kept on it, Friend or Guild, Champion badges), Ask again and Start. Results reuses the Proving Grounds'
-score box ("Grade A, 1,888 points"), with news lines for your board place and each prize paid.
+score box ("Grade A, 1,888 points"), with a news line for your board place and one for the prizes this win paid
+("Grades C to S: 40 Commendations and 2 Candles"), and "Tournament Champion this week!" for an S.
 
 **Balance** (`bash tools/sim/par.sh 30 160 tournament | python -I tools/sim/tournament_scores.py`): ten weeks from the week of
 2025-11-25, with the Proving Grounds' teams (each squad with its Shadowfang helper, plain and evolved, and the worgen roster) at
 levels 20 and 24, 30 runs a row. In a rule week a team plays without its offenders (the helper too). That is a worst case,
-since a player brings substitutes. Win rates are 90 to 100% in open weeks and 64 to 100% in rule weeks with the trimmed teams.
+since a player brings substitutes. Rows win 93 to 100% in open weeks. In rule weeks the trimmed teams win 23 to 100%: the
+plain (unevolved) leaders do worst, every loss comes on the boss floor, and the worgen roster is barred outright in No Shadow
+weeks.
 
 | Weeks | Wins | p25 | p50 | p75 | p90 | S | A | B |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
