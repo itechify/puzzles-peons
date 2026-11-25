@@ -47,7 +47,8 @@ function D.feats()
   for i, row in ipairs(ns.Feats.list(ns.db)) do
     if row.earned then earned = earned + 1 end
     rows[i] = { title = row.title, text = row.text, done = row.earned,
-      reward = row.candles and "1 Candle" or "1 Idol",
+      -- #80: the Feats that paid an Idol pay materials of the leader's colour.
+      reward = row.candles and "1 Candle" or (fmt(ns.Feats.MATERIALS or 0) .. " materials"),
       progress = fmt(math.min(row.progress, row.need)) .. " / " .. fmt(row.need) }
   end
   return rows, fmt(earned) .. " / " .. fmt(#rows) .. " earned"
@@ -61,7 +62,10 @@ function D.presentProgress(events, defer)
     if ev.type == "feat" then
       local parts = {}
       if ev.candles > 0 then parts[#parts + 1] = ns.Describe.candles(ev.candles) end
-      if ev.idols > 0 then parts[#parts + 1] = fmt(ev.idols) .. (ev.idols == 1 and " Idol" or " Idols") end
+      if (ev.idols or 0) > 0 then parts[#parts + 1] = fmt(ev.idols) .. (ev.idols == 1 and " Idol" or " Idols") end
+      -- #80: materials of the leader's colour, by name ("Cinder Shard x3").
+      local item = ev.item and ns.Items and ns.Items[ev.item]
+      if item and (ev.materials or 0) > 0 then parts[#parts + 1] = item.name .. " x" .. fmt(ev.materials) end
       ns.Toasts.AddFeat(ev.title or (fmt(ev.count) .. " Feats earned"), table.concat(parts, "  +  "), not ev.title)
       poke = true
     elseif ev.type == "bounty" then

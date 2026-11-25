@@ -259,9 +259,13 @@ stays 8. A creature that joins now starts at 0. Repair keeps a missing count mis
 **Evolving** keeps the count, capped at the new form's list. Every evolved form has at least as many awakenings as the form it comes from
 (a content test checks it), so the count never shrinks.
 
-**Idols.** Each cleared floor of any won run has a 75% chance of one (first clears and Heroic runs included), paid by the victory and
-listed on Results. The roll has its own RNG stream (`run.awakenRng`), so combat, recruit, material and latent numbers do not move. A player
-holds up to 999; a drop past that is lost and not listed. The Candle shop sells one for 2 Candles under Upgrades.
+**Idols (#80).** One roll a won run, on its last floor: 15% on a main stage (a dungeon's, a zone's or an event's; first clears and Heroic
+runs included), 6% on a lead-up stage or a daily dungeon (`Awoken.CHANCE`, `Awoken.CHANCE_STAGE`), paid by the victory and listed on Results.
+Before #80 each cleared floor had a 75% chance: about 70 Idols an hour against the 15 to 19 a team needs, so a team was fully awakened
+in the first quarter hour and 657 to 999 sat unused at hour 10 (the #78 review). The stream still draws on every floor (`run.awakenRng`,
+its own), so combat, recruit, material and latent numbers do not move. Feats and bounties pay materials now, not Idols ("Bounty Board
+and Feats"); the Ledger's day 5 still pays one a week. A player holds up to 999; a drop past that is lost and not listed. The Candle
+shop sells one for 2 Candles under Upgrades, the Quartermaster for 25 Commendations (6 before #80).
 
 **What counts.** Only unlocked awakenings reach the run snapshot (`Run.shownStats` and `Run.member`): the stat awakenings, the team totals and
 every effect. A run already in progress keeps the snapshot it started with. A guild helper's record carries the count in its extra field
@@ -544,10 +548,10 @@ never pays the same quest, level or boss twice and never refills a week's cap. T
 
 - **XP and gold:** per floor cleared, plus a boss bonus and a first-clear bonus on a win. Defeat or abandon keeps 50% of floor
   XP and gold. All numbers are per dungeon in `Content/Dungeons.lua` (`rewards`). XP goes to every team member.
-- **The XP curve (#83).** `xpToNext(level) = 30 x level x factor`, rounded to tens, with factor `min(1 + 0.5 x (level - 3)^2,
+- **The XP curve (#83).** `xpToNext(level) = 30 x level x factor`, rounded to tens, with factor `min(1 + 0.6 x (level - 3)^2,
   0.75 x (level + 17))` (1 up to level 3). The first factor climbs fast while Elwynn and Westfall teach the game; the second, from
   level 10, grows by three quarters a level, so each level past Ragefire Chasm takes a little longer than the one before:
-  30, 60, 90, 180, 450, 990, 1,890, 3,240, 5,130, 6,080 (level 10), 7,830 (12), 16,650 (20), 31,730 (30), 51,300 (40); 379,090
+  30, 60, 90, 190, 510, 1,150, 2,230, 3,840, 5,270, 6,080 (level 10), 7,830 (12), 16,650 (20), 31,730 (30), 51,300 (40); 380,400
   from level 1 to 31. It never decreases (Training keeps the XP already earned). It was `30 x level` before #83, when the
   whole chain cleared in 1.6 to 2.7 hours; it is tuned with the economy model against "Pacing targets". Save v13 moves each
   creature's XP onto it at the same share of its level.
@@ -610,8 +614,9 @@ never pays the same quest, level or boss twice and never refills a week's cap. T
 
 - Team's **Upgrades** button opens the selected creature's spending panel. Each creature, including
   evolved and contract creatures, can unlock two blocks of five levels above its rarity cap. Each
-  unlock needs the current cap level: the first costs 5 matching essences and 1,000 gold, the second
-  costs 10 and 2,000 gold. The unlock raises capacity only. Existing Train buys the levels, or run/camp
+  unlock needs the current cap level: the first costs 5 matching essences and half the XP of a level at the creature's rarity cap in
+  gold (`0.5 x xpToNext(cap)`, rounded to 100: 5,400 for a 1-star, 15,900 for a 2-star, 25,700 for a 3-star, 37,700 for a 4-star;
+  #80), the second costs 10 and twice the gold. (1,000 and 2,000 before #80, four minutes of Gnomeregan.) The unlock raises capacity only. Existing Train buys the levels, or run/camp
   XP earns them. Above the rarity cap, Train costs a gold per XP of the level (`xpToNext(level)`, #83; it was
   `200 + 40 x current level`) without a catch-up discount; XP needs `xpToNext` like any level. Each extra level adds 25% of the original linear
   stat growth, rounded from the rarity-cap endpoint rather than accumulating rounded increments.
@@ -796,7 +801,7 @@ stages cleared after the update earn Rank EXP from their runs and are never conv
 **Bounties.** Open Bounties from the Dungeons screen to post the first board. It offers three jobs, drawn from a
 seed based on the server's weekly reset and saved until that reset. After the first visit, play counts toward the
 board even while it is closed. Each job pays 1 Candle from the account's weekly bounty cap of 3, 100 gold and
-1 Idol of Awakening, subject to the usual balance and inventory limits.
+2 materials of the current team leader's colour (#80; an Idol of Awakening before), subject to the usual balance and inventory limits.
 
 - Swift and Restricted posters name a chain dungeon whose main stage is open: Ragefire Chasm and the Stockade join the pool
   once their main stage opens, like the others. The daily dungeons have no medals, so they post no Swift or Restricted job. Swift uses that dungeon's turn limit and
@@ -825,7 +830,8 @@ can establish an older ten-combo move if still present. Evolutions count distinc
 | Adventurer Rank | 10, 30 and 50. | Rank 50 |
 | Evolutions | Evolve 1, 5 and 10 creatures. | Evolve 10 |
 
-Each Candle feat pays one Candle. The other feats pay one Idol of Awakening each.
+Each Candle feat pays one Candle. The other feats pay 3 materials of the current team leader's colour each (#80; one Idol of
+Awakening before), the material its first limit break needs, so a player who reaches a cap has some in hand.
 
 ## Recruit draws (what Candles buy, 1)
 
@@ -1019,7 +1025,7 @@ stock is always available. One boss recruit rotates each Tuesday at 15:00 UTC, i
 |---|---:|
 | Harvest Golem, Defias Pillager | 15 each |
 | Cinder Shard, Rime Pearl, Wildheart Seed, Dawn Crystal, Grave Dust | 4 each |
-| Idol of Awakening | 6 |
+| Idol of Awakening | 25 (6 before #80) |
 | Hogger (rotation) | 90 |
 | Edwin VanCleef, Gelihast (rotation) | 120 each |
 

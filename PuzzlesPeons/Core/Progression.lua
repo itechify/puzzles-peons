@@ -121,10 +121,24 @@ function Progression.upgradeMaterial(key)
   local c = Progression.creature(key)
   return c and (c.attr .. "_essence") or nil
 end
+-- #80: a limit break's gold follows the XP curve at the creature's rarity cap: half a level's XP there for the first
+-- (rounded to 100), twice that for the second. A 1-star (cap 15) pays 5,400 and 10,800, a 2-star (30) 15,900 and 31,800,
+-- a 4-star (50) 37,700 and 75,400 (1,000 and 2,000 before #80: four minutes of Gnomeregan, the #78 review found).
+Progression.LIMIT_GOLD = 0.5
 function Progression.limitCost(entry)
   local second = Progression.limitBonus(entry) >= 5
+  local first = math.max(100, floor(Progression.xpToNext(Progression.maxLevel(entry.key)) * Progression.LIMIT_GOLD / 100 + 0.5) * 100)
   return { item = Progression.upgradeMaterial(entry.key), count = second and 10 or 5,
-    gold = second and 2000 or 1000, cap = math.min(Progression.maxLevel(entry.key)+10, Progression.levelCap(entry)+5) }
+    gold = second and 2 * first or first, cap = math.min(Progression.maxLevel(entry.key)+10, Progression.levelCap(entry)+5) }
+end
+-- #80: the material a Feat or a bounty pays: the colour of the current team's leader, the one its first limit break needs
+-- (the first in ns.MaterialOrder when there is no team).
+function Progression.leaderMaterial(profile)
+  local p = type(profile) == "table" and profile or {}
+  local team = type(p.teams) == "table" and p.teams[tonumber(p.activeTeam) or 1]
+  local uid = type(team) == "table" and team[1]
+  local e = uid and type(p.collection) == "table" and p.collection[uid]
+  return (e and Progression.upgradeMaterial(e.key)) or (ns.MaterialOrder and ns.MaterialOrder[1]) or nil
 end
 -- Consume the most plentiful known material, with ties broken by MaterialOrder.
 function Progression.plusMaterial(profile)
@@ -143,13 +157,13 @@ function Progression.plusCost(entry, stat, profile)
 end
 
 -- XP needed to go from `level` to level + 1 (#83, the long game): 30 x level x a factor, rounded to tens. The factor is
--- 1 up to level 3 and climbs fast, 1 + 0.5 x (level - 3)^2, while the first dungeons teach the game; from level 10 it
+-- 1 up to level 3 and climbs fast, 1 + 0.6 x (level - 3)^2, while the first dungeons teach the game; from level 10 it
 -- grows by three quarters a level, 0.75 x (level + 17), so each level past Ragefire Chasm takes a little longer than the
--- one before. 30, 60, 90, 180, 450, 990, 1,890, 3,240, 5,130, 6,080 (level 10), 6,930, 7,830 (12), 16,650 (20),
--- 31,730 (30); 379,090 from level 1 to 31. Never decreasing (Training keeps the XP already earned, Game.train). The curve before #83 was 30 x level
+-- one before. 30, 60, 90, 190, 510, 1,150, 2,230, 3,840, 5,270, 6,080 (level 10), 6,930, 7,830 (12), 16,650 (20),
+-- 31,730 (30); 380,400 from level 1 to 31. Never decreasing (Training keeps the XP already earned, Game.train). The curve before #83 was 30 x level
 -- (Save v13 moves a creature's XP onto this one at the same share of its level). Tuned with tools/qa/review78_economy.lua
 -- against DESIGN.md "Pacing targets".
-Progression.XP_RAMP = 0.5
+Progression.XP_RAMP = 0.6
 function Progression.xpToNext(level)
   level = math.max(1, floor(tonumber(level) or 1))
   local factor = math.min(1 + Progression.XP_RAMP * math.max(0, level - 3) ^ 2, 0.75 * (level + 17))

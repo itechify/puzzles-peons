@@ -418,9 +418,12 @@ local function updateDetail(f, animateXp)
       (train.catchUp and (Theme.Paint("good", " (catch-up price)") .. "  for  " .. gains) or ("  for  " .. result)))
   else
     d.train:SetLabel("Train")
-    d.train:SetTip("Train", "Gain one level right away for gold.")
+    -- #80 (shared file, #83's block): at the cap, the Train line names what gold buys next (Game.capSinks: the limit
+    -- break and what it needs, then plus points), so the sink is in view when Train closes.
+    local cap = D.trainCap and D.trainCap(entry.uid)
+    d.train:SetTip("Train", cap and cap.tip or "Gain one level right away for gold.")
     d.train:SetOn(false, train and train.reason or D.reason("noCore"))
-    d.trainLine:SetText(Theme.Paint("gold", "Train: ") .. Theme.Paint("dim", "already at maximum level."))
+    d.trainLine:SetText(Theme.Paint("gold", "Train: ") .. Theme.Paint("dim", cap and cap.line or "already at maximum level."))
   end
 
   -- Evolution: the core's requirement line.

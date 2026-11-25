@@ -227,6 +227,9 @@ local stats = { runs = 0, wins = 0, losses = 0, turns = 0, draws = 0, drawNew = 
 local blocked = {}   -- [stage id] = team level at the last loss there
 local milestones = {}
 local clearedAt = {}  -- [dungeon] = play hours at its main stage's first clear
+-- #80: when the team was first fully awakened, when a team member first reached its cap, and when a capped one could
+-- first afford its limit break (materials and gold), in play hours.
+local awakenedAt, cappedAt, breakableAt
 local arrivals = {}
 
 local function teamLevel()
@@ -627,6 +630,22 @@ for day = 1, days do
           lvBefore, arrivalNote or "", res.result, turns)
       end
     end
+    do
+      local p, full, n = db.profile, true, 0
+      for s = 1, 5 do
+        local uid = p.teams[p.activeTeam][s]
+        local e = uid and p.collection[uid]
+        if e then
+          n = n + 1
+          if not ns.Awoken.full(e) then full = false end
+          if e.level >= ns.Progression.levelCap(e) and ns.Progression.limitBonus(e) < ns.Progression.LIMIT_MAX then
+            cappedAt = cappedAt or playS / 3600
+            if not breakableAt and Game.canLimitBreak(db, uid) then breakableAt = playS / 3600 end
+          end
+        end
+      end
+      if full and n >= 5 and not awakenedAt then awakenedAt = playS / 3600 end
+    end
     while playS >= nextMark * 3600 do mark("hour " .. nextMark); nextMark = nextMark + 1 end
   end
   local c = clock()
@@ -666,6 +685,9 @@ for _, row in ipairs(HOUR_TARGETS) do
   if row[3] and last then verdict = (last >= row[3] and last <= row[4]) and "in" or (last < row[3] and "early" or "late") end
   print(string.format("    %-36s %-14s target %-8s %s", row[1], table.concat(parts, " / "), target, verdict))
 end
+local function hrs(h) return h and string.format("%.2f h", h) or "never" end
+print(string.format("team of five fully awakened: %s; first member at its cap: %s; first limit break affordable: %s",
+  hrs(awakenedAt), hrs(cappedAt), hrs(breakableAt)))
 print("chain main stages, as the team arrived (stars*level, e = evolved):")
 for _, a in ipairs(arrivals) do print("    " .. a) end
 local kinds = {}

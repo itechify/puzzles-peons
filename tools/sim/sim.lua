@@ -841,8 +841,8 @@ end
 --  1. Victories: the dungeons in order, each won once (its first clear) before the next one opens, then repeat wins of
 --     the last one cleared until the team has the XP of the row's level. Victory XP only (no training, no defeat XP).
 --     An Elwynn row arrives with no victories.
---  2. Idols: floor(floors won x the drop chance), the expected drops rounded down. AWAKEN_CHANCE=0.5 overrides
---     Awoken.CHANCE for this process (tuning).
+--  2. Idols: floor(victories x the drop chance), the expected drops rounded down (#80: one roll a won run, a main stage's
+--     chance; it was floors won x 0.75). AWAKEN_CHANCE=0.5 overrides Awoken.CHANCE for this process (tuning).
 --  3. Duplicates: each member's line's expected recruit drops over those victories (base drop rates, no pity, rounded
 --     down); a creature recruited on the way, not a starter, spends its first drop joining.
 --  4. Each member starts from its duplicates; then the idols are fed in slot order (leader first, helper last), each
@@ -903,7 +903,7 @@ arrivalCounts = function(db, cfg)
     floors = floors + #ns.Dungeons[d].floors
     for k, n in pairs(dropsPerWin(d)) do drops[k] = (drops[k] or 0) + n end
   end
-  local idols = math.floor(floors * CHANCE + 1e-9)
+  local idols = math.floor(#wins * CHANCE + 1e-9)
   local starter, squad = {}, 0
   for _, k in ipairs(ns.Starters[cfg.starter].members) do starter[k] = true; squad = squad + ns.Awoken.max(k) end
   if cfg.roster then idols = math.max(0, idols - squad) end

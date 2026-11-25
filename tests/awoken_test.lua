@@ -249,7 +249,7 @@ end)
 
 ------------------------------------------------------------------------ the drop
 
-T.test("idols drop on any victory, first clears included, and are paid on the win", function()
+T.test("idols drop on any victory, one roll a run on its last floor (#80), first clears included, and are paid on the win", function()
   local saved = Awoken.CHANCE
   Awoken.CHANCE = 1
   local db = newDb("murloc")
@@ -260,8 +260,8 @@ T.test("idols drop on any victory, first clears included, and are paid on the wi
   T.eq(res.firstClear, true)
   local n = 0
   for _, k in ipairs(res.items) do if k == IDOL then n = n + 1 end end
-  T.eq(n, #ns.Dungeons.elwynn.floors)
-  T.eq(db.profile.items[IDOL], n + 1) -- the separate Elwynn stages Feat also pays an Idol
+  T.eq(n, 1)
+  T.eq(db.profile.items[IDOL], n) -- the Elwynn stages Feat pays materials since #80, not an Idol
 end)
 
 T.test("the idol roll has a stream of its own: nothing else in the run moves", function()

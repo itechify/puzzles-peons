@@ -75,11 +75,11 @@ end)
 
 T.test("the XP curve: 30 x level to level 3, a fast climb to level 10, then a factor growing three quarters a level", function()
   T.eq({ P.xpToNext(1), P.xpToNext(2), P.xpToNext(3), P.xpToNext(4), P.xpToNext(7), P.xpToNext(10), P.xpToNext(12), P.xpToNext(20), P.xpToNext(30) },
-    { 30, 60, 90, 180, 1890, 6080, 7830, 16650, 31730 })
+    { 30, 60, 90, 190, 2230, 6080, 7830, 16650, 31730 })
   for level = 1, 80 do T.ok(P.xpToNext(level + 1) >= P.xpToNext(level), "level " .. level) end
   T.eq(P.xpTotal(1), 0)
   T.eq(P.xpTotal(4), 180)
-  T.eq(P.xpTotal(31), 379090)
+  T.eq(P.xpTotal(31), 380400)
   -- Training is priced from it: three quarters of a gold per XP (rounded to fives), a gold per XP above the base cap.
   T.eq({ P.trainCost(12) }, { 5875, false })
   T.eq({ P.trainCost(12, 20) }, { 1470, true })
@@ -149,4 +149,99 @@ T.test("save v13: creatures keep their levels and their share of the way; the ra
   -- The same save without a version bump (already v13) converts nothing.
   local fresh = ns.Game.init(ns.Util.deepCopy(m))
   T.eq(fresh.profile.collection[1].xp, mp.collection[1].xp)
+end)
+
+------------------------------------------------------------------------ the economy (#80)
+
+local function team(starter)
+  local db = ns.Game.init(nil)
+  ns.Game.chooseStarter(db, starter or "kobold")
+  db.profile.tutorial.drag = true
+  return db, db.profile
+end
+
+T.test("bulk Training buys exactly what single Trains would, in one commit and one event", function()
+  local a, pa = team()
+  local b, pb = team()
+  for _, p in ipairs({ pa, pb }) do
+    p.gold = 60000
+    p.collection[1].level, p.collection[1].xp = 14, 123
+    p.collection[2].level = 5   -- far below the highest: the catch-up price until it gets close
+  end
+  -- Singles on a, one bulk commit on b.
+  local singles, spent = 0, 0
+  while singles < 9 do
+    local ok, ev = ns.Game.train(a, 2)
+    if not ok then break end
+    singles, spent = singles + 1, spent + ev[1].cost
+  end
+  local q = ns.Game.trainQuote(b, 2, 9)
+  T.eq({ q.from, q.to, q.levels, q.cost }, { 5, 5 + singles, singles, spent })
+  T.eq(pb.collection[2].level, 5, "a quote changes nothing")
+  local ok, ev = ns.Game.trainLevels(b, 2, 9)
+  T.ok(ok)
+  T.eq(#ev, 1)
+  T.eq({ ev[1].type, ev[1].from, ev[1].level, ev[1].levels, ev[1].cost }, { "levelUp", 5, 5 + singles, singles, spent })
+  T.eq(pb.gold, pa.gold)
+  T.eq(pb.collection[2].level, pa.collection[2].level)
+  -- nil = as many as the gold and the cap allow; XP toward the next level is kept.
+  pb.gold = 10 ^ 9
+  T.ok(ns.Game.trainLevels(b, 1))
+  T.eq(pb.collection[1].level, P.levelCap(pb.collection[1]))
+  T.eq(pb.collection[1].xp, 0, "at the cap XP clears, as with Train")
+  T.eq(select(2, ns.Game.trainLevels(b, 1)), "maxLevel")
+  pb.gold = 0
+  T.eq(select(2, ns.Game.trainLevels(b, 3)), "gold")
+  b.run = {}
+  T.eq(select(2, ns.Game.trainLevels(b, 3)), "inRun")
+end)
+
+T.test("at the cap, the sinks still open: the limit break with what it needs, then plus points", function()
+  local db, p = team()
+  local e = p.collection[1]
+  T.eq(ns.Game.capSinks(db, 1), nil, "it can still train")
+  e.level = P.levelCap(e)
+  local sinks = ns.Game.capSinks(db, 1)
+  T.eq(sinks[1].kind, "limitBreak")
+  T.eq({ sinks[1].item, sinks[1].count, sinks[1].have, sinks[1].can }, { "fire_essence", 5, 0, false })
+  T.eq(sinks[1].gold, P.limitCost(e).gold)
+  T.eq(sinks[2].kind, "plus")
+  e.limitBreak, e.level = 10, P.maxLevel(e.key) + 10
+  T.eq(ns.Game.capSinks(db, 1)[1].kind, "plus")
+  -- The limit break's price follows the curve at the rarity cap; the second is twice the first.
+  T.eq(P.limitCost({ key = "orc_peon", level = 30 }).gold, 15900)
+  T.eq(P.limitCost({ key = "orc_peon", level = 35, limitBreak = 5 }).gold, 31800)
+end)
+
+T.test("one idol roll a run, on its last floor: a main stage at CHANCE, a lead-up stage or daily at CHANCE_STAGE", function()
+  local A = ns.Awoken
+  T.eq(A.chance({ dungeon = "westfall" }), A.CHANCE)
+  T.eq(A.chance({ dungeon = "westfall", stage = "molsen_farm" }), A.CHANCE_STAGE)
+  T.ok(A.CHANCE < 0.75 and A.CHANCE_STAGE < A.CHANCE)
+  local run = { seed = 9, floor = 1, floors = 3, dungeon = "westfall" }
+  local saved = A.CHANCE
+  A.CHANCE = 1
+  T.eq(A.roll(run), nil, "not on floor 1")
+  local s1 = run.awakenRng
+  run.floor = 3
+  T.eq(A.roll(run), A.ITEM)
+  T.ok(run.awakenRng ~= s1, "the stream still moves every floor")
+  A.CHANCE = saved
+end)
+
+T.test("Feats and bounties pay materials of the leader's colour; the Quartermaster's Idol costs 25", function()
+  local db, p = team("murloc")
+  T.eq(P.leaderMaterial(p), "frost_essence")
+  local events = {}
+  p.adventurerRank.xp = ns.Rank.threshold(10)
+  ns.Feats.commit(db, events)
+  local feat
+  for _, ev in ipairs(events) do if ev.type == "feat" and ev.title then feat = ev end end
+  T.ok(feat, "the Rank 10 Feat")
+  T.eq({ feat.item, feat.materials, feat.idols }, { "frost_essence", ns.Feats.MATERIALS, 0 })
+  T.eq(p.items.frost_essence, ns.Feats.MATERIALS)
+  T.eq(p.items[ns.Awoken.ITEM], nil)
+  local idol
+  for _, row in ipairs(ns.Quartermaster.permanent) do if row.item == ns.Awoken.ITEM then idol = row end end
+  T.eq(idol.price, 25)
 end)

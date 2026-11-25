@@ -2,6 +2,9 @@ local ADDON, ns = ...
 -- #68: Feats use saved milestones and the existing best-combo counter (real matches).
 local Feats = {}
 ns.Feats = Feats
+-- #80: a Feat that pays no Candle pays MATERIALS of the current leader's colour (Progression.leaderMaterial), the material
+-- its first limit break needs. It paid 1 Idol of Awakening before #80; Idols are scarce now (Core/Awoken.lua).
+Feats.MATERIALS = 3
 
 local tiers = {
   { "seen25", "Field notes", "See 25 creatures", "seen", 25 },
@@ -88,28 +91,35 @@ function Feats.commit(db, events, welcome, now)
   if not p.starter then return end
   local feats = p.feats
   if type(feats) ~= "table" then feats = {}; p.feats = feats end
-  local found, candles, idols = {}, 0, 0
+  local found, candles, paying = {}, 0, 0
   for _, row in ipairs(Feats.list(db)) do
     if not row.earned and row.need > 0 and row.progress >= row.need then
       feats[row.id] = true
       found[#found + 1] = row
       candles = candles + (row.candles or 0)
-      if not row.candles then idols = idols + 1 end
+      if not row.candles then paying = paying + 1 end
     end
   end
   if #found == 0 then return end
-  local paid = ns.Awoken.grant(p, idols)
+  -- Materials, up to the holding limit (Game.grantMaterial caps at 9,999); `idols` stays on the events as 0 so an older
+  -- presenter reads it safely.
+  local item = ns.Progression.leaderMaterial(p)
+  local before = item and (p.items[item] or 0) or 0
+  if item and paying > 0 then ns.Game.grantMaterial(db, item, paying * Feats.MATERIALS) end
+  local paid = item and ((p.items[item] or 0) - before) or 0
   local ev = ns.Economy.grantMilestone(p, welcome and "featWelcome" or "feat", candles, nil, now)
   if ev then events[#events + 1] = ev end
   if welcome then
-    events[#events + 1] = { type = "feat", count = #found, candles = ev and ev.amount or 0, idols = paid }
+    events[#events + 1] = { type = "feat", count = #found, candles = ev and ev.amount or 0, idols = 0,
+      item = paid > 0 and item or nil, materials = paid }
     return
   end
   local remaining = ev and ev.amount or 0
   for _, row in ipairs(found) do
     local candle = row.candles and remaining > 0 and 1 or 0
-    local idol = not row.candles and paid > 0 and 1 or 0
-    events[#events + 1] = { type = "feat", title = row.title, candles = candle, idols = idol }
-    remaining, paid = remaining - candle, paid - idol
+    local mats = not row.candles and math.min(paid, Feats.MATERIALS) or 0
+    events[#events + 1] = { type = "feat", title = row.title, candles = candle, idols = 0,
+      item = mats > 0 and item or nil, materials = mats }
+    remaining, paid = remaining - candle, paid - mats
   end
 end

@@ -595,6 +595,33 @@ function D.train(uid)
   return info
 end
 
+-- #80: what gold still buys once Train has closed at the cap (Game.capSinks), for Team's Train line and the disabled
+-- button's tooltip: { line, tip = { lines } }, or nil while the creature can still train (or without the core call).
+function D.trainCap(uid)
+  local Game, db = ns.Game, ns.db
+  if not (Game and Game.capSinks and db) then return nil end
+  local ok, sinks = pcall(Game.capSinks, db, uid)
+  if not ok or type(sinks) ~= "table" then return nil end
+  local fmt = ns.Util.fmtInt
+  local function itemName(key) local it = key and ns.Items and ns.Items[key] return it and it.name or tostring(key) end
+  local line, tip = "at its final cap.", { "At its final level cap, with every plus point bought." }
+  for _, s in ipairs(sinks) do
+    if s.kind == "limitBreak" then
+      line = "at the cap. Limit break: " .. fmt(s.gold) .. " gold, " .. itemName(s.item) .. " x" .. fmt(s.count)
+        .. " (" .. fmt(s.have) .. " held)."
+      tip = { "At the level cap. A limit break in Upgrades raises the cap to " .. fmt(s.cap) .. ".",
+        "It costs " .. fmt(s.gold) .. " gold and " .. itemName(s.item) .. " x" .. fmt(s.count) .. ". You have " .. fmt(s.have) .. "." }
+      break
+    elseif s.kind == "plus" then
+      line = "at its final cap. Plus points in Upgrades: " .. fmt(s.gold) .. " gold each."
+      tip = { "At its final level cap.",
+        "Plus points in Upgrades still raise its stats: " .. fmt(s.gold) .. " gold and one material each." }
+      break
+    end
+  end
+  return { line = line, tip = tip }
+end
+
 -- Evolution requirements, or nil when the creature has no evolution:
 -- { to, toName, needLevel, level, item, itemName, itemHave, gold, can, reason, lines = { {text, met} } }
 function D.evolve(uid, target)
