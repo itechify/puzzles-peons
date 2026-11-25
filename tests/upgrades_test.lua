@@ -42,8 +42,9 @@ T.test("post-cap growth is one quarter of the original slope for evolved forms t
   for _,key in ipairs({"timber_wolf","hogger_ascended","winter_wolf"}) do
     local c=ns.Creatures[key]; local e={key=key,level=c.maxLevel+10,limitBreak=10}
     for _,stat in ipairs({"hp","atk","rcv"}) do
-      local r=c[stat]
-      local expected=math.floor(r[2]+(r[2]-r[1])/(c.maxLevel-1)*0.25*10+0.5)
+      local r=c[stat]; local s=P.statLevel(key)
+      local top=r[1]+(r[2]-r[1])*((c.maxLevel-1)/(s-1))   -- #83: the cap's value on the stat range's slope
+      local expected=math.floor(top+(r[2]-r[1])/(s-1)*0.25*10+0.5)
       T.eq(P.entryStats(e)[stat],expected)
     end
     T.eq(P.stats(key,c.maxLevel+10),P.stats(key,c.maxLevel))

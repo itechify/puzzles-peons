@@ -19,8 +19,8 @@
 --            "worgen" roster of the new recruits) and "shadowfang heroic"
 --            Blackfathom and Gnomeregan: "blackfathom" / "gnomeregan" (each squad with its helper, plain and
 --            evolved, around the recommended level, and the rosters of the new recruits: "gelihast", "gnomes")
---            and "blackfathom heroic" / "gnomeregan heroic". Levels stop at the rarity caps (2-star 20, 3-star 25),
---            so an L25 row has every 2-star member at 20.
+--            and "blackfathom heroic" / "gnomeregan heroic". Levels stop at the rarity caps (#83: 1-star 15, 2-star 30, 3-star 40),
+--            so an L35 row has every 2-star member at 30.
 -- Columns: win%, mean turns of a win, p25/p50 turns of wins, mean turns per normal floor,
 -- mini-boss and boss floor, mean HP left on a win, and the floors where losses happened.
 -- Same seeds every invocation, so tables are comparable between tuning passes.

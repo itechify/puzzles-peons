@@ -73,9 +73,21 @@ six real orbs at equal weight and never Blight.
   switches between them; "+" on a free place saves a copy of the current team there and switches to it, and Clear frees the current team's place
   (the last team cannot be cleared). Home has tabs for the saved teams in its team panel once a second team exists. Teams are locked during a run.
   The same creature can be on several teams. Teams have no names: a tab shows the team's number, and on the Team screen its leader's icon.
-- A creature has a main attribute, an optional sub attribute, a family, HP/ATK/RCV (linear from level 1 to its cap), one active
-  skill and one leader skill. Rarity sets the level cap: 1 star 15, 2 stars 20, 3 stars 25, 4 stars 30 (only evolved forms of 3-star creatures).
-  A limit break raises a creature's cap by up to 10 more (see "Limit break and plus points").
+- A creature has a main attribute, an optional sub attribute, a family, HP/ATK/RCV, one active skill and one leader skill. Rarity
+  sets the level cap (#83): 1 star 15, 2 stars 30, 3 stars 40, 4 stars 50. A limit break raises a creature's cap by up to 10 more
+  (see "Limit break and plus points"). A stat range in `Content/Creatures.lua` runs from level 1 to the rarity's **stat level**,
+  the cap before #83 (15, 20, 25 and 30 for 1 to 4 stars, `ns.RarityStatLevel`; a creature may set its own `statLevel`), and growth
+  keeps that slope up to the cap (`Progression.stats`). So every creature has exactly the stats it had before #83 at every level it
+  could reach then, and more above: nobody lost a level or a point, they only gained room to grow (`tests/longgame_test.lua`).
+- **The 4-star tier (#83).** Cap 50 and six latent slots. Its members are the boss recruits' evolved forms and the top evolutions:
+  the seven forms generated from 3-star bosses (Hogger the Dread, Rhahk'Zor the Huge, Master VanCleef, Warlord Gelihast, Ancient
+  Ghamoo-ra, Electro 9000, Overlord Thermaplugg; 4-star by the rule that a generated form is one star above its base),
+  Packleader Nandos (Wolf Master Nandos's trophy form), and the three starter leaders' forms (Murloc Tidecaller, Kobold
+  Candlekeeper, Peon Foreman), the evolution every player makes first and the leader of every evolved balance row. The four
+  authored ones were 3-star: they keep their stat lines (stat level 25) and their tuned awakenings (4 or 5, the most a form has),
+  and gain the cap and the slots (`ns.FourStarAuthored` in `Content/Evolutions.lua`). The trophy forms of 2-star recruits (Lady
+  Sarevess, Crowd Pummeler 9-60, the Fanglord, the Twilight Invoker, the Defias Ringleader, the Razorfen Earthcaller) stay 3-star:
+  one star above their base like every other evolution. A 4-star releases for 100 gold and 14 Commendations at level 1.
 - Families: murloc, kobold, peon (peon, peasant, laborer-type folk), gnoll, beast, elemental, undead, defias, dragonkin, worgen, naga,
   twilight (the Twilight's Hammer), gnome and mechanical (shown as Machine). A creature may have a second family that leader skills also
   count: the Peon squad's Gnome Tinker is a Peon and a Gnome, and Mekgineer Thermaplugg a Gnome and a Machine. The one-family medal

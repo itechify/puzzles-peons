@@ -1,7 +1,17 @@
 local ADDON, ns = ...
 -- Forms use verified art from Content/EvolutionArt.lua.
 -- Registration lives here so additions to the base roster remain independent.
-ns.RarityCap[4] = 30
+-- #83: the 4-star tier, cap 50. Every form generated below from a 3-star boss recruit is 4-star by the rarity rule (base + 1).
+-- The authored top evolutions join it: Packleader Nandos (the boss recruit Wolf Master Nandos's form) and the three
+-- starter leaders' forms. They keep their stat lines (statLevel 25: the same stats as before at every level up to 25)
+-- and gain the 4-star cap and latent slots (Core/Latent.lua: 6). Their awakenings stay as tuned (4 or 5, the most a form has).
+ns.RarityCap[4] = 50
+ns.FourStarAuthored = { "packleader_nandos", "murloc_tidecaller", "kobold_candlekeeper", "peon_foreman" }
+for _, key in ipairs(ns.FourStarAuthored) do
+  local c = ns.Creatures[key]
+  c.statLevel = c.statLevel or ns.RarityStatLevel[c.rarity]
+  c.rarity, c.maxLevel = 4, ns.RarityCap[4]
+end
 local forms = {
   { "murloc_forager", "murloc_forager_ascended", "Reef Forager" },
   { "murloc_oracle", "murloc_oracle_ascended", "Deep Oracle" },

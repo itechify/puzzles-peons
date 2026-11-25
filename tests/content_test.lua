@@ -218,8 +218,11 @@ T.test("progression: linear stats, XP curve, cooldown floor", function()
   local P = ns.Progression
   local c = ns.Creatures.orc_peon
   T.eq(P.stats("orc_peon", 1).atk, c.atk[1])
-  T.eq(P.stats("orc_peon", c.maxLevel).atk, c.atk[2])
-  T.eq(P.stats("orc_peon", 99).atk, c.atk[2])
+  -- #83: the range ends at the stat level (20, the 2-star cap before #83) and grows on at that slope to the cap (30).
+  T.eq(P.statLevel("orc_peon"), 20)
+  T.eq(P.stats("orc_peon", 20).atk, c.atk[2])
+  T.eq(P.stats("orc_peon", c.maxLevel).atk, math.floor(c.atk[1] + (c.atk[2] - c.atk[1]) * (29 / 19) + 0.5))
+  T.eq(P.stats("orc_peon", 99), P.stats("orc_peon", c.maxLevel))
   local entry = { key = "orc_peon", level = 1, xp = 0 }
   local levels = P.addXp(entry, P.xpToNext(1) + P.xpToNext(2) + 5)
   T.eq(levels, { 2, 3 })

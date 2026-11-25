@@ -307,7 +307,7 @@ T.test("detail: unknown reveals nothing, seen names the creature and where it ap
   T.eq(o.maxLevel, P.maxLevel("kobold_geomancer"))
   T.eq(o.stats1, P.stats("kobold_geomancer", 1))
   T.eq(o.statsMax, P.stats("kobold_geomancer", o.maxLevel))
-  T.eq(o.statsMax.hp, 468)
+  T.eq(o.statsMax.hp, 632) -- #83: 468 at level 20 (its stat level), on at that slope to the cap of 30
   T.eq(o.active.name, ns.Actives.fire_ward.name)
   T.ok(#o.active.text > 0)
   T.eq(o.active.cd, P.cdMax("fire_ward", 0))

@@ -75,18 +75,37 @@ function Progression.statAt(range, level, maxLevel)
   return floor(range[1] + (range[2] - range[1]) * t + 0.5)
 end
 
--- Base stats of a creature at a level: { hp, atk, rcv }.
+-- #83: the level a creature's stat range ends at (its `statLevel`, else its rarity's ns.RarityStatLevel: the caps before
+-- #83), never above its cap. Growth keeps the range's slope from there up to the cap.
+function Progression.statLevel(key)
+  local c = Progression.creature(key)
+  if not c then return 1 end
+  local s = tonumber(c.statLevel) or (ns.RarityStatLevel and ns.RarityStatLevel[c.rarity]) or c.maxLevel
+  return math.max(1, math.min(floor(s), c.maxLevel))
+end
+
+-- Base stats of a creature at a level: { hp, atk, rcv }. Linear from range[1] at level 1 through range[2] at the stat level
+-- and on at that slope to the cap (#83); past the cap (a limit break) each level adds a quarter of the slope, counted from
+-- the cap's unrounded value.
 function Progression.stats(key, level, entry)
   local c = Progression.creature(key)
   if not c then return { hp = 1, atk = 0, rcv = 0 } end
   local m = c.maxLevel
+  local span = Progression.statLevel(key)
   level = math.max(1, math.min(level or 1, m + Progression.limitBonus(entry)))
   local out = {}
   for _, stat in ipairs({"hp", "atk", "rcv"}) do
     local range = c[stat]
-    local value = Progression.statAt(range, level, m)
-    if level > m and type(range) == "table" and m > 1 then
-      value = floor(range[2] + (range[2]-range[1])/(m-1) * 0.25 * (level-m) + 0.5)
+    local value
+    if type(range) ~= "table" or span <= 1 then
+      value = Progression.statAt(range, level, span)
+    else
+      -- The same expression as before #83 up to the stat level, so those levels give the same numbers byte for byte.
+      value = floor(range[1] + (range[2] - range[1]) * ((math.min(level, m) - 1) / (span - 1)) + 0.5)
+      if level > m then
+        local top = m == span and range[2] or (range[1] + (range[2] - range[1]) * ((m - 1) / (span - 1)))
+        value = floor(top + (range[2]-range[1])/(span-1) * 0.25 * (level-m) + 0.5)
+      end
     end
     out[stat] = value + Progression.plusCount(entry,stat) * Progression.PLUS_VALUE[stat]
   end
