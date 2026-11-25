@@ -11122,6 +11122,17 @@ const tomesScenario = (ctx, scale) => {
   qa.lua1('PP_NS.Bounties.board(PuzzlesPeonsDB, PP_NS.UI.Data.clock()); return 1');
   qa.mustClickText('Dungeons'); qa.mustClickText('Bounties'); qa.advance(300);
   qa.check(qa.containing('2 materials  Tome').length > 0, 'a bounty poster names its Minor Tome from rank 50');
+  // Results lists a drop as a tome, two of a kind folded into one line.
+  qa.lua1(`local p = PuzzlesPeonsDB.profile
+    p.dungeons.gnomeregan = { unlocked = true, clears = 1 }; PP_NS.Stages.markCleared(p.dungeons.gnomeregan, "gnomeregan")
+    assert(PP_NS.Game.startRun(PuzzlesPeonsDB, "gnomeregan", 4410))
+    PuzzlesPeonsDB.run.earned.items = { "tome_greater", "tome_greater", "fire_essence" }
+    PP_NS.Game._finishRun(PuzzlesPeonsDB, "victory", {}, { now = PP_NS.UI.Data.clock() })
+    PP_NS.UI.Show("results"); return 1`);
+  qa.advance(9000);
+  qa.check(qa.exact('Tome: Greater Tome of Knowledge x2').length > 0, 'Results names two dropped tomes in one line (not as a trophy)');
+  qa.check(qa.containing('Trophy: Greater Tome').length === 0, 'a tome is not a trophy');
+  qa.leaveResults('Continue');
   toHome(qa);
   qa.checkIdle('home after the tomes');
   qa.harvest('tomes');

@@ -854,12 +854,12 @@ local function create(parent)
       elseif item.idol then
         idols, idolItem = idols + 1, item
       else
-        local at = item.material and itemAt[item.key] or nil
+        local at = (item.material or item.tome) and itemAt[item.key] or nil
         if at then
           itemList[at].count = itemList[at].count + 1
         else
           itemList[#itemList + 1] = { item = item, count = 1 }
-          if item.material then itemAt[item.key] = #itemList end
+          if item.material or item.tome then itemAt[item.key] = #itemList end
         end
       end
     end
@@ -871,6 +871,11 @@ local function create(parent)
       if item.material then
         news[#news + 1] = { icon = item.icon, color = "gold", item = "material", count = entry.count,
           text = "Material: " .. item.name .. (entry.count > 1 and (" x" .. fmtInt(entry.count)) or "") }
+      elseif item.tome then
+        -- #87: a Tome of Knowledge ("Tome: Greater Tome of Knowledge x2"), folded with the materials when the box is full.
+        local what = "Tome: " .. item.name .. (entry.count > 1 and (" x" .. fmtInt(entry.count)) or "")
+        news[#news + 1] = { icon = item.icon, color = "gold", item = "tome", count = entry.count, text = what,
+          long = item.use and { what .. ". " .. item.use } or nil }
       else
         news[#news + 1] = { icon = item.icon, text = "Trophy: " .. item.name, color = "gold",
           long = item.use and { "Trophy: " .. item.name .. ". " .. item.use,
@@ -916,7 +921,7 @@ local function create(parent)
     local newsAll = news
     local function foldNews(list, max)
       if #list <= max then return list end
-      local kept, items, icon, nm, nt, ni, na = {}, {}, nil, 0, 0, 0, 0
+      local kept, items, icon, nm, nt, ni, na, no = {}, {}, nil, 0, 0, 0, 0, 0
       for _, n in ipairs(list) do
         if n.item then
           items[#items + 1] = n.text
@@ -924,6 +929,7 @@ local function create(parent)
           if n.item == "material" then nm = nm + (n.count or 1)
           elseif n.item == "idol" then ni = ni + (n.count or 1)
           elseif n.item == "awaken" then na = na + (n.count or 1)
+          elseif n.item == "tome" then no = no + (n.count or 1)
           else nt = nt + (n.count or 1) end
         else
           kept[#kept + 1] = n
@@ -935,6 +941,7 @@ local function create(parent)
         if nt > 0 then words[#words + 1] = fmtInt(nt) .. (nt == 1 and " latent token" or " latent tokens") end
         if ni > 0 then words[#words + 1] = fmtInt(ni) .. (ni == 1 and " idol" or " idols") end
         if na > 0 then words[#words + 1] = fmtInt(na) .. (na == 1 and " unlock" or " unlocks") end
+        if no > 0 then words[#words + 1] = fmtInt(no) .. (no == 1 and " tome" or " tomes") end
         local joined = #words <= 2 and table.concat(words, " and ") or
           (table.concat(words, ", ", 1, #words - 1) .. " and " .. words[#words])
         kept[#kept + 1] = { icon = icon, color = "gold", text = "Also: " .. joined,
