@@ -274,7 +274,7 @@ local enemies = {
     flavor = "A piece of Ahune that broke off and kept going." },
   ember_sprite = { name = "Ember Sprite", short = "Ember", family = "elemental", attr = "fire",
     hp = 1250, atk = 300, def = 5, cd = 2, pattern = { "ember_burst", "keepers_flame" },
-    asset = "fire_elemental", icon = I .. "Spell_Fire_Flare",
+    asset = "fire_elemental", icon = I .. "Spell_Fire_TotemOfWrath",
     flavor = "Escaped from a bonfire. Looking for a bigger one." },
   ahunite_coldwave = { name = "Ahunite Coldwave", short = "Coldwave", family = "elemental", attr = "frost",
     hp = 3700, atk = 345, def = 25, cd = 2, boss = true, pattern = { "hailstone_bash", "ice_block", "ahune_bolt" },

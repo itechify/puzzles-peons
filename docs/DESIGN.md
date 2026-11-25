@@ -3678,8 +3678,8 @@ run at once.
 - **Candles: the yearly budget goes from 12 to 36.** Nine events, 4 each. The one-time total stays 233 and the weekly cap stays 51: events
   repeat, so they sit in the event family, up to 4 in a week with one festival live and up to 8 on the days two overlap.
 
-**Pacing** (`bash tools/sim/par.sh 30 160 "event:"`). The rows are appended after every older row, so each older row is byte-identical
-to 50c8f31. The same three stage teams as #73's events (a Deadmines team at 9, an evolved Shadowfang team at 14, an evolved Blackfathom
+**Pacing** (`bash tools/sim/par.sh 30 160 "event:"`). The rows are appended after every older row: the full `par.sh 30 160` table (530 rows at 50c8f31) is byte-identical
+through its last old row, followed by these 54 (Brewfest's nine rows were re-run after its kegs were lightened). The same three stage teams as #73's events (a Deadmines team at 9, an evolved Shadowfang team at 14, an evolved Blackfathom
 team at 20), on a day inside each window.
 
 | Event: stages at L9, L14, L20 (Murloc / Kobold / Peon win %) | Turns per win |
@@ -3688,7 +3688,7 @@ team at 20), on a day inside each window.
 | Noblegarden: L9 100 each; L14 100 / 100 / 97; L20 100 / 97 / 100 | 5.1 to 7.9, 5.2 to 6.8, 6.8 to 11.8 |
 | Children's Week: 100 / 100 / 100 each | 5.6 to 6.4, 4.4 to 5.6, 6.9 to 9.4 |
 | Midsummer: L9 and L14 100 each; L20 100 / 100 / 97 | 6.2 to 6.9, 5.7 to 6.4, 7.8 to 8.8 |
-| Brewfest: L9 and L14 100 each; L20 100 / 97 / 100 | 6.0 to 7.1, 4.6 to 7.6, 7.2 to 9.9 |
+| Brewfest: 100 each at all three levels | 6.0 to 7.1, 4.6 to 7.6, 7.1 to 10.0 |
 | Pilgrim's Bounty: L9 97 / 100 / 100; L14 100 each; L20 100 each | 5.9 to 7.4, 4.6 to 8.2, 7.0 to 11.2 |
 
 They sit with #73's three (97 to 100% and a Kobold 83% on Lake Elune'ara). Children's Week plays shortest, as it should: its stages end in
