@@ -200,4 +200,10 @@ T.test("wave 8 away: a migrated save hears the caps rose, first; a save born on 
   local fresh = newDb()
   fresh.profile.dungeons.elwynn = { unlocked = true, clears = 1 }
   for _, line in ipairs(ns.Onboarding.away(fresh, NOW)) do T.ok(line.id ~= "caps", "no caps line for a new save") end
+  -- A later update's page (a new AWAY id) does not lead with this update's caps line.
+  local saved = ns.Onboarding.AWAY
+  ns.Onboarding.AWAY = "later"
+  local later = ns.Onboarding.away(db, NOW)
+  ns.Onboarding.AWAY = saved
+  for _, line in ipairs(later) do T.ok(line.id ~= "caps", "no caps line under a later AWAY id") end
 end)

@@ -161,6 +161,7 @@ profile = {
   dungeons = { [key] = { unlocked, clears, best, heroicClears, heroicBest } },
   claimed = { r12 = true },                                        -- run ids already paid out
   tutorial = { drag, active, target, helperHint, heroic_<modifier hint or key>, shadowfang, curse, veil, phased, ... },   -- UI-owned hint flags
+                                                                   -- (news_caps: set by save v13, read by Onboarding.away)
   pity = { [creatureKey] = misses },
   contract = nil | { key, progress, need = 3|5 },
   medals = { [dungeonKey] = { cleared, swift, restricted, heroic } },
@@ -260,8 +261,10 @@ newer build keeps its version and only gets what this build needs repaired. A sh
   new curve at the same rank and share (`Rank.convertV12`, `Rank.fromV12`), and the optional `adventurerRank.owed` (a small
   integer) records the Candle milestones the new table puts at or under that rank that the old one did not; `Rank.repair`
   pays it once with the "Welcome back" grant and clears it. A save with no rank gets one from `legacyXp`, counted on the old
-  curve and converted the same way. Caps only rose (2 stars 30, 3 stars 40, 4 stars 50), so no level is lost and no other
-  field changes; a run in progress plays on from its snapshot (`tests/longgame_test.lua`, `tools/qa/oldsaves.mjs` expects the
+  curve and converted the same way. Caps only rose (2 stars 30, 3 stars 40, 4 stars 50), so no level is lost. Wave 8: a played
+  save (it has a `starter`) also gets `profile.restWelcome = true`, which `Rank.repair` turns into one Rested run (`REST_RUN` on top
+  of `rest`, capped at three) and clears, and `profile.tutorial.news_caps = true`, which stays and gives the away page its
+  "Level caps rose" line (`tests/wave8_test.lua`). No other field changes; a run in progress plays on from its snapshot (`tests/longgame_test.lua`, `tools/qa/oldsaves.mjs` expects the
   converted XP).
 
 ## Core/Game API (the commit layer; pure, takes `db`)
@@ -286,7 +289,7 @@ newer build keeps its version and only gets what this build needs repaired. A sh
 | `Game.trainCost(db, uid)` | `cost, catchUp` (nil at the cap). The UI must use this, not the one-argument `Progression.trainCost(level)` |
 | `Game.trainQuote(db, uid, levels?)` | #80, `Core/Upgrades.lua`: `{ from, to, levels, cost, catchUp, max }` for up to `levels` single Trains (nil = as many as the cap and the gold allow), each priced as `Game.train` would price it then; or `nil, "inRun" | "unknown" | "maxLevel"`. Changes nothing |
 | `Game.trainLevels(db, uid, levels?)` | #80: that quote in one commit: `true, { { type = "levelUp", uid, key, from, level, cost, levels, catchUp } }` or `false, reason` (also `"gold"` when not one level is affordable). The same gold and levels as the single Trains (`tests/longgame_test.lua`); XP toward the next level is kept, and clears at the cap |
-| `Game.capSinks(db, uid)` | #80: nil while the creature can still Train; at its cap, what gold buys next, in order: `{ kind = "limitBreak", item, count, have, gold, cap, can }` while a limit break is left, `{ kind = "plus", stat, gold, item, can }` while a plus point has room, `{ kind = "evolve", to, gold }`. Team's Train line (`UI.Data.trainCap`) reads it; the Next line may |
+| `Game.capSinks(db, uid)` | #80: nil while the creature can still Train; at its cap, what gold buys next, in order: `{ kind = "limitBreak", item, count, have, gold, cap, can }` while a limit break is left, `{ kind = "plus", stat, gold, item, can }` while a plus point has room, `{ kind = "evolve", to, gold }`. Team's Train line (`UI.Data.trainCap`) reads it, and so does the Next line (wave 8: Goals `atCap` and `spend`) |
 | `Game.teamPreview(db, teamIdx?, opts?)` | `{ hp, rcv, members, leaderText, helper, helperName, helperText, helperSlot, helperUid, borrowed }` (default: the active team; `opts.helper` previews a borrowed helper in slot 6, else there is none) |
 | `Game.helperRecord(record)` | a helper record made safe for a run (`Helpers.sanitize`, plus `source` when it is a short lower-case word) or nil (#62) |
 | `Game.adventurerDay(db, day, seed?)` | stamps the UTC day the wandering adventurers are drawn for (the first stamp also sets the seed): `true, changed` or `false, "badDay"` (#62) |
@@ -295,7 +298,7 @@ newer build keeps its version and only gets what this build needs repaired. A sh
 | `Game.heroicUnlocked(db, key)` | true when the dungeon has a Heroic spec and `profile.medals[key].cleared` |
 | `Game.dungeonMedals(db, key)` | medals in `ns.MedalOrder`, plus `heroic` when the dungeon has one |
 | `Game.supplies(db)`, `Game.buySupply(db, key, n?)`, `Game.setLoadout(db, list)` | see Supplies |
-| `Game.nextGoal(db, now?)` | #81: `Goals.next(db, now)`: `{ kind = "evolve"|"train"|"awaken"|"draw"|"daily"|"dungeon"|"medal"|"rank"|"contract"|"none", text, target, source, ... }`; an evolve goal has `ready` (false: the evolve-prep goal, with `dungeon`, `heroic`); `source` names the `Goals.ORDER` entry that gave it |
+| `Game.nextGoal(db, now?)` | #81: `Goals.next(db, now)`: `{ kind = "evolve"|"train"|"limitBreak"|"plus"|"awaken"|"draw"|"daily"|"dungeon"|"medal"|"rank"|"contract"|"none", text, target, source, ... }`; a limitBreak goal has `gold`, `item`, `cap`, a plus goal `gold`, `stat` (wave 8); an evolve goal has `ready` (false: the evolve-prep goal, with `dungeon`, `heroic`); `source` names the `Goals.ORDER` entry that gave it |
 | `Goals.ORDER`, `Goals.SOURCES`, `Goals.add(name, fn, before)`, `Goals.FIX_ORDER`, `Goals.addFix(name, fn, before)`, `Goals.context(db, now)` | the Next line's priority table (`Core/Goals.lua`, pure). A source is `fn(ctx) -> goal or nil`; `ctx = { db, p, now, team, level, frontier, behind }` |
 | `Onboarding.ready(name, db)`, `Onboarding.used(name, db)`, `Onboarding.gate(name)`, `Onboarding.away(db, now)`, `Onboarding.established(p)`, `Onboarding.AWAY` | #81 (`Core/Onboarding.lua`, pure): when the ledger, feats, bounties, quartermaster and daily open, and the away page's lines `{ id, text, action, target }` |
 | `Game.leaderEvolution(db)` | `{ uid, key, evolved, evolvesTo, ready, reason }` for the active team's slot 1, or nil |
@@ -526,9 +529,10 @@ medals (medal gold goes to `profile.gold` but is not in `rewards.gold`); `reward
 - **Defeat cause** (`rewards.recap.cause`, defeat only), judged from the floor the team fell on, in this precedence: `comboShield` (hits nullified on 2+ turns by one enemy), `absorb`, `bigHit`
   (one action >= 40% of max HP), `poison` (ticks >= 15% of max HP), `attrition`. `causeInfo` carries detail for the tip. `rewards.medalsMissed[i].met` says whether this run met that medal's own condition.
 - **`Game.nextGoal`** priority (#81, `Core/Goals.lua`, DESIGN "The Next line"): prepare (the team is under the frontier dungeon's level, or hard content is next with an
-  unevolved leader: a ready team evolution, the evolve prep with its missing level and gold, Train, an Idol), a team evolution ready now, the frontier stage or dungeon, Candles for a draw or Idols,
+  unevolved leader: a ready team evolution, the evolve prep with its missing level and gold, Train, at the cap (wave 8: a payable limit break,
+  then plus points at the final cap, from `Game.capSinks`), an Idol), a team evolution ready now, the frontier stage or dungeon, Candles for a draw, Idols or a payable limit break,
   today's daily, a missing medal (the Heroic medal is skipped), a score rank still to reach (Revision 9, kind `rank`), the contract, the collection.
-  `target` is a uid (evolve, train, awaken), a dungeon key, or nil. The unspent-gold goal (`GOAL_GOLD`) is gone.
+  `target` is a uid (evolve, train, limitBreak, plus, awaken), a dungeon key, or nil. The unspent-gold goal (`GOAL_GOLD`) is gone.
 - **Score ranks (Revision 9, #38):** `Ranked.score(stats)` adds four whole-number parts from the run's own stats: speed (`SPEED_PER_TURN` 40 per turn under `SPEED_TURNS` 24),
   combos (`COMBO_PER_COMBO` 80 per combo in the best move, up to `COMBO_CAP` 8), damage (1 per `DAMAGE_PER_POINT` 100 dealt, up to `DAMAGE_CAP` 400) and HP left
   (`HP_POINTS` 400 x HP / max HP). The rank is the first of `dungeon.ranked.ranks` (highest first, Content) whose `min` the score reaches; the lowest rank has min 0.

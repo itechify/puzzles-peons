@@ -857,3 +857,15 @@ scale 1.0 and 0.64 (`_scratch/wave6-shots`).
 - Log in on an older save after installing this build: "While you were away" shows once before the Ledger, its buttons
   go to the right places, and Settings > What's new opens it again.
 - Hover the Next line for each kind it shows (a stage, Train, an Idol, a draw, the daily) and click it.
+
+## Wave 8 together (#81 and #83)
+
+- Load a live v12 save (from before this build) that has cleared something. "While you were away" opens with "Level caps
+  rose: 2-star to 30, 3-star to 40, and a new 4-star tier reaches 50." in its first row, in two lines, and Open goes to Team.
+  The rank bar shows one Rested run more than the save held. /reload: no page, and no second Rested run.
+- On Team, pick a creature below its cap with gold for a few levels. "Train x5" and "Train to max" sit at the right of the
+  Train line at UI scale 1.0 and 0.64, clear of the line's text and of the action row, and the line still reads whole. Hover
+  each: the levels and gold match what the click then buys. Pick a creature whose active and leader texts both take two lines:
+  the buttons still clear the Evolve line.
+- Take the team to its cap with the material and gold for a limit break and clear the chain: the Next line names the limit
+  break (never Train), and its click opens Team on that creature.

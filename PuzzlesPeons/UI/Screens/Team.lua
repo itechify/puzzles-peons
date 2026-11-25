@@ -472,9 +472,12 @@ local function updateDetail(f, animateXp)
     local forms = train.catchUp and { head .. Theme.Paint("good", " (catch-up price)") .. "  for  " .. gains,
         head .. Theme.Paint("good", " (catch-up price)") }
       or { head .. "  for  " .. result, head .. "  for  " .. gains, head .. " a level" }
+    -- The text's own width, not the box's: a narrowed FontString may report its clipped width (GetStringWidth).
+    local fs = d.trainLine
     for i, text in ipairs(forms) do
-      d.trainLine:SetText(text)
-      if i == #forms or (d.trainLine:GetStringWidth() or 0) <= width then break end
+      fs:SetText(text)
+      local w = fs.GetUnboundedStringWidth and fs:GetUnboundedStringWidth() or fs:GetStringWidth() or 0
+      if i == #forms or w <= width then break end
     end
   else
     d.trainFive:Hide()

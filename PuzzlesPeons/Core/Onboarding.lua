@@ -25,6 +25,9 @@ local fmtInt = ns.Util.fmtInt
 -- The away page's id: a new id shows the page once more to every established save. Bump it when an update adds
 -- something an existing player should be told about.
 Onboarding.AWAY = "wave8"
+-- Wave 8: the away page's "Level caps rose" line belongs to this id; once AWAY moves on, a page reopened or a later
+-- update's page no longer leads with it.
+Onboarding.CAPS_AWAY = "wave8"
 
 local function prog(p, key)
   local d = type(p.dungeons) == "table" and p.dungeons[key] or nil
@@ -149,7 +152,7 @@ function Onboarding.away(db, now)
   local Profile = ns.Profile
 
   -- Wave 8: the caps by rarity from the content (2-star and up; 1-star kept its cap), first so it is never cut.
-  if type(p.tutorial) == "table" and p.tutorial.news_caps == true and ns.RarityCap then
+  if type(p.tutorial) == "table" and p.tutorial.news_caps == true and ns.RarityCap and Onboarding.AWAY == Onboarding.CAPS_AWAY then
     local parts = {}
     for stars = 2, 3 do
       if ns.RarityCap[stars] then parts[#parts + 1] = fmtInt(stars) .. "-star to " .. fmtInt(ns.RarityCap[stars]) end

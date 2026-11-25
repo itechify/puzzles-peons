@@ -140,20 +140,28 @@ One goal on Home, from one ordered table (`Core/Goals.lua`, `Goals.ORDER`). The 
 1. **prepare**: the team is behind the frontier. It averages under the frontier dungeon's recommended level (its main
    stage's, so the lead-up stages train for the boss), or hard content is next and the leader is not an evolved form. It
    says the first fix open right now: a team member that can evolve, the leader's evolution (with what it still needs),
-   Train (the lowest member with room under its cap, when the gold pays for a level) or an Idol for a locked awakening.
-   When nothing helps it stays quiet.
+   Train (the lowest member with room under its cap, when the gold pays for a level), at the cap (wave 8, `Game.capSinks`:
+   the lowest capped member's limit break when its gold and material are in the bag, else plus points for a member at its
+   final cap) or an Idol for a locked awakening. When nothing helps it stays quiet.
 2. **evolve**: a creature on the team can evolve now.
 3. **frontier**: the next stage ("Fargodeep Mine, stage 2 of 4 in Elwynn Forest.") or the dungeon whose clear opens the
    next ("Clear Elwynn Forest to open Westfall.").
-4. **spend**: Candles enough for a draw, or Idols with a locked awakening on the team.
+4. **spend**: Candles enough for a draw, Idols with a locked awakening on the team, or a limit break the team can pay
+   for now (wave 8). Plus points never show here: they have room for a long time and would bury the medals and the contract.
 5. **daily**: today's daily is open and its first win, a Candle, is still to come.
 6. **medal**, 7. **grade** (the Proving Grounds' next rank), 8. **contract**, 9. **collection**.
 
 While the chain has a frontier, 4 to 9 never show: the line is the stage. In the #81 walkthrough the team arrived at
-each dungeon at or above its level on first clears alone, so "prepare" never asked it to train; the line points at Train
-once a team falls behind (a defeat, a slower XP curve).
+each dungeon at or above its level on first clears alone, so "prepare" never asked it to train. On #83's slower curve
+(wave 8's walkthrough) it asks before Westfall's stages and Ragefire Chasm, whenever the gold covers a level. When the
+team is behind and a level costs more than the gold in hand, "prepare" has nothing to say and the line stays on the
+stage. A walkthrough bot that only plays the frontier then stalls at Ragefire Chasm's last stage around team level 7
+(recommended 9): 11 to 14 defeats in the first 70 minutes on the merged build, 2 to 8 on #83 alone, depending on the seed
+and the helper it borrowed. The economy model farms a cleared dungeon instead. A "replay a cleared stage for XP" goal
+would close that gap; it is not built, since it would sit ahead of the frontier stage.
 
-Never: gold on its own (the old line nagged at 300 gold after the first run), Train for a member at its cap, an evolution
+Never: gold on its own (the old line nagged at 300 gold after the first run), Train for a member at its cap (its limit
+break or plus points show instead, and only when they can be paid), an evolution
 of a bench creature, or "Next: Next stage". Other systems add a source with `Goals.add(name, fn, before)` or a fix for
 "prepare" with `Goals.addFix(name, fn, before)`; a new goal kind also needs a line in `UI.Data.GOAL_KINDS` and in
 `Home/Next.lua`.
@@ -166,6 +174,10 @@ many are earned), the Ledger, a live holiday event and the Quartermaster, each w
 appear for what the save has open and has not used (`Onboarding.away`). It shows once per `Onboarding.AWAY` id (bump it
 when an update brings something a returning player should hear about), and Settings > What's new opens it again. A new
 save is marked seen at its first Home without the page. The systems it names give no notice and no dot afterwards.
+
+Wave 8: a save migrated to v13 opens the page on "Level caps rose: 2-star to 30, 3-star to 40, and a new 4-star tier
+reaches 50." (built from `ns.RarityCap`; its Open button goes to Team). A save born on v13 never gets that line. The
+same migration gives the save one Rested run as a welcome back.
 
 ### Assists and team badges (#9, #37)
 
@@ -627,7 +639,9 @@ never pays the same quest, level or boss twice and never refills a week's cap. T
   main gold sink: in the economy model it takes all the gold a player earns while the chain lasts, and adds about a fifth to
   the team's XP. (Before #83: `20 + 15 x level`, catch-up `10 + 5 x level`.) **Bulk Training (#80):** `Game.trainLevels(db, uid,
   levels)` buys several levels in one commit, each at the price a single Train would charge then (nil = as many as the gold and
-  the cap allow), and `Game.trainQuote` prices it first; the Team button for it is #81's.
+  the cap allow), and `Game.trainQuote` prices it first. On Team (wave 8), "Train x5" and "Train to max" sit on the Train
+  line's row while the creature can still train; each tooltip gives the levels and gold of its quote, and says when the gold
+  or the cap stops it short. The line beside them shortens to fit (the catch-up note always stays).
 - **Evolution:** a starter leader at level 12 plus its trophy and gold becomes its evolved form, keeping level, XP and skill.
   The trophy is cross-dungeon: Tidehunter needs Foe Reaper Core (Westfall), Geomancer Hogger's Paw (Elwynn), Orc Peon VanCleef's Bandana (Deadmines).
   Trophies drop on a dungeon's first normal clear only. Shadowfang's Arugal's Gnarled Staff evolves Wolf Master Nandos into Packleader Nandos by the same
@@ -836,7 +850,8 @@ XP (its boss and first-clear XP included), and spends a Rested charge like any o
 #83 re-timed the table for the long game: the slot milestones kept their ranks, and the Candle milestones at 65, 80 and 100
 moved down to 60, 70 and 80, each to a rank at or below its old one, so the 11 Candles still spread over about 20 hours.
 
-Every 8 hours logged out earns one Rested run, up to three runs after 24 hours. Shorter absences add up.
+Every 8 hours logged out earns one Rested run, up to three runs after 24 hours. Shorter absences add up. A save migrated
+to v13 (wave 8) gets one Rested run on its first open, once, on top of what it held.
 The next run that pays XP spends one charge for double Rank EXP and 50% more creature XP, rounded down.
 Camp XP is still 30% of the creature XP paid to the team. The blue section of the Home rank bar shows the
 reserve as a share of its three-run cap, drawn in the space after current EXP. Runs can start at any Rested level.
