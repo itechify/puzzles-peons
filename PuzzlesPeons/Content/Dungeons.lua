@@ -250,7 +250,7 @@ ns.Dungeons = {
           { pool = { "ragefire_trogg", "ragefire_shaman", "earthborer" }, count = { 2, 2 }, scale = 0.75 },
           { boss = "oggleflint", adds = { "ragefire_trogg" }, scale = 0.75 },
         },
-        rewards = { floorXp = 9, bossXp = 13, firstClearXp = 17, floorGold = 18, bossGold = 45, firstClearGold = 130 } },
+        rewards = { floorXp = 30, bossXp = 45, firstClearXp = 60, floorGold = 18, bossGold = 45, firstClearGold = 130 } },
       { key = "searing_den", name = "The Searing Blade's Den", recommended = 8,
         blurb = "Cultists in the lava caves, and Jergosh at their altar.",
         floors = {
@@ -258,11 +258,12 @@ ns.Dungeons = {
           { pool = { "searing_blade_cultist", "molten_elemental", "searing_blade_enforcer" }, count = { 2, 2 }, scale = 0.8 },
           { boss = "jergosh_the_invoker", adds = { "searing_blade_cultist" }, scale = 0.8 },
         },
-        rewards = { floorXp = 9, bossXp = 14, firstClearXp = 19, floorGold = 20, bossGold = 50, firstClearGold = 140 } },
+        rewards = { floorXp = 32, bossXp = 48, firstClearXp = 65, floorGold = 20, bossGold = 50, firstClearGold = 140 } },
       { main = true },
     },
     unlock = "deadmines",
-    rewards = { floorXp = 25, bossXp = 45, firstClearXp = 100, floorGold = 32, bossGold = 115, firstClearGold = 400,
+    -- #83: XP between Westfall's and the Deadmines' (the trim that kept the flat curve from over-levelling is no longer needed).
+    rewards = { floorXp = 75, bossXp = 150, firstClearXp = 300, floorGold = 32, bossGold = 115, firstClearGold = 400,
                 trophy = "searing_grimoire" },
     medals = {
       cleared = { gold = 125 },
@@ -506,7 +507,7 @@ ns.Dungeons = {
       { main = true },
     },
     unlock = "razorfen_kraul", -- #77: the Kraul opens Gnomeregan now
-    rewards = { floorXp = 195, bossXp = 355, firstClearXp = 700, floorGold = 70, bossGold = 260, firstClearGold = 925,
+    rewards = { floorXp = 215, bossXp = 400, firstClearXp = 750, floorGold = 70, bossGold = 260, firstClearGold = 925,
                 trophy = "wardens_keys" },
     medals = {
       cleared = { gold = 275 },
@@ -548,11 +549,11 @@ ns.Dungeons = {
           { pool = { "irradiated_pillager", "dark_iron_agent", "leper_gnome" }, count = { 2, 2 }, scale = 0.85 },
           { boss = "mechanized_sentry", adds = { "leper_gnome" }, scale = 0.85 },
         },
-        rewards = { floorXp = 80, bossXp = 125, firstClearXp = 155, floorGold = 48, bossGold = 140, firstClearGold = 340 } },
+        rewards = { floorXp = 100, bossXp = 150, firstClearXp = 190, floorGold = 48, bossGold = 140, firstClearGold = 340 } },
       { main = true },
     },
     unlock = nil,
-    rewards = { floorXp = 210, bossXp = 380, firstClearXp = 750, floorGold = 75, bossGold = 280, firstClearGold = 1000,
+    rewards = { floorXp = 260, bossXp = 480, firstClearXp = 1000, floorGold = 75, bossGold = 280, firstClearGold = 1000,
                 trophy = "thermaplugg_gyro_core" },
     medals = {
       cleared = { gold = 300 },

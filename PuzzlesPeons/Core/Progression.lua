@@ -142,9 +142,24 @@ function Progression.plusCost(entry, stat, profile)
     gold = 50 + 10 * Progression.plusCount(entry,stat) }
 end
 
--- XP needed to go from `level` to level + 1.
+-- XP needed to go from `level` to level + 1 (#83, the long game): 30 x level x a factor, rounded to tens. The factor is
+-- 1 up to level 3 and climbs fast, 1 + 0.5 x (level - 3)^2, while the first dungeons teach the game; from level 10 it
+-- grows by three quarters a level, 0.75 x (level + 17), so each level past Ragefire Chasm takes a little longer than the
+-- one before. 30, 60, 90, 180, 450, 990, 1,890, 3,240, 5,130, 6,080 (level 10), 6,930, 7,830 (12), 16,650 (20),
+-- 31,730 (30); 379,090 from level 1 to 31. Never decreasing (Training keeps the XP already earned, Game.train). The curve before #83 was 30 x level
+-- (Save v13 moves a creature's XP onto this one at the same share of its level). Tuned with tools/qa/review78_economy.lua
+-- against DESIGN.md "Pacing targets".
+Progression.XP_RAMP = 0.5
 function Progression.xpToNext(level)
-  return 30 * level
+  level = math.max(1, floor(tonumber(level) or 1))
+  local factor = math.min(1 + Progression.XP_RAMP * math.max(0, level - 3) ^ 2, 0.75 * (level + 17))
+  return floor(30 * level * factor / 10 + 0.5) * 10
+end
+-- XP from level 1 to `level` (0 at level 1).
+function Progression.xpTotal(level)
+  local total = 0
+  for l = 1, math.max(1, floor(tonumber(level) or 1)) - 1 do total = total + Progression.xpToNext(l) end
+  return total
 end
 
 -- Adds XP to a collection entry. Returns the list of levels reached (may be empty).
@@ -163,15 +178,22 @@ function Progression.addXp(entry, xp)
   return gained
 end
 
--- Gold for one Training level (instant level-up) from `level`. With `highest` (the collection's
--- highest level, Progression.highestLevel), a creature below highest - CATCHUP_GAP trains at the
--- catch-up price 10 + 5 x level. Second return: true when the catch-up price applies.
+-- Gold for one Training level (instant level-up) from `level` (#83: priced from the XP curve, so gold keeps pace with
+-- the climb and stays the main sink): TRAIN_GOLD gold per XP of the level, rounded to fives (three quarters). With `highest` (the
+-- collection's highest level, Progression.highestLevel), a creature below highest - CATCHUP_GAP trains at the
+-- catch-up price, CATCHUP_SHARE of that. Second return: true when the catch-up price applies.
+-- (Before #83: 20 + 15 x level, catch-up 10 + 5 x level, above the cap 200 + 40 x level.)
+Progression.TRAIN_GOLD = 0.75
+Progression.CATCHUP_SHARE = 0.25
+Progression.TRAIN_GOLD_ABOVE_CAP = 1   -- gold per XP for the levels a limit break opens
+local function fives(x) return math.max(5, floor(x / 5 + 0.5) * 5) end
 function Progression.trainCost(level, highest)
   level = level or 1
+  local full = fives(Progression.xpToNext(level) * Progression.TRAIN_GOLD)
   if highest and level < highest - Progression.CATCHUP_GAP then
-    return 10 + 5 * level, true
+    return fives(full * Progression.CATCHUP_SHARE), true
   end
-  return 20 + 15 * level, false
+  return full, false
 end
 
 -- The highest level in a profile's collection (creatures this build knows). 1 when empty.
@@ -189,7 +211,7 @@ end
 -- Training cost of a collection entry in its profile: cost, catchUp (bool).
 function Progression.trainCostFor(profile, entry)
   if entry and (entry.level or 1) >= Progression.maxLevel(entry.key) then
-    return 200 + 40 * entry.level, false
+    return fives(Progression.xpToNext(entry.level) * Progression.TRAIN_GOLD_ABOVE_CAP), false
   end
   return Progression.trainCost(entry and entry.level or 1, Progression.highestLevel(profile))
 end

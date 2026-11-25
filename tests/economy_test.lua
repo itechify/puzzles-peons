@@ -457,6 +457,8 @@ end)
 
 T.test("a victory pays its Candles inside the commit: first clear, medals and the first win of the day", function()
   local db = newDb()
+  -- #83: one EXP short of Rank 5, so this first clear crosses a milestone (the curve no longer reaches it in one run).
+  db.profile.adventurerRank.xp = ns.Rank.threshold(5) - 1
   local rw, events = winRun(db, "elwynn", 11, { now = NOW, turn = 999 })
   T.eq(rw.result, "victory")
   -- First clear 3, the Cleared medal 1 and the Restricted medal 1 (a Murloc team has no Fire), daily 2.

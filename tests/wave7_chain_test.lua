@@ -56,7 +56,7 @@ T.test("wave 7: the chain runs Shadowfang, Wailing Caverns, Blackfathom, the Sto
 end)
 
 T.test("wave 7: a v11 save past both inserted dungeons opens them at their first stage, with every first clear to earn", function()
-  T.eq(Save.CURRENT, 12)
+  T.ok(Save.CURRENT >= 12) -- v13 (#83) came after
   local db = newDb()
   local p = db.profile
   for _, k in ipairs({ "westfall", "ragefire", "deadmines", "shadowfang", "blackfathom", "stockade" }) do
@@ -70,7 +70,7 @@ T.test("wave 7: a v11 save past both inserted dungeons opens them at their first
   local saved = Util.deepCopy(db)
   local m = Game.init(Util.deepCopy(saved))
   local mp = m.profile
-  T.eq(m.version, 12)
+  T.eq(m.version, Save.CURRENT)
   for _, key in ipairs({ "wailing_caverns", "razorfen_kraul" }) do
     T.eq(mp.dungeons[key], { unlocked = true, clears = 0 }, key .. " open, uncleared, stage-less")
     T.eq(mp.medals[key], nil, key .. " has no medal")

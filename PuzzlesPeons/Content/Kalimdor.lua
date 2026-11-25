@@ -265,7 +265,7 @@ ns.Dungeons.razorfen_kraul = {
         { pool = { "razorfen_quilguard", "razorfen_servitor" }, count = { 2, 2 }, scale = 0.68 },
         { boss = "roogug", adds = { "razorfen_servitor" }, scale = 0.72, bossScale = 0.82 },
       },
-      rewards = { floorXp = 13, bossXp = 20, firstClearXp = 25, floorGold = 46, bossGold = 130, firstClearGold = 320 },
+      rewards = { floorXp = 85, bossXp = 125, firstClearXp = 160, floorGold = 46, bossGold = 130, firstClearGold = 320 },
     },
     { key = "bramblewalk", name = "The Bramblewalk", recommended = 23,
       blurb = "Aggem can close off a passage with a single cut.",
@@ -274,7 +274,7 @@ ns.Dungeons.razorfen_kraul = {
         { pool = { "razorfen_totemic", "razorfen_quilguard" }, count = { 2, 2 }, scale = 0.72 },
         { boss = "aggem_thorncurse", adds = { "razorfen_totemic" }, scale = 0.75, bossScale = 0.79 },
       },
-      rewards = { floorXp = 14, bossXp = 22, firstClearXp = 26, floorGold = 48, bossGold = 135, firstClearGold = 330 },
+      rewards = { floorXp = 88, bossXp = 130, firstClearXp = 165, floorGold = 48, bossGold = 135, firstClearGold = 330 },
     },
     { key = "deaths_head_hall", name = "Death's Head Hall", recommended = 24,
       blurb = "Jargba and his acolytes chant in the dark.",
@@ -283,7 +283,7 @@ ns.Dungeons.razorfen_kraul = {
         { pool = { "deaths_head_acolyte", "razorfen_totemic" }, count = { 2, 2 }, scale = 0.75 },
         { boss = "death_speaker_jargba", adds = { "deaths_head_acolyte" }, scale = 0.78, bossScale = 0.75 },
       },
-      rewards = { floorXp = 15, bossXp = 23, firstClearXp = 28, floorGold = 50, bossGold = 140, firstClearGold = 350 },
+      rewards = { floorXp = 90, bossXp = 135, firstClearXp = 170, floorGold = 50, bossGold = 140, firstClearGold = 350 },
     },
     { main = true },
   },
@@ -297,7 +297,8 @@ ns.Dungeons.razorfen_kraul = {
   },
   -- #77 chain insertion: the Stockade opens the Kraul, which opens Gnomeregan.
   unlock = "gnomeregan",
-  rewards = { floorXp = 23, bossXp = 40, firstClearXp = 80, floorGold = 75, bossGold = 280, firstClearGold = 1000,
+  -- #83: XP between the Stockade's and Gnomeregan's (the flat curve's trim lifted).
+  rewards = { floorXp = 230, bossXp = 420, firstClearXp = 800, floorGold = 75, bossGold = 280, firstClearGold = 1000,
     trophy = "razorflank_idol" },
   medals = {
     cleared = { gold = 300 },

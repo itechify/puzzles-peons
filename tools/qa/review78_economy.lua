@@ -26,6 +26,17 @@ local root = (arg and arg[0] or ""):gsub("[/\\]?tools[/\\]qa[/\\]review78_econom
 if root == "" then root = "." end
 local ns = assert(loadfile(root .. "/tests/loader.lua"))(root)()
 local Board, RNG, Combat, Game = ns.Board, ns.RNG, ns.Combat, ns.Game
+-- Tuning knob (#83): REC="stockade=25,gnomeregan=30" moves those dungeons' recommended levels (the main stage's and, by the
+-- same amount, its lead-up stages' and its Heroic's) for this process only, to try a level plan before content has it.
+for key, level in (os.getenv("REC") or ""):gmatch("([%a_]+)=(%d+)") do
+  local d = ns.Dungeons[key]
+  if d then
+    local shift = tonumber(level) - (d.recommended or 1)
+    d.recommended = tonumber(level)
+    for _, s in ipairs(d.stages or {}) do if s.recommended then s.recommended = s.recommended + shift end end
+    if d.heroic and d.heroic.recommended then d.heroic.recommended = d.heroic.recommended + shift end
+  end
+end
 
 local STARTER = arg and arg[1] or "kobold"
 local PLAN = arg and arg[2] or "10x1"

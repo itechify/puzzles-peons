@@ -543,10 +543,27 @@ never pays the same quest, level or boss twice and never refills a week's cap. T
 ## Progression and rewards
 
 - **XP and gold:** per floor cleared, plus a boss bonus and a first-clear bonus on a win. Defeat or abandon keeps 50% of floor
-  XP and gold. All numbers are per dungeon in `Content/Dungeons.lua` (`rewards`). XP goes to every team member; `xpToNext(level) = 30 x level`.
+  XP and gold. All numbers are per dungeon in `Content/Dungeons.lua` (`rewards`). XP goes to every team member.
+- **The XP curve (#83).** `xpToNext(level) = 30 x level x factor`, rounded to tens, with factor `min(1 + 0.5 x (level - 3)^2,
+  0.75 x (level + 17))` (1 up to level 3). The first factor climbs fast while Elwynn and Westfall teach the game; the second, from
+  level 10, grows by three quarters a level, so each level past Ragefire Chasm takes a little longer than the one before:
+  30, 60, 90, 180, 450, 990, 1,890, 3,240, 5,130, 6,080 (level 10), 7,830 (12), 16,650 (20), 31,730 (30), 51,300 (40); 379,090
+  from level 1 to 31. It never decreases (Training keeps the XP already earned). It was `30 x level` before #83, when the
+  whole chain cleared in 1.6 to 2.7 hours; it is tuned with the economy model against "Pacing targets". Save v13 moves each
+  creature's XP onto it at the same share of its level.
+- **Repeat XP rises along the chain (#83).** A main stage's repeat run (its floors and boss, no first clear) pays more than the
+  one before it in the chain, so the dungeon a player farms is the newest one they can win: Elwynn 220, Westfall 470, Ragefire
+  Chasm 525, the Deadmines 860, Shadowfang 1,180, Wailing Caverns 1,280, Blackfathom 1,410, the Stockade 1,475, Razorfen Kraul
+  1,800, Gnomeregan 2,040. The trims Ragefire Chasm (#69), Wailing Caverns (#76) and Razorfen Kraul (#77) were given so their
+  first clears would not over-level the flat curve are lifted; their lead-up stages pay between their neighbours' too.
 - **Camp XP:** every owned creature that is not on the run's team gets 30% of the run's XP, so a bench catches up while you play.
-- **Training:** gold buys an instant level. The price is `20 + 15 x level`, or the catch-up price `10 + 5 x level` for a creature
-  more than 2 levels below the collection's highest. Training keeps the XP already earned toward the next level.
+- **Training:** gold buys an instant level. Since #83 the price follows the XP curve: three quarters of a gold per XP of the
+  level (`0.75 x xpToNext(level)`, rounded to fives; 5,875 at level 12), or a quarter of that, the catch-up price, for a creature
+  more than 2 levels below the collection's highest. Training keeps the XP already earned toward the next level. It is the
+  main gold sink: in the economy model it takes all the gold a player earns while the chain lasts, and adds about a fifth to
+  the team's XP. (Before #83: `20 + 15 x level`, catch-up `10 + 5 x level`.) **Bulk Training (#80):** `Game.trainLevels(db, uid,
+  levels)` buys several levels in one commit, each at the price a single Train would charge then (nil = as many as the gold and
+  the cap allow), and `Game.trainQuote` prices it first; the Team button for it is #81's.
 - **Evolution:** a starter leader at level 12 plus its trophy and gold becomes its evolved form, keeping level, XP and skill.
   The trophy is cross-dungeon: Tidehunter needs Foe Reaper Core (Westfall), Geomancer Hogger's Paw (Elwynn), Orc Peon VanCleef's Bandana (Deadmines).
   Trophies drop on a dungeon's first normal clear only. Shadowfang's Arugal's Gnarled Staff evolves Wolf Master Nandos into Packleader Nandos by the same
@@ -595,8 +612,8 @@ never pays the same quest, level or boss twice and never refills a week's cap. T
   evolved and contract creatures, can unlock two blocks of five levels above its rarity cap. Each
   unlock needs the current cap level: the first costs 5 matching essences and 1,000 gold, the second
   costs 10 and 2,000 gold. The unlock raises capacity only. Existing Train buys the levels, or run/camp
-  XP earns them. Above the rarity cap, Train costs `200 + 40 x current level` gold without a catch-up
-  discount; XP still needs `30 x current level`. Each extra level adds 25% of the original linear
+  XP earns them. Above the rarity cap, Train costs a gold per XP of the level (`xpToNext(level)`, #83; it was
+  `200 + 40 x current level`) without a catch-up discount; XP needs `xpToNext` like any level. Each extra level adds 25% of the original linear
   stat growth, rounded from the rarity-cap endpoint rather than accumulating rounded increments.
 - Plus points cap at **30 per stat**, 90 total (#52; it was 99). Each point adds **10 HP**, **5 ATK**, or **3 RCV**.
   One point costs 1 essence of any colour (the most-held one; ties in Fire, Frost, Nature, Holy, Shadow order) and
@@ -733,11 +750,12 @@ that the player took part in a battleground; the cap of 6 a week is the guard. (
 ## Adventurer Rank and Rested (#65)
 
 Each completed run gives Rank EXP equal to its base creature XP, including the usual first-clear and Heroic bonuses.
-A loss or abandon gives the XP the run keeps. Rank starts at 1 and needs `50 + 12 * (rank - 1)` EXP for the next
-rank. Rank 10 takes 882 total EXP, about an Elwynn first clear and three repeats. Rank 30 takes 6,322 EXP.
-A first clear of each of the eight main dungeons totals 10,800 EXP, enough for Rank 39 before any Rested bonus (8,500 and Rank 35
-for the six before #69). With stages (#64) a new player also first-clears the 19 lead-up stages on the way, 4,857 EXP more: 15,657 EXP,
-Rank 48, before any repeats or Rested (Ragefire's XP trim, below, took it from 16,600 and Rank 50). Elwynn's three stages and its main stage give 475 EXP (Rank 6), so Rank 10 now lands in Westfall.
+A loss or abandon gives the XP the run keeps. Rank starts at 1. **Since #83** rank r takes `n x (50 + 90 x (n - 1))` EXP in all,
+with n = r - 1, so each rank takes 180 more than the one before: Rank 10 at 6,930, 20 at 31,730, 30 at 74,530, 50 at 214,130,
+80 at 558,530. (Before #83 it was `n x (50 + 6 x (n - 1))`: Rank 30 at 6,322 and the last milestone, 100, before hour 4; the
+#78 review found a rank-up on 22 of 26 runs.) In the economy model (20 one-hour sessions, the three squads) Rank 10 comes in the
+first hour, 30 near hour 5, 50 near hour 10, 60 near hour 13 and 80 near hour 19, and a rank-up comes about every third run in
+the first hour and every five or six runs from Shadowfang on.
 Home shows Rank EXP beside Candles, with the next milestone in the tooltip. Results names the new rank and what it unlocked.
 Dungeon access follows the existing clear and medal rules. A lead-up stage run (#64) pays Rank EXP the same way, from its own
 XP (its boss and first-clear XP included), and spends a Rested charge like any other run.
@@ -748,15 +766,24 @@ XP (its boss and first-clear XP included), and spends a Rested charge like any o
 | 10 | 1 | Sixth saved team |
 | 20 | 1 | Third supply |
 | 30 | 1 | Seventh saved team |
-| 40, 50, 65, 80, 100 | 1 each | |
+| 40, 50, 60, 70, 80 | 1 each | |
+
+#83 re-timed the table for the long game: the slot milestones kept their ranks, and the Candle milestones at 65, 80 and 100
+moved down to 60, 70 and 80, each to a rank at or below its old one, so the 11 Candles still spread over about 20 hours.
 
 Every 8 hours logged out earns one Rested run, up to three runs after 24 hours. Shorter absences add up.
 The next run that pays XP spends one charge for double Rank EXP and 50% more creature XP, rounded down.
 Camp XP is still 30% of the creature XP paid to the team. The blue section of the Home rank bar shows the
 reserve as a share of its three-run cap, drawn in the space after current EXP. Runs can start at any Rested level.
 
-An older save starts with 650 EXP per distinct known Normal dungeon cleared, 350 per distinct known Heroic cleared,
-15 per level above 1 for each of the five highest-level owned creatures, and 30 per known creature past the first five.
+**Save v13 (#83).** A save from before #83 keeps its rank: its EXP moves onto the new curve at the same rank and the same share
+of the way to the next (`Rank.fromV12`), so no rank ever goes down, and the milestones the new table put at or under that rank
+which the old one had not (60 and 70 for a rank between them, for example) pay their Candles once, with the "Welcome back"
+alert. No slot moves, so none is lost.
+
+An older save with no rank starts with 650 EXP per distinct known Normal dungeon cleared, 350 per distinct known Heroic cleared,
+15 per level above 1 for each of the five highest-level owned creatures, and 30 per known creature past the first five, counted
+on the old curve and moved onto the new one the same way.
 Creature levels count up to their current cap. The starting rank makes the earned slots available immediately and pays
 the Candles for all milestones already reached in one "Welcome back" grant.
 Only a dungeon's main stage counts toward that EXP. Save v10 back-fills the lead-up stages of every dungeon an older save had
@@ -2252,7 +2279,7 @@ dungeon entries in `Content/Dungeons.lua`.
   plays on.
 - **One-time Candles.** 19 more than the 71 before: 6 from two first clears, 8 from medals, 5 from lead-up stages. With the
   daily dungeons (#67) and Feats (#68) the total was 102, and 123 with the five zones of #70 (see "Candles").
-- **Levels on the way (the XP trim).** As first written Ragefire paid 1,330 XP on first clears (195 and 205 for its stages,
+- **Levels on the way (the XP trim; lifted by #83).** With the long game's XP curve the trim below is no longer needed and is gone: a repeat main-stage run pays 525 XP, between Westfall's 470 and the Deadmines' 860, and its stages 135 and 144 (see "Progression and rewards"). As first written Ragefire paid 1,330 XP on first clears (195 and 205 for its stages,
   930 for the main stage), which took a new player from Westfall (level 10.8) to 14.5 at the Deadmines' first stage and 16.1 at
   its main stage, against 10.8 and 12.9 before. The lead's call at integration: a new player should reach the Deadmines at
   about 12 to 13 again. Ragefire now pays 387 XP on first clears: The Trogg Tunnels 57 (3 floors x 9, boss 13, first clear 17),
@@ -2357,7 +2384,7 @@ Shadowfang). Issue #76 places it between Shadowfang (18) and Blackfathom (22), t
   (A save from before v8 reaches it through v8's rule, which opens the dungeon a cleared one opens today: a v7 save that beat
   Shadowfang finds Wailing Caverns open and Blackfathom still to win.)
 - **One-time Candles.** 10 more: 3 for the first clear, 4 medals (Heroic included), 3 lead-up stages. The total is 153 with #77's 20 (see "Candles").
-- **Levels on the way.** Trimmed from the start, like Ragefire Chasm's after wave 4: first clears pay 515 XP (the stages 65,
+- **Levels on the way (lifted by #83).** With the long game's XP curve the trim is gone: a repeat main-stage run pays 1,280 XP, between Shadowfang's and Blackfathom's, and the stages 270 to 295. As it was: trimmed from the start, like Ragefire Chasm's after wave 4: first clears pay 515 XP (the stages 65,
   67 and 73, the main stage 310: 5 floors x 30, boss 50, first clear 110), so first clears alone (`xpToNext(level) = 30 x
   level`) reach The Cavern Mouth at 21.7 (Shadowfang's main stage pays 1,730), the main stage at 22.0, and Blackfathom's
   Forgotten Pool and main stage at 22.5 and 23.2 (21.7 and 22.4 before). A repeat main-stage run pays 200 XP against
@@ -2554,7 +2581,7 @@ squads alone fell to 67 to 97 at L10.
 | The Barrens (Westfall) | The Crossroads (8): Takk the Leaper. The Stagnant Oasis (10): Hezrul Bloodmark. The Merchant Coast (12): Baron Longshore. Bael Modan (15): Prospector Khazgorm and elite Hagg Taurenbane. | Kolkar Stormer, at the Stagnant Oasis |
 | Razorfen Kraul (the Stockade) | The Thorn Gate (23): Roogug. The Bramblewalk (23): Aggem Thorncurse. Death's Head Hall (24): Death Speaker Jargba. Razorfen Kraul (24): Aggem, Jargba, Overlord Ramtusk, Agathelos the Raging and Charlga Razorflank. | Razorfen Totemic, in all four stages |
 
-Durotar pays 130 creature XP across its first clears and the Barrens pays 213. With only main-chain first clears, the
+#83 lifted the Kraul's XP trim: a repeat main-stage run pays 1,800 XP, between the Stockade's and Gnomeregan's, and the stages 380 to 405; the arrival numbers below are from the flat curve before #83 ("Pacing targets" has the long game's). Durotar pays 130 creature XP across its first clears and the Barrens pays 213. With only main-chain first clears, the
 uncapped arrival levels are 6.14 for Durotar, 10.82 for the Barrens, 30.24 for the Kraul's first stage and 30.54 for
 its main stage (29.65 and 29.96 before Wailing Caverns' 515 XP joined the chain in wave 7). The Kraul pays 528 XP and
 moves arrival at Gnomeregan's main stage from 30.82 to 31.39 on that curve (30.24 to 30.83 before Wailing Caverns).

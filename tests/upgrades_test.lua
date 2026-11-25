@@ -32,10 +32,10 @@ end)
 T.test("limit-broken training charges its own price and retains partial XP",function()
   local db,uid,e=fixture(); local base=e.level
   T.ok(G.limitBreak(db,uid)); e.xp=17
-  T.eq(G.trainCost(db,uid),200+40*base)
+  T.eq(G.trainCost(db,uid),math.floor(P.xpToNext(base)*P.TRAIN_GOLD_ABOVE_CAP/5+0.5)*5) -- #83: a gold per XP
   local gold=db.profile.gold
   local ok,ev=G.train(db,uid); T.ok(ok); T.eq(ev[1].level,base+1)
-  T.eq(e.xp,17); T.eq(db.profile.gold,gold-(200+40*base))
+  T.eq(e.xp,17); T.eq(db.profile.gold,gold-math.floor(P.xpToNext(base)*P.TRAIN_GOLD_ABOVE_CAP/5+0.5)*5)
   e.level=base+5; T.eq(select(2,G.train(db,uid)),"maxLevel")
 end)
 T.test("post-cap growth is one quarter of the original slope for evolved forms too",function()
