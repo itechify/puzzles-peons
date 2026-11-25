@@ -580,7 +580,7 @@ T.test("nextGoal (#81): frontier > team evolve > medal > contract > none, and go
 
   -- Medal: every dungeon unlocked, its stages cleared, and the last main stage won.
   for _, k in ipairs(ns.DungeonOrder) do p.dungeons[k] = { unlocked = true, clears = 0 } end
-  p.dungeons.uldaman.clears = 1 -- #86: the end of the chain has its own first-clear goal.
+  p.dungeons.maraudon.clears = 1 -- #86: the end of the chain has its own first-clear goal (#91: Maraudon now).
   T.openStages(p)
   for _, e in pairs(p.collection) do e.level = P.levelCap(e) end
   g = Game.nextGoal(db)

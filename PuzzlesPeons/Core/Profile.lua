@@ -284,7 +284,9 @@ function Profile.repair(p)
   for _, key in ipairs(ns.DungeonOrder) do
     local nextKey = ns.Dungeons[key].unlock
     local previous = p.dungeons[key]
-    if previous and (tonumber(previous.clears) or 0) > 0 and (nextKey == "razorfen_downs" or nextKey == "uldaman") then
+    -- #91: and Zul'Farrak after Uldaman, Maraudon after Zul'Farrak.
+    local late = nextKey == "razorfen_downs" or nextKey == "uldaman" or nextKey == "zul_farrak" or nextKey == "maraudon"
+    if previous and (tonumber(previous.clears) or 0) > 0 and late then
       local progress = p.dungeons[nextKey] or { clears = 0 }
       progress.unlocked = true
       p.dungeons[nextKey] = progress

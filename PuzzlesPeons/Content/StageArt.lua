@@ -276,3 +276,13 @@ ns.StageArt.thousand_needles = {
     { tex = DIR .. "thousand_needles_floor", width = 512, height = 128, y = 88, speed = 1 },
   },
 }
+-- #91: Zul'Farrak's desert city at sunset and Maraudon's crystal caves (tools/art/stage/zul_farrak.py, maraudon.py).
+for _, key in ipairs({ "zul_farrak", "maraudon" }) do
+  ns.StageArt[key] = {
+    layers = {
+      { tex = DIR .. key .. "_far", width = 1024, height = 128, y = 0, speed = 0.25 },
+      { tex = DIR .. key .. "_mid", width = 1024, height = 128, y = 0, speed = 0.6 },
+      { tex = DIR .. key .. "_floor", width = 512, height = 128, y = 88, speed = 1 },
+    },
+  }
+end

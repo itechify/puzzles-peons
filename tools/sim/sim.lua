@@ -338,6 +338,7 @@ local function seeArrival(p, cfg)
   if (cfg.dungeon or ""):find("^scarlet_") then path = SCARLET_PATH end -- #85
   -- #86: only the new rows see the full chain at their arrival.
   if cfg.dungeon == "razorfen_downs" or cfg.dungeon == "uldaman" then path = ns.DungeonOrder end
+  if cfg.dungeon == "zul_farrak" or cfg.dungeon == "maraudon" then path = ns.DungeonOrder end -- #91 likewise
   for _, d in ipairs(path) do
     if d == stop and not inclusive then break end
     for _, spec in ipairs(ns.Dungeons[d].floors) do
@@ -842,6 +843,28 @@ else
       end
     end
   end
+  -- #91: Zul'Farrak and Maraudon, appended so every row above keeps its numbers. The endgame team: every own member
+  -- evolved ("*e"), limit-broken as far as the row's level needs (`limit = 10`), the squad's late recruit as its fifth member
+  -- and an adventurer, at each stage's level, the main stage a level either side of its own, and the Heroic.
+  -- Filter: "zul_farrak|maraudon|basilisk_pit|troll_graveyard|sacred_pool|foulspore_cavern|wicked_grotto|earth_song_falls".
+  for _, dungeon in ipairs({ "zul_farrak", "maraudon" }) do
+    for _, starter in ipairs({ "murloc", "kobold", "peon" }) do
+      local helper = LATE_RECRUIT[starter]
+      local d = ns.Dungeons[dungeon]
+      for _, st in ipairs(ns.Stages.list(dungeon)) do
+        if not st.main then
+          CONFIGS[#CONFIGS + 1] = { starter = starter, dungeon = dungeon, stage = st.key, level = st.recommended,
+            helper = helper, evolve = true, evolveAll = true, limit = 10 }
+        end
+      end
+      for _, dl in ipairs({ -1, 0, 1 }) do
+        CONFIGS[#CONFIGS + 1] = { starter = starter, dungeon = dungeon, level = d.recommended + dl, helper = helper,
+          evolve = true, evolveAll = true, limit = 10 }
+      end
+      CONFIGS[#CONFIGS + 1] = { starter = starter, dungeon = dungeon, heroic = true, level = d.heroic.recommended,
+        helper = helper, evolve = true, evolveAll = true, limit = 10 }
+    end
+  end
 end
 
 -- Extra configurations are opt-in so the normal balance table stays identical.
@@ -1079,6 +1102,15 @@ for _, cfg in ipairs(CONFIGS) do
       local acfg = cfg.arrive and setmetatable({ dungeon = cfg.arrive }, { __index = cfg }) or cfg
       local db = setupDb(cfg.starter, cfg.level, acfg.dungeon, cfg.helper, cfg.roster, cfg.evolve, cfg.heroic, cfg.keep,
         cfg.evolveAll)
+      -- #91: the endgame rows' members are limit-broken (`limit`: 5 or 10 levels over their rarity cap) and take the
+      -- row's level up to that cap. The economy model's teams reach these dungeons a level or two under them with one
+      -- break each, so a row at its level stands for a player who has trained to it.
+      if cfg.limit then
+        for _, e in pairs(db.profile.collection) do
+          e.limitBreak = cfg.limit
+          e.level = math.min(cfg.level, ns.Progression.levelCap(e))
+        end
+      end
       applyAwoken(db, acfg)
       -- #70: a zone row's zone is open (its opener cleared) with the stages before the row's own cleared.
       if cfg.zone or cfg.event then -- #73: an event row the same, inside its window (opts.now below)
@@ -1139,6 +1171,7 @@ for _, cfg in ipairs(CONFIGS) do
     for f = 1, nFloors do if died[f] then diedTxt[#diedTxt + 1] = "F" .. f .. ":" .. died[f] end end
     local tag = SHARD_N and ("@" .. string.format("%d", shardRow) .. "	") or ""
     local late = cfg.dungeon == "razorfen_downs" or cfg.dungeon == "uldaman" -- #86
+      or cfg.dungeon == "zul_farrak" or cfg.dungeon == "maraudon" -- #91
     print(tag .. pad(label, (cfg.daily or cfg.event) and math.max(configWidth, 50) or ((cfg.dungeon == "wailing_caverns" or late) and math.max(configWidth, 44)) or ((cfg.stage or cfg.zone) and math.max(configWidth, 40)) or configWidth) .. pad(string.format("%d", math.floor(wins / RUNS * 100 + 0.5)), 7)
       .. pad(wins > 0 and f1(turnSum / wins) or "-", 7)
       .. pad(wins > 0 and string.format("%d", percentile(winTurns, 0.25)) or "-", 6)

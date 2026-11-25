@@ -58,6 +58,13 @@ function D.gongWaiting(view)
   return true
 end
 
+-- #91: the view's current floor spec when it has `field` (Zul'Farrak's stairs `waves`, the Mallet's `summon`), else nil.
+function D.floorSpec(view, field)
+  local stage = view and ns.Stages.get(view.dungeon, view.stage)
+  local floor = stage and stage.floors[view.floor or 0]
+  return type(floor) == "table" and floor[field] ~= nil and floor or nil
+end
+
 -- What matters in a dungeon, in one sentence: the rule that beats the team, not the level number. A
 -- dungeon's own `advice` field wins when the content has one.
 local DUNGEON_ADVICE = {

@@ -8,13 +8,15 @@ across the board. Every orb it passes swaps along the way, and matches, cascades
 
 ## What is in it
 
-- Sixteen dungeons: Elwynn Forest (Hogger), Westfall (Foe Reaper 4000), Ragefire Chasm (the Searing Blade cult and
+- Eighteen dungeons: Elwynn Forest (Hogger), Westfall (Foe Reaper 4000), Ragefire Chasm (the Searing Blade cult and
   Taragaman the Hungerer), the Deadmines (Rhahk'Zor, Gilnid, Edwin VanCleef), Shadowfang Keep (Arugal and his curses),
   Wailing Caverns (druids who turn into serpents, and a song that wakes Naralex), Blackfathom Deeps (water that rises around your orbs), the Stockade (a prison riot whose cell doors lock your orbs),
   Razorfen Kraul (quilboar who wall off your drag path with thorns), Gnomeregan (bombs that tick down on your board), the
   Scarlet Monastery's four wings (the Graveyard, the Library, the Armory and the Cathedral, where zealots hit harder side by
   side and Whitemane raises Mograine if you let her), Razorfen Downs (ring the gong with Holy orbs to call Tuten'kash early)
-  and Uldaman (Archaedas wakes his stone guardians as he weakens). Each one you beat opens the next.
+  and Uldaman (Archaedas wakes his stone guardians as he weakens). Each one you beat opens the next. After that comes the
+  endgame for 4-star teams: Zul'Farrak (hold the pyramid stairs against waves of trolls with Sergeant Bly's crew, who then
+  turn on you) and Maraudon (poison seeps into the board until you defeat Celebras, who is freed and fights beside you).
 - Thirteen zones beside the dungeons. In the Eastern Kingdoms, Loch Modan and Silverpine Forest open after Elwynn Forest, Redridge Mountains after
   Ragefire Chasm, Duskwood and the Wetlands after the Deadmines, Hillsbrad Foothills after the Stockade, and the Arathi
   Highlands and Stranglethorn Vale (ending in the Gurubashi Arena) after Gnomeregan. In Kalimdor, Durotar opens after Elwynn

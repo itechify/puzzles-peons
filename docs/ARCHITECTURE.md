@@ -262,6 +262,8 @@ newer build keeps its version and only gets what this build needs repaired. A sh
   for a profile whose predecessor has a clear. Wave 9 order: Gnomeregan, the four Scarlet wings (11 to 14), the Downs (15),
   Uldaman (16), the Proving Grounds (17), so a save past Gnomeregan finds only the Graveyard open and each of the other five
   opens with the one before it, every first clear still to earn (`tests/wave9_chain_test.lua`).
+- No bump (#91): the same repair opens Zul'Farrak after an Uldaman clear and Maraudon after a Zul'Farrak clear. Order:
+  Uldaman (16), Zul'Farrak (17), Maraudon (18), the Proving Grounds (19). The save stays v13 (`tests/zf_maraudon_test.lua`).
 - v13 (#83, the long game): the XP and Rank curves are slower. Every collection entry keeps its `level`; its `xp` (on the old
   `30 x level` curve) is rescaled to the same share of `Progression.xpToNext(level)`. `profile.adventurerRank.xp` moves onto the
   new curve at the same rank and share (`Rank.convertV12`, `Rank.fromV12`), and the optional `adventurerRank.owed` (a small
@@ -1502,6 +1504,43 @@ The main stage's key is the dungeon key and its floors, rewards and level are th
   snapshots, plays the arrival, then syncs from the run at the usual end of the sequence.
 - `Profile.repair` follows the chain's incoming unlock links for the two new dungeons. It only unlocks access to a
   first stage and keeps save version 13.
+
+## Allies, the stairs and the corrupted waters (#91)
+
+- `Core/Allies.lua` (pure) holds the ally rules. Definitions are `ns.AllyDefs[key] = { name, short, icon, strike, crew, heal,
+  cleanse }` (`Content/ZulFarrakMaraudon.lua`). The ally fighting now is `Allies.current(run)`: the run's own `run.ally`, else
+  the current floor's `ally`.
+  - `Allies.checkRedeem(run, events)` runs in Game's `reinforce` step after moves and actives. A fallen enemy whose
+    definition says `redeems = key` sets `run.ally`, turns Poison orbs to Heal when the ally has `cleanse`, and appends
+    `{ type = "redeemed", enemy, ally, changed }`. This happens before the floor can clear.
+  - `Allies.tick(run, rng, events)` runs after the song in `Game.submitMove` (a survived move with enemies standing, so never
+    on actives). First the waters: `Allies.watersOrbs(run)` orbs turn to Poison through `Board.placePoison`, which respects the
+    Poison cap, appending `watersSeep { changed }`. Then the ally: a `strike` takes that share of the max HP from the living
+    enemy with the most HP, never below 1, appending `allyStrike { ally, enemy, amount, hp, who, short, move }`. A `heal`
+    appends `allyHeal { ally, amount, hp }`.
+  - Every other dungeon draws nothing here, so its RNG stream is unchanged. `Allies.repair` (in `Run.validate`) drops an
+    unknown ally.
+- Dungeon `waters = { orbs }` (Maraudon) turns on the seep. It stops once a cleansing ally arrives, unless the Heroic
+  modifier `foulWaters { orbs, lasting }` keeps it going.
+- `Run.reinforce` has two more floor shapes:
+  - `summon = "mallet"`: like the gong, the boss is absent at the start and joins when no enemy is standing (Zul'Farrak's
+    Gahz'rilla after Velratha).
+  - `waves = { {keys}, ... }, every = n` (Zul'Farrak's stairs): `Run.floorEnemies` spawns wave 1. The next wave joins `every`
+    turns after the last one, or at once when no enemy stands. It fills dead slots first, then appends up to `Run.MAX_ENEMIES`
+    (3, the stage's slots), and waits while it would not fit. Enemies carry `wave` and `joined` (the turn), saved with the run
+    and repaired by `Run.validate`, so a reload changes nothing.
+  - The `reinforcements` event adds `summon`, `wave` and `waves`. The stairs also name `boss` and `adds` so that the Book,
+    likely drops, the sim's arrival and the content tests see every wave enemy.
+- UI: `UI/Screens/Battle/Endgame.lua` presents `redeemed` (Celebras's slot rises in the redeemed display), `watersSeep`,
+  `allyStrike` and `allyHeal`. `BU.allyChips` puts the ally's chip on the team HP bar (Team.lua). `BU.reinforcementBanner`
+  supplies the words for the Mallet and each wave (PresentFlow's `reinforcements`).
+  - A reused slot forgets its model key so it reloads the newcomer's display.
+  - A floor with `banner = { title, text }` shows that banner in place of "BOSS" (the stairs, Bly's double-cross).
+  - `Pace.bossFloors` skips summon and waves floors. `vmFromRun` copies `run.ally`. `UI.Data.floorSpec(view, field)` feeds the
+    four hints.
+- Tests and tools: `tests/zf_maraudon_test.lua`; scenarios `zf91` and `zf91Small`; `tools/qa/shots_zf91.mjs`; stage art in
+  `tools/art/stage/zul_farrak.py` and `maraudon.py`. The sim rows come last (`limit = 10`: limit-broken members), and the
+  economy model's hour table has Zul'Farrak and Maraudon rows (run a `30x1` plan).
 
 ## The Innkeeper's Ledger and holiday events (#73)
 

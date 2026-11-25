@@ -2323,6 +2323,258 @@
       "icon": "mechanical",
       "npc": 4251,
       "display": 10318
+    },
+    {
+      "key": "sandfuryAxeThrower",
+      "name": "Sandfury Axe Thrower",
+      "icon": "sandfuryAxeThrower",
+      "npc": 5646,
+      "display": 6411
+    },
+    {
+      "key": "sandfuryBloodDrinker",
+      "name": "Sandfury Blood Drinker",
+      "icon": "sandfuryBloodDrinker",
+      "npc": 5649,
+      "display": 6423
+    },
+    {
+      "key": "sandfuryShadowhunter",
+      "name": "Sandfury Shadowhunter",
+      "icon": "sandfuryShadowhunter",
+      "npc": 7246,
+      "display": 6425
+    },
+    {
+      "key": "sandfurySoulEater",
+      "name": "Sandfury Soul Eater",
+      "icon": "sandfurySoulEater",
+      "npc": 7247,
+      "display": 6427
+    },
+    {
+      "key": "sandfuryWitchDoctor",
+      "name": "Sandfury Witch Doctor",
+      "icon": "sandfuryWitchDoctor",
+      "npc": 5650,
+      "display": 6421
+    },
+    {
+      "key": "sandfuryExecutioner",
+      "name": "Sandfury Executioner",
+      "icon": "sandfuryExecutioner",
+      "npc": 7274,
+      "display": 6440
+    },
+    {
+      "key": "sulLithuzSandcrawler",
+      "name": "Sul'lithuz Sandcrawler",
+      "icon": "sulLithuzSandcrawler",
+      "npc": 8095,
+      "display": 7345
+    },
+    {
+      "key": "zulFarrakZombie",
+      "name": "Zul'Farrak Zombie",
+      "icon": "zulFarrakZombie",
+      "npc": 7286,
+      "display": 6417
+    },
+    {
+      "key": "zulFarrakDeadHero",
+      "name": "Zul'Farrak Dead Hero",
+      "icon": "zulFarrakDeadHero",
+      "npc": 7276,
+      "display": 6436
+    },
+    {
+      "key": "antuSul",
+      "name": "Antu'sul",
+      "icon": "antuSul",
+      "npc": 8127,
+      "display": 7353
+    },
+    {
+      "key": "thekaTheMartyr",
+      "name": "Theka the Martyr",
+      "icon": "thekaTheMartyr",
+      "npc": 7272,
+      "display": 6696
+    },
+    {
+      "key": "witchDoctorZumRah",
+      "name": "Witch Doctor Zum'rah",
+      "icon": "witchDoctorZumRah",
+      "npc": 7271,
+      "display": 6434
+    },
+    {
+      "key": "hydromancerVelratha",
+      "name": "Hydromancer Velratha",
+      "icon": "hydromancerVelratha",
+      "npc": 7795,
+      "display": 6685
+    },
+    {
+      "key": "gahzRilla",
+      "name": "Gahz'rilla",
+      "icon": "gahzrilla",
+      "npc": 7273,
+      "display": 7271
+    },
+    {
+      "key": "nekrumGutchewer",
+      "name": "Nekrum Gutchewer",
+      "icon": "nekrumGutchewer",
+      "npc": 7796,
+      "display": 6690
+    },
+    {
+      "key": "shadowpriestSezzZiz",
+      "name": "Shadowpriest Sezz'ziz",
+      "icon": "shadowpriestSezzZiz",
+      "npc": 7275,
+      "display": 6441
+    },
+    {
+      "key": "sergeantBly",
+      "name": "Sergeant Bly",
+      "icon": "sergeantBly",
+      "npc": 7604,
+      "display": 6433
+    },
+    {
+      "key": "raven",
+      "name": "Raven",
+      "icon": "raven",
+      "npc": 7605,
+      "display": 6435
+    },
+    {
+      "key": "murtaGrimgut",
+      "name": "Murta Grimgut",
+      "icon": "murtaGrimgut",
+      "npc": 7608,
+      "display": 6438
+    },
+    {
+      "key": "ruuzlu",
+      "name": "Ruuzlu",
+      "icon": "ruuzlu",
+      "npc": 7797,
+      "display": 6687
+    },
+    {
+      "key": "chiefUkorzSandscalp",
+      "name": "Chief Ukorz Sandscalp",
+      "icon": "chiefUkorzSandscalp",
+      "npc": 7267,
+      "display": 6439
+    },
+    {
+      "key": "poisonSprite",
+      "name": "Poison Sprite",
+      "icon": "poisonSprite",
+      "npc": 12216,
+      "display": 2452
+    },
+    {
+      "key": "barbedLasher",
+      "name": "Barbed Lasher",
+      "icon": "barbedLasher",
+      "npc": 12219,
+      "display": 12347
+    },
+    {
+      "key": "putridusSatyr",
+      "name": "Putridus Satyr",
+      "icon": "putridusSatyr",
+      "npc": 11790,
+      "display": 11345
+    },
+    {
+      "key": "celebrianDryad",
+      "name": "Celebrian Dryad",
+      "icon": "celebrianDryad",
+      "npc": 11793,
+      "display": 11714
+    },
+    {
+      "key": "theradrimShardling",
+      "name": "Theradrim Shardling",
+      "icon": "theradrimShardling",
+      "npc": 11783,
+      "display": 12310
+    },
+    {
+      "key": "noxxion",
+      "name": "Noxxion",
+      "icon": "noxxion",
+      "npc": 13282,
+      "display": 11172
+    },
+    {
+      "key": "noxxiousScion",
+      "name": "Noxxious Scion",
+      "icon": "noxxiousScion",
+      "npc": 13696,
+      "display": 13749
+    },
+    {
+      "key": "razorlash",
+      "name": "Razorlash",
+      "icon": "razorlash",
+      "npc": 12258,
+      "display": 12389
+    },
+    {
+      "key": "lordVyletongue",
+      "name": "Lord Vyletongue",
+      "icon": "lordVyletongue",
+      "npc": 12236,
+      "display": 12334
+    },
+    {
+      "key": "celebrasTheCursed",
+      "name": "Celebras the Cursed",
+      "icon": "celebras",
+      "npc": 12225,
+      "display": 12350
+    },
+    {
+      "key": "celebras",
+      "name": "Celebras the Redeemed",
+      "icon": "celebras",
+      "npc": 13716,
+      "display": 13715
+    },
+    {
+      "key": "landslide",
+      "name": "Landslide",
+      "icon": "landslide",
+      "npc": 12203,
+      "display": 12293
+    },
+    {
+      "key": "tinkererGizlock",
+      "name": "Tinkerer Gizlock",
+      "icon": "tinkererGizlock",
+      "npc": 13601,
+      "display": 7125
+    },
+    {
+      "key": "rotgrip",
+      "name": "Rotgrip",
+      "icon": "rotgrip",
+      "npc": 13596,
+      "display": 13589
+    },
+    {
+      "key": "princessTheradras",
+      "name": "Princess Theradras",
+      "icon": "princessTheradras",
+      "npc": 12201,
+      "display": 12292
     }
   ],
   "icons": {
@@ -2478,7 +2730,46 @@
     "stonevaultBrawler": "inv_mace_15",
     "shadowforgeDigger": "inv_pick_03",
     "amnennarPhylactery": "inv_misc_rune_07",
-    "platesOfUldaman": "inv_misc_stonetablet_11"
+    "platesOfUldaman": "inv_misc_stonetablet_11",
+    "zulFarrak": "achievement_character_troll_male",
+    "maraudon": "inv_misc_gem_amethyst_01",
+    "sandfuryAxeThrower": "inv_throwingaxe_03",
+    "sandfuryBloodDrinker": "spell_shadow_soulleech_1",
+    "sandfuryShadowhunter": "ability_hunter_aimedshot",
+    "sandfurySoulEater": "spell_shadow_soulleech_2",
+    "sandfuryWitchDoctor": "spell_nature_regenerate",
+    "sandfuryExecutioner": "inv_axe_10",
+    "sulLithuzSandcrawler": "inv_misc_monsterscales_05",
+    "zulFarrakZombie": "ability_creature_disease_04",
+    "zulFarrakDeadHero": "inv_sword_39",
+    "antuSul": "spell_nature_shamanrage",
+    "thekaTheMartyr": "inv_scarab_gold",
+    "witchDoctorZumRah": "spell_shadow_darksummoning",
+    "hydromancerVelratha": "spell_frost_frostblast",
+    "gahzrilla": "inv_hydrasbite",
+    "malletOfZulFarrak": "inv_misc_1h_orcclansmallet_a_01",
+    "nekrumGutchewer": "inv_misc_bone_orcskull_01",
+    "shadowpriestSezzZiz": "spell_shadow_shadowworddominate",
+    "sergeantBly": "ability_defend",
+    "raven": "ability_ambush",
+    "murtaGrimgut": "spell_holy_absolution",
+    "ruuzlu": "inv_axe_15",
+    "chiefUkorzSandscalp": "achievement_boss_chiefukorzsandscalp",
+    "poisonSprite": "spell_nature_nullifypoison",
+    "barbedLasher": "inv_misc_herb_07",
+    "putridusSatyr": "spell_shadow_demonicempathy",
+    "celebrianDryad": "inv_spear_08",
+    "theradrimShardling": "inv_stone_15",
+    "noxxion": "spell_nature_acid_01",
+    "noxxiousScion": "spell_nature_nullifypoison_02",
+    "razorlash": "inv_misc_root_02",
+    "lordVyletongue": "ability_rogue_disembowel",
+    "celebras": "spell_nature_regeneration_02",
+    "landslide": "inv_misc_gem_amethyst_03",
+    "tinkererGizlock": "inv_gizmo_03",
+    "rotgrip": "inv_misc_monsterscales_13",
+    "princessTheradras": "achievement_boss_princesstheradras",
+    "gemshardHeart": "inv_misc_gem_amethyst_02"
   },
   "sounds": {
     "nagaAggro": "sound/creature/naga/nagaaggro.ogg",
@@ -2604,6 +2895,7 @@
     "tornFinTidehunter": "#88: the Murloc Tidehunter display (1079) under its Hillsbrad name.",
     "tornFinMuckdweller": "#88: Cookie's display (1305) under its Hillsbrad name.",
     "gravelsnoutSurveyor": "#88: the Gravelsnout Surveyor's own display (774), already shipped for another kobold.",
-    "colonelKurzen": "#88: humanmalewarriorheavy.m2, a new mesh (Kurzen's Compound). Framing and animations need a client check."
+    "colonelKurzen": "#88: humanmalewarriorheavy.m2, a new mesh (Kurzen's Compound). Framing and animations need a client check.",
+    "zul_farrak_maraudon": "#91: Zul'Farrak and Maraudon. Every enemy and recruit uses its own named Classic display (npc.json -> CreatureDisplayInfo). Celebras the Cursed and Celebras the Redeemed are two displays of one keeper model. Bly's crew is presentation: Raven and Murta fight on the double-cross floor with their own displays."
   }
 }

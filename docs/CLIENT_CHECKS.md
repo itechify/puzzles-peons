@@ -968,6 +968,38 @@ in the Book, at UI scale 1.0 and 0.64. Scenario `zones88` opens the six zones an
 - First clears should grant Amnennar and Archaedas with their trophies. Evolve each on Team and check the portrait,
   model, four stars, and cap 50. Confirm the Heroic face and medal, and check Ice Tomb on Heroic Amnennar.
 
+## Zul'Farrak and Maraudon (#91)
+
+- Load a v13 save that has cleared Uldaman. Home lists Zul'Farrak open at The Basilisk Pit (Stage 1/4), and Maraudon locked
+  after it, then the Proving Grounds. The wallet is unchanged.
+- The stairs (Zul'Farrak's floor 5):
+  - "Hold the stairs!" shows as the floor opens, and the "Sergeant Bly's crew" chip sits on the team HP bar.
+  - After each move a crew member's callout ("Oro: Shadow Bolt") and a green number land on the troll with the most HP, and
+    it never dies to them.
+  - A wave comes down two turns later into a fallen troll's place, with its "Wave 2 of 3" banner. The newcomer's model
+    loads in the reused slot (the same key, too). /reload in the middle keeps every wave.
+  - "The last wave!" brings Nekrum and Sezz'ziz. The next floor opens on "Bly turns on you!" with Bly, Raven and Murta.
+- The Mallet (floor 4): when Velratha falls, the gong sound plays with "The Mallet rings!" and Gahz'rilla appears in slot 2.
+  Zum'rah raises a zombie at 70% and a dead hero at 35%.
+- Maraudon:
+  - After each move one orb turns to Poison, and the board never holds more than its cap.
+  - When Celebras the Cursed falls, his slot shows the redeemed keeper with a holy flash. "Celebras is redeemed!" shows on the
+    board while the recruit note shows on the stage, and every Poison orb turns to Heal.
+  - From then on the "Celebras the Redeemed" chip stays on the HP bar, a green "+N Celebras" shows after each move, and no
+    more Poison seeps in.
+  - On Heroic (Foul Waters) the seep goes on after the redemption.
+- Models:
+  - The Sandfury trolls, Zum'rah, Theka, Antu'sul, Ukorz, Ruuzlu, Nekrum and Sezz'ziz use HD troll displays, Velratha the HD
+    troll female, Bly and Raven HD humans, and Murta the HD dwarf female. Check their PlayerModel costumes and framing.
+  - Gahz'rilla (hydra, scale 3) and Theradras (scale 2) are large; check that they fit their slots.
+  - Celebras's cursed and redeemed displays are two skins of one keeper model.
+- Stage art: walk through both dungeons. Zul'Farrak's pyramid stairs and Bly's cages sit in the stairs floor's window, and the
+  gong and pool in floor 4's. Maraudon's falls show on Theradras's floor and the twisted tree on Celebras's. Check the TGA
+  seams and the contrast behind names and intents.
+- First clears grant Gahz'rilla (from The Sacred Pool's first clear or the main stage) and Theradras, with the Mallet of
+  Zul'Farrak and the Gemshard Heart. Evolve each into a 4-star (cap 50). Celebras the Redeemed joins on The Wicked
+  Grotto's first clear.
+
 ## Wave 9: Tomes of Knowledge (#87)
 
 - The three tome icons (INV_Scroll_03, INV_Misc_Book_06, INV_Misc_Book_09) draw in the Tomes panel, the Quartermaster rows and

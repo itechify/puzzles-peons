@@ -885,6 +885,9 @@ local HOUR_TARGETS = {
   -- #86: the target assumes the four Scarlet Monastery wings are in the chain.
   { "Razorfen Downs", { "razorfen_downs" }, 16, 19 },
   { "Uldaman", { "uldaman" }, 17, 20 },
+  -- #91: the endgame (wave 10's brief), for the 4-star tier after the 15 to 20 hour chain. Run a 30x1 plan to reach them.
+  { "Zul'Farrak", { "zul_farrak" }, 20, 24 },
+  { "Maraudon", { "maraudon" }, 24, 28 },
 }
 print("hour table (first clear of each main stage, play hours; target from DESIGN.md \"Pacing targets\"):")
 for _, row in ipairs(HOUR_TARGETS) do

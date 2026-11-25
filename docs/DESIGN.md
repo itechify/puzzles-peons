@@ -91,7 +91,9 @@ six real orbs at equal weight and never Blight.
   #85 adds the Scarlet Cathedral's pair, the boss recruits Scarlet Commander Mograine and High Inquisitor Whitemane (3-star):
   Mograine's Might makes Grand Commander Mograine and Whitemane's Chapeau Grand Inquisitor Whitemane, both 4-star (stat level
   30), his leader ATK and hers HP and RCV for the Scarlet family (see "The Scarlet Monastery"). #86 adds Amnennar, Crypt Lich
-  and Archaedas, Vault Keeper as 4-star trophy evolutions from the late chain.
+  and Archaedas, Vault Keeper as 4-star trophy evolutions from the late chain. #91 adds the endgame's two: the Mallet of
+  Zul'Farrak makes Gahz'rilla, Sacred Hydra (level 42, 3,400 gold) and the Gemshard Heart makes Theradras, Stone Queen (level
+  45, 4,000 gold).
 - Families: murloc, kobold, peon (peon, peasant, laborer-type folk), gnoll, beast, elemental, undead, defias, dragonkin, worgen, naga,
   twilight (the Twilight's Hammer), gnome and mechanical (shown as Machine). A creature may have a second family that leader skills also
   count: the Peon squad's Gnome Tinker is a Peon and a Gnome, and Mekgineer Thermaplugg a Gnome and a Machine. The one-family medal
@@ -460,6 +462,8 @@ it no longer drops but saves that own one keep a working creature). Evolved form
 the Druid of the Fang (a Wailing Caverns recruit) and the Fanglord, its trophy form. #85 adds ten: the Scarlet Sentry, Adept
 and Myrmidon (one recruit a wing) with their trophy forms, and the Cathedral's Mograine and Whitemane with their 4-star forms.
 #88 adds seven zone recruits, one in each of its six zones and a second in Stranglethorn Vale ("Zones for levels 25 to 40").
+#91 adds seven: the Sandfury Witch Doctor and the Celebrian Dryad (15% drops), Gahz'rilla, Celebras the Redeemed and Princess
+Theradras (boss recruits), and the 4-star forms of Gahz'rilla and Theradras ("Zul'Farrak and Maraudon").
 
 **Starter squads** (pick one; leader first). Starter creatures have no drop source except where noted, but every starter
 creature is a contract target (see Progression), so no pick locks you out of anything.
@@ -831,22 +835,24 @@ stays quiet. A Heroic that has paid this week, like a boss that has paid today, 
 **Sizing.** A recruit draw costs 5 Candles, a continue 2, an evolution material 2 and three supplies 1. An hour of questing is roughly 75
 kills (150 points), 10 quests (250), 3 new areas (30) and part of a level (20): 450 points, 4 to 5 Candles, about one
 draw. A dungeon run is 5 bosses (5 Candles), about 120 kills at 1 point (1) and a turn-in or two: 6 to 7, a bit more.
-Inside the addon, the seventeen dungeons, the thirteen zones, the seven daily dungeons, Adventurer Rank and Feats hold 233 Candles once (a veteran can reach all of them, see "Stages inside dungeons",
-"Ragefire Chasm and the Stockade", "Wailing Caverns", "Zones", "Kalimdor", "The Scarlet Monastery", "Razorfen Downs and Uldaman" and "Zones for levels 25 to 40"): 51 from the dungeons' first clears; 38 from stage first clears, one for each lead-up stage (#64); 65 from medals
-(four in each of the sixteen chain dungeons, Heroic included, and the Proving Grounds' Cleared); 7 from daily first clears, one for each daily dungeon (#67);
+Inside the addon, the nineteen dungeons, the thirteen zones, the seven daily dungeons, Adventurer Rank and Feats hold 253 Candles once (a veteran can reach all of them, see "Stages inside dungeons",
+"Ragefire Chasm and the Stockade", "Wailing Caverns", "Zones", "Kalimdor", "The Scarlet Monastery", "Razorfen Downs and Uldaman", "Zones for levels 25 to 40" and "Zul'Farrak and Maraudon"): 57 from the dungeons' first clears; 44 from stage first clears, one for each lead-up stage (#64); 73 from medals
+(four in each of the eighteen chain dungeons, Heroic included, and the Proving Grounds' Cleared); 7 from daily first clears, one for each daily dungeon (#67);
 11 from rank milestones (#65); 5 from Feats (#68); and 56 from the zones (#70, #77 and #88: one for each zone stage's first clear and one more for each zone's last
-stage). That is 46 draws at 5 Candles, up from 30 (153 before wave 9's Scarlet Monastery, Razorfen Downs, Uldaman and six zones, 123 before Wailing Caverns and Razorfen Kraul, 102 before the zones, 71 before Ragefire Chasm, the Stockade, the daily
+stage). That is 50 draws at 5 Candles, up from 30 (233 before #91's Zul'Farrak and Maraudon, 153 before wave 9's Scarlet Monastery, Razorfen Downs, Uldaman and six zones, 123 before Wailing Caverns and Razorfen Kraul, 102 before the zones, 71 before Ragefire Chasm, the Stockade, the daily
 dungeons and Feats, 46 before stages and rank). Wave 7 added 30: Wailing Caverns 10 (#76), Razorfen Kraul 10 and Durotar and the Barrens 5 each (#77).
 Wave 9's Scarlet Monastery (#85) adds 35: four first clears (12), sixteen medals (16) and seven lead-up stages (7).
 Razorfen Downs and Uldaman (#86) add 20: two first clears (6), eight medals (8) and six lead-up stages (6).
+Zul'Farrak and Maraudon (#91) add the same 20: two first clears (6), eight medals (8) and six lead-up stages (6).
 Old profiles that cleared the predecessor find the next dungeon open and can still earn every first clear in it.
-The addon can pay up to 51 per week: 32 from the sixteen Heroics, 14 from the first win of each day, 1 from a new Proving Grounds best, 3 from bounties and 1 from the Innkeeper's Ledger (#73). In a week with a holiday event live it can pay up to 4 more, one event's stages; each event pays its 4 once per event year, 12 a year for the three.
+The addon can pay up to 55 per week: 36 from the eighteen Heroics, 14 from the first win of each day, 1 from a new Proving Grounds best, 3 from bounties and 1 from the Innkeeper's Ledger (#73). In a week with a holiday event live it can pay up to 4 more, one event's stages; each event pays its 4 once per event year, 12 a year for the three.
 The ledger and the events repeat, so they add nothing to the one-time total above. Release and the Quartermaster (#74)
 add no Candles at all: they pay and spend Commendations, a currency of their own. So the totals after wave 6 were 123 once
 and 35 a week; with Wailing Caverns (#76) and Razorfen Kraul (#77) they were 153 once and 39 a week. Wave 9 makes them 233 once
 and 51 a week, plus up to 4 in a festival week: the Scarlet Monastery's four wings (#85) add 35 once and 8 a week, Razorfen
 Downs and Uldaman (#86) 20 once and 4 a week, and #88's six zones for levels 25 to 40 add 25 once (Hillsbrad, Arathi,
-Stonetalon, Ashenvale and Thousand Needles 4 each, Stranglethorn 5) and nothing weekly.
+Stonetalon, Ashenvale and Thousand Needles 4 each, Stranglethorn 5) and nothing weekly. Zul'Farrak and Maraudon (#91) make
+them 253 once and 55 a week: 20 once and 4 a week, the same as the Downs and Uldaman.
 Rank and Feat grants sit outside the weekly caps. `tests/stages_test.lua` derives the one-time total from the content, the rank milestones, the
 daily dungeons, the Feats and the zones.
 
@@ -2657,6 +2663,8 @@ Mine"), and "Next:" names the next stage of an open dungeon.
 | Gnomeregan | Hall of Gears (23), Gnomeregan | Mechanized Sentry (boss, throws bombs) |
 | Razorfen Downs | The Gong (35), The Bone Pile (36), Glutton's Run (37), Razorfen Downs (38) | Tuten'kash, Mordresh Fire Eye, Glutton, Amnennar the Coldbringer |
 | Uldaman | The Dig (37), The Map Chamber (38), Hall of Crafters (38), Uldaman (39); one level lower since the wave 9 balance | Revelosh, Ironaya, Obsidian Sentinel, Ancient Stone Keeper, Galgann Firehammer, Grimlok, Archaedas |
+| Zul'Farrak (#91) | The Basilisk Pit (40), The Troll Graveyard (41), The Sacred Pool (41), Zul'Farrak (42) | Antu'sul, Theka the Martyr, Witch Doctor Zum'rah, Hydromancer Velratha, Gahz'rilla, Nekrum and Sezz'ziz, Sergeant Bly, Chief Ukorz Sandscalp |
+| Maraudon (#91) | Foulspore Cavern (43), The Wicked Grotto (44), Earth Song Falls (44), Maraudon (45) | Noxxion, Razorlash, Lord Vyletongue, Celebras the Cursed, Landslide, Tinkerer Gizlock, Rotgrip, Princess Theradras |
 | The Proving Grounds | one stage | |
 
 Choices against the issue's sketch (kept on purpose):
@@ -3483,6 +3491,157 @@ Cathedral is already late (16.36), so 20 was out of its reach. Peon 2's Uldaman 
 cost: Peon 4's Uldaman goes further early (15.75 to 15.31, after a 13.00 Cathedral), and Peon 3's Downs drops under 16 (16.01
 to 15.76). What is left is Kobold's: about 1.4 hours a level of Cathedral farm at 22 turns a run. Any further pull has to
 be Kobold-only (its farm speed), since Murloc 4 and Peon 4 already sit at the early edge.
+
+## Zul'Farrak and Maraudon (#91)
+
+The endgame starts after the 15 to 20 hour chain. Uldaman opens Zul'Farrak (42) and Zul'Farrak opens Maraudon (45), the
+chain's new end; the Proving Grounds follow (orders 17, 18 and 19). Both are content for the 4-star tier: the teams that reach
+them have every starter evolved, limit breaks and 4-star leaders. The content is in `Content/ZulFarrakMaraudon.lua`, the ally
+rules in `Core/Allies.lua`. No save version: `Profile.repair` opens Zul'Farrak for a save that has cleared Uldaman, and
+Maraudon after Zul'Farrak, at the first stage with every first clear, Candle, medal and trophy still to earn.
+
+**Zul'Farrak** (Tanaris): The Basilisk Pit (40, Antu'sul and his basilisks), The Troll Graveyard (41, Theka the Martyr and
+Witch Doctor Zum'rah), The Sacred Pool (41, Hydromancer Velratha and Gahz'rilla) and the main stage (42), seven floors:
+
+1. Antu'sul with a Sul'lithuz Sandcrawler.
+2. Theka the Martyr, who shells up as a scarab at 35% health.
+3. Witch Doctor Zum'rah, who raises a Zul'Farrak Zombie at 70% and a Dead Hero at 35% (Heroic 85% and 60%; the
+   guardians rule from Uldaman).
+4. **The Mallet.** Velratha guards the sacred pool alone. When she falls, the Mallet of Zul'Farrak strikes the gong and
+   Gahz'rilla rises from the water on the same floor ("The Mallet rings!"). A kill by an active calls her too.
+5. **The Sergeant Bly stairs.** "Hold the stairs!" Sandfury trolls come down in three waves: an Axe Thrower and a Blood
+   Drinker, then a Witch Doctor and a Shadowhunter, then Nekrum Gutchewer and Shadowpriest Sezz'ziz ("The last wave!"). A wave
+   comes two turns after the one before, or at once when nobody is standing. It takes the places of fallen trolls first, and
+   it waits on the stairs while the stage's three places are full, so the floor is a hold: kill fast or the stage stays
+   crowded. Sergeant Bly's crew fights beside the team for the whole floor (a chip on the HP bar): after every move one of
+   them, in turn (Bly's Shield Bash, Raven's Backstab, Oro's Shadow Bolt, Murta's Smite, Weegli's Bomb), takes 8% of its max
+   HP from the troll with the most HP. The crew never lands a kill, so every drop roll is the team's.
+6. **The double-cross.** The next floor opens on "Bly turns on you!": Sergeant Bly, Raven and Murta Grimgut want Ukorz's
+   treasure for themselves (Weegli has gone off to blow the door).
+7. Chief Ukorz Sandscalp and Ruuzlu, his executioner.
+
+**Maraudon** (Desolace): the three wings are the lead-up stages. Foulspore Cavern (43, the orange crystals: Razorlash, then
+Noxxion, who splits off a Noxxious Scion at 50%), The Wicked Grotto (44, the purple crystals: Lord Vyletongue, then Celebras
+the Cursed) and Earth Song Falls (44, the inner falls: Landslide, then Tinkerer Gizlock). The main stage (45; "about 46" in the issue, see the hours below) has seven floors:
+Noxxion, Razorlash with a Celebrian Dryad, Vyletongue with a Putridus Satyr, Celebras, Landslide with a Theradrim Shardling,
+Gizlock with Rotgrip, and Princess Theradras.
+
+- **The corrupted waters.** In every Maraudon stage one orb turns to Poison after each move while enemies stand. The board
+  still holds at most 8 Poison orbs (the cap enemies obey). Matching Poison hurts as it does anywhere (4% of max HP an orb,
+  never below 1 HP).
+- **Celebras redeemed.** When Celebras the Cursed falls he is redeemed where he stood: his model rises as Celebras the
+  Redeemed, "Celebras is redeemed!" shows, every Poison orb on the board turns to Heal, and the water runs clean for the
+  rest of the run. He stays as an ally (a chip on the HP bar) and heals the team 5% of its max HP after every move. The
+  Wicked Grotto ends on him, so its first clear brings him as a recruit, with his redemption as the last thing that happens.
+- **Heroic, Foul Waters:** the water stays poisoned after Celebras is free (he still clears the board once and heals).
+  Theradras opens with Repulsive Gaze. Zul'Farrak's Heroic is **Scorching Sands**: a quarter fewer Heal orbs fall (the
+  Westfall rule, with its own hint), and Gahz'rilla opens with Freeze Solid.
+
+**Recruits.**
+
+| Creature | Source | Evolution |
+|---|---|---|
+| Sandfury Witch Doctor (2 stars, Nature/Shadow; *Healing Ward*: heal 20% and 3 Heal orbs; *Voodoo Rites*: Nature HP x1.2, RCV x1.25, ATK x1.35) | 15%, on the stairs and in The Sacred Pool | |
+| Gahz'rilla (3 stars, Frost/Nature, Beast; *Freeze Solid*: delay 1 and 4 Frost orbs; *Pool Terror*: Beast HP x1.25, ATK x1.6) | the Mallet's floor (The Sacred Pool, the main stage) | the Mallet of Zul'Farrak, level 42, 3,400 gold: **Gahz'rilla, Sacred Hydra** (4 stars; *Hydra Storm*; *Sacred Hydra*: Beast HP x1.3, ATK x2, x2.6 at 5+ combos) |
+| Celebrian Dryad (2 stars, Holy/Nature, Beast; *Moonfire*: a x3 Holy strike and 3 Holy orbs; *Grove Ward*: Holy HP x1.2, ATK x1.5) | 15%, The Wicked Grotto, Earth Song Falls and Razorlash's floor | |
+| Celebras the Redeemed (3 stars, Nature/Holy, Elemental; *Cleansing Waters*: cleanse and heal 25%; *Redeemed Grove*: Nature HP x1.35, RCV x1.4) | Celebras the Cursed (The Wicked Grotto, the main stage) | |
+| Princess Theradras (3 stars, Nature/Holy, Elemental; *Boulder*: a x5 Nature strike and 4 Nature orbs; *Earthen Kin*: Elemental HP x1.25, ATK x1.6) | Maraudon's last floor | the Gemshard Heart, level 45, 4,000 gold: **Theradras, Stone Queen** (4 stars; *Earthen Wrath*; *Stone Queen*: Elemental HP x1.35, ATK x2, x2.6 at 5+ combos) |
+
+Every leader is family- or colour-scoped, so each lead and helper pair stays under the x8 cap's check (`tests/balance_test.lua`).
+Each dungeon has Cleared, Swift (Zul'Farrak 24 turns, Maraudon 23: the squads' mean p25 at the recommended level, plus one),
+Restricted (Zul'Farrak no healers, Maraudon no Shadow) and Heroic medals.
+
+**Candles.** 20 once, as the Downs and Uldaman: two first clears (6), eight medals (8), six lead-up stages (6), so 253 in all
+(233 before). 4 a week from the two Heroics, so the weekly ceiling is 55 (51 before).
+
+**Colours and lore liberties.** Colours follow the Classic spells where they have one: Antu'sul's Earth Shock is Nature,
+Zum'rah and Sezz'ziz cast Shadow, Gahz'rilla is Frost (Freeze Solid, Icicle), Noxxion's poison is Nature, Vyletongue's satyrs
+Shadow, Celebras's Wrath Nature, the Theradrim earth Holy (the crystal light) and Theradras Nature. Velratha is Nature for her
+Healing Wave though she is a hydromancer, so the pool's floor is not two Frost enemies for Fire. Physical fighters are spread
+over the colours left so no floor is one colour (the trolls Fire, Shadow, Nature and Holy, Ukorz Fire, Ruuzlu Shadow,
+Bly Fire, Rotgrip Frost, Razorlash Fire though he is a lasher). Celebras is in the elemental family (there is no demigod
+family; keepers are bound to the land like Theradras), the Dryad is a Beast (half deer), Murta Grimgut is a dwarf, Gizlock a
+goblin. Celebras recruits as Celebras the Redeemed: the recruit is the creature he becomes when he falls. Bly's crew is
+presentation, not creatures: Oro and Weegli fight only on the stairs. The stage names The Basilisk Pit, The Troll Graveyard and
+The Sacred Pool describe the places; Foulspore Cavern, The Wicked Grotto and Earth Song Falls are Classic sub-zone names, from
+memory. The Bly event's order (the stairs, then the crew turning) follows Classic; the floors compress it.
+
+**Models and art.** Every enemy and recruit uses its own named Classic display, each verified through `build_assets.py` (36
+new displays: HD troll and human characters, the hydra, the keeper of the grove twice, the mountain giant, satyrs, lashers, a
+crocolisk, the earth elemental shardling and Theradras's tharazun model). No display is substituted. Two painted stages:
+Zul'Farrak's desert city at sunset (`tools/art/stage/zul_farrak.py`: the great stepped pyramid in the stairs floor's window,
+Bly's open cages on its steps, the gong and the sacred pool on the Mallet's floor, burial mounds for the graveyard, tiki poles
+and lit braziers) and Maraudon's crystal caves (`maraudon.py`: orange and purple crystals, the poisoned Earth Song Falls on
+Theradras's floor, a twisted tree on Celebras's, glowing fungus and green pools on the floor). Both pass the stage drafts'
+seam and contrast budgets.
+
+### Balance and pacing
+
+The endgame rows (`tools/sim/sim.lua`, appended after every other row) use evolved, limit-broken teams: every own member
+evolved (`*e`), limit-broken as far as the row's level needs (`limit = 10`), the squad's 4-star leader, its late recruit
+as the fifth member (Water Elemental, Thermaplugg, VanCleef, all evolved) and an adventurer. The economy model's teams
+arrive a level or two under each dungeon with one limit break each (Murloc seed 1: team L40.6 at Zul'Farrak, L43.6 at
+Maraudon) and win anyway, as #78 found the model plays above the sim's rows. The targets are
+`docs/research/pad_difficulty.md`'s late band: main stages 60 to 80%, Heroics 50 to 70, lead-ups 85 to 100. The filter is
+`"zul_farrak|maraudon|basilisk_pit|troll_graveyard|sacred_pool|foulspore_cavern|wicked_grotto|earth_song_falls"`. Win % and
+turns per win, Murloc / Kobold / Peon, 100 runs a row:
+
+| Row | Win % | Turns per win |
+|---|---|---|
+| Zul'Farrak's lead-ups (L40, L41, L41) | 100 everywhere | 5.6 to 9.9 |
+| Zul'Farrak L41 / L42 / L43 | 81 / 88 / 68, 78 / 91 / 72, 85 / 89 / 68 | 22.9 / 32.6 / 27.0 at L42 |
+| Zul'Farrak Heroic L43 | 67 / 65 / 54 | 24.0 / 30.7 / 27.5 |
+| Maraudon's lead-ups (L43, L44, L44) | 96 to 100 | 6.6 to 11.5 |
+| Maraudon L44 / L45 / L46 | 87 / 75 / 59, 88 / 75 / 61, 86 / 79 / 64 | 20.3 / 34.2 / 26.0 at L45 |
+| Maraudon Heroic L46 | 71 / 76 / 38 | 23.2 / 42.5 / 31.1 |
+
+Outside the bands, kept and named (100 runs, `DIAG=1` for the causes):
+
+- The Kobold squad's Zul'Farrak, 91 (11 over). It is the slowest squad there (32.6 turns) and the hardest to wear down: its
+  nine losses are four on Zum'rah's floor (big hits and attrition), four on Ukorz's (attrition) and one at the pool. A harder Ukorz would cost the
+  Murloc and Peon squads, who lose most of their runs on his floor, more than the Kobolds.
+- The Murloc squad's Maraudon, 88: inside the +15 its two-colour leader is allowed (Frost against a Nature dungeon).
+- The Peon squad's Maraudon Heroic, 38. It loses to attrition on floors 2 to 4, before Celebras: 15, 17 and 10 of its 62
+  losses. Foul Waters' lasting water costs it about 11 points after him (49 with the water clean again, but the Murloc squad
+  then wins 84); the Heroic keeps the lasting water as its twist.
+
+Every older row of `bash tools/sim/par.sh 30 160` (530) is byte-identical to the base commit's.
+
+How it got there, from the first skeleton (every enemy new, so the content numbers moved):
+
+- Zum'rah acted every turn and killed most runs on floor 3; he acts every two turns now. Ukorz lost the enrage he had at 30%
+  (his ATK is 1,950, from 2,500) and Ruuzlu became Shadow (Frost made the Kobold squad's last floor easy). The Shadowhunter,
+  the Dead Hero and Velratha left Frost so Fire is not doubled on three floors.
+- The stairs came down from four waves to three, and only Nekrum takes the boss scale, to bring the turns down to the late
+  band's 25 to 40.
+- Maraudon's Peon squad died on Vyletongue's floor to attrition and poison: Vyletongue acts every two turns, his satyr stands
+  alone, Putrid Breath and Toxic Bolt poison for 0.3 of ATK, and Theradras hits softer. Razorlash became Fire so the
+  dungeon is not all Nature.
+- The first Foul Waters turned two orbs a move and the Heroic read 82 / 45 / 33: it now keeps one orb a move going after
+  Celebras is free, at x1.05 / x1.05. Zul'Farrak's Heroic is x1.06 / x1.06 on top of Scorching Sands. Halving the Heal orbs
+  (Westfall's rate) left the Peon squad at 38 (it lost 30 runs on Ukorz's floor); with three quarters it reads 67 / 65 / 54,
+  and with no change to the Heal orbs 72 / 79 / 59.
+
+**Hours.** The economy model (`bash scripts/lua.sh tools/qa/review78_economy.lua <squad> 30x1 <seed>`, thirty one-hour
+sessions, the ordinary player), the play hour of each main stage's first clear, seeds 1 to 4:
+
+| Squad, row (target) | Seed 1 | Seed 2 | Seed 3 | Seed 4 |
+|---|---|---|---|---|
+| Murloc: Uldaman, Zul'Farrak (20 to 24), Maraudon (24 to 28) | 16.52, 19.70, 23.20 | 16.62, 19.85, 24.42 | 19.27, 25.40, 29.40 | 17.18, 19.87, 23.12 |
+| Kobold: the same | 20.79, 23.65, 29.80 | 20.25, 22.93, 27.10 | 19.66, 24.37, 30.17 | 19.00, 22.15, 26.78 |
+| Peon: the same | 17.27, 21.00, 23.95 | 17.02, 21.18, 25.02 | 19.80, 23.13, 27.73 | 16.64, 19.91, 22.17 |
+
+Zul'Farrak is in its band on seven runs of twelve; the four early ones (19.7 to 19.9) follow an early Uldaman (16.5 to 17.2),
+and the two late ones are Kobold 3 (24.37) and Murloc 3 (25.40, after a late Cathedral at 16.61). Maraudon is in on five; early on four
+(22.2 to 24.0, the same fast seeds and Peon 1), late on three (29.4 to 30.2, after a late Uldaman or Zul'Farrak); every run
+clears it by hour 30.2. The model tries a main
+stage a level under it and reaches Zul'Farrak at about level 41, so Maraudon at 46 left three of twelve runs without a clear
+by hour 30; at 45 (its lead-ups 43, 44, 44, its Heroic 46) the gap from Zul'Farrak to Maraudon is 2.3 to 6.2 hours. The
+replay XP the model farms between them is the Cathedral's until the team is 43, then Zul'Farrak's main stage (560 a floor
+and 1,200 for Ukorz, so about 5,100 a run against Uldaman's 3,180). Uldaman's own hours here differ from the
+"Wave 9 balance" table on some seeds (Murloc 3: 19.27 against 17.59). That run was not repeated at the base commit; the most
+likely cause is the five new recruits changing the model's draws and contracts, so read the endgame rows against the
+Uldaman hour on the same line.
 
 ## The Innkeeper's Ledger and holiday events (#73)
 

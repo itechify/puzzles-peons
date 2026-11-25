@@ -81,6 +81,8 @@ DUNGEONS = ["deadmines", "elwynn", "westfall", "shadowfang", "blackfathom", "gno
             "scarlet_graveyard", "scarlet_library", "scarlet_armory", "scarlet_cathedral",
             # #86: the Downs' frozen crypt and the Titan vault
             "razorfen_downs", "uldaman",
+            # #91: the endgame, Zul'Farrak's desert city and Maraudon's crystal caves
+            "zul_farrak", "maraudon",
             # #88: the zones for levels 25 to 40 (Content/ZonesC.lua, Content/ZonesD.lua)
             "hillsbrad", "arathi", "stranglethorn", "ashenvale", "stonetalon", "thousand_needles"]
 
