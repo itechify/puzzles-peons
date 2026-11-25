@@ -836,7 +836,8 @@ in the Book, at UI scale 1.0 and 0.64. Scenario `zones88` opens the six zones an
 - [ ] The Eastern Kingdoms strip shows eight icons and the Kalimdor strip five, without crowding or a "+N".
 - [ ] The zone icons `Achievement_Zone_HillsbradFoothills`, `_ArathiHighlands_01`, `_Stranglethorn_01`, `_Stonetalon_01`,
       `_Ashenvale_01` and `_ThousandNeedles_01` show on the cards and strips.
-- [ ] New meshes render, frame and animate (stand, attack, cast, death): the Thistlefur furbolgs (furbolg.m2), Sharptalon
+- [ ] New meshes render, frame and animate (stand, attack, cast, death): Colonel Kurzen (humanmalewarriorheavy.m2), the
+      Thistlefur furbolgs (furbolg.m2), Sharptalon
       (hippogryph.m2), Akkrilus (doomguard.m2), the Bloodsail Swashbuckler (humanmalepirateswashbuckler.m2), and the Goblin
       and Gnome Racers (goblinrocketcar.m2 and gnomerocketcar.m2, vehicles that may have no attack animation).
 - [ ] HD humanoids load their outfits rather than a bare body: the Syndicate (Durnholde, Stromgarde), the Kurzen rebels, the
@@ -844,7 +845,7 @@ in the Book, at UI scale 1.0 and 0.64. Scenario `zones88` opens the six zones an
       druids, Gerenzo Wrenchwhistle (gnome), the Venture Co. and pit crew goblins, Captain Keelhaul and Verifonix (goblins),
       and Harb Foulmountain (tauren). Fleet Master Firallon wears the shipped pirate captain display.
 - [ ] The six painted stages keep hit numbers, names and intents readable and join without a seam while walking floors.
-- [ ] The Shimmering Flats: the start orb is marked before the first move on floors 1 and 3, its hint shows once, and the
+- [ ] The Shimmering Flats: the start orb is marked before the first move on floors 1 and 3 (every seed), its hint shows once, and the
       racers' spinning cells and the nitro's shorter timer read clearly. The Gurubashi Arena: Keelhaul's powder kegs land on
       his entry and their fuse counts are readable.
 - [ ] The longest headers fit at UI scale 0.64: "Thousand Needles: The Shimmering Flats", "Stonetalon Mountains: Stonetalon

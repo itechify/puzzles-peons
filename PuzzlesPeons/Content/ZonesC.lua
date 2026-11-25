@@ -10,7 +10,8 @@ local ADDON, ns = ...
 -- except where DESIGN.md "Lore liberties" says otherwise (Lady Zephris on the Eastern Strand, Jimmy the Bleeder in
 -- Durnholde, Geomancer Flintdagger in Drywhisker Gorge, and the Bloodsail captains in the Gurubashi Arena).
 -- Displays: every enemy has its own row in tools/extract/dungeon_assets.json, the NPC's Classic ModelId1, verified by
--- tools/extract/build_assets.py. New meshes: the Bloodsail Swashbuckler's pirate model. The Syndicate, Kurzen, Dun Garok,
+-- tools/extract/build_assets.py. New meshes: the Bloodsail Swashbuckler's pirate model and Colonel Kurzen's heavy armor.
+-- The Syndicate, Kurzen, Dun Garok,
 -- Witherbark, Bloodscalp and Bloodsail humanoids are HD character models (a client check).
 -- Colours: an enemy's colour follows its Classic spells (spell_template's school) where it has one; physical fighters take
 -- their kind's colour (murlocs and naga Frost, ogres Nature, rogues Shadow, raptors Fire) and are spread over the colours
@@ -333,8 +334,8 @@ ns.Dungeons.arathi = {
     { main = true, name = "Stromgarde Keep" },
   },
   floors = {
-    { pool = { "syndicate_prowler", "syndicate_conjuror" }, count = { 2, 2 } },
-    { elite = "kovork", pool = { "boulderfist_mauler", "boulderfist_magus" }, count = { 1, 1 } },
+    { pool = { "syndicate_prowler", "syndicate_conjuror", "boulderfist_mauler" }, count = { 2, 2 } },
+    { elite = "kovork", pool = { "boulderfist_magus" }, count = { 1, 1 } },
     { boss = "lord_falconcrest", adds = { "syndicate_prowler" } },
   },
   rewards = { floorXp = 23, bossXp = 32, firstClearXp = 38, floorGold = 68, bossGold = 162, firstClearGold = 344 },

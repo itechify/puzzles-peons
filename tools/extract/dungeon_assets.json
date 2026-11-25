@@ -2146,6 +2146,7 @@
     "ladyZephris": "#88: the Daggerspine siren display (siren.m2), placed on the Eastern Strand.",
     "tornFinTidehunter": "#88: the Murloc Tidehunter display (1079) under its Hillsbrad name.",
     "tornFinMuckdweller": "#88: Cookie's display (1305) under its Hillsbrad name.",
-    "gravelsnoutSurveyor": "#88: the Gravelsnout Surveyor's own display (774), already shipped for another kobold."
+    "gravelsnoutSurveyor": "#88: the Gravelsnout Surveyor's own display (774), already shipped for another kobold.",
+    "colonelKurzen": "#88: humanmalewarriorheavy.m2, a new mesh (Kurzen's Compound). Framing and animations need a client check."
   }
 }

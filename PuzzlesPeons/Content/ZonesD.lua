@@ -337,10 +337,10 @@ ns.Dungeons.thousand_needles = {
     },
     { main = true, name = "The Shimmering Flats" },
   },
-  -- The twist stage: a race. The pit crews and the Goblin Racer mark the starting line on spawn.
+  -- The twist stage: a race. The pit crew (floor 1, crewmen only) and the Goblin Racer (floor 3) mark the starting line on spawn.
   floors = {
-    { pool = { "goblin_pit_crewman", "sparkleshell_borer" }, count = { 2, 2 } },
-    { elite = "vile_sting", pool = { "sparkleshell_borer", "goblin_pit_crewman" }, count = { 1, 1 } },
+    { pool = { "goblin_pit_crewman" }, count = { 2, 2 } },
+    { elite = "vile_sting", pool = { "sparkleshell_borer" }, count = { 1, 1 } },
     { boss = "goblin_racer", adds = { "gnome_racer" } },
   },
   rewards = { floorXp = 22, bossXp = 31, firstClearXp = 37, floorGold = 65, bossGold = 156, firstClearGold = 332 },

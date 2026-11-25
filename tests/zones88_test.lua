@@ -134,6 +134,7 @@ T.test("zones 25-40: the Shimmering Flats is a race: the starting line lands on 
   T.eq(ns.EnemyActions.spinning_wheels.action, "spinners")
   T.eq(ns.EnemyActions.nitro_boost.action, "haste")
   T.eq(ns.Enemies.goblin_pit_crewman.preemptive, "starting_line")
+  T.eq(flats.floors[1].pool, { "goblin_pit_crewman" }, "floor 1 is the pit crew alone, so the line is always marked")
   T.eq(ns.Enemies.goblin_racer.preemptive, "starting_line")
   T.eq(flats.floors[1].pool[1], "goblin_pit_crewman")
   T.eq(flats.floors[3].boss, "goblin_racer")
@@ -148,6 +149,11 @@ T.test("zones 25-40: the Shimmering Flats is a race: the starting line lands on 
   T.eq(run.stage, nil, "the main stage")
   T.ok(type(run.startCell) == "number", "the starting line is marked on turn one")
   T.ok(Board.canStartFrom(run.board, run.startCell), "on an orb a move can start from")
+  for seed = 1, 40 do
+    Game.abandonRun(db); Game.ackResult(db)
+    local r = assert(Game.startRun(db, "thousand_needles", 100 + seed))
+    T.ok(type(r.startCell) == "number", "seed " .. (100 + seed) .. " marks the line")
+  end
   -- The last floor's racers carry the wheels (spinners) and the nitro (haste).
   local function has(key, action)
     for _, a in ipairs(ns.Enemies[key].pattern) do if a == action then return true end end
@@ -170,6 +176,19 @@ T.test("zones 25-40: one or two 2-star recruits each, from an enemy of their col
       T.eq(c.attr, e.attr, key .. " keeps its enemy's colour")
       T.eq(c.icon, e.icon, key .. " wears its enemy's portrait")
       T.eq(ns.Book.dungeonGroups(key), { z }, key .. " is listed under " .. z)
+      -- Its enemy spawns on every run of its stage (alone in its pool, or a boss floor's add), at the base 15%.
+      local place = ns.Book.places(newDb().profile, key)[1]
+      T.eq({ place.dungeon, place.base }, { z, 0.15 }, key .. "'s place and base chance")
+      local spec = Stages.get(z, place.stage) or Stages.main(z)
+      local always = false
+      for _, f in ipairs(spec.floors) do
+        for _, a in ipairs(f.adds or {}) do if a == key then always = true end end
+        if f.pool and #f.pool == 1 and f.pool[1] == key then always = true end
+        if f.pool and f.count and f.count[1] >= #f.pool then
+          for _, k in ipairs(f.pool) do if k == key and #f.pool == 1 then always = true end end
+        end
+      end
+      if key ~= "dun_garok_priest" and key ~= "xavian_hellcaller" then T.ok(always, key .. " spawns on every run") end
       -- Leader skills stay plain x1.5 attribute leads.
       local atk = 1
       for _, eff in ipairs(ns.Leaders[c.leader].effects) do atk = atk * (eff.atk or 1) end

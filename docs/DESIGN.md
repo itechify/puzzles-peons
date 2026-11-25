@@ -2961,29 +2961,30 @@ after the last chain dungeon below its first stage, as `tests/zones_test.lua` ch
   and Fleet Master Firallon with a Swashbuckler and a Warlock. Keelhaul rolls three powder kegs onto the board as he enters
   (bombs, the Gnomeregan rule), and Firallon enrages at half HP. Each boss fights at x0.55 to x0.65 HP and ATK and the
   pirates at x0.7, so the four fights take 10 to 15 moves together.
-- **The Shimmering Flats** (Thousand Needles' last stage) is a race on the Mirage Raceway. The Goblin Pit Crewmen on the first
-  floor and the Goblin Racer on the last mark the starting line as they enter, so the first move must start on a marked orb
+- **The Shimmering Flats** (Thousand Needles' last stage) is a race on the Mirage Raceway. The Goblin Pit Crewmen (the whole first
+  floor) and the Goblin Racer on the last mark the starting line as they enter, so the first move must start on a marked orb
   (the forced-start rule, on spawn). The racers then spin three cells (spinners) and hit the nitro (a shorter move timer for
   two moves). Vile Sting waits under the grandstand on the second floor.
 - **No new rule.** Both stages use existing enemy actions. The one-time hints for forced starts, spinners and bombs are keyed
   on the action, so they show outside Heroic too.
 - **Enemies.** 81 definitions, each on its NPC's own Classic display (`tools/extract/dungeon_assets.json`, verified by
   `build_assets.py`). New meshes, all client checks: the Thistlefur furbolgs, Sharptalon (hippogryph), Akkrilus (doomguard),
-  the Bloodsail Swashbuckler's pirate model and the two rocket cars. The Syndicate, Kurzen, Dun Garok, Witherbark,
+  Colonel Kurzen (heavy-armored human), the Bloodsail Swashbuckler's pirate model and the two rocket cars. The Syndicate, Kurzen, Dun Garok, Witherbark,
   Bloodscalp, Bloodsail, Cenarion and Severed humanoids and Harb Foulmountain are HD character models.
 - **Colours** follow the rule above: a spell's school where the dump has one (Healing Wave Nature, Shadow Bolt Shadow, Frost
   Nova Frost, Fireball Fire, Holy Smite Holy), the kind's colour for physical fighters (murlocs and naga Frost, ogres Nature,
   rogues Shadow, raptors Fire), and the colours left where a stage would otherwise be one colour. Captain Ironhill, the
   Syndicate Watchman, the Kurzen Jungle Fighter, the Cenarion Caretaker, the Thistlefur Avenger and the Gnome Racer are Frost.
   Colonel Kurzen, Jimmy the Bleeder and the Xavian Rogue are Nature (their blades are poisoned). Lord Falconcrest, Fleet
-  Master Firallon, Nal'taszar (Arcane, which we do not have) and the Severed Keeper are Holy; Harb Foulmountain and
+  Master Firallon, Nal'taszar (its Chain Lightning and Chain Burn would make the Peak Nature and Shadow) and the Severed
+  Keeper are Holy; Harb Foulmountain and
   Sharptalon are Fire.
 - **Lore liberties.** Lady Zephris, a Daggerspine siren of the Dun Garok coast, ends the Eastern Strand. Jimmy the Bleeder, a
   Syndicate rare near Tarren Mill, holds Durnholde. Geomancer Flintdagger, a Hammerfall rare, leads the Drywhisker Gorge
   kobolds. Captain Keelhaul and Fleet Master Firallon bring their Bloodsail crews from Booty Bay into the arena. Oakpaw, an
   Ashenvale furbolg rare, leads Thistlefur Village, and Akkrilus, called up by the satyrs, holds Satyrnaar. The Goblin
   Racer and Gnome Racer, harmless in Classic, race against you.
-- **XP.** A stage pays 94 to 168 XP by floors and first clear (the Kraul's lead-up stages pay about 600), and all 20 first
+- **XP.** A stage pays 94 to 168 XP by floors and first clear (the Kraul's lead-up stages pay about 600), and all 19 first
   clears together pay 2,120, under a tenth of the 21,600 that level 24 asks. Gold sits near the Kraul's stages: 520 to 820
   a first clear.
 - **Candles.** 25 once: 1 per stage and 1 more for each zone (Hillsbrad, Arathi, Stonetalon, Ashenvale and Thousand Needles 4,
@@ -3006,7 +3007,7 @@ recheck against the Scarlet Monastery, Razorfen Downs and Uldaman (#85, #86).
 | Durnholde Keep L28 | 100 / 100 / 97 | 5.9 to 9.6 |
 | Witherbark Village L31 | 100 / 100 / 100 | 4.4 to 5.3 |
 | Drywhisker Gorge L33 | 100 / 100 / 100 | 4.2 to 6.2 |
-| Stromgarde Keep L36 | 100 / 93 / 97 | 7.0 to 9.3 |
+| Stromgarde Keep L36 | 100 / 97 / 97 | 7.0 to 10.2 |
 | Kurzen's Compound L31 | 100 / 100 / 100 | 4.1 to 5.8 |
 | Zul'Kunda L34 | 100 / 100 / 97 | 4.3 to 6.9 |
 | Mosh'Ogg Ogre Mound L37 | 100 / 97 / 97 | 4.5 to 6.4 |
@@ -3019,7 +3020,7 @@ recheck against the Scarlet Monastery, Razorfen Downs and Uldaman (#85, #86).
 | Satyrnaar L30 | 100 / 100 / 100 | 6.0 to 9.1 |
 | The Screeching Canyon L29 | 100 / 100 / 100 | 3.4 to 6.7 |
 | The Weathered Nook L31 | 100 / 100 / 97 | 3.3 to 7.3 |
-| The Shimmering Flats L33 | 100 / 100 / 100 | 6.8 to 10.5 |
+| The Shimmering Flats L33 | 100 / 100 / 100 | 6.4 to 10.7 |
 
 The first draft lost the arena 40 to 53% of the time and Rok'Alim's and Roloch's stages up to 27%. The arena's bosses then
 dropped to x0.55 to x0.65 (x0.7 for the pirates) and Keelhaul's kegs to x0.5 ATK; Rok'Alim took x0.85, Roloch x0.75 and

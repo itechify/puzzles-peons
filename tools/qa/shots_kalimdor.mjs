@@ -34,6 +34,8 @@ for (const scale of [1, 0.64]) {
       await h.shot(`home-barrens-locked-${scale}`);
       await h.lua('PP_NS.db.profile.dungeons.westfall.clears = 1; PP_NS.UI.Refresh(); return 1');
       await h.wheel(`${HOME}.list`, -1, 8);
+      await h.lua(`${HOME}:ShowCard("barrens"); return 1`); // #88: Kalimdor's list now ends on Thousand Needles
+      await h.adv(300);
       const cell = await h.lua(`for i, c in ipairs(${HOME}.list.cells) do
         if c:IsShown() and c.key == "barrens" then return i end end`);
       if (h.expect(!!cell, 'the Barrens card is visible')) {
