@@ -1378,6 +1378,132 @@
       "icon": "razorfenIdol",
       "npc": 4842,
       "display": 6102
+    },
+    {
+      "key": "tutenKash",
+      "name": "Tuten'kash",
+      "icon": "cryptFiend",
+      "npc": 7355,
+      "display": 7845
+    },
+    {
+      "key": "mordreshFireEye",
+      "name": "Mordresh Fire Eye",
+      "icon": "mordreshFireEye",
+      "npc": 7357,
+      "display": 8055
+    },
+    {
+      "key": "glutton",
+      "name": "Glutton",
+      "icon": "glutton",
+      "npc": 8567,
+      "display": 7864
+    },
+    {
+      "key": "amnennar",
+      "name": "Amnennar the Coldbringer",
+      "icon": "amnennar",
+      "npc": 7358,
+      "display": 7971
+    },
+    {
+      "key": "witheredQuilguard",
+      "name": "Withered Quilguard",
+      "icon": "witheredQuilguard",
+      "npc": 7329,
+      "display": 11383
+    },
+    {
+      "key": "witheredSpearhide",
+      "name": "Withered Spearhide",
+      "icon": "witheredSpearhide",
+      "npc": 7332,
+      "display": 11385
+    },
+    {
+      "key": "witheredBattleBoar",
+      "name": "Withered Battle Boar",
+      "icon": "boar",
+      "npc": 7333,
+      "display": 6121
+    },
+    {
+      "key": "revelosh",
+      "name": "Revelosh",
+      "icon": "revelosh",
+      "npc": 6910,
+      "display": 5945
+    },
+    {
+      "key": "ironaya",
+      "name": "Ironaya",
+      "icon": "ironaya",
+      "npc": 7228,
+      "display": 6089
+    },
+    {
+      "key": "obsidianSentinel",
+      "name": "Obsidian Sentinel",
+      "icon": "obsidianSentinel",
+      "npc": 7023,
+      "display": 5285
+    },
+    {
+      "key": "ancientStoneKeeper",
+      "name": "Ancient Stone Keeper",
+      "icon": "ancientStoneKeeper",
+      "npc": 7206,
+      "display": 10798
+    },
+    {
+      "key": "galgannFirehammer",
+      "name": "Galgann Firehammer",
+      "icon": "galgannFirehammer",
+      "npc": 7291,
+      "display": 6059
+    },
+    {
+      "key": "grimlok",
+      "name": "Grimlok",
+      "icon": "grimlok",
+      "npc": 4854,
+      "display": 11165
+    },
+    {
+      "key": "archaedas",
+      "name": "Archaedas",
+      "icon": "archaedas",
+      "npc": 2748,
+      "display": 5988
+    },
+    {
+      "key": "stoneGuardian",
+      "name": "Stone Guardian",
+      "icon": "stoneGuardian",
+      "npc": 6560,
+      "display": 8395
+    },
+    {
+      "key": "stoneSteward",
+      "name": "Stone Steward",
+      "icon": "stoneSteward",
+      "npc": 4860,
+      "display": 2234
+    },
+    {
+      "key": "stonevaultBrawler",
+      "name": "Stonevault Brawler",
+      "icon": "stonevaultBrawler",
+      "npc": 4855,
+      "display": 11166
+    },
+    {
+      "key": "shadowforgeDigger",
+      "name": "Shadowforge Digger",
+      "icon": "shadowforgeDigger",
+      "npc": 4846,
+      "display": 6052
     }
   ],
   "icons": {
@@ -1476,7 +1602,28 @@
     "overlordRamtusk": "ability_butcher_cleave",
     "agathelos": "inv_giantboarmount_brown",
     "takkTheLeaper": "ability_hunter_raptorstrike",
-    "durotarThunderLizard": "ability_shaman_watershield"
+    "durotarThunderLizard": "ability_shaman_watershield",
+    "razorfenDowns": "inv_misc_bone_skull_02",
+    "uldaman": "inv_misc_stonetablet_01",
+    "cryptFiend": "ability_hunter_pet_spider",
+    "mordreshFireEye": "spell_fire_immolation",
+    "glutton": "spell_shadow_unholyfrenzy",
+    "amnennar": "achievement_boss_amnennar_the_coldbringer",
+    "witheredQuilguard": "inv_misc_bone_09",
+    "witheredSpearhide": "inv_spear_06",
+    "revelosh": "spell_nature_lightning",
+    "ironaya": "inv_misc_stonetablet_03",
+    "obsidianSentinel": "inv_misc_stonetablet_05",
+    "ancientStoneKeeper": "spell_nature_earthquake",
+    "galgannFirehammer": "inv_hammer_18",
+    "grimlok": "inv_spear_05",
+    "archaedas": "achievement_boss_archaedas",
+    "stoneGuardian": "inv_misc_stonetablet_04",
+    "stoneSteward": "inv_misc_stonetablet_02",
+    "stonevaultBrawler": "inv_mace_15",
+    "shadowforgeDigger": "inv_pick_03",
+    "amnennarPhylactery": "inv_misc_rune_07",
+    "platesOfUldaman": "inv_misc_stonetablet_11"
   },
   "sounds": {
     "nagaAggro": "sound/creature/naga/nagaaggro.ogg",
@@ -1506,7 +1653,8 @@
     "waterSplash": "sound/character/footsteps/enterwatersplash/enterwatermediuma.ogg",
     "electricShock": "sound/doodad/fx_electricitysparkmedium_01.ogg",
     "leverMetal": "sound/doodad/g_levermetalcustom0.ogg",
-    "beholderEggBurst": "sound/doodad/fx_beholderegg_burst01.ogg"
+    "beholderEggBurst": "sound/doodad/fx_beholderegg_burst01.ogg",
+    "razorfenGong": "sound/doodad/g_gongtroll01.ogg"
   },
   "notes": {
     "leperGnome": "ModelId1 is the male variant; the reference also lists 6922, 6923 and 6924. This NPC is entry 1211, not the distinct Captured Leper Gnome.",
@@ -1567,6 +1715,24 @@
     "ladyAnacondra": "#76: nightelffemale_hd, the first night elf female display we ship. The HD humanoids need a client check.",
     "discipleOfNaralex": "#76: taurenmale_hd (the mesh of the Mr. Smite display). The HD humanoids need a client check.",
     "fangSerpent": "#76: a Druid of the Fang's serpent form wears the Deviate Moccasin's display (serpent.m2); the druid's own Serpent Form spell has no display row in the dump.",
-    "cobrahnSnakeForm": "#76: Lord Cobrahn's serpent form, the Classic NPC Cobrahn Snake Form."
+    "cobrahnSnakeForm": "#76: Lord Cobrahn's serpent form, the Classic NPC Cobrahn Snake Form.",
+    "tutenKash": "#86: Tuten'kash (Classic ModelId1).",
+    "mordreshFireEye": "#86: Mordresh Fire Eye (Classic ModelId1).",
+    "glutton": "#86: Glutton (Classic ModelId1).",
+    "amnennar": "#86: Amnennar the Coldbringer (Classic ModelId1).",
+    "witheredQuilguard": "#86: Withered Quilguard (Classic ModelId1).",
+    "witheredSpearhide": "#86: Withered Spearhide (Classic ModelId1).",
+    "witheredBattleBoar": "#86: Withered Battle Boar (Classic ModelId1).",
+    "revelosh": "#86: Revelosh (Classic ModelId1).",
+    "ironaya": "#86: Ironaya (Classic ModelId1).",
+    "obsidianSentinel": "#86: Obsidian Sentinel (Classic ModelId1).",
+    "ancientStoneKeeper": "#86: Ancient Stone Keeper (Classic ModelId1).",
+    "galgannFirehammer": "#86: Galgann Firehammer (Classic ModelId1). HD dwarf, verify in PlayerModel.",
+    "grimlok": "#86: Grimlok (Classic ModelId1).",
+    "archaedas": "#86: Archaedas (Classic ModelId1).",
+    "stoneGuardian": "#86: Stone Guardian (Classic ModelId1).",
+    "stoneSteward": "#86: Stone Steward (Classic ModelId1).",
+    "stonevaultBrawler": "#86: Stonevault Brawler (Classic ModelId1).",
+    "shadowforgeDigger": "#86: Shadowforge Digger (Classic ModelId1). HD dwarf, verify in PlayerModel."
   }
 }

@@ -70,7 +70,9 @@ DUNGEONS = ["deadmines", "elwynn", "westfall", "shadowfang", "blackfathom", "gno
             # #76: Wailing Caverns (Content/WailingCaverns.lua)
             "wailing_caverns",
             # #77: Kalimdor's zones and Razorfen Kraul
-            "durotar", "barrens", "razorfen_kraul"]
+            "durotar", "barrens", "razorfen_kraul",
+            # #86: the Downs' frozen crypt and the Titan vault
+            "razorfen_downs", "uldaman"]
 
 
 def wanted(key, only):

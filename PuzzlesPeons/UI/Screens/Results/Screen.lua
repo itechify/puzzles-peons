@@ -1231,9 +1231,10 @@ local function create(parent)
       -- A long name gives its short form ("Miner" for Kobold Miner) rather than run past the box (5% spare).
       local function label(done)
         local lead = done and Theme.Paint("goldBright", "Contract complete! ") or Theme.Paint("gold", "Contract: ")
-        for _, name in ipairs({ c.name, c.key and UI.Data.shortName(c.key) or c.name }) do
+        for _, name in ipairs({ c.name, c.short or c.name }) do
           box.text:SetText(lead .. name)
-          if (box.text:GetStringWidth() or 0) <= (box.text:GetWidth() or 0) * 0.95 then break end
+          local width = box.text.GetUnboundedStringWidth and box.text:GetUnboundedStringWidth() or box.text:GetStringWidth()
+          if (width or 0) <= (box.text:GetWidth() or 0) * 0.95 then break end
         end
         return box.text:GetText()
       end

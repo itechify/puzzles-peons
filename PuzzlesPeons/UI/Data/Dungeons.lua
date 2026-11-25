@@ -47,6 +47,17 @@ function D.dungeonName(key)
   return def and def.name or tostring(key or "?")
 end
 
+-- #86: the gong hint lasts until Tuten'kash has entered his floor.
+function D.gongWaiting(view)
+  local stage = ns.Stages.get(view.dungeon, view.stage)
+  local floor = stage and stage.floors[view.floor]
+  if not (floor and floor.gong) then return false end
+  for _, e in ipairs(view.enemies) do
+    if e.key == floor.boss then return false end
+  end
+  return true
+end
+
 -- What matters in a dungeon, in one sentence: the rule that beats the team, not the level number. A
 -- dungeon's own `advice` field wins when the content has one.
 local DUNGEON_ADVICE = {

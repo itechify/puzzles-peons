@@ -600,6 +600,14 @@ local function finishRun(db, result, events, opts)
 end
 Game._finishRun = finishRun
 
+-- #86: both move damage and direct-damage actives can call reinforcements.
+local function reinforce(db, rng, events, now, combos)
+  if ns.Run.reinforce(db.run, rng, events, combos)
+    and ns.Profile.markEnemiesSeen(db.profile, db.run.enemies) then
+    ns.Feats.commit(db, events, nil, now)
+  end
+end
+
 -- If every enemy is dead: floor clear, then the next floor or victory. Shared by moves and actives.
 local function advanceIfCleared(db, rng, events, now)
   local run = db.run
@@ -673,6 +681,7 @@ local function settleEffects(db, rng, events, after, now)
   ns.Combat.checkThresholds(run, events)
   trackStats(run, events)
   local mark = #events
+  reinforce(db, rng, events, now)
   local cleared = advanceIfCleared(db, rng, events, now)
   if db.run then trackStats(db.run, events, mark + 1) end
   if not cleared then
@@ -1038,6 +1047,7 @@ function Game.submitMove(db, path, now, opts)
   end
   Game.tickSong(run, events) -- #76: Naralex's Awakening (a no-op on every floor without the song)
   local mark = #events
+  reinforce(db, rng, events, now, res.combos)
   advanceIfCleared(db, rng, events, now)
   if db.run then
     trackStats(db.run, events, mark + 1) -- preemptive actions on the next floor

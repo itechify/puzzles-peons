@@ -67,7 +67,9 @@ local I = "Interface\\Icons\\"
 -- profile that is already past it.
 -- #77: Razorfen Kraul (Content/Kalimdor.lua) follows the Stockade. Profile.repair opens it for players already past it.
 ns.DungeonOrder = { "elwynn", "westfall", "ragefire", "deadmines", "shadowfang", "wailing_caverns", "blackfathom", "stockade",
-  "razorfen_kraul", "gnomeregan", "proving_grounds" }
+  "razorfen_kraul", "gnomeregan",
+  "razorfen_downs", "uldaman", -- #86: appended here until the Scarlet Monastery wings are merged.
+  "proving_grounds" }
 
 -- Medal ids in display order, and their names.
 ns.MedalOrder = { "cleared", "swift", "restricted" }
@@ -554,7 +556,7 @@ ns.Dungeons = {
         rewards = { floorXp = 100, bossXp = 150, firstClearXp = 190, floorGold = 48, bossGold = 140, firstClearGold = 340 } },
       { main = true },
     },
-    unlock = nil,
+    unlock = "razorfen_downs", -- #86: move this link behind Scarlet Monastery at integration.
     rewards = { floorXp = 260, bossXp = 480, firstClearXp = 1000, floorGold = 75, bossGold = 280, firstClearGold = 1000,
                 trophy = "thermaplugg_gyro_core" },
     medals = {
@@ -579,7 +581,7 @@ ns.Dungeons = {
   -- Blackfathom still follows Shadowfang as before. Five floors of Shadowfang enemies: no new models or
   -- abilities. Every victory is scored (Core/Ranked.lua) and ranked; the scores are not tuned to the sim yet.
   proving_grounds = {
-    name = "The Proving Grounds", zone = "Stormwind", order = 11, -- #76, #77
+    name = "The Proving Grounds", zone = "Stormwind", order = 13, -- #86
     recommended = 19,
     blurb = "A training yard where every recruit is timed and scored. Win to earn a rank from C up to S.",
     advice = "Your rank comes from your score: fewer turns, bigger combos, more damage dealt and HP left at the end.",

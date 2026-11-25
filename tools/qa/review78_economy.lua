@@ -497,8 +497,7 @@ local function choose(clock)
     chain = { dungeon = frontier, stage = ns.Stages.runKey(s), kind = s.main and "chain main" or "chain stage",
       level = s.recommended or 1, id = frontier .. ":" .. tostring(s.key) }
     local lost = blocked[chain.id]
-    -- The rule on the model's own chain stage: the line has no frontier at the end of the chain (a dungeon whose clear
-    -- opens nothing new), and there the model still waits until the team is within a level.
+    -- Use the Next line's level gate, including the last main stage (#86). Keep the fallback for model-only frontiers.
     local far = ctx.frontier and ns.Goals.farBehind(ctx) or (ctx.level < chain.level - 1)
     if not far and not (lost and tl < lost + 0.5) then return chain end
     leaveWhy = far and "behind" or "lost"
@@ -761,6 +760,9 @@ local HOUR_TARGETS = {
   { "Wailing Caverns", { "wailing_caverns" } },
   { "Blackfathom Deeps and the Stockade", { "blackfathom", "stockade" }, 6, 9 },
   { "Gnomeregan and Razorfen Kraul", { "gnomeregan", "razorfen_kraul" }, 9, 13 },
+  -- #86: the target assumes the four Scarlet Monastery wings are in the chain.
+  { "Razorfen Downs", { "razorfen_downs" }, 16, 19 },
+  { "Uldaman", { "uldaman" }, 17, 20 },
 }
 print("hour table (first clear of each main stage, play hours; target from DESIGN.md \"Pacing targets\"):")
 for _, row in ipairs(HOUR_TARGETS) do

@@ -280,12 +280,13 @@ function D.result()
     end
   end
 
-  -- The contract this run advanced: { key, name, need, from, progress, gained, completed, recruit }.
+  -- The contract this run advanced: { key, name, short, need, from, progress, gained, completed, recruit }.
   -- The core reports where the progress stands and how much this run added (the victory and one per new
   -- medal); a result without `gained` gets the same sum worked out here.
   local contract = type(r.contract) == "table" and r.contract or nil
+  local contractDef = contract and contract.key and D.def(contract.key)
   local contractRecruit = nil
-  if contract and contract.key and D.def(contract.key) then
+  if contractDef then
     -- math.floor by name: `floor` is this function's local for the run's floor number.
     local need = max(1, math.floor(tonumber(contract.need) or 1))
     local progress = max(0, min(need, math.floor(tonumber(contract.progress) or 0)))
@@ -295,7 +296,8 @@ function D.result()
     local victoryGain = out.heroic and out.heroic.contractGain or 1
     local gained = tonumber(contract.gained) or (victoryGain + #out.medals)
     local from = max(0, min(progress, progress - gained))
-    out.contract = { key = contract.key, name = D.name(contract.key), need = need, from = from,
+    out.contract = { key = contract.key, name = D.name(contract.key),
+      short = contractDef.short or D.shortName(contract.key), need = need, from = from,
       progress = progress, gained = progress - from, completed = completed, victoryGain = victoryGain }
     if completed and type(contract.recruit) == "table" then
       contractRecruit = contract.recruit

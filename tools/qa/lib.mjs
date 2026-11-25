@@ -548,7 +548,9 @@ export class QA {
     const find = () => this.lua1(`for i, row in ipairs(${H}.list.cells) do if row:IsVisible() and row.key == "${key}" then return i end end return nil`);
     let idx = find();
     if (idx) return idx;
-    for (let k = 0; !idx && k < 12; k++) {
+    // #86: a grouped list can put the first zone more than twelve rows away.
+    const rows = this.lua1(`return #${H}.list.items`);
+    for (let k = 0; !idx && k < rows; k++) {
       const dir = this.lua1(`local l = ${H}.list
         for i, d in ipairs(l.items) do if PP_NS.UI.Data.dungeonKey(d) == "${key}" then return (i - 1 < l.offset) and 1 or -1 end end return 0`);
       if (!dir || !this.wheel(`${H}.list`, dir)) break;

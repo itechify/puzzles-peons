@@ -71,6 +71,7 @@ Content\Kalimdor.lua
 Content\Events.lua
 Content\TeamBadges.lua
 Content\Evolutions.lua
+Content\DownsUldaman.lua
 Content\EvolutionSkills.lua
 Content\Shop.lua
 Content\Quartermaster.lua

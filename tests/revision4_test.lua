@@ -89,7 +89,8 @@ end
 T.test("content: every dungeon has a Heroic version with the DESIGN numbers and a modifier", function()
   local keys = { elwynn = "blightSkyfall", westfall = "scorched", deadmines = "fog", shadowfang = "bloodmoon",
     blackfathom = "tide", gnomeregan = "fallout", ragefire = "restless", stockade = "bloodmoon",
-    wailing_caverns = "fog", razorfen_kraul = "bloodmoon" } -- #76, #77
+    wailing_caverns = "fog", razorfen_kraul = "bloodmoon",
+    razorfen_downs = "fallout", uldaman = "earlyGuardians" } -- #86
   for _, d in ipairs(chainOrder()) do
     local h = ns.Dungeons[d].heroic
     T.ok(type(h) == "table", d)
@@ -188,15 +189,15 @@ T.test("stats: every enemy has HP x hpMult and ATK x atkMult at spawn, and inten
       local normal, heroic = heroicDb(), heroicDb()
       Game.startRun(normal, d, seed)
       Game.startRun(heroic, d, seed, { heroic = true })
-      local f = 1
       while normal.run and heroic.run do
+        local f = heroic.run.floor
         local fs = spec.floors[f]
         -- floor 1 picks match; later ones may not (Heroic Elwynn's skyfall shifts the RNG stream)
         if f == 1 then T.eq(#heroic.run.enemies, #normal.run.enemies, d .. " same picks") end
         for i, e in ipairs(heroic.run.enemies) do
           if f == 1 then T.eq(e.key, normal.run.enemies[i].key) end
           local def = ns.Enemies[e.key]
-          local scale = (fs.boss == e.key) and 1 or (fs.scale or 1)
+          local scale = (fs.boss == e.key) and (fs.bossScale or 1) or (fs.scale or 1)
           T.eq(e.maxHp, math.floor(def.hp * scale * spec.heroic.hpMult + 0.5), d .. " " .. e.key .. " hp")
           T.eq(e.atk, math.floor(def.atk * scale * spec.heroic.atkMult + 0.5), d .. " " .. e.key .. " atk")
           T.ok(e.hp == e.maxHp or e.hp < e.maxHp, "hp")
@@ -209,7 +210,6 @@ T.test("stats: every enemy has HP x hpMult and ATK x atkMult at spawn, and inten
         -- the floorStart copy carries the same numbers
         winFloor(normal)
         winFloor(heroic)
-        f = f + 1
       end
     end
   end

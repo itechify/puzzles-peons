@@ -158,6 +158,13 @@ local HINTS = {
   -- #77: explain the Kraul's walls before the first one appears.
   { key = "razorfen_kraul", text = "Thorn walls block your drag path for two moves. Orbs behind them can still fall and match.",
     when = function(_, _, run) return run ~= nil and run.dungeon == "razorfen_kraul" and run.floor == 1 end },
+  -- #86: the gong can be rung while the sentry is still on the floor.
+  { key = "razorfen_gong", text = "Match 5 or more Holy orbs in one set. The gong calls Tuten'kash early and adds bonus gold.",
+    when = ns.UI.Data.gongWaiting },
+  { key = "archaedas_guardians", text = "Archaedas wakes his guardians as his health falls. Clear the whole room to win.",
+    when = function(vm)
+      for _, e in ipairs(vm.enemies) do if e.key == "archaedas" then return true end end
+    end },
   -- Revision 5 (Shadowfang Keep). These come first: what they explain lasts a move or two.
   { key = "phased", text = "An enemy that is out of reach can't be hit or targeted. It still counts down, so heal, shield or attack another enemy.",
     when = function(vm)
