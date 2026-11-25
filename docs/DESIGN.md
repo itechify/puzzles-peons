@@ -851,7 +851,7 @@ Razorfen Downs and Uldaman (#86) add 20: two first clears (6), eight medals (8) 
 Zul'Farrak and Maraudon (#91) add the same 20: two first clears (6), eight medals (8) and six lead-up stages (6).
 The Sunken Temple and Blackrock Depths (#92) add 21: two first clears (6), eight medals (8) and seven lead-up stages (7).
 Old profiles that cleared the predecessor find the next dungeon open and can still earn every first clear in it.
-The addon can pay up to 59 per week: 40 from the twenty Heroics, 14 from the first win of each day, 1 from a new Proving Grounds best, 3 from bounties and 1 from the Innkeeper's Ledger (#73). In a week with a holiday event live it can pay up to 4 more, one event's stages (up to 8 on the few days two festivals overlap); each event pays its 4 once per event year, 36 a year for the nine (#73's three and #94's six, see "Six more holidays").
+The addon can pay up to 61 per week: 40 from the twenty Heroics, 14 from the first win of each day, 1 from a new Proving Grounds best, 3 from bounties, 1 from the Innkeeper's Ledger (#73) and 2 from the Ranking Tournament (#93: an A and an S grade). In a week with a holiday event live it can pay up to 4 more, one event's stages (up to 8 on the few days two festivals overlap); each event pays its 4 once per event year, 36 a year for the nine (#73's three and #94's six, see "Six more holidays").
 The ledger and the events repeat, so they add nothing to the one-time total above. Release and the Quartermaster (#74)
 add no Candles at all: they pay and spend Commendations, a currency of their own. So the totals after wave 6 were 123 once
 and 35 a week; with Wailing Caverns (#76) and Razorfen Kraul (#77) they were 153 once and 39 a week. Wave 9 makes them 233 once

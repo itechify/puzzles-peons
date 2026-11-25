@@ -11896,21 +11896,23 @@ scenario('tournament93text', "RANKING TOURNAMENTS (#93), the longest texts: the 
   qa.check(qa.lua1(`return ${HOME}.tournamentPanel:IsShown()`) === true, 'the panel shows the longest week');
   const weekLine = plain(qa.lua1(`return ${HOME}.tournamentPanel.week:GetText()`));
   qa.check(!weekLine.endsWith('...'), `the longest week line keeps the boss's whole name (${weekLine})`);
-  // A One family week with a mixed team: five offenders, two named on the line.
-  const ofam = qa.lua1(`local T = PP_NS.Tournament; local t0 = ${t0}
-    for i = 0, 200 do local t = t0 + i * 604800; if T.build(T.week(nil, t).id).rule.id == "oneFamily" then return t end end`);
-  if (qa.check(typeof ofam === 'number', 'some week is One family')) {
+  // A No healers week with five healers on the team: five offenders, two named on the line or only counted. Wave 10 took
+  // One family out of the rotation; No healers has the longest rule name left.
+  const heal = qa.lua1(`local T = PP_NS.Tournament; local t0 = ${t0}
+    for i = 0, 200 do local t = t0 + i * 604800; if T.build(T.week(nil, t).id).rule.id == "noHealers" then return t end end`);
+  if (qa.check(typeof heal === 'number', 'some week is No healers')) {
     qa.lua1(`local p = PuzzlesPeonsDB.profile; local team = p.teams[p.activeTeam]
-      for i, k in ipairs({ "black_whelp", "water_elemental", "hogger", "harvest_golem" }) do
-        local uid = PP_PROBE.give(k, 24, 0); team[i + 1] = uid end
+      for i, k in ipairs({ "high_inquisitor_whitemane", "celebras", "sandfury_witch_doctor", "scarlet_high_clerist", "druid_of_the_fang" }) do
+        team[i] = PP_PROBE.give(k, 24, 0) end
       return 1`);
-    qa.w.setServerTime(ofam);
+    qa.w.setServerTime(heal);
     qa.lua1('PP_NS.UI.Refresh(); return 1'); qa.advance(300);
     if (!qa.lua1(`return ${HOME}.tournamentPanel:IsShown()`)) { qa.clickRegion(`${HOME}.tournamentBanner`, 'the card'); qa.advance(300); }
     const rule = plain(qa.lua1(`return ${HOME}.tournamentPanel.rule:GetText()`));
     qa.check(/Your team breaks it(: .+ and \d+ more| \(\d+ creatures\)\.)$/.test(rule), `the offenders named or counted, whole (${rule})`);
-    qa.lua1(`local p = PuzzlesPeonsDB.profile; local team = p.teams[p.activeTeam]; for i = 2, 5 do team[i] = nil end
-      team[2] = PP_PROBE.uidOf("human_peasant"); team[3] = PP_PROBE.uidOf("gnome_tinker"); team[4] = PP_PROBE.uidOf("forsaken_gravedigger"); return 1`);
+    qa.lua1(`local p = PuzzlesPeonsDB.profile; local team = p.teams[p.activeTeam]; for i = 1, 5 do team[i] = nil end
+      team[1] = PP_PROBE.uidOf("orc_peon"); team[2] = PP_PROBE.uidOf("human_peasant"); team[3] = PP_PROBE.uidOf("gnome_tinker")
+      team[4] = PP_PROBE.uidOf("forsaken_gravedigger"); return 1`);
   }
   // An open week: a 28-character name on the board, then an S win with every prize at once.
   qa.check(openWeek(qa), 'an open week');

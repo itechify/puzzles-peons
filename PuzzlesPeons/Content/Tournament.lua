@@ -6,7 +6,8 @@ local ADDON, ns = ...
 --   ns.TournamentElites   the floor 3 elite, one a week.
 --   ns.TournamentBosses   the last floor's boss, one a week.
 --   ns.TournamentRules    the team rules, one a week: "open" (no rule) or a Progression.RESTRICTIONS id. "open" is listed
---                         twice, so a free week comes about one week in four.
+--                         twice, so a free week comes one week in three. One family is left out (wave 10, the lead's
+--                         call): its weeks won S grades 5% of the time against 13% in open weeks (DESIGN.md).
 --   ns.TournamentShape    each floor's enemy strength. Every enemy is reshaped to these numbers when it spawns (Core/Tournament
 --                         .shape): a pool enemy keeps its share of its pool's average HP and ATK, an elite or boss gets the floor's
 --                         own numbers. So an Elwynn wolf and a Shadowfang worg hit about as hard in this dungeon, and a week's
@@ -49,7 +50,6 @@ ns.TournamentRules = {
   { id = "noFrost", name = "No Frost", text = "No Frost creatures (main or sub attribute, helper included)." },
   { id = "noShadow", name = "No Shadow", text = "No Shadow creatures (main or sub attribute, helper included)." },
   { id = "noHealers", name = "No healers", text = "No healers: no creature whose active heals (helper included)." },
-  { id = "oneFamily", name = "One family", text = "One family only (helper included)." },
 }
 
 -- Per floor: hp and atk for a pool enemy of average strength; eliteHp/eliteAtk (floor 3) and bossHp/bossAtk (floor 5).

@@ -125,30 +125,7 @@ T.test("wave 9: a v13 save past Gnomeregan opens the six new dungeons in order, 
   end
 end)
 
-T.test("the weekly Candle ceiling in DESIGN.md is the content's", function()
-  local E = ns.Economy
-  local heroics, ranked, chainHeroics = 0, 0, 0
-  for key, d in pairs(ns.Dungeons) do
-    if type(d.heroic) == "table" then heroics = heroics + 1 end
-    if d.ranked then ranked = ranked + 1 end
-  end
-  for _, key in ipairs(ns.DungeonOrder) do
-    if type(ns.Dungeons[key].heroic) == "table" then chainHeroics = chainHeroics + 1 end
-  end
-  T.eq(heroics, chainHeroics, "only chain dungeons have a Heroic")
-  T.eq(heroics, 20, "ten before wave 9, the four Scarlet wings, the Downs and Uldaman, then #91's and #92's four")
-  -- Each Heroic once a week, the first win of each day, a new best in each ranked dungeon once a week, the bounty cap,
-  -- and the Innkeeper's Ledger's one Candle (a page takes seven days).
-  local hero = heroics * E.SOURCES.heroic.amount
-  local daily = 7 * E.SOURCES.daily.amount
-  local week = hero + daily + ranked * E.SOURCES.rankedBest.amount + E.CAPS.bounty + 1
-  T.eq({ hero, daily, ranked, week }, { 40, 14, 1, 59 }) -- #91: 32 and 51 before Zul'Farrak and Maraudon; #92: +4
-  local f = assert(io.open("docs/DESIGN.md", "r"))
-  local text = f:read("*a")
-  f:close()
-  T.ok(text:find(string.format("pay up to %d per week: %d from the twenty Heroics", week, hero), 1, true),
-    "DESIGN.md quotes the weekly ceiling")
-end)
+-- The weekly Candle ceiling moved to tests/wave10_chain_test.lua (wave 10 adds four Heroics and the tournament family).
 
 T.test("wave 9: the Kobold forms' new colours: the Tunnel Warden takes Fire, the Candle Guard Frost, nothing else moves", function()
   local C = ns.Creatures
