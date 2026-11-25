@@ -6873,10 +6873,10 @@ scenario('recruit', 'recruit draws (#43, #55) through the real UI: the Recruit n
   qa.check(/^\d+ creatures: 3-star 10%, 2-star 90%$/.test(line), `the pool panel has the rates by rarity (${line})`);
   qa.check(qa.lua1(`return ${RECRUIT}.pityText:GetText()`) === 'A 3-star is certain within 15 draws.', 'and the pity rule');
   // Every row can be reached with the wheel, and a row's tooltip gives its rate and what the player owns.
-  qa.wheel(`${RECRUIT}.list`, -1, 45); // #88: seven more zone recruits in the pool
+  qa.wheel(`${RECRUIT}.list`, -1, 60); // #88: seven more zone recruits in the pool; #91: five more
   const lastName = shown.split(';').pop().split('=')[0];
   qa.check(qa.exact(lastName).length === 1, `the wheel reaches the last creature (${lastName})`);
-  qa.wheel(`${RECRUIT}.list`, 1, 30);
+  qa.wheel(`${RECRUIT}.list`, 1, 60); // #91: back to the top of the longer list
   const tip = qa.tipOf(`${RECRUIT}.list.cells[1]`);
   // #85, #86: the rate follows the pool's size (the Scarlet, Downs and Uldaman recruits joined it): the first row's own.
   const firstRate = corePool.split(';')[0].split('=')[1];
@@ -9272,7 +9272,7 @@ scenario('stage60', 'THE PAINTED STAGES (#60) through the real UI: every dungeon
   const zones = qa.lua1(`local n = 0
     for _, k in ipairs(PP_NS.DungeonOrder) do if PP_NS.Dungeons[k].kind == "zone" then n = n + 1 end end
     return n`);
-  qa.check(keys.length === 17 + zones, `seventeen dungeons (#76: Wailing Caverns, #77: Razorfen Kraul, #85: the four Scarlet wings, #86: the Downs and Uldaman) plus ${zones} zones (${keys.length})`);
+  qa.check(keys.length === 19 + zones, `nineteen dungeons (#76: Wailing Caverns, #77: Razorfen Kraul, #85: the four Scarlet wings, #86: the Downs and Uldaman, #91: Zul'Farrak and Maraudon) plus ${zones} zones (${keys.length})`);
   qa.check(keys.includes('razorfen_kraul'), 'the painted-stage sweep includes Razorfen Kraul');
   for (const key of keys) {
     if (!qa.startDungeon(key)) { if (qa.runExists()) { abandonRun(qa); qa.leaveResults('Continue'); } continue; }
@@ -10133,7 +10133,7 @@ scenario('bountiesFeats', 'weekly posters and Feats through Home, real clears, a
   qa.mustClickText('Feats');
   // 14 milestone Feats and one "every stage" Feat per listed dungeon.
   const featCount = qa.lua1('return #PP_NS.Feats.list(PuzzlesPeonsDB)');
-  qa.check(featCount === qa.lua1('return 14 + #PP_NS.DungeonOrder') && featCount === 31, `the Feats list has a row per chain dungeon (${featCount})`); // #85: 25 before, #86: 29 before
+  qa.check(featCount === qa.lua1('return 14 + #PP_NS.DungeonOrder') && featCount === 33, `the Feats list has a row per chain dungeon (${featCount})`); // #85: 25 before, #86: 29 before, #91: 31 before
   qa.check(qa.containing(`0 / ${featCount} earned`).length === 1, 'a new profile can browse the Feats list');
   qa.mustClickText('Back');
   // Play the main-stage run from Home, with the lead-up wins and levels set up as saved progress.
