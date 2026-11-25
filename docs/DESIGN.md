@@ -3439,7 +3439,8 @@ level, Heroics 50 to 70, lead-up stages 85 to 100 and easier than their main sta
   unchanged; `tests/downs_uldaman_test.lua` and the `downs86` scenarios still pass. A tougher sentry makes ringing the gong
   more often the way Tuten'kash arrives.
 
-Win % and turns per win, Murloc / Kobold / Peon, `*e+helper` rows at 100 runs (`sim.lua 100 160` with the stage keys as the
+Win % and turns per win, Murloc / Kobold / Peon, `*e+helper` rows, before at 30 runs (`par.sh 30 160` at d457305) and after at
+100 runs (`sim.lua 100 160` with the stage keys as the
 filter), before (wave 9 integration) and after:
 
 | Row | Before | After | Turns after |
@@ -3466,7 +3467,7 @@ then farms the Cathedral for the last level: the Downs' replay pays 2,480 XP for
 would move every earlier replay too. Lowering Uldaman to 39 lets every squad try it a level sooner. The economy model
 (`review78_economy.lua <squad> 25x1 <seed>`, seeds 1 to 4), each main stage's first clear in play hours:
 
-| Squad, row (16 to 20) | Before (d457305) | Retune at L40 | Retune at L39 (this tree) |
+| Squad, row (16 to 20) | Before (d457305) | Retune at L40 (Archaedas ATK 2,470) | Retune at L39 (this tree) |
 |---|---|---|---|
 | Murloc, the Downs | 15.59, 16.13, 16.42, 15.27 | 15.69, 16.14, 16.43, 15.40 | 15.69, 16.14, 16.43, 15.40 |
 | Murloc, Uldaman | 17.25, 18.05, 18.25, 16.91 | 17.37, 18.14, 18.29, 17.39 | 16.59, 16.83, 17.59, 16.12 |
