@@ -268,11 +268,18 @@ async function shots(text, when, tag) {
     for (const [ms, label] of [[150, '0.15s'], [850, '1s'], [2000, '3s'], [3000, '6s'], [4000, '10s'], [5000, '15s']]) {
       await h.adv(ms);
       const st = await h.lua(`local s = PP_NS.Toasts.State(); local c = type(s) == "table" and s.current
-        return "ledger " .. tostring(PP_NS.LedgerUI.IsShown()) .. ", toast " .. (c and (tostring(c.title) .. " / " .. tostring(c.text or c.reward or "")) or "none") .. ", queued " .. tostring(type(s) == "table" and s.queued or 0)`);
+        return "away page " .. tostring(PP_NS.AwayUI ~= nil and PP_NS.AwayUI.IsShown()) .. ", ledger " .. tostring(PP_NS.LedgerUI.IsShown()) .. ", toast " .. (c and (tostring(c.title) .. " / " .. tostring(c.text or c.reward or "")) or "none") .. ", queued " .. tostring(type(s) == "table" and s.queued or 0)`);
       say(`[${tag}] first open +${label}: ${plain(st)}`);
       await shot(`first-open-${label}`, true);
     }
     await cur();
+    // #81: the While you were away page comes first, then the Ledger.
+    if (await h.lua('return PP_NS.AwayUI ~= nil and PP_NS.AwayUI.IsShown()')) {
+      say(`[${tag}] While you were away: ${plain(await h.lua('local o = {} for _, r in ipairs(PP_NS.AwayUI.frame.panel.rows) do if r:IsShown() then o[#o + 1] = r.text:GetText() end end return table.concat(o, " / ")'))}`);
+      await shot('away-page', true);
+      await h.click('PP_NS.AwayUI.frame.panel.ok'); await h.adv(800);
+      say(`[${tag}] after the page: ledger page up ${await h.lua('return PP_NS.LedgerUI.IsShown()')}`);
+    }
     if (await h.lua('return PP_NS.LedgerUI.IsShown()')) { await h.clickText('Continue'); await h.adv(400); }
     await h.unhover();
     await h.adv(8000);

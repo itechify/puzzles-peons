@@ -242,7 +242,8 @@ end
 
 -- Returns the width the medals take in the name row. small: the tighter size (see updateRow).
 local function updateMedals(row, key, locked, small)
-  local medals = UI.Data.medals(key)
+  -- #81: none on a locked card: they wait for the day it opens.
+  local medals = locked and {} or UI.Data.medals(key)
   local shown = math.min(#medals, #row.medals)
   local size, gap = MEDAL, MEDAL_GAP
   if small then size, gap = MEDAL_SMALL, MEDAL_SMALL_GAP end
@@ -578,7 +579,7 @@ local function updateRow(row, def)
     end
   else
     local mine = ""
-    if members > 0 then
+    if members > 0 and not locked then
       mine = "Your team: Lv " .. fmtInt(teamLevel)
       mine = "    " .. (locked and mine or Theme.Paint(levelColor(teamLevel, recommended), mine))
     end
@@ -606,7 +607,9 @@ local function updateRow(row, def)
     row.glow:SetAlpha(0)
   end
 
-  updateDrops(row, key, locked, face ~= nil, cur and cur.runKey or nil)
+  -- #81 (review finding 11): a locked card is its name, its stage chip, its level and what opens it. Its drops and the
+  -- team's level comparison wait for the day it opens.
+  updateDrops(row, key, locked, face ~= nil or locked, cur and cur.runKey or nil)
   local medalsW = updateMedals(row, key, locked)
 
   -- The name row, right to left: medals, the switch, and the name in what is left. A name too long for

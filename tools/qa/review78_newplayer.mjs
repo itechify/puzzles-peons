@@ -13,7 +13,7 @@ const SEED = Number(process.argv[4] || 7801);
 const MAX_RUNS = Number(process.env.R78_RUNS || 40);
 const HUMAN_MOVE_S = 8;      // a person's think-and-drag time per move, on top of the presentation the emulator plays
 const HUMAN_SCREEN_S = 12;   // reading a Results or a Home between runs
-const h = await open(OUT, 'r78-new', { time: at(2026, 11, 24) });
+const h = await open(OUT, process.env.R78_TAG || 'r78-new', { time: at(2026, 11, 24) });
 const HOME = 'PP_SCREEN.home', TEAM = 'PP_SCREEN.team', RES = 'PP_SCREEN.results', REC = 'PP_SCREEN.recruit';
 let seq = 0;
 const shot = async (label, whole = false) => { const n = `np-${String(++seq).padStart(2, '0')}-${label}`; if (whole) await h.shotScreen(n, 120); else await h.shot(n, 120); return n; };
@@ -36,6 +36,42 @@ const homeCell = async (key) => {
   return find();
 };
 const nextLine = async () => plain(await h.lua(`local n = ${HOME}.next; return n and n:IsShown() and n.text:GetText() or ""`));
+// #81: the line's goal kind, so the bot follows what the line asks (train, evolve), not its wording.
+const nextKind = async () => String(await h.lua(`local f = ${HOME}; return (f.goal and f.next:IsShown()) and f.goal.kind or ""`));
+// #81: what Home (and the nav strip) offers right now, by name; the diary logs each one the first time it shows.
+const offered = new Set();
+const systemsShown = async () => String(await h.lua(`local f = ${HOME}; local o = {}
+  local function add(name, on) if on then o[#o + 1] = name end end
+  local D = PP_NS.UI.Data
+  add("Ledger page", PP_NS.LedgerUI.IsShown())
+  add("While you were away", PP_NS.AwayUI ~= nil and PP_NS.AwayUI.IsShown())
+  add("rank bar", PuzzlesPeonsFrame.adventurerRank:IsShown())
+  add("Candle balance", PuzzlesPeonsFrame.candles:IsShown())
+  add("Supplies", f.supplyButton:IsShown())
+  add("third supply slot", f.wells[3]:IsShown())
+  add("contract panel", f.contract:IsShown())
+  add("daily banner", f.dailyBanner ~= nil and f.dailyBanner:IsShown())
+  add("event banner", f.eventBanner ~= nil and f.eventBanner:IsShown())
+  add("medals legend", f.legend:IsShown())
+  add("helper hint", f.helperHint:IsShown())
+  add("section headers", (function() for _, c in ipairs(f.list.cells) do if c:IsShown() and not c.key then return true end end return false end)())
+  add("team tabs", f.team.tabs:IsShown())
+  local nav = PuzzlesPeonsFrame.nav.buttons
+  add("Bounties button open", nav.bounties:IsOn())
+  if D.systemOpen then
+    add("Feats", D.systemOpen("feats")) add("Bounty Board", D.systemOpen("bounties")) add("Quartermaster", D.systemOpen("quartermaster"))
+    add("Ledger", D.systemOpen("ledger"))
+  else
+    add("Feats", true) add("Bounty Board", true) add("Quartermaster", true) add("Ledger", true)
+  end
+  add("helpers", D.helpersOn())
+  return table.concat(o, "|")`));
+const logNew = async (where) => {
+  const now = (await systemsShown()).split('|').filter(Boolean);
+  const fresh = now.filter((x) => !offered.has(x));
+  for (const x of fresh) offered.add(x);
+  if (fresh.length) h.log(`  NEW at ~${(human / 60).toFixed(1)} min (${where}): ${fresh.join(', ')}`);
+};
 // What Home is showing: the count of things asking for attention, and which.
 const homeInventory = async () => String(await h.lua(`local f = ${HOME}; local o = {}
   local function on(name, r) if r and r.IsShown and r:IsShown() then o[#o + 1] = name end end
@@ -107,6 +143,7 @@ async function teamVisit(reason) {
   for (let k = 0; k < 4 && (await h.hasText('Got it')); k++) {
     const hint = (await h.texts()).filter((t) => /^New: |Slot 6 holds/.test(t)).join(' / ');
     h.log(`  Team hint: ${hint}`);
+    h.log(`  NEW at ~${(human / 60).toFixed(1)} min (Team): hint "${hint.slice(0, 60)}"`);
     await shot(`team-hint-${k + 1}-${(h.ms / 1000) | 0}`);
     await h.clickText('Got it'); await h.adv(200);
     human += 5;
@@ -196,6 +233,15 @@ async function teamVisit(reason) {
   await nav('home');
 }
 
+// #82: the helper question before a run: the last helper is already picked, so Start run takes it.
+async function answerHelperAsk() {
+  if (await h.lua(`local p = ${HOME}.helpers; return p ~= nil and p:IsShown() and p.runStart ~= nil`)) {
+    if (first('helper-ask')) { await shot('helper-ask'); h.log(`  HELPER ASK: ${plain(await h.lua(`return ${HOME}.helpers.status:GetText()`))}`); }
+    await h.click(`${HOME}.helpers.done`);
+    human += 2;
+  }
+}
+
 async function drawOnce() {
   const firstTime = first('draw');
   await nav('recruit');
@@ -244,12 +290,16 @@ try {
   await h.adv(700);
   await cur();
   human += 60;
-  // The very first Home: the Innkeeper's Ledger stamps over it.
-  h.log(`first Home: ledger page shown = ${await h.lua('return PP_NS.LedgerUI.IsShown()')}`);
-  await shot('first-home-ledger', true);
-  for (let t = 0; t < 6000 && (await h.lua('return PP_NS.LedgerUI.frame.timeline:IsPlaying()')); t += 250) await h.adv(250);
-  await shot('first-home-ledger-stamped');
-  await h.clickText('Continue'); await h.adv(400);
+  // The very first Home: before #81 the Innkeeper's Ledger stamped over it.
+  const firstLedger = await h.lua('return PP_NS.LedgerUI.IsShown()');
+  h.log(`first Home: ledger page shown = ${firstLedger}`);
+  await logNew('first Home');
+  if (firstLedger) {
+    await shot('first-home-ledger', true);
+    for (let t = 0; t < 6000 && (await h.lua('return PP_NS.LedgerUI.frame.timeline:IsPlaying()')); t += 250) await h.adv(250);
+    await shot('first-home-ledger-stamped');
+    await h.clickText('Continue'); await h.adv(400);
+  }
   await h.unhover();
   await shot('first-home');
   h.log(`first Home shows: ${await homeInventory()}`);
@@ -267,11 +317,19 @@ try {
   }
   // Every nav button once, before any run: what does a new player find behind each?
   for (const key of ['team', 'recruit', 'book', 'bounties', 'settings']) {
+    const locked = !(await h.lua(`return PuzzlesPeonsFrame.nav.buttons.${key}:IsOn()`));
+    if (locked) {
+      await h.hover(`PuzzlesPeonsFrame.nav.buttons.${key}`);
+      h.log(`day-0 ${key}: LOCKED (${await h.tip()})`);
+      await shot(`day0-${key}-locked`, true);
+      await h.unhover();
+      continue;
+    }
     await nav(key);
     await shot(`day0-${key}`);
     h.log(`day-0 ${key}: ${(await h.texts()).slice(0, 60).join(' / ')}`);
     if (key === 'bounties') { await h.clickText('Feats'); await h.adv(250); await shot('day0-bounties-feats'); h.log(`day-0 feats: ${(await h.texts()).slice(0, 80).join(' / ')}`); }
-    if (key === 'recruit') { for (const tab of ['Shop', 'Quartermaster', 'Draw']) { await h.clickText(tab); await h.adv(250); await shot(`day0-recruit-${tab.toLowerCase()}`); h.log(`day-0 recruit ${tab}: ${(await h.texts()).slice(0, 60).join(' / ')}`); } }
+    if (key === 'recruit') { h.log(`day-0 recruit: Quartermaster tab ${(await h.lua(`return ${REC}.tabs.buttons[3]:IsOn()`)) ? 'open' : 'LOCKED'}`); for (const tab of ['Shop', 'Quartermaster', 'Draw']) { await h.clickText(tab); await h.adv(250); await shot(`day0-recruit-${tab.toLowerCase()}`); h.log(`day-0 recruit ${tab}: ${(await h.texts()).slice(0, 60).join(' / ')}`); } }
   }
   await nav('home');
   human += 60;
@@ -285,6 +343,7 @@ try {
     h.log(`HOME before run ${runs + 1} (human ~${mins} min): ${walletLine(s)}; contract ${s.contract}; open ${s.open}; cleared ${s.cleared}`);
     h.log(`  Next line: ${await nextLine()}`);
     h.log(`  Home shows: ${await homeInventory()}`);
+    await logNew(`before run ${runs + 1}`);
     if (human > 70 * 60 && done()) break;
     if (human > 100 * 60) break;
 
@@ -309,7 +368,9 @@ try {
       human += firstContract ? 30 : 10;
       continue;
     }
-    if (!firsts.bounty && s.cleared.includes('elwynn')) {
+    // The Bounties button: open (#81: with the first Feat; the weekly board with Westfall) and carrying its dot.
+    const bountiesDot = await h.lua('return PuzzlesPeonsFrame.nav.buttons.bounties:IsOn() and (PuzzlesPeonsFrame.nav.dots == nil or PuzzlesPeonsFrame.nav.dots.bounties:IsShown())');
+    if (!firsts.bounty && s.cleared.includes((await h.lua('return PP_NS.Onboarding and 1 or 0')) ? 'westfall' : 'elwynn') && bountiesDot) {
       first('bounty');
       await nav('bounties');
       await h.clickText('Weekly'); await h.adv(250);
@@ -334,13 +395,16 @@ try {
     }
     // What the game itself asks for: the "Next:" line's evolution and gold nudges, and the helper slot.
     const nl = await nextLine();
-    if (/can evolve/.test(nl) && obeyed.evolve !== runs) { obeyed.evolve = runs; await teamVisit('evolve'); continue; }
-    if (/gold to spend/.test(nl) && obeyed.gold !== runs) { obeyed.gold = runs; await teamVisit('train'); continue; }
+    const kind = await nextKind();
+    if ((kind === 'evolve' || /can evolve/.test(nl)) && obeyed.evolve !== runs) { obeyed.evolve = runs; await teamVisit('evolve'); continue; }
+    if ((kind === 'train' || /gold to spend/.test(nl)) && obeyed.gold !== runs) { obeyed.gold = runs; await teamVisit('train'); continue; }
     if (Number(s.idols) >= 3 && obeyed.idols !== runs && (await h.lua(`local p = PuzzlesPeonsDB.profile; for sl = 1, 5 do local uid = p.teams[p.activeTeam][sl]; if uid and PP_NS.Game.canAwaken(PuzzlesPeonsDB, uid) then return true end end return false`))) {
       obeyed.idols = runs; await teamVisit('idols'); continue;
     }
     const helperState = await h.lua(`local D = PP_NS.UI.Data; return (D.helpersOn and D.helpersOn() and "on" or "off") .. ":" .. ((D.pickedHelper and D.pickedHelper()) and "picked" or "none")`);
-    if (helperState === 'on:none' && runs >= 1) {
+    // #82: a borrow lasts one run and Start asks for the next helper; the card is used once, to borrow the first one.
+    const asks = await h.lua('return PP_NS.UI.Data.helperAskDue ~= nil');
+    if (helperState === 'on:none' && runs >= 1 && !(asks && firsts['helper-pick'])) {
       await h.click(`${HOME}.team.cards[6]`); await h.adv(300); await h.unhover();
       if (first('helpers')) { await shot('helpers-panel'); h.log(`  HELPERS panel: ${(await h.texts()).filter((t) => t.length > 2).slice(-40).join(' / ')}`); }
       const row = await h.lua(`for i, r in ipairs(${HOME}.helpers.list.cells or {}) do if r:IsShown() and r.helper then return i end end return 0`);
@@ -355,7 +419,7 @@ try {
       await shot('daily-panel-open');
       h.log(`  DAILY PANEL (open): ${(await h.texts()).join(' / ')}`);
       const row = await h.lua(`for i, r in ipairs(${HOME}.dailyPanel.rows or {}) do if r:IsShown() and r.start:IsOn() then return i end end return 0`);
-      if (row) { first('daily'); await h.click(`${HOME}.dailyPanel.rows[${row}].start`); await h.adv(1500); started = 'daily'; }
+      if (row) { first('daily'); await h.click(`${HOME}.dailyPanel.rows[${row}].start`); await h.adv(400); await answerHelperAsk(); await h.adv(1100); started = 'daily'; }
       else { h.log('  daily: no tier can be started'); first('daily'); await h.click(`${HOME}.dailyPanel.close`); await h.adv(200); }
     }
     if (!started) {
@@ -368,7 +432,9 @@ try {
       if (!cell) { h.log(`no card for ${frontier}`); break; }
       if (first(`card-${frontier}`)) { await h.hover(`${HOME}.list.cells[${cell}]`); h.log(`  card tooltip ${frontier}: ${await h.tip()}`); await h.unhover(); }
       await h.click(`${HOME}.list.cells[${cell}].start`);
-      await h.adv(1500);
+      await h.adv(400);
+      await answerHelperAsk();
+      await h.adv(1100);
       started = frontier;
     }
     if ((await h.screen()) !== 'battle') { h.log(`  START REFUSED (${started}): message "${plain(await h.lua(`return ${HOME}.message.text:GetText()`))}"`); await shot('start-refused'); break; }

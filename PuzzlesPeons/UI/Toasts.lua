@@ -153,7 +153,7 @@ local function show(toast)
   f.featReward:SetShown(feat == true)
   f.featReward:SetText(toast.reward or "")
   Theme.ApplyBackdrop(f, "panel", nil, feat and Theme.colors.borderBright or nil)
-  f.icon:SetTexture(feat and Theme.Icon("medalCleared") or data.currency().icon)
+  f.icon:SetTexture(feat and Theme.Icon("medalCleared") or toast.icon or data.currency().icon)
   f.title:SetText(feat and (toast.welcome and "Welcome back" or "Feat earned") or toast.title or "")
   Theme.SetColor(f.title, toast.cap and "warn" or "goldBright")
   f.text:SetText(feat and toast.title or toast.text or "")
@@ -232,6 +232,11 @@ end
 
 function Toasts.AddFeat(title, reward, welcome)
   feats[#feats + 1] = { feat = true, title = title, reward = reward, welcome = welcome }
+end
+
+-- #81: a system has opened ("New: the Bounty Board"). Waits for the window like a Feat alert.
+function Toasts.AddNews(title, text, icon)
+  feats[#feats + 1] = { news = true, title = title, text = text, icon = icon }
 end
 
 -- Called after anything that may have earned Candles, and whenever a reason to wait may be over.

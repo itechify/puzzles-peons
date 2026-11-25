@@ -21,6 +21,11 @@ local GOAL_HINT = {
   medal = "Click to see the medal and what it asks for.",
   contract = "Click to see your contract.",
   none = "Click to look at your collection on the Team screen.",
+  -- #81
+  train = "Click to open the Team screen with it selected.",
+  awaken = "Click to open the Team screen with it selected. Upgrades unlocks the awakening.",
+  draw = "Click to open Recruit.",
+  daily = "Click to open today's daily.",
 }
 
 -- A goal in fewer words, for when the line has room for one line only and the core's sentence needs two.
@@ -42,10 +47,15 @@ local function goalShort(goal)
   end
   if goal.kind == "evolve" and goal.key then return D.name(goal.key) .. " can evolve! Open Team." end
   if goal.kind == "contract" and not goal.contract then return "Pick a recruitment contract." end
+  -- #81
+  if goal.kind == "train" and goal.key then return "Train " .. D.name(goal.key) .. " on the Team screen." end
+  if goal.kind == "awaken" and goal.key then return "Unlock an awakening on " .. D.name(goal.key) .. "." end
+  if goal.kind == "draw" then return "Enough Candles for a recruit draw." end
+  if goal.kind == "daily" then return "Today's daily pays a Candle for its first win." end
   if goal.kind == "dungeon" and goal.target then
     -- #64: the next stage of an open dungeon, by its own name.
     local _, stageName = D.stageOf and D.stageOf(goal.target, goal.stage)
-    return "Clear " .. (stageName or D.dungeonName(goal.target)) .. "."
+        return "Clear " .. (stageName or D.dungeonName(goal.target)) .. "."
   end
   if goal.kind == "rank" and goal.target and goal.rank then
     return "Reach rank " .. goal.rank .. " in " .. D.dungeonName(goal.target) .. "."
@@ -56,7 +66,14 @@ end
 local function goalIcon(goal)
   local D = UI.Data
   if goal.kind == "evolve" and goal.key then return D.icon(goal.key) end
-  if goal.kind == "gold" then return Theme.Icon("gold") end
+  if goal.kind == "gold" or goal.kind == "train" then return Theme.Icon("gold") end
+  if goal.kind == "awaken" and goal.key then return D.icon(goal.key) end
+  if goal.kind == "draw" then return D.currency().icon end
+  if goal.kind == "daily" then
+    local info = D.daily and D.daily() or nil
+    if info and info.icon then return info.icon end
+    return Theme.Icon("chest")
+  end
   if (goal.kind == "dungeon" or goal.kind == "rank") and goal.target then return D.dungeonIcon(D.dungeon(goal.target)) end
   if goal.kind == "medal" and goal.medal then return D.medalIcon(goal.medal) end
   if goal.kind == "contract" then
@@ -152,8 +169,12 @@ local function addNextMethods(f)
     local D = UI.Data
     local goal = self.goal
     if not goal then return end
-    if goal.kind == "evolve" then
+    if goal.kind == "evolve" or goal.kind == "train" or goal.kind == "awaken" then
       UI.Show("team", goal.target)
+    elseif goal.kind == "draw" then
+      UI.Show("recruit", "draw")
+    elseif goal.kind == "daily" then
+      if self.OpenDaily then self:OpenDaily() end
     elseif goal.kind == "gold" then
       if D.suppliesOn() then self:OpenSupplies() else UI.Show("team") end
     elseif goal.kind == "dungeon" or goal.kind == "rank" then

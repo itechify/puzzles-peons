@@ -97,6 +97,59 @@ six real orbs at equal weight and never Blight.
   already using it never sees that hint. The flags live in `profile.tutorial` (`open_<system>`, `hint_<system>`) like
   the helper hint, with no save version change; Start over resets them with the rest of the profile.
 
+### When the systems open (#81)
+
+The #78 review counted twenty named systems in a new player's first 25 minutes. Five of them now open when they first
+pay off, the way the Team systems above do (`Core/Onboarding.lua` has the rules, `UI/Data/Features.lua` the flags):
+
+| System | Opens | Until then |
+|---|---|---|
+| The Innkeeper's Ledger | when the first run is over, so it stamps on the Home after the first Results | no page; the first Home is the player's own |
+| Feats | with the first Feat | the Bounties button is locked, its tooltip "Opens with your first Feat." |
+| The Bounty Board | when Westfall is cleared; the first board is posted at that moment, so play counts from then | the Weekly tab is locked, "Opens when you clear Westfall." |
+| The Quartermaster | with the first Commendation (the first release), or when Ragefire Chasm is cleared | the Recruit tab is locked with its gate |
+| The daily | its banner shows when its first tier opens (Westfall) | no banner; before, it sat locked for ten minutes after Elwynn |
+| Contracts | as before, with Westfall | no panel; the locked line is gone from Home |
+
+The review proposed Westfall for the Quartermaster. Westfall's clear already opens Ragefire Chasm, contracts, the daily,
+the Bounty Board, two zones and the assists, so the Quartermaster waits one dungeon more unless the player releases a
+creature first. A system that opens gets a "new" dot on its nav button until its screen is visited, and the Bounty Board
+and the Quartermaster each get one notice beside the window ("New: the Bounty Board"). The Ledger and the daily show
+themselves, and Feats arrive with their own Feat alert. The flags are `profile.tutorial` `open_`, `hint_` and `seen_<system>`;
+nothing is hidden from the core: Feats, Candles and bounty progress commit whether or not their screen is open.
+
+Home also lost its medals legend and the "Pick a dungeon to start a run" paragraph (each medal's tooltip names it), and
+the locked contract line. The counts (`tools/qa/review78_count.mjs`), before and after, are in the #81 report.
+
+### The Next line (#81)
+
+One goal on Home, from one ordered table (`Core/Goals.lua`, `Goals.ORDER`). The first source with something to say wins:
+
+1. **prepare**: the team is behind the frontier. It averages under the frontier's recommended level, or hard content is
+   next and the leader is not an evolved form. It says the first fix open right now: a team member that can evolve, the
+   leader's evolution (with what it still needs), Train (the lowest member with room under its cap, when the gold pays for
+   a level) or an Idol for a locked awakening. When nothing helps it stays quiet and the frontier shows.
+2. **frontier**: the next stage ("Fargodeep Mine, stage 2 of 4 in Elwynn Forest.") or the dungeon whose clear opens the
+   next ("Clear Elwynn Forest to open Westfall.").
+3. **spend**: Candles enough for a draw, or Idols with a locked awakening on the team.
+4. **daily**: today's daily is open and its first win, a Candle, is still to come.
+5. **evolve**: a creature on the team can evolve.
+6. **medal**, 7. **grade** (the Proving Grounds' next rank), 8. **contract**, 9. **collection**.
+
+Never: gold on its own (the old line nagged at 300 gold after the first run), Train for a member at its cap, an evolution
+of a bench creature, or "Next: Next stage". Other systems add a source with `Goals.add(name, fn, before)` or a fix for
+"prepare" with `Goals.addFix(name, fn, before)`; a new goal kind also needs a line in `UI.Data.GOAL_KINDS` and in
+`Home/Next.lua`.
+
+### While you were away (#81)
+
+An established save (anything cleared) gets one page on its first open after an update, before the Ledger: the dungeons
+and zones open and never entered, the stages still to win for their Candle, the daily, the Bounty Board, Feats (with how
+many are earned), the Ledger, a live holiday event and the Quartermaster, each with a button that goes there. Lines only
+appear for what the save has open and has not used (`Onboarding.away`). It shows once per `Onboarding.AWAY` id (bump it
+when an update brings something a returning player should hear about), and Settings > What's new opens it again. A new
+save is marked seen at its first Home without the page. The systems it names give no notice and no dot afterwards.
+
 ### Assists and team badges (#9, #37)
 
 - Each occupied slot of each saved team can carry one **assist**, another owned creature outside

@@ -306,6 +306,11 @@ local function create(parent)
     local items = UI.Data.shopItems and UI.Data.shopItems() or nil
     self.tabs:SetShown(items ~= nil)
     if not items then self.mode = "draw" end
+    -- #81: the Quartermaster opens with the first release (or Ragefire Chasm): locked until then, its gate in the tooltip.
+    local qmOpen = UI.Data.systemOpen == nil or UI.Data.systemOpen("quartermaster")
+    if self.tabs.buttons[3] then self.tabs.buttons[3]:SetOn(qmOpen, UI.Data.systemGate and UI.Data.systemGate("quartermaster")) end
+    if self.mode == "quartermaster" and not qmOpen then self.mode = "draw" end
+    if self.mode == "quartermaster" and UI.Data.systemVisited then UI.Data.systemVisited("quartermaster"); UI.RefreshNav() end
     self.tabs:Refresh()
     -- #74: only one catalog is visible, and each uses its own currency.
     local quartermaster = self.mode == "quartermaster"

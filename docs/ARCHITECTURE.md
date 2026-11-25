@@ -284,7 +284,9 @@ newer build keeps its version and only gets what this build needs repaired. A sh
 | `Game.heroicUnlocked(db, key)` | true when the dungeon has a Heroic spec and `profile.medals[key].cleared` |
 | `Game.dungeonMedals(db, key)` | medals in `ns.MedalOrder`, plus `heroic` when the dungeon has one |
 | `Game.supplies(db)`, `Game.buySupply(db, key, n?)`, `Game.setLoadout(db, list)` | see Supplies |
-| `Game.nextGoal(db)` | `{ kind = "evolve"|"gold"|"dungeon"|"medal"|"contract"|"none", text, target, ... }`; an evolve goal has `ready` (false: the evolve-prep goal, with `dungeon`, `heroic`) |
+| `Game.nextGoal(db, now?)` | #81: `Goals.next(db, now)`: `{ kind = "evolve"|"train"|"awaken"|"draw"|"daily"|"dungeon"|"medal"|"rank"|"contract"|"none", text, target, source, ... }`; an evolve goal has `ready` (false: the evolve-prep goal, with `dungeon`, `heroic`); `source` names the `Goals.ORDER` entry that gave it |
+| `Goals.ORDER`, `Goals.SOURCES`, `Goals.add(name, fn, before)`, `Goals.FIX_ORDER`, `Goals.addFix(name, fn, before)`, `Goals.context(db, now)` | the Next line's priority table (`Core/Goals.lua`, pure). A source is `fn(ctx) -> goal or nil`; `ctx = { db, p, now, team, level, frontier, behind }` |
+| `Onboarding.ready(name, db)`, `Onboarding.used(name, db)`, `Onboarding.gate(name)`, `Onboarding.away(db, now)`, `Onboarding.established(p)`, `Onboarding.AWAY` | #81 (`Core/Onboarding.lua`, pure): when the ledger, feats, bounties, quartermaster and daily open, and the away page's lines `{ id, text, action, target }` |
 | `Game.leaderEvolution(db)` | `{ uid, key, evolved, evolvesTo, ready, reason }` for the active team's slot 1, or nil |
 | `Book.entries(profile)` / `Book.groups(profile, mode)` / `Book.counts(profile)` / `Book.detail(profile, key)` / `Book.state(profile, key)` | the Creature Book (`Core/Book.lua`, pure reads): entries in book order (an unknown entry carries only `key`, `state`, `family`, `groups`), groups for `"all"`, `"family"` or `"dungeon"` as `{ id, name, total, seen, owned, entries }`, overall counts, and one creature's detail by state (seen: name, look, `places` in opened dungeons; owned: also `stats1`, `statsMax`, `maxLevel`, `active`, `leader`, `evolveNeeds`, `flavor`, `entry`, `ownedAs`). `Book.places(profile, key, unlockedOnly)` reads drop chances through `Describe.dungeonDrops` |
 | `Game.hardTarget(db)` | `dungeonKey, heroic`: the first `hard` dungeon (Shadowfang, Blackfathom, Gnomeregan) open and uncleared, else (every dungeon open) the first open Heroic not yet won; nil |
@@ -512,10 +514,10 @@ medals (medal gold goes to `profile.gold` but is not in `rewards.gold`); `reward
   and takes them from the bag only after every refusal has passed (it brings what the bag holds, in loadout order). Unused supplies return in `finishRun`.
 - **Defeat cause** (`rewards.recap.cause`, defeat only), judged from the floor the team fell on, in this precedence: `comboShield` (hits nullified on 2+ turns by one enemy), `absorb`, `bigHit`
   (one action >= 40% of max HP), `poison` (ticks >= 15% of max HP), `attrition`. `causeInfo` carries detail for the tip. `rewards.medalsMissed[i].met` says whether this run met that medal's own condition.
-- **`Game.nextGoal`** priority: an evolve ready, the evolve prep (Revision 6: `Game.hardTarget` is set, the leader has an evolution that is not ready and its trophy is in the bag;
-  the text names the missing level and gold), unspent gold (>= `Game.GOAL_GOLD` 300 with no gold spent in the last `GOAL_RECENT_RUNS` 2 runs), the next locked dungeon, a missing medal,
-  a score rank still to reach (Revision 9, kind `rank`, `Game.rankedInfo`), then the contract.
-  `target` is only a uid (evolve), a dungeon key, or nil. The Heroic medal is skipped.
+- **`Game.nextGoal`** priority (#81, `Core/Goals.lua`, DESIGN "The Next line"): prepare (the team is under the frontier's level, or hard content is next with an
+  unevolved leader: a ready team evolution, the evolve prep with its missing level and gold, Train, an Idol), the frontier stage or dungeon, Candles for a draw or Idols,
+  today's daily, a team evolution, a missing medal (the Heroic medal is skipped), a score rank still to reach (Revision 9, kind `rank`), the contract, the collection.
+  `target` is a uid (evolve, train, awaken), a dungeon key, or nil. The unspent-gold goal (`GOAL_GOLD`) is gone.
 - **Score ranks (Revision 9, #38):** `Ranked.score(stats)` adds four whole-number parts from the run's own stats: speed (`SPEED_PER_TURN` 40 per turn under `SPEED_TURNS` 24),
   combos (`COMBO_PER_COMBO` 80 per combo in the best move, up to `COMBO_CAP` 8), damage (1 per `DAMAGE_PER_POINT` 100 dealt, up to `DAMAGE_CAP` 400) and HP left
   (`HP_POINTS` 400 x HP / max HP). The rank is the first of `dungeon.ranked.ranks` (highest first, Content) whose `min` the score reaches; the lowest rank has min 0.

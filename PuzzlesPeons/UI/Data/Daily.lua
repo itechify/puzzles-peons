@@ -63,7 +63,7 @@ end
 -- The daily live now, or nil (no core, no clock, no starter yet):
 -- { key, title, kind ("invasion" | "gold" | "xp"), element, icon, blurb, weekday, dayName, left (seconds to the reset),
 --   day, faire (the Faire's own week), xpMult, essence = { key, name, icon, chance = { lesser, greater } } | nil,
---   tiers = { lesser info, greater info }, open (some tier is open), shown (the banner shows: Elwynn is cleared) }
+--   tiers = { lesser info, greater info }, open (some tier is open), shown (the banner shows: a tier is open, #81) }
 function D.daily(clock)
   local Daily, p = ns.Daily, D.profile()
   if not (Daily and ns.DailyDungeons and p and p.starter) then return nil end
@@ -85,7 +85,8 @@ function D.daily(clock)
   end
   out.tiers = { tierInfo(p, spec, "lesser"), tierInfo(p, spec, "greater") }
   out.open = out.tiers[1].open or out.tiers[2].open
-  out.shown = cleared(p, "elwynn")
+  -- #81: the banner waits for a tier to open (Westfall); before, it sat locked for ten minutes after Elwynn.
+  out.shown = out.open
   return out
 end
 

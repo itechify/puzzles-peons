@@ -8,8 +8,12 @@ import { QA, Coverage } from './lib.mjs';
 // Progressive disclosure (#53): assists, badges, Upgrades and latent slots show once they become useful. Scenarios that
 // set up a late save and go straight for those controls open them first (state, not a weaker rule); the `polish53`
 // scenario checks the natural flow from a fresh save.
+// #81: the systems staged over the first hour (the Ledger, Feats, the Bounty Board, the Quartermaster, the daily) open
+// the same way; the `onboarding81` scenario checks their natural flow.
 function openFeatures(qa) {
-  qa.lua1(`local t = PuzzlesPeonsDB.profile.tutorial; for _, k in ipairs({ "assists", "badges", "upgrades", "latents" }) do t["open_" .. k] = true; t["hint_" .. k] = true end; PP_NS.UI.Refresh(); return 1`);
+  qa.lua1(`local t = PuzzlesPeonsDB.profile.tutorial; for _, k in ipairs({ "assists", "badges", "upgrades", "latents" }) do t["open_" .. k] = true; t["hint_" .. k] = true end
+    for _, k in ipairs({ "ledger", "feats", "bounties", "quartermaster", "daily" }) do t["open_" .. k] = true; t["hint_" .. k] = true; t["seen_" .. k] = true end
+    PP_NS.UI.Refresh(); if PP_NS.UI.RefreshNav then PP_NS.UI.RefreshNav() end return 1`);
 }
 
 const cov = new Coverage();
@@ -1215,9 +1219,9 @@ scenario('contracts', 'Revision 2 UI on the real core: contract panel locked -> 
   qa.chooseStarter('kobold');
 
   // --- A new save: contracts locked, medals unearned.
-  qa.check(qa.exact('Recruitment contracts: clear Westfall to unlock').length === 1, 'Home says contracts unlock with Westfall');
+  // #81: no locked contract line on a new player's Home; the panel arrives with Westfall.
+  qa.check(qa.exact('Recruitment contracts: clear Westfall to unlock').length === 0 && qa.lua1(`return ${HOME}.contract:IsShown()`) === false, 'a new Home has no locked contract line');
   qa.check(qa.exact('Choose a contract').length === 0, 'no Choose button while contracts are locked');
-  qa.check(/Unlocks when you clear Westfall/.test(qa.tipOf(`${HOME}.contract`)), `the locked panel's tooltip explains contracts (${qa.tip()})`);
   // Three medals, plus the Heroic medal on a core with Revision 4.
   const medalTotal = qa.lua1('return #PP_NS.Game.dungeonMedals(PuzzlesPeonsDB, "elwynn")');
   qa.check(qa.lua1(`local n = 0 for _, m in ipairs(${HOME}.list.cells[${qa.homeCell('elwynn')}].medals) do if m:IsVisible() then n = n + 1 end end return n`) === medalTotal && medalTotal >= 3, `a medal icon for each of the ${medalTotal} medals on the Elwynn card`);
@@ -1827,17 +1831,17 @@ scenario('supplies', 'Revision 3 shell on the real core: Supplies shop (buy, bri
   qa.mustClickText('Done');
   qa.check(!shopShown(qa), 'Done closes the shop');
 
-  // --- 400 gold (state set-up): the goal becomes the gold, and its click opens the shop.
+  // --- 400 gold (state set-up). #81: gold alone is no longer a goal (the line stays on the stage); Supplies opens from
+  // its button.
   qa.lua1('PuzzlesPeonsDB.profile.gold = 400; return 1');
   toHome(qa);
   [kind, text] = goalOf(qa);
-  qa.check(kind === 'gold', `with 400 unspent gold the goal is the gold (${kind})`);
-  // The gold line is the longest goal: it wraps to a second line when the strip has the room.
-  qa.check(nextLine(qa) === `Next: ${text}`, `Home shows the gold goal (got "${nextLine(qa)}")`);
-  checkHomeLayout(qa, 'gold goal');
-  qa.clickRegion(`${HOME}.next`, 'the Next line (gold)');
+  qa.check(kind === 'dungeon', `with 400 unspent gold the goal is still the stage (${kind})`);
+  qa.check(nextLine(qa) === `Next: ${text}`, `Home shows it (got "${nextLine(qa)}")`);
+  checkHomeLayout(qa, 'gold in hand');
+  qa.clickRegion(`${HOME}.supplyButton`, 'the Supplies button');
   qa.advance(100);
-  qa.check(shopShown(qa), 'clicking the gold goal opens Supplies');
+  qa.check(shopShown(qa), 'the Supplies button opens Supplies');
   // Buy a potion and an oil; bring both.
   row = shopRow(qa, 'minor_healing_potion');
   qa.check(qa.lua1(`return ${HOME}.shop.list.cells[${row}].buy.label:GetText()`) === 'Buy 60', 'the Buy button shows the cost');
@@ -1953,11 +1957,14 @@ scenario('supplies', 'Revision 3 shell on the real core: Supplies shop (buy, bri
   // Medals still to earn after this win: one line each, with what this run did.
   const missed = qa.lua1(`local n = 0 for _, m in ipairs(PuzzlesPeonsDB.lastResult.medalsMissed or {}) do if not m.met then n = n + 1 end end return n`);
   const lines = qa.lua1(`local n = 0 for _, l in ipairs(${RES}.missed) do if l:IsVisible() then n = n + 1 end end return n`);
-  qa.check(lines === missed, `one line per medal still to earn (${lines} of ${missed})`);
+  // One line each, or in the tightest layout one line that names them all (#81: the Bounty Board now posts with Westfall,
+  // so its progress line can take the room).
+  const folded = lines === 1 && missed > 1 && /^Still to earn: /.test(plain(qa.lua1(`return ${RES}.missed[1].text:GetText()`)));
+  qa.check(lines === missed || folded, `one line per medal still to earn, or one folded line (${lines} of ${missed})`);
   for (let i = 1; i <= lines; i++) {
     const t = plain(qa.lua1(`return ${RES}.missed[${i}].text:GetText()`));
-    qa.check(/^(Swift: \d+ turns or fewer \(you took \d+\)|Restricted: .+|Cleared: .+)$/.test(t), `missed medal line ${i}: "${t}"`);
-    qa.check(/medal/.test(qa.tipOf(`${RES}.missed[${i}]`)) && /This run: /.test(qa.tip()), `missed medal line ${i} has a tooltip (${qa.tip()})`);
+    qa.check(folded ? /^Still to earn: .+ \(hover for details\)$/.test(t) : /^(Swift: \d+ turns or fewer \(you took \d+\)|Restricted: .+|Cleared: .+)$/.test(t), `missed medal line ${i}: "${t}"`);
+    qa.check(/medal/i.test(qa.tipOf(`${RES}.missed[${i}]`)) && (folded || /This run: /.test(qa.tip())), `missed medal line ${i} has a tooltip (${qa.tip()})`);
   }
   ctx.info.push(`win: ${used} used, ${back} returned, ${missed} medal(s) still to earn`);
   checkResultsFit(qa, 'results after the win');
@@ -2100,10 +2107,11 @@ scenario('supplies', 'Revision 3 shell on the real core: Supplies shop (buy, bri
   qa.hoverSweep();
   qa.leaveResults('Continue');
 
-  // --- The evolve goal, the Team badge, and "Pick below" after evolving.
+  // --- The evolve goal, the Team badge, and "Pick below" after evolving. #81: an evolution is the goal ahead of the next
+  // stage when the team is behind it (here: the leader at 12, the rest at 1, under Westfall's level).
   qa.lua1(`local p = PuzzlesPeonsDB.profile
     local t = p.teams[p.activeTeam]
-    for s = 1, 5 do local e = t[s] and p.collection[t[s]]; if e then e.level = 12 end end
+    for s = 1, 5 do local e = t[s] and p.collection[t[s]]; if e then e.level = (s == 1) and 12 or 1 end end
     p.items.hogger_paw = 1; p.gold = 900
     return 1`);
   toHome(qa);
@@ -2200,9 +2208,14 @@ scenario('supplies', 'Revision 3 shell on the real core: Supplies shop (buy, bri
   qa.wheel(`${HOME}.picker.list`, -1, 100);
   qa.hoverSweep();
   qa.mustClickText('Cancel');
-  // The contract goal: with none picked, its click opens the picker.
+  // The contract goal: with none picked, its click opens the picker. #81: nothing above it may apply, so no Candles for a
+  // draw, no Idols, today's daily won, and every Heroic won (no hard content left for the leader).
   qa.lua1(`local p = PuzzlesPeonsDB.profile; p.gold = 0
-    for _, k in ipairs(PP_NS.DungeonOrder) do p.dungeons[k] = { unlocked = true, clears = 1 }; p.medals[k] = { cleared = true, swift = true, restricted = true } end
+    for _, k in ipairs(PP_NS.DungeonOrder) do p.dungeons[k] = { unlocked = true, clears = 1, heroicClears = 1 }; p.medals[k] = { cleared = true, swift = true, restricted = true } end
+    p.items.idol_of_awakening = nil
+    if p.economy then p.economy.balance = 0 end
+    for _, key in ipairs(PP_NS.DailyOrder) do local spec = PP_NS.DailyDungeons[key]
+      for _, d in pairs(spec.tiers) do p.dungeons[d] = { unlocked = true, clears = 1 } end end
     return 1`);
   toHome(qa);
   [kind, text] = goalOf(qa);
@@ -2363,7 +2376,7 @@ scenario('norev3', 'a core WITHOUT Revision 3 (functions and fields removed in m
   qa.chooseStarter('peon');
   qa.check(qa.lua1(`local f = ${HOME}; return not f.supplyButton:IsShown() and not f.wells[1]:IsShown() and not f.wells[2]:IsShown()`) === true, 'no Supplies button or slots without Game.buySupply');
   qa.check(qa.lua1(`return ${HOME}.next:IsShown()`) === false && qa.containing('Next: ').length === 0, 'no Next line without Game.nextGoal');
-  qa.check(qa.containing('Pick a dungeon to start a run').length === 1, 'the "pick a dungeon" paragraph is back in its place');
+  qa.check(qa.containing('Pick a dungeon to start a run').length === 0, 'no "pick a dungeon" paragraph either (#81 took it off Home)');
   qa.check(!/Bringing/.test(qa.tipOf(`${HOME}.list.cells[${qa.homeCell('elwynn')}].start`)), 'the Start tooltip says nothing about supplies');
   checkHomeLayout(qa, 'home without Revision 3');
   qa.hoverSweep();
@@ -2815,11 +2828,10 @@ scenario('shadowfang', 'Revision 5 on the real core: Home with four dungeons (wh
   qa.check(qa.lua1(`return ${sf}.start.label:GetText()`) === 'Locked' && qa.lua1(`return ${sf}.start:IsOn()`) === false, 'its button reads Locked and is off');
   qa.clickRegion(`${sf}.start`, 'the Locked button');
   qa.check(!qa.runExists() && qa.screen() === 'home', 'a click on it starts nothing');
-  const startL = rectOf(qa, `${sf}.start`).l;
-  qa.check(qa.lua1(`local n = 0 for _, d in ipairs(${sf}.drops) do if d.text:IsVisible() then n = n + 1 end end return n`) === 3 && qa.lua1(`return ${sf}.dropMore:IsVisible() and ${sf}.dropMore:GetText()`) === '+1',
-    'four recruits show as three and "+1"');
-  for (let i = 1; i <= 3; i++) qa.check(rectOf(qa, `${sf}.drops[${i}].text`).r <= startL + 0.5, `drop ${i} ends before the button`);
-  qa.check(rectOf(qa, `${sf}.dropMore`).r <= startL + 0.5, 'and so does the "+1"');
+  // #81: a locked card shows no drops and no medals; they arrive with the dungeon (checked below once it opens).
+  qa.check(qa.lua1(`local n = 0 for _, d in ipairs(${sf}.drops) do if d.text:IsVisible() then n = n + 1 end end
+    for _, m in ipairs(${sf}.medals) do if m:IsVisible() then n = n + 1 end end return n`) === 0 && !qa.lua1(`return ${sf}.dropMore:IsVisible()`),
+    'the locked card shows no drops and no medals');
   checkNameRow(qa, 'shadowfang', 'locked Shadowfang');
   tip = qa.tipOf(sf);
   qa.check(/^Shadowfang Keep \|/.test(tip) && /6 floors, ending in a boss\./.test(tip), `the locked card still has its tooltip (${tip.slice(0, 120)})`);
@@ -2832,6 +2844,12 @@ scenario('shadowfang', 'Revision 5 on the real core: Home with four dungeons (wh
   qa.lua1('local p = PuzzlesPeonsDB.profile; p.dungeons.deadmines.clears = 1; p.dungeons.shadowfang = { unlocked = true, clears = 0 }; PP_PROBE.clearStages("shadowfang"); return 1');
   toHome(qa);
   qa.check(onScreen('shadowfang'), 'once Shadowfang is open, Home opens with its card on screen');
+  sf = `${L}.cells[${homeCell(qa, 'shadowfang')}]`;
+  const startL = rectOf(qa, `${sf}.start`).l;
+  qa.check(qa.lua1(`local n = 0 for _, d in ipairs(${sf}.drops) do if d.text:IsVisible() then n = n + 1 end end return n`) === 3 && qa.lua1(`return ${sf}.dropMore:IsVisible() and ${sf}.dropMore:GetText()`) === '+1',
+    'open, four recruits show as three and "+1"');
+  for (let i = 1; i <= 3; i++) qa.check(rectOf(qa, `${sf}.drops[${i}].text`).r <= startL + 0.5, `drop ${i} ends before the button`);
+  qa.check(rectOf(qa, `${sf}.dropMore`).r <= startL + 0.5, 'and so does the "+1"');
   qa.wheel(L, 1); qa.unhover();
   const left = qa.lua1(`return ${L}.offset`);
   qa.mustClickText('Team'); qa.advance(200);
@@ -9074,7 +9092,7 @@ const stagesScenario = (ctx, scale) => {
   qa.check(rows() === 'northshire:Replay:tick fargodeep:Start:- crystal_lake:Locked:- elwynn:Locked:-', `stage 1 ticked, stage 2 open (${rows()})`);
   qa.check(qa.lua1(`return ${P}.chip.label:GetText()`) === 'Stage 2/4', 'the list\'s chip reads 2/4');
   qa.check(/Best: \d+ turns/.test(plain(qa.lua1(`return ${P}.rows[1].detail:GetText()`))), 'the cleared row shows its best turns');
-  qa.check(qa.containing('Next stage: Fargodeep Mine, 2 of 4 in Elwynn Forest.').length === 1, 'the Next line names the next stage');
+  qa.check(qa.containing('Next: Fargodeep Mine, stage 2 of 4 in Elwynn Forest.').length === 1, 'the Next line names the next stage (#81: no "Next stage:")');
   // The Supplies shop opens over the stage list.
   qa.clickRegion(`${H}.supplyButton`, 'Supplies over the stage list');
   qa.check(qa.lua1(`return ${H}.shop:IsVisible() and ${H}.shop:GetFrameLevel() > ${P}:GetFrameLevel()`) === true, 'the shop draws over the stage list');
@@ -9660,20 +9678,14 @@ const dailyScenario = (ctx, scale) => {
     p.dungeons.elwynn = { unlocked = true, clears = 1 }; PP_NS.Stages.markCleared(p.dungeons.elwynn, "elwynn")
     p.dungeons.westfall = { unlocked = true, clears = 0 }; PP_PROBE.setLevels(10); return 1`);
   toHome(qa);
-  qa.check(/^Fire Invasion +opens after Westfall$/.test(bannerTitle()), `Monday: the Fire Invasion, locked before Westfall (${bannerTitle()})`);
-  qa.check(bannerLeft() === '21h 0m left', `the countdown runs to the 15:00 UTC reset (${bannerLeft()})`);
-  openPanel();
-  qa.check(panelOpen(), 'the banner opens the daily panel');
-  qa.check(rowState(1) === 'Lesser:Locked' && rowState(2) === 'Greater:Locked', `both tiers locked (${rowState(1)} ${rowState(2)})`);
-  qa.check(/Opens when you clear Westfall\./.test(qa.tipOf(`${P}.rows[1]`)), 'the Lesser row says what opens it');
-  qa.unhover();
-  qa.clickRegion(`${P}.close`, 'panel close');
-  qa.check(!panelOpen(), 'the Dungeons button closes it');
+  // #81: no locked banner for the ten minutes between Elwynn and Westfall; it arrives when its first tier opens.
+  qa.check(bannerTitle() === '', `after Elwynn alone there is still no banner (${bannerTitle()})`);
   // Westfall cleared: Lesser opens.
   qa.lua1(`local p = PuzzlesPeonsDB.profile; p.dungeons.westfall.clears = 1; PP_NS.Stages.markCleared(p.dungeons.westfall, "westfall")
     p.dungeons.deadmines = { unlocked = true, clears = 0 }; return 1`);
   toHome(qa);
   qa.check(bannerTitle() === 'Fire Invasion    Cinder Shards', `the open banner names the day's essence (${bannerTitle()})`);
+  qa.check(bannerLeft() === '21h 0m left', `the countdown runs to the 15:00 UTC reset (${bannerLeft()})`);
   checkHomeLayout(qa, 'home with the daily banner');
   const banner = rectOf(qa, B), list = rectOf(qa, `${HOME}.list`);
   qa.check(banner && list && banner.b >= list.t - 0.5, 'the banner sits above the dungeon list');
@@ -9815,7 +9827,10 @@ const ledgerScenario = (ctx, scale) => {
   const finish = () => { if (shown() && playing()) qa.clickRegion(`${L}.frame.panel`, 'the ledger (skip)'); };
   const close = () => { if (shown()) qa.clickRegion(`${L}.frame.panel.ok`, 'Continue'); };
   qa.chooseStarter('murloc');
-  // The starter's first Home: day 1 stamped and paid before anything plays.
+  // #81: the very first Home is the player's own; the ledger waits for the first run to be over (onboarding81 plays it).
+  qa.check(!shown() && stamps() === 0, "the starter's first Home has no ledger");
+  qa.lua1('PuzzlesPeonsDB.profile.nextRunId = 2; return 1');   // set-up: as after the first run
+  reopen();
   qa.check(shown(), 'the first Home of the day opens the ledger');
   qa.check(stamps() === 1, `day 1 is stamped (${stamps()})`);
   qa.check(qa.lua1('return PuzzlesPeonsDB.profile.gold') >= 250, 'its 250 gold is already in the save');
@@ -9977,6 +9992,7 @@ scenario('bountiesFeats', 'weekly posters and Feats through Home, real clears, a
   const qa = ctx.make({ seed: 6804 });
   qa.w.setServerTime(CANDLE_T0);
   qa.chooseStarter('murloc');
+  openFeatures(qa);   // #81: the board and Feats are staged (Westfall, the first Feat); this scenario is about them
   toHome(qa);
   qa.mustClickText('Bounties');
   qa.check(qa.screen() === 'bounties' && qa.containing('WANTED').length === 3, 'Home opens three wanted posters');
@@ -10477,6 +10493,7 @@ const review82Scenario = (ctx, scale) => {
     p.adventurerRank.xp = PP_NS.Rank.threshold(20)
     PP_PROBE.unlockAll()
     p.dungeons.westfall.clears = 1
+    p.dungeons.ragefire.clears = 1   -- #81: the Quartermaster opens with Ragefire Chasm
     return 1`);
   toHome(qa);
   qa.check(qa.lua1(`return ${HOME}.wells[3]:IsShown()`) === true, 'Rank 20 shows a third supply slot');
@@ -10522,6 +10539,160 @@ const review82Scenario = (ctx, scale) => {
 };
 scenario('review82', 'BUGS FROM #78 (#82): the borrowed helper goes home after one run, Start asks for the next one with the same helper one click away, Run again keeps it, the header tabs clear Supplies at Rank 20, and the small fixes', (ctx) => review82Scenario(ctx, 1));
 scenario('review82Small', 'the same at UI scale 0.64', (ctx) => review82Scenario(ctx, 0.64));
+
+// ---- #81: onboarding. A new player's systems open with progress, each once, with its gate on the locked button: the
+// Ledger after the first run (never over the first Home), Feats with the first Feat, the Bounty Board and the daily with
+// Westfall, the Quartermaster with the first release (or Ragefire Chasm). Home has no medal legend, no "Pick a dungeon"
+// paragraph and no locked contract line, and the "Next:" line never says "Next stage" or nags about gold.
+const onboardingScenario = (ctx, scale) => {
+  const qa = ctx.make({ seed: 8101 + (scale === 1 ? 0 : 1), uiScale: scale, anim: 'minimal', serverTime: LEDGER_T0, ledger: true, away: true });
+  const D = 'PP_NS.UI.Data';
+  const nav = (k) => `PuzzlesPeonsFrame.nav.buttons.${k}`;
+  const on = (expr) => qa.lua1(`return ${expr}:IsOn()`) === true;
+  const ledgerShown = () => qa.lua1('return PP_NS.LedgerUI.IsShown()') === true;
+  const nextText = () => plain(qa.lua1(`local n = ${HOME}.next; return n:IsShown() and n.text:GetText() or ""`));
+  const dot = (k) => qa.lua1(`return PuzzlesPeonsFrame.nav.dots.${k}:IsShown()`) === true;
+  qa.chooseStarter('kobold');
+  // The first Home: the player's own. No ledger, no away page, the staged systems locked with their gates.
+  qa.check(qa.screen() === 'home' && !ledgerShown() && qa.lua1('return PP_NS.AwayUI.IsShown()') === false, 'the first Home is not covered');
+  qa.check(qa.lua1('return PuzzlesPeonsDB.profile.tutorial.away_' + qa.lua1('return PP_NS.Onboarding.AWAY')) === true, 'a new save marks the away page seen without it');
+  qa.check(nextText() === 'Next: Northshire Valley, stage 1 of 4 in Elwynn Forest.', `the Next line names the stage once (${nextText()})`);
+  qa.check(!qa.lua1(`return ${HOME}.legend:IsShown() or ${HOME}.hint:IsShown() or ${HOME}.contract:IsShown()`), 'no medal legend, no paragraph, no locked contract line');
+  qa.check(qa.lua1(`return ${HOME}.dailyBanner == nil or not ${HOME}.dailyBanner:IsShown()`) === true, 'no daily banner');
+  qa.check(!on(nav('bounties')), 'Bounties is locked');
+  qa.check(/Opens with your first Feat\./.test(qa.tipOf(nav('bounties'))), `its tooltip gives the gate (${qa.tip()})`);
+  qa.unhover();
+  qa.mustClickText('Recruit'); qa.advance(200);
+  qa.check(!on(`${RECRUIT}.tabs.buttons[3]`), 'the Quartermaster tab is locked');
+  qa.check(/Opens when you release a spare creature or clear Ragefire Chasm\./.test(qa.tipOf(`${RECRUIT}.tabs.buttons[3]`)), `with its gate (${qa.tip()})`);
+  qa.unhover();
+  qa.clickRegion(`${RECRUIT}.tabs.buttons[3]`, 'the locked Quartermaster tab');
+  qa.check(qa.lua1(`return ${RECRUIT}.mode`) === 'draw', 'a click on it changes nothing');
+  qa.mustClickText('Dungeons'); qa.advance(200);
+  // The first run: the tutorial. After its Results, Home shows the Ledger's first stamp.
+  if (!qa.startDungeon('elwynn')) return;
+  qa.playRun({ stats: ctx.stats });
+  qa.check(qa.lua1(`return ${D}.systemOpen("ledger")`) === true, 'the Ledger opens once the run is over');
+  qa.leaveResults('Continue');
+  qa.advance(400);
+  qa.check(qa.screen() === 'home' && ledgerShown(), 'the Ledger stamps on the Home after the first Results');
+  if (qa.lua1('return PP_NS.LedgerUI.frame.timeline:IsPlaying()')) qa.clickRegion('PP_NS.LedgerUI.frame.panel', 'the ledger (skip)');
+  if (ledgerShown()) qa.clickRegion('PP_NS.LedgerUI.frame.panel.ok', 'Continue');
+  qa.check(!/gold to spend/.test(nextText()) && !/^Next: Next/.test(nextText()), `no gold nag after the first run (${nextText()})`);
+  // Feats: open with the first Feat; the button unlocks with a dot, the Weekly tab stays locked.
+  const feat = qa.lua1('return next(PuzzlesPeonsDB.profile.feats or {}) ~= nil');
+  if (!feat) qa.lua1('PuzzlesPeonsDB.profile.feats = { first_win = true }; PP_NS.UI.RefreshNav(); return 1');
+  qa.mustClickText('Team'); qa.advance(200); qa.mustClickText('Dungeons'); qa.advance(200);
+  qa.check(on(nav('bounties')) && dot('bounties'), 'with a Feat, Bounties opens and carries a dot');
+  qa.clickRegion(nav('bounties'), 'Bounties');
+  qa.check(qa.screen() === 'bounties' && qa.lua1(`return PP_PROBE.screens.bounties.feats`) === true, 'it opens on Feats');
+  qa.check(!on('PP_PROBE.screens.bounties.boardTab') && /Opens when you clear Westfall\./.test(qa.tipOf('PP_PROBE.screens.bounties.boardTab')), `Weekly is locked until Westfall (${qa.tip()})`);
+  qa.unhover();
+  qa.check(qa.lua1('return PuzzlesPeonsDB.profile.bounties == nil') === true, 'no board is posted before it opens');
+  qa.check(!dot('bounties'), 'the visit puts the dot out');
+  qa.mustClickText('Dungeons'); qa.advance(200);
+  // Westfall: the board (posted at once), the daily banner and the contract panel arrive; the board's notice plays.
+  qa.lua1(`local p = PuzzlesPeonsDB.profile
+    p.dungeons.elwynn = { unlocked = true, clears = 1 }; PP_NS.Stages.markCleared(p.dungeons.elwynn, "elwynn")
+    p.dungeons.westfall = { unlocked = true, clears = 1 }; PP_NS.Stages.markCleared(p.dungeons.westfall, "westfall")
+    p.dungeons.ragefire = { unlocked = true, clears = 0 }
+    PP_PROBE.setLevels(10); return 1`);
+  toHome(qa);
+  qa.check(qa.lua1('return PuzzlesPeonsDB.profile.bounties ~= nil') === true, 'the first board goes up when the board opens');
+  qa.check(dot('bounties') && on(nav('bounties')), 'Bounties has a new dot');
+  let news = '';
+  for (let t = 0; t < 8000 && !news; t += 200) {
+    news = qa.lua1('local s = PP_NS.Toasts.State(); return (s.shown and s.current and s.current.news) and s.current.title or ""') || '';
+    qa.advance(200);
+  }
+  qa.check(news === 'New: the Bounty Board', `the board's one-time notice plays (${news})`);
+  qa.check(qa.lua1(`return ${HOME}.dailyBanner ~= nil and ${HOME}.dailyBanner:IsShown()`) === true, 'the daily banner arrives with its tier');
+  qa.check(qa.lua1(`return ${HOME}.contract:IsShown()`) === true, 'and the contract panel');
+  qa.check(!on(`PuzzlesPeonsFrame.nav.buttons.recruit`) || !dot('recruit'), 'the Quartermaster is still closed');
+  // A first release opens the Quartermaster (a Commendation in hand).
+  qa.lua1('PuzzlesPeonsDB.profile.commendations = 1; PP_NS.UI.RefreshNav(); return 1');
+  qa.check(dot('recruit'), 'the release lights Recruit');
+  qa.mustClickText('Recruit'); qa.advance(200);
+  qa.check(on(`${RECRUIT}.tabs.buttons[3]`), 'the Quartermaster tab is open');
+  qa.mustClickText('Quartermaster'); qa.advance(200);
+  qa.check(!dot('recruit'), 'and the visit puts the dot out');
+  qa.mustClickText('Dungeons'); qa.advance(400);
+  checkHomeLayout(qa, 'home after Westfall (onboarding)');
+  qa.hoverSweep();
+  qa.unhover();
+  qa.checkIdle('home after the onboarding checks');
+};
+scenario('onboarding81', 'ONBOARDING (#81) through the real UI: the first Home uncovered and calmer, the Ledger after the first run, Feats with the first Feat, the Bounty Board and the daily with Westfall, the Quartermaster with the first release, each locked with its gate until then', (ctx) => onboardingScenario(ctx, 1));
+scenario('onboarding81Small', 'the same at UI scale 0.64', (ctx) => onboardingScenario(ctx, 0.64));
+
+// ---- #81: "While you were away". An established save that has not seen this update's page gets it once on its first
+// open, before the Ledger: the new dungeons, zones and stages, the daily, the Bounty Board, Feats, the Ledger and the
+// Quartermaster, each with a button. It shows once; Settings opens it again; the systems it names give no notice later.
+const awayScenario = (ctx, scale) => {
+  const qa = ctx.make({ seed: 8111 + (scale === 1 ? 0 : 1), uiScale: scale, anim: 'minimal', serverTime: LEDGER_T0, ledger: true, away: true });
+  qa.chooseStarter('kobold');
+  qa.esc();
+  // A veteran's save as the update finds it: the chain played to Shadowfang, Ragefire and the Stockade inserted and
+  // never entered, no board, no ledger, no Commendations, and the page not seen.
+  qa.lua1(`local p = PuzzlesPeonsDB.profile
+    for _, k in ipairs({ "elwynn", "westfall", "deadmines", "shadowfang" }) do
+      p.dungeons[k] = { unlocked = true, clears = 6 }
+    end
+    p.dungeons.ragefire = { unlocked = true, clears = 0 }
+    p.dungeons.stockade = { unlocked = true, clears = 0 }
+    p.dungeons.blackfathom = { unlocked = true, clears = 0 }
+    p.feats = { first_win = true }
+    p.nextRunId = 40
+    p.tutorial.drag = true; p.tutorial.helperHint = true
+    for k in pairs(p.tutorial) do if k:find("^away_") or k:find("_bounties$") or k:find("_quartermaster$") then p.tutorial[k] = nil end end
+    PP_PROBE.setLevels(20)
+    return 1`);
+  qa.open();
+  qa.advance(400);
+  const A = 'PP_NS.AwayUI.frame.panel';
+  const shown = () => qa.lua1('return PP_NS.AwayUI.IsShown()') === true;
+  qa.check(shown(), 'the first open after the update shows While you were away');
+  qa.check(qa.lua1('return PP_NS.LedgerUI.IsShown()') === false, 'the Ledger waits behind it');
+  const lines = qa.lua1(`local o = {} for _, r in ipairs(${A}.rows) do if r:IsShown() then o[#o + 1] = r.line.id end end return table.concat(o, ",")`);
+  qa.check(/^dungeons,zones,stages,daily,bounties,feats,ledger,quartermaster$/.test(lines), `its lines (${lines})`);
+  const dungeons = plain(qa.lua1(`return ${A}.rows[1].text:GetText()`));
+  qa.check(/Ragefire Chasm/.test(dungeons) && /The Stockade/.test(dungeons), `the new dungeons are named (${dungeons})`);
+  const tall = qa.lua1(`for _, r in ipairs(${A}.rows) do if r:IsShown() and r.text:GetStringHeight() > 2 * PP_NS.Theme.LINE + 2 then return r.text:GetText() end end return ""`);
+  qa.check(tall === '', `every line fits its two lines (${plain(tall)})`);
+  qa.check(qa.lua1(`local p = ${A}; local top, bottom = p:GetTop(), p:GetBottom(); local c = PP_NS.UI.frame.content
+    return top <= c:GetTop() + 0.5 and bottom >= c:GetBottom() - 0.5`) === true, 'the page fits the window');
+  qa.hoverSweep();
+  qa.unhover();
+  qa.checkIdle('the away page open');
+  // Show: the page closes and the list brings Ragefire's card up.
+  qa.clickRegion(`${A}.rows[1].go`, 'Show (new dungeons)');
+  qa.check(!shown() && qa.screen() === 'home' && qa.lua1(`return ${HOME}.highlight`) === 'ragefire', `Show points at Ragefire Chasm (${qa.lua1(`return ${HOME}.highlight`)})`);
+  // Once only; the Ledger stamps on the next open of Home; the board gives no notice of its own later.
+  qa.esc(); qa.open(); qa.advance(400);
+  qa.check(!shown(), 'it does not show again');
+  qa.check(qa.lua1('local t = PuzzlesPeonsDB.profile.tutorial; return t.hint_bounties == true and t.seen_bounties == true') === true, 'the board it named gives no notice and no dot later');
+  if (qa.lua1('return PP_NS.LedgerUI.IsShown()')) qa.clickRegion('PP_NS.LedgerUI.frame.panel', 'the ledger');
+  if (qa.lua1('return PP_NS.LedgerUI.IsShown()')) qa.clickRegion('PP_NS.LedgerUI.frame.panel.ok', 'Continue');
+  // Settings keeps it.
+  qa.mustClickText('Settings'); qa.advance(200);
+  qa.clickRegion('PP_PROBE.screens.settings.away', "What's new");
+  qa.advance(200);
+  qa.check(shown() && qa.screen() === 'home', "Settings' What's new opens it again over Home");
+  qa.clickRegion(`${A}.ok`, 'Continue');
+  qa.check(!shown(), 'Continue closes it');
+  // A line's button can go elsewhere: Feats.
+  qa.mustClickText('Settings'); qa.advance(200);
+  qa.clickRegion('PP_PROBE.screens.settings.away', "What's new");
+  const featsRow = qa.lua1(`for i, r in ipairs(${A}.rows) do if r:IsShown() and r.line.id == "feats" then return i end end return nil`);
+  if (qa.check(!!featsRow, 'the Feats line is there')) {
+    qa.clickRegion(`${A}.rows[${featsRow}].go`, 'Open (Feats)');
+    qa.check(qa.screen() === 'bounties' && qa.lua1('return PP_PROBE.screens.bounties.feats') === true, 'Open goes to the Feats tab');
+  }
+  qa.mustClickText('Dungeons'); qa.advance(300);
+  qa.checkIdle('Home after the away page');
+};
+scenario('away81', "WHILE YOU WERE AWAY (#81): a veteran's first open after the update lists what is new for that save, before the Ledger, with working buttons; once only; Settings opens it again", (ctx) => awayScenario(ctx, 1));
+scenario('away81Small', 'the same at UI scale 0.64', (ctx) => awayScenario(ctx, 0.64));
 
 const finish = () => {
   console.log('\n== coverage (presented in full / committed)');
