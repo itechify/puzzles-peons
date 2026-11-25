@@ -486,7 +486,8 @@ ns.Dungeons = {
         floors = {
           { pool = { "defias_prisoner", "defias_convict" }, count = { 2, 2 }, scale = 0.65 },
           { pool = { "defias_prisoner", "defias_inmate", "defias_convict" }, count = { 2, 2 }, scale = 0.7 },
-          { boss = "targorr_the_dread", adds = { "defias_prisoner" }, scale = 0.7 },
+          -- #83: bossScale 0.9 keeps the stage boss under the main stage after the Stockade's x1.1 (the stage's own boss).
+          { boss = "targorr_the_dread", adds = { "defias_prisoner" }, scale = 0.7, bossScale = 0.9 },
         },
         rewards = { floorXp = 72, bossXp = 112, firstClearXp = 145, floorGold = 44, bossGold = 125, firstClearGold = 310 } },
       { key = "east_cells", name = "The East Cells", recommended = 23,
@@ -502,7 +503,7 @@ ns.Dungeons = {
         floors = {
           { pool = { "defias_insurgent", "defias_inmate" }, count = { 2, 2 }, scale = 0.75 },
           { pool = { "defias_prisoner", "defias_captive", "defias_insurgent" }, count = { 2, 2 }, scale = 0.75 },
-          { boss = "hamhock", adds = { "defias_insurgent" }, scale = 0.75 },
+          { boss = "hamhock", adds = { "defias_insurgent" }, scale = 0.75, bossScale = 0.9 }, -- #83: as Targorr's
         },
         rewards = { floorXp = 76, bossXp = 118, firstClearXp = 150, floorGold = 46, bossGold = 132, firstClearGold = 330 } },
       { main = true },

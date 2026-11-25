@@ -281,7 +281,7 @@ the first unlock; a save from before the change has nothing locked and sees the 
 `AWOKEN=0` locks everything) gives each member what a normal player has unlocked on reaching that dungeon at that level:
 1. Victories: the dungeons in order, each won once (its first clear) before the next one opens, then repeat wins of the last one cleared
    until the team has the XP of the row's level. Victory XP only: no training, no defeat XP. An Elwynn row arrives with none.
-2. Idols: floors won x 0.75, rounded down.
+2. Idols: victories x 0.15, rounded down (#80: one roll a won run; floors won x 0.75 before).
 3. Duplicates: the expected recruit drops of each member's line over those wins (base drop rates, no pity), rounded down; a creature recruited
    on the way spends its first drop joining.
 4. Each member starts from its duplicates, then the idols go in slot order (leader first, helper last). A row with a later roster first spends
@@ -652,8 +652,8 @@ The box under the medals holds four lines: the first-clear line, dungeon unlocks
 When there are more than four, the material, token, idol and unlock lines fold into one ("Also: 3 materials, 2 idols and 1 unlock")
 whose tooltip lists them; whatever is still over becomes "and N more" with its own tooltip. Nothing is dropped
 without a trace, and a token lost to the 999 cap is not listed at all. The Candles line names a lone medal
-("first clear 3, Cleared medal 1, first win 2"; a rank milestone's Candle is listed too, "rank 1") and folds several into "medals 2" when it must shorten. Idols drop on most wins (#54), so
-their line is often there: on an already full screen it can tip the layout into its tighter form (the supplies line's short form, the medals
+("first clear 3, Cleared medal 1, first win 2"; a rank milestone's Candle is listed too, "rank 1") and folds several into "medals 2" when it must shorten. Idols dropped on most wins (#54;
+since #80 on about one win in seven), so their line was often there: on an already full screen it can tip the layout into its tighter form (the supplies line's short form, the medals
 still to earn on one line).
 With stages and rank (#64, #65) the order is: the rank-up line ("Adventurer Rank 10! +1 Candle, +1 team slot"), which takes the
 first-clear line's place and carries it in its tooltip; the dungeon unlocks; "Next stage open: <stage>"; the score rank's reward;
@@ -1057,7 +1057,7 @@ Zones, dailies and Heroics stay side content: they help the climb without skippi
 curve. The measuring stick is the #78 economy model (`tools/qa/review78_economy.lua`), extended for #83: a `<days>x<hours>` plan
 (`20x1`, twenty one-hour sessions on twenty days, is the long-game base case) and an hour table at the end of its report that
 prints each row's first-clear hour against these targets. "An ordinary player" is the model's fixed policy at 13 s a turn
-and 30 s between runs, across the three starter squads; the slow player (20 s and 45 s) may run up to a third longer.
+and 30 s between runs, across the three starter squads; the slow player (20 s and 45 s) plays each run about 1.5 times as long and reaches each milestone about 1.5 times later.
 
 **Measured (#83 and #80).** The economy model, 20 one-hour sessions, seed 1 (`bash scripts/lua.sh tools/qa/review78_economy.lua
 <squad> 20x1 1`; the slow player adds `TURN_S=20 RUN_S=45`). "Before" is 326cdc9 (main after wave 7) with the same model
@@ -1073,8 +1073,13 @@ script; "after" is this tree. Each cell is the play hour of the main stage's fir
 | Blackfathom Deeps, the Stockade (6 to 9) | 1.27, 2.16 / 7.45, 8.72 | 0.79, 1.55 / 6.49, 7.71 | 0.90, 1.02 / 6.28, 7.64 | 1.88, 2.26 / 11.38, 13.59 |
 | Gnomeregan, Razorfen Kraul (9 to 13) | 2.44, 2.31 / 12.85, 10.52 | 1.73, 1.65 / 11.47, 9.30 | 1.98, 1.90 / 11.68, 9.14 | 2.72, 2.53 / after 20, 16.27 |
 
-Every ordinary row is inside its band (a second Kobold seed: the Deadmines 2.32, Shadowfang 5.18, Blackfathom and the
-Stockade 7.21 and 8.57, the Kraul and Gnomeregan 10.12 and 12.93). The slow player plays a run 1.5 times as long, so it
+Seeds 1 to 4 of the three squads and a Kobold weekend-style `10x2` plan give these ranges (ordinary speed): Westfall 0.26 to
+0.45, Ragefire 0.66 to 1.14, the Deadmines 1.99 to 2.81, Shadowfang 4.29 to 5.18, Wailing Caverns 5.11 to 6.17, Blackfathom 6.01
+to 7.45, the Stockade 7.06 to 8.97, Razorfen Kraul 8.48 to 10.79 and Gnomeregan 10.40 to 12.93. Every row is inside its band but
+two, by hundredths: the Murloc squad's Deadmines at 1.99 (seed 3) and its Kraul at 8.48 (seed 2); seeds of one squad differ by up
+to 0.5 hours, so the bands hold with little room at their edges. The model wins almost every run (1 to 9 losses in about 400 to
+520 runs, every chain main stage on arrival): it plays the roster it has collected, above the sim's canonical rows, as #78 found.
+A person who loses a third of the late runs takes longer. The slow player plays a run 1.5 times as long, so it
 reaches each milestone about 1.5 times later: the Deadmines at 3.7 hours and Shadowfang at 7.9. A player who reads a few seconds
 faster than the model's 13 s a turn is still early at the Deadmines; the Murloc squad, the fastest, clears it at 2.03.
 The rest of the economy over the same runs (before / after, the three squads at 13 s a turn):
@@ -1083,7 +1088,7 @@ The rest of the economy over the same runs (before / after, the three squads at 
 |---|---|---|
 | Gold held at hour 10 | 148,575 to 264,504 | 9,275 to 24,888 (Training takes it while the chain lasts) |
 | Idols earned in 20 hours, held at hour 10 | 1,018 to 1,022, 644 to 999 (the cap) | 60 to 73, 9 to 13 |
-| The team of five fully awakened | about 0.25 hours (the #78 walkthrough: minute 12) | 4.6 to 6.6 hours (Shadowfang to Blackfathom) |
+| The team of five fully awakened | about 0.25 hours (the #78 walkthrough: minute 12) | 4.6 to 6.6 hours (Kobold just before Shadowfang, Murloc between Wailing Caverns and Blackfathom, Peon just after Blackfathom) |
 | First team member at its cap; its limit break affordable | about minute 60, with no essence in hand (the #78 walkthrough) | hour 13.6 to 20; affordable 0 to 0.4 hours later |
 | Rank at hours 1, 5, 10, 20 | 34 to 45, 120 to 160, 184 to 242, 274 to 356 | 9 to 10, 30 to 32, 48 to 53, 79 to 92 |
 | Runs that raised the rank | 22 of 26 in the first hour (the walkthrough) | about 1 in 3 in the first hour, 1 in 6 from Shadowfang |
@@ -1091,6 +1096,9 @@ The rest of the economy over the same runs (before / after, the three squads at 
 The spend-everything player (`SINKS=1`, Kobold) holds 42,098 gold at hour 20 against 200,353 before and spends 309,955 of the
 353,443 it earns: training 172,005, plus points 87,750, limit breaks 46,500 (before: 182,340 of 383,593, most of it training past
 the cap after the chain ended near hour 2.4).
+
+The tables behind these numbers (the default, Heroic and medals sim tables before and after, and the model's reports) are in
+`docs/research/longgame83/`.
 
 **The level bands and the enemies (#83).** The top of the chain moved up the room the caps made (the Stockade 23 to 24,
 Razorfen Kraul 24 to 27, Gnomeregan 24 to 30; their lead-up stages and Heroics by the same amount), and 2-stars now grow past
@@ -1122,12 +1130,15 @@ Swift medals follow the pooled p25 at the new levels (`sim.lua 30 160 medals`, w
 the Kraul has no helper table of its own and borrows Gnomeregan's now): Blackfathom 15 (was 14), the Stockade 12 (10),
 Razorfen Kraul 15 (14), Gnomeregan 13 (9); every other dungeon's p25 is unchanged.
 Outside a band, as before: the Kobold squad in Blackfathom (83, was 87) and the Murloc squad in Gnomeregan (87, was 93); every
-Heroic averages 59 to 70 at its recommended level. Among the rosters the gnomes in Gnomeregan fell from 80 to 53 and 57 (L30,
+Heroic averages 59 to 70 at its recommended level. Two of the Stockade's lead-up stages came out no easier than its main stage
+(the Long Hall's Kobold row 79 against 78, the West Cells' Peon row 77 against 69, at 100 runs): their bosses, Targorr and Hamhock,
+appear only there and took the full x1.1, which a stage's `scale` does not reach. `bossScale = 0.9` on those two floors gives
+90 to 95 (100 runs) against the main stage's 69 to 78. Among the rosters the gnomes in Gnomeregan fell from 80 to 53 and 57 (L30,
 L32): Thermaplugg's 3-star line now competes with 2-stars at 30, inside the rosters' 10-point allowance below the band; the
 worgen* roster went from 100 / 90 to 90 / 90. `AWOKEN=arrival` (the arrival model, now one Idol roll a won run) leaves the
 Deadmines, Shadowfang, Blackfathom, Stockade, Kraul and Gnomeregan target rows within 4 points of the default (fully awakened)
 ones, since a player arrives at each after many repeat wins; Wailing Caverns' arrival rows (73 / 70 / 67) are the model's
-limit, not the dungeon's: its path never included Wailing Caverns, and the long-game model has the team fully awakened there.
+limit, not the dungeon's: its path never included Wailing Caverns.
 
 **Team of six and the PAD-based retune (#62).** The targets come from `docs/research/pad_difficulty.md` ("Targets for Puzzles & Peons"):
 the first two dungeons nearly always won (98 to 100 and 95 to 100), the Deadmines a first bump (85 to 95), Shadowfang Keep the first wall
@@ -2492,7 +2503,7 @@ decides some runs). `DIAG=1` counts the wins Naralex ended: 9 of 27, 6 of 25 and
 
 Turns per floor sit in the research's ranges (a normal floor 1.7 to 3.5, mid bosses 2.5 to 4.3, Mutanus 5.0 to 6.1 with the
 song). The squads spread as they do in Gnomeregan and the Stockade: the Murloc squad's 90 is 5 over the band (inside the
-sim's noise of about 8 at 30 runs, like Shadowfang's murloc* 93), and the Peon squad's many colours suffer most from the vines. The Heroic is x1.2 / x1.15 (x1 / x1 won 87 / 80 / 77, x1.3 / x1.2 67 / 43
+sim's noise of about 8 at 30 runs, like Shadowfang's murloc* 93), and the Peon squad's many colours suffer most from the vines. The Heroic is x1.25 / x1.2 since #83 (2-stars grow past 20 now; it was x1.2 / x1.15: x1 / x1 won 87 / 80 / 77, x1.3 / x1.2 67 / 43
 / 40); the Murloc squad's 90 at L24 is over the band's 85 by about the sim's noise.
 
 ## Daily dungeons (#67)

@@ -45,10 +45,12 @@ end
 -- Total EXP for `rank` (#83): n x (50 + 90 x (n - 1)) with n = rank - 1, so rank r + 1 takes 180 x r - 130 more than r.
 -- Rank 10 at 6,930, 20 at 31,730, 30 at 74,530, 50 at 214,130, 80 at 558,530 (before #83: n x (50 + 6 x (n - 1)), rank 100
 -- at 63,162).
-Rank.STEP = 90
+-- Float constants on purpose (as Core/RNG.lua's): Fengari's integers are 32-bit, and with integer ranks the product would
+-- wrap past rank 4,884; as floats every product stays exact below 2^53.
+Rank.STEP = 90.0
 function Rank.threshold(rank)
-  local n = rank - 1
-  return n * (50 + Rank.STEP * (n - 1))
+  local n = rank - 1.0
+  return n * (50.0 + Rank.STEP * (n - 1.0))
 end
 
 -- The rank a total of EXP reaches: the inverse of threshold, corrected for float rounding either way.
@@ -64,8 +66,8 @@ Rank.levelAt = levelAt
 
 -- The curve before #83 (save v12 and older): its threshold and inverse.
 local function thresholdV12(rank)
-  local n = rank - 1
-  return n * (50 + 6 * (n - 1))
+  local n = rank - 1.0
+  return n * (50.0 + 6.0 * (n - 1.0))
 end
 local function levelAtV12(xp)
   local r = 1 + floor((math.sqrt(44 * 44 + 24.0 * xp) - 44) / 12)

@@ -522,6 +522,8 @@ local function finishRun(db, result, events, opts)
       if ev.type == "bounty" then
         rewards.gold = rewards.gold + ev.gold
         if ev.idols > 0 then rewards.items[#rewards.items + 1] = ns.Awoken.ITEM end
+        -- #80 (#83's block): a bounty pays materials of the leader's colour now; Results lists them with the run's items.
+        for _ = 1, (ev.item and ev.materials or 0) do rewards.items[#rewards.items + 1] = ev.item end
       end
     end
   end
