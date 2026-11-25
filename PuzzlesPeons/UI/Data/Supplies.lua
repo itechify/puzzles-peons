@@ -207,7 +207,8 @@ end
 -- so a source added to Goals.ORDER with a new kind needs a line here and in Home/Next.lua.
 D.GOAL_KINDS = { evolve = true, gold = true, dungeon = true, medal = true, contract = true, none = true, rank = true,
   train = true, awaken = true, draw = true, daily = true,
-  limitBreak = true, plus = true } -- wave 8: #83's sinks at the cap (Goals "atCap", Game.capSinks)
+  limitBreak = true, plus = true, -- wave 8: #83's sinks at the cap (Goals "atCap", Game.capSinks)
+  replay = true } -- wave 8: the "behind" goal (Goals "replay": a cleared stage to replay for XP; a click starts it)
 function D.nextGoal()
   local Game, db = ns.Game, ns.db
   if not (Game and Game.nextGoal and db and db.profile) then return nil end

@@ -56,7 +56,7 @@ T.test("wave 8 goals: a capped team behind the frontier is told its limit break,
   T.eq(g.target, uids[1], "the lowest member, slot order on a tie")
   T.eq(g.cap, 20)
   T.ok(g.text:find("^Limit break ") and g.text:find("raise its cap to 20.", 1, true), g.text)
-  T.ok(g.text:find("5,200 gold", 1, true), "the core's price: " .. g.text)
+  T.ok(g.text:find("6,300 gold", 1, true), "the core's price: " .. g.text)
   -- One member below its cap that gold can train: Train comes first (it raises the average now).
   p.collection[uids[3]].limitBreak = 5
   g = Goals.next(db, NOW)
@@ -138,8 +138,8 @@ T.test("wave 8 goals: with the chain done, a limit break is something to spend o
   T.ok(g.source ~= "spend" and g.source ~= "prepare", g.source)
 end)
 
-T.test("wave 8 goals: the order table carries atCap after train", function()
-  T.eq(Goals.FIX_ORDER, { "evolveReady", "evolvePrep", "train", "atCap", "awaken" })
+T.test("wave 8 goals: the order table carries atCap after train, and replay before evolvePrep", function()
+  T.eq(Goals.FIX_ORDER, { "evolveReady", "replay", "evolvePrep", "train", "atCap", "awaken" })
   T.eq(Goals.ORDER, { "prepare", "evolve", "frontier", "spend", "daily", "medal", "grade", "contract", "collection" })
 end)
 

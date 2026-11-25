@@ -436,9 +436,9 @@ T.test("catch-up training: a quarter of the price below the highest level - 2, a
   local low, edge = p.collection[2], p.collection[3]
   low.level, low.xp = 7, 100
   edge.level = 8
-  -- #83: three quarters of a gold per XP of the level (xpToNext 7 = 2,230, 8 = 3,840), rounded to fives; catch-up a
-  -- quarter of that.
-  local CATCH, FULL7, FULL8 = 420, 1675, 2880
+  -- Wave 8: half a gold per XP of the level on the early levels (xpToNext 7 = 420, 8 = 500), rounded to fives; catch-up
+  -- a quarter of that.
+  local CATCH, FULL7, FULL8 = 55, 210, 250
   T.eq({ P.trainCost(7, 10) }, { CATCH, true })
   T.eq({ P.trainCost(8, 10) }, { FULL8, false }, "level 8 is not below 10 - 2")
   T.eq({ P.trainCost(7) }, { FULL7, false }, "without a profile: the normal price")

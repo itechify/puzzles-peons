@@ -164,6 +164,25 @@ function D.repickLastHelper()
   return ok and true or false, row
 end
 
+-- Wave 8: borrows the wandering adventurer on offer (today's lenders for the furthest dungeon open) whose leader skill
+-- suits the team best (Helpers.adventurerFit, the sim's own choice; the first on a tie), for the helper question when the
+-- last helper is no longer on offer. The balance targets assume such a helper in slot 6 (#62), so "Start run" should take
+-- one. Returns true and the row, or false.
+function D.pickBestAdventurer()
+  if D.pickedHelper() then return false end
+  local fit = ns.Helpers and ns.Helpers.adventurerFit
+  local best, bestFit
+  for _, row in ipairs(D.helperList()) do
+    if row.source == "adventurer" then
+      local f = fit and fit(D.profile(), { key = row.key, level = row.level, skill = row.skill, awoken = row.awoken }) or 0
+      if not bestFit or f > bestFit + 1e-9 then best, bestFit = row, f end
+    end
+  end
+  if not best then return false end
+  local ok = D.pickHelper(best.norm)
+  return ok and true or false, best
+end
+
 -- #82: does Home ask for a helper before this start? Only with helpers on, nothing picked yet, after the player has
 -- borrowed once (a player who never borrows is never asked), and never on the tutorial run.
 function D.helperAskDue()

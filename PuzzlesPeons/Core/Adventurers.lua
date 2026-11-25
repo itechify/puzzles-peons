@@ -171,4 +171,34 @@ function Adv.list(profile, dungeonKey, opts)
   return out
 end
 
-if ns.Helpers then ns.Helpers.adventurers = Adv.list end
+-- Wave 8: how well a helper's leader skill suits the profile's active team, read the way tools/sim/sim.lua's helperFit reads
+-- it (the sim keeps its own copy, so its table stays put): for each member (the helper too), the product of the skill's ATK
+-- and HP multipliers that reach it (a conditional one counted at its first tier, as if met), summed. Higher is better. The
+-- helper question picks the best-fitting wandering adventurer with it when the last helper is not on offer (UI.Data).
+function Adv.fit(profile, record)
+  local rec = ns.Helpers and ns.Helpers.sanitize(record)
+  local c = rec and ns.Creatures[rec.key]
+  if not (c and ns.Run and ns.Run.teamMembers and ns.Skills) then return 0 end
+  local def = ns.Leaders and ns.Leaders[c.leader]
+  local ok, members = pcall(ns.Run.teamMembers, profile, nil, rec)
+  if not ok or type(members) ~= "table" then return 0 end
+  local total = 0
+  for _, m in ipairs(members) do
+    local v = 1
+    for _, e in ipairs(def and def.effects or {}) do
+      if e.kind == "stat" and ns.Skills.matches(e, m) then
+        v = v * (e.atk or 1) * (e.hp or 1)
+      elseif ns.Skills.CONDITIONAL[e.kind] and e.atk
+        and ns.Skills.matches({ family = e.family, families = e.families, attr = e.forAttr }, m) then
+        v = v * e.atk
+      end
+    end
+    total = total + v
+  end
+  return total
+end
+
+if ns.Helpers then
+  ns.Helpers.adventurers = Adv.list
+  ns.Helpers.adventurerFit = Adv.fit
+end

@@ -298,7 +298,7 @@ newer build keeps its version and only gets what this build needs repaired. A sh
 | `Game.heroicUnlocked(db, key)` | true when the dungeon has a Heroic spec and `profile.medals[key].cleared` |
 | `Game.dungeonMedals(db, key)` | medals in `ns.MedalOrder`, plus `heroic` when the dungeon has one |
 | `Game.supplies(db)`, `Game.buySupply(db, key, n?)`, `Game.setLoadout(db, list)` | see Supplies |
-| `Game.nextGoal(db, now?)` | #81: `Goals.next(db, now)`: `{ kind = "evolve"|"train"|"limitBreak"|"plus"|"awaken"|"draw"|"daily"|"dungeon"|"medal"|"rank"|"contract"|"none", text, target, source, ... }`; a limitBreak goal has `gold`, `item`, `cap`, a plus goal `gold`, `stat` (wave 8); an evolve goal has `ready` (false: the evolve-prep goal, with `dungeon`, `heroic`); `source` names the `Goals.ORDER` entry that gave it |
+| `Game.nextGoal(db, now?)` | #81: `Goals.next(db, now)`: `{ kind = "evolve"|"train"|"replay"|"limitBreak"|"plus"|"awaken"|"draw"|"daily"|"dungeon"|"medal"|"rank"|"contract"|"none", text, target, source, ... }`; a replay goal has `stage`, `level`, `want` (wave 8); a limitBreak goal has `gold`, `item`, `cap`, a plus goal `gold`, `stat` (wave 8); an evolve goal has `ready` (false: the evolve-prep goal, with `dungeon`, `heroic`); `source` names the `Goals.ORDER` entry that gave it |
 | `Goals.ORDER`, `Goals.SOURCES`, `Goals.add(name, fn, before)`, `Goals.FIX_ORDER`, `Goals.addFix(name, fn, before)`, `Goals.context(db, now)` | the Next line's priority table (`Core/Goals.lua`, pure). A source is `fn(ctx) -> goal or nil`; `ctx = { db, p, now, team, level, frontier, behind }` |
 | `Onboarding.ready(name, db)`, `Onboarding.used(name, db)`, `Onboarding.gate(name)`, `Onboarding.away(db, now)`, `Onboarding.established(p)`, `Onboarding.AWAY` | #81 (`Core/Onboarding.lua`, pure): when the ledger, feats, bounties, quartermaster and daily open, and the away page's lines `{ id, text, action, target }` |
 | `Game.leaderEvolution(db)` | `{ uid, key, evolved, evolvesTo, ready, reason }` for the active team's slot 1, or nil |
@@ -529,10 +529,12 @@ medals (medal gold goes to `profile.gold` but is not in `rewards.gold`); `reward
 - **Defeat cause** (`rewards.recap.cause`, defeat only), judged from the floor the team fell on, in this precedence: `comboShield` (hits nullified on 2+ turns by one enemy), `absorb`, `bigHit`
   (one action >= 40% of max HP), `poison` (ticks >= 15% of max HP), `attrition`. `causeInfo` carries detail for the tip. `rewards.medalsMissed[i].met` says whether this run met that medal's own condition.
 - **`Game.nextGoal`** priority (#81, `Core/Goals.lua`, DESIGN "The Next line"): prepare (the team is under the frontier dungeon's level, or hard content is next with an
-  unevolved leader: a ready team evolution, the evolve prep with its missing level and gold, Train, at the cap (wave 8: a payable limit break,
+  unevolved leader: a ready team evolution, a replay for XP (wave 8, kind `replay`: the team averages more than a level under the frontier stage and nothing
+  else can be done now; `target` the dungeon, `stage` the stage key, the dungeon's own for its main stage; `Goals.farBehind(ctx)`, `Goals.replayStage(p,
+  level)`, `Goals.replayGoal(db)` for the economy model), the evolve prep with its missing level and gold, Train, at the cap (wave 8: a payable limit break,
   then plus points at the final cap, from `Game.capSinks`), an Idol), a team evolution ready now, the frontier stage or dungeon, Candles for a draw, Idols or a payable limit break,
   today's daily, a missing medal (the Heroic medal is skipped), a score rank still to reach (Revision 9, kind `rank`), the contract, the collection.
-  `target` is a uid (evolve, train, limitBreak, plus, awaken), a dungeon key, or nil. The unspent-gold goal (`GOAL_GOLD`) is gone.
+  `target` is a uid (evolve, train, limitBreak, plus, awaken), a dungeon key (dungeon, replay, medal, rank), or nil. A click on a replay goal starts its stage. The unspent-gold goal (`GOAL_GOLD`) is gone.
 - **Score ranks (Revision 9, #38):** `Ranked.score(stats)` adds four whole-number parts from the run's own stats: speed (`SPEED_PER_TURN` 40 per turn under `SPEED_TURNS` 24),
   combos (`COMBO_PER_COMBO` 80 per combo in the best move, up to `COMBO_CAP` 8), damage (1 per `DAMAGE_PER_POINT` 100 dealt, up to `DAMAGE_CAP` 400) and HP left
   (`HP_POINTS` 400 x HP / max HP). The rank is the first of `dungeon.ranked.ranks` (highest first, Content) whose `min` the score reaches; the lowest rank has min 0.
@@ -903,7 +905,10 @@ skills through battle cards, verifies presentation, skips a row effect and reloa
 is where a stat range ends: a creature's own `statLevel`, else `ns.RarityStatLevel[rarity]` (15 / 20 / 25 / 30, the caps before
 #83); `stats` grows linearly through it and on at the same slope to the cap, so a level reachable before #83 gives the same
 numbers. `limitCost(entry)` prices a break at half (then all) of `xpToNext(maxLevel)` in gold (#80), and
-`trainCostFor` prices a level at 0.75 gold per XP (a quarter of that to catch up, a gold per XP past the cap). `levelCap(entry)` adds the validated
+`trainCostFor` prices a level at 0.75 gold per XP, 0.5 on the early table's levels 1 to 11 (wave 8; a quarter of either to catch up, a gold per XP past the cap).
+`xpToNext(level)` (wave 8) is `XP_EARLY[level]` to level 11, then `xpLong(max(level, XP_FLAT_TO))` from `XP_FLAT_FROM` (13) and `xpLong(level)` at 12, where
+`xpLong` is #83's `30 x level x XP_LONG (0.75) x (level + 16)`. `Helpers.adventurerFit(profile, record)` scores a helper's leader skill against the team the
+way the sim's `helperFit` does; the helper question uses it to pick a wandering adventurer when the last helper is not on offer. `levelCap(entry)` adds the validated
 optional `entry.limitBreak` capacity (5 or 10). `stats(key, level, entry)` and `entryStats(entry)`
 apply reduced post-cap growth plus `entry.plus = {hp, atk, rcv}` (0..99 each). Calls without the
 optional entry retain the previous stat result. Run.member consumes entryStats before any awakening

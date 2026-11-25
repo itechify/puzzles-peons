@@ -14,14 +14,17 @@ local ADDON, ns = ...
 --   1. prepare    the frontier needs the team first: the team averages under the frontier dungeon's recommended level
 --                 (its main stage's, so the lead-up stages train for the boss), or the frontier is hard content and the
 --                 leader is not evolved. Says the first fix that is open now (Goals.FIXES): evolve a team member that
---                 is ready, the leader's evolution before hard content, train, at the cap (a limit break, then plus
---                 points, from Game.capSinks; wave 8), awaken. Quiet when nothing helps.
+--                 is ready, replay a cleared stage when the team is more than a level under the frontier stage and
+--                 nothing else can be done now (wave 8, the "behind" goal), the leader's evolution before hard
+--                 content, train, at the cap (a limit break, then plus points, from Game.capSinks; wave 8), awaken.
+--                 Quiet when nothing helps.
 --   2. evolve     a creature on the team can evolve now (a bench creature never is a goal).
 --   3. frontier   the next stage of an open dungeon, or the dungeon to clear to open the next.
 --   4. spend      something unspent that can be spent now: Candles for a draw, Idols with a locked awakening on the team,
 --                 a limit break the team can pay for (wave 8; never plus points here).
 --   5. daily      today's daily is open and its first win (a Candle) is still to come.
--- While the chain has a frontier, 4 and 5 (and everything after) do not show: the stage is the goal.
+-- While the chain has a frontier, 4 and 5 (and everything after) do not show: the stage is the goal. The one exception
+-- is prepare's replay (wave 8): a team far behind is sent to a cleared stage for XP before the frontier stage.
 --   6. medal      a missing medal of an open dungeon (Heroic medals are not a goal).
 --   7. grade      the Proving Grounds' next grade, once a scored win set a best one.
 --   8. contract   the recruitment contract (pick one, or its progress).
@@ -184,9 +187,80 @@ local function atCap(ctx)
   return capSink(ctx, true)
 end
 
--- The fixes "prepare" tries, in order (atCap: wave 8's integration of #83's sinks, after train).
-Goals.FIX_ORDER = { "evolveReady", "evolvePrep", "train", "atCap", "awaken" }
-Goals.FIXES = { evolveReady = evolveReady, evolvePrep = evolvePrep, train = train, atCap = atCap, awaken = awaken }
+-- Replay (wave 8, the "behind" goal): the cleared chain stage that pays the most creature XP a minute, among those at least
+-- REPLAY_MARGIN levels under the team's level (rounded average), so a replay is a near-certain win. XP a minute is the
+-- stage's repeat XP (every floor's floorXp and the boss's bossXp, no first clear) over the turns it takes, 3 a floor, plus
+-- REPLAY_RUN_TURNS for Results and Home between runs. (Not the player's best win: one fast win at a low stage would keep
+-- it on the line long after a newer stage pays more.) Chain dungeons only (not zones, dailies, Heroics or the Proving Grounds).
+-- { dungeon, stage (the stage key; the dungeon's own for its main stage), runKey (what Game.startRun takes: nil for the
+-- main stage), name, xp, turns, recommended } or nil.
+Goals.REPLAY_RUN_TURNS = 3
+Goals.REPLAY_MARGIN = 1
+function Goals.replayStage(p, level)
+  level = level - Goals.REPLAY_MARGIN
+  local best, bestRate
+  for _, key in ipairs(ns.DungeonOrder) do
+    local d = ns.Dungeons[key]
+    if d and not d.ranked and ns.Profile.isUnlocked(p, key) then
+      for _, s in ipairs(ns.Stages.list(key)) do
+        if (tonumber(s.recommended) or 1) <= level and ns.Stages.cleared(p, key, s.key) then
+          local rw = type(s.rewards) == "table" and s.rewards or {}
+          local floors = type(s.floors) == "table" and #s.floors or 0
+          local xp = floors * (tonumber(rw.floorXp) or 0) + (tonumber(rw.bossXp) or 0)
+          local turns = floors * 3
+          local rate = xp / math.max(1, turns + Goals.REPLAY_RUN_TURNS)
+          if xp > 0 and (not bestRate or rate > bestRate) then
+            bestRate = rate
+            best = { dungeon = key, stage = s.key, runKey = ns.Stages.runKey(s), name = s.main and d.name or s.name,
+              xp = xp, turns = turns, recommended = tonumber(s.recommended) or 1 }
+          end
+        end
+      end
+    end
+  end
+  return best
+end
+
+-- The "behind" goal (wave 8): the team averages more than a level under the frontier stage's recommended level and
+-- nothing can be done about it right now (no Train level is affordable, no limit break or plus point, no awakening):
+-- replay the cleared stage with the best XP a minute (Goals.replayStage). It sits ahead of the frontier stage, the one
+-- case where the line leaves the stage while the chain has a frontier (DESIGN.md "The Next line"). Quiet when every team
+-- member is at its cap (XP would be lost) or no cleared stage is a level under the team's.
+-- The frontier stage's recommended level when the team averages more than a level under it (ctx.level < want - 1),
+-- else nil. The economy model reads it to leave the chain for a replay, the same rule as the goal below.
+function Goals.farBehind(ctx)
+  local f = ctx.frontier
+  if not f or #ctx.team == 0 then return nil end
+  local want = (f.stage and tonumber(f.stage.recommended)) or f.recommended or 1
+  if ctx.level >= want - 1 then return nil end
+  return want
+end
+local function replay(ctx)
+  local f = ctx.frontier
+  if ctx.db.run then return nil end
+  local want = Goals.farBehind(ctx)
+  if not want then return nil end
+  if train(ctx) or atCap(ctx) or awaken(ctx) then return nil end
+  local room = false
+  for _, m in ipairs(ctx.team) do
+    if (m.entry.level or 1) < ns.Progression.levelCap(m.entry) then room = true end
+  end
+  if not room then return nil end
+  local pick = Goals.replayStage(ctx.p, ctx.level)
+  if not pick then return nil end
+  local d = ns.Dungeons[f.key]
+  local wantName = (f.stage and not f.stage.main and f.stage.name) or d.name
+  return { kind = "replay", target = pick.dungeon, stage = pick.stage, level = ctx.level, want = want,
+    text = "Replay " .. pick.name .. " for XP: your team is level " .. fmtInt(ctx.level) .. " and " .. wantName ..
+      " asks for level " .. fmtInt(want) .. "." }
+end
+
+-- The fixes "prepare" tries, in order (atCap: wave 8's integration of #83's sinks, after train). replay (wave 8) comes
+-- before evolvePrep: it only speaks when train, atCap and awaken have nothing, and then a replay is what can be done now
+-- (it earns the level or the gold evolvePrep would ask for).
+Goals.FIX_ORDER = { "evolveReady", "replay", "evolvePrep", "train", "atCap", "awaken" }
+Goals.FIXES = { evolveReady = evolveReady, replay = replay, evolvePrep = evolvePrep, train = train, atCap = atCap,
+  awaken = awaken }
 
 ---------------------------------------------------------------------------------------------------------------- sources
 
@@ -212,6 +286,16 @@ function S.prepare(ctx)
     if goal then return goal end
   end
   return nil
+end
+
+-- The "behind" goal on its own (the replay fix above), whatever else the line would say: the economy model
+-- (tools/qa/review78_economy.lua) asks this after its Training, so the model and a player who follows the line agree.
+function Goals.replayGoal(db)
+  if not (db and db.profile and db.profile.starter) then return nil end
+  local ctx = Goals.context(db)
+  ctx.behind = Goals.behind(ctx)
+  if ctx.behind ~= "level" then return nil end
+  return replay(ctx)
 end
 
 function S.frontier(ctx)

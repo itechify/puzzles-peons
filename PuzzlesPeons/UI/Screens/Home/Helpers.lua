@@ -276,7 +276,16 @@ local function addHelperMethods(f)
       if ok and row then
         self:HelperNote("Same helper as last time: " .. row.name .. ", Lv " .. fmtInt(row.level) .. ". Start run takes it.", "good")
       else
-        self:HelperNote("Pick a helper for this run, or start without one.", "dim")
+        -- Wave 8: the last helper is not on offer (a new frontier brings new lenders): the wandering adventurer whose leader
+        -- skill suits the team best is picked, so "Start run" never goes without a helper by default. "No helper" still
+        -- starts without one.
+        local picked, adv = false, nil
+        if D.pickBestAdventurer then picked, adv = D.pickBestAdventurer() end
+        if picked and adv then
+          self:HelperNote("Your last helper is not on offer. Start run takes " .. adv.name .. ", Lv " .. fmtInt(adv.level) .. ".", "good")
+        else
+          self:HelperNote("Pick a helper for this run, or start without one.", "dim")
+        end
       end
     end
     self:RefreshHelpers()

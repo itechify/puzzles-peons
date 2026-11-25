@@ -122,8 +122,9 @@ function Progression.upgradeMaterial(key)
   return c and (c.attr .. "_essence") or nil
 end
 -- #80: a limit break's gold follows the XP curve at the creature's rarity cap: half a level's XP there for the first
--- (rounded to 100), twice that for the second. A 1-star (cap 15) pays 5,200 and 10,400, a 2-star (30) 15,500 and 31,000,
--- a 4-star (50) 37,100 and 74,200 (1,000 and 2,000 before #80: four minutes of Gnomeregan, the #78 review found).
+-- (rounded to 100), twice that for the second. A 1-star (cap 15) pays 6,300 and 12,600 (5,200 and 10,400 before wave 8's
+-- flat 12 to 17), a 2-star (30) 15,500 and 31,000, a 4-star (50) 37,100 and 74,200 (1,000 and 2,000 before #80: four
+-- minutes of Gnomeregan, the #78 review found).
 Progression.LIMIT_GOLD = 0.5
 function Progression.limitCost(entry)
   local second = Progression.limitBonus(entry) >= 5
@@ -156,18 +157,32 @@ function Progression.plusCost(entry, stat, profile)
     gold = 50 + 10 * Progression.plusCount(entry,stat) }
 end
 
--- XP needed to go from `level` to level + 1 (#83, the long game): 30 x level x a factor, rounded to tens. The factor is
--- 1 up to level 3 and climbs fast, 1 + 0.6 x (level - 3)^2, while the first dungeons teach the game; from level 10 it
--- grows by three quarters a level, 0.75 x (level + 16), so each level past Ragefire Chasm takes a little longer than the
--- one before. 30, 60, 90, 190, 510, 1,150, 2,230, 3,840, 5,060, 5,850 (level 10), 6,680, 7,560 (12), 16,200 (20),
--- 31,050 (30), 50,400 (40); 370,660 from level 1 to 31. Never decreasing (Training keeps the XP already earned, Game.train). The curve before #83 was 30 x level
--- (Save v13 moves a creature's XP onto this one at the same share of its level). Tuned with tools/qa/review78_economy.lua
--- against DESIGN.md "Pacing targets".
-Progression.XP_RAMP = 0.6
+-- XP needed to go from `level` to level + 1 (wave 8: a gentle early curve in front of #83's long game). Two parts:
+--   - levels 1 to #XP_EARLY (11): the XP_EARLY table. First clears alone (no replays) carry a new team to each early chain
+--     dungeon at about its recommended level: Westfall 7, Ragefire Chasm 9, the Deadmines 12 (DESIGN.md "Pacing targets").
+--   - from level 12: #83's long-game curve, 30 x level x XP_LONG x (level + 16), with levels XP_FLAT_FROM (13) to 16
+--     raised to its value at XP_FLAT_TO (17). Level 12 costs #83's 7,560, then every level to 17 costs 12,620: the
+--     slowdown before Shadowfang Keep (recommended 18), where replays (the Next line's "behind" goal) pay for the levels.
+--     From 17 on the curve is #83's, unchanged.
+-- 30, 60, 100, 160, 230, 320, 420, 500, 520, 540, 560 (level 11), 7,560 (12), 12,620 (13 to 17), 13,770 (18), 16,200 (20),
+-- 31,050 (30), 50,400 (40). Never decreasing (Training keeps the XP already earned, Game.train). Rounded to tens. The curve before #83
+-- was 30 x level (Save v13 moves a creature's XP onto the current one at the same share of its level). Tuned with
+-- tools/qa/review78_economy.lua against DESIGN.md "Pacing targets" (its PROG knob tries other numbers).
+Progression.XP_EARLY = { 30, 60, 100, 160, 230, 320, 420, 500, 520, 540, 560 }
+Progression.XP_LONG = 0.75
+Progression.XP_FLAT_FROM = 13
+Progression.XP_FLAT_TO = 17
+-- The long-game curve at `level` (no early table, no floor): 30 x level x XP_LONG x (level + 16), rounded to tens.
+function Progression.xpLong(level)
+  level = math.max(1, floor(tonumber(level) or 1))
+  return floor(30 * level * Progression.XP_LONG * (level + 16) / 10 + 0.5) * 10
+end
 function Progression.xpToNext(level)
   level = math.max(1, floor(tonumber(level) or 1))
-  local factor = math.min(1 + Progression.XP_RAMP * math.max(0, level - 3) ^ 2, 0.75 * (level + 16))
-  return floor(30 * level * factor / 10 + 0.5) * 10
+  local early = Progression.XP_EARLY
+  if level <= #early then return early[level] end
+  if level < Progression.XP_FLAT_FROM then return Progression.xpLong(level) end
+  return Progression.xpLong(math.max(level, Progression.XP_FLAT_TO))
 end
 -- XP from level 1 to `level` (0 at level 1).
 function Progression.xpTotal(level)
@@ -193,17 +208,20 @@ function Progression.addXp(entry, xp)
 end
 
 -- Gold for one Training level (instant level-up) from `level` (#83: priced from the XP curve, so gold keeps pace with
--- the climb and stays the main sink): TRAIN_GOLD gold per XP of the level, rounded to fives (three quarters). With `highest` (the
--- collection's highest level, Progression.highestLevel), a creature below highest - CATCHUP_GAP trains at the
--- catch-up price, CATCHUP_SHARE of that. Second return: true when the catch-up price applies.
+-- the climb and stays the main sink): TRAIN_GOLD gold per XP of the level, rounded to fives (three quarters); half a gold
+-- (TRAIN_GOLD_EARLY) on the early table's levels (wave 8), so a run's gold buys about a level while the team is behind
+-- there. With `highest` (the collection's highest level, Progression.highestLevel), a creature below highest -
+-- CATCHUP_GAP trains at the catch-up price, CATCHUP_SHARE of that. Second return: true when the catch-up price applies.
 -- (Before #83: 20 + 15 x level, catch-up 10 + 5 x level, above the cap 200 + 40 x level.)
 Progression.TRAIN_GOLD = 0.75
+Progression.TRAIN_GOLD_EARLY = 0.5
 Progression.CATCHUP_SHARE = 0.25
 Progression.TRAIN_GOLD_ABOVE_CAP = 1   -- gold per XP for the levels a limit break opens
 local function fives(x) return math.max(5, floor(x / 5 + 0.5) * 5) end
 function Progression.trainCost(level, highest)
   level = level or 1
-  local full = fives(Progression.xpToNext(level) * Progression.TRAIN_GOLD)
+  local rate = level <= #Progression.XP_EARLY and Progression.TRAIN_GOLD_EARLY or Progression.TRAIN_GOLD
+  local full = fives(Progression.xpToNext(level) * rate)
   if highest and level < highest - Progression.CATCHUP_GAP then
     return fives(full * Progression.CATCHUP_SHARE), true
   end

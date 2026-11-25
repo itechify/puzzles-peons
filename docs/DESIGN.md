@@ -139,7 +139,8 @@ One goal on Home, from one ordered table (`Core/Goals.lua`, `Goals.ORDER`). The 
 
 1. **prepare**: the team is behind the frontier. It averages under the frontier dungeon's recommended level (its main
    stage's, so the lead-up stages train for the boss), or hard content is next and the leader is not an evolved form. It
-   says the first fix open right now: a team member that can evolve, the leader's evolution (with what it still needs),
+   says the first fix open right now: a team member that can evolve, a replay for XP (wave 8, the "behind" goal below),
+   the leader's evolution (with what it still needs),
    Train (the lowest member with room under its cap, when the gold pays for a level), at the cap (wave 8, `Game.capSinks`:
    the lowest capped member's limit break when its gold and material are in the bag, else plus points for a member at its
    final cap) or an Idol for a locked awakening. When nothing helps it stays quiet.
@@ -151,14 +152,28 @@ One goal on Home, from one ordered table (`Core/Goals.lua`, `Goals.ORDER`). The 
 5. **daily**: today's daily is open and its first win, a Candle, is still to come.
 6. **medal**, 7. **grade** (the Proving Grounds' next rank), 8. **contract**, 9. **collection**.
 
-While the chain has a frontier, 4 to 9 never show: the line is the stage. In the #81 walkthrough the team arrived at
-each dungeon at or above its level on first clears alone, so "prepare" never asked it to train. On #83's slower curve
-(wave 8's walkthrough) it asks before Westfall's stages and Ragefire Chasm, whenever the gold covers a level. When the
-team is behind and a level costs more than the gold in hand, "prepare" has nothing to say and the line stays on the
-stage. A walkthrough bot that only plays the frontier then stalls at Ragefire Chasm's last stage around team level 7
-(recommended 9): 11 to 14 defeats in the first 70 minutes on the merged build, 2 to 8 on #83 alone, depending on the seed
-and the helper it borrowed. The economy model farms a cleared dungeon instead. A "replay a cleared stage for XP" goal
-would close that gap; it is not built, since it would sit ahead of the frontier stage.
+While the chain has a frontier, 4 to 9 never show: the line is the stage, with one exception, the behind goal.
+
+**The behind goal (wave 8).** When the team averages more than a level under the frontier stage's recommended level (the
+stage's own, a lead-up stage's too: `ctx.level < want - 1`, `Goals.farBehind`) and nothing can be done about it right now
+(no Train level is affordable, no limit break or plus point at the cap, no Idol to place), "prepare" says to replay the
+cleared chain stage that pays the most creature XP a minute: "Next: Replay Ragefire Chasm for XP: your team is level 12 and
+The Courtyard asks for level 14." (`Goals.replayStage`: repeat XP, every floor's and the boss's, over 3 turns a floor plus 3
+between runs.) Only stages at least a level under the team's (`Goals.REPLAY_MARGIN`), so a replay is a near-certain win;
+chain dungeons only, not zones, dailies or Heroics. A click on the line starts that stage, the helper question first when it
+is due, as its row's Start would. The goal is quiet when every team member is at its cap (the XP would be lost) or no
+cleared stage is a level under the team. It overrides #81's "the line is the stage" for this case only: it is the one goal
+that sits ahead of the frontier stage. It comes after a ready evolution and before the leader's evolution prep in
+`Goals.FIX_ORDER` (evolveReady, replay, evolvePrep, train, atCap, awaken); it checks train, atCap and awaken itself and
+stays quiet when they have something, so the order of #81's other fixes is unchanged. The economy model leaves the chain by
+the same rule and farms the stage the goal names (`Goals.replayGoal`; its report counts the farm runs the line named and any
+it would have named differently: none in the wave 8 runs).
+
+Before wave 8, #83's curve left a new team at level 7 in front of Ragefire Chasm (recommended 9) and a Train level cost
+1,675 against 565 to 965 gold in hand: the wave 8 integration walkthrough lost Ragefire's last stage 10 times in a row,
+and nothing on Home said to replay. Wave 8's early curve ("Progression and rewards") brings the team to each early dungeon
+at its level on first clears, so in the walkthroughs the goal first shows after the Deadmines, where the slowdown before
+Shadowfang Keep begins.
 
 Never: gold on its own (the old line nagged at 300 gold after the first run), Train for a member at its cap (its limit
 break or plus points show instead, and only when they can be paid), an evolution
@@ -620,13 +635,18 @@ never pays the same quest, level or boss twice and never refills a week's cap. T
 
 - **XP and gold:** per floor cleared, plus a boss bonus and a first-clear bonus on a win. Defeat or abandon keeps 50% of floor
   XP and gold. All numbers are per dungeon in `Content/Dungeons.lua` (`rewards`). XP goes to every team member.
-- **The XP curve (#83).** `xpToNext(level) = 30 x level x factor`, rounded to tens, with factor `min(1 + 0.6 x (level - 3)^2,
-  0.75 x (level + 16))` (1 up to level 3). The first factor climbs fast while Elwynn and Westfall teach the game; the second, from
-  level 10, grows by three quarters a level, so each level past Ragefire Chasm takes a little longer than the one before:
-  30, 60, 90, 190, 510, 1,150, 2,230, 3,840, 5,060, 5,850 (level 10), 7,560 (12), 16,200 (20), 31,050 (30), 50,400 (40); 370,660
-  from level 1 to 31. It never decreases (Training keeps the XP already earned). It was `30 x level` before #83, when the
-  whole chain cleared in 1.6 to 2.7 hours; it is tuned with the economy model against "Pacing targets". Save v13 moves each
-  creature's XP onto it at the same share of its level.
+- **The XP curve (wave 8, on #83's long game).** Levels 1 to 11 come from a table, `Progression.XP_EARLY`: 30, 60, 100, 160,
+  230, 320, 420, 500, 520, 540, 560. First clears alone, with no replays, carry a new team to each early chain dungeon at about
+  its recommended level (a starter member reaches Westfall's main stage at 6.9, Ragefire Chasm's at 9.3 and the Deadmines' at
+  12.0; `tests/early_pace_test.lua`). From level 12 it is #83's long-game curve, `30 x level x 0.75 x (level + 16)` rounded to
+  tens, with levels 13 to 16 raised to level 17's 12,620: level 12 costs 7,560 and every level to 17 costs 12,620. That is the
+  slowdown before Shadowfang Keep, where the Next line's replay goal pays for the levels. From 17 on the curve is #83's
+  unchanged: 13,770 (18), 16,200 (20), 31,050 (30), 50,400 (40); 358,980 from level 1 to 31 (370,660 on #83's curve). It never
+  decreases (Training keeps the XP already earned). #83's curve had `min(1 + 0.6 x (level - 3)^2, 0.75 x (level + 16))` as its
+  factor, which made levels 5 to 11 cost 510 to 6,680 (2,230 at level 7) and left a new team at level 7 in front of Ragefire
+  Chasm (9) on first clears alone. It was `30 x level` before #83, when the whole chain cleared in 1.6 to 2.7 hours. The curve
+  is tuned with the economy model against "Pacing targets". Save v13 moves each creature's XP onto it at the same share of
+  its level.
 - **Repeat XP rises along the chain (#83).** A main stage's repeat run (its floors and boss, no first clear) pays more than the
   one before it in the chain, so the dungeon a player farms is the newest one they can win: Elwynn 220, Westfall 470, Ragefire
   Chasm 525, the Deadmines 860, Shadowfang 1,180, Wailing Caverns 1,280, Blackfathom 1,410, the Stockade 1,475, Razorfen Kraul
@@ -634,8 +654,9 @@ never pays the same quest, level or boss twice and never refills a week's cap. T
   first clears would not over-level the flat curve are lifted; their lead-up stages pay between their neighbours' too.
 - **Camp XP:** every owned creature that is not on the run's team gets 30% of the run's XP, so a bench catches up while you play.
 - **Training:** gold buys an instant level. Since #83 the price follows the XP curve: three quarters of a gold per XP of the
-  level (`0.75 x xpToNext(level)`, rounded to fives; 5,670 at level 12), or a quarter of that, the catch-up price, for a creature
-  more than 2 levels below the collection's highest. Training keeps the XP already earned toward the next level. It is the
+  level (`0.75 x xpToNext(level)`, rounded to fives; 5,670 at level 12, 9,465 at 13 to 17), half a gold per XP on the early
+  table's levels 1 to 11 (wave 8: 210 at level 7, 280 at 11, about one run's gold there), or a quarter of either, the catch-up
+  price, for a creature more than 2 levels below the collection's highest. Training keeps the XP already earned toward the next level. It is the
   main gold sink: in the economy model it takes all the gold a player earns while the chain lasts, and adds about a fifth to
   the team's XP. (Before #83: `20 + 15 x level`, catch-up `10 + 5 x level`.) **Bulk Training (#80):** `Game.trainLevels(db, uid,
   levels)` buys several levels in one commit, each at the price a single Train would charge then (nil = as many as the gold and
@@ -689,8 +710,8 @@ never pays the same quest, level or boss twice and never refills a week's cap. T
 - Team's **Upgrades** button opens the selected creature's spending panel. Each creature, including
   evolved and contract creatures, can unlock two blocks of five levels above its rarity cap. Each
   unlock needs the current cap level: the first costs 5 matching essences and half the XP of a level at the creature's rarity cap in
-  gold (`0.5 x xpToNext(cap)`, rounded to 100: 5,200 for a 1-star, 15,500 for a 2-star, 25,200 for a 3-star, 37,100 for a 4-star;
-  #80), the second costs 10 and twice the gold. (1,000 and 2,000 before #80, four minutes of Gnomeregan.) The unlock raises capacity only. Existing Train buys the levels, or run/camp
+  gold (`0.5 x xpToNext(cap)`, rounded to 100: 6,300 for a 1-star (5,200 before wave 8 raised level 15), 15,500 for a 2-star,
+  25,200 for a 3-star, 37,100 for a 4-star; #80), the second costs 10 and twice the gold. (1,000 and 2,000 before #80, four minutes of Gnomeregan.) The unlock raises capacity only. Existing Train buys the levels, or run/camp
   XP earns them. Above the rarity cap, Train costs a gold per XP of the level (`xpToNext(level)`, #83; it was
   `200 + 40 x current level`) without a catch-up discount; XP needs `xpToNext` like any level. Each extra level adds 25% of the original linear
   stat growth, rounded from the rarity-cap endpoint rather than accumulating rounded increments.
@@ -1109,7 +1130,94 @@ stock needs a server clock. Candles remain the only draw currency. The one-time 
 
 ## Pacing targets
 
+### A gentle early curve, then the slowdown at Shadowfang Keep (wave 8)
+
+Decided 2026-11-24 (the lead, after the wave 8 integration walkthrough lost Ragefire Chasm's last stage 10 times in a row at
+team level 7): early dungeons are near-certain wins at PAD's entry levels (`docs/research/pad_difficulty.md`), first clears
+alone carry a new team to each early chain dungeon at about its recommended level, and the slowdown starts at Shadowfang
+Keep. These hour targets for an ordinary player replace #83's (the next section keeps #83's numbers as history):
+
+| Milestone | Target (play hours) |
+|---|---|
+| Westfall | under 0.5 |
+| The Deadmines | 1 to 1.5 |
+| Shadowfang Keep | 3 to 4 |
+| Blackfathom Deeps and the Stockade | 5 to 8 |
+| Gnomeregan and Razorfen Kraul | 8 to 12 |
+| The level-30-plus band (future) | 12 to 20 |
+
+What changed: the XP curve's levels 1 to 11 (a table) and 12 to 16 (level 12 at #83's 7,560, 13 to 16 raised to level 17's
+12,620), half a gold per XP for Train on levels 1 to 11, and the Next line's behind goal ("The Next line"), with the economy
+model leaving the chain and choosing its replay by the same rule. #83's curve from level 17 up, every reward table and every
+enemy are unchanged, so the default sim table (`bash tools/sim/par.sh 30 160`) is byte-identical to the wave 8 integration's
+(362 lines), every row of every dungeon included. The helper question picks the best-fitting wandering adventurer when the
+last helper is not on offer (#82's section).
+
+**First clears alone (the guided player).** `GUIDED=1` in the economy model plays only what the Next line says: first clears,
+its Train, evolve, Idol and replay goals, no dailies, zones or farming of its own. Three squads, seeds 1 to 4, 20 x 1 hour,
+13 s a turn: every run reaches Westfall's main stage at team level 7.6 (recommended 7), Ragefire Chasm's at 9.6 (9) and the
+Deadmines' at 12.0 (12), and wins each, except one Ragefire and one Deadmines defeat in 12 runs (peon, seed 3), each followed
+by a win. A starter member's XP from first clears alone is 6.9, 9.3 and 12.0 levels at those three (`tests/early_pace_test.lua`).
+
+**The walkthrough** (`tools/qa/review78_newplayer.mjs`, the browser bot that follows the Next line, `R78_UNTIL=deadmines`; its
+own clock, 8 s a move plus the presentation and 12 s a screen). Seed "1" is the script's default 7801, as the integrator ran
+it; seed 7 the other. Team level at each first clear (recommended), the minute of the Deadmines' first clear, defeats and the
+longest run of them, replay goals followed:
+
+| Squad, seed | Westfall (7) | Ragefire (9) | Deadmines (12) | Deadmines cleared | Defeats (longest run) | Replays |
+|---|---|---|---|---|---|---|
+| Kobold, 1 | 7.4 | 10.0 | 12.0 | minute 45.7 | 0 (0) | 10 |
+| Kobold, 7 | 7.4 | 10.0 | 12.0 | minute 40.5 | 0 (0) | 12 |
+| Murloc, 1 | 7.4 | 10.0 | 12.0 | minute 37.7 | 0 (0) | 12 |
+| Murloc, 7 | 7.4 | 10.0 | 12.0 | minute 36.0 | 0 (0) | 14 |
+| Peon, 1 | 7.4 | 10.0 | 12.0 | minute 41.9 | 0 (0) | 11 |
+| Peon, 7 | 7.4 | 10.0, then 11.6 | 12.0 | minute 38.5 | 1 (1) | 13 |
+
+Before wave 8 the same script on kobold lost Ragefire's last stage 10 times in a row from minute 33 at level 7 and ended at
+minute 73 with Elwynn and Westfall cleared (rank 7). The early dungeons are now each cleared at their level; the replay goals
+start after the Deadmines (Ragefire Chasm at team level 12, the Deadmines at 13), where the slowdown begins.
+
+**Measured hours** (the economy model, 20 one-hour sessions, ordinary speed: 13 s a turn and 30 s a run). "Before" is e05e5ca
+(the wave 8 integration, #83's curve) with its own model; "after" is this tree. Seed 1:
+
+| Milestone (target) | Kobold before / after | Murloc before / after | Peon before / after |
+|---|---|---|---|
+| Westfall (under 0.5) | 0.33 / 0.25 | 0.27 / 0.21 | 0.29 / 0.23 |
+| Ragefire Chasm | 0.82 / 0.37 | 0.68 / 0.32 | 0.71 / 0.35 |
+| The Deadmines (1 to 1.5) | 2.26 / 0.49 | 2.03 / 0.44 | 2.05 / 1.43 |
+| Shadowfang Keep (3 to 4) | 4.84 / 3.07 | 4.37 / 3.00 | 4.34 / 3.23 |
+| Wailing Caverns | 5.88 / 4.38 | 5.19 / 4.24 | 5.11 / 4.54 |
+| Blackfathom Deeps, the Stockade (5 to 8) | 7.45, 8.72 / 5.69, 6.84 | 6.49, 7.71 / 5.23, 6.33 | 6.28, 7.67 / 5.69, 6.73 |
+| Gnomeregan, Razorfen Kraul (8 to 12) | 12.85, 10.52 / 11.92, 9.59 | 11.47, 9.30 / 10.62, 8.37 | 11.47, 9.28 / 11.14, 8.83 |
+
+Seeds 1 to 4 of the three squads: Westfall 0.19 to 0.25, Ragefire 0.32 to 0.46, the Deadmines 0.44 to 1.43, Shadowfang 2.91 to
+3.27, Wailing Caverns 4.17 to 4.60, Blackfathom 5.15 to 6.08, the Stockade 6.18 to 6.95, Razorfen Kraul 7.96 to 9.59, Gnomeregan
+9.88 to 11.92; 0 to 5 losses in 406 to 507 runs. Outside a band besides the Deadmines: Shadowfang at 2.97 (Murloc, seed 2) and
+2.91 (Peon, seed 4), Razorfen Kraul at 7.96 (Murloc, seed 2). The model's runs vary by about half an hour between seeds, so
+the curve was set by the middle of the spread (level 12's cost, the level the plateau runs to and the long curve's factor
+were swept over these 12 runs; `PROG=` tries numbers without editing Progression.lua).
+
+**The Deadmines row cannot meet both decisions.** First clears alone bring the team to the Deadmines at its level, so the
+model reaches it after the 15 first-clear runs before it: 0.44 to 0.59 hours, against a 1 to 1.5 band. Only a loss there
+delays it (Peon, seeds 1 and 3, 1.43: the model waits half a level after a loss, 3,780 XP at level 12). The walkthrough's own
+clock puts its first clear at minute 32 to 41. Making the Deadmines later would take more runs before it (more content, or
+asking for replays before it), which the early-curve decision rules out; this tree keeps that decision and reports the row.
+
+The slow player (`TURN_S=20 RUN_S=45`, Kobold, seed 1) reaches the Deadmines at 0.76, Shadowfang at 4.83, Blackfathom at 9.11
+and Gnomeregan at 17.99 hours (#83's: 3.65, 7.88, 11.38, after 20). The spend-everything player (`SINKS=1`, Kobold) reaches
+Shadowfang at 3.64 and Gnomeregan at 11.59. The rest of the economy, seed 1, before / after (the three squads):
+
+| | Before (e05e5ca) | After |
+|---|---|---|
+| Rank at hours 1, 5, 10, 20 | 9 to 10, 30 to 32, 48 to 53, 79 to 92 | 8 to 11, 33 to 34, 49 to 54, 80 to 93 |
+| Team level at hour 1 | 8.0 to 9.0 | 12.0 (all three: the Deadmines cleared, or one loss short of it) |
+| Gold held at hour 10 | 9,275 to 24,888 | 6,535 to 19,376 |
+| The team of five fully awakened | 4.6 to 6.6 hours | 4.5 to 5.6 hours |
+| First team member at its cap | hour 13.6 to 19.7 | hour 12.8 to 19.2 (Peon: not within 20) |
+
 ### The long game in hours (#83)
+
+Superseded for the hour targets by wave 8's table above; kept for its measurements and reasoning.
 
 Decided 2026-11-24 (the user): an ordinary player takes a PAD-length 15 to 20 hours over the main chain. The chain that exists
 today (Elwynn to Gnomeregan and Razorfen Kraul) fills the first 13 of them; the level-30-plus band that later waves add fills
@@ -2061,7 +2169,14 @@ panel itself, titled "Helper for this run", with "Start run" in place of Done an
 run's helper is already picked again at today's level, so one click on Start run takes it. A guildmate or friend is the same
 helper while they are in the roster. A wandering adventurer counts as the same helper while the same creature is on offer,
 since the day's three are drawn for the furthest dungeon open and a new frontier brings new lenders. When the last helper
-is gone the panel says so and nothing is picked.
+is gone (wave 8) the wandering adventurer on offer whose leader skill suits the team best is picked instead
+(`Helpers.adventurerFit`, the sim's own choice; the first on a tie) and the note says so ("Your last helper is not on offer.
+Start run takes Water Elemental, Lv 10."), so the main button never starts a run without a helper; "No helper" still does. Before,
+nothing was picked: the wave 8 walkthroughs found the bot (and so a new player who clicks the main button) playing Ragefire
+Chasm and the Deadmines with slot 6 empty once the frontier passed its first lender, and losing the Deadmines up to 18 times
+in a row. Picking the first adventurer instead still lent a Kobold squad a Murloc Coastrunner whose leader skill reaches no
+kobold, and it lost Ragefire's last stage 3 and 4 times in a row at level 10 to 12. The balance targets assume a helper that
+suits the team (#62).
 
 | Start | Helper |
 |---|---|
@@ -2071,7 +2186,7 @@ is gone the panel says so and nothing is picked.
 | The tutorial run | No helper, as before. |
 
 The pick and the last helper live in the session, like the roster they point into: after a `/reload` the panel opens with
-nothing picked. Slot 6 reads "Helper" when empty and "Borrowed" when picked, on Home and on Team.
+the first wandering adventurer picked. Slot 6 reads "Helper" when empty and "Borrowed" when picked, on Home and on Team.
 
 ### Authored evolution identities (#51)
 

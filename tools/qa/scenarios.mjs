@@ -10938,6 +10938,81 @@ const wave8Scenario = (ctx, scale) => {
 scenario('wave8', "WAVE 8 (#81 with #83): bulk Train on Team through its buttons, the Next line's limit break at the cap, and a migrated save's caps line and Rested welcome", (ctx) => wave8Scenario(ctx, 1));
 scenario('wave8Small', 'the same at UI scale 0.64', (ctx) => wave8Scenario(ctx, 0.64));
 
+// ---- Wave 8, the gentle early curve: the Next line's "behind" goal through the real UI. A team more than a level under
+// Ragefire Chasm with no gold for a Train level is told to replay the cleared stage a level under it with the best XP a
+// minute (Elwynn Forest's main stage); the line fits, shows Elwynn's icon and a tooltip that says a click starts it; the
+// click asks for the helper when that is due and starts Elwynn's main stage; the win's XP lifts the team to within a level
+// and the line goes back to the stage. With gold for a level the line says Train instead.
+const behindScenario = (ctx, scale) => {
+  const qa = ctx.make({ seed: 8811 + (scale === 1 ? 0 : 1), uiScale: scale, helperAsk: true, anim: 'minimal', serverTime: LEDGER_T0 });
+  qa.chooseStarter('kobold');
+  const goal = () => qa.lua1(`local g = ${HOME}.goal; return g and (g.kind .. "|" .. tostring(g.target) .. "|" .. tostring(g.stage)) or ""`);
+  const line = () => plain(qa.lua1(`return ${HOME}.next:IsShown() and ${HOME}.next.text:GetText() or ""`));
+  const fits = () => qa.lua1(`local t = ${HOME}.next.text; return t:GetStringHeight() <= t:GetHeight() + 1 and t:GetStringWidth() <= t:GetWidth() * 2 + 1`) === true;
+  qa.lua1(`local p = PuzzlesPeonsDB.profile; p.tutorial.drag = true; p.tutorial.helperHint = true
+    p.dungeons.elwynn = { unlocked = true, clears = 1 }; PP_NS.Stages.markCleared(p.dungeons.elwynn, "elwynn")
+    p.dungeons.westfall = { unlocked = true, clears = 1 }; PP_NS.Stages.markCleared(p.dungeons.westfall, "westfall")
+    p.dungeons.ragefire = { unlocked = true, clears = 0 }; PP_NS.Stages.markCleared(p.dungeons.ragefire, "ragefire")
+    for _, e in pairs(p.collection) do e.level, e.xp = 7, 300 end
+    p.gold = 0; p.items.idol_of_awakening = nil
+    return 1`);
+  toHome(qa);
+  qa.check(goal() === 'replay|elwynn|elwynn' && line() === 'Next: Replay Elwynn Forest for XP: your team is level 7 and Ragefire Chasm asks for level 9.' && fits(),
+    `a team two levels under Ragefire Chasm with no gold is told to replay Elwynn Forest (${goal()}: ${line()})`);
+  qa.check(qa.lua1(`return ${HOME}.next.icon:GetTexture() == PP_NS.UI.Data.dungeonIcon(PP_NS.UI.Data.dungeon("elwynn"))`) === true, "the line shows Elwynn's icon");
+  qa.hoverRegion(`${HOME}.next`);
+  qa.check(qa.containing('Click to start that stage.').length > 0, 'its tooltip says a click starts the stage');
+  qa.unhover();
+  qa.check(qa.lua1('return PP_NS.HomeUI.goalShort(PP_NS.Game.nextGoal(PuzzlesPeonsDB))') === 'Replay Elwynn Forest for XP.', 'its short form');
+  // The click: the helper question first (this player has borrowed before, and the last helper is not on offer), then
+  // Elwynn's main stage. Wave 8: the question picks the wandering adventurer whose leader skill suits the team best, so
+  // "Start run" takes a helper.
+  qa.lua1('PuzzlesPeonsDB.profile.tutorial.helperBorrowed = true; PP_NS.UI.Data.forgetLastHelper(); PP_NS.UI.Data.clearHelperPick(); return 1');
+  qa.clickRegion(`${HOME}.next`, 'the Next line (replay)');
+  qa.advance(300);
+  const asked = qa.lua1(`local h = ${HOME}.helpers; return h ~= nil and h:IsShown() and h.runStart ~= nil`) === true;
+  const best = qa.lua1(`local D, H = PP_NS.UI.Data, PP_NS.Helpers; local best, fit
+    for _, r in ipairs(D.helperList()) do if r.source == "adventurer" then
+      local f = H.adventurerFit(PuzzlesPeonsDB.profile, { key = r.key, level = r.level, skill = r.skill, awoken = r.awoken })
+      if not fit or f > fit + 1e-9 then best, fit = r, f end end end
+    return best and best.key or ""`);
+  const pickedKey = qa.lua1('local h = PP_NS.UI.Data.pickedHelper(); return h and h.key or ""');
+  const note = plain(qa.lua1(`return ${HOME}.helpers and ${HOME}.helpers.status:GetText() or ""`));
+  qa.check(asked && best !== '' && pickedKey === best && /^Your last helper is not on offer\. Start run takes .+, Lv \d+\.$/.test(note),
+    `the helper question picks the best-fitting adventurer (${pickedKey}, best ${best}): "${note}"`);
+  qa.check(qa.lua1(`local t = ${HOME}.helpers.status; return t:GetStringWidth() <= t:GetWidth() * 2 + 1`) === true, 'the note fits');
+  if (asked) qa.clickRegion(`${HOME}.helpers.done`, 'Start run');
+  qa.advance(1500);
+  qa.check(qa.lua1(`local r = PuzzlesPeonsDB.run; for _, m in ipairs(r and r.team or {}) do if m.borrowed then return m.key end end return ""`) === best,
+    'the run has that adventurer in slot 6');
+  qa.check(qa.screen() === 'battle' && qa.lua1('local r = PuzzlesPeonsDB.run; return r ~= nil and r.dungeon == "elwynn" and r.stage == nil') === true,
+    `the click starts Elwynn's main stage (${qa.lua1('local r = PuzzlesPeonsDB.run; return r and (r.dungeon .. ":" .. tostring(r.stage)) or "no run"')})`);
+  qa.playRun({ stats: ctx.stats });
+  const won = qa.lua1('local r = PuzzlesPeonsDB.lastResult; return r and r.result or ""');
+  qa.leaveResults('Continue');
+  // An Idol the win may have dropped, or its gold for a Train level, comes first on the line; this check is about the level.
+  qa.lua1('local p = PuzzlesPeonsDB.profile; p.items.idol_of_awakening = nil; p.gold = 0; return 1');
+  toHome(qa);
+  const avg = qa.lua1(`local p = PuzzlesPeonsDB.profile; local s, n = 0, 0
+    for sl = 1, 5 do local uid = p.teams[p.activeTeam][sl]; local e = uid and p.collection[uid]; if e then s = s + e.level; n = n + 1 end end
+    return math.floor(s / n + 0.5)`);
+  if (won === 'victory') {
+    qa.check(avg >= 8 && goal().split('|')[0] === 'dungeon' && /^Next: Clear Ragefire Chasm/.test(line()),
+      `the win's XP lifts the team to level ${avg}, within a level: the line is the stage again (${line()})`);
+  } else {
+    qa.check(goal().split('|')[0] === 'replay', `after a defeat the team is still behind and the line still says replay (${line()})`);
+  }
+  // With gold for a Train level, Train comes first.
+  qa.lua1(`local p = PuzzlesPeonsDB.profile; for _, e in pairs(p.collection) do e.level, e.xp = 7, 0 end; p.gold = 5000; return 1`);
+  toHome(qa);
+  qa.check(goal().split('|')[0] === 'train' && /^Next: Train /.test(line()), `with gold for a level the line says Train (${line()})`);
+  qa.hoverSweep();
+  qa.unhover();
+  qa.checkIdle('home after the behind goal');
+};
+scenario('behind8', "THE NEXT LINE'S BEHIND GOAL (wave 8): a team more than a level under the frontier stage with no gold is told to replay the cleared stage with the best XP a minute; the line fits, its click starts that stage (asking for the helper when due), the win brings the line back to the stage, and gold for a level says Train", (ctx) => behindScenario(ctx, 1));
+scenario('behind8Small', 'the same at UI scale 0.64', (ctx) => behindScenario(ctx, 0.64));
+
 const finish = () => {
   console.log('\n== coverage (presented in full / committed)');
   const missing = [];

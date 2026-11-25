@@ -29,6 +29,8 @@ local GOAL_HINT = {
   -- wave 8: #83's sinks at the cap
   limitBreak = "Click to open the Team screen with it selected. The limit break is in Upgrades.",
   plus = "Click to open the Team screen with it selected. Plus points are in Upgrades.",
+  -- wave 8: the "behind" goal
+  replay = "Click to start that stage.",
 }
 
 -- A goal in fewer words, for when the line has room for one line only and the core's sentence needs two.
@@ -60,6 +62,10 @@ local function goalShort(goal)
     return "Limit break " .. D.name(goal.key) .. (goal.cap and (" to level " .. fmt(goal.cap)) or "") .. " in Upgrades."
   end
   if goal.kind == "plus" and goal.key then return "Plus points for " .. D.name(goal.key) .. " in Upgrades." end
+  if goal.kind == "replay" and goal.target then
+    local _, stageName = D.stageOf(goal.target, goal.stage)
+    return "Replay " .. (stageName or D.dungeonName(goal.target)) .. " for XP."
+  end
   if goal.kind == "dungeon" and goal.target then
     -- #64: the next stage of an open dungeon, by its own name.
     local _, stageName = D.stageOf and D.stageOf(goal.target, goal.stage)
@@ -82,7 +88,9 @@ local function goalIcon(goal)
     if info and info.icon then return info.icon end
     return Theme.Icon("chest")
   end
-  if (goal.kind == "dungeon" or goal.kind == "rank") and goal.target then return D.dungeonIcon(D.dungeon(goal.target)) end
+  if (goal.kind == "dungeon" or goal.kind == "rank" or goal.kind == "replay") and goal.target then
+    return D.dungeonIcon(D.dungeon(goal.target))
+  end
   if goal.kind == "medal" and goal.medal then return D.medalIcon(goal.medal) end
   if goal.kind == "contract" then
     if goal.contract then return D.icon(goal.contract) end
@@ -185,6 +193,9 @@ local function addNextMethods(f)
       if self.OpenDaily then self:OpenDaily() end
     elseif goal.kind == "gold" then
       if D.suppliesOn() then self:OpenSupplies() else UI.Show("team") end
+    elseif goal.kind == "replay" and goal.target then
+      -- Wave 8: the stage itself starts (the helper question first, when it is due), as its row's Start would.
+      self:StartRun(goal.target, false, goal.stage or goal.target)
     elseif goal.kind == "dungeon" or goal.kind == "rank" then
       local row = self:Highlight(goal.target)
       if row then self.message:Say(goal.text, "gold") end

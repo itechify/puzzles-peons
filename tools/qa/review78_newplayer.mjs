@@ -11,6 +11,10 @@ const OUT = process.argv[2] || '_scratch/review78/newplayer';
 const STARTER = process.argv[3] || 'kobold';
 const SEED = Number(process.argv[4] || 7801);
 const MAX_RUNS = Number(process.env.R78_RUNS || 40);
+// Wave 8: R78_UNTIL=deadmines keeps playing (past 70 minutes, up to R78_MAX_MIN, default 100) until that dungeon's main stage
+// is cleared, so the walkthrough sees every early dungeon's first clear.
+const UNTIL = process.env.R78_UNTIL || '';
+const MAX_MIN = Number(process.env.R78_MAX_MIN || 100);
 const HUMAN_MOVE_S = 8;      // a person's think-and-drag time per move, on top of the presentation the emulator plays
 const HUMAN_SCREEN_S = 12;   // reading a Results or a Home between runs
 const h = await open(OUT, process.env.R78_TAG || 'r78-new', { time: at(2026, 11, 24) });
@@ -88,6 +92,8 @@ const homeInventory = async () => String(await h.lua(`local f = ${HOME}; local o
   return table.concat(o, ", ")`));
 const resultLine = () => h.lua(`local r = PuzzlesPeonsDB.lastResult; if not r then return "none" end
   local o = { r.result, (r.dungeon or "?") .. (r.stage and (":" .. r.stage) or ""), "turns " .. tostring(r.turns), "xp " .. tostring(r.xp), "gold " .. tostring(r.gold) }
+  if r.result ~= "victory" then o[#o + 1] = "died on floor " .. tostring(r.floor) .. " of " .. tostring(r.floors) .. ", cause " .. tostring(r.recap and r.recap.cause) end
+  o[#o + 1] = r.helper and ("helper " .. tostring(r.helper.key) .. " L" .. tostring(r.helper.level)) or "no helper"
   if r.firstClear then o[#o + 1] = "FIRST CLEAR" end
   if r.unlocked then o[#o + 1] = "unlocked " .. tostring(r.unlocked) end
   if r.unlockedStage then o[#o + 1] = "next stage " .. tostring(r.unlockedStage) end
@@ -182,6 +188,13 @@ async function teamVisit(reason) {
     if (!(await h.lua(`return ${TEAM}.detail.evolve:IsVisible() and ${TEAM}.detail.evolve:IsOn()`))) continue;
     await h.hover(`${TEAM}.detail.evolve`); h.log(`  Evolve tooltip: ${await h.tip()}`); await h.unhover();
     await h.click(`${TEAM}.detail.evolve`); await h.adv(200);
+    // Wave 8: a creature with two forms opens "Choose a form" first; a player picks one (the first, here).
+    if (await h.lua(`return ${TEAM}.branchPicker ~= nil and ${TEAM}.branchPicker:IsShown()`)) {
+      if (first('branch-picker')) await shot('team-branch-picker');
+      h.log(`  Evolve: choose a form, ${plain(await h.lua(`return ${TEAM}.branchPicker.rows[1].name:GetText()`))}`);
+      await h.click(`${TEAM}.branchPicker.rows[1].button`); await h.adv(200);
+      human += 10;
+    }
     if (first('evolve')) await shot('team-evolve-confirm');
     await h.clickText('Evolve'); await h.adv(600);
     counts.evolves++;
@@ -236,7 +249,13 @@ async function teamVisit(reason) {
 // #82: the helper question before a run: the last helper is already picked, so Start run takes it.
 async function answerHelperAsk() {
   if (await h.lua(`local p = ${HOME}.helpers; return p ~= nil and p:IsShown() and p.runStart ~= nil`)) {
-    if (first('helper-ask')) { await shot('helper-ask'); h.log(`  HELPER ASK: ${plain(await h.lua(`return ${HOME}.helpers.status:GetText()`))}`); }
+    const note = plain(await h.lua(`return ${HOME}.helpers.status:GetText()`));
+    if (first('helper-ask')) { await shot('helper-ask'); h.log(`  HELPER ASK: ${note}`); }
+    // Wave 8: the last helper gone, the question picks the best-fitting adventurer.
+    if (/^Your last helper is not on offer/.test(note)) {
+      if (first('helper-ask-new-lender')) { await shot('helper-ask-new-lender'); }
+      h.log(`  HELPER ASK: ${note}`);
+    }
     await h.click(`${HOME}.helpers.done`);
     human += 2;
   }
@@ -335,8 +354,14 @@ try {
   human += 60;
 
   let lastDefeatAt = null, defeatsThere = 0, runs = 0;
+  // Wave 8: the timeline the report needs: defeats in a row (the longest streak), each chain dungeon's main stage as the
+  // team arrived (team level against the recommended one) and its first clear, and every run the Next line's replay goal started.
+  let streak = 0, worstStreak = 0;
+  const timeline = [];
+  const replays = { n: 0, stages: {} };
+  const done = () => firsts.draw && firsts.westfallMain && firsts.daily && firsts.bounty && firsts.contract &&
+    (!UNTIL || firsts[`main-${UNTIL}`]);
   const obeyed = {};
-  const done = () => firsts.draw && firsts.westfallMain && firsts.daily && firsts.bounty && firsts.contract;
   while (runs < MAX_RUNS) {
     const s = await h.state();
     const mins = (human / 60).toFixed(1);
@@ -345,8 +370,16 @@ try {
     h.log(`  Home shows: ${await homeInventory()}`);
     await logNew(`before run ${runs + 1}`);
     if (human > 70 * 60 && done()) break;
-    if (human > 100 * 60) break;
+    if (human > MAX_MIN * 60) break;
 
+    // The Innkeeper's Ledger page (#81: it stamps after the first run) covers Home until it is closed: read it, close it.
+    if (await h.lua('return PP_NS.LedgerUI.IsShown()')) {
+      for (let t = 0; t < 6000 && (await h.lua('return PP_NS.LedgerUI.frame.timeline:IsPlaying()')); t += 250) await h.adv(250);
+      if (first('ledger-page')) await shot('home-ledger-page', true);
+      await h.clickText('Continue'); await h.adv(400);
+      human += 6;
+      continue;
+    }
     // Things a player does between runs, each the first time it becomes possible.
     if (Number(s.candles) >= 5) { await drawOnce(); continue; }
     const spare = await h.lua(`local p = PuzzlesPeonsDB.profile; local t = p.teams[p.activeTeam]; local n, on = 0, {}
@@ -396,8 +429,14 @@ try {
     // What the game itself asks for: the "Next:" line's evolution and gold nudges, and the helper slot.
     const nl = await nextLine();
     const kind = await nextKind();
-    if ((kind === 'evolve' || /can evolve/.test(nl)) && obeyed.evolve !== runs) { obeyed.evolve = runs; await teamVisit('evolve'); continue; }
-    if ((kind === 'train' || /gold to spend/.test(nl)) && obeyed.gold !== runs) { obeyed.gold = runs; await teamVisit('train'); continue; }
+    // Each goal is followed once per line text between runs (wave 8: an evolution that a Train visit made ready is followed too).
+    const once = `${runs}:${nl}`;
+    if ((kind === 'evolve' || /can evolve/.test(nl)) && obeyed.evolve !== once) { obeyed.evolve = once; await teamVisit('evolve'); continue; }
+    if ((kind === 'train' || /gold to spend/.test(nl)) && obeyed.gold !== once) { obeyed.gold = once; await teamVisit('train'); continue; }
+    // Wave 8: an Idol goal is followed too (the line says awaken; before, the bot waited for three Idols).
+    if (kind === 'awaken' && obeyed.awaken !== once) { obeyed.awaken = once; await teamVisit('idols'); continue; }
+    // A fix the line still asks for after its Team visit: logged, since the bot then plays the stage anyway.
+    if (['evolve', 'train', 'awaken', 'limitBreak', 'plus'].includes(kind)) h.log(`  LINE NOT FOLLOWED (${kind} after its Team visit): ${nl}`);
     if (Number(s.idols) >= 3 && obeyed.idols !== runs && (await h.lua(`local p = PuzzlesPeonsDB.profile; for sl = 1, 5 do local uid = p.teams[p.activeTeam][sl]; if uid and PP_NS.Game.canAwaken(PuzzlesPeonsDB, uid) then return true end end return false`))) {
       obeyed.idols = runs; await teamVisit('idols'); continue;
     }
@@ -414,7 +453,23 @@ try {
       h.log(`  helper for the next run: ${await h.lua('local D = PP_NS.UI.Data; local x = D.pickedHelper and D.pickedHelper(); return x and (x.key .. " L" .. x.level) or "none"')}`);
     }
     let started = null;
-    if (dailyOn && !firsts.daily && s.cleared.includes('westfall')) {
+    // Wave 8: the "behind" goal. The line names a cleared stage to replay for XP, and a click on the line starts it.
+    if (kind === 'replay') {
+      const goal = String(await h.lua(`local g = ${HOME}.goal; return g and (tostring(g.target) .. ":" .. tostring(g.stage)) or ""`));
+      if (first('replay-goal')) {
+        await shot('home-replay-goal');
+        await h.hover(`${HOME}.next`); h.log(`  replay goal tooltip: ${await h.tip()}`); await shot('home-replay-goal-tip', true); await h.unhover();
+      }
+      h.log(`  REPLAY goal: ${nl} (${goal})`);
+      await h.click(`${HOME}.next`);
+      await h.adv(400);
+      await answerHelperAsk();
+      await h.adv(1100);
+      started = 'replay';
+      replays.n++;
+      replays.stages[goal] = (replays.stages[goal] || 0) + 1;
+    }
+    if (!started && dailyOn && !firsts.daily && s.cleared.includes('westfall')) {
       await h.click(`${HOME}.dailyBanner`); await h.adv(300); await h.unhover();
       await shot('daily-panel-open');
       h.log(`  DAILY PANEL (open): ${(await h.texts()).join(' / ')}`);
@@ -428,6 +483,14 @@ try {
         for _, k in ipairs(PP_NS.DungeonOrder) do local d = p.dungeons[k]; if d and d.unlocked and not (PP_NS.Dungeons[k] and PP_NS.Dungeons[k].ranked) then last = k end end
         return last`);
       if (lastDefeatAt === frontier && defeatsThere >= 1) { await teamVisit('train'); defeatsThere = 0; }
+      const mainNext = await h.lua(`local p = PuzzlesPeonsDB.profile; local s = PP_NS.Stages.frontier(p, "${frontier}"); return s ~= nil and s.main == true and (((p.dungeons["${frontier}"] or {}).clears or 0) == 0)`);
+      if (mainNext) {
+        const lv = await h.lua(`local p = PuzzlesPeonsDB.profile; local t = p.teams[p.activeTeam]; local sum, n = 0, 0
+          for sl = 1, 5 do local e = t[sl] and p.collection[t[sl]]; if e then sum = sum + e.level; n = n + 1 end end
+          return string.format("%.1f", n > 0 and sum / n or 0)`);
+        const rec = await h.lua(`return PP_NS.Dungeons["${frontier}"].recommended`);
+        timeline.push(`~${(human / 60).toFixed(1)} min: ${frontier} main stage, team L${lv} (recommended ${rec})`);
+      }
       const cell = await homeCell(frontier);
       if (!cell) { h.log(`no card for ${frontier}`); break; }
       if (first(`card-${frontier}`)) { await h.hover(`${HOME}.list.cells[${cell}]`); h.log(`  card tooltip ${frontier}: ${await h.tip()}`); await h.unhover(); }
@@ -453,6 +516,10 @@ try {
     const rl = await resultLine();
     h.log(`RUN ${runs} ${title}: ${res.moves} moves, ${(res.ms / 1000).toFixed(0)} s presented -> ${rl}`);
     if (/defeat/.test(rl)) { if (lastDefeatAt === started) defeatsThere++; else { lastDefeatAt = started; defeatsThere = 1; } } else if (lastDefeatAt === started) { lastDefeatAt = null; defeatsThere = 0; }
+    if (/^defeat/.test(rl)) { streak++; worstStreak = Math.max(worstStreak, streak); } else streak = 0;
+    const mainClear = /^victory \| ([a-z_]+) \| .*FIRST CLEAR/.exec(rl);
+    if (mainClear && first(`main-${mainClear[1]}`)) timeline.push(`~${(human / 60).toFixed(1)} min: ${mainClear[1]} CLEARED (run ${runs})`);
+    if (/^defeat/.test(rl)) timeline.push(`~${(human / 60).toFixed(1)} min: defeat in ${title.split(' ')[0]} (${streak} in a row)`);
     if (/unlocked westfall/.test(rl)) first('westfallOpen');
     if (/^victory \| westfall \|/.test(rl)) first('westfallMain');
     const important = runs <= 4 || /FIRST CLEAR|RANK|recruits|unlocked|defeat|medals/.test(rl);
@@ -475,6 +542,8 @@ try {
   h.log(`END after ${runs} runs, human ~${(human / 60).toFixed(1)} min, presented ${(h.ms / 1000 / 60).toFixed(1)} min: ${walletLine(s)}; contract ${s.contract}; cleared ${s.cleared}`);
   h.log(`firsts (emulated seconds): ${JSON.stringify(firsts)}`);
   h.log(`clicks: ${JSON.stringify(counts)}`);
+  h.log(`TIMELINE (wave 8): longest run of defeats ${worstStreak}; replay goals followed ${replays.n} ${JSON.stringify(replays.stages)}`);
+  for (const t of timeline) h.log(`  ${t}`);
   await shot('home-end');
   // The next day's first open: the ledger's second line, the first-win Candles back, Rested.
   await nav('team'); await shot('team-end');

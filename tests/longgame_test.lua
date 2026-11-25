@@ -73,16 +73,24 @@ end)
 
 ------------------------------------------------------------------------ the curves (#83)
 
-T.test("the XP curve: 30 x level to level 3, a fast climb to level 10, then a factor growing three quarters a level", function()
-  T.eq({ P.xpToNext(1), P.xpToNext(2), P.xpToNext(3), P.xpToNext(4), P.xpToNext(7), P.xpToNext(10), P.xpToNext(12), P.xpToNext(20), P.xpToNext(30) },
-    { 30, 60, 90, 190, 2230, 5850, 7560, 16200, 31050 })
+T.test("the XP curve: the early table to level 11, then the long-game curve, flat from 13 to 17 (wave 8)", function()
+  T.eq({ P.xpToNext(1), P.xpToNext(2), P.xpToNext(3), P.xpToNext(4), P.xpToNext(7), P.xpToNext(10), P.xpToNext(11),
+    P.xpToNext(12), P.xpToNext(13), P.xpToNext(16), P.xpToNext(17), P.xpToNext(18), P.xpToNext(20), P.xpToNext(30) },
+    { 30, 60, 100, 160, 420, 540, 560, 7560, 12620, 12620, 12620, 13770, 16200, 31050 })
   for level = 1, 80 do T.ok(P.xpToNext(level + 1) >= P.xpToNext(level), "level " .. level) end
+  -- From level 17 on it is #83's curve, unchanged.
+  for level = 17, 60 do T.eq(P.xpToNext(level), math.floor(22.5 * level * (level + 16) / 10 + 0.5) * 10, "level " .. level) end
   T.eq(P.xpTotal(1), 0)
-  T.eq(P.xpTotal(4), 180)
-  T.eq(P.xpTotal(31), 370660)
-  -- Training is priced from it: three quarters of a gold per XP (rounded to fives), a gold per XP above the base cap.
+  T.eq(P.xpTotal(4), 190)
+  T.eq(P.xpTotal(12), 3440)
+  T.eq(P.xpTotal(31), 358980)
+  -- Training is priced from it: half a gold per XP on the early table's levels, three quarters from level 12 (rounded to
+  -- fives), a gold per XP above the base cap.
+  T.eq({ P.trainCost(7) }, { 210, false })
+  T.eq({ P.trainCost(11) }, { 280, false })
   T.eq({ P.trainCost(12) }, { 5670, false })
   T.eq({ P.trainCost(12, 20) }, { 1420, true })
+  T.eq({ P.trainCost(13) }, { 9465, false })
   T.eq(P.trainCostFor({ collection = {} }, { key = "orc_peon", level = 30, limitBreak = 5 }), 31050)
 end)
 
