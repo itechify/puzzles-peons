@@ -1164,7 +1164,7 @@ local function create(parent)
     -- Progressive disclosure (#53): Upgrades shows once a material is held or an upgrade exists, or (#54) once
     -- awakenings can be unlocked (an Idol of Awakening, or a first unlock).
     local awakenOpen = D.featureOpen ~= nil and D.featureOpen("awaken")
-    self.upgrades:SetShown(D.featureOpen == nil or D.featureOpen("upgrades") or awakenOpen)
+    self.upgrades:SetShown(D.featureOpen == nil or D.featureOpen("upgrades") or awakenOpen or D.featureOpen("tomes"))
     self.upgrades:SetOn(self.selected ~= nil, "Pick a creature first.")
     self.upgrades:SetTip("Creature upgrades", {(awakenOpen and "Unlock awakenings, raise" or "Raise") ..
       " the selected creature's cap or add HP, ATK and RCV points.", "Uses idols, materials and gold. Points and unlocked awakenings carry through evolution."})
@@ -1214,6 +1214,7 @@ local function hide(f)
   if f.tactics then f.tactics:Hide() end
   if f.branchPicker then f.branchPicker:Hide() end
   if f.upgradePanel then f.upgradePanel:Hide() end
+  if f.tomesPanel then f.tomesPanel:Hide() end
   if f.latentPanel then f.latentPanel:Hide() end
   f.armed = nil
   f.message:Clear()

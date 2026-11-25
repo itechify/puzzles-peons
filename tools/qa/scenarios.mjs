@@ -8648,7 +8648,7 @@ function polish53Scenario(ctx, uiScale) {
   const hint = () => qa.lua1(`local f = ${team}; return f.helperHint:IsShown() and f.helperHint.text:GetText() or ""`);
   // 1. A fresh save: none of the late systems shows on Team, and the shop has no token rows.
   qa.mustClickText('Team');
-  qa.check(states() === 'badges=false,upgrades=false,awaken=false,latents=false,assists=false', `a fresh save has every late system closed (${states()})`);
+  qa.check(states() === 'badges=false,upgrades=false,awaken=false,latents=false,assists=false,tomes=false', `a fresh save has every late system closed (${states()})`);
   qa.check(qa.lua1(`return ${t}.sockets[1]:IsShown()`) === false && qa.lua1(`return ${t}.badge:IsShown()`) === false, 'no assist sockets and no badge button yet');
   qa.check(qa.lua1(`return ${team}.upgrades:IsShown()`) === false && qa.lua1(`return ${team}.detail.latent:IsShown()`) === false, 'no Upgrades button and no latent strip yet');
   qa.check(qa.exact('Assist +').length === 0 && qa.exact('No badge').length === 0 && qa.exact('Upgrades').length === 0, 'none of their labels is on screen');
@@ -8666,7 +8666,7 @@ function polish53Scenario(ctx, uiScale) {
   qa.check(hint() === '' && qa.lua1('return PuzzlesPeonsDB.profile.tutorial.hint_badges') === true && qa.lua1('return PuzzlesPeonsDB.profile.tutorial.open_badges') === true, 'Got it hides the hint for good and the system stays open');
   // 3. A material, a token and the Westfall clear open the rest: the hints queue one at a time.
   qa.lua1(`local p = PuzzlesPeonsDB.profile; p.items.fire_essence = 1; p.items.latent_hp = 1; p.dungeons.westfall = { unlocked = true, clears = 1 }; PP_NS.UI.Refresh(); return 1`);
-  qa.check(states() === 'badges=true,upgrades=true,awaken=false,latents=true,assists=true', `everything is open now (${states()})`);
+  qa.check(states() === 'badges=true,upgrades=true,awaken=false,latents=true,assists=true,tomes=false', `everything is open now (${states()})`);
   qa.check(qa.lua1(`return ${team}.upgrades:IsShown() and ${team}.detail.latent:IsShown() and ${t}.sockets[1]:IsShown()`) === true, 'Upgrades, the latent strip and the sockets show');
   const order = [];
   for (let k = 0; k < 4 && hint(); k++) { order.push((hint().match(/^New: ([A-Za-z ]+?)[.:]/) || [])[1]); qa.clickRegion(`${team}.helperHint.dismiss`, 'Got it ' + k); }
@@ -8706,11 +8706,11 @@ function polish53Scenario(ctx, uiScale) {
   qa.check(line('{ { source = "medal", amount = 1, short = "Cleared medal" }, { source = "medal", amount = 1, short = "Swift medal" } }', 2) === 'medals 2', 'two medals fold without a count prefix');
   // 8. /reload keeps the open systems and the dismissed hints; a reset account comes out closed, like a new save.
   qa.reload(cov); qa.open(); qa.mustClickText('Team');
-  qa.check(states() === 'badges=true,upgrades=true,awaken=false,latents=true,assists=true' && hint() === '', `open systems and dismissed hints survive /reload (${states()})`);
+  qa.check(states() === 'badges=true,upgrades=true,awaken=false,latents=true,assists=true,tomes=false' && hint() === '', `open systems and dismissed hints survive /reload (${states()})`);
   qa.lua1('PP_NS.Game.resetAccount(PuzzlesPeonsDB); PP_NS.UI.Refresh(); return 1');
   qa.esc(); qa.chooseStarter('murloc');
   qa.mustClickText('Team');
-  qa.check(states() === 'badges=false,upgrades=false,awaken=false,latents=false,assists=false' && qa.exact('Assist +').length === 0, `a reset account shows none of the late systems (${states()})`);
+  qa.check(states() === 'badges=false,upgrades=false,awaken=false,latents=false,assists=false,tomes=false' && qa.exact('Assist +').length === 0, `a reset account shows none of the late systems (${states()})`);
   // 9. A save that already uses a system (an old save) opens it with its hint already seen.
   const old = ctx.make({ uiScale, seed: 5354 });
   old.chooseStarter('peon');
@@ -11215,6 +11215,119 @@ const downsUldamanScenario = (ctx, scale) => {
 };
 scenario('downs86', 'the v13 chain repair, gong bonus and both guardians through battle presentation', (ctx) => downsUldamanScenario(ctx, 1));
 scenario('downs86Small', 'the same at UI scale 0.64', (ctx) => downsUldamanScenario(ctx, 0.64));
+
+// ---- Wave 9, Tomes of Knowledge (#87) through the real UI: Team's Upgrades opens the Tomes panel; a bench creature is fed one
+// tome and then as many as it can use through the buttons, a creature at its cap refuses, the Scribe turns essences into a Minor
+// Tome and spends the week's stock, the Quartermaster lists the veteran stock locked by rank and sells it, and a bounty poster
+// names its tome. Every line fits its box.
+const tomesScenario = (ctx, scale) => {
+  const qa = ctx.make({ seed: 8710 + (scale === 1 ? 0 : 1), uiScale: scale, anim: 'minimal', serverTime: LEDGER_T0 });
+  qa.chooseStarter('murloc'); openFeatures(qa);
+  const TP = `${TEAMS}.tomesPanel`, UP = `${TEAMS}.upgradePanel`;
+  const items = () => qa.lua1(`local p = PuzzlesPeonsDB.profile; return (p.items.tome_minor or 0) .. "," .. (p.items.tome_greater or 0) .. "," .. (p.items.tome_grand or 0)`);
+  const fits = (expr) => qa.lua1(`local t = ${expr}; return t:GetStringWidth() <= t:GetWidth() + 1 and t:GetStringHeight() <= t:GetHeight() + 1`) === true;
+  const msg = () => plain(qa.lua1(`return ${TP}.message.text and ${TP}.message.text:GetText() or ""`));
+  const uid = qa.lua1(`local p = PuzzlesPeonsDB.profile; p.tutorial.drag = true
+    local uid = PP_PROBE.give("harvest_golem", 5); local e = p.collection[uid]; e.level = 5; e.xp = 0
+    p.adventurerRank = { xp = PP_NS.Rank.threshold(50), rest = 0 }
+    p.items.tome_minor, p.items.tome_greater, p.items.tome_grand = 5, 2, 1
+    p.items.fire_essence, p.items.holy_essence = 12, 80
+    return uid`);
+  qa.lua1(`PP_NS.UI.Show("team", ${uid}); return 1`);
+  qa.advance(300);
+  qa.clickRegion(`${TEAMS}.upgrades`, 'Upgrades');
+  qa.check(qa.lua1(`return ${UP}:IsShown()`) === true, 'Upgrades opens for a creature on the bench');
+  qa.check(plain(qa.lua1(`return ${UP}.tomes.label:GetText()`)) === 'Tomes (8)', 'the Tomes button names how many are held');
+  qa.hoverRegion(`${UP}.tomes`);
+  qa.check(qa.tip().includes('80,000 XP'), `its tooltip totals the XP (${qa.tip().slice(0, 90)})`);
+  qa.unhover();
+  qa.clickRegion(`${UP}.tomes`, 'Tomes');
+  qa.check(qa.lua1(`return ${TP}:IsShown()`) === true && qa.exact('Tomes of Knowledge').length > 0, 'the Tomes panel opens');
+  const cap = qa.lua1(`return PP_NS.Progression.levelCap(PuzzlesPeonsDB.profile.collection[${uid}])`);
+  const summary = () => plain(qa.lua1(`return ${TP}.summary:GetText()`));
+  qa.check(summary().startsWith(`Harvest Golem   Level 5 / ${cap}`), `the panel names the creature and its level (${summary()})`);
+  qa.check(fits(`${TP}.summary`), 'the summary fits');
+  for (let i = 1; i <= 3; i++) {
+    qa.check(qa.lua1(`local r = ${TP}.rows[${i}]; local room = r.feedOne:GetLeft() - r:GetLeft() - 42
+      return r.name:GetStringWidth() < room and r.detail:GetStringWidth() < room`) === true, `row ${i}'s text clears its buttons`);
+  }
+  qa.check(plain(qa.lua1(`return ${TP}.rows[2].detail:GetText()`)) === '10,000 XP   |   2 held', 'a row names the XP and how many are held');
+  qa.hoverRegion(`${TP}.rows[1].feedOne`);
+  qa.check(qa.tip().includes('+2,000 XP'), `Feed 1's tooltip quotes the XP (${qa.tip().slice(0, 80)})`);
+  qa.unhover();
+  // Feed one Minor Tome: 2,000 XP is more than the early table's first eight levels (1,820) at level 5.
+  qa.clickRegion(`${TP}.rows[1].feedOne`, 'Feed 1 Minor Tome');
+  const lvl = () => qa.lua1(`return PuzzlesPeonsDB.profile.collection[${uid}].level`);
+  qa.check(items() === '4,2,1' && lvl() > 5, `one Minor Tome is spent and the bench creature levels up (${items()}, level ${lvl()})`);
+  qa.check(/^Fed a Minor Tome\. Level 5 to \d+\.$/.test(msg()), `the message says what happened (${msg()})`);
+  // Feed max Greater Tomes: only as many as the creature can use.
+  const toCap = () => qa.lua1(`return PP_NS.Tomes.xpToCap(PuzzlesPeonsDB.profile.collection[${uid}])`);
+  const before = toCap();
+  qa.clickRegion(`${TP}.rows[2].feedAll`, 'Feed max Greater Tomes');
+  qa.check(items() === '4,0,1' && toCap() === before - 20000, `Feed max spends both Greater Tomes (${items()})`);
+  // A creature at its cap takes none, and says so.
+  qa.lua1(`local e = PuzzlesPeonsDB.profile.collection[${uid}]; e.level = PP_NS.Progression.levelCap(e); e.xp = 0; ${TP}:Refresh(); return 1`);
+  qa.check(qa.lua1(`return ${TP}.rows[3].feedOne:IsOn()`) === false && /At its level cap/.test(summary()), 'at its cap the buttons are off and the summary says why');
+  qa.clickRegion(`${TP}.rows[3].feedOne`, 'Feed a Grand Tome at the cap');
+  qa.check(items() === '4,0,1' && /level cap/.test(msg()), `a creature at its cap spends nothing (${msg()})`);
+  qa.lua1(`local e = PuzzlesPeonsDB.profile.collection[${uid}]; e.level = 12; e.xp = 0; ${TP}:Refresh(); return 1`);
+  qa.clickRegion(`${TP}.rows[3].feedOne`, 'Feed a Grand Tome');
+  qa.check(items() === '4,0,0' && lvl() > 12, `a Grand Tome is fed to a level 12 creature (${items()}, level ${lvl()})`);
+  // The Scribe: 80 holy essences make Minor Tomes (25 each, three a week).
+  qa.check(fits(`${TP}.scribeText`), `the Scribe's text fits (${plain(qa.lua1(`return ${TP}.scribeText:GetText()`)).replace(/\n/g, ' / ')})`);
+  qa.clickRegion(`${TP}.scribeOne`, 'Scribe 1');
+  qa.check(qa.lua1(`local p = PuzzlesPeonsDB.profile; return p.items.holy_essence .. "," .. p.items.tome_minor`) === '55,5', 'the Scribe turns 25 holy essences into a Minor Tome');
+  qa.clickRegion(`${TP}.scribeAll`, 'Scribe max');
+  qa.check(qa.lua1(`local p = PuzzlesPeonsDB.profile; return p.items.holy_essence .. "," .. p.items.tome_minor`) === '5,7', 'Scribe max makes what the week allows (two more)');
+  qa.check(qa.lua1(`return ${TP}.scribeOne:IsOn()`) === false && /ink is spent/.test(plain(qa.lua1(`return ${TP}.message.text and ${TP}.message.text:GetText() or ""`)) + plain(qa.lua1(`return PP_NS.UI.Data.scribe().reason`))), 'with the week used up the Scribe is off and says why');
+  qa.hoverSweep(); qa.unhover();
+  qa.clickRegion(`${TP}.done`, 'Done');
+  qa.clickRegion(`${UP}.done`, 'Done');
+  // Reload keeps it all.
+  qa.reload(); qa.open();
+  qa.check(items() === '7,0,0' && qa.lua1(`return PuzzlesPeonsDB.profile.scribed.count`) === 3, "tomes and the Scribe's week survive a reload");
+  // The Quartermaster: the veteran stock, locked by rank, then sold.
+  qa.lua1(`local p = PuzzlesPeonsDB.profile; p.commendations = 1000; p.adventurerRank = { xp = PP_NS.Rank.threshold(60), rest = 0 }
+    p.tutorial.open_quartermaster = true; p.tutorial.hint_quartermaster = true; p.tutorial.seen_quartermaster = true; return 1`);
+  toHome(qa);
+  qa.mustClickText('Recruit'); qa.advance(200);
+  qa.mustClickText('Quartermaster'); qa.advance(300);
+  qa.check(qa.containing('Veteran stock').length > 0, 'the Quartermaster lists the veteran stock under its own heading');
+  // The list scrolls: wheel down until the row is on screen.
+  const row = (key) => {
+    for (let k = 0; k < 8 && !shopCell(qa, key); k++) qa.wheel(`${RECRUIT}.shop`, -1, 1);
+    return plain(shopRowText(qa, key));
+  };
+  qa.check(/^Grand Tome of Knowledge \| You have 0\. Opens at Rank 70 \|/.test(row('tome_grand')) && /true$/.test(row('tome_grand')), `the Grand Tome row is locked by rank (${row('tome_grand')})`);
+  qa.check(/^Greater Tome of Knowledge \| You have 0\. 10,000 XP \| 1 of 1 left \| 100 Commendations \| false$/.test(row('tome_greater')), `the Greater Tome row (${row('tome_greater')})`);
+  qa.check(/^Minor Tome of Knowledge \| You have 7\. 2,000 XP \| 3 of 3 left \| 20 Commendations \| false$/.test(row('tome_minor')), `the Minor Tome row (${row('tome_minor')})`);
+  qa.check(shopBuy(qa, 'tome_minor') && qa.lua1('return PuzzlesPeonsDB.profile.commendations') === 980 && itemCount(qa, 'tome_minor') === 8, 'a Minor Tome costs 20 Commendations');
+  qa.check(/2 of 3 left/.test(row('tome_minor')), 'the stock row counts down');
+  for (let i = 0; i < 2; i++) shopBuy(qa, 'tome_minor');
+  qa.check(/0 of 3 left/.test(row('tome_minor')) && /true$/.test(row('tome_minor')), "the week's stock runs out and the row turns off");
+  qa.hoverSweep(); qa.unhover();
+  // The bounty poster names its tome.
+  qa.lua1('PP_NS.Bounties.board(PuzzlesPeonsDB, PP_NS.UI.Data.clock()); return 1');
+  qa.mustClickText('Dungeons'); qa.mustClickText('Bounties'); qa.advance(300);
+  qa.check(qa.containing('2 materials  Tome').length > 0, 'a bounty poster names its Minor Tome from rank 50');
+  // Results lists a drop as a tome, two of a kind folded into one line.
+  qa.lua1(`local p = PuzzlesPeonsDB.profile
+    p.dungeons.gnomeregan = { unlocked = true, clears = 1 }; PP_NS.Stages.markCleared(p.dungeons.gnomeregan, "gnomeregan")
+    assert(PP_NS.Game.startRun(PuzzlesPeonsDB, "gnomeregan", 4410))
+    PuzzlesPeonsDB.run.earned.items = { "tome_greater", "tome_greater", "fire_essence" }
+    PP_NS.Game._finishRun(PuzzlesPeonsDB, "victory", {}, { now = PP_NS.UI.Data.clock() })
+    PP_NS.UI.Show("results"); return 1`);
+  qa.advance(9000);
+  qa.check(qa.exact('Tome: Greater Tome of Knowledge x2').length > 0, 'Results names two dropped tomes in one line (not as a trophy)');
+  qa.check(qa.containing('Trophy: Greater Tome').length === 0, 'a tome is not a trophy');
+  qa.leaveResults('Continue');
+  toHome(qa);
+  qa.checkIdle('home after the tomes');
+  qa.harvest('tomes');
+};
+scenario('tomes87', 'TOMES OF KNOWLEDGE (#87) through the real UI: Upgrades opens the Tomes panel, a bench creature is fed one tome and then all it can use, a creature at its cap refuses, the Scribe makes Minor Tomes from essences, the Quartermaster lists the rank-gated veteran stock and sells it by the week, and a bounty poster names its tome', (ctx) => tomesScenario(ctx, 1));
+scenario('tomes87Small', 'the same at UI scale 0.64', (ctx) => tomesScenario(ctx, 0.64));
+
 
 const finish = () => {
   console.log('\n== coverage (presented in full / committed)');

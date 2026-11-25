@@ -78,6 +78,11 @@ function D.daily(clock)
   if spec.faireXpMult then
     out.faire = Daily.faireWeek(date)
     out.xpMult = out.faire and spec.faireXpMult or spec.xpMult
+    -- #87: the Greater tier's first win of the day pays a tome (Core/Tomes.lua); today's is taken once the day is on record.
+    if ns.Tomes and spec.key == "darkmoon_faire" then
+      local key = (out.faire and ns.Tomes.FAIRE_WEEK_PRIZE or ns.Tomes.FAIRE_PRIZE).greater
+      out.tome = { key = key, name = D.itemName(key), taken = p.faireTomeDay == date.day, locked = not ns.Tomes.isOpen(p) }
+    end
   end
   if spec.essence then
     out.essence = { key = spec.essence, name = D.itemName(spec.essence), icon = D.itemIcon(spec.essence),

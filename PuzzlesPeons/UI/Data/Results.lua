@@ -323,7 +323,8 @@ function D.result()
     local def = ns.Items and ns.Items[key]
     out.items[#out.items + 1] = { key = key, name = D.itemName(key), icon = D.itemIcon(key), use = D.itemUse(key),
       material = def and def.kind == "material" or false,
-      latent = def and def.kind == "latent" or nil, idol = def and def.kind == "awakening" or nil }
+      latent = def and def.kind == "latent" or nil, idol = def and def.kind == "awakening" or nil,
+      tome = def and def.kind == "tome" or nil }   -- #87: a Tome of Knowledge
   end
   -- Candles this run paid (#52; rewards.currency from the commit): { total, grants = { { source, amount, text,
   -- short } } } with the ledger's wording (text) and a few words for the results line (short). nil when it paid none.

@@ -628,6 +628,8 @@ function Run.validate(run)
   run.latentRng = latentRng and latentRng == math.floor(latentRng) and latentRng >= 1 and latentRng < 2147483647 and latentRng or nil
   local awakenRng = tonumber(run.awakenRng)
   run.awakenRng = awakenRng and awakenRng == math.floor(awakenRng) and awakenRng >= 1 and awakenRng < 2147483647 and awakenRng or nil
+  local tomeRng = tonumber(run.tomeRng) -- #87: Core/Tomes.lua's drop stream
+  run.tomeRng = tomeRng and tomeRng == math.floor(tomeRng) and tomeRng >= 1 and tomeRng < 2147483647 and tomeRng or nil
   if type(run.earned) ~= "table" then run.earned = {} end
   run.earned.xp = tonumber(run.earned.xp) or 0
   run.earned.gold = tonumber(run.earned.gold) or 0

@@ -680,6 +680,8 @@ never pays the same quest, level or boss twice and never refills a week's cap. T
   1,800, Gnomeregan 2,040. The trims Ragefire Chasm (#69), Wailing Caverns (#76) and Razorfen Kraul (#77) were given so their
   first clears would not over-level the flat curve are lifted; their lead-up stages pay between their neighbours' too.
 - **Camp XP:** every owned creature that is not on the run's team gets 30% of the run's XP, so a bench catches up while you play.
+  **Tomes of Knowledge (#87)** are the other way to feed the bench: fixed XP items fed on Team to any creature ("Tomes of
+  Knowledge and the late sinks", after the Quartermaster).
 - **Training:** gold buys an instant level. Since #83 the price follows the XP curve: three quarters of a gold per XP of the
   level (`0.75 x xpToNext(level)`, rounded to fives; 5,670 at level 12, 9,465 at 13 to 17), half a gold per XP on the early
   table's levels 1 to 11 (wave 8: 210 at level 7, 280 at 11, about one run's gold there), or a quarter of either, the catch-up
@@ -928,6 +930,7 @@ stages cleared after the update earn Rank EXP from their runs and are never conv
 seed based on the server's weekly reset and saved until that reset. After the first visit, play counts toward the
 board even while it is closed. Each job pays 1 Candle from the account's weekly bounty cap of 3, 100 gold and
 2 materials of the current team leader's colour (#80; an Idol of Awakening before), subject to the usual balance and inventory limits.
+From Adventurer Rank 50 (#87) each job also pays a Minor Tome of Knowledge, and the last of the three a Greater Tome as well.
 
 - Swift and Restricted posters name a chain dungeon whose main stage is open: Ragefire Chasm and the Stockade join the pool
   once their main stage opens, like the others. The daily dungeons have no medals, so they post no Swift or Restricted job. Swift uses that dungeon's turn limit and
@@ -1154,9 +1157,95 @@ stock is always available. One boss recruit rotates each Tuesday at 15:00 UTC, i
 | Idol of Awakening | 25 (6 before #80) |
 | Hogger (rotation) | 90 |
 | Edwin VanCleef, Gelihast (rotation) | 120 each |
+| Minor Tome of Knowledge (#87; rank 50, 3 a week) | 20 |
+| Greater Tome of Knowledge (rank 60, 1 a week) | 100 |
+| Grand Tome of Knowledge (rank 70, 2 a week) | 500 |
+
+The tomes are the veteran stock ("Tomes of Knowledge and the late sinks" below): a row with a `rank` stays locked until the
+Adventurer Rank reaches it, and a row with a `weekly` number sells that many in a week (the rotation's Tuesday 15:00 UTC reset).
 
 Creature purchases add a fresh copy. Material and Idol purchases respect the existing holding limits. Rotating
 stock needs a server clock. Candles remain the only draw currency. The one-time total stayed at 123 Candles (153 since wave 7's Wailing Caverns, Razorfen Kraul, Durotar and the Barrens).
+
+## Tomes of Knowledge and the late sinks (#87)
+
+Two things the longer game needed (#83's report, the #78 review). After #83 a recruit trained up beside a level-30 team cost
+about 63,000 gold, and Commendations and essences piled up once the chain ended: in the economy model a player held 2,300 to
+3,300 Commendations and 450 to 580 essences at hour 20.
+
+**The items** (`Content/Tomes.lua`, kind `tome`, held in `profile.items` up to 999 of a kind). Fixed XP, like PAD's Metal Dragons.
+
+| Item | XP | Where it comes from |
+|---|---:|---|
+| Minor Tome of Knowledge | 2,000 | bounties, drops, Quartermaster, the Scribe |
+| Greater Tome of Knowledge | 10,000 | the Faire, bounties, drops, Quartermaster |
+| Grand Tome of Knowledge | 50,000 | the Faire's own week, Quartermaster |
+
+**Feeding.** On Team, Upgrades has a **Tomes (n)** button that opens the Tomes panel for the selected creature, bench creatures
+included; Done returns to Upgrades. Each tome row has **Feed 1** and **Feed max** (as many as the creature can use, never more).
+`Game.feedTomes(db, uid, tome, count)` is one commit through `Progression.addXp`, so levels, evolution and the cap behave as for
+run XP. It takes only the tomes a creature can use (XP past its cap is never spent) and refuses at the cap ("a limit break opens
+more room"), in a run, or with none held, and returns one `tomeFeed` event. It pays no Rank EXP, gold, Candles or contract
+progress. The button opens with the first tome held or Adventurer Rank 50, with a one-time hint like the other Upgrades systems
+(`UI/Data/Features.lua`).
+
+**Sources.** Every one is a trickle, and every one but the drops opens at Adventurer Rank 50 (`Tomes.OPEN_RANK`):
+- **The Darkmoon Faire:** the first win of the day on the Greater tier drops a Greater Tome, a Grand Tome in the Faire's own week
+  (`profile.faireTomeDay` keeps the day). The Lesser tier pays none: a tome is many levels at the early curve. The banner's
+  tooltip names the prize and says "(taken today)" or the rank it waits for.
+- **Bounties:** each poster pays a Minor Tome, and the last of the week's three a Greater Tome too. Results lists them.
+- **The Quartermaster** (above), for Commendations.
+- **Late dungeons:** a repeat clear of a dungeon recommended at level 24 or more (a Heroic by its own level) drops one on 0.6% of
+  floors: a Minor Tome (9 drops in 10 at levels 24 to 29, 3 in 4 from level 30), else a Greater Tome. Never a Grand Tome. Its own
+  RNG stream (`run.tomeRng`), so no other roll moves.
+- **The Scribe:** 25 essences of the colour held most make a Minor Tome, 3 a week (in the Tomes panel).
+
+**Why they do not shorten the chain.** Rank 50 comes at about hour 10 in the model, after Razorfen Kraul and before most of
+Gnomeregan, so the Deadmines, Shadowfang Keep, Blackfathom Deeps, the Stockade and Kraul are untouched. Quartermaster tiers are
+weekly-limited (the tiers below rank 60 sell 6,000 XP a week at most, and a test holds that under 20,000) and a tome is the same
+fixed XP at every level: at level 30 a Minor Tome is a fifteenth of a level. The first tries opened at rank 20 and 30 and moved the
+Blackfathom row by 0.3 to 0.5 h, which broke the band's lower edge. One Faire prize at hour 5 was enough: the model leaves the
+chain by a one-level rule, so a few thousand XP at that moment is a whole session. (`ONLY=faire,qm` in the model keeps only those
+sources on, to find which one moves a row.) The economy model's player feeds every tome it gets to the team member furthest
+behind, the most they can shorten the chain (`TOMES=1`, the default; `TOMES=0` plays wave 8's player and reproduces the old tables
+byte for byte; `TOMES=bench` feeds the bench). Seed 1, 20 one-hour sessions, play hour of each main stage's first clear, before
+(4bfaf5f) / after:
+
+| Milestone (target) | Kobold | Murloc | Peon |
+|---|---|---|---|
+| Westfall, Ragefire Chasm, the Deadmines (1 to 1.5) | unchanged | unchanged | unchanged |
+| Shadowfang Keep (3 to 4) | 3.07 / 3.07 | 3.00 / 3.00 | 3.23 / 3.23 |
+| Wailing Caverns | 4.38 / 4.38 | 4.24 / 4.24 | 4.54 / 4.54 |
+| Blackfathom Deeps, the Stockade (5 to 8) | 5.69, 6.84 / same | 5.23, 6.33 / same | 5.69, 6.73 / same |
+| Razorfen Kraul (8 to 12) | 9.59 / 9.59 | 8.37 / 8.37 | 8.83 / 8.83 |
+| Gnomeregan (8 to 12) | 11.92 / 11.73 | 10.62 / 10.38 | 11.14 / 10.79 |
+
+Seeds 1 to 4 of the three squads (12 runs a side): every row up to Razorfen Kraul is the same (Kraul 7.96 to 9.59 both ways, a
+hundredth or two off in one run), and Gnomeregan moves from 9.88 to 11.92 to 9.79 to 11.73 (mean -0.23 h, -0.09 to -0.35, about 2%
+of the chain). No band edge is worse than before. Seed 1 over 20 hours, Kobold / Murloc / Peon: 28 / 31 / 28 tomes worth 248,000 /
+358,000 / 248,000 XP (the Faire 60,000, the Quartermaster 132,000 to 232,000, drops 40,000 to 52,000, the Scribe 12,000, bounties
+2,000 to 4,000). Fed to the bench instead (Kobold, `TOMES=bench`), the same 28 tomes are 99 bench levels and the table is byte for
+byte the old one. The spend-everything player (`SINKS=1`, Kobold) reaches Shadowfang at 3.64 and Gnomeregan at 11.46 (11.59
+before). These numbers are for the chain as it stands, Gnomeregan last. The Scarlet Monastery, Razorfen Downs and Uldaman extend
+it past hour 12, where rank 50 and up are ordinary, so the table needs measuring again after those merge.
+
+**The late sinks, and the choice.** The ticket offered four; this build does two and says why.
+- **Commendations: the Quartermaster's veteran stock.** A stock row may carry a `rank` and a `weekly` stock (`Core/Commendations.lua`,
+  `profile.qmBought` = { week, item = n }). The tomes are the first such rows: Minor 20 Commendations (rank 50, 3 a week), Greater 100
+  (rank 60, 1 a week), Grand 500 (rank 70, 2 a week), about 100 XP a Commendation. PAD's MP shop is the model: stock that refills
+  weekly. The pile needs a sink as big as itself, and this one is: the model's player held 2,300 to 3,300 Commendations at hour 20
+  before and 1,040 to 1,470 after, and the Grand tier alone absorbs 1,000 a week once rank 70 is reached.
+- **Essences: the Scribe.** Plus points already take an essence each and cap at 90 a creature, so they stay the main sink; the Scribe
+  is for the surplus, at a rate (25 essences for 2,000 XP) and a weekly limit that keep it a trickle. The model's player, who buys
+  few plus points, still held 310 to 440 essences at hour 20 (450 to 580 before): the rest of the pile is that policy, and `SINKS=1`
+  spends it.
+- **Not built:** cosmetic stage-art variants (art for every stage and no pacing effect, and nothing else the Candle or Commendation
+  shops sell is cosmetic); a recurring Heroic key (it changes the run-start flow, Results and the weekly Candle caps, a ticket of
+  its own).
+
+**Save.** No new version: tome stacks are items, and the optional `faireTomeDay`, `qmBought` and `scribed` fields repair in
+`Profile.repair` (`Tomes.repair`, `Commendations.repair`). The one-time Candle total stays 153; tomes add none.
+Tests: `tests/tomes_test.lua`. QA: scenario `tomes87` (and `tomes87Small`), `tools/qa/shots_tomes.mjs`.
 
 ## Pacing targets
 
@@ -2779,7 +2868,7 @@ enemies in `Content/Enemies.lua`'s.
 | Thursday | Holy Invasion | Crackling Gale, Scarlet Zealot; boss Skyfury Tempest | Dawn Crystals | Westfall |
 | Friday | Shadow Invasion | Void Invader, Fel Stalker, Shadow Temptress; boss Void Reaver | Grave Dust | Shadowfang Keep |
 | Saturday | Treasure Goblin's Vault | Goblin Coinbearer, Vault Shredder; boss Treasure Goblin | gold | Gnomeregan |
-| Sunday | Darkmoon Faire | Darkmoon Carnie, Whack-a-Gnoll, Tonk Pilot; boss Sayge | creature XP x2, x3 in the Faire's week | The Proving Grounds |
+| Sunday | Darkmoon Faire | Darkmoon Carnie, Whack-a-Gnoll, Tonk Pilot; boss Sayge | creature XP x2, x3 in the Faire's week; a tome (#87) | The Proving Grounds |
 
 - **The day** is the daily reset period. The UI hands the core the server clock and the client's daily reset (`UI.Data.clock`,
   the clock the Candles use; 15:00 UTC when the client gives none), and the period's date is the UTC date of the reset that
@@ -2802,7 +2891,9 @@ enemies in `Content/Enemies.lua`'s.
   Treasure Goblin's own model has no display id (research 4.9).
 - **The Faire** multiplies the creature XP a run pays: x2, and x3 in the Faire's own week (the first seven days of the month, as
   WoW's Faire opens on the month's first Sunday). Rank EXP stays the run's base XP. Rested's +50% comes first and is then
-  multiplied. The run keeps the multiplier it started with.
+  multiplied. The run keeps the multiplier it started with. **The Faire's tome (#87):** the first win of the day on the Greater
+  tier also drops a Greater Tome of Knowledge, a Grand Tome in the Faire's own week, from Adventurer Rank 50 (`Core/Tomes.lua`:
+  `faireItems`, once a day, recorded in `profile.faireTomeDay`). The Lesser tier pays none, since a tome is many levels at the early curve.
 - **The reset.** A run begun before the reset plays on after it and pays. A Start after the reset is refused ("That daily has
   left").
 

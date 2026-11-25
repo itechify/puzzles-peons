@@ -15,7 +15,7 @@ function ns.UpgradesUI.create(parent)
     local t = W.TextBlock(parent or box,font,width or 340,height,color or "text")
     t:SetPoint("TOPLEFT",16,y); return t
   end
-  f.title = text("header",-16,22,"gold")
+  f.title = text("header",-16,22,"gold",nil,250)
   f.summary = text("small",-42,28)
   f.summaryHit = CreateFrame("Frame", nil, box); f.summaryHit:SetAllPoints(f.summary)   -- the stat breakdown tooltip (#53)
   -- Awaken (#54): the next locked awakening, what it costs and a button. Shown once the system has opened (an idol held
@@ -36,6 +36,14 @@ function ns.UpgradesUI.create(parent)
   f.limitHelp = ltext("small",-134,40,"dim")
   f.limitCost = ltext("small",-179,28)
   local function blocked(_,why) if why then f.message:Say(why) end end
+  -- Tomes of Knowledge (#87): XP fodder fed to this creature, in a panel of its own (UI/Screens/TeamTomes.lua).
+  f.tomes = W.Button(box,{text="Tomes",width=84,height=22,font="small",onBlocked=blocked,onClick=function()
+    if not parent.tomesPanel then parent.tomesPanel = ns.TomesUI.create(parent) end
+    local uid = f.uid
+    f:Hide()   -- the Tomes panel takes this one's place; its Done brings this one back
+    parent.tomesPanel:Open(uid)
+  end})
+  f.tomes:SetPoint("TOPRIGHT",-16,-14)
   f.awaken = W.Button(f.awakenBox,{text="Awaken",width=88,height=26,font="small",style="primary",onBlocked=blocked,
     onClick=function() f:Buy("awaken") end})
   f.awaken:SetPoint("TOPRIGHT",-16,-80)
@@ -103,6 +111,11 @@ function ns.UpgradesUI.create(parent)
     local v=D.upgrades(self.uid); if not v then self:Hide(); return end
     self:RefreshAwaken(v)
     self.title:SetText(v.name .. (v.plus~="" and (" "..v.plus) or ""))
+    local held = D.tomesHeld()
+    self.tomes:SetShown(D.featureOpen == nil or D.featureOpen("tomes"))
+    self.tomes:SetLabel("Tomes ("..fmt(held.count)..")")
+    self.tomes:SetTip("Tomes of Knowledge",{"Feed XP to this creature, bench or team. You hold "..fmt(held.count).." ("..fmt(held.xp).." XP).",
+      {"Bounties, the Darkmoon Faire, late dungeons, the Quartermaster and the Scribe give them.","dim"}})
     -- The stats as they are in a run (#53): the Team detail, the battle card and Results show the same numbers.
     self.summary:SetText("Level "..fmt(v.level).." / "..fmt(v.cap).."   HP "..fmt(v.stats.hp).."  ATK "..fmt(v.stats.atk).."  RCV "..fmt(v.stats.rcv))
     W.Tooltip.Attach(self.summaryHit, function() return D.statsTip(v.key, v.level, D.entry(v.uid)) end)

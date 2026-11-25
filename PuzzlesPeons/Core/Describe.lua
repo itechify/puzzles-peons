@@ -582,6 +582,9 @@ end
 function Describe.itemUse(itemKey)
   -- A latent token (#34): what it gives, for the results list.
   if ns.Latents and ns.Latents[itemKey] then return Describe.latentBrief(itemKey) end
+  -- #87: a Tome of Knowledge, for the results list: its XP and where it goes.
+  local it = ns.Items and ns.Items[itemKey]
+  if it and it.kind == "tome" then return "Feed it to any creature: +" .. Util.fmtThousands(it.xp or 0) .. " XP." end
   local keys = ns.Progression.evolvesWith(itemKey)
   if #keys == 0 then return nil end
   local names = {}

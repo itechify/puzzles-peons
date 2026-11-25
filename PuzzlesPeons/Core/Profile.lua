@@ -334,7 +334,9 @@ function Profile.repair(p)
   -- leader is shared then, see Helpers.own).
   if p.sharedHelper ~= nil and not p.collection[p.sharedHelper] then p.sharedHelper = nil end
   -- #74: older profiles have no Commendation balance.
-  if p.commendations ~= nil and ns.Commendations then ns.Commendations.repair(p) end
+  if (p.commendations ~= nil or p.qmBought ~= nil) and ns.Commendations then ns.Commendations.repair(p) end
+  -- #87: tome stacks, the Faire's day and the Scribe's week (all optional).
+  if ns.Tomes then ns.Tomes.repair(p) end
   -- An unknown starter key is kept (it still means "a starter was chosen").
   if p.starter ~= nil and type(p.starter) ~= "string" then p.starter = "unknown" end
   return p

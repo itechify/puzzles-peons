@@ -133,7 +133,7 @@ T.test("Quartermaster rotates at Tuesday 15 UTC and refuses stale offers", funct
   local key, week = boss(TUESDAY)
   T.eq(key, "hogger")
   T.eq(boss(TUESDAY + ns.Economy.WEEK), "edwin_vancleef")
-  T.eq(boss(nil), ns.Awoken.ITEM)
+  T.eq(boss(nil), "tome_grand") -- #87: the last permanent row is the veteran stock's top tier
   T.eq(select(2, G.buyQuartermaster(db, key, TUESDAY + ns.Economy.WEEK, week)), "quartermasterRotated")
   T.eq(select(2, G.buyQuartermaster(db, key, TUESDAY + 3 * ns.Economy.WEEK, week)), "quartermasterRotated")
   T.eq(C.balance(db), 90)
