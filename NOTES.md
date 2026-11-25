@@ -12,7 +12,7 @@ supplies, contracts, medals, camp XP, saved teams and the dual leader, plus ever
 - The economy: Candles, earned from ordinary WoW play (kills with experience, quests, levels, new areas, bosses, battlegrounds) and from first clears,
   medals and the first win of the day, with weekly caps shared by alts. They buy recruit draws (hard pity), continues and a shop; nothing is Candles-only.
 - Social and collection: guild helpers over addon messages (validated, borrowed for one run), the Creature Book.
-Save version 10 (v9: the team of six; v10: stages. Every other new field is optional and repaired on load). **Nothing has been verified in the real client**; the emulator is not proof of client
+Save version 13 (v9: the team of six; v10: stages; v11 and v12: inserted dungeons; v13: the long-game curves. Every other new field is optional and repaired on load). **Nothing has been verified in the real client**; the emulator is not proof of client
 fidelity, and `docs/CLIENT_CHECKS.md` lists what to look at first. The guild helpers need two characters in one guild; the Candles need ordinary play.
 
 Since then (#54, 2026-11-22): awakenings start locked on a new creature and unlock one at a time with an Idol of Awakening (75% per cleared floor of any win)
@@ -33,7 +33,12 @@ Wave 6 (#73, #74):
 - releasing creatures for Commendations, and the Commendation Quartermaster. Duplicates now also arrive as spare copies.
 Wave 7: Wailing Caverns (#76) with Naralex's Awakening; Kalimdor (#77): Durotar, the Barrens and Razorfen Kraul; the whole-game review (#78, `docs/research/critiques/2026-11-24-whole-game-review.md`). The one-time Candle total is 153.
 Decided 2026-11-24 (user): the main chain should take a PAD-length 15 to 20 hours. Caps go to 30, 40 and 50 with a 4-star tier (#83); the economy retune is #80.
-Next, wave 8: #81 onboarding and Home, #82 bugs, #83 with #80 long game and economy. Then the level-30-plus band.
+Wave 8 (#80 to #83):
+- caps of 30, 40 and 50 with a 4-star tier, and slower XP and Rank curves (save v13);
+- far fewer Idols, gold sinks, and bulk Train;
+- gated systems, a Next line with a priority table (`Core/Goals.lua`), a 'While you were away' page, and a borrowed helper that lasts one run.
+Lead decision 2026-11-25: the early game stays gentle, and first clears alone reach each early dungeon at about its level. The slowdown starts at Shadowfang. Revised hour targets: Westfall under 0.5, the Deadmines about 0.5 (accepted below the 1 to 1.5 band), Shadowfang 3 to 4, Blackfathom and the Stockade 5 to 8, Gnomeregan and Razorfen Kraul 8 to 12, the 30-plus band 12 to 20. A 'replay for XP' goal guides a team that falls behind.
+Next, wave 9: #85 the Scarlet Monastery, #86 Razorfen Downs and Uldaman, #87 Tomes of Knowledge and late sinks, #88 the 25-40 zones.
 Known: the Stockade's first clears leave a new player above Gnomeregan's recommended 24, though creatures cap at 20 or 25 by rarity.
 
 #55 (2026-11-22): the Candle draw is Gizzik's Prize-o-Matic, a crank machine with a capsule show (art by `tools/art/make_prize.py`). Its five new
