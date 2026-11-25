@@ -1310,6 +1310,21 @@ The main stage's key is the dungeon key and its floors, rewards and level are th
   seen path (`KRAUL_PATH`, which leaves Wailing Caverns out so the rows keep the adventurers #77 measured); filter
   `"razorfen_kraul|thorn_gate|bramblewalk|deaths_head_hall"` or `"zone:"`.
 
+## Zones for levels 25 to 40 (#88)
+
+- Content: `Content/ZonesC.lua` (Hillsbrad Foothills, the Arathi Highlands, Stranglethorn Vale) and `Content/ZonesD.lua` (the
+  Stonetalon Mountains, Ashenvale, Thousand Needles), loaded after `Content/Kalimdor.lua`. Each file adds its enemy actions,
+  enemies, recruits (actives, leaders, creatures) and zone entries on the #70 contract; nothing in Core changed. The
+  Gurubashi Arena (four boss floors) and the Shimmering Flats (forced start as a preemptive, spinners, haste) are built from
+  existing enemy actions.
+- Openers: the Stockade, Razorfen Kraul and Gnomeregan. Every first stage is 31 or lower, so a chain dungeon added at 31 or
+  above (#85, #86) changes no opener.
+- Stage art: `Content/StageArt.lua` has one entry per zone; `tools/art/stage/<zone>.py`, registered in `tools/art/make_stage.py`.
+- Displays: 81 `tools/extract/dungeon_assets.json` rows, verified by `build_assets.py` (`AssetIds.lua` 274 to 355 creatures).
+- Balance: `tools/sim/sim.lua` appends 57 zone rows after the Kraul's ("zone:<stage>"), so every older row keeps its numbers.
+- Tests: `tests/zones88_test.lua`; the one-time Candle totals in `tests/stages_test.lua` and `tests/events_ledger_test.lua`
+  (153 to 178). QA: scenario `zones88`, `tools/qa/shots_zones88.mjs`, and the six zones in `tools/qa/shots_stage.mjs`.
+
 ## Daily dungeons (#67)
 
 - `Core/Daily.lua` (pure) owns the schedule and the day: `Daily.date(clock)` turns the UI's clock (`UI.Data.clock()`:

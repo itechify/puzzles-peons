@@ -1,5 +1,5 @@
 // Zones for levels 25 to 40 (#88): the Stockade's first clear naming the two zones it opens, a veteran's Home with the
-// Eastern Kingdoms and Kalimdor headers (8 and 6 zones) and their strips, each new zone's stage list, a battle on each
+// Eastern Kingdoms and Kalimdor headers (8 and 5 zones) and their strips, each new zone's stage list, a battle on each
 // zone's painted stage, the Gurubashi Arena's powder kegs and Fleet Master Firallon, the Shimmering Flats' starting line,
 // and the Book's place for a zone recruit. UI scale 1.0 and 0.64. The server clock is pinned to a Monday.
 // Usage (repo root): node tools/emulator/build.mjs && node tools/qa/shots_zones88.mjs [outDir=_scratch/shots-zones88]
@@ -64,7 +64,7 @@ for (const scale of [1, 0.64]) {
     await h.goHome();
     await h.wheel(`${HS}.list`, -1, 40);
     await h.adv(300);
-    for (const [id, n] of [['zone', 8], ['kalimdor', 6]]) {
+    for (const [id, n] of [['zone', 8], ['kalimdor', 5]]) {
       await h.wheel(`${HS}.list`, -1, 40);
       await h.adv(200);
       for (let k = 0; k < 20 && !(await headerCell(id)); k++) { await h.wheel(`${HS}.list`, 1, 1); await h.adv(120); }

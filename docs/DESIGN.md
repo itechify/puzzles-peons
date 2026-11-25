@@ -452,7 +452,8 @@ contract creatures (#69: the Twilight Invoker and the Defias Ringleader), 17 con
 `Content/Creatures.lua`; 9 in `Content/ActiveFx.lua`: 5 with the #27/#28 actives, 2 with #29's and 2 with the #48 board-size leaders), 36 generated
 evolved forms (`Content/Evolutions.lua`: 33 material evolutions and 3 branch forms, see the evolution sections), and 1 retired creature (Mine Skeleton:
 it no longer drops but saves that own one keep a working creature). Evolved forms are not contract targets. #76 adds two:
-the Druid of the Fang (a Wailing Caverns recruit) and the Fanglord, its trophy form.
+the Druid of the Fang (a Wailing Caverns recruit) and the Fanglord, its trophy form. #88 adds seven zone recruits, one in
+each of its six zones and a second in Stranglethorn Vale ("Zones for levels 25 to 40").
 
 **Starter squads** (pick one; leader first). Starter creatures have no drop source except where noted, but every starter
 creature is a contract target (see Progression), so no pick locks you out of anything.
@@ -2809,7 +2810,8 @@ PAD's Normal dungeons were many short dungeons with sub-dungeons (`docs/research
 zones: each zone is a stage chain of 3 or 4 sub-zones, each a 2 or 3 floor stage with a named rare or quest boss at the end. A
 zone sits beside the dungeon chain as optional side content: it opens with a chain dungeon's clear and never blocks or opens
 anything. The rules are in `Core/Zones.lua`; part A's content (Loch Modan, Silverpine Forest, Redridge Mountains) is in
-`Content/Zones.lua`, part B's (Duskwood, the Wetlands) in `Content/ZonesB.lua`.
+`Content/Zones.lua`, part B's (Duskwood, the Wetlands) in `Content/ZonesB.lua`. The zones for levels 25 to 40 (#88) are in
+`Content/ZonesC.lua` and `Content/ZonesD.lua` (their own section below).
 
 - **Opening.** A zone opens once the chain dungeon just below its level band has a main-stage clear (`opensAfter`). Nothing
   is written to the save: a veteran's zones are open the moment they load. The first clear that opens one says so on
@@ -2934,6 +2936,101 @@ Frost, Agathelos and Hezrul Fire, and Takk Shadow.
 Durotar's stage shows a sandstone canyon and watch post. The Barrens has dry grass, acacias and a Crossroads watchtower.
 The Kraul uses dark bramble arches and lamplight. All three use the existing three-layer parallax and feet line.
 The new displays are verified from the local Forever client archive. Zhevra uses the client's unicorn mesh and coat.
+
+## Zones for levels 25 to 40 (#88)
+
+Six more zones on the #70 contract, in `Content/ZonesC.lua` (Eastern Kingdoms) and `Content/ZonesD.lua` (Kalimdor). Each opens
+after the last chain dungeon below its first stage, as `tests/zones_test.lua` checks, and none opens anything.
+
+| Zone (opens after) | Stages (recommended level): boss | Recruit (15%) |
+|---|---|---|
+| Hillsbrad Foothills (the Stockade) | The Eastern Strand (25): Lady Zephris. Dun Garok (27): Captain Ironhill. Durnholde Keep (28): Jimmy the Bleeder. | Dun Garok Priest (Holy), at Dun Garok |
+| The Stonetalon Mountains (the Stockade) | Windshear Crag (25): Gerenzo Wrenchwhistle. The Charred Vale (26): Sister Riven. Stonetalon Peak (28): Nal'taszar. | Bloodfury Storm Witch (Nature), in the Charred Vale |
+| Ashenvale (Razorfen Kraul) | Thistlefur Village (28): Oakpaw. Raynewood Retreat (29): Sharptalon. Satyrnaar (30): Akkrilus. | Xavian Hellcaller (Fire), in Satyrnaar |
+| Thousand Needles (Razorfen Kraul) | The Screeching Canyon (29): Harb Foulmountain. The Weathered Nook (31): Rok'Alim the Pounder. The Shimmering Flats (33): elite Vile Sting, the Goblin Racer. | Gravelsnout Surveyor (Frost), at the Weathered Nook |
+| The Arathi Highlands (Gnomeregan) | Witherbark Village (31): Zalas Witherbark. Drywhisker Gorge (33): Geomancer Flintdagger. Stromgarde Keep (36): elite Kovork, Lord Falconcrest. | Boulderfist Magus (Frost), in Stromgarde Keep |
+| Stranglethorn Vale (Gnomeregan) | Kurzen's Compound (31): Colonel Kurzen. Zul'Kunda (34): Gan'zulah. Mosh'Ogg Ogre Mound (37): Roloch. Gurubashi Arena (40): Tethis, Verifonix, Captain Keelhaul, Fleet Master Firallon. | Kurzen Headshrinker (Shadow), at Kurzen's Compound; Bloodsail Mage (Fire), in the arena |
+
+- **Levels and openers.** Classic's 20 to 45 maps onto our 25 to 40 beside the chain's anchors (the Stockade 24, the Kraul 27,
+  Gnomeregan 30, and the Scarlet Monastery from about 31 in #85). Every first stage is 31 or lower, so a chain dungeon at
+  31 or above never becomes an opener: Hillsbrad and Stonetalon open after the Stockade, Ashenvale and Thousand Needles after
+  the Kraul, Arathi and Stranglethorn after Gnomeregan. If the Scarlet Monastery's first wing lands below 31, the opener test
+  names the zones whose opener moves. Each stage is a short run of 2 or 3 floors with a named rare or quest boss at the end.
+- **The Gurubashi Arena** (Stranglethorn's last stage) is four boss fights in a row, the only zone stage with more than one
+  boss: Tethis with a Young Jungle Stalker, Verifonix with a Bloodsail Swashbuckler, Captain Keelhaul with a Bloodsail Mage,
+  and Fleet Master Firallon with a Swashbuckler and a Warlock. Keelhaul rolls three powder kegs onto the board as he enters
+  (bombs, the Gnomeregan rule), and Firallon enrages at half HP. Each boss fights at x0.55 to x0.65 HP and ATK and the
+  pirates at x0.7, so the four fights take 10 to 15 moves together.
+- **The Shimmering Flats** (Thousand Needles' last stage) is a race on the Mirage Raceway. The Goblin Pit Crewmen on the first
+  floor and the Goblin Racer on the last mark the starting line as they enter, so the first move must start on a marked orb
+  (the forced-start rule, on spawn). The racers then spin three cells (spinners) and hit the nitro (a shorter move timer for
+  two moves). Vile Sting waits under the grandstand on the second floor.
+- **No new rule.** Both stages use existing enemy actions. The one-time hints for forced starts, spinners and bombs are keyed
+  on the action, so they show outside Heroic too.
+- **Enemies.** 81 definitions, each on its NPC's own Classic display (`tools/extract/dungeon_assets.json`, verified by
+  `build_assets.py`). New meshes, all client checks: the Thistlefur furbolgs, Sharptalon (hippogryph), Akkrilus (doomguard),
+  the Bloodsail Swashbuckler's pirate model and the two rocket cars. The Syndicate, Kurzen, Dun Garok, Witherbark,
+  Bloodscalp, Bloodsail, Cenarion and Severed humanoids and Harb Foulmountain are HD character models.
+- **Colours** follow the rule above: a spell's school where the dump has one (Healing Wave Nature, Shadow Bolt Shadow, Frost
+  Nova Frost, Fireball Fire, Holy Smite Holy), the kind's colour for physical fighters (murlocs and naga Frost, ogres Nature,
+  rogues Shadow, raptors Fire), and the colours left where a stage would otherwise be one colour. Captain Ironhill, the
+  Syndicate Watchman, the Kurzen Jungle Fighter, the Cenarion Caretaker, the Thistlefur Avenger and the Gnome Racer are Frost.
+  Colonel Kurzen, Jimmy the Bleeder and the Xavian Rogue are Nature (their blades are poisoned). Lord Falconcrest, Fleet
+  Master Firallon, Nal'taszar (Arcane, which we do not have) and the Severed Keeper are Holy; Harb Foulmountain and
+  Sharptalon are Fire.
+- **Lore liberties.** Lady Zephris, a Daggerspine siren of the Dun Garok coast, ends the Eastern Strand. Jimmy the Bleeder, a
+  Syndicate rare near Tarren Mill, holds Durnholde. Geomancer Flintdagger, a Hammerfall rare, leads the Drywhisker Gorge
+  kobolds. Captain Keelhaul and Fleet Master Firallon bring their Bloodsail crews from Booty Bay into the arena. Oakpaw, an
+  Ashenvale furbolg rare, leads Thistlefur Village, and Akkrilus, called up by the satyrs, holds Satyrnaar. The Goblin
+  Racer and Gnome Racer, harmless in Classic, race against you.
+- **XP.** A stage pays 94 to 168 XP by floors and first clear (the Kraul's lead-up stages pay about 600), and all 20 first
+  clears together pay 2,120, under a tenth of the 21,600 that level 24 asks. Gold sits near the Kraul's stages: 520 to 820
+  a first clear.
+- **Candles.** 25 once: 1 per stage and 1 more for each zone (Hillsbrad, Arathi, Stonetalon, Ashenvale and Thousand Needles 4,
+  Stranglethorn 5).
+- **Stage art.** `tools/art/stage/hillsbrad.py`, `arathi.py`, `stranglethorn.py`, `stonetalon.py`, `ashenvale.py` and
+  `thousand_needles.py`, on the three-layer parallax and feet line. Stranglethorn's landmark is the arena; Thousand Needles'
+  is the needles and their rope bridges, with the raceway further along.
+
+**Pacing** (`bash tools/sim/par.sh 30 160`; the 57 rows are appended at the end, and each of the 362 rows before them is
+byte-identical to 4bfaf5f). Each stage plays at its recommended level with the team of a player who has just cleared its
+opener: evolved leader and that dungeon's helper (Gnomeregan's for the Kraul, as the Kraul's own rows do). The chain at those
+levels, evolved with a helper: the Stockade L24 80 / 73 / 77, the Kraul L27 73 / 73 / 73, Gnomeregan L30 87 / 63 / 73 and L32
+87 / 57 / 67. No chain row exists past Gnomeregan L32 yet, so the rows at 33 to 40 are measured against Gnomeregan and need a
+recheck against the Scarlet Monastery, Razorfen Downs and Uldaman (#85, #86).
+
+| Stage (Murloc / Kobold / Peon) | Win % | Turns per win |
+|---|---|---|
+| The Eastern Strand L25 | 100 / 100 / 100 | 4.1 to 6.0 |
+| Dun Garok L27 | 100 / 100 / 100 | 4.7 to 5.7 |
+| Durnholde Keep L28 | 100 / 100 / 97 | 5.9 to 9.6 |
+| Witherbark Village L31 | 100 / 100 / 100 | 4.4 to 5.3 |
+| Drywhisker Gorge L33 | 100 / 100 / 100 | 4.2 to 6.2 |
+| Stromgarde Keep L36 | 100 / 93 / 97 | 7.0 to 9.3 |
+| Kurzen's Compound L31 | 100 / 100 / 100 | 4.1 to 5.8 |
+| Zul'Kunda L34 | 100 / 100 / 97 | 4.3 to 6.9 |
+| Mosh'Ogg Ogre Mound L37 | 100 / 97 / 97 | 4.5 to 6.4 |
+| Gurubashi Arena L40 | 100 / 100 / 100 | 9.8 to 14.5 |
+| Windshear Crag L25 | 100 / 100 / 100 | 3.6 to 7.2 |
+| The Charred Vale L26 | 100 / 100 / 100 | 4.2 to 6.9 |
+| Stonetalon Peak L28 | 100 / 100 / 100 | 6.2 to 10.6 |
+| Thistlefur Village L28 | 100 / 100 / 100 | 3.2 to 7.3 |
+| Raynewood Retreat L29 | 100 / 100 / 100 | 3.9 to 7.0 |
+| Satyrnaar L30 | 100 / 100 / 100 | 6.0 to 9.1 |
+| The Screeching Canyon L29 | 100 / 100 / 100 | 3.4 to 6.7 |
+| The Weathered Nook L31 | 100 / 100 / 97 | 3.3 to 7.3 |
+| The Shimmering Flats L33 | 100 / 100 / 100 | 6.8 to 10.5 |
+
+The first draft lost the arena 40 to 53% of the time and Rok'Alim's and Roloch's stages up to 27%. The arena's bosses then
+dropped to x0.55 to x0.65 (x0.7 for the pirates) and Keelhaul's kegs to x0.5 ATK; Rok'Alim took x0.85, Roloch x0.75 and
+Gan'zulah x0.85, and the two-turn Pound and Crushing Blow went from x2.2 to x1.8.
+
+**Hours** (the economy model, 20 one-hour sessions, seed 1, before / after). The model reaches the new zones after the Stockade
+(its first Hillsbrad stage at hour 8.7) and plays each stage once as it opens. Gnomeregan and Razorfen Kraul move from
+11.92 / 9.59 to 11.81 / 9.46 (Kobold), 10.62 / 8.37 to 10.47 / 8.34 (Murloc) and 11.14 / 8.83 to 10.89 / 8.45 (Peon), all
+inside their 8 to 12 band. Rows before the Stockade move too, by up to 0.9 hours (the Peon squad's Deadmines, 1.43 to 0.53).
+That comes from the draw pool, not zone XP: the seven recruits join it and change what the model draws (Kobold's second
+draw is now the Gravelsnout Surveyor instead of the Kolkar Stormer).
 
 ## The Innkeeper's Ledger and holiday events (#73)
 
