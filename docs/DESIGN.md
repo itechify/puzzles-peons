@@ -3410,8 +3410,10 @@ The economy model (`bash scripts/lua.sh tools/qa/review78_economy.lua <squad> 25
 Before the Kobold fix its Cathedral was 16.63, 17.75, 16.73, 15.40 and its Uldaman 21.75, 23.22, 22.13, 19.35; Murloc and
 Peon are unchanged. Out of band: Shadowfang up to 10 minutes early on five runs; the Cathedral about 0.3 late on two (Kobold 2, Peon
 2); the Downs 0.4 to 1.4 early on four (Murloc 1 and 4, Kobold 4, Peon 4), right after a quick Cathedral; Uldaman late on
-three Kobold seeds (0.4 to 2.2) and Peon 2 (0.05), early on Peon 4 (0.25). No XP or reward tune: one for every squad moves
-the early Downs and the late Kobold Uldaman the same way, so the spread stays. The Kobold squad still loses time to slower
+three Kobold seeds (0.4 to 2.2) and Peon 2 (0.05), early on Peon 4 (0.25). No XP or reward tune. The replay the model (and the Next line) farms
+is the cleared stage with the best XP a minute among those a level under the team (`Goals.replayStage`): the Cathedral's main
+stage (2,820 XP a run) until the team is 39, because the Downs' (2,480) only qualifies then, when Uldaman is already the stage
+to try. So a Downs tune cannot move Uldaman, and a Cathedral one moves every squad's Downs and Uldaman together. The Kobold squad still loses time to slower
 farms (about 22 turns a Cathedral replay against 16 to 17), and the easy Downs and Uldaman (above) leave little between the
 Cathedral and the chain's end.
 
