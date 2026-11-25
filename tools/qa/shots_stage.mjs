@@ -83,7 +83,8 @@ try {
     // The walk to floor 2: kill the floor through a real drag, then catch the layers mid-scroll.
     await h.lua(TEAM);
     await h.lua(setRows(FOUR));
-    await h.lua(`for _, e in ipairs(PP_NS.db.run.enemies) do e.hp = 1; e.status = {}; e.cd = 9 end PP_NS.Screens.battle._sync(false); return 1`);
+    // #88: the Shimmering Flats' pit crew mark a forced start on spawn; the fixed drag below ignores it.
+    await h.lua(`for _, e in ipairs(PP_NS.db.run.enemies) do e.hp = 1; e.status = {}; e.cd = 9 end PP_NS.db.run.startCell = nil; PP_NS.Screens.battle._sync(false); return 1`);
     await h.adv(200);
     await h.drag([25, 26]);
     const t = await h.advUntil(`local f = ${BS}.walkLabel; return f ~= nil and f:IsShown() and f:GetAlpha() > 0.95`, 9000, 20);
