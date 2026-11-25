@@ -3627,15 +3627,16 @@ sessions, the ordinary player), the play hour of each main stage's first clear, 
 
 | Squad, row (target) | Seed 1 | Seed 2 | Seed 3 | Seed 4 |
 |---|---|---|---|---|
-| Murloc: Uldaman, Zul'Farrak (20 to 24), Maraudon (24 to 28) | 16.52, 19.70, 23.23 | 16.62, 19.85, 24.42 | 19.27, 25.40, 29.18 | 17.18, 19.87, 23.14 |
-| Kobold: the same | 20.79, 23.65, 29.51 | 20.25, 22.93, 27.04 | 19.66, 24.37, after 30 | 19.00, 22.15, 27.02 |
-| Peon: the same | 17.27, 21.00, 24.93 | 17.02, 21.18, 25.25 | 19.80, 23.13, 26.96 | 16.64, 19.91, 22.17 |
+| Murloc: Uldaman, Zul'Farrak (20 to 24), Maraudon (24 to 28) | 16.52, 19.70, 23.20 | 16.62, 19.85, 24.42 | 19.27, 25.40, 29.40 | 17.18, 19.87, 23.12 |
+| Kobold: the same | 20.79, 23.65, 29.80 | 20.25, 22.93, 27.10 | 19.66, 24.37, 30.17 | 19.00, 22.15, 26.78 |
+| Peon: the same | 17.27, 21.00, 23.95 | 17.02, 21.18, 25.02 | 19.80, 23.13, 27.73 | 16.64, 19.91, 22.17 |
 
 Zul'Farrak is in its band on seven runs of twelve; the four early ones (19.7 to 19.9) follow an early Uldaman (16.5 to 17.2),
-and the two late ones are Kobold 3 (24.37) and Murloc 3 (25.40, after a late Cathedral at 16.61). Maraudon is in on six; early on three
-(22.2 to 23.2, the same fast seeds), late on two (29.2 and 29.5) and missed by hour 30 on Kobold 3. The model tries a main
+and the two late ones are Kobold 3 (24.37) and Murloc 3 (25.40, after a late Cathedral at 16.61). Maraudon is in on five; early on four
+(22.2 to 24.0, the same fast seeds and Peon 1), late on three (29.4 to 30.2, after a late Uldaman or Zul'Farrak); every run
+clears it by hour 30.2. The model tries a main
 stage a level under it and reaches Zul'Farrak at about level 41, so Maraudon at 46 left three of twelve runs without a clear
-by hour 30; at 45 (its lead-ups 43, 44, 44, its Heroic 46) the gap from Zul'Farrak to Maraudon is 2.3 to 5.9 hours. The
+by hour 30; at 45 (its lead-ups 43, 44, 44, its Heroic 46) the gap from Zul'Farrak to Maraudon is 2.3 to 6.2 hours. The
 replay XP the model farms between them is the Cathedral's until the team is 43, then Zul'Farrak's main stage (560 a floor
 and 1,200 for Ukorz, so about 5,100 a run against Uldaman's 3,180). Uldaman's own hours here differ from the
 "Wave 9 balance" table on some seeds (Murloc 3: 19.27 against 17.59). That run was not repeated at the base commit; the most
