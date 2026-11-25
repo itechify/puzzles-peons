@@ -97,61 +97,65 @@ ns.Items.amnennar_phylactery = { key = "amnennar_phylactery", name = "Amnennar's
 ns.Items.plates_of_uldaman = { key = "plates_of_uldaman", name = "Plates of Uldaman", kind = "trophy",
   dungeon = "uldaman", icon = icon(A.platesOfUldaman), flavor = "Archaedas can still read the makers' script." }
 
+-- Wave 9 balance: #86 sized these against leader-only teams, so with every member evolved both dungeons were 100% wins.
+-- Retuned from #86's numbers (HP rounded to 50, ATK to 5): the Downs x1.95 HP, x1.6 ATK; Uldaman x1.95 HP, x1.55 ATK,
+-- with Galgann and Grimlok at x0.85 of that ATK (the Peon squad wore down on their floors), Archaedas x1.15 HP and
+-- x1.24 ATK on top, and the Stone Guardian and Steward x2.2 HP, x1.8 ATK. DESIGN.md "Wave 9 balance" has the rows.
 local enemies = {
   withered_quilguard = { name = "Withered Quilguard", short = "Quilguard", family = "undead", attr = "shadow",
-    hp = 9500, atk = 1070, def = 25, cd = 2, pattern = { "slash", "double_slash" },
+    hp = 18550, atk = 1710, def = 25, cd = 2, pattern = { "slash", "double_slash" },
     recruit = "withered_quilguard", dropRate = 0.15, icon = A.witheredQuilguard },
   withered_spearhide = { name = "Withered Spearhide", short = "Spearhide", family = "undead", attr = "shadow",
-    hp = 9000, atk = 1120, def = 20, cd = 2, pattern = { "stab", "poison_bite" }, icon = A.witheredSpearhide,
+    hp = 17550, atk = 1790, def = 20, cd = 2, pattern = { "stab", "poison_bite" }, icon = A.witheredSpearhide,
     flavor = "The spear tip is slick with rot." },
   withered_battle_boar = { name = "Withered Battle Boar", short = "Battle Boar", family = "undead", attr = "shadow",
-    hp = 9800, atk = 1110, def = 30, cd = 2, pattern = { "gore" }, icon = A.boar,
+    hp = 19100, atk = 1775, def = 30, cd = 2, pattern = { "gore" }, icon = A.boar,
     flavor = "Its tusks leave grooves in the crypt floor." },
-  tuten_kash = { name = "Tuten'kash", family = "undead", attr = "shadow", hp = 22400, atk = 1220,
+  tuten_kash = { name = "Tuten'kash", family = "undead", attr = "shadow", hp = 43700, atk = 1950,
     def = 35, cd = 1, boss = true, pattern = { "web_spray", "poison_bite", "claw" }, icon = A.cryptFiend,
     flavor = "Feels the gong through all eight feet." },
   mordresh_fire_eye = { name = "Mordresh Fire Eye", short = "Mordresh", family = "undead", attr = "fire",
-    hp = 23900, atk = 1220, def = 30, cd = 1, boss = true, pattern = { "fireball", "fire_eye" }, icon = A.mordreshFireEye,
+    hp = 46600, atk = 1950, def = 30, cd = 1, boss = true, pattern = { "fireball", "fire_eye" }, icon = A.mordreshFireEye,
     flavor = "Keeps his fire going with bones from the pile." },
-  glutton = { name = "Glutton", family = "undead", attr = "nature", hp = 28100, atk = 1440,
+  glutton = { name = "Glutton", family = "undead", attr = "nature", hp = 54800, atk = 2305,
     def = 40, cd = 2, boss = true, pattern = { "smash", "glutton_frenzy" },
     thresholds = { { below = 0.5, action = "glutton_frenzy" } }, icon = A.glutton,
     flavor = "Three seams split every time it swings." },
   amnennar = { name = creatures.amnennar.name, short = "Amnennar", family = "undead", attr = "frost",
-    hp = 42600, atk = 1450, def = 40, cd = 1, boss = true, pattern = { "frost_bolt", "ice_tomb", "chill_touch" },
+    hp = 83050, atk = 2320, def = 40, cd = 1, boss = true, pattern = { "frost_bolt", "ice_tomb", "chill_touch" },
     thresholds = { { below = 0.5, pattern = { "ice_tomb", "frost_bolt", "frost_arrows" } } },
     recruit = "amnennar", icon = A.amnennar },
   stonevault_brawler = { name = "Stonevault Brawler", short = "Brawler", family = "trogg", attr = "nature",
-    hp = 9450, atk = 1050, def = 20, cd = 2, pattern = { "claw", "smash" },
+    hp = 18450, atk = 1630, def = 20, cd = 2, pattern = { "claw", "smash" },
     recruit = "stonevault_brawler", dropRate = 0.15, icon = A.stonevaultBrawler },
   shadowforge_digger = { name = "Shadowforge Digger", short = "Digger", family = "humanoid", attr = "fire",
-    hp = 10200, atk = 1090, def = 25, cd = 2, pattern = { "pickaxe", "fireball" }, icon = A.shadowforgeDigger,
+    hp = 19900, atk = 1690, def = 25, cd = 2, pattern = { "pickaxe", "fireball" }, icon = A.shadowforgeDigger,
     flavor = "The old dig marks show where he hit solid stone." },
   stone_guardian = { name = "Stone Guardian", short = "Guardian", family = "mechanical", attr = "frost",
-    hp = 8800, atk = 920, def = 45, cd = 2, pattern = { "chill_touch", "stone_shell" }, icon = A.stoneGuardian,
+    hp = 19350, atk = 1655, def = 45, cd = 2, pattern = { "chill_touch", "stone_shell" }, icon = A.stoneGuardian,
     flavor = "Has stood in the same alcove since the vault was sealed." },
   stone_steward = { name = "Stone Steward", short = "Steward", family = "mechanical", attr = "holy",
-    hp = 10300, atk = 910, def = 45, cd = 2, pattern = { "vault_tremor", "smash" }, icon = A.stoneSteward,
+    hp = 22650, atk = 1640, def = 45, cd = 2, pattern = { "vault_tremor", "smash" }, icon = A.stoneSteward,
     flavor = "Still answers to the keeper's voice." },
-  revelosh = { name = "Revelosh", family = "trogg", attr = "nature", hp = 20300, atk = 1240,
+  revelosh = { name = "Revelosh", family = "trogg", attr = "nature", hp = 39600, atk = 1920,
     def = 30, cd = 2, boss = true, pattern = { "trogg_lightning", "chain_bolt" }, icon = A.revelosh,
     flavor = "Lightning runs from his hand into the copper inlays." },
-  ironaya = { name = "Ironaya", family = "mechanical", attr = "holy", hp = 25300, atk = 1320,
+  ironaya = { name = "Ironaya", family = "mechanical", attr = "holy", hp = 49350, atk = 2045,
     def = 40, cd = 2, boss = true, pattern = { "smash", "vault_tremor" }, icon = A.ironaya,
     flavor = "Takes one step and shakes dust from the map room ceiling." },
   obsidian_sentinel = { name = "Obsidian Sentinel", short = "Sentinel", family = "mechanical", attr = "shadow",
-    hp = 19900, atk = 1190, def = 50, cd = 2, boss = true, pattern = { "smash", "stone_shell" }, icon = A.obsidianSentinel,
+    hp = 38800, atk = 1845, def = 50, cd = 2, boss = true, pattern = { "smash", "stone_shell" }, icon = A.obsidianSentinel,
     flavor = "Its shoulders are chipped where picks broke against them." },
   ancient_stone_keeper = { name = "Ancient Stone Keeper", short = "Stone Keeper", family = "mechanical", attr = "nature",
-    hp = 23100, atk = 1230, def = 45, cd = 2, boss = true, pattern = { "vault_tremor", "smash" }, icon = A.ancientStoneKeeper,
+    hp = 45050, atk = 1905, def = 45, cd = 2, boss = true, pattern = { "vault_tremor", "smash" }, icon = A.ancientStoneKeeper,
     flavor = "Very little of the original paint has survived." },
   galgann_firehammer = { name = "Galgann Firehammer", short = "Galgann", family = "humanoid", attr = "fire",
-    hp = 20200, atk = 1040, def = 30, cd = 1, boss = true, pattern = { "fireball", "fire_eye", "double_slash" },
+    hp = 39400, atk = 1370, def = 30, cd = 1, boss = true, pattern = { "fireball", "fire_eye", "double_slash" },
     icon = A.galgannFirehammer, flavor = "The miners leave the hot end of the tunnel to him." },
-  grimlok = { name = "Grimlok", family = "trogg", attr = "nature", hp = 22100, atk = 1340,
+  grimlok = { name = "Grimlok", family = "trogg", attr = "nature", hp = 43100, atk = 1765,
     def = 35, cd = 2, boss = true, pattern = { "trogg_lightning", "murloc_spear" }, icon = A.grimlok,
     flavor = "Every trogg here knows the sound of his spear on the wall." },
-  archaedas = { name = "Archaedas", family = "mechanical", attr = "holy", hp = 44400, atk = 1180,
+  archaedas = { name = "Archaedas", family = "mechanical", attr = "holy", hp = 99550, atk = 2275,
     def = 55, cd = 2, boss = true, pattern = { "vault_tremor", "smash", "smash" }, recruit = "archaedas", icon = A.archaedas },
 }
 for key, def in pairs(enemies) do
@@ -212,7 +216,7 @@ ns.Dungeons.razorfen_downs = {
   rewards = { floorXp = 360, bossXp = 680, firstClearXp = 1350, floorGold = 92, bossGold = 360, firstClearGold = 1250,
     trophy = "amnennar_phylactery" },
   medals = {
-    cleared = { gold = 350 }, swift = { turns = 12, gold = 500 },
+    cleared = { gold = 350 }, swift = { turns = 14, gold = 500 }, -- wave 9 balance: mean p25 at L38, plus 1 (12 before)
     restricted = { rule = "smallTeam", text = "Bring at most 4 creatures (helper included)", gold = 500 },
   },
   art = { background = "razorfen_downs", icon = icon(A.razorfenDowns) },
@@ -226,11 +230,13 @@ ns.Dungeons.razorfen_downs = {
 }
 
 ns.Dungeons.uldaman = {
-  key = "uldaman", name = "Uldaman", zone = "Badlands", order = 16, recommended = 40, hard = true,
+  -- Wave 9 balance: 39, 40 before (its lead-up stages and Heroic moved down with it): the slowest squad, Kobold,
+  -- reached it after hour 20 on three seeds of four. See DESIGN.md "Wave 9 balance".
+  key = "uldaman", name = "Uldaman", zone = "Badlands", order = 16, recommended = 39, hard = true,
   blurb = "Troggs and Dark Iron miners have broken into a Titan vault. Archaedas is still at his post.",
   advice = "Archaedas wakes two stone guardians as his health falls. Leave time to take them down.",
   stages = {
-    { key = "the_dig", name = "The Dig", recommended = 38,
+    { key = "the_dig", name = "The Dig", recommended = 37,
       blurb = "Revelosh has driven the miners back from the map chamber.",
       floors = {
         { pool = { "stonevault_brawler", "shadowforge_digger" }, count = { 2, 2 }, scale = 0.8 },
@@ -239,7 +245,7 @@ ns.Dungeons.uldaman = {
       },
       rewards = { floorXp = 155, bossXp = 235, firstClearXp = 390, floorGold = 65, bossGold = 193, firstClearGold = 480 },
     },
-    { key = "map_chamber", name = "The Map Chamber", recommended = 39,
+    { key = "map_chamber", name = "The Map Chamber", recommended = 38,
       blurb = "Ironaya guards the passage from the map room to the city below.",
       floors = {
         { pool = { "stonevault_brawler", "shadowforge_digger" }, count = { 2, 2 }, scale = 0.88 },
@@ -248,7 +254,7 @@ ns.Dungeons.uldaman = {
       },
       rewards = { floorXp = 160, bossXp = 245, firstClearXp = 420, floorGold = 68, bossGold = 200, firstClearGold = 510 },
     },
-    { key = "hall_of_crafters", name = "Hall of Crafters", recommended = 39,
+    { key = "hall_of_crafters", name = "Hall of Crafters", recommended = 38,
       blurb = "Galgann's crew is prying stones loose in the old workshops.",
       floors = {
         { pool = { "shadowforge_digger", "stonevault_brawler" }, count = { 2, 2 }, scale = 0.92 },
@@ -274,14 +280,15 @@ ns.Dungeons.uldaman = {
   rewards = { floorXp = 350, bossXp = 730, firstClearXp = 1550, floorGold = 94, bossGold = 400, firstClearGold = 1450,
     trophy = "plates_of_uldaman" },
   medals = {
-    cleared = { gold = 400 }, swift = { turns = 14, gold = 550 },
+    cleared = { gold = 400 }, swift = { turns = 19, gold = 550 }, -- wave 9 balance: the same at L39 (14 before)
     restricted = { rule = "smallTeam", text = "Bring at most 4 creatures (helper included)", gold = 550 },
   },
   art = { background = "uldaman", icon = icon(A.uldaman) },
   heroic = {
     modifier = { key = "earlyGuardians", name = "Vault Alarm",
       text = "Archaedas calls his guardians earlier, at 85% and 60% health." },
-    recommended = 41, hpMult = 1.07, atkMult = 1.05, rewardMult = 1.5, contractGain = 2, bossDrop = 0.5,
+    -- Wave 9 balance: x1 (1.07 / 1.05 before); the retune lifted the normal dungeon, so Vault Alarm carries the Heroic.
+    recommended = 40, hpMult = 1, atkMult = 1, rewardMult = 1.5, contractGain = 2, bossDrop = 0.5,
     medal = { gold = 1200 },
   },
 }

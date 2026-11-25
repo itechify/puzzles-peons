@@ -614,7 +614,7 @@ table below is each dungeon's main stage.
 | Scarlet Armory (#85) | 5 | 34 | Floor 2 elite **Scarlet Protector**, floor 5 **Herod** (Whirlwind: a 3-turn telegraph, three hits, four orbs left spinning; enrages at 40%); two Scarlet Trainees wait and rush in when he falls |
 | Scarlet Cathedral (#85) | 5 | 36 | Floor 2 elite **Scarlet Champion**, floor 5 **Scarlet Commander Mograine** (Divine Shield below 30%) and **High Inquisitor Whitemane**, who waits until he falls, then raises him with Scarlet Resurrection unless she falls first |
 | Razorfen Downs (#86) | 5 | 38 | Tuten'kash joins when the gong rings or his sentry falls. Mordresh, Glutton and Amnennar hold the crypt. |
-| Uldaman (#86) | 7 | 40 | Troggs and Dark Iron miners lead into the Titan vault. Archaedas wakes two stone guardians as his health falls. |
+| Uldaman (#86) | 7 | 39 (40 before the wave 9 balance) | Troggs and Dark Iron miners lead into the Titan vault. Archaedas wakes two stone guardians as his health falls. |
 
 The lessons are staged: countdowns and mass attacks (Hogger), reading intents and switching colours (Foe Reaper), combo shields at 3
 before VanCleef asks for 4, and in Shadowfang an enemy that turns your own healing against you. Arugal's *Shadow Port* lands at the end of
@@ -625,7 +625,7 @@ is tuned against evolved leaders with a helper, so every starter should have evo
 same way, and each brings a board mechanic (next section). Gnomeregan's recommended level was 24, not the 26 once planned, while 25 was the
 3-star cap. Since #83 the caps are 30, 40 and 50, and the top of the chain spreads over the room they made: the Stockade 24,
 Razorfen Kraul 27 and Gnomeregan 30, the 2-star cap. Gnomeregan's Heroic (31) asks for a limit break or a 3-star.
-The Downs and Uldaman take the chain through the 30s to level 40.
+The Downs (38) and Uldaman (39, its Heroic 40) take the chain through the late 30s.
 
 **Heroic versions** unlock with a dungeon's Cleared medal. Same floors and enemies with scaled stats, one visible modifier, x1.5 XP and
 gold, +2 contract progress on a victory, a 50% boss recruit chance after the first clear, and a Heroic medal. They are never a first clear and give no trophy.
@@ -645,7 +645,7 @@ gold, +2 contract progress on a victory, a 50% boss recruit chance after the fir
 | Scarlet Armory | **Battle Fervor** (the bloodmoon rule): every enemy enrages the first time it drops below 3/4 HP | x1.1 / x1.05 | 35 | 1,150 |
 | Scarlet Cathedral | **Fervent Zeal** (`zealous`): Scarlet Zeal is 30% for each other Scarlet enemy standing, not 15% | x1.05 / x1 | 37 | 1,200 |
 | Razorfen Downs | **Grave Rot**: Blight falls at 0.025 weight. Amnennar starts with Ice Tomb. | x1.12 / x1.12 | 39 | 1,100 |
-| Uldaman | **Vault Alarm**: Archaedas calls his guardians at 85% and 60% health. | x1.07 / x1.05 | 41 | 1,200 |
+| Uldaman | **Vault Alarm**: Archaedas calls his guardians at 85% and 60% health. | x1 / x1 (wave 9 balance; x1.07 / x1.05 before) | 40 (41 before) | 1,200 |
 
 The multipliers are per dungeon, set from the balance sim, not a flat x1.6 / x1.35. Shadowfang's is small because its normal
 numbers are already tuned for evolved leaders, and Blackfathom's and Gnomeregan's are smaller still because their modifiers do more: a x1.1 / x1.05
@@ -2656,7 +2656,7 @@ Mine"), and "Next:" names the next stage of an open dungeon.
 | Blackfathom Deeps | The Forgotten Pool (20), Blackfathom Deeps | Aku'mai Snapjaw (elite), Old Serra'kis (boss) |
 | Gnomeregan | Hall of Gears (23), Gnomeregan | Mechanized Sentry (boss, throws bombs) |
 | Razorfen Downs | The Gong (35), The Bone Pile (36), Glutton's Run (37), Razorfen Downs (38) | Tuten'kash, Mordresh Fire Eye, Glutton, Amnennar the Coldbringer |
-| Uldaman | The Dig (38), The Map Chamber (39), Hall of Crafters (39), Uldaman (40) | Revelosh, Ironaya, Obsidian Sentinel, Ancient Stone Keeper, Galgann Firehammer, Grimlok, Archaedas |
+| Uldaman | The Dig (37), The Map Chamber (38), Hall of Crafters (38), Uldaman (39); one level lower since the wave 9 balance | Revelosh, Ironaya, Obsidian Sentinel, Ancient Stone Keeper, Galgann Firehammer, Grimlok, Archaedas |
 | The Proving Grounds | one stage | |
 
 Choices against the issue's sketch (kept on purpose):
@@ -3212,7 +3212,8 @@ Uldaman's main stage stays on the Next line until a win, with the same XP replay
 
 In `tools/sim/par.sh 30 160`, the evolved Murloc, Kobold and Peon squads bring Water Elemental, Thermaplugg and VanCleef
 respectively, plus a borrowed helper. These are #86's own numbers with only the leader evolved; since the wave 9 integration
-the rows evolve every own member and read 100% for every squad ("Wave 9 integration"). The lead-ups win 97 to 100% in 4.5 to 9.7 turns on average. The main rows are:
+the rows evolve every own member and read 100% for every squad ("Wave 9 integration"), and the enemies and Uldaman's level
+were retuned after that ("Wave 9 balance"). The lead-ups win 97 to 100% in 4.5 to 9.7 turns on average. The main rows are:
 
 | Dungeon and mode | Wins %, Murloc / Kobold / Peon | Turns per win, Murloc / Kobold / Peon |
 |---|---|---|
@@ -3335,7 +3336,7 @@ draw is now the Gravelsnout Surveyor instead of the Kolkar Stormer).
 ## Wave 9 integration (#85, #86, #87, #88)
 
 **The chain.** Gnomeregan opens the Scarlet Graveyard (31), then the Library (32), the Armory (34) and the Cathedral (36);
-the Cathedral opens Razorfen Downs (38) and the Downs open Uldaman (40), the chain's end. Orders: Gnomeregan 10, the wings 11
+the Cathedral opens Razorfen Downs (38) and the Downs open Uldaman (39 since the wave 9 balance, 40 before), the chain's end. Orders: Gnomeregan 10, the wings 11
 to 14, the Downs 15, Uldaman 16, the Proving Grounds 17. No save version: `Profile.repair` keeps #85's rule (a Gnomeregan
 clear opens the Graveyard) and #86's (a clear of the chain link before opens the Downs or Uldaman), so a v13 save past
 Gnomeregan finds only the Graveyard open and the other five open one by one, every first clear, Candle, medal and trophy still
@@ -3354,7 +3355,7 @@ cap of 15 there; they now evolve every own member, #85's convention for the band
 for all three squads in 10 to 19 turns, against the Cathedral's 50 to 93%: #86 tuned them against the leader-only teams. Not
 retuned in this pass (the brief asked for the Kobold line and small reward tunes). For the follow-up, `DUNGEON_MULT` sizes
 it: enemies x1.5 HP / x1.3 ATK leave them at 87 to 100%; x1.9 / x1.6 give 87, 60, 90, 83 (Murloc), 63, 57, 83, 77 (Kobold)
-and 87, 57, 57, 50 (Peon) for the Downs, its Heroic, Uldaman and its Heroic.
+and 87, 57, 57, 50 (Peon) for the Downs, its Heroic, Uldaman and its Heroic. The follow-up is "Wave 9 balance" below.
 
 ### The Kobold squad's late game (the lead's call)
 
@@ -3416,6 +3417,71 @@ stage (2,820 XP a run) until the team is 39, because the Downs' (2,480) only qua
 to try. So a Downs tune cannot move Uldaman, and a Cathedral one moves every squad's Downs and Uldaman together. The Kobold squad still loses time to slower
 farms (about 22 turns a Cathedral replay against 16 to 17), and the easy Downs and Uldaman (above) leave little between the
 Cathedral and the chain's end.
+
+### Wave 9 balance: the Downs and Uldaman retuned (the lead's call)
+
+With every member evolved both dungeons were 100% wins for every squad, easier than the Cathedral before them. The targets
+(`docs/research/pad_difficulty.md`, the level-30-plus band): main stages 60 to 80% for all three squads at the recommended
+level, Heroics 50 to 70, lead-up stages 85 to 100 and easier than their main stage, turns about the Cathedral's (12, 24 and
+17 a win for Murloc, Kobold and Peon). Every enemy is new to these two dungeons, so the content numbers moved
+(`Content/DownsUldaman.lua`, from #86's: HP rounded to 50, ATK to 5):
+
+- **The Downs:** every enemy x1.95 HP and x1.6 ATK. The Heroic keeps x1.12 / x1.12.
+- **Uldaman:** every enemy x1.95 HP and x1.55 ATK, except Galgann Firehammer and Grimlok at x0.85 of that ATK (the Peon squad
+  died to attrition on their floors and nowhere else), Archaedas x1.15 HP and x1.24 ATK on top (x2.24 / x1.93 in all), and the
+  Stone Guardian and Steward x2.2 HP and x1.8 ATK (`DUNGEON_MULT` skips guardians, so the integration's x1.9 / x1.6 left them
+  at #86's numbers). The Heroic comes down to x1 / x1 (x1.07 / x1.05), so Vault Alarm carries it.
+- **Uldaman's level is 39** (40 before), its lead-ups 37, 38, 38 and its Heroic 40, one level each (the reason is below).
+  The Dig (37) now sits a level under the Downs' main stage (38).
+- **Swift medals,** the Scarlet wings' rule (the three squads' mean p25 at the recommended level, plus one): the Downs 14
+  (12 before), Uldaman 19 (14).
+- **Signature mechanics.** The gong (5 Holy orbs ring it) and Archaedas's guardians (70% and 35%, Heroic 85% and 60%) are
+  unchanged; `tests/downs_uldaman_test.lua` and the `downs86` scenarios still pass. A tougher sentry makes ringing the gong
+  more often the way Tuten'kash arrives.
+
+Win % and turns per win, Murloc / Kobold / Peon, `*e+helper` rows at 100 runs (`sim.lua 100 160` with the stage keys as the
+filter), before (wave 9 integration) and after:
+
+| Row | Before | After | Turns after |
+|---|---|---|---|
+| Razorfen Downs L38 | 100 / 100 / 100 | 80 / 69 / 74 | 13.7 / 17.8 / 13.9 |
+| Razorfen Downs Heroic L39 | 100 / 100 / 100 | 65 / 62 / 53 | 15.0 / 18.5 / 14.4 |
+| Uldaman L39 (L40 before) | 100 / 100 / 100 | 79 / 81 / 62 | 15.9 / 27.4 / 18.8 |
+| Uldaman Heroic L40 (L41 before) | 100 / 100 / 100 | 72 / 73 / 63 | 16.5 / 26.7 / 18.2 |
+| The Downs' lead-ups (L35 to L37) | 100 everywhere | 93 to 100 | 5.5 to 8.9 |
+| Uldaman's lead-ups (L37, L38, L38) | 100 everywhere | 100 | 5.2 to 9.9 |
+
+Kobold's Uldaman main stage and both Uldaman Heroics sit 1 to 3 points over their band, inside the sim's noise at 100 runs
+(about 5 points either way). The `par.sh 30 160` table changes only its 30 Downs and Uldaman rows (lines 444 to 473); its
+other 500 lines are byte-identical.
+
+Tried and dropped: a flat x1.9 / x1.6 on Uldaman (91 / 84 / 62, the Heroic 80 / 78 / 42); x2.2 HP (Kobold to 29 turns and Peon
+to 39%); softening Galgann and Grimlok by HP instead of ATK (Murloc and Kobold back up to 88 and 87). The squads part on Uldaman's last
+three floors: Murloc dies only to Archaedas, Peon wears down from Galgann on.
+
+**Kobold's Uldaman.** The retune alone made every squad later. The model arrives at each main stage a level under it and a
+first-try loss there makes it farm half a level, so Kobold seed 2 lost its first try at the Downs (18.83 to 20.99). The model
+then farms the Cathedral for the last level: the Downs' replay pays 2,480 XP for 18 nominal turns against the Cathedral's
+2,820, so letting the Downs qualify as soon as it is cleared would change nothing without more XP on it, and that rule
+would move every earlier replay too. Lowering Uldaman to 39 lets every squad try it a level sooner. The economy model
+(`review78_economy.lua <squad> 25x1 <seed>`, seeds 1 to 4), each main stage's first clear in play hours:
+
+| Squad, row (16 to 20) | Before (d457305) | Retune at L40 | Retune at L39 (this tree) |
+|---|---|---|---|
+| Murloc, the Downs | 15.59, 16.13, 16.42, 15.27 | 15.69, 16.14, 16.43, 15.40 | 15.69, 16.14, 16.43, 15.40 |
+| Murloc, Uldaman | 17.25, 18.05, 18.25, 16.91 | 17.37, 18.14, 18.29, 17.39 | 16.59, 16.83, 17.59, 16.12 |
+| Kobold, the Downs | 16.79, 18.83, 17.99, 15.50 | 16.87, 20.99, 17.85, 15.50 | 16.87, 20.99, 17.85, 15.50 |
+| Kobold, Uldaman | 20.41, 22.15, 20.52, 17.91 | 20.28, 22.63, 20.67, 18.43 | 19.42, 21.36, 20.26, 17.98 |
+| Peon, the Downs | 16.35, 18.01, 16.01, 14.61 | 16.91, 17.93, 15.76, 14.46 | 16.91, 17.93, 15.76, 14.46 |
+| Peon, Uldaman | 18.34, 20.05, 18.04, 15.75 | 18.51, 20.71, 18.13, 16.45 | 17.40, 18.69, 17.22, 15.31 |
+
+Every row before the Downs is identical to the hundredth on all twelve runs. Uldaman's targets: the wave 9 brief's 16 to 20
+(the model's hour table still prints #86's 17 to 20, so Murloc's 16.59, 16.83 and 16.12 read "early" there). Kobold is in on
+seeds 1 and 4 and late on 2 (21.36) and 3 (20.26, an Uldaman loss at team level 37.6 then half a level of farm); seed 2's
+Cathedral is already late (16.36), so 20 was out of its reach. Peon 2's Uldaman comes into the band (20.05 to 18.69). The
+cost: Peon 4's Uldaman goes further early (15.75 to 15.31, after a 13.00 Cathedral), and Peon 3's Downs drops under 16 (16.01
+to 15.76). What is left is Kobold's: about 1.4 hours a level of Cathedral farm at 22 turns a run. Any further pull has to
+be Kobold-only (its farm speed), since Murloc 4 and Peon 4 already sit at the early edge.
 
 ## The Innkeeper's Ledger and holiday events (#73)
 

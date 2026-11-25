@@ -5,7 +5,7 @@ local T, ns = ...
 local Board, Game, Profile, Save, Stages, Util = ns.Board, ns.Game, ns.Profile, ns.Save, ns.Stages, ns.Util
 
 local NEW = { "scarlet_graveyard", "scarlet_library", "scarlet_armory", "scarlet_cathedral", "razorfen_downs", "uldaman" }
-local LEVELS = { 31, 32, 34, 36, 38, 40 }
+local LEVELS = { 31, 32, 34, 36, 38, 39 } -- wave 9 balance: Uldaman 39
 
 local function newDb()
   local db = Game.init(nil)
