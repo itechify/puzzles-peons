@@ -780,8 +780,9 @@ else
     { arrive = "blackfathom", evolve = true } }
   for _, key in ipairs(ns.EventOrder or {}) do
     local spec, d = ns.EventDefs[key], EVENT_DAY[key]
-    local now = ns.Events._dayOf(d[1], d[2], d[3]) * 86400 + 18 * 3600
-    for i, st in ipairs(ns.Stages.list(spec.dungeon)) do
+    -- #94: the six later holidays have their own rows at the end of this table, so these keep their numbers.
+    local now = d and ns.Events._dayOf(d[1], d[2], d[3]) * 86400 + 18 * 3600
+    for i, st in ipairs(d and ns.Stages.list(spec.dungeon) or {}) do
       local t = EVENT_TEAM[i]
       for _, starter in ipairs({ "murloc", "kobold", "peon" }) do
         CONFIGS[#CONFIGS + 1] = { starter = starter, dungeon = spec.dungeon, event = true, stage = (not st.main) and st.key or nil,
@@ -909,6 +910,23 @@ else
     end
   end
   appendEndgame(false)
+  -- #94: the six more holidays (Content/Events2.lua), appended after every row above so each older row keeps its index and
+  -- its seeds. The same three stage teams as #73's events (a plain Deadmines team at L9, an evolved Shadowfang team at L14,
+  -- an evolved Blackfathom team at L20), a day inside each window. Labels read "event:<stage>"; the filter
+  -- "event:apothecarium|event:valentine_cellar|..." (or the dungeon keys of the last stages) picks them alone.
+  local EVENT94_DAY = { love_is_in_the_air = { 2026, 2, 12 }, noblegarden = { 2026, 4, 8 }, childrens_week = { 2026, 4, 29 },
+    midsummer = { 2026, 6, 25 }, brewfest = { 2026, 9, 25 }, pilgrims_bounty = { 2026, 11, 24 } }
+  for _, key in ipairs({ "love_is_in_the_air", "noblegarden", "childrens_week", "midsummer", "brewfest", "pilgrims_bounty" }) do
+    local spec, d = ns.EventDefs[key], EVENT94_DAY[key]
+    local now = ns.Events._dayOf(d[1], d[2], d[3]) * 86400 + 18 * 3600
+    for i, st in ipairs(ns.Stages.list(spec.dungeon)) do
+      local t = EVENT_TEAM[i]
+      for _, starter in ipairs({ "murloc", "kobold", "peon" }) do
+        CONFIGS[#CONFIGS + 1] = { starter = starter, dungeon = spec.dungeon, event = true, stage = (not st.main) and st.key or nil,
+          level = st.recommended, arrive = t.arrive, helper = HELPERS[t.arrive][starter], evolve = t.evolve, now = now }
+      end
+    end
+  end
 end
 
 -- Extra configurations are opt-in so the normal balance table stays identical.

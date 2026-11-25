@@ -125,7 +125,7 @@ for (const scale of [1, 0.64]) {
       await h.goHome();
     }
     // No event today: the daily banner has the row to itself again.
-    await h.evaluate(`T.w().setServerTime(${at(2026, 11, 24)}); true`);
+    await h.evaluate(`T.w().setServerTime(${at(2026, 11, 20)}); true`);
     await h.lua('PP_NS.UI.Refresh() return 1');
     await h.goHome();
     h.expect(await h.lua(`return ${HS}.eventBanner:IsShown()`) === false, 'no event banner outside the windows');

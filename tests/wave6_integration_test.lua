@@ -26,7 +26,7 @@ end
 
 T.test("limited recruits stay out of the draw pool, the contracts and the Quartermaster's stock", function()
   local keys = limitedKeys()
-  T.eq(#keys, 6) -- Three holiday recruits and #92's three endgame bosses.
+  T.eq(#keys, 12, "three holidays from #73, six from #94 and #92's three endgame bosses")
   local pool = {}
   for _, e in ipairs(ns.Draws.pool().list) do pool[e.key] = true end
   local stock = {}

@@ -166,6 +166,17 @@ ns.StageArt.event_lunar_festival = {
   },
 }
 
+-- #94: the six more holidays' painted stages (tools/art/stage/love_is_in_the_air.py ... pilgrims_bounty.py), the same three layers.
+for _, key in ipairs({ "love_is_in_the_air", "noblegarden", "childrens_week", "midsummer", "brewfest", "pilgrims_bounty" }) do
+  ns.StageArt["event_" .. key] = {
+    layers = {
+      { tex = DIR .. key .. "_far", width = 1024, height = 128, y = 0, speed = 0.25 },
+      { tex = DIR .. key .. "_mid", width = 1024, height = 128, y = 0, speed = 0.6 },
+      { tex = DIR .. key .. "_floor", width = 512, height = 128, y = 88, speed = 1 },
+    },
+  }
+end
+
 -- #77: Durotar, the Barrens and Razorfen Kraul.
 ns.StageArt.durotar = {
   layers = {
