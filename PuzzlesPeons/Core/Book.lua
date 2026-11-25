@@ -52,6 +52,7 @@ local function build()
     for f, spec in ipairs(floors or {}) do
       local keys = {}
       if spec.boss then keys[#keys + 1] = spec.boss end
+      for _, k in ipairs(spec.bossPool or {}) do keys[#keys + 1] = k end -- #92: Ring of Law
       if spec.elite then keys[#keys + 1] = spec.elite end
       for _, k in ipairs(spec.adds or {}) do keys[#keys + 1] = k end
       for _, k in ipairs(spec.pool or {}) do keys[#keys + 1] = k end

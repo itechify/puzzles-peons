@@ -410,6 +410,7 @@ ns.Dungeons.maraudon = {
     { boss = "tinkerer_gizlock", adds = { "rotgrip" }, scale = 0.65 },
     { boss = "princess_theradras" },
   },
+  unlock = "sunken_temple", -- wave 10 merge: Maraudon opens the Sunken Temple (#92, Content/TempleDepths.lua).
   rewards = { floorXp = 410, bossXp = 880, firstClearXp = 1900, floorGold = 106, bossGold = 460, firstClearGold = 1750,
     trophy = "gemshard_heart" },
   medals = {

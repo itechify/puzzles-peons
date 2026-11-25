@@ -78,9 +78,10 @@ T.test("content: every chain dungeon is a list of stages that ends on the dungeo
         T.eq(s.rewards.trophy, nil, s.key .. ": the trophy stays on the main stage")
         for _, spec in ipairs(s.floors) do
           local list2 = { spec.boss, spec.elite }
+          for _, e in ipairs(spec.bossPool or {}) do list2[#list2 + 1] = e end -- #92
           for _, e in ipairs(spec.adds or {}) do list2[#list2 + 1] = e end
           for _, e in ipairs(spec.pool or {}) do list2[#list2 + 1] = e end
-          T.ok(spec.boss or spec.pool, s.key .. " floor shape")
+          T.ok(spec.boss or spec.pool or spec.bossPool, s.key .. " floor shape")
           if spec.pool then T.ok(spec.count and spec.count[1] >= 1 and spec.count[2] >= spec.count[1], s.key .. " pool count") end
           for _, e in pairs(list2) do T.ok(ns.Enemies[e], s.key .. " enemy " .. tostring(e)) end
         end
@@ -459,7 +460,9 @@ T.test("the one-time Candle count in DESIGN.md is the content's", function()
   -- #88: the six zones for levels 25 to 40 add 25: Hillsbrad, Arathi, Stonetalon, Ashenvale and Thousand Needles 4 each
   -- (3 stages and the zone's own), Stranglethorn 5. Wave 9: 153 + 35 + 20 + 25 = 233.
   -- #91's Zul'Farrak and Maraudon add 20 like #86's pair: two first clears (6), eight medals (8), six lead-ups (6).
-  T.eq({ firstClears, stages, medals, rank, daily, feats, zones, total }, { 57, 44, 73, 11, 7, 5, 56, 253 })
+  -- #92's Sunken Temple and Blackrock Depths add 21: seven lead-ups, two main first clears and eight medals.
+  -- Wave 10: 233 + 20 + 21 = 274.
+  T.eq({ firstClears, stages, medals, rank, daily, feats, zones, total }, { 63, 51, 81, 11, 7, 5, 56, 274 })
 end)
 
 T.test("content: every stage-only enemy has a verified display of its own name and recruits nothing", function()
@@ -467,6 +470,7 @@ T.test("content: every stage-only enemy has a verified display of its own name a
   for _, k in ipairs(ns.DungeonOrder) do
     for _, spec in ipairs(ns.Dungeons[k].floors) do
       if spec.boss then onMain[spec.boss] = true end
+      for _, e in ipairs(spec.bossPool or {}) do onMain[e] = true end -- #92
       if spec.elite then onMain[spec.elite] = true end
       for _, e in ipairs(spec.adds or {}) do onMain[e] = true end
       for _, e in ipairs(spec.pool or {}) do onMain[e] = true end
@@ -477,6 +481,7 @@ T.test("content: every stage-only enemy has a verified display of its own name a
     for _, s in ipairs(Stages.list(k)) do
       for _, spec in ipairs(s.main and {} or s.floors) do
         local keys = { spec.boss, spec.elite }
+        for _, e in ipairs(spec.bossPool or {}) do keys[#keys + 1] = e end -- #92
         for _, e in ipairs(spec.adds or {}) do keys[#keys + 1] = e end
         for _, e in ipairs(spec.pool or {}) do keys[#keys + 1] = e end
         for _, key in pairs(keys) do
@@ -485,7 +490,7 @@ T.test("content: every stage-only enemy has a verified display of its own name a
             n = n + 1
             local def = ns.Enemies[key]
             local camel = def.asset:gsub("_(%w)", function(ch) return ch:upper() end)
-            local a = ns.AssetIds.creatures[camel]
+            local a = ns.AssetIds.creatures[def.asset] or ns.AssetIds.creatures[camel]
             T.ok(a and type(a.display) == "number", key .. ": asset " .. def.asset .. " is a verified display (" .. camel .. ")")
             T.eq(def.recruit, nil, key .. " recruits nothing")
             T.ok(#def.flavor <= 90, key .. " flavor fits its tooltip line")

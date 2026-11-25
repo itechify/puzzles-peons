@@ -286,3 +286,13 @@ for _, key in ipairs({ "zul_farrak", "maraudon" }) do
     },
   }
 end
+
+-- #92: the Temple chambers and the districts of Shadowforge City.
+for _, key in ipairs({ "sunken_temple", "temple_statues", "temple_blood", "blackrock_depths",
+  "depths_ring", "depths_tavern", "depths_lyceum", "depths_throne" }) do
+  ns.StageArt[key] = { layers = {
+    { tex = DIR .. key .. "_far", width = 1024, height = 128, y = 0, speed = 0.25 },
+    { tex = DIR .. key .. "_mid", width = 1024, height = 128, y = 0, speed = 0.6 },
+    { tex = DIR .. key .. "_floor", width = 512, height = 128, y = 88, speed = 1 },
+  } }
+end

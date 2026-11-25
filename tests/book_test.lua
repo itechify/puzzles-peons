@@ -251,13 +251,14 @@ T.test("family groups partition the entries; dungeon groups match the dungeons' 
   for i, dk in ipairs(ns.DungeonOrder) do
     local g = dun[ids[dk]]
     T.eq(g.name, ns.Dungeons[dk].name)
-    T.eq(g.total, count(dungeonCreatures(dk)), dk .. " total")
-    local seenN, ownedN = 0, 0
+    local listed, seenN, ownedN = 0, 0, 0
     for key in pairs(dungeonCreatures(dk)) do
+      if Book.listed(p, key) then listed = listed + 1 end -- #92: an encounter-only recruit is hidden until seen.
       local st = Book.state(p, key)
       if st ~= "unknown" then seenN = seenN + 1 end
       if st == "owned" then ownedN = ownedN + 1 end
     end
+    T.eq(g.total, listed, dk .. " total")
     T.eq(g.seen, seenN, dk .. " seen")
     T.eq(g.owned, ownedN, dk .. " owned")
     if i > 1 then T.ok(ids[ns.DungeonOrder[i - 1]] < ids[dk], "dungeon order") end

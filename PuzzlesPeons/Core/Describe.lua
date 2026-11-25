@@ -813,6 +813,7 @@ function Describe.dungeonDrops(dungeonKey, profile, stageKey)
   end
   for f, spec in ipairs(stage and stage.floors or d.floors) do
     if spec.boss then add(spec.boss, f) end
+    for _, k in ipairs(spec.bossPool or {}) do add(k, f) end -- #92: Ring of Law
     if spec.elite then add(spec.elite, f) end
     for _, k in ipairs(spec.adds or {}) do add(k, f) end
     for _, k in ipairs(spec.pool or {}) do add(k, f) end

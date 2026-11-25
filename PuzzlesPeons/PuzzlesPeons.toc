@@ -19,6 +19,7 @@ Core\Awaken.lua
 Core\Combat.lua
 Core\Skills.lua
 Core\Run.lua
+Core\TempleDepths.lua
 Core\Stages.lua
 Core\Profile.lua
 Core\Progression.lua
@@ -83,6 +84,7 @@ Content\TeamBadges.lua
 Content\Evolutions.lua
 Content\DownsUldaman.lua
 Content\ZulFarrakMaraudon.lua
+Content\TempleDepths.lua
 Content\EvolutionSkills.lua
 Content\Shop.lua
 Content\Quartermaster.lua

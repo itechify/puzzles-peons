@@ -59,6 +59,8 @@ const REQUIRED = [
   'reinforcements',
   // #91 (scenario "zf91"): Bly's crew strikes, Maraudon's water seeps, Celebras is redeemed and heals.
   'allyStrike', 'watersSeep', 'redeemed', 'allyHeal',
+  // #92: the encounter clocks and the fast Emperor kill.
+  'endgameClock', 'moiraLeaves',
 ];
 
 // Orthogonal paths: each must reach the core exactly as dragged.
@@ -9272,7 +9274,7 @@ scenario('stage60', 'THE PAINTED STAGES (#60) through the real UI: every dungeon
   const zones = qa.lua1(`local n = 0
     for _, k in ipairs(PP_NS.DungeonOrder) do if PP_NS.Dungeons[k].kind == "zone" then n = n + 1 end end
     return n`);
-  qa.check(keys.length === 19 + zones, `nineteen dungeons (#76: Wailing Caverns, #77: Razorfen Kraul, #85: the four Scarlet wings, #86: the Downs and Uldaman, #91: Zul'Farrak and Maraudon) plus ${zones} zones (${keys.length})`);
+  qa.check(keys.length === 21 + zones, `twenty-one dungeons (#76: Wailing Caverns, #77: Razorfen Kraul, #85: the four Scarlet wings, #86: the Downs and Uldaman, #91: Zul'Farrak and Maraudon, #92: the Sunken Temple and Blackrock Depths) plus ${zones} zones (${keys.length})`);
   qa.check(keys.includes('razorfen_kraul'), 'the painted-stage sweep includes Razorfen Kraul');
   for (const key of keys) {
     if (!qa.startDungeon(key)) { if (qa.runExists()) { abandonRun(qa); qa.leaveResults('Continue'); } continue; }
@@ -10133,7 +10135,7 @@ scenario('bountiesFeats', 'weekly posters and Feats through Home, real clears, a
   qa.mustClickText('Feats');
   // 14 milestone Feats and one "every stage" Feat per listed dungeon.
   const featCount = qa.lua1('return #PP_NS.Feats.list(PuzzlesPeonsDB)');
-  qa.check(featCount === qa.lua1('return 14 + #PP_NS.DungeonOrder') && featCount === 33, `the Feats list has a row per chain dungeon (${featCount})`); // #85: 25 before, #86: 29 before, #91: 31 before
+  qa.check(featCount === qa.lua1('return 14 + #PP_NS.DungeonOrder') && featCount === 35, `the Feats list has a row per chain dungeon (${featCount})`); // #85: 25 before, #86: 29 before, #91: 31 before, #92: 33 before
   qa.check(qa.containing(`0 / ${featCount} earned`).length === 1, 'a new profile can browse the Feats list');
   qa.mustClickText('Back');
   // Play the main-stage run from Home, with the lead-up wins and levels set up as saved progress.
@@ -11333,6 +11335,100 @@ const zfMaraudonScenario = (ctx, scale) => {
 };
 scenario('zf91', "ZUL'FARRAK AND MARAUDON (#91): the chain repair, the stairs' waves with Bly's crew over a /reload, the Mallet, the poisoned water and Celebras redeemed", (ctx) => zfMaraudonScenario(ctx, 1));
 scenario('zf91Small', 'the same at UI scale 0.64', (ctx) => zfMaraudonScenario(ctx, 0.64));
+const templeDepthsScenario = (ctx, scale) => {
+  const qa = ctx.make({ seed: 9201, uiScale: scale, anim: 'minimal' });
+  const S = 'PP_NS.Screens.battle._state()';
+  const header = () => qa.lua1(`return ${S}.zoneText:GetText()`);
+  qa.chooseStarter('murloc');
+  qa.lua1(`local ns, p = PP_NS, PuzzlesPeonsDB.profile
+    for _, key in ipairs(ns.DungeonOrder) do
+      if key == "sunken_temple" then break end
+      p.dungeons[key] = { unlocked = true, clears = 1, best = 12 }
+      PP_PROBE.clearStages(key)
+    end
+    p.tutorial.drag, p.tutorial.helperHint = true, true
+    return 1`);
+  qa.reload(cov); qa.open(); qa.settle();
+  const cell = qa.homeCell('sunken_temple');
+  qa.check(cell > 0, 'the old save opens the Temple');
+  const panel = 'PP_PROBE.screens.home.stagePanel';
+  qa.clickRegion(`PP_PROBE.screens.home.list.cells[${cell}].stagesChip`, 'Temple stages');
+  qa.check(qa.lua1(`return ${panel}.rows[2].start.label:GetText()`) === 'Locked', 'Sanctum waits for the circle');
+  qa.clickRegion(`${panel}.rows[1].start`, 'The Statue Circle Start');
+  qa.settle();
+  qa.check(qa.lua1('return PuzzlesPeonsDB.run.stage') === 'statue_circle', 'starts the right stage');
+
+  const setup = (dungeon, floor, heroic = false) => {
+    qa.lua1(`local ns, p = PP_NS, PuzzlesPeonsDB.profile
+      ns.db.run, ns.db.lastResult = nil, nil
+      ns.UI.Show("home")
+      p.dungeons["${dungeon}"] = { unlocked = true, clears = ${heroic ? 1 : 0} }
+      p.medals["${dungeon}"] = { cleared = ${heroic} }
+      PP_PROBE.clearStages("${dungeon}")
+      local r = assert(ns.Game.startRun(ns.db, "${dungeon}", 95203, { heroic = ${heroic} }))
+      r.floor = ${floor}
+      ns.Run.spawnFloor(r, ns.RNG.new(95203), {}, r.firstClear)
+      for _, e in ipairs(r.enemies) do e.cd = 99 end
+      r.hp, r.maxHp = 100000, 100000
+      ns.UI.Show("battle"); return 1`);
+    qa.settle();
+  };
+  const move = (a, b, match, label) => {
+    qa.lua1(`local ns, r = PP_NS, PuzzlesPeonsDB.run
+      r.board = ns.Board.fromRows({"${a}", "${b}", "LFHDIN", "INDHLF", "NDIFHL"})
+      r.status.noSkyfall = { turns = 1 }
+      ns.Screens.battle._sync(false); return 1`);
+    if (label) exactDrag(qa, match ? [9, 3] : [1, 2], label);
+    else { qa.drag([1, 2]); qa.settle(); }
+  };
+  const waitTurn = () => move('FINLDH', 'DHLNFI', false, 'wait one turn');
+  qa.lua1(`local ns, r = PP_NS, PuzzlesPeonsDB.run
+    r.floor = 2
+    ns.Run.spawnFloor(r, ns.RNG.new(92), {}, r.firstClear)
+    r.enemies[1].cd = 99
+    ns.Screens.battle._sync(false); return 1`);
+  qa.check(header().includes('Match Nature'), 'the first statue names its color');
+  move('NNFLDI', 'DHNLFI', true, 'Nature statue');
+  qa.reload(cov); qa.open(); qa.settle();
+  qa.check(header().includes('1/3') && header().includes('Frost'), 'the next statue survives reload');
+  move('IIFLDH', 'DHINFL', true, 'Frost statue');
+  qa.check(header().includes('2/3') && header().includes('Holy'), 'the last statue asks for Holy');
+  move('LLFLLI', 'DHLNFI', true, 'Holy statue');
+  qa.check(qa.lua1(`return ${S}.slots[2].modelKey`) === 'atalalarion', "Atal'alarion arrives on the last match");
+
+  setup('sunken_temple', 6, true);
+  waitTurn();
+  qa.check(header().includes('1/2') && header().includes('Heal'), 'Heroic blood shows the warning');
+  move('HHFLDI', 'DLHNFI', true, 'drain the blood');
+  qa.check(header().includes('0/2'), 'Heal empties the blood counter');
+  const hp = qa.lua1('return PuzzlesPeonsDB.run.hp');
+  waitTurn(); waitTurn();
+  qa.check(qa.lua1('return PuzzlesPeonsDB.run.hp') < hp, 'full blood lands its strike');
+
+  setup('blackrock_depths', 1);
+  qa.lua1('for _, e in ipairs(PuzzlesPeonsDB.run.enemies) do e.hp = 1 end return 1');
+  move('IIFIIL', 'DHINFL', true, 'open the Ring gate');
+  const challenger = qa.lua1(`return ${S}.slots[1].modelKey`);
+  qa.check(['gorosh', 'grizzle', 'eviscerator', 'okthor'].includes(challenger), 'one challenger enters the Ring');
+  qa.reload(cov); qa.open(); qa.settle();
+  qa.check(qa.lua1(`return ${S}.slots[1].modelKey`) === challenger, 'an open Ring run keeps its challenger');
+
+  setup('blackrock_depths', 5, true);
+  qa.check(header().includes('Moira joins in 3'), 'Heroic countdown starts at three');
+  qa.check(qa.lua1(`return ${S}.slots[2].phasePlate:IsShown()`), 'Moira is out of reach');
+  waitTurn(); waitTurn(); waitTurn();
+  qa.check(!qa.lua1(`return ${S}.slots[2].phasePlate:IsShown()`), 'Moira joins and can be targeted');
+  setup('blackrock_depths', 5);
+  qa.lua1('PuzzlesPeonsDB.run.enemies[1].hp = 1; return 1');
+  move('IIILFD', 'DHNLFI', false);
+  qa.check(qa.lua1('return PP_PROBE.lastPath') === '1,2', 'the finishing drag reached the core');
+  qa.check(qa.lua1('return PuzzlesPeonsDB.lastResult and PuzzlesPeonsDB.lastResult.result') === 'victory',
+    'defeating Dagran quickly wins the finale');
+  qa.check((qa.coverage().pres.moiraLeaves || 0) > 0, 'Moira stands down on screen');
+};
+scenario('temple92', 'Statue order, the blood clock, a persistent Ring challenger, and both exits from the throne room',
+  (ctx) => templeDepthsScenario(ctx, 1));
+scenario('temple92Small', 'the same at UI scale 0.64', (ctx) => templeDepthsScenario(ctx, 0.64));
 
 // ---- Wave 9, Tomes of Knowledge (#87) through the real UI: Team's Upgrades opens the Tomes panel; a bench creature is fed one
 // tome and then as many as it can use through the buttons, a creature at its cap refuses, the Scribe turns essences into a Minor

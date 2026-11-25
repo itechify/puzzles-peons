@@ -1031,3 +1031,12 @@ in the Book, at UI scale 1.0 and 0.64. Scenario `zones88` opens the six zones an
   Fire with Frost, and their new flavor lines fit the card at UI scale 1.0 and 0.64. In a battle with Candle Is Mine! leading,
   the Warden's Frost hit carries the leader's x2 (the hit breakdown tooltip), and the Candle Guard adds a small Frost hit when
   Frost orbs are matched.
+## The Sunken Temple and Blackrock Depths (#92)
+
+- [ ] On a veteran save past the previous dungeon, open the Temple's first stage. Confirm the next stage is locked and the repair adds no rewards.
+- [ ] Match Nature, Frost and Holy on separate turns. Read the header after each match and after a reload. Kill the sentry before the last match and check that the circle can still summon Atal'alarion.
+- [ ] Check the Blood of Hakkar counter in Normal and Heroic. Match Heal at full health. Miss enough Heal matches to see the extra strike and compare the displayed HP and regular intent to the next turn.
+- [ ] Replay the Ring and check the announcer, gate scenery, each challenger's entry, and an in-Ring reload. Confirm Gorosh's spinning orbs and Grizzle's shared troll model.
+- [ ] Watch Moira's countdown in both modes. Try to target her early. Defeat Dagran on the last allowed move, then in another run let Moira join and heal him. Compare a full presentation, a skipped one and a reload.
+- [ ] Verify stage seams, art brightness and text at 0.64 and 1.0. Check the models and fallback portraits with two drakes side by side, Hakkar's skeletal serpent, and Dagran with Moira. Confirm the client reads the TGA layers and plays attack and defeat animations clearly.
+- [ ] Win the finale and verify each trophy goes to the matching evolution. Replaying yields no second copy of those trophies. Visit all three 4-star forms in the Book and verify the portrait crops and the six latent slots.

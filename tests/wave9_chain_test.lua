@@ -8,7 +8,7 @@ local NEW = { "scarlet_graveyard", "scarlet_library", "scarlet_armory", "scarlet
 local LEVELS = { 31, 32, 34, 36, 38, 39 } -- wave 9 balance: Uldaman 39
 -- #91: Uldaman opens Zul'Farrak, and Zul'Farrak and Maraudon come before the Proving Grounds (tests/zf_maraudon_test.lua).
 local AFTER = { uldaman = "zul_farrak" }
-local ENDGAME = 2
+local ENDGAME = 4 -- #92: the Sunken Temple and Blackrock Depths after Maraudon (wave 10 merge)
 
 local function newDb()
   local db = Game.init(nil)
@@ -56,7 +56,7 @@ local function grants(result, source)
   return n
 end
 
-T.test("wave 9: Gnomeregan, the four Scarlet wings, Razorfen Downs, Uldaman, then the Proving Grounds", function()
+T.test("wave 9: Gnomeregan, the four Scarlet wings, Razorfen Downs and Uldaman remain in order", function()
   local at
   for i, k in ipairs(ns.DungeonOrder) do if k == "gnomeregan" then at = i end end
   for i, key in ipairs(NEW) do
@@ -125,7 +125,7 @@ T.test("wave 9: a v13 save past Gnomeregan opens the six new dungeons in order, 
   end
 end)
 
-T.test("wave 9: the weekly Candle ceiling in DESIGN.md is the content's", function()
+T.test("the weekly Candle ceiling in DESIGN.md is the content's", function()
   local E = ns.Economy
   local heroics, ranked, chainHeroics = 0, 0, 0
   for key, d in pairs(ns.Dungeons) do
@@ -136,17 +136,17 @@ T.test("wave 9: the weekly Candle ceiling in DESIGN.md is the content's", functi
     if type(ns.Dungeons[key].heroic) == "table" then chainHeroics = chainHeroics + 1 end
   end
   T.eq(heroics, chainHeroics, "only chain dungeons have a Heroic")
-  T.eq(heroics, 18, "ten before wave 9, the four Scarlet wings, the Downs and Uldaman, then #91's Zul'Farrak and Maraudon")
+  T.eq(heroics, 20, "ten before wave 9, the four Scarlet wings, the Downs and Uldaman, then #91's and #92's four")
   -- Each Heroic once a week, the first win of each day, a new best in each ranked dungeon once a week, the bounty cap,
   -- and the Innkeeper's Ledger's one Candle (a page takes seven days).
   local hero = heroics * E.SOURCES.heroic.amount
   local daily = 7 * E.SOURCES.daily.amount
   local week = hero + daily + ranked * E.SOURCES.rankedBest.amount + E.CAPS.bounty + 1
-  T.eq({ hero, daily, ranked, week }, { 36, 14, 1, 55 }) -- #91: 32 and 51 before Zul'Farrak and Maraudon
+  T.eq({ hero, daily, ranked, week }, { 40, 14, 1, 59 }) -- #91: 32 and 51 before Zul'Farrak and Maraudon; #92: +4
   local f = assert(io.open("docs/DESIGN.md", "r"))
   local text = f:read("*a")
   f:close()
-  T.ok(text:find(string.format("pay up to %d per week: %d from the eighteen Heroics", week, hero), 1, true),
+  T.ok(text:find(string.format("pay up to %d per week: %d from the twenty Heroics", week, hero), 1, true),
     "DESIGN.md quotes the weekly ceiling")
 end)
 

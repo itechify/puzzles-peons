@@ -284,8 +284,10 @@ function Profile.repair(p)
   for _, key in ipairs(ns.DungeonOrder) do
     local nextKey = ns.Dungeons[key].unlock
     local previous = p.dungeons[key]
-    -- #91: and Zul'Farrak after Uldaman, Maraudon after Zul'Farrak.
+    -- #91: and Zul'Farrak after Uldaman, Maraudon after Zul'Farrak; #92: the Sunken Temple after Maraudon and
+    -- Blackrock Depths after the Temple (wave 10 merge). No save version and no first-clear grants.
     local late = nextKey == "razorfen_downs" or nextKey == "uldaman" or nextKey == "zul_farrak" or nextKey == "maraudon"
+      or nextKey == "sunken_temple" or nextKey == "blackrock_depths"
     if previous and (tonumber(previous.clears) or 0) > 0 and late then
       local progress = p.dungeons[nextKey] or { clears = 0 }
       progress.unlocked = true

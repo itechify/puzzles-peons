@@ -30,6 +30,7 @@ local function vmFromRun(run)
     team = deepCopy(run.team or {}), enemies = deepCopy(run.enemies or {}),
     status = deepCopy(run.status or {}), target = run.target,
     ally = run.ally, -- #91: an ally for the rest of the run (Core/Allies.lua)
+    endgame = run.endgame and deepCopy(run.endgame) or nil, -- #92
     -- Revision 4: the modifier of a Heroic run ({ key, name, text }), nil for a normal run.
     heroic = run.heroic == true and runModifier() or nil,
     -- Supplies only when this core can use them (Revision 3), else no buttons at all.

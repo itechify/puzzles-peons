@@ -8,6 +8,7 @@ local CHAIN = { "elwynn", "westfall", "ragefire", "deadmines", "shadowfang", "wa
   "scarlet_graveyard", "scarlet_library", "scarlet_armory", "scarlet_cathedral", -- #85
   "razorfen_downs", "uldaman", -- #86
   "zul_farrak", "maraudon", -- #91
+  "sunken_temple", "blackrock_depths", -- #92 (after Maraudon at the wave 10 merge)
   "proving_grounds" }
 
 local function newDb()
@@ -50,10 +51,10 @@ T.test("wave 7: the chain runs Shadowfang, Wailing Caverns, Blackfathom, the Sto
     T.eq(d.order, i, key .. " order")
     T.eq(d.kind, nil, key .. " is a chain dungeon")
   end
-  -- Each dungeon's main stage opens the next one until Maraudon, which ends the chain (#91; Uldaman after #85 and #86,
-  -- Gnomeregan before). The Proving Grounds sits beside it.
+  -- Each dungeon's main stage opens the next one until Blackrock Depths, which ends the chain (#91, #92; Uldaman after
+  -- #85 and #86, Gnomeregan before). The Proving Grounds sits beside it.
   for i = 1, #CHAIN - 2 do T.eq(ns.Dungeons[CHAIN[i]].unlock, CHAIN[i + 1], CHAIN[i] .. " opens " .. CHAIN[i + 1]) end
-  T.eq(ns.Dungeons.maraudon.unlock, nil)
+  T.eq(ns.Dungeons.blackrock_depths.unlock, nil)
   T.eq(ns.Dungeons.proving_grounds.unlock, nil)
   -- The Kalimdor zones keep their openers early in the chain.
   T.eq(ns.Zones.opener("durotar"), "elwynn")

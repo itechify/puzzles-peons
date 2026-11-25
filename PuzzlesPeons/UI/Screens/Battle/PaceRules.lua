@@ -132,7 +132,9 @@ end
 function Pace.bossFloors(def)
   local set = {}
   for i, f in ipairs(type(def) == "table" and def.floors or {}) do
-    if type(f) == "table" and f.boss and not f.gong and not f.summon and not f.waves then set[i] = true end -- #91: and the Mallet's
+    if type(f) == "table" and (f.boss or f.bossPool) and not f.gong and not f.summon and not f.waves and not f.statues then
+      set[i] = true -- #91: not the Mallet's or the stairs' waves; #92: a Ring challenger counts, the statue circle does not
+    end
   end
   return set
 end

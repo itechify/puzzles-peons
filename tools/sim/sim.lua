@@ -158,7 +158,7 @@ local function randomPath(b, rng, maxLen, forced)
 end
 
 -- Expected value of a set of combos for this run (leader-aware via Combat.planAttacks).
-local function scoreCombos(run, combos)
+local function scoreCombos(run, combos, goal)
   local summary = Combat.summarize(combos)
   local plan = Combat.planAttacks(run, summary)
   local remaining, totalHp = {}, 0
@@ -226,12 +226,14 @@ local function scoreCombos(run, combos)
   if summary.orbs.poison then
     poisoned = summary.orbs.poison * math.max(1, math.floor(run.maxHp * Combat.POISON_ORB_PCT)) / run.maxHp * 100 * 1.5
   end
-  return (dealt / math.max(1, totalHp)) * 100 + kills * 15 + (used / run.maxHp) * 100 * w + summary.total * 1.5 + defused
+  local mechanic = goal and summary.byType[goal] and (goal == "heal" and 40 or 130) or 0
+  return (dealt / math.max(1, totalHp)) * 100 + kills * 15 + (used / run.maxHp) * 100 * w + summary.total * 1.5 + defused + mechanic
     - poisoned
 end
 
 local function choosePath(db, rng)
   local run = db.run
+  local goal = run.endgame and ns.TempleDepths.priorityMatch(run) -- #92
   local maxLen = math.floor(14 * Game.moveTime(db) / 5 + 0.5)
   local best, bestScore
   for _ = 1, SAMPLES do
@@ -239,7 +241,7 @@ local function choosePath(db, rng)
     local b = Board.copy(run.board)
     Board.applyPath(b, path)
     local res = Board.resolve(b, rng, { noSkyfall = true })
-    local s = scoreCombos(run, res.combos)
+    local s = scoreCombos(run, res.combos, goal)
     if not bestScore or s > bestScore then best, bestScore = path, s end
   end
   return best
@@ -332,6 +334,7 @@ local SCARLET_PATH = { "elwynn", "westfall", "ragefire", "deadmines", "shadowfan
 local function seeArrival(p, cfg)
   local stop = cfg.dungeon == "proving_grounds" and "blackfathom" or cfg.dungeon
   local inclusive = cfg.heroic or cfg.dungeon == "elwynn"
+  if cfg.endgame then inclusive = false end -- #92: use the same arrival helper pool in Normal and Heroic.
   local path = (cfg.dungeon == "ragefire" or cfg.dungeon == "stockade") and SEEN_PATH_69 or SEEN_PATH
   if cfg.dungeon == "wailing_caverns" then path = SEEN_PATH_76 end
   if cfg.dungeon == "razorfen_kraul" then path = KRAUL_PATH end
@@ -339,6 +342,7 @@ local function seeArrival(p, cfg)
   -- #86: only the new rows see the full chain at their arrival.
   if cfg.dungeon == "razorfen_downs" or cfg.dungeon == "uldaman" then path = ns.DungeonOrder end
   if cfg.dungeon == "zul_farrak" or cfg.dungeon == "maraudon" then path = ns.DungeonOrder end -- #91 likewise
+  if cfg.dungeon == "sunken_temple" or cfg.dungeon == "blackrock_depths" then path = ns.DungeonOrder end -- #92
   for _, d in ipairs(path) do
     if d == stop and not inclusive then break end
     for _, spec in ipairs(ns.Dungeons[d].floors) do
@@ -355,7 +359,7 @@ local function seeArrival(p, cfg)
   end
 end
 
-local function setupDb(starter, level, dungeonKey, helper, roster, evolve, heroic, keep, evolveAll)
+local function setupDb(starter, level, dungeonKey, helper, roster, evolve, heroic, keep, evolveAll, endgame)
   local db = Game.init(nil)
   Game.chooseStarter(db, starter)
   db.profile.tutorial.drag = true
@@ -387,7 +391,9 @@ local function setupDb(starter, level, dungeonKey, helper, roster, evolve, heroi
     end
   end
   for _, e in pairs(db.profile.collection) do
-    e.level = math.min(level, ns.Creatures[e.key].maxLevel)
+    local cap = ns.Creatures[e.key].maxLevel
+    if endgame and level > cap then e.limitBreak = math.min(10, math.ceil((level - cap) / 5) * 5) end -- #92
+    e.level = math.min(level, cap + (e.limitBreak or 0))
   end
   for _, k in ipairs(ns.DungeonOrder) do
     db.profile.dungeons[k] = db.profile.dungeons[k] or { clears = 0 }
@@ -400,7 +406,7 @@ local function setupDb(starter, level, dungeonKey, helper, roster, evolve, heroi
     -- so a main-stage row is still its dungeon's first clear (the boss drop, no materials) and plays as before.
     ns.Stages.markCleared(db.profile.dungeons[k], k)
   end
-  seeArrival(db.profile, { dungeon = dungeonKey, heroic = heroic })
+  seeArrival(db.profile, { dungeon = dungeonKey, heroic = heroic, endgame = endgame })
   return db
 end
 
@@ -526,6 +532,21 @@ local HEROIC_LEVELS_76 = { wailing_caverns = { 22, 24 } }
 -- #86: late recruits for both new dungeons. The Kobold and Peon squads bring earlier boss recruits.
 local LATE_DUNGEONS = { "razorfen_downs", "uldaman" }
 local LATE_RECRUIT = { murloc = "water_elemental", kobold = "mekgineer_thermaplugg", peon = "edwin_vancleef" }
+-- #92: append to either table so the existing rows keep their order and seeds.
+local function appendEndgame(heroicsOnly)
+  for _, dungeon in ipairs({ "sunken_temple", "blackrock_depths" }) do
+    for _, starter in ipairs({ "murloc", "kobold", "peon" }) do
+      local function add(level, stage, heroic)
+        CONFIGS[#CONFIGS + 1] = { starter = starter, dungeon = dungeon, stage = stage, heroic = heroic,
+          level = level, helper = LATE_RECRUIT[starter], evolve = true, evolveAll = true, endgame = true }
+      end
+      if not heroicsOnly then
+        for _, st in ipairs(ns.Stages.list(dungeon)) do add(st.recommended, not st.main and st.key or nil) end
+      end
+      add(ns.Dungeons[dungeon].heroic.recommended, nil, true)
+    end
+  end
+end
 local HEROIC_ORDER = {}
 for _, d in ipairs(ns.DungeonOrder) do
   if not HEROIC_LEVELS_69[d] and not HEROIC_LEVELS_76[d] then HEROIC_ORDER[#HEROIC_ORDER + 1] = d end
@@ -556,6 +577,7 @@ if HEROIC then
         level = ns.Dungeons[dungeon].heroic.recommended, helper = LATE_RECRUIT[starter], evolve = true }
     end
   end
+  appendEndgame(true)
 elseif RANKED then
   for _, level in ipairs({ 19, 20, 21, 22 }) do
     for _, starter in ipairs({ "murloc", "kobold", "peon" }) do
@@ -865,6 +887,7 @@ else
         helper = helper, evolve = true, evolveAll = true, limit = 10 }
     end
   end
+  appendEndgame(false)
 end
 
 -- Extra configurations are opt-in so the normal balance table stays identical.
@@ -1095,13 +1118,13 @@ for _, cfg in ipairs(CONFIGS) do
     local nFloors = #floorList
     local bossFloors = {}
     -- "mini" = mid-dungeon bosses and elite floors (Revision 3: Westfall floor 4).
-    for f, spec in ipairs(floorList) do if spec.boss or spec.elite then bossFloors[f] = true end end
+    for f, spec in ipairs(floorList) do if spec.boss or spec.elite or spec.bossPool then bossFloors[f] = true end end -- #92
     for k = 1, RUNS do
       local seed = 1000 + k * 7919
       -- #67: a daily row arrives as a player of its `arrive` dungeon does (acfg), and its gates are cleared.
       local acfg = cfg.arrive and setmetatable({ dungeon = cfg.arrive }, { __index = cfg }) or cfg
       local db = setupDb(cfg.starter, cfg.level, acfg.dungeon, cfg.helper, cfg.roster, cfg.evolve, cfg.heroic, cfg.keep,
-        cfg.evolveAll)
+        cfg.evolveAll, cfg.endgame)
       -- #91: the endgame rows' members are limit-broken (`limit`: 5 or 10 levels over their rarity cap) and take the
       -- row's level up to that cap. The economy model's teams reach these dungeons a level or two under them with one
       -- break each, so a row at its level stands for a player who has trained to it.
@@ -1171,7 +1194,7 @@ for _, cfg in ipairs(CONFIGS) do
     for f = 1, nFloors do if died[f] then diedTxt[#diedTxt + 1] = "F" .. f .. ":" .. died[f] end end
     local tag = SHARD_N and ("@" .. string.format("%d", shardRow) .. "	") or ""
     local late = cfg.dungeon == "razorfen_downs" or cfg.dungeon == "uldaman" -- #86
-      or cfg.dungeon == "zul_farrak" or cfg.dungeon == "maraudon" -- #91
+      or cfg.dungeon == "zul_farrak" or cfg.dungeon == "maraudon" or cfg.endgame -- #91, #92
     print(tag .. pad(label, (cfg.daily or cfg.event) and math.max(configWidth, 50) or ((cfg.dungeon == "wailing_caverns" or late) and math.max(configWidth, 44)) or ((cfg.stage or cfg.zone) and math.max(configWidth, 40)) or configWidth) .. pad(string.format("%d", math.floor(wins / RUNS * 100 + 0.5)), 7)
       .. pad(wins > 0 and f1(turnSum / wins) or "-", 7)
       .. pad(wins > 0 and string.format("%d", percentile(winTurns, 0.25)) or "-", 6)

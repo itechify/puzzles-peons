@@ -116,7 +116,8 @@ end)
 T.test("contract: zones sort by level, after the chain, and the chain stays as it was", function()
   T.eq(ns.DungeonOrder, { "elwynn", "westfall", "ragefire", "deadmines", "shadowfang", "wailing_caverns", "blackfathom",
     "stockade", "razorfen_kraul", "gnomeregan", "scarlet_graveyard", "scarlet_library", "scarlet_armory", "scarlet_cathedral",
-    "razorfen_downs", "uldaman", "zul_farrak", "maraudon", "proving_grounds" }) -- #91: the endgame; #76: Wailing Caverns after Shadowfang, #77: the Kraul after the Stockade
+    "razorfen_downs", "uldaman", "zul_farrak", "maraudon", "sunken_temple", "blackrock_depths", "proving_grounds" })
+    -- #91, #92: the endgame; #76: Wailing Caverns after Shadowfang, #77: the Kraul after the Stockade
   local zones = Zones.order()
   for i = 2, #zones do
     T.ok(ns.Dungeons[zones[i]].recommended >= ns.Dungeons[zones[i - 1]].recommended, zones[i] .. " sorts by level")

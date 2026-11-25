@@ -2575,6 +2575,174 @@
       "icon": "princessTheradras",
       "npc": 12201,
       "display": 12292
+    },
+    {
+      "key": "atalai_priest",
+      "name": "Atal'ai Priest",
+      "icon": "atalai_priest",
+      "npc": 5269,
+      "display": 4776
+    },
+    {
+      "key": "atalai_deathwalker",
+      "name": "Atal'ai Deathwalker",
+      "icon": "atalai_deathwalker",
+      "npc": 5271,
+      "display": 4773
+    },
+    {
+      "key": "atalalarion",
+      "name": "Atal'alarion",
+      "icon": "atalalarion",
+      "npc": 8580,
+      "display": 7873
+    },
+    {
+      "key": "jammalan",
+      "name": "Jammal'an the Prophet",
+      "icon": "jammalan",
+      "npc": 5710,
+      "display": 6708
+    },
+    {
+      "key": "ogom",
+      "name": "Ogom the Wretched",
+      "icon": "ogom",
+      "npc": 5711,
+      "display": 6709
+    },
+    {
+      "key": "temple_weaver",
+      "name": "Weaver",
+      "icon": "temple_weaver",
+      "npc": 5720,
+      "display": 6375
+    },
+    {
+      "key": "dreamscythe",
+      "name": "Dreamscythe",
+      "icon": "dreamscythe",
+      "npc": 5721,
+      "display": 7553
+    },
+    {
+      "key": "hazzas",
+      "name": "Hazzas",
+      "icon": "hazzas",
+      "npc": 5722,
+      "display": 9584
+    },
+    {
+      "key": "morphaz",
+      "name": "Morphaz",
+      "icon": "morphaz",
+      "npc": 5719,
+      "display": 7975
+    },
+    {
+      "key": "shade_eranikus",
+      "name": "Shade of Eranikus",
+      "icon": "shade_eranikus",
+      "npc": 5709,
+      "display": 7806
+    },
+    {
+      "key": "avatar_hakkar",
+      "name": "Avatar of Hakkar",
+      "icon": "avatar_hakkar",
+      "npc": 8443,
+      "display": 8053
+    },
+    {
+      "key": "anvilrage_warden",
+      "name": "Anvilrage Warden",
+      "icon": "anvilrage_warden",
+      "npc": 8890,
+      "display": 8758
+    },
+    {
+      "key": "shadowforge_flame_keeper",
+      "name": "Shadowforge Flame Keeper",
+      "icon": "shadowforge_flame_keeper",
+      "npc": 9956,
+      "display": 9309
+    },
+    {
+      "key": "brd_bloodhound",
+      "name": "Bloodhound",
+      "icon": "brd_bloodhound",
+      "npc": 8921,
+      "display": 8180
+    },
+    {
+      "key": "gerstahn",
+      "name": "High Interrogator Gerstahn",
+      "icon": "gerstahn",
+      "npc": 9018,
+      "display": 8761
+    },
+    {
+      "key": "gorosh",
+      "name": "Gorosh the Dervish",
+      "icon": "gorosh",
+      "npc": 9027,
+      "display": 8760
+    },
+    {
+      "key": "grizzle",
+      "name": "Grizzle",
+      "icon": "grizzle",
+      "npc": 9028,
+      "display": 7873
+    },
+    {
+      "key": "eviscerator",
+      "name": "Eviscerator",
+      "icon": "eviscerator",
+      "npc": 9029,
+      "display": 523
+    },
+    {
+      "key": "okthor",
+      "name": "Ok'thor the Breaker",
+      "icon": "okthor",
+      "npc": 9030,
+      "display": 11538
+    },
+    {
+      "key": "plugger",
+      "name": "Plugger Spazzring",
+      "icon": "plugger",
+      "npc": 9499,
+      "display": 8652
+    },
+    {
+      "key": "hurley",
+      "name": "Hurley Blackbreath",
+      "icon": "hurley",
+      "npc": 9537,
+      "display": 8658
+    },
+    {
+      "key": "lord_incendius",
+      "name": "Lord Incendius",
+      "icon": "lord_incendius",
+      "npc": 9017,
+      "display": 1204
+    },
+    {
+      "key": "emperor_thaurissan",
+      "name": "Emperor Dagran Thaurissan",
+      "icon": "emperor_thaurissan",
+      "npc": 9019,
+      "display": 8807
+    },
+    {
+      "key": "princess_moira",
+      "name": "Princess Moira Bronzebeard",
+      "icon": "princess_moira",
+      "npc": 8929,
+      "display": 8705
     }
   ],
   "icons": {
@@ -2769,7 +2937,36 @@
     "tinkererGizlock": "inv_gizmo_03",
     "rotgrip": "inv_misc_monsterscales_13",
     "princessTheradras": "achievement_boss_princesstheradras",
-    "gemshardHeart": "inv_misc_gem_amethyst_02"
+    "gemshardHeart": "inv_misc_gem_amethyst_02",
+    "atalai_priest": "spell_shadow_corpseexplode",
+    "atalai_deathwalker": "ability_rogue_bloodyeye",
+    "atalalarion": "ability_warrior_victoryrush",
+    "jammalan": "spell_holy_searinglight",
+    "ogom": "spell_shadow_deathpact",
+    "temple_weaver": "spell_shadow_soothingkiss",
+    "dreamscythe": "spell_nature_wispsplode",
+    "hazzas": "spell_frost_freezingbreath",
+    "morphaz": "ability_creature_poison_02",
+    "shade_eranikus": "spell_shadow_shadesofdarkness",
+    "avatar_hakkar": "spell_shadow_bloodboil",
+    "anvilrage_warden": "inv_shield_05",
+    "shadowforge_flame_keeper": "spell_fire_fireball",
+    "brd_bloodhound": "ability_hunter_beastcall02",
+    "gerstahn": "spell_shadow_mindflay",
+    "gorosh": "ability_warrior_bladestorm",
+    "grizzle": "ability_warrior_punishingblow",
+    "eviscerator": "ability_rogue_eviscerate",
+    "okthor": "spell_arcane_blink",
+    "plugger": "inv_drink_05",
+    "hurley": "inv_cask_01",
+    "lord_incendius": "spell_fire_flameblades",
+    "emperor_thaurissan": "inv_hammer_08",
+    "princess_moira": "spell_holy_blessedlife",
+    "temple_seal": "inv_jewelry_amulet_05",
+    "imperial_seal": "inv_jewelry_ring_13",
+    "ember_of_incendius": "inv_misc_gem_bloodstone_01",
+    "sunken_temple": "spell_nature_spiritarmor",
+    "blackrock_depths": "spell_fire_lavaspawn"
   },
   "sounds": {
     "nagaAggro": "sound/creature/naga/nagaaggro.ogg",
@@ -2896,6 +3093,30 @@
     "tornFinMuckdweller": "#88: Cookie's display (1305) under its Hillsbrad name.",
     "gravelsnoutSurveyor": "#88: the Gravelsnout Surveyor's own display (774), already shipped for another kobold.",
     "colonelKurzen": "#88: humanmalewarriorheavy.m2, a new mesh (Kurzen's Compound). Framing and animations need a client check.",
-    "zul_farrak_maraudon": "#91: Zul'Farrak and Maraudon. Every enemy and recruit uses its own named Classic display (npc.json -> CreatureDisplayInfo). Celebras the Cursed and Celebras the Redeemed are two displays of one keeper model. Bly's crew is presentation: Raven and Murta fight on the double-cross floor with their own displays."
+    "zul_farrak_maraudon": "#91: Zul'Farrak and Maraudon. Every enemy and recruit uses its own named Classic display (npc.json -> CreatureDisplayInfo). Celebras the Cursed and Celebras the Redeemed are two displays of one keeper model. Bly's crew is presentation: Raven and Murta fight on the double-cross floor with their own displays.",
+    "atalai_priest": "#92: Atal'ai Priest (Classic ModelId1).",
+    "atalai_deathwalker": "#92: Atal'ai Deathwalker (Classic ModelId1).",
+    "atalalarion": "#92: Atal'alarion (Classic ModelId1).",
+    "jammalan": "#92: Jammal'an the Prophet (Classic ModelId1).",
+    "ogom": "#92: Ogom the Wretched (Classic ModelId1).",
+    "temple_weaver": "#92: Weaver (Classic ModelId1).",
+    "dreamscythe": "#92: Dreamscythe (Classic ModelId1).",
+    "hazzas": "#92: Hazzas (Classic ModelId1).",
+    "morphaz": "#92: Morphaz (Classic ModelId1).",
+    "shade_eranikus": "#92: Shade of Eranikus (Classic ModelId1).",
+    "avatar_hakkar": "#92: Avatar of Hakkar (Classic ModelId1).",
+    "anvilrage_warden": "#92: Anvilrage Warden (Classic ModelId1).",
+    "shadowforge_flame_keeper": "#92: Shadowforge Flame Keeper (Classic ModelId1).",
+    "brd_bloodhound": "#92: Bloodhound (Classic ModelId1).",
+    "gerstahn": "#92: High Interrogator Gerstahn (Classic ModelId1).",
+    "gorosh": "#92: Gorosh the Dervish (Classic ModelId1).",
+    "grizzle": "#92: Grizzle (Classic ModelId1).",
+    "eviscerator": "#92: Eviscerator (Classic ModelId1).",
+    "okthor": "#92: Ok'thor the Breaker (Classic ModelId1).",
+    "plugger": "#92: Plugger Spazzring (Classic ModelId1).",
+    "hurley": "#92: Hurley Blackbreath (Classic ModelId1).",
+    "lord_incendius": "#92: Lord Incendius (Classic ModelId1).",
+    "emperor_thaurissan": "#92: Emperor Dagran Thaurissan (Classic ModelId1).",
+    "princess_moira": "#92: Princess Moira Bronzebeard (Classic ModelId1)."
   }
 }

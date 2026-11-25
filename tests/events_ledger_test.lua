@@ -169,9 +169,9 @@ T.test("a run begun inside the window pays for that year after it closes, and ac
 end)
 
 T.test("the one-time Candle total does not count the events (they repeat yearly)", function()
-  T.eq(Stages.leadUpCount(), 44, "the chain's lead-up stages only") -- #76: Wailing Caverns adds 3, #77: Razorfen Kraul 3,
+  T.eq(Stages.leadUpCount(), 51, "the chain's lead-up stages only") -- #76: Wailing Caverns adds 3, #77: Razorfen Kraul 3,
   -- #85: the Scarlet Monastery 7 (two each in the Graveyard, the Library and the Cathedral, one in the Armory), #86: 6,
-  -- #91: 6 (Zul'Farrak's and Maraudon's three each)
+  -- #91: 6 (Zul'Farrak's and Maraudon's three each), #92: 7 (the Temple 3, Blackrock Depths 4)
   T.eq(ns.Zones.oneTimeCandles(), 56) -- #77: Durotar and the Barrens add 10; #88: the six zones for 25 to 40 add 25
   for _, dk in ipairs(Events.dungeons()) do
     T.ok(not ns.Zones.isZone(dk))

@@ -170,8 +170,15 @@ local HINTS = {
     end },
   { key = "scarlet_waiting", text = "An enemy at the back waits for its boss to fall. Until then it can't be hit and does not count down.",
     when = function(vm)
-      for _, e in ipairs(vm.enemies) do if not e.dead and e.waiting then return true end end
+      for _, e in ipairs(vm.enemies) do if not e.dead and e.waiting and e.key ~= "princess_moira" then return true end end
     end },
+  -- #92: the header keeps the next color or the countdown in view after the hint goes.
+  { key = "temple_statues", text = "Match Nature, then Frost, then Holy. Each statue needs its own turn.",
+    when = function(vm) return select(2, ns.UI.Data.endgameClock(vm)) == "statues" end },
+  { key = "temple_blood", text = "Match Heal to empty Hakkar's blood counter. When it fills, he strikes again.",
+    when = function(vm) return select(2, ns.UI.Data.endgameClock(vm)) == "blood" end },
+  { key = "depths_moira", text = "Moira heals Dagran when she joins. Defeat him before then and she'll stand down.",
+    when = function(vm) return select(2, ns.UI.Data.endgameClock(vm)) == "moira" end },
   { key = "scarlet_whirlwind", text = "Whirlwind hits three times when its countdown ends, then sets four orbs spinning. Shield or heal before it lands.",
     when = function(vm)
       for _, e in ipairs(vm.enemies) do if not e.dead and e.intent and e.intent.spin then return true end end
@@ -202,7 +209,8 @@ local HINTS = {
   { key = "curse", text = "Curse of the Worgen turns every Heal orb on the board to Shadow when its countdown reaches 0. Match your Heal orbs first.",
     when = function(vm)
       for _, e in ipairs(vm.enemies) do
-        if not e.dead and e.intent and e.intent.action == "convert" then return true end
+        -- #92: Siphon Flame converts Fire and has its own intent text.
+        if not e.dead and e.intent and e.intent.action == "convert" and e.intent.key ~= "temple_siphon_flame" then return true end
       end
     end },
   -- Board mechanics (Rising Water, Volatile Bombs): what they do, the first time either shows up.

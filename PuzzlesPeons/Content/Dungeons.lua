@@ -75,6 +75,7 @@ ns.DungeonOrder = { "elwynn", "westfall", "ragefire", "deadmines", "shadowfang",
   "scarlet_graveyard", "scarlet_library", "scarlet_armory", "scarlet_cathedral", -- #85
   "razorfen_downs", "uldaman", -- #86: after the Scarlet Cathedral (wave 9 integration)
   "zul_farrak", "maraudon", -- #91: the endgame after Uldaman (Content/ZulFarrakMaraudon.lua)
+  "sunken_temple", "blackrock_depths", -- #92: after Maraudon (wave 10 merge; Content/TempleDepths.lua)
   "proving_grounds" }
 
 -- Medal ids in display order, and their names.
@@ -587,7 +588,7 @@ ns.Dungeons = {
   -- Blackfathom still follows Shadowfang as before. Five floors of Shadowfang enemies: no new models or
   -- abilities. Every victory is scored (Core/Ranked.lua) and ranked; the scores are not tuned to the sim yet.
   proving_grounds = {
-    name = "The Proving Grounds", zone = "Stormwind", order = 19, -- #76, #77; #85, #86: after the Scarlet wings, the Downs and Uldaman; #91: after Maraudon (18)
+    name = "The Proving Grounds", zone = "Stormwind", order = 21, -- #76, #77; #85, #86: after the Scarlet wings, the Downs and Uldaman; #91, #92: after Blackrock Depths (20)
     recommended = 19,
     blurb = "A training yard where every recruit is timed and scored. Win to earn a rank from C up to S.",
     advice = "Your rank comes from your score: fewer turns, bigger combos, more damage dealt and HP left at the end.",

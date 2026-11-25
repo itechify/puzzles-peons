@@ -619,6 +619,7 @@ end
 local function advanceIfCleared(db, rng, events, now)
   local run = db.run
   if ns.Combat.alive(run) > 0 then return false end
+  if run.endgame and ns.TempleDepths.awaitingStatues(run, ns.Stages.floors(run)[run.floor]) then return false end -- #92
   local rw = ns.Stages.rewards(run) -- #64: the stage's floor rewards (the main stage's are the dungeon's)
   run.earned.xp = run.earned.xp + (rw.floorXp or 0)
   run.earned.gold = run.earned.gold + (rw.floorGold or 0)
@@ -689,6 +690,7 @@ local function settleEffects(db, rng, events, after, now)
   local run = db.run
   for _, ev in ipairs(after or {}) do events[#events + 1] = ev end
   ns.Combat.checkThresholds(run, events)
+  ns.TempleDepths.moira(run, events) -- #92: an active or supply can save Moira too.
   -- #85: a kill by an active or a supply can bring in a waiting enemy and changes the Scarlet zeal (no-ops elsewhere).
   ns.Combat.checkWaiting(run, events)
   ns.Combat.refreshZeal(run, events)
@@ -1017,6 +1019,7 @@ function Game.submitMove(db, path, now, opts)
   -- 2. attacks, 3. heal
   Combat.applyAttacks(run, summary, rng, events)
   Combat.checkThresholds(run, events)
+  ns.TempleDepths.moira(run, events, true) -- #92: the Emperor gets the last blow before Moira's deadline.
   -- #85: a waiting enemy steps in when the one it waits for has fallen, and the Scarlet zeal follows who is standing.
   -- Both are no-ops (no event, no RNG) in every other dungeon.
   Combat.checkWaiting(run, events)
@@ -1028,6 +1031,7 @@ function Game.submitMove(db, path, now, opts)
   -- the floor is being fought. After poison, so poison's 1 HP floor never undoes an explosion.
   Combat.tickStatuses(run, events)
   Combat.tickBoard(run, events, { floodOnly = Combat.alive(run) == 0 })
+  if run.hp > 0 then ns.TempleDepths.blood(run, res.combos, rng, events) end -- #92
   -- 5. enemies (not when an explosion already felled the team)
   if Combat.alive(run) > 0 and run.hp > 0 then
     Combat.enemyPhase(run, rng, events)

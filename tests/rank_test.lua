@@ -208,5 +208,5 @@ T.test("the rank milestones pay the 11 one-time Candles DESIGN.md counts", funct
   -- clears, eight medals, six lead-up stages).
   -- #91 adds 20 like #86 (Zul'Farrak and Maraudon).
   T.eq(tonumber(text:match("hold (%d+) Candles once")),
-    71 + 19 + 10 + 10 + 35 + 20 + 20 + ns.Daily.oneTimeCandles() + ns.Feats.candleTotal() + ns.Zones.oneTimeCandles())
+    71 + 19 + 10 + 10 + 35 + 20 + 20 + 21 + ns.Daily.oneTimeCandles() + ns.Feats.candleTotal() + ns.Zones.oneTimeCandles()) -- #92: 21
 end)

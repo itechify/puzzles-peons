@@ -64,12 +64,13 @@ T.test("#91: Uldaman opens Zul'Farrak and Zul'Farrak opens Maraudon, before the 
   for i, k in ipairs(ns.DungeonOrder) do order[k] = i end
   T.eq(order.zul_farrak, order.uldaman + 1)
   T.eq(order.maraudon, order.zul_farrak + 1)
-  T.eq(order.proving_grounds, order.maraudon + 1)
+  T.eq(order.sunken_temple, order.maraudon + 1) -- wave 10 merge: #92's Sunken Temple and Blackrock Depths follow
+  T.eq(order.proving_grounds, #ns.DungeonOrder)
   T.eq(ns.Dungeons.zul_farrak.order, order.zul_farrak)
   T.eq(ns.Dungeons.maraudon.order, order.maraudon)
   T.eq(ns.Dungeons.uldaman.unlock, "zul_farrak")
   T.eq(ns.Dungeons.zul_farrak.unlock, "maraudon")
-  T.eq(ns.Dungeons.maraudon.unlock, nil, "Maraudon ends the chain")
+  T.eq(ns.Dungeons.maraudon.unlock, "sunken_temple", "Maraudon opens the Sunken Temple (wave 10 merge)")
   local levels = {}
   for _, s in ipairs(Stages.list("zul_farrak")) do levels[#levels + 1] = s.recommended end
   for _, s in ipairs(Stages.list("maraudon")) do levels[#levels + 1] = s.recommended end
@@ -98,11 +99,11 @@ T.test("#91: a save past Uldaman finds Zul'Farrak open at its first stage, with 
   T.eq(Game.init(db).profile.dungeons.maraudon, { unlocked = true, clears = 0 })
 end)
 
-T.test("#91: Maraudon's main stage stays the Next goal until it is won, then the chain is done", function()
+T.test("#91: Maraudon's main stage stays the Next goal until it is won, then the Sunken Temple is next", function()
   local db = newDb()
   local p = db.profile
   for _, key in ipairs(ns.DungeonOrder) do
-    if key == "proving_grounds" then break end
+    if key == "sunken_temple" then break end -- wave 10 merge: Maraudon opens #92's Temple
     p.dungeons[key] = { unlocked = true, clears = key == "maraudon" and 0 or 1 }
     Stages.markCleared(p.dungeons[key], key)
   end
@@ -110,9 +111,10 @@ T.test("#91: Maraudon's main stage stays the Next goal until it is won, then the
   for _, entry in pairs(p.collection) do entry.level = 50 end
   local goal = Game.nextGoal(db)
   T.eq(goal.target, "maraudon")
-  T.eq(goal.text, "Clear Maraudon.")
+  T.eq(goal.text, "Clear Maraudon to open The Sunken Temple.")
   p.dungeons.maraudon.clears = 1
-  T.eq(ns.Goals.context(db).frontier, nil)
+  db = Game.init(db)
+  T.eq(ns.Goals.context(db).frontier.key, "sunken_temple")
 end)
 
 T.test("#91: the stairs start with the first wave and Bly's crew wears the trolls down without a kill", function()

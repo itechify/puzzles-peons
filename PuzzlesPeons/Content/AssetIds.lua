@@ -437,6 +437,30 @@ ns.AssetIds = {
         tinkererGizlock = { display = 7125, model = "character\\goblin\\male\\goblinmale.m2", scale = 1, icon = "interface\\icons\\inv_gizmo_03" }, -- CDI -> CMD; character\goblin\male\goblinmale.m2
         rotgrip = { display = 13589, model = "creature\\crocodile\\crocodile.m2", scale = 3, icon = "interface\\icons\\inv_misc_monsterscales_13" }, -- CDI -> CMD; creature\crocodile\crocodile.m2
         princessTheradras = { display = 12292, model = "creature\\tharazun\\tharazun.m2", scale = 2, icon = "interface\\icons\\achievement_boss_princesstheradras" }, -- CDI -> CMD; creature\tharazun\tharazun.m2
+        atalai_priest = { display = 4776, model = "character\\troll\\male\\trollmale_hd.m2", scale = 1, icon = "interface\\icons\\spell_shadow_corpseexplode" }, -- CDI -> CMD; character\troll\male\trollmale_hd.m2
+        atalai_deathwalker = { display = 4773, model = "character\\troll\\male\\trollmale_hd.m2", scale = 1, icon = "interface\\icons\\ability_rogue_bloodyeye" }, -- CDI -> CMD; character\troll\male\trollmale_hd.m2
+        atalalarion = { display = 7873, model = "creature\\trolldire\\trolldire.m2", scale = 2, icon = "interface\\icons\\ability_warrior_victoryrush" }, -- CDI -> CMD; creature\trolldire\trolldire.m2
+        jammalan = { display = 6708, model = "character\\troll\\male\\trollmale_hd.m2", scale = 1, icon = "interface\\icons\\spell_holy_searinglight" }, -- CDI -> CMD; character\troll\male\trollmale_hd.m2
+        ogom = { display = 6709, model = "character\\troll\\male\\trollmale_hd.m2", scale = 1, icon = "interface\\icons\\spell_shadow_deathpact" }, -- CDI -> CMD; character\troll\male\trollmale_hd.m2
+        temple_weaver = { display = 6375, model = "creature\\drake\\drake.m2", scale = 1.14999998, icon = "interface\\icons\\spell_shadow_soothingkiss" }, -- CDI -> CMD; creature\drake\drake.m2
+        dreamscythe = { display = 7553, model = "creature\\drake\\drake.m2", scale = 1.5, icon = "interface\\icons\\spell_nature_wispsplode" }, -- CDI -> CMD; creature\drake\drake.m2
+        hazzas = { display = 9584, model = "creature\\drake\\drake.m2", scale = 1.29999995, icon = "interface\\icons\\spell_frost_freezingbreath" }, -- CDI -> CMD; creature\drake\drake.m2
+        morphaz = { display = 7975, model = "creature\\drake\\drake.m2", scale = 1, icon = "interface\\icons\\ability_creature_poison_02" }, -- CDI -> CMD; creature\drake\drake.m2
+        shade_eranikus = { display = 7806, model = "creature\\dragon\\dragon.m2", scale = 0.800000012, icon = "interface\\icons\\spell_shadow_shadesofdarkness" }, -- CDI -> CMD; creature\dragon\dragon.m2
+        avatar_hakkar = { display = 8053, model = "creature\\skeletalserpent\\skeletalserpent.m2", scale = 2.5, icon = "interface\\icons\\spell_shadow_bloodboil" }, -- CDI -> CMD; creature\skeletalserpent\skeletalserpent.m2
+        anvilrage_warden = { display = 8758, model = "character\\dwarf\\male\\dwarfmale_hd.m2", scale = 1, icon = "interface\\icons\\inv_shield_05" }, -- CDI -> CMD; character\dwarf\male\dwarfmale_hd.m2
+        shadowforge_flame_keeper = { display = 9309, model = "character\\dwarf\\male\\dwarfmale_hd.m2", scale = 1, icon = "interface\\icons\\spell_fire_fireball" }, -- CDI -> CMD; character\dwarf\male\dwarfmale_hd.m2
+        brd_bloodhound = { display = 8180, model = "creature\\darkhound\\darkhound.m2", scale = 1, icon = "interface\\icons\\ability_hunter_beastcall02" }, -- CDI -> CMD; creature\darkhound\darkhound.m2
+        gerstahn = { display = 8761, model = "character\\human\\female\\humanfemale_hd.m2", scale = 1.20000005, icon = "interface\\icons\\spell_shadow_mindflay" }, -- CDI -> CMD; character\human\female\humanfemale_hd.m2
+        gorosh = { display = 8760, model = "character\\orc\\male\\orcmale_hd.m2", scale = 1, icon = "interface\\icons\\ability_warrior_bladestorm" }, -- CDI -> CMD; character\orc\male\orcmale_hd.m2
+        grizzle = { display = 7873, model = "creature\\trolldire\\trolldire.m2", scale = 2, icon = "interface\\icons\\ability_warrior_punishingblow" }, -- CDI -> CMD; creature\trolldire\trolldire.m2
+        eviscerator = { display = 523, model = "creature\\worgen\\worgen.m2", scale = 1.75, icon = "interface\\icons\\ability_rogue_eviscerate" }, -- CDI -> CMD; creature\worgen\worgen.m2
+        okthor = { display = 11538, model = "creature\\ogre\\ogremage.m2", scale = 2.5, icon = "interface\\icons\\spell_arcane_blink" }, -- CDI -> CMD; creature\ogre\ogremage.m2
+        plugger = { display = 8652, model = "character\\gnome\\male\\gnomemale_hd.m2", scale = 1, icon = "interface\\icons\\inv_drink_05" }, -- CDI -> CMD; character\gnome\male\gnomemale_hd.m2
+        hurley = { display = 8658, model = "character\\dwarf\\male\\dwarfmale_hd.m2", scale = 1, icon = "interface\\icons\\inv_cask_01" }, -- CDI -> CMD; character\dwarf\male\dwarfmale_hd.m2
+        lord_incendius = { display = 1204, model = "creature\\fireelemental\\fireelemental.m2", scale = 1.5, icon = "interface\\icons\\spell_fire_flameblades" }, -- CDI -> CMD; creature\fireelemental\fireelemental.m2
+        emperor_thaurissan = { display = 8807, model = "character\\dwarf\\male\\dwarfmale_hd.m2", scale = 1.20000005, icon = "interface\\icons\\inv_hammer_08" }, -- CDI -> CMD; character\dwarf\male\dwarfmale_hd.m2
+        princess_moira = { display = 8705, model = "character\\dwarf\\female\\dwarffemale_hd.m2", scale = 1, icon = "interface\\icons\\spell_holy_blessedlife" }, -- CDI -> CMD; character\dwarf\female\dwarffemale_hd.m2
         earthElemental = { display = 69, model = "creature\\elementalearth\\elementalearth.m2", scale = 1, icon = "interface\\icons\\spell_nature_earthelemental_totem" }, -- CDI -> CMD; creature\elementalearth\elementalearth.m2
         airElemental = { display = 5187, model = "creature\\airelemental\\airelemental.m2", scale = 1, icon = "interface\\icons\\spell_nature_invisibilitytotem" }, -- CDI -> CMD; creature\airelemental\airelemental.m2
         skeleton = { display = 158, model = "creature\\skeleton\\skeleton.m2", scale = 1, icon = "interface\\icons\\spell_shadow_raisedead" }, -- CDI -> CMD; creature\skeleton\skeleton.m2
@@ -867,6 +891,35 @@ ns.AssetIds = {
         rotgrip = "interface\\icons\\inv_misc_monsterscales_13", -- CASC file 134315
         princessTheradras = "interface\\icons\\achievement_boss_princesstheradras", -- CASC file 236432
         gemshardHeart = "interface\\icons\\inv_misc_gem_amethyst_02", -- CASC file 134075
+        atalai_priest = "interface\\icons\\spell_shadow_corpseexplode", -- CASC file 136133
+        atalai_deathwalker = "interface\\icons\\ability_rogue_bloodyeye", -- CASC file 132284
+        atalalarion = "interface\\icons\\ability_warrior_victoryrush", -- CASC file 132365
+        jammalan = "interface\\icons\\spell_holy_searinglight", -- CASC file 135972
+        ogom = "interface\\icons\\spell_shadow_deathpact", -- CASC file 136146
+        temple_weaver = "interface\\icons\\spell_shadow_soothingkiss", -- CASC file 136209
+        dreamscythe = "interface\\icons\\spell_nature_wispsplode", -- CASC file 136116
+        hazzas = "interface\\icons\\spell_frost_freezingbreath", -- CASC file 135840
+        morphaz = "interface\\icons\\ability_creature_poison_02", -- CASC file 132104
+        shade_eranikus = "interface\\icons\\spell_shadow_shadesofdarkness", -- CASC file 136194
+        avatar_hakkar = "interface\\icons\\spell_shadow_bloodboil", -- CASC file 136124
+        anvilrage_warden = "interface\\icons\\inv_shield_05", -- CASC file 134951
+        shadowforge_flame_keeper = "interface\\icons\\spell_fire_fireball", -- CASC file 135807
+        brd_bloodhound = "interface\\icons\\ability_hunter_beastcall02", -- CASC file 132162
+        gerstahn = "interface\\icons\\spell_shadow_mindflay", -- CASC file 462324
+        gorosh = "interface\\icons\\ability_warrior_bladestorm", -- CASC file 236303
+        grizzle = "interface\\icons\\ability_warrior_punishingblow", -- CASC file 132350
+        eviscerator = "interface\\icons\\ability_rogue_eviscerate", -- CASC file 132292
+        okthor = "interface\\icons\\spell_arcane_blink", -- CASC file 135736
+        plugger = "interface\\icons\\inv_drink_05", -- CASC file 132792
+        hurley = "interface\\icons\\inv_cask_01", -- CASC file 132620
+        lord_incendius = "interface\\icons\\spell_fire_flameblades", -- CASC file 135811
+        emperor_thaurissan = "interface\\icons\\inv_hammer_08", -- CASC file 133045
+        princess_moira = "interface\\icons\\spell_holy_blessedlife", -- CASC file 135876
+        temple_seal = "interface\\icons\\inv_jewelry_amulet_05", -- CASC file 133280
+        imperial_seal = "interface\\icons\\inv_jewelry_ring_13", -- CASC file 133355
+        ember_of_incendius = "interface\\icons\\inv_misc_gem_bloodstone_01", -- CASC file 134084
+        sunken_temple = "interface\\icons\\spell_nature_spiritarmor", -- CASC file 136094
+        blackrock_depths = "interface\\icons\\spell_fire_lavaspawn", -- CASC file 135819
     },
     textures = {
         dialogBorder = "interface\\dialogframe\\ui-dialogbox-border", -- CASC file 131072

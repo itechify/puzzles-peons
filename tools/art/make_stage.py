@@ -67,6 +67,9 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from stage.kit import save  # noqa: E402
 
+ENDGAME_SCENES = ["sunken_temple", "temple_statues", "temple_blood", "blackrock_depths", "depths_ring",
+                  "depths_tavern", "depths_lyceum", "depths_throne"]
+
 DUNGEONS = ["deadmines", "elwynn", "westfall", "shadowfang", "blackfathom", "gnomeregan", "proving_grounds", "ragefire",
             "stockade",
             # #70: the zones (Content/Zones.lua, Content/ZonesB.lua)
@@ -84,7 +87,7 @@ DUNGEONS = ["deadmines", "elwynn", "westfall", "shadowfang", "blackfathom", "gno
             # #91: the endgame, Zul'Farrak's desert city and Maraudon's crystal caves
             "zul_farrak", "maraudon",
             # #88: the zones for levels 25 to 40 (Content/ZonesC.lua, Content/ZonesD.lua)
-            "hillsbrad", "arathi", "stranglethorn", "ashenvale", "stonetalon", "thousand_needles"]
+            "hillsbrad", "arathi", "stranglethorn", "ashenvale", "stonetalon", "thousand_needles"] + ENDGAME_SCENES
 
 
 def wanted(key, only):
@@ -97,8 +100,11 @@ def jobs(only=()):
     out = []
     for key in DUNGEONS:
         if wanted(key, only):
-            mod = importlib.import_module("stage." + key)
-            out.extend((key, name, fn) for name, fn in mod.JOBS)
+            if key in ENDGAME_SCENES:
+                painters = importlib.import_module("stage.temple_depths").jobs(key)
+            else:
+                painters = importlib.import_module("stage." + key).JOBS
+            out.extend((key, name, fn) for name, fn in painters)
     return out
 
 
