@@ -1,0 +1,123 @@
+
+== kobold squad, plan 20x1, seed 1, 13 s a turn + 30 s a run, WoW play 0 Candles a day, spending on everything (SINKS=1)
+runs 435 (435 won, 0 lost), 4538 turns, 10.4 turns a run, 21.7 runs an hour
+chain first clears at: elwynn 0.13h, westfall 0.27h, ragefire 0.77h, deadmines 2.18h, shadowfang 4.82h, wailing_caverns 6.12h, blackfathom 7.54h, stockade 8.65h, razorfen_kraul 10.61h, gnomeregan 12.72h
+hour table (first clear of each main stage, play hours; target from DESIGN.md "Pacing targets"):
+    Elwynn and Westfall                  0.13 / 0.27    target 0 to 1   in
+    Ragefire Chasm                       0.77           target          
+    The Deadmines                        2.18           target 2 to 3   in
+    Shadowfang Keep                      4.82           target 4 to 6   in
+    Wailing Caverns                      6.12           target          
+    Blackfathom Deeps and the Stockade   7.54 / 8.65    target 6 to 9   in
+    Gnomeregan and Razorfen Kraul        12.72 / 10.61  target 9 to 13  in
+team of five fully awakened: 4.82 h; first member at its cap: 12.82 h; first limit break affordable: 12.82 h
+chain main stages, as the team arrived (stars*level, e = evolved):
+    elwynn       rec L1   team L 3.2 (2*L4 2*L3 1*L3 2*L3 3*L3, 0 plus points)  victory in 9 turns
+    westfall     rec L7   team L 6.0 (2*L6 2*L6 1*L6 2*L6 3*L6, 0 plus points)  victory in 9 turns
+    ragefire     rec L9   team L 8.0 (2*L8 2*L8 1*L8 2*L8 3*L8, 16 plus points)  victory in 13 turns
+    deadmines    rec L12  team L11.0 (2*L11 2*L11 1*L11 2*L11 3*L11, 66 plus points)  victory in 9 turns
+    shadowfang   rec L18  team L17.0 (4*L18e 3*L17e 2*L17e 3*L17e 3*L16, 234 plus points)  victory in 13 turns
+    wailing_caverns rec L20  team L19.0 (4*L19e 3*L19e 2*L19e 3*L19e 4*L19e, 308 plus points)  victory in 16 turns
+    blackfathom  rec L22  team L21.0 (4*L21e 3*L21e 2*L21e 3*L21e 4*L21e, 381 plus points)  victory in 9 turns
+    stockade     rec L24  team L23.0 (4*L24e 3*L23e 2*L23e 3*L23e 4*L22e, 449 plus points)  victory in 8 turns
+    razorfen_kraul rec L27  team L26.4 (4*L27e 3*L27e 2*L26e 3*L26e 4*L26e, 450 plus points)  victory in 16 turns
+    gnomeregan   rec L30  team L29.0 (4*L29e 3*L30e 2*L29e 3*L28e 4*L29e, 450 plus points)  victory in 10 turns
+wins by kind: chain main 10/10, chain stage 25/25, daily 20/20, farm 330/330, heroic 25/25, ranked 1/1, zone 24/24
+draws 48 (10 new, 38 duplicates, 7 three-star); trains 16; evolves 5; awakenings 16; plus points 450; limit breaks 2; released 443; quartermaster recruits 1, materials 274
+
+hour 1   gold   2599  candles   2  comm   0  idols   0  essences   0  | rank  9  team L 8.0  owned 44 (30 lines)  chain 3/11  runs  29 (0 lost)
+hour 2   gold   3312  candles   4  comm   1  idols   0  essences   2  | rank 15  team L10.2  owned 45 (39 lines)  chain 3/11  runs  53 (0 lost)
+hour 3   gold   5802  candles   2  comm   3  idols   1  essences   2  | rank 21  team L13.0  owned 80 (50 lines)  chain 4/11  runs  79 (0 lost)
+hour 4   gold   1753  candles   4  comm   0  idols   0  essences   0  | rank 26  team L15.2  owned 82 (61 lines)  chain 4/11  runs 106 (0 lost)
+hour 5   gold   8621  candles   1  comm   0  idols   1  essences   2  | rank 31  team L17.2  owned 106 (66 lines)  chain 5/11  runs 132 (0 lost)
+hour 6   gold   2136  candles   3  comm   1  idols   5  essences  27  | rank 34  team L19.0  owned 86 (66 lines)  chain 5/11  runs 152 (0 lost)
+hour 7   gold   4747  candles   0  comm   1  idols   7  essences   0  | rank 38  team L20.4  owned 75 (66 lines)  chain 7/11  runs 170 (0 lost)
+hour 8   gold  12661  candles   4  comm   0  idols  12  essences   2  | rank 42  team L21.8  owned 90 (66 lines)  chain 8/11  runs 190 (0 lost)
+hour 9   gold   8233  candles   4  comm   0  idols  13  essences  26  | rank 46  team L23.6  owned 83 (66 lines)  chain 9/11  runs 215 (0 lost)
+hour 10  gold   8510  candles   3  comm   1  idols  14  essences  71  | rank 50  team L25.4  owned 70 (66 lines)  chain 9/11  runs 237 (0 lost)
+hour 11  gold   9045  candles   4  comm   2  idols  17  essences  95  | rank 54  team L26.6  owned 72 (66 lines)  chain 10/11  runs 258 (0 lost)
+hour 12  gold   8229  candles   0  comm  37  idols  21  essences 122  | rank 58  team L28.4  owned 72 (66 lines)  chain 10/11  runs 278 (0 lost)
+hour 13  gold   3449  candles   3  comm  54  idols  27  essences 156  | rank 61  team L30.0  owned 77 (66 lines)  chain 11/11  runs 297 (0 lost)
+hour 14  gold   8129  candles   1  comm 176  idols  29  essences 179  | rank 65  team L30.8  owned 91 (66 lines)  chain 11/11  runs 318 (0 lost)
+hour 15  gold  32113  candles   0  comm 429  idols  34  essences 212  | rank 69  team L31.8  owned 88 (66 lines)  chain 11/11  runs 339 (0 lost)
+hour 16  gold  17818  candles   3  comm 607  idols  36  essences 239  | rank 72  team L33.0  owned 81 (66 lines)  chain 11/11  runs 357 (0 lost)
+hour 17  gold  11208  candles   0  comm 827  idols  38  essences 264  | rank 75  team L34.6  owned 88 (66 lines)  chain 11/11  runs 378 (0 lost)
+hour 18  gold   1418  candles   2  comm 1080  idols  42  essences 280  | rank 78  team L35.6  owned 81 (66 lines)  chain 11/11  runs 398 (0 lost)
+hour 19  gold  23843  candles   0  comm 1282  idols  47  essences 306  | rank 81  team L36.4  owned 85 (66 lines)  chain 11/11  runs 417 (0 lost)
+hour 20  gold  42098  candles   2  comm 1456  idols  50  essences 327  | rank 84  team L37.0  owned 82 (66 lines)  chain 11/11  runs 435 (0 lost)
+
+gold      in 353443  out 309955  held  43488
+    run: farm              +238905        
+    train                       +0 -172005
+    plus point                  +0  -87750
+    limit break                 +0  -46500
+    release                 +39600        
+    run: heroic             +26532        
+    run: chain main         +15095        
+    run: daily              +12080        
+    run: chain stage        +10207        
+    run: zone                +6794        
+    evolve                      +0   -3700
+    ledger                   +2250        
+    run: ranked              +1980        
+candles   in    242  out    240  held      2
+    draw                        +0    -240
+    run: heroic                +64        
+    run: chain main            +47        
+    run: daily                 +46        
+    run: zone                  +31        
+    run: chain stage           +29        
+    run: farm                  +18        
+    run: ranked                 +5        
+    ledger                      +2        
+comm      in   2673  out   1111  held   1562
+    release                  +2673        
+    quartermaster               +0   -1111
+idols     in     66  out     16  held     50
+    run: farm                  +53        
+    awaken                      +0     -16
+    run: heroic                 +4        
+    ledger                      +3        
+    run: chain main             +2        
+    run: daily                  +2        
+    run: zone                   +2        
+essences  in    795  out    468  held    327
+    plus point                  +0    -450
+    run: farm                 +388        
+    quartermaster             +274        
+    run: chain main            +35        
+    run: daily                 +33        
+    draw                       +23        
+    run: heroic                +23        
+    limit break                 +0     -15
+    evolve                      +6      -3
+    run: chain stage            +4        
+    ledger                      +3        
+    run: ranked                 +3        
+    run: zone                   +3        
+
+per hour (in / out):
+  hour  1: gold +7524/-4925   candles +42/-40   comm +0/-0   idols +5/-5   essences +34/-34
+  hour  2: gold +7603/-6890   candles +12/-10   comm +32/-31   idols +3/-3   essences +26/-24
+  hour  3: gold +13740/-11250   candles +18/-20   comm +10/-8   idols +3/-2   essences +39/-39
+  hour  4: gold +16741/-20790   candles +12/-10   comm +197/-200   idols +1/-2   essences +79/-81
+  hour  5: gold +19618/-12750   candles +17/-20   comm +152/-152   idols +5/-4   essences +69/-67
+  hour  6: gold +16010/-22495   candles +7/-5   comm +301/-300   idols +4/-0   essences +88/-63
+  hour  7: gold +15661/-13050   candles +22/-25   comm +84/-84   idols +2/-0   essences +36/-63
+  hour  8: gold +15554/-7640   candles +19/-15   comm +27/-28   idols +5/-0   essences +34/-32
+  hour  9: gold +22662/-27090   candles +15/-15   comm +188/-188   idols +1/-0   essences +74/-50
+  hour 10: gold +16477/-16200   candles +9/-10   comm +113/-112   idols +1/-0   essences +45/-0
+  hour 11: gold +17830/-17295   candles +11/-10   comm +9/-8   idols +3/-0   essences +24/-0
+  hour 12: gold +18774/-19590   candles +6/-10   comm +35/-0   idols +4/-0   essences +27/-0
+  hour 13: gold +17240/-22020   candles +8/-5   comm +17/-0   idols +6/-0   essences +34/-0
+  hour 14: gold +20180/-15500   candles +3/-5   comm +122/-0   idols +2/-0   essences +28/-5
+  hour 15: gold +23984/-0   candles +29/-30   comm +253/-0   idols +5/-0   essences +33/-0
+  hour 16: gold +18485/-32780   candles +3/-0   comm +178/-0   idols +2/-0   essences +27/-0
+  hour 17: gold +22080/-28690   candles +2/-5   comm +220/-0   idols +2/-0   essences +25/-0
+  hour 18: gold +21210/-31000   candles +2/-0   comm +253/-0   idols +4/-0   essences +26/-10
+  hour 19: gold +22425/-0   candles +3/-5   comm +202/-0   idols +5/-0   essences +26/-0
+  hour 20: gold +18255/-0   candles +2/-0   comm +174/-0   idols +3/-0   essences +21/-0
+  hour 21: gold +1390/-0   candles +0/-0   comm +106/-0   idols +0/-0   essences +0/-0
+
+awakenings still locked: 0 on the team, 78 in the whole collection; Idols held 50
+Candles earned 242, spent 240, held 2

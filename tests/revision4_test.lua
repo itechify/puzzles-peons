@@ -567,14 +567,20 @@ T.test("v4 -> v5: a v4 save mid-run is unchanged, finishes as a normal run, and 
   local m = Game.init(Util.deepCopy(saved))
   T.eq(m.version, Save.CURRENT)
   T.ok(Save.CURRENT >= 5, "v5 or later (Revision 5 adds v6)")
-  T.eq(m.profile, saved.profile, "the profile gains nothing until a Heroic win")
+  -- Wave 8: the v13 welcome (one Rested run) and the away page's caps marker are the only additions.
+  local want = Util.deepCopy(saved.profile)
+  want.tutorial.news_caps = true
+  want.adventurerRank.rest = math.min(3 * 8 * 3600, want.adventurerRank.rest + 8 * 3600)
+  T.eq(m.profile, want, "the profile gains nothing until a Heroic win")
   T.eq(m.run, saved.run, "the run is untouched")
   while m.run do winFloor(m) end
   local rw = m.lastResult
   T.eq(rw.result, "victory")
   T.eq(rw.heroic, nil)
   local d = ns.Dungeons.elwynn
-  T.eq(rw.xp, #d.floors * d.rewards.floorXp + d.rewards.bossXp, "x1 rewards")
+  local base = #d.floors * d.rewards.floorXp + d.rewards.bossXp
+  T.eq(rw.adventurerRank.rested, true, "wave 8: the migrated save's welcome Rested run")
+  T.eq(rw.xp, base + math.floor(base / 2), "x1 rewards, Rested's +50%")
   T.eq(m.profile.dungeons.elwynn.heroicClears, nil)
   T.eq(Game.heroicUnlocked(m, "elwynn"), true)
   T.ok(Game.startRun(m, "elwynn", 72, { heroic = true }))

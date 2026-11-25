@@ -8,6 +8,14 @@ local fmtInt = ns.Util.fmtInt
 
 local function net() return ns.HelperNet end
 local adventurerPick
+-- #82: the helper borrowed for the last run that had one ({ norm, key, name, from, source }), for "the same helper
+-- again". A borrow lasts one run: D.withRunHelper clears the pick when the run starts. Kept for the session only, like
+-- the roster it points into.
+local lastHelper
+
+-- #82: before a run starts Home asks which helper goes along (PAD asks before every dungeon), once the player has
+-- borrowed at least once. QA worlds switch the question off unless a scenario asks for it (lib.mjs, `helperAsk`).
+D.HELPER_ASK = true
 
 -- Helpers can be shown at all: the core has them, the client has addon messages, and the first Elwynn run is done
 -- (a borrowed helper is refused on the tutorial run).
@@ -115,6 +123,77 @@ function D.clearHelperPick()
   return true, "No helper for your next run. Slot 6 stays empty."
 end
 
+-- #82: starts a run with the picked helper and sends the helper home: start(record or nil) returns run, more. When the
+-- run starts, the pick is cleared (a borrow is for one run) and remembered as the last helper. Every run start goes
+-- through here (D.startRun, D.startDaily, D.startEvent), so no path can carry a stale pick into a second run.
+function D.withRunHelper(start)
+  local picked = pickedRecord()
+  local record = D.pickedHelperRecord()
+  local run, more = start(record)
+  if run and picked then
+    lastHelper = { norm = picked.norm, key = picked.key, name = D.name(picked.key), from = picked.name or picked.from,
+      source = picked.source }
+    local p = D.profile()
+    if p then
+      if type(p.tutorial) ~= "table" then p.tutorial = {} end
+      p.tutorial.helperBorrowed = true
+    end
+    D.clearHelperPick()
+  end
+  return run, more
+end
+
+-- #82: the last run's helper as a picker row (today's level and record), or nil when there was none or it has gone
+-- from the roster (a friend logged off). A wandering adventurer is the same helper when the same creature is on offer:
+-- the day's three are drawn for the furthest dungeon open, so a new frontier brings new lenders.
+function D.lastHelper()
+  if not (lastHelper and D.helpersOn()) then return nil end
+  for _, row in ipairs(D.helperList()) do
+    if row.key == lastHelper.key and (row.norm == lastHelper.norm
+      or (lastHelper.source == "adventurer" and row.source == "adventurer")) then return row end
+  end
+  return nil
+end
+
+-- #82: borrows the last run's helper again, at today's level. Returns true and the row, or false.
+function D.repickLastHelper()
+  if D.pickedHelper() then return false end
+  local row = D.lastHelper()
+  if not row then return false end
+  local ok = D.pickHelper(row.norm)
+  return ok and true or false, row
+end
+
+-- Wave 8: borrows the wandering adventurer on offer (today's lenders for the furthest dungeon open) whose leader skill
+-- suits the team best (Helpers.adventurerFit, the sim's own choice; the first on a tie), for the helper question when the
+-- last helper is no longer on offer. The balance targets assume such a helper in slot 6 (#62), so "Start run" should take
+-- one. Returns true and the row, or false.
+function D.pickBestAdventurer()
+  if D.pickedHelper() then return false end
+  local fit = ns.Helpers and ns.Helpers.adventurerFit
+  local best, bestFit
+  for _, row in ipairs(D.helperList()) do
+    if row.source == "adventurer" then
+      local f = fit and fit(D.profile(), { key = row.key, level = row.level, skill = row.skill, awoken = row.awoken }) or 0
+      if not bestFit or f > bestFit + 1e-9 then best, bestFit = row, f end
+    end
+  end
+  if not best then return false end
+  local ok = D.pickHelper(best.norm)
+  return ok and true or false, best
+end
+
+-- #82: does Home ask for a helper before this start? Only with helpers on, nothing picked yet, after the player has
+-- borrowed once (a player who never borrows is never asked), and never on the tutorial run.
+function D.helperAskDue()
+  if not D.HELPER_ASK or not D.helpersOn() or D.pickedHelper() or D.run() then return false end
+  local p = D.profile()
+  return type(p.tutorial) == "table" and p.tutorial.helperBorrowed == true
+end
+
+-- For tests: forget the last helper (a new session).
+function D.forgetLastHelper() lastHelper = nil end
+
 -- The creature this player shares: { uid, key, name, level, default } or nil.
 function D.sharedHelper()
   local Game, db = ns.Game, ns.db
@@ -214,14 +293,11 @@ function D.helperCardNote(entry)
     }
   end
   local n = fmtInt(count)
-  local guildOnly = count > 0
-  for _, helper in ipairs(list) do
-    if helper.source ~= "guild" then guildOnly = false; break end
-  end
   local offer = count == 0 and "Add a friend to ask for their helper."
     or (n .. (count == 1 and " helper available." or " helpers available."))
   return {
-    caption = count == 0 and (entry and "Helper" or "+ Helper") or (guildOnly and ("Guild (" .. n .. ")") or "Helpers"),
+    -- #82: one caption for an empty slot on every screen; the tooltip says how many are on offer.
+    caption = "Helper",
     color = count > 0 and "goldBright" or "gold",
     tip = "Helper slot",
     body = {

@@ -20,8 +20,9 @@ end
 
 T.test("rank curve crosses each boundary using the current run's base XP", function()
   local db, p = profile()
-  T.eq(R.threshold(10), 882)
-  T.eq(R.threshold(30), 6322)
+  -- #83: n x (50 + 90 x (n - 1)), n = rank - 1 (882 and 6,322 before).
+  T.eq(R.threshold(10), 6930)
+  T.eq(R.threshold(30), 74530)
   for rank = 2, 130 do
     p.adventurerRank.xp = R.threshold(rank) - 1
     local info = R.summary(p)
@@ -93,7 +94,7 @@ T.test("crossed milestones pay once, outside weekly caps, and unlock saved team 
   local result, events = finish(db, "defeat", 2 * R.threshold(30))
   T.eq(E.balance(db), 6)
   T.eq(p.economy.week.used.world, E.CAPS.world)
-  T.eq(result.adventurerRank, { from = 1, rank = 30, xp = 6322, rested = false, candles = 6, teams = 2, supplies = 1 })
+  T.eq(result.adventurerRank, { from = 1, rank = 30, xp = R.threshold(30), rested = false, candles = 6, teams = 2, supplies = 1 })
   local rankUp
   for _, ev in ipairs(events) do if ev.type == "rankUp" then rankUp = ev end end
   T.eq(rankUp, { type = "rankUp", from = 1, rank = 30, candles = 6, teams = 2, supplies = 1 })
@@ -126,7 +127,9 @@ T.test("legacy conversion uses distinct known clears, top five levels and extra 
   P.addCreature(p, "kobold_miner")
   db = G.init(db)
   local rank = R.summary(db.profile).rank
-  T.eq(p.adventurerRank.xp, 650 * 2 + 350 + 15 * 5 * 9 + 30)
+  -- The legacy EXP is counted on the v12 curve and moved onto #83's at the same rank and share (Rank.fromV12).
+  T.eq(p.adventurerRank.xp, (R.fromV12(650 * 2 + 350 + 15 * 5 * 9 + 30)))
+  T.eq(rank, select(2, R.fromV12(2355)))
   local log = E.summary(db).log
   T.eq(#log, 1)
   T.eq({ log[1].source, log[1].amount, log[1].detail }, { "rankWelcome", 3, tostring(rank) })
@@ -175,18 +178,20 @@ T.test("Welcome back counts a cleared dungeon once: v10's back-filled stage reco
   local withStages = G.init(ns.Util.deepCopy(db)) -- the stage records T.openStages wrote, as Save v10 back-fills them
   for _, prog in pairs(p.dungeons) do prog.stages = nil end
   local without = G.init(ns.Util.deepCopy(db))
-  local creatures = withStages.profile.adventurerRank.xp - 650
-  T.ok(creatures >= 0)
+  -- A kobold starter's four level-1 creatures add no legacy EXP, so the grant is the Elwynn clear's 650 alone (v12 units,
+  -- moved onto #83's curve by Rank.fromV12).
+  local creatures = 0
+  T.eq(withStages.profile.adventurerRank.xp, (R.fromV12(650 + creatures)))
   T.eq(without.profile.adventurerRank.xp, withStages.profile.adventurerRank.xp)
   -- A v9 save: the migration marks Elwynn's stages cleared and the grant still counts Elwynn once.
   db.version = 9
   local migrated = G.init(ns.Util.deepCopy(db))
   T.eq(migrated.profile.dungeons.elwynn.stages.northshire, { clears = 0, backfilled = true })
-  T.eq(migrated.profile.adventurerRank.xp, 650 + creatures)
+  T.eq(migrated.profile.adventurerRank.xp, (R.fromV12(650 + creatures)))
   -- Lead-up stages cleared without the main stage count nothing either.
   p.dungeons.elwynn.clears = 0
   p.dungeons.elwynn.stages = { northshire = { clears = 3 }, fargodeep = { clears = 1 } }
-  T.eq(G.init(ns.Util.deepCopy(db)).profile.adventurerRank.xp, creatures)
+  T.eq(G.init(ns.Util.deepCopy(db)).profile.adventurerRank.xp, (R.fromV12(creatures)))
 end)
 
 T.test("the rank milestones pay the 11 one-time Candles DESIGN.md counts", function()

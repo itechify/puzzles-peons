@@ -1,0 +1,90 @@
+runs=30 samples=160
+config                         win%   turns  p25   p50   floor  mini   boss   hpLeft  diedOn    
+murloc elwynn L1               100    7.2    6     7     1.2    -      3.5    95%     
+kobold elwynn L1               100    9.6    8     9     1.6    -      5.1    96%     
+peon elwynn L1                 100    7.9    6     7     1.4    -      3.6    94%     
+murloc westfall L7             100    9.1    7     8     1.4    1.8    3.1    82%     
+murloc+helper westfall L7      100    8.7    7     8     1.3    1.7    3.2    81%     
+kobold westfall L7             100    10.3   8     10    1.7    1.9    3.7    86%     
+kobold+helper westfall L7      100    8.7    7     7     1.5    1.9    2.6    95%     
+peon westfall L7               97     9.4    8     9     1.5    1.6    3.5    71%     F5:1
+peon+helper westfall L7        100    8.8    7     8     1.5    1.5    2.9    80%     
+murloc ragefire L9             67     12.2   9     12    1.6    2.9    3.5    69%     F3:1 F4:1 F5:8
+murloc+helper ragefire L9      93     10.9   9     12    1.3    2.5    3.4    80%     F3:1 F5:1
+kobold ragefire L9             70     14.1   9     14    2.0    3.2    4.1    72%     F3:1 F5:8
+kobold+helper ragefire L9      90     11.7   10    12    1.5    2.9    3.1    86%     F5:3
+peon ragefire L9               87     11.7   10    12    1.7    2.6    3.0    72%     F3:1 F4:1 F5:2
+peon+helper ragefire L9        100    11.2   9     12    1.5    2.6    3.0    74%     
+murloc deadmines L12           73     13.2   12    12    1.4    2.6    4.1    70%     F5:1 F6:7
+murloc+helper deadmines L12    90     11.3   9     12    1.3    2.3    3.0    71%     F6:3
+kobold deadmines L12           83     19.1   15    18    1.9    4.0    5.7    71%     F6:5
+kobold+helper deadmines L12    93     14.6   12    14    1.5    3.4    3.8    74%     F6:2
+peon deadmines L12             57     14.2   12    14    1.4    3.1    4.0    66%     F5:2 F6:11
+peon+helper deadmines L12      87     11.9   9     12    1.4    2.8    2.2    72%     F6:4
+murloc shadowfang L18          17     24.6   21    22    2.1    3.4    6.4    48%     F3:8 F4:1 F5:5 F6:11
+murloc+helper shadowfang L18   57     16.1   13    17    1.9    2.7    3.9    76%     F6:13
+murloc*+helper shadowfang L18  93     13.4   10    13    1.8    2.1    3.1    78%     F6:2
+kobold shadowfang L18          30     15.9   12    16    2.4    3.3    3.3    53%     F3:1 F4:2 F5:12 F6:6
+kobold+helper shadowfang L18   43     18.5   11    18    2.3    3.1    3.9    73%     F3:1 F5:10 F6:6
+kobold*+helper shadowfang L18  67     16.2   13    16    2.3    2.8    3.0    76%     F5:2 F6:8
+peon shadowfang L18            20     19.7   16    17    2.4    3.2    4.0    49%     F3:2 F4:2 F5:12 F6:8
+peon+helper shadowfang L18     53     15.9   14    15    2.2    2.8    2.8    65%     F3:2 F4:1 F5:8 F6:3
+peon*+helper shadowfang L18    70     13.0   12    13    1.9    2.3    2.7    71%     F4:1 F5:3 F6:5
+murloc wailing_caverns L20                  13     16.8   14    15    2.4    3.8    6.8    88%     F2:18 F4:5 F5:3
+murloc+helper wailing_caverns L20           53     17.9   13    18    2.3    3.7    6.1    86%     F2:5 F3:1 F4:7 F5:1
+murloc*+helper wailing_caverns L20          90     15.1   12    15    2.1    2.5    5.7    81%     F4:3
+kobold wailing_caverns L20                  3      19.0   19    19    3.9    4.6    8.0    63%     F2:19 F3:2 F4:5 F5:3
+kobold+helper wailing_caverns L20           20     21.2   18    18    3.5    4.1    5.7    85%     F2:15 F4:8 F5:1
+kobold*+helper wailing_caverns L20          83     19.2   16    22    3.4    3.9    5.1    81%     F2:2 F3:1 F4:2
+peon wailing_caverns L20                    3      23.0   23    23    3.1    4.6    6.0    100%    F2:23 F3:2 F4:3 F5:1
+peon+helper wailing_caverns L20             13     21.3   18    22    2.8    4.3    6.5    89%     F2:14 F4:7 F5:5
+peon*+helper wailing_caverns L20            80     16.3   14    16    2.2    3.4    5.1    75%     F2:3 F4:1 F5:2
+murloc blackfathom L22         7      21.0   20    20    2.4    4.3    4.5    38%     F2:13 F3:1 F4:9 F6:5
+murloc+helper blackfathom L22  37     19.3   15    18    1.9    3.4    5.1    77%     F2:5 F3:2 F4:6 F6:6
+murloc*+helper blackfathom L22 67     16.6   14    16    1.8    2.5    4.8    69%     F4:7 F6:3
+kobold blackfathom L22         10     36.7   17    42    2.9    6.0    8.7    67%     F2:19 F3:2 F4:4 F6:2
+kobold+helper blackfathom L22  27     20.4   15    17    2.4    4.1    4.0    86%     F2:12 F3:1 F4:6 F6:3
+kobold*+helper blackfathom L22 83     18.0   16    16    2.6    3.0    4.0    74%     F2:1 F3:1 F4:1 F6:2
+peon blackfathom L22           7      15.5   14    14    2.3    3.8    2.5    90%     F2:19 F3:3 F4:3 F6:3
+peon+helper blackfathom L22    30     18.3   16    16    2.0    3.2    4.8    60%     F2:13 F3:1 F4:4 F5:1 F6:2
+peon*+helper blackfathom L22   80     16.2   13    16    1.9    2.6    4.0    63%     F2:2 F4:1 F6:3
+murloc stockade L24            7      29.0   11    11    2.6    4.7    14.0   55%     F2:5 F3:14 F5:9
+murloc+helper stockade L24     47     15.5   12    14    2.0    3.5    5.2    67%     F3:7 F4:1 F5:8
+murloc*+helper stockade L24    80     12.5   10    12    1.8    2.6    3.6    68%     F3:2 F5:4
+kobold stockade L24            3      10.0   10    10    3.4    4.9    2.0    96%     F2:4 F3:18 F4:2 F5:5
+kobold+helper stockade L24     13     16.5   9     13    3.0    3.9    5.3    50%     F2:3 F3:15 F4:1 F5:7
+kobold*+helper stockade L24    73     17.4   16    16    2.9    3.2    4.8    63%     F3:5 F4:1 F5:2
+peon stockade L24              10     15.3   11    14    2.7    4.1    5.0    53%     F2:5 F3:18 F4:2 F5:2
+peon+helper stockade L24       27     16.0   10    14    2.2    3.5    4.6    68%     F3:8 F4:1 F5:13
+peon*+helper stockade L24      77     12.8   9     13    1.9    2.5    4.0    58%     F3:2 F5:5
+murloc razorfen_kraul L27      10     16.3   15    16    2.4    4.3    4.0    80%     F1:1 F2:10 F3:11 F4:3 F5:1 F6:1
+murloc*+helper razorfen_kraul L2773     16.6   12    17    1.9    3.0    3.4    77%     F4:6 F5:1 F6:1
+kobold razorfen_kraul L27      7      21.0   18    18    3.7    6.0    4.5    57%     F1:1 F2:14 F3:8 F4:2 F5:2 F6:1
+kobold*+helper razorfen_kraul L2773     25.0   22    26    2.9    4.1    6.2    96%     F4:3 F5:4 F6:1
+peon razorfen_kraul L27        0      -      -     -     3.1    4.9    -      -       F2:12 F3:13 F4:3 F5:1 F6:1
+peon*+helper razorfen_kraul L2773     18.5   15    18    2.0    3.3    3.7    79%     F3:3 F4:4 F5:1
+murloc gnomeregan L30          23     19.3   12    15    2.1    3.5    5.4    61%     F2:4 F3:1 F4:8 F5:2 F6:8
+murloc+helper gnomeregan L30   47     16.9   12    13    1.9    2.6    5.3    73%     F2:1 F4:2 F5:1 F6:12
+murloc*+helper gnomeregan L30  87     13.2   9     13    1.7    2.0    3.8    75%     F4:1 F6:3
+kobold gnomeregan L30          0      -      -     -     3.4    6.2    -      -       F2:22 F4:6 F5:1 F6:1
+kobold+helper gnomeregan L30   10     26.0   22    23    3.2    4.4    7.3    74%     F2:7 F3:1 F4:11 F5:2 F6:6
+kobold*+helper gnomeregan L30  63     21.5   17    22    2.9    3.5    5.6    56%     F2:2 F4:2 F5:4 F6:3
+peon gnomeregan L30            0      -      -     -     2.4    3.6    -      -       F2:17 F4:8 F6:5
+peon+helper gnomeregan L30     27     15.8   12    17    1.9    2.9    3.0    73%     F2:7 F4:6 F5:1 F6:8
+peon*+helper gnomeregan L30    73     14.0   13    14    1.8    2.3    3.5    66%     F2:1 F4:2 F5:1 F6:4
+murloc proving_grounds L19     97     15.0   12    15    2.8    3.4    3.4    83%     F3:1
+kobold proving_grounds L19     100    16.0   14    17    3.1    3.5    3.8    85%     
+peon proving_grounds L19       93     14.3   12    15    2.8    3.3    2.8    76%     F3:1 F5:1
+
+Swift medal: pooled turns of every win above (p25 is the suggested N; Content/Dungeons.lua medals.swift.turns)
+elwynn     wins=90   p10=5    p25=7    p50=8    current N=7
+westfall   wins=179  p10=7    p25=7    p50=9    current N=7
+ragefire   wins=152  p10=8    p25=10   p50=12   current N=10
+deadmines  wins=145  p10=9    p25=12   p50=13   current N=12
+shadowfang wins=135  p10=10   p25=12   p50=15   current N=12
+wailing_caverns wins=108  p10=12   p25=14   p50=16   current N=14
+blackfathom wins=104  p10=12   p25=15   p50=17   current N=15
+stockade   wins=101  p10=9    p25=12   p50=14   current N=12
+razorfen_kraul wins=71   p10=12   p25=15   p50=19   current N=15
+gnomeregan wins=99   p10=9    p25=13   p50=15   current N=13
+proving_grounds wins=87   p10=10   p25=13   p50=15   current N=-

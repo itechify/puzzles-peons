@@ -19,12 +19,13 @@ end)
 T.test("two paid limit breaks unlock five levels each and stop at ten",function()
   local db,uid,e=fixture(); local base=P.maxLevel(e.key)
   local ok,ev=G.limitBreak(db,uid); T.ok(ok)
-  T.eq(ev[1],{type="limitBreak",uid=uid,key=e.key,from=base,cap=base+5,cost=1000,item="nature_essence",count=5})
+  -- #80: half the XP of a level at the 1-star cap of 15 (12,620 since wave 8), rounded to 100; the second costs twice that.
+  T.eq(ev[1],{type="limitBreak",uid=uid,key=e.key,from=base,cap=base+5,cost=6300,item="nature_essence",count=5})
   T.eq(e.level,base); T.eq(P.levelCap(e),base+5)
   T.eq(select(2,G.limitBreak(db,uid)),"limitLevel")
   P.addXp(e,1000000); T.eq(e.level,base+5); T.eq(e.xp,0)
   T.ok(G.limitBreak(db,uid)); T.eq(P.levelCap(e),base+10)
-  T.eq(db.profile.gold,97000); T.eq(db.profile.items.nature_essence,985)
+  T.eq(db.profile.gold,100000-6300-12600); T.eq(db.profile.items.nature_essence,985)
   local before=ns.Util.deepCopy(db)
   T.eq(select(2,G.limitBreak(db,uid)),"limitMax"); T.eq(db,before)
   P.addXp(e,1000000); T.eq(e.level,base+10); T.eq(e.xp,0)
@@ -32,18 +33,19 @@ end)
 T.test("limit-broken training charges its own price and retains partial XP",function()
   local db,uid,e=fixture(); local base=e.level
   T.ok(G.limitBreak(db,uid)); e.xp=17
-  T.eq(G.trainCost(db,uid),200+40*base)
+  T.eq(G.trainCost(db,uid),math.floor(P.xpToNext(base)*P.TRAIN_GOLD_ABOVE_CAP/5+0.5)*5) -- #83: a gold per XP
   local gold=db.profile.gold
   local ok,ev=G.train(db,uid); T.ok(ok); T.eq(ev[1].level,base+1)
-  T.eq(e.xp,17); T.eq(db.profile.gold,gold-(200+40*base))
+  T.eq(e.xp,17); T.eq(db.profile.gold,gold-math.floor(P.xpToNext(base)*P.TRAIN_GOLD_ABOVE_CAP/5+0.5)*5)
   e.level=base+5; T.eq(select(2,G.train(db,uid)),"maxLevel")
 end)
 T.test("post-cap growth is one quarter of the original slope for evolved forms too",function()
   for _,key in ipairs({"timber_wolf","hogger_ascended","winter_wolf"}) do
     local c=ns.Creatures[key]; local e={key=key,level=c.maxLevel+10,limitBreak=10}
     for _,stat in ipairs({"hp","atk","rcv"}) do
-      local r=c[stat]
-      local expected=math.floor(r[2]+(r[2]-r[1])/(c.maxLevel-1)*0.25*10+0.5)
+      local r=c[stat]; local s=P.statLevel(key)
+      local top=r[1]+(r[2]-r[1])*((c.maxLevel-1)/(s-1))   -- #83: the cap's value on the stat range's slope
+      local expected=math.floor(top+(r[2]-r[1])/(s-1)*0.25*10+0.5)
       T.eq(P.entryStats(e)[stat],expected)
     end
     T.eq(P.stats(key,c.maxLevel+10),P.stats(key,c.maxLevel))

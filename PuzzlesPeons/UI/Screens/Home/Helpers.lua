@@ -192,9 +192,17 @@ local function createHelpers(f)
   shade.done = W.Button(box, {
     text = "Done", width = 86, height = 28,
     tooltip = "Done", tooltipBody = "Back to the dungeon list. The helper you borrowed goes with your next run.",
-    onClick = function() f:CloseHelpers() end,
+    onClick = function() if shade.runStart then f:HelperStartRun() else f:CloseHelpers() end end,
   })
   shade.done:SetPoint("BOTTOMRIGHT", -G, G + 2)
+  -- #82: asked before a run, the panel starts it. "No helper" goes without one in a click; Friends waits for Home.
+  shade.without = W.Button(box, {
+    text = "No helper", width = 80, height = FOOT_H, font = "small",
+    tooltip = "No helper", tooltipBody = "Start this run without a helper. Slot 6 stays empty.",
+    onClick = function() f:HelperStartRun(true) end,
+  })
+  shade.without:SetPoint("LEFT", shade.ask, "RIGHT", 6, 0)
+  shade.without:Hide()
 
   shade:SetScript("OnClick", function() f:CloseHelpers() end)
   shade:Hide()
@@ -241,14 +249,45 @@ local function addHelperMethods(f)
     panel.noteHeld = false
   end
 
-  function f:OpenHelpers()
+  -- start (optional, #82): the run to start once the helper is settled. The panel then asks "which helper for this
+  -- run?": the last run's helper is picked again at today's level (one click on Start run takes it), and the foot
+  -- offers "No helper" in Friends' place.
+  function f:OpenHelpers(start)
     local D = UI.Data
     if not D.helpersOn() then return end
     self:ClosePicker()
     self:CloseSupplies()
     if not self.helpers then self.helpers = createHelpers(self) end
+    local panel = self.helpers
+    panel.runStart = start
+    panel.title:SetText(start and "Helper for this run" or "Helpers")
+    panel.done:SetLabel(start and "Start run" or "Done")
+    panel.done:SetStyle(start and "primary" or "default")
+    panel.done:SetTip(start and "Start run" or "Done", start
+      and "Start the run with the helper you borrowed. It goes home after the run."
+      or "Back to the dungeon list. The helper you borrowed goes with your next run.")
+    panel.friends:SetShown(not start)
+    panel.without:SetShown(start ~= nil)
     W.Tooltip.Hide()
-    self.helpers:Show()
+    panel:Show()
+    if start then
+      local ok, row = D.repickLastHelper()
+      panel.noteHeld = true
+      if ok and row then
+        self:HelperNote("Same helper as last time: " .. row.name .. ", Lv " .. fmtInt(row.level) .. ". Start run takes it.", "good")
+      else
+        -- Wave 8: the last helper is not on offer (a new frontier brings new lenders): the wandering adventurer whose leader
+        -- skill suits the team best is picked, so "Start run" never goes without a helper by default. "No helper" still
+        -- starts without one.
+        local picked, adv = false, nil
+        if D.pickBestAdventurer then picked, adv = D.pickBestAdventurer() end
+        if picked and adv then
+          self:HelperNote("Your last helper is not on offer. Start run takes " .. adv.name .. ", Lv " .. fmtInt(adv.level) .. ".", "good")
+        else
+          self:HelperNote("Pick a helper for this run, or start without one.", "dim")
+        end
+      end
+    end
     self:RefreshHelpers()
     self:CoverTeamText()
   end
@@ -259,7 +298,26 @@ local function addHelperMethods(f)
       W.Tooltip.Hide()
       self.helpers:Hide()
     end
+    if self.helpers then self.helpers.runStart = nil end
     self:CoverTeamText()
+  end
+
+  -- #82: runs go(), asking for the helper first when that is due (UI.Data.helperAskDue).
+  function f:WithHelper(go)
+    if UI.Data.helperAskDue() and self.OpenHelpers then
+      self:OpenHelpers(go)
+    else
+      go()
+    end
+  end
+
+  -- #82: Start run (or No helper) in the panel asked before a run.
+  function f:HelperStartRun(without)
+    local panel = self.helpers
+    local go = panel and panel.runStart
+    if without then UI.Data.clearHelperPick() end
+    self:CloseHelpers()
+    if go then go() end
   end
 
   function f:OpenFriends()

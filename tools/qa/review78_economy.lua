@@ -2,10 +2,13 @@
 -- Game.* commits (the pure core, tests/loader.lua) with the balance sim's bot (tools/sim/sim.lua's path search and
 -- active-skill rules, copied here so the sim stays untouched).
 -- Usage: bash scripts/lua.sh tools/qa/review78_economy.lua [starter=kobold] [plan=10x1] [seed=1] [wowCandlesPerDay=0]
---   plan  "10x1" ten daily sessions of 1 hour, "5x2" five of 2 hours, "2x5" a weekend of two 5-hour sessions.
+--   plan  "<days>x<hours>": "10x1" ten daily sessions of 1 hour, "5x2" five of 2 hours, "2x5" a weekend of two 5-hour
+--         sessions (it starts on a Saturday), "20x1" twenty daily sessions of 1 hour (#83's long game).
 -- Env: TURN_S (seconds a turn takes a person, default 13: about 8 s to think and drag plus the 5 s the emulator
 --   walkthrough measured for the presentation), RUN_S (seconds between runs: Results and Home, default 30),
---   HOURS (default 10), SAMPLES (paths the bot tries per move, default 160).
+--   HOURS (default: the plan's days x hours), SAMPLES (paths the bot tries per move, default 160).
+-- #83: the report ends with the hour table, each chain dungeon's first clear against the long game's targets
+-- (DESIGN.md "Pacing targets"). Every run line carries the run's creature XP.
 -- The player's rules (one fixed, stated policy; no continues, no supplies):
 --   - every session: the Innkeeper's Ledger stamps, the Bounty Board is looked at;
 --   - a new creature fills an empty team slot (a 3-star takes slot 5 from a lower rarity);
@@ -19,10 +22,37 @@
 --   - the Proving Grounds once it opens, until it is cleared;
 --   - at the end of a session: spare copies are released, and Commendations buy the two stock recruits not owned.
 --   SINKS=1 adds limit breaks, training past the cap, Quartermaster materials and plus points everywhere (see below).
+--   Wave 8: Training comes first (up to the frontier dungeon's recommended level), then the choice; the chain is left for
+--   XP by the Next line's own rule (Goals.farBehind: more than a level under the frontier stage) and the stage farmed is
+--   the one its replay goal names (Goals.replayStage). GUIDED=1 plays only what the Next line says (no dailies, zones,
+--   Heroics or farming of its own). PROG="NAME=value;..." tries Progression numbers for this process only.
 local root = (arg and arg[0] or ""):gsub("[/\\]?tools[/\\]qa[/\\]review78_economy%.lua$", "")
 if root == "" then root = "." end
 local ns = assert(loadfile(root .. "/tests/loader.lua"))(root)()
 local Board, RNG, Combat, Game = ns.Board, ns.RNG, ns.Combat, ns.Game
+-- Tuning knob (#83): REC="stockade=25,gnomeregan=30" moves those dungeons' recommended levels (the main stage's and, by the
+-- same amount, its lead-up stages' and its Heroic's) for this process only, to try a level plan before content has it.
+for key, level in (os.getenv("REC") or ""):gmatch("([%a_]+)=(%d+)") do
+  local d = ns.Dungeons[key]
+  if d then
+    local shift = tonumber(level) - (d.recommended or 1)
+    d.recommended = tonumber(level)
+    for _, s in ipairs(d.stages or {}) do if s.recommended then s.recommended = s.recommended + shift end end
+    if d.heroic and d.heroic.recommended then d.heroic.recommended = d.heroic.recommended + shift end
+  end
+end
+
+-- Tuning knob (wave 8): PROG="XP_FLAT_TO=18;XP_EARLY=30,60,100;TRAIN_GOLD_EARLY=0.5" sets those ns.Progression fields
+-- (a list of numbers or one number) for this process only, to try a curve before Progression.lua has it.
+for name, value in (os.getenv("PROG") or ""):gmatch("([%a_]+)=([^;]+)") do
+  if value:find(",") then
+    local list = {}
+    for n in value:gmatch("[^,]+") do list[#list + 1] = tonumber(n) end
+    ns.Progression[name] = list
+  else
+    ns.Progression[name] = tonumber(value)
+  end
+end
 
 local STARTER = arg and arg[1] or "kobold"
 local PLAN = arg and arg[2] or "10x1"
@@ -30,13 +60,14 @@ local SEED = tonumber(arg and arg[3]) or 1
 local WOW = tonumber(arg and arg[4]) or 0
 local TURN_S = tonumber(os.getenv("TURN_S")) or 13
 local RUN_S = tonumber(os.getenv("RUN_S")) or 30
-local HOURS = tonumber(os.getenv("HOURS")) or 10
 local SAMPLES = tonumber(os.getenv("SAMPLES")) or 160
 local QUIET = os.getenv("QUIET") == "1"
 -- SINKS=1: the player who spends on everything the game sells. Limit breaks as soon as a team member is at its cap,
 -- training past the cap, Commendations turned into materials at the Quartermaster (one a purchase), and plus points
 -- on every stat of every team member while more than 1,500 gold is held.
 local SINKS = os.getenv("SINKS") == "1"
+-- GUIDED=1 (wave 8): the player who only follows the Next line (chooseGuided below).
+local GUIDED = os.getenv("GUIDED") == "1"
 
 ------------------------------------------------------------------------ the sim's bot (tools/sim/sim.lua)
 local DIRS = { { -1, -1 }, { 0, -1 }, { 1, -1 }, { -1, 0 }, { 1, 0 }, { -1, 1 }, { 0, 1 }, { 1, 1 } }
@@ -209,10 +240,14 @@ local bot = RNG.new(SEED * 7919 + 3)
 local runSeed = SEED * 100003
 local log = {}
 local function say(s) if not QUIET then print(s) end log[#log + 1] = s end
-local stats = { runs = 0, wins = 0, losses = 0, turns = 0, draws = 0, drawNew = 0, drawDup = 0, three = 0, trains = 0,
+local stats = { runs = 0, wins = 0, losses = 0, turns = 0, draws = 0, drawNew = 0, drawDup = 0, three = 0, trains = 0, trainClicks = 0,
   evolves = 0, awakens = 0, plus = 0, released = 0, bought = 0, bounties = 0, limit = 0, qmItems = 0, byKind = {} }
 local blocked = {}   -- [stage id] = team level at the last loss there
 local milestones = {}
+local clearedAt = {}  -- [dungeon] = play hours at its main stage's first clear
+-- #80: when the team was first fully awakened, when a team member first reached its cap, and when a capped one could
+-- first afford its limit break (materials and gold), in play hours.
+local awakenedAt, cappedAt, breakableAt
 local arrivals = {}
 
 local function teamLevel()
@@ -328,6 +363,7 @@ local function manage(clock, nextLevel)
     if not cost or p.gold < cost then break end
     track(db, "train", function() return Game.train(db, lowUid) end)
     stats.trains = stats.trains + 1
+    stats.trainClicks = stats.trainClicks + 1
   end
   if SINKS then
     -- Limit breaks, then levels past the cap.
@@ -389,10 +425,10 @@ local function manage(clock, nextLevel)
       end
     end
   end
-  -- A plus point on the leader with spare gold.
+  -- A plus point on the leader with spare gold (not GUIDED: the line suggests plus points only at the cap).
   local lead = p.teams[p.activeTeam][1]
   local g2 = 0
-  while p.gold > 1500 and g2 < 30 and Game.canAddPlus(db, lead, "atk") do
+  while not GUIDED and p.gold > 1500 and g2 < 30 and Game.canAddPlus(db, lead, "atk") do
     g2 = g2 + 1
     track(db, "plus point", function() return Game.addPlus(db, lead, "atk") end)
     stats.plus = stats.plus + 1
@@ -427,6 +463,8 @@ local function endSession(clock)
   end
 end
 
+-- Why the last choose() left the chain: "behind" (the line's rule), "lost" (it waits half a level after a loss), "done".
+local leaveWhy
 -- What to play next: { dungeon, stage (run key or nil), heroic, kind, level, id }.
 local function choose(clock)
   local p = db.profile
@@ -444,19 +482,26 @@ local function choose(clock)
       end
     end
   end
-  -- The chain's next stage.
+  -- The chain's next stage, unless the team is more than a level under it (wave 8: the Next line's "behind" rule,
+  -- Goals.farBehind, the same one that puts its replay goal on Home) or it just lost there.
   local frontier
   for _, key in ipairs(ns.DungeonOrder) do
     local d = ns.Dungeons[key]
     if ns.Profile.isUnlocked(p, key) and not d.ranked and not (p.dungeons[key] and (p.dungeons[key].clears or 0) > 0) then frontier = key; break end
   end
   local chain
+  local ctx = ns.Goals.context(db)
+  leaveWhy = frontier and nil or "done"
   if frontier then
     local s = ns.Stages.frontier(p, frontier)
     chain = { dungeon = frontier, stage = ns.Stages.runKey(s), kind = s.main and "chain main" or "chain stage",
       level = s.recommended or 1, id = frontier .. ":" .. tostring(s.key) }
     local lost = blocked[chain.id]
-    if tl >= chain.level - 1 and not (lost and tl < lost + 0.5) then return chain end
+    -- The rule on the model's own chain stage: the line has no frontier at the end of the chain (a dungeon whose clear
+    -- opens nothing new), and there the model still waits until the team is within a level.
+    local far = ctx.frontier and ns.Goals.farBehind(ctx) or (ctx.level < chain.level - 1)
+    if not far and not (lost and tl < lost + 0.5) then return chain end
+    leaveWhy = far and "behind" or "lost"
   end
   -- An open zone's next stage, at or under the team's level.
   for _, key in ipairs(ns.Zones.order()) do
@@ -487,14 +532,57 @@ local function choose(clock)
       end
     end
   end
-  -- XP: the best cleared main stage at or under the team's level; if none, the chain anyway.
-  local farm
+  -- XP (wave 8): the stage the Next line's replay goal names, the cleared chain stage with the best XP a minute at or
+  -- under the team's level (Goals.replayStage); if none, the chain anyway.
+  local farm = ns.Goals.replayStage(p, ctx.level)
+  if farm then
+    return { dungeon = farm.dungeon, stage = farm.runKey, kind = "farm", level = farm.recommended,
+      id = "farm:" .. farm.dungeon .. ":" .. farm.stage }
+  end
+  return chain
+end
+
+-- GUIDED=1 (wave 8): a player who does only what the Next line says. Between runs it follows train, evolve, awaken,
+-- limit break and plus point goals through Game.*; then it plays the stage the line names (a replay goal's stage, else
+-- the chain's next stage). No dailies, zones, Heroics or farming of its own: first clears and the line's advice.
+local function followLine(clock)
+  local p = db.profile
+  for _ = 1, 400 do
+    local g = Game.nextGoal(db, clock)
+    local ok
+    if g.kind == "train" then ok = track(db, "train", function() return Game.train(db, g.target) end)
+      if ok then stats.trains = stats.trains + 1; stats.trainClicks = stats.trainClicks + 1 end
+    elseif g.kind == "evolve" and g.ready then ok = track(db, "evolve", function() return Game.evolve(db, g.target) end)
+      if ok then stats.evolves = stats.evolves + 1 end
+    elseif g.kind == "awaken" then ok = track(db, "awaken", function() return Game.awaken(db, g.target) end)
+      if ok then stats.awakens = stats.awakens + 1 end
+    elseif g.kind == "limitBreak" then ok = track(db, "limit break", function() return Game.limitBreak(db, g.target) end)
+      if ok then stats.limit = stats.limit + 1 end
+    elseif g.kind == "plus" then ok = track(db, "plus point", function() return Game.addPlus(db, g.target, g.stat or "atk") end)
+      if ok then stats.plus = stats.plus + 1 end
+    end
+    if not ok then return g end
+  end
+  return Game.nextGoal(db, clock)
+end
+local function chooseGuided(clock)
+  local g = followLine(clock)
+  if g.kind == "replay" then
+    local s = ns.Stages.get(g.target, g.stage)
+    stats.replayGoals = (stats.replayGoals or 0) + 1
+    return { dungeon = g.target, stage = ns.Stages.runKey(s), kind = "replay", level = s and s.recommended or 1,
+      id = "replay:" .. g.target .. ":" .. tostring(g.stage) }
+  end
+  local p = db.profile
   for _, key in ipairs(ns.DungeonOrder) do
     local d = ns.Dungeons[key]
-    if not d.ranked and p.dungeons[key] and (p.dungeons[key].clears or 0) > 0 and (d.recommended or 1) <= tl + 1 then farm = key end
+    if ns.Profile.isUnlocked(p, key) and not d.ranked and not (p.dungeons[key] and (p.dungeons[key].clears or 0) > 0) then
+      local s = ns.Stages.frontier(p, key)
+      return { dungeon = key, stage = ns.Stages.runKey(s), kind = s.main and "chain main" or "chain stage",
+        level = s.recommended or 1, id = key .. ":" .. tostring(s.key) }
+    end
   end
-  if farm then return { dungeon = farm, kind = "farm", level = ns.Dungeons[farm].recommended, id = "farm:" .. farm } end
-  return chain
+  return nil
 end
 
 local function play(pick, clock)
@@ -519,9 +607,10 @@ local function play(pick, clock)
 end
 
 ------------------------------------------------------------------------ the sessions
-local days, perDay
-if PLAN == "2x5" then days, perDay = 2, 5 elseif PLAN == "5x2" then days, perDay = 5, 2 else days, perDay = 10, 1 end
-perDay = perDay * HOURS / 10
+local days, perDay = PLAN:match("^(%d+)x([%d%.]+)$")
+days, perDay = tonumber(days) or 10, tonumber(perDay) or 1
+local HOURS = tonumber(os.getenv("HOURS")) or days * perDay
+if HOURS < days * perDay then perDay = HOURS / days end
 -- 2026-11-24 is a Tuesday; a weekend plan starts on Saturday the 28th. Sessions start at 19:00 UTC, after the 15:00 reset.
 local function epoch(y, m, d, h)
   -- days from civil (Howard Hinnant), UTC
@@ -532,7 +621,7 @@ local function epoch(y, m, d, h)
   local doe = yoe * 365 + math.floor(yoe / 4) - math.floor(yoe / 100) + doy
   return (era * 146097 + doe - 719468) * 86400 + h * 3600
 end
-local day0 = PLAN == "2x5" and epoch(2026, 11, 28, 19) or epoch(2026, 11, 24, 19)
+local day0 = (days <= 2 and perDay >= 5) and epoch(2026, 11, 28, 19) or epoch(2026, 11, 24, 19)
 local marks = {}
 local function mark(label)
   local w = wallet(db)
@@ -565,9 +654,29 @@ for day = 1, days do
   Game.adventurerDay(db, math.floor(t0 / 86400), SEED)
   while sessionS < perDay * 3600 and playS < HOURS * 3600 do
     local c = clock()
-    local pick = choose(c)
+    -- Wave 8: train first (up to the frontier dungeon's recommended level, the one the Next line's Train goal reads), then
+    -- choose, since the "behind" rule asks whether a Train level is still affordable. GUIDED trains only as the line says.
+    local ctx0 = ns.Goals.context(db)
+    manage(c, (not GUIDED and ctx0.frontier and ctx0.frontier.recommended) or 1)
+    local pick
+    if GUIDED then pick = chooseGuided(c) else pick = choose(c) end
     if not pick then break end
-    manage(c, pick.level or 1)
+    -- The model and the line: why each farm run left the chain, and what the line said then. Behind the frontier stage the
+    -- line says replay (the same stage, counted when not); after a loss it says the stage (the model waits half a level).
+    if pick.kind == "farm" then
+      local why = leaveWhy or "other"
+      stats.farmWhy = stats.farmWhy or {}
+      stats.farmWhy[why] = (stats.farmWhy[why] or 0) + 1
+      local g = ns.Goals.replayGoal(db)
+      if g then
+        stats.replayGoals = (stats.replayGoals or 0) + 1
+        if not (g.target == pick.dungeon and ns.Stages.runKey(ns.Stages.get(g.target, g.stage)) == pick.stage) then
+          stats.replayDisagree = (stats.replayDisagree or 0) + 1
+        end
+      elseif why == "behind" then
+        stats.behindNoGoal = (stats.behindNoGoal or 0) + 1
+      end
+    end
     local before = wallet(db)
     local lvBefore = teamLevel()
     local arrivalNote
@@ -593,20 +702,39 @@ for day = 1, days do
       stats.byKind[pick.kind] = k
       k.n = k.n + 1
       local won = res.result == "victory"
-      if won and res.firstClear and pick.kind == "chain main" then milestones[#milestones + 1] = string.format("%s %.2fh", pick.dungeon, playS / 3600) end
+      if won and res.firstClear and pick.kind == "chain main" then
+        milestones[#milestones + 1] = string.format("%s %.2fh", pick.dungeon, playS / 3600)
+        clearedAt[pick.dungeon] = playS / 3600
+      end
       if won then stats.wins = stats.wins + 1; k.wins = k.wins + 1 else stats.losses = stats.losses + 1; blocked[pick.id] = lvBefore end
       if pick.kind == "daily" and won then db.profile._r78daily = pick.daily .. math.floor((c.now - 15 * 3600) / 86400) end
       if pick.kind == "daily" and not won then blocked["daily:" .. pick.daily .. ":" .. math.floor(c.now / 86400)] = true end
       if pick.kind == "heroic" and won then db.profile["_r78" .. pick.id] = true end
       local after = wallet(db)
-      say(string.format("  %5.2fh %-11s %-34s %-7s %2d turns  gold %+5d  candles %+d  idols %+d  ess %+d  -> team L%.1f",
-        playS / 3600, pick.kind, pick.id, res.result, turns, after.gold - before.gold, after.candles - before.candles,
+      say(string.format("  %5.2fh %-11s %-34s %-7s %2d turns  xp %5d  gold %+5d  candles %+d  idols %+d  ess %+d  -> team L%.1f",
+        playS / 3600, pick.kind, pick.id, res.result, turns, tonumber(res.xp) or 0, after.gold - before.gold, after.candles - before.candles,
         after.idols - before.idols, after.essences - before.essences, teamLevel()))
       -- What the team brought to each chain main stage, against the level the stage is tuned at.
       if pick.kind == "chain main" then
         arrivals[#arrivals + 1] = string.format("%-12s rec L%-2d  team L%4.1f (%s)  %s in %d turns", pick.dungeon, pick.level or 1,
           lvBefore, arrivalNote or "", res.result, turns)
       end
+    end
+    do
+      local p, full, n = db.profile, true, 0
+      for s = 1, 5 do
+        local uid = p.teams[p.activeTeam][s]
+        local e = uid and p.collection[uid]
+        if e then
+          n = n + 1
+          if not ns.Awoken.full(e) then full = false end
+          if e.level >= ns.Progression.levelCap(e) and ns.Progression.limitBonus(e) < ns.Progression.LIMIT_MAX then
+            cappedAt = cappedAt or playS / 3600
+            if not breakableAt and Game.canLimitBreak(db, uid) then breakableAt = playS / 3600 end
+          end
+        end
+      end
+      if full and n >= 5 and not awakenedAt then awakenedAt = playS / 3600 end
     end
     while playS >= nextMark * 3600 do mark("hour " .. nextMark); nextMark = nextMark + 1 end
   end
@@ -624,12 +752,42 @@ print(string.format("== %s squad, plan %s, seed %d, %d s a turn + %d s a run, Wo
 print(string.format("runs %d (%d won, %d lost), %d turns, %.1f turns a run, %.1f runs an hour", stats.runs, stats.wins, stats.losses, stats.turns,
   stats.turns / math.max(1, stats.runs), stats.runs / (playS / 3600)))
 print("chain first clears at: " .. table.concat(milestones, ", "))
+-- #83: the hour table. Each row is the hour its last dungeon's main stage was first cleared ("-" = not within HOURS).
+local HOUR_TARGETS = {
+  { "Elwynn and Westfall", { "elwynn", "westfall" }, 0, 1 },
+  { "Ragefire Chasm", { "ragefire" } },
+  { "The Deadmines", { "deadmines" }, 2, 3 },
+  { "Shadowfang Keep", { "shadowfang" }, 4, 6 },
+  { "Wailing Caverns", { "wailing_caverns" } },
+  { "Blackfathom Deeps and the Stockade", { "blackfathom", "stockade" }, 6, 9 },
+  { "Gnomeregan and Razorfen Kraul", { "gnomeregan", "razorfen_kraul" }, 9, 13 },
+}
+print("hour table (first clear of each main stage, play hours; target from DESIGN.md \"Pacing targets\"):")
+for _, row in ipairs(HOUR_TARGETS) do
+  local parts, last = {}, 0
+  for _, key in ipairs(row[2]) do
+    local h = clearedAt[key]
+    parts[#parts + 1] = h and string.format("%.2f", h) or "-"
+    last = (h and last) and math.max(last, h) or nil
+  end
+  local target = row[3] and string.format("%d to %d", row[3], row[4]) or ""
+  local verdict = ""
+  if row[3] and last then verdict = (last >= row[3] and last <= row[4]) and "in" or (last < row[3] and "early" or "late") end
+  print(string.format("    %-36s %-14s target %-8s %s", row[1], table.concat(parts, " / "), target, verdict))
+end
+local function hrs(h) return h and string.format("%.2f h", h) or "never" end
+print(string.format("team of five fully awakened: %s; first member at its cap: %s; first limit break affordable: %s",
+  hrs(awakenedAt), hrs(cappedAt), hrs(breakableAt)))
 print("chain main stages, as the team arrived (stars*level, e = evolved):")
 for _, a in ipairs(arrivals) do print("    " .. a) end
 local kinds = {}
 for k, v in pairs(stats.byKind) do kinds[#kinds + 1] = string.format("%s %d/%d", k, v.wins, v.n) end
 table.sort(kinds)
 print("wins by kind: " .. table.concat(kinds, ", "))
+local fw = stats.farmWhy or {}
+print(string.format("farm runs: %d behind the frontier stage, %d after a loss there, %d with the chain done; the line said replay before %d of them"
+  .. " (another stage %d times; behind with no replay goal %d times)%s", fw.behind or 0, fw.lost or 0, fw.done or 0, stats.replayGoals or 0,
+  stats.replayDisagree or 0, stats.behindNoGoal or 0, GUIDED and "; GUIDED: every replay run is the line's" or ""))
 print(string.format("draws %d (%d new, %d duplicates, %d three-star); trains %d; evolves %d; awakenings %d; plus points %d; limit breaks %d; released %d; quartermaster recruits %d, materials %d",
   stats.draws, stats.drawNew, stats.drawDup, stats.three, stats.trains, stats.evolves, stats.awakens, stats.plus, stats.limit, stats.released, stats.bought, stats.qmItems))
 print("")

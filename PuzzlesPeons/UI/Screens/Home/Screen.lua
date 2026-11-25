@@ -45,6 +45,7 @@ local function create(parent)
   local f = CreateFrame("Frame", nil, parent)
   f:SetAllPoints(parent)
   f:Hide()
+  HU.frame = f   -- #81: the away page's buttons reach Home through it
 
   f.header = W.Header(f, "Dungeons", INNER)
   f.header:SetPoint("TOPLEFT", G, -G)
@@ -192,14 +193,17 @@ local function create(parent)
   -- stage (optional, #64): a stage key from the stage list; the card's own Start plays the dungeon's current stage.
   function f:StartRun(key, heroic, stage)
     local D = UI.Data
-    local run, reason = D.startRun(key, heroic, stage)
-    if run then
-      UI.Show("battle")
-    else
-      self.message:Say(D.reason(reason))
-      W.Sound("error")
-      self:Refresh()
-    end
+    -- #82: the helper question first, when it is due (Home/Helpers.lua).
+    self:WithHelper(function()
+      local run, reason = D.startRun(key, heroic, stage)
+      if run then
+        UI.Show("battle")
+      else
+        self.message:Say(D.reason(reason))
+        W.Sound("error")
+        self:Refresh()
+      end
+    end)
   end
 
   addContractMethods(f)
@@ -274,7 +278,7 @@ local function create(parent)
         card.emptyTip, card.emptyTipBody = "Leader slot", "Empty. Pick a leader on the Team screen."
         card.extraTip = "Leader: its leader skill shapes the team. Click to open the Team screen."
       elseif slot == helperSlot then
-        card:SetCaption("+ Helper", "dim")
+        card:SetCaption("Helper", "dim")   -- #82: "Helper" until one is borrowed, then "Borrowed", as on Team
         card.emptyTip = "Helper slot"
         card.emptyTipBody = { D.HELPER_TIP, { D.HELPER_HOW, "dim" } }
         card.extraTip = D.HELPER_TIP
@@ -318,6 +322,8 @@ local function create(parent)
     -- skill that reaches one member or none with what it is for ("Works best with: Gnolls, Beasts.").
     -- Five lines between them: the leader's skill takes up to three, the helper's what is left.
     D.skillLines(team.leader, team.helper, preview, 5, 3)
+    -- #82: the one-time helper hint above the team already says what slot 6 is for; the line under it would repeat it.
+    if not preview.helper and D.helperHintDue() then team.helper:SetText("") end
   end
 
   function f:Refresh()
@@ -443,7 +449,9 @@ local function create(parent)
       local textH = W.TextHeight(nextBar.text, 2)
       -- A second line of text when the goal needs it and the strip has the room; otherwise the goal in
       -- fewer words (the tooltip always has the core's full sentence).
-      if textH > LINE and (tight or free < NEXT_H + LINE + gap + MESSAGE_H) then
+      -- #81: with the legend and the paragraph gone, the strip has the room more often; the gap under the line is
+      -- the first thing a second line may use.
+      if textH > LINE and (tight or free < NEXT_H + LINE + MESSAGE_H) then
         local short = goalShort(goal)
         if short then nextBar.text:SetText(Theme.Paint("gold", "Next: ") .. Theme.Paint("goldBright", short)) end
         textH = LINE
@@ -470,38 +478,10 @@ local function create(parent)
     self.message.autoClear = self.nextShared   -- a message in the goal line's place must give it back
     self:ShowNext()
 
-    -- What is left above the message line holds the medal legend, then the "pick a dungeon" paragraph.
-    local room = (y - floorY) - MESSAGE_H
-    local extras, extrasH = {}, 0
-    local function offer(fs, h)
-      local on = h > 0 and room - extrasH >= h + 6
-      fs:SetShown(on)
-      if on then
-        extras[#extras + 1] = { fs, h }
-        extrasH = extrasH + h + (#extras > 1 and 4 or 0)
-      end
-    end
-    local medals = D.medals(D.dungeonKey(D.dungeons()[1] or {}) or "")
-    local legend = {}
-    for i = 1, #medals do
-      legend[#legend + 1] = "|T" .. medals[i].icon .. ":12:12|t " .. Theme.Paint("text", medals[i].name)
-    end
-    self.legend:SetText(#legend > 0 and ("Medals:   " .. table.concat(legend, "   ") .. "   (each pays gold once)") or "")
-    -- Four names and the note can be too long for one line: the note goes first (every tooltip has it).
-    if #legend > 0 and (self.legend.GetStringWidth and self.legend:GetStringWidth() or 0) > INNER then
-      self.legend:SetText("Medals:   " .. table.concat(legend, "   "))
-    end
-    offer(self.legend, (#legend > 0 and not tight) and LINE or 0)
-    local hintH = W.TextHeight(self.hint, 3)
-    offer(self.hint, run == nil and hintH or 0)
-    local at = y - math.floor((room - extrasH) / 2)
-    for i = 1, #extras do
-      local fs, h = extras[i][1], extras[i][2]
-      fs:SetHeight(h)
-      fs:ClearAllPoints()
-      fs:SetPoint("TOP", self, "TOP", 0, at)
-      at = at - h - 4
-    end
+    -- #81 (review finding 11): the medals legend and the "Pick a dungeon" paragraph are gone from Home. Every medal's
+    -- tooltip names it, a new player cannot earn one for ten minutes, and the paragraph said what the cards say.
+    self.legend:Hide()
+    self.hint:Hide()
 
     self:RefreshTeam()
   end
@@ -537,13 +517,17 @@ local function show(f, what)
   focusList(f)
   -- The panel itself (it has an empty state): HelperCardClick would send an empty roster back to the Team screen.
   if what == "helpers" and f.OpenHelpers then f:OpenHelpers() end
+  -- #81: the first open after an update shows "While you were away" (UI/Away.lua) once; the Ledger waits for it to close.
+  local away = false
+  if ns.AwayUI then W.Safe(function() away = ns.AwayUI.Check() end) end
   -- #73: Home's first show of the WoW day stamps the Innkeeper's Ledger and opens its page (UI/Ledger.lua); Home repaints
   -- under the page, so the gold and supplies it paid show at once.
-  if ns.LedgerUI then W.Safe(function() if ns.LedgerUI.Check() then f:Refresh() end end) end
+  if ns.LedgerUI and not away then W.Safe(function() if ns.LedgerUI.Check() then f:Refresh() end end) end
 end
 
 local function hide(f)
   if ns.LedgerUI then ns.LedgerUI.Close() end -- #73
+  if ns.AwayUI and ns.AwayUI.IsShown() then ns.AwayUI.frame:Hide() end -- #81
   f.message:Clear()
   f:ClosePicker()
   f:CloseSupplies()

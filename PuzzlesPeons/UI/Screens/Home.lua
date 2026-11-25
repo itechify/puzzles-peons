@@ -101,6 +101,12 @@ HU.NEXT_H = NEXT_H
 HU.MESSAGE_H = MESSAGE_H
 HU.WELL = WELL
 HU.SUPPLY_BUTTON_W = SUPPLY_BUTTON_W
+-- #82: the Supplies button's left edge in the screen's own x, for `capacity` supply slots (Rank 20 adds the third).
+-- Screen.lua places the slots and the button from the same numbers; the "N more" tabs (List.lua) stop short of it.
+function HU.suppliesLeft(capacity)
+  local slots = math.max(1, capacity or 2)
+  return WIDTH - G - 74 - (slots - 1) * (WELL + 3) - WELL - 4 - SUPPLY_BUTTON_W
+end
 HU.PICK_H = PICK_H
 HU.PICK_W = PICK_W
 HU.PICK_ROW_GAP = PICK_ROW_GAP

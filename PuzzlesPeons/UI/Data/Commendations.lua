@@ -62,7 +62,7 @@ function D.quartermasterItems()
       (row.kind == "material" and "Evolution material" or "Unlocks one awakening")
     local reason = row.reason and D.commendationReason(row.reason)
     out[#out + 1] = { key = row.key, week = row.week, name = name, icon = icon, count = 1,
-      detail = detail, have = row.have, button = "Buy " .. fmt(row.price), enabled = row.enabled, reason = reason,
+      detail = detail, have = row.have, button = D.commendationAmount(row.price), buttonW = 116, enabled = row.enabled, reason = reason,
       buyTip = "Spend " .. D.commendationAmount(row.price) .. " for one " .. name .. ".",
       tip = { "Costs " .. D.commendationAmount(row.price) .. ".",
         row.week and "Boss stock changes Tuesday at 15:00 UTC." or detail .. "." } }

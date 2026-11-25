@@ -31,7 +31,7 @@ local function poster(parent, slot)
   local border = W.Line(f, "goldDim", 0.65)
   border:SetPoint("BOTTOMLEFT", 16, 42)
   border:SetPoint("BOTTOMRIGHT", -16, 42)
-  label(f, "1 Candle   100 Gold   1 Idol", "small", "text", 210, 16, -112)
+  label(f, "1 Candle   100 Gold   2 materials", "small", "text", 210, 16, -112) -- #80: materials, not an Idol
   f.status = label(f, "", "small", "goldBright", 100, WIDTH - 140, -112)
   f.status:SetJustifyH("RIGHT")
   return f
@@ -63,6 +63,19 @@ local function updateFeat(f, row)
 end
 
 local function refresh(f)
+  -- #81: each tab opens with its system (the board with Westfall, Feats with the first Feat); a closed one is locked
+  -- with its gate in the tooltip, and the screen shows the other.
+  local D = UI.Data
+  local boardOpen = D.systemOpen == nil or D.systemOpen("bounties")
+  local featsOpen = D.systemOpen == nil or D.systemOpen("feats")
+  f.boardTab:SetOn(boardOpen, D.systemGate and D.systemGate("bounties"))
+  f.featTab:SetOn(featsOpen, D.systemGate and D.systemGate("feats"))
+  if not boardOpen and featsOpen then f.feats = true end
+  if not featsOpen and boardOpen then f.feats = false end
+  if D.systemVisited then
+    D.systemVisited(f.feats and "feats" or "bounties")
+    if UI.RefreshNav then UI.RefreshNav() end
+  end
   f.boardTab:SetSelected(not f.feats)
   f.featTab:SetSelected(f.feats)
   f.board:SetShown(not f.feats)
@@ -124,4 +137,10 @@ local function create(parent)
   return f
 end
 
-ns.Screens.bounties = { create = create, show = refresh }
+-- which (optional, #81): "weekly" or "feats", the tab to open on (the away page's buttons).
+local function show(f, which)
+  if which == "feats" then f.feats = true elseif which == "weekly" then f.feats = false end
+  refresh(f)
+end
+
+ns.Screens.bounties = { create = create, show = show }

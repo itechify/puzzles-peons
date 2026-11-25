@@ -6,7 +6,7 @@ local ADDON, ns = ...
 local Save = {}
 ns.Save = Save
 
-Save.CURRENT = 12
+Save.CURRENT = 13
 
 Save.DEFAULT_SETTINGS = {
   sound = true,
@@ -249,6 +249,36 @@ Save.MIGRATIONS = {
       local prog = p.dungeons.wailing_caverns
       if type(prog) ~= "table" then prog = { clears = 0 }; p.dungeons.wailing_caverns = prog end
       prog.unlocked = true
+    end
+  end,
+
+  [13] = function(db)
+    -- v12 -> v13 (#83, the long game): creature XP and Adventurer Rank EXP move onto the new, slower curves. Every
+    -- creature keeps its level and the same share of the way to its next one (its XP on the old curve, 30 x level, is
+    -- rescaled to Progression.xpToNext). The rank keeps its number and its share of the way to the next rank, and the
+    -- Candle milestones that moved down to it are owed once (Rank.convertV12; Rank.repair pays them). Caps only rose, so
+    -- no level is lost and nothing else changes. A saved run plays on: its snapshot holds levels, not XP. A save with
+    -- no rank yet gets one from Rank.repair, which converts its legacy EXP the same way.
+    local p = db.profile
+    if type(p) ~= "table" then return end
+    if type(p.collection) == "table" then
+      for _, e in pairs(p.collection) do
+        local level, xp = type(e) == "table" and tonumber(e.level), type(e) == "table" and tonumber(e.xp)
+        if level and xp and xp == xp and xp > 0 and level >= 1 and level < math.huge then
+          level = math.floor(level)
+          local old = 30 * level
+          e.xp = math.floor(math.min(xp, old - 1) / old * ns.Progression.xpToNext(level))
+        end
+      end
+    end
+    if type(p.adventurerRank) == "table" then ns.Rank.convertV12(p.adventurerRank) end
+    -- Wave 8: a played save gets two one-time markers. restWelcome is one Rested run (Rank.repair adds it and clears the
+    -- marker, so it is paid once whatever the save's rank record looks like). tutorial.news_caps stays: the away page
+    -- (Onboarding.away) tells this save that the caps rose, and a save born on v13 never has it.
+    if p.starter ~= nil then
+      p.restWelcome = true
+      if type(p.tutorial) ~= "table" then p.tutorial = {} end
+      p.tutorial.news_caps = true
     end
   end,
 }

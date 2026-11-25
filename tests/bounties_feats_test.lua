@@ -70,7 +70,8 @@ T.test("rank, holy lineup, original leader, and turns use the resolved run facts
   T.eq({ rows[1].progress, rows[2].progress, rows[3].progress }, { 1, 1, 3 })
   T.eq(E.balance(db), 3)
   T.eq(reward.gold, 3 * B.GOLD)
-  T.eq(#reward.items, 3)
+  T.eq(#reward.items, 3 * B.MATERIALS) -- #80: each bounty pays materials of the leader's colour (an Idol before)
+  T.eq(reward.items[1], ns.Progression.leaderMaterial(db.profile))
   T.eq(ns.Progression.holyTeam(team), false)
   T.eq(ns.Progression.holyTeam({}), false)
 

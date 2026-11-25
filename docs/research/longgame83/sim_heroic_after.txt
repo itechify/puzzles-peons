@@ -1,0 +1,92 @@
+runs=30 samples=160
+config                         win%   turns  p25   p50   floor  mini   boss   hpLeft  diedOn    
+murloc+helper elwynn heroic L8 73     11.2   8     10    2.0    -      5.5    79%     F4:8
+kobold+helper elwynn heroic L8 100    18.2   12    17    2.4    -      11.4   79%     
+peon+helper elwynn heroic L8   60     15.1   12    13    2.4    -      8.7    62%     F4:12
+murloc+helper elwynn heroic L1093     10.7   8     9     1.9    -      5.3    81%     F4:2
+kobold+helper elwynn heroic L1097     15.8   10    17    2.2    -      9.9    83%     F4:1
+peon+helper elwynn heroic L10  73     15.7   12    15    2.2    -      9.2    68%     F4:8
+murloc+helper westfall heroic L1243     14.1   13    13    2.1    2.5    6.2    46%     F5:17
+murloc*+helper westfall heroic L1267     11.8   9     11    1.5    2.3    5.3    62%     F5:10
+kobold+helper westfall heroic L1253     16.0   12    13    2.4    3.1    7.3    42%     F5:14
+kobold*+helper westfall heroic L1277     14.7   12    14    1.7    2.4    7.2    52%     F5:7
+peon+helper westfall heroic L120      -      -     -     2.2    2.8    -      -       F5:30
+peon*+helper westfall heroic L1237     12.5   10    12    1.8    1.9    5.3    38%     F5:19
+murloc+helper westfall heroic L1460     13.7   12    13    1.9    2.6    6.2    53%     F5:12
+murloc*+helper westfall heroic L1487     12.2   10    12    1.5    2.2    5.6    53%     F5:4
+kobold+helper westfall heroic L1453     15.8   12    14    2.3    2.9    7.1    40%     F5:14
+kobold*+helper westfall heroic L1487     13.8   12    13    1.7    2.2    6.6    56%     F5:4
+peon+helper westfall heroic L140      -      -     -     2.1    2.5    -      -       F5:30
+peon*+helper westfall heroic L1457     13.1   12    13    1.8    1.8    6.1    30%     F5:13
+murloc+helper deadmines heroic L1627     16.1   14    15    1.8    3.7    5.0    54%     F3:4 F5:5 F6:13
+murloc*+helper deadmines heroic L1670     14.1   12    14    1.3    3.3    4.2    58%     F3:1 F5:2 F6:6
+kobold+helper deadmines heroic L1610     18.7   13    14    2.1    4.0    6.0    73%     F3:15 F4:2 F5:1 F6:9
+kobold*+helper deadmines heroic L1657     14.6   11    14    1.5    3.8    3.2    81%     F3:1 F6:12
+peon+helper deadmines heroic L160      -      -     -     2.0    3.1    -      -       F3:19 F5:3 F6:8
+peon*+helper deadmines heroic L1650     13.6   10    14    1.5    3.4    3.2    57%     F3:5 F5:4 F6:6
+murloc+helper deadmines heroic L1843     16.4   14    16    1.8    3.6    4.6    64%     F3:3 F5:7 F6:7
+murloc*+helper deadmines heroic L1880     14.4   12    14    1.3    3.2    4.1    65%     F3:1 F5:2 F6:3
+kobold+helper deadmines heroic L1823     20.0   14    18    2.1    4.3    4.5    71%     F3:14 F5:3 F6:6
+kobold*+helper deadmines heroic L1880     14.7   11    16    1.5    3.6    3.0    84%     F6:6
+peon+helper deadmines heroic L1810     14.0   10    14    2.0    2.9    2.7    69%     F3:20 F5:2 F6:5
+peon*+helper deadmines heroic L1857     13.0   10    14    1.6    3.4    2.4    64%     F3:3 F5:5 F6:5
+murloc+helper shadowfang heroic L2037     17.5   16    18    1.9    3.1    4.1    60%     F3:1 F5:3 F6:15
+murloc*+helper shadowfang heroic L2080     13.7   12    14    1.7    2.3    3.4    83%     F6:6
+kobold+helper shadowfang heroic L2027     13.0   11    13    2.3    3.0    2.6    76%     F3:5 F4:1 F5:8 F6:8
+kobold*+helper shadowfang heroic L2057     16.6   12    16    2.5    3.1    3.2    69%     F3:1 F6:12
+peon+helper shadowfang heroic L2027     15.5   12    15    2.3    2.9    3.4    56%     F3:4 F5:10 F6:8
+peon*+helper shadowfang heroic L2073     14.5   13    14    1.9    2.4    3.0    64%     F5:2 F6:6
+murloc+helper shadowfang heroic L2243     17.6   14    18    1.9    3.0    4.1    74%     F3:3 F5:2 F6:12
+murloc*+helper shadowfang heroic L2287     14.2   12    14    1.7    2.2    4.0    67%     F6:4
+kobold+helper shadowfang heroic L2233     15.6   12    14    2.3    3.1    3.3    62%     F3:2 F4:1 F5:9 F6:8
+kobold*+helper shadowfang heroic L2277     17.8   15    16    2.3    3.1    4.0    64%     F6:7
+peon+helper shadowfang heroic L2247     17.9   15    18    2.3    2.9    4.4    61%     F3:3 F5:8 F6:5
+peon*+helper shadowfang heroic L2257     13.6   12    14    1.9    2.4    3.1    64%     F3:1 F5:4 F6:8
+murloc+helper blackfathom heroic L2457     18.8   13    17    1.9    3.1    5.1    71%     F2:6 F3:1 F4:3 F5:1 F6:2
+murloc*+helper blackfathom heroic L2480     15.5   11    14    1.7    2.4    4.7    75%     F3:1 F4:4 F5:1
+kobold+helper blackfathom heroic L2430     22.8   17    21    2.4    4.3    5.0    70%     F2:7 F3:1 F4:8 F6:5
+kobold*+helper blackfathom heroic L2473     18.2   15    19    2.6    3.0    4.0    69%     F2:2 F4:3 F6:3
+peon+helper blackfathom heroic L2423     21.0   15    19    2.0    3.4    5.3    68%     F2:8 F3:3 F4:5 F5:1 F6:6
+peon*+helper blackfathom heroic L2453     15.0   12    14    1.8    2.5    3.6    70%     F2:2 F4:4 F6:8
+murloc+helper blackfathom heroic L2553     17.4   11    16    1.9    3.0    4.4    77%     F2:6 F3:1 F4:3 F6:4
+murloc*+helper blackfathom heroic L2573     14.8   12    14    1.7    2.3    4.5    74%     F4:6 F6:2
+kobold+helper blackfathom heroic L2527     24.4   17    21    2.4    4.4    5.1    56%     F2:7 F3:2 F4:7 F6:6
+kobold*+helper blackfathom heroic L2577     17.3   14    17    2.6    3.1    3.7    74%     F2:1 F3:1 F4:2 F6:3
+peon+helper blackfathom heroic L2517     16.4   14    18    2.0    3.2    4.0    76%     F2:7 F3:3 F4:4 F6:11
+peon*+helper blackfathom heroic L2573     15.0   13    14    1.8    2.4    3.9    63%     F2:2 F4:3 F6:3
+murloc+helper gnomeregan heroic L3143     16.3   13    17    1.9    2.7    4.2    65%     F2:1 F4:1 F5:2 F6:13
+murloc*+helper gnomeregan heroic L3170     12.9   9     14    1.8    2.1    3.6    77%     F5:1 F6:8
+kobold+helper gnomeregan heroic L313      23.0   23    23    3.2    4.2    4.0    12%     F2:8 F4:10 F5:5 F6:6
+kobold*+helper gnomeregan heroic L3157     21.4   18    22    2.9    3.6    5.4    60%     F2:1 F4:1 F5:3 F6:8
+peon+helper gnomeregan heroic L310      -      -     -     1.9    3.1    -      -       F2:10 F4:10 F5:1 F6:9
+peon*+helper gnomeregan heroic L3167     13.8   12    14    1.9    2.3    3.5    61%     F2:1 F4:2 F5:1 F6:6
+murloc+helper ragefire heroic L1417     9.2    8     8     1.9    3.3    2.4    75%     F3:11 F4:5 F5:9
+murloc*+helper ragefire heroic L1460     10.1   9     9     1.4    2.5    2.5    65%     F3:6 F5:6
+kobold+helper ragefire heroic L1423     12.4   10    12    2.3    2.9    3.3    70%     F3:14 F4:1 F5:8
+kobold*+helper ragefire heroic L1470     11.0   9     10    1.7    2.3    3.3    56%     F3:5 F5:4
+peon+helper ragefire heroic L1423     12.1   10    12    2.1    2.9    3.0    75%     F2:1 F3:12 F4:4 F5:6
+peon*+helper ragefire heroic L1447     9.6    8     9     1.5    2.2    2.4    59%     F3:7 F4:1 F5:8
+murloc+helper ragefire heroic L1623     12.0   8     12    1.8    3.4    3.3    67%     F3:6 F4:5 F5:12
+murloc*+helper ragefire heroic L1660     9.3    9     9     1.4    2.3    2.7    67%     F3:6 F5:6
+kobold+helper ragefire heroic L1630     13.2   10    12    2.0    3.3    3.1    52%     F3:11 F4:3 F5:7
+kobold*+helper ragefire heroic L1687     11.4   9     10    1.7    2.4    3.4    59%     F3:2 F5:2
+peon+helper ragefire heroic L1623     10.3   9     10    2.1    2.8    1.9    90%     F2:1 F3:15 F4:1 F5:6
+peon*+helper ragefire heroic L1660     10.1   8     9     1.6    2.2    2.6    53%     F3:5 F5:7
+murloc+helper stockade heroic L2650     13.5   12    13    1.9    3.0    3.7    82%     F2:1 F3:8 F4:1 F5:5
+murloc*+helper stockade heroic L2670     11.5   9     12    2.0    2.2    3.1    79%     F3:7 F5:2
+kobold+helper stockade heroic L2613     16.5   9     10    2.7    3.7    6.8    57%     F2:4 F3:19 F4:1 F5:2
+kobold*+helper stockade heroic L2647     15.8   15    16    2.9    2.7    4.1    92%     F3:11 F5:5
+peon+helper stockade heroic L2640     14.4   12    13    2.0    3.2    4.4    59%     F3:9 F4:2 F5:7
+peon*+helper stockade heroic L2670     11.7   10    12    1.8    2.2    3.5    79%     F3:7 F5:2
+murloc+helper wailing_caverns heroic L22    40     18.2   14    17    2.1    4.5    6.1    87%     F2:8 F3:3 F4:5 F5:2
+murloc*+helper wailing_caverns heroic L22   80     15.8   13    16    2.2    2.8    6.1    77%     F4:3 F5:3
+kobold+helper wailing_caverns heroic L22    23     22.9   15    20    4.0    5.2    6.4    71%     F2:14 F3:1 F4:5 F5:3
+kobold*+helper wailing_caverns heroic L22   57     20.3   16    22    3.5    4.5    6.2    76%     F2:6 F3:3 F4:3 F5:1
+peon+helper wailing_caverns heroic L22      3      17.0   17    17    2.9    4.7    7.0    44%     F2:22 F3:2 F4:1 F5:4
+peon*+helper wailing_caverns heroic L22     53     17.7   14    18    2.7    3.7    5.6    74%     F2:4 F4:3 F5:7
+murloc+helper wailing_caverns heroic L24    47     18.9   15    17    2.0    4.6    6.5    83%     F2:7 F3:2 F4:4 F5:3
+murloc*+helper wailing_caverns heroic L24   87     15.2   13    15    2.1    3.0    5.8    85%     F5:4
+kobold+helper wailing_caverns heroic L24    27     23.6   15    24    4.2    4.8    5.9    71%     F2:14 F3:2 F4:3 F5:3
+kobold*+helper wailing_caverns heroic L24   73     20.8   16    22    3.4    4.7    6.0    81%     F2:2 F3:1 F4:1 F5:4
+peon+helper wailing_caverns heroic L24      7      21.0   15    15    2.9    4.4    6.0    100%    F2:20 F4:4 F5:4
+peon*+helper wailing_caverns heroic L24     67     17.2   14    16    2.6    3.6    5.3    65%     F2:3 F4:2 F5:5

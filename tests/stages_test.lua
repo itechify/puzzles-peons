@@ -247,11 +247,11 @@ T.test("nextGoal names the next stage of an open dungeon", function()
   T.eq(g.kind, "dungeon")
   T.eq(g.target, "elwynn")
   T.eq(g.stage, s.key)
-  T.eq(g.text, "Next stage: " .. s.name .. ", 1 of " .. #Stages.list("elwynn") .. " in Elwynn Forest.")
+  T.eq(g.text, s.name .. ", stage 1 of " .. #Stages.list("elwynn") .. " in Elwynn Forest.")
   T.openStages(db.profile)
   g = Game.nextGoal(db)
   T.eq(g.stage, nil)
-  T.eq(g.text, "Clear Elwynn Forest to unlock Westfall.")
+  T.eq(g.text, "Clear Elwynn Forest to open Westfall.")
 end)
 
 ------------------------------------------------------------------------ saves
@@ -303,6 +303,7 @@ T.test("a veteran's back-filled stage pays its first clear and 1 Candle on the f
   db.version = 9
   db = Game.init(Util.deepCopy(db))
   p = db.profile
+  p.adventurerRank.rest = 0 -- wave 8's one Rested run for a migrated save is not this test's subject (its XP is pinned)
   local list = Stages.list("elwynn")
   local s = list[1]
   local balance = Economy.balance(db)

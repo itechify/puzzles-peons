@@ -561,50 +561,27 @@ end)
 
 ------------------------------------------------------------------------ next goal
 
-T.test("nextGoal: evolve > gold > dungeon > medal > contract > none", function()
+T.test("nextGoal (#81): frontier > team evolve > medal > contract > none, and gold is never a goal by itself", function()
   local db = Game.init(nil)
-  T.eq(Game.nextGoal(db), { kind = "none", text = "" })
+  T.eq(Game.nextGoal(db), { kind = "none", text = "", source = "none" })
   Game.chooseStarter(db, "murloc"); T.openStages(db.profile)
   local p = db.profile
   local g = Game.nextGoal(db)
   T.eq(g.kind, "dungeon")
   T.eq(g.target, "elwynn")
   T.eq(g.unlocks, "westfall")
-  T.eq(g.text, "Clear Elwynn Forest to unlock Westfall.")
+  T.eq(g.text, "Clear Elwynn Forest to open Westfall.")
 
-  -- Gold: 300+ unspent and nothing bought in the last two runs.
-  p.gold = 299
-  T.eq(Game.nextGoal(db).kind, "dungeon")
-  p.gold = 300
-  g = Game.nextGoal(db)
-  T.eq(g.kind, "gold")
-  T.eq(g.gold, 300)
-  T.eq(g.target, nil)
-  T.ok(g.text:find("300 gold", 1, true) and g.text:find("Supplies", 1, true), g.text)
-  p.gold = 400
-  T.eq(Game.buySupply(db, "frost_oil"), true)
-  T.eq(Game.nextGoal(db).kind, "dungeon", "bought something just now")
-  p.nextRunId = p.nextRunId + 1
-  T.eq(Game.nextGoal(db).kind, "dungeon", "one run since")
-  p.nextRunId = p.nextRunId + 1
-  T.eq(Game.nextGoal(db).kind, "gold", "two runs since")
-
-  -- Evolve ready beats everything.
-  local leader = p.collection[1]
-  leader.level = P.evolveLevel(leader.key)
-  p.items.foe_reaper_core = 1
+  -- #81: no gold nag. The old line asked for 300 gold to be spent; now gold is spent through Train when the team is
+  -- under the frontier's level (Elwynn asks for level 1 here, so nothing to train for).
   p.gold = 5000
-  g = Game.nextGoal(db)
-  T.eq(g.kind, "evolve")
-  T.eq(g.target, 1)
-  T.eq(g.key, "murloc_tidehunter")
-  T.eq(g.text, "Murloc Tidehunter can evolve! Open Team to evolve it.")
-  p.items.foe_reaper_core = nil
+  T.eq(Game.nextGoal(db).kind, "dungeon")
   p.gold = 0
 
   -- Medal: every dungeon unlocked (#64: and its stages cleared), first missing medal in order.
   for _, k in ipairs(ns.DungeonOrder) do p.dungeons[k] = { unlocked = true, clears = 0 } end
   T.openStages(p)
+  for _, e in pairs(p.collection) do e.level = P.levelCap(e) end
   g = Game.nextGoal(db)
   T.eq(g.kind, "medal")
   T.eq(g.target, "elwynn")
@@ -613,6 +590,20 @@ T.test("nextGoal: evolve > gold > dungeon > medal > contract > none", function()
   g = Game.nextGoal(db)
   T.eq(g.medal, "restricted")
   T.eq(g.text, "Elwynn Forest medal Restricted: " .. ns.Dungeons.elwynn.medals.restricted.text .. ".")
+
+  -- A team evolution ready now comes before the medals.
+  local leader = p.collection[1]
+  leader.level = P.evolveLevel(leader.key)
+  p.items.foe_reaper_core = 1
+  p.gold = 5000
+  g = Game.nextGoal(db)
+  T.eq(g.kind, "evolve")
+  T.eq(g.source, "prepare", "Shadowfang is unplayed and the leader not evolved: the evolution prepares for it")
+  T.eq(g.target, 1)
+  T.eq(g.key, "murloc_tidehunter")
+  T.eq(g.text, "Murloc Tidehunter can evolve! Open Team to evolve it.")
+  p.items.foe_reaper_core = nil
+  p.gold = 0
 
   -- Contract once every medal is earned (contracts unlocked by a Westfall clear).
   for _, k in ipairs(ns.DungeonOrder) do p.medals[k] = { cleared = true, swift = true, restricted = true } end

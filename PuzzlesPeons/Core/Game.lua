@@ -522,6 +522,8 @@ local function finishRun(db, result, events, opts)
       if ev.type == "bounty" then
         rewards.gold = rewards.gold + ev.gold
         if ev.idols > 0 then rewards.items[#rewards.items + 1] = ns.Awoken.ITEM end
+        -- #80 (#83's block): a bounty pays materials of the leader's colour now; Results lists them with the run's items.
+        for _ = 1, (ev.item and ev.materials or 0) do rewards.items[#rewards.items + 1] = ev.item end
       end
     end
   end
@@ -1593,9 +1595,6 @@ function Game.setLoadout(db, list)
   return true
 end
 
-Game.GOAL_GOLD = 300          -- unspent gold worth a "Next:" nudge...
-Game.GOAL_RECENT_RUNS = 2     -- ...unless gold was spent within this many runs
-
 -- The active team's leader and its evolution: { uid, key, evolved, evolvesTo, ready, reason } or nil when
 -- slot 1 is empty. evolved = it is an evolved form; ready/reason come from Progression.canEvolve.
 function Game.leaderEvolution(db)
@@ -1634,101 +1633,10 @@ function Game.hardTarget(db)
   return nil
 end
 
--- "Evolve Orc Peon before Shadowfang Keep: it needs level 12 and 800 gold." Only when the leader is not
--- evolved, hard content is next, and its trophy is in the bag (the rest, level and gold, is in reach).
-local function evolvePrepGoal(db)
-  local lead = Game.leaderEvolution(db)
-  if not (lead and lead.evolvesTo and not lead.ready) then return nil end
-  local dungeon, heroic = Game.hardTarget(db)
-  if not dungeon then return nil end
-  local p = db.profile
-  local c = ns.Creatures[lead.key]
-  if c.evolveItem and (p.items[c.evolveItem] or 0) < 1 then return nil end
-  local needs = {}
-  local e = p.collection[lead.uid]
-  local level = ns.Progression.evolveLevel(lead.key)
-  if (e.level or 1) < level then needs[#needs + 1] = "level " .. fmtInt(level) end
-  if (p.gold or 0) < (c.evolveGold or 0) then needs[#needs + 1] = ns.Util.fmtThousands(c.evolveGold) .. " gold" end
-  if #needs == 0 then return nil end
-  local where = heroic and "Heroic runs" or ns.Dungeons[dungeon].name
-  return { kind = "evolve", ready = false, target = lead.uid, key = lead.key, dungeon = dungeon, heroic = heroic or nil,
-    text = "Evolve " .. c.name .. " before " .. where .. ": it needs " .. table.concat(needs, " and ") .. "." }
-end
-
--- The one "Next:" line for Home (Revision 3): { kind, text, target, ... }. target is a uid (evolve),
--- a dungeonKey (dungeon, medal) or nil. See docs/ARCHITECTURE.md for the priority order and extras.
-function Game.nextGoal(db)
-  local p = db.profile
-  if not p.starter then return { kind = "none", text = "" } end
-  -- 1. An evolution that is ready now.
-  for _, uid in ipairs(ns.Profile.uids(p)) do
-    local e = p.collection[uid]
-    local c = ns.Creatures[e.key]
-    if c and ns.Progression.canEvolve(p, e) then
-      return { kind = "evolve", ready = true, target = uid, key = e.key, text = c.name .. " can evolve! Open Team to evolve it." }
-    end
-  end
-  -- 1b. Hard content next (Shadowfang, or the Heroics once every dungeon is open) and the leader is not
-  -- evolved yet: what its evolution still needs (Revision 6).
-  local prep = evolvePrepGoal(db)
-  if prep then return prep end
-  -- 2. A pile of unspent gold.
-  local recent = p.lastSpend ~= nil and (p.nextRunId - p.lastSpend) < Game.GOAL_RECENT_RUNS
-  if p.gold >= Game.GOAL_GOLD and not recent then
-    return { kind = "gold", gold = p.gold,
-      text = ns.Util.fmtThousands(p.gold) .. " gold to spend: buy Supplies for your next run or train your team." }
-  end
-  -- 3. The next stage of an open dungeon (#64), or the next locked dungeon.
-  for _, key in ipairs(ns.DungeonOrder) do
-    local d = ns.Dungeons[key]
-    local stage = d and ns.Profile.isUnlocked(p, key) and ns.Stages.frontier(p, key) or nil
-    if stage and not stage.main then
-      return { kind = "dungeon", target = key, stage = stage.key, unlocks = d.unlock,
-        text = "Next stage: " .. stage.name .. ", " .. fmtInt(stage.index) .. " of " .. fmtInt(stage.count) .. " in " .. d.name .. "." }
-    end
-    local nxt = d and d.unlock and ns.Dungeons[d.unlock]
-    if nxt and ns.Profile.isUnlocked(p, key) and not ns.Profile.isUnlocked(p, d.unlock) then
-      return { kind = "dungeon", target = key, unlocks = d.unlock,
-        text = "Clear " .. d.name .. " to unlock " .. nxt.name .. "." }
-    end
-  end
-  -- 4. A missing medal, with its rule.
-  for _, key in ipairs(ns.DungeonOrder) do
-    if ns.Profile.isUnlocked(p, key) then
-      for _, m in ipairs(Game.dungeonMedals(db, key)) do
-        if not m.earned and m.id ~= "heroic" then -- Heroic medals are not a "Next:" goal (Revision 4)
-          return { kind = "medal", target = key, medal = m.id,
-            text = ns.Dungeons[key].name .. " medal " .. m.name .. ": " .. m.desc .. "." }
-        end
-      end
-    end
-  end
-  -- 4b. A score-ranked dungeon (Revision 9): the next rank to reach, once a scored win has set a best rank.
-  for _, key in ipairs(ns.DungeonOrder) do
-    local info = ns.Profile.isUnlocked(p, key) and Game.rankedInfo(db, key) or nil
-    if info and info.nextRank then
-      return { kind = "rank", target = key, rank = info.nextRank.id,
-        text = ns.Dungeons[key].name .. ": reach rank " .. info.nextRank.id .. " for " .. ns.Util.fmtThousands(info.nextRank.min) ..
-          " points. Your best is " .. ns.Util.fmtThousands(info.best) .. "." }
-    end
-  end
-  -- 5. The contract.
-  if Game.contractsUnlocked(db) then
-    local c = p.contract
-    if type(c) == "table" and c.key then
-      return { kind = "contract", contract = c.key, text = "Contract: " .. ns.Describe.contractLine(c) .. "." }
-    end
-    return { kind = "contract", text = "Pick a recruitment contract: win runs to recruit any creature." }
-  end
-  -- 6. Nothing left but collecting.
-  local owned, total = 0, 0
-  for key in pairs(ns.Creatures) do
-    if ns.Progression.contractable(key) then
-      total = total + 1
-      if ns.Profile.lineEntry(p, key) then owned = owned + 1 end
-    end
-  end
-  return { kind = "none", text = "Collection: " .. fmtInt(owned) .. " / " .. fmtInt(total) .. " creatures." }
+-- The one "Next:" line for Home: { kind, text, target, ..., source }. #81: the priority table lives in Core/Goals.lua
+-- (Goals.ORDER); `now` is the UI's clock, for the daily. See docs/DESIGN.md "The Next line".
+function Game.nextGoal(db, now)
+  return ns.Goals.next(db, now)
 end
 
 -- #73: the Innkeeper's Ledger (Core/Ledger.lua). Stamps today's line and pays it; `now` is the UI's clock. Returns the

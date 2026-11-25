@@ -112,6 +112,11 @@ local function updateContract(f)
     c:Hide()
     return 0
   end
+  -- #81: no locked line on a new player's Home for the twenty minutes before Westfall: the panel arrives when it opens.
+  if not unlocked then
+    c:Hide()
+    return 0
+  end
   local cur = unlocked and D.contract() or nil
   local state = (not unlocked) and "locked" or (cur and "active" or "none")
   c.state = state

@@ -1,6 +1,8 @@
 local ADDON, ns = ...
 -- #68: weekly posters use the same reset and cap bookkeeping as Candle earnings.
-local Bounties = { COUNT = 3, GOLD = 100 }
+-- #80: a bounty pays 1 Candle, GOLD and MATERIALS of the current leader's colour (Progression.leaderMaterial); it paid an
+-- Idol of Awakening in place of the materials before #80.
+local Bounties = { COUNT = 3, GOLD = 100, MATERIALS = 2 }
 ns.Bounties = Bounties
 
 local fallback = { "clear", "patrol", "combo" }
@@ -110,12 +112,16 @@ local function advance(db, row, spec, progress, events, now, reward)
   row.progress = math.min(spec.need, progress)
   if before >= spec.need or row.progress < spec.need then return end
   db.profile.gold = db.profile.gold + Bounties.GOLD
-  local idols = ns.Awoken.grant(db.profile, 1)
+  local item = ns.Progression.leaderMaterial(db.profile)
+  local before = item and (db.profile.items[item] or 0) or 0
+  if item then ns.Game.grantMaterial(db, item, Bounties.MATERIALS) end
+  local mats = item and ((db.profile.items[item] or 0) - before) or 0
   if reward then
     reward.gold = reward.gold + Bounties.GOLD
-    if idols > 0 then reward.items[#reward.items + 1] = ns.Awoken.ITEM end
+    for _ = 1, mats do reward.items[#reward.items + 1] = item end
   end
-  events[#events + 1] = { type = "bounty", id = row.id, gold = Bounties.GOLD, idols = idols }
+  events[#events + 1] = { type = "bounty", id = row.id, gold = Bounties.GOLD, idols = 0, item = mats > 0 and item or nil,
+    materials = mats }
   local clock = { now = type(now) == "table" and now.now or now, weekEnds = db.profile.bounties.ends }
   for _, ev in ipairs(ns.Economy.earn(db, "bounty", "bounty:" .. row.id, clock, { detail = row.id })) do
     events[#events + 1] = ev

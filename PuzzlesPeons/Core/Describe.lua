@@ -997,8 +997,9 @@ end
 function Describe.currencyLines(summary, now)
   local lines = {}
   local function add(text, kind) lines[#lines + 1] = { text = text, kind = kind } end
-  add("You earn Candles by playing WoW: kills that give experience, quests, new levels and areas, and bosses. " ..
-    "First clears, medals and your first win each day pay too.", "how")
+  -- #82: the addon's own sources first; in the first hours every Candle comes from them.
+  add("First clears, medals and your first win each day pay Candles. So does playing WoW: kills that give " ..
+    "experience, quests, new levels and areas, and bosses.", "how")
   if type(summary) ~= "table" then return lines end
   add("Next Candle from kills and quests: " .. fmtInt(summary.meter or 0) .. " / " .. fmtInt(summary.meterSize or 100), "meter")
   local caps = {}

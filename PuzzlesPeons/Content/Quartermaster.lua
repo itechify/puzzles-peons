@@ -9,7 +9,7 @@ ns.Quartermaster = {
     { item = "nature_essence", kind = "material", price = 4 },
     { item = "holy_essence", kind = "material", price = 4 },
     { item = "shadow_essence", kind = "material", price = 4 },
-    { item = "idol_of_awakening", kind = "awakening", price = 6 },
+    { item = "idol_of_awakening", kind = "awakening", price = 25 }, -- #80: Idols are scarce now (6 before)
   },
   rotation = {
     { item = "hogger", kind = "creature", price = 90, rotating = true },

@@ -94,7 +94,7 @@ T.test("#77: first-clear rewards stay available and the Kraul opens Gnomeregan",
       T.eq(p.items.razorflank_idol, nil)
     end
   end
-  T.eq({ xp, candles }, { 528, 6 })
+  T.eq({ xp, candles }, { 540 + 559 + 575 + 2600, 6 }) -- #83: the Kraul pays XP between the Stockade and Gnomeregan (528 before)
   T.eq(db.lastResult.unlocked, "gnomeregan")
   T.eq(p.items.razorflank_idol, 1)
   T.ok(p.medals[KRAUL].cleared)

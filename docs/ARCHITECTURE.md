@@ -161,6 +161,7 @@ profile = {
   dungeons = { [key] = { unlocked, clears, best, heroicClears, heroicBest } },
   claimed = { r12 = true },                                        -- run ids already paid out
   tutorial = { drag, active, target, helperHint, heroic_<modifier hint or key>, shadowfang, curse, veil, phased, ... },   -- UI-owned hint flags
+                                                                   -- (news_caps: set by save v13, read by Onboarding.away)
   pity = { [creatureKey] = misses },
   contract = nil | { key, progress, need = 3|5 },
   medals = { [dungeonKey] = { cleared, swift, restricted, heroic } },
@@ -194,7 +195,7 @@ settings = { sound, anim = "full"|"reduced"|"minimal", moveTime = "relaxed"|"sta
              reopenAfterCombat, scale, showDamageNumbers, toasts }  -- optional orbStyle = "icons" selects the icon fallback art
 ```
 
-### Save versions (`Core/Save.lua`, `Save.CURRENT = 12`)
+### Save versions (`Core/Save.lua`, `Save.CURRENT = 13`)
 `Save.migrate(db)` takes nil or any older version and returns a valid current db without wiping data; unknown fields are preserved, and a db from a
 newer build keeps its version and only gets what this build needs repaired. A shipped migration is never edited. Each one only adds optional fields:
 - v1: early builds kept profile fields at the top level and called the run `currentRun`; move them into `db.profile` / `db.run`.
@@ -255,6 +256,16 @@ newer build keeps its version and only gets what this build needs repaired. A sh
   else. v11 keeps its original successor for the Stockade (`gnomeregan`, hard-coded), so a pre-v11 save still gets the
   Stockade from an open Gnomeregan. Wave 7 runs both: a v11 save past Shadowfang and the Stockade finds Wailing Caverns
   (v12) and the Kraul (repair) open at their first stages (`tests/wave7_chain_test.lua`, `tools/qa/oldsaves.mjs` case `kraul`).
+- v13 (#83, the long game): the XP and Rank curves are slower. Every collection entry keeps its `level`; its `xp` (on the old
+  `30 x level` curve) is rescaled to the same share of `Progression.xpToNext(level)`. `profile.adventurerRank.xp` moves onto the
+  new curve at the same rank and share (`Rank.convertV12`, `Rank.fromV12`), and the optional `adventurerRank.owed` (a small
+  integer) records the Candle milestones the new table puts at or under that rank that the old one did not; `Rank.repair`
+  pays it once with the "Welcome back" grant and clears it. A save with no rank gets one from `legacyXp`, counted on the old
+  curve and converted the same way. Caps only rose (2 stars 30, 3 stars 40, 4 stars 50), so no level is lost. Wave 8: a played
+  save (it has a `starter`) also gets `profile.restWelcome = true`, which `Rank.repair` turns into one Rested run (`REST_RUN` on top
+  of `rest`, capped at three) and clears, and `profile.tutorial.news_caps = true`, which stays and gives the away page its
+  "Level caps rose" line (`tests/wave8_test.lua`). No other field changes; a run in progress plays on from its snapshot (`tests/longgame_test.lua`, `tools/qa/oldsaves.mjs` expects the
+  converted XP).
 
 ## Core/Game API (the commit layer; pure, takes `db`)
 
@@ -276,6 +287,9 @@ newer build keeps its version and only gets what this build needs repaired. A sh
 | `Game.clearTeam(db, i)` | `true` or `false, reason`: `"badTeam"`, `"inRun"`, `"lastTeam"`. Clearing the active team makes the nearest saved team active (the one before it first) |
 | `Game.restrictedCheck(db, dungeonKey, teamIdx?)` | `{ rule, need, met, offenders = {names} }` for a saved team (default: the active one), or nil when the dungeon has no Restricted medal |
 | `Game.trainCost(db, uid)` | `cost, catchUp` (nil at the cap). The UI must use this, not the one-argument `Progression.trainCost(level)` |
+| `Game.trainQuote(db, uid, levels?)` | #80, `Core/Upgrades.lua`: `{ from, to, levels, cost, catchUp, max }` for up to `levels` single Trains (nil = as many as the cap and the gold allow), each priced as `Game.train` would price it then; or `nil, "inRun" | "unknown" | "maxLevel"`. Changes nothing |
+| `Game.trainLevels(db, uid, levels?)` | #80: that quote in one commit: `true, { { type = "levelUp", uid, key, from, level, cost, levels, catchUp } }` or `false, reason` (also `"gold"` when not one level is affordable). The same gold and levels as the single Trains (`tests/longgame_test.lua`); XP toward the next level is kept, and clears at the cap |
+| `Game.capSinks(db, uid)` | #80: nil while the creature can still Train; at its cap, what gold buys next, in order: `{ kind = "limitBreak", item, count, have, gold, cap, can }` while a limit break is left, `{ kind = "plus", stat, gold, item, can }` while a plus point has room, `{ kind = "evolve", to, gold }`. Team's Train line (`UI.Data.trainCap`) reads it, and so does the Next line (wave 8: Goals `atCap` and `spend`) |
 | `Game.teamPreview(db, teamIdx?, opts?)` | `{ hp, rcv, members, leaderText, helper, helperName, helperText, helperSlot, helperUid, borrowed }` (default: the active team; `opts.helper` previews a borrowed helper in slot 6, else there is none) |
 | `Game.helperRecord(record)` | a helper record made safe for a run (`Helpers.sanitize`, plus `source` when it is a short lower-case word) or nil (#62) |
 | `Game.adventurerDay(db, day, seed?)` | stamps the UTC day the wandering adventurers are drawn for (the first stamp also sets the seed): `true, changed` or `false, "badDay"` (#62) |
@@ -284,7 +298,9 @@ newer build keeps its version and only gets what this build needs repaired. A sh
 | `Game.heroicUnlocked(db, key)` | true when the dungeon has a Heroic spec and `profile.medals[key].cleared` |
 | `Game.dungeonMedals(db, key)` | medals in `ns.MedalOrder`, plus `heroic` when the dungeon has one |
 | `Game.supplies(db)`, `Game.buySupply(db, key, n?)`, `Game.setLoadout(db, list)` | see Supplies |
-| `Game.nextGoal(db)` | `{ kind = "evolve"|"gold"|"dungeon"|"medal"|"contract"|"none", text, target, ... }`; an evolve goal has `ready` (false: the evolve-prep goal, with `dungeon`, `heroic`) |
+| `Game.nextGoal(db, now?)` | #81: `Goals.next(db, now)`: `{ kind = "evolve"|"train"|"replay"|"limitBreak"|"plus"|"awaken"|"draw"|"daily"|"dungeon"|"medal"|"rank"|"contract"|"none", text, target, source, ... }`; a replay goal has `stage`, `level`, `want` (wave 8); a limitBreak goal has `gold`, `item`, `cap`, a plus goal `gold`, `stat` (wave 8); an evolve goal has `ready` (false: the evolve-prep goal, with `dungeon`, `heroic`); `source` names the `Goals.ORDER` entry that gave it |
+| `Goals.ORDER`, `Goals.SOURCES`, `Goals.add(name, fn, before)`, `Goals.FIX_ORDER`, `Goals.addFix(name, fn, before)`, `Goals.context(db, now)` | the Next line's priority table (`Core/Goals.lua`, pure). A source is `fn(ctx) -> goal or nil`; `ctx = { db, p, now, team, level, frontier, behind }` |
+| `Onboarding.ready(name, db)`, `Onboarding.used(name, db)`, `Onboarding.gate(name)`, `Onboarding.away(db, now)`, `Onboarding.established(p)`, `Onboarding.AWAY` | #81 (`Core/Onboarding.lua`, pure): when the ledger, feats, bounties, quartermaster and daily open, and the away page's lines `{ id, text, action, target }` |
 | `Game.leaderEvolution(db)` | `{ uid, key, evolved, evolvesTo, ready, reason }` for the active team's slot 1, or nil |
 | `Book.entries(profile)` / `Book.groups(profile, mode)` / `Book.counts(profile)` / `Book.detail(profile, key)` / `Book.state(profile, key)` | the Creature Book (`Core/Book.lua`, pure reads): entries in book order (an unknown entry carries only `key`, `state`, `family`, `groups`), groups for `"all"`, `"family"` or `"dungeon"` as `{ id, name, total, seen, owned, entries }`, overall counts, and one creature's detail by state (seen: name, look, `places` in opened dungeons; owned: also `stats1`, `statsMax`, `maxLevel`, `active`, `leader`, `evolveNeeds`, `flavor`, `entry`, `ownedAs`). `Book.places(profile, key, unlockedOnly)` reads drop chances through `Describe.dungeonDrops` |
 | `Game.hardTarget(db)` | `dungeonKey, heroic`: the first `hard` dungeon (Shadowfang, Blackfathom, Gnomeregan) open and uncleared, else (every dungeon open) the first open Heroic not yet won; nil |
@@ -512,10 +528,13 @@ medals (medal gold goes to `profile.gold` but is not in `rewards.gold`); `reward
   and takes them from the bag only after every refusal has passed (it brings what the bag holds, in loadout order). Unused supplies return in `finishRun`.
 - **Defeat cause** (`rewards.recap.cause`, defeat only), judged from the floor the team fell on, in this precedence: `comboShield` (hits nullified on 2+ turns by one enemy), `absorb`, `bigHit`
   (one action >= 40% of max HP), `poison` (ticks >= 15% of max HP), `attrition`. `causeInfo` carries detail for the tip. `rewards.medalsMissed[i].met` says whether this run met that medal's own condition.
-- **`Game.nextGoal`** priority: an evolve ready, the evolve prep (Revision 6: `Game.hardTarget` is set, the leader has an evolution that is not ready and its trophy is in the bag;
-  the text names the missing level and gold), unspent gold (>= `Game.GOAL_GOLD` 300 with no gold spent in the last `GOAL_RECENT_RUNS` 2 runs), the next locked dungeon, a missing medal,
-  a score rank still to reach (Revision 9, kind `rank`, `Game.rankedInfo`), then the contract.
-  `target` is only a uid (evolve), a dungeon key, or nil. The Heroic medal is skipped.
+- **`Game.nextGoal`** priority (#81, `Core/Goals.lua`, DESIGN "The Next line"): prepare (the team is under the frontier dungeon's level, or hard content is next with an
+  unevolved leader: a ready team evolution, a replay for XP (wave 8, kind `replay`: the team averages more than a level under the frontier stage and nothing
+  else can be done now; `target` the dungeon, `stage` the stage key, the dungeon's own for its main stage; `Goals.farBehind(ctx)`, `Goals.replayStage(p,
+  level)`, `Goals.replayGoal(db)` for the economy model), the evolve prep with its missing level and gold, Train, at the cap (wave 8: a payable limit break,
+  then plus points at the final cap, from `Game.capSinks`), an Idol), a team evolution ready now, the frontier stage or dungeon, Candles for a draw, Idols or a payable limit break,
+  today's daily, a missing medal (the Heroic medal is skipped), a score rank still to reach (Revision 9, kind `rank`), the contract, the collection.
+  `target` is a uid (evolve, train, limitBreak, plus, awaken), a dungeon key (dungeon, replay, medal, rank), or nil. A click on a replay goal starts its stage. The unspent-gold goal (`GOAL_GOLD`) is gone.
 - **Score ranks (Revision 9, #38):** `Ranked.score(stats)` adds four whole-number parts from the run's own stats: speed (`SPEED_PER_TURN` 40 per turn under `SPEED_TURNS` 24),
   combos (`COMBO_PER_COMBO` 80 per combo in the best move, up to `COMBO_CAP` 8), damage (1 per `DAMAGE_PER_POINT` 100 dealt, up to `DAMAGE_CAP` 400) and HP left
   (`HP_POINTS` 400 x HP / max HP). The rank is the first of `dungeon.ranked.ranks` (highest first, Content) whose `min` the score reaches; the lowest rank has min 0.
@@ -882,7 +901,14 @@ skills through battle cards, verifies presentation, skips a row effect and reloa
 
 ### Limit break and plus points (#32, #33)
 
-`Progression.maxLevel(key)` remains the content rarity cap. `levelCap(entry)` adds the validated
+`Progression.maxLevel(key)` remains the content rarity cap (#83: 15 / 30 / 40 / 50 for 1 to 4 stars). `Progression.statLevel(key)`
+is where a stat range ends: a creature's own `statLevel`, else `ns.RarityStatLevel[rarity]` (15 / 20 / 25 / 30, the caps before
+#83); `stats` grows linearly through it and on at the same slope to the cap, so a level reachable before #83 gives the same
+numbers. `limitCost(entry)` prices a break at half (then all) of `xpToNext(maxLevel)` in gold (#80), and
+`trainCostFor` prices a level at 0.75 gold per XP, 0.5 on the early table's levels 1 to 11 (wave 8; a quarter of either to catch up, a gold per XP past the cap).
+`xpToNext(level)` (wave 8) is `XP_EARLY[level]` to level 11, then `xpLong(max(level, XP_FLAT_TO))` from `XP_FLAT_FROM` (13) and `xpLong(level)` at 12, where
+`xpLong` is #83's `30 x level x XP_LONG (0.75) x (level + 16)`. `Helpers.adventurerFit(profile, record)` scores a helper's leader skill against the team the
+way the sim's `helperFit` does; the helper question uses it to pick a wandering adventurer when the last helper is not on offer. `levelCap(entry)` adds the validated
 optional `entry.limitBreak` capacity (5 or 10). `stats(key, level, entry)` and `entryStats(entry)`
 apply reduced post-cap growth plus `entry.plus = {hp, atk, rcv}` (0..99 each). Calls without the
 optional entry retain the previous stat result. Run.member consumes entryStats before any awakening
@@ -1090,8 +1116,9 @@ previews are presentation-pass hooks; this core patch does not edit those screen
   `{ type = "awaken", uid, key, from, to, awakening, held }`. `Profile.recruit` unlocks one on a duplicate (`Awoken.unlockOne`) before its skill or gold
   step and returns `awokenFrom`, `awokenTo`, `awakening`; the recruit events of drops, contracts and Candle draws carry the same three fields.
 - **The drop.** `Game.rollAwakening(run)` (= `Awoken.roll`) runs once per cleared floor of every run, after the material and latent rolls, on
-  `run.awakenRng` (seeded from `"awakenings"` and the run seed): `Awoken.CHANCE` (0.75) of one idol, added to `run.earned.items` and granted by the
-  victory commit (lost and not listed past the cap). No other stream moves.
+  `run.awakenRng` (seeded from `"awakenings"` and the run seed). The stream draws on every floor, but since #80 only the last floor's draw can pay:
+  `Awoken.chance(run)`, `Awoken.CHANCE` (0.15) on a main stage, `Awoken.CHANCE_STAGE` (0.06) on a lead-up stage or a daily (0.75 a floor before
+  #80). The idol is added to `run.earned.items` and granted by the victory commit (lost and not listed past the cap). No other stream moves.
 - **Guild helpers.** The wire record's extra field carries the count as `a<n>` (`Helpers.VERSION` stays 1); an empty field, or one without an `a`
   part, means all unlocked. `clampRecord`, `decode`, `sanitize`, `receive` (always overwrites, so an empty field resets an older count), `own` and
   `Run.borrowedMember` pass it through.
@@ -1204,7 +1231,8 @@ The main stage's key is the dungeon key and its floors, rewards and level are th
 
 ## Adventurer Rank (#65)
 
-- `Core/Rank.lua` owns the curve, milestone table (`Rank.MILESTONES`, read-only; the docs test totals its Candles) and
+- `Core/Rank.lua` owns the curve (#83: `Rank.threshold`, `n x (50 + 90 x (n - 1))` with float constants, and `Rank.levelAt`),
+  the v12 conversion (`Rank.fromV12`, `Rank.convertV12`, `Rank.MILESTONES_V12`), milestone table (`Rank.MILESTONES`, read-only; the docs test totals its Candles) and
   Rested reserve. The legacy conversion (`legacyXp`) reads only `profile.dungeons[dk].clears` and `heroicClears`, never
   the stage records Save v10 back-fills (`clears = 0`), so a cleared dungeon counts once. Optional `profile.adventurerRank` stores
   `{ xp, rest, awaySince }`. `Profile.repair` converts old progress after repairing the collection, dungeons and
@@ -1309,13 +1337,16 @@ The main stage's key is the dungeon key and its floors, rewards and level are th
   { ends, rows = { { id, progress } } }`, drawn from `RNG.seedFrom("bounties", weekEnd)` and the profile's eligible pool, held to
   the weekly reset from `Economy.weekEnd`); `Bounties.active` is the same once a board exists. `Bounties.move` (from
   `Game.submitMove`: landed orb damage, real combos) and `Bounties.win` (from `finishRun` on every victory) advance them; a
-  finished poster pays `Bounties.GOLD`, an Idol and a Candle from the `bounty` family's weekly cap of 3. Poster ids: `clear`,
+  finished poster pays `Bounties.GOLD`, `Bounties.MATERIALS` (2) of the current leader's colour (`Progression.leaderMaterial`;
+  an Idol before #80) and a Candle from the `bounty` family's weekly cap of 3. Its `bounty` event carries `item` and `materials`
+  (and `idols = 0`); a poster finished by a move lists them on Results with the run's items. Poster ids: `clear`,
   `patrol`, `combo`, `murloc`, `holy`, `proving`, `damage`, `swift:<dungeon>`, `restricted:<dungeon>` (`Bounties.definition`).
   The Swift and Restricted pool walks `ns.DungeonOrder` and takes a dungeon whose main stage is open, so the inserted
   dungeons (#69) join on their own and the daily dungeons (outside the order, no medals) never post.
 - `Core/Feats.lua` (pure): `Feats.list(db)` (14 milestone rows plus one "every stage" row per `ns.DungeonOrder` dungeon),
   `Feats.observe` (the best real combo, `profile.featBestCombo`), `Feats.commit` (marks `profile.feats[id]`, pays one-time Candles
-  through `Economy.grantMilestone`, Idols otherwise; `welcome` folds a veteran's first load into one event),
+  through `Economy.grantMilestone`, otherwise `Feats.MATERIALS` (3) of the leader's colour each (#80; an Idol before), and its
+  `feat` events carry `item` and `materials` with `idols = 0`; `welcome` folds a veteran's first load into one event),
   `Feats.candleTotal()` (the one-time Candles, counted in DESIGN's total).
 - UI: `UI/Data/Bounties.lua`, `UI/Screens/Bounties.lua` (the board and the Feats tab, a `W.ScrollList`), the Feat toast in
   `UI/Toasts.lua`, Home's Bounties nav button (`UI/MainFrame.lua`). Tests: `tests/bounties_feats_test.lua`, scenario

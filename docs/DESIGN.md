@@ -73,9 +73,21 @@ six real orbs at equal weight and never Blight.
   switches between them; "+" on a free place saves a copy of the current team there and switches to it, and Clear frees the current team's place
   (the last team cannot be cleared). Home has tabs for the saved teams in its team panel once a second team exists. Teams are locked during a run.
   The same creature can be on several teams. Teams have no names: a tab shows the team's number, and on the Team screen its leader's icon.
-- A creature has a main attribute, an optional sub attribute, a family, HP/ATK/RCV (linear from level 1 to its cap), one active
-  skill and one leader skill. Rarity sets the level cap: 1 star 15, 2 stars 20, 3 stars 25, 4 stars 30 (only evolved forms of 3-star creatures).
-  A limit break raises a creature's cap by up to 10 more (see "Limit break and plus points").
+- A creature has a main attribute, an optional sub attribute, a family, HP/ATK/RCV, one active skill and one leader skill. Rarity
+  sets the level cap (#83): 1 star 15, 2 stars 30, 3 stars 40, 4 stars 50. A limit break raises a creature's cap by up to 10 more
+  (see "Limit break and plus points"). A stat range in `Content/Creatures.lua` runs from level 1 to the rarity's **stat level**,
+  the cap before #83 (15, 20, 25 and 30 for 1 to 4 stars, `ns.RarityStatLevel`; a creature may set its own `statLevel`), and growth
+  keeps that slope up to the cap (`Progression.stats`). So every creature has exactly the stats it had before #83 at every level it
+  could reach then, and more above: nobody lost a level or a point, they only gained room to grow (`tests/longgame_test.lua`).
+- **The 4-star tier (#83).** Cap 50 and six latent slots. Its members are the boss recruits' evolved forms and the top evolutions:
+  the seven forms generated from 3-star bosses (Hogger the Dread, Rhahk'Zor the Huge, Master VanCleef, Warlord Gelihast, Ancient
+  Ghamoo-ra, Electro 9000, Overlord Thermaplugg; 4-star by the rule that a generated form is one star above its base),
+  Packleader Nandos (Wolf Master Nandos's trophy form), and the three starter leaders' forms (Murloc Tidecaller, Kobold
+  Candlekeeper, Peon Foreman), the evolution every player makes first and the leader of every evolved balance row. The four
+  authored ones were 3-star: they keep their stat lines (stat level 25) and their tuned awakenings (4 or 5, the most a form has),
+  and gain the cap and the slots (`ns.FourStarAuthored` in `Content/Evolutions.lua`). The trophy forms of 2-star recruits (Lady
+  Sarevess, Crowd Pummeler 9-60, the Fanglord, the Twilight Invoker, the Defias Ringleader, the Razorfen Earthcaller) stay 3-star:
+  one star above their base like every other evolution. A 4-star releases for 100 gold and 14 Commendations at level 1.
 - Families: murloc, kobold, peon (peon, peasant, laborer-type folk), gnoll, beast, elemental, undead, defias, dragonkin, worgen, naga,
   twilight (the Twilight's Hammer), gnome and mechanical (shown as Machine). A creature may have a second family that leader skills also
   count: the Peon squad's Gnome Tinker is a Peon and a Gnome, and Mekgineer Thermaplugg a Gnome and a Machine. The one-family medal
@@ -96,6 +108,95 @@ six real orbs at equal weight and never Blight.
   Your first is unlocked."), one at a time after the helper hint, dismissed with Got it. A save that opened a system by
   already using it never sees that hint. The flags live in `profile.tutorial` (`open_<system>`, `hint_<system>`) like
   the helper hint, with no save version change; Start over resets them with the rest of the profile.
+
+### When the systems open (#81)
+
+The #78 review counted twenty named systems in a new player's first 25 minutes. Five of them now open when they first
+pay off, the way the Team systems above do (`Core/Onboarding.lua` has the rules, `UI/Data/Features.lua` the flags):
+
+| System | Opens | Until then |
+|---|---|---|
+| The Innkeeper's Ledger | when the first run is over, so it stamps on the Home after the first Results | no page; the first Home is the player's own |
+| Feats | with the first Feat | the Bounties button is locked, its tooltip "Opens with your first Feat." |
+| The Bounty Board | when Westfall is cleared; the first board is posted at that moment, so play counts from then | the Weekly tab is locked, "Opens when you clear Westfall." |
+| The Quartermaster | with the first Commendation (the first release), or when Ragefire Chasm is cleared | the Recruit tab is locked with its gate |
+| The daily | its banner shows when its first tier opens (Westfall) | no banner; before, it sat locked for ten minutes after Elwynn |
+| Contracts | as before, with Westfall | no panel; the locked line is gone from Home |
+
+The review proposed Westfall for the Quartermaster. Westfall's clear already opens Ragefire Chasm, contracts, the daily,
+the Bounty Board, two zones and the assists, so the Quartermaster waits one dungeon more unless the player releases a
+creature first. A system that opens gets a "new" dot on its nav button until its screen is visited, and the Bounty Board
+and the Quartermaster each get one notice beside the window ("New: the Bounty Board"). The Ledger and the daily show
+themselves, and Feats arrive with their own Feat alert. The flags are `profile.tutorial` `open_`, `hint_` and `seen_<system>`;
+nothing is hidden from the core: Feats, Candles and bounty progress commit whether or not their screen is open.
+
+Home also lost its medals legend and the "Pick a dungeon to start a run" paragraph (each medal's tooltip names it), and
+the locked contract line. The counts (`tools/qa/review78_count.mjs`), before and after, are in the #81 report.
+
+### The Next line (#81)
+
+One goal on Home, from one ordered table (`Core/Goals.lua`, `Goals.ORDER`). The first source with something to say wins:
+
+1. **prepare**: the team is behind the frontier. It averages under the frontier dungeon's recommended level (its main
+   stage's, so the lead-up stages train for the boss), or hard content is next and the leader is not an evolved form. It
+   says the first fix open right now: a team member that can evolve, a replay for XP (wave 8, the "behind" goal below),
+   the leader's evolution (with what it still needs),
+   Train (the lowest member with room under its cap, when the gold pays for a level), at the cap (wave 8, `Game.capSinks`:
+   the lowest capped member's limit break when its gold and material are in the bag, else plus points for a member at its
+   final cap) or an Idol for a locked awakening. When nothing helps it stays quiet.
+2. **evolve**: a creature on the team can evolve now.
+3. **frontier**: the next stage ("Fargodeep Mine, stage 2 of 4 in Elwynn Forest.") or the dungeon whose clear opens the
+   next ("Clear Elwynn Forest to open Westfall.").
+4. **spend**: Candles enough for a draw, Idols with a locked awakening on the team, or a limit break the team can pay
+   for now (wave 8). Plus points never show here: they have room for a long time and would bury the medals and the contract.
+5. **daily**: today's daily is open and its first win, a Candle, is still to come.
+6. **medal**, 7. **grade** (the Proving Grounds' next rank), 8. **contract**, 9. **collection**.
+
+While the chain has a frontier, 4 to 9 never show: the line is the stage, with one exception, the behind goal.
+
+**The behind goal (wave 8).** When the team averages more than a level under the frontier stage's recommended level (the
+stage's own, a lead-up stage's too: `ctx.level < want - 1`, `Goals.farBehind`) and nothing can be done about it right now
+(no Train level is affordable, no limit break or plus point at the cap, no Idol to place), "prepare" says to replay the
+cleared chain stage that pays the most creature XP a minute: "Next: Replay Ragefire Chasm for XP: your team is level 12 and
+The Courtyard asks for level 14." (`Goals.replayStage`: repeat XP, every floor's and the boss's, over 3 turns a floor plus 3
+between runs.) Only stages at least a level under the team's (`Goals.REPLAY_MARGIN`), so a replay is a near-certain win;
+chain dungeons only, not zones, dailies or Heroics. A click on the line starts that stage, the helper question first when it
+is due, as its row's Start would. The goal is quiet when every team member is at its cap (the XP would be lost) or no
+cleared stage is a level under the team. It overrides #81's "the line is the stage" for this case only: it is the one goal
+that sits ahead of the frontier stage. It comes after a ready evolution and before the leader's evolution prep in
+`Goals.FIX_ORDER` (evolveReady, replay, evolvePrep, train, atCap, awaken); it checks train, atCap and awaken itself and
+stays quiet when they have something, so the order of #81's other fixes is unchanged. The economy model leaves the chain by
+the same rule and farms the stage the goal names (`Goals.replayStage`); its report counts its farm runs by why it left the
+chain and what the line said. In the twelve wave 8 runs (three squads, seeds 1 to 4) 167 to 180 runs each were behind the
+frontier stage and the line named the same stage before all but 12 to 14 of them, never another stage; the 12 to 14 are
+Gnomeregan's main stage, which opens nothing new, so #81's frontier (the stage, or the dungeon whose clear opens the next) has
+nothing there and the line shows a medal. The model applies the rule to its own chain stage. Up to 10 more left the chain after
+a loss (the model waits half a level, the line says the stage), and 124 to 221 came after the chain was done.
+
+Before wave 8, #83's curve left a new team at level 7 in front of Ragefire Chasm (recommended 9) and a Train level cost
+1,675 against 565 to 965 gold in hand: the wave 8 integration walkthrough lost Ragefire's last stage 10 times in a row,
+and nothing on Home said to replay. Wave 8's early curve ("Progression and rewards") brings the team to each early dungeon
+at its level on first clears, so in the walkthroughs the goal first shows after the Deadmines, where the slowdown before
+Shadowfang Keep begins.
+
+Never: gold on its own (the old line nagged at 300 gold after the first run), Train for a member at its cap (its limit
+break or plus points show instead, and only when they can be paid), an evolution
+of a bench creature, or "Next: Next stage". Other systems add a source with `Goals.add(name, fn, before)` or a fix for
+"prepare" with `Goals.addFix(name, fn, before)`; a new goal kind also needs a line in `UI.Data.GOAL_KINDS` and in
+`Home/Next.lua`.
+
+### While you were away (#81)
+
+An established save (anything cleared) gets one page on its first open after an update, before the Ledger: the dungeons
+and zones open and never entered, the stages still to win for their Candle, the daily, the Bounty Board, Feats (with how
+many are earned), the Ledger, a live holiday event and the Quartermaster, each with a button that goes there. Lines only
+appear for what the save has open and has not used (`Onboarding.away`). It shows once per `Onboarding.AWAY` id (bump it
+when an update brings something a returning player should hear about), and Settings > What's new opens it again. A new
+save is marked seen at its first Home without the page. The systems it names give no notice and no dot afterwards.
+
+Wave 8: a save migrated to v13 opens the page on "Level caps rose: 2-star to 30, 3-star to 40, and a new 4-star tier
+reaches 50." (built from `ns.RarityCap`; its Open button goes to Team). A save born on v13 never gets that line. The
+same migration gives the save one Rested run as a welcome back.
 
 ### Assists and team badges (#9, #37)
 
@@ -247,9 +348,13 @@ stays 8. A creature that joins now starts at 0. Repair keeps a missing count mis
 **Evolving** keeps the count, capped at the new form's list. Every evolved form has at least as many awakenings as the form it comes from
 (a content test checks it), so the count never shrinks.
 
-**Idols.** Each cleared floor of any won run has a 75% chance of one (first clears and Heroic runs included), paid by the victory and
-listed on Results. The roll has its own RNG stream (`run.awakenRng`), so combat, recruit, material and latent numbers do not move. A player
-holds up to 999; a drop past that is lost and not listed. The Candle shop sells one for 2 Candles under Upgrades.
+**Idols (#80).** One roll a won run, on its last floor: 15% on a main stage (a dungeon's, a zone's or an event's; first clears and Heroic
+runs included), 6% on a lead-up stage or a daily dungeon (`Awoken.CHANCE`, `Awoken.CHANCE_STAGE`), paid by the victory and listed on Results.
+Before #80 each cleared floor had a 75% chance: about 70 Idols an hour against the 15 to 19 a team needs, so a team was fully awakened
+in the first quarter hour and 657 to 999 sat unused at hour 10 (the #78 review). The stream still draws on every floor (`run.awakenRng`,
+its own), so combat, recruit, material and latent numbers do not move. Feats and bounties pay materials now, not Idols ("Bounty Board
+and Feats"); the Ledger's day 5 still pays one a week. A player holds up to 999; a drop past that is lost and not listed. The Candle
+shop sells one for 2 Candles under Upgrades, the Quartermaster for 25 Commendations (6 before #80).
 
 **What counts.** Only unlocked awakenings reach the run snapshot (`Run.shownStats` and `Run.member`): the stat awakenings, the team totals and
 every effect. A run already in progress keeps the snapshot it started with. A guild helper's record carries the count in its extra field
@@ -265,7 +370,7 @@ the first unlock; a save from before the change has nothing locked and sees the 
 `AWOKEN=0` locks everything) gives each member what a normal player has unlocked on reaching that dungeon at that level:
 1. Victories: the dungeons in order, each won once (its first clear) before the next one opens, then repeat wins of the last one cleared
    until the team has the XP of the row's level. Victory XP only: no training, no defeat XP. An Elwynn row arrives with none.
-2. Idols: floors won x 0.75, rounded down.
+2. Idols: victories x 0.15, rounded down (#80: one roll a won run; floors won x 0.75 before).
 3. Duplicates: the expected recruit drops of each member's line over those wins (base drop rates, no pity), rounded down; a creature recruited
    on the way spends its first drop joining.
 4. Each member starts from its duplicates, then the idols go in slot order (leader first, helper last). A row with a later roster first spends
@@ -487,9 +592,9 @@ table below is each dungeon's main stage.
 | Wailing Caverns (#76) | 5 | 20 | The Druids of the Fang under the Barrens. Druids turn into serpents below half HP (*Serpent Form*, a telegraph). Floor 2 **Verdan the Everliving** (*Grasping Vines* lock 3 orbs), floor 4 **Lord Serpentis**, floor 5 **Mutanus the Devourer** with **Naralex's Awakening**: keep HP at half or more for 6 moves and Naralex wakes and banishes him. See "Wailing Caverns" |
 | Blackfathom Deeps | 6 | 22 | Floor 2 **Ghamoo-ra** (opens behind Shell Guard, Shell Crush), floor 3 elite **Lady Sarevess** (three-hit Frost Arrows) with a Tide Priestess that floods the bottom row, floor 4 **Gelihast** (Net), floor 5 elite **Twilight Lord Kelris** (Sleep binds two members), floor 6 **Aku'mai** (floods the bottom row, two rows below half HP, frenzies below a quarter) |
 | The Proving Grounds | 5 | 19 | Scored, not a chain step (opened by a Shadowfang clear). Shadowfang enemies in floors 1, 2 and 4; floor 3 elite **Commander Springvale**, floor 5 elite **Rethilgore**. No boss: the last floor's elite is the victory bonus. See "Score ranks" |
-| The Stockade (#69) | 5 | 23 | Stormwind's prison in a Defias riot. **Cell doors**: every prisoner opens by locking 2 orbs, and every lock left opens when the floor is cleared. Floor 2 elite **Bruegal Ironknuckle**, floor 3 **Dextren Ward** (*Intimidating Shout* swaps the leader for 2 turns), floor 5 **Bazil Thredd** (opens behind a 4-combo Smoke Bomb; below half HP, *Lockdown* locks 6 orbs) |
-| Razorfen Kraul (#77) | 6 | 24 | Aggem, Jargba, Ramtusk, Agathelos and Charlga. Thorn walls block the drag path for two moves. |
-| Gnomeregan | 6 | 24 | Floor 2 **Grubbis** with Chomper, floor 3 elite **Viscous Fallout** (Radiation Burst Blight, Irradiate poison) beside Dark Iron Agents that throw bombs, floor 4 **Electrocutioner 6000** (Megavolt, Chain Bolt), floor 5 elite **Crowd Pummeler 9-60** (four-hit Pummel), floor 6 **Mekgineer Thermaplugg** (bombs on a 4-turn fuse, then five on a 3-turn fuse below half HP) |
+| The Stockade (#69) | 5 | 24 (23 before #83) | Stormwind's prison in a Defias riot. **Cell doors**: every prisoner opens by locking 2 orbs, and every lock left opens when the floor is cleared. Floor 2 elite **Bruegal Ironknuckle**, floor 3 **Dextren Ward** (*Intimidating Shout* swaps the leader for 2 turns), floor 5 **Bazil Thredd** (opens behind a 4-combo Smoke Bomb; below half HP, *Lockdown* locks 6 orbs) |
+| Razorfen Kraul (#77) | 6 | 27 (24 before #83) | Aggem, Jargba, Ramtusk, Agathelos and Charlga. Thorn walls block the drag path for two moves. |
+| Gnomeregan | 6 | 30 (24 before #83) | Floor 2 **Grubbis** with Chomper, floor 3 elite **Viscous Fallout** (Radiation Burst Blight, Irradiate poison) beside Dark Iron Agents that throw bombs, floor 4 **Electrocutioner 6000** (Megavolt, Chain Bolt), floor 5 elite **Crowd Pummeler 9-60** (four-hit Pummel), floor 6 **Mekgineer Thermaplugg** (bombs on a 4-turn fuse, then five on a 3-turn fuse below half HP) |
 
 The lessons are staged: countdowns and mass attacks (Hogger), reading intents and switching colours (Foe Reaper), combo shields at 3
 before VanCleef asks for 4, and in Shadowfang an enemy that turns your own healing against you. Arugal's *Shadow Port* lands at the end of
@@ -497,8 +602,10 @@ a move and makes him unreachable for exactly the next move, which is also the mo
 tooltip and the first floor's hint say what helps: a Minor Healing Potion heals in full under the veil, and Shadowfang Darksoul turns Shadow back into
 Heal. (No Shadowfang enemy makes Blight, so the Purification Draught is not suggested.) Normal Shadowfang
 is tuned against evolved leaders with a helper, so every starter should have evolved by then. Blackfathom Deeps and Gnomeregan are tuned the
-same way, and each brings a board mechanic (next section). Gnomeregan's recommended level is 24, not the 26 once planned, because 25 is the
-level cap: a 3-star stops at 25 and a 2-star at 20, so a recommended level above 24 would leave no room for its Heroic.
+same way, and each brings a board mechanic (next section). Gnomeregan's recommended level was 24, not the 26 once planned, while 25 was the
+3-star cap. Since #83 the caps are 30, 40 and 50, and the top of the chain spreads over the room they made: the Stockade 24,
+Razorfen Kraul 27 and Gnomeregan 30, the 2-star cap, so a starter squad's 2-stars reach their cap at the end of today's chain and its
+Heroic (31) asks for a limit break or a 3-star. Their enemies rose with them ("Pacing targets", "The long game in hours").
 
 **Heroic versions** unlock with a dungeon's Cleared medal. Same floors and enemies with scaled stats, one visible modifier, x1.5 XP and
 gold, +2 contract progress on a victory, a 50% boss recruit chance after the first clear, and a Heroic medal. They are never a first clear and give no trophy.
@@ -510,9 +617,9 @@ gold, +2 contract progress on a victory, a 50% boss recruit chance after the fir
 | Ragefire Chasm | **Searing Frenzy** (the restless rule): every enemy's countdown is 1 shorter; the Earthborer opens with 3 Poison orbs | x2.4 / x1.8 | 14 | 400 |
 | Deadmines | **Fog of the Foundry**: -1 s move time, boss combo shields need +1 combo | x2.35 / x1.95 | 16 | 500 |
 | Shadowfang | **Blood Moon**: every enemy enrages the first time it drops below 3/4 HP | x1.1 / x1.1 | 20 | 700 |
-| Blackfathom | **The Tide Rises**: every flood lasts one turn longer | x1 / x1 | 24 | 850 |
-| The Stockade | **The Riot** (the bloodmoon rule): every enemy enrages the first time it drops below 3/4 HP; Bazil Thredd opens in a smokescreen over 5 orbs | x1 / x1 | 25 | 925 |
-| Gnomeregan | **Fallout**: Blight falls in at 0.02 weight, and every bomb fuse is 1 turn shorter (never below 1) | x1 / x1 | 25 | 1,000 |
+| Blackfathom | **The Tide Rises**: every flood lasts one turn longer | x1.1 / x1.1 (#83; x1 / x1 before) | 24 | 850 |
+| The Stockade | **The Riot** (the bloodmoon rule): every enemy enrages the first time it drops below 3/4 HP; Bazil Thredd opens in a smokescreen over 5 orbs | x1 / x1 | 26 (#83; 25) | 925 |
+| Gnomeregan | **Fallout**: Blight falls in at 0.02 weight, and every bomb fuse is 1 turn shorter (never below 1) | x1 / x1 | 31 (#83; 25) | 1,000 |
 
 The multipliers are per dungeon, set from the balance sim, not a flat x1.6 / x1.35. Shadowfang's is small because its normal
 numbers are already tuned for evolved leaders, and Blackfathom's and Gnomeregan's are smaller still because their modifiers do more: a x1.1 / x1.05
@@ -531,10 +638,36 @@ never pays the same quest, level or boss twice and never refills a week's cap. T
 ## Progression and rewards
 
 - **XP and gold:** per floor cleared, plus a boss bonus and a first-clear bonus on a win. Defeat or abandon keeps 50% of floor
-  XP and gold. All numbers are per dungeon in `Content/Dungeons.lua` (`rewards`). XP goes to every team member; `xpToNext(level) = 30 x level`.
+  XP and gold. All numbers are per dungeon in `Content/Dungeons.lua` (`rewards`). XP goes to every team member.
+- **The XP curve (wave 8, on #83's long game).** Levels 1 to 11 come from a table, `Progression.XP_EARLY`: 30, 60, 100, 160,
+  230, 320, 420, 500, 520, 540, 560. First clears alone, with no replays, carry a new team to each early chain dungeon at about
+  its recommended level (a starter member reaches Westfall's main stage at 6.9, Ragefire Chasm's at 9.3 and the Deadmines' at
+  12.0; `tests/early_pace_test.lua`). From level 12 it is #83's long-game curve, `30 x level x 0.75 x (level + 16)` rounded to
+  tens, with levels 13 to 16 raised to level 17's 12,620: level 12 costs 7,560 and every level to 17 costs 12,620. That is the
+  slowdown before Shadowfang Keep, where the Next line's replay goal pays for the levels. From 17 on the curve is #83's
+  unchanged: 13,770 (18), 16,200 (20), 31,050 (30), 50,400 (40); 358,980 from level 1 to 31 (370,660 on #83's curve). It never
+  decreases (Training keeps the XP already earned). #83's curve had `min(1 + 0.6 x (level - 3)^2, 0.75 x (level + 16))` as its
+  factor, which made levels 5 to 11 cost 510 to 6,680 (2,230 at level 7) and left a new team at level 7 in front of Ragefire
+  Chasm (9) on first clears alone. It was `30 x level` before #83, when the whole chain cleared in 1.6 to 2.7 hours. The curve
+  is tuned with the economy model against "Pacing targets". Save v13 moves each creature's XP onto it at the same share of
+  its level, so a v12 save keeps every level; no new save version was needed. (A development save already migrated to v13 on
+  #83's curve can hold more XP than a level 5 to 11 now costs: it levels up on its next XP.)
+- **Repeat XP rises along the chain (#83).** A main stage's repeat run (its floors and boss, no first clear) pays more than the
+  one before it in the chain, so the dungeon a player farms is the newest one they can win: Elwynn 220, Westfall 470, Ragefire
+  Chasm 525, the Deadmines 860, Shadowfang 1,180, Wailing Caverns 1,280, Blackfathom 1,410, the Stockade 1,475, Razorfen Kraul
+  1,800, Gnomeregan 2,040. The trims Ragefire Chasm (#69), Wailing Caverns (#76) and Razorfen Kraul (#77) were given so their
+  first clears would not over-level the flat curve are lifted; their lead-up stages pay between their neighbours' too.
 - **Camp XP:** every owned creature that is not on the run's team gets 30% of the run's XP, so a bench catches up while you play.
-- **Training:** gold buys an instant level. The price is `20 + 15 x level`, or the catch-up price `10 + 5 x level` for a creature
-  more than 2 levels below the collection's highest. Training keeps the XP already earned toward the next level.
+- **Training:** gold buys an instant level. Since #83 the price follows the XP curve: three quarters of a gold per XP of the
+  level (`0.75 x xpToNext(level)`, rounded to fives; 5,670 at level 12, 9,465 at 13 to 17), half a gold per XP on the early
+  table's levels 1 to 11 (wave 8: 210 at level 7, 280 at 11, about one run's gold there), or a quarter of either, the catch-up
+  price, for a creature more than 2 levels below the collection's highest. Training keeps the XP already earned toward the next level. It is the
+  main gold sink: in the economy model it takes all the gold a player earns while the chain lasts, and adds about a fifth to
+  the team's XP. (Before #83: `20 + 15 x level`, catch-up `10 + 5 x level`.) **Bulk Training (#80):** `Game.trainLevels(db, uid,
+  levels)` buys several levels in one commit, each at the price a single Train would charge then (nil = as many as the gold and
+  the cap allow), and `Game.trainQuote` prices it first. On Team (wave 8), "Train x5" and "Train to max" sit on the Train
+  line's row while the creature can still train; each tooltip gives the levels and gold of its quote, and says when the gold
+  or the cap stops it short. The line beside them shortens to fit (the catch-up note always stays).
 - **Evolution:** a starter leader at level 12 plus its trophy and gold becomes its evolved form, keeping level, XP and skill.
   The trophy is cross-dungeon: Tidehunter needs Foe Reaper Core (Westfall), Geomancer Hogger's Paw (Elwynn), Orc Peon VanCleef's Bandana (Deadmines).
   Trophies drop on a dungeon's first normal clear only. Shadowfang's Arugal's Gnarled Staff evolves Wolf Master Nandos into Packleader Nandos by the same
@@ -563,9 +696,9 @@ never pays the same quest, level or boss twice and never refills a week's cap. T
   | Ragefire Chasm | 10 | no Fire creatures (main or sub, helper included) | 125 / 200 / 200 |
   | Deadmines | 12 | no healers (no creature whose active heals) | 150 / 250 / 250 |
   | Shadowfang | 12 | no Shadow creatures | 200 / 350 / 350 |
-  | Blackfathom | 14 | no Frost creatures | 250 / 400 / 400 |
-  | The Stockade | 10 | one family only | 275 / 425 / 425 |
-  | Gnomeregan | 9 | bring at most 4 creatures (helper included) | 300 / 450 / 450 |
+  | Blackfathom | 15 (14 before #83) | no Frost creatures | 250 / 400 / 400 |
+  | The Stockade | 12 (10 before #83) | one family only | 275 / 425 / 425 |
+  | Gnomeregan | 13 (9 before #83) | bring at most 4 creatures (helper included) | 300 / 450 / 450 |
   | The Proving Grounds | none (Cleared only) | none | 250 / - / - |
 
 - **Supplies** (a gold sink with tactical choice): buy with gold, bring up to 2 on a run, use one for no turn; used ones are consumed
@@ -581,10 +714,11 @@ never pays the same quest, level or boss twice and never refills a week's cap. T
 
 - Team's **Upgrades** button opens the selected creature's spending panel. Each creature, including
   evolved and contract creatures, can unlock two blocks of five levels above its rarity cap. Each
-  unlock needs the current cap level: the first costs 5 matching essences and 1,000 gold, the second
-  costs 10 and 2,000 gold. The unlock raises capacity only. Existing Train buys the levels, or run/camp
-  XP earns them. Above the rarity cap, Train costs `200 + 40 x current level` gold without a catch-up
-  discount; XP still needs `30 x current level`. Each extra level adds 25% of the original linear
+  unlock needs the current cap level: the first costs 5 matching essences and half the XP of a level at the creature's rarity cap in
+  gold (`0.5 x xpToNext(cap)`, rounded to 100: 6,300 for a 1-star (5,200 before wave 8 raised level 15), 15,500 for a 2-star,
+  25,200 for a 3-star, 37,100 for a 4-star; #80), the second costs 10 and twice the gold. (1,000 and 2,000 before #80, four minutes of Gnomeregan.) The unlock raises capacity only. Existing Train buys the levels, or run/camp
+  XP earns them. Above the rarity cap, Train costs a gold per XP of the level (`xpToNext(level)`, #83; it was
+  `200 + 40 x current level`) without a catch-up discount; XP needs `xpToNext` like any level. Each extra level adds 25% of the original linear
   stat growth, rounded from the rarity-cap endpoint rather than accumulating rounded increments.
 - Plus points cap at **30 per stat**, 90 total (#52; it was 99). Each point adds **10 HP**, **5 ATK**, or **3 RCV**.
   One point costs 1 essence of any colour (the most-held one; ties in Fire, Frost, Nature, Holy, Shadow order) and
@@ -616,8 +750,8 @@ The box under the medals holds four lines: the first-clear line, dungeon unlocks
 When there are more than four, the material, token, idol and unlock lines fold into one ("Also: 3 materials, 2 idols and 1 unlock")
 whose tooltip lists them; whatever is still over becomes "and N more" with its own tooltip. Nothing is dropped
 without a trace, and a token lost to the 999 cap is not listed at all. The Candles line names a lone medal
-("first clear 3, Cleared medal 1, first win 2"; a rank milestone's Candle is listed too, "rank 1") and folds several into "medals 2" when it must shorten. Idols drop on most wins (#54), so
-their line is often there: on an already full screen it can tip the layout into its tighter form (the supplies line's short form, the medals
+("first clear 3, Cleared medal 1, first win 2"; a rank milestone's Candle is listed too, "rank 1") and folds several into "medals 2" when it must shorten. Idols dropped on most wins (#54;
+since #80 on about one win in seven), so their line was often there: on an already full screen it can tip the layout into its tighter form (the supplies line's short form, the medals
 still to earn on one line).
 With stages and rank (#64, #65) the order is: the rank-up line ("Adventurer Rank 10! +1 Candle, +1 team slot"), which takes the
 first-clear line's place and carries it in its tooltip; the dungeon unlocks; "Next stage open: <stage>"; the score rank's reward;
@@ -721,11 +855,12 @@ that the player took part in a battleground; the cap of 6 a week is the guard. (
 ## Adventurer Rank and Rested (#65)
 
 Each completed run gives Rank EXP equal to its base creature XP, including the usual first-clear and Heroic bonuses.
-A loss or abandon gives the XP the run keeps. Rank starts at 1 and needs `50 + 12 * (rank - 1)` EXP for the next
-rank. Rank 10 takes 882 total EXP, about an Elwynn first clear and three repeats. Rank 30 takes 6,322 EXP.
-A first clear of each of the eight main dungeons totals 10,800 EXP, enough for Rank 39 before any Rested bonus (8,500 and Rank 35
-for the six before #69). With stages (#64) a new player also first-clears the 19 lead-up stages on the way, 4,857 EXP more: 15,657 EXP,
-Rank 48, before any repeats or Rested (Ragefire's XP trim, below, took it from 16,600 and Rank 50). Elwynn's three stages and its main stage give 475 EXP (Rank 6), so Rank 10 now lands in Westfall.
+A loss or abandon gives the XP the run keeps. Rank starts at 1. **Since #83** rank r takes `n x (50 + 90 x (n - 1))` EXP in all,
+with n = r - 1, so each rank takes 180 more than the one before: Rank 10 at 6,930, 20 at 31,730, 30 at 74,530, 50 at 214,130,
+80 at 558,530. (Before #83 it was `n x (50 + 6 x (n - 1))`: Rank 30 at 6,322 and the last milestone, 100, before hour 4; the
+#78 review found a rank-up on 22 of 26 runs.) In the economy model (20 one-hour sessions, the three squads) Rank 10 comes in the
+first hour, 30 near hour 5, 50 near hour 10, 60 near hour 13 and 80 near hour 19, and a rank-up comes about every third run in
+the first hour and every five or six runs from Shadowfang on.
 Home shows Rank EXP beside Candles, with the next milestone in the tooltip. Results names the new rank and what it unlocked.
 Dungeon access follows the existing clear and medal rules. A lead-up stage run (#64) pays Rank EXP the same way, from its own
 XP (its boss and first-clear XP included), and spends a Rested charge like any other run.
@@ -736,15 +871,25 @@ XP (its boss and first-clear XP included), and spends a Rested charge like any o
 | 10 | 1 | Sixth saved team |
 | 20 | 1 | Third supply |
 | 30 | 1 | Seventh saved team |
-| 40, 50, 65, 80, 100 | 1 each | |
+| 40, 50, 60, 70, 80 | 1 each | |
 
-Every 8 hours logged out earns one Rested run, up to three runs after 24 hours. Shorter absences add up.
+#83 re-timed the table for the long game: the slot milestones kept their ranks, and the Candle milestones at 65, 80 and 100
+moved down to 60, 70 and 80, each to a rank at or below its old one, so the 11 Candles still spread over about 20 hours.
+
+Every 8 hours logged out earns one Rested run, up to three runs after 24 hours. Shorter absences add up. A save migrated
+to v13 (wave 8) gets one Rested run on its first open, once, on top of what it held.
 The next run that pays XP spends one charge for double Rank EXP and 50% more creature XP, rounded down.
 Camp XP is still 30% of the creature XP paid to the team. The blue section of the Home rank bar shows the
 reserve as a share of its three-run cap, drawn in the space after current EXP. Runs can start at any Rested level.
 
-An older save starts with 650 EXP per distinct known Normal dungeon cleared, 350 per distinct known Heroic cleared,
-15 per level above 1 for each of the five highest-level owned creatures, and 30 per known creature past the first five.
+**Save v13 (#83).** A save from before #83 keeps its rank: its EXP moves onto the new curve at the same rank and the same share
+of the way to the next (`Rank.fromV12`), so no rank ever goes down, and the milestones the new table put at or under that rank
+which the old one had not (60 and 70 for a rank between them, for example) pay their Candles once, with the "Welcome back"
+alert. No slot moves, so none is lost.
+
+An older save with no rank starts with 650 EXP per distinct known Normal dungeon cleared, 350 per distinct known Heroic cleared,
+15 per level above 1 for each of the five highest-level owned creatures, and 30 per known creature past the first five, counted
+on the old curve and moved onto the new one the same way.
 Creature levels count up to their current cap. The starting rank makes the earned slots available immediately and pays
 the Candles for all milestones already reached in one "Welcome back" grant.
 Only a dungeon's main stage counts toward that EXP. Save v10 back-fills the lead-up stages of every dungeon an older save had
@@ -757,7 +902,7 @@ stages cleared after the update earn Rank EXP from their runs and are never conv
 **Bounties.** Open Bounties from the Dungeons screen to post the first board. It offers three jobs, drawn from a
 seed based on the server's weekly reset and saved until that reset. After the first visit, play counts toward the
 board even while it is closed. Each job pays 1 Candle from the account's weekly bounty cap of 3, 100 gold and
-1 Idol of Awakening, subject to the usual balance and inventory limits.
+2 materials of the current team leader's colour (#80; an Idol of Awakening before), subject to the usual balance and inventory limits.
 
 - Swift and Restricted posters name a chain dungeon whose main stage is open: Ragefire Chasm and the Stockade join the pool
   once their main stage opens, like the others. The daily dungeons have no medals, so they post no Swift or Restricted job. Swift uses that dungeon's turn limit and
@@ -786,7 +931,8 @@ can establish an older ten-combo move if still present. Evolutions count distinc
 | Adventurer Rank | 10, 30 and 50. | Rank 50 |
 | Evolutions | Evolve 1, 5 and 10 creatures. | Evolve 10 |
 
-Each Candle feat pays one Candle. The other feats pay one Idol of Awakening each.
+Each Candle feat pays one Candle. The other feats pay 3 materials of the current team leader's colour each (#80; one Idol of
+Awakening before), the material its first limit break needs, so a player who reaches a cap has some in hand.
 
 ## Recruit draws (what Candles buy, 1)
 
@@ -980,7 +1126,7 @@ stock is always available. One boss recruit rotates each Tuesday at 15:00 UTC, i
 |---|---:|
 | Harvest Golem, Defias Pillager | 15 each |
 | Cinder Shard, Rime Pearl, Wildheart Seed, Dawn Crystal, Grave Dust | 4 each |
-| Idol of Awakening | 6 |
+| Idol of Awakening | 25 (6 before #80) |
 | Hogger (rotation) | 90 |
 | Edwin VanCleef, Gelihast (rotation) | 120 each |
 
@@ -988,6 +1134,206 @@ Creature purchases add a fresh copy. Material and Idol purchases respect the exi
 stock needs a server clock. Candles remain the only draw currency. The one-time total stayed at 123 Candles (153 since wave 7's Wailing Caverns, Razorfen Kraul, Durotar and the Barrens).
 
 ## Pacing targets
+
+### A gentle early curve, then the slowdown at Shadowfang Keep (wave 8)
+
+Decided 2026-11-24 (the lead, after the wave 8 integration walkthrough lost Ragefire Chasm's last stage 10 times in a row at
+team level 7): early dungeons are near-certain wins at PAD's entry levels (`docs/research/pad_difficulty.md`), first clears
+alone carry a new team to each early chain dungeon at about its recommended level, and the slowdown starts at Shadowfang
+Keep. These hour targets for an ordinary player replace #83's (the next section keeps #83's numbers as history):
+
+| Milestone | Target (play hours) |
+|---|---|
+| Westfall | under 0.5 |
+| The Deadmines | 1 to 1.5 |
+| Shadowfang Keep | 3 to 4 |
+| Blackfathom Deeps and the Stockade | 5 to 8 |
+| Gnomeregan and Razorfen Kraul | 8 to 12 |
+| The level-30-plus band (future) | 12 to 20 |
+
+What changed: the XP curve's levels 1 to 11 (a table) and 12 to 16 (level 12 at #83's 7,560, 13 to 16 raised to level 17's
+12,620), half a gold per XP for Train on levels 1 to 11, and the Next line's behind goal ("The Next line"), with the economy
+model leaving the chain and choosing its replay by the same rule. #83's curve from level 17 up, every reward table and every
+enemy are unchanged, so the default sim table (`bash tools/sim/par.sh 30 160`) is byte-identical to the wave 8 integration's
+(362 lines), every row of every dungeon included. The helper question picks the best-fitting wandering adventurer when the
+last helper is not on offer (#82's section).
+
+**First clears alone (the guided player).** `GUIDED=1` in the economy model plays only what the Next line says: first clears,
+its Train, evolve, Idol and replay goals, no dailies, zones or farming of its own. Three squads, seeds 1 to 4, 4 x 1 hour,
+13 s a turn: every run reaches Westfall's main stage at team level 7.6 (recommended 7), Ragefire Chasm's at 9.6 (9) and the
+Deadmines' at 12.0 (12), and wins each, except one Ragefire and one Deadmines defeat in 12 runs (peon, seed 3), each followed
+by a win. A starter member's XP from first clears alone is 6.9, 9.3 and 12.0 levels at those three (`tests/early_pace_test.lua`).
+
+**The walkthrough** (`tools/qa/review78_newplayer.mjs`, the browser bot that follows the Next line, `R78_UNTIL=deadmines`; its
+own clock, 8 s a move plus the presentation and 12 s a screen). Seed "1" is the script's default 7801, as the integrator ran
+it; seed 7 the other. Team level at each first clear (recommended), the minute of the Deadmines' first clear, defeats and the
+longest run of them, replay goals followed:
+
+| Squad, seed | Westfall (7) | Ragefire (9) | Deadmines (12) | Deadmines cleared | Defeats (longest run) | Replays |
+|---|---|---|---|---|---|---|
+| Kobold, 1 | 7.4 | 10.0 | 12.0 | minute 45.7 | 0 (0) | 10 |
+| Kobold, 7 | 7.4 | 10.0 | 12.0 | minute 40.5 | 0 (0) | 12 |
+| Murloc, 1 | 7.4 | 10.0 | 12.0 | minute 37.7 | 0 (0) | 12 |
+| Murloc, 7 | 7.4 | 10.0 | 12.0 | minute 36.0 | 0 (0) | 14 |
+| Peon, 1 | 7.4 | 10.0 | 12.0 | minute 41.9 | 0 (0) | 11 |
+| Peon, 7 | 7.4 | 10.0, then 11.6 | 12.0 | minute 38.5 | 1 (1) | 13 |
+| Kobold, literal 1 | 7.4 | 10.0 | 12.0 | minute 39.7 | 0 (0) | 10 |
+| Murloc, literal 1 | 7.4 | 10.0 | 12.0 | minute 36.3 | 0 (0) | 14 |
+| Peon, literal 1 | 7.4 | 10.0 | 12.0 | minute 36.7 | 0 (0) | 11 |
+
+Each run lasts 70.1 to 72.8 minutes; the only run without a helper is the tutorial. Against the integrator's script the bot
+also closes the Ledger page, picks the first form in "Choose a form", follows Idol goals, clicks a replay goal, and follows a
+goal again when its text changes; its move planner and its use of skills are unchanged. Every run ends on 10 to 14 straight
+replays (Ragefire Chasm at team level 12, then the Deadmines at 13): the slowdown before Shadowfang Keep.
+
+Before wave 8 the same script on kobold lost Ragefire's last stage 10 times in a row from minute 33 at level 7 and ended at
+minute 73 with Elwynn and Westfall cleared (rank 7). The early dungeons are now each cleared at their level; the replay goals
+start after the Deadmines (Ragefire Chasm at team level 12, the Deadmines at 13), where the slowdown begins.
+
+**Measured hours** (the economy model, 20 one-hour sessions, ordinary speed: 13 s a turn and 30 s a run). "Before" is e05e5ca
+(the wave 8 integration, #83's curve) with its own model; "after" is this tree. Seed 1:
+
+| Milestone (target) | Kobold before / after | Murloc before / after | Peon before / after |
+|---|---|---|---|
+| Westfall (under 0.5) | 0.33 / 0.25 | 0.27 / 0.21 | 0.29 / 0.23 |
+| Ragefire Chasm | 0.82 / 0.37 | 0.68 / 0.32 | 0.71 / 0.35 |
+| The Deadmines (1 to 1.5) | 2.26 / 0.49 | 2.03 / 0.44 | 2.05 / 1.43 |
+| Shadowfang Keep (3 to 4) | 4.84 / 3.07 | 4.37 / 3.00 | 4.34 / 3.23 |
+| Wailing Caverns | 5.88 / 4.38 | 5.19 / 4.24 | 5.11 / 4.54 |
+| Blackfathom Deeps, the Stockade (5 to 8) | 7.45, 8.72 / 5.69, 6.84 | 6.49, 7.71 / 5.23, 6.33 | 6.28, 7.67 / 5.69, 6.73 |
+| Gnomeregan, Razorfen Kraul (8 to 12) | 12.85, 10.52 / 11.92, 9.59 | 11.47, 9.30 / 10.62, 8.37 | 11.47, 9.28 / 11.14, 8.83 |
+
+Seeds 1 to 4 of the three squads: Westfall 0.19 to 0.25, Ragefire 0.32 to 0.46, the Deadmines 0.44 to 1.43, Shadowfang 2.91 to
+3.27, Wailing Caverns 4.17 to 4.60, Blackfathom 5.15 to 6.08, the Stockade 6.18 to 6.95, Razorfen Kraul 7.96 to 9.59, Gnomeregan
+9.88 to 11.92; 0 to 5 losses in 406 to 507 runs. Outside a band besides the Deadmines: Shadowfang at 2.97 (Murloc, seed 2) and
+2.91 (Peon, seed 4), Razorfen Kraul at 7.96 (Murloc, seed 2), and Murloc seed 1's Shadowfang, printed 3.00, is 2.9986 hours
+(5 seconds early). The model's runs vary by about half an hour between seeds, so
+the curve was set by the middle of the spread (level 12's cost, the level the plateau runs to and the long curve's factor
+were swept over these 12 runs; `PROG=` tries numbers without editing Progression.lua).
+
+**The Deadmines row cannot meet both decisions.** First clears alone bring the team to the Deadmines at its level, so the
+model reaches it after the 15 first-clear runs before it: 0.44 to 0.59 hours, against a 1 to 1.5 band. Only a loss there
+delays it (Peon, seeds 1 and 3, 1.43: the model waits half a level after a loss, 3,780 XP at level 12). The walkthrough's own
+clock puts its first clear at minute 32 to 41. Making the Deadmines later would take more runs before it (more content, or
+asking for replays before it), which the early-curve decision rules out; this tree keeps that decision and reports the row.
+
+The slow player (`TURN_S=20 RUN_S=45`, Kobold, seed 1) reaches the Deadmines at 0.76, Shadowfang at 4.83, Blackfathom at 9.11
+and Gnomeregan at 17.99 hours (#83's: 3.65, 7.88, 11.38, after 20). The spend-everything player (`SINKS=1`, Kobold) reaches
+Shadowfang at 3.64 and Gnomeregan at 11.59. The rest of the economy, seed 1, before / after (the three squads):
+
+| | Before (e05e5ca) | After |
+|---|---|---|
+| Rank at hours 1, 5, 10, 20 | 9 to 10, 30 to 32, 48 to 53, 79 to 92 | 8 to 11, 33 to 34, 49 to 54, 80 to 93 |
+| Team level at hour 1 | 8.0 to 9.0 | 12.0 (all three: the Deadmines cleared, or one loss short of it) |
+| Gold held at hour 10 | 9,275 to 24,888 | 6,535 to 19,376 |
+| The team of five fully awakened | 4.6 to 6.6 hours | 4.5 to 5.6 hours |
+| First team member at its cap | hour 13.6 to 19.7 | hour 12.8 to 19.2 (Peon: not within 20) |
+
+### The long game in hours (#83)
+
+Superseded for the hour targets by wave 8's table above; kept for its measurements and reasoning.
+
+Decided 2026-11-24 (the user): an ordinary player takes a PAD-length 15 to 20 hours over the main chain. The chain that exists
+today (Elwynn to Gnomeregan and Razorfen Kraul) fills the first 13 of them; the level-30-plus band that later waves add fills
+hours 13 to 20. Each row is the play hour at which the dungeon's main stage is first cleared:
+
+| Milestone | Target (play hours) |
+|---|---|
+| Elwynn Forest and Westfall | the first hour |
+| Ragefire Chasm | between Westfall and the Deadmines (about hour 1.5) |
+| The Deadmines | hours 2 to 3 |
+| Shadowfang Keep | hours 4 to 6 |
+| Wailing Caverns | between Shadowfang and Blackfathom (about hour 6) |
+| Blackfathom Deeps and the Stockade | hours 6 to 9 |
+| Gnomeregan and Razorfen Kraul | hours 9 to 13 |
+| The level-30-plus band | hours 13 to 20, built by the next content waves |
+
+Zones, dailies and Heroics stay side content: they help the climb without skipping it. Rank milestones spread over the whole
+curve. The measuring stick is the #78 economy model (`tools/qa/review78_economy.lua`), extended for #83: a `<days>x<hours>` plan
+(`20x1`, twenty one-hour sessions on twenty days, is the long-game base case) and an hour table at the end of its report that
+prints each row's first-clear hour against these targets. "An ordinary player" is the model's fixed policy at 13 s a turn
+and 30 s between runs, across the three starter squads; the slow player (20 s and 45 s) plays each run about 1.5 times as long and reaches each milestone about 1.5 times later.
+
+**Measured (#83 and #80).** The economy model, 20 one-hour sessions, seed 1 (`bash scripts/lua.sh tools/qa/review78_economy.lua
+<squad> 20x1 1`; the slow player adds `TURN_S=20 RUN_S=45`). "Before" is 326cdc9 (main after wave 7) with the same model
+script; "after" is this tree. Each cell is the play hour of the main stage's first clear.
+
+| Milestone (target) | Kobold before / after | Murloc before / after | Peon before / after | Slow Kobold before / after |
+|---|---|---|---|---|
+| Elwynn and Westfall (first hour) | 0.12, 0.23 / 0.13, 0.33 | 0.10, 0.22 / 0.09, 0.27 | 0.10, 0.21 / 0.11, 0.29 | 0.18, 0.35 / 0.20, 0.51 |
+| Ragefire Chasm | 0.36 / 0.82 | 0.31 / 0.68 | 0.32 / 0.71 | 0.55 / 1.25 |
+| The Deadmines (2 to 3) | 0.51 / 2.26 | 0.43 / 2.03 | 0.50 / 2.05 | 0.77 / 3.65 |
+| Shadowfang Keep (4 to 6) | 0.67 / 4.84 | 0.57 / 4.37 | 0.64 / 4.34 | 1.03 / 7.88 |
+| Wailing Caverns | 0.91 / 5.88 | 0.70 / 5.19 | 0.81 / 5.11 | 1.45 / 9.45 |
+| Blackfathom Deeps, the Stockade (6 to 9) | 1.27, 2.16 / 7.45, 8.72 | 0.79, 1.55 / 6.49, 7.71 | 0.90, 1.02 / 6.28, 7.64 | 1.88, 2.26 / 11.38, 13.59 |
+| Gnomeregan, Razorfen Kraul (9 to 13) | 2.44, 2.31 / 12.85, 10.52 | 1.73, 1.65 / 11.47, 9.30 | 1.98, 1.90 / 11.68, 9.14 | 2.72, 2.53 / after 20, 16.27 |
+
+Seeds 1 to 4 of the three squads and a Kobold weekend-style `10x2` plan give these ranges (ordinary speed): Westfall 0.26 to
+0.45, Ragefire 0.66 to 1.14, the Deadmines 1.99 to 2.81, Shadowfang 4.29 to 5.18, Wailing Caverns 5.11 to 6.17, Blackfathom 6.01
+to 7.45, the Stockade 7.06 to 8.97, Razorfen Kraul 8.48 to 10.79 and Gnomeregan 10.40 to 12.93. Every row is inside its band but
+two, by hundredths: the Murloc squad's Deadmines at 1.99 (seed 3) and its Kraul at 8.48 (seed 2); seeds of one squad differ by up
+to 0.5 hours, so the bands hold with little room at their edges. The model wins almost every run (1 to 9 losses in about 400 to
+520 runs, every chain main stage on arrival): it plays the roster it has collected, above the sim's canonical rows, as #78 found.
+A person who loses a third of the late runs takes longer. The slow player plays a run 1.5 times as long, so it
+reaches each milestone about 1.5 times later: the Deadmines at 3.7 hours and Shadowfang at 7.9. A player who reads a few seconds
+faster than the model's 13 s a turn is still early at the Deadmines; the Murloc squad, the fastest, clears it at 2.03.
+The rest of the economy over the same runs (before / after, the three squads at 13 s a turn):
+
+| | Before | After |
+|---|---|---|
+| Gold held at hour 10 | 148,575 to 264,504 | 9,275 to 24,888 (Training takes it while the chain lasts) |
+| Idols earned in 20 hours, held at hour 10 | 1,018 to 1,022, 644 to 999 (the cap) | 60 to 73, 9 to 13 |
+| The team of five fully awakened | about 0.25 hours (the #78 walkthrough: minute 12) | 4.6 to 6.6 hours (Kobold just before Shadowfang, Murloc between Wailing Caverns and Blackfathom, Peon just after Blackfathom) |
+| First team member at its cap; its limit break affordable | about minute 60, with no essence in hand (the #78 walkthrough) | hour 13.6 to 20; affordable 0 to 0.4 hours later |
+| Rank at hours 1, 5, 10, 20 | 34 to 45, 120 to 160, 184 to 242, 274 to 356 | 9 to 10, 30 to 32, 48 to 53, 79 to 92 |
+| Runs that raised the rank | 22 of 26 in the first hour (the walkthrough) | about 1 in 3 in the first hour, 1 in 6 from Shadowfang |
+
+The spend-everything player (`SINKS=1`, Kobold) holds 42,098 gold at hour 20 against 200,353 before and spends 309,955 of the
+353,443 it earns: training 172,005, plus points 87,750, limit breaks 46,500 (before: 182,340 of 383,593, most of it training past
+the cap after the chain ended near hour 2.4).
+
+The tables behind these numbers (the default, Heroic and medals sim tables before and after, and the model's reports) are in
+`docs/research/longgame83/`.
+
+**The level bands and the enemies (#83).** The top of the chain moved up the room the caps made (the Stockade 23 to 24,
+Razorfen Kraul 24 to 27, Gnomeregan 24 to 30; their lead-up stages and Heroics by the same amount), and 2-stars now grow past
+20, so rows at level 21 and up are stronger than before. Every enemy of Blackfathom Deeps, the Stockade, Razorfen Kraul and
+Gnomeregan has x1.05, x1.1, x1.2 and x1.25 HP and ATK (their stages too; no enemy of theirs appears anywhere else), and the
+Blackfathom and Wailing Caverns Heroics are x1.1 / x1.1 and x1.25 / x1.2 (x1 / x1 and x1.2 / x1.15). Each multiplier is the one
+whose 100-run target rows land where the dungeon sat before #83 (Blackfathom x1.03 won 72 / 83 / 74 and x1.06 70 / 77 / 67;
+the Stockade x1.08 84 / 77 / 73 and x1.12 73 / 70 / 62; the Kraul x1.15 76 / 84 / 86 and x1.2 74 / 85 / 74; Gnomeregan x1.22
+83 / 58 / 75 and x1.28 80 / 53 / 68). The default table (`bash tools/sim/par.sh 30 160`): 236 of 360 rows are byte-identical,
+every row of Elwynn, Westfall, Ragefire Chasm, the Deadmines, Shadowfang Keep and the zones but the Wetlands among them. The
+rest are at level 20 and up, where a member or the adventurer can now pass an old cap. The target rows (evolved leader and
+recruit; Murloc / Kobold / Peon, 30 runs):
+
+| Row | Before (326cdc9) | After |
+|---|---|---|
+| Blackfathom L22 (65 to 80) | 70 / 87 / 70 | 67 / 83 / 80 |
+| Wailing Caverns L20 (70 to 85) | 90 / 83 / 77 | 90 / 83 / 80 |
+| The Stockade (60 to 80) | 83 / 60 / 83 at L23 | 80 / 73 / 77 at L24 |
+| Razorfen Kraul (60 to 80) | 83 / 77 / 77 at L24 | 73 / 73 / 73 at L27 |
+| Gnomeregan (60 to 80) | 93 / 57 / 73 at L24 | 87 / 63 / 73 at L30 |
+| Heroic Shadowfang L20 / L22 | 80 / 60 / 73, 83 / 63 / 63 | 80 / 57 / 73, 87 / 77 / 57 |
+| Heroic Wailing Caverns L22 / L24 | 77 / 60 / 47, 90 / 60 / 47 | 80 / 57 / 53, 87 / 73 / 67 |
+| Heroic Blackfathom L24 / L25 | 83 / 70 / 67, 87 / 83 / 60 | 80 / 73 / 53, 73 / 77 / 73 |
+| Heroic Stockade | 90 / 43 / 70 at L25 | 70 / 47 / 70 at L26 |
+| Heroic Razorfen Kraul | 73 / 57 / 63 at L25 | 67 / 57 / 53 at L28 |
+| Heroic Gnomeregan | 80 / 43 / 67 at L25 | 70 / 57 / 67 at L31 |
+
+Swift medals follow the pooled p25 at the new levels (`sim.lua 30 160 medals`, which also stopped at Razorfen Kraul before #83:
+the Kraul has no helper table of its own and borrows Gnomeregan's now): Blackfathom 15 (was 14), the Stockade 12 (10),
+Razorfen Kraul 15 (14), Gnomeregan 13 (9); every other dungeon's p25 is unchanged.
+Outside a band, as before: the Kobold squad in Blackfathom (83, was 87) and the Murloc squad in Gnomeregan (87, was 93); every
+Heroic averages 59 to 70 at its recommended level. Two of the Stockade's lead-up stages came out no easier than its main stage
+(the Long Hall's Kobold row 79 against 78, the West Cells' Peon row 77 against 69, at 100 runs): their bosses, Targorr and Hamhock,
+appear only there and took the full x1.1, which a stage's `scale` does not reach. `bossScale = 0.9` on those two floors gives
+90 to 95 (100 runs) against the main stage's 69 to 78. Among the rosters the gnomes in Gnomeregan fell from 80 to 53 and 57 (L30,
+L32): Thermaplugg's 3-star line now competes with 2-stars at 30, inside the rosters' 10-point allowance below the band; the
+worgen* roster went from 100 / 90 to 90 / 90. `AWOKEN=arrival` (the arrival model, now one Idol roll a won run) leaves the
+Deadmines, Shadowfang, Blackfathom, Stockade, Kraul and Gnomeregan target rows within 4 points of the default (fully awakened)
+ones, since a player arrives at each after many repeat wins; Wailing Caverns' arrival rows (73 / 70 / 67) are the model's
+limit, not the dungeon's: its path never included Wailing Caverns.
 
 **Team of six and the PAD-based retune (#62).** The targets come from `docs/research/pad_difficulty.md` ("Targets for Puzzles & Peons"):
 the first two dungeons nearly always won (98 to 100 and 95 to 100), the Deadmines a first bump (85 to 95), Shadowfang Keep the first wall
@@ -1793,8 +2139,8 @@ Other players running the addon lend you their creature as your helper, the way 
 - **Rows.** Every team row draws the helper at the right end, set apart. Battle: six 62 px cards, 2 px apart, the helper's
   after a 12 px gap on a warmer backing, its footer "Help"; a team with empty own slots keeps the helper in the sixth place and
   dims the empty ones. Home: six 48 px cards 4 px apart, the helper's after 12 px, the awakening chips right of it. Team: five
-  slots 14 px apart and the helper's after 24 px; the helper's card shows the picked helper ("Helper") or "+ Helper", and a click
-  opens the helper list on the Dungeons screen. Slot 5 is a plain member everywhere.
+  slots 14 px apart and the helper's after 24 px; the helper's card shows the picked helper ("Borrowed") or an empty "Helper" (#82: the
+  same two captions as Home), and a click opens the helper list on the Dungeons screen. Slot 5 is a plain member everywhere.
 - **Wandering adventurers.** Three strangers who lend a creature, so a team can always have a helper. Each is a creature
   the player has seen in the Book: a base form (never an evolved one), not retired, whose level cap is at most 2 under the
   dungeon's recommended level. It comes at that level, one up or down inside its cap, with up to half its skill levels and one
@@ -1825,6 +2171,36 @@ WoW character friends are included automatically. Use Friends in the picker to a
 character name, or use `Name-Realm` for a different realm. The Puzzles friends list is shared across the account.
 Supported player menus also offer Add as Puzzles friend outside combat.
 Both players need each other on a friends list to exchange whispers. Guildmates can still share through guild chat.
+
+### A borrow lasts one run (#82)
+
+The picker promised that a helper "goes home after the run", and it never did: a level 2 helper picked at minute 4 was
+still in slot 6 at minute 71. Now the pick clears the moment a run starts with it, on every path (`UI.Data.withRunHelper`
+wraps the start of a card, a stage, the daily and an event).
+
+Before the next start Home asks which helper goes along, the way PAD asks before each dungeon. The question is the helper
+panel itself, titled "Helper for this run", with "Start run" in place of Done and "No helper" in place of Friends. The last
+run's helper is already picked again at today's level, so one click on Start run takes it. A guildmate or friend is the same
+helper while they are in the roster. A wandering adventurer counts as the same helper while the same creature is on offer,
+since the day's three are drawn for the furthest dungeon open and a new frontier brings new lenders. When the last helper
+is gone (wave 8) the wandering adventurer on offer whose leader skill suits the team best is picked instead
+(`Helpers.adventurerFit`, the sim's own choice; the first on a tie) and the note says so ("Your last helper is not on offer.
+Start run takes Water Elemental, Lv 10."), so the main button never starts a run without a helper; "No helper" still does. Before,
+nothing was picked: the wave 8 walkthroughs found the bot (and so a new player who clicks the main button) playing Ragefire
+Chasm and the Deadmines with slot 6 empty once the frontier passed its first lender, and losing the Deadmines up to 18 times
+in a row. Picking the first adventurer instead still lent a Kobold squad a Murloc Coastrunner whose leader skill reaches no
+kobold, and it lost Ragefire's last stage 3 and 4 times in a row at level 10 to 12. The balance targets assume a helper that
+suits the team (#62).
+
+| Start | Helper |
+|---|---|
+| A dungeon card, a stage, the daily, an event | Asks first, once the player has borrowed at least once. A player who never borrows is never asked. |
+| The same, with a helper already picked on Home | Goes with it. |
+| Results, Run again | Takes the last helper again when it is still on offer, otherwise none. Never asks. |
+| The tutorial run | No helper, as before. |
+
+The pick and the last helper live in the session, like the roster they point into: after a `/reload` the panel opens with
+the first wandering adventurer picked. Slot 6 reads "Helper" when empty and "Borrowed" when picked, on Home and on Team.
 
 ### Authored evolution identities (#51)
 
@@ -2217,7 +2593,7 @@ dungeon entries in `Content/Dungeons.lua`.
   plays on.
 - **One-time Candles.** 19 more than the 71 before: 6 from two first clears, 8 from medals, 5 from lead-up stages. With the
   daily dungeons (#67) and Feats (#68) the total was 102, and 123 with the five zones of #70 (see "Candles").
-- **Levels on the way (the XP trim).** As first written Ragefire paid 1,330 XP on first clears (195 and 205 for its stages,
+- **Levels on the way (the XP trim; lifted by #83).** With the long game's XP curve the trim below is no longer needed and is gone: a repeat main-stage run pays 525 XP, between Westfall's 470 and the Deadmines' 860, and its stages 135 and 144 (see "Progression and rewards"). As first written Ragefire paid 1,330 XP on first clears (195 and 205 for its stages,
   930 for the main stage), which took a new player from Westfall (level 10.8) to 14.5 at the Deadmines' first stage and 16.1 at
   its main stage, against 10.8 and 12.9 before. The lead's call at integration: a new player should reach the Deadmines at
   about 12 to 13 again. Ragefire now pays 387 XP on first clears: The Trogg Tunnels 57 (3 floors x 9, boss 13, first clear 17),
@@ -2322,7 +2698,7 @@ Shadowfang). Issue #76 places it between Shadowfang (18) and Blackfathom (22), t
   (A save from before v8 reaches it through v8's rule, which opens the dungeon a cleared one opens today: a v7 save that beat
   Shadowfang finds Wailing Caverns open and Blackfathom still to win.)
 - **One-time Candles.** 10 more: 3 for the first clear, 4 medals (Heroic included), 3 lead-up stages. The total is 153 with #77's 20 (see "Candles").
-- **Levels on the way.** Trimmed from the start, like Ragefire Chasm's after wave 4: first clears pay 515 XP (the stages 65,
+- **Levels on the way (lifted by #83).** With the long game's XP curve the trim is gone: a repeat main-stage run pays 1,280 XP, between Shadowfang's and Blackfathom's, and the stages 270 to 295. As it was: trimmed from the start, like Ragefire Chasm's after wave 4: first clears pay 515 XP (the stages 65,
   67 and 73, the main stage 310: 5 floors x 30, boss 50, first clear 110), so first clears alone (`xpToNext(level) = 30 x
   level`) reach The Cavern Mouth at 21.7 (Shadowfang's main stage pays 1,730), the main stage at 22.0, and Blackfathom's
   Forgotten Pool and main stage at 22.5 and 23.2 (21.7 and 22.4 before). A repeat main-stage run pays 200 XP against
@@ -2352,7 +2728,7 @@ decides some runs). `DIAG=1` counts the wins Naralex ended: 9 of 27, 6 of 25 and
 
 Turns per floor sit in the research's ranges (a normal floor 1.7 to 3.5, mid bosses 2.5 to 4.3, Mutanus 5.0 to 6.1 with the
 song). The squads spread as they do in Gnomeregan and the Stockade: the Murloc squad's 90 is 5 over the band (inside the
-sim's noise of about 8 at 30 runs, like Shadowfang's murloc* 93), and the Peon squad's many colours suffer most from the vines. The Heroic is x1.2 / x1.15 (x1 / x1 won 87 / 80 / 77, x1.3 / x1.2 67 / 43
+sim's noise of about 8 at 30 runs, like Shadowfang's murloc* 93), and the Peon squad's many colours suffer most from the vines. The Heroic is x1.25 / x1.2 since #83 (2-stars grow past 20 now; it was x1.2 / x1.15: x1 / x1 won 87 / 80 / 77, x1.3 / x1.2 67 / 43
 / 40); the Murloc squad's 90 at L24 is over the band's 85 by about the sim's noise.
 
 ## Daily dungeons (#67)
@@ -2519,7 +2895,7 @@ squads alone fell to 67 to 97 at L10.
 | The Barrens (Westfall) | The Crossroads (8): Takk the Leaper. The Stagnant Oasis (10): Hezrul Bloodmark. The Merchant Coast (12): Baron Longshore. Bael Modan (15): Prospector Khazgorm and elite Hagg Taurenbane. | Kolkar Stormer, at the Stagnant Oasis |
 | Razorfen Kraul (the Stockade) | The Thorn Gate (23): Roogug. The Bramblewalk (23): Aggem Thorncurse. Death's Head Hall (24): Death Speaker Jargba. Razorfen Kraul (24): Aggem, Jargba, Overlord Ramtusk, Agathelos the Raging and Charlga Razorflank. | Razorfen Totemic, in all four stages |
 
-Durotar pays 130 creature XP across its first clears and the Barrens pays 213. With only main-chain first clears, the
+#83 lifted the Kraul's XP trim: a repeat main-stage run pays 1,800 XP, between the Stockade's and Gnomeregan's, and the stages 380 to 405; the arrival numbers below are from the flat curve before #83 ("Pacing targets" has the long game's). Durotar pays 130 creature XP across its first clears and the Barrens pays 213. With only main-chain first clears, the
 uncapped arrival levels are 6.14 for Durotar, 10.82 for the Barrens, 30.24 for the Kraul's first stage and 30.54 for
 its main stage (29.65 and 29.96 before Wailing Caverns' 515 XP joined the chain in wave 7). The Kraul pays 528 XP and
 moves arrival at Gnomeregan's main stage from 30.82 to 31.39 on that curve (30.24 to 30.83 before Wailing Caverns).
@@ -2529,12 +2905,13 @@ keeps the existing save version and leaves the Kraul's rewards to earn. Razorfla
 Totemic into a Razorfen Earthcaller for 1,400 gold. The Kraul awards Cleared, Swift, Restricted and Heroic medals.
 
 Thorn Wall blocks one column for two moves. The orbs in those cells still match and fall. Aggem, Ramtusk and Charlga
-raise a wall as they enter. In Heroic (level 25), enemies enrage below 55% HP and Charlga raises a second wall across
+raise a wall as they enter. In Heroic (level 28 since #83; 25 before), enemies enrage below 55% HP and Charlga raises a second wall across
 a row. Agathelos enrages at half HP in both modes. The two zones add 5 Candles each. The Kraul adds 10 (3 from its
 lead-up stages, 3 from the main stage and 4 from medals).
 
 At 30 runs and 160 sampled paths per turn, all 24 zone rows and 9 Kraul lead-up rows won every run. The Kraul's
-main stage won 83% / 77% / 77% at level 24 (Murloc / Kobold / Peon), and Heroic won 73% / 57% / 63% at level 25.
+main stage won 83% / 77% / 77% at level 24 (Murloc / Kobold / Peon), and Heroic won 73% / 57% / 63% at level 25. Since #83
+(level 27, enemies x1.2): 73% / 73% / 73%, and Heroic at 28 67% / 57% / 53%.
 Kobold clears took about 26 moves in both modes. Murloc and Peon clears took 12 to 20 moves.
 
 **Kobold pace (wave 7, left as is).** The Kobold squad hits with Fire, and Nature resists Fire: the Thorn Gate's and

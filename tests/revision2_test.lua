@@ -428,7 +428,7 @@ end)
 
 ------------------------------------------------------------------------ training and evolution
 
-T.test("catch-up training: 10 + 5 x level below the highest level - 2, and XP is kept", function()
+T.test("catch-up training: a quarter of the price below the highest level - 2, and XP is kept", function()
   local db = newDb("peon")
   local p = db.profile
   p.gold = 100000
@@ -436,26 +436,29 @@ T.test("catch-up training: 10 + 5 x level below the highest level - 2, and XP is
   local low, edge = p.collection[2], p.collection[3]
   low.level, low.xp = 7, 100
   edge.level = 8
-  T.eq({ P.trainCost(7, 10) }, { 45, true })
-  T.eq({ P.trainCost(8, 10) }, { 140, false }, "level 8 is not below 10 - 2")
-  T.eq({ P.trainCost(7) }, { 125, false }, "without a profile: the normal price")
+  -- Wave 8: half a gold per XP of the level on the early levels (xpToNext 7 = 420, 8 = 500), rounded to fives; catch-up
+  -- a quarter of that.
+  local CATCH, FULL7, FULL8 = 55, 210, 250
+  T.eq({ P.trainCost(7, 10) }, { CATCH, true })
+  T.eq({ P.trainCost(8, 10) }, { FULL8, false }, "level 8 is not below 10 - 2")
+  T.eq({ P.trainCost(7) }, { FULL7, false }, "without a profile: the normal price")
   T.eq(P.highestLevel(p), 10)
-  T.eq({ Game.trainCost(db, 2) }, { 45, true })
-  T.eq({ Game.trainCost(db, 3) }, { 140, false })
+  T.eq({ Game.trainCost(db, 2) }, { CATCH, true })
+  T.eq({ Game.trainCost(db, 3) }, { FULL8, false })
   T.eq(Game.trainCost(db, 999), nil)
   local gold = p.gold
   local ok, ev = Game.train(db, 2)
   T.ok(ok)
-  T.eq(p.gold, gold - 45)
-  T.eq(ev[1].cost, 45)
+  T.eq(p.gold, gold - CATCH)
+  T.eq(ev[1].cost, CATCH)
   T.eq(ev[1].catchUp, true)
   T.eq(low.level, 8)
   T.eq(low.xp, 100, "XP toward the next level is kept")
   -- now at the edge: the normal price
-  T.eq({ Game.trainCost(db, 2) }, { 140, false })
+  T.eq({ Game.trainCost(db, 2) }, { FULL8, false })
   ok, ev = Game.train(db, 2)
   T.eq(ev[1].catchUp, nil)
-  T.eq(p.gold, gold - 45 - 140)
+  T.eq(p.gold, gold - CATCH - FULL8)
   T.eq(low.xp, 100)
   -- earned XP still levels as before after training
   local lv = P.addXp(low, P.xpToNext(9) - 100)
@@ -520,9 +523,14 @@ T.test("v2 -> v3: a v2 save mid-run keeps everything, gains contract and medal f
   T.eq(db.profile.contract, nil)
   T.eq(db.profile.gold, 444, "no medal gold is granted outside a run's commit")
   for k, v in pairs(profileBefore) do
-    if k ~= "medals" and k ~= "contract" and k ~= "items" then T.eq(db.profile[k], v, "profile." .. k) end
+    if k ~= "medals" and k ~= "contract" and k ~= "items" and k ~= "tutorial" and k ~= "adventurerRank" then T.eq(db.profile[k], v, "profile." .. k) end
   end
-  T.eq(db.profile.items, { idol_of_awakening = 2 }, "the veteran Feat grant adds two Idols")
+  -- Wave 8: the v13 welcome (one Rested run) and the away page's caps marker; the rest of both is as it was.
+  local tutorial = Util.deepCopy(profileBefore.tutorial); tutorial.news_caps = true
+  T.eq(db.profile.tutorial, tutorial, "profile.tutorial")
+  T.eq(db.profile.adventurerRank.rest, math.min(3 * 8 * 3600, (profileBefore.adventurerRank.rest or 0) + 8 * 3600), "one Rested run")
+  -- #80: the veteran Feat grant pays materials of the leader's colour (two Feats, three each; it was an Idol each).
+  T.eq(db.profile.items, { [ns.Progression.leaderMaterial(db.profile)] = 2 * ns.Feats.MATERIALS }, "the veteran Feat grant")
   -- contracts are open (Westfall was cleared), and the migrated run finishes with all of Revision 2
   T.eq(Game.contractsUnlocked(db), true)
   T.ok(Game.setContract(db, "kobold_miner"))

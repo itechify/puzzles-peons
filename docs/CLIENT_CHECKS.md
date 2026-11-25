@@ -829,3 +829,54 @@ scale 1.0 and 0.64 (`_scratch/wave6-shots`).
   Razorfen Kraul at The Thorn Gate, both uncleared with no medals; Blackfathom Deeps, the Stockade and Gnomeregan stay open.
 - Home's Dungeons section lists eleven cards in chain order (Wailing Caverns after Shadowfang Keep, the Kraul after the
   Stockade), and the "Next:" line points at the first uncleared one.
+
+## The long game and the economy (#83, #80)
+
+- Load a live save from before #83 (v12 or older). Every creature keeps its level and its XP bar's share; a creature that sat
+  at 20 (2-star) or 25 (3-star) now shows room to 30 or 40 and earns XP again. Adventurer Rank keeps its number, and a rank
+  between 60 and 80 gets its re-timed milestone Candle once with the "Welcome back" alert, never again on a reload.
+- On Team, take a creature to its cap: Train goes grey, and the Train line names the limit break, its gold and its material
+  ("Limit break: 15,500 gold, Rime Pearl x5."), inside the panel's width with the longest material name. Its tooltip says what
+  is held. At the final cap the line names plus points instead.
+- Win a run with the Bounty Board open and a poster near done: the poster pays 2 materials of the leader's colour, and Results
+  lists them. A Feat's alert names its materials ("Rime Pearl x3").
+- Play an hour at ordinary speed and note when the Deadmines first clears (the model says hour 2 to 2.3) and how often the
+  rank goes up (about one run in three in the first hour).
+
+## Wave 8: onboarding, Home and the review's bugs (#81, #82)
+
+- Start a new character's game. The starter screen shows no Candle balance. The first Home has no Ledger page, no medal
+  legend, no "Pick a dungeon" paragraph and no locked contract line; the Bounties button is greyed with "Opens with your
+  first Feat." in its tooltip, and Recruit's Quartermaster tab is greyed with its gate.
+- Win the tutorial run. The Ledger stamps on the Home after Results, and Bounties opens on Feats with a small gold dot.
+  Clear Westfall: one "New: the Bounty Board" notice beside the window, the daily banner and the contract panel arrive.
+- Borrow a helper, start a run, then start the next one: Home asks "Helper for this run" with the same helper picked
+  again; Start run takes it, No helper goes without. Results' Run again keeps the helper. Slot 6 reads Helper or Borrowed.
+- On a save at Rank 20 or more, scroll the dungeon list: the "N more" tabs stop before the Supplies button at UI scale
+  1.0 and at your usual scale.
+- Log in on an older save after installing this build: "While you were away" shows once before the Ledger, its buttons
+  go to the right places, and Settings > What's new opens it again.
+- Hover the Next line for each kind it shows (a stage, Train, an Idol, a draw, the daily) and click it.
+
+## Wave 8 together (#81 and #83)
+
+- Load a live v12 save (from before this build) that has cleared something. "While you were away" opens with "Level caps
+  rose: 2-star to 30, 3-star to 40, and a new 4-star tier reaches 50." in its first row, in two lines, and Open goes to Team.
+  The rank bar shows one Rested run more than the save held. /reload: no page, and no second Rested run.
+- On Team, pick a creature below its cap with gold for a few levels. "Train x5" and "Train to max" sit at the right of the
+  Train line at UI scale 1.0 and 0.64, clear of the line's text and of the action row, and the line still reads whole. Hover
+  each: the levels and gold match what the click then buys. Pick a creature whose active and leader texts both take two lines:
+  the buttons still clear the Evolve line.
+- Take the team to its cap with the material and gold for a limit break and clear the chain: the Next line names the limit
+  break (never Train), and its click opens Team on that creature.
+
+## Wave 8: the gentle early curve and the behind goal
+
+- A new save, any squad: Westfall's, Ragefire Chasm's and the Deadmines' main stages each come with the team at about their
+  level on first clears (7, 9 to 10, 12) and Train offers a level for about one run's gold until the Deadmines.
+- After the Deadmines, with no gold for a level: the Next line reads "Replay Ragefire Chasm for XP: your team is level 12
+  and The Courtyard asks for level 14." in two lines at UI scale 1.0 and 0.64; its tooltip ends "Click to start that stage."
+  Click it: the helper question opens first when it is due, then Ragefire Chasm's main stage starts.
+- With a helper borrowed earlier that is no longer on offer (clear a new dungeon, then Start): the question has a wandering
+  adventurer already marked Borrowed, the one whose leader skill suits the team, and the note reads "Your last helper is not
+  on offer. Start run takes <name>, Lv <n>." in at most two lines. Start run takes it; No helper still starts without one.

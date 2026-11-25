@@ -105,12 +105,12 @@ T.test("Quartermaster checks funds and holdings and buys each stock kind with Co
   local candles = ns.Economy.balance(db)
   local function buy(key) return G.buyQuartermaster(db, key, TUESDAY) end
   T.eq(select(2, buy("fire_essence")), "noCommendations")
-  p.commendations = 25
+  p.commendations = 44 -- a material 4, an Idol 25 (#80; 6 before), a Harvest Golem 15
   p.items.fire_essence = ns.Shop.MATERIAL_MAX
   p.items[ns.Awoken.ITEM] = ns.Awoken.HOLD_MAX
   T.eq(select(2, buy("fire_essence")), "full")
   T.eq(select(2, buy(ns.Awoken.ITEM)), "full")
-  T.eq(C.balance(db), 25)
+  T.eq(C.balance(db), 44)
   p.items.fire_essence, p.items[ns.Awoken.ITEM] = 0, 0
   T.ok(buy("fire_essence"))
   T.ok(buy(ns.Awoken.ITEM))

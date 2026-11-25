@@ -19,8 +19,8 @@
 --            "worgen" roster of the new recruits) and "shadowfang heroic"
 --            Blackfathom and Gnomeregan: "blackfathom" / "gnomeregan" (each squad with its helper, plain and
 --            evolved, around the recommended level, and the rosters of the new recruits: "gelihast", "gnomes")
---            and "blackfathom heroic" / "gnomeregan heroic". Levels stop at the rarity caps (2-star 20, 3-star 25),
---            so an L25 row has every 2-star member at 20.
+--            and "blackfathom heroic" / "gnomeregan heroic". Levels stop at the rarity caps (#83: 1-star 15, 2-star 30, 3-star 40),
+--            so an L35 row has every 2-star member at 30.
 -- Columns: win%, mean turns of a win, p25/p50 turns of wins, mean turns per normal floor,
 -- mini-boss and boss floor, mean HP left on a win, and the floors where losses happened.
 -- Same seeds every invocation, so tables are comparable between tuning passes.
@@ -37,10 +37,16 @@ for d, hp, atk in (os.getenv("HEROIC_MULT") or ""):gmatch("([%a_]+)=([%d%.]+)/([
   if h then h.hpMult, h.atkMult = tonumber(hp), tonumber(atk) end
 end
 -- Tuning knob (Revision 5): DUNGEON_MULT="shadowfang=2.5/1.9" multiplies the base HP/ATK of every enemy that
--- appears on those dungeons' floors, for this process only.
+-- appears on those dungeons' floors, for this process only. #83: its lead-up stages' floors too (a stage moves with its
+-- dungeon; the late dungeons share no enemy with any other).
 for d, hp, atk in (os.getenv("DUNGEON_MULT") or ""):gmatch("([%a_]+)=([%d%.]+)/([%d%.]+)") do -- #76: keys with "_"
   local seen = {}
-  for _, spec in ipairs(ns.Dungeons[d] and ns.Dungeons[d].floors or {}) do
+  local all = {}
+  for _, spec in ipairs(ns.Dungeons[d] and ns.Dungeons[d].floors or {}) do all[#all + 1] = spec end
+  for _, st in ipairs(ns.Dungeons[d] and ns.Dungeons[d].stages or {}) do
+    for _, spec in ipairs(st.floors or {}) do all[#all + 1] = spec end
+  end
+  for _, spec in ipairs(all) do
     local keys = { spec.boss, spec.elite }
     for _, k in ipairs(spec.adds or {}) do keys[#keys + 1] = k end
     for _, k in ipairs(spec.pool or {}) do keys[#keys + 1] = k end
@@ -496,9 +502,9 @@ local HEROIC = FILTER ~= nil and FILTER:find("heroic", 1, true) ~= nil
 -- Elemental for Murlocs, Kobold Miner otherwise), with the starter leader and, from the evolve level
 -- on, its evolved form ("*").
 local HEROIC_LEVELS = { elwynn = { 8, 10 }, westfall = { 12, 14 }, deadmines = { 16, 18 }, shadowfang = { 20, 22 },
-  blackfathom = { 24, 25 }, gnomeregan = { 25 } }
+  blackfathom = { 24, 25 }, gnomeregan = { 31 } } -- #83: Gnomeregan's Heroic moved with it (25 before)
 -- #69: the inserted dungeons' Heroic levels. Their rows come after every other Heroic row, so those keep their order.
-local HEROIC_LEVELS_69 = { ragefire = { 14, 16 }, stockade = { 25 } }
+local HEROIC_LEVELS_69 = { ragefire = { 14, 16 }, stockade = { 26 } } -- #83: the Stockade's Heroic moved with it (25)
 -- #76: Wailing Caverns' Heroic rows come after #69's, so every older row keeps its place.
 local HEROIC_LEVELS_76 = { wailing_caverns = { 22, 24 } }
 local HEROIC_ORDER = {}
@@ -548,7 +554,9 @@ elseif MEDALS then
       end
       -- Revision 5: by Shadowfang every starter leader can be evolved (the Deadmines trophy is in hand).
       if ns.Dungeons[d].hard then
-        CONFIGS[#CONFIGS + 1] = { starter = starter, dungeon = d, level = level, helper = HELPERS[d][starter], evolve = true }
+        -- #83: Razorfen Kraul (#77) has no HELPERS entry (its rows borrow Gnomeregan's), which stopped this table there.
+        CONFIGS[#CONFIGS + 1] = { starter = starter, dungeon = d, level = level, helper = (HELPERS[d] or HELPERS.gnomeregan)[starter],
+          evolve = true }
       end
     end
   end
@@ -589,9 +597,9 @@ else
         evolve = evolve or nil }
     end
   end
-  -- Blackfathom Deeps (recommended 22) and Gnomeregan (24): each squad with its helper, its leader plain at the
-  -- recommended level and evolved two levels either side; then the new recruit rosters.
-  for _, dl in ipairs({ { "blackfathom", { 20, 22, 24 } }, { "gnomeregan", { 22, 24, 25 } } }) do
+  -- Blackfathom Deeps (recommended 22) and Gnomeregan (30 since #83; 24 before): each squad with its helper, its leader
+  -- plain at the recommended level and evolved two levels either side; then the new recruit rosters.
+  for _, dl in ipairs({ { "blackfathom", { 20, 22, 24 } }, { "gnomeregan", { 28, 30, 32 } } }) do
     local d, levels = dl[1], dl[2]
     for _, starter in ipairs({ "murloc", "kobold", "peon" }) do
       CONFIGS[#CONFIGS + 1] = { starter = starter, dungeon = d, level = levels[2], helper = HELPERS[d][starter] }
@@ -635,8 +643,9 @@ else
     end
   end
   for _, starter in ipairs({ "murloc", "kobold", "peon" }) do
-    CONFIGS[#CONFIGS + 1] = { starter = starter, dungeon = "stockade", level = 23, helper = HELPERS.stockade[starter] }
-    for _, level in ipairs({ 22, 23, 24 }) do
+    -- #83: the Stockade moved to 24 (23 before), its rows with it.
+    CONFIGS[#CONFIGS + 1] = { starter = starter, dungeon = "stockade", level = 24, helper = HELPERS.stockade[starter] }
+    for _, level in ipairs({ 23, 24, 25 }) do
       CONFIGS[#CONFIGS + 1] = { starter = starter, dungeon = "stockade", level = level, helper = HELPERS.stockade[starter],
         evolve = true }
     end
@@ -749,7 +758,7 @@ else
         level = st.recommended, helper = helper, evolve = true }
     end
     CONFIGS[#CONFIGS + 1] = { starter = starter, dungeon = "razorfen_kraul", heroic = true,
-      level = 25, helper = helper, evolve = true }
+      level = ns.Dungeons.razorfen_kraul.heroic.recommended, helper = helper, evolve = true } -- #83: 28 (25 before)
   end
 end
 
@@ -801,14 +810,14 @@ if FILTER and FILTER:find("wide", 1, true) then
 end
 
 -- #62: the Gnomeregan Restricted medal (smallTeam: Progression.SMALL_TEAM bodies at most, the helper included). Opt-in
--- ("smallteam"): each evolved squad at level 24 with its first two or three own creatures, with an adventurer ("+adv")
+-- ("smallteam"): each evolved squad at Gnomeregan's recommended level (30 since #83) with its first two or three own creatures, with an adventurer ("+adv")
 -- and without one (NOADV=1 plays every row without one).
 if FILTER and FILTER:find("smallteam", 1, true) then
   for _, starter in ipairs({ "murloc", "kobold", "peon" }) do
     for _, keep in ipairs({ 2, 3, 4 }) do
       for _, adv in ipairs({ true, false }) do
         CONFIGS[#CONFIGS + 1] = { name = "smallteam " .. starter .. " " .. keep .. (adv and "+adv" or ""), starter = starter,
-          dungeon = "gnomeregan", level = 24, evolve = true, keep = keep, noadv = not adv or nil }
+          dungeon = "gnomeregan", level = ns.Dungeons.gnomeregan.recommended, evolve = true, keep = keep, noadv = not adv or nil }
       end
     end
   end
@@ -841,8 +850,8 @@ end
 --  1. Victories: the dungeons in order, each won once (its first clear) before the next one opens, then repeat wins of
 --     the last one cleared until the team has the XP of the row's level. Victory XP only (no training, no defeat XP).
 --     An Elwynn row arrives with no victories.
---  2. Idols: floor(floors won x the drop chance), the expected drops rounded down. AWAKEN_CHANCE=0.5 overrides
---     Awoken.CHANCE for this process (tuning).
+--  2. Idols: floor(victories x the drop chance), the expected drops rounded down (#80: one roll a won run, a main stage's
+--     chance; it was floors won x 0.75). AWAKEN_CHANCE=0.5 overrides Awoken.CHANCE for this process (tuning).
 --  3. Duplicates: each member's line's expected recruit drops over those victories (base drop rates, no pity, rounded
 --     down); a creature recruited on the way, not a starter, spends its first drop joining.
 --  4. Each member starts from its duplicates; then the idols are fed in slot order (leader first, helper last), each
@@ -903,7 +912,7 @@ arrivalCounts = function(db, cfg)
     floors = floors + #ns.Dungeons[d].floors
     for k, n in pairs(dropsPerWin(d)) do drops[k] = (drops[k] or 0) + n end
   end
-  local idols = math.floor(floors * CHANCE + 1e-9)
+  local idols = math.floor(#wins * CHANCE + 1e-9)
   local starter, squad = {}, 0
   for _, k in ipairs(ns.Starters[cfg.starter].members) do starter[k] = true; squad = squad + ns.Awoken.max(k) end
   if cfg.roster then idols = math.max(0, idols - squad) end
