@@ -249,6 +249,7 @@ local FAMILY_PLURAL = {
   undead = "Undead", dragonkin = "Dragonkin", defias = "Defias", peon = "Peons", ogre = "Ogres",
   worgen = "Worgen", naga = "Naga", twilight = "Twilight", gnome = "Gnomes", mechanical = "Machines",
   quilboar = "Quilboar", -- #77
+  scarlet = "Scarlet", -- #85
 }
 function Describe.familyPlural(f)
   return FAMILY_PLURAL[f] or (Describe.family(f) .. "s")
@@ -298,6 +299,9 @@ function Describe.intent(intent, run)
     else
       body = fmtInt(intent.amount) .. " dmg"
     end
+    -- #85: Herod's Whirlwind also leaves orbs spinning.
+    if intent.spin then body = body .. ", then " .. fmtInt(intent.spin) .. " orbs spin" end
+  elseif a == "revive" then body = Describe.reviveWhat(intent) -- #85
   elseif a == "blight" then body = fmtInt(intent.n) .. " Blight orbs"
   elseif a == "poison" then body = "poison " .. fmtInt(intent.amount) .. "/turn, " .. turns(intent.turns)
   elseif a == "bind" then
@@ -348,6 +352,17 @@ function Describe.intent(intent, run)
   elseif a == "wait" then return name
   else body = a end
   return name .. ": " .. body
+end
+
+-- #85: an enemy key's short name ("Mograine"), for intents and the waiting line.
+function Describe.enemyShort(key)
+  local d = key and ns.Enemies and ns.Enemies[key]
+  return d and (d.short or d.name) or tostring(key or "?")
+end
+
+-- #85, Scarlet Resurrection: "Mograine rises with 50% HP".
+function Describe.reviveWhat(intent)
+  return Describe.enemyShort(intent.target) .. " rises with " .. pct(intent.pct or 0.5) .. " HP"
 end
 
 -- What a tape intent tapes: "a column", "2 rows".
@@ -419,6 +434,7 @@ function Describe.intentShort(intent, run, bodyOnly)
   elseif a == "spinners" then body = "spins " .. fmtInt(intent.n or 0) .. " cells, " .. turns(intent.turns or 1)
   elseif a == "forceStart" then body = "marks your next start"
   elseif a == "transform" then body = "ATK " .. fmtMult(intent.mult or 1) -- #76
+  elseif a == "revive" then body = "raises " .. Describe.enemyShort(intent.target) -- #85
   elseif a == "wait" then return name
   else body = a end
   if bodyOnly then return body end
@@ -478,6 +494,15 @@ function Describe.enemyStatus(e)
   if st.comboShield then out[#out + 1] = "Immune below " .. fmtInt(st.comboShield.combos) .. " combos (" .. turns(st.comboShield.turns) .. ")" end
   if st.phased then out[#out + 1] = "Out of reach: can't be hit (" .. turns(st.phased.turns) .. ")" end
   if st.enraged then out[#out + 1] = "Enraged: ATK " .. fmtMult(ns.Combat.ENRAGE_MULT) end
+  -- #85: Scarlet Zeal (it rides on the intent) and an enemy waiting at the back of the floor.
+  local zeal = e and type(e.intent) == "table" and tonumber(e.intent.zeal)
+  if zeal and zeal > 1 then
+    out[#out + 1] = "Zeal: hits " .. pct(zeal - 1) .. " harder while other Scarlet enemies stand"
+  end
+  if e and e.waiting then
+    out[#out + 1] = "Waiting: out of reach, and its countdown waits too, until " .. Describe.enemyShort(e.waiting)
+      .. " falls"
+  end
   return out
 end
 
@@ -788,6 +813,7 @@ function Describe.dungeonDrops(dungeonKey, profile, stageKey)
     if spec.elite then add(spec.elite, f) end
     for _, k in ipairs(spec.adds or {}) do add(k, f) end
     for _, k in ipairs(spec.pool or {}) do add(k, f) end
+    for _, k in ipairs(spec.waiting or {}) do add(k, f) end -- #85: Whitemane, Herod's trainees
   end
   local out = {}
   for _, key in ipairs(order) do out[#out + 1] = byKey[key] end

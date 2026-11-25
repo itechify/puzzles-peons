@@ -349,6 +349,20 @@ local function manage(clock, nextLevel)
       if ok then stats.evolves = stats.evolves + 1; say("    evolve: " .. from .. " -> " .. e.key) end
     end
   end
+  -- #85, the level-30-plus band: once the frontier asks for more than level 30, a team member at its cap gets its limit
+  -- break when it can be paid (gold and its colour's material), before Training. A 2-star capped at 30 otherwise holds the
+  -- team's average under the Scarlet wings for hours. Below that band the model never limit breaks without SINKS, so every
+  -- earlier milestone plays as before.
+  if not SINKS and (nextLevel or 0) > 30 then
+    for s = 1, 5 do
+      local uid = p.teams[p.activeTeam][s]
+      local e = uid and p.collection[uid]
+      if e and e.level >= ns.Progression.levelCap(e) and Game.canLimitBreak(db, uid) then
+        track(db, "limit break", function() return Game.limitBreak(db, uid) end)
+        stats.limit = stats.limit + 1
+      end
+    end
+  end
   local guard = 0
   while guard < 200 do
     guard = guard + 1
@@ -761,6 +775,11 @@ local HOUR_TARGETS = {
   { "Wailing Caverns", { "wailing_caverns" } },
   { "Blackfathom Deeps and the Stockade", { "blackfathom", "stockade" }, 6, 9 },
   { "Gnomeregan and Razorfen Kraul", { "gnomeregan", "razorfen_kraul" }, 9, 13 },
+  -- #85: the Scarlet Monastery's wings, the first of the level-30-plus band (wave 9: hours 12 to 16).
+  { "Scarlet Graveyard", { "scarlet_graveyard" } },
+  { "Scarlet Library", { "scarlet_library" } },
+  { "Scarlet Armory", { "scarlet_armory" } },
+  { "Scarlet Cathedral (the four wings)", { "scarlet_graveyard", "scarlet_library", "scarlet_armory", "scarlet_cathedral" }, 12, 16 },
 }
 print("hour table (first clear of each main stage, play hours; target from DESIGN.md \"Pacing targets\"):")
 for _, row in ipairs(HOUR_TARGETS) do

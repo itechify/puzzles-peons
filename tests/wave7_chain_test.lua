@@ -4,7 +4,9 @@ local T, ns = ...
 local Board, Game, Profile, Save, Stages, Util = ns.Board, ns.Game, ns.Profile, ns.Save, ns.Stages, ns.Util
 
 local CHAIN = { "elwynn", "westfall", "ragefire", "deadmines", "shadowfang", "wailing_caverns", "blackfathom", "stockade",
-  "razorfen_kraul", "gnomeregan", "proving_grounds" }
+  "razorfen_kraul", "gnomeregan",
+  "scarlet_graveyard", "scarlet_library", "scarlet_armory", "scarlet_cathedral", -- #85
+  "proving_grounds" }
 
 local function newDb()
   local db = Game.init(nil)
@@ -46,9 +48,10 @@ T.test("wave 7: the chain runs Shadowfang, Wailing Caverns, Blackfathom, the Sto
     T.eq(d.order, i, key .. " order")
     T.eq(d.kind, nil, key .. " is a chain dungeon")
   end
-  -- Each dungeon's main stage opens the next one; Gnomeregan ends the chain and the Proving Grounds sits beside it.
-  for i = 1, 9 do T.eq(ns.Dungeons[CHAIN[i]].unlock, CHAIN[i + 1], CHAIN[i] .. " opens " .. CHAIN[i + 1]) end
-  T.eq(ns.Dungeons.gnomeregan.unlock, nil)
+  -- Each dungeon's main stage opens the next one; the Scarlet Cathedral ends the chain (#85; Gnomeregan before) and the
+  -- Proving Grounds sits beside it.
+  for i = 1, 13 do T.eq(ns.Dungeons[CHAIN[i]].unlock, CHAIN[i + 1], CHAIN[i] .. " opens " .. CHAIN[i + 1]) end
+  T.eq(ns.Dungeons.scarlet_cathedral.unlock, nil)
   T.eq(ns.Dungeons.proving_grounds.unlock, nil)
   -- The Kalimdor zones keep their openers early in the chain.
   T.eq(ns.Zones.opener("durotar"), "elwynn")

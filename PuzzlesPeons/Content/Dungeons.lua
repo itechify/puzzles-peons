@@ -66,8 +66,12 @@ local I = "Interface\\Icons\\"
 -- #76: Wailing Caverns (Content/WailingCaverns.lua) after Shadowfang Keep, before Blackfathom Deeps. Save v12 opens it for a
 -- profile that is already past it.
 -- #77: Razorfen Kraul (Content/Kalimdor.lua) follows the Stockade. Profile.repair opens it for players already past it.
+-- #85: the Scarlet Monastery's four wings (Content/ScarletMonastery.lua) follow Gnomeregan, in Classic's order. Profile.repair
+-- opens the Graveyard for a save that already cleared Gnomeregan.
 ns.DungeonOrder = { "elwynn", "westfall", "ragefire", "deadmines", "shadowfang", "wailing_caverns", "blackfathom", "stockade",
-  "razorfen_kraul", "gnomeregan", "proving_grounds" }
+  "razorfen_kraul", "gnomeregan",
+  "scarlet_graveyard", "scarlet_library", "scarlet_armory", "scarlet_cathedral", -- #85
+  "proving_grounds" }
 
 -- Medal ids in display order, and their names.
 ns.MedalOrder = { "cleared", "swift", "restricted" }
@@ -554,7 +558,7 @@ ns.Dungeons = {
         rewards = { floorXp = 100, bossXp = 150, firstClearXp = 190, floorGold = 48, bossGold = 140, firstClearGold = 340 } },
       { main = true },
     },
-    unlock = nil,
+    unlock = "scarlet_graveyard", -- #85: the Scarlet Monastery's first wing (nil before)
     rewards = { floorXp = 260, bossXp = 480, firstClearXp = 1000, floorGold = 75, bossGold = 280, firstClearGold = 1000,
                 trophy = "thermaplugg_gyro_core" },
     medals = {
@@ -579,7 +583,7 @@ ns.Dungeons = {
   -- Blackfathom still follows Shadowfang as before. Five floors of Shadowfang enemies: no new models or
   -- abilities. Every victory is scored (Core/Ranked.lua) and ranked; the scores are not tuned to the sim yet.
   proving_grounds = {
-    name = "The Proving Grounds", zone = "Stormwind", order = 11, -- #76, #77
+    name = "The Proving Grounds", zone = "Stormwind", order = 15, -- #76, #77; #85: after the Scarlet Monastery's four wings
     recommended = 19,
     blurb = "A training yard where every recruit is timed and scored. Win to earn a rank from C up to S.",
     advice = "Your rank comes from your score: fewer turns, bigger combos, more damage dealt and HP left at the end.",

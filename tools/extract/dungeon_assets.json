@@ -1378,6 +1378,258 @@
       "icon": "razorfenIdol",
       "npc": 4842,
       "display": 6102
+    },
+    {
+      "key": "unfetteredSpirit",
+      "name": "Unfettered Spirit",
+      "icon": "unfetteredSpirit",
+      "npc": 4308,
+      "display": 5430
+    },
+    {
+      "key": "hauntingPhantasm",
+      "name": "Haunting Phantasm",
+      "icon": "hauntingPhantasm",
+      "npc": 6427,
+      "display": 4629
+    },
+    {
+      "key": "anguishedDead",
+      "name": "Anguished Dead",
+      "icon": "anguishedDead",
+      "npc": 6426,
+      "display": 10255
+    },
+    {
+      "key": "scarletTorturer",
+      "name": "Scarlet Torturer",
+      "icon": "scarletTorturer",
+      "npc": 4306,
+      "display": 2607
+    },
+    {
+      "key": "scarletSentry",
+      "name": "Scarlet Sentry",
+      "icon": "scarletSentry",
+      "npc": 4283,
+      "display": 2520
+    },
+    {
+      "key": "interrogatorVishas",
+      "name": "Interrogator Vishas",
+      "icon": "interrogatorVishas",
+      "npc": 3983,
+      "display": 2044
+    },
+    {
+      "key": "bloodmageThalnos",
+      "name": "Bloodmage Thalnos",
+      "icon": "bloodmageThalnos",
+      "npc": 4543,
+      "display": 11396
+    },
+    {
+      "key": "azshirTheSleepless",
+      "name": "Azshir the Sleepless",
+      "icon": "azshirTheSleepless",
+      "npc": 6490,
+      "display": 5534
+    },
+    {
+      "key": "ironspine",
+      "name": "Ironspine",
+      "icon": "ironspine",
+      "npc": 6489,
+      "display": 5231
+    },
+    {
+      "key": "fallenChampion",
+      "name": "Fallen Champion",
+      "icon": "fallenChampion",
+      "npc": 6488,
+      "display": 5230
+    },
+    {
+      "key": "scarletTrackingHound",
+      "name": "Scarlet Tracking Hound",
+      "icon": "scarletTrackingHound",
+      "npc": 4304,
+      "display": 2709
+    },
+    {
+      "key": "scarletBeastmaster",
+      "name": "Scarlet Beastmaster",
+      "icon": "scarletBeastmaster",
+      "npc": 4288,
+      "display": 2497
+    },
+    {
+      "key": "scarletAdept",
+      "name": "Scarlet Adept",
+      "icon": "scarletAdept",
+      "npc": 4296,
+      "display": 5726
+    },
+    {
+      "key": "scarletMonk",
+      "name": "Scarlet Monk",
+      "icon": "scarletMonk",
+      "npc": 4540,
+      "display": 2603
+    },
+    {
+      "key": "scarletGallant",
+      "name": "Scarlet Gallant",
+      "icon": "scarletGallant",
+      "npc": 4287,
+      "display": 2463
+    },
+    {
+      "key": "scarletChaplain",
+      "name": "Scarlet Chaplain",
+      "icon": "scarletChaplain",
+      "npc": 4299,
+      "display": 2501
+    },
+    {
+      "key": "houndmasterLoksey",
+      "name": "Houndmaster Loksey",
+      "icon": "houndmasterLoksey",
+      "npc": 3974,
+      "display": 2040
+    },
+    {
+      "key": "arcanistDoan",
+      "name": "Arcanist Doan",
+      "icon": "arcanistDoan",
+      "npc": 6487,
+      "display": 5266
+    },
+    {
+      "key": "scarletTrainee",
+      "name": "Scarlet Trainee",
+      "icon": "scarletTrainee",
+      "npc": 6575,
+      "display": 2467
+    },
+    {
+      "key": "scarletSoldier",
+      "name": "Scarlet Soldier",
+      "icon": "scarletSoldier",
+      "npc": 4286,
+      "display": 2522
+    },
+    {
+      "key": "scarletMyrmidon",
+      "name": "Scarlet Myrmidon",
+      "icon": "scarletMyrmidon",
+      "npc": 4295,
+      "display": 2514
+    },
+    {
+      "key": "scarletDefender",
+      "name": "Scarlet Defender",
+      "icon": "scarletDefender",
+      "npc": 4298,
+      "display": 2462
+    },
+    {
+      "key": "scarletProtector",
+      "name": "Scarlet Protector",
+      "icon": "scarletProtector",
+      "npc": 4292,
+      "display": 2476
+    },
+    {
+      "key": "herod",
+      "name": "Herod",
+      "icon": "herod",
+      "npc": 3975,
+      "display": 2041
+    },
+    {
+      "key": "scarletWizard",
+      "name": "Scarlet Wizard",
+      "icon": "scarletWizard",
+      "npc": 4300,
+      "display": 2525
+    },
+    {
+      "key": "scarletCenturion",
+      "name": "Scarlet Centurion",
+      "icon": "scarletCenturion",
+      "npc": 4301,
+      "display": 2499
+    },
+    {
+      "key": "scarletAbbot",
+      "name": "Scarlet Abbot",
+      "icon": "scarletAbbot",
+      "npc": 4303,
+      "display": 2492
+    },
+    {
+      "key": "scarletChampion",
+      "name": "Scarlet Champion",
+      "icon": "scarletChampion",
+      "npc": 4302,
+      "display": 2460
+    },
+    {
+      "key": "highInquisitorFairbanks",
+      "name": "High Inquisitor Fairbanks",
+      "icon": "highInquisitorFairbanks",
+      "npc": 4542,
+      "display": 2605
+    },
+    {
+      "key": "scarletCommanderMograine",
+      "name": "Scarlet Commander Mograine",
+      "icon": "scarletCommanderMograine",
+      "npc": 3976,
+      "display": 2042
+    },
+    {
+      "key": "highInquisitorWhitemane",
+      "name": "High Inquisitor Whitemane",
+      "icon": "highInquisitorWhitemane",
+      "npc": 3977,
+      "display": 2043
+    },
+    {
+      "key": "scarletCavalier",
+      "name": "Scarlet Cavalier",
+      "icon": "scarletCavalier",
+      "npc": 1836,
+      "display": 10336
+    },
+    {
+      "key": "scarletHighClerist",
+      "name": "Scarlet High Clerist",
+      "icon": "scarletHighClerist",
+      "npc": 1839,
+      "display": 10342
+    },
+    {
+      "key": "scarletPraetorian",
+      "name": "Scarlet Praetorian",
+      "icon": "scarletPraetorian",
+      "npc": 9448,
+      "display": 10395
+    },
+    {
+      "key": "grandCommanderMograine",
+      "name": "Grand Crusader Dathrohan",
+      "icon": "grandCommanderMograine",
+      "npc": 10812,
+      "display": 10545
+    },
+    {
+      "key": "grandInquisitorWhitemane",
+      "name": "High Inquisitor Whitemane",
+      "icon": "grandInquisitorWhitemane",
+      "npc": 3977,
+      "display": 2043
     }
   ],
   "icons": {
@@ -1476,7 +1728,43 @@
     "overlordRamtusk": "ability_butcher_cleave",
     "agathelos": "inv_giantboarmount_brown",
     "takkTheLeaper": "ability_hunter_raptorstrike",
-    "durotarThunderLizard": "ability_shaman_watershield"
+    "durotarThunderLizard": "ability_shaman_watershield",
+    "unfetteredSpirit": "spell_shadow_twilight",
+    "hauntingPhantasm": "spell_shadow_shadetruesight",
+    "anguishedDead": "ability_creature_disease_03",
+    "scarletTorturer": "spell_fire_immolation",
+    "scarletSentry": "inv_shield_06",
+    "interrogatorVishas": "spell_shadow_shadowwordpain",
+    "bloodmageThalnos": "spell_fire_flameshock",
+    "azshirTheSleepless": "spell_shadow_soulleech_3",
+    "ironspine": "inv_misc_bone_skull_02",
+    "fallenChampion": "ability_rogue_feigndeath",
+    "scarletTrackingHound": "ability_hunter_pet_hyena",
+    "scarletBeastmaster": "ability_marksmanship",
+    "scarletAdept": "spell_holy_holysmite",
+    "scarletMonk": "ability_kick",
+    "scarletGallant": "spell_holy_sealofwrath",
+    "scarletChaplain": "spell_holy_powerwordshield",
+    "houndmasterLoksey": "ability_hunter_beastcall",
+    "arcanistDoan": "spell_arcane_arcane01",
+    "scarletTrainee": "inv_sword_27",
+    "scarletSoldier": "ability_warrior_sunder",
+    "scarletMyrmidon": "ability_warrior_innerrage",
+    "scarletDefender": "ability_warrior_defensivestance",
+    "scarletProtector": "spell_holy_devotionaura",
+    "herod": "ability_whirlwind",
+    "scarletWizard": "spell_fire_firearmor",
+    "scarletCenturion": "ability_warrior_savageblow",
+    "scarletAbbot": "spell_holy_renew",
+    "scarletChampion": "spell_holy_holybolt",
+    "highInquisitorFairbanks": "spell_shadow_ritualofsacrifice",
+    "scarletCommanderMograine": "spell_holy_sealofvengeance",
+    "highInquisitorWhitemane": "spell_holy_resurrection",
+    "scarletCavalier": "ability_mount_charger",
+    "scarletHighClerist": "spell_holy_prayerofhealing02",
+    "scarletPraetorian": "ability_warrior_shieldwall",
+    "grandCommanderMograine": "spell_holy_righteousnessaura",
+    "grandInquisitorWhitemane": "spell_holy_excorcism"
   },
   "sounds": {
     "nagaAggro": "sound/creature/naga/nagaaggro.ogg",
@@ -1567,6 +1855,9 @@
     "ladyAnacondra": "#76: nightelffemale_hd, the first night elf female display we ship. The HD humanoids need a client check.",
     "discipleOfNaralex": "#76: taurenmale_hd (the mesh of the Mr. Smite display). The HD humanoids need a client check.",
     "fangSerpent": "#76: a Druid of the Fang's serpent form wears the Deviate Moccasin's display (serpent.m2); the druid's own Serpent Form spell has no display row in the dump.",
-    "cobrahnSnakeForm": "#76: Lord Cobrahn's serpent form, the Classic NPC Cobrahn Snake Form."
+    "cobrahnSnakeForm": "#76: Lord Cobrahn's serpent form, the Classic NPC Cobrahn Snake Form.",
+    "grandCommanderMograine": "#85: Grand Commander Mograine (the 4-star form) wears Grand Crusader Dathrohan's display, the Crusade's highest rank; Mograine himself never had a higher-rank model.",
+    "grandInquisitorWhitemane": "#85: Grand Inquisitor Whitemane (the 4-star form) wears her own display (2043); the form is told apart by its icon and card.",
+    "scarletMonastery": "#85: every Scarlet human is an HD humanoid (humanmale_hd; humanfemale_hd, a new mesh, for Whitemane, the Beastmaster, the Protector, the Wizard, the Champion and the Chaplain, whose ModelId1 is female). Ghost (Unfettered Spirit), shade (Haunting Phantasm) and hyena (Tracking Hound) are new meshes."
   }
 }

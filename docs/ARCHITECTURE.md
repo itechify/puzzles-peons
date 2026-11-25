@@ -256,6 +256,8 @@ newer build keeps its version and only gets what this build needs repaired. A sh
   else. v11 keeps its original successor for the Stockade (`gnomeregan`, hard-coded), so a pre-v11 save still gets the
   Stockade from an open Gnomeregan. Wave 7 runs both: a v11 save past Shadowfang and the Stockade finds Wailing Caverns
   (v12) and the Kraul (repair) open at their first stages (`tests/wave7_chain_test.lua`, `tools/qa/oldsaves.mjs` case `kraul`).
+- No bump (#85): the Scarlet Monastery's Graveyard follows Gnomeregan. `Profile.repair` gives a profile with a Gnomeregan
+  clear `{ unlocked = true, clears = 0 }` for it, and nothing else; the other wings open through the chain.
 - v13 (#83, the long game): the XP and Rank curves are slower. Every collection entry keeps its `level`; its `xp` (on the old
   `30 x level` curve) is rescaled to the same share of `Progression.xpToNext(level)`. `profile.adventurerRank.xp` moves onto the
   new curve at the same rank and share (`Rank.convertV12`, `Rank.fromV12`), and the optional `adventurerRank.owed` (a small
@@ -1309,6 +1311,49 @@ The main stage's key is the dungeon key and its floors, rewards and level are th
 - Balance: `tools/sim/sim.lua` appends the zone rows ("zone:<stage>") and the Kraul rows after #76's, with the Kraul's own
   seen path (`KRAUL_PATH`, which leaves Wailing Caverns out so the rows keep the adventurers #77 measured); filter
   `"razorfen_kraul|thorn_gate|bramblewalk|deaths_head_hall"` or `"zone:"`.
+
+## The Scarlet Monastery (#85)
+
+- Content: `Content/ScarletMonastery.lua`, loaded after `Content/Kalimdor.lua`, holds the four wings (`scarlet_graveyard`,
+  `scarlet_library`, `scarlet_armory`, `scarlet_cathedral`; each sets its `key`), their enemy actions, 32 enemies, the actives
+  and leader skills, the three recruits and their trophy forms, Mograine and Whitemane and their 4-star forms, and the five
+  trophies. `Content/Dungeons.lua` lists the wings in `ns.DungeonOrder` after Gnomeregan (whose `unlock` names the
+  Graveyard; the Cathedral's is nil) and renumbers the Proving Grounds' `order` (15).
+- Scarlet Zeal: a dungeon field `zeal = { per }` (every wing) or the Heroic modifier `zealous { per }` (the Cathedral's,
+  which replaces it). `Combat.zealMult(run, e)` is 1 + per x the other living, non-waiting Scarlet enemies (family
+  `scarlet`) for a Scarlet enemy that is not waiting itself, else 1. `Combat.makeIntent` computes ATK through it (with the
+  enrage) and stores `intent.zeal` when above 1. `Combat.refreshZeal(run, events)` recomputes the ATK numbers of every
+  living Scarlet enemy's intent whose zeal changed and appends `intent` events, with no RNG; `Game.submitMove` (after the
+  player's damage), `settleEffects` (actives and supplies) and `Combat.enemyPhase` (a revive) call it. In a dungeon without
+  zeal `zealPer` is nil and nothing happens: no event, no state, no RNG.
+- Waiting enemies: a boss floor's `waiting = { keys }` spawns those enemies after the rest with `e.waiting = <the boss's
+  key>` (`Run.floorEnemies`; a waiting boss is scaled like the boss). `Combat.targetable` refuses them, `Combat.enemyPhase`
+  neither counts them down nor lets them act, and the `delay` active skips them. `Combat.checkWaiting(run, events)` (after
+  the player's damage, in `Game.submitMove` and `settleEffects`) clears `e.waiting` once no living enemy of that key stands,
+  sets `e.arrived = run.turn` (that move's countdown is skipped) and appends `{ type = "enemyEnters", enemy, intent, cd }`.
+- Scarlet Resurrection: the enemy action `revive { target, pct, after }`. `Combat.enemyAct` raises the first dead enemy of
+  key `target` that has not risen (`e.risen`): `pct` of its max HP, statuses cleared, pattern from the top with a fresh
+  intent (`Combat.setNextIntent`, which may draw), and no recruit any more (its drop was rolled when it fell). The caster
+  then cycles `after`. The event carries `target`, `enemyHp`, `intent` and `cd` (or `fizzled`). `Run.validate` keeps
+  `waiting` (a known enemy key), `arrived` (a number) and `risen` (true) and drops anything else.
+- Herod's Whirlwind: an `attack` with `spin` and `spinTurns`. `makeIntent` copies them; `enemyAct` adds spinners
+  (`Board.spinRandom`, drawn only by such an attack) after the hits, and the event carries `spun` and `turns`.
+- Two trophies: `rewards.trophy2` (the Cathedral's Whitemane's Chapeau) is granted with `rewards.trophy` on the first clear
+  (`finishRun`), and the card's first-clear lines list both (UI/Screens/Home/Dungeons.lua).
+- Save: `Profile.repair` opens the Graveyard for a profile with a Gnomeregan clear, without a version bump (see Save
+  versions).
+- The view (UI/Screens/Battle/Scarlet.lua): `BU.zealEntry` (the "Zeal +N%" chip, from Stage.lua's `statusEntries`),
+  `Present.enemyEnters`, `BU.reviveCue` (from `Present.enemyAction`) and `BU.waitingFor`. Shadow.lua's `phased(e)` treats a
+  waiting enemy as out of reach (ghosted, no target marks) and paints its plate "Waiting / for <name>"; Stage.lua hides its
+  countdown badge; Present.lua plays an attack's `spun`. Hints: `scarlet_zeal`, `scarlet_whitemane`, `scarlet_waiting`,
+  `scarlet_whirlwind` (the `phased` hint skips waiting enemies).
+- Displays: 36 `tools/extract/dungeon_assets.json` rows and their icons, verified by `build_assets.py`. Stage art:
+  `tools/art/stage/scarlet_*.py` (one module a wing and `scarlet_kit.py`).
+- Balance: `tools/sim/sim.lua` appends the wings' rows after #77's, with their own seen path (`SCARLET_PATH`) and a new row
+  flag `evolveAll` (label `*e`: every own member takes its one evolution); filter
+  `"scarlet|chapel_graves|torture_chamber|hound_gallery|the_stacks|training_grounds|chapel_gardens|inquisitors_cell"`.
+  The economy model's hour table has a row per wing, and in the level-30-plus band its player limit breaks a capped team
+  member when it can pay (below that band nothing changed).
 
 ## Daily dungeons (#67)
 

@@ -158,10 +158,28 @@ local HINTS = {
   -- #77: explain the Kraul's walls before the first one appears.
   { key = "razorfen_kraul", text = "Thorn walls block your drag path for two moves. Orbs behind them can still fall and match.",
     when = function(_, _, run) return run ~= nil and run.dungeon == "razorfen_kraul" and run.floor == 1 end },
+  -- #85: the Scarlet Monastery. Zeal on the first floor that shows it, Whitemane at the altar, any other waiting enemy,
+  -- and Herod's Whirlwind before it lands.
+  { key = "scarlet_zeal", text = "Scarlet enemies hit harder for each other Scarlet enemy still standing. Bring one down and the rest hit softer at once.",
+    when = function(vm)
+      for _, e in ipairs(vm.enemies) do if not e.dead and e.intent and e.intent.zeal then return true end end
+    end },
+  { key = "scarlet_whitemane", text = "Whitemane waits at the altar. When Mograine falls she steps in to raise him. Bring her down before her countdown ends.",
+    when = function(vm)
+      for _, e in ipairs(vm.enemies) do if not e.dead and e.key == "high_inquisitor_whitemane" then return true end end
+    end },
+  { key = "scarlet_waiting", text = "An enemy at the back waits for its boss to fall. Until then it can't be hit and does not count down.",
+    when = function(vm)
+      for _, e in ipairs(vm.enemies) do if not e.dead and e.waiting then return true end end
+    end },
+  { key = "scarlet_whirlwind", text = "Whirlwind hits three times when its countdown ends, then sets four orbs spinning. Shield or heal before it lands.",
+    when = function(vm)
+      for _, e in ipairs(vm.enemies) do if not e.dead and e.intent and e.intent.spin then return true end end
+    end },
   -- Revision 5 (Shadowfang Keep). These come first: what they explain lasts a move or two.
   { key = "phased", text = "An enemy that is out of reach can't be hit or targeted. It still counts down, so heal, shield or attack another enemy.",
     when = function(vm)
-      for _, e in ipairs(vm.enemies) do if BU.phased(e) then return true end end
+      for _, e in ipairs(vm.enemies) do if BU.phased(e) and not e.waiting then return true end end -- #85: not a waiting one
     end },
   { key = "veil", text = "You are Veiled: Heal orbs heal less until the veil lifts. Skills and supplies still heal in full.",
     when = function(vm) return vm.status ~= nil and vm.status.veil ~= nil end },

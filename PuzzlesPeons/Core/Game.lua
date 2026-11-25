@@ -388,6 +388,7 @@ local function finishRun(db, result, events, opts)
     -- Trophy (first clear only) and other items.
     local items = {}
     if rw.trophy and firstClear then items[#items + 1] = rw.trophy end
+    if rw.trophy2 and firstClear then items[#items + 1] = rw.trophy2 end -- #85: the Scarlet Cathedral pays two
     for _, it in ipairs(type(earned.items) == "table" and earned.items or {}) do items[#items + 1] = it end
     -- #73: a holiday event's gift on every win (Core/Events.lua, its own stream): gold, or an item granted below.
     local gift = run.event and ns.Events and ns.Events.rollGift(run) or nil
@@ -671,6 +672,9 @@ local function settleEffects(db, rng, events, after, now)
   local run = db.run
   for _, ev in ipairs(after or {}) do events[#events + 1] = ev end
   ns.Combat.checkThresholds(run, events)
+  -- #85: a kill by an active or a supply can bring in a waiting enemy and changes the Scarlet zeal (no-ops elsewhere).
+  ns.Combat.checkWaiting(run, events)
+  ns.Combat.refreshZeal(run, events)
   trackStats(run, events)
   local mark = #events
   local cleared = advanceIfCleared(db, rng, events, now)
@@ -995,6 +999,10 @@ function Game.submitMove(db, path, now, opts)
   -- 2. attacks, 3. heal
   Combat.applyAttacks(run, summary, rng, events)
   Combat.checkThresholds(run, events)
+  -- #85: a waiting enemy steps in when the one it waits for has fallen, and the Scarlet zeal follows who is standing.
+  -- Both are no-ops (no event, no RNG) in every other dungeon.
+  Combat.checkWaiting(run, events)
+  Combat.refreshZeal(run, events)
   Combat.applyHeal(run, summary, events)
   Combat.applyUnbind(run, summary, events)
   Combat.applyPoisonOrbs(run, summary, events)

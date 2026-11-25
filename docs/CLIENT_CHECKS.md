@@ -683,6 +683,48 @@ emulator, where every model is its portrait. Every display below was read from t
 - [ ] An old save that cleared Shadowfang (or has Blackfathom open) loads with Wailing Caverns open at its first stage,
       nothing granted and Blackfathom still open; its first clears pay their 10 Candles.
 
+## The Scarlet Monastery (#85)
+
+`tools/qa/shots_scarlet85.mjs`, scenarios `scarlet85` and `scarlet85Small` and `tools/art/stage_drafts.py scarlet_<wing>` drew
+these in the emulator, where every model is its portrait. Every display below was read from the local CASC by
+`tools/extract/build_assets.py`; every model file was there, so nothing was substituted.
+
+- [ ] The Scarlet humans are HD humanoids, unchecked like every HD humanoid. Each wears its outfit through its
+      ExtendedDisplayInfo (`ext`), so check the tabard, the helm and the weapon, not only the body:
+      Scarlet Torturer 2607 (ext 1102), Scarlet Sentry 2520 (996), Interrogator Vishas 2044 (656), Azshir the Sleepless 5534
+      (1720, scale 1.2), Scarlet Adept 5726 (984), Scarlet Monk 2603 (1099), Scarlet Gallant 2463 (964), Houndmaster Loksey 2040
+      (651), Arcanist Doan 5266 (3481, scale 1.25), Scarlet Trainee 2467 (945), Scarlet Soldier 2522 (998), Scarlet Myrmidon
+      2514 (1001), Scarlet Defender 2462 (966), Herod 2041 (652, scale 1.3), Scarlet Centurion 2499 (1002), Scarlet Abbot 2492
+      (988), Scarlet Commander Mograine 2042 (654, scale 1.2); the trophy forms Scarlet Cavalier 10336 (7336), Scarlet High
+      Clerist 10342 (7340), Scarlet Praetorian 10395 (7388) and Grand Commander Mograine on Grand Crusader Dathrohan's 10545
+      (7529). The scourge HD males: Fallen Champion 5230 (3536) and High Inquisitor Fairbanks 2605 (1101).
+- [ ] humanfemale_hd is a new mesh (every human we shipped before was male): High Inquisitor Whitemane 2043 (ext 655,
+      scale 1.25; also Grand Inquisitor Whitemane), the Scarlet Beastmaster 2497 (1003), Scarlet Chaplain 2501 (987),
+      Scarlet Protector 2476 (971), Scarlet Wizard 2525 (981) and Scarlet Champion 2460 (3535). They must frame like the
+      male humans in a stage slot.
+- [ ] The other new meshes render, animate and frame like their neighbours: ghost (Unfettered Spirit 5430, scale 0.75;
+      translucent), shade (Haunting Phantasm 4629) and hyena (Scarlet Tracking Hound 2709, scale 0.85). Bloodmage Thalnos
+      (skeletonmage 11396, scale 1.3), Ironspine (skeleton 5231) and the Anguished Dead (zombie 10255) are on meshes we
+      ship. A missing, tiny or floating model falls back to its icon.
+- [ ] Waiting enemies: on Herod's floor two Scarlet Trainees and on Mograine's floor Whitemane stand ghosted (model alpha
+      0.32) with a violet "Waiting / for Herod" or "for Mograine" plate over the HP bar and no countdown badge; a click on
+      one says it cannot be targeted. When the boss falls the ghost lifts in place with "Steps in!" and a burst (no blank
+      frame, no model reload).
+- [ ] Scarlet Resurrection: two moves after Whitemane steps in, "Mograine rises!" plays as a banner and his model comes
+      back from its death pose in the same slot (`PlayerModel:SetDead(false)` after a death animation), with his HP bar at
+      half. After a /reload mid-fight every enemy is where it was (waiting, stepped in or risen).
+- [ ] Scarlet Zeal: the red "Zeal +15%" (or +30%) chip beside a Scarlet enemy's HP bar, its intent numbers already raised,
+      and both dropping on the same move an ally falls. The chips fit beside the other status chips on a three-enemy floor.
+- [ ] Herod's Whirlwind: "Whirlwind: 3x N dmg, then 4 orbs spin" fits its two intent rows; when it lands the three hits
+      and the four spinner rings play.
+- [ ] The four painted stages at UI scale 0.64 and 1.0, three layers with no shade: the Graveyard (the monastery's spires
+      at night over the graves), the Library (the stacks and arched windows), the Armory (weapon racks and the forge) and
+      the Cathedral nave (the stained-glass window, pews and the red runner); hit numbers readable over each.
+- [ ] Home: the Graveyard card under Gnomeregan with "Stage 1/3", the four wings in order, each "Best with an evolved
+      leader"; the Cathedral's card names both first-clear trophies; each Heroic face fits its text.
+- [ ] An old save that cleared Gnomeregan loads with the Graveyard open at its first stage, nothing granted; its first
+      clears pay their Candles. A save that has not cleared Gnomeregan sees no Scarlet wing.
+
 ## Daily dungeons (#67)
 
 `tools/qa/shots_daily.mjs` and scenarios `daily` and `dailySmall` drew these in the emulator with a pinned server clock; the client

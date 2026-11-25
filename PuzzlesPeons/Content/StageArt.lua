@@ -188,3 +188,32 @@ ns.StageArt.razorfen_kraul = {
     { tex = DIR .. "razorfen_kraul_floor", width = 512, height = 128, y = 88, speed = 1 },
   },
 }
+-- #85: the Scarlet Monastery's four wings (tools/art/stage/scarlet_*.py, shared pieces in scarlet_kit.py).
+ns.StageArt.scarlet_graveyard = {
+  layers = {
+    { tex = DIR .. "scarlet_graveyard_far", width = 1024, height = 128, y = 0, speed = 0.25 },
+    { tex = DIR .. "scarlet_graveyard_mid", width = 1024, height = 128, y = 0, speed = 0.6 },
+    { tex = DIR .. "scarlet_graveyard_floor", width = 512, height = 128, y = 88, speed = 1 },
+  },
+}
+ns.StageArt.scarlet_library = {
+  layers = {
+    { tex = DIR .. "scarlet_library_far", width = 1024, height = 128, y = 0, speed = 0.25 },
+    { tex = DIR .. "scarlet_library_mid", width = 1024, height = 128, y = 0, speed = 0.6 },
+    { tex = DIR .. "scarlet_library_floor", width = 512, height = 128, y = 88, speed = 1 },
+  },
+}
+ns.StageArt.scarlet_armory = {
+  layers = {
+    { tex = DIR .. "scarlet_armory_far", width = 1024, height = 128, y = 0, speed = 0.25 },
+    { tex = DIR .. "scarlet_armory_mid", width = 1024, height = 128, y = 0, speed = 0.6 },
+    { tex = DIR .. "scarlet_armory_floor", width = 512, height = 128, y = 88, speed = 1 },
+  },
+}
+ns.StageArt.scarlet_cathedral = {
+  layers = {
+    { tex = DIR .. "scarlet_cathedral_far", width = 1024, height = 128, y = 0, speed = 0.25 },
+    { tex = DIR .. "scarlet_cathedral_mid", width = 1024, height = 128, y = 0, speed = 0.6 },
+    { tex = DIR .. "scarlet_cathedral_floor", width = 512, height = 128, y = 88, speed = 1 },
+  },
+}
