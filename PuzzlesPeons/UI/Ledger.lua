@@ -295,6 +295,8 @@ function UIL.Check()
   if not UIL.AUTO then return false end
   local D = UI.Data
   if not (D.ledgerDue and D.ledgerDue()) then return false end
+  -- #81: never over a Home the new player has not seen yet: the Ledger opens once the first run is over.
+  if D.systemOpen and not D.systemOpen("ledger") then return false end
   if W.ConfirmShown and W.ConfirmShown() then return false end
   local ev = D.stampLedger()
   if not ev then return false end

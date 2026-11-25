@@ -393,7 +393,8 @@ function UI.RefreshCurrency()
     rank.rested:SetWidth(math.max(0.01, rested))
     rank.rested:SetShown(rested > 0)
   end
-  if not (data and data.hasCurrency and data.hasCurrency()) then
+  -- #82: no balance on the starter screen, before the player has a team that can earn one.
+  if not (data and data.hasCurrency and data.hasCurrency()) or UI.current == "starter" then
     c:Hide()
     return
   end
@@ -523,7 +524,7 @@ frame.nav = nav
 local NAV_ITEMS = {
   { key = "home", label = "Dungeons", width = 68, tip = "Pick a dungeon and start a run." },
   { key = "team", label = "Team", width = 52, tip = "Edit your team, browse your collection, train and evolve creatures." },
-  { key = "recruit", label = "Recruit", width = 60, tip = "Spend Candles on a recruit draw, with the pool and every rate listed, or in the shop on materials and supplies." },
+  { key = "recruit", label = "Recruit", width = 60, tip = "Spend Candles on a recruit draw or in the shop, and Commendations at the Quartermaster." },
   { key = "book", label = "Book", width = 54, tip = "Every creature in the game, with what you own and what you have met so far." },
   { key = "bounties", label = "Bounties", width = 64, tip = "See this week's wanted posters and your Feats." },
   { key = "settings", label = "Settings", width = 60, tip = "Sound, animation, move time and combat behaviour." },
@@ -565,6 +566,24 @@ do
   mark:SetPoint("CENTER", 0, 0)
   badge:Hide()
   nav.teamBadge = badge
+
+  -- #81: a small "new" dot on a button whose system has just opened (Bounties, Recruit), out once its screen is seen.
+  nav.dots = {}
+  for _, key in ipairs({ "bounties", "recruit" }) do
+    local dot = CreateFrame("Frame", nil, nav.buttons[key])
+    dot:SetSize(10, 10)
+    dot:SetPoint("TOPRIGHT", 2, 3)
+    dot:SetFrameLevel(nav.buttons[key]:GetFrameLevel() + 2)
+    local rim = dot:CreateTexture(nil, "BACKGROUND")
+    rim:SetAllPoints()
+    rim:SetColorTexture(0.10, 0.06, 0.02, 1)
+    local core = dot:CreateTexture(nil, "BORDER")
+    core:SetPoint("TOPLEFT", 2, -2)
+    core:SetPoint("BOTTOMRIGHT", -2, 2)
+    core:SetColorTexture(c[1], c[2], c[3], 1)
+    dot:Hide()
+    nav.dots[key] = dot
+  end
   team:SetTip(function()
     local body = { NAV_ITEMS[2].tip }
     if nav.evolveName then
@@ -585,6 +604,18 @@ function UI.RefreshNav()
   end
   nav.evolveUid, nav.evolveName = uid, name
   nav.teamBadge:SetShown(uid ~= nil)
+  -- #81: the staged systems. Bounties holds the weekly board and Feats: locked (with its gate in the tooltip) until
+  -- one of them opens. A dot marks a system that opened since its screen was last seen, and its notice is queued.
+  if data and data.systemOpen then
+    local ok = pcall(function()
+      local open = data.systemOpen("bounties") or data.systemOpen("feats")
+      nav.buttons.bounties:SetOn(open, data.systemGate("feats"))
+      nav.dots.bounties:SetShown(data.systemFresh("bounties") or data.systemFresh("feats"))
+      nav.dots.recruit:SetShown(data.systemFresh("quartermaster"))
+      if data.systemNews() > 0 and ns.Toasts then ns.Toasts.Poke() end
+    end)
+    if not ok then nav.buttons.bounties:SetOn(true) end
+  end
 end
 
 ---------------------------------------------------------------------------------------------------

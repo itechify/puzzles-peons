@@ -361,7 +361,8 @@ local function createPanel(screen)
   p.left:SetJustifyH("LEFT")
 
   p.close = W.Button(p, {
-    text = "Dungeons", width = 84, height = 20, font = "small",
+    -- #82: "Back", not "Dungeons": the nav button, the screen title and the section header already say that.
+    text = "Back", width = 84, height = 20, font = "small",
     tooltip = "Back to the dungeons", tooltipBody = "Closes this panel. The banner above opens it again.",
     onClick = function() screen:CloseDaily() end,
   })
@@ -517,14 +518,17 @@ function HU.addDailyMethods(f)
 
   function f:StartDaily(tierKey)
     local D = UI.Data
-    local run, reason = D.startDaily(tierKey)
-    if run then
-      self:CloseDaily(true)
-      UI.Show("battle")
-    else
-      self.message:Say(reason)
-      W.Sound("error")
-      self:Refresh()
-    end
+    -- #82: the helper question first, when it is due (Home/Helpers.lua).
+    self:WithHelper(function()
+      local run, reason = D.startDaily(tierKey)
+      if run then
+        self:CloseDaily(true)
+        UI.Show("battle")
+      else
+        self.message:Say(reason)
+        W.Sound("error")
+        self:Refresh()
+      end
+    end)
   end
 end

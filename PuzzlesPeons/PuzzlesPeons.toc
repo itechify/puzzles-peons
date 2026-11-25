@@ -48,6 +48,9 @@ Core\Daily.lua
 Core\Zones.lua
 Core\Events.lua
 Core\Ledger.lua
+# #81: the "Next:" line's priority table, and when each system first shows (with the away page's lines)
+Core\Goals.lua
+Core\Onboarding.lua
 
 # Content (pure data)
 Content\AssetIds.lua
@@ -116,6 +119,7 @@ UI\BoardCellFx.lua
 UI\MainFrame.lua
 UI\Toasts.lua
 UI\Ledger.lua
+UI\Away.lua
 UI\Earn.lua
 UI\SelfCheck.lua
 UI\Screens\Home.lua

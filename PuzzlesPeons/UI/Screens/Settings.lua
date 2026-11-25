@@ -194,9 +194,24 @@ local function create(parent)
   })
   f.restart:SetPoint("TOPRIGHT", -PAD, -70)
 
-  f.footer = W.TextBlock(f, "small", INNER, 26, "dim")
+  -- #81: the "While you were away" page, shown once after an update, stays reachable here, in the footer row (the page
+  -- has no spare height for another section row).
+  f.away = W.Button(f, {
+    text = "What's new", width = 110, height = 24, font = "small",
+    tooltip = "What's new", tooltipBody = "Opens the While you were away page: new dungeons, stages to win and the systems you have not tried.",
+    onClick = function()
+      UI.Show("home")
+      if ns.AwayUI and not ns.AwayUI.Show() then
+        local h = ns.HomeUI and ns.HomeUI.frame
+        if h then h.message:Say("Nothing new: you have tried everything that is open.", "good") end
+      end
+    end,
+  })
+
+  f.footer = W.TextBlock(f, "small", INNER - 110 - 8, 26, "dim")
   f.footer:SetPoint("TOPLEFT", G, y - 2)
-  f.footer:SetJustifyH("CENTER")
+  f.footer:SetJustifyH("LEFT")
+  f.away:SetPoint("TOPRIGHT", f, "TOPLEFT", G + INNER, y - 3)
 
   function f:AskAbandon()
     local D = UI.Data

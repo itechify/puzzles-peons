@@ -247,11 +247,11 @@ T.test("nextGoal names the next stage of an open dungeon", function()
   T.eq(g.kind, "dungeon")
   T.eq(g.target, "elwynn")
   T.eq(g.stage, s.key)
-  T.eq(g.text, "Next stage: " .. s.name .. ", 1 of " .. #Stages.list("elwynn") .. " in Elwynn Forest.")
+  T.eq(g.text, s.name .. ", stage 1 of " .. #Stages.list("elwynn") .. " in Elwynn Forest.")
   T.openStages(db.profile)
   g = Game.nextGoal(db)
   T.eq(g.stage, nil)
-  T.eq(g.text, "Clear Elwynn Forest to unlock Westfall.")
+  T.eq(g.text, "Clear Elwynn Forest to open Westfall.")
 end)
 
 ------------------------------------------------------------------------ saves

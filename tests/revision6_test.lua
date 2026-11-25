@@ -124,8 +124,8 @@ T.test("nextGoal: before hard content the leader's evolution comes after a ready
   local lead = leaderEntry(db)
   lead.level = 11
   p.gold = 900
-  -- Without the trophy there is nothing to work toward yet: the old order.
-  T.eq(Game.nextGoal(db).kind, "gold")
+  -- Without the trophy there is nothing to work toward yet. #81: the team is under Shadowfang's level, so Train.
+  T.eq(Game.nextGoal(db).kind, "train")
   p.items.vancleef_bandana = 1
   local g = Game.nextGoal(db)
   T.eq(g.kind, "evolve")

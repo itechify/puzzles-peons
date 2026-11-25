@@ -399,7 +399,8 @@ local function createPanel(screen)
   p.left:SetJustifyH("LEFT")
 
   p.close = W.Button(p, {
-    text = "Dungeons", width = 84, height = 20, font = "small",
+    -- #82: "Back", not "Dungeons": the nav button, the screen title and the section header already say that.
+    text = "Back", width = 84, height = 20, font = "small",
     tooltip = "Back to the dungeons", tooltipBody = "Closes this panel. The banner above opens it again.",
     onClick = function() screen:CloseEvent() end,
   })
@@ -562,14 +563,17 @@ function HU.addEventMethods(f)
     local D = UI.Data
     local info = self:EventInfo()
     if not info then return end
-    local run, reason = D.startEvent(info.dungeon, stageKey)
-    if run then
-      self:CloseEvent(true)
-      UI.Show("battle")
-    else
-      self.message:Say(reason)
-      W.Sound("error")
-      self:Refresh()
-    end
+    -- #82: the helper question first, when it is due (Home/Helpers.lua).
+    self:WithHelper(function()
+      local run, reason = D.startEvent(info.dungeon, stageKey)
+      if run then
+        self:CloseEvent(true)
+        UI.Show("battle")
+      else
+        self.message:Say(reason)
+        W.Sound("error")
+        self:Refresh()
+      end
+    end)
   end
 end

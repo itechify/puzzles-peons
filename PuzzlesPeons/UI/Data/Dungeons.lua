@@ -575,8 +575,6 @@ function D.startRun(key, heroic, stage)
   -- #73: so does a holiday event's stage (stage nil: its last stage).
   if D.startEvent and D.isEvent and D.isEvent(key) then return D.startEvent(key, stage ~= key and stage or nil) end
   local seed = time and time() or nil
-  -- A guild helper picked for this run (#39) rides in opts; without one the call is exactly as before.
-  local helper = D.pickedHelperRecord and D.pickedHelperRecord() or nil
   local opts = nil
   if heroic and D.heroic(key) then opts = { heroic = true }
   else
@@ -584,12 +582,16 @@ function D.startRun(key, heroic, stage)
     if s == nil then s = D.frontierStage(key) end
     if s ~= nil and s ~= key then opts = { stage = s } end
   end
-  if helper then
-    opts = opts or {}
-    opts.helper = helper
-  end
-  if opts then return D.game("startRun", key, seed, opts) end
-  return D.game("startRun", key, seed)
+  -- A helper picked for this run (#39) rides in opts; without one the call is exactly as before. #82: it goes home
+  -- after this run (D.withRunHelper clears the pick once the run has started).
+  return D.withRunHelper(function(helper)
+    if helper then
+      opts = opts or {}
+      opts.helper = helper
+    end
+    if opts then return D.game("startRun", key, seed, opts) end
+    return D.game("startRun", key, seed)
+  end)
 end
 
 -- The one-time hint for a Heroic modifier (profile.tutorial["heroic_" .. its `hint` or its key], the shell's own

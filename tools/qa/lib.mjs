@@ -32,6 +32,11 @@ const LOUD_PATCHES = [
 
 // #73: the Innkeeper's Ledger's daily stamp, off for the QA worlds that do not ask for it (QA's `ledger` option).
 export const LEDGER_OFF = ['UI/Ledger.lua', 'UIL.AUTO = true', 'UIL.AUTO = false'];
+// #82: Home's "which helper for this run?" question before a start, off for the QA worlds that do not ask for it (QA's
+// `helperAsk` option), so a scenario that borrows once still starts its next run with one click.
+export const HELPER_ASK_OFF = ['UI/Data/Helpers.lua', 'D.HELPER_ASK = true', 'D.HELPER_ASK = false'];
+// #81: the "While you were away" page on an established save's first open, off unless a scenario asks (`away`).
+export const AWAY_OFF = ['UI/Away.lua', 'AW.AUTO = true', 'AW.AUTO = false'];
 
 export const PROBE = String.raw`local ADDON, ns = ...
 PP_NS = ns
@@ -247,7 +252,8 @@ export class QA {
   // linked as guildmates (qa.w.link(other.w)) for the addon-message scenarios.
   // ledger: true keeps the Innkeeper's Ledger's daily stamp on (#73). It is off by default, so the scenarios written
   // before the ledger see Home and their gold as they always have.
-  constructor(name, { uiScale = 0.64, savedVariables, seed = 4242, anim = null, mutate = [], ledger = false, ...worldOpts } = {}) {
+  // helperAsk: true keeps Home's helper question before a run on (#82); off by default like the ledger.
+  constructor(name, { uiScale = 0.64, savedVariables, seed = 4242, anim = null, mutate = [], ledger = false, helperAsk = false, away = false, ...worldOpts } = {}) {
     this.name = name;
     this.checks = 0;
     this.failed = 0;
@@ -258,7 +264,7 @@ export class QA {
     addon.files['_Probe.lua'] = PROBE;
     // In-memory patches: LOUD_PATCHES (always), opts.mutate, and QA_MUTATE="file|find|replace" (to prove a
     // scenario catches a planted error). A patch whose text is gone fails loudly, so it is never silently skipped.
-    const patches = [...LOUD_PATCHES, ...(ledger ? [] : [LEDGER_OFF]), ...mutate];
+    const patches = [...LOUD_PATCHES, ...(ledger ? [] : [LEDGER_OFF]), ...(helperAsk ? [] : [HELPER_ASK_OFF]), ...(away ? [] : [AWAY_OFF]), ...mutate];
     if (process.env.QA_MUTATE) patches.push(process.env.QA_MUTATE.split('|'));
     for (const f of Object.keys(addon.files)) addon.files[f] = addon.files[f].split('\r\n').join('\n');
     for (const [file, find, repl] of patches) {

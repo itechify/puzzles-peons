@@ -843,3 +843,17 @@ scale 1.0 and 0.64 (`_scratch/wave6-shots`).
 - Play an hour at ordinary speed and note when the Deadmines first clears (the model says hour 2 to 2.3) and how often the
   rank goes up (about one run in three in the first hour).
 
+## Wave 8: onboarding, Home and the review's bugs (#81, #82)
+
+- Start a new character's game. The starter screen shows no Candle balance. The first Home has no Ledger page, no medal
+  legend, no "Pick a dungeon" paragraph and no locked contract line; the Bounties button is greyed with "Opens with your
+  first Feat." in its tooltip, and Recruit's Quartermaster tab is greyed with its gate.
+- Win the tutorial run. The Ledger stamps on the Home after Results, and Bounties opens on Feats with a small gold dot.
+  Clear Westfall: one "New: the Bounty Board" notice beside the window, the daily banner and the contract panel arrive.
+- Borrow a helper, start a run, then start the next one: Home asks "Helper for this run" with the same helper picked
+  again; Start run takes it, No helper goes without. Results' Run again keeps the helper. Slot 6 reads Helper or Borrowed.
+- On a save at Rank 20 or more, scroll the dungeon list: the "N more" tabs stop before the Supplies button at UI scale
+  1.0 and at your usual scale.
+- Log in on an older save after installing this build: "While you were away" shows once before the Ledger, its buttons
+  go to the right places, and Settings > What's new opens it again.
+- Hover the Next line for each kind it shows (a stage, Train, an Idol, a draw, the daily) and click it.

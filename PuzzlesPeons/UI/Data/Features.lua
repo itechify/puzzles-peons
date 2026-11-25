@@ -67,10 +67,12 @@ local FEATURES = {
     icon = "gold",
   },
   -- #54: awakenings unlock one at a time. Opens with the first Idol of Awakening or the first unlock (a duplicate's).
-  -- Never "used" (that would mark the hint seen): a save from before #54 has every awakening unlocked and nothing to do.
+  -- #82: only while some creature still has one locked. A save from before #54 has every awakening unlocked: the hint
+  -- would explain a system with nothing to do, so it waits until a creature with a locked one arrives.
   awaken = {
     core = function() return ns.Awoken ~= nil and ns.Game.awaken ~= nil end,
     ready = function(p)
+      if not anyEntry(p, function(e) return not ns.Awoken.full(e) end) then return false end
       return anyItem(p, "awakening") or anyEntry(p, function(e) return (tonumber(e.awoken) or 0) >= 1 end)
     end,
     used = function() return false end,
@@ -133,6 +135,102 @@ function D.featureStates()
     local p = D.profile()
     local t = p and type(p.tutorial) == "table" and p.tutorial or {}
     out[name] = { open = D.featureOpen(name), hintSeen = t["hint_" .. name] == true }
+  end
+  return out
+end
+
+---------------------------------------------------------------------------------------------------------------- #81
+-- The systems a new player meets over the first hour, staged like the ones above (Core/Onboarding.lua has when each
+-- one is ready): the Innkeeper's Ledger, Feats, the Bounty Board, the Quartermaster and the daily. The flags are the
+-- same kind: tutorial.open_<name> (sticky once ready or in use), tutorial.hint_<name> (its one-time notice was queued)
+-- and tutorial.seen_<name> (its screen was visited: the nav button's "new" dot goes out). A save that already uses a
+-- system opens it with its notice and dot spent, so a veteran is not greeted by them.
+
+-- The one-time notice when a system opens: a toast beside the window. The Ledger and the daily show themselves (the
+-- page, the banner) and Feats arrive with their own Feat alert, so only these two need one.
+local SYSTEM_NEWS = {
+  bounties = { title = "New: the Bounty Board", text = "Three wanted posters a week, each with a reward. Open Bounties.", icon = "contract" },
+  quartermaster = { title = "New: the Quartermaster", text = "Spend Commendations from releases. It is under Recruit.", icon = "gold" },
+}
+
+local function onboarding() return ns.Onboarding end
+
+-- Whether a staged system shows. Opens it (sticky) the first time it is ready or already in use. true for a name the
+-- core does not stage, or a core without Core/Onboarding.lua.
+function D.systemOpen(name)
+  local O, db = onboarding(), ns.db
+  if not (O and O.SYSTEMS[name]) then return true end
+  local p = db and db.profile
+  if not p then return false end
+  local t = flags(p)
+  if t["open_" .. name] == true then return true end
+  local used = O.used(name, db)
+  if not (used or O.ready(name, db)) then return false end
+  t["open_" .. name] = true
+  if used or not SYSTEM_NEWS[name] then t["hint_" .. name] = true end
+  if used then t["seen_" .. name] = true end
+  -- Review finding 15: the first board went up only when the tab was first opened, so play before that counted for
+  -- nothing. It goes up the moment the board opens (the same core call the screen makes).
+  if name == "bounties" and ns.Bounties and ns.Bounties.board and D.clock then
+    local now = D.clock()
+    if now then pcall(ns.Bounties.board, db, now) end
+  end
+  return true
+end
+
+-- The gate in words for a locked button: "Opens when you clear Westfall."
+function D.systemGate(name)
+  local O = onboarding()
+  return O and O.gate(name) or nil
+end
+
+-- Open, and its screen not visited since: the nav button carries a "new" dot.
+function D.systemFresh(name)
+  local p = D.profile()
+  if not (p and onboarding() and onboarding().SYSTEMS[name]) then return false end
+  return D.systemOpen(name) and flags(p)["seen_" .. name] ~= true
+end
+
+function D.systemVisited(name)
+  local p = D.profile()
+  if p and D.systemOpen(name) then flags(p)["seen_" .. name] = true end
+end
+
+-- Queues the one-time notice of each system that has just opened (a toast; the core's state is not touched).
+function D.systemNews()
+  local O, p = onboarding(), D.profile()
+  if not (O and p and ns.Toasts and ns.Toasts.AddNews) then return 0 end
+  if ns.AwayUI and ns.AwayUI.Due() then return 0 end   -- the away page is about to name them
+  local t, n = flags(p), 0
+  for _, name in ipairs(O.ORDER) do
+    local news = SYSTEM_NEWS[name]
+    if news and D.systemOpen(name) and t["hint_" .. name] ~= true then
+      t["hint_" .. name] = true
+      ns.Toasts.AddNews(news.title, news.text, Theme.Icon(news.icon))
+      n = n + 1
+    end
+  end
+  return n
+end
+
+-- The away page (UI/Away.lua) has introduced this line's system: its notice and its dot are spent.
+local AWAY_SYSTEMS = { bounties = "bounties", feats = "feats", quartermaster = "quartermaster", daily = "daily", ledger = "ledger" }
+function D.featureIntroduced(id)
+  local name = AWAY_SYSTEMS[id]
+  local p = D.profile()
+  if not (name and p) then return end
+  local t = flags(p)
+  t["hint_" .. name] = true
+  t["seen_" .. name] = true
+end
+
+-- For QA: every staged system's state.
+function D.systemStates()
+  local out, O, p = {}, onboarding(), D.profile()
+  if not (O and p) then return out end
+  local t = flags(p)
+  for _, name in ipairs(O.ORDER) do
+    out[name] = { open = D.systemOpen(name), news = t["hint_" .. name] == true, seen = t["seen_" .. name] == true }
   end
   return out
 end

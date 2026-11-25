@@ -1,0 +1,309 @@
+local ADDON, ns = ...
+-- The "Next:" line (#81): the one thing Home suggests, from one ordered table. Pure.
+--
+-- Goals.ORDER lists the sources by priority; Goals.next walks it and returns the first goal a source gives. Each source is
+-- Goals.SOURCES[name](ctx) -> goal or nil, where ctx is Goals.context(db, now) (built once per call) and a goal is
+-- { kind, text, target, key, ... } as Game.nextGoal has always returned it. The UI (UI/Data/Supplies.lua D.nextGoal and
+-- UI/Screens/Home/Next.lua) knows every kind below; a new kind needs a line there too.
+--
+-- Feeding it (the contract for #80/#83): add a source with Goals.add(name, fn, before) (before = the source it goes in
+-- front of; nil appends) or put a fix into the "prepare" source's own list with Goals.addFix(name, fn, before). A
+-- source must stay quiet when its advice cannot be followed right now (no gold, at the cap, in a run).
+--
+-- The order (DESIGN.md "The Next line"):
+--   1. prepare    the frontier needs the team first: the team averages under the frontier dungeon's recommended level
+--                 (its main stage's, so the lead-up stages train for the boss), or the frontier is hard content and the
+--                 leader is not evolved. Says the first fix that is open now (Goals.FIXES): evolve a team member that
+--                 is ready, the leader's evolution before hard content, train, awaken. Quiet when nothing helps.
+--   2. evolve     a creature on the team can evolve now (a bench creature never is a goal).
+--   3. frontier   the next stage of an open dungeon, or the dungeon to clear to open the next.
+--   4. spend      something unspent that can be spent now: Candles for a draw, Idols with a locked awakening on the team.
+--   5. daily      today's daily is open and its first win (a Candle) is still to come.
+-- While the chain has a frontier, 4 and 5 (and everything after) do not show: the stage is the goal.
+--   6. medal      a missing medal of an open dungeon (Heroic medals are not a goal).
+--   7. grade      the Proving Grounds' next grade, once a scored win set a best one.
+--   8. contract   the recruitment contract (pick one, or its progress).
+--   9. collection what is left: the collection count.
+-- Never: gold as a goal by itself (gold is spent through train, which needs room under the cap), and never an
+-- evolution of a creature that is not on the team.
+
+local Goals = {}
+ns.Goals = Goals
+
+local fmtInt = ns.Util.fmtInt
+local function thousands(n) return ns.Util.fmtThousands(n) end
+local function plural(n, one, many) return fmtInt(n) .. " " .. (n == 1 and one or many) end
+
+---------------------------------------------------------------------------------------------------------------- context
+
+-- The team's own creatures (slots 1 to 5, holes skipped) as { uid, entry, def } in slot order.
+local function teamMembers(p)
+  local team = type(p.teams) == "table" and p.teams[p.activeTeam or 1] or nil
+  local out = {}
+  for slot = 1, ns.Profile.TEAM_SIZE do
+    local uid = type(team) == "table" and team[slot] or nil
+    local e = uid and p.collection[uid]
+    local def = e and ns.Creatures[e.key]
+    if def then out[#out + 1] = { uid = uid, entry = e, def = def, slot = slot } end
+  end
+  return out
+end
+
+-- The frontier: the next stage of the first open dungeon that has one, or the first open dungeon whose clear opens the
+-- next. { key, stage (a Stages entry or nil), unlocks, recommended } or nil once the chain is done.
+local function frontier(p)
+  for _, key in ipairs(ns.DungeonOrder) do
+    local d = ns.Dungeons[key]
+    local open = d and ns.Profile.isUnlocked(p, key)
+    local stage = open and ns.Stages.frontier(p, key) or nil
+    if stage and not stage.main then
+      return { key = key, stage = stage, unlocks = d.unlock, recommended = d.recommended or stage.recommended }
+    end
+    local nxt = d and d.unlock and ns.Dungeons[d.unlock]
+    if nxt and open and not ns.Profile.isUnlocked(p, d.unlock) then
+      return { key = key, stage = stage, unlocks = d.unlock, recommended = d.recommended }
+    end
+  end
+  return nil
+end
+
+-- Everything the sources share, read once: { db, p, now, team = teamMembers, level (the team's average, rounded),
+-- frontier }.
+function Goals.context(db, now)
+  local p = db.profile
+  local team = teamMembers(p)
+  local sum = 0
+  for _, m in ipairs(team) do sum = sum + (m.entry.level or 1) end
+  local level = #team > 0 and math.floor(sum / #team + 0.5) or 0
+  return { db = db, p = p, now = now, team = team, level = level, frontier = frontier(p) }
+end
+
+---------------------------------------------------------------------------------------------------------------- fixes
+
+-- A team member that can evolve right now.
+local function evolveReady(ctx)
+  for _, m in ipairs(ctx.team) do
+    if m.def.evolvesTo and ns.Progression.canEvolve(ctx.p, m.entry) then
+      return { kind = "evolve", ready = true, target = m.uid, key = m.entry.key,
+        text = m.def.name .. " can evolve! Open Team to evolve it." }
+    end
+  end
+  return nil
+end
+
+-- The leader's evolution before hard content (Shadowfang, or the Heroics once every dungeon is open), when its
+-- trophy is in the bag and only the level or the gold is missing.
+local function evolvePrep(ctx)
+  local db, p = ctx.db, ctx.p
+  local lead = ns.Game.leaderEvolution(db)
+  if not (lead and lead.evolvesTo and not lead.ready) then return nil end
+  local dungeon, heroic = ns.Game.hardTarget(db)
+  if not dungeon then return nil end
+  local c = ns.Creatures[lead.key]
+  if c.evolveItem and (p.items[c.evolveItem] or 0) < 1 then return nil end
+  local needs = {}
+  local e = p.collection[lead.uid]
+  local level = ns.Progression.evolveLevel(lead.key)
+  if (e.level or 1) < level then needs[#needs + 1] = "level " .. fmtInt(level) end
+  if (p.gold or 0) < (c.evolveGold or 0) then needs[#needs + 1] = thousands(c.evolveGold) .. " gold" end
+  if #needs == 0 then return nil end
+  local where = heroic and "Heroic runs" or ns.Dungeons[dungeon].name
+  return { kind = "evolve", ready = false, target = lead.uid, key = lead.key, dungeon = dungeon, heroic = heroic or nil,
+    text = "Evolve " .. c.name .. " before " .. where .. ": it needs " .. table.concat(needs, " and ") .. "." }
+end
+
+-- Train: the lowest team member with room under its cap, when the gold pays for a level. Never a capped creature.
+local function train(ctx)
+  if ctx.db.run or ctx.behind ~= "level" then return nil end
+  local best
+  for _, m in ipairs(ctx.team) do
+    local cost = ns.Game.trainCost(ctx.db, m.uid)
+    if cost and (ctx.p.gold or 0) >= cost and (not best or m.entry.level < best.entry.level) then
+      best = m
+      best.cost = cost
+    end
+  end
+  if not best then return nil end
+  local f = ctx.frontier
+  return { kind = "train", target = best.uid, key = best.entry.key, gold = best.cost,
+    text = "Train " .. best.def.name .. ": " .. thousands(best.cost) .. " gold a level. " ..
+      (f and (ns.Dungeons[f.key].name .. " asks for level " .. fmtInt(f.recommended) .. ".") or "") }
+end
+
+-- Awaken: an Idol in the bag and a locked awakening on the team.
+local function awaken(ctx)
+  if not ns.Awoken or ctx.db.run or ctx.behind == "leader" then return nil end
+  local held = ns.Awoken.held(ctx.p)
+  if held < 1 then return nil end
+  for _, m in ipairs(ctx.team) do
+    if not ns.Awoken.full(m.entry) then
+      return { kind = "awaken", target = m.uid, key = m.entry.key, idols = held,
+        text = plural(held, "Idol of Awakening", "Idols of Awakening") .. ": unlock an awakening on " .. m.def.name .. "." }
+    end
+  end
+  return nil
+end
+
+-- The fixes "prepare" tries, in order. #83 may add one (a limit break at the cap) with Goals.addFix.
+Goals.FIX_ORDER = { "evolveReady", "evolvePrep", "train", "awaken" }
+Goals.FIXES = { evolveReady = evolveReady, evolvePrep = evolvePrep, train = train, awaken = awaken }
+
+---------------------------------------------------------------------------------------------------------------- sources
+
+local S = {}
+Goals.SOURCES = S
+
+-- Is the team behind the frontier? "level" (it averages under the frontier's recommended level), "leader" (hard content
+-- is next and the leader is not an evolved form) or nil.
+function Goals.behind(ctx)
+  local f = ctx.frontier
+  if f and #ctx.team > 0 and ctx.level < (f.recommended or 1) then return "level" end
+  local lead = ns.Game.leaderEvolution(ctx.db)
+  if lead ~= nil and not lead.evolved and lead.evolvesTo ~= nil and ns.Game.hardTarget(ctx.db) ~= nil then return "leader" end
+  return nil
+end
+
+function S.prepare(ctx)
+  ctx.behind = Goals.behind(ctx)
+  if not ctx.behind then return nil end
+  for _, name in ipairs(Goals.FIX_ORDER) do
+    local fix = Goals.FIXES[name]
+    local goal = fix and fix(ctx)
+    if goal then return goal end
+  end
+  return nil
+end
+
+function S.frontier(ctx)
+  local f = ctx.frontier
+  if not f then return nil end
+  local d = ns.Dungeons[f.key]
+  local stage = f.stage
+  if stage and not stage.main then
+    -- No "Next stage:" lead-in: the line already starts with "Next:".
+    return { kind = "dungeon", target = f.key, stage = stage.key, unlocks = f.unlocks,
+      text = stage.name .. ", stage " .. fmtInt(stage.index) .. " of " .. fmtInt(stage.count) .. " in " .. d.name .. "." }
+  end
+  return { kind = "dungeon", target = f.key, unlocks = f.unlocks,
+    text = "Clear " .. d.name .. " to open " .. ns.Dungeons[f.unlocks].name .. "." }
+end
+
+function S.spend(ctx)
+  if ctx.db.run then return nil end
+  local E = ns.Economy
+  local price = ns.Draws and ns.Draws.price() or nil
+  local candles = E and E.balance(ctx.db) or 0
+  if price and candles >= price then
+    return { kind = "draw", candles = candles,
+      text = plural(candles, "Candle", "Candles") .. ": enough for a recruit draw." }
+  end
+  return awaken(ctx)
+end
+
+function S.daily(ctx)
+  local Daily = ns.Daily
+  if not (Daily and ctx.now) then return nil end
+  local spec = Daily.today(ctx.now)
+  if not (spec and spec.tiers) or Daily.cleared(ctx.p, spec.key) then return nil end
+  for _, tier in ipairs(Daily.TIERS) do
+    local key = spec.tiers[tier]
+    if key and Daily.canStart(ctx.p, key, ctx.now) then
+      return { kind = "daily", target = key,
+        text = "Today's daily: " .. spec.title .. ". Its first win pays a Candle." }
+    end
+  end
+  return nil
+end
+
+S.evolve = evolveReady
+
+function S.medal(ctx)
+  for _, key in ipairs(ns.DungeonOrder) do
+    if ns.Profile.isUnlocked(ctx.p, key) then
+      for _, m in ipairs(ns.Game.dungeonMedals(ctx.db, key)) do
+        if not m.earned and m.id ~= "heroic" then -- Heroic medals are not a "Next:" goal (Revision 4)
+          return { kind = "medal", target = key, medal = m.id, text = ns.Dungeons[key].name .. " medal " .. m.name .. ": " .. m.desc .. "." }
+        end
+      end
+    end
+  end
+  return nil
+end
+
+-- The Proving Grounds (Revision 9): its next grade, once a scored win set a best one. #82: a "grade", since "Rank" is the
+-- Adventurer Rank in the title bar.
+function S.grade(ctx)
+  for _, key in ipairs(ns.DungeonOrder) do
+    local info = ns.Profile.isUnlocked(ctx.p, key) and ns.Game.rankedInfo(ctx.db, key) or nil
+    if info and info.nextRank then
+      return { kind = "rank", target = key, rank = info.nextRank.id,
+        text = ns.Dungeons[key].name .. ": reach rank " .. info.nextRank.id .. " for " .. thousands(info.nextRank.min) ..
+          " points. Your best is " .. thousands(info.best) .. "." }
+    end
+  end
+  return nil
+end
+
+function S.contract(ctx)
+  if not ns.Game.contractsUnlocked(ctx.db) then return nil end
+  local c = ctx.p.contract
+  if type(c) == "table" and c.key then
+    return { kind = "contract", contract = c.key, text = "Contract: " .. ns.Describe.contractLine(c) .. "." }
+  end
+  return { kind = "contract", text = "Pick a recruitment contract: win runs to recruit any creature." }
+end
+
+function S.collection(ctx)
+  local owned, total = 0, 0
+  for key in pairs(ns.Creatures) do
+    if ns.Progression.contractable(key) then
+      total = total + 1
+      if ns.Profile.lineEntry(ctx.p, key) then owned = owned + 1 end
+    end
+  end
+  return { kind = "none", text = "Collection: " .. fmtInt(owned) .. " / " .. fmtInt(total) .. " creatures." }
+end
+
+Goals.ORDER = { "prepare", "evolve", "frontier", "spend", "daily", "medal", "grade", "contract", "collection" }
+
+---------------------------------------------------------------------------------------------------------------- feeding
+
+local function insert(list, name, before)
+  for i, n in ipairs(list) do if n == name then table.remove(list, i); break end end
+  for i, n in ipairs(list) do
+    if n == before then table.insert(list, i, name); return end
+  end
+  list[#list + 1] = name
+end
+
+-- Adds (or moves) a source: fn(ctx) -> goal or nil, placed in front of `before` (nil: last).
+function Goals.add(name, fn, before)
+  S[name] = fn
+  insert(Goals.ORDER, name, before)
+end
+
+-- Adds (or moves) a fix the "prepare" source tries, in front of `before` (nil: last).
+function Goals.addFix(name, fn, before)
+  Goals.FIXES[name] = fn
+  insert(Goals.FIX_ORDER, name, before)
+end
+
+---------------------------------------------------------------------------------------------------------------- the line
+
+-- The goal for Home: { kind, text, target, ... } (Game.nextGoal's shape) and the name of the source that gave it
+-- (goal.source). `now` is the UI's clock (Daily.date takes it); without one the daily source is quiet.
+function Goals.next(db, now)
+  local p = db.profile
+  if not p.starter then return { kind = "none", text = "", source = "none" } end
+  local ctx = Goals.context(db, now)
+  for _, name in ipairs(Goals.ORDER) do
+    local fn = S[name]
+    local goal = fn and fn(ctx)
+    if goal then
+      goal.source = name
+      return goal
+    end
+  end
+  return { kind = "none", text = "", source = "none" }
+end
+

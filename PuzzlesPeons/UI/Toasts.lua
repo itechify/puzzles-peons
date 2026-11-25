@@ -114,6 +114,13 @@ function Toasts.Blocked()
   return nil
 end
 
+-- #82: a Feat alert waits until the Results reveal has finished, so it never plays over the run's own news.
+local function revealBusy()
+  if not (UI.IsShown and UI.IsShown()) or UI.current ~= "results" then return false end
+  local results = ns.Screens and ns.Screens.results
+  return results ~= nil and results.IsRevealing ~= nil and results.IsRevealing() == true
+end
+
 local function after(seconds, fn)
   if C_Timer and C_Timer.After then
     C_Timer.After(seconds, fn)
@@ -146,7 +153,7 @@ local function show(toast)
   f.featReward:SetShown(feat == true)
   f.featReward:SetText(toast.reward or "")
   Theme.ApplyBackdrop(f, "panel", nil, feat and Theme.colors.borderBright or nil)
-  f.icon:SetTexture(feat and Theme.Icon("medalCleared") or data.currency().icon)
+  f.icon:SetTexture(feat and Theme.Icon("medalCleared") or toast.icon or data.currency().icon)
   f.title:SetText(feat and (toast.welcome and "Welcome back" or "Feat earned") or toast.title or "")
   Theme.SetColor(f.title, toast.cap and "warn" or "goldBright")
   f.text:SetText(feat and toast.title or toast.text or "")
@@ -199,7 +206,18 @@ showNext = function()
     data.toastsSeen(serial)
   end
   local toast = table.remove(queue, 1)
-  if not toast and UI.IsShown() then toast = table.remove(feats, 1) end
+  if not toast and UI.IsShown() and #feats > 0 then
+    if revealBusy() then
+      if not retrying then
+        retrying = after(RETRY, function()
+          retrying = false
+          Toasts.Poke()
+        end)
+      end
+      return
+    end
+    toast = table.remove(feats, 1)
+  end
   if toast then show(toast) end
 end
 
@@ -214,6 +232,11 @@ end
 
 function Toasts.AddFeat(title, reward, welcome)
   feats[#feats + 1] = { feat = true, title = title, reward = reward, welcome = welcome }
+end
+
+-- #81: a system has opened ("New: the Bounty Board"). Waits for the window like a Feat alert.
+function Toasts.AddNews(title, text, icon)
+  feats[#feats + 1] = { news = true, title = title, text = text, icon = icon }
 end
 
 -- Called after anything that may have earned Candles, and whenever a reason to wait may be over.

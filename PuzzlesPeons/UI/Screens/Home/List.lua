@@ -20,8 +20,7 @@ local MORE_W, MORE_H = 52, 16
 local MORE_GAP = 3
 local RAIL_W = 4
 -- The header row's free stretch: from the title to the Supplies button (or, without supplies, to the
--- gold amount), in the screen's own x.
-local SUPPLIES_LEFT = 400 - G - 74 - (HU.WELL + 3) - HU.WELL - 4 - HU.SUPPLY_BUTTON_W
+-- gold amount), in the screen's own x. #82: the button moves left with each supply slot (HU.suppliesLeft).
 local GOLD_LEFT = 400 - G - 96
 
 -- One line for a card that is off screen: its name and whether it can be played.
@@ -100,7 +99,8 @@ local function updateMore(list)
   local screen = list.screen
   local title = screen and screen.header
   local x0 = G + ((title and title.GetStringWidth) and title:GetStringWidth() or 64) + 6
-  local x1 = (screen and screen.supplyButton and screen.supplyButton:IsShown()) and (SUPPLIES_LEFT - 4) or GOLD_LEFT
+  local supplies = screen and screen.supplyButton and screen.supplyButton:IsShown()
+  local x1 = supplies and (HU.suppliesLeft(UI.Data.loadoutMax()) - 4) or GOLD_LEFT
   local function size(b, n, short)
     b.label:SetText(short and fmtInt(n) or (fmtInt(n) .. " more"))
     local w = 3 + 9 + 2 + (b.label.GetStringWidth and b.label:GetStringWidth() or 40) + 4
