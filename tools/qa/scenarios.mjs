@@ -9875,11 +9875,13 @@ const dailyScenario = (ctx, scale) => {
     qa.w.setServerTime(at - 30);
     toHome(qa);
     const before = DAILY_TITLES[(wd + 5) % 7];
-    qa.check(bannerTitle().startsWith(before), `${key}: before the reset the banner still shows ${before} (${bannerTitle()})`);
+    // #93: Shadowfang is cleared here, so the tournament card takes half the row and the daily goes by its short name.
+    const named = (title) => bannerTitle().startsWith(title) || bannerTitle().startsWith(qa.lua1(`for _, d in pairs(PP_NS.DailyDungeons) do if d.title == "${title.replace(/"/g, '\\"')}" then return d.short or d.title end end`) || title);
+    qa.check(named(before), `${key}: before the reset the banner still shows ${before} (${bannerTitle()})`);
     qa.check(bannerLeft() === 'under a minute left', `${key}: seconds before the reset (${bannerLeft()})`);
     qa.w.setServerTime(at + 1);   // the clock jumps; the banner wakes when its last minute runs out (30.5 s)
     qa.advance(31000);
-    qa.check(bannerTitle().startsWith(DAILY_TITLES[wd - 1]), `${key} arrives at the reset on its own (${bannerTitle()})`);
+    qa.check(named(DAILY_TITLES[wd - 1]), `${key} arrives at the reset on its own (${bannerTitle()})`);
     qa.check(bannerLeft() === '23h 59m left', `${key}: a fresh day (${bannerLeft()})`);
     qa.check(fits(`${B}.title`), `${key}: the banner title fits`);
     openPanel();
@@ -11618,6 +11620,215 @@ scenario('zones88', 'ZONES 25-40 (#88) through the real UI: the six zones open a
   qa.leaveResults('Continue');
   qa.checkIdle('home idle after the zones for 25 to 40');
   ctx.info.push(`#88: the Eastern Strand ${r.moves} moves, the Shimmering Flats ${r2.moves}`);
+});
+
+// #93: Ranking Tournaments. Two linked clients in one guild with the real addon on both sides, a Puzzles friend's whisper
+// and raw untrusted messages (world.receiveAddonMessage). The card on Home, its panel and board, a real run through the
+// panel's Start, Results' score box and board place, the score going out over the wire, a /reload, and the week's end.
+const TNET = 'PP_NS.TournamentNet';
+const tdrop = (qa, reason) => qa.lua1(`return ${TNET}._state().dropped["${reason}"] or 0`) || 0;
+const tboard = (qa) => qa.lua1(`local t = PuzzlesPeonsDB.profile.tournament; local o = {}
+  for k, e in pairs(t and t.board or {}) do o[#o + 1] = k .. "=" .. e.score .. ":" .. e.via end table.sort(o) return table.concat(o, ";")`) || '';
+// A week whose rule is "open": the pinned clock moves a week at a time until one comes.
+function openWeek(qa, ...peers) {
+  for (let i = 0; i < 30; i++) {
+    const ok = qa.lua1(`local w = PP_NS.Tournament.week(PuzzlesPeonsDB, PP_NS.UI.Data.clock())
+      return PP_NS.Tournament.build(w.id).rule.id == "open"`);
+    if (ok) return true;
+    qa.w.advanceServerTime(604800);
+    for (const p of peers) p.w.advanceServerTime(604800);
+  }
+  return false;
+}
+const tourneyReady = (qa, level = 25) => qa.lua1(`local p = PuzzlesPeonsDB.profile; p.tutorial.drag = true
+  for _, k in ipairs({ "elwynn", "westfall", "ragefire", "deadmines", "shadowfang" }) do p.dungeons[k] = { unlocked = true, clears = 1, best = 9 }; PP_NS.Stages.markCleared(p.dungeons[k], k) end
+  for _, e in pairs(p.collection) do e.level = ${level} end
+  PP_NS.UI.Refresh(); return 1`);
+
+scenario('tournament93', "RANKING TOURNAMENTS (#93): the Home card and panel, a guildmate's score over the wire and a friend's whisper on the board, bad messages dropped, a run from the panel scored on Results with its board place, our score sent, /reload, and the week's end", (ctx) => {
+  const peer = new QA('tournament-peer', { seed: 931, playerName: 'Gromm Stonebreaker' });
+  peer.chooseStarter('kobold');
+  tourneyReady(peer);
+  peer.esc();
+  const qa = ctx.make({ seed: 930, playerName: 'Alice Peon' });
+  qa.chooseStarter('murloc');
+  qa.check(qa.lua1(`return ${TNET}.Available() and ${TNET}._state().registered`) === true, 'the tournament prefix is registered at login');
+  qa.check(qa.lua1(`return C_ChatInfo.IsAddonMessagePrefixRegistered(${TNET}.PREFIX)`) === true && qa.lua1(`return ${TNET}.PREFIX ~= PP_NS.Helpers.PREFIX`) === true, 'on a prefix of its own');
+  // Before Shadowfang: no card.
+  qa.lua1('PuzzlesPeonsDB.profile.tutorial.drag = true; PP_NS.UI.Refresh(); return 1');
+  toHome(qa);
+  qa.check(qa.lua1(`return ${HOME}.tournamentBanner:IsShown()`) === false, 'no tournament card before Shadowfang Keep');
+  tourneyReady(qa);
+  qa.check(openWeek(qa, peer), 'found an open-rule week');
+  toHome(qa);
+  qa.check(qa.lua1(`return ${HOME}.tournamentBanner:IsShown()`) === true, 'the card shows once Shadowfang Keep is cleared');
+  qa.check(qa.lua1(`return ${HOME}.dailyBanner:IsShown()`) === true, 'beside the daily banner');
+  const bw = qa.lua1(`return math.floor(${HOME}.tournamentBanner:GetWidth())`);
+  qa.check(bw === 190, `half the row beside the daily (${bw})`);
+  qa.check(/ left$/.test(plain(qa.lua1(`return ${HOME}.tournamentBanner.left:GetText()`))), 'with no score yet the card counts down to the reset');
+
+  // --- The guild: Gromm has a score this week; linking sends it and Alice files it.
+  qa.w.link(peer.w);
+  peer.lua1(`local db = PuzzlesPeonsDB; local w = PP_NS.Tournament.week(db, PP_NS.UI.Data.clock()).id
+    PP_NS.Tournament.settleTo(db.profile, w); local t = db.profile.tournament; t.best, t.grade, t.champion = 1880, "A", 2
+    ${TNET}.Sync(true); return 1`);
+  tickBoth(qa, peer, 30000);
+  qa.check(tboard(qa) === 'gromm-stonebreaker=1880:guild', `Alice's board has Gromm (${tboard(qa)})`);
+  // --- A Puzzles friend's whisper is filed as a friend's; a stranger's whisper is not.
+  qa.lua1('PP_NS.HelperNet.SetFriend("Alda-OtherRealm"); return 1');
+  const P = qa.lua1(`return ${TNET}.PREFIX`);
+  const week = qa.lua1(`return ${TNET}.Week()`);
+  const raw = (text, sender = 'Troll Face', channel = 'GUILD') => { qa.w.receiveAddonMessage(P, text, channel, sender); qa.w.advance(1100); };
+  raw(`S:1:${week}:2050:c1`, 'Alda-OtherRealm', 'WHISPER');
+  raw(`S:1:${week}:2300:`, 'Stranger', 'WHISPER');
+  raw('garbage');
+  raw(`S:1:${week + 1}:2000:`);
+  raw(`S:1:${week}:2401:`);
+  raw(`S:2:${week}:100:`);
+  raw(`S:1:${week}:100:` + 'x'.repeat(300));
+  raw(`S:1:${week}:2000:`, 'Alice Peon');
+  qa.w.receiveAddonMessage(P, `S:1:${week}:1500:`, 'GUILD', 'Speedy'); qa.w.receiveAddonMessage(P, `S:1:${week}:1600:`, 'GUILD', 'Speedy'); qa.w.advance(1100);
+  qa.check(tboard(qa) === 'alda-otherrealm=2050:friend;gromm-stonebreaker=1880:guild;speedy=1500:guild', `only good scores are filed (${tboard(qa)})`);
+  for (const r of ['notFriend', 'malformed', 'notThisWeek', 'badScore', 'version', 'tooLong', 'self', 'rateLimited']) {
+    qa.check(tdrop(qa, r) >= 1, `dropped as ${r} (${tdrop(qa, r)})`);
+  }
+  qa.harvest('untrusted tournament messages');
+
+  // --- The panel: the week's dungeon, the rule, the grades and the board.
+  qa.clickRegion(`${HOME}.tournamentBanner`, 'the tournament card');
+  qa.advance(300);
+  qa.check(qa.lua1(`return ${HOME}.tournamentPanel ~= nil and ${HOME}.tournamentPanel:IsShown()`) === true, 'the card opens the panel');
+  qa.check(qa.containing('This week:').length > 0 && qa.containing('Bring any team').length > 0, 'the panel names the week and its rule');
+  qa.check(qa.lua1(`local n = 0 for _, r in ipairs(${HOME}.tournamentPanel.board.rows) do if r:IsShown() then n = n + 1 end end return n`) === 3, 'three rows on the board');
+  qa.check(qa.exact('Friend').length === 1 && qa.exact('Guild').length === 2, 'friend and guild tags');
+  const tip = qa.tipOf(`${HOME}.tournamentPanel.chips[1]`);
+  qa.check(/Prize: 16 Commendations, 1 Candle and the Champion title/.test(tip), `the S chip's tooltip names its prize (${tip})`);
+  qa.unhover();
+  const sentBefore = qa.w.addonLog.filter((e) => e.prefix === P && e.result === 0).length;
+
+  // --- A run from the panel's Start.
+  qa.clickRegion(`${HOME}.tournamentPanel.start`, 'Start');
+  qa.advance(1500);
+  qa.check(qa.screen() === 'battle' && qa.lua1('return PuzzlesPeonsDB.run.tournament ~= nil') === true, 'Start begins a tournament run');
+  qa.check(qa.lua1('for _, e in ipairs(PuzzlesPeonsDB.run.enemies) do if e.recruit then return false end end return true') === true, 'no enemy recruits');
+  // A /reload mid-run keeps the week's dungeon.
+  const floors = qa.lua1('return PuzzlesPeonsDB.run.floors');
+  qa.reload(cov);
+  qa.check(qa.lua1('return PuzzlesPeonsDB.run ~= nil and PuzzlesPeonsDB.run.floors') === floors, 'the run survives a /reload');
+  qa.open();
+  if (qa.screen() !== 'battle') { qa.clickText('Continue run'); qa.advance(800); }
+  const r = qa.playRun({ stats: ctx.stats });
+  // The peer's clock stood still during the run: let what Alice sent meanwhile arrive before her score does.
+  peer.w.advance(2000);
+  qa.check(r.result === 'victory', `the tournament won in ${r.moves} moves`);
+  const score = qa.lua1('return PuzzlesPeonsDB.lastResult.tournament and PuzzlesPeonsDB.lastResult.tournament.score');
+  qa.check(typeof score === 'number' && score > 0, `the run is scored (${score})`);
+  qa.advance(6000);
+  qa.check(qa.containing('Grade ').length > 0 && qa.containing('Your board: ').length > 0, 'Results shows the grade and the board place');
+  qa.check(qa.containing(' prize: ').length + qa.containing('Grades C to ').length > 0, 'Results lists the grade prizes');
+  qa.leaveResults('Continue');
+  toHome(qa);
+  tickBoth(qa, peer, 30000);
+  const sent = qa.w.addonLog.filter((e) => e.prefix === P && e.result === 0 && e.text.startsWith('S:'));
+  qa.check(sent.length > 0 && qa.w.addonLog.filter((e) => e.prefix === P && e.result === 0).length > sentBefore, `our score went out (${sent.map((e) => e.text).join(' ')})`);
+  qa.check(peer.lua1('local t = PuzzlesPeonsDB.profile.tournament; return t.board["alice-peon"] and t.board["alice-peon"].score') === score, 'Gromm filed our score');
+  const gaps = qa.w.addonLog.filter((e) => e.result === 0).map((e) => e.time);
+  qa.check(gaps.every((t, i) => i === 0 || t - gaps[i - 1] >= 4.9), `helper and tournament sends share the send gap (${gaps.map((t) => t.toFixed(1)).join(', ')})`);
+  // A /reload keeps the board.
+  const before = tboard(qa);
+  qa.reload(cov);
+  qa.check(tboard(qa) === before, 'the board survives a /reload');
+  qa.open(); toHome(qa);
+  // --- The week's end: four others and us, first place pays the bonus once.
+  qa.lua1('local t = PuzzlesPeonsDB.profile.tournament; t.best = 2400; t.board.extra = { name = "Extra", score = 100, via = "guild" }; return 1');
+  const gold = qa.lua1('return PuzzlesPeonsDB.profile.gold');
+  qa.w.advanceServerTime(604800); peer.w.advanceServerTime(604800);
+  qa.lua1('PP_NS.UI.Refresh(); return 1'); qa.advance(300);
+  qa.check(qa.lua1('return PuzzlesPeonsDB.profile.tournament.last.place') === 1 && qa.lua1('return PuzzlesPeonsDB.profile.gold') === gold + 300, 'the week settles: first of five pays 300 gold');
+  qa.check(tboard(qa) === '', 'the new week starts with an empty board');
+  qa.checkIdle('home idle after the tournament');
+  ctx.info.push(`#93: tournament score ${score} in ${r.moves} moves`);
+});
+
+// #93, the longest texts (for textfit): the week with the longest week line, a barred team with five offenders, a
+// 28-character name on the board, a first win at grade S (four prize lines on Results), a continued run's "not scored"
+// line, and the icon tile with a grade letter beside the daily and a holiday banner.
+scenario('tournament93text', "RANKING TOURNAMENTS (#93), the longest texts: the longest week line, five offenders, a 28-character name, an S win's four prizes, a continued run, and the icon tile", (ctx) => {
+  const qa = ctx.make({ seed: 932, playerName: 'Verylongfirstname Verylong' });
+  qa.chooseStarter('peon');
+  tourneyReady(qa);
+  // The week whose line ("This week: A, B, then Boss") is the longest within a year, with a rule that is not "open".
+  const t0 = qa.lua1('return PP_NS.UI.Data.now()');
+  const best = qa.lua1(`local T = PP_NS.Tournament; local t0 = ${t0}; local bestT, bestN = t0, 0
+    for i = 0, 52 do local t = t0 + i * 604800; local b = T.build(T.week(nil, t).id)
+      local n = #(b.themes[1].name .. b.themes[2].name .. PP_NS.Enemies[b.boss].name)
+      if n > bestN then bestT, bestN = t, n end end
+    return bestT`);
+  qa.w.setServerTime(best);
+  toHome(qa);
+  qa.clickRegion(`${HOME}.tournamentBanner`, 'the tournament card');
+  qa.advance(300);
+  qa.check(qa.lua1(`return ${HOME}.tournamentPanel:IsShown()`) === true, 'the panel shows the longest week');
+  const weekLine = plain(qa.lua1(`return ${HOME}.tournamentPanel.week:GetText()`));
+  qa.check(!weekLine.endsWith('...'), `the longest week line keeps the boss's whole name (${weekLine})`);
+  // A One family week with a mixed team: five offenders, two named on the line.
+  const ofam = qa.lua1(`local T = PP_NS.Tournament; local t0 = ${t0}
+    for i = 0, 200 do local t = t0 + i * 604800; if T.build(T.week(nil, t).id).rule.id == "oneFamily" then return t end end`);
+  if (qa.check(typeof ofam === 'number', 'some week is One family')) {
+    qa.lua1(`local p = PuzzlesPeonsDB.profile; local team = p.teams[p.activeTeam]
+      for i, k in ipairs({ "black_whelp", "water_elemental", "hogger", "harvest_golem" }) do
+        local uid = PP_PROBE.give(k, 24, 0); team[i + 1] = uid end
+      return 1`);
+    qa.w.setServerTime(ofam);
+    qa.lua1('PP_NS.UI.Refresh(); return 1'); qa.advance(300);
+    if (!qa.lua1(`return ${HOME}.tournamentPanel:IsShown()`)) { qa.clickRegion(`${HOME}.tournamentBanner`, 'the card'); qa.advance(300); }
+    const rule = plain(qa.lua1(`return ${HOME}.tournamentPanel.rule:GetText()`));
+    qa.check(/Your team breaks it(: .+ and \d+ more| \(\d+ creatures\)\.)$/.test(rule), `the offenders named or counted, whole (${rule})`);
+    qa.lua1(`local p = PuzzlesPeonsDB.profile; local team = p.teams[p.activeTeam]; for i = 2, 5 do team[i] = nil end
+      team[2] = PP_PROBE.uidOf("human_peasant"); team[3] = PP_PROBE.uidOf("gnome_tinker"); team[4] = PP_PROBE.uidOf("forsaken_gravedigger"); return 1`);
+  }
+  // An open week: a 28-character name on the board, then an S win with every prize at once.
+  qa.check(openWeek(qa), 'an open week');
+  qa.lua1(`local T, db = PP_NS.Tournament, PuzzlesPeonsDB; local c = PP_NS.UI.Data.clock(); PP_NS.Game.settleTournament(db, c)
+    local w = T.week(db, c).id
+    T.hear(db.profile, w, "Abcdefghijklmn Opqrstuvwxyzab", "Abcdefghijklmn Opqrstuvwxyzab", 2350, 12, "friend", c.now)
+    for i, s in ipairs({ 1500, 1600, 1700 }) do T.hear(db.profile, w, "Peer" .. i, "Peer" .. i, s, nil, "guild", c.now) end
+    PP_NS.UI.Refresh(); return 1`);
+  qa.advance(300);
+  if (!qa.lua1(`return ${HOME}.tournamentPanel:IsShown()`)) { qa.clickRegion(`${HOME}.tournamentBanner`, 'the card'); qa.advance(300); }
+  const longRow = plain(qa.lua1(`for _, r in ipairs(${HOME}.tournamentPanel.board.rows) do if r:IsShown() and r.data and r.data.score == 2350 then return r.name:GetText() end end`));
+  qa.check(longRow.startsWith('Abcdefghijklmn'), `the 28-character name is on the board (${longRow})`);
+  const win = (setup) => {
+    qa.lua1(`local ns = PP_NS; assert(ns.Game.startRun(PuzzlesPeonsDB, "tournament", 9301, { now = ns.UI.Data.clock() })); ns.UI.Show("battle"); return 1`);
+    qa.advance(1500);
+    qa.lua1(`local ns, db = PP_NS, PuzzlesPeonsDB
+      while db.run do
+        db.run.stats = db.run.stats or {}
+        ${setup}
+        for i, e in ipairs(db.run.enemies) do if not e.dead then if i == 1 then e.hp, e.def = 1, 0 else e.dead, e.hp = true, 0 end end end
+        db.run.board = ns.Board.fromRows(ns.Dungeons.elwynn.tutorial.board)
+        ns.Game.submitMove(db, ns.Dungeons.elwynn.tutorial.path, ns.UI.Data.clock())
+      end
+      ns.UI.Show("results"); return 1`);
+    qa.advance(8000);
+  };
+  win('db.run.turn = 0; db.run.stats.bestCombo = 9; db.run.stats.totalDamage = 50000');
+  qa.check(qa.lua1('return PuzzlesPeonsDB.lastResult.tournament.grade') === 'S', 'an S win');
+  qa.check(qa.containing('Grades C to S: 40 Commendations and 2 Candles').length === 1, 'one line for the four prizes');
+  qa.check(qa.containing('Tournament Champion this week!').length === 1, 'and one for the title');
+  qa.leaveResults('Continue');
+  // A continued run: not scored, and Results says so.
+  win('db.run.continues = 1');
+  qa.check(qa.containing('is not scored').length === 1, 'Results says a continued run is not scored');
+  qa.leaveResults('Continue');
+  // Winter Veil: the daily, the festival and the icon tile with the best grade.
+  qa.w.setServerTime(Date.UTC(2026, 11, 20) / 1000 + 18 * 3600);
+  qa.lua1(`local T, db = PP_NS.Tournament, PuzzlesPeonsDB; local c = PP_NS.UI.Data.clock(); PP_NS.Game.settleTournament(db, c)
+    local t = db.profile.tournament; t.best, t.grade = 2100, "S"; PP_NS.UI.Refresh(); return 1`);
+  toHome(qa);
+  qa.check(qa.lua1(`return ${HOME}.eventBanner:IsShown() and ${HOME}.dailyBanner:IsShown() and ${HOME}.tournamentBanner:IsShown()`) === true, 'three banners');
+  qa.check(qa.lua1(`return ${HOME}.tournamentBanner.grade:GetText()`) === 'S', 'the tile wears the grade');
+  qa.checkIdle('home idle with three banners');
 });
 
 const finish = () => {

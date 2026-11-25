@@ -463,6 +463,68 @@ local function keepalive()
 end
 Net._keepalive = keepalive
 
+------------------------------------------------------------------------ #93: shared with the tournament's transport
+
+-- UI/TournamentNet.lua sends Ranking Tournament scores on a prefix of its own (so a score never takes a helper record's
+-- rate slot), under these rules: the one send gap both share, no send in combat or while chat messaging is locked down,
+-- and the friend gate for whispers. It keeps its own queue and diagnostics.
+Net.Shared = {}
+
+-- Seconds until the shared send gap allows the next send (0 or less: now).
+function Net.Shared.gapLeft()
+  return Net.SEND_GAP - (now() - S.lastSent)
+end
+
+-- One send on another prefix. Returns true (sent; the gap starts again), nil and a reason (deferred: "combat",
+-- "lockdown", "throttled") or false and a reason (refused), and the raw result.
+function Net.Shared.send(prefix, text, target)
+  if S.inCombat or (InCombatLockdown and InCombatLockdown()) then return nil, "combat" end
+  local c = C_ChatInfo
+  if c.InChatMessagingLockdown then
+    local ok, locked = pcall(c.InChatMessagingLockdown)
+    if ok and locked then return nil, "lockdown" end
+  end
+  local ok, res = pcall(c.SendAddonMessage, prefix, text, target and "WHISPER" or "GUILD", target)
+  if not ok then return false, "error", tostring(res) end
+  if res == 3 or res == 8 then return nil, "throttled", res end
+  S.lastSent = now() -- a send or a hard refusal both use the window
+  if res == nil or res == true or res == 0 then return true, nil, res end
+  return false, Net.ResultName(res), res
+end
+
+-- A sender's address and key ("name-realm", lower case), as the friend lists file it.
+function Net.Shared.address(name)
+  if not S.me then S.me = readMe() end
+  return address(name)
+end
+
+-- A friend's whisper target and whether they are online (nil = a Puzzles friend, presence unknown); nil for no friend.
+function Net.Shared.friendTarget(key)
+  return friendTarget(key)
+end
+
+-- Every friend key (WoW friends, then Puzzles friends), sorted.
+function Net.Shared.friendKeys()
+  local keys, seen = {}, {}
+  for key in pairs(S.wowFriends) do keys[#keys + 1], seen[key] = key, true end
+  for key in pairs(ns.db and ns.db.helperFriends or {}) do
+    if not seen[key] then keys[#keys + 1] = key end
+  end
+  table.sort(keys)
+  return keys
+end
+
+-- The player's own spellings (name, name-realm) for the self check, and the display name.
+function Net.Shared.me()
+  if not S.me then S.me = readMe() end
+  return S.meNames or S.me, S.me
+end
+
+-- In combat, as the REGEN events have it.
+function Net.Shared.inCombat()
+  return S.inCombat
+end
+
 ------------------------------------------------------------------------ events
 
 local frame = CreateFrame("Frame")

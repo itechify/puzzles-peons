@@ -925,6 +925,7 @@ function Describe.currencyFamily(family)
   if family == "bounty" then return "Bounties" end
   if family == "ledger" then return "Innkeeper's Ledger" end -- #73
   if family == "event" then return "Holiday events" end       -- #73
+  if family == "tournament" then return "Ranking Tournament" end -- #93
   return CURRENCY_FAMILY[family] or Describe.family(family)
 end
 
@@ -964,6 +965,11 @@ function Describe.currencySource(entry)
     local stage = spec and ns.Stages and ns.Stages.get(spec.dungeon, sk) or nil
     if spec then return spec.title .. ": " .. (stage and stage.name or spec.title) end
     return "Holiday event"
+  end
+  -- #93: a Ranking Tournament grade's weekly prize (detail "tournament:<grade>").
+  if source == "tournament" then
+    local g = tostring(detail or ""):match("^tournament:(%w+)$")
+    return g and ("Tournament grade " .. g) or "Ranking Tournament"
   end
   if source == "feat" then return "Feat earned" end
   if source == "featWelcome" then return "Welcome back! Feats earned" end
