@@ -10280,7 +10280,7 @@ function kalimdorScenario(ctx, scale) {
   qa.check(qa.lua1('return PP_NS.Profile.isUnlocked(PuzzlesPeonsDB.profile, "barrens")') === true, 'Westfall opens the Barrens');
   // #83: the Kraul's enemies have x1.2 HP and ATK since the long game; a borrowed helper makes the team of six every balance
   // row plays with (#62), so the scripted planner still wins the run whose wall, trophy and Heroic this scenario checks.
-  borrowFor(qa, 'murloc_tidecaller', 50);
+  borrowFor(qa, 'water_elemental', 30);
   if (!qa.startDungeon('razorfen_kraul')) return;
   qa.check(qa.lua1(`return ${BS}.hintKey`) === 'razorfen_kraul', 'the battle explains the thorn walls');
   let testedWall = false;
