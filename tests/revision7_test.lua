@@ -420,7 +420,7 @@ T.test("content: Blackfathom Deeps and Gnomeregan follow Shadowfang, with their 
   T.eq(bf.unlock, "stockade")
   T.eq(ns.Dungeons.stockade.unlock, "razorfen_kraul")
   T.eq(ns.Dungeons.razorfen_kraul.unlock, "gnomeregan")
-  T.eq(gn.unlock, "scarlet_graveyard") -- #85 (nil before)
+  T.eq(gn.unlock, "scarlet_graveyard") -- #85 (nil before); #86's Downs follow the Scarlet Cathedral
   T.eq(#bf.floors, 6)
   T.eq(#gn.floors, 6)
   T.ok(bf.hard and gn.hard and ns.Dungeons.shadowfang.hard, "tuned against evolved leaders")

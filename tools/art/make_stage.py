@@ -77,7 +77,9 @@ DUNGEONS = ["deadmines", "elwynn", "westfall", "shadowfang", "blackfathom", "gno
             # #77: Kalimdor's zones and Razorfen Kraul
             "durotar", "barrens", "razorfen_kraul",
             # #85: the Scarlet Monastery's four wings
-            "scarlet_graveyard", "scarlet_library", "scarlet_armory", "scarlet_cathedral"]
+            "scarlet_graveyard", "scarlet_library", "scarlet_armory", "scarlet_cathedral",
+            # #86: the Downs' frozen crypt and the Titan vault
+            "razorfen_downs", "uldaman"]
 
 
 def wanted(key, only):

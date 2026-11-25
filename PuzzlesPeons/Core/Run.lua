@@ -168,6 +168,18 @@ function Run.applyHazards(h, e)
   for k, key in ipairs(list) do table.insert(e.pattern, k, key) end
 end
 
+local function scaledEnemy(run, key, scale, firstClear)
+  local h = Run.heroicSpec(run)
+  local e = Run.makeEnemy(key, scale * (h and h.hpMult or 1), firstClear,
+    scale * (h and h.atkMult or 1), h and h.bossDrop or nil)
+  if run.heroic and ns.Enemies[key].heroicPattern then
+    e.pattern = Util.deepCopy(ns.Enemies[key].heroicPattern)
+  end
+  ns.Combat.applyBloodmoon(run, e)
+  Run.applyHazards(h, e)
+  return e
+end
+
 -- Picks and builds the enemies of the run's current floor. Returns the list (without intents).
 -- A Heroic run multiplies every enemy's HP and ATK (bosses included) by the heroic hpMult/atkMult.
 -- The floor is the run's stage's (#64, Core/Stages.lua; the main stage's floors are the dungeon's own).
@@ -195,8 +207,11 @@ function Run.floorEnemies(run, rng, firstClear)
       scales[#scales + 1] = spec.scale or 1
     end
     -- The boss stands in the middle when there are adds on both sides, else first.
-    table.insert(keys, (#keys >= 2) and 2 or 1, spec.boss)
-    table.insert(scales, (#scales >= 2) and 2 or 1, spec.bossScale or 1) -- #67: a boss is unscaled unless its floor says so
+    -- #86: only the sentry is present until the gong floor calls its boss.
+    if not spec.gong then
+      table.insert(keys, (#keys >= 2) and 2 or 1, spec.boss)
+      table.insert(scales, (#scales >= 2) and 2 or 1, spec.bossScale or 1) -- #67: a boss is unscaled unless its floor says so
+    end
     -- #85: `waiting` enemies stand at the back (after the rest) until the boss falls (Combat.checkWaiting). A waiting
     -- boss (Whitemane) is scaled like the boss, any other like the adds.
     for _, k in ipairs(spec.waiting or {}) do
@@ -217,20 +232,57 @@ function Run.floorEnemies(run, rng, firstClear)
       scales[#scales + 1] = spec.scale or 1
     end
   end
-  local h = Run.heroicSpec(run)
-  local hpMult, atkMult = h and h.hpMult or 1, h and h.atkMult or 1
   local out = {}
   for k, key in ipairs(keys) do
-    out[k] = Run.makeEnemy(key, scales[k] * hpMult, firstClear, scales[k] * atkMult, h and h.bossDrop or nil)
-    -- Heroic-only moves (Enemies `heroicPattern`, e.g. the Deadmines' cave-in): the pattern is swapped at spawn.
-    if run.heroic and ns.Enemies[key].heroicPattern then
-      out[k].pattern = Util.deepCopy(ns.Enemies[key].heroicPattern)
-    end
-    ns.Combat.applyBloodmoon(run, out[k]) -- Heroic "bloodmoon" (Revision 5); a no-op otherwise
-    Run.applyHazards(h, out[k])
-    if waits and waits[k] then out[k].waiting = waits[k] end
+    out[k] = scaledEnemy(run, key, scales[k], firstClear)
+    if waits and waits[k] then out[k].waiting = waits[k] end -- #85
   end
   return out
+end
+
+-- #86: join after the enemy phase, so newcomers get their full visible countdown.
+-- The slots themselves record which enemies have joined, including dead ones. Nothing can respawn on reload.
+function Run.reinforce(run, rng, events, combos)
+  local spec = ns.Stages.floors(run)[run.floor]
+  if not (spec and (spec.gong or spec.guardians)) then return false end
+  local Combat = ns.Combat
+  local joined, boss = {}, nil
+  local present = {}
+  for _, e in ipairs(run.enemies) do
+    present[e.key] = true
+    if e.key == spec.boss then boss = e end
+  end
+  local function join(key, scale)
+    local e = scaledEnemy(run, key, scale, run.firstClear)
+    Combat.setNextIntent(run, e, rng)
+    local slot = #run.enemies + 1
+    run.enemies[slot] = e
+    joined[#joined + 1] = { slot = slot, enemy = Util.deepCopy(e) }
+  end
+
+  local gold
+  if spec.gong and not boss then
+    for _, combo in ipairs(combos or {}) do
+      if combo.type == "holy" and #combo.cells >= spec.gong.orbs then
+        gold = spec.gong.gold
+        break
+      end
+    end
+    if gold or Combat.alive(run) == 0 then
+      join(spec.boss, spec.bossScale or 1)
+      run.earned.gold = run.earned.gold + (gold or 0)
+    end
+  elseif spec.guardians and boss and not boss.dead then
+    for _, guardian in ipairs(spec.guardians) do
+      local below = (run.heroic and guardian.heroicBelow) or guardian.below
+      if not present[guardian.key] and boss.hp <= boss.maxHp * below then
+        join(guardian.key, spec.bossScale or 1)
+      end
+    end
+  end
+  if #joined == 0 then return false end
+  events[#events + 1] = { type = "reinforcements", joined = joined, gong = spec.gong ~= nil, gold = gold }
+  return true
 end
 
 -- Spawns the current floor: enemies, preemptive actions, intents. Appends floorStart (and any

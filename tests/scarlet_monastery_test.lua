@@ -91,7 +91,7 @@ T.test("chain: Gnomeregan opens the Graveyard, then the Library, the Armory and 
     T.eq(d.recommended, levels[i], key .. " level")
     T.ok(d.hard, key .. " is tuned against evolved teams")
     T.eq(d.zeal, { per = 0.15 }, key .. " has Scarlet Zeal")
-    T.eq(d.unlock, WINGS[i + 1], key .. " opens the next wing")
+    T.eq(d.unlock, WINGS[i + 1] or "razorfen_downs", key .. " opens the next wing (the Cathedral: #86's Razorfen Downs)")
     for _, s in ipairs(Stages.list(key)) do
       if not s.main then
         T.ok(s.recommended <= d.recommended and s.recommended >= levels[i] - 1, key .. ": " .. s.key .. " level")

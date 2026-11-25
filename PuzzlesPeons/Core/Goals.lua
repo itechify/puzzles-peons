@@ -54,8 +54,8 @@ local function teamMembers(p)
   return out
 end
 
--- The frontier: the next stage of the first open dungeon that has one, or the first open dungeon whose clear opens the
--- next. { key, stage (a Stages entry or nil), unlocks, recommended } or nil once the chain is done.
+-- The frontier: the next stage or unlock in the chain, including the last dungeon's first clear (#86).
+-- { key, stage (a Stages entry or nil), unlocks, recommended } or nil once the chain is done.
 local function frontier(p)
   for _, key in ipairs(ns.DungeonOrder) do
     local d = ns.Dungeons[key]
@@ -67,6 +67,9 @@ local function frontier(p)
     local nxt = d and d.unlock and ns.Dungeons[d.unlock]
     if nxt and open and not ns.Profile.isUnlocked(p, d.unlock) then
       return { key = key, stage = stage, unlocks = d.unlock, recommended = d.recommended }
+    end
+    if stage and not d.ranked and not d.unlock and not ns.Stages.cleared(p, key) then
+      return { key = key, stage = stage, recommended = d.recommended }
     end
   end
   return nil
@@ -308,8 +311,9 @@ function S.frontier(ctx)
     return { kind = "dungeon", target = f.key, stage = stage.key, unlocks = f.unlocks,
       text = stage.name .. ", stage " .. fmtInt(stage.index) .. " of " .. fmtInt(stage.count) .. " in " .. d.name .. "." }
   end
-  return { kind = "dungeon", target = f.key, unlocks = f.unlocks,
-    text = "Clear " .. d.name .. " to open " .. ns.Dungeons[f.unlocks].name .. "." }
+  local text = "Clear " .. d.name
+  if f.unlocks then text = text .. " to open " .. ns.Dungeons[f.unlocks].name end
+  return { kind = "dungeon", target = f.key, unlocks = f.unlocks, text = text .. "." }
 end
 
 function S.spend(ctx)

@@ -55,6 +55,8 @@ const REQUIRED = [
   'enemyAction:transform', 'song', 'naralexWakes',
   // #85 (scenario "scarlet85"): a waiting enemy steps in, and Scarlet Resurrection raises the fallen one.
   'enemyEnters', 'enemyAction:revive',
+  // #86: the gong and the Titan guardians join an ongoing fight.
+  'reinforcements',
 ];
 
 // Orthogonal paths: each must reach the core exactly as dragged.
@@ -3186,8 +3188,10 @@ scenario('rev6', 'Revision 6 on the real core: the evolve-prep Next goal, "Best 
   qa.check(qa.screen() === 'team' && qa.lua1(`return ${TEAMS}.selected`) === lead, 'it opens Team with the leader selected');
   // --- A Heroic face (Shadowfang cleared): the modifier leads, the note follows.
   qa.lua1(`local p = PuzzlesPeonsDB.profile; p.collection[${lead}].level = 11; p.dungeons.shadowfang.clears = 1; p.medals.shadowfang = { cleared = true }
-    for _, k in ipairs({ "wailing_caverns", "blackfathom", "stockade", "razorfen_kraul", "gnomeregan",
-      "scarlet_graveyard", "scarlet_library", "scarlet_armory", "scarlet_cathedral" }) do if p.dungeons[k] then p.dungeons[k].clears = 1 end end; return 1`); // #76, #77, #85
+    for _, k in ipairs(PP_NS.DungeonOrder) do
+      local d = p.dungeons[k] or { unlocked = true }
+      d.clears = 1; p.dungeons[k] = d
+    end; return 1`); // #76, #77, #85, #86: every chain dungeon
   toHome(qa);
   sf = `${L}.cells[${homeCell(qa, 'shadowfang')}]`;
   qa.clickRegion(`${sf}.mode.halves[2]`, 'the Shadowfang Heroic half');
@@ -3466,12 +3470,13 @@ scenario('blackfathom', 'Blackfathom Deeps on the real core: the locked card and
   qa.check(qa.lua1('return PP_NS.Profile.isUnlocked(PuzzlesPeonsDB.profile, "gnomeregan")') === false, 'Gnomeregan waits for Razorfen Kraul');
 });
 
-scenario('gnomeregan', 'Gnomeregan on the real core: the locked card and its unlock, the open card (rule, prep, trophy, Restricted rule, icon) -> a full run with an evolved leader, a Mechano-Tank and a helper (tint, header, first-floor hint, natural bombs matching the core, Defusal Kit, Thermaplugg\'s bomb frenzy) -> trophy, nothing more to unlock', (ctx) => {
+scenario('gnomeregan', 'Gnomeregan on the real core: card unlock, bombs and Defusal Kit in a full run, Thermaplugg\'s trophy and the next dungeon', (ctx) => {
   const qa = ctx.make({ seed: 1401 });
   qa.chooseStarter('murloc');
   if (!qa.check(qa.lua1('return PP_NS.Dungeons.gnomeregan ~= nil') === true, 'the core has Gnomeregan')) return;
   setupTeam(qa, ['murloc_tidecaller', 'murloc_oracle', 'mechano_tank', 'murloc_forager', 'water_elemental'], 25,
-    `PP_PROBE.setLevels(99); p.dungeons.gnomeregan = nil; p.dungeons.razorfen_kraul.clears = 0
+    `PP_PROBE.setLevels(99); p.dungeons.gnomeregan = nil; p.dungeons[PP_NS.Dungeons.gnomeregan.unlock] = nil
+     p.dungeons.razorfen_kraul.clears = 0
      for _, k in ipairs({ "active", "bind", "comboShield", "absorb", "blight", "target", "helperHint" }) do p.tutorial[k] = true end`);
   const pres = (k) => qa.coverage().pres[k] || 0;
   const seen = newDungeonRun(qa, ctx, 'gnomeregan', {
@@ -3481,7 +3486,7 @@ scenario('gnomeregan', 'Gnomeregan on the real core: the locked card and its unl
     shape: '5:murloc_tidecaller,murloc_oracle,mechano_tank,murloc_forager,water_elemental*',
     hint: 'let a Mechano-Tank defuse them all', mech: 'meta', boss: 'mekgineer_thermaplugg', bossPool: 10, keepOwn: true,
     phaseCheck: 'for _, e in ipairs(PuzzlesPeonsDB.run.enemies) do if e.key == "mekgineer_thermaplugg" and not e.dead and e.fired and e.fired[1] then return true end end return false',
-    item: 'thermaplugg_gyro_core', unlocks: 'nil', itemName: "Thermaplugg's Gyro-Core",
+    item: 'thermaplugg_gyro_core', unlocks: qa.lua1('return PP_NS.Dungeons.gnomeregan.unlock'), itemName: "Thermaplugg's Gyro-Core",
   });
   if (!seen) return;
   qa.check(ctx.stats.actives.has('defusal_kit'), 'the Mechano-Tank\'s Defusal Kit was clicked in the run');
@@ -6869,8 +6874,9 @@ scenario('recruit', 'recruit draws (#43, #55) through the real UI: the Recruit n
   qa.check(qa.exact(lastName).length === 1, `the wheel reaches the last creature (${lastName})`);
   qa.wheel(`${RECRUIT}.list`, 1, 30);
   const tip = qa.tipOf(`${RECRUIT}.list.cells[1]`);
-  // #85: the rate follows the pool's size (the Scarlet recruits joined it), so any rate.
-  qa.check(/3-star\. \d+(\.\d+)?% of draws\. \| Not in your collection yet\.$/.test(tip), `a row's tooltip has its rate and state, and no pointer to a Book page that is still "???" (${tip})`);
+  // #85, #86: the rate follows the pool's size (the Scarlet, Downs and Uldaman recruits joined it): the first row's own.
+  const firstRate = corePool.split(';')[0].split('=')[1];
+  qa.check(tip.endsWith(`3-star. ${firstRate} of draws. | Not in your collection yet.`), `a row's tooltip has its rate and state, and no pointer to a Book page that is still "???" (${tip})`);
   // Shown to two decimals, the rows add up to 100% within rounding.
   const rateSum = shown.split(';').reduce((sum, row) => sum + Number(row.split('=')[1].replace('%', '')), 0);
   qa.check(Math.abs(rateSum - 100) < 0.2, `the rates on screen add up to 100% (${rateSum.toFixed(2)})`);
@@ -9262,7 +9268,7 @@ scenario('stage60', 'THE PAINTED STAGES (#60) through the real UI: every dungeon
   const zones = qa.lua1(`local n = 0
     for _, k in ipairs(PP_NS.DungeonOrder) do if PP_NS.Dungeons[k].kind == "zone" then n = n + 1 end end
     return n`);
-  qa.check(keys.length === 15 + zones, `fifteen dungeons (#76: Wailing Caverns, #77: Razorfen Kraul, #85: the four Scarlet wings) plus ${zones} zones (${keys.length})`);
+  qa.check(keys.length === 17 + zones, `seventeen dungeons (#76: Wailing Caverns, #77: Razorfen Kraul, #85: the four Scarlet wings, #86: the Downs and Uldaman) plus ${zones} zones (${keys.length})`);
   qa.check(keys.includes('razorfen_kraul'), 'the painted-stage sweep includes Razorfen Kraul');
   for (const key of keys) {
     if (!qa.startDungeon(key)) { if (qa.runExists()) { abandonRun(qa); qa.leaveResults('Continue'); } continue; }
@@ -10121,9 +10127,9 @@ scenario('bountiesFeats', 'weekly posters and Feats through Home, real clears, a
     return b.ends .. ":" .. b.rows[1].id .. "," .. b.rows[2].id .. "," .. b.rows[3].id`);
   const first = board();
   qa.mustClickText('Feats');
-  // 14 milestone Feats and one "every stage" Feat per listed dungeon (eleven since #76 and #77: 25 in all).
+  // 14 milestone Feats and one "every stage" Feat per listed dungeon.
   const featCount = qa.lua1('return #PP_NS.Feats.list(PuzzlesPeonsDB)');
-  qa.check(featCount === qa.lua1('return 14 + #PP_NS.DungeonOrder') && featCount === 29, `the Feats list has a row per chain dungeon (${featCount})`); // #85: 25 before
+  qa.check(featCount === qa.lua1('return 14 + #PP_NS.DungeonOrder') && featCount === 31, `the Feats list has a row per chain dungeon (${featCount})`); // #85: 25 before, #86: 29 before
   qa.check(qa.containing(`0 / ${featCount} earned`).length === 1, 'a new profile can browse the Feats list');
   qa.mustClickText('Back');
   // Play the main-stage run from Home, with the lead-up wins and levels set up as saved progress.
@@ -11137,6 +11143,78 @@ const behindScenario = (ctx, scale) => {
 };
 scenario('behind8', "THE NEXT LINE'S BEHIND GOAL (wave 8): a team more than a level under the frontier stage with no gold is told to replay the cleared stage with the best XP a minute; the line fits, its click starts that stage (asking for the helper when due), the win brings the line back to the stage, and gold for a level says Train", (ctx) => behindScenario(ctx, 1));
 scenario('behind8Small', 'the same at UI scale 0.64', (ctx) => behindScenario(ctx, 0.64));
+
+const downsUldamanScenario = (ctx, scale) => {
+  const qa = ctx.make({ seed: 8601, uiScale: scale, anim: 'minimal' });
+  qa.chooseStarter('murloc');
+  const H = 'PP_PROBE.screens.home';
+  const S = 'PP_NS.Screens.battle._state()';
+  const pres = () => qa.coverage().pres.reinforcements || 0;
+  qa.lua1(`local ns, p = PP_NS, PuzzlesPeonsDB.profile
+    for _, k in ipairs(ns.DungeonOrder) do
+      if k == "razorfen_downs" then break end
+      p.dungeons[k] = { unlocked = true, clears = 1, best = 12 }
+      PP_PROBE.clearStages(k)
+    end
+    p.tutorial.drag, p.tutorial.helperHint = true, true
+    return 1`);
+  const balance = qa.lua1('return PP_NS.Economy.balance(PuzzlesPeonsDB)');
+  qa.reload(cov); qa.open(); qa.settle();
+  qa.check(qa.lua1('return PuzzlesPeonsDB.version') === 13, 'uses the existing save version');
+  qa.check(qa.lua1('return PP_NS.Economy.balance(PuzzlesPeonsDB)') === balance, 'repair grants no Candles');
+  const cell = qa.homeCell('razorfen_downs');
+  qa.check(cell > 0, 'a Gnomeregan veteran can enter the Downs');
+  qa.clickRegion(`${H}.list.cells[${cell}].stagesChip`, 'Razorfen Downs stages');
+  qa.check(qa.lua1(`return ${H}.stagePanel.rows[1].stage.key`) === 'the_gong', 'the first stage is The Gong');
+  qa.check(qa.lua1(`return ${H}.stagePanel.rows[2].start.label:GetText()`) === 'Locked', 'the next stage waits for a clear');
+  qa.clickRegion(`${H}.stagePanel.rows[1].start`, 'The Gong Start');
+  qa.settle();
+  qa.check(qa.lua1('return PuzzlesPeonsDB.run.stage') === 'the_gong', 'the row starts The Gong');
+  qa.lua1(`local ns, r = PP_NS, PuzzlesPeonsDB.run
+    r.floor = 3
+    ns.Run.spawnFloor(r, ns.RNG.new(86), {}, true)
+    r.board = ns.Board.fromRows({"LLFLLI", "DHLNFI", "LFHDIN", "INDHLF", "NDIFHL"})
+    r.status.noSkyfall = { turns = 1 }
+    ns.Screens.battle._sync(false); return 1`);
+  qa.check(qa.lua1(`return ${S}.slots[1].modelKey == "withered_quilguard" and not ${S}.slots[2]:IsShown()`) === true,
+    'the sentry starts alone');
+  const before = pres();
+  exactDrag(qa, [9, 3], 'ring the gong');
+  qa.check(pres() > before, 'the gong arrival played');
+  qa.check(qa.lua1(`return ${S}.slots[2]:IsVisible() and ${S}.slots[2].modelKey`) === 'tuten_kash', "Tuten'kash joins onscreen");
+  qa.check(qa.lua1('return PuzzlesPeonsDB.run.earned.gold') === 200, 'the gong banks 200 gold');
+  qa.reload(cov); qa.open(); qa.settle();
+  qa.check(qa.lua1(`return ${S}.slots[2].modelKey`) === 'tuten_kash', "Tuten'kash is still present after reload");
+  abandonRun(qa);
+  qa.leaveResults('Continue');
+
+  qa.lua1(`local ns, p = PP_NS, PuzzlesPeonsDB.profile
+    p.dungeons.razorfen_downs.clears = 1
+    PP_PROBE.clearStages("razorfen_downs")
+    p.dungeons.uldaman = { unlocked = true, clears = 0 }
+    PP_PROBE.clearStages("uldaman")
+    local r = assert(ns.Game.startRun(ns.db, "uldaman", 86))
+    r.floor = r.floors; ns.Run.spawnFloor(r, ns.RNG.new(86), {}, true)
+    r.enemies[1].cd = 99
+    ns.UI.Show("battle"); return 1`);
+  qa.settle();
+  const awaken = (hp, label) => {
+    qa.lua1(`local ns, r = PP_NS, PuzzlesPeonsDB.run
+      r.enemies[1].hp = r.enemies[1].maxHp * ${hp}
+      r.board = ns.Board.fromRows({"FINLDH", "DHLNFI", "LFHDIN", "INDHLF", "NDIFHL"})
+      ns.Screens.battle._sync(false); return 1`);
+    const count = pres();
+    exactDrag(qa, [1, 2], label);
+    qa.check(pres() > count, `${label} played`);
+  };
+  awaken(0.69, 'Stone Guardian wakes');
+  qa.check(qa.lua1(`return ${S}.slots[2]:IsVisible() and ${S}.slots[2].modelKey`) === 'stone_guardian', 'the first guardian fills slot 2');
+  awaken(0.34, 'Stone Steward wakes');
+  qa.check(qa.lua1(`return ${S}.slots[3]:IsVisible() and ${S}.slots[3].modelKey`) === 'stone_steward', 'the second guardian fills slot 3');
+  qa.checkIdle('Uldaman with both guardians');
+};
+scenario('downs86', 'the v13 chain repair, gong bonus and both guardians through battle presentation', (ctx) => downsUldamanScenario(ctx, 1));
+scenario('downs86Small', 'the same at UI scale 0.64', (ctx) => downsUldamanScenario(ctx, 0.64));
 
 const finish = () => {
   console.log('\n== coverage (presented in full / committed)');

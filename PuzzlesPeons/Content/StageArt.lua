@@ -217,3 +217,18 @@ ns.StageArt.scarlet_cathedral = {
     { tex = DIR .. "scarlet_cathedral_floor", width = 512, height = 128, y = 88, speed = 1 },
   },
 }
+-- #86: the Downs' frozen crypt and the Titan vault.
+ns.StageArt.razorfen_downs = {
+  layers = {
+    { tex = DIR .. "razorfen_downs_far", width = 1024, height = 128, y = 0, speed = 0.25 },
+    { tex = DIR .. "razorfen_downs_mid", width = 1024, height = 128, y = 0, speed = 0.6 },
+    { tex = DIR .. "razorfen_downs_floor", width = 512, height = 128, y = 88, speed = 1 },
+  },
+}
+ns.StageArt.uldaman = {
+  layers = {
+    { tex = DIR .. "uldaman_far", width = 1024, height = 128, y = 0, speed = 0.25 },
+    { tex = DIR .. "uldaman_mid", width = 1024, height = 128, y = 0, speed = 0.6 },
+    { tex = DIR .. "uldaman_floor", width = 512, height = 128, y = 88, speed = 1 },
+  },
+}

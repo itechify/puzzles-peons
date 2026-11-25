@@ -922,3 +922,18 @@ scale 1.0 and 0.64 (`_scratch/wave6-shots`).
 - With a helper borrowed earlier that is no longer on offer (clear a new dungeon, then Start): the question has a wandering
   adventurer already marked Borrowed, the one whose leader skill suits the team, and the note reads "Your last helper is not
   on offer. Start run takes <name>, Lv <n>." in at most two lines. Start run takes it; No helper still starts without one.
+
+## Razorfen Downs and Uldaman (#86)
+
+- Load a v13 save with the Downs' predecessor cleared. Home offers The Gong at Stage 1/4 and Uldaman remains locked.
+  The wallet, cleared stages, and any in-progress run survive /reload.
+- On the gong floor, match 5 or more Holy orbs in one set. Listen for the gong and check that the arrival banner and gold
+  callout fit at full UI scale and 0.64. Try the same floor by killing the sentry before ringing, then compare the gold.
+  /reload and Skip during the summon should both land on the committed enemies and countdowns.
+- Cross Archaedas's thresholds separately and together. Check the arrival banner and floor effects with both guardians in view,
+  their target rings and intent hitboxes, and the full countdown as each arrives. Repeat on Heroic and with reduced motion.
+- Watch the parallax walk through the Downs' gong and Uldaman's vault. Check TGA seams, the feet line, and contrast behind
+  names and intents. Check the new crypt fiend, skeleton, flesh golem, lich, Titan and stone displays for framing and
+  animation. Galgann and the Shadowforge Digger use HD dwarf displays and need a PlayerModel costume check.
+- First clears should grant Amnennar and Archaedas with their trophies. Evolve each on Team and check the portrait,
+  model, four stars, and cap 50. Confirm the Heroic face and medal, and check Ice Tomb on Heroic Amnennar.

@@ -651,7 +651,7 @@ ns.Dungeons.scarlet_cathedral = {
     -- The two-phase fight: Whitemane waits at the altar until Mograine falls, then raises him (scarlet_resurrection).
     { boss = "scarlet_commander_mograine", waiting = { "high_inquisitor_whitemane" } },
   },
-  unlock = nil, -- #85: the end of the chain for now (#86 adds Razorfen Downs and Uldaman after it at merge)
+  unlock = "razorfen_downs", -- #85 ended the chain here; wave 9 links #86's Razorfen Downs after the Cathedral
   rewards = { floorXp = 410, bossXp = 770, firstClearXp = 1500, floorGold = 95, bossGold = 360, firstClearGold = 1200,
     trophy = "mograines_might", trophy2 = "whitemanes_chapeau" },
   medals = {

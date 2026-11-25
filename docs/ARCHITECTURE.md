@@ -1444,6 +1444,19 @@ The main stage's key is the dungeon key and its floors, rewards and level are th
   its last stage; filter `"zone:"`), each with the team and arrival of the chain dungeon at that level (`ZONE_TEAM`; part
   B's rows add `evolve = true`, arriving from Shadowfang Keep and Blackfathom Deeps).
 
+## Mid-floor arrivals (#86)
+
+- A floor can declare a `gong` for its `boss`. Its `adds` start alone. `Run.reinforce` reads the resolved move's actual
+  combos. If the gong rings, it appends the boss and credits the floor haul. The sentry's defeat also calls the boss.
+  Guardian floors declare the enemy keys and the normal and Heroic HP fractions that call them.
+- Game checks arrivals after surviving the enemy phase and after direct-damage effects. A new enemy gets normal
+  floor scaling and a full countdown. Slots, including dead slots, record who has joined, so a reload needs no
+  separate encounter flag. Game marks the arrivals seen and checks floor completion after they join.
+- The `reinforcements` event supplies the new slots and enemy snapshots. Presentation updates the view with those
+  snapshots, plays the arrival, then syncs from the run at the usual end of the sequence.
+- `Profile.repair` follows the chain's incoming unlock links for the two new dungeons. It only unlocks access to a
+  first stage and keeps save version 13.
+
 ## The Innkeeper's Ledger and holiday events (#73)
 
 - `Core/Ledger.lua` (pure): `Ledger.view(profile, clock)` (page, lines stamped, today), `Ledger.due` and `Ledger.stamp(db,

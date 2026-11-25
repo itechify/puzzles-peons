@@ -302,6 +302,24 @@ ns.AssetIds = {
         scarletPraetorian = { display = 10395, model = "character\\human\\male\\humanmale_hd.m2", scale = 1, icon = "interface\\icons\\ability_warrior_shieldwall" }, -- CDI -> CMD; character\human\male\humanmale_hd.m2
         grandCommanderMograine = { display = 10545, model = "character\\human\\male\\humanmale_hd.m2", scale = 1, icon = "interface\\icons\\spell_holy_righteousnessaura" }, -- CDI -> CMD; character\human\male\humanmale_hd.m2
         grandInquisitorWhitemane = { display = 2043, model = "character\\human\\female\\humanfemale_hd.m2", scale = 1.25, icon = "interface\\icons\\spell_holy_excorcism" }, -- CDI -> CMD; character\human\female\humanfemale_hd.m2
+        tutenKash = { display = 7845, model = "creature\\cryptfiend\\cryptfiend.m2", scale = 2.5, icon = "interface\\icons\\ability_hunter_pet_spider" }, -- CDI -> CMD; creature\cryptfiend\cryptfiend.m2
+        mordreshFireEye = { display = 8055, model = "creature\\skeletonnaked\\skeletonnaked.m2", scale = 2, icon = "interface\\icons\\spell_fire_immolation" }, -- CDI -> CMD; creature\skeletonnaked\skeletonnaked.m2
+        glutton = { display = 7864, model = "creature\\fleshgolem\\fleshgolem.m2", scale = 1.45000005, icon = "interface\\icons\\spell_shadow_unholyfrenzy" }, -- CDI -> CMD; creature\fleshgolem\fleshgolem.m2
+        amnennar = { display = 7971, model = "creature\\lich\\lich.m2", scale = 1.25, icon = "interface\\icons\\achievement_boss_amnennar_the_coldbringer" }, -- CDI -> CMD; creature\lich\lich.m2
+        witheredQuilguard = { display = 11383, model = "creature\\quillboar\\quillboarwarrior.m2", scale = 1.5, icon = "interface\\icons\\inv_misc_bone_09" }, -- CDI -> CMD; creature\quillboar\quillboarwarrior.m2
+        witheredSpearhide = { display = 11385, model = "creature\\quillboar\\quillboar.m2", scale = 1.29999995, icon = "interface\\icons\\inv_spear_06" }, -- CDI -> CMD; creature\quillboar\quillboar.m2
+        witheredBattleBoar = { display = 6121, model = "creature\\boar\\boar.m2", scale = 1, icon = "interface\\icons\\ability_hunter_pet_boar" }, -- CDI -> CMD; creature\boar\boar.m2
+        revelosh = { display = 5945, model = "creature\\troglodyte\\troglodyte.m2", scale = 1.5, icon = "interface\\icons\\spell_nature_lightning" }, -- CDI -> CMD; creature\troglodyte\troglodyte.m2
+        ironaya = { display = 6089, model = "creature\\titanfemale\\titanfemale.m2", scale = 1.20000005, icon = "interface\\icons\\inv_misc_stonetablet_03" }, -- CDI -> CMD; creature\titanfemale\titanfemale.m2
+        obsidianSentinel = { display = 5285, model = "creature\\golemstone\\golemstone.m2", scale = 1.5, icon = "interface\\icons\\inv_misc_stonetablet_05" }, -- CDI -> CMD; creature\golemstone\golemstone.m2
+        ancientStoneKeeper = { display = 10798, model = "creature\\golemstone\\golemstone.m2", scale = 1.29999995, icon = "interface\\icons\\spell_nature_earthquake" }, -- CDI -> CMD; creature\golemstone\golemstone.m2
+        galgannFirehammer = { display = 6059, model = "character\\dwarf\\male\\dwarfmale_hd.m2", scale = 1, icon = "interface\\icons\\inv_hammer_18" }, -- CDI -> CMD; character\dwarf\male\dwarfmale_hd.m2
+        grimlok = { display = 11165, model = "creature\\troglodyte\\troglodyte.m2", scale = 2, icon = "interface\\icons\\inv_spear_05" }, -- CDI -> CMD; creature\troglodyte\troglodyte.m2
+        archaedas = { display = 5988, model = "creature\\stonekeeper\\stonekeeper.m2", scale = 1.5, icon = "interface\\icons\\achievement_boss_archaedas" }, -- CDI -> CMD; creature\stonekeeper\stonekeeper.m2
+        stoneGuardian = { display = 8395, model = "creature\\golemstone\\golemstone.m2", scale = 2, icon = "interface\\icons\\inv_misc_stonetablet_04" }, -- CDI -> CMD; creature\golemstone\golemstone.m2
+        stoneSteward = { display = 2234, model = "creature\\golemstone\\golemstone.m2", scale = 1, icon = "interface\\icons\\inv_misc_stonetablet_02" }, -- CDI -> CMD; creature\golemstone\golemstone.m2
+        stonevaultBrawler = { display = 11166, model = "creature\\troglodyte\\troglodyte.m2", scale = 1.75, icon = "interface\\icons\\inv_mace_15" }, -- CDI -> CMD; creature\troglodyte\troglodyte.m2
+        shadowforgeDigger = { display = 6052, model = "character\\dwarf\\male\\dwarfmale_hd.m2", scale = 1, icon = "interface\\icons\\inv_pick_03" }, -- CDI -> CMD; character\dwarf\male\dwarfmale_hd.m2
         earthElemental = { display = 69, model = "creature\\elementalearth\\elementalearth.m2", scale = 1, icon = "interface\\icons\\spell_nature_earthelemental_totem" }, -- CDI -> CMD; creature\elementalearth\elementalearth.m2
         airElemental = { display = 5187, model = "creature\\airelemental\\airelemental.m2", scale = 1, icon = "interface\\icons\\spell_nature_invisibilitytotem" }, -- CDI -> CMD; creature\airelemental\airelemental.m2
         skeleton = { display = 158, model = "creature\\skeleton\\skeleton.m2", scale = 1, icon = "interface\\icons\\spell_shadow_raisedead" }, -- CDI -> CMD; creature\skeleton\skeleton.m2
@@ -464,6 +482,7 @@ ns.AssetIds = {
         electricShock = 566331, -- sound/doodad/fx_electricitysparkmedium_01.ogg
         leverMetal = 565308, -- sound/doodad/g_levermetalcustom0.ogg
         beholderEggBurst = 805108, -- sound/doodad/fx_beholderegg_burst01.ogg
+        razorfenGong = 565564, -- sound/doodad/g_gongtroll01.ogg
         orbTick = 567407, -- sound/interface/uchatscrollbutton.ogg
         coin = 567428, -- sound/interface/lootcoinsmall.ogg
         humanMaleAttack = 540732, -- sound/character/human/male/humanmaleattacka.ogg
@@ -671,6 +690,27 @@ ns.AssetIds = {
         scarletPraetorian = "interface\\icons\\ability_warrior_shieldwall", -- CASC file 132362
         grandCommanderMograine = "interface\\icons\\spell_holy_righteousnessaura", -- CASC file 135960
         grandInquisitorWhitemane = "interface\\icons\\spell_holy_excorcism", -- CASC file 135902
+        razorfenDowns = "interface\\icons\\inv_misc_bone_skull_02", -- CASC file 237274
+        uldaman = "interface\\icons\\inv_misc_stonetablet_01", -- CASC file 134455
+        cryptFiend = "interface\\icons\\ability_hunter_pet_spider", -- CASC file 132196
+        mordreshFireEye = "interface\\icons\\spell_fire_immolation", -- CASC file 135817
+        glutton = "interface\\icons\\spell_shadow_unholyfrenzy", -- CASC file 136224
+        amnennar = "interface\\icons\\achievement_boss_amnennar_the_coldbringer", -- CASC file 236400
+        witheredQuilguard = "interface\\icons\\inv_misc_bone_09", -- CASC file 133726
+        witheredSpearhide = "interface\\icons\\inv_spear_06", -- CASC file 135129
+        revelosh = "interface\\icons\\spell_nature_lightning", -- CASC file 136048
+        ironaya = "interface\\icons\\inv_misc_stonetablet_03", -- CASC file 134457
+        obsidianSentinel = "interface\\icons\\inv_misc_stonetablet_05", -- CASC file 134459
+        ancientStoneKeeper = "interface\\icons\\spell_nature_earthquake", -- CASC file 136025
+        galgannFirehammer = "interface\\icons\\inv_hammer_18", -- CASC file 133055
+        grimlok = "interface\\icons\\inv_spear_05", -- CASC file 135128
+        archaedas = "interface\\icons\\achievement_boss_archaedas", -- CASC file 236401
+        stoneGuardian = "interface\\icons\\inv_misc_stonetablet_04", -- CASC file 134458
+        stoneSteward = "interface\\icons\\inv_misc_stonetablet_02", -- CASC file 134456
+        stonevaultBrawler = "interface\\icons\\inv_mace_15", -- CASC file 133490
+        shadowforgeDigger = "interface\\icons\\inv_pick_03", -- CASC file 134709
+        amnennarPhylactery = "interface\\icons\\inv_misc_rune_07", -- CASC file 134420
+        platesOfUldaman = "interface\\icons\\inv_misc_stonetablet_11", -- CASC file 134465
     },
     textures = {
         dialogBorder = "interface\\dialogframe\\ui-dialogbox-border", -- CASC file 131072

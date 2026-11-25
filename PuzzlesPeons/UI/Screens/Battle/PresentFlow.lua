@@ -254,6 +254,34 @@ function Present.floorStart(ev, seq)
   end, 0.35 * k)
 end
 
+-- #86: mid-floor arrivals keep the existing enemies and their slot identities.
+function Present.reinforcements(ev, seq)
+  local k = animK()
+  local hold = 0.45 + 0.65 * k
+  seq:Add(function(instant)
+    if instant then return end
+    local vm = S.vm
+    for _, entry in ipairs(ev.joined) do vm.enemies[entry.slot] = deepCopy(entry.enemy) end
+    layoutEnemies(false)
+    local name = ev.joined[1].enemy.name
+    if ev.gold then
+      banner("The gong rings!", name .. "  +" .. fmtInt(ev.gold) .. " gold", 1, 0.78, 0.32, hold, "board")
+      play("razorfenGong")
+    elseif ev.gong then
+      banner("BOSS", name, 1, 0.38, 0.25, hold, "board")
+      play("bossWarn")
+    else
+      local words = #ev.joined > 1 and "Two guardians awaken!" or (name .. " awakens!")
+      banner(words, "", 0.65, 0.9, 1, hold, "board")
+      play("hitNature")
+    end
+    for _, entry in ipairs(ev.joined) do
+      burst(enemyCenter(entry.slot), STAGE_Y + 121, 0.8, 0.72, 0.48, 10, 0.65)
+    end
+    shake(4, 0.24 * max(k, 0.4))
+  end, hold)
+end
+
 function Present.victory(ev, seq)
   local k = animK()
   seq:Add(function(instant)

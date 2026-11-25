@@ -83,7 +83,7 @@ T.test("enemies reference real actions and recruits; every action is well formed
     if e.preemptive then T.ok(ns.EnemyActions[e.preemptive], key .. " preemptive") end
     for _, th in ipairs(e.thresholds or {}) do
       T.ok(th.below > 0 and th.below < 1, key .. " threshold")
-      T.ok(th.enrage or ns.EnemyActions[th.action], key .. " threshold action")
+      T.ok(th.enrage or ns.EnemyActions[th.action] or (th.pattern and #th.pattern > 0), key .. " threshold action")
     end
     if e.recruit then
       T.ok(ns.Creatures[e.recruit], key .. " recruit")
@@ -103,7 +103,8 @@ T.test("dungeons: floors resolve, bosses are fixed, unlocks chain, trophies exis
     ragefire = { 5, "taragaman_the_hungerer" }, stockade = { 5, "bazil_thredd" },
     wailing_caverns = { 5, "mutanus_the_devourer" }, razorfen_kraul = { 6, "charlga_razorflank" }, -- #76, #77
     scarlet_graveyard = { 5, "bloodmage_thalnos" }, scarlet_library = { 5, "arcanist_doan" }, -- #85
-    scarlet_armory = { 5, "herod" }, scarlet_cathedral = { 5, "scarlet_commander_mograine" } }
+    scarlet_armory = { 5, "herod" }, scarlet_cathedral = { 5, "scarlet_commander_mograine" },
+    razorfen_downs = { 5, "amnennar" }, uldaman = { 7, "archaedas" } } -- #86
   for _, key in ipairs(chainOrder()) do
     local d = ns.Dungeons[key]
     T.eq(#d.floors, expected[key][1], key .. " floors")

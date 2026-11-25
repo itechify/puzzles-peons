@@ -279,6 +279,17 @@ function Profile.repair(p)
     graveyard.unlocked = true
     p.dungeons.scarlet_graveyard = graveyard
   end
+  -- #86: a veteran who already cleared the predecessor can enter at stage one. It reads the chain link, so the Downs open
+  -- after the Scarlet Cathedral and Uldaman after the Downs (wave 9). Rewards still require a win.
+  for _, key in ipairs(ns.DungeonOrder) do
+    local nextKey = ns.Dungeons[key].unlock
+    local previous = p.dungeons[key]
+    if previous and (tonumber(previous.clears) or 0) > 0 and (nextKey == "razorfen_downs" or nextKey == "uldaman") then
+      local progress = p.dungeons[nextKey] or { clears = 0 }
+      progress.unlocked = true
+      p.dungeons[nextKey] = progress
+    end
+  end
   -- A dungeon with `openedBy` (Revision 9) opens once that dungeon has a clear: a save that cleared it before
   -- the dungeon existed finds it open. Nothing else is granted.
   for key, def in pairs(ns.Dungeons or {}) do
