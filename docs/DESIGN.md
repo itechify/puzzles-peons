@@ -471,6 +471,9 @@ creature is a contract target (see Progression), so no pick locks you out of any
   *Fire Ward*: Nature to Fire), Kobold Tunneler (Frost, *Dig In*: 50% shield 2 turns), Kobold Vermin (Fire, *Candle Flare*: strike x3
   Fire; also drops in Elwynn), Kobold Laborer (Holy/Fire, *Haul*: Blight to Heal plus 3 Heal orbs). Evolves to **Kobold
   Candlekeeper** (needs Hogger's Trophy Paw, level 12, 500 gold; *Candle Is Mine!*: +2 s, Kobold HP x1.3, Kobold Fire ATK x2, x3 at a 4+ Fire combo).
+  The members' forms (an essence each): Tunnel Warden (Frost/Fire), Candle Guard (Fire/Frost) and Ore Hauler (Holy/Fire). The
+  Warden's Fire and the Guard's Frost came at the wave 9 integration ("Wave 9 integration"): Candle Is Mine! counts a Kobold
+  with Fire as either colour, so it now reaches the Warden, the squad's one Frost hitter against Nature.
 - **Peon Work Crew**: Orc Peon (Nature, leader *Zug Zug*: Peon ATK x1.5 at 3 attributes matched, x2.5 at 4, x3.5 at 5, RCV x1.5;
   active *Work Work*: +2 s and 2 Fire plus 2 Holy orbs), Human Peasant (Holy, *Rally*: team ATK x1.5 for 2 turns), Gnome Tinker
   (Fire/Frost, *Overclock*: Shadow to Fire), Forsaken Gravedigger (Shadow, *Exhume*: Heal to Shadow). Evolves to **Peon Foreman**
@@ -1270,6 +1273,9 @@ Keep. These hour targets for an ordinary player replace #83's (the next section 
 | The Scarlet Monastery's four wings (#85, the band's first) | 12 to 16 (the issue said 13 to 17) |
 | Razorfen Downs (#86) | 16 to 19 |
 | Uldaman (#86) | 17 to 20 |
+
+The whole chain measured against these, three squads and four seeds, is in "Wave 9 integration" (the wave 9 brief put the Downs
+and Uldaman together at 16 to 20).
 
 What changed: the XP curve's levels 1 to 11 (a table) and 12 to 16 (level 12 at #83's 7,560, 13 to 16 raised to level 17's
 12,620), half a gold per XP for Train on levels 1 to 11, and the Next line's behind goal ("The Next line"), with the economy
@@ -3205,7 +3211,8 @@ Uldaman's main stage stays on the Next line until a win, with the same XP replay
 ### Balance and pacing
 
 In `tools/sim/par.sh 30 160`, the evolved Murloc, Kobold and Peon squads bring Water Elemental, Thermaplugg and VanCleef
-respectively, plus a borrowed helper. The lead-ups win 97 to 100% in 4.5 to 9.7 turns on average. The main rows are:
+respectively, plus a borrowed helper. These are #86's own numbers with only the leader evolved; since the wave 9 integration
+the rows evolve every own member and read 100% for every squad ("Wave 9 integration"). The lead-ups win 97 to 100% in 4.5 to 9.7 turns on average. The main rows are:
 
 | Dungeon and mode | Wins %, Murloc / Kobold / Peon | Turns per win, Murloc / Kobold / Peon |
 |---|---|---|
@@ -3324,6 +3331,89 @@ Gan'zulah x0.85, and the two-turn Pound and Crushing Blow went from x2.2 to x1.8
 inside their 8 to 12 band. Rows before the Stockade move too, by up to 0.9 hours (the Peon squad's Deadmines, 1.43 to 0.53).
 That comes from the draw pool, not zone XP: the seven recruits join it and change what the model draws (Kobold's second
 draw is now the Gravelsnout Surveyor instead of the Kolkar Stormer).
+
+## Wave 9 integration (#85, #86, #87, #88)
+
+**The chain.** Gnomeregan opens the Scarlet Graveyard (31), then the Library (32), the Armory (34) and the Cathedral (36);
+the Cathedral opens Razorfen Downs (38) and the Downs open Uldaman (40), the chain's end. Orders: Gnomeregan 10, the wings 11
+to 14, the Downs 15, Uldaman 16, the Proving Grounds 17. No save version: `Profile.repair` keeps #85's rule (a Gnomeregan
+clear opens the Graveyard) and #86's (a clear of the chain link before opens the Downs or Uldaman), so a v13 save past
+Gnomeregan finds only the Graveyard open and the other five open one by one, every first clear, Candle, medal and trophy still
+to earn (`tests/wave9_chain_test.lua`). #88's six zones keep their openers: every first stage is 31 or under, so no wing
+became an opener.
+
+**Clashes the merge exposed.** #85 and #88 both named an enemy action `flame_spike`; #88's (Sister Riven's two-turn spike) is
+`riven_flame_spike` now, with the same name on screen. Five enemies shared a portrait with another branch's, so these changed
+(every path is in the client listfile): Interrogator Vishas Spell_Shadow_MindRot, Kovork Ability_Warrior_Rampage, the Burning
+Ravager Spell_Fire_MeteorStorm, Sister Riven Spell_Fire_Fireball, the Severed Keeper Spell_Holy_SealOfWisdom.
+
+**Candles.** 233 once (153, #85's 35, #86's 20, #88's 25) and 51 a week (sixteen Heroics), see "Candles".
+
+**The sim rows.** #86's Downs and Uldaman rows evolved only the leader, so the Kobold squad fielded its 1-star Vermin at its
+cap of 15 there; they now evolve every own member, #85's convention for the band (`*e`). With that, both dungeons are 100%
+for all three squads in 10 to 19 turns, against the Cathedral's 50 to 93%: #86 tuned them against the leader-only teams. Not
+retuned in this pass (the brief asked for the Kobold line and small reward tunes). For the follow-up, `DUNGEON_MULT` sizes
+it: enemies x1.5 HP / x1.3 ATK leave them at 87 to 100%; x1.9 / x1.6 give 87, 60, 90, 83 (Murloc), 63, 57, 83, 77 (Kobold)
+and 87, 57, 57, 50 (Peon) for the Downs, its Heroic, Uldaman and its Heroic.
+
+### The Kobold squad's late game (the lead's call)
+
+From level 30 the Kobold squad played slower than the others on every floor (2.6 to 4.0 turns a floor and 13 to 28 a run in
+the wings, against 1.8 to 2.4 and 10 to 18), lost the Library and Armory Heroics more than half the time, and in the economy
+model reached the Cathedral 0.6 to 1.8 hours late on three seeds of four. Candle Is Mine! raises only Fire Kobolds, and the
+Library's hounds and Uldaman's troggs are Nature, which Fire hits at half; the squad's one Frost hitter, the Tunnel Warden,
+got no leader ATK at all. The fix stays in the Kobold line: the Tunnel Warden (Frost) takes Fire as its second colour, so the
+leader's x2 (x3 at a 4+ Fire combo) reaches its Frost hits, and the Candle Guard (Fire) takes Frost, a third of its ATK on
+Frost matches (`ns.FormSubs` in `Content/Evolutions.lua`; new flavor lines say why). No enemy, leader or base creature moves.
+
+Tried and dropped: the Warden's Fire alone (the Graveyard Heroic fell to 39%), the Guard's Frost alone (no gain beyond the
+noise; one economy seed lost the Cathedral seven times running), and a flat Kobold ATK x1.3 or x1.5 on the leader (main
+stages 80 to 97%, turns still 21 to 24 at the Cathedral). The Kobold wings at 100 runs a row, before / after:
+
+| Kobold row (every member evolved, helper) | Win % | Turns per win |
+|---|---|---|
+| The Graveyard L30, L31, L32 | 64, 73, 77 / 75, 83, 85 | 14.1 to 14.8 / 13.6 to 13.9 |
+| The Library L31, L32, L33 | 72, 78, 78 / 83, 86, 88 | 16.8 to 17.5 / 15.6 to 16.0 |
+| The Armory L33, L34, L35 | 69, 70, 73 / 71, 86, 84 | 21.6 to 22.5 / 19.3 to 19.6 |
+| The Cathedral L35, L36, L37 | 64, 65, 68 / 68, 69, 76 | 26.6 to 26.8 / 23.5 to 24.5 |
+| Heroics: Graveyard, Library, Armory, Cathedral | 48, 44, 56, 67 / 54, 61, 69, 67 | 20.8 / 18.9 on average |
+| Pooled | main 70.9 / 79.5, Heroic 53.8 / 62.8 | 20.1 / 18.2 |
+
+Every Kobold Heroic is now inside 50 to 70; the main stages pool at the band's top (79.5), with the Graveyard, Library and
+Armory at 83 to 88 at their own level. The Downs and Uldaman are 100% for every squad either way (above). Rows that changed
+in `bash tools/sim/par.sh 30 160`: the 33 Kobold `*e` rows (the wings, their lead-ups, the Downs and Uldaman) and #86's 20
+Murloc and Peon rows (now `*e`). Every row from 4bfaf5f (362) is byte-identical, and every Murloc and Peon `*e` row matches
+the table before the fix, so no borrowed adventurer carries the change elsewhere.
+
+Earlier on: the economy model's Kobold team evolves the Candle Guard at about 0.4 hours and the Warden by 0.4 to 1.6, so its
+early rows move a little: Shadowfang Keep 3.07, 3.34, 3.41, 3.07 before and 2.96, 3.13, 3.36, 2.94 after (two seeds now a few
+minutes under 3), the Stockade and Blackfathom 0.2 to 0.5 earlier, Gnomeregan 0.6 to 0.9 earlier. The new-player walkthrough
+(Kobold, seed 7801, `R78_UNTIL=deadmines`) reached Westfall at team level 7.4, Ragefire Chasm at 10.0 and the Deadmines at
+12.0, cleared the Deadmines at minute 39.4 and lost no run.
+
+### The whole chain's hours
+
+The economy model (`bash scripts/lua.sh tools/qa/review78_economy.lua <squad> 25x1 <seed>`, #87's tome policy, ordinary speed:
+13 s a turn, 30 s a run), the play hour of each main stage's first clear (the later of a pair), seeds 1 to 4:
+
+| Milestone (target) | Murloc | Kobold | Peon |
+|---|---|---|---|
+| Westfall (under 0.5) | 0.21, 0.21, 0.20, 0.23 | 0.25, 0.23, 0.25, 0.21 | 0.23, 0.23, 0.24, 0.23 |
+| The Deadmines (about 0.5) | 0.44, 0.45, 0.48, 0.48 | 0.51, 0.52, 0.54, 0.51 | 1.45, 0.49, 0.51, 0.59 |
+| Shadowfang Keep (3 to 4) | 2.98, 3.06, 3.24, 2.92 | 2.96, 3.13, 3.36, 2.94 | 3.26, 3.15, 3.03, 2.83 |
+| Blackfathom Deeps / the Stockade (5 to 8) | 6.58, 6.27, 6.83, 6.36 | 6.51, 6.47, 7.00, 6.17 | 6.64, 7.41, 6.27, 5.89 |
+| Gnomeregan / Razorfen Kraul (8 to 12) | 10.80, 10.61, 11.43, 10.40 | 11.14, 11.39, 11.12, 10.06 | 11.08, 11.48, 10.74, 9.63 |
+| The Scarlet Monastery, the Cathedral (12 to 16) | 14.83, 15.44, 15.52, 14.18 | 15.62, 16.36, 15.50, 14.39 | 15.41, 16.29, 14.98, 13.00 |
+| Razorfen Downs (16 to 20) | 15.59, 16.13, 16.42, 15.27 | 16.79, 18.83, 17.99, 15.50 | 16.35, 18.01, 16.01, 14.61 |
+| Uldaman (16 to 20) | 17.25, 18.05, 18.25, 16.91 | 20.41, 22.15, 20.52, 17.91 | 18.34, 20.05, 18.04, 15.75 |
+
+Before the Kobold fix its Cathedral was 16.63, 17.75, 16.73, 15.40 and its Uldaman 21.75, 23.22, 22.13, 19.35; Murloc and
+Peon are unchanged. Out of band: Shadowfang up to 10 minutes early on five runs; the Cathedral about 0.3 late on two (Kobold 2, Peon
+2); the Downs 0.4 to 1.4 early on four (Murloc 1 and 4, Kobold 4, Peon 4), right after a quick Cathedral; Uldaman late on
+three Kobold seeds (0.4 to 2.2) and Peon 2 (0.05), early on Peon 4 (0.25). No XP or reward tune: one for every squad moves
+the early Downs and the late Kobold Uldaman the same way, so the spread stays. The Kobold squad still loses time to slower
+farms (about 22 turns a Cathedral replay against 16 to 17), and the easy Downs and Uldaman (above) leave little between the
+Cathedral and the chain's end.
 
 ## The Innkeeper's Ledger and holiday events (#73)
 

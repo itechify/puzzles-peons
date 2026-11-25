@@ -995,4 +995,7 @@ in the Book, at UI scale 1.0 and 0.64. Scenario `zones88` opens the six zones an
 - Sister Riven's Flame Spike (now keyed `riven_flame_spike`) still shows "Flame Spike" with its two-turn countdown, and
   Bloodmage Thalnos's Flame Spike still lands as a plain hit.
 - A tome dropped in the Scarlet wings, the Downs or Uldaman (a repeat clear) reads "Tome: <name>" on Results.
-
+- The Kobold squad's forms: on Team and in the Book the Tunnel Warden shows Frost with a Fire second colour and the Candle Guard
+  Fire with Frost, and their new flavor lines fit the card at UI scale 1.0 and 0.64. In a battle with Candle Is Mine! leading,
+  the Warden's Frost hit carries the leader's x2 (the hit breakdown tooltip), and the Candle Guard adds a small Frost hit when
+  Frost orbs are matched.

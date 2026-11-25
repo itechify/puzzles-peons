@@ -381,7 +381,9 @@ T.test("every generated form has its base's awakenings plus its own colour's Enh
       -- A form in ns.FormAwakenings (#6, #7) ends with its shape, resist or killer awakening instead.
       local extra = ns.FormAwakenings and ns.FormAwakenings[key]
       local last = c.awakenings[#c.awakenings]
-      T.ok(#base.awakenings == 5 or last == (extra or ("enhanced_" .. (c.sub ~= base.sub and c.sub or base.attr))), key .. " adds " .. tostring(last))
+      -- A branch form's own colour is its new sub; a form in ns.FormSubs (wave 9) took a sub but its own colour is its base's.
+      local own = (ns.FormSubs and ns.FormSubs[key]) and base.attr or (c.sub ~= base.sub and c.sub or base.attr)
+      T.ok(#base.awakenings == 5 or last == (extra or ("enhanced_" .. own)), key .. " adds " .. tostring(last))
     end
   end
   T.ok(n >= 36, "generated forms checked: " .. n)   -- 33 forms and 3 branches at the time of writing

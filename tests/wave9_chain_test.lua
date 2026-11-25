@@ -146,3 +146,27 @@ T.test("wave 9: the weekly Candle ceiling in DESIGN.md is the content's", functi
   T.ok(text:find(string.format("pay up to %d per week: %d from the sixteen Heroics", week, hero), 1, true),
     "DESIGN.md quotes the weekly ceiling")
 end)
+
+T.test("wave 9: the Kobold forms' new colours: the Tunnel Warden takes Fire, the Candle Guard Frost, nothing else moves", function()
+  local C = ns.Creatures
+  T.eq({ C.kobold_tunneler_ascended.attr, C.kobold_tunneler_ascended.sub }, { "frost", "fire" })
+  T.eq({ C.kobold_vermin_ascended.attr, C.kobold_vermin_ascended.sub }, { "fire", "frost" })
+  -- The bases keep one colour, and every other generated form keeps its base's sub (or its branch colour).
+  T.eq({ C.kobold_tunneler.sub, C.kobold_vermin.sub }, { nil, nil })
+  for key in pairs(ns.FormSubs) do T.ok(C[key] and C[key].evolvedFrom, key .. " is a generated form") end
+  local n = 0
+  for _ in pairs(ns.FormSubs) do n = n + 1 end
+  T.eq(n, 2, "only the two Kobold forms")
+  T.eq(C.kobold_laborer_ascended.sub, "fire", "the Ore Hauler kept its base's Fire")
+  -- Candle Is Mine! (the Candlekeeper's leader) raises Fire Kobolds: it now reaches the Tunnel Warden, as it reaches the
+  -- Ore Hauler through its Fire sub; the base Tunneler stays outside it.
+  local def = ns.Leaders[C.kobold_candlekeeper.leader]
+  local big
+  for _, e in ipairs(def.effects) do if e.kind == "bigMatch" then big = e end end
+  local filter = { family = big.family, attr = big.forAttr }
+  T.ok(ns.Skills.matches(filter, C.kobold_tunneler_ascended), "the Warden is raised")
+  T.ok(ns.Skills.matches(filter, C.kobold_vermin_ascended), "the Candle Guard still is")
+  T.ok(not ns.Skills.matches(filter, C.kobold_tunneler), "the base Tunneler is not")
+  -- The Candle Guard's Frost is a sub attack: a third of its ATK on Frost matches, strong against Nature.
+  T.eq(ns.Orbs.mult("frost", "nature"), 2)
+end)

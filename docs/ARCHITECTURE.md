@@ -790,6 +790,10 @@ validates a supplied target. `Game.evolve(db, uid, target?)` requires an explici
 branching line, rejects in-run changes, and commits the cost and form before returning its
 `evolve` event. Existing single-target callers remain valid.
 
+A generated form copies its base's colours. A branch form takes its row's new colour as `sub`; `ns.FormSubs[formKey]`
+(wave 9) gives a non-branch form a second colour its base lacks (the Tunnel Warden's Fire, the Candle Guard's Frost). Its
+added Enhanced Orbs awakening stays its base's colour (`ns.FormAwakenings` adds shapes, resists and killers the same way).
+
 Materials use optional keys in `profile.items`. Profile repair clamps known material counts
 to integers from 0 to 9,999, replaces malformed counts with zero and preserves unknown keys.
 `Game.grantMaterial(db, key, count)` grants only known materials and positive finite counts;
