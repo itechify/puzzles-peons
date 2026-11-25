@@ -337,7 +337,7 @@ local function applyEffect(run, member, e, rng, after)
   elseif k == "delay" then
     local list = {}
     for i, en in ipairs(run.enemies) do
-      if not en.dead then
+      if not en.dead and not en.waiting then -- #85: a waiting enemy is not counting down yet
         en.cd = en.cd + e.turns
         list[#list + 1] = { enemy = i, cd = en.cd }
       end

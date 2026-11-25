@@ -249,6 +249,25 @@ assumes for the hard dungeons.
 #83 (the long game) moved the top of the chain up its level band (the Stockade 24, Razorfen Kraul 27, Gnomeregan 30) and
 rescaled their enemies, so these bands hold at the new levels; DESIGN.md "Pacing targets" has the tables.
 
+**The level-30-plus band (#85, wave 9; derived).** Past level 30 a 2-star stops at its cap, so a team of the squad's
+starters with only the leader evolved is no longer what a player brings. The economy model's teams reach Gnomeregan with
+every starter evolved (3-star forms, cap 40) and a 4-star leader. The rows that carry these bands are `*e+helper`: every
+own member takes its one evolution, the leader its trophy form, with Gnomeregan's helper and an adventurer. A `*+helper`
+row (only the leader evolved, the rest capped at 30) is reported beside it and may sit far below.
+
+| Dungeon | Recommended level | Rows that carry it | Win % | Turns per win |
+|---|---|---|---|---|
+| Scarlet Graveyard | 31 | `*e+helper` L31 | 65 to 85 | 10 to 18 |
+| Scarlet Library, Scarlet Armory | 32, 34 | `*e+helper` L32, L34 | 60 to 80 | 11 to 24 |
+| Scarlet Cathedral (the end of the band's first dungeon) | 36 | `*e+helper` L36 | 60 to 80 | 12 to 28 |
+| Razorfen Downs, Uldaman (#86; wave 9 balance) | 38, 39 | `*e+helper` L38, L39 (the squad's late recruit as helper) | 60 to 80 | about the Cathedral's |
+| Their lead-up stages | the stage's | `*e+helper` | 85 to 100, never below the main stage | 4 to 12 |
+| Their Heroics | the Heroic's | `*e+helper` | 50 to 70 at the recommended level, at most 85 | the normal dungeon's plus 0 to 4 |
+
+The squads spread here as they do at Gnomeregan: the Murloc squad's two-colour leader runs up to 15 points over a band
+and the Kobold squad's Fire-only damage takes the most turns. The turn ceilings follow the late "25 to 40 turns a
+dungeon" above, for a five-floor dungeon with a two-phase last floor.
+
 Also:
 
 - Turns per floor: a normal floor 1 to 2, an elite or mid-dungeon boss 2 to 4, the final boss 3 to 6.

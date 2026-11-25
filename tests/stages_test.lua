@@ -454,7 +454,11 @@ T.test("the one-time Candle count in DESIGN.md is the content's", function()
   -- (Duskwood 4, the Wetlands 4).
   -- #76's Wailing Caverns adds 10: its first clear 3, 4 medals and 3 lead-up stages. #77's Razorfen Kraul adds the same
   -- 10, and its two Kalimdor zones five each.
-  T.eq({ firstClears, stages, medals, rank, daily, feats, zones, total }, { 33, 25, 41, 11, 7, 5, 31, 153 })
+  -- #85's Scarlet Monastery adds 35: four first clears (12), sixteen medals (16) and seven lead-up stages (7).
+  -- #86's Razorfen Downs and Uldaman add 20: each three lead-ups, a main first clear and four medals.
+  -- #88: the six zones for levels 25 to 40 add 25: Hillsbrad, Arathi, Stonetalon, Ashenvale and Thousand Needles 4 each
+  -- (3 stages and the zone's own), Stranglethorn 5. Wave 9: 153 + 35 + 20 + 25 = 233.
+  T.eq({ firstClears, stages, medals, rank, daily, feats, zones, total }, { 51, 38, 65, 11, 7, 5, 56, 233 })
 end)
 
 T.test("content: every stage-only enemy has a verified display of its own name and recruits nothing", function()

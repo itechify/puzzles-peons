@@ -98,7 +98,10 @@ local skillNames = {
 local formFlavor = {
   young_forest_bear_ascended = "Fully grown now, and still eating your lunch.",
   black_whelp_ascended = "Outgrew the crate marked 'NOT WHELPS'. Then outgrew the ship.",
-  kobold_vermin_ascended = "Not so small now, and still certain the candle is his.",
+  -- Wave 9: the Kobold forms' new colours (FORM_SUB below).
+  kobold_tunneler_ascended = "Keeps the tunnel with frost in his veins and a candle on his helmet. "
+    .. "The eyebrows never grew back.",
+  kobold_vermin_ascended = "Stands guard where the tunnels freeze. Not so small now, and still certain the candle is his.",
 }
 -- Fold the family HP bonus into a compatible stat effect. Split a multi-family scope so
 -- other families keep their old multipliers; attribute/global scopes remain separate.
@@ -139,6 +142,13 @@ local FORM_AWAKENING = {
   young_forest_bear_ascended = "resist_bind", tormented_spirit_ascended = "resist_haste",
 }
 ns.FormAwakenings = FORM_AWAKENING
+-- Wave 9 (the Kobold squad's late game, DESIGN.md "Wave 9 integration"): a form may gain a second colour its base lacks.
+-- The Candle Crew's leader, Candle Is Mine!, raises only Fire Kobolds, and Fire is weak against the Nature enemies of the
+-- Scarlet Library and Uldaman. The Tunnel Warden (Frost) takes Fire, so the leader reaches the squad's one Frost hitter, and
+-- the Candle Guard (Fire) takes Frost. Only these forms change: the base creatures, every leader and the starter squads'
+-- own sim rows (leaders evolved, the rest at base) are untouched.
+local FORM_SUB = { kobold_tunneler_ascended = "fire", kobold_vermin_ascended = "frost" }
+ns.FormSubs = FORM_SUB
 local function register(row, branch)
   local base, key, name = row[1], row[2], row[3]
   local c = ns.Creatures[base]
@@ -159,7 +169,7 @@ local function register(row, branch)
   end
   local art = ns.EvolutionArt[key]
   form.asset, form.icon = key, art.icon
-  form.sub = branch and row[4] or form.sub
+  form.sub = branch and row[4] or FORM_SUB[key] or form.sub
   for _, stat in ipairs({ "hp", "atk", "rcv" }) do
     -- At the retained level, every new form is already stronger, even with its longer growth curve.
     local mult = branch and (stat == "rcv" and 1.9 or 1.45) or 1.6

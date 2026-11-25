@@ -38,7 +38,14 @@ Wave 8 (#80 to #83):
 - far fewer Idols, gold sinks, and bulk Train;
 - gated systems, a Next line with a priority table (`Core/Goals.lua`), a 'While you were away' page, and a borrowed helper that lasts one run.
 Lead decision 2026-11-25: the early game stays gentle, and first clears alone reach each early dungeon at about its level. The slowdown starts at Shadowfang. Revised hour targets: Westfall under 0.5, the Deadmines about 0.5 (accepted below the 1 to 1.5 band), Shadowfang 3 to 4, Blackfathom and the Stockade 5 to 8, Gnomeregan and Razorfen Kraul 8 to 12, the 30-plus band 12 to 20. A 'replay for XP' goal guides a team that falls behind.
-Next, wave 9: #85 the Scarlet Monastery, #86 Razorfen Downs and Uldaman, #87 Tomes of Knowledge and late sinks, #88 the 25-40 zones.
+Wave 9 (#85 to #88):
+- the Scarlet Monastery (Graveyard 31, Library 32, Armory 34, Cathedral 36), with Scarlet Zeal, Herod's Whirlwind and a two-phase Mograine and Whitemane fight;
+- Razorfen Downs (38, the Tuten'kash gong) and Uldaman (39, Archaedas's guardians), both retuned into band;
+- Tomes of Knowledge plus the Scribe and veteran Quartermaster sinks;
+- six zones for levels 25 to 40, including the Gurubashi Arena and the Shimmering Flats race.
+- Kobold late-game fix: two evolutions gained a second colour.
+The one-time Candle total is 233 and the weekly cap 51.
+Known: Kobold reaches Uldaman at 20.3 and 21.4 h on two of four seeds (target 16 to 20; accepted). Much of waves 2 to 9 is still unchecked in the real client: see docs/CLIENT_CHECKS.md.
 Known: the Stockade's first clears leave a new player above Gnomeregan's recommended 24, though creatures cap at 20 or 25 by rarity.
 
 #55 (2026-11-22): the Candle draw is Gizzik's Prize-o-Matic, a crank machine with a capsule show (art by `tools/art/make_prize.py`). Its five new

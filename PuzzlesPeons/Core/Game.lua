@@ -388,6 +388,7 @@ local function finishRun(db, result, events, opts)
     -- Trophy (first clear only) and other items.
     local items = {}
     if rw.trophy and firstClear then items[#items + 1] = rw.trophy end
+    if rw.trophy2 and firstClear then items[#items + 1] = rw.trophy2 end -- #85: the Scarlet Cathedral pays two
     for _, it in ipairs(type(earned.items) == "table" and earned.items or {}) do items[#items + 1] = it end
     -- #73: a holiday event's gift on every win (Core/Events.lua, its own stream): gold, or an item granted below.
     local gift = run.event and ns.Events and ns.Events.rollGift(run) or nil
@@ -396,9 +397,14 @@ local function finishRun(db, result, events, opts)
       if gift.item then items[#items + 1] = gift.item end
       if gift.gold and gift.gold > 0 then p.gold = p.gold + gift.gold; rewards.gold = rewards.gold + gift.gold end
     end
+    -- #87: the Darkmoon Faire's prize, once a day (Core/Tomes.lua): a tome, granted below with the other items.
+    if ns.Tomes then for _, tome in ipairs(ns.Tomes.faireItems(db, run)) do items[#items + 1] = tome end end
     for _, it in ipairs(items) do
       local listed = true
       if ns.Items[it] and ns.Items[it].kind == "material" then Game.grantMaterial(db, it, 1)
+      elseif ns.Items[it] and ns.Items[it].kind == "tome" and ns.Tomes then
+        -- #87: a tome past the cap is lost, and Results never lists what was not granted.
+        listed = ns.Tomes.grant(p, it, 1) > 0
       elseif ns.Items[it] and ns.Items[it].kind == "latent" and ns.Latent then
         -- #34: a token past the cap is lost, and Results never lists what was not granted (#53).
         local have = ns.Latent.tokens(p, it)
@@ -600,6 +606,14 @@ local function finishRun(db, result, events, opts)
 end
 Game._finishRun = finishRun
 
+-- #86: both move damage and direct-damage actives can call reinforcements.
+local function reinforce(db, rng, events, now, combos)
+  if ns.Run.reinforce(db.run, rng, events, combos)
+    and ns.Profile.markEnemiesSeen(db.profile, db.run.enemies) then
+    ns.Feats.commit(db, events, nil, now)
+  end
+end
+
 -- If every enemy is dead: floor clear, then the next floor or victory. Shared by moves and actives.
 local function advanceIfCleared(db, rng, events, now)
   local run = db.run
@@ -617,6 +631,9 @@ local function advanceIfCleared(db, rng, events, now)
   -- #54: an Idol of Awakening, on every run (first clears too), on its own stream (Core/Awoken.lua).
   local idol = Game.rollAwakening and Game.rollAwakening(run) or nil
   if idol then run.earned.items[#run.earned.items + 1] = idol end
+  -- #87: a Tome of Knowledge, rarely, on a repeat clear of a late dungeon (its own stream, Core/Tomes.lua).
+  local tome = ns.Tomes and ns.Tomes.roll(run) or nil
+  if tome then run.earned.items[#run.earned.items + 1] = tome end
   -- xp/gold: the running totals so far, with the Heroic multiplier (what a victory would pay for them).
   local mult = rewardMult(run)
   events[#events + 1] = { type = "floorClear", floor = run.floor, floors = run.floors,
@@ -671,8 +688,12 @@ local function settleEffects(db, rng, events, after, now)
   local run = db.run
   for _, ev in ipairs(after or {}) do events[#events + 1] = ev end
   ns.Combat.checkThresholds(run, events)
+  -- #85: a kill by an active or a supply can bring in a waiting enemy and changes the Scarlet zeal (no-ops elsewhere).
+  ns.Combat.checkWaiting(run, events)
+  ns.Combat.refreshZeal(run, events)
   trackStats(run, events)
   local mark = #events
+  reinforce(db, rng, events, now)
   local cleared = advanceIfCleared(db, rng, events, now)
   if db.run then trackStats(db.run, events, mark + 1) end
   if not cleared then
@@ -995,6 +1016,10 @@ function Game.submitMove(db, path, now, opts)
   -- 2. attacks, 3. heal
   Combat.applyAttacks(run, summary, rng, events)
   Combat.checkThresholds(run, events)
+  -- #85: a waiting enemy steps in when the one it waits for has fallen, and the Scarlet zeal follows who is standing.
+  -- Both are no-ops (no event, no RNG) in every other dungeon.
+  Combat.checkWaiting(run, events)
+  Combat.refreshZeal(run, events)
   Combat.applyHeal(run, summary, events)
   Combat.applyUnbind(run, summary, events)
   Combat.applyPoisonOrbs(run, summary, events)
@@ -1038,6 +1063,7 @@ function Game.submitMove(db, path, now, opts)
   end
   Game.tickSong(run, events) -- #76: Naralex's Awakening (a no-op on every floor without the song)
   local mark = #events
+  reinforce(db, rng, events, now, res.combos)
   advanceIfCleared(db, rng, events, now)
   if db.run then
     trackStats(db.run, events, mark + 1) -- preemptive actions on the next floor

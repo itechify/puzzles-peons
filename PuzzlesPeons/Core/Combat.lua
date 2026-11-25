@@ -349,9 +349,10 @@ function Combat.alive(run)
   return n
 end
 
--- Can the team hit this enemy? Living and not phased out (Revision 5, Shadow Port: status.phased).
+-- Can the team hit this enemy? Living, not phased out (Revision 5, Shadow Port: status.phased) and not waiting at the
+-- back of the floor (#85, e.waiting).
 function Combat.targetable(e)
-  if type(e) ~= "table" or e.dead then return false end
+  if type(e) ~= "table" or e.dead or e.waiting then return false end
   return not (type(e.status) == "table" and e.status.phased)
 end
 
@@ -719,6 +720,84 @@ function Combat.tickEndOfTurn(run, events)
   tickTurns(run.status, "shield", "shield", events)
 end
 
+------------------------------------------------------------------------ the Scarlet Monastery (#85)
+
+-- Scarlet Zeal: in a dungeon with `zeal = { per }` (or a Heroic with the "zealous" modifier, whose `per` replaces it),
+-- a Scarlet enemy's ATK is x(1 + per x the other Scarlet enemies standing with it: alive and not waiting). 1 everywhere
+-- else, so every other dungeon computes exactly what it did. Draws no RNG.
+function Combat.zealPer(run)
+  local zealous, m = Combat.hasModifier(run, "zealous")
+  if zealous then return tonumber(m.per) or 0.3 end
+  local d = type(run) == "table" and ns.Dungeons and ns.Dungeons[run.dungeon] or nil
+  return d and type(d.zeal) == "table" and tonumber(d.zeal.per) or nil
+end
+function Combat.zealMult(run, e)
+  local per = Combat.zealPer(run)
+  -- A waiting enemy neither gives nor takes zeal until it steps in.
+  if not per or e.waiting or Combat.enemyFamily(e) ~= "scarlet" or type(run.enemies) ~= "table" then return 1 end
+  local n = 0
+  for _, o in ipairs(run.enemies) do
+    if o ~= e and not o.dead and not o.waiting and Combat.enemyFamily(o) == "scarlet" then n = n + 1 end
+  end
+  return 1 + per * n
+end
+
+-- The ATK an enemy's intent is computed from right now: its ATK, enraged, with its zeal.
+local function intentAtk(run, e)
+  return e.atk * ((e.status and e.status.enraged) and Combat.ENRAGE_MULT or 1) * Combat.zealMult(run, e)
+end
+
+-- The numbers of an intent that come from ATK (attack, poison, bombs), recomputed in place for `atk`. No RNG.
+local function setIntentAmount(it, spec, atk)
+  local a = spec.action
+  if a == "attack" then it.amount = floor(atk * (spec.mult or 1) + 0.5)
+  elseif a == "poison" then it.amount = math.max(1, floor(atk * (spec.mult or 0.3) + 0.5))
+  elseif a == "bombs" then it.amount = spec.dmg or floor(atk * (spec.mult or 1) + 0.5) end
+end
+
+-- When the Scarlet enemies standing change (one falls, steps in or rises), every living Scarlet enemy's intent gets its
+-- new numbers and an `intent` event (same countdown). A no-op in a dungeon without zeal: no event, no RNG.
+function Combat.refreshZeal(run, events)
+  if not Combat.zealPer(run) then return end
+  for i, e in ipairs(run.enemies) do
+    local it = e.intent
+    if not e.dead and type(it) == "table" and Combat.enemyFamily(e) == "scarlet" then
+      local z = Combat.zealMult(run, e)
+      local want = z > 1 and z or nil
+      if it.zeal ~= want then
+        it.zeal = want
+        local spec = ns.EnemyActions[it.key]
+        if spec then setIntentAmount(it, spec, intentAtk(run, e)) end
+        events[#events + 1] = { type = "intent", enemy = i, intent = ns.Util.deepCopy(it), cd = e.cd }
+      end
+    end
+  end
+end
+
+-- Waiting enemies (#85, a boss floor's `waiting`): e.waiting names the enemy they wait for. They stand out of reach and
+-- do not count down until no living enemy of that key is left on the floor; then they step in with the intent and
+-- countdown they spawned with (an `enemyEnters` event), and skip the countdown of the move they arrived on
+-- (e.arrived = run.turn). Called after the player's damage (moves, actives, supplies). No RNG.
+function Combat.checkWaiting(run, events)
+  local entered = false
+  for i, e in ipairs(run.enemies) do
+    if not e.dead and e.waiting then
+      local standing = false
+      for _, o in ipairs(run.enemies) do
+        if o ~= e and not o.dead and o.key == e.waiting and not o.waiting then standing = true end
+      end
+      if not standing then
+        e.waiting, e.arrived = nil, run.turn
+        entered = true
+        events[#events + 1] = { type = "enemyEnters", enemy = i, intent = e.intent and ns.Util.deepCopy(e.intent) or nil,
+          cd = e.cd }
+      end
+    end
+  end
+  if entered then Combat.refreshZeal(run, events) end
+  return entered
+end
+
 ------------------------------------------------------------------------ enemies
 
 -- Builds the intent of an enemy's next action with all numbers fixed now (honest preview).
@@ -728,8 +807,11 @@ function Combat.makeIntent(run, e, rng)
   local spec = ns.EnemyActions[key]
   local intent = { key = key, action = spec.action, text = spec.name, icon = spec.icon,
     override = e.override and true or nil }
-  local atk = e.atk * ((e.status and e.status.enraged) and Combat.ENRAGE_MULT or 1)
+  local atk = intentAtk(run, e)
   local a = spec.action
+  -- #85: Scarlet Zeal, shown on the intent while it raises the numbers.
+  local zeal = Combat.zealMult(run, e)
+  if zeal > 1 then intent.zeal = zeal end
   if a == "skillDelay" or a == "attributeChange" or a == "leaderSwap" then
     local slots = {}
     for slot, m in ipairs(run.team) do
@@ -751,6 +833,11 @@ function Combat.makeIntent(run, e, rng)
   elseif a == "attack" then
     intent.amount = floor(atk * (spec.mult or 1) + 0.5)
     intent.hits = spec.hits or 1
+    -- #85, Herod's Whirlwind: the attack also sets `spin` orbs spinning for `spinTurns` moves when it lands.
+    if spec.spin then intent.spin, intent.spinTurns = spec.spin, spec.spinTurns or 2 end
+  elseif a == "revive" then
+    -- #85, Scarlet Resurrection: the dead enemy `target` (a key on this floor) rises with `pct` of its max HP.
+    intent.target, intent.pct = spec.target, spec.pct
   elseif a == "poison" then
     intent.amount = math.max(1, floor(atk * (spec.mult or 0.3) + 0.5))
     intent.turns = spec.turns
@@ -980,6 +1067,32 @@ function Combat.enemyAct(run, i, rng, events, preemptive)
       run.hp = math.max(0, run.hp - dmg)
       table.insert(ev.hits, dmg)
     end
+    -- #85: Herod's Whirlwind leaves orbs spinning (drawn only by an attack that has `spin`).
+    if it.spin and run.hp > 0 then
+      ev.spun = ns.Board.spinRandom(run.board, rng, it.spin, it.spinTurns or 2)
+      ev.turns = it.spinTurns or 2
+    end
+  elseif a == "revive" then
+    -- #85: Scarlet Resurrection. The first dead enemy of key `target` that has not risen before rises with `pct` of its
+    -- max HP: its statuses are cleared, its pattern starts over with a fresh intent, and it recruits nothing more (its
+    -- drop was rolled when it fell). Then the caster turns to its `after` pattern either way, so it raises once.
+    local spec = ns.EnemyActions[it.key] or {}
+    for j, t in ipairs(run.enemies) do
+      if t.dead and t.key == it.target and not t.risen and not ev.target then
+        t.dead, t.risen, t.waiting = false, true, nil
+        t.hp = math.max(1, floor(t.maxHp * (it.pct or 0.5) + 0.5))
+        t.status, t.override, t.fresh, t.step, t.dirty = {}, nil, nil, 1, nil
+        t.recruit, t.chance, t.dropRate = nil, nil, nil
+        Combat.setNextIntent(run, t, rng)
+        ev.target, ev.enemyHp = j, t.hp
+        ev.intent, ev.cd = ns.Util.deepCopy(t.intent), t.cd
+      end
+    end
+    if not ev.target then ev.fizzled = true end
+    if type(spec.after) == "table" and #spec.after > 0 then
+      e.pattern = ns.Util.deepCopy(spec.after)
+      e.step, e.fresh = 1, true
+    end
   elseif a == "blight" then
     -- Resist Blight (#7): one roll for the whole action; resisted, no orb changes (and no number is drawn for them).
     if Combat.resists(run, rng, "blight") then
@@ -1178,14 +1291,15 @@ end
 function Combat.enemyPhase(run, rng, events)
   local acted = {}
   for i, e in ipairs(run.enemies) do
-    if not e.dead then
+    -- #85: a waiting enemy does not count down, nor one that stepped in on this move (e.arrived).
+    if not e.dead and not e.waiting and not (e.arrived and e.arrived == run.turn) then
       e.cd = e.cd - 1
       events[#events + 1] = { type = "countdown", enemy = i, cd = math.max(0, e.cd) }
     end
   end
   for i, e in ipairs(run.enemies) do
     if run.hp <= 0 then break end
-    if not e.dead and e.cd <= 0 then
+    if not e.dead and not e.waiting and e.cd <= 0 then
       Combat.enemyAct(run, i, rng, events)
       acted[i] = true
       local intent = Combat.setNextIntent(run, e, rng)
@@ -1194,6 +1308,7 @@ function Combat.enemyPhase(run, rng, events)
     end
   end
   Combat.refreshDirty(run, rng, events)
+  Combat.refreshZeal(run, events) -- #85: a risen enemy changes the others' zeal (a no-op without zeal)
 end
 
 -- Enemies whose state changed without acting get a fresh intent (same countdown).

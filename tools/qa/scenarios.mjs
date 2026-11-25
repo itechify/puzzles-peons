@@ -53,6 +53,10 @@ const REQUIRED = [
   'enemyAction:awokenBind', 'statusTick:awokenBind', 'unbind',
   // #76 (scenario "wailing76"): the snake forms, Naralex's song and his waking.
   'enemyAction:transform', 'song', 'naralexWakes',
+  // #85 (scenario "scarlet85"): a waiting enemy steps in, and Scarlet Resurrection raises the fallen one.
+  'enemyEnters', 'enemyAction:revive',
+  // #86: the gong and the Titan guardians join an ongoing fight.
+  'reinforcements',
 ];
 
 // Orthogonal paths: each must reach the core exactly as dragged.
@@ -2810,7 +2814,9 @@ scenario('shadowfang', 'Revision 5 on the real core: Home with four dungeons (wh
   // the checks below follow the list's own offset instead of assuming the top.
   const o0 = qa.lua1(`return ${L}.offset`);
   qa.check(onScreen('deadmines') && !onScreen('shadowfang'), `with Shadowfang locked the list opens on the Deadmines, the next step (offset ${o0})`);
-  qa.check(qa.lua1(`return ${L}.more[2]:IsVisible() and ${L}.more[2].label:GetText()`) === `${nItems - 3 - o0} more` && qa.lua1(`return ${L}.more[1]:IsVisible()`) === (o0 > 0),
+  // #85, #86: with fifteen or more dungeons the tabs may drop the word "more" when both do not fit beside the title (Home/List.lua).
+  const tabIs = (i, n) => [`${n} more`, `${n}`].includes(qa.lua1(`return ${L}.more[${i}]:IsVisible() and ${L}.more[${i}].label:GetText()`));
+  qa.check(tabIs(2, nItems - 3 - o0) && qa.lua1(`return ${L}.more[1]:IsVisible()`) === (o0 > 0),
     `a "${nItems - 3 - o0} more" tab sits on the bottom edge${o0 > 0 ? ` and a "${o0} more" one on the top` : ', none on the top'}`);
   qa.check(qa.lua1(`return ${L}.track:IsVisible()`) === true, 'the scroll rail shows');
   let tip = qa.tipOf(`${L}.more[2]`);
@@ -2822,7 +2828,7 @@ scenario('shadowfang', 'Revision 5 on the real core: Home with four dungeons (wh
   // One notch of the wheel: the locked card, with its unlock rule and a dead Start button.
   qa.wheel(L, -1); qa.unhover();
   qa.check(qa.lua1(`return ${L}.offset`) === o0 + 1 && onScreen('shadowfang'), 'one wheel notch brings Shadowfang Keep on screen');
-  qa.check(qa.lua1(`return ${L}.more[1]:IsVisible() and ${L}.more[1].label:GetText()`) === `${o0 + 1} more` && qa.lua1(`return ${L}.more[2]:IsVisible() and ${L}.more[2].label:GetText()`) === `${nItems - 4 - o0} more`,
+  qa.check(tabIs(1, o0 + 1) && tabIs(2, nItems - 4 - o0),
     'a tab on each edge once the list has moved');
   checkTabsClear(qa, 'list scrolled');
   let sf = `${L}.cells[${homeCell(qa, 'shadowfang')}]`;
@@ -3182,7 +3188,10 @@ scenario('rev6', 'Revision 6 on the real core: the evolve-prep Next goal, "Best 
   qa.check(qa.screen() === 'team' && qa.lua1(`return ${TEAMS}.selected`) === lead, 'it opens Team with the leader selected');
   // --- A Heroic face (Shadowfang cleared): the modifier leads, the note follows.
   qa.lua1(`local p = PuzzlesPeonsDB.profile; p.collection[${lead}].level = 11; p.dungeons.shadowfang.clears = 1; p.medals.shadowfang = { cleared = true }
-    for _, k in ipairs({ "wailing_caverns", "blackfathom", "stockade", "razorfen_kraul", "gnomeregan" }) do if p.dungeons[k] then p.dungeons[k].clears = 1 end end; return 1`); // #76, #77
+    for _, k in ipairs(PP_NS.DungeonOrder) do
+      local d = p.dungeons[k] or { unlocked = true }
+      d.clears = 1; p.dungeons[k] = d
+    end; return 1`); // #76, #77, #85, #86: every chain dungeon
   toHome(qa);
   sf = `${L}.cells[${homeCell(qa, 'shadowfang')}]`;
   qa.clickRegion(`${sf}.mode.halves[2]`, 'the Shadowfang Heroic half');
@@ -3461,12 +3470,13 @@ scenario('blackfathom', 'Blackfathom Deeps on the real core: the locked card and
   qa.check(qa.lua1('return PP_NS.Profile.isUnlocked(PuzzlesPeonsDB.profile, "gnomeregan")') === false, 'Gnomeregan waits for Razorfen Kraul');
 });
 
-scenario('gnomeregan', 'Gnomeregan on the real core: the locked card and its unlock, the open card (rule, prep, trophy, Restricted rule, icon) -> a full run with an evolved leader, a Mechano-Tank and a helper (tint, header, first-floor hint, natural bombs matching the core, Defusal Kit, Thermaplugg\'s bomb frenzy) -> trophy, nothing more to unlock', (ctx) => {
+scenario('gnomeregan', 'Gnomeregan on the real core: card unlock, bombs and Defusal Kit in a full run, Thermaplugg\'s trophy and the next dungeon', (ctx) => {
   const qa = ctx.make({ seed: 1401 });
   qa.chooseStarter('murloc');
   if (!qa.check(qa.lua1('return PP_NS.Dungeons.gnomeregan ~= nil') === true, 'the core has Gnomeregan')) return;
   setupTeam(qa, ['murloc_tidecaller', 'murloc_oracle', 'mechano_tank', 'murloc_forager', 'water_elemental'], 25,
-    `PP_PROBE.setLevels(99); p.dungeons.gnomeregan = nil; p.dungeons.razorfen_kraul.clears = 0
+    `PP_PROBE.setLevels(99); p.dungeons.gnomeregan = nil; p.dungeons[PP_NS.Dungeons.gnomeregan.unlock] = nil
+     p.dungeons.razorfen_kraul.clears = 0
      for _, k in ipairs({ "active", "bind", "comboShield", "absorb", "blight", "target", "helperHint" }) do p.tutorial[k] = true end`);
   const pres = (k) => qa.coverage().pres[k] || 0;
   const seen = newDungeonRun(qa, ctx, 'gnomeregan', {
@@ -3476,7 +3486,7 @@ scenario('gnomeregan', 'Gnomeregan on the real core: the locked card and its unl
     shape: '5:murloc_tidecaller,murloc_oracle,mechano_tank,murloc_forager,water_elemental*',
     hint: 'let a Mechano-Tank defuse them all', mech: 'meta', boss: 'mekgineer_thermaplugg', bossPool: 10, keepOwn: true,
     phaseCheck: 'for _, e in ipairs(PuzzlesPeonsDB.run.enemies) do if e.key == "mekgineer_thermaplugg" and not e.dead and e.fired and e.fired[1] then return true end end return false',
-    item: 'thermaplugg_gyro_core', unlocks: 'nil', itemName: "Thermaplugg's Gyro-Core",
+    item: 'thermaplugg_gyro_core', unlocks: qa.lua1('return PP_NS.Dungeons.gnomeregan.unlock'), itemName: "Thermaplugg's Gyro-Core",
   });
   if (!seen) return;
   qa.check(ctx.stats.actives.has('defusal_kit'), 'the Mechano-Tank\'s Defusal Kit was clicked in the run');
@@ -4836,6 +4846,7 @@ const EXPECT_BOOK = `local ns = PP_NS; local p = PuzzlesPeonsDB.profile
       if spec.boss then keys[#keys + 1] = spec.boss end
       if spec.elite then keys[#keys + 1] = spec.elite end
       for _, k in ipairs(spec.adds or {}) do keys[#keys + 1] = k end
+      for _, k in ipairs(spec.waiting or {}) do keys[#keys + 1] = k end -- #85: Whitemane, Herod's trainees
       for _, k in ipairs(spec.pool or {}) do keys[#keys + 1] = k end
       for _, ek in ipairs(keys) do
         local en = ns.Enemies[ek]
@@ -5100,6 +5111,8 @@ scenario('book', 'the Creature Book (#36) through the real UI: a fresh save (fou
         for key in pairs(ns.Creatures) do if not ns.Profile.findByKey(p, key) then PP_PROBE.give(key, 7 + #key % 9, #key % 3) end end
         PP_PROBE.unlockAll()
         for _, k in ipairs(ns.DungeonOrder) do if k ~= "gnomeregan" then p.dungeons[k].clears = 1 end end
+        -- #88: Gnomeregan stays uncleared here, so the two zones it opens (Arathi, Stranglethorn) are opened directly.
+        for _, z in ipairs({ "arathi", "stranglethorn" }) do p.dungeons[z] = { unlocked = true, clears = 0 } end
         ns.Profile.repair(p); ns.UI.Refresh(); return 1`);
       qa.mustClickText('All'); qa.advance(100);
       const allExp = expectBook(qa);
@@ -6858,12 +6871,14 @@ scenario('recruit', 'recruit draws (#43, #55) through the real UI: the Recruit n
   qa.check(/^\d+ creatures: 3-star 10%, 2-star 90%$/.test(line), `the pool panel has the rates by rarity (${line})`);
   qa.check(qa.lua1(`return ${RECRUIT}.pityText:GetText()`) === 'A 3-star is certain within 15 draws.', 'and the pity rule');
   // Every row can be reached with the wheel, and a row's tooltip gives its rate and what the player owns.
-  qa.wheel(`${RECRUIT}.list`, -1, 30);
+  qa.wheel(`${RECRUIT}.list`, -1, 45); // #88: seven more zone recruits in the pool
   const lastName = shown.split(';').pop().split('=')[0];
   qa.check(qa.exact(lastName).length === 1, `the wheel reaches the last creature (${lastName})`);
   qa.wheel(`${RECRUIT}.list`, 1, 30);
   const tip = qa.tipOf(`${RECRUIT}.list.cells[1]`);
-  qa.check(/3-star\. 1\.25% of draws\. \| Not in your collection yet\.$/.test(tip), `a row's tooltip has its rate and state, and no pointer to a Book page that is still "???" (${tip})`);
+  // #85, #86: the rate follows the pool's size (the Scarlet, Downs and Uldaman recruits joined it): the first row's own.
+  const firstRate = corePool.split(';')[0].split('=')[1];
+  qa.check(tip.endsWith(`3-star. ${firstRate} of draws. | Not in your collection yet.`), `a row's tooltip has its rate and state, and no pointer to a Book page that is still "???" (${tip})`);
   // Shown to two decimals, the rows add up to 100% within rounding.
   const rateSum = shown.split(';').reduce((sum, row) => sum + Number(row.split('=')[1].replace('%', '')), 0);
   qa.check(Math.abs(rateSum - 100) < 0.2, `the rates on screen add up to 100% (${rateSum.toFixed(2)})`);
@@ -8635,7 +8650,7 @@ function polish53Scenario(ctx, uiScale) {
   const hint = () => qa.lua1(`local f = ${team}; return f.helperHint:IsShown() and f.helperHint.text:GetText() or ""`);
   // 1. A fresh save: none of the late systems shows on Team, and the shop has no token rows.
   qa.mustClickText('Team');
-  qa.check(states() === 'badges=false,upgrades=false,awaken=false,latents=false,assists=false', `a fresh save has every late system closed (${states()})`);
+  qa.check(states() === 'badges=false,upgrades=false,awaken=false,latents=false,assists=false,tomes=false', `a fresh save has every late system closed (${states()})`);
   qa.check(qa.lua1(`return ${t}.sockets[1]:IsShown()`) === false && qa.lua1(`return ${t}.badge:IsShown()`) === false, 'no assist sockets and no badge button yet');
   qa.check(qa.lua1(`return ${team}.upgrades:IsShown()`) === false && qa.lua1(`return ${team}.detail.latent:IsShown()`) === false, 'no Upgrades button and no latent strip yet');
   qa.check(qa.exact('Assist +').length === 0 && qa.exact('No badge').length === 0 && qa.exact('Upgrades').length === 0, 'none of their labels is on screen');
@@ -8653,7 +8668,7 @@ function polish53Scenario(ctx, uiScale) {
   qa.check(hint() === '' && qa.lua1('return PuzzlesPeonsDB.profile.tutorial.hint_badges') === true && qa.lua1('return PuzzlesPeonsDB.profile.tutorial.open_badges') === true, 'Got it hides the hint for good and the system stays open');
   // 3. A material, a token and the Westfall clear open the rest: the hints queue one at a time.
   qa.lua1(`local p = PuzzlesPeonsDB.profile; p.items.fire_essence = 1; p.items.latent_hp = 1; p.dungeons.westfall = { unlocked = true, clears = 1 }; PP_NS.UI.Refresh(); return 1`);
-  qa.check(states() === 'badges=true,upgrades=true,awaken=false,latents=true,assists=true', `everything is open now (${states()})`);
+  qa.check(states() === 'badges=true,upgrades=true,awaken=false,latents=true,assists=true,tomes=false', `everything is open now (${states()})`);
   qa.check(qa.lua1(`return ${team}.upgrades:IsShown() and ${team}.detail.latent:IsShown() and ${t}.sockets[1]:IsShown()`) === true, 'Upgrades, the latent strip and the sockets show');
   const order = [];
   for (let k = 0; k < 4 && hint(); k++) { order.push((hint().match(/^New: ([A-Za-z ]+?)[.:]/) || [])[1]); qa.clickRegion(`${team}.helperHint.dismiss`, 'Got it ' + k); }
@@ -8693,11 +8708,11 @@ function polish53Scenario(ctx, uiScale) {
   qa.check(line('{ { source = "medal", amount = 1, short = "Cleared medal" }, { source = "medal", amount = 1, short = "Swift medal" } }', 2) === 'medals 2', 'two medals fold without a count prefix');
   // 8. /reload keeps the open systems and the dismissed hints; a reset account comes out closed, like a new save.
   qa.reload(cov); qa.open(); qa.mustClickText('Team');
-  qa.check(states() === 'badges=true,upgrades=true,awaken=false,latents=true,assists=true' && hint() === '', `open systems and dismissed hints survive /reload (${states()})`);
+  qa.check(states() === 'badges=true,upgrades=true,awaken=false,latents=true,assists=true,tomes=false' && hint() === '', `open systems and dismissed hints survive /reload (${states()})`);
   qa.lua1('PP_NS.Game.resetAccount(PuzzlesPeonsDB); PP_NS.UI.Refresh(); return 1');
   qa.esc(); qa.chooseStarter('murloc');
   qa.mustClickText('Team');
-  qa.check(states() === 'badges=false,upgrades=false,awaken=false,latents=false,assists=false' && qa.exact('Assist +').length === 0, `a reset account shows none of the late systems (${states()})`);
+  qa.check(states() === 'badges=false,upgrades=false,awaken=false,latents=false,assists=false,tomes=false' && qa.exact('Assist +').length === 0, `a reset account shows none of the late systems (${states()})`);
   // 9. A save that already uses a system (an old save) opens it with its hint already seen.
   const old = ctx.make({ uiScale, seed: 5354 });
   old.chooseStarter('peon');
@@ -9255,7 +9270,7 @@ scenario('stage60', 'THE PAINTED STAGES (#60) through the real UI: every dungeon
   const zones = qa.lua1(`local n = 0
     for _, k in ipairs(PP_NS.DungeonOrder) do if PP_NS.Dungeons[k].kind == "zone" then n = n + 1 end end
     return n`);
-  qa.check(keys.length === 11 + zones, `eleven dungeons (#76: Wailing Caverns, #77: Razorfen Kraul) plus ${zones} zones (${keys.length})`);
+  qa.check(keys.length === 17 + zones, `seventeen dungeons (#76: Wailing Caverns, #77: Razorfen Kraul, #85: the four Scarlet wings, #86: the Downs and Uldaman) plus ${zones} zones (${keys.length})`);
   qa.check(keys.includes('razorfen_kraul'), 'the painted-stage sweep includes Razorfen Kraul');
   for (const key of keys) {
     if (!qa.startDungeon(key)) { if (qa.runExists()) { abandonRun(qa); qa.leaveResults('Continue'); } continue; }
@@ -9662,6 +9677,109 @@ const wailing76Scenario = (ctx, scale) => {
 scenario('wailing76', 'WAILING CAVERNS (#76) through the real UI: a v11 save past Shadowfang meets Save v12 (open at stage 1, nothing granted); the card follows Shadowfang; The Cavern Mouth pays its first-clear Candle; a druid\'s Serpent Form swaps its model and survives a /reload; on Mutanus\'s floor the Disciple sings, counts down, keeps the count through a /reload, falters below half HP, and the last count wakes Naralex and wins', (ctx) => wailing76Scenario(ctx, 1));
 scenario('wailing76Small', 'the same at UI scale 0.64', (ctx) => wailing76Scenario(ctx, 0.64));
 
+// ---- The Scarlet Monastery (#85): a veteran save past Gnomeregan finds the Graveyard open (Profile.repair, nothing granted);
+// its card follows Gnomeregan with its stage list; The Chapel Graves is played from its row and pays its first-clear Candle.
+// Then the Cathedral's last floor: Whitemane waits at the altar out of reach (plate, no badge, no target, her hint); a move
+// that kills Mograine brings her in (enemyEnters); the state survives a /reload; two quiet moves later Scarlet
+// Resurrection raises Mograine at half HP in his slot (enemyAction:revive); the win pays both trophies.
+const scarlet85Scenario = (ctx, scale) => {
+  const qa = ctx.make({ seed: 8501 + (scale === 1 ? 0 : 1), uiScale: scale, anim: 'minimal' });
+  qa.chooseStarter('peon');
+  const H = 'PP_PROBE.screens.home';
+  const P = `${H}.stagePanel`;
+  const BS = 'PP_NS.Screens.battle._state()';
+  const pres = (k) => qa.coverage().pres[k] || 0;
+  setupTeam(qa, ['peon_foreman', 'human_peasant_ascended', 'gnome_tinker_ascended', 'forsaken_gravedigger_ascended', 'twilight_acolyte_ascended'], 36);
+  qa.lua1(`local p = PuzzlesPeonsDB.profile; p.tutorial.drag = true; p.tutorial.helperHint = true
+    for _, k in ipairs(PP_NS.DungeonOrder) do
+      if k:find("^scarlet_") then p.dungeons[k] = nil
+      elseif k ~= "proving_grounds" then p.dungeons[k] = { unlocked = true, clears = 1, best = 14 }; PP_PROBE.clearStages(k) end
+    end
+    return 1`);
+  const balance0 = qa.lua1('return PP_NS.Economy.balance(PuzzlesPeonsDB)');
+  qa.reload(cov); qa.open(); qa.settle();
+  qa.check(qa.lua1(`local d = PuzzlesPeonsDB.profile.dungeons.scarlet_graveyard
+    return d ~= nil and d.unlocked == true and d.clears == 0 and d.stages == nil`) === true, 'the Graveyard is open, uncleared, with no stage record');
+  qa.check(qa.lua1('return PP_NS.Profile.isUnlocked(PuzzlesPeonsDB.profile, "scarlet_library")') === false, 'the Library waits for the Graveyard');
+  qa.check(qa.lua1('return PP_NS.Economy.balance(PuzzlesPeonsDB)') === balance0, 'the repair paid no Candles');
+
+  // ---- The card after Gnomeregan and its stage list; The Chapel Graves from its row to its first clear.
+  const gy = qa.homeCell('scarlet_graveyard');
+  qa.check(gy > 0 && gy === qa.homeCell('gnomeregan') + 1, `the Graveyard card follows Gnomeregan (${gy})`);
+  qa.check(qa.lua1(`return ${H}.list.cells[${gy}].stagesChip.label:GetText()`) === 'Stage 1/3', 'it starts at Stage 1/3');
+  qa.clickRegion(`${H}.list.cells[${gy}].stagesChip`, 'Graveyard stage chip');
+  const rows = () => qa.lua1(`local o = {} for i, r in ipairs(${P} and ${P}.rows or {}) do if r:IsShown() then
+      o[#o + 1] = r.stage.key .. ":" .. r.start.label:GetText() end end return table.concat(o, " ")`);
+  qa.check(rows() === 'chapel_graves:Start torture_chamber:Locked scarlet_graveyard:Locked', `one open stage, two locked (${rows()})`);
+  qa.clickRegion(`${P}.rows[1].start`, 'The Chapel Graves Start');
+  qa.advance(1500);
+  qa.check(qa.lua1('return PuzzlesPeonsDB.run.stage') === 'chapel_graves', 'Start on the row plays The Chapel Graves');
+  qa.check(qa.containing('Scarlet Graveyard: The Chapel Graves').length > 0, 'the battle header names the stage');
+  const r1 = qa.playRun({ stats: ctx.stats });
+  qa.check(r1.result === 'victory', `The Chapel Graves won (got ${r1.result})`);
+  qa.check(qa.lua1(`local r = PuzzlesPeonsDB.lastResult; for _, x in ipairs(r.currency and r.currency.grants or {}) do
+      if x.source == "firstClear" then return r.unlockedStage == "torture_chamber" and x.amount == 1 end end return false`) === true,
+    'its first clear pays 1 Candle and opens The Torture Chamber');
+  qa.leaveResults('Continue');
+
+  // ---- The Cathedral's last floor: Whitemane waits.
+  qa.lua1(`local ns, p = PP_NS, PuzzlesPeonsDB.profile
+    for _, k in ipairs({ "scarlet_graveyard", "scarlet_library", "scarlet_armory" }) do p.dungeons[k] = { unlocked = true, clears = 1 }; PP_PROBE.clearStages(k) end
+    p.dungeons.scarlet_cathedral = { unlocked = true, clears = 0 }; PP_PROBE.clearStages("scarlet_cathedral")
+    p.tutorial.scarlet_whitemane = nil
+    assert(ns.Game.startRun(PuzzlesPeonsDB, "scarlet_cathedral", 8503)); local r = PuzzlesPeonsDB.run
+    r.floor = #ns.Dungeons.scarlet_cathedral.floors; ns.Run.spawnFloor(r, ns.RNG.new(9), {}, true)
+    r.maxHp, r.hp = r.maxHp * 30, r.maxHp * 30
+    ns.UI.Show("battle"); return 1`);
+  qa.advance(1500); qa.settle();
+  const idx = (key) => qa.lua1(`for i, e in ipairs(PuzzlesPeonsDB.run.enemies) do if e.key == "${key}" then return i end end return 0`);
+  const m = idx('scarlet_commander_mograine'), w = idx('high_inquisitor_whitemane');
+  qa.check(m > 0 && w > 0, `Mograine and Whitemane stand on the floor (${m}, ${w})`);
+  qa.check(qa.lua1(`local p = ${BS}.slots[${w}].phasePlate; return p:IsShown() and p.line1:GetText() .. " " .. p.line2:GetText()`) === 'Waiting for Mograine',
+    'Whitemane shows the Waiting plate');
+  qa.check(qa.lua1(`return ${BS}.slots[${w}].badge:IsShown()`) === false, 'she has no countdown badge while she waits');
+  qa.check(qa.lua1('return PuzzlesPeonsDB.profile.tutorial.scarlet_whitemane') === true, "Whitemane's one-time hint was shown");
+  qa.clickRegion(`${BS}.slots[${w}]`, 'Whitemane');
+  qa.check(qa.lua1('return PuzzlesPeonsDB.run.target') !== w, 'she cannot be targeted');
+  // A move that kills Mograine: Whitemane steps in.
+  const e0 = pres('enemyEnters');
+  qa.lua1(`local r = PuzzlesPeonsDB.run; local e = r.enemies[${m}]; e.hp, e.def, e.status = 1, 0, {}; r.target = ${m}
+    PP_NS.Screens.battle._sync(false); return 1`);
+  qa.drag(qa.plan({}));
+  qa.settle();
+  qa.check(pres('enemyEnters') > e0, 'her entrance was presented');
+  qa.check(qa.lua1(`local e = PuzzlesPeonsDB.run.enemies[${w}]; return e.waiting == nil and e.intent.key == "scarlet_resurrection" and e.cd`) === 2,
+    'she steps in counting down Scarlet Resurrection from 2');
+  qa.check(qa.lua1(`return ${BS}.slots[${w}].phasePlate:IsShown() == false and ${BS}.slots[${w}].badge:IsShown()`) === true, 'the plate goes and her badge shows');
+  qa.reload(cov); qa.open(); qa.settle();
+  qa.check(qa.lua1(`local e = PuzzlesPeonsDB.run.enemies[${w}]; return e.waiting == nil and e.cd`) === 2, 'a /reload keeps her in the fight');
+  // Two quiet moves: Mograine rises.
+  const v0 = pres('enemyAction:revive');
+  for (let k = 0; k < 2; k++) {
+    qa.lua1(`local r = PuzzlesPeonsDB.run; r.hp = r.maxHp; local e = r.enemies[${w}]; e.hp = e.maxHp; PP_NS.Screens.battle._sync(false); return 1`);
+    qa.drag(qa.plan({ weak: true }));
+    qa.settle();
+  }
+  qa.check(pres('enemyAction:revive') > v0, 'Scarlet Resurrection was presented');
+  qa.check(qa.lua1(`local e = PuzzlesPeonsDB.run.enemies[${m}]; return not e.dead and e.risen == true and e.hp * 2 == e.maxHp`) === true,
+    'Mograine stands again at half HP');
+  qa.check(qa.lua1(`return ${BS}.slots[${m}].deadShown == false`) === true, 'his slot shows him alive');
+  // The win: both trophies and Mograine's first-clear recruit.
+  qa.lua1(`local r = PuzzlesPeonsDB.run; r.enemies[${w}].dead, r.enemies[${w}].hp = true, 0
+    local e = r.enemies[${m}]; e.hp, e.def, e.status = 1, 0, {}; r.target = ${m}; PP_NS.Screens.battle._sync(false); return 1`);
+  qa.drag(qa.plan({}));
+  qa.settle();
+  qa.check(qa.lua1(`local r = PuzzlesPeonsDB.lastResult; if not (r and r.result == "victory") then return false end local n = 0
+    for _, it in ipairs(r.items or {}) do if it == "mograines_might" or it == "whitemanes_chapeau" then n = n + 1 end end return n`) === 2,
+    "the first clear pays Mograine's Might and Whitemane's Chapeau");
+  qa.check(qa.lua1('return PP_PROBE.uidOf("scarlet_commander_mograine") ~= nil') === true, 'Mograine joined on the first clear');
+  qa.leaveResults('Continue');
+  qa.checkIdle('home idle after the #85 runs');
+  ctx.info.push(`#85: Chapel Graves ${r1.moves} moves`);
+};
+scenario('scarlet85', "THE SCARLET MONASTERY (#85) through the real UI: a save past Gnomeregan finds the Graveyard open (nothing granted); the card follows Gnomeregan; The Chapel Graves pays its first-clear Candle; on the Cathedral's last floor Whitemane waits out of reach, steps in when Mograine falls, keeps her place through a /reload, and raises him at half HP; the win pays both trophies", (ctx) => scarlet85Scenario(ctx, 1));
+scenario('scarlet85Small', 'the same at UI scale 0.64', (ctx) => scarlet85Scenario(ctx, 0.64));
+
 // ---- Daily dungeons (#67): the weekday Elemental Invasions, the Vault and the Faire. The server clock is pinned to a known
 // Monday (2026-11-23), so every check names its day. The banner sits in the Continue banner's place with its countdown; its
 // panel lists the two tiers (Lesser open after Westfall, Greater after Shadowfang Keep) and the week. Each weekday's daily
@@ -10011,9 +10129,9 @@ scenario('bountiesFeats', 'weekly posters and Feats through Home, real clears, a
     return b.ends .. ":" .. b.rows[1].id .. "," .. b.rows[2].id .. "," .. b.rows[3].id`);
   const first = board();
   qa.mustClickText('Feats');
-  // 14 milestone Feats and one "every stage" Feat per listed dungeon (eleven since #76 and #77: 25 in all).
+  // 14 milestone Feats and one "every stage" Feat per listed dungeon.
   const featCount = qa.lua1('return #PP_NS.Feats.list(PuzzlesPeonsDB)');
-  qa.check(featCount === qa.lua1('return 14 + #PP_NS.DungeonOrder') && featCount === 25, `the Feats list has a row per chain dungeon (${featCount})`);
+  qa.check(featCount === qa.lua1('return 14 + #PP_NS.DungeonOrder') && featCount === 31, `the Feats list has a row per chain dungeon (${featCount})`); // #85: 25 before, #86: 29 before
   qa.check(qa.containing(`0 / ${featCount} earned`).length === 1, 'a new profile can browse the Feats list');
   qa.mustClickText('Back');
   // Play the main-stage run from Home, with the lead-up wins and levels set up as saved progress.
@@ -10278,7 +10396,7 @@ function kalimdorScenario(ctx, scale) {
   const kal = head('kalimdor');
   if (!qa.check(!!east && !!kal, 'both continent headers are visible when folded')) return;
   const K = `${L}.cells[${kal}].head`;
-  qa.check(plain(qa.lua1(`return ${K}.title:GetText()`)) === 'Kalimdor  2', 'Kalimdor counts its two zones');
+  qa.check(plain(qa.lua1(`return ${K}.title:GetText()`)) === 'Kalimdor  5', 'Kalimdor counts its five zones (#88 adds Stonetalon, Ashenvale and Thousand Needles)');
   const locked = qa.tipOf(`${K}.chips[2]`);
   qa.check(/The Barrens/.test(locked) && /Clear Westfall/.test(locked), 'the dim Barrens icon names Westfall');
   qa.unhover();
@@ -11027,6 +11145,268 @@ const behindScenario = (ctx, scale) => {
 };
 scenario('behind8', "THE NEXT LINE'S BEHIND GOAL (wave 8): a team more than a level under the frontier stage with no gold is told to replay the cleared stage with the best XP a minute; the line fits, its click starts that stage (asking for the helper when due), the win brings the line back to the stage, and gold for a level says Train", (ctx) => behindScenario(ctx, 1));
 scenario('behind8Small', 'the same at UI scale 0.64', (ctx) => behindScenario(ctx, 0.64));
+
+const downsUldamanScenario = (ctx, scale) => {
+  const qa = ctx.make({ seed: 8601, uiScale: scale, anim: 'minimal' });
+  qa.chooseStarter('murloc');
+  const H = 'PP_PROBE.screens.home';
+  const S = 'PP_NS.Screens.battle._state()';
+  const pres = () => qa.coverage().pres.reinforcements || 0;
+  qa.lua1(`local ns, p = PP_NS, PuzzlesPeonsDB.profile
+    for _, k in ipairs(ns.DungeonOrder) do
+      if k == "razorfen_downs" then break end
+      p.dungeons[k] = { unlocked = true, clears = 1, best = 12 }
+      PP_PROBE.clearStages(k)
+    end
+    p.tutorial.drag, p.tutorial.helperHint = true, true
+    return 1`);
+  const balance = qa.lua1('return PP_NS.Economy.balance(PuzzlesPeonsDB)');
+  qa.reload(cov); qa.open(); qa.settle();
+  qa.check(qa.lua1('return PuzzlesPeonsDB.version') === 13, 'uses the existing save version');
+  qa.check(qa.lua1('return PP_NS.Economy.balance(PuzzlesPeonsDB)') === balance, 'repair grants no Candles');
+  const cell = qa.homeCell('razorfen_downs');
+  qa.check(cell > 0, 'a veteran past the Scarlet Cathedral can enter the Downs');
+  qa.clickRegion(`${H}.list.cells[${cell}].stagesChip`, 'Razorfen Downs stages');
+  qa.check(qa.lua1(`return ${H}.stagePanel.rows[1].stage.key`) === 'the_gong', 'the first stage is The Gong');
+  qa.check(qa.lua1(`return ${H}.stagePanel.rows[2].start.label:GetText()`) === 'Locked', 'the next stage waits for a clear');
+  qa.clickRegion(`${H}.stagePanel.rows[1].start`, 'The Gong Start');
+  qa.settle();
+  qa.check(qa.lua1('return PuzzlesPeonsDB.run.stage') === 'the_gong', 'the row starts The Gong');
+  qa.lua1(`local ns, r = PP_NS, PuzzlesPeonsDB.run
+    r.floor = 3
+    ns.Run.spawnFloor(r, ns.RNG.new(86), {}, true)
+    r.board = ns.Board.fromRows({"LLFLLI", "DHLNFI", "LFHDIN", "INDHLF", "NDIFHL"})
+    r.status.noSkyfall = { turns = 1 }
+    ns.Screens.battle._sync(false); return 1`);
+  qa.check(qa.lua1(`return ${S}.slots[1].modelKey == "withered_quilguard" and not ${S}.slots[2]:IsShown()`) === true,
+    'the sentry starts alone');
+  const before = pres();
+  exactDrag(qa, [9, 3], 'ring the gong');
+  qa.check(pres() > before, 'the gong arrival played');
+  qa.check(qa.lua1(`return ${S}.slots[2]:IsVisible() and ${S}.slots[2].modelKey`) === 'tuten_kash', "Tuten'kash joins onscreen");
+  qa.check(qa.lua1('return PuzzlesPeonsDB.run.earned.gold') === 200, 'the gong banks 200 gold');
+  qa.reload(cov); qa.open(); qa.settle();
+  qa.check(qa.lua1(`return ${S}.slots[2].modelKey`) === 'tuten_kash', "Tuten'kash is still present after reload");
+  abandonRun(qa);
+  qa.leaveResults('Continue');
+
+  qa.lua1(`local ns, p = PP_NS, PuzzlesPeonsDB.profile
+    p.dungeons.razorfen_downs.clears = 1
+    PP_PROBE.clearStages("razorfen_downs")
+    p.dungeons.uldaman = { unlocked = true, clears = 0 }
+    PP_PROBE.clearStages("uldaman")
+    local r = assert(ns.Game.startRun(ns.db, "uldaman", 86))
+    r.floor = r.floors; ns.Run.spawnFloor(r, ns.RNG.new(86), {}, true)
+    r.enemies[1].cd = 99
+    ns.UI.Show("battle"); return 1`);
+  qa.settle();
+  const awaken = (hp, label) => {
+    qa.lua1(`local ns, r = PP_NS, PuzzlesPeonsDB.run
+      r.enemies[1].hp = r.enemies[1].maxHp * ${hp}
+      r.board = ns.Board.fromRows({"FINLDH", "DHLNFI", "LFHDIN", "INDHLF", "NDIFHL"})
+      ns.Screens.battle._sync(false); return 1`);
+    const count = pres();
+    exactDrag(qa, [1, 2], label);
+    qa.check(pres() > count, `${label} played`);
+  };
+  awaken(0.69, 'Stone Guardian wakes');
+  qa.check(qa.lua1(`return ${S}.slots[2]:IsVisible() and ${S}.slots[2].modelKey`) === 'stone_guardian', 'the first guardian fills slot 2');
+  awaken(0.34, 'Stone Steward wakes');
+  qa.check(qa.lua1(`return ${S}.slots[3]:IsVisible() and ${S}.slots[3].modelKey`) === 'stone_steward', 'the second guardian fills slot 3');
+  qa.checkIdle('Uldaman with both guardians');
+};
+scenario('downs86', 'the v13 chain repair, gong bonus and both guardians through battle presentation', (ctx) => downsUldamanScenario(ctx, 1));
+scenario('downs86Small', 'the same at UI scale 0.64', (ctx) => downsUldamanScenario(ctx, 0.64));
+
+// ---- Wave 9, Tomes of Knowledge (#87) through the real UI: Team's Upgrades opens the Tomes panel; a bench creature is fed one
+// tome and then as many as it can use through the buttons, a creature at its cap refuses, the Scribe turns essences into a Minor
+// Tome and spends the week's stock, the Quartermaster lists the veteran stock locked by rank and sells it, and a bounty poster
+// names its tome. Every line fits its box.
+const tomesScenario = (ctx, scale) => {
+  const qa = ctx.make({ seed: 8710 + (scale === 1 ? 0 : 1), uiScale: scale, anim: 'minimal', serverTime: LEDGER_T0 });
+  qa.chooseStarter('murloc'); openFeatures(qa);
+  const TP = `${TEAMS}.tomesPanel`, UP = `${TEAMS}.upgradePanel`;
+  const items = () => qa.lua1(`local p = PuzzlesPeonsDB.profile; return (p.items.tome_minor or 0) .. "," .. (p.items.tome_greater or 0) .. "," .. (p.items.tome_grand or 0)`);
+  const fits = (expr) => qa.lua1(`local t = ${expr}; return t:GetStringWidth() <= t:GetWidth() + 1 and t:GetStringHeight() <= t:GetHeight() + 1`) === true;
+  const msg = () => plain(qa.lua1(`return ${TP}.message.text and ${TP}.message.text:GetText() or ""`));
+  const uid = qa.lua1(`local p = PuzzlesPeonsDB.profile; p.tutorial.drag = true
+    local uid = PP_PROBE.give("harvest_golem", 5); local e = p.collection[uid]; e.level = 5; e.xp = 0
+    p.adventurerRank = { xp = PP_NS.Rank.threshold(50), rest = 0 }
+    p.items.tome_minor, p.items.tome_greater, p.items.tome_grand = 5, 2, 1
+    p.items.fire_essence, p.items.holy_essence = 12, 80
+    return uid`);
+  qa.lua1(`PP_NS.UI.Show("team", ${uid}); return 1`);
+  qa.advance(300);
+  qa.clickRegion(`${TEAMS}.upgrades`, 'Upgrades');
+  qa.check(qa.lua1(`return ${UP}:IsShown()`) === true, 'Upgrades opens for a creature on the bench');
+  qa.check(plain(qa.lua1(`return ${UP}.tomes.label:GetText()`)) === 'Tomes (8)', 'the Tomes button names how many are held');
+  qa.hoverRegion(`${UP}.tomes`);
+  qa.check(qa.tip().includes('80,000 XP'), `its tooltip totals the XP (${qa.tip().slice(0, 90)})`);
+  qa.unhover();
+  qa.clickRegion(`${UP}.tomes`, 'Tomes');
+  qa.check(qa.lua1(`return ${TP}:IsShown()`) === true && qa.exact('Tomes of Knowledge').length > 0, 'the Tomes panel opens');
+  const cap = qa.lua1(`return PP_NS.Progression.levelCap(PuzzlesPeonsDB.profile.collection[${uid}])`);
+  const summary = () => plain(qa.lua1(`return ${TP}.summary:GetText()`));
+  qa.check(summary().startsWith(`Harvest Golem   Level 5 / ${cap}`), `the panel names the creature and its level (${summary()})`);
+  qa.check(fits(`${TP}.summary`), 'the summary fits');
+  for (let i = 1; i <= 3; i++) {
+    qa.check(qa.lua1(`local r = ${TP}.rows[${i}]; local room = r.feedOne:GetLeft() - r:GetLeft() - 42
+      return r.name:GetStringWidth() < room and r.detail:GetStringWidth() < room`) === true, `row ${i}'s text clears its buttons`);
+  }
+  qa.check(plain(qa.lua1(`return ${TP}.rows[2].detail:GetText()`)) === '10,000 XP   |   2 held', 'a row names the XP and how many are held');
+  qa.hoverRegion(`${TP}.rows[1].feedOne`);
+  qa.check(qa.tip().includes('+2,000 XP'), `Feed 1's tooltip quotes the XP (${qa.tip().slice(0, 80)})`);
+  qa.unhover();
+  // Feed one Minor Tome: 2,000 XP is more than the early table's first eight levels (1,820) at level 5.
+  qa.clickRegion(`${TP}.rows[1].feedOne`, 'Feed 1 Minor Tome');
+  const lvl = () => qa.lua1(`return PuzzlesPeonsDB.profile.collection[${uid}].level`);
+  qa.check(items() === '4,2,1' && lvl() > 5, `one Minor Tome is spent and the bench creature levels up (${items()}, level ${lvl()})`);
+  qa.check(/^Fed a Minor Tome\. Level 5 to \d+\.$/.test(msg()), `the message says what happened (${msg()})`);
+  // Feed max Greater Tomes: only as many as the creature can use.
+  const toCap = () => qa.lua1(`return PP_NS.Tomes.xpToCap(PuzzlesPeonsDB.profile.collection[${uid}])`);
+  const before = toCap();
+  qa.clickRegion(`${TP}.rows[2].feedAll`, 'Feed max Greater Tomes');
+  qa.check(items() === '4,0,1' && toCap() === before - 20000, `Feed max spends both Greater Tomes (${items()})`);
+  // A creature at its cap takes none, and says so.
+  qa.lua1(`local e = PuzzlesPeonsDB.profile.collection[${uid}]; e.level = PP_NS.Progression.levelCap(e); e.xp = 0; ${TP}:Refresh(); return 1`);
+  qa.check(qa.lua1(`return ${TP}.rows[3].feedOne:IsOn()`) === false && /At its level cap/.test(summary()), 'at its cap the buttons are off and the summary says why');
+  qa.clickRegion(`${TP}.rows[3].feedOne`, 'Feed a Grand Tome at the cap');
+  qa.check(items() === '4,0,1' && /level cap/.test(msg()), `a creature at its cap spends nothing (${msg()})`);
+  qa.lua1(`local e = PuzzlesPeonsDB.profile.collection[${uid}]; e.level = 12; e.xp = 0; ${TP}:Refresh(); return 1`);
+  qa.clickRegion(`${TP}.rows[3].feedOne`, 'Feed a Grand Tome');
+  qa.check(items() === '4,0,0' && lvl() > 12, `a Grand Tome is fed to a level 12 creature (${items()}, level ${lvl()})`);
+  // The Scribe: 80 holy essences make Minor Tomes (25 each, three a week).
+  qa.check(fits(`${TP}.scribeText`), `the Scribe's text fits (${plain(qa.lua1(`return ${TP}.scribeText:GetText()`)).replace(/\n/g, ' / ')})`);
+  qa.clickRegion(`${TP}.scribeOne`, 'Scribe 1');
+  qa.check(qa.lua1(`local p = PuzzlesPeonsDB.profile; return p.items.holy_essence .. "," .. p.items.tome_minor`) === '55,5', 'the Scribe turns 25 holy essences into a Minor Tome');
+  qa.clickRegion(`${TP}.scribeAll`, 'Scribe max');
+  qa.check(qa.lua1(`local p = PuzzlesPeonsDB.profile; return p.items.holy_essence .. "," .. p.items.tome_minor`) === '5,7', 'Scribe max makes what the week allows (two more)');
+  qa.check(qa.lua1(`return ${TP}.scribeOne:IsOn()`) === false && /ink is spent/.test(plain(qa.lua1(`return ${TP}.message.text and ${TP}.message.text:GetText() or ""`)) + plain(qa.lua1(`return PP_NS.UI.Data.scribe().reason`))), 'with the week used up the Scribe is off and says why');
+  qa.hoverSweep(); qa.unhover();
+  qa.clickRegion(`${TP}.done`, 'Done');
+  qa.clickRegion(`${UP}.done`, 'Done');
+  // Reload keeps it all.
+  qa.reload(); qa.open();
+  qa.check(items() === '7,0,0' && qa.lua1(`return PuzzlesPeonsDB.profile.scribed.count`) === 3, "tomes and the Scribe's week survive a reload");
+  // The Quartermaster: the veteran stock, locked by rank, then sold.
+  qa.lua1(`local p = PuzzlesPeonsDB.profile; p.commendations = 1000; p.adventurerRank = { xp = PP_NS.Rank.threshold(60), rest = 0 }
+    p.tutorial.open_quartermaster = true; p.tutorial.hint_quartermaster = true; p.tutorial.seen_quartermaster = true; return 1`);
+  toHome(qa);
+  qa.mustClickText('Recruit'); qa.advance(200);
+  qa.mustClickText('Quartermaster'); qa.advance(300);
+  qa.check(qa.containing('Veteran stock').length > 0, 'the Quartermaster lists the veteran stock under its own heading');
+  // The list scrolls: wheel down until the row is on screen.
+  const row = (key) => {
+    for (let k = 0; k < 8 && !shopCell(qa, key); k++) qa.wheel(`${RECRUIT}.shop`, -1, 1);
+    return plain(shopRowText(qa, key));
+  };
+  qa.check(/^Grand Tome of Knowledge \| You have 0\. Opens at Rank 70 \|/.test(row('tome_grand')) && /true$/.test(row('tome_grand')), `the Grand Tome row is locked by rank (${row('tome_grand')})`);
+  qa.check(/^Greater Tome of Knowledge \| You have 0\. 10,000 XP \| 1 of 1 left \| 100 Commendations \| false$/.test(row('tome_greater')), `the Greater Tome row (${row('tome_greater')})`);
+  qa.check(/^Minor Tome of Knowledge \| You have 7\. 2,000 XP \| 3 of 3 left \| 20 Commendations \| false$/.test(row('tome_minor')), `the Minor Tome row (${row('tome_minor')})`);
+  qa.check(shopBuy(qa, 'tome_minor') && qa.lua1('return PuzzlesPeonsDB.profile.commendations') === 980 && itemCount(qa, 'tome_minor') === 8, 'a Minor Tome costs 20 Commendations');
+  qa.check(/2 of 3 left/.test(row('tome_minor')), 'the stock row counts down');
+  for (let i = 0; i < 2; i++) shopBuy(qa, 'tome_minor');
+  qa.check(/0 of 3 left/.test(row('tome_minor')) && /true$/.test(row('tome_minor')), "the week's stock runs out and the row turns off");
+  qa.hoverSweep(); qa.unhover();
+  // The bounty poster names its tome.
+  qa.lua1('PP_NS.Bounties.board(PuzzlesPeonsDB, PP_NS.UI.Data.clock()); return 1');
+  qa.mustClickText('Dungeons'); qa.mustClickText('Bounties'); qa.advance(300);
+  qa.check(qa.containing('2 materials  Tome').length > 0, 'a bounty poster names its Minor Tome from rank 50');
+  // Results lists a drop as a tome, two of a kind folded into one line.
+  qa.lua1(`local p = PuzzlesPeonsDB.profile
+    p.dungeons.gnomeregan = { unlocked = true, clears = 1 }; PP_NS.Stages.markCleared(p.dungeons.gnomeregan, "gnomeregan")
+    assert(PP_NS.Game.startRun(PuzzlesPeonsDB, "gnomeregan", 4410))
+    PuzzlesPeonsDB.run.earned.items = { "tome_greater", "tome_greater", "fire_essence" }
+    PP_NS.Game._finishRun(PuzzlesPeonsDB, "victory", {}, { now = PP_NS.UI.Data.clock() })
+    PP_NS.UI.Show("results"); return 1`);
+  qa.advance(9000);
+  qa.check(qa.exact('Tome: Greater Tome of Knowledge x2').length > 0, 'Results names two dropped tomes in one line (not as a trophy)');
+  qa.check(qa.containing('Trophy: Greater Tome').length === 0, 'a tome is not a trophy');
+  qa.leaveResults('Continue');
+  toHome(qa);
+  qa.checkIdle('home after the tomes');
+  qa.harvest('tomes');
+};
+scenario('tomes87', 'TOMES OF KNOWLEDGE (#87) through the real UI: Upgrades opens the Tomes panel, a bench creature is fed one tome and then all it can use, a creature at its cap refuses, the Scribe makes Minor Tomes from essences, the Quartermaster lists the rank-gated veteran stock and sells it by the week, and a bounty poster names its tome', (ctx) => tomesScenario(ctx, 1));
+scenario('tomes87Small', 'the same at UI scale 0.64', (ctx) => tomesScenario(ctx, 0.64));
+
+
+// ---- Zones for levels 25 to 40 (#88): Hillsbrad, Arathi and Stranglethorn (Eastern Kingdoms), the Stonetalon Mountains,
+// Ashenvale and Thousand Needles (Kalimdor). They open after the Stockade, the Kraul and Gnomeregan (Core/Zones.lua reads
+// the clears; nothing is written). A stage played by the bot pays its Candle; the Gurubashi Arena is four boss fights and
+// the Shimmering Flats marks the starting line before the first move.
+scenario('zones88', 'ZONES 25-40 (#88) through the real UI: the six zones open after the Stockade, the Kraul and Gnomeregan, a Hillsbrad stage won by the bot pays its Candle and names its stage, the arena is four boss fights and the race marks the start orb on turn one', (ctx) => {
+  const qa = ctx.make({ seed: 8808, uiScale: 1, anim: 'minimal' });
+  qa.chooseStarter('murloc');
+  setupTeam(qa, ['murloc_tidecaller', 'murloc_oracle', 'murloc_forager', 'murloc_coastrunner', 'water_elemental'], 30,
+    `PP_PROBE.setLevels(99); p.tutorial.helperHint = true
+     for _, k in ipairs({ "elwynn", "westfall", "ragefire", "deadmines", "shadowfang", "wailing_caverns", "blackfathom" }) do
+       p.dungeons[k] = { unlocked = true, clears = 1 }; PP_NS.Stages.markCleared(p.dungeons[k], k) end
+     p.dungeons.stockade, p.dungeons.razorfen_kraul, p.dungeons.gnomeregan = { unlocked = true, clears = 0 }, nil, nil
+     PP_NS.Profile.repair(p)`);
+  toHome(qa);
+  const NEW = ['hillsbrad', 'arathi', 'stranglethorn', 'stonetalon', 'ashenvale', 'thousand_needles'];
+  const open = () => qa.lua1(`local out = {} for _, z in ipairs({ "${NEW.join('", "')}" }) do
+    if PP_NS.Profile.isUnlocked(PuzzlesPeonsDB.profile, z) then out[#out + 1] = z end end return table.concat(out, ",")`);
+  qa.check(open() === '', `before the Stockade no new zone is open (${open()})`);
+  // The chain's next three clears open two zones each.
+  for (const [k, want] of [['stockade', 'hillsbrad,stonetalon'], ['razorfen_kraul', 'ashenvale,thousand_needles'], ['gnomeregan', 'arathi,stranglethorn']]) {
+    const got = qa.lua1(`local ns, db = PP_NS, PuzzlesPeonsDB
+      db.profile.dungeons["${k}"] = db.profile.dungeons["${k}"] or { clears = 0 }
+      db.profile.dungeons["${k}"].unlocked = true; ns.Stages.markCleared(db.profile.dungeons["${k}"], "${k}")
+      assert(ns.Game.startRun(db, "${k}", 8801))
+      while db.run do
+        for i, e in ipairs(db.run.enemies) do if not e.dead then if i == 1 then e.hp, e.def = 1, 0; e.recruit = nil else e.dead, e.hp = true, 0 end end end
+        db.run.board = ns.Board.fromRows(ns.Dungeons.elwynn.tutorial.board); db.run.startCell = nil
+        ns.Game.submitMove(db, ns.Dungeons.elwynn.tutorial.path)
+      end
+      local z = db.lastResult.unlockedZones; ns.Game.ackResult(db)
+      return z and table.concat(z, ",") or ""`);
+    qa.check(got === want, `the ${k} clear opens ${want} (${got})`);
+  }
+  qa.check(open() === NEW.join(','), `all six are open (${open()})`);
+  qa.check(qa.lua1('return PuzzlesPeonsDB.profile.dungeons.hillsbrad == nil') === true, 'opening wrote nothing to the save');
+  qa.reload(cov); qa.open(); qa.settle();
+  toHome(qa);
+  // Hillsbrad's first stage from its card, played by the bot.
+  const H = 'PP_PROBE.screens.home';
+  qa.lua1(`${H}:ShowCard("hillsbrad"); return 1`);
+  qa.advance(300);
+  qa.startDungeon('hillsbrad');
+  qa.advance(1500);
+  qa.check(qa.lua1('return PuzzlesPeonsDB.run and PuzzlesPeonsDB.run.stage') === 'eastern_strand', 'the card starts the Eastern Strand');
+  qa.check(qa.containing('Hillsbrad Foothills: The Eastern Strand').length > 0, 'the battle header names the stage');
+  const r = qa.playRun({ stats: ctx.stats });
+  qa.check(r.result === 'victory', `the Eastern Strand won in ${r.moves} moves`);
+  qa.check(qa.lua1(`local res = PuzzlesPeonsDB.lastResult
+    for _, g in ipairs(res.currency and res.currency.grants or {}) do
+      if g.source == "firstClear" then return res.unlockedStage == "dun_garok" and g.amount == 1 end
+    end return false`) === true, 'the win pays 1 Candle and opens Dun Garok');
+  qa.leaveResults('Continue');
+  // The Gurubashi Arena: Stranglethorn's last stage, four boss fights.
+  qa.lua1('PP_PROBE.clearStages("stranglethorn"); PP_NS.UI.Refresh(); return 1');
+  qa.lua1(`${H}:ShowCard("stranglethorn"); return 1`);
+  qa.advance(300);
+  qa.startDungeon('stranglethorn');
+  qa.advance(1500);
+  qa.check(qa.containing('Stranglethorn Vale: Gurubashi Arena').length > 0 || qa.containing('Gurubashi Arena').length > 0, 'the battle header names the arena');
+  qa.check(qa.lua1('local r = PuzzlesPeonsDB.run; local n = 0; for _, f in ipairs(r.floorDefs or PP_NS.Stages.main("stranglethorn").floors) do if f.boss then n = n + 1 end end return n') === 4, 'four boss floors');
+  qa.lua1('PP_NS.Game.abandonRun(PuzzlesPeonsDB); PP_NS.Game.ackResult(PuzzlesPeonsDB); PP_NS.UI.Show("home"); return 1');
+  toHome(qa);
+  // The Shimmering Flats: the pit crew mark the starting line before the first move.
+  qa.lua1('PP_PROBE.clearStages("thousand_needles"); PP_NS.UI.Refresh(); return 1');
+  qa.lua1(`${H}:ShowCard("thousand_needles"); return 1`);
+  qa.advance(300);
+  qa.startDungeon('thousand_needles');
+  qa.advance(2000);
+  qa.check(qa.containing('The Shimmering Flats').length > 0, 'the battle header names the Shimmering Flats');
+  qa.check(qa.lua1('return PuzzlesPeonsDB.run.startCell or 0') > 0, 'the start orb is marked on turn one');
+  const r2 = qa.playRun({ stats: ctx.stats });
+  qa.check(r2.result === 'victory', `the race won in ${r2.moves} moves`);
+  qa.leaveResults('Continue');
+  qa.checkIdle('home idle after the zones for 25 to 40');
+  ctx.info.push(`#88: the Eastern Strand ${r.moves} moves, the Shimmering Flats ${r2.moves}`);
+});
 
 const finish = () => {
   console.log('\n== coverage (presented in full / committed)');

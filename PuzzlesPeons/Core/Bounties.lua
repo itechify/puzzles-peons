@@ -120,8 +120,11 @@ local function advance(db, row, spec, progress, events, now, reward)
     reward.gold = reward.gold + Bounties.GOLD
     for _ = 1, mats do reward.items[#reward.items + 1] = item end
   end
+  -- #87: from rank 20, a Minor Tome for each poster and a Greater Tome for the last of the three (Core/Tomes.lua).
+  local tomes = ns.Tomes and ns.Tomes.bountyPrizes(db, db.profile.bounties) or {}
+  if reward then for _, key in ipairs(tomes) do reward.items[#reward.items + 1] = key end end
   events[#events + 1] = { type = "bounty", id = row.id, gold = Bounties.GOLD, idols = 0, item = mats > 0 and item or nil,
-    materials = mats }
+    materials = mats, tomes = #tomes > 0 and tomes or nil }
   local clock = { now = type(now) == "table" and now.now or now, weekEnds = db.profile.bounties.ends }
   for _, ev in ipairs(ns.Economy.earn(db, "bounty", "bounty:" .. row.id, clock, { detail = row.id })) do
     events[#events + 1] = ev

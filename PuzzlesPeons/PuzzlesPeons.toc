@@ -42,6 +42,8 @@ Core\Latent.lua
 Core\Awoken.lua
 # #74: release and the Quartermaster
 Core\Commendations.lua
+# #87: Tomes of Knowledge (XP fodder), the Scribe, and their drops
+Core\Tomes.lua
 # #67: the daily dungeons (Elemental Invasions, the Vault, the Faire)
 Core\Daily.lua
 # #70: zones, optional stage chains beside the dungeon chain (the contract is in Core/Zones.lua)
@@ -63,14 +65,21 @@ Content\ActiveFx.lua
 Content\Enemies.lua
 Content\Dungeons.lua
 Content\Items.lua
+Content\Tomes.lua
 Content\RagefireStockade.lua
 Content\Zones.lua
 Content\ZonesB.lua
 Content\WailingCaverns.lua
 Content\Kalimdor.lua
+# #85: the Scarlet Monastery, four chain dungeons after Gnomeregan
+Content\ScarletMonastery.lua
+# #88: the zones for levels 25 to 40 (Eastern Kingdoms, then Kalimdor)
+Content\ZonesC.lua
+Content\ZonesD.lua
 Content\Events.lua
 Content\TeamBadges.lua
 Content\Evolutions.lua
+Content\DownsUldaman.lua
 Content\EvolutionSkills.lua
 Content\Shop.lua
 Content\Quartermaster.lua
@@ -109,6 +118,7 @@ UI\Data\Features.lua
 UI\HelperNet.lua
 UI\Data\Shop.lua
 UI\Data\Commendations.lua
+UI\Data\Tomes.lua
 UI\Sequencer.lua
 UI\Sound.lua
 UI\OrbArt.lua
@@ -138,6 +148,7 @@ UI\Screens\Home\Friends.lua
 UI\Screens\Home\Screen.lua
 UI\Screens\Bounties.lua
 UI\Screens\Starter.lua
+UI\Screens\TeamTomes.lua
 UI\Screens\TeamUpgrades.lua
 UI\Screens\TeamTactics.lua
 UI\Screens\TeamLatents.lua
@@ -160,6 +171,7 @@ UI\Screens\Battle\Walk.lua
 UI\Screens\Battle\Present.lua
 UI\Screens\Battle\PresentFlow.lua
 UI\Screens\Battle\Naralex.lua
+UI\Screens\Battle\Scarlet.lua
 UI\Screens\Battle\Board.lua
 UI\Screens\Battle\Continue.lua
 UI\Screens\Battle\Screen.lua

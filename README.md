@@ -8,14 +8,18 @@ across the board. Every orb it passes swaps along the way, and matches, cascades
 
 ## What is in it
 
-- Ten dungeons: Elwynn Forest (Hogger), Westfall (Foe Reaper 4000), Ragefire Chasm (the Searing Blade cult and
+- Sixteen dungeons: Elwynn Forest (Hogger), Westfall (Foe Reaper 4000), Ragefire Chasm (the Searing Blade cult and
   Taragaman the Hungerer), the Deadmines (Rhahk'Zor, Gilnid, Edwin VanCleef), Shadowfang Keep (Arugal and his curses),
   Wailing Caverns (druids who turn into serpents, and a song that wakes Naralex), Blackfathom Deeps (water that rises around your orbs), the Stockade (a prison riot whose cell doors lock your orbs),
-  Razorfen Kraul (quilboar who wall off your drag path with thorns) and Gnomeregan (bombs that tick down on your board).
-  Each one you beat opens the next.
-- Seven zones beside the dungeons. In the Eastern Kingdoms, Loch Modan and Silverpine Forest open after Elwynn Forest, Redridge Mountains after
-  Ragefire Chasm, and Duskwood and the Wetlands after the Deadmines. In Kalimdor, Durotar opens after Elwynn Forest and the
-  Barrens after Westfall. Each is a short chain of stages through the zone's places, with a named rare or quest boss at the end of
+  Razorfen Kraul (quilboar who wall off your drag path with thorns), Gnomeregan (bombs that tick down on your board), the
+  Scarlet Monastery's four wings (the Graveyard, the Library, the Armory and the Cathedral, where zealots hit harder side by
+  side and Whitemane raises Mograine if you let her), Razorfen Downs (ring the gong with Holy orbs to call Tuten'kash early)
+  and Uldaman (Archaedas wakes his stone guardians as he weakens). Each one you beat opens the next.
+- Thirteen zones beside the dungeons. In the Eastern Kingdoms, Loch Modan and Silverpine Forest open after Elwynn Forest, Redridge Mountains after
+  Ragefire Chasm, Duskwood and the Wetlands after the Deadmines, Hillsbrad Foothills after the Stockade, and the Arathi
+  Highlands and Stranglethorn Vale (ending in the Gurubashi Arena) after Gnomeregan. In Kalimdor, Durotar opens after Elwynn
+  Forest, the Barrens after Westfall, the Stonetalon Mountains after the Stockade, and Ashenvale and Thousand Needles (ending
+  in the race on the Shimmering Flats) after Razorfen Kraul. Each is a short chain of stages through the zone's places, with a named rare or quest boss at the end of
   every stage. They are optional and never hold the dungeons back, and Home lists them under a heading for each continent.
 - The Proving Grounds: a scored dungeon that opens after Shadowfang Keep. Every win earns a rank from C to S, and a new
   best score pays a Candle once a week.
@@ -31,6 +35,8 @@ across the board. Every orb it passes swaps along the way, and matches, cascades
 - Recruitment contracts (after Westfall) let you pick the creature you want. Win runs to complete it, with no luck needed.
 - Medals for each dungeon (Cleared, Swift, Restricted and Heroic) pay gold and count toward your contract.
 - Camp XP: creatures left off your team still earn a share of every run, so your bench keeps up.
+- Tomes of Knowledge: from Adventurer Rank 50, the Darkmoon Faire, bounties, the Quartermaster and the Scribe give tomes you
+  can feed to any creature for XP, and late dungeons sometimes drop one.
 - Supplies: potions you buy with gold and bring on a run. Using one costs no turn.
 - Candles: a second currency you earn by playing WoW. Kills that give experience, quests, new levels and areas fill a meter,
   and dungeon bosses, raid bosses and battlegrounds pay at once. First clears, medals and your first win each day pay too.

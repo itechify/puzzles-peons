@@ -32,7 +32,8 @@ function D.bounties()
         or ("Restricted: " .. medal.text)
     end
     rows[i] = { title = title, text = text, icon = ns.Theme.Icon(icon), done = row.progress >= spec.need,
-      progress = fmt(row.progress) .. " / " .. fmt(spec.need) }
+      progress = fmt(row.progress) .. " / " .. fmt(spec.need),
+      tomes = ns.Tomes and ns.Tomes.isOpen(ns.db.profile) or nil }
   end
   local left = math.max(0, board.ends - now.now)
   local duration = left >= 86400 and (fmt(math.floor(left / 86400)) .. "d " .. fmt(math.floor(left / 3600) % 24) .. "h")

@@ -79,6 +79,15 @@ local FEATURES = {
     hint = "New: awakenings unlock one at a time. Use an Idol of Awakening in Upgrades, or recruit a duplicate.",
     icon = "evolution",
   },
+  -- #87: Tomes of Knowledge, fed in Upgrades. Opens with the first tome held, or with Adventurer Rank 20 (the Scribe, the
+  -- bounty prizes and the Quartermaster's first tier all open there), whichever comes first.
+  tomes = {
+    core = function() return ns.Tomes ~= nil and ns.Game.feedTomes ~= nil end,
+    ready = function(p) return anyItem(p, "tome") or ns.Tomes.isOpen(p) end,
+    used = function() return false end,
+    hint = "New: Tomes of Knowledge. Feed them to any creature in Upgrades, bench included.",
+    icon = "chest",
+  },
   latents = {
     core = function() return ns.Latent ~= nil and ns.LatentOrder ~= nil end,
     ready = function(p) return anyItem(p, "latent") end,
@@ -88,7 +97,7 @@ local FEATURES = {
   },
 }
 -- The order the hints queue in when several open at once (one shows at a time, after the helper hint).
-D.FEATURE_ORDER = { "badges", "upgrades", "awaken", "latents", "assists" }
+D.FEATURE_ORDER = { "badges", "upgrades", "awaken", "latents", "assists", "tomes" }
 
 local function flags(p)
   if type(p.tutorial) ~= "table" then p.tutorial = {} end

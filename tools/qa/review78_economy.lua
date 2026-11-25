@@ -68,6 +68,29 @@ local QUIET = os.getenv("QUIET") == "1"
 local SINKS = os.getenv("SINKS") == "1"
 -- GUIDED=1 (wave 8): the player who only follows the Next line (chooseGuided below).
 local GUIDED = os.getenv("GUIDED") == "1"
+-- TOMES (wave 9, #87): 1 (the default) is the player who feeds every Tome of Knowledge they hold to the team member furthest
+-- behind (the most the tomes can shorten the chain: they never go to the bench), spends Commendations on the Quartermaster's
+-- tome stock each session after the two stock recruits, and has the Scribe make what the week allows. TOMES=0 plays the player
+-- of wave 8, who ignores them (the tables of before #87 are reproduced byte for byte). TOMES=bench feeds the bench instead:
+-- the most-behind creature outside the team, to see what the tomes buy a new recruit.
+local TOMES_MODE = os.getenv("TOMES") or "1"
+local TOMES = TOMES_MODE ~= "0"
+-- ONLY="faire,bounty" keeps just those tome sources on (faire, bounty, qm, scribe, drop; "all" is the default), to see which one
+-- moves a row of the hour table.
+local ONLY = os.getenv("ONLY")
+if ONLY and ONLY ~= "all" and ns.Tomes then
+  local on = {}
+  for k in ONLY:gmatch("[%a]+") do on[k] = true end
+  if not on.faire then ns.Tomes.FAIRE_PRIZE, ns.Tomes.FAIRE_WEEK_PRIZE = {}, {} end
+  if not on.drop then ns.Tomes.DROP_CHANCE = 0 end
+  if not on.scribe then ns.Tomes.SCRIBE_WEEKLY = 0 end
+  if not on.bounty then ns.Tomes.bountyPrizes = function() return {} end end
+  if not on.qm then
+    local keep = {}
+    for _, r in ipairs(ns.Quartermaster.permanent) do if r.kind ~= "tome" then keep[#keep + 1] = r end end
+    ns.Quartermaster.permanent = keep
+  end
+end
 
 ------------------------------------------------------------------------ the sim's bot (tools/sim/sim.lua)
 local DIRS = { { -1, -1 }, { 0, -1 }, { 1, -1 }, { -1, 0 }, { 1, 0 }, { -1, 1 }, { 0, 1 }, { 1, 1 } }
@@ -250,6 +273,24 @@ local clearedAt = {}  -- [dungeon] = play hours at its main stage's first clear
 local awakenedAt, cappedAt, breakableAt
 local arrivals = {}
 
+-- Tomes (#87): what came in by source and what was fed, counted by wrapping the core calls (the core is untouched).
+local tomeIn = { drop = { n = 0, xp = 0 }, faire = { n = 0, xp = 0 }, bounty = { n = 0, xp = 0 }, quartermaster = { n = 0, xp = 0 },
+  scribe = { n = 0, xp = 0 } }
+local tomeFed = { n = 0, xp = 0, levels = 0, wasted = 0, benchLevels = 0 }
+local function countTomes(src, keys)
+  for _, k in ipairs(keys or {}) do
+    local t = tomeIn[src]
+    t.n, t.xp = t.n + 1, t.xp + ns.Tomes.xp(k)
+  end
+  return keys
+end
+if ns.Tomes then
+  local roll, faire, bounty = ns.Tomes.roll, ns.Tomes.faireItems, ns.Tomes.bountyPrizes
+  ns.Tomes.roll = function(run) local k = roll(run); if k then countTomes("drop", { k }) end return k end
+  ns.Tomes.faireItems = function(d, run) return countTomes("faire", faire(d, run)) end
+  ns.Tomes.bountyPrizes = function(d, b) return countTomes("bounty", bounty(d, b)) end
+end
+
 local function teamLevel()
   local p = db.profile
   local sum, n = 0, 0
@@ -284,9 +325,46 @@ local function helperFor(dungeonKey, heroic)
   return best
 end
 
+-- Tomes of Knowledge (#87, TOMES): feed every tome held to the creature furthest behind, the team member (TOMES=1) or the
+-- most-behind creature outside the team that is not at its cap (TOMES=bench). The largest tome that does not overshoot the
+-- cap first, else the smallest held.
+local function feedTomes()
+  if not TOMES or not ns.Tomes then return end
+  local p = db.profile
+  for _ = 1, 200 do
+    local team = onTeam()
+    local low, lowUid
+    for uid, e in pairs(p.collection) do
+      local inTeam = team[uid] ~= nil
+      if ns.Creatures[e.key] and e.level < ns.Progression.levelCap(e) and (TOMES_MODE == "bench") ~= inTeam
+        and (not low or e.level < low or (e.level == low and uid < lowUid)) then low, lowUid = e.level, uid end
+    end
+    if not lowUid then return end
+    local e = p.collection[lowUid]
+    local toCap = ns.Tomes.xpToCap(e)
+    local pick
+    for i = #ns.TomeOrder, 1, -1 do
+      local key = ns.TomeOrder[i]
+      if ns.Tomes.held(p, key) > 0 and ns.Tomes.xp(key) <= toCap then pick = key; break end
+    end
+    if not pick then
+      for _, key in ipairs(ns.TomeOrder) do if ns.Tomes.held(p, key) > 0 then pick = key; break end end
+    end
+    if not pick then return end
+    local each = ns.Tomes.xp(pick)
+    local want = math.max(1, math.min(ns.Tomes.held(p, pick), math.floor(toCap / each)))
+    local ok, evs = Game.feedTomes(db, lowUid, pick, want)
+    if not ok then return end
+    local ev = evs[1]
+    tomeFed.n, tomeFed.xp, tomeFed.levels, tomeFed.wasted = tomeFed.n + ev.count, tomeFed.xp + ev.xp, tomeFed.levels + ev.levels, tomeFed.wasted + ev.wasted
+    if TOMES_MODE == "bench" then tomeFed.benchLevels = tomeFed.benchLevels + ev.levels end
+  end
+end
+
 -- Between runs: everything the policy does on Home, Team and Recruit.
 local function manage(clock, nextLevel)
   local p = db.profile
+  feedTomes()
   -- Contract.
   if Game.contractsUnlocked(db) and not p.contract then
     for _, o in ipairs(Game.contractOptions(db)) do
@@ -347,6 +425,20 @@ local function manage(clock, nextLevel)
       local from = e.key
       local ok = track(db, "evolve", function() return Game.evolve(db, uid) end)
       if ok then stats.evolves = stats.evolves + 1; say("    evolve: " .. from .. " -> " .. e.key) end
+    end
+  end
+  -- #85, the level-30-plus band: once the frontier asks for more than level 30, a team member at its cap gets its limit
+  -- break when it can be paid (gold and its colour's material), before Training. A 2-star capped at 30 otherwise holds the
+  -- team's average under the Scarlet wings for hours. Below that band the model never limit breaks without SINKS, so every
+  -- earlier milestone plays as before.
+  if not SINKS and (nextLevel or 0) > 30 then
+    for s = 1, 5 do
+      local uid = p.teams[p.activeTeam][s]
+      local e = uid and p.collection[uid]
+      if e and e.level >= ns.Progression.levelCap(e) and Game.canLimitBreak(db, uid) then
+        track(db, "limit break", function() return Game.limitBreak(db, uid) end)
+        stats.limit = stats.limit + 1
+      end
     end
   end
   local guard = 0
@@ -461,6 +553,29 @@ local function endSession(clock)
       if ok then stats.bought = stats.bought + 1; say("    quartermaster: bought " .. row.key .. " for " .. row.price) end
     end
   end
+  -- Wave 9 (#87): the veteran stock's tomes, and the Scribe.
+  if TOMES and ns.Tomes then
+    for _ = 1, 60 do
+      local bought
+      rows, week = ns.Commendations.shop(db, clock.now)
+      for i = #rows, 1, -1 do
+        local row = rows[i]
+        if row.kind == "tome" and row.enabled then
+          local ok = track(db, "quartermaster", function() return Game.buyQuartermaster(db, row.key, clock.now, week) end)
+          if ok then countTomes("quartermaster", { row.key }); say("    quartermaster: bought " .. row.key .. " for " .. row.price); bought = true; break end
+        end
+      end
+      if not bought then break end
+    end
+    local q = Game.scribeQuote(db, clock.now)
+    if q.open and q.max > 0 then
+      local ok, evs = Game.scribeTome(db, clock.now, q.max)
+      if ok then
+        for _ = 1, evs[1].count do countTomes("scribe", { "tome_minor" }) end
+        say("    scribe: " .. evs[1].count .. " minor tome(s) for " .. evs[1].essences .. " essences")
+      end
+    end
+  end
 end
 
 -- Why the last choose() left the chain: "behind" (the line's rule), "lost" (it waits half a level after a loss), "done".
@@ -497,8 +612,7 @@ local function choose(clock)
     chain = { dungeon = frontier, stage = ns.Stages.runKey(s), kind = s.main and "chain main" or "chain stage",
       level = s.recommended or 1, id = frontier .. ":" .. tostring(s.key) }
     local lost = blocked[chain.id]
-    -- The rule on the model's own chain stage: the line has no frontier at the end of the chain (a dungeon whose clear
-    -- opens nothing new), and there the model still waits until the team is within a level.
+    -- Use the Next line's level gate, including the last main stage (#86). Keep the fallback for model-only frontiers.
     local far = ctx.frontier and ns.Goals.farBehind(ctx) or (ctx.level < chain.level - 1)
     if not far and not (lost and tl < lost + 0.5) then return chain end
     leaveWhy = far and "behind" or "lost"
@@ -753,14 +867,24 @@ print(string.format("runs %d (%d won, %d lost), %d turns, %.1f turns a run, %.1f
   stats.turns / math.max(1, stats.runs), stats.runs / (playS / 3600)))
 print("chain first clears at: " .. table.concat(milestones, ", "))
 -- #83: the hour table. Each row is the hour its last dungeon's main stage was first cleared ("-" = not within HOURS).
+-- Wave 9 integration: the wave 8 targets (DESIGN.md "A gentle early curve"), which replaced #83's 0-1, 2-3, 4-6, 6-9 and 9-13.
+-- The Deadmines is "about 0.5", accepted at wave 8 for the gentle early game, so it has no range here.
 local HOUR_TARGETS = {
-  { "Elwynn and Westfall", { "elwynn", "westfall" }, 0, 1 },
+  { "Elwynn and Westfall", { "elwynn", "westfall" }, 0, 0.5 },
   { "Ragefire Chasm", { "ragefire" } },
-  { "The Deadmines", { "deadmines" }, 2, 3 },
-  { "Shadowfang Keep", { "shadowfang" }, 4, 6 },
+  { "The Deadmines (about 0.5)", { "deadmines" } },
+  { "Shadowfang Keep", { "shadowfang" }, 3, 4 },
   { "Wailing Caverns", { "wailing_caverns" } },
-  { "Blackfathom Deeps and the Stockade", { "blackfathom", "stockade" }, 6, 9 },
-  { "Gnomeregan and Razorfen Kraul", { "gnomeregan", "razorfen_kraul" }, 9, 13 },
+  { "Blackfathom Deeps and the Stockade", { "blackfathom", "stockade" }, 5, 8 },
+  { "Gnomeregan and Razorfen Kraul", { "gnomeregan", "razorfen_kraul" }, 8, 12 },
+  -- #85: the Scarlet Monastery's wings, the first of the level-30-plus band (wave 9: hours 12 to 16).
+  { "Scarlet Graveyard", { "scarlet_graveyard" } },
+  { "Scarlet Library", { "scarlet_library" } },
+  { "Scarlet Armory", { "scarlet_armory" } },
+  { "Scarlet Cathedral (the four wings)", { "scarlet_graveyard", "scarlet_library", "scarlet_armory", "scarlet_cathedral" }, 12, 16 },
+  -- #86: the target assumes the four Scarlet Monastery wings are in the chain.
+  { "Razorfen Downs", { "razorfen_downs" }, 16, 19 },
+  { "Uldaman", { "uldaman" }, 17, 20 },
 }
 print("hour table (first clear of each main stage, play hours; target from DESIGN.md \"Pacing targets\"):")
 for _, row in ipairs(HOUR_TARGETS) do
@@ -770,7 +894,7 @@ for _, row in ipairs(HOUR_TARGETS) do
     parts[#parts + 1] = h and string.format("%.2f", h) or "-"
     last = (h and last) and math.max(last, h) or nil
   end
-  local target = row[3] and string.format("%d to %d", row[3], row[4]) or ""
+  local target = row[3] and string.format("%g to %g", row[3], row[4]) or ""
   local verdict = ""
   if row[3] and last then verdict = (last >= row[3] and last <= row[4]) and "in" or (last < row[3] and "early" or "late") end
   print(string.format("    %-36s %-14s target %-8s %s", row[1], table.concat(parts, " / "), target, verdict))
@@ -790,6 +914,19 @@ print(string.format("farm runs: %d behind the frontier stage, %d after a loss th
   stats.replayDisagree or 0, stats.behindNoGoal or 0, GUIDED and "; GUIDED: every replay run is the line's" or ""))
 print(string.format("draws %d (%d new, %d duplicates, %d three-star); trains %d; evolves %d; awakenings %d; plus points %d; limit breaks %d; released %d; quartermaster recruits %d, materials %d",
   stats.draws, stats.drawNew, stats.drawDup, stats.three, stats.trains, stats.evolves, stats.awakens, stats.plus, stats.limit, stats.released, stats.bought, stats.qmItems))
+if TOMES and ns.Tomes then
+  local parts, n, xp = {}, 0, 0
+  for _, src in ipairs({ "drop", "faire", "bounty", "quartermaster", "scribe" }) do
+    local t = tomeIn[src]
+    parts[#parts + 1] = string.format("%s %d (%s XP)", src, t.n, ns.Util.fmtThousands(t.xp))
+    n, xp = n + t.n, xp + t.xp
+  end
+  local heldN, heldXp = ns.Tomes.total(db.profile)
+  print(string.format("tomes (%s): earned %d worth %s XP: %s; fed %d for %s XP (%d levels%s, %s XP past the cap); held %d",
+    TOMES_MODE == "bench" and "fed to the bench" or "fed to the team's last", n, ns.Util.fmtThousands(xp), table.concat(parts, ", "),
+    tomeFed.n, ns.Util.fmtThousands(tomeFed.xp), tomeFed.levels, TOMES_MODE == "bench" and ", all on the bench" or "",
+    ns.Util.fmtThousands(tomeFed.wasted), heldN))
+end
 print("")
 for _, m in ipairs(marks) do print(m) end
 print("")

@@ -128,11 +128,11 @@ end
 
 ------------------------------------------------------------------------ the walk between floors (#59)
 
--- Floors whose spec names a boss (Content/Dungeons.lua: { boss = key, ... }).
+-- Floors that open with a boss. The Downs' gong floor plays its own arrival.
 function Pace.bossFloors(def)
   local set = {}
   for i, f in ipairs(type(def) == "table" and def.floors or {}) do
-    if type(f) == "table" and f.boss then set[i] = true end
+    if type(f) == "table" and f.boss and not f.gong then set[i] = true end
   end
   return set
 end

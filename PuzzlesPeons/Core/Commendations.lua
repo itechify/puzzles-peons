@@ -17,11 +17,6 @@ function C.balance(db)
   return balance(db.profile)
 end
 
-function C.repair(profile)
-  local n = balance(profile)
-  profile.commendations = n > 0 and n or nil
-end
-
 local function releaseValue(entry)
   local rarity = ns.Creatures[entry.key].rarity or 1
   local levels = (entry.level or 1) - 1
@@ -126,7 +121,38 @@ local function stock(week)
   return rows
 end
 
-local function check(db, row)
+-- #87: the veteran stock. A row may carry `rank` (the Adventurer Rank that opens it) and `weekly` (how many of it the
+-- Quartermaster sells in a week, counted from the Tuesday reset like the rotation). profile.qmBought = { week, [item] = n }.
+local function boughtThisWeek(p, week, item)
+  local b = p.qmBought
+  return type(b) == "table" and week ~= nil and b.week == week and floor(tonumber(b[item]) or 0) or 0
+end
+local function stockLeft(p, week, row)
+  if not row.weekly then return nil end
+  if not week then return 0 end
+  return math.max(0, row.weekly - boughtThisWeek(p, week, row.item))
+end
+function C.repair(profile)
+  local n = balance(profile)
+  profile.commendations = n > 0 and n or nil
+  local b = profile.qmBought
+  if b ~= nil then
+    local w = type(b) == "table" and tonumber(b.week) or nil
+    if not (w and w == floor(w)) then profile.qmBought = nil
+    else
+      local out = { week = w }
+      for k, v in pairs(b) do
+        local n2 = tonumber(v)
+        if k ~= "week" and type(k) == "string" and n2 and n2 >= 1 and n2 < math.huge then out[k] = floor(n2) end
+      end
+      profile.qmBought = out
+    end
+  end
+end
+
+local function check(db, row, week)
+  if row.rank and ns.Tomes and ns.Tomes.rank(db.profile) < row.rank then return false, "rankLocked" end
+  if row.weekly and stockLeft(db.profile, week, row) < 1 then return false, "quartermasterStock" end
   if row.kind == "creature" then
     -- #73's holiday recruits (`limited`) come only with their event: never for sale, whatever the stock says.
     if not ns.Creatures[row.item] or ns.Creatures[row.item].limited then return false, "unknown" end
@@ -142,11 +168,12 @@ function C.shop(db, now)
   local week = C.week(now)
   local rows = {}
   for _, row in ipairs(stock(week)) do
-    local enabled, reason = check(db, row)
+    local enabled, reason = check(db, row, week)
     local have
     if row.kind ~= "creature" then have = ns.Shop.kind(row.kind).have(db, row) end
     rows[#rows + 1] = { key = row.item, kind = row.kind, price = row.price, have = have,
-      week = row.rotating and week or nil, enabled = enabled, reason = reason }
+      week = row.rotating and week or nil, enabled = enabled, reason = reason,
+      rank = row.rank, weekly = row.weekly, left = stockLeft(db.profile, week, row) }
   end
   return rows, week
 end
@@ -156,7 +183,7 @@ function ns.Game.buyQuartermaster(db, key, now, shownWeek)
   for _, row in ipairs(stock(week)) do
     if row.item == key then
       if row.rotating and shownWeek ~= week then return false, "quartermasterRotated" end
-      local ok, why = check(db, row)
+      local ok, why = check(db, row, week)
       if not ok then return false, why end
       local uid
       if row.kind == "creature" then
@@ -165,6 +192,11 @@ function ns.Game.buyQuartermaster(db, key, now, shownWeek)
         ns.Shop.kind(row.kind).grant(db, row)
       end
       db.profile.commendations = C.balance(db) - row.price
+      if row.weekly and week then
+        local b = db.profile.qmBought
+        if type(b) ~= "table" or b.week ~= week then b = { week = week }; db.profile.qmBought = b end
+        b[row.item] = boughtThisWeek(db.profile, week, row.item) + 1
+      end
       return true, { { type = "quartermasterBuy", key = key, kind = row.kind, uid = uid,
         price = row.price, balance = db.profile.commendations } }
     end

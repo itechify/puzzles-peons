@@ -256,6 +256,12 @@ newer build keeps its version and only gets what this build needs repaired. A sh
   else. v11 keeps its original successor for the Stockade (`gnomeregan`, hard-coded), so a pre-v11 save still gets the
   Stockade from an open Gnomeregan. Wave 7 runs both: a v11 save past Shadowfang and the Stockade finds Wailing Caverns
   (v12) and the Kraul (repair) open at their first stages (`tests/wave7_chain_test.lua`, `tools/qa/oldsaves.mjs` case `kraul`).
+- No bump (#85): the Scarlet Monastery's Graveyard follows Gnomeregan. `Profile.repair` gives a profile with a Gnomeregan
+  clear `{ unlocked = true, clears = 0 }` for it, and nothing else; the other wings open through the chain.
+- No bump (#86): `Profile.repair` reads each chain dungeon's `unlock` and opens Razorfen Downs or Uldaman at its first stage
+  for a profile whose predecessor has a clear. Wave 9 order: Gnomeregan, the four Scarlet wings (11 to 14), the Downs (15),
+  Uldaman (16), the Proving Grounds (17), so a save past Gnomeregan finds only the Graveyard open and each of the other five
+  opens with the one before it, every first clear still to earn (`tests/wave9_chain_test.lua`).
 - v13 (#83, the long game): the XP and Rank curves are slower. Every collection entry keeps its `level`; its `xp` (on the old
   `30 x level` curve) is rescaled to the same share of `Progression.xpToNext(level)`. `profile.adventurerRank.xp` moves onto the
   new curve at the same rank and share (`Rank.convertV12`, `Rank.fromV12`), and the optional `adventurerRank.owed` (a small
@@ -410,6 +416,29 @@ spare copies while using the oldest owned form of the line for the existing dupl
 - Wave 6: spare copies are not more creatures. `Book.counts` and the own-N Feats count Book entries, the evolve Feats
   count different evolved forms, `Rank`'s legacy conversion takes each line's best level, `Book.branchTaken` is not
   reopened by a spare base copy, and the event panel's "yours" is `Profile.lineEntry`. `tests/wave6_integration_test.lua`.
+- #87, the veteran stock: a `Content/Quartermaster.lua` row may carry `rank` (the Adventurer Rank that opens it) and `weekly`
+  (how many the Quartermaster sells a week, from the Tuesday reset). `profile.qmBought = { week, [item] = n }` is optional and
+  repaired by `Commendations.repair`; the check refuses `"rankLocked"` and `"quartermasterStock"`, and `shop` rows carry
+  `rank`, `weekly` and `left`. A row of kind `"tome"` sells one tome (the shop handler in `Core/Tomes.lua`).
+
+## Tomes of Knowledge (#87)
+
+`Core/Tomes.lua` (pure) and `Content/Tomes.lua` (`ns.TomeOrder`; items of kind `"tome"` with a fixed `xp`). A tome is a
+stack in `profile.items`, at most `Tomes.HOLD_MAX`; a grant past it is lost and never listed (`Tomes.grant` returns what it
+added). No save version: `Tomes.repair` (from `Profile.repair`) keeps whole stacks and drops a bad `faireTomeDay` or Scribe
+counter.
+
+- `Tomes.quote(db, uid, key, count?)` and `Game.feedTomes(db, uid, key, count?)`: one commit through `Progression.addXp` to
+  any creature, bench included; feeding takes only what the creature can use before its cap and returns one `tomeFeed`
+  event (`from`, `level`, `levels`, `wasted`), or `false, "inRun" | "unknown" | "unknownTome" | "noTome" | "maxLevel"`.
+- Sources: `Tomes.roll(run)` once per cleared floor of a repeat clear at or above `DROP_LEVEL` (24), on its own stream
+  `run.tomeRng` (validated by `Run.validate`), so no combat, recruit, material, latent or Idol number moves; the wave 9
+  dungeons (31 to 40) use `DROP_TABLE`'s level-30 row. `Tomes.faireItems` (the Faire's first win of a day, inside
+  `finishRun`), `Tomes.bountyPrizes`, the Quartermaster's tome rows and the Scribe (`Game.scribeQuote`,
+  `Game.scribeTome`: essences of the colour held most, `SCRIBE_WEEKLY` a week) open at Adventurer Rank `OPEN_RANK` (50).
+- The view: Team's Tomes panel (`UI/Screens/TeamTomes.lua`, `UI/Data/Tomes.lua`, opened from Team Upgrades); Results folds a
+  dropped tome like a material ("Tome: <name> xN"). QA: scenario `tomes87`, `tools/qa/shots_tomes.mjs`. The economy model's
+  `TOMES` knob (default 1, the feeding player; `TOMES=0` reproduces wave 8) and `ONLY`.
 
 ## Continue after a defeat (in `Core/Game`)
 
@@ -760,6 +789,10 @@ returns an ordered list (empty when there is no evolution); `canEvolve(profile, 
 validates a supplied target. `Game.evolve(db, uid, target?)` requires an explicit target on a
 branching line, rejects in-run changes, and commits the cost and form before returning its
 `evolve` event. Existing single-target callers remain valid.
+
+A generated form copies its base's colours. A branch form takes its row's new colour as `sub`; `ns.FormSubs[formKey]`
+(wave 9) gives a non-branch form a second colour its base lacks (the Tunnel Warden's Fire, the Candle Guard's Frost). Its
+added Enhanced Orbs awakening stays its base's colour (`ns.FormAwakenings` adds shapes, resists and killers the same way).
 
 Materials use optional keys in `profile.items`. Profile repair clamps known material counts
 to integers from 0 to 9,999, replaces malformed counts with zero and preserves unknown keys.
@@ -1310,6 +1343,64 @@ The main stage's key is the dungeon key and its floors, rewards and level are th
   seen path (`KRAUL_PATH`, which leaves Wailing Caverns out so the rows keep the adventurers #77 measured); filter
   `"razorfen_kraul|thorn_gate|bramblewalk|deaths_head_hall"` or `"zone:"`.
 
+## The Scarlet Monastery (#85)
+
+- Content: `Content/ScarletMonastery.lua`, loaded after `Content/Kalimdor.lua`, holds the four wings (`scarlet_graveyard`,
+  `scarlet_library`, `scarlet_armory`, `scarlet_cathedral`; each sets its `key`), their enemy actions, 32 enemies, the actives
+  and leader skills, the three recruits and their trophy forms, Mograine and Whitemane and their 4-star forms, and the five
+  trophies. `Content/Dungeons.lua` lists the wings in `ns.DungeonOrder` after Gnomeregan (whose `unlock` names the
+  Graveyard). Wave 9: the Cathedral's `unlock` names #86's Razorfen Downs, and the Proving Grounds' `order` is 17.
+- Scarlet Zeal: a dungeon field `zeal = { per }` (every wing) or the Heroic modifier `zealous { per }` (the Cathedral's,
+  which replaces it). `Combat.zealMult(run, e)` is 1 + per x the other living, non-waiting Scarlet enemies (family
+  `scarlet`) for a Scarlet enemy that is not waiting itself, else 1. `Combat.makeIntent` computes ATK through it (with the
+  enrage) and stores `intent.zeal` when above 1. `Combat.refreshZeal(run, events)` recomputes the ATK numbers of every
+  living Scarlet enemy's intent whose zeal changed and appends `intent` events, with no RNG; `Game.submitMove` (after the
+  player's damage), `settleEffects` (actives and supplies) and `Combat.enemyPhase` (a revive) call it. In a dungeon without
+  zeal `zealPer` is nil and nothing happens: no event, no state, no RNG.
+- Waiting enemies: a boss floor's `waiting = { keys }` spawns those enemies after the rest with `e.waiting = <the boss's
+  key>` (`Run.floorEnemies`; a waiting boss is scaled like the boss). `Combat.targetable` refuses them, `Combat.enemyPhase`
+  neither counts them down nor lets them act, and the `delay` active skips them. `Combat.checkWaiting(run, events)` (after
+  the player's damage, in `Game.submitMove` and `settleEffects`) clears `e.waiting` once no living enemy of that key stands,
+  sets `e.arrived = run.turn` (that move's countdown is skipped) and appends `{ type = "enemyEnters", enemy, intent, cd }`.
+- Scarlet Resurrection: the enemy action `revive { target, pct, after }`. `Combat.enemyAct` raises the first dead enemy of
+  key `target` that has not risen (`e.risen`): `pct` of its max HP, statuses cleared, pattern from the top with a fresh
+  intent (`Combat.setNextIntent`, which may draw), and no recruit any more (its drop was rolled when it fell). The caster
+  then cycles `after`. The event carries `target`, `enemyHp`, `intent` and `cd` (or `fizzled`). `Run.validate` keeps
+  `waiting` (a known enemy key), `arrived` (a number) and `risen` (true) and drops anything else.
+- Herod's Whirlwind: an `attack` with `spin` and `spinTurns`. `makeIntent` copies them; `enemyAct` adds spinners
+  (`Board.spinRandom`, drawn only by such an attack) after the hits, and the event carries `spun` and `turns`.
+- Two trophies: `rewards.trophy2` (the Cathedral's Whitemane's Chapeau) is granted with `rewards.trophy` on the first clear
+  (`finishRun`), and the card's first-clear lines list both (UI/Screens/Home/Dungeons.lua).
+- Save: `Profile.repair` opens the Graveyard for a profile with a Gnomeregan clear, without a version bump (see Save
+  versions).
+- The view (UI/Screens/Battle/Scarlet.lua): `BU.zealEntry` (the "Zeal +N%" chip, from Stage.lua's `statusEntries`),
+  `Present.enemyEnters`, `BU.reviveCue` (from `Present.enemyAction`) and `BU.waitingFor`. Shadow.lua's `phased(e)` treats a
+  waiting enemy as out of reach (ghosted, no target marks) and paints its plate "Waiting / for <name>"; Stage.lua hides its
+  countdown badge; Present.lua plays an attack's `spun`. Hints: `scarlet_zeal`, `scarlet_whitemane`, `scarlet_waiting`,
+  `scarlet_whirlwind` (the `phased` hint skips waiting enemies).
+- Displays: 36 `tools/extract/dungeon_assets.json` rows and their icons, verified by `build_assets.py`. Stage art:
+  `tools/art/stage/scarlet_*.py` (one module a wing and `scarlet_kit.py`).
+- Balance: `tools/sim/sim.lua` appends the wings' rows after #77's, with their own seen path (`SCARLET_PATH`) and a new row
+  flag `evolveAll` (label `*e`: every own member takes its one evolution); filter
+  `"scarlet|chapel_graves|torture_chamber|hound_gallery|the_stacks|training_grounds|chapel_gardens|inquisitors_cell"`.
+  The economy model's hour table has a row per wing, and in the level-30-plus band its player limit breaks a capped team
+  member when it can pay (below that band nothing changed).
+
+## Zones for levels 25 to 40 (#88)
+
+- Content: `Content/ZonesC.lua` (Hillsbrad Foothills, the Arathi Highlands, Stranglethorn Vale) and `Content/ZonesD.lua` (the
+  Stonetalon Mountains, Ashenvale, Thousand Needles), loaded after `Content/Kalimdor.lua`. Each file adds its enemy actions,
+  enemies, recruits (actives, leaders, creatures) and zone entries on the #70 contract; nothing in Core changed. The
+  Gurubashi Arena (four boss floors) and the Shimmering Flats (forced start as a preemptive, spinners, haste) are built from
+  existing enemy actions.
+- Openers: the Stockade, Razorfen Kraul and Gnomeregan. Every first stage is 31 or lower, so a chain dungeon added at 31 or
+  above (#85, #86) changes no opener.
+- Stage art: `Content/StageArt.lua` has one entry per zone; `tools/art/stage/<zone>.py`, registered in `tools/art/make_stage.py`.
+- Displays: 81 `tools/extract/dungeon_assets.json` rows, verified by `build_assets.py` (`AssetIds.lua` 274 to 355 creatures).
+- Balance: `tools/sim/sim.lua` appends 57 zone rows after the Kraul's ("zone:<stage>"), so every older row keeps its numbers.
+- Tests: `tests/zones88_test.lua`; the one-time Candle totals in `tests/stages_test.lua` and `tests/events_ledger_test.lua`
+  (153 to 178 on the branch; 233 with #85 and #86 at the wave 9 integration). QA: scenario `zones88`, `tools/qa/shots_zones88.mjs`, and the six zones in `tools/qa/shots_stage.mjs`.
+
 ## Daily dungeons (#67)
 
 - `Core/Daily.lua` (pure) owns the schedule and the day: `Daily.date(clock)` turns the UI's clock (`UI.Data.clock()`:
@@ -1398,6 +1489,19 @@ The main stage's key is the dungeon key and its floors, rewards and level are th
 - Balance: `tools/sim/sim.lua` adds a row per zone stage and squad after the daily rows ("zone:<stage>", the zone's key for
   its last stage; filter `"zone:"`), each with the team and arrival of the chain dungeon at that level (`ZONE_TEAM`; part
   B's rows add `evolve = true`, arriving from Shadowfang Keep and Blackfathom Deeps).
+
+## Mid-floor arrivals (#86)
+
+- A floor can declare a `gong` for its `boss`. Its `adds` start alone. `Run.reinforce` reads the resolved move's actual
+  combos. If the gong rings, it appends the boss and credits the floor haul. The sentry's defeat also calls the boss.
+  Guardian floors declare the enemy keys and the normal and Heroic HP fractions that call them.
+- Game checks arrivals after surviving the enemy phase and after direct-damage effects. A new enemy gets normal
+  floor scaling and a full countdown. Slots, including dead slots, record who has joined, so a reload needs no
+  separate encounter flag. Game marks the arrivals seen and checks floor completion after they join.
+- The `reinforcements` event supplies the new slots and enemy snapshots. Presentation updates the view with those
+  snapshots, plays the arrival, then syncs from the run at the usual end of the sequence.
+- `Profile.repair` follows the chain's incoming unlock links for the two new dungeons. It only unlocks access to a
+  first stage and keeps save version 13.
 
 ## The Innkeeper's Ledger and holiday events (#73)
 

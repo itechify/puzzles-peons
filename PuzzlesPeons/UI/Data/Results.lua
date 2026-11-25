@@ -280,12 +280,13 @@ function D.result()
     end
   end
 
-  -- The contract this run advanced: { key, name, need, from, progress, gained, completed, recruit }.
+  -- The contract this run advanced: { key, name, short, need, from, progress, gained, completed, recruit }.
   -- The core reports where the progress stands and how much this run added (the victory and one per new
   -- medal); a result without `gained` gets the same sum worked out here.
   local contract = type(r.contract) == "table" and r.contract or nil
+  local contractDef = contract and contract.key and D.def(contract.key)
   local contractRecruit = nil
-  if contract and contract.key and D.def(contract.key) then
+  if contractDef then
     -- math.floor by name: `floor` is this function's local for the run's floor number.
     local need = max(1, math.floor(tonumber(contract.need) or 1))
     local progress = max(0, min(need, math.floor(tonumber(contract.progress) or 0)))
@@ -295,7 +296,8 @@ function D.result()
     local victoryGain = out.heroic and out.heroic.contractGain or 1
     local gained = tonumber(contract.gained) or (victoryGain + #out.medals)
     local from = max(0, min(progress, progress - gained))
-    out.contract = { key = contract.key, name = D.name(contract.key), need = need, from = from,
+    out.contract = { key = contract.key, name = D.name(contract.key),
+      short = contractDef.short or D.shortName(contract.key), need = need, from = from,
       progress = progress, gained = progress - from, completed = completed, victoryGain = victoryGain }
     if completed and type(contract.recruit) == "table" then
       contractRecruit = contract.recruit
@@ -321,7 +323,8 @@ function D.result()
     local def = ns.Items and ns.Items[key]
     out.items[#out.items + 1] = { key = key, name = D.itemName(key), icon = D.itemIcon(key), use = D.itemUse(key),
       material = def and def.kind == "material" or false,
-      latent = def and def.kind == "latent" or nil, idol = def and def.kind == "awakening" or nil }
+      latent = def and def.kind == "latent" or nil, idol = def and def.kind == "awakening" or nil,
+      tome = def and def.kind == "tome" or nil }   -- #87: a Tome of Knowledge
   end
   -- Candles this run paid (#52; rewards.currency from the commit): { total, grants = { { source, amount, text,
   -- short } } } with the ledger's wording (text) and a few words for the results line (short). nil when it paid none.

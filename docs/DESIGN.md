@@ -88,6 +88,10 @@ six real orbs at equal weight and never Blight.
   and gain the cap and the slots (`ns.FourStarAuthored` in `Content/Evolutions.lua`). The trophy forms of 2-star recruits (Lady
   Sarevess, Crowd Pummeler 9-60, the Fanglord, the Twilight Invoker, the Defias Ringleader, the Razorfen Earthcaller) stay 3-star:
   one star above their base like every other evolution. A 4-star releases for 100 gold and 14 Commendations at level 1.
+  #85 adds the Scarlet Cathedral's pair, the boss recruits Scarlet Commander Mograine and High Inquisitor Whitemane (3-star):
+  Mograine's Might makes Grand Commander Mograine and Whitemane's Chapeau Grand Inquisitor Whitemane, both 4-star (stat level
+  30), his leader ATK and hers HP and RCV for the Scarlet family (see "The Scarlet Monastery"). #86 adds Amnennar, Crypt Lich
+  and Archaedas, Vault Keeper as 4-star trophy evolutions from the late chain.
 - Families: murloc, kobold, peon (peon, peasant, laborer-type folk), gnoll, beast, elemental, undead, defias, dragonkin, worgen, naga,
   twilight (the Twilight's Hammer), gnome and mechanical (shown as Machine). A creature may have a second family that leader skills also
   count: the Peon squad's Gnome Tinker is a Peon and a Gnome, and Mekgineer Thermaplugg a Gnome and a Machine. The one-family medal
@@ -171,7 +175,8 @@ chain and what the line said. In the twelve wave 8 runs (three squads, seeds 1 t
 frontier stage and the line named the same stage before all but 12 to 14 of them, never another stage; the 12 to 14 are
 Gnomeregan's main stage, which opens nothing new, so #81's frontier (the stage, or the dungeon whose clear opens the next) has
 nothing there and the line shows a medal. The model applies the rule to its own chain stage. Up to 10 more left the chain after
-a loss (the model waits half a level, the line says the stage), and 124 to 221 came after the chain was done.
+a loss (the model waits half a level, the line says the stage), and 124 to 221 came after the chain was done. #86 extends
+the Next line's frontier to the final main stage, so Uldaman gets the same level and replay advice as the other dungeons.
 
 Before wave 8, #83's curve left a new team at level 7 in front of Ragefire Chasm (recommended 9) and a Train level cost
 1,675 against 565 to 965 gold in hand: the wave 8 integration walkthrough lost Ragefire's last stage 10 times in a row,
@@ -452,7 +457,9 @@ contract creatures (#69: the Twilight Invoker and the Defias Ringleader), 17 con
 `Content/Creatures.lua`; 9 in `Content/ActiveFx.lua`: 5 with the #27/#28 actives, 2 with #29's and 2 with the #48 board-size leaders), 36 generated
 evolved forms (`Content/Evolutions.lua`: 33 material evolutions and 3 branch forms, see the evolution sections), and 1 retired creature (Mine Skeleton:
 it no longer drops but saves that own one keep a working creature). Evolved forms are not contract targets. #76 adds two:
-the Druid of the Fang (a Wailing Caverns recruit) and the Fanglord, its trophy form.
+the Druid of the Fang (a Wailing Caverns recruit) and the Fanglord, its trophy form. #85 adds ten: the Scarlet Sentry, Adept
+and Myrmidon (one recruit a wing) with their trophy forms, and the Cathedral's Mograine and Whitemane with their 4-star forms.
+#88 adds seven zone recruits, one in each of its six zones and a second in Stranglethorn Vale ("Zones for levels 25 to 40").
 
 **Starter squads** (pick one; leader first). Starter creatures have no drop source except where noted, but every starter
 creature is a contract target (see Progression), so no pick locks you out of anything.
@@ -464,6 +471,9 @@ creature is a contract target (see Progression), so no pick locks you out of any
   *Fire Ward*: Nature to Fire), Kobold Tunneler (Frost, *Dig In*: 50% shield 2 turns), Kobold Vermin (Fire, *Candle Flare*: strike x3
   Fire; also drops in Elwynn), Kobold Laborer (Holy/Fire, *Haul*: Blight to Heal plus 3 Heal orbs). Evolves to **Kobold
   Candlekeeper** (needs Hogger's Trophy Paw, level 12, 500 gold; *Candle Is Mine!*: +2 s, Kobold HP x1.3, Kobold Fire ATK x2, x3 at a 4+ Fire combo).
+  The members' forms (an essence each): Tunnel Warden (Frost/Fire), Candle Guard (Fire/Frost) and Ore Hauler (Holy/Fire). The
+  Warden's Fire and the Guard's Frost came at the wave 9 integration ("Wave 9 integration"): Candle Is Mine! counts a Kobold
+  with Fire as either colour, so it now reaches the Warden, the squad's one Frost hitter against Nature.
 - **Peon Work Crew**: Orc Peon (Nature, leader *Zug Zug*: Peon ATK x1.5 at 3 attributes matched, x2.5 at 4, x3.5 at 5, RCV x1.5;
   active *Work Work*: +2 s and 2 Fire plus 2 Holy orbs), Human Peasant (Holy, *Rally*: team ATK x1.5 for 2 turns), Gnome Tinker
   (Fire/Frost, *Overclock*: Shadow to Fire), Forsaken Gravedigger (Shadow, *Exhume*: Heal to Shadow). Evolves to **Peon Foreman**
@@ -507,6 +517,10 @@ The evolved leaders match Hogger's flat x2 when their condition fails and beat i
 | Stonesplinter Seer | Loch Modan (#70): Stonesplinter Seer 15%, at Ironband's Excavation Site (Trogg, Nature; *Stone Storm*: a x5 Nature strike and 3 Nature orbs; *Stonesplinter Lore*: Trogg HP x1.3, Nature ATK x1.5) |
 | Dalaran Apprentice | Silverpine Forest (#70): Dalaran Apprentice 15%, at Ambermill (Humanoid, Frost; *Frost Nova*: delay every enemy 1 and 3 Frost orbs; *Kirin Tor Studies*: Frost ATK x1.5, RCV x1.2) |
 | Blackrock Shadowcaster | Redridge Mountains (#70): Blackrock Shadowcaster 15%, at Stonewatch Keep (Humanoid, Shadow; *Shadow Volley*: a x5 Shadow strike and Heal to Shadow; *Blackrock Ritual*: Shadow HP x1.2, ATK x1.5) |
+| Scarlet Sentry | Scarlet Graveyard (#85): Scarlet Sentry 15% (Scarlet, Fire; *Sound the Alarm*: delay every enemy 1 and 3 Fire orbs; *Graveyard Watch*: Scarlet HP x1.2, ATK x1.5). Thalnos's Bloodstone makes the **Scarlet Cavalier** (3 stars; *Mounted Charge*: a x5 Fire strike and 3 Fire orbs; *Cavalry of the Crusade*: Scarlet HP x1.3, ATK x2, x2.75 at 4+ combos) |
+| Scarlet Adept | Scarlet Library (#85): Scarlet Adept 15% (Scarlet, Holy; *Flash Heal*: heal 20% and cleanse; *Adept's Devotion*: Holy ATK x1.5, RCV x1.5). Doan's Spellbook makes the **Scarlet High Clerist** (3 stars; *Prayer of Healing*: heal 35%, cure and 3 Heal orbs; *Clerist's Blessing*: Scarlet HP x1.3, RCV x1.5, ATK x2, x2.75 at 5+ combos) |
+| Scarlet Myrmidon | Scarlet Armory (#85): Scarlet Myrmidon 15% (Scarlet, Frost; *Frenzy*: Scarlet ATK x1.5 for 2 turns; *Myrmidon's Fervor*: Scarlet HP x1.2, Frost ATK x1.5). Herod's Shoulder makes the **Scarlet Praetorian** (3 stars; *Shield Wall*: 50% shield 2 turns and 3 Frost orbs; *Praetorian Guard*: Scarlet HP x1.5, ATK x2, x2.75 at 4+ combos, 10% less damage) |
+| Scarlet Commander Mograine, High Inquisitor Whitemane (3 stars) | Scarlet Cathedral (#85) bosses. Mograine: Holy/Fire, *Divine Shield* (60% shield and 3 Holy orbs), *Scarlet Commander* (Scarlet HP x1.3, ATK x2.5, x3 at 5+ combos); Mograine's Might makes **Grand Commander Mograine** (4 stars; *Crusader's Wrath*, *Grand Commander*: Scarlet HP x1.4, ATK x3, x3.5 at 5+ combos). Whitemane: Holy/Shadow, *Resurrection* (heal 40% and cure), *High Inquisitor* (Scarlet HP x1.5, RCV x1.5, ATK x2); Whitemane's Chapeau makes **Grand Inquisitor Whitemane** (4 stars; *Scarlet Rebirth*: heal 60%, cure, 4 Heal orbs; *Grand Inquisitor*: Scarlet HP x1.6, RCV x1.6, ATK x2, x2.75 at 5+ combos). His lead with her as helper is x3.5 x x2.75 before the x8 cap |
 
 Foe Reaper 4000 and Gilnid drop nothing.
 
@@ -595,6 +609,12 @@ table below is each dungeon's main stage.
 | The Stockade (#69) | 5 | 24 (23 before #83) | Stormwind's prison in a Defias riot. **Cell doors**: every prisoner opens by locking 2 orbs, and every lock left opens when the floor is cleared. Floor 2 elite **Bruegal Ironknuckle**, floor 3 **Dextren Ward** (*Intimidating Shout* swaps the leader for 2 turns), floor 5 **Bazil Thredd** (opens behind a 4-combo Smoke Bomb; below half HP, *Lockdown* locks 6 orbs) |
 | Razorfen Kraul (#77) | 6 | 27 (24 before #83) | Aggem, Jargba, Ramtusk, Agathelos and Charlga. Thorn walls block the drag path for two moves. |
 | Gnomeregan | 6 | 30 (24 before #83) | Floor 2 **Grubbis** with Chomper, floor 3 elite **Viscous Fallout** (Radiation Burst Blight, Irradiate poison) beside Dark Iron Agents that throw bombs, floor 4 **Electrocutioner 6000** (Megavolt, Chain Bolt), floor 5 elite **Crowd Pummeler 9-60** (four-hit Pummel), floor 6 **Mekgineer Thermaplugg** (bombs on a 4-turn fuse, then five on a 3-turn fuse below half HP) |
+| Scarlet Graveyard (#85) | 5 | 31 | Scarlet Zeal on every wing. Floor 2 elite **Fallen Champion**, floor 3 **Interrogator Vishas** (Shadow Word: Pain, Interrogate delays skills), floor 5 **Bloodmage Thalnos** (Fire Nova, x2.4 on a 3-turn countdown). See "The Scarlet Monastery" |
+| Scarlet Library (#85) | 5 | 32 | Floor 2 **Houndmaster Loksey** with two Tracking Hounds (Bloodlust), floor 3 elite **Scarlet Chaplain** (shields), floor 5 **Arcanist Doan** (below half: an Arcane Bubble that needs 5 combos, then Detonation) |
+| Scarlet Armory (#85) | 5 | 34 | Floor 2 elite **Scarlet Protector**, floor 5 **Herod** (Whirlwind: a 3-turn telegraph, three hits, four orbs left spinning; enrages at 40%); two Scarlet Trainees wait and rush in when he falls |
+| Scarlet Cathedral (#85) | 5 | 36 | Floor 2 elite **Scarlet Champion**, floor 5 **Scarlet Commander Mograine** (Divine Shield below 30%) and **High Inquisitor Whitemane**, who waits until he falls, then raises him with Scarlet Resurrection unless she falls first |
+| Razorfen Downs (#86) | 5 | 38 | Tuten'kash joins when the gong rings or his sentry falls. Mordresh, Glutton and Amnennar hold the crypt. |
+| Uldaman (#86) | 7 | 39 (40 before the wave 9 balance) | Troggs and Dark Iron miners lead into the Titan vault. Archaedas wakes two stone guardians as his health falls. |
 
 The lessons are staged: countdowns and mass attacks (Hogger), reading intents and switching colours (Foe Reaper), combo shields at 3
 before VanCleef asks for 4, and in Shadowfang an enemy that turns your own healing against you. Arugal's *Shadow Port* lands at the end of
@@ -604,8 +624,8 @@ Heal. (No Shadowfang enemy makes Blight, so the Purification Draught is not sugg
 is tuned against evolved leaders with a helper, so every starter should have evolved by then. Blackfathom Deeps and Gnomeregan are tuned the
 same way, and each brings a board mechanic (next section). Gnomeregan's recommended level was 24, not the 26 once planned, while 25 was the
 3-star cap. Since #83 the caps are 30, 40 and 50, and the top of the chain spreads over the room they made: the Stockade 24,
-Razorfen Kraul 27 and Gnomeregan 30, the 2-star cap, so a starter squad's 2-stars reach their cap at the end of today's chain and its
-Heroic (31) asks for a limit break or a 3-star. Their enemies rose with them ("Pacing targets", "The long game in hours").
+Razorfen Kraul 27 and Gnomeregan 30, the 2-star cap. Gnomeregan's Heroic (31) asks for a limit break or a 3-star.
+The Downs (38) and Uldaman (39, its Heroic 40) take the chain through the late 30s.
 
 **Heroic versions** unlock with a dungeon's Cleared medal. Same floors and enemies with scaled stats, one visible modifier, x1.5 XP and
 gold, +2 contract progress on a victory, a 50% boss recruit chance after the first clear, and a Heroic medal. They are never a first clear and give no trophy.
@@ -620,6 +640,12 @@ gold, +2 contract progress on a victory, a 50% boss recruit chance after the fir
 | Blackfathom | **The Tide Rises**: every flood lasts one turn longer | x1.1 / x1.1 (#83; x1 / x1 before) | 24 | 850 |
 | The Stockade | **The Riot** (the bloodmoon rule): every enemy enrages the first time it drops below 3/4 HP; Bazil Thredd opens in a smokescreen over 5 orbs | x1 / x1 | 26 (#83; 25) | 925 |
 | Gnomeregan | **Fallout**: Blight falls in at 0.02 weight, and every bomb fuse is 1 turn shorter (never below 1) | x1 / x1 | 31 (#83; 25) | 1,000 |
+| Scarlet Graveyard | **The Restless Dead** (the restless rule): every enemy's countdown is 1 shorter | x1 / x1 | 32 | 1,050 |
+| Scarlet Library | **Forbidden Knowledge** (the fog rule): 1 second less a move, and Doan's bubble needs 1 more combo | x1.1 / x1.05 | 33 | 1,100 |
+| Scarlet Armory | **Battle Fervor** (the bloodmoon rule): every enemy enrages the first time it drops below 3/4 HP | x1.1 / x1.05 | 35 | 1,150 |
+| Scarlet Cathedral | **Fervent Zeal** (`zealous`): Scarlet Zeal is 30% for each other Scarlet enemy standing, not 15% | x1.05 / x1 | 37 | 1,200 |
+| Razorfen Downs | **Grave Rot**: Blight falls at 0.025 weight. Amnennar starts with Ice Tomb. | x1.12 / x1.12 | 39 | 1,100 |
+| Uldaman | **Vault Alarm**: Archaedas calls his guardians at 85% and 60% health. | x1 / x1 (wave 9 balance; x1.07 / x1.05 before) | 40 (41 before) | 1,200 |
 
 The multipliers are per dungeon, set from the balance sim, not a flat x1.6 / x1.35. Shadowfang's is small because its normal
 numbers are already tuned for evolved leaders, and Blackfathom's and Gnomeregan's are smaller still because their modifiers do more: a x1.1 / x1.05
@@ -658,6 +684,8 @@ never pays the same quest, level or boss twice and never refills a week's cap. T
   1,800, Gnomeregan 2,040. The trims Ragefire Chasm (#69), Wailing Caverns (#76) and Razorfen Kraul (#77) were given so their
   first clears would not over-level the flat curve are lifted; their lead-up stages pay between their neighbours' too.
 - **Camp XP:** every owned creature that is not on the run's team gets 30% of the run's XP, so a bench catches up while you play.
+  **Tomes of Knowledge (#87)** are the other way to feed the bench: fixed XP items fed on Team to any creature ("Tomes of
+  Knowledge and the late sinks", after the Quartermaster).
 - **Training:** gold buys an instant level. Since #83 the price follows the XP curve: three quarters of a gold per XP of the
   level (`0.75 x xpToNext(level)`, rounded to fives; 5,670 at level 12, 9,465 at 13 to 17), half a gold per XP on the early
   table's levels 1 to 11 (wave 8: 210 at level 7, 280 at 11, about one run's gold there), or a quarter of either, the catch-up
@@ -803,17 +831,22 @@ stays quiet. A Heroic that has paid this week, like a boss that has paid today, 
 **Sizing.** A recruit draw costs 5 Candles, a continue 2, an evolution material 2 and three supplies 1. An hour of questing is roughly 75
 kills (150 points), 10 quests (250), 3 new areas (30) and part of a level (20): 450 points, 4 to 5 Candles, about one
 draw. A dungeon run is 5 bosses (5 Candles), about 120 kills at 1 point (1) and a turn-in or two: 6 to 7, a bit more.
-Inside the addon, the eleven dungeons, the seven zones, the seven daily dungeons, Adventurer Rank and Feats hold 153 Candles once (a veteran can reach all of them, see "Stages inside dungeons",
-"Ragefire Chasm and the Stockade", "Wailing Caverns", "Zones" and "Kalimdor"): 33 from the dungeons' first clears; 25 from stage first clears, one for each lead-up stage (#64); 41 from medals
-(four in each of the ten chain dungeons, Heroic included, and the Proving Grounds' Cleared); 7 from daily first clears, one for each daily dungeon (#67);
-11 from rank milestones (#65); 5 from Feats (#68); and 31 from the zones (#70 and #77: one for each zone stage's first clear and one more for each zone's last
-stage). That is 30 draws at 5 Candles, up from 24 (123 before Wailing Caverns and Razorfen Kraul, 102 before the zones, 71 before Ragefire Chasm, the Stockade, the daily
+Inside the addon, the seventeen dungeons, the thirteen zones, the seven daily dungeons, Adventurer Rank and Feats hold 233 Candles once (a veteran can reach all of them, see "Stages inside dungeons",
+"Ragefire Chasm and the Stockade", "Wailing Caverns", "Zones", "Kalimdor", "The Scarlet Monastery", "Razorfen Downs and Uldaman" and "Zones for levels 25 to 40"): 51 from the dungeons' first clears; 38 from stage first clears, one for each lead-up stage (#64); 65 from medals
+(four in each of the sixteen chain dungeons, Heroic included, and the Proving Grounds' Cleared); 7 from daily first clears, one for each daily dungeon (#67);
+11 from rank milestones (#65); 5 from Feats (#68); and 56 from the zones (#70, #77 and #88: one for each zone stage's first clear and one more for each zone's last
+stage). That is 46 draws at 5 Candles, up from 30 (153 before wave 9's Scarlet Monastery, Razorfen Downs, Uldaman and six zones, 123 before Wailing Caverns and Razorfen Kraul, 102 before the zones, 71 before Ragefire Chasm, the Stockade, the daily
 dungeons and Feats, 46 before stages and rank). Wave 7 added 30: Wailing Caverns 10 (#76), Razorfen Kraul 10 and Durotar and the Barrens 5 each (#77).
-Old profiles past either new dungeon find it open and can still earn every first clear in it.
-The addon can pay up to 39 per week: 20 from the ten Heroics, 14 from the first win of each day, 1 from a new Proving Grounds best, 3 from bounties and 1 from the Innkeeper's Ledger (#73). In a week with a holiday event live it can pay up to 4 more, one event's stages; each event pays its 4 once per event year, 12 a year for the three.
+Wave 9's Scarlet Monastery (#85) adds 35: four first clears (12), sixteen medals (16) and seven lead-up stages (7).
+Razorfen Downs and Uldaman (#86) add 20: two first clears (6), eight medals (8) and six lead-up stages (6).
+Old profiles that cleared the predecessor find the next dungeon open and can still earn every first clear in it.
+The addon can pay up to 51 per week: 32 from the sixteen Heroics, 14 from the first win of each day, 1 from a new Proving Grounds best, 3 from bounties and 1 from the Innkeeper's Ledger (#73). In a week with a holiday event live it can pay up to 4 more, one event's stages; each event pays its 4 once per event year, 12 a year for the three.
 The ledger and the events repeat, so they add nothing to the one-time total above. Release and the Quartermaster (#74)
 add no Candles at all: they pay and spend Commendations, a currency of their own. So the totals after wave 6 were 123 once
-and 35 a week; with Wailing Caverns (#76) and Razorfen Kraul (#77) they are 153 once and 39 a week, plus up to 4 in a festival week.
+and 35 a week; with Wailing Caverns (#76) and Razorfen Kraul (#77) they were 153 once and 39 a week. Wave 9 makes them 233 once
+and 51 a week, plus up to 4 in a festival week: the Scarlet Monastery's four wings (#85) add 35 once and 8 a week, Razorfen
+Downs and Uldaman (#86) 20 once and 4 a week, and #88's six zones for levels 25 to 40 add 25 once (Hillsbrad, Arathi,
+Stonetalon, Ashenvale and Thousand Needles 4 each, Stranglethorn 5) and nothing weekly.
 Rank and Feat grants sit outside the weekly caps. `tests/stages_test.lua` derives the one-time total from the content, the rank milestones, the
 daily dungeons, the Feats and the zones.
 
@@ -903,6 +936,7 @@ stages cleared after the update earn Rank EXP from their runs and are never conv
 seed based on the server's weekly reset and saved until that reset. After the first visit, play counts toward the
 board even while it is closed. Each job pays 1 Candle from the account's weekly bounty cap of 3, 100 gold and
 2 materials of the current team leader's colour (#80; an Idol of Awakening before), subject to the usual balance and inventory limits.
+From Adventurer Rank 50 (#87) each job also pays a Minor Tome of Knowledge, and the last of the three a Greater Tome as well.
 
 - Swift and Restricted posters name a chain dungeon whose main stage is open: Ragefire Chasm and the Stockade join the pool
   once their main stage opens, like the others. The daily dungeons have no medals, so they post no Swift or Restricted job. Swift uses that dungeon's turn limit and
@@ -1129,9 +1163,95 @@ stock is always available. One boss recruit rotates each Tuesday at 15:00 UTC, i
 | Idol of Awakening | 25 (6 before #80) |
 | Hogger (rotation) | 90 |
 | Edwin VanCleef, Gelihast (rotation) | 120 each |
+| Minor Tome of Knowledge (#87; rank 50, 3 a week) | 20 |
+| Greater Tome of Knowledge (rank 60, 1 a week) | 100 |
+| Grand Tome of Knowledge (rank 70, 2 a week) | 500 |
+
+The tomes are the veteran stock ("Tomes of Knowledge and the late sinks" below): a row with a `rank` stays locked until the
+Adventurer Rank reaches it, and a row with a `weekly` number sells that many in a week (the rotation's Tuesday 15:00 UTC reset).
 
 Creature purchases add a fresh copy. Material and Idol purchases respect the existing holding limits. Rotating
 stock needs a server clock. Candles remain the only draw currency. The one-time total stayed at 123 Candles (153 since wave 7's Wailing Caverns, Razorfen Kraul, Durotar and the Barrens).
+
+## Tomes of Knowledge and the late sinks (#87)
+
+Two things the longer game needed (#83's report, the #78 review). After #83 a recruit trained up beside a level-30 team cost
+about 63,000 gold, and Commendations and essences piled up once the chain ended: in the economy model a player held 2,300 to
+3,300 Commendations and 450 to 580 essences at hour 20.
+
+**The items** (`Content/Tomes.lua`, kind `tome`, held in `profile.items` up to 999 of a kind). Fixed XP, like PAD's Metal Dragons.
+
+| Item | XP | Where it comes from |
+|---|---:|---|
+| Minor Tome of Knowledge | 2,000 | bounties, drops, Quartermaster, the Scribe |
+| Greater Tome of Knowledge | 10,000 | the Faire, bounties, drops, Quartermaster |
+| Grand Tome of Knowledge | 50,000 | the Faire's own week, Quartermaster |
+
+**Feeding.** On Team, Upgrades has a **Tomes (n)** button that opens the Tomes panel for the selected creature, bench creatures
+included; Done returns to Upgrades. Each tome row has **Feed 1** and **Feed max** (as many as the creature can use, never more).
+`Game.feedTomes(db, uid, tome, count)` is one commit through `Progression.addXp`, so levels, evolution and the cap behave as for
+run XP. It takes only the tomes a creature can use (XP past its cap is never spent) and refuses at the cap ("a limit break opens
+more room"), in a run, or with none held, and returns one `tomeFeed` event. It pays no Rank EXP, gold, Candles or contract
+progress. The button opens with the first tome held or Adventurer Rank 50, with a one-time hint like the other Upgrades systems
+(`UI/Data/Features.lua`).
+
+**Sources.** Every one is a trickle, and every one but the drops opens at Adventurer Rank 50 (`Tomes.OPEN_RANK`):
+- **The Darkmoon Faire:** the first win of the day on the Greater tier drops a Greater Tome, a Grand Tome in the Faire's own week
+  (`profile.faireTomeDay` keeps the day). The Lesser tier pays none: a tome is many levels at the early curve. The banner's
+  tooltip names the prize and says "(taken today)" or the rank it waits for.
+- **Bounties:** each poster pays a Minor Tome, and the last of the week's three a Greater Tome too. Results lists them.
+- **The Quartermaster** (above), for Commendations.
+- **Late dungeons:** a repeat clear of a dungeon recommended at level 24 or more (a Heroic by its own level) drops one on 0.6% of
+  floors: a Minor Tome (9 drops in 10 at levels 24 to 29, 3 in 4 from level 30), else a Greater Tome. Never a Grand Tome. Its own
+  RNG stream (`run.tomeRng`), so no other roll moves.
+- **The Scribe:** 25 essences of the colour held most make a Minor Tome, 3 a week (in the Tomes panel).
+
+**Why they do not shorten the chain.** Rank 50 comes at about hour 10 in the model, after Razorfen Kraul and before most of
+Gnomeregan, so the Deadmines, Shadowfang Keep, Blackfathom Deeps, the Stockade and Kraul are untouched. Quartermaster tiers are
+weekly-limited (the tiers below rank 60 sell 6,000 XP a week at most, and a test holds that under 20,000) and a tome is the same
+fixed XP at every level: at level 30 a Minor Tome is a fifteenth of a level. The first tries opened at rank 20 and 30 and moved the
+Blackfathom row by 0.3 to 0.5 h, which broke the band's lower edge. One Faire prize at hour 5 was enough: the model leaves the
+chain by a one-level rule, so a few thousand XP at that moment is a whole session. (`ONLY=faire,qm` in the model keeps only those
+sources on, to find which one moves a row.) The economy model's player feeds every tome it gets to the team member furthest
+behind, the most they can shorten the chain (`TOMES=1`, the default; `TOMES=0` plays wave 8's player and reproduces the old tables
+byte for byte; `TOMES=bench` feeds the bench). Seed 1, 20 one-hour sessions, play hour of each main stage's first clear, before
+(4bfaf5f) / after:
+
+| Milestone (target) | Kobold | Murloc | Peon |
+|---|---|---|---|
+| Westfall, Ragefire Chasm, the Deadmines (about 0.5) | unchanged | unchanged | unchanged |
+| Shadowfang Keep (3 to 4) | 3.07 / 3.07 | 3.00 / 3.00 | 3.23 / 3.23 |
+| Wailing Caverns | 4.38 / 4.38 | 4.24 / 4.24 | 4.54 / 4.54 |
+| Blackfathom Deeps, the Stockade (5 to 8) | 5.69, 6.84 / same | 5.23, 6.33 / same | 5.69, 6.73 / same |
+| Razorfen Kraul (8 to 12) | 9.59 / 9.59 | 8.37 / 8.37 | 8.83 / 8.83 |
+| Gnomeregan (8 to 12) | 11.92 / 11.73 | 10.62 / 10.38 | 11.14 / 10.79 |
+
+Seeds 1 to 4 of the three squads (12 runs a side): every row up to Razorfen Kraul is the same (Kraul 7.96 to 9.59 both ways, a
+hundredth or two off in one run), and Gnomeregan moves from 9.88 to 11.92 to 9.79 to 11.73 (mean -0.23 h, -0.09 to -0.35, about 2%
+of the chain). No band edge is worse than before. Seed 1 over 20 hours, Kobold / Murloc / Peon: 28 / 31 / 28 tomes worth 248,000 /
+358,000 / 248,000 XP (the Faire 60,000, the Quartermaster 132,000 to 232,000, drops 40,000 to 52,000, the Scribe 12,000, bounties
+2,000 to 4,000). Fed to the bench instead (Kobold, `TOMES=bench`), the same 28 tomes are 99 bench levels and the table is byte for
+byte the old one. The spend-everything player (`SINKS=1`, Kobold) reaches Shadowfang at 3.64 and Gnomeregan at 11.46 (11.59
+before). These numbers are for the chain as it stands, Gnomeregan last. The Scarlet Monastery, Razorfen Downs and Uldaman extend
+it past hour 12, where rank 50 and up are ordinary, so the table needs measuring again after those merge.
+
+**The late sinks, and the choice.** The ticket offered four; this build does two and says why.
+- **Commendations: the Quartermaster's veteran stock.** A stock row may carry a `rank` and a `weekly` stock (`Core/Commendations.lua`,
+  `profile.qmBought` = { week, item = n }). The tomes are the first such rows: Minor 20 Commendations (rank 50, 3 a week), Greater 100
+  (rank 60, 1 a week), Grand 500 (rank 70, 2 a week), about 100 XP a Commendation. PAD's MP shop is the model: stock that refills
+  weekly. The pile needs a sink as big as itself, and this one is: the model's player held 2,300 to 3,300 Commendations at hour 20
+  before and 1,040 to 1,470 after, and the Grand tier alone absorbs 1,000 a week once rank 70 is reached.
+- **Essences: the Scribe.** Plus points already take an essence each and cap at 90 a creature, so they stay the main sink; the Scribe
+  is for the surplus, at a rate (25 essences for 2,000 XP) and a weekly limit that keep it a trickle. The model's player, who buys
+  few plus points, still held 310 to 440 essences at hour 20 (450 to 580 before): the rest of the pile is that policy, and `SINKS=1`
+  spends it.
+- **Not built:** cosmetic stage-art variants (art for every stage and no pacing effect, and nothing else the Candle or Commendation
+  shops sell is cosmetic); a recurring Heroic key (it changes the run-start flow, Results and the weekly Candle caps, a ticket of
+  its own).
+
+**Save.** No new version: tome stacks are items, and the optional `faireTomeDay`, `qmBought` and `scribed` fields repair in
+`Profile.repair` (`Tomes.repair`, `Commendations.repair`). The one-time Candle total stays 153; tomes add none.
+Tests: `tests/tomes_test.lua`. QA: scenario `tomes87` (and `tomes87Small`), `tools/qa/shots_tomes.mjs`.
 
 ## Pacing targets
 
@@ -1145,11 +1265,17 @@ Keep. These hour targets for an ordinary player replace #83's (the next section 
 | Milestone | Target (play hours) |
 |---|---|
 | Westfall | under 0.5 |
-| The Deadmines | 1 to 1.5 |
+| The Deadmines | about 0.5 (the wave 8 integration accepted it for the gentle early game; 1 to 1.5 before) |
 | Shadowfang Keep | 3 to 4 |
 | Blackfathom Deeps and the Stockade | 5 to 8 |
 | Gnomeregan and Razorfen Kraul | 8 to 12 |
-| The level-30-plus band (future) | 12 to 20 |
+| The level-30-plus band | 12 to 20 |
+| The Scarlet Monastery's four wings (#85, the band's first) | 12 to 16 (the issue said 13 to 17) |
+| Razorfen Downs (#86) | 16 to 19 |
+| Uldaman (#86) | 17 to 20 |
+
+The whole chain measured against these, three squads and four seeds, is in "Wave 9 integration" (the wave 9 brief put the Downs
+and Uldaman together at 16 to 20).
 
 What changed: the XP curve's levels 1 to 11 (a table) and 12 to 16 (level 12 at #83's 7,560, 13 to 16 raised to level 17's
 12,620), half a gold per XP for Train on levels 1 to 11, and the Next line's behind goal ("The Next line"), with the economy
@@ -2478,6 +2604,9 @@ opens on it:
   door torn open and hanging, floor 1's landmark), torches in iron brackets, chains with shackles; the stocks, an overturned
   table and bench, the riot's barricade of crates under a Defias banner, straw heaps, buckets, a toppled weapon rack and
   barrels; flagstones with an iron drain grate, blown straw and a puddle with a torch glint.
+- **The Scarlet Monastery (#85):** one module a wing (`tools/art/stage/scarlet_*.py`, shared pieces in `scarlet_kit.py`): the
+  Graveyard at night under the monastery's spires, with graves and a crypt; the Library's dark stacks and arched windows;
+  the Armory's weapon racks and forge glow; the Cathedral nave with its stained glass, pews and red runner.
 - Speeds: far 0.25, middle 0.6, floor 1 (the battle prototype's ratios). The floor moves one stage width (400 px) per
   walk, so the far wall moves 100 px and the props 240 px.
 - The stage's light black shade covers only the plain tinted stage. Painted scenery shows at full strength: it is dark
@@ -2506,7 +2635,8 @@ Stone on its first clear (`docs/research/pad_progression.md` 1.2, 1.3). Each cha
   migration grants nothing, and Rank counts none of it. Each back-filled stage still pays its first clear, with its 1
   Candle, XP, gold and 100% boss recruit, on the player's first real win; that win replaces the mark with a real clear
   and does not announce "Next stage open" again. Home shows these stages as open with "First clear: 1 Candle", as for a
-  new player. So a veteran can reach all 153 one-time Candles (71 before wave 4, 102 before the zones, 123 before wave 7), the 25 stage Candles included. An open dungeon that was not
+  new player. So a veteran can reach all 233 one-time Candles (71 before wave 4, 102 before the zones, 123 before wave 7, 153 before
+  wave 9), the 38 stage Candles included. An open dungeon that was not
   cleared starts at its first stage. A run in progress plays on as the main stage.
 
 **Home.** A dungeon card shows its progress as a chip at the start of its info line ("Stage 2/4"). The card plays its
@@ -2525,6 +2655,8 @@ Mine"), and "Next:" names the next stage of an open dungeon.
 | Shadowfang Keep | The Courtyard (14), The Halls (15), The Tower (16), Shadowfang Keep | Wailing Guardsman, Tormented Officer, Deathsworn Captain (Courtyard elite), Razorclaw the Butcher (Courtyard boss), Shadowfang Wolfguard, Odo the Blindwatcher (Halls boss), Slavering Worg, Lupine Horror, Fenrus the Devourer (Tower boss) |
 | Blackfathom Deeps | The Forgotten Pool (20), Blackfathom Deeps | Aku'mai Snapjaw (elite), Old Serra'kis (boss) |
 | Gnomeregan | Hall of Gears (23), Gnomeregan | Mechanized Sentry (boss, throws bombs) |
+| Razorfen Downs | The Gong (35), The Bone Pile (36), Glutton's Run (37), Razorfen Downs (38) | Tuten'kash, Mordresh Fire Eye, Glutton, Amnennar the Coldbringer |
+| Uldaman | The Dig (37), The Map Chamber (38), Hall of Crafters (38), Uldaman (39); one level lower since the wave 9 balance | Revelosh, Ironaya, Obsidian Sentinel, Ancient Stone Keeper, Galgann Firehammer, Grimlok, Archaedas |
 | The Proving Grounds | one stage | |
 
 Choices against the issue's sketch (kept on purpose):
@@ -2746,7 +2878,7 @@ enemies in `Content/Enemies.lua`'s.
 | Thursday | Holy Invasion | Crackling Gale, Scarlet Zealot; boss Skyfury Tempest | Dawn Crystals | Westfall |
 | Friday | Shadow Invasion | Void Invader, Fel Stalker, Shadow Temptress; boss Void Reaver | Grave Dust | Shadowfang Keep |
 | Saturday | Treasure Goblin's Vault | Goblin Coinbearer, Vault Shredder; boss Treasure Goblin | gold | Gnomeregan |
-| Sunday | Darkmoon Faire | Darkmoon Carnie, Whack-a-Gnoll, Tonk Pilot; boss Sayge | creature XP x2, x3 in the Faire's week | The Proving Grounds |
+| Sunday | Darkmoon Faire | Darkmoon Carnie, Whack-a-Gnoll, Tonk Pilot; boss Sayge | creature XP x2, x3 in the Faire's week; a tome (#87) | The Proving Grounds |
 
 - **The day** is the daily reset period. The UI hands the core the server clock and the client's daily reset (`UI.Data.clock`,
   the clock the Candles use; 15:00 UTC when the client gives none), and the period's date is the UTC date of the reset that
@@ -2769,7 +2901,9 @@ enemies in `Content/Enemies.lua`'s.
   Treasure Goblin's own model has no display id (research 4.9).
 - **The Faire** multiplies the creature XP a run pays: x2, and x3 in the Faire's own week (the first seven days of the month, as
   WoW's Faire opens on the month's first Sunday). Rank EXP stays the run's base XP. Rested's +50% comes first and is then
-  multiplied. The run keeps the multiplier it started with.
+  multiplied. The run keeps the multiplier it started with. **The Faire's tome (#87):** the first win of the day on the Greater
+  tier also drops a Greater Tome of Knowledge, a Grand Tome in the Faire's own week, from Adventurer Rank 50 (`Core/Tomes.lua`:
+  `faireItems`, once a day, recorded in `profile.faireTomeDay`). The Lesser tier pays none, since a tome is many levels at the early curve.
 - **The reset.** A run begun before the reset plays on after it and pays. A Start after the reset is refused ("That daily has
   left").
 
@@ -2807,7 +2941,8 @@ PAD's Normal dungeons were many short dungeons with sub-dungeons (`docs/research
 zones: each zone is a stage chain of 3 or 4 sub-zones, each a 2 or 3 floor stage with a named rare or quest boss at the end. A
 zone sits beside the dungeon chain as optional side content: it opens with a chain dungeon's clear and never blocks or opens
 anything. The rules are in `Core/Zones.lua`; part A's content (Loch Modan, Silverpine Forest, Redridge Mountains) is in
-`Content/Zones.lua`, part B's (Duskwood, the Wetlands) in `Content/ZonesB.lua`.
+`Content/Zones.lua`, part B's (Duskwood, the Wetlands) in `Content/ZonesB.lua`. The zones for levels 25 to 40 (#88) are in
+`Content/ZonesC.lua` and `Content/ZonesD.lua` (their own section below).
 
 - **Opening.** A zone opens once the chain dungeon just below its level band has a main-stage clear (`opensAfter`). Nothing
   is written to the save: a veteran's zones are open the moment they load. The first clear that opens one says so on
@@ -2932,6 +3067,422 @@ Frost, Agathelos and Hezrul Fire, and Takk Shadow.
 Durotar's stage shows a sandstone canyon and watch post. The Barrens has dry grass, acacias and a Crossroads watchtower.
 The Kraul uses dark bramble arches and lamplight. All three use the existing three-layer parallax and feet line.
 The new displays are verified from the local Forever client archive. Zhevra uses the client's unicorn mesh and coat.
+
+## The Scarlet Monastery (#85)
+
+The Scarlet Crusade's monastery in Tirisfal Glades joins the chain after Gnomeregan as four chain dungeons, one per wing,
+in Classic's order: the first of the level-30-plus band (wave 9). Gnomeregan opens the Graveyard, the Graveyard the
+Library, the Library the Armory and the Armory the Cathedral, which opens #86's Razorfen Downs (wave 9 integration; on
+#85's own branch the Cathedral ended the chain). The content, the four dungeon entries included, is in `Content/ScarletMonastery.lua`;
+`Content/Dungeons.lua` only lists the wings in `ns.DungeonOrder` and points Gnomeregan's `unlock` at the Graveyard. Each
+wing is a stage dungeon like #64's and is tuned against evolved teams with a helper (`hard`).
+
+| Wing (recommended) | Lead-up stages (recommended) | Bosses and elites | Recruit (15%) | Trophy |
+|---|---|---|---|---|
+| Scarlet Graveyard (31) | The Chapel Graves (30): Ironspine. The Torture Chamber (31): elite Azshir the Sleepless, Interrogator Vishas | floor 2 elite Fallen Champion, floor 3 Vishas (Shadow Word: Pain, Interrogate delays two skills), floor 5 Bloodmage Thalnos (Fire Nova, x2.4 on a 3-turn countdown) | Scarlet Sentry (2 stars, Fire) | Thalnos's Bloodstone: the Scarlet Cavalier |
+| Scarlet Library (32) | The Hound Gallery (31): Houndmaster Loksey and two hounds. The Stacks (32): elite Scarlet Chaplain | floor 2 Loksey (Bloodlust), floor 3 elite Chaplain (Power Word: Shield), floor 5 Arcanist Doan: below half an Arcane Bubble that needs 5 combos, then Detonation (x2.6 on a 3-turn countdown) | Scarlet Adept (2 stars, Holy) | Doan's Spellbook: the Scarlet High Clerist |
+| Scarlet Armory (34) | The Training Grounds (33): elite Scarlet Protector | floor 2 elite Protector (Hammer of Justice), floor 5 Herod (Whirlwind, enrages at 40%) with two Scarlet Trainees waiting | Scarlet Myrmidon (2 stars, Frost) | Herod's Shoulder: the Scarlet Praetorian |
+| Scarlet Cathedral (36) | The Chapel Gardens (35): elite Scarlet Champion. The Inquisitor's Cell (35): High Inquisitor Fairbanks | floor 2 elite Champion, floor 5 Scarlet Commander Mograine (Divine Shield below 30%) and High Inquisitor Whitemane | the bosses: Mograine and Whitemane (3 stars) | Mograine's Might and Whitemane's Chapeau: the 4-star pair |
+
+- **Scarlet Zeal** (the wings' twist, a dungeon field `zeal = { per = 0.15 }`). Each Scarlet enemy hits 15% harder for every
+  other Scarlet enemy standing with it: two zealots hit x1.15, three x1.3. The intent's numbers include it and a red chip
+  beside the HP bar ("Zeal +30%") shows it. When one falls the others' numbers drop on the same move (`intent` events, no
+  RNG), so bringing one down first pays. The Graveyard's undead neither give nor take it, so it starts gently there.
+- **Herod's Whirlwind**, a new telegraph: a 3-turn countdown, then three hits and four orbs left spinning for two moves
+  (an `attack` with `spin`). When Herod falls his two Scarlet Trainees, waiting at the back, rush in (Classic's trainees).
+- **Waiting enemies.** A boss floor's `waiting` enemies stand ghosted at the back with a "Waiting / for <name>" plate: they
+  cannot be hit or targeted and do not count down (a delay skips them) until the one they wait for falls. Then they step
+  in ("Steps in!") with the intent they waited with, and skip the countdown of the move they arrived on.
+- **The Cathedral's two phases.** Whitemane waits at the altar while Mograine fights. When he falls she steps in counting
+  down **Scarlet Resurrection** from 2 (enemy action `revive`): bring her down within two moves and he stays down; let it
+  land and Mograine rises in his slot at half HP with a fresh pattern ("Mograine rises!"), she casts Deep Sleep on three
+  members, and the two fight together with zeal. He rises once, and drops nothing the second time (his first-clear recruit
+  was rolled when he fell). Her one-time hint says so. Below 30% Mograine raises Divine Shield (5 combos).
+- **Heroics** (the Heroic table above): the Graveyard's restless dead, the Library's fog (and Doan's bubble needs 6 combos),
+  the Armory's Battle Fervor (the Blood Moon rule) and the Cathedral's **Fervent Zeal**, a new modifier `zealous` that makes
+  the zeal 30% an ally.
+- **Medals.** Cleared 325 / 350 / 375 / 400 gold; Swift 10 / 12 / 14 / 16 turns (the three squads' mean p25 at the
+  recommended level, plus one); Restricted: no Shadow creatures (the Graveyard), no healers (the Library), at most four
+  creatures (the Armory), one family (the Cathedral); the Heroic medals 1,050 to 1,200.
+- **Recruits and the pair.** One 2-star recruit a wing, the colour of the Scarlet enemy it drops from, each evolved by its
+  wing's trophy into a 3-star form (the #76 and #77 precedent), and the Cathedral's bosses, 3-star like Hogger and Nandos:
+  certain on the first clear, 25% after. The Cathedral is the one dungeon with two first-clear trophies (`rewards.trophy2`):
+  Mograine's Might makes Grand Commander Mograine and Whitemane's Chapeau Grand Inquisitor Whitemane, both 4-star (#83's
+  tier: cap 50, six latent slots). Every Scarlet leader is scoped to the Scarlet family (shown "Scarlet"): his are ATK
+  (x3, x3.5 at 5+ combos), hers HP and RCV (x1.6, with ATK x2, x2.75 at 5+ combos), so he leads and she helps; the pair is
+  x9.6 before the x8 cap, under the x10 every lead and helper pair keeps (`tests/balance_test.lua`).
+- **Save.** No version bump: `Profile.repair` opens the Graveyard, at its first stage, for a save with a Gnomeregan clear.
+  Nothing is granted and every first clear, Candle, medal and trophy is still to win.
+- **One-time Candles.** 35 more: four first clears (12), sixteen medals (16) and seven lead-up stages (7), and 8 a week
+  from the four Heroics. With #86 and #88 the totals are 233 once and 51 a week (see "Candles").
+- **Displays.** 36 `tools/extract/dungeon_assets.json` rows, each its NPC's Classic ModelId1 read from the local CASC by
+  `build_assets.py`; no substitute. The Scarlet humans are HD humanoids; humanfemale_hd (Whitemane, the Beastmaster, the
+  Chaplain, the Protector, the Wizard, the Champion), ghost (the Unfettered Spirit), shade (the Haunting Phantasm) and
+  hyena (the Tracking Hound) are new meshes. The trophy forms wear Classic Scarlet NPCs that are not enemies here (the
+  Scarlet Cavalier, High Clerist and Praetorian); Grand Commander Mograine wears Grand Crusader Dathrohan's display and Grand
+  Inquisitor Whitemane her own (the outfits are a client check, docs/CLIENT_CHECKS.md). The Headless Horseman has no row
+  in the Classic dump, so he is left out.
+- **Stage art.** One module a wing, `tools/art/stage/scarlet_graveyard.py`, `scarlet_library.py`, `scarlet_armory.py` and
+  `scarlet_cathedral.py`, with the shared Scarlet pieces in `scarlet_kit.py` (see "Stage scenery").
+
+**Lore liberties.** Colours follow the Classic spells where there are some: Shadow Word: Pain makes Vishas Shadow, Flame
+Spike Thalnos Fire, Holy Smite and Heal the Adept Holy, Crusader Strike and Divine Shield Mograine Holy, Psychic Scream and
+Curse of Blood Fairbanks Shadow (an undead Inquisitor). Doan's school is Arcane, which we do not have: he is Frost, so the
+Library's bosses differ (Loksey Nature). Fighters with only physical attacks are spread over the colours left so no wing is
+one colour (the Torturer and Sentry Fire, the Monk and Soldier Nature, the Myrmidon and Centurion Frost, the Gallant and
+Trainee Fire, the Abbot Nature). Ironspine, Azshir and the Fallen Champion are Classic rares, fixed here as a stage boss and
+two elites. The stage names The Chapel Graves, The Torture Chamber, The Hound Gallery, The Stacks, The Training Grounds,
+The Chapel Gardens and The Inquisitor's Cell describe the places; they are not Classic sub-zone names. The recruits drop
+from the wings' trash (bosses recruit nothing but the Cathedral's pair); the trophy forms' names are Classic Scarlet ranks.
+
+**Pacing** (`bash tools/sim/par.sh 30 160 "scarlet|chapel_graves|torture_chamber|hound_gallery|the_stacks|training_grounds|chapel_gardens|inquisitors_cell"`).
+`docs/research/pad_difficulty.md` sets the band's targets: the carrying rows are `*e+helper`, every own member evolved
+(past 30 a 2-star stops at its cap, and the economy model's teams reach Gnomeregan with every starter evolved). Every older
+row of the default table is byte-identical to the base (4bfaf5f, 362 lines); the 81 new rows come after them. The first
+draft won 87 to 100 at the later wings' levels; the enemies then took x1.12 HP / x1.08 ATK in the Graveyard, x1.22 / x1.12
+in the Library, x1.35 / x1.25 in the Armory (Herod's own HP down a sixth first, for the Kobold squad) and x1.5 / x1.4 in
+the Cathedral (Mograine and Whitemane 8% less HP after, for the Peon squad).
+
+| Row (Murloc / Kobold / Peon) | Win % | Turns per win |
+|---|---|---|
+| The Graveyard L31, every member evolved, with the helper (the target 65 to 85) | 67 / 73 / 83 | 10.4 / 15.0 / 10.3 |
+| The Library L32 (60 to 80) | 100 / 73 / 73 | 14.5 / 15.5 / 13.0 |
+| The Armory L34 (60 to 80) | 93 / 63 / 83 | 11.0 / 21.5 / 14.7 |
+| The Cathedral L36 (60 to 80) | 93 / 73 / 60 | 12.0 / 27.6 / 17.2 |
+| One level either side of each | 67 to 100 / 63 to 83 / 50 to 90 | |
+| Only the leader evolved (the 2-stars at 30) | 50, 57, 87, 63 / 37, 20, 7, 10 / 23, 30, 23, 13 | |
+| The seven lead-up stages | 90 to 100 each | 5.3 to 12.1 |
+| Heroic L32, L33, L35, L37 | 67, 90, 93, 87 / 57, 37, 47, 73 / 53, 63, 77, 47 | 9.8 to 27.0 |
+
+The squads spread as they do at Gnomeregan: the Murloc squad's two-colour leader runs over the band in the later wings and
+the Kobold squad's Fire takes the most turns (Herod, Loksey's floor, and the Cathedral at 28). The Kobold squad's Library
+Heroic (37) is the low corner: Loksey's floor under the fog's shorter move. A team with only its leader evolved, the 2-stars
+stuck at 30, mostly loses past the Graveyard: the band asks for evolved starters, a limit break, or the wings' own recruits.
+
+**Hours** (the economy model, `bash scripts/lua.sh tools/qa/review78_economy.lua <squad> 20x1 1`, ordinary speed: 13 s a turn
+and 30 s a run; seed 1). Each cell is the play hour of the wing's main-stage first clear; the target for the four wings
+is hours 12 to 16 (the wave 9 brief; the issue said 13 to 17).
+
+| Wing (recommended) | Kobold | Murloc | Peon | Kobold, following the Next line (`GUIDED=1`) |
+|---|---|---|---|---|
+| Scarlet Graveyard (31) | 12.45 | 10.97 | 11.27 | 12.73 |
+| Scarlet Library (32) | 13.76 | 11.77 | 12.23 | 13.71 |
+| Scarlet Armory (34) | 15.35 | 13.27 | 13.54 | 15.44 |
+| Scarlet Cathedral (36) | 18.52 | 14.92 | 15.42 | 16.97 |
+
+The Murloc and Peon squads finish the monastery inside the band. The Kobold squad, the slowest at every late dungeon (its
+Fire-only runs take the most turns: 28 at the Cathedral), takes its first three wings in the band and the Cathedral 2.5
+hours late, after a loss there one level under it. Seeds 1 to 4 of the three squads: the Graveyard 9.27 to 13.57, the
+Library 9.85 to 14.07, the Armory 10.72 to 15.35 and the Cathedral 12.02 to 18.52 (Murloc 12.02 to 15.01, Peon 13.84 to
+16.30, Kobold 15.77 to 18.52). Eight of the twelve Cathedrals are inside 12 to 16; the Kobold squad's seeds 1, 3 and 4 are
+1.8 to 2.5 hours late and Peon's seed 3 is 0.3 late. The wings first stood at 31 / 33 / 35 / 37, as the issue sketched:
+Murloc and Peon then cleared the Cathedral at 15.5 and 16.7, and Kobold at 18.8, so the last three moved one level down.
+The wings' repeat XP is a fifth above the first draft's (a main-stage run pays 2,300 to 2,820 XP, against Gnomeregan's
+2,040), and their first clears are unchanged.
+
+Two changes to the model's player, both in the band only: its hour table has a row per wing, and once the frontier asks for
+more than level 30 a team member at its cap gets its limit break when it can be paid (gold and its colour's material)
+before Training. Without that rule the Kobold squad's Candle Guard (a 2-star form, cap 30) held the team's average under
+the wings for hours and the model never reached the Cathedral in 20 hours. Below the band nothing changed. The earlier
+milestones move by up to a third of an hour (Murloc's Gnomeregan 10.62 to 10.28, Peon's Stockade 6.73 to 6.29): the
+recruit draw pool holds every recruit from the start, so the new ones change what early draws bring.
+
+## Razorfen Downs and Uldaman (#86)
+
+Each has three lead-up stages and a main stage, listed under "Stages inside dungeons." The Scarlet Cathedral opens the
+Downs, and the Downs open Uldaman (wave 9 integration; on #86's own branch Gnomeregan opened the Downs). A save that already cleared the predecessor opens the next dungeon at its first stage with its rewards still to earn.
+Uldaman's main stage stays on the Next line until a win, with the same XP replay goal when the team is behind.
+
+- **The Gong.** One Withered Quilguard starts the gong floor. Match 5 or more Holy orbs in a single set to ring the gong
+  and bring in Tuten'kash at the end of that turn, with 200 base gold added to the haul. The sentry may still be alive.
+  Defeating the sentry also brings in Tuten'kash, with the usual floor gold. Both The Gong and the main stage use the encounter.
+- **The vault.** Archaedas calls a Stone Guardian at 70% health and a Stone Steward at 35%. Crossing both thresholds in
+  the same turn can wake both. They get their full countdowns on arrival. An awakened construct fights on if Archaedas
+  falls. Finishing him before a guardian wakes leaves it dormant. Heroic moves the thresholds to 85% and 60%.
+- **Recruits.** Withered Quilguard and Stonevault Brawler have 15% drop rates. Amnennar and Archaedas are three-star
+  boss recruits, guaranteed on the first main clear. Amnennar's Phylactery evolves him at level 38 for 2,600 gold.
+  The Plates of Uldaman evolve Archaedas at level 40 for 3,000 gold. Each four-star keeps the original boss display
+  with a new portrait icon. Each dungeon awards Cleared, Swift, Restricted, and Heroic medals.
+- **Colours and art.** Mordresh and Galgann are Fire for their spells, Amnennar is Frost, and the dead sentries are
+  Shadow. Glutton's physical attacks use Nature. Troggs are Nature, while Ironaya and Archaedas draw Holy from the
+  Titan machinery. The Stone Guardian chills its target, so it is Frost. The Downs use frozen stone, brambles and a bronze gong. Uldaman uses sandstone galleries with
+  carved sentinels and inlaid maps. Both use three scrolling layers. Every enemy uses its named Classic display.
+
+### Balance and pacing
+
+In `tools/sim/par.sh 30 160`, the evolved Murloc, Kobold and Peon squads bring Water Elemental, Thermaplugg and VanCleef
+respectively, plus a borrowed helper. These are #86's own numbers with only the leader evolved; since the wave 9 integration
+the rows evolve every own member and read 100% for every squad ("Wave 9 integration"), and the enemies and Uldaman's level
+were retuned after that ("Wave 9 balance"). The lead-ups win 97 to 100% in 4.5 to 9.7 turns on average. The main rows are:
+
+| Dungeon and mode | Wins %, Murloc / Kobold / Peon | Turns per win, Murloc / Kobold / Peon |
+|---|---|---|
+| Razorfen Downs L38 | 93 / 87 / 60 | 11.9 / 18.4 / 14.6 |
+| Razorfen Downs Heroic L39 | 93 / 63 / 77 | 14.0 / 19.6 / 16.0 |
+| Uldaman L40 | 93 / 80 / 87 | 14.5 / 27.6 / 19.2 |
+| Uldaman Heroic L41 | 83 / 40 / 70 | 14.9 / 29.2 / 20.3 |
+
+The Kobold squad's slower clears in Uldaman come from its Fire attackers working through Nature floors. A
+different recruit or helper can give it a second damage colour. Archaedas takes a swing every two turns, so
+each guardian can be targeted before the room's damage builds.
+
+The economy model (`review78_economy.lua`, seed 1, twenty one-hour sessions) measures the branch's direct
+Gnomeregan-to-Downs chain. Scarlet Monastery's stages and rewards are absent from these numbers.
+
+| Main-stage clear | Target hour | Murloc | Kobold | Peon |
+|---|---|---|---|---|
+| Razorfen Downs | 16 to 19 | 15.59 | No clear by 20 | 16.65 |
+| Uldaman | 17 to 20 | 17.08 | No clear by 20 | 18.45 |
+
+The modeled Kobold squad is still training at team level 35.8 at hour 20. The new-player walkthrough with that squad
+reached the Deadmines clear at 45.8 modeled minutes and then offered the XP replay goal.
+
+## Zones for levels 25 to 40 (#88)
+
+Six more zones on the #70 contract, in `Content/ZonesC.lua` (Eastern Kingdoms) and `Content/ZonesD.lua` (Kalimdor). Each opens
+after the last chain dungeon below its first stage, as `tests/zones_test.lua` checks, and none opens anything.
+
+| Zone (opens after) | Stages (recommended level): boss | Recruit (15%) |
+|---|---|---|
+| Hillsbrad Foothills (the Stockade) | The Eastern Strand (25): Lady Zephris. Dun Garok (27): Captain Ironhill. Durnholde Keep (28): Jimmy the Bleeder. | Dun Garok Priest (Holy), at Dun Garok |
+| The Stonetalon Mountains (the Stockade) | Windshear Crag (25): Gerenzo Wrenchwhistle. The Charred Vale (26): Sister Riven. Stonetalon Peak (28): Nal'taszar. | Bloodfury Storm Witch (Nature), in the Charred Vale |
+| Ashenvale (Razorfen Kraul) | Thistlefur Village (28): Oakpaw. Raynewood Retreat (29): Sharptalon. Satyrnaar (30): Akkrilus. | Xavian Hellcaller (Fire), in Satyrnaar |
+| Thousand Needles (Razorfen Kraul) | The Screeching Canyon (29): Harb Foulmountain. The Weathered Nook (31): Rok'Alim the Pounder. The Shimmering Flats (33): elite Vile Sting, the Goblin Racer. | Gravelsnout Surveyor (Frost), at the Weathered Nook |
+| The Arathi Highlands (Gnomeregan) | Witherbark Village (31): Zalas Witherbark. Drywhisker Gorge (33): Geomancer Flintdagger. Stromgarde Keep (36): elite Kovork, Lord Falconcrest. | Boulderfist Magus (Frost), in Stromgarde Keep |
+| Stranglethorn Vale (Gnomeregan) | Kurzen's Compound (31): Colonel Kurzen. Zul'Kunda (34): Gan'zulah. Mosh'Ogg Ogre Mound (37): Roloch. Gurubashi Arena (40): Tethis, Verifonix, Captain Keelhaul, Fleet Master Firallon. | Kurzen Headshrinker (Shadow), at Kurzen's Compound; Bloodsail Mage (Fire), in the arena |
+
+- **Levels and openers.** Classic's 20 to 45 maps onto our 25 to 40 beside the chain's anchors (the Stockade 24, the Kraul 27,
+  Gnomeregan 30, and the Scarlet Monastery from about 31 in #85). Every first stage is 31 or lower, so a chain dungeon at
+  31 or above never becomes an opener: Hillsbrad and Stonetalon open after the Stockade, Ashenvale and Thousand Needles after
+  the Kraul, Arathi and Stranglethorn after Gnomeregan. If the Scarlet Monastery's first wing lands below 31, the opener test
+  names the zones whose opener moves. Each stage is a short run of 2 or 3 floors with a named rare or quest boss at the end.
+- **The Gurubashi Arena** (Stranglethorn's last stage) is four boss fights in a row, the only zone stage with more than one
+  boss: Tethis with a Young Jungle Stalker, Verifonix with a Bloodsail Swashbuckler, Captain Keelhaul with a Bloodsail Mage,
+  and Fleet Master Firallon with a Swashbuckler and a Warlock. Keelhaul rolls three powder kegs onto the board as he enters
+  (bombs, the Gnomeregan rule), and Firallon enrages at half HP. Each boss fights at x0.55 to x0.65 HP and ATK and the
+  pirates at x0.7, so the four fights take 10 to 15 moves together.
+- **The Shimmering Flats** (Thousand Needles' last stage) is a race on the Mirage Raceway. The Goblin Pit Crewmen (the whole first
+  floor) and the Goblin Racer on the last mark the starting line as they enter, so the first move must start on a marked orb
+  (the forced-start rule, on spawn). The racers then spin three cells (spinners) and hit the nitro (a shorter move timer for
+  two moves). Vile Sting waits under the grandstand on the second floor.
+- **No new rule.** Both stages use existing enemy actions. The one-time hints for forced starts, spinners and bombs are keyed
+  on the action, so they show outside Heroic too.
+- **Enemies.** 81 definitions, each on its NPC's own Classic display (`tools/extract/dungeon_assets.json`, verified by
+  `build_assets.py`). New meshes, all client checks: the Thistlefur furbolgs, Sharptalon (hippogryph), Akkrilus (doomguard),
+  Colonel Kurzen (heavy-armored human), the Bloodsail Swashbuckler's pirate model and the two rocket cars. The Syndicate, Kurzen, Dun Garok, Witherbark,
+  Bloodscalp, Bloodsail, Cenarion and Severed humanoids and Harb Foulmountain are HD character models.
+- **Colours** follow the rule above: a spell's school where the dump has one (Healing Wave Nature, Shadow Bolt Shadow, Frost
+  Nova Frost, Fireball Fire, Holy Smite Holy), the kind's colour for physical fighters (murlocs and naga Frost, ogres Nature,
+  rogues Shadow, raptors Fire), and the colours left where a stage would otherwise be one colour. Captain Ironhill, the
+  Syndicate Watchman, the Kurzen Jungle Fighter, the Cenarion Caretaker, the Thistlefur Avenger and the Gnome Racer are Frost.
+  Colonel Kurzen, Jimmy the Bleeder and the Xavian Rogue are Nature (their blades are poisoned). Lord Falconcrest, Fleet
+  Master Firallon, Nal'taszar (its Chain Lightning and Chain Burn would make the Peak Nature and Shadow) and the Severed
+  Keeper are Holy; Harb Foulmountain and
+  Sharptalon are Fire.
+- **Lore liberties.** Lady Zephris, a Daggerspine siren of the Dun Garok coast, ends the Eastern Strand. Jimmy the Bleeder, a
+  Syndicate rare near Tarren Mill, holds Durnholde. Geomancer Flintdagger, a Hammerfall rare, leads the Drywhisker Gorge
+  kobolds. Captain Keelhaul and Fleet Master Firallon bring their Bloodsail crews from Booty Bay into the arena. Oakpaw, an
+  Ashenvale furbolg rare, leads Thistlefur Village, and Akkrilus, called up by the satyrs, holds Satyrnaar. The Goblin
+  Racer and Gnome Racer, harmless in Classic, race against you.
+- **XP.** A stage pays 94 to 168 XP by floors and first clear (the Kraul's lead-up stages pay about 600), and all 19 first
+  clears together pay 2,120, under a tenth of the 21,600 that level 24 asks. Gold sits near the Kraul's stages: 520 to 820
+  a first clear.
+- **Candles.** 25 once: 1 per stage and 1 more for each zone (Hillsbrad, Arathi, Stonetalon, Ashenvale and Thousand Needles 4,
+  Stranglethorn 5).
+- **Stage art.** `tools/art/stage/hillsbrad.py`, `arathi.py`, `stranglethorn.py`, `stonetalon.py`, `ashenvale.py` and
+  `thousand_needles.py`, on the three-layer parallax and feet line. Stranglethorn's landmark is the arena; Thousand Needles'
+  is the needles and their rope bridges, with the raceway further along.
+
+**Pacing** (`bash tools/sim/par.sh 30 160`; the 57 rows are appended at the end, and each of the 362 rows before them is
+byte-identical to 4bfaf5f). Each stage plays at its recommended level with the team of a player who has just cleared its
+opener: evolved leader and that dungeon's helper (Gnomeregan's for the Kraul, as the Kraul's own rows do). The chain at those
+levels, evolved with a helper: the Stockade L24 80 / 73 / 77, the Kraul L27 73 / 73 / 73, Gnomeregan L30 87 / 63 / 73 and L32
+87 / 57 / 67. No chain row exists past Gnomeregan L32 yet, so the rows at 33 to 40 are measured against Gnomeregan and need a
+recheck against the Scarlet Monastery, Razorfen Downs and Uldaman (#85, #86).
+
+| Stage (Murloc / Kobold / Peon) | Win % | Turns per win |
+|---|---|---|
+| The Eastern Strand L25 | 100 / 100 / 100 | 4.1 to 6.0 |
+| Dun Garok L27 | 100 / 100 / 100 | 4.7 to 5.7 |
+| Durnholde Keep L28 | 100 / 100 / 97 | 5.9 to 9.6 |
+| Witherbark Village L31 | 100 / 100 / 100 | 4.4 to 5.3 |
+| Drywhisker Gorge L33 | 100 / 100 / 100 | 4.2 to 6.2 |
+| Stromgarde Keep L36 | 100 / 97 / 97 | 7.0 to 10.2 |
+| Kurzen's Compound L31 | 100 / 100 / 100 | 4.1 to 5.8 |
+| Zul'Kunda L34 | 100 / 100 / 97 | 4.3 to 6.9 |
+| Mosh'Ogg Ogre Mound L37 | 100 / 97 / 97 | 4.5 to 6.4 |
+| Gurubashi Arena L40 | 100 / 100 / 100 | 9.8 to 14.5 |
+| Windshear Crag L25 | 100 / 100 / 100 | 3.6 to 7.2 |
+| The Charred Vale L26 | 100 / 100 / 100 | 4.2 to 6.9 |
+| Stonetalon Peak L28 | 100 / 100 / 100 | 6.2 to 10.6 |
+| Thistlefur Village L28 | 100 / 100 / 100 | 3.2 to 7.3 |
+| Raynewood Retreat L29 | 100 / 100 / 100 | 3.9 to 7.0 |
+| Satyrnaar L30 | 100 / 100 / 100 | 6.0 to 9.1 |
+| The Screeching Canyon L29 | 100 / 100 / 100 | 3.4 to 6.7 |
+| The Weathered Nook L31 | 100 / 100 / 97 | 3.3 to 7.3 |
+| The Shimmering Flats L33 | 100 / 100 / 100 | 6.4 to 10.7 |
+
+The first draft lost the arena 40 to 53% of the time and Rok'Alim's and Roloch's stages up to 27%. The arena's bosses then
+dropped to x0.55 to x0.65 (x0.7 for the pirates) and Keelhaul's kegs to x0.5 ATK; Rok'Alim took x0.85, Roloch x0.75 and
+Gan'zulah x0.85, and the two-turn Pound and Crushing Blow went from x2.2 to x1.8.
+
+**Hours** (the economy model, 20 one-hour sessions, seed 1, before / after). The model reaches the new zones after the Stockade
+(its first Hillsbrad stage at hour 8.7) and plays each stage once as it opens. Gnomeregan and Razorfen Kraul move from
+11.92 / 9.59 to 11.81 / 9.46 (Kobold), 10.62 / 8.37 to 10.47 / 8.34 (Murloc) and 11.14 / 8.83 to 10.89 / 8.45 (Peon), all
+inside their 8 to 12 band. Rows before the Stockade move too, by up to 0.9 hours (the Peon squad's Deadmines, 1.43 to 0.53).
+That comes from the draw pool, not zone XP: the seven recruits join it and change what the model draws (Kobold's second
+draw is now the Gravelsnout Surveyor instead of the Kolkar Stormer).
+
+## Wave 9 integration (#85, #86, #87, #88)
+
+**The chain.** Gnomeregan opens the Scarlet Graveyard (31), then the Library (32), the Armory (34) and the Cathedral (36);
+the Cathedral opens Razorfen Downs (38) and the Downs open Uldaman (39 since the wave 9 balance, 40 before), the chain's end. Orders: Gnomeregan 10, the wings 11
+to 14, the Downs 15, Uldaman 16, the Proving Grounds 17. No save version: `Profile.repair` keeps #85's rule (a Gnomeregan
+clear opens the Graveyard) and #86's (a clear of the chain link before opens the Downs or Uldaman), so a v13 save past
+Gnomeregan finds only the Graveyard open and the other five open one by one, every first clear, Candle, medal and trophy still
+to earn (`tests/wave9_chain_test.lua`). #88's six zones keep their openers: every first stage is 31 or under, so no wing
+became an opener.
+
+**Clashes the merge exposed.** #85 and #88 both named an enemy action `flame_spike`; #88's (Sister Riven's two-turn spike) is
+`riven_flame_spike` now, with the same name on screen. Five enemies shared a portrait with another branch's, so these changed
+(every path is in the client listfile): Interrogator Vishas Spell_Shadow_MindRot, Kovork Ability_Warrior_Rampage, the Burning
+Ravager Spell_Fire_MeteorStorm, Sister Riven Spell_Fire_Fireball, the Severed Keeper Spell_Holy_SealOfWisdom.
+
+**Candles.** 233 once (153, #85's 35, #86's 20, #88's 25) and 51 a week (sixteen Heroics), see "Candles".
+
+**The sim rows.** #86's Downs and Uldaman rows evolved only the leader, so the Kobold squad fielded its 1-star Vermin at its
+cap of 15 there; they now evolve every own member, #85's convention for the band (`*e`). With that, both dungeons are 100%
+for all three squads in 10 to 19 turns, against the Cathedral's 50 to 93%: #86 tuned them against the leader-only teams. Not
+retuned in this pass (the brief asked for the Kobold line and small reward tunes). For the follow-up, `DUNGEON_MULT` sizes
+it: enemies x1.5 HP / x1.3 ATK leave them at 87 to 100%; x1.9 / x1.6 give 87, 60, 90, 83 (Murloc), 63, 57, 83, 77 (Kobold)
+and 87, 57, 57, 50 (Peon) for the Downs, its Heroic, Uldaman and its Heroic. The follow-up is "Wave 9 balance" below.
+
+### The Kobold squad's late game (the lead's call)
+
+From level 30 the Kobold squad played slower than the others on every floor (2.6 to 4.0 turns a floor and 13 to 28 a run in
+the wings, against 1.8 to 2.4 and 10 to 18), lost the Library and Armory Heroics more than half the time, and in the economy
+model reached the Cathedral 0.6 to 1.8 hours late on three seeds of four. Candle Is Mine! raises only Fire Kobolds, and the
+Library's hounds and Uldaman's troggs are Nature, which Fire hits at half; the squad's one Frost hitter, the Tunnel Warden,
+got no leader ATK at all. The fix stays in the Kobold line: the Tunnel Warden (Frost) takes Fire as its second colour, so the
+leader's x2 (x3 at a 4+ Fire combo) reaches its Frost hits, and the Candle Guard (Fire) takes Frost, a third of its ATK on
+Frost matches (`ns.FormSubs` in `Content/Evolutions.lua`; new flavor lines say why). No enemy, leader or base creature moves.
+
+Tried and dropped: the Warden's Fire alone (the Graveyard Heroic fell to 39%), the Guard's Frost alone (no gain beyond the
+noise; one economy seed lost the Cathedral seven times running), and a flat Kobold ATK x1.3 or x1.5 on the leader (main
+stages 80 to 97%, turns still 21 to 24 at the Cathedral). The Kobold wings at 100 runs a row, before / after:
+
+| Kobold row (every member evolved, helper) | Win % | Turns per win |
+|---|---|---|
+| The Graveyard L30, L31, L32 | 64, 73, 77 / 75, 83, 85 | 14.1 to 14.8 / 13.6 to 13.9 |
+| The Library L31, L32, L33 | 72, 78, 78 / 83, 86, 88 | 16.8 to 17.5 / 15.6 to 16.0 |
+| The Armory L33, L34, L35 | 69, 70, 73 / 71, 86, 84 | 21.6 to 22.5 / 19.3 to 19.6 |
+| The Cathedral L35, L36, L37 | 64, 65, 68 / 68, 69, 76 | 26.6 to 26.8 / 23.5 to 24.5 |
+| Heroics: Graveyard, Library, Armory, Cathedral | 48, 44, 56, 67 / 54, 61, 69, 67 | 20.8 / 18.9 on average |
+| Pooled | main 70.9 / 79.5, Heroic 53.8 / 62.8 | 20.1 / 18.2 |
+
+Every Kobold Heroic is now inside 50 to 70; the main stages pool at the band's top (79.5), with the Graveyard, Library and
+Armory at 83 to 88 at their own level. The Downs and Uldaman are 100% for every squad either way (above). Rows that changed
+in `bash tools/sim/par.sh 30 160`: the 33 Kobold `*e` rows (the wings, their lead-ups, the Downs and Uldaman) and #86's 20
+Murloc and Peon rows (now `*e`). Every row from 4bfaf5f (362) is byte-identical, and every Murloc and Peon `*e` row matches
+the table before the fix, so no borrowed adventurer carries the change elsewhere.
+
+Earlier on: the economy model's Kobold team evolves the Candle Guard at about 0.4 hours and the Warden by 0.4 to 1.6, so its
+early rows move a little: Shadowfang Keep 3.07, 3.34, 3.41, 3.07 before and 2.96, 3.13, 3.36, 2.94 after (two seeds now a few
+minutes under 3), the Stockade and Blackfathom 0.2 to 0.5 earlier, Gnomeregan 0.6 to 0.9 earlier. The new-player walkthrough
+(Kobold, seed 7801, `R78_UNTIL=deadmines`) reached Westfall at team level 7.4, Ragefire Chasm at 10.0 and the Deadmines at
+12.0, cleared the Deadmines at minute 39.4 and lost no run.
+
+### The whole chain's hours
+
+The economy model (`bash scripts/lua.sh tools/qa/review78_economy.lua <squad> 25x1 <seed>`, #87's tome policy, ordinary speed:
+13 s a turn, 30 s a run), the play hour of each main stage's first clear (the later of a pair), seeds 1 to 4:
+
+| Milestone (target) | Murloc | Kobold | Peon |
+|---|---|---|---|
+| Westfall (under 0.5) | 0.21, 0.21, 0.20, 0.23 | 0.25, 0.23, 0.25, 0.21 | 0.23, 0.23, 0.24, 0.23 |
+| The Deadmines (about 0.5) | 0.44, 0.45, 0.48, 0.48 | 0.51, 0.52, 0.54, 0.51 | 1.45, 0.49, 0.51, 0.59 |
+| Shadowfang Keep (3 to 4) | 2.98, 3.06, 3.24, 2.92 | 2.96, 3.13, 3.36, 2.94 | 3.26, 3.15, 3.03, 2.83 |
+| Blackfathom Deeps / the Stockade (5 to 8) | 6.58, 6.27, 6.83, 6.36 | 6.51, 6.47, 7.00, 6.17 | 6.64, 7.41, 6.27, 5.89 |
+| Gnomeregan / Razorfen Kraul (8 to 12) | 10.80, 10.61, 11.43, 10.40 | 11.14, 11.39, 11.12, 10.06 | 11.08, 11.48, 10.74, 9.63 |
+| The Scarlet Monastery, the Cathedral (12 to 16) | 14.83, 15.44, 15.52, 14.18 | 15.62, 16.36, 15.50, 14.39 | 15.41, 16.29, 14.98, 13.00 |
+| Razorfen Downs (16 to 20) | 15.59, 16.13, 16.42, 15.27 | 16.79, 18.83, 17.99, 15.50 | 16.35, 18.01, 16.01, 14.61 |
+| Uldaman (16 to 20) | 17.25, 18.05, 18.25, 16.91 | 20.41, 22.15, 20.52, 17.91 | 18.34, 20.05, 18.04, 15.75 |
+
+Before the Kobold fix its Cathedral was 16.63, 17.75, 16.73, 15.40 and its Uldaman 21.75, 23.22, 22.13, 19.35; Murloc and
+Peon are unchanged. Out of band: Shadowfang up to 10 minutes early on five runs; the Cathedral about 0.3 late on two (Kobold 2, Peon
+2); the Downs 0.4 to 1.4 early on four (Murloc 1 and 4, Kobold 4, Peon 4), right after a quick Cathedral; Uldaman late on
+three Kobold seeds (0.4 to 2.2) and Peon 2 (0.05), early on Peon 4 (0.25). No XP or reward tune. The replay the model (and the Next line) farms
+is the cleared stage with the best XP a minute among those a level under the team (`Goals.replayStage`): the Cathedral's main
+stage (2,820 XP a run) until the team is 39, because the Downs' (2,480) only qualifies then, when Uldaman is already the stage
+to try. So a Downs tune cannot move Uldaman, and a Cathedral one moves every squad's Downs and Uldaman together. The Kobold squad still loses time to slower
+farms (about 22 turns a Cathedral replay against 16 to 17), and the easy Downs and Uldaman (above) leave little between the
+Cathedral and the chain's end.
+
+### Wave 9 balance: the Downs and Uldaman retuned (the lead's call)
+
+With every member evolved both dungeons were 100% wins for every squad, easier than the Cathedral before them. The targets
+(`docs/research/pad_difficulty.md`, the level-30-plus band): main stages 60 to 80% for all three squads at the recommended
+level, Heroics 50 to 70, lead-up stages 85 to 100 and easier than their main stage, turns about the Cathedral's (12, 24 and
+17 a win for Murloc, Kobold and Peon). Every enemy is new to these two dungeons, so the content numbers moved
+(`Content/DownsUldaman.lua`, from #86's: HP rounded to 50, ATK to 5):
+
+- **The Downs:** every enemy x1.95 HP and x1.6 ATK. The Heroic keeps x1.12 / x1.12.
+- **Uldaman:** every enemy x1.95 HP and x1.55 ATK, except Galgann Firehammer and Grimlok at x0.85 of that ATK (the Peon squad
+  died to attrition on their floors and nowhere else), Archaedas x1.15 HP and x1.24 ATK on top (x2.24 / x1.93 in all), and the
+  Stone Guardian and Steward x2.2 HP and x1.8 ATK (`DUNGEON_MULT` skips guardians, so the integration's x1.9 / x1.6 left them
+  at #86's numbers). The Heroic comes down to x1 / x1 (x1.07 / x1.05), so Vault Alarm carries it.
+- **Uldaman's level is 39** (40 before), its lead-ups 37, 38, 38 and its Heroic 40, one level each (the reason is below).
+  The Dig (37) now sits a level under the Downs' main stage (38).
+- **Swift medals,** the Scarlet wings' rule (the three squads' mean p25 at the recommended level, plus one): the Downs 14
+  (12 before), Uldaman 19 (14).
+- **Signature mechanics.** The gong (5 Holy orbs ring it) and Archaedas's guardians (70% and 35%, Heroic 85% and 60%) are
+  unchanged; `tests/downs_uldaman_test.lua` and the `downs86` scenarios still pass. A tougher sentry makes ringing the gong
+  more often the way Tuten'kash arrives.
+
+Win % and turns per win, Murloc / Kobold / Peon, `*e+helper` rows, before at 30 runs (`par.sh 30 160` at d457305) and after at
+100 runs (`sim.lua 100 160` with the stage keys as the
+filter), before (wave 9 integration) and after:
+
+| Row | Before | After | Turns after |
+|---|---|---|---|
+| Razorfen Downs L38 | 100 / 100 / 100 | 80 / 69 / 74 | 13.7 / 17.8 / 13.9 |
+| Razorfen Downs Heroic L39 | 100 / 100 / 100 | 65 / 62 / 53 | 15.0 / 18.5 / 14.4 |
+| Uldaman L39 (L40 before) | 100 / 100 / 100 | 79 / 81 / 62 | 15.9 / 27.4 / 18.8 |
+| Uldaman Heroic L40 (L41 before) | 100 / 100 / 100 | 72 / 73 / 63 | 16.5 / 26.7 / 18.2 |
+| The Downs' lead-ups (L35 to L37) | 100 everywhere | 93 to 100 | 5.5 to 8.9 |
+| Uldaman's lead-ups (L37, L38, L38) | 100 everywhere | 100 | 5.2 to 9.9 |
+
+Kobold's Uldaman main stage and both Uldaman Heroics sit 1 to 3 points over their band, inside the sim's noise at 100 runs
+(about 5 points either way). The `par.sh 30 160` table changes only its 30 Downs and Uldaman rows (lines 444 to 473); its
+other 500 lines are byte-identical.
+
+Tried and dropped: a flat x1.9 / x1.6 on Uldaman (91 / 84 / 62, the Heroic 80 / 78 / 42); x2.2 HP (Kobold to 29 turns and Peon
+to 39%); softening Galgann and Grimlok by HP instead of ATK (Murloc and Kobold back up to 88 and 87). The squads part on Uldaman's last
+three floors: Murloc dies only to Archaedas, Peon wears down from Galgann on.
+
+**Kobold's Uldaman.** The retune alone made every squad later. The model arrives at each main stage a level under it and a
+first-try loss there makes it farm half a level, so Kobold seed 2 lost its first try at the Downs (18.83 to 20.99). The model
+then farms the Cathedral for the last level: the Downs' replay pays 2,480 XP for 18 nominal turns against the Cathedral's
+2,820, so letting the Downs qualify as soon as it is cleared would change nothing without more XP on it, and that rule
+would move every earlier replay too. Lowering Uldaman to 39 lets every squad try it a level sooner. The economy model
+(`review78_economy.lua <squad> 25x1 <seed>`, seeds 1 to 4), each main stage's first clear in play hours:
+
+| Squad, row (16 to 20) | Before (d457305) | Retune at L40 (Archaedas ATK 2,470) | Retune at L39 (this tree) |
+|---|---|---|---|
+| Murloc, the Downs | 15.59, 16.13, 16.42, 15.27 | 15.69, 16.14, 16.43, 15.40 | 15.69, 16.14, 16.43, 15.40 |
+| Murloc, Uldaman | 17.25, 18.05, 18.25, 16.91 | 17.37, 18.14, 18.29, 17.39 | 16.59, 16.83, 17.59, 16.12 |
+| Kobold, the Downs | 16.79, 18.83, 17.99, 15.50 | 16.87, 20.99, 17.85, 15.50 | 16.87, 20.99, 17.85, 15.50 |
+| Kobold, Uldaman | 20.41, 22.15, 20.52, 17.91 | 20.28, 22.63, 20.67, 18.43 | 19.42, 21.36, 20.26, 17.98 |
+| Peon, the Downs | 16.35, 18.01, 16.01, 14.61 | 16.91, 17.93, 15.76, 14.46 | 16.91, 17.93, 15.76, 14.46 |
+| Peon, Uldaman | 18.34, 20.05, 18.04, 15.75 | 18.51, 20.71, 18.13, 16.45 | 17.40, 18.69, 17.22, 15.31 |
+
+Every row before the Downs is identical to the hundredth on all twelve runs. Uldaman's targets: the wave 9 brief's 16 to 20
+(the model's hour table still prints #86's 17 to 20, so Murloc's 16.59, 16.83 and 16.12 read "early" there). Kobold is in on
+seeds 1 and 4 and late on 2 (21.36) and 3 (20.26, an Uldaman loss at team level 37.6 then half a level of farm); seed 2's
+Cathedral is already late (16.36), so 20 was out of its reach. Peon 2's Uldaman comes into the band (20.05 to 18.69). The
+cost: Peon 4's Uldaman goes further early (15.75 to 15.31, after a 13.00 Cathedral), and Peon 3's Downs drops under 16 (16.01
+to 15.76). What is left is Kobold's: about 1.4 hours a level of Cathedral farm at 22 turns a run. Any further pull has to
+be Kobold-only (its farm speed), since Murloc 4 and Peon 4 already sit at the early edge.
 
 ## The Innkeeper's Ledger and holiday events (#73)
 

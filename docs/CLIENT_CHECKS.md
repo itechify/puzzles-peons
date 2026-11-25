@@ -683,6 +683,48 @@ emulator, where every model is its portrait. Every display below was read from t
 - [ ] An old save that cleared Shadowfang (or has Blackfathom open) loads with Wailing Caverns open at its first stage,
       nothing granted and Blackfathom still open; its first clears pay their 10 Candles.
 
+## The Scarlet Monastery (#85)
+
+`tools/qa/shots_scarlet85.mjs`, scenarios `scarlet85` and `scarlet85Small` and `tools/art/stage_drafts.py scarlet_<wing>` drew
+these in the emulator, where every model is its portrait. Every display below was read from the local CASC by
+`tools/extract/build_assets.py`; every model file was there, so nothing was substituted.
+
+- [ ] The Scarlet humans are HD humanoids, unchecked like every HD humanoid. Each wears its outfit through its
+      ExtendedDisplayInfo (`ext`), so check the tabard, the helm and the weapon, not only the body:
+      Scarlet Torturer 2607 (ext 1102), Scarlet Sentry 2520 (996), Interrogator Vishas 2044 (656), Azshir the Sleepless 5534
+      (1720, scale 1.2), Scarlet Adept 5726 (984), Scarlet Monk 2603 (1099), Scarlet Gallant 2463 (964), Houndmaster Loksey 2040
+      (651), Arcanist Doan 5266 (3481, scale 1.25), Scarlet Trainee 2467 (945), Scarlet Soldier 2522 (998), Scarlet Myrmidon
+      2514 (1001), Scarlet Defender 2462 (966), Herod 2041 (652, scale 1.3), Scarlet Centurion 2499 (1002), Scarlet Abbot 2492
+      (988), Scarlet Commander Mograine 2042 (654, scale 1.2); the trophy forms Scarlet Cavalier 10336 (7336), Scarlet High
+      Clerist 10342 (7340), Scarlet Praetorian 10395 (7388) and Grand Commander Mograine on Grand Crusader Dathrohan's 10545
+      (7529). The scourge HD males: Fallen Champion 5230 (3536) and High Inquisitor Fairbanks 2605 (1101).
+- [ ] humanfemale_hd is a new mesh (every human we shipped before was male): High Inquisitor Whitemane 2043 (ext 655,
+      scale 1.25; also Grand Inquisitor Whitemane), the Scarlet Beastmaster 2497 (1003), Scarlet Chaplain 2501 (987),
+      Scarlet Protector 2476 (971), Scarlet Wizard 2525 (981) and Scarlet Champion 2460 (3535). They must frame like the
+      male humans in a stage slot.
+- [ ] The other new meshes render, animate and frame like their neighbours: ghost (Unfettered Spirit 5430, scale 0.75;
+      translucent), shade (Haunting Phantasm 4629) and hyena (Scarlet Tracking Hound 2709, scale 0.85). Bloodmage Thalnos
+      (skeletonmage 11396, scale 1.3), Ironspine (skeleton 5231) and the Anguished Dead (zombie 10255) are on meshes we
+      ship. A missing, tiny or floating model falls back to its icon.
+- [ ] Waiting enemies: on Herod's floor two Scarlet Trainees and on Mograine's floor Whitemane stand ghosted (model alpha
+      0.32) with a violet "Waiting / for Herod" or "for Mograine" plate over the HP bar and no countdown badge; a click on
+      one says it cannot be targeted. When the boss falls the ghost lifts in place with "Steps in!" and a burst (no blank
+      frame, no model reload).
+- [ ] Scarlet Resurrection: two moves after Whitemane steps in, "Mograine rises!" plays as a banner and his model comes
+      back from its death pose in the same slot (`PlayerModel:SetDead(false)` after a death animation), with his HP bar at
+      half. After a /reload mid-fight every enemy is where it was (waiting, stepped in or risen).
+- [ ] Scarlet Zeal: the red "Zeal +15%" (or +30%) chip beside a Scarlet enemy's HP bar, its intent numbers already raised,
+      and both dropping on the same move an ally falls. The chips fit beside the other status chips on a three-enemy floor.
+- [ ] Herod's Whirlwind: "Whirlwind: 3x N dmg, then 4 orbs spin" fits its two intent rows; when it lands the three hits
+      and the four spinner rings play.
+- [ ] The four painted stages at UI scale 0.64 and 1.0, three layers with no shade: the Graveyard (the monastery's spires
+      at night over the graves), the Library (the stacks and arched windows), the Armory (weapon racks and the forge) and
+      the Cathedral nave (the stained-glass window, pews and the red runner); hit numbers readable over each.
+- [ ] Home: the Graveyard card under Gnomeregan with "Stage 1/3", the four wings in order, each "Best with an evolved
+      leader"; the Cathedral's card names both first-clear trophies; each Heroic face fits its text.
+- [ ] An old save that cleared Gnomeregan loads with the Graveyard open at its first stage, nothing granted; its first
+      clears pay their Candles. A save that has not cleared Gnomeregan sees no Scarlet wing.
+
 ## Daily dungeons (#67)
 
 `tools/qa/shots_daily.mjs` and scenarios `daily` and `dailySmall` drew these in the emulator with a pinned server clock; the client
@@ -823,6 +865,36 @@ scale 1.0 and 0.64 (`_scratch/wave6-shots`).
 - Check the three recruit portraits and drops, the Kraul's first-clear trophy and medal rewards, and the Totemic's
   Earthcaller evolution with Razorflank's Idol.
 
+## Zones for levels 25 to 40 (#88)
+
+`tools/qa/shots_zones88.mjs` draws the Stockade result that opens Hillsbrad and Stonetalon, a veteran's Home with the Eastern
+Kingdoms (8 zones) and Kalimdor (5) headers and strips, each new zone's stage list, a battle on each painted stage, every last
+stage's header, the Shimmering Flats' marked start orb and racers, the arena's Keelhaul floor and Firallon, and two recruits
+in the Book, at UI scale 1.0 and 0.64. Scenario `zones88` opens the six zones and plays the Eastern Strand and the race.
+
+- [ ] After the first Stockade clear, Results reads "New dungeon unlocked: Razorfen Kraul, and 2 zones" and its tooltip names
+      Hillsbrad Foothills and the Stonetalon Mountains. The Kraul and Gnomeregan clears name Ashenvale and Thousand Needles,
+      then the Arathi Highlands and Stranglethorn Vale.
+- [ ] The Eastern Kingdoms strip shows eight icons and the Kalimdor strip five, without crowding or a "+N".
+- [ ] The zone icons `Achievement_Zone_HillsbradFoothills`, `_ArathiHighlands_01`, `_Stranglethorn_01`, `_Stonetalon_01`,
+      `_Ashenvale_01` and `_ThousandNeedles_01` show on the cards and strips.
+- [ ] New meshes render, frame and animate (stand, attack, cast, death): Colonel Kurzen (humanmalewarriorheavy.m2), the
+      Thistlefur furbolgs (furbolg.m2), Sharptalon
+      (hippogryph.m2), Akkrilus (doomguard.m2), the Bloodsail Swashbuckler (humanmalepirateswashbuckler.m2), and the Goblin
+      and Gnome Racers (goblinrocketcar.m2 and gnomerocketcar.m2, vehicles that may have no attack animation).
+- [ ] HD humanoids load their outfits rather than a bare body: the Syndicate (Durnholde, Stromgarde), the Kurzen rebels, the
+      Dun Garok dwarves, the Witherbark and Bloodscalp trolls, the Bloodsail Mage and Warlock, the Cenarion and Severed
+      druids, Gerenzo Wrenchwhistle (gnome), the Venture Co. and pit crew goblins, Captain Keelhaul and Verifonix (goblins),
+      and Harb Foulmountain (tauren). Fleet Master Firallon wears the shipped pirate captain display.
+- [ ] The six painted stages keep hit numbers, names and intents readable and join without a seam while walking floors.
+- [ ] The Shimmering Flats: the start orb is marked before the first move on floors 1 and 3 (every seed), its hint shows once, and the
+      racers' spinning cells and the nitro's shorter timer read clearly. The Gurubashi Arena: Keelhaul's powder kegs land on
+      his entry and their fuse counts are readable.
+- [ ] The longest headers fit at UI scale 0.64: "Thousand Needles: The Shimmering Flats", "Stonetalon Mountains: Stonetalon
+      Peak" and "Hillsbrad Foothills: The Eastern Strand" (the stage name alone if not).
+- [ ] The seven recruits' portraits, drops and Book places, for example the Bloodsail Mage under "Stranglethorn Vale:
+      Gurubashi Arena".
+
 ## Wave 7 together (#76, #77)
 
 - Load a live v11 save that has cleared Shadowfang Keep and the Stockade. Wailing Caverns starts at The Cavern Mouth and
@@ -880,3 +952,50 @@ scale 1.0 and 0.64 (`_scratch/wave6-shots`).
 - With a helper borrowed earlier that is no longer on offer (clear a new dungeon, then Start): the question has a wandering
   adventurer already marked Borrowed, the one whose leader skill suits the team, and the note reads "Your last helper is not
   on offer. Start run takes <name>, Lv <n>." in at most two lines. Start run takes it; No helper still starts without one.
+
+## Razorfen Downs and Uldaman (#86)
+
+- Load a v13 save with the Downs' predecessor cleared. Home offers The Gong at Stage 1/4 and Uldaman remains locked.
+  The wallet, cleared stages, and any in-progress run survive /reload.
+- On the gong floor, match 5 or more Holy orbs in one set. Listen for the gong and check that the arrival banner and gold
+  callout fit at full UI scale and 0.64. Try the same floor by killing the sentry before ringing, then compare the gold.
+  /reload and Skip during the summon should both land on the committed enemies and countdowns.
+- Cross Archaedas's thresholds separately and together. Check the arrival banner and floor effects with both guardians in view,
+  their target rings and intent hitboxes, and the full countdown as each arrives. Repeat on Heroic and with reduced motion.
+- Watch the parallax walk through the Downs' gong and Uldaman's vault. Check TGA seams, the feet line, and contrast behind
+  names and intents. Check the new crypt fiend, skeleton, flesh golem, lich, Titan and stone displays for framing and
+  animation. Galgann and the Shadowforge Digger use HD dwarf displays and need a PlayerModel costume check.
+- First clears should grant Amnennar and Archaedas with their trophies. Evolve each on Team and check the portrait,
+  model, four stars, and cap 50. Confirm the Heroic face and medal, and check Ice Tomb on Heroic Amnennar.
+
+## Wave 9: Tomes of Knowledge (#87)
+
+- The three tome icons (INV_Scroll_03, INV_Misc_Book_06, INV_Misc_Book_09) draw in the Tomes panel, the Quartermaster rows and
+  Results. They are the art the emulator already ships; swap them if the client's books read better as a set.
+- At Adventurer Rank 50 (or with a tome in hand) Team shows the "New: Tomes of Knowledge" hint once, and Upgrades has a
+  "Tomes (n)" button at its top right clear of the creature's name at UI scale 1.0 and 0.64. It opens the Tomes panel in the
+  Upgrades panel's place, and Done brings Upgrades back.
+- In the Tomes panel pick a bench creature: "Feed 1" and "Feed max" each show the XP and the levels in their tooltip, and the click
+  matches it. A creature at its cap turns every button off and says why. The Scribe line wraps in two lines with no clipping.
+- The Quartermaster's "Veteran stock" lists three tome rows under the always-in-stock items (scroll the list): a tier below your
+  rank says "Opens at Rank N", one sold out says "0 of 3 left", and the counts return after Tuesday's 15:00 UTC reset.
+- Sunday, Greater tier: the first win of the day shows a Greater Tome (a Grand Tome in the Faire's first week) in Results, the
+  second win shows none, and the banner tooltip says "(taken today)" after the first.
+
+## Wave 9 together (#85, #86, #87, #88)
+
+- Load a live v13 save that has cleared Gnomeregan (and nothing later). Home's Dungeons section lists seventeen cards in chain
+  order: Gnomeregan, the Scarlet Graveyard, Library, Armory and Cathedral, Razorfen Downs, Uldaman, then the Proving Grounds.
+  Only the Graveyard is open, at The Chapel Graves (Stage 1/3); the other five read Locked, and the wallet is unchanged.
+  Clear the Cathedral's main stage: Results says Razorfen Downs is open, and the Next line points at The Gong.
+- The cards scroll and the tabs keep their words at UI scale 1.0 and 0.64 with the six new cards and the six new zones.
+- Portraits changed at the merge so no two enemies share one: Interrogator Vishas (Spell_Shadow_MindRot), Kovork
+  (Ability_Warrior_Rampage), the Burning Ravager (Spell_Fire_MeteorStorm), Sister Riven (Spell_Fire_Fireball) and the Severed
+  Keeper (Spell_Holy_SealOfWisdom). Each draws on its plate and in the Book (every path is in the client's listfile).
+- Sister Riven's Flame Spike (now keyed `riven_flame_spike`) still shows "Flame Spike" with its two-turn countdown, and
+  Bloodmage Thalnos's Flame Spike still lands as a plain hit.
+- A tome dropped in the Scarlet wings, the Downs or Uldaman (a repeat clear) reads "Tome: <name>" on Results.
+- The Kobold squad's forms: on Team and in the Book the Tunnel Warden shows Frost with a Fire second colour and the Candle Guard
+  Fire with Frost, and their new flavor lines fit the card at UI scale 1.0 and 0.64. In a battle with Candle Is Mine! leading,
+  the Warden's Frost hit carries the leader's x2 (the hit breakdown tooltip), and the Candle Guard adds a small Frost hit when
+  Frost orbs are matched.

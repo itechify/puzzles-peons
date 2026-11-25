@@ -64,7 +64,8 @@ T.test("enemies reference real actions and recruits; every action is well formed
   local ACTION = { skillDelay = true, leaderSwap = true, atkDown = true, rcvDown = true, attributeChange = true, attack = true, blight = true, poison = true, bind = true, shield = true, absorb = true,
     comboShield = true, haste = true, heal = true, wait = true, convert = true, phase = true, veil = true,
     flood = true, bombs = true, damageVoid = true, damageAbsorb = true, resolve = true, lock = true, poisonOrbs = true, dim = true, hide = true, clouds = true, tape = true, spinners = true, forceStart = true, awokenBind = true,
-    transform = true } -- #76: the snake forms
+    transform = true, -- #76: the snake forms
+    revive = true } -- #85: Scarlet Resurrection
   for _, key in ipairs(sortedKeys(ns.EnemyActions)) do
     local a = ns.EnemyActions[key]
     T.ok(ACTION[a.action], key .. " action")
@@ -82,7 +83,7 @@ T.test("enemies reference real actions and recruits; every action is well formed
     if e.preemptive then T.ok(ns.EnemyActions[e.preemptive], key .. " preemptive") end
     for _, th in ipairs(e.thresholds or {}) do
       T.ok(th.below > 0 and th.below < 1, key .. " threshold")
-      T.ok(th.enrage or ns.EnemyActions[th.action], key .. " threshold action")
+      T.ok(th.enrage or ns.EnemyActions[th.action] or (th.pattern and #th.pattern > 0), key .. " threshold action")
     end
     if e.recruit then
       T.ok(ns.Creatures[e.recruit], key .. " recruit")
@@ -100,7 +101,10 @@ T.test("dungeons: floors resolve, bosses are fixed, unlocks chain, trophies exis
   local expected = { elwynn = { 4, "hogger" }, westfall = { 5, "foe_reaper_4000" }, deadmines = { 6, "edwin_vancleef" },
     shadowfang = { 6, "archmage_arugal" }, blackfathom = { 6, "akumai" }, gnomeregan = { 6, "mekgineer_thermaplugg" },
     ragefire = { 5, "taragaman_the_hungerer" }, stockade = { 5, "bazil_thredd" },
-    wailing_caverns = { 5, "mutanus_the_devourer" }, razorfen_kraul = { 6, "charlga_razorflank" } } -- #76, #77
+    wailing_caverns = { 5, "mutanus_the_devourer" }, razorfen_kraul = { 6, "charlga_razorflank" }, -- #76, #77
+    scarlet_graveyard = { 5, "bloodmage_thalnos" }, scarlet_library = { 5, "arcanist_doan" }, -- #85
+    scarlet_armory = { 5, "herod" }, scarlet_cathedral = { 5, "scarlet_commander_mograine" },
+    razorfen_downs = { 5, "amnennar" }, uldaman = { 7, "archaedas" } } -- #86
   for _, key in ipairs(chainOrder()) do
     local d = ns.Dungeons[key]
     T.eq(#d.floors, expected[key][1], key .. " floors")
@@ -109,6 +113,7 @@ T.test("dungeons: floors resolve, bosses are fixed, unlocks chain, trophies exis
       if spec.boss then
         T.ok(ns.Enemies[spec.boss] and ns.Enemies[spec.boss].boss, key .. " floor " .. f .. " boss")
         for _, a in ipairs(spec.adds or {}) do T.ok(ns.Enemies[a], a) end
+        for _, a in ipairs(spec.waiting or {}) do T.ok(ns.Enemies[a], key .. " waiting " .. a) end -- #85
       else
         T.ok(spec.count[1] >= 1 and spec.count[2] >= spec.count[1], key .. " count")
         for _, p in ipairs(spec.pool) do T.ok(ns.Enemies[p], key .. " pool " .. p) end
@@ -246,6 +251,7 @@ local function reachableEnemies()
       if spec.elite then set[spec.elite] = dk end
       for _, k in ipairs(spec.adds or {}) do set[k] = dk end
       for _, k in ipairs(spec.pool or {}) do set[k] = dk end
+      for _, k in ipairs(spec.waiting or {}) do set[k] = dk end -- #85: Whitemane and Herod's trainees
     end
   end
   for _, dk in ipairs(ns.DungeonOrder) do scan(dk, ns.Dungeons[dk].floors) end

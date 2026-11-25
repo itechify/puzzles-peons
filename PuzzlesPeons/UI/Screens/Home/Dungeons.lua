@@ -141,10 +141,10 @@ local function rewardLines(def, key, face)
     if rw.firstClearXp or rw.firstClearGold then
       lines[#lines + 1] = { "First clear bonus: " .. fmt(rw.firstClearXp) .. " XP, " .. fmt(rw.firstClearGold) .. " gold.", "good" }
     end
-    if rw.trophy then
-      local use = D.itemUse(rw.trophy)
+    for _, trophy in ipairs({ rw.trophy, rw.trophy2 }) do -- #85: trophy2, the Scarlet Cathedral's second
+      local use = D.itemUse(trophy)
       use = use and (" (" .. use:sub(1, 1):lower() .. use:sub(2) .. ")." ) or "."
-      lines[#lines + 1] = { "First clear trophy: " .. D.itemName(rw.trophy) .. use, "gold" }
+      lines[#lines + 1] = { "First clear trophy: " .. D.itemName(trophy) .. use, "gold" }
     end
   end
   local drops = D.drops(key, face)

@@ -266,6 +266,141 @@ ns.AssetIds = {
         agathelos = { display = 2450, model = "creature\\boar\\boar.m2", scale = 3, icon = "interface\\icons\\inv_giantboarmount_brown" }, -- CDI -> CMD; creature\boar\boar.m2
         charlgaRazorflank = { display = 4642, model = "creature\\quillboar\\quillboarcaster.m2", scale = 1.39999998, icon = "interface\\icons\\achievement_boss_charlgarazorflank" }, -- CDI -> CMD; creature\quillboar\quillboarcaster.m2
         earthcallerHalmgar = { display = 6102, model = "creature\\quillboar\\quillboarcaster.m2", scale = 1.60000002, icon = "interface\\icons\\inv_jewelry_talisman_08" }, -- CDI -> CMD; creature\quillboar\quillboarcaster.m2
+        unfetteredSpirit = { display = 5430, model = "creature\\ghost\\ghost.m2", scale = 0.75, icon = "interface\\icons\\spell_shadow_twilight" }, -- CDI -> CMD; creature\ghost\ghost.m2
+        hauntingPhantasm = { display = 4629, model = "creature\\shade\\shade.m2", scale = 1, icon = "interface\\icons\\spell_shadow_shadetruesight" }, -- CDI -> CMD; creature\shade\shade.m2
+        anguishedDead = { display = 10255, model = "creature\\zombie\\zombie.m2", scale = 1.14999998, icon = "interface\\icons\\ability_creature_disease_03" }, -- CDI -> CMD; creature\zombie\zombie.m2
+        scarletTorturer = { display = 2607, model = "character\\human\\male\\humanmale_hd.m2", scale = 1, icon = "interface\\icons\\spell_fire_immolation" }, -- CDI -> CMD; character\human\male\humanmale_hd.m2
+        scarletSentry = { display = 2520, model = "character\\human\\male\\humanmale_hd.m2", scale = 1, icon = "interface\\icons\\inv_shield_06" }, -- CDI -> CMD; character\human\male\humanmale_hd.m2
+        interrogatorVishas = { display = 2044, model = "character\\human\\male\\humanmale_hd.m2", scale = 1, icon = "interface\\icons\\spell_shadow_shadowwordpain" }, -- CDI -> CMD; character\human\male\humanmale_hd.m2
+        bloodmageThalnos = { display = 11396, model = "creature\\skeletonmage\\skeletonmage.m2", scale = 1.29999995, icon = "interface\\icons\\spell_fire_flameshock" }, -- CDI -> CMD; creature\skeletonmage\skeletonmage.m2
+        azshirTheSleepless = { display = 5534, model = "character\\human\\male\\humanmale_hd.m2", scale = 1.20000005, icon = "interface\\icons\\spell_shadow_soulleech_3" }, -- CDI -> CMD; character\human\male\humanmale_hd.m2
+        ironspine = { display = 5231, model = "creature\\skeleton\\skeleton.m2", scale = 1.14999998, icon = "interface\\icons\\inv_misc_bone_skull_02" }, -- CDI -> CMD; creature\skeleton\skeleton.m2
+        fallenChampion = { display = 5230, model = "character\\scourge\\male\\scourgemale_hd.m2", scale = 1, icon = "interface\\icons\\ability_rogue_feigndeath" }, -- CDI -> CMD; character\scourge\male\scourgemale_hd.m2
+        scarletTrackingHound = { display = 2709, model = "creature\\hyena\\hyena.m2", scale = 0.850000024, icon = "interface\\icons\\ability_hunter_pet_hyena" }, -- CDI -> CMD; creature\hyena\hyena.m2
+        scarletBeastmaster = { display = 2497, model = "character\\human\\female\\humanfemale_hd.m2", scale = 1, icon = "interface\\icons\\ability_marksmanship" }, -- CDI -> CMD; character\human\female\humanfemale_hd.m2
+        scarletAdept = { display = 5726, model = "character\\human\\male\\humanmale_hd.m2", scale = 1, icon = "interface\\icons\\spell_holy_holysmite" }, -- CDI -> CMD; character\human\male\humanmale_hd.m2
+        scarletMonk = { display = 2603, model = "character\\human\\male\\humanmale_hd.m2", scale = 1, icon = "interface\\icons\\ability_kick" }, -- CDI -> CMD; character\human\male\humanmale_hd.m2
+        scarletGallant = { display = 2463, model = "character\\human\\male\\humanmale_hd.m2", scale = 1, icon = "interface\\icons\\spell_holy_sealofwrath" }, -- CDI -> CMD; character\human\male\humanmale_hd.m2
+        scarletChaplain = { display = 2501, model = "character\\human\\female\\humanfemale_hd.m2", scale = 1, icon = "interface\\icons\\spell_holy_powerwordshield" }, -- CDI -> CMD; character\human\female\humanfemale_hd.m2
+        houndmasterLoksey = { display = 2040, model = "character\\human\\male\\humanmale_hd.m2", scale = 1, icon = "interface\\icons\\ability_hunter_beastcall" }, -- CDI -> CMD; character\human\male\humanmale_hd.m2
+        arcanistDoan = { display = 5266, model = "character\\human\\male\\humanmale_hd.m2", scale = 1.25, icon = "interface\\icons\\spell_arcane_arcane01" }, -- CDI -> CMD; character\human\male\humanmale_hd.m2
+        scarletTrainee = { display = 2467, model = "character\\human\\male\\humanmale_hd.m2", scale = 1, icon = "interface\\icons\\inv_sword_27" }, -- CDI -> CMD; character\human\male\humanmale_hd.m2
+        scarletSoldier = { display = 2522, model = "character\\human\\male\\humanmale_hd.m2", scale = 1, icon = "interface\\icons\\ability_warrior_sunder" }, -- CDI -> CMD; character\human\male\humanmale_hd.m2
+        scarletMyrmidon = { display = 2514, model = "character\\human\\male\\humanmale_hd.m2", scale = 1, icon = "interface\\icons\\ability_warrior_innerrage" }, -- CDI -> CMD; character\human\male\humanmale_hd.m2
+        scarletDefender = { display = 2462, model = "character\\human\\male\\humanmale_hd.m2", scale = 1, icon = "interface\\icons\\ability_warrior_defensivestance" }, -- CDI -> CMD; character\human\male\humanmale_hd.m2
+        scarletProtector = { display = 2476, model = "character\\human\\female\\humanfemale_hd.m2", scale = 1, icon = "interface\\icons\\spell_holy_devotionaura" }, -- CDI -> CMD; character\human\female\humanfemale_hd.m2
+        herod = { display = 2041, model = "character\\human\\male\\humanmale_hd.m2", scale = 1.29999995, icon = "interface\\icons\\ability_whirlwind" }, -- CDI -> CMD; character\human\male\humanmale_hd.m2
+        scarletWizard = { display = 2525, model = "character\\human\\female\\humanfemale_hd.m2", scale = 1, icon = "interface\\icons\\spell_fire_firearmor" }, -- CDI -> CMD; character\human\female\humanfemale_hd.m2
+        scarletCenturion = { display = 2499, model = "character\\human\\male\\humanmale_hd.m2", scale = 1, icon = "interface\\icons\\ability_warrior_savageblow" }, -- CDI -> CMD; character\human\male\humanmale_hd.m2
+        scarletAbbot = { display = 2492, model = "character\\human\\male\\humanmale_hd.m2", scale = 1, icon = "interface\\icons\\spell_holy_renew" }, -- CDI -> CMD; character\human\male\humanmale_hd.m2
+        scarletChampion = { display = 2460, model = "character\\human\\female\\humanfemale_hd.m2", scale = 1, icon = "interface\\icons\\spell_holy_holybolt" }, -- CDI -> CMD; character\human\female\humanfemale_hd.m2
+        highInquisitorFairbanks = { display = 2605, model = "character\\scourge\\male\\scourgemale_hd.m2", scale = 1, icon = "interface\\icons\\spell_shadow_ritualofsacrifice" }, -- CDI -> CMD; character\scourge\male\scourgemale_hd.m2
+        scarletCommanderMograine = { display = 2042, model = "character\\human\\male\\humanmale_hd.m2", scale = 1.20000005, icon = "interface\\icons\\spell_holy_sealofvengeance" }, -- CDI -> CMD; character\human\male\humanmale_hd.m2
+        highInquisitorWhitemane = { display = 2043, model = "character\\human\\female\\humanfemale_hd.m2", scale = 1.25, icon = "interface\\icons\\spell_holy_resurrection" }, -- CDI -> CMD; character\human\female\humanfemale_hd.m2
+        scarletCavalier = { display = 10336, model = "character\\human\\male\\humanmale_hd.m2", scale = 1, icon = "interface\\icons\\ability_mount_charger" }, -- CDI -> CMD; character\human\male\humanmale_hd.m2
+        scarletHighClerist = { display = 10342, model = "character\\human\\male\\humanmale_hd.m2", scale = 1, icon = "interface\\icons\\spell_holy_prayerofhealing02" }, -- CDI -> CMD; character\human\male\humanmale_hd.m2
+        scarletPraetorian = { display = 10395, model = "character\\human\\male\\humanmale_hd.m2", scale = 1, icon = "interface\\icons\\ability_warrior_shieldwall" }, -- CDI -> CMD; character\human\male\humanmale_hd.m2
+        grandCommanderMograine = { display = 10545, model = "character\\human\\male\\humanmale_hd.m2", scale = 1, icon = "interface\\icons\\spell_holy_righteousnessaura" }, -- CDI -> CMD; character\human\male\humanmale_hd.m2
+        grandInquisitorWhitemane = { display = 2043, model = "character\\human\\female\\humanfemale_hd.m2", scale = 1.25, icon = "interface\\icons\\spell_holy_excorcism" }, -- CDI -> CMD; character\human\female\humanfemale_hd.m2
+        tutenKash = { display = 7845, model = "creature\\cryptfiend\\cryptfiend.m2", scale = 2.5, icon = "interface\\icons\\ability_hunter_pet_spider" }, -- CDI -> CMD; creature\cryptfiend\cryptfiend.m2
+        mordreshFireEye = { display = 8055, model = "creature\\skeletonnaked\\skeletonnaked.m2", scale = 2, icon = "interface\\icons\\spell_fire_immolation" }, -- CDI -> CMD; creature\skeletonnaked\skeletonnaked.m2
+        glutton = { display = 7864, model = "creature\\fleshgolem\\fleshgolem.m2", scale = 1.45000005, icon = "interface\\icons\\spell_shadow_unholyfrenzy" }, -- CDI -> CMD; creature\fleshgolem\fleshgolem.m2
+        amnennar = { display = 7971, model = "creature\\lich\\lich.m2", scale = 1.25, icon = "interface\\icons\\achievement_boss_amnennar_the_coldbringer" }, -- CDI -> CMD; creature\lich\lich.m2
+        witheredQuilguard = { display = 11383, model = "creature\\quillboar\\quillboarwarrior.m2", scale = 1.5, icon = "interface\\icons\\inv_misc_bone_09" }, -- CDI -> CMD; creature\quillboar\quillboarwarrior.m2
+        witheredSpearhide = { display = 11385, model = "creature\\quillboar\\quillboar.m2", scale = 1.29999995, icon = "interface\\icons\\inv_spear_06" }, -- CDI -> CMD; creature\quillboar\quillboar.m2
+        witheredBattleBoar = { display = 6121, model = "creature\\boar\\boar.m2", scale = 1, icon = "interface\\icons\\ability_hunter_pet_boar" }, -- CDI -> CMD; creature\boar\boar.m2
+        revelosh = { display = 5945, model = "creature\\troglodyte\\troglodyte.m2", scale = 1.5, icon = "interface\\icons\\spell_nature_lightning" }, -- CDI -> CMD; creature\troglodyte\troglodyte.m2
+        ironaya = { display = 6089, model = "creature\\titanfemale\\titanfemale.m2", scale = 1.20000005, icon = "interface\\icons\\inv_misc_stonetablet_03" }, -- CDI -> CMD; creature\titanfemale\titanfemale.m2
+        obsidianSentinel = { display = 5285, model = "creature\\golemstone\\golemstone.m2", scale = 1.5, icon = "interface\\icons\\inv_misc_stonetablet_05" }, -- CDI -> CMD; creature\golemstone\golemstone.m2
+        ancientStoneKeeper = { display = 10798, model = "creature\\golemstone\\golemstone.m2", scale = 1.29999995, icon = "interface\\icons\\spell_nature_earthquake" }, -- CDI -> CMD; creature\golemstone\golemstone.m2
+        galgannFirehammer = { display = 6059, model = "character\\dwarf\\male\\dwarfmale_hd.m2", scale = 1, icon = "interface\\icons\\inv_hammer_18" }, -- CDI -> CMD; character\dwarf\male\dwarfmale_hd.m2
+        grimlok = { display = 11165, model = "creature\\troglodyte\\troglodyte.m2", scale = 2, icon = "interface\\icons\\inv_spear_05" }, -- CDI -> CMD; creature\troglodyte\troglodyte.m2
+        archaedas = { display = 5988, model = "creature\\stonekeeper\\stonekeeper.m2", scale = 1.5, icon = "interface\\icons\\achievement_boss_archaedas" }, -- CDI -> CMD; creature\stonekeeper\stonekeeper.m2
+        stoneGuardian = { display = 8395, model = "creature\\golemstone\\golemstone.m2", scale = 2, icon = "interface\\icons\\inv_misc_stonetablet_04" }, -- CDI -> CMD; creature\golemstone\golemstone.m2
+        stoneSteward = { display = 2234, model = "creature\\golemstone\\golemstone.m2", scale = 1, icon = "interface\\icons\\inv_misc_stonetablet_02" }, -- CDI -> CMD; creature\golemstone\golemstone.m2
+        stonevaultBrawler = { display = 11166, model = "creature\\troglodyte\\troglodyte.m2", scale = 1.75, icon = "interface\\icons\\inv_mace_15" }, -- CDI -> CMD; creature\troglodyte\troglodyte.m2
+        shadowforgeDigger = { display = 6052, model = "character\\dwarf\\male\\dwarfmale_hd.m2", scale = 1, icon = "interface\\icons\\inv_pick_03" }, -- CDI -> CMD; character\dwarf\male\dwarfmale_hd.m2
+        tornFinMuckdweller = { display = 1305, model = "creature\\murloc\\murloc.m2", scale = 1.29999995, icon = "interface\\icons\\inv_misc_head_murloc_01" }, -- CDI -> CMD; creature\murloc\murloc.m2
+        tornFinTidehunter = { display = 1079, model = "creature\\murloc\\murloc.m2", scale = 1.5, icon = "interface\\icons\\inv_misc_head_murloc_01" }, -- CDI -> CMD; creature\murloc\murloc.m2
+        daggerspineShorehunter = { display = 11255, model = "creature\\nagamale\\nagamale.m2", scale = 1.14999998, icon = "interface\\icons\\inv_misc_nagamale" }, -- CDI -> CMD; creature\nagamale\nagamale.m2
+        ladyZephris = { display = 4978, model = "creature\\nagafemale\\siren.m2", scale = 1.14999998, icon = "interface\\icons\\inv_misc_nagafemale" }, -- CDI -> CMD; creature\nagafemale\siren.m2
+        dunGarokMountaineer = { display = 3763, model = "character\\dwarf\\male\\dwarfmale_hd.m2", scale = 1, icon = "interface\\icons\\achievement_character_dwarf_male" }, -- CDI -> CMD; character\dwarf\male\dwarfmale_hd.m2
+        dunGarokRifleman = { display = 3761, model = "character\\dwarf\\male\\dwarfmale_hd.m2", scale = 1, icon = "interface\\icons\\achievement_character_dwarf_male" }, -- CDI -> CMD; character\dwarf\male\dwarfmale_hd.m2
+        dunGarokPriest = { display = 3765, model = "character\\dwarf\\male\\dwarfmale_hd.m2", scale = 1, icon = "interface\\icons\\achievement_character_dwarf_male" }, -- CDI -> CMD; character\dwarf\male\dwarfmale_hd.m2
+        captainIronhill = { display = 3769, model = "character\\dwarf\\male\\dwarfmale_hd.m2", scale = 1.10000002, icon = "interface\\icons\\achievement_character_dwarf_male" }, -- CDI -> CMD; character\dwarf\male\dwarfmale_hd.m2
+        syndicateWatchman = { display = 3623, model = "character\\human\\male\\humanmale_hd.m2", scale = 1, icon = "interface\\icons\\inv_misc_bandana_03" }, -- CDI -> CMD; character\human\male\humanmale_hd.m2
+        syndicateRogue = { display = 3616, model = "character\\human\\male\\humanmale_hd.m2", scale = 1, icon = "interface\\icons\\inv_misc_bandana_03" }, -- CDI -> CMD; character\human\male\humanmale_hd.m2
+        syndicateShadowMage = { display = 3621, model = "character\\human\\male\\humanmale_hd.m2", scale = 1, icon = "interface\\icons\\inv_misc_bandana_03" }, -- CDI -> CMD; character\human\male\humanmale_hd.m2
+        jimmyTheBleeder = { display = 3616, model = "character\\human\\male\\humanmale_hd.m2", scale = 1, icon = "interface\\icons\\inv_misc_bandana_03" }, -- CDI -> CMD; character\human\male\humanmale_hd.m2
+        witherbarkTroll = { display = 3986, model = "character\\troll\\male\\trollmale_hd.m2", scale = 1, icon = "interface\\icons\\spell_shaman_hex" }, -- CDI -> CMD; character\troll\male\trollmale_hd.m2
+        highlandStrider = { display = 11316, model = "creature\\raptor\\raptor.m2", scale = 1.14999998, icon = "interface\\icons\\ability_hunter_pet_raptor" }, -- CDI -> CMD; creature\raptor\raptor.m2
+        witherbarkShadowcaster = { display = 3993, model = "character\\troll\\male\\trollmale_hd.m2", scale = 1, icon = "interface\\icons\\spell_shaman_hex" }, -- CDI -> CMD; character\troll\male\trollmale_hd.m2
+        zalasWitherbark = { display = 4003, model = "character\\troll\\male\\trollmale_hd.m2", scale = 1, icon = "interface\\icons\\spell_shaman_hex" }, -- CDI -> CMD; character\troll\male\trollmale_hd.m2
+        drywhiskerKobold = { display = 2153, model = "creature\\kobold\\kobold.m2", scale = 1.29999995, icon = "interface\\icons\\inv_misc_candle_01" }, -- CDI -> CMD; creature\kobold\kobold.m2
+        drywhiskerSurveyor = { display = 371, model = "creature\\kobold\\kobold.m2", scale = 1.5, icon = "interface\\icons\\inv_misc_candle_01" }, -- CDI -> CMD; creature\kobold\kobold.m2
+        geomancerFlintdagger = { display = 10911, model = "creature\\kobold\\kobold.m2", scale = 1.75, icon = "interface\\icons\\inv_misc_candle_01" }, -- CDI -> CMD; creature\kobold\kobold.m2
+        syndicateProwler = { display = 4016, model = "character\\human\\male\\humanmale_hd.m2", scale = 1, icon = "interface\\icons\\inv_misc_bandana_03" }, -- CDI -> CMD; character\human\male\humanmale_hd.m2
+        syndicateConjuror = { display = 4014, model = "character\\human\\male\\humanmale_hd.m2", scale = 1, icon = "interface\\icons\\inv_misc_bandana_03" }, -- CDI -> CMD; character\human\male\humanmale_hd.m2
+        boulderfistMauler = { display = 1051, model = "creature\\ogre\\ogre.m2", scale = 1.60000002, icon = "interface\\icons\\inv_misc_monsterhead_02" }, -- CDI -> CMD; creature\ogre\ogre.m2
+        boulderfistMagus = { display = 6170, model = "creature\\ogre\\ogremage.m2", scale = 1.29999995, icon = "interface\\icons\\spell_nature_bloodlust" }, -- CDI -> CMD; creature\ogre\ogremage.m2
+        kovork = { display = 610, model = "creature\\ogre\\ogre.m2", scale = 1.29999995, icon = "interface\\icons\\inv_misc_monsterhead_02" }, -- CDI -> CMD; creature\ogre\ogre.m2
+        lordFalconcrest = { display = 3985, model = "character\\human\\male\\humanmale_hd.m2", scale = 1, icon = "interface\\icons\\inv_misc_bandana_03" }, -- CDI -> CMD; character\human\male\humanmale_hd.m2
+        kurzenJungleFighter = { display = 4443, model = "character\\human\\male\\humanmale_hd.m2", scale = 1, icon = "interface\\icons\\inv_misc_bandana_03" }, -- CDI -> CMD; character\human\male\humanmale_hd.m2
+        kurzenMedicineMan = { display = 4436, model = "character\\human\\male\\humanmale_hd.m2", scale = 1, icon = "interface\\icons\\inv_misc_bandana_03" }, -- CDI -> CMD; character\human\male\humanmale_hd.m2
+        kurzenHeadshrinker = { display = 4444, model = "character\\human\\male\\humanmale_hd.m2", scale = 1, icon = "interface\\icons\\inv_misc_bandana_03" }, -- CDI -> CMD; character\human\male\humanmale_hd.m2
+        colonelKurzen = { display = 637, model = "creature\\humanmalewarriorheavy\\humanmalewarriorheavy.m2", scale = 1.10000002, icon = "interface\\icons\\inv_misc_bandana_03" }, -- CDI -> CMD; creature\humanmalewarriorheavy\humanmalewarriorheavy.m2
+        bloodscalpWarrior = { display = 4570, model = "character\\troll\\male\\trollmale_hd.m2", scale = 1, icon = "interface\\icons\\spell_shaman_hex" }, -- CDI -> CMD; character\troll\male\trollmale_hd.m2
+        bloodscalpScavenger = { display = 4571, model = "character\\troll\\male\\trollmale_hd.m2", scale = 1, icon = "interface\\icons\\spell_shaman_hex" }, -- CDI -> CMD; character\troll\male\trollmale_hd.m2
+        bloodscalpBeastmaster = { display = 4576, model = "character\\troll\\male\\trollmale_hd.m2", scale = 1, icon = "interface\\icons\\spell_shaman_hex" }, -- CDI -> CMD; character\troll\male\trollmale_hd.m2
+        ganZulah = { display = 4582, model = "character\\troll\\male\\trollmale_hd.m2", scale = 1.5, icon = "interface\\icons\\spell_shaman_hex" }, -- CDI -> CMD; character\troll\male\trollmale_hd.m2
+        moshOggWarmonger = { display = 655, model = "creature\\ogre\\ogre.m2", scale = 1.45000005, icon = "interface\\icons\\inv_misc_monsterhead_02" }, -- CDI -> CMD; creature\ogre\ogre.m2
+        moshOggSpellcrafter = { display = 6704, model = "creature\\ogre\\ogremage.m2", scale = 1.29999995, icon = "interface\\icons\\spell_nature_bloodlust" }, -- CDI -> CMD; creature\ogre\ogremage.m2
+        roloch = { display = 5782, model = "creature\\ogre\\ogre.m2", scale = 1.29999995, icon = "interface\\icons\\inv_misc_monsterhead_02" }, -- CDI -> CMD; creature\ogre\ogre.m2
+        youngJungleStalker = { display = 615, model = "creature\\raptor\\raptor.m2", scale = 1.14999998, icon = "interface\\icons\\ability_hunter_pet_raptor" }, -- CDI -> CMD; creature\raptor\raptor.m2
+        tethis = { display = 8472, model = "creature\\raptor\\raptor.m2", scale = 1.5, icon = "interface\\icons\\ability_hunter_pet_raptor" }, -- CDI -> CMD; creature\raptor\raptor.m2
+        verifonix = { display = 7232, model = "character\\goblin\\male\\goblinmale.m2", scale = 1, icon = "interface\\icons\\ability_warrior_shieldcharge" }, -- CDI -> CMD; character\goblin\male\goblinmale.m2
+        bloodsailSwashbuckler = { display = 796, model = "creature\\humanmalepirateswashbuckler\\humanmalepirateswashbuckler.m2", scale = 1, icon = "interface\\icons\\inv_misc_bandana_03" }, -- CDI -> CMD; creature\humanmalepirateswashbuckler\humanmalepirateswashbuckler.m2
+        bloodsailMage = { display = 2561, model = "character\\human\\male\\humanmale_hd.m2", scale = 1, icon = "interface\\icons\\inv_misc_bandana_03" }, -- CDI -> CMD; character\human\male\humanmale_hd.m2
+        bloodsailWarlock = { display = 4461, model = "character\\human\\male\\humanmale_hd.m2", scale = 1, icon = "interface\\icons\\inv_misc_bandana_03" }, -- CDI -> CMD; character\human\male\humanmale_hd.m2
+        captainKeelhaul = { display = 7208, model = "character\\goblin\\male\\goblinmale.m2", scale = 1, icon = "interface\\icons\\ability_rogue_cannonballbarrage" }, -- CDI -> CMD; character\goblin\male\goblinmale.m2
+        fleetMasterFirallon = { display = 797, model = "creature\\humanmalepiratecaptain\\humanmalepiratecaptain.m2", scale = 1, icon = "interface\\icons\\inv_misc_bandana_03" }, -- CDI -> CMD; creature\humanmalepiratecaptain\humanmalepiratecaptain.m2
+        ventureCoEngineer = { display = 7227, model = "character\\goblin\\male\\goblinmale.m2", scale = 1, icon = "interface\\icons\\ability_warrior_shieldcharge" }, -- CDI -> CMD; character\goblin\male\goblinmale.m2
+        ventureCoBuilder = { display = 7224, model = "character\\goblin\\male\\goblinmale.m2", scale = 1, icon = "interface\\icons\\ability_warrior_shieldcharge" }, -- CDI -> CMD; character\goblin\male\goblinmale.m2
+        ventureCoMachineSmith = { display = 7229, model = "character\\goblin\\male\\goblinmale.m2", scale = 1, icon = "interface\\icons\\ability_warrior_shieldcharge" }, -- CDI -> CMD; character\goblin\male\goblinmale.m2
+        gerenzoWrenchwhistle = { display = 3885, model = "character\\gnome\\male\\gnomemale_hd.m2", scale = 1, icon = "interface\\icons\\achievement_character_gnome_male" }, -- CDI -> CMD; character\gnome\male\gnomemale_hd.m2
+        burningRavager = { display = 2172, model = "creature\\fireelemental\\fireelemental.m2", scale = 0.75, icon = "interface\\icons\\spell_fire_elemental_totem" }, -- CDI -> CMD; creature\fireelemental\fireelemental.m2
+        rogueFlameSpirit = { display = 4607, model = "creature\\fireelemental\\fireelemental.m2", scale = 0.5, icon = "interface\\icons\\spell_fire_elemental_totem" }, -- CDI -> CMD; creature\fireelemental\fireelemental.m2
+        blackenedBasilisk = { display = 2173, model = "creature\\basilisk\\basilisk.m2", scale = 0.550000012, icon = "interface\\icons\\inv_misc_monsterscales_03" }, -- CDI -> CMD; creature\basilisk\basilisk.m2
+        bloodfuryStormWitch = { display = 10871, model = "creature\\harpy\\harpy.m2", scale = 1.5, icon = "interface\\icons\\ability_monk_rushingjadewind" }, -- CDI -> CMD; creature\harpy\harpy.m2
+        sisterRiven = { display = 10875, model = "creature\\harpy\\harpy.m2", scale = 1.5, icon = "interface\\icons\\ability_monk_rushingjadewind" }, -- CDI -> CMD; creature\harpy\harpy.m2
+        cenarionDruid = { display = 4249, model = "character\\nightelf\\male\\nightelfmale_hd.m2", scale = 1, icon = "interface\\icons\\achievement_character_nightelf_male" }, -- CDI -> CMD; character\nightelf\male\nightelfmale_hd.m2
+        cenarionCaretaker = { display = 4252, model = "character\\nightelf\\male\\nightelfmale_hd.m2", scale = 1, icon = "interface\\icons\\achievement_character_nightelf_male" }, -- CDI -> CMD; character\nightelf\male\nightelfmale_hd.m2
+        wilyFeyDragon = { display = 2158, model = "creature\\faeriedragon\\faeriedragon.m2", scale = 1.14999998, icon = "interface\\icons\\inv_babyfaeriedragon" }, -- CDI -> CMD; creature\faeriedragon\faeriedragon.m2
+        nalTaszar = { display = 8471, model = "creature\\faeriedragon\\faeriedragon.m2", scale = 1.29999995, icon = "interface\\icons\\inv_babyfaeriedragon" }, -- CDI -> CMD; creature\faeriedragon\faeriedragon.m2
+        thistlefurAvenger = { display = 6823, model = "creature\\furbolg\\furbolg.m2", scale = 1.10000002, icon = "interface\\icons\\ability_hunter_pet_bear" }, -- CDI -> CMD; creature\furbolg\furbolg.m2
+        thistlefurShaman = { display = 6801, model = "creature\\furbolg\\furbolg.m2", scale = 1.10000002, icon = "interface\\icons\\ability_hunter_pet_bear" }, -- CDI -> CMD; creature\furbolg\furbolg.m2
+        ghostpawAlpha = { display = 776, model = "creature\\wolf\\wolf.m2", scale = 1.29999995, icon = "interface\\icons\\ability_hunter_pet_wolf" }, -- CDI -> CMD; creature\wolf\wolf.m2
+        oakpaw = { display = 5773, model = "creature\\furbolg\\furbolg.m2", scale = 1.20000005, icon = "interface\\icons\\ability_hunter_pet_bear" }, -- CDI -> CMD; creature\furbolg\furbolg.m2
+        severedDruid = { display = 4161, model = "character\\nightelf\\male\\nightelfmale_hd.m2", scale = 1, icon = "interface\\icons\\achievement_character_nightelf_male" }, -- CDI -> CMD; character\nightelf\male\nightelfmale_hd.m2
+        severedSleeper = { display = 4159, model = "character\\nightelf\\male\\nightelfmale_hd.m2", scale = 1, icon = "interface\\icons\\achievement_character_nightelf_male" }, -- CDI -> CMD; character\nightelf\male\nightelfmale_hd.m2
+        severedKeeper = { display = 4164, model = "character\\nightelf\\male\\nightelfmale_hd.m2", scale = 1, icon = "interface\\icons\\achievement_character_nightelf_male" }, -- CDI -> CMD; character\nightelf\male\nightelfmale_hd.m2
+        sharptalon = { display = 12589, model = "creature\\hippogryph\\hippogryph.m2", scale = 1.29999995, icon = "interface\\icons\\ability_hunter_pet_raptor" }, -- CDI -> CMD; creature\hippogryph\hippogryph.m2
+        xavianRogue = { display = 2878, model = "creature\\satyr\\satyr.m2", scale = 1.29999995, icon = "interface\\icons\\ability_rogue_dualweild" }, -- CDI -> CMD; creature\satyr\satyr.m2
+        xavianFelsworn = { display = 11346, model = "creature\\satyr\\satyr.m2", scale = 1.14999998, icon = "interface\\icons\\ability_rogue_dualweild" }, -- CDI -> CMD; creature\satyr\satyr.m2
+        xavianHellcaller = { display = 11345, model = "creature\\satyr\\satyr.m2", scale = 1.29999995, icon = "interface\\icons\\ability_rogue_dualweild" }, -- CDI -> CMD; creature\satyr\satyr.m2
+        akkrilus = { display = 1912, model = "creature\\doomguard\\doomguard.m2", scale = 1.20000005, icon = "interface\\icons\\spell_shadow_summonfelguard" }, -- CDI -> CMD; creature\doomguard\doomguard.m2
+        screechingHarpy = { display = 1352, model = "creature\\harpy\\harpy.m2", scale = 1.29999995, icon = "interface\\icons\\ability_monk_rushingjadewind" }, -- CDI -> CMD; creature\harpy\harpy.m2
+        screechingWindcaller = { display = 10876, model = "creature\\harpy\\harpy.m2", scale = 1.29999995, icon = "interface\\icons\\ability_monk_rushingjadewind" }, -- CDI -> CMD; creature\harpy\harpy.m2
+        harbFoulmountain = { display = 3898, model = "character\\tauren\\male\\taurenmale_hd.m2", scale = 1, icon = "interface\\icons\\achievement_character_tauren_male" }, -- CDI -> CMD; character\tauren\male\taurenmale_hd.m2
+        scaldingElemental = { display = 5562, model = "creature\\waterelemental\\waterelemental.m2", scale = 1.14999998, icon = "interface\\icons\\spell_fire_elemental_totem" }, -- CDI -> CMD; creature\waterelemental\waterelemental.m2
+        gravelsnoutKobold = { display = 2153, model = "creature\\kobold\\kobold.m2", scale = 1.29999995, icon = "interface\\icons\\inv_misc_candle_01" }, -- CDI -> CMD; creature\kobold\kobold.m2
+        gravelsnoutSurveyor = { display = 774, model = "creature\\kobold\\kobold.m2", scale = 1.29999995, icon = "interface\\icons\\inv_misc_candle_01" }, -- CDI -> CMD; creature\kobold\kobold.m2
+        rokAlim = { display = 4766, model = "creature\\elementalearth\\elementalearth.m2", scale = 0.850000024, icon = "interface\\icons\\spell_nature_earthelemental_totem" }, -- CDI -> CMD; creature\elementalearth\elementalearth.m2
+        goblinPitCrewman = { display = 7192, model = "character\\goblin\\male\\goblinmale.m2", scale = 1, icon = "interface\\icons\\ability_warrior_shieldcharge" }, -- CDI -> CMD; character\goblin\male\goblinmale.m2
+        sparkleshellBorer = { display = 2307, model = "creature\\seaturtle\\seaturtle.m2", scale = 1.14999998, icon = "interface\\icons\\ability_hunter_pet_turtle" }, -- CDI -> CMD; creature\seaturtle\seaturtle.m2
+        vileSting = { display = 10988, model = "creature\\scorpion\\scorpion.m2", scale = 1.29999995, icon = "interface\\icons\\ability_hunter_pet_scorpid" }, -- CDI -> CMD; creature\scorpion\scorpion.m2
+        gnomeRacer = { display = 2490, model = "creature\\gnomerocketcar\\gnomerocketcar.m2", scale = 1, icon = "interface\\icons\\inv_gizmo_01" }, -- CDI -> CMD; creature\gnomerocketcar\gnomerocketcar.m2
+        goblinRacer = { display = 10318, model = "creature\\goblinrocketcar\\goblinrocketcar.m2", scale = 1, icon = "interface\\icons\\inv_gizmo_01" }, -- CDI -> CMD; creature\goblinrocketcar\goblinrocketcar.m2
         earthElemental = { display = 69, model = "creature\\elementalearth\\elementalearth.m2", scale = 1, icon = "interface\\icons\\spell_nature_earthelemental_totem" }, -- CDI -> CMD; creature\elementalearth\elementalearth.m2
         airElemental = { display = 5187, model = "creature\\airelemental\\airelemental.m2", scale = 1, icon = "interface\\icons\\spell_nature_invisibilitytotem" }, -- CDI -> CMD; creature\airelemental\airelemental.m2
         skeleton = { display = 158, model = "creature\\skeleton\\skeleton.m2", scale = 1, icon = "interface\\icons\\spell_shadow_raisedead" }, -- CDI -> CMD; creature\skeleton\skeleton.m2
@@ -428,6 +563,7 @@ ns.AssetIds = {
         electricShock = 566331, -- sound/doodad/fx_electricitysparkmedium_01.ogg
         leverMetal = 565308, -- sound/doodad/g_levermetalcustom0.ogg
         beholderEggBurst = 805108, -- sound/doodad/fx_beholderegg_burst01.ogg
+        razorfenGong = 565564, -- sound/doodad/g_gongtroll01.ogg
         orbTick = 567407, -- sound/interface/uchatscrollbutton.ogg
         coin = 567428, -- sound/interface/lootcoinsmall.ogg
         humanMaleAttack = 540732, -- sound/character/human/male/humanmaleattacka.ogg
@@ -599,6 +735,63 @@ ns.AssetIds = {
         agathelos = "interface\\icons\\inv_giantboarmount_brown", -- CASC file 1044799
         takkTheLeaper = "interface\\icons\\ability_hunter_raptorstrike", -- CASC file 1376046
         durotarThunderLizard = "interface\\icons\\ability_shaman_watershield", -- CASC file 132315
+        unfetteredSpirit = "interface\\icons\\spell_shadow_twilight", -- CASC file 136223
+        hauntingPhantasm = "interface\\icons\\spell_shadow_shadetruesight", -- CASC file 136195
+        anguishedDead = "interface\\icons\\ability_creature_disease_03", -- CASC file 132100
+        scarletTorturer = "interface\\icons\\spell_fire_immolation", -- CASC file 135817
+        scarletSentry = "interface\\icons\\inv_shield_06", -- CASC file 134952
+        interrogatorVishas = "interface\\icons\\spell_shadow_shadowwordpain", -- CASC file 136207
+        bloodmageThalnos = "interface\\icons\\spell_fire_flameshock", -- CASC file 135813
+        azshirTheSleepless = "interface\\icons\\spell_shadow_soulleech_3", -- CASC file 136214
+        ironspine = "interface\\icons\\inv_misc_bone_skull_02", -- CASC file 237274
+        fallenChampion = "interface\\icons\\ability_rogue_feigndeath", -- CASC file 132293
+        scarletTrackingHound = "interface\\icons\\ability_hunter_pet_hyena", -- CASC file 132190
+        scarletBeastmaster = "interface\\icons\\ability_marksmanship", -- CASC file 132222
+        scarletAdept = "interface\\icons\\spell_holy_holysmite", -- CASC file 135924
+        scarletMonk = "interface\\icons\\ability_kick", -- CASC file 132219
+        scarletGallant = "interface\\icons\\spell_holy_sealofwrath", -- CASC file 135971
+        scarletChaplain = "interface\\icons\\spell_holy_powerwordshield", -- CASC file 135940
+        houndmasterLoksey = "interface\\icons\\ability_hunter_beastcall", -- CASC file 132161
+        arcanistDoan = "interface\\icons\\spell_arcane_arcane01", -- CASC file 135728
+        scarletTrainee = "interface\\icons\\inv_sword_27", -- CASC file 135328
+        scarletSoldier = "interface\\icons\\ability_warrior_sunder", -- CASC file 132363
+        scarletMyrmidon = "interface\\icons\\ability_warrior_innerrage", -- CASC file 132347
+        scarletDefender = "interface\\icons\\ability_warrior_defensivestance", -- CASC file 132341
+        scarletProtector = "interface\\icons\\spell_holy_devotionaura", -- CASC file 135893
+        herod = "interface\\icons\\ability_whirlwind", -- CASC file 132369
+        scarletWizard = "interface\\icons\\spell_fire_firearmor", -- CASC file 135806
+        scarletCenturion = "interface\\icons\\ability_warrior_savageblow", -- CASC file 132355
+        scarletAbbot = "interface\\icons\\spell_holy_renew", -- CASC file 135953
+        scarletChampion = "interface\\icons\\spell_holy_holybolt", -- CASC file 135920
+        highInquisitorFairbanks = "interface\\icons\\spell_shadow_ritualofsacrifice", -- CASC file 136189
+        scarletCommanderMograine = "interface\\icons\\spell_holy_sealofvengeance", -- CASC file 135969
+        highInquisitorWhitemane = "interface\\icons\\spell_holy_resurrection", -- CASC file 135955
+        scarletCavalier = "interface\\icons\\ability_mount_charger", -- CASC file 132226
+        scarletHighClerist = "interface\\icons\\spell_holy_prayerofhealing02", -- CASC file 135943
+        scarletPraetorian = "interface\\icons\\ability_warrior_shieldwall", -- CASC file 132362
+        grandCommanderMograine = "interface\\icons\\spell_holy_righteousnessaura", -- CASC file 135960
+        grandInquisitorWhitemane = "interface\\icons\\spell_holy_excorcism", -- CASC file 135902
+        razorfenDowns = "interface\\icons\\inv_misc_bone_skull_02", -- CASC file 237274
+        uldaman = "interface\\icons\\inv_misc_stonetablet_01", -- CASC file 134455
+        cryptFiend = "interface\\icons\\ability_hunter_pet_spider", -- CASC file 132196
+        mordreshFireEye = "interface\\icons\\spell_fire_immolation", -- CASC file 135817
+        glutton = "interface\\icons\\spell_shadow_unholyfrenzy", -- CASC file 136224
+        amnennar = "interface\\icons\\achievement_boss_amnennar_the_coldbringer", -- CASC file 236400
+        witheredQuilguard = "interface\\icons\\inv_misc_bone_09", -- CASC file 133726
+        witheredSpearhide = "interface\\icons\\inv_spear_06", -- CASC file 135129
+        revelosh = "interface\\icons\\spell_nature_lightning", -- CASC file 136048
+        ironaya = "interface\\icons\\inv_misc_stonetablet_03", -- CASC file 134457
+        obsidianSentinel = "interface\\icons\\inv_misc_stonetablet_05", -- CASC file 134459
+        ancientStoneKeeper = "interface\\icons\\spell_nature_earthquake", -- CASC file 136025
+        galgannFirehammer = "interface\\icons\\inv_hammer_18", -- CASC file 133055
+        grimlok = "interface\\icons\\inv_spear_05", -- CASC file 135128
+        archaedas = "interface\\icons\\achievement_boss_archaedas", -- CASC file 236401
+        stoneGuardian = "interface\\icons\\inv_misc_stonetablet_04", -- CASC file 134458
+        stoneSteward = "interface\\icons\\inv_misc_stonetablet_02", -- CASC file 134456
+        stonevaultBrawler = "interface\\icons\\inv_mace_15", -- CASC file 133490
+        shadowforgeDigger = "interface\\icons\\inv_pick_03", -- CASC file 134709
+        amnennarPhylactery = "interface\\icons\\inv_misc_rune_07", -- CASC file 134420
+        platesOfUldaman = "interface\\icons\\inv_misc_stonetablet_11", -- CASC file 134465
     },
     textures = {
         dialogBorder = "interface\\dialogframe\\ui-dialogbox-border", -- CASC file 131072

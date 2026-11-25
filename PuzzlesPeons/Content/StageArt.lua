@@ -188,3 +188,91 @@ ns.StageArt.razorfen_kraul = {
     { tex = DIR .. "razorfen_kraul_floor", width = 512, height = 128, y = 88, speed = 1 },
   },
 }
+-- #85: the Scarlet Monastery's four wings (tools/art/stage/scarlet_*.py, shared pieces in scarlet_kit.py).
+ns.StageArt.scarlet_graveyard = {
+  layers = {
+    { tex = DIR .. "scarlet_graveyard_far", width = 1024, height = 128, y = 0, speed = 0.25 },
+    { tex = DIR .. "scarlet_graveyard_mid", width = 1024, height = 128, y = 0, speed = 0.6 },
+    { tex = DIR .. "scarlet_graveyard_floor", width = 512, height = 128, y = 88, speed = 1 },
+  },
+}
+ns.StageArt.scarlet_library = {
+  layers = {
+    { tex = DIR .. "scarlet_library_far", width = 1024, height = 128, y = 0, speed = 0.25 },
+    { tex = DIR .. "scarlet_library_mid", width = 1024, height = 128, y = 0, speed = 0.6 },
+    { tex = DIR .. "scarlet_library_floor", width = 512, height = 128, y = 88, speed = 1 },
+  },
+}
+ns.StageArt.scarlet_armory = {
+  layers = {
+    { tex = DIR .. "scarlet_armory_far", width = 1024, height = 128, y = 0, speed = 0.25 },
+    { tex = DIR .. "scarlet_armory_mid", width = 1024, height = 128, y = 0, speed = 0.6 },
+    { tex = DIR .. "scarlet_armory_floor", width = 512, height = 128, y = 88, speed = 1 },
+  },
+}
+ns.StageArt.scarlet_cathedral = {
+  layers = {
+    { tex = DIR .. "scarlet_cathedral_far", width = 1024, height = 128, y = 0, speed = 0.25 },
+    { tex = DIR .. "scarlet_cathedral_mid", width = 1024, height = 128, y = 0, speed = 0.6 },
+    { tex = DIR .. "scarlet_cathedral_floor", width = 512, height = 128, y = 88, speed = 1 },
+  },
+}
+-- #86: the Downs' frozen crypt and the Titan vault.
+ns.StageArt.razorfen_downs = {
+  layers = {
+    { tex = DIR .. "razorfen_downs_far", width = 1024, height = 128, y = 0, speed = 0.25 },
+    { tex = DIR .. "razorfen_downs_mid", width = 1024, height = 128, y = 0, speed = 0.6 },
+    { tex = DIR .. "razorfen_downs_floor", width = 512, height = 128, y = 88, speed = 1 },
+  },
+}
+ns.StageArt.uldaman = {
+  layers = {
+    { tex = DIR .. "uldaman_far", width = 1024, height = 128, y = 0, speed = 0.25 },
+    { tex = DIR .. "uldaman_mid", width = 1024, height = 128, y = 0, speed = 0.6 },
+    { tex = DIR .. "uldaman_floor", width = 512, height = 128, y = 88, speed = 1 },
+  },
+}
+
+-- #88: the zones for levels 25 to 40 (Content/ZonesC.lua, Content/ZonesD.lua)
+ns.StageArt.hillsbrad = {
+  layers = {
+    { tex = DIR .. "hillsbrad_far", width = 1024, height = 128, y = 0, speed = 0.25 },
+    { tex = DIR .. "hillsbrad_mid", width = 1024, height = 128, y = 0, speed = 0.6 },
+    { tex = DIR .. "hillsbrad_floor", width = 512, height = 128, y = 88, speed = 1 },
+  },
+}
+ns.StageArt.arathi = {
+  layers = {
+    { tex = DIR .. "arathi_far", width = 1024, height = 128, y = 0, speed = 0.25 },
+    { tex = DIR .. "arathi_mid", width = 1024, height = 128, y = 0, speed = 0.6 },
+    { tex = DIR .. "arathi_floor", width = 512, height = 128, y = 88, speed = 1 },
+  },
+}
+ns.StageArt.stranglethorn = {
+  layers = {
+    { tex = DIR .. "stranglethorn_far", width = 1024, height = 128, y = 0, speed = 0.25 },
+    { tex = DIR .. "stranglethorn_mid", width = 1024, height = 128, y = 0, speed = 0.6 },
+    { tex = DIR .. "stranglethorn_floor", width = 512, height = 128, y = 88, speed = 1 },
+  },
+}
+ns.StageArt.ashenvale = {
+  layers = {
+    { tex = DIR .. "ashenvale_far", width = 1024, height = 128, y = 0, speed = 0.25 },
+    { tex = DIR .. "ashenvale_mid", width = 1024, height = 128, y = 0, speed = 0.6 },
+    { tex = DIR .. "ashenvale_floor", width = 512, height = 128, y = 88, speed = 1 },
+  },
+}
+ns.StageArt.stonetalon = {
+  layers = {
+    { tex = DIR .. "stonetalon_far", width = 1024, height = 128, y = 0, speed = 0.25 },
+    { tex = DIR .. "stonetalon_mid", width = 1024, height = 128, y = 0, speed = 0.6 },
+    { tex = DIR .. "stonetalon_floor", width = 512, height = 128, y = 88, speed = 1 },
+  },
+}
+ns.StageArt.thousand_needles = {
+  layers = {
+    { tex = DIR .. "thousand_needles_far", width = 1024, height = 128, y = 0, speed = 0.25 },
+    { tex = DIR .. "thousand_needles_mid", width = 1024, height = 128, y = 0, speed = 0.6 },
+    { tex = DIR .. "thousand_needles_floor", width = 512, height = 128, y = 88, speed = 1 },
+  },
+}

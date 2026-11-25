@@ -98,6 +98,7 @@ function Profile.repairSeen(p)
           if spec.elite then keys[#keys + 1] = spec.elite end
           for _, k in ipairs(spec.adds or {}) do keys[#keys + 1] = k end
           for _, k in ipairs(spec.pool or {}) do keys[#keys + 1] = k end
+          for _, k in ipairs(spec.waiting or {}) do keys[#keys + 1] = k end -- #85
           for _, k in ipairs(keys) do
             local en = ns.Enemies[k]
             if en then Profile.markSeen(p, en.recruit) end
@@ -271,6 +272,24 @@ function Profile.repair(p)
     kraul.unlocked = true
     p.dungeons.razorfen_kraul = kraul
   end
+  -- #85: a save that cleared Gnomeregan before the Scarlet Monastery existed finds the Graveyard open at its first stage.
+  -- Only the card opens: every first clear, Candle, medal and trophy is still to win.
+  if ns.Dungeons.scarlet_graveyard and gnomeregan and (tonumber(gnomeregan.clears) or 0) > 0 then
+    local graveyard = p.dungeons.scarlet_graveyard or { clears = 0 }
+    graveyard.unlocked = true
+    p.dungeons.scarlet_graveyard = graveyard
+  end
+  -- #86: a veteran who already cleared the predecessor can enter at stage one. It reads the chain link, so the Downs open
+  -- after the Scarlet Cathedral and Uldaman after the Downs (wave 9). Rewards still require a win.
+  for _, key in ipairs(ns.DungeonOrder) do
+    local nextKey = ns.Dungeons[key].unlock
+    local previous = p.dungeons[key]
+    if previous and (tonumber(previous.clears) or 0) > 0 and (nextKey == "razorfen_downs" or nextKey == "uldaman") then
+      local progress = p.dungeons[nextKey] or { clears = 0 }
+      progress.unlocked = true
+      p.dungeons[nextKey] = progress
+    end
+  end
   -- A dungeon with `openedBy` (Revision 9) opens once that dungeon has a clear: a save that cleared it before
   -- the dungeon existed finds it open. Nothing else is granted.
   for key, def in pairs(ns.Dungeons or {}) do
@@ -315,7 +334,9 @@ function Profile.repair(p)
   -- leader is shared then, see Helpers.own).
   if p.sharedHelper ~= nil and not p.collection[p.sharedHelper] then p.sharedHelper = nil end
   -- #74: older profiles have no Commendation balance.
-  if p.commendations ~= nil and ns.Commendations then ns.Commendations.repair(p) end
+  if (p.commendations ~= nil or p.qmBought ~= nil) and ns.Commendations then ns.Commendations.repair(p) end
+  -- #87: tome stacks, the Faire's day and the Scribe's week (all optional).
+  if ns.Tomes then ns.Tomes.repair(p) end
   -- An unknown starter key is kept (it still means "a starter was chosen").
   if p.starter ~= nil and type(p.starter) ~= "string" then p.starter = "unknown" end
   return p

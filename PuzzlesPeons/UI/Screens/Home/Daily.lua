@@ -42,6 +42,10 @@ local function bannerTip(info)
     body[#body + 1] = { "The goblins pay out lots of gold and never strike back.", "goldBright" }
   elseif info.kind == "xp" then
     body[#body + 1] = { "Your creatures earn " .. (info.xpMult == 3 and "triple" or "double") .. " XP here.", "goldBright" }
+    -- #87: the day's tome, once a day, on the Greater tier.
+    if info.tome then
+      body[#body + 1] = { "The Greater tier's first win of the day also pays a " .. info.tome.name .. (info.tome.locked and " (from Adventurer Rank " .. fmtInt(ns.Tomes.OPEN_RANK) .. ")." or info.tome.taken and " (taken today)." or "."), "goldBright" }
+    end
   end
   for _, t in ipairs(info.tiers) do
     local line = t.name .. ": level " .. fmtInt(t.recommended) .. ", " .. fmtInt(t.floors) .. " floors"
