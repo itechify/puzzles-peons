@@ -47,6 +47,7 @@ module's docstring describes its layers:
   winter_veil.py      Feast of Winter Veil (#73): snowy Alterac peaks, a lit Winter Veil tree, presents, the Greench's cave
   lunar_festival.py   Lunar Festival (#73): Moonglade by night, fireworks over Lake Elune'ara, red lanterns, the elders' shrine
   wailing_caverns.py  Wailing Caverns (#76): a green cave, the steaming fissure, hanging vines, giant mushrooms, the lake
+  hillsbrad.py ... thousand_needles.py   the zones for levels 25 to 40 (#88); each module's docstring describes it
 
 How it tiles: each layer is painted at 2x on a canvas three tiles wide, every element drawn once per tile, and
 noise comes from grids repeated per tile, so every blur, bevel and resample sees the wrapped neighbourhood. The
@@ -70,7 +71,9 @@ DUNGEONS = ["deadmines", "elwynn", "westfall", "shadowfang", "blackfathom", "gno
             # #76: Wailing Caverns (Content/WailingCaverns.lua)
             "wailing_caverns",
             # #77: Kalimdor's zones and Razorfen Kraul
-            "durotar", "barrens", "razorfen_kraul"]
+            "durotar", "barrens", "razorfen_kraul",
+            # #88: the zones for levels 25 to 40 (Content/ZonesC.lua, Content/ZonesD.lua)
+            "hillsbrad", "arathi", "stranglethorn", "ashenvale", "stonetalon", "thousand_needles"]
 
 
 def wanted(key, only):

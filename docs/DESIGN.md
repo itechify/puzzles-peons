@@ -803,17 +803,19 @@ stays quiet. A Heroic that has paid this week, like a boss that has paid today, 
 **Sizing.** A recruit draw costs 5 Candles, a continue 2, an evolution material 2 and three supplies 1. An hour of questing is roughly 75
 kills (150 points), 10 quests (250), 3 new areas (30) and part of a level (20): 450 points, 4 to 5 Candles, about one
 draw. A dungeon run is 5 bosses (5 Candles), about 120 kills at 1 point (1) and a turn-in or two: 6 to 7, a bit more.
-Inside the addon, the eleven dungeons, the seven zones, the seven daily dungeons, Adventurer Rank and Feats hold 153 Candles once (a veteran can reach all of them, see "Stages inside dungeons",
-"Ragefire Chasm and the Stockade", "Wailing Caverns", "Zones" and "Kalimdor"): 33 from the dungeons' first clears; 25 from stage first clears, one for each lead-up stage (#64); 41 from medals
+Inside the addon, the eleven dungeons, the thirteen zones, the seven daily dungeons, Adventurer Rank and Feats hold 178 Candles once (a veteran can reach all of them, see "Stages inside dungeons",
+"Ragefire Chasm and the Stockade", "Wailing Caverns", "Zones", "Kalimdor" and "Zones for levels 25 to 40"): 33 from the dungeons' first clears; 25 from stage first clears, one for each lead-up stage (#64); 41 from medals
 (four in each of the ten chain dungeons, Heroic included, and the Proving Grounds' Cleared); 7 from daily first clears, one for each daily dungeon (#67);
-11 from rank milestones (#65); 5 from Feats (#68); and 31 from the zones (#70 and #77: one for each zone stage's first clear and one more for each zone's last
-stage). That is 30 draws at 5 Candles, up from 24 (123 before Wailing Caverns and Razorfen Kraul, 102 before the zones, 71 before Ragefire Chasm, the Stockade, the daily
+11 from rank milestones (#65); 5 from Feats (#68); and 56 from the zones (#70, #77 and #88: one for each zone stage's first clear and one more for each zone's last
+stage). That is 35 draws at 5 Candles, up from 30 (153 before #88's six zones, 123 before Wailing Caverns and Razorfen Kraul, 102 before the zones, 71 before Ragefire Chasm, the Stockade, the daily
 dungeons and Feats, 46 before stages and rank). Wave 7 added 30: Wailing Caverns 10 (#76), Razorfen Kraul 10 and Durotar and the Barrens 5 each (#77).
 Old profiles past either new dungeon find it open and can still earn every first clear in it.
 The addon can pay up to 39 per week: 20 from the ten Heroics, 14 from the first win of each day, 1 from a new Proving Grounds best, 3 from bounties and 1 from the Innkeeper's Ledger (#73). In a week with a holiday event live it can pay up to 4 more, one event's stages; each event pays its 4 once per event year, 12 a year for the three.
 The ledger and the events repeat, so they add nothing to the one-time total above. Release and the Quartermaster (#74)
 add no Candles at all: they pay and spend Commendations, a currency of their own. So the totals after wave 6 were 123 once
 and 35 a week; with Wailing Caverns (#76) and Razorfen Kraul (#77) they are 153 once and 39 a week, plus up to 4 in a festival week.
+#88's six zones for levels 25 to 40 add 25 one-time Candles (Hillsbrad, Arathi, Stonetalon, Ashenvale and Thousand Needles 4 each,
+Stranglethorn 5) and nothing weekly: 178 once.
 Rank and Feat grants sit outside the weekly caps. `tests/stages_test.lua` derives the one-time total from the content, the rank milestones, the
 daily dungeons, the Feats and the zones.
 

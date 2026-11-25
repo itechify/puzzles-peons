@@ -188,3 +188,47 @@ ns.StageArt.razorfen_kraul = {
     { tex = DIR .. "razorfen_kraul_floor", width = 512, height = 128, y = 88, speed = 1 },
   },
 }
+
+-- #88: the zones for levels 25 to 40 (Content/ZonesC.lua, Content/ZonesD.lua)
+ns.StageArt.hillsbrad = {
+  layers = {
+    { tex = DIR .. "hillsbrad_far", width = 1024, height = 128, y = 0, speed = 0.25 },
+    { tex = DIR .. "hillsbrad_mid", width = 1024, height = 128, y = 0, speed = 0.6 },
+    { tex = DIR .. "hillsbrad_floor", width = 512, height = 128, y = 88, speed = 1 },
+  },
+}
+ns.StageArt.arathi = {
+  layers = {
+    { tex = DIR .. "arathi_far", width = 1024, height = 128, y = 0, speed = 0.25 },
+    { tex = DIR .. "arathi_mid", width = 1024, height = 128, y = 0, speed = 0.6 },
+    { tex = DIR .. "arathi_floor", width = 512, height = 128, y = 88, speed = 1 },
+  },
+}
+ns.StageArt.stranglethorn = {
+  layers = {
+    { tex = DIR .. "stranglethorn_far", width = 1024, height = 128, y = 0, speed = 0.25 },
+    { tex = DIR .. "stranglethorn_mid", width = 1024, height = 128, y = 0, speed = 0.6 },
+    { tex = DIR .. "stranglethorn_floor", width = 512, height = 128, y = 88, speed = 1 },
+  },
+}
+ns.StageArt.ashenvale = {
+  layers = {
+    { tex = DIR .. "ashenvale_far", width = 1024, height = 128, y = 0, speed = 0.25 },
+    { tex = DIR .. "ashenvale_mid", width = 1024, height = 128, y = 0, speed = 0.6 },
+    { tex = DIR .. "ashenvale_floor", width = 512, height = 128, y = 88, speed = 1 },
+  },
+}
+ns.StageArt.stonetalon = {
+  layers = {
+    { tex = DIR .. "stonetalon_far", width = 1024, height = 128, y = 0, speed = 0.25 },
+    { tex = DIR .. "stonetalon_mid", width = 1024, height = 128, y = 0, speed = 0.6 },
+    { tex = DIR .. "stonetalon_floor", width = 512, height = 128, y = 88, speed = 1 },
+  },
+}
+ns.StageArt.thousand_needles = {
+  layers = {
+    { tex = DIR .. "thousand_needles_far", width = 1024, height = 128, y = 0, speed = 0.25 },
+    { tex = DIR .. "thousand_needles_mid", width = 1024, height = 128, y = 0, speed = 0.6 },
+    { tex = DIR .. "thousand_needles_floor", width = 512, height = 128, y = 88, speed = 1 },
+  },
+}
