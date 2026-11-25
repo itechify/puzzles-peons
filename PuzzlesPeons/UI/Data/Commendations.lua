@@ -54,12 +54,10 @@ end
 
 function D.quartermasterItems()
   local rows, week = C.shop(ns.db, D.now())
-  local out = { { head = "Always in stock" } }
-  local veteran
+  -- Three groups, in this order: what is always in stock, this week's boss recruit, and (#87) the veteran stock: a tier for each
+  -- Adventurer Rank, a few a week. The boss stays above the veteran stock so a longer stock never pushes it off the list.
+  local always, boss, veteran = {}, {}, {}
   for _, row in ipairs(rows) do
-    if row.week then out[#out + 1] = { head = "This week's boss recruit" } end
-    -- #87: the veteran stock, a tier for each Adventurer Rank, a few a week.
-    if row.rank and not veteran then veteran = true; out[#out + 1] = { head = "Veteran stock" } end
     local creature = row.kind == "creature"
     local name = creature and D.name(row.key) or D.itemName(row.key)
     local icon = creature and D.icon(row.key) or D.itemIcon(row.key)
@@ -74,13 +72,24 @@ function D.quartermasterItems()
         reason = "Opens at Adventurer Rank " .. fmt(row.rank) .. "."
       end
     end
-    out[#out + 1] = { key = row.key, week = row.week, name = name, icon = icon, count = 1,
+    local group = row.week and boss or row.rank and veteran or always
+    group[#group + 1] = { key = row.key, week = row.week, name = name, icon = icon, count = 1,
       detail = detail, have = row.have, button = D.commendationAmount(row.price), buttonW = 116, enabled = row.enabled, reason = reason,
       buyTip = "Spend " .. D.commendationAmount(row.price) .. " for one " .. name .. ".",
       tip = { "Costs " .. D.commendationAmount(row.price) .. ".",
         row.week and "Boss stock changes Tuesday at 15:00 UTC."
           or (row.kind == "tome" and "The week's stock resets Tuesday at 15:00 UTC.")
           or detail .. "." } }
+  end
+  local out = { { head = "Always in stock" } }
+  for _, item in ipairs(always) do out[#out + 1] = item end
+  if #boss > 0 then
+    out[#out + 1] = { head = "This week's boss recruit" }
+    for _, item in ipairs(boss) do out[#out + 1] = item end
+  end
+  if #veteran > 0 then
+    out[#out + 1] = { head = "Veteran stock" }
+    for _, item in ipairs(veteran) do out[#out + 1] = item end
   end
   return out, D.commendationAmount(C.balance(ns.db)), week
 end
