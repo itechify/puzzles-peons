@@ -175,6 +175,7 @@ function Run.floorEnemies(run, rng, firstClear)
   local dungeon = ns.Dungeons[run.dungeon]
   local spec = ns.Stages.floors(run)[run.floor]
   local keys, scales = {}, {}
+  local waits -- #85: [index] = the key that enemy waits for
   if run.floor == 1 and run.tutorial and dungeon.tutorial then
     -- The tutorial floor (Revision 3): sturdier but weak enemies with scripted first countdowns.
     local tut = dungeon.tutorial
@@ -196,6 +197,14 @@ function Run.floorEnemies(run, rng, firstClear)
     -- The boss stands in the middle when there are adds on both sides, else first.
     table.insert(keys, (#keys >= 2) and 2 or 1, spec.boss)
     table.insert(scales, (#scales >= 2) and 2 or 1, spec.bossScale or 1) -- #67: a boss is unscaled unless its floor says so
+    -- #85: `waiting` enemies stand at the back (after the rest) until the boss falls (Combat.checkWaiting). A waiting
+    -- boss (Whitemane) is scaled like the boss, any other like the adds.
+    for _, k in ipairs(spec.waiting or {}) do
+      keys[#keys + 1] = k
+      scales[#scales + 1] = ns.Enemies[k].boss and (spec.bossScale or 1) or (spec.scale or 1)
+      waits = waits or {}
+      waits[#keys] = spec.boss
+    end
   else
     -- An elite (Revision 3) always spawns first, next to the pool picks.
     if spec.elite then
@@ -219,6 +228,7 @@ function Run.floorEnemies(run, rng, firstClear)
     end
     ns.Combat.applyBloodmoon(run, out[k]) -- Heroic "bloodmoon" (Revision 5); a no-op otherwise
     Run.applyHazards(h, out[k])
+    if waits and waits[k] then out[k].waiting = waits[k] end
   end
   return out
 end
@@ -518,6 +528,10 @@ function Run.validate(run)
       if type(e.cd) ~= "number" then return false, "enemies" end
     end
     if type(e.status) ~= "table" then e.status = {} end
+    -- #85: a waiting enemy names an enemy key; when it stepped in (a turn number); whether it has risen once.
+    if e.waiting ~= nil and not (type(e.waiting) == "string" and ns.Enemies[e.waiting]) then e.waiting = nil end
+    if e.arrived ~= nil and type(e.arrived) ~= "number" then e.arrived = nil end
+    if e.risen ~= nil and e.risen ~= true then e.risen = nil end
     -- #76: a form (the snake forms) names one of its definition's forms, else it is dropped (the default display).
     if e.form ~= nil then
       local forms = ns.Enemies[e.key].forms

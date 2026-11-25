@@ -89,7 +89,8 @@ end
 T.test("content: every dungeon has a Heroic version with the DESIGN numbers and a modifier", function()
   local keys = { elwynn = "blightSkyfall", westfall = "scorched", deadmines = "fog", shadowfang = "bloodmoon",
     blackfathom = "tide", gnomeregan = "fallout", ragefire = "restless", stockade = "bloodmoon",
-    wailing_caverns = "fog", razorfen_kraul = "bloodmoon" } -- #76, #77
+    wailing_caverns = "fog", razorfen_kraul = "bloodmoon", -- #76, #77
+    scarlet_graveyard = "restless", scarlet_library = "fog", scarlet_armory = "bloodmoon", scarlet_cathedral = "zealous" } -- #85
   for _, d in ipairs(chainOrder()) do
     local h = ns.Dungeons[d].heroic
     T.ok(type(h) == "table", d)
@@ -203,7 +204,9 @@ T.test("stats: every enemy has HP x hpMult and ATK x atkMult at spawn, and inten
           if e.intent and e.intent.action == "attack" then
             local espec = ns.EnemyActions[e.intent.key]
             local enr = e.status.enraged and Combat.ENRAGE_MULT or 1
-            T.eq(e.intent.amount, math.floor(e.atk * enr * (espec.mult or 1) + 0.5), "intent amount")
+            -- #85: a Scarlet enemy's intent carries its zeal (x1 everywhere else).
+            local zeal = Combat.zealMult(heroic.run, e)
+            T.eq(e.intent.amount, math.floor(e.atk * enr * zeal * (espec.mult or 1) + 0.5), "intent amount")
           end
         end
         -- the floorStart copy carries the same numbers

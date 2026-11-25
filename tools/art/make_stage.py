@@ -47,6 +47,11 @@ module's docstring describes its layers:
   winter_veil.py      Feast of Winter Veil (#73): snowy Alterac peaks, a lit Winter Veil tree, presents, the Greench's cave
   lunar_festival.py   Lunar Festival (#73): Moonglade by night, fireworks over Lake Elune'ara, red lanterns, the elders' shrine
   wailing_caverns.py  Wailing Caverns (#76): a green cave, the steaming fissure, hanging vines, giant mushrooms, the lake
+  scarlet_graveyard.py  Scarlet Monastery, Graveyard (#85): Tirisfal fog at night, the monastery's spires, a crypt, graves
+  scarlet_library.py    Scarlet Monastery, Library (#85): the stacks, ladders, moonlit windows, lecterns and candles
+  scarlet_armory.py     Scarlet Monastery, Armory (#85): weapon racks, sunburst shields, the forge, dummies and armour stands
+  scarlet_cathedral.py  Scarlet Monastery, Cathedral (#85): the nave's columns and vaults, the great stained-glass window
+  scarlet_kit.py        the four wings' shared palette, sunburst, banners, candles and floors
 
 How it tiles: each layer is painted at 2x on a canvas three tiles wide, every element drawn once per tile, and
 noise comes from grids repeated per tile, so every blur, bevel and resample sees the wrapped neighbourhood. The
@@ -70,7 +75,9 @@ DUNGEONS = ["deadmines", "elwynn", "westfall", "shadowfang", "blackfathom", "gno
             # #76: Wailing Caverns (Content/WailingCaverns.lua)
             "wailing_caverns",
             # #77: Kalimdor's zones and Razorfen Kraul
-            "durotar", "barrens", "razorfen_kraul"]
+            "durotar", "barrens", "razorfen_kraul",
+            # #85: the Scarlet Monastery's four wings
+            "scarlet_graveyard", "scarlet_library", "scarlet_armory", "scarlet_cathedral"]
 
 
 def wanted(key, only):

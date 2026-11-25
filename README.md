@@ -8,11 +8,12 @@ across the board. Every orb it passes swaps along the way, and matches, cascades
 
 ## What is in it
 
-- Ten dungeons: Elwynn Forest (Hogger), Westfall (Foe Reaper 4000), Ragefire Chasm (the Searing Blade cult and
+- Fourteen dungeons: Elwynn Forest (Hogger), Westfall (Foe Reaper 4000), Ragefire Chasm (the Searing Blade cult and
   Taragaman the Hungerer), the Deadmines (Rhahk'Zor, Gilnid, Edwin VanCleef), Shadowfang Keep (Arugal and his curses),
   Wailing Caverns (druids who turn into serpents, and a song that wakes Naralex), Blackfathom Deeps (water that rises around your orbs), the Stockade (a prison riot whose cell doors lock your orbs),
-  Razorfen Kraul (quilboar who wall off your drag path with thorns) and Gnomeregan (bombs that tick down on your board).
-  Each one you beat opens the next.
+  Razorfen Kraul (quilboar who wall off your drag path with thorns), Gnomeregan (bombs that tick down on your board) and
+  the Scarlet Monastery's four wings: the Graveyard, the Library, the Armory and the Cathedral, where zealots hit harder
+  side by side and Whitemane raises Mograine if you let her. Each one you beat opens the next.
 - Seven zones beside the dungeons. In the Eastern Kingdoms, Loch Modan and Silverpine Forest open after Elwynn Forest, Redridge Mountains after
   Ragefire Chasm, and Duskwood and the Wetlands after the Deadmines. In Kalimdor, Durotar opens after Elwynn Forest and the
   Barrens after Westfall. Each is a short chain of stages through the zone's places, with a named rare or quest boss at the end of

@@ -374,6 +374,8 @@ local function statusEntries(e)
   if st.enraged then
     out[#out + 1] = { ACTION_ICON.enraged, "Enraged", "!", color = { 1, 0.45, 0.35 } }
   end
+  local zeal = BU.zealEntry and BU.zealEntry(e) -- #85: Scarlet Zeal (Battle/Scarlet.lua)
+  if zeal then out[#out + 1] = zeal end
   return out
 end
 
@@ -576,7 +578,7 @@ local function refreshEnemy(i)
   slot.hp.label:SetShown(not e.dead)
   slot.badge.text:SetText(fmtInt(e.cd or 0))
   if (e.cd or 0) <= 1 then slot.badge.text:SetTextColor(1, 0.3, 0.2) else slot.badge.text:SetTextColor(1, 0.92, 0.7) end
-  slot.badge:SetShown(not e.dead)
+  slot.badge:SetShown(not e.dead and not e.waiting) -- #85: a waiting enemy does not count down
   refreshIntent(i)
   slot.chips:Set(e.dead and {} or statusEntries(e))
   paintPlates(i)

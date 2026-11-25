@@ -98,6 +98,7 @@ function Profile.repairSeen(p)
           if spec.elite then keys[#keys + 1] = spec.elite end
           for _, k in ipairs(spec.adds or {}) do keys[#keys + 1] = k end
           for _, k in ipairs(spec.pool or {}) do keys[#keys + 1] = k end
+          for _, k in ipairs(spec.waiting or {}) do keys[#keys + 1] = k end -- #85
           for _, k in ipairs(keys) do
             local en = ns.Enemies[k]
             if en then Profile.markSeen(p, en.recruit) end
@@ -270,6 +271,13 @@ function Profile.repair(p)
     local kraul = p.dungeons.razorfen_kraul or { clears = 0 }
     kraul.unlocked = true
     p.dungeons.razorfen_kraul = kraul
+  end
+  -- #85: a save that cleared Gnomeregan before the Scarlet Monastery existed finds the Graveyard open at its first stage.
+  -- Only the card opens: every first clear, Candle, medal and trophy is still to win.
+  if ns.Dungeons.scarlet_graveyard and gnomeregan and (tonumber(gnomeregan.clears) or 0) > 0 then
+    local graveyard = p.dungeons.scarlet_graveyard or { clears = 0 }
+    graveyard.unlocked = true
+    p.dungeons.scarlet_graveyard = graveyard
   end
   -- A dungeon with `openedBy` (Revision 9) opens once that dungeon has a clear: a save that cleared it before
   -- the dungeon existed finds it open. Nothing else is granted.

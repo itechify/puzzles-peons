@@ -266,6 +266,42 @@ ns.AssetIds = {
         agathelos = { display = 2450, model = "creature\\boar\\boar.m2", scale = 3, icon = "interface\\icons\\inv_giantboarmount_brown" }, -- CDI -> CMD; creature\boar\boar.m2
         charlgaRazorflank = { display = 4642, model = "creature\\quillboar\\quillboarcaster.m2", scale = 1.39999998, icon = "interface\\icons\\achievement_boss_charlgarazorflank" }, -- CDI -> CMD; creature\quillboar\quillboarcaster.m2
         earthcallerHalmgar = { display = 6102, model = "creature\\quillboar\\quillboarcaster.m2", scale = 1.60000002, icon = "interface\\icons\\inv_jewelry_talisman_08" }, -- CDI -> CMD; creature\quillboar\quillboarcaster.m2
+        unfetteredSpirit = { display = 5430, model = "creature\\ghost\\ghost.m2", scale = 0.75, icon = "interface\\icons\\spell_shadow_twilight" }, -- CDI -> CMD; creature\ghost\ghost.m2
+        hauntingPhantasm = { display = 4629, model = "creature\\shade\\shade.m2", scale = 1, icon = "interface\\icons\\spell_shadow_shadetruesight" }, -- CDI -> CMD; creature\shade\shade.m2
+        anguishedDead = { display = 10255, model = "creature\\zombie\\zombie.m2", scale = 1.14999998, icon = "interface\\icons\\ability_creature_disease_03" }, -- CDI -> CMD; creature\zombie\zombie.m2
+        scarletTorturer = { display = 2607, model = "character\\human\\male\\humanmale_hd.m2", scale = 1, icon = "interface\\icons\\spell_fire_immolation" }, -- CDI -> CMD; character\human\male\humanmale_hd.m2
+        scarletSentry = { display = 2520, model = "character\\human\\male\\humanmale_hd.m2", scale = 1, icon = "interface\\icons\\inv_shield_06" }, -- CDI -> CMD; character\human\male\humanmale_hd.m2
+        interrogatorVishas = { display = 2044, model = "character\\human\\male\\humanmale_hd.m2", scale = 1, icon = "interface\\icons\\spell_shadow_shadowwordpain" }, -- CDI -> CMD; character\human\male\humanmale_hd.m2
+        bloodmageThalnos = { display = 11396, model = "creature\\skeletonmage\\skeletonmage.m2", scale = 1.29999995, icon = "interface\\icons\\spell_fire_flameshock" }, -- CDI -> CMD; creature\skeletonmage\skeletonmage.m2
+        azshirTheSleepless = { display = 5534, model = "character\\human\\male\\humanmale_hd.m2", scale = 1.20000005, icon = "interface\\icons\\spell_shadow_soulleech_3" }, -- CDI -> CMD; character\human\male\humanmale_hd.m2
+        ironspine = { display = 5231, model = "creature\\skeleton\\skeleton.m2", scale = 1.14999998, icon = "interface\\icons\\inv_misc_bone_skull_02" }, -- CDI -> CMD; creature\skeleton\skeleton.m2
+        fallenChampion = { display = 5230, model = "character\\scourge\\male\\scourgemale_hd.m2", scale = 1, icon = "interface\\icons\\ability_rogue_feigndeath" }, -- CDI -> CMD; character\scourge\male\scourgemale_hd.m2
+        scarletTrackingHound = { display = 2709, model = "creature\\hyena\\hyena.m2", scale = 0.850000024, icon = "interface\\icons\\ability_hunter_pet_hyena" }, -- CDI -> CMD; creature\hyena\hyena.m2
+        scarletBeastmaster = { display = 2497, model = "character\\human\\female\\humanfemale_hd.m2", scale = 1, icon = "interface\\icons\\ability_marksmanship" }, -- CDI -> CMD; character\human\female\humanfemale_hd.m2
+        scarletAdept = { display = 5726, model = "character\\human\\male\\humanmale_hd.m2", scale = 1, icon = "interface\\icons\\spell_holy_holysmite" }, -- CDI -> CMD; character\human\male\humanmale_hd.m2
+        scarletMonk = { display = 2603, model = "character\\human\\male\\humanmale_hd.m2", scale = 1, icon = "interface\\icons\\ability_kick" }, -- CDI -> CMD; character\human\male\humanmale_hd.m2
+        scarletGallant = { display = 2463, model = "character\\human\\male\\humanmale_hd.m2", scale = 1, icon = "interface\\icons\\spell_holy_sealofwrath" }, -- CDI -> CMD; character\human\male\humanmale_hd.m2
+        scarletChaplain = { display = 2501, model = "character\\human\\female\\humanfemale_hd.m2", scale = 1, icon = "interface\\icons\\spell_holy_powerwordshield" }, -- CDI -> CMD; character\human\female\humanfemale_hd.m2
+        houndmasterLoksey = { display = 2040, model = "character\\human\\male\\humanmale_hd.m2", scale = 1, icon = "interface\\icons\\ability_hunter_beastcall" }, -- CDI -> CMD; character\human\male\humanmale_hd.m2
+        arcanistDoan = { display = 5266, model = "character\\human\\male\\humanmale_hd.m2", scale = 1.25, icon = "interface\\icons\\spell_arcane_arcane01" }, -- CDI -> CMD; character\human\male\humanmale_hd.m2
+        scarletTrainee = { display = 2467, model = "character\\human\\male\\humanmale_hd.m2", scale = 1, icon = "interface\\icons\\inv_sword_27" }, -- CDI -> CMD; character\human\male\humanmale_hd.m2
+        scarletSoldier = { display = 2522, model = "character\\human\\male\\humanmale_hd.m2", scale = 1, icon = "interface\\icons\\ability_warrior_sunder" }, -- CDI -> CMD; character\human\male\humanmale_hd.m2
+        scarletMyrmidon = { display = 2514, model = "character\\human\\male\\humanmale_hd.m2", scale = 1, icon = "interface\\icons\\ability_warrior_innerrage" }, -- CDI -> CMD; character\human\male\humanmale_hd.m2
+        scarletDefender = { display = 2462, model = "character\\human\\male\\humanmale_hd.m2", scale = 1, icon = "interface\\icons\\ability_warrior_defensivestance" }, -- CDI -> CMD; character\human\male\humanmale_hd.m2
+        scarletProtector = { display = 2476, model = "character\\human\\female\\humanfemale_hd.m2", scale = 1, icon = "interface\\icons\\spell_holy_devotionaura" }, -- CDI -> CMD; character\human\female\humanfemale_hd.m2
+        herod = { display = 2041, model = "character\\human\\male\\humanmale_hd.m2", scale = 1.29999995, icon = "interface\\icons\\ability_whirlwind" }, -- CDI -> CMD; character\human\male\humanmale_hd.m2
+        scarletWizard = { display = 2525, model = "character\\human\\female\\humanfemale_hd.m2", scale = 1, icon = "interface\\icons\\spell_fire_firearmor" }, -- CDI -> CMD; character\human\female\humanfemale_hd.m2
+        scarletCenturion = { display = 2499, model = "character\\human\\male\\humanmale_hd.m2", scale = 1, icon = "interface\\icons\\ability_warrior_savageblow" }, -- CDI -> CMD; character\human\male\humanmale_hd.m2
+        scarletAbbot = { display = 2492, model = "character\\human\\male\\humanmale_hd.m2", scale = 1, icon = "interface\\icons\\spell_holy_renew" }, -- CDI -> CMD; character\human\male\humanmale_hd.m2
+        scarletChampion = { display = 2460, model = "character\\human\\female\\humanfemale_hd.m2", scale = 1, icon = "interface\\icons\\spell_holy_holybolt" }, -- CDI -> CMD; character\human\female\humanfemale_hd.m2
+        highInquisitorFairbanks = { display = 2605, model = "character\\scourge\\male\\scourgemale_hd.m2", scale = 1, icon = "interface\\icons\\spell_shadow_ritualofsacrifice" }, -- CDI -> CMD; character\scourge\male\scourgemale_hd.m2
+        scarletCommanderMograine = { display = 2042, model = "character\\human\\male\\humanmale_hd.m2", scale = 1.20000005, icon = "interface\\icons\\spell_holy_sealofvengeance" }, -- CDI -> CMD; character\human\male\humanmale_hd.m2
+        highInquisitorWhitemane = { display = 2043, model = "character\\human\\female\\humanfemale_hd.m2", scale = 1.25, icon = "interface\\icons\\spell_holy_resurrection" }, -- CDI -> CMD; character\human\female\humanfemale_hd.m2
+        scarletCavalier = { display = 10336, model = "character\\human\\male\\humanmale_hd.m2", scale = 1, icon = "interface\\icons\\ability_mount_charger" }, -- CDI -> CMD; character\human\male\humanmale_hd.m2
+        scarletHighClerist = { display = 10342, model = "character\\human\\male\\humanmale_hd.m2", scale = 1, icon = "interface\\icons\\spell_holy_prayerofhealing02" }, -- CDI -> CMD; character\human\male\humanmale_hd.m2
+        scarletPraetorian = { display = 10395, model = "character\\human\\male\\humanmale_hd.m2", scale = 1, icon = "interface\\icons\\ability_warrior_shieldwall" }, -- CDI -> CMD; character\human\male\humanmale_hd.m2
+        grandCommanderMograine = { display = 10545, model = "character\\human\\male\\humanmale_hd.m2", scale = 1, icon = "interface\\icons\\spell_holy_righteousnessaura" }, -- CDI -> CMD; character\human\male\humanmale_hd.m2
+        grandInquisitorWhitemane = { display = 2043, model = "character\\human\\female\\humanfemale_hd.m2", scale = 1.25, icon = "interface\\icons\\spell_holy_excorcism" }, -- CDI -> CMD; character\human\female\humanfemale_hd.m2
         earthElemental = { display = 69, model = "creature\\elementalearth\\elementalearth.m2", scale = 1, icon = "interface\\icons\\spell_nature_earthelemental_totem" }, -- CDI -> CMD; creature\elementalearth\elementalearth.m2
         airElemental = { display = 5187, model = "creature\\airelemental\\airelemental.m2", scale = 1, icon = "interface\\icons\\spell_nature_invisibilitytotem" }, -- CDI -> CMD; creature\airelemental\airelemental.m2
         skeleton = { display = 158, model = "creature\\skeleton\\skeleton.m2", scale = 1, icon = "interface\\icons\\spell_shadow_raisedead" }, -- CDI -> CMD; creature\skeleton\skeleton.m2
@@ -599,6 +635,42 @@ ns.AssetIds = {
         agathelos = "interface\\icons\\inv_giantboarmount_brown", -- CASC file 1044799
         takkTheLeaper = "interface\\icons\\ability_hunter_raptorstrike", -- CASC file 1376046
         durotarThunderLizard = "interface\\icons\\ability_shaman_watershield", -- CASC file 132315
+        unfetteredSpirit = "interface\\icons\\spell_shadow_twilight", -- CASC file 136223
+        hauntingPhantasm = "interface\\icons\\spell_shadow_shadetruesight", -- CASC file 136195
+        anguishedDead = "interface\\icons\\ability_creature_disease_03", -- CASC file 132100
+        scarletTorturer = "interface\\icons\\spell_fire_immolation", -- CASC file 135817
+        scarletSentry = "interface\\icons\\inv_shield_06", -- CASC file 134952
+        interrogatorVishas = "interface\\icons\\spell_shadow_shadowwordpain", -- CASC file 136207
+        bloodmageThalnos = "interface\\icons\\spell_fire_flameshock", -- CASC file 135813
+        azshirTheSleepless = "interface\\icons\\spell_shadow_soulleech_3", -- CASC file 136214
+        ironspine = "interface\\icons\\inv_misc_bone_skull_02", -- CASC file 237274
+        fallenChampion = "interface\\icons\\ability_rogue_feigndeath", -- CASC file 132293
+        scarletTrackingHound = "interface\\icons\\ability_hunter_pet_hyena", -- CASC file 132190
+        scarletBeastmaster = "interface\\icons\\ability_marksmanship", -- CASC file 132222
+        scarletAdept = "interface\\icons\\spell_holy_holysmite", -- CASC file 135924
+        scarletMonk = "interface\\icons\\ability_kick", -- CASC file 132219
+        scarletGallant = "interface\\icons\\spell_holy_sealofwrath", -- CASC file 135971
+        scarletChaplain = "interface\\icons\\spell_holy_powerwordshield", -- CASC file 135940
+        houndmasterLoksey = "interface\\icons\\ability_hunter_beastcall", -- CASC file 132161
+        arcanistDoan = "interface\\icons\\spell_arcane_arcane01", -- CASC file 135728
+        scarletTrainee = "interface\\icons\\inv_sword_27", -- CASC file 135328
+        scarletSoldier = "interface\\icons\\ability_warrior_sunder", -- CASC file 132363
+        scarletMyrmidon = "interface\\icons\\ability_warrior_innerrage", -- CASC file 132347
+        scarletDefender = "interface\\icons\\ability_warrior_defensivestance", -- CASC file 132341
+        scarletProtector = "interface\\icons\\spell_holy_devotionaura", -- CASC file 135893
+        herod = "interface\\icons\\ability_whirlwind", -- CASC file 132369
+        scarletWizard = "interface\\icons\\spell_fire_firearmor", -- CASC file 135806
+        scarletCenturion = "interface\\icons\\ability_warrior_savageblow", -- CASC file 132355
+        scarletAbbot = "interface\\icons\\spell_holy_renew", -- CASC file 135953
+        scarletChampion = "interface\\icons\\spell_holy_holybolt", -- CASC file 135920
+        highInquisitorFairbanks = "interface\\icons\\spell_shadow_ritualofsacrifice", -- CASC file 136189
+        scarletCommanderMograine = "interface\\icons\\spell_holy_sealofvengeance", -- CASC file 135969
+        highInquisitorWhitemane = "interface\\icons\\spell_holy_resurrection", -- CASC file 135955
+        scarletCavalier = "interface\\icons\\ability_mount_charger", -- CASC file 132226
+        scarletHighClerist = "interface\\icons\\spell_holy_prayerofhealing02", -- CASC file 135943
+        scarletPraetorian = "interface\\icons\\ability_warrior_shieldwall", -- CASC file 132362
+        grandCommanderMograine = "interface\\icons\\spell_holy_righteousnessaura", -- CASC file 135960
+        grandInquisitorWhitemane = "interface\\icons\\spell_holy_excorcism", -- CASC file 135902
     },
     textures = {
         dialogBorder = "interface\\dialogframe\\ui-dialogbox-border", -- CASC file 131072

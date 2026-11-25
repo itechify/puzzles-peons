@@ -326,12 +326,16 @@ local SEEN_PATH_76 = { "elwynn", "westfall", "ragefire", "deadmines", "shadowfan
 -- #77: only the Kraul rows use the inserted chain as their arrival history. Wave 7 merge: it stays without Wailing
 -- Caverns, so the Kraul rows keep the adventurers #77 measured them with.
 local KRAUL_PATH = { "elwynn", "westfall", "ragefire", "deadmines", "shadowfang", "blackfathom", "stockade", "razorfen_kraul" }
+-- #85: the Scarlet rows arrive through the whole chain, Gnomeregan and the wings before theirs.
+local SCARLET_PATH = { "elwynn", "westfall", "ragefire", "deadmines", "shadowfang", "wailing_caverns", "blackfathom",
+  "stockade", "razorfen_kraul", "gnomeregan", "scarlet_graveyard", "scarlet_library", "scarlet_armory", "scarlet_cathedral" }
 local function seeArrival(p, cfg)
   local stop = cfg.dungeon == "proving_grounds" and "blackfathom" or cfg.dungeon
   local inclusive = cfg.heroic or cfg.dungeon == "elwynn"
   local path = (cfg.dungeon == "ragefire" or cfg.dungeon == "stockade") and SEEN_PATH_69 or SEEN_PATH
   if cfg.dungeon == "wailing_caverns" then path = SEEN_PATH_76 end
   if cfg.dungeon == "razorfen_kraul" then path = KRAUL_PATH end
+  if (cfg.dungeon or ""):find("^scarlet_") then path = SCARLET_PATH end -- #85
   for _, d in ipairs(path) do
     if d == stop and not inclusive then break end
     for _, spec in ipairs(ns.Dungeons[d].floors) do
@@ -348,7 +352,7 @@ local function seeArrival(p, cfg)
   end
 end
 
-local function setupDb(starter, level, dungeonKey, helper, roster, evolve, heroic, keep)
+local function setupDb(starter, level, dungeonKey, helper, roster, evolve, heroic, keep, evolveAll)
   local db = Game.init(nil)
   Game.chooseStarter(db, starter)
   db.profile.tutorial.drag = true
@@ -369,6 +373,15 @@ local function setupDb(starter, level, dungeonKey, helper, roster, evolve, heroi
   if evolve then
     local lead = db.profile.collection[db.profile.teams[1][1]]
     lead.key = ns.Creatures[lead.key].evolvesTo or lead.key
+  end
+  -- #85 (the level-30-plus rows): every own member takes its one evolution, as the economy model's teams have by
+  -- Gnomeregan (evolved starters are 3-star, cap 40), so a row at L37 is not a team of 2-stars capped at 30.
+  if evolveAll then
+    for slot = 2, ns.Profile.TEAM_SIZE do
+      local e = db.profile.collection[db.profile.teams[1][slot] or -1]
+      local c = e and ns.Creatures[e.key]
+      if c and c.evolvesTo and not c.evolutionChoices then e.key = c.evolvesTo end
+    end
   end
   for _, e in pairs(db.profile.collection) do
     e.level = math.min(level, ns.Creatures[e.key].maxLevel)
@@ -760,6 +773,31 @@ else
     CONFIGS[#CONFIGS + 1] = { starter = starter, dungeon = "razorfen_kraul", heroic = true,
       level = ns.Dungeons.razorfen_kraul.heroic.recommended, helper = helper, evolve = true } -- #83: 28 (25 before)
   end
+  -- #85: the Scarlet Monastery's four wings, after every row above so those rows keep their numbers. The team carries
+  -- the level-30-plus band (docs/research/pad_difficulty.md): every own member evolved ("*e": the leader to its trophy
+  -- form, the rest to their one form, as the economy model's teams are by Gnomeregan) with Gnomeregan's helper and an
+  -- adventurer. Each wing: its lead-up stages at their level, the main stage one level either side of its own, the
+  -- main stage with only the leader evolved ("*", the 2-stars capped at 30), and the Heroic. Filter "scarlet|stage:"
+  -- with the stage keys (bash tools/sim/par.sh 30 160 "scarlet|chapel_graves|torture_chamber|hound_gallery|the_stacks|training_grounds|chapel_gardens|inquisitors_cell").
+  for _, starter in ipairs({ "murloc", "kobold", "peon" }) do
+    local helper = HELPERS.gnomeregan[starter]
+    for _, wing in ipairs({ "scarlet_graveyard", "scarlet_library", "scarlet_armory", "scarlet_cathedral" }) do
+      local d = ns.Dungeons[wing]
+      for _, st in ipairs(ns.Stages.list(wing)) do
+        if not st.main then
+          CONFIGS[#CONFIGS + 1] = { starter = starter, dungeon = wing, stage = st.key, level = st.recommended,
+            helper = helper, evolve = true, evolveAll = true }
+        end
+      end
+      for _, dl in ipairs({ -1, 0, 1 }) do
+        CONFIGS[#CONFIGS + 1] = { starter = starter, dungeon = wing, level = d.recommended + dl, helper = helper,
+          evolve = true, evolveAll = true }
+      end
+      CONFIGS[#CONFIGS + 1] = { starter = starter, dungeon = wing, level = d.recommended, helper = helper, evolve = true }
+      CONFIGS[#CONFIGS + 1] = { starter = starter, dungeon = wing, heroic = true, level = d.heroic.recommended,
+        helper = helper, evolve = true, evolveAll = true }
+    end
+  end
 end
 
 -- Extra configurations are opt-in so the normal balance table stays identical.
@@ -966,7 +1004,8 @@ local configWidth = FILTER and FILTER:find("evolutions", 1, true) and 70 or
 print(pad("config", configWidth) .. pad("win%", 7) .. pad("turns", 7) .. pad("p25", 6) .. pad("p50", 6) .. pad("floor", 7)
   .. pad("mini", 7) .. pad("boss", 7) .. pad("hpLeft", 8) .. pad("diedOn", 10))
 for _, cfg in ipairs(CONFIGS) do
-  local label = (cfg.name or cfg.starter) .. (cfg.evolve and "*" or "") .. (cfg.helper and "+helper" or "") .. " "
+  local label = (cfg.name or cfg.starter) .. (cfg.evolve and "*" or "") .. (cfg.evolveAll and "e" or "")
+    .. (cfg.helper and "+helper" or "") .. " "
     .. (cfg.zone and ("zone:" .. (cfg.stage or cfg.dungeon)) or (cfg.event and ("event:" .. (cfg.stage or cfg.dungeon)))
       or (cfg.stage and ("stage:" .. cfg.stage))
       or (cfg.daily and ("daily:" .. cfg.dungeon)) or cfg.dungeon)
@@ -994,7 +1033,8 @@ for _, cfg in ipairs(CONFIGS) do
       local seed = 1000 + k * 7919
       -- #67: a daily row arrives as a player of its `arrive` dungeon does (acfg), and its gates are cleared.
       local acfg = cfg.arrive and setmetatable({ dungeon = cfg.arrive }, { __index = cfg }) or cfg
-      local db = setupDb(cfg.starter, cfg.level, acfg.dungeon, cfg.helper, cfg.roster, cfg.evolve, cfg.heroic, cfg.keep)
+      local db = setupDb(cfg.starter, cfg.level, acfg.dungeon, cfg.helper, cfg.roster, cfg.evolve, cfg.heroic, cfg.keep,
+        cfg.evolveAll)
       applyAwoken(db, acfg)
       -- #70: a zone row's zone is open (its opener cleared) with the stages before the row's own cleared.
       if cfg.zone or cfg.event then -- #73: an event row the same, inside its window (opts.now below)

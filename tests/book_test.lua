@@ -22,6 +22,7 @@ local function floorCreatures(dk)
     if spec.elite then keys[#keys + 1] = spec.elite end
     for _, k in ipairs(spec.adds or {}) do keys[#keys + 1] = k end
     for _, k in ipairs(spec.pool or {}) do keys[#keys + 1] = k end
+    for _, k in ipairs(spec.waiting or {}) do keys[#keys + 1] = k end -- #85: Whitemane, Herod's trainees
     for _, ek in ipairs(keys) do
       local en = ns.Enemies[ek]
       if en.recruit and ns.Creatures[en.recruit] then out[en.recruit] = true end

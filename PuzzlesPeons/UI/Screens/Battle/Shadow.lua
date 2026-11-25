@@ -27,9 +27,12 @@ ACTION_ICON.veil = "Interface\\Icons\\Spell_Shadow_GatherShadows"
 local VIOLET = { 0.66, 0.48, 1 }
 local GHOST_ALPHA = 0.32
 
--- e.status.phased ({ turns }) while the enemy is alive and out of reach, else nil.
+-- e.status.phased ({ turns }) while the enemy is alive and out of reach, else nil. #85: a waiting enemy (e.waiting) is
+-- out of reach too: { waiting = <the key it waits for> }.
 local function phased(e)
-  if type(e) ~= "table" or e.dead or type(e.status) ~= "table" then return nil end
+  if type(e) ~= "table" or e.dead then return nil end
+  if e.waiting then return { waiting = e.waiting } end
+  if type(e.status) ~= "table" then return nil end
   return e.status.phased or nil
 end
 
@@ -51,6 +54,10 @@ local function paintPhasePlate(slot, e)
   p.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
   p.line1:SetText("Out of reach")
   p.line2:SetText("for " .. fmtInt(turns) .. (turns == 1 and " turn" or " turns"))
+  if ph.waiting then -- #85: it steps in when the one it waits for falls
+    p.line1:SetText("Waiting")
+    p.line2:SetText("for " .. (BU.waitingFor and BU.waitingFor(e) or "the boss"))
+  end
   p.edge:SetColorTexture(VIOLET[1], VIOLET[2], VIOLET[3], 1)
   p.line1:SetTextColor(0.88, 0.80, 1)
   p.line2:SetTextColor(0.78, 0.74, 0.86)
@@ -297,6 +304,9 @@ end
 
 -- The last line of an enemy's tooltip: what a click does.
 local function targetLine(e, isTarget)
+  if e and e.waiting and BU.waitingFor then
+    return "It can't be targeted. It steps in when " .. BU.waitingFor(e) .. " falls."
+  end
   if phased(e) then return "It can't be targeted until it comes back." end
   return isTarget and "Targeted. Click to clear." or "Click to target."
 end
