@@ -312,6 +312,9 @@ function Run.reinforce(run, rng, events, combos)
     end
   end
   if #joined == 0 then return false end
+  -- #91: newcomers' recruit chances include the pity (no RNG; the wave Witch Doctors drop at their real rate).
+  Combat.refreshChances(run)
+  for _, entry in ipairs(joined) do entry.enemy.chance = run.enemies[entry.slot].chance end
   events[#events + 1] = { type = "reinforcements", joined = joined, gong = spec.gong ~= nil, gold = gold,
     summon = spec.summon, wave = wave, waves = wave and #spec.waves or nil } -- #91: summon, wave and waves
   return true

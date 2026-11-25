@@ -188,9 +188,9 @@ local HINTS = {
     when = function(vm) return ns.UI.Data.floorSpec(vm, "waves") end },
   { key = "zf_mallet", text = "Defeat Velratha and the Mallet rings the gong. Gahz'rilla comes up from the pool.",
     when = function(vm) return ns.UI.Data.floorSpec(vm, "summon") end },
-  { key = "maraudon_waters", text = "The water is poisoned. Orbs turn to Poison after every move. Free Celebras to clean it.",
+  { key = "maraudon_waters", text = "The water is poisoned. Orbs turn to Poison after every move. Defeat Celebras to free him.",
     when = function(vm) return ns.Allies.watersOrbs({ dungeon = vm.dungeon, ally = vm.ally }) > 0 end },
-  { key = "celebras_redeemed", text = "Celebras is free. He clears the water and heals you a little each turn.",
+  { key = "celebras_redeemed", text = "Celebras is free. He clears the Poison off the board and heals you a little each turn.",
     when = function(vm) return vm.ally == "celebras" end },
   -- Revision 5 (Shadowfang Keep). These come first: what they explain lasts a move or two.
   { key = "phased", text = "An enemy that is out of reach can't be hit or targeted. It still counts down, so heal, shield or attack another enemy.",

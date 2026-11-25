@@ -354,8 +354,8 @@ ns.Dungeons.zul_farrak = {
   },
   art = { background = "zul_farrak", icon = icon(A.zulFarrak) },
   heroic = {
-    modifier = { key = "scorched", hint = "zf_scorching_sands", name = "Scorching Sands", heal = 0.5,
-      text = "Heal orbs fall at half their rate. Gahz'rilla opens with Freeze Solid." },
+    modifier = { key = "scorched", hint = "zf_scorching_sands", name = "Scorching Sands", heal = 0.75,
+      text = "A quarter fewer Heal orbs fall. Gahz'rilla opens with Freeze Solid." },
     hazards = { gahz_rilla = { "zf_freeze_solid" } },
     recommended = 43, hpMult = 1.06, atkMult = 1.06, rewardMult = 1.5, contractGain = 2, bossDrop = 0.5,
     medal = { gold = 1300 },

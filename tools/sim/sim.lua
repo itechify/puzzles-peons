@@ -844,7 +844,7 @@ else
     end
   end
   -- #91: Zul'Farrak and Maraudon, appended so every row above keeps its numbers. The endgame team: every own member
-  -- evolved ("*e"), each limit-broken twice (cap 50 for the 3-star forms), the squad's late recruit as its fifth member
+  -- evolved ("*e"), limit-broken as far as the row's level needs (`limit = 10`), the squad's late recruit as its fifth member
   -- and an adventurer, at each stage's level, the main stage a level either side of its own, and the Heroic.
   -- Filter: "zul_farrak|maraudon|basilisk_pit|troll_graveyard|sacred_pool|foulspore_cavern|wicked_grotto|earth_song_falls".
   for _, dungeon in ipairs({ "zul_farrak", "maraudon" }) do
@@ -1103,7 +1103,8 @@ for _, cfg in ipairs(CONFIGS) do
       local db = setupDb(cfg.starter, cfg.level, acfg.dungeon, cfg.helper, cfg.roster, cfg.evolve, cfg.heroic, cfg.keep,
         cfg.evolveAll)
       -- #91: the endgame rows' members are limit-broken (`limit`: 5 or 10 levels over their rarity cap) and take the
-      -- row's level up to that cap, as the economy model's teams are past Uldaman.
+      -- row's level up to that cap. The economy model's teams reach these dungeons a level or two under them with one
+      -- break each, so a row at its level stands for a player who has trained to it.
       if cfg.limit then
         for _, e in pairs(db.profile.collection) do
           e.limitBreak = cfg.limit

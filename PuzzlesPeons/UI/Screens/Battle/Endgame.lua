@@ -73,8 +73,12 @@ function Present.redeemed(ev, seq)
     local x, y = BU.enemyCenter(ev.enemy)
     BU.burst(x, y, HOLY[1], HOLY[2], HOLY[3], 240, 0.6)
     -- On the board, like the arrivals' banners: the stage carries the recruit note for his drop.
-    BU.banner((a and a.short or "Celebras") .. " is redeemed!", "The poison runs out of the water", 0.55, 1, 0.65,
-      0.8 + 1.1 * k, "board")
+    -- Heroic Foul Waters keeps the water foul after the redemption (Allies.watersOrbs), so the words say so.
+    local d = ns.Dungeons[vm.dungeon]
+    local m = vm.heroic and d and type(d.heroic) == "table" and d.heroic.modifier or nil
+    local foul = m and m.key == "foulWaters" and m.lasting and true or false
+    BU.banner((a and a.short or "Celebras") .. " is redeemed!",
+      foul and "But the water here stays foul" or "The poison runs out of the water", 0.55, 1, 0.65, 0.8 + 1.1 * k, "board")
     BU.play("victory")
   end, 0.5 + 1.0 * k)
 end

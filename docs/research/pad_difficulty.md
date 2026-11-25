@@ -261,7 +261,7 @@ row (only the leader evolved, the rest capped at 30) is reported beside it and m
 | Scarlet Library, Scarlet Armory | 32, 34 | `*e+helper` L32, L34 | 60 to 80 | 11 to 24 |
 | Scarlet Cathedral (the end of the band's first dungeon) | 36 | `*e+helper` L36 | 60 to 80 | 12 to 28 |
 | Razorfen Downs, Uldaman (#86; wave 9 balance) | 38, 39 | `*e+helper` L38, L39 (the squad's late recruit as helper) | 60 to 80 | about the Cathedral's |
-| Zul'Farrak, Maraudon (#91, the endgame) | 42, 46 | `*e+helper` with every member limit-broken twice (`limit = 10`) | 60 to 80 | the late band's 25 to 40 for a seven-floor run (the Murloc squad faster) |
+| Zul'Farrak, Maraudon (#91, the endgame) | 42, 45 | `*e+helper`, limit-broken as far as the level needs (`limit = 10`) | 60 to 80 | the late band's 25 to 40 for a seven-floor run (the Murloc squad faster) |
 | Their lead-up stages | the stage's | `*e+helper` | 85 to 100, never below the main stage | 4 to 12 |
 | Their Heroics | the Heroic's | `*e+helper` | 50 to 70 at the recommended level, at most 85 | the normal dungeon's plus 0 to 4 |
 

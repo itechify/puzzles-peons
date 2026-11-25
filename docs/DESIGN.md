@@ -3534,7 +3534,7 @@ Gizlock with Rotgrip, and Princess Theradras.
   rest of the run. He stays as an ally (a chip on the HP bar) and heals the team 5% of its max HP after every move. The
   Wicked Grotto ends on him, so its first clear brings him as a recruit, with his redemption as the last thing that happens.
 - **Heroic, Foul Waters:** the water stays poisoned after Celebras is free (he still clears the board once and heals).
-  Theradras opens with Repulsive Gaze. Zul'Farrak's Heroic is **Scorching Sands**: Heal orbs fall at half their rate (the
+  Theradras opens with Repulsive Gaze. Zul'Farrak's Heroic is **Scorching Sands**: a quarter fewer Heal orbs fall (the
   Westfall rule, with its own hint), and Gahz'rilla opens with Freeze Solid.
 
 **Recruits.**
@@ -3578,8 +3578,10 @@ seam and contrast budgets.
 ### Balance and pacing
 
 The endgame rows (`tools/sim/sim.lua`, appended after every other row) use evolved, limit-broken teams: every own member
-evolved (`*e`), each limit-broken twice (`limit = 10`, so the 3-star forms reach 50), the squad's 4-star leader, its late
-recruit as the fifth member (Water Elemental, Thermaplugg, VanCleef, all evolved) and an adventurer. The targets are
+evolved (`*e`), limit-broken as far as the row's level needs (`limit = 10`), the squad's 4-star leader, its late recruit
+as the fifth member (Water Elemental, Thermaplugg, VanCleef, all evolved) and an adventurer. The economy model's teams
+arrive a level or two under each dungeon with one limit break each (Murloc seed 1: team L40.6 at Zul'Farrak, L43.6 at
+Maraudon) and win anyway, as #78 found the model plays above the sim's rows. The targets are
 `docs/research/pad_difficulty.md`'s late band: main stages 60 to 80%, Heroics 50 to 70, lead-ups 85 to 100. The filter is
 `"zul_farrak|maraudon|basilisk_pit|troll_graveyard|sacred_pool|foulspore_cavern|wicked_grotto|earth_song_falls"`. Win % and
 turns per win, Murloc / Kobold / Peon, 100 runs a row:
@@ -3588,15 +3590,22 @@ turns per win, Murloc / Kobold / Peon, 100 runs a row:
 |---|---|---|
 | Zul'Farrak's lead-ups (L40, L41, L41) | 100 everywhere | 5.6 to 9.9 |
 | Zul'Farrak L41 / L42 / L43 | 81 / 88 / 68, 78 / 91 / 72, 85 / 89 / 68 | 22.9 / 32.6 / 27.0 at L42 |
-| Zul'Farrak Heroic L43 | 60 / 75 / 38 | 22.5 / 29.5 / 24.9 |
+| Zul'Farrak Heroic L43 | 67 / 65 / 54 | 24.0 / 30.7 / 27.5 |
 | Maraudon's lead-ups (L43, L44, L44) | 96 to 100 | 6.6 to 11.5 |
 | Maraudon L44 / L45 / L46 | 87 / 75 / 59, 88 / 75 / 61, 86 / 79 / 64 | 20.3 / 34.2 / 26.0 at L45 |
 | Maraudon Heroic L46 | 71 / 76 / 38 | 23.2 / 42.5 / 31.1 |
 
-Outside the bands, kept and named: the Kobold squad's Zul'Farrak (91, 11 over) and its Heroic (75), the slowest squad there
-but the hardest to wear down (a harder Ukorz would cost the Peon squad, already the lowest, more than the Kobold squad); the
-Murloc squad's Maraudon (88, inside the +15 its two-colour leader is allowed); and the Peon squad's two Heroics (38), where it wears down on Ukorz's floor and in the foul water. Every
-older row of `bash tools/sim/par.sh 30 160` (530) is byte-identical to the base commit's.
+Outside the bands, kept and named (100 runs, `DIAG=1` for the causes):
+
+- The Kobold squad's Zul'Farrak, 91 (11 over). It is the slowest squad there (32.6 turns) and the hardest to wear down: its
+  nine losses are four on Zum'rah's floor (big hits and attrition), four on Ukorz's (attrition) and one at the pool. A harder Ukorz would cost the
+  Murloc and Peon squads, who lose most of their runs on his floor, more than the Kobolds.
+- The Murloc squad's Maraudon, 88: inside the +15 its two-colour leader is allowed (Frost against a Nature dungeon).
+- The Peon squad's Maraudon Heroic, 38. It loses to attrition on floors 2 to 4, before Celebras: 15, 17 and 10 of its 62
+  losses. Foul Waters' lasting water costs it about 11 points after him (49 with the water clean again, but the Murloc squad
+  then wins 84); the Heroic keeps the lasting water as its twist.
+
+Every older row of `bash tools/sim/par.sh 30 160` (530) is byte-identical to the base commit's.
 
 How it got there, from the first skeleton (every enemy new, so the content numbers moved):
 
@@ -3609,7 +3618,9 @@ How it got there, from the first skeleton (every enemy new, so the content numbe
   alone, Putrid Breath and Toxic Bolt poison for 0.3 of ATK, and Theradras hits softer. Razorlash became Fire so the
   dungeon is not all Nature.
 - The first Foul Waters turned two orbs a move and the Heroic read 82 / 45 / 33: it now keeps one orb a move going after
-  Celebras is free, at x1.05 / x1.05. Zul'Farrak's Heroic is x1.06 / x1.06 on top of Scorching Sands.
+  Celebras is free, at x1.05 / x1.05. Zul'Farrak's Heroic is x1.06 / x1.06 on top of Scorching Sands. Halving the Heal orbs
+  (Westfall's rate) left the Peon squad at 38 (it lost 30 runs on Ukorz's floor); with three quarters it reads 67 / 65 / 54,
+  and with no change to the Heal orbs 72 / 79 / 59.
 
 **Hours.** The economy model (`bash scripts/lua.sh tools/qa/review78_economy.lua <squad> 30x1 <seed>`, thirty one-hour
 sessions, the ordinary player), the play hour of each main stage's first clear, seeds 1 to 4:

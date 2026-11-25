@@ -97,6 +97,32 @@ def far():
         st.poly(stal, [(x - w, -2), (x + w, -2), (x + rnd.uniform(-1, 1), ln)])
     put(st, stal, ROCK, shade(st, stal, base=104, bev=2.4, top=10, bottom=-30, y0=0, y1=34, terms=texture, light=LIGHT),
         outline=0.6)
+    # Depth: shafts of pale light from cracks in the roof, falling across the wall behind the columns.
+    shafts = st.m()
+    for x, w, lean in ((300, 16, 18), (560, 12, -14), (700, 20, 22)):
+        st.poly(shafts, [(x - w / 2, -2), (x + w / 2, -2), (x + w * 1.6 + lean, 104), (x - w * 1.6 + lean, 104)])
+    st.img = add_light(st.img, ImageChops.multiply(blur(shafts, 10), profile_v(st.size, 0, 2 * 104, lambda u: 255 * (1 - u))),
+                       (120, 110, 170), 0.22)
+    # Big crystal veins grown into the wall: orange in Foulspore's half, purple in the Grotto's.
+    rnd = random.Random(sx(12))
+    vein_o, vein_p, lit_vo, lit_vp = st.m(), st.m(), st.m(), st.m()
+    for x, y, h, col in ((110, 70, 40, "o"), (420, 64, 46, "p"), (600, 72, 34, "p"), (970, 66, 38, "p")):
+        crystal(st, vein_o if col == "o" else vein_p, x, y, h, 10, rnd.uniform(-0.6, 0.6), rnd, n=5,
+                facet=lit_vo if col == "o" else lit_vp)
+    put(st, vein_o, ORANGE, shade(st, vein_o, base=80, bev=2, light=LIGHT), outline=0.5)
+    put(st, lit_vo, ORANGE, shade(st, lit_vo, base=118, bev=1, light=LIGHT))
+    put(st, vein_p, PURPLE, shade(st, vein_p, base=78, bev=2, light=LIGHT), outline=0.5)
+    put(st, lit_vp, PURPLE, shade(st, lit_vp, base=114, bev=1, light=LIGHT))
+    for x, y, col in ((110, 52, GLOW_ORANGE), (420, 44, GLOW_PURPLE), (600, 58, GLOW_PURPLE), (970, 50, GLOW_PURPLE)):
+        st.img = add_light(st.img, radial(st, x, y, 40, 34, 20), col, 0.16)
+    # Great rock columns where stalactite met stalagmite: a nearer plane, darker, with lit rims.
+    cols = st.m()
+    for x, w in ((230, 18), (500, 24), (890, 20)):
+        pts = jagged(random.Random(sx(13) + x), [(x - w, -4), (x - w * 0.55, 30), (x - w * 0.45, 60), (x - w * 0.8, 102),
+                                                  (x + w * 0.8, 102), (x + w * 0.5, 60), (x + w * 0.6, 30), (x + w, -4)],
+                     rounds=3, amp=2.5)
+        st.poly(cols, pts)
+    put(st, cols, ROCK_NEAR, shade(st, cols, base=86, bev=4, top=-6, bottom=-20, terms=texture, light=LIGHT), outline=0.8)
     # The falls: a lip of rock high up, a ribbon of water, the pool and its mist.
     lip, falls, pool = st.m(), st.m(), st.m()
     st.poly(lip, jagged(random.Random(sx(5)), [(FALLS_X - 70, 34), (FALLS_X - 50, 22), (FALLS_X - 20, 16), (FALLS_X + 24, 18),
