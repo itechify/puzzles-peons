@@ -125,16 +125,21 @@ the locked contract line. The counts (`tools/qa/review78_count.mjs`), before and
 
 One goal on Home, from one ordered table (`Core/Goals.lua`, `Goals.ORDER`). The first source with something to say wins:
 
-1. **prepare**: the team is behind the frontier. It averages under the frontier's recommended level, or hard content is
-   next and the leader is not an evolved form. It says the first fix open right now: a team member that can evolve, the
-   leader's evolution (with what it still needs), Train (the lowest member with room under its cap, when the gold pays for
-   a level) or an Idol for a locked awakening. When nothing helps it stays quiet and the frontier shows.
-2. **frontier**: the next stage ("Fargodeep Mine, stage 2 of 4 in Elwynn Forest.") or the dungeon whose clear opens the
+1. **prepare**: the team is behind the frontier. It averages under the frontier dungeon's recommended level (its main
+   stage's, so the lead-up stages train for the boss), or hard content is next and the leader is not an evolved form. It
+   says the first fix open right now: a team member that can evolve, the leader's evolution (with what it still needs),
+   Train (the lowest member with room under its cap, when the gold pays for a level) or an Idol for a locked awakening.
+   When nothing helps it stays quiet.
+2. **evolve**: a creature on the team can evolve now.
+3. **frontier**: the next stage ("Fargodeep Mine, stage 2 of 4 in Elwynn Forest.") or the dungeon whose clear opens the
    next ("Clear Elwynn Forest to open Westfall.").
-3. **spend**: Candles enough for a draw, or Idols with a locked awakening on the team.
-4. **daily**: today's daily is open and its first win, a Candle, is still to come.
-5. **evolve**: a creature on the team can evolve.
+4. **spend**: Candles enough for a draw, or Idols with a locked awakening on the team.
+5. **daily**: today's daily is open and its first win, a Candle, is still to come.
 6. **medal**, 7. **grade** (the Proving Grounds' next rank), 8. **contract**, 9. **collection**.
+
+While the chain has a frontier, 4 to 9 never show: the line is the stage. In the #81 walkthrough the team arrived at
+each dungeon at or above its level on first clears alone, so "prepare" never asked it to train; the line points at Train
+once a team falls behind (a defeat, a slower XP curve).
 
 Never: gold on its own (the old line nagged at 300 gold after the first run), Train for a member at its cap, an evolution
 of a bench creature, or "Next: Next stage". Other systems add a source with `Goals.add(name, fn, before)` or a fix for

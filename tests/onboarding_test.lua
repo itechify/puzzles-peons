@@ -114,7 +114,7 @@ end)
 ------------------------------------------------------------------------ the Next line
 
 T.test("goals: one ordered table, and the first goal names its source", function()
-  T.eq(Goals.ORDER, { "prepare", "frontier", "spend", "daily", "evolve", "medal", "grade", "contract", "collection" })
+  T.eq(Goals.ORDER, { "prepare", "evolve", "frontier", "spend", "daily", "medal", "grade", "contract", "collection" })
   local db = newDb()
   local g = Goals.next(db, NOW)
   T.eq(g.source, "frontier")
@@ -152,7 +152,7 @@ T.test("goals: a team under the frontier's level is told to train, unless it is 
   T.ok(g.kind ~= "train", "a capped team is not told to train (" .. g.kind .. ")")
 end)
 
-T.test("goals: the next stage outranks a bench evolution; a team one comes after the daily", function()
+T.test("goals: a team evolution outranks the next stage; a bench one is never a goal", function()
   local db = newDb("murloc")
   local p = db.profile
   -- A bench creature ready to evolve.
@@ -162,16 +162,13 @@ T.test("goals: the next stage outranks a bench evolution; a team one comes after
   p.items.foe_reaper_core = 1
   p.gold = 5000
   local g = Goals.next(db, NOW)
-  T.eq(g.source, "frontier", "the bench evolution waits")
-  -- Every dungeon cleared and the team's leader ready: its evolution is the goal, from "evolve" once nothing above it
-  -- applies (no Candles, no Idols, no clock for the daily, no hard content left).
-  for _, k in ipairs(ns.DungeonOrder) do p.dungeons[k] = { unlocked = true, clears = 1, heroicClears = 1 } end
-  T.openStages(p)
-  p.items = { foe_reaper_core = 1 }
+  T.eq(g.source, "frontier", "the bench evolution is not a goal")
+  -- The team's leader ready: its evolution comes before the next stage.
   local lead = p.collection[p.teams[p.activeTeam][1]]
   lead.level = ns.Progression.evolveLevel(lead.key)
-  g = Goals.next(db, nil)
+  g = Goals.next(db, NOW)
   T.eq(g.source, "evolve")
+  T.eq(g.kind, "evolve")
   T.eq(g.target, p.teams[p.activeTeam][1])
 end)
 
@@ -195,7 +192,7 @@ T.test("goals: a source fed in by another system takes its place in the order", 
   for i, n in ipairs(Goals.ORDER) do saved[i] = n end
   Goals.add("probe", function() return { kind = "none", text = "Probe." } end, "frontier")
   local ok, err = pcall(function()
-    T.eq(Goals.ORDER[2], "probe")
+    T.eq(Goals.ORDER[3], "probe")
     T.eq(Goals.next(db, NOW).source, "probe")
   end)
   Goals.SOURCES.probe = nil

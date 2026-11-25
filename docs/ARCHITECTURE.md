@@ -514,9 +514,9 @@ medals (medal gold goes to `profile.gold` but is not in `rewards.gold`); `reward
   and takes them from the bag only after every refusal has passed (it brings what the bag holds, in loadout order). Unused supplies return in `finishRun`.
 - **Defeat cause** (`rewards.recap.cause`, defeat only), judged from the floor the team fell on, in this precedence: `comboShield` (hits nullified on 2+ turns by one enemy), `absorb`, `bigHit`
   (one action >= 40% of max HP), `poison` (ticks >= 15% of max HP), `attrition`. `causeInfo` carries detail for the tip. `rewards.medalsMissed[i].met` says whether this run met that medal's own condition.
-- **`Game.nextGoal`** priority (#81, `Core/Goals.lua`, DESIGN "The Next line"): prepare (the team is under the frontier's level, or hard content is next with an
-  unevolved leader: a ready team evolution, the evolve prep with its missing level and gold, Train, an Idol), the frontier stage or dungeon, Candles for a draw or Idols,
-  today's daily, a team evolution, a missing medal (the Heroic medal is skipped), a score rank still to reach (Revision 9, kind `rank`), the contract, the collection.
+- **`Game.nextGoal`** priority (#81, `Core/Goals.lua`, DESIGN "The Next line"): prepare (the team is under the frontier dungeon's level, or hard content is next with an
+  unevolved leader: a ready team evolution, the evolve prep with its missing level and gold, Train, an Idol), a team evolution ready now, the frontier stage or dungeon, Candles for a draw or Idols,
+  today's daily, a missing medal (the Heroic medal is skipped), a score rank still to reach (Revision 9, kind `rank`), the contract, the collection.
   `target` is a uid (evolve, train, awaken), a dungeon key, or nil. The unspent-gold goal (`GOAL_GOLD`) is gone.
 - **Score ranks (Revision 9, #38):** `Ranked.score(stats)` adds four whole-number parts from the run's own stats: speed (`SPEED_PER_TURN` 40 per turn under `SPEED_TURNS` 24),
   combos (`COMBO_PER_COMBO` 80 per combo in the best move, up to `COMBO_CAP` 8), damage (1 per `DAMAGE_PER_POINT` 100 dealt, up to `DAMAGE_CAP` 400) and HP left

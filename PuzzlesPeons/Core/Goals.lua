@@ -11,14 +11,15 @@ local ADDON, ns = ...
 -- source must stay quiet when its advice cannot be followed right now (no gold, at the cap, in a run).
 --
 -- The order (DESIGN.md "The Next line"):
---   1. prepare    the frontier needs the team first: the team averages under its recommended level, or the frontier is
---                 hard content and the leader is not evolved. Says the first fix that is open now (Goals.FIXES):
---                 evolve a team member that is ready, the leader's evolution before hard content, train, awaken.
---                 Quiet when nothing helps, so the frontier shows.
---   2. frontier   the next stage of an open dungeon, or the dungeon to clear to open the next.
---   3. spend      something unspent that can be spent now: Candles for a draw, Idols with a locked awakening on the team.
---   4. daily      today's daily is open and its first win (a Candle) is still to come.
---   5. evolve     a creature on the team can evolve.
+--   1. prepare    the frontier needs the team first: the team averages under the frontier dungeon's recommended level
+--                 (its main stage's, so the lead-up stages train for the boss), or the frontier is hard content and the
+--                 leader is not evolved. Says the first fix that is open now (Goals.FIXES): evolve a team member that
+--                 is ready, the leader's evolution before hard content, train, awaken. Quiet when nothing helps.
+--   2. evolve     a creature on the team can evolve now (a bench creature never is a goal).
+--   3. frontier   the next stage of an open dungeon, or the dungeon to clear to open the next.
+--   4. spend      something unspent that can be spent now: Candles for a draw, Idols with a locked awakening on the team.
+--   5. daily      today's daily is open and its first win (a Candle) is still to come.
+-- While the chain has a frontier, 4 and 5 (and everything after) do not show: the stage is the goal.
 --   6. medal      a missing medal of an open dungeon (Heroic medals are not a goal).
 --   7. grade      the Proving Grounds' next grade, once a scored win set a best one.
 --   8. contract   the recruitment contract (pick one, or its progress).
@@ -56,7 +57,7 @@ local function frontier(p)
     local open = d and ns.Profile.isUnlocked(p, key)
     local stage = open and ns.Stages.frontier(p, key) or nil
     if stage and not stage.main then
-      return { key = key, stage = stage, unlocks = d.unlock, recommended = stage.recommended or d.recommended }
+      return { key = key, stage = stage, unlocks = d.unlock, recommended = d.recommended or stage.recommended }
     end
     local nxt = d and d.unlock and ns.Dungeons[d.unlock]
     if nxt and open and not ns.Profile.isUnlocked(p, d.unlock) then
@@ -263,7 +264,7 @@ function S.collection(ctx)
   return { kind = "none", text = "Collection: " .. fmtInt(owned) .. " / " .. fmtInt(total) .. " creatures." }
 end
 
-Goals.ORDER = { "prepare", "frontier", "spend", "daily", "evolve", "medal", "grade", "contract", "collection" }
+Goals.ORDER = { "prepare", "evolve", "frontier", "spend", "daily", "medal", "grade", "contract", "collection" }
 
 ---------------------------------------------------------------------------------------------------------------- feeding
 
