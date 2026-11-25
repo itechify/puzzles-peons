@@ -3448,7 +3448,7 @@ scenario('gnomeregan', 'Gnomeregan on the real core: the locked card and its unl
      for _, k in ipairs({ "active", "bind", "comboShield", "absorb", "blight", "target", "helperHint" }) do p.tutorial[k] = true end`);
   const pres = (k) => qa.coverage().pres[k] || 0;
   const seen = newDungeonRun(qa, ctx, 'gnomeregan', {
-    before: 'Razorfen Kraul', prev: 'razorfen_kraul', name: 'Gnomeregan', level: 24, tint: '0.56,0.62,0.38',
+    before: 'Razorfen Kraul', prev: 'razorfen_kraul', name: 'Gnomeregan', level: 30, tint: '0.56,0.62,0.38',
     advice: 'Bombs go off when their count runs out', prep: 'pack a Purification Draught, or bring a Mechano-Tank',
     trophy: "First clear trophy: Thermaplugg's Gyro-Core (evolves Mechano-Tank).", restricted: 'Bring at most 4 creatures',
     shape: '5:murloc_tidecaller,murloc_oracle,mechano_tank,murloc_forager,water_elemental*',
@@ -10377,6 +10377,54 @@ scenario('commendations', 'release single and bulk copies with protection and co
   qa.check(!qa.lua1(`return ${panel}:IsVisible()`), 'release is locked during a run');
   qa.reload();
   qa.check(balance() === 0 && candles() === before, 'the spends survive reload');
+});
+
+// #83 and #80, the long game: caps of 30 / 40 / 50, Team's Train line at the cap naming the limit break and what it needs
+// (Game.capSinks), a bulk Train commit that equals the single Trains (Game.trainLevels; its button is #81's), and the
+// Feats that pay materials of the leader's colour instead of an Idol.
+scenario('longgame83', 'THE LONG GAME (#83, #80) through the real UI: a creature at the 2-star cap of 30 shows its limit break on the Train line and the disabled button tooltip, then plus points at its final cap; a bulk Train commit levels a creature and Team shows it; the Feats list pays materials', (ctx) => {
+  const qa = ctx.make({ seed: 8301 });
+  qa.w.setServerTime(CANDLE_T0);
+  qa.chooseStarter('murloc');
+  toHome(qa);
+  const plainText = (s) => String(s || '').replace(/\|c[0-9a-fA-F]{8}|\|r/g, '');
+  qa.check(qa.lua1('return PP_NS.Progression.maxLevel("murloc_tidehunter") .. "/" .. PP_NS.Progression.maxLevel("murloc_tidecaller") .. "/" .. PP_NS.Progression.maxLevel("hogger")') === '30/50/40',
+    'caps: a 2-star 30, the Tidecaller (4-star) 50, Hogger (3-star) 40');
+  qa.lua1(`local p = PuzzlesPeonsDB.profile
+    p.collection[1].level, p.collection[1].xp = 30, 0
+    p.collection[2].level = 10
+    p.items.frost_essence = 2; p.gold = 20000
+    PP_NS.UI.Refresh(); return 1`);
+  qa.mustClickText('Team');
+  qa.advance(300);
+  const T = 'PP_PROBE.screens.team';
+  const cardOf = (uid) => qa.lua1(`local f = ${T}; for i, c in ipairs(f.grid.cells) do if c:IsVisible() and c.info and c.info.uid == ${uid} then return i end end return nil`);
+  qa.clickRegion(`${T}.grid.cells[${cardOf(1)}]`, 'the leader at the cap');
+  const line = () => plainText(qa.lua1(`return ${T}.detail.trainLine:GetText()`));
+  qa.check(line() === 'Train: at the cap. Limit break: 15,500 gold, Rime Pearl x5.', `the Train line names the limit break (${line()})`);
+  qa.check(qa.lua1(`return ${T}.detail.train:IsEnabled() and 1 or 0`) === 0, 'Train is off at the cap');
+  qa.hoverRegion(`${T}.detail.train`);
+  qa.check(qa.containing('A limit break in Upgrades raises the cap to 35.').length > 0, 'the tooltip says what the limit break does');
+  qa.check(qa.containing('It costs 15,500 gold and Rime Pearl x5. You have 2.').length > 0, 'and what it costs and what is held');
+  qa.unhover();
+  qa.lua1('local e = PuzzlesPeonsDB.profile.collection[1]; e.limitBreak, e.level = 10, 40; PP_NS.UI.Refresh(); return 1');
+  qa.clickRegion(`${T}.grid.cells[${cardOf(1)}]`, 'the leader at its final cap');
+  qa.check(line().startsWith('Train: at its final cap. Plus points in Upgrades: ') && line().endsWith(' gold each.'), `then plus points (${line()})`);
+  // Bulk Train: one commit for what single Trains would buy; Team shows the new level.
+  const q = qa.lua1('local q = PP_NS.Game.trainQuote(PuzzlesPeonsDB, 2, 3); return q.levels .. ":" .. q.cost');
+  const [levels, cost] = q.split(':').map(Number);
+  const gold0 = qa.lua1('return PuzzlesPeonsDB.profile.gold');
+  qa.check(qa.lua1('local ok = PP_NS.Game.trainLevels(PuzzlesPeonsDB, 2, 3); PP_NS.UI.Refresh(); return ok and 1 or 0') === 1, `a bulk Train of ${levels} levels for ${cost} gold commits`);
+  qa.check(qa.lua1('return PuzzlesPeonsDB.profile.collection[2].level') === 10 + levels && qa.lua1('return PuzzlesPeonsDB.profile.gold') === gold0 - cost,
+    'the level and the gold moved by the quote');
+  qa.clickRegion(`${T}.grid.cells[${cardOf(2)}]`, 'the trained creature');
+  qa.check(qa.containing(`Level ${10 + levels} / 30`).length > 0, 'Team shows the new level against the cap of 30');
+  // Feats pay materials now.
+  qa.mustClickText('Dungeons');
+  qa.mustClickText('Bounties');
+  qa.mustClickText('Feats');
+  qa.check(qa.containing('3 materials').length > 0, 'the Feats list pays materials');
+  qa.check(qa.containing('1 Idol').length === 0, 'and no Feat pays an Idol');
 });
 
 const finish = () => {

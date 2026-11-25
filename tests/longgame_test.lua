@@ -75,15 +75,15 @@ end)
 
 T.test("the XP curve: 30 x level to level 3, a fast climb to level 10, then a factor growing three quarters a level", function()
   T.eq({ P.xpToNext(1), P.xpToNext(2), P.xpToNext(3), P.xpToNext(4), P.xpToNext(7), P.xpToNext(10), P.xpToNext(12), P.xpToNext(20), P.xpToNext(30) },
-    { 30, 60, 90, 190, 2230, 6080, 7830, 16650, 31730 })
+    { 30, 60, 90, 190, 2230, 5850, 7560, 16200, 31050 })
   for level = 1, 80 do T.ok(P.xpToNext(level + 1) >= P.xpToNext(level), "level " .. level) end
   T.eq(P.xpTotal(1), 0)
   T.eq(P.xpTotal(4), 180)
-  T.eq(P.xpTotal(31), 380400)
+  T.eq(P.xpTotal(31), 370660)
   -- Training is priced from it: three quarters of a gold per XP (rounded to fives), a gold per XP above the base cap.
-  T.eq({ P.trainCost(12) }, { 5875, false })
-  T.eq({ P.trainCost(12, 20) }, { 1470, true })
-  T.eq(P.trainCostFor({ collection = {} }, { key = "orc_peon", level = 30, limitBreak = 5 }), 31730)
+  T.eq({ P.trainCost(12) }, { 5670, false })
+  T.eq({ P.trainCost(12, 20) }, { 1420, true })
+  T.eq(P.trainCostFor({ collection = {} }, { key = "orc_peon", level = 30, limitBreak = 5 }), 31050)
 end)
 
 T.test("the Rank curve and its inverse, and the v12 conversion keeps every rank", function()
@@ -209,8 +209,8 @@ T.test("at the cap, the sinks still open: the limit break with what it needs, th
   e.limitBreak, e.level = 10, P.maxLevel(e.key) + 10
   T.eq(ns.Game.capSinks(db, 1)[1].kind, "plus")
   -- The limit break's price follows the curve at the rarity cap; the second is twice the first.
-  T.eq(P.limitCost({ key = "orc_peon", level = 30 }).gold, 15900)
-  T.eq(P.limitCost({ key = "orc_peon", level = 35, limitBreak = 5 }).gold, 31800)
+  T.eq(P.limitCost({ key = "orc_peon", level = 30 }).gold, 15500)
+  T.eq(P.limitCost({ key = "orc_peon", level = 35, limitBreak = 5 }).gold, 31000)
 end)
 
 T.test("one idol roll a run, on its last floor: a main stage at CHANCE, a lead-up stage or daily at CHANCE_STAGE", function()

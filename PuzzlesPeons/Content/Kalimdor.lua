@@ -134,35 +134,35 @@ local enemies = {
     family = "dwarf", attr = "holy", hp = 13500, atk = 545, cd = 2, boss = true,
     pattern = { "pickaxe", "shield_slam" }, asset = "prospector_khazgorm", flavor = "He has put a guard on every crate from the dig." },
 
-  razorfen_servitor = { name = "Razorfen Servitor", family = "quilboar", attr = "nature", hp = 5550, atk = 800, def = 25, cd = 2,
+  razorfen_servitor = { name = "Razorfen Servitor", family = "quilboar", attr = "nature", hp = 6660, atk = 960, def = 25, cd = 2,
     pattern = { "gore" }, asset = "razorfen_servitor", flavor = "Trims the paths through the youngest roots." },
-  razorfen_quilguard = { name = "Razorfen Quilguard", family = "quilboar", attr = "frost", hp = 8000, atk = 860, def = 45, cd = 2,
+  razorfen_quilguard = { name = "Razorfen Quilguard", family = "quilboar", attr = "frost", hp = 9600, atk = 1032, def = 45, cd = 2,
     pattern = { "shield_slam", "slash" }, asset = "razorfen_quilguard", flavor = "Holds the tunnel where the roots grow close." },
-  razorfen_totemic = { name = "Razorfen Totemic", family = "quilboar", attr = "nature", hp = 6050, atk = 745, def = 20, cd = 2,
+  razorfen_totemic = { name = "Razorfen Totemic", family = "quilboar", attr = "nature", hp = 7260, atk = 894, def = 20, cd = 2,
     pattern = { "trogg_lightning", "mystic_mend" }, recruit = "razorfen_totemic", dropRate = 0.15, asset = "razorfen_totemic",
     flavor = "Carves stone totems in a dry pocket between the roots." },
   deaths_head_acolyte = { name = "Death's Head Acolyte", short = "Acolyte",
-    family = "quilboar", attr = "shadow", hp = 7000, atk = 760, def = 20, cd = 2,
+    family = "quilboar", attr = "shadow", hp = 8400, atk = 912, def = 20, cd = 2,
     pattern = { "shadow_bolt", "curse_of_weakness" }, asset = "deaths_head_acolyte",
     flavor = "Offers a warning to those who take the path to Jargba." },
-  roogug = { name = "Roogug", family = "quilboar", attr = "nature", hp = 19100, atk = 895, def = 35, cd = 2,
+  roogug = { name = "Roogug", family = "quilboar", attr = "nature", hp = 22920, atk = 1074, def = 35, cd = 2,
     boss = true, preemptive = "thorn_wall", pattern = { "trogg_lightning", "dust_slam" }, asset = "roogug",
     flavor = "Stands where the tangled roots give way to stone." },
-  aggem_thorncurse = { name = "Aggem Thorncurse", family = "quilboar", attr = "nature", hp = 16200, atk = 1120, def = 35, cd = 2,
+  aggem_thorncurse = { name = "Aggem Thorncurse", family = "quilboar", attr = "nature", hp = 19440, atk = 1344, def = 35, cd = 2,
     boss = true, preemptive = "thorn_wall", pattern = { "gore", "thorn_wall", "trogg_lightning" }, asset = "aggem_thorncurse",
     flavor = "Knows which thorns to cut when he wants a passage sealed." },
   death_speaker_jargba = { name = "Death Speaker Jargba", short = "Jargba", family = "quilboar", attr = "shadow",
-    hp = 18200, atk = 780, def = 35, cd = 1, boss = true, pattern = { "mind_blast", "shadow_bolt", "dark_mend" },
+    hp = 21840, atk = 936, def = 35, cd = 1, boss = true, pattern = { "mind_blast", "shadow_bolt", "dark_mend" },
     asset = "death_speaker_jargba", flavor = "The chanting in the hall falls quiet as he turns." },
-  overlord_ramtusk = { name = "Overlord Ramtusk", family = "quilboar", attr = "frost", hp = 23500, atk = 1225, def = 50, cd = 2,
+  overlord_ramtusk = { name = "Overlord Ramtusk", family = "quilboar", attr = "frost", hp = 28200, atk = 1470, def = 50, cd = 2,
     boss = true, preemptive = "thorn_wall", pattern = { "demoralizing_shout", "cleave", "smash" },
     asset = "overlord_ramtusk", flavor = "Garrisons the narrow path to the queen's den." },
   agathelos = { name = "Agathelos the Raging", short = "Agathelos",
-    family = "beast", attr = "fire", hp = 24500, atk = 1350, def = 35, cd = 2, boss = true,
+    family = "beast", attr = "fire", hp = 29400, atk = 1620, def = 35, cd = 2, boss = true,
     pattern = { "gore", "maul" }, thresholds = { { below = 0.5, enrage = true } }, asset = "agathelos",
     flavor = "The giant boar charges as soon as it sees a clear path." },
   charlga_razorflank = { name = "Charlga Razorflank", family = "quilboar", attr = "holy",
-    hp = 32500, atk = 1340, def = 40, cd = 2, boss = true, preemptive = "thorn_wall", heroicTeamAction = "thorn_crossing",
+    hp = 39000, atk = 1608, def = 40, cd = 2, boss = true, preemptive = "thorn_wall", heroicTeamAction = "thorn_crossing",
     pattern = { "trogg_lightning", "mystic_mend", "thorn_wall", "trogg_lightning" }, asset = "charlga_razorflank",
     flavor = "The Kraul's roots curl around her seat of power." },
 }
@@ -254,11 +254,11 @@ ns.Dungeons.barrens = {
 
 ns.Dungeons.razorfen_kraul = {
   key = "razorfen_kraul", name = "Razorfen Kraul", zone = "The Barrens", order = 9, -- 8 before #76 merged
-  recommended = 24, hard = true,
+  recommended = 27, hard = true, -- #83: 24 before
   blurb = "The Razorfen have made a fortress under the brambles. Charlga rules from its deepest den.",
   advice = "Thorn walls block drag paths for two moves. Orbs behind them can still fall and match.",
   stages = {
-    { key = "thorn_gate", name = "The Thorn Gate", recommended = 23,
+    { key = "thorn_gate", name = "The Thorn Gate", recommended = 26,
       blurb = "Roogug guards the way under the thorns.",
       floors = {
         { pool = { "razorfen_servitor", "razorfen_totemic" }, count = { 2, 2 }, scale = 0.65 },
@@ -267,7 +267,7 @@ ns.Dungeons.razorfen_kraul = {
       },
       rewards = { floorXp = 85, bossXp = 125, firstClearXp = 160, floorGold = 46, bossGold = 130, firstClearGold = 320 },
     },
-    { key = "bramblewalk", name = "The Bramblewalk", recommended = 23,
+    { key = "bramblewalk", name = "The Bramblewalk", recommended = 26,
       blurb = "Aggem can close off a passage with a single cut.",
       floors = {
         { pool = { "razorfen_servitor", "razorfen_quilguard" }, count = { 2, 2 }, scale = 0.68 },
@@ -276,7 +276,7 @@ ns.Dungeons.razorfen_kraul = {
       },
       rewards = { floorXp = 88, bossXp = 130, firstClearXp = 165, floorGold = 48, bossGold = 135, firstClearGold = 330 },
     },
-    { key = "deaths_head_hall", name = "Death's Head Hall", recommended = 24,
+    { key = "deaths_head_hall", name = "Death's Head Hall", recommended = 27,
       blurb = "Jargba and his acolytes chant in the dark.",
       floors = {
         { pool = { "deaths_head_acolyte", "razorfen_quilguard" }, count = { 2, 2 }, scale = 0.72 },
@@ -302,14 +302,14 @@ ns.Dungeons.razorfen_kraul = {
     trophy = "razorflank_idol" },
   medals = {
     cleared = { gold = 300 },
-    swift = { turns = 14, gold = 450 },
+    swift = { turns = 15, gold = 450 }, -- #83: the pooled p25 at L27 (14 at L24)
     restricted = { rule = "smallTeam", text = "Bring at most 4 creatures (helper included)", gold = 450 },
   },
   art = { background = "razorfen_kraul", icon = icon(A.razorfenKraul) },
   heroic = {
     modifier = { key = "bloodmoon", hint = "kraul", name = "Bristle Fury", below = 0.55,
       text = "Enemies enrage below 55% HP. Charlga opens with a second thorn wall." },
-    recommended = 25, hpMult = 1.02, atkMult = 1.02, rewardMult = 1.5, contractGain = 2, bossDrop = 0.5,
+    recommended = 28, hpMult = 1.02, atkMult = 1.02, rewardMult = 1.5, contractGain = 2, bossDrop = 0.5,
     medal = { gold = 1000 },
   },
 }

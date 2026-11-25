@@ -122,8 +122,8 @@ function Progression.upgradeMaterial(key)
   return c and (c.attr .. "_essence") or nil
 end
 -- #80: a limit break's gold follows the XP curve at the creature's rarity cap: half a level's XP there for the first
--- (rounded to 100), twice that for the second. A 1-star (cap 15) pays 5,400 and 10,800, a 2-star (30) 15,900 and 31,800,
--- a 4-star (50) 37,700 and 75,400 (1,000 and 2,000 before #80: four minutes of Gnomeregan, the #78 review found).
+-- (rounded to 100), twice that for the second. A 1-star (cap 15) pays 5,200 and 10,400, a 2-star (30) 15,500 and 31,000,
+-- a 4-star (50) 37,100 and 74,200 (1,000 and 2,000 before #80: four minutes of Gnomeregan, the #78 review found).
 Progression.LIMIT_GOLD = 0.5
 function Progression.limitCost(entry)
   local second = Progression.limitBonus(entry) >= 5
@@ -158,15 +158,15 @@ end
 
 -- XP needed to go from `level` to level + 1 (#83, the long game): 30 x level x a factor, rounded to tens. The factor is
 -- 1 up to level 3 and climbs fast, 1 + 0.6 x (level - 3)^2, while the first dungeons teach the game; from level 10 it
--- grows by three quarters a level, 0.75 x (level + 17), so each level past Ragefire Chasm takes a little longer than the
--- one before. 30, 60, 90, 190, 510, 1,150, 2,230, 3,840, 5,270, 6,080 (level 10), 6,930, 7,830 (12), 16,650 (20),
--- 31,730 (30); 380,400 from level 1 to 31. Never decreasing (Training keeps the XP already earned, Game.train). The curve before #83 was 30 x level
+-- grows by three quarters a level, 0.75 x (level + 16), so each level past Ragefire Chasm takes a little longer than the
+-- one before. 30, 60, 90, 190, 510, 1,150, 2,230, 3,840, 5,060, 5,850 (level 10), 6,680, 7,560 (12), 16,200 (20),
+-- 31,050 (30), 50,400 (40); 370,660 from level 1 to 31. Never decreasing (Training keeps the XP already earned, Game.train). The curve before #83 was 30 x level
 -- (Save v13 moves a creature's XP onto this one at the same share of its level). Tuned with tools/qa/review78_economy.lua
 -- against DESIGN.md "Pacing targets".
 Progression.XP_RAMP = 0.6
 function Progression.xpToNext(level)
   level = math.max(1, floor(tonumber(level) or 1))
-  local factor = math.min(1 + Progression.XP_RAMP * math.max(0, level - 3) ^ 2, 0.75 * (level + 17))
+  local factor = math.min(1 + Progression.XP_RAMP * math.max(0, level - 3) ^ 2, 0.75 * (level + 16))
   return floor(30 * level * factor / 10 + 0.5) * 10
 end
 -- XP from level 1 to `level` (0 at level 1).

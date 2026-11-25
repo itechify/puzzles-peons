@@ -440,7 +440,7 @@ ns.Dungeons = {
                 trophy = "fathom_core" },
     medals = {
       cleared = { gold = 250 },
-      swift = { turns = 14, gold = 400 },
+      swift = { turns = 15, gold = 400 }, -- #83: the pooled p25 after the rescale (14 before)
       restricted = { rule = "noFrost", text = "No Frost creatures (main or sub attribute, helper included)", gold = 400 },
     },
     art = { background = "blackfathom", icon = I .. "Achievement_Boss_Bazil_Akumai" },
@@ -451,9 +451,10 @@ ns.Dungeons = {
         text = "Every flood lasts one turn longer." },
       -- Revision 7.1: x1.05 / x1.0 (was x1.1 / x1.05). The sim lost 10 to 20 points to the old bump on top of the tide,
       -- which left the Murloc squad at 57% and the Peon squad (with the Whelp) at 41%. x1 / x1 since awakenings (#5): the
-      -- normal enemies rose by x1.2 HP and x1.05 ATK, and this Heroic carries that.
+      -- normal enemies rose by x1.2 HP and x1.05 ATK, and this Heroic carries that. #83: x1.1 / x1.1, since 2-stars grow past 20
+      -- and a team at L24 and L25 is that much stronger (x1 won 83 / 90 / 77 at L24, x1.1 80 / 73 / 53; 30 runs).
       recommended = 24,
-      hpMult = 1.0, atkMult = 1.0, rewardMult = 1.5, contractGain = 2, bossDrop = 0.5,
+      hpMult = 1.1, atkMult = 1.1, rewardMult = 1.5, contractGain = 2, bossDrop = 0.5,
       -- The Twilight Aquamancer opens with a whirlpool: four cells that spin their orb with every swap.
       hazards = { twilight_aquamancer = { "whirlpool" } },
       medal = { gold = 850 },
@@ -467,7 +468,7 @@ ns.Dungeons = {
   -- end on Targorr the Dread, Kam Deepfury and Hamhock.
   stockade = {
     name = "The Stockade", zone = "Stormwind", order = 8, -- #76
-    recommended = 23, hard = true,
+    recommended = 24, hard = true, -- #83: 23 before (the top of the chain spread over the new caps)
     blurb = "Stormwind's prison has rioted. The Defias hold the keys, and the cells lock your orbs.",
     advice = "Cell doors lock orbs on every floor. Match a locked orb to free it; the rest open when the floor is cleared.",
     prep = "Locked orbs block your paths: pack a Purification Draught, or bring a Defias Insurgent to open the cells.",
@@ -480,7 +481,7 @@ ns.Dungeons = {
       { boss = "bazil_thredd" },
     },
     stages = {
-      { key = "long_hall", name = "The Long Hall", recommended = 22,
+      { key = "long_hall", name = "The Long Hall", recommended = 23,
         blurb = "Prisoners loose in the hall, and Targorr the Dread.",
         floors = {
           { pool = { "defias_prisoner", "defias_convict" }, count = { 2, 2 }, scale = 0.65 },
@@ -488,7 +489,7 @@ ns.Dungeons = {
           { boss = "targorr_the_dread", adds = { "defias_prisoner" }, scale = 0.7 },
         },
         rewards = { floorXp = 72, bossXp = 112, firstClearXp = 145, floorGold = 44, bossGold = 125, firstClearGold = 310 } },
-      { key = "east_cells", name = "The East Cells", recommended = 22,
+      { key = "east_cells", name = "The East Cells", recommended = 23,
         blurb = "Open cells, angry inmates and a Dark Iron dwarf.",
         floors = {
           { pool = { "defias_captive", "defias_inmate" }, count = { 2, 2 }, scale = 0.7 },
@@ -496,7 +497,7 @@ ns.Dungeons = {
           { boss = "kam_deepfury", adds = { "defias_convict" }, scale = 0.7 },
         },
         rewards = { floorXp = 74, bossXp = 116, firstClearXp = 148, floorGold = 45, bossGold = 128, firstClearGold = 320 } },
-      { key = "west_cells", name = "The West Cells", recommended = 23,
+      { key = "west_cells", name = "The West Cells", recommended = 24,
         blurb = "The riot's ringleaders, and an ogre who throws lightning.",
         floors = {
           { pool = { "defias_insurgent", "defias_inmate" }, count = { 2, 2 }, scale = 0.75 },
@@ -511,7 +512,7 @@ ns.Dungeons = {
                 trophy = "wardens_keys" },
     medals = {
       cleared = { gold = 275 },
-      swift = { turns = 10, gold = 425 },
+      swift = { turns = 12, gold = 425 }, -- #83: the pooled p25 at L24 (10 at L23)
       restricted = { rule = "oneFamily", text = "One family only (helper included)", gold = 425 },
     },
     art = { background = "stockade", icon = I .. "Achievement_Boss_Bazil_Thredd" },
@@ -519,7 +520,7 @@ ns.Dungeons = {
       -- Blood Moon's rule (Combat.applyBloodmoon) as a prison riot.
       modifier = { key = "bloodmoon", hint = "riot", name = "The Riot", below = 0.75,
         text = "Prisoners riot: each enemy enrages the first time it drops below 3/4 of its HP." },
-      recommended = 25,
+      recommended = 26, -- #83: moved with the dungeon (25)
       hpMult = 1.0, atkMult = 1.0, rewardMult = 1.5, contractGain = 2, bossDrop = 0.5,
       -- Bazil Thredd opens in a cloud of smoke that covers five orbs.
       hazards = { bazil_thredd = { "smokescreen" } },
@@ -531,7 +532,7 @@ ns.Dungeons = {
   -- first bombs on floor 3.
   gnomeregan = {
     name = "Gnomeregan", zone = "Dun Morogh", order = 10, -- #76, #77
-    recommended = 24, hard = true,
+    recommended = 30, hard = true, -- #83: 24 before, when 25 was the 3-star cap; the 2-star cap is 30 now
     blurb = "Leper gnomes, irradiated troggs, Thermaplugg's machines, and bombs that tick down on your board.",
     floors = {
       { pool = { "leper_gnome", "irradiated_pillager", "caverndeep_burrower" }, count = { 2, 2 }, scale = 0.75 },
@@ -542,7 +543,7 @@ ns.Dungeons = {
       { boss = "mekgineer_thermaplugg" },
     },
     stages = {
-      { key = "hall_of_gears", name = "Hall of Gears", recommended = 23,
+      { key = "hall_of_gears", name = "Hall of Gears", recommended = 29,
         blurb = "Leper gnomes, troggs and the city's old sentries.",
         floors = {
           { pool = { "leper_gnome", "caverndeep_burrower" }, count = { 2, 2 }, scale = 0.8 },
@@ -557,7 +558,7 @@ ns.Dungeons = {
                 trophy = "thermaplugg_gyro_core" },
     medals = {
       cleared = { gold = 300 },
-      swift = { turns = 9, gold = 450 },
+      swift = { turns = 13, gold = 450 }, -- #83: the pooled p25 at L30 (9 at L24)
       restricted = { rule = "smallTeam", text = "Bring at most 4 creatures (helper included)", gold = 450 },
     },
     art = { background = "gnomeregan", icon = I .. "INV_Misc_Bomb_04" },
@@ -568,7 +569,7 @@ ns.Dungeons = {
       -- (the evolved leaders were at 60 / 70 / 60). Revision 7.1: Blight at 0.04 (was 0.15) and x1 HP / x1 ATK (was x1.1 / x1.05): the modifier carries this Heroic.
       -- The old numbers put the Peon squad at 29% (the Blight alone cost it 25 points) and the Kobold squad near 55%; the
       -- sim lost 10 to 20 points to the bump alone.
-      recommended = 25,
+      recommended = 31, -- #83: moved with the dungeon (25)
       hpMult = 1.0, atkMult = 1.0, rewardMult = 1.5, contractGain = 2, bossDrop = 0.5,
       medal = { gold = 1000 },
     },

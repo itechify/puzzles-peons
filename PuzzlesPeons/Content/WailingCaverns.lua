@@ -319,10 +319,11 @@ local dungeon = {
     -- The Deadmines' fog rule (Combat.moveTime) as the Nightmare's mist: one second less for every move.
     modifier = { key = "fog", hint = "nightmare", name = "Waking Nightmare", seconds = 1, combos = 1,
       text = "The Nightmare's mist clouds your mind: every move has 1 second less." },
-    -- x1.2 / x1.15 puts the evolved leaders at 77 / 60 / 47 at L22 (bash tools/sim/par.sh 30 160 "wailing_caverns heroic");
-    -- at x1 / x1 they won 87 / 80 / 77, at x1.3 / x1.2 67 / 43 / 40.
+    -- x1.2 / x1.15 put the evolved leaders at 77 / 60 / 47 at L22 (bash tools/sim/par.sh 30 160 "wailing_caverns heroic");
+    -- at x1 / x1 they won 87 / 80 / 77, at x1.3 / x1.2 67 / 43 / 40. #83: 2-stars grow past 20 now, which took x1.2 / x1.15
+    -- to 83 / 77 / 63; x1.3 / x1.25 gave 67 / 43 / 37, so x1.25 / x1.2.
     recommended = 22,
-    hpMult = 1.2, atkMult = 1.15, rewardMult = 1.5, contractGain = 2, bossDrop = 0.5,
+    hpMult = 1.25, atkMult = 1.2, rewardMult = 1.5, contractGain = 2, bossDrop = 0.5,
     -- The Venomwing spits Poison orbs; Lord Serpentis opens in a cloud of the Nightmare's mist.
     hazards = { deviate_venomwing = { "venom_spit" }, lord_serpentis = { "nightmare_mist" } },
     medal = { gold = 775 },

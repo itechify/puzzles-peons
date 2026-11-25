@@ -422,7 +422,7 @@ local function updateDetail(f, animateXp)
     -- break and what it needs, then plus points), so the sink is in view when Train closes.
     local cap = D.trainCap and D.trainCap(entry.uid)
     d.train:SetTip("Train", cap and cap.tip or "Gain one level right away for gold.")
-    d.train:SetOn(false, train and train.reason or D.reason("noCore"))
+    d.train:SetOn(false, cap and cap.reason or (train and train.reason) or D.reason("noCore"))
     d.trainLine:SetText(Theme.Paint("gold", "Train: ") .. Theme.Paint("dim", cap and cap.line or "already at maximum level."))
   end
 

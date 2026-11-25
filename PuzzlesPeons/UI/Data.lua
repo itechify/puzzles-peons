@@ -596,21 +596,22 @@ function D.train(uid)
 end
 
 -- #80: what gold still buys once Train has closed at the cap (Game.capSinks), for Team's Train line and the disabled
--- button's tooltip: { line, tip = { lines } }, or nil while the creature can still train (or without the core call).
+-- button's tooltip: { line, tip = { lines }, reason }, or nil while the creature can still train (or without the core call).
 function D.trainCap(uid)
   local Game, db = ns.Game, ns.db
   if not (Game and Game.capSinks and db) then return nil end
   local ok, sinks = pcall(Game.capSinks, db, uid)
   if not ok or type(sinks) ~= "table" then return nil end
-  local fmt = ns.Util.fmtInt
+  local fmt = ns.Util.fmtThousands
   local function itemName(key) local it = key and ns.Items and ns.Items[key] return it and it.name or tostring(key) end
-  local line, tip = "at its final cap.", { "At its final level cap, with every plus point bought." }
+  local line, tip, reason = "at its final cap.", { "At its final level cap, with every plus point bought." }, nil
   for _, s in ipairs(sinks) do
     if s.kind == "limitBreak" then
-      line = "at the cap. Limit break: " .. fmt(s.gold) .. " gold, " .. itemName(s.item) .. " x" .. fmt(s.count)
-        .. " (" .. fmt(s.have) .. " held)."
+      -- What is held goes in the tooltip: the line stays inside 364 px with the longest material name and 5-digit gold.
+      line = "at the cap. Limit break: " .. fmt(s.gold) .. " gold, " .. itemName(s.item) .. " x" .. fmt(s.count) .. "."
       tip = { "At the level cap. A limit break in Upgrades raises the cap to " .. fmt(s.cap) .. ".",
         "It costs " .. fmt(s.gold) .. " gold and " .. itemName(s.item) .. " x" .. fmt(s.count) .. ". You have " .. fmt(s.have) .. "." }
+      reason = "Train opens again after a limit break."
       break
     elseif s.kind == "plus" then
       line = "at its final cap. Plus points in Upgrades: " .. fmt(s.gold) .. " gold each."
@@ -619,7 +620,7 @@ function D.trainCap(uid)
       break
     end
   end
-  return { line = line, tip = tip }
+  return { line = line, tip = tip, reason = reason }
 end
 
 -- Evolution requirements, or nil when the creature has no evolution:

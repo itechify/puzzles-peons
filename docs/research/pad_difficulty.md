@@ -243,8 +243,11 @@ assumes for the hard dungeons.
 | Shadowfang Keep, the first wall | 18 | `*+helper` L18 | 70 to 85 | 12 to 18 |
 | | | `+helper` L18, leader not evolved | 60 or less | |
 | Blackfathom Deeps | 22 | `*+helper` L22 | 65 to 80 | 13 to 20 |
-| Gnomeregan | 24 | `*+helper` L24 | 60 to 80 | 13 to 20 |
+| Gnomeregan | 30 (24 before #83) | `*+helper` L30 | 60 to 80 | 13 to 20 |
 | Every Heroic | the Heroic's | the best leader the level allows (evolved from L12), its recruit and an adventurer | 50 to 70 at the recommended level, at most 85 at the top of the band | the normal dungeon's plus 0 to 4 |
+
+#83 (the long game) moved the top of the chain up its level band (the Stockade 24, Razorfen Kraul 27, Gnomeregan 30) and
+rescaled their enemies, so these bands hold at the new levels; DESIGN.md "Pacing targets" has the tables.
 
 Also:
 
