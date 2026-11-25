@@ -248,6 +248,7 @@ local FAMILY_PLURAL = {
   murloc = "Murlocs", kobold = "Kobolds", gnoll = "Gnolls", beast = "Beasts", elemental = "Elementals",
   undead = "Undead", dragonkin = "Dragonkin", defias = "Defias", peon = "Peons", ogre = "Ogres",
   worgen = "Worgen", naga = "Naga", twilight = "Twilight", gnome = "Gnomes", mechanical = "Machines",
+  quilboar = "Quilboar", -- #77
 }
 function Describe.familyPlural(f)
   return FAMILY_PLURAL[f] or (Describe.family(f) .. "s")
@@ -343,6 +344,7 @@ function Describe.intent(intent, run)
   elseif a == "hide" then body = "hides " .. fmtInt(intent.n or 0) .. (intent.n == 1 and " orb, " or " orbs, ") .. turns(intent.turns or 1)
   elseif a == "spinners" then body = "spins " .. fmtInt(intent.n or 0) .. " cells, " .. turns(intent.turns or 1)
   elseif a == "forceStart" then body = "your next move starts on a marked orb"
+  elseif a == "transform" then body = "becomes a " .. (intent.form or "beast") .. ", ATK " .. fmtMult(intent.mult or 1) -- #76
   elseif a == "wait" then return name
   else body = a end
   return name .. ": " .. body
@@ -416,6 +418,7 @@ function Describe.intentShort(intent, run, bodyOnly)
   elseif a == "hide" then body = "hides " .. fmtInt(intent.n or 0) .. " orbs, " .. turns(intent.turns or 1)
   elseif a == "spinners" then body = "spins " .. fmtInt(intent.n or 0) .. " cells, " .. turns(intent.turns or 1)
   elseif a == "forceStart" then body = "marks your next start"
+  elseif a == "transform" then body = "ATK " .. fmtMult(intent.mult or 1) -- #76
   elseif a == "wait" then return name
   else body = a end
   if bodyOnly then return body end
@@ -437,6 +440,11 @@ function Describe.teamStatus(run)
     if effect then out[#out + 1] = (key == "atkDown" and "ATK -" or "RCV -") .. pct(effect.reduce) .. " (" .. turns(effect.turns) .. ")" end
   end
   if st.leaderSwap then out[#out + 1] = "Leader swapped (" .. turns(st.leaderSwap.turns) .. ")" end
+  -- #76: Naralex's Awakening on the Wailing Caverns' last floor.
+  if st.song then
+    out[#out + 1] = "Naralex's song: he wakes in " .. turns(st.song.left) .. ". The song holds while your HP stays at "
+      .. pct(st.song.below or 0.5) .. " or more."
+  end
   if st.awokenBind then
     out[#out + 1] = "Awakenings off (" .. turns(st.awokenBind.turns) .. "). A Heal combo of 5+ ends it a turn sooner."
   end

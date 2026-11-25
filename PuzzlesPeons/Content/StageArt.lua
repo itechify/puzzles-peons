@@ -77,6 +77,14 @@ ns.StageArt = {
       { tex = DIR .. "stockade_floor", width = 512, height = 128, y = 88, speed = 1 },
     },
   },
+  -- #76: Wailing Caverns' green cave, its steaming fissure, vines and giant mushrooms (tools/art/stage/wailing_caverns.py).
+  wailing_caverns = {
+    layers = {
+      { tex = DIR .. "wailing_caverns_far", width = 1024, height = 128, y = 0, speed = 0.25 },
+      { tex = DIR .. "wailing_caverns_mid", width = 1024, height = 128, y = 0, speed = 0.6 },
+      { tex = DIR .. "wailing_caverns_floor", width = 512, height = 128, y = 88, speed = 1 },
+    },
+  },
   -- #70, part B: Raven Hill and the marsh road from Menethil.
   duskwood = {
     layers = {
@@ -155,5 +163,28 @@ ns.StageArt.event_lunar_festival = {
     { tex = DIR .. "lunar_festival_far", width = 1024, height = 128, y = 0, speed = 0.25 },
     { tex = DIR .. "lunar_festival_mid", width = 1024, height = 128, y = 0, speed = 0.6 },
     { tex = DIR .. "lunar_festival_floor", width = 512, height = 128, y = 88, speed = 1 },
+  },
+}
+
+-- #77: Durotar, the Barrens and Razorfen Kraul.
+ns.StageArt.durotar = {
+  layers = {
+    { tex = DIR .. "durotar_far", width = 1024, height = 128, y = 0, speed = 0.25 },
+    { tex = DIR .. "durotar_mid", width = 1024, height = 128, y = 0, speed = 0.6 },
+    { tex = DIR .. "durotar_floor", width = 512, height = 128, y = 88, speed = 1 },
+  },
+}
+ns.StageArt.barrens = {
+  layers = {
+    { tex = DIR .. "barrens_far", width = 1024, height = 128, y = 0, speed = 0.25 },
+    { tex = DIR .. "barrens_mid", width = 1024, height = 128, y = 0, speed = 0.6 },
+    { tex = DIR .. "barrens_floor", width = 512, height = 128, y = 88, speed = 1 },
+  },
+}
+ns.StageArt.razorfen_kraul = {
+  layers = {
+    { tex = DIR .. "razorfen_kraul_far", width = 1024, height = 128, y = 0, speed = 0.25 },
+    { tex = DIR .. "razorfen_kraul_mid", width = 1024, height = 128, y = 0, speed = 0.6 },
+    { tex = DIR .. "razorfen_kraul_floor", width = 512, height = 128, y = 88, speed = 1 },
   },
 }

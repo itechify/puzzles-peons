@@ -97,7 +97,9 @@ try {
   await h.wheel(`${H}.list`, -1, 3);
   await h.unhover();
   await h.repaint('home');
-  const sk = await cell('stockade');
+  // #76: Wailing Caverns lengthens the list; find the Stockade with Blackfathom above it.
+  let sk = await h.seekCell('stockade');
+  if ((await cell('blackfathom')) === 0) { await h.wheel(`${H}.list`, 1, 1); await h.unhover(); await h.repaint('home'); sk = await cell('stockade'); }
   h.expect(sk > 0 && sk === (await cell('blackfathom')) + 1, 'the Stockade card follows Blackfathom');
   await h.shot('d69-11-home-stockade', 250);
   await h.click(`${H}.list.cells[${sk}].stagesChip`);
@@ -157,7 +159,7 @@ try {
   await h.lua(`local ns = PP_NS; local run = ns.db.run; for _, e in ipairs(run.enemies) do e.hp = 0; e.dead = true end
     ns.Game._finishRun(ns.db, "victory", {}); ns.UI.Show("results"); return 1`);
   await h.adv(4000);
-  h.expect(await h.lua('local r = PP_NS.db.lastResult; return r.unlocked == "gnomeregan" and r.items[1] == "wardens_keys"'), 'the Stockade\'s first clear: the key ring, Gnomeregan open');
+  h.expect(await h.lua('local r = PP_NS.db.lastResult; return r.unlocked == "razorfen_kraul" and r.items[1] == "wardens_keys"'), 'the Stockade\'s first clear: the key ring, Razorfen Kraul open');
   await h.shot('d69-22-stockade-first-clear', 400);
 
   // ---- Heroic faces (the Cleared medals).

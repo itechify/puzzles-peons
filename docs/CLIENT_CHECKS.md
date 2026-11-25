@@ -655,6 +655,34 @@ enemy is its portrait. Every display below was read from the local CASC by `tool
       no Candles or Rank EXP from the inserted dungeons, and every dungeon it had open still open. Its first clears pay their
       Candles. (The same load may pay the Feats welcome (#68) for milestones it already reached: one alert, outside the caps.)
 
+## Wailing Caverns (#76)
+
+`tools/qa/shots_wailing76.mjs`, scenario `wailing76` and `tools/art/stage_drafts.py wailing_caverns` drew these in the
+emulator, where every model is its portrait. Every display below was read from the local CASC by
+`tools/extract/build_assets.py`; every model file was there, so nothing was substituted.
+
+- [ ] The new meshes render, animate and frame like their neighbours (no verified display used them before): raptor
+      (Deviate Stalker 1746, Deviate Ravager 1747), crocodile (Deviate Crocolisk 2996), serpent (Deviate Viper 4312, the
+      druids' serpent form 4305, Cobrahn Snake Form 4435 at scale 1.5), bogbeast (Deviate Shambler 1084, Verdan the
+      Everliving 4256 at scale 4.5), wind serpent (Deviate Dreadfang 3006, Deviate Venomwing 2706), faerie dragon (1267) and
+      thunder lizard (Skum 4203). Verdan (scale 4.5) and Mutanus (4088, murloc, scale 4) are the largest scales we ship: they
+      must fit their stage slot. A missing, tiny or floating model falls back to its icon.
+- [ ] The night elf HD humanoids, unchecked like every HD humanoid: the Druid of the Fang (4211), Lord Cobrahn, Lord Pythas
+      and Lord Serpentis (4213 to 4215), Boahn (4212, the Fanglord on Team and in the Book), Naralex (4216), and Lady
+      Anacondra (4313), the first night elf female display. The Disciple of Naralex is taurenmale_hd (1941).
+- [ ] Serpent Form: a Druid of the Fang below half HP shows "Serpent Form: becomes a serpent, ATK x1.3" with its countdown;
+      when it lands the model changes to the serpent in place (no blank frame), and after a /reload it is still a serpent.
+- [ ] Naralex's Awakening: on Mutanus's floor the Disciple of Naralex stands at the stage's left edge, facing the enemies
+      (PlayerModel facing 0.55; adjust if he faces away), with "Wakes in 6" under him and the same count on the HP bar's
+      chip; his tooltip and the one-time hint fit. A move at full HP counts down ("Naralex wakes in 5" over the HP bar), a
+      move below half says "The song falters", and the last count shows "Naralex wakes!" and wins the floor.
+- [ ] The painted stage at UI scale 0.64 and 1.0: the steaming fissure and the vent mound at the start of floor 1, the
+      vines, mushrooms and lake later, three layers with no shade, and green hit numbers still readable on the green rock.
+- [ ] Home: the Wailing Caverns card under Shadowfang Keep with "Stage 1/4", "Best with an evolved leader", the Mutanus
+      icon and its stage list; the Heroic face (Waking Nightmare) fits its text.
+- [ ] An old save that cleared Shadowfang (or has Blackfathom open) loads with Wailing Caverns open at its first stage,
+      nothing granted and Blackfathom still open; its first clears pay their 10 Candles.
+
 ## Daily dungeons (#67)
 
 `tools/qa/shots_daily.mjs` and scenarios `daily` and `dailySmall` drew these in the emulator with a pinned server clock; the client
@@ -779,3 +807,25 @@ scale 1.0 and 0.64 (`_scratch/wave6-shots`).
       12 Commendations at level 1, the last copy cannot be released, and the event panel still says "(yours)".
 - [ ] With spare copies in the collection, the Book's owned count and the Feats' progress match the number of different
       creatures, and Team's "Collection (N)" counts every copy.
+
+## Kalimdor (#77)
+
+- At UI scales 1.0 and 0.64, open Home after Elwynn. Check Eastern Kingdoms and Kalimdor, locked zone tooltips,
+  independent folds across reload and clicks on both continent strips. The Barrens opens when Westfall's main stage clears.
+- Load a save with the Stockade cleared or Gnomeregan open. Check that Gnomeregan stays open and Razorfen Kraul starts
+  at The Thorn Gate with its first-clear rewards available. Resume a Gnomeregan run saved before the update.
+- Check model framing, textures and stand, attack, cast and death animations on the three quilboar meshes, three centaur
+  meshes, harpy, scorpid, zhevra, kodo, thunder lizard, raptor, Zalazane and Baron Longshore. Check Agathelos's larger boar
+  display and the HD humanoids. Emulator shots show portraits, so check the actual PlayerModel frames in the client.
+- Walk through Durotar's canyon, the Barrens' savanna and the Kraul's bramble tunnel. Check tile joins, legibility over
+  the ground, and the parallax during floor transitions. In the Kraul, try dragging across a thorn wall, then match
+  orbs behind it. Check that it lifts after two moves. In Heroic Charlga opens with both a row and a column blocked.
+- Check the three recruit portraits and drops, the Kraul's first-clear trophy and medal rewards, and the Totemic's
+  Earthcaller evolution with Razorflank's Idol.
+
+## Wave 7 together (#76, #77)
+
+- Load a live v11 save that has cleared Shadowfang Keep and the Stockade. Wailing Caverns starts at The Cavern Mouth and
+  Razorfen Kraul at The Thorn Gate, both uncleared with no medals; Blackfathom Deeps, the Stockade and Gnomeregan stay open.
+- Home's Dungeons section lists eleven cards in chain order (Wailing Caverns after Shadowfang Keep, the Kraul after the
+  Stockade), and the "Next:" line points at the first uncleared one.

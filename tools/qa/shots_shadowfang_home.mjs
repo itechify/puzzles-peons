@@ -28,7 +28,7 @@ try {
   await h.unhover();
   await h.repaint('home');
   await h.shot('home-03-scrolled-locked-shadowfang', 250);
-  await h.hover(`${H}.list.cells[${await cell('shadowfang')}]`);
+  await h.hover(`${H}.list.cells[${await h.seekCell('shadowfang')}]`);
   await h.shot('home-04-locked-shadowfang-tooltip', 200, 340);
   await h.unhover();
   // The top tab scrolls back with a click.
@@ -46,7 +46,7 @@ try {
   await h.goHome();
   h.expect((await cell('shadowfang')) > 0, 'Home opens with the newly opened Shadowfang card on screen');
   await h.shot('home-05-shadowfang-open', 250);
-  await h.hover(`${H}.list.cells[${await cell('shadowfang')}]`);
+  await h.hover(`${H}.list.cells[${await h.seekCell('shadowfang')}]`);
   await h.shot('home-06-shadowfang-tooltip', 200, 340);
   await h.unhover();
 
@@ -57,11 +57,11 @@ try {
     for _, e in pairs(p.collection) do e.level = 20 end
     return 1`);
   await h.goHome();
-  await h.click(`${H}.list.cells[${await cell('shadowfang')}].mode.halves[2]`);
+  await h.click(`${H}.list.cells[${await h.seekCell('shadowfang')}].mode.halves[2]`); // #76: a longer list
   await h.unhover();
   await h.repaint('home');
   await h.shot('home-07-shadowfang-heroic-face', 250);
-  await h.hover(`${H}.list.cells[${await cell('shadowfang')}]`);
+  await h.hover(`${H}.list.cells[${await h.seekCell('shadowfang')}]`);
   await h.shot('home-08-shadowfang-heroic-tooltip', 200, 340);
   await h.unhover();
 

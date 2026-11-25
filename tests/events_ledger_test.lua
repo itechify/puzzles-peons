@@ -169,8 +169,8 @@ T.test("a run begun inside the window pays for that year after it closes, and ac
 end)
 
 T.test("the one-time Candle total does not count the events (they repeat yearly)", function()
-  T.eq(Stages.leadUpCount(), 19, "the chain's lead-up stages only")
-  T.eq(ns.Zones.oneTimeCandles(), 21)
+  T.eq(Stages.leadUpCount(), 25, "the chain's lead-up stages only") -- #76: Wailing Caverns adds 3, #77: Razorfen Kraul 3
+  T.eq(ns.Zones.oneTimeCandles(), 31) -- #77: Durotar and the Barrens add 10
   for _, dk in ipairs(Events.dungeons()) do
     T.ok(not ns.Zones.isZone(dk))
     T.eq(ns.Dungeons[dk].medals, nil)

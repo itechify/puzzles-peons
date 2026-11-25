@@ -63,7 +63,8 @@ end)
 T.test("enemies reference real actions and recruits; every action is well formed", function()
   local ACTION = { skillDelay = true, leaderSwap = true, atkDown = true, rcvDown = true, attributeChange = true, attack = true, blight = true, poison = true, bind = true, shield = true, absorb = true,
     comboShield = true, haste = true, heal = true, wait = true, convert = true, phase = true, veil = true,
-    flood = true, bombs = true, damageVoid = true, damageAbsorb = true, resolve = true, lock = true, poisonOrbs = true, dim = true, hide = true, clouds = true, tape = true, spinners = true, forceStart = true, awokenBind = true }
+    flood = true, bombs = true, damageVoid = true, damageAbsorb = true, resolve = true, lock = true, poisonOrbs = true, dim = true, hide = true, clouds = true, tape = true, spinners = true, forceStart = true, awokenBind = true,
+    transform = true } -- #76: the snake forms
   for _, key in ipairs(sortedKeys(ns.EnemyActions)) do
     local a = ns.EnemyActions[key]
     T.ok(ACTION[a.action], key .. " action")
@@ -98,7 +99,8 @@ end)
 T.test("dungeons: floors resolve, bosses are fixed, unlocks chain, trophies exist", function()
   local expected = { elwynn = { 4, "hogger" }, westfall = { 5, "foe_reaper_4000" }, deadmines = { 6, "edwin_vancleef" },
     shadowfang = { 6, "archmage_arugal" }, blackfathom = { 6, "akumai" }, gnomeregan = { 6, "mekgineer_thermaplugg" },
-    ragefire = { 5, "taragaman_the_hungerer" }, stockade = { 5, "bazil_thredd" } }
+    ragefire = { 5, "taragaman_the_hungerer" }, stockade = { 5, "bazil_thredd" },
+    wailing_caverns = { 5, "mutanus_the_devourer" }, razorfen_kraul = { 6, "charlga_razorflank" } } -- #76, #77
   for _, key in ipairs(chainOrder()) do
     local d = ns.Dungeons[key]
     T.eq(#d.floors, expected[key][1], key .. " floors")

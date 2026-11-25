@@ -73,11 +73,11 @@ T.test("content: Ragefire Chasm follows Westfall and the Stockade follows Blackf
   T.eq(indexOf(order, "ragefire"), indexOf(order, "westfall") + 1)
   T.eq(indexOf(order, "deadmines"), indexOf(order, "ragefire") + 1)
   T.eq(indexOf(order, "stockade"), indexOf(order, "blackfathom") + 1)
-  T.eq(indexOf(order, "gnomeregan"), indexOf(order, "stockade") + 1)
+  T.eq(indexOf(order, "razorfen_kraul"), indexOf(order, "stockade") + 1)
   T.eq(ns.Dungeons.westfall.unlock, "ragefire")
   T.eq(ns.Dungeons.ragefire.unlock, "deadmines")
   T.eq(ns.Dungeons.blackfathom.unlock, "stockade")
-  T.eq(ns.Dungeons.stockade.unlock, "gnomeregan")
+  T.eq(ns.Dungeons.stockade.unlock, "razorfen_kraul")
   -- `order` is the place in the list, and recommended levels climb along the chain.
   for i, k in ipairs(order) do T.eq(ns.Dungeons[k].order, i, k .. " order") end
   T.ok(ns.Dungeons.westfall.recommended < ns.Dungeons.ragefire.recommended
@@ -193,7 +193,7 @@ end)
 
 ------------------------------------------------------------------------ first clears open the chain
 
-T.test("a new player's Westfall clear opens Ragefire, whose clear opens the Deadmines; Blackfathom, the Stockade, Gnomeregan", function()
+T.test("a new player's Westfall clear opens Ragefire, whose clear opens the Deadmines; Blackfathom, the Stockade, Razorfen Kraul", function()
   local db = newDb("kobold")
   local p = db.profile
   p.dungeons.westfall = { unlocked = true, clears = 0 }
@@ -215,7 +215,7 @@ T.test("a new player's Westfall clear opens Ragefire, whose clear opens the Dead
   T.eq(rw.unlocked, "stockade")
   Stages.markCleared(p.dungeons.stockade, "stockade")
   rw = winRun(db, "stockade", nil, 32)
-  T.eq(rw.unlocked, "gnomeregan")
+  T.eq(rw.unlocked, "razorfen_kraul")
   T.eq(T.noIdols(rw.items), { "wardens_keys" })
 end)
 
@@ -271,7 +271,7 @@ local function v10(setup)
 end
 
 T.test("v10 -> v11: a profile past an inserted dungeon finds it open, with nothing granted and every stage to play", function()
-  T.eq(Save.CURRENT, 11)
+  T.ok(Save.CURRENT >= 11, "v11 or later (#76: v12 inserts Wailing Caverns)")
   -- Past Westfall (the Deadmines open, Shadowfang open): Ragefire opens; the Stockade does not.
   local saved = v10(function(p)
     for _, k in ipairs({ "westfall", "deadmines" }) do p.dungeons[k] = { unlocked = true, clears = 2 } end
@@ -281,7 +281,7 @@ T.test("v10 -> v11: a profile past an inserted dungeon finds it open, with nothi
   end)
   Game.startRun(saved, "westfall", 5)
   local m = Game.init(Util.deepCopy(saved))
-  T.eq(m.version, 11)
+  T.eq(m.version, Save.CURRENT)
   T.eq(m.profile.dungeons.ragefire, { unlocked = true, clears = 0 })
   T.eq(m.profile.dungeons.stockade, nil)
   T.eq(m.profile.gold, saved.profile.gold, "nothing granted")
@@ -312,7 +312,7 @@ T.test("v10 -> v11: a profile past an inserted dungeon finds it open, with nothi
   T.eq(fresh.profile.dungeons.ragefire, nil)
   T.eq(ns.Profile.isUnlocked(fresh.profile, "ragefire"), false)
   -- Garbage does not break it.
-  T.eq(Save.migrate({ version = 10, profile = { dungeons = { westfall = "x", blackfathom = { clears = "lots" } } } }).version, 11)
+  T.eq(Save.migrate({ version = 10, profile = { dungeons = { westfall = "x", blackfathom = { clears = "lots" } } } }).version, Save.CURRENT)
 end)
 
 T.test("a v9 save past Westfall meets v10 and v11 in one load: back-filled Westfall stages, Ragefire open from stage 1", function()

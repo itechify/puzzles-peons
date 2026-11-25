@@ -63,6 +63,8 @@ Content\Items.lua
 Content\RagefireStockade.lua
 Content\Zones.lua
 Content\ZonesB.lua
+Content\WailingCaverns.lua
+Content\Kalimdor.lua
 Content\Events.lua
 Content\TeamBadges.lua
 Content\Evolutions.lua
@@ -153,6 +155,7 @@ UI\Screens\Battle\TurnCount.lua
 UI\Screens\Battle\Walk.lua
 UI\Screens\Battle\Present.lua
 UI\Screens\Battle\PresentFlow.lua
+UI\Screens\Battle\Naralex.lua
 UI\Screens\Battle\Board.lua
 UI\Screens\Battle\Continue.lua
 UI\Screens\Battle\Screen.lua

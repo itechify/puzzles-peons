@@ -194,7 +194,7 @@ settings = { sound, anim = "full"|"reduced"|"minimal", moveTime = "relaxed"|"sta
              reopenAfterCombat, scale, showDamageNumbers, toasts }  -- optional orbStyle = "icons" selects the icon fallback art
 ```
 
-### Save versions (`Core/Save.lua`, `Save.CURRENT = 11`)
+### Save versions (`Core/Save.lua`, `Save.CURRENT = 12`)
 `Save.migrate(db)` takes nil or any older version and returns a valid current db without wiping data; unknown fields are preserved, and a db from a
 newer build keeps its version and only gets what this build needs repaired. A shipped migration is never edited. Each one only adds optional fields:
 - v1: early builds kept profile fields at the top level and called the run `currentRun`; move them into `db.profile` / `db.run`.
@@ -246,6 +246,15 @@ newer build keeps its version and only gets what this build needs repaired. A sh
   dungeon it unlocks is already open. No stage record is written and nothing is granted, so it starts at its first stage with
   every first clear, Candle, medal and trophy still to win, and Rank counts none of it. Every dungeon the profile had open stays
   open. A run in progress is untouched.
+- v12 (#76): Wailing Caverns is inserted after Shadowfang Keep (it opens Blackfathom Deeps). The v11 rule for it alone: it opens
+  for a profile with a Shadowfang clear or with Blackfathom already open; nothing is granted or written beyond
+  `{ unlocked = true, clears = 0 }`. The v6 and v8 rules walk today's `unlock` chain, so a save from before v8 that beat
+  Shadowfang reaches Wailing Caverns through v8, and Blackfathom waits for its clear.
+- No bump (#77): Razorfen Kraul is inserted after the Stockade (it opens Gnomeregan) by `Profile.repair`, which runs on every
+  load: a profile with a Stockade clear or with Gnomeregan open gets `{ unlocked = true, clears = 0 }` for it, and nothing
+  else. v11 keeps its original successor for the Stockade (`gnomeregan`, hard-coded), so a pre-v11 save still gets the
+  Stockade from an open Gnomeregan. Wave 7 runs both: a v11 save past Shadowfang and the Stockade finds Wailing Caverns
+  (v12) and the Kraul (repair) open at their first stages (`tests/wave7_chain_test.lua`, `tools/qa/oldsaves.mjs` case `kraul`).
 
 ## Core/Game API (the commit layer; pure, takes `db`)
 
@@ -1230,6 +1239,49 @@ The main stage's key is the dungeon key and its floors, rewards and level are th
   rows keep their adventurers; filter `"ragefire|stockade|trogg_tunnels|searing_den|long_hall|east_cells|west_cells"` (and
   `"ragefire heroic|stockade heroic"`).
 
+## Wailing Caverns (#76)
+
+- Content: `Content/WailingCaverns.lua`, loaded after `Content/ZonesB.lua`, holds the whole dungeon: its entry in `ns.Dungeons`
+  (it sets `key` itself, as the zone files do), the Glowing Shard, its enemy actions, 18 enemies, the actives and leader skills,
+  the Druid of the Fang and the Fanglord with their evolution. `Content/Dungeons.lua` only lists it in `ns.DungeonOrder` after
+  Shadowfang (whose `unlock` names it) and renumbers the later dungeons' `order`.
+- Snake forms: the enemy action `transform { form, atkMult }`. `Combat.makeIntent` copies `form` and `mult` into the intent;
+  `Combat.enemyAct` sets `e.form`, multiplies `e.atk` and swaps `e.pattern` to the definition's `forms[form].pattern` (from its
+  first action), once, with no RNG; the enemyAction event carries `form` and the new `atk`. `Run.validate` drops a form the
+  definition lacks. The view: `BU.enemyAsset(e)` and `BU.enemyModelKey(e)` (UI/Screens/Battle/Naralex.lua) pick the display,
+  and `BU.transformCue` swaps the model when the event plays.
+- Naralex's Awakening: a floor spec with `song = { turns, below }`. `Run.startSong` (called by `Run.spawnFloor`) sets
+  `run.status.song = { left, turns, below }` on that floor and clears it on any other, and the floorStart event carries it.
+  `Game.tickSong` runs in `Game.submitMove` after the defeat check and before `advanceIfCleared`: with enemies standing it
+  appends `{ type = "song", left, turns, below, faltered }` and, at 0, `{ type = "naralexWakes", enemies }` plus an
+  `enemyDefeated { banished = true }` per enemy (no drop roll, no RNG), so the floor clear that follows wins the run. A floor
+  without `song` is untouched (no event, no state). `Run.repairSong` drops a malformed song on load; a continue keeps it.
+  The view (Naralex.lua): `Present.song`, `Present.naralexWakes`, the team HP bar chip (`BU.songChips`) and the Disciple of
+  Naralex at the stage's left edge (`BU.refreshSinger`, called with the HP bar's refresh).
+- Save v12 opens it for a profile past it (see Save versions).
+- Displays: 23 `tools/extract/dungeon_assets.json` rows verified by `build_assets.py`. Stage art: `tools/art/stage/wailing_caverns.py`.
+- Balance: `tools/sim/sim.lua` adds its rows after every older row, with its own seen path (`SEEN_PATH_76`) and Heroic levels
+  (`HEROIC_LEVELS_76`) so the older rows keep their adventurers and their order; filter
+  `"wailing_caverns|cavern_mouth|serpent_pools|fanglords_den"` (and `"wailing_caverns heroic"`). `DUNGEON_MULT` and
+  `HEROIC_MULT` now take keys with "_", and `DIAG=1` also counts the wins Naralex ended.
+
+## Kalimdor (#77)
+
+- Content: `Content/Kalimdor.lua`, loaded after `Content/WailingCaverns.lua`, holds Durotar and the Barrens (`kind = "zone"`,
+  `continent = "kalimdor"`, opened by Elwynn Forest and Westfall) and the chain dungeon Razorfen Kraul with its enemies, the
+  Thorn Wall and Thorn Crossing actions (the Stockade-era `tape` action on a column or a row, 2 turns), the recruits and
+  Razorflank's Idol. `Content/Dungeons.lua` lists the Kraul in `ns.DungeonOrder` after the Stockade (whose `unlock` names it)
+  and renumbers Gnomeregan (10) and the Proving Grounds (11).
+- Save: `Profile.repair` opens the Kraul for a profile past it, without a version bump (see Save versions).
+- Home: `UI.Data.homeList` groups the zones by continent (`Zones.CONTINENTS`): a "Dungeons" header, an "Eastern Kingdoms"
+  header (`foldZones`, the #70 setting kept) and a "Kalimdor" header (`foldKalimdor`). A continent with no zones is not
+  listed. `D.sectionOf(key)` answers `"dungeon"`, `"zone"` or `"kalimdor"`.
+- Displays: 37 `tools/extract/dungeon_assets.json` rows and 40 icons, verified by `build_assets.py`. Stage art:
+  `tools/art/stage/durotar.py`, `barrens.py`, `razorfen_kraul.py`.
+- Balance: `tools/sim/sim.lua` appends the zone rows ("zone:<stage>") and the Kraul rows after #76's, with the Kraul's own
+  seen path (`KRAUL_PATH`, which leaves Wailing Caverns out so the rows keep the adventurers #77 measured); filter
+  `"razorfen_kraul|thorn_gate|bramblewalk|deaths_head_hall"` or `"zone:"`.
+
 ## Daily dungeons (#67)
 
 - `Core/Daily.lua` (pure) owns the schedule and the day: `Daily.date(clock)` turns the UI's clock (`UI.Data.clock()`:
@@ -1301,10 +1353,10 @@ The main stage's key is the dungeon key and its floors, rewards and level are th
   Book), and the contract picker's drop list (`Game.contractOptions`, the zone at its best chance). Who does not: Feats,
   bounties, `nextGoal`, `hardTarget`, the adventurers' frontier, `Stages.leadUpCount`, the daily gates and the chain's sim rows.
 - Home (`UI/Data/Zones.lua`, `UI/Screens/Home/Sections.lua`): `D.homeList()` is the chain's defs alone until a zone is open,
-  then a header item (`D.homeSection`: `{ section = "dungeon" | "zone", title, entries, folded, summary, ... }`) before
-  each kind's cards. A header takes a card's place in the list and is drawn on the card row's own frame (`row.head`; the
+  then a header item (`D.homeSection`: `{ section = "dungeon" | "zone" | "kalimdor", title, entries, folded, summary, ... }`)
+  before each section's cards (#77 splits the zones by continent). A header takes a card's place in the list and is drawn on the card row's own frame (`row.head`; the
   card's parts hide), so the list keeps its three rows of one height. `row.key` is nil on a header row. Folding is a
-  presentation setting (`db.settings.foldDungeons`, `foldZones`, nil when open); a strip icon (`screen:ShowCard(key)`) and
+  presentation setting (`db.settings.foldDungeons`, `foldZones`, `foldKalimdor`, nil when open); a strip icon (`screen:ShowCard(key)`) and
   the "Next:" line's highlight unfold the card's section.
 - A zone's last stage names its sub-zone: `Zones.finalName`, used by `UI.Data.placeName`, the run title, Results' place and
   the battle header.

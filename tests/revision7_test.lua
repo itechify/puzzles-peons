@@ -409,14 +409,17 @@ end)
 
 T.test("content: Blackfathom Deeps and Gnomeregan follow Shadowfang, with their beats and recruits", function()
   -- #69: Ragefire Chasm comes before the Deadmines and the Stockade between Blackfathom and Gnomeregan.
-  T.eq(ns.DungeonOrder[6], "blackfathom")
-  T.eq(ns.DungeonOrder[8], "gnomeregan")
+  -- #76: Wailing Caverns comes between Shadowfang and Blackfathom. #77: Razorfen Kraul between the Stockade and Gnomeregan.
+  T.eq(ns.DungeonOrder[7], "blackfathom")
+  T.eq(ns.DungeonOrder[10], "gnomeregan")
   local bf, gn = ns.Dungeons.blackfathom, ns.Dungeons.gnomeregan
-  T.eq(bf.order, 6)
-  T.eq(gn.order, 8)
-  T.eq(ns.Dungeons.shadowfang.unlock, "blackfathom")
+  T.eq(bf.order, 7)
+  T.eq(gn.order, 10)
+  T.eq(ns.Dungeons.shadowfang.unlock, "wailing_caverns")
+  T.eq(ns.Dungeons.wailing_caverns.unlock, "blackfathom")
   T.eq(bf.unlock, "stockade")
-  T.eq(ns.Dungeons.stockade.unlock, "gnomeregan")
+  T.eq(ns.Dungeons.stockade.unlock, "razorfen_kraul")
+  T.eq(ns.Dungeons.razorfen_kraul.unlock, "gnomeregan")
   T.eq(gn.unlock, nil)
   T.eq(#bf.floors, 6)
   T.eq(#gn.floors, 6)
@@ -504,6 +507,7 @@ T.test("v7 -> v8: Blackfathom opens for a save that cleared Shadowfang, Gnomereg
     for _, k in ipairs({ "westfall", "deadmines", "shadowfang" }) do db.profile.dungeons[k] = { unlocked = true, clears = 1 } end
     db.profile.dungeons.shadowfang.clears = sfClears
     db.profile.dungeons.blackfathom, db.profile.dungeons.gnomeregan = nil, nil
+    db.profile.dungeons.wailing_caverns = nil
     Game.startRun(db, "westfall", 5)
     db.version = 7
     return db
@@ -512,13 +516,16 @@ T.test("v7 -> v8: Blackfathom opens for a save that cleared Shadowfang, Gnomereg
   local m = Game.init(Util.deepCopy(saved))
   T.eq(Save.CURRENT >= 8, true)
   T.eq(m.version, Save.CURRENT)
-  T.eq(m.profile.dungeons.blackfathom, { unlocked = true, clears = 0 })
+  -- #76: the v8 rule opens the dungeon a Shadowfang clear opens today, Wailing Caverns; Blackfathom waits for it.
+  T.eq(m.profile.dungeons.wailing_caverns, { unlocked = true, clears = 0 })
+  T.eq(m.profile.dungeons.blackfathom, nil)
   T.eq(m.profile.dungeons.gnomeregan, nil)
   T.eq(ns.Profile.isUnlocked(m.profile, "gnomeregan"), false)
   T.eq(m.run, saved.run, "the run in progress is untouched")
   T.eq(m.profile.gold, saved.profile.gold, "nothing granted")
   local fresh = Game.init(v7(0))
   T.eq(fresh.profile.dungeons.blackfathom, nil)
+  T.eq(fresh.profile.dungeons.wailing_caverns, nil)
   T.eq(ns.Profile.isUnlocked(fresh.profile, "blackfathom"), false)
   -- Migrating again changes nothing.
   T.eq(Save.migrate(Util.deepCopy(m)).profile, m.profile)
@@ -537,7 +544,7 @@ T.test("v7 -> v8: Blackfathom opens for a save that cleared Shadowfang, Gnomereg
   v5.version = 5
   local mm = Game.init(v5)
   T.eq(mm.version, Save.CURRENT)
-  T.eq(mm.profile.dungeons.blackfathom, { unlocked = true, clears = 0 })
+  T.eq(mm.profile.dungeons.wailing_caverns, { unlocked = true, clears = 0 }) -- #76
 end)
 
 T.test("a saved run in a boss's second phase, or with a two-member bind pending, still validates and resumes", function()

@@ -451,7 +451,9 @@ T.test("the one-time Candle count in DESIGN.md is the content's", function()
   -- stages), #67's 7 daily dungeons 7 and #68's Feats 5.
   -- #70's five zones add 21: part A's 13 (Loch Modan 4, Silverpine Forest 4, Redridge Mountains 5) and part B's 8
   -- (Duskwood 4, the Wetlands 4).
-  T.eq({ firstClears, stages, medals, rank, daily, feats, zones, total }, { 27, 19, 33, 11, 7, 5, 21, 123 })
+  -- #76's Wailing Caverns adds 10: its first clear 3, 4 medals and 3 lead-up stages. #77's Razorfen Kraul adds the same
+  -- 10, and its two Kalimdor zones five each.
+  T.eq({ firstClears, stages, medals, rank, daily, feats, zones, total }, { 33, 25, 41, 11, 7, 5, 31, 153 })
 end)
 
 T.test("content: every stage-only enemy has a verified display of its own name and recruits nothing", function()

@@ -1,7 +1,6 @@
 local ADDON, ns = ...
 -- ns.UI.Data: zones (#70) and the Home list's sections. The core's rules are in Core/Zones.lua; this file reads them for
--- the screens. Home groups its list by kind ("Dungeons" for the chain, "Zones" for the zones) once a zone is open; until
--- then the list is the chain alone, as before.
+-- the screens. Once a zone is open Home shows the chain and a section for each continent with zones.
 local D = ns.UI.Data
 local fmtInt = ns.Util.fmtInt
 
@@ -32,9 +31,11 @@ end
 ------------------------------------------------------------------------ Home sections
 
 -- The settings key that remembers a section folded (a presentation preference, like the other settings).
-local FOLD = { dungeon = "foldDungeons", zone = "foldZones" }
-local TITLE = { dungeon = "Dungeons", zone = "Zones" }
-local ICON = { dungeon = "Interface\\Icons\\Achievement_Dungeon_ClassicDungeonMaster", zone = "Interface\\Icons\\INV_Misc_Map_01" }
+-- #77: retain the Eastern Kingdoms fold preference from the original Zones section.
+local FOLD = { dungeon = "foldDungeons", zone = "foldZones", kalimdor = "foldKalimdor" }
+local CONTINENT = { zone = "eastern", kalimdor = "kalimdor" }
+local DUNGEON_ICON = "Interface\\Icons\\Achievement_Dungeon_ClassicDungeonMaster"
+local ZONE_ICON = "Interface\\Icons\\INV_Misc_Map_01"
 
 function D.sectionFolded(id)
   return FOLD[id] ~= nil and D.setting(FOLD[id]) == true
@@ -47,8 +48,11 @@ end
 -- The dungeon keys of a section, in list order.
 local function sectionKeys(id)
   local out = {}
-  if id == "zone" then
-    for _, k in ipairs(Z() and Z().order() or {}) do out[#out + 1] = k end
+  local continent = CONTINENT[id]
+  if continent then
+    for _, k in ipairs(Z() and Z().order() or {}) do
+      if D.dungeon(k).continent == continent then out[#out + 1] = k end
+    end
   else
     for _, def in ipairs(D.dungeons()) do out[#out + 1] = D.dungeonKey(def) end
   end
@@ -67,7 +71,11 @@ end
 -- One section for its header: { section = id, title, icon, folded, entries = { { key, name, icon, state } }, total,
 -- cleared, open (open and not cleared yet), locked, summary }. state: "cleared" | "open" | "locked".
 function D.homeSection(id)
-  local s = { section = id, title = TITLE[id] or id, icon = ICON[id], folded = D.sectionFolded(id), entries = {},
+  local continent = CONTINENT[id]
+  local zones = Z()
+  local title = continent and (zones and zones.CONTINENTS[continent] or "Zones") or "Dungeons"
+  local s = { section = id, title = title,
+    icon = continent and ZONE_ICON or DUNGEON_ICON, folded = D.sectionFolded(id), entries = {},
     total = 0, cleared = 0, open = 0, locked = 0 }
   for _, key in ipairs(sectionKeys(id)) do
     local def = D.dungeon(key)
@@ -82,31 +90,30 @@ function D.homeSection(id)
   if s.cleared > 0 then parts[#parts + 1] = fmtInt(s.cleared) .. " cleared" end
   if s.open > 0 then parts[#parts + 1] = fmtInt(s.open) .. " to play" end
   if s.locked > 0 then parts[#parts + 1] = fmtInt(s.locked) .. " locked" end
-  local lead = id == "zone" and "Side trips beside the chain" or "The main chain"
+  local lead = continent and "Zones" or "The main chain"
   s.summary = lead .. (#parts > 0 and (": " .. table.concat(parts, ", ") .. ".") or ".")
   return s
 end
 
--- The Home list's items, top to bottom: the chain's dungeon defs alone until a zone is open; then a "Dungeons" header,
--- its cards unless folded, a "Zones" header and its cards unless folded. A header item is the D.homeSection table.
+-- Home starts with the chain alone, then shows independently foldable sections. Empty continents stay hidden.
 function D.homeList()
   local chain = D.dungeons()
   if not D.homeGrouped() then return chain end
   local out = {}
-  for _, id in ipairs({ "dungeon", "zone" }) do
+  for _, id in ipairs({ "dungeon", "zone", "kalimdor" }) do
     local s = D.homeSection(id)
-    out[#out + 1] = s
-    if not s.folded then
-      for _, key in ipairs(sectionKeys(id)) do
-        local def = D.dungeon(key)
-        if def then out[#out + 1] = def end
+    if s.total > 0 then
+      out[#out + 1] = s
+      if not s.folded then
+        for _, e in ipairs(s.entries) do out[#out + 1] = D.dungeon(e.key) end
       end
     end
   end
   return out
 end
 
--- The section a dungeon key's card is listed under: "zone" or "dungeon".
+-- The section a card is listed under, for fold and jump-to-card actions.
 function D.sectionOf(key)
-  return D.isZone(key) and "zone" or "dungeon"
+  if not D.isZone(key) then return "dungeon" end
+  return D.dungeon(key).continent == "kalimdor" and "kalimdor" or "zone"
 end

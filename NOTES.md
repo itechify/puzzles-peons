@@ -31,7 +31,9 @@ Wave 6 (#73, #74):
 - the Innkeeper's Ledger, a 7-day login reward;
 - Hallow's End, Winter Veil and the Lunar Festival as event dungeons with limited 3-star recruits;
 - releasing creatures for Commendations, and the Commendation Quartermaster. Duplicates now also arrive as spare copies.
-Next: #78, a whole-game review; #76, Wailing Caverns; #77, Kalimdor with Durotar, the Barrens and Razorfen Kraul. The level-cap decision for content above 25 is waiting on the user.
+Wave 7: Wailing Caverns (#76) with Naralex's Awakening; Kalimdor (#77): Durotar, the Barrens and Razorfen Kraul; the whole-game review (#78, `docs/research/critiques/2026-11-24-whole-game-review.md`). The one-time Candle total is 153.
+Decided 2026-11-24 (user): the main chain should take a PAD-length 15 to 20 hours. Caps go to 30, 40 and 50 with a 4-star tier (#83); the economy retune is #80.
+Next, wave 8: #81 onboarding and Home, #82 bugs, #83 with #80 long game and economy. Then the level-30-plus band.
 Known: the Stockade's first clears leave a new player above Gnomeregan's recommended 24, though creatures cap at 20 or 25 by rarity.
 
 #55 (2026-11-22): the Candle draw is Gizzik's Prize-o-Matic, a crank machine with a capsule show (art by `tools/art/make_prize.py`). Its five new

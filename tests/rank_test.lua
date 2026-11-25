@@ -197,7 +197,8 @@ T.test("the rank milestones pay the 11 one-time Candles DESIGN.md counts", funct
   local text = f:read("*a")
   f:close()
   T.ok(text:find("11 from rank milestones", 1, true), "DESIGN.md's one-time total names the rank share")
-  -- 71 before wave 4, #69's 19 (Ragefire Chasm and the Stockade), #67's daily Candles, #68's Feats and #70's zones.
+  -- 71 before wave 4, #69's 19 (Ragefire Chasm and the Stockade), #76's 10 (Wailing Caverns), #77's 10 (Razorfen Kraul),
+  -- #67's daily Candles, #68's Feats and the zones (#70's, and #77's Durotar and the Barrens).
   T.eq(tonumber(text:match("hold (%d+) Candles once")),
-    71 + 19 + ns.Daily.oneTimeCandles() + ns.Feats.candleTotal() + ns.Zones.oneTimeCandles())
+    71 + 19 + 10 + 10 + ns.Daily.oneTimeCandles() + ns.Feats.candleTotal() + ns.Zones.oneTimeCandles())
 end)

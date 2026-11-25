@@ -8,13 +8,15 @@ across the board. Every orb it passes swaps along the way, and matches, cascades
 
 ## What is in it
 
-- Eight dungeons: Elwynn Forest (Hogger), Westfall (Foe Reaper 4000), Ragefire Chasm (the Searing Blade cult and
+- Ten dungeons: Elwynn Forest (Hogger), Westfall (Foe Reaper 4000), Ragefire Chasm (the Searing Blade cult and
   Taragaman the Hungerer), the Deadmines (Rhahk'Zor, Gilnid, Edwin VanCleef), Shadowfang Keep (Arugal and his curses),
-  Blackfathom Deeps (water that rises around your orbs), the Stockade (a prison riot whose cell doors lock your orbs) and
-  Gnomeregan (bombs that tick down on your board). Each one you beat opens the next.
-- Five zones beside the dungeons: Loch Modan and Silverpine Forest open after Elwynn Forest, Redridge Mountains after
-  Ragefire Chasm, and Duskwood and the Wetlands after the Deadmines. Each is a short chain of stages through the zone's places, with a named rare or quest boss at the end of
-  every stage. They are optional and never hold the dungeons back, and Home lists them under their own heading.
+  Wailing Caverns (druids who turn into serpents, and a song that wakes Naralex), Blackfathom Deeps (water that rises around your orbs), the Stockade (a prison riot whose cell doors lock your orbs),
+  Razorfen Kraul (quilboar who wall off your drag path with thorns) and Gnomeregan (bombs that tick down on your board).
+  Each one you beat opens the next.
+- Seven zones beside the dungeons. In the Eastern Kingdoms, Loch Modan and Silverpine Forest open after Elwynn Forest, Redridge Mountains after
+  Ragefire Chasm, and Duskwood and the Wetlands after the Deadmines. In Kalimdor, Durotar opens after Elwynn Forest and the
+  Barrens after Westfall. Each is a short chain of stages through the zone's places, with a named rare or quest boss at the end of
+  every stage. They are optional and never hold the dungeons back, and Home lists them under a heading for each continent.
 - The Proving Grounds: a scored dungeon that opens after Shadowfang Keep. Every win earns a rank from C to S, and a new
   best score pays a Candle once a week.
 - A Heroic version of every dungeon. It opens when you earn the Cleared medal and adds one visible twist, such as Blight
