@@ -160,7 +160,8 @@ local enemies = {
     hp = 33600, atk = 1361, def = 40, cd = 1, boss = true,
     pattern = { "vishas_strike", "vishas_pain", "interrogate", "vishas_strike" },
     thresholds = { { below = 0.5, enrage = true } },
-    asset = "interrogator_vishas", icon = I .. "Spell_Shadow_Charm",
+    -- Wave 9: Spell_Shadow_MindRot (a shadow priest's), since #88's Kurzen Headshrinker recruit wears Spell_Shadow_Charm.
+    asset = "interrogator_vishas", icon = I .. "Spell_Shadow_MindRot",
     flavor = "He asks once. After that he asks the irons." },
   bloodmage_thalnos = { name = "Bloodmage Thalnos", short = "Thalnos", family = "undead", attr = "fire",
     hp = 49280, atk = 1555, def = 45, cd = 1, boss = true,

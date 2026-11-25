@@ -865,6 +865,36 @@ scale 1.0 and 0.64 (`_scratch/wave6-shots`).
 - Check the three recruit portraits and drops, the Kraul's first-clear trophy and medal rewards, and the Totemic's
   Earthcaller evolution with Razorflank's Idol.
 
+## Zones for levels 25 to 40 (#88)
+
+`tools/qa/shots_zones88.mjs` draws the Stockade result that opens Hillsbrad and Stonetalon, a veteran's Home with the Eastern
+Kingdoms (8 zones) and Kalimdor (5) headers and strips, each new zone's stage list, a battle on each painted stage, every last
+stage's header, the Shimmering Flats' marked start orb and racers, the arena's Keelhaul floor and Firallon, and two recruits
+in the Book, at UI scale 1.0 and 0.64. Scenario `zones88` opens the six zones and plays the Eastern Strand and the race.
+
+- [ ] After the first Stockade clear, Results reads "New dungeon unlocked: Razorfen Kraul, and 2 zones" and its tooltip names
+      Hillsbrad Foothills and the Stonetalon Mountains. The Kraul and Gnomeregan clears name Ashenvale and Thousand Needles,
+      then the Arathi Highlands and Stranglethorn Vale.
+- [ ] The Eastern Kingdoms strip shows eight icons and the Kalimdor strip five, without crowding or a "+N".
+- [ ] The zone icons `Achievement_Zone_HillsbradFoothills`, `_ArathiHighlands_01`, `_Stranglethorn_01`, `_Stonetalon_01`,
+      `_Ashenvale_01` and `_ThousandNeedles_01` show on the cards and strips.
+- [ ] New meshes render, frame and animate (stand, attack, cast, death): Colonel Kurzen (humanmalewarriorheavy.m2), the
+      Thistlefur furbolgs (furbolg.m2), Sharptalon
+      (hippogryph.m2), Akkrilus (doomguard.m2), the Bloodsail Swashbuckler (humanmalepirateswashbuckler.m2), and the Goblin
+      and Gnome Racers (goblinrocketcar.m2 and gnomerocketcar.m2, vehicles that may have no attack animation).
+- [ ] HD humanoids load their outfits rather than a bare body: the Syndicate (Durnholde, Stromgarde), the Kurzen rebels, the
+      Dun Garok dwarves, the Witherbark and Bloodscalp trolls, the Bloodsail Mage and Warlock, the Cenarion and Severed
+      druids, Gerenzo Wrenchwhistle (gnome), the Venture Co. and pit crew goblins, Captain Keelhaul and Verifonix (goblins),
+      and Harb Foulmountain (tauren). Fleet Master Firallon wears the shipped pirate captain display.
+- [ ] The six painted stages keep hit numbers, names and intents readable and join without a seam while walking floors.
+- [ ] The Shimmering Flats: the start orb is marked before the first move on floors 1 and 3 (every seed), its hint shows once, and the
+      racers' spinning cells and the nitro's shorter timer read clearly. The Gurubashi Arena: Keelhaul's powder kegs land on
+      his entry and their fuse counts are readable.
+- [ ] The longest headers fit at UI scale 0.64: "Thousand Needles: The Shimmering Flats", "Stonetalon Mountains: Stonetalon
+      Peak" and "Hillsbrad Foothills: The Eastern Strand" (the stage name alone if not).
+- [ ] The seven recruits' portraits, drops and Book places, for example the Bloodsail Mage under "Stranglethorn Vale:
+      Gurubashi Arena".
+
 ## Wave 7 together (#76, #77)
 
 - Load a live v11 save that has cleared Shadowfang Keep and the Stockade. Wailing Caverns starts at The Cavern Mouth and

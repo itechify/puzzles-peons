@@ -53,6 +53,8 @@ for (const scale of [1, 0.64]) {
     // The end of that list: Loch Modan and Silverpine open, Redridge locked until Ragefire Chasm.
     await h.wheel(`${HS}.list`, -1, 16);
     await h.adv(300);
+    await h.lua(`${HS}:ShowCard("redridge"); return 1`); // #88: the list now ends on Stranglethorn Vale
+    await h.adv(300);
     const rrState = await h.lua(`for _, c in ipairs(${HS}.list.cells) do if c:IsShown() and c.key == "redridge" then return c.state:GetText() end end return ""`);
     h.expect(/Ragefire Chasm/.test(rrState), `the locked Redridge card names Ragefire Chasm (${rrState})`);
     await h.shot('zones-02b-home-zone-locked', 250);
@@ -69,7 +71,7 @@ for (const scale of [1, 0.64]) {
     // Scroll to the end: the Zones header and the zone cards.
     await h.wheel(`${HS}.list`, -1, 16);
     await h.adv(300);
-    h.expect(await headerCell('zone') > 0 || await cellOf('redridge') > 0, 'the zones are at the end of the list');
+    h.expect(await headerCell('zone') > 0 || await cellOf('redridge') > 0 || await cellOf('stranglethorn') > 0, 'the zones are at the end of the list');
     await h.shot('zones-03-home-zones-end', 250);
     // The "N more" tab above the list names the hidden cards and headers.
     if (h.expect(await h.lua(`return ${HS}.list.more[1]:IsShown()`) === true, 'a "more" tab sits above the list')) {
@@ -138,13 +140,13 @@ for (const scale of [1, 0.64]) {
     // The Zones section with all five open: its header and strip, then the cards below it.
     await h.wheel(`${HS}.list`, -1, 30);
     await h.adv(300);
-    for (let k = 0; k < 8 && !(await headerCell('zone')); k++) { await h.wheel(`${HS}.list`, 1, 1); await h.adv(150); }
+    for (let k = 0; k < 16 && !(await headerCell('zone')); k++) { await h.wheel(`${HS}.list`, 1, 1); await h.adv(150); } // #88: 8 zones
     const zc5 = await headerCell('zone');
     if (h.expect(zc5 > 0, 'the Zones header is on screen')) {
       const chips = await h.lua(`local n = 0 for _, c in ipairs(${HS}.list.cells[${zc5}].head.chips) do if c:IsShown() then n = n + 1 end end return n`);
-      h.expect(chips === 5, `the strip has one icon for each of the five zones (${chips})`);
+      h.expect(chips === 8, `the strip has one icon for each of the eight zones (#88 adds three) (${chips})`);
       const title = await h.lua(`return ${HS}.list.cells[${zc5}].head.title:GetText() or ""`);
-      h.expect(/^Zones +5$/.test(title.replace(/\|c[0-9a-fA-F]{8}|\|r/g, '')), `the header counts five zones (${title})`);
+      h.expect(/^(Zones|Eastern Kingdoms) +8$/.test(title.replace(/\|c[0-9a-fA-F]{8}|\|r/g, '')), `the header counts eight zones (${title})`);
       await h.shot('zones-08c-zones-section-five', 250);
       await h.hover(`${HS}.list.cells[${zc5}].head.chips[5]`);
       await h.adv(200);
@@ -275,7 +277,7 @@ for (const scale of [1, 0.64]) {
       ns.UI.Refresh(); return 1`);
     await h.goHome();
     const count = await h.lua(`return #${HS}.list.items`);
-    h.expect(count === 32, `the list holds 11 dungeons (#76, #77), 18 zones and 3 headers (${count})`);
+    h.expect(count === 38, `the list holds 11 dungeons (#76, #77), 24 zones (#88: 13 and 11 fixtures) and 3 headers (${count})`);
     await h.shot('zones-17-home-23-entries', 250);
     await h.wheel(`${HS}.list`, -1, 30);
     await h.adv(300);
@@ -286,7 +288,7 @@ for (const scale of [1, 0.64]) {
     await h.adv(300);
     const zc2 = await headerCell('zone');
     const more = zc2 > 0 ? await h.lua(`local m = ${HS}.list.cells[${zc2}].head.more; return m:IsShown() and m:GetText() or ""`) : '';
-    h.expect(more === '+5', `the Zones strip overflows into "+5" (${more})`);
+    h.expect(more === '+8', `the Zones strip overflows into "+8" (${more})`); // #88: 19 Eastern Kingdoms entries
     await h.shot('zones-19-strip-overflow', 250);
     await h.lua(`local ns = PP_NS; for i = 1, 11 do ns.Dungeons["fixture_zone_" .. i] = nil end
       ns.UI.Data.setSectionFolded("dungeon", false); ns.UI.Refresh(); return 1`);

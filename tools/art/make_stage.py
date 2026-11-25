@@ -52,6 +52,7 @@ module's docstring describes its layers:
   scarlet_armory.py     Scarlet Monastery, Armory (#85): weapon racks, sunburst shields, the forge, dummies and armour stands
   scarlet_cathedral.py  Scarlet Monastery, Cathedral (#85): the nave's columns and vaults, the great stained-glass window
   scarlet_kit.py        the four wings' shared palette, sunburst, banners, candles and floors
+  hillsbrad.py ... thousand_needles.py   the zones for levels 25 to 40 (#88); each module's docstring describes it
 
 How it tiles: each layer is painted at 2x on a canvas three tiles wide, every element drawn once per tile, and
 noise comes from grids repeated per tile, so every blur, bevel and resample sees the wrapped neighbourhood. The
@@ -79,7 +80,9 @@ DUNGEONS = ["deadmines", "elwynn", "westfall", "shadowfang", "blackfathom", "gno
             # #85: the Scarlet Monastery's four wings
             "scarlet_graveyard", "scarlet_library", "scarlet_armory", "scarlet_cathedral",
             # #86: the Downs' frozen crypt and the Titan vault
-            "razorfen_downs", "uldaman"]
+            "razorfen_downs", "uldaman",
+            # #88: the zones for levels 25 to 40 (Content/ZonesC.lua, Content/ZonesD.lua)
+            "hillsbrad", "arathi", "stranglethorn", "ashenvale", "stonetalon", "thousand_needles"]
 
 
 def wanted(key, only):

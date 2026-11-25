@@ -5111,6 +5111,8 @@ scenario('book', 'the Creature Book (#36) through the real UI: a fresh save (fou
         for key in pairs(ns.Creatures) do if not ns.Profile.findByKey(p, key) then PP_PROBE.give(key, 7 + #key % 9, #key % 3) end end
         PP_PROBE.unlockAll()
         for _, k in ipairs(ns.DungeonOrder) do if k ~= "gnomeregan" then p.dungeons[k].clears = 1 end end
+        -- #88: Gnomeregan stays uncleared here, so the two zones it opens (Arathi, Stranglethorn) are opened directly.
+        for _, z in ipairs({ "arathi", "stranglethorn" }) do p.dungeons[z] = { unlocked = true, clears = 0 } end
         ns.Profile.repair(p); ns.UI.Refresh(); return 1`);
       qa.mustClickText('All'); qa.advance(100);
       const allExp = expectBook(qa);
@@ -6869,7 +6871,7 @@ scenario('recruit', 'recruit draws (#43, #55) through the real UI: the Recruit n
   qa.check(/^\d+ creatures: 3-star 10%, 2-star 90%$/.test(line), `the pool panel has the rates by rarity (${line})`);
   qa.check(qa.lua1(`return ${RECRUIT}.pityText:GetText()`) === 'A 3-star is certain within 15 draws.', 'and the pity rule');
   // Every row can be reached with the wheel, and a row's tooltip gives its rate and what the player owns.
-  qa.wheel(`${RECRUIT}.list`, -1, 30);
+  qa.wheel(`${RECRUIT}.list`, -1, 45); // #88: seven more zone recruits in the pool
   const lastName = shown.split(';').pop().split('=')[0];
   qa.check(qa.exact(lastName).length === 1, `the wheel reaches the last creature (${lastName})`);
   qa.wheel(`${RECRUIT}.list`, 1, 30);
@@ -10394,7 +10396,7 @@ function kalimdorScenario(ctx, scale) {
   const kal = head('kalimdor');
   if (!qa.check(!!east && !!kal, 'both continent headers are visible when folded')) return;
   const K = `${L}.cells[${kal}].head`;
-  qa.check(plain(qa.lua1(`return ${K}.title:GetText()`)) === 'Kalimdor  2', 'Kalimdor counts its two zones');
+  qa.check(plain(qa.lua1(`return ${K}.title:GetText()`)) === 'Kalimdor  5', 'Kalimdor counts its five zones (#88 adds Stonetalon, Ashenvale and Thousand Needles)');
   const locked = qa.tipOf(`${K}.chips[2]`);
   qa.check(/The Barrens/.test(locked) && /Clear Westfall/.test(locked), 'the dim Barrens icon names Westfall');
   qa.unhover();
@@ -11328,6 +11330,83 @@ const tomesScenario = (ctx, scale) => {
 scenario('tomes87', 'TOMES OF KNOWLEDGE (#87) through the real UI: Upgrades opens the Tomes panel, a bench creature is fed one tome and then all it can use, a creature at its cap refuses, the Scribe makes Minor Tomes from essences, the Quartermaster lists the rank-gated veteran stock and sells it by the week, and a bounty poster names its tome', (ctx) => tomesScenario(ctx, 1));
 scenario('tomes87Small', 'the same at UI scale 0.64', (ctx) => tomesScenario(ctx, 0.64));
 
+
+// ---- Zones for levels 25 to 40 (#88): Hillsbrad, Arathi and Stranglethorn (Eastern Kingdoms), the Stonetalon Mountains,
+// Ashenvale and Thousand Needles (Kalimdor). They open after the Stockade, the Kraul and Gnomeregan (Core/Zones.lua reads
+// the clears; nothing is written). A stage played by the bot pays its Candle; the Gurubashi Arena is four boss fights and
+// the Shimmering Flats marks the starting line before the first move.
+scenario('zones88', 'ZONES 25-40 (#88) through the real UI: the six zones open after the Stockade, the Kraul and Gnomeregan, a Hillsbrad stage won by the bot pays its Candle and names its stage, the arena is four boss fights and the race marks the start orb on turn one', (ctx) => {
+  const qa = ctx.make({ seed: 8808, uiScale: 1, anim: 'minimal' });
+  qa.chooseStarter('murloc');
+  setupTeam(qa, ['murloc_tidecaller', 'murloc_oracle', 'murloc_forager', 'murloc_coastrunner', 'water_elemental'], 30,
+    `PP_PROBE.setLevels(99); p.tutorial.helperHint = true
+     for _, k in ipairs({ "elwynn", "westfall", "ragefire", "deadmines", "shadowfang", "wailing_caverns", "blackfathom" }) do
+       p.dungeons[k] = { unlocked = true, clears = 1 }; PP_NS.Stages.markCleared(p.dungeons[k], k) end
+     p.dungeons.stockade, p.dungeons.razorfen_kraul, p.dungeons.gnomeregan = { unlocked = true, clears = 0 }, nil, nil
+     PP_NS.Profile.repair(p)`);
+  toHome(qa);
+  const NEW = ['hillsbrad', 'arathi', 'stranglethorn', 'stonetalon', 'ashenvale', 'thousand_needles'];
+  const open = () => qa.lua1(`local out = {} for _, z in ipairs({ "${NEW.join('", "')}" }) do
+    if PP_NS.Profile.isUnlocked(PuzzlesPeonsDB.profile, z) then out[#out + 1] = z end end return table.concat(out, ",")`);
+  qa.check(open() === '', `before the Stockade no new zone is open (${open()})`);
+  // The chain's next three clears open two zones each.
+  for (const [k, want] of [['stockade', 'hillsbrad,stonetalon'], ['razorfen_kraul', 'ashenvale,thousand_needles'], ['gnomeregan', 'arathi,stranglethorn']]) {
+    const got = qa.lua1(`local ns, db = PP_NS, PuzzlesPeonsDB
+      db.profile.dungeons["${k}"] = db.profile.dungeons["${k}"] or { clears = 0 }
+      db.profile.dungeons["${k}"].unlocked = true; ns.Stages.markCleared(db.profile.dungeons["${k}"], "${k}")
+      assert(ns.Game.startRun(db, "${k}", 8801))
+      while db.run do
+        for i, e in ipairs(db.run.enemies) do if not e.dead then if i == 1 then e.hp, e.def = 1, 0; e.recruit = nil else e.dead, e.hp = true, 0 end end end
+        db.run.board = ns.Board.fromRows(ns.Dungeons.elwynn.tutorial.board); db.run.startCell = nil
+        ns.Game.submitMove(db, ns.Dungeons.elwynn.tutorial.path)
+      end
+      local z = db.lastResult.unlockedZones; ns.Game.ackResult(db)
+      return z and table.concat(z, ",") or ""`);
+    qa.check(got === want, `the ${k} clear opens ${want} (${got})`);
+  }
+  qa.check(open() === NEW.join(','), `all six are open (${open()})`);
+  qa.check(qa.lua1('return PuzzlesPeonsDB.profile.dungeons.hillsbrad == nil') === true, 'opening wrote nothing to the save');
+  qa.reload(cov); qa.open(); qa.settle();
+  toHome(qa);
+  // Hillsbrad's first stage from its card, played by the bot.
+  const H = 'PP_PROBE.screens.home';
+  qa.lua1(`${H}:ShowCard("hillsbrad"); return 1`);
+  qa.advance(300);
+  qa.startDungeon('hillsbrad');
+  qa.advance(1500);
+  qa.check(qa.lua1('return PuzzlesPeonsDB.run and PuzzlesPeonsDB.run.stage') === 'eastern_strand', 'the card starts the Eastern Strand');
+  qa.check(qa.containing('Hillsbrad Foothills: The Eastern Strand').length > 0, 'the battle header names the stage');
+  const r = qa.playRun({ stats: ctx.stats });
+  qa.check(r.result === 'victory', `the Eastern Strand won in ${r.moves} moves`);
+  qa.check(qa.lua1(`local res = PuzzlesPeonsDB.lastResult
+    for _, g in ipairs(res.currency and res.currency.grants or {}) do
+      if g.source == "firstClear" then return res.unlockedStage == "dun_garok" and g.amount == 1 end
+    end return false`) === true, 'the win pays 1 Candle and opens Dun Garok');
+  qa.leaveResults('Continue');
+  // The Gurubashi Arena: Stranglethorn's last stage, four boss fights.
+  qa.lua1('PP_PROBE.clearStages("stranglethorn"); PP_NS.UI.Refresh(); return 1');
+  qa.lua1(`${H}:ShowCard("stranglethorn"); return 1`);
+  qa.advance(300);
+  qa.startDungeon('stranglethorn');
+  qa.advance(1500);
+  qa.check(qa.containing('Stranglethorn Vale: Gurubashi Arena').length > 0 || qa.containing('Gurubashi Arena').length > 0, 'the battle header names the arena');
+  qa.check(qa.lua1('local r = PuzzlesPeonsDB.run; local n = 0; for _, f in ipairs(r.floorDefs or PP_NS.Stages.main("stranglethorn").floors) do if f.boss then n = n + 1 end end return n') === 4, 'four boss floors');
+  qa.lua1('PP_NS.Game.abandonRun(PuzzlesPeonsDB); PP_NS.Game.ackResult(PuzzlesPeonsDB); PP_NS.UI.Show("home"); return 1');
+  toHome(qa);
+  // The Shimmering Flats: the pit crew mark the starting line before the first move.
+  qa.lua1('PP_PROBE.clearStages("thousand_needles"); PP_NS.UI.Refresh(); return 1');
+  qa.lua1(`${H}:ShowCard("thousand_needles"); return 1`);
+  qa.advance(300);
+  qa.startDungeon('thousand_needles');
+  qa.advance(2000);
+  qa.check(qa.containing('The Shimmering Flats').length > 0, 'the battle header names the Shimmering Flats');
+  qa.check(qa.lua1('return PuzzlesPeonsDB.run.startCell or 0') > 0, 'the start orb is marked on turn one');
+  const r2 = qa.playRun({ stats: ctx.stats });
+  qa.check(r2.result === 'victory', `the race won in ${r2.moves} moves`);
+  qa.leaveResults('Continue');
+  qa.checkIdle('home idle after the zones for 25 to 40');
+  ctx.info.push(`#88: the Eastern Strand ${r.moves} moves, the Shimmering Flats ${r2.moves}`);
+});
 
 const finish = () => {
   console.log('\n== coverage (presented in full / committed)');

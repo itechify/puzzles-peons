@@ -181,10 +181,12 @@ end)
 T.test("the hard pity: the 15th draw after the last 3-star is a certain 3-star", function()
   local db = newDb(5 * 400)
   local since, worst, threes, forced = 0, 0, 0, 0
+  local featCandles = 0 -- wave 9: with the bigger pool, 400 draws reach a collection Feat that pays a Candle
   for i = 1, 400 do
     local info = Draws.info(db)
     T.eq(info.guaranteedIn, 15 - since, "the shown number is the rule")
     local _, events = Draws.draw(db, NOW, 31337)
+    for _, e in ipairs(events) do if e.type == "currency" and e.source == "feat" then featCandles = featCandles + e.amount end end
     local d = ofType(events, "draw")
     if d.rarity == 3 then
       threes = threes + 1
@@ -204,7 +206,7 @@ T.test("the hard pity: the 15th draw after the last 3-star is a certain 3-star",
   T.ok(worst <= 14, "never 15 draws in a row without a 3-star (worst " .. worst .. ")")
   T.ok(threes >= 400 / 15, "at least one 3-star every 15 draws")
   T.ok(forced >= 1, "the pity fired at least once in 400 draws")
-  T.eq(Economy.balance(db), 0)
+  T.eq(Economy.balance(db), featCandles, "every draw spent its 5; only Feats paid any back")
 end)
 
 T.test("the pity boundary, its reset and a save round trip", function()

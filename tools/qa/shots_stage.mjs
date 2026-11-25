@@ -17,6 +17,8 @@ const ALL = [
   ['duskwood', 'shadow', 'holy'], ['wetlands', 'nature', 'fire'],
   ['wailing_caverns', 'nature', 'shadow'], // #76
   ['durotar', 'fire', 'frost'], ['barrens', 'holy', 'shadow'], ['razorfen_kraul', 'shadow', 'nature'], // #77
+  ['hillsbrad', 'nature', 'frost'], ['arathi', 'holy', 'shadow'], ['stranglethorn', 'nature', 'fire'], // #88
+  ['stonetalon', 'fire', 'frost'], ['ashenvale', 'shadow', 'nature'], ['thousand_needles', 'holy', 'frost'],
 ];
 const pick = process.argv.slice(4);
 const DUNGEONS = pick.length ? ALL.filter(([k]) => pick.includes(k)) : ALL;
@@ -81,7 +83,8 @@ try {
     // The walk to floor 2: kill the floor through a real drag, then catch the layers mid-scroll.
     await h.lua(TEAM);
     await h.lua(setRows(FOUR));
-    await h.lua(`for _, e in ipairs(PP_NS.db.run.enemies) do e.hp = 1; e.status = {}; e.cd = 9 end PP_NS.Screens.battle._sync(false); return 1`);
+    // #88: the Shimmering Flats' pit crew mark a forced start on spawn; the fixed drag below ignores it.
+    await h.lua(`for _, e in ipairs(PP_NS.db.run.enemies) do e.hp = 1; e.status = {}; e.cd = 9 end PP_NS.db.run.startCell = nil; PP_NS.Screens.battle._sync(false); return 1`);
     await h.adv(200);
     await h.drag([25, 26]);
     const t = await h.advUntil(`local f = ${BS}.walkLabel; return f ~= nil and f:IsShown() and f:GetAlpha() > 0.95`, 9000, 20);

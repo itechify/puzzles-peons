@@ -459,6 +459,7 @@ evolved forms (`Content/Evolutions.lua`: 33 material evolutions and 3 branch for
 it no longer drops but saves that own one keep a working creature). Evolved forms are not contract targets. #76 adds two:
 the Druid of the Fang (a Wailing Caverns recruit) and the Fanglord, its trophy form. #85 adds ten: the Scarlet Sentry, Adept
 and Myrmidon (one recruit a wing) with their trophy forms, and the Cathedral's Mograine and Whitemane with their 4-star forms.
+#88 adds seven zone recruits, one in each of its six zones and a second in Stranglethorn Vale ("Zones for levels 25 to 40").
 
 **Starter squads** (pick one; leader first). Starter creatures have no drop source except where noted, but every starter
 creature is a contract target (see Progression), so no pick locks you out of anything.
@@ -827,11 +828,11 @@ stays quiet. A Heroic that has paid this week, like a boss that has paid today, 
 **Sizing.** A recruit draw costs 5 Candles, a continue 2, an evolution material 2 and three supplies 1. An hour of questing is roughly 75
 kills (150 points), 10 quests (250), 3 new areas (30) and part of a level (20): 450 points, 4 to 5 Candles, about one
 draw. A dungeon run is 5 bosses (5 Candles), about 120 kills at 1 point (1) and a turn-in or two: 6 to 7, a bit more.
-Inside the addon, the seventeen dungeons, the seven zones, the seven daily dungeons, Adventurer Rank and Feats hold 208 Candles once (a veteran can reach all of them, see "Stages inside dungeons",
-"Ragefire Chasm and the Stockade", "Wailing Caverns", "Zones", "Kalimdor", "The Scarlet Monastery" and "Razorfen Downs and Uldaman"): 51 from the dungeons' first clears; 38 from stage first clears, one for each lead-up stage (#64); 65 from medals
+Inside the addon, the seventeen dungeons, the thirteen zones, the seven daily dungeons, Adventurer Rank and Feats hold 233 Candles once (a veteran can reach all of them, see "Stages inside dungeons",
+"Ragefire Chasm and the Stockade", "Wailing Caverns", "Zones", "Kalimdor", "The Scarlet Monastery", "Razorfen Downs and Uldaman" and "Zones for levels 25 to 40"): 51 from the dungeons' first clears; 38 from stage first clears, one for each lead-up stage (#64); 65 from medals
 (four in each of the sixteen chain dungeons, Heroic included, and the Proving Grounds' Cleared); 7 from daily first clears, one for each daily dungeon (#67);
-11 from rank milestones (#65); 5 from Feats (#68); and 31 from the zones (#70 and #77: one for each zone stage's first clear and one more for each zone's last
-stage). That is 41 draws at 5 Candles, up from 30 (153 before the Scarlet Monastery, Razorfen Downs and Uldaman, 123 before Wailing Caverns and Razorfen Kraul, 102 before the zones, 71 before Ragefire Chasm, the Stockade, the daily
+11 from rank milestones (#65); 5 from Feats (#68); and 56 from the zones (#70, #77 and #88: one for each zone stage's first clear and one more for each zone's last
+stage). That is 46 draws at 5 Candles, up from 30 (153 before wave 9's Scarlet Monastery, Razorfen Downs, Uldaman and six zones, 123 before Wailing Caverns and Razorfen Kraul, 102 before the zones, 71 before Ragefire Chasm, the Stockade, the daily
 dungeons and Feats, 46 before stages and rank). Wave 7 added 30: Wailing Caverns 10 (#76), Razorfen Kraul 10 and Durotar and the Barrens 5 each (#77).
 Wave 9's Scarlet Monastery (#85) adds 35: four first clears (12), sixteen medals (16) and seven lead-up stages (7).
 Razorfen Downs and Uldaman (#86) add 20: two first clears (6), eight medals (8) and six lead-up stages (6).
@@ -839,8 +840,10 @@ Old profiles that cleared the predecessor find the next dungeon open and can sti
 The addon can pay up to 51 per week: 32 from the sixteen Heroics, 14 from the first win of each day, 1 from a new Proving Grounds best, 3 from bounties and 1 from the Innkeeper's Ledger (#73). In a week with a holiday event live it can pay up to 4 more, one event's stages; each event pays its 4 once per event year, 12 a year for the three.
 The ledger and the events repeat, so they add nothing to the one-time total above. Release and the Quartermaster (#74)
 add no Candles at all: they pay and spend Commendations, a currency of their own. So the totals after wave 6 were 123 once
-and 35 a week; with Wailing Caverns (#76) and Razorfen Kraul (#77) they were 153 once and 39 a week, and with the Scarlet Monastery's four
-wings (#85), Razorfen Downs and Uldaman (#86) they are 208 once and 51 a week, plus up to 4 in a festival week.
+and 35 a week; with Wailing Caverns (#76) and Razorfen Kraul (#77) they were 153 once and 39 a week. Wave 9 makes them 233 once
+and 51 a week, plus up to 4 in a festival week: the Scarlet Monastery's four wings (#85) add 35 once and 8 a week, Razorfen
+Downs and Uldaman (#86) 20 once and 4 a week, and #88's six zones for levels 25 to 40 add 25 once (Hillsbrad, Arathi,
+Stonetalon, Ashenvale and Thousand Needles 4 each, Stranglethorn 5) and nothing weekly.
 Rank and Feat grants sit outside the weekly caps. `tests/stages_test.lua` derives the one-time total from the content, the rank milestones, the
 daily dungeons, the Feats and the zones.
 
@@ -2931,7 +2934,8 @@ PAD's Normal dungeons were many short dungeons with sub-dungeons (`docs/research
 zones: each zone is a stage chain of 3 or 4 sub-zones, each a 2 or 3 floor stage with a named rare or quest boss at the end. A
 zone sits beside the dungeon chain as optional side content: it opens with a chain dungeon's clear and never blocks or opens
 anything. The rules are in `Core/Zones.lua`; part A's content (Loch Modan, Silverpine Forest, Redridge Mountains) is in
-`Content/Zones.lua`, part B's (Duskwood, the Wetlands) in `Content/ZonesB.lua`.
+`Content/Zones.lua`, part B's (Duskwood, the Wetlands) in `Content/ZonesB.lua`. The zones for levels 25 to 40 (#88) are in
+`Content/ZonesC.lua` and `Content/ZonesD.lua` (their own section below).
 
 - **Opening.** A zone opens once the chain dungeon just below its level band has a main-stage clear (`opensAfter`). Nothing
   is written to the save: a veteran's zones are open the moment they load. The first clear that opens one says so on
@@ -3224,6 +3228,102 @@ Gnomeregan-to-Downs chain. Scarlet Monastery's stages and rewards are absent fro
 
 The modeled Kobold squad is still training at team level 35.8 at hour 20. The new-player walkthrough with that squad
 reached the Deadmines clear at 45.8 modeled minutes and then offered the XP replay goal.
+
+## Zones for levels 25 to 40 (#88)
+
+Six more zones on the #70 contract, in `Content/ZonesC.lua` (Eastern Kingdoms) and `Content/ZonesD.lua` (Kalimdor). Each opens
+after the last chain dungeon below its first stage, as `tests/zones_test.lua` checks, and none opens anything.
+
+| Zone (opens after) | Stages (recommended level): boss | Recruit (15%) |
+|---|---|---|
+| Hillsbrad Foothills (the Stockade) | The Eastern Strand (25): Lady Zephris. Dun Garok (27): Captain Ironhill. Durnholde Keep (28): Jimmy the Bleeder. | Dun Garok Priest (Holy), at Dun Garok |
+| The Stonetalon Mountains (the Stockade) | Windshear Crag (25): Gerenzo Wrenchwhistle. The Charred Vale (26): Sister Riven. Stonetalon Peak (28): Nal'taszar. | Bloodfury Storm Witch (Nature), in the Charred Vale |
+| Ashenvale (Razorfen Kraul) | Thistlefur Village (28): Oakpaw. Raynewood Retreat (29): Sharptalon. Satyrnaar (30): Akkrilus. | Xavian Hellcaller (Fire), in Satyrnaar |
+| Thousand Needles (Razorfen Kraul) | The Screeching Canyon (29): Harb Foulmountain. The Weathered Nook (31): Rok'Alim the Pounder. The Shimmering Flats (33): elite Vile Sting, the Goblin Racer. | Gravelsnout Surveyor (Frost), at the Weathered Nook |
+| The Arathi Highlands (Gnomeregan) | Witherbark Village (31): Zalas Witherbark. Drywhisker Gorge (33): Geomancer Flintdagger. Stromgarde Keep (36): elite Kovork, Lord Falconcrest. | Boulderfist Magus (Frost), in Stromgarde Keep |
+| Stranglethorn Vale (Gnomeregan) | Kurzen's Compound (31): Colonel Kurzen. Zul'Kunda (34): Gan'zulah. Mosh'Ogg Ogre Mound (37): Roloch. Gurubashi Arena (40): Tethis, Verifonix, Captain Keelhaul, Fleet Master Firallon. | Kurzen Headshrinker (Shadow), at Kurzen's Compound; Bloodsail Mage (Fire), in the arena |
+
+- **Levels and openers.** Classic's 20 to 45 maps onto our 25 to 40 beside the chain's anchors (the Stockade 24, the Kraul 27,
+  Gnomeregan 30, and the Scarlet Monastery from about 31 in #85). Every first stage is 31 or lower, so a chain dungeon at
+  31 or above never becomes an opener: Hillsbrad and Stonetalon open after the Stockade, Ashenvale and Thousand Needles after
+  the Kraul, Arathi and Stranglethorn after Gnomeregan. If the Scarlet Monastery's first wing lands below 31, the opener test
+  names the zones whose opener moves. Each stage is a short run of 2 or 3 floors with a named rare or quest boss at the end.
+- **The Gurubashi Arena** (Stranglethorn's last stage) is four boss fights in a row, the only zone stage with more than one
+  boss: Tethis with a Young Jungle Stalker, Verifonix with a Bloodsail Swashbuckler, Captain Keelhaul with a Bloodsail Mage,
+  and Fleet Master Firallon with a Swashbuckler and a Warlock. Keelhaul rolls three powder kegs onto the board as he enters
+  (bombs, the Gnomeregan rule), and Firallon enrages at half HP. Each boss fights at x0.55 to x0.65 HP and ATK and the
+  pirates at x0.7, so the four fights take 10 to 15 moves together.
+- **The Shimmering Flats** (Thousand Needles' last stage) is a race on the Mirage Raceway. The Goblin Pit Crewmen (the whole first
+  floor) and the Goblin Racer on the last mark the starting line as they enter, so the first move must start on a marked orb
+  (the forced-start rule, on spawn). The racers then spin three cells (spinners) and hit the nitro (a shorter move timer for
+  two moves). Vile Sting waits under the grandstand on the second floor.
+- **No new rule.** Both stages use existing enemy actions. The one-time hints for forced starts, spinners and bombs are keyed
+  on the action, so they show outside Heroic too.
+- **Enemies.** 81 definitions, each on its NPC's own Classic display (`tools/extract/dungeon_assets.json`, verified by
+  `build_assets.py`). New meshes, all client checks: the Thistlefur furbolgs, Sharptalon (hippogryph), Akkrilus (doomguard),
+  Colonel Kurzen (heavy-armored human), the Bloodsail Swashbuckler's pirate model and the two rocket cars. The Syndicate, Kurzen, Dun Garok, Witherbark,
+  Bloodscalp, Bloodsail, Cenarion and Severed humanoids and Harb Foulmountain are HD character models.
+- **Colours** follow the rule above: a spell's school where the dump has one (Healing Wave Nature, Shadow Bolt Shadow, Frost
+  Nova Frost, Fireball Fire, Holy Smite Holy), the kind's colour for physical fighters (murlocs and naga Frost, ogres Nature,
+  rogues Shadow, raptors Fire), and the colours left where a stage would otherwise be one colour. Captain Ironhill, the
+  Syndicate Watchman, the Kurzen Jungle Fighter, the Cenarion Caretaker, the Thistlefur Avenger and the Gnome Racer are Frost.
+  Colonel Kurzen, Jimmy the Bleeder and the Xavian Rogue are Nature (their blades are poisoned). Lord Falconcrest, Fleet
+  Master Firallon, Nal'taszar (its Chain Lightning and Chain Burn would make the Peak Nature and Shadow) and the Severed
+  Keeper are Holy; Harb Foulmountain and
+  Sharptalon are Fire.
+- **Lore liberties.** Lady Zephris, a Daggerspine siren of the Dun Garok coast, ends the Eastern Strand. Jimmy the Bleeder, a
+  Syndicate rare near Tarren Mill, holds Durnholde. Geomancer Flintdagger, a Hammerfall rare, leads the Drywhisker Gorge
+  kobolds. Captain Keelhaul and Fleet Master Firallon bring their Bloodsail crews from Booty Bay into the arena. Oakpaw, an
+  Ashenvale furbolg rare, leads Thistlefur Village, and Akkrilus, called up by the satyrs, holds Satyrnaar. The Goblin
+  Racer and Gnome Racer, harmless in Classic, race against you.
+- **XP.** A stage pays 94 to 168 XP by floors and first clear (the Kraul's lead-up stages pay about 600), and all 19 first
+  clears together pay 2,120, under a tenth of the 21,600 that level 24 asks. Gold sits near the Kraul's stages: 520 to 820
+  a first clear.
+- **Candles.** 25 once: 1 per stage and 1 more for each zone (Hillsbrad, Arathi, Stonetalon, Ashenvale and Thousand Needles 4,
+  Stranglethorn 5).
+- **Stage art.** `tools/art/stage/hillsbrad.py`, `arathi.py`, `stranglethorn.py`, `stonetalon.py`, `ashenvale.py` and
+  `thousand_needles.py`, on the three-layer parallax and feet line. Stranglethorn's landmark is the arena; Thousand Needles'
+  is the needles and their rope bridges, with the raceway further along.
+
+**Pacing** (`bash tools/sim/par.sh 30 160`; the 57 rows are appended at the end, and each of the 362 rows before them is
+byte-identical to 4bfaf5f). Each stage plays at its recommended level with the team of a player who has just cleared its
+opener: evolved leader and that dungeon's helper (Gnomeregan's for the Kraul, as the Kraul's own rows do). The chain at those
+levels, evolved with a helper: the Stockade L24 80 / 73 / 77, the Kraul L27 73 / 73 / 73, Gnomeregan L30 87 / 63 / 73 and L32
+87 / 57 / 67. No chain row exists past Gnomeregan L32 yet, so the rows at 33 to 40 are measured against Gnomeregan and need a
+recheck against the Scarlet Monastery, Razorfen Downs and Uldaman (#85, #86).
+
+| Stage (Murloc / Kobold / Peon) | Win % | Turns per win |
+|---|---|---|
+| The Eastern Strand L25 | 100 / 100 / 100 | 4.1 to 6.0 |
+| Dun Garok L27 | 100 / 100 / 100 | 4.7 to 5.7 |
+| Durnholde Keep L28 | 100 / 100 / 97 | 5.9 to 9.6 |
+| Witherbark Village L31 | 100 / 100 / 100 | 4.4 to 5.3 |
+| Drywhisker Gorge L33 | 100 / 100 / 100 | 4.2 to 6.2 |
+| Stromgarde Keep L36 | 100 / 97 / 97 | 7.0 to 10.2 |
+| Kurzen's Compound L31 | 100 / 100 / 100 | 4.1 to 5.8 |
+| Zul'Kunda L34 | 100 / 100 / 97 | 4.3 to 6.9 |
+| Mosh'Ogg Ogre Mound L37 | 100 / 97 / 97 | 4.5 to 6.4 |
+| Gurubashi Arena L40 | 100 / 100 / 100 | 9.8 to 14.5 |
+| Windshear Crag L25 | 100 / 100 / 100 | 3.6 to 7.2 |
+| The Charred Vale L26 | 100 / 100 / 100 | 4.2 to 6.9 |
+| Stonetalon Peak L28 | 100 / 100 / 100 | 6.2 to 10.6 |
+| Thistlefur Village L28 | 100 / 100 / 100 | 3.2 to 7.3 |
+| Raynewood Retreat L29 | 100 / 100 / 100 | 3.9 to 7.0 |
+| Satyrnaar L30 | 100 / 100 / 100 | 6.0 to 9.1 |
+| The Screeching Canyon L29 | 100 / 100 / 100 | 3.4 to 6.7 |
+| The Weathered Nook L31 | 100 / 100 / 97 | 3.3 to 7.3 |
+| The Shimmering Flats L33 | 100 / 100 / 100 | 6.4 to 10.7 |
+
+The first draft lost the arena 40 to 53% of the time and Rok'Alim's and Roloch's stages up to 27%. The arena's bosses then
+dropped to x0.55 to x0.65 (x0.7 for the pirates) and Keelhaul's kegs to x0.5 ATK; Rok'Alim took x0.85, Roloch x0.75 and
+Gan'zulah x0.85, and the two-turn Pound and Crushing Blow went from x2.2 to x1.8.
+
+**Hours** (the economy model, 20 one-hour sessions, seed 1, before / after). The model reaches the new zones after the Stockade
+(its first Hillsbrad stage at hour 8.7) and plays each stage once as it opens. Gnomeregan and Razorfen Kraul move from
+11.92 / 9.59 to 11.81 / 9.46 (Kobold), 10.62 / 8.37 to 10.47 / 8.34 (Murloc) and 11.14 / 8.83 to 10.89 / 8.45 (Peon), all
+inside their 8 to 12 band. Rows before the Stockade move too, by up to 0.9 hours (the Peon squad's Deadmines, 1.43 to 0.53).
+That comes from the draw pool, not zone XP: the seven recruits join it and change what the model draws (Kobold's second
+draw is now the Gravelsnout Surveyor instead of the Kolkar Stormer).
 
 ## The Innkeeper's Ledger and holiday events (#73)
 

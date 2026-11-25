@@ -73,6 +73,9 @@ Content\WailingCaverns.lua
 Content\Kalimdor.lua
 # #85: the Scarlet Monastery, four chain dungeons after Gnomeregan
 Content\ScarletMonastery.lua
+# #88: the zones for levels 25 to 40 (Eastern Kingdoms, then Kalimdor)
+Content\ZonesC.lua
+Content\ZonesD.lua
 Content\Events.lua
 Content\TeamBadges.lua
 Content\Evolutions.lua

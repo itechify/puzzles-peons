@@ -821,6 +821,25 @@ else
         level = ns.Dungeons[dungeon].heroic.recommended, helper = helper, evolve = true }
     end
   end
+  -- #88: the zones for levels 25 to 40, appended so every row above keeps its numbers. Each stage at its recommended
+  -- level, played by a player who has just cleared the zone's opener (`arrive`: its Book, adventurers and awakenings),
+  -- evolved leader and that dungeon's helper (the Kraul borrows Gnomeregan's, as its own rows do). "Easier than or equal
+  -- to the chain at that level" compares with the Stockade's, the Kraul's and Gnomeregan's evolved rows; past
+  -- Gnomeregan L32 there is no chain row at this base. Their labels read "zone:<stage>" like the other zones'; the filter
+  -- "zone:eastern_strand|zone:dun_garok|zone:hillsbrad|..." (every stage key of the six) picks them alone.
+  local ZONE88 = { { "hillsbrad", "stockade" }, { "stonetalon", "stockade" }, { "ashenvale", "razorfen_kraul" },
+    { "thousand_needles", "razorfen_kraul" }, { "arathi", "gnomeregan" }, { "stranglethorn", "gnomeregan" } }
+  for _, za in ipairs(ZONE88) do
+    local z, arrive = za[1], za[2]
+    local helpers = HELPERS[arrive == "razorfen_kraul" and "gnomeregan" or arrive]
+    for _, st in ipairs(ns.Stages.list(z)) do
+      for _, starter in ipairs({ "murloc", "kobold", "peon" }) do
+        CONFIGS[#CONFIGS + 1] = { starter = starter, dungeon = z, zone = true,
+          stage = not st.main and st.key or nil, level = st.recommended, arrive = arrive, helper = helpers[starter],
+          evolve = true }
+      end
+    end
+  end
 end
 
 -- Extra configurations are opt-in so the normal balance table stays identical.

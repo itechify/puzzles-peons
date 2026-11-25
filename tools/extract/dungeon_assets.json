@@ -1756,6 +1756,573 @@
       "icon": "shadowforgeDigger",
       "npc": 4846,
       "display": 6052
+    },
+    {
+      "key": "tornFinMuckdweller",
+      "name": "Torn Fin Muckdweller",
+      "icon": "murloc",
+      "npc": 2374,
+      "display": 1305
+    },
+    {
+      "key": "tornFinTidehunter",
+      "name": "Torn Fin Tidehunter",
+      "icon": "murloc",
+      "npc": 2377,
+      "display": 1079
+    },
+    {
+      "key": "daggerspineShorehunter",
+      "name": "Daggerspine Shorehunter",
+      "icon": "naga",
+      "npc": 2369,
+      "display": 11255
+    },
+    {
+      "key": "ladyZephris",
+      "name": "Lady Zephris",
+      "icon": "nagaFemale",
+      "npc": 14277,
+      "display": 4978
+    },
+    {
+      "key": "dunGarokMountaineer",
+      "name": "Dun Garok Mountaineer",
+      "icon": "darkIron",
+      "npc": 2344,
+      "display": 3763
+    },
+    {
+      "key": "dunGarokRifleman",
+      "name": "Dun Garok Rifleman",
+      "icon": "darkIron",
+      "npc": 2345,
+      "display": 3761
+    },
+    {
+      "key": "dunGarokPriest",
+      "name": "Dun Garok Priest",
+      "icon": "darkIron",
+      "npc": 2346,
+      "display": 3765
+    },
+    {
+      "key": "captainIronhill",
+      "name": "Captain Ironhill",
+      "icon": "darkIron",
+      "npc": 2304,
+      "display": 3769
+    },
+    {
+      "key": "syndicateWatchman",
+      "name": "Syndicate Watchman",
+      "icon": "defias",
+      "npc": 2261,
+      "display": 3623
+    },
+    {
+      "key": "syndicateRogue",
+      "name": "Syndicate Rogue",
+      "icon": "defias",
+      "npc": 2260,
+      "display": 3616
+    },
+    {
+      "key": "syndicateShadowMage",
+      "name": "Syndicate Shadow Mage",
+      "icon": "defias",
+      "npc": 2244,
+      "display": 3621
+    },
+    {
+      "key": "jimmyTheBleeder",
+      "name": "Jimmy the Bleeder",
+      "icon": "defias",
+      "npc": 14281,
+      "display": 3616
+    },
+    {
+      "key": "witherbarkTroll",
+      "name": "Witherbark Troll",
+      "icon": "zalazane",
+      "npc": 2552,
+      "display": 3986
+    },
+    {
+      "key": "highlandStrider",
+      "name": "Highland Strider",
+      "icon": "raptor",
+      "npc": 2559,
+      "display": 11316
+    },
+    {
+      "key": "witherbarkShadowcaster",
+      "name": "Witherbark Shadowcaster",
+      "icon": "zalazane",
+      "npc": 2553,
+      "display": 3993
+    },
+    {
+      "key": "zalasWitherbark",
+      "name": "Zalas Witherbark",
+      "icon": "zalazane",
+      "npc": 2605,
+      "display": 4003
+    },
+    {
+      "key": "drywhiskerKobold",
+      "name": "Drywhisker Kobold",
+      "icon": "kobold",
+      "npc": 2572,
+      "display": 2153
+    },
+    {
+      "key": "drywhiskerSurveyor",
+      "name": "Drywhisker Surveyor",
+      "icon": "kobold",
+      "npc": 2573,
+      "display": 371
+    },
+    {
+      "key": "geomancerFlintdagger",
+      "name": "Geomancer Flintdagger",
+      "icon": "kobold",
+      "npc": 2609,
+      "display": 10911
+    },
+    {
+      "key": "syndicateProwler",
+      "name": "Syndicate Prowler",
+      "icon": "defias",
+      "npc": 2588,
+      "display": 4016
+    },
+    {
+      "key": "syndicateConjuror",
+      "name": "Syndicate Conjuror",
+      "icon": "defias",
+      "npc": 2590,
+      "display": 4014
+    },
+    {
+      "key": "boulderfistMauler",
+      "name": "Boulderfist Mauler",
+      "icon": "ogre",
+      "npc": 2569,
+      "display": 1051
+    },
+    {
+      "key": "boulderfistMagus",
+      "name": "Boulderfist Magus",
+      "icon": "ogreMage",
+      "npc": 2567,
+      "display": 6170
+    },
+    {
+      "key": "kovork",
+      "name": "Kovork",
+      "icon": "ogre",
+      "npc": 2603,
+      "display": 610
+    },
+    {
+      "key": "lordFalconcrest",
+      "name": "Lord Falconcrest",
+      "icon": "defias",
+      "npc": 2597,
+      "display": 3985
+    },
+    {
+      "key": "kurzenJungleFighter",
+      "name": "Kurzen Jungle Fighter",
+      "icon": "defias",
+      "npc": 937,
+      "display": 4443
+    },
+    {
+      "key": "kurzenMedicineMan",
+      "name": "Kurzen Medicine Man",
+      "icon": "defias",
+      "npc": 940,
+      "display": 4436
+    },
+    {
+      "key": "kurzenHeadshrinker",
+      "name": "Kurzen Headshrinker",
+      "icon": "defias",
+      "npc": 941,
+      "display": 4444
+    },
+    {
+      "key": "colonelKurzen",
+      "name": "Colonel Kurzen",
+      "icon": "defias",
+      "npc": 813,
+      "display": 637
+    },
+    {
+      "key": "bloodscalpWarrior",
+      "name": "Bloodscalp Warrior",
+      "icon": "zalazane",
+      "npc": 587,
+      "display": 4570
+    },
+    {
+      "key": "bloodscalpScavenger",
+      "name": "Bloodscalp Scavenger",
+      "icon": "zalazane",
+      "npc": 702,
+      "display": 4571
+    },
+    {
+      "key": "bloodscalpBeastmaster",
+      "name": "Bloodscalp Beastmaster",
+      "icon": "zalazane",
+      "npc": 699,
+      "display": 4576
+    },
+    {
+      "key": "ganZulah",
+      "name": "Gan'zulah",
+      "icon": "zalazane",
+      "npc": 1061,
+      "display": 4582
+    },
+    {
+      "key": "moshOggWarmonger",
+      "name": "Mosh'Ogg Warmonger",
+      "icon": "ogre",
+      "npc": 709,
+      "display": 655
+    },
+    {
+      "key": "moshOggSpellcrafter",
+      "name": "Mosh'Ogg Spellcrafter",
+      "icon": "ogreMage",
+      "npc": 710,
+      "display": 6704
+    },
+    {
+      "key": "roloch",
+      "name": "Roloch",
+      "icon": "ogre",
+      "npc": 14488,
+      "display": 5782
+    },
+    {
+      "key": "youngJungleStalker",
+      "name": "Young Jungle Stalker",
+      "icon": "raptor",
+      "npc": 854,
+      "display": 615
+    },
+    {
+      "key": "tethis",
+      "name": "Tethis",
+      "icon": "raptor",
+      "npc": 730,
+      "display": 8472
+    },
+    {
+      "key": "verifonix",
+      "name": "Verifonix",
+      "icon": "ventureCoMercenary",
+      "npc": 14492,
+      "display": 7232
+    },
+    {
+      "key": "bloodsailSwashbuckler",
+      "name": "Bloodsail Swashbuckler",
+      "icon": "defias",
+      "npc": 1563,
+      "display": 796
+    },
+    {
+      "key": "bloodsailMage",
+      "name": "Bloodsail Mage",
+      "icon": "defias",
+      "npc": 1562,
+      "display": 2561
+    },
+    {
+      "key": "bloodsailWarlock",
+      "name": "Bloodsail Warlock",
+      "icon": "defias",
+      "npc": 1564,
+      "display": 4461
+    },
+    {
+      "key": "captainKeelhaul",
+      "name": "Captain Keelhaul",
+      "icon": "southseaCannoneer",
+      "npc": 2548,
+      "display": 7208
+    },
+    {
+      "key": "fleetMasterFirallon",
+      "name": "Fleet Master Firallon",
+      "icon": "defias",
+      "npc": 2546,
+      "display": 797
+    },
+    {
+      "key": "ventureCoEngineer",
+      "name": "Venture Co. Engineer",
+      "icon": "ventureCoMercenary",
+      "npc": 3992,
+      "display": 7227
+    },
+    {
+      "key": "ventureCoBuilder",
+      "name": "Venture Co. Builder",
+      "icon": "ventureCoMercenary",
+      "npc": 4070,
+      "display": 7224
+    },
+    {
+      "key": "ventureCoMachineSmith",
+      "name": "Venture Co. Machine Smith",
+      "icon": "ventureCoMercenary",
+      "npc": 3993,
+      "display": 7229
+    },
+    {
+      "key": "gerenzoWrenchwhistle",
+      "name": "Gerenzo Wrenchwhistle",
+      "icon": "gnomePortrait",
+      "npc": 4202,
+      "display": 3885
+    },
+    {
+      "key": "burningRavager",
+      "name": "Burning Ravager",
+      "icon": "fireElemental",
+      "npc": 4037,
+      "display": 2172
+    },
+    {
+      "key": "rogueFlameSpirit",
+      "name": "Rogue Flame Spirit",
+      "icon": "fireElemental",
+      "npc": 4036,
+      "display": 4607
+    },
+    {
+      "key": "blackenedBasilisk",
+      "name": "Blackened Basilisk",
+      "icon": "basilisk",
+      "npc": 4044,
+      "display": 2173
+    },
+    {
+      "key": "bloodfuryStormWitch",
+      "name": "Bloodfury Storm Witch",
+      "icon": "witchwingHarpy",
+      "npc": 4027,
+      "display": 10871
+    },
+    {
+      "key": "sisterRiven",
+      "name": "Sister Riven",
+      "icon": "witchwingHarpy",
+      "npc": 5930,
+      "display": 10875
+    },
+    {
+      "key": "cenarionDruid",
+      "name": "Cenarion Druid",
+      "icon": "fangDruid",
+      "npc": 4052,
+      "display": 4249
+    },
+    {
+      "key": "cenarionCaretaker",
+      "name": "Cenarion Caretaker",
+      "icon": "fangDruid",
+      "npc": 4050,
+      "display": 4252
+    },
+    {
+      "key": "wilyFeyDragon",
+      "name": "Wily Fey Dragon",
+      "icon": "faerieDragon",
+      "npc": 4017,
+      "display": 2158
+    },
+    {
+      "key": "nalTaszar",
+      "name": "Nal'taszar",
+      "icon": "faerieDragon",
+      "npc": 4066,
+      "display": 8471
+    },
+    {
+      "key": "thistlefurAvenger",
+      "name": "Thistlefur Avenger",
+      "icon": "bear",
+      "npc": 3925,
+      "display": 6823
+    },
+    {
+      "key": "thistlefurShaman",
+      "name": "Thistlefur Shaman",
+      "icon": "bear",
+      "npc": 3924,
+      "display": 6801
+    },
+    {
+      "key": "ghostpawAlpha",
+      "name": "Ghostpaw Alpha",
+      "icon": "wolf",
+      "npc": 3825,
+      "display": 776
+    },
+    {
+      "key": "oakpaw",
+      "name": "Oakpaw",
+      "icon": "bear",
+      "npc": 10640,
+      "display": 5773
+    },
+    {
+      "key": "severedDruid",
+      "name": "Severed Druid",
+      "icon": "fangDruid",
+      "npc": 3799,
+      "display": 4161
+    },
+    {
+      "key": "severedSleeper",
+      "name": "Severed Sleeper",
+      "icon": "fangDruid",
+      "npc": 3801,
+      "display": 4159
+    },
+    {
+      "key": "severedKeeper",
+      "name": "Severed Keeper",
+      "icon": "fangDruid",
+      "npc": 3803,
+      "display": 4164
+    },
+    {
+      "key": "sharptalon",
+      "name": "Sharptalon",
+      "icon": "talon",
+      "npc": 12676,
+      "display": 12589
+    },
+    {
+      "key": "xavianRogue",
+      "name": "Xavian Rogue",
+      "icon": "satyr",
+      "npc": 3752,
+      "display": 2878
+    },
+    {
+      "key": "xavianFelsworn",
+      "name": "Xavian Felsworn",
+      "icon": "satyr",
+      "npc": 3755,
+      "display": 11346
+    },
+    {
+      "key": "xavianHellcaller",
+      "name": "Xavian Hellcaller",
+      "icon": "satyr",
+      "npc": 3757,
+      "display": 11345
+    },
+    {
+      "key": "akkrilus",
+      "name": "Akkrilus",
+      "icon": "felguard",
+      "npc": 3773,
+      "display": 1912
+    },
+    {
+      "key": "screechingHarpy",
+      "name": "Screeching Harpy",
+      "icon": "witchwingHarpy",
+      "npc": 4100,
+      "display": 1352
+    },
+    {
+      "key": "screechingWindcaller",
+      "name": "Screeching Windcaller",
+      "icon": "witchwingHarpy",
+      "npc": 4104,
+      "display": 10876
+    },
+    {
+      "key": "harbFoulmountain",
+      "name": "Harb Foulmountain",
+      "icon": "tauren",
+      "npc": 14426,
+      "display": 3898
+    },
+    {
+      "key": "scaldingElemental",
+      "name": "Scalding Elemental",
+      "icon": "fireElemental",
+      "npc": 10756,
+      "display": 5562
+    },
+    {
+      "key": "gravelsnoutKobold",
+      "name": "Gravelsnout Kobold",
+      "icon": "kobold",
+      "npc": 4111,
+      "display": 2153
+    },
+    {
+      "key": "gravelsnoutSurveyor",
+      "name": "Gravelsnout Surveyor",
+      "icon": "kobold",
+      "npc": 4116,
+      "display": 774
+    },
+    {
+      "key": "rokAlim",
+      "name": "Rok'Alim the Pounder",
+      "icon": "earthElemental",
+      "npc": 4499,
+      "display": 4766
+    },
+    {
+      "key": "goblinPitCrewman",
+      "name": "Goblin Pit Crewman",
+      "icon": "ventureCoMercenary",
+      "npc": 4429,
+      "display": 7192
+    },
+    {
+      "key": "sparkleshellBorer",
+      "name": "Sparkleshell Borer",
+      "icon": "turtle",
+      "npc": 4144,
+      "display": 2307
+    },
+    {
+      "key": "vileSting",
+      "name": "Vile Sting",
+      "icon": "scorpid",
+      "npc": 5937,
+      "display": 10988
+    },
+    {
+      "key": "gnomeRacer",
+      "name": "Gnome Racer",
+      "icon": "mechanical",
+      "npc": 4252,
+      "display": 2490
+    },
+    {
+      "key": "goblinRacer",
+      "name": "Goblin Racer",
+      "icon": "mechanical",
+      "npc": 4251,
+      "display": 10318
     }
   ],
   "icons": {
@@ -2024,6 +2591,19 @@
     "stoneGuardian": "#86: Stone Guardian (Classic ModelId1).",
     "stoneSteward": "#86: Stone Steward (Classic ModelId1).",
     "stonevaultBrawler": "#86: Stonevault Brawler (Classic ModelId1).",
-    "shadowforgeDigger": "#86: Shadowforge Digger (Classic ModelId1). HD dwarf, verify in PlayerModel."
+    "shadowforgeDigger": "#86: Shadowforge Digger (Classic ModelId1). HD dwarf, verify in PlayerModel.",
+    "bloodsailSwashbuckler": "#88: humanmalepirateswashbuckler.m2, a new mesh (the Gurubashi Arena). Framing and animations need a client check.",
+    "thistlefurAvenger": "#88: furbolg.m2, a new mesh (Ashenvale). Framing and animations need a client check.",
+    "thistlefurShaman": "#88: furbolg.m2, a new mesh (Ashenvale). Framing and animations need a client check.",
+    "oakpaw": "#88: furbolg.m2, a new mesh (Ashenvale). Framing and animations need a client check.",
+    "sharptalon": "#88: hippogryph.m2, a new mesh (Ashenvale). Framing and animations need a client check.",
+    "akkrilus": "#88: doomguard.m2, a new mesh (Ashenvale). Framing and animations need a client check.",
+    "goblinRacer": "#88: goblinrocketcar.m2, a new mesh (the Shimmering Flats). A vehicle: framing and animations need a client check.",
+    "gnomeRacer": "#88: gnomerocketcar.m2, a new mesh (the Shimmering Flats). A vehicle: framing and animations need a client check.",
+    "ladyZephris": "#88: the Daggerspine siren display (siren.m2), placed on the Eastern Strand.",
+    "tornFinTidehunter": "#88: the Murloc Tidehunter display (1079) under its Hillsbrad name.",
+    "tornFinMuckdweller": "#88: Cookie's display (1305) under its Hillsbrad name.",
+    "gravelsnoutSurveyor": "#88: the Gravelsnout Surveyor's own display (774), already shipped for another kobold.",
+    "colonelKurzen": "#88: humanmalewarriorheavy.m2, a new mesh (Kurzen's Compound). Framing and animations need a client check."
   }
 }
