@@ -608,6 +608,7 @@ Game._finishRun = finishRun
 
 -- #86: both move damage and direct-damage actives can call reinforcements.
 local function reinforce(db, rng, events, now, combos)
+  ns.Allies.checkRedeem(db.run, events) -- #91: a fallen Celebras is redeemed before the floor can clear
   if ns.Run.reinforce(db.run, rng, events, combos)
     and ns.Profile.markEnemiesSeen(db.profile, db.run.enemies) then
     ns.Feats.commit(db, events, nil, now)
@@ -1062,6 +1063,7 @@ function Game.submitMove(db, path, now, opts)
     return events
   end
   Game.tickSong(run, events) -- #76: Naralex's Awakening (a no-op on every floor without the song)
+  ns.Allies.tick(run, rng, events) -- #91: Maraudon's waters and the allies (a no-op, no RNG, everywhere else)
   local mark = #events
   reinforce(db, rng, events, now, res.combos)
   advanceIfCleared(db, rng, events, now)

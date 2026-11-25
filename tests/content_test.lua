@@ -104,7 +104,8 @@ T.test("dungeons: floors resolve, bosses are fixed, unlocks chain, trophies exis
     wailing_caverns = { 5, "mutanus_the_devourer" }, razorfen_kraul = { 6, "charlga_razorflank" }, -- #76, #77
     scarlet_graveyard = { 5, "bloodmage_thalnos" }, scarlet_library = { 5, "arcanist_doan" }, -- #85
     scarlet_armory = { 5, "herod" }, scarlet_cathedral = { 5, "scarlet_commander_mograine" },
-    razorfen_downs = { 5, "amnennar" }, uldaman = { 7, "archaedas" } } -- #86
+    razorfen_downs = { 5, "amnennar" }, uldaman = { 7, "archaedas" }, -- #86
+    zul_farrak = { 7, "chief_ukorz_sandscalp" }, maraudon = { 7, "princess_theradras" } } -- #91
   for _, key in ipairs(chainOrder()) do
     local d = ns.Dungeons[key]
     T.eq(#d.floors, expected[key][1], key .. " floors")

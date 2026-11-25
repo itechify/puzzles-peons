@@ -401,6 +401,42 @@ ns.AssetIds = {
         vileSting = { display = 10988, model = "creature\\scorpion\\scorpion.m2", scale = 1.29999995, icon = "interface\\icons\\ability_hunter_pet_scorpid" }, -- CDI -> CMD; creature\scorpion\scorpion.m2
         gnomeRacer = { display = 2490, model = "creature\\gnomerocketcar\\gnomerocketcar.m2", scale = 1, icon = "interface\\icons\\inv_gizmo_01" }, -- CDI -> CMD; creature\gnomerocketcar\gnomerocketcar.m2
         goblinRacer = { display = 10318, model = "creature\\goblinrocketcar\\goblinrocketcar.m2", scale = 1, icon = "interface\\icons\\inv_gizmo_01" }, -- CDI -> CMD; creature\goblinrocketcar\goblinrocketcar.m2
+        sandfuryAxeThrower = { display = 6411, model = "character\\troll\\male\\trollmale_hd.m2", scale = 1, icon = "interface\\icons\\inv_throwingaxe_03" }, -- CDI -> CMD; character\troll\male\trollmale_hd.m2
+        sandfuryBloodDrinker = { display = 6423, model = "character\\troll\\male\\trollmale_hd.m2", scale = 1, icon = "interface\\icons\\spell_shadow_soulleech_1" }, -- CDI -> CMD; character\troll\male\trollmale_hd.m2
+        sandfuryShadowhunter = { display = 6425, model = "character\\troll\\male\\trollmale_hd.m2", scale = 1, icon = "interface\\icons\\ability_hunter_aimedshot" }, -- CDI -> CMD; character\troll\male\trollmale_hd.m2
+        sandfurySoulEater = { display = 6427, model = "character\\troll\\male\\trollmale_hd.m2", scale = 1, icon = "interface\\icons\\spell_shadow_soulleech_2" }, -- CDI -> CMD; character\troll\male\trollmale_hd.m2
+        sandfuryWitchDoctor = { display = 6421, model = "character\\troll\\male\\trollmale_hd.m2", scale = 1, icon = "interface\\icons\\spell_nature_regenerate" }, -- CDI -> CMD; character\troll\male\trollmale_hd.m2
+        sandfuryExecutioner = { display = 6440, model = "character\\troll\\male\\trollmale_hd.m2", scale = 1.20000005, icon = "interface\\icons\\inv_axe_10" }, -- CDI -> CMD; character\troll\male\trollmale_hd.m2
+        sulLithuzSandcrawler = { display = 7345, model = "creature\\basilisk\\basilisk.m2", scale = 1, icon = "interface\\icons\\inv_misc_monsterscales_05" }, -- CDI -> CMD; creature\basilisk\basilisk.m2
+        zulFarrakZombie = { display = 6417, model = "character\\troll\\male\\trollmale_hd.m2", scale = 1, icon = "interface\\icons\\ability_creature_disease_04" }, -- CDI -> CMD; character\troll\male\trollmale_hd.m2
+        zulFarrakDeadHero = { display = 6436, model = "character\\troll\\male\\trollmale_hd.m2", scale = 1.20000005, icon = "interface\\icons\\inv_sword_39" }, -- CDI -> CMD; character\troll\male\trollmale_hd.m2
+        antuSul = { display = 7353, model = "character\\troll\\male\\trollmale_hd.m2", scale = 1, icon = "interface\\icons\\spell_nature_shamanrage" }, -- CDI -> CMD; character\troll\male\trollmale_hd.m2
+        thekaTheMartyr = { display = 6696, model = "character\\troll\\male\\trollmale_hd.m2", scale = 1, icon = "interface\\icons\\inv_scarab_gold" }, -- CDI -> CMD; character\troll\male\trollmale_hd.m2
+        witchDoctorZumRah = { display = 6434, model = "character\\troll\\male\\trollmale_hd.m2", scale = 1, icon = "interface\\icons\\spell_shadow_darksummoning" }, -- CDI -> CMD; character\troll\male\trollmale_hd.m2
+        hydromancerVelratha = { display = 6685, model = "character\\troll\\female\\trollfemale_hd.m2", scale = 1, icon = "interface\\icons\\spell_frost_frostblast" }, -- CDI -> CMD; character\troll\female\trollfemale_hd.m2
+        gahzRilla = { display = 7271, model = "creature\\hydra\\hydra.m2", scale = 3, icon = "interface\\icons\\inv_hydrasbite" }, -- CDI -> CMD; creature\hydra\hydra.m2
+        nekrumGutchewer = { display = 6690, model = "character\\troll\\male\\trollmale_hd.m2", scale = 1.10000002, icon = "interface\\icons\\inv_misc_bone_orcskull_01" }, -- CDI -> CMD; character\troll\male\trollmale_hd.m2
+        shadowpriestSezzZiz = { display = 6441, model = "character\\troll\\male\\trollmale_hd.m2", scale = 1, icon = "interface\\icons\\spell_shadow_shadowworddominate" }, -- CDI -> CMD; character\troll\male\trollmale_hd.m2
+        sergeantBly = { display = 6433, model = "character\\human\\male\\humanmale_hd.m2", scale = 1, icon = "interface\\icons\\ability_defend" }, -- CDI -> CMD; character\human\male\humanmale_hd.m2
+        raven = { display = 6435, model = "character\\human\\female\\humanfemale_hd.m2", scale = 1, icon = "interface\\icons\\ability_ambush" }, -- CDI -> CMD; character\human\female\humanfemale_hd.m2
+        murtaGrimgut = { display = 6438, model = "character\\dwarf\\female\\dwarffemale_hd.m2", scale = 1, icon = "interface\\icons\\spell_holy_absolution" }, -- CDI -> CMD; character\dwarf\female\dwarffemale_hd.m2
+        ruuzlu = { display = 6687, model = "character\\troll\\male\\trollmale_hd.m2", scale = 1.20000005, icon = "interface\\icons\\inv_axe_15" }, -- CDI -> CMD; character\troll\male\trollmale_hd.m2
+        chiefUkorzSandscalp = { display = 6439, model = "character\\troll\\male\\trollmale_hd.m2", scale = 1.20000005, icon = "interface\\icons\\achievement_boss_chiefukorzsandscalp" }, -- CDI -> CMD; character\troll\male\trollmale_hd.m2
+        poisonSprite = { display = 2452, model = "creature\\grell\\grell.m2", scale = 1.14999998, icon = "interface\\icons\\spell_nature_nullifypoison" }, -- CDI -> CMD; creature\grell\grell.m2
+        barbedLasher = { display = 12347, model = "creature\\lasher\\lasher.m2", scale = 1.75, icon = "interface\\icons\\inv_misc_herb_07" }, -- CDI -> CMD; creature\lasher\lasher.m2
+        putridusSatyr = { display = 11345, model = "creature\\satyr\\satyr.m2", scale = 1.29999995, icon = "interface\\icons\\spell_shadow_demonicempathy" }, -- CDI -> CMD; creature\satyr\satyr.m2
+        celebrianDryad = { display = 11714, model = "creature\\dryad\\dryad.m2", scale = 1.14999998, icon = "interface\\icons\\inv_spear_08" }, -- CDI -> CMD; creature\dryad\dryad.m2
+        theradrimShardling = { display = 12310, model = "creature\\elementalearth\\elementalearth.m2", scale = 0.5, icon = "interface\\icons\\inv_stone_15" }, -- CDI -> CMD; creature\elementalearth\elementalearth.m2
+        noxxion = { display = 11172, model = "creature\\waterelemental\\waterelemental.m2", scale = 2, icon = "interface\\icons\\spell_nature_acid_01" }, -- CDI -> CMD; creature\waterelemental\waterelemental.m2
+        noxxiousScion = { display = 13749, model = "creature\\waterelemental\\waterelemental.m2", scale = 0.800000012, icon = "interface\\icons\\spell_nature_nullifypoison_02" }, -- CDI -> CMD; creature\waterelemental\waterelemental.m2
+        razorlash = { display = 12389, model = "creature\\lasher\\lasher.m2", scale = 2.5, icon = "interface\\icons\\inv_misc_root_02" }, -- CDI -> CMD; creature\lasher\lasher.m2
+        lordVyletongue = { display = 12334, model = "creature\\satyr\\satyr.m2", scale = 2, icon = "interface\\icons\\ability_rogue_disembowel" }, -- CDI -> CMD; creature\satyr\satyr.m2
+        celebrasTheCursed = { display = 12350, model = "creature\\keeperofthegrove\\keeperofthegrove.m2", scale = 1.29999995, icon = "interface\\icons\\spell_nature_regeneration_02" }, -- CDI -> CMD; creature\keeperofthegrove\keeperofthegrove.m2
+        celebras = { display = 13715, model = "creature\\keeperofthegrove\\keeperofthegrove.m2", scale = 1.29999995, icon = "interface\\icons\\spell_nature_regeneration_02" }, -- CDI -> CMD; creature\keeperofthegrove\keeperofthegrove.m2
+        landslide = { display = 12293, model = "creature\\mountaingiant\\mountaingiant.m2", scale = 1.60000002, icon = "interface\\icons\\inv_misc_gem_amethyst_03" }, -- CDI -> CMD; creature\mountaingiant\mountaingiant.m2
+        tinkererGizlock = { display = 7125, model = "character\\goblin\\male\\goblinmale.m2", scale = 1, icon = "interface\\icons\\inv_gizmo_03" }, -- CDI -> CMD; character\goblin\male\goblinmale.m2
+        rotgrip = { display = 13589, model = "creature\\crocodile\\crocodile.m2", scale = 3, icon = "interface\\icons\\inv_misc_monsterscales_13" }, -- CDI -> CMD; creature\crocodile\crocodile.m2
+        princessTheradras = { display = 12292, model = "creature\\tharazun\\tharazun.m2", scale = 2, icon = "interface\\icons\\achievement_boss_princesstheradras" }, -- CDI -> CMD; creature\tharazun\tharazun.m2
         earthElemental = { display = 69, model = "creature\\elementalearth\\elementalearth.m2", scale = 1, icon = "interface\\icons\\spell_nature_earthelemental_totem" }, -- CDI -> CMD; creature\elementalearth\elementalearth.m2
         airElemental = { display = 5187, model = "creature\\airelemental\\airelemental.m2", scale = 1, icon = "interface\\icons\\spell_nature_invisibilitytotem" }, -- CDI -> CMD; creature\airelemental\airelemental.m2
         skeleton = { display = 158, model = "creature\\skeleton\\skeleton.m2", scale = 1, icon = "interface\\icons\\spell_shadow_raisedead" }, -- CDI -> CMD; creature\skeleton\skeleton.m2
@@ -792,6 +828,45 @@ ns.AssetIds = {
         shadowforgeDigger = "interface\\icons\\inv_pick_03", -- CASC file 134709
         amnennarPhylactery = "interface\\icons\\inv_misc_rune_07", -- CASC file 134420
         platesOfUldaman = "interface\\icons\\inv_misc_stonetablet_11", -- CASC file 134465
+        zulFarrak = "interface\\icons\\achievement_character_troll_male", -- CASC file 236456
+        maraudon = "interface\\icons\\inv_misc_gem_amethyst_01", -- CASC file 134074
+        sandfuryAxeThrower = "interface\\icons\\inv_throwingaxe_03", -- CASC file 135421
+        sandfuryBloodDrinker = "interface\\icons\\spell_shadow_soulleech_1", -- CASC file 136212
+        sandfuryShadowhunter = "interface\\icons\\ability_hunter_aimedshot", -- CASC file 132157
+        sandfurySoulEater = "interface\\icons\\spell_shadow_soulleech_2", -- CASC file 136213
+        sandfuryWitchDoctor = "interface\\icons\\spell_nature_regenerate", -- CASC file 136077
+        sandfuryExecutioner = "interface\\icons\\inv_axe_10", -- CASC file 132401
+        sulLithuzSandcrawler = "interface\\icons\\inv_misc_monsterscales_05", -- CASC file 134307
+        zulFarrakZombie = "interface\\icons\\ability_creature_disease_04", -- CASC file 132101
+        zulFarrakDeadHero = "interface\\icons\\inv_sword_39", -- CASC file 135349
+        antuSul = "interface\\icons\\spell_nature_shamanrage", -- CASC file 136088
+        thekaTheMartyr = "interface\\icons\\inv_scarab_gold", -- CASC file 134933
+        witchDoctorZumRah = "interface\\icons\\spell_shadow_darksummoning", -- CASC file 136142
+        hydromancerVelratha = "interface\\icons\\spell_frost_frostblast", -- CASC file 135844
+        gahzrilla = "interface\\icons\\inv_hydrasbite", -- CASC file 2065587
+        malletOfZulFarrak = "interface\\icons\\inv_misc_1h_orcclansmallet_a_01", -- CASC file 1059111
+        nekrumGutchewer = "interface\\icons\\inv_misc_bone_orcskull_01", -- CASC file 133731
+        shadowpriestSezzZiz = "interface\\icons\\spell_shadow_shadowworddominate", -- CASC file 136206
+        sergeantBly = "interface\\icons\\ability_defend", -- CASC file 132110
+        raven = "interface\\icons\\ability_ambush", -- CASC file 132089
+        murtaGrimgut = "interface\\icons\\spell_holy_absolution", -- CASC file 135868
+        ruuzlu = "interface\\icons\\inv_axe_15", -- CASC file 132406
+        chiefUkorzSandscalp = "interface\\icons\\achievement_boss_chiefukorzsandscalp", -- CASC file 236406
+        poisonSprite = "interface\\icons\\spell_nature_nullifypoison", -- CASC file 136067
+        barbedLasher = "interface\\icons\\inv_misc_herb_07", -- CASC file 134187
+        putridusSatyr = "interface\\icons\\spell_shadow_demonicempathy", -- CASC file 237561
+        celebrianDryad = "interface\\icons\\inv_spear_08", -- CASC file 135131
+        theradrimShardling = "interface\\icons\\inv_stone_15", -- CASC file 135241
+        noxxion = "interface\\icons\\spell_nature_acid_01", -- CASC file 136007
+        noxxiousScion = "interface\\icons\\spell_nature_nullifypoison_02", -- CASC file 136068
+        razorlash = "interface\\icons\\inv_misc_root_02", -- CASC file 134413
+        lordVyletongue = "interface\\icons\\ability_rogue_disembowel", -- CASC file 132287
+        celebras = "interface\\icons\\spell_nature_regeneration_02", -- CASC file 136079
+        landslide = "interface\\icons\\inv_misc_gem_amethyst_03", -- CASC file 134076
+        tinkererGizlock = "interface\\icons\\inv_gizmo_03", -- CASC file 132997
+        rotgrip = "interface\\icons\\inv_misc_monsterscales_13", -- CASC file 134315
+        princessTheradras = "interface\\icons\\achievement_boss_princesstheradras", -- CASC file 236432
+        gemshardHeart = "interface\\icons\\inv_misc_gem_amethyst_02", -- CASC file 134075
     },
     textures = {
         dialogBorder = "interface\\dialogframe\\ui-dialogbox-border", -- CASC file 131072

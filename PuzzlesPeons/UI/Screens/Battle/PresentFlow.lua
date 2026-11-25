@@ -242,6 +242,13 @@ function Present.floorStart(ev, seq)
     refreshTeamHp(false)
     local boss
     for _, e in ipairs(vm.enemies) do if e.boss then boss = e end end
+    -- #91: a floor with its own banner (Zul'Farrak's stairs and Bly's double-cross) shows it in place of "BOSS".
+    local spec = def and def.floors and def.floors[ev.floor]
+    if type(spec) == "table" and spec.banner then
+      banner(spec.banner.title, spec.banner.text or "", 1, 0.62, 0.3, 0.7 + 0.9 * k)
+      play("bossWarn")
+      boss = nil
+    end
     if boss then
       if bossFloor then
         -- The boss steps in with a short shake as it lands.
@@ -261,10 +268,19 @@ function Present.reinforcements(ev, seq)
   seq:Add(function(instant)
     if instant then return end
     local vm = S.vm
-    for _, entry in ipairs(ev.joined) do vm.enemies[entry.slot] = deepCopy(entry.enemy) end
+    for _, entry in ipairs(ev.joined) do
+      vm.enemies[entry.slot] = deepCopy(entry.enemy)
+      -- #91: a stairs wave takes a fallen troll's slot; the slot reloads its model even for the same key.
+      if S.slots[entry.slot] then S.slots[entry.slot].modelKey = nil end
+    end
     layoutEnemies(false)
     local name = ev.joined[1].enemy.name
-    if ev.gold then
+    local title, sub, col, cue -- #91: the stairs and the Mallet (Battle/Endgame.lua)
+    if BU.reinforcementBanner then title, sub, col, cue = BU.reinforcementBanner(ev) end
+    if title then
+      banner(title, sub, col[1], col[2], col[3], hold, "board")
+      play(cue)
+    elseif ev.gold then
       banner("The gong rings!", name .. "  +" .. fmtInt(ev.gold) .. " gold", 1, 0.78, 0.32, hold, "board")
       play("razorfenGong")
     elseif ev.gong then

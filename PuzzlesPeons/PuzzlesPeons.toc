@@ -50,6 +50,8 @@ Core\Daily.lua
 Core\Zones.lua
 Core\Events.lua
 Core\Ledger.lua
+# #91: allies and the corrupted waters (Zul'Farrak and Maraudon)
+Core\Allies.lua
 # #81: the "Next:" line's priority table, and when each system first shows (with the away page's lines)
 Core\Goals.lua
 Core\Onboarding.lua
@@ -80,6 +82,7 @@ Content\Events.lua
 Content\TeamBadges.lua
 Content\Evolutions.lua
 Content\DownsUldaman.lua
+Content\ZulFarrakMaraudon.lua
 Content\EvolutionSkills.lua
 Content\Shop.lua
 Content\Quartermaster.lua
@@ -172,6 +175,7 @@ UI\Screens\Battle\Present.lua
 UI\Screens\Battle\PresentFlow.lua
 UI\Screens\Battle\Naralex.lua
 UI\Screens\Battle\Scarlet.lua
+UI\Screens\Battle\Endgame.lua
 UI\Screens\Battle\Board.lua
 UI\Screens\Battle\Continue.lua
 UI\Screens\Battle\Screen.lua

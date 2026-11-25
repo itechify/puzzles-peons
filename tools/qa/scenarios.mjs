@@ -57,6 +57,8 @@ const REQUIRED = [
   'enemyEnters', 'enemyAction:revive',
   // #86: the gong and the Titan guardians join an ongoing fight.
   'reinforcements',
+  // #91 (scenario "zf91"): Bly's crew strikes, Maraudon's water seeps, Celebras is redeemed and heals.
+  'allyStrike', 'watersSeep', 'redeemed', 'allyHeal',
 ];
 
 // Orthogonal paths: each must reach the core exactly as dragged.
@@ -11217,6 +11219,120 @@ const downsUldamanScenario = (ctx, scale) => {
 };
 scenario('downs86', 'the v13 chain repair, gong bonus and both guardians through battle presentation', (ctx) => downsUldamanScenario(ctx, 1));
 scenario('downs86Small', 'the same at UI scale 0.64', (ctx) => downsUldamanScenario(ctx, 0.64));
+
+// #91: Zul'Farrak and Maraudon through the real UI. A veteran past Uldaman finds Zul'Farrak open with nothing granted; the
+// stairs show Bly's crew and a wave coming down into a fallen troll's place (kept over a /reload); a kill brings the Mallet's
+// Gahz'rilla; Maraudon's water seeps Poison into the board; killing Celebras redeems him, clears the Poison and heals.
+const zfMaraudonScenario = (ctx, scale) => {
+  const qa = ctx.make({ seed: 9101, uiScale: scale, anim: 'minimal' });
+  qa.chooseStarter('murloc');
+  const H = 'PP_PROBE.screens.home';
+  const S = 'PP_NS.Screens.battle._state()';
+  const pres = (k) => qa.coverage().pres[k] || 0;
+  qa.lua1(`local ns, p = PP_NS, PuzzlesPeonsDB.profile
+    for _, k in ipairs(ns.DungeonOrder) do
+      if k == "zul_farrak" then break end
+      p.dungeons[k] = { unlocked = true, clears = 1, best = 12 }
+      PP_PROBE.clearStages(k)
+    end
+    p.tutorial.drag, p.tutorial.helperHint = true, true
+    return 1`);
+  const balance = qa.lua1('return PP_NS.Economy.balance(PuzzlesPeonsDB)');
+  qa.reload(cov); qa.open(); qa.settle();
+  qa.check(qa.lua1('return PuzzlesPeonsDB.version') === 13, 'no save version bump');
+  qa.check(qa.lua1('return PP_NS.Economy.balance(PuzzlesPeonsDB)') === balance, 'the repair grants no Candles');
+  qa.check(qa.lua1('return PuzzlesPeonsDB.profile.dungeons.maraudon == nil') === true, "Maraudon waits for Zul'Farrak");
+  const cell = qa.homeCell('zul_farrak');
+  qa.check(cell > 0, "a veteran past Uldaman can enter Zul'Farrak");
+  qa.clickRegion(`${H}.list.cells[${cell}].stagesChip`, "Zul'Farrak stages");
+  qa.check(qa.lua1(`return ${H}.stagePanel.rows[1].stage.key`) === 'basilisk_pit', 'the first stage is The Basilisk Pit');
+  qa.check(qa.lua1(`return ${H}.stagePanel.rows[2].start.label:GetText()`) === 'Locked', 'the next stage waits for a clear');
+  qa.clickRegion(`${H}.stagePanel.rows[1].start`, 'The Basilisk Pit Start');
+  qa.settle();
+  qa.check(qa.lua1('return PuzzlesPeonsDB.run.stage') === 'basilisk_pit', 'the row starts The Basilisk Pit');
+  abandonRun(qa);
+  qa.leaveResults('Continue');
+
+  const onFloor = (dungeon, floor, extra = '') => {
+    qa.lua1(`local ns, p = PP_NS, PuzzlesPeonsDB.profile
+      p.dungeons.${dungeon} = p.dungeons.${dungeon} or { unlocked = true, clears = 0 }
+      p.dungeons.${dungeon}.unlocked = true
+      PP_PROBE.clearStages("${dungeon}")
+      local r = assert(ns.Game.startRun(ns.db, "${dungeon}", 91))
+      r.floor = ${floor}; ns.Run.spawnFloor(r, ns.RNG.new(91), {}, r.firstClear)
+      r.hp, r.maxHp = 90000, 90000 -- short enough for the Results recap line
+      for _, e in ipairs(r.enemies) do e.cd = 99 end
+      ${extra}
+      ns.UI.Show("battle"); return 1`);
+    qa.settle();
+  };
+  const noMatch = (where) => {
+    qa.lua1(`local ns, r = PP_NS, PuzzlesPeonsDB.run
+      r.board = ns.Board.fromRows({"FINLDH", "DHLNFI", "LFHDIN", "INDHLF", "NDIFHL"}); r.status.noSkyfall = { turns = 1 }
+      for _, e in ipairs(r.enemies) do if not e.dead then e.cd = 99 end end
+      ns.Screens.battle._sync(false); return 1`);
+    exactDrag(qa, [1, 2], where);
+  };
+
+  // The stairs.
+  onFloor('zul_farrak', 5);
+  qa.check(qa.lua1(`return ${S}.slots[1].modelKey == "sandfury_axe_thrower" and ${S}.slots[2].modelKey == "sandfury_blood_drinker" and not ${S}.slots[3]:IsShown()`) === true,
+    'the stairs open on the first wave');
+  qa.check(qa.lua1(`return PP_NS.BattleUI.allyKey(${S}.vm)`) === 'bly_crew', "Bly's crew fights on the stairs");
+  const strikes = pres('allyStrike');
+  noMatch('a move on the stairs');
+  qa.check(pres('allyStrike') > strikes, "Bly's crew strikes after the move");
+  qa.lua1(`local ns, r = PP_NS, PuzzlesPeonsDB.run
+    r.enemies[1].hp, r.enemies[1].dead, r.enemies[1].intent = 0, true, nil
+    for _, e in ipairs(r.enemies) do e.joined = r.turn - 2 end
+    ns.Screens.battle._sync(false); return 1`);
+  const waves = pres('reinforcements');
+  noMatch('the next wave');
+  qa.check(pres('reinforcements') > waves, 'the wave arrival played');
+  qa.check(qa.lua1(`return ${S}.slots[1]:IsVisible() and ${S}.slots[1].modelKey`) === 'sandfury_witch_doctor', "a newcomer takes the fallen troll's place");
+  qa.check(qa.lua1(`return ${S}.slots[3]:IsVisible() and ${S}.slots[3].modelKey`) === 'sandfury_shadowhunter', 'the other fills the free place');
+  qa.reload(cov); qa.open(); qa.settle();
+  qa.check(qa.lua1(`return ${S}.slots[3].modelKey`) === 'sandfury_shadowhunter', 'the wave is still there after a reload');
+  abandonRun(qa);
+  qa.leaveResults('Continue');
+
+  // The Mallet.
+  onFloor('zul_farrak', 4, `r.enemies[1].hp, r.enemies[1].def = 1, 0
+    r.board = ns.Board.fromRows({"IIFIIL", "DHINFL", "LFHDIN", "INDHLF", "NDIFHL"}); r.status.noSkyfall = { turns = 1 }`);
+  qa.check(qa.lua1(`return ${S}.slots[1].modelKey == "hydromancer_velratha" and not ${S}.slots[2]:IsShown()`) === true, 'Velratha guards the pool alone');
+  exactDrag(qa, [9, 3], 'Velratha falls');
+  qa.check(qa.lua1(`return ${S}.slots[2]:IsVisible() and ${S}.slots[2].modelKey`) === 'gahz_rilla', "the Mallet brings Gahz'rilla");
+  qa.check(qa.lua1('return PuzzlesPeonsDB.run.floor') === 4, 'the floor goes on');
+  abandonRun(qa);
+  qa.leaveResults('Continue');
+
+  // Maraudon: the water, then Celebras.
+  qa.lua1('PuzzlesPeonsDB.profile.dungeons.zul_farrak.clears = 1; return 1');
+  onFloor('maraudon', 1);
+  const seeps = pres('watersSeep');
+  noMatch('a move in Maraudon');
+  qa.check(pres('watersSeep') > seeps, 'the water seeps into the board');
+  qa.check(qa.lua1('return PP_NS.Board.counts(PuzzlesPeonsDB.run.board).poison or 0') >= 1, 'a Poison orb is on the board');
+  qa.check(modelBoard(qa) === viewBoard(qa), 'the board view matches the model after the seep');
+  abandonRun(qa);
+  qa.leaveResults('Continue');
+  onFloor('maraudon', 4, `r.enemies[1].hp, r.enemies[1].def = 1, 0
+    r.board = ns.Board.fromRows({"IIFIIL", "DHINPL", "LFHDIN", "INDHLP", "NDIFHL"}); r.status.noSkyfall = { turns = 1 }`);
+  const redeemed = pres('redeemed');
+  exactDrag(qa, [9, 3], 'Celebras falls');
+  qa.check(pres('redeemed') > redeemed, 'the redemption played');
+  qa.check(qa.lua1('return PuzzlesPeonsDB.run.ally') === 'celebras', 'Celebras is with the team');
+  qa.check(qa.lua1('return PuzzlesPeonsDB.run.floor') === 5, 'the floor cleared');
+  qa.check(qa.lua1('return PP_NS.Board.counts(PuzzlesPeonsDB.run.board).poison == nil') === true, 'no Poison left on the board');
+  qa.lua1('local r = PuzzlesPeonsDB.run; r.hp = math.floor(r.maxHp / 2); PP_NS.Screens.battle._sync(false); return 1');
+  const heals = pres('allyHeal');
+  noMatch('a move with Celebras');
+  qa.check(pres('allyHeal') > heals, 'Celebras heals after the move');
+  qa.check(qa.lua1('return PP_NS.Board.counts(PuzzlesPeonsDB.run.board).poison == nil') === true, 'the water runs clean');
+  qa.checkIdle('Maraudon with Celebras');
+};
+scenario('zf91', "ZUL'FARRAK AND MARAUDON (#91): the chain repair, the stairs' waves with Bly's crew over a /reload, the Mallet, the poisoned water and Celebras redeemed", (ctx) => zfMaraudonScenario(ctx, 1));
+scenario('zf91Small', 'the same at UI scale 0.64', (ctx) => zfMaraudonScenario(ctx, 0.64));
 
 // ---- Wave 9, Tomes of Knowledge (#87) through the real UI: Team's Upgrades opens the Tomes panel; a bench creature is fed one
 // tome and then as many as it can use through the buttons, a creature at its cap refuses, the Scribe turns essences into a Minor

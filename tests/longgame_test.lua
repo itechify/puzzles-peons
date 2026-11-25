@@ -43,10 +43,12 @@ T.test("the 4-star tier: the boss recruits' forms and the top evolutions, cap 50
   for key, c in pairs(ns.Creatures) do if c.rarity == 4 then four[#four + 1] = key end end
   table.sort(four)
   T.eq(four, { "amnennar_ascended", "archaedas_ascended", "edwin_vancleef_ascended", "electrocutioner_6000_ascended",
+    "gahz_rilla_ascended", -- #91: Zul'Farrak's
     "gelihast_ascended", "ghamoo_ra_ascended", -- #86: the Downs' and Uldaman's
     "grand_commander_mograine", "grand_inquisitor_whitemane", -- #85: the Scarlet Cathedral's pair
     "hogger_ascended", "kobold_candlekeeper", "mekgineer_thermaplugg_ascended", "murloc_tidecaller", "packleader_nandos",
-    "peon_foreman", "rhahkzor_ascended" })
+    "peon_foreman", "princess_theradras_ascended", -- #91: Maraudon's
+    "rhahkzor_ascended" })
   for _, key in ipairs(four) do
     T.eq(P.maxLevel(key), 50, key)
     T.eq(ns.Latent.slots({ key = key }), 6, key)

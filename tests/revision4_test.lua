@@ -91,7 +91,8 @@ T.test("content: every dungeon has a Heroic version with the DESIGN numbers and 
     blackfathom = "tide", gnomeregan = "fallout", ragefire = "restless", stockade = "bloodmoon",
     wailing_caverns = "fog", razorfen_kraul = "bloodmoon", -- #76, #77
     scarlet_graveyard = "restless", scarlet_library = "fog", scarlet_armory = "bloodmoon", scarlet_cathedral = "zealous", -- #85
-    razorfen_downs = "fallout", uldaman = "earlyGuardians" } -- #86
+    razorfen_downs = "fallout", uldaman = "earlyGuardians", -- #86
+    zul_farrak = "scorched", maraudon = "foulWaters" } -- #91
   for _, d in ipairs(chainOrder()) do
     local h = ns.Dungeons[d].heroic
     T.ok(type(h) == "table", d)

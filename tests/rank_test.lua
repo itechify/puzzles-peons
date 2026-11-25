@@ -206,6 +206,7 @@ T.test("the rank milestones pay the 11 one-time Candles DESIGN.md counts", funct
   -- #67's daily Candles, #68's Feats and the zones (#70's, and #77's Durotar and the Barrens), #85's 35 (the Scarlet
   -- Monastery: four first clears, sixteen medals, seven lead-up stages) and #86's 20 (Razorfen Downs and Uldaman: two first
   -- clears, eight medals, six lead-up stages).
+  -- #91 adds 20 like #86 (Zul'Farrak and Maraudon).
   T.eq(tonumber(text:match("hold (%d+) Candles once")),
-    71 + 19 + 10 + 10 + 35 + 20 + ns.Daily.oneTimeCandles() + ns.Feats.candleTotal() + ns.Zones.oneTimeCandles())
+    71 + 19 + 10 + 10 + 35 + 20 + 20 + ns.Daily.oneTimeCandles() + ns.Feats.candleTotal() + ns.Zones.oneTimeCandles())
 end)

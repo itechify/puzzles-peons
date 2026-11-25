@@ -63,7 +63,7 @@ T.test("#86: the final main stage stays a Next and replay goal until won", funct
   local db = newDb()
   local p = db.profile
   for _, key in ipairs(ns.DungeonOrder) do
-    if key == "proving_grounds" then break end
+    if key == "zul_farrak" then break end -- #91: Uldaman opens Zul'Farrak; Maraudon ends the chain now
     p.dungeons[key] = { unlocked = true, clears = key == "uldaman" and 0 or 1 }
     Stages.markCleared(p.dungeons[key], key)
   end
@@ -77,9 +77,9 @@ T.test("#86: the final main stage stays a Next and replay goal until won", funct
   for _, entry in pairs(p.collection) do entry.level = 40 end
   local nextGoal = Game.nextGoal(db)
   T.eq(nextGoal.target, "uldaman")
-  T.eq(nextGoal.text, "Clear Uldaman.")
+  T.eq(nextGoal.text, "Clear Uldaman to open Zul'Farrak.")
   p.dungeons.uldaman.clears = 1
-  T.eq(ns.Goals.context(db).frontier, nil)
+  T.eq(ns.Goals.context(db).frontier.unlocks, "zul_farrak")
 end)
 
 T.test("#86: only main wins open the next dungeon, each boss trophy evolves with the four-star caps", function()
