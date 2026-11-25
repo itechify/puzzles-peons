@@ -9871,11 +9871,13 @@ const dailyScenario = (ctx, scale) => {
     qa.w.setServerTime(at - 30);
     toHome(qa);
     const before = DAILY_TITLES[(wd + 5) % 7];
-    qa.check(bannerTitle().startsWith(before), `${key}: before the reset the banner still shows ${before} (${bannerTitle()})`);
+    // #93: Shadowfang is cleared here, so the tournament card takes half the row and the daily goes by its short name.
+    const named = (title) => bannerTitle().startsWith(title) || bannerTitle().startsWith(qa.lua1(`for _, d in pairs(PP_NS.DailyDungeons) do if d.title == "${title.replace(/"/g, '\\"')}" then return d.short or d.title end end`) || title);
+    qa.check(named(before), `${key}: before the reset the banner still shows ${before} (${bannerTitle()})`);
     qa.check(bannerLeft() === 'under a minute left', `${key}: seconds before the reset (${bannerLeft()})`);
     qa.w.setServerTime(at + 1);   // the clock jumps; the banner wakes when its last minute runs out (30.5 s)
     qa.advance(31000);
-    qa.check(bannerTitle().startsWith(DAILY_TITLES[wd - 1]), `${key} arrives at the reset on its own (${bannerTitle()})`);
+    qa.check(named(DAILY_TITLES[wd - 1]), `${key} arrives at the reset on its own (${bannerTitle()})`);
     qa.check(bannerLeft() === '23h 59m left', `${key}: a fresh day (${bannerLeft()})`);
     qa.check(fits(`${B}.title`), `${key}: the banner title fits`);
     openPanel();
