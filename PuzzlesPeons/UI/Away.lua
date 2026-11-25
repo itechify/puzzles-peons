@@ -18,7 +18,7 @@ AW.AUTO = true
 
 local PANEL_W = 360
 local ROW_H, ROW_GAP = 40, 4
-local MAX_ROWS = 9
+local MAX_ROWS = 10 -- wave 8: the caps line makes ten kinds
 local BUTTON_W = 58
 local LEVEL = 31   -- the Ledger's level and one more: it shows first
 
@@ -30,10 +30,11 @@ local ACTIONS = {
   bounties = { label = "Open", tip = "Close this page and open the Bounty Board." },
   feats = { label = "Open", tip = "Close this page and open your Feats." },
   quartermaster = { label = "Open", tip = "Close this page and open the Quartermaster." },
+  team = { label = "Open", tip = "Close this page and open your team." }, -- wave 8: the caps line
 }
 local ICONS = {
   dungeons = "camp", zones = "camp", stages = "medalCleared", daily = "chest", bounties = "contract", feats = "medalHeroic",
-  ledger = "innkeeper", event = "heroic", quartermaster = "gold",
+  ledger = "innkeeper", event = "heroic", quartermaster = "gold", caps = "xp",
 }
 
 local function key() return "away_" .. ((ns.Onboarding and ns.Onboarding.AWAY) or "") end
@@ -173,6 +174,8 @@ function AW.Follow(line)
     UI.Show("bounties", a == "feats" and "feats" or "weekly")
   elseif a == "quartermaster" then
     UI.Show("recruit", "quartermaster")
+  elseif a == "team" then
+    UI.Show("team")
   else
     UI.Show("home")
     local h = ns.HomeUI and ns.HomeUI.frame

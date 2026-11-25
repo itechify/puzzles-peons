@@ -272,6 +272,14 @@ Save.MIGRATIONS = {
       end
     end
     if type(p.adventurerRank) == "table" then ns.Rank.convertV12(p.adventurerRank) end
+    -- Wave 8: a played save gets two one-time markers. restWelcome is one Rested run (Rank.repair adds it and clears the
+    -- marker, so it is paid once whatever the save's rank record looks like). tutorial.news_caps stays: the away page
+    -- (Onboarding.away) tells this save that the caps rose, and a save born on v13 never has it.
+    if p.starter ~= nil then
+      p.restWelcome = true
+      if type(p.tutorial) ~= "table" then p.tutorial = {} end
+      p.tutorial.news_caps = true
+    end
   end,
 }
 

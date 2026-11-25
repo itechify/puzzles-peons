@@ -33,6 +33,9 @@ local GRID_Y = TITLE_Y - 18
 local CELL, CELL_GAP_X, CELL_GAP_Y = 44, 9, 3   -- two rows leave room for assist sockets and the saved-team hint
 local GRID_COLS, GRID_ROWS = 7, 2
 local GRID_H = CELL * GRID_ROWS + CELL_GAP_Y * (GRID_ROWS - 1)
+-- Wave 8: "Train x5" and "Train to max" on the Train line's row; the line's text keeps the rest of the width.
+local BULK_H, BULK_FIVE_W, BULK_MAX_W, BULK_GAP = 16, 56, 76, 4
+local BULK_W = BULK_FIVE_W + BULK_GAP + BULK_MAX_W + 6
 
 local fmtInt = Util.fmtInt
 local function fmt(n) return Util.fmtThousands(n or 0) end
@@ -181,7 +184,21 @@ local function createDetail(f)
   d.trainLine:SetPoint("TOPLEFT", PADX, -200)
   d.trainLine:SetJustifyH("LEFT")
   d.trainLine:SetWidth(FULL)
+  d.trainLine.fullWidth = FULL
   if d.trainLine.SetWordWrap then d.trainLine:SetWordWrap(false) end
+  -- Wave 8 (#80's Game.trainLevels): bulk Training on the Train line's row, right-aligned. One commit each; the quote
+  -- (Game.trainQuote) is in the tooltip. They show only while the creature can still train.
+  local function bulk(text, width, n)
+    local b = W.Button(d, { text = text, width = width, height = BULK_H, font = "small",
+      onClick = function() f:TrainBulk(n) end,
+      onBlocked = function(_, reason) if reason then f.message:Say(reason) end end })
+    b.count = n
+    return b
+  end
+  d.trainMax = bulk("Train to max", BULK_MAX_W, nil)
+  d.trainMax:SetPoint("LEFT", d.trainLine, "LEFT", FULL - BULK_MAX_W, 0)
+  d.trainFive = bulk("Train x5", BULK_FIVE_W, 5)
+  d.trainFive:SetPoint("RIGHT", d.trainMax, "LEFT", -BULK_GAP, 0)
   d.evolveLine = W.Text(d, "small", nil, "text")
   d.evolveLine:SetPoint("TOPLEFT", PADX, -214)
   d.evolveLine:SetJustifyH("LEFT")
@@ -212,7 +229,7 @@ local function createDetail(f)
 
   d.parts = { d.portrait, d.latent, d.name, d.kind, d.awaken, d.level, d.xp, d.stats, d.flavor, d.activeName, d.skillHit, d.activeText,
               d.leaderName, d.leaderNote, d.leaderText, d.trainLine, d.evolveLine,
-              d.setLeader, d.addRemove, d.train, d.evolve }
+              d.setLeader, d.addRemove, d.train, d.evolve, d.trainFive, d.trainMax }
 
   return d
 end
@@ -255,6 +272,34 @@ local function flowDetail(d)
   place(d.trainLine)
   y = y - 1
   place(d.evolveLine)
+end
+
+-- Wave 8: a bulk Train button from its quote (UI.Data.trainBulk): the levels and gold in its tooltip, off with the
+-- reason when not even one level is paid for. "Train x5" asks for 5, "Train to max" for every level to the cap.
+local function setBulk(b, q, entry, cap)
+  if not q then return end
+  local title = b.count and ("Train x" .. fmtInt(b.count)) or "Train to max"
+  local tip = {}
+  if (q.levels or 0) >= 1 then
+    local span = "Lv " .. fmtInt(q.from) .. " -> " .. fmtInt(q.to) .. " for " .. fmt(q.cost) .. " gold."
+    local want = b.count and math.min(b.count, q.max or b.count) or q.max
+    if q.levels < (want or q.levels) then
+      tip[1] = "Your gold covers " .. fmtInt(q.levels) .. " of " .. fmtInt(want) .. (want == 1 and " level" or " levels") ..
+        (b.count and "" or (" to the cap of " .. fmtInt(cap))) .. ": " .. span
+    elseif b.count and (q.max or b.count) < b.count then
+      tip[1] = "Only " .. fmtInt(q.levels) .. (q.levels == 1 and " level is" or " levels are") .. " left to the cap of " ..
+        fmtInt(cap) .. ": " .. span
+    else
+      tip[1] = "Gain " .. fmtInt(q.levels) .. (q.levels == 1 and " level" or " levels") .. " right away: " .. span
+    end
+    if q.catchUp then tip[#tip + 1] = { "Some levels are at the catch-up price.", "good" } end
+    tip[#tip + 1] = { "Each level costs the same as a single Train.", "dim" }
+  else
+    tip[1] = b.count and "Gain up to 5 levels at once for gold." or ("Train to the cap of " .. fmtInt(cap) .. " at once.")
+  end
+  tip[#tip + 1] = { "You have " .. fmt(UI.Data.gold()) .. " gold.", "dim" }
+  b:SetTip(title, tip)
+  b:SetOn(q.can, q.reason)
 end
 
 local function updateDetail(f, animateXp)
@@ -413,10 +458,28 @@ local function updateDetail(f, animateXp)
     tip[#tip + 1] = { "You have " .. fmt(D.gold()) .. " gold.", "dim" }
     d.train:SetTip("Train", tip)
     d.train:SetOn(train.can, train.reason)
-    d.trainLine:SetText(Theme.Paint("gold", "Train: ") .. Theme.Paint(train.can and "text" or "bad", fmt(train.cost) .. " gold") ..
-      -- One line, no wrap: with the catch-up note the levels are left to the button's tooltip.
-      (train.catchUp and (Theme.Paint("good", " (catch-up price)") .. "  for  " .. gains) or ("  for  " .. result)))
+    -- Wave 8: the bulk buttons, then the line in the width they leave.
+    local five, max = D.trainBulk and D.trainBulk(entry.uid, 5), D.trainBulk and D.trainBulk(entry.uid, nil)
+    local bulkOn = five ~= nil and max ~= nil
+    setBulk(d.trainFive, five, entry, maxLevel)
+    setBulk(d.trainMax, max, entry, maxLevel)
+    d.trainFive:SetShown(bulkOn)
+    d.trainMax:SetShown(bulkOn)
+    local width = bulkOn and (d.trainLine.fullWidth - BULK_W) or d.trainLine.fullWidth
+    d.trainLine:SetWidth(width)
+    -- One line, no wrap: the longest form that fits. The catch-up note always stays; the levels are in the tooltip.
+    local head = Theme.Paint("gold", "Train: ") .. Theme.Paint(train.can and "text" or "bad", fmt(train.cost) .. " gold")
+    local forms = train.catchUp and { head .. Theme.Paint("good", " (catch-up price)") .. "  for  " .. gains,
+        head .. Theme.Paint("good", " (catch-up price)") }
+      or { head .. "  for  " .. result, head .. "  for  " .. gains, head .. " a level" }
+    for i, text in ipairs(forms) do
+      d.trainLine:SetText(text)
+      if i == #forms or (d.trainLine:GetStringWidth() or 0) <= width then break end
+    end
   else
+    d.trainFive:Hide()
+    d.trainMax:Hide()
+    d.trainLine:SetWidth(d.trainLine.fullWidth)
     d.train:SetLabel("Train")
     -- #80 (shared file, #83's block): at the cap, the Train line names what gold buys next (Game.capSinks: the limit
     -- break and what it needs, then plus points), so the sink is in view when Train closes.
@@ -858,6 +921,23 @@ local function create(parent)
     if self:Act(nil, "train", entry.uid) then
       W.Sound("levelup")
       self.message:Say(name .. " reached level " .. fmtInt(entry.level or 1) .. ".", "good")
+    end
+    self:Refresh(true)
+  end
+
+  -- Wave 8: "Train x5" (n = 5) and "Train to max" (n = nil): one core commit (Game.trainLevels) for what n single
+  -- Trains would buy.
+  function f:TrainBulk(n)
+    local D = UI.Data
+    local entry = D.entry(self.selected)
+    if not entry then return end
+    self.armed = nil
+    local name, from = D.name(entry.key), entry.level or 1
+    if self:Act(nil, "trainLevels", entry.uid, n) then
+      W.Sound("levelup")
+      local gained = (entry.level or 1) - from
+      self.message:Say(name .. " reached level " .. fmtInt(entry.level or 1) .. " (" .. fmtInt(gained) ..
+        (gained == 1 and " level" or " levels") .. ").", "good")
     end
     self:Refresh(true)
   end

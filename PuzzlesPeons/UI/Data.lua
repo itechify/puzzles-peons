@@ -623,6 +623,25 @@ function D.trainCap(uid)
   return { line = line, tip = tip, reason = reason }
 end
 
+-- Wave 8: a bulk Train quote (Game.trainQuote) for Team's "Train x5" (n = 5) and "Train to max" (n = nil):
+-- { from, to, levels, cost, max, catchUp, can, reason, asked }, or nil at the cap (or without the core call). During a run
+-- the buttons stay in view but off, so the quote is { levels = 0, can = false, reason }. levels may be fewer than asked:
+-- the cap or the gold stops it; can = false when not even one level is paid for.
+function D.trainBulk(uid, n)
+  local Game, db = ns.Game, ns.db
+  if not (Game and Game.trainQuote and db) then return nil end
+  local ok, q, why = pcall(Game.trainQuote, db, uid, n)
+  if not ok then return nil end
+  if type(q) ~= "table" then
+    if why == "inRun" then return { levels = 0, cost = 0, can = false, reason = D.reason("inRun"), asked = n } end
+    return nil
+  end
+  q.asked = n
+  q.can = (q.levels or 0) >= 1
+  if not q.can then q.reason = D.reason("gold") end
+  return q
+end
+
 -- Evolution requirements, or nil when the creature has no evolution:
 -- { to, toName, needLevel, level, item, itemName, itemHave, gold, can, reason, lines = { {text, met} } }
 function D.evolve(uid, target)

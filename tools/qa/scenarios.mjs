@@ -10455,7 +10455,8 @@ scenario('longgame83', 'THE LONG GAME (#83, #80) through the real UI: a creature
     'the level and the gold moved by the quote');
   qa.clickRegion(`${T}.grid.cells[${cardOf(2)}]`, 'the trained creature');
   qa.check(qa.containing(`Level ${10 + levels} / 30`).length > 0, 'Team shows the new level against the cap of 30');
-  // Feats pay materials now.
+  // Feats pay materials now. (Wave 8: #81 opens the Bounties screen with the first Feat; one is earned here.)
+  qa.lua1('PuzzlesPeonsDB.profile.feats = { first_win = true }; PP_NS.UI.RefreshNav(); return 1');
   qa.mustClickText('Dungeons');
   qa.mustClickText('Bounties');
   qa.mustClickText('Feats');
@@ -10820,6 +10821,122 @@ const nextKindsScenario = (ctx, scale) => {
 };
 scenario('nextline81', "THE NEXT LINE'S NEW KINDS (#81): Train, an Idol, a draw and today's daily each shown, fitted and followed", (ctx) => nextKindsScenario(ctx, 1));
 scenario('nextline81Small', 'the same at UI scale 0.64', (ctx) => nextKindsScenario(ctx, 0.64));
+
+// ---- Wave 8 integration (#81 with #83): Team's bulk Train through its real buttons (one commit each, the quote in the
+// tooltip, the row clear of the line and the action row), the Next line at the cap (a limit break to spend on once the
+// chain is done; its click opens Team on it), and a save migrated from v12 by a real /reload: While you were away opens
+// on "Level caps rose", and the save holds one Rested run, once.
+const wave8Scenario = (ctx, scale) => {
+  const qa = ctx.make({ seed: 8801 + (scale === 1 ? 0 : 1), uiScale: scale, anim: 'minimal', serverTime: LEDGER_T0, away: true });
+  qa.chooseStarter('murloc');
+  qa.lua1(`local p = PuzzlesPeonsDB.profile; p.tutorial.drag = true; p.tutorial.helperHint = true
+    p.collection[1].level, p.collection[1].xp = 30, 0
+    p.collection[2].level, p.collection[2].xp = 12, 0
+    p.gold = 30000
+    return 1`);
+  toHome(qa);
+  qa.mustClickText('Team');
+  qa.advance(300);
+  const D = `${TEAMS}.detail`;
+  const cardOf = (uid) => qa.lua1(`for i, c in ipairs(${TEAMS}.grid.cells) do if c:IsVisible() and c.info and c.info.uid == ${uid} then return i end end return nil`);
+  const pick = (uid, what) => { qa.clickRegion(`${TEAMS}.grid.cells[${cardOf(uid)}]`, what); qa.unhover(); };
+  const level = (uid) => qa.lua1(`return PuzzlesPeonsDB.profile.collection[${uid}].level`);
+  const gold = () => qa.lua1('return PuzzlesPeonsDB.profile.gold');
+  const fmt = (n) => qa.lua1(`return PP_NS.Util.fmtThousands(${n})`);
+  const rowFits = () => qa.lua1(`local d = ${D}
+    local five, max, line = d.trainFive, d.trainMax, d.trainLine
+    if not (five:IsShown() and max:IsShown()) then return "hidden" end
+    if five:GetRight() > max:GetLeft() then return "five over max" end
+    if line:GetLeft() + line:GetStringWidth() > five:GetLeft() + 0.5 then return "the line runs under the buttons" end
+    if max:GetRight() > d:GetRight() - 4 then return "past the panel" end
+    if d.evolveLine:GetBottom() < d.train:GetTop() then return "the evolve line reaches the action row" end
+    return "ok"`);
+  pick(2, 'a level 12 Forager');
+  qa.check(rowFits() === 'ok', `"Train x5" and "Train to max" sit on the Train line's row (${rowFits()})`);
+  qa.check(qa.lua1(`return ${D}.trainFive.label:GetText() .. "|" .. ${D}.trainMax.label:GetText()`) === 'Train x5|Train to max', 'their labels');
+  // Train x5: the tooltip quotes the core, the click commits it.
+  const [lv, cost] = qa.lua1('local q = PP_NS.Game.trainQuote(PuzzlesPeonsDB, 2, 5); return q.levels .. ":" .. q.cost').split(':').map(Number);
+  qa.hoverRegion(`${D}.trainFive`);
+  qa.check(lv === 5 && qa.containing(`Gain 5 levels right away: Lv 12 -> 17 for ${fmt(cost)} gold.`).length > 0, `the Train x5 tooltip quotes ${fmt(cost)} gold`);
+  qa.unhover();
+  let g0 = gold();
+  qa.clickRegion(`${D}.trainFive`, 'Train x5');
+  qa.check(level(2) === 17 && gold() === g0 - cost, `Train x5: level 17 for ${cost} gold in one commit`);
+  qa.check(qa.containing('reached level 17 (5 levels).').length > 0, 'the message line says so');
+  // Train to max with gold for part of the way: the tooltip says how far, the click goes that far.
+  qa.lua1('PuzzlesPeonsDB.profile.gold = 20000; PP_NS.UI.Refresh(); return 1');
+  pick(2, 'the Forager again');
+  const q = qa.lua1('local q = PP_NS.Game.trainQuote(PuzzlesPeonsDB, 2); return q.levels .. ":" .. q.cost .. ":" .. q.to .. ":" .. q.max').split(':').map(Number);
+  qa.hoverRegion(`${D}.trainMax`);
+  qa.check(q[0] < q[3] && qa.containing(`Your gold covers ${q[0]} of ${q[3]} levels to the cap of 30: Lv 17 -> ${q[2]} for ${fmt(q[1])} gold.`).length > 0,
+    `the Train to max tooltip: ${q[0]} of ${q[3]} levels`);
+  qa.unhover();
+  g0 = gold();
+  qa.clickRegion(`${D}.trainMax`, 'Train to max');
+  qa.check(level(2) === q[2] && gold() === g0 - q[1], `Train to max: level ${q[2]} for ${q[1]} gold`);
+  // No gold: off, and a click buys nothing.
+  qa.lua1('PuzzlesPeonsDB.profile.gold = 0; PP_NS.UI.Refresh(); return 1');
+  pick(2, 'the Forager with no gold');
+  qa.check(qa.lua1(`return (${D}.trainFive:IsOn() or ${D}.trainMax:IsOn()) and 1 or 0`) === 0, 'both are off with no gold');
+  qa.clickRegion(`${D}.trainFive`, 'Train x5 with no gold');
+  qa.check(level(2) === q[2], 'and nothing is bought');
+  // At the cap: no bulk buttons.
+  pick(1, 'the leader at the cap');
+  qa.check(qa.lua1(`return (${D}.trainFive:IsShown() or ${D}.trainMax:IsShown()) and 1 or 0`) === 0, 'no bulk buttons at the cap');
+  qa.hoverSweep();
+  qa.unhover();
+  qa.checkIdle('Team with the bulk Train row');
+
+  // ---- The Next line at the cap: the chain done, the leader alone at 30 with Rime Pearls and gold for its limit break.
+  qa.lua1(`local p = PuzzlesPeonsDB.profile
+    for _, k in ipairs(PP_NS.DungeonOrder) do p.dungeons[k] = { unlocked = true, clears = 1, heroicClears = 1 }; p.medals[k] = { cleared = true } end
+    for _, k in ipairs(PP_NS.DungeonOrder) do PP_NS.Stages.markCleared(p.dungeons[k], k) end
+    p.teams[p.activeTeam] = { 1 }
+    p.items.frost_essence = 6; p.gold = 40000; p.items.idol_of_awakening = nil
+    return 1`);
+  toHome(qa);
+  const goal = qa.lua1(`local g = ${HOME}.goal; return g and (g.kind .. "|" .. tostring(g.target)) or ""`);
+  const line = plain(qa.lua1(`return ${HOME}.next:IsShown() and ${HOME}.next.text:GetText() or ""`));
+  const fits = qa.lua1(`local t = ${HOME}.next.text; return t:GetStringHeight() <= t:GetHeight() + 1 and t:GetStringWidth() <= t:GetWidth() * 2 + 1`) === true;
+  qa.check(goal === 'limitBreak|1' && line === 'Next: Limit break Murloc Tidehunter: 15,500 gold and Rime Pearl x5 raise its cap to 35.' && fits,
+    `a capped team's Next line is its limit break, never Train (${goal}: ${line})`);
+  qa.hoverRegion(`${HOME}.next`);
+  qa.check(qa.containing('The limit break is in Upgrades.').length > 0, 'its tooltip says where');
+  qa.unhover();
+  qa.clickRegion(`${HOME}.next`, 'the Next line (limit break)');
+  qa.advance(300);
+  qa.check(qa.screen() === 'team' && qa.lua1(`return ${TEAMS}.selected`) === 1, 'its click opens Team on the leader');
+
+  // ---- A save from before #83: version 12, no welcome markers, the page not seen. A /reload migrates it.
+  qa.lua1(`local p = PuzzlesPeonsDB.profile
+    PuzzlesPeonsDB.version = 12
+    p.restWelcome = nil; p.tutorial.news_caps = nil
+    p.adventurerRank.rest = 0; p.adventurerRank.awaySince = nil
+    for k in pairs(p.tutorial) do if k:find("^away_") then p.tutorial[k] = nil end end
+    return 1`);
+  qa.esc();
+  qa.reload(cov);
+  qa.open();
+  qa.mustClickText('Dungeons'); // the page waits for Home's first show; the reload reopened on Team
+  qa.advance(400);
+  const A = 'PP_NS.AwayUI.frame.panel';
+  qa.check(qa.lua1('return PP_NS.AwayUI.IsShown()') === true, 'the migrated save opens on While you were away');
+  const first = plain(qa.lua1(`return ${A}.rows[1].text:GetText()`));
+  qa.check(first === 'Level caps rose: 2-star to 30, 3-star to 40, and a new 4-star tier reaches 50.', `its first line is the caps (${first})`);
+  qa.check(qa.lua1(`local r = ${A}.rows[1]; return r.text:GetStringHeight() <= 2 * PP_NS.Theme.LINE + 2`) === true, 'in two lines');
+  qa.check(qa.lua1('return PP_NS.Rank.summary(PuzzlesPeonsDB.profile).restedRuns') === 1, 'and one Rested run is waiting');
+  qa.clickRegion(`${A}.rows[1].go`, 'Open (caps)');
+  qa.check(qa.screen() === 'team', 'Open goes to Team');
+  qa.esc();
+  qa.reload(cov);
+  qa.open();
+  qa.mustClickText('Dungeons');
+  qa.advance(400);
+  qa.check(qa.lua1('return PP_NS.AwayUI.IsShown()') === false, 'once only');
+  qa.check(qa.lua1('return PP_NS.Rank.summary(PuzzlesPeonsDB.profile).restedRuns') === 1, 'and the Rested welcome is not paid twice');
+};
+scenario('wave8', "WAVE 8 (#81 with #83): bulk Train on Team through its buttons, the Next line's limit break at the cap, and a migrated save's caps line and Rested welcome", (ctx) => wave8Scenario(ctx, 1));
+scenario('wave8Small', 'the same at UI scale 0.64', (ctx) => wave8Scenario(ctx, 0.64));
 
 const finish = () => {
   console.log('\n== coverage (presented in full / committed)');

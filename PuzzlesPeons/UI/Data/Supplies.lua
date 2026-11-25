@@ -206,7 +206,8 @@ end
 -- #81: every kind Core/Goals.lua can give (train, awaken, draw, daily, rank are new); a kind not listed here is dropped,
 -- so a source added to Goals.ORDER with a new kind needs a line here and in Home/Next.lua.
 D.GOAL_KINDS = { evolve = true, gold = true, dungeon = true, medal = true, contract = true, none = true, rank = true,
-  train = true, awaken = true, draw = true, daily = true }
+  train = true, awaken = true, draw = true, daily = true,
+  limitBreak = true, plus = true } -- wave 8: #83's sinks at the cap (Goals "atCap", Game.capSinks)
 function D.nextGoal()
   local Game, db = ns.Game, ns.db
   if not (Game and Game.nextGoal and db and db.profile) then return nil end
@@ -215,7 +216,7 @@ function D.nextGoal()
   if type(g.text) ~= "string" or g.text == "" then return nil end
   return { kind = g.kind, text = g.text, target = g.target, key = g.key, medal = g.medal, unlocks = g.unlocks,
     contract = g.contract, gold = tonumber(g.gold), ready = g.ready, dungeon = g.dungeon, heroic = g.heroic,
-    stage = g.stage, rank = g.rank, source = g.source }
+    stage = g.stage, rank = g.rank, source = g.source, cap = tonumber(g.cap) }
 end
 
 -- The advice for hard content (Shadowfang, Heroic faces) when the team's leader is not an evolved form, or

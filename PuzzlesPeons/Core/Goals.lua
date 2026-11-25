@@ -14,10 +14,12 @@ local ADDON, ns = ...
 --   1. prepare    the frontier needs the team first: the team averages under the frontier dungeon's recommended level
 --                 (its main stage's, so the lead-up stages train for the boss), or the frontier is hard content and the
 --                 leader is not evolved. Says the first fix that is open now (Goals.FIXES): evolve a team member that
---                 is ready, the leader's evolution before hard content, train, awaken. Quiet when nothing helps.
+--                 is ready, the leader's evolution before hard content, train, at the cap (a limit break, then plus
+--                 points, from Game.capSinks; wave 8), awaken. Quiet when nothing helps.
 --   2. evolve     a creature on the team can evolve now (a bench creature never is a goal).
 --   3. frontier   the next stage of an open dungeon, or the dungeon to clear to open the next.
---   4. spend      something unspent that can be spent now: Candles for a draw, Idols with a locked awakening on the team.
+--   4. spend      something unspent that can be spent now: Candles for a draw, Idols with a locked awakening on the team,
+--                 a limit break the team can pay for (wave 8; never plus points here).
 --   5. daily      today's daily is open and its first win (a Candle) is still to come.
 -- While the chain has a frontier, 4 and 5 (and everything after) do not show: the stage is the goal.
 --   6. medal      a missing medal of an open dungeon (Heroic medals are not a goal).
@@ -144,9 +146,47 @@ local function awaken(ctx)
   return nil
 end
 
--- The fixes "prepare" tries, in order. #83 may add one (a limit break at the cap) with Goals.addFix.
-Goals.FIX_ORDER = { "evolveReady", "evolvePrep", "train", "awaken" }
-Goals.FIXES = { evolveReady = evolveReady, evolvePrep = evolvePrep, train = train, awaken = awaken }
+-- At the cap (#83 and #80, wave 8): what gold buys a team member once Train has closed (Game.capSinks), when it can be
+-- paid right now. A limit break first, lowest member first; with `plus`, then a plus point for a member at its final cap
+-- (no limit break left). Never Train: a capped member has no trainCost, so "train" above already skips it.
+local function itemName(key)
+  local it = key and ns.Items and ns.Items[key]
+  return it and it.name or tostring(key)
+end
+local function capSink(ctx, plus)
+  if ctx.db.run or not ns.Game.capSinks then return nil end
+  local members = {}
+  for _, m in ipairs(ctx.team) do members[#members + 1] = m end
+  table.sort(members, function(a, b)
+    if (a.entry.level or 1) ~= (b.entry.level or 1) then return (a.entry.level or 1) < (b.entry.level or 1) end
+    return a.slot < b.slot
+  end)
+  local plusGoal
+  for _, m in ipairs(members) do
+    local sinks = ns.Game.capSinks(ctx.db, m.uid)
+    local s = sinks and sinks[1]
+    if s and s.kind == "limitBreak" and s.can then
+      return { kind = "limitBreak", target = m.uid, key = m.entry.key, gold = s.gold, item = s.item, cap = s.cap,
+        text = "Limit break " .. m.def.name .. ": " .. thousands(s.gold) .. " gold and " .. itemName(s.item) .. " x" ..
+          fmtInt(s.count) .. " raise its cap to " .. fmtInt(s.cap) .. "." }
+    end
+    if plus and not plusGoal and s and s.kind == "plus" and s.can then
+      plusGoal = { kind = "plus", target = m.uid, key = m.entry.key, gold = s.gold, stat = s.stat,
+        text = "Plus points for " .. m.def.name .. " in Upgrades: " .. thousands(s.gold) .. " gold and one material each." }
+    end
+  end
+  return plusGoal
+end
+
+-- The team is behind on level and the member that could Train is capped: its limit break, or its plus points.
+local function atCap(ctx)
+  if ctx.behind ~= "level" then return nil end
+  return capSink(ctx, true)
+end
+
+-- The fixes "prepare" tries, in order (atCap: wave 8's integration of #83's sinks, after train).
+Goals.FIX_ORDER = { "evolveReady", "evolvePrep", "train", "atCap", "awaken" }
+Goals.FIXES = { evolveReady = evolveReady, evolvePrep = evolvePrep, train = train, atCap = atCap, awaken = awaken }
 
 ---------------------------------------------------------------------------------------------------------------- sources
 
@@ -197,7 +237,9 @@ function S.spend(ctx)
     return { kind = "draw", candles = candles,
       text = plural(candles, "Candle", "Candles") .. ": enough for a recruit draw." }
   end
-  return awaken(ctx)
+  -- Wave 8: a limit break that can be paid now is something to spend on too; plus points are not (they never run out
+  -- of room for long and would bury every goal below).
+  return awaken(ctx) or capSink(ctx, false)
 end
 
 function S.daily(ctx)

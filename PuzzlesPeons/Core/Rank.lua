@@ -173,6 +173,11 @@ function Rank.repair(p)
       ns.Economy.grantRank(p, "rankWelcome", owed, rank)
     end
   end
+  -- Wave 8: a save migrated to v13 (Save.lua's marker) starts with one Rested run on top of what it had, once.
+  if p.restWelcome ~= nil then
+    if p.restWelcome == true then r.rest = min(REST_CAP, r.rest + REST_RUN) end
+    p.restWelcome = nil
+  end
 end
 
 function Rank.logout(db, now)

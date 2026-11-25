@@ -303,6 +303,7 @@ T.test("a veteran's back-filled stage pays its first clear and 1 Candle on the f
   db.version = 9
   db = Game.init(Util.deepCopy(db))
   p = db.profile
+  p.adventurerRank.rest = 0 -- wave 8's one Rested run for a migrated save is not this test's subject (its XP is pinned)
   local list = Stages.list("elwynn")
   local s = list[1]
   local balance = Economy.balance(db)

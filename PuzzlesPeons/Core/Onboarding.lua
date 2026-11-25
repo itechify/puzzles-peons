@@ -129,6 +129,7 @@ local function names(keys)
 end
 
 -- The lines of the away page for this save, in this order (each only when it applies):
+--   caps                    wave 8: the level caps rose (#83), for a save migrated to v13 (tutorial.news_caps)
 --   dungeons  { keys }      chain dungeons open and never played
 --   zones     { keys }      zones open and never played
 --   stages    { count, target }  lead-up stages open and not won yet, each worth a Candle
@@ -146,6 +147,17 @@ function Onboarding.away(db, now)
   local function add(id, text, action, target) out[#out + 1] = { id = id, text = text, action = action, target = target } end
   if not p.starter then return out end
   local Profile = ns.Profile
+
+  -- Wave 8: the caps by rarity from the content (2-star and up; 1-star kept its cap), first so it is never cut.
+  if type(p.tutorial) == "table" and p.tutorial.news_caps == true and ns.RarityCap then
+    local parts = {}
+    for stars = 2, 3 do
+      if ns.RarityCap[stars] then parts[#parts + 1] = fmtInt(stars) .. "-star to " .. fmtInt(ns.RarityCap[stars]) end
+    end
+    local text = "Level caps rose: " .. table.concat(parts, ", ")
+    if ns.RarityCap[4] then text = text .. ", and a new 4-star tier reaches " .. fmtInt(ns.RarityCap[4]) end
+    add("caps", text .. ".", "team")
+  end
 
   local fresh = {}
   for _, key in ipairs(ns.DungeonOrder or {}) do

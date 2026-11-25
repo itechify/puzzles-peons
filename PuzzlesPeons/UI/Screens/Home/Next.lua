@@ -26,6 +26,9 @@ local GOAL_HINT = {
   awaken = "Click to open the Team screen with it selected. Upgrades unlocks the awakening.",
   draw = "Click to open Recruit.",
   daily = "Click to open today's daily.",
+  -- wave 8: #83's sinks at the cap
+  limitBreak = "Click to open the Team screen with it selected. The limit break is in Upgrades.",
+  plus = "Click to open the Team screen with it selected. Plus points are in Upgrades.",
 }
 
 -- A goal in fewer words, for when the line has room for one line only and the core's sentence needs two.
@@ -52,6 +55,11 @@ local function goalShort(goal)
   if goal.kind == "awaken" and goal.key then return "Unlock an awakening on " .. D.name(goal.key) .. "." end
   if goal.kind == "draw" then return "Enough Candles for a recruit draw." end
   if goal.kind == "daily" then return "Today's daily pays a Candle for its first win." end
+  -- wave 8
+  if goal.kind == "limitBreak" and goal.key then
+    return "Limit break " .. D.name(goal.key) .. (goal.cap and (" to level " .. fmt(goal.cap)) or "") .. " in Upgrades."
+  end
+  if goal.kind == "plus" and goal.key then return "Plus points for " .. D.name(goal.key) .. " in Upgrades." end
   if goal.kind == "dungeon" and goal.target then
     -- #64: the next stage of an open dungeon, by its own name.
     local _, stageName = D.stageOf and D.stageOf(goal.target, goal.stage)
@@ -67,7 +75,7 @@ local function goalIcon(goal)
   local D = UI.Data
   if goal.kind == "evolve" and goal.key then return D.icon(goal.key) end
   if goal.kind == "gold" or goal.kind == "train" then return Theme.Icon("gold") end
-  if goal.kind == "awaken" and goal.key then return D.icon(goal.key) end
+  if (goal.kind == "awaken" or goal.kind == "limitBreak" or goal.kind == "plus") and goal.key then return D.icon(goal.key) end
   if goal.kind == "draw" then return D.currency().icon end
   if goal.kind == "daily" then
     local info = D.daily and D.daily() or nil
@@ -169,7 +177,7 @@ local function addNextMethods(f)
     local D = UI.Data
     local goal = self.goal
     if not goal then return end
-    if goal.kind == "evolve" or goal.kind == "train" or goal.kind == "awaken" then
+    if goal.kind == "evolve" or goal.kind == "train" or goal.kind == "awaken" or goal.kind == "limitBreak" or goal.kind == "plus" then
       UI.Show("team", goal.target)
     elseif goal.kind == "draw" then
       UI.Show("recruit", "draw")
