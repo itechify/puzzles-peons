@@ -19,7 +19,7 @@ local ADDON, ns = ...
 --
 -- Displays (tools/extract/dungeon_assets.json, "#94" notes): each is a verified Classic NPC display. Substitutions, because
 -- this client has no display row for them: Apothecary Hummel, Baxter and Frye wear Forsaken apothecary displays; Ahune
--- wears the Ice Giant's; Coren and Ursula Direbrew wear Dark Iron displays; the wild turkeys are farm chickens; Peddlefeet
+-- wears the Ice Giant's; Coren Direbrew and the Dark Iron brewers wear Dark Iron displays; the wild turkeys are farm chickens; Peddlefeet
 -- wears the Cupid model's goblin skin (model verified, no NPC name).
 local I = "Interface\\Icons\\"
 
@@ -139,7 +139,9 @@ local actions = {
   -- Brewfest. The brew sets the board spinning; the kegs go off.
   mug_throw = { action = "attack", name = "Mug Throw", mult = 1.2, icon = I .. "INV_Misc_Beer_01" },
   hops_haze = { action = "spinners", name = "Hops Haze", n = 4, turns = 3, icon = I .. "INV_Misc_Beer_05" },
-  keg_toss = { action = "bombs", name = "Keg Toss", n = 3, fuse = 3, mult = 0.7, icon = I .. "INV_Cape_Special_Keg_D_01" },
+  -- The kegs are the trash mobs' and the Brewmaiden's: two light ones with a long fuse. Coren's are heavier.
+  keg_toss = { action = "bombs", name = "Keg Toss", n = 2, fuse = 4, mult = 0.5, icon = I .. "INV_Cape_Special_Keg_D_01" },
+  direbrew_kegs = { action = "bombs", name = "Direbrew Kegs", n = 3, fuse = 3, mult = 0.7, icon = I .. "INV_Cape_Special_Keg_D_01" },
   stein_smash = { action = "attack", name = "Stein Smash", mult = 1.5, icon = I .. "INV_Misc_Beer_08" },
   ram_charge = { action = "attack", name = "Ram Charge", mult = 1.4, icon = I .. "Ability_Mount_MountainRam" },
   direbrew_blast = { action = "attack", name = "Direbrew Blast", mult = 2.5, cd = 3, icon = I .. "INV_Misc_Beer_10" },
@@ -325,7 +327,7 @@ local enemies = {
     asset = "dark_iron_raider", icon = I .. "INV_Misc_Beer_09",
     flavor = "Ursula's apprentice. She throws harder than she pours." },  coren_direbrew = { name = "Coren Direbrew", short = "Coren", family = "dwarf", attr = "shadow", hp = 4400, atk = 380,
     def = 30, cd = 2, boss = true, recruit = "brewfest_ram", preemptive = "hops_haze",
-    pattern = { "stein_smash", "keg_toss", "direbrew_blast" }, thresholds = { { below = 0.5, enrage = true } },
+    pattern = { "stein_smash", "direbrew_kegs", "direbrew_blast" }, thresholds = { { below = 0.5, enrage = true } },
     asset = "dark_iron_ambusher", icon = I .. "INV_Holiday_Beerfest_BeerfestTrophy",
     flavor = "The Direbrews have made this beer for three hundred years. The recipe has not improved." },
 

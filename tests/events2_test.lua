@@ -91,12 +91,13 @@ T.test("each rule reproduces the announced windows", function()
   T.eq(win("love_is_in_the_air", 2024), { { 2024, 2, 5 }, { 2024, 2, 19 } })
   T.eq(win("love_is_in_the_air", 2025), { { 2025, 2, 3 }, { 2025, 2, 17 } })
   T.eq(win("love_is_in_the_air", 2026), { { 2026, 2, 9 }, { 2026, 2, 23 } })
-  -- Noblegarden: Easter Monday for a week (2024 Apr 1 to 8, 2025 Apr 21 to 28, 2026 Apr 6 to 13).
+  -- Noblegarden: Easter Monday for a week (2024 Apr 1 to 8, 2014 and 2025 Apr 21 to 28, 2026 Apr 6 to 13).
   T.eq(win("noblegarden", 2024), { { 2024, 4, 1 }, { 2024, 4, 8 } })
   T.eq(win("noblegarden", 2025), { { 2025, 4, 21 }, { 2025, 4, 28 } })
+  T.eq(win("noblegarden", 2014), { { 2014, 4, 21 }, { 2014, 4, 28 } })
   T.eq(win("noblegarden", 2026), { { 2026, 4, 6 }, { 2026, 4, 13 } })
-  -- Children's Week: a Monday, a week (2018 Apr 30 to May 7, 2024 Apr 29 to May 6, 2025 Apr 28 to May 5, 2026 Apr 27 to May 4).
-  T.eq(win("childrens_week", 2018), { { 2018, 4, 30 }, { 2018, 5, 7 } })
+  -- Children's Week: a Monday, a week (2024 Apr 29 to May 6, 2025 Apr 28 to May 5, 2026 Apr 27 to May 4). An undated
+  -- Blizzard post says Apr 30 to May 7; it fits the rule if it is 2018 and is not counted.
   T.eq(win("childrens_week", 2024), { { 2024, 4, 29 }, { 2024, 5, 6 } })
   T.eq(win("childrens_week", 2025), { { 2025, 4, 28 }, { 2025, 5, 5 } })
   T.eq(win("childrens_week", 2026), { { 2026, 4, 27 }, { 2026, 5, 4 } })
@@ -105,9 +106,9 @@ T.test("each rule reproduces the announced windows", function()
     T.eq(win("midsummer", y), { { y, 6, 21 }, { y, 7, 5 } })
     T.eq(win("brewfest", y), { { y, 9, 20 }, { y, 10, 6 } })
   end
-  -- Pilgrim's Bounty: the Sunday before Thanksgiving to the Sunday after (2022 ended Nov 27, 2023 Nov 19 to 26,
+  -- Pilgrim's Bounty: the Sunday before Thanksgiving to the Sunday after (2022 Nov 20 to 27, 2023 Nov 19 to 26,
   -- 2025 Nov 23 to 30, 2026 Nov 22 to 29).
-  T.eq(win("pilgrims_bounty", 2022)[2], { 2022, 11, 27 })
+  T.eq(win("pilgrims_bounty", 2022), { { 2022, 11, 20 }, { 2022, 11, 27 } })
   T.eq(win("pilgrims_bounty", 2023), { { 2023, 11, 19 }, { 2023, 11, 26 } })
   T.eq(win("pilgrims_bounty", 2025), { { 2025, 11, 23 }, { 2025, 11, 30 } })
   T.eq(win("pilgrims_bounty", 2026), { { 2026, 11, 22 }, { 2026, 11, 29 } })
@@ -180,6 +181,25 @@ T.test("overlaps: only the Lunar Festival with Love is the Air and Noblegarden w
     end
   end
   T.eq(most, 2, "never more than two at once")
+  -- And never more than two different events in any seven days, so the event family's weekly guard cap (8 = two events' 4
+  -- each) holds.
+  local weekMost = 0
+  for y = 2024, 2040 do
+    for day = Events._dayOf(y, 1, 1), Events._dayOf(y, 12, 31) do
+      local liveKeys = {}
+      for k = 0, 6 do
+        local y2, m2, d2 = Events.civil(day + k)
+        local date = ns.Daily.date(at(y2, m2, d2))
+        for _, key in ipairs(ns.EventOrder) do
+          if Events.liveOn(ns.EventDefs[key], date) then liveKeys[key] = true end
+        end
+      end
+      local n = 0
+      for _ in pairs(liveKeys) do n = n + 1 end
+      weekMost = math.max(weekMost, n)
+    end
+  end
+  T.ok(weekMost <= 2, "at most two events in any seven days, got " .. weekMost)
   for pair in pairs(seen) do
     T.ok(pair == "lunar_festival+love_is_in_the_air" or pair == "noblegarden+childrens_week", "unexpected overlap " .. pair)
   end
@@ -295,9 +315,11 @@ T.test("each twist is a rule the game already has, on the event's last boss: per
   T.eq(ns.EnemyActions.ice_block.action, "lock")
   T.eq({ ns.EnemyActions.keepers_flame.from, ns.EnemyActions.keepers_flame.to }, { "frost", "fire" })
   local coren = bossOf("brewfest")
-  T.ok(usesAction(coren, "hops_haze") and usesAction(coren, "keg_toss"))
+  T.ok(usesAction(coren, "hops_haze") and usesAction(coren, "direbrew_kegs"))
   T.eq(ns.EnemyActions.hops_haze.action, "spinners")
   T.eq(ns.EnemyActions.keg_toss.action, "bombs")
+  T.eq(ns.EnemyActions.direbrew_kegs.action, "bombs")
+  T.ok(ns.EnemyActions.keg_toss.n * ns.EnemyActions.keg_toss.mult < ns.EnemyActions.direbrew_kegs.n * ns.EnemyActions.direbrew_kegs.mult, "the trash mobs' kegs are lighter than Coren's")
   local tom = bossOf("pilgrims_bounty")
   T.ok(usesAction(tom, "feast_table"))
   T.eq({ ns.EnemyActions.feast_table.from, ns.EnemyActions.feast_table.to }, { "nature", "heal" })

@@ -3613,27 +3613,32 @@ run at once.
 
 - **Dates follow WoW's own rules.** Blizzard sets each year's dates by hand, and they differ between retail and Classic. So each window is
   a rule fitted to every retail window found, not a table of years that would run out. `tests/events2_test.lua` pins every date below:
-  - Love is in the Air: Feb 6 to 20 2023 (a WotLK Classic news item), Feb 5 to 19 2024
-    ([Blizzard](https://worldofwarcraft.blizzard.com/en-us/news/24064535)), Feb 3 to 17 2025 (the last day is
+  - Love is in the Air: Feb 6 to 20 2023 (a Monday: [Wowhead's 2023 guide](https://www.wowhead.com/news=331335/love-is-in-the-air-2023-guide-and-holiday-updates)
+    was posted that day; the Feb 20 end is from a search listing, not read on the page), Feb 5 to 19 2024
+    ([Blizzard](https://worldofwarcraft.blizzard.com/en-us/news/24064535); the post gives no year, and it mentions Wrath Classic and Feb 5 was a
+    Monday in 2024), Feb 3 to 17 2025 (the last day is
     [Wowhead's](https://www.wowhead.com/news=371093/last-day-for-love-is-in-the-air-2025-event-ends-feb-17th)), Feb 9 to 23 2026
     ([Warcraft Wiki](https://warcraft.wiki.gg/wiki/Love_is_in_the_Air)). The wiki's old fixed "Feb 7 to 20" is the 2006 launch.
-  - Noblegarden: Apr 1 to 8 2024 ([Blizzard's weekly news](https://worldofwarcraft.blizzard.com/en-us/news/24078327)), Apr 21 to 28 2025
-    ([Blizzard](https://worldofwarcraft.blizzard.com/en-gb/news/10045863)), Apr 6 to 13 2026
+  - Noblegarden: Apr 1 to 8 2024 ([Blizzard's weekly news](https://worldofwarcraft.blizzard.com/en-us/news/24078327)), Apr 21 to 28
+    ([Blizzard](https://worldofwarcraft.blizzard.com/en-gb/news/10045863), posted Apr 21 with no year; its links point at 2014, when Easter was
+    Apr 20, and 2025 has the same dates), Apr 6 to 13 2026
     ([Warcraft Wiki](https://warcraft.wiki.gg/wiki/Noblegarden)). Each starts the Monday after Western Easter (Mar 31 2024, Apr 20 2025,
     Apr 5 2026). The wiki's prose says "starts on Easter Sunday", but its own dates and Blizzard's start a day later. Classic runs it on
     Easter Sunday alone.
-  - Children's Week: Apr 30 to May 7 2018 ([Blizzard](https://worldofwarcraft.blizzard.com/en-gb/news/20732232); the page gives no year; Apr 30 was a Monday in 2018), Apr 29 to May 6 2024 (Icy Veins; Blizzard then extended it a
-    week), Apr 28 to May 5 2025
+  - Children's Week: Apr 29 to May 6 2024 (an Icy Veins guide, seen in a search listing only: the page refused the fetch; Blizzard then extended
+    it a week), Apr 28 to May 5 2025
     ([Blizzard](https://news.blizzard.com/en-gb/article/24194664/befriend-the-orphans-of-azeroth-during-children-s-week)), Apr 27 to May 4 2026
-    ([Warcraft Wiki](https://warcraft.wiki.gg/wiki/Children%27s_Week)). Classic runs two weeks; we keep retail's one.
+    ([Warcraft Wiki](https://warcraft.wiki.gg/wiki/Children%27s_Week)). Classic runs two weeks; we keep retail's one. Two fully read
+    sources (2025, 2026) and one listing (2024) back the Monday rule; an undated Blizzard post ("Apr 30 to May 7") fits it only if it is 2018, so it is not counted.
   - Midsummer Fire Festival and Brewfest are fixed dates: Jun 21 to Jul 5 and Sep 20 to Oct 6
     ([Midsummer](https://warcraft.wiki.gg/wiki/Midsummer_Fire_Festival), [Brewfest](https://warcraft.wiki.gg/wiki/Brewfest); Blizzard's blog
     gives the same Brewfest dates). Older guides end them a day early (Jul 4, Oct 5).
-  - Pilgrim's Bounty: the last day was Nov 27 in 2022 (Gamewatcher), Nov 19 to 26 2023
-    ([Blizzard](https://worldofwarcraft.blizzard.com/en-us/news/24029405)), Nov 23 to 30 2025 (Warcraft Tavern and Warcraft Secrets; one
-    other guide says Nov 24 to Dec 1), Nov 22 to 29 2026 ([Warcraft Wiki](https://warcraft.wiki.gg/wiki/Pilgrim%27s_Bounty)). Thanksgiving
-    fell on Nov 24 2022, Nov 23 2023, Nov 27 2025 and Nov 26 2026, so each window starts the Sunday before. Older years started on a Monday,
-    Classic starts later in the week, and a Nov 26 to Dec 3 2024 listing is Classic's; we follow the current retail Sunday start.
+  - Pilgrim's Bounty: Nov 20 to 27 2022 ([Gamewatcher](https://www.gamewatcher.com/world-of-warcraft-pilgrims-bounty-2022-event-start-end-dates), retail), Nov 19 to 26 2023
+    ([Blizzard](https://worldofwarcraft.blizzard.com/en-us/news/24029405)), Nov 23 to 30 2025 ([Warcraft Tavern](https://warcrafttavern.com/wow/guides/pilgrims-bounty-guide); a Warcraft Secrets
+    guide agrees by its title, and one other guide says Nov 24 to Dec 1), Nov 22 to 29 2026 ([Warcraft Wiki](https://warcraft.wiki.gg/wiki/Pilgrim%27s_Bounty)). Thanksgiving
+    fell on Nov 24 2022, Nov 23 2023, Nov 27 2025 and Nov 26 2026, so each window starts the Sunday before. Older years started on a Monday
+    (Wowhead's 2013 guide: Nov 25 to Dec 2), Classic starts later in the week (Nov 22 to 28 in 2022), and a Nov 26 to Dec 3 2024 listing looks
+    like Classic's; we follow the current retail Sunday start.
   - The rules are weekday, Easter and Thanksgiving arithmetic on the date the daily reset opens (`Events.easter`, `Events.thanksgiving`,
     `Events.weekdayOnOrAfter`; integer maths only, so Lua 5.1 and the emulator agree). They answer for any year; the Lunar Festival's table
     ends in 2040. Tests check Easter and Thanksgiving for 1990 to 2060, and each rule's weekday, length and season for 2000 to 2060.
@@ -3656,7 +3661,7 @@ run at once.
     mechanic.
   - Midsummer: Ahune and his Frostwind Lord freeze 3 orbs with *Ice Block*, and the flame-keepers' *Keeper's Flame* turns every Frost orb to
     Fire. Fire orbs freeing locks on their own would change the lock rule for every dungeon, so any match frees a lock as before.
-  - Brewfest: *Hops Haze* sets 4 orbs spinning for 3 moves (the board is drunk) and *Keg Toss* drops bombs. Coren opens with the haze.
+  - Brewfest: *Hops Haze* sets 4 orbs spinning for 3 moves (the board is drunk) and *Keg Toss* drops two light bombs with a long fuse (the trash mobs and the Brewmaiden). Coren's *Direbrew Kegs* drop three heavier ones, and he opens with the haze. The kegs were first three heavy ones on every trash mob: a QA run lost to bombs it never defused (one toss was 37% of a Level 22 team's HP), so only the last boss throws those.
   - Pilgrim's Bounty: *Bountiful Table* feeds the team by turning every Nature orb into a Heart, and *Cranberry Splat* dims 4 orbs. Old Tom
     opens with the table.
 - **Displays** (`tools/extract/dungeon_assets.json`, 28 new keys; each is CDI to CMD to a model in this client's files). Not every NPC in the

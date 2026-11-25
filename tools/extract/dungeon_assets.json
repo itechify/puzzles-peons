@@ -2813,7 +2813,7 @@
     "apothecaryFaranell": "#94: Apothecary Hummel has no display row in this client's Classic reference; he wears Master Apothecary Faranell's Forsaken display. Baxter wears Renferrel's, Frye Lydon's. The HD humanoids need a client check.",
     "apothecaryHelbrim": "#94: Forsaken apothecary displays (scourgemale_hd) for Hummel's crew. The HD humanoids need a client check.",
     "iceGiant": "#94: Ahune, the Frost Lord has no display row in this client; he wears the Ice Giant (mountaingiant.m2, tundragiant skin).",
-    "darkIronDwarf": "#94: Coren Direbrew, Ursula and the Dark Iron brewers wear Dark Iron dwarf displays (dwarfmale_hd). The HD humanoids need a client check.",
+    "darkIronDwarf": "#94: Coren Direbrew and the Dark Iron brewers wear Dark Iron dwarf displays (dwarfmale_hd). The HD humanoids need a client check.",
     "wildTurkey": "#94: no turkey display row exists (turkey.m2 has a model row but no CreatureDisplayInfo row, the Headless Horseman's case); the wild turkeys wear the Ancona Chicken's black chicken display, Old Tom and Gobbler Gus the Prairie Chicken's.",
     "festivalRam": "#94: the Brewfest Ram wears the Ram NPC's display (ram.m2).",
     "theGoodRabbit": "#94: Noblegarden's bunny is The Good Rabbit (white rabbit.m2); the Evil Rabbit and Cottontail share the brown skin.",

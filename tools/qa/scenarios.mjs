@@ -9781,12 +9781,13 @@ scenario('scarlet85', "THE SCARLET MONASTERY (#85) through the real UI: a save p
 scenario('scarlet85Small', 'the same at UI scale 0.64', (ctx) => scarlet85Scenario(ctx, 0.64));
 
 // ---- Daily dungeons (#67): the weekday Elemental Invasions, the Vault and the Faire. The server clock is pinned to a known
-// Monday (2026-11-23), so every check names its day. The banner sits in the Continue banner's place with its countdown; its
+// Monday (2026-11-09), so every check names its day. The banner sits in the Continue banner's place with its countdown; its
 // panel lists the two tiers (Lesser open after Westfall, Greater after Shadowfang Keep) and the week. Each weekday's daily
 // appears at that day's reset and leaves at the next without a manual refresh (a timer, never an OnUpdate); a run begun
 // before the reset plays on and pays after it; a Lesser run shows its daily's title and its borrowed painted stage, pays
 // the daily's one first-clear Candle and the day's essence, and counts as a normal victory.
-const DAILY_MON = 1795392000, DAILY_DAY = 86400, DAILY_H = 3600;
+// #94: Pilgrim's Bounty now runs Nov 22 to 29, so the pins that sat in that week moved back two whole weeks (the same weekday and reset phase).
+const DAILY_MON = 1794182400, DAILY_DAY = 86400, DAILY_H = 3600;
 const DAILY_KEYS = ['invasion_fire', 'invasion_frost', 'invasion_nature', 'invasion_holy', 'invasion_shadow', 'treasure_vault', 'darkmoon_faire'];
 const DAILY_TITLES = ['Fire Invasion', 'Frost Invasion', 'Nature Invasion', 'Holy Invasion', 'Shadow Invasion', "Treasure Goblin's Vault", 'Darkmoon Faire'];
 const dailyScenario = (ctx, scale) => {
@@ -9942,7 +9943,7 @@ scenario('dailySmall', 'the same at UI scale 0.64', (ctx) => dailyScenario(ctx, 
 // stamp plays and a click skips it, a click closes the page, the same day stamps nothing more, a missed day pauses the
 // ledger, day 7 pays a Candle, and the page turns. The reward is in the save before the page plays (a /reload mid-stamp
 // keeps it and does not stamp again).
-const LEDGER_T0 = Date.UTC(2026, 10, 24) / 1000 + 18 * 3600;   // 2026-11-24 18:00 UTC, three hours past the daily reset
+const LEDGER_T0 = Date.UTC(2026, 10, 10) / 1000 + 18 * 3600;   // 2026-11-10 18:00 UTC, three hours past the daily reset (#94: it was Nov 24, inside Pilgrim's Bounty)
 const ledgerScenario = (ctx, scale) => {
   const qa = ctx.make({ seed: 7301 + (scale === 1 ? 0 : 1), uiScale: scale, anim: 'full', serverTime: LEDGER_T0, ledger: true });
   const L = 'PP_NS.LedgerUI';
