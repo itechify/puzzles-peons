@@ -284,7 +284,9 @@ function Profile.repair(p)
   for _, key in ipairs(ns.DungeonOrder) do
     local nextKey = ns.Dungeons[key].unlock
     local previous = p.dungeons[key]
-    if previous and (tonumber(previous.clears) or 0) > 0 and (nextKey == "razorfen_downs" or nextKey == "uldaman") then
+    -- #92: honor the chain link at merge, with no save version or first-clear grants.
+    if previous and (tonumber(previous.clears) or 0) > 0 and (nextKey == "razorfen_downs" or nextKey == "uldaman"
+      or nextKey == "sunken_temple" or nextKey == "blackrock_depths") then
       local progress = p.dungeons[nextKey] or { clears = 0 }
       progress.unlocked = true
       p.dungeons[nextKey] = progress

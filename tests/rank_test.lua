@@ -207,5 +207,5 @@ T.test("the rank milestones pay the 11 one-time Candles DESIGN.md counts", funct
   -- Monastery: four first clears, sixteen medals, seven lead-up stages) and #86's 20 (Razorfen Downs and Uldaman: two first
   -- clears, eight medals, six lead-up stages).
   T.eq(tonumber(text:match("hold (%d+) Candles once")),
-    71 + 19 + 10 + 10 + 35 + 20 + ns.Daily.oneTimeCandles() + ns.Feats.candleTotal() + ns.Zones.oneTimeCandles())
+    71 + 19 + 10 + 10 + 35 + 20 + 21 + ns.Daily.oneTimeCandles() + ns.Feats.candleTotal() + ns.Zones.oneTimeCandles()) -- #92
 end)

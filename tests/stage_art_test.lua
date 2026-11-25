@@ -13,10 +13,20 @@ local function pow2(n)
   return true
 end
 
-T.test("stage art: every entry names a real dungeon and well-formed layers", function()
+T.test("stage art: every entry has a dungeon, stage or floor that uses well-formed layers", function()
   T.ok(type(ns.StageArt) == "table", "ns.StageArt exists")
+  local used = {}
+  for key in pairs(ns.Dungeons) do
+    used[key] = true
+    for _, stage in ipairs(ns.Stages.list(key)) do
+      if stage.art and stage.art.background then used[stage.art.background] = true end
+      for _, spec in ipairs(stage.floors or {}) do
+        if spec.scenery then used[spec.scenery] = true end
+      end
+    end
+  end
   for key, art in pairs(ns.StageArt) do
-    T.ok(ns.Dungeons[key] ~= nil, key .. " is a dungeon")
+    T.ok(used[key], key .. " is in use")
     T.ok(type(art.layers) == "table" and #art.layers >= 1, key .. " has layers")
     for i, L in ipairs(art.layers) do
       local where = key .. " layer " .. i

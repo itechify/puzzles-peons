@@ -201,15 +201,16 @@ function Run.floorEnemies(run, rng, firstClear)
       out[k] = e
     end
     return out
-  elseif spec.boss then
+  elseif spec.boss or spec.bossPool then -- #92: the Ring of Law picks once when the floor spawns.
+    local boss = spec.boss or spec.bossPool[rng:int(1, #spec.bossPool)]
     for _, k in ipairs(spec.adds or {}) do
       keys[#keys + 1] = k
       scales[#scales + 1] = spec.scale or 1
     end
     -- The boss stands in the middle when there are adds on both sides, else first.
     -- #86: only the sentry is present until the gong floor calls its boss.
-    if not spec.gong then
-      table.insert(keys, (#keys >= 2) and 2 or 1, spec.boss)
+    if not spec.gong and not spec.statues then
+      table.insert(keys, (#keys >= 2) and 2 or 1, boss)
       table.insert(scales, (#scales >= 2) and 2 or 1, spec.bossScale or 1) -- #67: a boss is unscaled unless its floor says so
     end
     -- #85: `waiting` enemies stand at the back (after the rest) until the boss falls (Combat.checkWaiting). A waiting
@@ -218,7 +219,7 @@ function Run.floorEnemies(run, rng, firstClear)
       keys[#keys + 1] = k
       scales[#scales + 1] = ns.Enemies[k].boss and (spec.bossScale or 1) or (spec.scale or 1)
       waits = waits or {}
-      waits[#keys] = spec.boss
+      waits[#keys] = boss
     end
   else
     -- An elite (Revision 3) always spawns first, next to the pool picks.
@@ -244,7 +245,7 @@ end
 -- The slots themselves record which enemies have joined, including dead ones. Nothing can respawn on reload.
 function Run.reinforce(run, rng, events, combos)
   local spec = ns.Stages.floors(run)[run.floor]
-  if not (spec and (spec.gong or spec.guardians)) then return false end
+  if not (spec and (spec.gong or spec.guardians or spec.statues)) then return false end
   local Combat = ns.Combat
   local joined, boss = {}, nil
   local present = {}
@@ -261,7 +262,9 @@ function Run.reinforce(run, rng, events, combos)
   end
 
   local gold
-  if spec.gong and not boss then
+  if spec.statues and not boss then -- #92: only the last statue calls Atal'alarion.
+    if ns.TempleDepths.statues(run, spec, combos, events) then join(spec.boss, spec.bossScale or 1) end
+  elseif spec.gong and not boss then
     for _, combo in ipairs(combos or {}) do
       if combo.type == "holy" and #combo.cells >= spec.gong.orbs then
         gold = spec.gong.gold
@@ -281,7 +284,8 @@ function Run.reinforce(run, rng, events, combos)
     end
   end
   if #joined == 0 then return false end
-  events[#events + 1] = { type = "reinforcements", joined = joined, gong = spec.gong ~= nil, gold = gold }
+  events[#events + 1] = { type = "reinforcements", joined = joined, gong = spec.gong ~= nil, gold = gold,
+    statues = spec.statues and true or nil }
   return true
 end
 
@@ -303,8 +307,11 @@ function Run.spawnFloor(run, rng, events, firstClear)
     Run.calibrateTutorial(run, rng.state)
   end
   Run.startSong(run)
+  local spec = ns.Stages.floors(run)[run.floor]
+  ns.TempleDepths.start(run, spec) -- #92
   events[#events + 1] = { type = "floorStart", floor = run.floor, floors = run.floors,
-    enemies = Util.deepCopy(run.enemies), song = run.status and Util.deepCopy(run.status.song) or nil }
+    enemies = Util.deepCopy(run.enemies), song = run.status and Util.deepCopy(run.status.song) or nil,
+    endgame = run.endgame and Util.deepCopy(run.endgame) or nil, ring = spec.bossPool and true or nil }
   for i, e in ipairs(run.enemies) do
     local d = ns.Enemies[e.key]
     local actions = {}
@@ -600,7 +607,8 @@ function Run.validate(run)
       end
     end
   end
-  if living == 0 then return false, "enemies" end
+  ns.TempleDepths.repair(run, floors[run.floor]) -- #92: an intact circle holds the floor even after the sentry falls.
+  if living == 0 and not ns.TempleDepths.awaitingStatues(run, floors[run.floor]) then return false, "enemies" end
   -- Heroic (Revision 4): only `true` counts; the modifier is re-copied from content when it was lost.
   if run.heroic ~= nil and run.heroic ~= true then run.heroic = nil end
   if run.heroic then

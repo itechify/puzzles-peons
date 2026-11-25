@@ -223,7 +223,7 @@ local creatures = {
     active = "sleigh_bells", leader = "winter_cheer",
     awakenings = { "enhanced_frost", "hp_plus", "extend_time", "rcv_plus" },
     asset = "metzen_reindeer", icon = I .. "Achievement_WorldEvent_Reindeer",
-    flavor = "Greatfather Winter's reindeer. Rescued from the Greench, and in no hurry to go back to pulling sleighs." },
+    flavor = "Rescued from the Greench, Greatfather Winter's reindeer is in no hurry to work." },
   elder_stormbrow = { name = "Elder Stormbrow", short = "Stormbrow", family = "dwarf", attr = "holy", sub = "nature",
     rarity = 3, limited = "lunar_festival", hp = { 210, 630 }, atk = { 78, 234 }, rcv = { 24, 72 },
     active = "elders_blessing", leader = "lunar_reverence",

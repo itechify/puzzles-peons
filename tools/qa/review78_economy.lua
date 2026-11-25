@@ -117,7 +117,7 @@ local function randomPath(b, rng, maxLen, forced)
   end
   return path
 end
-local function scoreCombos(run, combos)
+local function scoreCombos(run, combos, goal)
   local summary = Combat.summarize(combos)
   local plan = Combat.planAttacks(run, summary)
   local remaining, totalHp = {}, 0
@@ -167,10 +167,12 @@ local function scoreCombos(run, combos)
   if summary.orbs.poison then
     poisoned = summary.orbs.poison * math.max(1, math.floor(run.maxHp * Combat.POISON_ORB_PCT)) / run.maxHp * 100 * 1.5
   end
-  return (dealt / math.max(1, totalHp)) * 100 + kills * 15 + (used / run.maxHp) * 100 * w + summary.total * 1.5 - poisoned
+  local mechanic = goal and summary.byType[goal] and (goal == "heal" and 40 or 130) or 0
+  return (dealt / math.max(1, totalHp)) * 100 + kills * 15 + (used / run.maxHp) * 100 * w + summary.total * 1.5 - poisoned + mechanic
 end
 local function choosePath(db, rng)
   local run = db.run
+  local goal = run.endgame and ns.TempleDepths.priorityMatch(run) -- #92
   local maxLen = math.floor(14 * Game.moveTime(db) / 5 + 0.5)
   local best, bestScore
   for _ = 1, SAMPLES do
@@ -178,7 +180,7 @@ local function choosePath(db, rng)
     local b = Board.copy(run.board)
     Board.applyPath(b, path)
     local res = Board.resolve(b, rng, { noSkyfall = true })
-    local s = scoreCombos(run, res.combos)
+    local s = scoreCombos(run, res.combos, goal)
     if not bestScore or s > bestScore then best, bestScore = path, s end
   end
   return best
@@ -885,6 +887,8 @@ local HOUR_TARGETS = {
   -- #86: the target assumes the four Scarlet Monastery wings are in the chain.
   { "Razorfen Downs", { "razorfen_downs" }, 16, 19 },
   { "Uldaman", { "uldaman" }, 17, 20 },
+  { "The Sunken Temple", { "sunken_temple" }, 28, 32 }, -- #92
+  { "Blackrock Depths", { "blackrock_depths" }, 32, 36 },
 }
 print("hour table (first clear of each main stage, play hours; target from DESIGN.md \"Pacing targets\"):")
 for _, row in ipairs(HOUR_TARGETS) do

@@ -279,6 +279,7 @@ ns.Dungeons.uldaman = {
   },
   rewards = { floorXp = 350, bossXp = 730, firstClearXp = 1550, floorGold = 94, bossGold = 400, firstClearGold = 1450,
     trophy = "plates_of_uldaman" },
+  unlock = "sunken_temple", -- #92: the wave 10 merge redirects this link to Zul'Farrak.
   medals = {
     cleared = { gold = 400 }, swift = { turns = 19, gold = 550 }, -- wave 9 balance: the same at L39 (14 before)
     restricted = { rule = "smallTeam", text = "Bring at most 4 creatures (helper included)", gold = 550 },

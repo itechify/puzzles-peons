@@ -346,11 +346,13 @@ local function refreshHeader()
     end
   end
   S.modTip:SetShown(mod ~= nil)
+  local clock = ns.UI.Data.endgameClock(vm) -- #92
+  if clock then S.zoneText:SetText(clock) end
   local tint = ZONE_TINT[d and d.art and d.art.background or ""] or ZONE_TINT[vm and vm.dungeon or ""] or { 0.7, 0.7, 0.7 }
   -- The parallax layers (#59): the dungeon's painted ones when ns.StageArt has them, else the tinted stage. The stage
   -- texture keeps the zone tint either way (hidden under painted layers).
   S.stageBg:SetVertexColor(tint[1], tint[2], tint[3])
-  local key = vm and vm.dungeon
+  local key = vm and (ns.UI.Data.endgameScenery(vm) or vm.dungeon) -- #92
   local artKey = tostring(key) .. ":" .. tostring(ns.StageArt and key and ns.StageArt[key])
   if S.layersKey ~= artKey or not S.layers then
     S.layersKey = artKey
@@ -522,7 +524,7 @@ local function refreshIntent(i)
   local slot = S.slots[i]
   local e = S.vm and S.vm.enemies[i]
   if not slot or not e then return end
-  local it = e.intent
+  local it = not (e.waiting and e.key == "princess_moira") and e.intent -- #92: Moira starts out of the fight.
   if it and not e.dead then
     local txt = ns.Describe and ns.Describe.intent(it, ns.db and ns.db.run) or (it.text or "")
     local lethal = it.action == "attack" and intentDamage(it, ns.db and ns.db.run) >= (S.vm.hp or 0)

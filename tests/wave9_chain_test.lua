@@ -53,7 +53,7 @@ local function grants(result, source)
   return n
 end
 
-T.test("wave 9: Gnomeregan, the four Scarlet wings, Razorfen Downs, Uldaman, then the Proving Grounds", function()
+T.test("wave 9: Gnomeregan, the four Scarlet wings, Razorfen Downs and Uldaman remain in order", function()
   local at
   for i, k in ipairs(ns.DungeonOrder) do if k == "gnomeregan" then at = i end end
   for i, key in ipairs(NEW) do
@@ -61,11 +61,10 @@ T.test("wave 9: Gnomeregan, the four Scarlet wings, Razorfen Downs, Uldaman, the
     T.eq(ns.DungeonOrder[at + i], key, key .. " in the chain")
     T.eq(d.order, at + i, key .. " order")
     T.eq(d.recommended, LEVELS[i], key .. " level")
-    T.eq(d.unlock, NEW[i + 1], key .. " opens " .. tostring(NEW[i + 1]))
+    T.eq(d.unlock, NEW[i + 1] or ns.DungeonOrder[at + i + 1], key .. " opens its successor")
   end
   T.eq(ns.Dungeons.gnomeregan.unlock, "scarlet_graveyard")
-  T.eq(ns.DungeonOrder[at + #NEW + 1], "proving_grounds")
-  T.eq(ns.Dungeons.proving_grounds.order, at + #NEW + 1)
+  T.eq(ns.DungeonOrder[#ns.DungeonOrder], "proving_grounds")
   T.eq(#ns.DungeonOrder, ns.Dungeons.proving_grounds.order)
 end)
 
@@ -112,7 +111,7 @@ T.test("wave 9: a v13 save past Gnomeregan opens the six new dungeons in order, 
       end
     end
     T.eq(first, stages + ns.Economy.SOURCES.firstClear.amount, key .. " first-clear Candles")
-    T.eq(last.unlocked, NEW[i + 1], key .. "'s main stage names what it opens")
+    T.eq(last.unlocked, NEW[i + 1] or ns.Dungeons.uldaman.unlock, key .. "'s main stage names what it opens")
     local rw = ns.Dungeons[key].rewards
     for _, trophy in ipairs({ rw.trophy, rw.trophy2 }) do
       T.eq(mp.items[trophy], 1, key .. " pays " .. trophy)
@@ -122,7 +121,7 @@ T.test("wave 9: a v13 save past Gnomeregan opens the six new dungeons in order, 
   end
 end)
 
-T.test("wave 9: the weekly Candle ceiling in DESIGN.md is the content's", function()
+T.test("the weekly Candle ceiling in DESIGN.md is the content's", function()
   local E = ns.Economy
   local heroics, ranked, chainHeroics = 0, 0, 0
   for key, d in pairs(ns.Dungeons) do
@@ -133,17 +132,17 @@ T.test("wave 9: the weekly Candle ceiling in DESIGN.md is the content's", functi
     if type(ns.Dungeons[key].heroic) == "table" then chainHeroics = chainHeroics + 1 end
   end
   T.eq(heroics, chainHeroics, "only chain dungeons have a Heroic")
-  T.eq(heroics, 16, "ten before wave 9, the four Scarlet wings, the Downs and Uldaman")
+  T.eq(heroics, 18, "sixteen through wave 9 and two from #92")
   -- Each Heroic once a week, the first win of each day, a new best in each ranked dungeon once a week, the bounty cap,
   -- and the Innkeeper's Ledger's one Candle (a page takes seven days).
   local hero = heroics * E.SOURCES.heroic.amount
   local daily = 7 * E.SOURCES.daily.amount
   local week = hero + daily + ranked * E.SOURCES.rankedBest.amount + E.CAPS.bounty + 1
-  T.eq({ hero, daily, ranked, week }, { 32, 14, 1, 51 })
+  T.eq({ hero, daily, ranked, week }, { 36, 14, 1, 55 })
   local f = assert(io.open("docs/DESIGN.md", "r"))
   local text = f:read("*a")
   f:close()
-  T.ok(text:find(string.format("pay up to %d per week: %d from the sixteen Heroics", week, hero), 1, true),
+  T.ok(text:find(string.format("pay up to %d per week: %d from the eighteen Heroics", week, hero), 1, true),
     "DESIGN.md quotes the weekly ceiling")
 end)
 

@@ -91,7 +91,8 @@ T.test("content: every dungeon has a Heroic version with the DESIGN numbers and 
     blackfathom = "tide", gnomeregan = "fallout", ragefire = "restless", stockade = "bloodmoon",
     wailing_caverns = "fog", razorfen_kraul = "bloodmoon", -- #76, #77
     scarlet_graveyard = "restless", scarlet_library = "fog", scarlet_armory = "bloodmoon", scarlet_cathedral = "zealous", -- #85
-    razorfen_downs = "fallout", uldaman = "earlyGuardians" } -- #86
+    razorfen_downs = "fallout", uldaman = "earlyGuardians", -- #86
+    sunken_temple = "templeBlood", blackrock_depths = "depthsImperial" } -- #92
   for _, d in ipairs(chainOrder()) do
     local h = ns.Dungeons[d].heroic
     T.ok(type(h) == "table", d)
@@ -105,7 +106,8 @@ T.test("content: every dungeon has a Heroic version with the DESIGN numbers and 
     T.ok(h.hpMult >= minHp, d .. " hpMult")
     T.ok(h.atkMult >= minAtk, d .. " atkMult")
     T.eq(h.rewardMult, 1.5, d)
-    T.ok(h.recommended > ns.Dungeons[d].recommended, d .. " recommended level")
+    local recommended = ns.Dungeons[d].recommended
+    T.ok(h.recommended > recommended or (recommended == 50 and h.recommended == 50), d .. " recommended level")
     T.eq(h.contractGain, 2, d)
     T.eq(h.bossDrop, 0.5, d)
     T.ok((h.medal.gold or 0) > 0, d .. " medal gold")
@@ -198,7 +200,8 @@ T.test("stats: every enemy has HP x hpMult and ATK x atkMult at spawn, and inten
         for i, e in ipairs(heroic.run.enemies) do
           if f == 1 then T.eq(e.key, normal.run.enemies[i].key) end
           local def = ns.Enemies[e.key]
-          local scale = (fs.boss == e.key) and (fs.bossScale or 1) or (fs.scale or 1)
+          local boss = fs.boss == e.key or (fs.bossPool and e.boss) -- #92: the Ring has one scaled challenger.
+          local scale = boss and (fs.bossScale or 1) or (fs.scale or 1)
           T.eq(e.maxHp, math.floor(def.hp * scale * spec.heroic.hpMult + 0.5), d .. " " .. e.key .. " hp")
           T.eq(e.atk, math.floor(def.atk * scale * spec.heroic.atkMult + 0.5), d .. " " .. e.key .. " atk")
           T.ok(e.hp == e.maxHp or e.hp < e.maxHp, "hp")

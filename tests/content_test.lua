@@ -97,21 +97,25 @@ T.test("enemies reference real actions and recruits; every action is well formed
   T.ok(n >= 10, "at least 10 recruitable creatures")
 end)
 
-T.test("dungeons: floors resolve, bosses are fixed, unlocks chain, trophies exist", function()
+T.test("dungeons: floors resolve, final bosses are fixed, unlocks chain, trophies exist", function()
   local expected = { elwynn = { 4, "hogger" }, westfall = { 5, "foe_reaper_4000" }, deadmines = { 6, "edwin_vancleef" },
     shadowfang = { 6, "archmage_arugal" }, blackfathom = { 6, "akumai" }, gnomeregan = { 6, "mekgineer_thermaplugg" },
     ragefire = { 5, "taragaman_the_hungerer" }, stockade = { 5, "bazil_thredd" },
     wailing_caverns = { 5, "mutanus_the_devourer" }, razorfen_kraul = { 6, "charlga_razorflank" }, -- #76, #77
     scarlet_graveyard = { 5, "bloodmage_thalnos" }, scarlet_library = { 5, "arcanist_doan" }, -- #85
     scarlet_armory = { 5, "herod" }, scarlet_cathedral = { 5, "scarlet_commander_mograine" },
-    razorfen_downs = { 5, "amnennar" }, uldaman = { 7, "archaedas" } } -- #86
+    razorfen_downs = { 5, "amnennar" }, uldaman = { 7, "archaedas" }, -- #86
+    sunken_temple = { 6, "avatar_hakkar" }, blackrock_depths = { 5, "emperor_thaurissan" }, -- #92
+  }
   for _, key in ipairs(chainOrder()) do
     local d = ns.Dungeons[key]
     T.eq(#d.floors, expected[key][1], key .. " floors")
     T.eq(d.floors[#d.floors].boss, expected[key][2], key .. " boss")
     for f, spec in ipairs(d.floors) do
-      if spec.boss then
-        T.ok(ns.Enemies[spec.boss] and ns.Enemies[spec.boss].boss, key .. " floor " .. f .. " boss")
+      if spec.boss or spec.bossPool then
+        for _, boss in ipairs(spec.bossPool or { spec.boss }) do
+          T.ok(ns.Enemies[boss] and ns.Enemies[boss].boss, key .. " floor " .. f .. " boss " .. boss)
+        end
         for _, a in ipairs(spec.adds or {}) do T.ok(ns.Enemies[a], a) end
         for _, a in ipairs(spec.waiting or {}) do T.ok(ns.Enemies[a], key .. " waiting " .. a) end -- #85
       else

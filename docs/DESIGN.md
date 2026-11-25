@@ -615,6 +615,8 @@ table below is each dungeon's main stage.
 | Scarlet Cathedral (#85) | 5 | 36 | Floor 2 elite **Scarlet Champion**, floor 5 **Scarlet Commander Mograine** (Divine Shield below 30%) and **High Inquisitor Whitemane**, who waits until he falls, then raises him with Scarlet Resurrection unless she falls first |
 | Razorfen Downs (#86) | 5 | 38 | Tuten'kash joins when the gong rings or his sentry falls. Mordresh, Glutton and Amnennar hold the crypt. |
 | Uldaman (#86) | 7 | 39 (40 before the wave 9 balance) | Troggs and Dark Iron miners lead into the Titan vault. Archaedas wakes two stone guardians as his health falls. |
+| The Sunken Temple (#92) | 6 | 48 | The statue circle, Jammal'an and Ogom, two pairs of drakes, Eranikus and the Avatar of Hakkar. |
+| Blackrock Depths (#92) | 5 | 50 | The Detention Block, the Ring of Law, the Grim Guzzler, the Lyceum and the Imperial Seat. |
 
 The lessons are staged: countdowns and mass attacks (Hogger), reading intents and switching colours (Foe Reaper), combo shields at 3
 before VanCleef asks for 4, and in Shadowfang an enemy that turns your own healing against you. Arugal's *Shadow Port* lands at the end of
@@ -646,6 +648,8 @@ gold, +2 contract progress on a victory, a 50% boss recruit chance after the fir
 | Scarlet Cathedral | **Fervent Zeal** (`zealous`): Scarlet Zeal is 30% for each other Scarlet enemy standing, not 15% | x1.05 / x1 | 37 | 1,200 |
 | Razorfen Downs | **Grave Rot**: Blight falls at 0.025 weight. Amnennar starts with Ice Tomb. | x1.12 / x1.12 | 39 | 1,100 |
 | Uldaman | **Vault Alarm**: Archaedas calls his guardians at 85% and 60% health. | x1 / x1 (wave 9 balance; x1.07 / x1.05 before) | 40 (41 before) | 1,200 |
+| The Sunken Temple | **Blood Rising**: Hakkar opens with Fire absorb. Blood boils over after two turns without a Heal match. | x1.05 / x1.05 | 49 | 1,550 |
+| Blackrock Depths | **Imperial Guard**: Incendius opens with Fire absorb. Moira enters after three turns and heals Dagran. | x1.10 / x1.20 | 50 | 1,850 |
 
 The multipliers are per dungeon, set from the balance sim, not a flat x1.6 / x1.35. Shadowfang's is small because its normal
 numbers are already tuned for evolved leaders, and Blackfathom's and Gnomeregan's are smaller still because their modifiers do more: a x1.1 / x1.05
@@ -831,16 +835,15 @@ stays quiet. A Heroic that has paid this week, like a boss that has paid today, 
 **Sizing.** A recruit draw costs 5 Candles, a continue 2, an evolution material 2 and three supplies 1. An hour of questing is roughly 75
 kills (150 points), 10 quests (250), 3 new areas (30) and part of a level (20): 450 points, 4 to 5 Candles, about one
 draw. A dungeon run is 5 bosses (5 Candles), about 120 kills at 1 point (1) and a turn-in or two: 6 to 7, a bit more.
-Inside the addon, the seventeen dungeons, the thirteen zones, the seven daily dungeons, Adventurer Rank and Feats hold 233 Candles once (a veteran can reach all of them, see "Stages inside dungeons",
-"Ragefire Chasm and the Stockade", "Wailing Caverns", "Zones", "Kalimdor", "The Scarlet Monastery", "Razorfen Downs and Uldaman" and "Zones for levels 25 to 40"): 51 from the dungeons' first clears; 38 from stage first clears, one for each lead-up stage (#64); 65 from medals
-(four in each of the sixteen chain dungeons, Heroic included, and the Proving Grounds' Cleared); 7 from daily first clears, one for each daily dungeon (#67);
+Inside the addon, the nineteen dungeons, the thirteen zones, the seven daily dungeons, Adventurer Rank and Feats hold 254 Candles once: 57 from the dungeons' first clears; 45 from stage first clears, one for each lead-up stage (#64); 73 from medals
+(four in each of the eighteen chain dungeons, Heroic included, and the Proving Grounds' Cleared); 7 from daily first clears, one for each daily dungeon (#67);
 11 from rank milestones (#65); 5 from Feats (#68); and 56 from the zones (#70, #77 and #88: one for each zone stage's first clear and one more for each zone's last
-stage). That is 46 draws at 5 Candles, up from 30 (153 before wave 9's Scarlet Monastery, Razorfen Downs, Uldaman and six zones, 123 before Wailing Caverns and Razorfen Kraul, 102 before the zones, 71 before Ragefire Chasm, the Stockade, the daily
+stage). That is 50 draws at 5 Candles (233 Candles before #92, 153 before wave 9's Scarlet Monastery, Razorfen Downs, Uldaman and six zones, 123 before Wailing Caverns and Razorfen Kraul, 102 before the zones, 71 before Ragefire Chasm, the Stockade, the daily
 dungeons and Feats, 46 before stages and rank). Wave 7 added 30: Wailing Caverns 10 (#76), Razorfen Kraul 10 and Durotar and the Barrens 5 each (#77).
 Wave 9's Scarlet Monastery (#85) adds 35: four first clears (12), sixteen medals (16) and seven lead-up stages (7).
 Razorfen Downs and Uldaman (#86) add 20: two first clears (6), eight medals (8) and six lead-up stages (6).
 Old profiles that cleared the predecessor find the next dungeon open and can still earn every first clear in it.
-The addon can pay up to 51 per week: 32 from the sixteen Heroics, 14 from the first win of each day, 1 from a new Proving Grounds best, 3 from bounties and 1 from the Innkeeper's Ledger (#73). In a week with a holiday event live it can pay up to 4 more, one event's stages; each event pays its 4 once per event year, 12 a year for the three.
+The addon can pay up to 55 per week: 36 from the eighteen Heroics, 14 from the first win of each day, 1 from a new Proving Grounds best, 3 from bounties and 1 from the Innkeeper's Ledger (#73). In a week with a holiday event live it can pay up to 4 more, one event's stages; each event pays its 4 once per event year, 12 a year for the three.
 The ledger and the events repeat, so they add nothing to the one-time total above. Release and the Quartermaster (#74)
 add no Candles at all: they pay and spend Commendations, a currency of their own. So the totals after wave 6 were 123 once
 and 35 a week; with Wailing Caverns (#76) and Razorfen Kraul (#77) they were 153 once and 39 a week. Wave 9 makes them 233 once
@@ -3483,6 +3486,73 @@ Cathedral is already late (16.36), so 20 was out of its reach. Peon 2's Uldaman 
 cost: Peon 4's Uldaman goes further early (15.75 to 15.31, after a 13.00 Cathedral), and Peon 3's Downs drops under 16 (16.01
 to 15.76). What is left is Kobold's: about 1.4 hours a level of Cathedral farm at 22 turns a run. Any further pull has to
 be Kobold-only (its farm speed), since Murloc 4 and Peon 4 already sit at the early edge.
+
+## The Sunken Temple and Blackrock Depths (#92)
+
+The Temple opens after Uldaman in this branch and moves behind Maraudon at the Wave 10 merge. Each main clear opens the next dungeon.
+A repaired veteran save reads the same chain links and opens the next card at its first stage. It keeps its save version and earns
+the stages, trophies, medals and Candles by playing. Blackrock Depths is the main chain finale.
+
+| Dungeon | Stages in order | Main stage bosses | Trophy evolution |
+|---|---|---|---|
+| The Sunken Temple | Statue Circle (46), Atal'ai Sanctum (46), Dreaming Vault (47), main (48) | Atal'alarion, Jammal'an the Prophet and Ogom the Wretched, Weaver and Dreamscythe, Hazzas and Morphaz, Shade of Eranikus, Avatar of Hakkar | Shade of Eranikus becomes **Eranikus, Emerald Shade** with the Seal of the Sunken Temple |
+| Blackrock Depths | Detention Block (48), Ring of Law (48), Grim Guzzler (49), Lyceum (49), Imperial Seat (50) | High Interrogator Gerstahn, a Ring challenger, Plugger Spazzring and Hurley Blackbreath, Lord Incendius, Emperor Dagran Thaurissan and Princess Moira | **Thaurissan, Dark Iron Emperor** with the Imperial Seal and **Incendius, Forge Lord** with the Ember of Incendius |
+
+- **Statue circle.** Nature, Frost and Holy light three statues in that order, one per committed move. An out-of-order
+  match leaves the current step intact. The floor stays open after the sentry falls. Atal'alarion arrives on the third
+  match with his full countdown. The order holds in Heroic.
+- **Blood of Hakkar.** Each move without a Heal match fills one mark. A Heal match drains the counter even at full team
+  health. At three marks (two on Heroic) the Avatar strikes in addition to his usual pattern, and the counter empties.
+  Siphon Flame turns Fire orbs into Shadow. Bloodfire Ward absorbs Fire near half health and opens the Heroic fight.
+- **Ring of Law.** The gate draws Gorosh the Dervish, Grizzle, Eviscerator or Ok'thor the Breaker from the run RNG. Each has
+  its own attack pattern. The selected challenger and its intent are stored with the run.
+- **Imperial Seat.** Moira begins untargetable. If Dagran falls by the fifth move (third on Heroic), including to an active,
+  she stands down. Otherwise she joins and restores up to 22% of Dagran's max HP. She can be targeted and starts her
+  countdown on the next move. At half health Dagran shifts from Avatar of Flame to his Ironfoe pattern.
+  On Heroic, Incendius also opens the Lyceum fight with Fire absorb.
+
+The lead-up versions of Eranikus and Incendius can drop the same 3-star recruits as the main route. The main first clears
+pay the trophies once. All three forms evolve at level 40, cap at 50 and have six latent slots. Eranikus plays Shadow/Nature
+and delays enemies, Incendius plays Fire/Shadow with Fire generation and a Fire buff, and Dagran plays Fire/Holy with a shield.
+Their recruits come from encounters. The seven lead-up first clears, two main first clears and eight medals add 21 one-time
+Candles, from 233 to 254. The two weekly Heroics add 4, from 51 to 55.
+Swift takes 22 turns in the Temple and 15 in the Depths. Restricted allows four creatures including the helper.
+
+The Temple targets hours 28 to 32 and Blackrock Depths hours 32 to 36 in the economy model. The balance sim uses evolved
+starter squads, with limit breaks to reach the stage's level, their late recruit and a borrowed adventurer. Lead-up stages
+aim for 85 to 100% wins, main stages for 60 to 80% and the Temple Heroic for 50 to 70%, following the late bands in
+`docs/research/pad_difficulty.md`. Blackrock Depths Heroic aims for 40 to 60% as the final challenge.
+
+Balance sample, 30 runs per row and 160 candidate paths per move. Values are win percent and mean turns on a win.
+
+| Route | Murloc | Kobold | Peon |
+|---|---:|---:|---:|
+| Temple, L48 | 87% / 25.0 | 100% / 30.5 | 83% / 25.4 |
+| Temple Heroic, L49 | 50% / 26.9 | 100% / 32.6 | 50% / 27.1 |
+| Depths, L50 | 87% / 17.1 | 93% / 21.8 | 53% / 18.2 |
+| Depths Heroic, L50 | 50% / 15.7 | 83% / 25.2 | 27% / 18.9 |
+
+The Heroics pool at 67% and 53%. The Kobold squad clears the Temple readily once geared and takes the longest there.
+The Peon squad's Depths losses concentrate in the Lyceum and the Imperial Seat. Lead-up stages are short, with higher
+win rates than their full routes. The Ring's repeat payout is 2,050 XP so it can serve as a short farm before a throne retry.
+
+Economy runs with one-hour sessions, seeds 1 and 4, at 13 seconds per turn and 30 seconds per run. Hours are first clears.
+
+| Squad | Temple, target 28 to 32 h | Depths, target 32 to 36 h |
+|---|---:|---:|
+| Murloc | 28.73 / 25.37 | 34.01 / 28.77 |
+| Kobold | 36.32 / 34.20 | 42.58 / 38.90 |
+| Peon | 29.90 / 26.04 | 33.13 / 29.48 |
+
+The medians are 29.32 and 33.57 hours on this branch's direct route from Uldaman. The faster seed-4 Murloc and Peon
+routes arrive early. Kobold runs spend longer farming after Uldaman and arrive late on both seeds. Recheck after the
+Zul'Farrak and Maraudon insertion changes the route and adds replay options.
+
+**Lore and art.** The statue colors replace the Classic room's directional order. Jammal'an's rites and the sentry's stone
+duty read as Holy, while Ogom, Eranikus and Hakkar use Shadow. Each drake has a color tied to its attack pattern.
+The Firelord's elemental lieutenant fights at the Lyceum gates in this route. The miners' stone, guard iron, ring grates
+and furnace rooms use painted parallax layers. The Temple gets flooded masonry, a row of carved idols and Hakkar's blood altar.
+Each display is checked against the local client files, including the Classic display shared by Atal'alarion and Grizzle.
 
 ## The Innkeeper's Ledger and holiday events (#73)
 

@@ -132,7 +132,7 @@ end
 function Pace.bossFloors(def)
   local set = {}
   for i, f in ipairs(type(def) == "table" and def.floors or {}) do
-    if type(f) == "table" and f.boss and not f.gong then set[i] = true end
+    if type(f) == "table" and (f.boss or f.bossPool) and not f.gong and not f.statues then set[i] = true end -- #92
   end
   return set
 end
