@@ -1,6 +1,6 @@
 {
-  "build": "1.60.1.71037",
-  "tableBuild": "1.60.1.71037",
+  "build": "1.60.1.71139",
+  "tableBuild": "1.60.1.71139",
   "tables": {
     "CreatureDisplayInfo": {
       "fdid": 1108759,
@@ -10,7 +10,7 @@
       ],
       "layout_hash": "7275F5F6",
       "magic": "WDC5",
-      "definition": "layout 7275F5F6 (build 1.60.1.71037 not listed)",
+      "definition": "layout 7275F5F6 (build 1.60.1.71139 not listed)",
       "records": 14235,
       "rows": 14228,
       "table_hash": 3218799089,
@@ -150,7 +150,7 @@
       "missing_key_chunks": [],
       "layout_hash": "0F5449F8",
       "magic": "WDC5",
-      "definition": "layout 0F5449F8 (build 1.60.1.71037 not listed)",
+      "definition": "layout 0F5449F8 (build 1.60.1.71139 not listed)",
       "records": 1175,
       "rows": 1198,
       "table_hash": 2137612197,
@@ -164,7 +164,7 @@
       "missing_key_chunks": [],
       "layout_hash": "4D9FE25C",
       "magic": "WDC5",
-      "definition": "layout 4D9FE25C + build 1.60.1.71037",
+      "definition": "layout 4D9FE25C (build 1.60.1.71139 not listed)",
       "records": 8995,
       "rows": 8995,
       "table_hash": 1722140087,
@@ -185,7 +185,7 @@
       "warning_count": 0
     }
   },
-  "sourceSha256": "2798f6ef5beba60142cfdc151f1287e65609c94b11315c5b90258ac56784ac6c",
+  "sourceSha256": "15373c290440712c9d175cf7e8dcc411bbeff99d427e0aaa4ab5fc6844734062",
   "forms": [
     {
       "key": "black_whelp_ascended",
@@ -2953,6 +2953,64 @@
         "path": "interface/icons/inv_misc_candle_01.blp",
         "bytes": 3916,
         "sha256": "27efa58633e51258b3478ea6fe1b584438c41ba9f33af5f8c67c63ab51f0b200"
+      },
+      "animations": [
+        0,
+        1,
+        4,
+        5,
+        9,
+        10,
+        16,
+        17,
+        32,
+        48,
+        49,
+        62,
+        106,
+        110,
+        136
+      ]
+    },
+    {
+      "key": "kobold_vermin_captain",
+      "base": "kobold_vermin_ascended",
+      "baseDisplay": 774,
+      "display": 2152,
+      "scale": 1.2000000476837158,
+      "changed": [
+        "TextureVariationFileDataID",
+        "CreatureModelScale"
+      ],
+      "fallback": null,
+      "note": "Brown kobold for the Candle Guard's late step; display 2152 has no Classic NPC and no other form uses it.",
+      "model": {
+        "file": 124691,
+        "path": "creature/kobold/kobold.m2",
+        "bytes": 175328,
+        "sha256": "f6b8e801bb044cc04cd63a70915c0306b98e90338eb12ac47899ab23c8df69ed"
+      },
+      "skins": [
+        {
+          "file": 124693,
+          "path": "creature/kobold/koboldskinnormal.blp",
+          "inRoot": true,
+          "locallyCached": false
+        }
+      ],
+      "outfit": 0,
+      "outfitData": null,
+      "icon": {
+        "file": 134249,
+        "path": "interface/icons/inv_misc_lantern_01.blp",
+        "bytes": 3916,
+        "sha256": "c985b82edc1a65584e5aa495ed7e1fd551b4e87f50a3047391f0bb5261a0301f"
+      },
+      "baseIcon": {
+        "file": 133751,
+        "path": "interface/icons/inv_misc_candle_02.blp",
+        "bytes": 3916,
+        "sha256": "ace4eeb4898dbc02694f387d2ec9cff0d419b6e3dd61cb637d6e1489b61fe768"
       },
       "animations": [
         0,

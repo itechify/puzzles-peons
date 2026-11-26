@@ -359,7 +359,7 @@ local function seeArrival(p, cfg)
   end
 end
 
-local function setupDb(starter, level, dungeonKey, helper, roster, evolve, heroic, keep, evolveAll, endgame)
+local function setupDb(starter, level, dungeonKey, helper, roster, evolve, heroic, keep, evolveAll, endgame, late)
   local db = Game.init(nil)
   Game.chooseStarter(db, starter)
   db.profile.tutorial.drag = true
@@ -388,6 +388,15 @@ local function setupDb(starter, level, dungeonKey, helper, roster, evolve, heroi
       local e = db.profile.collection[db.profile.teams[1][slot] or -1]
       local c = e and ns.Creatures[e.key]
       if c and c.evolvesTo and not c.evolutionChoices then e.key = c.evolvesTo end
+    end
+  end
+  -- Wave 10: the endgame rows (#91's `limit`, #92's `endgame`) take a squad's late step (`evolveAtCap`: the Candle Guard's
+  -- Candle Captain, Content/Evolutions.lua), as the economy model's team does after Uldaman. No other row has `late`.
+  if late then
+    for slot = 2, ns.Profile.TEAM_SIZE do
+      local e = db.profile.collection[db.profile.teams[1][slot] or -1]
+      local c = e and ns.Creatures[e.key]
+      if c and c.evolveAtCap then e.key = c.evolvesTo end
     end
   end
   for _, e in pairs(db.profile.collection) do
@@ -1165,7 +1174,7 @@ for _, cfg in ipairs(CONFIGS) do
       -- #67: a daily row arrives as a player of its `arrive` dungeon does (acfg), and its gates are cleared.
       local acfg = cfg.arrive and setmetatable({ dungeon = cfg.arrive }, { __index = cfg }) or cfg
       local db = setupDb(cfg.starter, cfg.level, acfg.dungeon, cfg.helper, cfg.roster, cfg.evolve, cfg.heroic, cfg.keep,
-        cfg.evolveAll, cfg.endgame)
+        cfg.evolveAll, cfg.endgame, (cfg.endgame or cfg.limit) and true or nil)
       -- #91: the endgame rows' members are limit-broken (`limit`: 5 or 10 levels over their rarity cap) and take the
       -- row's level up to that cap. The economy model's teams reach these dungeons a level or two under them with one
       -- break each, so a row at its level stands for a player who has trained to it.

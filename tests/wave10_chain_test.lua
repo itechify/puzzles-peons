@@ -203,3 +203,43 @@ T.test("wave 10: the weekly Candle ceiling (61) and the yearly event budget (36)
   T.eq(year, 36)
   T.ok(text:find(string.format("%d a year for the nine", year), 1, true), "DESIGN.md quotes the yearly event budget")
 end)
+
+T.test("wave 10: the Candle Guard's late step waits for its limit-broken cap, then the Candle Captain limit-breaks to 50", function()
+  local P, C = ns.Progression, ns.Creatures
+  local guard, captain = C.kobold_vermin_ascended, C.kobold_vermin_captain
+  T.eq({ guard.rarity, guard.maxLevel, guard.evolvesTo, guard.evolveItem, guard.evolveAtCap },
+    { 2, 30, "kobold_vermin_captain", "fire_essence", true })
+  T.eq({ captain.rarity, captain.maxLevel, captain.evolvedFrom, captain.evolvesTo, captain.family, captain.attr, captain.sub },
+    { 3, 40, "kobold_vermin_ascended", nil, "kobold", "fire", "frost" })
+  T.eq(P.evolveLevel("kobold_vermin_ascended"), 40, "the Guard's cap plus its limit breaks")
+  -- Every other evolution keeps its level rule (the step is opt-in).
+  for key, c in pairs(C) do
+    if c.evolvesTo and key ~= "kobold_vermin_ascended" then
+      T.ok(P.evolveLevel(key) <= c.maxLevel, key .. " evolves at or under its own cap")
+    end
+  end
+  local db = Game.init(nil)
+  Game.chooseStarter(db, "kobold")
+  local p = db.profile
+  local uid = p.teams[1][3]
+  local e = p.collection[uid]
+  e.key = "kobold_vermin_ascended"
+  p.items.fire_essence, p.gold = 1, 5000
+  e.level = 30
+  T.eq(select(2, P.canEvolve(p, e)), "notMaxLevel", "at its first cap, no step")
+  e.limitBreak, e.level = 5, 35
+  T.eq(select(2, P.canEvolve(p, e)), "notMaxLevel", "one limit break is not enough")
+  e.limitBreak, e.level = 10, 40
+  T.eq(P.canEvolve(p, e), true)
+  T.ok(Game.evolve(db, uid))
+  T.eq({ e.key, e.level, p.gold }, { "kobold_vermin_captain", 40, 3000 }) -- 2,000 gold and the essence (a Feat may pay more)
+  T.eq(P.levelCap(e), 50, "the Captain's own cap and limit breaks reach 50")
+  -- Stronger at the retained level, and an evolved form: never drawn, contracted or stocked.
+  local a = P.stats("kobold_vermin_captain", 40)
+  local b = P.stats("kobold_vermin_ascended", 40, { key = "kobold_vermin_ascended", level = 40, limitBreak = 10 })
+  for _, stat in ipairs({ "hp", "atk", "rcv" }) do T.ok(a[stat] > b[stat], "Captain " .. stat) end
+  T.eq(ns.Draws.eligible("kobold_vermin_captain"), false)
+  T.eq(P.contractable("kobold_vermin_captain"), false)
+  T.ok(ns.AssetIds.creatures.kobold_vermin_captain and ns.AssetIds.creatures.kobold_vermin_captain.display == 2152,
+    "its verified display (tools/extract/evolution-assets.json)")
+end)

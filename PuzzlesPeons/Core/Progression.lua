@@ -279,6 +279,8 @@ end
 function Progression.evolveLevel(key)
   local c = Progression.creature(key)
   if not c or not c.evolvesTo then return nil end
+  -- Wave 10: a late step (`evolveAtCap`, the Candle Guard's) waits for the creature's limit-broken cap.
+  if c.evolveAtCap then return c.maxLevel + Progression.LIMIT_MAX end
   return math.min(c.evolveLevel or Progression.EVOLVE_LEVEL, c.maxLevel)
 end
 

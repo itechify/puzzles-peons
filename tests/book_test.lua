@@ -267,7 +267,7 @@ T.test("family groups partition the entries; dungeon groups match the dungeons' 
   local starter = dun[ids.starter]
   T.eq(ids.starter, 1, "the starter squads come first")
   T.eq(starter.name, "Starter squads")
-  T.eq(starter.total, 24, "12 starters and their 12 evolutions")
+  T.eq(starter.total, 25, "12 starters, their 12 evolutions and the Candle Guard's late step (wave 10)")
   T.eq(ids.retired, nil, "no retired group without the Skeleton")
   -- A creature that drops in two dungeons is in both groups.
   local function has(g, key) for _, e in ipairs(g.entries) do if e.key == key then return true end end return false end
@@ -427,7 +427,9 @@ T.test("a book with every line owned and every creature evolved reaches its full
   for _ = 1, 3 do
     for _, uid in ipairs(Profile.uids(p)) do
       local e = p.collection[uid]
-      e.level = P.maxLevel(e.key)
+      -- Wave 10: limit-broken to the full cap, so a late step (the Candle Guard's, at 40) is in reach too.
+      e.limitBreak = P.LIMIT_MAX
+      e.level = P.levelCap(e)
       local choices = P.evolutionChoices(e.key)
       if #choices > 0 then Game.evolve(db, uid, choices[1]) end
     end
