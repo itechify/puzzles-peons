@@ -360,6 +360,13 @@ Let a finished player turn gold into something that shows: evolved forms (findin
 8. Retire or repurpose the late rewards that do nothing (finding 8).
 9. The first-hour and naming items (findings 9 and 10).
 
+## Tickets
+
+Ready for the fix wave: #99 the Next line in the endgame and after the chain (findings 1, 3, 10), #100 returning players
+(6), #101 the tournament rule (7), #102 late rewards (8), #103 first-hour and naming polish (9, 10). Waiting on a design
+decision: #104 Kobold's endgame (5), #105 the endgame's hours spread (4), #106 the draw (2), #107 the replay rotation and
+XP reshuffle (1).
+
 ## Checks run on this tree
 
 - The 12 economy baselines reproduce DESIGN's "#95 pacing" table to the hundredth.
