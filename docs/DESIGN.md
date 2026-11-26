@@ -3858,11 +3858,11 @@ B, the elite with theme A, theme B again, and the boss with one add.
   equally hard here, so one week's score means what another week's does. The patterns and abilities are the enemies' own.
 - A tournament enemy never recruits, the boss included, so the tournament is no way to farm a recruit early. Floor drops and
   Idols of Awakening roll as on any run. Every enemy was met before Shadowfang Keep, so the tournament spoils nothing.
-- **The rule**: one week in three is open ("Any team"); the others use a Restricted medal's rule: No Fire, No Frost, No
-  Shadow or No healers, helper included. It is checked once, at Start (`tournamentRule`), and the panel names the
-  creatures that break it. Small Team (four bodies) is left out, because it would move every score of that week. One family
-  was in #93's rotation and left it at the wave 10 merge (the lead's call): its weeks won an S grade 5% of the time against
-  13% in open weeks, since most teams lose most of their members to it.
+- **The rule**: one week in three is open ("Any team"); the others use a Restricted medal's rule, No Fire or No healers,
+  helper included. It is checked once, at Start (`tournamentRule`), and the panel names the creatures that break it. Small
+  Team (four bodies) is left out, because it would move every score of that week. One family was in #93's rotation and left
+  it at the wave 10 merge (the lead's call): its weeks won an S grade 5% of the time against 13% in open weeks, since most
+  teams lose most of their members to it. No Frost and No Shadow left at #95 for the same reason (below).
 - A run carries its week (`run.tournament = { week, rule }`). `Stages.ofRun` reinstalls that week's floors, so a run that
   crosses the reset, or resumes after a `/reload` in the next week, plays and scores the dungeon it began.
 
@@ -3918,19 +3918,34 @@ score box ("Grade A, 1,888 points"), with a news line for your board place and o
 **Balance** (`bash tools/sim/par.sh 30 160 tournament | python -I tools/sim/tournament_scores.py`): ten weeks from the week of
 2025-11-25, with the Proving Grounds' teams (each squad with its Shadowfang helper, plain and evolved, and the worgen roster) at
 levels 20 and 24, 30 runs a row. In a rule week a team plays without its offenders (the helper too). That is a worst case,
-since a player brings substitutes. Rows win 93 to 100% in open weeks. In rule weeks the trimmed teams win 0 to 100%: a
-Murloc team without its Frost members wins 0 to 7% in No Frost weeks, the plain (unevolved) leaders do worst, every loss
-comes on the boss floor, and the worgen roster is barred outright in No Shadow weeks.
+since a player brings substitutes. Rows win 93 to 100% in open weeks. In No Fire weeks the Kobold squad keeps only its
+Tunneler and wins none of its runs (it falls on floors 2 and 3), and the Peon squad with its plain leader wins 23 to 50%,
+losing on the last two floors; the Murloc squad and the worgen roster win 87 to 100%.
 
 | Weeks | Wins | p25 | p50 | p75 | p90 | S | A | B |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
 | Open (4) | 1,674 | 1,720 | 1,840 | 1,960 | 2,040 | 13% | 58% | 85% |
-| No Frost (2) | 541 | 1,579 | 1,726 | 1,874 | 1,996 | 6% | 34% | 63% |
-| No Shadow (3) | 809 | 1,542 | 1,725 | 1,880 | 2,000 | 7% | 34% | 63% |
-| No healers (1) | 405 | 1,609 | 1,767 | 1,892 | 2,000 | 9% | 42% | 70% |
+| No Fire (2) | 492 | 1,659 | 1,800 | 1,920 | 2,040 | 12% | 45% | 76% |
+| No healers (4) | 1,633 | 1,661 | 1,800 | 1,920 | 2,000 | 9% | 46% | 76% |
 
-The table is the wave 10 tree's: with One family out of the rotation the ten weeks draw their rules again (open 4, No
-Frost 2, No Shadow 3, No healers 1). #93's own run had a One family week at S 5%, A 18%, B 42%.
+The table is #95's rotation (open, No Fire and No healers, a week in three each); the open weeks are the same four as
+before. The wave 10 tree's ten weeks drew No Frost twice (S 6%) and No Shadow three times (S 7%); #93's own run had a One
+family week at S 5%, A 18%, B 42%.
+
+**Which rules stay (#95, the lead's call).** Each rule over the same ten weeks (`TOURNAMENT_RULE=<rule> bash
+tools/sim/par.sh 30 160 tournament`), so the dungeons are the same and only the rule differs. A rule stays when its S share
+is within about 3 points of the open weeks':
+
+| Rule on all ten weeks | Wins | S | A | B |
+|---|---:|---:|---:|---:|
+| Any team | 4,173 | 12% | 54% | 83% |
+| No Fire (stays) | 2,495 | 12% | 46% | 74% |
+| No healers (stays) | 4,115 | 11% | 50% | 79% |
+| No Frost (left) | 2,666 | 4% | 34% | 64% |
+| No Shadow (left) | 2,907 | 6% | 32% | 60% |
+
+No Fire weeks lose more runs (the Kobold starter squad cannot win them without substitutes), but the wins grade like open
+weeks'.
 
 The open weeks land on the Proving Grounds' own curve (S 13%, A 55%, B 87%), so its thresholds carry over unchanged. A rule week
 is harder for a team that loses members to it. The grades stay fixed anyway, as the issue asks.
@@ -4085,7 +4100,7 @@ Kobold squad almost never dies. Process-local trials (100 runs, nothing committe
   bot stops matching Fire for two turns.
 
 The Warden's shield is a level-12 skill: trimming it moves wave 9's Kobold rows and the Kobold squad's whole chain, so it is
-left for a decision (see NOTES.md). What this pass changed:
+left for a decision (see NOTES.md; #95 took it, "Endgame balance (#95)" below). What this pass changed:
 
 - **The Candle Captain** (the pacing below): the Candle Guard's late step at its limit-broken cap. The Captain is x1.03 of the
   Guard's stats at the retained level and keeps its 3-turn strike; at x1.1 with a 2-turn strike every Kobold endgame row
@@ -4191,3 +4206,143 @@ about 31 turns a run against 23 and 27. No XP or reward tune was made: one would
 7801`) reached Westfall at team level 7.4, Ragefire Chasm at 10.0 and the Deadmines at 12.0, and cleared the Deadmines at
 minute 45.5 with one loss (Ragefire, a big hit), against wave 9's 39.4 and none: the draw pool again (its recruits differ
 from the first draw). No early number was tuned.
+
+## Endgame balance (#95)
+
+The lead's four calls on the rows wave 10 left out of band (issue #95). Every number is at 100 runs
+(`DIAG=1 bash tools/sim/par.sh 100 160 "<the four dungeons' keys and their stage keys>"`), Murloc / Kobold / Peon, before
+(ea288ac) and after. The new sim knobs (`ACTIVE`, `ACTIVE_FX`, `ENEMY_PATTERN`, `CREATURE`, `TOURNAMENT_RULE`) and the
+economy model's `REPLAY_XP` change nothing unless set.
+
+| Row (target) | Before | After | Turns per win after |
+|---|---|---|---|
+| Zul'Farrak L42 (60 to 80) | 78 / 92 / 72 | 78 / 90 / 72 | 22.9 / 31.5 / 27.0 |
+| Zul'Farrak Heroic L43 (50 to 70) | 67 / 75 / 54 | 67 / 70 / 54 | 24.0 / 29.8 / 27.5 |
+| Maraudon L45 (60 to 80) | 88 / 82 / 61 | 81 / 74 / 69 | 20.1 / 35.1 / 24.4 |
+| Maraudon Heroic L46 (50 to 70) | 71 / 76 / 38 | 64 / 55 / 61 | 22.8 / 41.7 / 26.4 |
+| The Sunken Temple L48 (60 to 80) | 80 / 100 / 82 | 80 / 100 / 84 | 25.2 / 28.8 / 25.1 |
+| The Sunken Temple Heroic L49 (50 to 70) | 60 / 93 / 57 | 60 / 90 / 57 | 26.1 / 31.5 / 25.8 |
+| Blackrock Depths L50 (60 to 80) | 85 / 97 / 72 | 85 / 96 / 68 | 17.9 / 22.4 / 20.5 |
+| Blackrock Depths Heroic L50 (40 to 60) | 59 / 68 / 37 | 59 / 66 / 47 | 17.8 / 22.9 / 21.9 |
+| The lead-up stages (85 to 100) | 96 to 100 | 96 to 100 | |
+
+Still out, with their causes: Kobold's Zul'Farrak (90), Temple (100, Heroic 90) and Depths (96, Heroic 66), which no shield
+trim the early bands allow can reach (below); Murloc's Maraudon at 81 and Depths at 85, and Peon's Temple at 84, all within
+the 100-run noise of 80.
+
+**1. The Tunnel Warden's shield: 40%.** The trim costs the Scarlet wings far more than the endgame, so the early bands set it.
+Kobold rows at 50% (before), 40% (this tree) and 25%, with a 1-turn shield and a 9-turn cooldown also tried:
+
+| Kobold row (target) | 50% | 40% | 25% | 50%, 1 turn | 50%, cooldown 9 |
+|---|---|---|---|---|---|
+| The Graveyard L31 (65 to 85) / Heroic L32 (50 to 70) | 83 / 54 | 78 / 50 | 77 / 44 | 75 / 45 | 72 / 37 |
+| The Library L32 (60 to 80) / Heroic L33 | 86 / 61 | 83 / 54 | 77 / 46 | 80 / 45 | 83 / 67 |
+| The Armory L34 / Heroic L35 | 86 / 69 | 82 / 56 | 67 / 44 | 82 / 56 | 66 / 50 |
+| The Cathedral L36 / Heroic L37 | 69 / 67 | 61 / 58 | 49 / 49 | 56 / 54 | 48 / 50 |
+| Razorfen Downs L38 / Heroic L39 | 69 / 62 | 65 / 58 | 60 / 50 | 63 / 53 | 63 / 53 |
+| Uldaman L39 / Heroic L40 | 81 / 73 | 66 / 70 | 62 / 59 | 73 / 61 | 77 / 64 |
+| Zul'Farrak L42 / Heroic L43 | 92 / 75 | 90 / 70 | 84 / 70 | 92 / 73 | 93 / 66 |
+| Maraudon L45 / Heroic L46 (before Landslide, below) | 82 / 76 | 82 / 68 | 67 / 62 | 82 / 76 | 80 / 81 |
+| The Temple L48 / Heroic L49 | 100 / 93 | 100 / 90 | 98 / 90 | 99 / 90 | 98 / 90 |
+| The Depths L50 / Heroic L50 | 97 / 68 | 96 / 66 | 92 / 60 | 97 / 67 | 96 / 64 |
+
+At 40% the Graveyard Heroic sits on its floor (50) and every other early Kobold row stays in its band, or comes closer where
+it was over (the Library 86 to 83, the Armory 86 to 82). At 25% the Cathedral and four Heroics fall out. Shore Up now shields 40% for 2 turns every 6, about what
+Dig In (50%, every 7) holds a turn, so the evolved skill is no step down. What the trim cannot reach: the Temple, where
+Kobold never dies on the main stage (its Ore Hauler's Heal orbs keep Hakkar's blood empty; 98 even at 25%), the Depths (92
+at 25%) and Zul'Farrak's main stage (84 at 25%).
+
+**2. Peon's attrition: the Shire Marshal.** Peon lost Maraudon to attrition on floors 2 and 3, where the corrupted waters put
+Poison orbs on the board after every move (for the whole run in the Heroic), and the Depths Heroic on Incendius's floor and
+to the Emperor's big hits. The fix is a late evolution in the Peon line: after one limit break, at 45, the Shire Steward
+steps to the Shire Marshal (4 stars, a Dawn Crystal and 2,000 gold; `evolveAtCap = 5`, the Candle Guard's rule with the
+levels past the cap as a number). Its skill, Muster the Shire, is Call to Arms (Team ATK x1.5 for 2 turns, cooldown 5) and
+turns every Poison orb Holy; only Maraudon makes Poison orbs in the endgame, so elsewhere it is Call to Arms. Its range is
+the Steward's x1.19: a tenth above it at 45 and a sixth at 50, since a 4-star grows at the full rate to 50 where limit
+levels grow at a quarter. That growth carries the Depths Heroic. Peon trials (the Steward's skill replaced or extended):
+
+| Peon trial | Maraudon L45 / Heroic | Temple L48 / Heroic | Depths L50 / Heroic |
+|---|---|---|---|
+| Before | 61 / 38 | 82 / 57 | 72 / 37 |
+| A 30% heal and 3 Heal orbs, cooldown 6 (on the Grave Warden) | 91 / 78 | 100 / 96 | 100 / 87 |
+| A 30% shield for 2 turns, cooldown 6 (on the Grave Warden) | 64 / 40 | 94 / 90 | 87 / 53 |
+| Call to Arms and Poison to Heal (the Steward's stats) | 87 / 78 | 82 / 57 | 72 / 37 |
+| Call to Arms and Poison to Holy (the Steward's stats) | 77 / 64 | | |
+| The Marshal at 45, x1.11 (just above the Steward there) | 63 / 55 | 83 / 57 | 74 / 36 |
+| The Marshal at 45, x1.19 (this tree) | 69 / 61 | 84 / 57 | 68 / 47 |
+
+Replacing the Grave Warden's Open Grave (Heal to Shadow) lifts the Temple by itself (Heal orbs drain Hakkar's blood), so the
+step went on the Steward. At 40, the Steward's own cap, the step came before Uldaman fell on one economy seed (Peon 4's
+Uldaman 16.64 to 16.62), so it waits for a limit break; no Peon row or hour through Zul'Farrak moves now.
+
+**3. Murloc's Maraudon: Landslide at x1.25.** The colour matchup is a small part of it: with every Maraudon enemy made Holy
+(no edge for Frost or Nature anywhere), Murloc's Maraudon read 81 / 81 / 86 at L44 to L46 and its Heroic 68, against 87 /
+88 / 86 and 71. Murloc dies to big hits on Landslide's and Gizlock's floors (it has the least HP), and any colour that slows
+it there speeds up Kobold's Fire. Trials, Murloc at L44 / L45 / L46 and Heroic, Kobold and Peon at L45 and Heroic:
+
+| Maraudon trial | Murloc | Kobold | Peon |
+|---|---|---|---|
+| Before (with the trim and the Marshal at 40) | 87 / 88 / 86, 71 | 82 / 68 | 79 / 70 |
+| A Frost ward in Landslide's pattern | 91 / 91 / 89, 83 | 86 / 75 | 85 / 74 |
+| Landslide Frost | 84 / 83 / 81, 77 | 87 / 71 | 78 / 65 |
+| Gizlock Frost | 86 / 87 / 87, 61 | 84 / 70 | 81 / 67 |
+| Gizlock Shadow | 88 / 88 / 88, 66 | 84 / 68 | 80 / 68 |
+| Landslide Frost and Gizlock Shadow | 82 / 83 / 82, 69 | 86 / 72 | 76 / 66 |
+| Landslide, Gizlock and Rotgrip ATK x1.15 | 87 / 86 / 86, 68 | 79 / 60 | 76 / 62 |
+| Landslide HP and ATK x1.2 | 81 / 84 / 83, 66 | 74 / 57 | 69 / 61 |
+| Landslide HP and ATK x1.25 | 81 / 81 / 79, 64 | 74 / 55 | 69 / 61 |
+
+A ward in a pattern costs the boss an attack, so it made the floor easier. Landslide's x1.25 is on the main stage's floor 5
+only (`bossScale = 1.25`), so his Earth Song Falls keeps its numbers (96 / 97 / 97). It lands on every squad, and every
+squad was at or over Maraudon's top: it brings Kobold's Maraudon into band too (82 to 74, Heroic 68 to 55).
+
+**4. Tournaments.** No Frost and No Shadow left the rotation; No Fire and No healers stay ("Ranking Tournaments", above).
+
+**Swift medals** stay: the squads' p25 at the recommended level is 16 / 29 / 25 in Zul'Farrak (24), 13 / 31 / 22 in Maraudon
+(23), 18 / 25 / 22 in the Temple (23) and 12 / 19 / 17 in the Depths (17).
+
+**Changed `par.sh 30 160` rows** (659 lines against ea288ac, 65 changed):
+
+- 49 Kobold `*e` rows, the Warden in each: the four Scarlet wings at all three levels and their Heroics, and the stages
+  `hound_gallery`, `the_stacks`, `training_grounds`, `chapel_gardens`, `inquisitors_cell`; `bone_pile`, `gluttons_run`, the
+  Downs and its Heroic; `the_dig`, `map_chamber`, `hall_of_crafters`, Uldaman and its Heroic; Zul'Farrak at L41 to L43 and
+  its Heroic (not its lead-ups); `foulspore_cavern`, `wicked_grotto`, `earth_song_falls`, Maraudon at L44 to L46 and its
+  Heroic; `statue_circle`, `atalai_sanctum`, the Temple and its Heroic; `grim_guzzler`, `the_lyceum`, the Depths and its Heroic.
+- 4 Murloc rows (Landslide): Maraudon at L44 to L46 and its Heroic.
+- 12 Peon rows (Landslide, and the Marshal from 45): Maraudon at L44 to L46 and its Heroic; `atalai_sanctum`, `dreaming_vault`,
+  the Temple and its Heroic; `grim_guzzler`, `the_lyceum`, the Depths and its Heroic.
+
+Every other row is byte-identical: every Murloc and Peon row through Zul'Farrak, their `earth_song_falls` and other lead-ups
+under 46, and every row of the other rosters.
+
+### #95 pacing: the endgame's hours
+
+The economy model (`bash scripts/lua.sh tools/qa/review78_economy.lua <squad> 45x1 <seed>`, seeds 1 to 4), each main stage's
+first clear in play hours, before (ea288ac, which reproduces "Wave 10 pacing" to the hundredth) / after:
+
+| Run | Uldaman | Zul'Farrak (20 to 24) | Maraudon (24 to 28) | The Temple (28 to 32) | The Depths (32 to 36) |
+|---|---|---|---|---|---|
+| Murloc 1 | 16.52 | 19.70 | 23.20 | 28.04 | 30.82 |
+| Murloc 2 | 16.62 | 19.61 | 23.90 / 23.87 | 27.46 / 27.33 | 31.54 / 31.47 |
+| Murloc 3 | 19.60 | 24.35 | 29.63 | 36.06 | 41.70 / 43.26 |
+| Murloc 4 | 17.18 | 19.87 | 23.12 | 26.96 | 29.92 / 29.87 |
+| Kobold 1 | 20.93 / 21.69 | 23.89 / 23.88 | 28.71 / 29.60 | 33.72 / 33.68 | 37.09 / 36.97 |
+| Kobold 2 | 20.25 / 19.88 | 22.91 / 23.65 | 26.75 / 27.15 | 30.81 / 31.75 | 33.76 / 34.97 |
+| Kobold 3 | 19.66 / 18.77 | 24.30 / 22.93 | 29.48 / 28.81 | 37.42 / 34.36 | 42.69 / 38.38 |
+| Kobold 4 | 19.00 / 18.89 | 22.15 / 20.93 | 25.50 / 26.23 | 30.76 / 30.06 | 34.40 / 33.83 |
+| Peon 1 | 17.27 | 21.00 | 23.95 | 29.73 / 28.56 | 37.28 / 34.09 |
+| Peon 2 | 17.02 | 21.18 | 25.02 | 29.47 / 28.12 | 32.35 / 30.67 |
+| Peon 3 | 18.91 | 25.85 | 28.36 / 28.95 | 33.41 / 34.36 | 40.72 / 37.17 |
+| Peon 4 | 16.64 | 19.91 | 22.17 | 27.84 / 26.91 | 30.22 / 29.57 |
+
+Every Murloc and Peon hour through Zul'Farrak is the same to the hundredth. Kobold's moves from the Cathedral on, since the
+model evolves the Tunneler in its first hours (its Cathedral 16.32, 15.48, 16.27, 14.66 against 16.19, 16.14, 15.98, 14.76;
+its Downs 18.65, 17.00, 17.49, 18.67 against 20.72, 17.64, 17.63, 18.79). The late seeds came in by 3.5 to 4.3 hours for Kobold 3 and Peon 3 (38.38 and 37.17) and
+Peon 1 lands in band (34.09); Murloc 3 went the other way (43.26): its fifth member is an unevolved 3-star that trails the
+team (level 41 at Maraudon) and it loses 75 of its 525 farm runs, against Murloc 1's 6 of 866.
+
+**No XP tune.** A trial with every endgame stage's floor and boss XP at x1.25 (`REPLAY_XP`, on this tree with the Marshal at
+x1.11) brought the late seeds 0.6 to 2.7 hours earlier (Murloc 3 43.26 to 40.78, Kobold 3 38.38 to 37.74, Peon 3 to 34.26)
+and the early ones with them (Kobold 4 33.83 to 30.85, out of the band; Murloc 1, 2 and 4 to 29.7 to 30.2; Peon 4 to
+28.65). The Depths runs in band stay at three of twelve, so the tune would only spread the squads further from the band's
+early side. Nothing through Uldaman moved in the trial.
