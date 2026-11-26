@@ -3681,7 +3681,7 @@ pay the trophies once. All three forms evolve at level 40, cap at 50 and have si
 and delays enemies, Incendius plays Fire/Shadow with Fire generation and a Fire buff, and Dagran plays Fire/Holy with a shield.
 Their recruits come from encounters. The seven lead-up first clears, two main first clears and eight medals add 21 one-time
 Candles and the two weekly Heroics 4 a week (274 once and 61 a week with all of wave 10).
-Swift takes 22 turns in the Temple and 15 in the Depths. Restricted allows four creatures including the helper.
+Swift takes 22 turns in the Temple and 17 in the Depths (15 before the wave 10 balance added the Imperial Decree). Restricted allows four creatures including the helper.
 
 The Temple targets hours 28 to 32 and Blackrock Depths hours 32 to 36 in the economy model. The balance sim uses evolved
 starter squads, with limit breaks to reach the stage's level, their late recruit and a borrowed adventurer. Lead-up stages

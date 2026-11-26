@@ -17,6 +17,9 @@ local actions = {
     icon = icon("gorosh") },
   depths_lava_burst = { action = "attack", name = "Lava Burst", mult = 1.6, attr = "fire", icon = icon("lord_incendius") },
   depths_stoke = { action = "absorb", name = "Stoke the Forge", attr = "fire", turns = 2, icon = icon("lord_incendius") },
+  -- Wave 10 balance: the Emperor's one action that is not a hit. It delays every skill 2 turns, so the squads that live on
+  -- shield and heal actives (Kobold) feel it, and he strikes a quarter less often (Peon wore down here).
+  depths_decree = { action = "skillDelay", name = "Imperial Decree", amount = 2, icon = icon("emperor_thaurissan") },
   depths_avatar = { action = "shield", name = "Avatar of Flame", reduce = 0.35, turns = 2, icon = icon("emperor_thaurissan") },
   depths_holy_fire = { action = "attack", name = "Holy Fire", mult = 1.3, attr = "holy", icon = icon("princess_moira") },
   depths_ironfoe = { action = "attack", name = "Ironfoe", hits = 3, mult = 0.62, icon = icon("emperor_thaurissan") },
@@ -89,7 +92,7 @@ enemy("hurley", "Hurley Blackbreath", "Hurley", "humanoid", "fire", 45000, 1725,
 enemy("lord_incendius", "Lord Incendius", "Incendius", "elemental", "fire", 91000, 2275, 2,
   { "fireball", "depths_lava_burst", "hide_up" }, true, { heroicPreemptive = "depths_stoke" })
 enemy("emperor_thaurissan", "Emperor Dagran Thaurissan", "Thaurissan", "dwarf", "fire", 140000, 2025, 2,
-  { "depths_avatar", "depths_ironfoe", "fireball" }, true,
+  { "depths_avatar", "depths_decree", "depths_ironfoe", "fireball" }, true,
   { firstCd = 1, thresholds = { { below = 0.5, pattern = { "depths_ironfoe", "fireball" } } } })
 enemy("princess_moira", "Princess Moira Bronzebeard", "Moira", "humanoid", "holy", 33000, 1375, 2,
   { "depths_holy_fire", "holy_light" })
@@ -238,7 +241,7 @@ ns.Dungeons[depths] = {
   rewards = { floorXp = 730, bossXp = 1160, firstClearXp = 2650, floorGold = 150, bossGold = 700, firstClearGold = 2800,
     trophy = "imperial_seal", trophy2 = "ember_of_incendius" },
   medals = {
-    cleared = { gold = 650 }, swift = { turns = 15, gold = 850 },
+    cleared = { gold = 650 }, swift = { turns = 17, gold = 850 }, -- wave 10 balance: 15 before the Imperial Decree
     restricted = { rule = "smallTeam", text = "Bring at most 4 creatures (helper included)", gold = 850 },
   },
   heroic = { recommended = 50, hpMult = 1.1, atkMult = 1.2, rewardMult = 1.5, contractGain = 2, bossDrop = 0.5,
