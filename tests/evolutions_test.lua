@@ -81,7 +81,9 @@ T.test("every material form has a higher cap, stronger retained stats and quicke
         local b = P.stats(base.key, level, base.evolveAtCap and { key = base.key, level = level, limitBreak = P.LIMIT_MAX } or nil)
         for _, stat in ipairs({"hp", "atk", "rcv"}) do T.ok(a[stat] > b[stat], key .. " " .. stat) end
       end
-      T.ok(P.cdMax(c.active, 0) < P.cdMax(base.active, 0), key .. " cooldown")
+      -- Wave 10: the late step keeps its base's cooldown (it is for the level cap; DESIGN "Wave 10 integration").
+      if base.evolveAtCap then T.eq(P.cdMax(c.active, 0), P.cdMax(base.active, 0), key .. " cooldown")
+      else T.ok(P.cdMax(c.active, 0) < P.cdMax(base.active, 0), key .. " cooldown") end
       T.eq(ns.Actives[c.active].key, c.active)
       T.eq(ns.Leaders[c.leader].key, c.leader)
       -- Awakenings (#5): the base's list plus one more (the form's orb), never past five.

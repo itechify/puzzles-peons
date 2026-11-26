@@ -216,9 +216,10 @@ do
   end
   captain.awakenings = ns.Util.copy(guard.awakenings or {})
   captain.awakenings[#captain.awakenings + 1] = "enhanced_fire" -- a form adds its own colour's orb (#5)
-  -- Its own skills, as every form has: the Guard's, one turn quicker and with the family HP fold.
+  -- Its own skills, as every form has: the Guard's strike at the Guard's cooldown (the step is for the cap, not for power:
+  -- a quicker strike lifted every Kobold endgame row 7 to 17 points), and the leader with the family HP fold.
   local active = ns.Util.deepCopy(ns.Actives[guard.active])
-  active.key, active.name, active.cd = "kobold_vermin_captain_call", "Lantern Flare", math.max(2, active.cd - 1)
+  active.key, active.name = "kobold_vermin_captain_call", "Lantern Flare"
   ns.Actives[active.key] = active
   local leader = ns.Util.deepCopy(ns.Leaders[guard.leader])
   leader.key, leader.name = "kobold_vermin_captain_lead", "Lantern Watch"
