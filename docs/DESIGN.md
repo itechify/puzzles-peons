@@ -4419,3 +4419,67 @@ The model's new knobs (`TRACE`, `DRAW_SEED`, `SKILL_GATE`, `LB_ORDER`, `RETRY_RU
 with `AWAKEN` and `FORM` for content trials) change nothing unless set. Trials that did not make the tree, Murloc 3's Depths:
 Celebras's ATK x1.11 and Enhanced Nature Orbs (38.79), and the form at 45 with a Maraudon item, with the skill rule (37.07,
 identical to the rule alone through Maraudon).
+
+## Review 2: the Tunnel Breaker
+
+The Kobold squad won the endgame too often: at 300 runs (`DIAG=1 PAR=6 bash tools/sim/par.sh 300 160 "<rows>"`, the
+`kobold*e+helper` rows, no "heroic" in the filter) Zul'Farrak's main stage 89 (Heroic 68), the Sunken Temple 100 (92) and
+Blackrock Depths 96 (66), against 60 to 80 (Heroics 50 to 70, the Depths' 40 to 60). The rule for a fix: every Murloc and
+Peon row of `par.sh 30 160` and every Kobold row through Uldaman stays byte-identical, and so does every hour through Uldaman.
+
+**What carries the squad.** Screens with the sim's knobs at 100 runs, about 5 points of noise (Zul'Farrak / Heroic, the Temple / Heroic, the Depths /
+Heroic, Maraudon L45 / Heroic where run):
+
+| Kobold trial | Zul'Farrak | Temple | Depths | Maraudon |
+|---|---|---|---|---|
+| This tree (300 runs) | 89 / 68 | 100 / 92 | 96 / 66 | |
+| Shore Up's shield at 0 | 74 / 56 | 98 / 79 | 83 / 46 | 56 / 41 |
+| Big Haul without its Heal orbs | 78 / 61 | 97 / 72 | 81 / 45 | 45 / 31 |
+| Both | 66 / 39 | 85 / 55 | 68 / 35 | |
+| Big Haul with Fire orbs for Heal orbs | 90 / 79 | 92 / 76 | 96 / 51 | 64 / 53 |
+| Shore Up replaced by a 4x Frost strike and 3 Fire orbs | 72 / 50 | 88 / 80 | 77 / 43 | 68 / 45 |
+
+The shield and the Heal orbs carry Zul'Farrak and the Depths. The Temple is high for every squad (Murloc 80, Peon 84) and
+reads 85 for Kobold even without both, so no Kobold change brings its main stage to 80.
+
+**Enemy answers fail the rule.** An attack flag that goes through the team's damage shield (`pierce`, on an action or a
+whole enemy) and a Temple rule that lets no skill make Heal orbs moved the Kobold rows (pierce on Zum'rah's and Ukorz's
+floors: Zul'Farrak 75 / 54; on every Depths enemy: 82 / 42; on every Temple enemy but Hakkar, with the Heal rule: 79 to 82 /
+44 to 49), but the Murloc and Peon rows moved too (`par.sh 30 160`: Murloc's Zul'Farrak L43 83 to 77, Peon's Heroic 60 to
+53, and their Temple and Depths rows). Their sixth slot, the borrowed adventurer, brings shields of its own. These screens
+ran before the balance bot learned to hold a shield-only skill against a piercing hit, so they are rough. Pierce only on
+the bosses' own big hits (Ukorz's Cleave, Ironfoe, Lava Burst and the others) did little (84 / 67, 97 / 88, 94 / 63): the
+squad dies to attrition, not to one hit.
+
+**The late line.** Any Kobold step at or under 46 reaches Maraudon, whose rows are in band (74 / 55): both answers above
+take its Heroic to 31 to 45. At 300 runs the strike skill at 42 would bring Zul'Farrak in (L42 89 to 71, L43 92 to 74,
+Heroic 68 to 51) but take Maraudon's L44 to L46 from 69 to 72 down to 60 to 62 and its Heroic from 57 to 43. The Captain's step adds little either way (wave 10). So the step waits for 48, past Maraudon
+and the Temple's lead-ups: after both limit breaks the Tunnel Warden steps to the **Tunnel Breaker** (4 stars, a Rime
+Pearl and 2,000 gold; `evolveAtCap = 8`). Its skill, Cave-In, is a 4x Frost strike and 3 Fire orbs at Shore Up's cooldown,
+with no shield. Its range is the Warden's x1.06: just above it at 48 (1,510 HP and 354 ATK against 1,484 and 348) and 4%
+above at 50. It has no verified model yet (`tools/extract/build_evolution_art.py` reads the client's files): it uses the
+Warden's, with its own portrait (INV_Hammer_19).
+
+Win % at 300 runs, before / after (the knob trial of the same skill read 93 / 79 and 84 / 48):
+
+| Kobold row (target) | Before | After |
+|---|---|---|
+| Zul'Farrak L42 (60 to 80) / Heroic L43 (50 to 70) | 89 / 68 | 89 / 68 (no step at 42) |
+| The Sunken Temple L48 (60 to 80) / Heroic L49 (50 to 70) | 100 / 92 | 92 / 80 |
+| Blackrock Depths L50 (60 to 80) / Heroic L50 (40 to 60) | 96 / 66 | 85 / 49 |
+| The Depths' lead-ups L48 and L49, the Dreaming Vault L47 (85 to 100) | 100 | 100 |
+
+At 30 runs the Depths' Heroic reads 30 (49 at 300). Changed `par.sh 30 160` rows (659 lines against 945a7d9, 8 changed), all Kobold: the Temple and its Heroic,
+`detention_block`, `ring_of_law`, `grim_guzzler`, `the_lyceum`, the Depths and its Heroic. Every Murloc and Peon row and
+every other Kobold row is byte-identical.
+
+Still out: Kobold's Zul'Farrak (89, no step can reach it without Maraudon), the Temple (92 and 80: the closest any
+Kobold-only change gets) and the Depths' main stage (85). The step is a player's choice; a player who keeps the Warden
+keeps the old numbers.
+
+**Hours.** Kobold seeds 1 to 4 (`bash scripts/lua.sh tools/qa/review78_economy.lua kobold 45x1 <seed>`): every first clear
+through the Temple is the same to the hundredth; the Warden steps at 32.4 to 35.0 hours, after the Temple. The Depths:
+36.97 / 37.19, 34.97 / 35.05, 38.38 / 38.80 and 33.83 / 33.79. Murloc and Peon do not have the step (Murloc 1 and Peon 1
+match to the hundredth over 45 hours). In every run one early line's `ess` column and the "draw" and "run" rows of the
+essence flows differ by 3 essences, from setting the Warden's `evolveItem`; the essences held, every other line and every
+hour are the same.
