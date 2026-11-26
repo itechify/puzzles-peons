@@ -46,6 +46,12 @@ Wave 9 (#85 to #88):
 - Kobold late-game fix: two evolutions gained a second colour.
 The one-time Candle total was then 233 and the weekly cap 51.
 Known: Kobold reaches Uldaman at 20.3 and 21.4 h on two of four seeds (target 16 to 20; accepted). Much of waves 2 to 9 is still unchecked in the real client: see docs/CLIENT_CHECKS.md.
+Wave 10 (#91 to #94):
+- the endgame after Uldaman: Zul'Farrak (42; the Bly stairs, Gahz'rilla), Maraudon (45; corrupted waters, Celebras redeemed), the Sunken Temple (48; the statue circle, Hakkar's blood), Blackrock Depths (50, the finale; the Ring of Law, the Emperor and Moira);
+- weekly Ranking Tournaments with guild and friend leaderboards (the `PzlPeonsT` prefix);
+- six more holidays, nine in all.
+Candles: 274 one-time, 61 a week, 36 a year.
+Known: most endgame balance rows are out of band (the Tunnel Warden's shield, Peon attrition); #95 is the fix.
 Known: the Stockade's first clears leave a new player above Gnomeregan's recommended 24, though creatures cap at 20 or 25 by rarity.
 Wave 10 (#91 to #94), the endgame for the 4-star tier:
 - the chain goes on from Uldaman to Zul'Farrak (42), Maraudon (45), the Sunken Temple (48) and Blackrock Depths (50), then
