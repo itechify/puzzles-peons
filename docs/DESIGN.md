@@ -855,11 +855,13 @@ The addon can pay up to 61 per week: 40 from the twenty Heroics, 14 from the fir
 The ledger and the events repeat, so they add nothing to the one-time total above. Release and the Quartermaster (#74)
 add no Candles at all: they pay and spend Commendations, a currency of their own. So the totals after wave 6 were 123 once
 and 35 a week; with Wailing Caverns (#76) and Razorfen Kraul (#77) they were 153 once and 39 a week. Wave 9 makes them 233 once
-and 51 a week, plus up to 4 in a festival week (#94's six more holidays add 24 a year, none to the one-time total or the weekly cap): the Scarlet Monastery's four wings (#85) add 35 once and 8 a week, Razorfen
+and 51 a week, plus up to 4 in a festival week: the Scarlet Monastery's four wings (#85) add 35 once and 8 a week, Razorfen
 Downs and Uldaman (#86) 20 once and 4 a week, and #88's six zones for levels 25 to 40 add 25 once (Hillsbrad, Arathi,
 Stonetalon, Ashenvale and Thousand Needles 4 each, Stranglethorn 5) and nothing weekly. Zul'Farrak and Maraudon (#91) make
 them 253 once and 55 a week: 20 once and 4 a week, the same as the Downs and Uldaman. The Sunken Temple and Blackrock
-Depths (#92) make them 274 once and 59 a week: 21 once and 4 a week.
+Depths (#92) make them 274 once and 59 a week: 21 once and 4 a week. Wave 10's Ranking Tournaments (#93) add a weekly family
+of 2, so 61 a week, and #94's six holidays add 24 Candles a year (36 for the nine) and nothing to either total.
+`tests/wave10_chain_test.lua` derives the 61 and the 36 from the content.
 Rank and Feat grants sit outside the weekly caps. `tests/stages_test.lua` derives the one-time total from the content, the rank milestones, the
 daily dungeons, the Feats and the zones.
 

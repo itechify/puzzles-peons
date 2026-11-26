@@ -39,7 +39,8 @@ across the board. Every orb it passes swaps along the way, and matches, cascades
 - Three starter squads that play differently: Murloc family stacking, Kobold big Fire matches, and Peon rainbow matches.
 - Leader and helper skills (your slot-1 leader and the helper you borrow for slot 6 both count), actives, and recruits that drop from defeated enemies.
 - Evolution: most creatures evolve at level 12 for gold and either a boss trophy or a material of their colour. Three of
-  them choose between two forms.
+  them choose between two forms. The Kobold squad's Candle Guard evolves once more, into the Candle Captain, when its limit
+  breaks have taken it to level 40.
 - Upgrades: materials and gold raise a creature's level cap and add points to its HP, ATK and RCV.
 - Creature Book: every creature in the game, with what you own and what you have met so far.
 - Guild helpers: guildmates who run the addon each share one creature, and you can borrow one as your helper for a run.

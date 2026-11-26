@@ -1088,6 +1088,9 @@ in the Book, at UI scale 1.0 and 0.64. Scenario `zones88` opens the six zones an
   Children's Week), past Shadowfang Keep, the daily, the festival with its "+1" and the tournament's icon tile share the top
   row at UI scale 1.0 and 0.64. No text crosses another banner or its frame, and the festival's name sits clear of its
   ribbon line (`tools/qa/shots_home_wave10.mjs` has the emulator's shots; compare them).
+- The Kobold squad's Candle Guard at its first cap (30): Team's evolve line reads "level 40 (limit breaks first)" and fits at
+  UI scale 1.0 and 0.64. After two limit breaks at 40, with a Cinder Shard and 2,000 gold, Evolve makes it the Candle Captain
+  (3 stars, 40 of 50, display 2152 with the lantern portrait); the model and portrait show on Team and in the Book.
 - The tournament's rule line on a No healers week with a team of healers keeps its words whole (it names two offenders and
   counts the rest, or only counts them). One family never comes up.
 - Run the endgame at its levels with each squad and note how long a run takes against the hours in DESIGN's "Wave 10

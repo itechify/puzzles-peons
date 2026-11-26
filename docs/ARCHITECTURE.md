@@ -1544,6 +1544,19 @@ The main stage's key is the dungeon key and its floors, rewards and level are th
   `tools/art/stage/zul_farrak.py` and `maraudon.py`. The sim rows come last (`limit = 10`: limit-broken members), and the
   economy model's hour table has Zul'Farrak and Maraudon rows (run a `30x1` plan).
 
+## The Candle Guard's late step (wave 10)
+
+- A creature with `evolveAtCap = true` (only `kobold_vermin_ascended`, the Candle Guard) evolves at its limit-broken cap:
+  `Progression.evolveLevel` returns `maxLevel + LIMIT_MAX` for it (40), where every other creature keeps
+  `min(evolveLevel or 12, maxLevel)`. `canEvolve`, `Game.evolve`, `Describe.evolveNeeds` ("level 40 (limit breaks first)")
+  and `UI.Data.evolve` read that one function. The entry keeps its `limitBreak`, so the Candle Captain (`kobold_vermin_captain`,
+  3 stars, built in `Content/Evolutions.lua` after the generated forms) starts at 40 of 50.
+- The Captain is a material form with its own skills (the Guard's strike at the Guard's cooldown, the leader with the
+  family HP fold); `tests/evolutions_test.lua` holds the late step to its base's cooldown. Its art is display 2152 and
+  Inv_Misc_Lantern_01 (`tools/extract/evolution_art.json`; `build_evolution_art.py` reads a chained form's base display
+  from its own spec).
+- The sim's endgame rows (#91's `limit`, #92's `endgame`) take the step (`setupDb`'s `late`); no other row evolves twice.
+
 ## The Sunken Temple and Blackrock Depths (#92)
 
 - `Core/TempleDepths.lua` (pure, `ns.TempleDepths`) keeps one floor-local counter, `run.endgame = { step }`, for a floor with
