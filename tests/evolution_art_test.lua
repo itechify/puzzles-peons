@@ -16,7 +16,7 @@ T.test("all material forms use distinct verified art", function()
     icons[c.icon], displays[art.display] = true, true
     count = count + 1
   end
-  T.eq(count, 37) -- wave 10: and the Candle Captain
+  T.eq(count, 38) -- wave 10: and the Candle Captain; #95: the Shire Marshal
 end)
 T.test("branch skill summaries show effects and retained skill cooldown", function()
   for _, base in ipairs({"timber_wolf", "kobold_miner", "water_elemental"}) do

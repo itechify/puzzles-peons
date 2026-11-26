@@ -298,6 +298,7 @@ The audit looks for the client's UI extract beside the repo (`../bispector/_scra
 | `harvest_golem_ascended` | 379 | `inv_misc_gear_04` |
 | `hogger_ascended` | 603 | `inv_misc_monsterclaw_03` |
 | `human_peasant_ascended` | 2441 | `inv_helmet_03` |
+| `human_peasant_marshal` | 1859 | `inv_misc_bell_01` |
 | `kobold_laborer_ascended` | 511 | `inv_crate_03` |
 | `kobold_miner_ascended` | 10911 | `inv_pick_03` |
 | `kobold_tunneler_ascended` | 371 | `inv_misc_shovel_02` |
@@ -1098,6 +1099,17 @@ in the Book, at UI scale 1.0 and 0.64. Scenario `zones88` opens the six zones an
   counts the rest, or only counts them). One family never comes up.
 - Run the endgame at its levels with each squad and note how long a run takes against the hours in DESIGN's "Wave 10
   integration".
+
+## Endgame balance (#95)
+- The Peon squad's Shire Steward at its first cap (40): Team's evolve line reads "level 45 (limit breaks first)" and fits at
+  UI scale 1.0 and 0.64. After one limit break, at 45, with a Dawn Crystal and 2,000 gold, Evolve makes it the Shire Marshal
+  (4 stars, 45 of 55, display 1859, Marshal McBride, with the bell portrait); the model and portrait show on Team and in the
+  Book, and its skill line ("Team ATK x1.5 for 2 turns. Turn Poison orbs into Holy.") fits at UI scale 1.0 and 0.64.
+- In Maraudon with Poison orbs on the board, Muster the Shire turns each one Holy (the convert animation plays on those
+  cells) and the ATK buff shows; `tools/qa/shots_marshal.mjs` has the emulator's shots.
+- The Kobold squad's Tunnel Warden: Shore Up's tooltip reads "Take 40% less damage for 2 turns. Cooldown 6."
+- The tournament card and panel: over several weeks the rule is Any team, No Fire or No healers, never No Frost or No
+  Shadow.
 
 ## Ranking Tournaments (#93): needs two characters in one guild, and a friend, all with the addon
 

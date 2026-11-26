@@ -406,7 +406,10 @@ ns.Dungeons.maraudon = {
     { boss = "razorlash", adds = { "celebrian_dryad" }, scale = 0.8 }, -- the Dryad recruit drops on the main stage too
     { boss = "lord_vyletongue", adds = { "putridus_satyr" }, scale = 0.75 },
     { boss = "celebras_the_cursed" },
-    { boss = "landslide", adds = { "theradrim_shardling" }, scale = 0.8 },
+    -- #95 (Murloc's Maraudon, 88): Landslide at x1.25 HP and ATK on the main stage; his Earth Song Falls keeps its numbers.
+    -- The Murloc squad, with the least HP, dies to his big hits here; taking away every colour edge it has in Maraudon was
+    -- worth 7 points at most (DESIGN.md "Endgame balance (#95)").
+    { boss = "landslide", adds = { "theradrim_shardling" }, scale = 0.8, bossScale = 1.25 },
     { boss = "tinkerer_gizlock", adds = { "rotgrip" }, scale = 0.65 },
     { boss = "princess_theradras" },
   },
@@ -414,7 +417,7 @@ ns.Dungeons.maraudon = {
   rewards = { floorXp = 410, bossXp = 880, firstClearXp = 1900, floorGold = 106, bossGold = 460, firstClearGold = 1750,
     trophy = "gemshard_heart" },
   medals = {
-    cleared = { gold = 500 }, swift = { turns = 23, gold = 650 }, -- the same at L45 (13, 30, 23)
+    cleared = { gold = 500 }, swift = { turns = 23, gold = 650 }, -- the same at L45 (13, 30, 23; #95: 13, 31, 22)
     restricted = { rule = "noShadow", text = "No Shadow creatures (main or sub attribute, helper included)", gold = 650 },
   },
   art = { background = "maraudon", icon = icon(A.maraudon) },
