@@ -3945,7 +3945,8 @@ is within about 3 points of the open weeks':
 | No Shadow (left) | 2,907 | 6% | 32% | 60% |
 
 No Fire weeks lose more runs (the Kobold starter squad cannot win them without substitutes), but the wins grade like open
-weeks'.
+weeks'. Counted per run instead of per win, an S comes 7.1% of the time in No Fire weeks, 10.6% in No healers weeks and 11.8%
+in open weeks; the rule kept No Fire on the share of wins, as the issue measured it.
 
 The open weeks land on the Proving Grounds' own curve (S 13%, A 55%, B 87%), so its thresholds carry over unchanged. A rule week
 is harder for a team that loses members to it. The grades stay fixed anyway, as the issue asks.
