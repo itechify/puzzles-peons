@@ -922,6 +922,7 @@ for day = 1, days do
   ns.Rank.logout(db, c.now)
 end
 if #marks < HOURS then mark("end") end
+if DUMP then dumpSave("end", day0 + days * 86400) end
 
 ------------------------------------------------------------------------ the report
 print("")
