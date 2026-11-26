@@ -4391,17 +4391,21 @@ with no shield. Its range is the Warden's x1.06: just above it at 48 (1,510 HP a
 above at 50. It has no verified model yet (`tools/extract/build_evolution_art.py` reads the client's files): it uses the
 Warden's, with its own portrait (INV_Hammer_19).
 
-Win % at 300 runs, before / after (the knob trial of the same skill and the content agree within noise):
+Win % at 300 runs, before / after (the knob trial of the same skill read 93 / 79 and 84 / 48):
 
 | Kobold row (target) | Before | After |
 |---|---|---|
 | Zul'Farrak L42 (60 to 80) / Heroic L43 (50 to 70) | 89 / 68 | 89 / 68 (no step at 42) |
-| The Sunken Temple L48 (60 to 80) / Heroic L49 (50 to 70) | 100 / 92 | 93 / 79 |
-| Blackrock Depths L50 (60 to 80) / Heroic L50 (40 to 60) | 96 / 66 | 84 / 48 |
+| The Sunken Temple L48 (60 to 80) / Heroic L49 (50 to 70) | 100 / 92 | 92 / 80 |
+| Blackrock Depths L50 (60 to 80) / Heroic L50 (40 to 60) | 96 / 66 | 85 / 49 |
 | The Depths' lead-ups L48 and L49, the Dreaming Vault L47 (85 to 100) | 100 | 100 |
 
-Still out: Kobold's Zul'Farrak (89, no step can reach it without Maraudon), the Temple (93 and 79: the closest any
-Kobold-only change gets) and the Depths' main stage (84). The step is a player's choice; a player who keeps the Warden
+Changed `par.sh 30 160` rows (659 lines against 945a7d9, 8 changed), all Kobold: the Temple and its Heroic,
+`detention_block`, `ring_of_law`, `grim_guzzler`, `the_lyceum`, the Depths and its Heroic. Every Murloc and Peon row and
+every other Kobold row is byte-identical.
+
+Still out: Kobold's Zul'Farrak (89, no step can reach it without Maraudon), the Temple (92 and 80: the closest any
+Kobold-only change gets) and the Depths' main stage (85). The step is a player's choice; a player who keeps the Warden
 keeps the old numbers.
 
 **Hours.** Kobold seeds 1 to 4 (`bash scripts/lua.sh tools/qa/review78_economy.lua kobold 45x1 <seed>`): every first clear
