@@ -17,10 +17,25 @@ const UNTIL = process.env.R78_UNTIL || '';
 const MAX_MIN = Number(process.env.R78_MAX_MIN || 100);
 const HUMAN_MOVE_S = 8;      // a person's think-and-drag time per move, on top of the presentation the emulator plays
 const HUMAN_SCREEN_S = 12;   // reading a Results or a Home between runs
-const h = await open(OUT, process.env.R78_TAG || 'r78-new', { time: at(2026, 11, 24) });
+// Review 2, the checkpoint mode: R78_SAVE=<SavedVariables .lua> boots from a save the economy model dumped
+// (tools/qa/review78_economy.lua DUMP=...), R78_TIME=<epoch> pins the clock (default: the dump's .time file plus 10 minutes),
+// R78_MINUTES=<n> is the session's length in estimated human minutes (default 45). R78_EVENT=1 plays a live holiday's stages,
+// R78_TOURNEY=1 plays the week's Ranking Tournament once. The starter and seed arguments are ignored for the squad (the save
+// has one) but the seed still pins the runs. Without R78_SAVE the script is the first hour, unchanged.
+const SAVE = process.env.R78_SAVE || '';
+const fsMod = await import('node:fs');
+const saveTime = () => {
+  if (process.env.R78_TIME) return Number(process.env.R78_TIME);
+  const tf = SAVE.replace(/\.lua$/, '.time');
+  return fsMod.existsSync(tf) ? Number(String(fsMod.readFileSync(tf, 'utf8')).trim().split(/\s+/)[0]) + 600 : at(2026, 11, 24);
+};
+const MINUTES = Number(process.env.R78_MINUTES || 45);
+const h = await open(OUT, process.env.R78_TAG || 'r78-new', SAVE
+  ? { time: saveTime(), sv: fsMod.readFileSync(SAVE, 'utf8') }
+  : { time: at(2026, 11, 24) });
 const HOME = 'PP_SCREEN.home', TEAM = 'PP_SCREEN.team', RES = 'PP_SCREEN.results', REC = 'PP_SCREEN.recruit';
 let seq = 0;
-const shot = async (label, whole = false) => { const n = `np-${String(++seq).padStart(2, '0')}-${label}`; if (whole) await h.shotScreen(n, 120); else await h.shot(n, 120); return n; };
+const shot = async (label, whole = false) => { const n = `${SAVE ? 'cp' : 'np'}-${String(++seq).padStart(2, '0')}-${label}`; if (whole) await h.shotScreen(n, 120); else await h.shot(n, 120); return n; };
 const firsts = {};
 const first = (k) => { if (firsts[k]) return false; firsts[k] = (h.ms / 1000) | 0; return true; };
 let human = 0; // seconds of estimated human time
@@ -30,7 +45,7 @@ const cur = () => h.lua(`PP_SCREEN = rawget(_G, "PP_SCREEN") or {}
 const nav = async (key) => { await h.nav(key); await cur(); human += 3; };
 const homeCell = async (key) => {
   const find = () => h.lua(`for i, c in ipairs(${HOME}.list.cells) do if c:IsShown() and c.key == "${key}" then return i end end return 0`);
-  for (let k = 0; k < 16 && !(await find()); k++) {
+  for (let k = 0; k < (SAVE ? 60 : 16) && !(await find()); k++) {
     const dir = await h.lua(`local l = ${HOME}.list
       for i, d in ipairs(l.items) do if PP_NS.UI.Data.dungeonKey(d) == "${key}" then return (i - 1 < l.offset) and 1 or -1 end end return 0`);
     if (!dir) break;
@@ -141,14 +156,16 @@ async function leaveResults(label, important) {
 // Team, as the game's prompts send a player there: a new creature goes into the first empty slot; "X can evolve" is
 // evolved; Idols are fed to the team through Upgrades; "gold to spend" trains the lowest member that can still train.
 const counts = { trainClicks: 0, awakenClicks: 0, evolves: 0, draws: 0, helperPicks: 0, contracts: 0 };
+let artifactPhase = false; // review 2: the first open of a dumped save (its hints and notices are a method artifact)
+let goalNow = null;        // review 2: the Next line's goal the bot is following ({ kind, target, ... })
 async function teamVisit(reason) {
   await nav('team');
   const before = await h.state();
   if (first('team-screen')) await shot('team-first-visit');
   // One-time hints on Team (badges, Upgrades, assists, latents): read them, shoot them, dismiss them.
-  for (let k = 0; k < 4 && (await h.hasText('Got it')); k++) {
+  for (let k = 0; k < (SAVE ? 10 : 4) && (await h.hasText('Got it')); k++) {
     const hint = (await h.texts()).filter((t) => /^New: |Slot 6 holds/.test(t)).join(' / ');
-    h.log(`  Team hint: ${hint}`);
+    h.log(`  Team hint: ${hint}${artifactPhase ? '  [METHOD ARTIFACT: first open of a dumped save]' : ''}`);
     h.log(`  NEW at ~${(human / 60).toFixed(1)} min (Team): hint "${hint.slice(0, 60)}"`);
     await shot(`team-hint-${k + 1}-${(h.ms / 1000) | 0}`);
     await h.clickText('Got it'); await h.adv(200);
@@ -223,10 +240,16 @@ async function teamVisit(reason) {
   }
   if (reason === 'train') {
     for (let k = 0; k < 40; k++) {
-      const slot = await h.lua(`local p = PuzzlesPeonsDB.profile; local t = p.teams[p.activeTeam]; local best, lv
+      let slot = await h.lua(`local p = PuzzlesPeonsDB.profile; local t = p.teams[p.activeTeam]; local best, lv
         for s = 1, 5 do local e = t[s] and p.collection[t[s]]
           if e and e.level < PP_NS.Progression.levelCap(e) and (not lv or e.level < lv) then best, lv = s, e.level end end
         return best or 0`);
+      // Review 2: the checkpoint bot trains the member the line names (the first hour keeps the lowest member).
+      if (SAVE && goalNow && goalNow.kind === 'train' && goalNow.target) {
+        const ts = Number(await h.lua(`local p = PuzzlesPeonsDB.profile; local t = p.teams[p.activeTeam]
+          for s = 1, 5 do if t[s] ~= nil and tostring(t[s]) == ${JSON.stringify(String(goalNow.target))} then return s end end return 0`));
+        if (ts) slot = ts;
+      }
       if (!slot) break;
       await select(slot);
       const g0 = Number((await h.state()).gold);
@@ -239,6 +262,93 @@ async function teamVisit(reason) {
       if (g1 === g0) break;
       counts.trainClicks++; human += 2;
       if (first('train')) await shot('team-train');
+    }
+  }
+  // Review 2 (checkpoint mode): the late sinks the line names, as a player would pay them on Team > Upgrades.
+  const slotOf = async (uid) => Number(await h.lua(`local p = PuzzlesPeonsDB.profile; local t = p.teams[p.activeTeam]
+    for s = 1, 5 do if t[s] ~= nil and tostring(t[s]) == ${JSON.stringify(String(uid))} then return s end end return 0`));
+  const openUpgrades = async (slot, tag) => {
+    await select(slot);
+    if (!(await h.lua(`return ${TEAM}.upgrades:IsVisible() and ${TEAM}.upgrades:IsOn()`))) { h.log(`  ${tag}: Upgrades button not available`); return false; }
+    await h.click(`${TEAM}.upgrades`); await h.adv(250); await h.unhover();
+    human += 4;
+    return true;
+  };
+  if ((reason === 'limitBreak' || reason === 'plus') && goalNow && goalNow.target) {
+    const slot = await slotOf(goalNow.target);
+    if (slot && (await openUpgrades(slot, reason))) {
+      if (first(`upgrades-${reason}`)) { await shot(`team-upgrades-${reason}`); h.log(`  UPGRADES (${reason}): ${(await h.texts()).filter((t) => t.length > 3).slice(-30).join(' / ')}`); }
+      if (reason === 'limitBreak') {
+        if (await h.lua(`return ${TEAM}.upgradePanel.limit:IsVisible() and ${TEAM}.upgradePanel.limit:IsOn()`)) {
+          await h.click(`${TEAM}.upgradePanel.limit`); await h.adv(250);
+          if (first('limit-confirm')) await shot('team-limit-break-confirm');
+          await h.clickText('Unlock'); await h.adv(400);
+          counts.limitBreaks = (counts.limitBreaks || 0) + 1; human += 10;
+          h.log(`  LIMIT BREAK slot ${slot}: ${plain(await h.lua(`return ${TEAM}.upgradePanel.message.text and ${TEAM}.upgradePanel.message.text:GetText() or ""`))}`);
+          if (first('limit-done')) await shot('team-limit-break-done');
+        } else h.log(`  LIMIT BREAK: the Unlock button is off (${await h.lua(`local v = PP_NS.UI.Data.upgrades(${TEAM}.upgradePanel.uid); return v and v.limit and tostring(v.limit.reason) or "?"`)})`);
+      } else {
+        for (let k = 0; k < 10; k++) {
+          const row = await h.lua(`for i, r in ipairs(${TEAM}.upgradePanel.rows) do if r.button:IsVisible() and r.button:IsOn() then return i end end return 0`);
+          if (!row) break;
+          await h.click(`${TEAM}.upgradePanel.rows[${row}].button`); await h.adv(120);
+          counts.plusClicks = (counts.plusClicks || 0) + 1; human += 2;
+        }
+        h.log(`  PLUS points: ${counts.plusClicks || 0} Add point clicks so far`);
+      }
+      await h.click(`${TEAM}.upgradePanel.done`); await h.adv(150);
+    }
+  }
+  // Review 2, once a session: what an evolution still needs (each member with a next form: detail and Evolve tooltip),
+  // and the Upgrades and Tomes panels with the Scribe, whether or not a tome is held.
+  if (SAVE && reason === 'look' && first('look-evolutions')) {
+    for (let slot = 1; slot <= 5; slot++) {
+      const nextForm = await h.lua(`local p = PuzzlesPeonsDB.profile; local uid = p.teams[p.activeTeam][${slot}]; local e = uid and p.collection[uid]
+        local c = e and PP_NS.Creatures[e.key]; return c and (c.evolvesTo or (c.evolutions and "branch")) or ""`);
+      if (!nextForm) continue;
+      await select(slot);
+      await h.unhover();
+      await shot(`team-detail-evolves-${slot}`);
+      if (await h.lua(`return ${TEAM}.detail.evolve:IsVisible()`)) { await h.hover(`${TEAM}.detail.evolve`); h.log(`  EVOLVE (slot ${slot} -> ${nextForm}): ${await h.tip()}`); await shot(`team-evolve-tip-${slot}`, true); await h.unhover(); }
+      human += 6;
+    }
+    if (await openUpgrades(1, 'look')) {
+      await shot('team-upgrades-leader');
+      h.log(`  UPGRADES (leader): ${(await h.texts()).filter((t) => t.length > 3).slice(-30).join(' / ')}`);
+      if (await h.lua(`return ${TEAM}.upgradePanel.tomes:IsVisible()`)) {
+        await h.hover(`${TEAM}.upgradePanel.tomes`); h.log(`  Tomes button: ${await h.tip()} (on: ${await h.lua(`return ${TEAM}.upgradePanel.tomes:IsOn()`)})`); await h.unhover();
+        if (await h.lua(`return ${TEAM}.upgradePanel.tomes:IsOn()`)) {
+          await h.click(`${TEAM}.upgradePanel.tomes`); await h.adv(250); await h.unhover();
+          await shot('team-tomes-scribe');
+          h.log(`  TOMES and SCRIBE: ${(await h.texts()).filter((t) => t.length > 3).slice(-24).join(' / ')}`);
+          await h.click(`${TEAM}.tomesPanel.done`); await h.adv(200);
+        }
+      } else h.log('  Tomes button: not shown');
+      if (await h.lua(`return ${TEAM}.upgradePanel:IsShown()`)) { await h.click(`${TEAM}.upgradePanel.done`); await h.adv(150); }
+    }
+  }
+  // Tomes: fed to the lowest team member with room, Feed max on each row, then Scribe max (#87's panel).
+  if (reason === 'tomes' || (SAVE && reason !== 'look' && Number(await h.lua('local n = 0 for k, v in pairs(PuzzlesPeonsDB.profile.items) do local it = PP_NS.Items[k]; if it and it.kind == "tome" then n = n + v end end return n')) > 0)) {
+    const slot = Number(await h.lua(`local p = PuzzlesPeonsDB.profile; local t = p.teams[p.activeTeam]; local best, lv
+      for s = 1, 5 do local e = t[s] and p.collection[t[s]]
+        if e and e.level < PP_NS.Progression.levelCap(e) and (not lv or e.level < lv) then best, lv = s, e.level end end
+      return best or 0`));
+    if (slot && (await openUpgrades(slot, 'tomes')) && (await h.lua(`return ${TEAM}.upgradePanel.tomes:IsVisible() and ${TEAM}.upgradePanel.tomes:IsOn()`))) {
+      await h.click(`${TEAM}.upgradePanel.tomes`); await h.adv(250); await h.unhover();
+      if (first('tomes-panel')) { await shot('team-tomes-panel'); h.log(`  TOMES panel: ${(await h.texts()).filter((t) => t.length > 3).slice(-24).join(' / ')}`); }
+      for (let i = 1; i <= 3; i++) {
+        if (await h.lua(`local r = ${TEAM}.tomesPanel.rows[${i}]; return r ~= nil and r:IsVisible() and r.feedAll:IsOn()`)) {
+          await h.click(`${TEAM}.tomesPanel.rows[${i}].feedAll`); await h.adv(200); counts.tomeFeeds = (counts.tomeFeeds || 0) + 1; human += 3;
+        }
+      }
+      if (await h.lua(`return ${TEAM}.tomesPanel.scribeAll:IsVisible() and ${TEAM}.tomesPanel.scribeAll:IsOn()`)) {
+        await h.click(`${TEAM}.tomesPanel.scribeAll`); await h.adv(200); counts.scribes = (counts.scribes || 0) + 1; human += 3;
+        if (first('scribe')) await shot('team-tomes-scribed');
+        h.log(`  SCRIBE: ${plain(await h.lua(`return ${TEAM}.tomesPanel.message.text and ${TEAM}.tomesPanel.message.text:GetText() or ""`))}`);
+      }
+      h.log(`  TOMES fed to slot ${slot}: ${(await h.texts()).filter((t) => /Tome|XP|level/i.test(t)).slice(0, 8).join(' / ')}`);
+      await h.click(`${TEAM}.tomesPanel.done`); await h.adv(200);
+      if (await h.lua(`return ${TEAM}.upgradePanel:IsShown()`)) { await h.click(`${TEAM}.upgradePanel.done`); await h.adv(150); }
     }
   }
   const after = await h.state();
@@ -288,7 +398,357 @@ async function drawOnce() {
   if ((await h.screen()) !== 'home') await nav('home');
 }
 
+// ------------------------------------------------------------------------------------------------ review 2: checkpoints
+// A late-game session from a dumped save. The first open is a method artifact (the economy model never opens the UI, so
+// the While you were away page, the Ledger, every one-time hint and every system-open notice fire now): each is shot,
+// logged as METHOD ARTIFACT and dismissed. Then the bot plays as in the first hour: it follows the Next line, trains,
+// evolves, awakens, pays limit breaks and plus points the line names, feeds Tomes, draws at 5 Candles, picks contracts,
+// does the daily once, and plays the chain's next stage (or, with the chain done, what the line points at).
+const EVENT = process.env.R78_EVENT === '1';
+// R78_TOUR="zul_farrak,maraudon,..." plays each named dungeon's card once before anything else (a look at the bosses).
+const TOUR = (process.env.R78_TOUR || '').split(',').filter(Boolean);
+const TOURNEY = process.env.R78_TOURNEY === '1';
+const KEYWORDS = /approaches|WARNING|Wave \d|last wave|stairs|Mallet|Gahz|water|Poison|redeem|statue|Hakkar|blood|RING OF LAW|Law|decree|Emperor|Thaurissan|summon|rises|shield|Ward|enrage|Bly/i;
+let curDungeon = '';
+const presentSeen = new Set(), presentShots = {};
+const presentTick = async (t) => {
+  if (t % 400) return;
+  const texts = await h.evaluate(`(() => { const w = T.w(); const inTip = (r) => { for (let f = r.parent; f; f = f.parent) if (f.objectType === 'GameTooltip') return true; return false; };
+    return w.findRegions((r) => r.objectType === 'FontString' && r.isVisible() && !inTip(r) && /[A-Za-z]{3}/.test(r.plainText()) && r.plainText().length >= 6).map((r) => r.plainText()); })()`);
+  const fresh = [];
+  for (const x of texts) { const k = `${curDungeon}|${x}`; if (!presentSeen.has(k)) { presentSeen.add(k); fresh.push(x); } }
+  if (!fresh.length) return;
+  const hot = fresh.filter((x) => KEYWORDS.test(x));
+  if (hot.length) {
+    h.log(`  PRESENTED (${curDungeon}): ${hot.join(' / ')}`);
+    presentShots[curDungeon] = (presentShots[curDungeon] || 0) + 1;
+    if (presentShots[curDungeon] <= 10) await shot(`present-${curDungeon}-${presentShots[curDungeon]}`);
+  }
+};
+const goalOf = async () => {
+  const g = await h.lua(`local g = ${HOME}.goal; if not (g and ${HOME}.next:IsShown()) then return "" end
+    return tostring(g.kind) .. "|" .. tostring(g.target or "") .. "|" .. tostring(g.stage or "") .. "|" .. tostring(g.source or "")`);
+  const [kind, target, stage, source] = String(g || '').split('|');
+  return kind ? { kind, target, stage, source } : null;
+};
+const dismissFirstOpen = async (where) => {
+  for (let k = 0; k < 8; k++) {
+    if (await h.lua('return PP_NS.AwayUI ~= nil and PP_NS.AwayUI.IsShown()')) {
+      await shot(`artifact-away-page-${k}`, true);
+      h.log(`  METHOD ARTIFACT (${where}): While you were away: ${plain(await h.lua(`local o = {}
+        local function add(f) for _, r in ipairs({ f:GetRegions() }) do if r.GetText and r:IsShown() and r:GetText() and r:GetText() ~= "" then o[#o + 1] = r:GetText() end end end
+        local p = PP_NS.AwayUI.frame.panel; add(p)
+        for _, row in ipairs(p.rows) do if row:IsShown() then add(row) end end
+        return table.concat(o, " / ")`))}`);
+      await h.click('PP_NS.AwayUI.frame.panel.ok'); await h.adv(400); human += 20;
+      continue;
+    }
+    if (await h.lua('return PP_NS.LedgerUI.IsShown()')) {
+      for (let t = 0; t < 6000 && (await h.lua('return PP_NS.LedgerUI.frame.timeline:IsPlaying()')); t += 250) await h.adv(250);
+      await shot(`ledger-${k}-${(h.ms / 1000) | 0}`, true);
+      h.log(`  Ledger page (${where}): ${(await h.texts(true)).filter((t) => /Day|gold|Ledger|stamp/i.test(t)).slice(0, 10).join(' / ')}`);
+      await h.clickText('Continue'); await h.adv(400); human += 6;
+      continue;
+    }
+    break;
+  }
+  // Notices beside the window ("New: the Bounty Board", Feat alerts, Candle toasts) queue one at a time: log them all.
+  let lastTitle = '';
+  for (let t = 0; t < 40000; t += 400) {
+    const tt = await h.lua('local s = PP_NS.Toasts.State and PP_NS.Toasts.State(); return type(s) == "table" and s.current and (s.current.title or "toast") or ""');
+    if (tt && tt !== lastTitle) {
+      h.log(`  notice: ${plain(tt)}${artifactPhase ? '  [METHOD ARTIFACT]' : ''}`);
+      if (first(`notice-${plain(tt).slice(0, 30)}`)) await shot(`notice-${(h.ms / 1000) | 0}`, true);
+    }
+    lastTitle = tt || '';
+    if (!tt && t > 1200) break;
+    await h.adv(400);
+  }
+};
+const countHere = () => h.evaluate(`(() => { const w = T.w();
+  const inWindow = (r) => { for (let f = r; f; f = f.parent) if (f.name === 'PuzzlesPeonsFrame') return true; return false; };
+  const texts = w.findRegions((r) => r.objectType === 'FontString' && r.isVisible() && r.plainText().trim() !== '' && inWindow(r)).length;
+  const hot = w.findFrames((f) => f.isVisible && f.isVisible() && f.mouseEnabled && inWindow(f) && f.name !== 'PuzzlesPeonsFrame').length;
+  return texts + ' strings, ' + hot + ' hover or click targets'; })()`);
+const tour = async (tag) => {
+  // Each screen a late player opens between runs, once per session: shot and text.
+  for (const key of ['team', 'recruit', 'book', 'bounties']) {
+    if (!(await h.lua(`return PuzzlesPeonsFrame.nav.buttons.${key}:IsOn()`))) { h.log(`${tag} ${key}: LOCKED`); continue; }
+    if (key === 'team') { await teamVisit('look'); await nav('team'); } else await nav(key);
+    await h.unhover();
+    await shot(`${tag}-${key}`);
+    h.log(`${tag} ${key} (${await countHere()}): ${(await h.texts()).slice(0, 70).join(' / ')}`);
+    if (key === 'recruit') {
+      for (const tab of ['Shop', 'Quartermaster', 'Draw']) {
+        if (!(await h.clickText(tab))) continue;
+        await h.adv(250); await h.unhover(); await shot(`${tag}-recruit-${tab.toLowerCase()}`);
+        h.log(`${tag} recruit ${tab}: ${(await h.texts()).slice(0, 70).join(' / ')}`);
+      }
+    }
+    if (key === 'bounties') {
+      for (const tab of ['Weekly', 'Feats']) {
+        if (!(await h.clickText(tab))) continue;
+        await h.adv(250); await h.unhover(); await shot(`${tag}-bounties-${tab.toLowerCase()}`);
+        h.log(`${tag} bounties ${tab}: ${(await h.texts()).slice(0, 80).join(' / ')}`);
+      }
+    }
+  }
+  await nav('home');
+};
+const showCard = async (key) => {
+  const cell = await homeCell(key);
+  if (!cell) return 0;
+  if (!first(`card-${key}`)) return cell;
+  await h.hover(`${HOME}.list.cells[${cell}]`); h.log(`  card tooltip ${key}: ${await h.tip()}`); await h.unhover();
+  await shot(`card-${key}`);
+  if (await h.lua(`local c = ${HOME}.list.cells[${cell}].stagesChip; return c ~= nil and c:IsVisible()`)) {
+    await h.click(`${HOME}.list.cells[${cell}].stagesChip`); await h.adv(300); await h.unhover();
+    await shot(`stages-${key}`);
+    h.log(`  STAGE LIST ${key}: ${(await h.texts()).filter((t) => t.length > 3).slice(0, 60).join(' / ')}`);
+    // The open list covers the card; its own chip closes it.
+    if (await h.lua(`return ${HOME}.stagesOpen ~= nil`)) { await h.click(`${HOME}.stagePanel.chip`); await h.adv(300); await h.unhover(); }
+  }
+  human += 15;
+  return homeCell(key);
+};
+const startCard = async (key) => {
+  if (await h.lua(`return ${HOME}.stagesOpen ~= nil`)) { await h.click(`${HOME}.stagePanel.chip`); await h.adv(300); await h.unhover(); }
+  const cell = await showCard(key);
+  if (!cell) { h.log(`  no card for ${key}`); return false; }
+  await h.click(`${HOME}.list.cells[${cell}].start`); await h.adv(400);
+  await answerHelperAsk(); await h.adv(1100);
+  return true;
+};
+const startPanelRow = async (banner, panel, pick, tag) => {
+  await h.click(`${HOME}.${banner}`); await h.adv(300); await h.unhover();
+  if (first(`${tag}-panel`)) { await shot(`${tag}-panel`); h.log(`  ${tag.toUpperCase()} PANEL: ${(await h.texts()).join(' / ')}`); }
+  const row = Number(await h.lua(pick));
+  if (!row) { h.log(`  ${tag}: nothing to start`); await h.click(`${HOME}.${panel}.close`); await h.adv(200); return false; }
+  await h.click(`${HOME}.${panel}.rows[${row}].start`); await h.adv(400);
+  await answerHelperAsk(); await h.adv(1100);
+  return true;
+};
+
+async function checkpointSession() {
+  artifactPhase = true;
+  await h.evaluate(`T.w().runSlash('/pp'); true`);
+  await h.adv(700);
+  await h.grab();
+  await h.lua(`local G = PP_NS.Game; local orig = G.startRun; PP_SEED = ${SEED}
+    G.startRun = function(db, key, seed, ...) local s = PP_SEED; PP_SEED = PP_SEED + 1; return orig(db, key, s, ...) end return 1`);
+  h.log(`CHECKPOINT ${SAVE} at ${new Date(saveTime() * 1000).toISOString()} for ${MINUTES} min (event ${EVENT}, tournament ${TOURNEY})`);
+  await cur();
+  await shot('first-open', true);
+  await logNew('first open');
+  await dismissFirstOpen('first open');
+  await cur();
+  await h.unhover();
+  await shot('first-home');
+  h.log(`first Home (${await countHere()}): ${await homeInventory()}`);
+  h.log(`first Home "Next": ${await nextLine()} [${JSON.stringify(await goalOf())}]`);
+  h.log(`first Home strings: ${(await h.texts()).join(' / ')}`);
+  h.log(`wallet: ${walletLine(await h.state())}`);
+  for (const [name, expr] of [['rank', 'PuzzlesPeonsFrame.adventurerRank'], ['candles', 'PuzzlesPeonsFrame.candles'], ['next', `${HOME}.next`],
+    ['daily', `${HOME}.dailyBanner`], ['event', `${HOME}.eventBanner`], ['tournament', `${HOME}.tournamentBanner`]]) {
+    try {
+      if (!(await h.lua(`local r = ${expr}; return r ~= nil and r:IsVisible()`))) { h.log(`  tooltip ${name}: not shown`); continue; }
+      await h.hover(expr); h.log(`  tooltip ${name}: ${await h.tip()}`); await shot(`first-home-tip-${name}`, true);
+    } catch (e) { h.log(`  tooltip ${name}: ${String(e.message).slice(0, 80)}`); }
+    await h.unhover();
+  }
+  await tour('start');
+  await dismissFirstOpen('after the tour');
+  artifactPhase = false;
+  human += 90;
+  h.log(`--- the session starts here (human ~${(human / 60).toFixed(1)} min after the first-open artifacts) ---`);
+
+  let runs = 0, streak = 0, worstStreak = 0, dailyDone = false, tourneyDone = false, postChain = 0;
+  const medalTries = {};
+  const lost = {};
+  const obeyed = {};
+  const timeline = [];
+  while (runs < MAX_RUNS) {
+    const s = await h.state();
+    h.log(`HOME before run ${runs + 1} (human ~${(human / 60).toFixed(1)} min): ${walletLine(s)}; contract ${s.contract}; cleared ${s.cleared.split(',').slice(-3).join(',')}`);
+    const nl = await nextLine();
+    goalNow = await goalOf();
+    h.log(`  Next line: ${nl} [${goalNow ? `${goalNow.kind} ${goalNow.target} ${goalNow.stage}` : 'none'}]`);
+    await logNew(`before run ${runs + 1}`);
+    if (human > MINUTES * 60) break;
+    if (await h.lua('return PP_NS.LedgerUI.IsShown() or (PP_NS.AwayUI ~= nil and PP_NS.AwayUI.IsShown())')) { await dismissFirstOpen(`before run ${runs + 1}`); continue; }
+    if (Number(s.candles) >= 5) { await drawOnce(); continue; }
+    if (await h.hasText('Choose a contract')) {
+      counts.contracts++;
+      await h.clickText('Choose a contract'); await h.adv(300);
+      if (first('contract')) await shot('contract-picker');
+      const cell = await h.lua(`for i, c in ipairs(${HOME}.picker.list.cells) do if c:IsVisible() and c.option and not c.option.owned then return i end end return 1`);
+      await h.click(`${HOME}.picker.list.cells[${cell}]`); await h.adv(300); await h.unhover();
+      h.log(`  CONTRACT chosen: ${(await h.state()).contract}`);
+      human += 10;
+      continue;
+    }
+    const kind = goalNow ? goalNow.kind : '';
+    const once = `${runs}:${nl}`;
+    const follow = { evolve: 'evolve', train: 'train', awaken: 'idols', limitBreak: 'limitBreak', plus: 'plus' }[kind] || (/can evolve/.test(nl) ? 'evolve' : '');
+    if (follow && obeyed[follow] !== once) { obeyed[follow] = once; await teamVisit(follow); continue; }
+    if (follow) h.log(`  LINE NOT FOLLOWED (${kind} after its Team visit): ${nl}`);
+    // Upkeep a late player does every few runs whatever the line says: evolve a ready team member, awaken, feed tomes.
+    if (runs > 0 && runs % 3 === 0 && obeyed.upkeep !== runs) { obeyed.upkeep = runs; await teamVisit('upkeep'); continue; }
+    // Slot 6: borrow the first helper once through the card, as in the first hour; after that Start asks (#82).
+    if (!firsts['helper-pick'] && (await h.lua('local D = PP_NS.UI.Data; return D.helpersOn() and not (D.pickedHelper and D.pickedHelper())'))) {
+      await h.click(`${HOME}.team.cards[6]`); await h.adv(300); await h.unhover();
+      if (first('helpers')) { await shot('helpers-panel'); h.log(`  HELPERS panel: ${(await h.texts()).filter((t) => t.length > 2).slice(-40).join(' / ')}`); }
+      const row = await h.lua(`for i, r in ipairs(${HOME}.helpers.list.cells or {}) do if r:IsShown() and r.helper then return i end end return 0`);
+      if (row) { await h.click(`${HOME}.helpers.list.cells[${row}].borrow`); await h.adv(200); counts.helperPicks++; }
+      await h.click(`${HOME}.helpers.done`); await h.adv(250);
+      first('helper-pick'); human += 20;
+      h.log(`  helper for the next run: ${await h.lua('local D = PP_NS.UI.Data; local x = D.pickedHelper and D.pickedHelper(); return x and (x.key .. " L" .. x.level) or "none"')}`);
+    }
+    let started = null;
+    if (EVENT && (await h.lua(`return ${HOME}.eventBanner ~= nil and ${HOME}.eventBanner:IsShown()`))) {
+      if (first('event-banner')) { await h.hover(`${HOME}.eventBanner`); h.log(`  event banner tooltip: ${await h.tip()}`); await shot('event-banner-tip', true); await h.unhover(); }
+      // The first stage still to win this year (its button reads Start); after all three, the event is done.
+      const pick = `local p = ${HOME}.eventPanel; if not p then return 0 end for i, r in ipairs(p.rows) do if r:IsShown() and r.start:IsOn() and r.start.label and r.start.label:GetText() == "Start" then return i end end return 0`;
+      if (!firsts['event-done']) {
+        curDungeon = 'event';
+        if (await startPanelRow('eventBanner', 'eventPanel', pick, 'event')) started = 'event'; else first('event-done');
+      }
+    }
+    if (!started && TOURNEY && !tourneyDone && (await h.lua(`return ${HOME}.tournamentBanner ~= nil and ${HOME}.tournamentBanner:IsShown()`))) {
+      tourneyDone = true;
+      await h.hover(`${HOME}.tournamentBanner`); h.log(`  tournament card tooltip: ${await h.tip()}`); await shot('tournament-card-tip', true); await h.unhover();
+      await h.click(`${HOME}.tournamentBanner`); await h.adv(500); await h.unhover();
+      await shot('tournament-panel');
+      h.log(`  TOURNAMENT PANEL: ${(await h.texts()).join(' / ')}`);
+      if (await h.lua(`return ${HOME}.tournamentPanel.start:IsOn()`)) {
+        curDungeon = 'tournament';
+        await h.click(`${HOME}.tournamentPanel.start`); await h.adv(400); await answerHelperAsk(); await h.adv(1100);
+        started = 'tournament';
+      } else { h.log('  TOURNAMENT: Start is off'); await h.click(`${HOME}.tournamentPanel.close`); await h.adv(200); }
+    }
+    if (!started && !dailyDone && (kind === 'daily' || (await h.lua(`return ${HOME}.dailyBanner ~= nil and ${HOME}.dailyBanner:IsShown()`)))) {
+      dailyDone = true;
+      // The highest tier that can start (a late team plays the Greater one).
+      const pick = `local p = ${HOME}.dailyPanel; local best = 0 for i, r in ipairs(p.rows or {}) do if r:IsShown() and r.start:IsOn() then best = i end end return best`;
+      curDungeon = 'daily';
+      if (await startPanelRow('dailyBanner', 'dailyPanel', pick, 'daily')) started = 'daily';
+    }
+    if (!started && kind === 'replay') {
+      if (first('replay-goal')) { await shot('home-replay-goal'); await h.hover(`${HOME}.next`); h.log(`  replay goal tooltip: ${await h.tip()}`); await h.unhover(); }
+      curDungeon = goalNow.target;
+      await h.click(`${HOME}.next`); await h.adv(400); await answerHelperAsk(); await h.adv(1100);
+      started = `replay ${goalNow.target}`;
+    }
+    let heroic = false;
+    if (!started && TOUR.length) {
+      const key = TOUR.shift();
+      curDungeon = key;
+      h.log(`  TOUR: ${key}`);
+      if (await startCard(key)) started = key;
+    }
+    if (!started) {
+      let key = (kind === 'dungeon' || kind === 'medal') ? goalNow.target : '';
+      if (kind === 'rank') key = 'proving_grounds';
+      // A medal the line names is tried twice; a team that cannot earn it (No Fire for a Fire squad) then moves on.
+      if (kind === 'medal') {
+        medalTries[nl] = (medalTries[nl] || 0) + 1;
+        if (medalTries[nl] > 2) { if (medalTries[nl] === 3) h.log(`  MEDAL GIVEN UP after two tries: ${nl}`); key = ''; }
+      }
+      if (!key) {
+        // The chain is done and the line has nothing the bot can do: what a finished player tries, in turn: the
+        // Proving Grounds once, the last dungeon's Heroic twice, then its normal face.
+        const step = postChain++;
+        const pg = await h.lua('return PP_NS.Profile.isUnlocked(PuzzlesPeonsDB.profile, "proving_grounds") == true');
+        if (step === 0 && pg) { key = 'proving_grounds'; h.log('  POST-CHAIN: the Proving Grounds'); }
+        else if (step <= 2) heroic = true;
+      }
+      if (!key) {
+        // No stage on the line (the chain is done): farm the last chain dungeon, as the economy model does.
+        key = await h.lua(`local p = PuzzlesPeonsDB.profile; local last
+          for _, k in ipairs(PP_NS.DungeonOrder) do local d = p.dungeons[k]; if d and d.unlocked and not (PP_NS.Dungeons[k] and PP_NS.Dungeons[k].ranked) then last = k end end
+          return last`);
+        if (first(`farm-${key}`)) h.log(`  FARM: the line says "${nl}" (${kind}); the bot replays ${key}`);
+      }
+      // Three defeats in a row at one card: drop back one dungeon for a run (logged; a person might do the same).
+      if ((lost[key] || 0) >= 3) {
+        const prev = await h.lua(`local prev for _, k in ipairs(PP_NS.DungeonOrder) do if k == "${key}" then return prev end prev = k end return nil`);
+        h.log(`  BOT FALLBACK: ${lost[key]} defeats in a row at ${key}, playing ${prev} once`);
+        lost[key] = 2;
+        key = prev;
+      }
+      curDungeon = key;
+      if (heroic) {
+        const cell = await showCard(key);
+        const on = cell && (await h.lua(`local m = ${HOME}.list.cells[${cell}].mode; return m ~= nil and m:IsVisible() and m.halves ~= nil and m.halves[2] ~= nil`));
+        if (on) {
+          await h.click(`${HOME}.list.cells[${cell}].mode.halves[2]`); await h.adv(300); await h.unhover();
+          if (first(`heroic-face-${key}`)) { await shot(`heroic-face-${key}`); await h.hover(`${HOME}.list.cells[${cell}].start`); h.log(`  HEROIC ${key} start tooltip: ${await h.tip()}`); await h.unhover(); }
+          h.log(`  POST-CHAIN: ${key} Heroic`);
+          curDungeon = `${key}_heroic`;
+        } else { h.log(`  POST-CHAIN: no Heroic switch on ${key}`); heroic = false; }
+      }
+      if (!(await startCard(key))) break;
+      if (heroic) {
+        const cell = await homeCell(key);
+        if (cell && (await h.screen()) !== 'battle') { await h.click(`${HOME}.list.cells[${cell}].mode.halves[1]`); await h.adv(200); }
+      }
+      started = heroic ? `${key}:heroic` : key;
+    }
+    if ((await h.screen()) !== 'battle') {
+      h.log(`  START REFUSED (${started}): message "${plain(await h.lua(`return ${HOME}.message.text:GetText()`))}"`);
+      await shot(`start-refused-${runs}`); human += 10;
+      if (obeyed.refused === runs) break;
+      obeyed.refused = runs; continue;
+    }
+    runs++;
+    const title = await h.lua('local r = PuzzlesPeonsDB.run; return r.dungeon .. (r.stage and (":" .. r.stage) or "") .. " floors " .. r.floors');
+    const runKey = title.split(' ')[0];
+    curDungeon = runKey.split(':')[0];
+    let bossShot = false;
+    const res = await playRun(h, {
+      maxMoves: 160,
+      onTick: presentTick,
+      onMove: async (n) => {
+        if (n === 0 && first(`battle-${runKey}`)) { await shot(`battle-${runKey.replace(':', '-')}`); h.log(`  battle ${runKey} first move: ${(await h.texts()).filter((t) => t.length > 12).slice(0, 12).join(' / ')}`); }
+        if (!bossShot && (await h.lua('local r = PuzzlesPeonsDB.run; return r ~= nil and r.floor == r.floors'))) {
+          bossShot = true;
+          if (first(`boss-${runKey}`)) { await shot(`boss-${runKey.replace(':', '-')}`); h.log(`  boss floor ${runKey}: ${(await h.texts()).filter((t) => t.length > 10).slice(0, 14).join(' / ')}`); }
+        }
+      },
+    });
+    human += res.moves * HUMAN_MOVE_S + res.ms / 1000;
+    const rl = await resultLine();
+    h.log(`RUN ${runs} ${title}: ${res.moves} moves, ${(res.ms / 1000).toFixed(0)} s presented -> ${rl}`);
+    if (/^defeat/.test(rl)) { streak++; worstStreak = Math.max(worstStreak, streak); lost[started] = (lost[started] || 0) + 1; timeline.push(`~${(human / 60).toFixed(1)} min: defeat in ${runKey} (${streak} in a row)`); }
+    else { streak = 0; lost[started] = 0; }
+    if (/FIRST CLEAR/.test(rl)) timeline.push(`~${(human / 60).toFixed(1)} min: ${runKey} FIRST CLEAR (run ${runs})`);
+    const important = runs <= 2 || first(`results-${runKey}`) || /FIRST CLEAR|recruits|unlocked|defeat|medals|next stage/.test(rl) || /tournament|event/.test(String(started));
+    const label = `${String(runs).padStart(2, '0')}-${runKey.replace(':', '-')}`;
+    await leaveResults(label, important);
+    if ((await h.screen()) !== 'home') await nav('home');
+    await h.unhover();
+    if (important) await shot(`home-after-${label}`);
+    await dismissFirstOpen(`after run ${runs}`);
+    if (heroic) {
+      const k = String(started).split(':')[0];
+      const cell = await homeCell(k);
+      if (cell && (await h.lua(`local m = ${HOME}.list.cells[${cell}].mode; return m ~= nil and m:IsVisible()`))) { await h.click(`${HOME}.list.cells[${cell}].mode.halves[1]`); await h.adv(200); await h.unhover(); }
+    }
+  }
+  const s = await h.state();
+  h.log(`END after ${runs} runs, human ~${(human / 60).toFixed(1)} min, presented ${(h.ms / 1000 / 60).toFixed(1)} min: ${walletLine(s)}; contract ${s.contract}; cleared ${s.cleared}`);
+  h.log(`firsts (emulated seconds): ${JSON.stringify(firsts)}`);
+  h.log(`clicks: ${JSON.stringify(counts)}`);
+  h.log(`TIMELINE: longest run of defeats ${worstStreak}`);
+  for (const t of timeline) h.log(`  ${t}`);
+  h.log(`end Home (${await countHere()}): ${await homeInventory()}; Next: ${await nextLine()}`);
+  await shot('home-end');
+  await tour('end');
+  fsMod.writeFileSync(`${h.OUT}/checkpoint.end.SavedVariables.lua`, String(await h.saveText()));
+}
+
 try {
+  if (SAVE) await checkpointSession(); else {
   await h.evaluate(`T.w().runSlash('/pp'); true`);
   await h.adv(700);
   await h.grab();
@@ -555,6 +1015,7 @@ try {
   // The save, for the economy model's sanity check and for anyone who wants to look at this profile.
   const fs = await import('node:fs'); const path = await import('node:path');
   fs.writeFileSync(path.join(h.OUT, 'newplayer.SavedVariables.lua'), String(await h.saveText()));
+  } // end of the first hour (no R78_SAVE)
 } catch (e) {
   console.log('EXCEPTION ' + e.stack);
   h.failed++;
