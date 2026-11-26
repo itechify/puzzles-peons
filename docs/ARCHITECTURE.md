@@ -1556,6 +1556,15 @@ The main stage's key is the dungeon key and its floors, rewards and level are th
   Inv_Misc_Lantern_01 (`tools/extract/evolution_art.json`; `build_evolution_art.py` reads a chained form's base display
   from its own spec).
 - The sim's endgame rows (#91's `limit`, #92's `endgame`) take the step (`setupDb`'s `late`); no other row evolves twice.
+- #95: `evolveAtCap` may be a number, the levels past the first cap the step waits for. The Shire Steward
+  (`human_peasant_ascended`, 3 stars, cap 40) has `evolveAtCap = 5`, so it steps at 45 after one limit break (at 40 an economy
+  model seed took the step before Uldaman fell). Every reader above works unchanged; the sim's `late` block now also checks
+  the row's level against `Progression.evolveLevel`, which no Captain row is under. The Shire Marshal (`human_peasant_marshal`,
+  4 stars, cap 50, the kept limit break making 55) is built after the Captain; its active is the Steward's plus
+  `{ kind = "convert", from = "poison", to = "holy" }`. It is the only skill that converts from Poison, so the balance bot
+  (`tools/sim/sim.lua` and the economy model's copy) gives that effect no gate of its own: the skill fires on Call to Arms'
+  terms. `tests/awaken_test.lua` lets a late step from a form with five awakenings keep the same five. Art: display 1859
+  (Marshal McBride) and Inv_Misc_Bell_01.
 
 ## The Sunken Temple and Blackrock Depths (#92)
 

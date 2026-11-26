@@ -212,9 +212,9 @@ T.test("wave 10: the Candle Guard's late step waits for its limit-broken cap, th
   T.eq({ captain.rarity, captain.maxLevel, captain.evolvedFrom, captain.evolvesTo, captain.family, captain.attr, captain.sub },
     { 3, 40, "kobold_vermin_ascended", nil, "kobold", "fire", "frost" })
   T.eq(P.evolveLevel("kobold_vermin_ascended"), 40, "the Guard's cap plus its limit breaks")
-  -- Every other evolution keeps its level rule (the step is opt-in).
+  -- Every other evolution keeps its level rule (the step is opt-in; #95 adds the Shire Steward's, endgame95_test.lua).
   for key, c in pairs(C) do
-    if c.evolvesTo and key ~= "kobold_vermin_ascended" then
+    if c.evolvesTo and key ~= "kobold_vermin_ascended" and key ~= "human_peasant_ascended" then
       T.ok(P.evolveLevel(key) <= c.maxLevel, key .. " evolves at or under its own cap")
     end
   end

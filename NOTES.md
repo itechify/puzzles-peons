@@ -51,7 +51,9 @@ Wave 10 (#91 to #94):
 - weekly Ranking Tournaments with guild and friend leaderboards (the `PzlPeonsT` prefix);
 - six more holidays, nine in all.
 Candles: 274 one-time, 61 a week, 36 a year.
-Known: most endgame balance rows are out of band (the Tunnel Warden's shield, Peon attrition); #95 is the fix.
+#95 endgame balance: Shore Up (the Tunnel Warden) 50% to 40%; the Shire Marshal, a 4-star Peon evolution at 45 (Call to Arms plus Poison to Holy); Landslide x1.25 HP and ATK on Maraudon's main stage; No Frost and No Shadow leave the tournament rotation (No Fire kept: it passes on the share of wins, and only the all-Kobold sim squad cannot win it). DESIGN's "Endgame balance (#95)" has every trial.
+Known: Kobold's Zul'Farrak, Temple and Depths main stages stay above band (90/100/96): a deeper Warden trim breaks the Scarlet bands. Kobold seed 3 reaches the Cathedral at 16.3 h and seed 1 Uldaman at 21.7 h; Murloc seed 3 clears the Depths at 43.3 h (target 32 to 36).
+Playtest fixes (#97, 2026-11-25): the win and defeat sounds play once per run end (they layered over themselves); draw randomness measured even and independent.
 Known: the Stockade's first clears leave a new player above Gnomeregan's recommended 24, though creatures cap at 20 or 25 by rarity.
 Wave 10 (#91 to #94), the endgame for the 4-star tier:
 - the chain goes on from Uldaman to Zul'Farrak (42), Maraudon (45), the Sunken Temple (48) and Blackrock Depths (50), then
@@ -70,7 +72,7 @@ to 2 hours on some seeds), with no tuning: see DESIGN "Wave 10 integration".
 #55 (2026-11-22): the Candle draw is Gizzik's Prize-o-Matic, a crank machine with a capsule show (art by `tools/art/make_prize.py`). Its five new
 sounds have not been heard; see `docs/CLIENT_CHECKS.md`.
 
-Measured on this tree (wave 10): `bash scripts/test.sh` passes 988 Lua tests; `node --test tools/emulator/test/` passes 32; `tools/qa/scenarios.mjs` holds 123
+Measured on this tree (wave 10, with #95 and #97): `bash scripts/test.sh` passes 994 Lua tests; `node --test tools/emulator/test/` passes 32; `tools/qa/scenarios.mjs` holds 124
 scenarios (`grep -c "^scenario(" tools/qa/scenarios.mjs`); `tools/qa/shots_all.sh` runs 54 sets (the later waves' sets run alone). Recount these when you change them; do not trust this paragraph.
 The integrated review of the wave is `docs/research/critiques/2026-11-21-pad-parity-integration.md` (its fixes are #52).
 

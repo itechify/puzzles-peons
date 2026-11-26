@@ -110,22 +110,24 @@ T.test("the weekly dungeon: the same for everyone, five floors, valid enemies, c
 end)
 
 -- Wave 10 (the lead's call): One family is out of the rotation. Its weeks won S grades 5% of the time against 13% in open
--- weeks; the other rules stay, and open weeks come one in three.
-T.test("wave 10: the rule rotation is open twice, No Fire, No Frost, No Shadow and No healers; never One family", function()
+-- weeks. #95: No Frost and No Shadow left too (S 4% and 6% against 12% on the same ten weeks); No Fire and No healers stay
+-- (12% and 11%), and open weeks still come one in three.
+T.test("#95: the rule rotation is open, No Fire and No healers; never One family, No Frost or No Shadow", function()
   local ids = {}
   for _, r in ipairs(ns.TournamentRules) do
     ids[#ids + 1] = r.id
     T.ok(r.id == "open" or ns.Progression.RESTRICTIONS[r.id], "a Restricted medal's rule: " .. r.id)
   end
-  T.eq(ids, { "open", "open", "noFire", "noFrost", "noShadow", "noHealers" })
+  T.eq(ids, { "open", "noFire", "noHealers" })
   local count = {}
   for week = 2600, 3640 do
     local id = Tour.build(week).rule.id
     count[id] = (count[id] or 0) + 1
   end
-  T.eq(count.oneFamily, nil, "twenty years of weeks without One family")
-  for _, id in ipairs({ "open", "noFire", "noFrost", "noShadow", "noHealers" }) do T.ok((count[id] or 0) > 0, id .. " comes up") end
-  T.ok(count.open > 1041 / 4, "open weeks come about one in three (" .. count.open .. " of 1041)")
+  for _, id in ipairs({ "oneFamily", "noFrost", "noShadow" }) do T.eq(count[id], nil, "twenty years of weeks without " .. id) end
+  for _, id in ipairs({ "open", "noFire", "noHealers" }) do
+    T.ok((count[id] or 0) > 1041 / 4 and count[id] < 1041 * 0.42, id .. " comes about one week in three (" .. count[id] .. " of 1041)")
+  end
 end)
 
 T.test("every listed enemy exists, and the dungeon is off the chain with no medals, Heroic or first-clear pay", function()

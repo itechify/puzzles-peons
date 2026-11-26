@@ -5039,7 +5039,7 @@ scenario('book', 'the Creature Book (#36) through the real UI: a fresh save (fou
     qa.check(JSON.stringify(heads) === JSON.stringify(exp.groups), `${at}: the dungeon headers and counts match the content (${JSON.stringify(heads)} vs ${JSON.stringify(exp.groups)})`);
     qa.check(qa.lua1(`return ${BOOK}.grid.items[1].group and ${BOOK}.grid.items[1].group.name`) === 'Starter squads', `${at}: the starter squads come first`);
     const headTip = qa.tipOf(`${BOOK}.grid.cells[1].head`);
-    qa.check(/^Starter squads \| Owned 4 of 25\. Seen 9\./.test(headTip), `${at}: the group header tooltip (${headTip.slice(0, 60)})`); // wave 10: and the Captain
+    qa.check(/^Starter squads \| Owned 4 of 26\. Seen 9\./.test(headTip), `${at}: the group header tooltip (${headTip.slice(0, 60)})`); // wave 10: and the Captain; #95: the Shire Marshal
     qa.unhover();
     qa.mustClickText('By family'); qa.advance(100);
     heads = renderedHeaders(qa);
@@ -6807,9 +6807,9 @@ function evolutionArtScenario(ctx, uiScale) {
   for (let t=0;t<90000 && !qa.lua1('return PuzzlesPeonsDB.selfCheck and PuzzlesPeonsDB.selfCheck.done');t+=250) qa.advance(250);
   qa.check(qa.lua1(`local r=PuzzlesPeonsDB.selfCheck; local n=0
     for _,item in ipairs(r.results.models.items) do if item.evolution then
-      if not item.mapping or not item.ok then return -1 end n=n+1 end end return n`)===37, '/pp check tests all 37 resolved evolution models and mappings'); // wave 10: and the Candle Captain
+      if not item.mapping or not item.ok then return -1 end n=n+1 end end return n`)===38, '/pp check tests all 38 resolved evolution models and mappings'); // wave 10: and the Candle Captain; #95: the Shire Marshal
   qa.check(qa.lua1(`local n=0 for _,item in ipairs(PuzzlesPeonsDB.selfCheck.results.textures.items) do
-    n=n+#(item.evolutions or {}) end return n`)===37, '/pp check identifies every evolution icon even after texture deduplication');
+    n=n+#(item.evolutions or {}) end return n`)===38, '/pp check identifies every evolution icon even after texture deduplication');
 }
 scenario('evolutionart', 'verified art on Team, Book and Results; branch skills visible; self-check covers all forms', (ctx) => evolutionArtScenario(ctx, 1));
 scenario('evolutionart-small', 'evolution art and branch skills at minimum UI scale', (ctx) => evolutionArtScenario(ctx, 0.64));
@@ -11899,8 +11899,9 @@ scenario('tournament93text', "RANKING TOURNAMENTS (#93), the longest texts: the 
   const weekLine = plain(qa.lua1(`return ${HOME}.tournamentPanel.week:GetText()`));
   qa.check(!weekLine.endsWith('...'), `the longest week line keeps the boss's whole name (${weekLine})`);
   // A No healers week with five healers on the team: five offenders, two named on the line or only counted. Wave 10 took
-  // One family out of the rotation; No healers has the longest rule name left.
-  const heal = qa.lua1(`local T = PP_NS.Tournament; local t0 = ${t0}
+  // One family out of the rotation; No healers has the longest rule name left. #95: searched from the week on screen, so
+  // the clock only moves forward (with No healers a week in three, the first one from t0 can come before it).
+  const heal = qa.lua1(`local T = PP_NS.Tournament; local t0 = PP_NS.UI.Data.now()
     for i = 0, 200 do local t = t0 + i * 604800; if T.build(T.week(nil, t).id).rule.id == "noHealers" then return t end end`);
   if (qa.check(typeof heal === 'number', 'some week is No healers')) {
     qa.lua1(`local p = PuzzlesPeonsDB.profile; local team = p.teams[p.activeTeam]

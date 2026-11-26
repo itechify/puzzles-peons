@@ -68,6 +68,22 @@ for k, field, v in (os.getenv("ENEMY") or ""):gmatch("([%w_]+)%.(%a+)=([%w%.]+)"
     elseif field == "hp" or field == "atk" then e[field] = math.floor(e[field] * tonumber(v) + 0.5) end
   end
 end
+-- Tuning knob (#95): ENEMY_PATTERN="landslide=mara_knock_away+mara_landslide+absorb_frost" replaces enemies' patterns for this
+-- process only. An "absorb_<attr>" step that is not an action yet becomes a 2-turn ward against that colour.
+for k, list in (os.getenv("ENEMY_PATTERN") or ""):gmatch("([%w_]+)=([%w_%+]+)") do
+  local e = ns.Enemies[k]
+  if e then
+    local pattern = {}
+    for a in list:gmatch("[%w_]+") do
+      local attr = a:match("^absorb_(%a+)$")
+      if attr and not ns.EnemyActions[a] then
+        ns.EnemyActions[a] = { action = "absorb", name = "Ward", attr = attr, turns = 2, icon = "Interface\\Icons\\Spell_Frost_FrostArmor" }
+      end
+      pattern[#pattern + 1] = a
+    end
+    e.pattern = pattern
+  end
+end
 -- Tuning knob (Revision 5): HEROIC_MODPARAM="shadowfang.below=0.75" sets one numeric heroic modifier parameter.
 for d, k, v in (os.getenv("HEROIC_MODPARAM") or ""):gmatch("(%a+)%.(%a+)=([%d%.]+)") do
   local h = ns.Dungeons[d] and ns.Dungeons[d].heroic
@@ -96,6 +112,42 @@ end
 for d in (os.getenv("HEROIC_NOMOD") or ""):gmatch("(%a+)") do
   local h = ns.Dungeons[d] and ns.Dungeons[d].heroic
   if h then h.modifier = { key = "none", name = "None", text = "" } end
+end
+-- Tuning knob (#95): ACTIVE="kobold_tunneler_ascended_call.reduce=0.25,kobold_tunneler_ascended_call.cd=7" sets an active
+-- skill's cooldown (cd) or a numeric field of each of its effects that has it, for this process only.
+for k, field, v in (os.getenv("ACTIVE") or ""):gmatch("([%w_]+)%.(%a+)=([%d%.]+)") do
+  local a = ns.Actives[k]
+  if a and field == "cd" then a.cd = tonumber(v)
+  elseif a then
+    for _, e in ipairs(a.effects or {}) do if e[field] ~= nil then e[field] = tonumber(v) end end
+  end
+end
+-- Tuning knob (#95): CREATURE="human_peasant_marshal.hp=1.07,human_peasant_marshal.atk=1.07" multiplies both ends of a
+-- creature's stat range for this process only.
+for k, stat, v in (os.getenv("CREATURE") or ""):gmatch("([%w_]+)%.(%a+)=([%d%.]+)") do
+  local c = ns.Creatures[k]
+  if c and type(c[stat]) == "table" then
+    c[stat] = { math.floor(c[stat][1] * tonumber(v) + 0.5), math.floor(c[stat][2] * tonumber(v) + 0.5) }
+  end
+end
+-- Tuning knob (#95): ACTIVE_FX="human_peasant_ascended_call:healPct pct=0.3;cure;cd=7" replaces an active's effects (and with
+-- "cd=N" its cooldown) for this process only, to try a skill before content has it. Entries are separated by "|".
+for entry in (os.getenv("ACTIVE_FX") or ""):gmatch("[^|]+") do
+  local key, rest = entry:match("^([%w_]+):(.*)$")
+  local a = key and ns.Actives[key]
+  if a then
+    local effects = {}
+    for item in rest:gmatch("[^;]+") do
+      local cd = item:match("^%s*cd=(%d+)%s*$")
+      if cd then a.cd = tonumber(cd)
+      else
+        local e = { kind = item:match("^%s*([%a]+)") }
+        for f, v in item:gmatch("([%a]+)=([%w%.]+)") do e[f] = tonumber(v) or v end
+        effects[#effects + 1] = e
+      end
+    end
+    a.effects = effects
+  end
 end
 
 -- Awakening unlocks (#54): AWOKEN=full (the default: every awakening unlocked, so the table is the one from before
@@ -277,6 +329,7 @@ local function useActives(db)
         elseif e.kind == "delay" then use = use and incoming > 0
         elseif e.kind == "cure" then use = use and (run.status.poison ~= nil or frac < 0.55)
         elseif e.kind == "cleanse" then use = use and ((Board.counts(run.board).blight or 0) >= 3 or run.status.poison ~= nil)
+        elseif e.kind == "convert" and e.from == "poison" then -- #95: rides along with the skill's other effects, no gate
         elseif e.kind == "convert" then
           local counts = Board.counts(run.board)
           local from = type(e.from) == "table" and e.from or { e.from }
@@ -391,12 +444,14 @@ local function setupDb(starter, level, dungeonKey, helper, roster, evolve, heroi
     end
   end
   -- Wave 10: the endgame rows (#91's `limit`, #92's `endgame`) take a squad's late step (`evolveAtCap`: the Candle Guard's
-  -- Candle Captain, Content/Evolutions.lua), as the economy model's team does after Uldaman. No other row has `late`.
+  -- Candle Captain, Content/Evolutions.lua; #95: the Shire Steward's Shire Marshal from level 45), as the economy model's
+  -- team does after Uldaman. No other row has `late`.
   if late then
     for slot = 2, ns.Profile.TEAM_SIZE do
       local e = db.profile.collection[db.profile.teams[1][slot] or -1]
       local c = e and ns.Creatures[e.key]
-      if c and c.evolveAtCap then e.key = c.evolvesTo end
+      -- #95: only once the row's level reaches the step (the Shire Steward's at 45; the Guard's 40 is under every row).
+      if c and c.evolveAtCap and level >= ns.Progression.evolveLevel(e.key) then e.key = c.evolvesTo end
     end
   end
   for _, e in pairs(db.profile.collection) do
@@ -606,6 +661,15 @@ elseif RANKED then
   FILTER = nil
 elseif TOURNAMENT then
   local week0 = ns.Tournament.week(nil, 1764072000).id
+  -- #95: TOURNAMENT_RULE="noFire" plays all ten weeks under that rule (any Progression.RESTRICTIONS id, or "open"), so each
+  -- rule's grade rates come from the same ten dungeons as the open weeks'. The week's cached build carries it, so the run's
+  -- Start check and stamp agree with the sim's trimming.
+  local forced = os.getenv("TOURNAMENT_RULE")
+  if forced then
+    for w = week0, week0 + 9 do
+      ns.Tournament.build(w).rule = ns.Tournament.rule(forced) or { id = forced, name = forced, text = forced }
+    end
+  end
   for w = week0, week0 + 9 do
     local now = 1764072000 + (w - week0) * 604800
     for _, level in ipairs({ 20, 24 }) do

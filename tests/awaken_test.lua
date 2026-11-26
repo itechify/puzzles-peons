@@ -42,7 +42,9 @@ T.test("every creature has 2 to 5 known awakenings, and an evolved form has more
     T.ok(combos <= 1, key .. ": at most one Enhanced Combos (it multiplies per copy)")
     if c.evolvesTo then
       local to = ns.Creatures[c.evolvesTo]
-      T.ok(#to.awakenings > #c.awakenings, c.evolvesTo .. " has more awakenings than " .. key)
+      -- #95: a late step from a form that already has five (the Shire Steward's Shire Marshal) keeps the same five.
+      if #c.awakenings == 5 and c.evolveAtCap then T.eq(to.awakenings, c.awakenings, c.evolvesTo .. " keeps " .. key .. "'s five")
+      else T.ok(#to.awakenings > #c.awakenings, c.evolvesTo .. " has more awakenings than " .. key) end
     end
   end
 end)

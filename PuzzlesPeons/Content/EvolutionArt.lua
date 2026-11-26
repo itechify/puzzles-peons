@@ -39,6 +39,7 @@ ns.EvolutionArt = {
   ["ember_miner"] = { display = 2153, baseDisplay = 373, model = "creature\\kobold\\kobold.m2", scale = 1.2999999523162842, icon = "Interface\\Icons\\spell_fire_flare" },
   ["rime_elemental"] = { display = 13174, baseDisplay = 525, model = "creature\\elementalearth\\elementalearth.m2", scale = 2.5, icon = "Interface\\Icons\\spell_frost_icestorm" },
   ["kobold_vermin_captain"] = { display = 2152, baseDisplay = 774, model = "creature\\kobold\\kobold.m2", scale = 1.2000000476837158, icon = "Interface\\Icons\\inv_misc_lantern_01" },
+  ["human_peasant_marshal"] = { display = 1859, baseDisplay = 2441, model = "character\\human\\male\\humanmale_hd.m2", scale = 1.0, icon = "Interface\\Icons\\inv_misc_bell_01" },
 }
 
 for key, art in pairs(ns.EvolutionArt) do ns.AssetIds.creatures[key] = art end
