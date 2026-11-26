@@ -93,14 +93,15 @@ T.test("each event is live only inside its window, both ends included, and chang
   -- Before the reset on Oct 18 the period is still Oct 17's.
   T.eq(liveKey(at(2026, 10, 18, 14)), nil, "before the reset that opens it")
   T.eq(liveKey(at(2026, 11, 2, 14)), "hallows_end", "until the reset after its last day")
-  T.eq(liveKey(at(2026, 11, 24)), nil, "today: none")
+  T.eq(liveKey(at(2026, 11, 20)), nil, "a day between the festivals (#94: Pilgrim's Bounty opens Nov 22)")
   T.eq(liveKey(at(2026, 12, 16)), "winter_veil")
   local o = Events.current(at(2027, 1, 1))
   T.eq({ o.key, o.year, o.daysLeft }, { "winter_veil", 2026, 1 }, "New Year's Day is the 2026 Winter Veil, a day left")
   T.eq(liveKey(at(2027, 1, 3)), nil)
   T.eq(liveKey(at(2027, 2, 5)), "lunar_festival", "2027: the lunar new year is Feb 6")
   T.eq(liveKey(at(2027, 2, 19)), "lunar_festival")
-  T.eq(liveKey(at(2027, 2, 20)), nil)
+  T.eq(liveKey(at(2027, 2, 20)), "love_is_in_the_air", "#94: Love is in the Air (Feb 8 to 22 2027) outlasts the Lunar Festival")
+  T.eq(liveKey(at(2027, 2, 23)), nil)
   T.eq(Events.current(nil), nil, "no clock, no event")
   -- The time left counts to the reset after the last day.
   o = Events.current(at(2026, 10, 31, 18))
@@ -145,7 +146,7 @@ T.test("yearly Candles: each stage's first win of an event year pays 1 (the last
   local last = winRun(db, key, nil, y26)
   T.eq(candles(last, "event"), Events.FINAL_CANDLES, "the last stage pays 2")
   T.eq(Events.candles("winter_veil"), 4)
-  T.eq(Events.yearCandles(), 12, "three events, 4 a year each")
+  T.eq(Events.candles("hallows_end") + Events.candles("winter_veil") + Events.candles("lunar_festival"), 12, "three events, 4 a year each (#94 adds six more: tests/events2_test.lua)")
   -- The next Winter Veil: every stage pays again, and the stages stay open.
   local again = winRun(db, key, "snowy_road", y27)
   T.eq(candles(again, "event"), 1, "next year's first win pays again")
@@ -169,8 +170,9 @@ T.test("a run begun inside the window pays for that year after it closes, and ac
 end)
 
 T.test("the one-time Candle total does not count the events (they repeat yearly)", function()
-  T.eq(Stages.leadUpCount(), 38, "the chain's lead-up stages only") -- #76: Wailing Caverns adds 3, #77: Razorfen Kraul 3,
-  -- #85: the Scarlet Monastery 7 (two each in the Graveyard, the Library and the Cathedral, one in the Armory), #86: 6
+  T.eq(Stages.leadUpCount(), 51, "the chain's lead-up stages only") -- #76: Wailing Caverns adds 3, #77: Razorfen Kraul 3,
+  -- #85: the Scarlet Monastery 7 (two each in the Graveyard, the Library and the Cathedral, one in the Armory), #86: 6,
+  -- #91: 6 (Zul'Farrak's and Maraudon's three each), #92: 7 (the Temple 3, Blackrock Depths 4)
   T.eq(ns.Zones.oneTimeCandles(), 56) -- #77: Durotar and the Barrens add 10; #88: the six zones for 25 to 40 add 25
   for _, dk in ipairs(Events.dungeons()) do
     T.ok(not ns.Zones.isZone(dk))

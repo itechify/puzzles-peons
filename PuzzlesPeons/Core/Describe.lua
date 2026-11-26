@@ -573,7 +573,9 @@ function Describe.evolveNeeds(key)
   local c = ns.Creatures[key]
   if not c or not c.evolvesTo then return nil end
   local item = c.evolveItem and ns.Items and ns.Items[c.evolveItem]
-  local text = "Needs: level " .. fmtInt(ns.Progression.evolveLevel(key)) .. (item and (" + " .. item.name) or "")
+  -- Wave 10: a late step (`evolveAtCap`) needs the creature's limit-broken level, past its first cap.
+  local level = fmtInt(ns.Progression.evolveLevel(key)) .. (c.evolveAtCap and " (limit breaks first)" or "")
+  local text = "Needs: level " .. level .. (item and (" + " .. item.name) or "")
   local gold = (c.evolveGold or 0) > 0 and (Util.fmtThousands(c.evolveGold) .. " gold") or nil
   return text, gold
 end
@@ -813,6 +815,7 @@ function Describe.dungeonDrops(dungeonKey, profile, stageKey)
   end
   for f, spec in ipairs(stage and stage.floors or d.floors) do
     if spec.boss then add(spec.boss, f) end
+    for _, k in ipairs(spec.bossPool or {}) do add(k, f) end -- #92: Ring of Law
     if spec.elite then add(spec.elite, f) end
     for _, k in ipairs(spec.adds or {}) do add(k, f) end
     for _, k in ipairs(spec.pool or {}) do add(k, f) end
@@ -924,6 +927,7 @@ function Describe.currencyFamily(family)
   if family == "bounty" then return "Bounties" end
   if family == "ledger" then return "Innkeeper's Ledger" end -- #73
   if family == "event" then return "Holiday events" end       -- #73
+  if family == "tournament" then return "Ranking Tournament" end -- #93
   return CURRENCY_FAMILY[family] or Describe.family(family)
 end
 
@@ -963,6 +967,11 @@ function Describe.currencySource(entry)
     local stage = spec and ns.Stages and ns.Stages.get(spec.dungeon, sk) or nil
     if spec then return spec.title .. ": " .. (stage and stage.name or spec.title) end
     return "Holiday event"
+  end
+  -- #93: a Ranking Tournament grade's weekly prize (detail "tournament:<grade>").
+  if source == "tournament" then
+    local g = tostring(detail or ""):match("^tournament:(%w+)$")
+    return g and ("Tournament grade " .. g) or "Ranking Tournament"
   end
   if source == "feat" then return "Feat earned" end
   if source == "featWelcome" then return "Welcome back! Feats earned" end

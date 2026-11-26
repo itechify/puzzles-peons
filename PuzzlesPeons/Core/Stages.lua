@@ -88,6 +88,8 @@ end
 -- The stage a run plays (run.stage nil = the main stage), or nil when the run names a stage this build lacks.
 function Stages.ofRun(run)
   if type(run) ~= "table" then return nil end
+  -- #93: a tournament run plays the week it began in (Core/Tournament.lua rebuilds that week's floors).
+  if run.tournament and ns.Tournament then ns.Tournament.ofRun(run) end
   return Stages.get(run.dungeon, run.stage)
 end
 

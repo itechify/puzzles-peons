@@ -197,6 +197,44 @@ end
 for _, row in ipairs(forms) do register(row) end
 for _, row in ipairs(branches) do register(row, true) end
 
+-- Wave 10 (the Kobold squad's endgame, DESIGN.md "Wave 10 integration"): the Candle Guard is the one 2-star in a starter
+-- squad, so even limit-broken it stops at level 40 while the endgame asks for 42 to 50, and the rest of the team has to
+-- out-level the endgame to carry it. At that cap it takes a late step to 3 stars, the Candle Captain, who limit-breaks to
+-- 50. `evolveAtCap` holds the step until the Guard's limit-broken cap (Progression.evolveLevel), so nothing earlier moves:
+-- the sim's rows evolve one step, and the economy model's Guard reaches 40 only after Uldaman.
+do
+  local guard = ns.Creatures.kobold_vermin_ascended
+  local captain = ns.Util.deepCopy(guard)
+  captain.key, captain.name, captain.short = "kobold_vermin_captain", "Candle Captain", "Candle Captain"
+  captain.rarity = 3
+  captain.maxLevel = ns.RarityCap[captain.rarity]
+  captain.evolvedFrom, captain.evolvesTo, captain.evolveItem, captain.evolveGold, captain.evolveAtCap =
+    "kobold_vermin_ascended", nil, nil, nil, nil
+  -- Just above the Guard at the retained level (x1.03: 822 HP and 438 ATK at 40 against the Guard's 810 and 432, and 5% more
+  -- by 48), since 3-star growth from level 25 leaves the same range a little weaker at 40. The step is for the cap: at x1.1
+  -- the Kobold endgame rows rose 5 to 15 points with the same helper.
+  for _, stat in ipairs({ "hp", "atk", "rcv" }) do
+    captain[stat] = { math.floor(guard[stat][1] * 1.03), math.floor(guard[stat][2] * 1.03) }
+  end
+  captain.awakenings = ns.Util.copy(guard.awakenings or {})
+  captain.awakenings[#captain.awakenings + 1] = "enhanced_fire" -- a form adds its own colour's orb (#5)
+  -- Its own skills, as every form has: the Guard's strike at the Guard's cooldown (the step is for the cap, not for power:
+  -- a quicker strike lifted every Kobold endgame row 7 to 17 points), and the leader with the family HP fold.
+  local active = ns.Util.deepCopy(ns.Actives[guard.active])
+  active.key, active.name = "kobold_vermin_captain_call", "Lantern Flare"
+  ns.Actives[active.key] = active
+  local leader = ns.Util.deepCopy(ns.Leaders[guard.leader])
+  leader.key, leader.name = "kobold_vermin_captain_lead", "Lantern Watch"
+  boostFamilyHp(leader.effects, guard.family, 1.1)
+  ns.Leaders[leader.key] = leader
+  captain.active, captain.leader = active.key, leader.key
+  local art = ns.EvolutionArt.kobold_vermin_captain or ns.EvolutionArt.kobold_vermin_ascended
+  captain.asset, captain.icon = "kobold_vermin_captain", art.icon
+  captain.flavor = "Held the candle through every tunnel. Now he carries a lantern, and the others follow it."
+  ns.Creatures.kobold_vermin_captain = captain
+  guard.evolvesTo, guard.evolveItem, guard.evolveGold, guard.evolveAtCap = "kobold_vermin_captain", "fire_essence", 2000, true
+end
+
 ns.MaterialOrder = { "fire_essence", "frost_essence", "nature_essence", "holy_essence", "shadow_essence" }
 local names = { fire = "Cinder Shard", frost = "Rime Pearl", nature = "Wildheart Seed", holy = "Dawn Crystal", shadow = "Grave Dust" }
 local icons = { fire = "fire", frost = "frost", nature = "nature", holy = "holy", shadow = "shadow" }

@@ -284,7 +284,11 @@ function Profile.repair(p)
   for _, key in ipairs(ns.DungeonOrder) do
     local nextKey = ns.Dungeons[key].unlock
     local previous = p.dungeons[key]
-    if previous and (tonumber(previous.clears) or 0) > 0 and (nextKey == "razorfen_downs" or nextKey == "uldaman") then
+    -- #91: and Zul'Farrak after Uldaman, Maraudon after Zul'Farrak; #92: the Sunken Temple after Maraudon and
+    -- Blackrock Depths after the Temple (wave 10 merge). No save version and no first-clear grants.
+    local late = nextKey == "razorfen_downs" or nextKey == "uldaman" or nextKey == "zul_farrak" or nextKey == "maraudon"
+      or nextKey == "sunken_temple" or nextKey == "blackrock_depths"
+    if previous and (tonumber(previous.clears) or 0) > 0 and late then
       local progress = p.dungeons[nextKey] or { clears = 0 }
       progress.unlocked = true
       p.dungeons[nextKey] = progress
@@ -312,6 +316,7 @@ function Profile.repair(p)
   -- #73: the Innkeeper's Ledger and the holiday events' yearly wins: optional, nil until the first stamp or event win.
   if p.ledger ~= nil and ns.Ledger then p.ledger = ns.Ledger.repair(p.ledger) end
   if p.events ~= nil and ns.Events then p.events = ns.Events.repair(p.events) end
+  if p.tournament ~= nil and ns.Tournament then p.tournament = ns.Tournament.repair(p.tournament) end -- #93
   ns.Rank.repair(p)
   for t = 1, Profile.teamCount(p) do
     if type(p.teams[t]) ~= "table" then p.teams[t] = {} end
@@ -433,6 +438,8 @@ function Profile.isUnlocked(p, dungeonKey)
   if ns.Zones and ns.Zones.isZone(dungeonKey) then return ns.Zones.isOpen(p, dungeonKey) end
   -- #73: an event dungeon opens with its gate (Events.isOpen); its window is Events.canStart's, at the run's start.
   if ns.Events and ns.Events.isEvent(dungeonKey) then return ns.Events.isOpen(p, dungeonKey) end
+  -- #93: the Ranking Tournament opens with its gate (Tournament.isOpen); its week is Tournament.canStart's.
+  if ns.Tournament and ns.Tournament.isTournament(dungeonKey) then return ns.Tournament.isOpen(p) end
   local d = p.dungeons[dungeonKey]
   return d ~= nil and d.unlocked == true
 end

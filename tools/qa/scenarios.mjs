@@ -57,6 +57,10 @@ const REQUIRED = [
   'enemyEnters', 'enemyAction:revive',
   // #86: the gong and the Titan guardians join an ongoing fight.
   'reinforcements',
+  // #91 (scenario "zf91"): Bly's crew strikes, Maraudon's water seeps, Celebras is redeemed and heals.
+  'allyStrike', 'watersSeep', 'redeemed', 'allyHeal',
+  // #92: the encounter clocks and the fast Emperor kill.
+  'endgameClock', 'moiraLeaves',
 ];
 
 // Orthogonal paths: each must reach the core exactly as dragged.
@@ -4984,7 +4988,8 @@ scenario('book', 'the Creature Book (#36) through the real UI: a fresh save (fou
 
     // --- A fresh save.
     let exp = expectBook(qa);
-    qa.check(exp.owned === 4 && exp.seen === 8, `${at}: a fresh save owns 4 and has seen 8 (${exp.owned}, ${exp.seen})`);
+    // Wave 10: markSeen walks the whole chain, so the Candle Guard's late step (the Candle Captain) is seen too: 9.
+    qa.check(exp.owned === 4 && exp.seen === 9, `${at}: a fresh save owns 4 and has seen 9 (${exp.owned}, ${exp.seen})`);
     qa.check(bookCount(qa) === countText(exp.owned, exp.total, exp.seen), `${at}: the header count reads ${countText(exp.owned, exp.total, exp.seen)} (${bookCount(qa)})`);
     qa.check(qa.lua1(`return #${BOOK}.grid.items`) === Math.ceil(exp.total / 7), `${at}: ${exp.total} creatures make ${Math.ceil(exp.total / 7)} rows`);
     qa.check(qa.exact('All').length === 1 && qa.exact('By family').length === 1 && qa.exact('By dungeon').length === 1, `${at}: the three mode buttons`);
@@ -5034,7 +5039,7 @@ scenario('book', 'the Creature Book (#36) through the real UI: a fresh save (fou
     qa.check(JSON.stringify(heads) === JSON.stringify(exp.groups), `${at}: the dungeon headers and counts match the content (${JSON.stringify(heads)} vs ${JSON.stringify(exp.groups)})`);
     qa.check(qa.lua1(`return ${BOOK}.grid.items[1].group and ${BOOK}.grid.items[1].group.name`) === 'Starter squads', `${at}: the starter squads come first`);
     const headTip = qa.tipOf(`${BOOK}.grid.cells[1].head`);
-    qa.check(/^Starter squads \| Owned 4 of 24\. Seen 8\./.test(headTip), `${at}: the group header tooltip (${headTip.slice(0, 60)})`);
+    qa.check(/^Starter squads \| Owned 4 of 25\. Seen 9\./.test(headTip), `${at}: the group header tooltip (${headTip.slice(0, 60)})`); // wave 10: and the Captain
     qa.unhover();
     qa.mustClickText('By family'); qa.advance(100);
     heads = renderedHeaders(qa);
@@ -6802,9 +6807,9 @@ function evolutionArtScenario(ctx, uiScale) {
   for (let t=0;t<90000 && !qa.lua1('return PuzzlesPeonsDB.selfCheck and PuzzlesPeonsDB.selfCheck.done');t+=250) qa.advance(250);
   qa.check(qa.lua1(`local r=PuzzlesPeonsDB.selfCheck; local n=0
     for _,item in ipairs(r.results.models.items) do if item.evolution then
-      if not item.mapping or not item.ok then return -1 end n=n+1 end end return n`)===36, '/pp check tests all 36 resolved evolution models and mappings');
+      if not item.mapping or not item.ok then return -1 end n=n+1 end end return n`)===37, '/pp check tests all 37 resolved evolution models and mappings'); // wave 10: and the Candle Captain
   qa.check(qa.lua1(`local n=0 for _,item in ipairs(PuzzlesPeonsDB.selfCheck.results.textures.items) do
-    n=n+#(item.evolutions or {}) end return n`)===36, '/pp check identifies every evolution icon even after texture deduplication');
+    n=n+#(item.evolutions or {}) end return n`)===37, '/pp check identifies every evolution icon even after texture deduplication');
 }
 scenario('evolutionart', 'verified art on Team, Book and Results; branch skills visible; self-check covers all forms', (ctx) => evolutionArtScenario(ctx, 1));
 scenario('evolutionart-small', 'evolution art and branch skills at minimum UI scale', (ctx) => evolutionArtScenario(ctx, 0.64));
@@ -6871,10 +6876,10 @@ scenario('recruit', 'recruit draws (#43, #55) through the real UI: the Recruit n
   qa.check(/^\d+ creatures: 3-star 10%, 2-star 90%$/.test(line), `the pool panel has the rates by rarity (${line})`);
   qa.check(qa.lua1(`return ${RECRUIT}.pityText:GetText()`) === 'A 3-star is certain within 15 draws.', 'and the pity rule');
   // Every row can be reached with the wheel, and a row's tooltip gives its rate and what the player owns.
-  qa.wheel(`${RECRUIT}.list`, -1, 45); // #88: seven more zone recruits in the pool
+  qa.wheel(`${RECRUIT}.list`, -1, 60); // #88: seven more zone recruits in the pool; #91: five more
   const lastName = shown.split(';').pop().split('=')[0];
   qa.check(qa.exact(lastName).length === 1, `the wheel reaches the last creature (${lastName})`);
-  qa.wheel(`${RECRUIT}.list`, 1, 30);
+  qa.wheel(`${RECRUIT}.list`, 1, 60); // #91: back to the top of the longer list
   const tip = qa.tipOf(`${RECRUIT}.list.cells[1]`);
   // #85, #86: the rate follows the pool's size (the Scarlet, Downs and Uldaman recruits joined it): the first row's own.
   const firstRate = corePool.split(';')[0].split('=')[1];
@@ -9270,7 +9275,7 @@ scenario('stage60', 'THE PAINTED STAGES (#60) through the real UI: every dungeon
   const zones = qa.lua1(`local n = 0
     for _, k in ipairs(PP_NS.DungeonOrder) do if PP_NS.Dungeons[k].kind == "zone" then n = n + 1 end end
     return n`);
-  qa.check(keys.length === 17 + zones, `seventeen dungeons (#76: Wailing Caverns, #77: Razorfen Kraul, #85: the four Scarlet wings, #86: the Downs and Uldaman) plus ${zones} zones (${keys.length})`);
+  qa.check(keys.length === 21 + zones, `twenty-one dungeons (#76: Wailing Caverns, #77: Razorfen Kraul, #85: the four Scarlet wings, #86: the Downs and Uldaman, #91: Zul'Farrak and Maraudon, #92: the Sunken Temple and Blackrock Depths) plus ${zones} zones (${keys.length})`);
   qa.check(keys.includes('razorfen_kraul'), 'the painted-stage sweep includes Razorfen Kraul');
   for (const key of keys) {
     if (!qa.startDungeon(key)) { if (qa.runExists()) { abandonRun(qa); qa.leaveResults('Continue'); } continue; }
@@ -9781,12 +9786,13 @@ scenario('scarlet85', "THE SCARLET MONASTERY (#85) through the real UI: a save p
 scenario('scarlet85Small', 'the same at UI scale 0.64', (ctx) => scarlet85Scenario(ctx, 0.64));
 
 // ---- Daily dungeons (#67): the weekday Elemental Invasions, the Vault and the Faire. The server clock is pinned to a known
-// Monday (2026-11-23), so every check names its day. The banner sits in the Continue banner's place with its countdown; its
+// Monday (2026-11-09), so every check names its day. The banner sits in the Continue banner's place with its countdown; its
 // panel lists the two tiers (Lesser open after Westfall, Greater after Shadowfang Keep) and the week. Each weekday's daily
 // appears at that day's reset and leaves at the next without a manual refresh (a timer, never an OnUpdate); a run begun
 // before the reset plays on and pays after it; a Lesser run shows its daily's title and its borrowed painted stage, pays
 // the daily's one first-clear Candle and the day's essence, and counts as a normal victory.
-const DAILY_MON = 1795392000, DAILY_DAY = 86400, DAILY_H = 3600;
+// #94: Pilgrim's Bounty now runs Nov 22 to 29, so the pins that sat in that week moved back two whole weeks (the same weekday and reset phase).
+const DAILY_MON = 1794182400, DAILY_DAY = 86400, DAILY_H = 3600;
 const DAILY_KEYS = ['invasion_fire', 'invasion_frost', 'invasion_nature', 'invasion_holy', 'invasion_shadow', 'treasure_vault', 'darkmoon_faire'];
 const DAILY_TITLES = ['Fire Invasion', 'Frost Invasion', 'Nature Invasion', 'Holy Invasion', 'Shadow Invasion', "Treasure Goblin's Vault", 'Darkmoon Faire'];
 const dailyScenario = (ctx, scale) => {
@@ -9871,11 +9877,13 @@ const dailyScenario = (ctx, scale) => {
     qa.w.setServerTime(at - 30);
     toHome(qa);
     const before = DAILY_TITLES[(wd + 5) % 7];
-    qa.check(bannerTitle().startsWith(before), `${key}: before the reset the banner still shows ${before} (${bannerTitle()})`);
+    // #93: Shadowfang is cleared here, so the tournament card takes half the row and the daily goes by its short name.
+    const named = (title) => bannerTitle().startsWith(title) || bannerTitle().startsWith(qa.lua1(`for _, d in pairs(PP_NS.DailyDungeons) do if d.title == "${title.replace(/"/g, '\\"')}" then return d.short or d.title end end`) || title);
+    qa.check(named(before), `${key}: before the reset the banner still shows ${before} (${bannerTitle()})`);
     qa.check(bannerLeft() === 'under a minute left', `${key}: seconds before the reset (${bannerLeft()})`);
     qa.w.setServerTime(at + 1);   // the clock jumps; the banner wakes when its last minute runs out (30.5 s)
     qa.advance(31000);
-    qa.check(bannerTitle().startsWith(DAILY_TITLES[wd - 1]), `${key} arrives at the reset on its own (${bannerTitle()})`);
+    qa.check(named(DAILY_TITLES[wd - 1]), `${key} arrives at the reset on its own (${bannerTitle()})`);
     qa.check(bannerLeft() === '23h 59m left', `${key}: a fresh day (${bannerLeft()})`);
     qa.check(fits(`${B}.title`), `${key}: the banner title fits`);
     openPanel();
@@ -9942,7 +9950,7 @@ scenario('dailySmall', 'the same at UI scale 0.64', (ctx) => dailyScenario(ctx, 
 // stamp plays and a click skips it, a click closes the page, the same day stamps nothing more, a missed day pauses the
 // ledger, day 7 pays a Candle, and the page turns. The reward is in the save before the page plays (a /reload mid-stamp
 // keeps it and does not stamp again).
-const LEDGER_T0 = Date.UTC(2026, 10, 24) / 1000 + 18 * 3600;   // 2026-11-24 18:00 UTC, three hours past the daily reset
+const LEDGER_T0 = Date.UTC(2026, 10, 10) / 1000 + 18 * 3600;   // 2026-11-10 18:00 UTC, three hours past the daily reset (#94: it was Nov 24, inside Pilgrim's Bounty)
 const ledgerScenario = (ctx, scale) => {
   const qa = ctx.make({ seed: 7301 + (scale === 1 ? 0 : 1), uiScale: scale, anim: 'full', serverTime: LEDGER_T0, ledger: true });
   const L = 'PP_NS.LedgerUI';
@@ -10101,7 +10109,7 @@ const eventsScenario = (ctx, scale) => {
   // Winter Veil, across New Year, and the Lunar Festival by the lunar new year (2027: Feb 6).
   for (const [t, want, what] of [[evAt(2026, 12, 15), '', 'Dec 15'], [evAt(2026, 12, 16), 'Winter Veil', 'Dec 16'],
     [evAt(2027, 1, 2), 'Winter Veil', 'Jan 2'], [evAt(2027, 1, 3), '', 'Jan 3'], [evAt(2027, 2, 4), '', 'Feb 4'],
-    [evAt(2027, 2, 5), 'Lunar Festival', 'Feb 5'], [evAt(2027, 2, 19), 'Lunar Festival', 'Feb 19'], [evAt(2027, 2, 20), '', 'Feb 20']]) {
+    [evAt(2027, 2, 5), 'Lunar Festival', 'Feb 5'], [evAt(2027, 2, 19), 'Lunar Festival', 'Feb 19'], [evAt(2027, 2, 23), '', 'Feb 23']]) {
     const got = liveAt(t);
     qa.check(got === want, `${what}: ${want || 'no event'} (${got})`);
     if (want) {
@@ -10117,6 +10125,130 @@ const eventsScenario = (ctx, scale) => {
 scenario('events', "SEASONAL EVENTS (#73) through the real UI: each festival shows only inside its window and arrives at the reset on its own, its banner beside the daily one, its panel and stages, a stage won on the festival's painted stage that pays its yearly Candle and gift and opens the next, and a dungeon that stops starting when the festival leaves", (ctx) => eventsScenario(ctx, 1));
 scenario('eventsSmall', 'the same at UI scale 0.64', (ctx) => eventsScenario(ctx, 0.64));
 
+// #94: six more holidays (Content/Events2.lua) through the real UI. Each festival shows only inside its WoW window (the
+// date rules in Core/Events.lua), its banner and panel list the three stages and the limited recruit, Start plays it on
+// its own painted stage, and when two festivals run together (the Lunar Festival with Love is in the Air, Noblegarden with
+// Children's Week) the banner wears a "+1" and the panel switches between them.
+const EV94 = [
+  // key, banner name, [stage names], recruit, days [before, first, last, after] (null: that end is inside an overlap), dungeon, first stage
+  ['love_is_in_the_air', 'Love in the Air', ['The Apothecarium', 'Perfume Cellar', "The Laboratory"], 'Peddlefeet',
+    [evAt(2029, 2, 4), evAt(2029, 2, 5), null, null], 'event_love_is_in_the_air', 'apothecarium'],
+  ['noblegarden', 'Noblegarden', ['Elwynn Meadow', 'Stonefield Farm', 'The Egg Grove'], 'Noblegarden Bunny',
+    [evAt(2026, 4, 5), evAt(2026, 4, 6), evAt(2026, 4, 13), evAt(2026, 4, 14)], 'event_noblegarden', 'goldshire_meadow'],
+  ['childrens_week', "Children's Week", ['Orphanage Yard', 'The Toy Shop', 'The Play Field'], 'Mechanical Squirrel',
+    [evAt(2026, 4, 26), evAt(2026, 4, 27), evAt(2026, 5, 4), evAt(2026, 5, 5)], 'event_childrens_week', 'orphanage_yard'],
+  ['midsummer', 'Midsummer', ['The Bonfire Hills', 'The Melt Pool', "Ahune's Throne"], 'Festival Flamekeeper',
+    [evAt(2026, 6, 20), evAt(2026, 6, 21), evAt(2026, 7, 5), evAt(2026, 7, 6)], 'event_midsummer', 'bonfire_hills'],
+  ['brewfest', 'Brewfest', ['The Distillery', 'Festival Tent', 'Direbrew Hollow'], 'Brewfest Ram',
+    [evAt(2026, 9, 19), evAt(2026, 9, 20), evAt(2026, 10, 6), evAt(2026, 10, 7)], 'event_brewfest', 'thunderbrew_distillery'],
+  ['pilgrims_bounty', "Pilgrim's", ['The Cranberry Bog', 'The Pumpkin Patch', 'The Feast Table'], 'Plump Turkey',
+    [evAt(2026, 11, 21), evAt(2026, 11, 22), evAt(2026, 11, 29), evAt(2026, 11, 30)], 'event_pilgrims_bounty', 'cranberry_bog'],
+];
+const events94Scenario = (ctx, scale) => {
+  const qa = ctx.make({ seed: 9410 + (scale === 1 ? 0 : 7), uiScale: scale, anim: 'minimal', serverTime: evAt(2029, 2, 4) });
+  qa.chooseStarter('peon');
+  const EB = `${HOME}.eventBanner`, DB = `${HOME}.dailyBanner`, EP = `${HOME}.eventPanel`;
+  const eventTitle = () => plain(qa.lua1(`return ${EB}:IsVisible() and ${EB}.title:GetText() or ""`));
+  const badge = () => plain(qa.lua1(`return ${EB}:IsVisible() and ${EB}.more:GetText() or ""`));
+  const panelOpen = () => qa.lua1(`return ${EP} ~= nil and ${EP}:IsVisible()`) === true;
+  const openPanel = () => { if (!panelOpen()) qa.clickRegion(EB, 'event banner'); };
+  const rowState = (i) => qa.lua1(`local r = ${EP}.rows[${i}]; return r.name:GetText() .. ":" .. r.start.label:GetText()`);
+  const fits = (expr) => qa.lua1(`local f = ${expr}; return (f:GetStringWidth() or 0) <= f:GetWidth() + 0.5`) === true;
+  const liveAt = (t) => { qa.w.setServerTime(t); toHome(qa); return eventTitle(); };
+  const abandon = () => {
+    qa.lua1('PP_NS.Game.abandonRun(PuzzlesPeonsDB); PP_NS.Game.ackResult(PuzzlesPeonsDB); PP_NS.UI.Show("home"); return 1');
+    toHome(qa);
+  };
+  qa.lua1(`local p = PuzzlesPeonsDB.profile; p.tutorial.drag = true; p.tutorial.helperHint = true
+    for _, k in ipairs({ "elwynn", "westfall" }) do p.dungeons[k] = { unlocked = true, clears = 1 }; PP_NS.Stages.markCleared(p.dungeons[k], k) end
+    p.dungeons.ragefire = { unlocked = true, clears = 0 }; PP_PROBE.setLevels(20); return 1`);
+  toHome(qa);
+  qa.check(eventTitle() === '', 'a day with no festival: no event banner');
+  let played = null;
+  for (const [key, name, stages, recruit, edges, dungeon, firstStage] of EV94) {
+    const [before, first, last, after] = edges;
+    qa.check(liveAt(before) === '', `${key}: the day before its window has no banner`);
+    const got = liveAt(first);
+    qa.check(got.startsWith(name), `${key}: the first day shows "${name}" (${got})`);
+    qa.check(badge() === '', `${key}: a lone festival has no +1 badge`);
+    if (last) {
+      qa.check(liveAt(last).startsWith(name), `${key}: its last day still shows it`);
+      qa.check(liveAt(after) === '', `${key}: the day after its window it has left`);
+      liveAt(first);
+    }
+    qa.check(fits(`${EB}.title`) && fits(`${DB}.title`), `${key}: both banner names fit`);
+    checkHomeLayout(qa, `home with the ${key} banner`);
+    openPanel();
+    qa.check(panelOpen(), `${key}: the banner opens the panel`);
+    qa.check(rowState(1) === `${stages[0]}:Start` && rowState(2) === `${stages[1]}:Locked` && rowState(3) === `${stages[2]}:Locked`,
+      `${key}: three stages, the first open (${rowState(1)} ${rowState(2)} ${rowState(3)})`);
+    qa.check(qa.lua1(`return ${EP}.recruitText:GetText()`).includes(recruit), `${key}: the panel shows ${recruit}`);
+    qa.check(/Candle/.test(plain(qa.lua1(`return ${EP}.rows[1].detail:GetText()`))), `${key}: the first stage says what it pays this year`);
+    for (let i = 1; i <= 3; i++) qa.check(fits(`${EP}.rows[${i}].detail`) && fits(`${EP}.rows[${i}].name`), `${key}: stage row ${i} fits`);
+    qa.check(fits(`${EP}.gift`) && fits(`${EP}.name`), `${key}: the gift line and the title fit`);
+    qa.check(qa.lua1(`return ${EP}.other:IsShown()`) === false, `${key}: no switch button for a lone festival`);
+    qa.hoverSweep();
+    qa.unhover();
+    // Start plays the festival's painted stage.
+    qa.clickRegion(`${EP}.rows[1].start`, `${firstStage} Start`);
+    qa.advance(1500);
+    qa.check(qa.screen() === 'battle' && qa.lua1('return PuzzlesPeonsDB.run.dungeon') === dungeon, `${key}: Start plays the event`);
+    const look = qa.lua1(`local S = PP_NS.Screens.battle._state(); local o = {}
+      for li, l in ipairs(S.layers) do o[li] = (l.tex:match("([%w_]+)$") or "?") end return (S.layersPainted and "painted:" or "fallback:") .. table.concat(o, ",")`);
+    qa.check(look === `painted:${key}_far,${key}_mid,${key}_floor`, `${key} has its own painted stage (${look})`);
+    if (key === 'brewfest') {
+      const r = qa.playRun({ stats: ctx.stats });
+      played = r;
+      qa.check(r.result === 'victory', `Brewfest's first stage is won (${r.result})`);
+      qa.check(qa.lua1(`local r = PuzzlesPeonsDB.lastResult; local ev, fc = 0, 0
+        for _, g in ipairs(r.currency and r.currency.grants or {}) do if g.source == "event" then ev = ev + g.amount elseif g.source == "firstClear" then fc = fc + g.amount end end
+        return ev == 1 and fc == 0 and r.eventGift ~= nil and r.unlockedStage == "festival_grounds"`) === true,
+        'the win pays the yearly event Candle, the Brewfest prize, and opens the next stage');
+      qa.check(qa.containing('Brewfest Prize:').length > 0, 'Results names the Brewfest Prize');
+      qa.leaveResults('Continue');
+      toHome(qa);
+    } else {
+      abandon();
+    }
+  }
+  // Two festivals at once: the Lunar Festival (2027: Feb 5 to 19) with Love is in the Air (Feb 8 to 22), and the end of
+  // Noblegarden with the start of Children's Week in 2038 (Easter Apr 25: Noblegarden to May 3; Children's Week from May 3).
+  for (const [t, a, b, bName, bDungeon, bStage, what] of [
+    [evAt(2027, 2, 10), 'Lunar Festival', 'Love in the Air', 'Love is in the Air', 'event_love_is_in_the_air', 'apothecarium', 'Feb 10 2027'],
+    [evAt(2038, 5, 3), 'Noblegarden', "Children's Week", "Children's Week", 'event_childrens_week', 'orphanage_yard', 'May 3 2038']]) {
+    const got = liveAt(t);
+    qa.check(got.startsWith(a), `${what}: the first festival leads the banner (${got})`);
+    qa.check(badge() === '+1', `${what}: the banner wears a +1 (${badge()})`);
+    qa.check(qa.tipOf(EB).includes(bName), `${what}: its tooltip names the other festival`);
+    qa.unhover();
+    checkHomeLayout(qa, `home with two festivals on ${what}`);
+    openPanel();
+    qa.check(panelOpen() && qa.lua1(`return ${EP}.other:IsShown()`) === true, `${what}: the panel has a switch`);
+    qa.check(/^Also:/.test(plain(qa.lua1(`return ${EP}.other.label:GetText()`))), `${what}: the switch names the other festival`);
+    qa.check(fits(`${EP}.other.label`), `${what}: the switch label fits`);
+    qa.hoverSweep();
+    qa.unhover();
+    qa.clickRegion(`${EP}.other`, 'the switch');
+    const shown = plain(qa.lua1(`return ${EP}.name:GetText()`));
+    qa.check(panelOpen() && shown === bName, `${what}: the panel shows ${bName} (${shown})`);
+    qa.check(eventTitle().startsWith(b), `${what}: the banner follows (${eventTitle()})`);
+    qa.check(fits(`${EP}.rows[1].detail`) && fits(`${EP}.gift`), `${what}: the second festival's panel fits`);
+    // The second festival starts too, on its own stage.
+    qa.clickRegion(`${EP}.rows[1].start`, `${bStage} Start`);
+    qa.advance(1500);
+    qa.check(qa.screen() === 'battle' && qa.lua1('return PuzzlesPeonsDB.run.dungeon') === bDungeon, `${what}: ${bName} starts from the switched panel`);
+    abandon();
+    // The switch goes back to the first.
+    openPanel();
+    qa.clickRegion(`${EP}.other`, 'the switch back');
+    qa.check(plain(qa.lua1(`return ${EP}.name:GetText()`)) !== bName, `${what}: the switch goes back`);
+    qa.checkIdle(`home idle with two festivals on ${what}`);
+  }
+  ctx.info.push(`Brewfest stage ${played ? played.moves : 0} moves`);
+};
+scenario('events94', "SIX MORE HOLIDAYS (#94) through the real UI: Love is in the Air, Noblegarden, Children's Week, Midsummer, Brewfest and Pilgrim's Bounty each show inside their WoW window only, with their banner, three-stage panel and limited recruit, start on their own painted stage, and a stage won pays its Candle and gift; two festivals at once get a +1 badge and a panel switch", (ctx) => events94Scenario(ctx, 1));
+scenario('events94Small', 'the same at UI scale 0.64', (ctx) => events94Scenario(ctx, 0.64));
+
 scenario('bountiesFeats', 'weekly posters and Feats through Home, real clears, an achievement alert and the server reset', (ctx) => {
   const qa = ctx.make({ seed: 6804 });
   qa.w.setServerTime(CANDLE_T0);
@@ -10131,7 +10263,7 @@ scenario('bountiesFeats', 'weekly posters and Feats through Home, real clears, a
   qa.mustClickText('Feats');
   // 14 milestone Feats and one "every stage" Feat per listed dungeon.
   const featCount = qa.lua1('return #PP_NS.Feats.list(PuzzlesPeonsDB)');
-  qa.check(featCount === qa.lua1('return 14 + #PP_NS.DungeonOrder') && featCount === 31, `the Feats list has a row per chain dungeon (${featCount})`); // #85: 25 before, #86: 29 before
+  qa.check(featCount === qa.lua1('return 14 + #PP_NS.DungeonOrder') && featCount === 35, `the Feats list has a row per chain dungeon (${featCount})`); // #85: 25 before, #86: 29 before, #91: 31 before, #92: 33 before
   qa.check(qa.containing(`0 / ${featCount} earned`).length === 1, 'a new profile can browse the Feats list');
   qa.mustClickText('Back');
   // Play the main-stage run from Home, with the lead-up wins and levels set up as saved progress.
@@ -10182,7 +10314,8 @@ const zonesScenario = (ctx, scale) => {
     if c:IsVisible() and c.head and c.head:IsShown() and c.head.section.section == "${id}" then return i end end return nil`);
   const headers = () => qa.lua1(`local o = {} for _, it in ipairs(${L}.items) do if it.section then o[#o + 1] = it.section end end
     return table.concat(o, ",")`);
-  const toTop = () => { for (let k = 0; k < 20 && qa.lua1(`return ${L}.offset`) > 0; k++) qa.wheel(L, 1); qa.unhover(); };
+  // Wave 10: up to 60 steps, since Loch Modan's card now sits more than 20 rows down (twenty-one chain cards before it).
+  const toTop = () => { for (let k = 0; k < 60 && qa.lua1(`return ${L}.offset`) > 0; k++) qa.wheel(L, 1); qa.unhover(); };
   const firstClearGrant = () => qa.lua1(`local r = PuzzlesPeonsDB.lastResult
     for _, g in ipairs(r and r.currency and r.currency.grants or {}) do if g.source == "firstClear" then return g.amount .. ":" .. g.detail end end
     return ""`);
@@ -11218,6 +11351,214 @@ const downsUldamanScenario = (ctx, scale) => {
 scenario('downs86', 'the v13 chain repair, gong bonus and both guardians through battle presentation', (ctx) => downsUldamanScenario(ctx, 1));
 scenario('downs86Small', 'the same at UI scale 0.64', (ctx) => downsUldamanScenario(ctx, 0.64));
 
+// #91: Zul'Farrak and Maraudon through the real UI. A veteran past Uldaman finds Zul'Farrak open with nothing granted; the
+// stairs show Bly's crew and a wave coming down into a fallen troll's place (kept over a /reload); a kill brings the Mallet's
+// Gahz'rilla; Maraudon's water seeps Poison into the board; killing Celebras redeems him, clears the Poison and heals.
+const zfMaraudonScenario = (ctx, scale) => {
+  const qa = ctx.make({ seed: 9101, uiScale: scale, anim: 'minimal' });
+  qa.chooseStarter('murloc');
+  const H = 'PP_PROBE.screens.home';
+  const S = 'PP_NS.Screens.battle._state()';
+  const pres = (k) => qa.coverage().pres[k] || 0;
+  qa.lua1(`local ns, p = PP_NS, PuzzlesPeonsDB.profile
+    for _, k in ipairs(ns.DungeonOrder) do
+      if k == "zul_farrak" then break end
+      p.dungeons[k] = { unlocked = true, clears = 1, best = 12 }
+      PP_PROBE.clearStages(k)
+    end
+    p.tutorial.drag, p.tutorial.helperHint = true, true
+    return 1`);
+  const balance = qa.lua1('return PP_NS.Economy.balance(PuzzlesPeonsDB)');
+  qa.reload(cov); qa.open(); qa.settle();
+  qa.check(qa.lua1('return PuzzlesPeonsDB.version') === 13, 'no save version bump');
+  qa.check(qa.lua1('return PP_NS.Economy.balance(PuzzlesPeonsDB)') === balance, 'the repair grants no Candles');
+  qa.check(qa.lua1('return PuzzlesPeonsDB.profile.dungeons.maraudon == nil') === true, "Maraudon waits for Zul'Farrak");
+  const cell = qa.homeCell('zul_farrak');
+  qa.check(cell > 0, "a veteran past Uldaman can enter Zul'Farrak");
+  qa.clickRegion(`${H}.list.cells[${cell}].stagesChip`, "Zul'Farrak stages");
+  qa.check(qa.lua1(`return ${H}.stagePanel.rows[1].stage.key`) === 'basilisk_pit', 'the first stage is The Basilisk Pit');
+  qa.check(qa.lua1(`return ${H}.stagePanel.rows[2].start.label:GetText()`) === 'Locked', 'the next stage waits for a clear');
+  qa.clickRegion(`${H}.stagePanel.rows[1].start`, 'The Basilisk Pit Start');
+  qa.settle();
+  qa.check(qa.lua1('return PuzzlesPeonsDB.run.stage') === 'basilisk_pit', 'the row starts The Basilisk Pit');
+  abandonRun(qa);
+  qa.leaveResults('Continue');
+
+  const onFloor = (dungeon, floor, extra = '') => {
+    qa.lua1(`local ns, p = PP_NS, PuzzlesPeonsDB.profile
+      p.dungeons.${dungeon} = p.dungeons.${dungeon} or { unlocked = true, clears = 0 }
+      p.dungeons.${dungeon}.unlocked = true
+      PP_PROBE.clearStages("${dungeon}")
+      local r = assert(ns.Game.startRun(ns.db, "${dungeon}", 91))
+      r.floor = ${floor}; ns.Run.spawnFloor(r, ns.RNG.new(91), {}, r.firstClear)
+      r.hp, r.maxHp = 90000, 90000 -- short enough for the Results recap line
+      for _, e in ipairs(r.enemies) do e.cd = 99 end
+      ${extra}
+      ns.UI.Show("battle"); return 1`);
+    qa.settle();
+  };
+  const noMatch = (where) => {
+    qa.lua1(`local ns, r = PP_NS, PuzzlesPeonsDB.run
+      r.board = ns.Board.fromRows({"FINLDH", "DHLNFI", "LFHDIN", "INDHLF", "NDIFHL"}); r.status.noSkyfall = { turns = 1 }
+      for _, e in ipairs(r.enemies) do if not e.dead then e.cd = 99 end end
+      ns.Screens.battle._sync(false); return 1`);
+    exactDrag(qa, [1, 2], where);
+  };
+
+  // The stairs.
+  onFloor('zul_farrak', 5);
+  qa.check(qa.lua1(`return ${S}.slots[1].modelKey == "sandfury_axe_thrower" and ${S}.slots[2].modelKey == "sandfury_blood_drinker" and not ${S}.slots[3]:IsShown()`) === true,
+    'the stairs open on the first wave');
+  qa.check(qa.lua1(`return PP_NS.BattleUI.allyKey(${S}.vm)`) === 'bly_crew', "Bly's crew fights on the stairs");
+  const strikes = pres('allyStrike');
+  noMatch('a move on the stairs');
+  qa.check(pres('allyStrike') > strikes, "Bly's crew strikes after the move");
+  qa.lua1(`local ns, r = PP_NS, PuzzlesPeonsDB.run
+    r.enemies[1].hp, r.enemies[1].dead, r.enemies[1].intent = 0, true, nil
+    for _, e in ipairs(r.enemies) do e.joined = r.turn - 2 end
+    ns.Screens.battle._sync(false); return 1`);
+  const waves = pres('reinforcements');
+  noMatch('the next wave');
+  qa.check(pres('reinforcements') > waves, 'the wave arrival played');
+  qa.check(qa.lua1(`return ${S}.slots[1]:IsVisible() and ${S}.slots[1].modelKey`) === 'sandfury_witch_doctor', "a newcomer takes the fallen troll's place");
+  qa.check(qa.lua1(`return ${S}.slots[3]:IsVisible() and ${S}.slots[3].modelKey`) === 'sandfury_shadowhunter', 'the other fills the free place');
+  qa.reload(cov); qa.open(); qa.settle();
+  qa.check(qa.lua1(`return ${S}.slots[3].modelKey`) === 'sandfury_shadowhunter', 'the wave is still there after a reload');
+  abandonRun(qa);
+  qa.leaveResults('Continue');
+
+  // The Mallet.
+  onFloor('zul_farrak', 4, `r.enemies[1].hp, r.enemies[1].def = 1, 0
+    r.board = ns.Board.fromRows({"IIFIIL", "DHINFL", "LFHDIN", "INDHLF", "NDIFHL"}); r.status.noSkyfall = { turns = 1 }`);
+  qa.check(qa.lua1(`return ${S}.slots[1].modelKey == "hydromancer_velratha" and not ${S}.slots[2]:IsShown()`) === true, 'Velratha guards the pool alone');
+  exactDrag(qa, [9, 3], 'Velratha falls');
+  qa.check(qa.lua1(`return ${S}.slots[2]:IsVisible() and ${S}.slots[2].modelKey`) === 'gahz_rilla', "the Mallet brings Gahz'rilla");
+  qa.check(qa.lua1('return PuzzlesPeonsDB.run.floor') === 4, 'the floor goes on');
+  abandonRun(qa);
+  qa.leaveResults('Continue');
+
+  // Maraudon: the water, then Celebras.
+  qa.lua1('PuzzlesPeonsDB.profile.dungeons.zul_farrak.clears = 1; return 1');
+  onFloor('maraudon', 1);
+  const seeps = pres('watersSeep');
+  noMatch('a move in Maraudon');
+  qa.check(pres('watersSeep') > seeps, 'the water seeps into the board');
+  qa.check(qa.lua1('return PP_NS.Board.counts(PuzzlesPeonsDB.run.board).poison or 0') >= 1, 'a Poison orb is on the board');
+  qa.check(modelBoard(qa) === viewBoard(qa), 'the board view matches the model after the seep');
+  abandonRun(qa);
+  qa.leaveResults('Continue');
+  onFloor('maraudon', 4, `r.enemies[1].hp, r.enemies[1].def = 1, 0
+    r.board = ns.Board.fromRows({"IIFIIL", "DHINPL", "LFHDIN", "INDHLP", "NDIFHL"}); r.status.noSkyfall = { turns = 1 }`);
+  const redeemed = pres('redeemed');
+  exactDrag(qa, [9, 3], 'Celebras falls');
+  qa.check(pres('redeemed') > redeemed, 'the redemption played');
+  qa.check(qa.lua1('return PuzzlesPeonsDB.run.ally') === 'celebras', 'Celebras is with the team');
+  qa.check(qa.lua1('return PuzzlesPeonsDB.run.floor') === 5, 'the floor cleared');
+  qa.check(qa.lua1('return PP_NS.Board.counts(PuzzlesPeonsDB.run.board).poison == nil') === true, 'no Poison left on the board');
+  qa.lua1('local r = PuzzlesPeonsDB.run; r.hp = math.floor(r.maxHp / 2); PP_NS.Screens.battle._sync(false); return 1');
+  const heals = pres('allyHeal');
+  noMatch('a move with Celebras');
+  qa.check(pres('allyHeal') > heals, 'Celebras heals after the move');
+  qa.check(qa.lua1('return PP_NS.Board.counts(PuzzlesPeonsDB.run.board).poison == nil') === true, 'the water runs clean');
+  qa.checkIdle('Maraudon with Celebras');
+};
+scenario('zf91', "ZUL'FARRAK AND MARAUDON (#91): the chain repair, the stairs' waves with Bly's crew over a /reload, the Mallet, the poisoned water and Celebras redeemed", (ctx) => zfMaraudonScenario(ctx, 1));
+scenario('zf91Small', 'the same at UI scale 0.64', (ctx) => zfMaraudonScenario(ctx, 0.64));
+const templeDepthsScenario = (ctx, scale) => {
+  const qa = ctx.make({ seed: 9201, uiScale: scale, anim: 'minimal' });
+  const S = 'PP_NS.Screens.battle._state()';
+  const header = () => qa.lua1(`return ${S}.zoneText:GetText()`);
+  qa.chooseStarter('murloc');
+  qa.lua1(`local ns, p = PP_NS, PuzzlesPeonsDB.profile
+    for _, key in ipairs(ns.DungeonOrder) do
+      if key == "sunken_temple" then break end
+      p.dungeons[key] = { unlocked = true, clears = 1, best = 12 }
+      PP_PROBE.clearStages(key)
+    end
+    p.tutorial.drag, p.tutorial.helperHint = true, true
+    return 1`);
+  qa.reload(cov); qa.open(); qa.settle();
+  const cell = qa.homeCell('sunken_temple');
+  qa.check(cell > 0, 'the old save opens the Temple');
+  const panel = 'PP_PROBE.screens.home.stagePanel';
+  qa.clickRegion(`PP_PROBE.screens.home.list.cells[${cell}].stagesChip`, 'Temple stages');
+  qa.check(qa.lua1(`return ${panel}.rows[2].start.label:GetText()`) === 'Locked', 'Sanctum waits for the circle');
+  qa.clickRegion(`${panel}.rows[1].start`, 'The Statue Circle Start');
+  qa.settle();
+  qa.check(qa.lua1('return PuzzlesPeonsDB.run.stage') === 'statue_circle', 'starts the right stage');
+
+  const setup = (dungeon, floor, heroic = false) => {
+    qa.lua1(`local ns, p = PP_NS, PuzzlesPeonsDB.profile
+      ns.db.run, ns.db.lastResult = nil, nil
+      ns.UI.Show("home")
+      p.dungeons["${dungeon}"] = { unlocked = true, clears = ${heroic ? 1 : 0} }
+      p.medals["${dungeon}"] = { cleared = ${heroic} }
+      PP_PROBE.clearStages("${dungeon}")
+      local r = assert(ns.Game.startRun(ns.db, "${dungeon}", 95203, { heroic = ${heroic} }))
+      r.floor = ${floor}
+      ns.Run.spawnFloor(r, ns.RNG.new(95203), {}, r.firstClear)
+      for _, e in ipairs(r.enemies) do e.cd = 99 end
+      r.hp, r.maxHp = 100000, 100000
+      ns.UI.Show("battle"); return 1`);
+    qa.settle();
+  };
+  const move = (a, b, match, label) => {
+    qa.lua1(`local ns, r = PP_NS, PuzzlesPeonsDB.run
+      r.board = ns.Board.fromRows({"${a}", "${b}", "LFHDIN", "INDHLF", "NDIFHL"})
+      r.status.noSkyfall = { turns = 1 }
+      ns.Screens.battle._sync(false); return 1`);
+    if (label) exactDrag(qa, match ? [9, 3] : [1, 2], label);
+    else { qa.drag([1, 2]); qa.settle(); }
+  };
+  const waitTurn = () => move('FINLDH', 'DHLNFI', false, 'wait one turn');
+  qa.lua1(`local ns, r = PP_NS, PuzzlesPeonsDB.run
+    r.floor = 2
+    ns.Run.spawnFloor(r, ns.RNG.new(92), {}, r.firstClear)
+    r.enemies[1].cd = 99
+    ns.Screens.battle._sync(false); return 1`);
+  qa.check(header().includes('Match Nature'), 'the first statue names its color');
+  move('NNFLDI', 'DHNLFI', true, 'Nature statue');
+  qa.reload(cov); qa.open(); qa.settle();
+  qa.check(header().includes('1/3') && header().includes('Frost'), 'the next statue survives reload');
+  move('IIFLDH', 'DHINFL', true, 'Frost statue');
+  qa.check(header().includes('2/3') && header().includes('Holy'), 'the last statue asks for Holy');
+  move('LLFLLI', 'DHLNFI', true, 'Holy statue');
+  qa.check(qa.lua1(`return ${S}.slots[2].modelKey`) === 'atalalarion', "Atal'alarion arrives on the last match");
+
+  setup('sunken_temple', 6, true);
+  waitTurn();
+  qa.check(header().includes('1/2') && header().includes('Heal'), 'Heroic blood shows the warning');
+  move('HHFLDI', 'DLHNFI', true, 'drain the blood');
+  qa.check(header().includes('0/2'), 'Heal empties the blood counter');
+  const hp = qa.lua1('return PuzzlesPeonsDB.run.hp');
+  waitTurn(); waitTurn();
+  qa.check(qa.lua1('return PuzzlesPeonsDB.run.hp') < hp, 'full blood lands its strike');
+
+  setup('blackrock_depths', 1);
+  qa.lua1('for _, e in ipairs(PuzzlesPeonsDB.run.enemies) do e.hp = 1 end return 1');
+  move('IIFIIL', 'DHINFL', true, 'open the Ring gate');
+  const challenger = qa.lua1(`return ${S}.slots[1].modelKey`);
+  qa.check(['gorosh', 'grizzle', 'eviscerator', 'okthor'].includes(challenger), 'one challenger enters the Ring');
+  qa.reload(cov); qa.open(); qa.settle();
+  qa.check(qa.lua1(`return ${S}.slots[1].modelKey`) === challenger, 'an open Ring run keeps its challenger');
+
+  setup('blackrock_depths', 5, true);
+  qa.check(header().includes('Moira joins in 3'), 'Heroic countdown starts at three');
+  qa.check(qa.lua1(`return ${S}.slots[2].phasePlate:IsShown()`), 'Moira is out of reach');
+  waitTurn(); waitTurn(); waitTurn();
+  qa.check(!qa.lua1(`return ${S}.slots[2].phasePlate:IsShown()`), 'Moira joins and can be targeted');
+  setup('blackrock_depths', 5);
+  qa.lua1('PuzzlesPeonsDB.run.enemies[1].hp = 1; return 1');
+  move('IIILFD', 'DHNLFI', false);
+  qa.check(qa.lua1('return PP_PROBE.lastPath') === '1,2', 'the finishing drag reached the core');
+  qa.check(qa.lua1('return PuzzlesPeonsDB.lastResult and PuzzlesPeonsDB.lastResult.result') === 'victory',
+    'defeating Dagran quickly wins the finale');
+  qa.check((qa.coverage().pres.moiraLeaves || 0) > 0, 'Moira stands down on screen');
+};
+scenario('temple92', 'Statue order, the blood clock, a persistent Ring challenger, and both exits from the throne room',
+  (ctx) => templeDepthsScenario(ctx, 1));
+scenario('temple92Small', 'the same at UI scale 0.64', (ctx) => templeDepthsScenario(ctx, 0.64));
+
 // ---- Wave 9, Tomes of Knowledge (#87) through the real UI: Team's Upgrades opens the Tomes panel; a bench creature is fed one
 // tome and then as many as it can use through the buttons, a creature at its cap refuses, the Scribe turns essences into a Minor
 // Tome and spends the week's stock, the Quartermaster lists the veteran stock locked by rank and sells it, and a bounty poster
@@ -11406,6 +11747,217 @@ scenario('zones88', 'ZONES 25-40 (#88) through the real UI: the six zones open a
   qa.leaveResults('Continue');
   qa.checkIdle('home idle after the zones for 25 to 40');
   ctx.info.push(`#88: the Eastern Strand ${r.moves} moves, the Shimmering Flats ${r2.moves}`);
+});
+
+// #93: Ranking Tournaments. Two linked clients in one guild with the real addon on both sides, a Puzzles friend's whisper
+// and raw untrusted messages (world.receiveAddonMessage). The card on Home, its panel and board, a real run through the
+// panel's Start, Results' score box and board place, the score going out over the wire, a /reload, and the week's end.
+const TNET = 'PP_NS.TournamentNet';
+const tdrop = (qa, reason) => qa.lua1(`return ${TNET}._state().dropped["${reason}"] or 0`) || 0;
+const tboard = (qa) => qa.lua1(`local t = PuzzlesPeonsDB.profile.tournament; local o = {}
+  for k, e in pairs(t and t.board or {}) do o[#o + 1] = k .. "=" .. e.score .. ":" .. e.via end table.sort(o) return table.concat(o, ";")`) || '';
+// A week whose rule is "open": the pinned clock moves a week at a time until one comes.
+function openWeek(qa, ...peers) {
+  for (let i = 0; i < 30; i++) {
+    const ok = qa.lua1(`local w = PP_NS.Tournament.week(PuzzlesPeonsDB, PP_NS.UI.Data.clock())
+      return PP_NS.Tournament.build(w.id).rule.id == "open"`);
+    if (ok) return true;
+    qa.w.advanceServerTime(604800);
+    for (const p of peers) p.w.advanceServerTime(604800);
+  }
+  return false;
+}
+const tourneyReady = (qa, level = 25) => qa.lua1(`local p = PuzzlesPeonsDB.profile; p.tutorial.drag = true
+  for _, k in ipairs({ "elwynn", "westfall", "ragefire", "deadmines", "shadowfang" }) do p.dungeons[k] = { unlocked = true, clears = 1, best = 9 }; PP_NS.Stages.markCleared(p.dungeons[k], k) end
+  for _, e in pairs(p.collection) do e.level = ${level} end
+  PP_NS.UI.Refresh(); return 1`);
+
+scenario('tournament93', "RANKING TOURNAMENTS (#93): the Home card and panel, a guildmate's score over the wire and a friend's whisper on the board, bad messages dropped, a run from the panel scored on Results with its board place, our score sent, /reload, and the week's end", (ctx) => {
+  const peer = new QA('tournament-peer', { seed: 931, playerName: 'Gromm Stonebreaker' });
+  peer.chooseStarter('kobold');
+  tourneyReady(peer);
+  peer.esc();
+  const qa = ctx.make({ seed: 930, playerName: 'Alice Peon' });
+  qa.chooseStarter('murloc');
+  qa.check(qa.lua1(`return ${TNET}.Available() and ${TNET}._state().registered`) === true, 'the tournament prefix is registered at login');
+  qa.check(qa.lua1(`return C_ChatInfo.IsAddonMessagePrefixRegistered(${TNET}.PREFIX)`) === true && qa.lua1(`return ${TNET}.PREFIX ~= PP_NS.Helpers.PREFIX`) === true, 'on a prefix of its own');
+  // Before Shadowfang: no card.
+  qa.lua1('PuzzlesPeonsDB.profile.tutorial.drag = true; PP_NS.UI.Refresh(); return 1');
+  toHome(qa);
+  qa.check(qa.lua1(`return ${HOME}.tournamentBanner:IsShown()`) === false, 'no tournament card before Shadowfang Keep');
+  tourneyReady(qa);
+  qa.check(openWeek(qa, peer), 'found an open-rule week');
+  toHome(qa);
+  qa.check(qa.lua1(`return ${HOME}.tournamentBanner:IsShown()`) === true, 'the card shows once Shadowfang Keep is cleared');
+  qa.check(qa.lua1(`return ${HOME}.dailyBanner:IsShown()`) === true, 'beside the daily banner');
+  const bw = qa.lua1(`return math.floor(${HOME}.tournamentBanner:GetWidth())`);
+  qa.check(bw === 190, `half the row beside the daily (${bw})`);
+  qa.check(/ left$/.test(plain(qa.lua1(`return ${HOME}.tournamentBanner.left:GetText()`))), 'with no score yet the card counts down to the reset');
+
+  // --- The guild: Gromm has a score this week; linking sends it and Alice files it.
+  qa.w.link(peer.w);
+  peer.lua1(`local db = PuzzlesPeonsDB; local w = PP_NS.Tournament.week(db, PP_NS.UI.Data.clock()).id
+    PP_NS.Tournament.settleTo(db.profile, w); local t = db.profile.tournament; t.best, t.grade, t.champion = 1880, "A", 2
+    ${TNET}.Sync(true); return 1`);
+  tickBoth(qa, peer, 30000);
+  qa.check(tboard(qa) === 'gromm-stonebreaker=1880:guild', `Alice's board has Gromm (${tboard(qa)})`);
+  // --- A Puzzles friend's whisper is filed as a friend's; a stranger's whisper is not.
+  qa.lua1('PP_NS.HelperNet.SetFriend("Alda-OtherRealm"); return 1');
+  const P = qa.lua1(`return ${TNET}.PREFIX`);
+  const week = qa.lua1(`return ${TNET}.Week()`);
+  const raw = (text, sender = 'Troll Face', channel = 'GUILD') => { qa.w.receiveAddonMessage(P, text, channel, sender); qa.w.advance(1100); };
+  raw(`S:1:${week}:2050:c1`, 'Alda-OtherRealm', 'WHISPER');
+  raw(`S:1:${week}:2300:`, 'Stranger', 'WHISPER');
+  raw('garbage');
+  raw(`S:1:${week + 1}:2000:`);
+  raw(`S:1:${week}:2401:`);
+  raw(`S:2:${week}:100:`);
+  raw(`S:1:${week}:100:` + 'x'.repeat(300));
+  raw(`S:1:${week}:2000:`, 'Alice Peon');
+  qa.w.receiveAddonMessage(P, `S:1:${week}:1500:`, 'GUILD', 'Speedy'); qa.w.receiveAddonMessage(P, `S:1:${week}:1600:`, 'GUILD', 'Speedy'); qa.w.advance(1100);
+  qa.check(tboard(qa) === 'alda-otherrealm=2050:friend;gromm-stonebreaker=1880:guild;speedy=1500:guild', `only good scores are filed (${tboard(qa)})`);
+  for (const r of ['notFriend', 'malformed', 'notThisWeek', 'badScore', 'version', 'tooLong', 'self', 'rateLimited']) {
+    qa.check(tdrop(qa, r) >= 1, `dropped as ${r} (${tdrop(qa, r)})`);
+  }
+  qa.harvest('untrusted tournament messages');
+
+  // --- The panel: the week's dungeon, the rule, the grades and the board.
+  qa.clickRegion(`${HOME}.tournamentBanner`, 'the tournament card');
+  qa.advance(300);
+  qa.check(qa.lua1(`return ${HOME}.tournamentPanel ~= nil and ${HOME}.tournamentPanel:IsShown()`) === true, 'the card opens the panel');
+  qa.check(qa.containing('This week:').length > 0 && qa.containing('Bring any team').length > 0, 'the panel names the week and its rule');
+  qa.check(qa.lua1(`local n = 0 for _, r in ipairs(${HOME}.tournamentPanel.board.rows) do if r:IsShown() then n = n + 1 end end return n`) === 3, 'three rows on the board');
+  qa.check(qa.exact('Friend').length === 1 && qa.exact('Guild').length === 2, 'friend and guild tags');
+  const tip = qa.tipOf(`${HOME}.tournamentPanel.chips[1]`);
+  qa.check(/Prize: 16 Commendations, 1 Candle and the Champion title/.test(tip), `the S chip's tooltip names its prize (${tip})`);
+  qa.unhover();
+  const sentBefore = qa.w.addonLog.filter((e) => e.prefix === P && e.result === 0).length;
+
+  // --- A run from the panel's Start.
+  qa.clickRegion(`${HOME}.tournamentPanel.start`, 'Start');
+  qa.advance(1500);
+  qa.check(qa.screen() === 'battle' && qa.lua1('return PuzzlesPeonsDB.run.tournament ~= nil') === true, 'Start begins a tournament run');
+  qa.check(qa.lua1('for _, e in ipairs(PuzzlesPeonsDB.run.enemies) do if e.recruit then return false end end return true') === true, 'no enemy recruits');
+  // A /reload mid-run keeps the week's dungeon.
+  const floors = qa.lua1('return PuzzlesPeonsDB.run.floors');
+  qa.reload(cov);
+  qa.check(qa.lua1('return PuzzlesPeonsDB.run ~= nil and PuzzlesPeonsDB.run.floors') === floors, 'the run survives a /reload');
+  qa.open();
+  if (qa.screen() !== 'battle') { qa.clickText('Continue run'); qa.advance(800); }
+  const r = qa.playRun({ stats: ctx.stats });
+  // The peer's clock stood still during the run: let what Alice sent meanwhile arrive before her score does.
+  peer.w.advance(2000);
+  qa.check(r.result === 'victory', `the tournament won in ${r.moves} moves`);
+  const score = qa.lua1('return PuzzlesPeonsDB.lastResult.tournament and PuzzlesPeonsDB.lastResult.tournament.score');
+  qa.check(typeof score === 'number' && score > 0, `the run is scored (${score})`);
+  qa.advance(6000);
+  qa.check(qa.containing('Grade ').length > 0 && qa.containing('Your board: ').length > 0, 'Results shows the grade and the board place');
+  qa.check(qa.containing(' prize: ').length + qa.containing('Grades C to ').length > 0, 'Results lists the grade prizes');
+  qa.leaveResults('Continue');
+  toHome(qa);
+  tickBoth(qa, peer, 30000);
+  const sent = qa.w.addonLog.filter((e) => e.prefix === P && e.result === 0 && e.text.startsWith('S:'));
+  qa.check(sent.length > 0 && qa.w.addonLog.filter((e) => e.prefix === P && e.result === 0).length > sentBefore, `our score went out (${sent.map((e) => e.text).join(' ')})`);
+  qa.check(peer.lua1('local t = PuzzlesPeonsDB.profile.tournament; return t.board["alice-peon"] and t.board["alice-peon"].score') === score, 'Gromm filed our score');
+  const gaps = qa.w.addonLog.filter((e) => e.result === 0).map((e) => e.time);
+  qa.check(gaps.every((t, i) => i === 0 || t - gaps[i - 1] >= 4.9), `helper and tournament sends share the send gap (${gaps.map((t) => t.toFixed(1)).join(', ')})`);
+  // A /reload keeps the board.
+  const before = tboard(qa);
+  qa.reload(cov);
+  qa.check(tboard(qa) === before, 'the board survives a /reload');
+  qa.open(); toHome(qa);
+  // --- The week's end: four others and us, first place pays the bonus once.
+  qa.lua1('local t = PuzzlesPeonsDB.profile.tournament; t.best = 2400; t.board.extra = { name = "Extra", score = 100, via = "guild" }; return 1');
+  const gold = qa.lua1('return PuzzlesPeonsDB.profile.gold');
+  qa.w.advanceServerTime(604800); peer.w.advanceServerTime(604800);
+  qa.lua1('PP_NS.UI.Refresh(); return 1'); qa.advance(300);
+  qa.check(qa.lua1('return PuzzlesPeonsDB.profile.tournament.last.place') === 1 && qa.lua1('return PuzzlesPeonsDB.profile.gold') === gold + 300, 'the week settles: first of five pays 300 gold');
+  qa.check(tboard(qa) === '', 'the new week starts with an empty board');
+  qa.checkIdle('home idle after the tournament');
+  ctx.info.push(`#93: tournament score ${score} in ${r.moves} moves`);
+});
+
+// #93, the longest texts (for textfit): the week with the longest week line, a barred team with five offenders, a
+// 28-character name on the board, a first win at grade S (four prize lines on Results), a continued run's "not scored"
+// line, and the icon tile with a grade letter beside the daily and a holiday banner.
+scenario('tournament93text', "RANKING TOURNAMENTS (#93), the longest texts: the longest week line, five offenders, a 28-character name, an S win's four prizes, a continued run, and the icon tile", (ctx) => {
+  const qa = ctx.make({ seed: 932, playerName: 'Verylongfirstname Verylong' });
+  qa.chooseStarter('peon');
+  tourneyReady(qa);
+  // The week whose line ("This week: A, B, then Boss") is the longest within a year, with a rule that is not "open".
+  const t0 = qa.lua1('return PP_NS.UI.Data.now()');
+  const best = qa.lua1(`local T = PP_NS.Tournament; local t0 = ${t0}; local bestT, bestN = t0, 0
+    for i = 0, 52 do local t = t0 + i * 604800; local b = T.build(T.week(nil, t).id)
+      local n = #(b.themes[1].name .. b.themes[2].name .. PP_NS.Enemies[b.boss].name)
+      if n > bestN then bestT, bestN = t, n end end
+    return bestT`);
+  qa.w.setServerTime(best);
+  toHome(qa);
+  qa.clickRegion(`${HOME}.tournamentBanner`, 'the tournament card');
+  qa.advance(300);
+  qa.check(qa.lua1(`return ${HOME}.tournamentPanel:IsShown()`) === true, 'the panel shows the longest week');
+  const weekLine = plain(qa.lua1(`return ${HOME}.tournamentPanel.week:GetText()`));
+  qa.check(!weekLine.endsWith('...'), `the longest week line keeps the boss's whole name (${weekLine})`);
+  // A No healers week with five healers on the team: five offenders, two named on the line or only counted. Wave 10 took
+  // One family out of the rotation; No healers has the longest rule name left.
+  const heal = qa.lua1(`local T = PP_NS.Tournament; local t0 = ${t0}
+    for i = 0, 200 do local t = t0 + i * 604800; if T.build(T.week(nil, t).id).rule.id == "noHealers" then return t end end`);
+  if (qa.check(typeof heal === 'number', 'some week is No healers')) {
+    qa.lua1(`local p = PuzzlesPeonsDB.profile; local team = p.teams[p.activeTeam]
+      for i, k in ipairs({ "high_inquisitor_whitemane", "celebras", "sandfury_witch_doctor", "scarlet_high_clerist", "druid_of_the_fang" }) do
+        team[i] = PP_PROBE.give(k, 24, 0) end
+      return 1`);
+    qa.w.setServerTime(heal);
+    qa.lua1('PP_NS.UI.Refresh(); return 1'); qa.advance(300);
+    if (!qa.lua1(`return ${HOME}.tournamentPanel:IsShown()`)) { qa.clickRegion(`${HOME}.tournamentBanner`, 'the card'); qa.advance(300); }
+    const rule = plain(qa.lua1(`return ${HOME}.tournamentPanel.rule:GetText()`));
+    qa.check(/Your team breaks it(: .+ and \d+ more| \(\d+ creatures\)\.)$/.test(rule), `the offenders named or counted, whole (${rule})`);
+    qa.lua1(`local p = PuzzlesPeonsDB.profile; local team = p.teams[p.activeTeam]; for i = 1, 5 do team[i] = nil end
+      team[1] = PP_PROBE.uidOf("orc_peon"); team[2] = PP_PROBE.uidOf("human_peasant"); team[3] = PP_PROBE.uidOf("gnome_tinker")
+      team[4] = PP_PROBE.uidOf("forsaken_gravedigger"); return 1`);
+  }
+  // An open week: a 28-character name on the board, then an S win with every prize at once.
+  qa.check(openWeek(qa), 'an open week');
+  qa.lua1(`local T, db = PP_NS.Tournament, PuzzlesPeonsDB; local c = PP_NS.UI.Data.clock(); PP_NS.Game.settleTournament(db, c)
+    local w = T.week(db, c).id
+    T.hear(db.profile, w, "Abcdefghijklmn Opqrstuvwxyzab", "Abcdefghijklmn Opqrstuvwxyzab", 2350, 12, "friend", c.now)
+    for i, s in ipairs({ 1500, 1600, 1700 }) do T.hear(db.profile, w, "Peer" .. i, "Peer" .. i, s, nil, "guild", c.now) end
+    PP_NS.UI.Refresh(); return 1`);
+  qa.advance(300);
+  if (!qa.lua1(`return ${HOME}.tournamentPanel:IsShown()`)) { qa.clickRegion(`${HOME}.tournamentBanner`, 'the card'); qa.advance(300); }
+  const longRow = plain(qa.lua1(`for _, r in ipairs(${HOME}.tournamentPanel.board.rows) do if r:IsShown() and r.data and r.data.score == 2350 then return r.name:GetText() end end`));
+  qa.check(longRow.startsWith('Abcdefghijklmn'), `the 28-character name is on the board (${longRow})`);
+  const win = (setup) => {
+    qa.lua1(`local ns = PP_NS; assert(ns.Game.startRun(PuzzlesPeonsDB, "tournament", 9301, { now = ns.UI.Data.clock() })); ns.UI.Show("battle"); return 1`);
+    qa.advance(1500);
+    qa.lua1(`local ns, db = PP_NS, PuzzlesPeonsDB
+      while db.run do
+        db.run.stats = db.run.stats or {}
+        ${setup}
+        for i, e in ipairs(db.run.enemies) do if not e.dead then if i == 1 then e.hp, e.def = 1, 0 else e.dead, e.hp = true, 0 end end end
+        db.run.board = ns.Board.fromRows(ns.Dungeons.elwynn.tutorial.board)
+        ns.Game.submitMove(db, ns.Dungeons.elwynn.tutorial.path, ns.UI.Data.clock())
+      end
+      ns.UI.Show("results"); return 1`);
+    qa.advance(8000);
+  };
+  win('db.run.turn = 0; db.run.stats.bestCombo = 9; db.run.stats.totalDamage = 50000');
+  qa.check(qa.lua1('return PuzzlesPeonsDB.lastResult.tournament.grade') === 'S', 'an S win');
+  qa.check(qa.containing('Grades C to S: 40 Commendations and 2 Candles').length === 1, 'one line for the four prizes');
+  qa.check(qa.containing('Tournament Champion this week!').length === 1, 'and one for the title');
+  qa.leaveResults('Continue');
+  // A continued run: not scored, and Results says so.
+  win('db.run.continues = 1');
+  qa.check(qa.containing('is not scored').length === 1, 'Results says a continued run is not scored');
+  qa.leaveResults('Continue');
+  // Winter Veil: the daily, the festival and the icon tile with the best grade.
+  qa.w.setServerTime(Date.UTC(2026, 11, 20) / 1000 + 18 * 3600);
+  qa.lua1(`local T, db = PP_NS.Tournament, PuzzlesPeonsDB; local c = PP_NS.UI.Data.clock(); PP_NS.Game.settleTournament(db, c)
+    local t = db.profile.tournament; t.best, t.grade = 2100, "S"; PP_NS.UI.Refresh(); return 1`);
+  toHome(qa);
+  qa.check(qa.lua1(`return ${HOME}.eventBanner:IsShown() and ${HOME}.dailyBanner:IsShown() and ${HOME}.tournamentBanner:IsShown()`) === true, 'three banners');
+  qa.check(qa.lua1(`return ${HOME}.tournamentBanner.grade:GetText()`) === 'S', 'the tile wears the grade');
+  qa.checkIdle('home idle with three banners');
 });
 
 const finish = () => {

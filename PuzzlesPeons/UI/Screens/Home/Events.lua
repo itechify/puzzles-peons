@@ -71,6 +71,10 @@ local function bannerTip(info)
     body[#body + 1] = { "Every Candle won this year. The gift still comes with every win.", "good" }
   end
   if not info.open then body[#body + 1] = { "Opens when you clear " .. info.gateName .. ".", "bad" } end
+  -- #94: two festivals can run together; the panel switches between them.
+  if info.others and info.others[1] then
+    body[#body + 1] = { "Also on: " .. info.others[1].title .. ". Open the stages to switch.", "goldBright" }
+  end
   body[#body + 1] = { "Click to see the stages.", "dim" }
   return info.title, body
 end
@@ -154,6 +158,12 @@ local function createBanner(screen)
     end
     b.sparks[i] = t
   end
+
+  -- #94: "+1" over the icon while a second festival is live.
+  b.more = W.Text(b, "small", nil, "goldBright")
+  b.more:SetPoint("BOTTOMRIGHT", b.icon, "BOTTOMRIGHT", 5, -3)
+  b.more:SetJustifyH("RIGHT")
+  b.more:SetDrawLayer("OVERLAY", 3)
 
   b.title = W.Text(b, "highlight", nil, "white")
   b.title:SetPoint("LEFT", b.icon, "RIGHT", 7, 0)
@@ -241,7 +251,12 @@ local function updateBanner(b, info, open, width)
     tail = Theme.Paint("goldBright", info.prize or "")
   end
   b.left:SetText(D.eventLeft(info))
+  local extra = info.others and #info.others or 0
+  b.more:SetText(extra > 0 and ("+" .. ns.Util.fmtInt(extra)) or "")
   local room, compact = HU.layoutBannerText(b, width, ICON)
+  -- Wave 10: the stacked (compact) name rises into the top ribbon line, so a half or third banner drops the ribbon.
+  b.ribbonTop:SetShown(not compact)
+  b.ribbonBottom:SetShown(not compact)
   local tries = compact and { name } or { name .. "    " .. tail, name .. "  " .. tail, name }
   for i = 1, #tries do
     b.title:SetText(tries[i])
@@ -406,6 +421,15 @@ local function createPanel(screen)
   })
   p.close:SetPoint("TOPRIGHT", -G, -G + 2)
 
+  -- #94: while a second festival is live, a button under Back switches the panel to it.
+  p.other = W.Button(p, {
+    text = "", width = 140, height = 18, font = "small",
+    tooltip = "Switch festival", tooltipBody = "Two festivals are on at once. This shows the other one.",
+    onClick = function() screen:NextEvent() end,
+  })
+  p.other:SetPoint("TOPRIGHT", -G, -G - 20)
+  p.other:Hide()
+
   -- The limited recruit: its portrait in a gold-edged well, and what it is.
   p.recruitWell = W.Panel(p, "inset")
   p.recruitWell:SetSize(34, 34)
@@ -466,6 +490,14 @@ local function refreshPanel(screen, info)
   p.name:SetTextColor(g[1], g[2], g[3])
   p.name:SetWidth(INNER - G * 2 - 46 - 90)
   p.left:SetText(leftLine(info))
+  local other = info.others and info.others[1] or nil
+  if other then
+    p.other:SetLabel("Also: " .. other.short)
+    p.other:SetTip("Switch festival", { other.title .. " is on too. Click to see its stages." })
+    p.other:Show()
+  else
+    p.other:Hide()
+  end
   local y = -54
   if info.recruit then
     p.recruitWell:ClearAllPoints()
@@ -516,9 +548,19 @@ function HU.addEventMethods(f)
 
   -- The event the banner shows, or nil when it hides (no clock, no starter, no event today, Elwynn not cleared yet).
   function f:EventInfo()
-    local info = UI.Data.eventInfo and UI.Data.eventInfo() or nil
+    local info = UI.Data.eventInfo and UI.Data.eventInfo(nil, self.eventKey) or nil
     if info and info.shown then return info end
     return nil
+  end
+
+  -- #94: the other live festival (when two run together) takes the banner and the panel.
+  function f:NextEvent()
+    local info = self:EventInfo()
+    local other = info and info.others and info.others[1] or nil
+    if not other then return end
+    W.Sound("tab")
+    self.eventKey = other.key
+    self:Refresh()
   end
 
   -- y: the banner row (the Continue banner's place), or nil to hide it. x, width: its share of the row.

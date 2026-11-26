@@ -170,8 +170,15 @@ local HINTS = {
     end },
   { key = "scarlet_waiting", text = "An enemy at the back waits for its boss to fall. Until then it can't be hit and does not count down.",
     when = function(vm)
-      for _, e in ipairs(vm.enemies) do if not e.dead and e.waiting then return true end end
+      for _, e in ipairs(vm.enemies) do if not e.dead and e.waiting and e.key ~= "princess_moira" then return true end end
     end },
+  -- #92: the header keeps the next color or the countdown in view after the hint goes.
+  { key = "temple_statues", text = "Match Nature, then Frost, then Holy. Each statue needs its own turn.",
+    when = function(vm) return select(2, ns.UI.Data.endgameClock(vm)) == "statues" end },
+  { key = "temple_blood", text = "Match Heal to empty Hakkar's blood counter. When it fills, he strikes again.",
+    when = function(vm) return select(2, ns.UI.Data.endgameClock(vm)) == "blood" end },
+  { key = "depths_moira", text = "Moira heals Dagran when she joins. Defeat him before then and she'll stand down.",
+    when = function(vm) return select(2, ns.UI.Data.endgameClock(vm)) == "moira" end },
   { key = "scarlet_whirlwind", text = "Whirlwind hits three times when its countdown ends, then sets four orbs spinning. Shield or heal before it lands.",
     when = function(vm)
       for _, e in ipairs(vm.enemies) do if not e.dead and e.intent and e.intent.spin then return true end end
@@ -183,6 +190,15 @@ local HINTS = {
     when = function(vm)
       for _, e in ipairs(vm.enemies) do if e.key == "archaedas" then return true end end
     end },
+  -- #91: Zul'Farrak's stairs, the Mallet and the graves; Maraudon's waters and Celebras.
+  { key = "zf_stairs", text = "Trolls come down the stairs in waves. Bly's crew wears them down, but you land the kills.",
+    when = function(vm) return ns.UI.Data.floorSpec(vm, "waves") end },
+  { key = "zf_mallet", text = "Defeat Velratha and the Mallet rings the gong. Gahz'rilla comes up from the pool.",
+    when = function(vm) return ns.UI.Data.floorSpec(vm, "summon") end },
+  { key = "maraudon_waters", text = "The water is poisoned. Orbs turn to Poison after every move. Defeat Celebras to free him.",
+    when = function(vm) return ns.Allies.watersOrbs({ dungeon = vm.dungeon, ally = vm.ally }) > 0 end },
+  { key = "celebras_redeemed", text = "Celebras is free. He clears the Poison off the board and heals you a little each turn.",
+    when = function(vm) return vm.ally == "celebras" end },
   -- Revision 5 (Shadowfang Keep). These come first: what they explain lasts a move or two.
   { key = "phased", text = "An enemy that is out of reach can't be hit or targeted. It still counts down, so heal, shield or attack another enemy.",
     when = function(vm)
@@ -193,7 +209,8 @@ local HINTS = {
   { key = "curse", text = "Curse of the Worgen turns every Heal orb on the board to Shadow when its countdown reaches 0. Match your Heal orbs first.",
     when = function(vm)
       for _, e in ipairs(vm.enemies) do
-        if not e.dead and e.intent and e.intent.action == "convert" then return true end
+        -- #92: Siphon Flame converts Fire and has its own intent text.
+        if not e.dead and e.intent and e.intent.action == "convert" and e.intent.key ~= "temple_siphon_flame" then return true end
       end
     end },
   -- Board mechanics (Rising Water, Volatile Bombs): what they do, the first time either shows up.

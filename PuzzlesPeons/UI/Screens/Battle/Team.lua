@@ -429,6 +429,7 @@ local function teamStatusEntries(vm)
   end
   if BU.activeFxChips then BU.activeFxChips(st, good) end -- banked combos and No Skyfall (Battle/ActiveFx.lua)
   if BU.songChips then BU.songChips(st, good) end -- #76: Naralex's song (Battle/Naralex.lua)
+  if BU.allyChips then BU.allyChips(vm, good) end -- #91: Bly's crew and Celebras (Battle/Endgame.lua)
   return bad, good
 end
 

@@ -223,7 +223,7 @@ local creatures = {
     active = "sleigh_bells", leader = "winter_cheer",
     awakenings = { "enhanced_frost", "hp_plus", "extend_time", "rcv_plus" },
     asset = "metzen_reindeer", icon = I .. "Achievement_WorldEvent_Reindeer",
-    flavor = "Greatfather Winter's reindeer. Rescued from the Greench, and in no hurry to go back to pulling sleighs." },
+    flavor = "Rescued from the Greench, Greatfather Winter's reindeer is in no hurry to work." },
   elder_stormbrow = { name = "Elder Stormbrow", short = "Stormbrow", family = "dwarf", attr = "holy", sub = "nature",
     rarity = 3, limited = "lunar_festival", hp = { 210, 630 }, atk = { 78, 234 }, rcv = { 24, 72 },
     active = "elders_blessing", leader = "lunar_reverence",
@@ -303,23 +303,32 @@ local LAYOUT = {
   },
 }
 
-for order, key in ipairs(ns.EventOrder) do
-  local spec, layout = ns.EventDefs[key], LAYOUT[key]
-  local stages = {}
-  for i, st in ipairs(layout.stages) do
-    local s = STAGE[i]
-    if i < #layout.stages then
-      stages[#stages + 1] = { key = st.key, name = st.name, recommended = s.recommended, blurb = st.blurb,
-        floors = stageFloors(i, st.pool, st.elite, st.boss, st.adds), rewards = s.rewards }
-    else
-      stages[#stages + 1] = { main = true, name = st.name }
+-- #94: the builder is shared with Content/Events2.lua (six more holidays on the same three-stage layout and the same
+-- enemy numbers). `layouts` = { [event key] = { scenery, stages = { { key, name, blurb, pool, elite, boss, adds }, ... } } };
+-- an event whose dungeon is already built (or that has no layout here) is skipped, so each file builds only its own.
+ns.EventKit = { STAGE = STAGE, stageFloors = stageFloors }
+function ns.EventKit.build(layouts)
+  for order, key in ipairs(ns.EventOrder) do
+    local spec, layout = ns.EventDefs[key], layouts[key]
+    if layout and not ns.Dungeons[spec.dungeon] then
+      local stages = {}
+      for i, st in ipairs(layout.stages) do
+        local s = STAGE[i]
+        if i < #layout.stages then
+          stages[#stages + 1] = { key = st.key, name = st.name, recommended = s.recommended, blurb = st.blurb,
+            floors = stageFloors(i, st.pool, st.elite, st.boss, st.adds), rewards = s.rewards }
+        else
+          stages[#stages + 1] = { main = true, name = st.name }
+        end
+      end
+      local last = layout.stages[#layout.stages]
+      ns.Dungeons[spec.dungeon] = {
+        key = spec.dungeon, name = spec.title, zone = spec.title, kind = "event", event = key, order = order,
+        recommended = STAGE[#STAGE].recommended, blurb = last.blurb, stages = stages,
+        floors = stageFloors(#STAGE, last.pool, last.elite, last.boss, last.adds), rewards = STAGE[#STAGE].rewards,
+        art = { background = layout.scenery, icon = spec.icon },
+      }
     end
   end
-  local last = layout.stages[#layout.stages]
-  ns.Dungeons[spec.dungeon] = {
-    key = spec.dungeon, name = spec.title, zone = spec.title, kind = "event", event = key, order = order,
-    recommended = STAGE[#STAGE].recommended, blurb = last.blurb, stages = stages,
-    floors = stageFloors(#STAGE, last.pool, last.elite, last.boss, last.adds), rewards = STAGE[#STAGE].rewards,
-    art = { background = layout.scenery, icon = spec.icon },
-  }
 end
+ns.EventKit.build(LAYOUT)

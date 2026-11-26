@@ -172,6 +172,8 @@ local function scaledEnemy(run, key, scale, firstClear)
   local h = Run.heroicSpec(run)
   local e = Run.makeEnemy(key, scale * (h and h.hpMult or 1), firstClear,
     scale * (h and h.atkMult or 1), h and h.bossDrop or nil)
+  -- #93: a tournament enemy takes its floor's strength and never recruits (Core/Tournament.lua).
+  if run.tournament and ns.Tournament then ns.Tournament.shape(run, e) end
   if run.heroic and ns.Enemies[key].heroicPattern then
     e.pattern = Util.deepCopy(ns.Enemies[key].heroicPattern)
   end
@@ -201,15 +203,23 @@ function Run.floorEnemies(run, rng, firstClear)
       out[k] = e
     end
     return out
-  elseif spec.boss then
+  elseif spec.waves then
+    -- #91: the stairs. Only the first wave stands at the start; Run.reinforce brings the rest.
+    for _, k in ipairs(spec.waves[1]) do
+      keys[#keys + 1] = k
+      scales[#scales + 1] = k == spec.boss and (spec.bossScale or 1) or (spec.scale or 1)
+    end
+  elseif spec.boss or spec.bossPool then -- #92: the Ring of Law picks once when the floor spawns.
+    local boss = spec.boss or spec.bossPool[rng:int(1, #spec.bossPool)]
     for _, k in ipairs(spec.adds or {}) do
       keys[#keys + 1] = k
       scales[#scales + 1] = spec.scale or 1
     end
     -- The boss stands in the middle when there are adds on both sides, else first.
     -- #86: only the sentry is present until the gong floor calls its boss.
-    if not spec.gong then
-      table.insert(keys, (#keys >= 2) and 2 or 1, spec.boss)
+    -- #91: likewise the Mallet's floor, until the pool's keeper has fallen; #92: and the statue circle's Atal'alarion.
+    if not spec.gong and not spec.summon and not spec.statues then
+      table.insert(keys, (#keys >= 2) and 2 or 1, boss)
       table.insert(scales, (#scales >= 2) and 2 or 1, spec.bossScale or 1) -- #67: a boss is unscaled unless its floor says so
     end
     -- #85: `waiting` enemies stand at the back (after the rest) until the boss falls (Combat.checkWaiting). A waiting
@@ -218,7 +228,7 @@ function Run.floorEnemies(run, rng, firstClear)
       keys[#keys + 1] = k
       scales[#scales + 1] = ns.Enemies[k].boss and (spec.bossScale or 1) or (spec.scale or 1)
       waits = waits or {}
-      waits[#keys] = spec.boss
+      waits[#keys] = boss
     end
   else
     -- An elite (Revision 3) always spawns first, next to the pool picks.
@@ -236,15 +246,19 @@ function Run.floorEnemies(run, rng, firstClear)
   for k, key in ipairs(keys) do
     out[k] = scaledEnemy(run, key, scales[k], firstClear)
     if waits and waits[k] then out[k].waiting = waits[k] end -- #85
+    if spec and spec.waves then out[k].wave, out[k].joined = 1, run.turn end -- #91
   end
   return out
 end
+
+-- #91: the stage shows at most this many enemies; a wave that would not fit waits on the stairs.
+Run.MAX_ENEMIES = 3
 
 -- #86: join after the enemy phase, so newcomers get their full visible countdown.
 -- The slots themselves record which enemies have joined, including dead ones. Nothing can respawn on reload.
 function Run.reinforce(run, rng, events, combos)
   local spec = ns.Stages.floors(run)[run.floor]
-  if not (spec and (spec.gong or spec.guardians)) then return false end
+  if not (spec and (spec.gong or spec.guardians or spec.summon or spec.waves or spec.statues)) then return false end
   local Combat = ns.Combat
   local joined, boss = {}, nil
   local present = {}
@@ -252,17 +266,39 @@ function Run.reinforce(run, rng, events, combos)
     present[e.key] = true
     if e.key == spec.boss then boss = e end
   end
-  local function join(key, scale)
+  local function join(key, scale, slot, wave)
     local e = scaledEnemy(run, key, scale, run.firstClear)
+    if wave then e.wave, e.joined = wave, run.turn end
     Combat.setNextIntent(run, e, rng)
-    local slot = #run.enemies + 1
+    slot = slot or #run.enemies + 1
     run.enemies[slot] = e
     joined[#joined + 1] = { slot = slot, enemy = Util.deepCopy(e) }
   end
 
-  local gold
-  if spec.gong and not boss then
-    for _, combo in ipairs(combos or {}) do
+  local gold, wave
+  if spec.waves then
+    -- #91, the stairs: the next wave comes down `every` turns after the last one did, or at once when no enemy is
+    -- standing. It takes the places of fallen enemies first (the stage holds Run.MAX_ENEMIES), and waits on the stairs
+    -- while it would not fit. The wave numbers and arrival turns are saved on the enemies, so a reload changes nothing.
+    local last, lastTurn, free = 0, 0, {}
+    for i, e in ipairs(run.enemies) do
+      local w = tonumber(e.wave) or 1
+      if w > last then last = w end
+      if (tonumber(e.joined) or 0) > lastTurn then lastTurn = tonumber(e.joined) or 0 end
+      if e.dead then free[#free + 1] = i end
+    end
+    local nxt = spec.waves[last + 1]
+    local due = nxt and (Combat.alive(run) == 0 or run.turn - lastTurn >= (spec.every or 2))
+    if due and #free + (Run.MAX_ENEMIES - #run.enemies) >= #nxt then
+      wave = last + 1
+      for k, key in ipairs(nxt) do
+        join(key, key == spec.boss and (spec.bossScale or 1) or (spec.scale or 1), free[k], wave) -- as floors scale a boss
+      end
+    end
+  elseif spec.statues and not boss then -- #92: only the last statue calls Atal'alarion.
+    if ns.TempleDepths.statues(run, spec, combos, events) then join(spec.boss, spec.bossScale or 1) end
+  elseif (spec.gong or spec.summon) and not boss then
+    for _, combo in ipairs(spec.gong and combos or {}) do
       if combo.type == "holy" and #combo.cells >= spec.gong.orbs then
         gold = spec.gong.gold
         break
@@ -281,7 +317,12 @@ function Run.reinforce(run, rng, events, combos)
     end
   end
   if #joined == 0 then return false end
-  events[#events + 1] = { type = "reinforcements", joined = joined, gong = spec.gong ~= nil, gold = gold }
+  -- #91: newcomers' recruit chances include the pity (no RNG; the wave Witch Doctors drop at their real rate).
+  Combat.refreshChances(run)
+  for _, entry in ipairs(joined) do entry.enemy.chance = run.enemies[entry.slot].chance end
+  events[#events + 1] = { type = "reinforcements", joined = joined, gong = spec.gong ~= nil, gold = gold,
+    summon = spec.summon, wave = wave, waves = wave and #spec.waves or nil, -- #91: summon, wave and waves
+    statues = spec.statues and true or nil } -- #92
   return true
 end
 
@@ -303,8 +344,11 @@ function Run.spawnFloor(run, rng, events, firstClear)
     Run.calibrateTutorial(run, rng.state)
   end
   Run.startSong(run)
+  local spec = ns.Stages.floors(run)[run.floor]
+  ns.TempleDepths.start(run, spec) -- #92
   events[#events + 1] = { type = "floorStart", floor = run.floor, floors = run.floors,
-    enemies = Util.deepCopy(run.enemies), song = run.status and Util.deepCopy(run.status.song) or nil }
+    enemies = Util.deepCopy(run.enemies), song = run.status and Util.deepCopy(run.status.song) or nil,
+    endgame = run.endgame and Util.deepCopy(run.endgame) or nil, ring = spec.bossPool and true or nil }
   for i, e in ipairs(run.enemies) do
     local d = ns.Enemies[e.key]
     local actions = {}
@@ -584,6 +628,9 @@ function Run.validate(run)
     if e.waiting ~= nil and not (type(e.waiting) == "string" and ns.Enemies[e.waiting]) then e.waiting = nil end
     if e.arrived ~= nil and type(e.arrived) ~= "number" then e.arrived = nil end
     if e.risen ~= nil and e.risen ~= true then e.risen = nil end
+    -- #91: the stairs' wave number and arrival turn (numbers, else dropped: the enemy counts as the first wave).
+    if e.wave ~= nil and type(e.wave) ~= "number" then e.wave = nil end
+    if e.joined ~= nil and type(e.joined) ~= "number" then e.joined = nil end
     -- #76: a form (the snake forms) names one of its definition's forms, else it is dropped (the default display).
     if e.form ~= nil then
       local forms = ns.Enemies[e.key].forms
@@ -600,7 +647,8 @@ function Run.validate(run)
       end
     end
   end
-  if living == 0 then return false, "enemies" end
+  ns.TempleDepths.repair(run, floors[run.floor]) -- #92: an intact circle holds the floor even after the sentry falls.
+  if living == 0 and not ns.TempleDepths.awaitingStatues(run, floors[run.floor]) then return false, "enemies" end
   -- Heroic (Revision 4): only `true` counts; the modifier is re-copied from content when it was lost.
   if run.heroic ~= nil and run.heroic ~= true then run.heroic = nil end
   if run.heroic then
@@ -615,6 +663,7 @@ function Run.validate(run)
   if type(run.status.buffs) ~= "table" then run.status.buffs = {} end
   Run.repairTeamEffects(run)
   Run.repairSong(run.status) -- #76
+  if ns.Allies then ns.Allies.repair(run) end -- #91: an ally this build does not know is dropped
   -- Active-skill statuses (optional; nil = none): banked extra combos and the no-skyfall timer.
   local bonus = tonumber(run.status.bonusCombos)
   run.status.bonusCombos = (bonus and bonus >= 1) and math.min(20, math.floor(bonus)) or nil

@@ -59,11 +59,11 @@ T.test("#86: v13 repair opens the next first stage without paying or resetting p
   T.eq(Game.init(db).profile.dungeons.uldaman, { unlocked = true, clears = 0 })
 end)
 
-T.test("#86: the final main stage stays a Next and replay goal until won", function()
+T.test("#86: Uldaman stays a Next and replay goal until won", function()
   local db = newDb()
   local p = db.profile
   for _, key in ipairs(ns.DungeonOrder) do
-    if key == "proving_grounds" then break end
+    if key == ns.Dungeons.uldaman.unlock then break end -- #91: Uldaman opens Zul'Farrak; #92: leave it locked.
     p.dungeons[key] = { unlocked = true, clears = key == "uldaman" and 0 or 1 }
     Stages.markCleared(p.dungeons[key], key)
   end
@@ -77,8 +77,14 @@ T.test("#86: the final main stage stays a Next and replay goal until won", funct
   for _, entry in pairs(p.collection) do entry.level = 40 end
   local nextGoal = Game.nextGoal(db)
   T.eq(nextGoal.target, "uldaman")
-  T.eq(nextGoal.text, "Clear Uldaman.")
+  T.eq(nextGoal.text, "Clear Uldaman to open Zul'Farrak.")
   p.dungeons.uldaman.clears = 1
+  T.eq(ns.Goals.context(db).frontier.unlocks, "zul_farrak")
+  Game.init(db) -- #92: the new chain link opens even for a save that already cleared Uldaman.
+  T.eq(ns.Goals.context(db).frontier.key, ns.Dungeons.uldaman.unlock)
+  for _, key in ipairs({ "zul_farrak", "maraudon", "sunken_temple", "blackrock_depths" }) do -- #91, #92 (wave 10 merge)
+    p.dungeons[key] = { unlocked = true, clears = 1 }
+  end
   T.eq(ns.Goals.context(db).frontier, nil)
 end)
 

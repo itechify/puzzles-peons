@@ -48,6 +48,7 @@ local createRecruit = RU.createRecruit
 -- Score-ranked dungeons (Revision 9, #38): the rank's colour, its title and its four score parts.
 local RANK_COLOR = { S = "goldBright", A = "gold", B = "good", C = "text" }
 local function rankTitle(rk)
+  if rk.tournament then return UI.Data.tournamentResultTitle(rk, Theme.Paint) end -- #93
   local text = "Rank " .. rk.rank .. ", " .. fmt(rk.score) .. " points"
   if rk.best then text = text .. Theme.Paint("good", "  New best") end
   return text
@@ -292,6 +293,12 @@ local function create(parent)
       { "Ranks: " .. (self.thresholdText or "") .. ".", "dim" },
       { "Each rank pays its gold once, the first run that earns it.", "gold" },
     }
+    -- #93: a tournament score: grades, and prizes paid once a week.
+    if rk.tournament then
+      lines[5] = { "Grades: " .. (self.thresholdText or "") .. ".", "dim" }
+      lines[6] = { "Each grade pays its prize once a week. Your best score of the week goes on your board.", "gold" }
+      return "Tournament score", lines
+    end
     return "Score rank", lines
   end)
   ranked:Hide()
@@ -668,7 +675,7 @@ local function create(parent)
     rankedBox:SetShown(rk ~= nil)
     if rk then
       rankedBox.data = rk
-      rankedBox.thresholdText = UI.Data.rankThresholds(res.dungeon)
+      rankedBox.thresholdText = rk.tournament and UI.Data.tournamentThresholds() or UI.Data.rankThresholds(res.dungeon) -- #93
       rankedBox.letter:SetText(rk.rank)
       Theme.SetColor(rankedBox.letter, RANK_COLOR[rk.rank] or "text")
       rankedBox.title:SetText(rankTitle(rk))
@@ -840,6 +847,14 @@ local function create(parent)
       news[#news + 1] = { icon = Theme.Icon("gold"), text = "Rank " .. rk.rank .. " reward: +" .. fmt(rk.gold) .. " gold", color = "gold" }
     elseif rk and not rk.firstRank then
       news[#news + 1] = { icon = Theme.Icon("gold"), text = "Rank " .. rk.rank .. " reward: already collected", color = "dim" }
+    end
+    -- #93: a tournament win's board place and grade prizes, or why a tournament run was not scored.
+    if rk and rk.tournament then
+      for _, line in ipairs(UI.Data.tournamentNews(rk)) do
+        news[#news + 1] = { icon = UI.Data.tournamentIcon(), text = line.text, color = line.color }
+      end
+    elseif res.tournamentUnscored then
+      news[#news + 1] = { icon = UI.Data.tournamentIcon(), text = res.tournamentUnscored, color = "dim" }
     end
     -- Latent tokens (#34): one line for all of them, the first line to go when the window is full (they are granted
     -- either way, and the Team screen's latent panel lists them).

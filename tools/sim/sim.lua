@@ -158,7 +158,7 @@ local function randomPath(b, rng, maxLen, forced)
 end
 
 -- Expected value of a set of combos for this run (leader-aware via Combat.planAttacks).
-local function scoreCombos(run, combos)
+local function scoreCombos(run, combos, goal)
   local summary = Combat.summarize(combos)
   local plan = Combat.planAttacks(run, summary)
   local remaining, totalHp = {}, 0
@@ -226,12 +226,14 @@ local function scoreCombos(run, combos)
   if summary.orbs.poison then
     poisoned = summary.orbs.poison * math.max(1, math.floor(run.maxHp * Combat.POISON_ORB_PCT)) / run.maxHp * 100 * 1.5
   end
-  return (dealt / math.max(1, totalHp)) * 100 + kills * 15 + (used / run.maxHp) * 100 * w + summary.total * 1.5 + defused
+  local mechanic = goal and summary.byType[goal] and (goal == "heal" and 40 or 130) or 0
+  return (dealt / math.max(1, totalHp)) * 100 + kills * 15 + (used / run.maxHp) * 100 * w + summary.total * 1.5 + defused + mechanic
     - poisoned
 end
 
 local function choosePath(db, rng)
   local run = db.run
+  local goal = run.endgame and ns.TempleDepths.priorityMatch(run) -- #92
   local maxLen = math.floor(14 * Game.moveTime(db) / 5 + 0.5)
   local best, bestScore
   for _ = 1, SAMPLES do
@@ -239,7 +241,7 @@ local function choosePath(db, rng)
     local b = Board.copy(run.board)
     Board.applyPath(b, path)
     local res = Board.resolve(b, rng, { noSkyfall = true })
-    local s = scoreCombos(run, res.combos)
+    local s = scoreCombos(run, res.combos, goal)
     if not bestScore or s > bestScore then best, bestScore = path, s end
   end
   return best
@@ -332,12 +334,15 @@ local SCARLET_PATH = { "elwynn", "westfall", "ragefire", "deadmines", "shadowfan
 local function seeArrival(p, cfg)
   local stop = cfg.dungeon == "proving_grounds" and "blackfathom" or cfg.dungeon
   local inclusive = cfg.heroic or cfg.dungeon == "elwynn"
+  if cfg.endgame then inclusive = false end -- #92: use the same arrival helper pool in Normal and Heroic.
   local path = (cfg.dungeon == "ragefire" or cfg.dungeon == "stockade") and SEEN_PATH_69 or SEEN_PATH
   if cfg.dungeon == "wailing_caverns" then path = SEEN_PATH_76 end
   if cfg.dungeon == "razorfen_kraul" then path = KRAUL_PATH end
   if (cfg.dungeon or ""):find("^scarlet_") then path = SCARLET_PATH end -- #85
   -- #86: only the new rows see the full chain at their arrival.
   if cfg.dungeon == "razorfen_downs" or cfg.dungeon == "uldaman" then path = ns.DungeonOrder end
+  if cfg.dungeon == "zul_farrak" or cfg.dungeon == "maraudon" then path = ns.DungeonOrder end -- #91 likewise
+  if cfg.dungeon == "sunken_temple" or cfg.dungeon == "blackrock_depths" then path = ns.DungeonOrder end -- #92
   for _, d in ipairs(path) do
     if d == stop and not inclusive then break end
     for _, spec in ipairs(ns.Dungeons[d].floors) do
@@ -354,7 +359,7 @@ local function seeArrival(p, cfg)
   end
 end
 
-local function setupDb(starter, level, dungeonKey, helper, roster, evolve, heroic, keep, evolveAll)
+local function setupDb(starter, level, dungeonKey, helper, roster, evolve, heroic, keep, evolveAll, endgame, late)
   local db = Game.init(nil)
   Game.chooseStarter(db, starter)
   db.profile.tutorial.drag = true
@@ -385,8 +390,19 @@ local function setupDb(starter, level, dungeonKey, helper, roster, evolve, heroi
       if c and c.evolvesTo and not c.evolutionChoices then e.key = c.evolvesTo end
     end
   end
+  -- Wave 10: the endgame rows (#91's `limit`, #92's `endgame`) take a squad's late step (`evolveAtCap`: the Candle Guard's
+  -- Candle Captain, Content/Evolutions.lua), as the economy model's team does after Uldaman. No other row has `late`.
+  if late then
+    for slot = 2, ns.Profile.TEAM_SIZE do
+      local e = db.profile.collection[db.profile.teams[1][slot] or -1]
+      local c = e and ns.Creatures[e.key]
+      if c and c.evolveAtCap then e.key = c.evolvesTo end
+    end
+  end
   for _, e in pairs(db.profile.collection) do
-    e.level = math.min(level, ns.Creatures[e.key].maxLevel)
+    local cap = ns.Creatures[e.key].maxLevel
+    if endgame and level > cap then e.limitBreak = math.min(10, math.ceil((level - cap) / 5) * 5) end -- #92
+    e.level = math.min(level, cap + (e.limitBreak or 0))
   end
   for _, k in ipairs(ns.DungeonOrder) do
     db.profile.dungeons[k] = db.profile.dungeons[k] or { clears = 0 }
@@ -399,7 +415,7 @@ local function setupDb(starter, level, dungeonKey, helper, roster, evolve, heroi
     -- so a main-stage row is still its dungeon's first clear (the boss drop, no materials) and plays as before.
     ns.Stages.markCleared(db.profile.dungeons[k], k)
   end
-  seeArrival(db.profile, { dungeon = dungeonKey, heroic = heroic })
+  seeArrival(db.profile, { dungeon = dungeonKey, heroic = heroic, endgame = endgame })
   return db
 end
 
@@ -511,6 +527,11 @@ local MEDALS = FILTER == "medals"
 -- clear): each squad with its Shadowfang helper, plain and evolved, and the worgen* roster, at levels 19 to 22. It prints the pooled
 -- score percentiles of the wins, the numbers the S/A/B thresholds (Content/Dungeons.lua, ranked.ranks) are set from.
 local RANKED = FILTER == "ranked"
+-- #93: FILTER "tournament" plays ten weeks of the Ranking Tournament (from the week of 2025-11-25) with the Proving Grounds'
+-- teams (each squad with its Shadowfang helper, plain and evolved, and the worgen roster) at levels 20 and 24. A team the
+-- week's rule bars is skipped ("barred"). Each row also prints its wins' scores ("scores:"), for the grade thresholds
+-- (Content/Tournament.lua, ns.TournamentGrades): bash tools/sim/par.sh 30 160 tournament | python tools/sim/tournament_scores.py
+local TOURNAMENT = FILTER == "tournament"
 local HEROIC = FILTER ~= nil and FILTER:find("heroic", 1, true) ~= nil
 -- Heroic (Revision 4): two levels per dungeon inside the DESIGN band (Elwynn 8-10, Westfall 12-14,
 -- Deadmines 16-18), every squad with a helper it could own by then (the Deadmines helpers: Water
@@ -525,6 +546,21 @@ local HEROIC_LEVELS_76 = { wailing_caverns = { 22, 24 } }
 -- #86: late recruits for both new dungeons. The Kobold and Peon squads bring earlier boss recruits.
 local LATE_DUNGEONS = { "razorfen_downs", "uldaman" }
 local LATE_RECRUIT = { murloc = "water_elemental", kobold = "mekgineer_thermaplugg", peon = "edwin_vancleef" }
+-- #92: append to either table so the existing rows keep their order and seeds.
+local function appendEndgame(heroicsOnly)
+  for _, dungeon in ipairs({ "sunken_temple", "blackrock_depths" }) do
+    for _, starter in ipairs({ "murloc", "kobold", "peon" }) do
+      local function add(level, stage, heroic)
+        CONFIGS[#CONFIGS + 1] = { starter = starter, dungeon = dungeon, stage = stage, heroic = heroic,
+          level = level, helper = LATE_RECRUIT[starter], evolve = true, evolveAll = true, endgame = true }
+      end
+      if not heroicsOnly then
+        for _, st in ipairs(ns.Stages.list(dungeon)) do add(st.recommended, not st.main and st.key or nil) end
+      end
+      add(ns.Dungeons[dungeon].heroic.recommended, nil, true)
+    end
+  end
+end
 local HEROIC_ORDER = {}
 for _, d in ipairs(ns.DungeonOrder) do
   if not HEROIC_LEVELS_69[d] and not HEROIC_LEVELS_76[d] then HEROIC_ORDER[#HEROIC_ORDER + 1] = d end
@@ -555,6 +591,7 @@ if HEROIC then
         level = ns.Dungeons[dungeon].heroic.recommended, helper = LATE_RECRUIT[starter], evolve = true }
     end
   end
+  appendEndgame(true)
 elseif RANKED then
   for _, level in ipairs({ 19, 20, 21, 22 }) do
     for _, starter in ipairs({ "murloc", "kobold", "peon" }) do
@@ -565,6 +602,22 @@ elseif RANKED then
     end
     CONFIGS[#CONFIGS + 1] = { starter = "peon", roster = ROSTERS.worgen, name = "worgen", dungeon = "proving_grounds",
       level = level, evolve = true }
+  end
+  FILTER = nil
+elseif TOURNAMENT then
+  local week0 = ns.Tournament.week(nil, 1764072000).id
+  for w = week0, week0 + 9 do
+    local now = 1764072000 + (w - week0) * 604800
+    for _, level in ipairs({ 20, 24 }) do
+      for _, starter in ipairs({ "murloc", "kobold", "peon" }) do
+        for _, evolve in ipairs({ false, true }) do
+          CONFIGS[#CONFIGS + 1] = { starter = starter, dungeon = "tournament", arrive = "proving_grounds", level = level,
+            helper = HELPERS.shadowfang[starter], evolve = evolve or nil, tournament = w, now = now }
+        end
+      end
+      CONFIGS[#CONFIGS + 1] = { starter = "peon", roster = ROSTERS.worgen, name = "worgen", dungeon = "tournament",
+        arrive = "proving_grounds", level = level, evolve = true, tournament = w, now = now }
+    end
   end
   FILTER = nil
 elseif MEDALS then
@@ -736,8 +789,9 @@ else
     { arrive = "blackfathom", evolve = true } }
   for _, key in ipairs(ns.EventOrder or {}) do
     local spec, d = ns.EventDefs[key], EVENT_DAY[key]
-    local now = ns.Events._dayOf(d[1], d[2], d[3]) * 86400 + 18 * 3600
-    for i, st in ipairs(ns.Stages.list(spec.dungeon)) do
+    -- #94: the six later holidays have their own rows at the end of this table, so these keep their numbers.
+    local now = d and ns.Events._dayOf(d[1], d[2], d[3]) * 86400 + 18 * 3600
+    for i, st in ipairs(d and ns.Stages.list(spec.dungeon) or {}) do
       local t = EVENT_TEAM[i]
       for _, starter in ipairs({ "murloc", "kobold", "peon" }) do
         CONFIGS[#CONFIGS + 1] = { starter = starter, dungeon = spec.dungeon, event = true, stage = (not st.main) and st.key or nil,
@@ -839,6 +893,46 @@ else
         CONFIGS[#CONFIGS + 1] = { starter = starter, dungeon = z, zone = true,
           stage = not st.main and st.key or nil, level = st.recommended, arrive = arrive, helper = helpers[starter],
           evolve = true }
+      end
+    end
+  end
+  -- #91: Zul'Farrak and Maraudon, appended so every row above keeps its numbers. The endgame team: every own member
+  -- evolved ("*e"), limit-broken as far as the row's level needs (`limit = 10`), the squad's late recruit as its fifth member
+  -- and an adventurer, at each stage's level, the main stage a level either side of its own, and the Heroic.
+  -- Filter: "zul_farrak|maraudon|basilisk_pit|troll_graveyard|sacred_pool|foulspore_cavern|wicked_grotto|earth_song_falls".
+  for _, dungeon in ipairs({ "zul_farrak", "maraudon" }) do
+    for _, starter in ipairs({ "murloc", "kobold", "peon" }) do
+      local helper = LATE_RECRUIT[starter]
+      local d = ns.Dungeons[dungeon]
+      for _, st in ipairs(ns.Stages.list(dungeon)) do
+        if not st.main then
+          CONFIGS[#CONFIGS + 1] = { starter = starter, dungeon = dungeon, stage = st.key, level = st.recommended,
+            helper = helper, evolve = true, evolveAll = true, limit = 10 }
+        end
+      end
+      for _, dl in ipairs({ -1, 0, 1 }) do
+        CONFIGS[#CONFIGS + 1] = { starter = starter, dungeon = dungeon, level = d.recommended + dl, helper = helper,
+          evolve = true, evolveAll = true, limit = 10 }
+      end
+      CONFIGS[#CONFIGS + 1] = { starter = starter, dungeon = dungeon, heroic = true, level = d.heroic.recommended,
+        helper = helper, evolve = true, evolveAll = true, limit = 10 }
+    end
+  end
+  appendEndgame(false)
+  -- #94: the six more holidays (Content/Events2.lua), appended after every row above so each older row keeps its index and
+  -- its seeds. The same three stage teams as #73's events (a plain Deadmines team at L9, an evolved Shadowfang team at L14,
+  -- an evolved Blackfathom team at L20), a day inside each window. Labels read "event:<stage>"; the filter
+  -- "event:apothecarium|event:valentine_cellar|..." (or the dungeon keys of the last stages) picks them alone.
+  local EVENT94_DAY = { love_is_in_the_air = { 2026, 2, 12 }, noblegarden = { 2026, 4, 8 }, childrens_week = { 2026, 4, 29 },
+    midsummer = { 2026, 6, 25 }, brewfest = { 2026, 9, 25 }, pilgrims_bounty = { 2026, 11, 24 } }
+  for _, key in ipairs({ "love_is_in_the_air", "noblegarden", "childrens_week", "midsummer", "brewfest", "pilgrims_bounty" }) do
+    local spec, d = ns.EventDefs[key], EVENT94_DAY[key]
+    local now = ns.Events._dayOf(d[1], d[2], d[3]) * 86400 + 18 * 3600
+    for i, st in ipairs(ns.Stages.list(spec.dungeon)) do
+      local t = EVENT_TEAM[i]
+      for _, starter in ipairs({ "murloc", "kobold", "peon" }) do
+        CONFIGS[#CONFIGS + 1] = { starter = starter, dungeon = spec.dungeon, event = true, stage = (not st.main) and st.key or nil,
+          level = st.recommended, arrive = t.arrive, helper = HELPERS[t.arrive][starter], evolve = t.evolve, now = now }
       end
     end
   end
@@ -1052,7 +1146,8 @@ for _, cfg in ipairs(CONFIGS) do
     .. (cfg.helper and "+helper" or "") .. " "
     .. (cfg.zone and ("zone:" .. (cfg.stage or cfg.dungeon)) or (cfg.event and ("event:" .. (cfg.stage or cfg.dungeon)))
       or (cfg.stage and ("stage:" .. cfg.stage))
-      or (cfg.daily and ("daily:" .. cfg.dungeon)) or cfg.dungeon)
+      or (cfg.daily and ("daily:" .. cfg.dungeon)) or (cfg.tournament and string.format("tournament:%d", cfg.tournament))
+      or cfg.dungeon)
     .. (cfg.heroic and " heroic" or "") .. " L" .. cfg.level
   local mine = labelMatches(label)
   if mine and SHARD_N then
@@ -1067,18 +1162,28 @@ for _, cfg in ipairs(CONFIGS) do
     local causes = {} -- DIAG=1: "F<floor>/<cause>" counts of the defeats (Game's recap)
     local songWins = 0 -- DIAG=1: #76, wins Naralex's song ended (Mutanus banished, not killed)
     local winTurns = {}
+    local barred, rowScores, rowRule, trimmed = false, {}, nil, nil -- #93
     -- #64: the row's stage (nil = the main stage, the dungeon's own floors).
     local floorList = ns.Stages.get(cfg.dungeon, cfg.stage).floors
     local nFloors = #floorList
     local bossFloors = {}
     -- "mini" = mid-dungeon bosses and elite floors (Revision 3: Westfall floor 4).
-    for f, spec in ipairs(floorList) do if spec.boss or spec.elite then bossFloors[f] = true end end
+    for f, spec in ipairs(floorList) do if spec.boss or spec.elite or spec.bossPool then bossFloors[f] = true end end -- #92
     for k = 1, RUNS do
       local seed = 1000 + k * 7919
       -- #67: a daily row arrives as a player of its `arrive` dungeon does (acfg), and its gates are cleared.
       local acfg = cfg.arrive and setmetatable({ dungeon = cfg.arrive }, { __index = cfg }) or cfg
       local db = setupDb(cfg.starter, cfg.level, acfg.dungeon, cfg.helper, cfg.roster, cfg.evolve, cfg.heroic, cfg.keep,
-        cfg.evolveAll)
+        cfg.evolveAll, cfg.endgame, (cfg.endgame or cfg.limit) and true or nil)
+      -- #91: the endgame rows' members are limit-broken (`limit`: 5 or 10 levels over their rarity cap) and take the
+      -- row's level up to that cap. The economy model's teams reach these dungeons a level or two under them with one
+      -- break each, so a row at its level stands for a player who has trained to it.
+      if cfg.limit then
+        for _, e in pairs(db.profile.collection) do
+          e.limitBreak = cfg.limit
+          e.level = math.min(cfg.level, ns.Progression.levelCap(e))
+        end
+      end
       applyAwoken(db, acfg)
       -- #70: a zone row's zone is open (its opener cleared) with the stages before the row's own cleared.
       if cfg.zone or cfg.event then -- #73: an event row the same, inside its window (opts.now below)
@@ -1093,6 +1198,30 @@ for _, cfg in ipairs(CONFIGS) do
         opts.now = cfg.now
       end
       if cfg.event then opts.now = cfg.now end
+      if cfg.tournament then -- #93: the row's week; a team its rule bars plays nothing
+        opts.now = cfg.now
+        db.profile.dungeons.shadowfang = db.profile.dungeons.shadowfang or { unlocked = true, clears = 1 }
+        db.profile.dungeons.shadowfang.clears = math.max(1, db.profile.dungeons.shadowfang.clears or 0)
+        -- A team the rule bars plays without its offenders (the helper too), as a player with no spares would; a team
+        -- left empty is barred.
+        local rule = ns.Tournament.build(cfg.tournament).rule.id
+        rowRule = rule
+        local members = ns.Run.teamMembers(db.profile, nil, opts.helper and Game.helperRecord(opts.helper))
+        local ok, offenders = ns.Tournament.teamAllowed(rule, members)
+        if not ok then
+          local team = db.profile.teams[db.profile.activeTeam]
+          for _, m in ipairs(offenders) do
+            if m.helper then opts.helper = nil end
+            for slot = 1, 6 do if m.uid and team[slot] == m.uid then team[slot] = nil end end
+          end
+          members = ns.Run.teamMembers(db.profile, nil, opts.helper and Game.helperRecord(opts.helper))
+          trimmed = #members
+          if #members == 0 or not ns.Tournament.teamAllowed(rule, members) then
+            barred = true
+            break
+          end
+        end
+      end
       assert(Game.startRun(db, cfg.dungeon, seed, opts))
       if k == 1 then startHp = db.run.maxHp end
       local bot = RNG.new(seed * 7 + 3)
@@ -1120,6 +1249,7 @@ for _, cfg in ipairs(CONFIGS) do
       local res = db.lastResult
       if res and res.result == "victory" then
         if RANKED and res.ranked then scores[#scores + 1] = res.ranked.score end
+        if TOURNAMENT and res.tournament and res.tournament.score then rowScores[#rowScores + 1] = res.tournament.score end
         wins = wins + 1
         turnSum = turnSum + turns
         winTurns[#winTurns + 1] = turns
@@ -1139,7 +1269,9 @@ for _, cfg in ipairs(CONFIGS) do
     for f = 1, nFloors do if died[f] then diedTxt[#diedTxt + 1] = "F" .. f .. ":" .. died[f] end end
     local tag = SHARD_N and ("@" .. string.format("%d", shardRow) .. "	") or ""
     local late = cfg.dungeon == "razorfen_downs" or cfg.dungeon == "uldaman" -- #86
-    print(tag .. pad(label, (cfg.daily or cfg.event) and math.max(configWidth, 50) or ((cfg.dungeon == "wailing_caverns" or late) and math.max(configWidth, 44)) or ((cfg.stage or cfg.zone) and math.max(configWidth, 40)) or configWidth) .. pad(string.format("%d", math.floor(wins / RUNS * 100 + 0.5)), 7)
+      or cfg.dungeon == "zul_farrak" or cfg.dungeon == "maraudon" or cfg.endgame -- #91, #92
+    if barred then diedTxt = { "barred" } end
+    print(tag .. pad(label, (cfg.daily or cfg.event or cfg.tournament) and math.max(configWidth, 50) or ((cfg.dungeon == "wailing_caverns" or late) and math.max(configWidth, 44)) or ((cfg.stage or cfg.zone) and math.max(configWidth, 40)) or configWidth) .. pad(string.format("%d", math.floor(wins / RUNS * 100 + 0.5)), 7)
       .. pad(wins > 0 and f1(turnSum / wins) or "-", 7)
       .. pad(wins > 0 and string.format("%d", percentile(winTurns, 0.25)) or "-", 6)
       .. pad(wins > 0 and string.format("%d", percentile(winTurns, 0.5)) or "-", 6)
@@ -1148,6 +1280,12 @@ for _, cfg in ipairs(CONFIGS) do
       .. pad(bossN > 0 and f1(bossTurns / bossN) or "-", 7)
       .. pad(wins > 0 and (string.format("%d", math.floor(hpSum / wins * 100 + 0.5)) .. "%") or "-", 8)
       .. table.concat(diedTxt, " "))
+    if TOURNAMENT then
+      local parts = {}
+      for i, v in ipairs(rowScores) do parts[i] = string.format("%d", v) end
+      print(tag .. "scores[" .. tostring(rowRule) .. (trimmed and string.format(":%d", trimmed) or "") .. "]: "
+        .. table.concat(parts, ","))
+    end
     if os.getenv("DIAG") then
       local keys = {}
       for k in pairs(causes) do keys[#keys + 1] = k end

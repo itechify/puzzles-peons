@@ -44,15 +44,34 @@ Wave 9 (#85 to #88):
 - Tomes of Knowledge plus the Scribe and veteran Quartermaster sinks;
 - six zones for levels 25 to 40, including the Gurubashi Arena and the Shimmering Flats race.
 - Kobold late-game fix: two evolutions gained a second colour.
-The one-time Candle total is 233 and the weekly cap 51.
+The one-time Candle total was then 233 and the weekly cap 51.
 Known: Kobold reaches Uldaman at 20.3 and 21.4 h on two of four seeds (target 16 to 20; accepted). Much of waves 2 to 9 is still unchecked in the real client: see docs/CLIENT_CHECKS.md.
+Wave 10 (#91 to #94):
+- the endgame after Uldaman: Zul'Farrak (42; the Bly stairs, Gahz'rilla), Maraudon (45; corrupted waters, Celebras redeemed), the Sunken Temple (48; the statue circle, Hakkar's blood), Blackrock Depths (50, the finale; the Ring of Law, the Emperor and Moira);
+- weekly Ranking Tournaments with guild and friend leaderboards (the `PzlPeonsT` prefix);
+- six more holidays, nine in all.
+Candles: 274 one-time, 61 a week, 36 a year.
+Known: most endgame balance rows are out of band (the Tunnel Warden's shield, Peon attrition); #95 is the fix.
 Known: the Stockade's first clears leave a new player above Gnomeregan's recommended 24, though creatures cap at 20 or 25 by rarity.
+Wave 10 (#91 to #94), the endgame for the 4-star tier:
+- the chain goes on from Uldaman to Zul'Farrak (42), Maraudon (45), the Sunken Temple (48) and Blackrock Depths (50), then
+  the Proving Grounds; a v13 save past Uldaman opens them one at a time (no save version);
+- weekly Ranking Tournaments with guild and friend boards (One family left the rule rotation at the merge, the lead's call);
+- six more holidays (nine in all), two of which can run at once (a "+1" and a switch on Home);
+- the Kobold squad's Candle Guard takes a late step at its limit-broken cap (the Candle Captain), and Emperor Thaurissan
+  has an Imperial Decree (DESIGN "Wave 10 integration").
+The one-time Candle total is 274, the weekly cap 61 and the yearly event budget 36.
+Known (wave 10): the endgame squads are still far apart. The Kobold squad wins 93 to 100% of the Temple and the Depths'
+main stages and the Temple's Heroic, and 75 to 92% of Zul'Farrak and Maraudon (68 in the Depths' Heroic): the Tunnel Warden's 50% shield (a level-12 skill) and the Ore Hauler's Heal orbs carry
+it, and trimming them would move wave 9's Kobold rows. Decide whether the shield changes. The Peon squad is under the band
+in Maraudon's and the Depths' Heroics. The merge's bigger draw pool moved some main-chain hours (the Downs and Uldaman up
+to 2 hours on some seeds), with no tuning: see DESIGN "Wave 10 integration".
 
 #55 (2026-11-22): the Candle draw is Gizzik's Prize-o-Matic, a crank machine with a capsule show (art by `tools/art/make_prize.py`). Its five new
 sounds have not been heard; see `docs/CLIENT_CHECKS.md`.
 
-Measured on this tree: `bash scripts/test.sh` passes 668 Lua tests; `node --test tools/emulator/test/` passes 32; `tools/qa/scenarios.mjs` holds 67
-scenarios (`grep -c "^scenario(" tools/qa/scenarios.mjs`); `tools/qa/shots_all.sh` runs 31 sets. Recount these when you change them; do not trust this paragraph.
+Measured on this tree (wave 10): `bash scripts/test.sh` passes 988 Lua tests; `node --test tools/emulator/test/` passes 32; `tools/qa/scenarios.mjs` holds 123
+scenarios (`grep -c "^scenario(" tools/qa/scenarios.mjs`); `tools/qa/shots_all.sh` runs 54 sets (the later waves' sets run alone). Recount these when you change them; do not trust this paragraph.
 The integrated review of the wave is `docs/research/critiques/2026-11-21-pad-parity-integration.md` (its fixes are #52).
 
 ## How to verify

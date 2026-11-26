@@ -109,7 +109,8 @@ local function updateMore(list)
   end
   local shown = {}
   -- #64: an open stage list covers the cards, so there is nothing to scroll to.
-  local covered = screen ~= nil and (screen.stagesOpen ~= nil or screen.dailyOpen == true or screen.eventOpen == true)   -- #67: or the daily's panel
+  local covered = screen ~= nil and (screen.stagesOpen ~= nil or screen.dailyOpen == true or screen.eventOpen == true
+    or screen.tournamentOpen == true)   -- #67: or the daily's panel; #93: the tournament's
   for _, b in ipairs(list.more) do
     local n = (not covered) and (b.dir < 0 and above or below) or 0
     b:SetShown(n > 0)

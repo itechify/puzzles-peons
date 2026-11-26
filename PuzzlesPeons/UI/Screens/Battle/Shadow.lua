@@ -57,6 +57,7 @@ local function paintPhasePlate(slot, e)
   if ph.waiting then -- #85: it steps in when the one it waits for falls
     p.line1:SetText("Waiting")
     p.line2:SetText("for " .. (BU.waitingFor and BU.waitingFor(e) or "the boss"))
+    if e.key == "princess_moira" then p.line2:SetText("Untargetable") end -- #92
   end
   p.edge:SetColorTexture(VIOLET[1], VIOLET[2], VIOLET[3], 1)
   p.line1:SetTextColor(0.88, 0.80, 1)

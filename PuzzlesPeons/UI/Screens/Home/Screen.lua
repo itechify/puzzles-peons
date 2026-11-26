@@ -221,6 +221,8 @@ local function create(parent)
   if HU.addDailyMethods then HU.addDailyMethods(f) end
   -- #73: a holiday event's banner beside the daily's and its panel (Home/Events.lua).
   if HU.addEventMethods then HU.addEventMethods(f) end
+  -- #93: the Ranking Tournament's card at the right of that row, its panel and its board (Home/Tournament.lua).
+  if HU.addTournamentMethods then HU.addTournamentMethods(f) end
   -- Guild helpers (#39): a new or changed helper from a guildmate updates the slot-5 card and the open panel.
   if ns.HelperNet and ns.HelperNet.OnChange then
     ns.HelperNet.OnChange(function()
@@ -359,6 +361,7 @@ local function create(parent)
       self:ClosePicker()
       if self.RefreshDaily then self:RefreshDaily(nil) end
       if self.RefreshEvent then self:RefreshEvent(nil) end
+      if self.RefreshTournament then self:RefreshTournament(nil) end -- #93
       self.problem:SetText("Puzzles & Peons could not load its game data.\n\n" .. tostring(ns.loadError or "") ..
         "\n\nYour saved progress was not changed.")
       return
@@ -388,11 +391,13 @@ local function create(parent)
     local daily = (not run) and self.DailyInfo and self:DailyInfo() or nil
     -- #73: a holiday event shares that row: beside the daily, or across it alone.
     local event = (not run) and self.EventInfo and self:EventInfo() or nil
+    -- #93: and the Ranking Tournament, at the right end of the row.
+    local tourney = (not run) and self.TournamentInfo and self:TournamentInfo() or nil
     -- Top down: banner, dungeon list, contract panel. Returns where each starts and where the stack ends.
     local function stack(gap)
       local y = -G - 26
       local bannerY = y
-      if run or daily or event then y = y - BANNER_H - 4 end
+      if run or daily or event or tourney then y = y - BANNER_H - 4 end
       local listY = y
       y = y - LIST_H - gap
       local contractY = y
@@ -421,11 +426,22 @@ local function create(parent)
     else
       self.continue:Hide()
     end
-    local dailyW = (daily and event) and math.floor((INNER - 4) * 0.5) or INNER
+    -- #93: the tournament's card takes the right end: half the row beside one banner, a narrow end beside two.
+    local rowW = INNER
+    local tourneyW = 0
+    if tourney then
+      local others = (daily and 1 or 0) + (event and 1 or 0)
+      tourneyW = others == 0 and INNER or others == 1 and math.floor((INNER - 4) * 0.5) or HU.TOURNAMENT_NARROW
+      rowW = others == 0 and 0 or (INNER - tourneyW - 4)
+    end
+    local dailyW = (daily and event) and math.floor((rowW - 4) * 0.5) or rowW
     if self.RefreshDaily then self:RefreshDaily(daily and bannerY or nil, daily, dailyW) end
     if self.RefreshEvent then
       local x = daily and (G + dailyW + 4) or G
-      self:RefreshEvent(event and bannerY or nil, event, x, daily and (INNER - dailyW - 4) or INNER)
+      self:RefreshEvent(event and bannerY or nil, event, x, daily and (rowW - dailyW - 4) or rowW)
+    end
+    if self.RefreshTournament then
+      self:RefreshTournament(tourney and bannerY or nil, tourney, G + INNER - tourneyW, tourneyW)
     end
     self.list:ClearAllPoints()
     self.list:SetPoint("TOPLEFT", G, listY)
@@ -509,6 +525,7 @@ local function show(f, what)
   if f.CloseHelpers then f:CloseHelpers() end
   if f.CloseDaily then f:CloseDaily(true) end
   if f.CloseEvent then f:CloseEvent(true) end
+  if f.CloseTournament then f:CloseTournament(true) end -- #93
   clearHighlight(f)
   -- A Heroic run in progress (after a /reload, say): its card shows the side being played.
   local run = UI.Data.run()

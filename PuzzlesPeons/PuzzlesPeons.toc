@@ -19,6 +19,7 @@ Core\Awaken.lua
 Core\Combat.lua
 Core\Skills.lua
 Core\Run.lua
+Core\TempleDepths.lua
 Core\Stages.lua
 Core\Profile.lua
 Core\Progression.lua
@@ -50,6 +51,10 @@ Core\Daily.lua
 Core\Zones.lua
 Core\Events.lua
 Core\Ledger.lua
+# #91: allies and the corrupted waters (Zul'Farrak and Maraudon)
+Core\Allies.lua
+# #93: Ranking Tournaments, the weekly scored dungeon and its board
+Core\Tournament.lua
 # #81: the "Next:" line's priority table, and when each system first shows (with the away page's lines)
 Core\Goals.lua
 Core\Onboarding.lua
@@ -77,9 +82,15 @@ Content\ScarletMonastery.lua
 Content\ZonesC.lua
 Content\ZonesD.lua
 Content\Events.lua
+# #93: the Ranking Tournament's themes, rules, grades and dungeon entry
+Content\Tournament.lua
+# #94: six more holidays on the same framework (Love is in the Air, Noblegarden, Children's Week, Midsummer, Brewfest, Pilgrim's Bounty)
+Content\Events2.lua
 Content\TeamBadges.lua
 Content\Evolutions.lua
 Content\DownsUldaman.lua
+Content\ZulFarrakMaraudon.lua
+Content\TempleDepths.lua
 Content\EvolutionSkills.lua
 Content\Shop.lua
 Content\Quartermaster.lua
@@ -116,6 +127,9 @@ UI\Data\TeamConfig.lua
 UI\Data\Latents.lua
 UI\Data\Features.lua
 UI\HelperNet.lua
+# #93: the Ranking Tournament: its transport (on the helper transport's rules) and its UI data
+UI\TournamentNet.lua
+UI\Data\Tournament.lua
 UI\Data\Shop.lua
 UI\Data\Commendations.lua
 UI\Data\Tomes.lua
@@ -138,6 +152,8 @@ UI\Screens\Home\Dungeons.lua
 UI\Screens\Home\Stages.lua
 UI\Screens\Home\Daily.lua
 UI\Screens\Home\Events.lua
+# #93: the Ranking Tournament card, its panel and the board
+UI\Screens\Home\Tournament.lua
 UI\Screens\Home\List.lua
 UI\Screens\Home\Sections.lua
 UI\Screens\Home\Contracts.lua
@@ -172,6 +188,7 @@ UI\Screens\Battle\Present.lua
 UI\Screens\Battle\PresentFlow.lua
 UI\Screens\Battle\Naralex.lua
 UI\Screens\Battle\Scarlet.lua
+UI\Screens\Battle\Endgame.lua
 UI\Screens\Battle\Board.lua
 UI\Screens\Battle\Continue.lua
 UI\Screens\Battle\Screen.lua

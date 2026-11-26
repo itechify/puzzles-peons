@@ -235,6 +235,7 @@ function Present.floorStart(ev, seq)
     vm.floors = ev.floors or vm.floors
     vm.enemies = deepCopy(ev.enemies or {})
     vm.target = nil
+    vm.endgame = ev.endgame and deepCopy(ev.endgame) or nil -- #92
     -- #76: Naralex's song starts with its floor (and any other floor has none).
     if vm.status then vm.status.song = ev.song and deepCopy(ev.song) or nil end
     refreshHeader()
@@ -242,12 +243,19 @@ function Present.floorStart(ev, seq)
     refreshTeamHp(false)
     local boss
     for _, e in ipairs(vm.enemies) do if e.boss then boss = e end end
+    -- #91: a floor with its own banner (Zul'Farrak's stairs and Bly's double-cross) shows it in place of "BOSS".
+    local spec = def and def.floors and def.floors[ev.floor]
+    if type(spec) == "table" and spec.banner then
+      banner(spec.banner.title, spec.banner.text or "", 1, 0.62, 0.3, 0.7 + 0.9 * k)
+      play("bossWarn")
+      boss = nil
+    end
     if boss then
       if bossFloor then
         -- The boss steps in with a short shake as it lands.
         S.tw:Add(0.01, function() end, function() shake(4, 0.26 * max(k, 0.4)) end, 0.25 * k)
       end
-      banner("BOSS", boss.name or "", 1, 0.3, 0.2, 0.5 + 0.7 * k)
+      banner(ev.ring and "RING OF LAW" or "BOSS", boss.name or "", 1, 0.3, 0.2, 0.5 + 0.7 * k) -- #92
       local d = enemyDef(boss.key)
       creatureSound(d and d.asset, "Aggro")
     end
@@ -261,12 +269,24 @@ function Present.reinforcements(ev, seq)
   seq:Add(function(instant)
     if instant then return end
     local vm = S.vm
-    for _, entry in ipairs(ev.joined) do vm.enemies[entry.slot] = deepCopy(entry.enemy) end
+    for _, entry in ipairs(ev.joined) do
+      vm.enemies[entry.slot] = deepCopy(entry.enemy)
+      -- #91: a stairs wave takes a fallen troll's slot; the slot reloads its model even for the same key.
+      if S.slots[entry.slot] then S.slots[entry.slot].modelKey = nil end
+    end
     layoutEnemies(false)
     local name = ev.joined[1].enemy.name
-    if ev.gold then
+    local title, sub, col, cue -- #91: the stairs and the Mallet (Battle/Endgame.lua)
+    if BU.reinforcementBanner then title, sub, col, cue = BU.reinforcementBanner(ev) end
+    if title then
+      banner(title, sub, col[1], col[2], col[3], hold, "board")
+      play(cue)
+    elseif ev.gold then
       banner("The gong rings!", name .. "  +" .. fmtInt(ev.gold) .. " gold", 1, 0.78, 0.32, hold, "board")
       play("razorfenGong")
+    elseif ev.statues then -- #92
+      banner("The circle opens!", name, 0.65, 1, 0.8, hold, "board")
+      play("bossWarn")
     elseif ev.gong then
       banner("BOSS", name, 1, 0.38, 0.25, hold, "board")
       play("bossWarn")
@@ -282,11 +302,40 @@ function Present.reinforcements(ev, seq)
   end, hold)
 end
 
+-- #92: these cues follow the committed encounter state and can be skipped with the rest of the log.
+function Present.endgameClock(ev, seq)
+  local k = animK()
+  seq:Add(function(instant)
+    if instant then return end
+    S.vm.endgame = { step = ev.step }
+    refreshHeader()
+    if ev.cue then
+      local orb = ns.Orbs.info[ev.cue]
+      banner(orb.name .. " statue lit", "", orb.color[1], orb.color[2], orb.color[3], 0.6, "board")
+      play("convert")
+    end
+  end, ev.cue and 0.48 * k or 0)
+end
+
+function Present.moiraLeaves(ev, seq)
+  local k = animK()
+  seq:Add(function(instant)
+    if instant then return end
+    local e = S.vm.enemies[ev.enemy]
+    e.dead, e.waiting = true, nil
+    layoutEnemies(false)
+    refreshHeader()
+    banner("Moira stands down", "", 1, 0.83, 0.5, 0.6 + 0.3 * k, "board")
+  end, 0.6 * k)
+end
+
 function Present.victory(ev, seq)
   local k = animK()
   seq:Add(function(instant)
     if instant then return end
-    banner("Victory!", "", 1, 0.85, 0.3, 0.3 + 1.1 * k)
+    local vm = S.vm
+    local subtitle = vm and vm.dungeon == "blackrock_depths" and not vm.stage and "The Imperial Seat has fallen" or "" -- #92
+    banner("Victory!", subtitle, 1, 0.85, 0.3, 0.3 + 1.1 * k)
     play("victory")
   end, 0.2 + 0.8 * k)
 end

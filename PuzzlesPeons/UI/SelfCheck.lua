@@ -211,6 +211,22 @@ function steps.api(done)
       what = "WoW friends list", count = count, readable = readable, required = false,
     })
   end
+  -- #93: the Ranking Tournament's own prefix (UI/TournamentNet.lua registers it at PLAYER_LOGIN), its week, and what the
+  -- client answered to its sends. Nothing is sent by the check itself.
+  local TNet = ns.TournamentNet
+  if TNet and ns.Tournament then
+    local item = { what = "tournament prefix registered", prefix = TNet.PREFIX }
+    local okReg, reg = try(C_ChatInfo and C_ChatInfo.IsAddonMessagePrefixRegistered, TNet.PREFIX)
+    item.isRegistered = okReg and reg or nil
+    local st = TNet.Status()
+    item.registerResult, item.week = st.registerResult, st.week
+    item.lastSendResult, item.lastWhisperResult = st.lastResult, st.lastWhisperResult
+    if st.lastResult ~= nil and ns.HelperNet then item.lastSendResultName = ns.HelperNet.ResultName(st.lastResult) end
+    item.sent, item.received, item.dropped, item.pending, item.lastError = st.sent, st.received, st.dropped, st.pending,
+      st.lastError
+    if not st.available then record("api", nil, item)
+    else record("api", okReg and reg == true, item) end
+  end
   done()
 end
 
@@ -301,12 +317,14 @@ local function texturePaths()
     end
   end
   local seenTables = {}
+  -- Wave 10: and the holidays' banner emblems and gifts (#73, #94).
   for _, name in ipairs({ "Actives", "Leaders", "EnemyActions", "Supplies", "Items", "Dungeons", "Creatures", "Enemies",
-                          "Orbs", "Theme", "MedalIcons" }) do
+                          "Orbs", "Theme", "MedalIcons", "EventDefs" }) do
     walk("content", ns[name], seenTables, 0)
   end
   if ns.UI and ns.UI.Data then walk("content", ns.UI.Data, seenTables, 0) end
   add("uiIcon", "Interface\\Icons\\INV_Sword_04") -- the battle screen's generic attack icon (a local constant)
+  add("uiIcon", "Interface\\Icons\\INV_Misc_Map_01") -- wave 10: the Zones header's icon (UI/Data/Zones.lua's ZONE_ICON)
   local Theme = ns.Theme or {}
   for _, k in ipairs(sortedKeys(Theme.ICON_FALLBACK)) do add("uiIcon", Theme.ICON_FALLBACK[k]) end
   for _, k in ipairs(sortedKeys(Theme.TEXTURE_FALLBACK)) do add("uiTexture", Theme.TEXTURE_FALLBACK[k]) end

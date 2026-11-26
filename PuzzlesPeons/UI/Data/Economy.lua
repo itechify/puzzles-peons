@@ -85,7 +85,8 @@ end
 -- A few words for one grant on the results line: "first clear", "Swift medal", "Heroic win", "first win today",
 -- "new best score".
 local SOURCE_SHORT = { firstClear = "first clear", heroic = "Heroic win", daily = "first win today", rankedBest = "new best score",
-  rank = "rank", event = "holiday", ledger = "ledger" } -- #73
+  rank = "rank", event = "holiday", ledger = "ledger", -- #73
+  tournament = "tournament grade" } -- #93
 function D.candleSourceShort(grant)
   local source = type(grant) == "table" and grant.source or nil
   if source == "medal" then

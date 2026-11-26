@@ -58,6 +58,37 @@ function D.gongWaiting(view)
   return true
 end
 
+-- #91: the view's current floor spec when it has `field` (Zul'Farrak's stairs `waves`, the Mallet's `summon`), else nil.
+function D.floorSpec(view, field)
+  local stage = view and ns.Stages.get(view.dungeon, view.stage)
+  local floor = stage and stage.floors[view.floor or 0]
+  return type(floor) == "table" and floor[field] ~= nil and floor or nil
+end
+
+-- #92: floor-local scenery and the encounter clock in the battle header.
+function D.endgameScenery(view)
+  if view.dungeon ~= "sunken_temple" and view.dungeon ~= "blackrock_depths" then return nil end
+  local stage = ns.Stages.get(view.dungeon, view.stage)
+  local spec = stage and stage.floors[view.floor]
+  return spec and (spec.scenery or stage.art.background)
+end
+
+function D.endgameClock(view)
+  if not view or not view.endgame then return nil end
+  local spec = ns.Stages.floors(view)[view.floor]
+  local step = view.endgame.step
+  if spec.statues and spec.statues[step + 1] then
+    return "Statues " .. fmtInt(step) .. "/" .. fmtInt(#spec.statues) .. "  Match "
+      .. ns.Orbs.info[spec.statues[step + 1]].name, "statues"
+  elseif spec.blood then
+    local cap = view.heroic and spec.blood.heroicCap or spec.blood.cap
+    return "Blood " .. fmtInt(step) .. "/" .. fmtInt(cap) .. "  Match Heal", "blood"
+  elseif spec.moira and view.enemies[2] and view.enemies[2].waiting then
+    local left = (view.heroic and spec.moira.heroicTurns or spec.moira.turns) - step
+    return "Moira joins in " .. fmtInt(left), "moira"
+  end
+end
+
 -- What matters in a dungeon, in one sentence: the rule that beats the team, not the level number. A
 -- dungeon's own `advice` field wins when the content has one.
 local DUNGEON_ADVICE = {
@@ -585,6 +616,8 @@ function D.startRun(key, heroic, stage)
   if D.startDaily and ns.Daily and ns.Daily.isDaily(key) then return D.startDaily(key) end
   -- #73: so does a holiday event's stage (stage nil: its last stage).
   if D.startEvent and D.isEvent and D.isEvent(key) then return D.startEvent(key, stage ~= key and stage or nil) end
+  -- #93: and the Ranking Tournament (this week's dungeon).
+  if D.startTournament and D.isTournament and D.isTournament(key) then return D.startTournament() end
   local seed = time and time() or nil
   local opts = nil
   if heroic and D.heroic(key) then opts = { heroic = true }

@@ -56,10 +56,19 @@ function Present.enemyEnters(ev, seq)
     if ev.intent then e.intent = ev.intent end
     if ev.cd then e.cd = ev.cd end
     stepIn(ev.enemy, e)
+    if ev.emperorHp then -- #92: Moira heals the Emperor on entering.
+      vm.enemies[1].hp = ev.emperorHp
+      BU.refreshEnemy(1)
+      BU.refreshHeader()
+    end
     if instant then return end
     local x, y = BU.enemyCenter(ev.enemy)
     BU.burst(x, y, GOLD[1], GOLD[2], GOLD[3], 170, 0.45)
-    BU.enemyCallout(ev.enemy, "Steps in!", { size = 14, r = 1, g = 0.82, b = 0.4, hold = 0.7 })
+    if ev.restored and ev.restored > 0 then
+      BU.enemyCallout(1, "+" .. ns.Util.fmtInt(ev.restored), { size = 14, r = 0.45, g = 1, b = 0.55, hold = 0.7 })
+    end
+    BU.enemyCallout(ev.enemy, ev.emperorHp and "For Dagran!" or "Steps in!",
+      { size = 14, r = 1, g = 0.82, b = 0.4, hold = 0.7 })
     BU.play("convert")
   end, 0.35 * k)
 end

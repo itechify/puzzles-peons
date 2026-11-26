@@ -277,6 +277,7 @@ ns.Dungeons.uldaman = {
       { key = "stone_steward", below = 0.35, heroicBelow = 0.6 },
     } },
   },
+  unlock = "zul_farrak", -- #91: Uldaman opens Zul'Farrak, the endgame.
   rewards = { floorXp = 350, bossXp = 730, firstClearXp = 1550, floorGold = 94, bossGold = 400, firstClearGold = 1450,
     trophy = "plates_of_uldaman" },
   medals = {

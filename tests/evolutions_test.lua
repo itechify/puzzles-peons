@@ -72,11 +72,18 @@ T.test("every material form has a higher cap, stronger retained stats and quicke
       count = count + 1
       T.ok(not base.contractOnly and not base.retired)
       T.ok(c.maxLevel > base.maxLevel, key .. " cap")
-      for level = 12, base.maxLevel do
-        local a, b = P.stats(key, level), P.stats(base.key, level)
+      -- Wave 10: a late step (`evolveAtCap`, the Candle Captain) is retained at the base's limit-broken cap, against the
+      -- base limit-broken to it.
+      local from, to = 12, base.maxLevel
+      if base.evolveAtCap then from, to = P.evolveLevel(base.key), P.evolveLevel(base.key) end
+      for level = from, to do
+        local a = P.stats(key, level)
+        local b = P.stats(base.key, level, base.evolveAtCap and { key = base.key, level = level, limitBreak = P.LIMIT_MAX } or nil)
         for _, stat in ipairs({"hp", "atk", "rcv"}) do T.ok(a[stat] > b[stat], key .. " " .. stat) end
       end
-      T.ok(P.cdMax(c.active, 0) < P.cdMax(base.active, 0), key .. " cooldown")
+      -- Wave 10: the late step keeps its base's cooldown (it is for the level cap; DESIGN "Wave 10 integration").
+      if base.evolveAtCap then T.eq(P.cdMax(c.active, 0), P.cdMax(base.active, 0), key .. " cooldown")
+      else T.ok(P.cdMax(c.active, 0) < P.cdMax(base.active, 0), key .. " cooldown") end
       T.eq(ns.Actives[c.active].key, c.active)
       T.eq(ns.Leaders[c.leader].key, c.leader)
       -- Awakenings (#5): the base's list plus one more (the form's orb), never past five.
@@ -86,7 +93,7 @@ T.test("every material form has a higher cap, stronger retained stats and quicke
       for i, k in ipairs(base.awakenings) do T.eq(c.awakenings[i], k, key .. " keeps its base's awakenings") end
     end
   end
-  T.eq(count, 36)
+  T.eq(count, 37) -- wave 10: and the Candle Guard's late step, the Candle Captain
 end)
 
 T.test("run repair tolerates old runs and drops malformed material state", function()

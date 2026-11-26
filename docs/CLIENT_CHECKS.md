@@ -835,6 +835,40 @@ Results, at UI scale 1.0 and 0.64).
       (`tests/events_ledger_test.lua`). On the client: log in right after a reset and check `/dump PuzzlesPeonsDB.profile.ledger`
       shows `offset` as the realm's reset (seconds after 00:00 UTC), and a second open that day does not stamp.
 
+
+## Six more holidays (#94)
+
+Emulator coverage: scenarios `events94` and `events94Small` (each festival's window edges, banner, panel, limited recruit, first
+stage on its painted stage, a Brewfest win paying its Candle and gift, and the two overlap days with the +1 badge and the panel
+switch); `tools/qa/shots_events94.mjs` (every festival's Home, panel, first stage, boss floor and Results, and both overlaps, at UI
+scale 1.0 and 0.64); `tests/events2_test.lua` (the date rules against every announced window, the overlaps for 2024 to 2040, the
+Candles and the twists).
+
+- [ ] The server's date and the daily reset put each festival on the same days as the game's own calendar on a real realm:
+      Love is in the Air (a Monday for 14 days, the first Monday on or after Feb 3), Noblegarden (the Monday after Easter for a week),
+      Children's Week (a Monday for 7 days, the first on or after Apr 27), Midsummer (Jun 21 to Jul 5), Brewfest (Sep 20 to Oct 6) and
+      Pilgrim's Bounty (the Sunday before Thanksgiving to the Sunday after). The rules were fitted to retail's announced dates; Classic
+      and a hotfixed year can differ by a day or a week. Compare against the in-game calendar (`C_Calendar`) once a year.
+- [ ] The icons load: `INV_Holiday_HearthstoneLoveIsInTheAir`, `INV_Holiday_HearthstoneNoblegarden`, `Achievement_WorldEvent_ChildrensWeek`,
+      `INV_Holiday_HearthstoneMidsummerFireFestival`, `INV_Holiday_HearthstoneBrewfest`, `INV_Thanksgiving_Turkey`, the gift icons and every
+      enemy and action icon in `Content/Events2.lua` (every path is in the client's listfile).
+- [ ] New meshes and displays render and animate: the Forsaken apothecaries (scourgemale_hd; Faranell, Renferrel, Lydon, Helbrim,
+      Johaan, Cuely), Peddlefeet (cupid), the rabbits (The Evil, Good and Mega Rabbit, Spotted and Cottontail), the chickens (Farm,
+      Ancona and Prairie, which stand in for the wild turkeys), the Mechanical Chicken, Squirrel and Dragonling, the Rusty Harvest Golem,
+      the Battle Chicken, the Ice Giant (Ahune's stand-in), the Festival Flamekeeper (taurenfemale_hd), the Dark Iron dwarves (dwarfmale_hd,
+      Coren Direbrew's stand-in), the Drunken Footpad and the Ram. Check each one's outfit, size and framing in the enemy slot and on the
+      card: the rabbits, chickens and squirrel are tiny meshes and may need a larger display scale than the other models.
+- [ ] Hummel, Baxter and Frye, Ahune, Coren Direbrew and the turkeys are stand-ins (no display row in this client for them); decide whether
+      the stand-ins are acceptable on screen.
+- [ ] Each festival's painted stage keeps hit numbers and intents readable at UI scale 1.0 and 0.64 (the Midsummer bonfire and Brewfest's
+      amber beams are the brightest).
+- [ ] Love is in the Air's Perfume Spray turns Frost orbs into Hearts and Cologne Cloud blights orbs; Brewfest's Hops Haze spins four orbs
+      and Keg Toss lands bombs; Midsummer's Ice Block locks orbs and Keeper's Flame turns Frost orbs to Fire; Noblegarden's Egg Hunt hides
+      five orbs; Pilgrim's Bounty's Bountiful Table turns Nature orbs into Hearts. Check each plays its board effect and its announcement.
+- [ ] With the Lunar Festival and Love is in the Air both live (about 140 days of 2024 to 2040) the banner shows the Lunar Festival with a "+1"
+      over its icon, its tooltip names Love is in the Air, and the panel's "Also: ..." button swaps the panel and the banner. Check the
+      button's label fits at UI scale 0.64.
+
 ## Release and the Commendation Quartermaster (#74), and wave 6
 
 Emulator coverage: scenario `commendations` (single and bulk release with protection and confirmation, a purchase, the
@@ -968,6 +1002,38 @@ in the Book, at UI scale 1.0 and 0.64. Scenario `zones88` opens the six zones an
 - First clears should grant Amnennar and Archaedas with their trophies. Evolve each on Team and check the portrait,
   model, four stars, and cap 50. Confirm the Heroic face and medal, and check Ice Tomb on Heroic Amnennar.
 
+## Zul'Farrak and Maraudon (#91)
+
+- Load a v13 save that has cleared Uldaman. Home lists Zul'Farrak open at The Basilisk Pit (Stage 1/4), and Maraudon locked
+  after it, then the Proving Grounds. The wallet is unchanged.
+- The stairs (Zul'Farrak's floor 5):
+  - "Hold the stairs!" shows as the floor opens, and the "Sergeant Bly's crew" chip sits on the team HP bar.
+  - After each move a crew member's callout ("Oro: Shadow Bolt") and a green number land on the troll with the most HP, and
+    it never dies to them.
+  - A wave comes down two turns later into a fallen troll's place, with its "Wave 2 of 3" banner. The newcomer's model
+    loads in the reused slot (the same key, too). /reload in the middle keeps every wave.
+  - "The last wave!" brings Nekrum and Sezz'ziz. The next floor opens on "Bly turns on you!" with Bly, Raven and Murta.
+- The Mallet (floor 4): when Velratha falls, the gong sound plays with "The Mallet rings!" and Gahz'rilla appears in slot 2.
+  Zum'rah raises a zombie at 70% and a dead hero at 35%.
+- Maraudon:
+  - After each move one orb turns to Poison, and the board never holds more than its cap.
+  - When Celebras the Cursed falls, his slot shows the redeemed keeper with a holy flash. "Celebras is redeemed!" shows on the
+    board while the recruit note shows on the stage, and every Poison orb turns to Heal.
+  - From then on the "Celebras the Redeemed" chip stays on the HP bar, a green "+N Celebras" shows after each move, and no
+    more Poison seeps in.
+  - On Heroic (Foul Waters) the seep goes on after the redemption.
+- Models:
+  - The Sandfury trolls, Zum'rah, Theka, Antu'sul, Ukorz, Ruuzlu, Nekrum and Sezz'ziz use HD troll displays, Velratha the HD
+    troll female, Bly and Raven HD humans, and Murta the HD dwarf female. Check their PlayerModel costumes and framing.
+  - Gahz'rilla (hydra, scale 3) and Theradras (scale 2) are large; check that they fit their slots.
+  - Celebras's cursed and redeemed displays are two skins of one keeper model.
+- Stage art: walk through both dungeons. Zul'Farrak's pyramid stairs and Bly's cages sit in the stairs floor's window, and the
+  gong and pool in floor 4's. Maraudon's falls show on Theradras's floor and the twisted tree on Celebras's. Check the TGA
+  seams and the contrast behind names and intents.
+- First clears grant Gahz'rilla (from The Sacred Pool's first clear or the main stage) and Theradras, with the Mallet of
+  Zul'Farrak and the Gemshard Heart. Evolve each into a 4-star (cap 50). Celebras the Redeemed joins on The Wicked
+  Grotto's first clear.
+
 ## Wave 9: Tomes of Knowledge (#87)
 
 - The three tome icons (INV_Scroll_03, INV_Misc_Book_06, INV_Misc_Book_09) draw in the Tomes panel, the Quartermaster rows and
@@ -999,3 +1065,69 @@ in the Book, at UI scale 1.0 and 0.64. Scenario `zones88` opens the six zones an
   Fire with Frost, and their new flavor lines fit the card at UI scale 1.0 and 0.64. In a battle with Candle Is Mine! leading,
   the Warden's Frost hit carries the leader's x2 (the hit breakdown tooltip), and the Candle Guard adds a small Frost hit when
   Frost orbs are matched.
+## The Sunken Temple and Blackrock Depths (#92)
+
+- [ ] On a veteran save past the previous dungeon, open the Temple's first stage. Confirm the next stage is locked and the repair adds no rewards.
+- [ ] Match Nature, Frost and Holy on separate turns. Read the header after each match and after a reload. Kill the sentry before the last match and check that the circle can still summon Atal'alarion.
+- [ ] Check the Blood of Hakkar counter in Normal and Heroic. Match Heal at full health. Miss enough Heal matches to see the extra strike and compare the displayed HP and regular intent to the next turn.
+- [ ] Replay the Ring and check the announcer, gate scenery, each challenger's entry, and an in-Ring reload. Confirm Gorosh's spinning orbs and Grizzle's shared troll model.
+- [ ] Watch Moira's countdown in both modes. Try to target her early. Defeat Dagran on the last allowed move, then in another run let Moira join and heal him. Compare a full presentation, a skipped one and a reload.
+- [ ] Verify stage seams, art brightness and text at 0.64 and 1.0. Check the models and fallback portraits with two drakes side by side, Hakkar's skeletal serpent, and Dagran with Moira. Confirm the client reads the TGA layers and plays attack and defeat animations clearly.
+- [ ] Win the finale and verify each trophy goes to the matching evolution. Replaying yields no second copy of those trophies. Visit all three 4-star forms in the Book and verify the portrait crops and the six latent slots.
+
+
+## Wave 10 together (#91, #92, #93, #94)
+
+- Load a live v13 save that has cleared Uldaman (and nothing later). Home's Dungeons section lists the chain in order:
+  Uldaman, Zul'Farrak, Maraudon, the Sunken Temple, Blackrock Depths, then the Proving Grounds. Only Zul'Farrak is open, at The
+  Basilisk Pit (Stage 1/3); the other three read Locked, and the wallet is unchanged. Clear Maraudon's main stage: Results
+  says the Sunken Temple is open, and the Next line reads "Clear Maraudon to open The Sunken Temple." before it.
+- Morphaz's portrait is Ability_Creature_Poison_02 (it shared Noxxion's Spell_Nature_Acid_01 before the merge); both draw on
+  their plates and in the Book.
+- Home with every banner live: on a day two festivals overlap (the Lunar Festival with Love is in the Air, Noblegarden with
+  Children's Week), past Shadowfang Keep, the daily, the festival with its "+1" and the tournament's icon tile share the top
+  row at UI scale 1.0 and 0.64. No text crosses another banner or its frame, and the festival's name sits clear of its
+  ribbon line (`tools/qa/shots_home_wave10.mjs` has the emulator's shots; compare them).
+- The Kobold squad's Candle Guard at its first cap (30): Team's evolve line reads "level 40 (limit breaks first)" and fits at
+  UI scale 1.0 and 0.64. After two limit breaks at 40, with a Cinder Shard and 2,000 gold, Evolve makes it the Candle Captain
+  (3 stars, 40 of 50, display 2152 with the lantern portrait); the model and portrait show on Team and in the Book.
+- Blackrock Depths' Imperial Seat: Emperor Thaurissan's intent sometimes reads "Imperial Decree: skills delayed 2 turns" (two
+  lines under his plate at UI scale 0.64). When it lands, every active's countdown badge on the team row goes up by 2 (by 1
+  net after the move's own tick); `tools/qa/shots_decree.mjs` has the emulator's shots.
+- The tournament's rule line on a No healers week with a team of healers keeps its words whole (it names two offenders and
+  counts the rest, or only counts them). One family never comes up.
+- Run the endgame at its levels with each squad and note how long a run takes against the hours in DESIGN's "Wave 10
+  integration".
+
+## Ranking Tournaments (#93): needs two characters in one guild, and a friend, all with the addon
+
+No new WoW API: the same `C_ChatInfo` calls as the guild helpers (#39) and friend helpers (#61), on a second prefix,
+`PzlPeonsT`. `python -I tools/qa/api_audit/audit.py` lists no new names. `/pp check` has a "tournament prefix registered"
+item: `isRegistered`, `registerResult`, the week number, the last GUILD and WHISPER results, sent, received, the drop reasons
+and what is still queued. It sends nothing itself. Emulator evidence: scenario `tournament93` in `tools/qa/scenarios.mjs`
+and `tools/qa/shots_tournament.mjs`.
+
+- [ ] `/pp check` on both characters after login: the tournament prefix is registered beside `PzlPeons`. Note `registerResult`
+      on a fresh login and after a `/reload` (0 or 1; both are fine). Two prefixes from one addon are well under the client's
+      limit, but note any failure.
+- [ ] Both characters report the same `week` in `/pp check`, and Home's card names the same dungeon and rule on both
+      (open the panel: "This week: ..."). If one character is on another region or the client gives no weekly reset, note it.
+- [ ] Clear Shadowfang Keep on a test save: the card appears at the right of the top row, half the row beside the daily and
+      an icon tile (with the best grade on its corner) beside the daily and a holiday banner. Its text, and the two other
+      banners' names beside the tile, fit at UI scale 1.0 and 0.64.
+- [ ] Win a tournament run on character A. Within about a minute, B's board (Home, the card's panel) lists A's score as
+      "Guild". `/pp check` on A: `sent` grew and the last GUILD result is 0. On B: `received` grew.
+- [ ] The same with a WoW friend outside the guild: the score arrives by whisper and the row says "Friend". A character on
+      neither list gets nothing.
+- [ ] The throttle: does the client throttle each prefix on its own, or both together? Trigger "Ask again" on the helper panel
+      and on the tournament board within a few seconds and watch both items' last results (3 or 8 = throttled). The addon
+      keeps one send gap for both transports, so it should never be throttled; note it if it is.
+- [ ] Enter combat right after a win: the score is not sent until combat ends (`pending` in `/pp check` stays at 1, then 0).
+- [ ] Results after a tournament win: the score box says "Grade X, N points", the parts line fits, and the news lines read
+      "Your board: 2nd of 3 this week" and "Grade B prize: 8 Commendations" (a first win at S: "Grades C to S: 40
+      Commendations and 2 Candles" and "Tournament Champion this week!"). A run that used a continue says it is not scored.
+- [ ] The weekly reset: leave a character logged out over the Tuesday (or your region's) reset with a board of at least five
+      scores. On login the card's panel shows "Last week: Nth of M", and first place pays 300 gold and 10 Commendations once.
+- [ ] A run started before the reset and finished after it: it plays the old week's dungeon to the end and scores for the old
+      week (or says the week ended, if the new week was already opened on Home).
+- [ ] If BugSack shows anything from `TournamentNet.lua`, `Tournament.lua` or `Home/Tournament.lua`, send the trace.

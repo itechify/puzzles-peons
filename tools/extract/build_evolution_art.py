@@ -17,6 +17,8 @@ source = Path(__file__).with_name('evolution_art.json')
 spec = json.loads(source.read_text())
 assets = (REPO / 'PuzzlesPeons/Content/AssetIds.lua').read_text()
 displays = {k: int(v) for k, v in re.findall(r'(\w+) = \{ display = (\d+)', assets)}
+# Wave 10: a late step evolves a form (the Candle Captain from the Candle Guard), whose display is this spec's own.
+displays.update({re.sub(r'_(\w)', lambda m: m[1].upper(), r[0]): r[1] for r in spec['forms']})
 models_src = (REPO / 'PuzzlesPeons/UI/Models.lua').read_text()
 aliases = dict(re.findall(r'(\w+) = "(\w+)"', models_src.split('local ALIAS = {')[1].split('}')[0]))
 roster = REPO / '_scratch/evolution_assets.lua'

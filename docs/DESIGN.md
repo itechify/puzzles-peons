@@ -91,7 +91,9 @@ six real orbs at equal weight and never Blight.
   #85 adds the Scarlet Cathedral's pair, the boss recruits Scarlet Commander Mograine and High Inquisitor Whitemane (3-star):
   Mograine's Might makes Grand Commander Mograine and Whitemane's Chapeau Grand Inquisitor Whitemane, both 4-star (stat level
   30), his leader ATK and hers HP and RCV for the Scarlet family (see "The Scarlet Monastery"). #86 adds Amnennar, Crypt Lich
-  and Archaedas, Vault Keeper as 4-star trophy evolutions from the late chain.
+  and Archaedas, Vault Keeper as 4-star trophy evolutions from the late chain. #91 adds the endgame's two: the Mallet of
+  Zul'Farrak makes Gahz'rilla, Sacred Hydra (level 42, 3,400 gold) and the Gemshard Heart makes Theradras, Stone Queen (level
+  45, 4,000 gold).
 - Families: murloc, kobold, peon (peon, peasant, laborer-type folk), gnoll, beast, elemental, undead, defias, dragonkin, worgen, naga,
   twilight (the Twilight's Hammer), gnome and mechanical (shown as Machine). A creature may have a second family that leader skills also
   count: the Peon squad's Gnome Tinker is a Peon and a Gnome, and Mekgineer Thermaplugg a Gnome and a Machine. The one-family medal
@@ -460,6 +462,8 @@ it no longer drops but saves that own one keep a working creature). Evolved form
 the Druid of the Fang (a Wailing Caverns recruit) and the Fanglord, its trophy form. #85 adds ten: the Scarlet Sentry, Adept
 and Myrmidon (one recruit a wing) with their trophy forms, and the Cathedral's Mograine and Whitemane with their 4-star forms.
 #88 adds seven zone recruits, one in each of its six zones and a second in Stranglethorn Vale ("Zones for levels 25 to 40").
+#91 adds seven: the Sandfury Witch Doctor and the Celebrian Dryad (15% drops), Gahz'rilla, Celebras the Redeemed and Princess
+Theradras (boss recruits), and the 4-star forms of Gahz'rilla and Theradras ("Zul'Farrak and Maraudon").
 
 **Starter squads** (pick one; leader first). Starter creatures have no drop source except where noted, but every starter
 creature is a contract target (see Progression), so no pick locks you out of anything.
@@ -615,6 +619,8 @@ table below is each dungeon's main stage.
 | Scarlet Cathedral (#85) | 5 | 36 | Floor 2 elite **Scarlet Champion**, floor 5 **Scarlet Commander Mograine** (Divine Shield below 30%) and **High Inquisitor Whitemane**, who waits until he falls, then raises him with Scarlet Resurrection unless she falls first |
 | Razorfen Downs (#86) | 5 | 38 | Tuten'kash joins when the gong rings or his sentry falls. Mordresh, Glutton and Amnennar hold the crypt. |
 | Uldaman (#86) | 7 | 39 (40 before the wave 9 balance) | Troggs and Dark Iron miners lead into the Titan vault. Archaedas wakes two stone guardians as his health falls. |
+| The Sunken Temple (#92) | 6 | 48 | The statue circle, Jammal'an and Ogom, two pairs of drakes, Eranikus and the Avatar of Hakkar. |
+| Blackrock Depths (#92) | 5 | 50 | The Detention Block, the Ring of Law, the Grim Guzzler, the Lyceum and the Imperial Seat. |
 
 The lessons are staged: countdowns and mass attacks (Hogger), reading intents and switching colours (Foe Reaper), combo shields at 3
 before VanCleef asks for 4, and in Shadowfang an enemy that turns your own healing against you. Arugal's *Shadow Port* lands at the end of
@@ -646,6 +652,8 @@ gold, +2 contract progress on a victory, a 50% boss recruit chance after the fir
 | Scarlet Cathedral | **Fervent Zeal** (`zealous`): Scarlet Zeal is 30% for each other Scarlet enemy standing, not 15% | x1.05 / x1 | 37 | 1,200 |
 | Razorfen Downs | **Grave Rot**: Blight falls at 0.025 weight. Amnennar starts with Ice Tomb. | x1.12 / x1.12 | 39 | 1,100 |
 | Uldaman | **Vault Alarm**: Archaedas calls his guardians at 85% and 60% health. | x1 / x1 (wave 9 balance; x1.07 / x1.05 before) | 40 (41 before) | 1,200 |
+| The Sunken Temple | **Blood Rising**: Hakkar opens with Fire absorb. Blood boils over after two turns without a Heal match. | x1.05 / x1.05 | 49 | 1,550 |
+| Blackrock Depths | **Imperial Guard**: Incendius opens with Fire absorb. Moira enters after three turns and heals Dagran. | x1.10 / x1.20 | 50 | 1,850 |
 
 The multipliers are per dungeon, set from the balance sim, not a flat x1.6 / x1.35. Shadowfang's is small because its normal
 numbers are already tuned for evolved leaders, and Blackfathom's and Gnomeregan's are smaller still because their modifiers do more: a x1.1 / x1.05
@@ -822,6 +830,7 @@ never pays or toasts by itself. Rare things pay Candles at once.
 | A Candle-paying Feat (#68) | 1 Candle | Feat, ever |
 | A holiday event stage's first win in an event year (#73) | 1 Candle, 2 for its last stage | stage, per event year |
 | Day 7 of the Innkeeper's Ledger (#73) | 1 Candle | ledger page (at most one a week) |
+| A Ranking Tournament grade, A and S (#93) | 1 Candle each | grade, per week (weekly cap 2) |
 
 **Weekly caps**, for the whole account: 100 Candles from the meter, 20 from dungeon bosses, 16 from raid bosses and 6 from
 battlegrounds, plus 3 from bounties. The Innkeeper's Ledger and the holiday events (#73) have weekly caps of 2 and 8 as guards;
@@ -831,22 +840,28 @@ stays quiet. A Heroic that has paid this week, like a boss that has paid today, 
 **Sizing.** A recruit draw costs 5 Candles, a continue 2, an evolution material 2 and three supplies 1. An hour of questing is roughly 75
 kills (150 points), 10 quests (250), 3 new areas (30) and part of a level (20): 450 points, 4 to 5 Candles, about one
 draw. A dungeon run is 5 bosses (5 Candles), about 120 kills at 1 point (1) and a turn-in or two: 6 to 7, a bit more.
-Inside the addon, the seventeen dungeons, the thirteen zones, the seven daily dungeons, Adventurer Rank and Feats hold 233 Candles once (a veteran can reach all of them, see "Stages inside dungeons",
-"Ragefire Chasm and the Stockade", "Wailing Caverns", "Zones", "Kalimdor", "The Scarlet Monastery", "Razorfen Downs and Uldaman" and "Zones for levels 25 to 40"): 51 from the dungeons' first clears; 38 from stage first clears, one for each lead-up stage (#64); 65 from medals
-(four in each of the sixteen chain dungeons, Heroic included, and the Proving Grounds' Cleared); 7 from daily first clears, one for each daily dungeon (#67);
+Inside the addon, the twenty-one dungeons, the thirteen zones, the seven daily dungeons, Adventurer Rank and Feats hold 274 Candles once (a veteran can reach all of them, see "Stages inside dungeons",
+"Ragefire Chasm and the Stockade", "Wailing Caverns", "Zones", "Kalimdor", "The Scarlet Monastery", "Razorfen Downs and Uldaman", "Zones for levels 25 to 40", "Zul'Farrak and Maraudon" and "The Sunken Temple and Blackrock Depths"): 63 from the dungeons' first clears; 51 from stage first clears, one for each lead-up stage (#64); 81 from medals
+(four in each of the twenty chain dungeons, Heroic included, and the Proving Grounds' Cleared); 7 from daily first clears, one for each daily dungeon (#67);
 11 from rank milestones (#65); 5 from Feats (#68); and 56 from the zones (#70, #77 and #88: one for each zone stage's first clear and one more for each zone's last
-stage). That is 46 draws at 5 Candles, up from 30 (153 before wave 9's Scarlet Monastery, Razorfen Downs, Uldaman and six zones, 123 before Wailing Caverns and Razorfen Kraul, 102 before the zones, 71 before Ragefire Chasm, the Stockade, the daily
+stage). That is 54 draws at 5 Candles, up from 30 (233 before wave 10's Zul'Farrak, Maraudon, Sunken Temple and Blackrock Depths, 153 before wave 9's Scarlet Monastery, Razorfen Downs, Uldaman and six zones, 123 before Wailing Caverns and Razorfen Kraul, 102 before the zones, 71 before Ragefire Chasm, the Stockade, the daily
 dungeons and Feats, 46 before stages and rank). Wave 7 added 30: Wailing Caverns 10 (#76), Razorfen Kraul 10 and Durotar and the Barrens 5 each (#77).
 Wave 9's Scarlet Monastery (#85) adds 35: four first clears (12), sixteen medals (16) and seven lead-up stages (7).
 Razorfen Downs and Uldaman (#86) add 20: two first clears (6), eight medals (8) and six lead-up stages (6).
+Zul'Farrak and Maraudon (#91) add the same 20: two first clears (6), eight medals (8) and six lead-up stages (6).
+The Sunken Temple and Blackrock Depths (#92) add 21: two first clears (6), eight medals (8) and seven lead-up stages (7).
 Old profiles that cleared the predecessor find the next dungeon open and can still earn every first clear in it.
-The addon can pay up to 51 per week: 32 from the sixteen Heroics, 14 from the first win of each day, 1 from a new Proving Grounds best, 3 from bounties and 1 from the Innkeeper's Ledger (#73). In a week with a holiday event live it can pay up to 4 more, one event's stages; each event pays its 4 once per event year, 12 a year for the three.
+The addon can pay up to 61 per week: 40 from the twenty Heroics, 14 from the first win of each day, 1 from a new Proving Grounds best, 3 from bounties, 1 from the Innkeeper's Ledger (#73) and 2 from the Ranking Tournament (#93: an A and an S grade). In a week with a holiday event live it can pay up to 4 more, one event's stages (up to 8 on the few days two festivals overlap); each event pays its 4 once per event year, 36 a year for the nine (#73's three and #94's six, see "Six more holidays").
 The ledger and the events repeat, so they add nothing to the one-time total above. Release and the Quartermaster (#74)
 add no Candles at all: they pay and spend Commendations, a currency of their own. So the totals after wave 6 were 123 once
 and 35 a week; with Wailing Caverns (#76) and Razorfen Kraul (#77) they were 153 once and 39 a week. Wave 9 makes them 233 once
 and 51 a week, plus up to 4 in a festival week: the Scarlet Monastery's four wings (#85) add 35 once and 8 a week, Razorfen
 Downs and Uldaman (#86) 20 once and 4 a week, and #88's six zones for levels 25 to 40 add 25 once (Hillsbrad, Arathi,
-Stonetalon, Ashenvale and Thousand Needles 4 each, Stranglethorn 5) and nothing weekly.
+Stonetalon, Ashenvale and Thousand Needles 4 each, Stranglethorn 5) and nothing weekly. Zul'Farrak and Maraudon (#91) make
+them 253 once and 55 a week: 20 once and 4 a week, the same as the Downs and Uldaman. The Sunken Temple and Blackrock
+Depths (#92) make them 274 once and 59 a week: 21 once and 4 a week. Wave 10's Ranking Tournaments (#93) add a weekly family
+of 2, so 61 a week, and #94's six holidays add 24 Candles a year (36 for the nine) and nothing to either total.
+`tests/wave10_chain_test.lua` derives the 61 and the 36 from the content.
 Rank and Feat grants sit outside the weekly caps. `tests/stages_test.lua` derives the one-time total from the content, the rank milestones, the
 daily dungeons, the Feats and the zones.
 
@@ -2657,6 +2672,8 @@ Mine"), and "Next:" names the next stage of an open dungeon.
 | Gnomeregan | Hall of Gears (23), Gnomeregan | Mechanized Sentry (boss, throws bombs) |
 | Razorfen Downs | The Gong (35), The Bone Pile (36), Glutton's Run (37), Razorfen Downs (38) | Tuten'kash, Mordresh Fire Eye, Glutton, Amnennar the Coldbringer |
 | Uldaman | The Dig (37), The Map Chamber (38), Hall of Crafters (38), Uldaman (39); one level lower since the wave 9 balance | Revelosh, Ironaya, Obsidian Sentinel, Ancient Stone Keeper, Galgann Firehammer, Grimlok, Archaedas |
+| Zul'Farrak (#91) | The Basilisk Pit (40), The Troll Graveyard (41), The Sacred Pool (41), Zul'Farrak (42) | Antu'sul, Theka the Martyr, Witch Doctor Zum'rah, Hydromancer Velratha, Gahz'rilla, Nekrum and Sezz'ziz, Sergeant Bly, Chief Ukorz Sandscalp |
+| Maraudon (#91) | Foulspore Cavern (43), The Wicked Grotto (44), Earth Song Falls (44), Maraudon (45) | Noxxion, Razorlash, Lord Vyletongue, Celebras the Cursed, Landslide, Tinkerer Gizlock, Rotgrip, Princess Theradras |
 | The Proving Grounds | one stage | |
 
 Choices against the issue's sketch (kept on purpose):
@@ -3484,6 +3501,226 @@ cost: Peon 4's Uldaman goes further early (15.75 to 15.31, after a 13.00 Cathedr
 to 15.76). What is left is Kobold's: about 1.4 hours a level of Cathedral farm at 22 turns a run. Any further pull has to
 be Kobold-only (its farm speed), since Murloc 4 and Peon 4 already sit at the early edge.
 
+## Zul'Farrak and Maraudon (#91)
+
+The endgame starts after the 15 to 20 hour chain. Uldaman opens Zul'Farrak (42) and Zul'Farrak opens Maraudon (45), which
+opens #92's Sunken Temple (orders 17 and 18; the whole chain is under "Wave 10 integration"). Both are content for the 4-star tier: the teams that reach
+them have every starter evolved, limit breaks and 4-star leaders. The content is in `Content/ZulFarrakMaraudon.lua`, the ally
+rules in `Core/Allies.lua`. No save version: `Profile.repair` opens Zul'Farrak for a save that has cleared Uldaman, and
+Maraudon after Zul'Farrak, at the first stage with every first clear, Candle, medal and trophy still to earn.
+
+**Zul'Farrak** (Tanaris): The Basilisk Pit (40, Antu'sul and his basilisks), The Troll Graveyard (41, Theka the Martyr and
+Witch Doctor Zum'rah), The Sacred Pool (41, Hydromancer Velratha and Gahz'rilla) and the main stage (42), seven floors:
+
+1. Antu'sul with a Sul'lithuz Sandcrawler.
+2. Theka the Martyr, who shells up as a scarab at 35% health.
+3. Witch Doctor Zum'rah, who raises a Zul'Farrak Zombie at 70% and a Dead Hero at 35% (Heroic 85% and 60%; the
+   guardians rule from Uldaman).
+4. **The Mallet.** Velratha guards the sacred pool alone. When she falls, the Mallet of Zul'Farrak strikes the gong and
+   Gahz'rilla rises from the water on the same floor ("The Mallet rings!"). A kill by an active calls her too.
+5. **The Sergeant Bly stairs.** "Hold the stairs!" Sandfury trolls come down in three waves: an Axe Thrower and a Blood
+   Drinker, then a Witch Doctor and a Shadowhunter, then Nekrum Gutchewer and Shadowpriest Sezz'ziz ("The last wave!"). A wave
+   comes two turns after the one before, or at once when nobody is standing. It takes the places of fallen trolls first, and
+   it waits on the stairs while the stage's three places are full, so the floor is a hold: kill fast or the stage stays
+   crowded. Sergeant Bly's crew fights beside the team for the whole floor (a chip on the HP bar): after every move one of
+   them, in turn (Bly's Shield Bash, Raven's Backstab, Oro's Shadow Bolt, Murta's Smite, Weegli's Bomb), takes 8% of its max
+   HP from the troll with the most HP. The crew never lands a kill, so every drop roll is the team's.
+6. **The double-cross.** The next floor opens on "Bly turns on you!": Sergeant Bly, Raven and Murta Grimgut want Ukorz's
+   treasure for themselves (Weegli has gone off to blow the door).
+7. Chief Ukorz Sandscalp and Ruuzlu, his executioner.
+
+**Maraudon** (Desolace): the three wings are the lead-up stages. Foulspore Cavern (43, the orange crystals: Razorlash, then
+Noxxion, who splits off a Noxxious Scion at 50%), The Wicked Grotto (44, the purple crystals: Lord Vyletongue, then Celebras
+the Cursed) and Earth Song Falls (44, the inner falls: Landslide, then Tinkerer Gizlock). The main stage (45; "about 46" in the issue, see the hours below) has seven floors:
+Noxxion, Razorlash with a Celebrian Dryad, Vyletongue with a Putridus Satyr, Celebras, Landslide with a Theradrim Shardling,
+Gizlock with Rotgrip, and Princess Theradras.
+
+- **The corrupted waters.** In every Maraudon stage one orb turns to Poison after each move while enemies stand. The board
+  still holds at most 8 Poison orbs (the cap enemies obey). Matching Poison hurts as it does anywhere (4% of max HP an orb,
+  never below 1 HP).
+- **Celebras redeemed.** When Celebras the Cursed falls he is redeemed where he stood: his model rises as Celebras the
+  Redeemed, "Celebras is redeemed!" shows, every Poison orb on the board turns to Heal, and the water runs clean for the
+  rest of the run. He stays as an ally (a chip on the HP bar) and heals the team 5% of its max HP after every move. The
+  Wicked Grotto ends on him, so its first clear brings him as a recruit, with his redemption as the last thing that happens.
+- **Heroic, Foul Waters:** the water stays poisoned after Celebras is free (he still clears the board once and heals).
+  Theradras opens with Repulsive Gaze. Zul'Farrak's Heroic is **Scorching Sands**: a quarter fewer Heal orbs fall (the
+  Westfall rule, with its own hint), and Gahz'rilla opens with Freeze Solid.
+
+**Recruits.**
+
+| Creature | Source | Evolution |
+|---|---|---|
+| Sandfury Witch Doctor (2 stars, Nature/Shadow; *Healing Ward*: heal 20% and 3 Heal orbs; *Voodoo Rites*: Nature HP x1.2, RCV x1.25, ATK x1.35) | 15%, on the stairs and in The Sacred Pool | |
+| Gahz'rilla (3 stars, Frost/Nature, Beast; *Freeze Solid*: delay 1 and 4 Frost orbs; *Pool Terror*: Beast HP x1.25, ATK x1.6) | the Mallet's floor (The Sacred Pool, the main stage) | the Mallet of Zul'Farrak, level 42, 3,400 gold: **Gahz'rilla, Sacred Hydra** (4 stars; *Hydra Storm*; *Sacred Hydra*: Beast HP x1.3, ATK x2, x2.6 at 5+ combos) |
+| Celebrian Dryad (2 stars, Holy/Nature, Beast; *Moonfire*: a x3 Holy strike and 3 Holy orbs; *Grove Ward*: Holy HP x1.2, ATK x1.5) | 15%, The Wicked Grotto, Earth Song Falls and Razorlash's floor | |
+| Celebras the Redeemed (3 stars, Nature/Holy, Elemental; *Cleansing Waters*: cleanse and heal 25%; *Redeemed Grove*: Nature HP x1.35, RCV x1.4) | Celebras the Cursed (The Wicked Grotto, the main stage) | |
+| Princess Theradras (3 stars, Nature/Holy, Elemental; *Boulder*: a x5 Nature strike and 4 Nature orbs; *Earthen Kin*: Elemental HP x1.25, ATK x1.6) | Maraudon's last floor | the Gemshard Heart, level 45, 4,000 gold: **Theradras, Stone Queen** (4 stars; *Earthen Wrath*; *Stone Queen*: Elemental HP x1.35, ATK x2, x2.6 at 5+ combos) |
+
+Every leader is family- or colour-scoped, so each lead and helper pair stays under the x8 cap's check (`tests/balance_test.lua`).
+Each dungeon has Cleared, Swift (Zul'Farrak 24 turns, Maraudon 23: the squads' mean p25 at the recommended level, plus one),
+Restricted (Zul'Farrak no healers, Maraudon no Shadow) and Heroic medals.
+
+**Candles.** 20 once, as the Downs and Uldaman: two first clears (6), eight medals (8), six lead-up stages (6), and 4 a week
+from the two Heroics. With all of wave 10 the totals are 274 once and 61 a week (see "Candles").
+
+**Colours and lore liberties.** Colours follow the Classic spells where they have one: Antu'sul's Earth Shock is Nature,
+Zum'rah and Sezz'ziz cast Shadow, Gahz'rilla is Frost (Freeze Solid, Icicle), Noxxion's poison is Nature, Vyletongue's satyrs
+Shadow, Celebras's Wrath Nature, the Theradrim earth Holy (the crystal light) and Theradras Nature. Velratha is Nature for her
+Healing Wave though she is a hydromancer, so the pool's floor is not two Frost enemies for Fire. Physical fighters are spread
+over the colours left so no floor is one colour (the trolls Fire, Shadow, Nature and Holy, Ukorz Fire, Ruuzlu Shadow,
+Bly Fire, Rotgrip Frost, Razorlash Fire though he is a lasher). Celebras is in the elemental family (there is no demigod
+family; keepers are bound to the land like Theradras), the Dryad is a Beast (half deer), Murta Grimgut is a dwarf, Gizlock a
+goblin. Celebras recruits as Celebras the Redeemed: the recruit is the creature he becomes when he falls. Bly's crew is
+presentation, not creatures: Oro and Weegli fight only on the stairs. The stage names The Basilisk Pit, The Troll Graveyard and
+The Sacred Pool describe the places; Foulspore Cavern, The Wicked Grotto and Earth Song Falls are Classic sub-zone names, from
+memory. The Bly event's order (the stairs, then the crew turning) follows Classic; the floors compress it.
+
+**Models and art.** Every enemy and recruit uses its own named Classic display, each verified through `build_assets.py` (36
+new displays: HD troll and human characters, the hydra, the keeper of the grove twice, the mountain giant, satyrs, lashers, a
+crocolisk, the earth elemental shardling and Theradras's tharazun model). No display is substituted. Two painted stages:
+Zul'Farrak's desert city at sunset (`tools/art/stage/zul_farrak.py`: the great stepped pyramid in the stairs floor's window,
+Bly's open cages on its steps, the gong and the sacred pool on the Mallet's floor, burial mounds for the graveyard, tiki poles
+and lit braziers) and Maraudon's crystal caves (`maraudon.py`: orange and purple crystals, the poisoned Earth Song Falls on
+Theradras's floor, a twisted tree on Celebras's, glowing fungus and green pools on the floor). Both pass the stage drafts'
+seam and contrast budgets.
+
+### Balance and pacing
+
+On #91's branch (the merged tree's rows and the wave 10 tuning are under "Wave 10 integration"): the endgame rows
+(`tools/sim/sim.lua`, appended after every other row) use evolved, limit-broken teams: every own member
+evolved (`*e`), limit-broken as far as the row's level needs (`limit = 10`), the squad's 4-star leader, its late recruit
+as the fifth member (Water Elemental, Thermaplugg, VanCleef, all evolved) and an adventurer. The economy model's teams
+arrive a level or two under each dungeon with one limit break each (Murloc seed 1: team L40.6 at Zul'Farrak, L43.6 at
+Maraudon) and win anyway, as #78 found the model plays above the sim's rows. The targets are
+`docs/research/pad_difficulty.md`'s late band: main stages 60 to 80%, Heroics 50 to 70, lead-ups 85 to 100. The filter is
+`"zul_farrak|maraudon|basilisk_pit|troll_graveyard|sacred_pool|foulspore_cavern|wicked_grotto|earth_song_falls"`. Win % and
+turns per win, Murloc / Kobold / Peon, 100 runs a row:
+
+| Row | Win % | Turns per win |
+|---|---|---|
+| Zul'Farrak's lead-ups (L40, L41, L41) | 100 everywhere | 5.6 to 9.9 |
+| Zul'Farrak L41 / L42 / L43 | 81 / 88 / 68, 78 / 91 / 72, 85 / 89 / 68 | 22.9 / 32.6 / 27.0 at L42 |
+| Zul'Farrak Heroic L43 | 67 / 65 / 54 | 24.0 / 30.7 / 27.5 |
+| Maraudon's lead-ups (L43, L44, L44) | 96 to 100 | 6.6 to 11.5 |
+| Maraudon L44 / L45 / L46 | 87 / 75 / 59, 88 / 75 / 61, 86 / 79 / 64 | 20.3 / 34.2 / 26.0 at L45 |
+| Maraudon Heroic L46 | 71 / 76 / 38 | 23.2 / 42.5 / 31.1 |
+
+Outside the bands, kept and named (100 runs, `DIAG=1` for the causes):
+
+- The Kobold squad's Zul'Farrak, 91 (11 over). It is the slowest squad there (32.6 turns) and the hardest to wear down: its
+  nine losses are four on Zum'rah's floor (big hits and attrition), four on Ukorz's (attrition) and one at the pool. A harder Ukorz would cost the
+  Murloc and Peon squads, who lose most of their runs on his floor, more than the Kobolds.
+- The Murloc squad's Maraudon, 88: inside the +15 its two-colour leader is allowed (Frost against a Nature dungeon).
+- The Peon squad's Maraudon Heroic, 38. It loses to attrition on floors 2 to 4, before Celebras: 15, 17 and 10 of its 62
+  losses. Foul Waters' lasting water costs it about 11 points after him (49 with the water clean again, but the Murloc squad
+  then wins 84); the Heroic keeps the lasting water as its twist.
+
+Every older row of `bash tools/sim/par.sh 30 160` (530) is byte-identical to the base commit's.
+
+How it got there, from the first skeleton (every enemy new, so the content numbers moved):
+
+- Zum'rah acted every turn and killed most runs on floor 3; he acts every two turns now. Ukorz lost the enrage he had at 30%
+  (his ATK is 1,950, from 2,500) and Ruuzlu became Shadow (Frost made the Kobold squad's last floor easy). The Shadowhunter,
+  the Dead Hero and Velratha left Frost so Fire is not doubled on three floors.
+- The stairs came down from four waves to three, and only Nekrum takes the boss scale, to bring the turns down to the late
+  band's 25 to 40.
+- Maraudon's Peon squad died on Vyletongue's floor to attrition and poison: Vyletongue acts every two turns, his satyr stands
+  alone, Putrid Breath and Toxic Bolt poison for 0.3 of ATK, and Theradras hits softer. Razorlash became Fire so the
+  dungeon is not all Nature.
+- The first Foul Waters turned two orbs a move and the Heroic read 82 / 45 / 33: it now keeps one orb a move going after
+  Celebras is free, at x1.05 / x1.05. Zul'Farrak's Heroic is x1.06 / x1.06 on top of Scorching Sands. Halving the Heal orbs
+  (Westfall's rate) left the Peon squad at 38 (it lost 30 runs on Ukorz's floor); with three quarters it reads 67 / 65 / 54,
+  and with no change to the Heal orbs 72 / 79 / 59.
+
+**Hours.** The economy model (`bash scripts/lua.sh tools/qa/review78_economy.lua <squad> 30x1 <seed>`, thirty one-hour
+sessions, the ordinary player), the play hour of each main stage's first clear, seeds 1 to 4:
+
+| Squad, row (target) | Seed 1 | Seed 2 | Seed 3 | Seed 4 |
+|---|---|---|---|---|
+| Murloc: Uldaman, Zul'Farrak (20 to 24), Maraudon (24 to 28) | 16.52, 19.70, 23.20 | 16.62, 19.85, 24.42 | 19.27, 25.40, 29.40 | 17.18, 19.87, 23.12 |
+| Kobold: the same | 20.79, 23.65, 29.80 | 20.25, 22.93, 27.10 | 19.66, 24.37, 30.17 | 19.00, 22.15, 26.78 |
+| Peon: the same | 17.27, 21.00, 23.95 | 17.02, 21.18, 25.02 | 19.80, 23.13, 27.73 | 16.64, 19.91, 22.17 |
+
+Zul'Farrak is in its band on seven runs of twelve; the four early ones (19.7 to 19.9) follow an early Uldaman (16.5 to 17.2),
+and the two late ones are Kobold 3 (24.37) and Murloc 3 (25.40, after a late Cathedral at 16.61). Maraudon is in on five; early on four
+(22.2 to 24.0, the same fast seeds and Peon 1), late on three (29.4 to 30.2, after a late Uldaman or Zul'Farrak); every run
+clears it by hour 30.2. The model tries a main
+stage a level under it and reaches Zul'Farrak at about level 41, so Maraudon at 46 left three of twelve runs without a clear
+by hour 30; at 45 (its lead-ups 43, 44, 44, its Heroic 46) the gap from Zul'Farrak to Maraudon is 2.3 to 6.2 hours. The
+replay XP the model farms between them is the Cathedral's until the team is 43, then Zul'Farrak's main stage (560 a floor
+and 1,200 for Ukorz, so about 5,100 a run against Uldaman's 3,180). Uldaman's own hours here differ from the
+"Wave 9 balance" table on some seeds (Murloc 3: 19.27 against 17.59). That run was not repeated at the base commit; the most
+likely cause is the five new recruits changing the model's draws and contracts, so read the endgame rows against the
+Uldaman hour on the same line.
+
+## The Sunken Temple and Blackrock Depths (#92)
+
+Maraudon opens the Temple (orders 19 and 20 since the wave 10 merge). Each main clear opens the next dungeon.
+A repaired veteran save reads the same chain links and opens the next card at its first stage. It keeps its save version and earns
+the stages, trophies, medals and Candles by playing. Blackrock Depths is the chain's finale.
+
+| Dungeon | Stages in order | Main stage bosses | Trophy evolution |
+|---|---|---|---|
+| The Sunken Temple | Statue Circle (46), Atal'ai Sanctum (46), Dreaming Vault (47), main (48) | Atal'alarion, Jammal'an the Prophet and Ogom the Wretched, Weaver and Dreamscythe, Hazzas and Morphaz, Shade of Eranikus, Avatar of Hakkar | Shade of Eranikus becomes **Eranikus, Emerald Shade** with the Seal of the Sunken Temple |
+| Blackrock Depths | Detention Block (48), Ring of Law (48), Grim Guzzler (49), Lyceum (49), Imperial Seat (50) | High Interrogator Gerstahn, a Ring challenger, Plugger Spazzring and Hurley Blackbreath, Lord Incendius, Emperor Dagran Thaurissan and Princess Moira | **Thaurissan, Dark Iron Emperor** with the Imperial Seal and **Incendius, Forge Lord** with the Ember of Incendius |
+
+- **Statue circle.** Nature, Frost and Holy light three statues in that order, one per committed move. An out-of-order
+  match leaves the current step intact. The floor stays open after the sentry falls. Atal'alarion arrives on the third
+  match with his full countdown. The order holds in Heroic.
+- **Blood of Hakkar.** Each move without a Heal match fills one mark. A Heal match drains the counter even at full team
+  health. At three marks (two on Heroic) the Avatar strikes in addition to his usual pattern, and the counter empties.
+  Siphon Flame turns Fire orbs into Shadow. Bloodfire Ward absorbs Fire near half health and opens the Heroic fight.
+- **Ring of Law.** The gate draws Gorosh the Dervish, Grizzle, Eviscerator or Ok'thor the Breaker from the run RNG. Each has
+  its own attack pattern. The selected challenger and its intent are stored with the run.
+- **Imperial Seat.** Moira begins untargetable. If Dagran falls by the fifth move (third on Heroic), including to an active,
+  she stands down. Otherwise she joins and restores up to 22% of Dagran's max HP. She can be targeted and starts her
+  countdown on the next move. At half health Dagran shifts from Avatar of Flame to his Ironfoe pattern.
+  On Heroic, Incendius also opens the Lyceum fight with Fire absorb.
+
+The lead-up versions of Eranikus and Incendius can drop the same 3-star recruits as the main route. The main first clears
+pay the trophies once. All three forms evolve at level 40, cap at 50 and have six latent slots. Eranikus plays Shadow/Nature
+and delays enemies, Incendius plays Fire/Shadow with Fire generation and a Fire buff, and Dagran plays Fire/Holy with a shield.
+Their recruits come from encounters. The seven lead-up first clears, two main first clears and eight medals add 21 one-time
+Candles and the two weekly Heroics 4 a week (274 once and 61 a week with all of wave 10).
+Swift takes 23 turns in the Temple and 17 in the Depths (22 and 15 before the wave 10 balance: the squads' mean p25 plus one). Restricted allows four creatures including the helper.
+
+The Temple targets hours 28 to 32 and Blackrock Depths hours 32 to 36 in the economy model. The balance sim uses evolved
+starter squads, with limit breaks to reach the stage's level, their late recruit and a borrowed adventurer. Lead-up stages
+aim for 85 to 100% wins, main stages for 60 to 80% and the Temple Heroic for 50 to 70%, following the late bands in
+`docs/research/pad_difficulty.md`. Blackrock Depths Heroic aims for 40 to 60% as the final challenge.
+
+Balance sample on #92's branch, 30 runs per row and 160 candidate paths per move (the merged tree's 100-run rows and the
+wave 10 tuning are under "Wave 10 integration"). Values are win percent and mean turns on a win.
+
+| Route | Murloc | Kobold | Peon |
+|---|---:|---:|---:|
+| Temple, L48 | 87% / 25.0 | 100% / 30.5 | 83% / 25.4 |
+| Temple Heroic, L49 | 50% / 26.9 | 100% / 32.6 | 50% / 27.1 |
+| Depths, L50 | 87% / 17.1 | 93% / 21.8 | 53% / 18.2 |
+| Depths Heroic, L50 | 50% / 15.7 | 83% / 25.2 | 27% / 18.9 |
+
+The Heroics pool at 67% and 53%. The Kobold squad clears the Temple readily once geared and takes the longest there.
+The Peon squad's Depths losses concentrate in the Lyceum and the Imperial Seat. Lead-up stages are short, with higher
+win rates than their full routes. The Ring's repeat payout is 2,050 XP so it can serve as a short farm before a throne retry.
+
+Economy runs with one-hour sessions, seeds 1 and 4, at 13 seconds per turn and 30 seconds per run. Hours are first clears.
+
+| Squad | Temple, target 28 to 32 h | Depths, target 32 to 36 h |
+|---|---:|---:|
+| Murloc | 28.73 / 25.37 | 34.01 / 28.77 |
+| Kobold | 36.32 / 34.20 | 42.58 / 38.90 |
+| Peon | 29.90 / 26.04 | 33.13 / 29.48 |
+
+The medians are 29.32 and 33.57 hours on this branch's direct route from Uldaman. The faster seed-4 Murloc and Peon
+routes arrive early. Kobold runs spend longer farming after Uldaman and arrive late on both seeds. Recheck after the
+Zul'Farrak and Maraudon insertion changes the route and adds replay options.
+
+**Lore and art.** The statue colors replace the Classic room's directional order. Jammal'an's rites and the sentry's stone
+duty read as Holy, while Ogom, Eranikus and Hakkar use Shadow. Each drake has a color tied to its attack pattern.
+The Firelord's elemental lieutenant fights at the Lyceum gates in this route. The miners' stone, guard iron, ring grates
+and furnace rooms use painted parallax layers. The Temple gets flooded masonry, a row of carved idols and Hakkar's blood altar.
+Each display is checked against the local client files, including the Classic display shared by Atal'alarion and Grizzle.
+
 ## The Innkeeper's Ledger and holiday events (#73)
 
 PAD brings players back with login bonuses and limited-time events (`docs/research/pad_progression.md` 1.1 and 1.7). Ours are
@@ -3553,7 +3790,7 @@ daily reset, with Home open, like a daily dungeon.
 - **Candles.** Each stage's first win of an event year pays 1 Candle, the last stage 2: 4 an event, 12 a year. They go
   through Economy's `event` source, in a weekly family of its own (a guard cap of 8), and are guarded twice: by
   `profile.events[key] = { year, won }` and by a Candle key that lives 400 days. A stage won this year shows a tick. Event
-  stages never pay the one-time first-clear Candle, so the one-time total stays 123 (153 since wave 7). Each stage's first clear (ever) still
+  stages never pay the one-time first-clear Candle, so the one-time total stays 123 (153 since wave 7). #94 adds six more events on the same rules ("Six more holidays" below), 36 a year in all. Each stage's first clear (ever) still
   pays its first-clear XP and gold.
 - **The recruit** is the boss's drop: 100% on the first win of the last stage, then the usual repeat chance. It is
   `limited`: never in the draw pool or the contract list, and the Book lists it (under its festival) once seen, so "See
@@ -3594,3 +3831,363 @@ tables is byte-identical to 6e56bd0.
 
 The last stages play about like a Greater daily (87 to 100%), a little harder for the Kobold squad against Omen. Their XP
 sits a little under the daily tiers at the same levels: an event is for its Candles, gift and recruit.
+
+## Ranking Tournaments (#93)
+
+PAD's Ranking Dungeons (`docs/research/pad_progression.md` 1.1 and 1.3) score every clear of a limited dungeon and rank it
+against every other player. Ours runs each week, scores the way the Proving Grounds do, and ranks you against the guildmates
+and friends whose scores your client has heard. There is no server. The rules are in `Core/Tournament.lua`, the content in
+`Content/Tournament.lua`, the transport in `UI/TournamentNet.lua` and the Home card, panel and board in
+`UI/Screens/Home/Tournament.lua`.
+
+**The week.** Its number is the Tuesday 15:00 UTC grid week nearest the end of the current week. The end comes from
+`Economy.weekEnd`: the client's own weekly reset when it reports a believable one, Tuesday 15:00 UTC otherwise. Everyone on one
+realm shares a reset, so everyone gets the same number; a region whose reset is within three and a half days of Tuesday 15:00
+gets the same number with or without the hint.
+
+**The dungeon** is one entry, `ns.Dungeons.tournament` (`kind = "tournament"`), outside the chain: no medals, Heroic, trophy,
+unlock or first-clear pay. It opens with a Shadowfang Keep clear, like the Proving Grounds. Each week a seed made from the
+week number alone draws two trash themes from thirteen (Elwynn wildlife, Riverpaw gnolls, Defias raiders, Ragefire troggs, the
+Searing Blade, the Deadmines crew, Shadowfang's worgen and haunts, and the five daily-dungeon hosts), one of four elites, one of
+fifteen bosses from Elwynn to Shadowfang Keep and the daily dungeons, and a team rule. Every week has five floors: theme A, theme
+B, the elite with theme A, theme B again, and the boss with one add.
+
+- Every enemy is reshaped as it spawns (`Tournament.shape`, called from `Run.scaledEnemy`) to its floor's strength in
+  `ns.TournamentShape`: the Proving Grounds' floors (pool average times the floor's scale), and a boss a bit stronger than
+  Rethilgore. A pool enemy keeps its share of its pool's average HP and ATK. An Elwynn wolf and a Shadowfang worg hit about
+  equally hard here, so one week's score means what another week's does. The patterns and abilities are the enemies' own.
+- A tournament enemy never recruits, the boss included, so the tournament is no way to farm a recruit early. Floor drops and
+  Idols of Awakening roll as on any run. Every enemy was met before Shadowfang Keep, so the tournament spoils nothing.
+- **The rule**: one week in three is open ("Any team"); the others use a Restricted medal's rule: No Fire, No Frost, No
+  Shadow or No healers, helper included. It is checked once, at Start (`tournamentRule`), and the panel names the
+  creatures that break it. Small Team (four bodies) is left out, because it would move every score of that week. One family
+  was in #93's rotation and left it at the wave 10 merge (the lead's call): its weeks won an S grade 5% of the time against
+  13% in open weeks, since most teams lose most of their members to it.
+- A run carries its week (`run.tournament = { week, rule }`). `Stages.ofRun` reinstalls that week's floors, so a run that
+  crosses the reset, or resumes after a `/reload` in the next week, plays and scores the dungeon it began.
+
+**The score** is `Ranked.parts`, the Proving Grounds' four parts unchanged: 40 a turn under 24, 80 a combo in the best move up to
+8, 1 per 100 damage up to 400, and up to 400 for HP left. The most is 2,400. A run that used a continue is not scored, though it
+still pays its XP and gold. The best score of the week counts. A win whose week was already closed on Home is not scored.
+
+**Grades and prizes.** Grades follow fixed thresholds, never rank, because ranking against five guildmates is not fair:
+
+| Grade | Score | Prize, once a week |
+|---|---|---|
+| S | 2,015 | 16 Commendations, 1 Candle and the Champion title |
+| A | 1,820 | 12 Commendations, 1 Candle |
+| B | 1,650 | 8 Commendations |
+| C | any win | 4 Commendations |
+
+Reaching a grade pays its prize and the prizes below it that the week has not paid yet: 40 Commendations and 2 Candles at most.
+The Champion title counts the weeks with an S (`profile.tournament.champion`). It shows as a badge on the board, on your row
+and, through the wire, on your guildmates' boards.
+
+**Candle effect.** The A and S Candles come from a new weekly family, "tournament", capped at 2. Each has a key per week and grade,
+and a grade's Candle counts as claimed only once it is paid, so a win without a clock, or against a full balance, leaves it to
+the next win that week. The one-time total does not move; the weekly total gains 2 (61 with all of wave 10, see "Candles").
+
+**The board.** Scores travel on a prefix of their own, `PzlPeonsT`, so a score never takes a helper record's place in the
+per-sender rate limit. They follow the helper transport's rules (#39, #61; `HelperNet.Shared`): one send gap for both
+transports, nothing in combat or under chat lockdown, throttled sends retried, and whispers only to and from WoW or Puzzles
+friends who are online.
+
+- Wire: `S:1:<week>:<score>:<extra>` (a best score; extra `c<n>` = Champion weeks, display only) and `Q:1:<week>` (please send
+  yours). Your score goes to the guild and to online friends when it changes and at login. A request goes out at login and
+  when the panel opens (at most once a minute). A guildmate's request is answered after a short delay, a friend's by whisper.
+- What is read is checked like a helper record. The sender's name is display text only, one message a second per sender, own
+  messages dropped, the week must be the receiver's, and the score a whole number from 0 to 2,400. The grade is never read from
+  the wire. A lower score from someone already on the board is an old message and changes nothing. The board keeps 50 names,
+  and once it is full a score below the lowest is not filed.
+- The board is saved (`profile.tournament.board`), so it survives a `/reload` and a relog, and it is cleared when the week rolls over.
+
+**The week's end.** The first look in a new week (Home, a heard score, or a Start) closes the old week: your place on its board
+(one plus the scores above yours) and, with at least five scores on it (yours included) and first place (a tie counts), a
+bonus of 300 gold and 10 Commendations. It never pays Candles, since the other scores came over the wire. It is paid once. The
+panel then shows "Last week: 1st of 6".
+
+**Home** (from the Shadowfang clear, with no run in progress): the card sits at the right of the banner row. It fills the row
+alone or takes half of it beside the daily banner, and shows your best grade and score, your place, or the time left to the
+reset. Beside the daily and a holiday banner it is a 44 px icon tile with your best grade on its corner, so the other two keep
+room for their names; its tooltip has the rest. Clicking it opens the panel over the dungeon list: the week's
+themes and boss, the rule (with who breaks it), four grade chips (ticked once paid; the tooltip has the prize), the board
+(top six, your row kept on it, Friend or Guild, Champion badges), Ask again and Start. Results reuses the Proving Grounds'
+score box ("Grade A, 1,888 points"), with a news line for your board place and one for the prizes this win paid
+("Grades C to S: 40 Commendations and 2 Candles"), and "Tournament Champion this week!" for an S.
+
+**Balance** (`bash tools/sim/par.sh 30 160 tournament | python -I tools/sim/tournament_scores.py`): ten weeks from the week of
+2025-11-25, with the Proving Grounds' teams (each squad with its Shadowfang helper, plain and evolved, and the worgen roster) at
+levels 20 and 24, 30 runs a row. In a rule week a team plays without its offenders (the helper too). That is a worst case,
+since a player brings substitutes. Rows win 93 to 100% in open weeks. In rule weeks the trimmed teams win 0 to 100%: a
+Murloc team without its Frost members wins 0 to 7% in No Frost weeks, the plain (unevolved) leaders do worst, every loss
+comes on the boss floor, and the worgen roster is barred outright in No Shadow weeks.
+
+| Weeks | Wins | p25 | p50 | p75 | p90 | S | A | B |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| Open (4) | 1,674 | 1,720 | 1,840 | 1,960 | 2,040 | 13% | 58% | 85% |
+| No Frost (2) | 541 | 1,579 | 1,726 | 1,874 | 1,996 | 6% | 34% | 63% |
+| No Shadow (3) | 809 | 1,542 | 1,725 | 1,880 | 2,000 | 7% | 34% | 63% |
+| No healers (1) | 405 | 1,609 | 1,767 | 1,892 | 2,000 | 9% | 42% | 70% |
+
+The table is the wave 10 tree's: with One family out of the rotation the ten weeks draw their rules again (open 4, No
+Frost 2, No Shadow 3, No healers 1). #93's own run had a One family week at S 5%, A 18%, B 42%.
+
+The open weeks land on the Proving Grounds' own curve (S 13%, A 55%, B 87%), so its thresholds carry over unchanged. A rule week
+is harder for a team that loses members to it. The grades stay fixed anyway, as the issue asks.
+
+**Not built.** A global board (there are no servers). Rule weeks for one family by name ("Murlocs only"): that would bar two of
+the three starter squads outright, and the generic One family rule was dropped as too harsh (above). A board history beyond
+last week's line.
+
+### Six more holidays (#94)
+
+Six more of WoW's holidays run on the same framework (`Content/Events2.lua`; the window rules are in `Core/Events.lua`), so the
+year has a festival most months. Each is a three-stage dungeon, a limited 3-star recruit, a gift on every win and a Home banner,
+and pays 4 Candles per event year (1, 1 and 2). `ns.EventOrder` lists all nine; its order is also the banner's priority when two
+run at once.
+
+| Event | Window (the rule) | Stages (level): boss | Recruit |
+|---|---|---|---|
+| Love is in the Air | the first Monday on or after Feb 3, for 14 days | The Apothecarium (9): Apothecary Baxter; Perfume Cellar (14): Apothecary Frye; The Laboratory (20): elite Frye, Apothecary Hummel | Peddlefeet (3 stars, Holy/Shadow) |
+| Noblegarden | Easter Monday for a week (Easter + 1 to Easter + 8) | Elwynn Meadow (9): Meadow Thief; Stonefield Farm (14): Mega Rabbit; The Egg Grove (20): elite Mega Rabbit, The Evil Rabbit | Noblegarden Bunny (3 stars, Nature/Holy) |
+| Children's Week | the first Monday on or after Apr 27, for 7 days | Orphanage Yard (9): Rusty Toy Golem; The Toy Shop (14): Battle Chicken; The Play Field (20): elite Rusty Toy Golem, Clockwork Dragonling | Mechanical Squirrel (3 stars, Frost/Nature) |
+| Midsummer Fire Festival | Jun 21 to Jul 5 | The Bonfire Hills (9): Ahunite Coldwave; The Melt Pool (14): Ahunite Frostwind Lord; Ahune's Throne (20): elite Frostwind Lord, Ahune, the Frost Lord | Festival Flamekeeper (3 stars, Fire/Frost) |
+| Brewfest | Sep 20 to Oct 6 | The Distillery (9): Dark Iron Brewmaster; Festival Tent (14): Dark Iron Brewmaiden; Direbrew Hollow (20): elite Brewmaiden, Coren Direbrew | Brewfest Ram (3 stars, Shadow/Fire) |
+| Pilgrim's Bounty | the Sunday before US Thanksgiving to the Sunday after (Thanksgiving - 4 to + 3) | The Cranberry Bog (9): Gobbler Gus; The Pumpkin Patch (14): Patch Watcher; The Feast Table (20): elite Patch Watcher, Old Tom, King of the Flock | Plump Turkey (3 stars, Fire/Nature) |
+
+- **Dates follow WoW's own rules.** Blizzard sets each year's dates by hand, and they differ between retail and Classic. So each window is
+  a rule fitted to every retail window found, not a table of years that would run out. `tests/events2_test.lua` pins every date below:
+  - Love is in the Air: Feb 6 to 20 2023 (a Monday: [Wowhead's 2023 guide](https://www.wowhead.com/news=331335/love-is-in-the-air-2023-guide-and-holiday-updates)
+    was posted that day; the Feb 20 end is from a search listing, not read on the page), Feb 5 to 19 2024
+    ([Blizzard](https://worldofwarcraft.blizzard.com/en-us/news/24064535); the post gives no year, and it mentions Wrath Classic and Feb 5 was a
+    Monday in 2024), Feb 3 to 17 2025 (the last day is
+    [Wowhead's](https://www.wowhead.com/news=371093/last-day-for-love-is-in-the-air-2025-event-ends-feb-17th)), Feb 9 to 23 2026
+    ([Warcraft Wiki](https://warcraft.wiki.gg/wiki/Love_is_in_the_Air)). The wiki's old fixed "Feb 7 to 20" is the 2006 launch.
+  - Noblegarden: Apr 1 to 8 2024 ([Blizzard's weekly news](https://worldofwarcraft.blizzard.com/en-us/news/24078327)), Apr 21 to 28
+    ([Blizzard](https://worldofwarcraft.blizzard.com/en-gb/news/10045863), posted Apr 21 with no year; its links point at 2014, when Easter was
+    Apr 20, and 2025 has the same dates), Apr 6 to 13 2026
+    ([Warcraft Wiki](https://warcraft.wiki.gg/wiki/Noblegarden)). Each starts the Monday after Western Easter (Mar 31 2024, Apr 20 2025,
+    Apr 5 2026). The wiki's prose says "starts on Easter Sunday", but its own dates and Blizzard's start a day later. Classic runs it on
+    Easter Sunday alone.
+  - Children's Week: Apr 29 to May 6 2024 (an Icy Veins guide, seen in a search listing only: the page refused the fetch; Blizzard then extended
+    it a week), Apr 28 to May 5 2025
+    ([Blizzard](https://news.blizzard.com/en-gb/article/24194664/befriend-the-orphans-of-azeroth-during-children-s-week)), Apr 27 to May 4 2026
+    ([Warcraft Wiki](https://warcraft.wiki.gg/wiki/Children%27s_Week)). Classic runs two weeks; we keep retail's one. Two fully read
+    sources (2025, 2026) and one listing (2024) back the Monday rule; an undated Blizzard post ("Apr 30 to May 7") fits it only if it is 2018, so it is not counted.
+  - Midsummer Fire Festival and Brewfest are fixed dates: Jun 21 to Jul 5 and Sep 20 to Oct 6
+    ([Midsummer](https://warcraft.wiki.gg/wiki/Midsummer_Fire_Festival), [Brewfest](https://warcraft.wiki.gg/wiki/Brewfest); Blizzard's blog
+    gives the same Brewfest dates). Older guides end them a day early (Jul 4, Oct 5).
+  - Pilgrim's Bounty: Nov 20 to 27 2022 ([Gamewatcher](https://www.gamewatcher.com/world-of-warcraft-pilgrims-bounty-2022-event-start-end-dates), retail), Nov 19 to 26 2023
+    ([Blizzard](https://worldofwarcraft.blizzard.com/en-us/news/24029405)), Nov 23 to 30 2025 ([Warcraft Tavern](https://warcrafttavern.com/wow/guides/pilgrims-bounty-guide); a Warcraft Secrets
+    guide agrees by its title, and one other guide says Nov 24 to Dec 1), Nov 22 to 29 2026 ([Warcraft Wiki](https://warcraft.wiki.gg/wiki/Pilgrim%27s_Bounty)). Thanksgiving
+    fell on Nov 24 2022, Nov 23 2023, Nov 27 2025 and Nov 26 2026, so each window starts the Sunday before. Older years started on a Monday
+    (Wowhead's 2013 guide: Nov 25 to Dec 2), Classic starts later in the week (Nov 22 to 28 in 2022), and a Nov 26 to Dec 3 2024 listing looks
+    like Classic's; we follow the current retail Sunday start.
+  - The rules are weekday, Easter and Thanksgiving arithmetic on the date the daily reset opens (`Events.easter`, `Events.thanksgiving`,
+    `Events.weekdayOnOrAfter`; integer maths only, so Lua 5.1 and the emulator agree). They answer for any year; the Lunar Festival's table
+    ends in 2040. Tests check Easter and Thanksgiving for 1990 to 2060, and each rule's weekday, length and season for 2000 to 2060.
+- **Two festivals at once.** The Lunar Festival and Love is in the Air share about 140 days across 2024 to 2040 (every year but one);
+  Noblegarden and Children's Week share 3 days (2038 is one of those years). A third never joins: `tests/events2_test.lua` walks every day
+  of those years. Home gives the first event in `ns.EventOrder` the banner and puts a "+1" over its icon. The banner's tooltip names the
+  other, and the open panel has an "Also: <other>" button that swaps the panel and the banner to it. Start, the yearly Candles and the gift
+  work for either, and the choice is kept while both run. Two events' 8 Candles fill the event family's weekly guard cap (8) exactly.
+- **Opening, runs, recruits and gifts** are #73's: an event dungeon opens with a Westfall clear, a run carries its event year, and each
+  recruit drops only from its dungeon's last boss (100% on the first win, then the usual repeat chance). A limited recruit shares its boss's
+  main colour, except Ahune (Frost) who drops the Fire Flamekeeper, listed in `tests/content_test.lua` beside the two older exceptions.
+- **Twists** use the enemy actions the game already has, so there is no new board rule, orb type or playback:
+  - Love is in the Air: *Perfume Spray* turns every Frost orb into a Heart (a buff; Hummel opens with it) and *Cologne Cloud* blights 3 orbs
+    (a debuff). Each boss uses one or both.
+  - Noblegarden: *Egg Hunt* hides 5 orbs for two moves, the eggs among the orbs, and the gift is the hunt's bonus gold: 55 gold a floor,
+    over the Lunar Festival's 40. Egg orbs that pay gold from the board would need a new orb type and a payout in the core; this keeps the
+    gold and drops the orb.
+  - Children's Week is the gentle one. Its toys hit for about 20% less than the other events' foes at the same level, its worst effect is a
+    *Confetti Cannon* that dims 3 orbs, and the last boss is a wind-up dragon. The orphans are the setting in each stage's text, not a team
+    mechanic.
+  - Midsummer: Ahune and his Frostwind Lord freeze 3 orbs with *Ice Block*, and the flame-keepers' *Keeper's Flame* turns every Frost orb to
+    Fire. Fire orbs freeing locks on their own would change the lock rule for every dungeon, so any match frees a lock as before.
+  - Brewfest: *Hops Haze* sets 4 orbs spinning for 3 moves (the board is drunk) and *Keg Toss* drops two light bombs with a long fuse (the trash mobs and the Brewmaiden). Coren's *Direbrew Kegs* drop three heavier ones, and he opens with the haze. The kegs were first three heavy ones on every trash mob: a QA run lost to bombs it never defused (one toss was 37% of a Level 22 team's HP), so only the last boss throws those.
+  - Pilgrim's Bounty: *Bountiful Table* feeds the team by turning every Nature orb into a Heart, and *Cranberry Splat* dims 4 orbs. Old Tom
+    opens with the table.
+- **Displays** (`tools/extract/dungeon_assets.json`, 28 new keys; each is CDI to CMD to a model in this client's files). Not every NPC in the
+  issue has a display here, so: Apothecary Hummel, Baxter and Frye wear Forsaken apothecary displays (Faranell's, Renferrel's and Lydon's);
+  Ahune wears the Ice Giant's; Coren Direbrew and the Dark Iron brewers wear Dark Iron dwarf displays; there is no turkey display row
+  (`turkey.m2` has a model row and no display row, the Headless Horseman's case), so the wild turkeys wear the Ancona and Prairie Chicken
+  displays. Peddlefeet is Classic NPC 16075, Kwee Q. Peddlefeet. Children's Week's toys are Classic NPCs (the Mechanical Chicken, Squirrel
+  and Dragonling, the Rusty Harvest Golem, the Battle Chicken); the Evil, Good and Mega Rabbits and the Ram are their own. The HD humanoids
+  and the tiny models (rabbits, chickens, the squirrel) are a client check.
+- **Scenery.** Six painters in `tools/art/stage/`, through the same three-layer pipeline: `love_is_in_the_air.py` (a rose-lit laboratory
+  yard with flasks and heart garlands), `noblegarden.py` (a Goldshire meadow at dusk with painted eggs), `childrens_week.py` (an orphanage
+  play yard with toys and bunting), `midsummer.py` (a bonfire hill with ribbon poles that meets a glacier wall), `brewfest.py` (a timbered
+  beer hall with kegs and bunting) and `pilgrims_bounty.py` (a long feast table under bare oaks).
+- **Candles: the yearly budget goes from 12 to 36.** Nine events, 4 each. Neither the one-time total nor the weekly cap moves: events
+  repeat, so they sit in the event family, up to 4 in a week with one festival live and up to 8 on the days two overlap.
+
+**Pacing** (`bash tools/sim/par.sh 30 160 "event:"`). The rows are appended after every older row: the full `par.sh 30 160` table (530 rows at 50c8f31) is byte-identical
+through its last old row, followed by these 54 (Brewfest's nine rows were re-run after its kegs were lightened). The same three stage teams as #73's events (a Deadmines team at 9, an evolved Shadowfang team at 14, an evolved Blackfathom
+team at 20), on a day inside each window.
+
+| Event: stages at L9, L14, L20 (Murloc / Kobold / Peon win %) | Turns per win |
+|---|---|
+| Love is in the Air: 100 / 100 / 100 each | 5.6 to 7.7, 4.6 to 7.4, 7.6 to 9.6 |
+| Noblegarden: L9 100 each; L14 100 / 100 / 97; L20 100 / 97 / 100 | 5.1 to 7.9, 5.2 to 6.8, 6.8 to 11.8 |
+| Children's Week: 100 / 100 / 100 each | 5.6 to 6.4, 4.4 to 5.6, 6.9 to 9.4 |
+| Midsummer: L9 and L14 100 each; L20 100 / 100 / 97 | 6.2 to 6.9, 5.7 to 6.4, 7.8 to 8.8 |
+| Brewfest: 100 each at all three levels | 6.0 to 7.1, 4.6 to 7.6, 7.1 to 10.0 |
+| Pilgrim's Bounty: L9 97 / 100 / 100; L14 100 each; L20 100 each | 5.9 to 7.4, 4.6 to 8.2, 7.0 to 11.2 |
+
+They sit with #73's three (97 to 100% and a Kobold 83% on Lake Elune'ara). Children's Week plays shortest, as it should: its stages end in
+4.4 to 9.4 turns against 4.6 to 11.8 for the others.
+
+## Wave 10 integration (#91, #92, #93, #94)
+
+**The chain.** Uldaman opens Zul'Farrak (42), then Maraudon (45), the Sunken Temple (48) and Blackrock Depths (50), the
+chain's end; the Proving Grounds follow. Orders: Uldaman 16, Zul'Farrak 17, Maraudon 18, the Temple 19, the Depths 20, the
+Proving Grounds 21. No save version: `Profile.repair` reads the four chain links (#91's and #92's repairs together), so a v13
+save past Uldaman finds only Zul'Farrak open and the other three open one by one, every first clear, Candle, medal and trophy
+still to earn (`tests/wave10_chain_test.lua`).
+
+**Clashes the merge exposed.** The auto-merge kept both branches' `unlock` lines on Uldaman (Lua takes the second, the
+Temple's); Uldaman opens Zul'Farrak and Maraudon opens the Temple now. `Run.reinforce` takes #91's waves and the Mallet and
+#92's statue circle and Ring pool in one function. Morphaz shared Noxxion's portrait (Spell_Nature_Acid_01) and has
+Ability_Creature_Poison_02. Gahz'rilla Slam's icon (Ability_Hunter_Pet_TurtleCrush) is not in the client's listfile; it is
+Ability_Hunter_Pet_Turtle. `tools/check_paths.py` read StageArt's literal entries only, so the 96 layers #91, #92 and #94
+build in loops went unchecked; it reads the loops now (147 layers, 0 bad). The `zones` scenarios scrolled to the top of Home
+in at most 20 steps, too few with twenty-one chain cards.
+
+**Candles.** 274 once (233, #91's 20, #92's 21), 61 a week (51, #91's and #92's four Heroics, #93's tournament family of 2)
+and 36 a year from the nine holidays (#94), see "Candles". `tests/wave10_chain_test.lua` derives all three from content.
+
+**Ranking Tournaments (the lead's call).** One family left the rule rotation; see "Ranking Tournaments".
+
+**Home with every banner.** The daily, a festival with its "+1" and the tournament tile fit the top row at UI scale 1.0
+and 0.64 (`tools/qa/shots_home_wave10.mjs` asserts the rectangles). A half or third festival banner hides its ribbon lines,
+which crossed the stacked name.
+
+### Wave 10 balance: the endgame's squads (the lead's call)
+
+The targets (`docs/research/pad_difficulty.md`, the late bands): main stages 60 to 80% at the recommended level, Heroics
+50 to 70, Blackrock Depths' Heroic 40 to 60, lead-up stages 85 to 100. The rows are the endgame's `*e+helper` rows at 100
+runs (`DIAG=1 bash tools/sim/par.sh 100 160 "<the four dungeons' keys and their stage keys>"`), Murloc / Kobold / Peon.
+Rule for every change: every row through Uldaman stays byte-identical and the main chain's hours through Uldaman do not move.
+
+**What the squads die to (`DIAG=1`).** The Murloc squad has the least team HP (6.9k to 7.6k) and dies to big hits: Zum'rah
+and Ukorz in Zul'Farrak, Landslide in Maraudon, Hakkar's blood in the Temple, the Emperor in the Depths. The Peon squad has
+the most (9.0k to 10.8k) and wears down: Ukorz's floor, Maraudon's second and third floors, the Lyceum and the Emperor. The
+Kobold squad almost never dies. Process-local trials (100 runs, nothing committed) found why:
+
+- The wave 9 Fire and Frost subs are not it: without them the Temple reads 100 / 97 and the Depths 95 / 77 for Kobold, as
+  before; the squad is only slower.
+- The Tunnel Warden's active, a 50% shield for 2 turns, is most of it: at 25% (measured on a trial tree with an earlier,
+  stronger Captain and no decree) Kobold's Zul'Farrak goes from 96 to 88, Maraudon 86 to 76, the Depths 97 to 87 and their
+  Heroic 81 to 66. In the Temple the Ore Hauler's Heal orbs also keep Hakkar's blood clock empty, so it stays at 98.
+- Enemy numbers move the other squads more: every Temple enemy's ATK x1.15 takes Murloc from 80 to 71 (Heroic 60 to 42),
+  Peon 82 to 76 (57 to 42) and Kobold 100 to 97 (94 to 82). Fire wards on Jammal'an and Eranikus left Kobold at 99: the
+  bot stops matching Fire for two turns.
+
+The Warden's shield is a level-12 skill: trimming it moves wave 9's Kobold rows and the Kobold squad's whole chain, so it is
+left for a decision (see NOTES.md). What this pass changed:
+
+- **The Candle Captain** (the pacing below): the Candle Guard's late step at its limit-broken cap. The Captain is x1.03 of the
+  Guard's stats at the retained level and keeps its 3-turn strike; at x1.1 with a 2-turn strike every Kobold endgame row
+  rose 5 to 17 points with the same borrowed helper.
+- **Emperor Thaurissan's Imperial Decree**, a fourth action in his opening pattern (above half health; his Ironfoe pattern
+  below half is unchanged): every skill waits 2 turns. Kobold loses its shield and Heal orbs for a while, and above half he
+  hits on two actions of four instead of two of three (Avatar of Flame is his shield), where Peon wore down. Swift in the
+  Depths is 17 turns now and in the Temple 23 (the squads' mean p25 plus one; 15 and 22 before).
+
+Tried and dropped: Landslide's hit at x2.8 (Murloc's Maraudon 88 to 87), Stoke the Forge for 1 turn (Peon's Depths
+Heroic stayed at 29: the "absorb" cause only means one hit was absorbed on the floor), Ironfoe at x0.7 (Murloc's Depths 83
+to 72 but Peon 64 to 55), Theradras as Holy and Celebras as Shadow (faster runs, the same wins: the squads die on other
+floors), Velratha, the Shadowhunter and Nekrum out of Nature (no change), Gerstahn's interrogation alone (no change) and a
+hex in Vyletongue's pattern (no change).
+
+Win % at 100 runs, Murloc / Kobold / Peon, before (the merged tree, c947bb9) and after (this tree), turns per win after:
+
+| Row (target) | Before | After | Turns after |
+|---|---|---|---|
+| Zul'Farrak L42 (60 to 80) | 78 / 91 / 72 | 78 / 92 / 72 | 22.9 / 31.4 / 27.0 |
+| Zul'Farrak Heroic L43 (50 to 70) | 67 / 65 / 54 | 67 / 75 / 54 | 24.0 / 30.0 / 27.5 |
+| Maraudon L45 (60 to 80) | 88 / 75 / 61 | 88 / 82 / 61 | 20.3 / 34.0 / 26.0 |
+| Maraudon Heroic L46 (50 to 70) | 71 / 76 / 38 | 71 / 76 / 38 | 23.2 / 41.1 / 31.1 |
+| The Sunken Temple L48 (60 to 80) | 80 / 100 / 82 | 80 / 100 / 82 | 25.2 / 29.0 / 25.3 |
+| The Sunken Temple Heroic L49 (50 to 70) | 60 / 95 / 57 | 60 / 93 / 57 | 26.1 / 31.4 / 26.5 |
+| Blackrock Depths L50 (60 to 80) | 83 / 95 / 64 | 85 / 97 / 72 | 17.9 / 22.2 / 21.4 |
+| Blackrock Depths Heroic L50 (40 to 60) | 54 / 85 / 29 | 59 / 68 / 37 | 17.8 / 23.5 / 22.0 |
+| The lead-up stages (85 to 100) | 96 to 100 | 96 to 100 | |
+
+Changed rows: every Kobold endgame row (the Captain) and the six Depths rows (the decree); every Murloc and Peon row
+outside the Depths is byte-identical, and so is every row through Uldaman (`bash tools/sim/par.sh 30 160`: the first 530
+lines match 50c8f31's). Still out, with their causes: the Kobold squad nearly everywhere (the shield and Heal orbs, above;
+the Captain adds 7 to 10 in Zul'Farrak's Heroic and Maraudon), Murloc's Maraudon (88; Frost against three Nature bosses, and
+its losses are on Vyletongue's and Landslide's floors, which colour does not move) and Depths (85, inside the noise of 100
+runs from 80), Peon's two late Heroics (38 and 37: no defensive active, and the lasting Foul Waters keep Poison on its board
+in Maraudon), and Peon's Temple (82, 2 over).
+
+### Wave 10 pacing: the whole chain's hours
+
+The economy model (`bash scripts/lua.sh tools/qa/review78_economy.lua <squad> 45x1 <seed>`, seeds 1 to 4, ordinary speed:
+13 s a turn, 30 s a run). Forty-five one-hour sessions instead of thirty, since thirty stop at hour 30, before the Depths'
+32 to 36; the first 30 hours of a 45x1 run match a 30x1 run to the hundredth (Kobold seed 1, through Maraudon).
+
+**What the merge moved, before any tuning.** The base (50c8f31, `25x1`) reproduces the wave 9 table to the hundredth. The
+merged tree (c947bb9) moves every run's main-chain hours, most by minutes and a few by hours, both ways (Murloc 3's Uldaman
+17.59 to 19.60, Kobold 1's Downs 16.87 to 20.72; Kobold 2's Uldaman 21.36 to 20.25, Peon 2's 18.69 to 17.02). The likely
+cause: the new recruits are in the Candle draw pool from the first draw (a drop anywhere makes a creature eligible), so the
+draws, contracts and teams differ from early on. Nothing was tuned for it. Through Uldaman, base / merged:
+
+| Run | The Cathedral | The Downs | Uldaman |
+|---|---|---|---|
+| Murloc 1 | 14.83 / 14.67 | 15.69 / 15.78 | 16.59 / 16.52 |
+| Murloc 2 | 15.44 / 15.00 | 16.14 / 16.16 | 16.83 / 16.62 |
+| Murloc 3 | 15.52 / 17.88 | 16.43 / 19.40 | 17.59 / 19.60 |
+| Murloc 4 | 14.18 / 15.14 | 15.40 / 15.58 | 16.12 / 17.18 |
+| Kobold 1 | 15.62 / 16.19 | 16.87 / 20.72 | 19.42 / 20.93 |
+| Kobold 2 | 16.36 / 16.14 | 20.99 / 17.64 | 21.36 / 20.25 |
+| Kobold 3 | 15.50 / 15.98 | 17.85 / 17.63 | 20.26 / 19.66 |
+| Kobold 4 | 14.39 / 14.76 | 15.50 / 18.79 | 17.98 / 19.00 |
+| Peon 1 | 15.41 / 15.40 | 16.91 / 16.56 | 17.40 / 17.27 |
+| Peon 2 | 16.29 / 15.31 | 17.93 / 16.80 | 18.69 / 17.02 |
+| Peon 3 | 14.98 / 16.27 | 15.76 / 16.80 | 17.22 / 18.91 |
+| Peon 4 | 13.00 / 13.09 | 14.46 / 14.52 | 15.31 / 16.64 |
+
+**The Candle Captain's hours.** The late step changes Kobold's runs only, from the hour its Guard reaches 40 (after
+Uldaman); every Murloc and Peon run and every hour through Uldaman is identical to the hundredth. Kobold, before / after:
+
+| Seed | Maraudon | The Sunken Temple | Blackrock Depths |
+|---|---|---|---|
+| 1 | 29.28 / 28.71 | 37.03 / 33.72 | 41.69 / 37.09 |
+| 2 | 27.10 / 26.75 | 35.83 / 30.81 | 42.29 / 33.76 |
+| 3 | 33.58 / 29.48 | 44.88 / 37.42 | not by 45 / 42.69 |
+| 4 | 26.78 / 25.50 | 35.18 / 30.76 | 41.50 / 34.40 |
+
+**The whole chain** (this tree), each main stage's first clear in play hours:
+
+| Run | The Cathedral | The Downs | Uldaman | Zul'Farrak (20 to 24) | Maraudon (24 to 28) | The Temple (28 to 32) | The Depths (32 to 36) |
+|---|---|---|---|---|---|---|---|
+| Murloc 1 | 14.67 | 15.78 | 16.52 | 19.70 | 23.20 | 28.04 | 30.82 |
+| Murloc 2 | 15.00 | 16.16 | 16.62 | 19.61 | 23.90 | 27.46 | 31.54 |
+| Murloc 3 | 17.88 | 19.40 | 19.60 | 24.35 | 29.63 | 36.06 | 41.70 |
+| Murloc 4 | 15.14 | 15.58 | 17.18 | 19.87 | 23.12 | 26.96 | 29.92 |
+| Kobold 1 | 16.19 | 20.72 | 20.93 | 23.89 | 28.71 | 33.72 | 37.09 |
+| Kobold 2 | 16.14 | 17.64 | 20.25 | 22.91 | 26.75 | 30.81 | 33.76 |
+| Kobold 3 | 15.98 | 17.63 | 19.66 | 24.30 | 29.48 | 37.42 | 42.69 |
+| Kobold 4 | 14.76 | 18.79 | 19.00 | 22.15 | 25.50 | 30.76 | 34.40 |
+| Peon 1 | 15.40 | 16.56 | 17.27 | 21.00 | 23.95 | 29.73 | 37.28 |
+| Peon 2 | 15.31 | 16.80 | 17.02 | 21.18 | 25.02 | 29.47 | 32.35 |
+| Peon 3 | 16.27 | 16.80 | 18.91 | 25.85 | 28.36 | 33.41 | 40.72 |
+| Peon 4 | 13.09 | 14.52 | 16.64 | 19.91 | 22.17 | 27.84 | 30.22 |
+
+Against the targets: Zul'Farrak is in band on five runs (early: Murloc 1, 2 and 4 and Peon 4, 19.6 to 19.9; late: Murloc
+3, Kobold 3 and Peon 3, 24.3 to 25.9), Maraudon on three (early: Murloc 1, 2 and 4 and Peon 1 and 4, 22.2 to 23.9; late:
+Murloc 3, Kobold 1 and 3 and Peon 3, 28.4 to 29.6), the Temple on five (early: Murloc 2 and 4 and Peon 4, 27.0 to 27.8;
+late: Murloc 3, Kobold 1 and 3 and Peon 3, 33.4 to 37.4) and the Depths on three (early: Murloc 1, 2 and 4 and Peon 4, 29.9
+to 31.5; late: Murloc 3, Kobold 1 and 3 and Peon 1 and 3, 37.1 to 42.7). Kobold 2 and 4 now land the Temple and the Depths
+in band. The squads arrive apart and stay apart: the fast seeds come off an early Uldaman (16.5 to 17.2) and the late ones off
+a late one (Murloc 3 19.60, Kobold 1 20.93, Peon 3 18.91, all moved by the merge above) or a slow farm. Every squad farms
+Zul'Farrak's main stage from level 43 (`Goals.replayStage`: it pays 5,120 XP a run, Maraudon's 3,750), the Kobold squad at
+about 31 turns a run against 23 and 27. No XP or reward tune was made: one would move every squad's hours together.
+
+**The early game.** The new-player walkthrough (`R78_UNTIL=deadmines node tools/qa/review78_newplayer.mjs <out> kobold
+7801`) reached Westfall at team level 7.4, Ragefire Chasm at 10.0 and the Deadmines at 12.0, and cleared the Deadmines at
+minute 45.5 with one loss (Ragefire, a big hit), against wave 9's 39.4 and none: the draw pool again (its recruits differ
+from the first draw). No early number was tuned.

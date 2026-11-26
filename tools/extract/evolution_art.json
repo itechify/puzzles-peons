@@ -35,6 +35,7 @@
     ["leper_gnome_ascended", 6920, "spell_nature_nullifydisease", "Addled Leper gnome outfit."],
     ["winter_wolf", 801, "inv_misc_pelt_wolf_01", "White arctic wolf skin."],
     ["ember_miner", 2153, "spell_fire_flare", "Large brown kobold for the Fire branch."],
-    ["rime_elemental", 13174, "spell_frost_icestorm", "White crystal ice elemental, using Lokholar the Ice Lord's display."]
+    ["rime_elemental", 13174, "spell_frost_icestorm", "White crystal ice elemental, using Lokholar the Ice Lord's display."],
+    ["kobold_vermin_captain", 2152, "inv_misc_lantern_01", "Brown kobold for the Candle Guard's late step; display 2152 has no Classic NPC and no other form uses it."]
   ]
 }

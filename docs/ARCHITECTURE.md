@@ -262,6 +262,10 @@ newer build keeps its version and only gets what this build needs repaired. A sh
   for a profile whose predecessor has a clear. Wave 9 order: Gnomeregan, the four Scarlet wings (11 to 14), the Downs (15),
   Uldaman (16), the Proving Grounds (17), so a save past Gnomeregan finds only the Graveyard open and each of the other five
   opens with the one before it, every first clear still to earn (`tests/wave9_chain_test.lua`).
+- No bump (#91, #92): the same repair opens Zul'Farrak after an Uldaman clear, Maraudon after Zul'Farrak, the Sunken Temple
+  after Maraudon and Blackrock Depths after the Temple. Wave 10 order: Uldaman (16), Zul'Farrak (17), Maraudon (18), the
+  Sunken Temple (19), Blackrock Depths (20), the Proving Grounds (21). A v13 save past Uldaman finds only Zul'Farrak open and
+  each of the other three opens with the one before it, every first clear still to earn (`tests/wave10_chain_test.lua`).
 - v13 (#83, the long game): the XP and Rank curves are slower. Every collection entry keeps its `level`; its `xp` (on the old
   `30 x level` curve) is rescaled to the same share of `Progression.xpToNext(level)`. `profile.adventurerRank.xp` moves onto the
   new curve at the same rank and share (`Rank.convertV12`, `Rank.fromV12`), and the optional `adventurerRank.owed` (a small
@@ -603,7 +607,7 @@ medals (medal gold goes to `profile.gold` but is not in `rewards.gold`); `reward
 - `Skills.lua`: `ns.Actives[key]`, `ns.Leaders[key]`, `ns.EnemyActions[key]`; effect vocabularies are in the file header. Board-mechanic actions: `rising_water` (bottom row, 2 turns:
   Tide Priestess, Aku'mai), `rising_tide` (bottom 2 rows: Aku'mai below half HP), `flash_flood` (6 random cells: Twilight Aquamancer), `bomb_toss` (3 bombs, fuse 3, ATK x1: Dark Iron Agent),
   `thermaplugg_bombs` (3, fuse 4, x0.8), `thermaplugg_volley` (5, fuse 3, x0.6); `bomb_volley` (5, fuse 2, x0.7) is a template no enemy uses. `kelris_sleep` is a bind with `n = 2`.
-- `Dungeons.lua`: `ns.Dungeons[key] = { name, zone, order, recommended, hard?, floors = { {pool, count, scale, elite?} | {boss, adds, scale} }, unlock, rewards, medals, heroic, tutorial?, art }`; `ns.DungeonOrder` (nine dungeons: the eight of the chain, Ragefire Chasm and the Stockade included, and the Proving Grounds; the daily dungeons (#67) are in `ns.Dungeons` but not in the order), `ns.MedalOrder` (the three normal medals), `ns.MedalNames`.
+- `Dungeons.lua`: `ns.Dungeons[key] = { name, zone, order, recommended, hard?, floors = { {pool, count, scale, elite?} | {boss, adds, scale} }, unlock, rewards, medals, heroic, tutorial?, art }`; `ns.DungeonOrder` (the chain in order, Ragefire Chasm and the Stockade included, then the Proving Grounds: twenty-one entries since wave 10; the zones (#70) keep their own `Zones.order()`, and the daily dungeons (#67), events (#73, #94) and the tournament (#93) are in `ns.Dungeons` but not in the order), `ns.MedalOrder` (the three normal medals), `ns.MedalNames`.
 - `Shop.lua` (loaded last): `ns.ShopRows` (the Candle shop's rows with their prices) and `ns.ShopSections`; see "Core/Shop API".
 - `Items.lua`: trophies (`ns.Items`), supplies. `AssetIds.lua`: verified client ids (evidence in `docs/research/assets.md`). Every enemy and creature `asset` key is the snake_case form of an `ns.AssetIds.creatures` entry.
 
@@ -1503,6 +1507,80 @@ The main stage's key is the dungeon key and its floors, rewards and level are th
 - `Profile.repair` follows the chain's incoming unlock links for the two new dungeons. It only unlocks access to a
   first stage and keeps save version 13.
 
+## Allies, the stairs and the corrupted waters (#91)
+
+- `Core/Allies.lua` (pure) holds the ally rules. Definitions are `ns.AllyDefs[key] = { name, short, icon, strike, crew, heal,
+  cleanse }` (`Content/ZulFarrakMaraudon.lua`). The ally fighting now is `Allies.current(run)`: the run's own `run.ally`, else
+  the current floor's `ally`.
+  - `Allies.checkRedeem(run, events)` runs in Game's `reinforce` step after moves and actives. A fallen enemy whose
+    definition says `redeems = key` sets `run.ally`, turns Poison orbs to Heal when the ally has `cleanse`, and appends
+    `{ type = "redeemed", enemy, ally, changed }`. This happens before the floor can clear.
+  - `Allies.tick(run, rng, events)` runs after the song in `Game.submitMove` (a survived move with enemies standing, so never
+    on actives). First the waters: `Allies.watersOrbs(run)` orbs turn to Poison through `Board.placePoison`, which respects the
+    Poison cap, appending `watersSeep { changed }`. Then the ally: a `strike` takes that share of the max HP from the living
+    enemy with the most HP, never below 1, appending `allyStrike { ally, enemy, amount, hp, who, short, move }`. A `heal`
+    appends `allyHeal { ally, amount, hp }`.
+  - Every other dungeon draws nothing here, so its RNG stream is unchanged. `Allies.repair` (in `Run.validate`) drops an
+    unknown ally.
+- Dungeon `waters = { orbs }` (Maraudon) turns on the seep. It stops once a cleansing ally arrives, unless the Heroic
+  modifier `foulWaters { orbs, lasting }` keeps it going.
+- `Run.reinforce` has two more floor shapes:
+  - `summon = "mallet"`: like the gong, the boss is absent at the start and joins when no enemy is standing (Zul'Farrak's
+    Gahz'rilla after Velratha).
+  - `waves = { {keys}, ... }, every = n` (Zul'Farrak's stairs): `Run.floorEnemies` spawns wave 1. The next wave joins `every`
+    turns after the last one, or at once when no enemy stands. It fills dead slots first, then appends up to `Run.MAX_ENEMIES`
+    (3, the stage's slots), and waits while it would not fit. Enemies carry `wave` and `joined` (the turn), saved with the run
+    and repaired by `Run.validate`, so a reload changes nothing.
+  - The `reinforcements` event adds `summon`, `wave` and `waves`. The stairs also name `boss` and `adds` so that the Book,
+    likely drops, the sim's arrival and the content tests see every wave enemy.
+- UI: `UI/Screens/Battle/Endgame.lua` presents `redeemed` (Celebras's slot rises in the redeemed display), `watersSeep`,
+  `allyStrike` and `allyHeal`. `BU.allyChips` puts the ally's chip on the team HP bar (Team.lua). `BU.reinforcementBanner`
+  supplies the words for the Mallet and each wave (PresentFlow's `reinforcements`).
+  - A reused slot forgets its model key so it reloads the newcomer's display.
+  - A floor with `banner = { title, text }` shows that banner in place of "BOSS" (the stairs, Bly's double-cross).
+  - `Pace.bossFloors` skips summon and waves floors. `vmFromRun` copies `run.ally`. `UI.Data.floorSpec(view, field)` feeds the
+    four hints.
+- Tests and tools: `tests/zf_maraudon_test.lua`; scenarios `zf91` and `zf91Small`; `tools/qa/shots_zf91.mjs`; stage art in
+  `tools/art/stage/zul_farrak.py` and `maraudon.py`. The sim rows come last (`limit = 10`: limit-broken members), and the
+  economy model's hour table has Zul'Farrak and Maraudon rows (wave 10: run a `45x1` plan to reach Blackrock Depths).
+
+## The Candle Guard's late step (wave 10)
+
+- A creature with `evolveAtCap = true` (only `kobold_vermin_ascended`, the Candle Guard) evolves at its limit-broken cap:
+  `Progression.evolveLevel` returns `maxLevel + LIMIT_MAX` for it (40), where every other creature keeps
+  `min(evolveLevel or 12, maxLevel)`. `canEvolve`, `Game.evolve`, `Describe.evolveNeeds` ("level 40 (limit breaks first)")
+  and `UI.Data.evolve` read that one function. The entry keeps its `limitBreak`, so the Candle Captain (`kobold_vermin_captain`,
+  3 stars, built in `Content/Evolutions.lua` after the generated forms) starts at 40 of 50.
+- The Captain is a material form with its own skills (the Guard's strike at the Guard's cooldown, the leader with the
+  family HP fold); `tests/evolutions_test.lua` holds the late step to its base's cooldown. Its art is display 2152 and
+  Inv_Misc_Lantern_01 (`tools/extract/evolution_art.json`; `build_evolution_art.py` reads a chained form's base display
+  from its own spec).
+- The sim's endgame rows (#91's `limit`, #92's `endgame`) take the step (`setupDb`'s `late`); no other row evolves twice.
+
+## The Sunken Temple and Blackrock Depths (#92)
+
+- `Core/TempleDepths.lua` (pure, `ns.TempleDepths`) keeps one floor-local counter, `run.endgame = { step }`, for a floor with
+  `statues`, `blood` or `moira` (`Endgame.start` from `Run.spawnFloor`; `Endgame.repair` from `Run.validate` clamps the step
+  to the floor's cap and drops it elsewhere). Every change appends `endgameClock { step, cue? }`.
+  - `statues = { "nature", "frost", "holy" }` (the statue circle): `Endgame.statues` (from `Run.reinforce`) lights the next
+    statue when a committed move matches its colour, one per move; the last one joins the floor's `boss` (Atal'alarion). The
+    floor holds while `Endgame.awaitingStatues` (Game's `advanceIfCleared` and `Run.validate` both ask it), so killing the
+    sentry first does not clear it.
+  - `blood = { cap, heroicCap }` (Hakkar): `Endgame.blood` runs after the board ticks in `Game.submitMove`. A Heal match empties
+    the counter; at the cap the boss acts once more with `temple_blood_burst` and its own intent is restored.
+  - `moira = { turns, heroicTurns }` (the Imperial Seat): `Endgame.moira` runs after attacks (and after actives, through
+    `settleEffects`). Moira waits (`waiting`) until the deadline, then joins and restores 22% of the Emperor's max HP
+    (`enemyEnters` with `emperorHp`, `restored`); if the Emperor falls first she leaves (`moiraLeaves { enemy }`).
+- `bossPool = { keys }` (the Ring of Law): `Run.floorEnemies` draws the boss once, from the run's RNG, when the floor spawns,
+  and `floorStart` carries `ring = true`. The Book, the sim's arrival and `Pace.bossFloors` read the pool.
+- UI: `UI.Data.endgameClock(view)` writes the header's clock (statues, blood, Moira's turns) and `UI.Data.endgameScenery(view)`
+  picks a floor's `scenery` stage art. PresentFlow presents `endgameClock` (a statue lit), `moiraLeaves`, the Ring's banner and
+  the finale's victory line; three hints explain the clocks. `vmFromRun` and `floorStart` copy `run.endgame`.
+- Tests and tools: `tests/temple_depths_test.lua`; scenarios `temple92` and `temple92Small`; `tools/qa/shots_temple92.mjs`; stage art in
+  `tools/art/stage/temple_depths.py` (eight scenes, through `make_stage.py`'s `ENDGAME_SCENES`). The sim's `endgame` rows
+  limit-break each member as far as the row's level needs, and the bot and the economy model favour the statue or Heal match
+  a clock asks for (`TempleDepths.priorityMatch`).
+
 ## The Innkeeper's Ledger and holiday events (#73)
 
 - `Core/Ledger.lua` (pure): `Ledger.view(profile, clock)` (page, lines stamped, today), `Ledger.due` and `Ledger.stamp(db,
@@ -1537,3 +1615,33 @@ The main stage's key is the dungeon key and its floors, rewards and level are th
   option keeps the ledger's stamp on; it is off by default); `tools/qa/shots_events.mjs`; the sim's `event:<stage>` rows come
   after the zone rows; stage art in `tools/art/stage/hallows_end.py`, `winter_veil.py`, `lunar_festival.py`; the wax seal
   from `tools/art/make_ledger.py`.
+- #94 adds six more events on the same contract (`Content/Events2.lua`: Love is in the Air, Noblegarden, Children's Week,
+  Midsummer, Brewfest, Pilgrim's Bounty). `Events.window` gains three rules: `easter` (Western Easter Sunday plus a range),
+  `weekday` (the first given weekday on or after a date, for n days) and `thanksgiving` (the fourth Thursday of November plus
+  a range), all in integer day arithmetic so Lua 5.1 and Fengari agree. `Events.live(clock)` can return two events; the UI
+  reads them through `D.eventInfo(clock, key)` (`key` picks one, `others` lists the rest), which drives the banner's "+1"
+  (`eventBanner.more`) and the panel's "Also: <other>" switch. `Events.yearCandles()` is the yearly budget (36: nine events,
+  4 each). Tests: `tests/events2_test.lua`; shots: `tools/qa/shots_events94.mjs`.
+
+## Ranking Tournaments (#93)
+
+- `Core/Tournament.lua` (pure). `Tournament.week(db, clock)` gives `{ id, ends, left }`; the id is the Tuesday 15:00 UTC grid
+  week nearest `Economy.weekEnd`. `Tournament.build(week)` is a pure, cached function of the week number alone (themes,
+  elite, boss, rule, five floors). `Tournament.install(week)` writes a week's floors into `ns.Dungeons.tournament.floors` in
+  place. `Game.startRun` installs the current week and stamps `run.tournament = { week, rule }`, and `Stages.ofRun`
+  reinstalls the run's own week before any floor is read, so a run never plays another week's floors.
+- Hooks in shared code, each one commented `#93`: `Run.scaledEnemy` calls `Tournament.shape(run, e)` (the floor's strength,
+  no recruit); `Game.startRun` checks the gate, the clock and the rule (`tournamentLocked`, `noClock`, `tournamentRule`);
+  `Game.finishRun` calls `Tournament.record` inside the claimed guard (`rewards.tournament`), and its Candle chain gives the
+  tournament its own branch, so the generic first-clear Candle never pays; `Profile.isUnlocked` and `Profile.repair`;
+  `Economy.CAPS.tournament = 2` and the `tournament` source.
+- `Game.settleTournament(db, clock)` closes a finished week (place, first-place bonus) and opens the current one. Home, a
+  heard score and a Start call it, and it pays once per week.
+- `Tournament.hear(p, week, norm, name, score, champ, via, now)` files a heard score on the saved board after validation.
+  The wire codec is `Tournament.encodeScore`, `encodeRequest`, `decode` and `encodeOwn`.
+- `UI/TournamentNet.lua` is the transport, on the prefix `PzlPeonsT`. It shares the helper transport's send gap, combat and
+  lockdown rules and friend gate through `HelperNet.Shared` (`gapLeft`, `send`, `address`, `friendTarget`, `friendKeys`,
+  `me`, `inCombat`), and keeps its own queue and diagnostics (`TournamentNet.Status`, shown by `/pp check`).
+- `UI/Data/Tournament.lua` (`D.tournamentInfo`, `D.startTournament`, `D.tournamentResult` and the Results lines) and
+  `UI/Screens/Home/Tournament.lua` (the card, the panel and the board; `HU.addTournamentMethods`). Results reuses the ranked
+  score box with `res.ranked.tournament` set.
