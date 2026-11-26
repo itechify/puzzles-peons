@@ -1542,7 +1542,7 @@ The main stage's key is the dungeon key and its floors, rewards and level are th
     four hints.
 - Tests and tools: `tests/zf_maraudon_test.lua`; scenarios `zf91` and `zf91Small`; `tools/qa/shots_zf91.mjs`; stage art in
   `tools/art/stage/zul_farrak.py` and `maraudon.py`. The sim rows come last (`limit = 10`: limit-broken members), and the
-  economy model's hour table has Zul'Farrak and Maraudon rows (run a `30x1` plan).
+  economy model's hour table has Zul'Farrak and Maraudon rows (wave 10: run a `45x1` plan to reach Blackrock Depths).
 
 ## The Candle Guard's late step (wave 10)
 

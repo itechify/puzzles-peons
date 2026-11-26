@@ -3682,7 +3682,7 @@ pay the trophies once. All three forms evolve at level 40, cap at 50 and have si
 and delays enemies, Incendius plays Fire/Shadow with Fire generation and a Fire buff, and Dagran plays Fire/Holy with a shield.
 Their recruits come from encounters. The seven lead-up first clears, two main first clears and eight medals add 21 one-time
 Candles and the two weekly Heroics 4 a week (274 once and 61 a week with all of wave 10).
-Swift takes 22 turns in the Temple and 17 in the Depths (15 before the wave 10 balance added the Imperial Decree). Restricted allows four creatures including the helper.
+Swift takes 23 turns in the Temple and 17 in the Depths (22 and 15 before the wave 10 balance: the squads' mean p25 plus one). Restricted allows four creatures including the helper.
 
 The Temple targets hours 28 to 32 and Blackrock Depths hours 32 to 36 in the economy model. The balance sim uses evolved
 starter squads, with limit breaks to reach the stage's level, their late recruit and a borrowed adventurer. Lead-up stages
@@ -4077,9 +4077,9 @@ Kobold squad almost never dies. Process-local trials (100 runs, nothing committe
 
 - The wave 9 Fire and Frost subs are not it: without them the Temple reads 100 / 97 and the Depths 95 / 77 for Kobold, as
   before; the squad is only slower.
-- The Tunnel Warden's active, a 50% shield for 2 turns, is most of it: at 25% Kobold's Zul'Farrak goes from 96 to 88,
-  Maraudon 86 to 76, the Depths 97 to 87 and their Heroic 81 to 66. In the Temple the Ore Hauler's Heal orbs also keep
-  Hakkar's blood clock empty, so it stays at 98.
+- The Tunnel Warden's active, a 50% shield for 2 turns, is most of it: at 25% (measured on a trial tree with an earlier,
+  stronger Captain and no decree) Kobold's Zul'Farrak goes from 96 to 88, Maraudon 86 to 76, the Depths 97 to 87 and their
+  Heroic 81 to 66. In the Temple the Ore Hauler's Heal orbs also keep Hakkar's blood clock empty, so it stays at 98.
 - Enemy numbers move the other squads more: every Temple enemy's ATK x1.15 takes Murloc from 80 to 71 (Heroic 60 to 42),
   Peon 82 to 76 (57 to 42) and Kobold 100 to 97 (94 to 82). Fire wards on Jammal'an and Eranikus left Kobold at 99: the
   bot stops matching Fire for two turns.
@@ -4090,9 +4090,10 @@ left for a decision (see NOTES.md). What this pass changed:
 - **The Candle Captain** (the pacing below): the Candle Guard's late step at its limit-broken cap. The Captain is x1.03 of the
   Guard's stats at the retained level and keeps its 3-turn strike; at x1.1 with a 2-turn strike every Kobold endgame row
   rose 5 to 17 points with the same borrowed helper.
-- **Emperor Thaurissan's Imperial Decree**, one action in his pattern that is not a hit: every skill waits 2 turns. Kobold
-  loses its shield and Heal orbs for a while, and he strikes a quarter less often, where Peon wore down. Swift in the
-  Depths is 17 turns now (the squads' mean p25 plus one; 15 before).
+- **Emperor Thaurissan's Imperial Decree**, a fourth action in his opening pattern (above half health; his Ironfoe pattern
+  below half is unchanged): every skill waits 2 turns. Kobold loses its shield and Heal orbs for a while, and above half he
+  hits on two actions of four instead of two of three (Avatar of Flame is his shield), where Peon wore down. Swift in the
+  Depths is 17 turns now and in the Temple 23 (the squads' mean p25 plus one; 15 and 22 before).
 
 Tried and dropped: Landslide's hit at x2.8 (Murloc's Maraudon 88 to 87), Stoke the Forge for 1 turn (Peon's Depths
 Heroic stayed at 29: the "absorb" cause only means one hit was absorbed on the floor), Ironfoe at x0.7 (Murloc's Depths 83

@@ -887,7 +887,8 @@ local HOUR_TARGETS = {
   -- #86: the target assumes the four Scarlet Monastery wings are in the chain.
   { "Razorfen Downs", { "razorfen_downs" }, 16, 19 },
   { "Uldaman", { "uldaman" }, 17, 20 },
-  -- #91: the endgame (wave 10's brief), for the 4-star tier after the 15 to 20 hour chain. Run a 30x1 plan to reach them.
+  -- #91: the endgame (wave 10's brief), for the 4-star tier after the 15 to 20 hour chain. Run a 45x1 plan to reach them all
+  -- (30x1 stops at hour 30, before the Depths' 32 to 36; DESIGN "Wave 10 integration").
   { "Zul'Farrak", { "zul_farrak" }, 20, 24 },
   { "Maraudon", { "maraudon" }, 24, 28 },
   { "The Sunken Temple", { "sunken_temple" }, 28, 32 }, -- #92

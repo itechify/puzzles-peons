@@ -42,7 +42,9 @@ for (const scale of [1, 0.64]) {
     await select('kobold_vermin_ascended');
     const at40 = await evoLine();
     console.log(`  at 40: ${at40}`);
-    h.expect(at40.includes('(ready)'), 'at 40, limit-broken, the step is ready');
+    h.expect(at40.includes('(ready)') && !at40.includes('limit breaks first'), 'at 40, limit-broken, the step is ready');
+    h.expect(await h.lua(`local l = ${T}.detail.evolveLine; return (l:GetStringWidth() or 0) <= (l:GetWidth() or 0) + 0.5`) === true,
+      'the ready line fits its box');
     await h.shot('captain-03-guard-ready', 250);
     await h.hover(`${T}.detail.evolve`);
     await h.adv(200);

@@ -501,6 +501,8 @@ local function updateDetail(f, animateXp)
     local needs = (evo.needs or "") .. (evo.needsGold and (" + " .. evo.needsGold) or "")
     -- The core's line starts "Needs: "; the label takes that word over so the line has one colon.
     local rest, cut = needs:gsub("^Needs: ", "")
+    -- Wave 10: once a late step is ready its limit breaks are done; the line drops that note to keep room for "(ready)".
+    if evo.can then rest = rest:gsub(" %(limit breaks first%)", "") end
     d.evolveLine:SetText(Theme.Paint("gold", cut > 0 and "Evolve needs: " or "Evolve: ") ..
       Theme.Paint(evo.can and "good" or "text", rest) ..
       (evo.can and Theme.Paint("good", "  (ready)") or ""))

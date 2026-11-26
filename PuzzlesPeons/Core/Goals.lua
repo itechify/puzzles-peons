@@ -112,6 +112,8 @@ local function evolvePrep(ctx)
   local needs = {}
   local e = p.collection[lead.uid]
   local level = ns.Progression.evolveLevel(lead.key)
+  -- Wave 10: a late step (`evolveAtCap`) waits for limit breaks; until they are bought the limit-break goal leads.
+  if c.evolveAtCap and ns.Progression.levelCap(e) < level then return nil end
   if (e.level or 1) < level then needs[#needs + 1] = "level " .. fmtInt(level) end
   if (p.gold or 0) < (c.evolveGold or 0) then needs[#needs + 1] = thousands(c.evolveGold) .. " gold" end
   if #needs == 0 then return nil end

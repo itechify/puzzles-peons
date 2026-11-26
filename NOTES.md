@@ -55,8 +55,8 @@ Wave 10 (#91 to #94), the endgame for the 4-star tier:
 - the Kobold squad's Candle Guard takes a late step at its limit-broken cap (the Candle Captain), and Emperor Thaurissan
   has an Imperial Decree (DESIGN "Wave 10 integration").
 The one-time Candle total is 274, the weekly cap 61 and the yearly event budget 36.
-Known (wave 10): the endgame squads are still far apart. The Kobold squad wins 95 to 100% of the Temple and the Depths
-and most of Zul'Farrak and Maraudon: the Tunnel Warden's 50% shield (a level-12 skill) and the Ore Hauler's Heal orbs carry
+Known (wave 10): the endgame squads are still far apart. The Kobold squad wins 93 to 100% of the Temple and the Depths'
+main stages and the Temple's Heroic, and 75 to 92% of Zul'Farrak and Maraudon (68 in the Depths' Heroic): the Tunnel Warden's 50% shield (a level-12 skill) and the Ore Hauler's Heal orbs carry
 it, and trimming them would move wave 9's Kobold rows. Decide whether the shield changes. The Peon squad is under the band
 in Maraudon's and the Depths' Heroics. The merge's bigger draw pool moved some main-chain hours (the Downs and Uldaman up
 to 2 hours on some seeds), with no tuning: see DESIGN "Wave 10 integration".

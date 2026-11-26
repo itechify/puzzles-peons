@@ -243,3 +243,48 @@ T.test("wave 10: the Candle Guard's late step waits for its limit-broken cap, th
   T.ok(ns.AssetIds.creatures.kobold_vermin_captain and ns.AssetIds.creatures.kobold_vermin_captain.display == 2152,
     "its verified display (tools/extract/evolution-assets.json)")
 end)
+
+T.test("wave 10: Emperor Thaurissan's Imperial Decree delays every skill 2 turns, above half health only", function()
+  local E, A = ns.Enemies.emperor_thaurissan, ns.EnemyActions.depths_decree
+  T.eq({ A.action, A.amount, A.n }, { "skillDelay", 2, nil })
+  T.eq(E.pattern, { "depths_avatar", "depths_decree", "depths_ironfoe", "fireball" })
+  T.eq(E.thresholds[1].below, 0.5)
+  T.eq(E.thresholds[1].pattern, { "depths_ironfoe", "fireball" }, "below half: the Ironfoe pattern, no decree")
+  local db = Game.init(nil)
+  Game.chooseStarter(db, "kobold")
+  db.profile.dungeons.blackrock_depths = { unlocked = true, clears = 0 }
+  Stages.markCleared(db.profile.dungeons.blackrock_depths, "blackrock_depths")
+  local run = assert(Game.startRun(db, "blackrock_depths", 10))
+  run.floor = 5
+  ns.Run.spawnFloor(run, ns.RNG.new(10), {}, run.firstClear)
+  T.eq(run.enemies[1].key, "emperor_thaurissan")
+  local before = {}
+  for i, m in ipairs(run.team) do before[i] = m.cd or 0 end
+  local e = run.enemies[1]
+  e.override = "depths_decree"
+  e.intent = ns.Combat.makeIntent(run, e, ns.RNG.new(1))
+  e.override = nil
+  T.eq(#e.intent.slots, #run.team, "every slot")
+  local events = {}
+  ns.Combat.enemyAct(run, 1, ns.RNG.new(1), events)
+  for i, m in ipairs(run.team) do
+    if m.active then T.eq(m.cd, before[i] + 2, "slot " .. i .. " waits 2 more turns") end
+  end
+end)
+
+T.test("wave 10: a Candle Guard leader under its limit breaks gets no evolve goal asking for a level it cannot train to", function()
+  local db = Game.init(nil)
+  Game.chooseStarter(db, "kobold")
+  local p = db.profile
+  local uid = p.teams[1][3]
+  local e = p.collection[uid]
+  e.key, e.level = "kobold_vermin_ascended", 30
+  p.teams[1][1], p.teams[1][3] = p.teams[1][3], p.teams[1][1]
+  p.items.fire_essence, p.gold = 1, 0
+  for _, k in ipairs(ns.DungeonOrder) do p.dungeons[k] = { unlocked = true, clears = 0 } end
+  local prep = ns.Goals.FIXES.evolvePrep
+  T.eq(prep(ns.Goals.context(db)), nil, "no evolve line at 30 of 30")
+  e.limitBreak, e.level = 10, 35
+  local goal = prep(ns.Goals.context(db))
+  T.ok(goal and goal.text:find("needs level 40", 1, true), "limit-broken, the line asks for 40 (" .. tostring(goal and goal.text) .. ")")
+end)

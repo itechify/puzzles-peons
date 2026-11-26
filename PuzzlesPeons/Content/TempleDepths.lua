@@ -17,8 +17,9 @@ local actions = {
     icon = icon("gorosh") },
   depths_lava_burst = { action = "attack", name = "Lava Burst", mult = 1.6, attr = "fire", icon = icon("lord_incendius") },
   depths_stoke = { action = "absorb", name = "Stoke the Forge", attr = "fire", turns = 2, icon = icon("lord_incendius") },
-  -- Wave 10 balance: the Emperor's one action that is not a hit. It delays every skill 2 turns, so the squads that live on
-  -- shield and heal actives (Kobold) feel it, and he strikes a quarter less often (Peon wore down here).
+  -- Wave 10 balance: a fourth action in the Emperor's opening pattern (above half health; the Ironfoe pattern below half
+  -- is unchanged). It delays every skill 2 turns, so the squads that live on shield and heal actives (Kobold) feel it, and
+  -- he hits on two actions of four instead of two of three there (Peon wore down here).
   depths_decree = { action = "skillDelay", name = "Imperial Decree", amount = 2, icon = icon("emperor_thaurissan") },
   depths_avatar = { action = "shield", name = "Avatar of Flame", reduce = 0.35, turns = 2, icon = icon("emperor_thaurissan") },
   depths_holy_fire = { action = "attack", name = "Holy Fire", mult = 1.3, attr = "holy", icon = icon("princess_moira") },
@@ -196,7 +197,7 @@ ns.Dungeons[temple] = {
   rewards = { floorXp = 595, bossXp = 920, firstClearXp = 2100, floorGold = 130, bossGold = 560, firstClearGold = 2000,
     trophy = "temple_seal" },
   medals = {
-    cleared = { gold = 525 }, swift = { turns = 22, gold = 700 },
+    cleared = { gold = 525 }, swift = { turns = 23, gold = 700 }, -- wave 10: the squads' mean p25 at L48 (18, 25, 22), plus one
     restricted = { rule = "smallTeam", text = "Bring at most 4 creatures (helper included)", gold = 700 },
   },
   heroic = { recommended = 49, hpMult = 1.05, atkMult = 1.05, rewardMult = 1.5, contractGain = 2, bossDrop = 0.5,
