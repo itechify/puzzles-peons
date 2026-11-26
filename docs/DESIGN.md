@@ -4360,7 +4360,7 @@ The Kobold squad won the endgame too often: at 300 runs (`DIAG=1 PAR=6 bash tool
 Blackrock Depths 96 (66), against 60 to 80 (Heroics 50 to 70, the Depths' 40 to 60). The rule for a fix: every Murloc and
 Peon row of `par.sh 30 160` and every Kobold row through Uldaman stays byte-identical, and so does every hour through Uldaman.
 
-**What carries the squad.** Trials with the sim's knobs, 100 runs (Zul'Farrak / Heroic, the Temple / Heroic, the Depths /
+**What carries the squad.** Screens with the sim's knobs at 100 runs, about 5 points of noise (Zul'Farrak / Heroic, the Temple / Heroic, the Depths /
 Heroic, Maraudon L45 / Heroic where run):
 
 | Kobold trial | Zul'Farrak | Temple | Depths | Maraudon |
@@ -4379,12 +4379,14 @@ reads 85 for Kobold even without both, so no Kobold change brings its main stage
 whole enemy) and a Temple rule that lets no skill make Heal orbs moved the Kobold rows (pierce on Zum'rah's and Ukorz's
 floors: Zul'Farrak 75 / 54; on every Depths enemy: 82 / 42; on every Temple enemy but Hakkar, with the Heal rule: 79 to 82 /
 44 to 49), but the Murloc and Peon rows moved too (`par.sh 30 160`: Murloc's Zul'Farrak L43 83 to 77, Peon's Heroic 60 to
-53, and their Temple and Depths rows). Their sixth slot, the borrowed adventurer, brings shields of its own. Pierce only on
+53, and their Temple and Depths rows). Their sixth slot, the borrowed adventurer, brings shields of its own. These screens
+ran before the balance bot learned to hold a shield-only skill against a piercing hit, so they are rough. Pierce only on
 the bosses' own big hits (Ukorz's Cleave, Ironfoe, Lava Burst and the others) did little (84 / 67, 97 / 88, 94 / 63): the
 squad dies to attrition, not to one hit.
 
 **The late line.** Any Kobold step at or under 46 reaches Maraudon, whose rows are in band (74 / 55): both answers above
-take its Heroic to 31 to 45. The Captain's step adds little either way (wave 10). So the step waits for 48, past Maraudon
+take its Heroic to 31 to 45. At 300 runs the strike skill at 42 would bring Zul'Farrak in (L42 89 to 71, L43 92 to 74,
+Heroic 68 to 51) but take Maraudon's L44 to L46 from 69 to 72 down to 60 to 62 and its Heroic from 57 to 43. The Captain's step adds little either way (wave 10). So the step waits for 48, past Maraudon
 and the Temple's lead-ups: after both limit breaks the Tunnel Warden steps to the **Tunnel Breaker** (4 stars, a Rime
 Pearl and 2,000 gold; `evolveAtCap = 8`). Its skill, Cave-In, is a 4x Frost strike and 3 Fire orbs at Shore Up's cooldown,
 with no shield. Its range is the Warden's x1.06: just above it at 48 (1,510 HP and 354 ATK against 1,484 and 348) and 4%
@@ -4400,7 +4402,7 @@ Win % at 300 runs, before / after (the knob trial of the same skill read 93 / 79
 | Blackrock Depths L50 (60 to 80) / Heroic L50 (40 to 60) | 96 / 66 | 85 / 49 |
 | The Depths' lead-ups L48 and L49, the Dreaming Vault L47 (85 to 100) | 100 | 100 |
 
-Changed `par.sh 30 160` rows (659 lines against 945a7d9, 8 changed), all Kobold: the Temple and its Heroic,
+At 30 runs the Depths' Heroic reads 30 (49 at 300). Changed `par.sh 30 160` rows (659 lines against 945a7d9, 8 changed), all Kobold: the Temple and its Heroic,
 `detention_block`, `ring_of_law`, `grim_guzzler`, `the_lyceum`, the Depths and its Heroic. Every Murloc and Peon row and
 every other Kobold row is byte-identical.
 
@@ -4410,4 +4412,7 @@ keeps the old numbers.
 
 **Hours.** Kobold seeds 1 to 4 (`bash scripts/lua.sh tools/qa/review78_economy.lua kobold 45x1 <seed>`): every first clear
 through the Temple is the same to the hundredth; the Warden steps at 32.4 to 35.0 hours, after the Temple. The Depths:
-36.97 / 37.19, 34.97 / 35.05, 38.38 / 38.80 and 33.83 / 33.79. Murloc and Peon do not have the step.
+36.97 / 37.19, 34.97 / 35.05, 38.38 / 38.80 and 33.83 / 33.79. Murloc and Peon do not have the step (Murloc 1 and Peon 1
+match to the hundredth over 45 hours). In every run one early line's `ess` column and the "draw" and "run" rows of the
+essence flows differ by 3 essences, from setting the Warden's `evolveItem`; the essences held, every other line and every
+hour are the same.
