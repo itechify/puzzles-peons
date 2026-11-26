@@ -289,6 +289,53 @@ local clearedAt = {}  -- [dungeon] = play hours at its main stage's first clear
 local awakenedAt, cappedAt, breakableAt
 local arrivals = {}
 
+-- Review 2: DUMP=<dir> writes the whole save as SavedVariables text ("PuzzlesPeonsDB = {...}") right after the first clear of
+-- each chain main stage in DUMP_AT (default: shadowfang, scarlet_cathedral, uldaman, zul_farrak, sunken_temple,
+-- blackrock_depths) and once more at the end, as <dir>/<squad>_s<seed>_<key>.lua plus a .time file (the clock at the dump).
+-- The browser walkthrough (review78_newplayer.mjs, R78_SAVE) boots from one to play a late-game session through the real UI.
+local DUMP = os.getenv("DUMP")
+local DUMP_AT = {}
+for k in (os.getenv("DUMP_AT") or "shadowfang,scarlet_cathedral,uldaman,zul_farrak,sunken_temple,blackrock_depths"):gmatch("[%a_]+") do
+  DUMP_AT[k] = true
+end
+if not DUMP then DUMP_AT = {} end
+local function serialize(v, indent, out)
+  local t = type(v)
+  if t == "number" then
+    if v == math.floor(v) and math.abs(v) < 2 ^ 53 then out[#out + 1] = string.format("%d", v) else out[#out + 1] = string.format("%.17g", v) end
+  elseif t == "string" then out[#out + 1] = string.format("%q", v)
+  elseif t == "boolean" then out[#out + 1] = tostring(v)
+  elseif t == "table" then
+    out[#out + 1] = "{\n"
+    local keys = {}
+    for k in pairs(v) do keys[#keys + 1] = k end
+    table.sort(keys, function(a, b)
+      if type(a) == type(b) then return a < b end
+      return type(a) == "number"
+    end)
+    for _, k in ipairs(keys) do
+      out[#out + 1] = indent .. "\t["
+      serialize(k, "", out)
+      out[#out + 1] = "] = "
+      serialize(v[k], indent .. "\t", out)
+      out[#out + 1] = ",\n"
+    end
+    out[#out + 1] = indent .. "}"
+  else out[#out + 1] = "nil" end
+end
+local function dumpSave(label, now)
+  local out = { "PuzzlesPeonsDB = " }
+  serialize(db, "", out)
+  out[#out + 1] = "\n"
+  local base = string.format("%s/%s_s%d_%s", DUMP, STARTER, SEED, label)
+  local f = assert(io.open(base .. ".lua", "w"))
+  f:write(table.concat(out))
+  f:close()
+  local tf = assert(io.open(base .. ".time", "w"))
+  tf:write(string.format("%d %.3f\n", now or 0, playS / 3600))
+  tf:close()
+end
+
 -- Tomes (#87): what came in by source and what was fed, counted by wrapping the core calls (the core is untouched).
 local tomeIn = { drop = { n = 0, xp = 0 }, faire = { n = 0, xp = 0 }, bounty = { n = 0, xp = 0 }, quartermaster = { n = 0, xp = 0 },
   scribe = { n = 0, xp = 0 } }
@@ -835,6 +882,7 @@ for day = 1, days do
       if won and res.firstClear and pick.kind == "chain main" then
         milestones[#milestones + 1] = string.format("%s %.2fh", pick.dungeon, playS / 3600)
         clearedAt[pick.dungeon] = playS / 3600
+        if DUMP_AT[pick.dungeon] then dumpSave(pick.dungeon, c.now) end
       end
       if won then stats.wins = stats.wins + 1; k.wins = k.wins + 1 else stats.losses = stats.losses + 1; blocked[pick.id] = lvBefore end
       if pick.kind == "daily" and won then db.profile._r78daily = pick.daily .. math.floor((c.now - 15 * 3600) / 86400) end
