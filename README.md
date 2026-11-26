@@ -8,7 +8,7 @@ across the board. Every orb it passes swaps along the way, and matches, cascades
 
 ## What is in it
 
-- Eighteen dungeons: Elwynn Forest (Hogger), Westfall (Foe Reaper 4000), Ragefire Chasm (the Searing Blade cult and
+- Twenty dungeons: Elwynn Forest (Hogger), Westfall (Foe Reaper 4000), Ragefire Chasm (the Searing Blade cult and
   Taragaman the Hungerer), the Deadmines (Rhahk'Zor, Gilnid, Edwin VanCleef), Shadowfang Keep (Arugal and his curses),
   Wailing Caverns (druids who turn into serpents, and a song that wakes Naralex), Blackfathom Deeps (water that rises around your orbs), the Stockade (a prison riot whose cell doors lock your orbs),
   Razorfen Kraul (quilboar who wall off your drag path with thorns), Gnomeregan (bombs that tick down on your board), the
@@ -16,7 +16,10 @@ across the board. Every orb it passes swaps along the way, and matches, cascades
   side and Whitemane raises Mograine if you let her), Razorfen Downs (ring the gong with Holy orbs to call Tuten'kash early)
   and Uldaman (Archaedas wakes his stone guardians as he weakens). Each one you beat opens the next. After that comes the
   endgame for 4-star teams: Zul'Farrak (hold the pyramid stairs against waves of trolls with Sergeant Bly's crew, who then
-  turn on you) and Maraudon (poison seeps into the board until you defeat Celebras, who is freed and fights beside you).
+  turn on you), Maraudon (poison seeps into the board until you defeat Celebras, who is freed and fights beside you), the
+  Sunken Temple (light the statues in the right order to call Atal'alarion, and match Heal to drain Hakkar's blood before it
+  fills) and Blackrock Depths (a random challenger in the Ring of Law, then Emperor Thaurissan, who has to fall before Princess
+  Moira steps in to heal him).
 - Thirteen zones beside the dungeons. In the Eastern Kingdoms, Loch Modan and Silverpine Forest open after Elwynn Forest, Redridge Mountains after
   Ragefire Chasm, Duskwood and the Wetlands after the Deadmines, Hillsbrad Foothills after the Stockade, and the Arathi
   Highlands and Stranglethorn Vale (ending in the Gurubashi Arena) after Gnomeregan. In Kalimdor, Durotar opens after Elwynn
@@ -25,6 +28,12 @@ across the board. Every orb it passes swaps along the way, and matches, cascades
   every stage. They are optional and never hold the dungeons back, and Home lists them under a heading for each continent.
 - The Proving Grounds: a scored dungeon that opens after Shadowfang Keep. Every win earns a rank from C to S, and a new
   best score pays a Candle once a week.
+- Ranking Tournaments: a new scored dungeon each week, the same for everyone, sometimes with a team rule such as No Fire.
+  Your best score goes to guildmates and friends who run the addon, and a board ranks you among them. Every grade pays
+  Commendations, and A and S also pay a Candle.
+- Holidays: while one of nine WoW festivals runs, it brings a three-stage event dungeon and a limited recruit. They are the
+  Lunar Festival, Love is in the Air, Noblegarden, Children's Week, the Midsummer Fire Festival, Brewfest, Hallow's End,
+  Pilgrim's Bounty and Winter Veil, and each pays its Candles again every year.
 - A Heroic version of every dungeon. It opens when you earn the Cleared medal and adds one visible twist, such as Blight
   orbs falling in or a shorter move timer, for 1.5 times the XP and gold.
 - Three starter squads that play differently: Murloc family stacking, Kobold big Fire matches, and Peon rainbow matches.

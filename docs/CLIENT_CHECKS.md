@@ -1076,6 +1076,23 @@ in the Book, at UI scale 1.0 and 0.64. Scenario `zones88` opens the six zones an
 - [ ] Win the finale and verify each trophy goes to the matching evolution. Replaying yields no second copy of those trophies. Visit all three 4-star forms in the Book and verify the portrait crops and the six latent slots.
 
 
+## Wave 10 together (#91, #92, #93, #94)
+
+- Load a live v13 save that has cleared Uldaman (and nothing later). Home's Dungeons section lists the chain in order:
+  Uldaman, Zul'Farrak, Maraudon, the Sunken Temple, Blackrock Depths, then the Proving Grounds. Only Zul'Farrak is open, at The
+  Basilisk Pit (Stage 1/3); the other three read Locked, and the wallet is unchanged. Clear Maraudon's main stage: Results
+  says the Sunken Temple is open, and the Next line reads "Clear Maraudon to open The Sunken Temple." before it.
+- Morphaz's portrait is Ability_Creature_Poison_02 (it shared Noxxion's Spell_Nature_Acid_01 before the merge); both draw on
+  their plates and in the Book.
+- Home with every banner live: on a day two festivals overlap (the Lunar Festival with Love is in the Air, Noblegarden with
+  Children's Week), past Shadowfang Keep, the daily, the festival with its "+1" and the tournament's icon tile share the top
+  row at UI scale 1.0 and 0.64. No text crosses another banner or its frame, and the festival's name sits clear of its
+  ribbon line (`tools/qa/shots_home_wave10.mjs` has the emulator's shots; compare them).
+- The tournament's rule line on a No healers week with a team of healers keeps its words whole (it names two offenders and
+  counts the rest, or only counts them). One family never comes up.
+- Run the endgame at its levels with each squad and note how long a run takes against the hours in DESIGN's "Wave 10
+  integration".
+
 ## Ranking Tournaments (#93): needs two characters in one guild, and a friend, all with the addon
 
 No new WoW API: the same `C_ChatInfo` calls as the guild helpers (#39) and friend helpers (#61), on a second prefix,

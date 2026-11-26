@@ -3501,8 +3501,8 @@ be Kobold-only (its farm speed), since Murloc 4 and Peon 4 already sit at the ea
 
 ## Zul'Farrak and Maraudon (#91)
 
-The endgame starts after the 15 to 20 hour chain. Uldaman opens Zul'Farrak (42) and Zul'Farrak opens Maraudon (45), the
-chain's new end; the Proving Grounds follow (orders 17, 18 and 19). Both are content for the 4-star tier: the teams that reach
+The endgame starts after the 15 to 20 hour chain. Uldaman opens Zul'Farrak (42) and Zul'Farrak opens Maraudon (45), which
+opens #92's Sunken Temple (orders 17 and 18; the whole chain is under "Wave 10 integration"). Both are content for the 4-star tier: the teams that reach
 them have every starter evolved, limit breaks and 4-star leaders. The content is in `Content/ZulFarrakMaraudon.lua`, the ally
 rules in `Core/Allies.lua`. No save version: `Profile.repair` opens Zul'Farrak for a save that has cleared Uldaman, and
 Maraudon after Zul'Farrak, at the first stage with every first clear, Candle, medal and trophy still to earn.
@@ -3558,8 +3558,8 @@ Every leader is family- or colour-scoped, so each lead and helper pair stays und
 Each dungeon has Cleared, Swift (Zul'Farrak 24 turns, Maraudon 23: the squads' mean p25 at the recommended level, plus one),
 Restricted (Zul'Farrak no healers, Maraudon no Shadow) and Heroic medals.
 
-**Candles.** 20 once, as the Downs and Uldaman: two first clears (6), eight medals (8), six lead-up stages (6), so 253 in all
-(233 before). 4 a week from the two Heroics, so the weekly ceiling is 55 (51 before).
+**Candles.** 20 once, as the Downs and Uldaman: two first clears (6), eight medals (8), six lead-up stages (6), and 4 a week
+from the two Heroics. With all of wave 10 the totals are 274 once and 61 a week (see "Candles").
 
 **Colours and lore liberties.** Colours follow the Classic spells where they have one: Antu'sul's Earth Shock is Nature,
 Zum'rah and Sezz'ziz cast Shadow, Gahz'rilla is Frost (Freeze Solid, Icicle), Noxxion's poison is Nature, Vyletongue's satyrs
@@ -3652,9 +3652,9 @@ Uldaman hour on the same line.
 
 ## The Sunken Temple and Blackrock Depths (#92)
 
-The Temple opens after Uldaman in this branch and moves behind Maraudon at the Wave 10 merge. Each main clear opens the next dungeon.
+Maraudon opens the Temple (orders 19 and 20 since the wave 10 merge). Each main clear opens the next dungeon.
 A repaired veteran save reads the same chain links and opens the next card at its first stage. It keeps its save version and earns
-the stages, trophies, medals and Candles by playing. Blackrock Depths is the main chain finale.
+the stages, trophies, medals and Candles by playing. Blackrock Depths is the chain's finale.
 
 | Dungeon | Stages in order | Main stage bosses | Trophy evolution |
 |---|---|---|---|
@@ -3678,7 +3678,7 @@ The lead-up versions of Eranikus and Incendius can drop the same 3-star recruits
 pay the trophies once. All three forms evolve at level 40, cap at 50 and have six latent slots. Eranikus plays Shadow/Nature
 and delays enemies, Incendius plays Fire/Shadow with Fire generation and a Fire buff, and Dagran plays Fire/Holy with a shield.
 Their recruits come from encounters. The seven lead-up first clears, two main first clears and eight medals add 21 one-time
-Candles, from 233 to 254. The two weekly Heroics add 4, from 51 to 55.
+Candles and the two weekly Heroics 4 a week (274 once and 61 a week with all of wave 10).
 Swift takes 22 turns in the Temple and 15 in the Depths. Restricted allows four creatures including the helper.
 
 The Temple targets hours 28 to 32 and Blackrock Depths hours 32 to 36 in the economy model. The balance sim uses evolved
@@ -3854,9 +3854,11 @@ B, the elite with theme A, theme B again, and the boss with one add.
   equally hard here, so one week's score means what another week's does. The patterns and abilities are the enemies' own.
 - A tournament enemy never recruits, the boss included, so the tournament is no way to farm a recruit early. Floor drops and
   Idols of Awakening roll as on any run. Every enemy was met before Shadowfang Keep, so the tournament spoils nothing.
-- **The rule**: about one week in four is open ("Any team"); the others use a Restricted medal's rule: No Fire, No Frost, No
-  Shadow, No healers or One family, helper included. It is checked once, at Start (`tournamentRule`), and the panel names the
-  creatures that break it. Small Team (four bodies) is left out, because it would move every score of that week.
+- **The rule**: one week in three is open ("Any team"); the others use a Restricted medal's rule: No Fire, No Frost, No
+  Shadow or No healers, helper included. It is checked once, at Start (`tournamentRule`), and the panel names the
+  creatures that break it. Small Team (four bodies) is left out, because it would move every score of that week. One family
+  was in #93's rotation and left it at the wave 10 merge (the lead's call): its weeks won an S grade 5% of the time against
+  13% in open weeks, since most teams lose most of their members to it.
 - A run carries its week (`run.tournament = { week, rule }`). `Stages.ofRun` reinstalls that week's floors, so a run that
   crosses the reset, or resumes after a `/reload` in the next week, plays and scores the dungeon it began.
 
@@ -3879,7 +3881,7 @@ and, through the wire, on your guildmates' boards.
 
 **Candle effect.** The A and S Candles come from a new weekly family, "tournament", capped at 2. Each has a key per week and grade,
 and a grade's Candle counts as claimed only once it is paid, so a win without a clock, or against a full balance, leaves it to
-the next win that week. The one-time total stays 233. The weekly total rises from 51 to 53 (57 in a festival week).
+the next win that week. The one-time total does not move; the weekly total gains 2 (61 with all of wave 10, see "Candles").
 
 **The board.** Scores travel on a prefix of their own, `PzlPeonsT`, so a score never takes a helper record's place in the
 per-sender rate limit. They follow the helper transport's rules (#39, #61; `HelperNet.Shared`): one send gap for both
@@ -3927,7 +3929,8 @@ The open weeks land on the Proving Grounds' own curve (S 13%, A 55%, B 87%), so 
 is harder for a team that loses members to it. The grades stay fixed anyway, as the issue asks.
 
 **Not built.** A global board (there are no servers). Rule weeks for one family by name ("Murlocs only"): that would bar two of
-the three starter squads outright, so One family stands in for it. A board history beyond last week's line.
+the three starter squads outright, and the generic One family rule was dropped as too harsh (above). A board history beyond
+last week's line.
 
 ### Six more holidays (#94)
 
@@ -4009,7 +4012,7 @@ run at once.
   yard with flasks and heart garlands), `noblegarden.py` (a Goldshire meadow at dusk with painted eggs), `childrens_week.py` (an orphanage
   play yard with toys and bunting), `midsummer.py` (a bonfire hill with ribbon poles that meets a glacier wall), `brewfest.py` (a timbered
   beer hall with kegs and bunting) and `pilgrims_bounty.py` (a long feast table under bare oaks).
-- **Candles: the yearly budget goes from 12 to 36.** Nine events, 4 each. The one-time total stays 233 and the weekly cap stays 51: events
+- **Candles: the yearly budget goes from 12 to 36.** Nine events, 4 each. Neither the one-time total nor the weekly cap moves: events
   repeat, so they sit in the event family, up to 4 in a week with one festival live and up to 8 on the days two overlap.
 
 **Pacing** (`bash tools/sim/par.sh 30 160 "event:"`). The rows are appended after every older row: the full `par.sh 30 160` table (530 rows at 50c8f31) is byte-identical
