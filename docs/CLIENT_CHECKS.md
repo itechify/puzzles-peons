@@ -1091,6 +1091,9 @@ in the Book, at UI scale 1.0 and 0.64. Scenario `zones88` opens the six zones an
 - The Kobold squad's Candle Guard at its first cap (30): Team's evolve line reads "level 40 (limit breaks first)" and fits at
   UI scale 1.0 and 0.64. After two limit breaks at 40, with a Cinder Shard and 2,000 gold, Evolve makes it the Candle Captain
   (3 stars, 40 of 50, display 2152 with the lantern portrait); the model and portrait show on Team and in the Book.
+- Blackrock Depths' Imperial Seat: Emperor Thaurissan's intent sometimes reads "Imperial Decree: skills delayed 2 turns" (two
+  lines under his plate at UI scale 0.64). When it lands, every active's countdown badge on the team row goes up by 2 (by 1
+  net after the move's own tick); `tools/qa/shots_decree.mjs` has the emulator's shots.
 - The tournament's rule line on a No healers week with a team of healers keeps its words whole (it names two offenders and
   counts the rest, or only counts them). One family never comes up.
 - Run the endgame at its levels with each squad and note how long a run takes against the hours in DESIGN's "Wave 10
