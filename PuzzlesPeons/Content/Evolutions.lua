@@ -210,9 +210,11 @@ do
   captain.maxLevel = ns.RarityCap[captain.rarity]
   captain.evolvedFrom, captain.evolvesTo, captain.evolveItem, captain.evolveGold, captain.evolveAtCap =
     "kobold_vermin_ascended", nil, nil, nil, nil
-  -- A small step at the retained level (x1.1: 3-star growth from level 25 would otherwise leave it no stronger at 40).
+  -- Just above the Guard at the retained level (x1.03: 822 HP and 438 ATK at 40 against the Guard's 810 and 432, and 5% more
+  -- by 48), since 3-star growth from level 25 leaves the same range a little weaker at 40. The step is for the cap: at x1.1
+  -- the Kobold endgame rows rose 5 to 15 points with the same helper.
   for _, stat in ipairs({ "hp", "atk", "rcv" }) do
-    captain[stat] = { math.floor(guard[stat][1] * 1.1), math.floor(guard[stat][2] * 1.1) }
+    captain[stat] = { math.floor(guard[stat][1] * 1.03), math.floor(guard[stat][2] * 1.03) }
   end
   captain.awakenings = ns.Util.copy(guard.awakenings or {})
   captain.awakenings[#captain.awakenings + 1] = "enhanced_fire" -- a form adds its own colour's orb (#5)
