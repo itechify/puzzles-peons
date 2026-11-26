@@ -93,6 +93,24 @@ and its chain lands in band where the ordinary player's is late (Uldaman 19.15 a
 36.97): on that seed the limit breaks the ordinary policy waits for are the difference. The slow player clears the Depths at
 55.6 hours, about 1.5 times the ordinary one, as DESIGN expects.
 
+## Difficulty against `pad_difficulty.md`
+
+The sim's canonical rows (`par.sh 30 160` at 97f421e for the whole table; DESIGN's 100-run tables where a row is close)
+hold their bands through Uldaman with the exceptions DESIGN already records and accepts: evolved Murloc and
+Kobold near 100% in the Heroics of Westfall and the Deadmines, the evolved Worgen roster at 89% in Shadowfang, and Kobold's
+Uldaman and its Heroic 1 to 3 points over. Past Uldaman the rows out of band are Kobold's (finding 5: Zul'Farrak 89, the
+Temple 100 / 92, the Depths 96 / 66 at 300 runs), with Murloc's Maraudon (81) and Depths (85) and Peon's Temple (84) within
+the noise of 80. Turns per win fit the late band's 25 to 40 except Kobold's Maraudon Heroic (41.6 at 30 runs): the Kobold
+squad wins the most and takes the longest, 30 to 35 turns a run against Murloc's 17 to 27.
+
+What the bands do not show is how the played game feels. The economy model's teams win 94 to 99% of their replays and 20
+chain main stages in 20 to 33 tries (Peon seed 3 lost 13 first tries, the others 0 to 5). The pad_difficulty target for
+a first try at a late main stage is 60 to 80%, and the model's first tries come close to that on the late seeds. But
+three quarters of the endgame is replays the team wins almost every time (finding 1), so the hours between first clears
+carry no risk at all. The browser bot, a weaker puzzler than any person who plays for 40 hours, lost 3 of 9 and 4 of 8
+Cathedral replays at one to three levels over the wing, all to Whitemane's 5-combo shield and big hits. Its defeat recap
+named both.
+
 ## Findings, ranked by how much they hurt a player
 
 ### 1. The endgame is two stages replayed for 10 to 18 hours
@@ -115,8 +133,10 @@ Fix. Keep the hours; change what fills them. (a) The replay goal offers a rotati
 about 15% of the best XP a minute, and the dungeon's own Heroic and today's daily when they pay as well. A small bonus
 for the first win of the day in each different dungeon gives a reason to move. (b) Raise the replay XP of the endgame lead-up
 stages and lower the main stages' by the same total, so the stages of the dungeon you are in are the farm, not a wing
-from ten levels ago. (c) Say the end of the climb: "Replay for XP: about 6 more runs to level 41." Measure (a) to (c) in
-the economy model, which follows the line: the twelve hour tables must not move earlier.
+from ten levels ago. (c) Say the end of the climb: "Replay for XP: about 6 more runs to level 41." (c) is wording and
+safe now. (a) and (b) change what the model plays, so every hour table moves and the two investigations' candidates
+(findings 4 and 5) would need measuring again: they are a design proposal to measure first, against the rule that no
+hour table moves earlier.
 
 ### 2. Every draw is a duplicate from about hour 7
 
@@ -180,9 +200,14 @@ Causes (the pacing investigation, `ART\pacing\`):
   player on the same seed clears Uldaman at 19.15.
 - **The early side** is the squads themselves: the Murloc squad is the fastest at every late dungeon and never trails.
 
+The three seed-3 runs share one draw stream (the model seeds draws by the seed alone), so they are one unlucky draw seen
+three times, not three independent outliers.
+
 Candidate (branch `t3/review-economy-outliers`, 51ebd66): Celebras gets a 4-star form, "Celebras, Keeper of the Grove", in
 the generated-form pattern (a Nature essence at level 12 and 1,000 gold, x1.6, the heal a turn faster). Seeds 1, 2 and 4 of
-every squad are byte-identical over 45 hours; so is the default sim table. Seed 3 before / after: Murloc's Cathedral 17.88 to 15.82, Temple 36.06 to
+every squad are byte-identical over 45 hours; so is the default sim table. It does not keep "nothing earlier" on seed 3:
+the form arrives at level 12, so seed 3's team is stronger from the first hours (Westfall to the Deadmines move by up to
+0.02 hours, Kobold 3's Uldaman moves from 18.77 to 19.94, still in band), and its Cathedral gains come from that team. Seed 3 before / after: Murloc's Cathedral 17.88 to 15.82, Temple 36.06 to
 32.40, Depths 43.26 to 37.42; Kobold's Cathedral 16.27 to 15.43, Uldaman 18.77 to 19.94; Peon's Zul'Farrak 25.85 to 24.33, Depths 37.17 to 35.48.
 With the sim and model also pressing the heal whenever the team is low (`SKILL_GATE=any`), Murloc 3 is in band everywhere
 but the Depths (37.55). Design question: a level-12 step for a Maraudon boss is cheap next to Theradras and Gahz'rilla,
@@ -215,8 +240,14 @@ Candidate (branch `t3/endgame-kobold-balance`, cf995f9 and three DESIGN commits)
 Tunnel Warden can evolve into the Tunnel Breaker, a 4-star whose Cave-In is a 4x Frost strike and 3 Fire orbs at Shore Up's
 cooldown, with no shield. `par.sh 30 160` changes 8 rows, all Kobold (the Temple and its Heroic, the Depths, its Heroic and
 lead-ups); every Murloc and Peon row and every Kobold row before the Temple is byte-identical. The Kobold hours through the
-Temple are identical; the Depths moves 0.0 to +0.4 hours (seeds 1 and 3 were already late). It closes the Depths' Heroic
-(49) and halves the gap elsewhere; Zul'Farrak (89), the Temple (92 / 80) and the Depths (85) stay above the band.
+Temple are identical; the Depths moves 0.0 to +0.4 hours (seeds 1 and 3 were already late). In the sim's L48 and L50 rows
+it closes the Depths' Heroic (49) and halves the gap elsewhere; Zul'Farrak (89), the Temple (92 / 80) and the Depths (85) stay
+above the band.
+
+What a player gets is less than those rows. The model's Warden reaches 48 and evolves at hours 32.4 to 35.0, after the
+Temple's first clear (the team arrives at the Temple at about level 46.6), so the Temple's first clear is played without
+it. The step is also optional and gives up the shield, so a player who keeps Shore Up keeps the old odds. The Breaker
+is a partial answer for the Depths and the Temple's Heroic, and none for the first clears of Zul'Farrak or the Temple.
 
 Why nothing endgame-only reaches the band: in the Temple the Ore Hauler's Heal orbs keep Hakkar's blood empty, so even with
 both the shield and the Heal orbs gone Kobold wins 85. Every enemy-side answer to shields also hits the Murloc and Peon
@@ -324,7 +355,8 @@ Let a finished player turn gold into something that shows: evolved forms (findin
 
 - The 12 economy baselines reproduce DESIGN's "#95 pacing" table to the hundredth.
 - `node tools/qa/textfit.mjs`: "TEXT FIT: nothing cut off".
-- `bash scripts/test.sh`: 994 passed on each review branch (the investigation branches: 995 and 996 with their tests).
+- `bash scripts/test.sh`: 994 passed on this tree (the review's tools merged); the investigation branches pass 995 and 996
+  with their own tests, and 997 merged together.
 - `tools/sim/par.sh 30 160` at 97f421e: 659 lines; both investigation candidates leave every Murloc and Peon row byte-identical.
 - No Lua error and no failed harness check in any browser session (every `run.log` ends `"errs":[],"failed":0`).
 
