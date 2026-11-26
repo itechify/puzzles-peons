@@ -305,8 +305,13 @@ async function shots(text, when, tag) {
         }
         if (key === 'team') {
           for (let k = 0; k < 5 && (await h.hasText('Got it')); k++) { say(`[${tag}] Team hint: ${(await h.texts()).filter((t) => /^New: /.test(t)).join(' / ')}`); await h.clickText('Got it'); await h.adv(200); }
-          if (await h.clickText('Upgrades')) { await h.adv(300); await shot('team-upgrades'); say(`[${tag}] upgrades: ${(await h.texts()).slice(9, 60).join(' / ')}`); await h.clickText('Done'); await h.adv(200); }
-          if (await h.clickText('Tomes')) { await h.adv(300); await shot('team-tomes'); say(`[${tag}] tomes: ${(await h.texts()).slice(9, 60).join(' / ')}`); await h.clickText('Done'); await h.adv(200); }
+          if (await h.clickText('Upgrades')) {
+            await h.adv(300); await shot('team-upgrades'); say(`[${tag}] upgrades: ${(await h.texts()).slice(9, 60).join(' / ')}`);
+            // The Tomes button sits inside Upgrades: open it before Upgrades closes.
+            const tomesLabel = (await h.texts()).find((t) => /^Tomes( \(\d+\))?$/.test(t));
+            if (tomesLabel && (await h.clickText(tomesLabel))) { await h.adv(300); await shot('team-tomes'); say(`[${tag}] tomes: ${(await h.texts()).slice(9, 60).join(' / ')}`); await h.clickText('Done'); await h.adv(200); }
+            await h.clickText('Done'); await h.adv(200);
+          }
           if (await h.clickText('Release')) { await h.adv(300); await shot('team-release'); await h.clickText('Done'); await h.adv(200); }
         }
       });
