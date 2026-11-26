@@ -254,6 +254,9 @@ local function updateBanner(b, info, open, width)
   local extra = info.others and #info.others or 0
   b.more:SetText(extra > 0 and ("+" .. ns.Util.fmtInt(extra)) or "")
   local room, compact = HU.layoutBannerText(b, width, ICON)
+  -- Wave 10: the stacked (compact) name rises into the top ribbon line, so a half or third banner drops the ribbon.
+  b.ribbonTop:SetShown(not compact)
+  b.ribbonBottom:SetShown(not compact)
   local tries = compact and { name } or { name .. "    " .. tail, name .. "  " .. tail, name }
   for i = 1, #tries do
     b.title:SetText(tries[i])

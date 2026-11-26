@@ -10313,7 +10313,8 @@ const zonesScenario = (ctx, scale) => {
     if c:IsVisible() and c.head and c.head:IsShown() and c.head.section.section == "${id}" then return i end end return nil`);
   const headers = () => qa.lua1(`local o = {} for _, it in ipairs(${L}.items) do if it.section then o[#o + 1] = it.section end end
     return table.concat(o, ",")`);
-  const toTop = () => { for (let k = 0; k < 20 && qa.lua1(`return ${L}.offset`) > 0; k++) qa.wheel(L, 1); qa.unhover(); };
+  // Wave 10: up to 60 steps, since Loch Modan's card now sits more than 20 rows down (twenty-one chain cards before it).
+  const toTop = () => { for (let k = 0; k < 60 && qa.lua1(`return ${L}.offset`) > 0; k++) qa.wheel(L, 1); qa.unhover(); };
   const firstClearGrant = () => qa.lua1(`local r = PuzzlesPeonsDB.lastResult
     for _, g in ipairs(r and r.currency and r.currency.grants or {}) do if g.source == "firstClear" then return g.amount .. ":" .. g.detail end end
     return ""`);

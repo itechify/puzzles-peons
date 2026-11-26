@@ -21,7 +21,7 @@ local actions = {
   zf_shadow_volley = { action = "attack", name = "Shadow Bolt Volley", mult = 0.55, hits = 3, icon = I .. "Spell_Shadow_ShadowBolt" },
   zf_healing_wave = { action = "heal", name = "Healing Wave", pct = 0.12, icon = I .. "Spell_Nature_HealingWaveLesser" },
   zf_freeze_solid = { action = "lock", name = "Freeze Solid", n = 4, icon = I .. "Spell_Frost_Glacier" },
-  zf_gahz_slam = { action = "attack", name = "Gahz'rilla Slam", mult = 1.5, icon = I .. "Ability_Hunter_Pet_TurtleCrush" },
+  zf_gahz_slam = { action = "attack", name = "Gahz'rilla Slam", mult = 1.5, icon = I .. "Ability_Hunter_Pet_Turtle" }, -- wave 10: TurtleCrush is not in the client
   zf_icicle = { action = "attack", name = "Icicle", mult = 0.6, hits = 3, icon = I .. "Spell_Frost_IceStorm" },
   zf_mind_blast = { action = "attack", name = "Mind Blast", mult = 1.4, icon = I .. "Spell_Shadow_UnholyFrenzy" },
   zf_shield_bash = { action = "bind", name = "Shield Bash", turns = 1, icon = I .. "Ability_Warrior_ShieldBash" },
