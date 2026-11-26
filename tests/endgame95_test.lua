@@ -7,7 +7,7 @@ T.test("#95: the Tunnel Warden's Shore Up shields 40% for 2 turns every 6; the T
   local shore, dig = ns.Actives[C.kobold_tunneler_ascended.active], ns.Actives[C.kobold_tunneler.active]
   T.eq({ shore.name, shore.cd, shore.effects }, { "Shore Up", 6, { { kind = "shield", reduce = 0.4, turns = 2 } } })
   T.eq({ dig.name, dig.cd, dig.effects }, { "Dig In", 7, { { kind = "shield", reduce = 0.5, turns = 2 } } })
-  -- About as much a turn as Dig In (0.133 against 0.143), on a quicker cooldown.
+  -- About 7% less a turn than Dig In (0.133 against 0.143), on a quicker cooldown.
   T.ok(math.abs(0.4 * 2 / 6 - 0.5 * 2 / 7) < 0.011)
 end)
 

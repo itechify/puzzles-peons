@@ -199,7 +199,7 @@ for _, row in ipairs(branches) do register(row, true) end
 -- #95 (the lead's call to trim it, DESIGN.md "Endgame balance (#95)"): the Tunnel Warden's Shore Up shields 40% of each
 -- hit for 2 turns, not Dig In's 50%. The shield kept the Kobold squad alive through the endgame, but it carries the Scarlet
 -- wings even more: 40% is the most the trim can take before their Heroics leave the 50 to 70 band. Every 6 turns instead
--- of 7, it still holds about as much per turn as Dig In (0.133 against 0.143).
+-- of 7, it holds about 7% less a turn than Dig In (0.133 of each hit against 0.143), a little under its base.
 ns.Actives.kobold_tunneler_ascended_call.effects[1].reduce = 0.4
 
 -- Wave 10 (the Kobold squad's endgame, DESIGN.md "Wave 10 integration"): the Candle Guard is the one 2-star in a starter

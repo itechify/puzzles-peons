@@ -4247,10 +4247,12 @@ Kobold rows at 50% (before), 40% (this tree) and 25%, with a 1-turn shield and a
 | The Depths L50 / Heroic L50 | 97 / 68 | 96 / 66 | 92 / 60 | 97 / 67 | 96 / 64 |
 
 At 40% the Graveyard Heroic sits on its floor (50) and every other early Kobold row stays in its band, or comes closer where
-it was over (the Library 86 to 83, the Armory 86 to 82). At 25% the Cathedral and four Heroics fall out. Shore Up now shields 40% for 2 turns every 6, about what
-Dig In (50%, every 7) holds a turn, so the evolved skill is no step down. What the trim cannot reach: the Temple, where
-Kobold never dies on the main stage (its Ore Hauler's Heal orbs keep Hakkar's blood empty; 98 even at 25%), the Depths (92
-at 25%) and Zul'Farrak's main stage (84 at 25%).
+it was over (the Library 86 to 83, the Armory 86 to 82); the Library's, Armory's and Cathedral's Heroics drop to 54, 56 and
+58. At 25% the Cathedral and four Heroics fall out. Shore Up now shields 40% for 2 turns every 6 against Dig In's 50% every
+7: about 7% less a turn (0.133 of each hit against 0.143), so the evolved skill is a little under its base. In the endgame
+the trim's own gain is the Heroics: Zul'Farrak's (75 to 70) and, with Landslide, Maraudon's (69 at 50% to 55 at 40%; its
+main stage reads 75 and 74, `ACTIVE=kobold_tunneler_ascended_call.reduce=0.5` on this tree). What the trim cannot reach: the Temple, where Kobold never dies on the main stage (its Ore Hauler's Heal orbs keep
+Hakkar's blood empty; 98 even at 25%), the Depths (92 at 25%) and Zul'Farrak's main stage (84 at 25%).
 
 **2. Peon's attrition: the Shire Marshal.** Peon lost Maraudon to attrition on floors 2 and 3, where the corrupted waters put
 Poison orbs on the board after every move (for the whole run in the Heroic), and the Depths Heroic on Incendius's floor and
@@ -4337,9 +4339,12 @@ first clear in play hours, before (ea288ac, which reproduces "Wave 10 pacing" to
 
 Every Murloc and Peon hour through Zul'Farrak is the same to the hundredth. Kobold's moves from the Cathedral on, since the
 model evolves the Tunneler in its first hours (its Cathedral 16.32, 15.48, 16.27, 14.66 against 16.19, 16.14, 15.98, 14.76;
-its Downs 18.65, 17.00, 17.49, 18.67 against 20.72, 17.64, 17.63, 18.79). The late seeds came in by 3.5 to 4.3 hours for Kobold 3 and Peon 3 (38.38 and 37.17) and
-Peon 1 lands in band (34.09); Murloc 3 went the other way (43.26): its fifth member is an unevolved 3-star that trails the
-team (level 41 at Maraudon) and it loses 75 of its 525 farm runs, against Murloc 1's 6 of 866.
+its Downs 18.65, 17.00, 17.49, 18.67 against 20.72, 17.64, 17.63, 18.79). The late seeds came in by 3.5 to 4.3 hours for
+Kobold 3 and Peon 3 (38.38 and 37.17) and Peon 1 lands in band (34.09). Murloc 3 went the other way (43.26): Landslide is
+Murloc's only change, and it cost that seed 1.56 hours between the Temple (36.06, unchanged) and the Depths. That seed was
+already the slowest: its fifth member is an unevolved 3-star that trails the team (level 41 at Maraudon), and it loses 75
+of its 525 farm runs against Murloc 1's 6 of 866. Two Kobold hours before Zul'Farrak got worse: seed 3's Cathedral (15.98
+to 16.27, now past the band's 16) and seed 1's Uldaman (20.93 to 21.69, late before).
 
 **No XP tune.** A trial with every endgame stage's floor and boss XP at x1.25 (`REPLAY_XP`, on this tree with the Marshal at
 x1.11) brought the late seeds 0.6 to 2.7 hours earlier (Murloc 3 43.26 to 40.78, Kobold 3 38.38 to 37.74, Peon 3 to 34.26)
