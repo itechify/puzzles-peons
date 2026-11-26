@@ -201,7 +201,16 @@ Causes (the pacing investigation, `ART\pacing\`):
 - **The early side** is the squads themselves: the Murloc squad is the fastest at every late dungeon and never trails.
 
 The three seed-3 runs share one draw stream (the model seeds draws by the seed alone), so they are one unlucky draw seen
-three times, not three independent outliers.
+three times, not three independent outliers. How much the draw alone decides: the same Murloc seed 1 game with four other
+draw streams (`DRAW_SEED=5` to `8`, on the stacked tree below) clears the Depths at 31.68, 32.62, 24.81 and 33.14 hours,
+against 30.82 with its own. Draw stream 7 gave a 3-star with a 4-star form in slot 5 by Shadowfang and cleared Zul'Farrak
+at 15.47. So the endgame's spread is mostly which 3-stars the draw gives in the first hours, and no per-dungeon tune will
+put twelve runs inside a four-hour band. Finding 2's pool that grows with progress is the lever that narrows it.
+
+**All the candidates together** (the Tunnel Breaker, Celebras's form, and the model pressing a heal whenever the team is
+low; `SKILL_GATE=any`; tree `r2/stack`): the Depths' first clears are Murloc 30.82, 31.47, 37.55, 29.87; Kobold 37.19,
+35.05, 34.40, 33.79; Peon 34.09, 30.67, 31.79, 29.57. Four of twelve in band (three before); the late side shrinks to
+Kobold 1 and Murloc 3, the early side is unchanged. Only 8 rows of `par.sh 30 160` move, all Kobold (finding 5).
 
 Candidate (branch `t3/review-economy-outliers`, 51ebd66): Celebras gets a 4-star form, "Celebras, Keeper of the Grove", in
 the generated-form pattern (a Nature essence at level 12 and 1,000 gold, x1.6, the heal a turn faster). Seeds 1, 2 and 4 of
