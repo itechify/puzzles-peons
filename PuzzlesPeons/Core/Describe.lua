@@ -573,7 +573,9 @@ function Describe.evolveNeeds(key)
   local c = ns.Creatures[key]
   if not c or not c.evolvesTo then return nil end
   local item = c.evolveItem and ns.Items and ns.Items[c.evolveItem]
-  local text = "Needs: level " .. fmtInt(ns.Progression.evolveLevel(key)) .. (item and (" + " .. item.name) or "")
+  -- Wave 10: a late step (`evolveAtCap`) needs the creature's limit-broken level, past its first cap.
+  local level = fmtInt(ns.Progression.evolveLevel(key)) .. (c.evolveAtCap and " (limit breaks first)" or "")
+  local text = "Needs: level " .. level .. (item and (" + " .. item.name) or "")
   local gold = (c.evolveGold or 0) > 0 and (Util.fmtThousands(c.evolveGold) .. " gold") or nil
   return text, gold
 end

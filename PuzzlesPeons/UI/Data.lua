@@ -668,7 +668,10 @@ function D.evolve(uid, target)
   end
   info.needs, info.needsGold = D.evolveNeeds(entry.key)
   local levelMet = info.level >= info.needLevel
-  info.lines[#info.lines + 1] = { "Level " .. fmtInt(info.needLevel) .. " (now " .. fmtInt(info.level) .. ")", levelMet }
+  -- Wave 10: a late step (`evolveAtCap`) says its level comes after limit breaks.
+  info.atCap = def.evolveAtCap and true or nil
+  info.lines[#info.lines + 1] = { "Level " .. fmtInt(info.needLevel) .. (info.atCap and ", after limit breaks" or "") ..
+    " (now " .. fmtInt(info.level) .. ")", levelMet }
   if info.item then
     info.itemName = D.itemName(info.item)
     info.itemHave = p and p.items and p.items[info.item] or 0
@@ -683,7 +686,8 @@ function D.evolve(uid, target)
     info.can = ok and true or false
     if not ok then
       -- The core's code for a low level is still "notMaxLevel", whatever the level it asks for.
-      info.reason = (not levelMet) and ("It must reach level " .. fmtInt(info.needLevel) .. " first.") or D.reason(reason)
+      info.reason = (not levelMet) and ((info.atCap and "Limit-break it and reach level " or "It must reach level ")
+        .. fmtInt(info.needLevel) .. " first.") or D.reason(reason)
       if reason == "missingItem" and ns.Items[info.item] and ns.Items[info.item].kind == "material" then
         info.reason = "Missing: " .. info.itemName .. "."
       end
