@@ -209,6 +209,7 @@ local function useActives(db, clock)
         elseif e.kind == "delay" then use = use and incoming > 0
         elseif e.kind == "cure" then use = use and (run.status.poison ~= nil or frac < 0.55)
         elseif e.kind == "cleanse" then use = use and ((Board.counts(run.board).blight or 0) >= 3 or run.status.poison ~= nil)
+        elseif e.kind == "convert" and e.from == "poison" then -- #95: rides along with the skill's other effects, no gate
         elseif e.kind == "convert" then
           local counts = Board.counts(run.board)
           local from = type(e.from) == "table" and e.from or { e.from }
