@@ -211,7 +211,9 @@ function W.CreatureCard(parent, size, opts)
   if opts.label then
     c.caption = W.Text(c, "small", nil, "dim")
     c.caption:SetPoint("BOTTOM", c, "BOTTOM", 0, 0)
-    c.caption:SetWidth(size + 6)
+    -- Wave 10: + 8, so "Humanoid" (54.5 px in the client's font at 11) is whole under a 48 px card; a shorter name is no
+    -- wider for it (the caption is centred and does not wrap).
+    c.caption:SetWidth(size + 8)
     if c.caption.SetWordWrap then c.caption:SetWordWrap(false) end
   end
 
