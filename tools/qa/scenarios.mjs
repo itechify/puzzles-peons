@@ -11960,6 +11960,47 @@ scenario('tournament93text', "RANKING TOURNAMENTS (#93), the longest texts: the 
   qa.checkIdle('home idle with three banners');
 });
 
+// Playtest report: the battleground win jingle (sounds.victory, pvpvictoryalliancemono.ogg) sounded several times at once
+// at the end of a win. The battle's Victory banner, the Results screen and each Feat toast all asked for it. Counted at
+// the client call (PlaySoundFile / PlaySound), so a throttle inside ns.Sound is what is measured, not the requests.
+scenario('winSound', 'THE WIN JINGLE plays once per run end through the real UI: a won run (the battle banner, the Results screen and any Feat toast), then a lost run (the defeat sound once)', (ctx) => {
+  const qa = ctx.make({ seed: 9701 });
+  qa.chooseStarter('kobold');
+  qa.lua1(`PP_PROBE.vic, PP_PROBE.def = 0, 0
+    local f = PlaySoundFile
+    PlaySoundFile = function(id, ...) if id == 567408 then PP_PROBE.vic = PP_PROBE.vic + 1 elseif id == 648421 then PP_PROBE.def = PP_PROBE.def + 1 end return f(id, ...) end
+    local kit = PlaySound
+    PlaySound = function(id, ...) if id == SOUNDKIT.IG_QUEST_LIST_COMPLETE or id == 50111 then PP_PROBE.vicKit = (PP_PROBE.vicKit or 0) + 1 end return kit(id, ...) end
+    return 1`);
+  qa.check(qa.lua1('local k, id = PP_NS.Sound.Resolve("victory"); return k .. ":" .. id') === 'file:567408', 'the victory key is the PvP win jingle file');
+  qa.startDungeon('elwynn');
+  const r = qa.playRun({ stats: ctx.stats });
+  qa.check(r.result === 'victory', `Elwynn won (${r.result})`);
+  for (let t = 0; t < 30000 && qa.lua1('return PP_PROBE.screens.results.timeline:IsPlaying()'); t += 100) qa.advance(100);
+  qa.advance(6000); // any Feat toast
+  const vic = qa.lua1('return PP_PROBE.vic');
+  ctx.info.push(`win jingles ${vic}`);
+  qa.check(vic === 1, `the win jingle plays once (${vic})`);
+  qa.leaveResults('Continue');
+  // Ten seconds on, the next win plays it again: the guard is about one run end, not a mute.
+  qa.advance(10000);
+  qa.lua1('PP_PROBE.vic = 0; PP_NS.Sound.Play("victory"); return 1');
+  qa.check(qa.lua1('return PP_PROBE.vic') === 1, 'a later win plays it again');
+  // A loss: the defeat sound once (the battle banner and the Results screen both ask for it).
+  qa.startDungeon('elwynn');
+  qa.settle();
+  qa.lua1('PP_PROBE.def = 0; return 1');
+  fall(qa);
+  qa.answerContinue('giveUp'); // the first clear paid Candles, so the offer may be up
+  qa.advance(2500);
+  const r2 = qa.lua1('local r = PuzzlesPeonsDB.lastResult; return r and r.result or "none"');
+  qa.check(r2 === 'defeat', `the forced loss is a defeat (${r2})`);
+  for (let t = 0; t < 30000 && qa.screen() === 'results' && qa.lua1('return PP_PROBE.screens.results.timeline:IsPlaying()'); t += 100) qa.advance(100);
+  const def = qa.lua1('return PP_PROBE.def');
+  ctx.info.push(`defeat sounds ${def}`);
+  qa.check(def === 1, `the defeat sound plays once (${def})`);
+});
+
 const finish = () => {
   console.log('\n== coverage (presented in full / committed)');
   const missing = [];
