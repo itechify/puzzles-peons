@@ -217,7 +217,7 @@ T.test("counts: a fresh save owns its four starters and has seen them plus the l
   local c = Book.counts(db.profile)
   T.eq(c.total, expectedTotal(db.profile))
   T.eq(c.owned, 4)
-  T.eq(c.seen, 8)
+  T.eq(c.seen, 9) -- the four, their four forms and (#95) the Shire Steward's late step, the Shire Marshal
 end)
 
 T.test("family groups partition the entries; dungeon groups match the dungeons' floors", function()
@@ -267,7 +267,7 @@ T.test("family groups partition the entries; dungeon groups match the dungeons' 
   local starter = dun[ids.starter]
   T.eq(ids.starter, 1, "the starter squads come first")
   T.eq(starter.name, "Starter squads")
-  T.eq(starter.total, 25, "12 starters, their 12 evolutions and the Candle Guard's late step (wave 10)")
+  T.eq(starter.total, 26, "12 starters, their 12 evolutions, the Candle Guard's late step (wave 10) and the Shire Steward's (#95)")
   T.eq(ids.retired, nil, "no retired group without the Skeleton")
   -- A creature that drops in two dungeons is in both groups.
   local function has(g, key) for _, e in ipairs(g.entries) do if e.key == key then return true end end return false end

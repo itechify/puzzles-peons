@@ -42,6 +42,19 @@ for key, level in (os.getenv("REC") or ""):gmatch("([%a_]+)=(%d+)") do
   end
 end
 
+-- Tuning knob (#95): REPLAY_XP="zul_farrak=1.25,maraudon=1.25" multiplies those dungeons' floor and boss XP (main stage and
+-- lead-up stages; first-clear XP is left alone) for this process only, to try an endgame XP tune.
+for key, mult in (os.getenv("REPLAY_XP") or ""):gmatch("([%a_]+)=([%d%.]+)") do
+  local d = ns.Dungeons[key]
+  local function scale(r)
+    if r then r.floorXp, r.bossXp = math.floor(r.floorXp * tonumber(mult) + 0.5), math.floor(r.bossXp * tonumber(mult) + 0.5) end
+  end
+  if d then
+    scale(d.rewards)
+    for _, st in ipairs(d.stages or {}) do scale(st.rewards) end
+  end
+end
+
 -- Tuning knob (wave 8): PROG="XP_FLAT_TO=18;XP_EARLY=30,60,100;TRAIN_GOLD_EARLY=0.5" sets those ns.Progression fields
 -- (a list of numbers or one number) for this process only, to try a curve before Progression.lua has it.
 for name, value in (os.getenv("PROG") or ""):gmatch("([%a_]+)=([^;]+)") do

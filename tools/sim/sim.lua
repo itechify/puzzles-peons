@@ -122,6 +122,14 @@ for k, field, v in (os.getenv("ACTIVE") or ""):gmatch("([%w_]+)%.(%a+)=([%d%.]+)
     for _, e in ipairs(a.effects or {}) do if e[field] ~= nil then e[field] = tonumber(v) end end
   end
 end
+-- Tuning knob (#95): CREATURE="human_peasant_marshal.hp=1.07,human_peasant_marshal.atk=1.07" multiplies both ends of a
+-- creature's stat range for this process only.
+for k, stat, v in (os.getenv("CREATURE") or ""):gmatch("([%w_]+)%.(%a+)=([%d%.]+)") do
+  local c = ns.Creatures[k]
+  if c and type(c[stat]) == "table" then
+    c[stat] = { math.floor(c[stat][1] * tonumber(v) + 0.5), math.floor(c[stat][2] * tonumber(v) + 0.5) }
+  end
+end
 -- Tuning knob (#95): ACTIVE_FX="human_peasant_ascended_call:healPct pct=0.3;cure;cd=7" replaces an active's effects (and with
 -- "cd=N" its cooldown) for this process only, to try a skill before content has it. Entries are separated by "|".
 for entry in (os.getenv("ACTIVE_FX") or ""):gmatch("[^|]+") do

@@ -196,6 +196,11 @@ local function register(row, branch)
 end
 for _, row in ipairs(forms) do register(row) end
 for _, row in ipairs(branches) do register(row, true) end
+-- #95 (the lead's call to trim it, DESIGN.md "Endgame balance (#95)"): the Tunnel Warden's Shore Up shields 40% of each
+-- hit for 2 turns, not Dig In's 50%. The shield kept the Kobold squad alive through the endgame, but it carries the Scarlet
+-- wings even more: 40% is the most the trim can take before their Heroics leave the 50 to 70 band. Every 6 turns instead
+-- of 7, it still holds about as much per turn as Dig In (0.133 against 0.143).
+ns.Actives.kobold_tunneler_ascended_call.effects[1].reduce = 0.4
 
 -- Wave 10 (the Kobold squad's endgame, DESIGN.md "Wave 10 integration"): the Candle Guard is the one 2-star in a starter
 -- squad, so even limit-broken it stops at level 40 while the endgame asks for 42 to 50, and the rest of the team has to
@@ -233,6 +238,45 @@ do
   captain.flavor = "Held the candle through every tunnel. Now he carries a lantern, and the others follow it."
   ns.Creatures.kobold_vermin_captain = captain
   guard.evolvesTo, guard.evolveItem, guard.evolveGold, guard.evolveAtCap = "kobold_vermin_captain", "fire_essence", 2000, true
+end
+
+-- #95 (the Peon squad's endgame, DESIGN.md "Endgame balance (#95)"): the Peon squad wore down in Maraudon, where the
+-- corrupted waters keep putting Poison orbs on its board. After one limit break, at 45, the Shire Steward takes a late step
+-- to a 4-star, the Shire Marshal, whose skill is the Steward's Call to Arms plus one effect: Poison orbs turn to Holy. The
+-- endgame's only Poison orbs are Maraudon's. Nothing earlier moves: `evolveAtCap = 5` holds the step until 45 (at 40, its
+-- first cap, an economy model seed took it before Uldaman fell), the sim's rows evolve one step and its endgame rows at
+-- 45 and up take this step as they take the Candle Guard's.
+do
+  local steward = ns.Creatures.human_peasant_ascended
+  local marshal = ns.Util.deepCopy(steward)
+  marshal.key, marshal.name, marshal.short = "human_peasant_marshal", "Shire Marshal", "Shire Marshal"
+  marshal.rarity = 4
+  marshal.maxLevel = ns.RarityCap[marshal.rarity]
+  marshal.evolvedFrom, marshal.evolvesTo, marshal.evolveItem, marshal.evolveGold, marshal.evolveAtCap =
+    "human_peasant_ascended", nil, nil, nil, nil
+  -- The range is x1.19: a tenth above the Steward at the retained level (45, limit-broken) and a sixth at 50, since a 4-star
+  -- grows at the full rate to 50 where the Steward's limit levels grow at a quarter. That growth is what carries the Peon
+  -- squad's Blackrock Depths Heroic (36 to 47 against x1.11, which only matched the Steward at 45).
+  for _, stat in ipairs({ "hp", "atk", "rcv" }) do
+    marshal[stat] = { math.floor(steward[stat][1] * 1.19), math.floor(steward[stat][2] * 1.19) }
+  end
+  marshal.awakenings = ns.Util.copy(steward.awakenings or {}) -- already five, the most a form has
+  -- The Steward's Call to Arms at its cooldown, plus the water's answer. The leader is the Steward's with the family HP fold.
+  local active = ns.Util.deepCopy(ns.Actives[steward.active])
+  active.key, active.name = "human_peasant_marshal_call", "Muster the Shire"
+  active.effects[#active.effects + 1] = { kind = "convert", from = "poison", to = "holy" }
+  ns.Actives[active.key] = active
+  local leader = ns.Util.deepCopy(ns.Leaders[steward.leader])
+  leader.key, leader.name = "human_peasant_marshal_lead", "Marshal's Watch"
+  boostFamilyHp(leader.effects, steward.family, 1.1)
+  ns.Leaders[leader.key] = leader
+  marshal.active, marshal.leader = active.key, leader.key
+  local art = ns.EvolutionArt.human_peasant_marshal or ns.EvolutionArt.human_peasant_ascended
+  marshal.asset, marshal.icon = "human_peasant_marshal", art.icon
+  marshal.flavor = "Started with a pitchfork and a list of chores. Now the whole shire comes when he rings the bell."
+  ns.Creatures.human_peasant_marshal = marshal
+  steward.evolvesTo, steward.evolveItem, steward.evolveGold, steward.evolveAtCap =
+    "human_peasant_marshal", "holy_essence", 2000, 5
 end
 
 ns.MaterialOrder = { "fire_essence", "frost_essence", "nature_essence", "holy_essence", "shadow_essence" }
