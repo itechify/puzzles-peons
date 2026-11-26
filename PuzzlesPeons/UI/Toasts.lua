@@ -165,7 +165,7 @@ local function show(toast)
   W.StopAnimations(f)
   f:SetAlpha(0)
   f:Show()
-  if feat then W.Sound("victory") elseif not toast.cap then W.Sound("coin") end
+  if feat then W.Sound("feat") elseif not toast.cap then W.Sound("coin") end
   W.Animate(f, FADE_IN, function(p) f:SetAlpha(p) end)
   local hold = #queue > 0 and HOLD_QUEUED or HOLD
   local function leave()

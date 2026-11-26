@@ -32,6 +32,7 @@ local FALLBACK = {
   heal = { "IG_QUEST_LIST_OPEN" },
   victory = { "IG_QUEST_LIST_COMPLETE" },
   defeat = { "IG_SPELLBOOK_CLOSE" },
+  feat = { "IG_QUEST_LIST_COMPLETE" },
   coin = { "LOOT_WINDOW_COIN_SOUND" },
   -- #55 Gizzik's Prize-o-Matic: if a new sound below is missing, the nearest one the addon already plays.
   prizeLever = { "IG_CHARACTER_INFO_TAB" },
@@ -55,6 +56,8 @@ local ALIAS = {
   defeat = { "defeat" },
   coin = { "coin", "LOOT_WINDOW_COIN_SOUND" },
   levelUp = { "levelUp" },
+  -- A Feat toast: the quest-complete chime. It used the win jingle, which then sounded over the run's own.
+  feat = { "questComplete" },
   active = { "UI_EPICLOOT_TOAST" },
   bossDefeated = { "UI_RAID_BOSS_DEFEATED" },
   floorClear = { "IG_QUEST_LIST_COMPLETE", "questComplete" },
@@ -71,7 +74,10 @@ local ALIAS = {
 }
 
 -- Minimum seconds between two plays of the same key (swap ticks during a fast flick).
-local THROTTLE = { swap = 0.035, hit = 0.05, timerWarn = 0.5 }
+-- victory and defeat: a run's end asks for its sound from the battle banner and again from the Results screen
+-- (and Maraudon's redemption plays the jingle just before the boss falls). The PvP win jingle runs about six
+-- seconds, so a second request inside that window would only layer it over itself.
+local THROTTLE = { swap = 0.035, hit = 0.05, timerWarn = 0.5, victory = 8, defeat = 8 }
 local lastPlayed = {}
 
 local function enabled()
@@ -139,7 +145,7 @@ end
 function Sound.Play(key, n)
   if not key or not enabled() then return end
   local gap = THROTTLE[key]
-  if gap then
+  if gap and GetTime then
     local t = now()
     if lastPlayed[key] and t - lastPlayed[key] < gap then return end
     lastPlayed[key] = t

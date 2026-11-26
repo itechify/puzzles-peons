@@ -95,6 +95,33 @@ T.test("the roll follows the shown rates", function()
   T.eq(r, 3); T.eq(a.state, b.state)
 end)
 
+-- Playtest report: "duplicates multiple times" (a Black Whelp twice in a row in five draws). The creatures of a
+-- rarity come up evenly (a chi-squared bound), and one draw does not lean towards the creature before it: the
+-- back-to-back repeat rate is what independent draws give (sum of each creature's share squared), from the time
+-- seed the draw screen passes. Measured at 200,000 draws on four seeds: 1.84 to 1.90% against 1.92%.
+T.test("draws are even within a rarity and independent of the draw before", function()
+  local pool = Draws.pool()
+  local rng = RNG.new(1795662228)
+  local N, byKey, byRarity, prev, repeats = 60000, {}, {}, nil, 0
+  for _ = 1, N do
+    local key, rarity = Draws._roll(pool, rng, nil)
+    byKey[key] = (byKey[key] or 0) + 1
+    byRarity[rarity] = (byRarity[rarity] or 0) + 1
+    if key == prev then repeats = repeats + 1 end
+    prev = key
+  end
+  local chi, expectRepeat = 0, 0
+  for _, entry in ipairs(pool.list) do
+    local exp = byRarity[entry.rarity] / #pool.byRarity[entry.rarity]
+    chi = chi + ((byKey[entry.key] or 0) - exp) ^ 2 / exp
+    expectRepeat = expectRepeat + entry.rate * entry.rate
+  end
+  -- df = creatures - rarities; the 99.9% point of chi-squared is about df + 4.5 * sqrt(2 * df).
+  local df = #pool.list - #pool.rarities
+  T.ok(chi < df + 4.5 * math.sqrt(2 * df), string.format("chi-squared %.1f, df %d", chi, df))
+  T.near(repeats / (N - 1), expectRepeat, 0.004, "back-to-back repeats")
+end)
+
 ------------------------------------------------------------------------ a draw
 
 T.test("a draw spends 5 Candles, recruits the creature and saves the generator", function()
