@@ -5,9 +5,10 @@ local ADDON, ns = ...
 --   ns.TournamentPools    trash themes: { key, name, pool = { enemy keys } }. A week takes two of them.
 --   ns.TournamentElites   the floor 3 elite, one a week.
 --   ns.TournamentBosses   the last floor's boss, one a week.
---   ns.TournamentRules    the team rules, one a week: "open" (no rule) or a Progression.RESTRICTIONS id. "open" is listed
---                         twice, so a free week comes one week in three. One family is left out (wave 10, the lead's
---                         call): its weeks won S grades 5% of the time against 13% in open weeks (DESIGN.md).
+--   ns.TournamentRules    the team rules, one a week: "open" (no rule) or a Progression.RESTRICTIONS id, each a week in
+--                         three. One family left at wave 10 and No Frost and No Shadow at #95 (the lead's calls): on the
+--                         same ten weeks their S grades came 4 to 6% of the time against 12% in open weeks; No Fire and No
+--                         healers stay at 12 and 11% (DESIGN.md "Ranking Tournaments").
 --   ns.TournamentShape    each floor's enemy strength. Every enemy is reshaped to these numbers when it spawns (Core/Tournament
 --                         .shape): a pool enemy keeps its share of its pool's average HP and ATK, an elite or boss gets the floor's
 --                         own numbers. So an Elwynn wolf and a Shadowfang worg hit about as hard in this dungeon, and a week's
@@ -45,10 +46,7 @@ ns.TournamentBosses = { "hogger", "foe_reaper_4000", "bazzalan", "taragaman_the_
 -- name: the short label on the card and the board. text: the full rule, as the Restricted medals word it.
 ns.TournamentRules = {
   { id = "open", name = "Any team", text = "Any team may enter." },
-  { id = "open", name = "Any team", text = "Any team may enter." },
   { id = "noFire", name = "No Fire", text = "No Fire creatures (main or sub attribute, helper included)." },
-  { id = "noFrost", name = "No Frost", text = "No Frost creatures (main or sub attribute, helper included)." },
-  { id = "noShadow", name = "No Shadow", text = "No Shadow creatures (main or sub attribute, helper included)." },
   { id = "noHealers", name = "No healers", text = "No healers: no creature whose active heals (helper included)." },
 }
 
