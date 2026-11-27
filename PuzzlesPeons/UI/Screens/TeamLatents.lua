@@ -176,5 +176,6 @@ function ns.LatentsUI.create(parent)
 
   function f:Open(uid) self.uid = uid; self.message:Clear(); self:Refresh(); if D.entry(uid) then self:Show() end end
   f:SetScript("OnClick", function() f:Hide() end)
+  ns.UI.PushOverlay(function() f:Hide() end, f) -- Esc closes it first (MainFrame's overlay stack)
   f:Hide(); return f
 end

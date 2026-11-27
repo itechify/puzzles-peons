@@ -156,6 +156,7 @@ function ns.Screens.teamRelease(parent)
   end
 
   panel:SetScript("OnClick", function() panel:Hide() end)
+  ns.UI.PushOverlay(function() panel:Hide() end, panel) -- Esc closes it first (MainFrame's overlay stack)
   panel:Hide()
   return panel
 end

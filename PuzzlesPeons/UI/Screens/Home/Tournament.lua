@@ -422,6 +422,7 @@ local function createPanel(screen)
     box.rows[i] = row
   end
   p:Hide()
+  UI.PushOverlay(function() screen:CloseTournament() end, p) -- Esc closes it first (MainFrame's overlay stack)
   return p
 end
 

@@ -7,7 +7,7 @@ cd "$root"
 if [ -x "_scratch/lua/luac5.1.exe" ]; then luac="_scratch/lua/luac5.1.exe"; else luac="luac5.1"; fi
 
 status=0
-allowed='^(PuzzlesPeonsDB|SLASH_PUZZLESPEONS[0-9]+|PuzzlesPeons_[A-Za-z]+|PuzzlesPeonsFrame[A-Za-z]*)$'
+allowed='^(PuzzlesPeonsDB|SLASH_PUZZLESPEONS[0-9]+|PuzzlesPeons_[A-Za-z]+|PuzzlesPeonsFrame[A-Za-z]*|BINDING_HEADER_PUZZLESPEONS|BINDING_NAME_PUZZLESPEONS_TOGGLE)$'
 while IFS= read -r -d '' f; do
   if ! "$luac" -p "$f"; then status=1; continue; fi
   # SETGLOBAL in the listing = an assignment to a global.

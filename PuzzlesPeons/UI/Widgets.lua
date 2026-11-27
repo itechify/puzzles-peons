@@ -995,9 +995,10 @@ local function buildConfirm(host)
     W.HideConfirm()
     if cb then cb() end
   end
-  -- A click on the dimmed area cancels.
+  -- A click on the dimmed area cancels, and so does Esc (MainFrame's overlay stack, 1.0).
   shade:SetScript("OnClick", function() shade.cancel.onClick() end)
   shade:Hide()
+  if UI.PushOverlay then UI.PushOverlay(function() shade.cancel.onClick() end, shade) end
   return shade
 end
 
