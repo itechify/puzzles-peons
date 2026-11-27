@@ -114,11 +114,12 @@ local function battleBusy()
   return false
 end
 
--- #111: the away page and the Innkeeper's Ledger are read first. Both live inside the window, so they count only
--- while it is open (a closed window keeps their own shown flag).
+-- #111: the away page and the Innkeeper's Ledger are read first, and (#120) the finale. They live inside the window, so
+-- they count only while it is open (a closed window keeps their own shown flag).
 local function pageOpen()
   if not (UI.IsShown and UI.IsShown()) then return false end
-  local away, ledger = ns.AwayUI, ns.LedgerUI
+  local away, ledger, finale = ns.AwayUI, ns.LedgerUI, ns.FinaleUI
+  if finale and finale.IsShown and finale.IsShown() then return true end
   if away and away.IsShown and away.IsShown() then return true end
   return (ledger and ledger.IsShown and ledger.IsShown()) and true or false
 end

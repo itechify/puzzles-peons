@@ -23,6 +23,11 @@ local MAX_ROWS = 12 -- #100: the endgame and the tournament make twelve kinds (t
 local ROW_H_TALL = 34 -- #100: past ten rows each row is shorter (still two lines of text), so the page fits the window
 local BUTTON_W = 58
 local LEVEL = 31   -- the Ledger's level and one more: it shows first
+local ROWS_TOP = 58 -- the first row's offset under the title, the subtitle and the rule
+local ROW_H_MIN = 30 -- two lines of text and a little air: rows never get shorter than this to fit the window
+local NOTE_H = 15   -- #120: one line of the release notes
+local SUB = "What has opened since you last played."
+local SUB_NONE = "You have tried everything that is open." -- #120: the release notes alone
 
 -- What each line's button says and does. A line without an action has no button.
 local ACTIONS = {
@@ -98,11 +103,27 @@ local function create()
   f.panel = p
   p.title = W.Text(p, "header", "While you were away", "goldBright")
   p.title:SetPoint("TOPLEFT", 14, -12)
-  p.sub = W.Text(p, "small", "What has opened since you last played.", "text")
+  p.sub = W.Text(p, "small", SUB, "text")
   p.sub:SetPoint("TOPLEFT", p.title, "BOTTOMLEFT", 0, -3)
   p.rule = W.Line(p, "gold", 0.6)
   p.rule:SetPoint("TOPLEFT", 14, -50)
   p.rule:SetPoint("TOPRIGHT", -14, -50)
+  -- #120: the release notes (Content/Changelog.lua's top entry) lead the page: "New in 1.0.0:" and up to four lines.
+  p.notesTitle = W.Text(p, "normal", nil, "goldBright")
+  p.notesTitle:SetPoint("TOPLEFT", 14, -ROWS_TOP)
+  p.notes = {}
+  for i = 1, (UI.Data.RELEASE_NOTES_MAX or 4) do
+    local mark = p:CreateTexture(nil, "ARTWORK")
+    mark:SetSize(5, 5)
+    local gold = Theme.colors.gold
+    mark:SetColorTexture(gold[1], gold[2], gold[3], 1)
+    local text = W.Text(p, "small", nil, "text")
+    text:SetJustifyH("LEFT")
+    text:SetWidth(PANEL_W - 28 - 14)
+    if text.SetWordWrap then text:SetWordWrap(false) end
+    mark:SetPoint("RIGHT", text, "LEFT", -5, 0)
+    p.notes[i] = { mark = mark, text = text }
+  end
   p.rows = {}
   for i = 1, MAX_ROWS do
     local row = createRow(p)
@@ -137,14 +158,41 @@ function AW.Lines()
   return ok and type(lines) == "table" and lines or {}
 end
 
--- Opens the page. Returns false when there is nothing to say.
+-- #120: lays out the release notes under the rule; returns the offset the rows start at.
+local function layoutNotes(p, notes)
+  p.notesTitle:SetShown(notes ~= nil)
+  for i, note in ipairs(p.notes) do
+    local s = notes and notes.lines[i]
+    note.text:SetShown(s ~= nil)
+    note.mark:SetShown(s ~= nil)
+    if s then
+      note.text:SetText(s)
+      note.text:ClearAllPoints()
+      note.text:SetPoint("TOPLEFT", 14 + 14, -(ROWS_TOP + 18 + (i - 1) * NOTE_H))
+    end
+  end
+  if not notes then return ROWS_TOP end
+  p.notesTitle:SetText("New in " .. notes.version .. ":")
+  return ROWS_TOP + 18 + #notes.lines * NOTE_H + 10
+end
+
+-- Opens the page. Returns false when there is nothing to say (no lines and no release notes).
 function AW.Show()
   local lines = AW.Lines()
-  if #lines == 0 then return false end
+  local notes = UI.Data.releaseNotes and UI.Data.releaseNotes() or nil
+  if #lines == 0 and not notes then return false end
   local f = frame()
   local p = f.panel
   local n = math.min(#lines, MAX_ROWS)
   local rowH = n > 10 and ROW_H_TALL or ROW_H
+  p.sub:SetText(n > 0 and SUB or SUB_NONE)
+  local top = layoutNotes(p, notes)
+  -- The page fits the window: past its height the rows get shorter, down to ROW_H_MIN.
+  local fixed = top + 4 + 24 + 14
+  local room = (f:GetHeight() > 0 and f:GetHeight() or 660) - 12
+  if n > 0 and fixed + n * (rowH + ROW_GAP) > room then
+    rowH = math.max(ROW_H_MIN, math.floor((room - fixed) / n) - ROW_GAP)
+  end
   for i, row in ipairs(p.rows) do
     local line = lines[i]
     row:SetShown(i <= n)
@@ -152,7 +200,7 @@ function AW.Show()
       row.line = line
       row:SetHeight(rowH)
       row:ClearAllPoints()
-      row:SetPoint("TOPLEFT", 14, -58 - (i - 1) * (rowH + ROW_GAP))
+      row:SetPoint("TOPLEFT", 14, -top - (i - 1) * (rowH + ROW_GAP))
       row.icon:SetTexture(lineIcon(line))
       row.text:SetText(line.text)
       row.text:SetHeight(W.TextHeight(row.text, 2))
@@ -164,7 +212,12 @@ function AW.Show()
       end
     end
   end
-  p:SetHeight(58 + n * (rowH + ROW_GAP) + 4 + 24 + 14)
+  local height = fixed + n * (rowH + ROW_GAP)
+  p:SetHeight(height)
+  -- Centred a little high, as before, unless the page needs the room.
+  local spare = ((f:GetHeight() > 0 and f:GetHeight() or 660) - height) / 2
+  p:ClearAllPoints()
+  p:SetPoint("CENTER", 0, math.max(0, math.min(18, spare - 6)))
   -- The systems this page names are introduced here: their one-time hints are spent.
   if UI.Data.featureIntroduced then
     for _, line in ipairs(lines) do UI.Data.featureIntroduced(line.id) end
@@ -177,6 +230,8 @@ function AW.Show()
     prof.tutorial["away_" .. ns.Onboarding.CAPS_AWAY] = true
   end
   W.Tooltip.Hide()
+  -- 1.0 (T1): Esc closes the top panel first. The stack's functions are no-ops until the Esc ticket fills them in.
+  if not f:IsShown() and UI.PushOverlay then UI.PushOverlay(AW.Close) end
   f:Show()
   return true
 end
@@ -186,6 +241,7 @@ function AW.Close()
   if not (f and f:IsShown()) then return end
   W.Tooltip.Hide()
   f:Hide()
+  if UI.PopOverlay then UI.PopOverlay(AW.Close) end
   -- The Ledger waited for this page.
   if UI.current == "home" and ns.LedgerUI then
     W.Safe(function()
@@ -198,7 +254,10 @@ end
 function AW.Follow(line)
   if not line then return end
   local f = AW.frame
-  if f then f:Hide() end
+  if f and f:IsShown() then
+    f:Hide()
+    if UI.PopOverlay then UI.PopOverlay(AW.Close) end
+  end
   W.Tooltip.Hide()
   local a = line.action
   if a == "bounties" or a == "feats" then
@@ -234,6 +293,9 @@ end
 -- Home's first show: opens the page once per Onboarding.AWAY for an established save. A new save (nothing cleared yet)
 -- is marked seen without a page: there is nothing it has missed. Returns true when the page opened.
 function AW.Check()
+  -- #120: the finale comes first, once, on a save that cleared the chain; this page waits for it to close
+  -- (UI/Finale.lua FN.Close calls this again). It has its own AUTO switch.
+  if ns.FinaleUI and ns.FinaleUI.Check and ns.FinaleUI.Check() then return true end
   if not AW.AUTO then return false end
   local O, p = ns.Onboarding, UI.Data.profile()
   if not (O and p and p.starter) then return false end
