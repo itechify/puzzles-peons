@@ -64,3 +64,29 @@ T.test("#105: Celebras evolves at level 45 with the Scepter of Celebras from Mar
   T.eq(p.items.scepter_of_celebras, 0); T.eq(p.items.gemshard_heart, 1)
   T.eq(p.gold, gold - 4000)
 end)
+
+T.test("#105: a save that cleared Maraudon before the Scepter existed gets it on its next normal win, once", function()
+  local db = Game.init(nil)
+  Game.chooseStarter(db, "kobold")
+  db.profile.tutorial.drag = true
+  local p = db.profile
+  -- A wave 10 save: Maraudon cleared (both its first clear and its Gemshard Heart behind it), no Scepter.
+  p.dungeons.maraudon = { unlocked = true, clears = 0 }
+  Stages.markCleared(p.dungeons.maraudon, "maraudon")
+  assert(Game.startRun(db, "maraudon", 201))
+  Game._finishRun(db, "victory", {})
+  p.items.scepter_of_celebras, p.items.gemshard_heart = nil, 0
+  -- Loading does not pay it (repair never grants rewards).
+  Profile.repair(p)
+  T.eq(p.items.scepter_of_celebras, nil)
+  -- The next normal win does.
+  assert(Game.startRun(db, "maraudon", 202))
+  Game._finishRun(db, "victory", {})
+  T.eq(p.items.scepter_of_celebras, 1)
+  T.eq(p.items.gemshard_heart, 0)
+  -- Spent on the evolution it is 0, and later wins do not pay it again.
+  p.items.scepter_of_celebras = 0
+  assert(Game.startRun(db, "maraudon", 203))
+  Game._finishRun(db, "victory", {})
+  T.eq(p.items.scepter_of_celebras, 0)
+end)

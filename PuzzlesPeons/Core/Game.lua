@@ -394,6 +394,12 @@ local function finishRun(db, result, events, opts)
     local items = {}
     if rw.trophy and firstClear then items[#items + 1] = rw.trophy end
     if rw.trophy2 and firstClear then items[#items + 1] = rw.trophy2 end -- #85: the Scarlet Cathedral pays two
+    -- #105 (wave 11): Maraudon's second trophy, the Scepter of Celebras, is new. A save that cleared Maraudon before it
+    -- existed gets it on its next normal Maraudon win instead. nil means never paid; spending it on the evolution leaves
+    -- 0, so this pays once.
+    if rw.trophy2 == "scepter_of_celebras" and not firstClear and not heroic and p.items.scepter_of_celebras == nil then
+      items[#items + 1] = rw.trophy2
+    end
     for _, it in ipairs(type(earned.items) == "table" and earned.items or {}) do items[#items + 1] = it end
     -- #73: a holiday event's gift on every win (Core/Events.lua, its own stream): gold, or an item granted below.
     local gift = run.event and ns.Events and ns.Events.rollGift(run) or nil
