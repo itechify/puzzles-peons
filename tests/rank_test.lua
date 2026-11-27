@@ -210,3 +210,63 @@ T.test("the rank milestones pay the 11 one-time Candles DESIGN.md counts", funct
   T.eq(tonumber(text:match("hold (%d+) Candles once")),
     71 + 19 + 10 + 10 + 35 + 20 + 20 + 21 + ns.Daily.oneTimeCandles() + ns.Feats.candleTotal() + ns.Zones.oneTimeCandles()) -- #92: 21
 end)
+
+------------------------------------------------------------------------ #100: the welcome-back grant carries its time
+
+-- A save from before the rank record, whose Candle ledger last saw a clock 14 days before this login.
+local function welcomeSave()
+  local db, p = profile()
+  p.adventurerRank = nil
+  p.dungeons.elwynn.clears = 100
+  p.dungeons.westfall = { clears = 1 }
+  local old = NOW - 14 * 24 * HOUR
+  E.grantMilestone(p, "feat", 1, "old", old) -- an older earning: its time is the ledger's clock
+  return db, p, old
+end
+
+local function welcomeEntry(db)
+  for _, entry in ipairs(E.summary(db).log) do
+    if entry.source == "rankWelcome" then return entry end
+  end
+end
+
+T.test("#100: the welcome-back Candles are stamped with the first login's time, not the ledger's last clock", function()
+  local db, p, old = welcomeSave()
+  db = G.init(db)
+  local entry = welcomeEntry(db)
+  T.ok(entry and entry.amount > 0, "the welcome grant is paid")
+  T.eq(entry.t, old, "paid before the session has a clock: the ledger's last time")
+  T.ok(p.adventurerRank.stamp ~= nil, "the rank record keeps the entry to stamp")
+  R.login(db, NOW) -- no awaySince: the stamp does not wait for the Rested check
+  T.eq(welcomeEntry(db).t, NOW + 0.0)
+  T.eq(p.adventurerRank.stamp, nil, "stamped once")
+  T.eq(ns.Describe.currencyLines(E.summary(db, NOW), NOW)[3].text, "Recent (latest " .. ns.Describe.ago(NOW, NOW) .. ")")
+  -- A later login leaves it as it was.
+  R.login(db, NOW + 5 * HOUR)
+  T.eq(welcomeEntry(db).t, NOW + 0.0)
+  -- The other entries keep their own times.
+  local feat
+  for _, e in ipairs(E.summary(db).log) do if e.source == "feat" then feat = e end end
+  T.eq(feat.t, old)
+end)
+
+T.test("#100: the stamp survives a reload without a clock, and a bad or missing entry is dropped quietly", function()
+  local db = welcomeSave()
+  db = G.init(db)
+  R.login(db, nil)
+  db = G.init(db) -- a reload before any clocked login: paid once, the marker kept
+  local n = 0
+  for _, e in ipairs(E.summary(db).log) do if e.source == "rankWelcome" then n = n + 1 end end
+  T.eq(n, 1)
+  T.ok(db.profile.adventurerRank.stamp ~= nil)
+  R.login(db, NOW)
+  T.eq(welcomeEntry(db).t, NOW + 0.0)
+  -- A marker whose entry has left the ledger, or a broken one, changes nothing and is cleared.
+  db.profile.adventurerRank.stamp = 999999
+  R.login(db, NOW + HOUR)
+  T.eq(db.profile.adventurerRank.stamp, nil)
+  T.eq(welcomeEntry(db).t, NOW + 0.0)
+  db.profile.adventurerRank.stamp = "x"
+  db = G.init(db)
+  T.eq(db.profile.adventurerRank.stamp, nil)
+end)

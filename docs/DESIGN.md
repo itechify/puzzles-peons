@@ -156,7 +156,8 @@ One goal on Home, from one ordered table (`Core/Goals.lua`, `Goals.ORDER`). The 
 4. **spend**: Candles enough for a draw, Idols with a locked awakening on the team, or a limit break the team can pay
    for now (wave 8). Plus points never show here: they have room for a long time and would bury the medals and the contract.
 5. **daily**: today's daily is open and its first win, a Candle, is still to come.
-6. **medal**, 7. **grade** (the Proving Grounds' next rank), 8. **contract**, 9. **collection**.
+6. **medal**, 7. **grade** (the Proving Grounds' next grade; #99: the line says "reach grade A", the word the tournament
+   uses), 8. **contract**, 9. **collection**. #99 adds forms, heroic, tournament and build after the chain (below).
 
 While the chain has a frontier, 4 to 9 never show: the line is the stage, with one exception, the behind goal.
 
@@ -179,6 +180,45 @@ Gnomeregan's main stage, which opens nothing new, so #81's frontier (the stage, 
 nothing there and the line shows a medal. The model applies the rule to its own chain stage. Up to 10 more left the chain after
 a loss (the model waits half a level, the line says the stage), and 124 to 221 came after the chain was done. #86 extends
 the Next line's frontier to the final main stage, so Uldaman gets the same level and replay advice as the other dungeons.
+
+**How many wins are left (#99).** The behind goal says how far the climb is: "Next: Replay Scarlet Cathedral for XP: about
+18 more wins until The Troll Graveyard (level 41)." The count (`Goals.winsLeft`) is the replays the line itself will ask for:
+wins until the team's rounded average is a level under the stage (where `Goals.farBehind` lets go), each paying the repeat XP
+of the stage `Goals.replayStage` names at the team's level then, so a better stage opening on the way is counted too. It
+runs on a copy of each member's level, XP and cap. Base XP only: Rested XP and a Train level bought from the replays' gold
+can make it fewer, hence "about". When caps keep the average short within `Goals.WINS_MAX` (300) wins, the goal keeps the
+old sentence ("your team is level 39 and The Troll Graveyard asks for level 41"). The count is what the line asks, not wins
+to the stage's own level: a flat level-39 team on the Cathedral (2,820 XP a win) needs 35 wins to reach 41 and 18 to reach
+40, where the line goes back to the stage. The goal's choice of stage and the rule that shows it do not change.
+
+**After the chain (#99).** Once every chain dungeon's main stage is cleared (`Goals.chainDone`; the Proving Grounds is not
+part of the chain), three sources lead with things a finished player can do now. Each one checks the chain itself and
+goes quiet once obeyed. The order is prepare, evolve, frontier, **forms**, spend, daily, **heroic**, **tournament**, medal,
+grade, contract, collection.
+- **forms** (ahead of spend, whose limit break buried it): the cheapest evolution anywhere in the collection, the bench
+  too, into a form no collection entry has yet, when its level, trophy and gold are there now: "Evolve Defias Pillager into
+  Defias Overseer for 1,500 gold: a new form." (The trophy, when one is needed, is in the bag already.) A spare copy of an owned form is no goal. A click opens
+  Team with that creature selected.
+- **heroic**: the first Heroic in chain order the team is within a level of whose weekly Candle key (`heroic:<dungeon>`,
+  written when the win pays) is not written this week: "Heroic Elwynn Forest: win it this week for 2 Candles." Quiet
+  without a clock. A click starts the Heroic run, the helper question first.
+- **tournament**: the Ranking Tournament is open, the player has no score this week, and the active team (no helper)
+  meets this week's rule: "Ranking Tournament: your team fits this week's rule (No Fire). Play it for a grade and
+  Candles." In an open week: "any team may enter this week." A click opens the tournament panel. The source reads
+  `profile.tournament` and never creates it.
+- **medal**, after the chain: a Restricted medal is a goal only when a saved team meets its rule (`Goals.restrictedTeam`,
+  `Game.restrictedCheck` without a helper, the active team first). When that team is not the active one the line names it:
+  "... Team 3 qualifies." Swift medals are said as before.
+- **build** (after grade, before the contract, which always has something to say): the first Restricted medal no saved
+  team meets, as the team to build: "Build a team with no Fire creatures for the Restricted medal in Elwynn Forest." A
+  click lights the medal, whose tooltip says which teams qualify.
+Before the chain is done, medal behaves as it always did and build is quiet.
+
+**Short forms (#99).** A late save fills Home, so the Next line usually has one line and shows its short form (the tooltip
+keeps the full sentence). The short forms keep what #99 adds: "Replay Scarlet Cathedral: about 33 more wins." ("for XP"
+makes way for the count), "Elwynn Forest medal Restricted: Team 4 qualifies.", "Build a team for the Restricted medal in
+Elwynn Forest.", "Evolve Kobold Miner: a new form.", "Win Heroic Scarlet Armory this week.", "Play this week's Ranking
+Tournament." The longest of each fits one line (`endgame99`).
 
 Before wave 8, #83's curve left a new team at level 7 in front of Ragefire Chasm (recommended 9) and a Train level cost
 1,675 against 565 to 965 gold in hand: the wave 8 integration walkthrough lost Ragefire's last stage 10 times in a row,
@@ -203,7 +243,34 @@ save is marked seen at its first Home without the page. The systems it names giv
 
 Wave 8: a save migrated to v13 opens the page on "Level caps rose: 2-star to 30, 3-star to 40, and a new 4-star tier
 reaches 50." (built from `ns.RarityCap`; its Open button goes to Team). A save born on v13 never gets that line. The
-same migration gives the save one Rested run as a welcome back.
+same migration gives the save Rested runs as a welcome back (all three since #100).
+
+### While you were away, wave 10 (#100)
+
+The second whole-game review opened a save the wave 9 build made at Uldaman with the wave 10 build and got no page, no
+toast and no dot: `Onboarding.AWAY` was still `"wave8"`. It is `"wave10"` now, and three lines lead the page, each only
+when it applies to the save:
+
+- Endgame (`Onboarding.ENDGAME`: Zul'Farrak, Maraudon, the Sunken Temple, Blackrock Depths): the ones open and not
+  cleared, and the next locked one with a count of the rest ("Endgame: Zul'Farrak is open. Maraudon and 2 more follow.").
+  With none open: "4 endgame dungeons past Uldaman: ...". None once all four are cleared. These four leave the generic
+  "New dungeons" line. Show points at the first open one (else the first locked one).
+- The Ranking Tournament, until the save has a score (a best, last week's result or a win). Open goes to its panel.
+  While it is locked the line names its gate and has no button.
+- The holidays: how many a year (`#ns.EventOrder`, nine) and the one live now by its full title ("On now: Feast of
+  Winter Veil."), whose Open goes to its panel; on a date with none live, the next one and how many days away ("Next:
+  Lunar Festival, in 28 days."); with no clock, the count alone. It replaces the old event line.
+
+The caps line keeps its own id (`Onboarding.CAPS_AWAY`, wave 8): a save that never saw the wave 8 page (the first review's
+v8 veteran) still leads with it, once. The page that tells it marks `caps_wave10` (Settings' What's new keeps it) and
+`away_wave8` (the next update's page does not lead with it). A save that saw the wave 8 page never gets it again.
+The page holds twelve rows; past ten each row is 34 high instead of 40 so the page fits the window.
+
+Also from the review: Home opens on the frontier for every save, the furthest open chain dungeon not cleared (it was the
+first, so a veteran whose chain gained Ragefire Chasm and the Stockade opened on Elwynn); the Next line's dungeon still
+wins, and zones and the scored dungeon are not the chain. The welcome-back Candle grant (`Rank.repair`, paid while the save
+loads, before there is a clock) is stamped with the time of the first login that has one (`Rank.login`), so the Candle
+tooltip no longer says "latest 14d ago" above it.
 
 ### Assists and team badges (#9, #37)
 
@@ -925,7 +992,7 @@ XP (its boss and first-clear XP included), and spends a Rested charge like any o
 moved down to 60, 70 and 80, each to a rank at or below its old one, so the 11 Candles still spread over about 20 hours.
 
 Every 8 hours logged out earns one Rested run, up to three runs after 24 hours. Shorter absences add up. A save migrated
-to v13 (wave 8) gets one Rested run on its first open, once, on top of what it held.
+to v13 (wave 8) gets all three Rested runs on its first open, once (#100; it was one, on top of what it held).
 The next run that pays XP spends one charge for double Rank EXP and 50% more creature XP, rounded down.
 Camp XP is still 30% of the creature XP paid to the team. The blue section of the Home rank bar shows the
 reserve as a share of its three-run cap, drawn in the space after current EXP. Runs can start at any Rested level.
@@ -985,20 +1052,23 @@ Awakening before), the material its first limit break needs, so a player who rea
 
 ## Recruit draws (what Candles buy, 1)
 
-A draw costs **5 Candles** (`Economy.PRICE.draw`) and adds one random creature from a fixed pool. The Recruit screen
+A draw costs **5 Candles** (`Economy.PRICE.draw`) and adds one random creature from the pool. The Recruit screen
 has its own button in the nav strip, and a click on the Candle balance in the title bar opens it too. Its Draw tab is
-Gizzik's Prize-o-Matic (below). "Pool and rates" lists the whole pool with every creature's rate before anything is spent,
-and the list is built by the same function the roll uses (`Draws.pool`), so the odds on screen are the odds.
+Gizzik's Prize-o-Matic (below). "Pool and rates" lists the player's pool with every creature's rate before anything is
+spent, and the list is built by the same function the roll uses (`Draws.pool(profile)`), so the odds on screen are the odds.
 
-**The pool** is every creature some enemy can drop, of 2 stars or more, in its base form: 27 today (19 two-star, 8
-three-star bosses; the Molten Elemental and the Defias Insurgent joined with #69), from every dungeon whether or not it is open yet. Left out:
+**The pool** is every creature some enemy can drop, of 2 stars or more, in its base form: 57 today (42 two-star, 15
+three-star bosses), from every dungeon whether or not it is open yet (#106 tried a pool that grows with progress and
+reverted it, below). Left out:
 - 1-star creatures. They drop at 12 to 15% per enemy in the first two dungeons, so an hour's Candles would be wasted on one.
 - Starter-only creatures and the seventeen contract-only ones (`contractOnly`, in `Content/Creatures.lua` and `Content/ActiveFx.lua`). Contracts
   are how those are earned, and a draw must not make the contract board pointless.
 - Evolved forms (evolution is their source) and the retired Mine Skeleton.
 
-**Rates.** A draw is a 3-star 10% of the time and a 2-star 90%, and creatures of one rarity share that equally: 1.25%
-for each 3-star and 5.29% for each 2-star today. The screen shows them to two decimals.
+**Rates.** A draw is a 3-star 10% of the time and a 2-star 90%. The creature is then picked evenly among the player's
+unowned creatures of that rarity, or among all of them once every one is owned (#106, below), so a row's rate is its
+rarity's share over those candidates and an owned creature reads 0% while its rarity has an unowned one. The screen shows
+them to two decimals.
 
 The list names every creature in the pool, including ones the Creature Book still shows as "???": the odds cannot be
 shown without the names. The Book is not changed by looking; a row's tooltip points to the Book only for a creature the
@@ -1019,6 +1089,28 @@ draw takes a seed. A refused draw (not enough Candles) spends nothing and draws 
 a run's generator, so it can be made during a run without changing it.
 
 There is no ten-draw: at about 5 Candles an hour a player rarely holds 50.
+
+### Draws prefer what you lack (#106)
+
+The second whole-game review found the pool empty early: the economy model owned all 42 two-stars by draw 23 to 28 (hours
+5 to 7) and every 3-star by hour 10, and from hour 6 on every draw was a duplicate in all twelve runs. By then a
+duplicate's skill level or material is worth little.
+
+**Prefer unowned.** The rarity roll and the pity are unchanged. The creature is picked evenly among the unowned creatures
+of the rolled rarity (by creature line, the duplicate test of `Profile.recruit`), or among all of them once none is left.
+Every draw still takes two random numbers, so the generator's stream does not depend on what the player owns.
+`Draws.pool(profile)` gives the player's odds and "Pool and rates" lists them; an owned creature reads 0% while its rarity
+has an unowned one. This was the user's playtest proposal; the PAD research (`docs/research/pad_progression.md`) has no
+duplicate protection to compare it with. What a complete pool pays stays as it is: a duplicate can be released for
+Commendations, which buy from the Quartermaster (PAD's Monster Points, `pad_progression.md` 1.6). Contracts and the
+Quartermaster's stock recruits keep their own lists; neither reads `Draws.pool`.
+
+**A pool that grows with progress: tried and reverted.** The decision also had a dungeon's recruits join the pool when the
+dungeon opens (PAD's egg machines gated by rank, `pad_progression.md` 1.4), which would have kept Celebras out of the first
+hour. It failed #106's acceptance gate (every milestone through Uldaman in band, or no further out than at the base): a new
+player's pool is Elwynn's Hogger and Murloc Forager, so every seed's first 3-star was Hogger, whose 4-star form comes at
+level 12, and the early chain ran ahead. The numbers are in "#105 and #106: the draw and the endgame's hours" below. It is
+commit 0907884, reverted in its own commit, so it can be brought back with a fix for the early chain.
 
 ### Gizzik's Prize-o-Matic (the draw, as presented; #55)
 
@@ -3553,7 +3645,7 @@ Gizlock with Rotgrip, and Princess Theradras.
 | Sandfury Witch Doctor (2 stars, Nature/Shadow; *Healing Ward*: heal 20% and 3 Heal orbs; *Voodoo Rites*: Nature HP x1.2, RCV x1.25, ATK x1.35) | 15%, on the stairs and in The Sacred Pool | |
 | Gahz'rilla (3 stars, Frost/Nature, Beast; *Freeze Solid*: delay 1 and 4 Frost orbs; *Pool Terror*: Beast HP x1.25, ATK x1.6) | the Mallet's floor (The Sacred Pool, the main stage) | the Mallet of Zul'Farrak, level 42, 3,400 gold: **Gahz'rilla, Sacred Hydra** (4 stars; *Hydra Storm*; *Sacred Hydra*: Beast HP x1.3, ATK x2, x2.6 at 5+ combos) |
 | Celebrian Dryad (2 stars, Holy/Nature, Beast; *Moonfire*: a x3 Holy strike and 3 Holy orbs; *Grove Ward*: Holy HP x1.2, ATK x1.5) | 15%, The Wicked Grotto, Earth Song Falls and Razorlash's floor | |
-| Celebras the Redeemed (3 stars, Nature/Holy, Elemental; *Cleansing Waters*: cleanse and heal 25%; *Redeemed Grove*: Nature HP x1.35, RCV x1.4) | Celebras the Cursed (The Wicked Grotto, the main stage) | |
+| Celebras the Redeemed (3 stars, Nature/Holy, Elemental; *Cleansing Waters*: cleanse and heal 25%; *Redeemed Grove*: Nature HP x1.35, RCV x1.4) | Celebras the Cursed (The Wicked Grotto, the main stage) | #105 (wave 11): level 45 (held at the 3-star cap of 40, as Theradras's is), the Scepter of Celebras (Maraudon's second first-clear trophy) and 4,000 gold: **Celebras, Keeper of the Grove** (4 stars, his base's stats x1.6, Enhanced Nature Orbs added; *Clear Waters*: cleanse and heal 30%, cooldown 5; *Clean Falls*: Elemental HP x1.35, RCV x1.4, ATK x2, x2.6 at 5 combos). See "#105 and #106" |
 | Princess Theradras (3 stars, Nature/Holy, Elemental; *Boulder*: a x5 Nature strike and 4 Nature orbs; *Earthen Kin*: Elemental HP x1.25, ATK x1.6) | Maraudon's last floor | the Gemshard Heart, level 45, 4,000 gold: **Theradras, Stone Queen** (4 stars; *Earthen Wrath*; *Stone Queen*: Elemental HP x1.35, ATK x2, x2.6 at 5+ combos) |
 
 Every leader is family- or colour-scoped, so each lead and helper pair stays under the x8 cap's check (`tests/balance_test.lua`).
@@ -3863,7 +3955,7 @@ B, the elite with theme A, theme B again, and the boss with one add.
   Team (four bodies) is left out, because it would move every score of that week. One family was in #93's rotation and left
   it at the wave 10 merge (the lead's call): its weeks won an S grade 5% of the time against 13% in open weeks, since most
   teams lose most of their members to it. No Frost and No Shadow left at #95 for the same reason (below).
-- A run carries its week (`run.tournament = { week, rule }`). `Stages.ofRun` reinstalls that week's floors, so a run that
+- A run carries its week (`run.tournament = { week, rule, draw }`). `Stages.ofRun` reinstalls that week's floors, so a run that
   crosses the reset, or resumes after a `/reload` in the next week, plays and scores the dungeon it began.
 
 **The score** is `Ranked.parts`, the Proving Grounds' four parts unchanged: 40 a turn under 24, 80 a combo in the best move up to
@@ -3892,14 +3984,49 @@ per-sender rate limit. They follow the helper transport's rules (#39, #61; `Help
 transports, nothing in combat or under chat lockdown, throttled sends retried, and whispers only to and from WoW or Puzzles
 friends who are online.
 
-- Wire: `S:1:<week>:<score>:<extra>` (a best score; extra `c<n>` = Champion weeks, display only) and `Q:1:<week>` (please send
-  yours). Your score goes to the guild and to online friends when it changes and at login. A request goes out at login and
+- Wire: `S:<v>:<week>:<score>:<extra>` (a best score; extra `c<n>` = Champion weeks, display only) and `Q:<v>:<week>` (please
+  send yours). `<v>` is 1, or 2 from week 2972 (#101, below). Your score goes to the guild and to online friends when it changes and at login. A request goes out at login and
   when the panel opens (at most once a minute). A guildmate's request is answered after a short delay, a friend's by whisper.
 - What is read is checked like a helper record. The sender's name is display text only, one message a second per sender, own
   messages dropped, the week must be the receiver's, and the score a whole number from 0 to 2,400. The grade is never read from
   the wire. A lower score from someone already on the board is an old message and changes nothing. The board keeps 50 names,
   and once it is full a score below the lowest is not filed.
 - The board is saved (`profile.tournament.board`), so it survives a `/reload` and a relog, and it is cleared when the week rolls over.
+
+**The rule and boss draw from week 2972 (#101).** The first draw took the rule and the boss from each week's own seed, and
+neighbouring weeks' seeds sit close together. A week repeated the week before's rule 74% of the time (chance is 33%) and its
+boss 30% (7%). The coming year had 23 to 27 No Fire weeks of 52, six in a row from Dec 22 to Feb 2, and those weeks bar the
+all-Fire Kobold squad. From week 2972 (it starts Tuesday 2026-12-15 15:00 UTC; `Tournament.DRAW_FROM`, one constant) the rule
+and the boss come from shuffled blocks (`Tournament.drawn`):
+
+- The weeks from 2972 split into blocks of three for the rules and fifteen for the bosses. Each block is a shuffle of the whole
+  list from the block's own seed, so each rule takes exactly one week in three and each boss one week in fifteen. When a block
+  would open with the entry the block before ends on, its first two swap. The swap never moves a block's last entry, so a week
+  needs only its own block's seed and the one before's; nothing walks from 2972. Block 0 checks against week 2971's first draw.
+- The themes, elite and boss add still come from the week's own seed, so only the rule and the boss change.
+- Over 520 weeks no rule or boss repeats the week before's, and each rule takes 33%. No Fire is never two weeks in a row.
+
+**Mixed versions (#101).** Every client derives the week's dungeon from the week number, so guildmates agree only if they run
+the same draw. The plan is a cutover week plus the wire version:
+- Before week 2972 the new build makes the first draw exactly (`tests/tournament_draw_test.lua` runs a frozen copy of the old
+  code beside the new one over the 520 weeks before it). Old and new clients build the same dungeon and send `S:1`/`Q:1`, so
+  their boards are shared as before.
+- From week 2972 a message carries version 2 (`Tournament.wireVersion(week)`). An old client reads version 1 only, so it drops
+  every new client's message for those weeks. A new client drops a version 1 message for those weeks, since its sender
+  played the old draw's dungeon. Old and new clients keep separate boards from then on, and no board mixes scores from two
+  dungeons. The format is unchanged apart from the number, so the old client's own version check is what keeps it out.
+- A save from an old client can hold a week from 2972 on: its best and board were scored in the old draw's dungeon. New records
+  carry `draw = 2` (`profile.tournament.draw`, optional, no save bump). Load repair drops the best, grade and board of a record
+  without it for such a week. The grades it paid stay paid, so nothing pays twice, and it is never sent. A run started by an
+  old client in such a week (`run.tournament` without `draw`) finishes but is not scored ("not scored. The addon updated
+  during this run").
+- Moving the cutover means changing `DRAW_FROM`. The test pins it to 2972, so a move has to update the test too.
+
+**When the team breaks the rule (#101).** The panel adds a row under the rule line: "Needs: no Fire creature, helper
+included." and a button. If a saved team meets the rule with the same helper, the button reads "Use Team 2" and switches to it
+(`D.switchTeam`). If no saved team meets it, "Build a team" opens Team. If only the borrowed helper breaks the rule, "Change
+helper" opens the helper list. The row pushes the grade chips and the board down, and the board then shows five rows instead
+of six. During a run the row is hidden, since teams cannot change.
 
 **The week's end.** The first look in a new week (Home, a heard score, or a Start) closes the old week: your place on its board
 (one plus the scores above yours) and, with at least five scores on it (yours included) and first place (a tie counts), a
@@ -4053,6 +4180,55 @@ team at 20), on a day inside each window.
 
 They sit with #73's three (97 to 100% and a Kobold 83% on Lake Elune'ara). Children's Week plays shortest, as it should: its stages end in
 4.4 to 9.4 turns against 4.6 to 11.8 for the others.
+
+### Late rewards (#102)
+
+From the second whole-game review (finding 8): a level-47 team cleared the holiday stages (levels 9 to 20) in 3 to 7 moves,
+their recruits joined at level 1, a present held 200 gold for a player with 43,533, the Quartermaster sold Idols to a player
+with every awakening open, and the Tomes panel had nothing to feed once the team hit level 50.
+
+**The Greater tier.** Every holiday has a second tier, the way the dailies have Lesser and Greater. Each event has two
+dungeons (`spec.tiers`): the Lesser (the event as above) and the Greater (`<event dungeon>_greater`, `tier = "greater"`).
+The Greater has the same three stages, enemies and layout, scaled to levels 30, 35 and 40, and opens with a Gnomeregan
+clear (`ns.EventGates.greater`; Gnomeregan's recommended level is 30). It keeps its own stage progress, clears, best turns
+and first-clear XP and gold. Its XP and gold sit a little under the chain's lead-up stages at the same levels.
+
+| Greater stage | Level | Scale (boss) | Floor XP / gold | Boss XP / gold | First clear XP / gold |
+|---|---:|---|---|---|---|
+| First | 30 | 5.0 (4.0) | 115 / 48 | 175 / 135 | 190 / 340 |
+| Second | 35 | 7.0 (5.6) | 140 / 56 | 215 / 160 | 240 / 400 |
+| Last | 40 | 8.0 (6.2) | 165 / 68 | 250 / 205 | 420 / 500 |
+
+- **Candles.** The Greater tier pays none: no yearly Candle and no first-clear Candle. The Lesser tier still holds the
+  year's 36, and `Events.yearCandles` counts only it.
+- **The gift.** Its gold is 5 times the Lesser's (`giftMult`): a Winter Veil present holds 1,000 gold, the elders pay 200
+  a floor. Essences and Idols are unchanged.
+- **The recruit.** The limited recruit won on the Greater tier joins at level 30 (`recruitLevel`), not 1. A duplicate
+  levels nothing (it raises the skill as before), and a Lesser win still joins at level 1.
+- **Home.** The event panel has two tabs over the stage rows, "Lesser Lv 9 to 20" and "Greater Lv 30 to 40" ("Locked"
+  until Gnomeregan). A Greater stage row shows its first clear's gold where the Lesser row shows the year's Candles. The
+  Greater tier plays on the festival's painted stage.
+
+**Balance** (`bash tools/sim/par.sh 30 160 "greater L30|greater L35|greater L40"`). The 81 rows are appended after every
+older row, so the rest of the table is byte-identical. Each stage is played by the chain's team at that level: the L30 stage
+like the Scarlet wings' rows (Gnomeregan's helper), the L35 stage like Razorfen Downs' (the late recruit), the L40 stage
+like Zul'Farrak's (the late recruit, limit-broken), every own member evolved.
+
+| Greater stages (nine events, three squads) | Win % (lowest / mean) | Turns per win |
+|---|---|---|
+| L30 | 100 / 100 | 4.5 to 7.1 |
+| L35 | 90 / 99.1 | 4.4 to 7.9 |
+| L40 | 90 / 98.1 | 6.5 to 10.1 |
+
+The chain at the same levels: the Chapel Graves (L30) 100%, the Gong (L35) 100% and the Bone Pile (L36) 90 to 97%, the
+Basilisk Pit (L40) 100%.
+
+**The Quartermaster's Idol.** The Idol row (`whileLocked` in `Content/Quartermaster.lua`) shows only while some owned
+creature still has a locked awakening. With every awakening open it leaves the list, and it comes back with the next
+creature that has one locked.
+
+**Tomes at the cap.** When the creature in the Tomes panel is at its level cap, a "Feed a bench creature" button turns the
+panel to a creature off the active team that can still take XP (the highest level with room, then the rarest).
 
 ## Wave 10 integration (#91, #92, #93, #94)
 
@@ -4352,3 +4528,335 @@ x1.11) brought the late seeds 0.6 to 2.7 hours earlier (Murloc 3 43.26 to 40.78,
 and the early ones with them (Kobold 4 33.83 to 30.85, out of the band; Murloc 1, 2 and 4 to 29.7 to 30.2; Peon 4 to
 28.65). The Depths runs in band stay at three of twelve, so the tune would only spread the squads further from the band's
 early side. Nothing through Uldaman moved in the trial.
+
+### Review 2: Celebras's form
+
+**Why seed 3 is late in every squad.** The economy model's draws use the seed alone (`SEED * 31 + 7`), so seed 3 of every
+squad draws the same creatures, and its first draw is Celebras the Redeemed. As the first 3-star he takes slot 5 and keeps
+it all game (the model only swaps slot 5 for a higher rarity, and nothing better comes). He was the one 3-star in the draw
+pool with no 4-star form (the other 14 all evolve), one of its weakest attackers (ATK 70 to 210, tied with Rhahk'Zor; only
+Ghamoo-ra is lower) and the only one with no awakening for an attack colour (his orb awakening is Enhanced Heal), so he stays a 3-star capped at 40, then 45 after a 25,200-gold limit break, and never gets the second
+(50,400 gold and 10 Nature essences): the Murloc trace holds him at 45/45 from hour 33 to the end. Seeds 1, 2 and 4 draw
+Wolf Master Nandos, Archaedas and Edwin VanCleef, who evolve to 4-stars (cap 50). Swapping the draw streams (the model's
+`DRAW_SEED`) moves the whole gap with the draws: seed 1's boards with seed 3's draws reach the Depths at 37.19 (Murloc,
+30.82 before) and 39.74 (Peon, 34.09); seed 3's boards with seed 1's draws at 35.57 (Murloc, 43.26) and 31.29 (Peon, 37.17).
+Murloc 3 loses 89 runs against 11 to 36 for the other Murloc seeds, 75 of them farm runs (37 at the Scarlet Cathedral, 27 in
+Zul'Farrak), and its farm runs take more turns from the first hour (10.1 a run at the Deadmines against 8.2 to 8.6).
+
+**A model artifact on top.** The model (and the balance sim, `tools/sim/sim.lua`, which has the same rule) presses a skill
+only when every effect's own condition holds, and Cleansing Waters (cleanse, then heal 25%) needs the team below 55% *and*
+poisoned or with 3 Blight orbs. That is rare outside Maraudon, so the model almost never uses Celebras's skill. A player heals
+when the team is low. `SKILL_GATE=any` in the economy model lets either condition press it; it changes only skills that both
+cleanse and heal (Cleansing Waters and the Scarlet Adept's Flash Heal). The sim still reads the old rule.
+
+**The fix: a 4-star form** (the review's candidate; #105 replaced it with a level 45 trophy step, see "#105 and #106" below). Celebras evolves the way the generated boss forms do (Edwin VanCleef's, Hogger's): a Nature
+essence at level 12 and 1,000 gold, into Celebras, Keeper of the Grove (4 stars, cap 50, his stats x1.6, Enhanced Nature
+Orbs added; Clear Waters: cleanse and heal 30%, cooldown 5; Grove Reborn: his leader skill with the forms' Elemental HP
+x1.1). He keeps his model; the icon is Spell_Nature_Tranquility. The model evolves him at hour 0.4 (Peon) to 1.0 in seed 3.
+No sim row has Celebras, and the default sim table (`PAR=6 bash tools/sim/par.sh 30 160`) is byte-identical to 97f421e's (659
+lines).
+
+**Hours** (the economy model, `45x1`, ordinary speed). Seeds 1, 2 and 4 of all three squads are byte-identical to 97f421e with
+the form (the whole report, not only the hour table), so only seed 3 moves. The model's `SKILL_GATE=any` leaves 8 of those 9
+runs byte-identical and Murloc 2's hour table identical (it differs from hour 44.04, in a Heroic after the chain). Seed 3, each
+main stage's first clear in play hours: before / with the form / `SKILL_GATE=any` without the form / both:
+
+| Run | Shadowfang (3 to 4) | Cathedral (12 to 16) | Downs (16 to 19) | Uldaman (17 to 20) | Zul'Farrak (20 to 24) | Maraudon (24 to 28) | Temple (28 to 32) | Depths (32 to 36) | Losses |
+|---|---|---|---|---|---|---|---|---|---|
+| Murloc 3 | 3.29 / 3.25 / 3.09 / 3.12 | 17.88 / 15.82 / 16.74 / 15.51 | 19.40 / 17.03 / 17.32 / 16.96 | 19.60 / 18.21 / 18.52 / 18.29 | 24.35 / 22.86 / 23.07 / 22.55 | 29.63 / 27.48 / 27.58 / 25.28 | 36.06 / 32.40 / 33.58 / 31.37 | 43.26 / 37.42 / 38.04 / 37.55 | 89 / 45 / 36 / 22 |
+| Kobold 3 | 3.22 / 3.21 / 3.32 / 3.22 | 16.27 / 15.43 / 15.63 / 15.39 | 17.49 / 17.62 / 17.71 / 17.70 | 18.77 / 19.94 / 19.30 / 19.03 | 22.93 / 23.41 / 23.84 / 22.75 | 28.81 / 28.13 / 28.66 / 27.52 | 34.36 / 32.99 / 35.03 / 31.44 | 38.38 / 38.53 / 40.68 / 34.58 | 44 / 20 / 19 / 7 |
+| Peon 3 | 3.81 / 3.17 / 3.04 / 3.05 | 16.27 / 15.22 / 16.17 / 15.07 | 16.80 / 16.66 / 16.97 / 16.61 | 18.91 / 18.25 / 17.69 / 17.43 | 25.85 / 24.33 / 21.99 / 21.41 | 28.95 / 27.14 / 26.02 / 25.41 | 34.36 / 31.28 / 31.05 / 29.42 | 37.17 / 35.48 / 34.69 / 31.79 | 72 / 45 / 32 / 8 |
+
+Seed 3 moves from Celebras's evolution on (hour 0.4 to 1.0; with the skill rule alone, from his first heal), and every
+row before the Scarlet wings stays in its band (Shadowfang 3.04 to 3.32; Westfall, Ragefire and the Deadmines within 0.02).
+The form alone brings all three Cathedrals into band (15.22 to 15.82), Murloc 3's Downs, Uldaman, Zul'Farrak and Maraudon
+(its Temple, 32.40, misses by 0.4), and Peon 3's Maraudon, Temple and Depths (its Zul'Farrak, 24.33, misses by 0.3). With the model's skill rule as well, Murloc 3 is in band everywhere but the Depths, Peon 3's Depths comes in
+early (31.79), and Kobold 3 lands its Depths (34.58), which is the Kobold endgame's own review, not tuned here.
+
+**What is left: Murloc 3's Depths (37.42).** The Temple to the Depths takes Murloc 3 about 5 to 6 hours against 2.8 to 4.1
+for the other Murloc seeds. Its 3-star Murlocs reach 45/45 and wait there for a second limit break (50,400 gold
+each), while the 4-stars level past 50 (the Depths' arrival line with the form: 4*L52, 3*L50, 3*L45, 3*L45, 4*L51),
+so the team average the chain waits on (`Goals.farBehind`) climbs on two members. Limit-break gold holds it there: with
+every limit break at half price (`PROG="LIMIT_GOLD=0.25"`, on this tree) Murloc 3 takes 1.4 hours from the Temple (31.32) to
+the Depths (32.68, in band; it arrives with 4*L50, 3*L49, 3*L48, 3*L47, 4*L49), but Murloc 1 moves too, from Maraudon on (its
+Depths 30.82 to 29.81, further early), the same spread the endgame XP trial ("#95 pacing") gave. A catch-up aimed at the
+members furthest under the team (a limit break or bonus XP below the team's average) was not run. Limit breaks in the Next line's order (lowest member first, the
+model's `LB_ORDER=lowest`) change nothing: the report is byte-identical, because the cheaper 4-star breaks are the only ones
+affordable when they happen. Nothing here touches it.
+
+**Kobold 1's Uldaman (21.69).** Not Celebras (seed 1 draws Nandos). Its Candle Guard (a 2-star form, cap 30) sits at its 35
+cap from hour 16.5 to 19.5 waiting for its second limit break (31,000 gold) and trails the team by two to three levels from
+then on (L37 at Uldaman against 39 and 40). The team arrives at L37.8, loses at 20.17, and the model then waits half a level
+before trying again, 1.5 hours at level 38. `RETRY_RUNS=3` (try again after three other runs) clears it at 20.60, still
+late. It would also move most other runs: by the baselines' counts of farm runs after a loss, 9 of the 12 wait longer than
+three runs somewhere (inferred, not run). It stays a model knob.
+
+The model's new knobs (`TRACE`, `DRAW_SEED`, `SKILL_GATE`, `LB_ORDER`, `RETRY_RUNS`, and the sim's `CREATURE`, `ACTIVE_FX`
+with `AWAKEN` and `FORM` for content trials) change nothing unless set. Trials that did not make the tree, Murloc 3's Depths:
+Celebras's ATK x1.11 and Enhanced Nature Orbs (38.79), and the form at 45 with a Maraudon item, with the skill rule (37.07,
+identical to the rule alone through Maraudon).
+
+### #105 and #106: the draw and the endgame's hours (wave 11)
+
+**What shipped.**
+- **Draws prefer creatures the player does not own** (#106; "Draws prefer what you lack" in "Recruit draws").
+- **Celebras's form comes like his Maraudon peers'.** Celebras evolves at level 45 as written, which
+  `Progression.evolveLevel` holds at the 3-star cap of 40, as it does for Theradras (45) and Gahz'rilla (42). He also needs
+  4,000 gold and the Scepter of Celebras, a new trophy that Maraudon's first clear pays as its second (`rewards.trophy2`).
+  This replaces review 2's level-12 Nature-essence step. As a trophy form his leader skill follows the trophy-form rules in
+  `tests/balance_test.lua`. It is Clean Falls: Elemental HP x1.35, RCV x1.4, and Elemental ATK x2, x2.6 at 5+ combos (one
+  scope, so Home's two-line helper line holds it).
+- **Every drawable 3-star has a 4-star form** (`tests/wave11_celebras_test.lua`).
+- **The skill gate is the default.** `SKILL_GATE=any` becomes the economy model's default, and the sim bot
+  (`tools/sim/sim.lua`) gets the same rule: a heal or a cleanse is reason enough to press a skill. `SKILL_GATE=all` is the
+  old rule in both. The default sim table (`PAR=4 bash tools/sim/par.sh 30 160`) is byte-identical to a40b86c's (659 lines).
+
+**What did not ship: the pool that grows with progress.** A new player's pool would be Elwynn's Hogger and Murloc Forager,
+so every seed's first 3-star is Hogger, whose 4-star form comes at level 12. In the 12 default-stream runs the early chain
+ran ahead of its bands. Murloc 2's Downs moved from 16.16 to 14.78 and its Uldaman from 16.62 to 14.90. Peon 1's moved from
+16.56 to 15.10 and 17.27 to 16.03. Six of the eight Murloc and Peon runs, and Kobold 4's Downs (18.67 to 15.79), ended
+further out than at the base, which fails #106's acceptance gate, so the gate was reverted. Shadowfang came earlier too
+(in its 3 to 4 band on 2 runs of 12, against 8 at the base).
+
+**Hours.** The economy model (`45x1`), each milestone's first clear in play hours, as median [range] (runs in band).
+- **Base:** a40b86c, one draw stream per seed (12 runs).
+- **Gated:** the four commits with the pool gate, one stream (12 runs).
+- **Shipped:** three draw streams per seed: the default and `DRAW_SEED` = seed + 10 and seed + 20 (36 runs).
+
+| Squad | Milestone (target) | Base | Gated | Shipped |
+|---|---|---|---|---|
+| Kobold | Cathedral (12 to 16) | 15.46 [14.66..16.32] 3/4 | 15.08 [14.50..15.54] 4/4 | 15.77 [14.43..18.84] 8/12 |
+| Kobold | Downs (16 to 19) | 18.13 [17.00..18.67] 4/4 | 16.62 [15.79..16.78] 3/4 | 17.59 [15.72..21.85] 9/12 |
+| Kobold | Uldaman (17 to 20) | 19.91 [18.89..21.69] 3/4 | 18.63 [17.48..19.19] 4/4 | 19.68 [17.14..22.31] 7/12 |
+| Kobold | Zul'Farrak (20 to 24) | 23.53 [20.93..23.88] 4/4 | 22.77 [22.45..23.39] 4/4 | 23.25 [20.82..28.85] 9/12 |
+| Kobold | Maraudon (24 to 28) | 27.64 [26.23..29.60] 2/4 | 28.09 [26.32..30.53] 2/4 | 28.20 [24.49..36.18] 5/12 |
+| Kobold | Temple (28 to 32) | 32.37 [30.06..33.68] 2/4 | 32.06 [30.23..32.63] 2/4 | 31.90 [28.42..38.97] 7/12 |
+| Kobold | Depths (32 to 36) | 36.12 [33.79..41.70] 2/4 | 35.45 [33.17..38.08] 3/4 | 36.24 [31.09..41.80] 4/12 |
+| Murloc | Cathedral | 15.07 [14.67..15.82] 4/4 | 13.67 [12.93..13.86] 4/4 | 15.11 [12.58..16.61] 11/12 |
+| Murloc | Downs | 15.97 [15.58..17.03] 2/4 | 15.34 [14.65..16.29] 1/4 | 16.38 [13.91..20.52] 7/12 |
+| Murloc | Uldaman | 16.90 [16.52..18.21] 2/4 | 15.70 [14.90..17.47] 1/4 | 17.08 [15.16..20.77] 5/12 |
+| Murloc | Zul'Farrak | 19.79 [19.61..22.86] 1/4 | 18.41 [17.73..18.80] 0/4 | 20.79 [18.32..23.08] 8/12 |
+| Murloc | Maraudon | 23.54 [23.12..27.48] 1/4 | 21.77 [20.29..22.52] 0/4 | 23.95 [20.89..29.51] 5/12 |
+| Murloc | Temple | 27.68 [26.96..32.40] 1/4 | 25.96 [25.27..27.76] 0/4 | 28.12 [23.89..32.92] 5/12 |
+| Murloc | Depths | 31.14 [29.87..37.42] 0/4 | 30.33 [28.22..33.72] 1/4 | 31.34 [28.04..36.31] 4/12 |
+| Peon | Cathedral | 15.27 [13.09..15.40] 4/4 | 14.63 [13.95..15.41] 4/4 | 15.48 [13.36..16.66] 9/12 |
+| Peon | Downs | 16.61 [14.52..16.80] 3/4 | 15.52 [15.10..15.97] 0/4 | 16.12 [14.19..18.22] 7/12 |
+| Peon | Uldaman | 17.14 [16.64..18.25] 3/4 | 16.96 [16.03..18.53] 2/4 | 17.44 [15.47..20.23] 7/12 |
+| Peon | Zul'Farrak | 21.09 [19.91..24.33] 2/4 | 21.38 [19.63..24.89] 2/4 | 21.30 [18.17..23.87] 10/12 |
+| Peon | Maraudon | 24.48 [22.17..27.14] 2/4 | 24.87 [23.41..28.67] 2/4 | 25.39 [22.58..29.04] 7/12 |
+| Peon | Temple | 28.34 [26.91..31.28] 3/4 | 28.92 [28.63..30.23] 4/4 | 29.31 [25.96..32.27] 7/12 |
+| Peon | Depths | 32.38 [29.57..35.48] 2/4 | 32.11 [31.44..33.03] 2/4 | 32.63 [27.90..36.36] 7/12 |
+
+The shipped tree fails the gate as well, in both directions. On its default stream, against the same runs at the base,
+seed 3 is late again: Celebras is still its first draw, and his form now waits for Maraudon (Murloc 3's Cathedral 15.82 to
+16.61, Downs 17.03 to 20.52, Uldaman 18.21 to 20.77; Peon 3's Cathedral 15.22 to 16.55). Some other seeds come in a little
+early (Murloc 2's Downs 15.75, Peon 4's Downs 14.19 and Uldaman 15.47, Kobold 4's Downs 15.72). Those early runs come from prefer-unowned: Kobold 4 and Peon 4 with the old skill rule (`SKILL_GATE=all`) are byte-identical over 45 hours. The Cathedral, Downs and
+Uldaman are in band on 28 of 36 at the base, 23 of 36 gated, 23 of 36 on the shipped default stream and 70 of 108 over
+the three streams. The Depths are in band on 4 of 12 at the base, 6 of 12 gated and 15 of 36 shipped. The other draw
+streams spread the hours far wider than the rules do: Kobold 1's Depths are 36.68, 41.80 and 36.76 on its three streams,
+and Kobold 4's 31.78, 37.63 and 40.55.
+
+**Draws** (all runs of a configuration pooled; new creatures from draws and the duplicate share).
+- **Base:** 10 to 15 new creatures from draws over 45 hours. Duplicates were 28% in hour 1, 58 to 74% in hours 2 to 5, and
+  100% from hour 6.
+- **Shipped:** 18 to 23 new creatures from draws. Duplicates were 0% in hours 1 to 3, 1% in hour 4, 74% in hour 5 and 98 to
+  100% from hour 6. The pool is owned by hour 5 to 6, since draws, contracts and drops fill it together.
+- **Gated:** 14 to 17 new creatures, and duplicates from hour 2, while the pool still held only the open dungeons'
+  recruits.
+- **Commendations from releases** over 45 hours: median 3,525 [3,285..5,088] at the base and 3,815 [3,034..5,392] shipped.
+
+**When Celebras arrives.**
+- **Base:** by draw. Seed 3 drew him at 0.04 h, seeds 2 and 4 at 10.3 to 13.1 h, and seed 1 at 43 to 44 h.
+- **Shipped:** seed 3's default stream still draws him first (0.04 h, and 0.09 to 0.11 h on its seed + 20 stream). He
+  evolves at the Maraudon clear that pays the Scepter (26.7 to 30.6 h). In the other runs he comes by contract at 3.96 to
+  5.25 h, or by draw at about 4.1 h on three runs.
+- **Contracts list every creature and do not read the draw pool.** Once draws own the 2-stars sooner, the model's contract
+  rule (the first unowned creature by rarity, then name) reaches the 3-stars by hour 4 to 5, and Celebras with them. Off
+  seed 3 he sits on the bench, because the model only gives slot 5 to a higher rarity and an evolved 4-star already holds
+  it, so he does not evolve.
+
+**Not done.**
+- The catch-up for a trailing member (#105's fourth decision) is deferred until this lands.
+- A save that already cleared Maraudon never gets the Scepter, which is a first-clear trophy, so its Celebras cannot evolve.
+  A one-time repair in `Core/Save.lua` that grants the Scepter to a profile with a Maraudon clear and none in its bag would
+  close it. That file is outside this ticket.
+
+**The form's cost on seed 3 (lead, measured after the merge).** Seed 3's default draw stream draws Celebras first. Against the fair base (the review's level-12 form, `SKILL_GATE=any`) and prefer-unowned with that level-12 form, the level-45 form costs about 3 hours on two squads:
+
+| Seed 3 | Base, level-12 form | Prefer-unowned, level-12 form | Shipped, level-45 form |
+|---|---|---|---|
+| Kobold, the Depths | 34.40 | 36.33 | 39.21 |
+| Murloc, the Downs / Uldaman / the Depths | 16.96 / 18.29 / 37.55 | 17.18 / 18.21 / 36.67 | 20.52 / 20.77 / 36.31 |
+| Peon, the Depths | 31.79 | 31.80 | 34.73 |
+
+The level-45 form stays: four other drawable 3-stars (Amnennar at 38, Archaedas, Gahz'rilla and Theradras at 40) already wait for their dungeon's trophy, and a cheap step for Celebras alone would make him the exception. Over all 36 runs the shipped tree is level with the fair base (in-band counts above). The general fix, keeping the late-trophy bosses out of the draw until their dungeon opens, is #113.
+
+### #107: measured, not shipped (wave 11)
+
+Review 2 found that the stretch from Uldaman's first clear to the Depths' is two stages on repeat: Zul'Farrak's main stage
+and the Scarlet Cathedral. #107 measured fixes for it on top of wave 11's first phase (bfdb996). None passed the ticket's
+rules, so the game is unchanged. The measured trees are the commits "#107 (a)", "#107 (b)" and "#107 (a')" on the wave 11
+phase 2 branch (bd898c8, da1ca32 and a7ade4c before any squash).
+
+**(a) The rotation** ("#107 (a)").
+- The replay goal offered every cleared stage within 15% of the best XP a minute and named the one played least today,
+  ties to the best.
+- The first win of the day in each dungeon (not a first clear) paid 25% more creature XP and no Candles. A dungeon with no
+  win today counted that 25% toward the band, so an older dungeon got one visit a day. The best stage's plain XP a minute
+  set the bar.
+- A dungeon's Heroic joined while its weekly Candle was still to win and it had not been played that day. Today's daily
+  joined until it was won that day; in the endgame it never pays enough.
+- Today's plays and wins lived in an optional `profile.replayDay`, repaired on load. The economy model played the
+  rotation's pick.
+- **It opened only once Uldaman's main stage was cleared, which narrows the ticket.** Before that, the line named the one
+  best stage and no win paid the bonus. In 3-run pilots with the rotation open from the start, Uldaman came earlier in all
+  9 runs, by up to 2.5 h and with no bonus too. Those pilots also had the Heroic and daily joins before Uldaman, so which
+  part moved it is not known. With the gate, every run's lines up to its baseline Uldaman clear are byte-identical, 36 of 36
+  in every variant.
+
+**(a') The rotation with a bonus that cannot speed the climb** ("#107 (a')", measured after (a) and (b)).
+- (a) broke the brief's own rule for the bonus, "it must not speed the chain". After Uldaman its bonus was 10% of all
+  creature XP, and only 17% of it paid for a visit to another dungeon. The rest landed on runs the model plays anyway: 37%
+  on its weekly Heroics, and most of the remainder on the best stage's own dungeon and the daily.
+- In (a') the bonus pays only on a visit: a replay of a cleared stage in a dungeon other than the best stage's. It is cut
+  so the visit's XP a minute (the line's estimate) is no more than the best stage's, and a visit's score toward the band is
+  capped the same way.
+- The Heroic and daily joins are off. Inside the window a rotation Heroic lost 40 of its 116 runs in (a), against the
+  replay goal's near-certain win.
+
+**(b) The XP reshuffle** ("#107 (b)", on top of (a)).
+- Each of Zul'Farrak's and Maraudon's lead-up stages gained the same replay XP (bossXp): 625 and 325. The main stage lost
+  the sum. That is the smallest move that puts each lead-up at 85% of its own main stage's XP a minute.
+- Zul'Farrak's main stage fell from 213 XP a turn to 135, and Maraudon's from 156 to 116.
+- **It is not replay XP only.** The main stages' floorXp fell (Zul'Farrak 560 to 300, Maraudon 410 to 260), which also
+  lowers the XP of a lost run, and a Heroic pays 1.5 times the main stage. Maraudon's first clears kept their totals stage
+  by stage. Zul'Farrak's lead-up first clears rose by 165 to 205 XP each, since a first clear cannot pay less than the new
+  replay, and its main stage's first clear fell by 555, so the dungeon's first clears keep their total.
+- A same-total move cannot bring a dungeon's lead-ups into the band. A rotation over a dungeon's stages pays their pooled XP
+  a minute, which the move does not change (Zul'Farrak's is about 108). With the Cathedral still paying 157, the farm from
+  level 43 went back to the Scarlet wings.
+
+**Hours** (the economy model, `45x1`, 3 squads, seeds 1 to 4, 3 draw streams: 36 runs each).
+- The Cathedral, the Downs and Uldaman are identical to the base in every variant.
+- Each cell is the median [range] of the first clear in play hours, then the runs in band out of 12. In (a'), Kobold 1's
+  +10 stream never cleared Maraudon in 45 hours: Kobold's Maraudon, Temple and Depths there are over 11 runs.
+
+| Squad | Milestone (target) | Base | (a) | (a)+(b) | (a') |
+|---|---|---|---|---|---|
+| Kobold | Zul'Farrak (20 to 24) | 23.25 [20.82..28.85] 9 | 22.81 [20.38..26.87] 10 | 22.81 [20.37..26.87] 10 | 23.23 [20.36..29.04] 10 |
+| Kobold | Maraudon (24 to 28) | 28.20 [24.49..36.18] 5 | 26.54 [23.69..31.81] 5 | 26.59 [23.77..40.33] 9 | 26.92 [23.97..29.72] 6 |
+| Kobold | Temple (28 to 32) | 31.90 [28.42..38.97] 7 | 31.03 [27.26..36.80] 8 | 30.85 [27.52..40.55] 7 | 31.98 [28.45..35.96] 6 |
+| Kobold | Depths (32 to 36) | 36.24 [31.09..41.80] 4 | 34.69 [30.28..39.49] 8 | 36.09 [30.71..41.63] 4 | 35.91 [32.27..39.37] 6 |
+| Murloc | Zul'Farrak | 20.79 [18.32..23.08] 8 | 20.25 [17.43..23.01] 7 | 20.28 [17.43..23.01] 7 | 20.61 [17.87..22.95] 8 |
+| Murloc | Maraudon | 23.95 [20.89..29.51] 5 | 23.52 [20.70..27.53] 4 | 23.69 [20.59..29.39] 4 | 23.98 [21.04..28.56] 5 |
+| Murloc | Temple | 28.12 [23.89..32.92] 5 | 27.56 [23.69..31.48] 6 | 28.57 [24.43..32.52] 6 | 28.36 [24.11..32.38] 6 |
+| Murloc | Depths | 31.34 [28.04..36.31] 4 | 30.20 [25.81..34.75] 2 | 30.92 [28.25..36.70] 3 | 31.45 [28.67..35.52] 6 |
+| Peon | Zul'Farrak | 21.30 [18.17..23.87] 10 | 20.95 [18.35..22.46] 8 | 20.60 [18.36..22.78] 8 | 20.81 [18.52..22.82] 8 |
+| Peon | Maraudon | 25.39 [22.58..29.04] 7 | 25.05 [22.08..26.17] 8 | 24.86 [21.73..27.55] 8 | 25.08 [22.32..27.62] 8 |
+| Peon | Temple | 29.31 [25.96..32.27] 7 | 27.93 [25.31..29.87] 6 | 28.89 [25.24..30.13] 7 | 28.29 [25.20..30.30] 7 |
+| Peon | Depths | 32.63 [27.90..36.36] 7 | 31.02 [28.32..33.57] 3 | 31.69 [27.79..34.50] 5 | 31.95 [27.94..34.23] 6 |
+
+| All 36 runs | Base | (a) | (a)+(b) | (a') |
+|---|---|---|---|---|
+| Depths reached | 36 | 36 | 36 | 35 |
+| Depths range | 27.90 to 41.80 (13.90 h) | 25.81 to 39.49 (13.68 h) | 27.79 to 41.63 (13.84 h) | 27.94 to over 45 |
+| Depths IQR (35 or 36 runs) | 4.72 h | 3.66 h | 4.93 h | 4.64 h |
+| Depths clears earlier than the base | | 33, median -1.57 h | 24, median -0.43 h | 22 of 35, median -0.46 h |
+| In band: Zul'Farrak, Maraudon, Temple, Depths | 27, 17, 19, 15 (78) | 25, 17, 20, 13 (75) | 25, 21, 20, 12 (78) | 26, 19, 19, 18 (82) |
+| Replays, Uldaman to Depths: share of play time | 77.2% | 75.9% | 77.1% | 77.3% |
+| Replay hours a run (median) | 11.78 | 10.38 | 11.44 | 11.49 |
+| Stages that make 80% of the replays | 2 | 4 | 6 | 4 |
+| Largest replay shares | Zul'Farrak 59%, Cathedral 41% | Zul'Farrak 48%, Cathedral 15%, Armory 12%, Downs 8% | Cathedral 21%, Downs 17%, Armory 16%, Zul'Farrak 13% | Zul'Farrak 48%, Cathedral 16%, Armory 12%, Downs 8% |
+| Replays lost in that stretch | 460 | 356 | 457 | 420 |
+
+**Why none ships.**
+- **(a) is mostly a shift.** Thirty-three of 36 Depths clears came earlier, by a median of 1.6 h. The range and the IQR
+  narrowed, but the endgame's in-band count fell from 78 to 75, and the Depths' from 15 to 13. The early squads (Murloc and
+  Peon) left the band, and Kobold entered it.
+- **(a)+(b) slows the farm again without narrowing it.** The IQR widened to 4.93 h and the count stayed at 78. The
+  rotation's share went to the Cathedral, the Downs and the Armory: wings from ten levels before, the opposite of (b)'s goal.
+- **(a') is the closest, and fails on its slowest run.** It is not a shift (median -0.46 h over the 35), the in-band count rose to 82
+  and the Depths' to 18, and the IQR narrowed a little. But Kobold 1 on its +10 stream, the base's slowest run (Depths at
+  41.80), never cleared Maraudon in 45 hours: it lost the main stage 9 times from hour 33.4. So the spread widened where it
+  matters most. With 35 runs the IQR gain (0.08 h) is far inside the runs' scatter.
+- **What a next try could start from.** (a') with the gate at Uldaman keeps every hour through Uldaman as it is and does
+  not shift the endgame. Its weak point is the weak team that loses a main stage again and again. That team may need the
+  catch-up for a trailing member that #105 deferred more than a different farm. A reshuffle that keeps the farm in the
+  dungeon the player is in would also have to lower the Scarlet wings' replay XP, which slows the whole late chain.
+
+## Review 2: the Tunnel Breaker
+
+The Kobold squad won the endgame too often: at 300 runs (`DIAG=1 PAR=6 bash tools/sim/par.sh 300 160 "<rows>"`, the
+`kobold*e+helper` rows, no "heroic" in the filter) Zul'Farrak's main stage 89 (Heroic 68), the Sunken Temple 100 (92) and
+Blackrock Depths 96 (66), against 60 to 80 (Heroics 50 to 70, the Depths' 40 to 60). The rule for a fix: every Murloc and
+Peon row of `par.sh 30 160` and every Kobold row through Uldaman stays byte-identical, and so does every hour through Uldaman.
+
+**What carries the squad.** Screens with the sim's knobs at 100 runs, about 5 points of noise (Zul'Farrak / Heroic, the Temple / Heroic, the Depths /
+Heroic, Maraudon L45 / Heroic where run):
+
+| Kobold trial | Zul'Farrak | Temple | Depths | Maraudon |
+|---|---|---|---|---|
+| This tree (300 runs) | 89 / 68 | 100 / 92 | 96 / 66 | |
+| Shore Up's shield at 0 | 74 / 56 | 98 / 79 | 83 / 46 | 56 / 41 |
+| Big Haul without its Heal orbs | 78 / 61 | 97 / 72 | 81 / 45 | 45 / 31 |
+| Both | 66 / 39 | 85 / 55 | 68 / 35 | |
+| Big Haul with Fire orbs for Heal orbs | 90 / 79 | 92 / 76 | 96 / 51 | 64 / 53 |
+| Shore Up replaced by a 4x Frost strike and 3 Fire orbs | 72 / 50 | 88 / 80 | 77 / 43 | 68 / 45 |
+
+The shield and the Heal orbs carry Zul'Farrak and the Depths. The Temple is high for every squad (Murloc 80, Peon 84) and
+reads 85 for Kobold even without both, so no Kobold change brings its main stage to 80.
+
+**Enemy answers fail the rule.** An attack flag that goes through the team's damage shield (`pierce`, on an action or a
+whole enemy) and a Temple rule that lets no skill make Heal orbs moved the Kobold rows (pierce on Zum'rah's and Ukorz's
+floors: Zul'Farrak 75 / 54; on every Depths enemy: 82 / 42; on every Temple enemy but Hakkar, with the Heal rule: 79 to 82 /
+44 to 49), but the Murloc and Peon rows moved too (`par.sh 30 160`: Murloc's Zul'Farrak L43 83 to 77, Peon's Heroic 60 to
+53, and their Temple and Depths rows). Their sixth slot, the borrowed adventurer, brings shields of its own. These screens
+ran before the balance bot learned to hold a shield-only skill against a piercing hit, so they are rough. Pierce only on
+the bosses' own big hits (Ukorz's Cleave, Ironfoe, Lava Burst and the others) did little (84 / 67, 97 / 88, 94 / 63): the
+squad dies to attrition, not to one hit.
+
+**The late line.** Any Kobold step at or under 46 reaches Maraudon, whose rows are in band (74 / 55): both answers above
+take its Heroic to 31 to 45. At 300 runs the strike skill at 42 would bring Zul'Farrak in (L42 89 to 71, L43 92 to 74,
+Heroic 68 to 51) but take Maraudon's L44 to L46 from 69 to 72 down to 60 to 62 and its Heroic from 57 to 43. The Captain's step adds little either way (wave 10). So the step waits for 48, past Maraudon
+and the Temple's lead-ups: after both limit breaks the Tunnel Warden steps to the **Tunnel Breaker** (4 stars, a Rime
+Pearl and 2,000 gold; `evolveAtCap = 8`). Its skill, Rockfall (named apart from the Deadmines Heroic's Cave-in hazard), is a 4x Frost strike and 3 Fire orbs at Shore Up's cooldown,
+with no shield. Its range is the Warden's x1.06: just above it at 48 (1,510 HP and 354 ATK against 1,484 and 348) and 4%
+above at 50. Its art (#104) is its own, verified by `tools/extract/build_evolution_art.py`: display 129961, the current
+client's later kobold model (`creature/koboldmale`) with the pale body skin, and the hammer portrait (inv_hammer_19). The
+classic kobold mesh has two skins, and the albino displays it has left (163, 2299) are smaller than the Warden's 1.5 and
+already belong to roster creatures (the Kobold Geomancer, Goldtooth), so no classic display fits. 129961 has no Classic NPC,
+as the Candle Captain's 2152 has none; its model carries every animation the battle plays.
+
+Win % at 300 runs, before / after (the knob trial of the same skill read 93 / 79 and 84 / 48):
+
+| Kobold row (target) | Before | After |
+|---|---|---|
+| Zul'Farrak L42 (60 to 80) / Heroic L43 (50 to 70) | 89 / 68 | 89 / 68 (no step at 42) |
+| The Sunken Temple L48 (60 to 80) / Heroic L49 (50 to 70) | 100 / 92 | 92 / 80 |
+| Blackrock Depths L50 (60 to 80) / Heroic L50 (40 to 60) | 96 / 66 | 85 / 49 |
+| The Depths' lead-ups L48 and L49, the Dreaming Vault L47 (85 to 100) | 100 | 100 |
+
+At 30 runs the Depths' Heroic reads 30 (49 at 300). Changed `par.sh 30 160` rows (659 lines against 945a7d9, 8 changed), all Kobold: the Temple and its Heroic,
+`detention_block`, `ring_of_law`, `grim_guzzler`, `the_lyceum`, the Depths and its Heroic. Every Murloc and Peon row and
+every other Kobold row is byte-identical.
+
+Still out: Kobold's Zul'Farrak (89, no step can reach it without Maraudon), the Temple (92 and 80: the closest any
+Kobold-only change gets) and the Depths' main stage (85). The step is a player's choice; a player who keeps the Warden
+keeps the old numbers.
+
+**Hours.** Kobold seeds 1 to 4 (`bash scripts/lua.sh tools/qa/review78_economy.lua kobold 45x1 <seed>`): every first clear
+through the Temple is the same to the hundredth; the Warden steps at 32.4 to 35.0 hours, after the Temple. The Depths:
+36.97 / 37.19, 34.97 / 35.05, 38.38 / 38.80 and 33.83 / 33.79. Murloc and Peon do not have the step (Murloc 1 and Peon 1
+match to the hundredth over 45 hours). In every run one early line's `ess` column and the "draw" and "run" rows of the
+essence flows differ by 3 essences, from setting the Warden's `evolveItem`; the essences held, every other line and every
+hour are the same.
+
+**The accepted spread (#104, wave 11).** The Breaker ships as it is, and the Kobold squad is the easiest squad in the late
+endgame. Kobold's endgame main stages may sit up to 15 points over the 60 to 80 band, as the squads already spread past
+level 30 (`docs/research/pad_difficulty.md`, "Targets", the level-30-plus band: the Murloc squad's two-colour leader runs
+up to 15 points over a band, and the Kobold squad takes the most turns, about 31 a run against Murloc's 23 and Peon's 27).
+With the Breaker, Kobold reads Zul'Farrak 89, the Sunken Temple 92 and Blackrock Depths 85, all within that allowance.
+Its first clear of the Temple, made before the Breaker exists (the Warden reaches 48 at 32.4 to 35.0 hours, after it),
+reads 100: 20 over the band, the one Kobold row past the allowance, accepted with it. Zul'Farrak's Heroic (68) and the
+Depths' (49) are in their bands; the Temple's (80) is 10 over 50 to 70 but under the Heroics' ceiling of 85. Enemy answers that would pull Kobold into band were ruled out because they
+moved the Murloc and Peon rows 6 to 7 points; the Breaker leaves every other row of `par.sh 30 160` byte-identical.

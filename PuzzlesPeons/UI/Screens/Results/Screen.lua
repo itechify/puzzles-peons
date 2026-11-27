@@ -49,7 +49,8 @@ local createRecruit = RU.createRecruit
 local RANK_COLOR = { S = "goldBright", A = "gold", B = "good", C = "text" }
 local function rankTitle(rk)
   if rk.tournament then return UI.Data.tournamentResultTitle(rk, Theme.Paint) end -- #93
-  local text = "Rank " .. rk.rank .. ", " .. fmt(rk.score) .. " points"
+  -- #103: "Grade", as the tournament says (it was "Rank").
+  local text = "Grade " .. rk.rank .. ", " .. fmt(rk.score) .. " points"
   if rk.best then text = text .. Theme.Paint("good", "  New best") end
   return text
 end
@@ -290,8 +291,8 @@ local function create(parent)
       "Combos: " .. fmt(R.COMBO_PER_COMBO) .. " points per combo in your best move, up to " .. fmt(R.COMBO_CAP) .. ".",
       "Damage: 1 point per " .. fmt(R.DAMAGE_PER_POINT) .. " damage dealt, up to " .. fmt(R.DAMAGE_CAP) .. " points.",
       "HP left: up to " .. fmt(R.HP_POINTS) .. " points at full HP.",
-      { "Ranks: " .. (self.thresholdText or "") .. ".", "dim" },
-      { "Each rank pays its gold once, the first run that earns it.", "gold" },
+      { "Grades: " .. (self.thresholdText or "") .. ".", "dim" }, -- #103
+      { "Each grade pays its gold once, the first run that earns it.", "gold" },
     }
     -- #93: a tournament score: grades, and prizes paid once a week.
     if rk.tournament then
@@ -299,7 +300,7 @@ local function create(parent)
       lines[6] = { "Each grade pays its prize once a week. Your best score of the week goes on your board.", "gold" }
       return "Tournament score", lines
     end
-    return "Score rank", lines
+    return "Score grade", lines
   end)
   ranked:Hide()
 
@@ -361,6 +362,13 @@ local function create(parent)
   if contract.text.SetWordWrap then contract.text:SetWordWrap(false) end
   contract.bar = W.ProgressBar(contract, 150, 14, "contract")
   contract.bar:SetPoint("RIGHT", -4, 0)
+  -- #103: on a completed contract, "Same again" takes the bar's place: the same creature as the next target in one click.
+  contract.again = W.Button(contract, {
+    text = "Same again", width = 100, height = 22, font = "small", tooltip = "Same again",
+    onClick = function() f:SameContract() end,
+  })
+  contract.again:SetPoint("RIGHT", -4, 0)
+  contract.again:Hide()
   W.Tooltip.Attach(contract, function(self)
     local c = self.data
     if not c then return nil end
@@ -373,7 +381,9 @@ local function create(parent)
         (c.gained > win and (" and " .. fmtInt(c.gained - win) .. " for new medals") or "") .. "."
     end
     if c.completed then
-      lines[#lines + 1] = { c.name .. " is with you now. Pick your next contract on the Dungeons screen.", "good" }
+      -- #103: Same again sets the next one from here.
+      lines[#lines + 1] = { c.name .. " is with you now. Same again makes it your next contract too, or pick another " ..
+        "on the Dungeons screen.", "good" }
     else
       local left = c.need - c.progress
       lines[#lines + 1] = { fmtInt(left) .. (left == 1 and " more victory" or " more victories") .. " and " ..
@@ -544,6 +554,42 @@ local function create(parent)
   end
 
   -- Fills the recap panel and returns its height.
+  -- #103: "Same again" on a completed contract, while no new contract is set. Its tooltip says what the next one gives
+  -- (the creature is owned now: a skill level, or gold at the top one).
+  function f:ShowSameAgain(c)
+    local D = UI.Data
+    local btn = self.contract.again
+    local option
+    for _, o in ipairs(D.contractsUnlocked() == true and not D.contract() and D.contractOptions() or {}) do
+      if o.key == c.key then option = o end
+    end
+    btn:SetShown(option ~= nil)
+    self.contract.bar:SetShown(option == nil)
+    if not option then return end
+    local text, color = D.contractOutcome(option)
+    btn.ppTipBody = { "Make " .. c.name .. " your next contract: " .. fmtInt(option.need) .. " victories.", { text, color } }
+  end
+
+  function f:SameContract()
+    local D = UI.Data
+    local c = self.contract.data
+    if not c then return end
+    local ok, reason = D.setContract(c.key)
+    W.Tooltip.Hide()
+    self.contract.again:Hide()
+    self.contract.bar:Show()
+    if ok then
+      W.Sound("reward")
+      local cur = D.contract()
+      self.contract.text:SetText(Theme.Paint("goldBright", "Contract set: ") .. (c.short or c.name))
+      self.contract.bar:Draw(0)
+      self.contract.bar:SetText(cur and cur.text or "")
+    else
+      W.Sound("error")
+      self.contract.text:SetText(Theme.Paint("bad", reason or D.reason(nil)))
+    end
+  end
+
   function f:FillRecap(res)
     local rc = self.recap
     local y = -RECAP_PAD
@@ -722,6 +768,8 @@ local function create(parent)
     local contract = res.contract
     self.contract.data = contract
     self.contract:SetShown(contract ~= nil)
+    self.contract.again:Hide()   -- #103: shown when the reveal fills a completed contract
+    self.contract.bar:Show()
     if contract then self.contract.icon:SetTexture(UI.Data.icon(contract.key)) end
     -- More medals than chips: the last ones stay (the Heroic medal is listed last).
     local earned = res.medals
@@ -844,9 +892,9 @@ local function create(parent)
       news[#news + 1] = { icon = res.eventGift.icon, text = res.eventGift.text, color = "goldBright" }
     end
     if rk and rk.firstRank and rk.gold > 0 then
-      news[#news + 1] = { icon = Theme.Icon("gold"), text = "Rank " .. rk.rank .. " reward: +" .. fmt(rk.gold) .. " gold", color = "gold" }
+      news[#news + 1] = { icon = Theme.Icon("gold"), text = "Grade " .. rk.rank .. " reward: +" .. fmt(rk.gold) .. " gold", color = "gold" } -- #103
     elseif rk and not rk.firstRank then
-      news[#news + 1] = { icon = Theme.Icon("gold"), text = "Rank " .. rk.rank .. " reward: already collected", color = "dim" }
+      news[#news + 1] = { icon = Theme.Icon("gold"), text = "Grade " .. rk.rank .. " reward: already collected", color = "dim" }
     end
     -- #93: a tournament win's board place and grade prizes, or why a tournament run was not scored.
     if rk and rk.tournament then
@@ -1271,7 +1319,10 @@ local function create(parent)
           bar:Draw(c.progress / c.need)
           bar:SetText(UI.Data.victories(c.progress, c.need))
           box.text:SetText(label(c.completed))
-          if c.completed then sound("levelup") end
+          if c.completed then
+            sound("levelup")
+            self:ShowSameAgain(c) -- #103
+          end
           return
         end
         local cur = c.from + (c.progress - c.from) * W.EaseOut(p)

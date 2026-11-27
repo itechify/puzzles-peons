@@ -249,8 +249,28 @@ local STAGE = {
     rewards = { floorXp = 70, bossXp = 110, firstClearXp = 150, floorGold = 45, bossGold = 130, firstClearGold = 320 } },
 }
 
-local function stageFloors(i, pool, elite, boss, adds)
-  local s = STAGE[i]
+-- #102: the Greater tier, the way the daily dungeons have Lesser and Greater (Core/Daily.lua). The same three stages, the
+-- same enemies and the same layout as the Lesser tier above, scaled to the level-30-to-40 band (Gnomeregan to Zul'Farrak):
+-- levels 30, 35 and 40. It opens with a Gnomeregan clear (ns.EventGates). Its XP and gold sit a little under the chain's
+-- lead-up stages at the same levels. It pays no yearly Candles (the Lesser tier holds the year's 36), its gift is
+-- GREATER_GIFT times the Lesser's gold, and the limited recruit won here joins at GREATER_RECRUIT_LEVEL.
+local GREATER = {
+  { recommended = 30, scale = 5.0, bossScale = 4.0,
+    rewards = { floorXp = 115, bossXp = 175, firstClearXp = 190, floorGold = 48, bossGold = 135, firstClearGold = 340 } },
+  { recommended = 35, scale = 7.0, bossScale = 5.6,
+    rewards = { floorXp = 140, bossXp = 215, firstClearXp = 240, floorGold = 56, bossGold = 160, firstClearGold = 400 } },
+  { recommended = 40, scale = 8.0, bossScale = 6.2,
+    rewards = { floorXp = 165, bossXp = 250, firstClearXp = 420, floorGold = 68, bossGold = 205, firstClearGold = 500 } },
+}
+local GREATER_GIFT = 5
+local GREATER_RECRUIT_LEVEL = 30
+-- The clear that opens each tier (Core/Events.lua reads it): Westfall for the Lesser, as a Lesser daily; Gnomeregan
+-- (recommended level 30) for the Greater.
+ns.EventGates = { lesser = "westfall", greater = "gnomeregan" }
+
+-- `numbers` (#102): the tier's stage table, STAGE (the Lesser) when nil.
+local function stageFloors(i, pool, elite, boss, adds, numbers)
+  local s = (numbers or STAGE)[i]
   local floors = {
     { pool = pool, count = { 2, 2 }, scale = s.scale },
     { pool = pool, count = { 2, 3 }, scale = s.scale },
@@ -306,28 +326,43 @@ local LAYOUT = {
 -- #94: the builder is shared with Content/Events2.lua (six more holidays on the same three-stage layout and the same
 -- enemy numbers). `layouts` = { [event key] = { scenery, stages = { { key, name, blurb, pool, elite, boss, adds }, ... } } };
 -- an event whose dungeon is already built (or that has no layout here) is skipped, so each file builds only its own.
-ns.EventKit = { STAGE = STAGE, stageFloors = stageFloors }
+-- #102: each event gets two dungeons, its Lesser tier (spec.dungeon, as before) and its Greater tier (spec.dungeon ..
+-- "_greater", `tier = "greater"`, lead-up stage keys ending "_greater"); spec.tiers = { lesser = key, greater = key }.
+ns.EventKit = { STAGE = STAGE, GREATER = GREATER, stageFloors = stageFloors }
+
+local function tierDungeon(spec, key, order, layout, numbers, dkey, tier)
+  local stages = {}
+  local suffix = tier == "greater" and "_greater" or ""
+  for i, st in ipairs(layout.stages) do
+    local s = numbers[i]
+    if i < #layout.stages then
+      stages[#stages + 1] = { key = st.key .. suffix, name = st.name, recommended = s.recommended, blurb = st.blurb,
+        floors = stageFloors(i, st.pool, st.elite, st.boss, st.adds, numbers), rewards = s.rewards }
+    else
+      stages[#stages + 1] = { main = true, name = st.name }
+    end
+  end
+  local last = layout.stages[#layout.stages]
+  local d = {
+    key = dkey, name = spec.title, zone = spec.title, kind = "event", event = key, order = order,
+    recommended = numbers[#numbers].recommended, blurb = last.blurb, stages = stages,
+    floors = stageFloors(#numbers, last.pool, last.elite, last.boss, last.adds, numbers), rewards = numbers[#numbers].rewards,
+    art = { background = layout.scenery, icon = spec.icon },
+  }
+  if tier == "greater" then
+    d.name, d.tier, d.giftMult, d.recruitLevel = spec.title .. ", Greater", "greater", GREATER_GIFT, GREATER_RECRUIT_LEVEL
+  end
+  return d
+end
+
 function ns.EventKit.build(layouts)
   for order, key in ipairs(ns.EventOrder) do
     local spec, layout = ns.EventDefs[key], layouts[key]
     if layout and not ns.Dungeons[spec.dungeon] then
-      local stages = {}
-      for i, st in ipairs(layout.stages) do
-        local s = STAGE[i]
-        if i < #layout.stages then
-          stages[#stages + 1] = { key = st.key, name = st.name, recommended = s.recommended, blurb = st.blurb,
-            floors = stageFloors(i, st.pool, st.elite, st.boss, st.adds), rewards = s.rewards }
-        else
-          stages[#stages + 1] = { main = true, name = st.name }
-        end
-      end
-      local last = layout.stages[#layout.stages]
-      ns.Dungeons[spec.dungeon] = {
-        key = spec.dungeon, name = spec.title, zone = spec.title, kind = "event", event = key, order = order,
-        recommended = STAGE[#STAGE].recommended, blurb = last.blurb, stages = stages,
-        floors = stageFloors(#STAGE, last.pool, last.elite, last.boss, last.adds), rewards = STAGE[#STAGE].rewards,
-        art = { background = layout.scenery, icon = spec.icon },
-      }
+      local greater = spec.dungeon .. "_greater"
+      ns.Dungeons[spec.dungeon] = tierDungeon(spec, key, order, layout, STAGE, spec.dungeon, "lesser")
+      ns.Dungeons[greater] = tierDungeon(spec, key, order, layout, GREATER, greater, "greater")
+      spec.tiers = { lesser = spec.dungeon, greater = greater }
     end
   end
 end

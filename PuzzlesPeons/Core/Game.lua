@@ -380,6 +380,10 @@ local function finishRun(db, result, events, opts)
     for _, key in ipairs(type(earned.drops) == "table" and earned.drops or {}) do
       if ns.Creatures[key] then
         local r = ns.Profile.recruit(p, key, id)
+        -- #102: a holiday's limited recruit won in the Greater tier joins at that tier's level (Core/Events.lua).
+        local lv = (not r.duplicate) and run.event and ns.Events and ns.Events.recruitLevel(run.dungeon, key) or nil
+        local fresh = lv and p.collection[r.uid]
+        if fresh then fresh.level, fresh.xp = math.min(lv, ns.Progression.levelCap(fresh)), 0 end
         table.insert(rewards.recruits, r)
         after[#after + 1] = { type = "recruit", uid = r.uid, key = key, duplicate = r.duplicate,
           skill = r.skill, gold = r.gold, cdFrom = r.cdFrom, cdTo = r.cdTo,
@@ -390,6 +394,12 @@ local function finishRun(db, result, events, opts)
     local items = {}
     if rw.trophy and firstClear then items[#items + 1] = rw.trophy end
     if rw.trophy2 and firstClear then items[#items + 1] = rw.trophy2 end -- #85: the Scarlet Cathedral pays two
+    -- #105 (wave 11): Maraudon's second trophy, the Scepter of Celebras, is new. A save that cleared Maraudon before it
+    -- existed gets it on its next normal Maraudon win instead. nil means never paid; spending it on the evolution leaves
+    -- 0, so this pays once.
+    if rw.trophy2 == "scepter_of_celebras" and not firstClear and not heroic and p.items.scepter_of_celebras == nil then
+      items[#items + 1] = rw.trophy2
+    end
     for _, it in ipairs(type(earned.items) == "table" and earned.items or {}) do items[#items + 1] = it end
     -- #73: a holiday event's gift on every win (Core/Events.lua, its own stream): gold, or an item granted below.
     local gift = run.event and ns.Events and ns.Events.rollGift(run) or nil

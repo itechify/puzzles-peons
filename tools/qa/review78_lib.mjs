@@ -131,9 +131,11 @@ export async function open(outDir, tag, opts = {}) {
   h.state = async () => Object.fromEntries(String(await h.lua(STATE)).split(';').map((kv) => { const i = kv.indexOf('='); return [kv.slice(0, i), kv.slice(i + 1)]; }));
   h.screen = () => h.lua('return PP_NS.UI.current');
   h.nav = async (key) => { await h.click(`PuzzlesPeonsFrame.nav.buttons.${key}`); await h.adv(300); await h.unhover(); };
-  h.settle = async (max = 20000) => {
+  // Review 2: onTick (optional) runs after every 200 ms step while the presentation plays, to catch a boss WARNING or a
+  // mechanic's banner that is gone by the time the board settles.
+  h.settle = async (max = 20000, onTick = null) => {
     let t = 0;
-    for (; t < max; t += 200) { await h.adv(200); if (t >= 400 && (await h.lua(BUSY)) === false) break; }
+    for (; t < max; t += 200) { await h.adv(200); if (onTick) await onTick(t); if (t >= 400 && (await h.lua(BUSY)) === false) break; }
     return t;
   };
   h.plan = async () => { const s = await h.lua(PLAN); return s ? s.split(',').map(Number) : null; };
@@ -152,13 +154,14 @@ export async function open(outDir, tag, opts = {}) {
   return h;
 }
 
-// Plays the run on screen to its end with planned real drags. onMove(n) may take shots. Uses every ready active
+// Plays the run on screen to its end with planned real drags. onMove(n) may take shots; onTick(ms) runs while the
+// presentation between moves plays (review 2). Uses every ready active
 // (a click on the card) once the run's tutorial has let go. Returns { moves, result, ms }.
-export async function playRun(h, { maxMoves = 120, onMove = null, actives = true, onDowned = 'giveUp' } = {}) {
+export async function playRun(h, { maxMoves = 120, onMove = null, actives = true, onDowned = 'giveUp', onTick = null } = {}) {
   const t0 = h.ms;
   let moves = 0;
   while ((await h.runExists()) && moves < maxMoves) {
-    await h.settle();
+    await h.settle(20000, onTick);
     if (!(await h.runExists())) break;
     if (await h.lua('local r = PuzzlesPeonsDB.run; return r ~= nil and r.downed == true')) {
       const btn = onDowned === 'continue' ? 'accept' : 'decline';

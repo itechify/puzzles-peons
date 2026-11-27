@@ -114,7 +114,7 @@ end)
 ------------------------------------------------------------------------ the Next line
 
 T.test("goals: one ordered table, and the first goal names its source", function()
-  T.eq(Goals.ORDER, { "prepare", "evolve", "frontier", "spend", "daily", "medal", "grade", "contract", "collection" })
+  T.eq(Goals.ORDER, { "prepare", "evolve", "frontier", "forms", "spend", "daily", "heroic", "tournament", "medal", "grade", "build", "contract", "collection" })
   local db = newDb()
   local g = Goals.next(db, NOW)
   T.eq(g.source, "frontier")

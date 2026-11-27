@@ -44,6 +44,67 @@ end
 -- Returns nil when there is no result. The XP "before" state is rebuilt from the "after" state, because
 -- the core stores only the amount and the level-ups. Every recap field is optional: a result saved by an
 -- older build has no recap, and an abandoned or unresumable run may have an empty one.
+-- An enemy's short name ("Velratha"), or its name, or nil.
+local function enemyShort(key)
+  local e = type(key) == "string" and ns.Enemies and ns.Enemies[key] or nil
+  return e and (e.short or e.name) or nil
+end
+
+-- #103: the endgame mechanic of the floor a defeat fell on, read from the stage's floor spec so a lead-up stage with the
+-- same floor gets the same tip. nil for a floor without one (a tournament's floors are pools, with none).
+--   { kind = "blood", boss, cap }           the Avatar of Hakkar's blood (cap: the marks before he strikes; Heroic's)
+--   { kind = "moira", boss, waiting, turns } Moira joins Thaurissan after `turns` moves (Heroic's)
+--   { kind = "statues", boss, order }       the statue circle: attributes to match in order, then the boss arrives
+--   { kind = "ring" }                       the Ring of Law's drawn challenger
+--   { kind = "mallet", boss, add }          Gahz'rilla rises when Velratha falls
+--   { kind = "stairs", waves, every, crew } the Sandfury waves on Bly's stairs (crew: an ally fights beside the team)
+--   { kind = "waters", heroic, freer, before } Maraudon's poisoned water. freer: the enemy whose fall clears it (Celebras),
+--                                           nil when this stage has none; before: the team fell on or before his floor
+--   { kind = "scorched", heal }             a hard dungeon's Heroic with fewer Heal orbs (heal: their rate), Zul'Farrak's
+function D.defeatMechanic(r, stageDef)
+  if type(r) ~= "table" then return nil end
+  local floors = stageDef and type(stageDef.floors) == "table" and stageDef.floors or nil
+  local at = math.floor(tonumber(r.floor) or 0)
+  local spec = floors and floors[at]
+  if type(spec) ~= "table" then return nil end
+  local heroic = r.heroic == true
+  if type(spec.blood) == "table" then
+    return { kind = "blood", boss = enemyShort(spec.boss), cap = tonumber(heroic and spec.blood.heroicCap or spec.blood.cap) or 3 }
+  end
+  if type(spec.moira) == "table" then
+    return { kind = "moira", boss = enemyShort(spec.boss), waiting = enemyShort(spec.waiting and spec.waiting[1]),
+      turns = tonumber(heroic and spec.moira.heroicTurns or spec.moira.turns) or 5 }
+  end
+  if type(spec.statues) == "table" then
+    local order = {}
+    for i, attr in ipairs(spec.statues) do order[i] = D.attrName(attr) end
+    return { kind = "statues", boss = enemyShort(spec.boss), order = order }
+  end
+  if spec.bossPool then return { kind = "ring" } end
+  if spec.summon == "mallet" then return { kind = "mallet", boss = enemyShort(spec.boss), add = enemyShort(spec.adds and spec.adds[1]) } end
+  if type(spec.waves) == "table" then
+    return { kind = "stairs", waves = #spec.waves, every = tonumber(spec.every) or 2, crew = spec.ally ~= nil }
+  end
+  local def = D.dungeon(r.dungeon)
+  if def and type(def.waters) == "table" then
+    local freer, freerAt
+    for i, f in ipairs(floors) do
+      local e = type(f) == "table" and f.boss and ns.Enemies[f.boss] or nil
+      if e and e.redeems then freer, freerAt = enemyShort(f.boss), i end
+    end
+    -- On a normal run the water runs clean once he is free: a floor past his fell to something else.
+    if heroic or not freerAt or at <= freerAt then
+      return { kind = "waters", heroic = heroic, freer = freer, before = freerAt ~= nil and at <= freerAt }
+    end
+  end
+  -- Westfall's Heroic has the same rule; the endgame tip is for the hard dungeons (its own defeats keep the level note).
+  local h = heroic and def and def.hard and def.heroic
+  if type(h) == "table" and type(h.modifier) == "table" and h.modifier.key == "scorched" then
+    return { kind = "scorched", heal = tonumber(h.modifier.heal) or 0.75 }
+  end
+  return nil
+end
+
 function D.result()
   local db = ns.db
   local r = db and db.lastResult
@@ -140,6 +201,8 @@ function D.result()
     }
   end
   out.recap = recap
+  -- #103: the endgame mechanic of the floor the team fell on, for the defeat tip (UI/Screens/Results/Recap.lua).
+  if outcome == "defeat" then out.mechanic = D.defeatMechanic(r, stageDef) end
 
   -- Revision 3: the supplies the run brought: { used = { {key, name, icon} }, returned = { ... } }.
   out.supplies = { used = {}, returned = {} }

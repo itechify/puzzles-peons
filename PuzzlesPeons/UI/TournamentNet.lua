@@ -2,7 +2,9 @@ local ADDON, ns = ...
 -- Ranking Tournament transport (#93). The player's best score of the week goes to the guild (GUILD) and to friends
 -- (WHISPER, WoW and Puzzles friends, online ones only), and their scores come back the same way and are filed on the
 -- saved board through the pure Core/Tournament (Tournament.hear). The wire format is Tournament.encodeScore /
--- encodeRequest: "S:1:<week>:<score>:<extra>" and "Q:1:<week>".
+-- encodeRequest: "S:<v>:<week>:<score>:<extra>" and "Q:<v>:<week>", where v is the week's draw (#101: 1 before
+-- Tournament.DRAW_FROM, 2 from it). Tournament.decode drops a message whose version is not its week's, so a client with
+-- the older draw and this one never file each other's scores for a week they build differently.
 --
 -- It reuses the helper transport's rules (UI/HelperNet.lua, Net.Shared): one send gap for both transports, nothing sent
 -- in combat or while chat messaging is locked down, throttled sends retried a few times, and whispers to and from

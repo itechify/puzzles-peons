@@ -590,8 +590,8 @@ ns.Dungeons = {
   proving_grounds = {
     name = "The Proving Grounds", zone = "Stormwind", order = 21, -- #76, #77; #85, #86: after the Scarlet wings, the Downs and Uldaman; #91, #92: after Blackrock Depths (20)
     recommended = 19,
-    blurb = "A training yard where every recruit is timed and scored. Win to earn a rank from C up to S.",
-    advice = "Your rank comes from your score: fewer turns, bigger combos, more damage dealt and HP left at the end.",
+    blurb = "A training yard where every recruit is timed and scored. Win to earn a grade from C up to S.",
+    advice = "Your grade comes from your score: fewer turns, bigger combos, more damage dealt and HP left at the end.",
     floors = {
       { pool = { "shadowfang_moonwalker", "bleak_worg", "tormented_spirit" }, count = { 2, 2 }, scale = 0.7 },
       { pool = { "haunted_servitor", "shadowfang_darksoul", "bleak_worg" }, count = { 2, 2 }, scale = 0.75 },

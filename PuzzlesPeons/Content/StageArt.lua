@@ -176,6 +176,12 @@ for _, key in ipairs({ "love_is_in_the_air", "noblegarden", "childrens_week", "m
     },
   }
 end
+-- #102: each holiday's Greater tier plays on its Lesser tier's painted stage.
+for _, key in ipairs(ns.EventOrder or {}) do
+  local spec = ns.EventDefs and ns.EventDefs[key]
+  local art = spec and ns.StageArt[spec.dungeon]
+  if art and spec.tiers and spec.tiers.greater then ns.StageArt[spec.tiers.greater] = art end
+end
 
 -- #77: Durotar, the Barrens and Razorfen Kraul.
 ns.StageArt.durotar = {

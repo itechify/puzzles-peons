@@ -9,15 +9,28 @@
 // first /pp is listed; (2) in the browser, the first open is captured frame by frame on today's date (2026-11-24) and
 // again inside Winter Veil (2026-12-20), with the Ledger on.
 // Usage (repo root): node tools/emulator/build.mjs && node tools/qa/review78_veteran.mjs [outDir]
+// Review 2 adds a second mode, for any save another tool wrote (the economy model's DUMP, for one):
+//   node tools/qa/review78_veteran.mjs <outDir> --save=<SavedVariables.lua> --old=<commit> [--at=<epoch>]
+//     [--dates=tag:YYYY-MM-DD,...] [--cards=key,key] [--headless]
+// The save is opened in the build that wrote it (--old, git-archived like 7afff20) at its own clock (--at, else the
+// .time file beside it): the economy model's own bookkeeping keys (profile._r78*) are dropped, and every one-time hint,
+// "new" dot and away page that build knows is marked seen, as a player who played those hours on it would have them.
+// That build logs out, and its text is what HEAD opens, headless and in the browser, on each date. Without --save the
+// script does what it always did.
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { QA, createWorld, loadAddonDir, memoryStore, REPO_ROOT } from './lib.mjs';
 import { open, at, plain } from './review78_lib.mjs';
 
-const OUT = path.resolve(REPO_ROOT, process.argv[2] || '_scratch/review78/veteran');
+const ARGS = Object.fromEntries(process.argv.slice(2).filter((a) => a.startsWith('--')).map((a) => { const i = a.indexOf('='); return i < 0 ? [a.slice(2), true] : [a.slice(2, i), a.slice(i + 1)]; }));
+const POS = process.argv.slice(2).filter((a) => !a.startsWith('--'));
+const OUT = path.resolve(REPO_ROOT, POS[0] || '_scratch/review78/veteran');
 fs.mkdirSync(OUT, { recursive: true });
-const OLD = { commit: '7afff20', name: 'v8w' };
+const SAVE = ARGS.save ? path.resolve(REPO_ROOT, ARGS.save) : null;
+const OLD = SAVE ? { commit: String(ARGS.old || ''), name: `old_${ARGS.old}` } : { commit: '7afff20', name: 'v8w' };
+if (SAVE && !ARGS.old) throw new Error('--save needs --old=<commit>, the build that wrote the save');
+const CARDS = ARGS.cards ? String(ARGS.cards).split(',') : ['elwynn', 'ragefire', 'stockade'];
 const lines = [];
 const say = (s) => { lines.push(s); console.log(s); };
 
@@ -107,6 +120,29 @@ local teams = 0
 for i = 1, #(p.teams or {}) do if next(p.teams[i]) then teams = teams + 1 end end
 put("saved teams", teams)
 put("screen", tostring(ns.UI and ns.UI.current))
+${SAVE ? `
+-- Review 2 (--save mode): what wave 10 added, in either build (nil-safe where the old build lacks it).
+local unl = {}
+for _, k in ipairs(ns.DungeonOrder or {}) do if ns.Profile.isUnlocked(p, k) then unl[#unl + 1] = k end end
+put("dungeons unlocked (isUnlocked)", table.concat(unl, " "))
+put("idols", p.items and p.items.idol_of_awakening or 0)
+local tomes = {}
+for k, v in pairs(p.items or {}) do if k:find("tome") then tomes[#tomes + 1] = k .. "=" .. tostring(v) end end
+table.sort(tomes) put("tomes", table.concat(tomes, " "))
+put("draws", p.draws and ("count " .. tostring(p.draws.count) .. ", pity " .. tostring(p.draws.pity)) or "none")
+put("tournament", type(p.tournament) == "table" and ("week " .. tostring(p.tournament.week) .. ", best " .. tostring(p.tournament.best)) or "none")
+put("tournament open", ns.Tournament and tostring(ns.Tournament.isOpen(p)) or "n/a")
+local h = {}
+for k, d in pairs(p.dungeons or {}) do if type(d) == "table" and (tonumber(d.heroicClears) or 0) > 0 then h[#h + 1] = k .. "x" .. d.heroicClears end end
+table.sort(h) put("heroic clears", table.concat(h, " "))
+local md = 0
+for _, m in pairs(p.medals or {}) do if type(m) == "table" then for _, v in pairs(m) do if v == true then md = md + 1 end end end end
+put("medals", md)
+local fl = {}
+for k, v in pairs(type(p.tutorial) == "table" and p.tutorial or {}) do if type(k) == "string" and (k:find("^away_") or k:find("^news_")) then fl[#fl + 1] = k .. "=" .. tostring(v) end end
+table.sort(fl) put("away flags", table.concat(fl, " "))
+put("feats done", (function() local n = 0 for _, v in pairs(type(p.feats) == "table" and p.feats or {}) do if v == true then n = n + 1 end end return n end)())
+put("rank awaySince, rest", p.adventurerRank and (tostring(p.adventurerRank.awaySince) .. ", " .. tostring(p.adventurerRank.rest)) or "none")` : ''}
 return table.concat(s, "\\n")`;
 const parse = (s) => Object.fromEntries(String(s || '').split('\n').filter(Boolean).map((l) => { const i = l.indexOf('\t'); return [l.slice(0, i), l.slice(i + 1)]; }));
 const diff = (a, b, label) => {
@@ -219,6 +255,46 @@ function buildOldSave() {
   return { text, before };
 }
 
+// Review 2: a save another tool wrote, opened and closed by the build that wrote it (see the usage note at the top).
+function loadOldSave() {
+  const dir = extract();
+  const addon = loadAddonDir(path.join(dir, 'PuzzlesPeons'));
+  for (const [name, src] of Object.entries(addon.files)) {
+    if (/Models\.lua$/.test(name) && src.includes('SetMask(')) addon.files[name] = src.replace(/^(\s*)icon:SetTexCoord\(([^)]*)\)\s*$/m, '$1if not icon.SetMask then icon:SetTexCoord($2) end');
+  }
+  addon.toc += '\n_OldProbe.lua\n';
+  addon.files['_OldProbe.lua'] = 'local ADDON, ns = ...\nPP_NS = ns\n';
+  let text = fs.readFileSync(SAVE, 'utf8');
+  const timeFile = SAVE.replace(/\.lua$/, '.time');
+  const when = Number(ARGS.at || (fs.existsSync(timeFile) ? fs.readFileSync(timeFile, 'utf8').split(/\s+/)[0] : 0));
+  if (!when) throw new Error('--save needs --at=<epoch> or a .time file beside it');
+  const store = memoryStore();
+  const w = createWorld({ addon, store, savedVariables: text, serverTime: when });
+  const lua1 = (c) => { const o = w.lua(c); return o ? o[0] : undefined; };
+  say(`old build ${OLD.commit}: loads ${path.basename(SAVE)} at ${new Date(when * 1000).toISOString()}, load error ${lua1('return tostring(PP_NS.loadError)')}`);
+  const setup = lua1(`local ns = PP_NS; local db = PuzzlesPeonsDB; local p = db.profile; local D = ns.UI and ns.UI.Data
+    local dropped = 0
+    for k in pairs(p) do if type(k) == "string" and k:find("^_r78") then p[k] = nil; dropped = dropped + 1 end end
+    p.tutorial = type(p.tutorial) == "table" and p.tutorial or {}
+    local t, marked = p.tutorial, {}
+    if D and D.featureStates then for name in pairs(D.featureStates()) do if D.featureOpen(name) then D.featureHintDone(name); marked[#marked + 1] = "hint " .. name end end end
+    if D and D.systemStates then for name in pairs(D.systemStates()) do if D.systemOpen(name) then D.systemVisited(name); if D.featureIntroduced then D.featureIntroduced(name) end; marked[#marked + 1] = "seen " .. name end end end
+    if ns.Economy and ns.Economy.markSeen then ns.Economy.markSeen(db, 1e9); marked[#marked + 1] = "Candle log told" end
+    t.helperHint, t.hint_crank, t.drag, t.active, t.target = true, true, true, true, true
+    if ns.Onboarding and ns.Onboarding.AWAY then t["away_" .. ns.Onboarding.AWAY] = true; marked[#marked + 1] = "away_" .. ns.Onboarding.AWAY end
+    table.sort(marked)
+    return "dropped " .. dropped .. " model keys; marked " .. table.concat(marked, ", ")`);
+  say(`old build set-up: ${setup}`);
+  const errs = w.getErrors();
+  if (errs.length) say(`old build Lua errors: ${errs.map((e) => e.message).join(' | ')}`);
+  const before = parse(lua1(SNAP));
+  w.logout();
+  text = store.get('PuzzlesPeons');
+  fs.writeFileSync(path.join(OUT, `${path.basename(SAVE, '.lua')}.${OLD.commit}.SavedVariables.lua`), text);
+  say(`old save: version ${before.version}, ${before.creatures} creatures, gold ${before.gold}, Candles ${before.candles}, run ${lua1('return PuzzlesPeonsDB.run ~= nil')}, waiting result ${lua1('return PuzzlesPeonsDB.lastResult ~= nil')}`);
+  return { text, before, when };
+}
+
 // ------------------------------------------------------------------------------------------- HEAD, headless: what changes
 function headDiff(text, before, when, label) {
   const qa = new QA(`veteran-${label}`, { savedVariables: text, ledger: true, serverTime: when, uiScale: 1 });
@@ -290,7 +366,7 @@ async function shots(text, when, tag) {
       on("rank bar", PuzzlesPeonsFrame.adventurerRank) on("candle balance", PuzzlesPeonsFrame.candles)
       on("gold", f.gold) on("supplies button", f.supplyButton)
       for i, w in ipairs(f.wells) do on("supply slot " .. i, w) end
-      on("continue banner", f.continue) on("daily banner", f.dailyBanner) on("event banner", f.eventBanner)
+      on("continue banner", f.continue) on("daily banner", f.dailyBanner) on("event banner", f.eventBanner)${SAVE ? ' on("tournament banner", f.tournamentBanner)' : ''}
       local cards, headers = 0, 0
       for _, c in ipairs(f.list.cells) do if c:IsShown() then if c.key then cards = cards + 1 else headers = headers + 1 end end end
       o[#o + 1] = cards .. " dungeon cards" if headers > 0 then o[#o + 1] = headers .. " section headers" end
@@ -299,7 +375,7 @@ async function shots(text, when, tag) {
       return table.concat(o, ", ") .. " | list items " .. #f.list.items .. ", offset " .. f.list.offset`);
     say(`[${tag}] Home shows: ${inv}`);
     say(`[${tag}] Next line: ${plain(await h.lua(`local n = ${HOME}.next; return n and n:IsShown() and n.text:GetText() or ""`))}`);
-    for (const [name, expr] of [['rank', 'PuzzlesPeonsFrame.adventurerRank'], ['candles', 'PuzzlesPeonsFrame.candles'], ['daily', `${HOME}.dailyBanner`], ['event', `${HOME}.eventBanner`]]) {
+    for (const [name, expr] of [['rank', 'PuzzlesPeonsFrame.adventurerRank'], ['candles', 'PuzzlesPeonsFrame.candles'], ['daily', `${HOME}.dailyBanner`], ['event', `${HOME}.eventBanner`], ...(SAVE ? [['tournament', `${HOME}.tournamentBanner`]] : [])]) {
       if (!(await h.lua(`local r = ${expr}; return r ~= nil and r:IsShown()`))) continue;
       await h.hover(expr); say(`[${tag}] tooltip ${name}: ${await h.tip()}`); await shot(`home-tip-${name}`, true); await h.unhover();
     }
@@ -314,7 +390,7 @@ async function shots(text, when, tag) {
     }
     await h.wheel(`${HOME}.list`, 1, 30); await h.unhover();
     // A cleared dungeon's stage list (back-filled) and an inserted dungeon's card.
-    for (const key of ['elwynn', 'ragefire', 'stockade']) {
+    for (const key of CARDS) {
       for (let k = 0; k < 16; k++) {
         const found = await h.lua(`for i, c in ipairs(${HOME}.list.cells) do if c:IsShown() and c.key == "${key}" then return i end end return 0`);
         if (found) {
@@ -344,6 +420,7 @@ async function shots(text, when, tag) {
         }
         await h.clickText('Release'); await h.adv(300); await shot('team-release');
         say(`[${tag}] release: ${(await h.texts()).slice(9, 50).join(' / ')}`);
+        await h.clickText('Done'); await h.adv(200); // review 2: close the Release list, so the Book shot below is the Book
       }
     }
     await h.nav('home');
@@ -359,12 +436,13 @@ async function shots(text, when, tag) {
   return h.close();
 }
 
-const { text, before } = buildOldSave();
-const today = at(2026, 11, 24), veil = at(2026, 12, 20);
-headDiff(text, before, today, 'today 2026-11-24');
-headDiff(text, before, veil, 'Winter Veil 2026-12-20');
+const { text, before } = SAVE ? loadOldSave() : buildOldSave();
+// --dates=tag:YYYY-MM-DD[:hour],... (review 2); the default is the first review's two.
+const DATES = ARGS.dates
+  ? String(ARGS.dates).split(',').map((d) => { const [tag, ymd, hour] = d.split(':'); const [y, m, dd] = ymd.split('-').map(Number); return { tag, when: at(y, m, dd, hour ? Number(hour) : 18), label: `${tag} ${ymd}` }; })
+  : [{ tag: 'today', when: at(2026, 11, 24), label: 'today 2026-11-24' }, { tag: 'veil', when: at(2026, 12, 20), label: 'Winter Veil 2026-12-20' }];
+for (const d of DATES) headDiff(text, before, d.when, d.label);
 let failed = 0;
-failed += await shots(text, today, 'today');
-failed += await shots(text, veil, 'veil');
+if (!ARGS.headless) for (const d of DATES) failed += await shots(text, d.when, d.tag);
 fs.writeFileSync(path.join(OUT, 'veteran.log.txt'), lines.join('\n') + '\n');
 process.exit(failed ? 1 : 0);

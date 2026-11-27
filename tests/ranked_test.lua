@@ -245,7 +245,7 @@ T.test("nextGoal: a scored dungeon points at the next rank once the goals before
   T.eq(goal.kind, "rank")
   T.eq(goal.target, "proving_grounds")
   T.eq(goal.rank, "S")
-  T.eq(goal.text, "The Proving Grounds: reach rank S for " .. ns.Util.fmtThousands(PG.ranked.ranks[1].min) .. " points. Your best is 1,563.")
+  T.eq(goal.text, "The Proving Grounds: reach grade S for " .. ns.Util.fmtThousands(PG.ranked.ranks[1].min) .. " points. Your best is 1,563.")
   -- At S there is nothing to reach: the goal moves on.
   p.ranked.proving_grounds.bestRank = "S"
   T.ok(Game.nextGoal(db).kind ~= "rank", "no rank goal at S")

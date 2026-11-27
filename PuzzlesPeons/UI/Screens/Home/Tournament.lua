@@ -24,6 +24,13 @@ local ROW_W = INNER - G * 2
 local CHIP_GAP = 4
 local CHIP_W = math.floor((ROW_W - CHIP_GAP * 3) / 4)
 local GRADE_COLOR = { S = "goldBright", A = "gold", B = "good", C = "text" }
+-- #101: the row under the rule when the team breaks it: what the rule needs, and a button that fixes it. It pushes the
+-- chips and the board down by FIX_H.
+local FIX_H = 20
+local FIX_W = 92
+local CHIPS_Y = -88
+local BOARD_Y = -114
+local FIX_LABEL = { helper = "Change helper", build = "Build a team" }
 
 -- Sets a one-line text, shortened with "..." until it fits its width (a 28-character name does not always). Colour codes
 -- survive the cut: a half code is dropped, and an open colour is closed.
@@ -349,21 +356,42 @@ local function createPanel(screen)
     local lines = { { info.rule.text, "text" } }
     if not info.allowed and #info.offenders > 0 then
       lines[#lines + 1] = { "Breaks it: " .. table.concat(info.offenders, ", ") .. ".", "bad" }
-      lines[#lines + 1] = { "Change your team on the Team screen to enter.", "dim" }
+      local fix = info.fix -- #101
+      if fix and fix.action == "team" then
+        lines[#lines + 1] = { fix.name .. " meets it. The button below switches to it.", "good" }
+      elseif fix and fix.action == "helper" then
+        lines[#lines + 1] = { "Only your helper breaks it. Pick another helper, or none.", "dim" }
+      elseif fix then
+        lines[#lines + 1] = { "None of your saved teams meets it. Build one on the Team screen.", "dim" }
+      else
+        lines[#lines + 1] = { "Change your team on the Team screen to enter.", "dim" }
+      end
     end
     return "This week's rule", lines
   end)
 
+  -- #101: what the rule needs and the button that fixes it, shown only when the team breaks the rule.
+  p.need = W.Text(p, "small", nil, "text")
+  p.need:SetPoint("TOPLEFT", G + 2, CHIPS_Y - 3)
+  p.need:SetWidth(ROW_W - 4 - FIX_W - 6)
+  p.need:SetJustifyH("LEFT")
+  if p.need.SetWordWrap then p.need:SetWordWrap(false) end
+  p.fix = W.Button(p, {
+    text = "Build a team", width = FIX_W, height = 18, font = "small", style = "primary",
+    onClick = function() screen:FixTournamentTeam() end,
+  })
+  p.fix:SetPoint("TOPRIGHT", -G, CHIPS_Y + 1)
+
   p.chips = {}
   for i = 1, 4 do
     local c = createChip(p)
-    c:SetPoint("TOPLEFT", G + (i - 1) * (CHIP_W + CHIP_GAP), -88)
+    c:SetPoint("TOPLEFT", G + (i - 1) * (CHIP_W + CHIP_GAP), CHIPS_Y)
     p.chips[i] = c
   end
 
   local box = W.Panel(p, "inset")
-  box:SetPoint("TOPLEFT", G, -114)
-  box:SetSize(ROW_W, LIST_H - 114 - G + 2)
+  box:SetPoint("TOPLEFT", G, BOARD_Y)
+  box:SetSize(ROW_W, LIST_H + BOARD_Y - G + 2)
   p.board = box
   box.title = W.Text(box, "small", nil, "gold")
   box.title:SetPoint("TOPLEFT", 8, -5)
@@ -393,15 +421,48 @@ local function createPanel(screen)
   return p
 end
 
--- The board's rows: the top ones, and the player's own row last when it would fall below them.
-local function boardRows(info)
+-- The board's rows: the top `n`, and the player's own row last when it would fall below them.
+local function boardRows(info, n)
   local rows = info.rows or {}
   local out = {}
-  for i = 1, math.min(#rows, BOARD_ROWS) do out[i] = { place = i, data = rows[i] } end
-  if info.place and info.place > BOARD_ROWS then
-    out[BOARD_ROWS] = { place = info.place, data = rows[info.place] }
+  for i = 1, math.min(#rows, n) do out[i] = { place = i, data = rows[i] } end
+  if info.place and info.place > n then
+    out[n] = { place = info.place, data = rows[info.place] }
   end
   return out
+end
+
+-- #101: the fix row (what the rule needs and its button), and the chips and board under it moved to make room. Returns
+-- how many board rows fit.
+local function layoutFix(p, info)
+  local fix = info.fix
+  local dy = fix and FIX_H or 0
+  p.need:SetShown(fix ~= nil)
+  p.fix:SetShown(fix ~= nil)
+  if fix then
+    fitText(p.need, Theme.Paint("gold", "Needs: ") .. fix.need)
+    local label = fix.action == "team" and ("Use " .. fix.name) or FIX_LABEL[fix.action]
+    p.fix:SetLabel(label)
+    if fix.action == "team" then
+      p.fix:SetTip(label, { fix.name .. " meets this week's rule. Runs use it from now on.",
+        { "Your current team stays saved as it is.", "dim" } })
+    elseif fix.action == "helper" then
+      p.fix:SetTip(label, { "Only your helper breaks this week's rule. Pick another helper, or none." })
+    else
+      p.fix:SetTip(label, { "None of your saved teams meets this week's rule.",
+        { "Opens Team, where you can save one that does.", "dim" } })
+    end
+  end
+  for i, c in ipairs(p.chips) do
+    c:ClearAllPoints()
+    c:SetPoint("TOPLEFT", G + (i - 1) * (CHIP_W + CHIP_GAP), CHIPS_Y - dy)
+  end
+  local box = p.board
+  box:ClearAllPoints()
+  box:SetPoint("TOPLEFT", G, BOARD_Y - dy)
+  local h = LIST_H + BOARD_Y - dy - G + 2
+  box:SetHeight(h)
+  return math.max(1, math.min(BOARD_ROWS, math.floor((h - 22) / BOARD_ROW_H)))
 end
 
 local function refreshPanel(screen, info)
@@ -438,6 +499,8 @@ local function refreshPanel(screen, info)
   end
   fitText(p.rule, ruleText)
 
+  local fitRows = layoutFix(p, info) -- #101
+
   for i, c in ipairs(p.chips) do
     local g = info.grades[i]
     c.grade, c.info = g, info
@@ -466,7 +529,7 @@ local function refreshPanel(screen, info)
   local box = p.board
   local count = #(info.rows or {})
   box.title:SetText("Your board" .. (count > 0 and (" (" .. fmtInt(count) .. ")") or ""))
-  local list = boardRows(info)
+  local list = boardRows(info, fitRows)
   for i, row in ipairs(box.rows) do
     local item = list[i]
     if item and item.data then
@@ -493,7 +556,7 @@ local function refreshPanel(screen, info)
     box.empty:SetText("No scores yet. Win a run to post yours. Guildmates and friends with the addon send theirs." ..
       (lastLine and ("\n" .. lastLine) or ""))
     box.empty:Show()
-  elseif count < BOARD_ROWS and lastLine then
+  elseif count < fitRows and lastLine then
     box.empty:SetText(lastLine)
     box.empty:ClearAllPoints()
     box.empty:SetPoint("TOPLEFT", 8, -24 - count * BOARD_ROW_H - 4)
@@ -506,6 +569,12 @@ local function refreshPanel(screen, info)
     box.empty:SetPoint("TOPLEFT", 8, -26)
   end
   box.empty:SetHeight(W.TextHeight(box.empty, 6)) -- the empty board and last week's bonus line: up to five lines
+  -- #101: under the board's rows, last week's line shows only when it fits above the box's bottom edge (the fix row makes
+  -- the box shorter).
+  if count > 0 and box.empty:IsShown()
+    and 24 + count * BOARD_ROW_H + 4 + (box.empty:GetStringHeight() or 0) > (box:GetHeight() or 0) - 3 then
+    box.empty:Hide()
+  end
   p:Show()
 end
 
@@ -556,6 +625,27 @@ function HU.addTournamentMethods(f)
     self.tournamentOpen = nil
     if self.tournamentPanel then self.tournamentPanel:Hide() end
     if not quiet then self:Refresh() end
+  end
+
+  -- #101: the fix row's button: switch to the saved team that meets the rule, pick another helper, or open Team.
+  function f:FixTournamentTeam()
+    local info = self:TournamentInfo()
+    local fix = info and info.fix
+    if not fix then return end
+    if fix.action == "team" then
+      local ok, why = UI.Data.switchTeam(fix.team)
+      if ok then
+        self.message:Say("Switched to " .. fix.name .. ". It meets this week's rule.")
+      else
+        W.Sound("error")
+        self.message:Say(why)
+      end
+      self:Refresh()
+    elseif fix.action == "helper" and self.OpenHelpers then
+      self:OpenHelpers()
+    else
+      UI.Show("team")
+    end
   end
 
   function f:ToggleTournament()

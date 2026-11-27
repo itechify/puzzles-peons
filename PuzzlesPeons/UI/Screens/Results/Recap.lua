@@ -97,6 +97,59 @@ local function levelNote(res)
   return nil
 end
 
+-- #103: the endgame floor's own mechanic (res.mechanic, UI.Data.defeatMechanic), in a line: what it does and how to beat
+-- it. nil for a kind this build does not know.
+local function mechanicTip(m)
+  local kind = m.kind
+  if kind == "blood" then
+    local n = fmtInt(m.cap)
+    return "Every move without a Heal match adds a mark to " .. (m.boss or "Hakkar") .. "'s blood. At " .. n ..
+      " marks he strikes on top of his attacks, so match Heal at least once every " .. n .. " moves, even at full HP."
+  elseif kind == "moira" then
+    return (m.waiting or "Moira") .. " steps in if " .. (m.boss or "Thaurissan") .. " still stands after " .. fmtInt(m.turns) ..
+      " moves, and she heals him. Save your skills for a fast kill before she arrives."
+  elseif kind == "statues" then
+    return "Light the statues in order, one match per move: " .. table.concat(m.order, ", then ") .. ". " ..
+      (m.boss or "The guardian") .. " comes with the last one, so heal up before you light it."
+  elseif kind == "ring" then
+    return "The Ring of Law draws a challenger each run, and each one fights its own way. If this one beat you, the " ..
+      "next run may draw another."
+  elseif kind == "mallet" then
+    return "When " .. (m.add or "Velratha") .. " falls, the Mallet rings and " .. (m.boss or "Gahz'rilla") ..
+      " rises at once. Heal up before you finish her."
+  elseif kind == "stairs" then
+    local text = "The trolls come down the stairs in " .. fmtInt(m.waves) .. " waves, " .. fmtInt(m.every) ..
+      " moves apart. Kill each wave fast so they do not pile up."
+    if m.crew then text = text .. " Bly's crew wears them down, but the kills are yours." end
+    return text
+  elseif kind == "waters" then
+    local who = m.freer or "Celebras"
+    if m.heroic and m.freer then
+      if m.before then
+        return "The water is poisoned, and on Heroic it stays that way after " .. who .. " is free. Defeat him early " ..
+          "anyway: he turns the board's Poison to Heal once and heals you after every move."
+      end
+      return "On Heroic the water stays poisoned after " .. who .. " is free. Match around the Poison orbs: every one " ..
+        "you match costs HP."
+    end
+    local text = "The water is poisoned: an orb turns to Poison after every move, and matching Poison costs HP."
+    if m.freer then
+      return text .. " Defeat " .. who .. " to free him. He turns the Poison to Heal and the water runs clean."
+    end
+    return text .. " Match around the Poison orbs and keep matching Heal."
+  elseif kind == "scorched" then
+    local fewer = m.heal >= 0.74 and m.heal <= 0.76 and "a quarter fewer Heal orbs fall"
+      or m.heal >= 0.49 and m.heal <= 0.51 and "Heal orbs fall half as often" or "fewer Heal orbs fall"
+    return "On Heroic " .. fewer .. ". Match Heal whenever it shows up, and keep a healing skill ready."
+  end
+  return nil
+end
+
+-- #103: the core's causes a floor's mechanic explains better. The specific ones (a combo shield, an absorb, a void,
+-- Resolve) name what to do already and stay. A big hit stays too, except where the mechanic is the hit: the blood's
+-- strike, and Thaurissan's hits once Moira has joined (a defeat on that floor means she did).
+local MECHANIC_BIG_HIT = { blood = true, moira = true }
+
 -- The tip for the core's cause of the defeat (recap.cause): what happened, what to do about it, and one
 -- more thing that helps (levels when the team is under level, otherwise a supply). nil for a cause this
 -- build does not know.
@@ -105,6 +158,11 @@ local function causeTip(res)
   local info = rc.causeInfo or {}
   local enemy = info.enemy
   local cause = rc.cause
+  local mech = res.mechanic
+  if mech and (cause == "attrition" or cause == "poison" or (cause == "bigHit" and MECHANIC_BIG_HIT[mech.kind])) then
+    local tip = mechanicTip(mech)
+    if tip then return tip end
+  end
   if cause == "comboShield" then
     local who = enemy and (enemy .. "'s shield") or "A combo shield"
     local need = info.combos and fmtInt(info.combos) or nil

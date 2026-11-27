@@ -52,8 +52,34 @@ function D.quartermasterWeek()
   return C.week(D.now())
 end
 
+-- #102: does any owned creature still have a locked awakening? (An Idol of Awakening has a use.)
+function D.anyAwakeningLocked()
+  local p = D.profile()
+  if not (p and ns.Awoken and type(p.collection) == "table") then return true end
+  for _, e in pairs(p.collection) do
+    if type(e) == "table" and not ns.Awoken.full(e) then return true end
+  end
+  return false
+end
+
+-- #102: the content rows marked `whileLocked` (the Idol), by item key.
+local function whileLocked()
+  local out = {}
+  for _, row in ipairs(ns.Quartermaster and ns.Quartermaster.permanent or {}) do
+    if row.whileLocked then out[row.item] = true end
+  end
+  return out
+end
+
 function D.quartermasterItems()
   local rows, week = C.shop(ns.db, D.now())
+  -- #102: the Idol row hides while every owned creature's awakenings are all open, and comes back when one is locked.
+  local hide = whileLocked()
+  if next(hide) and not D.anyAwakeningLocked() then
+    local kept = {}
+    for _, row in ipairs(rows) do if not hide[row.key] then kept[#kept + 1] = row end end
+    rows = kept
+  end
   -- Three groups, in this order: what is always in stock, this week's boss recruit, and (#87) the veteran stock: a tier for each
   -- Adventurer Rank, a few a week. The boss stays above the veteran stock so a longer stock never pushes it off the list.
   local always, boss, veteran = {}, {}, {}

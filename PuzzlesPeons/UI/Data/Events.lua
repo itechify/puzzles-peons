@@ -15,6 +15,10 @@ local REASONS = {
 }
 
 function D.eventReason(code)
+  -- #102: the Greater tier's gate, by name.
+  if code == "eventTierLocked" then
+    return "Clear " .. D.dungeonName(ns.Events.gate("greater")) .. " to open the Greater tier."
+  end
   return REASONS[code] or D.reason(code)
 end
 
@@ -38,10 +42,11 @@ local function cleared(p, key)
   return type(prog) == "table" and (tonumber(prog.clears) or 0) >= 1
 end
 
--- One stage row for the panel.
-local function stageInfo(p, spec, year, s)
+-- One stage row for the panel. #102: dk is the tier's dungeon; a Greater stage pays no Candles (candles 0).
+local function stageInfo(p, spec, year, s, dk)
   local E, S = ns.Events, ns.Stages
-  local dk = spec.dungeon
+  dk = dk or spec.dungeon
+  local greater = E.isGreater and E.isGreater(dk)
   local st = S.stats(p, dk, s.key)
   local open = S.isOpen(p, dk, s.key) and true or false
   local last = s.floors[#s.floors]
@@ -50,8 +55,8 @@ local function stageInfo(p, spec, year, s)
     key = s.key, stage = (not s.main) and s.key or nil, index = s.index, main = s.main, name = s.name, blurb = s.blurb,
     recommended = s.recommended or 1, floors = #s.floors, rewards = s.rewards, open = open,
     clears = st and st.clears or 0, best = st and st.best or nil, cleared = S.cleared(p, dk, s.key),
-    boss = boss and boss.name or nil, candles = E.stageCandles(s),
-    wonThisYear = E.wonThisYear(p, spec.key, year, s.key),
+    boss = boss and boss.name or nil, candles = greater and 0 or E.stageCandles(s),
+    wonThisYear = (not greater) and E.wonThisYear(p, spec.key, year, s.key) or false, greater = greater or nil,
   }
 end
 
@@ -61,7 +66,11 @@ end
 -- { key, title, short, icon, emblem, colors, blurb, prize, year, daysLeft, left, first, last, dateRange, dungeon,
 --   recruit = { key, name, icon, owned }, gift = { name, icon }, stages = { stage info, ... }, candlesLeft, open,
 --   gateName, shown (the banner shows: Elwynn is cleared), others = { { key, title, short }, ... } }
-function D.eventInfo(clock, key)
+-- #102: `tier` ("lesser" | "greater", nil = "lesser") picks the tier the panel shows: `stages`, `dungeon` and `tier` are
+-- that tier's; `candlesLeft` and `open` stay the Lesser tier's (the banner's). `greater` = { dungeon, open, gateName,
+-- from, to (its levels), giftMult, recruitLevel }, nil when the event has no Greater tier; `tierGateName` names the
+-- shown tier's gate.
+function D.eventInfo(clock, key, tier)
   local E, p = ns.Events, D.profile()
   if not (E and ns.EventDefs and p and p.starter) then return nil end
   clock = clock or D.clock()
@@ -90,16 +99,29 @@ function D.eventInfo(clock, key)
       owned = ns.Profile.lineEntry and ns.Profile.lineEntry(p, spec.recruit) ~= nil or false }
   end
   if spec.gift then out.gift = { name = spec.gift.name, icon = spec.gift.icon } end
-  out.stages = {}
   local left = 0
   for _, s in ipairs(ns.Stages.list(spec.dungeon)) do
     local info = stageInfo(p, spec, o.year, s)
-    out.stages[#out.stages + 1] = info
     if not info.wonThisYear then left = left + info.candles end
   end
   out.candlesLeft = left
   out.open = E.isOpen(p, spec.dungeon)
   out.gateName = D.dungeonName(E.GATE)
+  -- #102: the Greater tier, and the tier the panel shows.
+  local gk = E.tierDungeon and E.tierDungeon(spec.key, "greater") or nil
+  if gk then
+    local list = ns.Stages.list(gk)
+    out.greater = { dungeon = gk, open = E.isOpen(p, gk), gateName = D.dungeonName(E.gate("greater")),
+      from = list[1] and list[1].recommended or 1, to = list[#list] and list[#list].recommended or 1,
+      giftMult = E.giftMult(gk), recruitLevel = ns.Dungeons[gk].recruitLevel }
+  end
+  out.tier = (tier == "greater" and gk) and "greater" or "lesser"
+  out.dungeon = out.tier == "greater" and gk or spec.dungeon
+  out.tierGateName = out.tier == "greater" and out.greater.gateName or out.gateName
+  out.stages = {}
+  for _, s in ipairs(ns.Stages.list(out.dungeon)) do
+    out.stages[#out.stages + 1] = stageInfo(p, spec, o.year, s, out.dungeon)
+  end
   out.shown = cleared(p, "elwynn")
   return out
 end
@@ -126,11 +148,19 @@ function D.eventNextStage(info)
   return info.stages[1]
 end
 
--- What the gift holds, in a line for the panel.
+-- What the gift holds, in a line for the panel. #102: on the Greater tier, its gold times the tier's multiplier.
 function D.eventGiftLine(info)
   local spec = info and ns.EventDefs and ns.EventDefs[info.key]
   local g = spec and spec.gift
   if not g then return "" end
+  if info.tier == "greater" and info.greater then
+    local mult = info.greater.giftMult or 1
+    local thousands = ns.Util.fmtThousands
+    if g.perFloor then return g.name .. ": " .. thousands(g.perFloor * mult) .. " gold for every floor you clear." end
+    local gold
+    for _, r in ipairs(g.rolls or {}) do if r.gold then gold = r.gold end end
+    if gold then return "Every win: " .. thousands(gold * mult) .. " gold, an essence or an Idol." end
+  end
   if g.line then return g.line end
   if g.perFloor then return g.name .. ": " .. fmtInt(g.perFloor) .. " gold for every floor you clear" end
   return g.name .. " on every win: gold, an essence or an Idol of Awakening"

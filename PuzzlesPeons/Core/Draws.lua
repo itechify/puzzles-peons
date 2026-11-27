@@ -10,6 +10,11 @@ local ADDON, ns = ...
 -- draw screen lists what it returns and the roll picks from the same list, so shown and real odds
 -- cannot drift apart.
 --
+-- #106, prefer unowned: the rarity roll and the pity are the same for everyone. The creature is then picked
+-- evenly among the player's unowned creatures of that rarity (by creature line, as duplicates are counted), or
+-- among all of them once every one is owned. Draws.pool(profile) gives those per-player odds; Draws.pool() with
+-- no profile is the whole catalogue at its plain rates (tests and tools).
+--
 -- State lives in db.profile.draws (optional, nil until the first draw): { rng, pity, count }.
 --   rng    the generator's state (ns.RNG), saved after every draw, so a /reload cannot re-roll
 --   pity   draws since the last 3-star; at Draws.PITY - 1 the next draw is a certain 3-star
@@ -41,10 +46,24 @@ function Draws.eligible(key)
   return false
 end
 
--- The pool: { list = { { key, rarity, rate } } (3-stars first, then by name), byRarity = { [r] = { keys } }
--- (sorted by key: the order the roll indexes), rates = { [r] = chance } }. A rarity with no creature gives
--- its share to the others, so the rates always add up to 1 (an empty pool has an empty list).
-function Draws.pool()
+-- The creature lines a profile owns, by line root (Profile.recruit's test for a duplicate).
+local function ownedLines(p)
+  local out = {}
+  if type(p) ~= "table" or type(p.collection) ~= "table" then return out end
+  for _, e in pairs(p.collection) do
+    if type(e) == "table" and type(e.key) == "string" then out[ns.Profile.lineRoot(e.key)] = true end
+  end
+  return out
+end
+
+-- The pool: { list = { { key, rarity, rate, owned } } (3-stars first, then by name), byRarity = { [r] = { keys } }
+-- (sorted by key), candidates = { [r] = { keys } } (the keys the roll indexes: byRarity's unowned ones, or all of
+-- them once none is unowned), rates = { [r] = chance } }. A rarity with no creature gives its share to the others,
+-- so the rates always add up to 1 (an empty pool has an empty list). `rate` is a creature's real chance on the next
+-- draw: its rarity's share over the candidates, 0 for an owned creature while its rarity has an unowned one.
+-- p: the profile whose odds these are (#106), or nil for the whole catalogue with no creature owned.
+function Draws.pool(p)
+  local owned = ownedLines(p)
   local byRarity, total = {}, 0
   for key in pairs(ns.Creatures or {}) do
     if Draws.eligible(key) then
@@ -53,18 +72,23 @@ function Draws.pool()
       table.insert(byRarity[r], key)
     end
   end
-  local rarities = {}
+  local rarities, candidates, isCandidate = {}, {}, {}
   for r, keys in pairs(byRarity) do
     table.sort(keys)
     rarities[#rarities + 1] = r
     total = total + Draws.RATES[r]
+    local fresh = {}
+    for _, key in ipairs(keys) do if not owned[key] then fresh[#fresh + 1] = key end end
+    candidates[r] = #fresh > 0 and fresh or keys
+    for _, key in ipairs(candidates[r]) do isCandidate[key] = true end
   end
   table.sort(rarities, function(a, b) return a > b end)
   local rates, list = {}, {}
   for _, r in ipairs(rarities) do
     rates[r] = Draws.RATES[r] / total
     for _, key in ipairs(byRarity[r]) do
-      list[#list + 1] = { key = key, rarity = r, rate = rates[r] / #byRarity[r] }
+      list[#list + 1] = { key = key, rarity = r, rate = isCandidate[key] and rates[r] / #candidates[r] or 0,
+        owned = owned[key] or nil }
     end
   end
   table.sort(list, function(a, b)
@@ -73,7 +97,7 @@ function Draws.pool()
     if an ~= bn then return an < bn end
     return a.key < b.key
   end)
-  return { list = list, byRarity = byRarity, rates = rates, rarities = rarities }
+  return { list = list, byRarity = byRarity, candidates = candidates, rates = rates, rarities = rarities }
 end
 
 -- Cleans saved draw state in place. nil for anything that is not a table (nil = no draw yet).
@@ -127,11 +151,12 @@ function Draws.info(db)
   local price = Draws.price()
   local balance = ns.Economy.balance(db)
   return { price = price, balance = balance, affordable = balance >= price, count = d and d.count or 0,
-    pity = pity, pityAt = Draws.PITY, guaranteedIn = Draws.PITY - pity, pool = Draws.pool() }
+    pity = pity, pityAt = Draws.PITY, guaranteedIn = Draws.PITY - pity, pool = Draws.pool(db.profile) } -- #106: its odds
 end
 
--- One roll: a rarity by the rates (or the guaranteed one), then a creature of that rarity. Always two
--- random numbers, so the stream does not depend on whether the pity fired.
+-- One roll: a rarity by the rates (or the guaranteed one), then a creature of that rarity's candidates (#106: the
+-- unowned ones while there are any). Always two random numbers, so the stream does not depend on whether the pity
+-- fired or how many candidates there are.
 local function roll(pool, rng, forced)
   local x = rng:float()
   local rarity = pool.rarities[#pool.rarities]
@@ -141,7 +166,7 @@ local function roll(pool, rng, forced)
     if x < acc then rarity = r break end
   end
   if forced and pool.byRarity[forced] then rarity = forced end
-  local keys = pool.byRarity[rarity]
+  local keys = (pool.candidates and pool.candidates[rarity]) or pool.byRarity[rarity]
   return keys[rng:int(1, #keys)], rarity
 end
 Draws._roll = roll
@@ -156,7 +181,7 @@ function Draws.draw(db, now, seed)
   local p = type(db) == "table" and db.profile or nil
   if type(p) ~= "table" then return false, "noProfile" end
   if not p.starter then return false, "noStarter" end
-  local pool = Draws.pool()
+  local pool = Draws.pool(p) -- #106: this player's odds
   if #pool.list == 0 then return false, "emptyPool" end
   local price = Draws.price()
   if not ns.Economy.canAfford(db, price) then return false, "funds" end

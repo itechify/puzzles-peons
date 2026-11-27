@@ -93,7 +93,7 @@ T.test("every material form has a higher cap, stronger retained stats and quicke
       for i, k in ipairs(base.awakenings) do T.eq(c.awakenings[i], k, key .. " keeps its base's awakenings") end
     end
   end
-  T.eq(count, 38) -- wave 10: and the Candle Guard's late step, the Candle Captain; #95: the Shire Marshal
+  T.eq(count, 39) -- wave 10: and the Candle Guard's late step, the Candle Captain; #95: the Shire Marshal; review 2: the Tunnel Breaker (#105: Celebras's form takes a trophy now)
 end)
 
 T.test("run repair tolerates old runs and drops malformed material state", function()

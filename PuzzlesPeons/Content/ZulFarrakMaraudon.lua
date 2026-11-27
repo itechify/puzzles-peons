@@ -61,6 +61,9 @@ local actives = {
     effects = { { kind = "strike", atkMult = 3, attr = "holy" }, { kind = "spawn", type = "holy", n = 3 } } },
   cleansing_waters = { name = "Cleansing Waters", cd = 6, icon = A.celebras,
     effects = { { kind = "cleanse" }, { kind = "healPct", pct = 0.25 } } },
+  -- Review 2: Celebras's form (below), Cleansing Waters a turn faster with a bigger heal.
+  clear_waters = { name = "Clear Waters", cd = 5, icon = I .. "Spell_Nature_Tranquility",
+    effects = { { kind = "cleanse" }, { kind = "healPct", pct = 0.3 } } },
   boulder = { name = "Boulder", cd = 6, icon = A.princessTheradras,
     effects = { { kind = "strike", atkMult = 5, attr = "nature" }, { kind = "spawn", type = "nature", n = 4 } } },
   earthen_wrath = { name = "Earthen Wrath", cd = 6, icon = A.gemshardHeart,
@@ -81,6 +84,11 @@ local leaders = {
     { kind = "combos", n = 5, family = "beast", base = 2, atk = 2.6 } } },
   grove_ward = { name = "Grove Ward", effects = { { kind = "stat", attr = "holy", hp = 1.2, atk = 1.5 } } },
   redeemed_grove = { name = "Redeemed Grove", effects = { { kind = "stat", attr = "nature", hp = 1.35, rcv = 1.4 } } },
+  -- #105: Celebras's form is a trophy form now, so it leads like one (tests/balance_test.lua): Theradras's combo ATK for
+  -- elementals (x2 at once, x2.6 at five combos) with his base's HP and RCV, all for elementals (family-scoped, as
+  -- above). One scope keeps the line short enough for Home's two helper lines (textfit, wave 11).
+  grove_reborn = { name = "Clean Falls", effects = { { kind = "stat", family = "elemental", hp = 1.35, rcv = 1.4 },
+    { kind = "combos", n = 5, family = "elemental", base = 2, atk = 2.6 } } },
   earthen_kin = { name = "Earthen Kin", effects = { { kind = "stat", family = "elemental", hp = 1.25, atk = 1.6 } } },
   stone_queen = { name = "Stone Queen", effects = { { kind = "stat", family = "elemental", hp = 1.35 },
     { kind = "combos", n = 5, family = "elemental", base = 2, atk = 2.6 } } },
@@ -111,7 +119,17 @@ local creatures = {
     rarity = 3, hp = { 230, 690 }, atk = { 70, 210 }, rcv = { 28, 84 },
     active = "cleansing_waters", leader = "redeemed_grove",
     awakenings = { "resist_poison", "skill_boost", "enhanced_heal" },
+    -- #105: his 4-star form comes the way his Maraudon peers' do (Theradras, and Gahz'rilla in Zul'Farrak): level 45 and
+    -- a trophy, the Scepter of Celebras from Maraudon's first clear (DESIGN.md "#105 and #106: the draw and the
+    -- endgame's hours"). He is still drawable from the first draw: the progress-gated pool was reverted.
+    evolvesTo = "celebras_ascended", evolveItem = "scepter_of_celebras", evolveLevel = 45, evolveGold = 4000,
     icon = A.celebras, flavor = "Free of the curse, he means to make the falls run clean again." },
+  celebras_ascended = { name = "Celebras, Keeper of the Grove", short = "Grove Keeper", family = "elemental",
+    attr = "nature", sub = "holy", rarity = 4, hp = { 368, 1104 }, atk = { 112, 336 }, rcv = { 44, 134 },
+    active = "clear_waters", leader = "grove_reborn",
+    awakenings = { "resist_poison", "skill_boost", "enhanced_heal", "enhanced_nature" },
+    evolvedFrom = "celebras", asset = "celebras", icon = I .. "Spell_Nature_Tranquility",
+    flavor = "The falls run clean now, and he walks them every morning to keep it that way." },
   princess_theradras = { name = "Princess Theradras", short = "Theradras", family = "elemental", attr = "nature",
     sub = "holy", rarity = 3, hp = { 266, 798 }, atk = { 78, 234 }, rcv = { 20, 60 },
     active = "boulder", leader = "earthen_kin", awakenings = { "hp_plus", "skill_boost", "enhanced_nature" },
@@ -135,6 +153,9 @@ ns.Items.mallet_of_zul_farrak = { key = "mallet_of_zul_farrak", name = "Mallet o
   dungeon = "zul_farrak", icon = icon(A.malletOfZulFarrak), flavor = "Gahz'rilla still answers when it strikes." }
 ns.Items.gemshard_heart = { key = "gemshard_heart", name = "Gemshard Heart", kind = "trophy",
   dungeon = "maraudon", icon = icon(A.gemshardHeart), flavor = "Theradras grew it in the dark under the falls." }
+-- #105: Maraudon's second first-clear trophy (rewards.trophy2), Celebras's evolution item.
+ns.Items.scepter_of_celebras = { key = "scepter_of_celebras", name = "Scepter of Celebras", kind = "trophy",
+  dungeon = "maraudon", icon = I .. "INV_Staff_13", flavor = "Celebras made it to open the way to Theradras." }
 
 -- The allies (Core/Allies.lua). Bly's crew takes turns, one name a move, in this order.
 ns.AllyDefs = ns.AllyDefs or {}
@@ -415,7 +436,7 @@ ns.Dungeons.maraudon = {
   },
   unlock = "sunken_temple", -- wave 10 merge: Maraudon opens the Sunken Temple (#92, Content/TempleDepths.lua).
   rewards = { floorXp = 410, bossXp = 880, firstClearXp = 1900, floorGold = 106, bossGold = 460, firstClearGold = 1750,
-    trophy = "gemshard_heart" },
+    trophy = "gemshard_heart", trophy2 = "scepter_of_celebras" }, -- #105: Celebras's evolution item
   medals = {
     cleared = { gold = 500 }, swift = { turns = 23, gold = 650 }, -- the same at L45 (13, 30, 23; #95: 13, 31, 22)
     restricted = { rule = "noShadow", text = "No Shadow creatures (main or sub attribute, helper included)", gold = 650 },

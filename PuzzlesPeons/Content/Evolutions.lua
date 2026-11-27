@@ -279,6 +279,45 @@ do
     "human_peasant_marshal", "holy_essence", 2000, 5
 end
 
+-- Review 2 (the Kobold squad's endgame, DESIGN.md "Review 2: the Tunnel Breaker"): the Kobold squad won the Sunken Temple
+-- and Blackrock Depths nearly every time, on Shore Up's shield and Big Haul's Heal orbs. After both limit breaks, at 48,
+-- the Tunnel Warden takes a late step to a 4-star, the Tunnel Breaker, who trades the shield for a Frost strike and Fire
+-- orbs. 48 is past Maraudon (44 to 46), whose Heroic falls out of its band without the shield, and past every row before it,
+-- so only the Temple's main stage and Heroic and the Depths move. The economy model's Warden reaches 48 after Maraudon.
+do
+  local warden = ns.Creatures.kobold_tunneler_ascended
+  local breaker = ns.Util.deepCopy(warden)
+  breaker.key, breaker.name, breaker.short = "kobold_tunneler_breaker", "Tunnel Breaker", "Tunnel Breaker"
+  breaker.rarity = 4
+  breaker.maxLevel = ns.RarityCap[breaker.rarity]
+  breaker.evolvedFrom, breaker.evolvesTo, breaker.evolveItem, breaker.evolveGold, breaker.evolveAtCap =
+    "kobold_tunneler_ascended", nil, nil, nil, nil
+  -- x1.06: just above the Warden at the retained level (48, both limit breaks: 1,510 HP and 354 ATK against 1,484 and 348)
+  -- and 4% above at 50. The step is for the skill, not for power, as the Candle Captain's is.
+  for _, stat in ipairs({ "hp", "atk", "rcv" }) do
+    breaker[stat] = { math.floor(warden[stat][1] * 1.06), math.floor(warden[stat][2] * 1.06) }
+  end
+  breaker.awakenings = ns.Util.copy(warden.awakenings or {})
+  breaker.awakenings[#breaker.awakenings + 1] = "enhanced_frost" -- a form adds its own colour's orb (#5)
+  local active = { key = "kobold_tunneler_breaker_call", name = "Rockfall", cd = ns.Actives[warden.active].cd,
+    icon = "Interface\\Icons\\Spell_Nature_Earthquake",
+    effects = { { kind = "strike", atkMult = 4, attr = "frost" }, { kind = "spawn", type = "fire", n = 3 } } }
+  ns.Actives[active.key] = active
+  local leader = ns.Util.deepCopy(ns.Leaders[warden.leader])
+  leader.key, leader.name = "kobold_tunneler_breaker_lead", "Breaker's Ground"
+  boostFamilyHp(leader.effects, warden.family, 1.1)
+  ns.Leaders[leader.key] = leader
+  breaker.active, breaker.leader = active.key, leader.key
+  -- #104: its own verified art (tools/extract/build_evolution_art.py): the client's later kobold model with the pale skin,
+  -- display 129961, and the hammer portrait.
+  local art = ns.EvolutionArt.kobold_tunneler_breaker or ns.EvolutionArt.kobold_tunneler_ascended
+  breaker.asset, breaker.icon = "kobold_tunneler_breaker", art.icon
+  breaker.flavor = "Held the tunnel for years. These days he brings the roof down on whoever comes through."
+  ns.Creatures.kobold_tunneler_breaker = breaker
+  warden.evolvesTo, warden.evolveItem, warden.evolveGold, warden.evolveAtCap =
+    "kobold_tunneler_breaker", "frost_essence", 2000, 8
+end
+
 ns.MaterialOrder = { "fire_essence", "frost_essence", "nature_essence", "holy_essence", "shadow_essence" }
 local names = { fire = "Cinder Shard", frost = "Rime Pearl", nature = "Wildheart Seed", holy = "Dawn Crystal", shadow = "Grave Dust" }
 local icons = { fire = "fire", frost = "frost", nature = "nature", holy = "holy", shadow = "shadow" }

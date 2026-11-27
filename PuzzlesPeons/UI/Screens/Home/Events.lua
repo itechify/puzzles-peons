@@ -18,6 +18,7 @@ local fmt = HU.fmt
 
 local ICON = 24
 local ROW_H, ROW_GAP = 40, 4
+local TAB_H = 18 -- #102: the Lesser / Greater tabs over the stage rows
 local BTN_W, BTN_H = 74, 24
 local ROW_W = INNER - G * 2
 -- The sparks on the banner: x as a share of its width, y from its centre, size, the twinkle's period.
@@ -232,6 +233,13 @@ local function sparkle(b, on)
   if b.haloAnim then if on then b.haloAnim:Play() else b.haloAnim:Stop() end end
 end
 
+-- #103: a short form that reads as cut off on a narrow banner ("Pilgrim's") gets a fuller one. Content keeps its own
+-- `short` (Content/Events2.lua); the banner and the panel's switch read the name through here.
+local SHORT_NAMES = { pilgrims_bounty = "Pilgrim's Bounty" }
+local function shortName(key, short)
+  return SHORT_NAMES[key] or short
+end
+
 local function updateBanner(b, info, open, width)
   local D = UI.Data
   b.info = info
@@ -241,7 +249,7 @@ local function updateBanner(b, info, open, width)
   b.band:SetWidth(math.floor(width * (width < INNER * 0.8 and 0.22 or 0.3)))
   b.icon:SetTexture(info.icon)
   if b.icon.SetDesaturated then b.icon:SetDesaturated(not info.open) end
-  local name = Theme.Paint(info.open and light(col(info, "glow")) or "dim", width < INNER * 0.8 and info.short or info.title)
+  local name = Theme.Paint(info.open and light(col(info, "glow")) or "dim", width < INNER * 0.8 and shortName(info.key, info.short) or info.title)
   local tail
   if not info.open then
     tail = Theme.Paint("dim", "opens after " .. info.gateName)
@@ -276,8 +284,16 @@ local function stageDetail(s, info)
   local base = fmtInt(s.floors) .. " floors    Lv " .. fmtInt(s.recommended)
   local state
   if not s.open then
-    state = Theme.Paint("dim", s.index == 1 and ("Clear " .. info.gateName .. " first") or "Win the stage before it")
+    state = Theme.Paint("dim", s.index == 1 and ("Clear " .. (info.tierGateName or info.gateName) .. " first") or "Win the stage before it")
     return { state .. "    " .. Theme.Paint("dim", "Lv " .. fmtInt(s.recommended)), state }
+  elseif s.greater then
+    -- #102: the Greater tier pays no Candles: its first clear's gold, then the best turns.
+    local fc = s.rewards and s.rewards.firstClearGold
+    if not s.cleared and fc then
+      state = Theme.Paint("goldBright", "First win: " .. fmt(fc) .. " gold")
+    else
+      state = Theme.Paint("good", s.best and ("Best: " .. fmtInt(s.best) .. " turns") or "Cleared")
+    end
   elseif not s.wonThisYear then
     state = Theme.Paint("goldBright", "This year: " .. ns.Describe.candles(s.candles))
   else
@@ -301,14 +317,17 @@ local function stageTip(row)
     lines[#lines + 1] = { "Recommended level " .. fmtInt(s.recommended) .. ". Your team averages level " .. fmtInt(teamLevel) .. ".",
       ok and "dim" or (teamLevel >= s.recommended - 2 and "warn" or "bad") }
   end
-  if not s.wonThisYear then
+  if not s.wonThisYear and (s.candles or 0) > 0 then
     lines[#lines + 1] = { "First win this year: " .. ns.Describe.candles(s.candles) .. ". The festival pays it again next year.", "good" }
   end
+  if s.greater then lines[#lines + 1] = { "The Greater tier pays no Candles. Its Lesser tier does.", "dim" } end -- #102
   if not s.cleared and (rw.firstClearXp or rw.firstClearGold) then
     lines[#lines + 1] = { "First clear bonus: " .. fmt(rw.firstClearXp) .. " XP, " .. fmt(rw.firstClearGold) .. " gold.", "good" }
   end
   if s.main and info.recruit then
-    lines[#lines + 1] = { s.boss .. " brings " .. info.recruit.name .. " on your first win here.", "goldBright" }
+    local lv = s.greater and info.greater and info.greater.recruitLevel -- #102
+    lines[#lines + 1] = { s.boss .. " brings " .. info.recruit.name .. " on your first win here" ..
+      (lv and (", at level " .. fmtInt(lv) .. ".") or "."), "goldBright" }
   end
   if info.gift then lines[#lines + 1] = { "Every win: a " .. info.gift.name .. ".", "goldBright" } end
   if s.clears > 0 then
@@ -365,7 +384,7 @@ local function updateRow(row, s, info, run)
   row.start:SetTip("Start " .. s.name, { "Begins a run with your current team. You can leave at any time and come back to the same turn." })
   if not s.open then
     row.start:SetLabel("Locked")
-    row.start:SetOn(false, s.index == 1 and ("Clear " .. info.gateName .. " first.") or "Win the stage before it first.")
+    row.start:SetOn(false, s.index == 1 and ("Clear " .. (info.tierGateName or info.gateName) .. " first.") or "Win the stage before it first.")
   elseif run then
     local own = run.key == info.dungeon and (run.stage or nil) == s.stage
     row.start:SetLabel(own and "In progress" or "In a run")
@@ -462,9 +481,43 @@ local function createPanel(screen)
   p.gift:SetWidth(INNER - G * 2 - 26)
   if p.gift.SetWordWrap then p.gift:SetWordWrap(false) end
 
+  -- #102: the tier tabs, Lesser and Greater, over the stage rows (Home/Events.lua's only tier control).
+  local tabW = math.floor((ROW_W - 4) / 2)
+  p.tabs = {}
+  for i, tier in ipairs({ "lesser", "greater" }) do
+    local tab = W.Button(p, { text = "", width = tabW, height = TAB_H, font = "small", style = "quiet",
+      onClick = function() screen:EventTier(tier) end })
+    tab.tier = tier
+    p.tabs[i] = tab
+  end
   p.rows = { createRow(p, screen), createRow(p, screen), createRow(p, screen) }
   p:Hide()
   return p
+end
+
+-- #102: the tabs' labels, tips and the one selected. Returns the height they take (0 without a Greater tier).
+local function layoutTabs(p, info, y)
+  local g = info.greater
+  for _, tab in ipairs(p.tabs) do tab:SetShown(g ~= nil) end
+  if not g then return 0 end
+  local lesser, greater = p.tabs[1], p.tabs[2]
+  lesser:ClearAllPoints()
+  lesser:SetPoint("TOPLEFT", G, y)
+  greater:ClearAllPoints()
+  greater:SetPoint("LEFT", lesser, "RIGHT", 4, 0)
+  local lo = ns.Stages.list(ns.EventDefs[info.key].dungeon)
+  lesser:SetLabel("Lesser   Lv " .. fmtInt(lo[1] and lo[1].recommended or 1) .. " to " .. fmtInt(lo[#lo] and lo[#lo].recommended or 1))
+  greater:SetLabel((g.open and "Greater   Lv " or "Greater   Locked, Lv ") .. fmtInt(g.from) .. " to " .. fmtInt(g.to))
+  lesser:SetSelected(info.tier == "lesser")
+  greater:SetSelected(info.tier == "greater")
+  lesser:SetTip("Lesser tier", { "The festival's stages at levels " .. fmtInt(lo[1] and lo[1].recommended or 1) .. " to " ..
+    fmtInt(lo[#lo] and lo[#lo].recommended or 1) .. ".", { "Each stage's first win of the year pays its Candles.", "goldBright" } })
+  local body = { "The same stages for a stronger team, at levels " .. fmtInt(g.from) .. " to " .. fmtInt(g.to) .. ".",
+    { "More XP and gold, and " .. fmtInt(g.giftMult or 1) .. " times the gold in the gift. No Candles.", "goldBright" } }
+  if g.recruitLevel then body[#body + 1] = { "The recruit won here joins at level " .. fmtInt(g.recruitLevel) .. ".", "goldBright" } end
+  if not g.open then body[#body + 1] = { "Opens when you clear " .. g.gateName .. ".", "bad" } end
+  greater:SetTip("Greater tier", body)
+  return TAB_H + ROW_GAP
 end
 
 -- "Oct 18 to Nov 1. 6 days left."
@@ -492,7 +545,7 @@ local function refreshPanel(screen, info)
   p.left:SetText(leftLine(info))
   local other = info.others and info.others[1] or nil
   if other then
-    p.other:SetLabel("Also: " .. other.short)
+    p.other:SetLabel("Also: " .. shortName(other.key, other.short))
     p.other:SetTip("Switch festival", { other.title .. " is on too. Click to see its stages." })
     p.other:Show()
   else
@@ -508,7 +561,9 @@ local function refreshPanel(screen, info)
     p.recruitTick:SetShown(info.recruit.owned)
     local text = hex(g) .. info.recruit.name .. "|r, this festival's recruit. "
     local boss = info.stages[#info.stages].boss or "The boss"
-    text = text .. (info.recruit.owned and "Yours already. More copies raise its skill." or (boss .. " brings it on your first win of the last stage."))
+    local lv = info.tier == "greater" and info.greater and info.greater.recruitLevel -- #102
+    text = text .. (info.recruit.owned and "Yours already. More copies raise its skill." or
+      (lv and (boss .. " brings it here at level " .. fmtInt(lv) .. ".") or (boss .. " brings it on your first win of the last stage.")))
     p.recruitText:SetText(text)
     p.recruitText:SetHeight(W.TextHeight(p.recruitText, 2))
     p.recruitWell:Show()
@@ -521,6 +576,7 @@ local function refreshPanel(screen, info)
   p.giftIcon:SetPoint("TOPLEFT", G + 2, y)
   p.gift:SetText(D.eventGiftLine(info))
   y = y - 16 - 6
+  y = y - layoutTabs(p, info, y) -- #102
   local room = (LIST_H - G) + y
   local rowH = math.min(ROW_H, math.floor((room - ROW_GAP * (#p.rows - 1)) / #p.rows))
   for i, row in ipairs(p.rows) do
@@ -547,9 +603,12 @@ function HU.addEventMethods(f)
   f.eventBanner = createBanner(f)
 
   -- The event the banner shows, or nil when it hides (no clock, no starter, no event today, Elwynn not cleared yet).
+  -- #102: self.eventTier picks the tier the panel shows.
+  -- #103: and until the event opens (Events.GATE, Westfall): no locked banner on a new player's Home, as #81 did for the
+  -- daily. The banner arrives with the event's first open Home. info.open is the Lesser tier's gate for either tier.
   function f:EventInfo()
-    local info = UI.Data.eventInfo and UI.Data.eventInfo(nil, self.eventKey) or nil
-    if info and info.shown then return info end
+    local info = UI.Data.eventInfo and UI.Data.eventInfo(nil, self.eventKey, self.eventTier) or nil
+    if info and info.shown and info.open then return info end
     return nil
   end
 
@@ -595,6 +654,14 @@ function HU.addEventMethods(f)
     self.eventOpen = nil
     if self.eventPanel then self.eventPanel:Hide() end
     if not quiet then self:Refresh() end
+  end
+
+  -- #102: shows a tier's stages in the panel.
+  function f:EventTier(tier)
+    if self.eventTier == tier or (tier == "lesser" and not self.eventTier) then return end
+    W.Sound("tab")
+    self.eventTier = tier ~= "lesser" and tier or nil
+    self:Refresh()
   end
 
   function f:ToggleEvent()

@@ -16,6 +16,7 @@ local ADDON, ns = ...
 -- The away page. Onboarding.away(db, now) lists what an established save has open and has not touched yet: new
 -- dungeons, new zones, stages still to win for their Candle, the daily, the Bounty Board, Feats, the Ledger, a holiday
 -- event and the Quartermaster. The UI shows it once per Onboarding.AWAY id on the first open after an update.
+-- #100 (wave 10): the endgame dungeons (open and still to come), the Ranking Tournament and the year of holidays lead it.
 
 local Onboarding = {}
 ns.Onboarding = Onboarding
@@ -24,10 +25,13 @@ local fmtInt = ns.Util.fmtInt
 
 -- The away page's id: a new id shows the page once more to every established save. Bump it when an update adds
 -- something an existing player should be told about.
-Onboarding.AWAY = "wave8"
--- Wave 8: the away page's "Level caps rose" line belongs to this id; once AWAY moves on, a page reopened or a later
--- update's page no longer leads with it.
+Onboarding.AWAY = "wave10" -- #100: the endgame, the tournament and the holidays (wave 10)
+-- Wave 8: the away page's "Level caps rose" line belongs to this id. #100: a save that never saw this id's page (it
+-- skipped wave 8) still hears it on a later id's page, once: the page that tells it marks tutorial.caps_<AWAY>, so
+-- Settings' What's new keeps the line, and away_<CAPS_AWAY>, so the update after that does not lead with it.
 Onboarding.CAPS_AWAY = "wave8"
+-- #100: the endgame's chain dungeons, after Uldaman (Content/ZulFarrakMaraudon.lua, Content/TempleDepths.lua).
+Onboarding.ENDGAME = { "zul_farrak", "maraudon", "sunken_temple", "blackrock_depths" }
 
 local function prog(p, key)
   local d = type(p.dungeons) == "table" and p.dungeons[key] or nil
@@ -131,19 +135,94 @@ local function names(keys)
   return table.concat(list, ", ", 1, #list - 1) .. " and " .. list[#list]
 end
 
+-- Does the caps line belong on this page? (See CAPS_AWAY.)
+function Onboarding.capsDue(p)
+  local t = type(p) == "table" and type(p.tutorial) == "table" and p.tutorial or nil
+  if not (t and t.news_caps == true) then return false end
+  return Onboarding.AWAY == Onboarding.CAPS_AWAY or t["away_" .. Onboarding.CAPS_AWAY] ~= true
+    or t["caps_" .. Onboarding.AWAY] == true
+end
+
+local function endgameSet()
+  local set = {}
+  for _, key in ipairs(Onboarding.ENDGAME) do set[key] = true end
+  return set
+end
+
+-- #100: the endgame line from the open (unlocked, no clear) and coming (locked) endgame dungeons; nil when every one is
+-- cleared. Returns the text and the card its Show button points at.
+local function endgameLine(p)
+  local Profile = ns.Profile
+  local open, coming = {}, {}
+  for _, key in ipairs(Onboarding.ENDGAME) do
+    if ns.Dungeons[key] then
+      if not Profile.isUnlocked(p, key) then
+        coming[#coming + 1] = key
+      elseif clears(p, key) == 0 then
+        open[#open + 1] = key
+      end
+    end
+  end
+  if #open == 0 and #coming == 0 then return nil end
+  local function be(list) return #list == 1 and " is" or " are" end
+  local text
+  if #open > 0 and #coming > 0 then
+    -- The next one by name, the rest as a count: two lines hold no more.
+    local later = ns.Dungeons[coming[1]].name .. (#coming > 1 and (" and " .. fmtInt(#coming - 1) .. " more") or "")
+    text = "Endgame: " .. names(open) .. be(open) .. " open. " .. later .. (#coming > 1 and " follow." or " follows.")
+  elseif #open > 0 then
+    text = "Endgame: " .. names(open) .. be(open) .. " open."
+  else
+    -- The dungeon that opens the first of them (Uldaman).
+    local gate
+    for _, key in ipairs(ns.DungeonOrder or {}) do
+      local d = ns.Dungeons[key]
+      if d and d.unlock == coming[1] then gate = d.name end
+    end
+    text = fmtInt(#coming) .. " endgame dungeons" .. (gate and (" past " .. gate) or "") .. ": " .. names(coming) .. "."
+  end
+  return text, open[1] or coming[1]
+end
+
+-- #100: has the save ever scored in the tournament (a best this week, last week's result or a win)?
+local function tournamentPlayed(p)
+  local t = type(p.tournament) == "table" and p.tournament or nil
+  return t ~= nil and (t.best ~= nil or t.last ~= nil or (tonumber(t.wins) or 0) > 0)
+end
+
+-- #100: the holidays line: how many a year, and the one live now (else the next, by date). Text, action, event key.
+local function holidaysLine(now)
+  local n = #(ns.EventOrder or {})
+  if n == 0 then return nil end
+  local head = fmtInt(n) .. " holidays a year, each with stages."
+  local live = now and ns.Events.current(now) or nil
+  local spec = live and ns.Events.spec(live.key or (live.spec and live.spec.key)) or nil
+  -- The full title: the banner's short names ("Pilgrim's") read wrong in a sentence.
+  if spec then return head .. " On now: " .. spec.title .. ".", "event", spec.key end
+  local nxt = now and ns.Events.upcoming(now) or nil
+  if nxt and nxt.spec then
+    local days = tonumber(nxt.daysUntil) or 0
+    return head .. " Next: " .. nxt.spec.title .. ", in " .. fmtInt(days) .. (days == 1 and " day." or " days.")
+  end
+  return fmtInt(n) .. " holidays a year, each with its own stages."
+end
+
 -- The lines of the away page for this save, in this order (each only when it applies):
---   caps                    wave 8: the level caps rose (#83), for a save migrated to v13 (tutorial.news_caps)
---   dungeons  { keys }      chain dungeons open and never played
+--   caps                    wave 8: the level caps rose (#83), for a save migrated to v13 (tutorial.news_caps) that
+--                           has not been told yet (Onboarding.capsDue)
+--   endgame                 #100: the endgame dungeons open and not cleared, and those still locked
+--   tournament              #100: the Ranking Tournament, until the save has a score (its gate while it is locked)
+--   holidays  { key }       #100: the holidays a year, and the one live now (else the next)
+--   dungeons  { keys }      chain dungeons open and never played (the endgame's have their own line)
 --   zones     { keys }      zones open and never played
 --   stages    { count, target }  lead-up stages open and not won yet, each worth a Candle
 --   daily     { key }       the dailies, when their first tier is open and none has been won
 --   bounties                the Bounty Board, when it is open and the save has never had one
 --   feats     { earned }    Feats, with how many the save has already earned
 --   ledger                  the Innkeeper's Ledger, when the save has never stamped it
---   event     { key }       a holiday event live now
 --   quartermaster           the Quartermaster, when the save has never had a Commendation
--- Each line: { id, text, action (the UI's button: "show", "daily", "event", "bounties", "feats", "quartermaster" or nil),
--- target }.
+-- Each line: { id, text, action (the UI's button: "show", "daily", "event", "tournament", "bounties", "feats",
+-- "quartermaster", "team" or nil), target }.
 function Onboarding.away(db, now)
   local p = db.profile
   local out = {}
@@ -152,7 +231,7 @@ function Onboarding.away(db, now)
   local Profile = ns.Profile
 
   -- Wave 8: the caps by rarity from the content (2-star and up; 1-star kept its cap), first so it is never cut.
-  if type(p.tutorial) == "table" and p.tutorial.news_caps == true and ns.RarityCap and Onboarding.AWAY == Onboarding.CAPS_AWAY then
+  if ns.RarityCap and Onboarding.capsDue(p) then
     local parts = {}
     for stars = 2, 3 do
       if ns.RarityCap[stars] then parts[#parts + 1] = fmtInt(stars) .. "-star to " .. fmtInt(ns.RarityCap[stars]) end
@@ -162,10 +241,27 @@ function Onboarding.away(db, now)
     add("caps", text .. ".", "team")
   end
 
-  local fresh = {}
+  -- #100: what wave 10 added, after the caps and before the rest.
+  local endgame, endTarget = endgameLine(p)
+  if endgame then add("endgame", endgame, "show", endTarget) end
+  if ns.Tournament and not tournamentPlayed(p) then
+    if ns.Tournament.isOpen(p) then
+      add("tournament", "Ranking Tournament: a scored dungeon each week, prizes by grade.", "tournament")
+    else
+      local gate = ns.Tournament.gate()
+      local name = gate and ns.Dungeons[gate] and ns.Dungeons[gate].name
+      add("tournament", "Ranking Tournament: a scored dungeon each week" .. (name and (", after " .. name) or "") .. ".")
+    end
+  end
+  if ns.Events then
+    local text, action, key = holidaysLine(now)
+    if text then add("holidays", text, action, key) end
+  end
+
+  local fresh, late = {}, endgameSet()
   for _, key in ipairs(ns.DungeonOrder or {}) do
     local d = ns.Dungeons[key]
-    if d and not d.ranked and Profile.isUnlocked(p, key) and untouched(p, key) then fresh[#fresh + 1] = key end
+    if d and not d.ranked and not late[key] and Profile.isUnlocked(p, key) and untouched(p, key) then fresh[#fresh + 1] = key end
   end
   if #fresh > 0 then
     add("dungeons", (#fresh == 1 and "A dungeon to explore: " or "New dungeons: ") .. names(fresh) .. ".", "show", fresh[1])
@@ -216,11 +312,6 @@ function Onboarding.away(db, now)
   end
   if ns.Ledger and not Onboarding.used("ledger", db) then
     add("ledger", "The Innkeeper's Ledger: a gift for each day you stop by.", nil)
-  end
-  if ns.Events and now then
-    local ev = ns.Events.current(now)
-    local spec = ev and ns.Events.spec(ev.key or ev.spec and ev.spec.key)
-    if spec then add("event", (spec.title or spec.name or "A holiday") .. " is on, with its own stages.", "event", spec.key) end
   end
   if ns.Commendations and seen.seen_quartermaster ~= true and (tonumber(p.commendations) or 0) == 0 then
     add("quartermaster", "Release spares for Commendations, then shop at the Quartermaster.", "quartermaster")

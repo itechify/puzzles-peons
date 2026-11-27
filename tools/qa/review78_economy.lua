@@ -91,6 +91,83 @@ local TOMES = TOMES_MODE ~= "0"
 -- ONLY="faire,bounty" keeps just those tome sources on (faire, bounty, qm, scribe, drop; "all" is the default), to see which one
 -- moves a row of the hour table.
 local ONLY = os.getenv("ONLY")
+-- Review 2: TRACE=1 adds a line at each hour mark with every team member's key, level and cap, and the gold held.
+local TRACE = os.getenv("TRACE") == "1"
+-- Review 2: DRAW_SEED=<n> gives the Candle draws another seed's dice (default: the run's own seed), so a run's draws and its
+-- boards can be told apart.
+local DRAW_SEED = tonumber(os.getenv("DRAW_SEED"))
+-- Review 2, the player's policy:
+--   SKILL_GATE      #105: on by default. A skill's heal and cleanse effects each give a reason to press it, so a
+--                   cleanse-and-heal skill (Celebras's Cleansing Waters) is pressed when the team is low, not only when it
+--                   is low and poisoned (the sim bot has the same rule). SKILL_GATE=all is the old rule.
+--   (the rest are off unless set)
+--   LB_ORDER=lowest the limit breaks go to the lowest capped team member first (the Next line's order), not slot order.
+--   RETRY_RUNS=n    after a loss at the chain's next stage, try it again after n other runs even when the team has not
+--                   gained the half level the model waits for (at level 38 half a level is about an hour of farming).
+local SKILL_GATE_ANY = os.getenv("SKILL_GATE") ~= "all" -- #105: the default
+local LB_LOWEST = os.getenv("LB_ORDER") == "lowest"
+local RETRY_RUNS = tonumber(os.getenv("RETRY_RUNS"))
+-- Review 2, content trials for this process only (the sim's knobs of the same names, tools/sim/sim.lua):
+--   CREATURE="celebras.atk=1.2"     multiplies both ends of a creature's stat range.
+--   ACTIVE_FX="cleansing_waters:healPct pct=0.25;cd=5" replaces an active's effects (entries separated by "|").
+--   AWAKEN="celebras=enhanced_nature,skill_boost,enhanced_heal" replaces a creature's awakening list.
+--   FORM="celebras" gives a creature with no evolution a 4-star form the way Content/Evolutions.lua makes one (stats x1.6,
+--     its own orb's awakening added, the active a turn faster, evolved with its colour's essence at the usual level);
+--     FORM="celebras@45:gemshard_heart" evolves at level 45 with that item instead.
+for k, stat, v in (os.getenv("CREATURE") or ""):gmatch("([%w_]+)%.(%a+)=([%d%.]+)") do
+  local c = ns.Creatures[k]
+  if c and type(c[stat]) == "table" then
+    c[stat] = { math.floor(c[stat][1] * tonumber(v) + 0.5), math.floor(c[stat][2] * tonumber(v) + 0.5) }
+  end
+end
+for entry in (os.getenv("ACTIVE_FX") or ""):gmatch("[^|]+") do
+  local key, rest = entry:match("^([%w_]+):(.*)$")
+  local a = key and ns.Actives[key]
+  if a then
+    local effects = {}
+    for item in rest:gmatch("[^;]+") do
+      local cd = item:match("^%s*cd=(%d+)%s*$")
+      if cd then a.cd = tonumber(cd)
+      else
+        local e = { kind = item:match("^%s*([%a]+)") }
+        for f, v in item:gmatch("([%a]+)=([%w%.]+)") do e[f] = tonumber(v) or v end
+        effects[#effects + 1] = e
+      end
+    end
+    a.effects = effects
+  end
+end
+for k, list in (os.getenv("AWAKEN") or ""):gmatch("([%w_]+)=([%w_,]+)") do
+  local c = ns.Creatures[k]
+  if c then
+    c.awakenings = {}
+    for a in list:gmatch("[%w_]+") do c.awakenings[#c.awakenings + 1] = a end
+  end
+end
+for base, at, item in (os.getenv("FORM") or ""):gmatch("([%a_]+)@?(%d*):?([%a_]*)") do
+  local c = ns.Creatures[base]
+  if c and not c.evolvesTo and not c.evolutionChoices then
+    local key = base .. "_review2"
+    local form = ns.Util.deepCopy(c)
+    form.key, form.name, form.short = key, c.name .. " (form)", c.short
+    form.rarity = math.min(4, c.rarity + 1)
+    form.maxLevel = ns.RarityCap[form.rarity]
+    form.evolvedFrom = base
+    form.awakenings = ns.Util.copy(c.awakenings or {})
+    if #form.awakenings < 5 then form.awakenings[#form.awakenings + 1] = "enhanced_" .. c.attr end
+    for _, stat in ipairs({ "hp", "atk", "rcv" }) do form[stat] = { math.floor(c[stat][1] * 1.6), math.floor(c[stat][2] * 1.6) } end
+    local active = ns.Util.deepCopy(ns.Actives[c.active])
+    active.key = key .. "_call"
+    active.cd = math.max(2, active.cd - 1)
+    ns.Actives[active.key] = active
+    form.active = active.key
+    ns.Creatures[key] = form
+    c.evolvesTo = key
+    c.evolveItem = item ~= "" and item or (c.attr .. "_essence")
+    c.evolveGold = 400 + c.rarity * 200
+    if at ~= "" then c.evolveLevel = tonumber(at) end
+  end
+end
 if ONLY and ONLY ~= "all" and ns.Tomes then
   local on = {}
   for k in ONLY:gmatch("[%a]+") do on[k] = true end
@@ -216,12 +293,18 @@ local function useActives(db, clock)
       local frac = run.hp / run.maxHp
       local incoming = incomingThisTurn(run)
       local use = true
+      -- SKILL_GATE=any: a skill's heal and cleanse effects each give a reason to press it (either is enough). Only a
+      -- cleanse-and-heal skill reads differently (Celebras's Cleansing Waters, the Scarlet Adept's Flash Heal).
+      local rescue
+      local function gate(ok)
+        if SKILL_GATE_ANY then rescue = rescue or ok else use = use and ok end
+      end
       for _, e in ipairs(def.effects) do
-        if e.kind == "heal" or e.kind == "healPct" then use = use and frac < 0.55
+        if e.kind == "heal" or e.kind == "healPct" then gate(frac < 0.55)
         elseif e.kind == "shield" then use = use and incoming >= run.hp * 0.3
         elseif e.kind == "delay" then use = use and incoming > 0
         elseif e.kind == "cure" then use = use and (run.status.poison ~= nil or frac < 0.55)
-        elseif e.kind == "cleanse" then use = use and ((Board.counts(run.board).blight or 0) >= 3 or run.status.poison ~= nil)
+        elseif e.kind == "cleanse" then gate((Board.counts(run.board).blight or 0) >= 3 or run.status.poison ~= nil)
         elseif e.kind == "convert" and e.from == "poison" then -- #95: rides along with the skill's other effects, no gate
         elseif e.kind == "convert" then
           local counts = Board.counts(run.board)
@@ -233,6 +316,7 @@ local function useActives(db, clock)
           if e.to == "heal" and e.from ~= "blight" then use = use and n >= 4 and frac < 0.6 end
         end
       end
+      if rescue == false then use = false end
       if use then Game.useActive(db, slot, clock) end
     end
   end
@@ -281,13 +365,67 @@ local log = {}
 local function say(s) if not QUIET then print(s) end log[#log + 1] = s end
 local stats = { runs = 0, wins = 0, losses = 0, turns = 0, draws = 0, drawNew = 0, drawDup = 0, three = 0, trains = 0, trainClicks = 0,
   evolves = 0, awakens = 0, plus = 0, released = 0, bought = 0, bounties = 0, limit = 0, qmItems = 0, byKind = {} }
+-- #105: when Celebras first joins the collection, and how ("draw", "run": a drop or a contract, "session": the
+-- Quartermaster), for the report's last line.
+local celebrasAt
+local function noteCelebras(how)
+  if not celebrasAt and ns.Profile.lineEntry(db.profile, "celebras") then celebrasAt = { h = playS / 3600, how = how } end
+end
 local blocked = {}   -- [stage id] = team level at the last loss there
+local lostRuns = {}  -- [stage id] = the run count at the last loss there (RETRY_RUNS)
 local milestones = {}
 local clearedAt = {}  -- [dungeon] = play hours at its main stage's first clear
 -- #80: when the team was first fully awakened, when a team member first reached its cap, and when a capped one could
 -- first afford its limit break (materials and gold), in play hours.
 local awakenedAt, cappedAt, breakableAt
 local arrivals = {}
+
+-- Review 2: DUMP=<dir> writes the whole save as SavedVariables text ("PuzzlesPeonsDB = {...}") right after the first clear of
+-- each chain main stage in DUMP_AT (default: shadowfang, scarlet_cathedral, uldaman, zul_farrak, sunken_temple,
+-- blackrock_depths) and once more at the end, as <dir>/<squad>_s<seed>_<key>.lua plus a .time file (the clock at the dump).
+-- The browser walkthrough (review78_newplayer.mjs, R78_SAVE) boots from one to play a late-game session through the real UI.
+local DUMP = os.getenv("DUMP")
+local DUMP_AT = {}
+for k in (os.getenv("DUMP_AT") or "shadowfang,scarlet_cathedral,uldaman,zul_farrak,sunken_temple,blackrock_depths"):gmatch("[%a_]+") do
+  DUMP_AT[k] = true
+end
+if not DUMP then DUMP_AT = {} end
+local function serialize(v, indent, out)
+  local t = type(v)
+  if t == "number" then
+    if v == math.floor(v) and math.abs(v) < 2 ^ 53 then out[#out + 1] = string.format("%d", v) else out[#out + 1] = string.format("%.17g", v) end
+  elseif t == "string" then out[#out + 1] = string.format("%q", v)
+  elseif t == "boolean" then out[#out + 1] = tostring(v)
+  elseif t == "table" then
+    out[#out + 1] = "{\n"
+    local keys = {}
+    for k in pairs(v) do keys[#keys + 1] = k end
+    table.sort(keys, function(a, b)
+      if type(a) == type(b) then return a < b end
+      return type(a) == "number"
+    end)
+    for _, k in ipairs(keys) do
+      out[#out + 1] = indent .. "\t["
+      serialize(k, "", out)
+      out[#out + 1] = "] = "
+      serialize(v[k], indent .. "\t", out)
+      out[#out + 1] = ",\n"
+    end
+    out[#out + 1] = indent .. "}"
+  else out[#out + 1] = "nil" end
+end
+local function dumpSave(label, now)
+  local out = { "PuzzlesPeonsDB = " }
+  serialize(db, "", out)
+  out[#out + 1] = "\n"
+  local base = string.format("%s/%s_s%d_%s", DUMP, STARTER, SEED, label)
+  local f = assert(io.open(base .. ".lua", "w"))
+  f:write(table.concat(out))
+  f:close()
+  local tf = assert(io.open(base .. ".time", "w"))
+  tf:write(string.format("%d %.3f\n", now or 0, playS / 3600))
+  tf:close()
+end
 
 -- Tomes (#87): what came in by source and what was fed, counted by wrapping the core calls (the core is untouched).
 local tomeIn = { drop = { n = 0, xp = 0 }, faire = { n = 0, xp = 0 }, bounty = { n = 0, xp = 0 }, quartermaster = { n = 0, xp = 0 },
@@ -389,13 +527,14 @@ local function manage(clock, nextLevel)
   end
   -- Draws.
   while ns.Economy.canAfford(db, ns.Draws.price()) do
-    local ok, events = track(db, "draw", function() return ns.Draws.draw(db, clock, SEED * 31 + 7) end)
+    local ok, events = track(db, "draw", function() return ns.Draws.draw(db, clock, (DRAW_SEED or SEED) * 31 + 7) end)
     if not ok then break end
     stats.draws = stats.draws + 1
     for _, ev in ipairs(events) do
       if ev.type == "draw" and ev.rarity >= 3 then stats.three = stats.three + 1 end
       if ev.type == "recruit" then
         if ev.duplicate then stats.drawDup = stats.drawDup + 1 else stats.drawNew = stats.drawNew + 1 end
+        noteCelebras("draw")
         say("    draw " .. stats.draws .. ": " .. ev.key .. (ev.duplicate and " (duplicate)" or " (new)"))
       end
     end
@@ -448,12 +587,18 @@ local function manage(clock, nextLevel)
   -- team's average under the Scarlet wings for hours. Below that band the model never limit breaks without SINKS, so every
   -- earlier milestone plays as before.
   if not SINKS and (nextLevel or 0) > 30 then
-    for s = 1, 5 do
+    local order = { 1, 2, 3, 4, 5 }
+    if LB_LOWEST then
+      local function lv(s) local u = p.teams[p.activeTeam][s]; return u and p.collection[u].level or 999 end
+      table.sort(order, function(a, b) if lv(a) ~= lv(b) then return lv(a) < lv(b) end return a < b end)
+    end
+    for _, s in ipairs(order) do
       local uid = p.teams[p.activeTeam][s]
       local e = uid and p.collection[uid]
       if e and e.level >= ns.Progression.levelCap(e) and Game.canLimitBreak(db, uid) then
         track(db, "limit break", function() return Game.limitBreak(db, uid) end)
         stats.limit = stats.limit + 1
+        if TRACE then say(string.format("    limit break: %s, cap %d", e.key, ns.Progression.levelCap(e))) end
       end
     end
   end
@@ -630,7 +775,9 @@ local function choose(clock)
     local lost = blocked[chain.id]
     -- Use the Next line's level gate, including the last main stage (#86). Keep the fallback for model-only frontiers.
     local far = ctx.frontier and ns.Goals.farBehind(ctx) or (ctx.level < chain.level - 1)
-    if not far and not (lost and tl < lost + 0.5) then return chain end
+    local waiting = lost and tl < lost + 0.5
+    if waiting and RETRY_RUNS and lostRuns[chain.id] and stats.runs - lostRuns[chain.id] >= RETRY_RUNS then waiting = false end
+    if not far and not waiting then return chain end
     leaveWhy = far and "behind" or "lost"
   end
   -- An open zone's next stage, at or under the team's level.
@@ -823,6 +970,7 @@ for day = 1, days do
       arrivalNote = table.concat(parts, " ") .. ", " .. plus .. " plus points"
     end
     local res, turns = track(db, "run: " .. pick.kind, function() return play(pick, c) end)
+    noteCelebras("run")
     if not res then say("    could not start " .. pick.id .. ": " .. tostring(turns)); blocked[pick.id] = 99; else
       local secs = turns * TURN_S + RUN_S
       sessionS, playS = sessionS + secs, playS + secs
@@ -835,8 +983,9 @@ for day = 1, days do
       if won and res.firstClear and pick.kind == "chain main" then
         milestones[#milestones + 1] = string.format("%s %.2fh", pick.dungeon, playS / 3600)
         clearedAt[pick.dungeon] = playS / 3600
+        if DUMP_AT[pick.dungeon] then dumpSave(pick.dungeon, c.now) end
       end
-      if won then stats.wins = stats.wins + 1; k.wins = k.wins + 1 else stats.losses = stats.losses + 1; blocked[pick.id] = lvBefore end
+      if won then stats.wins = stats.wins + 1; k.wins = k.wins + 1 else stats.losses = stats.losses + 1; blocked[pick.id] = lvBefore; lostRuns[pick.id] = stats.runs end
       if pick.kind == "daily" and won then db.profile._r78daily = pick.daily .. math.floor((c.now - 15 * 3600) / 86400) end
       if pick.kind == "daily" and not won then blocked["daily:" .. pick.daily .. ":" .. math.floor(c.now / 86400)] = true end
       if pick.kind == "heroic" and won then db.profile["_r78" .. pick.id] = true end
@@ -866,14 +1015,31 @@ for day = 1, days do
       end
       if full and n >= 5 and not awakenedAt then awakenedAt = playS / 3600 end
     end
-    while playS >= nextMark * 3600 do mark("hour " .. nextMark); nextMark = nextMark + 1 end
+    while playS >= nextMark * 3600 do
+      mark("hour " .. nextMark)
+      if TRACE then
+        local p, parts = db.profile, {}
+        for s = 1, 5 do
+          local uid = p.teams[p.activeTeam][s]
+          local e = uid and p.collection[uid]
+          if e then parts[#parts + 1] = string.format("%s L%d/%d", e.key, e.level, ns.Progression.levelCap(e)) end
+        end
+        local ess = {}
+        for _, k in ipairs(ESS) do ess[#ess + 1] = string.format("%s %d", k:sub(1, 2), p.items[k] or 0) end
+        say(string.format("    team at hour %d: %s; gold %d; comm %d; essences %s", nextMark, table.concat(parts, ", "), p.gold or 0,
+          p.commendations or 0, table.concat(ess, " ")))
+      end
+      nextMark = nextMark + 1
+    end
   end
   local c = clock()
   manage(c, 1)
   endSession(c)
+  noteCelebras("session")
   ns.Rank.logout(db, c.now)
 end
 if #marks < HOURS then mark("end") end
+if DUMP then dumpSave("end", day0 + days * 86400) end
 
 ------------------------------------------------------------------------ the report
 print("")
@@ -982,3 +1148,5 @@ print("")
 print(string.format("awakenings still locked: %d on the team, %d in the whole collection; Idols held %d", leftTeam, leftAll, wallet(db).idols))
 local e = p.economy or {}
 print(string.format("Candles earned %d, spent %d, held %d", e.earned or 0, e.spent or 0, e.balance or 0))
+-- #105: when Celebras arrived (by draw, or by contract once the model's contracts reach the 3-stars).
+print(celebrasAt and string.format("celebras: first owned at %.2f h (%s)", celebrasAt.h, celebrasAt.how) or "celebras: never")

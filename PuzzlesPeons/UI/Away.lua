@@ -1,7 +1,8 @@
 local ADDON, ns = ...
 -- "While you were away" (#81): one page, on the first open after an update, that lists what an established save has
 -- open and has not touched yet (Core/Onboarding.lua Onboarding.away): new dungeons and zones, stages still to win, the
--- daily, the Bounty Board, Feats, the Ledger, a holiday event and the Quartermaster. Each line has a button that takes
+-- daily, the Bounty Board, Feats, the Ledger, the holidays and the Quartermaster; #100 adds the endgame and the Ranking
+-- Tournament. Each line has a button that takes
 -- the player there. It shows once per Onboarding.AWAY id, before the Innkeeper's Ledger, and Settings keeps it
 -- reachable. It changes nothing in the game: the "seen" flag is the shell's own (profile.tutorial), and opening it marks
 -- the one-time hints of the systems it names as seen, so they do not queue up after it.
@@ -18,7 +19,8 @@ AW.AUTO = true
 
 local PANEL_W = 360
 local ROW_H, ROW_GAP = 40, 4
-local MAX_ROWS = 10 -- wave 8: the caps line makes ten kinds
+local MAX_ROWS = 12 -- #100: the endgame and the tournament make twelve kinds (the holidays took the event line's place)
+local ROW_H_TALL = 34 -- #100: past ten rows each row is shorter (still two lines of text), so the page fits the window
 local BUTTON_W = 58
 local LEVEL = 31   -- the Ledger's level and one more: it shows first
 
@@ -31,11 +33,29 @@ local ACTIONS = {
   feats = { label = "Open", tip = "Close this page and open your Feats." },
   quartermaster = { label = "Open", tip = "Close this page and open the Quartermaster." },
   team = { label = "Open", tip = "Close this page and open your team." }, -- wave 8: the caps line
+  tournament = { label = "Open", tip = "Close this page and open the Ranking Tournament." }, -- #100
 }
 local ICONS = {
   dungeons = "camp", zones = "camp", stages = "medalCleared", daily = "chest", bounties = "contract", feats = "medalHeroic",
-  ledger = "innkeeper", event = "heroic", quartermaster = "gold", caps = "xp",
+  ledger = "innkeeper", holidays = "heroic", quartermaster = "gold", caps = "xp", endgame = "camp", tournament = "heroic",
 }
+
+-- #100: the wave 10 lines show the art their own cards show (the endgame dungeon's icon, the tournament's, the live
+-- holiday's), else the generic icon above.
+local function lineIcon(line)
+  local D = UI.Data
+  local icon
+  if line.id == "endgame" and line.target and D.dungeon then
+    local def = D.dungeon(line.target)
+    icon = def and D.dungeonIcon(def)
+  elseif line.id == "tournament" and D.tournamentIcon then
+    icon = D.tournamentIcon()
+  elseif line.id == "holidays" and line.target and D.eventInfo then
+    local info = D.eventInfo(nil, line.target)
+    icon = info and info.key == line.target and info.icon or nil
+  end
+  return icon or Theme.Icon(ICONS[line.id] or "camp")
+end
 
 local function key() return "away_" .. ((ns.Onboarding and ns.Onboarding.AWAY) or "") end
 
@@ -124,12 +144,16 @@ function AW.Show()
   local f = frame()
   local p = f.panel
   local n = math.min(#lines, MAX_ROWS)
+  local rowH = n > 10 and ROW_H_TALL or ROW_H
   for i, row in ipairs(p.rows) do
     local line = lines[i]
     row:SetShown(i <= n)
     if i <= n then
       row.line = line
-      row.icon:SetTexture(Theme.Icon(ICONS[line.id] or "camp"))
+      row:SetHeight(rowH)
+      row:ClearAllPoints()
+      row:SetPoint("TOPLEFT", 14, -58 - (i - 1) * (rowH + ROW_GAP))
+      row.icon:SetTexture(lineIcon(line))
       row.text:SetText(line.text)
       row.text:SetHeight(W.TextHeight(row.text, 2))
       local a = line.action and ACTIONS[line.action]
@@ -140,10 +164,17 @@ function AW.Show()
       end
     end
   end
-  p:SetHeight(58 + n * (ROW_H + ROW_GAP) + 4 + 24 + 14)
+  p:SetHeight(58 + n * (rowH + ROW_GAP) + 4 + 24 + 14)
   -- The systems this page names are introduced here: their one-time hints are spent.
   if UI.Data.featureIntroduced then
     for _, line in ipairs(lines) do UI.Data.featureIntroduced(line.id) end
+  end
+  -- #100: the caps line, told on this id's page, stays for Settings and leaves the next update's page
+  -- (Onboarding.CAPS_AWAY).
+  local prof = UI.Data.profile()
+  if lines[1] and lines[1].id == "caps" and prof and type(prof.tutorial) == "table" and ns.Onboarding then
+    prof.tutorial["caps_" .. ns.Onboarding.AWAY] = true
+    prof.tutorial["away_" .. ns.Onboarding.CAPS_AWAY] = true
   end
   W.Tooltip.Hide()
   f:Show()
@@ -176,6 +207,10 @@ function AW.Follow(line)
     UI.Show("recruit", "quartermaster")
   elseif a == "team" then
     UI.Show("team")
+  elseif a == "tournament" then -- #100
+    UI.Show("home")
+    local h = ns.HomeUI and ns.HomeUI.frame
+    if h and h.OpenTournament then h:OpenTournament() end
   else
     UI.Show("home")
     local h = ns.HomeUI and ns.HomeUI.frame
