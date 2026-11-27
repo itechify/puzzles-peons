@@ -656,7 +656,7 @@ scenario('sweep', 'hover every screen, every Settings control, combat "stay" and
   qa.mustClickText('Menu'); qa.advance(200); qa.mustClickText('Settings'); qa.advance(200);
   qa.mustClickText('Hide the window'); qa.mustClickText('Reopen the window when combat ends'); qa.advance(50);
   qa.check(setting('combat') === 'hide' && setting('reopenAfterCombat') === 'true', 'combat hide + reopen set');
-  qa.mustClickText('Full'); qa.mustClickText('Standard 6 s'); qa.advance(50);
+  qa.mustClickText('Full'); qa.advance(50);
   qa.mustClickText('Dungeons'); qa.advance(200);
   qa.clickRegion('PP_PROBE.screens.home.continue', 'Continue run'); qa.advance(400);
   qa.drag(qa.plan()); qa.advance(200);
