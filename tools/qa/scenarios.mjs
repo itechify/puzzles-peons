@@ -6823,11 +6823,6 @@ const ownRarity = (qa, r) => qa.lua1(`local p = PuzzlesPeonsDB.profile
   for _, key in ipairs(PP_NS.Draws.pool(p).byRarity[${r}] or {}) do
     if not PP_NS.Profile.lineEntry(p, key) then PP_NS.Profile.addCreature(p, key, "qa") end
   end PP_NS.UI.Refresh(); return 1`);
-// #106 set-up: every chain dungeon and zone open, so the whole catalogue is in the draw pool (it grows with progress).
-const openAllPlaces = (qa) => qa.lua1(`local p = PuzzlesPeonsDB.profile
-  for _, k in ipairs(PP_NS.DungeonOrder) do p.dungeons[k] = p.dungeons[k] or { clears = 0 }; p.dungeons[k].unlocked = true end
-  for _, k in ipairs(PP_NS.Zones.order()) do p.dungeons[k] = p.dungeons[k] or { clears = 0 }; p.dungeons[k].unlocked = true end
-  return 1`);
 const drawsState = (qa) => qa.lua1('local d = PuzzlesPeonsDB.profile.draws; if not d then return "none" end return d.count .. "/" .. d.pity');
 const owned = (qa) => qa.lua1('local n = 0 for _ in pairs(PuzzlesPeonsDB.profile.collection) do n = n + 1 end return n');
 // The creature the saved generator will give next (the core's own roll on a copy of the state, #106: on the profile's odds).
@@ -6852,7 +6847,6 @@ scenario('recruit', 'recruit draws (#43, #55) through the real UI: the Recruit n
   const w = qa.w;
   qa.chooseStarter('kobold');
   qa.lua1('PuzzlesPeonsDB.profile.tutorial.drag = true; PuzzlesPeonsDB.profile.tutorial.hint_crank = true; return 1');
-  openAllPlaces(qa); // #106: the whole pool (the gate is scenario 'drawgate')
   toHome(qa);
 
   // --- The nav strip has five buttons now: all on screen, none overlapping, every label whole.
@@ -7066,50 +7060,10 @@ const seedNext = (qa, test) => qa.lua1(`local D = PP_NS.Draws; local p = Puzzles
     if ${test} then p.draws.rng = seed; return PP_NS.Creatures[key].name end
   end return nil`);
 
-scenario('drawgate', "#106 through the real UI: a new player's Pool and rates lists only the recruits of open dungeons, with their real odds, and one line on what is not in the pool yet; a dungeon that opens adds its recruits; an owned creature reads 0% while its rarity has an unowned one", (ctx) => {
-  const qa = ctx.make({ seed: 6106 });
-  qa.chooseStarter('kobold');
-  qa.lua1('PuzzlesPeonsDB.profile.tutorial.drag = true; PuzzlesPeonsDB.profile.tutorial.hint_crank = true; return 1');
-  toHome(qa);
-  qa.mustClickText('Recruit');
-  qa.advance(200);
-  openPool(qa);
-  const rows = () => qa.lua1(`local out = {} for _, it in ipairs(${RECRUIT}.list.items) do out[#out + 1] = it.name .. "=" .. it.rate end return table.concat(out, ";")`);
-  const core = () => qa.lua1(`local out = {} for _, e in ipairs(PP_NS.Draws.pool(PuzzlesPeonsDB.profile).list) do
-    out[#out + 1] = PP_NS.Creatures[e.key].name .. "=" .. PP_NS.Describe.drawRate(e.rate) end return table.concat(out, ";")`);
-  let shown = rows();
-  qa.check(shown === 'Hogger=10%;Murloc Forager=90%' && shown === core(), `a new player's pool is Elwynn's two recruits (${shown})`);
-  const locked = () => qa.lua1(`return ${RECRUIT}.pool.locked:IsVisible() and ${RECRUIT}.pool.locked:GetText() or "hidden"`);
-  const total = qa.lua1('return #PP_NS.Draws.pool().list');
-  qa.check(locked() === `${total - 2} more creatures join the pool as you open new dungeons.`, `one line says what is not in the pool yet (${locked()})`);
-  qa.check(qa.lua1(`local l = ${RECRUIT}.pool.locked; return (l:GetStringWidth() or 0) <= ${RECRUIT}.pool:GetWidth() - 20`) === true, 'that line fits the panel');
-  // The Deadmines open: its recruits join, and the rows are still the core's odds.
-  qa.lua1(`local p = PuzzlesPeonsDB.profile; p.dungeons.deadmines = p.dungeons.deadmines or { clears = 0 }; p.dungeons.deadmines.unlocked = true
-    PP_NS.UI.Refresh(); return 1`);
-  openPool(qa); // a refresh closes the panel
-  shown = rows();
-  qa.check(/Edwin VanCleef=/.test(shown) && /Black Whelp=/.test(shown) && shown === core(), `an open dungeon adds its recruits (${shown})`);
-  qa.check(/^\d+ more creatures join the pool/.test(locked()), `and the line counts down (${locked()})`);
-  // An owned creature reads 0% while its rarity has an unowned one; the rows still add up to 100%.
-  qa.lua1(`PP_NS.Profile.addCreature(PuzzlesPeonsDB.profile, "hogger", "qa"); PP_NS.UI.Refresh(); return 1`);
-  openPool(qa);
-  shown = rows();
-  qa.check(/Hogger=0%/.test(shown) && shown === core(), `an owned 3-star reads 0% (${shown})`);
-  const sum = shown.split(';').reduce((a, r) => a + Number(r.split('=')[1].replace('%', '')), 0);
-  qa.check(Math.abs(sum - 100) < 0.2, `the rows add up to 100% (${sum.toFixed(2)})`);
-  // Everything open: the line goes away.
-  openAllPlaces(qa);
-  qa.lua1('PP_NS.UI.Refresh(); return 1');
-  openPool(qa);
-  qa.check(qa.lua1(`return ${RECRUIT}.pool:IsVisible()`) === true && locked() === 'hidden', `with every dungeon open the line is gone (${locked()})`);
-  closePool(qa);
-});
-
 scenario('prize', "Gizzik's Prize-o-Matic (#55) through the real UI: the first visit's hint and glowing crank, every quip fits its strip, a drag let go early springs back, a drag to the bottom and a click on the crank both pull (committed first), a click skips to the last frame, a close, Esc, combat or /reload mid-show leaves the last frame waiting with no second spend, the minimal setting shows the card at once, a duplicate's line, the luck dial's tick and its guaranteed gold, the tease and a silver capsule that never shakes, refusals without Candles, and the new sounds resolve", (ctx) => {
   const qa = ctx.make({ seed: 5555 });
   qa.chooseStarter('kobold');
   qa.lua1('PuzzlesPeonsDB.profile.tutorial.drag = true; return 1');
-  openAllPlaces(qa); // #106: the whole pool (the gate is scenario 'drawgate')
   giveCandles(qa, 60);
   toHome(qa);
   drainToasts(qa);
@@ -8457,7 +8411,7 @@ function review52Scenario(ctx, uiScale) {
   qa.check(drawTip === 'You own it at full skill. Another copy from a draw pays 1 Wildheart Seed.', `${at}: the pool row of a full-skill creature (${drawTip})`);
   qa.mustClickText('Recruit');
   qa.advance(200);
-  qa.check(/or pays a material once the skill is full/.test(plain(qa.lua1(`return ${RECRUIT}.pool.note:GetText()`))), `${at}: the pool panel says so too`);
+  qa.check(/or pays a material at full skill/.test(plain(qa.lua1(`return ${RECRUIT}.pool.note:GetText()`))), `${at}: the pool panel says so too`);
   qa.hoverSweep();
 
   // ---- Battle. Heroic Westfall's last floor with the team effects set (forced: natural play needs three dungeons).

@@ -3,7 +3,7 @@ local ADDON, ns = ...
 -- rate and what the player owns, and the luck dial's rule in words. The list is the core's pool (Draws.pool), so the
 -- odds shown are the odds rolled.
 --
---   local p = R.CreatePool(screen, w, h)   -- p.list (W.ScrollList), p.pity, p.poolLine, p.locked, p.close; p:SetInfo(info)
+--   local p = R.CreatePool(screen, w, h)   -- p.list (W.ScrollList), p.pity, p.poolLine, p.close; p:SetInfo(info)
 local W = ns.Widgets
 local Theme = ns.Theme
 local R = ns.RecruitUI
@@ -79,11 +79,6 @@ function R.CreatePool(screen, w, h)
   -- #106: the roll prefers creatures the player does not own; the rows show those odds (an owned one is 0%).
   p.note:SetText("A pull picks a creature you do not own while its rarity has one. A copy raises skill, or pays a material at full skill.")
 
-  -- #106: what is not in the pool yet, one line under the note (hidden once every creature is in).
-  p.locked = W.Text(p, "small", nil, "dim")
-  p.locked:SetPoint("TOPLEFT", G + 2, -G - 22 - (LINE + 2) * 2 - LINE * 2 - 2)
-  p.locked:SetJustifyH("LEFT")
-
   local listH = LIST_ROWS * ROW_H + (LIST_ROWS - 1) * ROW_GAP
   p.list = W.ScrollList(p, {
     width = inner, height = listH, rowHeight = ROW_H, gap = ROW_GAP, columns = 1, colWidth = inner - 10,
@@ -95,8 +90,6 @@ function R.CreatePool(screen, w, h)
   function p:SetInfo(info)
     self.pity:SetText(info.pity)
     self.poolLine:SetText(info.poolLine)
-    self.locked:SetText(info.lockedLine or "")
-    self.locked:SetShown(info.lockedLine ~= nil)
     self.list:SetItems(info.rows)
   end
 

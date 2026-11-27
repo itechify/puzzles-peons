@@ -5,23 +5,9 @@ local Game, Draws, Economy, Profile, RNG = ns.Game, ns.Draws, ns.Economy, ns.Pro
 
 local NOW = 1795017600
 
--- Every chain dungeon and zone open, so the whole catalogue is in the profile's pool (the gate has its own tests).
-local function openAll(p)
-  for _, key in ipairs(ns.DungeonOrder) do
-    p.dungeons[key] = p.dungeons[key] or { clears = 0 }
-    p.dungeons[key].unlocked = true
-  end
-  for _, key in ipairs(ns.Zones.order()) do
-    p.dungeons[key] = p.dungeons[key] or { clears = 0 }
-    p.dungeons[key].unlocked = true
-  end
-  return p
-end
-
-local function newDb(candles, gated)
+local function newDb(candles)
   local db = Game.init(nil)
   Game.chooseStarter(db, "murloc"); T.openStages(db.profile)
-  if not gated then openAll(db.profile) end
   db.profile.tutorial.drag = true
   if (candles or 0) > 0 then Economy.grant(db, "gift", "test", candles, NOW) end
   return db
@@ -140,98 +126,4 @@ T.test("#106: the rarity and the pity are what the old roll gives; no duplicate 
   -- 300 draws own the whole pool, and the duplicates start only then.
   local pool = Draws.pool(db.profile)
   for _, e in ipairs(pool.list) do T.eq(e.owned, true, e.key) end
-end)
-
------------------------------------------------------------------------- the pool grows with progress
-
-T.test("#106: a creature joins the pool when a place it drops in opens", function()
-  local db = newDb(0, true)
-  local p = db.profile
-  -- A new profile: Elwynn's recruits only; everything else is counted as not in the pool yet.
-  local pool = Draws.pool(p)
-  local keys = {}
-  for _, e in ipairs(pool.list) do
-    keys[#keys + 1] = e.key
-    local open = false
-    for _, place in ipairs(ns.Book.appearances(e.key)) do
-      if place.drop and Profile.isUnlocked(p, place.dungeon) then open = true end
-    end
-    T.ok(open, e.key .. " drops somewhere open")
-  end
-  table.sort(keys)
-  T.eq(keys, { "hogger", "murloc_forager" })
-  T.eq(pool.locked, #Draws.pool().list - 2)
-  T.eq(Draws.inPool(p, "celebras"), false)
-  T.eq(Draws.inPool(p, "hogger"), true)
-  -- Maraudon opens: Celebras, Theradras and the Dryad join, at their rarity's share.
-  p.dungeons.maraudon = p.dungeons.maraudon or { clears = 0 }
-  p.dungeons.maraudon.unlocked = true
-  pool = Draws.pool(p)
-  T.eq(Draws.inPool(p, "celebras"), true)
-  T.eq(#pool.byRarity[3], 3); T.eq(#pool.byRarity[2], 2)
-  T.eq(pool.locked, #Draws.pool().list - 5)
-  -- A zone opens with its opener's clear: its recruits join too.
-  local zone
-  for _, z in ipairs(ns.Zones.order()) do if ns.Zones.opener(z) then zone = z break end end
-  local zkey
-  for _, e in ipairs(Draws.pool().list) do
-    for _, place in ipairs(ns.Book.appearances(e.key)) do if place.drop and place.dungeon == zone then zkey = e.key end end
-  end
-  T.ok(zkey, "a drawable creature drops in " .. zone)
-  T.eq(Draws.inPool(p, zkey), false)
-  p.dungeons[ns.Zones.opener(zone)] = { unlocked = true, clears = 1 }
-  T.eq(Draws.inPool(p, zkey), true)
-  -- Never a creature the catalogue leaves out.
-  for key in pairs(ns.Creatures) do
-    if Draws.inPool(p, key) then T.ok(Draws.eligible(key), key) end
-  end
-end)
-
-T.test("#106: the draw only gives creatures from the profile's pool", function()
-  local db = newDb(5 * 60, true)
-  for _ = 1, 60 do
-    local _, events = Draws.draw(db, NOW, 31)
-    local d = ofType(events, "draw")
-    T.ok(d.key == "hogger" or d.key == "murloc_forager", d.key)
-  end
-  local info = Draws.info(db)
-  T.eq(info.topInPool, true)
-  T.eq(ns.Describe.drawLocked(info.pool.locked), string.format("%d more creatures join the pool as you open new dungeons.", info.pool.locked))
-  T.eq(ns.Describe.drawLocked(1), "1 more creature joins the pool as you open new dungeons.")
-  T.eq(ns.Describe.drawLocked(0), nil)
-end)
-
-T.test("#106: with no 3-star in the pool a 3-star roll gives a 2-star, and the pity holds for the first one", function()
-  local db = newDb(5 * 40, true)
-  local p = db.profile
-  -- A pool with no 3-star (a set-up no real save reaches, since Elwynn opens with the starter): Elwynn closed and
-  -- only the Stockade open, whose one drawable recruit is a 2-star.
-  p.dungeons.elwynn.unlocked = false
-  p.dungeons.stockade = p.dungeons.stockade or { clears = 0 }
-  p.dungeons.stockade.unlocked = true
-  local pool = Draws.pool(p)
-  T.eq(pool.byRarity[3], nil, "no 3-star")
-  T.eq(pool.rates[2], 1)
-  local info = Draws.info(db)
-  T.eq(info.topInPool, false)
-  T.eq(ns.Describe.drawPity(info), "No 3-star is in the pool yet. They join as you open dungeons.")
-  -- A roll that would be a 3-star gives the 2-star; still two numbers; the count keeps going but holds at 14.
-  local seed = 1
-  while select(2, Draws._roll(Draws.pool(), RNG.new(seed), nil)) ~= 3 do seed = seed + 1 end
-  p.draws = { rng = seed, pity = 3, count = 3 }
-  local _, events = Draws.draw(db, NOW)
-  local d = ofType(events, "draw")
-  T.eq(d.rarity, 2); T.eq(d.key, "defias_insurgent"); T.eq(d.pity, nil)
-  local expect = RNG.new(seed); expect:float(); expect:float()
-  T.eq(p.draws.rng, expect.state)
-  T.eq(p.draws.pity, 4)
-  for _ = 1, 20 do Draws.draw(db, NOW) end
-  T.eq(p.draws.pity, Draws.PITY - 1, "held at the last tick")
-  T.eq(Draws.info(db).guaranteedIn, 1)
-  -- A 3-star joins (Elwynn opens again): the next draw is that certain 3-star.
-  p.dungeons.elwynn.unlocked = true
-  local _, ev2 = Draws.draw(db, NOW)
-  local d2 = ofType(ev2, "draw")
-  T.eq(d2.key, "hogger"); T.eq(d2.rarity, 3); T.eq(d2.pity, true)
-  T.eq(p.draws.pity, 0)
 end)

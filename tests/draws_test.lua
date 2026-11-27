@@ -278,9 +278,6 @@ T.test("a duplicate follows the drop rule: a skill level, then a material", func
   -- creature of its rarity is owned first: the first draw has one candidate, and the next ones pick from all of them.
   local seed = 3
   local key, rarity = Draws._roll(pool, RNG.new(seed), nil)
-  -- #106: every dungeon and zone open, so the whole catalogue is in this profile's pool.
-  for _, k in ipairs(ns.DungeonOrder) do db.profile.dungeons[k] = db.profile.dungeons[k] or { clears = 0 }; db.profile.dungeons[k].unlocked = true end
-  for _, k in ipairs(ns.Zones.order()) do db.profile.dungeons[k] = db.profile.dungeons[k] or { clears = 0 }; db.profile.dungeons[k].unlocked = true end
   for _, other in ipairs(pool.byRarity[rarity]) do
     if other ~= key then Profile.addCreature(db.profile, other, "test") end
   end

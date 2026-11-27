@@ -15,11 +15,6 @@ local ADDON, ns = ...
 -- among all of them once every one is owned. Draws.pool(profile) gives those per-player odds; Draws.pool() with
 -- no profile is the whole catalogue at its plain rates (tests and tools).
 --
--- #106, the pool grows with progress: a creature joins a profile's pool once a place it drops in is open (a dungeon's
--- recruits join when the dungeon opens; Profile.isUnlocked decides), so an endgame boss is not drawn in the first
--- hour. A rarity with no creature in the pool yet gives its share to the others: while no 3-star is in, a 3-star roll
--- gives a 2-star, and the pity keeps counting (held at its last tick), so the first 3-star comes as soon as one joins.
---
 -- State lives in db.profile.draws (optional, nil until the first draw): { rng, pity, count }.
 --   rng    the generator's state (ns.RNG), saved after every draw, so a /reload cannot re-roll
 --   pity   draws since the last 3-star; at Draws.PITY - 1 the next draw is a certain 3-star
@@ -51,16 +46,6 @@ function Draws.eligible(key)
   return false
 end
 
--- #106: is the creature in this profile's pool? It must be drawable and drop somewhere the profile has open.
-function Draws.inPool(p, key)
-  if not Draws.eligible(key) then return false end
-  if type(p) ~= "table" or type(p.dungeons) ~= "table" then return false end
-  for _, place in ipairs(ns.Book.appearances(key)) do
-    if place.drop and ns.Profile.isUnlocked(p, place.dungeon) then return true end
-  end
-  return false
-end
-
 -- The creature lines a profile owns, by line root (Profile.recruit's test for a duplicate).
 local function ownedLines(p)
   local out = {}
@@ -73,17 +58,15 @@ end
 
 -- The pool: { list = { { key, rarity, rate, owned } } (3-stars first, then by name), byRarity = { [r] = { keys } }
 -- (sorted by key), candidates = { [r] = { keys } } (the keys the roll indexes: byRarity's unowned ones, or all of
--- them once none is unowned), rates = { [r] = chance }, locked = n (#106: drawable creatures not in the pool yet) }. A rarity with no creature gives its share to the others,
+-- them once none is unowned), rates = { [r] = chance } }. A rarity with no creature gives its share to the others,
 -- so the rates always add up to 1 (an empty pool has an empty list). `rate` is a creature's real chance on the next
 -- draw: its rarity's share over the candidates, 0 for an owned creature while its rarity has an unowned one.
 -- p: the profile whose odds these are (#106), or nil for the whole catalogue with no creature owned.
 function Draws.pool(p)
   local owned = ownedLines(p)
-  local byRarity, total, locked = {}, 0, 0
+  local byRarity, total = {}, 0
   for key in pairs(ns.Creatures or {}) do
-    if p ~= nil and Draws.eligible(key) and not Draws.inPool(p, key) then
-      locked = locked + 1 -- #106: its dungeon is not open yet
-    elseif Draws.eligible(key) then
+    if Draws.eligible(key) then
       local r = ns.Creatures[key].rarity
       byRarity[r] = byRarity[r] or {}
       table.insert(byRarity[r], key)
@@ -114,7 +97,7 @@ function Draws.pool(p)
     if an ~= bn then return an < bn end
     return a.key < b.key
   end)
-  return { list = list, byRarity = byRarity, candidates = candidates, rates = rates, rarities = rarities, locked = locked }
+  return { list = list, byRarity = byRarity, candidates = candidates, rates = rates, rarities = rarities }
 end
 
 -- Cleans saved draw state in place. nil for anything that is not a table (nil = no draw yet).
@@ -160,18 +143,15 @@ local function state(db)
   return type(p.draws) == "table" and p.draws or nil
 end
 
--- What the draw screen shows: { price, balance, affordable, count, pity, pityAt, guaranteedIn, pool, topInPool }.
--- guaranteedIn: a 3-star is certain within this many draws from now (1 = the next draw). topInPool (#106): false while
--- no 3-star is in the profile's pool, when the pity cannot give one.
+-- What the draw screen shows: { price, balance, affordable, count, pity, pityAt, guaranteedIn, pool }.
+-- guaranteedIn: a 3-star is certain within this many draws from now (1 = the next draw).
 function Draws.info(db)
   local d = state(db)
   local pity = d and d.pity or 0
   local price = Draws.price()
   local balance = ns.Economy.balance(db)
-  local pool = Draws.pool(db.profile) -- #106: its odds and its gate
   return { price = price, balance = balance, affordable = balance >= price, count = d and d.count or 0,
-    pity = pity, pityAt = Draws.PITY, guaranteedIn = Draws.PITY - pity, pool = pool,
-    topInPool = pool.byRarity[Draws.TOP] ~= nil }
+    pity = pity, pityAt = Draws.PITY, guaranteedIn = Draws.PITY - pity, pool = Draws.pool(db.profile) } -- #106: its odds
 end
 
 -- One roll: a rarity by the rates (or the guaranteed one), then a creature of that rarity's candidates (#106: the
@@ -215,8 +195,7 @@ function Draws.draw(db, now, seed)
   local key, rarity = roll(pool, rng, forced)
   d.rng = rng.state
   d.count = d.count + 1
-  -- #106: with no 3-star in the pool the count keeps going, held at the last tick, so one comes as soon as it joins.
-  d.pity = rarity >= Draws.TOP and 0 or math.min(d.pity + 1, Draws.PITY - 1)
+  d.pity = rarity >= Draws.TOP and 0 or d.pity + 1
 
   local r = ns.Profile.recruit(p, key, "draw")
   -- Only Candle draws exchange a full-skill duplicate's ordinary gold for a material.
