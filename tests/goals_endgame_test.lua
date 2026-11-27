@@ -395,3 +395,24 @@ T.test("after the chain: the build goal ranks below a Proving Grounds grade and 
   local m = Goals.SOURCES.medal(Goals.context(db, NOW))
   T.eq({ m.target, m.medal, m.team }, { "elwynn", "restricted", nil })
 end)
+
+T.test("after the chain: the Restricted check is asked once per rule in one line, and a new line asks again", function()
+  local db = newDb()
+  local p = idle(db)
+  local calls = 0
+  local orig = Game.restrictedCheck
+  Game.restrictedCheck = function(...) calls = calls + 1; return orig(...) end
+  local ctx = Goals.context(db, NOW)
+  local a = Goals.restrictedTeam(ctx, "elwynn")
+  local after = calls
+  T.eq(Goals.restrictedTeam(ctx, "ragefire"), a, "Ragefire Chasm has Elwynn's rule (No Fire)")
+  T.eq(calls, after, "the second dungeon with the same rule is not checked again")
+  -- A new context (the next Home refresh) sees a changed team.
+  local team1 = p.teams[1]
+  local keys = {}
+  for key, c in pairs(ns.Creatures) do if c.attr == "fire" and not c.limited then keys[#keys + 1] = key end end
+  table.sort(keys)
+  p.collection[team1[1]].key = keys[1]
+  T.eq(Goals.restrictedTeam(Goals.context(db, NOW), "elwynn"), nil)
+  Game.restrictedCheck = orig
+end)

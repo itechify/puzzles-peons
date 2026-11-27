@@ -511,10 +511,23 @@ function S.tournament(ctx)
 end
 
 -- #99: the saved team that meets a dungeon's Restricted rule (Game.restrictedCheck, no helper): the active team when it
--- does, else the lowest-numbered one that does; nil when none does.
+-- does, else the lowest-numbered one that does; nil when none does. The answer depends on the rule only, so it is kept
+-- per rule on ctx (one Goals.next call): Home asks on every refresh, for up to every dungeon.
 function Goals.restrictedTeam(ctx, key)
   local Game = ns.Game
   if not Game.restrictedCheck then return nil end
+  local d = ns.Dungeons[key]
+  local rule = d and d.medals and d.medals.restricted and d.medals.restricted.rule
+  if not rule then return nil end
+  ctx.restricted = ctx.restricted or {}
+  local known = ctx.restricted[rule]
+  if known ~= nil then return known or nil end
+  local found = Goals.restrictedTeamFor(ctx, key)
+  ctx.restricted[rule] = found or false
+  return found
+end
+function Goals.restrictedTeamFor(ctx, key)
+  local Game = ns.Game
   local function met(i)
     if type(ctx.p.teams[i]) ~= "table" then return false end
     local check = Game.restrictedCheck(ctx.db, key, i)
