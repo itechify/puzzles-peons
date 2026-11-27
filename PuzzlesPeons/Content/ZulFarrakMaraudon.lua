@@ -84,9 +84,10 @@ local leaders = {
     { kind = "combos", n = 5, family = "beast", base = 2, atk = 2.6 } } },
   grove_ward = { name = "Grove Ward", effects = { { kind = "stat", attr = "holy", hp = 1.2, atk = 1.5 } } },
   redeemed_grove = { name = "Redeemed Grove", effects = { { kind = "stat", attr = "nature", hp = 1.35, rcv = 1.4 } } },
-  -- #105: Celebras's form is a trophy form now, so it leads like one (tests/balance_test.lua): his base's Nature HP and
-  -- RCV, plus Theradras's combo ATK for elementals (x2 at once, x2.6 at five combos; family-scoped, as above).
-  grove_reborn = { name = "Grove Reborn", effects = { { kind = "stat", attr = "nature", hp = 1.35, rcv = 1.4 },
+  -- #105: Celebras's form is a trophy form now, so it leads like one (tests/balance_test.lua): Theradras's combo ATK for
+  -- elementals (x2 at once, x2.6 at five combos) with his base's HP and RCV, all for elementals (family-scoped, as
+  -- above). One scope keeps the line short enough for Home's two helper lines (textfit, wave 11).
+  grove_reborn = { name = "Clean Falls", effects = { { kind = "stat", family = "elemental", hp = 1.35, rcv = 1.4 },
     { kind = "combos", n = 5, family = "elemental", base = 2, atk = 2.6 } } },
   earthen_kin = { name = "Earthen Kin", effects = { { kind = "stat", family = "elemental", hp = 1.25, atk = 1.6 } } },
   stone_queen = { name = "Stone Queen", effects = { { kind = "stat", family = "elemental", hp = 1.35 },
