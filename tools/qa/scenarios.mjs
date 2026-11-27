@@ -16,6 +16,9 @@ function openFeatures(qa) {
     PP_NS.UI.Refresh(); if PP_NS.UI.RefreshNav then PP_NS.UI.RefreshNav() end return 1`);
 }
 
+// 1.0 (#123): Esc closes the top panel before the window, so "close the window with Esc" is one Esc per open layer.
+const escOut = (qa) => { for (let i = 0; i < 6 && qa.shown(); i++) qa.esc(); };
+
 const cov = new Coverage();
 const results = [];
 const only = process.argv.slice(2).filter((a) => !a.startsWith('--'));
@@ -11138,8 +11141,9 @@ const awayScenario = (ctx, scale) => {
   // Show: the page closes and the list brings Ragefire's card up.
   qa.clickRegion(`${A}.rows[${dungeonsRow}].go`, 'Show (new dungeons)');
   qa.check(!shown() && qa.screen() === 'home' && qa.lua1(`return ${HOME}.highlight`) === 'ragefire', `Show points at Ragefire Chasm (${qa.lua1(`return ${HOME}.highlight`)})`);
-  // Once only; the Ledger stamps on the next open of Home; the board gives no notice of its own later.
-  qa.esc(); qa.open(); qa.advance(400);
+  // Once only; the Ledger stamps on the next open of Home; the board gives no notice of its own later. The Ledger opened as the
+  // page closed, so Esc takes two presses (#123).
+  escOut(qa); qa.open(); qa.advance(400);
   qa.check(!shown(), 'it does not show again');
   qa.check(qa.lua1('local t = PuzzlesPeonsDB.profile.tutorial; return t.hint_bounties == true and t.seen_bounties == true') === true, 'the board it named gives no notice and no dot later');
   if (qa.lua1('return PP_NS.LedgerUI.IsShown()')) qa.clickRegion('PP_NS.LedgerUI.frame.panel', 'the ledger');
@@ -11423,7 +11427,7 @@ const away100Scenario = (ctx, scale) => {
   qa.check(shown() && ids() === l1, "Settings' What's new shows the same page");
   qa.clickRegion(`${A}.rows[${rowOf('holidays')}].go`, 'Open (holidays)');
   qa.check(!shown() && qa.lua1(`return ${HOME}.eventOpen`) === true, 'Open on the holidays line opens Winter Veil');
-  qa.esc(); qa.open(); qa.advance(400);
+  escOut(qa); qa.open(); qa.advance(400);
   qa.check(!shown(), 'once only');
 
   // A save that skipped wave 8 (migrated to v13, never saw its page), with every line kind at once.
