@@ -4499,7 +4499,7 @@ further out than at the base, which fails #106's acceptance gate, so the gate wa
 The shipped tree fails the gate as well, in both directions. On its default stream, against the same runs at the base,
 seed 3 is late again: Celebras is still its first draw, and his form now waits for Maraudon (Murloc 3's Cathedral 15.82 to
 16.61, Downs 17.03 to 20.52, Uldaman 18.21 to 20.77; Peon 3's Cathedral 15.22 to 16.55). Some other seeds come in a little
-early (Murloc 2's Downs 15.75, Peon 4's Downs 14.19 and Uldaman 15.47, Kobold 4's Downs 15.72). The Cathedral, Downs and
+early (Murloc 2's Downs 15.75, Peon 4's Downs 14.19 and Uldaman 15.47, Kobold 4's Downs 15.72). Those early runs come from prefer-unowned: Kobold 4 and Peon 4 with the old skill rule (`SKILL_GATE=all`) are byte-identical over 45 hours. The Cathedral, Downs and
 Uldaman are in band on 28 of 36 at the base, 23 of 36 gated, 23 of 36 on the shipped default stream and 70 of 108 over
 the three streams. The Depths are in band on 4 of 12 at the base, 6 of 12 gated and 15 of 36 shipped. The other draw
 streams spread the hours far wider than the rules do: Kobold 1's Depths are 36.68, 41.80 and 36.76 on its three streams,
