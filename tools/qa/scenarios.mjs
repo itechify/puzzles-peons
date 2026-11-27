@@ -12074,6 +12074,133 @@ scenario('recap103', "ENDGAME DEFEAT TIPS (#103): Zul'Farrak, Maraudon, the Sunk
   qa.check(/^Tip: Your HP ran down/.test(tipLine(qa)), `a Westfall Heroic defeat keeps the stock tip (${tipLine(qa)})`);
 });
 
+// ---- #103: first-hour polish. The festival banner waits for its event to open and reads "Pilgrim's Bounty" when narrow;
+// "No helper yet" shows only before the first borrow; a Feat earned in a run waits for the Results reveal at normal speed
+// and still plays after it; "Same again" on a completed contract sets the same creature again in one click, whether the
+// reveal played out or was skipped.
+scenario('polish103', "FIRST-HOUR POLISH (#103) through the real UI: no festival banner before its event opens and \"Pilgrim's Bounty\" in full when narrow, the helper line gone after the first borrow, a Feat alert held until the Results reveal ends at normal speed, and Same again on a completed contract", (ctx) => {
+  // --- The festival banner, inside Pilgrim's Bounty (Nov 22 to 29, 2026).
+  {
+    const qa = ctx.make({ seed: 10311, anim: 'minimal', serverTime: evAt(2026, 11, 24) });
+    qa.chooseStarter('kobold');
+    const EB = `${HOME}.eventBanner`;
+    const title = () => plain(qa.lua1(`return ${EB}:IsVisible() and ${EB}.title:GetText() or ""`));
+    qa.lua1(`local p = PuzzlesPeonsDB.profile; p.tutorial.drag = true; p.tutorial.helperHint = true
+      p.dungeons.elwynn = { unlocked = true, clears = 1 }; PP_NS.Stages.markCleared(p.dungeons.elwynn, "elwynn")
+      p.dungeons.westfall = { unlocked = true, clears = 0 }; PP_PROBE.setLevels(8); return 1`);
+    toHome(qa);
+    qa.check(qa.lua1('local i = PP_NS.UI.Data.eventInfo(); return i ~= nil and i.shown and not i.open') === true, "Elwynn cleared, Westfall not: Pilgrim's Bounty is live but not open");
+    qa.check(title() === '' && qa.containing('opens after').length === 0, `no locked festival banner before Westfall (${title()})`);
+    qa.lua1(`local p = PuzzlesPeonsDB.profile; p.dungeons.westfall.clears = 1; PP_NS.Stages.markCleared(p.dungeons.westfall, "westfall")
+      p.dungeons.deadmines = { unlocked = true, clears = 0 }; return 1`);
+    toHome(qa);
+    const t = title();
+    const narrow = qa.lua1(`return ${EB}:GetWidth() < ${HOME}:GetWidth() * 0.7`) === true;
+    qa.check(t.startsWith("Pilgrim's Bounty"), `Westfall cleared: the banner arrives and reads "Pilgrim's Bounty" (${t}, ${narrow ? 'narrow' : 'full width'})`);
+    qa.check(narrow, 'it shares the top row with the daily (the narrow form)');
+    qa.check(qa.lua1(`local f = ${EB}.title; return (f:GetStringWidth() or 0) <= f:GetWidth() + 0.5`) === true, 'the name fits the narrow banner');
+    checkHomeLayout(qa, "home with the Pilgrim's Bounty banner");
+  }
+
+  // --- The helper line: there before the first borrow, gone after it.
+  {
+    const qa = ctx.make({ seed: 10312, anim: 'minimal' });
+    qa.chooseStarter('kobold');
+    qa.lua1(`local p = PuzzlesPeonsDB.profile; p.tutorial.drag = true; p.tutorial.helperHint = true
+      p.dungeons.elwynn = { unlocked = true, clears = 1 }; PP_NS.Stages.markCleared(p.dungeons.elwynn, "elwynn"); return 1`);
+    toHome(qa);
+    const line = () => plain(qa.lua1(`return ${HOME}.team.helper:GetText() or ""`));
+    qa.check(/^No helper yet\./.test(line()), `before any borrow the line says "No helper yet" (${line()})`);
+    qa.check(qa.lua1(`local D = PP_NS.UI.Data; local l = D.helperList(); return l[1] ~= nil and (D.pickHelper(l[1].norm)) == true`) === true, 'a helper is borrowed for the next run');
+    qa.check(qa.startDungeon('elwynn'), 'the run starts with it');
+    qa.check(qa.lua1('local r = PuzzlesPeonsDB.run; for _, m in ipairs(r.team) do if m.borrowed then return true end end return false') === true
+      && qa.lua1('return PuzzlesPeonsDB.profile.tutorial.helperBorrowed') === true, 'the run took the helper and the borrow is remembered');
+    qa.lua1('PP_NS.Game.abandonRun(PuzzlesPeonsDB); PP_NS.Game.ackResult(PuzzlesPeonsDB); PP_NS.UI.Show("home"); return 1');
+    toHome(qa);
+    qa.check(qa.lua1('return PP_NS.UI.Data.pickedHelper() == nil') === true && line() === '', `between runs after a borrow the line stays empty (${line()})`);
+    qa.check(qa.containing('No helper yet').length === 0, 'Home never says "No helper yet" again');
+    qa.mustClickText('Team'); qa.advance(200);
+    qa.check(qa.containing('No helper yet').length === 0, 'nor does Team');
+    qa.w.reload(); qa.open(); toHome(qa);
+    qa.check(qa.containing('No helper yet').length === 0, 'nor after a /reload');
+  }
+
+  // --- A Feat earned in the run, at normal animation speed: on a middle move and on the last floor.
+  for (const when of ['middle', 'last']) {
+    const qa = ctx.make({ seed: 10313 });
+    qa.open(); qa.esc(); qa.chooseStarter('kobold');
+    // Sample every frame: a Feat alert on screen while the Results reveal plays, and whether one showed at all. Candle toasts
+    // are off (Settings), so the first win's Candles do not fill the reveal and hide what the Feat alert does.
+    qa.lua1(`PuzzlesPeonsDB.settings.toasts = false; PP_PROBE.feat103 = { during = 0, after = 0 }; local f = CreateFrame("Frame", nil, UIParent)
+      f:SetScript("OnUpdate", function()
+        local s = PP_NS.Toasts.State(); local R = PP_PROBE.screens and PP_PROBE.screens.results
+        if s.shown and s.current and s.current.feat then
+          if PP_NS.UI.current == "results" and R and R.timeline:IsPlaying() then PP_PROBE.feat103.during = PP_PROBE.feat103.during + 1
+          else PP_PROBE.feat103.after = PP_PROBE.feat103.after + 1 end
+        end
+      end)
+      local F = PP_NS.Feats; local orig = F.observe
+      F.observe = function(p, best) if PP_PROBE.forceFeat then PP_PROBE.forceFeat = nil; p.featBestCombo = 10; return true end return orig(p, best) end
+      return 1`);
+    if (!qa.startDungeon('elwynn')) continue;
+    let forced = false;
+    const r = qa.playRun({ onTurn: (moves) => {
+      const fl = qa.lua1('local r = PuzzlesPeonsDB.run; return r and (r.floor .. "/" .. r.floors) or ""').split('/');
+      if (!forced && ((when === 'middle' && moves === 1) || (when === 'last' && fl[0] === fl[1]))) { forced = true; qa.lua1('PP_PROBE.forceFeat = true; return 1'); }
+      return null;
+    } });
+    qa.check(r.result === 'victory' && forced, `${when}: the tutorial run is won with a Feat on the ${when} ${when === 'last' ? 'floor' : 'move'}`);
+    for (let t = 0; t < 30000 && qa.lua1(`return ${RES}.timeline:IsPlaying()`); t += 100) qa.advance(100);
+    for (let t = 0; t < 12000; t += 100) qa.advance(100);
+    const seen = qa.lua1('return PP_PROBE.feat103.during .. "/" .. PP_PROBE.feat103.after').split('/').map(Number);
+    qa.check(qa.lua1('return PuzzlesPeonsDB.profile.feats.combo10') === true, `${when}: the Feat is earned`);
+    qa.check(seen[0] === 0, `${when}: no Feat alert while the reveal plays (${seen[0]} frames)`);
+    qa.check(seen[1] > 0, `${when}: the Feat alert plays after the reveal, not dropped (${seen[1]} frames)`);
+  }
+
+  // --- Same again on a completed contract: after the reveal plays out, and after it is skipped.
+  {
+    const qa = ctx.make({ seed: 10314, anim: 'minimal' });
+    qa.chooseStarter('kobold');
+    setupTeam(qa, ['kobold_geomancer', 'kobold_tunneler', 'kobold_vermin', 'kobold_laborer', 'murloc_forager'], 15,
+      'p.dungeons.westfall.clears = 1; p.tutorial.helperHint = true');
+    goHome(qa);
+    const again = `${RES}.contract.again`;
+    for (const how of ['watched', 'skipped']) {
+      qa.lua1('local ok = PP_NS.Game.setContract(PuzzlesPeonsDB, "kobold_miner"); local c = PuzzlesPeonsDB.profile.contract; c.progress = c.need - 1; return 1');
+      goHome(qa);
+      qa.startDungeon('elwynn');
+      const r = qa.playRun({ stats: ctx.stats });
+      qa.check(r.result === 'victory', `${how}: Elwynn won (${r.result})`);
+      if (how === 'watched') {
+        for (let t = 0; t < 30000 && qa.lua1(`return ${RES}.timeline:IsPlaying()`); t += 100) qa.advance(100);
+      } else {
+        qa.lua1(`${RES}.timeline:Finish(); return 1`); qa.advance(50);
+      }
+      qa.unhover();
+      qa.check(qa.lua1('return PuzzlesPeonsDB.profile.contract == nil') === true, `${how}: the contract completed and is cleared`);
+      qa.check(qa.lua1(`return ${again}:IsVisible() and not ${RES}.contract.bar:IsVisible()`) === true, `${how}: Same again takes the bar's place on the completed line`);
+      const tip = qa.tipOf(again);
+      qa.check(/Make Kobold Miner your next contract: \d+ victories\./.test(tip) && /Owned/.test(tip), `${how}: its tooltip says what the next one gives (${tip})`);
+      qa.clickRegion(again, 'Same again');
+      const c = qa.lua1('local c = PuzzlesPeonsDB.profile.contract; return c and (c.key .. ":" .. c.progress .. "/" .. c.need) or "none"');
+      qa.check(/^kobold_miner:0\/\d+$/.test(c), `${how}: one click makes the same creature the next contract (${c})`);
+      qa.check(/^Contract set: /.test(plain(qa.lua1(`return ${RES}.contract.text:GetText()`))) && !qa.lua1(`return ${again}:IsVisible()`), `${how}: the line says so and the button goes`);
+      qa.leaveResults('Continue');
+      qa.check(qa.exact('Choose a contract').length === 0 && qa.lua1(`return ${HOME}.contract.bar.text:GetText()`) === `0 / ${c.split('/')[1]} victories`, `${how}: Home shows the new contract at 0`);
+    }
+    // A contract already set elsewhere: no Same again (it would replace that one).
+    qa.lua1('local c = PuzzlesPeonsDB.profile.contract; c.progress = c.need - 1; return 1');
+    qa.startDungeon('elwynn');
+    qa.playRun({ stats: ctx.stats });
+    qa.lua1('PP_NS.Game.setContract(PuzzlesPeonsDB, "timber_wolf"); PP_NS.UI.Show("home"); PP_NS.UI.Show("results"); return 1');
+    qa.advance(200);
+    qa.lua1(`${RES}.timeline:Finish(); return 1`); qa.advance(50);
+    qa.check(qa.screen() === 'results' && qa.lua1(`return ${RES}.contract:IsVisible()`) === true, 'the completed line shows again');
+    qa.check(qa.lua1(`return ${again}:IsVisible()`) === false, 'with a new contract already set, no Same again');
+  }
+});
+
 const finish = () => {
   console.log('\n== coverage (presented in full / committed)');
   const missing = [];
