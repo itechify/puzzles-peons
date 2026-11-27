@@ -188,3 +188,20 @@ function D.finaleGoals()
   return out
 end
 
+------------------------------------------------------------------------ release notes
+
+D.RELEASE_NOTES_MAX = 4
+
+-- The newest release notes (Content/Changelog.lua) for the What's new page: { version, lines (at most four) }, or nil.
+function D.releaseNotes()
+  local log = ns.Changelog
+  local top = type(log) == "table" and log[1] or nil
+  if type(top) ~= "table" or type(top.version) ~= "string" or type(top.lines) ~= "table" then return nil end
+  local lines = {}
+  for _, s in ipairs(top.lines) do
+    if type(s) == "string" and s ~= "" then lines[#lines + 1] = s end
+    if #lines >= D.RELEASE_NOTES_MAX then break end
+  end
+  if #lines == 0 then return nil end
+  return { version = top.version, lines = lines }
+end
