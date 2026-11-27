@@ -64,8 +64,8 @@ for (const scale of [1, 0.64]) {
     // #109: the contract is the team panel's header strip: on the panel, with its bar and Change, and no chip grid.
     const strip = await h.lua(`local f = ${H}; local c = f.contract
       return c:IsShown() and c.bar:IsShown() and c.change:IsShown() and math.abs(c:GetBottom() - f.team:GetTop()) < 1
-        and math.floor(c:GetHeight() + 0.5) <= 30 and f.team.awaken == nil`);
-    h.expect(strip === true, 'the contract strip sits on the team panel, 30 px, with its bar and Change');
+        and math.floor(c:GetHeight() + 0.5) <= 32 and f.team.awaken == nil`);
+    h.expect(strip === true, 'the contract strip sits on the team panel, 32 px, with its bar and Change');
     await h.shot('mid-01-home', 250);
     const cell = await h.lua(`for i, c in ipairs(${H}.list.cells) do if c:IsShown() and c.key == "ragefire" then return i end end return 0`);
     await h.click(`${H}.list.cells[${cell}].start`);

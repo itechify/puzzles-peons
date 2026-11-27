@@ -44,10 +44,10 @@ end
 -- 58 px panel with a full-size primary button; the line is the same facts at half the height, and a click anywhere on
 -- it opens the picker. No contract: the scroll, what a contract does and "Choose a contract" (QA clicks that label).
 -- A contract: the target's tile, its name, the progress bar and "Change".
-local STRIP_H = 30
+local STRIP_H = 32
 local TILE = 22
-local CHOOSE_W, CHANGE_W, BUTTON_H = 124, 64, 22
-local BAR_W, BAR_H = 100, 14
+local CHOOSE_W, CHANGE_W, BUTTON_H = 124, 64, 26
+local BAR_W, BAR_H = 88, 14
 HU.CONTRACT_STRIP_H = STRIP_H
 
 local function createContract(f)
