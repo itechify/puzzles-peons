@@ -1648,6 +1648,12 @@ The main stage's key is the dungeon key and its floors, rewards and level are th
   heard score and a Start call it, and it pays once per week.
 - `Tournament.hear(p, week, norm, name, score, champ, via, now)` files a heard score on the saved board after validation.
   The wire codec is `Tournament.encodeScore`, `encodeRequest`, `decode` and `encodeOwn`.
+- The draw (#101): weeks before `Tournament.DRAW_FROM` (2972, Tue 2026-12-15) keep the first draw from the week's own
+  seed; from it on, `Tournament.drawn` takes the rule and the boss from shuffled blocks so neither repeats the week
+  before. `Tournament.drawOf(week)` says which draw a week uses, and `Tournament.wireVersion(week)` is the message
+  version (1 or 2): each client drops a score whose version does not match its week, so a board never mixes the two
+  draws. `profile.tournament.draw` and `run.tournament.draw` carry `Tournament.DRAW`; a record or run from an older
+  client in a draw-2 week loses its best score and board on load, and the grades it paid stay paid.
 - `UI/TournamentNet.lua` is the transport, on the prefix `PzlPeonsT`. It shares the helper transport's send gap, combat and
   lockdown rules and friend gate through `HelperNet.Shared` (`gapLeft`, `send`, `address`, `friendTarget`, `friendKeys`,
   `me`, `inCombat`), and keeps its own queue and diagnostics (`TournamentNet.Status`, shown by `/pp check`).
