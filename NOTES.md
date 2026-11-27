@@ -120,7 +120,7 @@ UI pass (#108 to #112, 2026-11-27), from the UX audit (`docs/research/critiques/
 
 Known (UI pass):
 - **The first Home** keeps about 130 px of empty space above the nav bar. #109 moved it there from the middle.
-- **Three old screenshot sets fail on main as well:** `shots_wave8` (its limit-break goal text), `shots_review` (a renamed frame) and `shots_candles` (an eval). They need their own fix.
+- **The three old screenshot sets** (`shots_wave8`, `shots_review`, `shots_candles`) pass again (#124). `scripts/release.sh <version>` builds the release zip; `.pkgmeta` is a draft not yet run through the real packager.
 - **Not done (F3, "fold the Dungeons section on a finished save"):** the late-game QA bot plays the chain cards from that list.
 #55 (2026-11-22): the Candle draw is Gizzik's Prize-o-Matic, a crank machine with a capsule show (art by `tools/art/make_prize.py`). Its five new
 sounds have not been heard; see `docs/CLIENT_CHECKS.md`.
