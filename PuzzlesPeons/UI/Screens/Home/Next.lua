@@ -17,7 +17,7 @@ local GOAL_HINT = {
   evolve = "Click to open the Team screen with it selected.",
   gold = "Click to open Supplies. Training on the Team screen is the other way to spend gold.",
   dungeon = "Click to see which dungeon that is.",
-  rank = "Click to see the dungeon that ranks it.",
+  rank = "Click to see that dungeon.", -- #99: no "rank" (the goal says "grade", as the tournament does)
   medal = "Click to see the medal and what it asks for.",
   contract = "Click to see your contract.",
   none = "Click to look at your collection on the Team screen.",
@@ -84,7 +84,7 @@ local function goalShort(goal)
   if goal.kind == "heroic" and goal.target then return "Win Heroic " .. D.dungeonName(goal.target) .. " this week." end
   if goal.kind == "tournament" then return "Play this week's Ranking Tournament." end
   if goal.kind == "rank" and goal.target and goal.rank then
-    return "Reach rank " .. goal.rank .. " in " .. D.dungeonName(goal.target) .. "."
+    return "Reach grade " .. goal.rank .. " in " .. D.dungeonName(goal.target) .. "."
   end
   return nil
 end

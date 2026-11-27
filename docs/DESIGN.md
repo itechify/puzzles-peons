@@ -156,7 +156,8 @@ One goal on Home, from one ordered table (`Core/Goals.lua`, `Goals.ORDER`). The 
 4. **spend**: Candles enough for a draw, Idols with a locked awakening on the team, or a limit break the team can pay
    for now (wave 8). Plus points never show here: they have room for a long time and would bury the medals and the contract.
 5. **daily**: today's daily is open and its first win, a Candle, is still to come.
-6. **medal**, 7. **grade** (the Proving Grounds' next rank), 8. **contract**, 9. **collection**.
+6. **medal**, 7. **grade** (the Proving Grounds' next grade; #99: the line says "reach grade A", the word the tournament
+   uses), 8. **contract**, 9. **collection**. #99 adds forms, heroic, tournament and build after the chain (below).
 
 While the chain has a frontier, 4 to 9 never show: the line is the stage, with one exception, the behind goal.
 

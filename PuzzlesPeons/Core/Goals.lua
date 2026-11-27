@@ -583,13 +583,13 @@ function S.build(ctx)
 end
 
 -- The Proving Grounds (Revision 9): its next grade, once a scored win set a best one. #82: a "grade", since "Rank" is the
--- Adventurer Rank in the title bar.
+-- Adventurer Rank in the title bar; #99: the line says "grade" too, as the tournament does (the kind stays "rank").
 function S.grade(ctx)
   for _, key in ipairs(ns.DungeonOrder) do
     local info = ns.Profile.isUnlocked(ctx.p, key) and ns.Game.rankedInfo(ctx.db, key) or nil
     if info and info.nextRank then
       return { kind = "rank", target = key, rank = info.nextRank.id,
-        text = ns.Dungeons[key].name .. ": reach rank " .. info.nextRank.id .. " for " .. thousands(info.nextRank.min) ..
+        text = ns.Dungeons[key].name .. ": reach grade " .. info.nextRank.id .. " for " .. thousands(info.nextRank.min) ..
           " points. Your best is " .. thousands(info.best) .. "." }
     end
   end
