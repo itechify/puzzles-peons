@@ -6722,7 +6722,7 @@ scenario('ranked', 'Revision 9 (#38), The Proving Grounds: the locked card names
   qa.check(qa.lua1('return PP_NS.Profile.isUnlocked(PuzzlesPeonsDB.profile, "proving_grounds")') === true,
     'a Shadowfang clear opens the Proving Grounds');
   const tip = qa.tipOf(cell());
-  qa.check(tip.includes('Your rank comes from your score'), 'the open card says what the rank is made of');
+  qa.check(tip.includes('Your grade comes from your score'), 'the open card says what the grade is made of');
   qa.unhover();
   // --- The run.
   if (!qa.startDungeon('proving_grounds')) return;
