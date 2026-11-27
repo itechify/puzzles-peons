@@ -2219,10 +2219,15 @@ scenario('supplies', 'Revision 3 shell on the real core: Supplies shop (buy, bri
   qa.hoverSweep();
   qa.mustClickText('Cancel');
   // The contract goal: with none picked, its click opens the picker. #81: nothing above it may apply, so no Candles for a
-  // draw, no Idols, today's daily won, and every Heroic won (no hard content left for the leader).
+  // draw, no Idols, today's daily won, and every Heroic won (no hard content left for the leader). #99: after the chain the
+  // week's Heroics and the tournament are goals too, so this week's Heroic wins and a tournament score are in.
   qa.lua1(`local p = PuzzlesPeonsDB.profile; p.gold = 0
     for _, k in ipairs(PP_NS.DungeonOrder) do p.dungeons[k] = { unlocked = true, clears = 1, heroicClears = 1 }; p.medals[k] = { cleared = true, swift = true, restricted = true } end
     p.items.idol_of_awakening = nil
+    local clock = PP_NS.UI.Data.clock()
+    for _, k in ipairs(PP_NS.DungeonOrder) do if PP_NS.Dungeons[k].heroic then PP_NS.Economy.earn(PuzzlesPeonsDB, "heroic", "heroic:" .. k, clock, { detail = k }) end end
+    local w = PP_NS.Tournament.week(PuzzlesPeonsDB, clock)
+    if w then PP_NS.Tournament.settleTo(p, w.id); p.tournament.best = 900; p.tournament.grade = PP_NS.Tournament.gradeFor(900).id end
     if p.economy then p.economy.balance = 0 end
     for _, key in ipairs(PP_NS.DailyOrder) do local spec = PP_NS.DailyDungeons[key]
       for _, d in pairs(spec.tiers) do p.dungeons[d] = { unlocked = true, clears = 1 } end end
