@@ -547,9 +547,11 @@ function HU.addEventMethods(f)
   f.eventBanner = createBanner(f)
 
   -- The event the banner shows, or nil when it hides (no clock, no starter, no event today, Elwynn not cleared yet).
+  -- #103: and until the event opens (Events.GATE, Westfall): no locked banner on a new player's Home, as #81 did for the
+  -- daily. The banner arrives with the event's first open Home.
   function f:EventInfo()
     local info = UI.Data.eventInfo and UI.Data.eventInfo(nil, self.eventKey) or nil
-    if info and info.shown then return info end
+    if info and info.shown and info.open then return info end
     return nil
   end
 
