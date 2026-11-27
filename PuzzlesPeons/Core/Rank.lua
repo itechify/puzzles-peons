@@ -151,6 +151,25 @@ local function legacyXp(p)
   return xp + 30 * max(0, #levels - ns.Profile.TEAM_SIZE)
 end
 
+-- #100: the welcome-back grant is paid while the save loads, before the session has a clock (Game.init takes none), so
+-- its ledger entry carries the last time the save saw and the Candle tooltip said "latest 14d ago" above it. The rank
+-- record keeps the entry's serial (r.stamp) and Rank.login, the first call with a clock, writes the time it was paid.
+local function welcome(r, event)
+  if type(event) == "table" and tonumber(event.n) then r.stamp = floor(tonumber(event.n)) end
+end
+
+local function stampWelcome(p, n, t)
+  local e = type(p.economy) == "table" and p.economy or nil
+  local log = e and type(e.log) == "table" and e.log or {}
+  for i = #log, 1, -1 do
+    local entry = log[i]
+    if type(entry) == "table" and entry.n == n then
+      if entry.s == "rankWelcome" then entry.t = t end
+      return
+    end
+  end
+end
+
 -- Called after the profile's old progress and Candle ledger are repaired.
 -- Writing the converted XP and the aggregate grant together makes reloads idempotent.
 function Rank.repair(p)
@@ -160,17 +179,19 @@ function Rank.repair(p)
     r = { xp = (Rank.fromV12(legacyXp(p))), rest = 0 }
     p.adventurerRank = r
     local rank = level(p)
-    ns.Economy.grantRank(p, "rankWelcome", unlocks(1, rank).candles, rank)
+    welcome(r, ns.Economy.grantRank(p, "rankWelcome", unlocks(1, rank).candles, rank))
   else
     r.xp = integer(r.xp, XP_MAX)
     r.rest = integer(r.rest, REST_CAP)
     r.awaySince = timestamp(r.awaySince)
+    local stamp = integer(r.stamp, 2147483647) -- #100: optional, the serial of the welcome entry to stamp
+    r.stamp = stamp > 0 and stamp or nil
     -- #83 (save v13): the milestones that moved down to a converted rank pay once, here, with the welcome-back alert.
     local owed = integer(r.owed, #milestones)
     r.owed = nil
     if owed > 0 then
       local rank = level(p)
-      ns.Economy.grantRank(p, "rankWelcome", owed, rank)
+      welcome(r, ns.Economy.grantRank(p, "rankWelcome", owed, rank))
     end
   end
   -- Wave 8: a save migrated to v13 (Save.lua's marker) gets Rested runs, once. #100: all three (the cap), not one: the
@@ -188,7 +209,13 @@ end
 
 function Rank.login(db, now)
   local r, t = db.profile.adventurerRank, timestamp(now)
-  if not r or not r.awaySince or not t then return end
+  if not r or not t then return end
+  -- #100: before the Rested check, which a save that never logged out (no awaySince) does not reach.
+  if r.stamp then
+    stampWelcome(db.profile, r.stamp, t)
+    r.stamp = nil
+  end
+  if not r.awaySince then return end
   r.rest = min(REST_CAP, r.rest + max(0, floor(t - r.awaySince)))
   r.awaySince = nil
 end
