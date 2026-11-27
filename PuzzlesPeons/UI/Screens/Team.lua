@@ -210,22 +210,35 @@ local function createDetail(f)
   d.empty:SetJustifyH("CENTER")
   d.empty:SetText("Pick a creature from your team or your collection to see what it can do.")
 
-  -- Action row.
+  -- Action row. Only the actions that apply show (#110): no "Set as leader" on the leader, no Evolve without a further
+  -- form. The shown ones close up from the left (LayoutActions).
   local bw, gap = 88, 5
-  local function action(index, opts)
+  local function action(opts)
     opts.width, opts.height, opts.font = bw, 26, "small"
     -- A click on a disabled action says why in the message line, not only in the tooltip.
     opts.onBlocked = function(_, reason)
       if reason then f.message:Say(reason) end
     end
-    local b = W.Button(d, opts)
-    b:SetPoint("BOTTOMLEFT", PADX - 1 + (index - 1) * (bw + gap), G)
-    return b
+    return W.Button(d, opts)
   end
-  d.setLeader = action(1, { text = "Set as leader", onClick = function() f:SetLeader() end })
-  d.addRemove = action(2, { text = "Add to team", onClick = function() f:AddOrRemove() end })
-  d.train = action(3, { text = "Train", icon = Theme.Icon("gold"), onClick = function() f:Train() end })
-  d.evolve = action(4, { text = "Evolve", style = "primary", onClick = function() f:Evolve() end })
+  d.setLeader = action({ text = "Set as leader", onClick = function() f:SetLeader() end })
+  d.addRemove = action({ text = "Add to team", onClick = function() f:AddOrRemove() end })
+  -- At the level cap with a limit break left, Train becomes "Limit break" and opens Upgrades (#110).
+  d.train = action({ text = "Train", icon = Theme.Icon("gold"), onClick = function()
+    if d.train.opensUpgrades then f:OpenUpgrades() else f:Train() end
+  end })
+  d.evolve = action({ text = "Evolve", style = "primary", onClick = function() f:Evolve() end })
+  d.actions = { d.setLeader, d.addRemove, d.train, d.evolve }
+  function d:LayoutActions()
+    local x = PADX - 1
+    for _, b in ipairs(self.actions) do
+      if b:IsShown() then
+        b:ClearAllPoints()
+        b:SetPoint("BOTTOMLEFT", x, G)
+        x = x + bw + gap
+      end
+    end
+  end
 
   d.parts = { d.portrait, d.latent, d.name, d.kind, d.awaken, d.level, d.xp, d.stats, d.flavor, d.activeName, d.skillHit, d.activeText,
               d.leaderName, d.leaderNote, d.leaderText, d.trainLine, d.evolveLine,
@@ -404,6 +417,8 @@ local function updateDetail(f, animateXp)
   local inRun = D.run() ~= nil
   local runReason = D.reason("inRun")
 
+  -- The leader has no use for "Set as leader" (#110).
+  d.setLeader:SetShown(slot ~= 1)
   d.setLeader:SetTip("Set as leader", {
     "The leader's skill sets how the team plays, and the leader attacks first.",
     { "The current leader swaps places with this creature, or leaves the team if there is no free slot.", "dim" } })
@@ -443,6 +458,8 @@ local function updateDetail(f, animateXp)
 
   -- Training: the cost and what it buys.
   local train = D.train(entry.uid)
+  d.train.opensUpgrades = nil
+  d.train:SetStyle("default")
   if train and train.cost then
     local gain = train.gain or { hp = 0, atk = 0, rcv = 0 }
     local gains = "HP +" .. fmt(gain.hp) .. "  ATK +" .. fmt(gain.atk) .. "  RCV +" .. fmt(gain.rcv)
@@ -458,9 +475,10 @@ local function updateDetail(f, animateXp)
     tip[#tip + 1] = { "You have " .. fmt(D.gold()) .. " gold.", "dim" }
     d.train:SetTip("Train", tip)
     d.train:SetOn(train.can, train.reason)
-    -- Wave 8: the bulk buttons, then the line in the width they leave.
+    -- Wave 8: the bulk buttons, then the line in the width they leave. #110: they show only once gold covers 5 levels
+    -- (or every level left to the cap, when fewer remain): until then they are one decision split three ways.
     local five, max = D.trainBulk and D.trainBulk(entry.uid, 5), D.trainBulk and D.trainBulk(entry.uid, nil)
-    local bulkOn = five ~= nil and max ~= nil
+    local bulkOn = five ~= nil and max ~= nil and five.can and (five.levels or 0) >= math.min(5, five.max or 5)
     setBulk(d.trainFive, five, entry, maxLevel)
     setBulk(d.trainMax, max, entry, maxLevel)
     d.trainFive:SetShown(bulkOn)
@@ -473,6 +491,8 @@ local function updateDetail(f, animateXp)
         head .. Theme.Paint("good", " (catch-up price)") }
       or { head .. "  for  " .. result, head .. "  for  " .. gains, head .. " a level" }
     -- The text's own width, not the box's: a narrowed FontString may report its clipped width (GetStringWidth).
+    -- #110: with no gold at all, the price in red only says "no"; the line says where gold comes from instead.
+    if D.gold() <= 0 and not D.run() then forms = { Theme.Paint("text", "Win a run to earn gold for training.") } end
     local fs = d.trainLine
     for i, text in ipairs(forms) do
       fs:SetText(text)
@@ -487,8 +507,19 @@ local function updateDetail(f, animateXp)
     -- #80 (shared file, #83's block): at the cap, the Train line names what gold buys next (Game.capSinks: the limit
     -- break and what it needs, then plus points), so the sink is in view when Train closes.
     local cap = D.trainCap and D.trainCap(entry.uid)
-    d.train:SetTip("Train", cap and cap.tip or "Gain one level right away for gold.")
-    d.train:SetOn(false, cap and cap.reason or (train and train.reason) or D.reason("noCore"))
+    -- #110: with a limit break left, the button is the limit break: it opens Upgrades, or says why it can't yet.
+    local up = D.upgrades and D.upgrades(entry.uid)
+    local limit = up and up.limit
+    if limit and not limit.maxed and train and train.cost == nil then
+      d.train.opensUpgrades = true
+      d.train:SetLabel("Limit break")
+      d.train:SetTip("Limit break", cap and cap.tip or "Raises the cap in Upgrades.")
+      d.train:SetOn(limit.can, limit.reason)
+      d.train:SetStyle(limit.can and "primary" or "default")
+    else
+      d.train:SetTip("Train", cap and cap.tip or "Gain one level right away for gold.")
+      d.train:SetOn(false, cap and cap.reason or (train and train.reason) or D.reason("noCore"))
+    end
     d.trainLine:SetText(Theme.Paint("gold", "Train: ") .. Theme.Paint("dim", cap and cap.line or "already at maximum level."))
   end
 
@@ -507,11 +538,11 @@ local function updateDetail(f, animateXp)
       Theme.Paint(evo.can and "good" or "text", rest) ..
       (evo.can and Theme.Paint("good", "  (ready)") or ""))
   else
-    d.evolve:SetTip("Evolve", D.NO_EVOLUTION_TIP)
-    d.evolve:SetOn(false, D.reason("noEvolution"))
-    d.evolve:SetStyle("default")
+    -- #110: no further form, no Evolve button (it only ever said so when pressed).
+    d.evolve:Hide()
     d.evolveLine:SetText("")
   end
+  d:LayoutActions()
   flowDetail(d)
 end
 
@@ -648,11 +679,13 @@ local function create(parent)
   f.detail = createDetail(f)
   f.detail:SetPoint("TOPLEFT", G, DETAIL_Y)
 
+  function f:OpenUpgrades()
+    if not self.upgradePanel then self.upgradePanel = ns.UpgradesUI.create(self) end
+    self.armed = nil
+    self.upgradePanel:Open(self.selected)
+  end
   f.upgrades = W.Button(f.detail, {text="Upgrades", width=76, height=20, font="small",
-    onClick=function()
-      if not f.upgradePanel then f.upgradePanel = ns.UpgradesUI.create(f) end
-      f.upgradePanel:Open(f.selected)
-    end})
+    onClick=function() f:OpenUpgrades() end})
   f.upgrades:SetPoint("TOPLEFT", 12, -84)
   f.detail.latent:SetScript("OnClick", function()
     if not ns.LatentsUI then return end

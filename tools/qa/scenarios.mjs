@@ -8426,9 +8426,9 @@ function review52Scenario(ctx, uiScale) {
     return hog.uid`);
   qa.lua1(`PP_NS.UI.Show("team", ${hogger}); return 1`);
   qa.advance(200);
-  const evoTip = qa.tipOf(`${TEAMS}.detail.evolve`);
-  qa.check(/This creature has no further form\./.test(evoTip) && !/Starter leaders/.test(evoTip), `${at}: an evolved form's Evolve tooltip (${evoTip})`);
-  qa.unhover();
+  // #110: an evolved form has no Evolve button at all (it only ever said "no further form").
+  const evo = qa.lua1(`local d = ${TEAMS}.detail; return (d.evolve:IsShown() and "shown" or "hidden") .. "|" .. tostring(d.evolveLine:GetText() or "")`);
+  qa.check(evo === 'hidden|', `${at}: an evolved form shows no Evolve button (${evo})`);
   qa.clickRegion(`${TEAMS}.upgrades`, 'Upgrades');
   qa.advance(150);
   const panel = `${TEAMS}.upgradePanel`;
@@ -10757,11 +10757,24 @@ scenario('longgame83', 'THE LONG GAME (#83, #80) through the real UI: a creature
   qa.clickRegion(`${T}.grid.cells[${cardOf(1)}]`, 'the leader at the cap');
   const line = () => plainText(qa.lua1(`return ${T}.detail.trainLine:GetText()`));
   qa.check(line() === 'Train: at the cap. Limit break: 15,500 gold, Rime Pearl x5.', `the Train line names the limit break (${line()})`);
-  qa.check(qa.lua1(`return ${T}.detail.train:IsOn() and 1 or 0`) === 0, 'Train is off at the cap');
+  // #110: at the cap the Train button is the limit break; off while the Rime Pearls are short, with the reason.
+  qa.check(qa.lua1(`return ${T}.detail.train.label:GetText()`) === 'Limit break' && qa.lua1(`return ${T}.detail.train:IsOn() and 1 or 0`) === 0,
+    'at the cap the Train button reads Limit break, off without the material');
+  qa.clickRegion(`${T}.detail.train`, 'Limit break short of material');
+  qa.check(qa.containing('You need more Rime Pearl.').length > 0, 'a click says what is missing');
+  qa.check(qa.lua1(`return ${T}.detail.setLeader:IsShown() and 1 or 0`) === 0, 'the leader has no Set as leader button');
   qa.hoverRegion(`${T}.detail.train`);
   qa.check(qa.containing('A limit break in Upgrades raises the cap to 35.').length > 0, 'the tooltip says what the limit break does');
   qa.check(qa.containing('It costs 15,500 gold and Rime Pearl x5. You have 2.').length > 0, 'and what it costs and what is held');
   qa.unhover();
+  // With the material, Limit break is the primary action and opens Upgrades.
+  qa.lua1('PuzzlesPeonsDB.profile.items.frost_essence = 5; PP_NS.UI.Refresh(); return 1');
+  qa.clickRegion(`${T}.grid.cells[${cardOf(1)}]`, 'the leader with its Rime Pearls');
+  qa.check(qa.lua1(`return ${T}.detail.train:IsOn() and 1 or 0`) === 1, 'Limit break is on once the material is held');
+  qa.clickRegion(`${T}.detail.train`, 'Limit break');
+  qa.check(qa.lua1(`return ${T}.upgradePanel ~= nil and ${T}.upgradePanel:IsShown() and 1 or 0`) === 1, 'Limit break opens Upgrades');
+  qa.clickRegion(`${T}.upgradePanel.done`, 'Done');
+  qa.lua1('PuzzlesPeonsDB.profile.items.frost_essence = 2; PP_NS.UI.Refresh(); return 1');
   qa.lua1('local e = PuzzlesPeonsDB.profile.collection[1]; e.limitBreak, e.level = 10, 40; PP_NS.UI.Refresh(); return 1');
   qa.clickRegion(`${T}.grid.cells[${cardOf(1)}]`, 'the leader at its final cap');
   qa.check(line().startsWith('Train: at its final cap. Plus points in Upgrades: ') && line().endsWith(' gold each.'), `then plus points (${line()})`);
@@ -11195,11 +11208,16 @@ const wave8Scenario = (ctx, scale) => {
   g0 = gold();
   qa.clickRegion(`${D}.trainMax`, 'Train to max');
   qa.check(level(2) === q[2] && gold() === g0 - q[1], `Train to max: level ${q[2]} for ${q[1]} gold`);
-  // No gold: off, and a click buys nothing.
+  // #110: gold for fewer than 5 levels hides both; no gold at all says where gold comes from.
+  qa.lua1(`PuzzlesPeonsDB.profile.gold = PP_NS.Game.trainCost(PuzzlesPeonsDB, 2) * 2; PP_NS.UI.Refresh(); return 1`);
+  pick(2, 'the Forager with gold for two levels');
+  qa.check(qa.lua1(`return (${D}.trainFive:IsShown() or ${D}.trainMax:IsShown()) and 1 or 0`) === 0 && qa.lua1(`return ${D}.train:IsOn() and 1 or 0`) === 1,
+    'gold for under 5 levels: no bulk buttons, Train still on');
   qa.lua1('PuzzlesPeonsDB.profile.gold = 0; PP_NS.UI.Refresh(); return 1');
   pick(2, 'the Forager with no gold');
-  qa.check(qa.lua1(`return (${D}.trainFive:IsOn() or ${D}.trainMax:IsOn()) and 1 or 0`) === 0, 'both are off with no gold');
-  qa.clickRegion(`${D}.trainFive`, 'Train x5 with no gold');
+  qa.check(qa.lua1(`return (${D}.trainFive:IsShown() or ${D}.trainMax:IsShown()) and 1 or 0`) === 0, 'both are hidden with no gold');
+  qa.check(plain(qa.lua1(`return ${D}.trainLine:GetText()`)) === 'Win a run to earn gold for training.', 'the Train line says where gold comes from');
+  qa.clickRegion(`${D}.train`, 'Train with no gold');
   qa.check(level(2) === q[2], 'and nothing is bought');
   // At the cap: no bulk buttons.
   pick(1, 'the leader at the cap');
