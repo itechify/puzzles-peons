@@ -353,8 +353,9 @@ end
 
 W.Tooltip = {}
 
--- Room a tooltip needs beside the window before it is put on the other side (tooltip units).
-local TIP_ROOM = 260
+-- Room a tooltip needs beside the window before it is put on the other side (tooltip units). #117: a creature
+-- tooltip's double lines (the leader skill and its note) reach about 290.
+local TIP_ROOM = 300
 
 local function insideWindow(owner)
   local win = UI.frame

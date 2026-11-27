@@ -91,14 +91,14 @@ function D.creatureTooltip(info)
   local leader = D.leader(def.leader)
   if leader then
     t.leader = { name = leader.name, text = leader.text }
-    -- Your own creatures lead from slot 1 only (the Team detail panel says the same).
+    -- Your own creatures lead from slot 1 only (the Team detail panel says the same, at more length).
     if info.leaderNote then
       t.leader.note, t.leader.noteColor = info.leaderNote, "good"
     elseif info.uid and D.teamSlotOf then
       if D.teamSlotOf(info.uid) == 1 then
         t.leader.note, t.leader.noteColor = "In effect", "good"
       else
-        t.leader.note = "Leader slot only"
+        t.leader.note = "Not leading"
       end
     end
   end

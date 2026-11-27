@@ -5366,7 +5366,7 @@ scenario('helpers', 'GUILD HELPERS (#39): two linked clients exchange helpers at
   // #117: the battle card has the shared layout: level right of the colour line, the cooldown right of the active's
   // name, the skill's state under its effect, and the helper's leader skill marked in effect.
   tip = tipFull(qa);
-  qa.check(/^Black Whelp {2}\* \| [^|]+ {2}Level 9 \| HP [\d,]+ {3}ATK [\d,]+ {3}RCV [\d,]+ \| +\| Active: [^|]+ {2}Cooldown \d+ \| [^|]+ \| Ready/.test(tip)
+  qa.check(/^Black Whelp {2}\*+ \| [^|]+ {2}Level 9 \| HP [\d,]+ {3}ATK [\d,]+ {3}RCV [\d,]+ \| +\| Active: [^|]+ {2}Cooldown \d+ \| [^|]+ \| Ready/.test(tip)
     && /\| Leader skill: [^|]+ {2}In effect \| /.test(tip), `the battle card's sections (${tip})`);
   qa.unhover();
   qa.drag(qa.plan()); qa.settle();
@@ -8555,9 +8555,9 @@ function review52Scenario(ctx, uiScale) {
   const hpTip = qa.tipOf(`${BS}.debuffChips.frame`) || qa.tip();
   // Item 3: the cards say what was done to them.
   const tip = (slot) => qa.tipOf(`${BS}.cards[${slot}]`);
-  qa.check(/Leading for 2 more turn\(s\): an enemy swapped your leader\./.test(tip(1)), `${at}: the swapped-in leader's tooltip (${qa.tip().slice(-150)})`);
-  qa.check(/Your leader, swapped out for 2 more turn\(s\)\./.test(tip(3)), `${at}: the real leader's tooltip (${qa.tip().slice(-150)})`);
-  qa.check(/Delayed: an enemy pushed this skill 2 turn\(s\) past its cooldown\./.test(tip(2)) && /Attacks as Shadow for 1 more turn\(s\)\. Its own colour is Holy\./.test(qa.tip()),
+  qa.check(/Leading for 2 more turns: an enemy swapped your leader\./.test(tip(1)), `${at}: the swapped-in leader's tooltip (${qa.tip().slice(-150)})`);
+  qa.check(/Your leader, swapped out for 2 more turns\./.test(tip(3)), `${at}: the real leader's tooltip (${qa.tip().slice(-150)})`);
+  qa.check(/Delayed: an enemy pushed this skill 2 turns past its cooldown\./.test(tip(2)) && /Attacks as Shadow for 1 more turn\. Its own colour is Holy\./.test(qa.tip()),
     `${at}: a delayed skill and a changed colour (${qa.tip().slice(-220)})`);
   tipInside(qa, `${at}, card tooltip`);
   qa.unhover();

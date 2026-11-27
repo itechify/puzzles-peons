@@ -17,7 +17,6 @@ local fmtInt = BU.fmtInt
 local S
 BU.onState(function(s) S = s end)
 local orbColor = BU.orbColor
-local creatureDef = BU.creatureDef
 local creatureIcon = BU.creatureIcon
 local tooltipShow = BU.tooltipShow
 local tooltipHide = BU.tooltipHide
@@ -449,10 +448,10 @@ local function refreshTeamHp(animate)
   if BU.refreshSinger then BU.refreshSinger() end -- #76: the Disciple of Naralex while the song lasts
 end
 
--- "1 turn", "3 turns".
-local function turns(n)
+-- "1 turn", "3 turns"; with a word between: "2 more turns".
+local function turns(n, word)
   n = tonumber(n) or 0
-  return fmtInt(n) .. (n == 1 and " turn" or " turns")
+  return fmtInt(n) .. (word and (" " .. word) or "") .. (n == 1 and " turn" or " turns")
 end
 
 -- The battle card's tooltip (#117): the shared creature layout (UI.Data.memberTooltip) with the skill's state under
@@ -464,11 +463,14 @@ function Battle._cardTooltip(owner, slotIdx)
   if not m then return end
   local UD = ns.UI and ns.UI.Data
   if not (UD and UD.memberTooltip) then return end
-  -- The skill's state: bound, delayed by an enemy, cooling down or ready.
+  -- Under the active's effect: the assist it comes from (as in D.creatureTooltip), then the skill's state: bound,
+  -- delayed by an enemy, cooling down or ready.
   local status = {}
+  local assist = UD.assistLine and UD.assistLine(m)
+  if assist and m.active then status[#status + 1] = assist end
   local bound = (m.bound or 0) > 0
-  if bound then
-    status[#status + 1] = { "Bound for " .. turns(m.bound) .. ": no attacks, no skill.", "bad" }
+  if bound and m.active then
+    status[#status + 1] = { "Bound for " .. turns(m.bound, "more") .. ": no attacks, no skill.", "bad" }
   end
   local over = delayedBy(m)
   if over then
@@ -484,20 +486,21 @@ function Battle._cardTooltip(owner, slotIdx)
   -- Whose it is, then what this run did to it: two groups.
   local whose, effects = {}, {}
   local function add(group, item) if item then group[#group + 1] = item end end
-  add(whose, UD.assistLine and UD.assistLine(m))
   add(whose, UD.borrowedLine and UD.borrowedLine(m))
   local ch = m.attributeChange
   if type(ch) == "table" and ch.original ~= m.attr then
-    add(effects, { "Attacks as " .. attrName(m.attr) .. " for " .. turns(ch.turns) .. ". Its own colour is " ..
+    add(effects, { "Attacks as " .. attrName(m.attr) .. " for " .. turns(ch.turns, "more") .. ". Its own colour is " ..
       attrName(ch.original) .. ".", "gold" })
   end
   local swap = s.vm.status and s.vm.status.leaderSwap
   if swap and slotIdx == 1 then
-    add(effects, { "Leading for " .. turns(swap.turns) .. ": an enemy swapped your leader.", "bad" })
+    add(effects, { "Leading for " .. turns(swap.turns, "more") .. ": an enemy swapped your leader.", "bad" })
   elseif swap and slotIdx == swap.slot then
-    add(effects, { "Your leader, swapped out for " .. turns(swap.turns) .. ". Its leader skill is off until then.", "bad" })
+    add(effects, { "Your leader, swapped out for " .. turns(swap.turns, "more") .. ". Its leader skill is off until then.", "bad" })
   end
-  if bound and not m.active then add(effects, status[1]) end
+  if bound and not m.active then
+    add(effects, { "Bound for " .. turns(m.bound, "more") .. ": no attacks.", "bad" })
+  end
   local context = { whose, effects }
   local leaderNote = (slotIdx == 1 or m.helper) and "In effect" or nil
   local title, body = UD.memberTooltip(m, { status = status, context = context, leaderNote = leaderNote })
