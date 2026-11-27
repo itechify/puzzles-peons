@@ -234,6 +234,9 @@ end
 -- Home's first show: opens the page once per Onboarding.AWAY for an established save. A new save (nothing cleared yet)
 -- is marked seen without a page: there is nothing it has missed. Returns true when the page opened.
 function AW.Check()
+  -- #120: the finale comes first, once, on a save that cleared the chain; this page waits for it to close
+  -- (UI/Finale.lua FN.Close calls this again). It has its own AUTO switch.
+  if ns.FinaleUI and ns.FinaleUI.Check and ns.FinaleUI.Check() then return true end
   if not AW.AUTO then return false end
   local O, p = ns.Onboarding, UI.Data.profile()
   if not (O and p and p.starter) then return false end
