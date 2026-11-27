@@ -718,6 +718,15 @@ local function finishAll()
     local line = summaryLine(name)
     if line then say(line) end
   end
+  -- #115: what the battle's input watchdog found, if it ever had to give the board its input back.
+  local data = ns.UI and ns.UI.Data
+  local watch = data and data.inputWatch and data.inputWatch()
+  if watch then
+    local last = watch.last
+    say(string.format("  board input: restored %d time(s), last %s after %s", tonumber(watch.count) or 0,
+      tostring(last.what), (last.events ~= nil and last.events ~= "") and last.events or "no events"))
+    say("  " .. tostring(last.state))
+  end
   say(NAME .. ": the full report is saved. It is now safe to /reload or log out.")
 end
 

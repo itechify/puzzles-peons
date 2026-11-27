@@ -353,6 +353,12 @@ end
 function Battle._present(events)
   local s = S
   events = events or {}
+  -- The input watchdog's record names the last log played (#115): its event types, in order, at most 16.
+  local types = {}
+  for k = 1, math.min(#events, 16) do types[k] = tostring(events[k].type) end
+  if #events > 16 then types[#types + 1] = "+" .. (#events - 16) end
+  s.lastEvents = table.concat(types, ",")
+  s.lastPresentAt = GetTime and GetTime() or nil
   s.seq:Clear()
   setBusy(true)
   local progress = ns.UI.Data.presentProgress(events, true)

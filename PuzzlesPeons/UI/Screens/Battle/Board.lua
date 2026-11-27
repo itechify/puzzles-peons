@@ -80,6 +80,7 @@ local function buildView(s, cols, rows)
   view.onMoveFinished = function(path) Battle._onMoveFinished(path) end
   view.onDragCancelled = function() Battle._onDragEnd(true) end
   view.onHideDuringDrag = function() Battle._handleDragInterrupt() end
+  view.onPressRefused = function(why) if BU.pressRefused then BU.pressRefused(why) end end -- the watchdog (#115)
   return view
 end
 
@@ -190,6 +191,7 @@ function Battle._onMoveFinished(path)
   Battle._onDragEnd()
   local db = ns.db
   if not db or not db.run or not ns.Game then return end
+  s.lastAction = "move"   -- for the input watchdog's record (#115)
   setBusy(true)
   s.view:SetStartCell(nil)   -- the forced start is used up (or refused: the sync below puts it back)
   local events, reason = ns.Game.submitMove(db, path, clock(), OFFER)
@@ -247,6 +249,7 @@ function Battle._onCardClick(slotIdx)
   end
   tooltipHide()
   if s.hintKey == "active" then hideHint() end
+  s.lastAction = "active " .. slotIdx .. (m.helper and " helper" or "")   -- for the input watchdog's record (#115)
   local ok, events = ns.Game.useActive(ns.db, slotIdx, clock())
   if not ok then
     Battle._sync(false)

@@ -38,6 +38,7 @@ function Battle.create(parent)
   buildSupplies(s)
   buildBoard(s)
   buildFx(s)
+  if BU.buildWatch then BU.buildWatch(s) end   -- the input watchdog (Battle/Watchdog.lua, #115)
   -- Esc / combat hide the window without a screen switch: the shell calls hide(), but make sure.
   f:SetScript("OnHide", function() Battle._onFrameHide() end)
   return f
