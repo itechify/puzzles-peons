@@ -120,7 +120,7 @@ function PuzzlesPeons_OnCompartmentEnter(_, button)
   local data = UI.Data
   local status = data and data.statusLine and data.statusLine()
   if status then tip:AddLine(status, 0.35, 0.95, 0.40) end
-  tip:AddLine("/pp also works.", 0.62, 0.58, 0.50)
+  tip:AddLine("/pp also works.", 0.74, 0.70, 0.62) -- #112: the dim token's colour
   tip:Show()
 end
 

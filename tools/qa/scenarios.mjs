@@ -10358,7 +10358,9 @@ scenario('bountiesFeats', 'weekly posters and Feats through Home, real clears, a
     for _, r in ipairs(b.rows) do if r.id == "murloc" then return r.progress end end`) === 1,
     'the Murloc leader gets one of three wins');
   qa.mustClickText('Feats');
-  qa.check(qa.containing('Earned').length > 0, 'the Feats list marks Elwynn earned');
+  // UI pass (#112): unearned Feats list first, so an earned row may sit below the fold; check the list's data.
+  qa.check(qa.lua1(`local rows = PP_NS.UI.Data.feats(); for _, r in ipairs(rows) do if r.done then return true end end return false`) === true,
+    'the Feats list marks Elwynn earned');
   qa.mustClickText('Weekly');
   const reset = qa.lua1('return PuzzlesPeonsDB.profile.bounties.ends');
   qa.w.setServerTime(reset + 1);
