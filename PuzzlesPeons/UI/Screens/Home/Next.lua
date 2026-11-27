@@ -77,7 +77,6 @@ local function goalShort(goal)
   if goal.kind == "replay" and goal.target then
     local _, stageName = D.stageOf(goal.target, goal.stage)
     local name = stageName or D.dungeonName(goal.target)
-    if goal.heroic then name = "Heroic " .. D.dungeonName(goal.target) end -- #107
     -- #99: the count stays on the line in its short form ("for XP" makes way for it: the longest fits one line).
     if goal.wins then
       return "Replay " .. name .. ": about " .. ns.Util.fmtInt(goal.wins) .. (goal.wins == 1 and " more win." or " more wins.")
@@ -217,10 +216,7 @@ local function addNextMethods(f)
       if D.suppliesOn() then self:OpenSupplies() else UI.Show("team") end
     elseif goal.kind == "replay" and goal.target then
       -- Wave 8: the stage itself starts (the helper question first, when it is due), as its row's Start would.
-      -- #107: the rotation can name a Heroic or today's daily; they start as their own Start buttons would.
-      if goal.heroic then self:StartRun(goal.target, true)
-      elseif goal.daily and self.StartDaily then self:StartDaily(goal.target)
-      else self:StartRun(goal.target, false, goal.stage or goal.target) end
+      self:StartRun(goal.target, false, goal.stage or goal.target)
     elseif goal.kind == "heroic" and goal.target then
       -- #99: the Heroic run starts, the helper question first when it is due, as the card's Heroic Start would.
       self:StartRun(goal.target, true)

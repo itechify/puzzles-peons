@@ -336,13 +336,6 @@ local function finishRun(db, result, events, opts)
     rewards.xp = xp
     rewards.dailyXpMult = tonumber(run.daily.xpMult) -- Results' XP tooltip names it
   end
-  -- #107: today's plays for the replay rotation, and the first win of the day in each dungeon (Goals.recordPlay).
-  local dayBonus = ns.Goals and ns.Goals.recordPlay(p, run, victory, firstClear, xp, opts.now) or 0
-  if dayBonus > 0 then
-    xp = xp + dayBonus
-    rewards.xp = xp
-    rewards.dayBonusXp = dayBonus
-  end
   -- XP to every team member still in the collection (slot order).
   if type(run.team) == "table" then
     for _, m in ipairs(run.team) do

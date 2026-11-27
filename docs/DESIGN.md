@@ -4681,6 +4681,79 @@ and Kobold 4's 31.78, 37.63 and 40.55.
   A one-time repair in `Core/Save.lua` that grants the Scepter to a profile with a Maraudon clear and none in its bag would
   close it. That file is outside this ticket.
 
+### #107: measured, not shipped (wave 11)
+
+Review 2 found the stretch from Uldaman's first clear to the Depths' is two stages on repeat: Zul'Farrak's main stage and
+the Scarlet Cathedral. #107 measured two fixes on top of wave 11's first phase (bfdb996). Neither passed the ticket's rules,
+so the game is unchanged. The two measured trees are commits bd898c8 (a) and da1ca32 (a)+(b) on the wave 11 phase 2 branch.
+
+**(a) The rotation** (bd898c8).
+- The replay goal offered every cleared stage within 15% of the best XP a minute and named the one played least today,
+  ties to the best.
+- The first win of the day in each dungeon (not a first clear) paid 25% more creature XP and no Candles. A dungeon with no
+  win today counted that 25% toward the band, so an older dungeon got one visit a day. The best stage's plain XP a minute
+  set the bar.
+- A dungeon's Heroic joined while its weekly Candle was still to win and it had not been played that day. Today's daily
+  joined until it was won that day. It never pays enough in the endgame.
+- Today's plays and wins lived in an optional `profile.replayDay`, repaired on load. The economy model played the
+  rotation's pick.
+- It opened only once Uldaman's main stage was cleared, which narrows the ticket. Before that, the line named the one best
+  stage and no win paid the bonus. In 3-run pilots with the rotation open from the start, Uldaman came earlier in all 9 runs
+  (by up to 2.5 h, and with no bonus too). Spreading the farm off the Cathedral also spreads it off its losses: 16% of the base's
+  Cathedral replays are lost. With the gate, every run's lines up to its baseline Uldaman clear are byte-identical
+  (36 of 36, both variants).
+
+**(b) The XP reshuffle** (da1ca32, on top of (a)).
+- Each of Zul'Farrak's and Maraudon's lead-up stages gained the same replay XP, 625 and 325. The main stage lost the sum.
+  That is the smallest move that puts each lead-up at 85% of its own main stage's XP a minute.
+- Zul'Farrak's main stage fell from 213 XP a turn to 135, and Maraudon's from 156 to 116. First clears kept their totals.
+- A same-total move cannot bring a dungeon's lead-ups into the band: a rotation over the four stages pays their pooled
+  XP a minute, and the move does not change it (Zul'Farrak's is about 108). With the Cathedral still paying 157, the farm
+  from level 43 went back to the Scarlet wings.
+
+**Hours** (the economy model, `45x1`, 3 squads, seeds 1 to 4, 3 draw streams: 36 runs each).
+- The Cathedral, the Downs and Uldaman are identical to the base in both variants.
+- Each cell is the median [range] of the first clear in play hours, then the runs in band out of 12.
+
+| Squad | Milestone (target) | Base | (a) | (a)+(b) |
+|---|---|---|---|---|
+| Kobold | Zul'Farrak (20 to 24) | 23.25 [20.82..28.85] 9 | 22.81 [20.38..26.87] 10 | 22.81 [20.37..26.87] 10 |
+| Kobold | Maraudon (24 to 28) | 28.20 [24.49..36.18] 5 | 26.54 [23.69..31.81] 5 | 26.59 [23.77..40.33] 9 |
+| Kobold | Temple (28 to 32) | 31.90 [28.42..38.97] 7 | 31.03 [27.26..36.80] 8 | 30.85 [27.52..40.55] 7 |
+| Kobold | Depths (32 to 36) | 36.24 [31.09..41.80] 4 | 34.69 [30.28..39.49] 8 | 36.09 [30.71..41.63] 4 |
+| Murloc | Zul'Farrak | 20.79 [18.32..23.08] 8 | 20.25 [17.43..23.01] 7 | 20.28 [17.43..23.01] 7 |
+| Murloc | Maraudon | 23.95 [20.89..29.51] 5 | 23.52 [20.70..27.53] 4 | 23.69 [20.59..29.39] 4 |
+| Murloc | Temple | 28.12 [23.89..32.92] 5 | 27.56 [23.69..31.48] 6 | 28.57 [24.43..32.52] 6 |
+| Murloc | Depths | 31.34 [28.04..36.31] 4 | 30.20 [25.81..34.75] 2 | 30.92 [28.25..36.70] 3 |
+| Peon | Zul'Farrak | 21.30 [18.17..23.87] 10 | 20.95 [18.35..22.46] 8 | 20.60 [18.36..22.78] 8 |
+| Peon | Maraudon | 25.39 [22.58..29.04] 7 | 25.05 [22.08..26.17] 8 | 24.86 [21.73..27.55] 8 |
+| Peon | Temple | 29.31 [25.96..32.27] 7 | 27.93 [25.31..29.87] 6 | 28.89 [25.24..30.13] 7 |
+| Peon | Depths | 32.63 [27.90..36.36] 7 | 31.02 [28.32..33.57] 3 | 31.69 [27.79..34.50] 5 |
+
+| All 36 runs | Base | (a) | (a)+(b) |
+|---|---|---|---|
+| Depths range | 27.90 to 41.80 (13.90 h) | 25.81 to 39.49 (13.68 h) | 27.79 to 41.63 (13.84 h) |
+| Depths IQR | 4.72 h | 3.66 h | 4.93 h |
+| In band: Zul'Farrak, Maraudon, Temple, Depths | 27, 17, 19, 15 (78) | 25, 17, 20, 13 (75) | 25, 21, 20, 12 (78) |
+| Replays, Uldaman to Depths: share of play time | 77.2% | 75.9% | 77.1% |
+| Replay hours a run (median) | 11.78 | 10.38 | 11.44 |
+| Stages that make 80% of the replays | 2 | 4 | 6 |
+| Largest replay shares | Zul'Farrak 59%, Cathedral 41% | Zul'Farrak 48%, Cathedral 15%, Armory 12%, Downs 8% | Cathedral 21%, Downs 17%, Armory 16%, Zul'Farrak 13% |
+| Replays lost | 460 | 356 | 457 |
+
+**Why neither ships.**
+- **(a) is mostly a shift.** It moved 33 of 36 Depths clears earlier, by a median of 1.6 h. The range and the IQR
+  narrowed, but the endgame's in-band count fell from 78 to 75, and the Depths' from 15 to 13. The early squads (Murloc and
+  Peon) left the band, and Kobold entered it. The extra XP comes from the bonus, the Heroic visits (180 rotation Heroics,
+  65 lost) and fewer lost replays.
+- **(a)+(b) slows the farm back down without narrowing it.** The IQR widened to 4.93 h and the count stayed at 78. The
+  rotation's share went to the Cathedral, the Downs and the Armory: wings from ten levels before, the opposite of (b)'s
+  goal.
+- **What a next try could start from.** The gate at Uldaman keeps every hour through Uldaman as it is. A rotation with no
+  extra XP (the bonus only as a reason to move, paid in something other than creature XP) would have to stand without the
+  shift. A reshuffle that keeps the farm in the dungeon the player is in has to lower the Scarlet wings' replay XP too,
+  which slows the whole late chain.
+
 ## Review 2: the Tunnel Breaker
 
 The Kobold squad won the endgame too often: at 300 runs (`DIAG=1 PAR=6 bash tools/sim/par.sh 300 160 "<rows>"`, the

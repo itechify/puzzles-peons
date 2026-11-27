@@ -329,8 +329,7 @@ ns.Dungeons.zul_farrak = {
         { pool = { "sandfury_blood_drinker", "sul_lithuz_sandcrawler" }, count = { 2, 2 }, scale = 0.78 },
         { boss = "antu_sul", adds = { "sul_lithuz_sandcrawler" }, scale = 0.7, bossScale = 0.8 },
       },
-      rewards = { floorXp = 170, bossXp = 880, firstClearXp = 10, -- #107 (b): bossXp 255, first clear 430
-        floorGold = 72, bossGold = 210, firstClearGold = 520 },
+      rewards = { floorXp = 170, bossXp = 255, firstClearXp = 430, floorGold = 72, bossGold = 210, firstClearGold = 520 },
     },
     { key = "troll_graveyard", name = "The Troll Graveyard", recommended = 41,
       blurb = "Theka guards the graves, and Zum'rah wakes the ones inside.",
@@ -340,8 +339,7 @@ ns.Dungeons.zul_farrak = {
         { boss = "witch_doctor_zum_rah", bossScale = 0.82,
           guardians = { { key = "zul_farrak_zombie", below = 0.6 } } },
       },
-      rewards = { floorXp = 175, bossXp = 890, firstClearXp = 10, -- #107 (b): bossXp 265, first clear 450
-        floorGold = 74, bossGold = 220, firstClearGold = 540 },
+      rewards = { floorXp = 175, bossXp = 265, firstClearXp = 450, floorGold = 74, bossGold = 220, firstClearGold = 540 },
     },
     { key = "sacred_pool", name = "The Sacred Pool", recommended = 41,
       blurb = "Velratha keeps the gong by the pool. Strike it and something answers.",
@@ -350,8 +348,7 @@ ns.Dungeons.zul_farrak = {
         { pool = { "sandfury_soul_eater", "sandfury_shadowhunter" }, count = { 2, 2 }, scale = 0.86 },
         pool(0.8, 0.82),
       },
-      rewards = { floorXp = 180, bossXp = 900, firstClearXp = 10, -- #107 (b): bossXp 275, first clear 470
-        floorGold = 76, bossGold = 230, firstClearGold = 560 },
+      rewards = { floorXp = 180, bossXp = 275, firstClearXp = 470, floorGold = 76, bossGold = 230, firstClearGold = 560 },
     },
     { main = true },
   },
@@ -370,8 +367,7 @@ ns.Dungeons.zul_farrak = {
     { boss = "chief_ukorz_sandscalp", adds = { "ruuzlu" }, scale = 0.8 },
   },
   unlock = "maraudon", -- #91: Zul'Farrak opens Maraudon.
-  rewards = { floorXp = 300, bossXp = 1145, firstClearXp = 3060, -- #107 (b): 560, 1200, 1700
-    floorGold = 100, bossGold = 430, firstClearGold = 1600,
+  rewards = { floorXp = 560, bossXp = 1200, firstClearXp = 1700, floorGold = 100, bossGold = 430, firstClearGold = 1600,
     trophy = "mallet_of_zul_farrak" },
   medals = {
     cleared = { gold = 450 }, swift = { turns = 24, gold = 600 }, -- the squads' mean p25 at L42 (16, 29, 25), plus one
@@ -404,8 +400,7 @@ ns.Dungeons.maraudon = {
         { boss = "razorlash", adds = { "barbed_lasher" }, scale = 0.7, bossScale = 0.78 },
         { boss = "noxxion", bossScale = 0.82, guardians = { { key = "noxxious_scion", below = 0.5 } } },
       },
-      rewards = { floorXp = 190, bossXp = 610, firstClearXp = 175, -- #107 (b): bossXp 285, first clear 500
-        floorGold = 80, bossGold = 240, firstClearGold = 600 },
+      rewards = { floorXp = 190, bossXp = 285, firstClearXp = 500, floorGold = 80, bossGold = 240, firstClearGold = 600 },
     },
     { key = "wicked_grotto", name = "The Wicked Grotto", recommended = 44,
       blurb = "Satyrs hold the purple caves. Celebras waits at the end, cursed.",
@@ -414,8 +409,7 @@ ns.Dungeons.maraudon = {
         { boss = "lord_vyletongue", adds = { "putridus_satyr" }, scale = 0.72, bossScale = 0.8 },
         { boss = "celebras_the_cursed", bossScale = 0.82 },
       },
-      rewards = { floorXp = 195, bossXp = 620, firstClearXp = 195, -- #107 (b): bossXp 295, first clear 520
-        floorGold = 82, bossGold = 250, firstClearGold = 620 },
+      rewards = { floorXp = 195, bossXp = 295, firstClearXp = 520, floorGold = 82, bossGold = 250, firstClearGold = 620 },
     },
     { key = "earth_song_falls", name = "Earth Song Falls", recommended = 44,
       blurb = "Landslide guards the inner falls, and Gizlock digs for crystals.",
@@ -424,8 +418,7 @@ ns.Dungeons.maraudon = {
         { boss = "landslide", adds = { "theradrim_shardling" }, scale = 0.72, bossScale = 0.8 },
         { boss = "tinkerer_gizlock", bossScale = 0.84 },
       },
-      rewards = { floorXp = 200, bossXp = 630, firstClearXp = 215, -- #107 (b): bossXp 305, first clear 540
-        floorGold = 84, bossGold = 260, firstClearGold = 640 },
+      rewards = { floorXp = 200, bossXp = 305, firstClearXp = 540, floorGold = 84, bossGold = 260, firstClearGold = 640 },
     },
     { main = true },
   },
@@ -442,8 +435,7 @@ ns.Dungeons.maraudon = {
     { boss = "princess_theradras" },
   },
   unlock = "sunken_temple", -- wave 10 merge: Maraudon opens the Sunken Temple (#92, Content/TempleDepths.lua).
-  rewards = { floorXp = 260, bossXp = 955, firstClearXp = 2875, -- #107 (b): 410, 880, 1900
-    floorGold = 106, bossGold = 460, firstClearGold = 1750,
+  rewards = { floorXp = 410, bossXp = 880, firstClearXp = 1900, floorGold = 106, bossGold = 460, firstClearGold = 1750,
     trophy = "gemshard_heart", trophy2 = "scepter_of_celebras" }, -- #105: Celebras's evolution item
   medals = {
     cleared = { gold = 500 }, swift = { turns = 23, gold = 650 }, -- the same at L45 (13, 30, 23; #95: 13, 31, 22)
