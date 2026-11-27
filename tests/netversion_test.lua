@@ -3,9 +3,10 @@ local T, ns = ...
 -- (PzlPeons helpers, PzlPeonsT tournament scores) must stay readable both ways:
 --   - an old build's decoder accepts what this build sends;
 --   - this build's decoder accepts what an old build sends.
--- The old decoders are frozen verbatim copies of Core/Helpers.lua and Core/Tournament.lua at 11282c0 (0.1.0) in
--- tests/fixtures/net_0_1_0. Never update them: they stand in for the builds already installed. Every earlier build
--- reads H and S extras with the same patterns (checked back to 6754ab9 and 564bba8).
+-- The old decoders are frozen verbatim copies of the Core modules, never to be updated: they stand in for the builds
+-- already installed. tests/fixtures/net_0_1_0: Helpers.lua and Tournament.lua at 11282c0 (0.1.0).
+-- tests/fixtures/net_pre101: Tournament.lua before #101 (323ec2c^, wire version 1 only).
+-- tests/fixtures/net_pre54: Helpers.lua before #54 (5c66540, no awakening part).
 local Helpers, Tour = ns.Helpers, ns.Tournament
 
 local root = (arg and arg[0] or ""):gsub("[/\\]?tests[/\\]run%.lua$", "")
@@ -19,6 +20,13 @@ for _, file in ipairs({ "Helpers", "Tournament" }) do
   chunk("PuzzlesPeons", old)
 end
 local OldHelpers, OldTour = rawget(old, "Helpers"), rawget(old, "Tournament")
+
+local function frozen(dir, file)
+  local space = setmetatable({ Game = {} }, { __index = ns })
+  assert(loadfile(root .. "/tests/fixtures/" .. dir .. "/" .. file .. ".lua"))("PuzzlesPeons", space)
+  return rawget(space, file)
+end
+local Pre54Helpers, Pre101Tour = frozen("net_pre54", "Helpers"), frozen("net_pre101", "Tournament")
 T.ok(OldHelpers ~= Helpers and OldTour ~= Tour, "the frozen modules are separate tables")
 
 local V = "1.0.0"
@@ -92,6 +100,23 @@ T.test("an old tournament decoder reads a new tagged score as it reads an untagg
       T.eq(msg.champ, champ > 0 and champ or nil)
     end
   end
+end)
+
+T.test("older builds (before #54, before #101) read a tagged record and a tagged draw 1 score too", function()
+  local rec = { key = "black_whelp", level = 7, skill = 1 }
+  local kind, r = Pre54Helpers.decode(Helpers.encode(rec, V))
+  T.eq(kind, "record")
+  T.eq({ r.key, r.level, r.skill }, { "black_whelp", 7, 1 })
+  T.eq(Pre54Helpers.decode(Helpers.encode({ key = "water_elemental", level = 12, skill = 0, awoken = 1 }, V)), "record")
+  T.eq(Pre54Helpers.decode(Helpers.encodeRequest()), "request")
+  T.eq(Pre101Tour.VERSION, 1)
+  T.eq({ Pre101Tour.decode(Tour.encodeScore(OLD_WEEK, 1888, 3, V)) }, { "score", { week = OLD_WEEK, score = 1888, champ = 3 } })
+  T.eq(Pre101Tour.decode(Tour.encodeRequest(OLD_WEEK)), "request")
+  -- A draw 2 week stays apart, as before the tag.
+  T.eq({ Pre101Tour.decode(Tour.encodeScore(NEW_WEEK, 1888, nil, V)) }, { nil, "version" })
+  -- And this build reads theirs.
+  T.eq({ Tour.decode(Pre101Tour.encodeScore(OLD_WEEK, 1888, 3)) }, { "score", { week = OLD_WEEK, score = 1888, champ = 3 } })
+  T.eq(Helpers.decode(Pre54Helpers.encode(rec)), "record")
 end)
 
 T.test("old decoders read this build's requests (bare, unchanged), and would drop a tagged one", function()

@@ -69,7 +69,8 @@ local function myVersion()
     local getter = (C_AddOns and C_AddOns.GetAddOnMetadata) or GetAddOnMetadata
     if getter then
       local ok, v = pcall(getter, ADDON, "Version")
-      if ok and not secret(v) then versionTag = Helpers.versionTag(v) end
+      -- A packager may write "v1.0.0"; the tag is the bare number.
+      if ok and not secret(v) and type(v) == "string" then versionTag = Helpers.versionTag((v:gsub("^v", ""))) end
     end
   end
   return versionTag
