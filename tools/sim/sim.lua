@@ -156,6 +156,12 @@ end
 -- stay on full under arrival: Heroic assumes a fed team.
 local AWOKEN = os.getenv("AWOKEN") or "full"
 
+-- #105: the skill gate. A skill's heal and cleanse effects each give a reason to press it (either is enough), as the
+-- economy model does by default (tools/qa/review78_economy.lua): a cleanse-and-heal skill (Celebras's Cleansing Waters,
+-- the Scarlet Adept's Flash Heal) is pressed when the team is low, not only when it is low and poisoned.
+-- SKILL_GATE=all is the old rule (every effect's reason at once).
+local SKILL_GATE_ANY = os.getenv("SKILL_GATE") ~= "all"
+
 -- A team of six (#62): NOADV=1 leaves slot 6 empty (no borrowed helper), to see what the adventurer is worth.
 local NOADV = os.getenv("NOADV") == "1"
 -- Parallel shards (tools/sim/par.sh): SHARD="k/n" plays only every n-th matching row, starting at the k-th, and prefixes
@@ -323,12 +329,17 @@ local function useActives(db)
       local frac = run.hp / run.maxHp
       local incoming = incomingThisTurn(run)
       local use = true
+      -- #105 (SKILL_GATE): nil while no heal or cleanse effect has spoken, then whether any of them wants the press.
+      local rescue
+      local function gate(ok)
+        if SKILL_GATE_ANY then rescue = rescue or ok else use = use and ok end
+      end
       for _, e in ipairs(def.effects) do
-        if e.kind == "heal" or e.kind == "healPct" then use = use and frac < 0.55
+        if e.kind == "heal" or e.kind == "healPct" then gate(frac < 0.55)
         elseif e.kind == "shield" then use = use and incoming >= run.hp * 0.3
         elseif e.kind == "delay" then use = use and incoming > 0
         elseif e.kind == "cure" then use = use and (run.status.poison ~= nil or frac < 0.55)
-        elseif e.kind == "cleanse" then use = use and ((Board.counts(run.board).blight or 0) >= 3 or run.status.poison ~= nil)
+        elseif e.kind == "cleanse" then gate((Board.counts(run.board).blight or 0) >= 3 or run.status.poison ~= nil)
         elseif e.kind == "convert" and e.from == "poison" then -- #95: rides along with the skill's other effects, no gate
         elseif e.kind == "convert" then
           local counts = Board.counts(run.board)
@@ -349,6 +360,7 @@ local function useActives(db)
         elseif e.kind == "buff" then use = use and Combat.alive(run) > 0
         end
       end
+      if rescue == false then use = false end
       -- Board mechanics (Blackfathom, Gnomeregan): these decide on their own, whatever the other effects say.
       for _, e in ipairs(def.effects) do
         if e.kind == "drain" then

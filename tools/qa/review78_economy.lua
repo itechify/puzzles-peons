@@ -96,13 +96,15 @@ local TRACE = os.getenv("TRACE") == "1"
 -- Review 2: DRAW_SEED=<n> gives the Candle draws another seed's dice (default: the run's own seed), so a run's draws and its
 -- boards can be told apart.
 local DRAW_SEED = tonumber(os.getenv("DRAW_SEED"))
--- Review 2, the player's policy (each off unless set):
---   SKILL_GATE=any  a skill's heal and cleanse effects each give a reason to press it, so a cleanse-and-heal skill
---                   (Celebras's Cleansing Waters) is pressed when the team is low, not only when it is low and poisoned.
+-- Review 2, the player's policy:
+--   SKILL_GATE      #105: on by default. A skill's heal and cleanse effects each give a reason to press it, so a
+--                   cleanse-and-heal skill (Celebras's Cleansing Waters) is pressed when the team is low, not only when it
+--                   is low and poisoned (the sim bot has the same rule). SKILL_GATE=all is the old rule.
+--   (the rest are off unless set)
 --   LB_ORDER=lowest the limit breaks go to the lowest capped team member first (the Next line's order), not slot order.
 --   RETRY_RUNS=n    after a loss at the chain's next stage, try it again after n other runs even when the team has not
 --                   gained the half level the model waits for (at level 38 half a level is about an hour of farming).
-local SKILL_GATE_ANY = os.getenv("SKILL_GATE") == "any"
+local SKILL_GATE_ANY = os.getenv("SKILL_GATE") ~= "all" -- #105: the default
 local LB_LOWEST = os.getenv("LB_ORDER") == "lowest"
 local RETRY_RUNS = tonumber(os.getenv("RETRY_RUNS"))
 -- Review 2, content trials for this process only (the sim's knobs of the same names, tools/sim/sim.lua):
@@ -363,6 +365,12 @@ local log = {}
 local function say(s) if not QUIET then print(s) end log[#log + 1] = s end
 local stats = { runs = 0, wins = 0, losses = 0, turns = 0, draws = 0, drawNew = 0, drawDup = 0, three = 0, trains = 0, trainClicks = 0,
   evolves = 0, awakens = 0, plus = 0, released = 0, bought = 0, bounties = 0, limit = 0, qmItems = 0, byKind = {} }
+-- #105: when Celebras first joins the collection, and how ("draw", "run": a drop or a contract, "session": the
+-- Quartermaster), for the report's last line.
+local celebrasAt
+local function noteCelebras(how)
+  if not celebrasAt and ns.Profile.lineEntry(db.profile, "celebras") then celebrasAt = { h = playS / 3600, how = how } end
+end
 local blocked = {}   -- [stage id] = team level at the last loss there
 local lostRuns = {}  -- [stage id] = the run count at the last loss there (RETRY_RUNS)
 local milestones = {}
@@ -526,6 +534,7 @@ local function manage(clock, nextLevel)
       if ev.type == "draw" and ev.rarity >= 3 then stats.three = stats.three + 1 end
       if ev.type == "recruit" then
         if ev.duplicate then stats.drawDup = stats.drawDup + 1 else stats.drawNew = stats.drawNew + 1 end
+        noteCelebras("draw")
         say("    draw " .. stats.draws .. ": " .. ev.key .. (ev.duplicate and " (duplicate)" or " (new)"))
       end
     end
@@ -961,6 +970,7 @@ for day = 1, days do
       arrivalNote = table.concat(parts, " ") .. ", " .. plus .. " plus points"
     end
     local res, turns = track(db, "run: " .. pick.kind, function() return play(pick, c) end)
+    noteCelebras("run")
     if not res then say("    could not start " .. pick.id .. ": " .. tostring(turns)); blocked[pick.id] = 99; else
       local secs = turns * TURN_S + RUN_S
       sessionS, playS = sessionS + secs, playS + secs
@@ -1025,6 +1035,7 @@ for day = 1, days do
   local c = clock()
   manage(c, 1)
   endSession(c)
+  noteCelebras("session")
   ns.Rank.logout(db, c.now)
 end
 if #marks < HOURS then mark("end") end
@@ -1137,3 +1148,5 @@ print("")
 print(string.format("awakenings still locked: %d on the team, %d in the whole collection; Idols held %d", leftTeam, leftAll, wallet(db).idols))
 local e = p.economy or {}
 print(string.format("Candles earned %d, spent %d, held %d", e.earned or 0, e.spent or 0, e.balance or 0))
+-- #105: when Celebras arrived (the draw pool keeps him out until Maraudon opens).
+print(celebrasAt and string.format("celebras: first owned at %.2f h (%s)", celebrasAt.h, celebrasAt.how) or "celebras: never")
