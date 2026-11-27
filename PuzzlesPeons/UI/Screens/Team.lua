@@ -62,11 +62,15 @@ local function createDetail(f)
   d.portrait:SetPoint("TOPLEFT", PADX, -G - 2)
 
   -- Latent awakenings (#34): the creature's latent slots under the portrait, one small square each (a killer is
-  -- two wide). A click opens the latent panel (Screens/TeamLatents.lua).
-  local LCELL, LGAP = 12, 1
+  -- two wide), under a "Latents 0/6" label (#110: the squares alone said nothing). A click opens the latent panel
+  -- (Screens/TeamLatents.lua).
+  local LCELL, LGAP, LLABEL = 11, 1, 11
   d.latent = CreateFrame("Button", nil, d)
-  d.latent:SetSize(80, LCELL)
+  d.latent:SetSize(80, LLABEL + LCELL)
   d.latent:SetPoint("TOPLEFT", PADX, -G - 2 - 60 - 1)
+  d.latent.label = W.Text(d.latent, "small", nil, "text")
+  d.latent.label:SetPoint("TOPLEFT", 0, 0)
+  d.latent.label:SetJustifyH("LEFT")
   d.latent.cells = {}
   for i = 1, 6 do
     local c = d.latent:CreateTexture(nil, "BORDER")
@@ -83,10 +87,12 @@ local function createDetail(f)
   function d.latent:SetSlots(v)
     local cell, k = 1, 1
     for _, c in ipairs(self.cells) do c.bg:Hide(); c.icon:Hide() end
+    self.label:SetText("")
     if not v then return end
+    self.label:SetText(Theme.Paint("gold", "Latents ") .. fmtInt(v.used) .. "/" .. fmtInt(v.slots))
     local function place(c, size, at)
       local w = LCELL * size + LGAP * (size - 1)
-      c.bg:ClearAllPoints(); c.bg:SetPoint("TOPLEFT", (at - 1) * (LCELL + LGAP), 0); c.bg:SetSize(w, LCELL); c.bg:Show()
+      c.bg:ClearAllPoints(); c.bg:SetPoint("TOPLEFT", (at - 1) * (LCELL + LGAP), -LLABEL); c.bg:SetSize(w, LCELL); c.bg:Show()
       return w
     end
     for _, it in ipairs(v.filled) do
@@ -684,9 +690,10 @@ local function create(parent)
     self.armed = nil
     self.upgradePanel:Open(self.selected)
   end
-  f.upgrades = W.Button(f.detail, {text="Upgrades", width=76, height=20, font="small",
+  -- Under the latent strip and its label (16 px high, like the bulk Train buttons, to leave the label room).
+  f.upgrades = W.Button(f.detail, {text="Upgrades", width=76, height=16, font="small",
     onClick=function() f:OpenUpgrades() end})
-  f.upgrades:SetPoint("TOPLEFT", 12, -84)
+  f.upgrades:SetPoint("TOPLEFT", 12, -94)
   f.detail.latent:SetScript("OnClick", function()
     if not ns.LatentsUI then return end
     if not f.latentPanel then f.latentPanel = ns.LatentsUI.create(f) end

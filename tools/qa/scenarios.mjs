@@ -7971,9 +7971,16 @@ scenario('awaken2', 'SHAPES, RESISTS, KILLERS, AWOKEN BIND AND LATENTS (#6, #7, 
   let tip = qa.tipOf(`${TEAMS}.detail.latent`);
   qa.check(/Latent slots: 0 of \d filled/.test(tip), `the strip's tooltip counts the slots (${tip})`);
   qa.unhover();
+  // #110: the strip carries its own label.
+  const stripLabel = plain(qa.lua1(`return ${TEAMS}.detail.latent.label:GetText()`));
+  qa.check(/^Latents 0\/\d$/.test(stripLabel), `the strip is labelled (${stripLabel})`);
   qa.clickRegion(`${TEAMS}.detail.latent`, 'the latent strip'); qa.advance(150);
   const panel = `${TEAMS}.latentPanel`;
   qa.check(qa.lua1(`return ${panel}:IsShown()`) === true, 'a click opens the latent panel');
+  // #110: the panel leads with putting a token in, and greys the tokens that can't go in.
+  qa.check(qa.lua1(`return ${panel}.summary:GetText()`) === 'Click a token to put it in a slot.', 'the panel leads with how a token goes in');
+  qa.check(qa.lua1(`return (not ${panel}.tokens[1].icon:IsDesaturated() and ${panel}.tokens[2].icon:IsDesaturated()) and 1 or 0`) === 1,
+    'a held token is lit and a missing one greyed');
   qa.clickRegion(`${panel}.tokens[1]`, 'the Latent HP token'); qa.advance(100);
   qa.check(qa.lua1(`local e = PuzzlesPeonsDB.profile.collection[${uid}]; return e.latents and e.latents[1] == "latent_hp" and PuzzlesPeonsDB.profile.items.latent_hp == 1`) === true,
     'a click on a token puts it in a slot and spends it');
