@@ -4100,6 +4100,9 @@ Basilisk Pit (L40) 100%.
 creature still has a locked awakening. With every awakening open it leaves the list, and it comes back with the next
 creature that has one locked.
 
+**Tomes at the cap.** When the creature in the Tomes panel is at its level cap, a "Feed a bench creature" button turns the
+panel to a creature off the active team that can still take XP (the highest level with room, then the rarest).
+
 ## Wave 10 integration (#91, #92, #93, #94)
 
 **The chain.** Uldaman opens Zul'Farrak (42), then Maraudon (45), the Sunken Temple (48) and Blackrock Depths (50), the

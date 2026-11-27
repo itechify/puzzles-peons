@@ -31,6 +31,11 @@ function ns.TomesUI.create(parent)
   f.title:SetPoint("TOPLEFT", 16, -16)
   f.summary = text("small", -42, 28)
   local function blocked(_, why) if why then f.message:Say(why) end end
+  -- #102: at the cap, a button that turns the panel to a bench creature that can still use the tomes.
+  f.bench = W.Button(box, { text = "Feed a bench creature", width = 150, height = 22, font = "small",
+    onClick = function() f:Bench() end })
+  f.bench:SetPoint("TOPRIGHT", -14, -14)
+  f.bench:Hide()
 
   f.rows = {}
   for i = 1, 3 do
@@ -80,6 +85,14 @@ function ns.TomesUI.create(parent)
     parent:Refresh(); self:Refresh()
   end
 
+  function f:Bench()
+    local pick = self.benchPick
+    if not (pick and D.entry(pick.uid)) then return end
+    W.Sound("tab")
+    self:Open(pick.uid)
+    self.message:Say("Now feeding " .. pick.name .. ", level " .. fmt(pick.level) .. ".", "good")
+  end
+
   function f:Scribe(count)
     local ev, why = D.scribeTome(count)
     if ev then
@@ -97,6 +110,12 @@ function ns.TomesUI.create(parent)
     if not v then self:Hide(); return end
     self.summary:SetText(v.name .. "   Level " .. fmt(v.level) .. " / " .. fmt(v.cap) .. "\n" ..
       (v.atCap and "At its level cap. A limit break opens more room." or ("Room for " .. fmt(v.toCap) .. " XP before its cap.")))
+    self.benchPick = v.bench
+    self.bench:SetShown(v.bench ~= nil)
+    if v.bench then
+      self.bench:SetTip("Feed a bench creature", { v.bench.name .. " is level " .. fmt(v.bench.level) .. " of " .. fmt(v.bench.cap) ..
+        " and has room for " .. fmt(v.bench.toCap) .. " XP.", { "Opens this panel on it, so you can feed it the tomes.", "dim" } })
+    end
     for i, r in ipairs(self.rows) do
       local row = v.rows[i]
       r.key = row.key

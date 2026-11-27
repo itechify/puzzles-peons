@@ -37,7 +37,8 @@ function D.tomesHeld()
   return { count = n, xp = xp, rows = rows }
 end
 
--- The panel's view of one creature: { uid, name, key, level, cap, toCap (XP it can still take), atCap, rows, scribe }.
+-- The panel's view of one creature: { uid, name, key, level, cap, toCap (XP it can still take), atCap, bench (#102: at its
+-- cap, D.tomeBenchPick's creature or nil), rows, scribe }.
 -- Each row: { key, name, icon, xp, held, one (the quote for one tome), all (the quote for as many as it can use), can, reason }.
 function D.tomes(uid)
   local e = D.entry(uid)
@@ -45,6 +46,7 @@ function D.tomes(uid)
   local out = { uid = uid, key = e.key, name = D.name(e.key), level = e.level, cap = ns.Progression.levelCap(e),
     toCap = T.xpToCap(e), rows = {} }
   out.atCap = out.toCap <= 0
+  if out.atCap then out.bench = D.tomeBenchPick(uid) end -- #102
   for _, key in ipairs(T.order()) do
     local held = T.held(D.profile(), key)
     local one, why = T.quote(ns.db, uid, key, 1)
@@ -54,6 +56,30 @@ function D.tomes(uid)
   end
   out.scribe = D.scribe()
   return out
+end
+
+-- #102: a bench creature (off the active team) that can still take tome XP, for the panel's "Feed a bench creature" when
+-- the selected one is at its cap: the highest level with room, then the rarest, then the oldest. { uid, name, level, cap,
+-- toCap } or nil.
+function D.tomeBenchPick(exceptUid)
+  local p = D.profile()
+  if not (p and T and type(p.collection) == "table") then return nil end
+  local team = {}
+  for _, uid in ipairs(ns.Profile.teamUids(p)) do team[uid] = true end
+  local best, bestE
+  for _, uid in ipairs(ns.Profile.uids(p)) do
+    local e = p.collection[uid]
+    local c = e and ns.Creatures[e.key]
+    if c and uid ~= exceptUid and not team[uid] and T.xpToCap(e) > 0 then
+      local better = not bestE
+        or (e.level or 1) > (bestE.level or 1)
+        or ((e.level or 1) == (bestE.level or 1) and (c.rarity or 0) > (ns.Creatures[bestE.key].rarity or 0))
+      if better then best, bestE = uid, e end
+    end
+  end
+  if not best then return nil end
+  return { uid = best, name = D.name(bestE.key), level = bestE.level or 1, cap = ns.Progression.levelCap(bestE),
+    toCap = T.xpToCap(bestE) }
 end
 
 -- The Scribe's line: { open, rank, left, essence, essenceName, have, cost, max, can, reason }.
