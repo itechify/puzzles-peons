@@ -378,10 +378,27 @@ local function addContractMethods(f)
   -- #103: the picker's list under the "New only" filter: every option, or the unowned ones and the current target.
   -- f.contractNewOnly is the player's choice for this session (nil: the default, on while any creature is new).
   -- Returns the list, how many are new, and whether the filter is on.
+  -- #109 (F15): the full list puts the rows a contract still pays for first. Owned copies below their max skill
+  -- lead (the filter was turned off to find one, or every creature is owned and the filter is gone), then the new
+  -- creatures, then the rest (max skill, or no skill to raise). Each group keeps the core's order.
+  local function byUse(all)
+    local groups = { {}, {}, {} }
+    for _, o in ipairs(all) do
+      local g = (not o.owned) and 2 or ((o.skillCap or 0) > 0 and not o.maxed and 1 or 3)
+      local list = groups[g]
+      list[#list + 1] = o
+    end
+    local out = {}
+    for _, list in ipairs(groups) do
+      for _, o in ipairs(list) do out[#out + 1] = o end
+    end
+    return out
+  end
+
   local function pickerOptions(all, choice)
     local new = 0
     for _, o in ipairs(all) do if not o.owned then new = new + 1 end end
-    if new == 0 or choice == false then return all, new, false end
+    if new == 0 or choice == false then return byUse(all), new, false end
     local out = {}
     for _, o in ipairs(all) do
       if not o.owned or o.current then out[#out + 1] = o end
