@@ -3930,6 +3930,12 @@ the same draw. The plan is a cutover week plus the wire version:
   during this run").
 - Moving the cutover means changing `DRAW_FROM`. The test pins it to 2972, so a move has to update the test too.
 
+**When the team breaks the rule (#101).** The panel adds a row under the rule line: "Needs: no Fire creature, helper
+included." and a button. If a saved team meets the rule with the same helper, the button reads "Use Team 2" and switches to it
+(`D.switchTeam`). If no saved team meets it, "Build a team" opens Team. If only the borrowed helper breaks the rule, "Change
+helper" opens the helper list. The row pushes the grade chips and the board down, and the board then shows five rows instead
+of six. During a run the row is hidden, since teams cannot change.
+
 **The week's end.** The first look in a new week (Home, a heard score, or a Start) closes the old week: your place on its board
 (one plus the scores above yours) and, with at least five scores on it (yours included) and first place (a tie counts), a
 bonus of 300 gold and 10 Commendations. It never pays Candles, since the other scores came over the wire. It is paid once. The

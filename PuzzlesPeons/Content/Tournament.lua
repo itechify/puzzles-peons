@@ -43,11 +43,14 @@ ns.TournamentBosses = { "hogger", "foe_reaper_4000", "bazzalan", "taragaman_the_
   "edwin_vancleef", "baron_silverlaine", "wolf_master_nandos", "flamewaker_herald", "frostwave_lord", "earthshaker",
   "skyfury_tempest", "void_reaver", "sayge" }
 
--- name: the short label on the card and the board. text: the full rule, as the Restricted medals word it.
+-- name: the short label on the card and the board. text: the full rule, as the Restricted medals word it. need (#101):
+-- what a team needs, on one line of the panel beside the button that fixes it.
 ns.TournamentRules = {
   { id = "open", name = "Any team", text = "Any team may enter." },
-  { id = "noFire", name = "No Fire", text = "No Fire creatures (main or sub attribute, helper included)." },
-  { id = "noHealers", name = "No healers", text = "No healers: no creature whose active heals (helper included)." },
+  { id = "noFire", name = "No Fire", text = "No Fire creatures (main or sub attribute, helper included).",
+    need = "no Fire creature, helper included." },
+  { id = "noHealers", name = "No healers", text = "No healers: no creature whose active heals (helper included).",
+    need = "no healers, helper included." },
 }
 
 -- Per floor: hp and atk for a pool enemy of average strength; eliteHp/eliteAtk (floor 3) and bossHp/bossAtk (floor 5).
