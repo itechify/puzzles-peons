@@ -180,9 +180,10 @@ end
 -- #100: the furthest, not the first: an update that inserts a dungeon early in the chain (Ragefire Chasm,
 -- the Stockade) left a veteran's Home opening on Elwynn, Westfall and Ragefire instead of where they play.
 -- Zones and the scored dungeon are not the chain: with the chain's open dungeons all cleared, the first open
--- card not cleared (as before #100). With nothing to point at (everything open is cleared) it returns nil:
--- the list opens at the top, the easiest dungeon, and then stays where the player leaves it. Returns the key
--- and its index.
+-- card not cleared (as before #100). #109: with everything open cleared, a finished save no longer opens at the top
+-- on Elwynn and Westfall. It opens on the card of the dungeon its "Next:" line names (a Heroic to win this week, a
+-- grade, a replay), else on the end of the chain: the last dungeons and the scored one, where a level 50 team plays
+-- its Heroics. Returns the key and its index.
 local function focusTarget(screen)
   local D = UI.Data
   local items = screen.list.items
@@ -206,7 +207,20 @@ local function focusTarget(screen)
   end
   local at = frontier or first
   if at then return D.dungeonKey(items[at]), at end
-  return nil   -- nothing new to point at: the list opens at the top, then stays where the player leaves it
+  local named = goal and goal.target or nil
+  local last
+  for i = 1, #items do
+    local key = D.dungeonKey(items[i])
+    if key and key == named then return key, i end
+    if key and chain[key] and D.dungeonState(key).unlocked then last = i end
+  end
+  -- The scored dungeon follows the chain when the list holds it; it closes the view under the last dungeon.
+  for i = (last or #items) + 1, #items do
+    local def = items[i]
+    if not def.section and def.ranked and D.dungeonState(D.dungeonKey(def)).unlocked then last = i end
+  end
+  if last then return D.dungeonKey(items[last]), last end
+  return nil   -- nothing to point at (no chain card listed): the list opens at the top
 end
 
 -- Where the list opens (called when the screen is shown, after its Refresh). The card of focusTarget is
