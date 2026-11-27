@@ -720,7 +720,8 @@ local function updateRow(row, def)
   if medal and medal.id == "heroic" then medal = nil end
   if locked then
     row.state:SetText("Locked: clear " .. (state.unlockedBy or "the previous dungeon") .. " first")
-    Theme.SetColor(row.state, "bad")
+    -- #108 (audit F5): the locked line sits back in the dim colour; the disabled "Locked" button already says no.
+    Theme.SetColor(row.state, "dim")
   elseif cur and (not cur.main or (D.isZone(key) and state.clears == 0)) then
     -- #64: a lead-up stage is next. Its first clear pays a Candle (the icon is the Candle's) and a bonus. #70: so does a
     -- zone's last stage, with the zone's Candle too.
