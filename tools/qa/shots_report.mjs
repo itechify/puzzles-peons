@@ -1,0 +1,67 @@
+// #121 screenshots: the problem report, the error notice and the broken-save Home, in the browser emulator.
+// Usage (repo root): node tools/qa/shots_report.mjs [outDir] [--scale=1|0.64]   (default _scratch/shots/report, scale 1)
+// Shots (prefixed with the scale):
+//   notice       Home after a caught error: the status line names /pp report
+//   report       /pp report: the panel over Home, scrolled to the top
+//   report-end   the same, wheeled to the end
+//   broken       Home for a save that will not load (a mid-run save with run.floor = 1.5): the problem panel
+//   broken-report  "Copy the error" over it
+//   broken-confirm "Start a new game"'s question
+//   after        the starter screen once the new game has begun
+// On a build before #121 the broken shot still works (the panel without buttons); the rest are skipped.
+// The page wraps EditBox text as the client does (the emulator does not), for the report's long lines.
+import { launch } from './shots_harness.mjs';
+
+const argv = process.argv.slice(2);
+const flag = (n, d) => { const f = argv.find((a) => a.startsWith(`--${n}=`)); return f ? f.split('=')[1] : d; };
+const scale = Number(flag('scale', '1'));
+const outDir = argv.find((a) => !a.startsWith('--')) || '_scratch/shots/report';
+const tag = scale === 1 ? '1.0' : String(scale);
+const h = await launch(outDir, 'report-' + Date.now(), { scale });
+const GRAB = `
+  local function find(f) local i = 1 while true do local n, v = debug.getupvalue(f, i); if not n then break end; if n == "ns" then return v end; i = i + 1 end end
+  local UI = select(2, debug.getupvalue(SlashCmdList.PUZZLESPEONS, 2))
+  for k, v in pairs(UI) do if type(v) == "function" then local ns = find(v); if ns then PP_NS = ns; break end end end
+  return PP_NS ~= nil`;
+const shot = (name) => h.shot(`${tag}-${name}`, 300);
+try {
+  // The client wraps a multi-line EditBox at its width; the emulator draws every EditBox unwrapped (white-space: pre).
+  // On this page only, wrap them as the client does, so the report shows its long lines.
+  await h.evaluate(`(() => { const s = document.createElement('style'); s.textContent = '.emu-editbox { white-space: pre-wrap !important; }'; document.head.appendChild(s); return true; })()`);
+  await h.start('peon');
+  const has121 = await h.lua('return PP_NS.ReportUI ~= nil and PP_NS.ReportUI.Show ~= nil');
+  if (has121) {
+    await h.lua('PP_NS.Widgets.Safe(function() error("Interface/AddOns/PuzzlesPeons/UI/Example.lua:42: attempt to index a nil value") end); return 1');
+    await h.evaluate('T.w().clearErrors(); true');
+    await h.repaint('home');
+    await shot('notice');
+    await h.evaluate("T.w().runSlash('/pp report'); T.w().advance(100); true");
+    await shot('report');
+    await h.wheel('PP_NS.ReportUI.Panel().edit', -1, 20);
+    await shot('report-end');
+    await h.lua('PP_NS.ReportUI.Hide(); return 1');
+  }
+  // A real mid-run save, corrupted, written out by /reload and read back.
+  await h.lua(`do local k = "elwynn"; local d = PP_NS.db.profile.dungeons; d[k] = d[k] or { clears = 0 }; PP_NS.Stages.markCleared(d[k], k) end
+    PP_NS.db.profile.tutorial.drag = true
+    PP_NS.Game.startRun(PP_NS.db, "elwynn", 4242)
+    PP_NS.db.run.floor = 1.5
+    return 1`);
+  await h.evaluate('T.w().reload(); true');
+  await h.sleep(500);
+  h.expect(await h.lua(GRAB), 'namespace grabbed after /reload');
+  h.expect(typeof (await h.lua('return PP_NS.loadError')) === 'string', 'the corrupted save fails to load');
+  await h.evaluate("T.w().runSlash('/pp'); T.w().advance(400); true");
+  await shot('broken');
+  if (has121) {
+    await h.click('PP_NS.HomeUI.frame.problemReport');
+    await shot('broken-report');
+    await h.lua('PP_NS.ReportUI.Hide(); return 1');
+    await h.click('PP_NS.HomeUI.frame.problemStart');
+    await shot('broken-confirm');
+    await h.evaluate("T.clickText('Start over'); T.w().advance(800); true");
+    h.expect(await h.lua('return PP_NS.loadError == nil and PuzzlesPeonsDB.brokenSave ~= nil'), 'a new game with the old save kept');
+    await shot('after');
+  }
+  process.exit(await h.close() ? 1 : 0);
+} catch (e) { h.kill(); throw e; }

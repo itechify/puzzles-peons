@@ -684,15 +684,19 @@ end
 -- Driver
 ---------------------------------------------------------------------------------------------------
 
-local function summaryLine(name)
-  local c = report.results[name]
-  if not c then return nil end
-  local text = string.format("  %s: %d ok", name, c.pass)
-  if c.fail > 0 then text = text .. string.format(", |cffff5555%d failed|r", c.fail) end
-  if c.skip > 0 then text = text .. string.format(", %d skipped", c.skip) end
-  if name == "fonts" then
+-- plain: no colour codes (the problem report's text box shows them as typed).
+local function summaryLine(name, rep, plain)
+  rep = rep or report
+  local c = type(rep) == "table" and type(rep.results) == "table" and rep.results[name] or nil
+  if type(c) ~= "table" then return nil end
+  local text = string.format("  %s: %d ok", name, tonumber(c.pass) or 0)
+  if (tonumber(c.fail) or 0) > 0 then
+    text = text .. string.format(plain and ", %d failed" or ", |cffff5555%d failed|r", c.fail)
+  end
+  if (tonumber(c.skip) or 0) > 0 then text = text .. string.format(", %d skipped", c.skip) end
+  if name == "fonts" and type(c.items) == "table" then
     -- The numbers themselves, beside the emulator's, so the first in-client run can calibrate it.
-    local a, b = c.items[1] or {}, c.items[2] or {}
+    local a, b = type(c.items[1]) == "table" and c.items[1] or {}, type(c.items[2]) == "table" and c.items[2] or {}
     local function n(v)
       if type(v) ~= "number" then return "?" end
       if v == math.floor(v) then return string.format("%d", v) end
@@ -706,6 +710,27 @@ local function summaryLine(name)
     text = text .. " (the missing control was not flagged, so these results prove little)"
   end
   return text
+end
+
+-- #121: a saved report's per-category lines for the problem report, without colour codes. Each failed check adds one
+-- line naming it (what failed, and its error when it has one), at most `maxFails` (default 8) in all.
+function SelfCheck.SummaryLines(rep, maxFails)
+  local out = {}
+  if type(rep) ~= "table" or type(rep.results) ~= "table" then return out end
+  local fails, limit = 0, maxFails or 8
+  for _, name in ipairs(ORDER) do
+    local line = summaryLine(name, rep, true)
+    if line then out[#out + 1] = line end
+    local c = rep.results[name]
+    for _, item in ipairs(type(c) == "table" and type(c.items) == "table" and c.items or {}) do
+      if type(item) == "table" and item.ok == false and fails < limit then
+        fails = fails + 1
+        local err = item.error ~= nil and (": " .. tostring(item.error)) or ""
+        out[#out + 1] = "    failed: " .. tostring(item.what or "?") .. err
+      end
+    end
+  end
+  return out
 end
 
 local function finishAll()
@@ -728,6 +753,7 @@ local function finishAll()
     say("  " .. tostring(last.state))
   end
   say(NAME .. ": the full report is saved. It is now safe to /reload or log out.")
+  say(NAME .. ": to send this report, type|cffffd100/pp report|r and copy the text.")
 end
 
 local function runCategory(k)
@@ -758,8 +784,9 @@ function SelfCheck.IsRunning() return running end
 function SelfCheck.Run(opts)
   if running then return false, "running" end
   -- Without a loaded game (ns.loadError) the report still goes into the saved table, beside the data as read.
-  if type(db()) ~= "table" then PuzzlesPeonsDB = {} end
-  local saved = db()
+  -- #121: saved data that is not a table at all is never replaced; the report then lives for this session only.
+  if db() == nil then PuzzlesPeonsDB = {} end
+  local saved = type(db()) == "table" and db() or {}
   opts = opts or {}
   running = true
   if not holder then
