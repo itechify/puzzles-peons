@@ -62,7 +62,9 @@ for key, delta in (os.getenv("RESHUFFLE") or ""):gmatch("([%a_]+)=(%d+)") do
   local d = ns.Dungeons[key]
   if d then
     local n = 0
-    for _, st in ipairs(d.stages or {}) do st.rewards.bossXp = st.rewards.bossXp + tonumber(delta); n = n + 1 end
+    for _, st in ipairs(d.stages or {}) do
+      if not st.main then st.rewards.bossXp = st.rewards.bossXp + tonumber(delta); n = n + 1 end
+    end
     local r, floors = d.rewards, #d.floors
     local total = floors * r.floorXp + r.bossXp
     local want = total - n * tonumber(delta)
