@@ -1829,7 +1829,8 @@ scenario('supplies', 'Revision 3 shell on the real core: Supplies shop (buy, bri
   qa.clickRegion(`${HOME}.next`, 'the Next line');
   qa.check(qa.lua1(`return ${HOME}.highlight`) === 'elwynn', 'clicking a dungeon goal marks that dungeon\'s card');
   qa.check(qa.lua1(`local r, g, b = ${HOME}.list.cells[${qa.homeCell('elwynn')}]:GetBackdropBorderColor(); return r > 0.9 and g > 0.7`) === true, 'the Elwynn card has the bright border');
-  qa.check(plain(qa.lua1(`return ${HOME}.message.text:GetText()`)) === text, 'and the message line repeats the goal');
+  // UI pass (#109): the message says which button to press instead of repeating the goal.
+  qa.check(plain(qa.lua1(`return ${HOME}.message.text:GetText()`)) === 'Press Start on Elwynn Forest.', `and the message line says what to press (${plain(qa.lua1(`return ${HOME}.message.text:GetText()`))})`);
   checkHomeLayout(qa, 'new save');
   qa.checkIdle('home after the card flash', 7000);
   qa.check(qa.lua1(`return ${HOME}.supplyButton:IsVisible() and ${HOME}.wells[1]:IsVisible() and ${HOME}.wells[2]:IsVisible()`) === true, 'the Supplies button and two supply slots are in the header row');
@@ -4794,13 +4795,7 @@ scenario('awakenings', 'awakenings (#5) through the real UI: the Team detail ico
 
   // --- Home: the same totals beside the team cards.
   toHome(qa);
-  const home = chipsOf(qa, `${HOME}.team.awaken`);
-  qa.check(home.split(',').length === 6 && /more\+\d+$/.test(home), `Home shows six chips, the last "+N" (${home})`);
-  const hc = rectOf(qa, `${HOME}.team.awaken`), panel = rectOf(qa, `${HOME}.team`), card5 = rectOf(qa, `${HOME}.team.cards[5]`), edit = rectOf(qa, `${HOME}.team.edit`);
-  qa.check(hc && panel && hc.l >= panel.l && hc.r <= panel.r - 2 && !overlaps(hc, card5) && !overlaps(hc, edit), 'the Home chips stay inside the panel, clear of the cards and Edit');
-  tip = qa.tipOf(`${HOME}.team.awaken.chips[6]`);
-  qa.check(/^More awakenings/.test(tip), `the "+N" chip lists the rest (${tip})`);
-  qa.unhover();
+  // UI pass (#109): Home no longer shows the awakening chips (Team has them).
   checkHomeTeamRow(qa, 'home with awakenings');
 
   // --- Battle: the real move timer.

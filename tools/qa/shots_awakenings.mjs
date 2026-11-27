@@ -15,11 +15,7 @@ try {
     ns.UI.Refresh(); return 1`);
   await h.goHome();
   await h.shot('awaken-01-home-one-team', 250);
-  await h.hover(`${H}.team.awaken.chips[1]`);
-  await h.shot('awaken-02-home-chip-tooltip', 200, 340);
-  await h.hover(`${H}.team.awaken.chips[6]`);
-  await h.shot('awaken-03-home-more-tooltip', 200, 340);
-  await h.unhover();
+  // UI pass (#109): Home no longer shows the awakening chips; Team's shots below cover them.
 
   await h.lua('PP_NS.UI.Show("team"); return 1');
   await h.click(`${T}.slots[1]`);
