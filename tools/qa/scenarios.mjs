@@ -7981,6 +7981,16 @@ scenario('awaken2', 'SHAPES, RESISTS, KILLERS, AWOKEN BIND AND LATENTS (#6, #7, 
   qa.check(qa.lua1(`return ${panel}.summary:GetText()`) === 'Click a token to put it in a slot.', 'the panel leads with how a token goes in');
   qa.check(qa.lua1(`return (not ${panel}.tokens[1].icon:IsDesaturated() and ${panel}.tokens[2].icon:IsDesaturated()) and 1 or 0`) === 1,
     'a held token is lit and a missing one greyed');
+  // A held killer with one slot free doesn't fit: greyed too, with the reason. A full creature says so on top.
+  const fit = qa.lua1(`local p = PuzzlesPeonsDB.profile; local e = p.collection[${uid}]; local n = PP_NS.Latent.slots(e)
+    e.latents = {}; for i = 1, n - 1 do e.latents[i] = "latent_rcv" end; p.items.latent_killer_beast = 1
+    local f = ${panel}; f:Refresh()
+    local k; for _, t in ipairs(f.tokens) do if t.key == "latent_killer_beast" and t:IsShown() then k = t end end
+    local out = (k and k.icon:IsDesaturated() and k.reason and "greyed" or "lit") .. "|" .. f.summary:GetText()
+    for i = 1, n do e.latents[i] = "latent_rcv" end; f:Refresh(); out = out .. "|" .. f.summary:GetText()
+    e.latents = nil; p.items.latent_killer_beast = nil; f:Refresh(); return out`);
+  qa.check(fit === 'greyed|Click a token to put it in a slot. Click a filled slot to take its token back.|Every slot is full. Click a filled slot to take its token back.',
+    `a held token with no room is greyed, and the summary follows the slots (${fit})`);
   qa.clickRegion(`${panel}.tokens[1]`, 'the Latent HP token'); qa.advance(100);
   qa.check(qa.lua1(`local e = PuzzlesPeonsDB.profile.collection[${uid}]; return e.latents and e.latents[1] == "latent_hp" and PuzzlesPeonsDB.profile.items.latent_hp == 1`) === true,
     'a click on a token puts it in a slot and spends it');
