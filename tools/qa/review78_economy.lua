@@ -1148,5 +1148,5 @@ print("")
 print(string.format("awakenings still locked: %d on the team, %d in the whole collection; Idols held %d", leftTeam, leftAll, wallet(db).idols))
 local e = p.economy or {}
 print(string.format("Candles earned %d, spent %d, held %d", e.earned or 0, e.spent or 0, e.balance or 0))
--- #105: when Celebras arrived (the draw pool keeps him out until Maraudon opens).
+-- #105: when Celebras arrived (by draw, or by contract once the model's contracts reach the 3-stars).
 print(celebrasAt and string.format("celebras: first owned at %.2f h (%s)", celebrasAt.h, celebrasAt.how) or "celebras: never")

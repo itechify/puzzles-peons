@@ -4465,7 +4465,7 @@ so every seed's first 3-star is Hogger, whose 4-star form comes at level 12. In 
 ran ahead of its bands. Murloc 2's Downs moved from 16.16 to 14.78 and its Uldaman from 16.62 to 14.90. Peon 1's moved from
 16.56 to 15.10 and 17.27 to 16.03. Six of the eight Murloc and Peon runs, and Kobold 4's Downs (18.67 to 15.79), ended
 further out than at the base, which fails #106's acceptance gate, so the gate was reverted. Shadowfang came earlier too
-(in its 3 to 4 band on 2 runs of 12, against 6 at the base).
+(in its 3 to 4 band on 2 runs of 12, against 8 at the base).
 
 **Hours.** The economy model (`45x1`), each milestone's first clear in play hours, as median [range] (runs in band).
 - **Base:** a40b86c, one draw stream per seed (12 runs).

@@ -7060,6 +7060,42 @@ const seedNext = (qa, test) => qa.lua1(`local D = PP_NS.Draws; local p = Puzzles
     if ${test} then p.draws.rng = seed; return PP_NS.Creatures[key].name end
   end return nil`);
 
+scenario('drawunowned', "#106 through the real UI: Pool and rates shows the odds the draw uses: a new player's rows are the core's pool at plain rates, an owned creature reads 0% while its rarity has an unowned one and the rest of that rarity share its rate, the rows add up to 100%, a rarity all owned is shared evenly again, and the note fits its two lines", (ctx) => {
+  const qa = ctx.make({ seed: 6106 });
+  qa.chooseStarter('kobold');
+  qa.lua1('PuzzlesPeonsDB.profile.tutorial.drag = true; PuzzlesPeonsDB.profile.tutorial.hint_crank = true; return 1');
+  toHome(qa);
+  qa.mustClickText('Recruit');
+  qa.advance(200);
+  openPool(qa);
+  const rows = () => qa.lua1(`local out = {} for _, it in ipairs(${RECRUIT}.list.items) do out[#out + 1] = it.name .. "=" .. it.rate end return table.concat(out, ";")`);
+  const core = () => qa.lua1(`local out = {} for _, e in ipairs(PP_NS.Draws.pool(PuzzlesPeonsDB.profile).list) do
+    out[#out + 1] = PP_NS.Creatures[e.key].name .. "=" .. PP_NS.Describe.drawRate(e.rate) end return table.concat(out, ";")`);
+  const rateOf = (shown, name) => (shown.split(';').find((r) => r.startsWith(name + '=')) || '=').split('=')[1];
+  const sumOf = (shown) => shown.split(';').reduce((a, r) => a + Number(r.split('=')[1].replace('%', '')), 0);
+  let shown = rows();
+  qa.check(shown === core() && rateOf(shown, 'Hogger') === '0.67%', `a new player's rows are the core's pool at plain rates (Hogger ${rateOf(shown, 'Hogger')})`);
+  qa.check(qa.lua1(`local n = ${RECRUIT}.pool.note; return (n:GetStringHeight() or 0) <= (n:GetHeight() or 0) + 0.5`) === true, 'the note fits its two lines');
+  // Hogger owned: 0%, and the other 3-stars share the 10%.
+  qa.lua1('PP_NS.Profile.addCreature(PuzzlesPeonsDB.profile, "hogger", "qa"); PP_NS.UI.Refresh(); return 1');
+  openPool(qa); // a refresh closes the panel
+  shown = rows();
+  qa.check(shown === core() && rateOf(shown, 'Hogger') === '0%' && rateOf(shown, 'Edwin VanCleef') === '0.71%',
+    `an owned 3-star reads 0% and the rest share its rate (Hogger ${rateOf(shown, 'Hogger')}, VanCleef ${rateOf(shown, 'Edwin VanCleef')})`);
+  qa.check(Math.abs(sumOf(shown) - 100) < 0.2, `the rows add up to 100% (${sumOf(shown).toFixed(2)})`);
+  const tip = qa.lua1(`for _, it in ipairs(${RECRUIT}.list.items) do if it.key == "hogger" then return tostring(it.owned) end end return ""`);
+  qa.check(tip === 'Owned', `its row says it is owned (${tip})`);
+  // Every 3-star owned: the draw picks among all of them again, evenly.
+  qa.lua1(`local p = PuzzlesPeonsDB.profile
+    for _, k in ipairs(PP_NS.Draws.pool(p).byRarity[3]) do if not PP_NS.Profile.lineEntry(p, k) then PP_NS.Profile.addCreature(p, k, "qa") end end
+    PP_NS.UI.Refresh(); return 1`);
+  openPool(qa);
+  shown = rows();
+  qa.check(shown === core() && rateOf(shown, 'Hogger') === '0.67%' && rateOf(shown, 'Edwin VanCleef') === '0.67%',
+    `with every 3-star owned they share 10% evenly again (${rateOf(shown, 'Hogger')})`);
+  closePool(qa);
+});
+
 scenario('prize', "Gizzik's Prize-o-Matic (#55) through the real UI: the first visit's hint and glowing crank, every quip fits its strip, a drag let go early springs back, a drag to the bottom and a click on the crank both pull (committed first), a click skips to the last frame, a close, Esc, combat or /reload mid-show leaves the last frame waiting with no second spend, the minimal setting shows the card at once, a duplicate's line, the luck dial's tick and its guaranteed gold, the tease and a silver capsule that never shakes, refusals without Candles, and the new sounds resolve", (ctx) => {
   const qa = ctx.make({ seed: 5555 });
   qa.chooseStarter('kobold');

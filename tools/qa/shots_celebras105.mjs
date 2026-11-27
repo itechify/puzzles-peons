@@ -1,6 +1,6 @@
 // Wave 11 (#105): Celebras's form takes the Scepter of Celebras, Maraudon's second first-clear trophy. Maraudon's Home card
 // tooltip before its first clear (both trophies and what they evolve), and Team with Celebras at his cap: the evolve line
-// without the Scepter, then ready with it. Lua only sets up the profile.
+// without the Scepter, then ready with it, then the evolved form with its leader skill, Clean Falls. Lua only sets up the profile.
 // Usage (repo root): node tools/emulator/build.mjs && node tools/qa/shots_celebras105.mjs [outDir=_scratch/shots/celebras105]
 import { launch } from './shots_harness.mjs';
 
@@ -32,9 +32,9 @@ try {
     await h.shot('01-maraudon-card-tooltip', 150, 300);
     await h.unhover();
   }
-  const select = async () => {
-    const i = await h.lua(`PP_NS.UI.Show("team"); for i, c in ipairs(${T}.grid.cells) do if c:IsVisible() and c.info and c.info.key == "celebras" then return i end end return 0`);
-    if (!h.expect(i > 0, 'Celebras has a card on Team')) return false;
+  const select = async (key = 'celebras') => {
+    const i = await h.lua(`PP_NS.UI.Show("team"); for i, c in ipairs(${T}.grid.cells) do if c:IsVisible() and c.info and c.info.key == "${key}" then return i end end return 0`);
+    if (!h.expect(i > 0, `${key} has a card on Team`)) return false;
     await h.click(`${T}.grid.cells[${i}]`);
     await h.unhover();
     return true;
@@ -49,6 +49,12 @@ try {
     await select();
     console.log('  with the Scepter: ' + await line());
     await h.shot('03-team-celebras-ready', 250);
+    // Evolved: Celebras, Keeper of the Grove, and his leader skill Clean Falls.
+    await h.lua('local p = PP_NS.db.profile; for uid, e in pairs(p.collection) do if e.key == "celebras" then PP_NS.Game.evolve(PP_NS.db, uid) end end PP_NS.UI.Refresh(); return 1');
+    if (await select('celebras_ascended')) {
+      console.log('  evolved leader: ' + plain(await h.lua(`return (${T}.detail.leaderName:GetText() or "") .. " | " .. (${T}.detail.leaderText and ${T}.detail.leaderText:GetText() or "")`)));
+      await h.shot('04-team-grove-keeper-clean-falls', 250);
+    }
   }
 } finally {
   process.exitCode = await h.close();

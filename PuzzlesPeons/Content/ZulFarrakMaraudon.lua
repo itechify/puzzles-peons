@@ -120,8 +120,8 @@ local creatures = {
     active = "cleansing_waters", leader = "redeemed_grove",
     awakenings = { "resist_poison", "skill_boost", "enhanced_heal" },
     -- #105: his 4-star form comes the way his Maraudon peers' do (Theradras, and Gahz'rilla in Zul'Farrak): level 45 and
-    -- a trophy, the Scepter of Celebras from Maraudon's first clear. The draw pool keeps him out until Maraudon opens
-    -- (#106), so he arrives near level 45 and evolves when they do (DESIGN.md "Celebras's form (#105)").
+    -- a trophy, the Scepter of Celebras from Maraudon's first clear (DESIGN.md "#105 and #106: the draw and the
+    -- endgame's hours"). He is still drawable from the first draw: the progress-gated pool was reverted.
     evolvesTo = "celebras_ascended", evolveItem = "scepter_of_celebras", evolveLevel = 45, evolveGold = 4000,
     icon = A.celebras, flavor = "Free of the curse, he means to make the falls run clean again." },
   celebras_ascended = { name = "Celebras, Keeper of the Grove", short = "Grove Keeper", family = "elemental",
@@ -155,7 +155,7 @@ ns.Items.gemshard_heart = { key = "gemshard_heart", name = "Gemshard Heart", kin
   dungeon = "maraudon", icon = icon(A.gemshardHeart), flavor = "Theradras grew it in the dark under the falls." }
 -- #105: Maraudon's second first-clear trophy (rewards.trophy2), Celebras's evolution item.
 ns.Items.scepter_of_celebras = { key = "scepter_of_celebras", name = "Scepter of Celebras", kind = "trophy",
-  dungeon = "maraudon", icon = I .. "INV_Staff_13", flavor = "Zaetar's son made it from the falls' own wood." }
+  dungeon = "maraudon", icon = I .. "INV_Staff_13", flavor = "Celebras made it to open the way to Theradras." }
 
 -- The allies (Core/Allies.lua). Bly's crew takes turns, one name a move, in this order.
 ns.AllyDefs = ns.AllyDefs or {}
