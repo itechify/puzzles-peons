@@ -830,8 +830,9 @@ local function syncOverlays()
   end
 end
 
-catcher:SetScript("OnHide", function()
-  if catcherQuiet then return end
+catcher:SetScript("OnHide", function(self)
+  -- Only an explicit Hide is an Esc. UIParent hiding (Alt+Z, a cinematic) also fires OnHide, with the catcher still shown.
+  if catcherQuiet or self:IsShown() then return end
   -- Esc. The entry leaves the stack before its close runs, so every Esc makes progress even if a close misbehaves.
   local e, i = topOverlay()
   if e then
