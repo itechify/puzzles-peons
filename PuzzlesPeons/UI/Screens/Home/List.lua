@@ -139,13 +139,34 @@ local function updateMore(list)
   end
 end
 
+-- #109: the card the "Next:" line pointed at (screen.highlight) keeps a steady gold rim and a faint warm wash until
+-- the screen is left. Painted after every repaint, over what the row drew, so it follows the card through scrolling.
+local RIM_WASH = 0.07
+local function paintMarked(list)
+  local key = list.screen and list.screen.highlight
+  if not key then return end
+  local c = Theme.colors.goldBright
+  for _, row in ipairs(list.cells) do
+    if row:IsShown() and row.key == key then
+      row:SetBackdropBorderColor(c[1], c[2], c[3], 1)
+      if row.glow then
+        W.StopAnimations(row)
+        row.glow:SetAlpha(RIM_WASH)
+      end
+    end
+  end
+end
+
 -- screen: the home screen frame (rows call back into it).
 local function createList(screen)
   local list = W.ScrollList(screen, {
     width = INNER + G - 1, height = LIST_H, rowHeight = ROW_H, gap = ROW_GAP, colWidth = INNER, trackWidth = RAIL_W,
     create = function(listParent) return HU.createRow(listParent, screen) end,
     update = HU.updateRow,
-    onRefresh = updateMore,
+    onRefresh = function(l)
+      updateMore(l)
+      paintMarked(l)
+    end,
   })
   list.screen = screen
   list.more = { createMore(list, -1), createMore(list, 1) }
