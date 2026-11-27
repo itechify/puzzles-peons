@@ -8176,11 +8176,18 @@ function chooseAssist(qa,uid) {
   qa.check(!!cell,'assist candidate is in the scrolled list');
   if(cell) qa.clickRegion(`${p}.list.cells[${cell}].button`,'choose assist');
 }
+// #110: one Assists button works on the selected team slot: select the slot, then press it.
+function openAssist(qa,slot,label) {
+  const team='PP_PROBE.screens.team';
+  qa.clickRegion(`${team}.slots[${slot}]`,`slot ${slot} for ${label}`);
+  qa.clickRegion(`${team}.tactics.assist`,label);
+}
 function tacticsScenario(ctx,uiScale) {
   const qa=ctx.make({uiScale}); qa.chooseStarter('murloc'); openFeatures(qa);
   const team='PP_PROBE.screens.team',t=team+'.tactics',p=t+'.picker';
-  qa.mustClickText('Team'); qa.clickRegion(team+'.slots[1]','arm leader slot');
-  qa.clickRegion(t+'.sockets[1]','empty assist socket');
+  qa.mustClickText('Team');
+  qa.check(qa.exact('Assists').length===1 && qa.exact('Assist +').length===0,'one Assists button, not one per card');
+  openAssist(qa,1,'empty assist socket');
   qa.check(qa.exact('Choose an assist: slot 1').length>0,'assist picker opens');
   // #53: team members are not listed; with every creature on the team the picker says so instead.
   qa.check(qa.lua1(`return ${p}.list.items and #${p}.list.items or 0`)===0,'team members are not offered as assists');
@@ -8195,7 +8202,7 @@ function tacticsScenario(ctx,uiScale) {
     for _,d in ipairs({"elwynn","westfall","deadmines","shadowfang"}) do p.dungeons[d]={unlocked=true,clears=1} end
     p.tutorial.drag=true; return a..","..b`).split(',').map(Number);
   const host=qa.lua1('return PuzzlesPeonsDB.profile.teams[1][1]');
-  qa.clickRegion(t+'.sockets[1]','assign first assist'); chooseAssist(qa,uids[0]);
+  openAssist(qa,1,'assign first assist'); chooseAssist(qa,uids[0]);
   qa.check(qa.lua1('return PuzzlesPeonsDB.profile.teamConfig[1].assists[1]')===uids[0],'assist committed to slot');
   qa.check(qa.containing('Using Mine Gems from Kobold Miner.').length>0,'detail names inherited skill and source');
   qa.check(qa.lua1(`return ${team}.detail.activeName:GetText()`)==='Active: Mine Gems    Cooldown 5','detail shows skill level plus inherited penalty');
@@ -8203,7 +8210,19 @@ function tacticsScenario(ctx,uiScale) {
   qa.hoverRegion(team+'.slots[1]');
   qa.check(qa.tip().includes('Active: Mine Gems (cooldown 5)'),'team card tooltip uses inherited cooldown');
   qa.check(qa.tip().includes('Using Mine Gems from Kobold Miner.'),'team card tooltip names the source'); qa.unhover();
-  qa.clickRegion(t+'.sockets[2]','assign second assist'); chooseAssist(qa,uids[1]);
+  // #110: the picker row shows the skill's effect, the line the Team detail's active shows; no hover needed.
+  openAssist(qa,2,'assign second assist');
+  const effect=qa.lua1(`for _,r in ipairs(${p}.list.cells) do if r:IsVisible() and r.option and r.option.uid==${uids[1]} then return r.effect:GetText() end end`);
+  qa.check(!!effect && effect===qa.lua1(`local e=PuzzlesPeonsDB.profile.collection[${uids[1]}]; return PP_NS.UI.Data.active(PP_NS.Creatures[e.key].active,e.skill).text`),`an assist row shows its skill's effect (${effect})`);
+  const worst=qa.lua1(`local r; for _,c in ipairs(${p}.list.cells) do if c:IsVisible() then r=c; break end end
+    local worst,key=0,""
+    for k,def in pairs(PP_NS.Creatures) do local a=def.active and PP_NS.UI.Data.active(def.active,1)
+      if a and a.text then r.effect:SetText(a.text); local h=PP_NS.Widgets.TextHeight(r.effect); if h>worst then worst,key=h,k end end end
+    ${p}:Refresh(); return worst..":"..key`);
+  qa.note(`longest assist effect: ${worst}`);
+  qa.check(Number(worst.split(':')[0])<=26,`every active's effect fits the row's two lines (${worst})`);
+  chooseAssist(qa,uids[1]);
+  qa.check(qa.lua1(`return ${t}.marks[1]:IsShown() and 1 or 0`)===1 && qa.lua1(`return ${t}.assist.slot==nil and ${t}.slot or 0`)===2,'the other slot with an assist shows its icon under the card');
   qa.check(qa.lua1('return PP_NS.Game.restrictedCheck(PuzzlesPeonsDB,"deadmines").met')===false,'healing equipped skill breaks no-healers');
   qa.lua1(`PP_NS.UI.Show("team",${uids[0]}); return 1`);
   qa.check(qa.exact('Assisting').length>0,'assisting creature is marked and cannot join');
@@ -8220,14 +8239,14 @@ function tacticsScenario(ctx,uiScale) {
   qa.clickRegion(team+'.tabs:TabOf(2)','copy into Team 2');
   qa.check(qa.lua1('return PuzzlesPeonsDB.profile.activeTeam')===2,'copied team selected');
   qa.check(qa.lua1('return PuzzlesPeonsDB.profile.teamConfig[2].assists[1]')===uids[0],'copy carries assist');
-  qa.clickRegion(t+'.sockets[1]','remove assist in copy'); qa.clickRegion(p+'.remove','Remove assist');
+  openAssist(qa,1,'remove assist in copy'); qa.clickRegion(p+'.remove','Remove assist');
   qa.check(qa.lua1('return PuzzlesPeonsDB.profile.teamConfig[1].assists[1]')===uids[0],'original assist preserved');
   qa.clickRegion(t+'.badge','clear copied badge'); qa.clickRegion(p+'.remove','No badge');
   qa.check(qa.lua1('return PuzzlesPeonsDB.profile.teamConfig[2].badge')==null,'badge can be removed');
   qa.clickRegion(team+'.tabs:TabOf(1)','switch back');
   qa.reload(cov); qa.open(); qa.mustClickText('Team');
   qa.check(qa.lua1('return PuzzlesPeonsDB.profile.teamConfig[1].badge')==='quick_start','choices survive reload');
-  qa.clickRegion(t+'.sockets[1]','reopen inherited choice'); chooseAssist(qa,uids[0]);
+  openAssist(qa,1,'reopen inherited choice'); chooseAssist(qa,uids[0]);
   qa.lua1('PP_NS.UI.Show("home"); return 1'); qa.startDungeon('elwynn');
   const S='PP_NS.Screens.battle._state()';
   qa.check(qa.lua1('return PuzzlesPeonsDB.run.team[1].active')==='mine_gems','run snapshots inherited active');
@@ -8249,7 +8268,7 @@ function tacticsScenario(ctx,uiScale) {
   qa.reload(cov); qa.open(); qa.check(viewBoard(qa)===modelBoard(qa),'reload retains inherited skill result');
   qa.check(qa.lua1('return PuzzlesPeonsDB.run.team[1].assist.uid')===uids[0],'reload retains assist snapshot');
   qa.lua1(`PP_NS.UI.Show("team",${host}); return 1`);
-  qa.clickRegion(t+'.sockets[1]','assist locked in run');
+  openAssist(qa,1,'assist locked in run');
   qa.check(qa.containing("You can't change the team during a run.").length>0,'assist run lock explained');
   qa.clickRegion(t+'.badge','badge in run'); qa.clickRegion(p+'.list.cells[1].button','locked badge in run');
   qa.check(qa.lua1('return PuzzlesPeonsDB.run.badge')==='quick_start','run badge remains unchanged');
@@ -8731,9 +8750,9 @@ function polish53Scenario(ctx, uiScale) {
   // 1. A fresh save: none of the late systems shows on Team, and the shop has no token rows.
   qa.mustClickText('Team');
   qa.check(states() === 'badges=false,upgrades=false,awaken=false,latents=false,assists=false,tomes=false', `a fresh save has every late system closed (${states()})`);
-  qa.check(qa.lua1(`return ${t}.sockets[1]:IsShown()`) === false && qa.lua1(`return ${t}.badge:IsShown()`) === false, 'no assist sockets and no badge button yet');
+  qa.check(qa.lua1(`return ${t}.assist:IsShown()`) === false && qa.lua1(`return ${t}.badge:IsShown()`) === false, 'no Assists button and no badge button yet');
   qa.check(qa.lua1(`return ${team}.upgrades:IsShown()`) === false && qa.lua1(`return ${team}.detail.latent:IsShown()`) === false, 'no Upgrades button and no latent strip yet');
-  qa.check(qa.exact('Assist +').length === 0 && qa.exact('No badge').length === 0 && qa.exact('Upgrades').length === 0, 'none of their labels is on screen');
+  qa.check(qa.exact('Assists').length === 0 && qa.exact('No badge').length === 0 && qa.exact('Upgrades').length === 0, 'none of their labels is on screen');
   qa.hoverSweep(); qa.unhover();
   qa.mustClickText('Recruit'); qa.mustClickText('Shop');
   qa.check(qa.lua1(`local n, tok = 0, false; for _, row in ipairs(PP_NS.UI.Data.shopItems()) do if row.key then n = n + 1 end; if row.key == "token_latent_hp" then tok = true end end return n .. (tok and " tokens" or " no tokens")`) === '11 no tokens'
@@ -8742,14 +8761,14 @@ function polish53Scenario(ctx, uiScale) {
   qa.lua1(`local p = PuzzlesPeonsDB.profile; p.dungeons.elwynn = { unlocked = true, clears = 1 }; p.medals.elwynn = { cleared = true }; p.tutorial.helperHint = true; return 1`);
   qa.mustClickText('Team');
   qa.check(qa.lua1(`return ${t}.badge:IsShown()`) === true && qa.exact('No badge').length > 0, 'the badge button shows once a badge is unlocked, reading No badge');
-  qa.check(qa.lua1(`return ${t}.sockets[1]:IsShown()`) === false && qa.lua1(`return ${team}.upgrades:IsShown()`) === false, 'the others stay closed');
+  qa.check(qa.lua1(`return ${t}.assist:IsShown()`) === false && qa.lua1(`return ${team}.upgrades:IsShown()`) === false, 'the others stay closed');
   qa.check(/^New: team badges/.test(hint()) && qa.lua1(`return ${team}.helperLine:IsShown()`) === false, `the badges hint shows in the helper line's place (${hint()})`);
   qa.clickRegion(`${team}.helperHint.dismiss`, 'Got it');
   qa.check(hint() === '' && qa.lua1('return PuzzlesPeonsDB.profile.tutorial.hint_badges') === true && qa.lua1('return PuzzlesPeonsDB.profile.tutorial.open_badges') === true, 'Got it hides the hint for good and the system stays open');
   // 3. A material, a token and the Westfall clear open the rest: the hints queue one at a time.
   qa.lua1(`local p = PuzzlesPeonsDB.profile; p.items.fire_essence = 1; p.items.latent_hp = 1; p.dungeons.westfall = { unlocked = true, clears = 1 }; PP_NS.UI.Refresh(); return 1`);
   qa.check(states() === 'badges=true,upgrades=true,awaken=false,latents=true,assists=true,tomes=false', `everything is open now (${states()})`);
-  qa.check(qa.lua1(`return ${team}.upgrades:IsShown() and ${team}.detail.latent:IsShown() and ${t}.sockets[1]:IsShown()`) === true, 'Upgrades, the latent strip and the sockets show');
+  qa.check(qa.lua1(`return ${team}.upgrades:IsShown() and ${team}.detail.latent:IsShown() and ${t}.assist:IsShown()`) === true, 'Upgrades, the latent strip and the Assists button show');
   const order = [];
   for (let k = 0; k < 4 && hint(); k++) { order.push((hint().match(/^New: ([A-Za-z ]+?)[.:]/) || [])[1]); qa.clickRegion(`${team}.helperHint.dismiss`, 'Got it ' + k); }
   qa.check(order.join('|') === 'Upgrades|latent slots|assists', `the hints come one at a time, in order (${order.join('|')})`);
@@ -8792,7 +8811,7 @@ function polish53Scenario(ctx, uiScale) {
   qa.lua1('PP_NS.Game.resetAccount(PuzzlesPeonsDB); PP_NS.UI.Refresh(); return 1');
   qa.esc(); qa.chooseStarter('murloc');
   qa.mustClickText('Team');
-  qa.check(states() === 'badges=false,upgrades=false,awaken=false,latents=false,assists=false,tomes=false' && qa.exact('Assist +').length === 0, `a reset account shows none of the late systems (${states()})`);
+  qa.check(states() === 'badges=false,upgrades=false,awaken=false,latents=false,assists=false,tomes=false' && qa.exact('Assists').length === 0, `a reset account shows none of the late systems (${states()})`);
   // 9. A save that already uses a system (an old save) opens it with its hint already seen.
   const old = ctx.make({ uiScale, seed: 5354 });
   old.chooseStarter('peon');
