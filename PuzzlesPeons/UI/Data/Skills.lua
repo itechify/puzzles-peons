@@ -182,14 +182,25 @@ function D.skillLines(leaderFs, helperFs, preview, lines, leaderMax)
     local suffix, works = D.affectsSuffix(preview.helper, preview.members)
     helperFs:SetText(head .. suffix)
     if works then helperShort = head .. works end
-  else
+  elseif D.helperNeverBorrowed() then
     helperFs:SetText(Theme.Paint("dim", "No helper yet. Borrow one for slot 6: its leader skill also applies."))
+  else
+    -- #103: after the first borrow the player knows slot 6. Between runs it is empty (a borrow lasts one run), and the
+    -- line would say "No helper yet" after every run.
+    helperFs:SetText("")
   end
   local leaderH = W.TextHeight(leaderFs, leaderMax or 3)
   leaderFs:SetHeight(max(LINE, leaderH))
   local room = max(1, lines - floor(leaderH / LINE + 0.5))
   if helperShort and W.TextHeight(helperFs) > room * LINE then helperFs:SetText(helperShort) end
   helperFs:SetHeight(W.TextHeight(helperFs, room))
+end
+
+-- #103: the player has never started a run with a borrowed helper (profile.tutorial.helperBorrowed, set by
+-- D.withRunHelper and UI-owned like the hint's flag).
+function D.helperNeverBorrowed()
+  local p = D.profile()
+  return not (p and type(p.tutorial) == "table" and p.tutorial.helperBorrowed == true)
 end
 
 D.HELPER_HINT = "Slot 6 holds a helper you borrow for each run. Its leader skill also applies."
