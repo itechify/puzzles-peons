@@ -3,6 +3,7 @@
 // Next line asking to train, and the helper question before a run), and a veteran at Rank 34 (three supply slots with
 // the "N more" tabs clear of Supplies, the While you were away page, then Home).
 // Usage (repo root): node tools/emulator/build.mjs && node tools/qa/shots_home81.mjs [outDir=_scratch/shots-home81]
+// #109: the team panel follows the Next line, and the contract is the one-line strip on top of it.
 import { launch } from './shots_harness.mjs';
 
 const base = process.argv[2] || '_scratch/shots-home81';
@@ -19,6 +20,9 @@ for (const scale of [1, 0.64]) {
     await h.unhover();
     const next = plain(await h.lua(`return ${H}.next.text:GetText()`));
     h.expect(next === 'Next: Northshire Valley, stage 1 of 4 in Elwynn Forest.', `the first Next line (${next})`);
+    // #109: the team panel follows the Next line (no hole between them); the spare height is under the team.
+    const gapNew = await h.lua(`local f = ${H}; return math.floor(f.next:GetBottom() - f.team:GetTop() + 0.5)`);
+    h.expect(gapNew >= 0 && gapNew <= 8, `the first Home's team panel sits right under the Next line (${gapNew} px)`);
     await h.shot('new-01-first-home', 250);
     await h.hover('PuzzlesPeonsFrame.nav.buttons.bounties');
     await h.shotScreen('new-02-bounties-locked-tip', 250);
@@ -57,6 +61,11 @@ for (const scale of [1, 0.64]) {
     await h.unhover();
     const mid = plain(await h.lua(`return ${H}.next.text:GetText()`));
     h.expect(/^Next: Train /.test(mid), `mid-game: the team is under Ragefire's level, so Train (${mid})`);
+    // #109: the contract is the team panel's header strip: on the panel, with its bar and Change, and no chip grid.
+    const strip = await h.lua(`local f = ${H}; local c = f.contract
+      return c:IsShown() and c.bar:IsShown() and c.change:IsShown() and math.abs(c:GetBottom() - f.team:GetTop()) < 1
+        and math.floor(c:GetHeight() + 0.5) <= 30 and f.team.awaken == nil`);
+    h.expect(strip === true, 'the contract strip sits on the team panel, 30 px, with its bar and Change');
     await h.shot('mid-01-home', 250);
     const cell = await h.lua(`for i, c in ipairs(${H}.list.cells) do if c:IsShown() and c.key == "ragefire" then return i end end return 0`);
     await h.click(`${H}.list.cells[${cell}].start`);

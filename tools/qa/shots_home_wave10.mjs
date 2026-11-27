@@ -64,6 +64,18 @@ for (const scale of [1, 0.64]) {
     h.expect(await h.lua(`return ${HS}.eventBanner.more:IsShown() and ${HS}.eventBanner.more:GetText()`) === '+1', `${tag}: the event banner shows +1`);
     const problems = await h.lua(LAYOUT);
     h.expect(problems === '', `${tag}: nothing overlaps or is cut off${problems ? '\n' + problems : ''}`);
+    // #109: Home is one stack (banners, list, Next line, contract strip, team): with every banner up it still ends
+    // above the nav strip, and nothing in it overlaps.
+    const stack = await h.lua(`local s = ${HS}; local out = {}
+      local parts = { "list", "next", "helperHint", "contract", "team" }
+      local navTop = PuzzlesPeonsFrame.nav:GetTop()
+      if s.team:GetBottom() < navTop - 0.5 then out[#out + 1] = "the team panel runs into the nav strip" end
+      for i = 1, #parts - 1 do
+        local a, b = s[parts[i]], s[parts[i + 1]]
+        if a:IsShown() and b:IsShown() and a:GetBottom() < b:GetTop() - 0.5 then out[#out + 1] = parts[i] .. " overlaps " .. parts[i + 1] end
+      end
+      return table.concat(out, "; ")`);
+    h.expect(stack === '', `${tag}: the stack fits above the nav strip${stack ? ' (' + stack + ')' : ''}`);
     await h.shot('home-01-three-banners', 250);
     for (const b of ['dailyBanner', 'eventBanner', 'tournamentBanner']) {
       await h.hover(`${HS}.${b}`);
