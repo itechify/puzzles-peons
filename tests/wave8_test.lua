@@ -140,7 +140,7 @@ end)
 
 T.test("wave 8 goals: the order table carries atCap after train, and replay before evolvePrep", function()
   T.eq(Goals.FIX_ORDER, { "evolveReady", "replay", "evolvePrep", "train", "atCap", "awaken" })
-  T.eq(Goals.ORDER, { "prepare", "evolve", "frontier", "spend", "daily", "medal", "grade", "contract", "collection" })
+  T.eq(Goals.ORDER, { "prepare", "evolve", "frontier", "forms", "spend", "daily", "heroic", "tournament", "medal", "grade", "contract", "collection" })
 end)
 
 ------------------------------------------------------------------------ Rested for a migrated save

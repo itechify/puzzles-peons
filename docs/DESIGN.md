@@ -190,6 +190,22 @@ old sentence ("your team is level 39 and The Troll Graveyard asks for level 41")
 to the stage's own level: a flat level-39 team on the Cathedral (2,820 XP a win) needs 35 wins to reach 41 and 18 to reach
 40, where the line goes back to the stage. The goal's choice of stage and the rule that shows it do not change.
 
+**After the chain (#99).** Once every chain dungeon's main stage is cleared (`Goals.chainDone`; the Proving Grounds is not
+part of the chain), three sources lead with things a finished player can do now. Each one checks the chain itself and
+goes quiet once obeyed. The order is prepare, evolve, frontier, **forms**, spend, daily, **heroic**, **tournament**, medal,
+grade, contract, collection.
+- **forms** (ahead of spend, whose limit break buried it): the cheapest evolution anywhere in the collection, the bench
+  too, into a form no collection entry has yet, when its level, trophy and gold are there now: "Evolve Defias Pillager into
+  Defias Overseer for 1,500 gold: a new form for your collection." A spare copy of an owned form is no goal. A click opens
+  Team with that creature selected.
+- **heroic**: the first Heroic in chain order the team is within a level of whose weekly Candle key (`heroic:<dungeon>`,
+  written when the win pays) is not written this week: "Heroic Elwynn Forest: win it this week for 2 Candles." Quiet
+  without a clock. A click starts the Heroic run, the helper question first.
+- **tournament**: the Ranking Tournament is open, the player has no score this week, and the active team (no helper)
+  meets this week's rule: "Ranking Tournament: your team fits this week's rule (No Fire). Play it for a grade and
+  Candles." In an open week: "any team may enter this week." A click opens the tournament panel. The source reads
+  `profile.tournament` and never creates it.
+
 Before wave 8, #83's curve left a new team at level 7 in front of Ragefire Chasm (recommended 9) and a Train level cost
 1,675 against 565 to 965 gold in hand: the wave 8 integration walkthrough lost Ragefire's last stage 10 times in a row,
 and nothing on Home said to replay. Wave 8's early curve ("Progression and rewards") brings the team to each early dungeon

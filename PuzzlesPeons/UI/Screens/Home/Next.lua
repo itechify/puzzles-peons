@@ -31,6 +31,9 @@ local GOAL_HINT = {
   plus = "Click to open the Team screen with it selected. Plus points are in Upgrades.",
   -- wave 8: the "behind" goal
   replay = "Click to start that stage.",
+  -- #99: after the chain
+  heroic = "Click to start the Heroic run.",
+  tournament = "Click to open the Ranking Tournament.",
 }
 
 -- A goal in fewer words, for when the line has room for one line only and the core's sentence needs two.
@@ -49,6 +52,9 @@ local function goalShort(goal)
   end
   if goal.kind == "evolve" and goal.key and goal.ready == false then
     return "Evolve " .. D.name(goal.key) .. " before " .. (goal.heroic and "Heroic runs" or D.dungeonName(goal.dungeon)) .. "."
+  end
+  if goal.kind == "evolve" and goal.key and goal.into then -- #99: a new form
+    return "Evolve " .. D.name(goal.key) .. " into " .. D.name(goal.into) .. "."
   end
   if goal.kind == "evolve" and goal.key then return D.name(goal.key) .. " can evolve! Open Team." end
   if goal.kind == "contract" and not goal.contract then return "Pick a recruitment contract." end
@@ -71,6 +77,9 @@ local function goalShort(goal)
     local _, stageName = D.stageOf and D.stageOf(goal.target, goal.stage)
         return "Clear " .. (stageName or D.dungeonName(goal.target)) .. "."
   end
+  -- #99
+  if goal.kind == "heroic" and goal.target then return "Win Heroic " .. D.dungeonName(goal.target) .. " this week." end
+  if goal.kind == "tournament" then return "Play this week's Ranking Tournament." end
   if goal.kind == "rank" and goal.target and goal.rank then
     return "Reach rank " .. goal.rank .. " in " .. D.dungeonName(goal.target) .. "."
   end
@@ -88,7 +97,8 @@ local function goalIcon(goal)
     if info and info.icon then return info.icon end
     return Theme.Icon("chest")
   end
-  if (goal.kind == "dungeon" or goal.kind == "rank" or goal.kind == "replay") and goal.target then
+  if goal.kind == "tournament" and D.tournamentIcon then return D.tournamentIcon() end -- #99
+  if (goal.kind == "dungeon" or goal.kind == "rank" or goal.kind == "replay" or goal.kind == "heroic") and goal.target then
     return D.dungeonIcon(D.dungeon(goal.target))
   end
   if goal.kind == "medal" and goal.medal then return D.medalIcon(goal.medal) end
@@ -196,6 +206,11 @@ local function addNextMethods(f)
     elseif goal.kind == "replay" and goal.target then
       -- Wave 8: the stage itself starts (the helper question first, when it is due), as its row's Start would.
       self:StartRun(goal.target, false, goal.stage or goal.target)
+    elseif goal.kind == "heroic" and goal.target then
+      -- #99: the Heroic run starts, the helper question first when it is due, as the card's Heroic Start would.
+      self:StartRun(goal.target, true)
+    elseif goal.kind == "tournament" then
+      if self.OpenTournament then self:OpenTournament() end
     elseif goal.kind == "dungeon" or goal.kind == "rank" then
       local row = self:Highlight(goal.target)
       if row then self.message:Say(goal.text, "gold") end

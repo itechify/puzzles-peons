@@ -134,3 +134,184 @@ T.test("replay count: one win left is said as one; no count when caps stop the t
     T.ok(g.text:find("asks for level 41", 1, true) ~= nil, g.text)
   end
 end)
+
+------------------------------------------------------------------------ after the chain
+
+-- Every chain dungeon cleared (main stage and lead-up stages) with its Cleared medal, so every Heroic is open. A team of
+-- five non-evolving level-50 creatures; no gold, no Candles, no Idols.
+local function finished(db)
+  local p = db.profile
+  for _, key in ipairs(ns.DungeonOrder) do
+    if not ns.Dungeons[key].ranked then
+      p.dungeons[key] = { unlocked = true, clears = 1 }
+      p.medals[key] = p.medals[key] or {}
+      p.medals[key].cleared = true
+    end
+  end
+  -- Every daily dungeon won once, so today's daily (whose first win pays a Candle) is not the goal.
+  for key in pairs(ns.Dungeons) do
+    if ns.Daily.isDaily(key) then p.dungeons[key] = { unlocked = true, clears = 1 } end
+  end
+  T.openStages(p)
+  bigTeam(p, 50)
+  teamAt(p, 50)
+  p.gold = 0
+  p.items.idol_of_awakening = nil
+  return p
+end
+
+-- A bench creature that evolves, at its evolve level, with its trophy when it needs one. Returns its uid.
+local function benchEvolver(p, key)
+  local uid = ns.Profile.recruit(p, key).uid
+  local e = p.collection[uid]
+  e.level = P.evolveLevel(key)
+  local c = ns.Creatures[key]
+  if c.evolveItem then p.items[c.evolveItem] = (p.items[c.evolveItem] or 0) + 1 end
+  return uid
+end
+
+-- The cheapest-to-evolve creatures that do not branch, cheapest first (ties by key).
+local function evolvers()
+  local list = {}
+  for key, c in pairs(ns.Creatures) do
+    if c.evolvesTo and not c.evolutionChoices and not c.limited and not c.retired and not c.evolveAtCap
+      and P.evolveLevel(key) <= (c.maxLevel or 1) then
+      list[#list + 1] = key
+    end
+  end
+  table.sort(list, function(a, b)
+    local ga, gb = ns.Creatures[a].evolveGold or 0, ns.Creatures[b].evolveGold or 0
+    if ga ~= gb then return ga < gb end
+    return a < b
+  end)
+  return list
+end
+
+T.test("after the chain: Goals.chainDone needs every chain main stage, not the Proving Grounds", function()
+  local db = newDb()
+  local p = finished(db)
+  T.eq(Goals.chainDone(p), true)
+  T.eq(Goals.context(db).done, true)
+  T.eq(Goals.context(db).frontier, nil)
+  p.dungeons.blackrock_depths.clears = 0
+  T.eq(Goals.chainDone(p), false)
+  T.eq(Goals.next(db, NOW).source, "frontier")
+end)
+
+T.test("after the chain: a new form, cheapest first, from the bench too; it clears once evolved", function()
+  local db = newDb()
+  local p = finished(db)
+  local list = evolvers()
+  local cheap, dear = list[1], list[#list]
+  local uDear = benchEvolver(p, dear)
+  local uCheap = benchEvolver(p, cheap)
+  p.gold = 1000000
+  local g = Goals.next(db, NOW)
+  T.eq(g.source, "forms")
+  T.eq({ g.kind, g.ready, g.target, g.key, g.into }, { "evolve", true, uCheap, cheap, ns.Creatures[cheap].evolvesTo })
+  local c = ns.Creatures[cheap]
+  T.ok(g.text:find("^Evolve " .. c.name:gsub("%p", "%%%0") .. " into ") ~= nil, g.text)
+  T.ok(g.text:find(": a new form for your collection.", 1, true) ~= nil, g.text)
+  -- Not while the chain has a frontier: the stage is the goal.
+  p.dungeons.blackrock_depths.clears = 0
+  T.eq(Goals.next(db, NOW).source, "frontier")
+  p.dungeons.blackrock_depths.clears = 1
+  -- Obeyed: the cheap one evolves, and the line moves on to the dear one.
+  T.eq(Game.evolve(db, uCheap), true)
+  g = Goals.next(db, NOW)
+  T.eq({ g.source, g.target }, { "forms", uDear })
+  -- A form already owned is no goal: a second copy of the cheap creature does not light it again.
+  T.eq(Game.evolve(db, uDear), true)
+  benchEvolver(p, cheap)
+  T.eq(Goals.next(db, NOW).source ~= "forms", true)
+  -- Not without the gold.
+  p.gold = 0
+  local again = benchEvolver(p, list[2])
+  T.ok(Goals.next(db, NOW).source ~= "forms" or Goals.next(db, NOW).target ~= again)
+end)
+
+T.test("after the chain: the next Heroic not won this week; a win's Candle key clears it until the reset", function()
+  local db = newDb()
+  local p = finished(db)
+  local g = Goals.next(db, NOW)
+  T.eq(g.source, "heroic")
+  T.eq({ g.kind, g.target }, { "heroic", "elwynn" })
+  T.eq(g.text, "Heroic Elwynn Forest: win it this week for 2 Candles.")
+  -- Without a clock the week is unknown: quiet.
+  T.ok(Goals.next(db, nil).source ~= "heroic")
+  -- The Candle a Heroic win pays (Game's commit: Economy "heroic", key "heroic:<dungeon>") moves the line on.
+  local evs = ns.Economy.earn(db, "heroic", "heroic:elwynn", NOW, { detail = "elwynn" })
+  T.ok(#evs > 0)
+  T.eq(Goals.next(db, NOW).target, "westfall")
+  -- A week later Elwynn's Heroic is a goal again.
+  T.eq(Goals.next(db, { now = NOW.now + 8 * 86400 }).target, "elwynn")
+  -- A Heroic more than a level above the team is skipped.
+  teamAt(p, 6)
+  T.eq(Goals.next(db, NOW).target ~= "westfall", true)
+end)
+
+-- Writes every Heroic's weekly key, as if each was won this week.
+local function allHeroics(db, now)
+  for _, key in ipairs(ns.DungeonOrder) do
+    if ns.Dungeons[key].heroic then ns.Economy.earn(db, "heroic", "heroic:" .. key, now, { detail = key }) end
+  end
+  db.profile.economy.balance = 0 -- the Candles they paid would make a draw the goal
+end
+
+-- The first week from NOW (scanning forward) whose rule passes test(rule), and its clock.
+local function weekWith(test)
+  local Tour = ns.Tournament
+  for k = 0, 60 do
+    local now = { now = NOW.now + k * 7 * 86400 }
+    local w = Tour.week({ profile = {} }, now)
+    local rule = Tour.build(w.id).rule
+    if test(rule) then return now, w, rule end
+  end
+end
+
+T.test("after the chain: the Ranking Tournament when the team meets this week's rule, until a score this week", function()
+  local Tour = ns.Tournament
+  local db = newDb()
+  local p = finished(db)
+  local members = ns.Run.members(p, ns.Profile.teamUids(p))
+  -- A ruled week the team breaks: no tournament goal.
+  local nowBad = weekWith(function(r) return r.id ~= "open" and not Tour.teamAllowed(r.id, members) end)
+  T.ok(nowBad ~= nil, "a week whose rule this team breaks")
+  allHeroics(db, nowBad)
+  T.ok(Goals.next(db, nowBad).source ~= "tournament")
+  -- A ruled week the team meets.
+  local now, w, rule = weekWith(function(r) return r.id ~= "open" and Tour.teamAllowed(r.id, members) end)
+  T.ok(now ~= nil, "a week whose rule this team meets")
+  allHeroics(db, now)
+  local g = Goals.next(db, now)
+  T.eq({ g.source, g.kind }, { "tournament", "tournament" })
+  T.eq(g.text, "Ranking Tournament: your team fits this week's rule (" .. rule.name .. "). Play it for a grade and Candles.")
+  -- A leader that breaks the rule: no tournament goal.
+  local breaker
+  local keys = {}
+  for key in pairs(ns.Creatures) do keys[#keys + 1] = key end
+  table.sort(keys)
+  for _, key in ipairs(keys) do
+    if not ns.Progression.RESTRICTIONS[rule.id]({ ns.Run.member({ key = key, level = 1 }) }) then breaker = key; break end
+  end
+  local lead = p.collection[p.teams[p.activeTeam][1]]
+  local keep = lead.key
+  lead.key = breaker
+  T.ok(Goals.next(db, now).source ~= "tournament")
+  lead.key = keep
+  -- An open week: any team.
+  local nowOpen, wOpen = weekWith(function(r) return r.id == "open" end)
+  allHeroics(db, nowOpen)
+  g = Goals.next(db, nowOpen)
+  T.eq(g.source, "tournament")
+  T.eq(g.text, "Ranking Tournament: any team may enter this week. Play it for a grade and Candles.")
+  -- A score this week ends it; last week's score does not.
+  p.tournament = { week = wOpen.id - 1, best = 900 }
+  T.eq(Goals.next(db, nowOpen).source, "tournament")
+  p.tournament = { week = wOpen.id, best = 900 }
+  T.ok(Goals.next(db, nowOpen).source ~= "tournament")
+  -- Reading the line never makes the record.
+  p.tournament = nil
+  Goals.next(db, nowOpen)
+  T.eq(p.tournament, nil)
+end)
