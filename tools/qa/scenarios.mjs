@@ -10654,6 +10654,13 @@ scenario('commendations', 'release single and bulk copies with protection and co
   const qa = ctx.make({ seed: 7474, serverTime: reset - 120 });
   qa.chooseStarter('kobold');
   const panel = `${TEAMS}.releasePanel`;
+  // #110: a starter squad has nothing spare: one line says so, with no list of Kept rows and no Bulk release.
+  qa.mustClickText('Team');
+  qa.clickRegion(`${TEAMS}.releaseButton`, 'open release with nothing spare');
+  qa.check(qa.containing('No spare copies yet. Duplicates from draws and drops show here.').length === 1
+    && qa.lua1(`local p = ${panel}; return (p.list:IsShown() or p.bulkButton:IsShown()) and 1 or 0`) === 0,
+    'nothing to release: one line, no list and no Bulk release');
+  qa.clickText('Done');
   const fixture = `local p = PuzzlesPeonsDB.profile; local add = PP_NS.Profile.addCreature
     PP_RELEASE = { single = add(p, "harvest_golem"), bulk1 = add(p, "hogger"), bulk2 = add(p, "hogger"),
       team = add(p, "harvest_golem"), helper = add(p, "harvest_golem"), last = add(p, "timber_wolf"),
@@ -10683,6 +10690,15 @@ scenario('commendations', 'release single and bulk copies with protection and co
   })) {
     qa.check(qa.lua1(`return ${item(key)}.reason`) === reason, `${key} is protected`);
   }
+  // #110: the copies that can go come first, then a "Kept (N)" line over the kept ones.
+  const order = qa.lua1(`local seen, bad, head, kept = false, false, nil, 0
+    for _, r in ipairs(${panel}.list.items) do
+      if r.head then head = r.head elseif r.reason then seen = true; kept = kept + 1 elseif seen then bad = true end
+    end
+    return (bad and "mixed" or "sorted") .. "|" .. tostring(head) .. "|" .. kept`);
+  const [sorted, head, kept] = order.split('|');
+  qa.check(sorted === 'sorted' && head === `Kept (${kept})` && Number(kept) >= 4, `releasable rows first, then the Kept line (${order})`);
+  qa.check(qa.lua1(`return ${panel}.list.items[1].reason == nil and 1 or 0`) === 1, 'the list opens on a row that can be released');
   const pick = (key) => {
     const index = qa.lua1(`for i, c in ipairs(${panel}.list.cells) do
       if c:IsVisible() and c.item.uid == PP_RELEASE.${key} then return i end end`);
