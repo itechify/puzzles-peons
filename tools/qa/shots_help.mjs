@@ -143,6 +143,7 @@ for (const scale of [1, 0.64]) {
       for _, k in ipairs({ "assists", "badges", "upgrades", "awaken", "latents", "tomes" }) do p.tutorial["open_" .. k] = true end
       for _, k in ipairs(PP_NS.Onboarding.ORDER) do p.tutorial["open_" .. k] = true end
       p.commendations = 10; p.adventurerRank.xp = PP_NS.Rank.threshold(60)
+      p.tutorial.finale = true -- #120: this save has seen the finale, so it does not open over Help
       return 1`);
     await h.lua(`PP_NS.UI.Show("home") PP_NS.UI.Show("help") return 1`);
     await h.adv(300);
