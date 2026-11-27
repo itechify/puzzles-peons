@@ -3863,7 +3863,7 @@ B, the elite with theme A, theme B again, and the boss with one add.
   Team (four bodies) is left out, because it would move every score of that week. One family was in #93's rotation and left
   it at the wave 10 merge (the lead's call): its weeks won an S grade 5% of the time against 13% in open weeks, since most
   teams lose most of their members to it. No Frost and No Shadow left at #95 for the same reason (below).
-- A run carries its week (`run.tournament = { week, rule }`). `Stages.ofRun` reinstalls that week's floors, so a run that
+- A run carries its week (`run.tournament = { week, rule, draw }`). `Stages.ofRun` reinstalls that week's floors, so a run that
   crosses the reset, or resumes after a `/reload` in the next week, plays and scores the dungeon it began.
 
 **The score** is `Ranked.parts`, the Proving Grounds' four parts unchanged: 40 a turn under 24, 80 a combo in the best move up to
@@ -3892,14 +3892,49 @@ per-sender rate limit. They follow the helper transport's rules (#39, #61; `Help
 transports, nothing in combat or under chat lockdown, throttled sends retried, and whispers only to and from WoW or Puzzles
 friends who are online.
 
-- Wire: `S:1:<week>:<score>:<extra>` (a best score; extra `c<n>` = Champion weeks, display only) and `Q:1:<week>` (please send
-  yours). Your score goes to the guild and to online friends when it changes and at login. A request goes out at login and
+- Wire: `S:<v>:<week>:<score>:<extra>` (a best score; extra `c<n>` = Champion weeks, display only) and `Q:<v>:<week>` (please
+  send yours). `<v>` is 1, or 2 from week 2972 (#101, below). Your score goes to the guild and to online friends when it changes and at login. A request goes out at login and
   when the panel opens (at most once a minute). A guildmate's request is answered after a short delay, a friend's by whisper.
 - What is read is checked like a helper record. The sender's name is display text only, one message a second per sender, own
   messages dropped, the week must be the receiver's, and the score a whole number from 0 to 2,400. The grade is never read from
   the wire. A lower score from someone already on the board is an old message and changes nothing. The board keeps 50 names,
   and once it is full a score below the lowest is not filed.
 - The board is saved (`profile.tournament.board`), so it survives a `/reload` and a relog, and it is cleared when the week rolls over.
+
+**The rule and boss draw from week 2972 (#101).** The first draw took the rule and the boss from each week's own seed, and
+neighbouring weeks' seeds sit close together. A week repeated the week before's rule 74% of the time (chance is 33%) and its
+boss 30% (7%). The coming year had 23 to 27 No Fire weeks of 52, six in a row from Dec 22 to Feb 2, and those weeks bar the
+all-Fire Kobold squad. From week 2972 (it starts Tuesday 2026-12-15 15:00 UTC; `Tournament.DRAW_FROM`, one constant) the rule
+and the boss come from shuffled blocks (`Tournament.drawn`):
+
+- The weeks from 2972 split into blocks of three for the rules and fifteen for the bosses. Each block is a shuffle of the whole
+  list from the block's own seed, so each rule takes exactly one week in three and each boss one week in fifteen. When a block
+  would open with the entry the block before ends on, its first two swap. The swap never moves a block's last entry, so a week
+  needs only its own block's seed and the one before's; nothing walks from 2972. Block 0 checks against week 2971's first draw.
+- The themes, elite and boss add still come from the week's own seed, so only the rule and the boss change.
+- Over 520 weeks no rule or boss repeats the week before's, and each rule takes 33%. No Fire is never two weeks in a row.
+
+**Mixed versions (#101).** Every client derives the week's dungeon from the week number, so guildmates agree only if they run
+the same draw. The plan is a cutover week plus the wire version:
+- Before week 2972 the new build makes the first draw exactly (`tests/tournament_draw_test.lua` runs a frozen copy of the old
+  code beside the new one over the 520 weeks before it). Old and new clients build the same dungeon and send `S:1`/`Q:1`, so
+  their boards are shared as before.
+- From week 2972 a message carries version 2 (`Tournament.wireVersion(week)`). An old client reads version 1 only, so it drops
+  every new client's message for those weeks. A new client drops a version 1 message for those weeks, since its sender
+  played the old draw's dungeon. Old and new clients keep separate boards from then on, and no board mixes scores from two
+  dungeons. The format is unchanged apart from the number, so the old client's own version check is what keeps it out.
+- A save from an old client can hold a week from 2972 on: its best and board were scored in the old draw's dungeon. New records
+  carry `draw = 2` (`profile.tournament.draw`, optional, no save bump). Load repair drops the best, grade and board of a record
+  without it for such a week. The grades it paid stay paid, so nothing pays twice, and it is never sent. A run started by an
+  old client in such a week (`run.tournament` without `draw`) finishes but is not scored ("not scored. The addon updated
+  during this run").
+- Moving the cutover means changing `DRAW_FROM`. The test pins it to 2972, so a move has to update the test too.
+
+**When the team breaks the rule (#101).** The panel adds a row under the rule line: "Needs: no Fire creature, helper
+included." and a button. If a saved team meets the rule with the same helper, the button reads "Use Team 2" and switches to it
+(`D.switchTeam`). If no saved team meets it, "Build a team" opens Team. If only the borrowed helper breaks the rule, "Change
+helper" opens the helper list. The row pushes the grade chips and the board down, and the board then shows five rows instead
+of six. During a run the row is hidden, since teams cannot change.
 
 **The week's end.** The first look in a new week (Home, a heard score, or a Start) closes the old week: your place on its board
 (one plus the scores above yours) and, with at least five scores on it (yours included) and first place (a tie counts), a

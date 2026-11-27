@@ -79,7 +79,7 @@ local function meName()
 end
 
 -- The card and the panel: nil without a clock or a starter, or before the tournament opens.
--- { week, left, leftText, title, themes = { names }, boss, elite, rule = { id, name, text }, allowed, offenders (names),
+-- { week, left, leftText, title, themes = { names }, boss, elite, rule = { id, name, text }, allowed, offenders (names), fix,
 --   best, grade, parts, wins, place, of, rows (the board, best first), champion, titled, last, grades = { { id, min,
 --   prize, paid } }, open, shown }
 function D.tournamentInfo(clock)
@@ -103,11 +103,13 @@ function D.tournamentInfo(clock)
     best = t.best, grade = t.grade, parts = t.parts, wins = t.wins or 0, champion = t.champion, titled = t.titled,
     last = t.last, open = true, shown = true, icon = ns.Dungeons.tournament.art.icon,
   }
-  local members = ns.Run.teamMembers(p, nil, D.pickedHelperRecord and D.pickedHelperRecord() or nil)
+  local helper = D.pickedHelperRecord and D.pickedHelperRecord() or nil
+  local members = ns.Run.teamMembers(p, nil, helper)
   local ok, offenders = Tour.teamAllowed(built.rule.id, members)
   out.allowed = ok and true or false
   out.offenders = {}
   for _, m in ipairs(offenders or {}) do out.offenders[#out.offenders + 1] = D.name and D.name(m.key) or m.key end
+  if not ok then out.fix = D.tournamentFix(p, built.rule, offenders, helper) end -- #101
   out.rows, out.place, out.of = Tour.standings(p, meName())
   out.grades = {}
   for _, g in ipairs(ns.TournamentGrades) do
@@ -115,6 +117,30 @@ function D.tournamentInfo(clock)
       paid = type(t.claimed) == "table" and t.claimed[g.id] == true or false }
   end
   return out
+end
+
+-- #101: the way forward when the active team breaks the week's rule: { need (the rule in one line), action, team, name }.
+-- action: "team" (a saved team meets the rule with the same helper: use it), "helper" (only the borrowed helper breaks
+-- it: pick another), "build" (no saved team meets it: open Team). nil during a run, when no team can change.
+function D.tournamentFix(p, rule, offenders, helper)
+  if D.run() then return nil end
+  local fix = { need = rule.need or rule.text }
+  local own = 0
+  for _, m in ipairs(offenders or {}) do
+    if not m.helper then own = own + 1 end
+  end
+  if own == 0 and #(offenders or {}) > 0 then
+    fix.action = "helper"
+    return fix
+  end
+  for _, t in ipairs(D.teams and D.teams() or {}) do
+    if not t.empty and not t.active and ns.Tournament.teamAllowed(rule.id, ns.Run.teamMembers(p, t.index, helper)) then
+      fix.action, fix.team, fix.name = "team", t.index, t.name
+      return fix
+    end
+  end
+  fix.action = "build"
+  return fix
 end
 
 -- The card's second line: "Best A 1,888, 2nd of 6" | "No score yet" and the rule.
@@ -178,6 +204,7 @@ function D.tournamentUnscored(r)
   if not tr or tr.score then return nil end
   if tr.continued then return "Tournament: a run that used a continue is not scored." end
   if tr.late then return "Tournament: that week ended before this run did, so it is not scored." end
+  if tr.redrawn then return "Tournament: not scored. The addon updated during this run." end -- #101
   return nil
 end
 
