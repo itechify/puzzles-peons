@@ -178,6 +178,7 @@ function D.tournamentUnscored(r)
   if not tr or tr.score then return nil end
   if tr.continued then return "Tournament: a run that used a continue is not scored." end
   if tr.late then return "Tournament: that week ended before this run did, so it is not scored." end
+  if tr.redrawn then return "Tournament: not scored. The addon updated during this run." end -- #101
   return nil
 end
 

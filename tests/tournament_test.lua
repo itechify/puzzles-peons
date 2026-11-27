@@ -170,7 +170,7 @@ T.test("a run: reshaped enemies that never recruit, scored on the Proving Ground
   local week = Tour.week(nil, START).id
   local rule = Tour.build(week).rule.id
   local run = assert(Game.startRun(db, "tournament", 7, { now = START }))
-  T.eq(run.tournament, { week = week, rule = rule })
+  T.eq(run.tournament, { week = week, rule = rule, draw = Tour.DRAW }) -- #101: the draw rides along
   T.eq(run.floors, 5)
   local shape = ns.TournamentShape[1]
   local total = 0

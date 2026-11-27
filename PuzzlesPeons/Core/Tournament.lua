@@ -8,8 +8,9 @@ local ADDON, ns = ...
 -- a client without a reset hint lands on the same number as long as its region's reset is within three and a half days of
 -- Tuesday 15:00 UTC (every region's is). The number goes on the wire and into every seed and key with fmtInt.
 --
--- The dungeon. Tournament.build(week) draws the week's dungeon from a seed made from the week number alone: two trash
--- themes, an elite, a boss and a team rule. Five floors every week. Every enemy is reshaped as it spawns
+-- The dungeon. Tournament.build(week) draws the week's dungeon from the week number alone: two trash themes, an elite, a
+-- boss and a team rule. Five floors every week. From week DRAW_FROM on (#101) the rule and the boss come from shuffled
+-- blocks, so neither repeats the week before's; the wire's version keeps clients with the older draw apart. Every enemy is reshaped as it spawns
 -- (Tournament.shape, called by Run.scaledEnemy) to its floor's strength in ns.TournamentShape, keeping its share of its
 -- pool's average, so every week scores on the same scale; and it never recruits. The single dungeon entry
 -- ns.Dungeons.tournament has its floors rebuilt in place for the week being played (Tournament.install): Game.startRun
@@ -39,7 +40,7 @@ local ADDON, ns = ...
 -- included) and first place (a tie counts), the top bonus in gold and Commendations, never Candles. Once per week: the
 -- settled week is profile.tournament.last.
 --
--- profile.tournament = { week, best, parts, turns, grade, wins, claimed = { [grade] = true }, candled = { [grade] = true },
+-- profile.tournament = { week, draw, best, parts, turns, grade, wins, claimed = { [grade] = true }, candled = { [grade] = true },
 --   titled, champion, board = { [norm] = { name, score, champ, at, via } }, last = { week, score, grade, place, of, bonus,
 --   gold, commendations } }
 
@@ -106,11 +107,21 @@ Tournament.rule = rule
 
 local built = {}
 
--- The week's dungeon, the same for every player: { week, themes = { a, b } (pool entries), elite, boss, rule (its entry),
--- floors (five floor specs) }. Cached.
-function Tournament.build(week)
+-- #101: from week DRAW_FROM on, the rule and the boss come from shuffled blocks (Tournament.drawn below) instead of the
+-- week's own draw, which repeated the week before's rule 74% of the time. Every week before DRAW_FROM keeps the first
+-- draw exactly, so old and new clients agree on those weeks; from DRAW_FROM on they disagree, and the wire keeps them
+-- apart (Tournament.wireVersion). DRAW_FROM is the week that starts Tuesday 2026-12-15 15:00 UTC.
+Tournament.DRAW_FROM = 2972
+Tournament.DRAW = 2 -- the draw this build makes; stamped on profile.tournament and on a tournament run
+
+-- Which draw a week uses: 1 (the week's own draw) or 2 (the blocks).
+function Tournament.drawOf(week)
   week = whole(week) or 0
-  if built[week] then return built[week] end
+  return week >= Tournament.DRAW_FROM and 2 or 1
+end
+
+-- The first draw (#93): everything from the week's own seed. Not cached.
+local function firstDraw(week)
   local rng = ns.RNG.new(ns.RNG.seedFrom("tournament", fmtInt(week)))
   -- Neighbouring weeks' seeds sit close together, and so do their first draws: a few draws spread them apart.
   for _ = 1, 4 do rng:nextRaw() end
@@ -124,15 +135,84 @@ function Tournament.build(week)
   local r = ns.TournamentRules[rng:int(1, #ns.TournamentRules)]
   local add = (rng:int(1, 2) == 1 and a or b).pool
   add = add[rng:int(1, #add)]
+  return { a = a, b = b, elite = elite, boss = boss, rule = r, add = add }
+end
+
+local function indexOf(list, v)
+  for i, x in ipairs(list) do
+    if x == v then return i end
+  end
+  return 1
+end
+
+local raw, orders = {}, {}
+
+-- Block k's shuffle of a list's indexes, from the block's own seed.
+local function rawOrder(tag, list, k)
+  local id = tag .. ":" .. fmtInt(k)
+  if raw[id] then return raw[id] end
+  local rng = ns.RNG.new(ns.RNG.seedFrom("tournament-" .. tag, fmtInt(k)))
+  for _ = 1, 4 do rng:nextRaw() end
+  local order = {}
+  for i = 1, #list do order[i] = i end
+  rng:shuffle(order)
+  raw[id] = order
+  return order
+end
+
+-- Block k of a list (0 = the block that starts at DRAW_FROM): its shuffle, with the first two swapped when the first is
+-- the one the block before ends on. With three entries or more the swap never moves the last one, so a block depends
+-- only on its own seed and the block before's, never on a walk from DRAW_FROM.
+local function blockOrder(tag, list, k)
+  local id = tag .. ":" .. fmtInt(k)
+  if orders[id] then return orders[id] end
+  local order = {}
+  for i, v in ipairs(rawOrder(tag, list, k)) do order[i] = v end
+  local before
+  if k == 0 then
+    -- The week before DRAW_FROM: its first draw.
+    local first = firstDraw(Tournament.DRAW_FROM - 1)
+    before = indexOf(list, tag == "rules" and first.rule or first.boss)
+  elseif #list >= 3 then
+    before = rawOrder(tag, list, k - 1)[#list]
+  else
+    before = blockOrder(tag, list, k - 1)[#list]
+  end
+  if order[1] == before and #order > 1 then order[1], order[2] = order[2], order[1] end
+  orders[id] = order
+  return order
+end
+
+-- A week's rule and boss under the blocks (DRAW_FROM on): each rule once in every three weeks, each boss once in every
+-- fifteen, and never the week before's. rule entry, boss key.
+function Tournament.drawn(week)
+  local n = (whole(week) or 0) - Tournament.DRAW_FROM
+  if n < 0 then return nil end
+  local rules, bosses = ns.TournamentRules, ns.TournamentBosses
+  local rk, bk = floor(n / #rules), floor(n / #bosses)
+  local r = rules[blockOrder("rules", rules, rk)[n - rk * #rules + 1]]
+  local boss = bosses[blockOrder("bosses", bosses, bk)[n - bk * #bosses + 1]]
+  return r, boss
+end
+
+-- The week's dungeon, the same for every player with this build: { week, draw, themes = { a, b } (pool entries), elite,
+-- boss, rule (its entry), floors (five floor specs) }. Cached.
+function Tournament.build(week)
+  week = whole(week) or 0
+  if built[week] then return built[week] end
+  local d = firstDraw(week)
+  local draw = Tournament.drawOf(week)
+  if draw == 2 then d.rule, d.boss = Tournament.drawn(week) end
+  local a, b = d.a, d.b
   local shape = ns.TournamentShape
   local floors = {
     { pool = a.pool, count = shape[1].count },
     { pool = b.pool, count = shape[2].count },
-    { elite = elite, pool = a.pool, count = shape[3].count },
+    { elite = d.elite, pool = a.pool, count = shape[3].count },
     { pool = b.pool, count = shape[4].count },
-    { boss = boss, adds = { add } },
+    { boss = d.boss, adds = { d.add } },
   }
-  local w = { week = week, themes = { a, b }, elite = elite, boss = boss, rule = r, floors = floors }
+  local w = { week = week, draw = draw, themes = { a, b }, elite = d.elite, boss = d.boss, rule = d.rule, floors = floors }
   built[week] = w
   return w
 end
@@ -253,10 +333,17 @@ function Tournament.teamAllowed(ruleId, members)
   return false, offenders
 end
 
--- What a run carries from its start.
+-- What a run carries from its start. draw (#101): the draw that built its dungeon (Tournament.DRAW).
 function Tournament.stamp(week)
   local w = Tournament.build(week)
-  return { week = week, rule = w.rule.id }
+  return { week = week, rule = w.rule.id, draw = Tournament.DRAW }
+end
+
+-- #101: was this record (profile.tournament or run.tournament) made for the dungeon this build gives its week? A record
+-- from a client without the blocks, for a week from DRAW_FROM on, was made for another dungeon.
+function Tournament.sameDraw(rec, week)
+  if Tournament.drawOf(week) == 1 then return true end
+  return type(rec) == "table" and rec.draw == Tournament.DRAW
 end
 
 ------------------------------------------------------------------------ grades
@@ -280,7 +367,7 @@ end
 ------------------------------------------------------------------------ the profile record
 
 local function fresh(week, keep)
-  return { week = week, claimed = {}, candled = {}, board = {}, wins = 0,
+  return { week = week, draw = Tournament.DRAW, claimed = {}, candled = {}, board = {}, wins = 0,
     champion = keep and keep.champion or nil, last = keep and keep.last or nil }
 end
 
@@ -354,7 +441,7 @@ end
 -- Scores a tournament victory and pays its grade prizes. Called by Game.finishRun inside the claimed guard.
 -- stats = { turns, bestCombo, totalDamage, hp, maxHp, continues }. Returns result, currency events:
 -- result = { week, score, parts, grade, best (a new best this week), bestScore, bestGrade, prizes = { { grade,
---   commendations, candles } }, commendations, candles, champion (the title won now), continued, late }.
+--   commendations, candles } }, commendations, candles, champion (the title won now), continued, late, redrawn }.
 function Tournament.record(db, run, stats, clock)
   local p = db.profile
   local week = Tournament.ofRun(run)
@@ -363,6 +450,10 @@ function Tournament.record(db, run, stats, clock)
   local res = { week = week }
   if (tonumber(stats and stats.continues) or 0) > 0 then
     res.continued = true
+    return res, events
+  end
+  if not Tournament.sameDraw(run.tournament, week) then
+    res.redrawn = true -- #101: begun before the addon updated, in another dungeon than this build's for its week
     return res, events
   end
   local t = p.tournament
@@ -504,9 +595,16 @@ end
 
 ------------------------------------------------------------------------ the wire
 
-Tournament.VERSION = 1
+-- #101: a message's version is its week's draw (Tournament.wireVersion): 1 before DRAW_FROM, 2 from it on. A client
+-- without the blocks reads version 1 only, so it drops every message about a week it would build differently, and this
+-- build drops a version 1 message about such a week. So a board only ever holds scores from one dungeon.
+Tournament.VERSION = 2 -- the highest version this build reads
 Tournament.MAX_LEN = 240
 Tournament.EXTRA_MAX = 40
+
+function Tournament.wireVersion(week)
+  return Tournament.drawOf(week)
+end
 
 -- "S:<version>:<week>:<score>:<extra>": a best score. extra: comma-separated parts, "c<n>" = champion weeks (display only).
 function Tournament.encodeScore(week, score, champ)
@@ -514,31 +612,34 @@ function Tournament.encodeScore(week, score, champ)
   if not week or not score or score < 0 or score > Tournament.MAX_SCORE then return nil end
   champ = whole(champ)
   local extra = (champ and champ > 0) and string.format("c%d", math.min(Tournament.CHAMP_MAX, champ)) or ""
-  return string.format("S:%d:%s:%s:%s", Tournament.VERSION, fmtInt(week), fmtInt(score), extra)
+  return string.format("S:%d:%s:%s:%s", Tournament.wireVersion(week), fmtInt(week), fmtInt(score), extra)
 end
 
 -- "Q:<version>:<week>": please send your score for this week.
 function Tournament.encodeRequest(week)
   week = whole(week)
   if not week then return nil end
-  return string.format("Q:%d:%s", Tournament.VERSION, fmtInt(week))
+  return string.format("Q:%d:%s", Tournament.wireVersion(week), fmtInt(week))
 end
 
 -- Reads one message. Returns "score", { week, score, champ }  |  "request", { week }  |  nil, reason.
--- Reasons: notString, tooLong, malformed, version, badScore.
+-- Reasons: notString, tooLong, malformed, version (a version this build does not read, or not its week's), badScore.
 function Tournament.decode(text)
   if type(text) ~= "string" then return nil, "notString" end
   if #text > Tournament.MAX_LEN then return nil, "tooLong" end
   local kind, ver, rest = text:match("^([SQ]):(%d%d?%d?):(.*)$")
   if not kind then return nil, "malformed" end
-  if tonumber(ver) ~= Tournament.VERSION then return nil, "version" end
+  ver = tonumber(ver)
+  if ver < 1 or ver > Tournament.VERSION then return nil, "version" end
   if kind == "Q" then
     local week = rest:match("^(%d%d?%d?%d?%d?%d?)$")
     if not week then return nil, "malformed" end
+    if ver ~= Tournament.wireVersion(tonumber(week)) then return nil, "version" end
     return "request", { week = tonumber(week) }
   end
   local week, score, extra = rest:match("^(%d%d?%d?%d?%d?%d?):(%d%d?%d?%d?):?([%w_,%.%-]*)$")
   if not week or #extra > Tournament.EXTRA_MAX then return nil, "malformed" end
+  if ver ~= Tournament.wireVersion(tonumber(week)) then return nil, "version" end
   score = tonumber(score)
   if score > Tournament.MAX_SCORE then return nil, "badScore" end
   local champ
@@ -553,6 +654,7 @@ end
 function Tournament.encodeOwn(p, week)
   local t = type(p) == "table" and p.tournament or nil
   if type(t) ~= "table" or whole(t.week) ~= whole(week) or t.best == nil then return nil end
+  if not Tournament.sameDraw(t, week) then return nil end -- #101: repair strips such a score; never send one
   return Tournament.encodeScore(week, t.best, t.champion)
 end
 
@@ -568,12 +670,15 @@ end
 
 -- Cleans profile.tournament: whole numbers in range, grade ids, and a board of valid entries (at most BOARD_MAX, the
 -- best kept). nil for anything that is not a table.
+-- #101: a record saved by a client without the blocks, for a week from DRAW_FROM on, was scored in another dungeon: its
+-- best and its board go (the grades it paid stay paid, so nothing pays twice), and the record is this draw's from now on.
 function Tournament.repair(t)
   if type(t) ~= "table" then return nil end
   local week = whole(t.week)
   if not week then return nil end
   local out = fresh(week)
-  local best = whole(t.best)
+  local same = Tournament.sameDraw(t, week)
+  local best = same and whole(t.best) or nil
   if best and best >= 0 and best <= Tournament.MAX_SCORE then
     out.best = best
     local g = Tournament.gradeFor(best)
@@ -591,7 +696,7 @@ function Tournament.repair(t)
   local champ = whole(t.champion)
   out.champion = (champ and champ > 0) and math.min(Tournament.CHAMP_MAX, champ) or nil
   local entries = {}
-  for norm, e in pairs(type(t.board) == "table" and t.board or {}) do
+  for norm, e in pairs((same and type(t.board) == "table") and t.board or {}) do
     local key = type(norm) == "string" and normName(norm) or nil
     local score = type(e) == "table" and whole(e.score) or nil
     if key and key == norm and score and score >= 0 and score <= Tournament.MAX_SCORE then
