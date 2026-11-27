@@ -94,6 +94,34 @@ Known (wave 11):
   - the corrected rotation left a Kobold run unable to clear Maraudon in 45 hours.
   The write-up points at a catch-up for a team that keeps losing a main stage.
 
+UI pass (#108 to #112, 2026-11-27), from the UX audit (`docs/research/critiques/2026-11-27-ui-audit.md`):
+- **Home (#108, #109).**
+  - One red button per view: the card or stage the Next line points at, else the frontier card. Replay and the rest use the default style.
+  - A card shows its Restricted line only when a saved team meets the rule, and the locked line is grey.
+  - The contract is a strip on top of the team panel, and the awakening chips left Home.
+  - A finished save opens on the Next line's dungeon or the endgame cards.
+  - A Next line click says which button to press, and its target keeps a steady gold rim.
+  - The tournament panel has Back alone and a full-size Start, or the fix button when the team breaks the rule.
+- **Team (#110).**
+  - At the cap Train becomes "Limit break". Evolve hides with no further form, and Set as leader hides on the leader.
+  - The bulk Train buttons show only when gold covers them.
+  - Release lists the releasable copies first.
+  - The latent strip reads "Latents 0/6", and its panel says how to put a token in.
+  - One Assists button for the selected slot, and the picker shows each skill's effect.
+- **Notices (#111).**
+  - Toasts wait while the away page or the Ledger is open.
+  - Results no longer repeats its Candles in a toast.
+  - Battle supplies show their count.
+- **Words (#112).**
+  - The grey `dim` colour is lighter (0.74, 0.70, 0.62).
+  - "material" everywhere in place of "essence".
+  - Feats lists the unearned ones first.
+- **The board watchdog (#115)** is below.
+
+Known (UI pass):
+- **The first Home** keeps about 130 px of empty space above the nav bar. #109 moved it there from the middle.
+- **Three old screenshot sets fail on main as well:** `shots_wave8` (its limit-break goal text), `shots_review` (a renamed frame) and `shots_candles` (an eval). They need their own fix.
+- **Not done (F3, "fold the Dungeons section on a finished save"):** the late-game QA bot plays the chain cards from that list.
 #55 (2026-11-22): the Candle draw is Gizzik's Prize-o-Matic, a crank machine with a capsule show (art by `tools/art/make_prize.py`). Its five new
 sounds have not been heard; see `docs/CLIENT_CHECKS.md`.
 
