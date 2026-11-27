@@ -156,7 +156,8 @@ One goal on Home, from one ordered table (`Core/Goals.lua`, `Goals.ORDER`). The 
 4. **spend**: Candles enough for a draw, Idols with a locked awakening on the team, or a limit break the team can pay
    for now (wave 8). Plus points never show here: they have room for a long time and would bury the medals and the contract.
 5. **daily**: today's daily is open and its first win, a Candle, is still to come.
-6. **medal**, 7. **grade** (the Proving Grounds' next rank), 8. **contract**, 9. **collection**.
+6. **medal**, 7. **grade** (the Proving Grounds' next grade; #99: the line says "reach grade A", the word the tournament
+   uses), 8. **contract**, 9. **collection**. #99 adds forms, heroic, tournament and build after the chain (below).
 
 While the chain has a frontier, 4 to 9 never show: the line is the stage, with one exception, the behind goal.
 
@@ -179,6 +180,45 @@ Gnomeregan's main stage, which opens nothing new, so #81's frontier (the stage, 
 nothing there and the line shows a medal. The model applies the rule to its own chain stage. Up to 10 more left the chain after
 a loss (the model waits half a level, the line says the stage), and 124 to 221 came after the chain was done. #86 extends
 the Next line's frontier to the final main stage, so Uldaman gets the same level and replay advice as the other dungeons.
+
+**How many wins are left (#99).** The behind goal says how far the climb is: "Next: Replay Scarlet Cathedral for XP: about
+18 more wins until The Troll Graveyard (level 41)." The count (`Goals.winsLeft`) is the replays the line itself will ask for:
+wins until the team's rounded average is a level under the stage (where `Goals.farBehind` lets go), each paying the repeat XP
+of the stage `Goals.replayStage` names at the team's level then, so a better stage opening on the way is counted too. It
+runs on a copy of each member's level, XP and cap. Base XP only: Rested XP and a Train level bought from the replays' gold
+can make it fewer, hence "about". When caps keep the average short within `Goals.WINS_MAX` (300) wins, the goal keeps the
+old sentence ("your team is level 39 and The Troll Graveyard asks for level 41"). The count is what the line asks, not wins
+to the stage's own level: a flat level-39 team on the Cathedral (2,820 XP a win) needs 35 wins to reach 41 and 18 to reach
+40, where the line goes back to the stage. The goal's choice of stage and the rule that shows it do not change.
+
+**After the chain (#99).** Once every chain dungeon's main stage is cleared (`Goals.chainDone`; the Proving Grounds is not
+part of the chain), three sources lead with things a finished player can do now. Each one checks the chain itself and
+goes quiet once obeyed. The order is prepare, evolve, frontier, **forms**, spend, daily, **heroic**, **tournament**, medal,
+grade, contract, collection.
+- **forms** (ahead of spend, whose limit break buried it): the cheapest evolution anywhere in the collection, the bench
+  too, into a form no collection entry has yet, when its level, trophy and gold are there now: "Evolve Defias Pillager into
+  Defias Overseer for 1,500 gold: a new form." (The trophy, when one is needed, is in the bag already.) A spare copy of an owned form is no goal. A click opens
+  Team with that creature selected.
+- **heroic**: the first Heroic in chain order the team is within a level of whose weekly Candle key (`heroic:<dungeon>`,
+  written when the win pays) is not written this week: "Heroic Elwynn Forest: win it this week for 2 Candles." Quiet
+  without a clock. A click starts the Heroic run, the helper question first.
+- **tournament**: the Ranking Tournament is open, the player has no score this week, and the active team (no helper)
+  meets this week's rule: "Ranking Tournament: your team fits this week's rule (No Fire). Play it for a grade and
+  Candles." In an open week: "any team may enter this week." A click opens the tournament panel. The source reads
+  `profile.tournament` and never creates it.
+- **medal**, after the chain: a Restricted medal is a goal only when a saved team meets its rule (`Goals.restrictedTeam`,
+  `Game.restrictedCheck` without a helper, the active team first). When that team is not the active one the line names it:
+  "... Team 3 qualifies." Swift medals are said as before.
+- **build** (after grade, before the contract, which always has something to say): the first Restricted medal no saved
+  team meets, as the team to build: "Build a team with no Fire creatures for the Restricted medal in Elwynn Forest." A
+  click lights the medal, whose tooltip says which teams qualify.
+Before the chain is done, medal behaves as it always did and build is quiet.
+
+**Short forms (#99).** A late save fills Home, so the Next line usually has one line and shows its short form (the tooltip
+keeps the full sentence). The short forms keep what #99 adds: "Replay Scarlet Cathedral: about 33 more wins." ("for XP"
+makes way for the count), "Elwynn Forest medal Restricted: Team 4 qualifies.", "Build a team for the Restricted medal in
+Elwynn Forest.", "Evolve Kobold Miner: a new form.", "Win Heroic Scarlet Armory this week.", "Play this week's Ranking
+Tournament." The longest of each fits one line (`endgame99`).
 
 Before wave 8, #83's curve left a new team at level 7 in front of Ragefire Chasm (recommended 9) and a Train level cost
 1,675 against 565 to 965 gold in hand: the wave 8 integration walkthrough lost Ragefire's last stage 10 times in a row,

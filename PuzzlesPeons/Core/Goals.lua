@@ -20,17 +20,23 @@ local ADDON, ns = ...
 --                 Quiet when nothing helps.
 --   2. evolve     a creature on the team can evolve now (a bench creature never is a goal).
 --   3. frontier   the next stage of an open dungeon, or the dungeon to clear to open the next.
---   4. spend      something unspent that can be spent now: Candles for a draw, Idols with a locked awakening on the team,
+--   4. forms      #99, after the chain only: the cheapest evolution anywhere in the collection into a form not owned yet,
+--                 when it can be paid now.
+--   5. spend      something unspent that can be spent now: Candles for a draw, Idols with a locked awakening on the team,
 --                 a limit break the team can pay for (wave 8; never plus points here).
---   5. daily      today's daily is open and its first win (a Candle) is still to come.
--- While the chain has a frontier, 4 and 5 (and everything after) do not show: the stage is the goal. The one exception
+--   6. daily      today's daily is open and its first win (a Candle) is still to come.
+-- While the chain has a frontier, 4 to 6 (and everything after) do not show: the stage is the goal. The one exception
 -- is prepare's replay (wave 8): a team far behind is sent to a cleared stage for XP before the frontier stage.
---   6. medal      a missing medal of an open dungeon (Heroic medals are not a goal).
---   7. grade      the Proving Grounds' next grade, once a scored win set a best one.
---   8. contract   the recruitment contract (pick one, or its progress).
---   9. collection what is left: the collection count.
+--   7. heroic     #99, after the chain only: the next Heroic not won this week, within a level of the team.
+--   8. tournament #99, after the chain only: the Ranking Tournament, no score this week, the active team meets its rule.
+--   9. medal      a missing medal of an open dungeon (Heroic medals are not a goal).
+--  10. grade      the Proving Grounds' next grade, once a scored win set a best one.
+--                 #99: after the chain a Restricted medal only when a saved team meets its rule.
+--  11. build      #99, after the chain only: the first Restricted medal no saved team meets, as the team to build.
+--  12. contract   the recruitment contract (pick one, or its progress).
+--  13. collection what is left: the collection count.
 -- Never: gold as a goal by itself (gold is spent through train, which needs room under the cap), and never an
--- evolution of a creature that is not on the team.
+-- evolution of a creature that is not on the team while the chain has a frontier (after it, "forms" offers new forms).
 
 local Goals = {}
 ns.Goals = Goals
@@ -75,15 +81,25 @@ local function frontier(p)
   return nil
 end
 
+-- #99: after the chain. Every chain dungeon's main stage is cleared (the Proving Grounds, scored, is not part of the
+-- chain). The post-chain sources check it themselves rather than trusting their place after "frontier" in Goals.ORDER.
+function Goals.chainDone(p)
+  for _, key in ipairs(ns.DungeonOrder) do
+    local d = ns.Dungeons[key]
+    if d and not d.ranked and not ns.Stages.cleared(p, key) then return false end
+  end
+  return true
+end
+
 -- Everything the sources share, read once: { db, p, now, team = teamMembers, level (the team's average, rounded),
--- frontier }.
+-- frontier, done = Goals.chainDone }.
 function Goals.context(db, now)
   local p = db.profile
   local team = teamMembers(p)
   local sum = 0
   for _, m in ipairs(team) do sum = sum + (m.entry.level or 1) end
   local level = #team > 0 and math.floor(sum / #team + 0.5) or 0
-  return { db = db, p = p, now = now, team = team, level = level, frontier = frontier(p) }
+  return { db = db, p = p, now = now, team = team, level = level, frontier = frontier(p), done = Goals.chainDone(p) }
 end
 
 ---------------------------------------------------------------------------------------------------------------- fixes
@@ -240,6 +256,51 @@ function Goals.farBehind(ctx)
   if ctx.level >= want - 1 then return nil end
   return want
 end
+-- #99: how far the climb is. The replays the line will ask for before it lets go: wins until the team's level (the rounded
+-- average, Goals.context) is a level under `want` (Goals.farBehind), each win paying the stage Goals.replayStage names at
+-- the level the team has then (so the count follows the line when a better stage opens on the way). A read-only copy of
+-- each member's level, XP and cap takes the XP (Progression.addXp's rule, run on locals); the entries never change.
+-- nil when no stage is named or the team cannot get there within Goals.WINS_MAX wins (members at their caps). Base XP:
+-- Rested XP and gold that buys a Train level on the way can only make it fewer.
+Goals.WINS_MAX = 300
+function Goals.winsLeft(ctx, want)
+  want = tonumber(want)
+  if not want or #ctx.team == 0 then return nil end
+  local P = ns.Progression
+  local sim = {}
+  for _, m in ipairs(ctx.team) do
+    local e = m.entry
+    sim[#sim + 1] = { level = tonumber(e.level) or 1, xp = tonumber(e.xp) or 0, cap = P.levelCap(e) }
+  end
+  local function average()
+    local sum = 0
+    for _, m in ipairs(sim) do sum = sum + m.level end
+    return math.floor(sum / #sim + 0.5)
+  end
+  local level = average()
+  local pick = Goals.replayStage(ctx.p, level)
+  local wins = 0
+  while level < want - 1 do
+    if not (pick and pick.xp > 0) or wins >= Goals.WINS_MAX then return nil end
+    wins = wins + 1
+    for _, m in ipairs(sim) do
+      if m.level < m.cap then
+        m.xp = m.xp + math.floor(pick.xp)
+        while m.level < m.cap and m.xp >= P.xpToNext(m.level) do
+          m.xp = m.xp - P.xpToNext(m.level)
+          m.level = m.level + 1
+        end
+        if m.level >= m.cap then m.xp = 0 end
+      end
+    end
+    local now = average()
+    if now ~= level then
+      level = now
+      pick = Goals.replayStage(ctx.p, level)
+    end
+  end
+  return wins
+end
 local function replay(ctx)
   local f = ctx.frontier
   if ctx.db.run then return nil end
@@ -255,9 +316,17 @@ local function replay(ctx)
   if not pick then return nil end
   local d = ns.Dungeons[f.key]
   local wantName = (f.stage and not f.stage.main and f.stage.name) or d.name
-  return { kind = "replay", target = pick.dungeon, stage = pick.stage, level = ctx.level, want = want,
+  local wins = Goals.winsLeft(ctx, want)
+  local text
+  if wins then -- #99: the end of the climb
+    text = "Replay " .. pick.name .. " for XP: about " .. plural(wins, "more win", "more wins") .. " until " .. wantName ..
+      " (level " .. fmtInt(want) .. ")."
+  else
     text = "Replay " .. pick.name .. " for XP: your team is level " .. fmtInt(ctx.level) .. " and " .. wantName ..
-      " asks for level " .. fmtInt(want) .. "." }
+      " asks for level " .. fmtInt(want) .. "."
+  end
+  return { kind = "replay", target = pick.dungeon, stage = pick.stage, level = ctx.level, want = want, wins = wins,
+    text = text }
 end
 
 -- The fixes "prepare" tries, in order (atCap: wave 8's integration of #83's sinks, after train). replay (wave 8) comes
@@ -349,12 +418,146 @@ end
 
 S.evolve = evolveReady
 
+---------------------------------------------------------------------------------------------------------------- after the chain
+
+-- #99: what a finished player can do now. These sources speak only once the chain is done (ctx.done); while it has a
+-- frontier the frontier source says the stage anyway. Each one goes quiet once it is done: the evolution makes the form
+-- owned, the Heroic win writes its weekly key, a tournament score this week ends that goal.
+
+-- The clock's seconds: ctx.now is the UI's clock table ({ now, weekEnds, dayEnds }) or a number; nil without one.
+local function seconds(now)
+  local t = type(now) == "table" and tonumber(now.now) or tonumber(now)
+  if t and t == t and t > 0 then return t end
+  return nil
+end
+
+-- A new form: the cheapest evolution, anywhere in the collection (the bench too), into a form no entry has yet, that
+-- can be paid right now (Progression.canEvolve: level, trophy and gold). Ties go to the collection's order (Profile.uids).
+-- Spare copies (#74) of an owned form do not count, so the goal clears when the evolution is done.
+function S.forms(ctx)
+  if not ctx.done or ctx.db.run then return nil end
+  local p, P = ctx.p, ns.Progression
+  local owned = {}
+  for _, e in pairs(p.collection) do owned[e.key] = true end
+  local best
+  for _, uid in ipairs(ns.Profile.uids(p)) do
+    local e = p.collection[uid]
+    local c = e and ns.Creatures[e.key]
+    if c and c.evolvesTo then
+      for _, into in ipairs(P.evolutionChoices(e.key)) do
+        local gold = tonumber(c.evolveGold) or 0
+        if ns.Creatures[into] and not owned[into] and (not best or gold < best.gold) and P.canEvolve(p, e, into) then
+          best = { uid = uid, entry = e, def = c, into = into, gold = gold }
+        end
+      end
+    end
+  end
+  if not best then return nil end
+  -- The trophy, when one is needed, is in the bag already (canEvolve): the sentence names the gold only, to fit two lines.
+  return { kind = "evolve", ready = true, target = best.uid, key = best.entry.key, into = best.into, gold = best.gold,
+    text = "Evolve " .. best.def.name .. " into " .. ns.Creatures[best.into].name .. " for " .. thousands(best.gold) ..
+      " gold: a new form." }
+end
+
+-- The next Heroic not won this week: chain order, one the team is within a level of (the rule Goals.farBehind uses for
+-- the stage), whose weekly Candle key (Economy "heroic:<dungeon>", written by a win) has not been written this week.
+-- Quiet without a clock.
+function S.heroic(ctx)
+  if not ctx.done or ctx.db.run then return nil end
+  local t = seconds(ctx.now)
+  if not t or #ctx.team == 0 then return nil end
+  local e = ctx.p.economy
+  local keys = type(e) == "table" and type(e.keys) == "table" and e.keys or {}
+  local spec = ns.Economy and ns.Economy.SOURCES and ns.Economy.SOURCES.heroic
+  local candles = spec and tonumber(spec.amount) or nil
+  for _, key in ipairs(ns.DungeonOrder) do
+    local d = ns.Dungeons[key]
+    local h = d and type(d.heroic) == "table" and d.heroic or nil
+    if h and ns.Game.heroicUnlocked(ctx.db, key) and ctx.level >= (tonumber(h.recommended) or 1) - 1 then
+      local exp = tonumber(keys["heroic:" .. key])
+      if not (exp and exp > t) then
+        return { kind = "heroic", target = key, heroic = true, candles = candles,
+          text = "Heroic " .. d.name .. ": win it this week" ..
+            (candles and (" for " .. plural(candles, "Candle", "Candles")) or "") .. "." }
+      end
+    end
+  end
+  return nil
+end
+
+-- The Ranking Tournament (#93): open, no score this week yet, and the active team (no helper) meets this week's rule.
+-- Reads profile.tournament and never creates it (Tournament.settle does, from the UI).
+function S.tournament(ctx)
+  local Tour = ns.Tournament
+  if not ctx.done or ctx.db.run or not ctx.now then return nil end
+  if not (Tour and Tour.isOpen and Tour.week and Tour.build and Tour.teamAllowed) then return nil end
+  if not Tour.isOpen(ctx.p) then return nil end
+  local w = Tour.week(ctx.db, ctx.now)
+  if not (w and w.id) then return nil end
+  local rec = ctx.p.tournament
+  if type(rec) == "table" and rec.week == w.id and rec.best then return nil end
+  local ok, built = pcall(Tour.build, w.id)
+  local rule = ok and type(built) == "table" and built.rule or nil
+  if type(rule) ~= "table" then return nil end
+  local members = ns.Run.members(ctx.p, ns.Profile.teamUids(ctx.p))
+  if #members == 0 or not Tour.teamAllowed(rule.id, members) then return nil end
+  local text = "Ranking Tournament: "
+  if rule.id == nil or rule.id == "open" then
+    text = text .. "any team may enter this week. Play it for a grade and Candles."
+  else
+    text = text .. "your team fits this week's rule (" .. tostring(rule.name) .. "). Play it for a grade and Candles."
+  end
+  return { kind = "tournament", target = "tournament", rule = rule.id, text = text }
+end
+
+-- #99: the saved team that meets a dungeon's Restricted rule (Game.restrictedCheck, no helper): the active team when it
+-- does, else the lowest-numbered one that does; nil when none does. The answer depends on the rule only, so it is kept
+-- per rule on ctx (one Goals.next call): Home asks on every refresh, for up to every dungeon.
+function Goals.restrictedTeam(ctx, key)
+  local Game = ns.Game
+  if not Game.restrictedCheck then return nil end
+  local d = ns.Dungeons[key]
+  local rule = d and d.medals and d.medals.restricted and d.medals.restricted.rule
+  if not rule then return nil end
+  ctx.restricted = ctx.restricted or {}
+  local known = ctx.restricted[rule]
+  if known ~= nil then return known or nil end
+  local found = Goals.restrictedTeamFor(ctx, key)
+  ctx.restricted[rule] = found or false
+  return found
+end
+function Goals.restrictedTeamFor(ctx, key)
+  local Game = ns.Game
+  local function met(i)
+    if type(ctx.p.teams[i]) ~= "table" then return false end
+    local check = Game.restrictedCheck(ctx.db, key, i)
+    return type(check) == "table" and check.met == true
+  end
+  local active = ctx.p.activeTeam or 1
+  if met(active) then return active end
+  for i = 1, ns.Profile.teamCount(ctx.p) do
+    if i ~= active and met(i) then return i end
+  end
+  return nil
+end
+
+-- A missing medal of an open dungeon. #99: after the chain a Restricted medal is a goal only when a saved team meets
+-- its rule, and the line names that team when it is not the active one; otherwise "build" below says what to build.
 function S.medal(ctx)
   for _, key in ipairs(ns.DungeonOrder) do
     if ns.Profile.isUnlocked(ctx.p, key) then
       for _, m in ipairs(ns.Game.dungeonMedals(ctx.db, key)) do
         if not m.earned and m.id ~= "heroic" then -- Heroic medals are not a "Next:" goal (Revision 4)
-          return { kind = "medal", target = key, medal = m.id, text = ns.Dungeons[key].name .. " medal " .. m.name .. ": " .. m.desc .. "." }
+          local text = ns.Dungeons[key].name .. " medal " .. m.name .. ": " .. m.desc .. "."
+          if not (ctx.done and m.id == "restricted") then
+            return { kind = "medal", target = key, medal = m.id, text = text }
+          end
+          local team = Goals.restrictedTeam(ctx, key)
+          if team then
+            local named = team ~= (ctx.p.activeTeam or 1)
+            if named then text = text .. " Team " .. fmtInt(team) .. " qualifies." end
+            return { kind = "medal", target = key, medal = m.id, team = team, teamNamed = named or nil, text = text }
+          end
         end
       end
     end
@@ -362,14 +565,44 @@ function S.medal(ctx)
   return nil
 end
 
+-- #99: what a team needs for each Restricted rule, after "Build a team ".
+Goals.BUILD = {
+  noFire = "with no Fire creatures", noShadow = "with no Shadow creatures", noFrost = "with no Frost creatures",
+  noHealers = "with no healers", oneFamily = "of one family",
+}
+local function buildWhat(rule)
+  if rule == "smallTeam" then return "of " .. fmtInt(ns.Progression.SMALL_TEAM) .. " or fewer, helper included," end
+  return Goals.BUILD[rule]
+end
+
+-- #99, after the chain only: the first Restricted medal no saved team qualifies for, as the team to build. It ranks below
+-- the goals the player can act on now.
+function S.build(ctx)
+  if not ctx.done then return nil end
+  for _, key in ipairs(ns.DungeonOrder) do
+    local d = ns.Dungeons[key]
+    local m = d and d.medals and d.medals.restricted
+    local have = ctx.p.medals and ctx.p.medals[key]
+    if m and ns.Profile.isUnlocked(ctx.p, key) and not (type(have) == "table" and have.restricted)
+      and not Goals.restrictedTeam(ctx, key) then
+      local what = buildWhat(m.rule)
+      if what then
+        return { kind = "medal", target = key, medal = "restricted", build = true, rule = m.rule,
+          text = "Build a team " .. what .. " for the Restricted medal in " .. d.name .. "." }
+      end
+    end
+  end
+  return nil
+end
+
 -- The Proving Grounds (Revision 9): its next grade, once a scored win set a best one. #82: a "grade", since "Rank" is the
--- Adventurer Rank in the title bar.
+-- Adventurer Rank in the title bar; #99: the line says "grade" too, as the tournament does (the kind stays "rank").
 function S.grade(ctx)
   for _, key in ipairs(ns.DungeonOrder) do
     local info = ns.Profile.isUnlocked(ctx.p, key) and ns.Game.rankedInfo(ctx.db, key) or nil
     if info and info.nextRank then
       return { kind = "rank", target = key, rank = info.nextRank.id,
-        text = ns.Dungeons[key].name .. ": reach rank " .. info.nextRank.id .. " for " .. thousands(info.nextRank.min) ..
+        text = ns.Dungeons[key].name .. ": reach grade " .. info.nextRank.id .. " for " .. thousands(info.nextRank.min) ..
           " points. Your best is " .. thousands(info.best) .. "." }
     end
   end
@@ -396,7 +629,11 @@ function S.collection(ctx)
   return { kind = "none", text = "Collection: " .. fmtInt(owned) .. " / " .. fmtInt(total) .. " creatures." }
 end
 
-Goals.ORDER = { "prepare", "evolve", "frontier", "spend", "daily", "medal", "grade", "contract", "collection" }
+-- #99: forms, heroic and tournament speak only after the chain (ctx.done). forms leads them, ahead of spend, whose
+-- limit break would bury it.
+-- "build" (#99) comes after the goals that can be done now and before the contract, which always has something to say.
+Goals.ORDER = { "prepare", "evolve", "frontier", "forms", "spend", "daily", "heroic", "tournament", "medal", "grade",
+  "build", "contract", "collection" }
 
 ---------------------------------------------------------------------------------------------------------------- feeding
 
