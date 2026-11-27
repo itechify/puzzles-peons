@@ -528,7 +528,7 @@ local NAV_ITEMS = {
   { key = "recruit", label = "Recruit", width = 60, tip = "Spend Candles on a recruit draw or in the shop, and Commendations at the Quartermaster." },
   { key = "book", label = "Book", width = 54, tip = "Every creature in the game, with what you own and what you have met so far." },
   { key = "bounties", label = "Bounties", width = 64, tip = "See this week's wanted posters and your Feats." },
-  { key = "settings", label = "Settings", width = 60, tip = "Sound, animation, move time and combat behaviour." },
+  { key = "settings", label = "Settings", width = 60, tip = "Sound, animation and combat behaviour." },
 }
 
 do
