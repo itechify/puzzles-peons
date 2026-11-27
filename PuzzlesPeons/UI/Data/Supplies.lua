@@ -219,8 +219,7 @@ function D.nextGoal()
   return { kind = g.kind, text = g.text, target = g.target, key = g.key, medal = g.medal, unlocks = g.unlocks,
     contract = g.contract, gold = tonumber(g.gold), ready = g.ready, dungeon = g.dungeon, heroic = g.heroic,
     stage = g.stage, rank = g.rank, source = g.source, cap = tonumber(g.cap),
-    into = g.into, build = g.build, wins = tonumber(g.wins), team = tonumber(g.team), teamNamed = g.teamNamed, -- #99
-    daily = g.daily } -- #107: a replay goal on today's daily
+    into = g.into, build = g.build, wins = tonumber(g.wins), team = tonumber(g.team), teamNamed = g.teamNamed } -- #99
 end
 
 -- The advice for hard content (Shadowfang, Heroic faces) when the team's leader is not an evolved form, or

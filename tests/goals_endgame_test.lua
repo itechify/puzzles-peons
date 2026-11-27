@@ -48,21 +48,14 @@ end
 
 -- Plays the replay goal's wins one at a time (the XP of the stage the line names at the team's level, to every member)
 -- until the line says something else. Returns the wins played.
--- #107: the line's stage is the rotation's pick, so each win is counted under today's plays (base XP: the first-win bonus
--- is left out, as the count leaves it out).
 local function obey(db)
   local p = db.profile
   local n = 0
   while Goals.next(db, NOW).kind == "replay" and n < 1000 do
-    local pick = Goals.replayStage(p, Goals.context(db).level, NOW)
+    local pick = Goals.replayStage(p, Goals.context(db).level)
     for slot = 1, 5 do
       local uid = p.teams[p.activeTeam][slot]
       if uid then P.addXp(p.collection[uid], pick.xp) end
-    end
-    Goals.recordPlay(p, { dungeon = pick.dungeon, stage = pick.runKey, heroic = pick.heroic }, true, false, 0, NOW)
-    if pick.heroic then
-      p.economy = p.economy or ns.Economy.new()
-      p.economy.keys["heroic:" .. pick.dungeon] = NOW.now + 86400
     end
     n = n + 1
   end

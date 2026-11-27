@@ -342,8 +342,6 @@ function Profile.repair(p)
   if (p.commendations ~= nil or p.qmBought ~= nil) and ns.Commendations then ns.Commendations.repair(p) end
   -- #87: tome stacks, the Faire's day and the Scribe's week (all optional).
   if ns.Tomes then ns.Tomes.repair(p) end
-  -- #107: the replay rotation's day record (optional).
-  if p.replayDay ~= nil and ns.Goals then p.replayDay = ns.Goals.repairDay(p.replayDay) end
   -- An unknown starter key is kept (it still means "a starter was chosen").
   if p.starter ~= nil and type(p.starter) ~= "string" then p.starter = "unknown" end
   return p

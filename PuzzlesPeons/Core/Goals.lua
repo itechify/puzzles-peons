@@ -44,12 +44,6 @@ ns.Goals = Goals
 local fmtInt = ns.Util.fmtInt
 local function thousands(n) return ns.Util.fmtThousands(n) end
 local function plural(n, one, many) return fmtInt(n) .. " " .. (n == 1 and one or many) end
--- #107: the clock's seconds (ctx.now is the UI's clock table or a number), nil without one.
-local function nowSeconds(now)
-  local t = type(now) == "table" and tonumber(now.now) or tonumber(now)
-  if t and t == t and t > 0 then return t end
-  return nil
-end
 
 ---------------------------------------------------------------------------------------------------------------- context
 
@@ -221,224 +215,31 @@ end
 -- it on the line long after a newer stage pays more.) Chain dungeons only (not zones, dailies, Heroics or the Proving Grounds).
 -- { dungeon, stage (the stage key; the dungeon's own for its main stage), runKey (what Game.startRun takes: nil for the
 -- main stage), name, xp, turns, recommended } or nil.
---
--- #107, the rotation, once Uldaman's main stage is cleared (ROTATION_AFTER; before it the line names the one best stage, as
--- it always did, and no win pays the first-win bonus). It offers every cleared stage within ROTATION_BAND of the best XP a
--- minute and names the one played least today (Goals.dayRecord), ties to the best XP a minute, so the line moves between
--- them. The best stage's plain XP a minute sets the bar. A stage of another dungeon with no win there today counts its
--- first-win bonus toward the bar (Goals.visitRate: FIRST_WIN_SHARE more, never past the best stage's rate), so an older
--- dungeon that pays a little less gets one visit a day and the visit never pays more than the best stage would.
--- ROTATION_EXTRAS (off: in the measured runs a rotation Heroic lost a third of its runs) lets a dungeon's Heroic join (its
--- dungeon has a stage in the band, it is within the margin, its weekly Candle is still to win and it was not played today)
--- and today's daily when it pays as well (until it is won today). Neither sets the bar. Without a clock it is the best stage.
 Goals.REPLAY_RUN_TURNS = 3
 Goals.REPLAY_MARGIN = 1
-Goals.ROTATION_BAND = 0.85
-Goals.ROTATION_AFTER = "uldaman"
-Goals.ROTATION_EXTRAS = false
-
--- A stage's repeat XP and turns: every floor's floorXp and the boss's bossXp (no first clear), 3 turns a floor.
-local function repeatPay(s)
-  local rw = type(s.rewards) == "table" and s.rewards or {}
-  local floors = type(s.floors) == "table" and #s.floors or 0
-  return floors * (tonumber(rw.floorXp) or 0) + (tonumber(rw.bossXp) or 0), floors * 3
-end
-local function rateOf(xp, turns) return xp / math.max(1, turns + Goals.REPLAY_RUN_TURNS) end
-
--- #107: is the rotation open (the first-win bonus too)? Uldaman's main stage is cleared.
-function Goals.rotationOpen(p)
-  return type(p) == "table" and ns.Stages.cleared(p, Goals.ROTATION_AFTER) == true
-end
-
--- #107: the id a play is counted under today: "<dungeon>/<stage>", "<dungeon>/heroic" for its Heroic. A daily's tiers are
--- one-stage dungeons, so "<tier>/<tier>".
-function Goals.playId(dungeon, stage, heroic)
-  return tostring(dungeon) .. "/" .. (heroic and "heroic" or tostring(stage or dungeon))
-end
-
--- The stages and Heroics and daily the replay goal can name, each { dungeon, stage, runKey, name, xp, turns, rate (plain XP
--- a minute), score (with the first-win bonus when its dungeon has no win today), recommended, id, heroic, daily }, best
--- score first (ties to the better plain rate, then chain order). `level` is the team's (rounded average), `now` the clock, `rec` today's record
--- ({ plays, won }; default Goals.dayRecord). Before the rotation opens, or without a clock, the one best stage.
-function Goals.replayOptions(p, level, now, rec)
-  local cap = level - Goals.REPLAY_MARGIN
-  local stages, best = {}, nil
+function Goals.replayStage(p, level)
+  level = level - Goals.REPLAY_MARGIN
+  local best, bestRate
   for _, key in ipairs(ns.DungeonOrder) do
     local d = ns.Dungeons[key]
     if d and not d.ranked and ns.Profile.isUnlocked(p, key) then
       for _, s in ipairs(ns.Stages.list(key)) do
-        if (tonumber(s.recommended) or 1) <= cap and ns.Stages.cleared(p, key, s.key) then
-          local xp, turns = repeatPay(s)
-          local rate = rateOf(xp, turns)
-          if xp > 0 then
-            stages[#stages + 1] = { dungeon = key, stage = s.key, runKey = ns.Stages.runKey(s),
-              name = s.main and d.name or s.name, xp = xp, turns = turns, rate = rate, score = rate,
-              recommended = tonumber(s.recommended) or 1, id = Goals.playId(key, s.key) }
-            if not best or rate > best.rate then best = stages[#stages] end
+        if (tonumber(s.recommended) or 1) <= level and ns.Stages.cleared(p, key, s.key) then
+          local rw = type(s.rewards) == "table" and s.rewards or {}
+          local floors = type(s.floors) == "table" and #s.floors or 0
+          local xp = floors * (tonumber(rw.floorXp) or 0) + (tonumber(rw.bossXp) or 0)
+          local turns = floors * 3
+          local rate = xp / math.max(1, turns + Goals.REPLAY_RUN_TURNS)
+          if xp > 0 and (not bestRate or rate > bestRate) then
+            bestRate = rate
+            best = { dungeon = key, stage = s.key, runKey = ns.Stages.runKey(s), name = s.main and d.name or s.name,
+              xp = xp, turns = turns, recommended = tonumber(s.recommended) or 1 }
           end
         end
       end
     end
   end
-  if not best then return {} end
-  local t = nowSeconds(now)
-  if not t or not Goals.rotationOpen(p) then return { best } end
-  rec = rec or Goals.dayRecord(p, now) or { plays = {}, won = {} }
-  local plays, won = rec.plays or {}, rec.won or {}
-  local bar = best.rate * Goals.ROTATION_BAND
-  local function score(o)
-    o.score = (won[o.dungeon] or o.dungeon == best.dungeon) and o.rate or Goals.visitRate(o.rate, best.rate)
-    return o.score >= bar
-  end
-  local out, inBand = {}, {}
-  for _, o in ipairs(stages) do
-    if score(o) then
-      o.order = #out + 1
-      out[#out + 1] = o
-      inBand[o.dungeon] = true
-    end
-  end
-  if Goals.ROTATION_EXTRAS then
-    -- The Heroic of a dungeon in the band, within the margin, whose weekly Candle ("heroic:<dungeon>") is still to win, not
-    -- played today (a lost Heroic does not come straight back).
-    local e = p.economy
-    local keys = type(e) == "table" and type(e.keys) == "table" and e.keys or {}
-    for _, key in ipairs(ns.DungeonOrder) do
-      local d = ns.Dungeons[key]
-      local h = inBand[key] and type(d.heroic) == "table" and d.heroic or nil
-      local medals = type(p.medals) == "table" and type(p.medals[key]) == "table" and p.medals[key] or nil
-      local exp = tonumber(keys["heroic:" .. key])
-      local id = Goals.playId(key, key, true)
-      if h and medals and medals.cleared == true and (tonumber(h.recommended) or 99) <= cap and not (exp and exp > t)
-        and not plays[id] then
-        local xp, turns = repeatPay(ns.Stages.main(key) or d)
-        xp = math.floor(xp * (tonumber(h.rewardMult) or 1))
-        local o = { dungeon = key, stage = key, name = "Heroic " .. d.name, xp = xp, turns = turns, rate = rateOf(xp, turns),
-          recommended = tonumber(h.recommended) or 1, id = id, heroic = true }
-        if xp > 0 and score(o) then o.order = #out + 1; out[#out + 1] = o end
-      end
-    end
-    -- Today's daily: its highest open tier within the margin, when its XP a minute (the Faire's multiplier too) is in the
-    -- band, until it is won today.
-    local Daily = ns.Daily
-    local spec = Daily and Daily.today(now)
-    if spec and spec.tiers then
-      local wonToday = false
-      for _, tier in ipairs(Daily.TIERS) do
-        if spec.tiers[tier] and won[spec.tiers[tier]] then wonToday = true end
-      end
-      for i = #Daily.TIERS, 1, -1 do
-        local tier = spec.tiers[Daily.TIERS[i]]
-        local d = tier and ns.Dungeons[tier]
-        if not wonToday and d and Daily.canStart(p, tier, now) and (tonumber(d.recommended) or 99) <= cap then
-          local stamp = Daily.stamp(tier, now)
-          local xp, turns = repeatPay(ns.Stages.main(tier) or d)
-          xp = math.floor(xp * (stamp and tonumber(stamp.xpMult) or 1))
-          local o = { dungeon = tier, stage = tier, name = spec.title, xp = xp, turns = turns, rate = rateOf(xp, turns),
-            recommended = tonumber(d.recommended) or 1, id = Goals.playId(tier, tier), daily = true }
-          if xp > 0 and score(o) then o.order = #out + 1; out[#out + 1] = o end
-          break
-        end
-      end
-    end
-  end
-  table.sort(out, function(a, b)
-    if a.score ~= b.score then return a.score > b.score end
-    if a.rate ~= b.rate then return a.rate > b.rate end -- a capped visit never ties ahead of the stage it is capped at
-    return a.order < b.order
-  end)
-  return out
-end
-
--- #107: what a first-win visit pays a minute: the stage's rate with the bonus, never past the best stage's.
-function Goals.visitRate(rate, bestRate)
-  return math.max(rate, math.min(rate * (1 + Goals.FIRST_WIN_SHARE), bestRate))
-end
-
--- #107: the option played least, by `plays` ({ [id] = n }), ties to the list's order (the best score).
-function Goals.rotationPick(options, plays)
-  local pick, fewest
-  for _, o in ipairs(options) do
-    local n = plays and tonumber(plays[o.id]) or 0
-    if not fewest or n < fewest then pick, fewest = o, n end
-  end
-  return pick
-end
-
--- #107: today's plays and wins, kept in profile.replayDay = { day, plays = { [play id] = n }, won = { [dungeon] = true } }.
--- `day` is Daily.date's (the daily reset's) day number. Optional (nil until the first run with a clock) and repaired on
--- load (Goals.repairDay); a record of another day reads as none.
--- Once the rotation is open, the first win of the day in each different chain dungeon pays more creature XP when it is a
--- visit: a replay of a cleared stage (not a first clear, a Heroic or a daily) in a dungeon other than the best stage's at
--- the team's level. It pays FIRST_WIN_SHARE of the run's XP, cut so the visit's XP a minute (by the line's estimate) is no
--- more than the best stage's: a visit never beats staying, so the bonus cannot speed the climb. No Candles.
-Goals.FIRST_WIN_SHARE = 0.25
-Goals.PLAYS_MAX = 999
-function Goals.dayOf(now)
-  local Daily = ns.Daily
-  local date = Daily and nowSeconds(now) and Daily.date(now) or nil
-  return date and date.day or nil
-end
-function Goals.dayRecord(p, now)
-  local day = Goals.dayOf(now)
-  local r = type(p) == "table" and p.replayDay or nil
-  if day and type(r) == "table" and r.day == day then return r end
-  return nil
-end
-function Goals.repairDay(r)
-  if type(r) ~= "table" then return nil end
-  local day = tonumber(r.day)
-  if not day or day ~= day or day <= 0 or day == math.huge then return nil end
-  local out = { day = math.floor(day), plays = {}, won = {} }
-  for k, v in pairs(type(r.plays) == "table" and r.plays or {}) do
-    local n = tonumber(v)
-    if type(k) == "string" and n and n >= 1 and n == n then out.plays[k] = math.min(Goals.PLAYS_MAX, math.floor(n)) end
-  end
-  for k, v in pairs(type(r.won) == "table" and r.won or {}) do
-    if type(k) == "string" and v == true then out.won[k] = true end
-  end
-  return out
-end
--- The bonus for a visit (see above): run is the finished run, xp its creature XP. 0 when it is no visit.
-local function visitBonus(p, run, xp)
-  local d = ns.Dungeons[run.dungeon]
-  if not d or d.ranked or run.heroic or (ns.Daily and ns.Daily.isDaily(run.dungeon)) then return 0 end
-  local sum, n = 0, 0
-  for _, m in ipairs(type(run.team) == "table" and run.team or {}) do
-    local e = type(m) == "table" and p.collection[m.uid]
-    if e then sum, n = sum + (tonumber(e.level) or 1), n + 1 end
-  end
-  if n == 0 then return 0 end
-  local best = Goals.replayOptions(p, math.floor(sum / n + 0.5))[1]
-  local stage = ns.Stages.get(run.dungeon, run.stage or run.dungeon)
-  if not (best and stage) or best.dungeon == run.dungeon then return 0 end
-  local est, turns = repeatPay(stage)
-  local room = math.floor(best.rate * (turns + Goals.REPLAY_RUN_TURNS) - est)
-  return math.max(0, math.min(math.floor((tonumber(xp) or 0) * Goals.FIRST_WIN_SHARE), room))
-end
--- Inside Game.finishRun's claimed guard (once per run): counts the play under today's record and returns the first-win
--- bonus XP (0 when none). Without a clock nothing is written.
-function Goals.recordPlay(p, run, victory, firstClear, xp, now)
-  local day = Goals.dayOf(now)
-  if not day or type(run) ~= "table" or type(run.dungeon) ~= "string" then return 0 end
-  local r = Goals.dayRecord(p, now)
-  if not r then
-    r = { day = day, plays = {}, won = {} }
-    p.replayDay = r
-  end
-  local id = Goals.playId(run.dungeon, run.stage, run.heroic)
-  r.plays[id] = math.min(Goals.PLAYS_MAX, (tonumber(r.plays[id]) or 0) + 1)
-  if not victory or r.won[run.dungeon] then return 0 end
-  r.won[run.dungeon] = true
-  if firstClear or not Goals.rotationOpen(p) then return 0 end
-  return visitBonus(p, run, xp)
-end
-
--- The stage the replay goal names: the rotation's pick (Goals.replayOptions, Goals.rotationPick on today's plays).
--- `now` is optional (nil: the best stage, as before #107).
-function Goals.replayStage(p, level, now)
-  local rec = Goals.dayRecord(p, now)
-  return Goals.rotationPick(Goals.replayOptions(p, level, now, rec), rec and rec.plays)
+  return best
 end
 
 -- The "behind" goal (wave 8): the team averages more than a level under the frontier stage's recommended level and
@@ -460,8 +261,7 @@ end
 -- the level the team has then (so the count follows the line when a better stage opens on the way). A read-only copy of
 -- each member's level, XP and cap takes the XP (Progression.addXp's rule, run on locals); the entries never change.
 -- nil when no stage is named or the team cannot get there within Goals.WINS_MAX wins (members at their caps). Base XP:
--- Rested XP, the first-win bonus (#107) and gold that buys a Train level on the way can only make it fewer. #107: each
--- win is the rotation's next pick (Goals.rotationPick on a copy of today's plays).
+-- Rested XP and gold that buys a Train level on the way can only make it fewer.
 Goals.WINS_MAX = 300
 function Goals.winsLeft(ctx, want)
   want = tonumber(want)
@@ -478,18 +278,11 @@ function Goals.winsLeft(ctx, want)
     return math.floor(sum / #sim + 0.5)
   end
   local level = average()
-  -- #107: the wins follow the rotation, on a copy of today's record: each win is a play, and its dungeon's win today.
-  local rec = Goals.dayRecord(ctx.p, ctx.now)
-  local sr = { plays = {}, won = {} }
-  for id, n in pairs(rec and rec.plays or {}) do sr.plays[id] = n end
-  for k, v in pairs(rec and rec.won or {}) do sr.won[k] = v end
+  local pick = Goals.replayStage(ctx.p, level)
   local wins = 0
   while level < want - 1 do
-    local pick = Goals.rotationPick(Goals.replayOptions(ctx.p, level, ctx.now, sr), sr.plays)
     if not (pick and pick.xp > 0) or wins >= Goals.WINS_MAX then return nil end
     wins = wins + 1
-    sr.plays[pick.id] = (sr.plays[pick.id] or 0) + 1
-    sr.won[pick.dungeon] = true
     for _, m in ipairs(sim) do
       if m.level < m.cap then
         m.xp = m.xp + math.floor(pick.xp)
@@ -500,7 +293,11 @@ function Goals.winsLeft(ctx, want)
         if m.level >= m.cap then m.xp = 0 end
       end
     end
-    level = average()
+    local now = average()
+    if now ~= level then
+      level = now
+      pick = Goals.replayStage(ctx.p, level)
+    end
   end
   return wins
 end
@@ -515,7 +312,7 @@ local function replay(ctx)
     if (m.entry.level or 1) < ns.Progression.levelCap(m.entry) then room = true end
   end
   if not room then return nil end
-  local pick = Goals.replayStage(ctx.p, ctx.level, ctx.now) -- #107: the rotation
+  local pick = Goals.replayStage(ctx.p, ctx.level)
   if not pick then return nil end
   local d = ns.Dungeons[f.key]
   local wantName = (f.stage and not f.stage.main and f.stage.name) or d.name
@@ -529,7 +326,7 @@ local function replay(ctx)
       " asks for level " .. fmtInt(want) .. "."
   end
   return { kind = "replay", target = pick.dungeon, stage = pick.stage, level = ctx.level, want = want, wins = wins,
-    heroic = pick.heroic, daily = pick.daily, text = text } -- #107: a Heroic or the daily can be the pick
+    text = text }
 end
 
 -- The fixes "prepare" tries, in order (atCap: wave 8's integration of #83's sinks, after train). replay (wave 8) comes
@@ -567,9 +364,9 @@ end
 
 -- The "behind" goal on its own (the replay fix above), whatever else the line would say: the economy model
 -- (tools/qa/review78_economy.lua) asks this after its Training, so the model and a player who follows the line agree.
-function Goals.replayGoal(db, now)
+function Goals.replayGoal(db)
   if not (db and db.profile and db.profile.starter) then return nil end
-  local ctx = Goals.context(db, now) -- #107: the clock, for the rotation
+  local ctx = Goals.context(db)
   ctx.behind = Goals.behind(ctx)
   if ctx.behind ~= "level" then return nil end
   return replay(ctx)

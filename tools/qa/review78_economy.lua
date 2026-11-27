@@ -55,22 +55,6 @@ for key, mult in (os.getenv("REPLAY_XP") or ""):gmatch("([%a_]+)=([%d%.]+)") do
   end
 end
 
--- Tuning knob (#107): RESHUFFLE="zul_farrak=625,maraudon=325" adds that much replay XP (bossXp) to each of those dungeons'
--- lead-up stages and takes the sum off the main stage's replay XP (its floorXp scaled, the rest from bossXp; first-clear XP
--- is left alone), for this process only.
-for key, delta in (os.getenv("RESHUFFLE") or ""):gmatch("([%a_]+)=(%d+)") do
-  local d = ns.Dungeons[key]
-  if d then
-    local n = 0
-    for _, st in ipairs(d.stages or {}) do st.rewards.bossXp = st.rewards.bossXp + tonumber(delta); n = n + 1 end
-    local r, floors = d.rewards, #d.floors
-    local total = floors * r.floorXp + r.bossXp
-    local want = total - n * tonumber(delta)
-    r.floorXp = math.floor(r.floorXp * want / total + 0.5)
-    r.bossXp = want - floors * r.floorXp
-  end
-end
-
 -- Tuning knob (wave 8): PROG="XP_FLAT_TO=18;XP_EARLY=30,60,100;TRAIN_GOLD_EARLY=0.5" sets those ns.Progression fields
 -- (a list of numbers or one number) for this process only, to try a curve before Progression.lua has it.
 for name, value in (os.getenv("PROG") or ""):gmatch("([%a_]+)=([^;]+)") do
@@ -82,14 +66,6 @@ for name, value in (os.getenv("PROG") or ""):gmatch("([%a_]+)=([^;]+)") do
     ns.Progression[name] = tonumber(value)
   end
 end
-
--- Tuning knobs (#107), for this process only: FIRST_WIN=<share> the first-win-of-the-day bonus (Goals.FIRST_WIN_SHARE),
--- BAND=<x> the rotation's band (Goals.ROTATION_BAND), EXTRAS=0 no Heroic or daily in it (Goals.ROTATION_EXTRAS),
--- ROTATION_AFTER=<dungeon> the main stage whose clear opens it (Goals.ROTATION_AFTER; "never" keeps it shut: the old line).
-if os.getenv("FIRST_WIN") then ns.Goals.FIRST_WIN_SHARE = tonumber(os.getenv("FIRST_WIN")) end
-if os.getenv("BAND") then ns.Goals.ROTATION_BAND = tonumber(os.getenv("BAND")) end
-if os.getenv("EXTRAS") == "0" then ns.Goals.ROTATION_EXTRAS = false end
-if os.getenv("ROTATION_AFTER") then ns.Goals.ROTATION_AFTER = os.getenv("ROTATION_AFTER") end
 
 local STARTER = arg and arg[1] or "kobold"
 local PLAN = arg and arg[2] or "10x1"
@@ -790,7 +766,7 @@ local function choose(clock)
     if ns.Profile.isUnlocked(p, key) and not d.ranked and not (p.dungeons[key] and (p.dungeons[key].clears or 0) > 0) then frontier = key; break end
   end
   local chain
-  local ctx = ns.Goals.context(db, clock) -- #107: the clock, for the replay rotation
+  local ctx = ns.Goals.context(db)
   leaveWhy = frontier and nil or "done"
   if frontier then
     local s = ns.Stages.frontier(p, frontier)
@@ -835,11 +811,10 @@ local function choose(clock)
   end
   -- XP (wave 8): the stage the Next line's replay goal names, the cleared chain stage with the best XP a minute at or
   -- under the team's level (Goals.replayStage); if none, the chain anyway.
-  -- #107: the rotation's pick (it can be a Heroic or today's daily).
-  local farm = ns.Goals.replayStage(p, ctx.level, clock)
+  local farm = ns.Goals.replayStage(p, ctx.level)
   if farm then
-    return { dungeon = farm.dungeon, stage = farm.runKey, heroic = farm.heroic, kind = "farm", level = farm.recommended,
-      id = "farm:" .. farm.dungeon .. ":" .. (farm.heroic and "heroic" or farm.stage) }
+    return { dungeon = farm.dungeon, stage = farm.runKey, kind = "farm", level = farm.recommended,
+      id = "farm:" .. farm.dungeon .. ":" .. farm.stage }
   end
   return chain
 end
@@ -872,10 +847,6 @@ local function chooseGuided(clock)
   if g.kind == "replay" then
     local s = ns.Stages.get(g.target, g.stage)
     stats.replayGoals = (stats.replayGoals or 0) + 1
-    if g.heroic then -- #107: the rotation's Heroic
-      return { dungeon = g.target, heroic = true, kind = "replay", level = ns.Dungeons[g.target].heroic.recommended,
-        id = "replay:" .. g.target .. ":heroic" }
-    end
     return { dungeon = g.target, stage = ns.Stages.runKey(s), kind = "replay", level = s and s.recommended or 1,
       id = "replay:" .. g.target .. ":" .. tostring(g.stage) }
   end
@@ -973,11 +944,10 @@ for day = 1, days do
       local why = leaveWhy or "other"
       stats.farmWhy = stats.farmWhy or {}
       stats.farmWhy[why] = (stats.farmWhy[why] or 0) + 1
-      local g = ns.Goals.replayGoal(db, c) -- #107: with the clock, as Home asks
+      local g = ns.Goals.replayGoal(db)
       if g then
         stats.replayGoals = (stats.replayGoals or 0) + 1
-        if not (g.target == pick.dungeon and (g.heroic or nil) == (pick.heroic or nil)
-          and (g.heroic or ns.Stages.runKey(ns.Stages.get(g.target, g.stage)) == pick.stage)) then
+        if not (g.target == pick.dungeon and ns.Stages.runKey(ns.Stages.get(g.target, g.stage)) == pick.stage) then
           stats.replayDisagree = (stats.replayDisagree or 0) + 1
         end
       elseif why == "behind" then
