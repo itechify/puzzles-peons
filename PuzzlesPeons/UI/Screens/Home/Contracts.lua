@@ -368,6 +368,7 @@ local function createPicker(f)
   -- A click on the dimmed area closes the list.
   shade:SetScript("OnClick", function() f:ClosePicker() end)
   shade:Hide()
+  UI.PushOverlay(function() f:ClosePicker() end, shade) -- Esc closes it first (MainFrame's overlay stack)
   return shade
 end
 

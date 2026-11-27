@@ -392,6 +392,7 @@ local function createPanel(screen)
   p.days = {}
   for i = 1, 7 do p.days[i] = createDay(p) end
   p:Hide()
+  UI.PushOverlay(function() screen:CloseDaily() end, p) -- Esc closes it first (MainFrame's overlay stack)
   return p
 end
 

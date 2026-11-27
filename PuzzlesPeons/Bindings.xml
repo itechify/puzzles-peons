@@ -1,0 +1,7 @@
+<Bindings>
+	<!-- The client loads this file from the addon folder by name; it is not in the toc. The section title and the key's
+	     name are BINDING_HEADER_PUZZLESPEONS and BINDING_NAME_PUZZLESPEONS_TOGGLE (UI/MainFrame.lua). -->
+	<Binding name="PUZZLESPEONS_TOGGLE" category="BINDING_HEADER_PUZZLESPEONS">
+		PuzzlesPeons_OnCompartmentClick()
+	</Binding>
+</Bindings>

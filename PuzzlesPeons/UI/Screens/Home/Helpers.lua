@@ -206,6 +206,7 @@ local function createHelpers(f)
 
   shade:SetScript("OnClick", function() f:CloseHelpers() end)
   shade:Hide()
+  UI.PushOverlay(function() f:CloseHelpers() end, shade) -- Esc closes it first (MainFrame's overlay stack)
   return shade
 end
 
@@ -322,7 +323,10 @@ local function addHelperMethods(f)
 
   function f:OpenFriends()
     local panel = self.helpers
-    if not panel.friendsPanel then panel.friendsPanel = HU.createFriends(panel, self) end
+    if not panel.friendsPanel then
+      panel.friendsPanel = HU.createFriends(panel, self)
+      UI.PushOverlay(function() self:CloseFriends() end, panel.friendsPanel) -- Esc: back to the helper list
+    end
     W.Tooltip.Hide()
     panel.box:Hide()
     panel.friendsPanel:Refresh()

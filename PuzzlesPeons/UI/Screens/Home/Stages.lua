@@ -364,6 +364,7 @@ local function createPanel(screen)
     p.rows[i]:Hide()
   end
   p:Hide()
+  UI.PushOverlay(function() screen:CloseStages() end, p) -- Esc closes it first (MainFrame's overlay stack)
   return p
 end
 

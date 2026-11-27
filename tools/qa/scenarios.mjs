@@ -16,6 +16,9 @@ function openFeatures(qa) {
     PP_NS.UI.Refresh(); if PP_NS.UI.RefreshNav then PP_NS.UI.RefreshNav() end return 1`);
 }
 
+// 1.0 (#123): Esc closes the top panel before the window, so "close the window with Esc" is one Esc per open layer.
+const escOut = (qa) => { for (let i = 0; i < 6 && qa.shown(); i++) qa.esc(); };
+
 const cov = new Coverage();
 const results = [];
 const only = process.argv.slice(2).filter((a) => !a.startsWith('--'));
@@ -1330,11 +1333,14 @@ scenario('contracts', 'Revision 2 UI on the real core: contract panel locked -> 
   qa.clickTopText('Change');
   qa.check(contractOf(qa) === 'hogger:0/5', `Change switches to Hogger at 0 of 5 (${contractOf(qa)})`);
   qa.check(!pickerShown(qa), 'and closes the picker');
-  // Esc with the picker open closes the window; reopening shows Home without it.
+  // 1.0 (#123): Esc with the picker open closes the picker and the window stays; a second Esc closes the window.
   qa.mustClickText('Change');
   qa.esc();
+  qa.check(qa.shown() === true && !pickerShown(qa), 'Esc closes the picker first; the window stays');
+  qa.esc();
+  qa.check(qa.shown() === false, 'a second Esc closes the window');
   qa.open();
-  qa.check(qa.screen() === 'home' && !pickerShown(qa), 'Esc closes the window; the picker is gone on reopen');
+  qa.check(qa.screen() === 'home' && !pickerShown(qa), 'reopening shows Home without the picker');
   qa.harvest('contract picker');
 
   // --- Helper hint: on Team too; Got it there hides it everywhere and survives /reload.
@@ -11135,8 +11141,9 @@ const awayScenario = (ctx, scale) => {
   // Show: the page closes and the list brings Ragefire's card up.
   qa.clickRegion(`${A}.rows[${dungeonsRow}].go`, 'Show (new dungeons)');
   qa.check(!shown() && qa.screen() === 'home' && qa.lua1(`return ${HOME}.highlight`) === 'ragefire', `Show points at Ragefire Chasm (${qa.lua1(`return ${HOME}.highlight`)})`);
-  // Once only; the Ledger stamps on the next open of Home; the board gives no notice of its own later.
-  qa.esc(); qa.open(); qa.advance(400);
+  // Once only; the Ledger stamps on the next open of Home; the board gives no notice of its own later. The Ledger opened as the
+  // page closed, so Esc takes two presses (#123).
+  escOut(qa); qa.open(); qa.advance(400);
   qa.check(!shown(), 'it does not show again');
   qa.check(qa.lua1('local t = PuzzlesPeonsDB.profile.tutorial; return t.hint_bounties == true and t.seen_bounties == true') === true, 'the board it named gives no notice and no dot later');
   if (qa.lua1('return PP_NS.LedgerUI.IsShown()')) qa.clickRegion('PP_NS.LedgerUI.frame.panel', 'the ledger');
@@ -11420,7 +11427,7 @@ const away100Scenario = (ctx, scale) => {
   qa.check(shown() && ids() === l1, "Settings' What's new shows the same page");
   qa.clickRegion(`${A}.rows[${rowOf('holidays')}].go`, 'Open (holidays)');
   qa.check(!shown() && qa.lua1(`return ${HOME}.eventOpen`) === true, 'Open on the holidays line opens Winter Veil');
-  qa.esc(); qa.open(); qa.advance(400);
+  escOut(qa); qa.open(); qa.advance(400);
   qa.check(!shown(), 'once only');
 
   // A save that skipped wave 8 (migrated to v13, never saw its page), with every line kind at once.
@@ -12998,6 +13005,257 @@ scenario('watchdog115', '#115: the input watchdog recovers each stuck board stat
   }
   qa.check(qa.lua1('return PuzzlesPeonsDB.inputWatch == nil') === true, 'no record left behind');
   if (qa.runExists()) qa.checkIdle('battle idle after the watchdog checks (its ticker sleeps)');
+});
+
+// 1.0 (#123): Esc closes one layer at a time. A panel over a screen registers with MainFrame's overlay stack; while one is up
+// the window's UISpecialFrames entry is swapped for the invisible PuzzlesPeonsOverlayCatcher, and no frame ever takes the
+// keyboard. Every Esc here is a real key press through the emulated CloseSpecialWindows.
+// escState: shown|depth|which entry is listed (1 = the window's, 10 = the catcher's)|catcher shown
+const escState = (qa) => qa.lua1(`local n = 0 for _, v in ipairs(UISpecialFrames) do if v == "PuzzlesPeonsFrame" then n = n + 1 elseif v == "PuzzlesPeonsOverlayCatcher" then n = n + 10 end end
+  return string.format("%s|%d|%d|%s", tostring(PuzzlesPeonsFrame:IsShown()), PP_NS.UI.OverlayDepth(), n, tostring(PuzzlesPeonsOverlayCatcher:IsShown()))`);
+const escExpect = (qa, depth, what) => {
+  const want = depth > 0 ? `true|${depth}|10|true` : 'true|0|1|false';
+  const got = escState(qa);
+  qa.check(got === want, `${what}: window up, ${depth} panel(s) for Esc, ${depth > 0 ? 'the catcher' : "the window's own entry"} listed (${got}, want ${want})`);
+};
+const noKeyboard = (qa, what) => {
+  const n = qa.w.frames.filter((f) => f.keyboardEnabled && f.isVisible()).length;
+  qa.check(n === 0, `${what}: no visible frame takes the keyboard (${n})`);
+};
+const releaseRow = (qa) => qa.lua1(`local p = ${TEAMS}.releasePanel
+  for i, c in ipairs(p.list.cells or {}) do if c:IsShown() and c.item and not c.item.head and not c.item.reason and c.action:IsShown() then return i end end return 0`);
+
+function escLayers(ctx, combat) {
+  const qa = ctx.make({ seed: 1230 });
+  qa.chooseStarter('peon');
+  openFeatures(qa);
+  qa.lua1(`PuzzlesPeonsDB.profile.tutorial.drag = true; PuzzlesPeonsDB.profile.tutorial.helperHint = true
+    PP_PROBE.give("footman", 1); PP_PROBE.give("footman", 1); return 1`);
+  if (combat) {
+    qa.lua1('PuzzlesPeonsDB.settings.combat = "stay"; return 1');
+    qa.w.setCombat(true); qa.advance(100);
+    qa.check(qa.shown() === true, 'combat with "Stay open": the window stays up');
+  }
+  const tag = combat ? 'in combat' : 'out of combat';
+  toHome(qa);
+  escExpect(qa, 0, `Home, nothing open (${tag})`);
+  noKeyboard(qa, `Home (${tag})`);
+
+  // Home: the helper panel, then Friends with its name box focused. Esc: the box lets go, Friends, the panel, the window.
+  qa.clickRegion(`${HOME}.team.cards[6]`, 'the slot-6 card');
+  qa.check(qa.lua1(`return ${HOME}.helpers ~= nil and ${HOME}.helpers:IsShown()`) === true, 'the helper panel opens');
+  escExpect(qa, 1, `helper panel (${tag})`);
+  qa.clickRegion(`${HOME}.helpers.friends`, 'Friends');
+  const friends = `${HOME}.helpers.friendsPanel`;
+  qa.check(qa.lua1(`return ${friends} ~= nil and ${friends}:IsShown()`) === true, 'Friends opens over the helper panel');
+  escExpect(qa, 2, `Friends over the helper panel (${tag})`);
+  qa.lua1(`${friends}.input:SetFocus(); return 1`);
+  qa.esc();
+  qa.check(qa.lua1(`return ${friends}:IsShown() and not ${friends}.input:HasFocus()`) === true, 'Esc in the name box only lets go of the box');
+  qa.esc();
+  qa.check(qa.lua1(`return not ${friends}:IsShown() and ${HOME}.helpers:IsShown()`) === true, 'Esc closes Friends; the helper list is back');
+  escExpect(qa, 1, `after Esc on Friends (${tag})`);
+  qa.esc();
+  qa.check(qa.lua1(`return not ${HOME}.helpers:IsShown()`) === true, 'Esc closes the helper panel');
+  escExpect(qa, 0, `after Esc on the helper panel (${tag})`);
+  noKeyboard(qa, `after the helper panels (${tag})`);
+
+  // Team: the Release panel, then its Confirm. Esc cancels the Confirm (nothing released), closes Release, then the window.
+  qa.mustClickText('Team'); qa.advance(300);
+  const owned = () => qa.lua1('local n = 0 for _ in pairs(PuzzlesPeonsDB.profile.collection) do n = n + 1 end return n');
+  const before = owned();
+  qa.clickRegion(`${TEAMS}.releaseButton`, 'Release');
+  qa.check(qa.lua1(`return ${TEAMS}.releasePanel:IsShown()`) === true, 'the Release panel opens');
+  escExpect(qa, 1, `Release panel (${tag})`);
+  const row = releaseRow(qa);
+  if (qa.check(row > 0, `a spare copy is listed for release (row ${row})`)) {
+    qa.clickRegion(`${TEAMS}.releasePanel.list.cells[${row}].action`, 'release a spare');
+    qa.check(qa.lua1('return PP_NS.Widgets.ConfirmShown()') === true, 'the Confirm opens over Release');
+    escExpect(qa, 2, `Confirm over Release (${tag})`);
+    noKeyboard(qa, `Confirm over Release (${tag})`);
+    qa.esc();
+    qa.check(qa.lua1('return PP_NS.Widgets.ConfirmShown()') === false && qa.lua1(`return ${TEAMS}.releasePanel:IsShown()`) === true,
+      'Esc closes the Confirm only; Release stays');
+    qa.check(owned() === before, `Esc on the Confirm cancels: nothing released (${owned()} creatures, was ${before})`);
+    escExpect(qa, 1, `after Esc on the Confirm (${tag})`);
+  }
+  qa.esc();
+  qa.check(qa.lua1(`return not ${TEAMS}.releasePanel:IsShown()`) === true && qa.screen() === 'team', 'Esc closes Release; Team stays');
+  escExpect(qa, 0, `after Esc on Release (${tag})`);
+
+  // A panel left open while the window closes: the window's entry comes back; on reopen the panel is on the stack again.
+  qa.clickRegion(`${TEAMS}.releaseButton`, 'Release');
+  qa.clickRegion('PuzzlesPeonsFrame.closeButton', 'the X');
+  qa.check(qa.shown() === false, 'the X closes the window over an open panel');
+  qa.check(escState(qa) === 'false|0|1|false', `closed: no catcher, the window's own entry (${escState(qa)})`);
+  qa.open();
+  const back = qa.lua1(`return ${TEAMS}.releasePanel:IsVisible()`) === true;
+  escExpect(qa, back ? 1 : 0, `reopened (${back ? 'Release still up' : 'Release closed with the window'}, ${tag})`);
+  if (back) qa.esc();
+
+  // Nothing open: Esc closes the window, as before.
+  qa.esc();
+  qa.check(qa.shown() === false, 'Esc with no panel up closes the window');
+  qa.check(escState(qa) === 'false|0|1|false', `the window's own entry is listed again (${escState(qa)})`);
+  noKeyboard(qa, `closed (${tag})`);
+  if (combat) {
+    qa.w.setCombat(false); qa.advance(200);
+    return;
+  }
+  // Combat with "Hide the window" while a panel is up: the window hides, the catcher with it; reopened after combat, Esc
+  // still closes one layer at a time.
+  qa.open(); qa.advance(200);
+  if (qa.screen() !== 'team') { qa.mustClickText('Team'); qa.advance(300); }
+  if (!qa.lua1(`return ${TEAMS}.releasePanel:IsShown()`)) qa.clickRegion(`${TEAMS}.releaseButton`, 'Release');
+  escExpect(qa, 1, 'Release before combat');
+  qa.w.setCombat(true); qa.advance(100);
+  qa.check(escState(qa) === 'false|0|1|false', `hidden by combat: no catcher, the window's entry back (${escState(qa)})`);
+  qa.w.setCombat(false); qa.advance(200);
+  qa.open(); qa.advance(200);
+  const open = qa.lua1(`return ${TEAMS}.releasePanel:IsVisible()`) === true;
+  escExpect(qa, open ? 1 : 0, 'reopened after combat');
+  if (open) { qa.esc(); escExpect(qa, 0, 'Esc closes the panel after combat'); }
+  qa.esc();
+  qa.check(qa.shown() === false, 'then Esc closes the window');
+}
+
+scenario('escLayers', 'ESC ONE LAYER AT A TIME (#123): Friends over the helper panel (Esc in its name box first), a Confirm over Release (Esc cancels it), the X and a combat hide with a panel open, then Esc closing the window when nothing is up; no frame takes the keyboard', (ctx) => escLayers(ctx, false));
+scenario('escCombat', 'ESC IN COMBAT WITH "STAY OPEN" (#123): the same layers with the window up in combat, never a keyboard frame', (ctx) => escLayers(ctx, true));
+
+// 1.0 (#123): the title bar's "?" and Settings' How to play and Report a problem. Until #119 and #121 land, the "?" is hidden
+// and the two buttons are greyed with a reason; with stand-ins for whatever is missing, each one calls its target.
+scenario('helpButtons', 'HELP AND REPORT BUTTONS (#123): hidden or greyed while the Help screen and the report do not exist, then wired to UI.Show("help") and ns.ReportUI.Show(); Menu, "?" and X in order in battle; never a "?" on the starter or Results screens', (ctx) => {
+  const qa = ctx.make({ seed: 1231 });
+  qa.chooseStarter('peon');
+  openFeatures(qa);
+  const S = 'PP_PROBE.screens.settings';
+  const real = qa.lua1('return PP_NS.Screens.help ~= nil and type(PP_NS.Screens.help.create) == "function"') === true;
+  const realReport = qa.lua1('return PP_NS.ReportUI ~= nil and type(PP_NS.ReportUI.Show) == "function"') === true;
+  qa.mustClickText('Settings'); qa.advance(300);
+  if (!real) {
+    qa.check(qa.lua1('return PuzzlesPeonsFrame.helpButton:IsShown()') === false, 'no "?" while How to play does not exist');
+    qa.check(qa.lua1(`return ${S}.howTo:IsOn()`) === false, 'How to play is greyed out while its screen does not exist');
+    const tip = plain(qa.tipOf(`${S}.howTo`));
+    qa.check(/not in this version yet/.test(tip), `and says why (${tip})`);
+  }
+  if (!realReport) {
+    qa.check(qa.lua1(`return ${S}.report:IsOn()`) === false, 'Report a problem is greyed out while the report does not exist');
+    const tip = plain(qa.tipOf(`${S}.report`));
+    qa.check(/not in this version yet/.test(tip), `and says why (${tip})`);
+  }
+  qa.unhover();
+  // Stand-ins (only for what is missing): a Help screen with a create, and a report that counts its calls.
+  qa.lua1(`if not (PP_NS.Screens.help and PP_NS.Screens.help.create) then
+      PP_NS.Screens.help = { create = function(parent) local f = CreateFrame("Frame", nil, parent); f:SetAllPoints(parent); return f end }
+    end
+    PP_NS.ReportUI = PP_NS.ReportUI or {}
+    local show = PP_NS.ReportUI.Show
+    PP_NS.ReportUI.Show = function(...) PP_REPORTED = (rawget(_G, "PP_REPORTED") or 0) + 1 if show then return show(...) end end
+    PP_NS.UI.Show("settings"); return 1`);
+  qa.advance(200);
+  qa.check(qa.lua1(`return ${S}.howTo:IsOn() and ${S}.report:IsOn()`) === true, 'both buttons come on once their screens exist');
+  qa.check(qa.lua1('return PuzzlesPeonsFrame.helpButton:IsShown()') === true, 'the "?" shows once How to play exists');
+  qa.clickRegion(`${S}.report`, 'Report a problem');
+  qa.check(qa.lua1('return rawget(_G, "PP_REPORTED")') === 1, 'Report a problem calls ns.ReportUI.Show()');
+  qa.lua1('if PP_NS.ReportUI.Close then PP_NS.ReportUI.Close() end PP_NS.UI.Show("settings"); return 1');
+  qa.advance(200);
+  qa.clickRegion(`${S}.howTo`, 'How to play');
+  qa.check(qa.screen() === 'help', `How to play opens the Help screen (${qa.screen()})`);
+  qa.lua1('PP_NS.UI.Show("home"); return 1');
+  qa.advance(200);
+  qa.clickRegion('PuzzlesPeonsFrame.helpButton', 'the "?"');
+  qa.check(qa.screen() === 'help', `the "?" opens the Help screen (${qa.screen()})`);
+  // A new player on the starter screen, with How to play in place: still no "?" (Help's nav strip would lead past the choice).
+  const fresh = new QA('helpButtons-starter', { seed: 1232 });
+  fresh.open();
+  fresh.lua1(`if not (PP_NS.Screens.help and PP_NS.Screens.help.create) then
+      PP_NS.Screens.help = { create = function(parent) local f = CreateFrame("Frame", nil, parent); f:SetAllPoints(parent); return f end }
+    end PP_NS.UI.Show("starter"); return 1`);
+  fresh.advance(200);
+  qa.check(fresh.screen() === 'starter' && fresh.lua1('return PuzzlesPeonsFrame.helpButton:IsShown()') === false, `no "?" on the starter screen (${fresh.screen()})`);
+  // In battle the "?" sits between Menu and the X, clear of the Candles; on Results it is hidden.
+  toHome(qa);
+  if (!qa.startDungeon('elwynn')) return;
+  qa.check(qa.lua1('return PuzzlesPeonsFrame.helpButton:IsShown() and PuzzlesPeonsFrame.menuButton:IsShown()') === true, 'battle: Menu and the "?" both show');
+  const order = qa.lua1(`local F = PuzzlesPeonsFrame; local m, h, x = F.menuButton, F.helpButton, F.closeButton
+    local c = F.candles; local cr = c:IsShown() and c:GetRight() or 0
+    local ok = m:GetRight() <= h:GetLeft() and h:GetRight() <= x:GetLeft() and cr <= m:GetLeft()
+    return ok and "ok" or string.format("candles %d, menu %d-%d, ? %d-%d, X %d", cr, m:GetLeft(), m:GetRight(), h:GetLeft(), h:GetRight(), x:GetLeft())`);
+  qa.check(order === 'ok', `battle title bar: Candles, Menu, "?", X with no overlap (${order})`);
+  qa.lua1('PuzzlesPeonsDB.run.earned.xp = 100; PP_NS.UI.Data.game("abandonRun"); PP_NS.UI.Show("results"); return 1');
+  qa.advance(300);
+  if (qa.check(qa.screen() === 'results', `the abandoned run shows Results (${qa.screen()})`)) {
+    qa.check(qa.lua1('return PuzzlesPeonsFrame.helpButton:IsShown()') === false, 'no "?" on Results');
+  }
+});
+
+// Every registered panel: opened (from Lua, as its own button does), then one real Esc closes it and leaves the window up.
+scenario('escPanels', "ESC ON EVERY PANEL (#123): the Ledger, Supplies, the contract picker, a stage list, the daily, the holiday and the tournament panels, Upgrades, Tomes (Esc goes back to Upgrades), latents, assists and Release each close on one Esc with the window still up; a parent hide is not an Esc", (ctx) => {
+  // Hallow's End is on, so the daily, holiday and tournament banners all show (tourneyReady clears up to Shadowfang Keep).
+  const qa = ctx.make({ seed: 1233, serverTime: evAt(2026, 10, 20) });
+  qa.chooseStarter('peon');
+  openFeatures(qa);
+  tourneyReady(qa, 10);
+  const uid = qa.lua1(`local p = PuzzlesPeonsDB.profile; p.gold = 50000
+    for _, k in ipairs({ "tomes", "supplies", "contracts", "tournament", "events", "zones" }) do p.tutorial["open_" .. k] = true; p.tutorial["hint_" .. k] = true; p.tutorial["seen_" .. k] = true end
+    p.items.tome_minor = 3
+    return PP_PROBE.give("footman", 5)`);
+  toHome(qa);
+  const tryPanel = (what, open, shownExpr, after = null) => {
+    const ok = qa.lua1(`local ok, err = pcall(function() ${open} end) if not ok then return tostring(err) end return (${shownExpr}) and true or false`);
+    if (!qa.check(ok === true, `${what} opens (${ok})`)) return;
+    qa.advance(100);
+    escExpect(qa, 1, `${what} up`);
+    qa.esc();
+    qa.check(qa.lua1(`return (${shownExpr}) and true or false`) === false && qa.shown() === true, `one Esc closes ${what}; the window stays`);
+    if (after) after(); else escExpect(qa, 0, `after Esc on ${what}`);
+  };
+  tryPanel('the Ledger', 'PP_NS.LedgerUI.Show()', 'PP_NS.LedgerUI.IsShown()');
+  tryPanel('Supplies', `${HOME}:OpenSupplies()`, `${HOME}:SuppliesShown()`);
+  tryPanel('the contract picker', `${HOME}:OpenPicker()`, `${HOME}:PickerShown()`);
+  tryPanel('the stage list', `${HOME}:OpenStages("elwynn")`, `${HOME}.stagePanel ~= nil and ${HOME}.stagePanel:IsVisible()`);
+  tryPanel('the daily panel', `${HOME}:OpenDaily()`, `${HOME}.dailyPanel ~= nil and ${HOME}.dailyPanel:IsVisible()`);
+  tryPanel('the holiday panel', `${HOME}:OpenEvent()`, `${HOME}.eventPanel ~= nil and ${HOME}.eventPanel:IsVisible()`);
+  tryPanel('the tournament panel', `${HOME}:OpenTournament()`, `${HOME}.tournamentPanel ~= nil and ${HOME}.tournamentPanel:IsVisible()`);
+
+  // Alt+Z (UIParent hides and comes back) with a panel up. The window's OnHide runs the screen's hide(), which closes the
+  // screen's panels as it always has; afterwards the Esc entry is the window's again.
+  qa.lua1('PP_NS.LedgerUI.Show(); return 1');
+  qa.lua1('UIParent:Hide(); return 1'); qa.advance(50);
+  qa.lua1('UIParent:Show(); return 1'); qa.advance(50);
+  escExpect(qa, qa.lua1('return PP_NS.LedgerUI.IsShown()') === true ? 1 : 0, 'after UIParent hid and came back');
+  if (qa.lua1('return PP_NS.LedgerUI.IsShown()') === true) qa.esc();
+  // The catcher's OnHide while it is still shown (its parent hid, in whatever order the client fires) is not an Esc.
+  qa.lua1('PP_CLOSED = nil; PP_ESC_CLOSE = function() PP_CLOSED = true end; PP_NS.UI.PushOverlay(PP_ESC_CLOSE); return 1');
+  escExpect(qa, 1, 'a close-only entry');
+  qa.lua1('local c = PuzzlesPeonsOverlayCatcher; c:GetScript("OnHide")(c); return 1');
+  qa.check(qa.lua1('return rawget(_G, "PP_CLOSED") == nil') === true, 'the catcher OnHide with the catcher still shown closes nothing');
+  escExpect(qa, 1, 'the entry is still there');
+  qa.esc();
+  qa.check(qa.lua1('return PP_CLOSED') === true, 'a real Esc runs the close-only entry');
+  escExpect(qa, 0, 'after Esc on the close-only entry');
+
+  qa.lua1(`PP_NS.UI.Show("team", ${uid}); return 1`);
+  qa.advance(300);
+  tryPanel('Upgrades', `${TEAMS}:OpenUpgrades()`, `${TEAMS}.upgradePanel:IsShown()`);
+  // Tomes from Upgrades: Esc goes back to Upgrades (one layer), then closes it.
+  tryPanel('Tomes', `${TEAMS}:OpenUpgrades(); if not ${TEAMS}.tomesPanel then ${TEAMS}.tomesPanel = PP_NS.TomesUI.create(${TEAMS}) end ${TEAMS}.upgradePanel:Hide(); ${TEAMS}.tomesPanel:Open(${uid})`,
+    `${TEAMS}.tomesPanel ~= nil and ${TEAMS}.tomesPanel:IsShown()`, () => {
+      qa.check(qa.lua1(`return ${TEAMS}.upgradePanel:IsShown()`) === true, 'Esc on Tomes goes back to Upgrades');
+      escExpect(qa, 1, 'Upgrades again');
+      qa.esc();
+      escExpect(qa, 0, 'after Esc on Upgrades');
+    });
+  tryPanel('the latents panel', `if not ${TEAMS}.latentPanel then ${TEAMS}.latentPanel = PP_NS.LatentsUI.create(${TEAMS}) end ${TEAMS}.latentPanel:Open(${uid})`, `${TEAMS}.latentPanel:IsShown()`);
+  // Assists: the real button under slot 1.
+  openAssist(qa, 1, 'Assists');
+  qa.check(qa.exact('Choose an assist: slot 1').length > 0, 'the assist picker opens');
+  escExpect(qa, 1, 'the assist picker up');
+  qa.esc();
+  qa.check(qa.exact('Choose an assist: slot 1').length === 0 && qa.shown() === true, 'one Esc closes the assist picker; the window stays');
+  tryPanel('Release', `${TEAMS}.releasePanel:Open(${uid})`, `${TEAMS}.releasePanel:IsShown()`);
+  qa.esc();
+  qa.check(qa.shown() === false, 'with every panel closed, Esc closes the window');
 });
 
 const finish = () => {

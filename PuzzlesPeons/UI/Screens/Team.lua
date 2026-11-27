@@ -1001,6 +1001,7 @@ local function create(parent)
     end
     if not target and #evo.choices > 1 then
       local picker = self.branchPicker or W.Panel(self, "leather")
+      if not self.branchPicker then UI.PushOverlay(function() picker:Hide() end, picker) end -- Esc closes it first
       self.branchPicker = picker
       picker.uid = entry.uid
       picker.rows = picker.rows or {}
