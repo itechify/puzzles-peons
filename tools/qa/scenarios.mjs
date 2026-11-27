@@ -12861,6 +12861,40 @@ scenario('watchdog115', '#115: the input watchdog recovers each stuck board stat
     clear();
     moveTakes(qa, 'overlay gone: then a move');
   }
+  // The screen's hiding flag left on while the window shows: a move's presentation never syncs. Put back after about 2 s.
+  if (qa.runExists()) {
+    qa.lua1(`${S115}.hiding = true return 1`);
+    const t0 = turnOf(qa);
+    qa.drag(qa.plan());
+    qa.advance(3000);
+    qa.check(turnOf(qa) === t0 + 1 && record() === 'hiding' && qa.lua1(`local S = ${S115}; return not S.hiding and not S.busy and S.view.inputEnabled`) === true,
+      `hiding stuck: recorded and put back (${record()})`);
+    qa.settle(); clear();
+    moveTakes(qa, 'hiding stuck: then a move');
+  }
+  // The client says the button is up while the board is pressed: every pickup drops at once. After two, the view
+  // trusts OnMouseUp alone and the third press drags.
+  if (qa.runExists()) {
+    const cell = qa.plan()[0];
+    for (let k = 0; k < 2; k++) {
+      const xy = pressAt(cell); qa.w.buttonsDown.delete('LeftButton'); qa.advance(100);
+      qa.check(!dragging(), `fallback ${k + 1}: the pickup dropped at once`);
+      qa.w.mouseUp(xy[0], xy[1]); qa.advance(100);
+    }
+    qa.check(record() === 'fallback' && qa.lua1(`return ${S115}.view.noFallback`) === true, `fallback: two drops recorded, the fallback off (${record()})`);
+    clear();
+    const t0 = turnOf(qa);
+    const path = qa.plan();
+    const [x0, y0] = qa.cellCenter(qa.boardRect(), path[0]);
+    qa.w.mouseMove(x0, y0); qa.w.mouseDown(x0, y0); qa.w.buttonsDown.delete('LeftButton'); qa.advance(100);
+    let [x, y] = [x0, y0];
+    for (const c of path.slice(1)) { [x, y] = qa.cellCenter(qa.boardRect(), c); qa.w.mouseMove(x, y); qa.advance(40); }
+    qa.w.mouseUp(x, y); qa.advance(50);
+    qa.check(turnOf(qa) === t0 + 1, `fallback off: a drag with the button reported up still makes a move (turn ${t0} -> ${turnOf(qa)})`);
+    qa.settle();
+    qa.lua1(`${S115}.view.noFallback = nil return 1`);
+    clear();
+  }
   // The record has the last log's event types and the action, and /pp check prints it.
   if (qa.runExists()) {
     qa.check(readyHelper(qa), 'record: slot 6 is the helper');

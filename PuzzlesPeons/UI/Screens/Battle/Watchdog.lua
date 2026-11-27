@@ -14,7 +14,11 @@ local ADDON, ns = ...
 --   asleep    the view has tweens or timeline actions but no OnUpdate to run them
 --   refused:* a press on the board that the view turned away while the battle was idle (the view's reason)
 --   noPress   two presses in a row over the board, with the battle idle, that the board never received
---             (the record names the frame under the cursor)
+--             (the record names the frame under the cursor; record only: a sync cannot move a frame that takes the mouse)
+--   hiding    the screen's hiding flag left on while the window shows (only Battle.show clears it, and a presentation's
+--             end does not sync while it is on)
+--   fallback  two pickups in a row that the view dropped at once because IsMouseButtonDown said the button was up
+--             while the board had just been pressed; the view then trusts OnMouseUp alone (view.noFallback)
 -- The ticker runs on a frame of its own, so a stuck view or sequencer cannot stop it, and only while there is something
 -- to watch: it sleeps once the battle has been idle and clean for a few seconds.
 local BU = ns.BattleUI
@@ -67,8 +71,8 @@ end
 local function viewState()
   local v = S.view
   local seq = S.seq
-  return string.format("busy=%s seq=%s fin=%s in=%s drag=%s res=%s tw=%d tl=%d pd=%d awake=%s upd=%s btn=%s",
-    bool(S.busy), bool(seq.running), bool(seq.finishing), bool(v.inputEnabled), bool(v.dragging), bool(v.resolving),
+  return string.format("hid=%s busy=%s seq=%s fin=%s in=%s drag=%s res=%s tw=%d tl=%d pd=%d awake=%s upd=%s btn=%s",
+    bool(S.hiding), bool(S.busy), bool(seq.running), bool(seq.finishing), bool(v.inputEnabled), bool(v.dragging), bool(v.resolving),
     #v.tweens, #v.timeline, #v.pendingDone, bool(v.awake), bool(v.frame:GetScript("OnUpdate") ~= nil),
     bool(IsMouseButtonDown and IsMouseButtonDown("LeftButton")))
 end
@@ -78,10 +82,11 @@ local function run()
   return db and db.run
 end
 
--- The battle is on screen with a run to play (not downed, not mid-hide).
+-- The battle is on screen with a run to play (not downed). A hide makes the frame invisible at once, so a hiding flag
+-- with the frame still visible is a stuck state of its own (watched below), not a reason to look away.
 local function watching()
   local s = S
-  if not s or s.hiding or not s.frame:IsVisible() or not s.vm then return false end
+  if not s or not s.frame:IsVisible() or not s.vm then return false end
   local r = run()
   return r ~= nil and not r.downed
 end
@@ -98,6 +103,8 @@ local function recover(staleDrag)
   local s = S
   local v = s.view
   local seq = s.seq
+  -- The window shows, so the screen is not hiding (only Battle.show clears the flag; _presentDone skips its sync while on).
+  if s.hiding and s.frame:IsVisible() then s.hiding = false end
   if seq.running or seq.finishing then
     -- A presentation that will not finish by itself: play the rest instantly (its onDone syncs), or drop it.
     seq.finishing = false
@@ -157,6 +164,27 @@ function BU.pressRefused(why)
     local ok, err = pcall(v._beginDrag, v)
     retrying = false
     if not ok then error(err, 0) end
+  end
+end
+
+------------------------------------------------------------------------ the release fallback
+
+-- The view ends a drag when IsMouseButtonDown says the left button is up (a release outside the client never reaches
+-- OnMouseUp). If the client says so while the button is held, every pickup drops at once and the board looks dead.
+-- Two such drops in a row, with no swap and within FALLBACK_SPAN seconds, are recorded, and from then on that view
+-- trusts OnMouseUp alone: a release it misses is then a stale drag, which the next press recovers (refused:dragging).
+local FALLBACK_SPAN = 5
+local fallbackAt, fallbackRun = nil, 0
+
+function BU.releaseFallback(view, swaps, heldFor)
+  if (swaps or 0) > 0 or (heldFor or 1) > 0.5 then fallbackRun = 0; return end
+  local t = now()
+  if fallbackAt and t - fallbackAt <= FALLBACK_SPAN then fallbackRun = fallbackRun + 1 else fallbackRun = 1 end
+  fallbackAt = t
+  if fallbackRun >= 2 and watching() then
+    fallbackRun = 0
+    view.noFallback = true
+    note("fallback", { heldFor = string.format("%.2f", heldFor or 0) })
   end
 end
 
@@ -224,6 +252,7 @@ local function check(dt)
   local v = s.view
   local seq = s.seq
   checkPress(dt)
+  if hold("hiding", s.hiding, dt, GRACE) then return true end
   local alive = seq.running and not seq.finishing
   if hold("busy", s.busy and not alive, dt, GRACE) then return true end
   -- A presentation that sits on one step: the step (head) and the step itself stop changing.
@@ -245,7 +274,7 @@ local function check(dt)
   if hold("drag", canAsk and v.dragging and not btn, dt, GRACE) then return true end
   if hold("anim", quiet and not v.dragging and (v:IsAnimating() or v.resolving), dt, GRACE) then return true end
   if hold("asleep", v:IsAnimating() and v.frame:GetScript("OnUpdate") == nil, dt, 0.5) then return true end
-  return next(timers) ~= nil or press ~= nil or s.busy or seq.running or v.dragging or v:IsAnimating()
+  return next(timers) ~= nil or press ~= nil or s.busy or s.hiding or seq.running or v.dragging or v:IsAnimating()
 end
 
 -- An error in the watchdog itself goes to the client's handler a few times per session at most, never every frame.
@@ -265,6 +294,8 @@ end
 
 local function onUpdate(_, elapsed)
   if not S then return end
+  -- One long frame (a loading hitch) must not count as seconds of a state seen once, as the view clamps its own.
+  if elapsed > 0.1 then elapsed = 0.1 end
   acc = acc + elapsed
   if acc < TICK then return end
   local dt = acc

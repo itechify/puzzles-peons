@@ -180,9 +180,11 @@ Not done from the audit: a filter for the contract picker, Heroic results' "x1.5
 - The sim bot has no rules for the newer active effects (board change, rows, haste, extra combos, no-skyfall, enhance), so the contract-only
   recruits that carry them are measured only through their leader skills.
 - #115: once in the client the board stopped taking input after a helper's active (no Lua error; close and reopen fixed it). The emulator never
-  reproduces it. The "ATK up" chip in the report's screenshot is painted only by the final sync, so `S.busy` was cleared; the open candidates are the
-  view's own drag or animation state and a press that never reached the board. `UI/Screens/Battle/Watchdog.lua` recovers from each and records which
-  in `PuzzlesPeonsDB.inputWatch` (`/pp check` prints it). Read that record from the next client save before changing the input code.
+  reproduces it. The "ATK up" chip in the report's screenshot is painted only by a sync; if the screenshot was taken while the board was dead,
+  `S.busy` had been cleared and the likely candidates are the view's own drag or animation state, a pickup dropped by the `IsMouseButtonDown`
+  fallback, or a press that never reached the board. If it was taken after the reopen, a stuck `S.busy` or `S.hiding` rank first.
+  `UI/Screens/Battle/Watchdog.lua` recovers from each (a `noPress` only records) and writes which in `PuzzlesPeonsDB.inputWatch` (`/pp check`
+  prints it). Read that record from the next client save before changing the input code.
 - Battle status chips share one row with the HP bar; with many statuses the bar narrows (a second row needs the board moved).
 - The Blackfathom and Gnomeregan models, HD humanoids and family sounds are unchecked in the client (`docs/CLIENT_CHECKS.md`, "Visuals and models" and "Sound").
 

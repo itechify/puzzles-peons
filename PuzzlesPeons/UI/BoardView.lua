@@ -842,6 +842,7 @@ function View:_beginDrag()
   end
 
   self.dragging = true
+  self.pickedAt = now()
   self.swaps = 0
   self.timerRunning = false
   self.deadline = nil
@@ -927,8 +928,10 @@ function View:_updateDrag()
     self:_timeUp()
     return
   end
-  -- Fallback for a missed OnMouseUp (released outside the client, focus changes, ...).
-  if IsMouseButtonDown and not IsMouseButtonDown("LeftButton") then
+  -- Fallback for a missed OnMouseUp (released outside the client, focus changes, ...). The owner hears of it
+  -- (onReleaseFallback(swaps, heldFor)) and may turn it off (noFallback) if the client reports a held button as up (#115).
+  if IsMouseButtonDown and not self.noFallback and not IsMouseButtonDown("LeftButton") then
+    if self.onReleaseFallback then self.onReleaseFallback(self.swaps or 0, now() - (self.pickedAt or now())) end
     self:_endDrag("release")
     return
   end

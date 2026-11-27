@@ -82,6 +82,7 @@ local function buildView(s, cols, rows)
   view.onDragCancelled = function() Battle._onDragEnd(true) end
   view.onHideDuringDrag = function() Battle._handleDragInterrupt() end
   view.onPressRefused = function(why) if BU.pressRefused then BU.pressRefused(why) end end -- the watchdog (#115)
+  view.onReleaseFallback = function(swaps, heldFor) if BU.releaseFallback then BU.releaseFallback(view, swaps, heldFor) end end
   return view
 end
 
