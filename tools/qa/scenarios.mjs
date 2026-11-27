@@ -12002,6 +12002,155 @@ scenario('winSound', 'THE WIN JINGLE plays once per run end through the real UI:
   qa.check(def === 1, `the defeat sound plays once (${def})`);
 });
 
+// #99: the Next line after the chain. A finished save (every chain main stage cleared with its Cleared medal, every daily
+// won once, a team of five non-evolving level-50 creatures that meet this week's tournament rule) walks the new goals in
+// order: a new form from the bench, the week's first Heroic, the tournament, a Restricted medal a saved team meets (named
+// when it is not the active one), the team to build, and the longest texts. Each goal is obeyed and the line moves on.
+const endgameScenario = (ctx, scale) => {
+  const qa = ctx.make({ seed: 9901 + (scale === 1 ? 0 : 1), uiScale: scale, anim: 'minimal', serverTime: LEDGER_T0 });
+  qa.chooseStarter('kobold');
+  const goal = () => qa.lua1(`local g = ${HOME}.goal; return g and (g.kind .. "|" .. tostring(g.target)) or ""`);
+  const core = () => qa.lua1('return PP_NS.Game.nextGoal(PuzzlesPeonsDB, PP_NS.UI.Data.clock()).text');
+  const fits = () => qa.lua1(`local t = ${HOME}.next.text; return t:GetStringHeight() <= t:GetHeight() + 1 and t:GetStringWidth() <= t:GetWidth() * 2 + 1`) === true;
+  const short = () => qa.lua1('local g = PP_NS.UI.Data.nextGoal(); return g and PP_NS.HomeUI.goalShort(g) or ""');
+  const hint = (want, label) => {
+    qa.hoverRegion(`${HOME}.next`);
+    qa.check(qa.containing(want).length > 0, `${label}: its tooltip says "${want}"`);
+    qa.unhover();
+  };
+  qa.lua1(`local p = PuzzlesPeonsDB.profile; p.tutorial.drag = true; p.tutorial.helperHint = true
+    for _, key in ipairs(PP_NS.DungeonOrder) do
+      if not PP_NS.Dungeons[key].ranked then
+        p.dungeons[key] = { unlocked = true, clears = 1 }; PP_NS.Stages.markCleared(p.dungeons[key], key)
+        p.medals[key] = p.medals[key] or {}; p.medals[key].cleared = true
+      end
+    end
+    for key in pairs(PP_NS.Dungeons) do if PP_NS.Daily.isDaily(key) then p.dungeons[key] = { unlocked = true, clears = 1 } end end
+    local w = PP_NS.Tournament.week(PuzzlesPeonsDB, PP_NS.UI.Data.clock())
+    local rule = PP_NS.Progression.RESTRICTIONS[PP_NS.Tournament.build(w.id).rule.id]
+    local keys = {}
+    for key, c in pairs(PP_NS.Creatures) do
+      if (c.maxLevel or 1) >= 50 and not c.evolvesTo and not c.limited and not c.retired and c.attr ~= "fire" and c.sub ~= "fire"
+        and (not rule or rule({ PP_NS.Run.member({ key = key, level = 50 }) })) then keys[#keys + 1] = key end
+    end
+    table.sort(keys)
+    local t = p.teams[p.activeTeam]
+    for s = 1, 5 do
+      if not t[s] then t[s] = PP_NS.Profile.recruit(p, keys[s]).uid end
+      local e = p.collection[t[s]]; e.key, e.level, e.xp = keys[s], 50, 0
+    end
+    p.gold = 0; p.items.idol_of_awakening = nil; p.economy = nil
+    return 1`);
+  toHome(qa);
+  qa.check(qa.lua1('return PP_NS.Goals.chainDone(PuzzlesPeonsDB.profile)') === true, 'the chain is done');
+
+  // 1. A new form: a bench creature that can evolve, with the gold for it.
+  const evo = qa.lua1(`local p = PuzzlesPeonsDB.profile; local P = PP_NS.Progression; local best
+    local function gold(k) return PP_NS.Creatures[k].evolveGold or 0 end
+    for key, c in pairs(PP_NS.Creatures) do
+      if c.evolvesTo and not c.evolutionChoices and not c.limited and not c.retired and not c.evolveAtCap and P.evolveLevel(key) <= (c.maxLevel or 1)
+        and (not best or gold(key) < gold(best) or (gold(key) == gold(best) and key < best)) then best = key end
+    end
+    local uid = PP_NS.Profile.recruit(p, best).uid
+    p.collection[uid].level = P.evolveLevel(best)
+    local item = PP_NS.Creatures[best].evolveItem; if item then p.items[item] = 1 end
+    p.gold = gold(best) + 50
+    return uid`);
+  toHome(qa);
+  qa.check(goal() === `evolve|${evo}` && nextLine(qa) === `Next: ${core()}` && /^Next: Evolve .+ into .+ for [\d,]+ gold: a new form\.$/.test(nextLine(qa)) && fits(),
+    `a new form from the bench leads the line (${goal()}: ${nextLine(qa)})`);
+  qa.check(/^Evolve .+ into .+\.$/.test(short()), `its short form (${short()})`);
+  qa.check(qa.lua1(`return ${HOME}.next.icon:GetTexture() == PP_NS.UI.Data.icon(PuzzlesPeonsDB.profile.collection[${evo}].key)`) === true, "the line shows the creature's icon");
+  hint('Click to open the Team screen with it selected.', 'new form');
+  qa.clickRegion(`${HOME}.next`, 'the Next line (new form)');
+  qa.advance(200);
+  qa.check(qa.screen() === 'team' && qa.lua1(`return ${TEAMS}.selected`) === evo, 'its click opens Team with that creature selected');
+  qa.check(qa.lua1(`return PP_NS.Game.evolve(PuzzlesPeonsDB, ${evo})`) === true, 'obeyed: it evolves');
+  toHome(qa);
+
+  // 2. The week's first Heroic.
+  qa.check(goal() === 'heroic|elwynn' && nextLine(qa) === 'Next: Heroic Elwynn Forest: win it this week for 2 Candles.' && fits(),
+    `with no new form to buy, the week's first Heroic (${goal()}: ${nextLine(qa)})`);
+  qa.check(short() === 'Win Heroic Elwynn Forest this week.', `its short form (${short()})`);
+  qa.check(qa.lua1(`return ${HOME}.next.icon:GetTexture() == PP_NS.UI.Data.dungeonIcon(PP_NS.UI.Data.dungeon("elwynn"))`) === true, "the line shows Elwynn's icon");
+  hint('Click to start the Heroic run.', 'heroic');
+  qa.lua1('local db = PuzzlesPeonsDB; PP_NS.Economy.earn(db, "heroic", "heroic:elwynn", PP_NS.UI.Data.clock(), { detail = "elwynn" }); return 1');
+  toHome(qa);
+  qa.check(goal() === 'heroic|westfall', `the Candle a win pays moves the line to the next Heroic (${nextLine(qa)})`);
+
+  // 3. Every Heroic won this week: the tournament, whose rule the team meets.
+  qa.lua1(`local db = PuzzlesPeonsDB
+    for _, key in ipairs(PP_NS.DungeonOrder) do if PP_NS.Dungeons[key].heroic then PP_NS.Economy.earn(db, "heroic", "heroic:" .. key, PP_NS.UI.Data.clock(), { detail = key }) end end
+    db.profile.economy.balance = 0; return 1`);
+  toHome(qa);
+  qa.check(goal() === 'tournament|tournament' && /^Next: Ranking Tournament: (your team fits this week's rule \(.+\)|any team may enter this week)\. Play it for a grade and Candles\.$/.test(nextLine(qa)) && fits(),
+    `then the Ranking Tournament (${goal()}: ${nextLine(qa)})`);
+  qa.check(short() === "Play this week's Ranking Tournament.", `its short form (${short()})`);
+  hint('Click to open the Ranking Tournament.', 'tournament');
+  qa.clickRegion(`${HOME}.next`, 'the Next line (tournament)');
+  qa.advance(200);
+  qa.check(qa.lua1(`return ${HOME}.tournamentPanel ~= nil and ${HOME}.tournamentPanel:IsShown()`) === true, 'its click opens the tournament panel');
+  qa.lua1(`local p = PuzzlesPeonsDB.profile; local w = PP_NS.Tournament.week(PuzzlesPeonsDB, PP_NS.UI.Data.clock()).id
+    PP_NS.Tournament.settleTo(p, w); p.tournament.best = 900; p.tournament.grade = PP_NS.Tournament.gradeFor(900).id
+    -- Every medal but Elwynn's Restricted one: the rest of this walk is about that medal.
+    for _, key in ipairs(PP_NS.DungeonOrder) do
+      if not PP_NS.Dungeons[key].ranked then p.medals[key].swift = true; if key ~= "elwynn" then p.medals[key].restricted = true end end
+    end
+    ${HOME}:CloseTournament(); return 1`);
+  toHome(qa);
+
+  // 4. A Restricted medal the active team meets; then one only Team 3 meets; then none (the team to build).
+  const restrictedText = qa.lua1('return PP_NS.Dungeons.elwynn.medals.restricted.text');
+  qa.check(goal() === 'medal|elwynn' && nextLine(qa) === `Next: Elwynn Forest medal Restricted: ${restrictedText}.`,
+    `a score this week: Elwynn's Restricted medal, which the team meets (${nextLine(qa)})`);
+  qa.lua1(`local p = PuzzlesPeonsDB.profile; local t = p.teams[1]; local keys = {}
+    for key, c in pairs(PP_NS.Creatures) do if c.attr == "fire" and not c.limited then keys[#keys + 1] = key end end
+    table.sort(keys); PP_KEEP99 = p.collection[t[2]].key; p.collection[t[2]].key = keys[1]
+    p.teams[3] = { t[1], t[3], t[4] }; return 1`);
+  toHome(qa);
+  qa.check(goal() === 'medal|elwynn' && nextLine(qa) === `Next: Elwynn Forest medal Restricted: ${restrictedText}. Team 3 qualifies.`,
+    `a Fire creature on the active team: the line names Team 3 (${nextLine(qa)})`);
+  qa.lua1('PuzzlesPeonsDB.profile.teams[3] = {}; return 1');
+  toHome(qa);
+  qa.check(goal() === 'medal|elwynn' && nextLine(qa) === 'Next: Build a team with no Fire creatures for the Restricted medal in Elwynn Forest.' && fits(),
+    `no saved team qualifies: the line says what to build (${nextLine(qa)})`);
+  qa.check(short() === 'Build a team for the Restricted medal in Elwynn Forest.', `its short form (${short()})`);
+  hint('Click to see the medal and what it asks for.', 'build');
+  qa.lua1('local p = PuzzlesPeonsDB.profile; p.collection[p.teams[1][2]].key = PP_KEEP99; PP_KEEP99 = nil; return 1');
+  toHome(qa);
+  qa.check(goal() === 'medal|elwynn' && /Restricted/.test(nextLine(qa)) && !/^Next: Build/.test(nextLine(qa)), `the team built, the medal is the goal again (${nextLine(qa)})`);
+  qa.hoverSweep();
+
+  // 5. The longest texts fit the line's two lines, or the line shows its short form.
+  const longest = [
+    ['evolve', "Evolve Nightbane Shadow Weaver into Nightbane Shadow Weaver for 12,345 gold: a new form.", `key = "kobold_geomancer", into = "kobold_candlekeeper", ready = true, target = ${evo}`],
+    ['heroic', "Heroic The Searing Blade's Den: win it this week for 2 Candles.", 'target = "blackrock_depths", heroic = true'],
+    ['tournament', "Ranking Tournament: your team fits this week's rule (No healers). Play it for a grade and Candles.", 'target = "tournament"'],
+    ['medal', 'Build a team of 4 or fewer, helper included, for the Restricted medal in Blackrock Depths.', 'target = "blackrock_depths", medal = "restricted", build = true'],
+    ['medal', `Scarlet Cathedral medal Restricted: ${restrictedText}. Team 10 qualifies.`, 'target = "scarlet_cathedral", medal = "restricted"'],
+  ];
+  qa.lua1('PP_END99_NG = PP_NS.Game.nextGoal; return 1');
+  for (const [kind, text, fields] of longest) {
+    qa.lua1(`PP_NS.Game.nextGoal = function() return { kind = "${kind}", source = "x", ${fields}, text = ${JSON.stringify(text)} } end; return 1`);
+    toHome(qa);
+    qa.check(fits() && nextLine(qa).startsWith('Next: '), `the longest ${kind} goal fits (${nextLine(qa)})`);
+  }
+  qa.lua1('PP_NS.Game.nextGoal = PP_END99_NG; PP_END99_NG = nil; return 1');
+
+  // 6. The Heroic's click starts the Heroic run (last: it leaves Home).
+  qa.lua1(`local p = PuzzlesPeonsDB.profile; p.economy.keys["heroic:blackrock_depths"] = nil
+    for _, k in ipairs(PP_NS.DungeonOrder) do if p.medals[k] then p.medals[k].restricted = true end end
+    return 1`);
+  toHome(qa);
+  qa.check(goal() === 'heroic|blackrock_depths', `the Depths' Heroic not won this week (${nextLine(qa)})`);
+  qa.clickRegion(`${HOME}.next`, 'the Next line (heroic)');
+  qa.advance(1500);
+  qa.check(qa.screen() === 'battle' && qa.lua1('local r = PuzzlesPeonsDB.run; return r ~= nil and r.dungeon == "blackrock_depths" and r.heroic == true') === true,
+    `its click starts the Heroic run (${qa.lua1('local r = PuzzlesPeonsDB.run; return r and (r.dungeon .. ":" .. tostring(r.heroic)) or "no run"')})`);
+};
+scenario('endgame99', "THE NEXT LINE AFTER THE CHAIN (#99): a new form from the bench, the week's Heroics, the tournament, a Restricted medal a saved team meets (named when it is not the active one) and the team to build, each obeyed in turn, the longest texts, and the clicks", (ctx) => endgameScenario(ctx, 1));
+scenario('endgame99Small', 'the same at UI scale 0.64', (ctx) => endgameScenario(ctx, 0.64));
+
 const finish = () => {
   console.log('\n== coverage (presented in full / committed)');
   const missing = [];

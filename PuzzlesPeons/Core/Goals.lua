@@ -453,11 +453,10 @@ function S.forms(ctx)
     end
   end
   if not best then return nil end
-  local cost = thousands(best.gold) .. " gold"
-  if best.def.evolveItem then cost = cost .. " and " .. itemName(best.def.evolveItem) end
+  -- The trophy, when one is needed, is in the bag already (canEvolve): the sentence names the gold only, to fit two lines.
   return { kind = "evolve", ready = true, target = best.uid, key = best.entry.key, into = best.into, gold = best.gold,
-    text = "Evolve " .. best.def.name .. " into " .. ns.Creatures[best.into].name .. " for " .. cost ..
-      ": a new form for your collection." }
+    text = "Evolve " .. best.def.name .. " into " .. ns.Creatures[best.into].name .. " for " .. thousands(best.gold) ..
+      " gold: a new form." }
 end
 
 -- The next Heroic not won this week: chain order, one the team is within a level of (the rule Goals.farBehind uses for

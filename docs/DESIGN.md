@@ -197,7 +197,7 @@ goes quiet once obeyed. The order is prepare, evolve, frontier, **forms**, spend
 grade, contract, collection.
 - **forms** (ahead of spend, whose limit break buried it): the cheapest evolution anywhere in the collection, the bench
   too, into a form no collection entry has yet, when its level, trophy and gold are there now: "Evolve Defias Pillager into
-  Defias Overseer for 1,500 gold: a new form for your collection." A spare copy of an owned form is no goal. A click opens
+  Defias Overseer for 1,500 gold: a new form." (The trophy, when one is needed, is in the bag already.) A spare copy of an owned form is no goal. A click opens
   Team with that creature selected.
 - **heroic**: the first Heroic in chain order the team is within a level of whose weekly Candle key (`heroic:<dungeon>`,
   written when the win pays) is not written this week: "Heroic Elwynn Forest: win it this week for 2 Candles." Quiet

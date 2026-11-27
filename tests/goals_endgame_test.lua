@@ -211,7 +211,7 @@ T.test("after the chain: a new form, cheapest first, from the bench too; it clea
   T.eq({ g.kind, g.ready, g.target, g.key, g.into }, { "evolve", true, uCheap, cheap, ns.Creatures[cheap].evolvesTo })
   local c = ns.Creatures[cheap]
   T.ok(g.text:find("^Evolve " .. c.name:gsub("%p", "%%%0") .. " into ") ~= nil, g.text)
-  T.ok(g.text:find(": a new form for your collection.", 1, true) ~= nil, g.text)
+  T.ok(g.text:find(" gold: a new form.", 1, true) ~= nil, g.text)
   -- Not while the chain has a frontier: the stage is the goal.
   p.dungeons.blackrock_depths.clears = 0
   T.eq(Goals.next(db, NOW).source, "frontier")
