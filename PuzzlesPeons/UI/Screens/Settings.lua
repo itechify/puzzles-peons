@@ -183,8 +183,8 @@ local function create(parent)
   })
   f.restart:SetPoint("TOPRIGHT", -PAD, -70)
 
-  -- #81: the "While you were away" page, shown once after an update, stays reachable here, in the footer row (the page
-  -- has no spare height for another section row).
+  -- #81: the "While you were away" page, shown once after an update, stays reachable here, in the footer row.
+  -- Since #118 removed the move time row there is about 52 px free below the footer.
   f.away = W.Button(f, {
     text = "What's new", width = 110, height = 24, font = "small",
     tooltip = "What's new", tooltipBody = "Opens the While you were away page: new dungeons, stages to win and the systems you have not tried.",
