@@ -78,12 +78,83 @@ end
 
 ------------------------------------------------------------------------ wire format
 
+------------------------------------------------------------------------ the addon version on the wire (#122)
+
+-- Records (H and the tournament's S) carry the sender's addon version as an extra part "v<version>", which every
+-- build's decoder ignores (an unknown extra part). Requests (R, Q) stay bare: every build's decoder drops a request
+-- with anything after it as malformed. The wire versions are unchanged; the tag only lets a build tell its player
+-- that a guildmate runs a newer one.
+Helpers.TAG_MAX = 16
+
+-- An addon version fit for the wire: digits and single dots ("1.0.0"), at most TAG_MAX characters. nil for
+-- anything else (an unpackaged "@project-version@", "1.0.0-beta"), so a record never carries a character the
+-- extra field's pattern would refuse.
+function Helpers.versionTag(v)
+  if type(v) ~= "string" or #v > Helpers.TAG_MAX then return nil end
+  if not v:match("^%d+[%d%.]*$") or v:find("..", 1, true) or v:sub(-1) == "." then return nil end
+  return v
+end
+
+-- -1, 0 or 1 as version a is older than, the same as or newer than b ("1.10" > "1.9"; missing parts count as 0).
+-- nil when either is not a version tag.
+function Helpers.compareVersions(a, b)
+  a, b = Helpers.versionTag(a), Helpers.versionTag(b)
+  if not a or not b then return nil end
+  local pa, pb = {}, {}
+  for n in a:gmatch("%d+") do pa[#pa + 1] = tonumber(n) end
+  for n in b:gmatch("%d+") do pb[#pb + 1] = tonumber(n) end
+  for i = 1, math.max(#pa, #pb) do
+    local x, y = pa[i] or 0, pb[i] or 0
+    if x ~= y then return x < y and -1 or 1 end
+  end
+  return 0
+end
+
+-- The comma-separated extra parts, with the version tag added. nil when the tag is unusable.
+local function withTag(extra, addon)
+  local tag = Helpers.versionTag(addon)
+  if not tag then return extra end
+  return extra ~= "" and (extra .. ",v" .. tag) or ("v" .. tag)
+end
+Helpers.withTag = withTag
+
+-- What any message on either prefix says about its sender's build: its wire version and its version tag (a
+-- "v<version>" part anywhere after the version, nil when there is none). Read from the raw text, so it works on a
+-- message this build cannot otherwise read. nil when the text has no kind and version.
+function Helpers.peerVersion(text)
+  if type(text) ~= "string" or #text > Helpers.MAX_LEN then return nil end
+  local wire, rest = text:match("^%u:(%d%d?%d?)(.*)$")
+  if not wire then return nil end
+  local tag
+  for part in rest:gmatch("[^:,]+") do
+    local v = part:match("^v([%d%.]+)$")
+    if v and Helpers.versionTag(v) then tag = v end
+  end
+  return tonumber(wire), tag
+end
+
+-- After Helpers.decode(text) gave `reason` (nil for a message it read): true, and the sender's version tag when it
+-- sends one, when the message shows its sender runs a newer build than this one. That is a wire version past
+-- Helpers.VERSION, a tag past `mine`, or a creature this build lacks (unknownCreature) from a sender whose tag is not
+-- older or the same. A lower wire version is an older build, whatever it says. mine: this build's tag (nil: tags are
+-- not compared).
+function Helpers.newerSender(text, reason, mine)
+  local wire, tag = Helpers.peerVersion(text)
+  if not wire or wire < Helpers.VERSION then return false end
+  if wire > Helpers.VERSION then return true, tag end
+  local cmp = tag and mine and Helpers.compareVersions(tag, mine) or nil
+  if cmp == 1 then return true, tag end
+  if reason == "unknownCreature" and not cmp then return true, tag end
+  return false
+end
+
 -- "H:<version>:<creatureKey>:<level>:<skill>:<extra>". extra is the awakening count (#54): "a3" = the first
--- three are unlocked; empty = all of them (a creature fully unlocked, or a record from before #54).
-function Helpers.encode(record)
+-- three are unlocked; empty = all of them (a creature fully unlocked, or a record from before #54). #122: `addon`
+-- (optional) adds the sender's version tag, "v1.0.0".
+function Helpers.encode(record, addon)
   if type(record) ~= "table" or not creature(record.key) then return nil end
   local r = clampRecord(record.key, record.level, record.skill, record.awoken)
-  local extra = r.awoken ~= nil and string.format("a%d", r.awoken) or ""
+  local extra = withTag(r.awoken ~= nil and string.format("a%d", r.awoken) or "", addon)
   return string.format("H:%d:%s:%d:%d:%s", Helpers.VERSION, r.key, r.level, r.skill, extra)
 end
 
@@ -97,7 +168,8 @@ local function readExtra(extra)
   return nil
 end
 
--- "R:<version>": please send your helper.
+-- "R:<version>": please send your helper. It never carries the version tag (#122): older builds drop a request with
+-- anything after its version.
 function Helpers.encodeRequest()
   return string.format("R:%d", Helpers.VERSION)
 end
@@ -348,8 +420,8 @@ function Helpers.own(profile)
   return r
 end
 
--- The message this player broadcasts, or nil with nothing to share.
-function Helpers.encodeOwn(profile)
+-- The message this player broadcasts, or nil with nothing to share. addon: this build's version (#122), optional.
+function Helpers.encodeOwn(profile, addon)
   local own = Helpers.own(profile)
-  return own and Helpers.encode(own) or nil
+  return own and Helpers.encode(own, addon) or nil
 end
