@@ -26,6 +26,8 @@ local ADDON, ns = ...
 --   view:SetTimerCompact(bool)       -- thin-bar timer: short label, small spark
 --   view.onBoardMouseDown()          -- called on every left mouse-down on the board, before a drag can
 --                                    -- start (e.g. to fast-forward a presentation so the drag starts)
+--   view.onPressRefused(why)         -- a left press the view refused for its own state ("input", "dragging",
+--                                    -- "resolving", "cursor", "noOrb"); view.lastPressAt = GetTime() of the last left press
 --   view:FinishAnimations()          -- snap to the final state and fire pending onDone callbacks
 --   view:ShowGuide(path [, text]) / view:HideGuide()   -- tutorial ghost path with a pointer
 --   view:CellCenter(i) -> x, y       -- board pixels from the top-left, y down
@@ -247,6 +249,7 @@ function BoardView.new(parent, opts)
 
   f:SetScript("OnMouseDown", function(_, button)
     if button ~= "LeftButton" then return end
+    self.lastPressAt = now()   -- the battle's input watchdog (#115) checks that a press over the board reached it
     if self.onBoardMouseDown then self.onBoardMouseDown() end
     self:_beginDrag()
   end)
@@ -806,18 +809,25 @@ end
 
 -- --------------------------------------------------------------- drag
 
+-- A press the view turned away for a reason of its own state (not a forced start, a lock or tape): the owner may
+-- know better (#115). view.onPressRefused(why), why = "input" | "dragging" | "resolving" | "cursor" | "noOrb".
+local function refuse(self, why)
+  if self.onPressRefused then self.onPressRefused(why) end
+end
+
 function View:_beginDrag()
-  if not self.inputEnabled or self.dragging then return end
+  if not self.inputEnabled then return refuse(self, "input") end
+  if self.dragging then return refuse(self, "dragging") end
   if self:IsAnimating() then
     -- Only the tail of a drop animation may be interrupted; resolve animations block input.
-    if self.resolving then return end
+    if self.resolving then return refuse(self, "resolving") end
     self:FinishAnimations()
   end
   local x, y = self:_cursor()
-  if not x then return end
+  if not x then return refuse(self, "cursor") end
   local cell = ns.DragPath.cellAt(self.cols, self.rows, x / self.cs, y / self.cs)
   local orb = self.orbs[cell]
-  if not orb or not self.cells[cell] then return end
+  if not orb or not self.cells[cell] then return refuse(self, "noOrb") end
   -- A forced start (#25): any other orb is refused with a short note.
   if self.startCell and cell ~= self.startCell then
     self:_startRefuse(cell)
@@ -832,6 +842,7 @@ function View:_beginDrag()
   end
 
   self.dragging = true
+  self.pickedAt = now()
   self.swaps = 0
   self.timerRunning = false
   self.deadline = nil
@@ -917,8 +928,10 @@ function View:_updateDrag()
     self:_timeUp()
     return
   end
-  -- Fallback for a missed OnMouseUp (released outside the client, focus changes, ...).
-  if IsMouseButtonDown and not IsMouseButtonDown("LeftButton") then
+  -- Fallback for a missed OnMouseUp (released outside the client, focus changes, ...). The owner hears of it
+  -- (onReleaseFallback(swaps, heldFor)) and may turn it off (noFallback) if the client reports a held button as up (#115).
+  if IsMouseButtonDown and not self.noFallback and not IsMouseButtonDown("LeftButton") then
+    if self.onReleaseFallback then self.onReleaseFallback(self.swaps or 0, now() - (self.pickedAt or now())) end
     self:_endDrag("release")
     return
   end

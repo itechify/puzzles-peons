@@ -37,6 +37,11 @@ animations exist), sounds (only with `sound`), font metrics, and memory. Items b
 - [ ] The mouse wheel over the window, the board included, does not zoom the camera, and the scroll lists (collection, contract picker, dungeon list and its "N more" tabs) still scroll.
 - [ ] Battle and shell tooltips dock beside the window (ANCHOR_NONE plus SetPoint), flip near the right screen edge, and clamp at the bottom.
 - [ ] Minimum window scale: a board cell is at least 36 physical px at the real UI scale, and a saved smaller scale is raised on open.
+- [ ] #115: with a borrowed helper in slot 6, make a move, click the helper's READY card, then drag at once and again after it settles: both moves count.
+  If the board ever ignores a press, press it two or three more times and wait a few seconds before closing anything (the input watchdog usually gives
+  input back within a press or 2 s; a frame over the board that takes the mouse is only recorded). Then `/pp check` and `/reload`.
+  `PuzzlesPeonsDB.inputWatch` names the stuck state (`what`), the view flags (`state`), the last action and event types, and for `noPress` the frame under the cursor.
+- [ ] `GLOBAL_MOUSE_DOWN` fires in this client, and before or after the pressed frame's OnMouseDown (the emulator fires it first; the watchdog's `noPress` check needs it).
 - [ ] The contract picker draws over the nav and under its confirm dialog, and the wheel scrolls it over its rows. The dungeon list's "N more" tab chevrons rotate correctly and sit above the contract panel and modals.
 
 ## Visuals and models

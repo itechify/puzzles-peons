@@ -12814,6 +12814,176 @@ scenario('polish103', "FIRST-HOUR POLISH (#103) through the real UI: no festival
   }
 });
 
+// ---------------------------------------------------------------------------------------------------------------
+// #115: in the real client the board stopped taking input after a borrowed helper's active (Living Flame, a buff).
+// The emulator never reproduced it; these keep the path covered and prove the input watchdog (Battle/Watchdog.lua).
+const S115 = 'PP_NS.Screens.battle._state()';
+const turnOf = (qa) => qa.lua1('local r = PuzzlesPeonsDB.run or PuzzlesPeonsDB.lastResult; return r and r.turn');
+// Readies slot 6 (the helper) from the saved run (state set-up), then syncs so the card says READY.
+const readyHelper = (qa) => qa.lua1(`local r = PuzzlesPeonsDB.run; r.team[6].cd = 0; r.team[6].bound = 0
+  PP_NS.Screens.battle._sync(false) return r.team[6].helper and 1 or 0`) === 1;
+// One planned move through real mouse events; true when it reached the core (a turn passed).
+function moveTakes(qa, where) {
+  const t0 = turnOf(qa);
+  qa.drag(qa.plan());
+  const ok = qa.check(turnOf(qa) === t0 + 1, `${where}: the drag reached the core (turn ${t0} -> ${turnOf(qa)})`);
+  qa.settle();
+  return ok;
+}
+function helperRun(qa) {
+  qa.chooseStarter('kobold');
+  setupTeam(qa, ['kobold_vermin', 'murloc_forager', 'murloc_oracle', 'kobold_tunneler', 'murloc_tidehunter'], 12);
+  borrowFor(qa, 'fire_elemental', 12, 'Fenna Coalbrook');
+  qa.startDungeon('westfall');
+  qa.settle();
+  qa.check(/^6:.*,fire_elemental\*$/.test(teamShape(qa)), `the run has the borrowed Fire Elemental in slot 6 (${teamShape(qa)})`);
+}
+
+scenario('helperactive115', "#115: a borrowed helper's active (Living Flame) after a move, then a real drag; and a press on the board while the active still plays", (ctx) => {
+  const qa = ctx.make({ seed: 115 });
+  helperRun(qa);
+  for (let round = 1; round <= 3 && qa.runExists(); round++) {
+    moveTakes(qa, `round ${round}, the move before the active`);
+    if (!qa.runExists()) break;
+    qa.check(readyHelper(qa), `round ${round}: slot 6 is the borrowed helper`);
+    const used = qa.lua1('return PP_PROBE.actives');
+    qa.clickRegion(`${S115}.cards[6]`, 'the helper card');
+    qa.check(qa.lua1('return PP_PROBE.actives') === used + 1, `round ${round}: the click used Living Flame`);
+    ctx.stats.actives.add('living_flame');
+    if (round === 2) {
+      // The race: the next press lands on the board while the active still plays (it skips, and the same press drags).
+      qa.advance(120);
+      qa.check(qa.lua1(`return ${S115}.busy`) === true, 'round 2: the active is still playing when the board is pressed');
+    } else {
+      qa.settle();
+      qa.check(qa.lua1(`local S = ${S115}; return not S.busy and S.view.inputEnabled and not S.skip:IsShown()`) === true,
+        `round ${round}: idle after the active (busy off, input on, no skip catcher)`);
+    }
+    if (!moveTakes(qa, `round ${round}, the move after the active`)) break;
+  }
+  const w115 = qa.lua1('local w = PuzzlesPeonsDB.inputWatch; if not w then return "none" end local l = w.last; return w.count .. " " .. l.what .. " | " .. l.state .. " | " .. l.action .. " | " .. l.events .. " | " .. tostring(l.focus)');
+  qa.check(w115 === 'none', `the input watchdog never had to step in (${w115})`);
+  if (qa.runExists()) qa.checkIdle('battle idle after the helper actives');
+});
+
+// Fault injection: each stuck state the real client might reach, set from Lua, then real presses on the board.
+scenario('watchdog115', '#115: the input watchdog recovers each stuck board state (set up from Lua) and records which one it was', (ctx) => {
+  const qa = ctx.make({ seed: 1150 });
+  helperRun(qa);
+  const pressAt = (cell) => { const [x, y] = qa.cellCenter(qa.boardRect(), cell); qa.w.mouseMove(x, y); qa.w.mouseDown(x, y); qa.advance(16); return [x, y]; };
+  const record = () => qa.lua1('local w = PuzzlesPeonsDB.inputWatch; return w and w.last and w.last.what or "none"');
+  const clear = () => qa.lua1('PuzzlesPeonsDB.inputWatch = nil return 1');
+  const dragging = () => qa.lua1(`return ${S115}.view:IsDragging()`) === true;
+  const release = (xy) => { qa.w.mouseUp(xy[0], xy[1]); qa.advance(50); qa.settle(); };
+  // A press that should pick up an orb at once (the watchdog recovers inside the same press).
+  const sameP = (what, setup) => {
+    if (!qa.runExists()) return;
+    qa.lua1(setup + ' return 1');
+    const xy = pressAt(qa.plan()[0]);
+    qa.check(dragging(), `${what}: the same press picks up an orb`);
+    qa.check(record().startsWith('refused:'), `${what}: recorded (${record()})`);
+    release(xy);
+    clear();
+    moveTakes(qa, `${what}: then a move`);
+  };
+  sameP('input off', `local S = ${S115}; S.view:SetInputEnabled(false)`);
+  sameP('busy with nothing playing', `local S = ${S115}; S.busy = true; S.skip:Show(); S.view:SetInputEnabled(false)`);
+  sameP('sequencer stuck finishing', `local S = ${S115}; S.busy = true; S.seq.running = true; S.seq.finishing = true; S.view:SetInputEnabled(false)`);
+  sameP('resolving while asleep', `local v = ${S115}.view; v.resolving = true; v:_at(60, function() end); v.awake = false; v.frame:SetScript("OnUpdate", nil)`);
+  // A drag whose release never arrived and whose OnUpdate stopped: the next press takes over.
+  if (qa.runExists()) {
+    const xy = pressAt(qa.plan()[0]);
+    qa.check(dragging(), 'stale drag: a drag starts');
+    qa.lua1(`local v = ${S115}.view; v.frame:SetScript("OnUpdate", nil); v.awake = false return 1`);
+    // The button comes up where the board never hears it (no OnMouseUp).
+    qa.w.buttonsDown.delete('LeftButton'); qa.w.mouseDownFrames.delete('LeftButton');
+    qa.check(dragging(), 'stale drag: the view still thinks it drags');
+    pressAt(qa.plan()[0]);
+    qa.check(dragging() && record() === 'refused:dragging', `stale drag: the next press recovers and drags (${record()})`);
+    release(xy); clear();
+    moveTakes(qa, 'stale drag: then a move');
+  }
+  // Timed: busy left on with nothing playing and no press at all is put back after about 2 s.
+  if (qa.runExists()) {
+    qa.lua1(`local S = ${S115}; S.busy = true; S.skip:Show(); S.view:SetInputEnabled(false); PP_NS.BattleUI.watchWake() return 1`);
+    qa.advance(1500);
+    qa.check(qa.lua1(`return ${S115}.busy`) === true && record() === 'none', 'busy timer: nothing happens before 2 s');
+    qa.advance(1000);
+    qa.check(qa.lua1(`local S = ${S115}; return not S.busy and S.view.inputEnabled and not S.skip:IsShown()`) === true && record() === 'busy',
+      `busy timer: put back after 2 s (${record()})`);
+    const st = qa.lua1('local w = PuzzlesPeonsDB.inputWatch; return w and w.last.state or ""');
+    qa.check(/busy=1/.test(st) && /in=0/.test(st), `busy timer: the record keeps the state it found (${st})`);
+    clear();
+    moveTakes(qa, 'busy timer: then a move');
+  }
+  // A mouse-enabled frame of the addon's, invisible, over the board: two presses that never reach it are recorded.
+  if (qa.runExists()) {
+    qa.lua1(`local S = ${S115}; local f = CreateFrame("Frame", nil, S.inner); f:SetAllPoints(S.view.frame)
+      f:SetFrameLevel(S.view.frame:GetFrameLevel() + 60); f:EnableMouse(true); PP_OVERLAY = f return 1`);
+    const cell = qa.plan()[0];
+    for (let k = 0; k < 2; k++) { const xy = pressAt(cell); qa.advance(300); qa.w.mouseUp(xy[0], xy[1]); qa.advance(100); }
+    const focus = qa.lua1('local w = PuzzlesPeonsDB.inputWatch; return w and w.last.focus or ""') || '';
+    qa.check(record() === 'noPress', `overlay: two presses the board never got are recorded (${record()})`);
+    qa.check(/^Frame 3\d\dx3\d\d$/.test(focus), `overlay: the record names the frame that took them (${focus})`);
+    qa.lua1('PP_OVERLAY:Hide() PP_OVERLAY = nil return 1');
+    clear();
+    moveTakes(qa, 'overlay gone: then a move');
+  }
+  // The screen's hiding flag left on while the window shows: a move's presentation never syncs. Put back after about 2 s.
+  if (qa.runExists()) {
+    qa.lua1(`${S115}.hiding = true return 1`);
+    const t0 = turnOf(qa);
+    qa.drag(qa.plan());
+    qa.advance(3000);
+    qa.check(turnOf(qa) === t0 + 1 && record() === 'hiding' && qa.lua1(`local S = ${S115}; return not S.hiding and not S.busy and S.view.inputEnabled`) === true,
+      `hiding stuck: recorded and put back (${record()})`);
+    qa.settle(); clear();
+    moveTakes(qa, 'hiding stuck: then a move');
+  }
+  // The client says the button is up while the board is pressed: every pickup drops at once. After two, the view
+  // trusts OnMouseUp alone and the third press drags.
+  if (qa.runExists()) {
+    const cell = qa.plan()[0];
+    for (let k = 0; k < 2; k++) {
+      const xy = pressAt(cell); qa.w.buttonsDown.delete('LeftButton'); qa.advance(100);
+      qa.check(!dragging(), `fallback ${k + 1}: the pickup dropped at once`);
+      qa.w.mouseUp(xy[0], xy[1]); qa.advance(100);
+    }
+    qa.check(record() === 'fallback' && qa.lua1(`return ${S115}.view.noFallback`) === true, `fallback: two drops recorded, the fallback off (${record()})`);
+    clear();
+    const t0 = turnOf(qa);
+    const path = qa.plan();
+    const [x0, y0] = qa.cellCenter(qa.boardRect(), path[0]);
+    qa.w.mouseMove(x0, y0); qa.w.mouseDown(x0, y0); qa.w.buttonsDown.delete('LeftButton'); qa.advance(100);
+    let [x, y] = [x0, y0];
+    for (const c of path.slice(1)) { [x, y] = qa.cellCenter(qa.boardRect(), c); qa.w.mouseMove(x, y); qa.advance(40); }
+    qa.w.mouseUp(x, y); qa.advance(50);
+    qa.check(turnOf(qa) === t0 + 1, `fallback off: a drag with the button reported up still makes a move (turn ${t0} -> ${turnOf(qa)})`);
+    qa.settle();
+    qa.lua1(`${S115}.view.noFallback = nil return 1`);
+    clear();
+  }
+  // The record has the last log's event types and the action, and /pp check prints it.
+  if (qa.runExists()) {
+    qa.check(readyHelper(qa), 'record: slot 6 is the helper');
+    qa.clickRegion(`${S115}.cards[6]`, 'the helper card');
+    qa.settle();
+    qa.lua1(`${S115}.view:SetInputEnabled(false) return 1`);
+    const xy = pressAt(qa.plan()[0]);
+    release(xy);
+    const rec = qa.lua1('local w = PuzzlesPeonsDB.inputWatch; local l = w.last; return l.what .. "|" .. l.action .. "|" .. l.events .. "|" .. tostring(w.count) .. "|" .. tostring(l.at ~= nil)');
+    qa.check(/^refused:input\|active 6 helper\|active(,|\|)/.test(rec) && /\|1\|true$/.test(rec), `record: what, the helper's active and its events, the count and the time (${rec})`);
+    const chat0 = qa.w.getChat().length;
+    qa.w.runSlash('/pp check');
+    for (let t = 0; t < 90000 && !qa.lua1('return PuzzlesPeonsDB.selfCheck and PuzzlesPeonsDB.selfCheck.done == true'); t += 250) qa.advance(250);
+    const lines = qa.w.getChat().slice(chat0).map((c) => c.text).filter((l) => /board input/.test(l));
+    qa.check(lines.length === 1 && /restored 1 time\(s\), last refused:input after active/.test(lines[0]), `/pp check prints the record (${lines.join(' / ')})`);
+    clear();
+  }
+  qa.check(qa.lua1('return PuzzlesPeonsDB.inputWatch == nil') === true, 'no record left behind');
+  if (qa.runExists()) qa.checkIdle('battle idle after the watchdog checks (its ticker sleeps)');
+});
+
 const finish = () => {
   console.log('\n== coverage (presented in full / committed)');
   const missing = [];
