@@ -11806,15 +11806,18 @@ scenario('tournament93', "RANKING TOURNAMENTS (#93): the Home card and panel, a 
   const P = qa.lua1(`return ${TNET}.PREFIX`);
   const week = qa.lua1(`return ${TNET}.Week()`);
   const raw = (text, sender = 'Troll Face', channel = 'GUILD') => { qa.w.receiveAddonMessage(P, text, channel, sender); qa.w.advance(1100); };
-  raw(`S:1:${week}:2050:c1`, 'Alda-OtherRealm', 'WHISPER');
-  raw(`S:1:${week}:2300:`, 'Stranger', 'WHISPER');
+  // #101: a message's version is its week's draw (1 before Tournament.DRAW_FROM, 2 from it), so the real clock may give either.
+  const tv = (w) => qa.lua1(`return PP_NS.Tournament.wireVersion(${w})`);
+  const v = tv(week);
+  raw(`S:${v}:${week}:2050:c1`, 'Alda-OtherRealm', 'WHISPER');
+  raw(`S:${v}:${week}:2300:`, 'Stranger', 'WHISPER');
   raw('garbage');
-  raw(`S:1:${week + 1}:2000:`);
-  raw(`S:1:${week}:2401:`);
-  raw(`S:2:${week}:100:`);
-  raw(`S:1:${week}:100:` + 'x'.repeat(300));
-  raw(`S:1:${week}:2000:`, 'Alice Peon');
-  qa.w.receiveAddonMessage(P, `S:1:${week}:1500:`, 'GUILD', 'Speedy'); qa.w.receiveAddonMessage(P, `S:1:${week}:1600:`, 'GUILD', 'Speedy'); qa.w.advance(1100);
+  raw(`S:${tv(week + 1)}:${week + 1}:2000:`);
+  raw(`S:${v}:${week}:2401:`);
+  raw(`S:9:${week}:100:`);
+  raw(`S:${v}:${week}:100:` + 'x'.repeat(300));
+  raw(`S:${v}:${week}:2000:`, 'Alice Peon');
+  qa.w.receiveAddonMessage(P, `S:${v}:${week}:1500:`, 'GUILD', 'Speedy'); qa.w.receiveAddonMessage(P, `S:${v}:${week}:1600:`, 'GUILD', 'Speedy'); qa.w.advance(1100);
   qa.check(tboard(qa) === 'alda-otherrealm=2050:friend;gromm-stonebreaker=1880:guild;speedy=1500:guild', `only good scores are filed (${tboard(qa)})`);
   for (const r of ['notFriend', 'malformed', 'notThisWeek', 'badScore', 'version', 'tooLong', 'self', 'rateLimited']) {
     qa.check(tdrop(qa, r) >= 1, `dropped as ${r} (${tdrop(qa, r)})`);
@@ -11959,6 +11962,75 @@ scenario('tournament93text', "RANKING TOURNAMENTS (#93), the longest texts: the 
   qa.check(qa.lua1(`return ${HOME}.eventBanner:IsShown() and ${HOME}.dailyBanner:IsShown() and ${HOME}.tournamentBanner:IsShown()`) === true, 'three banners');
   qa.check(qa.lua1(`return ${HOME}.tournamentBanner.grade:GetText()`) === 'S', 'the tile wears the grade');
   qa.checkIdle('home idle with three banners');
+});
+
+// #101: from Tournament.DRAW_FROM the rule never repeats the week before's, and a panel whose team breaks the rule offers a
+// way in: "Use Team 2" when a saved team meets it, "Build a team" (opens Team) when none does. The wire from DRAW_FROM on is
+// version 2: an older client's version 1 score for such a week is dropped, a version 2 one is filed.
+scenario('tournament101', "TOURNAMENT RULE DRAW (#101): no rule twice in a row from week 2972, a No Fire week with an all-Fire team, Use Team 2 switches to a team that passes, Build a team opens Team, and an older client's score for the week dropped", (ctx) => {
+  const qa = ctx.make({ seed: 1011, playerName: 'Alice Peon' });
+  qa.chooseStarter('kobold');
+  tourneyReady(qa);
+  const repeats = qa.lua1(`local T, n = PP_NS.Tournament, 0
+    for w = T.DRAW_FROM, T.DRAW_FROM + 103 do if T.build(w).rule.id == T.build(w - 1).rule.id then n = n + 1 end end return n`);
+  qa.check(repeats === 0, `no rule repeats over two years from the cutover (${repeats})`);
+  // The first No Fire week from the cutover, and never before the week on the clock (a saved week only moves forward).
+  const t = qa.lua1(`local T = PP_NS.Tournament; local from = math.max(T.DRAW_FROM, T.week(nil, PP_NS.UI.Data.now()).id + 1)
+    for w = from, from + 40 do if T.build(w).rule.id == "noFire" then return (w - 1) * T.WEEK + T.WEEK_OFFSET + 2 * 86400 end end`);
+  qa.w.setServerTime(t);
+  qa.lua1(`local p = PuzzlesPeonsDB.profile; local team = {}
+    for i, k in ipairs({ "murloc_tidehunter", "orc_peon", "human_peasant", "forsaken_gravedigger" }) do team[i] = PP_PROBE.give(k, 25, 0) end
+    p.teams[2] = team; PP_NS.UI.Refresh(); return 1`);
+  toHome(qa);
+  qa.clickRegion(`${HOME}.tournamentBanner`, 'the tournament card');
+  qa.advance(300);
+  const panel = `${HOME}.tournamentPanel`;
+  qa.check(qa.lua1(`return ${panel}:IsShown()`) === true, 'the panel shows');
+  const rule = plain(qa.lua1(`return ${panel}.rule:GetText()`));
+  qa.check(/^Rule: No Fire\. Your team breaks it/.test(rule), `the all-Fire team breaks No Fire (${rule})`);
+  const need = plain(qa.lua1(`return ${panel}.need:GetText()`));
+  qa.check(need === 'Needs: no Fire creature, helper included.', `one line says what the rule needs (${need})`);
+  qa.check(qa.lua1(`return ${panel}.fix:IsShown()`) === true && plain(qa.lua1(`return ${panel}.fix.label:GetText()`)) === 'Use Team 2', 'the button offers Team 2');
+  qa.check(qa.lua1(`return ${panel}.start:IsOn()`) === false, 'Start is off');
+  qa.clickRegion(`${panel}.fix`, 'Use Team 2');
+  qa.advance(300);
+  qa.check(qa.lua1('return PuzzlesPeonsDB.profile.activeTeam') === 2, 'Team 2 is the active team');
+  qa.check(qa.lua1(`return ${panel}:IsShown() and not ${panel}.fix:IsShown() and not ${panel}.need:IsShown()`) === true, 'the row goes once the team qualifies');
+  qa.check(qa.lua1(`return ${panel}.start:IsOn()`) === true, 'Start is on');
+  qa.check(plain(qa.lua1(`return ${panel}.rule:GetText()`)) === 'Rule: No Fire. Your team qualifies.', 'the rule line says so');
+  // A Fire helper: only the helper breaks the rule, so the button opens the helper list; no helper clears the row.
+  qa.check(borrowFor(qa, 'kobold_geomancer', 20), 'borrowed a Fire helper');
+  qa.lua1('PP_NS.UI.Refresh(); return 1');
+  qa.advance(300);
+  if (!qa.lua1(`return ${panel}:IsShown()`)) { qa.clickRegion(`${HOME}.tournamentBanner`, 'the card'); qa.advance(300); }
+  qa.check(plain(qa.lua1(`return ${panel}.fix.label:GetText()`)) === 'Change helper', 'only the helper breaks it: Change helper');
+  qa.clickRegion(`${panel}.fix`, 'Change helper');
+  qa.advance(300);
+  qa.check(qa.lua1(`return ${HOME}.helpers ~= nil and ${HOME}.helpers:IsShown()`) === true, 'Change helper opens the helper list');
+  qa.lua1(`PP_NS.UI.Data.clearHelperPick(); ${HOME}:CloseHelpers(); PP_NS.UI.Refresh(); return 1`);
+  qa.advance(300);
+  if (!qa.lua1(`return ${panel}:IsShown()`)) { qa.clickRegion(`${HOME}.tournamentBanner`, 'the card'); qa.advance(300); }
+  qa.check(qa.lua1(`return ${panel}.fix:IsShown()`) === false && qa.lua1(`return ${panel}.start:IsOn()`) === true, 'with no helper the team qualifies again');
+  // No saved team passes: Build a team opens Team.
+  qa.lua1('assert(PP_NS.UI.Data.switchTeam(1)); PuzzlesPeonsDB.profile.teams[2] = {}; PP_NS.UI.Refresh(); return 1');
+  qa.advance(300);
+  if (!qa.lua1(`return ${panel}:IsShown()`)) { qa.clickRegion(`${HOME}.tournamentBanner`, 'the card'); qa.advance(300); }
+  qa.check(plain(qa.lua1(`return ${panel}.fix.label:GetText()`)) === 'Build a team', 'with no team that passes, Build a team');
+  qa.clickRegion(`${panel}.fix`, 'Build a team');
+  qa.advance(400);
+  qa.check(qa.screen() === 'team', `Build a team opens Team (${qa.screen()})`);
+  // The wire for this week: version 2. An older client's version 1 score is dropped, a version 2 one filed.
+  toHome(qa);
+  const P = qa.lua1(`return ${TNET}.PREFIX`);
+  const week = qa.lua1(`return ${TNET}.Week()`);
+  qa.check(qa.lua1(`return PP_NS.Tournament.wireVersion(${week})`) === 2, 'this week is on version 2');
+  qa.lua1(`PP_NS.Game.settleTournament(PuzzlesPeonsDB, PP_NS.UI.Data.clock()); return 1`);
+  const before = tdrop(qa, 'version');
+  qa.w.receiveAddonMessage(P, `S:1:${week}:1900:`, 'GUILD', 'Old Client'); qa.w.advance(1100);
+  qa.w.receiveAddonMessage(P, `S:2:${week}:1800:`, 'GUILD', 'New Client'); qa.w.advance(1100);
+  qa.check(tdrop(qa, 'version') === before + 1, 'the older client\'s score is dropped as version');
+  qa.check(tboard(qa) === 'new-client=1800:guild', `only the version 2 score is filed (${tboard(qa)})`);
+  qa.checkIdle('home idle after #101');
 });
 
 // Playtest report: the battleground win jingle (sounds.victory, pvpvictoryalliancemono.ogg) sounded several times at once
