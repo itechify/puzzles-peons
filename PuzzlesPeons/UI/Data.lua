@@ -654,6 +654,9 @@ function D.evolve(uid, target)
     needLevel = D.evolveLevel(entry.key), level = entry.level or 1,
     item = def.evolveItem, gold = def.evolveGold or 0, lines = {},
   }
+  -- Wave 11: the skill the evolution trades away and the one it brings, by name, for the confirm (every form renames it).
+  local fromA, toA = ns.Actives[def.active], ns.Actives[(D.def(info.to) or {}).active]
+  if fromA and toA and fromA.name ~= toA.name then info.fromSkill, info.toSkill = fromA.name, toA.name end
   info.choices = ns.Progression.evolutionChoices(entry.key)
   info.results = {}
   for _, key in ipairs(info.choices) do

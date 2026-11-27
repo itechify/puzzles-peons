@@ -299,7 +299,7 @@ do
   end
   breaker.awakenings = ns.Util.copy(warden.awakenings or {})
   breaker.awakenings[#breaker.awakenings + 1] = "enhanced_frost" -- a form adds its own colour's orb (#5)
-  local active = { key = "kobold_tunneler_breaker_call", name = "Cave-In", cd = ns.Actives[warden.active].cd,
+  local active = { key = "kobold_tunneler_breaker_call", name = "Rockfall", cd = ns.Actives[warden.active].cd,
     icon = "Interface\\Icons\\Spell_Nature_Earthquake",
     effects = { { kind = "strike", atkMult = 4, attr = "frost" }, { kind = "spawn", type = "fire", n = 3 } } }
   ns.Actives[active.key] = active

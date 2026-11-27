@@ -4606,7 +4606,7 @@ squad dies to attrition, not to one hit.
 take its Heroic to 31 to 45. At 300 runs the strike skill at 42 would bring Zul'Farrak in (L42 89 to 71, L43 92 to 74,
 Heroic 68 to 51) but take Maraudon's L44 to L46 from 69 to 72 down to 60 to 62 and its Heroic from 57 to 43. The Captain's step adds little either way (wave 10). So the step waits for 48, past Maraudon
 and the Temple's lead-ups: after both limit breaks the Tunnel Warden steps to the **Tunnel Breaker** (4 stars, a Rime
-Pearl and 2,000 gold; `evolveAtCap = 8`). Its skill, Cave-In, is a 4x Frost strike and 3 Fire orbs at Shore Up's cooldown,
+Pearl and 2,000 gold; `evolveAtCap = 8`). Its skill, Rockfall (named apart from the Deadmines Heroic's Cave-in hazard), is a 4x Frost strike and 3 Fire orbs at Shore Up's cooldown,
 with no shield. Its range is the Warden's x1.06: just above it at 48 (1,510 HP and 354 ATK against 1,484 and 348) and 4%
 above at 50. Its art (#104) is its own, verified by `tools/extract/build_evolution_art.py`: display 129961, the current
 client's later kobold model (`creature/koboldmale`) with the pale body skin, and the hammer portrait (inv_hammer_19). The

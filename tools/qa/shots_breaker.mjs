@@ -1,6 +1,6 @@
 // #104: the Tunnel Warden's late step to the Tunnel Breaker, with its own art. On Team: the Warden at 48 (both limit breaks)
 // with a Rime Pearl and the gold is ready; the Evolve button opens the confirmation; after it the Breaker's card shows its
-// own model entry (display 129961) and portrait. In the Sunken Temple: Cave-In through the real card click, several frames
+// own model entry (display 129961) and portrait. In the Sunken Temple: Rockfall through the real card click, several frames
 // across its strike and the Fire orbs it spawns. UI scale 1.0 and 0.64.
 // Usage (repo root): node tools/emulator/build.mjs && node tools/qa/shots_breaker.mjs [outDir=_scratch/shots/breaker]
 // Emulator rendering only: models are placeholders and fonts approximate the client's.
@@ -49,7 +49,7 @@ for (const scale of [1, 0.64]) {
     const skill = plain(await h.lua(`return ${T}.detail.activeText:GetText()`));
     console.log(`  ${tag} skill: ${skill}`);
     await h.shot('breaker-04-breaker-card', 250);
-    // The Sunken Temple, its first floor, with the Breaker's skill charged: Cave-In through the card.
+    // The Sunken Temple, its first floor, with the Breaker's skill charged: Rockfall through the card.
     await h.lua(`local ns = PP_NS; local p = ns.db.profile; p.tutorial.drag = true
       for _, k in ipairs({ "active", "bind", "comboShield", "absorb", "blight", "target", "helperHint", "poison", "atkDown" }) do p.tutorial[k] = true end
       for _, e in pairs(p.collection) do e.level = 48; e.limitBreak = 10 end
@@ -73,8 +73,8 @@ for (const scale of [1, 0.64]) {
     await h.adv(2000);
     const fire1 = await h.lua('return PP_NS.Board.counts(PP_NS.db.run.board).fire or 0');
     const hp1 = await h.lua('return PP_NS.db.run.enemies[1].hp');
-    console.log(`  ${tag} Cave-In: Fire ${fire0} -> ${fire1}, enemy HP ${hp0} -> ${hp1}`);
-    h.expect(fire1 === fire0 + 3 && hp1 < hp0, `${tag}: Cave-In struck and spawned 3 Fire orbs`);
+    console.log(`  ${tag} Rockfall: Fire ${fire0} -> ${fire1}, enemy HP ${hp0} -> ${hp1}`);
+    h.expect(fire1 === fire0 + 3 && hp1 < hp0, `${tag}: Rockfall struck and spawned 3 Fire orbs`);
     await h.shot('breaker-07-after-cavein', 300);
   } catch (e) {
     console.log('ERROR', e.stack || e);

@@ -1017,7 +1017,9 @@ local function create(parent)
     self:Refresh()
     W.Confirm({
       title = "Evolve " .. fromName .. "?",
-      text = "It becomes " .. evo.toName .. ". This uses " .. table.concat(cost, " and ") .. " and can't be undone.",
+      -- Wave 11: name the skill it gives up (the Tunnel Breaker trades Shore Up's shield away for good).
+      text = "It becomes " .. evo.toName .. (evo.fromSkill and (", and " .. evo.fromSkill .. " becomes " .. evo.toSkill) or "")
+        .. ". This uses " .. table.concat(cost, " and ") .. " and can't be undone.",
       acceptText = "Evolve", cancelText = "Not yet",
       onAccept = function()
         if self:Act(fromName .. " evolved into " .. evo.toName .. "!", "evolve", uid, evo.to) then W.Sound("levelup") end

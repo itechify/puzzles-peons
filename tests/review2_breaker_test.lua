@@ -41,10 +41,10 @@ T.test("review 2: the Tunnel Warden steps to the Tunnel Breaker at 48 (both limi
   T.eq(P.contractable("kobold_tunneler_breaker"), false)
 end)
 
-T.test("review 2: Cave-In is a 4x Frost strike and 3 Fire orbs at Shore Up's cooldown; no shield", function()
+T.test("review 2: Rockfall is a 4x Frost strike and 3 Fire orbs at Shore Up's cooldown; no shield", function()
   local shore = ns.Actives[C.kobold_tunneler_ascended.active]
   local cave = ns.Actives[C.kobold_tunneler_breaker.active]
-  T.eq({ cave.name, cave.cd }, { "Cave-In", shore.cd })
+  T.eq({ cave.name, cave.cd }, { "Rockfall", shore.cd })
   T.eq(cave.effects, { { kind = "strike", atkMult = 4, attr = "frost" }, { kind = "spawn", type = "fire", n = 3 } })
   T.eq(ns.Leaders[C.kobold_tunneler_breaker.leader].name, "Breaker's Ground")
   for _, s in ipairs({ C.kobold_tunneler_breaker.name, cave.name, C.kobold_tunneler_breaker.flavor }) do
