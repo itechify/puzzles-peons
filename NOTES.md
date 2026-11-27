@@ -125,7 +125,7 @@ Known (UI pass):
 #55 (2026-11-22): the Candle draw is Gizzik's Prize-o-Matic, a crank machine with a capsule show (art by `tools/art/make_prize.py`). Its five new
 sounds have not been heard; see `docs/CLIENT_CHECKS.md`.
 
-Measured on this tree (wave 11): `bash scripts/test.sh` passes 1037 Lua tests; `node --test tools/emulator/test/` passes 32; `tools/qa/scenarios.mjs` holds 134
+Measured on this tree (the UI pass): `bash scripts/test.sh` passes 1037 Lua tests; `node --test tools/emulator/test/` passes 32; `tools/qa/scenarios.mjs` holds 136
 scenarios (`grep -c "^scenario(" tools/qa/scenarios.mjs`); `tools/qa/shots_all.sh` runs 54 sets (the later waves' sets run alone). Recount these when you change them; do not trust this paragraph.
 The integrated review of the wave is `docs/research/critiques/2026-11-21-pad-parity-integration.md` (its fixes are #52).
 

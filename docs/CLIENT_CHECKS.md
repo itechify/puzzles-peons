@@ -1200,7 +1200,8 @@ Draws and Celebras (#105, #106).
 
 ## UI pass (#108 to #112)
 
-Emulator only. No new WoW API names.
+Emulator only. #108 to #112 add no WoW API names. The #115 watchdog adds `GLOBAL_MOUSE_DOWN` (registered only when `C_EventUtils.IsEventValid` says so, inside a pcall) and `GetMouseFoci`, falling back to `GetMouseFocus`; both are existence-checked. The offline API audit finds `GetMouseFoci` and `C_EventUtils.IsEventValid` in this client's generated docs, and `GetMouseFocus` only in Blizzard's own code.
+- [ ] The two new files (`Watchdog.lua`, `InputWatch.lua`) change the .toc: restart the client fully. After only a /reload the addon runs without the watchdog and nothing errors.
 
 - [ ] **Grey text at 0.64.** The secondary text reads clearly at UI scale 0.64: team captions, "4 floors  Lv 1", the leader line's "Affects:" and the shop's notes. Locked Team tabs and the labels of disabled checkboxes still look off.
 - [ ] **One red button on Home.** Mid and late game, Home shows one red button: on the card the Next line points at (or the frontier card), and none on Replay.

@@ -152,6 +152,8 @@ local ICON_FALLBACK = {
   -- Revision 4 (Heroic dungeons): the fourth medal, and the skull that tags a Heroic run.
   medalHeroic = "Interface\\Icons\\Achievement_Dungeon_GloryoftheHero",
   heroic = "Interface\\Icons\\INV_Misc_Bone_HumanSkull_01",
+  -- UI pass: the away page's Feats line had the tournament's helmet.
+  feats = "Interface\\Icons\\Achievement_General",
 }
 Theme.ICON_FALLBACK = ICON_FALLBACK -- read by /pp check
 Theme.TEXTURE_FALLBACK = TEXTURE_FALLBACK

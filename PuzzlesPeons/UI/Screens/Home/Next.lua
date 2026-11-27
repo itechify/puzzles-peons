@@ -180,6 +180,11 @@ local function addNextMethods(f)
   -- the rim after every repaint (Home/List.lua), so it follows the card when the list scrolls.
   function f:Highlight(key)
     self.highlight = key
+    -- UI pass: a stage list or a daily, event or tournament panel covers the list; close it so the card shows.
+    if self.stagesOpen and self.CloseStages then self:CloseStages() end
+    if self.dailyOpen and self.CloseDaily then self:CloseDaily(true) end
+    if self.eventOpen and self.CloseEvent then self:CloseEvent(true) end
+    if self.tournamentOpen and self.CloseTournament then self:CloseTournament(true) end
     -- #70: a card in a folded section: the section opens first.
     local D = UI.Data
     if D.homeGrouped and D.homeGrouped() and D.sectionFolded(D.sectionOf(key)) then

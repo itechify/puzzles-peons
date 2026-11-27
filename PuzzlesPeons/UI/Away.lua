@@ -36,7 +36,7 @@ local ACTIONS = {
   tournament = { label = "Open", tip = "Close this page and open the Ranking Tournament." }, -- #100
 }
 local ICONS = {
-  dungeons = "camp", zones = "camp", stages = "medalCleared", daily = "chest", bounties = "contract", feats = "medalHeroic",
+  dungeons = "camp", zones = "camp", stages = "medalCleared", daily = "chest", bounties = "contract", feats = "feats",
   ledger = "innkeeper", holidays = "heroic", quartermaster = "gold", caps = "xp", endgame = "camp", tournament = "heroic",
 }
 
