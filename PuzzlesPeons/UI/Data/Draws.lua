@@ -44,6 +44,7 @@ function D.drawInfo()
   local out = { price = info.price, balance = info.balance, affordable = info.affordable,
     button = "Turn: " .. Describe.candles(info.price), pity = Describe.drawPity(info),
     poolLine = Describe.drawPool(info.pool), rows = {}, rates = {},
+    lockedLine = Describe.drawLocked and Describe.drawLocked(info.pool.locked) or nil, -- #106: not in the pool yet
     -- #55: the luck dial (tick 0..pityAt-1; the last tick means the next capsule is gold) and the quip's moment.
     count = info.count, tick = info.pity, ticks = info.pityAt }
   for _, r in ipairs(info.pool.rarities or {}) do

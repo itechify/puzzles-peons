@@ -1084,8 +1084,17 @@ function Describe.drawPool(pool)
   return fmtInt(n) .. (n == 1 and " creature: " or " creatures: ") .. table.concat(parts, ", ")
 end
 
+-- #106: the one line on what is not in the pool yet (Draws.pool(profile).locked), or nil when everything is in.
+function Describe.drawLocked(n)
+  n = math.floor(tonumber(n) or 0)
+  if n <= 0 then return nil end
+  return fmtInt(n) .. (n == 1 and " more creature joins" or " more creatures join") .. " the pool as you open new dungeons."
+end
+
 -- The pity line for Draws.info(): how soon a 3-star is certain.
 function Describe.drawPity(info)
+  -- #106: no 3-star is in the pool yet (the pity keeps counting for when one joins).
+  if info and info.topInPool == false then return "No 3-star is in the pool yet. They join as you open dungeons." end
   local n = math.floor(tonumber(info and info.guaranteedIn) or 0)
   if n <= 1 then return "Your next draw is a certain 3-star." end
   return "A 3-star is certain within " .. fmtInt(n) .. " draws."
