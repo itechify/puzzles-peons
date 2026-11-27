@@ -85,7 +85,7 @@ T.test("the list shows what each row sells, what the player holds and whether it
   T.eq(oil.name, "Frost Oil"); T.eq(oil.icon, ns.Supplies.frost_oil.icon)
   T.eq({ oil.count, oil.price, oil.have, oil.affordable }, { 3, 1, 4, true })
   -- The discount is against the gold price: the row says what the bundle costs for gold.
-  T.eq(oil.detail, Util.fmtThousands(ns.Supplies.frost_oil.cost * 3) .. " gold under Supplies.")
+  T.eq(oil.detail, "Supplies sells 3 for " .. Util.fmtThousands(ns.Supplies.frost_oil.cost * 3) .. " gold.")
   T.eq(rowOf(list, "supply_minor_healing_potion").have, 0)
   -- Listing creates nothing.
   local db2 = newDb(0)

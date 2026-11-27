@@ -7670,7 +7670,7 @@ scenario('shop', 'the Candle shop (#45) through the real UI: the Shop tab on Rec
 
   // --- No Candles: every price button is off and says why; a click buys nothing.
   qa.check(shopRowText(qa, 'material_frost_essence') === 'Rime Pearl | You have 0. Evolves, upgrades Frost. | 2 Candles | true', `a material's row (${shopRowText(qa, 'material_frost_essence')})`);
-  qa.check(shopRowText(qa, 'supply_frost_oil') === 'Frost Oil  x3 | You have 0. 240 gold under Supplies. | 1 Candle | true', `a supply's row gives the bundle's gold price (${shopRowText(qa, 'supply_frost_oil')})`);
+  qa.check(shopRowText(qa, 'supply_frost_oil') === 'Frost Oil  x3 | You have 0. Supplies sells 3 for 240 gold. | 1 Candle | true', `a supply's row gives the bundle's gold price (${shopRowText(qa, 'supply_frost_oil')})`);
   qa.check(/You need 2 Candles and have 0\./.test(qa.tipOf(`${RECRUIT}.shop.cells[${shopCell(qa, 'material_frost_essence')}].body.buy`)), `the button says why it is off (${qa.tip()})`);
   qa.unhover();
   shopBuy(qa, 'material_frost_essence'); qa.advance(200);

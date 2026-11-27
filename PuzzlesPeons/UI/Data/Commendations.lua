@@ -88,7 +88,7 @@ function D.quartermasterItems()
     local name = creature and D.name(row.key) or D.itemName(row.key)
     local icon = creature and D.icon(row.key) or D.itemIcon(row.key)
     local detail = creature and "Level 1 recruit" or
-      (row.kind == "material" and "Evolution material" or row.kind == "tome" and "Feeds a creature XP" or "Unlocks one awakening")
+      (row.kind == "material" and "Material" or row.kind == "tome" and "Feeds a creature XP" or "Unlocks one awakening")
     local reason = row.reason and D.commendationReason(row.reason)
     if row.kind == "tome" then
       local xp = ns.Tomes and ns.Tomes.xp(row.key) or 0
