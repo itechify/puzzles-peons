@@ -345,7 +345,7 @@ scenario('chat', '/pp help, /pp guide and /pp report from chat', (mk) => {
   qa.w.runSlash('/pp guide');
   qa.advance(100);
   const helpReady = qa.lua1('return PP_NS.Screens.help ~= nil and type(PP_NS.Screens.help.create) == "function"');
-  if (helpReady) qa.check(qa.screen() === 'help', `/pp guide opens How to play (got ${qa.screen()})`);
+  if (helpReady) qa.check((qa.screen() === 'help' || qa.screen() === 'starterHelp'), `/pp guide opens How to play (starterHelp before a squad is chosen, #119) (got ${qa.screen()})`);
   else qa.check(chatSince(qa, n).some((l) => /How to play/.test(l)), '/pp guide says How to play is not in this build yet');
 });
 
