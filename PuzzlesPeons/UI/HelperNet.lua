@@ -19,6 +19,9 @@ local ADDON, ns = ...
 --   Net.Request()             ask friends and the guild for helpers (once per REQUEST_GAP)
 --   Net.Status()              { available, registered, inGuild, lastResult, sent, received, dropped }
 --   Net.OnChange(fn)          fn() after the roster changed (coalesced to one call per frame batch)
+--
+-- #122: records go out tagged with this build's version (Helpers.encode's "v" part; requests stay bare). A message that
+-- shows a newer build (Helpers.newerSender) prints one chat line a session, shared with the tournament's transport.
 
 local Net = {}
 ns.HelperNet = Net
@@ -54,6 +57,41 @@ Net._roster = function() return roster end
 local function now() return GetTime and GetTime() or 0 end
 local function secret(v) return issecretvalue ~= nil and issecretvalue(v) or false end
 local notify
+
+------------------------------------------------------------------------ #122: this build's version and the newer-build notice
+
+local versionRead, versionTag = false, nil
+
+-- This build's version as a wire tag ("1.0.0"), or nil when the toc's is unreadable or not digits and dots.
+local function myVersion()
+  if not versionRead then
+    versionRead = true
+    local getter = (C_AddOns and C_AddOns.GetAddOnMetadata) or GetAddOnMetadata
+    if getter then
+      local ok, v = pcall(getter, ADDON, "Version")
+      if ok and not secret(v) then versionTag = Helpers.versionTag(v) end
+    end
+  end
+  return versionTag
+end
+Net.Version = myVersion
+
+-- Once a session: a chat line that someone runs a newer build. tag: their version when they sent one (checked by
+-- Helpers.versionTag: digits and dots only); whisper: the message came from a friend, not the guild.
+local function noticeNewer(newer, tag, whisper)
+  if not newer or S.newerNoticed then return end
+  S.newerNoticed = true
+  S.newerVersion = Helpers.versionTag(tag)
+  local who = whisper and "A friend" or "A guildmate"
+  local name = "|cffffd100Puzzles & Peons|r"
+  local text = S.newerVersion and string.format("%s runs a newer %s (%s). Update to see their helpers and scores.", who, name,
+    S.newerVersion) or string.format("%s runs a newer %s. Update to see their helpers and scores.", who, name)
+  if print then print(text) end
+end
+Net._noticeNewer = noticeNewer
+
+-- Drop reasons decided before the text is read (who sent it, how often): these say nothing about the sender's build.
+local SENDER_GATES = { badSender = true, self = true, rateLimited = true, notFriend = true }
 
 local function serverNow()
   local t = GetServerTime and GetServerTime()
@@ -196,7 +234,7 @@ local function flushWhisper()
   local db = ns.db
   local text
   if target and (job.reply or connected ~= false) then
-    if job.reply then text = db and Helpers.encodeOwn(db.profile) else text = Helpers.encodeRequest() end
+    if job.reply then text = db and Helpers.encodeOwn(db.profile, myVersion()) else text = Helpers.encodeRequest() end
   end
   if text then
     local ok, why = trySend(text, target)
@@ -269,7 +307,7 @@ end
 function Net.Sync(force, delay)
   if not Net.Available() then return false end
   local db = ns.db
-  local text = db and db.profile and Helpers.encodeOwn(db.profile) or nil
+  local text = db and db.profile and Helpers.encodeOwn(db.profile, myVersion()) or nil
   if not text then return false end
   if not force and text == S.lastText and not S.pendingRecord then return false end
   S.pendingRecord = text
@@ -333,6 +371,10 @@ local function onAddonMessage(prefix, text, channel, sender)
     kind, what = onFriendMessage(text, sender)
   else
     kind, what = Helpers.receive(roster, sender, text, now(), S.meNames or S.me)
+  end
+  if kind or not SENDER_GATES[what] then
+    local newer, tag = Helpers.newerSender(text, not kind and what or nil, myVersion())
+    noticeNewer(newer, tag, channel == "WHISPER")
   end
   if not kind then
     S.dropped[what] = (S.dropped[what] or 0) + 1
@@ -448,7 +490,8 @@ function Net.Status()
     available = Net.Available(), registered = S.registered, me = Net.Me(),
     inGuild = S.lastResult ~= 10, lastResult = S.lastResult, resultName = S.lastResult and Net.ResultName(S.lastResult) or nil,
     lastError = S.lastError, sent = S.sent, received = S.received, dropped = S.dropped,
-    lastWhisperResult = S.lastWhisperResult,
+    lastWhisperResult = S.lastWhisperResult, version = myVersion(),
+    newer = S.newerNoticed and (S.newerVersion or true) or nil,
     pending = (S.pendingRecord and 1 or 0) + (S.pendingRequest and 1 or 0),
   }
 end
@@ -523,6 +566,12 @@ end
 -- In combat, as the REGEN events have it.
 function Net.Shared.inCombat()
   return S.inCombat
+end
+
+-- #122: this build's version tag (nil when unreadable), and the once-a-session newer-build notice.
+Net.Shared.version = myVersion
+function Net.Shared.noticeNewer(newer, tag, whisper)
+  noticeNewer(newer, tag, whisper)
 end
 
 ------------------------------------------------------------------------ events

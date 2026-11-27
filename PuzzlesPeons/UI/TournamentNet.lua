@@ -11,6 +11,8 @@ local ADDON, ns = ...
 -- friends only. Its own prefix keeps a score from taking a helper record's place in the per-sender rate limit. What it
 -- reads is checked like a helper record: the sender's name is display text only, one message a second per sender,
 -- the week must be the receiver's own, and the score a whole number in range. Own messages are dropped.
+-- #122: scores go out tagged with this build's version ("v" part; requests stay bare), and a message from a newer build
+-- (Tournament.newerSender) feeds the helper transport's once-a-session notice.
 --
 --   TNet.Available()   the client has the API and the helper transport
 --   TNet.Sync(force)   send the player's best score when it changed since the last send (force: even unchanged)
@@ -64,7 +66,8 @@ TNet.Week = week
 local function ownText()
   local db, w = ns.db, week()
   if not (db and db.profile and w) then return nil end
-  return Tour.encodeOwn(db.profile, w)
+  local N = shared()
+  return Tour.encodeOwn(db.profile, w, N and N.version and N.version() or nil)
 end
 
 local function drop(reason)
@@ -231,6 +234,10 @@ local function onMessage(prefix, text, channel, sender)
   local last = S.seen[norm]
   if last and now() - last < RATE then return drop("rateLimited") end
   S.seen[norm] = now()
+  if N.noticeNewer then
+    local newer, tag = Tour.newerSender(text, N.version())
+    N.noticeNewer(newer, tag, channel == "WHISPER")
+  end
   local kind, msg = Tour.decode(text)
   if not kind then return drop(msg) end
   local w = week()
