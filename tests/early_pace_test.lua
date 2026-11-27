@@ -83,7 +83,7 @@ T.test("behind goal: more than a level under the frontier stage and no Train lev
   -- and Elwynn Forest's main stage pays the most XP a minute among the rest (220 XP in 4 floors).
   T.eq(g.target, "elwynn", "Elwynn Forest pays the most XP a minute a level under 7")
   T.eq(g.stage, "elwynn", "its main stage")
-  T.eq(g.text, "Replay Elwynn Forest for XP: your team is level 7 and Ragefire Chasm asks for level 9.")
+  T.eq(g.text, "Replay Elwynn Forest for XP: about 2 more wins until Ragefire Chasm (level 9).")
   -- The model's question gets the same answer.
   local again = Goals.replayGoal(db)
   T.eq({ again.kind, again.target, again.stage }, { "replay", "elwynn", "elwynn" })
@@ -123,7 +123,7 @@ T.test("behind goal: a lead-up stage as the frontier is named, and the pick is b
   p.gold = 0
   local g = Goals.next(db, NOW)
   T.eq(g.kind, "replay")
-  T.eq(g.text, "Replay Elwynn Forest for XP: your team is level 7 and The Mine asks for level 9.")
+  T.eq(g.text, "Replay Elwynn Forest for XP: about 2 more wins until The Mine (level 9).")
   -- XP a minute counts 3 turns a floor (plus 3 between runs), never the player's best win, so a fast win does not pin a stage.
   p.dungeons.westfall.stages.longshore.best = 1
   local pick = Goals.replayStage(p, 7)
@@ -182,7 +182,7 @@ T.test("behind goal: ahead of the leader's evolution when nothing can be paid, a
   local g = Goals.next(db, NOW)
   T.eq(g.kind, "replay", "a replay earns the gold the evolution needs: " .. g.text)
   T.eq(g.target, "ragefire", "Ragefire Chasm (9) pays the most XP a minute a level under 12")
-  T.eq(g.text, "Replay Ragefire Chasm for XP: your team is level 12 and Shadowfang Keep asks for level 18.")
+  T.eq(g.text, "Replay Ragefire Chasm for XP: about 74 more wins until Shadowfang Keep (level 18).")
   teamAt(p, 13)
   T.eq(Goals.next(db, NOW).target, "deadmines", "at 13 the Deadmines (12) is a level under: it pays the most")
   teamAt(p, 12)

@@ -240,6 +240,51 @@ function Goals.farBehind(ctx)
   if ctx.level >= want - 1 then return nil end
   return want
 end
+-- #99: how far the climb is. The replays the line will ask for before it lets go: wins until the team's level (the rounded
+-- average, Goals.context) is a level under `want` (Goals.farBehind), each win paying the stage Goals.replayStage names at
+-- the level the team has then (so the count follows the line when a better stage opens on the way). A read-only copy of
+-- each member's level, XP and cap takes the XP (Progression.addXp's rule, run on locals); the entries never change.
+-- nil when no stage is named or the team cannot get there within Goals.WINS_MAX wins (members at their caps). Base XP:
+-- Rested XP and gold that buys a Train level on the way can only make it fewer.
+Goals.WINS_MAX = 300
+function Goals.winsLeft(ctx, want)
+  want = tonumber(want)
+  if not want or #ctx.team == 0 then return nil end
+  local P = ns.Progression
+  local sim = {}
+  for _, m in ipairs(ctx.team) do
+    local e = m.entry
+    sim[#sim + 1] = { level = tonumber(e.level) or 1, xp = tonumber(e.xp) or 0, cap = P.levelCap(e) }
+  end
+  local function average()
+    local sum = 0
+    for _, m in ipairs(sim) do sum = sum + m.level end
+    return math.floor(sum / #sim + 0.5)
+  end
+  local level = average()
+  local pick = Goals.replayStage(ctx.p, level)
+  local wins = 0
+  while level < want - 1 do
+    if not (pick and pick.xp > 0) or wins >= Goals.WINS_MAX then return nil end
+    wins = wins + 1
+    for _, m in ipairs(sim) do
+      if m.level < m.cap then
+        m.xp = m.xp + math.floor(pick.xp)
+        while m.level < m.cap and m.xp >= P.xpToNext(m.level) do
+          m.xp = m.xp - P.xpToNext(m.level)
+          m.level = m.level + 1
+        end
+        if m.level >= m.cap then m.xp = 0 end
+      end
+    end
+    local now = average()
+    if now ~= level then
+      level = now
+      pick = Goals.replayStage(ctx.p, level)
+    end
+  end
+  return wins
+end
 local function replay(ctx)
   local f = ctx.frontier
   if ctx.db.run then return nil end
@@ -255,9 +300,17 @@ local function replay(ctx)
   if not pick then return nil end
   local d = ns.Dungeons[f.key]
   local wantName = (f.stage and not f.stage.main and f.stage.name) or d.name
-  return { kind = "replay", target = pick.dungeon, stage = pick.stage, level = ctx.level, want = want,
+  local wins = Goals.winsLeft(ctx, want)
+  local text
+  if wins then -- #99: the end of the climb
+    text = "Replay " .. pick.name .. " for XP: about " .. plural(wins, "more win", "more wins") .. " until " .. wantName ..
+      " (level " .. fmtInt(want) .. ")."
+  else
     text = "Replay " .. pick.name .. " for XP: your team is level " .. fmtInt(ctx.level) .. " and " .. wantName ..
-      " asks for level " .. fmtInt(want) .. "." }
+      " asks for level " .. fmtInt(want) .. "."
+  end
+  return { kind = "replay", target = pick.dungeon, stage = pick.stage, level = ctx.level, want = want, wins = wins,
+    text = text }
 end
 
 -- The fixes "prepare" tries, in order (atCap: wave 8's integration of #83's sinks, after train). replay (wave 8) comes

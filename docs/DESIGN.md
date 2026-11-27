@@ -180,6 +180,16 @@ nothing there and the line shows a medal. The model applies the rule to its own 
 a loss (the model waits half a level, the line says the stage), and 124 to 221 came after the chain was done. #86 extends
 the Next line's frontier to the final main stage, so Uldaman gets the same level and replay advice as the other dungeons.
 
+**How many wins are left (#99).** The behind goal says how far the climb is: "Next: Replay Scarlet Cathedral for XP: about
+18 more wins until The Troll Graveyard (level 41)." The count (`Goals.winsLeft`) is the replays the line itself will ask for:
+wins until the team's rounded average is a level under the stage (where `Goals.farBehind` lets go), each paying the repeat XP
+of the stage `Goals.replayStage` names at the team's level then, so a better stage opening on the way is counted too. It
+runs on a copy of each member's level, XP and cap. Base XP only: Rested XP and a Train level bought from the replays' gold
+can make it fewer, hence "about". When caps keep the average short within `Goals.WINS_MAX` (300) wins, the goal keeps the
+old sentence ("your team is level 39 and The Troll Graveyard asks for level 41"). The count is what the line asks, not wins
+to the stage's own level: a flat level-39 team on the Cathedral (2,820 XP a win) needs 35 wins to reach 41 and 18 to reach
+40, where the line goes back to the stage. The goal's choice of stage and the rule that shows it do not change.
+
 Before wave 8, #83's curve left a new team at level 7 in front of Ragefire Chasm (recommended 9) and a Train level cost
 1,675 against 565 to 965 gold in hand: the wave 8 integration walkthrough lost Ragefire's last stage 10 times in a row,
 and nothing on Home said to replay. Wave 8's early curve ("Progression and rewards") brings the team to each early dungeon

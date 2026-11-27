@@ -11208,8 +11208,8 @@ const behindScenario = (ctx, scale) => {
     p.gold = 0; p.items.idol_of_awakening = nil
     return 1`);
   toHome(qa);
-  qa.check(goal() === 'replay|elwynn|elwynn' && line() === 'Next: Replay Elwynn Forest for XP: your team is level 7 and Ragefire Chasm asks for level 9.' && fits(),
-    `a team two levels under Ragefire Chasm with no gold is told to replay Elwynn Forest (${goal()}: ${line()})`);
+  qa.check(goal() === 'replay|elwynn|elwynn' && line() === 'Next: Replay Elwynn Forest for XP: about 1 more win until Ragefire Chasm (level 9).' && fits(),
+    `a team two levels under Ragefire Chasm with no gold is told to replay Elwynn Forest, one win from the stage (#99) (${goal()}: ${line()})`);
   qa.check(qa.lua1(`return ${HOME}.next.icon:GetTexture() == PP_NS.UI.Data.dungeonIcon(PP_NS.UI.Data.dungeon("elwynn"))`) === true, "the line shows Elwynn's icon");
   qa.hoverRegion(`${HOME}.next`);
   qa.check(qa.containing('Click to start that stage.').length > 0, 'its tooltip says a click starts the stage');
@@ -11259,11 +11259,11 @@ const behindScenario = (ctx, scale) => {
   } else {
     qa.check(goal().split('|')[0] === 'replay', `after a defeat the team is still behind and the line still says replay (${line()})`);
   }
-  // The longest replay goal: the longest stage name on both sides (23 letters each) and two-digit levels. It fits the line's
-  // two lines, or the line shows its short form.
+  // The longest replay goal: the longest stage name on both sides (23 letters each), the most wins the count says
+  // (Goals.WINS_MAX, three digits; #99) and a two-digit level. It fits the line's two lines, or the line shows its short form.
   qa.lua1(`local G = PP_NS.Game; PP_BEHIND_NG = G.nextGoal
     G.nextGoal = function() return { kind = "replay", target = "ragefire", stage = "searing_den", level = 28, want = 30, source = "prepare",
-      text = "Replay The Searing Blade's Den for XP: your team is level 28 and The Searing Blade's Den asks for level 30." } end
+      text = "Replay The Searing Blade's Den for XP: about 300 more wins until The Searing Blade's Den (level 30)." } end
     return 1`);
   toHome(qa);
   qa.check(fits() && /^Next: Replay The Searing Blade's Den for XP/.test(line()), `the longest replay goal fits (${line()})`);
