@@ -165,3 +165,12 @@ T.test("#102: the limited recruit won on the Greater tier joins at level 30; on 
     if rec.key == "metzen_the_reindeer" then T.eq(db2.profile.collection[rec.uid].level, 1, "a Lesser recruit joins at 1") end
   end
 end)
+
+T.test("#102: the Quartermaster's Idol row is marked to show only while an awakening is locked", function()
+  local idol
+  for _, row in ipairs(ns.Quartermaster.permanent) do if row.item == "idol_of_awakening" then idol = row end end
+  T.ok(idol and idol.whileLocked == true, "the Idol row carries whileLocked")
+  for _, row in ipairs(ns.Quartermaster.permanent) do
+    if row.item ~= "idol_of_awakening" then T.ok(not row.whileLocked, row.item .. " always shows") end
+  end
+end)

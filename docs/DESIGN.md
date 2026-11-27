@@ -4096,6 +4096,10 @@ like Zul'Farrak's (the late recruit, limit-broken), every own member evolved.
 The chain at the same levels: the Chapel Graves (L30) 100%, the Gong (L35) 100% and the Bone Pile (L36) 90 to 97%, the
 Basilisk Pit (L40) 100%.
 
+**The Quartermaster's Idol.** The Idol row (`whileLocked` in `Content/Quartermaster.lua`) shows only while some owned
+creature still has a locked awakening. With every awakening open it leaves the list, and it comes back with the next
+creature that has one locked.
+
 ## Wave 10 integration (#91, #92, #93, #94)
 
 **The chain.** Uldaman opens Zul'Farrak (42), then Maraudon (45), the Sunken Temple (48) and Blackrock Depths (50), the
