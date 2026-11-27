@@ -24,12 +24,18 @@ local ROW_W = INNER - G * 2
 local CHIP_GAP = 4
 local CHIP_W = math.floor((ROW_W - CHIP_GAP * 3) / 4)
 local GRADE_COLOR = { S = "goldBright", A = "gold", B = "good", C = "text" }
--- #101: the row under the rule when the team breaks it: what the rule needs, and a button that fixes it. It pushes the
--- chips and the board down by FIX_H.
+-- #108 (audit F12): Back alone in the corner; the week's block (two lines at most) with Start beside it, full size. While
+-- the team breaks the rule, the button that fixes it takes Start's place.
+local LINE = HU.LINE
+local ACT_W, ACT_H = 104, 28
+local WEEK_Y = -54
+local WEEK_W = ROW_W - 4 - ACT_W - 8
+local RULE_Y = -86
+-- #101: the row under the rule when the team breaks it says what the rule needs. It pushes the chips and the board down
+-- by FIX_H.
 local FIX_H = 20
-local FIX_W = 92
-local CHIPS_Y = -88
-local BOARD_Y = -114
+local CHIPS_Y = -104
+local BOARD_Y = -130
 local FIX_LABEL = { helper = "Change helper", build = "Build a team" }
 
 -- Sets a one-line text, shortened with "..." until it fits its width (a 28-character name does not always). Colour codes
@@ -329,19 +335,17 @@ local function createPanel(screen)
   })
   p.close:SetPoint("TOPRIGHT", -G, -G + 2)
   p.start = W.Button(p, {
-    text = "Start", width = 84, height = 20, style = "primary", font = "small",
+    text = "Start", width = ACT_W, height = ACT_H, style = "primary",
     onClick = function() screen:StartTournament() end,
     onBlocked = function(_, reason) if reason then screen.message:Say(reason) end end,
   })
-  p.start:SetPoint("TOPRIGHT", -G, -30)
+  p.start:SetPoint("TOPRIGHT", -G, WEEK_Y + 3)
 
-  p.week = W.Text(p, "small", nil, "goldBright")
-  p.week:SetPoint("TOPLEFT", G + 2, -54)
-  p.week:SetWidth(ROW_W - 4)
-  p.week:SetJustifyH("LEFT")
-  if p.week.SetWordWrap then p.week:SetWordWrap(false) end
+  -- The week wraps to a second line beside Start rather than lose the boss's name.
+  p.week = W.TextBlock(p, "small", WEEK_W, nil, "goldBright")
+  p.week:SetPoint("TOPLEFT", G + 2, WEEK_Y)
   p.rule = W.Text(p, "small", nil, "text")
-  p.rule:SetPoint("TOPLEFT", G + 2, -70)
+  p.rule:SetPoint("TOPLEFT", G + 2, RULE_Y)
   p.rule:SetWidth(ROW_W - 4)
   p.rule:SetJustifyH("LEFT")
   if p.rule.SetWordWrap then p.rule:SetWordWrap(false) end
@@ -373,14 +377,14 @@ local function createPanel(screen)
   -- #101: what the rule needs and the button that fixes it, shown only when the team breaks the rule.
   p.need = W.Text(p, "small", nil, "text")
   p.need:SetPoint("TOPLEFT", G + 2, CHIPS_Y - 3)
-  p.need:SetWidth(ROW_W - 4 - FIX_W - 6)
+  p.need:SetWidth(ROW_W - 4)
   p.need:SetJustifyH("LEFT")
   if p.need.SetWordWrap then p.need:SetWordWrap(false) end
   p.fix = W.Button(p, {
-    text = "Build a team", width = FIX_W, height = 18, font = "small", style = "primary",
+    text = "Build a team", width = ACT_W, height = ACT_H, style = "primary",
     onClick = function() screen:FixTournamentTeam() end,
   })
-  p.fix:SetPoint("TOPRIGHT", -G, CHIPS_Y + 1)
+  p.fix:SetPoint("TOPRIGHT", -G, WEEK_Y + 3)
 
   p.chips = {}
   for i = 1, 4 do
@@ -439,6 +443,7 @@ local function layoutFix(p, info)
   local dy = fix and FIX_H or 0
   p.need:SetShown(fix ~= nil)
   p.fix:SetShown(fix ~= nil)
+  p.start:SetShown(fix == nil) -- #108: the fix takes Start's place (Start keeps its state: it is off while the rule is broken)
   if fix then
     fitText(p.need, Theme.Paint("gold", "Needs: ") .. fix.need)
     local label = fix.action == "team" and ("Use " .. fix.name) or FIX_LABEL[fix.action]
@@ -479,7 +484,8 @@ local function refreshPanel(screen, info)
   -- A long week loses its "This week:" before anything else.
   local weekText = info.themes[1] .. ", " .. info.themes[2] .. ", then " .. info.boss
   p.week:SetText("This week: " .. weekText)
-  if (p.week:GetStringWidth() or 0) > (p.week:GetWidth() or 0) then fitText(p.week, weekText) end
+  if W.TextHeight(p.week) > LINE * 2 then p.week:SetText(weekText) end
+  p.week:SetHeight(LINE * 2)
   local ruleText = Theme.Paint("gold", "Rule: ") .. info.rule.name .. ". "
   if info.rule.id == "open" then
     ruleText = Theme.Paint("gold", "Rule: ") .. Theme.Paint("good", "none this week. Bring any team.")
