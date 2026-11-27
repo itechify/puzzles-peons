@@ -6,7 +6,8 @@
 import { launch } from './shots_harness.mjs';
 const h = await launch(process.argv[2] || '_scratch/shots-candles', 'candles');
 const W = (code) => h.evaluate(`(() => { const w = T.w(); ${code}; return true; })()`);
-const toast = () => h.lua('local s = PP_NS.Toasts.State(); return (s.shown and s.current) and (s.current.title .. " / " .. s.current.text) or ""');
+// A Feat alert has a title and no text line, so the text is optional.
+const toast = () => h.lua('local s = PP_NS.Toasts.State(); return (s.shown and s.current) and ((s.current.title or "") .. " / " .. (s.current.text or "")) or ""');
 // Lets the toast on screen (and any behind it) finish.
 const drain = async () => { for (let i = 0; i < 80 && ((await toast()) !== '' || (await h.lua('return PP_NS.Toasts.State().queued')) > 0); i++) await h.adv(250); await h.adv(600); };
 try {
