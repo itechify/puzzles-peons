@@ -36,6 +36,11 @@ local function buildSupplies(s)
     b.shade:SetPoint("TOPLEFT", 1, -1)
     b.shade:SetPoint("BOTTOMRIGHT", -1, 1)
     b.shade:Hide()
+    -- #111: how many of this supply the run still has, as a bag slot's stack number (bottom right, not a ring:
+    -- rings on this screen are cooldowns and enemy turns).
+    b.count = b:CreateFontString(nil, "OVERLAY", ns.Theme.fonts.number)
+    b.count:SetPoint("BOTTOMRIGHT", 0, 1)
+    b.count:SetJustifyH("RIGHT")
     b.index = idx
     b:SetScript("OnClick", function() Battle._onSupplyClick(idx) end)
     b:SetScript("OnEnter", function(self) Battle._supplyTooltip(self, idx) end)
@@ -61,6 +66,12 @@ local function refreshSupplies()
   s.debuffChips:SetWidth(side)
   s.buffChips:SetWidth(side)
   s.view:SetTimerWidth(barW)
+  -- Unused supplies of each kind: two Minor Healing Potions both read 2, then 1 once one is drunk.
+  local left = {}
+  for i = 1, n do
+    local entry = list[i]
+    if not entry.used then left[entry.key] = (left[entry.key] or 0) + 1 end
+  end
   for idx, b in ipairs(s.supplyBtns) do
     local entry = list and list[idx]
     if entry then
@@ -71,9 +82,12 @@ local function refreshSupplies()
       b.shade:SetShown(not usable)
       if usable then b.edge:SetColorTexture(0.85, 0.66, 0.28, 1) else b.edge:SetColorTexture(0.35, 0.33, 0.3, 1) end
       b.usable = usable and true or false
+      -- A used slot shows no number: its own use is gone, and any twin keeps the count.
+      b.count:SetText(usable and string.format("%d", left[entry.key] or 0) or "")
       b:Show()
     else
       b.usable = false
+      b.count:SetText("")
       b:Hide()
     end
   end

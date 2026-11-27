@@ -625,7 +625,7 @@ end
 
 -- Wave 8: a bulk Train quote (Game.trainQuote) for Team's "Train x5" (n = 5) and "Train to max" (n = nil):
 -- { from, to, levels, cost, max, catchUp, can, reason, asked }, or nil at the cap (or without the core call). During a run
--- the buttons stay in view but off, so the quote is { levels = 0, can = false, reason }. levels may be fewer than asked:
+-- the quote is { levels = 0, can = false, reason } (#110: Team then hides the bulk buttons). levels may be fewer than asked:
 -- the cap or the gold stops it; can = false when not even one level is paid for.
 function D.trainBulk(uid, n)
   local Game, db = ns.Game, ns.db

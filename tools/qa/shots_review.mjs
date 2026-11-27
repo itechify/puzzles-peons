@@ -127,7 +127,7 @@ try {
     end
     ns.UI.Refresh(); return 1`);
   await h.click(`${TM}.slots[1]`); await h.adv(150);
-  await h.hover(`${TM}.detail.evolve`);
+  // #110: Evolve is hidden on a form with nowhere further to go; the shot shows the detail without it.
   await h.shot('review-10-evolve-tooltip-no-further-form', 250, 340);
   await h.unhover();
 

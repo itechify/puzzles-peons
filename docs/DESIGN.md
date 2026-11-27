@@ -292,12 +292,13 @@ tooltip no longer says "latest 14d ago" above it.
 - A badge has one name (Surveyor's, Mender's, Defender's, Vanguard's Badge): the Team button reads it ("No badge"
   with none), the picker lists it, and a saved-team tab shows the team's number with the name's first letter ("1V").
   The Team header counts the team's awakenings in words ("16 awakenings") with every total in its tooltip (#53).
-- Team shows five assist sockets under the member cards. The picker lists the creatures outside the team (members
+- Team shows one **Assists** button under the selected slot (UI pass #110; it was five sockets). A slot that has an assist
+  shows its icon under its card, and a click on the icon opens that slot's picker. The picker lists the creatures outside the team (members
   cannot assist it, so they are not offered), the slot's current assist first and marked In use, in the order and
   colour filter of the collection grid (the same bar, the same settings), with an empty state when no creature outside
-  the team can assist (#53). It shows the inherited cooldown,
+  the team can assist (#53). Each row shows the skill, its cooldown and its one-line effect (#110). It shows the inherited cooldown,
   and the detail panel names the equipped skill and donor. An assisting creature has an **A** marker
-  in the collection. The collection scrolls two rows at a time to leave space for these sockets.
+  in the collection. The collection scrolls two rows at a time to leave space for the Assists row.
 - Each saved team can choose **one badge**, for free, or none. There is **no team cost cap**.
 
   | Badge | Tab mark | Bonus | Unlock: first normal clear |

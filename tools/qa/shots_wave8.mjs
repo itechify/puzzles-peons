@@ -69,7 +69,7 @@ for (const scale of [1, 0.64]) {
     // No gold: both off, with the reason.
     await h.lua('PP_NS.db.profile.gold = 0; PP_NS.UI.Refresh(); return 1');
     await select(2);
-    h.expect(await h.lua(`return ${T}.detail.trainFive:IsOn() and 1 or 0`) === 0, 'Train x5 is off with no gold');
+    h.expect(await h.lua(`return ${T}.detail.trainFive:IsShown() and 1 or 0`) === 0, 'Train x5 is hidden with no gold (#110)');
     await h.shot('team-06-no-gold', 250);
     // The worst case: two-line active and leader texts push the Train line down to the action row.
     await h.lua(`local D = PP_NS.UI.Data

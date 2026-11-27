@@ -176,9 +176,15 @@ local function addNextMethods(f)
     self.next:SetShown(on)
   end
 
-  -- Lights up a dungeon's card: a flash that fades, and a bright border that stays until the screen is left.
+  -- Lights up a dungeon's card: #109, a steady gold rim (no flash that fades) until the screen is left. The list paints
+  -- the rim after every repaint (Home/List.lua), so it follows the card when the list scrolls.
   function f:Highlight(key)
     self.highlight = key
+    -- UI pass: a stage list or a daily, event or tournament panel covers the list; close it so the card shows.
+    if self.stagesOpen and self.CloseStages then self:CloseStages() end
+    if self.dailyOpen and self.CloseDaily then self:CloseDaily(true) end
+    if self.eventOpen and self.CloseEvent then self:CloseEvent(true) end
+    if self.tournamentOpen and self.CloseTournament then self:CloseTournament(true) end
     -- #70: a card in a folded section: the section opens first.
     local D = UI.Data
     if D.homeGrouped and D.homeGrouped() and D.sectionFolded(D.sectionOf(key)) then
@@ -191,12 +197,7 @@ local function addNextMethods(f)
     end
     self.list:Refresh()
     for _, row in ipairs(self.list.cells) do
-      if row:IsShown() and row.key == key then
-        W.StopAnimations(row)
-        row.glow:SetAlpha(0.3)
-        W.Animate(row, 1.2, function(p) row.glow:SetAlpha(0.3 * (1 - p)) end)
-        return row
-      end
+      if row:IsShown() and row.key == key then return row end
     end
     return nil
   end
@@ -223,8 +224,15 @@ local function addNextMethods(f)
     elseif goal.kind == "tournament" then
       if self.OpenTournament then self:OpenTournament() end
     elseif goal.kind == "dungeon" or goal.kind == "rank" then
+      -- #109 (F16): the line already says what to do; the click shows the card and names the button to press on it
+      -- (the card's own label: Start, or Replay on a cleared dungeon). A dungeon goal is a Normal stage, so a card
+      -- turned to its Heroic face turns back first.
+      if goal.kind == "dungeon" and self.heroicOn[goal.target] then self.heroicOn[goal.target] = nil end
       local row = self:Highlight(goal.target)
-      if row then self.message:Say(goal.text, "gold") end
+      local start = row and row.start
+      if start and start:IsShown() and start:IsOn() and start.label then
+        self.message:Say("Press " .. start.label:GetText() .. " on " .. D.dungeonName(goal.target) .. ".", "gold")
+      end
     elseif goal.kind == "medal" then
       local row = self:Highlight(goal.target)
       if row then

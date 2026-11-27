@@ -22,7 +22,7 @@ ns.EventDefs = {
     prize = "Treat bags",
     recruit = "shrieking_banshee",
     gift = { name = "Treat Bag", icon = I .. "INV_Misc_Bag_28_Halloween",
-      line = "Every win: a Treat Bag of gold, an essence or an Idol.",
+      line = "Every win: a Treat Bag of gold, a material or an Idol.",
       rolls = { { w = 5, gold = 120 }, { w = 2, item = "essence" }, { w = 1, item = "idol_of_awakening" } } },
   },
   winter_veil = {
@@ -34,7 +34,7 @@ ns.EventDefs = {
     prize = "Presents",
     recruit = "metzen_the_reindeer",
     gift = { name = "Gaily Wrapped Present", icon = I .. "INV_Holiday_Christmas_Present_01",
-      line = "Every win: a present of gold, an essence or an Idol.",
+      line = "Every win: a present of gold, a material or an Idol.",
       -- #80: an Idol on 1 present in 8, like Hallow's End's bags (2 in 8 before, better than any dungeon's 15% a run).
       rolls = { { w = 3, gold = 200 }, { w = 4, item = "essence" }, { w = 1, item = "idol_of_awakening" } } },
   },

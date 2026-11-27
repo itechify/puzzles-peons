@@ -19,7 +19,7 @@ Theme.ANIM = { full = 1, reduced = 0.6, minimal = 0.15 } -- read by Battle, Boar
 Theme.colors = {
   gold = { 1.00, 0.82, 0.00 },
   text = { 0.95, 0.92, 0.85 },
-  dim = { 0.62, 0.58, 0.50 },
+  dim = { 0.74, 0.70, 0.62 },            -- #112: secondary text, readable on leather at UI scale 0.64
   good = { 0.35, 0.95, 0.40 },
   bad = { 1.00, 0.30, 0.25 },
   hp = { 0.20, 0.80, 0.25 },
@@ -152,6 +152,8 @@ local ICON_FALLBACK = {
   -- Revision 4 (Heroic dungeons): the fourth medal, and the skull that tags a Heroic run.
   medalHeroic = "Interface\\Icons\\Achievement_Dungeon_GloryoftheHero",
   heroic = "Interface\\Icons\\INV_Misc_Bone_HumanSkull_01",
+  -- UI pass: the away page's Feats line had the tournament's helmet.
+  feats = "Interface\\Icons\\Achievement_General",
 }
 Theme.ICON_FALLBACK = ICON_FALLBACK -- read by /pp check
 Theme.TEXTURE_FALLBACK = TEXTURE_FALLBACK

@@ -48,6 +48,7 @@ local function setBusy(busy)
   local run = ns.db and ns.db.run
   S.view:SetInputEnabled(not busy and run ~= nil and not run.downed)
   S.skip:SetShown(busy)
+  if BU.watchWake then BU.watchWake() end   -- the input watchdog watches every presentation's start and end (#115)
 end
 
 -- Rebuilds every widget from db.run (after /reload, after a skipped presentation, on show).

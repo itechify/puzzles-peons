@@ -104,9 +104,14 @@ function ns.LatentsUI.create(parent)
     local v = D.latents(self.uid)
     if not v then self:Hide() return end
     self.title:SetText("Latent slots: " .. v.name)
-    self.summary:SetText(fmt(v.used) .. " of " .. fmt(v.slots) .. " slots filled. Click a filled slot to take its token back." ..
-      (v.inRun and "\nNot during a run." or ""))
-    self.slotsTitle:SetText("Slots")
+    -- #110: lead with how a token goes in; taking one back comes second, once a slot is filled.
+    local how
+    if v.inRun then how = "Not during a run."
+    elseif v.used >= v.slots then how = "Every slot is full. Click a filled slot to take its token back."
+    elseif v.used > 0 then how = "Click a token to put it in a slot. Click a filled slot to take its token back."
+    else how = "Click a token to put it in a slot." end
+    self.summary:SetText(how)
+    self.slotsTitle:SetText("Slots: " .. fmt(v.used) .. " of " .. fmt(v.slots) .. " filled")
     -- Filled slots first (a killer is two wide), then the empty ones, then nothing past the creature's slots.
     local cell, si = 1, 1
     local filled = v.filled
@@ -150,11 +155,13 @@ function ns.LatentsUI.create(parent)
         t:SetPoint("TOPLEFT", 16 + (at[g] - 1) * (TOKEN_W + TOKEN_GAP) + math.floor((TOKEN_W - TOKEN) / 2), GROUP_Y - (g - 1) * GROUP_H - 15)
         t.key = it.key
         t.icon:SetTexture(it.icon)
-        t.icon:SetDesaturated(it.have <= 0)
-        t.icon:SetAlpha(it.have > 0 and 1 or 0.45)
+        -- #110: a token that can't go in now (none held, no room, a run) is greyed; its tooltip and a click say why.
+        local fits = it.can and it.have > 0
+        t.icon:SetDesaturated(not fits)
+        t.icon:SetAlpha(fits and 1 or 0.45)
         t.count:SetText(it.have > 0 and fmt(it.have) or "")
         t.label:SetText(it.short)
-        Theme.SetColor(t.label, it.have > 0 and "text" or "dim")
+        Theme.SetColor(t.label, fits and "text" or "dim")
         t.reason = it.reason
         local body = { it.text, "You have " .. fmt(it.have) .. "." }
         if it.size > 1 then body[#body + 1] = { "Takes " .. fmt(it.size) .. " slots.", "dim" } end

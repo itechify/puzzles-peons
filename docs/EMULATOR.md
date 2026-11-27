@@ -298,6 +298,8 @@ Supported controls:
 - Client strings: `COMBATLOG_XPGAIN_FIRSTPERSON` (and `_UNNAMED`, `_EXHAUSTION1`), `ERR_ZONE_EXPLORED`, `ERR_ZONE_EXPLORED_XP` (enUS).
 - Events: `ADDON_LOADED(addon)` fires after the files run and SavedVariables are assigned. `PLAYER_LOGIN` follows, then
   `PLAYER_ENTERING_WORLD(isInitialLogin, isReloadingUi)`. `PLAYER_LOGOUT` fires on reload and when the page unloads.
+  `GLOBAL_MOUSE_DOWN(button)` and `GLOBAL_MOUSE_UP(button)` fire on every press and release, before the frame under the cursor gets
+  its OnMouseDown or OnMouseUp. The client's order is unverified, so code should not depend on it.
 
 **Missing APIs:** a call to an API the emulator lacks fails at the call site with Lua's own message, plus a note naming the
 missing global or method. For example: `attempt to call a nil value (global 'GetSpellTexture') [emulator: global ... is not

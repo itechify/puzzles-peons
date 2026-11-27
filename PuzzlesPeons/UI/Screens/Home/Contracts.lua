@@ -7,8 +7,6 @@ local UI = ns.UI
 local G = HU.G
 local LINE = HU.LINE
 local INNER = HU.INNER
-local CONTRACT_H = HU.CONTRACT_H
-local CONTRACT_LOCKED_H = HU.CONTRACT_LOCKED_H
 local PICK_H = HU.PICK_H
 local PICK_W = HU.PICK_W
 local PICK_ROW_H = HU.PICK_ROW_H
@@ -42,109 +40,117 @@ local function contractTip(state)
   return lines
 end
 
+-- #109: the contract is one line, the header strip on top of the team panel (Screen.lua stacks it there). It was a
+-- 58 px panel with a full-size primary button; the line is the same facts at half the height, and a click anywhere on
+-- it opens the picker. No contract: the scroll, what a contract does and "Choose a contract" (QA clicks that label).
+-- A contract: the target's tile, its name, the progress bar and "Change".
+local STRIP_H = 32
+local TILE = 22
+local CHOOSE_W, CHANGE_W, BUTTON_H = 124, 64, 26
+local BAR_W, BAR_H = 88, 14
+HU.CONTRACT_STRIP_H = STRIP_H
+
 local function createContract(f)
   local c = W.Panel(f, "leather")
-  c:SetSize(INNER, CONTRACT_H)
-  W.Tooltip.Attach(c, function(self)
-    return "Recruitment contracts", contractTip(self.state)
+  c:SetSize(INNER, STRIP_H)
+  W.TintPanel(c, "leatherDark")
+
+  -- The whole strip takes the click; the tile and the buttons sit above it and keep their own.
+  c.hit = CreateFrame("Button", nil, c)
+  c.hit:SetAllPoints(c)
+  c.hit:SetFrameLevel(c:GetFrameLevel() + 1)
+  c.hit:SetScript("OnEnter", function(self)
+    local bc = Theme.colors.borderBright
+    c:SetBackdropBorderColor(bc[1], bc[2], bc[3], 1)
+    W.Tooltip.Show(self, "Recruitment contracts", contractTip(c.state))
   end)
+  c.hit:SetScript("OnLeave", function()
+    local bc = Theme.colors.border
+    c:SetBackdropBorderColor(bc[1], bc[2], bc[3], 1)
+    W.Tooltip.Hide()
+  end)
+  c.hit:SetScript("OnClick", function()
+    W.Sound("click")
+    W.Safe(f.OpenPicker, f)
+  end)
+  local above = c:GetFrameLevel() + 3
 
-  -- Locked: one dim line.
-  c.lockIcon = c:CreateTexture(nil, "ARTWORK")
-  c.lockIcon:SetSize(16, 16)
-  c.lockIcon:SetPoint("LEFT", G + 2, 0)
-  c.lockIcon:SetTexture(Theme.Icon("contract"))
-  c.lockIcon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
-  if c.lockIcon.SetDesaturated then c.lockIcon:SetDesaturated(true) end
-  c.lockIcon:SetAlpha(0.7)
-  c.lockText = W.Text(c, "small", nil, "dim")
-  c.lockText:SetPoint("LEFT", c.lockIcon, "RIGHT", 6, 0)
-
-  -- No contract: the scroll, two lines of text and the button.
-  c.well = W.Panel(c, "inset")
-  c.well:SetSize(42, 42)
-  c.well:SetPoint("TOPLEFT", G, -G)
-  c.wellIcon = c.well:CreateTexture(nil, "ARTWORK")
-  c.wellIcon:SetPoint("TOPLEFT", 3, -3)
-  c.wellIcon:SetPoint("BOTTOMRIGHT", -3, 3)
+  -- No contract: the scroll icon, one line and the button.
+  c.wellIcon = c:CreateTexture(nil, "ARTWORK")
+  c.wellIcon:SetSize(TILE, TILE)
+  c.wellIcon:SetPoint("LEFT", G - 1, 0)
   c.wellIcon:SetTexture(Theme.Icon("contract"))
   c.wellIcon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
 
-  c.title = W.Text(c, "normal", nil, "gold")
-  c.title:SetPoint("TOPLEFT", 58, -9)
-  c.title:SetJustifyH("LEFT")
-
-  c.sub = W.TextBlock(c, "small", INNER - 58 - 148 - 18, LINE * 2, "text")
-  c.sub:SetPoint("TOPLEFT", 58, -25)
+  c.sub = W.Text(c, "small", nil, "text")
+  c.sub:SetPoint("LEFT", G - 1 + TILE + 7, 0)
+  c.sub:SetJustifyH("LEFT")
+  c.sub:SetWidth(INNER - (G - 1 + TILE + 7) - CHOOSE_W - G - 6)
+  if c.sub.SetWordWrap then c.sub:SetWordWrap(false) end
 
   c.choose = W.Button(c, {
-    text = "Choose a contract", width = 148, height = 34, style = "primary",
+    text = "Choose a contract", width = CHOOSE_W, height = BUTTON_H, font = "small",
     tooltip = "Choose a contract",
     tooltipBody = "Pick the creature you want. It joins you after a few victories in any dungeon.",
     onClick = function() f:OpenPicker() end,
   })
-  c.choose:SetPoint("RIGHT", -G - 2, 0)
+  c.choose:SetPoint("RIGHT", -G + 3, 0)
+  c.choose:SetFrameLevel(above)
 
-  -- A contract in progress: the target, a progress bar and Change.
-  c.card = W.CreatureCard(c, 42, { compact = true, onClick = function() f:OpenPicker() end })
-  c.card:SetPoint("TOPLEFT", G, -G)
-
-  c.bar = W.ProgressBar(c, INNER - 58 - 76 - 20, 16, "contract")
-  c.bar:SetPoint("TOPLEFT", 58, -30)
+  -- A contract in progress: the target's tile, its name, the bar and Change.
+  c.card = W.CreatureCard(c, TILE, { compact = true, onClick = function() f:OpenPicker() end })
+  c.card:SetPoint("LEFT", G - 1, 0)
+  c.card:SetFrameLevel(above)
 
   c.change = W.Button(c, {
-    text = "Change", width = 76, height = 26, font = "small",
+    text = "Change", width = CHANGE_W, height = BUTTON_H, font = "small",
     tooltip = "Change contract",
     tooltipBody = { "Pick another creature.", { "The progress made on this one is lost.", "bad" } },
     onClick = function() f:OpenPicker() end,
   })
-  c.change:SetPoint("RIGHT", -G - 2, 0)
+  c.change:SetPoint("RIGHT", -G + 3, 0)
+  c.change:SetFrameLevel(above)
+
+  c.bar = W.ProgressBar(c, BAR_W, BAR_H, "contract")
+  c.bar:SetPoint("RIGHT", c.change, "LEFT", -8, 0)
+  c.bar:SetFrameLevel(above)
+
+  c.title = W.Text(c, "highlight", nil, "gold")
+  c.title:SetPoint("LEFT", G - 1 + TILE + 7, 0)
+  c.title:SetJustifyH("LEFT")
+  c.title:SetWidth(INNER - (G - 1 + TILE + 7) - CHANGE_W - BAR_W - 8 - G - 8)
+  if c.title.SetWordWrap then c.title:SetWordWrap(false) end
 
   return c
 end
 
--- Shows one of the panel's three states and returns its height (0 when this core has no contracts).
+-- Shows the strip's state and returns its height (0 when it hides: a core without contracts, or contracts still
+-- locked; #81: a new player's Home has no locked line for the twenty minutes before Westfall).
 local function updateContract(f)
   local D = UI.Data
   local c = f.contract
-  local unlocked = D.contractsUnlocked()
-  if unlocked == nil then
+  if D.contractsUnlocked() ~= true then
+    c.state = nil
     c:Hide()
     return 0
   end
-  -- #81: no locked line on a new player's Home for the twenty minutes before Westfall: the panel arrives when it opens.
-  if not unlocked then
-    c:Hide()
-    return 0
-  end
-  local cur = unlocked and D.contract() or nil
-  local state = (not unlocked) and "locked" or (cur and "active" or "none")
+  local cur = D.contract()
+  local state = cur and "active" or "none"
   c.state = state
   c:Show()
 
-  c.lockIcon:SetShown(state == "locked")
-  c.lockText:SetShown(state == "locked")
-  c.well:SetShown(state == "none")
+  c.wellIcon:SetShown(state == "none")
   c.sub:SetShown(state == "none")
   c.choose:SetShown(state == "none")
   c.card:SetShown(state == "active")
   c.bar:SetShown(state == "active")
   c.change:SetShown(state == "active")
-  c.title:SetShown(state ~= "locked")
-  W.TintPanel(c, state == "locked" and "leatherDark" or "leather")
+  c.title:SetShown(state == "active")
 
-  if state == "locked" then
-    c.lockText:SetText("Recruitment contracts: clear " .. D.contractUnlockName() .. " to unlock")
-    c:SetHeight(CONTRACT_LOCKED_H)
-    return CONTRACT_LOCKED_H
-  end
-
-  c:SetHeight(CONTRACT_H)
   if state == "none" then
     local need = D.contractNeeds()
-    c.title:SetText("Recruitment contract")
-    c.sub:SetText("Pick any creature. It joins you after " .. fmtInt(need) .. " victories.")
-    return CONTRACT_H
+    c.sub:SetText(Theme.Paint("gold", "Contract: ") .. "recruit a creature in " .. fmtInt(need) .. " wins.")
+    return STRIP_H
   end
 
   local def = D.def(cur.key)
@@ -154,11 +160,13 @@ local function updateContract(f)
     awoken = (owned and owned.key == cur.key) and owned.awoken or 0 })
   c.card.extraTip = "Your contract target: " .. fmtInt(cur.left) .. (cur.left == 1 and " more victory" or " more victories") ..
     " and it joins you. Click to change it."
-  c.title:SetText(Theme.Paint("gold", "Contract: ") ..
-    Theme.Paint(Theme.rarity[def and def.rarity or 1] or Theme.colors.text, cur.name))
+  -- "Contract: Timber Wolf", or the name alone when a long one would run into the bar.
+  local name = Theme.Paint(Theme.rarity[def and def.rarity or 1] or Theme.colors.text, cur.name)
+  c.title:SetText(Theme.Paint("gold", "Contract: ") .. name)
+  if (c.title:GetStringWidth() or 0) > (c.title:GetWidth() or 0) then c.title:SetText(name) end
   c.bar:SetValue(cur.frac, false)
   c.bar:SetText(cur.text)
-  return CONTRACT_H
+  return STRIP_H
 end
 
 ---------------------------------------------------------------------------------------------------
@@ -370,10 +378,27 @@ local function addContractMethods(f)
   -- #103: the picker's list under the "New only" filter: every option, or the unowned ones and the current target.
   -- f.contractNewOnly is the player's choice for this session (nil: the default, on while any creature is new).
   -- Returns the list, how many are new, and whether the filter is on.
+  -- #109 (F15): the full list puts the rows a contract still pays for first. Owned copies below their max skill
+  -- lead (the filter was turned off to find one, or every creature is owned and the filter is gone), then the new
+  -- creatures, then the rest (max skill, or no skill to raise). Each group keeps the core's order.
+  local function byUse(all)
+    local groups = { {}, {}, {} }
+    for _, o in ipairs(all) do
+      local g = (not o.owned) and 2 or ((o.skillCap or 0) > 0 and not o.maxed and 1 or 3)
+      local list = groups[g]
+      list[#list + 1] = o
+    end
+    local out = {}
+    for _, list in ipairs(groups) do
+      for _, o in ipairs(list) do out[#out + 1] = o end
+    end
+    return out
+  end
+
   local function pickerOptions(all, choice)
     local new = 0
     for _, o in ipairs(all) do if not o.owned then new = new + 1 end end
-    if new == 0 or choice == false then return all, new, false end
+    if new == 0 or choice == false then return byUse(all), new, false end
     local out = {}
     for _, o in ipairs(all) do
       if not o.owned or o.current then out[#out + 1] = o end

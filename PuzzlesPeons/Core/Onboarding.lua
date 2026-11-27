@@ -292,7 +292,11 @@ function Onboarding.away(db, now)
   end
   if stages > 0 then
     local each = ns.Stages.FIRST_CLEAR_CANDLES == 1 and "a Candle each" or (fmtInt(ns.Stages.FIRST_CLEAR_CANDLES) .. " Candles each")
-    add("stages", fmtInt(stages) .. (stages == 1 and " stage to win, a Candle for its first clear." or (" stages to win, " .. each .. ".")), "show", first)
+    -- UI pass: say where the stages are (the first open dungeon that has one).
+    local where = first and ns.Dungeons[first] and ns.Dungeons[first].name
+    local at = where and (stages == 1 and (" in " .. where) or (", starting in " .. where)) or ""
+    add("stages", fmtInt(stages) .. (stages == 1 and (" stage to win" .. at .. ", a Candle for its first clear.")
+      or (" stages to win" .. at .. ", " .. each .. ".")), "show", first)
   end
 
   if ns.Daily and Onboarding.ready("daily", db) and not Onboarding.used("daily", db) then

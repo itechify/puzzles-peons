@@ -2,19 +2,25 @@ local ADDON, ns = ...
 local W, Theme, D = ns.Widgets, ns.Theme, ns.UI.Data
 local fmt = ns.Util.fmtInt
 
+-- A list row: a creature in an inset box, or (#110) the "Kept (N)" line between the copies that can go and the rest.
 local function createRow(panel, parent)
-  local row = W.Panel(parent, "inset")
+  local row = CreateFrame("Frame", nil, parent)
   row:SetSize(326, 40)
-  row.icon = row:CreateTexture(nil, "ARTWORK")
+  local box = W.Panel(row, "inset")
+  box:SetAllPoints()
+  row.box = box
+  row.icon = box:CreateTexture(nil, "ARTWORK")
   row.icon:SetSize(28, 28)
   row.icon:SetPoint("LEFT", 6, 0)
-  row.name = W.Text(row, "normal", nil, "text")
+  row.name = W.Text(box, "normal", nil, "text")
   row.name:SetPoint("TOPLEFT", 42, -4)
-  row.detail = W.Text(row, "small", nil, "dim")
+  row.detail = W.Text(box, "small", nil, "dim")
   row.detail:SetPoint("BOTTOMLEFT", 42, 4)
-  row.action = W.Button(row, { width = 65, height = 24, font = "small", style = "quiet",
+  row.action = W.Button(box, { width = 65, height = 24, font = "small", style = "quiet",
     onClick = function() panel:Pick(row.item) end })
   row.action:SetPoint("RIGHT", -6, 0)
+  row.head = W.Text(row, "highlight", nil, "gold")
+  row.head:SetPoint("BOTTOMLEFT", 2, 6)
   return row
 end
 
@@ -50,6 +56,9 @@ function ns.Screens.teamRelease(parent)
     create = function(list) return createRow(panel, list) end,
     update = function(row, item)
       row.item = item
+      row.box:SetShown(not item.head)
+      row.head:SetShown(item.head ~= nil)
+      if item.head then row.head:SetText(item.head) return end
       row.icon:SetTexture(item.icon)
       row.name:SetText(item.name)
       row.detail:SetText(item.detail)
@@ -59,6 +68,11 @@ function ns.Screens.teamRelease(parent)
       row.action:SetOn(not item.reason, item.reason)
     end })
   panel.list:SetPoint("TOPLEFT", 16, -83)
+  -- Nothing to release: one line instead of a list of rows that all read "Kept" (#110).
+  panel.empty = W.TextBlock(box, "normal", 336, 44, "text")
+  panel.empty:SetPoint("TOPLEFT", 16, -86)
+  panel.empty:SetText("No spare copies yet. Duplicates from draws and drops show here.")
+  panel.empty:Hide()
 
   panel.message = W.Message(box, 336)
   panel.message:SetPoint("TOPLEFT", 16, -405)
@@ -72,8 +86,17 @@ function ns.Screens.teamRelease(parent)
   panel.release:SetPoint("BOTTOMRIGHT", -16, 14)
 
   function panel:Refresh()
-    local rows, offer, balance = D.releaseOptions(self.uids)
+    local rows, offer, balance, kept = D.releaseOptions(self.uids)
     if #self.uids > 0 and not offer then self.uids = {} end
+    kept = kept or 0
+    local spare = #rows - kept
+    -- The copies that can go, then a "Kept (N)" line over the rest.
+    if spare > 0 and kept > 0 then table.insert(rows, spare + 1, { head = "Kept (" .. fmt(kept) .. ")" }) end
+    if spare <= 0 then self.bulk, self.uids = false, {} end
+    self.empty:SetShown(spare <= 0)
+    self.list:SetShown(spare > 0)
+    self.help:SetShown(spare > 0)
+    self.bulkButton:SetShown(spare > 0)
     self.balance:SetText(D.commendationAmount(balance))
     self.bulkButton:SetLabel(self.bulk and "Single release" or "Bulk release")
     self.help:SetText(self.bulk and "Select the copies you want to release." or "Release a spare copy for gold and Commendations.")
@@ -88,14 +111,15 @@ function ns.Screens.teamRelease(parent)
     self.message:Clear()
     self:Refresh()
     self.list:ScrollTo(0)
+    -- The opened creature's row comes into view only when it can be released: a kept one is below the line anyway.
     for i, item in ipairs(self.list.items) do
-      if item.uid == uid then self.list:ScrollTo(i - 1) break end
+      if item.uid == uid and not item.reason then self.list:ScrollTo(i - 1) break end
     end
     self:Show()
   end
 
   function panel:Pick(item)
-    if item.reason then return end
+    if not item or item.head or item.reason then return end
     if not self.bulk then self:Confirm({ item.uid }, item.name) return end
     if item.selected then
       for i, uid in ipairs(self.uids) do

@@ -139,13 +139,34 @@ local function updateMore(list)
   end
 end
 
+-- #109: the card the "Next:" line pointed at (screen.highlight) keeps a steady gold rim and a faint warm wash until
+-- the screen is left. Painted after every repaint, over what the row drew, so it follows the card through scrolling.
+local RIM_WASH = 0.07
+local function paintMarked(list)
+  local key = list.screen and list.screen.highlight
+  if not key then return end
+  local c = Theme.colors.goldBright
+  for _, row in ipairs(list.cells) do
+    if row:IsShown() and row.key == key then
+      row:SetBackdropBorderColor(c[1], c[2], c[3], 1)
+      if row.glow then
+        W.StopAnimations(row)
+        row.glow:SetAlpha(RIM_WASH)
+      end
+    end
+  end
+end
+
 -- screen: the home screen frame (rows call back into it).
 local function createList(screen)
   local list = W.ScrollList(screen, {
     width = INNER + G - 1, height = LIST_H, rowHeight = ROW_H, gap = ROW_GAP, colWidth = INNER, trackWidth = RAIL_W,
     create = function(listParent) return HU.createRow(listParent, screen) end,
     update = HU.updateRow,
-    onRefresh = updateMore,
+    onRefresh = function(l)
+      updateMore(l)
+      paintMarked(l)
+    end,
   })
   list.screen = screen
   list.more = { createMore(list, -1), createMore(list, 1) }
@@ -159,9 +180,10 @@ end
 -- #100: the furthest, not the first: an update that inserts a dungeon early in the chain (Ragefire Chasm,
 -- the Stockade) left a veteran's Home opening on Elwynn, Westfall and Ragefire instead of where they play.
 -- Zones and the scored dungeon are not the chain: with the chain's open dungeons all cleared, the first open
--- card not cleared (as before #100). With nothing to point at (everything open is cleared) it returns nil:
--- the list opens at the top, the easiest dungeon, and then stays where the player leaves it. Returns the key
--- and its index.
+-- card not cleared (as before #100). #109: with everything open cleared, a finished save no longer opens at the top
+-- on Elwynn and Westfall. It opens on the card of the dungeon its "Next:" line names (a Heroic to win this week, a
+-- grade, a replay), else on the end of the chain: the last dungeons and the scored one, where a level 50 team plays
+-- its Heroics. Returns the key and its index.
 local function focusTarget(screen)
   local D = UI.Data
   local items = screen.list.items
@@ -185,7 +207,20 @@ local function focusTarget(screen)
   end
   local at = frontier or first
   if at then return D.dungeonKey(items[at]), at end
-  return nil   -- nothing new to point at: the list opens at the top, then stays where the player leaves it
+  local named = goal and goal.target or nil
+  local last
+  for i = 1, #items do
+    local key = D.dungeonKey(items[i])
+    if key and key == named then return key, i end
+    if key and chain[key] and D.dungeonState(key).unlocked then last = i end
+  end
+  -- The scored dungeon follows the chain when the list holds it; it closes the view under the last dungeon.
+  for i = (last or #items) + 1, #items do
+    local def = items[i]
+    if not def.section and def.ranked and D.dungeonState(D.dungeonKey(def)).unlocked then last = i end
+  end
+  if last then return D.dungeonKey(items[last]), last end
+  return nil   -- nothing to point at (no chain card listed): the list opens at the top
 end
 
 -- Where the list opens (called when the screen is shown, after its Refresh). The card of focusTarget is

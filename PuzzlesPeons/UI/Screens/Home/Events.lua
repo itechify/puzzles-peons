@@ -358,7 +358,7 @@ local function createRow(panel, screen)
   row.detail:SetWidth(ROW_W - 8 - 104 - 8 - BTN_W - 14)
   if row.detail.SetWordWrap then row.detail:SetWordWrap(false) end
   row.start = W.Button(row, {
-    text = "Start", width = BTN_W, height = BTN_H, style = "primary", font = "small",
+    text = "Start", width = BTN_W, height = BTN_H, font = "small", -- the style: updateRow (#108)
     onClick = function() if row.stage then screen:StartEvent(row.stage.stage) end end,
     onBlocked = function(_, reason) if reason then screen.message:Say(reason) end end,
   })
@@ -367,7 +367,8 @@ local function createRow(panel, screen)
   return row
 end
 
-local function updateRow(row, s, info, run)
+-- primary (#108): this row has the panel's one main button.
+local function updateRow(row, s, info, run, primary)
   row.stage, row.info = s, info
   row.name:SetText(s.name)
   Theme.SetColor(row.name, s.open and "gold" or "dim")
@@ -394,6 +395,7 @@ local function updateRow(row, s, info, run)
     row.start:SetLabel(s.cleared and "Replay" or "Start")
     row.start:SetOn(true)
   end
+  row.start:SetStyle(primary and "primary" or "default")
 end
 
 local function createPanel(screen)
@@ -579,13 +581,19 @@ local function refreshPanel(screen, info)
   y = y - layoutTabs(p, info, y) -- #102
   local room = (LIST_H - G) + y
   local rowH = math.min(ROW_H, math.floor((room - ROW_GAP * (#p.rows - 1)) / #p.rows))
+  -- #108 (audit F1): one main button, on the first open stage not cleared yet; Replay is never it.
+  local primary
+  for i = 1, #p.rows do
+    local s = info.stages[i]
+    if not primary and not run and s and s.open and not s.cleared then primary = i end
+  end
   for i, row in ipairs(p.rows) do
     local s = info.stages[i]
     row:ClearAllPoints()
     row:SetPoint("TOPLEFT", G, y)
     row:SetHeight(rowH)
     if s then
-      updateRow(row, s, info, run)
+      updateRow(row, s, info, run, i == primary)
       row:Show()
     else
       row:Hide()

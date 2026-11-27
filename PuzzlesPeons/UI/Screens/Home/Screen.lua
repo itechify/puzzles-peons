@@ -110,7 +110,7 @@ local function create(parent)
   -- Team summary.
   local team = W.Panel(f, "leather")
   team:SetSize(INNER, TEAM_H)
-  team:SetPoint("BOTTOMLEFT", G, UI.NAV_H + 6)
+  team:SetPoint("TOPLEFT", G, -(UI.CONTENT_H - UI.NAV_H - 6 - TEAM_H))   -- Refresh moves it under the stack (#109)
   f.team = team
 
   team.title = W.Text(team, "normal", "Your team", "gold")
@@ -136,14 +136,13 @@ local function create(parent)
   })
   team.edit:SetPoint("TOPRIGHT", -G - 2, -G)
 
-  -- A team of six (#62): the five own cards, then the borrowed helper's card set apart by a wider gap, then the team's
-  -- awakenings (#5) in two columns of three chips (the last one "+N"). The row is centred as a whole.
+  -- A team of six (#62): the five own cards, then the borrowed helper's card set apart by a wider gap, centred.
+  -- #109: the team's awakening chips are gone from Home; the Team screen lists them.
   team.cards = {}
   local size, gap = TEAM_CARD, TEAM_CARD_GAP
   local helperSlot = UI.Data.helperSlot()
-  local chipsW, chipsGap = 2 * 18 + 2, 8
   local cardsW = size * helperSlot + gap * (helperSlot - 2) + TEAM_HELPER_GAP
-  local x0 = math.floor((INNER - (cardsW + chipsGap + chipsW)) / 2)
+  local x0 = math.floor((INNER - cardsW) / 2)
   for slot = 1, helperSlot do
     -- The helper's card opens the helper picker (#39, #61); every other card opens Team.
     local onClick = function() UI.Show("team") end
@@ -154,8 +153,6 @@ local function create(parent)
     card:SetPoint("TOPLEFT", x, -36)
     team.cards[slot] = card
   end
-  team.awaken = W.AwakeningChips(team, { size = 18, gap = 2, cols = 2, rows = 3 })
-  team.awaken:SetPoint("TOPLEFT", x0 + cardsW + chipsGap, -35)
 
   -- Leader and helper skills: as tall as their text (one to three lines each), stacked.
   local textW = INNER - (G + 4) * 2
@@ -173,8 +170,7 @@ local function create(parent)
       f:Refresh()
     end,
   })
-  f.helperHint:SetPoint("BOTTOMLEFT", team, "TOPLEFT", 0, 4)
-  f.helperHint:Hide()
+  f.helperHint:Hide()   -- Refresh places it above the contract strip and the team (#109)
 
   -- Shown instead of everything else when the saved game could not be loaded.
   f.problem = W.TextBlock(f, "highlight", INNER - G * 2, 120, "bad")
@@ -302,11 +298,9 @@ local function create(parent)
     local preview = D.teamPreview()
     if not preview then
       team.totals:SetText("")
-      team.awaken:SetList({})
       D.skillLines(team.leader, team.helper, nil)
       return
     end
-    team.awaken:SetList(D.teamAwakenings and D.teamAwakenings() or {})
     local move = (preview.moveTime and ns.Describe and ns.Describe.seconds) and
       ("Move " .. ns.Describe.seconds(preview.moveTime)) or nil
     -- The totals share their row with the title or the tabs and the Edit button: the first wording that
@@ -380,45 +374,49 @@ local function create(parent)
     self.goal = goal
     local contractH = updateContract(self)
     if self:PickerShown() and D.contractsUnlocked() ~= true then self:ClosePicker() end
-
-    -- Bottom up: the team summary (fixed) and the helper hint on top of it.
     local hintDue = D.helperHintDue()
     self.helperHint:SetShown(hintDue)
-    local floorY = -(UI.CONTENT_H - UI.NAV_H - 6 - TEAM_H)     -- y of the team panel's top edge
-    if hintDue then floorY = floorY + CALLOUT_H + 4 end
 
-    -- #67: with no run in progress, today's daily takes the banner's place (nil when it hides).
+    -- #67, #73, #93: with no run in progress the banner row holds today's daily, a holiday and the tournament.
     local daily = (not run) and self.DailyInfo and self:DailyInfo() or nil
-    -- #73: a holiday event shares that row: beside the daily, or across it alone.
     local event = (not run) and self.EventInfo and self:EventInfo() or nil
-    -- #93: and the Ranking Tournament, at the right end of the row.
     local tourney = (not run) and self.TournamentInfo and self:TournamentInfo() or nil
-    -- Top down: banner, dungeon list, contract panel. Returns where each starts and where the stack ends.
-    local function stack(gap)
+
+    -- #109: one stack, top down: the banner row, the dungeon list, the "Next:" line, the one-time helper hint, the
+    -- contract strip and the team panel under it (the strip is the panel's header). Whatever height is left over
+    -- stays under the team, above the nav strip, instead of a hole between the list and the team. A message borrows
+    -- the "Next:" line's place for its few seconds (with no goal it gets a line of its own there).
+    local floorY = -(UI.CONTENT_H - UI.NAV_H - 6)   -- the lowest the team panel's bottom edge may go
+    local function stack(gap, nextH)
+      local at = {}
       local y = -G - 26
-      local bannerY = y
+      at.banner = y
       if run or daily or event or tourney then y = y - BANNER_H - 4 end
-      local listY = y
+      at.list = y
       y = y - LIST_H - gap
-      local contractY = y
-      if contractH > 0 then y = y - contractH - gap end
-      return bannerY, listY, contractY, y
+      at.next = y
+      y = y - (goal and nextH or MESSAGE_H) - gap
+      at.hint = y
+      if hintDue then y = y - CALLOUT_H - 4 end
+      at.contract = y
+      y = y - contractH
+      at.team = y
+      return at, (y - TEAM_H) - floorY   -- the positions and the height left over (negative: too tall)
     end
-    -- With a run in progress, an active contract and the helper hint all up, the strip between the two
-    -- stacks is one line high: the gaps tighten, the goal line takes it, and the message line borrows it.
     local gap = SECTION_GAP
-    local bannerY, listY, contractY, y = stack(gap)
-    local tight = goal ~= nil and (y - floorY) < NEXT_H + gap + MESSAGE_H
+    local at, spare = stack(gap, NEXT_H)
+    -- At the fullest (a run, the helper hint, a contract and every banner) the gaps tighten and the goal line slims.
+    local tight = goal ~= nil and spare < 0
     if tight then
       gap = TIGHT_GAP
-      bannerY, listY, contractY, y = stack(gap)
+      at, spare = stack(gap, NEXT_TIGHT_H)
     end
 
     if run then
       self.continue:SetLabel("Continue run: " .. run.title .. " (floor " ..
         fmtInt(run.floor) .. " of " .. fmtInt(run.floors) .. ")")
       self.continue:ClearAllPoints()
-      self.continue:SetPoint("TOPLEFT", G, bannerY)
+      self.continue:SetPoint("TOPLEFT", G, at.banner)
       self.continue:Show()
       -- With no battle screen in this build the button would lead nowhere.
       local battle = ns.Screens.battle
@@ -426,6 +424,7 @@ local function create(parent)
     else
       self.continue:Hide()
     end
+    local bannerY = at.banner
     -- #93: the tournament's card takes the right end: half the row beside one banner, a narrow end beside two.
     local rowW = INNER
     local tourneyW = 0
@@ -444,36 +443,30 @@ local function create(parent)
       self:RefreshTournament(tourney and bannerY or nil, tourney, G + INNER - tourneyW, tourneyW)
     end
     self.list:ClearAllPoints()
-    self.list:SetPoint("TOPLEFT", G, listY)
+    self.list:SetPoint("TOPLEFT", G, at.list)
     -- #70/#77: the chain and continent groups once a zone is open (UI/Data/Zones.lua).
     self.list:SetItems(D.homeList and D.homeList() or D.dungeons())
     if self.RefreshStages then self:RefreshStages() end
-    if contractH > 0 then
-      self.contract:ClearAllPoints()
-      self.contract:SetPoint("TOPLEFT", G, contractY)
-    end
 
-    -- The "Next:" line, right under the contract panel.
+    -- The "Next:" line under the list.
     local nextBar = self.next
-    self.nextShared = false
+    local extra = 0
     self.message:ClearAllPoints()
     if goal then
       nextBar.goal = goal
       nextBar.icon:SetTexture(goalIcon(goal))
       nextBar.text:SetText(Theme.Paint("gold", "Next: ") .. Theme.Paint("goldBright", goal.text))
-      local free = y - floorY
       local textH = W.TextHeight(nextBar.text, 2)
-      -- A second line of text when the goal needs it and the strip has the room; otherwise the goal in
-      -- fewer words (the tooltip always has the core's full sentence).
-      -- #81: with the legend and the paragraph gone, the strip has the room more often; the gap under the line is
-      -- the first thing a second line may use.
-      if textH > LINE and (tight or free < NEXT_H + LINE + MESSAGE_H) then
+      -- A second line of text when the goal needs it and the stack has the room; otherwise the goal in fewer
+      -- words (the tooltip always has the core's full sentence).
+      if textH > LINE and (tight or spare < LINE) then
         local short = goalShort(goal)
         if short then nextBar.text:SetText(Theme.Paint("gold", "Next: ") .. Theme.Paint("goldBright", short)) end
         textH = LINE
       end
       nextBar.text:SetHeight(textH)
-      local h = (tight and NEXT_TIGHT_H or NEXT_H) + (textH - LINE)
+      extra = textH - LINE
+      local h = (tight and NEXT_TIGHT_H or NEXT_H) + extra
       local pad = math.floor((h - textH) / 2)
       nextBar:SetHeight(h)
       nextBar.text:ClearAllPoints()
@@ -481,18 +474,28 @@ local function create(parent)
       nextBar.icon:ClearAllPoints()
       nextBar.icon:SetPoint("TOPLEFT", 9, -math.floor((h - 14) / 2))
       nextBar:ClearAllPoints()
-      nextBar:SetPoint("TOPLEFT", self, "TOPLEFT", G, y)
+      nextBar:SetPoint("TOPLEFT", self, "TOPLEFT", G, at.next)
       nextBar:Paint()
-      if tight then
-        self.nextShared = true
-        self.message:SetPoint("CENTER", nextBar, "CENTER", 0, 0)
-      else
-        y = y - h - gap
-      end
+      self.message:SetPoint("CENTER", nextBar, "CENTER", 0, 0)
+    else
+      self.message:SetPoint("TOP", self, "TOPLEFT", G + INNER / 2, at.next)
     end
-    if not self.nextShared then self.message:SetPoint("BOTTOM", self, "TOP", 0, floorY) end
-    self.message.autoClear = self.nextShared   -- a message in the goal line's place must give it back
+    -- The message always borrows the goal line's place, and gives it back when it is done.
+    self.nextShared = goal ~= nil
+    self.message.autoClear = self.nextShared
     self:ShowNext()
+
+    -- Under the line (moved down by its second line of text): the helper hint, the contract strip, the team.
+    if hintDue then
+      self.helperHint:ClearAllPoints()
+      self.helperHint:SetPoint("TOPLEFT", G, at.hint - extra)
+    end
+    if contractH > 0 then
+      self.contract:ClearAllPoints()
+      self.contract:SetPoint("TOPLEFT", G, at.contract - extra)
+    end
+    self.team:ClearAllPoints()
+    self.team:SetPoint("TOPLEFT", G, at.team - extra)
 
     -- #81 (review finding 11): the medals legend and the "Pick a dungeon" paragraph are gone from Home. Every medal's
     -- tooltip names it, a new player cannot earn one for ten minutes, and the paragraph said what the cards say.

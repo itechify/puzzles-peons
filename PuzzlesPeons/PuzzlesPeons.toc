@@ -133,6 +133,7 @@ UI\Data\Tournament.lua
 UI\Data\Shop.lua
 UI\Data\Commendations.lua
 UI\Data\Tomes.lua
+UI\Data\InputWatch.lua
 UI\Sequencer.lua
 UI\Sound.lua
 UI\OrbArt.lua
@@ -191,6 +192,7 @@ UI\Screens\Battle\Scarlet.lua
 UI\Screens\Battle\Endgame.lua
 UI\Screens\Battle\Board.lua
 UI\Screens\Battle\Continue.lua
+UI\Screens\Battle\Watchdog.lua
 UI\Screens\Battle\Screen.lua
 UI\Screens\Results.lua
 UI\Screens\Results\Recap.lua

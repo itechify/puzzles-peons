@@ -262,7 +262,7 @@ local function createRow(panel, screen)
   row.detail:SetWidth(ROW_W - 8 - 62 - 10 - BTN_W - 16)
   if row.detail.SetWordWrap then row.detail:SetWordWrap(false) end
   row.start = W.Button(row, {
-    text = "Start", width = BTN_W, height = BTN_H, style = "primary", font = "small",
+    text = "Start", width = BTN_W, height = BTN_H, font = "small", -- the style: updateRow (#108)
     onClick = function() if row.tier then screen:StartDaily(row.tier.key) end end,
     onBlocked = function(_, reason) if reason then screen.message:Say(reason) end end,
   })
@@ -271,7 +271,8 @@ local function createRow(panel, screen)
   return row
 end
 
-local function updateRow(row, t, info, run)
+-- primary (#108): this row has the panel's one main button.
+local function updateRow(row, t, info, run, primary)
   row.tier, row.info = t, info
   row.name:SetText(t.name)
   Theme.SetColor(row.name, t.open and "gold" or "dim")
@@ -297,6 +298,7 @@ local function updateRow(row, t, info, run)
     row.start:SetLabel(t.cleared and "Replay" or "Start")
     row.start:SetOn(true)
   end
+  row.start:SetStyle(primary and "primary" or "default")
 end
 
 -- One day of the week strip: its icon and short name; today's is lit.
@@ -447,11 +449,17 @@ local function refreshPanel(screen, info)
   local bottom = -(LIST_H - G - 40)
   local room = y - (bottom + 18)
   local rowH = math.min(ROW_H, math.floor((room - ROW_GAP * #p.rows) / #p.rows))
+  -- #108 (audit F1): one main button, on the first open tier not cleared yet; Replay is never it.
+  local primary
+  for i = 1, #p.rows do
+    local t = info.tiers[i]
+    if not primary and not run and t and t.open and not t.cleared then primary = i end
+  end
   for i, row in ipairs(p.rows) do
     row:ClearAllPoints()
     row:SetPoint("TOPLEFT", G, y)
     row:SetHeight(rowH)
-    updateRow(row, info.tiers[i], info, run)
+    updateRow(row, info.tiers[i], info, run, i == primary)
     y = y - rowH - ROW_GAP
   end
   p.weekTitle:ClearAllPoints()

@@ -159,11 +159,11 @@ function D.eventGiftLine(info)
     if g.perFloor then return g.name .. ": " .. thousands(g.perFloor * mult) .. " gold for every floor you clear." end
     local gold
     for _, r in ipairs(g.rolls or {}) do if r.gold then gold = r.gold end end
-    if gold then return "Every win: " .. thousands(gold * mult) .. " gold, an essence or an Idol." end
+    if gold then return "Every win: " .. thousands(gold * mult) .. " gold, a material or an Idol." end
   end
   if g.line then return g.line end
   if g.perFloor then return g.name .. ": " .. fmtInt(g.perFloor) .. " gold for every floor you clear" end
-  return g.name .. " on every win: gold, an essence or an Idol of Awakening"
+  return g.name .. " on every win: gold, a material or an Idol of Awakening"
 end
 
 -- Starts a run of an event stage (stageKey nil = the last stage) with the current team and the picked helper. Returns

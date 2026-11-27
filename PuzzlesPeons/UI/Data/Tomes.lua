@@ -10,7 +10,7 @@ local REASONS = {
   maxLevel = "Already at its level cap. A limit break opens more room.",
   tomeRank = "The Scribe opens at Adventurer Rank " .. fmt(T and T.OPEN_RANK or 30) .. ".",
   scribeWeek = "The Scribe's ink is spent until the weekly reset.",
-  missingMaterial = "The Scribe needs " .. fmt(T and T.SCRIBE_ESSENCES or 25) .. " essences of one colour.",
+  missingMaterial = "The Scribe needs " .. fmt(T and T.SCRIBE_ESSENCES or 25) .. " of one material.",
   noClock = "The Scribe needs the server clock.",
   full = "You cannot hold any more Minor Tomes.",
 }

@@ -37,6 +37,11 @@ animations exist), sounds (only with `sound`), font metrics, and memory. Items b
 - [ ] The mouse wheel over the window, the board included, does not zoom the camera, and the scroll lists (collection, contract picker, dungeon list and its "N more" tabs) still scroll.
 - [ ] Battle and shell tooltips dock beside the window (ANCHOR_NONE plus SetPoint), flip near the right screen edge, and clamp at the bottom.
 - [ ] Minimum window scale: a board cell is at least 36 physical px at the real UI scale, and a saved smaller scale is raised on open.
+- [ ] #115: with a borrowed helper in slot 6, make a move, click the helper's READY card, then drag at once and again after it settles: both moves count.
+  If the board ever ignores a press, press it two or three more times and wait a few seconds before closing anything (the input watchdog usually gives
+  input back within a press or 2 s; a frame over the board that takes the mouse is only recorded). Then `/pp check` and `/reload`.
+  `PuzzlesPeonsDB.inputWatch` names the stuck state (`what`), the view flags (`state`), the last action and event types, and for `noPress` the frame under the cursor.
+- [ ] `GLOBAL_MOUSE_DOWN` fires in this client, and before or after the pressed frame's OnMouseDown (the emulator fires it first; the watchdog's `noPress` check needs it).
 - [ ] The contract picker draws over the nav and under its confirm dialog, and the wheel scrolls it over its rows. The dungeon list's "N more" tab chevrons rotate correctly and sit above the contract panel and modals.
 
 ## Visuals and models
@@ -408,7 +413,7 @@ Emulator assumptions to confirm (added to the list above): the client echoes a p
 
 ## Assists and badges (#9, #37)
 
-- At minimum and normal scale, open every assist socket and both pickers. Check Choose buttons stay
+- At minimum and normal scale, select each slot and open its Assists picker (one button since #110), and the badge picker. Check Choose buttons stay
   inside the panel, disabled rows name the member/duplicate/empty-slot conflict, and scrolling reaches
   the last owned creature. Verify the two-row collection scrolls and A markers remain distinct from
   leader/helper and plus labels. Check all five saved teams with badge letters and the Clear control.
@@ -1192,3 +1197,19 @@ Draws and Celebras (#105, #106).
 - [ ] The first few draws on a new save are all new creatures.
 - [ ] The Scepter of Celebras (icon `INV_Staff_13`) arrives with Maraudon's first clear. On a save that cleared Maraudon before this build, it arrives with the next normal Maraudon win.
 - [ ] Celebras evolves at his cap with the Scepter and 4,000 gold.
+
+## UI pass (#108 to #112)
+
+Emulator only. #108 to #112 add no WoW API names. The #115 watchdog adds `GLOBAL_MOUSE_DOWN` (registered only when `C_EventUtils.IsEventValid` says so, inside a pcall) and `GetMouseFoci`, falling back to `GetMouseFocus`; both are existence-checked. The offline API audit finds `GetMouseFoci` and `C_EventUtils.IsEventValid` in this client's generated docs, and `GetMouseFocus` only in Blizzard's own code.
+- [ ] The two new files (`Watchdog.lua`, `InputWatch.lua`) change the .toc: restart the client fully. After only a /reload the addon runs without the watchdog and nothing errors.
+
+- [ ] **Grey text at 0.64.** The secondary text reads clearly at UI scale 0.64: team captions, "4 floors  Lv 1", the leader line's "Affects:" and the shop's notes. Locked Team tabs and the labels of disabled checkboxes still look off.
+- [ ] **One red button on Home.** Mid and late game, Home shows one red button: on the card the Next line points at (or the frontier card), and none on Replay.
+- [ ] **The Next line click.** Clicking the Next line scrolls to its card, which keeps a steady gold rim, and the message says which button to press.
+- [ ] **The contract strip.** It sits on top of the team panel; check the 1 px seam between them. A click anywhere on it opens the picker.
+- [ ] **The tournament panel.** The "This week" text wraps to two lines without clipping at 0.64.
+- [ ] **Team at the cap.** "Limit break" replaces Train and opens Upgrades. Evolve is gone on a creature with no further form.
+- [ ] **Assists.** The Assists picker's longest effect line fits in two lines.
+- [ ] **Supply counts.** The number shows on each battle supply icon and drops by one when a supply is used.
+- [ ] **Toasts behind pages.** A toast queued while the away page or the Ledger is open plays after it closes.
+- [ ] **Candles on Results.** A first clear's Results lists its Candles, and no Candle toast repeats them.
