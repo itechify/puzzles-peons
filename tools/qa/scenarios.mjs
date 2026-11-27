@@ -4989,7 +4989,8 @@ scenario('book', 'the Creature Book (#36) through the real UI: a fresh save (fou
     // --- A fresh save.
     let exp = expectBook(qa);
     // Wave 10: markSeen walks the whole chain, so the Candle Guard's late step (the Candle Captain) is seen too: 9.
-    qa.check(exp.owned === 4 && exp.seen === 9, `${at}: a fresh save owns 4 and has seen 9 (${exp.owned}, ${exp.seen})`);
+    // #104: and the Tunnel Warden's late step, the Tunnel Breaker: 10.
+    qa.check(exp.owned === 4 && exp.seen === 10, `${at}: a fresh save owns 4 and has seen 10 (${exp.owned}, ${exp.seen})`);
     qa.check(bookCount(qa) === countText(exp.owned, exp.total, exp.seen), `${at}: the header count reads ${countText(exp.owned, exp.total, exp.seen)} (${bookCount(qa)})`);
     qa.check(qa.lua1(`return #${BOOK}.grid.items`) === Math.ceil(exp.total / 7), `${at}: ${exp.total} creatures make ${Math.ceil(exp.total / 7)} rows`);
     qa.check(qa.exact('All').length === 1 && qa.exact('By family').length === 1 && qa.exact('By dungeon').length === 1, `${at}: the three mode buttons`);
@@ -5039,7 +5040,7 @@ scenario('book', 'the Creature Book (#36) through the real UI: a fresh save (fou
     qa.check(JSON.stringify(heads) === JSON.stringify(exp.groups), `${at}: the dungeon headers and counts match the content (${JSON.stringify(heads)} vs ${JSON.stringify(exp.groups)})`);
     qa.check(qa.lua1(`return ${BOOK}.grid.items[1].group and ${BOOK}.grid.items[1].group.name`) === 'Starter squads', `${at}: the starter squads come first`);
     const headTip = qa.tipOf(`${BOOK}.grid.cells[1].head`);
-    qa.check(/^Starter squads \| Owned 4 of 26\. Seen 9\./.test(headTip), `${at}: the group header tooltip (${headTip.slice(0, 60)})`); // wave 10: and the Captain; #95: the Shire Marshal
+    qa.check(/^Starter squads \| Owned 4 of 27\. Seen 10\./.test(headTip), `${at}: the group header tooltip (${headTip.slice(0, 60)})`); // wave 10: and the Captain; #95: the Shire Marshal; #104: the Tunnel Breaker
     qa.unhover();
     qa.mustClickText('By family'); qa.advance(100);
     heads = renderedHeaders(qa);
@@ -6807,9 +6808,9 @@ function evolutionArtScenario(ctx, uiScale) {
   for (let t=0;t<90000 && !qa.lua1('return PuzzlesPeonsDB.selfCheck and PuzzlesPeonsDB.selfCheck.done');t+=250) qa.advance(250);
   qa.check(qa.lua1(`local r=PuzzlesPeonsDB.selfCheck; local n=0
     for _,item in ipairs(r.results.models.items) do if item.evolution then
-      if not item.mapping or not item.ok then return -1 end n=n+1 end end return n`)===38, '/pp check tests all 38 resolved evolution models and mappings'); // wave 10: and the Candle Captain; #95: the Shire Marshal
+      if not item.mapping or not item.ok then return -1 end n=n+1 end end return n`)===39, '/pp check tests all 39 resolved evolution models and mappings'); // wave 10: and the Candle Captain; #95: the Shire Marshal; #104: the Tunnel Breaker
   qa.check(qa.lua1(`local n=0 for _,item in ipairs(PuzzlesPeonsDB.selfCheck.results.textures.items) do
-    n=n+#(item.evolutions or {}) end return n`)===38, '/pp check identifies every evolution icon even after texture deduplication');
+    n=n+#(item.evolutions or {}) end return n`)===39, '/pp check identifies every evolution icon even after texture deduplication');
 }
 scenario('evolutionart', 'verified art on Team, Book and Results; branch skills visible; self-check covers all forms', (ctx) => evolutionArtScenario(ctx, 1));
 scenario('evolutionart-small', 'evolution art and branch skills at minimum UI scale', (ctx) => evolutionArtScenario(ctx, 0.64));
