@@ -17,7 +17,9 @@ const nav = async (key) => { await h.click(`PuzzlesPeonsFrame.nav.buttons.${key}
 const clickText = (s, nth = 0) => h.evaluate(`T.clickText(${JSON.stringify(s)}, ${nth})`);
 const homeCell = async (key) => {
   const find = () => h.lua(`for i, c in ipairs(${H}.list.cells) do if c:IsShown() and c.key == "${key}" then return i end end return 0`);
-  for (let k = 0; k < 14 && !(await find()); k++) {
+  // #86: a grouped list can put a card more than 14 rows away; wheel at most once per row (as lib.mjs homeCell does).
+  const rows = await h.lua(`return #${H}.list.items`);
+  for (let k = 0; k < rows && !(await find()); k++) {
     // Wheel toward the card: up when it sits above the cards on screen, else down.
     const dir = await h.lua(`local l = ${H}.list
       for i, d in ipairs(l.items) do if PP_NS.UI.Data.dungeonKey(d) == "${key}" then return (i - 1 < l.offset) and 1 or -1 end end return 0`);
@@ -159,7 +161,7 @@ try {
   await inject('H:1:winter_wolf:20:1:', 'Verylongfirstname Verylongsurnamehere');
   await inject('H:1:murloc_tidecaller:25:2:', 'Thrallina');
   await h.goHome(); await h.adv(300);
-  await h.click(`${H}.team.cards[5]`); await h.adv(300); await h.unhover();
+  await h.click(`${H}.team.cards[6]`); await h.adv(300); await h.unhover();
   await h.shot('review-17-helpers-you-share-your-leader', 250);
   await h.click(`${H}.helpers.done`); await h.adv(200);
 
@@ -276,8 +278,13 @@ try {
   await h.lua(`local ns = PP_NS; local e = ns.Profile.lineEntry(ns.db.profile, "hogger"); e.skill = ns.Progression.skillCap(e.key); ns.UI.Refresh(); return 1`);
   await nav('recruit');
   await clickText('Draw'); await h.adv(300);
-  h.expect(await h.lua(`for _, c in ipairs({ PP_NS.UI.frame.content:GetChildren() }) do if c:IsShown() and c.reveal and c.draw then PP_SCREEN.recruit = c end end
-    for i, c in ipairs(PP_SCREEN.recruit.list.cells) do if c:IsVisible() and c.item and c.item.key == "hogger" then PP_HOGGER_ROW = c; return true end end return false`), 'the Hogger pool row is on screen');
+  // #55: the pool sits behind "Pool and rates"; scroll its list to Hogger's row.
+  await h.lua(`for _, c in ipairs({ PP_NS.UI.frame.content:GetChildren() }) do if c:IsShown() and c.reveal and c.draw then PP_SCREEN.recruit = c end end return 1`);
+  await h.click('PP_SCREEN.recruit.poolButton'); await h.adv(300); await h.unhover();
+  await h.lua(`local l = PP_SCREEN.recruit.list
+    for i, it in ipairs(l.items or {}) do if it.key == "hogger" then l:EnsureVisible(i) end end return 1`);
+  await h.adv(200);
+  h.expect(await h.lua(`for i, c in ipairs(PP_SCREEN.recruit.list.cells) do if c:IsVisible() and c.item and c.item.key == "hogger" then PP_HOGGER_ROW = c; return true end end return false`), 'the Hogger pool row is on screen');
   await h.hover('PP_HOGGER_ROW');
   await h.shot('review-28-draw-full-skill-pays-material', 250, 340);
   await h.unhover();
