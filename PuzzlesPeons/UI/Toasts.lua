@@ -4,13 +4,16 @@ local ADDON, ns = ...
 --   ns.Toasts.Poke()        show what the ledger has that the player has not seen, if now is a good time
 --   ns.Toasts.SetCombat(b)  Main.lua reports combat starting and ending
 --   ns.Toasts.Hold()        the battle screen reports a drag or a move starting
---   ns.Toasts.Blocked()     "combat" | "battle" | nil
+--   ns.Toasts.Blocked()     "combat" | "battle" | "page" | nil
 --
 -- The Candles are already in the saved game when a toast is asked for (the core commits first), so a toast
 -- that never shows loses nothing. Rules:
 --   - never during combat: a toast on screen when a fight starts is put back and shown after it;
 --   - never while the battle screen is resolving a move or the player is dragging: a toast on screen
 --     when either starts is put back the same way;
+--   - never while the away page or the Innkeeper's Ledger is open (#111): what waits plays after it closes;
+--   - no Candle toast for the run's own Candles while its Results screen lists them (#111); Candles from
+--     anywhere else in the same moment still get one;
 --   - everything earned while it waited comes as one toast, and a weekly limit gets its own; a toast
 --     also waits a moment (BATCH) before it shows, so Candles that arrive together share one;
 --   - with "Candle toasts" off in Settings nothing shows and nothing piles up.
@@ -39,6 +42,9 @@ local token = 0         -- bumps whenever the toast on screen changes, so stale 
 local inCombat = false
 local retrying = false
 local gathering = false
+local watching = false  -- a timer that looks again while the away page or the Ledger is open
+local resultSeen        -- the last result the Results screen showed (resultKey)
+local resultTold        -- the result whose Candles the Results screen announced instead of a toast
 local frame
 
 local function build()
@@ -108,9 +114,19 @@ local function battleBusy()
   return false
 end
 
+-- #111: the away page and the Innkeeper's Ledger are read first. Both live inside the window, so they count only
+-- while it is open (a closed window keeps their own shown flag).
+local function pageOpen()
+  if not (UI.IsShown and UI.IsShown()) then return false end
+  local away, ledger = ns.AwayUI, ns.LedgerUI
+  if away and away.IsShown and away.IsShown() then return true end
+  return (ledger and ledger.IsShown and ledger.IsShown()) and true or false
+end
+
 function Toasts.Blocked()
   if inCombat or (InCombatLockdown and InCombatLockdown()) then return "combat" end
   if battleBusy() then return "battle" end
+  if pageOpen() then return "page" end
   return nil
 end
 
@@ -139,6 +155,72 @@ local function hide()
 end
 
 local showNext, showSafely
+
+-- Neither page has an event the toasts hear when it closes (the away page also closes by following a line, or with
+-- Home), so look again shortly until it has gone, then show what waited. This covers a Ledger opened straight
+-- after the away page, whose stamp may pay a Candle with no Poke of its own.
+local function watchPage()
+  if watching then return end
+  watching = after(RETRY, function()
+    watching = false
+    if pageOpen() then watchPage() else Toasts.Poke() end
+  end)
+end
+
+-- #111 (F14): the Results screen lists the run's Candles ("+3 Candles: first clear 1, ..."), so their toast would say
+-- it twice. The toasts only see amounts, so the run's share comes off the earnings toast, once per result.
+local function resultKey(res)
+  local c = res.candles
+  return string.format("%s|%s|%d|%d|%d|%d|%d", tostring(res.dungeon or ""), tostring(res.stage or ""),
+    math.floor(tonumber(res.turns) or 0), math.floor(tonumber(res.gold) or 0), math.floor(tonumber(res.xp) or 0),
+    math.floor(tonumber(res.floor) or 0), math.floor(tonumber(c and c.total) or 0))
+end
+
+-- The result the Results screen is showing now, with Candles, and its key; nil otherwise.
+local function shownResult()
+  if not (UI.IsShown and UI.IsShown()) or UI.current ~= "results" then return nil end
+  local data = UI.Data
+  if not (data and data.result) then return nil end
+  local ok, res = pcall(data.result)
+  if not ok or type(res) ~= "table" or type(res.candles) ~= "table" then return nil end
+  return res, resultKey(res)
+end
+
+-- The first look at a result: when no Candles are waiting, its own were told before (a toast with the window closed,
+-- or before a /reload), and nothing is taken off later toasts for it.
+local function noteResult()
+  local res, key = shownResult()
+  if not res or key == resultSeen then return end
+  resultSeen = key
+  local data = UI.Data
+  if not (data.toastsWaiting and data.toastsWaiting()) then resultTold = key end
+end
+
+local function skipResultCandles(list)
+  local res, key = shownResult()
+  if not res or key == resultTold then return list end
+  -- Feat Candles have their own alert and are not in the earnings toast; the result lists them with the run's.
+  local own = 0
+  for _, g in ipairs(type(res.candles.grants) == "table" and res.candles.grants or {}) do
+    if g.source ~= "feat" and g.source ~= "featWelcome" then own = own + (tonumber(g.amount) or 0) end
+  end
+  if own <= 0 then return list end
+  for i, toast in ipairs(list) do
+    if toast.amount then
+      -- Less than the run paid: these are not the run's Candles (they were told already). Show them all.
+      if toast.amount < own then return list end
+      resultTold = key
+      local rest = toast.amount - own
+      if rest > 0 then
+        list[i] = { title = ns.Describe.candles(rest, true), amount = rest, text = "From playing WoW" }
+      else
+        table.remove(list, i)
+      end
+      return list
+    end
+  end
+  return list
+end
 
 local function show(toast)
   frame = frame or build()
@@ -197,11 +279,14 @@ showNext = function()
         retrying = false
         Toasts.Poke()
       end)
+    elseif why == "page" then
+      watchPage()
     end
     return
   end
   if #queue == 0 then
     local list, serial = data.toasts()
+    list = skipResultCandles(list)
     for i = 1, #list do queue[#queue + 1] = list[i] end
     data.toastsSeen(serial)
   end
@@ -239,9 +324,24 @@ function Toasts.AddNews(title, text, icon)
   feats[#feats + 1] = { news = true, title = title, text = text, icon = icon }
 end
 
+-- Takes the toast on screen away and puts it back at the head of the queue.
+local function putBack()
+  if not current then return false end
+  table.insert(current.feat and feats or queue, 1, current)
+  hide()
+  return true
+end
+
 -- Called after anything that may have earned Candles, and whenever a reason to wait may be over.
 function Toasts.Poke()
   if UI.RefreshCurrency then UI.RefreshCurrency() end
+  noteResult()
+  if pageOpen() then
+    -- A page has just opened over the window (Home pokes after its show): the toast on screen steps aside too.
+    putBack()
+    watchPage()
+    return
+  end
   if current or gathering then return end
   local data = UI.Data
   if #queue == 0 and not (#feats > 0 and UI.IsShown())
@@ -251,14 +351,6 @@ function Toasts.Poke()
     showSafely()
   end)
   if not gathering then showSafely() end
-end
-
--- Takes the toast on screen away and puts it back at the head of the queue.
-local function putBack()
-  if not current then return false end
-  table.insert(current.feat and feats or queue, 1, current)
-  hide()
-  return true
 end
 
 function Toasts.WindowClosed()
