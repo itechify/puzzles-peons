@@ -197,11 +197,12 @@ local function holidaysLine(now)
   local head = fmtInt(n) .. " holidays a year, each with stages."
   local live = now and ns.Events.current(now) or nil
   local spec = live and ns.Events.spec(live.key or (live.spec and live.spec.key)) or nil
-  if spec then return head .. " " .. (spec.short or spec.title) .. " is on now.", "event", spec.key end
+  -- The full title: the banner's short names ("Pilgrim's") read wrong in a sentence.
+  if spec then return head .. " " .. spec.title .. " is on now.", "event", spec.key end
   local nxt = now and ns.Events.upcoming(now) or nil
   if nxt and nxt.spec then
     local days = tonumber(nxt.daysUntil) or 0
-    return head .. " " .. (nxt.spec.short or nxt.spec.title) .. " is in " .. fmtInt(days) .. (days == 1 and " day." or " days.")
+    return head .. " " .. nxt.spec.title .. " is in " .. fmtInt(days) .. (days == 1 and " day." or " days.")
   end
   return fmtInt(n) .. " holidays a year, each with its own stages."
 end

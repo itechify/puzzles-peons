@@ -60,7 +60,7 @@ T.test("#100 away: the wave 9 veteran hears about the endgame, the tournament an
   T.eq(by.tournament.action, "tournament")
   local n = #ns.EventOrder
   T.eq(n, 9)
-  T.eq(by.holidays.text, "9 holidays a year, each with stages. Winter Veil is on now.")
+  T.eq(by.holidays.text, "9 holidays a year, each with stages. Feast of Winter Veil is on now.")
   T.eq({ by.holidays.action, by.holidays.target }, { "event", "winter_veil" })
   -- Zul'Farrak is on the endgame line, not the generic one.
   T.ok(not (by.dungeons and by.dungeons.text:find("Zul'Farrak", 1, true)), "no Zul'Farrak on the dungeons line")

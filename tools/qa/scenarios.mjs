@@ -11241,8 +11241,16 @@ const away100Scenario = (ctx, scale) => {
   const text = (id) => plain(qa.lua1(`return ${A}.rows[${rowOf(id)}].text:GetText()`));
   qa.check(text('endgame') === "Endgame: Zul'Farrak is open. Maraudon and 2 more follow.", `the endgame line (${text('endgame')})`);
   qa.check(text('tournament') === 'Ranking Tournament: a scored dungeon each week, prizes by grade.', `the tournament line (${text('tournament')})`);
-  qa.check(text('holidays') === '9 holidays a year, each with stages. Winter Veil is on now.', `the holidays line names the live one (${text('holidays')})`);
+  qa.check(text('holidays') === '9 holidays a year, each with stages. Feast of Winter Veil is on now.', `the holidays line names the live one (${text('holidays')})`);
   fits('the wave 9 page');
+  // Every holiday's title in the longer form of the line (a date with none live) fits the same row in two lines.
+  const worst = qa.lua1(`local r = ${A}.rows[${rowOf('holidays')}]; local keep = r.text:GetText(); local bad = ""
+    for _, k in ipairs(PP_NS.EventOrder) do
+      local s = "9 holidays a year, each with stages. " .. PP_NS.EventDefs[k].title .. " is in 28 days."
+      r.text:SetText(s); if r.text:GetStringHeight() > 2 * PP_NS.Theme.LINE + 2 then bad = s end
+    end
+    r.text:SetText(keep); return bad`);
+  qa.check(worst === '', `every holiday's line fits two lines (${worst})`);
   qa.check(qa.lua1(`return ${HOME}.frontier`) === 'zul_farrak', `Home under it opens on the frontier, Zul'Farrak (${qa.lua1(`return ${HOME}.frontier`)})`);
   qa.hoverSweep();
   qa.unhover();
