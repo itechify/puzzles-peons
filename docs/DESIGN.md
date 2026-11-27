@@ -1052,20 +1052,23 @@ Awakening before), the material its first limit break needs, so a player who rea
 
 ## Recruit draws (what Candles buy, 1)
 
-A draw costs **5 Candles** (`Economy.PRICE.draw`) and adds one random creature from a fixed pool. The Recruit screen
+A draw costs **5 Candles** (`Economy.PRICE.draw`) and adds one random creature from the pool. The Recruit screen
 has its own button in the nav strip, and a click on the Candle balance in the title bar opens it too. Its Draw tab is
-Gizzik's Prize-o-Matic (below). "Pool and rates" lists the whole pool with every creature's rate before anything is spent,
-and the list is built by the same function the roll uses (`Draws.pool`), so the odds on screen are the odds.
+Gizzik's Prize-o-Matic (below). "Pool and rates" lists the player's pool with every creature's rate before anything is
+spent, and the list is built by the same function the roll uses (`Draws.pool(profile)`), so the odds on screen are the odds.
 
-**The pool** is every creature some enemy can drop, of 2 stars or more, in its base form: 27 today (19 two-star, 8
-three-star bosses; the Molten Elemental and the Defias Insurgent joined with #69), from every dungeon whether or not it is open yet. Left out:
+**The pool** is every creature some enemy can drop, of 2 stars or more, in its base form: 57 today (42 two-star, 15
+three-star bosses), from every dungeon whether or not it is open yet (#106 tried a pool that grows with progress and
+reverted it, below). Left out:
 - 1-star creatures. They drop at 12 to 15% per enemy in the first two dungeons, so an hour's Candles would be wasted on one.
 - Starter-only creatures and the seventeen contract-only ones (`contractOnly`, in `Content/Creatures.lua` and `Content/ActiveFx.lua`). Contracts
   are how those are earned, and a draw must not make the contract board pointless.
 - Evolved forms (evolution is their source) and the retired Mine Skeleton.
 
-**Rates.** A draw is a 3-star 10% of the time and a 2-star 90%, and creatures of one rarity share that equally: 1.25%
-for each 3-star and 5.29% for each 2-star today. The screen shows them to two decimals.
+**Rates.** A draw is a 3-star 10% of the time and a 2-star 90%. The creature is then picked evenly among the player's
+unowned creatures of that rarity, or among all of them once every one is owned (#106, below), so a row's rate is its
+rarity's share over those candidates and an owned creature reads 0% while its rarity has an unowned one. The screen shows
+them to two decimals.
 
 The list names every creature in the pool, including ones the Creature Book still shows as "???": the odds cannot be
 shown without the names. The Book is not changed by looking; a row's tooltip points to the Book only for a creature the
@@ -1086,6 +1089,28 @@ draw takes a seed. A refused draw (not enough Candles) spends nothing and draws 
 a run's generator, so it can be made during a run without changing it.
 
 There is no ten-draw: at about 5 Candles an hour a player rarely holds 50.
+
+### Draws prefer what you lack (#106)
+
+The second whole-game review found the pool empty early: the economy model owned all 42 two-stars by draw 23 to 28 (hours
+5 to 7) and every 3-star by hour 10, and from hour 6 on every draw was a duplicate in all twelve runs. By then a
+duplicate's skill level or material is worth little.
+
+**Prefer unowned.** The rarity roll and the pity are unchanged. The creature is picked evenly among the unowned creatures
+of the rolled rarity (by creature line, the duplicate test of `Profile.recruit`), or among all of them once none is left.
+Every draw still takes two random numbers, so the generator's stream does not depend on what the player owns.
+`Draws.pool(profile)` gives the player's odds and "Pool and rates" lists them; an owned creature reads 0% while its rarity
+has an unowned one. This was the user's playtest proposal; the PAD research (`docs/research/pad_progression.md`) has no
+duplicate protection to compare it with. What a complete pool pays stays as it is: a duplicate can be released for
+Commendations, which buy from the Quartermaster (PAD's Monster Points, `pad_progression.md` 1.6). Contracts and the
+Quartermaster's stock recruits keep their own lists; neither reads `Draws.pool`.
+
+**A pool that grows with progress: tried and reverted.** The decision also had a dungeon's recruits join the pool when the
+dungeon opens (PAD's egg machines gated by rank, `pad_progression.md` 1.4), which would have kept Celebras out of the first
+hour. It failed #106's acceptance gate (every milestone through Uldaman in band, or no further out than at the base): a new
+player's pool is Elwynn's Hogger and Murloc Forager, so every seed's first 3-star was Hogger, whose 4-star form comes at
+level 12, and the early chain ran ahead. The numbers are in "#105 and #106: the draw and the endgame's hours" below. It is
+commit 0907884, reverted in its own commit, so it can be brought back with a fix for the early chain.
 
 ### Gizzik's Prize-o-Matic (the draw, as presented; #55)
 
@@ -4524,7 +4549,7 @@ poisoned or with 3 Blight orbs. That is rare outside Maraudon, so the model almo
 when the team is low. `SKILL_GATE=any` in the economy model lets either condition press it; it changes only skills that both
 cleanse and heal (Cleansing Waters and the Scarlet Adept's Flash Heal). The sim still reads the old rule.
 
-**The fix: a 4-star form.** Celebras evolves the way the generated boss forms do (Edwin VanCleef's, Hogger's): a Nature
+**The fix: a 4-star form** (the review's candidate; #105 replaced it with a level 45 trophy step, see "#105 and #106" below). Celebras evolves the way the generated boss forms do (Edwin VanCleef's, Hogger's): a Nature
 essence at level 12 and 1,000 gold, into Celebras, Keeper of the Grove (4 stars, cap 50, his stats x1.6, Enhanced Nature
 Orbs added; Clear Waters: cleanse and heal 30%, cooldown 5; Grove Reborn: his leader skill with the forms' Elemental HP
 x1.1). He keeps his model; the icon is Spell_Nature_Tranquility. The model evolves him at hour 0.4 (Peon) to 1.0 in seed 3.
@@ -4570,6 +4595,91 @@ The model's new knobs (`TRACE`, `DRAW_SEED`, `SKILL_GATE`, `LB_ORDER`, `RETRY_RU
 with `AWAKEN` and `FORM` for content trials) change nothing unless set. Trials that did not make the tree, Murloc 3's Depths:
 Celebras's ATK x1.11 and Enhanced Nature Orbs (38.79), and the form at 45 with a Maraudon item, with the skill rule (37.07,
 identical to the rule alone through Maraudon).
+
+### #105 and #106: the draw and the endgame's hours (wave 11)
+
+**What shipped.**
+- **Draws prefer creatures the player does not own** (#106; "Draws prefer what you lack" in "Recruit draws").
+- **Celebras's form comes like his Maraudon peers'.** Celebras evolves at level 45 as written, which
+  `Progression.evolveLevel` holds at the 3-star cap of 40, as it does for Theradras (45) and Gahz'rilla (42). He also needs
+  4,000 gold and the Scepter of Celebras, a new trophy that Maraudon's first clear pays as its second (`rewards.trophy2`).
+  This replaces review 2's level-12 Nature-essence step. As a trophy form his leader skill follows the trophy-form rules in
+  `tests/balance_test.lua`. It is Clean Falls: Elemental HP x1.35, RCV x1.4, and Elemental ATK x2, x2.6 at 5+ combos (one
+  scope, so Home's two-line helper line holds it).
+- **Every drawable 3-star has a 4-star form** (`tests/wave11_celebras_test.lua`).
+- **The skill gate is the default.** `SKILL_GATE=any` becomes the economy model's default, and the sim bot
+  (`tools/sim/sim.lua`) gets the same rule: a heal or a cleanse is reason enough to press a skill. `SKILL_GATE=all` is the
+  old rule in both. The default sim table (`PAR=4 bash tools/sim/par.sh 30 160`) is byte-identical to a40b86c's (659 lines).
+
+**What did not ship: the pool that grows with progress.** A new player's pool would be Elwynn's Hogger and Murloc Forager,
+so every seed's first 3-star is Hogger, whose 4-star form comes at level 12. In the 12 default-stream runs the early chain
+ran ahead of its bands. Murloc 2's Downs moved from 16.16 to 14.78 and its Uldaman from 16.62 to 14.90. Peon 1's moved from
+16.56 to 15.10 and 17.27 to 16.03. Six of the eight Murloc and Peon runs, and Kobold 4's Downs (18.67 to 15.79), ended
+further out than at the base, which fails #106's acceptance gate, so the gate was reverted. Shadowfang came earlier too
+(in its 3 to 4 band on 2 runs of 12, against 8 at the base).
+
+**Hours.** The economy model (`45x1`), each milestone's first clear in play hours, as median [range] (runs in band).
+- **Base:** a40b86c, one draw stream per seed (12 runs).
+- **Gated:** the four commits with the pool gate, one stream (12 runs).
+- **Shipped:** three draw streams per seed: the default and `DRAW_SEED` = seed + 10 and seed + 20 (36 runs).
+
+| Squad | Milestone (target) | Base | Gated | Shipped |
+|---|---|---|---|---|
+| Kobold | Cathedral (12 to 16) | 15.46 [14.66..16.32] 3/4 | 15.08 [14.50..15.54] 4/4 | 15.77 [14.43..18.84] 8/12 |
+| Kobold | Downs (16 to 19) | 18.13 [17.00..18.67] 4/4 | 16.62 [15.79..16.78] 3/4 | 17.59 [15.72..21.85] 9/12 |
+| Kobold | Uldaman (17 to 20) | 19.91 [18.89..21.69] 3/4 | 18.63 [17.48..19.19] 4/4 | 19.68 [17.14..22.31] 7/12 |
+| Kobold | Zul'Farrak (20 to 24) | 23.53 [20.93..23.88] 4/4 | 22.77 [22.45..23.39] 4/4 | 23.25 [20.82..28.85] 9/12 |
+| Kobold | Maraudon (24 to 28) | 27.64 [26.23..29.60] 2/4 | 28.09 [26.32..30.53] 2/4 | 28.20 [24.49..36.18] 5/12 |
+| Kobold | Temple (28 to 32) | 32.37 [30.06..33.68] 2/4 | 32.06 [30.23..32.63] 2/4 | 31.90 [28.42..38.97] 7/12 |
+| Kobold | Depths (32 to 36) | 36.12 [33.79..41.70] 2/4 | 35.45 [33.17..38.08] 3/4 | 36.24 [31.09..41.80] 4/12 |
+| Murloc | Cathedral | 15.07 [14.67..15.82] 4/4 | 13.67 [12.93..13.86] 4/4 | 15.11 [12.58..16.61] 11/12 |
+| Murloc | Downs | 15.97 [15.58..17.03] 2/4 | 15.34 [14.65..16.29] 1/4 | 16.38 [13.91..20.52] 7/12 |
+| Murloc | Uldaman | 16.90 [16.52..18.21] 2/4 | 15.70 [14.90..17.47] 1/4 | 17.08 [15.16..20.77] 5/12 |
+| Murloc | Zul'Farrak | 19.79 [19.61..22.86] 1/4 | 18.41 [17.73..18.80] 0/4 | 20.79 [18.32..23.08] 8/12 |
+| Murloc | Maraudon | 23.54 [23.12..27.48] 1/4 | 21.77 [20.29..22.52] 0/4 | 23.95 [20.89..29.51] 5/12 |
+| Murloc | Temple | 27.68 [26.96..32.40] 1/4 | 25.96 [25.27..27.76] 0/4 | 28.12 [23.89..32.92] 5/12 |
+| Murloc | Depths | 31.14 [29.87..37.42] 0/4 | 30.33 [28.22..33.72] 1/4 | 31.34 [28.04..36.31] 4/12 |
+| Peon | Cathedral | 15.27 [13.09..15.40] 4/4 | 14.63 [13.95..15.41] 4/4 | 15.48 [13.36..16.66] 9/12 |
+| Peon | Downs | 16.61 [14.52..16.80] 3/4 | 15.52 [15.10..15.97] 0/4 | 16.12 [14.19..18.22] 7/12 |
+| Peon | Uldaman | 17.14 [16.64..18.25] 3/4 | 16.96 [16.03..18.53] 2/4 | 17.44 [15.47..20.23] 7/12 |
+| Peon | Zul'Farrak | 21.09 [19.91..24.33] 2/4 | 21.38 [19.63..24.89] 2/4 | 21.30 [18.17..23.87] 10/12 |
+| Peon | Maraudon | 24.48 [22.17..27.14] 2/4 | 24.87 [23.41..28.67] 2/4 | 25.39 [22.58..29.04] 7/12 |
+| Peon | Temple | 28.34 [26.91..31.28] 3/4 | 28.92 [28.63..30.23] 4/4 | 29.31 [25.96..32.27] 7/12 |
+| Peon | Depths | 32.38 [29.57..35.48] 2/4 | 32.11 [31.44..33.03] 2/4 | 32.63 [27.90..36.36] 7/12 |
+
+The shipped tree fails the gate as well, in both directions. On its default stream, against the same runs at the base,
+seed 3 is late again: Celebras is still its first draw, and his form now waits for Maraudon (Murloc 3's Cathedral 15.82 to
+16.61, Downs 17.03 to 20.52, Uldaman 18.21 to 20.77; Peon 3's Cathedral 15.22 to 16.55). Some other seeds come in a little
+early (Murloc 2's Downs 15.75, Peon 4's Downs 14.19 and Uldaman 15.47, Kobold 4's Downs 15.72). Those early runs come from prefer-unowned: Kobold 4 and Peon 4 with the old skill rule (`SKILL_GATE=all`) are byte-identical over 45 hours. The Cathedral, Downs and
+Uldaman are in band on 28 of 36 at the base, 23 of 36 gated, 23 of 36 on the shipped default stream and 70 of 108 over
+the three streams. The Depths are in band on 4 of 12 at the base, 6 of 12 gated and 15 of 36 shipped. The other draw
+streams spread the hours far wider than the rules do: Kobold 1's Depths are 36.68, 41.80 and 36.76 on its three streams,
+and Kobold 4's 31.78, 37.63 and 40.55.
+
+**Draws** (all runs of a configuration pooled; new creatures from draws and the duplicate share).
+- **Base:** 10 to 15 new creatures from draws over 45 hours. Duplicates were 28% in hour 1, 58 to 74% in hours 2 to 5, and
+  100% from hour 6.
+- **Shipped:** 18 to 23 new creatures from draws. Duplicates were 0% in hours 1 to 3, 1% in hour 4, 74% in hour 5 and 98 to
+  100% from hour 6. The pool is owned by hour 5 to 6, since draws, contracts and drops fill it together.
+- **Gated:** 14 to 17 new creatures, and duplicates from hour 2, while the pool still held only the open dungeons'
+  recruits.
+- **Commendations from releases** over 45 hours: median 3,525 [3,285..5,088] at the base and 3,815 [3,034..5,392] shipped.
+
+**When Celebras arrives.**
+- **Base:** by draw. Seed 3 drew him at 0.04 h, seeds 2 and 4 at 10.3 to 13.1 h, and seed 1 at 43 to 44 h.
+- **Shipped:** seed 3's default stream still draws him first (0.04 h, and 0.09 to 0.11 h on its seed + 20 stream). He
+  evolves at the Maraudon clear that pays the Scepter (26.7 to 30.6 h). In the other runs he comes by contract at 3.96 to
+  5.25 h, or by draw at about 4.1 h on three runs.
+- **Contracts list every creature and do not read the draw pool.** Once draws own the 2-stars sooner, the model's contract
+  rule (the first unowned creature by rarity, then name) reaches the 3-stars by hour 4 to 5, and Celebras with them. Off
+  seed 3 he sits on the bench, because the model only gives slot 5 to a higher rarity and an evolved 4-star already holds
+  it, so he does not evolve.
+
+**Not done.**
+- The catch-up for a trailing member (#105's fourth decision) is deferred until this lands.
+- A save that already cleared Maraudon never gets the Scepter, which is a first-clear trophy, so its Celebras cannot evolve.
+  A one-time repair in `Core/Save.lua` that grants the Scepter to a profile with a Maraudon clear and none in its bag would
+  close it. That file is outside this ticket.
 
 ## Review 2: the Tunnel Breaker
 

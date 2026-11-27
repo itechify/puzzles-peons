@@ -38,29 +38,8 @@ T.test("no creature is weaker at any level than before #83, and none differs whe
   end
 end)
 
--- Review 2: Celebras was the one 3-star in the draw pool with no form, and the economy model's seed 3 (which draws him
--- first in every squad) ran hours behind the other seeds (DESIGN.md "Review 2: Celebras's form").
-T.test("every 3-star in the draw pool has a 4-star form; Celebras's comes with Nature essence at 12", function()
-  for _, key in ipairs(ns.Draws.pool().byRarity[3]) do
-    local forms = P.evolutionChoices(key)
-    T.ok(#forms >= 1, key .. " has a form")
-    for _, f in ipairs(forms) do T.eq(ns.Creatures[f].rarity, 4, key .. " -> " .. f) end
-  end
-  local c = ns.Creatures.celebras
-  T.eq(c.evolvesTo, "celebras_ascended")
-  T.eq(c.evolveItem, "nature_essence")
-  T.eq(P.evolveLevel("celebras"), 12)
-  local db = ns.Game.init(nil)
-  ns.Game.chooseStarter(db, "murloc")
-  local r = ns.Profile.recruit(db.profile, "celebras", "draw")
-  local e = db.profile.collection[r.uid]
-  e.level = 12
-  db.profile.gold, db.profile.items.nature_essence = 1000, 1
-  T.ok(ns.Game.evolve(db, r.uid))
-  T.eq(e.key, "celebras_ascended")
-  T.eq(db.profile.gold, 0)
-  T.eq(P.maxLevel(e.key), 50)
-end)
+-- Review 2: Celebras was the one 3-star in the draw pool with no form. #105 gives him one at level 45 with a Maraudon
+-- trophy; tests/wave11_celebras_test.lua has that and the invariant (every drawable 3-star has a 4-star form).
 
 T.test("the 4-star tier: the boss recruits' forms and the top evolutions, cap 50 and six latent slots", function()
   local four = {}

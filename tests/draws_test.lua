@@ -274,13 +274,20 @@ end)
 T.test("a duplicate follows the drop rule: a skill level, then a material", function()
   local db = newDb(100)
   local pool = Draws.pool()
-  -- Pin the generator so the same creature comes three times.
+  -- Pin the generator so the same creature comes three times. #106: draws prefer unowned creatures, so every other
+  -- creature of its rarity is owned first: the first draw has one candidate, and the next ones pick from all of them.
   local seed = 3
-  local key = Draws._roll(pool, RNG.new(seed), nil)
+  local key, rarity = Draws._roll(pool, RNG.new(seed), nil)
+  for _, other in ipairs(pool.byRarity[rarity]) do
+    if other ~= key then Profile.addCreature(db.profile, other, "test") end
+  end
   local cap = ns.Progression.skillCap(key)
-  local gold = db.profile.gold
+  local item = ns.Progression.upgradeMaterial(key)
+  local gold, held
   local results = {}
   for i = 1, cap + 2 do
+    -- #106: owning the rarity's every creature can pay collection Feats, so the last draw is measured on its own.
+    if i == cap + 2 then gold, held = db.profile.gold, db.profile.items[item] or 0 end
     db.profile.draws = { rng = seed, pity = 0, count = i - 1 }
     local _, events = Draws.draw(db, NOW)
     T.eq(ofType(events, "draw").key, key)
@@ -294,8 +301,7 @@ T.test("a duplicate follows the drop rule: a skill level, then a material", func
   end
   local last = results[cap + 2]
   T.eq(last.duplicate, true); T.eq(last.gold, nil)
-  local item=ns.Progression.upgradeMaterial(key)
-  T.eq(last.material,item); T.eq(last.materialCount,1); T.eq(db.profile.items[item],1)
+  T.eq(last.material,item); T.eq(last.materialCount,1); T.eq(db.profile.items[item],held+1)
   T.eq(db.profile.gold, gold)
   T.eq(db.profile.collection[results[1].uid].skill, cap, "the oldest copy gets all skill levels")
   T.eq(Describe.recruit(results[1]), "New recruit")

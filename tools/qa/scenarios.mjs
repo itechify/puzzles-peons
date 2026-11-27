@@ -6839,10 +6839,16 @@ scenario('evolutionart-small', 'evolution art and branch skills at minimum UI sc
 // Recruit draws (#43) and the continue after a defeat (#44): what Candles buy.
 const RECRUIT = 'PP_PROBE.screens.recruit';
 const giveCandles = (qa, n, key = 'qa') => qa.lua1(`PP_NS.Economy.grant(PuzzlesPeonsDB, "gift", "${key}", ${n}, 1795017600); PP_NS.UI.RefreshCurrency(); return 1`);
+// #106 set-up: own a copy of every creature of a rarity in the profile's pool, so a draw of that rarity is a duplicate
+// (the machine prefers creatures the player does not own).
+const ownRarity = (qa, r) => qa.lua1(`local p = PuzzlesPeonsDB.profile
+  for _, key in ipairs(PP_NS.Draws.pool(p).byRarity[${r}] or {}) do
+    if not PP_NS.Profile.lineEntry(p, key) then PP_NS.Profile.addCreature(p, key, "qa") end
+  end PP_NS.UI.Refresh(); return 1`);
 const drawsState = (qa) => qa.lua1('local d = PuzzlesPeonsDB.profile.draws; if not d then return "none" end return d.count .. "/" .. d.pity');
 const owned = (qa) => qa.lua1('local n = 0 for _ in pairs(PuzzlesPeonsDB.profile.collection) do n = n + 1 end return n');
-// The creature the saved generator will give next (the core's own roll on a copy of the state).
-const nextDraw = (qa) => qa.lua1(`local D = PP_NS.Draws; local d = PuzzlesPeonsDB.profile.draws; local pool = D.pool()
+// The creature the saved generator will give next (the core's own roll on a copy of the state, #106: on the profile's odds).
+const nextDraw = (qa) => qa.lua1(`local D = PP_NS.Draws; local d = PuzzlesPeonsDB.profile.draws; local pool = D.pool(PuzzlesPeonsDB.profile)
   local forced = d.pity >= D.PITY - 1 and D.TOP or nil
   local key = D._roll(pool, PP_NS.RNG.new(d.rng), forced)
   return PP_NS.Creatures[key].name`);
@@ -6884,7 +6890,7 @@ scenario('recruit', 'recruit draws (#43, #55) through the real UI: the Recruit n
   qa.advance(200);
   qa.check(drawsState(qa) === 'none' && qa.lua1(`return ${RECRUIT}.reveal:IsShown()`) === false, 'a click without Candles draws nothing');
   // The pool on screen is the core's pool, row for row, with the same rates.
-  const corePool = qa.lua1(`local out = {} for _, e in ipairs(PP_NS.Draws.pool().list) do
+  const corePool = qa.lua1(`local out = {} for _, e in ipairs(PP_NS.Draws.pool(PuzzlesPeonsDB.profile).list) do
     out[#out + 1] = PP_NS.Creatures[e.key].name .. "=" .. PP_NS.Describe.drawRate(e.rate) end return table.concat(out, ";")`);
   const shown = qa.lua1(`local out = {} for _, it in ipairs(${RECRUIT}.list.items) do out[#out + 1] = it.name .. "=" .. it.rate end return table.concat(out, ";")`);
   qa.check(shown === corePool && shown.split(';').length >= 20, `the list is the core's pool with its rates (${shown.split(';').length} rows)`);
@@ -6978,8 +6984,10 @@ scenario('recruit', 'recruit draws (#43, #55) through the real UI: the Recruit n
   qa.check(candles(qa) === 6, `6 Candles left (${candles(qa)})`);
 
   // --- #74: a duplicate raises the owned creature's skill and adds a spare copy.
-  const dupSeed = qa.lua1(`local D = PP_NS.Draws; local pool = D.pool(); local p = PuzzlesPeonsDB.profile
-    for seed = 1, 5000 do
+  ownRarity(qa, 2); // #106: a duplicate comes once the rarity is all owned
+  const dupSeed = qa.lua1(`local D = PP_NS.Draws; local p = PuzzlesPeonsDB.profile; local pool = D.pool(p)
+    for n = 1, 5000 do
+      local seed = (n * 2654435761) % 2147483646 + 1 -- #106: spread seeds (small ones all roll a 3-star)
       local key = D._roll(pool, PP_NS.RNG.new(seed), nil)
       local e = PP_NS.Profile.findByKey(p, key)
       if e and (e.skill or 0) < PP_NS.Progression.skillCap(key) then p.draws.rng = seed; return PP_NS.Creatures[key].name end
@@ -7011,8 +7019,9 @@ scenario('recruit', 'recruit draws (#43, #55) through the real UI: the Recruit n
     const gold = qa.lua1(`local p = PuzzlesPeonsDB.profile
       for _, e in pairs(p.collection) do if PP_NS.Creatures[e.key].name == "${dupSeed.replace(/"/g, '\\"')}" then e.skill = PP_NS.Progression.skillCap(e.key) end end
       return p.gold`);
-    qa.lua1(`local D = PP_NS.Draws; local pool = D.pool(); local p = PuzzlesPeonsDB.profile
-      for seed = 1, 5000 do
+    qa.lua1(`local D = PP_NS.Draws; local p = PuzzlesPeonsDB.profile; local pool = D.pool(p)
+      for n = 1, 5000 do
+        local seed = (n * 2654435761) % 2147483646 + 1
         if PP_NS.Creatures[D._roll(pool, PP_NS.RNG.new(seed), nil)].name == "${dupSeed.replace(/"/g, '\\"')}" then p.draws.rng = seed; break end
       end
       PP_NS.UI.Refresh(); return 1`);
@@ -7063,7 +7072,7 @@ const finalFrame = (qa) => qa.lua1(`local s = ${SHOW}; if not s:IsVisible() then
   local stars = 0 for i = 1, 4 do if s.stars[i]:IsVisible() then stars = stars + 1 end end
   return s.name:GetText() .. "|" .. stars .. "|" .. tostring(s.banner:IsShown()) .. "|" .. tostring(s.again:IsVisible() and s.done:IsVisible()) .. "|" .. string.format("%.2f", s.stage:GetAlpha()) .. "|" .. tostring(s.capsule:IsShown())`);
 // The creature the saved generator gives next, forced to one that passes \`test\` (Lua: key, e = owned entry).
-const seedNext = (qa, test) => qa.lua1(`local D = PP_NS.Draws; local pool = D.pool(); local p = PuzzlesPeonsDB.profile
+const seedNext = (qa, test) => qa.lua1(`local D = PP_NS.Draws; local p = PuzzlesPeonsDB.profile; local pool = D.pool(p)
   p.draws = p.draws or { pity = 0, count = 0 }
   local forced = p.draws.pity >= D.PITY - 1 and D.TOP or nil
   for n = 1, 5000 do
@@ -7072,6 +7081,42 @@ const seedNext = (qa, test) => qa.lua1(`local D = PP_NS.Draws; local pool = D.po
     local e = PP_NS.Profile.findByKey(p, key)
     if ${test} then p.draws.rng = seed; return PP_NS.Creatures[key].name end
   end return nil`);
+
+scenario('drawunowned', "#106 through the real UI: Pool and rates shows the odds the draw uses: a new player's rows are the core's pool at plain rates, an owned creature reads 0% while its rarity has an unowned one and the rest of that rarity share its rate, the rows add up to 100%, a rarity all owned is shared evenly again, and the note fits its two lines", (ctx) => {
+  const qa = ctx.make({ seed: 6106 });
+  qa.chooseStarter('kobold');
+  qa.lua1('PuzzlesPeonsDB.profile.tutorial.drag = true; PuzzlesPeonsDB.profile.tutorial.hint_crank = true; return 1');
+  toHome(qa);
+  qa.mustClickText('Recruit');
+  qa.advance(200);
+  openPool(qa);
+  const rows = () => qa.lua1(`local out = {} for _, it in ipairs(${RECRUIT}.list.items) do out[#out + 1] = it.name .. "=" .. it.rate end return table.concat(out, ";")`);
+  const core = () => qa.lua1(`local out = {} for _, e in ipairs(PP_NS.Draws.pool(PuzzlesPeonsDB.profile).list) do
+    out[#out + 1] = PP_NS.Creatures[e.key].name .. "=" .. PP_NS.Describe.drawRate(e.rate) end return table.concat(out, ";")`);
+  const rateOf = (shown, name) => (shown.split(';').find((r) => r.startsWith(name + '=')) || '=').split('=')[1];
+  const sumOf = (shown) => shown.split(';').reduce((a, r) => a + Number(r.split('=')[1].replace('%', '')), 0);
+  let shown = rows();
+  qa.check(shown === core() && rateOf(shown, 'Hogger') === '0.67%', `a new player's rows are the core's pool at plain rates (Hogger ${rateOf(shown, 'Hogger')})`);
+  qa.check(qa.lua1(`local n = ${RECRUIT}.pool.note; return (n:GetStringHeight() or 0) <= (n:GetHeight() or 0) + 0.5`) === true, 'the note fits its two lines');
+  // Hogger owned: 0%, and the other 3-stars share the 10%.
+  qa.lua1('PP_NS.Profile.addCreature(PuzzlesPeonsDB.profile, "hogger", "qa"); PP_NS.UI.Refresh(); return 1');
+  openPool(qa); // a refresh closes the panel
+  shown = rows();
+  qa.check(shown === core() && rateOf(shown, 'Hogger') === '0%' && rateOf(shown, 'Edwin VanCleef') === '0.71%',
+    `an owned 3-star reads 0% and the rest share its rate (Hogger ${rateOf(shown, 'Hogger')}, VanCleef ${rateOf(shown, 'Edwin VanCleef')})`);
+  qa.check(Math.abs(sumOf(shown) - 100) < 0.2, `the rows add up to 100% (${sumOf(shown).toFixed(2)})`);
+  const tip = qa.lua1(`for _, it in ipairs(${RECRUIT}.list.items) do if it.key == "hogger" then return tostring(it.owned) end end return ""`);
+  qa.check(tip === 'Owned', `its row says it is owned (${tip})`);
+  // Every 3-star owned: the draw picks among all of them again, evenly.
+  qa.lua1(`local p = PuzzlesPeonsDB.profile
+    for _, k in ipairs(PP_NS.Draws.pool(p).byRarity[3]) do if not PP_NS.Profile.lineEntry(p, k) then PP_NS.Profile.addCreature(p, k, "qa") end end
+    PP_NS.UI.Refresh(); return 1`);
+  openPool(qa);
+  shown = rows();
+  qa.check(shown === core() && rateOf(shown, 'Hogger') === '0.67%' && rateOf(shown, 'Edwin VanCleef') === '0.67%',
+    `with every 3-star owned they share 10% evenly again (${rateOf(shown, 'Hogger')})`);
+  closePool(qa);
+});
 
 scenario('prize', "Gizzik's Prize-o-Matic (#55) through the real UI: the first visit's hint and glowing crank, every quip fits its strip, a drag let go early springs back, a drag to the bottom and a click on the crank both pull (committed first), a click skips to the last frame, a close, Esc, combat or /reload mid-show leaves the last frame waiting with no second spend, the minimal setting shows the card at once, a duplicate's line, the luck dial's tick and its guaranteed gold, the tease and a silver capsule that never shakes, refusals without Candles, and the new sounds resolve", (ctx) => {
   const qa = ctx.make({ seed: 5555 });
@@ -7190,6 +7235,7 @@ scenario('prize', "Gizzik's Prize-o-Matic (#55) through the real UI: the first v
 
   // --- A duplicate: no NEW!, the line says what it gave; Gizzik says so after.
   resetDial();
+  ownRarity(qa, 2); // #106: a duplicate comes once the rarity is all owned
   const dup = seedNext(qa, 'e and (e.skill or 0) < PP_NS.Progression.skillCap(key) and PP_NS.Creatures[key].rarity == 2');
   qa.clickRegion(`${RECRUIT}.draw`, 'Turn');
   qa.advance(SHOW_MS);
@@ -8423,7 +8469,7 @@ function review52Scenario(ctx, uiScale) {
   qa.check(drawTip === 'You own it at full skill. Another copy from a draw pays 1 Wildheart Seed.', `${at}: the pool row of a full-skill creature (${drawTip})`);
   qa.mustClickText('Recruit');
   qa.advance(200);
-  qa.check(/or pays a material once the skill is full/.test(plain(qa.lua1(`return ${RECRUIT}.pool.note:GetText()`))), `${at}: the pool panel says so too`);
+  qa.check(/or pays a material at full skill/.test(plain(qa.lua1(`return ${RECRUIT}.pool.note:GetText()`))), `${at}: the pool panel says so too`);
   qa.hoverSweep();
 
   // ---- Battle. Heroic Westfall's last floor with the team effects set (forced: natural play needs three dungeons).
