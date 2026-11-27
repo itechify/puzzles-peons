@@ -94,6 +94,15 @@ for (const scale of [1, 0.64]) {
       for _, e in pairs(p.collection) do e.level, e.xp = PP_NS.Progression.levelCap(e), 0 end
       p.items.frost_essence = 6; p.gold = 40000; p.feats = { first_win = true }
       p.teams[p.activeTeam] = { 1 } -- the leader alone: the Oracle's ready evolution would answer first
+      -- #99: after the chain a new form the bench can pay for leads the line ("forms" before "spend"). This save owns
+      -- every next form already (level 1 copies, too low to evolve on), so the limit break is what is left to spend on.
+      local owned = {}
+      for _, e in pairs(p.collection) do owned[e.key] = true end
+      local want = {}
+      for _, e in pairs(p.collection) do
+        for _, into in ipairs(PP_NS.Progression.evolutionChoices(e.key)) do if not owned[into] then owned[into] = true; want[#want + 1] = into end end
+      end
+      for _, key in ipairs(want) do PP_NS.Profile.addCreature(p, key, 0) end
       for k in pairs(p.tutorial) do if k:find("^away_") then p.tutorial[k] = true end end
       PP_NS.UI.Show("home"); return 1`);
     await h.goHome();
