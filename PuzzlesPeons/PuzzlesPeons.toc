@@ -125,6 +125,7 @@ UI\Data\Helpers.lua
 UI\Data\Upgrades.lua
 UI\Data\TeamConfig.lua
 UI\Data\Latents.lua
+UI\Data\CreatureTip.lua
 UI\Data\Features.lua
 UI\HelperNet.lua
 # #93: the Ranking Tournament: its transport (on the helper transport's rules) and its UI data

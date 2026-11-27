@@ -449,55 +449,60 @@ local function refreshTeamHp(animate)
   if BU.refreshSinger then BU.refreshSinger() end -- #76: the Disciple of Naralex while the song lasts
 end
 
+-- "1 turn", "3 turns".
+local function turns(n)
+  n = tonumber(n) or 0
+  return fmtInt(n) .. (n == 1 and " turn" or " turns")
+end
+
+-- The battle card's tooltip (#117): the shared creature layout (UI.Data.memberTooltip) with the skill's state under
+-- its effect and what this run did to the member after the leader skill.
 function Battle._cardTooltip(owner, slotIdx)
   local s = S
   if s.view:IsDragging() then return end
   local m = s.vm and s.vm.team[slotIdx]
   if not m then return end
-  local c = creatureDef(m.key)
-  local lines = {}
-  local D = ns.Describe
-  if D then
-    lines[#lines + 1] = D.creatureLine(m.key)
-    lines[#lines + 1] = "Lv " .. fmtInt(m.level or 1) .. "  HP " .. fmtInt(m.hp or 0) .. "  ATK " .. fmtInt(m.atk or 0) .. "  RCV " .. fmtInt(m.rcv or 0)
-    if m.active then
-      lines[#lines + 1] = { "Active skill " .. D.active(m.active, { skill = m.skill, member = m }), "gold" }
-    end
-    if slotIdx == 1 and m.leader then lines[#lines + 1] = { "Leader · " .. D.leader(m.leader), "good" } end
-    if m.helper and m.leader then lines[#lines + 1] = { "Helper · " .. D.leader(m.leader), "good" } end
-  end
-  -- A guild helper borrowed for this run (#39).
   local UD = ns.UI and ns.UI.Data
-  local assistLine = UD and UD.assistLine and UD.assistLine(m)
-  if assistLine then lines[#lines + 1] = assistLine end
-  local borrowedLine = UD and UD.borrowedLine and UD.borrowedLine(m) or nil
-  if borrowedLine then lines[#lines + 1] = borrowedLine end
-  -- What an enemy (or a skill) did to this member, each in one line (#52).
-  local ch = m.attributeChange
-  if type(ch) == "table" and ch.original ~= m.attr then
-    lines[#lines + 1] = { "Attacks as " .. attrName(m.attr) .. " for " .. fmtInt(ch.turns or 0) .. " more turn(s). Its own colour is " ..
-      attrName(ch.original) .. ".", "gold" }
-  end
-  local swap = s.vm.status and s.vm.status.leaderSwap
-  if swap and slotIdx == 1 then
-    lines[#lines + 1] = { "Leading for " .. fmtInt(swap.turns or 0) .. " more turn(s): an enemy swapped your leader. Its leader skill applies until then.", "bad" }
-  elseif swap and slotIdx == swap.slot then
-    lines[#lines + 1] = { "Your leader, swapped out for " .. fmtInt(swap.turns or 0) .. " more turn(s). Its leader skill is off until then.", "bad" }
+  if not (UD and UD.memberTooltip) then return end
+  -- The skill's state: bound, delayed by an enemy, cooling down or ready.
+  local status = {}
+  local bound = (m.bound or 0) > 0
+  if bound then
+    status[#status + 1] = { "Bound for " .. turns(m.bound) .. ": no attacks, no skill.", "bad" }
   end
   local over = delayedBy(m)
   if over then
-    lines[#lines + 1] = { "Delayed: an enemy pushed this skill " .. fmtInt(over) .. " turn(s) past its cooldown.", "bad" }
+    status[#status + 1] = { "Delayed: an enemy pushed this skill " .. turns(over) .. " past its cooldown.", "bad" }
   end
-  if (m.bound or 0) > 0 then
-    lines[#lines + 1] = { "Bound for " .. fmtInt(m.bound) .. " more turn(s): no attacks, no skill.", "bad" }
-  elseif m.active and (m.cd or 0) > 0 then
-    lines[#lines + 1] = { "Skill ready in " .. fmtInt(m.cd) .. " turn(s).", "dim" }
-  elseif m.active then
-    lines[#lines + 1] = { "READY: click the card to use it now. It doesn't use up your move.", "good" }
+  if not bound and m.active then
+    if (m.cd or 0) > 0 then
+      status[#status + 1] = { "Ready in " .. turns(m.cd), "dim" }
+    else
+      status[#status + 1] = { "Ready: click to use. It doesn't use your move.", "good" }
+    end
   end
-  tooltipShow(owner, c and c.name or m.key, lines)
+  -- Whose it is, then what this run did to it: two groups.
+  local whose, effects = {}, {}
+  local function add(group, item) if item then group[#group + 1] = item end end
+  add(whose, UD.assistLine and UD.assistLine(m))
+  add(whose, UD.borrowedLine and UD.borrowedLine(m))
+  local ch = m.attributeChange
+  if type(ch) == "table" and ch.original ~= m.attr then
+    add(effects, { "Attacks as " .. attrName(m.attr) .. " for " .. turns(ch.turns) .. ". Its own colour is " ..
+      attrName(ch.original) .. ".", "gold" })
+  end
+  local swap = s.vm.status and s.vm.status.leaderSwap
+  if swap and slotIdx == 1 then
+    add(effects, { "Leading for " .. turns(swap.turns) .. ": an enemy swapped your leader.", "bad" })
+  elseif swap and slotIdx == swap.slot then
+    add(effects, { "Your leader, swapped out for " .. turns(swap.turns) .. ". Its leader skill is off until then.", "bad" })
+  end
+  if bound and not m.active then add(effects, status[1]) end
+  local context = { whose, effects }
+  local leaderNote = (slotIdx == 1 or m.helper) and "In effect" or nil
+  local title, body = UD.memberTooltip(m, { status = status, context = context, leaderNote = leaderNote })
+  tooltipShow(owner, title, body)
 end
-
 
 -- The words for an enemy action on the team, for the HP row: "Skills delayed 2 turns", "Leader swapped. Max HP 2,612",
 -- "Team attacks as Shadow". ev = the enemyAction event, vm = the view model after it, maxBefore = max HP before it.

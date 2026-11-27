@@ -4246,6 +4246,14 @@ function checkCardLevels(qa, where) {
   qa.check(bad === '', `${where}: no card level is covered (${n} cards checked) ${bad}`);
   return n;
 }
+// The tooltip now showing with the right-hand text of its double lines (#117: the cooldown, the level), one string:
+// "left  right | left | ...", colour codes stripped. qa.tip() reads the left text only.
+function tipFull(qa) {
+  const t = qa.w.getFrame('GameTooltip');
+  if (!t || !t.isVisible() || !t.lines) return '';
+  const strip = (x) => String(x || '').replace(/\|c[0-9a-fA-F]{8}|\|r/g, '');
+  return t.lines.map((l) => strip(l.left) + (l.right ? `  ${strip(l.right)}` : '')).join(' | ');
+}
 // The tooltip now showing ends inside the screen. Returns its line count (0 when hidden).
 function tipInside(qa, where) {
   const t = qa.w.getFrame('GameTooltip');
@@ -4613,7 +4621,7 @@ scenario('activefx-text', 'the five contract-only creatures with new actives on 
   qa.check(qa.screen() === 'team', `team screen (got ${qa.screen()})`);
   const T = 'PP_PROBE.screens.team';
   for (let s = 1; s <= 5; s++) {
-    qa.check(qa.hoverRegion(`${T}.slots[${s}]`) && /cooldown \d/.test(qa.tip() || ''), `slot ${s}'s tooltip names the active and its cooldown`);
+    qa.check(qa.hoverRegion(`${T}.slots[${s}]`) && /Active: [^|]+  Cooldown \d/.test(tipFull(qa)), `slot ${s}'s tooltip names the active and its cooldown`);
   }
   for (let i = 1; i <= 12; i++) qa.hoverRegion(`${T}.grid.cells[${i}]`);
   qa.unhover();
@@ -5318,7 +5326,7 @@ scenario('helpers', 'GUILD HELPERS (#39): two linked clients exchange helpers at
     `Alice shares her leader by default (${plain(qa.lua1(`return ${helpersPanel}.own.name:GetText()`))})`);
   qa.check(plain(qa.lua1(`return ${helpersPanel}.status:GetText()`)) === 'Sharing with friends and guildmates.', `the status line names the link (${plain(qa.lua1(`return ${helpersPanel}.status:GetText()`))})`);
   tip = qa.tipOf(`${helpersPanel}.list.cells[${gromm}]`);
-  qa.check(/^Black Whelp/.test(tip) && /Gromm Stonebreaker \(Guildmate\)/.test(tip) && /Level 9/.test(tip), `the row's tooltip is the creature's, with its owner (${tip})`);
+  qa.check(/^Black Whelp/.test(tip) && /Gromm Stonebreaker \(Guildmate\)/.test(tip) && /Level 9 /.test(tipFull(qa)), `the row's tooltip is the creature's, with its owner (${tipFull(qa)})`);
   qa.unhover();
   qa.hoverSweep();
 
@@ -5355,6 +5363,11 @@ scenario('helpers', 'GUILD HELPERS (#39): two linked clients exchange helpers at
   qa.check(qa.lua1(`return PuzzlesPeonsDB.run.team[6].hp == PP_NS.Progression.stats("black_whelp", 9).hp`) === true, 'its stats were recomputed here');
   tip = qa.tipOf('PP_NS.Screens.battle._state().cards[6]');
   qa.check(/Borrowed from Gromm Stonebreaker\. Earns no XP and goes home after this run\./.test(tip), `the battle card says whose it is (${tip})`);
+  // #117: the battle card has the shared layout: level right of the colour line, the cooldown right of the active's
+  // name, the skill's state under its effect, and the helper's leader skill marked in effect.
+  tip = tipFull(qa);
+  qa.check(/^Black Whelp {2}\* \| [^|]+ {2}Level 9 \| HP [\d,]+ {3}ATK [\d,]+ {3}RCV [\d,]+ \| +\| Active: [^|]+ {2}Cooldown \d+ \| [^|]+ \| Ready/.test(tip)
+    && /\| Leader skill: [^|]+ {2}In effect \| /.test(tip), `the battle card's sections (${tip})`);
   qa.unhover();
   qa.drag(qa.plan()); qa.settle();
 
@@ -8214,7 +8227,7 @@ function tacticsScenario(ctx,uiScale) {
   qa.check(qa.lua1(`return ${team}.detail.activeName:GetText()`)==='Active: Mine Gems    Cooldown 5','detail shows skill level plus inherited penalty');
   qa.check(qa.lua1(`return ${team}.detail.skill:GetText()`).includes('cd 7->5'),'skill-level comparison includes inheritance penalty');
   qa.hoverRegion(team+'.slots[1]');
-  qa.check(qa.tip().includes('Active: Mine Gems (cooldown 5)'),'team card tooltip uses inherited cooldown');
+  qa.check(tipFull(qa).includes('Active: Mine Gems  Cooldown 5'),'team card tooltip uses inherited cooldown');
   qa.check(qa.tip().includes('Using Mine Gems from Kobold Miner.'),'team card tooltip names the source'); qa.unhover();
   // #110: the picker row shows the skill's effect, the line the Team detail's active shows; no hover needed.
   openAssist(qa,2,'assign second assist');

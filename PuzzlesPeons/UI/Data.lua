@@ -458,57 +458,7 @@ function D.teamPreview()
   return nil
 end
 
--- Tooltip for a creature: title, body lines. info = { key=, level=, skill=, awoken= } (a collection entry works as is).
--- awoken (#54): the unlock count, nil = all unlocked; a preview of a creature the player does not own passes 0.
-function D.creatureTooltip(info)
-  local def = D.def(info.key)
-  local body = {}
-  if not def then return D.name(info.key), body end
-  local level = info.level or 1
-  local s = D.stats(info.key, level, info)
-  local stars = string.rep("*", def.rarity or 1)
-  body[#body + 1] = D.attrText(def) .. "  " .. D.familyText(def) .. "  " .. Theme.Paint("gold", stars)
-  body[#body + 1] = { "Level " .. fmtInt(level) .. " / " .. fmtInt(D.entryCap(info)), "dim" }
-  body[#body + 1] = "HP " .. fmtInt(s.hp) .. "   ATK " .. fmtInt(s.atk) .. "   RCV " .. fmtInt(s.rcv)
-  -- Awakenings (#5): one line each, icon first (UI/Data/Awakenings.lua); locked ones (#54) dimmed, the count in the heading.
-  local awakenings = D.awakeningLines and D.awakeningLines(info) or {}
-  if #awakenings > 0 then
-    body[#body + 1] = " "
-    body[#body + 1] = { D.awakeningHeading and D.awakeningHeading(info) or "Awakenings", "gold" }
-    for _, line in ipairs(awakenings) do body[#body + 1] = line end
-  end
-  local equipped = info.uid and D.teamActive and D.teamActive(info)
-  local active = equipped and equipped.active or D.active(def.active, info.skill)
-  if active then
-    body[#body + 1] = " "
-    body[#body + 1] = { "Active: " .. active.name .. " (cooldown " .. fmtInt(active.cd or 0) .. ")", "gold" }
-    body[#body + 1] = active.text
-    if equipped then body[#body + 1] = equipped.line end
-    local skill = D.skill(info)
-    if equipped then skill = equipped.skill end
-    if skill then
-      body[#body + 1] = { skill.text .. (skill.maxed and " (max)" or (" (max Lv " .. fmtInt(skill.cap) .. ")")), "skill" }
-    end
-  end
-  local leader = D.leader(def.leader)
-  if leader then
-    body[#body + 1] = " "
-    body[#body + 1] = { "Leader skill: " .. leader.name, "gold" }
-    body[#body + 1] = leader.text
-  end
-  local evoText, evoGold = D.evolveNeeds(info.key)
-  if evoText then
-    body[#body + 1] = " "
-    body[#body + 1] = { "Evolves into " .. D.name(def.evolvesTo) .. ". " .. evoText ..
-      (evoGold and (" + " .. evoGold) or "") .. ".", "goldBright" }
-  end
-  if def.flavor then
-    body[#body + 1] = " "
-    body[#body + 1] = { "\"" .. def.flavor .. "\"", "dim" }
-  end
-  local c = Theme.rarity[def.rarity or 1] or Theme.colors.text
-  return Theme.Paint(c, def.name or info.key), body
-end
+-- D.creatureTooltip (the tooltip for a creature) lives in UI/Data/CreatureTip.lua (#117).
 
 ------------------------------------------------------------------------ training and evolution
 

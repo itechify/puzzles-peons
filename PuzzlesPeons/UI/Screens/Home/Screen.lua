@@ -284,7 +284,10 @@ local function create(parent)
         local note = D.helperCardNote and D.helperCardNote(entry) or nil
         if note then
           local picked = D.pickedHelper()
-          if picked then card:SetCreature({ key = picked.key, level = picked.level, skill = picked.skill, awoken = picked.awoken }) end
+          if picked then
+            -- leaderNote (#117): the tooltip marks the borrowed helper's leader skill as in effect.
+            card:SetCreature({ key = picked.key, level = picked.level, skill = picked.skill, awoken = picked.awoken, leaderNote = "In effect" })
+          end
           card:SetCaption(note.caption, note.color)
           card.emptyTip, card.emptyTipBody = note.tip, note.body
           card.extraTip = note.extra
