@@ -4506,8 +4506,11 @@ Heroic 68 to 51) but take Maraudon's L44 to L46 from 69 to 72 down to 60 to 62 a
 and the Temple's lead-ups: after both limit breaks the Tunnel Warden steps to the **Tunnel Breaker** (4 stars, a Rime
 Pearl and 2,000 gold; `evolveAtCap = 8`). Its skill, Cave-In, is a 4x Frost strike and 3 Fire orbs at Shore Up's cooldown,
 with no shield. Its range is the Warden's x1.06: just above it at 48 (1,510 HP and 354 ATK against 1,484 and 348) and 4%
-above at 50. It has no verified model yet (`tools/extract/build_evolution_art.py` reads the client's files): it uses the
-Warden's, with its own portrait (INV_Hammer_19).
+above at 50. Its art (#104) is its own, verified by `tools/extract/build_evolution_art.py`: display 129961, the current
+client's later kobold model (`creature/koboldmale`) with the pale body skin, and the hammer portrait (inv_hammer_19). The
+classic kobold mesh has two skins, and the albino displays it has left (163, 2299) are smaller than the Warden's 1.5 and
+already belong to roster creatures (the Kobold Geomancer, Goldtooth), so no classic display fits. 129961 has no Classic NPC,
+as the Candle Captain's 2152 has none; its model carries every animation the battle plays.
 
 Win % at 300 runs, before / after (the knob trial of the same skill read 93 / 79 and 84 / 48):
 
@@ -4532,3 +4535,13 @@ through the Temple is the same to the hundredth; the Warden steps at 32.4 to 35.
 match to the hundredth over 45 hours). In every run one early line's `ess` column and the "draw" and "run" rows of the
 essence flows differ by 3 essences, from setting the Warden's `evolveItem`; the essences held, every other line and every
 hour are the same.
+
+**The accepted spread (#104, wave 11).** The Breaker ships as it is, and the Kobold squad is the easiest squad in the late
+endgame. Kobold's endgame main stages may sit up to 15 points over the 60 to 80 band, as the squads already spread past
+level 30 (`docs/research/pad_difficulty.md`, "Targets", the level-30-plus band: the Murloc squad's two-colour leader runs
+up to 15 points over a band, and the Kobold squad takes the most turns, about 31 a run against Murloc's 23 and Peon's 27).
+With the Breaker, Kobold reads Zul'Farrak 89, the Sunken Temple 92 and Blackrock Depths 85, all within that allowance.
+Its first clear of the Temple, made before the Breaker exists (the Warden reaches 48 at 32.4 to 35.0 hours, after it),
+reads 100: 20 over the band, the one Kobold row past the allowance, accepted with it. Zul'Farrak's Heroic (68) and the
+Depths' (49) are in their bands; the Temple's (80) is 10 over 50 to 70 but under the Heroics' ceiling of 85. Enemy answers that would pull Kobold into band were ruled out because they
+moved the Murloc and Peon rows 6 to 7 points; the Breaker leaves every other row of `par.sh 30 160` byte-identical.

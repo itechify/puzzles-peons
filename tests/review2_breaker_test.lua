@@ -63,3 +63,13 @@ T.test("review 2: Cave-In is a 4x Frost strike and 3 Fire orbs at Shore Up's coo
   T.ok((Board.counts(run.board).fire or 0) > fire, "Fire orbs appear")
   T.eq(run.status.shield, nil, "no shield")
 end)
+
+T.test("#104: the Tunnel Breaker has its own verified art, not the Warden's", function()
+  local art, warden = ns.EvolutionArt.kobold_tunneler_breaker, ns.EvolutionArt.kobold_tunneler_ascended
+  T.ok(art, "a row from tools/extract/build_evolution_art.py")
+  T.eq({ art.display, art.baseDisplay, art.model, art.fallback }, { 129961, warden.display, "creature\\koboldmale\\koboldmale.m2", nil })
+  T.eq(C.kobold_tunneler_breaker.asset, "kobold_tunneler_breaker")
+  T.eq(C.kobold_tunneler_breaker.icon, "Interface\\Icons\\inv_hammer_19")
+  T.eq(ns.AssetIds.creatures.kobold_tunneler_breaker, art)
+  T.ok(C.kobold_tunneler_breaker.icon ~= C.kobold_tunneler_ascended.icon, "its own portrait")
+end)

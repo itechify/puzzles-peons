@@ -37,6 +37,7 @@
     ["ember_miner", 2153, "spell_fire_flare", "Large brown kobold for the Fire branch."],
     ["rime_elemental", 13174, "spell_frost_icestorm", "White crystal ice elemental, using Lokholar the Ice Lord's display."],
     ["kobold_vermin_captain", 2152, "inv_misc_lantern_01", "Brown kobold for the Candle Guard's late step; display 2152 has no Classic NPC and no other form uses it."],
-    ["human_peasant_marshal", 1859, "inv_misc_bell_01", "Marshal McBride (NPC 197) of Northshire, for the Shire Steward's late step; no other form uses display 1859."]
+    ["human_peasant_marshal", 1859, "inv_misc_bell_01", "Marshal McBride (NPC 197) of Northshire, for the Shire Steward's late step; no other form uses display 1859."],
+    ["kobold_tunneler_breaker", 129961, "inv_hammer_19", "The current client's kobold model (creature/koboldmale) with the pale body skin, for the Tunnel Warden's late step; display 129961 has no Classic NPC, and the classic albino displays left (163, 2299) are roster creatures' and smaller than the Warden's."]
   ]
 }
