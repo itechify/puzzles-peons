@@ -233,6 +233,13 @@ local function sparkle(b, on)
   if b.haloAnim then if on then b.haloAnim:Play() else b.haloAnim:Stop() end end
 end
 
+-- #103: a short form that reads as cut off on a narrow banner ("Pilgrim's") gets a fuller one. Content keeps its own
+-- `short` (Content/Events2.lua); the banner and the panel's switch read the name through here.
+local SHORT_NAMES = { pilgrims_bounty = "Pilgrim's Bounty" }
+local function shortName(key, short)
+  return SHORT_NAMES[key] or short
+end
+
 local function updateBanner(b, info, open, width)
   local D = UI.Data
   b.info = info
@@ -242,7 +249,7 @@ local function updateBanner(b, info, open, width)
   b.band:SetWidth(math.floor(width * (width < INNER * 0.8 and 0.22 or 0.3)))
   b.icon:SetTexture(info.icon)
   if b.icon.SetDesaturated then b.icon:SetDesaturated(not info.open) end
-  local name = Theme.Paint(info.open and light(col(info, "glow")) or "dim", width < INNER * 0.8 and info.short or info.title)
+  local name = Theme.Paint(info.open and light(col(info, "glow")) or "dim", width < INNER * 0.8 and shortName(info.key, info.short) or info.title)
   local tail
   if not info.open then
     tail = Theme.Paint("dim", "opens after " .. info.gateName)
@@ -538,7 +545,7 @@ local function refreshPanel(screen, info)
   p.left:SetText(leftLine(info))
   local other = info.others and info.others[1] or nil
   if other then
-    p.other:SetLabel("Also: " .. other.short)
+    p.other:SetLabel("Also: " .. shortName(other.key, other.short))
     p.other:SetTip("Switch festival", { other.title .. " is on too. Click to see its stages." })
     p.other:Show()
   else
@@ -597,9 +604,11 @@ function HU.addEventMethods(f)
 
   -- The event the banner shows, or nil when it hides (no clock, no starter, no event today, Elwynn not cleared yet).
   -- #102: self.eventTier picks the tier the panel shows.
+  -- #103: and until the event opens (Events.GATE, Westfall): no locked banner on a new player's Home, as #81 did for the
+  -- daily. The banner arrives with the event's first open Home. info.open is the Lesser tier's gate for either tier.
   function f:EventInfo()
     local info = UI.Data.eventInfo and UI.Data.eventInfo(nil, self.eventKey, self.eventTier) or nil
-    if info and info.shown then return info end
+    if info and info.shown and info.open then return info end
     return nil
   end
 

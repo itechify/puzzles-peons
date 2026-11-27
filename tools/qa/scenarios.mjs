@@ -1166,7 +1166,13 @@ const goHome = (qa) => { qa.clickText('Dungeons'); qa.advance(200); };
 const pickerShown = (qa) => qa.lua1(`local p = ${HOME}.picker; return p ~= nil and p:IsShown()`) === true;
 // Scrolls the picker until the creature's card is on screen; returns its cell index.
 function pickerCell(qa, key) {
-  const idx = qa.lua1(`for i, o in ipairs(${HOME}.picker.list.items) do if o.key == "${key}" then return i end end return nil`);
+  const find = () => qa.lua1(`for i, o in ipairs(${HOME}.picker.list.items) do if o.key == "${key}" then return i end end return nil`);
+  let idx = find();
+  // #103: "New only" hides owned creatures; one click on it shows them all.
+  if (!idx && qa.lua1(`local p = ${HOME}.picker; return p.newOnly:IsVisible() and p.filtered == true`) === true) {
+    qa.clickRegion(`${HOME}.picker.newOnly`, 'New only (off)');
+    idx = find();
+  }
   if (!qa.check(!!idx, `the picker lists ${key}`)) return null;
   qa.lua1(`${HOME}.picker.list:ScrollTo(${idx} - 2); return 1`);
   return qa.lua1(`for i, c in ipairs(${HOME}.picker.list.cells) do if c:IsVisible() and c.option and c.option.key == "${key}" then return i end end return nil`);
@@ -1259,8 +1265,16 @@ scenario('contracts', 'Revision 2 UI on the real core: contract panel locked -> 
   qa.mustClickText('Choose a contract');
   qa.advance(100);
   qa.check(pickerShown(qa), 'the picker opens');
+  // #103: "New only" is on while new creatures remain: the list holds the unowned ones, and one click shows them all.
+  const newOnly = qa.lua1(`return #${HOME}.picker.list.items`);
+  const newCount = qa.lua1('local n = 0 for _, o in ipairs(PP_NS.Game.contractOptions(PuzzlesPeonsDB)) do if not o.owned then n = n + 1 end end return n');
+  qa.check(qa.lua1(`return ${HOME}.picker.newOnly:IsVisible() and ${HOME}.picker.newOnly.mark:IsShown()`) === true && newOnly === newCount
+    && qa.lua1(`for _, o in ipairs(${HOME}.picker.list.items) do if o.owned then return false end end return true`) === true,
+    `"New only" starts on and lists the ${newCount} new creatures (${newOnly})`);
+  qa.check(/^\d+ new of \d+\. Scroll with the mouse wheel\.$/.test(qa.lua1(`return ${HOME}.picker.note:GetText()`)), `the count line says how many are new (${qa.lua1(`return ${HOME}.picker.note:GetText()`)})`);
+  qa.clickRegion(`${HOME}.picker.newOnly`, 'New only');
   const options = qa.lua1(`return #${HOME}.picker.list.items`);
-  qa.check(options === qa.lua1('return #PP_NS.Game.contractOptions(PuzzlesPeonsDB)') && options > 9, `the picker lists every contract option (${options})`);
+  qa.check(options === qa.lua1('return #PP_NS.Game.contractOptions(PuzzlesPeonsDB)') && options > 9, `one click on New only lists every contract option (${options})`);
   qa.check(qa.lua1(`for _, o in ipairs(${HOME}.picker.list.items) do if PP_NS.Creatures[o.key].evolvedFrom then return false end end return true`) === true, 'no evolved form is offered');
   // Each visible card: tooltip with the creature's active and leader text and what the contract gives.
   const visible = qa.lua1(`local n = 0 for _, c in ipairs(${HOME}.picker.list.cells) do if c:IsVisible() then n = n + 1 end end return n`);
@@ -6724,7 +6738,7 @@ scenario('ranked', 'Revision 9 (#38), The Proving Grounds: the locked card names
   checkResults(qa, 'a ranked win');
   const scoreText = qa.lua1(`return PP_NS.Util.fmtThousands(${score})`);
   const title = plain(qa.lua1(`return ${RES}.rankedBox.title:GetText()`));
-  qa.check(title.startsWith(`Rank ${rank}, ${scoreText} points`), `the rank line names the rank and the score (${title})`);
+  qa.check(title.startsWith(`Grade ${rank}, ${scoreText} points`), `the grade line names the grade and the score (${title})`);
   qa.check(title.includes('New best'), 'and says it is a new best');
   qa.check(qa.lua1(`return ${RES}.rankedBox.letter:GetText()`) === rank, 'the badge shows the rank letter');
   qa.check(plain(qa.lua1(`return ${RES}.rankedBox.parts:GetText()`)).startsWith('Speed '), 'the four score parts are listed under it');
@@ -6740,9 +6754,11 @@ scenario('ranked', 'Revision 9 (#38), The Proving Grounds: the locked card names
   // --- The card now shows the best rank and score.
   toHome(qa);
   const state = plain(qa.lua1(`return ${cell()}.state:GetText()`));
-  // Below S the card also names the next rank's line (#52): "Best rank B: 1,812 points    A from 1,820".
-  qa.check(state === `Best rank ${rank}: ${scoreText} points` || state.startsWith(`Best rank ${rank}: ${scoreText} points    `),
-    `the card shows the best rank and score (${state})`);
+  // Below S the card also names the next grade's line (#52): "Best grade B: 1,812 points    A from 1,820".
+  // #103: a line too long for the card drops the spacing, then "points" (Home/Dungeons.lua).
+  qa.check(state === `Best grade ${rank}: ${scoreText} points` || new RegExp(`^Best grade ${rank}: ${scoreText}( points)? +[A-S] from `).test(state),
+    `the card shows the best grade and score (${state})`);
+  qa.check(qa.lua1(`local fs = ${cell()}.state; return (fs:GetStringWidth() or 0) <= (fs:GetWidth() or 0)`) === true, 'and the line fits the card');
 });
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -8276,9 +8292,9 @@ function review52Scenario(ctx, uiScale) {
     .split(',').map((s) => s.split('='));
   const [topId, topMin] = ranks[0];
   const cardState = () => plain(qa.lua1(`return ${HOME}.list.cells[${qa.homeCell('proving_grounds')}].state:GetText()`));
-  qa.check(cardState() === `Scored: rank ${topId} from ${review52Fmt(topMin)} points`, `${at}: before a scored win the card says what the top rank takes (${cardState()})`);
+  qa.check(cardState() === `Scored: grade ${topId} from ${review52Fmt(topMin)} points`, `${at}: before a scored win the card says what the top rank takes (${cardState()})`);
   const cardTip = qa.tipOf(`${HOME}.list.cells[${qa.homeCell('proving_grounds')}]`);
-  qa.check(cardTip.includes(`Ranks: ${topId} at ${review52Fmt(topMin)} points`) && /A new best score pays 1 Candle, once a week\./.test(cardTip),
+  qa.check(cardTip.includes(`Grades: ${topId} at ${review52Fmt(topMin)} points`) && /A new best score pays 1 Candle, once a week\./.test(cardTip),
     `${at}: its tooltip lists the thresholds and the weekly Candle (${cardTip.slice(0, 200)})`);
   tipInside(qa, `${at}, Proving Grounds tooltip`);
   qa.unhover();
@@ -8288,7 +8304,7 @@ function review52Scenario(ctx, uiScale) {
     p.ranked = { proving_grounds = { best = ${Number(secondMin) + 93}, bestRank = "${secondId}", claimed = { ["${secondId}"] = true } } }
     PP_NS.UI.Refresh(); return 1`);
   toHome(qa);
-  qa.check(cardState() === `Best rank ${secondId}: ${review52Fmt(Number(secondMin) + 93)} points    ${topId} from ${review52Fmt(topMin)}`,
+  qa.check(new RegExp(`^Best grade ${secondId}: ${review52Fmt(Number(secondMin) + 93)}( points)? +${topId} from ${review52Fmt(topMin)}$`).test(cardState()),
     `${at}: with a best rank the card names the next one (${cardState()})`);
   qa.check(notCut(`${HOME}.list.cells[${qa.homeCell('proving_grounds')}].state`), `${at}: and the line is not cut off`);
   qa.lua1(`PuzzlesPeonsDB.profile.ranked.proving_grounds.bestRank = "${topId}"; PP_NS.UI.Refresh(); return 1`);
@@ -12500,6 +12516,189 @@ const endgameScenario = (ctx, scale) => {
 };
 scenario('endgame99', "THE NEXT LINE AFTER THE CHAIN (#99): a new form from the bench, the week's Heroics, the tournament, a Restricted medal a saved team meets (named when it is not the active one) and the team to build, each obeyed in turn, the longest texts, and the clicks", (ctx) => endgameScenario(ctx, 1));
 scenario('endgame99Small', 'the same at UI scale 0.64', (ctx) => endgameScenario(ctx, 0.64));
+
+// ---- #103: an endgame defeat names its floor's mechanic. Each of the four endgame dungeons (main stage and Heroic, and the
+// lead-up stages that share a mechanic floor) gets its own tip on Results when the core's cause is a general one (the HP ran
+// down, poison) or a big hit that is the mechanic itself; a specific cause keeps its own tip, and a floor with no mechanic
+// keeps the stock one. The longest tips, with the unused-potion line added, fit the recap panel.
+scenario('recap103', "ENDGAME DEFEAT TIPS (#103): Zul'Farrak, Maraudon, the Sunken Temple and Blackrock Depths name their floor's mechanic on a defeat (main stages, Heroics and the lead-up stages that share a mechanic floor); specific causes keep their own tips", (ctx) => {
+  const qa = ctx.make({ seed: 10301, anim: 'minimal' });
+  qa.chooseStarter('kobold');
+  qa.lua1('PP_PROBE.setLevels(50); return 1');
+  const cause = (c, info = '{}') => `r.recap.cause = "${c}"; r.recap.causeInfo = ${info}`;
+  const at = (dungeon, floor, floors, more = '') => `r.dungeon = "${dungeon}"; r.floor = ${floor}; r.floors = ${floors}; ${more}`;
+  const big = (enemy, text) => cause('bigHit', `{ enemy = "${enemy}", text = "${text}", amount = 1500, pct = 0.6 }`);
+  const CASES = [
+    ["Zul'Farrak 4: the Mallet", at('zul_farrak', 4, 7), cause('attrition'), /^When Velratha falls, the Mallet rings and Gahz'rilla rises at once\./],
+    ["Zul'Farrak 5: the stairs", at('zul_farrak', 5, 7), cause('attrition'), /^The trolls come down the stairs in 3 waves, 2 moves apart\. .*Bly's crew wears them down, but the kills are yours\.$/],
+    ["Zul'Farrak 1: no mechanic", at('zul_farrak', 1, 7), cause('attrition'), /^Your HP ran down over the whole fight\./],
+    ["Zul'Farrak Heroic 1: Scorching Sands", at('zul_farrak', 1, 7, 'r.heroic = true'), cause('attrition'), /^On Heroic a quarter fewer Heal orbs fall\./],
+    ["Zul'Farrak 4: a big hit keeps its tip", at('zul_farrak', 4, 7), big("Gahz'rilla", 'Gahz Bite'), /^Gahz'rilla's Gahz Bite took 60% of your HP in one go\./],
+    ['the Sacred Pool stage: the Mallet', at('zul_farrak', 3, 3, 'r.stage = "sacred_pool"'), cause('attrition'), /^When Velratha falls, the Mallet rings/],
+    ['Maraudon 2: the water, Celebras ahead', at('maraudon', 2, 7), cause('attrition'), /^The water is poisoned: an orb turns to Poison after every move, and matching Poison costs HP\. Defeat Celebras to free him\./],
+    ['Maraudon 4: Celebras himself', at('maraudon', 4, 7), cause('poison', '{ amount = 600, ticks = 3 }'), /Defeat Celebras to free him\. He turns the Poison to Heal and the water runs clean\./],
+    ['Maraudon 6: the water is clean', at('maraudon', 6, 7), cause('attrition'), /^Your HP ran down over the whole fight\./],
+    ['Maraudon Heroic 2: Foul Waters before him', at('maraudon', 2, 7, 'r.heroic = true'), cause('attrition'), /^The water is poisoned, and on Heroic it stays that way after Celebras is free\. Defeat him early/],
+    ['Maraudon Heroic 6: Foul Waters after him', at('maraudon', 6, 7, 'r.heroic = true'), cause('attrition'), /^On Heroic the water stays poisoned after Celebras is free\. Match around the Poison orbs/],
+    ['Foulspore Cavern: no Celebras on the stage', at('maraudon', 3, 3, 'r.stage = "foulspore_cavern"'), cause('attrition'), /costs HP\. Match around the Poison orbs and keep matching Heal\.$/],
+    ['the Wicked Grotto: Celebras ends it', at('maraudon', 3, 3, 'r.stage = "wicked_grotto"'), cause('attrition'), /Defeat Celebras to free him\./],
+    ['Maraudon 2: a combo shield keeps its tip', at('maraudon', 2, 7), cause('comboShield', '{ enemy = "Razorlash", turns = 3, combos = 4 }'), /^Razorlash's shield stops every move/],
+    ['the Temple 1: the statues', at('sunken_temple', 1, 6), cause('attrition'), /^Light the statues in order, one match per move: Nature, then Frost, then Holy\. Atal'alarion comes with the last one/],
+    ['the Statue Circle stage', at('sunken_temple', 2, 2, 'r.stage = "statue_circle"'), cause('attrition'), /^Light the statues in order/],
+    ["the Temple 6: Hakkar's blood", at('sunken_temple', 6, 6), big('Avatar of Hakkar', 'Blood of Hakkar'), /^Every move without a Heal match adds a mark to Hakkar's blood\. At 3 marks .* at least once every 3 moves, even at full HP\./],
+    ['the Temple Heroic 6: two marks', at('sunken_temple', 6, 6, 'r.heroic = true'), cause('attrition'), /At 2 marks he strikes on top of his attacks, so match Heal at least once every 2 moves/],
+    ['the Temple 3: no mechanic', at('sunken_temple', 3, 6), cause('attrition'), /^Your HP ran down over the whole fight\./],
+    ['the Depths 2: the Ring', at('blackrock_depths', 2, 5), cause('attrition'), /^The Ring of Law draws a challenger each run/],
+    ['the Ring of Law stage', at('blackrock_depths', 2, 2, 'r.stage = "ring_of_law"'), cause('attrition'), /^The Ring of Law draws a challenger each run/],
+    ['the Depths 2: a big hit keeps its tip', at('blackrock_depths', 2, 5), big('Gorosh the Dervish', 'Whirlwind'), /^Gorosh the Dervish's Whirlwind took 60%/],
+    ['the Depths 5: Moira', at('blackrock_depths', 5, 5), big('Emperor Dagran Thaurissan', 'Ironfoe'), /^Moira steps in if Thaurissan still stands after 5 moves, and she heals him\./],
+    ['the Depths Heroic 5: Moira sooner', at('blackrock_depths', 5, 5, 'r.heroic = true'), cause('attrition'), /after 3 moves/],
+    ['the Depths Heroic 4: Incendius absorbs', at('blackrock_depths', 4, 5, 'r.heroic = true'), cause('absorb', '{ enemy = "Lord Incendius", attr = "fire", turns = 2, amount = 900 }'), /^Lord Incendius absorbs Fire damage/],
+  ];
+  for (const [where, place, why, want] of CASES) {
+    showResult(qa, `${place}; ${why}`);
+    const tip = tipLine(qa);
+    qa.check(want.test(tip.replace(/^Tip: /, '')), `${where}: ${tip}`);
+    checkResultsFit(qa, where);
+  }
+  // The longest tips with the unused potion's line: the water before Celebras, Hakkar's blood, the stairs, the Heroic water.
+  for (const [where, place] of [['the water', at('maraudon', 2, 7)], ['the blood', at('sunken_temple', 6, 6)], ['the stairs', at('zul_farrak', 5, 7)], ['the Heroic water', at('maraudon', 2, 7, 'r.heroic = true')]]) {
+    showResult(qa, `${place}; ${cause('attrition')}; r.recap.lastHit.amount = 300; r.supplies = { used = {}, returned = { "minor_healing_potion" } }`);
+    const tip = tipLine(qa);
+    qa.check(/Your unused Minor Healing Potion would have kept you standing\.$/.test(tip), `${where} with the potion line: ${tip}`);
+    checkResultsFit(qa, `${where} with the potion line`);
+  }
+  // Westfall's Heroic has the same fewer-Heal-orbs rule: the endgame tip stays with the hard dungeons.
+  showResult(qa, `${at('westfall', 3, 4, 'r.heroic = true')}; ${cause('attrition')}`);
+  qa.check(/^Tip: Your HP ran down/.test(tipLine(qa)), `a Westfall Heroic defeat keeps the stock tip (${tipLine(qa)})`);
+});
+
+// ---- #103: first-hour polish. The festival banner waits for its event to open and reads "Pilgrim's Bounty" when narrow;
+// "No helper yet" shows only before the first borrow; a Feat earned in a run waits for the Results reveal at normal speed
+// and still plays after it; "Same again" on a completed contract sets the same creature again in one click, whether the
+// reveal played out or was skipped.
+scenario('polish103', "FIRST-HOUR POLISH (#103) through the real UI: no festival banner before its event opens and \"Pilgrim's Bounty\" in full when narrow, the helper line gone after the first borrow, a Feat alert held until the Results reveal ends at normal speed, and Same again on a completed contract", (ctx) => {
+  // --- The festival banner, inside Pilgrim's Bounty (Nov 22 to 29, 2026).
+  {
+    const qa = ctx.make({ seed: 10311, anim: 'minimal', serverTime: evAt(2026, 11, 24) });
+    qa.chooseStarter('kobold');
+    const EB = `${HOME}.eventBanner`;
+    const title = () => plain(qa.lua1(`return ${EB}:IsVisible() and ${EB}.title:GetText() or ""`));
+    qa.lua1(`local p = PuzzlesPeonsDB.profile; p.tutorial.drag = true; p.tutorial.helperHint = true
+      p.dungeons.elwynn = { unlocked = true, clears = 1 }; PP_NS.Stages.markCleared(p.dungeons.elwynn, "elwynn")
+      p.dungeons.westfall = { unlocked = true, clears = 0 }; PP_PROBE.setLevels(8); return 1`);
+    toHome(qa);
+    qa.check(qa.lua1('local i = PP_NS.UI.Data.eventInfo(); return i ~= nil and i.shown and not i.open') === true, "Elwynn cleared, Westfall not: Pilgrim's Bounty is live but not open");
+    qa.check(title() === '' && qa.containing('opens after').length === 0, `no locked festival banner before Westfall (${title()})`);
+    qa.lua1(`local p = PuzzlesPeonsDB.profile; p.dungeons.westfall.clears = 1; PP_NS.Stages.markCleared(p.dungeons.westfall, "westfall")
+      p.dungeons.deadmines = { unlocked = true, clears = 0 }; return 1`);
+    toHome(qa);
+    const t = title();
+    const narrow = qa.lua1(`return ${EB}:GetWidth() < ${HOME}:GetWidth() * 0.7`) === true;
+    qa.check(t.startsWith("Pilgrim's Bounty"), `Westfall cleared: the banner arrives and reads "Pilgrim's Bounty" (${t}, ${narrow ? 'narrow' : 'full width'})`);
+    qa.check(narrow, 'it shares the top row with the daily (the narrow form)');
+    qa.check(qa.lua1(`local f = ${EB}.title; return (f:GetStringWidth() or 0) <= f:GetWidth() + 0.5`) === true, 'the name fits the narrow banner');
+    checkHomeLayout(qa, "home with the Pilgrim's Bounty banner");
+  }
+
+  // --- The helper line: there before the first borrow, gone after it.
+  {
+    const qa = ctx.make({ seed: 10312, anim: 'minimal' });
+    qa.chooseStarter('kobold');
+    qa.lua1(`local p = PuzzlesPeonsDB.profile; p.tutorial.drag = true; p.tutorial.helperHint = true
+      p.dungeons.elwynn = { unlocked = true, clears = 1 }; PP_NS.Stages.markCleared(p.dungeons.elwynn, "elwynn"); return 1`);
+    toHome(qa);
+    const line = () => plain(qa.lua1(`return ${HOME}.team.helper:GetText() or ""`));
+    qa.check(/^No helper yet\./.test(line()), `before any borrow the line says "No helper yet" (${line()})`);
+    qa.check(qa.lua1(`local D = PP_NS.UI.Data; local l = D.helperList(); return l[1] ~= nil and (D.pickHelper(l[1].norm)) == true`) === true, 'a helper is borrowed for the next run');
+    qa.check(qa.startDungeon('elwynn'), 'the run starts with it');
+    qa.check(qa.lua1('local r = PuzzlesPeonsDB.run; for _, m in ipairs(r.team) do if m.borrowed then return true end end return false') === true
+      && qa.lua1('return PuzzlesPeonsDB.profile.tutorial.helperBorrowed') === true, 'the run took the helper and the borrow is remembered');
+    qa.lua1('PP_NS.Game.abandonRun(PuzzlesPeonsDB); PP_NS.Game.ackResult(PuzzlesPeonsDB); PP_NS.UI.Show("home"); return 1');
+    toHome(qa);
+    qa.check(qa.lua1('return PP_NS.UI.Data.pickedHelper() == nil') === true && line() === '', `between runs after a borrow the line stays empty (${line()})`);
+    qa.check(qa.containing('No helper yet').length === 0, 'Home never says "No helper yet" again');
+    qa.mustClickText('Team'); qa.advance(200);
+    qa.check(qa.containing('No helper yet').length === 0, 'nor does Team');
+    qa.w.reload(); qa.open(); toHome(qa);
+    qa.check(qa.containing('No helper yet').length === 0, 'nor after a /reload');
+  }
+
+  // --- A Feat earned in the run, at normal animation speed: on a middle move and on the last floor.
+  for (const when of ['middle', 'last']) {
+    const qa = ctx.make({ seed: 10313 });
+    qa.open(); qa.esc(); qa.chooseStarter('kobold');
+    // Sample every frame: a Feat alert on screen while the Results reveal plays, and whether one showed at all. Candle toasts
+    // are off (Settings), so the first win's Candles do not fill the reveal and hide what the Feat alert does.
+    qa.lua1(`PuzzlesPeonsDB.settings.toasts = false; PP_PROBE.feat103 = { during = 0, after = 0 }; local f = CreateFrame("Frame", nil, UIParent)
+      f:SetScript("OnUpdate", function()
+        local s = PP_NS.Toasts.State(); local R = PP_PROBE.screens and PP_PROBE.screens.results
+        if s.shown and s.current and s.current.feat then
+          if PP_NS.UI.current == "results" and R and R.timeline:IsPlaying() then PP_PROBE.feat103.during = PP_PROBE.feat103.during + 1
+          else PP_PROBE.feat103.after = PP_PROBE.feat103.after + 1 end
+        end
+      end)
+      local F = PP_NS.Feats; local orig = F.observe
+      F.observe = function(p, best) if PP_PROBE.forceFeat then PP_PROBE.forceFeat = nil; p.featBestCombo = 10; return true end return orig(p, best) end
+      return 1`);
+    if (!qa.startDungeon('elwynn')) continue;
+    let forced = false;
+    const r = qa.playRun({ onTurn: (moves) => {
+      const fl = qa.lua1('local r = PuzzlesPeonsDB.run; return r and (r.floor .. "/" .. r.floors) or ""').split('/');
+      if (!forced && ((when === 'middle' && moves === 1) || (when === 'last' && fl[0] === fl[1]))) { forced = true; qa.lua1('PP_PROBE.forceFeat = true; return 1'); }
+      return null;
+    } });
+    qa.check(r.result === 'victory' && forced, `${when}: the tutorial run is won with a Feat on the ${when} ${when === 'last' ? 'floor' : 'move'}`);
+    for (let t = 0; t < 30000 && qa.lua1(`return ${RES}.timeline:IsPlaying()`); t += 100) qa.advance(100);
+    for (let t = 0; t < 12000; t += 100) qa.advance(100);
+    const seen = qa.lua1('return PP_PROBE.feat103.during .. "/" .. PP_PROBE.feat103.after').split('/').map(Number);
+    qa.check(qa.lua1('return PuzzlesPeonsDB.profile.feats.combo10') === true, `${when}: the Feat is earned`);
+    qa.check(seen[0] === 0, `${when}: no Feat alert while the reveal plays (${seen[0]} frames)`);
+    qa.check(seen[1] > 0, `${when}: the Feat alert plays after the reveal, not dropped (${seen[1]} frames)`);
+  }
+
+  // --- Same again on a completed contract: after the reveal plays out, and after it is skipped.
+  {
+    const qa = ctx.make({ seed: 10314, anim: 'minimal' });
+    qa.chooseStarter('kobold');
+    setupTeam(qa, ['kobold_geomancer', 'kobold_tunneler', 'kobold_vermin', 'kobold_laborer', 'murloc_forager'], 15,
+      'p.dungeons.westfall.clears = 1; p.tutorial.helperHint = true');
+    goHome(qa);
+    const again = `${RES}.contract.again`;
+    for (const how of ['watched', 'skipped']) {
+      qa.lua1('local ok = PP_NS.Game.setContract(PuzzlesPeonsDB, "kobold_miner"); local c = PuzzlesPeonsDB.profile.contract; c.progress = c.need - 1; return 1');
+      goHome(qa);
+      qa.startDungeon('elwynn');
+      const r = qa.playRun({ stats: ctx.stats });
+      qa.check(r.result === 'victory', `${how}: Elwynn won (${r.result})`);
+      if (how === 'watched') {
+        for (let t = 0; t < 30000 && qa.lua1(`return ${RES}.timeline:IsPlaying()`); t += 100) qa.advance(100);
+      } else {
+        qa.lua1(`${RES}.timeline:Finish(); return 1`); qa.advance(50);
+      }
+      qa.unhover();
+      qa.check(qa.lua1('return PuzzlesPeonsDB.profile.contract == nil') === true, `${how}: the contract completed and is cleared`);
+      qa.check(qa.lua1(`return ${again}:IsVisible() and not ${RES}.contract.bar:IsVisible()`) === true, `${how}: Same again takes the bar's place on the completed line`);
+      const tip = qa.tipOf(again);
+      qa.check(/Make Kobold Miner your next contract: \d+ victories\./.test(tip) && /Owned/.test(tip), `${how}: its tooltip says what the next one gives (${tip})`);
+      qa.clickRegion(again, 'Same again');
+      const c = qa.lua1('local c = PuzzlesPeonsDB.profile.contract; return c and (c.key .. ":" .. c.progress .. "/" .. c.need) or "none"');
+      qa.check(/^kobold_miner:0\/\d+$/.test(c), `${how}: one click makes the same creature the next contract (${c})`);
+      qa.check(/^Contract set: /.test(plain(qa.lua1(`return ${RES}.contract.text:GetText()`))) && !qa.lua1(`return ${again}:IsVisible()`), `${how}: the line says so and the button goes`);
+      qa.leaveResults('Continue');
+      qa.check(qa.exact('Choose a contract').length === 0 && qa.lua1(`return ${HOME}.contract.bar.text:GetText()`) === `0 / ${c.split('/')[1]} victories`, `${how}: Home shows the new contract at 0`);
+    }
+    // A contract already set elsewhere: no Same again (it would replace that one).
+    qa.lua1('local c = PuzzlesPeonsDB.profile.contract; c.progress = c.need - 1; return 1');
+    qa.startDungeon('elwynn');
+    qa.playRun({ stats: ctx.stats });
+    qa.lua1('PP_NS.Game.setContract(PuzzlesPeonsDB, "timber_wolf"); PP_NS.UI.Show("home"); PP_NS.UI.Show("results"); return 1');
+    qa.advance(200);
+    qa.lua1(`${RES}.timeline:Finish(); return 1`); qa.advance(50);
+    qa.check(qa.screen() === 'results' && qa.lua1(`return ${RES}.contract:IsVisible()`) === true, 'the completed line shows again');
+    qa.check(qa.lua1(`return ${again}:IsVisible()`) === false, 'with a new contract already set, no Same again');
+  }
+});
 
 const finish = () => {
   console.log('\n== coverage (presented in full / committed)');

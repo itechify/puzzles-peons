@@ -112,7 +112,7 @@ local function rewardLines(def, key, face)
   -- A ranked dungeon: every threshold, and what a new best pays (#52).
   local thresholds = D.rankThresholds(key)
   if thresholds ~= "" and not face then
-    lines[#lines + 1] = { "Ranks: " .. thresholds .. ".", "text" }
+    lines[#lines + 1] = { "Grades: " .. thresholds .. ".", "text" }
     local candle = D.rankCandleLine()
     if candle then lines[#lines + 1] = { candle, "gold" } end
   end
@@ -668,14 +668,25 @@ local function updateRow(row, def)
     -- A score-ranked dungeon (Revision 9) shows its best rank and score instead of the best turn count.
     local ranked = D.ranked(key)
     if ranked and ranked.bestRank and ranked.best then
-      -- The rank to beat stands beside the best one (#52): "Best rank A: 1,693 points    S from 1,700".
+      -- The grade to beat stands beside the best one (#52): "Best grade A: 1,693 points    S from 1,700". #103: "grade",
+      -- the tournament's word, was "rank".
       local nextRank = D.rankNext(key)
-      text = "Best rank " .. ranked.bestRank .. ": " .. fmt(ranked.best) .. " points"
+      local best = "Best grade " .. ranked.bestRank .. ": " .. fmt(ranked.best)
+      local tries = { best .. " points" }
       if nextRank then
-        text = text .. Theme.Paint("goldBright", "    " .. nextRank.id .. " from " .. fmt(nextRank.min))
+        -- #103: "grade" is a letter longer than "rank": the first wording that fits the card (closer, then no "points").
+        local aim = nextRank.id .. " from " .. fmt(nextRank.min)
+        tries = { best .. " points" .. Theme.Paint("goldBright", "    " .. aim),
+          best .. " points" .. Theme.Paint("goldBright", "  " .. aim), best .. Theme.Paint("goldBright", "    " .. aim) }
       end
-    elseif state.best then text = text .. "    Best: " .. fmtInt(state.best) .. " turns" end
-    row.state:SetText(text)
+      for i = 1, #tries do
+        row.state:SetText(tries[i])
+        if (row.state:GetStringWidth() or 0) <= (row.state:GetWidth() or 0) then break end
+      end
+    else
+      if state.best then text = text .. "    Best: " .. fmtInt(state.best) .. " turns" end
+      row.state:SetText(text)
+    end
     Theme.SetColor(row.state, "good")
   else
     -- The trophy's icon stands for it here; the tooltip names it.
@@ -685,7 +696,7 @@ local function updateRow(row, def)
       row.state:SetText("|T" .. D.itemIcon(trophy) .. ":13:13|t First clear: trophy + bonus")
     elseif topRank then
       -- A ranked dungeon says what the top rank takes before the first scored win.
-      row.state:SetText("Scored: rank " .. topRank.id .. " from " .. fmt(topRank.min) .. " points")
+      row.state:SetText("Scored: grade " .. topRank.id .. " from " .. fmt(topRank.min) .. " points")
     else
       row.state:SetText("First clear pays a bonus")
     end
