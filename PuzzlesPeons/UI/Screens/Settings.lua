@@ -183,10 +183,31 @@ local function create(parent)
   })
   f.restart:SetPoint("TOPRIGHT", -PAD, -70)
 
-  -- #81: the "While you were away" page, shown once after an update, stays reachable here, in the footer row.
-  -- Since #118 removed the move time row there is about 52 px free below the footer.
+  -- The footer (version and /pp), then a row of three: How to play, Report a problem and What's new. #118 freed the
+  -- height for the row. How to play and the report are other 1.0 tickets: each button stays greyed out until its screen
+  -- or panel exists (Refresh checks).
+  f.footer = W.TextBlock(f, "small", INNER, 26, "dim")
+  f.footer:SetPoint("TOPLEFT", G, y - 2)
+  f.footer:SetJustifyH("LEFT")
+
+  local BTN_W = math.floor((INNER - G * 2) / 3)
+  local rowY = y - 2 - 26 - 6
+  f.howTo = W.Button(f, {
+    text = "How to play", width = BTN_W, height = 24, font = "small",
+    tooltip = "How to play", tooltipBody = "The rules of a run and what each screen is for.",
+    onClick = function() UI.Show("help") end,
+  })
+  f.howTo:SetPoint("TOPLEFT", G, rowY)
+  f.report = W.Button(f, {
+    text = "Report a problem", width = BTN_W, height = 24, font = "small",
+    tooltip = "Report a problem", tooltipBody = "Shows your game version and any recent errors as text you can copy and send.",
+    onClick = function() if ns.ReportUI and ns.ReportUI.Show then ns.ReportUI.Show() end end,
+  })
+  f.report:SetPoint("LEFT", f.howTo, "RIGHT", G, 0)
+
+  -- #81: the "While you were away" page, shown once after an update, stays reachable here.
   f.away = W.Button(f, {
-    text = "What's new", width = 110, height = 24, font = "small",
+    text = "What's new", width = BTN_W, height = 24, font = "small",
     tooltip = "What's new", tooltipBody = "Opens the While you were away page: new dungeons, stages to win and the systems you have not tried.",
     onClick = function()
       UI.Show("home")
@@ -197,10 +218,7 @@ local function create(parent)
     end,
   })
 
-  f.footer = W.TextBlock(f, "small", INNER - 110 - 8, 26, "dim")
-  f.footer:SetPoint("TOPLEFT", G, y - 2)
-  f.footer:SetJustifyH("LEFT")
-  f.away:SetPoint("TOPRIGHT", f, "TOPLEFT", G + INNER, y - 3)
+  f.away:SetPoint("LEFT", f.report, "RIGHT", G, 0)
 
   function f:AskAbandon()
     local D = UI.Data
@@ -285,9 +303,13 @@ local function create(parent)
       self.abandon:SetOn(false, D.reason("noRun"))
     end
 
+    local help = ns.Screens.help
+    self.howTo:SetOn(help ~= nil and type(help.create) == "function", "How to play is not in this version yet.")
+    self.report:SetOn(ns.ReportUI ~= nil and type(ns.ReportUI.Show) == "function", "The problem report is not in this version yet.")
+
     local version = addonVersion()
     self.footer:SetText("Puzzles & Peons" .. (version and (" " .. version) or "") ..
-      "\n/pp or /peons opens and closes this window.")
+      "\n/pp, /peons or a key binding opens and closes this window.")
   end
 
   return f
