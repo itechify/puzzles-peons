@@ -4681,6 +4681,99 @@ and Kobold 4's 31.78, 37.63 and 40.55.
   A one-time repair in `Core/Save.lua` that grants the Scepter to a profile with a Maraudon clear and none in its bag would
   close it. That file is outside this ticket.
 
+### #107: measured, not shipped (wave 11)
+
+Review 2 found that the stretch from Uldaman's first clear to the Depths' is two stages on repeat: Zul'Farrak's main stage
+and the Scarlet Cathedral. #107 measured fixes for it on top of wave 11's first phase (bfdb996). None passed the ticket's
+rules, so the game is unchanged. The measured trees are the commits "#107 (a)", "#107 (b)" and "#107 (a')" on the wave 11
+phase 2 branch (bd898c8, da1ca32 and a7ade4c before any squash).
+
+**(a) The rotation** ("#107 (a)").
+- The replay goal offered every cleared stage within 15% of the best XP a minute and named the one played least today,
+  ties to the best.
+- The first win of the day in each dungeon (not a first clear) paid 25% more creature XP and no Candles. A dungeon with no
+  win today counted that 25% toward the band, so an older dungeon got one visit a day. The best stage's plain XP a minute
+  set the bar.
+- A dungeon's Heroic joined while its weekly Candle was still to win and it had not been played that day. Today's daily
+  joined until it was won that day; in the endgame it never pays enough.
+- Today's plays and wins lived in an optional `profile.replayDay`, repaired on load. The economy model played the
+  rotation's pick.
+- **It opened only once Uldaman's main stage was cleared, which narrows the ticket.** Before that, the line named the one
+  best stage and no win paid the bonus. In 3-run pilots with the rotation open from the start, Uldaman came earlier in all
+  9 runs, by up to 2.5 h and with no bonus too. Those pilots also had the Heroic and daily joins before Uldaman, so which
+  part moved it is not known. With the gate, every run's lines up to its baseline Uldaman clear are byte-identical, 36 of 36
+  in every variant.
+
+**(a') The rotation with a bonus that cannot speed the climb** ("#107 (a')", measured after (a) and (b)).
+- (a) broke the brief's own rule for the bonus, "it must not speed the chain". After Uldaman its bonus was 10% of all
+  creature XP, and only 17% of it paid for a visit to another dungeon. The rest landed on runs the model plays anyway: 37%
+  on its weekly Heroics, and most of the remainder on the best stage's own dungeon and the daily.
+- In (a') the bonus pays only on a visit: a replay of a cleared stage in a dungeon other than the best stage's. It is cut
+  so the visit's XP a minute (the line's estimate) is no more than the best stage's, and a visit's score toward the band is
+  capped the same way.
+- The Heroic and daily joins are off. Inside the window a rotation Heroic lost 40 of its 116 runs in (a), against the
+  replay goal's near-certain win.
+
+**(b) The XP reshuffle** ("#107 (b)", on top of (a)).
+- Each of Zul'Farrak's and Maraudon's lead-up stages gained the same replay XP (bossXp): 625 and 325. The main stage lost
+  the sum. That is the smallest move that puts each lead-up at 85% of its own main stage's XP a minute.
+- Zul'Farrak's main stage fell from 213 XP a turn to 135, and Maraudon's from 156 to 116.
+- **It is not replay XP only.** The main stages' floorXp fell (Zul'Farrak 560 to 300, Maraudon 410 to 260), which also
+  lowers the XP of a lost run, and a Heroic pays 1.5 times the main stage. Maraudon's first clears kept their totals stage
+  by stage. Zul'Farrak's lead-up first clears rose by 165 to 205 XP each, since a first clear cannot pay less than the new
+  replay, and its main stage's first clear fell by 555, so the dungeon's first clears keep their total.
+- A same-total move cannot bring a dungeon's lead-ups into the band. A rotation over a dungeon's stages pays their pooled XP
+  a minute, which the move does not change (Zul'Farrak's is about 108). With the Cathedral still paying 157, the farm from
+  level 43 went back to the Scarlet wings.
+
+**Hours** (the economy model, `45x1`, 3 squads, seeds 1 to 4, 3 draw streams: 36 runs each).
+- The Cathedral, the Downs and Uldaman are identical to the base in every variant.
+- Each cell is the median [range] of the first clear in play hours, then the runs in band out of 12. In (a'), Kobold 1's
+  +10 stream never cleared Maraudon in 45 hours: Kobold's Maraudon, Temple and Depths there are over 11 runs.
+
+| Squad | Milestone (target) | Base | (a) | (a)+(b) | (a') |
+|---|---|---|---|---|---|
+| Kobold | Zul'Farrak (20 to 24) | 23.25 [20.82..28.85] 9 | 22.81 [20.38..26.87] 10 | 22.81 [20.37..26.87] 10 | 23.23 [20.36..29.04] 10 |
+| Kobold | Maraudon (24 to 28) | 28.20 [24.49..36.18] 5 | 26.54 [23.69..31.81] 5 | 26.59 [23.77..40.33] 9 | 26.92 [23.97..29.72] 6 |
+| Kobold | Temple (28 to 32) | 31.90 [28.42..38.97] 7 | 31.03 [27.26..36.80] 8 | 30.85 [27.52..40.55] 7 | 31.98 [28.45..35.96] 6 |
+| Kobold | Depths (32 to 36) | 36.24 [31.09..41.80] 4 | 34.69 [30.28..39.49] 8 | 36.09 [30.71..41.63] 4 | 35.91 [32.27..39.37] 6 |
+| Murloc | Zul'Farrak | 20.79 [18.32..23.08] 8 | 20.25 [17.43..23.01] 7 | 20.28 [17.43..23.01] 7 | 20.61 [17.87..22.95] 8 |
+| Murloc | Maraudon | 23.95 [20.89..29.51] 5 | 23.52 [20.70..27.53] 4 | 23.69 [20.59..29.39] 4 | 23.98 [21.04..28.56] 5 |
+| Murloc | Temple | 28.12 [23.89..32.92] 5 | 27.56 [23.69..31.48] 6 | 28.57 [24.43..32.52] 6 | 28.36 [24.11..32.38] 6 |
+| Murloc | Depths | 31.34 [28.04..36.31] 4 | 30.20 [25.81..34.75] 2 | 30.92 [28.25..36.70] 3 | 31.45 [28.67..35.52] 6 |
+| Peon | Zul'Farrak | 21.30 [18.17..23.87] 10 | 20.95 [18.35..22.46] 8 | 20.60 [18.36..22.78] 8 | 20.81 [18.52..22.82] 8 |
+| Peon | Maraudon | 25.39 [22.58..29.04] 7 | 25.05 [22.08..26.17] 8 | 24.86 [21.73..27.55] 8 | 25.08 [22.32..27.62] 8 |
+| Peon | Temple | 29.31 [25.96..32.27] 7 | 27.93 [25.31..29.87] 6 | 28.89 [25.24..30.13] 7 | 28.29 [25.20..30.30] 7 |
+| Peon | Depths | 32.63 [27.90..36.36] 7 | 31.02 [28.32..33.57] 3 | 31.69 [27.79..34.50] 5 | 31.95 [27.94..34.23] 6 |
+
+| All 36 runs | Base | (a) | (a)+(b) | (a') |
+|---|---|---|---|---|
+| Depths reached | 36 | 36 | 36 | 35 |
+| Depths range | 27.90 to 41.80 (13.90 h) | 25.81 to 39.49 (13.68 h) | 27.79 to 41.63 (13.84 h) | 27.94 to over 45 |
+| Depths IQR (35 or 36 runs) | 4.72 h | 3.66 h | 4.93 h | 4.64 h |
+| Depths clears earlier than the base | | 33, median -1.57 h | 24, median -0.43 h | 22 of 35, median -0.46 h |
+| In band: Zul'Farrak, Maraudon, Temple, Depths | 27, 17, 19, 15 (78) | 25, 17, 20, 13 (75) | 25, 21, 20, 12 (78) | 26, 19, 19, 18 (82) |
+| Replays, Uldaman to Depths: share of play time | 77.2% | 75.9% | 77.1% | 77.3% |
+| Replay hours a run (median) | 11.78 | 10.38 | 11.44 | 11.49 |
+| Stages that make 80% of the replays | 2 | 4 | 6 | 4 |
+| Largest replay shares | Zul'Farrak 59%, Cathedral 41% | Zul'Farrak 48%, Cathedral 15%, Armory 12%, Downs 8% | Cathedral 21%, Downs 17%, Armory 16%, Zul'Farrak 13% | Zul'Farrak 48%, Cathedral 16%, Armory 12%, Downs 8% |
+| Replays lost in that stretch | 460 | 356 | 457 | 420 |
+
+**Why none ships.**
+- **(a) is mostly a shift.** Thirty-three of 36 Depths clears came earlier, by a median of 1.6 h. The range and the IQR
+  narrowed, but the endgame's in-band count fell from 78 to 75, and the Depths' from 15 to 13. The early squads (Murloc and
+  Peon) left the band, and Kobold entered it.
+- **(a)+(b) slows the farm again without narrowing it.** The IQR widened to 4.93 h and the count stayed at 78. The
+  rotation's share went to the Cathedral, the Downs and the Armory: wings from ten levels before, the opposite of (b)'s goal.
+- **(a') is the closest, and fails on its slowest run.** It is not a shift (median -0.46 h over the 35), the in-band count rose to 82
+  and the Depths' to 18, and the IQR narrowed a little. But Kobold 1 on its +10 stream, the base's slowest run (Depths at
+  41.80), never cleared Maraudon in 45 hours: it lost the main stage 9 times from hour 33.4. So the spread widened where it
+  matters most. With 35 runs the IQR gain (0.08 h) is far inside the runs' scatter.
+- **What a next try could start from.** (a') with the gate at Uldaman keeps every hour through Uldaman as it is and does
+  not shift the endgame. Its weak point is the weak team that loses a main stage again and again. That team may need the
+  catch-up for a trailing member that #105 deferred more than a different farm. A reshuffle that keeps the farm in the
+  dungeon the player is in would also have to lower the Scarlet wings' replay XP, which slows the whole late chain.
+
 ## Review 2: the Tunnel Breaker
 
 The Kobold squad won the endgame too often: at 300 runs (`DIAG=1 PAR=6 bash tools/sim/par.sh 300 160 "<rows>"`, the
