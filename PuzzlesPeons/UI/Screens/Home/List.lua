@@ -154,25 +154,37 @@ local function createList(screen)
 end
 
 -- The card the list should open on: the dungeon the "Next:" line names (a dungeon to clear, a medal to
--- earn), else the first open dungeon not cleared yet. P&D opens on its newest content; here the newest
--- card is often locked or long done, so the list opens on the player's next step. With nothing to point
--- at (everything open is cleared) it returns nil: the list opens at the top, the easiest dungeon, and then
--- stays where the player leaves it. Returns the key and its index.
+-- earn), else the frontier: the furthest open chain dungeon not cleared yet. P&D opens on its newest
+-- content; here the newest card is often locked or long done, so the list opens on the player's next step.
+-- #100: the furthest, not the first: an update that inserts a dungeon early in the chain (Ragefire Chasm,
+-- the Stockade) left a veteran's Home opening on Elwynn, Westfall and Ragefire instead of where they play.
+-- Zones and the scored dungeon are not the chain: with the chain's open dungeons all cleared, the first open
+-- card not cleared (as before #100). With nothing to point at (everything open is cleared) it returns nil:
+-- the list opens at the top, the easiest dungeon, and then stays where the player leaves it. Returns the key
+-- and its index.
 local function focusTarget(screen)
   local D = UI.Data
   local items = screen.list.items
   local goal = screen.goal
   local want = goal and (goal.kind == "dungeon" or goal.kind == "medal") and goal.target or nil
-  local first
+  local chain = {}
+  for _, def in ipairs(D.dungeons()) do
+    if not def.ranked then chain[D.dungeonKey(def) or ""] = true end
+  end
+  local frontier, first
   for i = 1, #items do
     local key = D.dungeonKey(items[i])
     if key and key == want then return key, i end
-    if key and not first then
+    if key and (chain[key] or not first) then
       local state = D.dungeonState(key)
-      if state.unlocked and state.clears == 0 then first = i end
+      if state.unlocked and state.clears == 0 then
+        if chain[key] then frontier = i end
+        first = first or i
+      end
     end
   end
-  if first then return D.dungeonKey(items[first]), first end
+  local at = frontier or first
+  if at then return D.dungeonKey(items[at]), at end
   return nil   -- nothing new to point at: the list opens at the top, then stays where the player leaves it
 end
 
