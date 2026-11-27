@@ -217,8 +217,9 @@ when it applies to the save:
   "New dungeons" line. Show points at the first open one (else the first locked one).
 - The Ranking Tournament, until the save has a score (a best, last week's result or a win). Open goes to its panel.
   While it is locked the line names its gate and has no button.
-- The holidays: how many a year (`#ns.EventOrder`, nine) and the one live now, whose Open goes to its panel; on a date
-  with none live, the next one and how many days away; with no clock, the count alone. It replaces the old event line.
+- The holidays: how many a year (`#ns.EventOrder`, nine) and the one live now by its full title ("On now: Feast of
+  Winter Veil."), whose Open goes to its panel; on a date with none live, the next one and how many days away ("Next:
+  Lunar Festival, in 28 days."); with no clock, the count alone. It replaces the old event line.
 
 The caps line keeps its own id (`Onboarding.CAPS_AWAY`, wave 8): a save that never saw the wave 8 page (the first review's
 v8 veteran) still leads with it, once. The page that tells it marks `caps_wave10` (Settings' What's new keeps it) and

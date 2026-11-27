@@ -4,10 +4,10 @@ local T, ns = ...
 -- the holidays (the one live now, else the next). The wave 8 caps line still reaches a save that never saw its page, once.
 local Game, O = ns.Game, ns.Onboarding
 
--- 2026-11-24 18:00 UTC (onboarding_test's clock), and the review's two dates at the same hour.
+-- 2026-11-29 18:00 UTC (onboarding_test's clock), and the review's two dates at the same hour.
 local NOW = { now = 1795975200, resetHour = 15 }
-local VEIL = { now = 1795975200 + 28 * 86400, resetHour = 15 }  -- 2026-12-22: Winter Veil
-local PLAIN = { now = 1795975200 + 45 * 86400, resetHour = 15 } -- 2027-01-08: no holiday, the Lunar Festival next (Jan 31)
+local VEIL = { now = 1797962400, resetHour = 15 }  -- 2026-12-22: Winter Veil
+local PLAIN = { now = 1799431200, resetHour = 15 } -- 2027-01-08: no holiday, the Lunar Festival next (Feb 5)
 
 local function newDb()
   local db = Game.init(nil)
@@ -60,7 +60,7 @@ T.test("#100 away: the wave 9 veteran hears about the endgame, the tournament an
   T.eq(by.tournament.action, "tournament")
   local n = #ns.EventOrder
   T.eq(n, 9)
-  T.eq(by.holidays.text, "9 holidays a year, each with stages. Feast of Winter Veil is on now.")
+  T.eq(by.holidays.text, "9 holidays a year, each with stages. On now: Feast of Winter Veil.")
   T.eq({ by.holidays.action, by.holidays.target }, { "event", "winter_veil" })
   -- Zul'Farrak is on the endgame line, not the generic one.
   T.ok(not (by.dungeons and by.dungeons.text:find("Zul'Farrak", 1, true)), "no Zul'Farrak on the dungeons line")
@@ -73,7 +73,7 @@ end)
 T.test("#100 away: on a date with no holiday the line names the next one; with no clock it still says something", function()
   local db = wave9Save()
   local by = lines(db, PLAIN)
-  T.eq(by.holidays.text, "9 holidays a year, each with stages. Lunar Festival is in 23 days.")
+  T.eq(by.holidays.text, "9 holidays a year, each with stages. Next: Lunar Festival, in 28 days.")
   T.eq(by.holidays.action, nil, "nothing to open yet")
   local nolock = lines(db, nil)
   T.eq(nolock.holidays.text, "9 holidays a year, each with its own stages.")

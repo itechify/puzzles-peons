@@ -781,6 +781,7 @@ for (const ver of todo) {
   const cases = ver.cases ? ver.cases.filter((c) => !flags.case || c === flags.case)
     : ver.v === 11 && !flags.case ? [...CASES, 'kraul'] : CASES;
   for (const kind of cases) {
+    if (kind === 'uldaman' && !ver.cases) continue; // #100: only the versions that list it (v13u)
     if (kind === 'uldaman') { // #100
       try { reports.push(runUldaman(ver, dir)); } catch (e) {
         console.log(`  FAIL [${nameOf(ver)}/${kind}] ${e.stack}`);
