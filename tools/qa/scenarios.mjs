@@ -6718,7 +6718,7 @@ scenario('ranked', 'Revision 9 (#38), The Proving Grounds: the locked card names
   checkResults(qa, 'a ranked win');
   const scoreText = qa.lua1(`return PP_NS.Util.fmtThousands(${score})`);
   const title = plain(qa.lua1(`return ${RES}.rankedBox.title:GetText()`));
-  qa.check(title.startsWith(`Rank ${rank}, ${scoreText} points`), `the rank line names the rank and the score (${title})`);
+  qa.check(title.startsWith(`Grade ${rank}, ${scoreText} points`), `the grade line names the grade and the score (${title})`);
   qa.check(title.includes('New best'), 'and says it is a new best');
   qa.check(qa.lua1(`return ${RES}.rankedBox.letter:GetText()`) === rank, 'the badge shows the rank letter');
   qa.check(plain(qa.lua1(`return ${RES}.rankedBox.parts:GetText()`)).startsWith('Speed '), 'the four score parts are listed under it');
@@ -6734,9 +6734,11 @@ scenario('ranked', 'Revision 9 (#38), The Proving Grounds: the locked card names
   // --- The card now shows the best rank and score.
   toHome(qa);
   const state = plain(qa.lua1(`return ${cell()}.state:GetText()`));
-  // Below S the card also names the next rank's line (#52): "Best rank B: 1,812 points    A from 1,820".
-  qa.check(state === `Best rank ${rank}: ${scoreText} points` || state.startsWith(`Best rank ${rank}: ${scoreText} points    `),
-    `the card shows the best rank and score (${state})`);
+  // Below S the card also names the next grade's line (#52): "Best grade B: 1,812 points    A from 1,820".
+  // #103: a line too long for the card drops the spacing, then "points" (Home/Dungeons.lua).
+  qa.check(state === `Best grade ${rank}: ${scoreText} points` || new RegExp(`^Best grade ${rank}: ${scoreText}( points)? +[A-S] from `).test(state),
+    `the card shows the best grade and score (${state})`);
+  qa.check(qa.lua1(`local fs = ${cell()}.state; return (fs:GetStringWidth() or 0) <= (fs:GetWidth() or 0)`) === true, 'and the line fits the card');
 });
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -8270,9 +8272,9 @@ function review52Scenario(ctx, uiScale) {
     .split(',').map((s) => s.split('='));
   const [topId, topMin] = ranks[0];
   const cardState = () => plain(qa.lua1(`return ${HOME}.list.cells[${qa.homeCell('proving_grounds')}].state:GetText()`));
-  qa.check(cardState() === `Scored: rank ${topId} from ${review52Fmt(topMin)} points`, `${at}: before a scored win the card says what the top rank takes (${cardState()})`);
+  qa.check(cardState() === `Scored: grade ${topId} from ${review52Fmt(topMin)} points`, `${at}: before a scored win the card says what the top rank takes (${cardState()})`);
   const cardTip = qa.tipOf(`${HOME}.list.cells[${qa.homeCell('proving_grounds')}]`);
-  qa.check(cardTip.includes(`Ranks: ${topId} at ${review52Fmt(topMin)} points`) && /A new best score pays 1 Candle, once a week\./.test(cardTip),
+  qa.check(cardTip.includes(`Grades: ${topId} at ${review52Fmt(topMin)} points`) && /A new best score pays 1 Candle, once a week\./.test(cardTip),
     `${at}: its tooltip lists the thresholds and the weekly Candle (${cardTip.slice(0, 200)})`);
   tipInside(qa, `${at}, Proving Grounds tooltip`);
   qa.unhover();
@@ -8282,7 +8284,7 @@ function review52Scenario(ctx, uiScale) {
     p.ranked = { proving_grounds = { best = ${Number(secondMin) + 93}, bestRank = "${secondId}", claimed = { ["${secondId}"] = true } } }
     PP_NS.UI.Refresh(); return 1`);
   toHome(qa);
-  qa.check(cardState() === `Best rank ${secondId}: ${review52Fmt(Number(secondMin) + 93)} points    ${topId} from ${review52Fmt(topMin)}`,
+  qa.check(new RegExp(`^Best grade ${secondId}: ${review52Fmt(Number(secondMin) + 93)}( points)? +${topId} from ${review52Fmt(topMin)}$`).test(cardState()),
     `${at}: with a best rank the card names the next one (${cardState()})`);
   qa.check(notCut(`${HOME}.list.cells[${qa.homeCell('proving_grounds')}].state`), `${at}: and the line is not cut off`);
   qa.lua1(`PuzzlesPeonsDB.profile.ranked.proving_grounds.bestRank = "${topId}"; PP_NS.UI.Refresh(); return 1`);

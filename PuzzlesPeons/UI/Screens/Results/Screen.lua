@@ -49,7 +49,8 @@ local createRecruit = RU.createRecruit
 local RANK_COLOR = { S = "goldBright", A = "gold", B = "good", C = "text" }
 local function rankTitle(rk)
   if rk.tournament then return UI.Data.tournamentResultTitle(rk, Theme.Paint) end -- #93
-  local text = "Rank " .. rk.rank .. ", " .. fmt(rk.score) .. " points"
+  -- #103: "Grade", as the tournament says (it was "Rank").
+  local text = "Grade " .. rk.rank .. ", " .. fmt(rk.score) .. " points"
   if rk.best then text = text .. Theme.Paint("good", "  New best") end
   return text
 end
@@ -290,8 +291,8 @@ local function create(parent)
       "Combos: " .. fmt(R.COMBO_PER_COMBO) .. " points per combo in your best move, up to " .. fmt(R.COMBO_CAP) .. ".",
       "Damage: 1 point per " .. fmt(R.DAMAGE_PER_POINT) .. " damage dealt, up to " .. fmt(R.DAMAGE_CAP) .. " points.",
       "HP left: up to " .. fmt(R.HP_POINTS) .. " points at full HP.",
-      { "Ranks: " .. (self.thresholdText or "") .. ".", "dim" },
-      { "Each rank pays its gold once, the first run that earns it.", "gold" },
+      { "Grades: " .. (self.thresholdText or "") .. ".", "dim" }, -- #103
+      { "Each grade pays its gold once, the first run that earns it.", "gold" },
     }
     -- #93: a tournament score: grades, and prizes paid once a week.
     if rk.tournament then
@@ -299,7 +300,7 @@ local function create(parent)
       lines[6] = { "Each grade pays its prize once a week. Your best score of the week goes on your board.", "gold" }
       return "Tournament score", lines
     end
-    return "Score rank", lines
+    return "Score grade", lines
   end)
   ranked:Hide()
 
@@ -844,9 +845,9 @@ local function create(parent)
       news[#news + 1] = { icon = res.eventGift.icon, text = res.eventGift.text, color = "goldBright" }
     end
     if rk and rk.firstRank and rk.gold > 0 then
-      news[#news + 1] = { icon = Theme.Icon("gold"), text = "Rank " .. rk.rank .. " reward: +" .. fmt(rk.gold) .. " gold", color = "gold" }
+      news[#news + 1] = { icon = Theme.Icon("gold"), text = "Grade " .. rk.rank .. " reward: +" .. fmt(rk.gold) .. " gold", color = "gold" } -- #103
     elseif rk and not rk.firstRank then
-      news[#news + 1] = { icon = Theme.Icon("gold"), text = "Rank " .. rk.rank .. " reward: already collected", color = "dim" }
+      news[#news + 1] = { icon = Theme.Icon("gold"), text = "Grade " .. rk.rank .. " reward: already collected", color = "dim" }
     end
     -- #93: a tournament win's board place and grade prizes, or why a tournament run was not scored.
     if rk and rk.tournament then
