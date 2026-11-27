@@ -5843,7 +5843,8 @@ scenario('candles', 'Candles (#42) through the real UI and emulated world events
   qa.check(qa.screen() === 'results' && candleHeader(qa) === String(candles(qa)), `the results screen's header shows the new balance (${candleHeader(qa)})`);
   qa.advance(1500);
   toast = candleToast(qa);
-  qa.check(toast.shown && toast.title === `+${runCandles} Candles` && /^From \d rewards$/.test(toast.text), `one toast for the run's Candles (${JSON.stringify(toast)})`);
+  // UI pass (#111): Results lists the run's Candles, so no toast repeats them.
+  qa.check(!toast.shown, `no Candle toast on Results: its own lines list the run's Candles (${JSON.stringify(toast)})`);
   const after = candles(qa);
   qa.reload(cov); qa.open();
   qa.check(candles(qa) === after && qa.screen() === 'results', 'a /reload on the results screen pays nothing more');
