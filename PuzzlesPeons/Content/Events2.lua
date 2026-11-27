@@ -42,7 +42,7 @@ local defs = {
     prize = "Chocolates",
     recruit = "peddlefeet",
     gift = { name = "Box of Chocolates", icon = I .. "INV_ValentinesBoxOfChocolates01",
-      line = "Every win: chocolates with gold, an essence or an Idol.",
+      line = "Every win: chocolates with gold, a material or an Idol.",
       rolls = { { w = 5, gold = 140 }, { w = 2, item = "essence" }, { w = 1, item = "idol_of_awakening" } } },
   },
   noblegarden = {
@@ -63,7 +63,7 @@ local defs = {
     prize = "Orphan treats",
     recruit = "mechanical_squirrel",
     gift = { name = "Orphan's Treat", icon = I .. "INV_Misc_Gift_01",
-      line = "Every win: a treat with gold, an essence or an Idol.",
+      line = "Every win: a treat with gold, a material or an Idol.",
       rolls = { { w = 5, gold = 100 }, { w = 2, item = "essence" }, { w = 1, item = "idol_of_awakening" } } },
   },
   midsummer = {
@@ -75,7 +75,7 @@ local defs = {
     prize = "Burning blossoms",
     recruit = "festival_flamekeeper",
     gift = { name = "Burning Blossom", icon = I .. "INV_Misc_Flower_02",
-      line = "Every win: a blossom with gold, an essence or an Idol.",
+      line = "Every win: a blossom with gold, a material or an Idol.",
       rolls = { { w = 4, gold = 160 }, { w = 3, item = "essence" }, { w = 1, item = "idol_of_awakening" } } },
   },
   brewfest = {
@@ -86,7 +86,7 @@ local defs = {
     prize = "Brewfest tokens",
     recruit = "brewfest_ram",
     gift = { name = "Brewfest Prize", icon = I .. "INV_Misc_Beer_03",
-      line = "Every win: a prize of gold, an essence or an Idol.",
+      line = "Every win: a prize of gold, a material or an Idol.",
       rolls = { { w = 5, gold = 170 }, { w = 2, item = "essence" }, { w = 1, item = "idol_of_awakening" } } },
   },
   pilgrims_bounty = {
@@ -98,7 +98,7 @@ local defs = {
     prize = "Feast baskets",
     recruit = "plump_turkey",
     gift = { name = "Bountiful Basket", icon = I .. "INV_Thanksgiving_CranberrySauce",
-      line = "Every win: a basket of gold, an essence or an Idol.",
+      line = "Every win: a basket of gold, a material or an Idol.",
       rolls = { { w = 4, gold = 150 }, { w = 3, item = "essence" }, { w = 1, item = "idol_of_awakening" } } },
   },
 }

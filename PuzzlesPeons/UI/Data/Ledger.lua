@@ -18,7 +18,7 @@ local function lineView(l)
   elseif l.kind == "essence" or l.kind == "idol" then
     out.icon, out.name = D.itemIcon(l.item), D.itemName(l.item)
     out.amount = l.amount > 1 and ("x" .. fmtInt(l.amount)) or ""
-    out.short = l.kind == "idol" and "an Idol" or "an essence"
+    out.short = l.kind == "idol" and "an Idol" or "a material"
   elseif l.kind == "candle" then
     local cur = D.currency and D.currency() or nil
     out.icon, out.name = cur and cur.icon or D.itemIcon("gold"), l.amount == 1 and "Candle" or "Candles"

@@ -57,7 +57,7 @@ function ns.TomesUI.create(parent)
     f.rows[i] = row
   end
 
-  -- The Scribe: spare essences into Minor Tomes, a few a week.
+  -- The Scribe: spare materials into Minor Tomes, a few a week.
   f.scribeTitle = W.Text(box, "highlight", "The Scribe", "gold")
   f.scribeTitle:SetPoint("TOPLEFT", 16, -226)
   f.scribeText = text("small", -244, 28, "dim")
@@ -130,11 +130,11 @@ function ns.TomesUI.create(parent)
     end
     local s = v.scribe
     if s then
-      self.scribeText:SetText(fmt(s.cost) .. " essences of the colour you hold most make a Minor Tome.\n" ..
+      self.scribeText:SetText(fmt(s.cost) .. " of the material you hold most make a Minor Tome.\n" ..
         (s.open and (fmt(s.left) .. " of " .. fmt(s.weekly) .. " left this week.  " ..
-          (s.essenceName and (s.essenceName .. ": " .. fmt(s.have) .. ".") or "No essences yet.")) or ("Opens at Adventurer Rank " .. fmt(ns.Tomes.OPEN_RANK) .. ".")))
+          (s.essenceName and (s.essenceName .. ": " .. fmt(s.have) .. ".") or "No materials yet.")) or ("Opens at Adventurer Rank " .. fmt(ns.Tomes.OPEN_RANK) .. ".")))
       self.scribeOne:SetOn(s.can, s.reason)
-      self.scribeOne:SetTip("Scribe 1", s.reason or ("Spends " .. fmt(s.cost) .. " " .. (s.essenceName or "essences") .. " for one Minor Tome."))
+      self.scribeOne:SetTip("Scribe 1", s.reason or ("Spends " .. fmt(s.cost) .. " " .. (s.essenceName or "materials") .. " for one Minor Tome."))
       self.scribeAll:SetOn(s.can, s.reason)
       self.scribeAll:SetTip("Scribe max", s.reason or ("Makes up to " .. fmt(s.max) .. " this week."))
     end
