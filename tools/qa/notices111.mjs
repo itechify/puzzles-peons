@@ -214,6 +214,21 @@ scenario('results', "the Results screen's Candle line is not repeated by a toast
   r = winRun(qa);
   seen = watch(qa, 3000);
   qa.check(seen.filter((l) => /Candle/.test(l)).length === 0, `with toasts off nothing shows (${JSON.stringify(seen)})`);
+  qa.check(unseen(qa) === 0, 'and nothing is held for later');
+
+  // A /reload on that Results screen, toasts back on: the run's Candles were told already, so a WoW raid boss paying at
+  // least the run's share still toasts in full (nothing is taken off it for a result that was already told).
+  qa.lua1('PuzzlesPeonsDB.settings.toasts = true; return 1');
+  qa.reload();
+  qa.open();
+  qa.advance(600);
+  qa.check(qa.screen() === 'results', `the window reopens on Results (${qa.screen()})`);
+  qa.check(r.total > 0 && r.total <= 2, `the run's own share is no more than the raid boss pays (${r.total})`);
+  qa.w.setPlayer({ level: 20 });
+  qa.w.setInstance('raid'); qa.w.killBoss(3001, 'Onyxia', { level: -1, size: 40 }); qa.w.setInstance(null);
+  seen = watch(qa, 2500);
+  qa.check(seen[0] === '+2 Candles / Raid boss: Onyxia', `the WoW Candles toast in full (${JSON.stringify(seen)})`);
+  drain(qa);
   qa.leaveResults('Continue');
 });
 
