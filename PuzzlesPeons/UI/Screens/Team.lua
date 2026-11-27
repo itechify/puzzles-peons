@@ -1213,6 +1213,9 @@ local function create(parent)
     self.upgrades:SetTip("Creature upgrades", {(awakenOpen and "Unlock awakenings, raise" or "Raise") ..
       " the selected creature's cap or add HP, ATK and RCV points.", "Uses idols, materials and gold. Points and unlocked awakenings carry through evolution."})
     updateDetail(self, animateXp)
+    -- Under the latent strip when it shows, else straight under the portrait.
+    self.upgrades:ClearAllPoints()
+    self.upgrades:SetPoint("TOPLEFT", 12, self.detail.latent:IsShown() and -94 or -84)
     self.tactics:Refresh()
   end
 
