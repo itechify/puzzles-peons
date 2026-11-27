@@ -483,10 +483,11 @@ local placeNote = HU.placeLeaderNote
 local TARGET_KINDS = { dungeon = true, rank = true, medal = true, replay = true, heroic = true }
 
 -- The "Next:" goal when it points at a dungeon, else nil. Home/Screen.lua sets screen.goal (UI.Data.nextGoal) before it
--- fills the list, and List.lua and Next.lua read it the same way.
+-- fills the list, and List.lua and Next.lua read it the same way. A medal goal that asks for a team to be built first
+-- (goal.build: no saved team passes) points at the Team screen, not at the card.
 local function goalTarget(screen)
   local goal = screen and screen.goal
-  if goal and TARGET_KINDS[goal.kind] and goal.target then return goal end
+  if goal and TARGET_KINDS[goal.kind] and goal.target and not goal.build then return goal end
   return nil
 end
 HU.goalTarget = goalTarget
