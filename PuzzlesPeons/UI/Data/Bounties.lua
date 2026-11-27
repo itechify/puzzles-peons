@@ -42,16 +42,27 @@ function D.bounties()
   return rows, "Weekly reset in " .. duration
 end
 
+-- #112: what is left comes first, the closest to done at the top; the earned Feats follow in list order.
+local function featBefore(a, b)
+  if a.done ~= b.done then return not a.done end
+  if a.share ~= b.share then return a.share > b.share end
+  return a.order < b.order
+end
+
 function D.feats()
   if not ns.db then return {}, "" end
   local rows, earned = {}, 0
   for i, row in ipairs(ns.Feats.list(ns.db)) do
     if row.earned then earned = earned + 1 end
-    rows[i] = { title = row.title, text = row.text, done = row.earned,
+    local need = tonumber(row.need) or 0
+    local have = math.min(tonumber(row.progress) or 0, need)
+    rows[i] = { title = row.title, text = row.text, done = row.earned and true or false,
       -- #80: the Feats that paid an Idol pay materials of the leader's colour.
       reward = row.candles and "1 Candle" or (fmt(ns.Feats.MATERIALS or 0) .. " materials"),
-      progress = fmt(math.min(row.progress, row.need)) .. " / " .. fmt(row.need) }
+      progress = fmt(have) .. " / " .. fmt(need),
+      share = (row.earned or need <= 0) and 1 or have / need, order = i }
   end
+  table.sort(rows, featBefore)
   return rows, fmt(earned) .. " / " .. fmt(#rows) .. " earned"
 end
 

@@ -19,7 +19,7 @@ Theme.ANIM = { full = 1, reduced = 0.6, minimal = 0.15 } -- read by Battle, Boar
 Theme.colors = {
   gold = { 1.00, 0.82, 0.00 },
   text = { 0.95, 0.92, 0.85 },
-  dim = { 0.62, 0.58, 0.50 },
+  dim = { 0.74, 0.70, 0.62 },            -- #112: secondary text, readable on leather at UI scale 0.64
   good = { 0.35, 0.95, 0.40 },
   bad = { 1.00, 0.30, 0.25 },
   hp = { 0.20, 0.80, 0.25 },
