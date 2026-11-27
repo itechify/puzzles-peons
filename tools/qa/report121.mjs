@@ -177,13 +177,21 @@ scenario('floor', 'a mid-run save with run.floor = 1.5: kept through a failed lo
   qa.check(qa.lua1('return PuzzlesPeonsDB.profile.starter == nil and PuzzlesPeonsDB.run == nil'), 'the new game starts from nothing');
   qa.harvest('start over');
 
+  // The same session plays on (ADDON_LOADED ran with no game): a starter, a run, a move. (chooseStarter opens the
+  // window with /pp, which would close it, so it is closed first.)
+  qa.lua1('PP_NS.UI.Close(); return 1');
+  qa.chooseStarter('peon');
+  qa.startDungeon('elwynn');
+  qa.settle();
+  const move = qa.plan();
+  if (move) qa.drag(move);
+  qa.settle();
+  qa.check(qa.lua1('return PuzzlesPeonsDB.run ~= nil and PuzzlesPeonsDB.run.turn >= 1'), 'a run plays in the session that started over');
+  qa.harvest('play after start over');
+
   // It survives /reloads and play, by value.
   qa.reload();
   qa.check(loadError(qa) == null, 'the new save loads after a /reload');
-  qa.check(ser(qa, 'PuzzlesPeonsDB.brokenSave.save') === withCheck, 'a /reload keeps the old data');
-  qa.chooseStarter('peon');
-  qa.startDungeon('elwynn');
-  qa.reload();
   qa.check(ser(qa, 'PuzzlesPeonsDB.brokenSave.save') === withCheck, 'a new run and a /reload keep the old data');
   qa.check(qa.lua1('return PuzzlesPeonsDB.run ~= nil'), 'the new run is still there after the /reload');
   qa.open();
@@ -209,26 +217,32 @@ scenario('floor', 'a mid-run save with run.floor = 1.5: kept through a failed lo
   qa.check(loadError(qa) == null && ser(qa, 'PuzzlesPeonsDB.brokenSave.save.brokenSave.save') === withCheck, 'both survive a /reload');
 });
 
-scenario('string', 'saved data that is not a table is kept and offered a new game', (mk) => {
-  const qa = mk('string', { savedVariables: 'PuzzlesPeonsDB = "not a save"\n' });
-  const err = loadError(qa);
-  qa.check(typeof err === 'string' && /not a table/.test(err), `a string save is a load error (got ${err})`);
-  qa.check(qa.lua1('return PuzzlesPeonsDB') === 'not a save', 'the string is left as it was');
-  selfCheck(qa);
-  qa.check(qa.lua1('return PuzzlesPeonsDB') === 'not a save', '/pp check does not replace it');
-  qa.reload();
-  qa.check(qa.lua1('return PuzzlesPeonsDB') === 'not a save', 'a /reload keeps it');
-  problemPanel(qa, 'string');
-  reportFromPanel(qa, ['not a table']);
-  qa.mustClickText('Start a new game');
-  qa.advance(50);
-  qa.clickTopText('Start over');
-  qa.advance(500);
-  qa.check(qa.screen() === 'starter', `a new game (screen ${qa.screen()})`);
-  qa.check(qa.lua1('return PuzzlesPeonsDB.brokenSave.save') === 'not a save', 'the new save keeps the string');
-  qa.reload();
-  qa.check(qa.lua1('return PuzzlesPeonsDB.brokenSave.save') === 'not a save', 'and keeps it after a /reload');
-});
+for (const [name, lua, value] of [['string', '"not a save"', 'not a save'], ['number', '5', 5]]) {
+  scenario(name, `saved data that is a ${name}, not a table, is kept and offered a new game`, (mk) => {
+    const qa = mk(name, { savedVariables: `PuzzlesPeonsDB = ${lua}
+` });
+    const err = loadError(qa);
+    qa.check(typeof err === 'string' && /not a table/.test(err), `a ${name} save is a load error (got ${err})`);
+    qa.check(qa.lua1('return PuzzlesPeonsDB') === value, `the ${name} is left as it was`);
+    selfCheck(qa);
+    qa.check(qa.lua1('return PuzzlesPeonsDB') === value, '/pp check does not replace it');
+    qa.lua1('PP_NS.Widgets.Safe(function() error("planted error while broken") end); return 1');
+    qa.w.clearErrors();
+    qa.check(qa.lua1('return PuzzlesPeonsDB') === value, 'a caught error does not touch it');
+    qa.reload();
+    qa.check(qa.lua1('return PuzzlesPeonsDB') === value, 'a /reload keeps it');
+    problemPanel(qa, name);
+    reportFromPanel(qa, ['not a table']);
+    qa.mustClickText('Start a new game');
+    qa.advance(50);
+    qa.clickTopText('Start over');
+    qa.advance(500);
+    qa.check(qa.screen() === 'starter', `a new game (screen ${qa.screen()})`);
+    qa.check(qa.lua1('return PuzzlesPeonsDB.brokenSave.save') === value, `the new save keeps the ${name}`);
+    qa.reload();
+    qa.check(qa.lua1('return PuzzlesPeonsDB.brokenSave.save') === value, 'and keeps it after a /reload');
+  });
+}
 
 scenario('errors', 'caught errors: kept (last five), one notice a session, listed in /pp report', (mk) => {
   const qa = mk('errors');
@@ -255,6 +269,52 @@ scenario('errors', 'caught errors: kept (last five), one notice a session, liste
   qa.check(!notice(qa), 'the report clears the notice');
   plant('planted 9');
   qa.check(!notice(qa), 'the notice shows once a session');
+  // A report taller than its box: five long errors and a finished self-check. The box scrolls and clamps at both ends.
+  qa.lua1('PP_NS.ReportUI.Hide(); return 1');
+  const long = 'Interface/AddOns/PuzzlesPeons/UI/Screens/Battle/Stage.lua:677: attempt to index a nil value' + ' and more text'.repeat(12);
+  for (let i = 1; i <= 5; i++) plant(`long ${i} ${long}`);
+  selfCheck(qa);
+  qa.w.runSlash('/pp report');
+  qa.advance(100);
+  const max = qa.lua1('return PP_NS.ReportUI.Panel():MaxScroll()');
+  qa.check(max > 0, `the long report scrolls (range ${max})`);
+  const scrollY = () => qa.lua1('return PP_NS.ReportUI.Panel().scroll:GetVerticalScroll()');
+  qa.check(scrollY() === 0, 'it opens at the top');
+  qa.wheel('PP_NS.ReportUI.Panel().edit', -1, 2);
+  const mid = scrollY();
+  qa.check(mid > 0 && mid < max, `the wheel scrolls it (${mid} of ${max})`);
+  qa.wheel('PP_NS.ReportUI.Panel().edit', -1, 200);
+  qa.check(Math.abs(scrollY() - max) < 0.01, `it stops at the end (${scrollY()} of ${max})`);
+  qa.check(qa.lua1('return PP_NS.ReportUI.Panel().thumb:IsShown()') === true, 'the scroll thumb shows');
+  qa.wheel('PP_NS.ReportUI.Panel().edit', 1, 200);
+  qa.check(scrollY() === 0, 'and at the top');
+  qa.check(/\n  build: \d+ ok/.test(reportText(qa)),'the self-check summary lists each category');
+  qa.check(/Self-check: .*finished/.test(reportText(qa)), 'the report has the finished self-check');
+  // Over everything: in a battle (its effects sit high) the report is still on top.
+  qa.lua1('PP_NS.ReportUI.Hide(); return 1');
+  qa.startDungeon('elwynn');
+  qa.w.runSlash('/pp report');
+  qa.advance(100);
+  const above = qa.lua1(`local cover = PP_NS.ReportUI.Panel(); local top = 0
+    local queue, head, n = { PP_NS.UI.frame.content }, 1, 0
+    while head <= #queue and n < 20000 do
+      local f = queue[head]
+      head, n = head + 1, n + 1
+      if f ~= cover then
+        -- pcall: one frame in the battle's tree throws on method calls in the emulator; it is skipped.
+        pcall(function()
+          if f ~= PP_NS.UI.frame.content and f:IsVisible() and f:GetFrameLevel() > top then top = f:GetFrameLevel() end
+          local kids = { f:GetChildren() }
+          for i = 1, #kids do queue[#queue + 1] = kids[i] end
+        end)
+      end
+    end
+    return tostring(cover:GetFrameLevel()) .. " " .. tostring(top)`);
+  const [lvl, top] = String(above).split(' ').map(Number);
+  qa.check(lvl > top, `in a battle the report sits above everything else in the window (${lvl} over ${top})`);
+  // Above the pages that are not up here: the away page (+31) and the battle's effects while they play (+60, +70).
+  const rel = qa.lua1('return PP_NS.ReportUI.Panel():GetFrameLevel() - PP_NS.UI.frame.content:GetFrameLevel()');
+  qa.check(rel > 31 && rel > 70 + 1, `the report is above the away page and the battle's effects (content +${rel})`);
   // Closing the window closes the report for good.
   qa.lua1('PP_NS.UI.Close(); return 1');
   qa.open();

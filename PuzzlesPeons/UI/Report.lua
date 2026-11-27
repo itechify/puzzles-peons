@@ -60,7 +60,7 @@ local function buildNotice()
   n:SetPoint("TOPLEFT", 0, 0)
   n:SetPoint("TOPRIGHT", 0, 0)
   n:SetHeight(22)
-  n:SetFrameLevel(host:GetFrameLevel() + 25)
+  n:SetFrameLevel(host:GetFrameLevel() + 85)   -- over the battle's effects (+60, +70) and every page
   n:EnableMouse(false)
   local bg = n:CreateTexture(nil, "BACKGROUND")
   bg:SetAllPoints()
@@ -258,10 +258,11 @@ local panel
 local function build()
   local host = UI.frame and UI.frame.content
   if not host then return nil end
-  -- Over the content and the nav strip (like W.Confirm), so nothing behind it takes a click.
+  -- Over the content and the nav strip (like W.Confirm), so nothing behind it takes a click; above the Ledger (+30),
+  -- the away page (+31) and the battle's effects (+60, +70), so /pp report always opens on top.
   local cover = CreateFrame("Button", nil, host)
   cover:SetAllPoints(host)
-  cover:SetFrameLevel(host:GetFrameLevel() + 30)
+  cover:SetFrameLevel(host:GetFrameLevel() + 90)
   cover:SetScript("OnClick", function() end)
   local shade = cover:CreateTexture(nil, "BACKGROUND")
   shade:SetAllPoints()
@@ -302,6 +303,7 @@ local function build()
   measure:SetJustifyH("LEFT")
   if measure.SetWordWrap then measure:SetWordWrap(true) end
   measure:Hide()
+  cover.measure = measure
 
   local edit = CreateFrame("EditBox", nil, scroll)
   edit:SetFontObject(Theme.fonts.small)   -- before any SetText: the client wants a font first

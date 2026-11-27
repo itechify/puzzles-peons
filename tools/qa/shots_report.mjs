@@ -3,7 +3,7 @@
 // Shots (prefixed with the scale):
 //   notice       Home after a caught error: the status line names /pp report
 //   report       /pp report: the panel over Home, scrolled to the top
-//   report-end   the same, wheeled to the end
+//   report-end   the same, wheeled to the end (five errors make it taller than its box)
 //   broken       Home for a save that will not load (a mid-run save with run.floor = 1.5): the problem panel
 //   broken-report  "Copy the error" over it
 //   broken-confirm "Start a new game"'s question
@@ -26,8 +26,8 @@ const GRAB = `
 const shot = (name) => h.shot(`${tag}-${name}`, 300);
 try {
   // The client wraps a multi-line EditBox at its width; the emulator draws every EditBox unwrapped (white-space: pre).
-  // On this page only, wrap them as the client does, so the report shows its long lines.
-  await h.evaluate(`(() => { const s = document.createElement('style'); s.textContent = '.emu-editbox { white-space: pre-wrap !important; }'; document.head.appendChild(s); return true; })()`);
+  // On this page only, wrap them as the client does, at the line height the emulator gives FontStrings (the font size).
+  await h.evaluate(`(() => { const s = document.createElement('style'); s.textContent = '.emu-editbox { white-space: pre-wrap !important; line-height: 1 !important; }'; document.head.appendChild(s); return true; })()`);
   await h.start('peon');
   const has121 = await h.lua('return PP_NS.ReportUI ~= nil and PP_NS.ReportUI.Show ~= nil');
   if (has121) {
@@ -35,9 +35,20 @@ try {
     await h.evaluate('T.w().clearErrors(); true');
     await h.repaint('home');
     await shot('notice');
+    // Four more, long, so the report is taller than its box.
+    await h.lua(`for i = 1, 4 do PP_NS.Widgets.Safe(function() error("Interface/AddOns/PuzzlesPeons/UI/Screens/Battle/Stage.lua:" .. (600 + i) .. ": attempt to compare number with nil while the board was settling after a long combo chain, ") end) end return 1`);
+    await h.evaluate('T.w().clearErrors(); true');
+    // A finished self-check adds its summary, as a player's report would have it.
+    await h.evaluate("T.w().runSlash('/pp check'); true");
+    await h.advUntil('return not PP_NS.SelfCheck.IsRunning()', 120000, 500);
+    await h.evaluate('T.w().clearErrors(); true');   // the check's own probes of missing art are not errors here
     await h.evaluate("T.w().runSlash('/pp report'); T.w().advance(100); true");
     await shot('report');
     await h.wheel('PP_NS.ReportUI.Panel().edit', -1, 20);
+    const sc = await h.lua('local p = PP_NS.ReportUI.Panel(); return string.format("%d/%d", p.scroll:GetVerticalScroll(), p:MaxScroll())');
+    console.log('report scroll ' + sc + ' ' + await h.lua('local p = PP_NS.ReportUI.Panel(); return string.format("edit %s scroll %s text %d measure %s x %s", tostring(p.edit:GetHeight()), tostring(p.scroll:GetHeight()), #p.edit:GetText(), tostring(p.measure:GetStringHeight()), tostring(p.measure:GetWidth()))'));
+    const [at, end] = sc.split('/').map(Number);
+    h.expect(end > 0 && at === end, 'the wheel scrolls the report to its end (' + sc + ')');
     await shot('report-end');
     await h.lua('PP_NS.ReportUI.Hide(); return 1');
   }
