@@ -11,7 +11,6 @@ Save.CURRENT = 13
 Save.DEFAULT_SETTINGS = {
   sound = true,
   anim = "full",            -- "full" | "reduced" | "minimal"
-  moveTime = "standard",    -- "relaxed" | "standard" | "brisk"
   combat = "hide",          -- "hide" | "stay"
   reopenAfterCombat = false,
   scale = 1.0,
@@ -23,7 +22,6 @@ Save.DEFAULT_SETTINGS = {
 
 local ENUMS = {
   anim = { full = true, reduced = true, minimal = true },
-  moveTime = { relaxed = true, standard = true, brisk = true },
   combat = { hide = true, stay = true },
   collectionSort = { rarity = true, level = true, attr = true, family = true, new = true },
   collectionFilter = { all = true, fire = true, frost = true, nature = true, holy = true, shadow = true },
@@ -292,6 +290,9 @@ local function repairSettings(s)
     if not set[s[k]] then s[k] = Save.DEFAULT_SETTINGS[k] end
   end
   if s.scale < 0.7 or s.scale > 1.4 then s.scale = 1.0 end
+  -- #118: the move time is no longer a setting. The one field this repair removes rather than keeps, so an old
+  -- "relaxed" or "brisk" save plays at the same 6 s as everyone (no version bump; it runs on every load).
+  s.moveTime = nil
   return s
 end
 

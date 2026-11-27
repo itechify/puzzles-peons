@@ -12,7 +12,7 @@ local function playedDb()
   db.profile.tutorial.drag = true
   Profile.addCreature(db.profile, "hogger", 10)
   db.profile.dungeons.westfall = { unlocked = true, clears = 2 }
-  db.settings.moveTime = "relaxed"
+  db.settings.anim = "minimal"
   db.settings.scale = 1.2
   db.window = { point = "CENTER", x = 40, y = -20, scale = 1.2 }
   Economy.grant(db, "boss", "b:1-A:1144", 1, NOW)
@@ -44,7 +44,7 @@ end)
 T.test("starting over keeps the settings and the window", function()
   local db = playedDb()
   Game.resetAccount(db)
-  T.eq(db.settings.moveTime, "relaxed")
+  T.eq(db.settings.anim, "minimal")
   T.eq(db.settings.scale, 1.2)
   T.eq(db.window, { point = "CENTER", x = 40, y = -20, scale = 1.2 })
 end)

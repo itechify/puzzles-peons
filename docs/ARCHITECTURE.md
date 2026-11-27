@@ -191,8 +191,9 @@ Teams have numbers, not names (the shell calls them "Team 1" to "Team 5").
 ### db (SavedVariables `PuzzlesPeonsDB`)
 ```lua
 db = { version = Save.CURRENT, settings = {...}, profile = profile, run = run|nil, lastResult = rewards|nil, window = {...}, selfCheck = {...} }
-settings = { sound, anim = "full"|"reduced"|"minimal", moveTime = "relaxed"|"standard"|"brisk", combat = "hide"|"stay",
+settings = { sound, anim = "full"|"reduced"|"minimal", combat = "hide"|"stay",
              reopenAfterCombat, scale, showDamageNumbers, toasts }  -- optional orbStyle = "icons" selects the icon fallback art
+-- #118: the move time is not a setting. The repair drops an old save's settings.moveTime on every load (no version bump).
 ```
 
 ### Save versions (`Core/Save.lua`, `Save.CURRENT = 13`)
@@ -287,7 +288,7 @@ newer build keeps its version and only gets what this build needs repaired. A sh
 | `Game.useActive(db, slot, now?)` | ok, events, or `false, reason` (`"noTarget"` when every effect is a strike/gravity and every enemy is phased; `"downed"` while a continue is on offer) |
 | `Game.useSupply(db, index, now?)` | `true, events` or `false, reason` (`"noRun"`, `"downed"`, `"badIndex"`, `"used"`, `"unknown"`); no turn passes |
 | `Game.setTarget(db, enemyIndex)` | selects a target (clears it when that enemy is phased) |
-| `Game.moveTime(db)` | seconds for this turn (settings + leader + statuses - haste - fog, minimum 2) |
+| `Game.moveTime(db)` | seconds for this turn: `Combat.moveTime(run)`, the 6 s `Combat.BASE_MOVE_TIME` + leader + awakenings + badge + statuses - haste - fog, minimum 2; no setting (#118) |
 | `Game.submitMove(db, path, now?, opts?)` | events (`{}, "downed"` while a continue is on offer; `opts.offerContinue`: see "Continue after a defeat"). Applies the path, resolves, attacks, enemy turn, floor change; on victory/defeat claims rewards into the profile, sets `db.lastResult`, sets `db.run = nil`. Rejections return no events plus a reason: `"noRun"`, `"noSwap"`, `"badPath"`, `"locked"` (the path starts on or enters a locked orb), `"taped"` (the same for a taped cell), `"start"` (`run.startCell` is set and the path begins elsewhere); no turn, no RNG drawn |
 | `Game.abandonRun(db)` / `Game.ackResult(db)` | events (defeat-like result, 50% floor XP) / clears `db.lastResult` |
 | `Game.train(db, uid)` / `Game.evolve(db, uid)` / `Game.setTeamSlot(db, teamIdx, slot, uid)` | ok, reason (`setTeamSlot`: `teamIdx` 1..5, else `"badTeam"`) |

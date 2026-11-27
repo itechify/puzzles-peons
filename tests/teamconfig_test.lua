@@ -131,10 +131,10 @@ T.test("HP and RCV badges apply once after leader totals and survive recalculati
     G.abandonRun(db)
   end
 end)
-T.test("move badge adds one second with every setting and normal status effects",function()
+T.test("move badge adds one second, whatever an old save's pace was, with normal status effects",function()
   local db=fixture(); local p=db.profile; unlock(p); G.setTeamBadge(db,1,"steady_hands")
-  for _,setting in ipairs({"standard","relaxed","brisk"}) do
-    db.settings.moveTime=setting; local prev=G.teamPreview(db); T.ok(G.startRun(db,"elwynn",8))
+  for _,old in ipairs({"standard","relaxed","brisk"}) do
+    db.settings.moveTime=old; local prev=G.teamPreview(db); T.ok(G.startRun(db,"elwynn",8))
     local r=db.run; local with=G.moveTime(db); T.near(with,prev.moveTime)
     r.badge=nil; T.near(with,G.moveTime(db)+1); r.badge="steady_hands"
     r.status.moveBonus={seconds=2,turns=2}; r.status.haste={seconds=1,turns=2}; T.near(G.moveTime(db),with+1)
