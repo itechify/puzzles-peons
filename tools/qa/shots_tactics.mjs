@@ -1,4 +1,4 @@
-// #9/#37: assist sockets, badges, assignment states and inherited battle skills.
+// #9/#37 (#110: one Assists button for the selected slot): assists, badges, assignment states and inherited battle skills.
 // Usage: node tools/emulator/build.mjs && node tools/qa/shots_tactics.mjs [outDir]
 // Emulator rendering only: models are placeholders and fonts approximate the client's.
 import fs from 'node:fs';
@@ -117,8 +117,8 @@ try {
   await lua(`local t = PuzzlesPeonsDB.profile.tutorial; for _, k in ipairs({ "assists", "badges", "upgrades", "latents" }) do t["open_" .. k] = true; t["hint_" .. k] = true end; PP_NS.UI.Refresh(); return 1`);
   await evaluate(`T.clickText('No badge')`); await shot('badges-locked'); await evaluate(`T.clickText('Done')`);
   await lua('PP_NS.UI.Show("team",PP_HOST); return true');
-  // Click the actual socket; fixtures below only select the candidate's scroll position.
-  await evaluate(`T.clickText('Assist +')`); await shot('assist-picker');
+  // Click the actual Assists button (the leader is selected); fixtures below only select the candidate's scroll position.
+  await evaluate(`T.clickText('Assists')`); await shot('assist-picker');
   await lua(`assert(PP_NS.Game.setAssist(PuzzlesPeonsDB,1,1,PP_ASSIST));
     PP_NS.UI.Show("home"); PP_NS.UI.Show("team",PP_HOST); return true`);
   await shot('team-assigned');
@@ -140,6 +140,6 @@ try {
   await evaluate('T.w().mouseMove(0,0); true');
   await lua('PuzzlesPeonsDB.run.team[1].cd=0; PP_NS.Screens.battle._sync(false); return true');
   await evaluate(`T.w().click(${card[0]},${card[1]}); true`); await adv(12000); await shot('battle-inherited-committed');
-  await lua('PP_NS.UI.Show("team",PP_HOST); return true'); await evaluate(`T.clickText('Assist')`); await shot('run-locked');
+  await lua('PP_NS.UI.Show("team",PP_HOST); return true'); await evaluate(`T.clickText('Assists')`); await shot('run-locked');
   const errs=await evaluate('T.errors()'); if(errs.length) throw new Error(JSON.stringify(errs)); console.log(JSON.stringify({out:OUT,errs}));
 } finally { if(ws) ws.close(); browser.kill(); }

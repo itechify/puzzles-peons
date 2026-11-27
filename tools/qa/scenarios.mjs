@@ -7666,7 +7666,7 @@ scenario('shop', 'the Candle shop (#45) through the real UI: the Shop tab on Rec
 
   // --- No Candles: every price button is off and says why; a click buys nothing.
   qa.check(shopRowText(qa, 'material_frost_essence') === 'Rime Pearl | You have 0. Evolves, upgrades Frost. | 2 Candles | true', `a material's row (${shopRowText(qa, 'material_frost_essence')})`);
-  qa.check(shopRowText(qa, 'supply_frost_oil') === 'Frost Oil  x3 | You have 0. 240 gold under Supplies. | 1 Candle | true', `a supply's row gives the bundle's gold price (${shopRowText(qa, 'supply_frost_oil')})`);
+  qa.check(shopRowText(qa, 'supply_frost_oil') === 'Frost Oil  x3 | You have 0. Supplies sells 3 for 240 gold. | 1 Candle | true', `a supply's row gives the bundle's gold price (${shopRowText(qa, 'supply_frost_oil')})`);
   qa.check(/You need 2 Candles and have 0\./.test(qa.tipOf(`${RECRUIT}.shop.cells[${shopCell(qa, 'material_frost_essence')}].body.buy`)), `the button says why it is off (${qa.tip()})`);
   qa.unhover();
   shopBuy(qa, 'material_frost_essence'); qa.advance(200);
@@ -7967,9 +7967,26 @@ scenario('awaken2', 'SHAPES, RESISTS, KILLERS, AWOKEN BIND AND LATENTS (#6, #7, 
   let tip = qa.tipOf(`${TEAMS}.detail.latent`);
   qa.check(/Latent slots: 0 of \d filled/.test(tip), `the strip's tooltip counts the slots (${tip})`);
   qa.unhover();
+  // #110: the strip carries its own label.
+  const stripLabel = plain(qa.lua1(`return ${TEAMS}.detail.latent.label:GetText()`));
+  qa.check(/^Latents 0\/\d$/.test(stripLabel), `the strip is labelled (${stripLabel})`);
   qa.clickRegion(`${TEAMS}.detail.latent`, 'the latent strip'); qa.advance(150);
   const panel = `${TEAMS}.latentPanel`;
   qa.check(qa.lua1(`return ${panel}:IsShown()`) === true, 'a click opens the latent panel');
+  // #110: the panel leads with putting a token in, and greys the tokens that can't go in.
+  qa.check(qa.lua1(`return ${panel}.summary:GetText()`) === 'Click a token to put it in a slot.', 'the panel leads with how a token goes in');
+  qa.check(qa.lua1(`return (not ${panel}.tokens[1].icon:IsDesaturated() and ${panel}.tokens[2].icon:IsDesaturated()) and 1 or 0`) === 1,
+    'a held token is lit and a missing one greyed');
+  // A held killer with one slot free doesn't fit: greyed too, with the reason. A full creature says so on top.
+  const fit = qa.lua1(`local p = PuzzlesPeonsDB.profile; local e = p.collection[${uid}]; local n = PP_NS.Latent.slots(e)
+    e.latents = {}; for i = 1, n - 1 do e.latents[i] = "latent_rcv" end; p.items.latent_killer_beast = 1
+    local f = ${panel}; f:Refresh()
+    local k; for _, t in ipairs(f.tokens) do if t.key == "latent_killer_beast" and t:IsShown() then k = t end end
+    local out = (k and k.icon:IsDesaturated() and k.reason and "greyed" or "lit") .. "|" .. f.summary:GetText()
+    for i = 1, n do e.latents[i] = "latent_rcv" end; f:Refresh(); out = out .. "|" .. f.summary:GetText()
+    e.latents = nil; p.items.latent_killer_beast = nil; f:Refresh(); return out`);
+  qa.check(fit === 'greyed|Click a token to put it in a slot. Click a filled slot to take its token back.|Every slot is full. Click a filled slot to take its token back.',
+    `a held token with no room is greyed, and the summary follows the slots (${fit})`);
   qa.clickRegion(`${panel}.tokens[1]`, 'the Latent HP token'); qa.advance(100);
   qa.check(qa.lua1(`local e = PuzzlesPeonsDB.profile.collection[${uid}]; return e.latents and e.latents[1] == "latent_hp" and PuzzlesPeonsDB.profile.items.latent_hp == 1`) === true,
     'a click on a token puts it in a slot and spends it');
@@ -8165,11 +8182,18 @@ function chooseAssist(qa,uid) {
   qa.check(!!cell,'assist candidate is in the scrolled list');
   if(cell) qa.clickRegion(`${p}.list.cells[${cell}].button`,'choose assist');
 }
+// #110: one Assists button works on the selected team slot: select the slot, then press it.
+function openAssist(qa,slot,label) {
+  const team='PP_PROBE.screens.team';
+  qa.clickRegion(`${team}.slots[${slot}]`,`slot ${slot} for ${label}`);
+  qa.clickRegion(`${team}.tactics.assist`,label);
+}
 function tacticsScenario(ctx,uiScale) {
   const qa=ctx.make({uiScale}); qa.chooseStarter('murloc'); openFeatures(qa);
   const team='PP_PROBE.screens.team',t=team+'.tactics',p=t+'.picker';
-  qa.mustClickText('Team'); qa.clickRegion(team+'.slots[1]','arm leader slot');
-  qa.clickRegion(t+'.sockets[1]','empty assist socket');
+  qa.mustClickText('Team');
+  qa.check(qa.exact('Assists').length===1 && qa.exact('Assist +').length===0,'one Assists button, not one per card');
+  openAssist(qa,1,'empty assist socket');
   qa.check(qa.exact('Choose an assist: slot 1').length>0,'assist picker opens');
   // #53: team members are not listed; with every creature on the team the picker says so instead.
   qa.check(qa.lua1(`return ${p}.list.items and #${p}.list.items or 0`)===0,'team members are not offered as assists');
@@ -8184,7 +8208,7 @@ function tacticsScenario(ctx,uiScale) {
     for _,d in ipairs({"elwynn","westfall","deadmines","shadowfang"}) do p.dungeons[d]={unlocked=true,clears=1} end
     p.tutorial.drag=true; return a..","..b`).split(',').map(Number);
   const host=qa.lua1('return PuzzlesPeonsDB.profile.teams[1][1]');
-  qa.clickRegion(t+'.sockets[1]','assign first assist'); chooseAssist(qa,uids[0]);
+  openAssist(qa,1,'assign first assist'); chooseAssist(qa,uids[0]);
   qa.check(qa.lua1('return PuzzlesPeonsDB.profile.teamConfig[1].assists[1]')===uids[0],'assist committed to slot');
   qa.check(qa.containing('Using Mine Gems from Kobold Miner.').length>0,'detail names inherited skill and source');
   qa.check(qa.lua1(`return ${team}.detail.activeName:GetText()`)==='Active: Mine Gems    Cooldown 5','detail shows skill level plus inherited penalty');
@@ -8192,7 +8216,19 @@ function tacticsScenario(ctx,uiScale) {
   qa.hoverRegion(team+'.slots[1]');
   qa.check(qa.tip().includes('Active: Mine Gems (cooldown 5)'),'team card tooltip uses inherited cooldown');
   qa.check(qa.tip().includes('Using Mine Gems from Kobold Miner.'),'team card tooltip names the source'); qa.unhover();
-  qa.clickRegion(t+'.sockets[2]','assign second assist'); chooseAssist(qa,uids[1]);
+  // #110: the picker row shows the skill's effect, the line the Team detail's active shows; no hover needed.
+  openAssist(qa,2,'assign second assist');
+  const effect=qa.lua1(`for _,r in ipairs(${p}.list.cells) do if r:IsVisible() and r.option and r.option.uid==${uids[1]} then return r.effect:GetText() end end`);
+  qa.check(!!effect && effect===qa.lua1(`local e=PuzzlesPeonsDB.profile.collection[${uids[1]}]; return PP_NS.UI.Data.active(PP_NS.Creatures[e.key].active,e.skill).text`),`an assist row shows its skill's effect (${effect})`);
+  const worst=qa.lua1(`local r; for _,c in ipairs(${p}.list.cells) do if c:IsVisible() then r=c; break end end
+    local worst,key=0,""
+    for k,def in pairs(PP_NS.Creatures) do local a=def.active and PP_NS.UI.Data.active(def.active,1)
+      if a and a.text then r.effect:SetText(a.text); local h=PP_NS.Widgets.TextHeight(r.effect); if h>worst then worst,key=h,k end end end
+    ${p}:Refresh(); return worst..":"..key`);
+  qa.note(`longest assist effect: ${worst}`);
+  qa.check(Number(worst.split(':')[0])<=26,`every active's effect fits the row's two lines (${worst})`);
+  chooseAssist(qa,uids[1]);
+  qa.check(qa.lua1(`return ${t}.marks[1]:IsShown() and 1 or 0`)===1 && qa.lua1(`return ${t}.assist.slot==nil and ${t}.slot or 0`)===2,'the other slot with an assist shows its icon under the card');
   qa.check(qa.lua1('return PP_NS.Game.restrictedCheck(PuzzlesPeonsDB,"deadmines").met')===false,'healing equipped skill breaks no-healers');
   qa.lua1(`PP_NS.UI.Show("team",${uids[0]}); return 1`);
   qa.check(qa.exact('Assisting').length>0,'assisting creature is marked and cannot join');
@@ -8209,14 +8245,14 @@ function tacticsScenario(ctx,uiScale) {
   qa.clickRegion(team+'.tabs:TabOf(2)','copy into Team 2');
   qa.check(qa.lua1('return PuzzlesPeonsDB.profile.activeTeam')===2,'copied team selected');
   qa.check(qa.lua1('return PuzzlesPeonsDB.profile.teamConfig[2].assists[1]')===uids[0],'copy carries assist');
-  qa.clickRegion(t+'.sockets[1]','remove assist in copy'); qa.clickRegion(p+'.remove','Remove assist');
+  openAssist(qa,1,'remove assist in copy'); qa.clickRegion(p+'.remove','Remove assist');
   qa.check(qa.lua1('return PuzzlesPeonsDB.profile.teamConfig[1].assists[1]')===uids[0],'original assist preserved');
   qa.clickRegion(t+'.badge','clear copied badge'); qa.clickRegion(p+'.remove','No badge');
   qa.check(qa.lua1('return PuzzlesPeonsDB.profile.teamConfig[2].badge')==null,'badge can be removed');
   qa.clickRegion(team+'.tabs:TabOf(1)','switch back');
   qa.reload(cov); qa.open(); qa.mustClickText('Team');
   qa.check(qa.lua1('return PuzzlesPeonsDB.profile.teamConfig[1].badge')==='quick_start','choices survive reload');
-  qa.clickRegion(t+'.sockets[1]','reopen inherited choice'); chooseAssist(qa,uids[0]);
+  openAssist(qa,1,'reopen inherited choice'); chooseAssist(qa,uids[0]);
   qa.lua1('PP_NS.UI.Show("home"); return 1'); qa.startDungeon('elwynn');
   const S='PP_NS.Screens.battle._state()';
   qa.check(qa.lua1('return PuzzlesPeonsDB.run.team[1].active')==='mine_gems','run snapshots inherited active');
@@ -8238,7 +8274,7 @@ function tacticsScenario(ctx,uiScale) {
   qa.reload(cov); qa.open(); qa.check(viewBoard(qa)===modelBoard(qa),'reload retains inherited skill result');
   qa.check(qa.lua1('return PuzzlesPeonsDB.run.team[1].assist.uid')===uids[0],'reload retains assist snapshot');
   qa.lua1(`PP_NS.UI.Show("team",${host}); return 1`);
-  qa.clickRegion(t+'.sockets[1]','assist locked in run');
+  openAssist(qa,1,'assist locked in run');
   qa.check(qa.containing("You can't change the team during a run.").length>0,'assist run lock explained');
   qa.clickRegion(t+'.badge','badge in run'); qa.clickRegion(p+'.list.cells[1].button','locked badge in run');
   qa.check(qa.lua1('return PuzzlesPeonsDB.run.badge')==='quick_start','run badge remains unchanged');
@@ -8422,9 +8458,9 @@ function review52Scenario(ctx, uiScale) {
     return hog.uid`);
   qa.lua1(`PP_NS.UI.Show("team", ${hogger}); return 1`);
   qa.advance(200);
-  const evoTip = qa.tipOf(`${TEAMS}.detail.evolve`);
-  qa.check(/This creature has no further form\./.test(evoTip) && !/Starter leaders/.test(evoTip), `${at}: an evolved form's Evolve tooltip (${evoTip})`);
-  qa.unhover();
+  // #110: an evolved form has no Evolve button at all (it only ever said "no further form").
+  const evo = qa.lua1(`local d = ${TEAMS}.detail; return (d.evolve:IsShown() and "shown" or "hidden") .. "|" .. tostring(d.evolveLine:GetText() or "")`);
+  qa.check(evo === 'hidden|', `${at}: an evolved form shows no Evolve button (${evo})`);
   qa.clickRegion(`${TEAMS}.upgrades`, 'Upgrades');
   qa.advance(150);
   const panel = `${TEAMS}.upgradePanel`;
@@ -8720,9 +8756,9 @@ function polish53Scenario(ctx, uiScale) {
   // 1. A fresh save: none of the late systems shows on Team, and the shop has no token rows.
   qa.mustClickText('Team');
   qa.check(states() === 'badges=false,upgrades=false,awaken=false,latents=false,assists=false,tomes=false', `a fresh save has every late system closed (${states()})`);
-  qa.check(qa.lua1(`return ${t}.sockets[1]:IsShown()`) === false && qa.lua1(`return ${t}.badge:IsShown()`) === false, 'no assist sockets and no badge button yet');
+  qa.check(qa.lua1(`return ${t}.assist:IsShown()`) === false && qa.lua1(`return ${t}.badge:IsShown()`) === false, 'no Assists button and no badge button yet');
   qa.check(qa.lua1(`return ${team}.upgrades:IsShown()`) === false && qa.lua1(`return ${team}.detail.latent:IsShown()`) === false, 'no Upgrades button and no latent strip yet');
-  qa.check(qa.exact('Assist +').length === 0 && qa.exact('No badge').length === 0 && qa.exact('Upgrades').length === 0, 'none of their labels is on screen');
+  qa.check(qa.exact('Assists').length === 0 && qa.exact('No badge').length === 0 && qa.exact('Upgrades').length === 0, 'none of their labels is on screen');
   qa.hoverSweep(); qa.unhover();
   qa.mustClickText('Recruit'); qa.mustClickText('Shop');
   qa.check(qa.lua1(`local n, tok = 0, false; for _, row in ipairs(PP_NS.UI.Data.shopItems()) do if row.key then n = n + 1 end; if row.key == "token_latent_hp" then tok = true end end return n .. (tok and " tokens" or " no tokens")`) === '11 no tokens'
@@ -8731,14 +8767,14 @@ function polish53Scenario(ctx, uiScale) {
   qa.lua1(`local p = PuzzlesPeonsDB.profile; p.dungeons.elwynn = { unlocked = true, clears = 1 }; p.medals.elwynn = { cleared = true }; p.tutorial.helperHint = true; return 1`);
   qa.mustClickText('Team');
   qa.check(qa.lua1(`return ${t}.badge:IsShown()`) === true && qa.exact('No badge').length > 0, 'the badge button shows once a badge is unlocked, reading No badge');
-  qa.check(qa.lua1(`return ${t}.sockets[1]:IsShown()`) === false && qa.lua1(`return ${team}.upgrades:IsShown()`) === false, 'the others stay closed');
+  qa.check(qa.lua1(`return ${t}.assist:IsShown()`) === false && qa.lua1(`return ${team}.upgrades:IsShown()`) === false, 'the others stay closed');
   qa.check(/^New: team badges/.test(hint()) && qa.lua1(`return ${team}.helperLine:IsShown()`) === false, `the badges hint shows in the helper line's place (${hint()})`);
   qa.clickRegion(`${team}.helperHint.dismiss`, 'Got it');
   qa.check(hint() === '' && qa.lua1('return PuzzlesPeonsDB.profile.tutorial.hint_badges') === true && qa.lua1('return PuzzlesPeonsDB.profile.tutorial.open_badges') === true, 'Got it hides the hint for good and the system stays open');
   // 3. A material, a token and the Westfall clear open the rest: the hints queue one at a time.
   qa.lua1(`local p = PuzzlesPeonsDB.profile; p.items.fire_essence = 1; p.items.latent_hp = 1; p.dungeons.westfall = { unlocked = true, clears = 1 }; PP_NS.UI.Refresh(); return 1`);
   qa.check(states() === 'badges=true,upgrades=true,awaken=false,latents=true,assists=true,tomes=false', `everything is open now (${states()})`);
-  qa.check(qa.lua1(`return ${team}.upgrades:IsShown() and ${team}.detail.latent:IsShown() and ${t}.sockets[1]:IsShown()`) === true, 'Upgrades, the latent strip and the sockets show');
+  qa.check(qa.lua1(`return ${team}.upgrades:IsShown() and ${team}.detail.latent:IsShown() and ${t}.assist:IsShown()`) === true, 'Upgrades, the latent strip and the Assists button show');
   const order = [];
   for (let k = 0; k < 4 && hint(); k++) { order.push((hint().match(/^New: ([A-Za-z ]+?)[.:]/) || [])[1]); qa.clickRegion(`${team}.helperHint.dismiss`, 'Got it ' + k); }
   qa.check(order.join('|') === 'Upgrades|latent slots|assists', `the hints come one at a time, in order (${order.join('|')})`);
@@ -8781,7 +8817,7 @@ function polish53Scenario(ctx, uiScale) {
   qa.lua1('PP_NS.Game.resetAccount(PuzzlesPeonsDB); PP_NS.UI.Refresh(); return 1');
   qa.esc(); qa.chooseStarter('murloc');
   qa.mustClickText('Team');
-  qa.check(states() === 'badges=false,upgrades=false,awaken=false,latents=false,assists=false,tomes=false' && qa.exact('Assist +').length === 0, `a reset account shows none of the late systems (${states()})`);
+  qa.check(states() === 'badges=false,upgrades=false,awaken=false,latents=false,assists=false,tomes=false' && qa.exact('Assists').length === 0, `a reset account shows none of the late systems (${states()})`);
   // 9. A save that already uses a system (an old save) opens it with its hint already seen.
   const old = ctx.make({ uiScale, seed: 5354 });
   old.chooseStarter('peon');
@@ -10652,6 +10688,13 @@ scenario('commendations', 'release single and bulk copies with protection and co
   const qa = ctx.make({ seed: 7474, serverTime: reset - 120 });
   qa.chooseStarter('kobold');
   const panel = `${TEAMS}.releasePanel`;
+  // #110: a starter squad has nothing spare: one line says so, with no list of Kept rows and no Bulk release.
+  qa.mustClickText('Team');
+  qa.clickRegion(`${TEAMS}.releaseButton`, 'open release with nothing spare');
+  qa.check(qa.containing('No spare copies yet. Duplicates from draws and drops show here.').length === 1
+    && qa.lua1(`local p = ${panel}; return (p.list:IsShown() or p.bulkButton:IsShown()) and 1 or 0`) === 0,
+    'nothing to release: one line, no list and no Bulk release');
+  qa.clickText('Done');
   const fixture = `local p = PuzzlesPeonsDB.profile; local add = PP_NS.Profile.addCreature
     PP_RELEASE = { single = add(p, "harvest_golem"), bulk1 = add(p, "hogger"), bulk2 = add(p, "hogger"),
       team = add(p, "harvest_golem"), helper = add(p, "harvest_golem"), last = add(p, "timber_wolf"),
@@ -10681,6 +10724,15 @@ scenario('commendations', 'release single and bulk copies with protection and co
   })) {
     qa.check(qa.lua1(`return ${item(key)}.reason`) === reason, `${key} is protected`);
   }
+  // #110: the copies that can go come first, then a "Kept (N)" line over the kept ones.
+  const order = qa.lua1(`local seen, bad, head, kept = false, false, nil, 0
+    for _, r in ipairs(${panel}.list.items) do
+      if r.head then head = r.head elseif r.reason then seen = true; kept = kept + 1 elseif seen then bad = true end
+    end
+    return (bad and "mixed" or "sorted") .. "|" .. tostring(head) .. "|" .. kept`);
+  const [sorted, head, kept] = order.split('|');
+  qa.check(sorted === 'sorted' && head === `Kept (${kept})` && Number(kept) >= 4, `releasable rows first, then the Kept line (${order})`);
+  qa.check(qa.lua1(`return ${panel}.list.items[1].reason == nil and 1 or 0`) === 1, 'the list opens on a row that can be released');
   const pick = (key) => {
     const index = qa.lua1(`for i, c in ipairs(${panel}.list.cells) do
       if c:IsVisible() and c.item.uid == PP_RELEASE.${key} then return i end end`);
@@ -10755,11 +10807,24 @@ scenario('longgame83', 'THE LONG GAME (#83, #80) through the real UI: a creature
   qa.clickRegion(`${T}.grid.cells[${cardOf(1)}]`, 'the leader at the cap');
   const line = () => plainText(qa.lua1(`return ${T}.detail.trainLine:GetText()`));
   qa.check(line() === 'Train: at the cap. Limit break: 15,500 gold, Rime Pearl x5.', `the Train line names the limit break (${line()})`);
-  qa.check(qa.lua1(`return ${T}.detail.train:IsOn() and 1 or 0`) === 0, 'Train is off at the cap');
+  // #110: at the cap the Train button is the limit break; off while the Rime Pearls are short, with the reason.
+  qa.check(qa.lua1(`return ${T}.detail.train.label:GetText()`) === 'Limit break' && qa.lua1(`return ${T}.detail.train:IsOn() and 1 or 0`) === 0,
+    'at the cap the Train button reads Limit break, off without the material');
+  qa.clickRegion(`${T}.detail.train`, 'Limit break short of material');
+  qa.check(qa.containing('You need more Rime Pearl.').length > 0, 'a click says what is missing');
+  qa.check(qa.lua1(`return ${T}.detail.setLeader:IsShown() and 1 or 0`) === 0, 'the leader has no Set as leader button');
   qa.hoverRegion(`${T}.detail.train`);
   qa.check(qa.containing('A limit break in Upgrades raises the cap to 35.').length > 0, 'the tooltip says what the limit break does');
   qa.check(qa.containing('It costs 15,500 gold and Rime Pearl x5. You have 2.').length > 0, 'and what it costs and what is held');
   qa.unhover();
+  // With the material, Limit break is the primary action and opens Upgrades.
+  qa.lua1('PuzzlesPeonsDB.profile.items.frost_essence = 5; PP_NS.UI.Refresh(); return 1');
+  qa.clickRegion(`${T}.grid.cells[${cardOf(1)}]`, 'the leader with its Rime Pearls');
+  qa.check(qa.lua1(`return ${T}.detail.train:IsOn() and 1 or 0`) === 1, 'Limit break is on once the material is held');
+  qa.clickRegion(`${T}.detail.train`, 'Limit break');
+  qa.check(qa.lua1(`return ${T}.upgradePanel ~= nil and ${T}.upgradePanel:IsShown() and 1 or 0`) === 1, 'Limit break opens Upgrades');
+  qa.clickRegion(`${T}.upgradePanel.done`, 'Done');
+  qa.lua1('PuzzlesPeonsDB.profile.items.frost_essence = 2; PP_NS.UI.Refresh(); return 1');
   qa.lua1('local e = PuzzlesPeonsDB.profile.collection[1]; e.limitBreak, e.level = 10, 40; PP_NS.UI.Refresh(); return 1');
   qa.clickRegion(`${T}.grid.cells[${cardOf(1)}]`, 'the leader at its final cap');
   qa.check(line().startsWith('Train: at its final cap. Plus points in Upgrades: ') && line().endsWith(' gold each.'), `then plus points (${line()})`);
@@ -11193,11 +11258,16 @@ const wave8Scenario = (ctx, scale) => {
   g0 = gold();
   qa.clickRegion(`${D}.trainMax`, 'Train to max');
   qa.check(level(2) === q[2] && gold() === g0 - q[1], `Train to max: level ${q[2]} for ${q[1]} gold`);
-  // No gold: off, and a click buys nothing.
+  // #110: gold for fewer than 5 levels hides both; no gold at all says where gold comes from.
+  qa.lua1(`PuzzlesPeonsDB.profile.gold = PP_NS.Game.trainCost(PuzzlesPeonsDB, 2) * 2; PP_NS.UI.Refresh(); return 1`);
+  pick(2, 'the Forager with gold for two levels');
+  qa.check(qa.lua1(`return (${D}.trainFive:IsShown() or ${D}.trainMax:IsShown()) and 1 or 0`) === 0 && qa.lua1(`return ${D}.train:IsOn() and 1 or 0`) === 1,
+    'gold for under 5 levels: no bulk buttons, Train still on');
   qa.lua1('PuzzlesPeonsDB.profile.gold = 0; PP_NS.UI.Refresh(); return 1');
   pick(2, 'the Forager with no gold');
-  qa.check(qa.lua1(`return (${D}.trainFive:IsOn() or ${D}.trainMax:IsOn()) and 1 or 0`) === 0, 'both are off with no gold');
-  qa.clickRegion(`${D}.trainFive`, 'Train x5 with no gold');
+  qa.check(qa.lua1(`return (${D}.trainFive:IsShown() or ${D}.trainMax:IsShown()) and 1 or 0`) === 0, 'both are hidden with no gold');
+  qa.check(plain(qa.lua1(`return ${D}.trainLine:GetText()`)) === 'Win a run to earn gold for training.', 'the Train line says where gold comes from');
+  qa.clickRegion(`${D}.train`, 'Train with no gold');
   qa.check(level(2) === q[2], 'and nothing is bought');
   // At the cap: no bulk buttons.
   pick(1, 'the leader at the cap');

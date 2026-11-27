@@ -110,8 +110,10 @@ Shop.register("supply", {
   describe = function(row)
     local s = ns.Supplies and ns.Supplies[row.item]
     local n = count(row)
-    -- The discount is against the gold price on Home, so the row says what the bundle costs there.
-    local detail = s and (ns.Util.fmtThousands((s.cost or 0) * n) .. " gold under Supplies.") or ""
+    -- The discount is against the gold price on Home, so the row says what the bundle costs there. The shop puts
+    -- "You have N." in front, so the line names who sells it to keep the price from reading as gold held.
+    local detail = s and ("Supplies sells " .. string.format("%d", n) .. " for " ..
+      ns.Util.fmtThousands((s.cost or 0) * n) .. " gold.") or ""
     return { name = s and s.name or tostring(row.item), icon = s and s.icon or nil, detail = detail }
   end,
   have = function(db, row)

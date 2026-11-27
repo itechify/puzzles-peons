@@ -30,8 +30,16 @@ function D.releaseRewards(offer)
   return fmt(offer.gold) .. " gold and " .. D.commendationAmount(offer.commendations)
 end
 
+-- The release list: the copies that can go first, then the kept ones (#110: the list opened on rows nobody can release),
+-- each group in the core's order. Returns rows, offer, balance, and how many rows are kept.
 function D.releaseOptions(uids)
-  local rows, offer = C.releaseOptions(ns.db, uids)
+  local all, offer = C.releaseOptions(ns.db, uids)
+  local rows, kept = {}, {}
+  for _, row in ipairs(all) do
+    if row.reason then kept[#kept + 1] = row else rows[#rows + 1] = row end
+  end
+  local nKept = #kept
+  for _, row in ipairs(kept) do rows[#rows + 1] = row end
   for _, row in ipairs(rows) do
     row.name, row.icon = D.name(row.key), D.icon(row.key)
     -- Wave 6: the short form ("Lv 40 | 295 gold, 21 Commendations"), so a level-40 4-star's payout clears the button.
@@ -39,7 +47,7 @@ function D.releaseOptions(uids)
       (row.reason and D.commendationReason(row.reason) or (fmt(row.gold) .. " gold, " .. D.commendationAmount(row.commendations)))
     if row.reason then row.reason = D.commendationReason(row.reason) end
   end
-  return rows, offer, C.balance(ns.db)
+  return rows, offer, C.balance(ns.db), nKept
 end
 
 function D.releaseCreatures(uids)
@@ -88,7 +96,7 @@ function D.quartermasterItems()
     local name = creature and D.name(row.key) or D.itemName(row.key)
     local icon = creature and D.icon(row.key) or D.itemIcon(row.key)
     local detail = creature and "Level 1 recruit" or
-      (row.kind == "material" and "Evolution material" or row.kind == "tome" and "Feeds a creature XP" or "Unlocks one awakening")
+      (row.kind == "material" and "Material" or row.kind == "tome" and "Feeds a creature XP" or "Unlocks one awakening")
     local reason = row.reason and D.commendationReason(row.reason)
     if row.kind == "tome" then
       local xp = ns.Tomes and ns.Tomes.xp(row.key) or 0
