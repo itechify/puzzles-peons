@@ -12004,6 +12004,62 @@ scenario('winSound', 'THE WIN JINGLE plays once per run end through the real UI:
   qa.check(def === 1, `the defeat sound plays once (${def})`);
 });
 
+// ---- #103: an endgame defeat names its floor's mechanic. Each of the four endgame dungeons (main stage and Heroic, and the
+// lead-up stages that share a mechanic floor) gets its own tip on Results when the core's cause is a general one (the HP ran
+// down, poison) or a big hit that is the mechanic itself; a specific cause keeps its own tip, and a floor with no mechanic
+// keeps the stock one. The longest tips, with the unused-potion line added, fit the recap panel.
+scenario('recap103', "ENDGAME DEFEAT TIPS (#103): Zul'Farrak, Maraudon, the Sunken Temple and Blackrock Depths name their floor's mechanic on a defeat (main stages, Heroics and the lead-up stages that share a mechanic floor); specific causes keep their own tips", (ctx) => {
+  const qa = ctx.make({ seed: 10301, anim: 'minimal' });
+  qa.chooseStarter('kobold');
+  qa.lua1('PP_PROBE.setLevels(50); return 1');
+  const cause = (c, info = '{}') => `r.recap.cause = "${c}"; r.recap.causeInfo = ${info}`;
+  const at = (dungeon, floor, floors, more = '') => `r.dungeon = "${dungeon}"; r.floor = ${floor}; r.floors = ${floors}; ${more}`;
+  const big = (enemy, text) => cause('bigHit', `{ enemy = "${enemy}", text = "${text}", amount = 1500, pct = 0.6 }`);
+  const CASES = [
+    ["Zul'Farrak 4: the Mallet", at('zul_farrak', 4, 7), cause('attrition'), /^When Velratha falls, the Mallet rings and Gahz'rilla rises at once\./],
+    ["Zul'Farrak 5: the stairs", at('zul_farrak', 5, 7), cause('attrition'), /^The trolls come down the stairs in 3 waves, 2 moves apart\. .*Bly's crew wears them down, but the kills are yours\.$/],
+    ["Zul'Farrak 1: no mechanic", at('zul_farrak', 1, 7), cause('attrition'), /^Your HP ran down over the whole fight\./],
+    ["Zul'Farrak Heroic 1: Scorching Sands", at('zul_farrak', 1, 7, 'r.heroic = true'), cause('attrition'), /^On Heroic a quarter fewer Heal orbs fall\./],
+    ["Zul'Farrak 4: a big hit keeps its tip", at('zul_farrak', 4, 7), big("Gahz'rilla", 'Gahz Bite'), /^Gahz'rilla's Gahz Bite took 60% of your HP in one go\./],
+    ['the Sacred Pool stage: the Mallet', at('zul_farrak', 3, 3, 'r.stage = "sacred_pool"'), cause('attrition'), /^When Velratha falls, the Mallet rings/],
+    ['Maraudon 2: the water, Celebras ahead', at('maraudon', 2, 7), cause('attrition'), /^The water is poisoned: an orb turns to Poison after every move, and matching Poison costs HP\. Defeat Celebras to free him\./],
+    ['Maraudon 4: Celebras himself', at('maraudon', 4, 7), cause('poison', '{ amount = 600, ticks = 3 }'), /Defeat Celebras to free him\. He turns the Poison to Heal and the water runs clean\./],
+    ['Maraudon 6: the water is clean', at('maraudon', 6, 7), cause('attrition'), /^Your HP ran down over the whole fight\./],
+    ['Maraudon Heroic 2: Foul Waters before him', at('maraudon', 2, 7, 'r.heroic = true'), cause('attrition'), /^The water is poisoned, and on Heroic it stays that way after Celebras is free\. Defeat him early/],
+    ['Maraudon Heroic 6: Foul Waters after him', at('maraudon', 6, 7, 'r.heroic = true'), cause('attrition'), /^On Heroic the water stays poisoned after Celebras is free\. Match around the Poison orbs/],
+    ['Foulspore Cavern: no Celebras on the stage', at('maraudon', 3, 3, 'r.stage = "foulspore_cavern"'), cause('attrition'), /costs HP\. Match around the Poison orbs and keep matching Heal\.$/],
+    ['the Wicked Grotto: Celebras ends it', at('maraudon', 3, 3, 'r.stage = "wicked_grotto"'), cause('attrition'), /Defeat Celebras to free him\./],
+    ['Maraudon 2: a combo shield keeps its tip', at('maraudon', 2, 7), cause('comboShield', '{ enemy = "Razorlash", turns = 3, combos = 4 }'), /^Razorlash's shield stops every move/],
+    ['the Temple 1: the statues', at('sunken_temple', 1, 6), cause('attrition'), /^Light the statues in order, one match per move: Nature, then Frost, then Holy\. Atal'alarion comes with the last one/],
+    ['the Statue Circle stage', at('sunken_temple', 2, 2, 'r.stage = "statue_circle"'), cause('attrition'), /^Light the statues in order/],
+    ["the Temple 6: Hakkar's blood", at('sunken_temple', 6, 6), big('Avatar of Hakkar', 'Blood of Hakkar'), /^Every move without a Heal match adds a mark to Hakkar's blood\. At 3 marks .* at least once every 3 moves, even at full HP\./],
+    ['the Temple Heroic 6: two marks', at('sunken_temple', 6, 6, 'r.heroic = true'), cause('attrition'), /At 2 marks he strikes on top of his attacks, so match Heal at least once every 2 moves/],
+    ['the Temple 3: no mechanic', at('sunken_temple', 3, 6), cause('attrition'), /^Your HP ran down over the whole fight\./],
+    ['the Depths 2: the Ring', at('blackrock_depths', 2, 5), cause('attrition'), /^The Ring of Law draws a challenger each run/],
+    ['the Ring of Law stage', at('blackrock_depths', 2, 2, 'r.stage = "ring_of_law"'), cause('attrition'), /^The Ring of Law draws a challenger each run/],
+    ['the Depths 2: a big hit keeps its tip', at('blackrock_depths', 2, 5), big('Gorosh the Dervish', 'Whirlwind'), /^Gorosh the Dervish's Whirlwind took 60%/],
+    ['the Depths 5: Moira', at('blackrock_depths', 5, 5), big('Emperor Dagran Thaurissan', 'Ironfoe'), /^Moira steps in if Thaurissan still stands after 5 moves, and she heals him\./],
+    ['the Depths Heroic 5: Moira sooner', at('blackrock_depths', 5, 5, 'r.heroic = true'), cause('attrition'), /after 3 moves/],
+    ['the Depths Heroic 4: Incendius absorbs', at('blackrock_depths', 4, 5, 'r.heroic = true'), cause('absorb', '{ enemy = "Lord Incendius", attr = "fire", turns = 2, amount = 900 }'), /^Lord Incendius absorbs Fire damage/],
+  ];
+  for (const [where, place, why, want] of CASES) {
+    showResult(qa, `${place}; ${why}`);
+    const tip = tipLine(qa);
+    qa.check(want.test(tip.replace(/^Tip: /, '')), `${where}: ${tip}`);
+    checkResultsFit(qa, where);
+  }
+  // The longest tips with the unused potion's line: the water before Celebras, Hakkar's blood, the stairs, the Heroic water.
+  for (const [where, place] of [['the water', at('maraudon', 2, 7)], ['the blood', at('sunken_temple', 6, 6)], ['the stairs', at('zul_farrak', 5, 7)], ['the Heroic water', at('maraudon', 2, 7, 'r.heroic = true')]]) {
+    showResult(qa, `${place}; ${cause('attrition')}; r.recap.lastHit.amount = 300; r.supplies = { used = {}, returned = { "minor_healing_potion" } }`);
+    const tip = tipLine(qa);
+    qa.check(/Your unused Minor Healing Potion would have kept you standing\.$/.test(tip), `${where} with the potion line: ${tip}`);
+    checkResultsFit(qa, `${where} with the potion line`);
+  }
+  // Westfall's Heroic has the same fewer-Heal-orbs rule: the endgame tip stays with the hard dungeons.
+  showResult(qa, `${at('westfall', 3, 4, 'r.heroic = true')}; ${cause('attrition')}`);
+  qa.check(/^Tip: Your HP ran down/.test(tipLine(qa)), `a Westfall Heroic defeat keeps the stock tip (${tipLine(qa)})`);
+});
+
 const finish = () => {
   console.log('\n== coverage (presented in full / committed)');
   const missing = [];
